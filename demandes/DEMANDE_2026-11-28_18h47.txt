@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Tri
+pointe=9942f1f26422d31bf666554fba2c86aa243e8c41
