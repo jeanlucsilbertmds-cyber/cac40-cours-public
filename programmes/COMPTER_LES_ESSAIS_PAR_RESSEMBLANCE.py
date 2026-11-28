@@ -1052,8 +1052,8 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
     ⑨ CE QUI CLOCHE — ① Le calibrage prouve le programme sur la partie de réglage de C5 (407 séances), pas la valeur de
       la mesure sur les 20 ans. ② La ressemblance pour la mise en service (A-791) n'a plus de référence vérifiée : les
       chiffres du collège portaient sur l'ancienne période. ③ Les sous-familles de REFK sont tirées l'une après l'autre
-      avec un même générateur, celles de l'outil chacune avec un générateur neuf : seule la première (TTE) a le même
-      tirage ; les autres se comparent dans la bande de ±5 %.
+      avec un même générateur ; l'outil reprend le même flux (un générateur pour toutes, dans l'ordre de REFK), mais un autre
+      LAPACK (GitHub) peut signer autrement les vecteurs propres : la bande de ±5 % reste la règle.
     ⑩ EFFET — Lance des processus ; lit des fichiers ; n'écrit rien.
     ⑪ TERMINAISON — Rend la main ; un processus fils bloqué ne rendrait pas la main.
       [sort: non]
@@ -1125,6 +1125,12 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
                 "UNIVERS_ENTIER": [v["id_version"] for v in versions if v["univers"] == entier],
                 "TP_SEUL": [v["id_version"] for v in versions if v["univers"] == entier
                             and float(v["sl"]) == 0.025 and float(v["horizon"]) == 20.0]}
+    # LE MÊME FLUX DE TIRAGES QUE LA RÉFÉRENCE : un générateur NEUF de graine GRAINE, puis les sous-familles L'UNE APRÈS
+    # L'AUTRE dans l'ordre TTE, URW, DG, univers entier, tp seul (REFK §4, script `mesurer.py` : « générateur NEUF de même
+    # graine, sous-familles dans l'ordre affiché », calibré sur l'expert, complement_par_valeur.py). Mesuré le 28-11-2026
+    # sur les séries de REFK : ce flux redonne 11.66 · 12.31 · 9.68 · 12.94 · 3.00 ; un générateur neuf par sous-famille
+    # donnait 3.20 pour le tp seul, hors de la bande de ±5 % (passage GitHub 46182150327)
+    rng = np.random.default_rng(GRAINE)
     for nom, membres in familles.items():
         sel = [rang_a[v] for v in membres if v in rang_a]
         attendu = ref["sous_familles"][nom]
@@ -1132,7 +1138,7 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
             ok = False
             lignes.append("SOUS-FAMILLE %s : aucune version avec opérations ÉCART" % nom)
             continue
-        kf = mesurer_le_nombre_effectif(Xa[sel], alpha, reechantillonnages=0)["k_plein"]
+        kf = k_de_la_barre(_barre_du_maximum(_racine_de_la_correlation(Xa[sel]), rng, TIRAGES, alpha), alpha)
         bon = abs(kf - attendu) <= tol * attendu
         ok = ok and bon
         lignes.append("SOUS-FAMILLE %-15s %d versions : k plein %.2f (référence %.2f ± %.0f %%) %s"
