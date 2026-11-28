@@ -229,10 +229,16 @@ def cas(prog, racine, materiau):
         ok("E1a calendrier depuis le 2024-01-02 (partie de réglage), série = gain net de chaque version au centime "
            "(REFK : écart 0,000000 €)", cal[0] == "2024-01-02" and cal[-1] <= "2025-08-05" and recon < 0.01,
            (len(cal), cal[0], cal[-1], recon))
+        # (28-11-2026, 22h, lot I1FIX2) à 200 000 tirages, comme les sous-familles du calibrage : à 20 000, le bruit mesuré
+        # sur 20 graines dépassait 5 % (7,1 % pour TTE) ; la référence est lue dans l'outil, jamais recopiée (R-708)
+        ref_tte = K.REFERENCES_DU_CALIBRAGE["sous_familles"]["TTE"]
         rng = np.random.default_rng(K.GRAINE)
-        k = K.k_de_la_barre(K._barre_du_maximum(K._racine_de_la_correlation(X), rng, K.TIRAGES, 0.05), 0.05)
-        ok("E1b k équivalent des 245 versions TTE à ±5 %% de 11,7 (REFK) ; égal au dixième : %s" % (round(k, 1) == 11.7),
-           abs(k - 11.7) <= 0.05 * 11.7, round(k, 3))
+        a_tte = K._racine_de_la_correlation(X)
+        k_ref = K.k_de_la_barre(K._barre_du_maximum(a_tte, rng, K.REFERENCES_DU_CALIBRAGE["tirages_des_sous_familles"],
+                                                    0.05), 0.05)
+        ok("E1b k équivalent des 245 versions TTE à ±5 %% de %.2f (REFK, 200 000 tirages)" % ref_tte,
+           abs(k_ref - ref_tte) <= 0.05 * ref_tte, round(k_ref, 3))
+        k = K.k_de_la_barre(K._barre_du_maximum(a_tte, np.random.default_rng(K.GRAINE), K.TIRAGES, 0.05), 0.05)
         m = K.mesurer_le_nombre_effectif(X, 0.05)
         ok("E1c la mesure complète : k plein = ce calcul, k prudent ≥ k plein, entre 1 et 245",
            abs(m["k_plein"] - k) < 1e-9 and m["k_prudent"] >= m["k_plein"] and 1 <= m["k_prudent"] <= 245,

@@ -117,7 +117,17 @@ REFERENCES_DU_CALIBRAGE = {
     "part_au_dessus_de_0_9": (0.017, 0.0005), "part_sous_0_1": (0.690, 0.0005),
     "seances": 407, "versions_avec_operations": 2450, "versions_sans_operation": 245,
     "barre_pleine": 3.357, "k_plein": (127.01, 0.05 * 127.01),
-    "sous_familles": {"TTE": 11.7, "URW": 12.3, "DG": 9.7, "UNIVERS_ENTIER": 12.9, "TP_SEUL": 3.00},
+    # SOUS-FAMILLES À 200 000 TIRAGES (lot I1FIX2, 28-11-2026, consigne du coordinateur de 22h04 : la tolérance de ±5 %
+    # doit être un bruit MESURÉ). Mesure, sur les séries de REFK, 20 graines (20261115 à 20261134), écart maximal à la
+    # médiane : à 20 000 tirages TTE 7,1 % · URW 6,1 % · DG 7,7 % · univers entier 6,0 % · tp seul 11,7 % (au-dessus de
+    # 5 % : le passage GitHub 46187795246 sortait l'univers entier à −5,1 %) ; à 200 000 tirages 3,0 · 2,3 · 2,8 · 2,1 ·
+    # 2,5 % — sous 5 % (/tmp/i1fix2_preuves/bruit_20000.txt et bruit_200000.txt). Références recalculées au même nombre
+    # par le bloc « par univers et par tp seul » du programme de REFK (/tmp/ref_k/mesurer.py), recopié à l'identique
+    # sauf 100 lots de 2 000 au lieu de 10 (/tmp/i1fix2_preuves/refk_sous_familles_200000.txt) : « univers TTE : 245
+    # versions -> k équivalent 12.21 », URW 12.46, DG 9.13, « TTE,ENGI,V » 13.17, tp seul 3.04. Avant : 11.7 · 12.3 ·
+    # 9.7 · 12.9 · 3.00 à 20 000 tirages (REFK_LIVRE.md §4).
+    "tirages_des_sous_familles": 200000,
+    "sous_familles": {"TTE": 12.21, "URW": 12.46, "DG": 9.13, "UNIVERS_ENTIER": 13.17, "TP_SEUL": 3.04},
     "tolerance_relative_du_k_simule": 0.05,
 }
 
@@ -1040,7 +1050,7 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
       ③ exclure les versions sans opération (série nulle), compter séances, versions avec et sans opération ·
       ④ statistiques des corrélations des paires (chiffres sans hasard, égaux à la précision publiée) · ⑤ k par
       `mesurer_le_nombre_effectif` au risque lu à la loi (k plein à ±5 % de 127,01 ; k prudent ≥ k plein) · ⑥ k plein
-      des sous-familles (TTE, URW, DG, univers entier, tp seul) à ±5 % · ⑦ ressemblance en un jeton (collège) :
+      des sous-familles (TTE, URW, DG, univers entier, tp seul) à ±5 %, à 200 000 tirages (bruit mesuré sous 5 %) · ⑦ ressemblance en un jeton (collège) :
       AFFICHÉE, non comparée.
     ⑦ UNITÉ — Euros pour les séries ; essais pour k.
     ⑧ POURQUOI — Les références sont REFERENCES_DU_CALIBRAGE (tête du fichier, avec leurs sources) : A-1127 (Jean-Luc,
@@ -1138,7 +1148,8 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
             ok = False
             lignes.append("SOUS-FAMILLE %s : aucune version avec opérations ÉCART" % nom)
             continue
-        kf = k_de_la_barre(_barre_du_maximum(_racine_de_la_correlation(Xa[sel]), rng, TIRAGES, alpha), alpha)
+        kf = k_de_la_barre(_barre_du_maximum(_racine_de_la_correlation(Xa[sel]), rng, ref["tirages_des_sous_familles"],
+                                             alpha), alpha)
         bon = abs(kf - attendu) <= tol * attendu
         ok = ok and bon
         lignes.append("SOUS-FAMILLE %-15s %d versions : k plein %.2f (référence %.2f ± %.0f %%) %s"
