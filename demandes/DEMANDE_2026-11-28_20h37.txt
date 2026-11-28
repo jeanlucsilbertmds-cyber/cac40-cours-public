@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=EssaisRessemblance,Bloc5A,PorteEntree,JugeLecteur,Moulinette,Tri,VeriteJuge
+pointe=a39757651408be6cad4f685ab5d527d57f51affc
