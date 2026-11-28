@@ -69,7 +69,11 @@ FICHIERS_COPIES = ("emp.py", "donnees/CALENDRIER_EURONEXT.csv", "donnees/NATURE_
                    "donnees/sources_indice/IDENTITES_DES_SOCIETES.csv", "donnees/REGLAGES_DU_REGISTRE_DES_ESSAIS.csv",
                    # (28-11-2026, lot I1FIX) le hasard du même type, mesuré le jour même (A-1105), se joue désormais
                    # dans la porte : le découpage du jour même lit ses réglages (MODULE_QUAND_JOUER.decoupage_par_defaut)
-                   "donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv")
+                   "donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv",
+                   # (28-11-2026, lot I1FIX) les seuils de R-505 v2 en attente du REGISTRE (lots L3 et W2bFIX) : sans
+                   # eux, `table_des_seuils_en_attente` rend « ILLISIBLE » pour la PBO, le contrôle ⑧ du cas 2 est
+                   # INCONNU quoi qu'il arrive, et S07 (le cas de l'appelant cru) SURVIVAIT (GitHub, 46167517547)
+                   "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
 DATE_REGISTRE = "2026-11-01T12:00:00+01:00"
 DATE_DECLARATIONS = "2026-11-02T12:00:00+01:00"
 DECLAREE_LE = "2026-11-02T10:00+01:00"

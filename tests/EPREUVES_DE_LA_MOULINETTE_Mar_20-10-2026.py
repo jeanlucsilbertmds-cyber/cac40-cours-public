@@ -874,13 +874,13 @@ def cas_rejeu_complet(racine):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    # (27-11-2026, lot L1-CORR, A-1078) le témoin du 08-10-2026 porte la période ENTIÈRE ; la moulinette ne joue plus que
-    # les 70 % moins la bande : le rejeu complet doit le dire NON COMPARABLE et ne rien écrire. Refaire le témoin sur la
-    # partie de réglage est une décision de Jean-Luc (« un témoin se fige sur décision de Jean-Luc », ⑨ de
-    # `comparer_au_temoin`) : jusque-là, ce rejeu ne protège plus les frais des 2 695 versions.
+    # (27-11-2026, lot L1-CORR, A-1078) la moulinette ne joue plus que les 70 % moins la bande. (28-11-2026, lot I1FIX)
+    # LE TÉMOIN REFAIT SUR LA PARTIE DE RÉGLAGE (L1CORR2, 0bff87bee : 2 695 versions, 2024-01-02 -> 2025-07-24) EST
+    # VALIDÉ PAR JEAN-LUC (A-1124, 28-11-2026 à 18h21) : le rejeu complet doit de nouveau le refaire à l'identique —
+    # code 0, 0 écart (avant A-1124 : « NON COMPARABLE » contre l'ancien témoin de la période entière).
     c, s = lancer(racine, P_JOUER, ".", COMBINATOIRE, os.path.join(dossier(), "RESULTATS.csv"))
-    attendre("JOUER, rejeu complet contre le témoin de la période entière : NON COMPARABLE", c, s, 1,
-             "TÉMOIN NON COMPARABLE : 2695 version(s)")
+    attendre("JOUER, rejeu complet contre le témoin de la partie de réglage (A-1124) : 0 écart", c, s, 0,
+             "TÉMOIN DE RÉSULTATS : 2695 versions comparées, 0 écarts")
 
 
 def main(argv):
