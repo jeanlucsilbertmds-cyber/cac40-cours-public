@@ -412,6 +412,34 @@ def lignes_de(chemin):
         return f.read().splitlines()
 
 
+FIN_DE_L_INDICE = "2026-10-02"
+
+
+def indice_du_jeu():
+    """Les lignes du vrai fichier de l'indice jusqu'au FIN_DE_L_INDICE inclus : le jeu sur lequel ces épreuves sont écrites.
+
+    ① RÔLE — Garder à ces épreuves leur jeu de données : elles ajoutent des séances FICTIVES après le 02-10-2026 (la
+      semaine du 05-10-2026, `SEMAINE`), ce qui suppose un indice qui s'arrête là.
+    ② CONTEXTE D'APPEL — `racine` (quand l'indice n'est pas donné) ; le cas qui lit l'indice (`indice`).
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — Le vrai fichier porte la séance FIN_DE_L_INDICE.
+    ⑤ SORTIE — UNE valeur : la liste des lignes (en-tête compris), sans fin de ligne.
+      [rend: 1]
+    ⑥ TRAITEMENT — lire par `lignes_de`, garder l'en-tête et les dates jusqu'au FIN_DE_L_INDICE.
+    ⑦ UNITÉ — Dates.
+    ⑧ POURQUOI — Le 28-11-2026 (lot INDICE, A-1118 (b)), l'indice a été allongé jusqu'au 27-11-2026 : sans cette coupe,
+      la première séance fictive (2026-10-05) était « écrite deux fois » et huit cas rougissaient sans défaut du code.
+      R-732 tient toujours : ce sont les vraies lignes du fichier.
+    ⑨ CE QUI CLOCHE — Les séances réelles après le 02-10-2026 ne sont éprouvées par rien ici.
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ou lève StopIteration si FIN_DE_L_INDICE manque.
+      [sort: non]
+    """
+    lignes = lignes_de("donnees/sources_indice/INDICE_CAC40.csv")
+    fin = next(i for i, l in enumerate(lignes) if l.startswith(FIN_DE_L_INDICE + ","))
+    return lignes[:fin + 1]
+
+
 def racine(tmp, nom, cours=None, indice=None, natures=None, referentiel=None, euronext=None, identites=None,
            passages=None):
     """Fabrique une racine de dépôt jetable, avec les vrais fichiers sauf ceux qu'on remplace.
@@ -443,6 +471,8 @@ def racine(tmp, nom, cours=None, indice=None, natures=None, referentiel=None, eu
                              ("donnees/sources_indice/IDENTITES_DES_SOCIETES.csv", identites),
                              ("donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv", passages)):
         cible = os.path.join(r, chemin)
+        if remplace is None and chemin == "donnees/sources_indice/INDICE_CAC40.csv":
+            remplace = indice_du_jeu()   # lot INDICE (28-11-2026) : le jeu de ces épreuves s'arrête au FIN_DE_L_INDICE
         if remplace is None:
             shutil.copy(os.path.join(DEPOT, chemin), cible)
         else:
@@ -850,12 +880,19 @@ def epreuves(dossier, tmp):
         e = [K.etat_du_jour(D(x), sc) for x in ("2026-10-02", "2026-10-09", "2015-12-25", "2010-12-24", "2026-12-25",
                                                   "2026-10-10")]
         s = [d.isoformat() for d, _ in K.seances_entre(D("2010-12-20"), D("2010-12-31"), sc)]
-        return (e == [K.CONSTATEE, K.PREVUE, K.FERMEE, K.CONSTATEE, K.FERMEE, K.FERMEE] and s == DECEMBRE_2010
+        # lot INDICE (28-11-2026, A-1118 (b)) : l'indice est allongé jusqu'au 27-11-2026, le 09-10-2026 est donc
+        # CONSTATÉE ; l'état PRÉVUE s'éprouve sur le premier jour de semaine après la fin de l'indice, CALCULÉ sur
+        # le fichier (jamais écrit à la main) et qu'Euronext n'annonce pas fermé
+        prevu = sc["fin"] + timedelta(days=1)
+        while prevu.weekday() >= 5 or prevu in sc["euronext"]["fermes"]:
+            prevu += timedelta(days=1)
+        return (e == [K.CONSTATEE, K.CONSTATEE, K.FERMEE, K.CONSTATEE, K.FERMEE, K.FERMEE] and s == DECEMBRE_2010
+                and K.etat_du_jour(prevu, sc) == K.PREVUE
                 and leve(K.etat_du_jour, D("1999-12-31"), sc) == "HorsCalendrier"
                 and leve(K.etat_du_jour, D("2027-01-04"), sc) == "HorsCalendrier" and sc["alertes"] == [])
     essai("L6 calendrier : six états, dix séances de décembre 2010, deux jours hors du calendrier, aucune alerte", l6)
 
-    indice = lignes_de("donnees/sources_indice/INDICE_CAC40.csv")
+    indice = indice_du_jeu()
     indice_long = indice + [x + ",,8000" for x in SEMAINE]
     euronext = lignes_de("donnees/CALENDRIER_EURONEXT.csv")
     euronext_long = [x.replace("2026-12-31,COUVERT_JUSQU_AU,", "2099-12-31,COUVERT_JUSQU_AU,") for x in euronext]
