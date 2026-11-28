@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=MoulinetteEssai,Lanceur,ProprietesChaine,ContratSabot,ContratNuit,EnvoiEpreuves,PublicationAuto,Bloc5A,PorteEntree,VeriteJuge,JugeLecteur,Tri,Moulinette
+pointe=6a60153b40999b412f67ab02862e552974678eb5
