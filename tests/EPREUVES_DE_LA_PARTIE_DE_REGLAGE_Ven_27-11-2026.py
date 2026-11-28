@@ -345,7 +345,9 @@ def cas_c(racine):
     lus, _l = J.lire_par_le_lecteur(racine, os.path.join("donnees", "cours_maitre.csv"), mnemo)
     court = {v: [x for x in s_ if x["date"] <= "2024-06-28"] for v, s_ in lus.items()}
     try:
-        _pos = J.charger_module(J.trouver(racine, "MODULE_POSITIONS"), "pos_c10")
+        # (28-11-2026, lot I1FIX, I1-4 du RELU de Cowork) le nom EXACT : « MODULE_POSITIONS » seul est un DÉBUT de nom
+        # pour `trouver`, qui pouvait rendre un fichier d'étude selon l'ordre du disque (C10 rouge chez Cowork)
+        _pos = J.charger_module(J.trouver(racine, "MODULE_POSITIONS.py"), "pos_c10")
         J.jouer(dict(f2), court, mnemo, None, _pos, periode=("2024-01-02", "2024-06-28"))
         g10 = "joué"
     except J.RegardNonInscrit as e:

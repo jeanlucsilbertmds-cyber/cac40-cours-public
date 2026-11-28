@@ -1166,7 +1166,11 @@ def famille_jouer():
         lus, _ = J.lire_par_le_lecteur(RACINE, rel(court), mn)
         codes = sorted({x.strip() for l in trois for x in l["univers"].split(",") if x.strip()})
         # (27-11-2026, lot L1-CORR, A-1078) la force brute travaille sur la partie de réglage, comme JOUER désormais
-        f4 = __import__("CONTRATS_DES_FICHIERS").fiches_du_registre(J.trouver(RACINE, "cac40_strategies"))["C5E10-OBS-V1"]
+        # (28-11-2026, lot I1FIX) le registre se lit au CHEMIN DU CONTRAT, jamais par un début de nom : sur un clone
+        # complet (GitHub, passage 46167517547), `trouver(RACINE, "cac40_strategies")` pouvait rendre la copie de
+        # archives/ (sept lignes LABO, sans C5E10-OBS-V1) : « famille interrompue — KeyError : 'C5E10-OBS-V1' »
+        _C4 = __import__("CONTRATS_DES_FICHIERS")
+        f4 = _C4.fiches_du_registre(os.path.join(RACINE, _C4.REGISTRE_DES_STRATEGIES))["C5E10-OBS-V1"]
         coupes, der4 = partie_de_reglage(J, f4, lus, ("2024-01-02", "2026-07-10"), max(int(l["horizon"]) for l in trois))
         attendu = brute({m: [b["date"] for b in coupes[mn.get(m, J.cle_valeur(m))]] for m in codes},
                         "2024-01-02", der4, max(int(l["horizon"]) for l in trois))
