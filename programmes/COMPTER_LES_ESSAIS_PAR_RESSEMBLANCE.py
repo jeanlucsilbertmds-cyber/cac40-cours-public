@@ -91,21 +91,36 @@ REECHANTILLONNAGES = 10
 LONGUEUR_DES_BLOCS = 20
 TIRAGES_PAR_REECHANTILLONNAGE = 10000
 
-# LES CHIFFRES PUBLIÉS QUE LE CALIBRAGE DOIT REPRODUIRE, recopiés des rapports du 14-11-2026 (sorties capturées ; ce sont
-# des RÉFÉRENCES de calibrage, pas des valeurs de calcul). Expert, §3 : « CORRÉLATIONS (paires de versions) : médiane
-# 0.043 · moyenne 0.141 · part > 0,9 : 0.012 · part < 0,1 : 0.620 » ; « MAXIMUM SIMULÉ (20 000 tirages) : barre z à 5 % =
-# 3.434 -> k équivalent = 168 » ; « rééchantillonnage par blocs (10) : k équivalent de 119 à 156 » ; § en tête « environ
-# 140 à 170 ». Collège, §3 : « tp 2 % contre tp 3 % […] un jeton : ρ = 0.67 · chevauchement = 0.85 ; tp 2 % contre tp 8 % :
-# ρ = 0.35 · chevauchement = 0.65 » ; « DG seule contre TTE seule (tp 4 %, sl 2,5 %, 20 séances) : ρ = -0.08 ·
-# chevauchement = 0.00 ». La tolérance du k simulé, ±5 %, est le bruit de simulation MESURÉ par la contre-expertise
-# (§2, F : « 168 dans un tirage, 161 dans un autre de 40 000 — ±5 % ») ; les chiffres sans hasard doivent sortir égaux
-# à la précision publiée.
+# LES CHIFFRES DE RÉFÉRENCE QUE LE CALIBRAGE DOIT REPRODUIRE — SUR LA PARTIE DE RÉGLAGE (lot I1FIX2, 28-11-2026).
+# A-1127 (décision de Jean-Luc du 28-11-2026 à 19h29) : l'outil se vérifie sur la même période que tout le reste, la
+# partie de réglage des 70 % de C5E10-OBS-V1 (témoin refait, A-1124 : 2024-01-02 -> 2025-07-24), contre des chiffres
+# recalculés À PART de l'outil, par un calculateur qui suit la méthode de l'expert du 14-11-2026 sans lire ce
+# programme : /home/claude/PLAN_R505/preuves/REFK_LIVRE.md (« VERDICT : LIVRÉ », 28-11-2026 à 20h03, §4, sortie
+# mes_reglage.log). Le calculateur a d'abord retrouvé au chiffre près les chiffres de l'expert sur l'ancien témoin (§3).
+# Les 245 versions d'univers FGR seul n'ont aucune opération sur cette période : elles sont EXCLUES de la corrélation
+# et du maximum (expert, ligne 64 : « versions sans aucune opération (exclues de la corrélation) »), il en reste 2 450.
+# REFK §4 : « CORRÉLATIONS (paires de versions) : médiane 0.016 · moyenne 0.123 · part > 0,9 : 0.017 · part < 0,1 :
+# 0.690 » ; « MAXIMUM SIMULÉ (20 000 tirages, graine 20261114) : barre z à 5 % = 3.357 -> k équivalent = 127 (exact
+# 127.01) » ; « univers TTE : 245 versions -> k équivalent 11.7 », URW 12.3, DG 9.7, « TTE,ENGI,V » (l'univers entier)
+# 12.9 ; « 7 versions qui ne diffèrent QUE par le tp […] -> k équivalent 3.00 » ; « 407 séances 2024-01-02 ->
+# 2025-08-05 ». TOLÉRANCES : les chiffres sans hasard sont égaux à la précision publiée ; un k simulé a ±5 %, le bruit de
+# simulation MESURÉ par la contre-expertise du 14-11 (§2, F : « 168 dans un tirage, 161 dans un autre de 40 000 —
+# ±5 % » ; correction technique appliquée sans question, A-774) — REFK mesure 122,0 à 128,1 sur cinq autres graines.
+# NON VÉRIFIÉS, RETIRÉS DE LA COMPARAISON (façon de calculer non écrite par l'expert, REFK §3) : le rang, « mêmes
+# achats et même sortie », les groupes à 0,7 et 0,9, la silhouette, le rééchantillonnage par blocs (REFK en donne au
+# plus 123,24, sous k : la valeur prudente de l'outil doit seulement être ≥ son calcul plein). Les chiffres de
+# ressemblance du COLLÈGE (tp 2 % / 3 %, 2 % / 8 %, DG / TTE, un jeton) portaient sur l'ancienne période et n'ont pas
+# été recalculés : AFFICHÉS, non comparés. Nyholt 2286.4, Li & Ji 151.0, Galwey 53.0, 17 groupes à 0,5 : l'outil ne
+# les calcule pas (affichages de l'expert, non retenus par sa méthode) : rien à comparer.
 REFERENCES_DU_CALIBRAGE = {
-    "correlation_mediane": (0.043, 0.0005), "correlation_moyenne": (0.141, 0.0005),
-    "part_au_dessus_de_0_9": (0.012, 0.0005), "part_sous_0_1": (0.620, 0.0005),
-    "k_plein": (168.0, 0.05 * 168.0), "k_prudent_bas": 140.0, "k_prudent_haut": 170.0 * 1.05,
-    "tp2_tp3": (0.67, 0.85), "tp2_tp8": (0.35, 0.65), "dg_tte": (-0.08, 0.00), "precision_ressemblance": 0.005,
+    "correlation_mediane": (0.016, 0.0005), "correlation_moyenne": (0.123, 0.0005),
+    "part_au_dessus_de_0_9": (0.017, 0.0005), "part_sous_0_1": (0.690, 0.0005),
+    "seances": 407, "versions_avec_operations": 2450, "versions_sans_operation": 245,
+    "barre_pleine": 3.357, "k_plein": (127.01, 0.05 * 127.01),
+    "sous_familles": {"TTE": 11.7, "URW": 12.3, "DG": 9.7, "UNIVERS_ENTIER": 12.9, "TP_SEUL": 3.00},
+    "tolerance_relative_du_k_simule": 0.05,
 }
+
 
 
 def lire_les_seuils(racine):
@@ -1013,7 +1028,8 @@ def _serie_valorisee_chaque_soir(ops, close, dates_m, rang):
 def calibrer_sur_c5(racine, raccourci=True, processus=2):
     """Reproduit les chiffres publiés de l'expert et du collège du 14-11-2026 sur C5, et dit s'ils sont reproduits.
 
-    ① RÔLE — Le CALIBRAGE OBLIGATOIRE avant tout usage des deux mesures (mandat du lot W2c ; préférences §9bis).
+    ① RÔLE — Le CALIBRAGE OBLIGATOIRE avant tout usage des deux mesures (mandat du lot W2c ; préférences §9bis) ;
+      depuis le lot I1FIX2 (28-11-2026, A-1127), contre les chiffres de la PARTIE DE RÉGLAGE recalculés à part (REFK).
     ② CONTEXTE D'APPEL — `main` (« --calibrer-c5 ») ; l'épreuve longue « EssaisRessemblance » sur GitHub (sans raccourci).
     ③ ENTRÉE — `racine` : une COPIE du dépôt · `raccourci` · `processus`.
     ④ CONDITIONS D'ENTRÉE — Celles de `_preparer_c5` ; numpy.
@@ -1021,16 +1037,23 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
       [rend: 2]
     ⑥ TRAITEMENT — ① rejouer (0 écart exigé) · ② calendrier de l'expert (séances des valeurs jouées, de la date de début du
       témoin à la dernière sortie), séries valorisées chaque soir, reconstruction du gain net exigée au centime ·
-      ③ statistiques des corrélations des paires (chiffres sans hasard, égaux à la précision publiée) · ④ k par
-      `mesurer_le_nombre_effectif` au risque lu à la loi (k plein à ±5 % de 168 ; k prudent dans [140, 178,5]) ·
-      ⑤ ressemblance en un jeton : tp 2 % / 3 % et 2 % / 8 % (univers entier, sl 2,5 %, 20 séances), DG / TTE (tp 4 %,
-      sl 2,5 %, 20 séances), à 0,005 près.
+      ③ exclure les versions sans opération (série nulle), compter séances, versions avec et sans opération ·
+      ④ statistiques des corrélations des paires (chiffres sans hasard, égaux à la précision publiée) · ⑤ k par
+      `mesurer_le_nombre_effectif` au risque lu à la loi (k plein à ±5 % de 127,01 ; k prudent ≥ k plein) · ⑥ k plein
+      des sous-familles (TTE, URW, DG, univers entier, tp seul) à ±5 % · ⑦ ressemblance en un jeton (collège) :
+      AFFICHÉE, non comparée.
     ⑦ UNITÉ — Euros pour les séries ; essais pour k.
-    ⑧ POURQUOI — Les références sont REFERENCES_DU_CALIBRAGE (tête du fichier, avec leurs sources).
+    ⑧ POURQUOI — Les références sont REFERENCES_DU_CALIBRAGE (tête du fichier, avec leurs sources) : A-1127 (Jean-Luc,
+      28-11-2026 à 19h29 : vérifier l'outil sur la partie de réglage, contre un calcul fait à part) et
+      /home/claude/PLAN_R505/preuves/REFK_LIVRE.md (§4). Les 245 versions sans opération sont exclues comme l'écrit
+      l'expert (ligne 64) ; `mesurer_le_nombre_effectif` les refuserait (versions muettes).
       IND-001-RETEST n'est PAS rejouée : sur 2024-2026 elle serait jouée sur ses propres années d'examen (les 30 % des 20
       ans), interdit par le préambule du plan (§4) ; le chiffre du collège « 0,26 ; 21 % » reste donc non reproduit.
-    ⑨ CE QUI CLOCHE — Les chiffres du collège ne portent que sur 2024-2026 (644 séances) : le calibrage prouve le
-      programme, pas la valeur de la mesure sur les 20 ans.
+    ⑨ CE QUI CLOCHE — ① Le calibrage prouve le programme sur la partie de réglage de C5 (407 séances), pas la valeur de
+      la mesure sur les 20 ans. ② La ressemblance pour la mise en service (A-791) n'a plus de référence vérifiée : les
+      chiffres du collège portaient sur l'ancienne période. ③ Les sous-familles de REFK sont tirées l'une après l'autre
+      avec un même générateur, celles de l'outil chacune avec un générateur neuf : seule la première (TTE) a le même
+      tirage ; les autres se comparent dans la bande de ±5 %.
     ⑩ EFFET — Lance des processus ; lit des fichiers ; n'écrit rien.
     ⑪ TERMINAISON — Rend la main ; un processus fils bloqué ne rendrait pas la main.
       [sort: non]
@@ -1055,29 +1078,68 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
     lignes.append("CALENDRIER : %d séances %s -> %s ; reconstruction max |somme série - gain net| = %.6f EUR"
                   % (len(cal), cal[0], cal[-1], recon))
     ok = ok and recon < 0.01
-    R = np.corrcoef(X)
-    iu = np.triu_indices(len(ids), 1)
+    ref = REFERENCES_DU_CALIBRAGE
+    tol = ref["tolerance_relative_du_k_simule"]
+    # A-1127 / REFK : les versions SANS AUCUNE OPÉRATION (série nulle, corrélation non définie) sont EXCLUES de la
+    # corrélation et du maximum, comme l'écrit l'expert (ligne 64) ; leur nombre est vérifié
+    actives = [j for j in range(len(ids)) if X[j].std() > 0]
+    bon_n = (len(cal) == ref["seances"] and len(actives) == ref["versions_avec_operations"]
+             and len(ids) - len(actives) == ref["versions_sans_operation"])
+    ok = ok and bon_n
+    lignes.append("SÉRIES : %d versions × %d séances ; %d avec opérations, %d sans (exclues de la corrélation) "
+                  "(référence %d séances, %d, %d) %s" % (len(ids), len(cal), len(actives), len(ids) - len(actives),
+                                                         ref["seances"], ref["versions_avec_operations"],
+                                                         ref["versions_sans_operation"], "REPRODUIT" if bon_n else "ÉCART"))
+    Xa = X[actives]
+    ida = [ids[j] for j in actives]
+    R = np.corrcoef(Xa)
+    iu = np.triu_indices(len(ida), 1)
     stats = {"correlation_mediane": float(np.median(R[iu])), "correlation_moyenne": float(R[iu].mean()),
              "part_au_dessus_de_0_9": float((R[iu] > 0.9).mean()), "part_sous_0_1": float((R[iu] < 0.1).mean())}
-    ref = REFERENCES_DU_CALIBRAGE
     for c, x in stats.items():
         bon = abs(x - ref[c][0]) <= ref[c][1]
         ok = ok and bon
-        lignes.append("%-24s %.4f (publié %.3f) %s" % (c, x, ref[c][0], "REPRODUIT" if bon else "ÉCART"))
+        lignes.append("%-24s %.4f (référence %.3f) %s" % (c, x, ref[c][0], "REPRODUIT" if bon else "ÉCART"))
     alpha = risque_global(lire_les_seuils(racine))
     t = time.time()
-    m = mesurer_le_nombre_effectif(X, alpha)
+    m = mesurer_le_nombre_effectif(Xa, alpha)
     kb = m["k_par_reechantillonnage"]
     bon_plein = abs(m["k_plein"] - ref["k_plein"][0]) <= ref["k_plein"][1]
-    bon_prudent = ref["k_prudent_bas"] <= m["k_prudent"] <= ref["k_prudent_haut"]
+    # le rééchantillonnage n'a pas de référence (façon de calculer non écrite par l'expert) : seule la propriété de la
+    # valeur prudente est vérifiée — jamais sous le calcul plein
+    bon_prudent = m["k_prudent"] >= m["k_plein"]
     ok = ok and bon_plein and bon_prudent
-    lignes.append("k : risque lu à la loi %.4g ; barre %.3f (publié 3.434) ; k plein %.1f (publié 168) %s ; "
-                  "rééchantillonné de %.0f à %.0f, médiane %.0f (publié 119 à 156, médiane 137) ; k prudent %.1f %s (%.0f s)"
-                  % (alpha, m["barre_pleine"], m["k_plein"], "REPRODUIT" if bon_plein else "ÉCART", min(kb), max(kb),
-                     float(np.median(kb)), m["k_prudent"], "dans [140 ; 178,5]" if bon_prudent else "HORS DE [140 ; 178,5]",
-                     time.time() - t))
-    cle = {(v["tp"], v["sl"], v["horizon"], v["univers"]): v["id_version"] for v in versions}
+    lignes.append("k : risque lu à la loi %.4g ; barre %.3f (référence %.3f) ; k plein %.2f (référence %.2f ± %.0f %%) %s ; "
+                  "rééchantillonné de %.0f à %.0f, médiane %.0f (NON VÉRIFIÉ — façon de calculer non écrite par "
+                  "l'expert) ; k prudent %.1f %s (%.0f s)"
+                  % (alpha, m["barre_pleine"], ref["barre_pleine"], m["k_plein"], ref["k_plein"][0], 100 * tol,
+                     "REPRODUIT" if bon_plein else "ÉCART", min(kb), max(kb), float(np.median(kb)), m["k_prudent"],
+                     "≥ k plein" if bon_prudent else "SOUS LE k PLEIN", time.time() - t))
+    # LES SOUS-FAMILLES (REFK §4 ; expert, complement_par_valeur.py) : k plein de chaque univers, et des 7 versions qui
+    # ne diffèrent que par le tp (univers entier, sl 2,5 %, 20 séances), à ±5 %
+    rang_a = {v: j for j, v in enumerate(ida)}
     entier = next(v["univers"] for v in versions if "," in v["univers"])
+    familles = {"TTE": [v["id_version"] for v in versions if v["univers"] == "TTE"],
+                "URW": [v["id_version"] for v in versions if v["univers"] == "URW"],
+                "DG": [v["id_version"] for v in versions if v["univers"] == "DG"],
+                "UNIVERS_ENTIER": [v["id_version"] for v in versions if v["univers"] == entier],
+                "TP_SEUL": [v["id_version"] for v in versions if v["univers"] == entier
+                            and float(v["sl"]) == 0.025 and float(v["horizon"]) == 20.0]}
+    for nom, membres in familles.items():
+        sel = [rang_a[v] for v in membres if v in rang_a]
+        attendu = ref["sous_familles"][nom]
+        if not sel:
+            ok = False
+            lignes.append("SOUS-FAMILLE %s : aucune version avec opérations ÉCART" % nom)
+            continue
+        kf = mesurer_le_nombre_effectif(Xa[sel], alpha, reechantillonnages=0)["k_plein"]
+        bon = abs(kf - attendu) <= tol * attendu
+        ok = ok and bon
+        lignes.append("SOUS-FAMILLE %-15s %d versions : k plein %.2f (référence %.2f ± %.0f %%) %s"
+                      % (nom, len(sel), kf, attendu, 100 * tol, "REPRODUIT" if bon else "ÉCART"))
+    # LA RESSEMBLANCE EN UN JETON (collège) : AFFICHÉE, NON COMPARÉE — les chiffres publiés portaient sur l'ancienne
+    # période et n'ont pas été recalculés sur la partie de réglage (A-1127, REFK)
+    cle = {(v["tp"], v["sl"], v["horizon"], v["univers"]): v["id_version"] for v in versions}
     table = lire_les_seuils(racine)
     for nom, a, b in (("tp2_tp3", ("0.02", "0.025", "20", entier), ("0.03", "0.025", "20", entier)),
                       ("tp2_tp8", ("0.02", "0.025", "20", entier), ("0.08", "0.025", "20", entier)),
@@ -1087,13 +1149,9 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
         mesure = se_ressemblent(list(_serie_valorisee_chaque_soir(oa, close, dates_m, rang)),
                                 list(_serie_valorisee_chaque_soir(ob, close, dates_m, rang)),
                                 jours_en_position(oa, dates_m), jours_en_position(ob, dates_m), table)
-        rho_p, chev_p = ref[nom]
-        bon = (abs(mesure["correlation"] - rho_p) <= ref["precision_ressemblance"]
-               and abs(mesure["chevauchement"] - chev_p) <= ref["precision_ressemblance"])
-        ok = ok and bon
-        lignes.append("RESSEMBLANCE %s (%s contre %s, un jeton) : ρ = %.3f (publié %.2f) · chevauchement = %.3f (publié "
-                      "%.2f) · semblables : %s %s" % (nom, va, vb, mesure["correlation"], rho_p, mesure["chevauchement"],
-                                                     chev_p, mesure["semblables"], "REPRODUIT" if bon else "ÉCART"))
+        lignes.append("RESSEMBLANCE %s (%s contre %s, un jeton) : ρ = %.3f · chevauchement = %.3f · semblables : %s "
+                      "(NON VÉRIFIÉ — référence du collège sur l'ancienne période, non recalculée)"
+                      % (nom, va, vb, mesure["correlation"], mesure["chevauchement"], mesure["semblables"]))
     lignes.append("CALIBRAGE : %s (durée totale %.0f s)" % ("REPRODUIT" if ok else "NON REPRODUIT", time.time() - debut))
     return ok, lignes
 

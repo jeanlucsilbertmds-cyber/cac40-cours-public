@@ -8,8 +8,9 @@ LE SENS EN TÊTE — R-505 version 2 : k compte les versions réellement envoyé
 mesurée, valeur la plus prudente, plus les autres stratégies déjà réellement jugées (A-772, A-1082, « À PRÉCISER » ⑨) ;
 deux stratégies se ressemblent pour la mise en service si leurs gains quotidiens sont corrélés à 0,5 ou plus OU si
 elles tiennent la même action le même jour au moins une fois sur deux (A-791). Ces épreuves prouvent que
-programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py redonne les chiffres publiés de l'expert et du collège du 14-11-2026
-sur de VRAIES versions de C5 (E1, E5), et chaque propriété sur des cas construits (E2 à E4, E6 à E11). Une épreuve qui
+programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py redonne, sur la PARTIE DE RÉGLAGE de C5, le chiffre recalculé à part
+par REFK (A-1127 ; /home/claude/PLAN_R505/preuves/REFK_LIVRE.md ; E1), tient la ressemblance bornée sur de vraies
+versions (E5, chiffres du collège NON VÉRIFIÉS sur cette période), et chaque propriété sur des cas construits (E2 à E4, E6 à E11). Une épreuve qui
 reste verte quand on retire ce qu'elle teste est une décoration (R-731) : `--saboter` casse le programme de chaque
 façon de la table SABOTAGES, et chacune doit faire rougir au moins un cas.
 
@@ -37,8 +38,9 @@ est introuvable, si le nom est inconnu, ou si une donnée manque (R-734).
   COMBINATOIRE_C5E10-OBS-V1_E01.csv, E5 sur les versions 0144, 0529, 2454, 0924 et 0915) ; R-734. Le matériau est
   fabriqué UNE fois par le parent parce que les sabotages ne touchent que COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py :
   rejouer le juge à chaque sabotage coûterait 20 fois 15 s pour rien.
-⑨ CE QUI CLOCHE — ① E1 compare à « 14.5 », le k publié par l'expert pour les 245 versions TTE (complement_par_valeur.py,
-  premier calcul après la graine), au dixième ; un autre LAPACK pourrait signer autrement les vecteurs propres et donner
+⑨ CE QUI CLOCHE — ① E1 compare à « 11.7 », le k recalculé par REFK pour les 245 versions TTE sur la partie de réglage
+  (premier calcul après la graine, comme complement_par_valeur.py de l'expert ; avant le 28-11-2026 : 14.5 sur l'ancien
+  témoin), au dixième ; un autre LAPACK pourrait signer autrement les vecteurs propres et donner
   un autre tirage (voir `_racine_de_la_correlation`, ⑨) : la tolérance est donc ±5 % (bruit mesuré par la
   contre-expertise), et l'égalité au dixième est affichée sans être exigée. ② La ressemblance d'IND-001-RETEST n'est
   pas éprouvée : la rejouer sur 2024-2026 serait regarder ses années d'examen (préambule du plan, §4). ③ Le calibrage
@@ -68,9 +70,10 @@ SABOTAGES = {
     "S04_arrondi_vers_le_bas": [(P, 'int(math.ceil(mesure["k_prudent"] - 1e-9))', 'int(mesure["k_prudent"])')],
     "S05_k_non_borne_a_n": [(P, 'k_versions = min(int(math.ceil(mesure["k_prudent"] - 1e-9)), mesure["n_versions"])',
                              'k_versions = int(math.ceil(mesure["k_prudent"] - 1e-9))')],
-    "S06_non_jugeable_compte": [(P, 'if d < limite and v["verdict"] != "NON JUGEABLE":', 'if d < limite:')],
-    "S07_verdicts_futurs_comptes": [(P, 'if d < limite and v["verdict"] != "NON JUGEABLE":',
-                                     'if v["verdict"] != "NON JUGEABLE":')],
+    # S06, S07 recalés le 28-11-2026 (lot I1FIX2, D1 : la lecture passe des verdicts/ au registre des essais) ; même visée
+    "S06_non_jugeable_compte": [(P, 'if d <= limite and res["verdict"] != "NON JUGEABLE":', 'if d <= limite:')],
+    "S07_verdicts_futurs_comptes": [(P, 'if d <= limite and res["verdict"] != "NON JUGEABLE":',
+                                     'if res["verdict"] != "NON JUGEABLE":')],
     "S08_chevauchement_sur_la_plus_grande": [(P, "return len(a & b) / min(len(a), len(b))",
                                               "return len(a & b) / max(len(a), len(b))")],
     "S09_strictement_plus_d_une_fois_sur_deux": [(P, '("chevauchement", chev >= s_chev)', '("chevauchement", chev > s_chev)')],
@@ -85,6 +88,10 @@ SABOTAGES = {
     "S17_frais_oublies": [(P, '        s[rang[o["date_sortie"]]] -= o["frais"]\n', "")],
     "S18_reechantillonnage_absent": [(P, "    for _ in range(reechantillonnages):\n", "    for _ in range(0):\n")],
     "S19_graine_non_fixee": [(P, "    rng = np.random.default_rng(graine)\n", "    rng = np.random.default_rng()\n")],
+    # (lot I1FIX2, 28-11-2026, A-1127) des corrélations faussées (chacune élevée au carré : la matrice reste une matrice de
+    # corrélation, mais chaque ressemblance est affaiblie) doivent faire rougir E1b. Une première version (corrélation
+    # des valeurs absolues des gains) restait MUETTE : elle ne déplaçait k que de moins de 5 %.
+    "S20_correlation_faussee": [(P, "    w, V = np.linalg.eigh(np.corrcoef(X))\n", "    w, V = np.linalg.eigh(np.corrcoef(X) ** 2)\n")],
 }
 
 
@@ -109,8 +116,10 @@ def fabriquer_le_materiau(racine, chemin):
     # les versions nommées 0144, 0529 et 2454 sont de l'univers entier : leurs opérations couvrent les 10 valeurs
     valeurs = sorted({o["valeur"] for _, ops, _ in res for o in ops})
     t0 = p["temoin"][versions[0]["id_version"]]
-    cal = sorted({b["date"] for m in valeurs for b in p["cours"][m]
-                  if t0["periode_debut"] <= b["date"] <= t0["periode_fin"]})
+    # (lot I1FIX2, 28-11-2026, A-1127) calendrier de l'expert : du début de la période à la DERNIÈRE SORTIE (ligne 63 ;
+    # REFK §1 point 2) — sur la partie de réglage, des positions ouvertes avant le 2025-07-24 sortent après
+    fin = max(o["date_sortie"] for _, ops, _ in res for o in ops)
+    cal = sorted({b["date"] for m in valeurs for b in p["cours"][m] if t0["periode_debut"] <= b["date"] <= fin})
     jours = set(cal)
     close = {m: {b["date"]: b["close"] for b in p["cours"][m] if b["date"] in jours} for m in valeurs}
     with open(chemin, "wb") as f:
@@ -205,17 +214,25 @@ def cas(prog, racine, materiau):
         o = K._un_jeton(mat["ops"][vid]) if un_jeton else mat["ops"][vid]
         return K._serie_valorisee_chaque_soir(o, close, dates_m, rang)
 
-    # E1 — CALIBRAGE DU k SUR UNE VRAIE FAMILLE : les 245 versions « TTE seule » de C5 (expert, complement_par_valeur.py :
-    # « univers TTE : 245 versions -> k équivalent 14.5 », premier calcul après la graine 20261114, 20 000 tirages).
+    # E1 — CALIBRAGE DU k SUR UNE VRAIE FAMILLE : les 245 versions « TTE seule » de C5, SUR LA PARTIE DE RÉGLAGE (recalé
+    # le 28-11-2026, lot I1FIX2 : A-1127, Jean-Luc, 28-11-2026 à 19h29 — l'outil se vérifie sur la partie de réglage,
+    # contre un calcul fait à part ; référence /home/claude/PLAN_R505/preuves/REFK_LIVRE.md §4 : « CALENDRIER : 407
+    # séances 2024-01-02 -> 2025-08-05 » ; « univers TTE : 245 versions -> k équivalent 11.7 », premier calcul après la
+    # graine 20261114, 20 000 tirages ; ±5 %, bruit de simulation mesuré par la contre-expertise, A-774). Avant : 644
+    # séances et 14,5, chiffres de l'expert sur l'ancien témoin.
     def e1():
         X = np.array([serie(v) for v in mat["tte"]])
         recon = max(abs(X[j].sum() - sum(o["net"] for o in mat["ops"][v])) for j, v in enumerate(mat["tte"]))
-        ok("E1a 644 séances, série = gain net de chaque version au centime (expert : écart 0,000000 €)",
-           len(cal) == 644 and recon < 0.01, (len(cal), recon))
+        # le calendrier du matériau va du début de la partie de réglage à la dernière sortie des versions JOUÉES ICI (TTE
+        # et nommées) ; les « 407 séances 2024-01-02 -> 2025-08-05 » de REFK portent sur les 2 695 versions : le compte
+        # se vérifie dans le calibrage complet (épreuve longue EssaisRessemblance), pas ici
+        ok("E1a calendrier depuis le 2024-01-02 (partie de réglage), série = gain net de chaque version au centime "
+           "(REFK : écart 0,000000 €)", cal[0] == "2024-01-02" and cal[-1] <= "2025-08-05" and recon < 0.01,
+           (len(cal), cal[0], cal[-1], recon))
         rng = np.random.default_rng(K.GRAINE)
         k = K.k_de_la_barre(K._barre_du_maximum(K._racine_de_la_correlation(X), rng, K.TIRAGES, 0.05), 0.05)
-        ok("E1b k équivalent des 245 versions TTE à ±5 %% de 14,5 (publié) ; égal au dixième : %s" % (round(k, 1) == 14.5),
-           abs(k - 14.5) <= 0.05 * 14.5, round(k, 3))
+        ok("E1b k équivalent des 245 versions TTE à ±5 %% de 11,7 (REFK) ; égal au dixième : %s" % (round(k, 1) == 11.7),
+           abs(k - 11.7) <= 0.05 * 11.7, round(k, 3))
         m = K.mesurer_le_nombre_effectif(X, 0.05)
         ok("E1c la mesure complète : k plein = ce calcul, k prudent ≥ k plein, entre 1 et 245",
            abs(m["k_plein"] - k) < 1e-9 and m["k_prudent"] >= m["k_plein"] and 1 <= m["k_prudent"] <= 245,
@@ -262,40 +279,47 @@ def cas(prog, racine, materiau):
            abs(K.k_de_la_barre(3.18467, 0.05) - 69) < 0.05, K.k_de_la_barre(3.18467, 0.05))
     essai("E2", e2)
 
-    # E3 — LE COMPTE k DU JUGE : arrondi prudent, borné à n, plus les verdicts déjà rendus (A-1082)
+    # E3 — LE COMPTE k DU JUGE : arrondi prudent, borné à n, plus les jugements déjà inscrits (A-1082). RECALÉ LE
+    # 28-11-2026 (lot I1FIX2, D1 du relecteur neuf de I1FIX) : les jugements se lisent au registre des essais (le journal
+    # des jugements d'A-1082 : « compter k par programme à partir du journal des jugements »), plus au dossier verdicts/
+    # que personne n'écrit ; les entrées sont passées EN MÉMOIRE (`entrees_du_registre`) ; la lecture du registre au
+    # dépôt distant s'éprouve dans EPREUVES_J_PORTE_D_ENTREE (V12)
     def e3():
         tmp = tempfile.mkdtemp(prefix="W2c_verdicts_")
         try:
             g = np.random.default_rng(11)
             s = g.standard_normal((3, 300))
             s[1] = s[0] + 0.3 * s[1]
-            r = K.compter_les_essais(s, tmp, "2026-11-27T21:00:00+01:00", table=table)
+            r = K.compter_les_essais(s, tmp, "2026-11-27T21:00:00+01:00", table=table, entrees_du_registre={})
             kp = r["mesure"]["k_prudent"]
             ok("E3a k des versions = k prudent arrondi vers le HAUT (jamais vers le bas)",
                r["k_des_versions"] == min(math.ceil(kp - 1e-9), 3) and kp != int(kp), (kp, r["k_des_versions"]))
-            ok("E3b sans dossier verdicts/ : aucune autre stratégie (« zéro à ce jour », A-1082)",
+            ok("E3b registre des essais vide : aucune autre stratégie (« zéro à ce jour », A-1082)",
                r["autres_strategies_jugees"] == 0 and r["k"] == r["k_des_versions"])
             ok("E3c l'empreinte des séries est rendue", r["empreinte_des_series"].startswith("sha256:"))
             indep = g.standard_normal((3, 300))
-            r2 = K.compter_les_essais(indep, tmp, "2026-11-27T21:00:00+01:00", table=table)
+            r2 = K.compter_les_essais(indep, tmp, "2026-11-27T21:00:00+01:00", table=table, entrees_du_registre={})
             ok("E3d k des versions borné à n quand le bruit le pousse au-delà",
                r2["mesure"]["k_prudent"] > 3 and r2["k_des_versions"] == 3, r2["mesure"]["k_prudent"])
-            os.makedirs(os.path.join(tmp, "verdicts"))
+            e = {}
             for nom, fiche, date, mot in (("a", "F1", "2026-11-20T10:00:00+01:00", "RÉFUTÉE"),
                                           ("b", "F2", "2026-11-21T10:00:00+01:00", "NON JUGEABLE"),
                                           ("c", "F1", "2026-11-22T10:00:00+01:00", "NON TRANCHÉE"),
                                           ("d", "F3", "2026-11-28T10:00:00+01:00", "RÉFUTÉE")):
-                with open(os.path.join(tmp, "verdicts", nom + ".json"), "w", encoding="utf-8") as f:
-                    json.dump({"fiche_id": fiche, "date_verdict": date, "verdict": mot}, f)
-            n, liste = K.strategies_deja_jugees(tmp, "2026-11-27T21:00:00+01:00")
-            ok("E3e verdicts comptés : avant l'instant, hors NON JUGEABLE, un rejugement compte (« À PRÉCISER » ⑩)",
+                e["p" + nom] = {"nature": "PREENREGISTREMENT", "fiche_id": fiche, "horodatage_paris": date}
+                e["r" + nom] = {"nature": "RESULTAT", "preenregistrement": "p" + nom, "horodatage_paris": date,
+                                "echec": "", "resultat": {"verdict": mot, "motif": "", "premier_controle_bloquant": ""}}
+            n, liste = K.strategies_deja_jugees(tmp, "2026-11-27T21:00:00+01:00", entrees=e)
+            ok("E3e jugements comptés : avant l'instant, hors NON JUGEABLE, un rejugement compte (« À PRÉCISER » ⑩)",
                n == 2 and sorted(x[0] for x in liste) == ["F1", "F1"], liste)
-            r3 = K.compter_les_essais(s, tmp, "2026-11-27T21:00:00+01:00", table=table)
-            ok("E3f k = k des versions + verdicts déjà rendus", r3["k"] == r3["k_des_versions"] + 2, r3["k"])
-            with open(os.path.join(tmp, "verdicts", "e.json"), "w", encoding="utf-8") as f:
-                json.dump({"fiche_id": "F4", "date_verdict": "2026-11-23T10:00:00+01:00", "verdict": "VALIDÉE"}, f)
-            ok("E3g un mot de verdict hors du contrat : refus", leve(K.strategies_deja_jugees, tmp, "2026-11-27T21:00:00+01:00"))
-            ok("E3h un instant sans fuseau : refus", leve(K.strategies_deja_jugees, tmp, "2026-11-27T21:00:00"))
+            r3 = K.compter_les_essais(s, tmp, "2026-11-27T21:00:00+01:00", table=table, entrees_du_registre=e)
+            ok("E3f k = k des versions + jugements déjà inscrits", r3["k"] == r3["k_des_versions"] + 2, r3["k"])
+            e["re"] = dict(e["ra"], resultat={"verdict": "VALIDÉE", "motif": "", "premier_controle_bloquant": ""})
+            ok("E3g un mot de verdict hors du contrat : refus",
+               leve(lambda: K.strategies_deja_jugees(tmp, "2026-11-27T21:00:00+01:00", entrees=e)))
+            del e["re"]
+            ok("E3h un instant sans fuseau : refus",
+               leve(lambda: K.strategies_deja_jugees(tmp, "2026-11-27T21:00:00", entrees=e)))
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     essai("E3", e3)
@@ -310,20 +334,23 @@ def cas(prog, racine, materiau):
         ok("E4c une case illisible : refus", leve(K.risque_global, t))
     essai("E4", e4)
 
-    # E5 — CALIBRAGE DE LA RESSEMBLANCE SUR DE VRAIES VERSIONS DE C5, un jeton (collège, §3 : « tp 2 % contre tp 3 % […]
-    # ρ = 0.67 · chevauchement = 0.85 ; tp 2 % contre tp 8 % : ρ = 0.35 · chevauchement = 0.65 » ; « DG seule contre TTE
-    # seule : ρ = -0.08 · chevauchement = 0.00 »)
+    # E5 — LA RESSEMBLANCE SUR DE VRAIES VERSIONS DE C5, un jeton. RECALÉ LE 28-11-2026 (lot I1FIX2, A-1127) : les
+    # chiffres publiés du collège (tp 2 % / 3 % : ρ 0.67, chevauchement 0.85 ; tp 2 % / 8 % : 0.35, 0.65 ; DG / TTE :
+    # -0.08, 0.00) portaient sur l'ancienne période et n'ont PAS été recalculés sur la partie de réglage (REFK ne les
+    # donne pas) : NON VÉRIFIÉS, retirés de la comparaison. Reste la PROPRIÉTÉ sur de vraies lignes : ρ dans [-1 ; 1],
+    # chevauchement dans [0 ; 1], « semblables » = (ρ ≥ seuil OU chevauchement ≥ seuil), seuils lus à la loi.
     def e5():
-        for nom, a, b, rho_p, chev_p, semblables in (
-                ("tp 2 % / tp 3 %", "C5E10-OBS-V1-E01-0144", "C5E10-OBS-V1-E01-0529", 0.67, 0.85, True),
-                ("tp 2 % / tp 8 %", "C5E10-OBS-V1-E01-0144", "C5E10-OBS-V1-E01-2454", 0.35, 0.65, True),
-                ("DG / TTE", "C5E10-OBS-V1-E01-0924", "C5E10-OBS-V1-E01-0915", -0.08, 0.00, False)):
+        s_rho, s_chev = K.seuils_de_ressemblance(table)
+        for nom, a, b in (("tp 2 % / tp 3 %", "C5E10-OBS-V1-E01-0144", "C5E10-OBS-V1-E01-0529"),
+                          ("tp 2 % / tp 8 %", "C5E10-OBS-V1-E01-0144", "C5E10-OBS-V1-E01-2454"),
+                          ("DG / TTE", "C5E10-OBS-V1-E01-0924", "C5E10-OBS-V1-E01-0915")):
             oa, ob = K._un_jeton(mat["ops"][a]), K._un_jeton(mat["ops"][b])
             m = K.se_ressemblent(list(serie(a, True)), list(serie(b, True)), K.jours_en_position(oa, dates_m),
                                  K.jours_en_position(ob, dates_m), table)
-            ok("E5 %s : ρ %.2f et chevauchement %.2f (publiés), semblables %s" % (nom, rho_p, chev_p, semblables),
-               abs(m["correlation"] - rho_p) <= 0.005 and abs(m["chevauchement"] - chev_p) <= 0.005
-               and m["semblables"] is semblables, (round(m["correlation"], 4), round(m["chevauchement"], 4), m["par"]))
+            ok("E5 %s (NON VÉRIFIÉ contre le collège) : ρ et chevauchement bornés, « semblables » suit les seuils de la loi"
+               % nom, -1.0 <= m["correlation"] <= 1.0 and 0.0 <= m["chevauchement"] <= 1.0
+               and m["semblables"] is (m["correlation"] >= s_rho or m["chevauchement"] >= s_chev),
+               (round(m["correlation"], 4), round(m["chevauchement"], 4), m["par"]))
     essai("E5", e5)
 
     # E6 — LE CHEVAUCHEMENT : dénominateur = la plus petite des deux ; « au moins une fois sur deux » (≥)
