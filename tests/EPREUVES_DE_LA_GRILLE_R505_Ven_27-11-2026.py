@@ -72,7 +72,9 @@ IDS_ATTENDUS = (["E2-%d" % i for i in range(1, 6)] + ["E3-S%d" % i for i in rang
                 + ["E4-%d" % i for i in range(1, 5)] + ["E5-%d" % i for i in range(1, 7)]
                 + ["E6-%d" % i for i in range(1, 7)] + ["AFF-%d" % i for i in range(1, 12)]
                 + ["DIR-%d" % i for i in range(1, 7)] + ["VERDICT-%d" % i for i in range(1, 5)])
-SEUILS_ATTENDUS = 33
+# (lot I1FIX3, 29-11-2026) 33 → 35 : la loi de travail-carte 0ad8edf63 ajoute tirages_du_hasard_achat_non_termine (A-1128)
+# et tirages_du_hasard_maximum (A-1133) à sa table ; recalage de la grille, deux lignes neuves (E5-TIRAGES-*).
+SEUILS_ATTENDUS = 35
 RETIRES_ATTENDUS = {"epoques_gagnantes_minimum", "voisins", "frais_doubles", "minimum_de_donnees"}
 
 SABOTAGES = [
@@ -599,14 +601,17 @@ def les_cas(racine, controleur, loi, backlog):
             cites = sorted(set(re.findall(r"A-\d+", backlog)) - lignes_propres, key=lambda a: int(a[2:]))
             if not cites:
                 return False, "le BACKLOG lu n'a aucun numéro cité sans ligne propre : le cas ne peut pas se jouer"
-            passes = [c for c in cites if not a_faute(ctl(avec("E5-6", decisions=c)), "E5-6", c)]
+            # (lot I1FIX3) les fautes visées sont celles du BACKLOG (« absente du BACKLOG lu ») : depuis L4-1, un numéro absent
+            # de la LOI fait aussi une faute, qui tairait un sabotage de la lecture du BACKLOG (Z7 à Z7d muets sinon)
+            passes = [c for c in cites if not a_faute(ctl(avec("E5-6", decisions=c)), "E5-6", c, "absente du BACKLOG")]
             # un numéro écrit « | A-nnn | » AU MILIEU d'une ligne (tableau, citation) n'est pas une ligne propre
             f_bk2 = os.path.join(tmp, "backlog_milieu.md")
             open(f_bk2, "w", encoding="utf-8").write(backlog + "\nrenvoi | A-99998 | au milieu d'une ligne\n")
             g2 = os.path.join(tmp, "g_milieu.csv")
             ecrire_grille(g2, col, avec("E5-6", decisions="A-99998"))
             r3 = G.controler(racine, g2, f_loi, f_bk2, voir_les_lots=True)
-            return (a_faute(r, "E5-6", "A-99999") and not passes and a_faute(r3, "E5-6", "A-99998"),
+            return (a_faute(r, "E5-6", "A-99999", "absente du BACKLOG") and not passes
+                    and a_faute(r3, "E5-6", "A-99998", "absente du BACKLOG"),
                     "%d faute(s) ; %d numéro(s) cités sans ligne, %d passent %s ; « | A-99998 | » au milieu : %d faute(s)"
                     % (len(r["fautes"]), len(cites), len(passes), passes[:5], len(r3["fautes"])))
 

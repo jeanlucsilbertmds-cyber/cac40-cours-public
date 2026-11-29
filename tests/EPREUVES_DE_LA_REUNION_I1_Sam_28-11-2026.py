@@ -106,6 +106,9 @@ SABOTAGES = {
                                             "                    if op is None or not est_non_terminee(op):\n")],
     "S31_apres_coup_admis": [("MODULE_QUAND_JOUER.py", '    if not getattr(decoupage, "jour_meme", False):\n',
                               "    if False:\n")],
+    "S32_forme_de_la_loi_non_lue": [("MODULE_JUGEMENT.py",
+                                     '        m = re.match(r"^\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|',
+                                     '        m = None and re.match(r"^\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|')],
     "S29_plafond_retire": [("MODULE_CONTROLE_2_DU_HASARD.py", "        if exige > plafond:\n", "        if False:\n")],
     "S30_plafond_illisible_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", "        if plafond is None:\n            return fin(",
                                      "        if False:\n            return fin(")],
@@ -131,6 +134,10 @@ def lancer(racine, sabotage):
         if os.path.isfile(seuils):
             os.makedirs(os.path.join(tmp, "seuils_reels", "donnees"))
             shutil.copy2(seuils, os.path.join(tmp, "seuils_reels", "donnees"))
+        # lot I1FIX3 : la loi v2 telle que travail-carte la porte (copie versée au dépôt), pour R21e
+        loi = os.path.join(racine, "echanges", "preuves_I1FIX3", "loi_R505_v2_travail-carte_0ad8edf63.md")
+        if os.path.isfile(loi):
+            shutil.copy2(loi, os.path.join(tmp, "loi_v2.md"))
         for fichier, avant, apres in (SABOTAGES[sabotage] if sabotage else []):
             p = os.path.join(prog, fichier)
             s = open(p, encoding="utf-8").read()
@@ -548,6 +555,16 @@ def cas(racine):
         r3 = C2.controle_2(ops, h, "30", k=3, table={"seuil_du_hasard": {"valeur": "0,05 ÷ k"}})
         ok("R21d table sans la ligne du plafond → INCONNU « A-1133 » (jamais « sans plafond »)",
            r3["etat"] == "INCONNU" and "A-1133" in r3["raison"], (r3["etat"], r3["raison"][:90]))
+        # R21e (coordinateur, 29-11-2026 vers 01h40) : la VRAIE ligne de la table de la loi v2 (R-732), « 1 000 000 ;
+        # au-delà, le contrôle 2 rend INCONNU et le dit (jamais réussi) », se lit — sinon, à l'installation, le fichier
+        # des seuils en attente archivé, le contrôle 2 serait toujours INCONNU ; une virgule au lieu du « ; » reste
+        # illisible (« 0,05 ÷ k, k d'A-1082 »)
+        tab = J.table_de_la_loi(open(os.path.join(racine, "loi_v2.md"), encoding="utf-8").read())
+        pl2, rp2 = C2.plafond_des_tirages(tab)
+        ok("R21e plafond lu à la VRAIE ligne de la loi v2 (« 1 000 000 ; au-delà… ») = 1 000 000", pl2 == 1000000,
+           (pl2, rp2[:80], tab.get("tirages_du_hasard_maximum", {}).get("valeur", "")[:40]))
+        s_h = J.seuil_de_la_loi(tab, "seuil_du_hasard", 3)
+        ok("R21f « 0,05 ÷ k, k d'A-1082 » (virgule, pas « ; ») reste illisible", s_h[0] is None, s_h)
     essai("R21", r21)
 
     def r22():

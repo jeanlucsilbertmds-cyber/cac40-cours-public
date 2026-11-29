@@ -3765,8 +3765,10 @@ def seuil_de_la_loi(table, cle, k=None):
     ⑤ SORTIE — DEUX valeurs : le nombre (ou None) et la raison (vide si le nombre est rendu). Exemple : sur la table du
       11-11-2026, ("seuil_de_preuve", k=69) → (0,000724…, "").
       [rend: 2]
-    ⑥ TRAITEMENT — ① clé absente → None · ② lire un nombre décimal (virgule ou point), suivi ou non de « ÷ k » ; toute
-      autre écriture (« 0,05 / k », « 1/20 ») → None · ③ « ÷ k » sans k entier ≥ 1 → None · ④ vérifier le domaine :
+    ⑥ TRAITEMENT — ① clé absente → None · ② lire un nombre décimal (virgule ou point), suivi ou non de « ÷ k » ; ou
+      (lot I1FIX3) la forme de la table v2 : un nombre aux milliers séparés par une espace, suivi ou non de « ÷ k »,
+      puis « ; » et une explication (« 1 000 000 ; au-delà, … ») ; toute autre écriture (« 0,05 / k », « 1/20 »,
+      « 0,05 ÷ k, k d'A-1082 ») → None · ③ « ÷ k » sans k entier ≥ 1 → None · ④ vérifier le domaine :
       « proba » dans ]0, 1], « positif » > 0, « entier » entier ≥ 1 ; hors domaine → None · ⑤ vérifier la STRICTESSE :
       au moins aussi strict que REFERENCES_DE_STRICTESSE (un « <= » : le seuil lu ne dépasse pas la référence ; un
       « >= » : il ne lui est pas inférieur) ; moins strict → None.
@@ -3786,8 +3788,15 @@ def seuil_de_la_loi(table, cle, k=None):
     texte = table[cle].get("valeur", "") if isinstance(table[cle], dict) else ""
     m = re.match(r"^\s*(\d+(?:[.,]\d+)?)\s*(÷\s*k)?\s*$", texte or "")
     if not m:
+        # (lot I1FIX3, 29-11-2026) LA FORME DE LA TABLE DE LA LOI V2 : un nombre, ses milliers séparés par une espace,
+        # puis « ; » et une explication — « 1 000 000 ; au-delà, le contrôle 2 rend INCONNU et le dit (jamais
+        # réussi) » (tirages_du_hasard_maximum, A-1133). Sans cette lecture, la ligne passée au REGISTRE à
+        # l'installation serait illisible, et le contrôle 2 toujours INCONNU. Le « ; » est exigé : « 0,05 ÷ k, k
+        # d'A-1082 » (une virgule) reste illisible, comme toute prose.
+        m = re.match(r"^\s*(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*(÷\s*k)?\s*;\s*\S", texte or "")
+    if not m:
         return None, "la case « %s » de la table de R-505 n'est pas un nombre : « %s »" % (cle, texte)
-    nombre = float(m.group(1).replace(",", "."))
+    nombre = float(re.sub(r"[ \u00a0\u202f]", "", m.group(1)).replace(",", "."))
     if m.group(2):
         if isinstance(k, bool) or not isinstance(k, int) or k < 1:
             return None, "k inconnu (%r) : « %s » ne se calcule pas" % (k, texte)
