@@ -1946,7 +1946,10 @@ except (OSError, ValueError) as _e:
 # clé « epreuves_longues » : code → {« chemin », « arguments », « pourquoi »}. Une demande ne porte QUE des codes ; la
 # commande jouée est celle de la table de la version éprouvée, jamais un argument venu de la demande. La forme d'un
 # code est celle d'un code de série (CODE_DE_SERIE) : elle devient du texte du circuit et du relais.
-EPREUVES_AU_PLUS = 64                 # codes au plus dans la table : une demande « toutes » reste sous 1 000 octets
+# Codes au plus dans la table : une demande qui les nomme tous reste sous TAILLE_DE_DEMANDE (1 000 octets). 64 → 67 le
+# 29-11-2026 (lot ALIMENTER, décision de Jean-Luc de 13h53 de produire les preuves ; la table était pleine, et rien ne
+# se retire sans accord) : la demande qui nomme les 67 codes mesure 930 octets (pointe de 40 caractères comprise).
+EPREUVES_AU_PLUS = 67
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
@@ -4275,6 +4278,9 @@ FAMILLES_DES_CIRCUITS_PUBLICS = {
     os.path.basename(CIRCUIT_CERTIFICATION): LONGS,     # A-896 : la file unique
     "telecharger_consensus_archive.yml": PEUT_ATTENDRE,     # posée à la main au dépôt public (ÉTUDE 19 § 10, A-534)
     "essai_archives_web.yml": PEUT_ATTENDRE,                # posée à la main au dépôt public (ÉTUDE 19 § 10, A-534)
+    # posée au dépôt public depuis circuits_publics_a_installer/ (A-1132, 28-11-2026) : un job toutes les 15 minutes,
+    # quelques minutes, qui peut attendre son tour ; les épreuves qu'il demande passent par le relais et le réservoir
+    "alimenter_github.yml": PEUT_ATTENDRE,
     os.path.basename(CIRCUIT_SERIES): LONGS,
     os.path.basename(CIRCUIT_EPREUVES): LONGS,
 }
