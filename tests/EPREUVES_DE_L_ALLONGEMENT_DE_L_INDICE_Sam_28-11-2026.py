@@ -9,12 +9,14 @@ hasard » rendait INCONNU pour toute opération dont le jour manque au découpag
 (A-1120). Ces épreuves vérifient, une propriété par cas : la lecture est celle d'origine, l'ajout ne réécrit rien, les
 garde-fous arrêtent, et le contrôle 2 ne rend plus INCONNU pour jour absent entre le 05-10 et le 11-11-2026.
 
-① RÔLE — Les épreuves du lot INDICE (cas A1 à A8) et leurs sabotages.
+① RÔLE — Les épreuves du lot INDICE (cas A0 à A11 ; A0, A9 à A11 : le registre de provenance, A-1139) et leurs
+  sabotages.
 ② CONTEXTE D'APPEL — À la main ou par GitHub : `python3 -B tests/EPREUVES_DE_L_ALLONGEMENT_DE_L_INDICE_Sam_28-11-2026.py
   <racine> [--saboter]`.
 ③ ENTRÉE — La racine d'un dépôt : programmes/, donnees/sources_indice/ (l'indice allongé et les deux réponses de Yahoo
   rangées, bruts_yahoo_24-10-2026 et bruts_yahoo_28-11-2026), donnees/indice_cac40_quotidien.csv,
-  donnees/CALENDRIER_EURONEXT.csv, donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv.
+  donnees/CALENDRIER_EURONEXT.csv, donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv, donnees/PROVENANCE_DES_FICHIERS.csv (où
+  l'indice allongé est inscrit à son empreinte, A-1139).
 ④ CONDITIONS D'ENTRÉE — Ces fichiers existent ; aucune connexion réseau n'est faite (les réponses de Yahoo sont lues au
   dépôt).
 ⑤ SORTIE — Le code de sortie : 0 tout vert (et, avec --saboter, chaque sabotage mord) ; 1 sinon ; 2 si le contrôle n'a
@@ -32,6 +34,7 @@ garde-fous arrêtent, et le contrôle 2 ne rend plus INCONNU pour jour absent en
 """
 import csv
 import datetime
+import hashlib
 import json
 import os
 import shutil
@@ -45,7 +48,8 @@ BRUT_24_10 = os.path.join("donnees", "sources_indice", "bruts_yahoo_24-10-2026",
 BRUT_28_11 = os.path.join("donnees", "sources_indice", "bruts_yahoo_28-11-2026", "FCHI_2026-08-18_2026-11-28.json")
 FIN_D_ORIGINE = "2026-10-02"
 MIDI = datetime.datetime(2026, 11, 28, 12, 0, tzinfo=ZoneInfo("Europe/Paris"))
-A_COPIER = ["programmes", os.path.join("donnees", "sources_indice"), os.path.join("donnees", "indice_cac40_quotidien.csv"),
+PROVENANCE = os.path.join("donnees", "PROVENANCE_DES_FICHIERS.csv")   # A-1139 : le programme y réinscrit sa ligne
+A_COPIER = ["programmes", os.path.join("donnees", "sources_indice"), PROVENANCE, os.path.join("donnees", "indice_cac40_quotidien.csv"),
             os.path.join("donnees", "CALENDRIER_EURONEXT.csv"), os.path.join("donnees", "REGLAGES_DES_TYPES_DE_MARCHE.csv")]
 PROG = os.path.join("programmes", "ALLONGER_L_INDICE_CAC40.py")
 SABOTAGES = {
@@ -58,6 +62,11 @@ SABOTAGES = {
     "S5_fichier_reecrit": [(PROG, '    neuf = avant + "".join(',
                             '    neuf = avant.replace(b"\\r", b"").replace(b"5917.37,5917.37", b"5917.37,5917.4") + "".join(')],
     "S6_date_retiree_du_fichier": "retirer 2026-10-20",
+    # A-1139 : l'inscription au registre retirée → A9 doit rougir ; la vérification d'avant écriture retirée → A10, A11
+    "S7_provenance_non_inscrite": [(PROG, "        inscrire_la_provenance(racine, avant, source, adresse, aujourd_hui, "
+                                          "neuves, derniere)", "        pass")],
+    "S8_verification_tuee": [(PROG, "    refus = verifier_la_provenance(racine, avant, None if adresse else source)",
+                              '    refus = ""')],
 }
 
 
@@ -111,8 +120,22 @@ def jouer(racine):
     ok("A1 lecture d'origine : réponse du 24-10 = colonne yahoo du fichier jusqu'au 02-10 (%d séances)" % len(col),
        y24 == col and len(col) > 6000, (len(y24), len(col), sorted(set(y24) ^ set(col))[:5]))
 
-    def remettre(octets=origine):
+    registre = os.path.join(racine, PROVENANCE)
+    registre_allonge = open(registre, "rb").read()      # le registre du dépôt : il décrit le fichier allongé
+    empreinte = lambda o: hashlib.sha256(o).hexdigest()
+    # le même registre, la ligne de l'indice ramenée à l'état d'origine (seule l'empreinte compte pour l'écriture)
+    # (la colonne sha256 seule : l'empreinte figure aussi dans la preuve des trois fichiers gardés, A-1139 ②)
+    tete = (INDICE.replace(os.sep, "/") + ",").encode()
+    registre_origine = registre_allonge.replace(tete + empreinte(allonge).encode(), tete + empreinte(origine).encode())
+    n0 = [r["sha256"] for r in csv.DictReader(registre_allonge.decode("utf-8").splitlines())
+          if r["fichier"] == INDICE.replace(os.sep, "/")]
+    ok("A0 le registre du dépôt inscrit l'indice allongé à son empreinte, une ligne",
+       n0 == [empreinte(allonge)] and registre_origine != registre_allonge, (n0, empreinte(allonge)[:16]))
+
+    def remettre(octets=origine, reg=None):
         open(cible, "wb").write(octets)
+        open(registre, "wb").write(reg if reg is not None else (registre_origine if octets == origine
+                                                                else registre_allonge))
 
     def lancer(maintenant=MIDI, brut=BRUT_28_11):
         return A.main([racine, "--brut", os.path.join(racine, brut)], maintenant=maintenant)
@@ -126,6 +149,20 @@ def jouer(racine):
     ok("A2 allongement refait à l'octet (%d lignes neuves), en-tête d'avant intact" % len(neuves),
        code == 0 and apres == allonge and apres.startswith(origine) and neuves and neuves[0].startswith("2026-10-05,,"),
        (code, len(apres), len(allonge)))
+    # A9 (A-1139 ①) : le programme a réinscrit LUI-MÊME la ligne de l'indice — empreinte du fichier allongé,
+    # producteur, dernière séance contenue, état précédent cité, réponse lue en `lu` — et K23 (la vraie fonction,
+    # CONTROLER_L_HISTORIQUE_LONG.maillons_manquants) remonte la chaîne sans refus.
+    import CONTROLER_L_HISTORIQUE_LONG as H
+    lignes_reg = [r for r in csv.DictReader(open(registre, encoding="utf-8", newline=""))
+                  if r["fichier"] == INDICE.replace(os.sep, "/")]
+    l9 = lignes_reg[0] if len(lignes_reg) == 1 else {}
+    k23 = H.maillons_manquants(racine, [INDICE.replace(os.sep, "/")])
+    ok("A9 registre réinscrit par le programme : empreinte, producteur, dernière séance 2026-11-27, état d'avant, "
+       "réponse lue ; K23 sans refus",
+       len(lignes_reg) == 1 and l9["sha256"] == empreinte(allonge) and l9["produit_par"] == A.MOI
+       and "DERNIÈRE SÉANCE CONTENUE : 2026-11-27" in l9["preuve"] and empreinte(origine) in l9["preuve"]
+       and BRUT_28_11.replace(os.sep, "/") in l9["lu"].split(";") and k23 == [],
+       (len(lignes_reg), l9.get("sha256", "")[:16], l9.get("produit_par"), k23[:2]))
     # A3 : relancé, rien à ajouter, rien ne change
     code = lancer()
     ok("A3 relance : rien à ajouter, fichier inchangé", code == 0 and open(cible, "rb").read() == allonge, code)
@@ -164,6 +201,19 @@ def jouer(racine):
     code = lancer(maintenant=datetime.datetime(2026, 11, 27, 12, 0, tzinfo=ZoneInfo("Europe/Paris")))
     der = open(cible, "rb").read().decode("utf-8").splitlines()[-1]
     ok("A7 le 27-11 à midi : dernière séance ajoutée le 26-11", code == 0 and der.startswith("2026-11-26,"), (code, der))
+    # A10 (A-1139) : une réponse --brut que le registre n'inscrit pas comme téléchargement → code 2, rien n'est écrit
+    copie = os.path.join(os.path.dirname(BRUT_28_11), "COPIE_NON_INSCRITE.json")
+    shutil.copy2(os.path.join(racine, BRUT_28_11), os.path.join(racine, copie))
+    remettre()
+    code = lancer(brut=copie)
+    ok("A10 réponse non inscrite au registre → code 2, indice et registre intacts",
+       code == 2 and open(cible, "rb").read() == origine and open(registre, "rb").read() == registre_origine, code)
+    os.remove(os.path.join(racine, copie))
+    # A11 (A-1139) : l'état présent de l'indice n'est pas celui que le registre inscrit → code 2, rien n'est écrit
+    remettre(origine, reg=registre_allonge)
+    code = lancer()
+    ok("A11 état d'avant non inscrit au registre → code 2, indice et registre intacts",
+       code == 2 and open(cible, "rb").read() == origine and open(registre, "rb").read() == registre_allonge, code)
     remettre(allonge)
 
     # A8 (l'épreuve demandée, sur le découpage RÉEL du fichier allongé) : une fiche fictive dont chaque signal tombe une
