@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=EssaisRessemblance,Pilotage,CircuitSeries,CircuitPublic,Relais,NuitDecoupee,Certification,VenteUnique,MessageDuSoir,VingtAns,RegistreEssais,Bloc5A,DossierLancement,RegistreStrategies,CircuitLecteur,Tri,Moulinette,ArriveeSignaux
+pointe=741031fb5a1cdd1aa09508441df77aebd53c1eca
