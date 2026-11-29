@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Alimenter,AlimenterSabots,LargeurCircuits,EtatTravaux,PublicationAuto
+pointe=2d268d6e9fff20fda8df8db57903e85e5ce9469b
