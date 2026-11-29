@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Bloc5A,PorteEntree,VeriteJuge,JugeLecteur,EssaisRessemblance,ChaineC5,Enchainer,Lanceur,Tri,Moulinette,MoulinetteEssai,ContratNuit,ContratSabot,EnvoiEpreuves,ProprietesChaine,PublicationAuto,PublicationAutoSabot
+pointe=f69f0603130704c5e8288480e61f9c0d316d9897
