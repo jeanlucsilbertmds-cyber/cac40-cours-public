@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=LectureCours,JugeLecteur,PorteEntree,ContratNuit,ContratSabot
+pointe=6c56450014cb14a863743efab22ccbdc15593c89
