@@ -28,7 +28,7 @@ plan R505, refait par le lot L5-CORR d'après la relecture V1. Simulation unique
 ⑩ EFFET — Écrit dans des dossiers temporaires, effacés à la fin ; ne touche pas la racine.
 ⑪ TERMINAISON — Rend la main ; chaque épreuve est bornée.
 """
-import contextlib, csv, importlib.util, io, json, math, os, shutil, sys, tempfile, traceback
+import contextlib, csv, datetime, importlib.util, io, json, math, os, shutil, sys, tempfile, traceback
 
 PROG = "DATER_LES_TYPES_DE_MARCHE"
 VOISINS = ("CONTRATS_DES_FICHIERS", "CALENDRIER_DE_LA_BOURSE", "METEO_DU_MARCHE")
@@ -465,10 +465,10 @@ def e09_mesures_du_chat(m, racine):
     attendu = {0.15: (17, 84, 167), 0.20: (8, 152, 482.5), 0.25: (6, 152, 709)}
     for seuil, (cy, ba, ha) in attendu.items():
         mm = m.mesurer(m.dater(racine, {"methode": "LT", "durees_minimales": "non", "seuil_de_hausse": seuil,
-                                        "seuil_de_baisse": seuil})[0])
+                                        "seuil_de_baisse": seuil}, jusqu_au=FIN)[0])
         assert (mm["cycles_sommet_a_sommet"], mm["baisse_mediane"], mm["hausse_mediane_avec_fin"]) == (cy, ba, ha), (seuil, mm)
     for fen, (a, c) in {20: (7.5, 20), 60: (18.5, 58)}.items():
-        mm = m.mesurer(m.dater(racine, {"fenetre_de_volatilite": fen})[0])
+        mm = m.mesurer(m.dater(racine, {"fenetre_de_volatilite": fen}, jusqu_au=FIN)[0])
         assert (mm["agite_median"], mm["calme_median"]) == (a, c), (fen, mm)
 
 
@@ -647,7 +647,9 @@ def e14_dates_sans_type(m, racine):
     ⑪ TERMINAISON — Rend la main ou lève.
       [sort: non]
     """
-    lignes, _ = m.dater(racine)
+    # lot INDICE (28-11-2026) : l'indice va désormais au-delà du 11-11-2026 ; l'épreuve garde son jeu en datant
+    # jusqu'au FIN, et le 11-11-2026 reste « après la dernière séance datée »
+    lignes, _ = m.dater(racine, jusqu_au=FIN)
     t, mo = m.types_aux_dates(lignes, ["1999-12-31", lignes[0]["date"], lignes[-1]["date"], "2026-11-11"])
     assert t["1999-12-31"] == "INCONNU" and mo["1999-12-31"] == "avant la première séance datée", (t, mo)
     assert t[lignes[0]["date"]] == "INCONNU" and mo[lignes[0]["date"]] == "volatilité pas encore connue", (t, mo)
@@ -655,7 +657,7 @@ def e14_dates_sans_type(m, racine):
     assert t["2026-11-11"] == "INCONNU" and mo["2026-11-11"] == "après la dernière séance datée", (t, mo)
     with open(os.path.join(racine, TEMOIN), encoding="utf-8") as f:
         temoin = sorted({r["date"] for r in csv.DictReader(f)})
-    indice = set(dates_brutes(racine))
+    indice = set(d for d in dates_brutes(racine) if d <= FIN)
     sans = [d for d in temoin if d not in indice]
     assert "2016-03-28" in sans and "2026-11-11" in sans, sans[:3]
     t, mo = m.types_aux_dates(lignes, temoin)
@@ -701,7 +703,9 @@ def e15_periode_et_figeage(m, racine):
     assert f2["empreinte_entree"] == ctx["empreinte_entree"] and len(relu) == len(lignes)
     assert all(a["type"] == b["type"] and a["date"] == b["date"] for a, b in zip(relu, lignes))
     doit_lever(m.figer, racine, j, chemin)
-    doit_lever(m.figer, racine, "2026-11-11", os.path.join(t, "apres.csv"))
+    # lot INDICE (28-11-2026) : la date « après l'indice » se calcule sur le fichier, elle ne s'écrit plus à la main
+    apres_l_indice = (datetime.date.fromisoformat(brut[-1]) + datetime.timedelta(days=1)).isoformat()
+    doit_lever(m.figer, racine, apres_l_indice, os.path.join(t, "apres.csv"))
     rang_dans = 1 + 100
     revise = racine_avec_indice(racine, lambda l: [x if k != rang_dans else [x[0], x[1], str(float(x[2] or x[1]) + 1)]
                                                     for k, x in enumerate(l)])
