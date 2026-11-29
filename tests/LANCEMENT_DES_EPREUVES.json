@@ -798,6 +798,9 @@
     "--saboter"
    ],
    "pourquoi": "variante « --saboter » de PublicationAuto : chaque sabotage de l'épreuve doit faire rougir sa propriété (R-731). Jouée jusqu'ici par tranches sur la machine du Chat (note de la branche, tour 6) ; durée entière NON MESURÉE ici, d'où GitHub"
-  }
+  },
+  "Alimenter": {"chemin": "tests/EPREUVES_D_ALIMENTER_GITHUB_Sam_28-11-2026.py", "arguments": ["{copie}"], "pourquoi": "lot ALIMENTER du plan R505 (A-1132, A-1134 ; décision de Jean-Luc du 29-11-2026 à 13h53, « 1 » : produire les preuves demandées par le RELU de Cowork) : les 22 épreuves de programmes/ALIMENTER_GITHUB.py (8 s sur la machine du Chat le 29-11-2026) ; les 13 sabotages se jouent par AlimenterSabots"},
+  "AlimenterSabots": {"chemin": "tests/EPREUVES_D_ALIMENTER_GITHUB_Sam_28-11-2026.py", "arguments": ["{copie}", "--sabotages"], "pourquoi": "même décision : les 13 sabotages (environ 2 min sur la machine du Chat le 29-11-2026)"},
+  "LargeurCircuits": {"chemin": "tests/EPREUVES_DE_LA_LARGEUR_DES_CIRCUITS_Mar_17-11-2026.py", "arguments": ["{copie}"], "pourquoi": "même décision : la largeur des circuits publics avec la famille « peut attendre » de alimenter_github.yml (2 s sur la machine du Chat le 29-11-2026)"}
  }
 }
