@@ -2954,7 +2954,9 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       compté à part (W2bFIX-1, 28-11-2026 : comme les non terminées de la
       stratégie, A-1100), retiré des achats tirables de son type et REMPLACÉ par un
       autre achat tiré au sort dans le même type (A-1128, décision de Jean-Luc du
-      28-11-2026 à 19h30, « 1 ») ; un type qui n'a plus aucun achat qui se termine
+      28-11-2026 à 19h30, « 1 ») — y compris l'achat tiré à la dernière séance, pour
+      lequel `entree` rend None (I1-10, lot I1FIX3 du 29-11-2026 : il était sauté) ;
+      un type qui n'a plus aucun achat qui se termine
       laisse l'opération non tirée, comptée (`operations_sans_achat_termine`) ·
       ⑥ cumuler le gain net, le nombre de
       gagnantes et le nombre joué · ⑦ trier les taux et les gains, rendre trois
@@ -3120,11 +3122,17 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                     i = r.randrange(len(liste))
                     v, j = liste[i]
                     op = entree(v, j)
-                    if op is None or not est_non_terminee(op):
+                    if op is not None and not est_non_terminee(op):
                         break
                     # W2bFIX-1 puis A-1128 : position NON TERMINÉE, reconnue par LA seule règle (`est_non_terminee`,
                     # R-708) ; comme celles de la stratégie (A-1100), elle n'entre pas dans la somme — elle est
-                    # comptée, retirée des achats tirables du type (elle ne se terminera à aucun tirage) et remplacée
+                    # comptée, retirée des achats tirables du type (elle ne se terminera à aucun tirage) et remplacée.
+                    # I1-10 (relecture de Cowork du 28-11-2026 à 23h55, lot I1FIX3) : `entree` rend None pour un achat
+                    # tiré à la DERNIÈRE séance (MODULE_POSITIONS.vendre : aucune séance après l'achat) ; sa position ne
+                    # peut pas se terminer avant la fin des données : c'est un achat non terminé au sens d'A-1128, il
+                    # est donc REMPLACÉ lui aussi, jamais sauté (le saut faisait jouer au hasard moins d'opérations que
+                    # la version : une version pire que le hasard passait). Les candidats de « meme_type » sont des
+                    # achats déjà PERMIS par `admis` : None n'y veut pas dire « achat refusé ».
                     non_termines_tires += 1
                     if t_o not in restants:
                         restants[t_o] = list(cands)
@@ -3633,6 +3641,16 @@ SANS_OBJET_EN_CAS_1 = ("surapprentissage", "sharpe_degonfle")
 # détail (`minimum_a_782`, `au_dessus_du_minimum`). En cas 1, la loi v2 ne change rien (« LES DEUX CAS » gardés) : il
 # reste une CONDITION — lecture du lot W2bFIX, signalée dans sa note.
 AFFICHAGE_EN_CAS_2 = ("gain_bat_zero", "observations_independantes")
+# LES DRAPEAUX RETIRÉS PAR R-505 VERSION 2 (lot I1FIX3, 29-11-2026, défaut L4-3 de Cowork) : la loi, « CE QUI A ÉTÉ
+# RETIRÉ, ET POURQUOI » et sa table de correspondance, « ⑩ drapeaux voisins et frais doublés (DÉL-D13, DÉL-D36) :
+# retirés (A-1066, A-1068) ». A-1066 (Jean-Luc, 27-11-2026 à 13h25, « Au cas suivant ») : « la carte des voisins reste
+# AFFICHÉE comme diagnostic, sans seuil couperet » ; A-1068 (Jean-Luc, 27-11-2026 à 13h33, « Très bien, oui, fait comme
+# ça ») : le contrôle des frais doublés est « ABANDONNÉ et remplacé par une MESURE du GLISSEMENT […] ajoutée au calcul
+# des gains ». En cas 2 (la loi v2), ces deux contrôles ne décident donc plus : leur état est SANS_OBJET, leur rôle
+# AFFICHAGE, la mesure reçue reste dans le détail. Avant : ils restaient des CONDITIONS, et une stratégie bonne était
+# refusée par un critère retiré (sans auteur à la porte : « MESURE MANQUANTE voisins »). En cas 1, inchangés : la loi
+# v2 garde « LES DEUX CAS » sans dire si le retrait vaut aussi pour une stratégie figée (décision pour Jean-Luc, note).
+RETIRES_EN_CAS_2 = ("voisins", "frais_doubles")
 
 # LE MOTIF D'UNE NON TRANCHÉE, PAR CONTRÔLE QUI BLOQUE (R-505 ⑫, DÉL-D40 ; mots lus au contrat MOTIFS_DE_NON_TRANCHEE).
 # Les anciens C7 et C8 n'ont pas de mot à eux au contrat gelé : ils portent « NE BAT PAS ZÉRO », le contrôle étant nommé
@@ -3747,8 +3765,10 @@ def seuil_de_la_loi(table, cle, k=None):
     ⑤ SORTIE — DEUX valeurs : le nombre (ou None) et la raison (vide si le nombre est rendu). Exemple : sur la table du
       11-11-2026, ("seuil_de_preuve", k=69) → (0,000724…, "").
       [rend: 2]
-    ⑥ TRAITEMENT — ① clé absente → None · ② lire un nombre décimal (virgule ou point), suivi ou non de « ÷ k » ; toute
-      autre écriture (« 0,05 / k », « 1/20 ») → None · ③ « ÷ k » sans k entier ≥ 1 → None · ④ vérifier le domaine :
+    ⑥ TRAITEMENT — ① clé absente → None · ② lire un nombre décimal (virgule ou point), suivi ou non de « ÷ k » ; ou
+      (lot I1FIX3) la forme de la table v2 : un nombre aux milliers séparés par une espace, suivi ou non de « ÷ k »,
+      puis « ; » et une explication (« 1 000 000 ; au-delà, … ») ; toute autre écriture (« 0,05 / k », « 1/20 »,
+      « 0,05 ÷ k, k d'A-1082 ») → None · ③ « ÷ k » sans k entier ≥ 1 → None · ④ vérifier le domaine :
       « proba » dans ]0, 1], « positif » > 0, « entier » entier ≥ 1 ; hors domaine → None · ⑤ vérifier la STRICTESSE :
       au moins aussi strict que REFERENCES_DE_STRICTESSE (un « <= » : le seuil lu ne dépasse pas la référence ; un
       « >= » : il ne lui est pas inférieur) ; moins strict → None.
@@ -3768,8 +3788,15 @@ def seuil_de_la_loi(table, cle, k=None):
     texte = table[cle].get("valeur", "") if isinstance(table[cle], dict) else ""
     m = re.match(r"^\s*(\d+(?:[.,]\d+)?)\s*(÷\s*k)?\s*$", texte or "")
     if not m:
+        # (lot I1FIX3, 29-11-2026) LA FORME DE LA TABLE DE LA LOI V2 : un nombre, ses milliers séparés par une espace,
+        # puis « ; » et une explication — « 1 000 000 ; au-delà, le contrôle 2 rend INCONNU et le dit (jamais
+        # réussi) » (tirages_du_hasard_maximum, A-1133). Sans cette lecture, la ligne passée au REGISTRE à
+        # l'installation serait illisible, et le contrôle 2 toujours INCONNU. Le « ; » est exigé : « 0,05 ÷ k, k
+        # d'A-1082 » (une virgule) reste illisible, comme toute prose.
+        m = re.match(r"^\s*(\d{1,3}(?:[ \u00a0\u202f]\d{3})+|\d+(?:[.,]\d+)?)\s*(÷\s*k)?\s*;\s*\S", texte or "")
+    if not m:
         return None, "la case « %s » de la table de R-505 n'est pas un nombre : « %s »" % (cle, texte)
-    nombre = float(m.group(1).replace(",", "."))
+    nombre = float(re.sub(r"[ \u00a0\u202f]", "", m.group(1)).replace(",", "."))
     if m.group(2):
         if isinstance(k, bool) or not isinstance(k, int) or k < 1:
             return None, "k inconnu (%r) : « %s » ne se calcule pas" % (k, texte)
@@ -4654,6 +4681,12 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
             role = "CONDITION"       # un rôle inconnu compte comme le plus strict : il empêche la validation
         if cas == "2" and cle in AFFICHAGE_EN_CAS_2:
             role = "AFFICHAGE"       # A-1095 : en cas 2, le contrôle 1 est le Sharpe dégonflé ; celui-ci s'affiche
+        if cas == "2" and cle in RETIRES_EN_CAS_2:
+            # L4-3 (lot I1FIX3) : retirés par la loi v2 (A-1066, A-1068) — affichés, ils ne décident plus
+            role = "AFFICHAGE"
+            x["raison"] = ("retiré par R-505 v2 (A-1066, A-1068) : affiché, ne décide pas ; état mesuré : %s%s"
+                           % (x["etat"], (" — " + x["raison"]) if x.get("raison") else ""))
+            x["etat"] = "SANS_OBJET"
         x["role"] = role
     if cas != "1":
         for cle in SANS_OBJET_EN_CAS_1:
@@ -4701,14 +4734,15 @@ def verdict_par_inclusion(controles, ordre, cas):
 
     ① RÔLE — Écrire une fois la condition de « Validée sur des années jamais utilisées pour la régler (R-505) » :
       CHAQUE clé du contrat est présente, son état est dans ETATS_D_UN_CONTROLE, son rôle dans ROLES_D_UN_CONTROLE ;
-      une CONDITION est exactement PASSE, ou SANS_OBJET pour ⑧ en cas 1 ; un AFFICHAGE n'est jamais INCONNU.
+      une CONDITION est exactement PASSE, ou SANS_OBJET pour ⑧ en cas 1 ; un AFFICHAGE n'est jamais INCONNU ; en cas 2,
+      les drapeaux retirés par la loi v2 (RETIRES_EN_CAS_2, A-1066, A-1068) sont SANS_OBJET en AFFICHAGE (lot I1FIX3).
     ② CONTEXTE D'APPEL — `grille_de_validation` ; l'épreuve de B (cas générés depuis le contrat).
     ③ ENTRÉE — `controles` : {clé : contrôle} · `ordre` : CONTROLES_DU_VERDICT · `cas` : « 1 », « 2 » ou None.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la clé du premier contrôle qui empêche, dans l'ordre du contrat, ou "".
       [rend: 1]
     ⑥ TRAITEMENT — pour chaque clé de `ordre` : absente, pas un dictionnaire, état ou rôle hors contrat → elle ;
-      SANS_OBJET hors de ⑧ en cas 1 → elle ; CONDITION dont l'état n'est pas PASSE → elle ; AFFICHAGE INCONNU → elle.
+      SANS_OBJET hors de ⑧ en cas 1 et des retirés en cas 2 → elle ; CONDITION dont l'état n'est pas PASSE → elle ; AFFICHAGE INCONNU → elle.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Superviseur R-759 (11-11-2026), point 1 (a) : « Validée seulement si CHAQUE clé … ; tout autre cas
       donne INCONNU ». Un état « ROUGE », « passe » ou NaN ne fait plus jamais valider.
@@ -4728,7 +4762,9 @@ def verdict_par_inclusion(controles, ordre, cas):
         if etat == "SANS_OBJET":
             if cas == "1" and cle in SANS_OBJET_EN_CAS_1:
                 continue
-            return cle                   # SANS_OBJET n'est admis que pour ⑧ en cas 1, quel que soit le rôle
+            if cas == "2" and cle in RETIRES_EN_CAS_2 and role == "AFFICHAGE":
+                continue                 # L4-3 (lot I1FIX3) : drapeaux retirés par la loi v2 (A-1066, A-1068)
+            return cle                   # SANS_OBJET n'est admis que pour ⑧ en cas 1 (et les retirés en cas 2)
         if role == "CONDITION":
             if etat == "PASSE":
                 continue

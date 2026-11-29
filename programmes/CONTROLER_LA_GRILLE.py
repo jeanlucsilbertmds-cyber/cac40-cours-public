@@ -119,6 +119,45 @@ ETAPES_DE_LA_MISE_EN_DIRECT = ("6", "DIRECT")
 LIGNE_D_EMPREINTE = "LOI-EMPREINTE"
 # D3 : mots de l'extrait qui disent que le critère s'AFFICHE sans décider.
 MOTS_D_AFFICHAGE = re.compile(r"affich|ne décide|ne bloque", re.IGNORECASE)
+# L4-1 (lot I1FIX3, 29-11-2026) : les références qu'une case `decisions` peut citer, et que la LOI doit citer aussi.
+REFERENCES_CITEES = re.compile(r"A-\d+|n°\s?\d+|DÉL-D\d+|R-\d+")
+# L4FIX2 N1 (lot I1FIX3) : les paragraphes de la loi qui portent la mise en direct — ceux de l'« ÉTAPE 6 » jusqu'au
+# titre suivant, et celui qui commence par « EN DIRECT ». Une ligne de la grille est des étapes de la mise en direct
+# (ETAPES_DE_LA_MISE_EN_DIRECT) SI ET SEULEMENT SI son extrait est dans l'un d'eux (mesuré vrai sur la grille réelle :
+# 17 lignes, 0 écart).
+TITRES_DE_LA_MISE_EN_DIRECT = (re.compile(r"\*\*ÉTAPE 6\b"), re.compile(r"\*\*EN DIRECT\b"))
+
+
+def sections_de_la_mise_en_direct(paras):
+    """Rend, pour chaque paragraphe de la loi, vrai s'il porte la mise en direct (étape 6 ou « EN DIRECT »).
+
+    ① RÔLE — Rattacher un extrait à sa partie de la loi, pour confronter la case `etape` (L4FIX2 N1 de Cowork : la case
+      choisit la porte d'A-1109 et rien ne la confrontait ; passer une ligne de l'étape 5 en « 6 » la retirait de la
+      porte du verdict sans aucune faute).
+    ② CONTEXTE D'APPEL — `controler`, une fois.
+    ③ ENTRÉE — `paras` : les paragraphes non vides du bloc de la loi, dans l'ordre.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste de booléens, un par paragraphe.
+      [rend: 1]
+    ⑥ TRAITEMENT — un paragraphe qui commence (après « - » et espaces) par « ** » ouvre une partie, sauf l'« ÉPREUVE
+      D'ARRIVÉE » de l'étape 3 (un encadré de l'étape) ; la partie est « de la mise en direct » si son titre est l'un de
+      TITRES_DE_LA_MISE_EN_DIRECT.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1109 : « le VERDICT attend que toutes les lignes des étapes 1 à 5 soient branchées ; la MISE EN
+      DIRECT attend en plus celles de l'étape 6 et du suivi en direct ».
+    ⑨ CE QUI CLOCHE — Lit la FORME du texte du 27-11-2026 (titres en gras) ; une réécriture de forme peut la tromper :
+      l'épreuve la calibre sur le texte réel.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    rendu, courant = [], False
+    for p in paras:
+        tete = p.strip().lstrip("- ").strip()
+        if tete.startswith("**") and not tete.startswith("**ÉPREUVE D'ARRIVÉE"):
+            courant = any(t.match(tete) for t in TITRES_DE_LA_MISE_EN_DIRECT)
+        rendu.append(courant)
+    return rendu
 
 
 class ErreurDeLecture(Exception):
@@ -606,6 +645,8 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
     paras = [p for p in bloc.split("\n") if p.strip()]
     paras_nus = [_nu(p) for p in paras]
     bloc_nu = _nu(bloc)
+    du_direct = sections_de_la_mise_en_direct(paras)                       # L4FIX2 N1 (lot I1FIX3)
+    refs_de_la_loi = {x.replace(" ", "") for x in REFERENCES_CITEES.findall(bloc)}   # L4-1 (lot I1FIX3)
     fautes, non_branchees, pretes, plus_tard, vus, reclames = [], [], [], [], set(), set()
     du_verdict, sur_un_lot, constat_d_empreinte = [], [], None
     with open(chemin_grille, encoding="utf-8", newline="") as f:
@@ -644,6 +685,11 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
         for a in re.findall(r"A-\d+", l["decisions"]):
             if a not in actions:
                 fautes.append("%s : %s absente du BACKLOG lu" % (ou, a))
+        # L4-1 (Cowork ; lot I1FIX3) : toute référence citée par la ligne est citée par la loi (mesuré vrai sur la
+        # grille réelle, 0 écart) : un numéro recopié faux (A-1059, n°999, DÉL-D99) rougit
+        for x in REFERENCES_CITEES.findall(l["decisions"]):
+            if x.replace(" ", "") not in refs_de_la_loi:
+                fautes.append("%s : %s citée par la ligne, absente de la loi" % (ou, x))
         extrait = _nu(l["phrase_de_la_loi"])
         if not extrait:
             fautes.append("%s : phrase_de_la_loi vide" % ou)
@@ -654,6 +700,14 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
                 fautes.append("%s : la loi ne numérote pas ce critère" % ou)
             elif extrait not in _nu(ids_loi[ident]):
                 fautes.append("%s : l'extrait n'est pas dans le paragraphe où la loi numérote %s" % (ou, ident))
+        if extrait and extrait in bloc_nu and l["etape"] in C.ETAPES_DE_LA_GRILLE:
+            # L4FIX2 N1 (lot I1FIX3) : la case `etape` choisit la porte (A-1109) ; elle est confrontée à la partie de
+            # la loi où se trouve l'extrait
+            ou_dans_la_loi = {du_direct[i] for i, q in enumerate(paras_nus) if extrait in q}
+            if ou_dans_la_loi and ou_dans_la_loi != {l["etape"] in ETAPES_DE_LA_MISE_EN_DIRECT}:
+                fautes.append("%s : étape « %s », mais l'extrait est %s de la loi (A-1109 : la case étape choisit la "
+                              "porte)" % (ou, l["etape"], "dans l'étape 6 ou « EN DIRECT »" if True in ou_dans_la_loi
+                                          else "hors de l'étape 6 et d'« EN DIRECT »"))
         if l["etat"] == "PLUS_TARD" and extrait and extrait in bloc_nu:
             para = next((q for q in paras_nus if extrait in q), "")
             if "plus tard" not in para[:para.find(extrait) + len(extrait)].lower():
@@ -688,6 +742,26 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
                 fautes.append("%s : BRANCHÉ sans %s" % (ou, "fonction" if not fonctions else "épreuve"))
             else:
                 branchees += 1
+                # L4-4 (Cowork ; lot I1FIX3) : chaque épreuve d'une ligne BRANCHÉE NOMME au moins une de ses fonctions
+                # (mesuré vrai sur la grille réelle : 25 couples, 0 écart)
+                voulus = {f.rpartition(":")[2].split(".")[-1] for f in fonctions}
+                for e in epreuves:
+                    if e not in trouvees:
+                        continue                  # déjà une faute (épreuve introuvable)
+                    fichier = e.split(":", 1)[0]
+                    fichier = fichier if fichier.startswith("tests/") else "tests/" + fichier
+                    try:
+                        texte_e = _texte_du_depot(racine, fichier)
+                    except (OSError, ValueError, ErreurDeLecture):
+                        texte_e = None
+                    if texte_e is None:
+                        continue                  # sur un lot seulement (--voir-les-lots) : rien à lire ici
+                    # NOMMER, c'est écrire le nom comme un mot entier, n'importe où dans le fichier (appel, sabotage
+                    # ou commentaire : G2 du bloc 5A éprouve `controle_2` à travers la grille et le dit en commentaire).
+                    # Nommer n'est pas prouver : le relecteur juge le reste (⑨ (1) du programme).
+                    if not any(re.search(r"\b%s\b" % re.escape(v), texte_e) for v in voulus):
+                        fautes.append("%s : l'épreuve %s ne nomme aucune de ses fonctions (%s)"
+                                      % (ou, e, ", ".join(sorted(voulus))))
         elif l["etat"] == "DÉCIDÉ_NON_BRANCHÉ":
             non_branchees.append(ident)
             if l["etape"] not in ETAPES_DE_LA_MISE_EN_DIRECT:

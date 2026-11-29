@@ -94,12 +94,13 @@ def table_avec(source, dest, famille):
         json.dump(t, fh, ensure_ascii=False)
 
 
-def deposer(nu, passage, code, sortie, cs, demande):
+def deposer(nu, passage, code, sortie, cs, demande, pointe="a" * 40):
     """Pose une sortie de tranche sur la branche epreuves-longues/<passage>/<code> du dépôt nu `nu`.
 
     ① RÔLE — Imiter le dépôt du circuit (pas « deposer » du gabarit EPREUVES). ② CONTEXTE D'APPEL — `les_cas`.
     ③ ENTRÉE — `nu` : dépôt nu ; `passage`, `code` ; `sortie` : texte de SORTIE.txt ; `cs` : code de sortie ;
-    `demande` : la liste des codes du passage. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien] ⑥ TRAITEMENT —
+    `demande` : la liste des codes du passage ; `pointe` : la pointe jouée écrite dans RESULTAT.json, comme le
+    circuit (lot I1FIX3, N-T1). ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien] ⑥ TRAITEMENT —
     un dépôt jetable, les trois fichiers sous rapports/epreuves_longues/<passage>/<code>/, poussé. ⑦ UNITÉ — —
     ⑧ POURQUOI — Les noms sont ceux que le rapatrieur lit. ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit au dépôt nu.
     ⑪ TERMINAISON — Borné. [sort: non]
@@ -109,7 +110,8 @@ def deposer(nu, passage, code, sortie, cs, demande):
     rel = os.path.join(d, "rapports/epreuves_longues", passage, code)
     os.makedirs(rel)
     open(os.path.join(rel, "SORTIE.txt"), "w", encoding="utf-8").write(sortie)
-    json.dump({"code_de_sortie": cs, "chemin": "programmes/DECOUPER_LA_MOULINETTE.py", "arguments": []},
+    json.dump({"code_de_sortie": cs, "chemin": "programmes/DECOUPER_LA_MOULINETTE.py", "arguments": [],
+               "pointe_jouee": pointe},
               open(os.path.join(rel, "RESULTAT.json"), "w", encoding="utf-8"))
     json.dump([{"code": c} for c in demande], open(os.path.join(rel, "DEMANDE.json"), "w", encoding="utf-8"))
     git(d, "add", "-A")
@@ -247,6 +249,13 @@ def les_cas(source, travail):
               and not os.path.exists(os.path.join(c3, W.L.CH, "e2", "tranche_0.csv")), "code %d" % code))
     code, out = recevoir(source, prive, c3, ["999"], nu)
     r.append(("T5e passage illisible → 2", code == 2, "code %d" % code))
+    # T5g — N-T1 (Cowork ; lot I1FIX3) : la tranche 1 rejouée par une AUTRE pointe que les tranches 0 et 2 du passage
+    # 101 : le centre refuse d'assembler (code 2), rien n'est rassemblé
+    deposer(nu, "104", "FxT1", sorties[1], 0, ["FxT1"], pointe="b" * 40)
+    c4 = centre("c4")
+    code, out = recevoir(source, prive, c4, ["101", "104"], nu)
+    r.append(("T5g tranches de deux pointes refusées (N-T1) → 2", code == 2 and "pointes différentes" in out,
+              "code %d" % code))
     os.makedirs(os.path.join(c3, ".git"))
     code, out = recevoir(source, prive, c3, ["101"], nu)
     r.append(("T5f copie avec .git → 2", code == 2, "code %d" % code))
@@ -266,6 +275,7 @@ SABOTAGES = [
     ("S7_envoi_sans_tranches", ENVOI, 'if hasattr(F, "epreuves_jouables"):', 'if False:'),
     ("S8_chaine_inversee", "programmes/DECOUPER_LA_MOULINETTE.py", "return a[2], a[3]", "return a[3], a[2]"),
     ("S9_collision_permise", FAB, "            if t.lower() in vus:\n", "            if False:\n"),
+    ("S10_pointes_melees_admises", TRANSPORT, "    if len(differentes) > 1 or any(", "    if False and any("),
 ]
 
 

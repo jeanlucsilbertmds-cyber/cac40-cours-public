@@ -440,18 +440,19 @@ def resultats_github(depot):
     return par_pointe, sans_pointe
 
 
-def passages_github(gh, public, fiches_longues):
+def passages_github(gh, public, fiches_longues, par_fiche=False):
     """Relève les passages GitHub vivants et les places qu'ils occupent.
 
     ① RÔLE — Dire ce qui tourne sur GitHub, et combien de places des circuits longs sont prises.
     ② CONTEXTE D'APPEL — `etat_des_travaux`, une fois.
     ③ ENTRÉE — `gh` : le programme gh · `public` : « propriétaire/nom » du dépôt public · `fiches_longues` : les noms
-      de fichier des fiches longues, lus au journal du fabricant.
+      de fichier des fiches longues, lus au journal du fabricant · `par_fiche` : vrai → une liste par fiche longue
+      (« --workflow <fiche> », 100 passages chacune) au lieu des 100 derniers passages de tous les circuits.
     ④ CONDITIONS D'ENTRÉE — gh authentifié.
     ⑤ SORTIE — DEUX valeurs : la liste des passages vivants (dicts : passage, circuit, branche, statut, places) · le
       nombre de places occupées (« épreuves en cours »).
       [rend: 2]
-    ⑥ TRAITEMENT — « gh run list --limit 100 » ; vivant = statut autre que « completed » ; un passage vivant d'une
+    ⑥ TRAITEMENT — « gh run list --limit 100 » (avec `par_fiche` : une fois par fiche longue, « --workflow ») ; vivant = statut autre que « completed » ; un passage vivant d'une
       FICHE LONGUE dont le titre FINIT par « places p+n » occupe n places (le nouveau relais les a réservées ; même
       lecture que le relais du fabricant : circuits longs seulement, motif ancré — RELU Cowork L3) ; un autre passage
       vivant n'occupe aucune place ; un passage vivant d'une fiche
@@ -460,15 +461,23 @@ def passages_github(gh, public, fiches_longues):
     ⑦ UNITÉ — Des places (une place = une machine).
     ⑧ POURQUOI — Depuis l'étape FILE-2 (installée le 21-11-2026 à 01h36), le relais choisit les places de chaque
       demande et les écrit dans le titre ; trois passages tournaient ensemble à 01h41 (places 1+3, 4+3, 7+2).
-    ⑨ CE QUI CLOCHE — Au-delà de 100 passages récents, un passage vivant plus ancien ne serait pas vu. Un passage en
+    ⑨ CE QUI CLOCHE — Au-delà de 100 passages récents (de tous les circuits, ou de la fiche avec `par_fiche`), un
+      passage vivant plus ancien ne serait pas vu ; programmes/ALIMENTER_GITHUB.py passe `par_fiche` (96 passages par
+      jour à lui seul, D4 de son relecteur). Un passage en
       file compte ses places comme prises : prudent pour l'alarme (moins de fils libres annoncés).
     ⑩ EFFET — Lance gh.
     ⑪ TERMINAISON — Rend la main ou lève Impossible.
       [sort: non]
     """
     try:
-        passages = json.loads(commande([gh, "run", "list", "-R", public, "--limit", "100", "--json",
-                                        "databaseId,workflowName,status,headBranch,createdAt,displayTitle"]))
+        champs = ["--json", "databaseId,workflowName,status,headBranch,createdAt,displayTitle"]
+        if par_fiche:   # D4 du relecteur d'ALIMENTER (28-11-2026) : une liste PAR fiche longue, comme le relais
+            passages = []
+            for fiche in sorted(fiches_longues):
+                passages += json.loads(commande([gh, "run", "list", "-R", public, "--workflow", fiche, "--limit",
+                                                 "100"] + champs))
+        else:
+            passages = json.loads(commande([gh, "run", "list", "-R", public, "--limit", "100"] + champs))
         fiches = json.loads(commande([gh, "workflow", "list", "-R", public, "--all", "--json", "name,path"]))
     except ValueError:
         raise Impossible("gh run list ou gh workflow list : réponse qui n'est pas du JSON")

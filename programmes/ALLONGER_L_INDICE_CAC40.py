@@ -162,8 +162,9 @@ def main(argv, maintenant=None):
       le garde-fou ① qui le voit, sur RECOUVREMENT jours seulement.
     ⑩ EFFET — Écrit donnees/sources_indice/INDICE_CAC40.csv (par ajout) et, sans --brut, la réponse de Yahoo sous
       donnees/sources_indice/bruts_yahoo_<JJ-MM-AAAA>/. Réseau sans --brut.
-    ⑪ TERMINAISON — Le téléchargement est borné à 60 secondes, sans nouvel essai ; le reste est fini.
-      [sort: oui]
+    ⑪ TERMINAISON — Le téléchargement est borné à 60 secondes, sans nouvel essai ; le reste est fini ; rend
+      un code (0, 2 ou 3) au bloc final, qui seul sort par sys.exit.
+      [sort: non]
     """
     forme_juste = len(argv) == 1 or (len(argv) == 3 and argv[1] == "--brut")
     if not forme_juste or not os.path.isdir(argv[0]):

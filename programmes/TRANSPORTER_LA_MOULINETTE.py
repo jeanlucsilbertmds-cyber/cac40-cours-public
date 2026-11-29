@@ -237,19 +237,25 @@ def sorties_des_passages(racine, passages, codes, depuis="origin"):
     ⑥ TRAITEMENT — Pour chaque passage : `rapatrier` du rapatrieur de la racine (code 2 d'une tranche ABSENTE : normal,
       elle est À REJOUER) ; un bilan qui commence par « ARRET » = passage illisible. Puis, pour chaque code de la
       famille, le dossier tests/resultats/epreuves_longues/<passage>/<code>/ : RESULTAT.json lisible et code 0 → la
-      sortie est gardée ; sinon « TOMBÉE ». Les branches d'autres codes du passage sont ignorées.
+      sortie est gardée ; sinon « TOMBÉE ». Les branches d'autres codes du passage sont ignorées. Depuis le lot I1FIX3
+      (29-11-2026, défaut N-T1 de Cowork) : la `pointe_jouee` de chaque RESULTAT.json gardé est relevée ; si les
+      sorties gardées viennent de plus d'une pointe, ou si une pointe manque, ValueError (le centre rend 2, rien
+      n'est rassemblé).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le code de sortie est LU dans RESULTAT.json (comme le rapatrieur), jamais déduit de la couleur du job ;
       une tranche tombée n'est pas offerte à `rassembler` (une sortie coupée au délai peut porter un bloc incomplet).
-    ⑨ CE QUI CLOCHE — Les lignes du bilan reprennent des messages de git : passées par ENV.masquer.
+    ⑨ CE QUI CLOCHE — Les lignes du bilan reprennent des messages de git : passées par ENV.masquer. La pointe des
+      tranches n'est pas comparée au code de la COPIE du centre (sans .git, elle ne dit pas sa pointe) : seul le
+      mélange de deux pointes entre tranches est refusé.
     ⑩ EFFET — Celui du rapatrieur (références et fichiers dans la racine).
-    ⑪ TERMINAISON — Rend la main ; le rapatrieur borne git.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError (pointes mêlées) ; le rapatrieur borne git.
     [sort: non]
     """
     spec = importlib.util.spec_from_file_location("RAPATRIEUR_DU_TRANSPORT", os.path.join(racine, RAPATRIEUR))
     R = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(R)
     recues, lignes, lus = {}, [], 0
+    pointes = {}      # N-T1 (lot I1FIX3) : chemin de SORTIE.txt gardée → pointe jouée
     for passage in passages:
         _code, bilan = R.rapatrier(racine, passage, depuis)
         lignes += [ENV.masquer(b) for b in bilan]
@@ -262,14 +268,23 @@ def sorties_des_passages(racine, passages, codes, depuis="origin"):
                 continue
             try:
                 with open(os.path.join(dossier, "RESULTAT.json"), encoding="utf-8") as fh:
-                    cs = json.load(fh)["code_de_sortie"]
+                    resultat = json.load(fh)
+                cs = resultat["code_de_sortie"]
             except (OSError, ValueError, KeyError, TypeError):
-                cs = None
+                cs, resultat = None, {}
             if cs == 0 and os.path.isfile(os.path.join(dossier, "SORTIE.txt")):
                 recues.setdefault(k, []).append(os.path.join(dossier, "SORTIE.txt"))
+                pointes[os.path.join(dossier, "SORTIE.txt")] = (resultat.get("pointe_jouee")
+                                                                if isinstance(resultat, dict) else None)
             else:
                 lignes.append("TOMBÉE : %s du passage %s (code de sortie %r) — sa sortie n'est pas reçue" % (c, passage,
                                                                                                           cs))
+    # N-T1 (Cowork, lot TRANSPORT ; lot I1FIX3) : des tranches jouées par DEUX VERSIONS DU CODE ne s'assemblent jamais
+    differentes = sorted({str(p) for p in pointes.values()})
+    if len(differentes) > 1 or any(not isinstance(p, str) or not p for p in pointes.values()):
+        raise ValueError("tranches jouées par des pointes différentes ou sans pointe (%s) : un verdict ne mélange "
+                         "jamais deux versions du code (N-T1) ; rejouer toutes les tranches sur une même pointe"
+                         % ", ".join(p[:9] for p in differentes))
     return recues, lignes, lus
 
 

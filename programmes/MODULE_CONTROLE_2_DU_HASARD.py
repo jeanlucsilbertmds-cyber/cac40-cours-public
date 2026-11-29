@@ -46,6 +46,9 @@ import MODULE_QUAND_JOUER as QJ      # noqa: E402  le découpage du jour même (
 
 CLE_DU_SEUIL_STRICT = "seuil_du_hasard"            # la ligne de la table de la loi : « 0,05 ÷ k »
 CLE_DU_FILTRE_LARGE = "hasard_filtre_large_70"     # la ligne attendue dans les seuils en attente ; ABSENTE à ce jour
+# A-1133 (Jean-Luc, 28-11-2026 à 22h57) : le plafond du nombre de tirages, 1 000 000 ; au-delà, INCONNU, dit. La valeur
+# vit dans donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv (contrat CLES_DES_SEUILS_EN_ATTENTE), jamais ici (R-728).
+CLE_DU_PLAFOND = "tirages_du_hasard_maximum"
 
 
 def nombre_de_tirages(seuil):
@@ -68,9 +71,10 @@ def nombre_de_tirages(seuil):
     ⑦ UNITÉ — Des tirages.
     ⑧ POURQUOI — Un chiffre qui se calcule ne s'écrit pas à la main (R-728) : `n_tirages=120` écrit dans le juge rend
       le contrôle INCONNU dès que k dépasse 6 (loi R-505 v2, étape 5).
-    ⑨ CE QUI CLOCHE — Aucun plafond du nombre de tirages : un seuil de 1e-9 en demanderait un milliard (D6 du relecteur
-      neuf de I1FIX) ; un plafond serait une valeur de la loi, au REGISTRE, que ce lot n'a pas le droit d'écrire —
-      consigné dans la note. (La seconde écriture de `JUGER_UNE_FICHE` a été réunie à la réunion I1.)
+    ⑨ CE QUI CLOCHE — Cette fonction ne plafonne pas : elle dit le nombre EXIGÉ ; le plafond d'A-1133 (Jean-Luc,
+      28-11-2026 à 22h57 : 1 000 000, au-delà INCONNU) est confronté par `plafond_des_tirages`, dans `controle_2` et
+      dans la porte du juge AVANT de tirer (lot I1FIX3, I1-11). (La seconde écriture de `JUGER_UNE_FICHE` a été réunie
+      à la réunion I1.)
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main ; la boucle s'arrête car seuil > 0 (1 ÷ n tend vers 0 ; en pratique un tour au plus).
       [sort: non]
@@ -86,6 +90,38 @@ def nombre_de_tirages(seuil):
     while 1.0 / n >= seuil:   # W2a-N3 : la même inégalité que `controle_2` (DÉL-D38), en flottants
         n += 1
     return n
+
+
+def plafond_des_tirages(table):
+    """Rend le plafond du nombre de tirages d'A-1133, lu à la table, ou None et la raison.
+
+    ① RÔLE — Lire à UN seul endroit le plafond décidé par Jean-Luc le 28-11-2026 à 22h57 (A-1133 : « 1 000 000 ; au-delà,
+      le contrôle rend INCONNU et le dit, il n'est jamais déclaré réussi »).
+    ② CONTEXTE D'APPEL — `controle_2` ; `JUGER_UNE_FICHE._hasard`, avant de tirer ; les épreuves.
+    ③ ENTRÉE — `table` : une table au format de `MODULE_JUGEMENT.table_de_la_loi`, recouverte des seuils en attente
+      (`MODULE_JUGEMENT.table_des_seuils_en_attente`), ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : le plafond (un entier ≥ 1) ou None, et la raison (vide si lu).
+      [rend: 2]
+    ⑥ TRAITEMENT — `MODULE_JUGEMENT.seuil_de_la_loi(table, "tirages_du_hasard_maximum")` ; un nombre non entier est
+      refusé.
+    ⑦ UNITÉ — Des tirages.
+    ⑧ POURQUOI — Un chiffre décidé vit dans un fichier de données, jamais dans le code (R-728) ; un plafond illisible
+      rend None, donc INCONNU — jamais « pas de plafond ».
+    ⑨ CE QUI CLOCHE — À l'installation de R-505 v2 au REGISTRE (I1), la ligne passe au REGISTRE (comme les autres seuils
+      en attente).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not isinstance(table, dict) or CLE_DU_PLAFOND not in table:
+        return None, "plafond du nombre de tirages illisible (ligne « %s » absente de la table) : A-1133" % CLE_DU_PLAFOND
+    v, r = J.seuil_de_la_loi(table, CLE_DU_PLAFOND)
+    if v is None:
+        return None, "plafond du nombre de tirages illisible (%s) : A-1133" % r
+    if v < 1 or v != int(v):
+        return None, "plafond du nombre de tirages %r n'est pas un entier ≥ 1 : A-1133" % (v,)
+    return int(v), ""
 
 
 def tirer_le_jour_au_hasard(ops, cours, univers, entree, admis, periode, decoupage, n_tirages, graine=None):
@@ -198,7 +234,9 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
       rendu (jour typé « INCONNU » : première année des données) sont EXCLUES, leur nombre est rendu ; A-1118 (b) : les
       opérations dont la date est dans `signaux_absents_du_decoupage` (jour qui MANQUE au fichier de l'indice) sont
       comptées · ③ INCONNU si la barre manque, si aucune opération ne reste, si le rendu ne dit pas quels signaux sont
-      sans type ou absents du découpage, si UNE opération tombe un jour absent du découpage (A-1118 (b), décision de
+      sans type ou absents du découpage, si la barre exige plus de tirages que le plafond d'A-1133 ou si ce plafond est illisible (lot
+      I1FIX3), si UNE
+      opération tombe un jour absent du découpage (A-1118 (b), décision de
       Jean-Luc du 28-11-2026 à 15h48 : « 1 »), si le rendu ne dit pas la borne d'A-1128 ou si une opération a été
       tirée dans un type sans plus aucun achat qui se termine (A-1128, Jean-Luc, 28-11-2026 à 19h30, « 1 »), si une
       opération TYPÉE n'a rien à tirer dans son
@@ -208,7 +246,11 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
     ⑧ POURQUOI — Deux barres (A-1081) : sur les 70 %, une barre stricte éliminerait de vraies bonnes versions avant le
       juge ; sur les 30 %, la preuve stricte est la seule qui décide. 0,05 ÷ k sur les 30 % (A-1070, A-1095 corrigée).
     ⑨ CE QUI CLOCHE — ① Un tirage qui joue moins d'opérations que la version a une somme plus petite, ce qui avantage
-      la version (déjà consigné à `p_du_hasard`). ② La largeur du filtre large n'existe pas encore (A-1081). ③ A-1117
+      la version. Depuis le lot I1FIX3 (I1-10, 29-11-2026), en mode « meme_type », l'achat tiré à la dernière séance
+      est remplacé comme tout achat non terminé (`MODULE_JUGEMENT.etalon_hasard`) : chaque tirage joue chacune des
+      opérations comparées, ou le contrôle est INCONNU (sans type exclu des deux côtés, jour absent, type sans achat
+      tirable, borne d'A-1128) ; la moyenne par tirage reste AFFICHÉE, non confrontée. Sur les 70 %, le plafond d'A-1133 n'est confronté que si la
+      table est passée (la moulinette n'est pas branchée). ② La largeur du filtre large n'existe pas encore (A-1081). ③ A-1117
       était une application par le Chat de la règle de Jean-Luc d'A-1113 ; A-1118 (Jean-Luc, 28-11-2026 à 15h48) la
       confirme pour la première année et la refuse pour les jours absents du fichier de l'indice.
     ⑩ EFFET — Aucun.
@@ -273,6 +315,15 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
         seuil, r = largeur, (raison_largeur or "largeur du filtre large non fournie (A-1081)")
     if seuil is None:
         return fin("INCONNU", r)
+    if table is not None or part == "30":
+        # A-1133 (lot I1FIX3, I1-11) : au-delà du plafond, INCONNU et dit ; un plafond illisible aussi (jamais « sans »)
+        plafond, r_pl = plafond_des_tirages(table)
+        if plafond is None:
+            return fin("INCONNU", r_pl, seuil=seuil)
+        exige = nombre_de_tirages(seuil)
+        if exige > plafond:
+            return fin("INCONNU", "la barre %.3g exige %d tirages, au-delà du plafond de %d (A-1133) : le contrôle ne "
+                       "conclut pas" % (seuil, exige, plafond), seuil=seuil)
     if not ops:
         return fin("INCONNU", "aucune opération", seuil=seuil)
     if not isinstance(rendu, dict) or (rendu.get("mode") is not None and rendu.get("mode") != "meme_type"):

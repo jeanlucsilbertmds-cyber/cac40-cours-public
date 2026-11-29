@@ -52,6 +52,7 @@ est introuvable, si le nom est inconnu, ou si une donnée manque (R-734).
 
 import os
 import pickle
+import re
 import shutil
 import subprocess
 import sys
@@ -92,6 +93,12 @@ SABOTAGES = {
     # corrélation, mais chaque ressemblance est affaiblie) doivent faire rougir E1b. Une première version (corrélation
     # des valeurs absolues des gains) restait MUETTE : elle ne déplaçait k que de moins de 5 %.
     "S20_correlation_faussee": [(P, "    w, V = np.linalg.eigh(np.corrcoef(X))\n", "    w, V = np.linalg.eigh(np.corrcoef(X) ** 2)\n")],
+    # (lot I1FIX3, 29-11-2026, I1-9) l'outil qui ne lit plus la référence telle qu'elle est au fichier de REFK doit faire
+    # rougir E0d (la confrontation E0a-E0c, elle, ne passe pas par l'outil : un sabotage de l'outil ne peut pas la toucher)
+    # (lot I1FIX3, W2c-1) le signe des vecteurs propres rendu à LAPACK doit faire rougir E2p
+    "S22_signe_laisse_a_lapack": [(P, "    V = V * np.where(V[np.argmax(np.abs(V), axis=0), np.arange(V.shape[1])] < 0, -1.0, 1.0)\n", "")],
+    "S21_reference_retouchee_par_l_outil": [(P, '            ref = json.load(f)["references"]\n',
+                                             '            ref = dict(json.load(f)["references"], seances=644)\n')],
 }
 
 
@@ -126,6 +133,62 @@ def fabriquer_le_materiau(racine, chemin):
         pickle.dump({"ops": {vid: o for vid, o, _ in res}, "tte": [v["id_version"] for v in tte], "cal": cal,
                      "close": close}, f)
     return sum(not ok for _, _, ok in res)
+
+
+REFERENCES_REFK = "etudes/R505_V2/preuves/REFK/REFERENCES_DU_CALIBRAGE_REFK.json"
+
+
+def confronter_les_references(racine, d):
+    """Confronte chaque chiffre de référence de REFK à la ligne capturée qui le porte, et rend les fautes.
+
+    ① RÔLE — Vérifier, SANS l'outil, que la référence d'A-1127 vient du calcul fait à part (I1-9). ② CONTEXTE D'APPEL —
+    E0. ③ ENTRÉE — `racine` ; `d` : le contenu décodé de REFERENCES_REFK. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE
+    valeur : la liste des fautes (vide si tout est retrouvé). [rend: 1] ⑥ TRAITEMENT — pour chaque source : la ligne est
+    dans son fichier, mot pour mot ; le texte du nombre est dans la ligne ; le dernier nombre de ce texte vaut la
+    référence (à 1e-9) — sauf `versions_avec_operations`, qui vaut le premier nombre moins `versions_sans_operation`, et
+    les tirages des sous-familles, 2 000 par lot × le nombre de lots, et la tolérance, sans ligne (dite « note »). ⑦ UNITÉ — —. ⑧ POURQUOI — sans cette confrontation, la référence reposait
+    sur la parole (I1-9). ⑨ CE QUI CLOCHE — les sorties capturées peuvent elles-mêmes être réécrites : elles se refont
+    par les programmes du dossier (« comment_refaire »), non rejoués ici. ⑩ EFFET — lit des fichiers.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    fautes = []
+    refs = d.get("references", {})
+    for cle, src in d.get("sources", {}).items():
+        val = refs
+        for morceau in cle.split("."):
+            val = val.get(morceau) if isinstance(val, dict) else None
+        if isinstance(val, list):
+            val = val[0]
+        if src.get("ligne") is None:
+            if cle != "tolerance_relative_du_k_simule" or not src.get("note"):
+                fautes.append("%s : source sans ligne" % cle)
+            continue
+        try:
+            texte = open(os.path.join(racine, src["fichier"]), encoding="utf-8").read().splitlines()
+        except OSError as e:
+            fautes.append("%s : %s" % (cle, e))
+            continue
+        if src["ligne"] not in texte:
+            fautes.append("%s : ligne absente de %s" % (cle, src["fichier"]))
+            continue
+        if src["texte_du_nombre"] not in src["ligne"]:
+            fautes.append("%s : « %s » absent de la ligne" % (cle, src["texte_du_nombre"]))
+            continue
+        nombres = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", src["texte_du_nombre"].replace(",", "."))]
+        if cle == "tirages_des_sous_familles":
+            # 2 000 tirages par lot (ligne `mx = …standard_normal((A.shape[1], 2000))…` du même programme) × les lots
+            par_lot = "standard_normal((A.shape[1], 2000))" in "\n".join(texte)
+            attendu = 2000 * nombres[-1] if (nombres and par_lot) else None
+        elif cle == "versions_avec_operations":
+            attendu = nombres[0] - refs.get("versions_sans_operation", float("nan")) if nombres else None
+        else:
+            attendu = nombres[-1] if nombres else None
+        if not isinstance(val, (int, float)) or attendu is None or abs(val - attendu) > 1e-9:
+            fautes.append("%s : référence %r, source %r" % (cle, val, attendu))
+    manque = [c for c in ("correlation_mediane", "k_plein", "sous_familles.TTE", "sous_familles.TP_SEUL")
+              if c not in d.get("sources", {})]
+    if manque:
+        fautes.append("sources absentes : %s" % manque)
+    return fautes
 
 
 def lancer(racine, sabotage, materiau):
@@ -220,6 +283,28 @@ def cas(prog, racine, materiau):
     # séances 2024-01-02 -> 2025-08-05 » ; « univers TTE : 245 versions -> k équivalent 11.7 », premier calcul après la
     # graine 20261114, 20 000 tirages ; ±5 %, bruit de simulation mesuré par la contre-expertise, A-774). Avant : 644
     # séances et 14,5, chiffres de l'expert sur l'ancien témoin.
+    def e0():
+        # I1-9 (Cowork, 28-11-2026 à 23h55 ; lot I1FIX3) : chaque chiffre de référence est confronté à la ligne capturée
+        # du programme À PART (REFK) qui l'a produit ; ces programmes n'importent pas l'outil ; et un fichier faussé
+        # (un chiffre changé sans sa source) doit être refusé par la même confrontation (cas qui doit échouer)
+        chemin = os.path.join(racine, REFERENCES_REFK)
+        d = json.load(open(chemin, encoding="utf-8"))
+        fautes = confronter_les_references(racine, d)
+        ok("E0a chaque chiffre de référence (%d) se retrouve, texte et valeur, dans la sortie capturée de REFK"
+           % len(d["sources"]), not fautes, fautes[:3])
+        dossier = os.path.dirname(chemin)
+        imports = [n for n in os.listdir(dossier) if n.endswith(".py")
+                   and re.search(r"^\s*(import|from)\s+[^\n]*COMPTER_LES_ESSAIS", open(os.path.join(dossier, n),
+                                                                                  encoding="utf-8").read(), re.M)]
+        ok("E0b les programmes de REFK n'importent pas l'outil", not imports and len(
+            [n for n in os.listdir(dossier) if n.endswith(".py")]) >= 2, imports)
+        faux = json.loads(json.dumps(d))
+        faux["references"]["sous_familles"]["TTE"] = 14.5
+        ok("E0c un chiffre changé sans sa source (TTE 12,21 → 14,5) est refusé", bool(confronter_les_references(racine, faux)))
+        lu = K.lire_les_references_du_calibrage(racine)
+        ok("E0d l'outil lit CE fichier (mêmes références)", lu == d["references"], sorted(lu)[:3])
+    essai("E0", e0)
+
     def e1():
         X = np.array([serie(v) for v in mat["tte"]])
         recon = max(abs(X[j].sum() - sum(o["net"] for o in mat["ops"][v])) for j, v in enumerate(mat["tte"]))
@@ -229,10 +314,17 @@ def cas(prog, racine, materiau):
         ok("E1a calendrier depuis le 2024-01-02 (partie de réglage), série = gain net de chaque version au centime "
            "(REFK : écart 0,000000 €)", cal[0] == "2024-01-02" and cal[-1] <= "2025-08-05" and recon < 0.01,
            (len(cal), cal[0], cal[-1], recon))
+        # (28-11-2026, 22h, lot I1FIX2) à 200 000 tirages, comme les sous-familles du calibrage : à 20 000, le bruit mesuré
+        # sur 20 graines dépassait 5 % (7,1 % pour TTE). (29-11-2026, lot I1FIX3, I1-9) la référence est lue au fichier de
+        # REFK versé au dépôt, PAR L'ÉPREUVE ELLE-MÊME (jamais dans l'outil vérifié), après confrontation à sa source (E0)
+        refs = json.load(open(os.path.join(racine, REFERENCES_REFK), encoding="utf-8"))["references"]
+        ref_tte = refs["sous_familles"]["TTE"]
         rng = np.random.default_rng(K.GRAINE)
-        k = K.k_de_la_barre(K._barre_du_maximum(K._racine_de_la_correlation(X), rng, K.TIRAGES, 0.05), 0.05)
-        ok("E1b k équivalent des 245 versions TTE à ±5 %% de 11,7 (REFK) ; égal au dixième : %s" % (round(k, 1) == 11.7),
-           abs(k - 11.7) <= 0.05 * 11.7, round(k, 3))
+        a_tte = K._racine_de_la_correlation(X)
+        k_ref = K.k_de_la_barre(K._barre_du_maximum(a_tte, rng, refs["tirages_des_sous_familles"], 0.05), 0.05)
+        ok("E1b k équivalent des 245 versions TTE à ±5 %% de %.2f (REFK, 200 000 tirages)" % ref_tte,
+           abs(k_ref - ref_tte) <= 0.05 * ref_tte, round(k_ref, 3))
+        k = K.k_de_la_barre(K._barre_du_maximum(a_tte, np.random.default_rng(K.GRAINE), K.TIRAGES, 0.05), 0.05)
         m = K.mesurer_le_nombre_effectif(X, 0.05)
         ok("E1c la mesure complète : k plein = ce calcul, k prudent ≥ k plein, entre 1 et 245",
            abs(m["k_plein"] - k) < 1e-9 and m["k_prudent"] >= m["k_plein"] and 1 <= m["k_prudent"] <= 245,
@@ -254,6 +346,16 @@ def cas(prog, racine, materiau):
         m1 = K.mesurer_le_nombre_effectif(corr, 0.05)
         m2 = K.mesurer_le_nombre_effectif(corr, 0.05)
         ok("E2c même entrée, même sortie (déterministe, graine fixe)", m1 == m2)
+        # W2c-1 (Cowork ; lot I1FIX3, 29-11-2026) : 30 versions corrélées par groupes, mêmes séries, lignes PERMUTÉES →
+        # le même k (Cowork mesurait 20,04 contre 19,98 avant que le signe des vecteurs propres soit fixé)
+        g7 = np.random.default_rng(11)
+        fond = g7.standard_normal((6, 400))
+        trente = np.array([fond[i % 6] + 0.8 * g7.standard_normal(400) for i in range(30)])
+        ordre = g7.permutation(30)
+        ma = K.mesurer_le_nombre_effectif(trente, 0.05, reechantillonnages=0)
+        mb = K.mesurer_le_nombre_effectif(trente[ordre], 0.05, reechantillonnages=0)
+        ok("E2p lignes permutées : même k plein (W2c-1, ordre et signes de LAPACK)",
+           abs(ma["k_plein"] - mb["k_plein"]) < 1e-6, (ma["k_plein"], mb["k_plein"]))
         echelle = corr.copy()
         echelle[2] *= 1000.0
         m3 = K.mesurer_le_nombre_effectif(echelle, 0.05)
@@ -455,7 +557,7 @@ def main(argv):
     manque = [p for p in [os.path.join("programmes", n) for n in PROGRAMMES + ("JUGE_DES_STRATEGIES.py", "JOUER_LES_VERSIONS.py")]
               + ["gouvernance/REGISTRE_REGLES.md", "donnees/combinatoires/COMBINATOIRE_C5E10-OBS-V1_E01.csv",
                  "donnees/combinatoires/TEMOIN_RESULTATS_C5E10-OBS-V1_E01.csv",
-                 "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"] if not os.path.isfile(os.path.join(racine, p))]
+                 "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv", REFERENCES_REFK] if not os.path.isfile(os.path.join(racine, p))]
     if manque:
         print("DONNÉE MANQUANTE : %s" % ", ".join(manque))
         return 2

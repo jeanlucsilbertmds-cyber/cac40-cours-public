@@ -72,7 +72,9 @@ IDS_ATTENDUS = (["E2-%d" % i for i in range(1, 6)] + ["E3-S%d" % i for i in rang
                 + ["E4-%d" % i for i in range(1, 5)] + ["E5-%d" % i for i in range(1, 7)]
                 + ["E6-%d" % i for i in range(1, 7)] + ["AFF-%d" % i for i in range(1, 12)]
                 + ["DIR-%d" % i for i in range(1, 7)] + ["VERDICT-%d" % i for i in range(1, 5)])
-SEUILS_ATTENDUS = 33
+# (lot I1FIX3, 29-11-2026) 33 → 35 : la loi de travail-carte 0ad8edf63 ajoute tirages_du_hasard_achat_non_termine (A-1128)
+# et tirages_du_hasard_maximum (A-1133) à sa table ; recalage de la grille, deux lignes neuves (E5-TIRAGES-*).
+SEUILS_ATTENDUS = 35
 RETIRES_ATTENDUS = {"epoques_gagnantes_minimum", "voisins", "frais_doubles", "minimum_de_donnees"}
 
 SABOTAGES = [
@@ -132,6 +134,15 @@ SABOTAGES = [
      "        if False:", {"G13"}),
     ("Z21 grille sans ligne d'empreinte admise (D4)", "    if constat_d_empreinte is None:",
      "    if constat_d_empreinte is None and False:", {"G13"}),
+    # lot I1FIX3 (29-11-2026) : L4FIX2 N1 (G18), L4-1 (G19), L4-4 (G20)
+    ("Z22 étape non confrontée à la loi (L4FIX2 N1)",
+     "            if ou_dans_la_loi and ou_dans_la_loi != {l[\"etape\"] in ETAPES_DE_LA_MISE_EN_DIRECT}:",
+     "            if False:", {"G18"}),
+    ("Z23 références de la ligne non confrontées à la loi (L4-1)",
+     "            if x.replace(\" \", \"\") not in refs_de_la_loi:", "            if False:", {"G19"}),
+    ("Z24 épreuve qui ne nomme pas la fonction admise (L4-4)",
+     "                    if not any(re.search(r\"\\b%s\\b\" % re.escape(v), texte_e) for v in voulus):",
+     "                    if False:", {"G20"}),
 ]
 
 
@@ -204,7 +215,7 @@ def ecrire_grille(chemin, colonnes, lignes):
 
 
 def les_cas(racine, controleur, loi, backlog):
-    """Joue G1 à G17 avec le contrôleur donné ; rend {cas : (vrai si vert, raison)}.
+    """Joue G1 à G20 avec le contrôleur donné ; rend {cas : (vrai si vert, raison)}.
 
     ① RÔLE — Le jeu d'épreuves lui-même.
     ② CONTEXTE D'APPEL — `main`, une fois avec le vrai contrôleur, puis une fois par sabotage.
@@ -489,7 +500,9 @@ def les_cas(racine, controleur, loi, backlog):
             os.makedirs(os.path.join(fic, "programmes"))
             os.makedirs(os.path.join(fic, "tests"))
             open(os.path.join(fic, "programmes", "FICTIF.py"), "w").write("def appliquer():\n    return 1\n")
-            open(os.path.join(fic, "tests", "EPREUVES_FICTIVES.py"), "w").write("def cas1():\n    pass\n")
+            # (lot I1FIX3, L4-4) l'épreuve fictive NOMME la fonction qu'elle prouve
+            open(os.path.join(fic, "tests", "EPREUVES_FICTIVES.py"), "w").write(
+                "import FICTIF\n\n\ndef cas1():\n    FICTIF.appliquer()\n")
             tout = [dict(l, etat="BRANCHÉ", fonction="FICTIF:appliquer", epreuve="EPREUVES_FICTIVES.py:CAS1")
                     if l["etat"] != "PLUS_TARD" else dict(l) for l in lignes]
             gf = os.path.join(tmp, "g6_fictive.csv")
@@ -588,14 +601,17 @@ def les_cas(racine, controleur, loi, backlog):
             cites = sorted(set(re.findall(r"A-\d+", backlog)) - lignes_propres, key=lambda a: int(a[2:]))
             if not cites:
                 return False, "le BACKLOG lu n'a aucun numéro cité sans ligne propre : le cas ne peut pas se jouer"
-            passes = [c for c in cites if not a_faute(ctl(avec("E5-6", decisions=c)), "E5-6", c)]
+            # (lot I1FIX3) les fautes visées sont celles du BACKLOG (« absente du BACKLOG lu ») : depuis L4-1, un numéro absent
+            # de la LOI fait aussi une faute, qui tairait un sabotage de la lecture du BACKLOG (Z7 à Z7d muets sinon)
+            passes = [c for c in cites if not a_faute(ctl(avec("E5-6", decisions=c)), "E5-6", c, "absente du BACKLOG")]
             # un numéro écrit « | A-nnn | » AU MILIEU d'une ligne (tableau, citation) n'est pas une ligne propre
             f_bk2 = os.path.join(tmp, "backlog_milieu.md")
             open(f_bk2, "w", encoding="utf-8").write(backlog + "\nrenvoi | A-99998 | au milieu d'une ligne\n")
             g2 = os.path.join(tmp, "g_milieu.csv")
             ecrire_grille(g2, col, avec("E5-6", decisions="A-99998"))
             r3 = G.controler(racine, g2, f_loi, f_bk2, voir_les_lots=True)
-            return (a_faute(r, "E5-6", "A-99999") and not passes and a_faute(r3, "E5-6", "A-99998"),
+            return (a_faute(r, "E5-6", "A-99999", "absente du BACKLOG") and not passes
+                    and a_faute(r3, "E5-6", "A-99998", "absente du BACKLOG"),
                     "%d faute(s) ; %d numéro(s) cités sans ligne, %d passent %s ; « | A-99998 | » au milieu : %d faute(s)"
                     % (len(r["fautes"]), len(cites), len(passes), passes[:5], len(r3["fautes"])))
 
@@ -834,7 +850,8 @@ def les_cas(racine, controleur, loi, backlog):
             os.makedirs(os.path.join(fic, "programmes"))
             os.makedirs(os.path.join(fic, "tests"))
             open(os.path.join(fic, "programmes", "FICTIF.py"), "w").write("def appliquer():\n    return 1\n")
-            open(os.path.join(fic, "tests", "EPR.py"), "w").write("def cas1():\n    pass\n")
+            # (lot I1FIX3, L4-4) l'épreuve fictive NOMME la fonction qu'elle prouve : sinon chaque ligne BRANCHÉE est fautive
+            open(os.path.join(fic, "tests", "EPR.py"), "w").write("import FICTIF\n\n\ndef cas1():\n    FICTIF.appliquer()\n")
             res = []
             for laisse in ("E6-2", "DIR-1", "E5-3"):
                 t = [dict(l, etat="BRANCHÉ", fonction="FICTIF:appliquer", epreuve="EPR.py:CAS1")
@@ -856,9 +873,69 @@ def les_cas(racine, controleur, loi, backlog):
                 len(res[0][0]), len(res[0][1]), len(res[1][0]), len(res[1][1]), len(res[2][0]), len(res[2][1]),
                 len(v), len(d))
 
+        def g18():
+            """G18 — L4FIX2 N1 (lot I1FIX3) : la case étape est confrontée à la partie de la loi de son extrait.
+
+            ① RÔLE — Une ligne de l'étape 5 passée en « 6 » quittait la porte du verdict sans faute (A-1109).
+            ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — Aucune. ④ CONDITIONS D'ENTRÉE — —
+            ⑤ SORTIE — DEUX valeurs : vrai si le cas est vert, et la raison affichée. [rend: 2]
+            ⑥ TRAITEMENT — E5-3 en étape « 6 », E6-2 en étape « 5 », DIR-1 en « VERDICT » : chacun une faute NOUVELLE.
+            ⑦ UNITÉ — — ⑧ POURQUOI — Cas de Cowork (« N1 E5-3 etape 5->6: fautes=64 nb_verdict=80 »).
+            ⑨ CE QUI CLOCHE — — ⑩ EFFET — Dossier jetable. ⑪ TERMINAISON — Rend la main. [sort: non]
+            """
+            r1 = ctl([dict(l, etape="6") if l["identifiant"] == "E5-3" else l for l in lignes])
+            r2 = ctl([dict(l, etape="5") if l["identifiant"] == "E6-2" else l for l in lignes])
+            r3 = ctl([dict(l, etape="VERDICT") if l["identifiant"] == "DIR-1" else l for l in lignes])
+            ok = a_faute(r1, "E5-3", "étape") and a_faute(r2, "E6-2", "étape") and a_faute(r3, "DIR-1", "étape")
+            return ok, "E5-3→6 : %d · E6-2→5 : %d · DIR-1→VERDICT : %d" % (len(r1["fautes"]), len(r2["fautes"]),
+                                                                        len(r3["fautes"]))
+
+        def g19():
+            """G19 — L4-1 (lot I1FIX3) : une référence citée par une ligne et absente de la loi rougit.
+
+            ① RÔLE — Un numéro recopié faux ne restait pas vert. ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — Aucune.
+            ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — DEUX valeurs. [rend: 2]
+            ⑥ TRAITEMENT — les cas de Cowork : E5-1 A-1095→A-1059, AFF-4 A-1084→n°999, E5-2 + DÉL-D99.
+            ⑦ UNITÉ — — ⑧ POURQUOI — RELU L4 de Cowork, sortie capturée (« fautes=0 »).
+            ⑨ CE QUI CLOCHE — A-1068→A-1069 (référence PRÉSENTE ailleurs dans la loi) n'est pas attrapé : la
+              confrontation par partie de la loi échoue aujourd'hui sur 17 lignes (A-1083 cité pour la loi entière).
+            ⑩ EFFET — Dossier jetable. ⑪ TERMINAISON — Rend la main. [sort: non]
+            """
+            def chg(ident, avant, apres):
+                return [dict(l, decisions=l["decisions"].replace(avant, apres)) if l["identifiant"] == ident else l
+                        for l in lignes]
+            r1 = ctl(chg("E5-1", "A-1095", "A-1059"))
+            r2 = ctl(chg("AFF-4", "A-1084", "n°999"))
+            r3 = ctl([dict(l, decisions=l["decisions"] + " ; DÉL-D99") if l["identifiant"] == "E5-2" else l
+                      for l in lignes])
+            ok = (a_faute(r1, "A-1059", "absente de la loi") and a_faute(r2, "n°999", "absente de la loi")
+                  and a_faute(r3, "DÉL-D99", "absente de la loi") and "A-1095" in par_id["E5-1"]["decisions"]
+                  and "A-1084" in par_id["AFF-4"]["decisions"])
+            return ok, "A-1059 : %d · n°999 : %d · DÉL-D99 : %d" % (len(r1["fautes"]), len(r2["fautes"]),
+                                                                   len(r3["fautes"]))
+
+        def g20():
+            """G20 — L4-4 (lot I1FIX3) : une ligne BRANCHÉE dont l'épreuve ne nomme aucune de ses fonctions rougit.
+
+            ① RÔLE — « BRANCHÉ » sur une fonction sans rapport. ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — Aucune.
+            ④ CONDITIONS D'ENTRÉE — E3-GLISSEMENT BRANCHÉ dans la vraie grille. ⑤ SORTIE — DEUX valeurs. [rend: 2]
+            ⑥ TRAITEMENT — la fonction d'E3-GLISSEMENT remplacée par `CONTROLER_LA_GRILLE:_liste` (elle existe ; ses
+              épreuves du lot W2e ne la nomment pas) → faute ; la vraie grille : aucune faute de ce motif.
+            ⑦ UNITÉ — — ⑧ POURQUOI — RELU L4 de Cowork (« tout_BRANCHÉ_fonction_sans_rapport … code=0 »).
+            ⑨ CE QUI CLOCHE — Nommer n'est pas prouver. ⑩ EFFET — Dossier jetable. ⑪ TERMINAISON — Rend la main.
+              [sort: non]
+            """
+            r1 = ctl([dict(l, fonction="CONTROLER_LA_GRILLE:_liste") if l["identifiant"] == "E3-GLISSEMENT" else l
+                      for l in lignes])
+            r0 = ctl(lignes)
+            ok = (par_id["E3-GLISSEMENT"]["etat"] == "BRANCHÉ" and a_faute(r1, "E3-GLISSEMENT", "ne nomme aucune")
+                  and not any("ne nomme aucune" in f for f in r0["fautes"]))
+            return ok, "sans rapport : %d faute(s) · vraie : %d" % (len(r1["fautes"]), len(r0["fautes"]))
+
         for nom, f in (("G1", g1), ("G2", g2), ("G3", g3), ("G4", g4), ("G5", g5), ("G6", g6), ("G7", g7),
                        ("G8", g8), ("G9", g9), ("G10", g10), ("G11", g11), ("G12", g12), ("G13", g13),
-                       ("G14", g14), ("G15", g15), ("G16", g16), ("G17", g17)):
+                       ("G14", g14), ("G15", g15), ("G16", g16), ("G17", g17), ("G18", g18), ("G19", g19),
+                       ("G20", g20)):
             cas(nom, f)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)

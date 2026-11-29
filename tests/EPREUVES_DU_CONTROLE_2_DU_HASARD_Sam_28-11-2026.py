@@ -103,7 +103,10 @@ def epreuves(racine):
         except ValueError:
             ok("P2 découpage %s refusé" % nom, True)
     # P3 — barre stricte des 30 % : 0,05 ÷ k lu à la table ; tirages insuffisants → INCONNU
-    table = {"seuil_du_hasard": {"valeur": "0,05 ÷ k"}}
+    # lot I1FIX3 (29-11-2026) : la table des 30 % porte aussi le plafond d'A-1133, LU au vrai fichier des seuils en
+    # attente de la racine (R-732) ; s'il manque, le contrôle des 30 % est INCONNU et P3b rougit
+    table = {"seuil_du_hasard": {"valeur": "0,05 ÷ k"},
+             **{c: v for c, v in J.table_des_seuils_en_attente(racine).items() if c == "tirages_du_hasard_maximum"}}
     gagnant = [dict(o, net=5000.0) for o in ops]
     r20 = C.tirer_le_jour_au_hasard(gagnant, cours, ["A", "B"], entree, admis, None, dec, 20)
     c = C.controle_2(gagnant, r20, "30", k=10, table=table)
@@ -214,6 +217,7 @@ def cas_reel(racine):
     import JUGE_DES_STRATEGIES as JS
     import MODULE_QUAND_JOUER as QJ
     import MODULE_CONTROLE_2_DU_HASARD as C
+    import MODULE_JUGEMENT as J      # lot I1FIX3 : la lecture du plafond d'A-1133
     mnemo = JS.table_mnemoniques(JS.trouver(racine, "REFERENTIEL_VALEURS"))
     f_cours = JS.fichiers_de_cours(racine)[0]
     cours, lecture = JS.lire_par_le_lecteur(racine, os.path.relpath(f_cours, racine), mnemo)
@@ -240,7 +244,9 @@ def cas_reel(racine):
     k = 3
     n = C.nombre_de_tirages(0.05 / k)
     r = C.tirer_le_jour_au_hasard(ops, cours, univ, entree, admis, periode, dec, n)
-    c30 = C.controle_2(ops, r, "30", k=k, table={"seuil_du_hasard": {"valeur": "0,05 ÷ k"}})
+    c30 = C.controle_2(ops, r, "30", k=k, table={"seuil_du_hasard": {"valeur": "0,05 ÷ k"},
+                                                 **{c: v for c, v in J.table_des_seuils_en_attente(racine).items()
+                                                    if c == "tirages_du_hasard_maximum"}})   # lot I1FIX3, A-1133
     larg, rl = C.largeur_du_filtre_large(racine)
     c70 = C.controle_2(ops, r, "70", largeur=larg, raison_largeur=rl)
     print("CAS RÉEL : %d tirages ; opérations par type %s ; achats tirables %s ; sans type %s ; types sans opération %s"

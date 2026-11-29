@@ -130,14 +130,18 @@ def admis(quand_jouer, decoupage, date_signal):
     ③ ENTRÉE — `quand_jouer` : le texte du réglage · `decoupage` : un `Decoupage`, ou None · `date_signal` : la date
       du signal (la décision se prend à sa clôture ; l'achat suit à l'ouverture, R-601).
     ④ CONDITIONS D'ENTRÉE — Un réglage autre que « toujours » EXIGE un découpage (sinon ValueError : il se choisit chez
-      l'appelant, `decoupage_par_defaut`, jamais en silence ici).
+      l'appelant, `decoupage_par_defaut`, jamais en silence ici), et un découpage DU JOUR MÊME (`jour_meme` vrai ;
+      sinon ValueError, lot I1FIX3 : défaut L5-2).
     ⑤ SORTIE — UNE valeur : vrai ou faux. Une date absente du découpage ou de type INCONNU n'est PAS jouée.
       [rend: 1]
     ⑥ TRAITEMENT — ① « toujours » : vrai · ② sinon le type de la date, et son appartenance au réglage.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le type du JOUR DU SIGNAL : celui que la version connaît quand elle décide.
-    ⑨ CE QUI CLOCHE — Un découpage « après coup » (L5) est accepté s'il est donné (pour l'affichage des époques) :
-      ce n'est pas celui qui dit où la version joue (A-1105) ; l'épreuve anti-avenir montre qu'il lit l'avenir.
+    ⑨ CE QUI CLOCHE — Jusqu'au lot I1FIX3 (29-11-2026, défaut L5-2 de Cowork), un découpage « après coup » (L5) était
+      accepté s'il était donné ; il est désormais REFUSÉ : A-1079 (Jean-Luc, 27-11-2026 à 16h30) veut le type de
+      marché « MESURÉ LE JOUR MÊME par un indicateur connu à la clôture […] JAMAIS par la datation après coup de
+      l'étape 2 », et l'épreuve anti-avenir du lot W2e montre que la datation après coup lit l'avenir. Le drapeau
+      `jour_meme` reste DÉCLARÉ par la fabrique (⑨ de `Decoupage`), pas prouvé ici.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main ou lève ValueError.
       [sort: non]
@@ -149,6 +153,11 @@ def admis(quand_jouer, decoupage, date_signal):
         raise ValueError("réglage « quand jouer » = %r sans découpage du marché : l'appelant passe "
                          "decoupage_par_defaut(racine), le découpage du jour même (A-1105) ; aucun n'est pris en "
                          "silence ici" % quand_jouer)
+    if not getattr(decoupage, "jour_meme", False):
+        # L5-2 (lot I1FIX3) : la datation après coup voit l'avenir, elle ne dit jamais où jouer (A-1079, A-1105)
+        raise ValueError("réglage « quand jouer » = %r avec un découpage daté APRÈS COUP (%r) : interdit comme "
+                         "indicateur du jour (A-1079, A-1105) ; passer le découpage du jour même"
+                         % (quand_jouer, getattr(decoupage, "nom", "?")))
     return decoupage.types.get(date_signal, INCONNU) in ens
 
 

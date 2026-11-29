@@ -5,9 +5,10 @@ AGITÉ, et son époque (numéro de phase). Ven 27-11-2026 (Paris), lot L5 du pla
 d'après la relecture V1. Simulation uniquement.
 
 ① RÔLE — Découper l'historique de l'INDICE CAC 40 SEUL — jamais les résultats d'une stratégie — en quatre types de
-  marché (HAUSSE_CALME, HAUSSE_AGITEE, BAISSE_CALME, BAISSE_AGITEE), à UN SEUL endroit, pour que le juge, la
-  moulinette, la météo du marché et le calendrier lisent le même découpage (R-708 : deux implémentations d'une même
-  chose divergent toujours). ① La hausse et la baisse se datent par les sommets et les creux selon le PROGRAMME
+  marché (HAUSSE_CALME, HAUSSE_AGITEE, BAISSE_CALME, BAISSE_AGITEE), à UN SEUL endroit (R-708 : deux implémentations
+  d'une même chose divergent toujours), pour JUGER le passé (les époques de l'étape 2) et l'afficher. Datation APRÈS
+  COUP : JAMAIS un indicateur du jour — ni pour le réglage « quand jouer », ni pour la météo, ni pour le hasard du
+  contrôle 2 (A-1079, A-1105 ; MODULE_QUAND_JOUER.admis refuse un tel découpage depuis le lot I1FIX3, défaut L5-2). ① La hausse et la baisse se datent par les sommets et les creux selon le PROGRAMME
   PUBLIÉ PAR PAGAN ET SOSSOUNOV (bbstkjae.prg, archive de données du Journal of Applied Econometrics,
   2003-v18.1/pagan-sosunov), porté de Gauss en Python étape par étape — ou, en variante, par le filtre d'amplitude
   de Lunde et Timmermann (2004) ; ② le calme et l'agité se mesurent par la volatilité des rendements quotidiens sur

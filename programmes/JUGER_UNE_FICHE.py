@@ -606,7 +606,16 @@ def juger_une_fiche(racine, fiche_id, cas):
             if ops:
                 entrees["point_mort_pct"] = J.point_mort_des_operations(jeu["tp"], jeu["sl"], ops, jeu["mod_pos"])
             s_hasard, r_s = J.seuil_de_la_loi(table, "seuil_du_hasard", k if isinstance(k, int) else None)
-            if s_hasard is not None and ops:
+            # A-1133 (Jean-Luc, 28-11-2026 à 22h57 ; lot I1FIX3, I1-11) : au-delà du plafond, RIEN n'est tiré (un
+            # calcul qui ne finirait pas) ; le contrôle 2 rend alors INCONNU et le dit (`controle_2` confronte le même
+            # plafond, lu au même endroit)
+            plafond, r_pl = C2.plafond_des_tirages(table)
+            if s_hasard is not None and plafond is not None and C2.nombre_de_tirages(s_hasard) > plafond:
+                raisons["hasard"] = ("la barre %.3g exige %d tirages, au-delà du plafond de %d (A-1133) : rien n'est "
+                                     "tiré" % (s_hasard, C2.nombre_de_tirages(s_hasard), plafond))
+            elif s_hasard is not None and plafond is None:
+                raisons["hasard"] = r_pl
+            elif s_hasard is not None and ops:
                 entrees["hasard"] = _hasard(racine, jeu, s_hasard)
             else:
                 raisons["hasard"] = r_s or "aucune opération"

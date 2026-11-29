@@ -95,7 +95,7 @@ TIRAGES_PAR_REECHANTILLONNAGE = 10000
 # A-1127 (décision de Jean-Luc du 28-11-2026 à 19h29) : l'outil se vérifie sur la même période que tout le reste, la
 # partie de réglage des 70 % de C5E10-OBS-V1 (témoin refait, A-1124 : 2024-01-02 -> 2025-07-24), contre des chiffres
 # recalculés À PART de l'outil, par un calculateur qui suit la méthode de l'expert du 14-11-2026 sans lire ce
-# programme : /home/claude/PLAN_R505/preuves/REFK_LIVRE.md (« VERDICT : LIVRÉ », 28-11-2026 à 20h03, §4, sortie
+# programme : etudes/R505_V2/preuves/REFK/REFK_LIVRE.md (« VERDICT : LIVRÉ », 28-11-2026 à 20h03, §4, sortie
 # mes_reglage.log). Le calculateur a d'abord retrouvé au chiffre près les chiffres de l'expert sur l'ancien témoin (§3).
 # Les 245 versions d'univers FGR seul n'ont aucune opération sur cette période : elles sont EXCLUES de la corrélation
 # et du maximum (expert, ligne 64 : « versions sans aucune opération (exclues de la corrélation) »), il en reste 2 450.
@@ -112,14 +112,48 @@ TIRAGES_PAR_REECHANTILLONNAGE = 10000
 # ressemblance du COLLÈGE (tp 2 % / 3 %, 2 % / 8 %, DG / TTE, un jeton) portaient sur l'ancienne période et n'ont pas
 # été recalculés : AFFICHÉS, non comparés. Nyholt 2286.4, Li & Ji 151.0, Galwey 53.0, 17 groupes à 0,5 : l'outil ne
 # les calcule pas (affichages de l'expert, non retenus par sa méthode) : rien à comparer.
-REFERENCES_DU_CALIBRAGE = {
-    "correlation_mediane": (0.016, 0.0005), "correlation_moyenne": (0.123, 0.0005),
-    "part_au_dessus_de_0_9": (0.017, 0.0005), "part_sous_0_1": (0.690, 0.0005),
-    "seances": 407, "versions_avec_operations": 2450, "versions_sans_operation": 245,
-    "barre_pleine": 3.357, "k_plein": (127.01, 0.05 * 127.01),
-    "sous_familles": {"TTE": 11.7, "URW": 12.3, "DG": 9.7, "UNIVERS_ENTIER": 12.9, "TP_SEUL": 3.00},
-    "tolerance_relative_du_k_simule": 0.05,
-}
+# LA RÉFÉRENCE NE VIT PLUS ICI (lot I1FIX3, 29-11-2026, défaut I1-9 de Cowork du 28-11-2026 à 23h55 : « quiconque
+# modifie l'outil peut modifier la référence au même endroit, dans le même commit, sans qu'aucune épreuve ne rougisse »).
+# Elle vit dans un fichier de DONNÉES, au dépôt, à côté des programmes À PART qui l'ont calculée et de leurs sorties
+# capturées : chaque nombre y porte sa source (fichier, ligne exacte, texte du nombre), et l'épreuve
+# tests/EPREUVES_DE_LA_RESSEMBLANCE_Ven_27-11-2026.py la confronte à ces lignes sans passer par cet outil.
+CHEMIN_DES_REFERENCES_DU_CALIBRAGE = "etudes/R505_V2/preuves/REFK/REFERENCES_DU_CALIBRAGE_REFK.json"
+
+
+def lire_les_references_du_calibrage(racine):
+    """Rend les chiffres de référence du calibrage, lus au fichier de REFK versé au dépôt.
+
+    ① RÔLE — Lire à UN seul endroit la référence d'A-1127 (Jean-Luc, 28-11-2026 à 19h29 : « calculée par un autre
+      chemin que l'outil, sinon l'outil serait comparé à lui-même »).
+    ② CONTEXTE D'APPEL — `calibrer_sur_c5` ; l'épreuve de la ressemblance lit le même fichier par elle-même.
+    ③ ENTRÉE — `racine` : la racine du dépôt.
+    ④ CONDITIONS D'ENTRÉE — Le fichier CHEMIN_DES_REFERENCES_DU_CALIBRAGE existe sous la racine, en JSON, avec une clé
+      « references » ; sinon ValueError (jamais une référence par défaut).
+    ⑤ SORTIE — UNE valeur : le dictionnaire « references » du fichier (les couples valeur-tolérance sont des listes).
+      [rend: 1]
+    ⑥ TRAITEMENT — lire, décoder, vérifier la présence de chaque clé attendue.
+    ⑦ UNITÉ — Celles du calibrage (corrélations, séances, versions, nombres d'essais, tirages).
+    ⑧ POURQUOI — I1-9 : la référence lue dans le programme vérifié n'était pas vérifiable.
+    ⑨ CE QUI CLOCHE — Le fichier peut être modifié à la main ; l'épreuve confronte chaque nombre à la sortie capturée
+      du programme à part (et ces sorties se refont par les programmes du dossier, « comment_refaire »).
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    import json
+    chemin = os.path.join(racine, CHEMIN_DES_REFERENCES_DU_CALIBRAGE)
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            ref = json.load(f)["references"]
+    except (OSError, ValueError, KeyError, TypeError) as e:
+        raise ValueError("références du calibrage illisibles (%s) : %s" % (type(e).__name__, chemin))
+    attendues = ("correlation_mediane", "correlation_moyenne", "part_au_dessus_de_0_9", "part_sous_0_1", "seances",
+                 "versions_avec_operations", "versions_sans_operation", "barre_pleine", "k_plein",
+                 "tirages_des_sous_familles", "sous_familles", "tolerance_relative_du_k_simule")
+    manque = [c for c in attendues if c not in ref]
+    if manque:
+        raise ValueError("références du calibrage : clés absentes %s dans %s" % (manque, chemin))
+    return ref
 
 
 
@@ -249,8 +283,10 @@ def empreinte_des_series(series):
     ⑥ TRAITEMENT — sha256 de la forme puis des octets float64 petit-boutistes, ligne par ligne.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une empreinte ne dépend ni de la machine ni de l'ordre des octets.
-    ⑨ CE QUI CLOCHE — L'ordre des lignes compte : deux appelants qui rangent les versions autrement ont deux empreintes
-      (le k, lui, ne change pas).
+    ⑨ CE QUI CLOCHE — L'ordre des lignes compte : deux appelants qui rangent les versions autrement ont deux empreintes ;
+      le k, lui, ne change pas DEPUIS le lot I1FIX3 (29-11-2026, W2c-1) : le signe de chaque vecteur propre est fixé
+      (`_racine_de_la_correlation`), et un ordre permuté redonne le même k aux arrondis près (épreuve E2g) ; avant,
+      Cowork mesurait 20,04 contre 19,98 pour les mêmes séries permutées.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main ; lève ValueError (par `_matrice`).
       [sort: non]
@@ -271,23 +307,31 @@ def _racine_de_la_correlation(X):
     ④ CONDITIONS D'ENTRÉE — numpy.
     ⑤ SORTIE — UNE valeur : A, n × n.
       [rend: 1]
-    ⑥ TRAITEMENT — ① R = `numpy.corrcoef(X)` · ② valeurs et vecteurs propres (`numpy.linalg.eigh`) · ③ valeurs
-      négatives (arrondis) ramenées à 0 · ④ A = V × √w — les gestes de mesurer_k_effectif.py, dans cet ordre.
+    ⑥ TRAITEMENT — ① R = `numpy.corrcoef(X)` · ② valeurs et vecteurs propres (`numpy.linalg.eigh`) · ②bis le SIGNE de
+      chaque vecteur propre fixé : sa composante de plus grande valeur absolue (la première en cas d'égalité) est rendue
+      positive (lot I1FIX3, W2c-1) · ③ valeurs négatives (arrondis) ramenées à 0 · ④ A = V × √w — les gestes de
+      mesurer_k_effectif.py, dans cet ordre, plus ②bis.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — À l'identique de l'expert : sur la machine du Chat, le 27-11-2026, cette construction redonne
       EXACTEMENT sa barre (3,434) et son k (168,0) avec sa graine ; une autre construction de même loi (C g, C les lignes
       centrées réduites, essayée ce jour) donnait 152 avec la même graine et 154 à 169 avec d'autres — le bruit de
       simulation, pas une erreur.
-    ⑨ CE QUI CLOCHE — Le signe d'un vecteur propre est laissé à la bibliothèque de calcul (LAPACK) : sur une autre
-      machine, la même graine peut donner d'autres tirages, donc un k différent dans le bruit de simulation (±5 %,
-      contre-expertise du 14-11). C'est pourquoi k est FIXÉ et ÉCRIT avant le jugement, avec l'empreinte des séries
-      (`compter_les_essais`), jamais recalculé ensuite.
+    ⑨ CE QUI CLOCHE — Jusqu'au lot I1FIX3 (29-11-2026, défaut W2c-1 de Cowork), le signe d'un vecteur propre était
+      laissé à la bibliothèque de calcul (LAPACK) : sur une autre machine, ou les versions rangées autrement, la même
+      graine donnait d'autres tirages, donc un k différent dans le bruit de simulation (A-772 exige une mesure
+      « déterministe »). Le signe est désormais fixé (②bis) : le k ne dépend plus ni de l'ordre des versions ni du
+      signe choisi par LAPACK ; il reste les arrondis du calcul en flottants (de l'ordre de 1e-12 sur w et V) et les
+      valeurs propres MULTIPLES, dont la base n'est pas unique (non rencontrées sur nos séries, non éprouvées). Ce
+      geste s'écarte de l'expert et de REFK (signes de LAPACK) : les tirages diffèrent, dans le bruit de simulation,
+      que la tolérance de ±5 % couvre (bruit mesuré sous 5 % à 200 000 tirages, REFK/bruit_200000.txt).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     import numpy as np
     w, V = np.linalg.eigh(np.corrcoef(X))
+    # W2c-1 (lot I1FIX3) : un signe par vecteur propre, indépendant de LAPACK et de l'ordre des lignes
+    V = V * np.where(V[np.argmax(np.abs(V), axis=0), np.arange(V.shape[1])] < 0, -1.0, 1.0)
     return V * np.sqrt(np.clip(w, 0.0, None))
 
 
@@ -1040,20 +1084,20 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
       ③ exclure les versions sans opération (série nulle), compter séances, versions avec et sans opération ·
       ④ statistiques des corrélations des paires (chiffres sans hasard, égaux à la précision publiée) · ⑤ k par
       `mesurer_le_nombre_effectif` au risque lu à la loi (k plein à ±5 % de 127,01 ; k prudent ≥ k plein) · ⑥ k plein
-      des sous-familles (TTE, URW, DG, univers entier, tp seul) à ±5 % · ⑦ ressemblance en un jeton (collège) :
+      des sous-familles (TTE, URW, DG, univers entier, tp seul) à ±5 %, à 200 000 tirages (bruit mesuré sous 5 %) · ⑦ ressemblance en un jeton (collège) :
       AFFICHÉE, non comparée.
     ⑦ UNITÉ — Euros pour les séries ; essais pour k.
-    ⑧ POURQUOI — Les références sont REFERENCES_DU_CALIBRAGE (tête du fichier, avec leurs sources) : A-1127 (Jean-Luc,
+    ⑧ POURQUOI — Les références sont lues par `lire_les_references_du_calibrage` (fichier de REFK au dépôt, avec leurs sources) : A-1127 (Jean-Luc,
       28-11-2026 à 19h29 : vérifier l'outil sur la partie de réglage, contre un calcul fait à part) et
-      /home/claude/PLAN_R505/preuves/REFK_LIVRE.md (§4). Les 245 versions sans opération sont exclues comme l'écrit
+      etudes/R505_V2/preuves/REFK/REFK_LIVRE.md (§4). Les 245 versions sans opération sont exclues comme l'écrit
       l'expert (ligne 64) ; `mesurer_le_nombre_effectif` les refuserait (versions muettes).
       IND-001-RETEST n'est PAS rejouée : sur 2024-2026 elle serait jouée sur ses propres années d'examen (les 30 % des 20
       ans), interdit par le préambule du plan (§4) ; le chiffre du collège « 0,26 ; 21 % » reste donc non reproduit.
     ⑨ CE QUI CLOCHE — ① Le calibrage prouve le programme sur la partie de réglage de C5 (407 séances), pas la valeur de
       la mesure sur les 20 ans. ② La ressemblance pour la mise en service (A-791) n'a plus de référence vérifiée : les
       chiffres du collège portaient sur l'ancienne période. ③ Les sous-familles de REFK sont tirées l'une après l'autre
-      avec un même générateur, celles de l'outil chacune avec un générateur neuf : seule la première (TTE) a le même
-      tirage ; les autres se comparent dans la bande de ±5 %.
+      avec un même générateur ; l'outil reprend le même flux (un générateur pour toutes, dans l'ordre de REFK), mais un autre
+      LAPACK (GitHub) peut signer autrement les vecteurs propres : la bande de ±5 % reste la règle.
     ⑩ EFFET — Lance des processus ; lit des fichiers ; n'écrit rien.
     ⑪ TERMINAISON — Rend la main ; un processus fils bloqué ne rendrait pas la main.
       [sort: non]
@@ -1078,7 +1122,7 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
     lignes.append("CALENDRIER : %d séances %s -> %s ; reconstruction max |somme série - gain net| = %.6f EUR"
                   % (len(cal), cal[0], cal[-1], recon))
     ok = ok and recon < 0.01
-    ref = REFERENCES_DU_CALIBRAGE
+    ref = lire_les_references_du_calibrage(racine)   # I1-9 (lot I1FIX3) : hors de l'outil, au dépôt
     tol = ref["tolerance_relative_du_k_simule"]
     # A-1127 / REFK : les versions SANS AUCUNE OPÉRATION (série nulle, corrélation non définie) sont EXCLUES de la
     # corrélation et du maximum, comme l'écrit l'expert (ligne 64) ; leur nombre est vérifié
@@ -1125,6 +1169,12 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
                 "UNIVERS_ENTIER": [v["id_version"] for v in versions if v["univers"] == entier],
                 "TP_SEUL": [v["id_version"] for v in versions if v["univers"] == entier
                             and float(v["sl"]) == 0.025 and float(v["horizon"]) == 20.0]}
+    # LE MÊME FLUX DE TIRAGES QUE LA RÉFÉRENCE : un générateur NEUF de graine GRAINE, puis les sous-familles L'UNE APRÈS
+    # L'AUTRE dans l'ordre TTE, URW, DG, univers entier, tp seul (REFK §4, script `mesurer.py` : « générateur NEUF de même
+    # graine, sous-familles dans l'ordre affiché », calibré sur l'expert, complement_par_valeur.py). Mesuré le 28-11-2026
+    # sur les séries de REFK : ce flux redonne 11.66 · 12.31 · 9.68 · 12.94 · 3.00 ; un générateur neuf par sous-famille
+    # donnait 3.20 pour le tp seul, hors de la bande de ±5 % (passage GitHub 46182150327)
+    rng = np.random.default_rng(GRAINE)
     for nom, membres in familles.items():
         sel = [rang_a[v] for v in membres if v in rang_a]
         attendu = ref["sous_familles"][nom]
@@ -1132,7 +1182,8 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
             ok = False
             lignes.append("SOUS-FAMILLE %s : aucune version avec opérations ÉCART" % nom)
             continue
-        kf = mesurer_le_nombre_effectif(Xa[sel], alpha, reechantillonnages=0)["k_plein"]
+        kf = k_de_la_barre(_barre_du_maximum(_racine_de_la_correlation(Xa[sel]), rng, ref["tirages_des_sous_familles"],
+                                             alpha), alpha)
         bon = abs(kf - attendu) <= tol * attendu
         ok = ok and bon
         lignes.append("SOUS-FAMILLE %-15s %d versions : k plein %.2f (référence %.2f ± %.0f %%) %s"

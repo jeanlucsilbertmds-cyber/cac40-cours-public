@@ -1462,7 +1462,13 @@ INDICE_CAC40 = ["date", "bnains", "yahoo"]
 
 # LES TYPES DE MARCHÉ (A-1064, A-1078 étape 2, A-1091 ; décisions de Jean-Luc du 27-11-2026). Le découpage de
 # l'indice CAC 40 en HAUSSE ou BAISSE croisé avec CALME ou AGITÉ vit à UN seul endroit,
-# programmes/DATER_LES_TYPES_DE_MARCHE.py, que liront le juge, la moulinette, la météo et le calendrier (R-708).
+# programmes/DATER_LES_TYPES_DE_MARCHE.py (R-708). C'est une datation APRÈS COUP (un sommet n'est connu que des mois
+# plus tard ; le seuil d'agitation est pris sur toute la période) : elle sert à JUGER le passé (les époques de
+# l'étape 2) et à l'afficher, JAMAIS comme indicateur du jour — ni pour le réglage « quand jouer » de la moulinette,
+# ni pour la météo, ni pour le hasard du contrôle 2 (A-1079, Jean-Luc, 27-11-2026 à 16h30 ; A-1105). Le type du jour
+# même vient de MODULE_QUAND_JOUER.decoupage_du_jour_meme, et MODULE_QUAND_JOUER.admis refuse un découpage après coup
+# (lot I1FIX3, 29-11-2026, défaut L5-2 de Cowork : avant, cette ligne annonçait la moulinette et la météo comme
+# lecteurs de ce découpage).
 # ① SES RÉGLAGES : donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv, une ligne par paramètre ; `unite` dit dans quelle
 # unité la valeur est écrite (les durées de Pagan et Sossounov sont en MOIS, converties en séances par le
 # programme) ; `source` dit d'où vient la valeur, `raison` pourquoi elle est là.
@@ -3130,9 +3136,11 @@ SEUIL_EN_ATTENTE = ["cle", "valeur", "sens", "source"]
 # d'observations et aux époques ; le contrôle 2 (jour au hasard) lit `seuil_du_hasard`, 0,05 ÷ k, inchangé.
 # Lot W2b (27-11-2026) : `puissance_visee`, la puissance de l'analyse de puissance du contrôle 4 (A-1071 ; R-505 v2,
 # « À PRÉCISER » ⑦ : 80 %), lue par `MODULE_COURBE_DU_COMPTE.puissance_visee` ; la table de la loi n'en a pas de ligne.
+# Lot I1FIX3 (29-11-2026) : `tirages_du_hasard_maximum`, le plafond du nombre de tirages du contrôle 2, 1 000 000 ; au-delà,
+# INCONNU (décision de Jean-Luc du 28-11-2026 à 22h57, A-1133), lu par `MODULE_CONTROLE_2_DU_HASARD.plafond_des_tirages`.
 CLES_DES_SEUILS_EN_ATTENTE = ("surapprentissage_maximum", "ressemblance_correlation_minimum",
                               "ressemblance_chevauchement_minimum", "sharpe_degonfle_risque_maximum",
-                              "puissance_visee")
+                              "puissance_visee", "tirages_du_hasard_maximum")
 
 
 def declaration_de_la_fiche(racine, fiche_id, avant):

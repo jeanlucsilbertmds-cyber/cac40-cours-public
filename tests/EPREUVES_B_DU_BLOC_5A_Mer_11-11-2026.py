@@ -202,6 +202,11 @@ SABOTAGES = {
                                      '    if False:\n        return None, "fiche non nommée : %r" % (fiche_id,)\n    if fiches is None:')],
     "Z18_declaration_ancree_sur_toutes_les_fiches": [(DECL, 'T.premier_regard(racine, annees_d_examen, fiche_id)',
                                                       'T.premier_regard(racine, annees_d_examen, "BONNE")')],
+    # lot I1FIX3 (29-11-2026), L4-3 : les drapeaux retirés par la loi v2 (A-1066, A-1068) ne décident plus en cas 2 (G19)
+    "Z19_L43_drapeaux_retires_encore_conditions": [(GRILLE, '        if cas == "2" and cle in RETIRES_EN_CAS_2:\n',
+                                                    '        if False:\n')],
+    "Z20_L43_retire_sans_objet_refuse": [(GRILLE, '            if cas == "2" and cle in RETIRES_EN_CAS_2 and role == "AFFICHAGE":\n',
+                                          '            if False:\n')],
 }
 
 
@@ -227,6 +232,7 @@ TABLE_SYNTHETIQUE = """texte avant
   | seuil_de_preuve | 0,05 ÷ k | gain | épreuve |
   | plancher_observations | 30 | plancher | épreuve |
   | seuil_du_hasard | 0,05 ÷ k | hasard | épreuve |
+  | tirages_du_hasard_maximum | 1000000 | plafond d'A-1133 (lot I1FIX3) | épreuve |
   | kelly_minimum | 0,05 | filet | épreuve |
   | taux_face_au_point_mort | {c7} | ancien C7 | épreuve |
   | borne_basse_du_gain | condition | ancien C8 | épreuve |
@@ -469,6 +475,9 @@ def cas(copie, racine):
            and abs(J.seuil_de_la_loi(t, "seuil_de_preuve", 69)[0] - 0.05 / 69) < 1e-15,
            "%r" % (J.seuil_de_la_loi(t, "seuil_de_preuve", 69),))
         # avec la table réelle du jour, les rôles de C7 et C8 manquent : rien n'est validé (dépendance envers A)
+        # (lot I1FIX3, 29-11-2026) la table réelle RECOUVERTE des seuils en attente, comme la porte du juge la compose
+        # (JUGER_UNE_FICHE, A-1093) : sans eux, le plafond d'A-1133 manque et le contrôle ⑥ est INCONNU avant C7
+        t = dict(t, **J.table_des_seuils_en_attente(racine))
         r = g_base(table=t)
         ok("G0b table réelle du 11-11 : pas de validation tant que la ligne de C7 manque",
            r["verdict"] != VALIDEE and r["premier_controle_bloquant"] == "taux_face_au_point_mort",
@@ -910,6 +919,23 @@ def cas(copie, racine):
                 ok("G13 %s : la table dit « %s », la grille rend %s" % (cle, valeur, attendu),
                    r["controles"][cle]["role"] == attendu, r["controles"][cle]["role"])
     essai("G13", g13)
+
+    def g19():
+        # L4-3 (Cowork, lot L4 ; lot I1FIX3, 29-11-2026) — la loi v2 retire les drapeaux « voisins » (A-1066 : carte
+        # AFFICHÉE, sans seuil couperet) et « frais doublés » (A-1068 : abandonné, remplacé par le glissement). En cas 2,
+        # une stratégie qui passe tout le reste est Validée même si ses voisins ne gagnent pas tous (25 sur 26) et si les
+        # frais doublés ne sont pas mesurés ; les deux contrôles sont AFFICHÉS (SANS_OBJET), la mesure reçue gardée.
+        ext = {**tout_passe, **mesures_cas2, "voisins": {"n_voisins": 26, "n_voisins_gagnants": 25, "ecart_pct": 10.0}}
+        del ext["frais_doubles"]
+        r = g_base(cas="2", mesures_externes=ext)
+        cv, cf = r["controles"]["voisins"], r["controles"]["frais_doubles"]
+        ok("G19 L4-3 : en cas 2, voisins 25/26 et frais doublés absents → Validée ; les deux SANS_OBJET en AFFICHAGE",
+           r["verdict"] == VALIDEE and (cv["etat"], cv["role"]) == ("SANS_OBJET", "AFFICHAGE")
+           and (cf["etat"], cf["role"]) == ("SANS_OBJET", "AFFICHAGE") and "BLOQUE" in cv["raison"]
+           and "A-1066" in cv["raison"], (r["verdict"], r["motif"], cv["etat"], cv["role"], cv["raison"][:70]))
+        r1 = g_base(cas="1", mesures_externes={**tout_passe, "voisins": ext["voisins"]})
+        ok("G19b en cas 1, inchangé : voisins 25/26 → DRAPEAU", r1["motif"] == "DRAPEAU", (r1["verdict"], r1["motif"]))
+    essai("G19", g19)
 
     def g14():
         # LES FRONTIÈRES, générées : pour chaque comparaison de la grille, juste sous / sur / juste au-dessus du seuil.

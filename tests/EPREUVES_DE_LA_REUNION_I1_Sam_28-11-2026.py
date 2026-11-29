@@ -87,7 +87,7 @@ SABOTAGES = {
                                    "    n = max(1, int(inverse))\n    while 1.0 / n >= seuil:",
                                    "    n = int(inverse) + 1\n    while False:")],   # l'ancienne formule, W2a-N3 (cible recalée par I1FIX2, D6)
     # S20 recalé le 28-11-2026 (lot I1FIX2) : A-1128 a remplacé le saut par le remplacement ; même visée (R15)
-    "S20_tire_non_termine_compte": [("MODULE_JUGEMENT.py", "                    if op is None or not est_non_terminee(op):\n",
+    "S20_tire_non_termine_compte": [("MODULE_JUGEMENT.py", "                    if op is not None and not est_non_terminee(op):\n",
                                      "                    if True:\n")],
     # lot I1FIX2 (28-11-2026) : A-1128 (R16, R17), D6 (R18), D1 (R19), D4 (R16) ; la lecture du registre par la porte
     # (D1 en intégration) et l'instant passé à k_du_juge (D2) se sabotent dans EPREUVES_J_PORTE_D_ENTREE (V12)
@@ -100,6 +100,18 @@ SABOTAGES = {
     "S23_seuil_sous_normal_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", "    if not math.isfinite(inverse):\n", "    if False:\n")],
     "S24_non_termines_tus_par_le_controle": [("MODULE_CONTROLE_2_DU_HASARD.py",
                                               '            "achats_tires_non_termines": (rendu or {}).get("achats_tires_non_termines"),\n', "")],
+    # lot I1FIX3 (29-11-2026) : I1-10 (R20 : S27, et S20 recalé), A-1133 (R21 : S29, S30), L5-2 (R22 : S31)
+    "S27_achat_de_derniere_seance_saute": [("MODULE_JUGEMENT.py",
+                                            "                    if op is not None and not est_non_terminee(op):\n",
+                                            "                    if op is None or not est_non_terminee(op):\n")],
+    "S31_apres_coup_admis": [("MODULE_QUAND_JOUER.py", '    if not getattr(decoupage, "jour_meme", False):\n',
+                              "    if False:\n")],
+    "S32_forme_de_la_loi_non_lue": [("MODULE_JUGEMENT.py",
+                                     '        m = re.match(r"^\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|',
+                                     '        m = None and re.match(r"^\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|')],
+    "S29_plafond_retire": [("MODULE_CONTROLE_2_DU_HASARD.py", "        if exige > plafond:\n", "        if False:\n")],
+    "S30_plafond_illisible_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", "        if plafond is None:\n            return fin(",
+                                     "        if False:\n            return fin(")],
     "S26_jugement_non_juge_compte": [("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
                                       '        if d <= limite and res["verdict"] != "NON JUGEABLE":\n',
                                       "        if d <= limite:\n")],
@@ -117,6 +129,15 @@ def lancer(racine, sabotage):
     try:
         prog = os.path.join(tmp, "programmes")
         shutil.copytree(os.path.join(racine, "programmes"), prog, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        # lot I1FIX3 : le vrai fichier des seuils en attente (le plafond d'A-1133, R21), s'il est là
+        seuils = os.path.join(racine, "donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
+        if os.path.isfile(seuils):
+            os.makedirs(os.path.join(tmp, "seuils_reels", "donnees"))
+            shutil.copy2(seuils, os.path.join(tmp, "seuils_reels", "donnees"))
+        # lot I1FIX3 : la loi v2 telle que travail-carte la porte (copie versée au dépôt), pour R21e
+        loi = os.path.join(racine, "echanges", "preuves_I1FIX3", "loi_R505_v2_travail-carte_0ad8edf63.md")
+        if os.path.isfile(loi):
+            shutil.copy2(loi, os.path.join(tmp, "loi_v2.md"))
         for fichier, avant, apres in (SABOTAGES[sabotage] if sabotage else []):
             p = os.path.join(prog, fichier)
             s = open(p, encoding="utf-8").read()
@@ -137,7 +158,7 @@ def cas(racine):
     """Joue les cas sur la copie `racine` et rend le nombre de rouges.
     ① RÔLE — Les propriétés de la réunion I1. ② CONTEXTE D'APPEL — `main --cas`. ③ ENTRÉE — la racine de la copie.
     ④ CONDITIONS D'ENTRÉE — programmes/ sous la racine. ⑤ SORTIE — UNE valeur : le nombre de rouges. [rend: 1]
-    ⑥ TRAITEMENT — R1 à R19, chacun isolé (une exception est un rouge). ⑦ UNITÉ — euros. ⑧ POURQUOI — R-731.
+    ⑥ TRAITEMENT — R1 à R22, chacun isolé (une exception est un rouge). ⑦ UNITÉ — euros. ⑧ POURQUOI — R-731.
     ⑨ CE QUI CLOCHE — voir l'en-tête. ⑩ EFFET — affiche ; un dossier temporaire pour R12. ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     prog = os.path.join(racine, "programmes")
@@ -163,6 +184,14 @@ def cas(racine):
             ok(nom + " (exception)", False, "%s: %s" % (type(ex).__name__, ex))
 
     FIN = "FIN_DES_DONNEES"
+    # la table minimale des 30 % : la barre et le plafond d'A-1133 (lot I1FIX3), la valeur du plafond LUE au vrai
+    # fichier des seuils en attente quand la copie le porte (R-732), sinon la ligne manque et le contrôle doit le dire
+    TABLE_30 = {"seuil_du_hasard": {"valeur": "0,05 ÷ k"}}
+    try:
+        TABLE_30.update({c: v for c, v in J.table_des_seuils_en_attente(os.path.join(racine, "seuils_reels")).items()
+                         if c == "tirages_du_hasard_maximum"})
+    except Exception:   # noqa: BLE001 — une lecture qui tombe laisse la ligne absente : R21 rougit
+        pass
     tp_ok = {"motif": "OBJECTIF", "date_signal": "2030-01-07", "date_sortie": "2030-01-10", "net": 300.0}
     fin = {"motif": FIN, "date_signal": "2030-01-08", "date_sortie": "2030-01-20", "net": -500.0}
     sans_sortie = {"motif": "OBJECTIF", "date_signal": "2030-01-09", "date_sortie": "", "net": -200.0}
@@ -417,7 +446,7 @@ def cas(racine):
         n = C2.nombre_de_tirages(0.05 / 3)
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        r = C2.controle_2(ops, h, "30", k=3, table={"seuil_du_hasard": {"valeur": "0,05 ÷ k"}})
+        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
         ok("R16 A-1128 : 61 tirages demandés, achats non terminés REMPLACÉS → 61 exploitables, contrôle conclu (pas "
            "INCONNU), le nombre remplacé et la moyenne par tirage (1 face à 1) affichés",
            n == 61 and h.get("n_tirages") == 61 and r["etat"] != "INCONNU" and r["tirages"] == 61
@@ -440,7 +469,7 @@ def cas(racine):
                for d in ("2030-01-07", "2030-01-08")]
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=61, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        r = C2.controle_2(ops, h, "30", k=3, table={"seuil_du_hasard": {"valeur": "0,05 ÷ k"}})
+        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
         ok("R17 A-1128 borne : plus aucun achat du type qui se termine → INCONNU « A-1128 », moyenne 1 face à 2",
            r["etat"] == "INCONNU" and "A-1128" in r["raison"] and h.get("operations_sans_achat_termine") == 61
            and r.get("operations_moyennes_par_tirage") == 1.0 and r.get("operations_de_la_version") == 2,
@@ -485,6 +514,73 @@ def cas(racine):
         except ValueError:
             ok("R19b D5 : un instant passé en datetime est refusé (ValueError)", True, "")
     essai("R19", r19)
+
+    # ── lot I1FIX3 (29-11-2026) ────────────────────────────────────────────────────────────────────────────────────
+    def r20():
+        # I1-10 — le cas M3 de Cowork (relecture du 28-11-2026 à 23h55) : la valeur B, tirée, tombe à la DERNIÈRE séance
+        # (`entree` rend None, comme MODULE_POSITIONS.vendre sans séance après l'achat) ; A rend +10 €. La version
+        # fictive fait 20 opérations à +8 € : PIRE que tout achat tiré qui se termine. Avant : B sauté, le hasard jouait
+        # ~10 opérations contre 20, et la version PASSAIT. Attendu : B remplacé, 20 opérations par tirage → BLOQUE.
+        def entree(v, j):
+            return None if v == "B" else {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
+        typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "HAUSSE_CALME", "2030-01-09": "HAUSSE_CALME"}
+        cours, dec = etalon_2030(typ)
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-01-07", "date_sortie": "2030-01-10", "net": 8.0}
+               for _ in range(20)]
+        n = C2.nombre_de_tirages(0.05 / 3)
+        h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n, graine=1,
+                            entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
+        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
+        ok("R20 I1-10 : version pire que le hasard (+8 € contre +10 €), achat de dernière séance REMPLACÉ → BLOQUE, "
+           "20 opérations par tirage", r["etat"] == "BLOQUE" and r.get("operations_moyennes_par_tirage") == 20.0
+           and h.get("n_tirages") == n and r.get("achats_tires_non_termines", 0) > 0,
+           (r["etat"], r["raison"][:80], r.get("operations_moyennes_par_tirage"), h.get("n_tirages"),
+            r.get("achats_tires_non_termines")))
+    essai("R20", r20)
+
+    def r21():
+        # A-1133 (Jean-Luc, 28-11-2026 à 22h57, « Prenons un plafond à 1 million ») — la valeur est LUE au vrai fichier
+        # donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv (R-732) ; k = 50 000 → barre 1e-6 → 1 000 001 tirages
+        # exigés : INCONNU « A-1133 » ; k = 49 999 → 999 981 tirages : le plafond ne parle pas
+        pl, rp = C2.plafond_des_tirages(TABLE_30)
+        ok("R21 plafond lu au vrai fichier des seuils en attente = 1 000 000", pl == 1000000, (pl, rp[:80]))
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-01-07", "date_sortie": "2030-01-10", "net": 8.0}]
+        h = {"mode": "meme_type", "n_tirages": 0, "signaux_sans_type": [], "signaux_absents_du_decoupage": []}
+        r = C2.controle_2(ops, h, "30", k=50000, table=TABLE_30)
+        ok("R21b k = 50 000 : 1 000 001 tirages exigés > plafond → INCONNU « A-1133 »",
+           r["etat"] == "INCONNU" and "A-1133" in r["raison"], (r["etat"], r["raison"][:90]))
+        r2 = C2.controle_2(ops, h, "30", k=49999, table=TABLE_30)
+        ok("R21c k = 49 999 : sous le plafond, la raison n'est pas le plafond", "A-1133" not in r2["raison"],
+           (r2["etat"], r2["raison"][:90]))
+        r3 = C2.controle_2(ops, h, "30", k=3, table={"seuil_du_hasard": {"valeur": "0,05 ÷ k"}})
+        ok("R21d table sans la ligne du plafond → INCONNU « A-1133 » (jamais « sans plafond »)",
+           r3["etat"] == "INCONNU" and "A-1133" in r3["raison"], (r3["etat"], r3["raison"][:90]))
+        # R21e (coordinateur, 29-11-2026 vers 01h40) : la VRAIE ligne de la table de la loi v2 (R-732), « 1 000 000 ;
+        # au-delà, le contrôle 2 rend INCONNU et le dit (jamais réussi) », se lit — sinon, à l'installation, le fichier
+        # des seuils en attente archivé, le contrôle 2 serait toujours INCONNU ; une virgule au lieu du « ; » reste
+        # illisible (« 0,05 ÷ k, k d'A-1082 »)
+        tab = J.table_de_la_loi(open(os.path.join(racine, "loi_v2.md"), encoding="utf-8").read())
+        pl2, rp2 = C2.plafond_des_tirages(tab)
+        ok("R21e plafond lu à la VRAIE ligne de la loi v2 (« 1 000 000 ; au-delà… ») = 1 000 000", pl2 == 1000000,
+           (pl2, rp2[:80], tab.get("tirages_du_hasard_maximum", {}).get("valeur", "")[:40]))
+        s_h = J.seuil_de_la_loi(tab, "seuil_du_hasard", 3)
+        ok("R21f « 0,05 ÷ k, k d'A-1082 » (virgule, pas « ; ») reste illisible", s_h[0] is None, s_h)
+    essai("R21", r21)
+
+    def r22():
+        # L5-2 (Cowork ; lot I1FIX3) — A-1079 (Jean-Luc, 27-11-2026 à 16h30) : « quand jouer » se mesure LE JOUR MÊME,
+        # « JAMAIS par la datation après coup de l'étape 2 ». Un découpage déclaré après coup (comme les lignes du lot
+        # L5, `decoupage_depuis_des_lignes(…, jour_meme=False)`) est REFUSÉ par `admis` ; le même, du jour même, passe.
+        lignes = [{"date": "2030-01-07", "type": "HAUSSE_CALME"}]
+        apres = QJ.decoupage_depuis_des_lignes(lignes, "L5_apres_coup", False)
+        jour = QJ.decoupage_depuis_des_lignes(lignes, "jour_meme", True)
+        try:
+            QJ.admis("HAUSSE_CALME", apres, "2030-01-07")
+            ok("R22 L5-2 : un découpage après coup est refusé par `admis` (A-1079)", False, "accepté")
+        except ValueError as ex:
+            ok("R22 L5-2 : un découpage après coup est refusé par `admis` (A-1079)", "A-1079" in str(ex), str(ex)[:80])
+        ok("R22b le même découpage, du jour même, est admis", QJ.admis("HAUSSE_CALME", jour, "2030-01-07") is True)
+    essai("R22", r22)
 
     print("== %d rouge(s)" % len(rouges))
     return len(rouges)
