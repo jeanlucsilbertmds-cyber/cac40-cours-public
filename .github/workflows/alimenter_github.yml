@@ -1,0 +1,70 @@
+# ALIMENTER GITHUB — PRÉPARÉ AU DÉPÔT PRIVÉ, À INSTALLER AU DÉPÔT PUBLIC. Simulation uniquement : aucun ordre réel.
+# À QUOI IL SERT (demande de Jean-Luc du 28-11-2026 à 22h44, « change-le impérativement » ; installation accordée
+# d'avance le 28-11-2026 à 22h53, A-1132, à trois conditions : épreuves vertes, deux tours mesurés, relecteur neuf sans
+# bloquant) : toutes les 15 minutes, envoyer au relais du dépôt public les épreuves longues des branches travail-r505-*
+# du dépôt privé qui n'ont encore ni résultat ni demande sur leur pointe, jusqu'à 18 places occupées, la branche la
+# plus récente d'abord (plafond : les 18 places longues, A-896 ; rien n'est envoyé de 17h50 à 18h50, Paris, ni
+# pendant un passage en file ou en cours du circuit du soir ou de la certification, qui passent d'abord).
+# Le programme : programmes/ALIMENTER_GITHUB.py (sa fiche dit tout) ; il appelle le geste de
+# programmes/PUBLIER_LES_VERSIONS_EN_ATTENTE.py (publier avec le fabricant de MAIN, puis une demande).
+# OÙ IL DOIT VIVRE : .github/workflows/ de main du dépôt public (GitHub ne lance un circuit planifié que depuis la
+# branche par défaut), avec sa famille « peut attendre » dans FAMILLES_DES_CIRCUITS_PUBLICS du fabricant (ajoutée sur
+# la même branche que ce fichier).
+# CE QU'IL EXÉCUTE : seulement le code de main du public (posé par actions/checkout) — jamais le code d'une branche
+# avec le jeton (A-543).
+# LE SECRET : JETON_DEPOTS, comme publication_automatique.yml (le passage d'essai 45693147208 du 25-11-2026 a mesuré
+# qu'il lit le privé et pousse au public un fichier .github/workflows/).
+# CE QU'IL ÉCRIT : au dépôt public, la publication et la demande de chaque branche envoyée ; au dépôt privé, le seul
+# fichier JOURNAL_COURT.txt de la branche alimenter/journal. Rien d'autre.
+name: Alimenter GitHub
+on:
+  schedule:
+    # hors de la minute :07, celle des réveils du circuit du soir (A1 de la seconde relecture)
+    - cron: "3,18,33,48 * * * *"
+  workflow_dispatch:
+    inputs:
+      a_blanc:
+        description: "oui : choisir sans rien pousser"
+        required: false
+        type: string
+        default: "non"
+concurrency:
+  group: alimenter-github
+  cancel-in-progress: false
+permissions:
+  contents: read
+  actions: read
+jobs:
+  alimenter:
+    # D2 de la relecture neuve (28-11-2026) : un lancement à la main sur une autre branche que main exécuterait le
+    # programme DE CETTE BRANCHE avec le jeton (A-543) ; seule main du public tourne.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          path: _code
+          persist-credentials: false
+      - name: Donner a git le secret des depots
+        env:
+          JETON: ${{ secrets.JETON_DEPOTS }}
+        run: |
+          set -euo pipefail
+          [ -n "$JETON" ] || { echo "::error::secret JETON_DEPOTS absent"; exit 1; }
+          B=$(printf 'x-access-token:%s' "$JETON" | base64 -w0)
+          echo "::add-mask::$B"
+          H="AUTHORIZATION: basic $B"
+          echo "::add-mask::$H"
+          { echo "GIT_CONFIG_COUNT=1"; echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"; echo "GIT_CONFIG_VALUE_0=$H"; } >> "$GITHUB_ENV"
+      - name: Cloner le depot prive en entier
+        run: git clone -q https://github.com/jeanlucsilbertmds-cyber/Cac-40-signals-sur-git-hub-pour-Claude- "$RUNNER_TEMP/prive"
+      - name: Alimenter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          A_BLANC: ${{ inputs.a_blanc }}
+        run: |
+          set -euo pipefail
+          o=""; if [ "${A_BLANC:-non}" = "oui" ]; then o="--a-blanc"; fi
+          python3 -B _code/programmes/ALIMENTER_GITHUB.py --prive="$RUNNER_TEMP/prive" --travail="$RUNNER_TEMP/travail" \
+            --public="$GITHUB_REPOSITORY" --journal="$RUNNER_TEMP/journal.log" --sans-fetch --ranger $o
