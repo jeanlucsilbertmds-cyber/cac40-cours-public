@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=EnvoiEpreuves,BlocagesRattach,PublicationAuto,PublicationAutoSabot,Alimenter,AlimenterSabots,LargeurCircuits
+pointe=741031fb5a1cdd1aa09508441df77aebd53c1eca
