@@ -239,8 +239,14 @@ def decoupage_par_defaut(racine):
       voisinage du juge rejoue 26 fois la même fiche).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un réglage écrit au fichier, lu par programme (R-754), jamais recopié dans le code.
-    ⑨ CE QUI CLOCHE — ① La mémoire par racine ne voit pas un fichier changé pendant le même lancement. ② Les deux
-      réglages portent au fichier « EN ATTENTE DU CHOIX DE JEAN-LUC (RDV1) » pour la fenêtre : ils sont lus tels quels.
+    ⑨ CE QUI CLOCHE — ① La mémoire par racine ne voit pas un fichier changé pendant le même lancement. ② Jusqu'au
+      02-12-2026, le fichier disait la fenêtre en attente du rendez-vous RDV1 ; le lot QUAND l'a mis à jour (raison
+      seule, valeur 20 inchangée) : la fenêtre de 20 séances est un CHOIX TECHNIQUE de la loi R-505 v2, étape 2 ③
+      (BACKLOG A-1102, ajout du 27-11-2026, défaut R5-19). ③ Le découpage du jour même de 2000-01-03 au 2026-11-27
+      (6 884 séances, mesure du lot QUAND du 02-12-2026) ne compte que 64 séances HAUSSE_AGITEE, dont 33 avant le
+      2018-10-15 (les 70 % d'IND-001-RETEST), et 251 INCONNU (toute l'année 2000, avant que le voyant n'existe) : une
+      version « HAUSSE_AGITEE seulement » joue très peu, et aucune version autre que « toujours » ne joue en 2000
+      (A-1079 limite ①).
     ⑩ EFFET — Lit deux fichiers et l'horloge (le calendrier de L5).
     ⑪ TERMINAISON — Rend la main ou lève (fichier absent ou mal formé).
       [sort: non]

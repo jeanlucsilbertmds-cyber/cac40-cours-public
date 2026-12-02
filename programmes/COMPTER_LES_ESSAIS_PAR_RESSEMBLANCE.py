@@ -35,7 +35,8 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
     python3 -B programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py <racine> --calibrer-c5 [--raccourci] [--processus=N]
   (sans « --raccourci » : les 2 695 versions rejouées une à une, plus de 2 minutes, à jouer sur GitHub, code
   « EssaisRessemblance » de tests/LANCEMENT_DES_EPREUVES.json). DESTINÉ au juge (contrôle 1 de l'étape 5, le Sharpe
-  dégonflé avec N = k, programmes/MODULE_SHARPE_DEGONFLE.py) et à la mise en service (étape 6 ⑤) quand la courbe du
+  dégonflé, programmes/MODULE_SHARPE_DEGONFLE.py — depuis A-1152 du 02-12-2026, N = le nombre de GROUPES formés par
+  `grouper_les_versions_semblables`, et non plus k) et à la mise en service (étape 6 ⑤) quand la courbe du
   compte au jour le jour de chaque version existera (A-1071, lot W2b du plan R505) : AUCUN programme du circuit ne
   l'appelle encore. Il exige numpy, que le circuit du soir n'installe pas.
 ③ ENTRÉE — Voir chaque fonction ; la ligne de commande ci-dessus.
@@ -831,6 +832,70 @@ def se_ressemblent(gains_a, gains_b, jours_a, jours_b, table):
     chev = chevauchement(jours_a, jours_b)
     par = [c for c, oui in (("correlation", rho >= s_rho), ("chevauchement", chev >= s_chev)) if oui]
     return {"correlation": rho, "chevauchement": chev, "semblables": bool(par), "par": par}
+
+
+def grouper_les_versions_semblables(indices, gains, jours, table):
+    """Range des versions en groupes de versions semblables (composantes connexes du graphe « se ressemblent »).
+
+    ① RÔLE — Former, à UN SEUL endroit (R-708), les groupes sur lesquels le Sharpe dégonflé mesure N (le nombre de
+      groupes) et V (la variance des Sharpe de groupe) : R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` (A-1137,
+      Jean-Luc 29-11-2026 12h43 ; A-1152, Jean-Luc 02-12-2026 13h43).
+    ② CONTEXTE D'APPEL — Le juge, avant `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes` ; le banc des
+      stratégies simulées (qui l'importera à la place de sa `grouper_les_semblables`, dont elle est le déplacement mot
+      pour mot) ; les épreuves.
+    ③ ENTRÉE — `indices` : les identifiants des versions envoyées au juge · `gains` : {identifiant : gains quotidiens
+      alignés sur un même calendrier, 70 %} · `jours` : {identifiant : ensemble des (valeur, date) en position} ·
+      `table` : la table des seuils (celle de `lire_les_seuils`).
+    ④ CONDITIONS D'ENTRÉE — Celles de `se_ressemblent` ; identifiants comparables entre eux (tri).
+    ⑤ SORTIE — UNE valeur : la liste des groupes, chaque groupe étant la liste triée de ses identifiants ; liste triée.
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque paire, `se_ressemblent` ; réunion (union-find) des paires semblables ; une paire dont la
+      ressemblance n'est pas calculable (série constante, aucun jour de position) n'est PAS réunie.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — López de Prado (2018) regroupe les essais semblables avant de mesurer la variance des Sharpe ; la
+      ressemblance est celle de la loi (corrélation ≥ 0,5 OU chevauchement ≥ 0,5, A-791), lue au fichier des seuils.
+      Les composantes connexes : si A ressemble à B et B à C, les trois font un groupe, même si A et C diffèrent.
+    ⑨ CE QUI CLOCHE — ① Une version sans opération (gains tous nuls) fait lever `correlation_des_gains` et forme un
+      groupe seule (choix repris du banc B1, non tranché par la loi). ② Les composantes connexes peuvent réunir des
+      versions de proche en proche très différentes (effet de chaîne) : moins de groupes, donc un N plus petit.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — n × (n − 1) ÷ 2 comparaisons ; rend la main.
+      [sort: non]
+    """
+    import itertools
+    parent = {i: i for i in indices}
+
+    def chef(i):
+        """Rend le représentant du groupe de i.
+        ① RÔLE — union-find
+        ② CONTEXTE D'APPEL — `grouper_les_versions_semblables`
+        ③ ENTRÉE — `i` : un identifiant
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — un identifiant
+          [rend: 1]
+        ⑥ TRAITEMENT — remonter en compressant le chemin
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — —
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — modifie `parent`
+        ⑪ TERMINAISON — rend (chaîne finie).
+          [sort: non]
+        """
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for a, b in itertools.combinations(indices, 2):
+        try:
+            r = se_ressemblent(gains[a], gains[b], jours[a], jours[b], table)
+        except (ValueError, ZeroDivisionError, FloatingPointError):
+            continue
+        if r.get("semblables"):
+            parent[chef(a)] = chef(b)
+    g = {}
+    for i in indices:
+        g.setdefault(chef(i), []).append(i)
+    return sorted(sorted(x) for x in g.values())
 
 
 def mettre_en_service(candidats, table):

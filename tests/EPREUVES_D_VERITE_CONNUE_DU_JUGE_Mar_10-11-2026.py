@@ -22,9 +22,10 @@ est au-dessus du point mort, les trois fenêtres tiennent, et la stratégie bat 
 modes (action au hasard, dates au hasard). Quand la grille de B sera branchée, son verdict s'ajoute ici (à faire, voir
 echanges/A_RELIRE.md) ; le verdict provisoire reste comme second regard.
 
-DEPUIS LE 11-11-2026 (modification de l'agent A, par décision du Chat) : `juger` refuse une fiche « aucune » par la
-ValueError nommée `MOTIF_AUCUNE_NON_TRANCHEE` du juge, tant que Jean-Luc n'a pas tranché l'embargo ; ce refus-là, et lui
-seul (texte exact de la constante lue dans le juge), s'écrit « ATTENTE JL », ni vert ni rouge ; sabotage S12.
+DU 11-11-2026 AU 02-12-2026 `juger` refusait une fiche « aucune » par la ValueError nommée `MOTIF_AUCUNE_NON_TRANCHEE`
+(« ATTENTE JL », ni vert ni rouge). DEPUIS LE 02-12-2026 (lot A645, décision de Jean-Luc du 02-12-2026 à 13h20 :
+« horizon aucune » est un réglage voulu, le circuit le traite ; l'embargo est la purge d'A-1106) la constante n'existe
+plus et A1, A2 sont JUGÉS pour de vrai ; le sabotage S12 remet un refus : A1 et A2 doivent rougir.
 LES CAS « AUCUNE » (A1, A2) ATTENDENT L'AGENT A. Une stratégie sans durée maximale (horizon « aucune », contrat du lot 0
 dans `programmes/COMMUN.py`) n'est pas jouable par le juge du 10-11-2026 : `lire_horizon` rend None et la vente lève
 TypeError. Tant que `AUCUNE_ACTIVE` vaut False, un REFUS du juge sur ces cas s'écrit « ATTENTE A », ni vert ni rouge,
@@ -96,8 +97,9 @@ SABOTAGES = {
                                        '"encore au-dessus du point mort" if _bb < pm')],
     "S3_hasard_lu_a_l_envers": [(JUGE, '"au-dessus du" if _net > hz["gain_95pct"] else "sous le",',
                                  '"au-dessus du" if _net < hz["gain_95pct"] else "sous le",')],
-    "S4_point_mort_a_zero": [(JUGE, "pm = J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)",
-                              "pm = 0.0 * J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)")],
+    # S4 recalé le 02-12-2026 (lot A645 : la ligne porte désormais le cas « sans stop ») ; même intention.
+    "S4_point_mort_a_zero": [(JUGE, "else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)",
+                              "else 0.0 * J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)")],
     "S5_les_fenetres_tiennent_toujours": [(MODULE, 'f["tient"] = f["au_pire"] > point_mort_pct',
                                            'f["tient"] = True')],
     "S6_borne_basse_egale_au_taux": [(MODULE, "    return 100.0 * (c - e)", "    return wr_pct")],
@@ -112,10 +114,10 @@ SABOTAGES = {
         (JUGE, '"au-dessus du" if b["wr"] > pm else "sous le"', '"au-dessus du" if True else "sous le"'),
         (JUGE, '"encore au-dessus du point mort" if _bb > pm', '"encore au-dessus du point mort" if True'),
         (MODULE, 'f["tient"] = f["au_pire"] > point_mort_pct', 'f["tient"] = True')],
-    # S12 (agent A, 11-11-2026, par décision du Chat) : le juge refuse « aucune » par un AUTRE motif que la constante
-    # nommée ; l'attente ne doit pas l'absorber : A1 et A2 rougissent.
-    "S12_refus_d_aucune_par_un_autre_motif": [(JUGE, "        raise ValueError(MOTIF_AUCUNE_NON_TRANCHEE)",
-                                               '        raise ValueError("horizon aucune refuse")')],
+    # S12 (agent A, 11-11-2026 ; retourné le 02-12-2026, lot A645) : le juge refuse de nouveau « aucune » ; aucune
+    # attente ne doit l'absorber : A1 et A2 rougissent.
+    "S12_refus_d_aucune_remis": [(JUGE, "    _h_emb = h\n",
+                                  '    if h is HORIZON_AUCUNE:\n        raise ValueError("horizon aucune refuse")\n    _h_emb = h\n')],
 }
 
 

@@ -21,7 +21,7 @@ programmes/ADAPTATEUR_EXECUTION_CAC40.py. Ven 27-11-2026 (Paris). Simulation uni
   avec un texte remplacé, suite rejouée dans un sous-processus borné.
 ⑦ UNITÉ — heures de Paris imposées ; secondes (délais).
 ⑧ POURQUOI — R-731 : une épreuve qui reste verte quand on retire ce qu'elle teste est une décoration.
-⑨ CE QUI CLOCHE — le lanceur github et le détecteur github ne sont pas rejoués (ils demandent le dépôt public et des
+⑨ CE QUI CLOCHE — le lanceur github n’est pas rejoué ; le détecteur github l’est sur un dépôt nu fabriqué (OUT2, G1-G7), sans les
   résultats rapatriés) ; la coupure de machine est simulée par la fin brutale du processus (os._exit), pas par une
   coupure de courant (le fsync n'est donc pas éprouvé).
 ⑩ EFFET — des dossiers temporaires, effacés.
@@ -604,7 +604,199 @@ def epreuves_de_l_adaptateur():
     shutil.rmtree(base, ignore_errors=True)
 
 
+# Vraie RESULTAT.json d'une épreuve longue (R-732) : origin/epreuves-longues/46904724199/ContratNuit, relevée le
+# 02-12-2026 vers 15h55 (passage de la réunion A-1147 sur travail-r505-REUNION 4fa6e45a9) ; seule la pointe est
+# remplacée par celle du dépôt fabriqué.
+RESULTAT_REEL = {"code_epreuve": "ContratNuit", "delai_secondes": 19139,
+                 "pointe_jouee": "4fa6e45a97a4ded6a86a2e962295f9dccaee5476",
+                 "chemin": "tests/EPREUVES_DU_CONTRAT_DE_STRATEGIE_Jeu_19-11-2026.py", "arguments": ["{copie}"],
+                 "debut": "2026-12-02 15:39:07", "fin": "2026-12-02 15:47:02", "duree_secondes": 475,
+                 "code_de_sortie": 0}
+# Vraie ligne de réveil (R-732) : celle que l'exécutant écrit, forme relevée dans preuves/OUT1_LIVRE.md (B8).
+REVEIL_REEL = "RÉVEILLER CELUI QUI PILOTE : oui — enqueter R"
+
+
+def epreuves_d_out2(P, X):
+    """① RÔLE — Les trois défauts du lot ACTIONS (02-12-2026 15h43) réparés par OUT2, et la fin ABSOLUE d'une étape
+      suivie : (G) le détecteur github lit les résultats du MÊME CODE, pas de la seule tête de branche ; (R) REVEIL.txt
+      ne perd jamais un « oui » non lu ; (Q) une étape sans action dit QUI la lance (QUI_LANCE) ; (S) suivre_github
+      ne renvoie rien ; (F) une réponse « fini » termine l'étape sans signature de départ.
+    ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — modules. ④ CONDITIONS D'ENTRÉE — git. ⑤ SORTIE — — [rend: 0]
+    ⑥ TRAITEMENT — dépôt nu fabriqué avec branches de résultats ; plannings factices. ⑦ UNITÉ — heures de Paris.
+    ⑧ POURQUOI — décision de Jean-Luc du 02-12-2026 15h49 (« 1 ») : OUT1 autonome sur le VRAI plan.
+    ⑨ CE QUI CLOCHE — le fetch d'un vrai dépôt distant n'est pas rejoué (dépôt nu local). ⑩ EFFET — dossiers
+    temporaires. ⑪ TERMINAISON — bornée.
+    """
+    # (R) REVEIL.txt
+    rv = os.path.join(tempfile.mkdtemp(prefix="reveil_"), "REVEIL.txt")
+    non = "RÉVEILLER CELUI QUI PILOTE : non — rien de neuf qui demande quelqu'un"
+    X.ecrire_le_reveil(rv, REVEIL_REEL)
+    q = X.ecrire_le_reveil(rv, non)
+    voir("R1 un « non » n'efface pas un « oui » non lu", q == "gardé" and REVEIL_REEL in open(rv).read(), open(rv).read())
+    X.ecrire_le_reveil(rv, "RÉVEILLER CELUI QUI PILOTE : oui — terminee E")
+    lu = open(rv).read()
+    voir("R2 deux « oui » non lus : les deux gardés", REVEIL_REEL in lu and "terminee E" in lu, lu)
+    os.remove(rv)
+    X.ecrire_le_reveil(rv, non)
+    voir("R3 après lecture (fichier effacé) : le « non » s'écrit", open(rv).read().strip() == non, open(rv).read())
+    # (R4) de bout en bout : un passage qui réveille, puis un passage sans rien de neuf
+    py = sys.executable
+    d, etat = fabriquer([("C", "goûter", "", "Jean-Luc", "verdict:p/C.md")])
+    X.passage_d_execution(d, h("09:00"), {}, etat)
+    X.passage_d_execution(d, h("09:10"), {}, etat)
+    voir("R4 passage suivant sans rien de neuf : le réveil de 09h00 reste dans REVEIL.txt",
+         open(os.path.join(etat, "REVEIL.txt")).read().startswith("RÉVEILLER CELUI QUI PILOTE : oui"),
+         open(os.path.join(etat, "REVEIL.txt")).read())
+    # (Q) QUI_LANCE
+    d, etat = fabriquer([("M", "moulinette", "", "GitHub", "verdict:p/M.md")])
+    with open(os.path.join(d, "adaptateur_factice.py"), "a", encoding="utf-8") as f:
+        f.write('QUI_LANCE = {"GitHub": "le Chat"}\n')
+    r = X.passage_d_execution(d, h("09:00"), {}, etat)
+    voir("Q1 étape GitHub sans action : « À LANCER PAR le Chat », jamais « par GitHub »",
+         any(l.startswith("À LANCER PAR le Chat M") for l in r["lignes"])
+         and not any(l.startswith("À LANCER PAR GitHub") for l in r["lignes"]), [l for l in r["lignes"] if " M" in l])
+    # (F) fin absolue
+    d, etat = fabriquer([("S", "suivre", "", "GitHub", "verdict:p/S.md"), ("T", "servir", "S", "agent", "verdict:p/T.md")],
+                        actions=[f"S;commande;{py} -c pass"], reveils=["S;absolu;signal"])
+    with open(os.path.join(d, "adaptateur_factice.py"), "a", encoding="utf-8") as f:
+        f.write("def detecter_absolu(argument, ctx):\n    return {'signature': 'x', 'verdict': 'LIVRÉ', 'fini': True, "
+                "'detail': 'fini avant le premier passage'}\nDETECTEURS['absolu'] = detecter_absolu\n")
+    X.passage_d_execution(d, h("09:00"), {}, etat)
+    r = X.passage_d_execution(d, h("09:10"), {}, etat)
+    voir("F1 étape suivie déjà finie au lancement : TERMINÉ au passage suivant, preuve LIVRÉ, la suite part",
+         any(l.startswith("TERMINÉ S") for l in r["lignes"]) and os.path.exists(os.path.join(d, "p/S.md"))
+         and open(os.path.join(d, "p/S.md")).readline().strip() == "VERDICT : LIVRÉ"
+         and any(l.startswith("À LANCER PAR agent T") for l in r["lignes"]), r["lignes"])
+    # (M) une étape lancée dont la fin est guettée est vue DÉMARRÉE par le pilote (marque), jamais À VÉRIFIER
+    d, etat = fabriquer([("W", "attendre", "", "GitHub", "verdict:p/W.md")],
+                        actions=[f"W;commande;{py} -c pass"], reveils=["W;fichier;signal_W"])
+    r0 = X.passage_d_execution(d, h("09:00"), {}, etat)
+    r1 = X.passage_d_execution(d, h("10:00"), {}, etat)
+    voir("M1 lancée et guettée : marque posée, jamais « NON CONFIRMÉE » ni À VÉRIFIER au délai de confirmation",
+         os.path.exists(os.path.join(d, "p/W.md.en_cours")) and "W" not in r1["pilote"]["a_verifier"]
+         and not any("NON CONFIRMÉE W" in l for l in r1["lignes"]), [l for l in r1["lignes"] if " W" in l])
+    ecrire(os.path.join(d, "signal_W"), "servi")
+    r2 = X.passage_d_execution(d, h("10:10"), {}, etat)
+    voir("M2 la marque n'empêche pas la fin : TERMINÉ, preuve LIVRÉ", any(l.startswith("TERMINÉ W") for l in r2["lignes"])
+         and open(os.path.join(d, "p/W.md")).readline().strip() == "VERDICT : LIVRÉ", r2["lignes"])
+    # (L) OUT2-1 (RELU Cowork du 02-12-2026, 17h05, BLOQUANT ; réparé à la réunion 2) : une étape guettée dont la fin ne
+    # vient JAMAIS doit redevenir libérable. Passée son échéance (départ + durée de l'étape, 1 h ici), l'exécutant ne
+    # repose plus la marque « .en_cours » et retire celle qu'il a posée ; le pilote la signale alors À VÉRIFIER, et
+    # --liberer est accepté (comme sur OUT1, b19cb5f8). Le scénario est celui du RELU : W guettée par un fichier jamais écrit.
+    d, etat = fabriquer([("W", "attendre", "", "GitHub", "verdict:p/W.md")],
+                        actions=[f"W;commande;{py} -c pass"], reveils=["W;fichier;signal_W"])
+    X.passage_d_execution(d, h("09:00"), {}, etat)
+    m_avant = os.path.exists(os.path.join(d, "p/W.md.en_cours"))
+    X.passage_d_execution(d, h("10:30"), {}, etat)
+    r = X.passage_d_execution(d, h("10:40"), {}, etat)
+    voir("L1 échéance passée : la marque de l'exécutant est retirée et n'est plus reposée",
+         m_avant and not os.path.exists(os.path.join(d, "p/W.md.en_cours")), [l for l in r["lignes"] if " W" in l])
+    try:
+        r = X.passage_d_execution(d, h("12:40"), {}, etat, liberer=["W"])
+        accepte = any(l.startswith("LANCÉE W") for l in r["lignes"])
+        detail = [l for l in r["lignes"] if " W" in l]
+    except Exception as x:   # Arret du pilote : « n'a pas été signalé À VÉRIFIER »
+        accepte, detail = False, f"{type(x).__name__} : {x}"[:300]
+    voir("L2 étape guettée jamais finie : --liberer=W accepté après l'échéance, W relancée", accepte, detail)
+    r = X.passage_d_execution(d, h("12:50"), {}, etat)
+    voir("L3 après la libération, le nouveau lancement est de nouveau marqué (l'ancien ne repose rien)",
+         os.path.exists(os.path.join(d, "p/W.md.en_cours")), [l for l in r["lignes"] if " W" in l])
+    with open(os.path.join(d, "p/W.md.en_cours"), "a", encoding="utf-8") as f:
+        f.write("témoin L4\n")   # une marque retirée puis reposée perdrait cette ligne
+    X.passage_d_execution(d, h("13:00"), {}, etat)
+    mq = os.path.join(d, "p/W.md.en_cours")
+    voir("L4 l'ancien lancement, échu, ne retire pas la marque du nouveau (jamais retirée ni reposée)",
+         os.path.exists(mq) and "témoin L4" in open(mq, encoding="utf-8").read())
+    # (G) détecteur github et (S) suivre_github sur un dépôt fabriqué
+    A, E = charger("ADAPTATEUR_EXECUTION_CAC40"), charger("ETAT_DES_TRAVAUX")
+    base = tempfile.mkdtemp(prefix="gh_")
+    nu, clone = os.path.join(base, "nu.git"), os.path.join(base, "clone")
+    g = ["git", "-c", "user.email=t@t", "-c", "user.name=t", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"]
+    run = lambda *a: subprocess.run(g + ["-C", clone] + list(a), check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(g + ["init", "-q", "--bare", nu], check=True)
+    subprocess.run(g + ["clone", "-q", nu, clone], check=True, capture_output=True)
+    ctx = {"params": {"depot_prive": clone}}
+
+    def commit(chemin, texte, branche, date="2026-12-02T15:00:00+01:00"):
+        ecrire(os.path.join(clone, chemin), texte)
+        run("add", "-A")
+        subprocess.run(g + ["-C", clone, "commit", "-qm", chemin], check=True, capture_output=True,
+                       env=dict(os.environ, GIT_COMMITTER_DATE=date, GIT_AUTHOR_DATE=date))
+        run("push", "-q", "origin", f"HEAD:{branche}")
+        return run("rev-parse", "HEAD")
+
+    commit("socle.py", "s = 0\n", "main")
+    run("checkout", "-q", "-b", "travail-x")
+    p1 = commit("code.py", "v = 1\n", "travail-x")
+
+    def resultat(passage, code, pointe, sortie, date):
+        run("checkout", "-q", "--orphan", f"r{passage}{code}")
+        run("rm", "-rqf", "--ignore-unmatch", ".")
+        r = dict(RESULTAT_REEL, code_epreuve=code, pointe_jouee=pointe, code_de_sortie=sortie)
+        commit(f"rapports/epreuves_longues/{passage}/{code}/RESULTAT.json", json.dumps(r), f"epreuves-longues/{passage}/{code}", date)
+        run("checkout", "-q", "travail-x")
+
+    arg = "travail-x|ContratNuit,Pilotage"
+    s0 = A.detecter_github(arg, ctx)
+    resultat("100", "ContratNuit", p1, 0, "2026-12-02T15:40:00+01:00")
+    s1 = A.detecter_github(arg, ctx)
+    voir("G1 incomplet : signature FIXE, un résultat partiel ne la change pas", s0["signature"] == s1["signature"] == "incomplet"
+         and s1["verdict"] == "", (s0, s1))
+    commit("echanges/RELU.md", "RELU PAR : Cowork · pointe relue " + p1[:9] + "\n## VERDICT : DÉPLOYABLE\n", "travail-x")
+    s2 = A.detecter_github(arg, ctx)
+    voir("G2 RELU poussé (tête déplacée, echanges/ seul) : signature inchangée", s2["signature"] == "incomplet", s2)
+    resultat("100", "Pilotage", p1, 0, "2026-12-02T15:45:00+01:00")
+    s3 = A.detecter_github(arg, ctx)
+    voir("G3 résultats joués sur la pointe RELUE, tête = RELU : complet, LIVRÉ (défaut 1 du lot ACTIONS)",
+         s3["verdict"] == "LIVRÉ" and s3["signature"] != "incomplet" and s3["fini"] is False, s3)
+    s4 = A.detecter_github(arg + "|apres=2026-12-02T15:42", ctx)
+    voir("G4 apres=15h42 : le résultat de 15h40 écarté (envoi plus ancien) → incomplet", s4["signature"] == "incomplet"
+         and "ContratNuit" in s4["detail"], s4)
+    s5 = A.detecter_github(arg + "|apres=2026-12-02T15:30", ctx)
+    voir("G5 apres=15h30, tout revenu : fini, LIVRÉ", s5["fini"] is True and s5["verdict"] == "LIVRÉ", s5)
+    resultat("101", "Pilotage", p1, 1, "2026-12-02T15:50:00+01:00")
+    s6 = A.detecter_github("travail-x|ContratNuit,Pilotage,Bloc5A|apres=2026-12-02T15:30", ctx)
+    voir("G6 un code ROUGE revenu après l'envoi, un autre attendu : fini, NON LIVRÉ sans attendre", s6["fini"] is True
+         and s6["verdict"] == "NON LIVRÉ" and "Bloc5A" in s6["detail"], s6)
+    commit("code.py", "v = 2\n", "travail-x")
+    s7 = A.detecter_github(arg, ctx)
+    voir("G7 code changé après les épreuves : leurs résultats ne comptent plus → incomplet", s7["signature"] == "incomplet", s7)
+    st, tx = A.suivre_github(arg, ctx)
+    voir("S1 suivre sans « apres= » : ÉCHEC (un ancien résultat ferait foi)", st == "echec", (st, tx))
+    st, tx = A.suivre_github("travail-absente|Pilotage|apres=2026-12-02T15:30", ctx)
+    voir("S2 suivre une branche absente : ÉCHEC", st == "echec", (st, tx))
+    st, tx = A.suivre_github(arg + "|apres=2026-12-02T15:30", ctx)
+    voir("S3 suivre : « lancee » et RIEN N'EST ENVOYÉ", st == "lancee" and "RIEN N'EST ENVOYÉ" in tx, (st, tx))
+    shutil.rmtree(base, ignore_errors=True)
+
+
 MUTATIONS = [
+    ("EXECUTER_UN_PLANNING", "    if lancement is not None and maintenant is not None and echeance_du_lancement_passee(",
+     "    if False and echeance_du_lancement_passee(", "RÉUNION 2 L : marque reposée au-delà de l'échéance (OUT2-1)"),
+    ("EXECUTER_UN_PLANNING", 'if v["statut"] == "lancee" and str(v.get("heure_du_pilote", "")) == dernier.get(e):',
+     'if v["statut"] == "lancee":', "RÉUNION 2 L : un ancien lancement échu touche la marque du nouveau (OUT2-1)"),
+    ("EXECUTER_UN_PLANNING", "    return int((maintenant - depart).total_seconds() // 60) > prevue",
+     "    return int((maintenant - depart).total_seconds() // 60) > prevue * 10",
+     "RÉUNION 2 L : échéance comptée dix fois trop tard (OUT2-1)"),
+    ("ADAPTATEUR_EXECUTION_CAC40", 'res = {c: r for c, r in faits["resultats"].items() if seuil is None or r["heure"] >= seuil}',
+     'res = {c: r for c, r in par_pointe.get(faits["pointe"], {}).items() if seuil is None or r["heure"] >= seuil}',
+     "OUT2 G : résultats de la seule tête de branche (défaut 1)"),
+    ("ADAPTATEUR_EXECUTION_CAC40", '        return {"signature": "incomplet", "verdict": "", "fini": False,',
+     '        return {"signature": "incomplet " + faits["pointe"], "verdict": "", "fini": False,',
+     "OUT2 G : signature d'attente liée à la tête"),
+    ("ADAPTATEUR_EXECUTION_CAC40", 'if seuil is None or r["heure"] >= seuil}', 'if True}', "OUT2 G : « apres » ignoré"),
+    ("ADAPTATEUR_EXECUTION_CAC40", '    if manque and rouges and apres is not None:', '    if False:', "OUT2 G : rouge attendu jusqu'au bout"),
+    ("ADAPTATEUR_EXECUTION_CAC40", '    if apres is None:\n        return "echec"', '    if False:\n        return "echec"',
+     "OUT2 S : suivre sans heure d'envoi"),
+    ("EXECUTER_UN_PLANNING", '        fini = r.get("fini") is True', '        fini = False', "OUT2 F : fin absolue ignorée"),
+    ("EXECUTER_UN_PLANNING", '        if non_lus:\n            return "gardé"', '        if False:\n            return "gardé"',
+     "OUT2 R : un « non » efface un réveil non lu (défaut 2)"),
+    ("EXECUTER_UN_PLANNING", '    ecrire_durablement(chemin, "\\n".join(non_lus + [reveil]) + "\\n")',
+     '    ecrire_durablement(chemin, reveil + "\\n")', "OUT2 R : un « oui » écrase un « oui » non lu"),
+    ("EXECUTER_UN_PLANNING", '    if not c or os.path.exists(c):\n        return ""',
+     '    if True:\n        return ""', "OUT2 M : étape suivie jamais marquée en cours"),
+    ("EXECUTER_UN_PLANNING", '        qui = fonctions.get("qui_lance", {}).get(executant, executant)', '        qui = executant',
+     "OUT2 Q : À LANCER PAR GitHub (défaut 4)"),
     ("PILOTER_UN_PLANNING", "    if mot == VERDICT_FAIT:\n        return VERDICT_FAIT, valeur",
      "    if True:\n        return VERDICT_FAIT, valeur", "verdict toujours LIVRÉ"),
     ("PILOTER_UN_PLANNING", 'or (prefixe == "fichier:" and mot == "SANS VERDICT")', 'or mot == "SANS VERDICT"',
@@ -621,7 +813,7 @@ MUTATIONS = [
      "clé connue relancée"),
     ("EXECUTER_UN_PLANNING", "        if e not in actions:", "        if e not in actions and False:",
      "étape sans action lancée"),
-    ("EXECUTER_UN_PLANNING", '        if r["signature"] == v["signature_de_depart"]:\n            continue',
+    ("EXECUTER_UN_PLANNING", '        if not fini and r["signature"] == v["signature_de_depart"]:\n            continue',
      '        if False:\n            continue', "fin sans comparer à la signature de départ"),
     ("EXECUTER_UN_PLANNING", "        if v[\"heure\"] < depuis:", "        if False:", "antérieure lancée"),
     ("EXECUTER_UN_PLANNING", "    neuves = [c for c in candidates if c not in deja]", "    neuves = candidates",
@@ -701,7 +893,7 @@ def main():
     """
     P, X = charger("PILOTER_UN_PLANNING"), charger("EXECUTER_UN_PLANNING")
     for section in (lambda: epreuves_du_verdict(P, X), lambda: epreuves_de_l_executant(P, X),
-                    epreuves_de_l_adaptateur, epreuves_de_bout_en_bout):
+                    epreuves_de_l_adaptateur, epreuves_de_bout_en_bout, lambda: epreuves_d_out2(P, X)):
         try:   # une section qui lève n'empêche pas les suivantes de jouer (mesure du 29-11-2026 : 16 muettes)
             section()
         except Exception as e:

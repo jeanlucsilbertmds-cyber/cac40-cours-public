@@ -33,7 +33,8 @@ USAGE
   sans déclaration (`V.motifs`, garde de famille). « jouer k N » est refusé si une tranche déjà témoignée n'est pas
   celle du découpage en N (`V.decoupage_mele`, L-3 du RELU Cowork du 25-11-2026).
 ⑤ SORTIE — UNE valeur, le code : 0 l'étape a tenu · 1 refus ou programme de la chaîne en échec · 2 un contrôle n'a
-  pas pu tourner (R-734). Fichiers sous <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (journal, e0 … e4, sorties .txt).
+  pas pu tourner (R-734) · 4 (CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION, depuis le 02-12-2026, E1-D5) à l'étape jouer :
+  la fiche ne produit aucune opération — un résultat nommé, pas une panne. Fichiers sous <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (journal, e0 … e4, sorties .txt).
 ⑥ TRAITEMENT — garde · lancement du programme de l'étape · témoin si et seulement si le programme a rendu 0.
 ⑦ UNITÉ — secondes (délais).
 ⑧ POURQUOI — A-919 : le 19-11-2026, le juge a été lancé sans ① ② ③. Rien n'est recalculé ici (R-708). A-1076 (⛔,
@@ -226,7 +227,9 @@ def ajouter_la_fiche(racine, sid, essai, v):
     lignes = list(csv.reader(io.StringIO(octets.decode("utf-8-sig"), newline="")))
     ent = lignes[0]
     neuve = list([l for l in lignes[1:] if l and l[ent.index("id")] == sid][-1])
-    for col, val in (("id", v["id_version"]), ("tp", v["tp"]), ("sl", v["sl"]), ("horizon", v["horizon"]),
+    import COMMUN   # un seuil de 100 % ou plus garde sa valeur dans la fiche (02-12-2026, A-1150)
+    for col, val in (("id", v["id_version"]), ("tp", COMMUN.seuil_de_version_pour_la_fiche(v["tp"])),
+                     ("sl", COMMUN.seuil_de_version_pour_la_fiche(v["sl"])), ("horizon", v["horizon"]),
                      ("univers", v["univers"]), ("etat_vie", "LABO"),
                      ("statut", "ESSAI (A-919) : version retenue par la moulinette, copie jetable"),
                      (C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE, "%s %s %s" % (C.MARQUE_DE_MOULINETTE, sid, essai))):
@@ -303,6 +306,10 @@ def faire(racine, sid, essai, etape, args, maitre=False):
                       os.path.join(ch, t["1-decliner"][0]), os.path.join(ch, "e2", "tranche_%s.csv" % k),
                       "--tranche=%s/%s" % (k, n), *options_de_cours(ch), delai=580)
         afficher_les_cours_lus(ch, "e2/sortie_%s" % k)
+        if code == C.CODE_RESULTAT_AUCUNE_OPERATION:   # E1-D5 (02-12-2026) : un résultat nommé, pas une panne
+            print("RÉSULTAT : AUCUNE OPÉRATION — la fiche ne produit aucune opération dans la partie de réglage ; la "
+                  "chaîne de %s s'arrête là, la fiche est au fichier des mises à part (%s)" % (sid, C.FICHES_MISES_A_PART))
+            return code
         if code:
             return 1
         V.temoigner(ch, "2-tranche-%s" % k, "e2/tranche_%s.csv" % k)

@@ -516,7 +516,8 @@ def _exiger_des_fractions(tp, sl):
       si elle vaut `None` · ③ la convertir en nombre et prendre sa valeur
       absolue · ④ lever si cette valeur atteint ou dépasse 1,0, en nommant le
       paramètre fautif et en indiquant la fonction à employer pour des
-      pourcents.
+      pourcents. Depuis le 02-12-2026 (A-1150) : la perte acceptée seule, et
+      seulement au-delà de 1,0.
     ⑦ UNITÉ — Elle contrôle que les valeurs reçues sont des FRACTIONS, c'est-à-dire
       strictement comprises entre −1 et 1 hors bornes.
     ⑧ POURQUOI — Un nom de fonction est une convention, et une convention ne
@@ -526,6 +527,10 @@ def _exiger_des_fractions(tp, sl):
       arrêté. Allonger le nom rendait l'erreur moins probable ; cette fonction
       la rend impossible au-dessus de 1,0.
     ⑨ CE QUI CLOCHE —
+      ⓪ (02-12-2026, A-1150, E1-D4) ELLE NE GARDE PLUS L'OBJECTIF : un objectif
+      de 100 % ou plus est une décision de Jean-Luc, pas une erreur d'unité ; un
+      appel qui passerait 4.0 pour +4 % en objectif n'est plus arrêté ici. La
+      perte acceptée n'est refusée qu'au-delà de 1,0 (100 % pile admis).
       ① Elle ne ferme que la moitié bruyante, et le fichier le dit déjà en
       commentaire sans que ce soit fermé. Un objectif de +0,9 % écrit `0.9` au
       lieu de `0.009` ne déclenche rien. Mesuré le 19-09-2026 avec les frais
@@ -574,12 +579,38 @@ def _exiger_des_fractions(tp, sl):
     # CE QUI LA FERMERAIT VRAIMENT : que l unite voyage DANS LA VALEUR, pas
     # seulement dans le nom de la fonction. Ce n est pas une ligne, c est un
     # changement de type, et il n a pas ete fait.
-    for nom, v in (("tp", tp), ("sl", sl)):
-        if v is not None and abs(float(v)) >= 1.0:
+    # DEPUIS LE 02-12-2026 (BACKLOG A-1150, décision de Jean-Luc à 13h29 : « Aucune borne haute pour l'objectif ; le
+    # stop limité à 100 % » ; défaut E1-D4 : un objectif de +150 % faisait lever la mesure du soir pour TOUTES les
+    # fiches) : l'OBJECTIF n'est plus contrôlé ici — 1,5 est une fraction légitime (+150 %), et la garde ne peut plus
+    # distinguer « +150 % » de « 1.5 écrit pour 1,5 % ». La PERTE ACCEPTÉE reste gardée, au-delà de 1,0 seulement :
+    # 1,0 (100 %, qui vaut « sans stop ») est admis ; au-delà, la fiche est refusée à l'entrée (critère A5 du contrat).
+    for nom, v in (("sl", sl),):
+        if v is not None and abs(float(v)) > 1.0:
             raise ValueError(
                 f"{nom}={v} n est pas une FRACTION : cette fonction attend 0.040 "
                 f"pour +4 %, pas 4.0. Pour des seuils en POURCENTS, employer "
                 f"MESURER_LA_PERFORMANCE.point_mort_en_pourcents().")
+
+
+class PointMortImpossible(ValueError):
+    """Le point mort calculé sort de [0 ; 100] : la stratégie est impossible à chiffrer (objectif sous les frais).
+
+    ① RÔLE — Distinguer « point mort impossible » de toute autre ValueError (barème corrompu, nature inconnue…).
+    ② CONTEXTE D'APPEL — Levée par `_impossible` (ce module) et par `_refuser_l_impossible` de MESURER_LA_PERFORMANCE ;
+      attrapée par `ligne` de MESURER (stratégie mise à part) et par `objectif_sous_les_frais` du contrat (critère A8).
+    ③ ENTRÉE — Le motif, en texte.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Aucune (exception).
+      [rend: 0]
+    ⑥ TRAITEMENT — Celui de ValueError, dont elle hérite : tout appelant qui attrapait ValueError l'attrape encore.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — 02-12-2026, épreuve longue BaremeFrais (passage 46901992055, E11bis) : la mesure du lot SORTIR attrapait
+      TOUTE ValueError ; un barème corrompu était alors écrit « non chiffrable » au lieu de lever (R-734).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — —
+      [sort: non]
+    """
 
 
 def _impossible(r, tp, sl):
@@ -657,7 +688,7 @@ def _impossible(r, tp, sl):
     if r is None:
         return None
     if not (0.0 <= r <= 100.0):
-        raise ValueError(
+        raise PointMortImpossible(
             f"point mort impossible : {r:.2f} % pour tp={tp} sl={sl}. "
             f"ICI les seuils sont des FRACTIONS (0.040), pas des pourcents (4.0).")
     return r
@@ -1165,6 +1196,43 @@ def frontiere_de_la_fiche(fiche, seances, bornes, part=0.70):
 EMBARGO_PUBLIE_SEANCES = 21
 
 
+def deborde(o, limite):
+    """Dit si une opération se revend à la séance `limite` ou après : elle déborde de la partie où on l'a rangée.
+
+    ① RÔLE — Porter EN UN SEUL ENDROIT (R-708 : deux implémentations d'une même chose divergent toujours) la propriété
+      « une position rangée d'un côté d'une coupure se revend AVANT la première séance de l'autre côté », quel que
+      soit l'horizon. La coupure 70/30 et les fenêtres glissantes la demandent ici.
+    ② CONTEXTE D'APPEL — `coupure_70_30` (horizon chiffré : limite = la séance de la frontière) ; `fenetres_glissantes`
+      (limite = la première séance de la fenêtre suivante) ; les épreuves de la coupure. Depuis le 02-12-2026 (A-1144,
+      lot COUPURE du plan R505).
+    ③ ENTRÉE — `o` : une opération, un dictionnaire ; seule sa case `date_sortie` (AAAA-MM-JJ) est lue · `limite` : une
+      date AAAA-MM-JJ, la première séance que l'opération n'a pas le droit de toucher.
+    ④ CONDITIONS D'ENTRÉE — Dates écrites de la même façon (AAAA-MM-JJ), qui se comparent donc comme des textes.
+    ⑤ SORTIE — UNE valeur : vrai si l'opération porte une date de sortie et que cette date n'est pas strictement avant
+      `limite` ; faux sinon, y compris quand la date de sortie manque.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire `date_sortie` · ② absente ou vide → faux · ③ sinon vrai si elle n'est pas avant `limite`.
+    ⑦ UNITÉ — Des dates de séance.
+    ⑧ POURQUOI — Banc B2 du plan R505 (02-12-2026, passage GitHub 46905037473, tranches T0 et T1) : 4 idées sur 240
+      tombaient sur « entrée ou sortie hors des séances de la période jugée ». Cause prouvée le 02-12-2026 : l'achat
+      se fait le lendemain du signal (R-601) et la vente à l'horizon tombe h séances après l'achat
+      (`MODULE_POSITIONS.seance_d_echeance`) ; la bande retirée de la coupure, le plus grand de 21 séances et de
+      l'horizon, range dans les 70 % un signal posé h + 1 séances avant la frontière, dont la vente tombe SUR la
+      frontière dès que h ≥ 21 (cas fictif : frontière au rang 140, h = 30, signal 109, achat 110, vente 140 ; cas du
+      banc : achat 1987-12-08, vente 1988-01-19 = la frontière). Élargir la bande d'une séance réparerait ce cas et pas
+      les autres : une valeur qui ne cote pas le jour de l'échéance se revend à l'ouverture de sa séance suivante
+      (`MODULE_POSITIONS.vendre`), plus tard encore. La propriété ne dépend ni de l'horizon ni du calendrier.
+    ⑨ CE QUI CLOCHE — Une opération SANS date de sortie n'est jamais dite débordante : les épreuves anciennes passent des
+      opérations réduites à `date_signal` et `net`, et le juge, la moulinette et le banc écrivent toujours la date de
+      sortie. Une opération réelle qui la perdrait passerait sans bruit (proposé au BACKLOG par la note du lot COUPURE).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Aucun appel.
+      [sort: non]
+    """
+    sortie = o.get("date_sortie")
+    return bool(sortie) and not sortie < limite
+
+
 def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, frontiere=None):
     """Coupe le TEMPS en deux, avec PURGE et EMBARGO. Aucun chiffre invente.
 
@@ -1238,7 +1306,8 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       calendrier »). Quand aucune date n'est reconnue au calendrier : une seule
       case, un motif en clair. Dans le cas normal : huit cases, dont la date de
       frontière, la largeur retenue de la zone retirée, les trois effectifs, le
-      nombre d'opérations PURGÉES (`n_purgees`, toujours 0 pour un horizon fixe)
+      nombre d'opérations PURGÉES (`n_purgees` ; pour un horizon chiffré, depuis le
+      02-12-2026, celles des 70 % revendues sur la frontière ou après, A-1144)
       et les deux résumés chiffrés des deux parties.
       [rend: 1]
     ⑥ TRAITEMENT — ① si aucune largeur n'est imposée, prendre la plus grande des
@@ -1255,8 +1324,10 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       frontière, ou dans la zone retirée · ⑥bis HORIZON « AUCUNE » SEULEMENT, LA
       PURGE (A-1106) : retirer des 70 % toute opération qui n'est pas refermée
       AVANT la première séance de la bande (motif FIN_DES_DONNEES, sortie absente,
-      ou sortie dans la bande ou après), quelle que soit sa durée · ⑦ rendre les
-      effectifs et le résumé de chaque côté.
+      ou sortie dans la bande ou après), quelle que soit sa durée · ⑥ter HORIZON
+      CHIFFRÉ, LA PURGE À LA FRONTIÈRE (A-1144, 02-12-2026) : retirer des 70 % toute
+      opération revendue sur la séance de la frontière ou après (`deborde`) ·
+      ⑦ rendre les effectifs et le résumé de chaque côté.
     ⑦ UNITÉ — Les largeurs et les positions se comptent en SÉANCES de bourse.
       La part de 70 % est une FRACTION du temps (dans `frontiere_de_la_fiche`), jamais un nombre d'opérations. Les
       résumés portent un taux de réussite en POURCENTS et un gain en EUROS.
@@ -1284,6 +1355,15 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       ouverte (FIN_DES_DONNEES) ; ainsi le juge et la moulinette, qui appellent
       cette même fonction (R-708), purgent les mêmes opérations (lecture du lot
       L1CORR2, signalée dans sa note).
+      LA BANDE NE SUFFIT PAS À UN HORIZON CHIFFRÉ DE 21 SÉANCES OU PLUS (banc B2,
+      02-12-2026, A-1144) : la bande se range sur la date du SIGNAL, l'achat se fait
+      le lendemain (R-601) et la vente h séances après l'achat ; un signal posé
+      h + 1 séances avant la frontière passe la bande et se revend SUR la frontière
+      (prouvé : h = 30, achat 1987-12-08, vente 1988-01-19 = la frontière du monde
+      fictif ; 4 idées sur 240 du banc tombaient). La purge à la frontière (⑥ter)
+      tient pour tout horizon et toute séance sans cours ; pour un horizon de 20
+      séances au plus, sans séance manquante, elle ne retire rien (la vente tombe
+      au plus tard la veille de la frontière).
     ⑨ CE QUI CLOCHE —
       ① Les deux formes courtes du dictionnaire rendu font tomber le seul
       appelant de production. Le juge des stratégies lit les cases `res_70` et `res_30`
@@ -1399,9 +1479,14 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
     if aucune:
         debut_bande = cal[max(i_frontiere - embargo_seances, 0)]
         # une position NON TERMINÉE se reconnaît par la seule règle `est_non_terminee` (réunion I1, R-708)
-        purgees = [o for o in avant if est_non_terminee(o) or not o["date_sortie"] < debut_bande]
-        _p = {id(o) for o in purgees}
-        avant = [o for o in avant if id(o) not in _p]
+        purgees = [o for o in avant if purgee_sans_delai(o, debut_bande)]
+    elif i_frontiere < len(cal):
+        # HORIZON CHIFFRÉ : AUCUNE POSITION DES 70 % NE SE REVEND SUR LA FRONTIÈRE OU APRÈS (A-1144, banc B2 du
+        # 02-12-2026) — la bande, rangée sur la date du SIGNAL, laisse passer la vente d'un signal posé h + 1 séances
+        # avant la frontière dès que h ≥ 21, et toute vente retardée par une séance sans cours (`deborde`, ⑧).
+        purgees = [o for o in avant if deborde(o, cal[i_frontiere])]
+    _p = {id(o) for o in purgees}
+    avant = [o for o in avant if id(o) not in _p]
     return {"frontiere": frontiere, "embargo_seances": embargo_seances,
             "n_70": len(avant), "n_30": len(apres), "n_ecartes": len(ecartes), "n_purgees": len(purgees),
             "res_70": _resume(avant), "res_30": _resume(apres)}
@@ -1583,10 +1668,13 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
       nombre de séances pendant lesquelles une position est tenue, lu sur la
       fiche de la stratégie · `point_mort_pct` : le point mort de la stratégie
       en pourcents, `None` par défaut ; sans lui, aucun verdict n'est rendu.
-      CONTRAT DU LOT 0 (09-11-2026) — `horizon` est un entier > 0, None (non
-      fourni), ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale). Ce dernier
-      refuse tout calcul par une TypeError : il n'est accepté qu'avec un
-      embargo explicite (`embargo`), sinon elle tombe (`int(horizon or 0)`). Rien n'y lit « aucune » en texte.
+      `horizon` est un entier > 0, None (non fourni), ou `COMMUN.HORIZON_AUCUNE`
+      (aucune durée maximale), reconnu par identité, jamais par son texte.
+      DEPUIS LE 02-12-2026 (lot A645) « aucune » ne lève plus de TypeError (contrat du
+      lot 0 du 09-11-2026, retiré) : la largeur vaut alors 21 séances si `embargo`
+      n'est pas donné, et chaque fenêtre PURGE ses opérations non refermées avant
+      le début de sa zone retirée (`purgee_sans_delai`, la règle d'A-1106, la même
+      que `coupure_70_30`).
     ④ CONDITIONS D'ENTRÉE — Les dates doivent s'écrire de la même façon dans les
       opérations et dans le calendrier. Le nombre de fenêtres demandé doit être
       au moins 1. Le calendrier doit porter au moins autant de séances que de
@@ -1600,11 +1688,18 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
       [rend: 1]
     ⑥ TRAITEMENT — ① rendre un motif si la liste ou le calendrier sont vides ·
       ② si aucune largeur n'est imposée, prendre la plus grande des deux valeurs
-      entre 21 séances et l'horizon · ③ numéroter les séances dans l'ordre ·
+      entre la largeur publiée (`EMBARGO_PUBLIE_SEANCES`, 21 séances) et l'horizon ;
+      pour « aucune », la largeur publiée seule (loi `bande_retiree_sans_delai`,
+      A-1106) — lue et non recopiée depuis la réunion 2 du 02-12-2026 (COUP-5,
+      R-708 : le 21 était écrit en dur) · ③ numéroter les séances dans l'ordre ·
       ④ ne garder que les opérations reconnues au calendrier · ⑤ découper le
       calendrier en morceaux de même longueur, le dernier prenant le reste ·
       ⑥ pour chaque morceau, garder les opérations nées entre son début et sa
-      fin moins la zone retirée · ⑦ noter pour chaque fenêtre la fin RÉELLEMENT
+      fin moins la zone retirée ; pour « aucune », retirer en plus (purge) celles
+      que `purgee_sans_delai` désigne, comptées dans `n_purgees` ; puis en retirer
+      toute opération revendue sur la première séance de la fenêtre suivante ou
+      après (`deborde`, A-1144, 02-12-2026 : même défaut que la coupure 70/30 pour
+      un horizon de 21 séances ou plus) · ⑦ noter pour chaque fenêtre la fin RÉELLEMENT
       jugée et la fin du découpage, qui diffèrent de la largeur retirée ·
       ⑧ pour chaque fenêtre portant au moins 5 opérations, calculer la borne
       basse de Wilson et dire si elle passe le point mort · ⑨ compter les
@@ -1678,13 +1773,17 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
 """
     if not ops or not seances_projet:
         return {"n_fenetres": 0, "motif": "operations ou calendrier absents"}
+    aucune = horizon is _commun().HORIZON_AUCUNE
     if embargo is None:
-        embargo = max(21, int(horizon or 0))
+        # « aucune » : la largeur publiée seule (A-1106, loi `bande_retiree_sans_delai`), la durée étant tenue par la
+        # purge plus bas ; la largeur publiée est LUE, jamais recopiée (R-708 ; COUP-5, réunion 2 du 02-12-2026)
+        embargo = EMBARGO_PUBLIE_SEANCES if aucune else max(EMBARGO_PUBLIE_SEANCES, int(horizon or 0))
     cal = sorted(seances_projet)
     rang = {d: i for i, d in enumerate(cal)}
     connues = [o for o in ops if o["date_signal"] in rang]
     if not connues:
         return {"n_fenetres": 0, "motif": "aucune date reconnue"}
+    n_purgees = 0
 
     taille = len(cal) // n
     fenetres = []
@@ -1695,6 +1794,18 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
         # qui deborderaient sur la suivante
         dedans = [o for o in connues
                   if i_debut <= rang[o["date_signal"]] < i_fin - embargo]
+        # SANS DÉLAI, UNE POSITION PEUT ENJAMBER LA FENÊTRE SUIVANTE (lot A645, 02-12-2026) : la règle d'A-1106,
+        # celle de la coupure, s'applique à chaque fin de fenêtre ; sinon une fenêtre serait jugée sur les cours de
+        # la suivante ; la dernière aussi, pour qu'aucune fenêtre ne lise un cours après la fin qu'elle affiche.
+        if aucune:
+            _debut_bande = cal[min(max(i_fin - embargo, 0), len(cal) - 1)]
+            _p = [o for o in dedans if purgee_sans_delai(o, _debut_bande)]
+            n_purgees += len(_p)
+            dedans = [o for o in dedans if not any(o is q for q in _p)]
+        # AUCUNE POSITION D'UNE FENÊTRE NE SE REVEND SUR LA PREMIÈRE SÉANCE DE LA SUIVANTE (A-1144, même propriété que
+        # la coupure 70/30, `deborde`) : elle va alors avec les écartées, que `n_ecartees_embargo` compte.
+        if i_fin < len(cal):
+            dedans = [o for o in dedans if not deborde(o, cal[i_fin])]
         # LA FENETRE AFFICHE LA FIN QU'ELLE JUGE, PAS CELLE DU DECOUPAGE.
         # L'embargo retire les operations nees dans les dernieres seances ; la
         # fin REELLEMENT jugee est donc anterieure a la fin du decoupage — de
@@ -1752,7 +1863,41 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
             "toutes_tiennent": (all(f["tient"] for f in utiles)
                                 if utiles and point_mort_pct is not None
                                 else None),
-            "n_sous_le_point_mort": sum(1 for f in utiles if f.get("tient") is False)}
+            "n_sous_le_point_mort": sum(1 for f in utiles if f.get("tient") is False),
+            **({"n_purgees": n_purgees} if aucune else {})}
+
+
+def purgee_sans_delai(o, debut_bande):
+    """Dit si UNE opération d'une version « sans délai » est PURGÉE d'une partie qui s'arrête avant `debut_bande`.
+
+    ① RÔLE — L'endroit UNIQUE (R-708 : deux implémentations d'une même chose divergent toujours) de la règle d'A-1106 :
+      une opération qui n'est pas refermée AVANT la première séance de la bande retirée sort de la partie qui précède
+      la bande ; elle n'est comptée nulle part.
+    ② CONTEXTE D'APPEL — `coupure_70_30` (la bande avant la frontière 70/30) et `fenetres_glissantes` (la bande en fin
+      de chaque fenêtre), pour un horizon « aucune » seulement. Depuis le 02-12-2026 (lot A645).
+    ③ ENTRÉE — `o` : une opération (cases `motif`, `date_sortie`, AAAA-MM-JJ) · `debut_bande` : la date de la première
+      séance de la bande (AAAA-MM-JJ).
+    ④ CONDITIONS D'ENTRÉE — Les dates s'écrivent AAAA-MM-JJ, comparables comme textes.
+    ⑤ SORTIE — UNE valeur : vrai si l'opération n'a pas de date de sortie ou si celle-ci n'est pas strictement
+      antérieure à `debut_bande` ; faux sinon. Depuis A-1154 (02-12-2026) une position NON TERMINÉE est vendue au
+      dernier cours : sa date de sortie (la dernière séance) la purge d'elle-même, sans règle à part.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① sortie absente → vrai · ② sinon comparer la date de sortie au début de la bande.
+    ⑦ UNITÉ — Des dates.
+    ⑧ POURQUOI — A-1106 (APPLIQUÉ le 27-11-2026, application d'A-305 ② validé par Jean-Luc le 28-08-2026, purge de
+      López de Prado 2018) et R-505 v2, table, ligne `bande_retiree_sans_delai`. La règle retenue est LA PLUS STRICTE
+      des deux lectures possibles (« ouverte à la frontière » ou « ouverte au début de la bande ») : une partie n'est
+      jamais jugée sur un cours qui lui est postérieur, ni sur un cours de la bande. Exemple réel : la coupure de C5 ;
+      une opération signalée avant la bande et vendue dans la bande est retirée des 70 %.
+    ⑨ CE QUI CLOCHE — ① La loi écrit « encore ouverte à la frontière » ; le code (depuis le 28-11-2026) retire aussi
+      celles qui se referment DANS la bande : plus strict que le texte, consigné pour le Chat (note du lot A645).
+      ② Une opération purgée n'est comptée NI dans la partie qui précède NI dans la suivante : son résultat est perdu
+      pour le jugement (seul son nombre est rendu).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur une opération sans `date_sortie` (elle est non terminée, vrai).
+      [sort: non]
+    """
+    return not o.get("date_sortie") or not o["date_sortie"] < debut_bande
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -3123,7 +3268,11 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                     i = r.randrange(len(liste))
                     v, j = liste[i]
                     op = entree(v, j)
-                    if op is not None and not est_non_terminee(op):
+                    if op is not None:
+                        # A-1154 (02-12-2026) : une position tirée restée ouverte est COMPTÉE au dernier cours, comme
+                        # celles de la stratégie ; elle est seulement comptée à part (`achats_tires_non_termines`)
+                        if est_non_terminee(op):
+                            non_termines_tires += 1
                         break
                     # W2bFIX-1 puis A-1128 : position NON TERMINÉE, reconnue par LA seule règle (`est_non_terminee`,
                     # R-708) ; comme celles de la stratégie (A-1100), elle n'entre pas dans la somme — elle est
@@ -3932,6 +4081,60 @@ def mesurer_le_sharpe_degonfle(rendements, k, sharpes_des_essais):
     return m, ""
 
 
+# CE QUE LA GRILLE CONFRONTE À k, PAR CONTRÔLE (défaut D2 du relecteur du tour 3 : une correction qui couvre moins
+# d'essais que de stratégies jugées corrige moins que promis). Surapprentissage : le nombre d'essais de la mesure.
+# Sharpe dégonflé : les VERSIONS COUVERTES par les groupes, parce que depuis A-1152 (Jean-Luc, 02-12-2026 à 13h43,
+# « Oui, prends la façon publiée ») son nombre d'essais N est le NOMBRE DE GROUPES, plus petit que k par construction.
+ESSAIS_CONFRONTES_A_K = {"surapprentissage": "nombre_d_essais", "sharpe_degonfle": "versions_couvertes"}
+
+
+def mesurer_le_sharpe_degonfle_par_groupes(rendements, series_par_groupe):
+    """Rend la mesure `sharpe_degonfle` du contrôle 1 À LA FAÇON DES AUTEURS (A-1152), ou la raison.
+
+    ① RÔLE — Le mesureur du contrôle 1 de l'étape 5 de R-505 v2 : la stratégie gagne plus que le meilleur des essais
+      sans talent ne ferait par chance — calculé par le Sharpe dégonflé, V sur les GROUPES de versions semblables et
+      N = le NOMBRE DE GROUPES (décision de Jean-Luc du 02-12-2026 à 13h43, A-1152, qui remplace « N = k » d'A-1137 ;
+      R-505 v2, ligne `sharpe_degonfle_ecart_des_essais`). La grille compare ensuite 1 − Sharpe dégonflé au seuil
+      qu'elle LIT (clé `sharpe_degonfle_risque_maximum`, 0,05, SANS division par k ; A-1095 corrigée le 27-11-2026 à
+      21h19 ; Bailey et López de Prado 2014 comparent la probabilité à 0,95).
+    ② CONTEXTE D'APPEL — Le juge (pas encore : `CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE["sharpe_degonfle"]` reste
+      None tant que la série du compte au jour le jour, A-1071, n'existe pas) ; les épreuves
+      tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py.
+    ③ ENTRÉE — `rendements` : la série quotidienne du compte de la version jugée, une FRACTION par séance, sur les
+      séances d'examen · `series_par_groupe` : les groupes de versions semblables envoyées au juge (formés par
+      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`), chaque groupe étant la liste des séries
+      de ses versions sur les MÊMES séances.
+    ④ CONDITIONS D'ENTRÉE — Celles de `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes`.
+    ⑤ SORTIE — DEUX valeurs : la mesure (le dictionnaire de `sharpe_degonfle_par_groupes`, avec les champs du contrat
+      DETAILS_DES_CONTROLES["sharpe_degonfle"] : `sharpe_degonfle`, la probabilité NON ARRONDIE ; `nombre_d_essais` =
+      N = nombre de groupes ; `versions_couvertes`), ou None ; et la raison (vide si mesurée).
+      [rend: 2]
+    ⑥ TRAITEMENT — appeler `sharpe_degonfle_par_groupes` ; une ValueError ou une ArithmeticError, ou une probabilité
+      hors de [0, 1] ou non finie, devient (None, sa raison) ; sinon recopier la probabilité sous le nom du contrat.
+    ⑦ UNITÉ — Probabilité : fraction entre 0 et 1 ; Sharpe : par séance.
+    ⑧ POURQUOI — Même forme que `mesurer_le_sharpe_degonfle` (la grille ne reçoit que des mesures) ; le calcul vit à
+      UN seul endroit, `MODULE_SHARPE_DEGONFLE`, appelé aussi par le banc (R-708).
+    ⑨ CE QUI CLOCHE — ① Voir ⑨ de `sharpe_degonfle_par_groupes` (sur le banc B1, un seul groupe par idée : N = 1, aucun
+      dégonflage). ② `mesurer_le_sharpe_degonfle` (N = k) reste en place, appelée par MODULE_COURBE_DU_COMPTE et des
+      épreuves ; elle ne porte pas `versions_couvertes` : sa mesure rend désormais le contrôle 1 INCONNU à la grille.
+      La retirer ou la garder revient au relecteur et à Jean-Luc (R-751 ⑩ : rien ne se supprime sans accord).
+    ⑩ EFFET — Charge MODULE_SHARPE_DEGONFLE au premier appel.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import math
+    try:
+        r = _module_du_sharpe_degonfle().sharpe_degonfle_par_groupes(rendements, series_par_groupe)
+    except (ValueError, ArithmeticError) as e:
+        return None, "Sharpe dégonflé non calculable : %s: %s" % (type(e).__name__, e)
+    p = r.get("probabilite")
+    if isinstance(p, bool) or not isinstance(p, float) or not math.isfinite(p) or not 0.0 <= p <= 1.0:
+        return None, "Sharpe dégonflé non calculable : probabilité %r hors de [0, 1] ou non finie" % (p,)
+    m = dict(r)
+    m["sharpe_degonfle"] = r["probabilite"]
+    return m, ""
+
+
 def table_des_seuils_en_attente(racine):
     """Rend, au format de `table_de_la_loi`, les seuils de R-505 v2 que le REGISTRE ne porte pas encore.
 
@@ -4238,8 +4441,8 @@ def est_non_terminee(o):
     ⑥ TRAITEMENT — ① lire le motif, le comparer au motif de COMMUN (lu, pas recopié) · ② lire la date de sortie.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Décisions de Jean-Luc A-1100 (27-11-2026 à 19h29 : « NON TERMINÉES », comptées à part, jamais
-      inventées) et A-1108 (27-11-2026 à 22h29, « 2 » : exclues du gain jugé, de la courbe, du Kelly et du taux de
-      réussite, affichées à part). Le critère le plus large des deux lots qui en avaient un (W2d, L1CORR2) est gardé :
+      inventées) et A-1154 (02-12-2026 à 16h04, « 1 », qui remplace A-1108 : comptées au dernier cours dans toutes les
+      mesures, avec la marque « non terminée », affichées à part) : cette fonction ne dit plus que la MARQUE. Le critère le plus large des deux lots qui en avaient un (W2d, L1CORR2) est gardé :
       une opération sans date de sortie n'est pas terminée, quel que soit son motif.
     ⑨ CE QUI CLOCHE — ① Une version À DURÉE CHIFFRÉE forcée par la fin des données porte le motif HORIZON
       (MODULE_POSITIONS) : elle n'est PAS reconnue ici (aveu ⑨② du lot W2bFIX, à porter en Section 0 du BACKLOG). ② La
@@ -4253,34 +4456,36 @@ def est_non_terminee(o):
 
 
 def mettre_a_part_les_non_terminees(ops):
-    """Sépare les opérations TERMINÉES des positions NON TERMINÉES (encore ouvertes au dernier jour des données).
+    """Rend TOUTES les opérations — les positions NON TERMINÉES comptées au dernier cours — et le relevé à part de celles-ci.
 
     ① RÔLE — L'endroit UNIQUE (R-708 : deux implémentations d'une même chose divergent toujours) où se fait la règle
-      d'A-1108 : décision de Jean-Luc du 27-11-2026 à 22h29, « 2 », à l'option « les exclure du gain jugé et les afficher
-      seulement » — une position encore ouverte au dernier jour des données, ni vendue à son objectif ni à son stop, est
-      EXCLUE du gain jugé, de la courbe du compte au jour le jour (à partir de son achat), du Kelly et du taux de
-      réussite ; elle est AFFICHÉE à part : leur nombre et leur résultat latent au dernier cours réel, frais de vente
-      compris (R-505 v2, étape 3 ⑤, point ⓕ clos).
+      d'A-1154 : décision de Jean-Luc du 02-12-2026 à 16h04, « 1 » : « oui, il remplace le A 1108, compté au dernier
+      cours partout, avec la marque non terminée » — une position encore ouverte au dernier jour des données est
+      COMPTÉE comme vendue au dernier cours connu, frais de vente compris, dans TOUTES les mesures (gain jugé, taux de
+      réussite, courbe du compte, creux, séries, Kelly, hasard) ; elle garde la marque « NON TERMINÉE » et reste
+      AFFICHÉE à part : leur nombre et leur résultat au dernier cours. JUSQU'AU 02-12-2026 (A-1108, 27-11-2026 à 22h29,
+      « 2 ») elle était EXCLUE de ces mesures ; le nom de la fonction est gardé pour ne pas toucher ses appelants.
     ② CONTEXTE D'APPEL — `grille_de_validation` (gain jugé, taux de réussite) ; `JUGER_UNE_FICHE.juger_une_fiche` avant
       le hasard, le point mort et les mesureurs (dont le Kelly) ; `MODULE_COURBE_DU_COMPTE.courbe_du_compte` (la courbe).
     ③ ENTRÉE — `ops` : une liste d'opérations, chacune un dictionnaire portant `motif` (motif de sortie) et `net` (gain
       net en euros, frais d'achat et de vente payés).
     ④ CONDITIONS D'ENTRÉE — `ops` itérable de dictionnaires ; une opération NON TERMINÉE doit porter un `net` fini, sinon
       ValueError (un résultat latent illisible ne s'affiche pas en silence). `ops` None ou vide : rendu vide.
-    ⑤ SORTIE — DEUX valeurs : la liste des opérations terminées (ordre gardé, mêmes objets) ; le dictionnaire
-      d'affichage {`n` : nombre de positions non terminées, `resultat_latent_eur` : somme de leurs `net`, euros non
-      arrondis, `role` : « AFFICHAGE »}.
+    ⑤ SORTIE — DEUX valeurs : la liste de TOUTES les opérations, non terminées comprises (ordre gardé, mêmes objets,
+      depuis A-1154 ; avant : les seules terminées) ; le dictionnaire d'affichage {`n` : nombre de positions non
+      terminées, `resultat_latent_eur` : somme de leurs `net`, euros non arrondis, `role` : « AFFICHAGE »}.
       [rend: 2]
     ⑥ TRAITEMENT — ① reconnaître une position non terminée par `est_non_terminee` (la seule règle, réunion I1 du
-      28-11-2026 : motif FIN_DES_DONNEES OU sortie absente) · ② les ranger à part, les autres gardées dans l'ordre ·
-      ③ sommer leurs `net`.
+      28-11-2026 : motif FIN_DES_DONNEES OU sortie absente) · ② exiger d'elle un `net` fini · ③ sommer leurs `net`
+      pour l'affichage · ④ rendre la liste entière, inchangée.
     ⑦ UNITÉ — Nombre de positions ; euros.
-    ⑧ POURQUOI — Le juge vend une position sans délai encore ouverte à la DERNIÈRE CLÔTURE CONNUE, sous le motif
-      FIN_DES_DONNEES (`MODULE_POSITIONS`, décision de Jean-Luc du 12-11-2026 à 09h18) : son `net` est donc exactement
-      « le résultat latent au dernier cours réel, frais de vente compris » d'A-1108. On ne sait pas comment elle se
-      serait terminée : la compter inventerait une sortie. LE RISQUE, dit à Jean-Luc avant sa décision : une version qui
-      finit sur de grosses pertes non vendues paraîtrait meilleure qu'elle n'est ; c'est pourquoi ce résultat latent est
-      TOUJOURS rendu, même quand il vaut zéro.
+    ⑧ POURQUOI — A-1154 (02-12-2026, 16h04) : le défaut A645-1 de la relecture de Cowork du 02-12-2026 — une version
+      « sans stop » et « sans délai » ne réalise jamais de perte (elle ne vend qu'à son objectif) ; exclure ses positions
+      restées ouvertes la faisait juger « réussite 100 %, creux nul ». Les logiciels de test professionnels ferment ou
+      comptent les positions ouvertes en fin de test (RealTest « EndOfTestExits », NinjaTrader, AmiBroker ; vérification
+      d'expert rapportée par le Chat). Le juge vend une telle position à la DERNIÈRE CLÔTURE CONNUE, sous le motif
+      FIN_DES_DONNEES (`MODULE_POSITIONS`, décision de Jean-Luc du 12-11-2026 à 09h18) : son `net` est exactement
+      « vendue au dernier cours connu, frais de vente compris ». Le relevé à part est TOUJOURS rendu, même à zéro.
     ⑨ CE QUI CLOCHE — ① La loi dit « NON TERMINÉES » ; le code n'a qu'un motif, FIN_DES_DONNEES : aucun motif « NON
       TERMINÉE » n'existe au 28-11-2026 (recherche dans programmes/). ② Une version À DURÉE CHIFFRÉE forcée par la fin des
       données porte le motif HORIZON (MODULE_POSITIONS, ⑨) : elle n'est pas reconnue ici, comme avant (A-1100 ne vise que
@@ -4290,16 +4495,15 @@ def mettre_a_part_les_non_terminees(ops):
       [sort: non]
     """
     import math
-    terminees, a_part = [], []
-    for o in (ops or []):
-        (a_part if est_non_terminee(o) else terminees).append(o)
+    toutes = list(ops or [])
+    a_part = [o for o in toutes if est_non_terminee(o)]
     latent = 0.0
     for o in a_part:
         net = o.get("net")
         if isinstance(net, bool) or not isinstance(net, (int, float)) or not math.isfinite(net):
             raise ValueError("position non terminée au gain latent illisible : %r" % (net,))
         latent += net
-    return terminees, {"n": len(a_part), "resultat_latent_eur": latent, "role": "AFFICHAGE"}
+    return toutes, {"n": len(a_part), "resultat_latent_eur": latent, "role": "AFFICHAGE"}
 
 
 def _garde_d_entree(cas, k, ops, point_mort_pct, declaration_manquants, seances_hors_examen, regards_anterieurs,
@@ -4420,12 +4624,12 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
     ④ CONDITIONS D'ENTRÉE — Aucune : toute entrée hors de sa forme est écartée par `_garde_d_entree` et devient INCONNU.
     ⑤ SORTIE — UNE valeur : un dictionnaire de sept clés : `verdict` (un mot de MOTS_DU_VERDICT), `motif`,
       `premier_controle_bloquant` (une clé, ou vide), `seuil_de_preuve`, `seuil_du_hasard` (nombres ou None),
-      `controles` ({clé de CONTROLES_DU_VERDICT : CONTROLE_DU_VERDICT}) et `non_terminees` (AFFICHAGE d'A-1108 : nombre
+      `controles` ({clé de CONTROLES_DU_VERDICT : CONTROLE_DU_VERDICT}) et `non_terminees` (AFFICHAGE, A-1154 : nombre
       et résultat latent des positions encore ouvertes au dernier jour, rendu de `mettre_a_part_les_non_terminees`). Le juge y ajoute ce que le contrat VERDICT
       demande d'autre (règle, date, fiche, déclaration, k, affichages, empreinte, préenregistrement).
       [rend: 1]
-    ⑥ TRAITEMENT — ① la garde d'entrée, puis les positions NON TERMINÉES mises à part (A-1108 : hors du gain jugé et du
-      taux de réussite, affichées) · ② lire les seuils (`seuil_de_la_loi`, domaines compris) · ③ ranger chaque
+    ⑥ TRAITEMENT — ① la garde d'entrée, puis les positions NON TERMINÉES relevées (A-1154, qui remplace A-1108 : dans
+      le gain jugé et le taux de réussite au dernier cours, affichées) · ② lire les seuils (`seuil_de_la_loi`, domaines compris) · ③ ranger chaque
       contrôle, PASSE / BLOQUE / INCONNU / SANS_OBJET (seulement ⑧ en cas 1), l'état étant CALCULÉ depuis la mesure et
       le seuil (strictesse comprise) · ④ imposer à chaque contrôle le rôle de la loi ou de la table (`role_du_controle`), jamais celui de l'appelant ; en cas 2, `gain_bat_zero` est un AFFICHAGE (AFFICHAGE_EN_CAS_2 : R-505 v2, étape 5, A-1095 — le contrôle 1 y est le Sharpe dégonflé), et `observations_independantes` aussi (A-1103 : PASSE dès qu'elles sont mesurées, le minimum d'A-782 affiché sans décider) · ⑤ NON JUGEABLE si la déclaration manque un
       champ (motif : le premier champ) · ⑥ RÉFUTÉE si la déclaration, les années et le regard passent, si les
@@ -4459,8 +4663,8 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                                 regards_anterieurs, hasard, epoques_declarees, annees_d_examen, seances_d_examen,
                                 mesures_externes)
     cas, ops, point_mort_pct = g["cas"], g["ops"] or [], g["point_mort_pct"]
-    # LES POSITIONS NON TERMINÉES SONT MISES À PART AVANT TOUT CALCUL (A-1108, décision de Jean-Luc du 27-11-2026 à
-    # 22h29, « 2 ») : hors du gain jugé et du taux de réussite, rendues dans `non_terminees` (nombre et résultat latent).
+    # LES POSITIONS NON TERMINÉES SONT COMPTÉES AU DERNIER COURS (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04,
+    # qui remplace A-1108) : dans le gain jugé et le taux de réussite, et relevées dans `non_terminees` (nombre, résultat).
     ops, non_terminees = mettre_a_part_les_non_terminees(ops)
     declaration_manquants, seances_hors_examen = g["declaration_manquants"], g["seances_hors_examen"]
     regards_anterieurs, hasard = g["regards_anterieurs"], g["hasard"]
@@ -4609,13 +4813,16 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
             m, r = _mesure(externes.get(cle), cle)
             if m is None:
                 c[cle] = _controle("INCONNU", raison=r)
-            elif kk is None or m["nombre_d_essais"] < kk:
+            elif kk is None or m[ESSAIS_CONFRONTES_A_K[cle]] < kk:
                 # D2 (relecteur du tour 3) : une correction qui compte moins d'essais que de stratégies jugées corrige
                 # moins que le seuil 0,05 ÷ k ; lecture de B, la plus stricte (R-505 ⑧ ne dit pas comment se compte
-                # le nombre d'essais : A-226) — question pour Jean-Luc
-                c[cle] = _controle("INCONNU", valeur=m["nombre_d_essais"], seuil=kk, detail=m,
-                                   raison="nombre d'essais %r inférieur à k = %r (ou k inconnu) : la correction du "
-                                   "nombre d'essais ne couvre pas toutes les stratégies jugées" % (m["nombre_d_essais"], kk))
+                # le nombre d'essais : A-226). Pour le Sharpe dégonflé, A-1152 (Jean-Luc, 02-12-2026 13h43) fait de N
+                # le NOMBRE DE GROUPES, plus petit que k par construction : ce sont alors les VERSIONS COUVERTES par
+                # les groupes qui doivent couvrir k (ESSAIS_CONFRONTES_A_K)
+                n_ess = ESSAIS_CONFRONTES_A_K[cle]
+                c[cle] = _controle("INCONNU", valeur=m[n_ess], seuil=kk, detail=m,
+                                   raison="%s %r inférieur à k = %r (ou k inconnu) : la correction du "
+                                   "nombre d'essais ne couvre pas toutes les stratégies jugées" % (n_ess, m[n_ess], kk))
             elif cle == "surapprentissage":
                 # « au-dessus du seuil, la stratégie n'est pas validée » (R-505 v2, étape 5) ; l'article : « reject
                 # models for which PBO is estimated to be greater than 0.05 » — une PBO ÉGALE au seuil PASSE
@@ -4835,7 +5042,7 @@ def _mesure(detail, cle):
                                 [c for c in detail if c in attendus], attendus)
     if ecarts:
         return None, " ; ".join(ecarts)
-    entiers = {"nombre_d_essais": 1, "n_voisins": 0, "n_voisins_gagnants": 0}
+    entiers = {"nombre_d_essais": 1, "versions_couvertes": 1, "n_voisins": 0, "n_voisins_gagnants": 0}
     for c in attendus:
         v = detail[c]
         if c in entiers:

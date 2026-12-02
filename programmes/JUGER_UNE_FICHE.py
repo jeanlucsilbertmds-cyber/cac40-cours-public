@@ -367,20 +367,21 @@ def _jouer_les_annees_d_examen(racine, fiche, bornes, recu):
 
 
 def _operations_jugees(jeu):
-    """Rend le jeu dont les opérations sont les seules TERMINÉES, et l'affichage des positions non terminées.
+    """Rend le jeu dont les opérations sont TOUTES comptées (non terminées au dernier cours), et leur relevé à part.
 
-    ① RÔLE — Faire, à un endroit éprouvable, la mise à part d'A-1108 AVANT le point mort, le hasard et les mesureurs
+    ① RÔLE — Faire, à un endroit éprouvable, le relevé des non terminées (A-1154 : comptées au dernier cours, qui
+      remplace la mise à part d'A-1108) AVANT le point mort, le hasard et les mesureurs
       (réunion I1 du 28-11-2026 : le sabotage « résultat de la mise à part jeté » restait vert, relecture V2, W2bFIX ②).
     ② CONTEXTE D'APPEL — `juger_une_fiche`, une fois ; les épreuves de la réunion I1.
     ③ ENTRÉE — `jeu` : le rendu de `_jouer_les_annees_d_examen` (case `ops`).
     ④ CONDITIONS D'ENTRÉE — Celles de `MODULE_JUGEMENT.mettre_a_part_les_non_terminees`.
-    ⑤ SORTIE — DEUX valeurs : un NOUVEAU dictionnaire de jeu, `ops` = les opérations terminées ; l'affichage
+    ⑤ SORTIE — DEUX valeurs : un NOUVEAU dictionnaire de jeu, `ops` = toutes les opérations (A-1154) ; l'affichage
       {n, resultat_latent_eur, role}.
       [rend: 2]
-    ⑥ TRAITEMENT — appeler `mettre_a_part_les_non_terminees` ; recopier le jeu avec les opérations terminées.
+    ⑥ TRAITEMENT — appeler `mettre_a_part_les_non_terminees` ; recopier le jeu avec les opérations qu'elle rend.
     ⑦ UNITÉ — Nombre de positions ; euros.
-    ⑧ POURQUOI — A-1108 (Jean-Luc, 27-11-2026 à 22h29, « 2 ») : les positions non terminées sont exclues du Kelly, du
-      hasard et du point mort ; la grille, elle, reçoit TOUTES les opérations et les met à part elle-même pour les afficher.
+    ⑧ POURQUOI — A-1154 (Jean-Luc, 02-12-2026 à 16h04, « 1 », remplace A-1108 du 27-11-2026) : les positions non
+      terminées sont comptées au dernier cours dans le Kelly, le hasard et le point mort, et affichées à part.
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Aucun : le jeu reçu n'est pas modifié.
     ⑪ TERMINAISON — Rend la main, ou lève ValueError.
@@ -457,7 +458,7 @@ def juger_une_fiche(racine, fiche_id, cas):
       parts déjà regardées déclarées par la lignée ; k du juge par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge`
       (A-1082, réunion I1) · ⑦ jouer ·
       ⑧ séances hors examen (toutes les opérations), puis les positions NON TERMINÉES mises à part
-      (`_operations_jugees`, A-1108) avant le point mort, le hasard et les mesures externes des mesureurs du contrat (`_mesureurs`) · ⑨ la grille · ⑩ inscrire le
+      (`_operations_jugees`, A-1154 qui remplace A-1108 : comptées au dernier cours, relevées) avant le point mort, le hasard et les mesures externes des mesureurs du contrat (`_mesureurs`) · ⑨ la grille · ⑩ inscrire le
       résultat (ou l'échec, puis relever l'erreur).
     ⑦ UNITÉ — Celles de la grille : probabilités sans unité, point mort en POURCENTS, gains en EUROS.
     ⑧ POURQUOI — Point 2 du superviseur : une liste vide reçue ne distingue pas « lu et rien » de « pas lu ». Ici,
@@ -598,9 +599,9 @@ def juger_une_fiche(racine, fiche_id, cas):
             if r_hors:
                 raisons["seances_hors_examen"] = r_hors
             entrees["seances_hors_examen"] = n_hors
-            # LES POSITIONS NON TERMINÉES (A-1108, décision de Jean-Luc du 27-11-2026 à 22h29, « 2 ») n'entrent ni dans
-            # le point mort, ni dans le hasard, ni dans les mesureurs (Kelly, Sharpe dégonflé…) ; la grille reçoit TOUTES
-            # les opérations et les met à part elle-même, par la même fonction (R-708), pour les AFFICHER.
+            # LES POSITIONS NON TERMINÉES (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04, qui remplace A-1108)
+            # entrent au dernier cours dans le point mort, le hasard et les mesureurs (Kelly, Sharpe dégonflé…) ; la
+            # grille les relève elle-même, par la même fonction (R-708), pour les AFFICHER.
             jeu, _non_terminees = _operations_jugees(jeu)
             ops = jeu["ops"]
             if ops:

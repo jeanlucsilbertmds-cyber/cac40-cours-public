@@ -262,7 +262,8 @@ def epreuves(racine):
         ① RÔLE — la marque et la mise à part. ② CONTEXTE D'APPEL — `bloc`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — —.
         ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — achat le 09-01 sans seuil touché, horizon « aucune » :
         `vendre` (« vendre ») rend le motif COMMUN.MOTIF_FIN_DES_DONNEES, jamais HORIZON, au dernier cours ; en
-        « garder », rien ; `JUGE_DES_STRATEGIES.resumer` l'exclut du compte et la rend dans « fin_des_donnees » ; une
+        « garder », rien ; `JUGE_DES_STRATEGIES.resumer` la COMPTE au dernier cours (A-1154, Jean-Luc 02-12-2026,
+        remplace A-1108) et la redit dans « fin_des_donnees » ; une
         durée chiffrée au même endroit garde HORIZON. ⑦ UNITÉ — euros. ⑧ POURQUOI — décision de Jean-Luc du
         12-11-2026 à 09h18 et A-1100 (27-11-2026, 19h29). ⑨ CE QUI CLOCHE — le mot écrit est « FIN_DES_DONNEES », pas
         « NON TERMINÉE » (COMMUN, hors du lot). ⑩ EFFET — charge le juge. ⑪ TERMINAISON — rend la main. [sort: non]"""
@@ -275,11 +276,13 @@ def epreuves(racine):
                 h["motif"] != "HORIZON":
             return False, "aucune : %r ; garder : %r ; 30 séances : %r" % (a and a["motif"], g, h and h["motif"])
         J = charger(racine, "JUGE_DES_STRATEGIES")
-        ops = [{"motif": a["motif"], "net": 500.0}, {"motif": "TP", "net": 3694.0}]
+        # date de sortie posée (lot A645) : sans elle, toute opération est « non terminée » (règle unique, réunion I1)
+        ops = [{"motif": a["motif"], "net": 500.0, "date_sortie": a["date_sortie"]},
+               {"motif": "TP", "net": 3694.0, "date_sortie": "2024-01-05"}]
         r = J.resumer(ops)
-        if r.get("n") != 1 or r.get("fin_des_donnees") != {"n": 1, "net": 500.0} or r.get("net") != 3694.0:
+        if r.get("n") != 2 or r.get("fin_des_donnees") != {"n": 1, "net": 500.0} or r.get("net") != 4194.0:
             return False, "resumer : %r" % (r,)
-        return True, "sans délai, ouverte à la fin : FIN_DES_DONNEES, hors du total, comptée à part"
+        return True, "sans délai, ouverte à la fin : FIN_DES_DONNEES, comptée au dernier cours (A-1154), redite à part"
 
     def e6():
         """E6 — n°92 : Peugeot (UG) taxée du 04-01 au 15-01-2021 seulement ; Stellantis (STLAP) non taxée en 2021.

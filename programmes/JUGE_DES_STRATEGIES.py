@@ -2176,7 +2176,8 @@ def seuil_de_la_fiche_ou_aucun(fiche, champ):
     ① RÔLE — LA lecture d'un seuil pour les lecteurs du juge qui ACCEPTENT une version sans stop : la porte 0, la
       lecture du jeu et `jouer` (la moulinette joue ses versions par `jouer`).
     ② CONTEXTE D'APPEL — `porte_0`, `lecture_de_jeu`, `jouer` de ce programme ; `controler_fusion` de
-      `programmes/JOUER_LES_VERSIONS.py`. PAS `juger` : il refuse une fiche sans stop par MOTIF_SANS_STOP_NON_JUGEABLE.
+      `programmes/JOUER_LES_VERSIONS.py`, et `juger` depuis le 02-12-2026 (lot A645 : il juge une version sans stop,
+      sans point mort). Le juge à 8 critères refuse toujours, par MOTIF_SANS_STOP_NON_JUGEABLE.
     ③ ENTRÉE — `fiche` : un dictionnaire de champs · `champ` : « tp » ou « sl ».
     ④ CONDITIONS D'ENTRÉE — Celles de `seuil_de_la_fiche`.
     ⑤ SORTIE — UNE valeur : `COMMUN.STOP_AUCUN` si `champ` vaut « sl » et que la case porte le mot « sans stop »
@@ -4371,18 +4372,22 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
             "glissement_estime": _g["estime"]}
 
 
-# LE REFUS NOMMÉ D'UNE FICHE « AUCUNE » PAR `juger`, tant que Jean-Luc n'a pas tranché l'embargo (plan V7, bloc 4 ;
-# message du Chat du 11-11-2026, après le relecteur neuf et le superviseur R-759 du même jour).
-MOTIF_AUCUNE_NON_TRANCHEE = (
-    "NON JUGEABLE — horizon « aucune » : l'embargo de la coupure 70/30 et des fenêtres n'est pas tranché (plafond ; "
-    "plus longue détention ou quantile) ; décision de Jean-Luc attendue — la fiche se JOUE (`jouer`), elle ne se JUGE pas")
+# LE REFUS NOMMÉ D'UNE FICHE « AUCUNE » PAR `juger` (11-11-2026) EST RETIRÉ LE 02-12-2026 (lot A645, décision de
+# Jean-Luc du 02-12-2026 à 13h20 : « sans stop » et « horizon aucune » sont des réglages VOULUS, le circuit les TRAITE) :
+# l'embargo était tranché depuis le 27-11-2026 (A-1106, la purge, déjà codée dans `MODULE_JUGEMENT.coupure_70_30`).
 
-# LE REFUS NOMMÉ D'UNE FICHE « SANS STOP » PAR `juger` (A-541 ④, 19-10-2026 : « une version sans stop n'a pas de point
-# mort au sens du juge […] le juge doit le dire pour ces versions, ne pas appeler ce calcul […] et ne pas rendre de
-# verdict des fenêtres glissantes, plutôt qu'un chiffre faux »).
+# LE MOTIF « SANS STOP » N'EST PLUS LEVÉ PAR `juger` DEPUIS LE 02-12-2026 (lot A645) : `juger` dit « point mort non
+# défini » et rend ses autres mesures (A-541 ④, 19-10-2026 : « le juge doit le dire pour ces versions, ne pas appeler
+# ce calcul […] et ne pas rendre de verdict des fenêtres glissantes, plutôt qu'un chiffre faux »). Le texte reste :
+# le juge à 8 critères (`JUGER_SUR_8_CRITERES.py`) le lève encore.
 MOTIF_SANS_STOP_NON_JUGEABLE = (
     "NON JUGEABLE — stop « sans stop » : le point mort suppose qu'une perte s'arrête au stop, il n'est pas défini "
     "(A-541 ④) ; la fiche se JOUE (`jouer`, la moulinette), elle ne se JUGE pas")
+
+
+# CE QUE `juger` AFFICHE À LA PLACE DU POINT MORT D'UNE VERSION SANS STOP (lot A645, 02-12-2026 ; A-541 ④).
+TEXTE_POINT_MORT_SANS_STOP = ("NON DEFINI — stop « sans stop » : le point mort suppose qu'une perte s'arrete au stop "
+                              "(A-541 ④) ; aucun verdict face au point mort n'est rendu")
 
 
 def duree_d_embargo_sans_horizon(ops, seances, frontiere):
@@ -4467,8 +4472,12 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
       statistiques peut manquer, ses deux mesures étant alors perdues.
     ⑤ SORTIE — Ne rend rien. Tout passe par l'affichage.
       [rend: rien]
-    ⑥ TRAITEMENT — ① s'arrêter avec un message si moins de cinq opérations ont été
-      produites · ② calculer le taux de réussite et le point mort — la moyenne des
+    ⑥ TRAITEMENT — ⓪ (02-12-2026, lot A645) relever les positions NON TERMINÉES
+      (`MODULE_JUGEMENT.mettre_a_part_les_non_terminees`) : depuis A-1154 elles sont COMPTÉES
+      au dernier cours dans toutes les mesures qui suivent, et affichées à part (nombre,
+      résultat) · ① s'arrêter avec un message si moins de cinq opérations ont été
+      produites · ② calculer le taux de réussite et le point mort (SAUF « sans stop » :
+      point mort NON DÉFINI, calcul non appelé, aucun verdict face à lui, A-541 ④) — la moyenne des
       points morts des opérations jugées, chacune à sa valeur et à sa date d'achat
       (`point_mort_des_operations`, décision de Jean-Luc du 29-10-2026 à 21h28,
       « A ») —, et afficher la marge · ③ mesurer et afficher les observations indépendantes (`observations_independantes`, n°106, depuis le 05-11-2026 ; avant : les épisodes à 5 séances) · ④ couper la période en sept
@@ -4567,9 +4576,13 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
       APPELLE le module de jugement, le module de statistiques et, par `_rejouer`,
       le module de signal et le module de positions. Elle ne modifie ni la fiche ni
       les opérations reçues.
-    ⑪ TERMINAISON — Rend la main, sans valeur. Elle LÈVE ValueError, avant tout calcul, pour une fiche
-      « sans stop » (MOTIF_SANS_STOP_NON_JUGEABLE, depuis le 11-11-2026, A-541 ④), un horizon illisible ou
-      « aucune » (MOTIF_AUCUNE_NON_TRANCHEE). Elle LÈVE RuntimeError À LA FIN DU RAPPORT quand le voisinage n'a
+    ⑪ TERMINAISON — Rend la main, sans valeur. Elle LÈVE ValueError, avant tout calcul, pour un horizon
+      illisible. DEPUIS LE 02-12-2026 (lot A645, décision de Jean-Luc du 02-12-2026 à 13h20 : « sans stop » et
+      « horizon aucune » sont des réglages voulus, le circuit les traite) elle NE LÈVE PLUS pour une fiche
+      « sans stop » (MOTIF_SANS_STOP_NON_JUGEABLE, 11-11-2026) ni « aucune » (MOTIF_AUCUNE_NON_TRANCHEE, retiré) :
+      sans stop, le point mort s'affiche NON DÉFINI et aucun verdict face à lui n'est rendu (A-541 ④) ; sans
+      délai, la coupure et les fenêtres purgent (A-1106) ; les positions NON TERMINÉES sont comptées au dernier cours
+      dans toutes les mesures et affichées (A-1154, qui remplace A-1108). Elle LÈVE RuntimeError À LA FIN DU RAPPORT quand le voisinage n'a
       pas pu tourner (depuis le 11-11-2026, R-734 : `main` met alors la fiche EN ÉCHEC et sort en 1). Hors de ces
       refus, ses calculs sont enveloppés d'une enveloppe de secours, sauf le point mort, dont l'échec arrêterait
       la fonction. Et un de ses appels peut ne pas revenir :
@@ -4631,27 +4644,31 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
 """
     bareme = bareme_des_verdicts(bareme, mod_pos)   # le barème des verdicts, sauf barème donné (D2, 29-10-2026)
     mnemo = mnemo or {}
-    # SANS STOP, PAS DE POINT MORT, DONC PAS DE VERDICT (A-541 ④) : refus nommé, avant la lecture stricte du stop.
-    if seuil_de_la_fiche_ou_aucun(fiche, "sl") is STOP_AUCUN:
-        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)
+    # SANS STOP, PAS DE POINT MORT, DONC PAS DE VERDICT FACE À LUI (A-541 ④) — MAIS UN JUGEMENT (lot A645, décision de
+    # Jean-Luc du 02-12-2026 à 13h20) : le stop se lit par la lecture du laboratoire, qui rend STOP_AUCUN.
     tp = seuil_de_la_fiche(fiche, "tp")
-    sl = seuil_de_la_fiche(fiche, "sl")
+    sl = seuil_de_la_fiche_ou_aucun(fiche, "sl")
+    sans_stop = sl is STOP_AUCUN
     h = lire_horizon_ou_aucune(fiche["horizon"])
     # UN HORIZON ILLISIBLE N'OBTIENT PAS DE VERDICT (relecteur neuf du 11-11-2026, tour 2, N2) : `jouer` le refuse
     # déjà ; sans ce refus, `juger` le changeait en un embargo de 21 séances (« "" », None, 0, « 0 », « aucun »…).
     if h is None:
         raise ValueError("fiche %s non jugeable : horizon illisible %r" % (fiche.get("id") or "(sans identifiant)",
                                                                          fiche.get("horizon")))
+    # LES POSITIONS NON TERMINÉES (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04, qui remplace A-1108) : COMPTÉES
+    # au dernier cours dans toutes les mesures, affichées à part, par la seule règle
+    # (`MODULE_JUGEMENT.mettre_a_part_les_non_terminees`, R-708). Une version à durée chiffrée n'en a pas (sa fin des
+    # données porte HORIZON) : rien ne change pour elle.
+    ops, _non_terminees = J.mettre_a_part_les_non_terminees(ops)
     n = len(ops)
     if n < 5:
         print("    JUGEMENT : trop peu d'operations pour juger")
         return
     wr = round(100.0 * sum(1 for o in ops if o["net"] > 0) / n, 1)
 
-    # SANS DURÉE MAXIMALE (« aucune », plan V7 bloc 4, 11-11-2026) : l'embargo n'est pas tranché par Jean-Luc ; le
-    # juge REFUSE de juger, avec un motif nommé, plutôt que de juger sur un embargo choisi par le code.
-    if h is HORIZON_AUCUNE:
-        raise ValueError(MOTIF_AUCUNE_NON_TRANCHEE)
+    # SANS DURÉE MAXIMALE (« aucune ») : la coupure et les fenêtres PURGENT (A-1106 : toute opération non refermée
+    # avant la bande sort de la partie qui précède, puis 21 séances d'embargo) — elles reçoivent HORIZON_AUCUNE et
+    # appliquent la règle elles-mêmes (`MODULE_JUGEMENT.purgee_sans_delai`). Jusqu'au 02-12-2026 le juge refusait ici.
     _h_emb = h
 
     # LE POINT MORT DEPEND DES FRAIS, DONC DE LA VALEUR ET DE LA DATE (A-550, 29-10-2026) : la
@@ -4662,12 +4679,22 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
     # points morts sur les operations jugees (`point_mort_des_operations`). Jusque-la, le pire
     # cas des valeurs achetees au bareme du dernier achat (`point_mort_pire_cas`, garde pour
     # comparaison).
-    pm = J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)   # FRACTIONS, cf. Y1
+    # SANS STOP : le calcul n'est PAS appelé (A-541 ④ : avec une valeur vide il s'arrête en erreur ; avec un très
+    # grand stop il rend un chiffre faux, 96,4 % pour 99 %) ; pm vaut None et chaque verdict face à lui est tu.
+    pm = None if sans_stop else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)   # FRACTIONS, cf. Y1
     print("\n    ── JUGEMENT ─────────────────────────────────────────")
-    print("    POINT MORT           {:.1f} %  ·  reussite {} %  ·  marge {:+.1f} pts"
-          .format(pm, wr, wr - pm))
-    print("    (point mort moyen des {} operations jouees, bareme {} : chacune a sa valeur et a sa date d'achat)"
-          .format(n, bareme))
+    if pm is None:
+        print("    POINT MORT           %s  ·  reussite %s %%" % (TEXTE_POINT_MORT_SANS_STOP, wr))
+    else:
+        print("    POINT MORT           {:.1f} %  ·  reussite {} %  ·  marge {:+.1f} pts"
+              .format(pm, wr, wr - pm))
+        print("    (point mort moyen des {} operations jouees, bareme {} : chacune a sa valeur et a sa date d'achat)"
+              .format(n, bareme))
+    if _non_terminees["n"]:
+        print("    NON TERMINEES        {} position(s) encore ouverte(s) a la fin des donnees . comptee(s) au dernier "
+              "cours dans toutes les mesures (A-1154) . resultat {:+,.2f} EUR".format(_non_terminees["n"],
+                                                                     _non_terminees["resultat_latent_eur"])
+              .replace(",", " "))
 
     # LES OBSERVATIONS INDÉPENDANTES SE MESURENT, ELLES NE SE COMPTENT PLUS PAR UN SEUIL DE SÉANCES (décision de
     # Jean-Luc du 01-11-2026 à 13h19, « 1 », n°106 : « A-304 S'APPLIQUE » ; R-505 ④ ; lot S_ep du 05-11-2026). L'ancien
@@ -4714,12 +4741,16 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
         # de résultats dont la frontière diffère. Même formule qu'avant : la frontière de C5 ne bouge pas.
         c = J.coupure_70_30(ops, _sea, horizon=_h_emb, frontiere=J.frontiere_de_la_fiche(fiche, seances, _bornes))
         a, b = c["res_70"], c["res_30"]
-        print("    COUPURE 70/30        frontiere {} . embargo {} seances"
-              .format(c["frontiere"], c["embargo_seances"]))
+        print("    COUPURE 70/30        frontiere {} . embargo {} seances{}"
+              .format(c["frontiere"], c["embargo_seances"],
+                      " . %d operation(s) purgee(s) des 70 %% : non refermees avant la bande (sans delai, A-1106)"
+                      % c["n_purgees"] if h is HORIZON_AUCUNE else ""))
         print("      apprentissage      {} op . {} %".format(a["n"], a.get("wr")))
         print("      JAMAIS VUE         {} op . {} %  <- c'est CE chiffre qui compte"
               .format(b["n"], b.get("wr")))
-        if b.get("wr") is not None:
+        if b.get("wr") is not None and pm is None:
+            print("      verdict            NON RENDU — point mort non defini (stop « sans stop », A-541 ④)")
+        elif b.get("wr") is not None:
             print("      verdict            {} point mort de {:+.1f} pts"
                   .format("au-dessus du" if b["wr"] > pm else "sous le", b["wr"] - pm))
             # ET SURTOUT LA BORNE BASSE, exigee par l'ETUDE 11 et jamais branchee.
@@ -4729,7 +4760,9 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             # confortable, alors que le cas defavorable est perdant.
             _bb = J.wilson_bas(b["n"], b["wr_exact"] if b.get("wr_exact")
                                is not None else b["wr"])
-            if _bb is not None:
+            if _bb is not None and pm is None:
+                print("      AU PIRE            {:.1f} %  (aucun point mort pour le comparer)".format(_bb))
+            elif _bb is not None:
                 print("      AU PIRE            {:.1f} %  ->  {}"
                       .format(_bb, "encore au-dessus du point mort" if _bb > pm
                               else "SOUS le point mort : cas defavorable PERDANT"))
@@ -4743,8 +4776,10 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
         fg = J.fenetres_glissantes(ops, _sea if _bornes else seances, n=3,
                                    horizon=_h_emb, point_mort_pct=pm)
         if fg.get("fenetres"):
-            print("    TROIS FENETRES       embargo {} seances"
-                  .format(fg["embargo_seances"]))
+            print("    TROIS FENETRES       embargo {} seances{}"
+                  .format(fg["embargo_seances"],
+                          " . %d operation(s) purgee(s) : non refermees avant la bande de leur fenetre (sans delai,"
+                          " A-1106)" % fg["n_purgees"] if h is HORIZON_AUCUNE else ""))
             # ON DIT CE QUE L'EMBARGO LAISSE DEHORS. Sans cette ligne, un
             # lecteur qui additionne les trois fenetres trouve un compte
             # inferieur au total sans savoir pourquoi — jusqu'a une operation
@@ -4763,15 +4798,17 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
                     # 35,4 % » ne dit rien sans le point mort a cote.
                     _b = x.get("au_pire")
                     _t = x.get("tient")
-                    print("      {} {} -> {}  {:>2} op . {:>5} % . {:>+9,.0f} EUR"
-                          " . au pire {:.1f} % {} point mort {:.1f}"
+                    print(("      {} {} -> {}  {:>2} op . {:>5} % . {:>+9,.0f} EUR . au pire {:.1f} %"
+                           + (" (sans point mort)" if pm is None else " {} point mort {:.1f}"))
                           .format(x["n_fenetre"], x["debut"], x["fin"], x["n"],
                                   x["wr"], x["net"], _b,
-                                  "AU-DESSUS du" if _t else "SOUS le", pm)
+                                  *(() if pm is None else ("AU-DESSUS du" if _t else "SOUS le", pm)))
                           .replace(",", " "))
             # LE VERDICT PORTE SUR LE POINT MORT, PAS SUR LE SEUL GAIN.
             _ns = fg.get("n_sous_le_point_mort", 0)
-            if fg.get("toutes_tiennent") is not None:
+            if pm is None:
+                print("      verdict            NON RENDU — point mort non defini (stop « sans stop », A-541 ④)")
+            elif fg.get("toutes_tiennent") is not None:
                 if fg["toutes_tiennent"]:
                     print("      verdict            les {} fenetres exploitables"
                           " TIENNENT face a leur point mort".format(fg["n_utiles"]))
@@ -4899,7 +4936,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
     """
                 f2 = dict(fiche)
                 f2["tp"] = str(p["tp"])
-                f2["sl"] = str(p["sl"])
+                f2["sl"] = str(p["sl"]) if "sl" in p else fiche["sl"]   # « sans stop » ne bouge pas (lot A645)
                 # « aucune » ne varie pas : le voisinage ne bouge alors que l'objectif et la perte acceptée.
                 f2["horizon"] = str(int(round(p["horizon"]))) if "horizon" in p else fiche["horizon"]
                 # REGARD UNIQUE (R-505 ③) : le voisinage ne passe aucun reçu — refus dans la fenêtre.
@@ -4920,12 +4957,17 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             _rv = GRILLE.lire_reglages_du_voisinage_du_juge(
                 os.path.join(racine, "donnees", "combinatoires", "VOISINAGE_DU_JUGE.csv"))
             # Les voisins se calculent en POURCENTS ; `_rejouer` reçoit des FRACTIONS, comme la fiche lue.
-            _centre = {"tp": round(tp * 100, 4), "sl": round(sl * 100, 4)}
+            # un réglage ABSENT du centre ne bouge pas (`grille_du_voisinage`, ⑨ ①) : la durée « aucune », et depuis
+            # le 02-12-2026 (lot A645) le stop « sans stop » — ni plus large ni plus serré qu'aucun stop
+            _centre = {"tp": round(tp * 100, 4)}
+            if not sans_stop:
+                _centre["sl"] = round(sl * 100, 4)
             if h is not HORIZON_AUCUNE:
                 _centre["horizon"] = float(h)
             _g = GRILLE.grille_du_voisinage(_centre, _rv["bougent"], _rv["amplitude_relative"],
                                             _rv["pas_de_part_et_d_autre"], _rv["croisement"], _rv["arrondi_de_la_duree"])
-            _en_fractions = lambda j: dict(j, tp=round(j["tp"] / 100, 6), sl=round(j["sl"] / 100, 6))
+            _en_fractions = lambda j: dict(j, tp=round(j["tp"] / 100, 6),
+                                           **({"sl": round(j["sl"] / 100, 6)} if "sl" in j else {}))
             st = S.calculer_voisinage_sur_grille(
                 _rejouer, _en_fractions(_centre), [_en_fractions(j) for j in _g["jeux"]],
                 _rv["gain_net_de_chaque_voisin_doit_depasser"], inscrire=None)
@@ -4935,7 +4977,8 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
                           _rv["pas_de_part_et_d_autre"], _rv["croisement"]))
             for _p in _rv["bougent"]:
                 if _p not in _centre:
-                    print("      ne bouge pas       %s : duree « aucune »" % _p)
+                    print("      ne bouge pas       %s : %s" % (_p, "stop « sans stop »" if _p == "sl"
+                                                             else "duree « aucune »"))
             for _c in _g["confondus"]:
                 print("      CONFONDUS          %s" % _c)
             _seuil = _rv["gain_net_de_chaque_voisin_doit_depasser"]
@@ -4956,8 +4999,8 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
                           .format(len(st["perdants"]), st["n_voisins"], _seuil).replace(",", " "))
                     for _d in st["perdants"]:
                         _q = _d["params"]
-                        print("        perdant          TP {:+.2f}% . SL -{:.2f}% . horizon {} : {:+,.0f} EUR"
-                              .format(100 * _q["tp"], 100 * _q["sl"],
+                        print("        perdant          TP {:+.2f}% . SL {} . horizon {} : {:+,.0f} EUR"
+                              .format(100 * _q["tp"], "-%.2f%%" % (100 * _q["sl"]) if "sl" in _q else "sans stop",
                                       "%d seances" % int(_q["horizon"]) if "horizon" in _q else "aucune",
                                       _d["net"]).replace(",", " "))
             if _rv["provisoires"]:
@@ -5066,20 +5109,20 @@ def resumer(ops):
       CINQ cases : le compte, le taux de réussite arrondi à une décimale, le taux
       exact non arrondi, le gain total arrondi au centime, et le compte des motifs
       de sortie. LES POSITIONS ENCORE OUVERTES À LA FIN DES DONNÉES (motif
-      `FIN_DES_DONNEES`, versions sans durée maximale) n'entrent dans AUCUNE de ces
-      cases : quand il y en a, une case de plus, `fin_des_donnees`, porte leur
-      nombre (`n`) et leur gain ou perte du moment en euros (`net`, arrondi au
-      centime) ; sans elles, la sortie est exactement celle d'avant le 13-11-2026.
-      Une liste faite seulement de telles positions rend le compte à zéro et cette
-      case. Exemple réel, mesuré le 20-09-2026 sur la fiche `C5E10-QA-V1` :
+      `FIN_DES_DONNEES`, versions sans durée maximale) ENTRENT dans ces cinq cases,
+      vendues au dernier cours (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04,
+      qui remplace A-1108 ; du 13-11 au 02-12-2026 elles en étaient exclues) : quand
+      il y en a, une case de plus, `fin_des_donnees`, redit leur nombre (`n`) et
+      leur résultat au dernier cours en euros (`net`, arrondi au centime) ; sans
+      elles, la sortie est exactement celle d'avant le 13-11-2026. Exemple réel, mesuré le 20-09-2026 sur la fiche `C5E10-QA-V1` :
       62 opérations, 71,0 % de réussite, +120 046,63 €, et les motifs
       `{'HORIZON': 2, 'SL': 15, 'SL_GAP': 3, 'TP': 33, 'TP_GAP': 9}` — avant le
       28-09-2026 ; depuis que la séance d'achat compte (R-608), 62 opérations,
       66,1 % de réussite, +98 930,83 €.
       [rend: 1]
-    ⑥ TRAITEMENT — ⓪ mettre à part les opérations NON TERMINÉES (`MODULE_JUGEMENT.est_non_terminee`, la règle
-      unique depuis la réunion I1 du 28-11-2026 : `FIN_DES_DONNEES` ou sortie absente) (décision de
-      Jean-Luc du 12-11-2026 à 09h18) · ① rendre le compte à zéro si la liste
+    ⑥ TRAITEMENT — ⓪ relever les opérations NON TERMINÉES (`MODULE_JUGEMENT.est_non_terminee`, la règle
+      unique depuis la réunion I1 du 28-11-2026 : `FIN_DES_DONNEES` ou sortie absente) pour la case à
+      part, en les gardant dans les comptes (A-1154) · ① rendre le compte à zéro si la liste
       restante est vide · ② compter les
       opérations dont le gain net est strictement positif · ③ compter les motifs de
       sortie · ④ composer le dictionnaire, avec le taux arrondi ET le taux exact
@@ -5141,10 +5184,9 @@ def resumer(ops):
       une valeur : une entreprise cotée du CAC 40, telle qu'elle est nommée
         dans les fichiers du projet
     """
-    # LES POSITIONS ENCORE OUVERTES À LA FIN DES DONNÉES SONT MISES À PART (décision de Jean-Luc du jeu 12-11-2026 à
-    # 09h18, « 1 » : « On les met à part : exclues du total, affichées séparément avec leur nombre et leur gain ou perte
-    # du moment ») : hors du compte, de la réussite et du total ; rendues dans une case à elles. Sans elles, la sortie
-    # est identique à celle d'avant (le golden, à durée chiffrée, n'en a aucune).
+    # LES POSITIONS ENCORE OUVERTES À LA FIN DES DONNÉES : du 13-11 au 02-12-2026 mises à part (décision de Jean-Luc du
+    # 12-11-2026 à 09h18, puis A-1108) ; DEPUIS A-1154 (02-12-2026, 16h04) COMPTÉES au dernier cours et redites dans une
+    # case à elles. Sans elles, la sortie est identique à celle d'avant (le golden, à durée chiffrée, n'en a aucune).
     # LA RÈGLE « NON TERMINÉE » EST UNIQUE (réunion I1 du 28-11-2026, contradiction C1 de la relecture V2, R-708) :
     # `MODULE_JUGEMENT.est_non_terminee` (motif FIN_DES_DONNEES ou sortie absente), chargé voisin de ce fichier.
     import importlib
@@ -5152,8 +5194,10 @@ def resumer(ops):
     if _ici not in sys.path:
         sys.path.insert(0, _ici)
     _non_terminee = importlib.import_module("MODULE_JUGEMENT").est_non_terminee
+    # A-1154 (02-12-2026, 16h04, remplace A-1108) : les positions NON TERMINÉES sont COMPTÉES au dernier cours dans
+    # le compte, la réussite, le total et les motifs ; la case à part dit seulement leur nombre et leur résultat.
+    ops, _a_part = importlib.import_module("MODULE_JUGEMENT").mettre_a_part_les_non_terminees(ops)
     ouvertes = [o for o in ops if _non_terminee(o)]
-    ops = [o for o in ops if not _non_terminee(o)]
     a_part = ({"fin_des_donnees": {"n": len(ouvertes), "net": round(sum(o["net"] for o in ouvertes), 2)}}
               if ouvertes else {})
     if not ops:
@@ -5698,6 +5742,9 @@ def main():
       code, non lancé).
     ⑩ EFFET — N'ÉCRIT AUCUN FICHIER et ne touche pas au réseau : `git status` reste
       vide après un passage complet sur une copie du dépôt, mesuré le 20-09-2026.
+      SAUF, depuis le 02-12-2026 (A-1148) : une fiche MARQUÉE de moulinette que la
+      porte de la chaîne refuse ajoute ses motifs à rapports/FICHES_MISES_A_PART.csv
+      (aucune fiche du registre réel n'est marquée au 02-12-2026).
       Elle LIT sept fichiers, EXÉCUTE le code des modules Python chargés
       depuis le disque (positions, jugement, statistiques, et le module de signal
       nommé par chaque fiche recevable), et AFFICHE le rapport : 167 lignes mesurées le 20-09-2026
@@ -5973,6 +6020,9 @@ def main():
         if _porte:
             print("ARRET (A-919) : %s est une version de moulinette (marquée) dont la chaîne n'est pas faite, a changé,"
                   " ou dont les réglages ne sont pas ceux joués :\n  %s\nRien n'est juge." % (cible, "\n  ".join(_porte)))
+            # MISE À PART, NOMMÉE (A-1148, 02-12-2026) : une ligne par motif au fichier unique des mises à part.
+            import CONTRATS_DES_FICHIERS as _CMP
+            _CMP.mettre_a_part_les_refus(os.path.abspath(base), _f.get("id", ""), _porte, "JUGE ④ (porte de la chaîne)")
             return 1
 
     print("PORTE 0 - une fiche incomplete est refusee AVANT tout calcul :")
@@ -6103,6 +6153,9 @@ def main():
             _porte = ["vérification impossible : %s" % _e]
         if _porte:
             print("=== %s . REFUSÉE PAR LA PORTE DE LA CHAÎNE (A-919) :\n  %s" % (f["id"], "\n  ".join(_porte)))
+            # MISE À PART, NOMMÉE (A-1148, 02-12-2026), puis la fiche suivante.
+            import CONTRATS_DES_FICHIERS as _CMP
+            _CMP.mettre_a_part_les_refus(os.path.abspath(base), f["id"], _porte, "JUGE ④ (porte de la chaîne)")
             en_echec.append(f["id"])
             continue
         # LE SIGNAL JOUÉ EST CELUI QUE LA FICHE NOMME, LU À LA PORTE (A-542, 30-10-2026) — plus aucun repli vers C5.

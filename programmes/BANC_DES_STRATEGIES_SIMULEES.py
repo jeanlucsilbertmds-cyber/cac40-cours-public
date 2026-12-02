@@ -19,6 +19,14 @@ vraies reconnues. Le banc le fait, et compare en plus, sur les mêmes stratégie
   · les seuils de PBO lus au REGISTRE installé (0,30) et aux seuils en attente (0,05) — A-1093 ;
   · plusieurs largeurs du filtre large du jour au hasard sur les 70 %, à fixer « par programme et éprouvée par
     simulation (fausses stratégies sans avantage) avant de servir » (A-1081).
+BANC B2 (lot B2, 02-12-2026 ; Jean-Luc à 15h04 : « Pour choisir entre les deux, il faut que les deux étaient bien
+testés ») : au B1, les 16 versions d'une idée forment toujours UN groupe, et le Sharpe dégonflé des auteurs y joue N = 1,
+sans dégonfler. Le mode `--banc=B2` donne à chaque idée 2 à 6 FAMILLES qui diffèrent vraiment (univers, « quand
+jouer », horizons ; `familles_de_l_idee`), mesure les groupes sur toutes les versions (« calibrage », comparé au k réel
+du lot REFK) et le N réellement employé, et `--assembler-b2` rend le tableau à deux colonnes (Sharpe dégonflé des
+auteurs / calcul A) avec un VERDICT : le dégonflage a-t-il agi ? Le Sharpe dégonflé des auteurs et les groupes viennent
+désormais du calcul UNIQUE du lot SHARPE (`J.mesurer_le_sharpe_degonfle_par_groupes`,
+`CE.grouper_les_versions_semblables`), aux deux bancs.
 Le banc NE TRANCHE RIEN : Jean-Luc choisit au vu des résultats (A-1126, 28-11-2026 à 18h44 : « Non, je veux voir les
 résultats du banc avant de choisir »).
 
@@ -29,7 +37,9 @@ résultats du banc avant de choisir »).
   `BancT0` à `BancT3`, une tranche d'idées par place) : `python3 -B programmes/BANC_DES_STRATEGIES_SIMULEES.py <racine>
   --tranche <i> <n> --idees=<m>` (ou `--tranche=<i>/<n>`) ; puis
   à la main : `python3 -B programmes/BANC_DES_STRATEGIES_SIMULEES.py --assembler SORTIE1.txt SORTIE2.txt …`. Les épreuves
-  tests/EPREUVES_DU_BANC_DES_STRATEGIES_SIMULEES_Mer_02-12-2026.py l'importent.
+  tests/EPREUVES_DU_BANC_DES_STRATEGIES_SIMULEES_Mer_02-12-2026.py l'importent. Banc B2 : famille `Banc2` (tranches
+  `Banc2T0` à `Banc2T3`, arguments « --idees=240 --banc=B2 »), puis `--assembler-b2 SORTIE1.txt …` ; épreuves
+  tests/EPREUVES_DU_BANC_B2_A_PLUSIEURS_GROUPES_Mer_02-12-2026.py.
 ③ ENTRÉE — La racine d'un dépôt (pour les programmes, le barème des frais, les réglages des types de marché et les
   seuils) ; la tranche ; le nombre d'idées. Aucun fichier de cours n'est lu.
 ④ CONDITIONS D'ENTRÉE — Python 3.9 et plus ; numpy (PBO, compte des essais) ; la racine porte programmes/,
@@ -56,7 +66,10 @@ résultats du banc avant de choisir »).
   partage 70/30 des opérations est refait ici et CONFRONTÉ aux comptes de `MODULE_JUGEMENT.coupure_70_30` (écart =
   arrêt), parce que la coupure ne rend que des résumés. ⑦ Le regroupement des versions semblables pour V (A-1137) prend
   les composantes connexes du graphe « se ressemblent » (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.se_ressemblent`) :
-  CHOIX TECHNIQUE du banc, la loi ne dit pas comment former les groupes.
+  CHOIX TECHNIQUE du banc, la loi ne dit pas comment former les groupes. ⑧ Banc B2 : les familles, leurs réglages et
+  les talents (TALENTS_B2) sont des CHOIX TECHNIQUES ; le seuil p70 < 1/N y vaut 1/(16 × familles), plus sévère qu'au
+  B1 ; `grouper_les_semblables` n'est plus appelée (remplacée par le calcul unique) mais n'est pas retirée sans
+  accord (R-751 ⑩) ; le tableau de B1 (`assembler`) écrit encore 1/16 en dur (défaut B1-4).
 ⑩ EFFET — Lit les fichiers de la racine nommés au ④ ; écrit sur la sortie standard ; n'écrit aucun fichier.
 ⑪ TERMINAISON — Chaque idée est bornée (nombre de versions, de tirages et de séances fixés) ; aucun appel réseau.
 """
@@ -92,6 +105,22 @@ CALCULS_DU_CONTROLE_1 = ("dsr_groupes", "dsr_toutes", "dsr_auteurs", "gain_zero"
 # dsr_groupes : la loi (A-1095 N = k ; A-1137 V sur les groupes) · dsr_toutes : V sur toutes les versions envoyées ·
 # dsr_auteurs : N = nombre de groupes ET V sur les groupes (le découpage unique des auteurs, López de Prado 2018 ; la
 # grille le rendrait INCONNU quand N < k, MODULE_JUGEMENT l. 4588) · gain_zero : calcul A, « gain > 0 à 0,05 ÷ k »
+
+# LE BANC B2 (02-12-2026, Jean-Luc à 15h04 : « Pour choisir entre les deux, il faut que les deux étaient bien testés »).
+# Au banc B1, les 16 versions d'une idée forment TOUJOURS un seul groupe : N = 1, aucun dégonflage. Au banc B2, une idée
+# est faite de FAMILLES qui diffèrent vraiment — univers, « quand jouer », horizons — et chaque famille est déclinée en
+# 16 versions comme au B1. CHOIX TECHNIQUES du banc, calibrés pour que le rapport « groupes ÷ versions » ressemble au
+# rapport « k ÷ versions » mesuré sur IND-001 / C5E10 par le lot SERIESK (k plein 122,49 pour 2 450 versions, 0,050).
+GRAINE_B2 = 20261203              # autre graine que B1 : d'autres mondes
+N_VALEURS_B2 = 40                 # comme le CAC 40 : de quoi donner à chaque famille un univers propre
+FAMILLES_PAR_IDEE_B2 = (2, 3, 4, 5, 6)   # tirées au hasard, une par idée ; 1 retiré : une idée à une famille est le
+# cas du banc B1, déjà mesuré (N = 1 partout) : il ne dirait rien de neuf
+VALEURS_PAR_FAMILLE_B2 = 8        # univers d'une famille, tiré parmi les 40 (deux familles peuvent se recouper)
+SIGNAUX_PAR_VALEUR_B2 = 50        # la densité de B1 par valeur : environ 400 signaux par famille sur les 12 ans
+TALENTS_B2 = (0.0, 0.0, 0.20, 0.40, 0.60)   # θ = 0,1 retiré, θ = 0,6 ajouté : avec 30 par valeur, mesure locale du
+# 02-12-2026, θ = 0,1 et 0,2 n'envoyaient AUCUNE version au juge (p70 < 1/N, N = 16 × familles, plus sévère qu'au B1)
+QUAND_JOUER_B2 = ("toujours", "calme", "agite")   # régime du marché fictif où la famille a le droit d'acheter
+HORIZONS_B2 = ((3, 5), (10, 20), (30, 40))        # paires d'horizons (séances) : des familles courtes, moyennes, longues
 
 
 def _charger(racine):
@@ -242,14 +271,17 @@ def fabriquer_le_monde(graine, derive_annuelle, n_seances=None, n_valeurs=None):
     return {"dates": dates, "cours": cours, "clotures": clotures, "indice": indice, "regimes": regimes}
 
 
-def fabriquer_les_signaux(monde, graine, talent, signaux_par_valeur=None):
+def fabriquer_les_signaux(monde, graine, talent, signaux_par_valeur=None, valeurs=None, jours_permis=None):
     """Fabrique les signaux d'une idée (variantes A et B) au talent CONNU d'avance.
 
     ① RÔLE — Donner au banc des idées sans talent (θ = 0) et au talent connu (θ > 0).
     ② CONTEXTE D'APPEL — `jouer_une_idee`, les épreuves.
     ③ ENTRÉE — `monde` (de `fabriquer_le_monde`) · `graine` · `talent` θ : part des signaux INFORMÉS, entre 0 et 1 ·
-      `signaux_par_valeur` (None : SIGNAUX_PAR_VALEUR lu à l'appel).
-    ④ CONDITIONS D'ENTRÉE — 0 ≤ θ ≤ 1.
+      `signaux_par_valeur` (None : SIGNAUX_PAR_VALEUR lu à l'appel) · `valeurs` (None : toutes ; sinon l'ensemble des
+      valeurs où l'idée achète — banc B2) · `jours_permis` (None : tous ; sinon une fonction du rang d'achat j qui dit
+      si un signal est permis ce jour-là — banc B2, « quand jouer »). Avec les deux à None, le calcul et les tirages
+      sont ceux du banc B1, au bit près.
+    ④ CONDITIONS D'ENTRÉE — 0 ≤ θ ≤ 1 ; au moins un achat possible.
     ⑤ SORTIE — UNE valeur : {« A » : [(valeur, rang d'achat j)], « B » : idem, « avantage » : rendement moyen à
       HORIZON_DU_TALENT séances des achats de A moins celui de tous les achats possibles (fraction), « n_bons »}.
       [rend: 1]
@@ -271,14 +303,20 @@ def fabriquer_les_signaux(monde, graine, talent, signaux_par_valeur=None):
     rng = random.Random(graine)
     H = HORIZON_DU_TALENT
     tous, fut = [], {}
+    n_valeurs_jouees = 0
     for v, serie in monde["cours"].items():
+        if valeurs is not None and v not in valeurs:      # B2 : l'univers propre d'une famille
+            continue
+        n_valeurs_jouees += 1
         for j in range(1, len(serie) - H):
+            if jours_permis is not None and not jours_permis(j):   # B2 : « quand jouer » de la famille
+                continue
             f = serie[j - 1 + H]["close"] / serie[j]["open"] - 1.0
             tous.append((v, j))
             fut[(v, j)] = f
     med = sorted(fut.values())[len(fut) // 2]
     bons = [x for x in tous if fut[x] > med]
-    n = signaux_par_valeur * len(monde["cours"])
+    n = signaux_par_valeur * n_valeurs_jouees
     def tirer():
         """Tire un signal.
         ① un signal
@@ -323,6 +361,58 @@ def versions_de_l_idee():
       [sort: non]
     """
     return list(itertools.product(VARIANTES, OBJECTIFS, STOPS, HORIZONS))
+
+
+def familles_de_l_idee(monde, graine, talent):
+    """Fabrique les FAMILLES d'une idée du banc B2 et leurs versions (16 par famille).
+
+    ① RÔLE — Donner à une idée des versions qui diffèrent VRAIMENT (univers, « quand jouer », horizons), pour que ses
+      versions forment plusieurs groupes de versions semblables, comme dans la réalité (lot SERIESK : k plein 122,49
+      pour 2 450 versions d'IND-001 / C5E10).
+    ② CONTEXTE D'APPEL — `_jouer_une_idee` (banc B2), les épreuves.
+    ③ ENTRÉE — `monde` (de `fabriquer_le_monde`) · `graine` (entier) · `talent` θ (le même pour toutes les familles :
+      c'est l'idée qui a ou n'a pas de talent).
+    ④ CONDITIONS D'ENTRÉE — Le monde porte au moins VALEURS_PAR_FAMILLE_B2 valeurs ; 0 ≤ θ ≤ 1.
+    ⑤ SORTIE — UNE valeur : la liste des versions, chacune {« v » : (famille, variante, objectif, stop, horizon),
+      « signaux » : [(valeur, j)], « univers » : valeurs triées de la famille}, et, en tête de chaque famille, ses
+      réglages dans « famille » : {valeurs, quand, horizons, avantage, n_signaux}.
+      [rend: 1]
+    ⑥ TRAITEMENT — F tiré dans FAMILLES_PAR_IDEE_B2 ; pour chaque famille : VALEURS_PAR_FAMILLE_B2 valeurs tirées
+      parmi celles du monde, un « quand jouer » tiré dans QUAND_JOUER_B2 (calme : régime 0 le jour du signal ; agité :
+      régime 1), une paire d'horizons tirée dans HORIZONS_B2, des signaux par `fabriquer_les_signaux` (au talent θ,
+      SIGNAUX_PAR_VALEUR_B2 par valeur, sur l'univers et les jours permis) ; versions : variante × objectif × stop ×
+      horizon de la paire, comme `versions_de_l_idee`.
+    ⑦ UNITÉ — Fractions (objectif, stop) ; séances (horizons, rangs).
+    ⑧ POURQUOI — Banc B2 (02-12-2026) : au banc B1, N = 1 partout, le Sharpe dégonflé des auteurs n'y a jamais
+      dégonflé (preuve du lot SHARPE) ; « Pour choisir entre les deux, il faut que les deux étaient bien testés »
+      (Jean-Luc, 02-12-2026, 15h04).
+    ⑨ CE QUI CLOCHE — Les familles d'une même idée partagent le marché fictif : leurs versions peuvent encore se
+      ressembler (corrélation des gains quotidiens ≥ 0,5) et se réunir de proche en proche ; le nombre de groupes est
+      donc MESURÉ (`_jouer_une_idee`, « calibrage »), jamais supposé égal à F.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Bornée par F × (valeurs × séances).
+      [sort: non]
+    """
+    rng = random.Random(graine)
+    univ = sorted(monde["cours"])
+    reg = monde["regimes"]
+    n_fam = rng.choice(FAMILLES_PAR_IDEE_B2)
+    out = []
+    for f in range(n_fam):
+        vals = sorted(rng.sample(univ, VALEURS_PAR_FAMILLE_B2))
+        quand = rng.choice(QUAND_JOUER_B2)
+        hs = rng.choice(HORIZONS_B2)
+        if quand == "toujours":
+            permis = None
+        else:
+            r_voulu = 0 if quand == "calme" else 1
+            permis = (lambda j, r_voulu=r_voulu: reg[j - 1] == r_voulu)
+        sig = fabriquer_les_signaux(monde, rng.randrange(1 << 30), talent, SIGNAUX_PAR_VALEUR_B2, set(vals), permis)
+        fam = {"valeurs": vals, "quand": quand, "horizons": list(hs), "avantage": sig["avantage"],
+               "n_signaux": [len(sig["A"]), len(sig["B"])]}
+        for (var, tp, sl, h) in itertools.product(VARIANTES, OBJECTIFS, STOPS, hs):
+            out.append({"v": (f, var, tp, sl, h), "signaux": sig[var], "univers": vals, "famille": fam})
+    return out
 
 
 def _sharpe(xs):
@@ -450,7 +540,8 @@ def partager_70_30(J, ops, dates, rang, frontiere, horizon):
       [rend: 3]
     ⑥ TRAITEMENT — ① `J.coupure_70_30` donne la bande (le plus grand de 21 et de l'horizon) et les comptes · ② 70 % =
       signal de rang < rang de la frontière − bande ; 30 % = rang > rang de la frontière (la règle de la coupure,
-      MODULE_JUGEMENT l. 1387-1394, lue le 02-12-2026) · ③ comptes différents de ceux de la coupure → RuntimeError.
+      MODULE_JUGEMENT l. 1387-1394, lue le 02-12-2026) ; depuis la réunion 2 (lot COUPURE, A-1144), les 70 % excluent
+      aussi toute vente sur la frontière ou après (`J.deborde`, la purge de la coupure à horizon chiffré) · ③ comptes différents de ceux de la coupure → RuntimeError.
     ⑦ UNITÉ — Séances.
     ⑧ POURQUOI — Voir ⑨ ⑥ de l'en-tête : la règle est refaite, donc confrontée à chaque appel.
     ⑨ CE QUI CLOCHE — La confrontation porte sur les COMPTES, pas sur l'identité de chaque opération.
@@ -461,7 +552,7 @@ def partager_70_30(J, ops, dates, rang, frontiere, horizon):
     c = J.coupure_70_30(ops, dates, horizon=horizon, frontiere=frontiere)
     emb = c["embargo_seances"]
     i_f = rang[frontiere]
-    o70 = [o for o in ops if rang[o["date_signal"]] < i_f - emb]
+    o70 = [o for o in ops if rang[o["date_signal"]] < i_f - emb and not J.deborde(o, frontiere)]
     o30 = [o for o in ops if rang[o["date_signal"]] > i_f]
     if (c.get("n_70"), c.get("n_30")) != (len(o70), len(o30)):
         raise RuntimeError("partage 70/30 du banc ≠ coupure du juge : %r contre %r"
@@ -575,11 +666,11 @@ class EcartEnMemoire:
         return None
 
 
-def jouer_une_idee(racine, M, S, graine, talent, derive, memoire=True):
+def jouer_une_idee(racine, M, S, graine, talent, derive, memoire=True, banc="B1"):
     """Fait passer UNE idée (voir `_jouer_une_idee`), avec ou sans la mémoire des écarts (`EcartEnMemoire`).
     ① RÔLE — enveloppe
     ② `main`, épreuves
-    ③ `racine`, `M`, `S`, `graine`, `talent`, `derive` : ceux de `_jouer_une_idee` · `memoire` : vrai par défaut ; faux pour l'épreuve E4
+    ③ `racine`, `M`, `S`, `graine`, `talent`, `derive`, `banc` : ceux de `_jouer_une_idee` · `memoire` : vrai par défaut ; faux pour l'épreuve E4
     ④ —
     ⑤ le rendu de `_jouer_une_idee`
       [rend: 1]
@@ -592,24 +683,27 @@ def jouer_une_idee(racine, M, S, graine, talent, derive, memoire=True):
       [sort: non]
     """
     if not memoire:
-        return _jouer_une_idee(racine, M, S, graine, talent, derive)
+        return _jouer_une_idee(racine, M, S, graine, talent, derive, banc)
     with EcartEnMemoire(M):
-        return _jouer_une_idee(racine, M, S, graine, talent, derive)
+        return _jouer_une_idee(racine, M, S, graine, talent, derive, banc)
 
 
-def _jouer_une_idee(racine, M, S, graine, talent, derive):
+def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
     """Fait passer UNE idée fictive (16 versions) par toute la méthode ; rend ce que chaque filtre a dit.
 
     ① RÔLE — Le cœur du banc.
     ② CONTEXTE D'APPEL — `main` (une fois par idée), les épreuves.
     ③ ENTRÉE — `racine` · `M` (modules) · `S` (seuils, `lire_les_seuils_du_banc`) · `graine` · `talent` θ · `derive`
-      (fraction par an).
+      (fraction par an) · `banc` : « B1 » (16 versions qui partagent leurs signaux, 20 valeurs) ou « B2 » (des familles
+      qui diffèrent vraiment, `familles_de_l_idee`, 40 valeurs).
     ④ CONDITIONS D'ENTRÉE — Celles des modules appelés.
     ⑤ SORTIE — UNE valeur : un dictionnaire sérialisable : paramètres, avantage, PBO, et par largeur du filtre large :
       versions envoyées, k, groupes, et par version envoyée les états des contrôles du juge ; plus, par version, les
-      états de l'étape 4.
+      états de l'étape 4. Au banc B2 en plus : « familles » (réglages de chaque famille) et « calibrage » (versions,
+      versions actives, groupes et k plein mesurés sur TOUTES les versions actives, 70 %) ; et, par version jugée,
+      « n_auteurs » : le N réellement employé par le Sharpe dégonflé des auteurs.
       [rend: 1]
-    ⑥ TRAITEMENT — ① monde et signaux · ② découpage du jour même par `QJ.decoupage_du_jour_meme` sur l'indice fictif,
+    ⑥ TRAITEMENT — ① monde et signaux (B2 : familles) · ② découpage du jour même par `QJ.decoupage_du_jour_meme` sur l'indice fictif,
       avec les réglages lus (`D.lire_les_reglages`) · ③ chaque version jouée par `JS.jouer_une_entree` (frais du
       barème réel ; « net » = gain frais ET glissement payés, R-505 v2 étape 4 ①) · ④ coupure : frontière par
       `J.frontiere_de_la_fiche`, bande par `J.coupure_70_30`, partage confronté à ses comptes · ⑤ courbes du compte
@@ -632,8 +726,15 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
     JS, J, QJ, C2, CC, SD, SU, CE, D, JF, MP = (M[x] for x in ("JS", "J", "QJ", "C2", "CC", "SD", "SU", "CE", "D", "JF",
                                                                "MP"))
     import numpy as np
-    monde = fabriquer_le_monde(graine, derive)
-    sig = fabriquer_les_signaux(monde, graine + 1, talent)
+    if banc == "B2":
+        monde = fabriquer_le_monde(graine, derive, n_valeurs=N_VALEURS_B2)
+        descr = familles_de_l_idee(monde, graine + 1, talent)
+        sig = None
+    elif banc == "B1":
+        monde = fabriquer_le_monde(graine, derive)
+        sig = fabriquer_les_signaux(monde, graine + 1, talent)
+    else:
+        raise ValueError("banc inconnu : %r" % (banc,))
     dates, cours, clot = monde["dates"], monde["cours"], monde["clotures"]
     reg = D.lire_les_reglages(racine)
     dec = QJ.decoupage_du_jour_meme(monde["indice"], reg["fenetre_de_volatilite"], reg["centile_d_agitation"])
@@ -641,8 +742,9 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
     rang = {d: i for i, d in enumerate(dates)}
     fr = J.frontiere_de_la_fiche({}, dates, None)
     i_f = rang[fr]
-    vers = versions_de_l_idee()
-    N = len(vers)
+    if banc == "B1":
+        descr = [{"v": x, "signaux": sig[x[0]], "univers": univ} for x in versions_de_l_idee()]
+    N = len(descr)
     caches = {}
 
     def entree_de(tp, sl, h):
@@ -705,10 +807,11 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
     seances70, seances30 = dates[:i_f], dates[i_f + 1:]
     dates_par_valeur = {v: dates for v in univ}
     par_version = []
-    for iv, (var, tp, sl, h) in enumerate(vers):
+    for de in descr:
+        tp, sl, h = de["v"][-3:]
         e = entree_de(tp, sl, h)
         ops = []
-        for (v, j) in sig[var]:
+        for (v, j) in de["signaux"]:
             if admis(v, j):
                 o = e(v, j)
                 if o is not None:
@@ -716,7 +819,7 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
         o70, o30, emb = partager_70_30(J, ops, dates, rang, fr, h)
         k70 = CC.courbe_du_compte(o70, seances70, clot)
         k30 = CC.courbe_du_compte(o30, seances30, clot)
-        par_version.append({"v": (var, tp, sl, h), "e": e, "o70": o70, "o30": o30, "r70": k70["rendements"],
+        par_version.append({"v": de["v"], "univ": de["univers"], "e": e, "o70": o70, "o30": o30, "r70": k70["rendements"],
                             "g70": k70["gains_eur"], "r30": k30["rendements"], "emb": emb})
 
     # ⑥ LA PBO, sur les 70 %, TOUTES les versions (étape 5, contrôle 5)
@@ -739,7 +842,7 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
             e4["p70"] = J.probabilite_que_le_gain_soit_du_hasard(o70, s70)
         except ValueError as x:
             e4["p70"], e4["p70_raison"] = None, str(x)[:120]
-        rendu = C2.tirer_le_jour_au_hasard(o70, cours, univ, pv["e"], admis, periode70, dec, TIRAGES_DU_HASARD_70)
+        rendu = C2.tirer_le_jour_au_hasard(o70, cours, pv["univ"], pv["e"], admis, periode70, dec, TIRAGES_DU_HASARD_70)
         e4["hasard70"] = {}
         for L in LARGEURS_DU_FILTRE_LARGE:
             r2 = C2.controle_2(o70, rendu, "70", largeur=L)
@@ -768,7 +871,7 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
             e5["p_gain30"] = J.probabilite_que_le_gain_soit_du_hasard(o30, s_gain_strict)
         except ValueError as x:
             e5["p_gain30"], e5["p_gain30_raison"] = None, str(x)[:120]
-        pv["rendu30"] = C2.tirer_le_jour_au_hasard(o30, cours, univ, pv["e"], admis, periode30, dec, n30)
+        pv["rendu30"] = C2.tirer_le_jour_au_hasard(o30, cours, pv["univ"], pv["e"], admis, periode30, dec, n30)
         tp30 = _types_perdants(o30, dec.types, J, S["epoque_perdante"])
         e5["types30"] = "INCONNU" if tp30 is None else ("BLOQUE" if tp30 else "PASSE")
         kel, kr = JF._kelly(racine, None, o30)
@@ -792,7 +895,7 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
             else:
                 mk = CE.mesurer_le_nombre_effectif(np.array([gains70[i] for i in env]), 0.05)
                 k = max(1, min(len(env), int(math.ceil(mk["k_prudent"] - 1e-9))))
-            groupes = grouper_les_semblables(env, gains70, jours70, S["table_ressemblance"], CE)
+            groupes = CE.grouper_les_versions_semblables(env, gains70, jours70, S["table_ressemblance"])
             res["k"], res["groupes"] = k, groupes
             sh_toutes = [par_version[i]["e5"]["sharpe30"] for i in env]
             sh_groupes = []
@@ -811,14 +914,10 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
                     m, r = J.mesurer_le_sharpe_degonfle(pv["r30"], k, [x for x in sh if x is not None])
                     j[nom] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
                                                          else "BLOQUE")
-                ng = len(groupes)
-                shg = [x for x in sh_groupes if x is not None]
-                if ng == 1:
-                    m, r = J.mesurer_le_sharpe_degonfle(pv["r30"], 1, [])
-                elif len(shg) < 2:
-                    m, r = None, "moins de deux Sharpe de groupe"
-                else:
-                    m, r = J.mesurer_le_sharpe_degonfle(pv["r30"], ng, shg)
+                # LE calcul unique (lot SHARPE, A-1152) : N = nombre de groupes, V = variance des Sharpe de groupe
+                m, r = J.mesurer_le_sharpe_degonfle_par_groupes(pv["r30"], [[par_version[x]["r30"] for x in g]
+                                                                           for g in groupes])
+                j["n_auteurs"] = None if m is None else m["nombre_d_essais"]
                 j["dsr_auteurs"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
                                                                else "BLOQUE")
                 p = e5["p_gain30"]
@@ -832,10 +931,31 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive):
                 res["juge"][str(i)] = j
         par_largeur[str(L)] = res
 
-    return {"graine": graine, "talent": talent, "derive": derive, "avantage": sig["avantage"],
-            "n_signaux": [len(sig["A"]), len(sig["B"])], "pbo": pbo, "pbo_raison": pbo_raison,
-            "versions": [{"v": pv["v"], "e4": pv["e4"], "e5": pv.get("e5")} for pv in par_version],
-            "par_largeur": par_largeur}
+    sortie = {"graine": graine, "talent": talent, "derive": derive, "pbo": pbo, "pbo_raison": pbo_raison,
+              "versions": [{"v": pv["v"], "e4": pv["e4"], "e5": pv.get("e5")} for pv in par_version],
+              "par_largeur": par_largeur}
+    if banc == "B1":
+        sortie["avantage"], sortie["n_signaux"] = sig["avantage"], [len(sig["A"]), len(sig["B"])]
+        return sortie
+    # ⑨ B2 — LE CALIBRAGE : groupes et k plein sur TOUTES les versions actives (au moins une opération sur les 70 %),
+    # comme le lot SERIESK a mesuré k sur les 2 450 versions d'IND-001 qui ont des opérations (245 sans, exclues)
+    familles = []
+    for de in descr:
+        if de["famille"] not in familles:
+            familles.append(de["famille"])
+    sortie["banc"] = "B2"
+    sortie["familles"] = familles
+    sortie["avantage"] = sum(f["avantage"] for f in familles) / len(familles)
+    sortie["n_signaux"] = [sum(f["n_signaux"][0] for f in familles), sum(f["n_signaux"][1] for f in familles)]
+    actives = [i for i, pv in enumerate(par_version) if pv["o70"]]
+    gains_t = {i: list(par_version[i]["g70"]) for i in actives}
+    jours_t = {i: CE.jours_en_position(par_version[i]["o70"], dates_par_valeur) for i in actives}
+    gr_t = CE.grouper_les_versions_semblables(actives, gains_t, jours_t, S["table_ressemblance"])
+    k_plein = (CE.mesurer_le_nombre_effectif(np.array([gains_t[i] for i in actives]), 0.05)["k_plein"]
+               if len(actives) > 1 else float(len(actives)))
+    sortie["calibrage"] = {"versions": N, "actives": len(actives), "groupes": len(gr_t), "k_plein": k_plein,
+                           "familles": len(familles)}
+    return sortie
 
 
 def decider(idee, S, largeur, calcul_1, seuil_pbo):
@@ -1018,11 +1138,151 @@ def assembler(idees, S=None):
     return "\n".join(lignes)
 
 
-def tranche_des_idees(n_idees, i, n):
+REFERENCE_DU_CALIBRAGE = "etudes/R505_V2/preuves/REFK/REFERENCES_DU_CALIBRAGE_REFK.json"   # k plein réel (lot REFK)
+LARGEUR_DU_TABLEAU_B2 = "0.1"     # la largeur du filtre large du tableau B2 : celle des tableaux de B1 (sans effet mesuré)
+
+
+def _wilson(x, n, z=1.96):
+    """Texte « x/n (p %) [bas ; haut] » avec la fourchette de Wilson à 95 %.
+
+    ① RÔLE — Donner la fourchette d'une proportion.
+    ② CONTEXTE D'APPEL — `assembler_b2`, les épreuves.
+    ③ ENTRÉE — `x` succès · `n` essais · `z` (1,96 : 95 %).
+    ④ CONDITIONS D'ENTRÉE — 0 ≤ x ≤ n.
+    ⑤ SORTIE — UNE valeur : un texte (« — » si n = 0).
+      [rend: 1]
+    ⑥ TRAITEMENT — Fourchette de Wilson (1927).
+    ⑦ UNITÉ — Pour cent.
+    ⑧ POURQUOI — Dire l'incertitude d'un petit compte (0 sur 96 ne veut pas dire 0 %).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if n == 0:
+        return "—"
+    p = x / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    m = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return "%d/%d (%.0f %%) [%.1f ; %.1f]" % (x, n, 100 * p, 100 * max(0, c - m), 100 * min(1, c + m))
+
+
+def assembler_b2(idees, racine=None):
+    """Rend le TABLEAU DU BANC B2 (texte) et dit si le dégonflage a AGI ; deux valeurs.
+
+    ① RÔLE — Comparer, sur LES MÊMES idées à plusieurs groupes, le contrôle 1 par le Sharpe dégonflé des auteurs
+      (« dsr_auteurs » : N = nombre de groupes, V = variance des Sharpe de groupe, calcul unique du lot SHARPE) et par
+      le calcul A (« gain_zero » : gain > 0 à 0,05 ÷ k), aux deux seuils de PBO ; montrer le calibrage (groupes par idée)
+      et vérifier que le dégonflage AGIT (N > 1 dans la majorité des idées où une version est jugée).
+    ② CONTEXTE D'APPEL — `main` (« --assembler-b2 »), les épreuves.
+    ③ ENTRÉE — `idees` : les rendus de `jouer_une_idee(..., banc="B2")` relus du JSON · `racine` : la racine où lire la
+      référence du calibrage (None : la racine du dépôt de ce programme).
+    ④ CONDITIONS D'ENTRÉE — Chaque idée porte « calibrage », « pbo_seuils » et, par version jugée, « n_auteurs ».
+    ⑤ SORTIE — DEUX valeurs : le texte ; « agit » (booléen : plus de la moitié des idées jugées ont N > 1).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① calibrage : distribution des groupes (toutes versions actives), moyennes des rapports groupes ÷
+      versions et k plein ÷ versions, confrontées au rapport réel lu dans REFERENCE_DU_CALIBRAGE (k plein ÷ versions
+      avec opérations) · ② N employé : pour chaque idée où au moins une version est jugée à la largeur du tableau, le
+      plus grand « n_auteurs » ; distribution ; part des N > 1 · ③ le tableau à deux colonnes : part des idées dont au
+      moins une version est validée (`decider`), par talent (θ = 0 : FAUSSES validées ; θ > 0 : VRAIES reconnues), les
+      deux marchés réunis, avec la fourchette de Wilson ; puis le même tableau par marché · ④ désaccords version par
+      version entre les deux calculs.
+    ⑦ UNITÉ — Comptes d'idées ; pour cent.
+    ⑧ POURQUOI — Banc B2 (Jean-Luc, 02-12-2026, 15h04 : « Pour choisir entre les deux, il faut que les deux étaient
+      bien testés ») : un tableau où le Sharpe dégonflé n'a jamais dégonflé (N = 1, banc B1) ne le teste pas ; le
+      verdict le dit au lieu de le laisser deviner.
+    ⑨ CE QUI CLOCHE — La « majorité » se compte sur les idées où au moins une version est JUGÉE : les idées sans talent
+      n'envoient presque rien au juge, elles n'y pèsent donc presque pas. Le seuil « plus de la moitié » est celui de
+      la consigne du lot, pas de la loi.
+    ⑩ EFFET — Lit la référence du calibrage.
+    ⑪ TERMINAISON — Rend la main ; lève OSError / KeyError si la référence manque.
+      [sort: non]
+    """
+    racine = racine or os.path.dirname(ICI)
+    with open(os.path.join(racine, REFERENCE_DU_CALIBRAGE), encoding="utf-8") as f:
+        ref = json.load(f)["references"]
+    k_reel, v_reel = ref["k_plein"][0], ref["versions_avec_operations"]
+    L = LARGEUR_DU_TABLEAU_B2
+    seuils_pbo = idees[0]["pbo_seuils"]
+    lignes = ["TABLEAU DU BANC B2 — %d idées fictives à plusieurs familles (simulation uniquement)" % len(idees), ""]
+    cal = [d["calibrage"] for d in idees]
+    dist = {}
+    for c in cal:
+        dist[c["groupes"]] = dist.get(c["groupes"], 0) + 1
+    r_g = sum(c["groupes"] / c["actives"] for c in cal if c["actives"]) / max(1, sum(1 for c in cal if c["actives"]))
+    r_k = sum(c["k_plein"] / c["actives"] for c in cal if c["actives"]) / max(1, sum(1 for c in cal if c["actives"]))
+    lignes.append("1. CALIBRAGE — groupes de versions semblables sur TOUTES les versions actives de chaque idée (70 %)")
+    lignes.append("   versions par idée : de %d à %d ; familles par idée : %s" % (
+        min(c["versions"] for c in cal), max(c["versions"] for c in cal),
+        ", ".join("%d : %d" % (f, sum(1 for c in cal if c["familles"] == f)) for f in sorted({c["familles"] for c in cal}))))
+    lignes.append("   groupes par idée (nombre de groupes : nombre d'idées) : " + ", ".join(
+        "%d : %d" % (g, dist[g]) for g in sorted(dist)))
+    lignes.append("   groupes ÷ versions actives, moyenne : %.3f · k plein ÷ versions actives, moyenne : %.3f" % (r_g, r_k))
+    lignes.append("   réalité (lot REFK, IND-001 / C5E10) : k plein %.2f ÷ %d versions avec opérations = %.3f"
+                  % (k_reel, v_reel, k_reel / v_reel))
+    lignes.append("")
+    jugees = [d for d in idees if d["par_largeur"][L]["juge"]]
+    n_emp = [max((j.get("n_auteurs") or 0) for j in d["par_largeur"][L]["juge"].values()) for d in jugees]
+    dn = {}
+    for x in n_emp:
+        dn[x] = dn.get(x, 0) + 1
+    plus = sum(1 for x in n_emp if x > 1)
+    agit = bool(jugees) and plus * 2 > len(jugees)
+    lignes.append("2. LE DÉGONFLAGE AGIT-IL ? N employé par le Sharpe dégonflé des auteurs (le plus grand de l'idée), sur "
+                  "les %d idées où au moins une version est jugée (largeur %s)" % (len(jugees), L))
+    lignes.append("   N : nombre d'idées — " + ", ".join("%s : %d" % (n, dn[n]) for n in sorted(dn)))
+    lignes.append("   N > 1 : %s" % _wilson(plus, len(jugees)))
+    lignes.append("   VERDICT : " + ("LE DÉGONFLAGE AGIT (N > 1 dans la majorité des idées jugées)" if agit else
+                                     "LE DÉGONFLAGE N'AGIT PAS — le banc ne prouve rien sur le Sharpe dégonflé"))
+    lignes.append("")
+    talents = sorted({d["talent"] for d in idees})
+    def tableau(sel, titre):
+        """Le tableau à deux colonnes d'un ensemble d'idées.
+
+        ① RÔLE — Écrire le tableau Sharpe dégonflé des auteurs / calcul A.
+        ② CONTEXTE D'APPEL — `assembler_b2`.
+        ③ ENTRÉE — `sel` : les idées · `titre` : la ligne de titre.
+        ④ CONDITIONS D'ENTRÉE — Celles de `assembler_b2`.
+        ⑤ SORTIE — UNE valeur : une liste de lignes.
+          [rend: 1]
+        ⑥ TRAITEMENT — `decider` pour chaque calcul, chaque seuil de PBO et chaque talent.
+        ⑦ UNITÉ — Comptes d'idées, pour cent.
+        ⑧ POURQUOI — Une lecture simple pour Jean-Luc.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        out = [titre, "| PBO | talent | Sharpe dégonflé (auteurs) | calcul A (gain > 0 à 0,05 ÷ k) |", "|---|---|---|---|"]
+        for nom_pbo, s_pbo in sorted(seuils_pbo.items(), key=lambda x: -x[1]):
+            for t in talents:
+                st = [d for d in sel if d["talent"] == t]
+                quoi = "FAUSSES validées" if t == 0 else "vraies reconnues"
+                a = sum(1 for d in st if decider(d, None, L, "dsr_auteurs", s_pbo))
+                b = sum(1 for d in st if decider(d, None, L, "gain_zero", s_pbo))
+                out.append("| %g | θ = %g (%s) | %s | %s |" % (s_pbo, t, quoi, _wilson(a, len(st)), _wilson(b, len(st))))
+        return out
+    lignes += tableau(idees, "3. LE TABLEAU — part des idées dont au moins une version est validée, deux marchés réunis")
+    for dr in sorted({d["derive"] for d in idees}):
+        lignes.append("")
+        lignes += tableau([d for d in idees if d["derive"] == dr], "   marché à dérive %g par an" % dr)
+    js = [j for d in idees for j in d["par_largeur"][L]["juge"].values()]
+    lignes.append("")
+    lignes.append("4. VERSIONS JUGÉES : %d · Sharpe dégonflé passe %s · calcul A passe %s · A sans DSR %d · DSR sans A %d"
+                  % (len(js), _wilson(sum(1 for j in js if j["dsr_auteurs"] == "PASSE"), len(js)),
+                     _wilson(sum(1 for j in js if j["gain_zero"] == "PASSE"), len(js)),
+                     sum(1 for j in js if j["gain_zero"] == "PASSE" and j["dsr_auteurs"] != "PASSE"),
+                     sum(1 for j in js if j["dsr_auteurs"] == "PASSE" and j["gain_zero"] != "PASSE")))
+    return "\n".join(lignes), agit
+
+
+def tranche_des_idees(n_idees, i, n, graine0=None):
     """Rend la liste (graine, talent, dérive) des idées de la tranche i sur n.
     ① RÔLE — Répartir les idées entre les places GitHub sans doublon
     ② `main`, les épreuves
-    ③ `n_idees` : nombre total · `i` : rang de la tranche · `n` : nombre de tranches
+    ③ `n_idees` : nombre total · `i` : rang de la tranche · `n` : nombre de tranches · `graine0` : None (GRAINE, banc
+      B1) ou GRAINE_B2
     ④ 0 ≤ i < n
     ⑤ une liste
       [rend: 1]
@@ -1039,9 +1299,10 @@ def tranche_des_idees(n_idees, i, n):
     out = []
     for m in range(n_idees):
         if m % n == i:
-            t = TALENTS[m % len(TALENTS)]
+            tal = TALENTS if graine0 is None else TALENTS_B2
+            t = tal[m % len(tal)]
             dr = DERIVES_ANNUELLES[(m // len(TALENTS)) % len(DERIVES_ANNUELLES)]
-            out.append((GRAINE + 1000 * m, t, dr))
+            out.append(((GRAINE if graine0 is None else graine0) + 1000 * m, t, dr))
     return out
 
 
@@ -1050,9 +1311,10 @@ def main(argv):
 
     ① RÔLE — Point d'entrée.
     ② CONTEXTE D'APPEL — Voir ② de l'en-tête.
-    ③ ENTRÉE — `argv` : « <racine> --tranche=i/n [--idees=m] », ou « <racine> --tranche i n [--idees=m] » (mots
-      séparés : la forme qu'impose une famille de tranches de la table des épreuves longues, dont les arguments
-      « {k} » et « {n} » sont des mots entiers), ou « --assembler f1 f2 … ».
+    ③ ENTRÉE — `argv` : « <racine> --tranche=i/n [--idees=m] [--banc=B1|B2] », ou « <racine> --tranche i n
+      [--idees=m] [--banc=B1|B2] » (mots séparés : la forme qu'impose une famille de tranches de la table des épreuves
+      longues, dont les arguments « {k} » et « {n} » sont des mots entiers), ou « --assembler f1 f2 … » (banc B1), ou
+      « --assembler-b2 f1 f2 … » (banc B2 : code 1 aussi si le dégonflage n'a PAS agi).
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête.
     ⑤ SORTIE — UNE valeur : le code de sortie (0, 1 ou 2, voir ⑤ de l'en-tête).
       [rend: 1]
@@ -1065,6 +1327,18 @@ def main(argv):
     ⑪ TERMINAISON — Rend le code.
       [sort: non]
     """
+    if argv[:1] == ["--assembler-b2"]:
+        if len(argv) < 2:
+            print("usage : --assembler-b2 SORTIE1.txt …")
+            return 2
+        idees, echecs = lire_les_idees(argv[1:])
+        if not idees or any(d.get("banc") != "B2" for d in idees):
+            print("aucune idée lue, ou une idée qui n'est pas du banc B2")
+            return 1
+        texte, agit = assembler_b2(idees)
+        print(texte)
+        print("\nÉchecs relevés dans les sorties : %d" % echecs)
+        return 1 if (echecs or not agit) else 0
     if argv[:1] == ["--assembler"]:
         if len(argv) < 2:
             print("usage : --assembler SORTIE1.txt …")
@@ -1086,7 +1360,7 @@ def main(argv):
     pos = [a for a in argv if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
     mal = [a for a in argv if a.startswith("--") and ("=" not in a or a[2:].split("=", 1)[0] not in ("tranche",
-                                                                                                   "idees"))]
+                                                                                                   "idees", "banc"))]
     if len(pos) != 1 or mal or "tranche" not in opts:
         print("usage : BANC_DES_STRATEGIES_SIMULEES.py <racine> --tranche=i/n (ou --tranche i n) [--idees=m]")
         return 2
@@ -1097,15 +1371,19 @@ def main(argv):
         print("tranche illisible : %r" % opts["tranche"])
         return 2
     n_idees = int(opts.get("idees", "80"))
+    banc = opts.get("banc", "B1")
+    if banc not in ("B1", "B2"):
+        print("banc inconnu : %r (B1 ou B2)" % banc)
+        return 2
     M = _charger(racine)
     S = lire_les_seuils_du_banc(racine, M)
-    print("BANC B1 — tranche %d/%d, %d idées au total ; seuils lus : PBO %r, risque DSR %r, Kelly %r, époque %r"
-          % (i, n, n_idees, S["pbo"], S["dsr_risque"], S["kelly_min"], S["epoque_perdante"]), flush=True)
+    print("BANC %s — tranche %d/%d, %d idées au total ; seuils lus : PBO %r, risque DSR %r, Kelly %r, époque %r"
+          % (banc, i, n, n_idees, S["pbo"], S["dsr_risque"], S["kelly_min"], S["epoque_perdante"]), flush=True)
     code, faites = 0, 0
-    for (g, t, dr) in tranche_des_idees(n_idees, i, n):
+    for (g, t, dr) in tranche_des_idees(n_idees, i, n, GRAINE_B2 if banc == "B2" else None):
         t0 = time.time()
         try:
-            r = jouer_une_idee(racine, M, S, g, t, dr)
+            r = jouer_une_idee(racine, M, S, g, t, dr, banc=banc)
         except Exception as x:   # une idée qui tombe est dite, et le code devient 1 (R-734)
             print("ÉCHEC graine %d talent %g dérive %g : %s: %s" % (g, t, dr, type(x).__name__, str(x)[:300]),
                   flush=True)
