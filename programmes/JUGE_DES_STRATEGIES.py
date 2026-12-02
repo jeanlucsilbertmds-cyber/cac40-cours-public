@@ -4475,10 +4475,10 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
       statistiques peut manquer, ses deux mesures étant alors perdues.
     ⑤ SORTIE — Ne rend rien. Tout passe par l'affichage.
       [rend: rien]
-    ⑥ TRAITEMENT — ⓪ (02-12-2026, lot A645) mettre à part les positions NON TERMINÉES
-      (`MODULE_JUGEMENT.mettre_a_part_les_non_terminees`, A-1108) : toutes les mesures qui
-      suivent portent sur les seules terminées, les autres sont affichées (nombre, résultat
-      latent) · ① s'arrêter avec un message si moins de cinq opérations ont été
+    ⑥ TRAITEMENT — ⓪ (02-12-2026, lot A645) relever les positions NON TERMINÉES
+      (`MODULE_JUGEMENT.mettre_a_part_les_non_terminees`) : depuis A-1154 elles sont COMPTÉES
+      au dernier cours dans toutes les mesures qui suivent, et affichées à part (nombre,
+      résultat) · ① s'arrêter avec un message si moins de cinq opérations ont été
       produites · ② calculer le taux de réussite et le point mort (SAUF « sans stop » :
       point mort NON DÉFINI, calcul non appelé, aucun verdict face à lui, A-541 ④) — la moyenne des
       points morts des opérations jugées, chacune à sa valeur et à sa date d'achat
@@ -4584,8 +4584,8 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
       « horizon aucune » sont des réglages voulus, le circuit les traite) elle NE LÈVE PLUS pour une fiche
       « sans stop » (MOTIF_SANS_STOP_NON_JUGEABLE, 11-11-2026) ni « aucune » (MOTIF_AUCUNE_NON_TRANCHEE, retiré) :
       sans stop, le point mort s'affiche NON DÉFINI et aucun verdict face à lui n'est rendu (A-541 ④) ; sans
-      délai, la coupure et les fenêtres purgent (A-1106) ; les positions NON TERMINÉES sont mises à part de toutes
-      les mesures et affichées (A-1108). Elle LÈVE RuntimeError À LA FIN DU RAPPORT quand le voisinage n'a
+      délai, la coupure et les fenêtres purgent (A-1106) ; les positions NON TERMINÉES sont comptées au dernier cours
+      dans toutes les mesures et affichées (A-1154, qui remplace A-1108). Elle LÈVE RuntimeError À LA FIN DU RAPPORT quand le voisinage n'a
       pas pu tourner (depuis le 11-11-2026, R-734 : `main` met alors la fiche EN ÉCHEC et sort en 1). Hors de ces
       refus, ses calculs sont enveloppés d'une enveloppe de secours, sauf le point mort, dont l'échec arrêterait
       la fonction. Et un de ses appels peut ne pas revenir :
@@ -4658,9 +4658,10 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
     if h is None:
         raise ValueError("fiche %s non jugeable : horizon illisible %r" % (fiche.get("id") or "(sans identifiant)",
                                                                          fiche.get("horizon")))
-    # LES POSITIONS NON TERMINÉES (A-1108, décision de Jean-Luc du 27-11-2026 à 22h29, « 2 ») : exclues de toutes les
-    # mesures, affichées à part, par la seule règle (`MODULE_JUGEMENT.mettre_a_part_les_non_terminees`, R-708). Une
-    # version à durée chiffrée n'en a pas (sa fin des données porte HORIZON) : rien ne change pour elle.
+    # LES POSITIONS NON TERMINÉES (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04, qui remplace A-1108) : COMPTÉES
+    # au dernier cours dans toutes les mesures, affichées à part, par la seule règle
+    # (`MODULE_JUGEMENT.mettre_a_part_les_non_terminees`, R-708). Une version à durée chiffrée n'en a pas (sa fin des
+    # données porte HORIZON) : rien ne change pour elle.
     ops, _non_terminees = J.mettre_a_part_les_non_terminees(ops)
     n = len(ops)
     if n < 5:
@@ -4693,8 +4694,8 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
         print("    (point mort moyen des {} operations jouees, bareme {} : chacune a sa valeur et a sa date d'achat)"
               .format(n, bareme))
     if _non_terminees["n"]:
-        print("    NON TERMINEES        {} position(s) encore ouverte(s) a la fin des donnees . hors de toutes les "
-              "mesures (A-1108) . resultat latent {:+,.2f} EUR".format(_non_terminees["n"],
+        print("    NON TERMINEES        {} position(s) encore ouverte(s) a la fin des donnees . comptee(s) au dernier "
+              "cours dans toutes les mesures (A-1154) . resultat {:+,.2f} EUR".format(_non_terminees["n"],
                                                                      _non_terminees["resultat_latent_eur"])
               .replace(",", " "))
 
@@ -5111,20 +5112,20 @@ def resumer(ops):
       CINQ cases : le compte, le taux de réussite arrondi à une décimale, le taux
       exact non arrondi, le gain total arrondi au centime, et le compte des motifs
       de sortie. LES POSITIONS ENCORE OUVERTES À LA FIN DES DONNÉES (motif
-      `FIN_DES_DONNEES`, versions sans durée maximale) n'entrent dans AUCUNE de ces
-      cases : quand il y en a, une case de plus, `fin_des_donnees`, porte leur
-      nombre (`n`) et leur gain ou perte du moment en euros (`net`, arrondi au
-      centime) ; sans elles, la sortie est exactement celle d'avant le 13-11-2026.
-      Une liste faite seulement de telles positions rend le compte à zéro et cette
-      case. Exemple réel, mesuré le 20-09-2026 sur la fiche `C5E10-QA-V1` :
+      `FIN_DES_DONNEES`, versions sans durée maximale) ENTRENT dans ces cinq cases,
+      vendues au dernier cours (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04,
+      qui remplace A-1108 ; du 13-11 au 02-12-2026 elles en étaient exclues) : quand
+      il y en a, une case de plus, `fin_des_donnees`, redit leur nombre (`n`) et
+      leur résultat au dernier cours en euros (`net`, arrondi au centime) ; sans
+      elles, la sortie est exactement celle d'avant le 13-11-2026. Exemple réel, mesuré le 20-09-2026 sur la fiche `C5E10-QA-V1` :
       62 opérations, 71,0 % de réussite, +120 046,63 €, et les motifs
       `{'HORIZON': 2, 'SL': 15, 'SL_GAP': 3, 'TP': 33, 'TP_GAP': 9}` — avant le
       28-09-2026 ; depuis que la séance d'achat compte (R-608), 62 opérations,
       66,1 % de réussite, +98 930,83 €.
       [rend: 1]
-    ⑥ TRAITEMENT — ⓪ mettre à part les opérations NON TERMINÉES (`MODULE_JUGEMENT.est_non_terminee`, la règle
-      unique depuis la réunion I1 du 28-11-2026 : `FIN_DES_DONNEES` ou sortie absente) (décision de
-      Jean-Luc du 12-11-2026 à 09h18) · ① rendre le compte à zéro si la liste
+    ⑥ TRAITEMENT — ⓪ relever les opérations NON TERMINÉES (`MODULE_JUGEMENT.est_non_terminee`, la règle
+      unique depuis la réunion I1 du 28-11-2026 : `FIN_DES_DONNEES` ou sortie absente) pour la case à
+      part, en les gardant dans les comptes (A-1154) · ① rendre le compte à zéro si la liste
       restante est vide · ② compter les
       opérations dont le gain net est strictement positif · ③ compter les motifs de
       sortie · ④ composer le dictionnaire, avec le taux arrondi ET le taux exact
@@ -5186,10 +5187,9 @@ def resumer(ops):
       une valeur : une entreprise cotée du CAC 40, telle qu'elle est nommée
         dans les fichiers du projet
     """
-    # LES POSITIONS ENCORE OUVERTES À LA FIN DES DONNÉES SONT MISES À PART (décision de Jean-Luc du jeu 12-11-2026 à
-    # 09h18, « 1 » : « On les met à part : exclues du total, affichées séparément avec leur nombre et leur gain ou perte
-    # du moment ») : hors du compte, de la réussite et du total ; rendues dans une case à elles. Sans elles, la sortie
-    # est identique à celle d'avant (le golden, à durée chiffrée, n'en a aucune).
+    # LES POSITIONS ENCORE OUVERTES À LA FIN DES DONNÉES : du 13-11 au 02-12-2026 mises à part (décision de Jean-Luc du
+    # 12-11-2026 à 09h18, puis A-1108) ; DEPUIS A-1154 (02-12-2026, 16h04) COMPTÉES au dernier cours et redites dans une
+    # case à elles. Sans elles, la sortie est identique à celle d'avant (le golden, à durée chiffrée, n'en a aucune).
     # LA RÈGLE « NON TERMINÉE » EST UNIQUE (réunion I1 du 28-11-2026, contradiction C1 de la relecture V2, R-708) :
     # `MODULE_JUGEMENT.est_non_terminee` (motif FIN_DES_DONNEES ou sortie absente), chargé voisin de ce fichier.
     import importlib
@@ -5197,8 +5197,10 @@ def resumer(ops):
     if _ici not in sys.path:
         sys.path.insert(0, _ici)
     _non_terminee = importlib.import_module("MODULE_JUGEMENT").est_non_terminee
+    # A-1154 (02-12-2026, 16h04, remplace A-1108) : les positions NON TERMINÉES sont COMPTÉES au dernier cours dans
+    # le compte, la réussite, le total et les motifs ; la case à part dit seulement leur nombre et leur résultat.
+    ops, _a_part = importlib.import_module("MODULE_JUGEMENT").mettre_a_part_les_non_terminees(ops)
     ouvertes = [o for o in ops if _non_terminee(o)]
-    ops = [o for o in ops if not _non_terminee(o)]
     a_part = ({"fin_des_donnees": {"n": len(ouvertes), "net": round(sum(o["net"] for o in ouvertes), 2)}}
               if ouvertes else {})
     if not ops:

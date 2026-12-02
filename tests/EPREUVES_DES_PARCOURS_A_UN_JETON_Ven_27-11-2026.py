@@ -72,8 +72,10 @@ SABOTAGES = {
                                       "part = sum(1 for m in tires if m >= m_h) / len(tires)")],
     "S08_grappe_sans_le_meme_jour": [(MP, 'if p["date_signal"] <= o["date_signal"] < p["date_sortie"] and o is not p]',
                                       'if p["date_signal"] < o["date_signal"] < p["date_sortie"] and o is not p]')],
-    "S09_non_terminee_comptee": [(MP, 'return o.get("motif") == COMMUN.MOTIF_FIN_DES_DONNEES or not o.get("date_sortie")',
-                                  'return not o.get("date_sortie")')],
+    # S09 RETIRÉ le 02-12-2026 (lot A645) : sa cible n'existait plus depuis la réunion I1, et sous A-1154 la marque
+    # locale ne change plus aucun résultat du parcours (une position non terminée est vendue à la dernière séance : elle
+    # tient le jeton jusqu'au bout par sa date ; gain et relevé passent par la règle unique de MODULE_JUGEMENT, sabotée
+    # dans EPREUVES_DE_LA_REUNION_I1, S1 et S2). Recalé, il restait MUET (mesuré).
     "S10_facon_de_tirer_non_controlee": [(MP, "    if tirage not in TIRAGES:\n        raise",
                                           "    if False:\n        raise")],
     "S11_r207bis_recopie": [(MP, "enveloppes = TP.departager_r207bis(enveloppes)",
@@ -357,15 +359,16 @@ def cas(prog, racine):
                and pi["grappes"]["premiers"]["taux_reussite_pct"] == (0.0 if perd < 0 else 100.0), pi["grappes"])
     essai("E6", e6)
 
-    # E7 — LES NON TERMINÉES (A-1100) : une opération restée ouverte à la fin garde le jeton jusqu'au bout et n'entre
-    # dans aucun gain ; elle est comptée à part.
+    # E7 — LES NON TERMINÉES (A-1100 ; A-1154, Jean-Luc 02-12-2026 à 16h04, qui remplace A-1108) : une opération restée
+    # ouverte à la fin garde le jeton jusqu'au bout, ENTRE dans le gain au dernier cours, et est comptée à part.
     def e7():
         cal = jours(30)
         ops = [op("A", cal[0], cal[2], 500.0, -100), op("Z", cal[5], cal[29], 9999.0, -100, motif="FIN_DES_DONNEES"),
                op("B", cal[10], cal[12], 700.0, -100)]
         m = P.mesurer_les_parcours(ops, (cal[0], cal[-1]), cal, P.CHOIX_AU_HASARD, 20, racine, GRAINE,
                                    tirages_du_seuil=200)
-        ok("E7a la NON TERMINÉE n'entre pas dans le gain, et bloque B", m["historique"]["gain_net_eur"] == 500.0
+        ok("E7a la NON TERMINÉE entre dans le gain (500 + 9 999 €, A-1154), et bloque B",
+           m["historique"]["gain_net_eur"] == 10499.0 and m["historique"]["operations"] == 2
            and m["historique"]["non_terminees"] == 1, m["historique"])
         ok("E7b elle est comptée à part dans les parcours", m["parcours_avec_non_terminee"] == 20)
     essai("E7", e7)

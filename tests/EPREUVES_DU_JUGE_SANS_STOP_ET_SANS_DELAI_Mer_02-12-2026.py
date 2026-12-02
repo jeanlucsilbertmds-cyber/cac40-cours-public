@@ -12,7 +12,8 @@ que le juge JUGE désormais ces deux versions, selon des règles déjà décidé
   · SANS DÉLAI — A-1106 (27-11-2026, application d'A-305 ②) : la coupure PURGE ; ce lot applique la même règle à
     chaque fenêtre glissante, par la fonction unique `MODULE_JUGEMENT.purgee_sans_delai` (R-708) : aucune opération
     comptée dans une partie n'est vendue à la première séance de sa bande ou après.
-  · LES POSITIONS NON TERMINÉES — A-1108 (27-11-2026, « 2 ») : mises à part de toutes les mesures du juge, affichées.
+  · LES POSITIONS NON TERMINÉES — A-1154 (Jean-Luc, 02-12-2026 à 16h04, « 1 », qui remplace A-1108) : COMPTÉES au
+    dernier cours dans toutes les mesures, avec la marque « non terminée », affichées à part.
   · RIEN NE CHANGE POUR UNE VERSION À DURÉE ET STOP CHIFFRÉS : la sortie de `juger` est identique, au caractère près,
     à celle du juge d'avant ce lot (copie gardée dans l'épreuve même, sous `--avant`).
 
@@ -21,8 +22,9 @@ CE QUI EST ÉPROUVÉ (stratégies FICTIVES — un achat toutes les 40 séances �
   J1 sans stop, durée 20 : `juger` rend la main ; « POINT MORT NON DEFINI » ; `point_mort_des_operations` jamais
      appelé ; coupure et fenêtres « verdict NON RENDU » ; voisinage « ne bouge pas sl ».
   J2 durée « aucune », stop −3 % : `juger` rend la main ; un point mort chiffré ; la coupure dit ses purgées.
-  J3 sans stop ET « aucune », objectif +60 % : des positions restent ouvertes ; « NON TERMINEES » affiché ; le nombre
-     d'opérations jugées (ligne « OBSERVATIONS ») est celui des seules terminées.
+  J3 LE CAS A645-1 de la relecture de Cowork (02-12-2026) : +4 % / sans stop / « aucune ». Des positions restent
+     ouvertes en perte ; elles sont COMPTÉES (A-1154) : « NON TERMINEES » affiché, la ligne « OBSERVATIONS » compte
+     TOUTES les opérations, la réussite est sous 100 % et le pire creux est négatif (avant A-1154 : 100 % et 0 €).
   J4 fenêtres « aucune », cas écrit à la main (30 séances, 1 fenêtre, bande de 5) : l'opération vendue AVANT la bande
      compte, celle vendue LE JOUR où la bande commence est purgée, celle vendue après aussi, la non terminée aussi :
      n = 1, n_purgees = 3.
@@ -33,7 +35,8 @@ CE QUI EST ÉPROUVÉ (stratégies FICTIVES — un achat toutes les 40 séances �
 SABOTAGES (chacun doit faire rougir au moins une épreuve) : R1 le refus « sans stop » remis · R2 le point mort appelé
 sans stop · R3 le refus « aucune » remis · R4 la purge des fenêtres retirée · R5 la purge laisse passer la vente du
 jour de la bande · R6 les non terminées gardées dans les mesures · R7 le verdict face au point mort rendu sans stop
-(fenêtres) · R8 le stop bouge au voisinage.
+(fenêtres) · R8 le stop bouge au voisinage · R6 (refait le 02-12-2026) l'exclusion d'A-1108 remise dans la
+règle unique `mettre_a_part_les_non_terminees`.
 
 ① RÔLE — Prouver que le juge traite « sans stop » et « aucune ». ② CONTEXTE D'APPEL — À la main ; GitHub (épreuves
 longues) ; la certification. ③ ENTRÉE — la racine du dépôt, puis « --saboter » ou un nom de sabotage. ④ CONDITIONS
@@ -63,10 +66,9 @@ SABOTAGES = {
     "R3_refus_aucune_remis": [(JU, '    _h_emb = h\n', '    if h is HORIZON_AUCUNE:\n        raise ValueError("NON JUGEABLE — horizon")\n    _h_emb = h\n')],
     "R4_purge_des_fenetres_retiree": [(MJ, '            _p = [o for o in dedans if purgee_sans_delai(o, _debut_bande)]',
                                        '            _p = []')],
-    "R5_vente_du_jour_de_la_bande_gardee": [(MJ, '    return est_non_terminee(o) or not o["date_sortie"] < debut_bande',
-                                             '    return est_non_terminee(o) or not o["date_sortie"] <= debut_bande')],
-    "R6_non_terminees_dans_les_mesures": [(JU, '    ops, _non_terminees = J.mettre_a_part_les_non_terminees(ops)\n',
-                                           '    _non_terminees = J.mettre_a_part_les_non_terminees(ops)[1]\n')],
+    "R5_vente_du_jour_de_la_bande_gardee": [(MJ, '    return not o.get("date_sortie") or not o["date_sortie"] < debut_bande',
+                                             '    return not o.get("date_sortie") or not o["date_sortie"] <= debut_bande')],
+    "R6_exclusion_d_A1108_remise": [(MJ, '    return toutes, {', '    return [o for o in toutes if not est_non_terminee(o)], {')],
     "R7_verdict_des_fenetres_sans_point_mort": [(JU, '            if pm is None:\n                print("      verdict            NON RENDU — point mort non defini (stop « sans stop », A-541 ④)")\n            elif fg.get("toutes_tiennent") is not None:',
                                                  '            if fg.get("toutes_tiennent") is not None or pm is None:')],
     "R8_le_stop_bouge_au_voisinage": [(JU, '            if not sans_stop:\n                _centre["sl"] = round(sl * 100, 4)',
@@ -134,14 +136,20 @@ def j2():
 essai("J2", j2)
 
 def j3():
-    ops, s = juger(fiche("+60%", "sans stop", "aucune"))
-    term, ap = J.mettre_a_part_les_non_terminees(ops)
+    import re
+    ops, s = juger(fiche("+4%", "sans stop", "aucune"))
+    ouvertes = [x for x in ops if COMMUN.MOTIF_FIN_DES_DONNEES == x["motif"]]
     lig = [l for l in s.splitlines() if l.startswith("    OBSERVATIONS")]
-    o = {"des non terminees": ap["n"] > 0, "affichees": ("NON TERMINEES        %d position(s)" % ap["n"]) in s,
-         "observations sur les terminees seules": bool(lig) and lig[0].split()[1] == str(len(term)),
-         "juge": "COUPURE 70/30        frontiere" in s}
-    note("J3 sans stop et aucune : non terminees hors des mesures et affichees (A-1108)", all(o.values()),
-         ({k: v for k, v in o.items() if not v}, ap["n"], len(term), lig[:1]))
+    pm = re.search(r"reussite ([0-9.]+) %", s)
+    cr = re.search(r"PIRE CREUX +([+-][0-9 ]+) EUR", s)
+    creux = float(cr.group(1).replace(" ", "")) if cr else None
+    o = {"des non terminees en perte": any(x["net"] < 0 for x in ouvertes),
+         "affichees": ("NON TERMINEES        %d position(s)" % len(ouvertes)) in s,
+         "observations sur TOUTES les operations": bool(lig) and lig[0].split()[1] == str(len(ops)),
+         "reussite sous 100 %": bool(pm) and float(pm.group(1)) < 100.0,
+         "creux negatif": creux is not None and creux < 0}
+    note("J3 cas A645-1 (+4 % / sans stop / aucune) : non terminees comptees au dernier cours (A-1154), reussite < 100 %, creux < 0",
+         all(o.values()), ({k: v for k, v in o.items() if not v}, len(ouvertes), len(ops), lig[:1], pm and pm.group(1), creux))
 essai("J3", j3)
 
 def j4():
@@ -157,7 +165,6 @@ essai("J4", j4)
 
 def j5():
     ops, _ = B.jouer(fiche("+4%", "-3%", "aucune"), VAL, mnemo, SIG, P)
-    ops = J.mettre_a_part_les_non_terminees(ops)[0]
     cal = sorted(SEANCES)
     f = J.fenetres_glissantes(ops, cal, n=3, horizon=COMMUN.HORIZON_AUCUNE)
     taille, e, attendu = len(cal) // 3, f["embargo_seances"], []

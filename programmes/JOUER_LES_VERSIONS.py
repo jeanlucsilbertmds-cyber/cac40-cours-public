@@ -1171,7 +1171,8 @@ def series_des_versions(jouees, ops_par_version, cours_du_jeu, cles, debut, dern
       versions puis des dates, et un résumé {versions_avec_serie, versions_sans_operation, seances, premiere, derniere,
       ecart_max_au_gain_net}.
       [rend: 2]
-    ⑥ TRAITEMENT — ① opérations TERMINÉES (`mod_jug.est_non_terminee`, la seule règle) · ② calendrier = les séances des
+    ⑥ TRAITEMENT — ① TOUTES les opérations, non terminées comprises au dernier cours (A-1154 ; avant, A-1108 : les
+      seules terminées), par `mod_jug.mettre_a_part_les_non_terminees` · ② calendrier = les séances des
       cours du jeu des valeurs de la combinatoire, du début de la période à la DERNIÈRE SORTIE des versions jouées (expert
       du 14-11-2026, ligne 63) · ③ refus si ce calendrier atteint la frontière ou dépasse la dernière séance lue · ④ pour
       chaque version qui a des opérations terminées : `mod_courbe.courbe_du_compte(ops, calendrier, clôtures)`, champ
@@ -1185,14 +1186,16 @@ def series_des_versions(jouees, ops_par_version, cours_du_jeu, cles, debut, dern
       EXPERT_ESSAIS_SEMBLABLES l.55-56) ; R-708. Les cours du jeu sont déjà coupés avant la bande : la série ne peut
       contenir que les 70 % ; le refus ③ le vérifie au lieu de le supposer.
     ⑨ CE QUI CLOCHE — ① Sous --tranche, le calendrier d'une tranche s'arrête à SA dernière sortie : l'assemblage
-      réunit les calendriers (préfixes d'une même liste de séances) et le vérifie. ② Les positions non terminées sont
-      hors de la série (A-1108, comme la courbe) : leur gain latent n'entre pas dans k. ③ La mise est
+      réunit les calendriers (préfixes d'une même liste de séances) et le vérifie. ② Depuis A-1154 (02-12-2026) les positions non
+      terminées sont DANS la série, au dernier cours, comme dans la courbe. ③ La mise est
       MODULE_POSITIONS.CAPITAL, lue par la courbe ; un autre montant par trade changerait les euros, pas les corrélations.
     ⑩ EFFET — Aucun (rend des lignes ; `main` les écrit).
     ⑪ TERMINAISON — Rend la main ; lève ValueError sur un refus.
       [sort: non]
     """
-    terminees = {v["id_version"]: [o for o in ops_par_version[v["id_version"]][0] if not mod_jug.est_non_terminee(o)]
+    # A-1154 (02-12-2026, remplace A-1108) : les positions NON TERMINÉES entrent dans la série, au dernier cours, par la
+    # règle unique (`mettre_a_part_les_non_terminees` rend toutes les opérations)
+    terminees = {v["id_version"]: mod_jug.mettre_a_part_les_non_terminees(ops_par_version[v["id_version"]][0])[0]
                  for v in jouees}
     sorties = [o["date_sortie"] for ops in terminees.values() for o in ops]
     resume = {"versions_avec_serie": 0, "versions_sans_operation": 0, "seances": 0, "premiere": None, "derniere": None,

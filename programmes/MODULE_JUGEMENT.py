@@ -1782,10 +1782,11 @@ def purgee_sans_delai(o, debut_bande):
     ③ ENTRÉE — `o` : une opération (cases `motif`, `date_sortie`, AAAA-MM-JJ) · `debut_bande` : la date de la première
       séance de la bande (AAAA-MM-JJ).
     ④ CONDITIONS D'ENTRÉE — Les dates s'écrivent AAAA-MM-JJ, comparables comme textes.
-    ⑤ SORTIE — UNE valeur : vrai si l'opération est NON TERMINÉE (`est_non_terminee`) ou si sa date de sortie n'est pas
-      strictement antérieure à `debut_bande` ; faux sinon.
+    ⑤ SORTIE — UNE valeur : vrai si l'opération n'a pas de date de sortie ou si celle-ci n'est pas strictement
+      antérieure à `debut_bande` ; faux sinon. Depuis A-1154 (02-12-2026) une position NON TERMINÉE est vendue au
+      dernier cours : sa date de sortie (la dernière séance) la purge d'elle-même, sans règle à part.
       [rend: 1]
-    ⑥ TRAITEMENT — ① non terminée → vrai · ② sinon comparer la date de sortie au début de la bande.
+    ⑥ TRAITEMENT — ① sortie absente → vrai · ② sinon comparer la date de sortie au début de la bande.
     ⑦ UNITÉ — Des dates.
     ⑧ POURQUOI — A-1106 (APPLIQUÉ le 27-11-2026, application d'A-305 ② validé par Jean-Luc le 28-08-2026, purge de
       López de Prado 2018) et R-505 v2, table, ligne `bande_retiree_sans_delai`. La règle retenue est LA PLUS STRICTE
@@ -1800,7 +1801,7 @@ def purgee_sans_delai(o, debut_bande):
     ⑪ TERMINAISON — Rend la main ; ne lève pas sur une opération sans `date_sortie` (elle est non terminée, vrai).
       [sort: non]
     """
-    return est_non_terminee(o) or not o["date_sortie"] < debut_bande
+    return not o.get("date_sortie") or not o["date_sortie"] < debut_bande
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -3170,7 +3171,11 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                     i = r.randrange(len(liste))
                     v, j = liste[i]
                     op = entree(v, j)
-                    if op is not None and not est_non_terminee(op):
+                    if op is not None:
+                        # A-1154 (02-12-2026) : une position tirée restée ouverte est COMPTÉE au dernier cours, comme
+                        # celles de la stratégie ; elle est seulement comptée à part (`achats_tires_non_termines`)
+                        if est_non_terminee(op):
+                            non_termines_tires += 1
                         break
                     # W2bFIX-1 puis A-1128 : position NON TERMINÉE, reconnue par LA seule règle (`est_non_terminee`,
                     # R-708) ; comme celles de la stratégie (A-1100), elle n'entre pas dans la somme — elle est
@@ -4262,8 +4267,8 @@ def est_non_terminee(o):
     ⑥ TRAITEMENT — ① lire le motif, le comparer au motif de COMMUN (lu, pas recopié) · ② lire la date de sortie.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Décisions de Jean-Luc A-1100 (27-11-2026 à 19h29 : « NON TERMINÉES », comptées à part, jamais
-      inventées) et A-1108 (27-11-2026 à 22h29, « 2 » : exclues du gain jugé, de la courbe, du Kelly et du taux de
-      réussite, affichées à part). Le critère le plus large des deux lots qui en avaient un (W2d, L1CORR2) est gardé :
+      inventées) et A-1154 (02-12-2026 à 16h04, « 1 », qui remplace A-1108 : comptées au dernier cours dans toutes les
+      mesures, avec la marque « non terminée », affichées à part) : cette fonction ne dit plus que la MARQUE. Le critère le plus large des deux lots qui en avaient un (W2d, L1CORR2) est gardé :
       une opération sans date de sortie n'est pas terminée, quel que soit son motif.
     ⑨ CE QUI CLOCHE — ① Une version À DURÉE CHIFFRÉE forcée par la fin des données porte le motif HORIZON
       (MODULE_POSITIONS) : elle n'est PAS reconnue ici (aveu ⑨② du lot W2bFIX, à porter en Section 0 du BACKLOG). ② La
@@ -4277,34 +4282,36 @@ def est_non_terminee(o):
 
 
 def mettre_a_part_les_non_terminees(ops):
-    """Sépare les opérations TERMINÉES des positions NON TERMINÉES (encore ouvertes au dernier jour des données).
+    """Rend TOUTES les opérations — les positions NON TERMINÉES comptées au dernier cours — et le relevé à part de celles-ci.
 
     ① RÔLE — L'endroit UNIQUE (R-708 : deux implémentations d'une même chose divergent toujours) où se fait la règle
-      d'A-1108 : décision de Jean-Luc du 27-11-2026 à 22h29, « 2 », à l'option « les exclure du gain jugé et les afficher
-      seulement » — une position encore ouverte au dernier jour des données, ni vendue à son objectif ni à son stop, est
-      EXCLUE du gain jugé, de la courbe du compte au jour le jour (à partir de son achat), du Kelly et du taux de
-      réussite ; elle est AFFICHÉE à part : leur nombre et leur résultat latent au dernier cours réel, frais de vente
-      compris (R-505 v2, étape 3 ⑤, point ⓕ clos).
+      d'A-1154 : décision de Jean-Luc du 02-12-2026 à 16h04, « 1 » : « oui, il remplace le A 1108, compté au dernier
+      cours partout, avec la marque non terminée » — une position encore ouverte au dernier jour des données est
+      COMPTÉE comme vendue au dernier cours connu, frais de vente compris, dans TOUTES les mesures (gain jugé, taux de
+      réussite, courbe du compte, creux, séries, Kelly, hasard) ; elle garde la marque « NON TERMINÉE » et reste
+      AFFICHÉE à part : leur nombre et leur résultat au dernier cours. JUSQU'AU 02-12-2026 (A-1108, 27-11-2026 à 22h29,
+      « 2 ») elle était EXCLUE de ces mesures ; le nom de la fonction est gardé pour ne pas toucher ses appelants.
     ② CONTEXTE D'APPEL — `grille_de_validation` (gain jugé, taux de réussite) ; `JUGER_UNE_FICHE.juger_une_fiche` avant
       le hasard, le point mort et les mesureurs (dont le Kelly) ; `MODULE_COURBE_DU_COMPTE.courbe_du_compte` (la courbe).
     ③ ENTRÉE — `ops` : une liste d'opérations, chacune un dictionnaire portant `motif` (motif de sortie) et `net` (gain
       net en euros, frais d'achat et de vente payés).
     ④ CONDITIONS D'ENTRÉE — `ops` itérable de dictionnaires ; une opération NON TERMINÉE doit porter un `net` fini, sinon
       ValueError (un résultat latent illisible ne s'affiche pas en silence). `ops` None ou vide : rendu vide.
-    ⑤ SORTIE — DEUX valeurs : la liste des opérations terminées (ordre gardé, mêmes objets) ; le dictionnaire
-      d'affichage {`n` : nombre de positions non terminées, `resultat_latent_eur` : somme de leurs `net`, euros non
-      arrondis, `role` : « AFFICHAGE »}.
+    ⑤ SORTIE — DEUX valeurs : la liste de TOUTES les opérations, non terminées comprises (ordre gardé, mêmes objets,
+      depuis A-1154 ; avant : les seules terminées) ; le dictionnaire d'affichage {`n` : nombre de positions non
+      terminées, `resultat_latent_eur` : somme de leurs `net`, euros non arrondis, `role` : « AFFICHAGE »}.
       [rend: 2]
     ⑥ TRAITEMENT — ① reconnaître une position non terminée par `est_non_terminee` (la seule règle, réunion I1 du
-      28-11-2026 : motif FIN_DES_DONNEES OU sortie absente) · ② les ranger à part, les autres gardées dans l'ordre ·
-      ③ sommer leurs `net`.
+      28-11-2026 : motif FIN_DES_DONNEES OU sortie absente) · ② exiger d'elle un `net` fini · ③ sommer leurs `net`
+      pour l'affichage · ④ rendre la liste entière, inchangée.
     ⑦ UNITÉ — Nombre de positions ; euros.
-    ⑧ POURQUOI — Le juge vend une position sans délai encore ouverte à la DERNIÈRE CLÔTURE CONNUE, sous le motif
-      FIN_DES_DONNEES (`MODULE_POSITIONS`, décision de Jean-Luc du 12-11-2026 à 09h18) : son `net` est donc exactement
-      « le résultat latent au dernier cours réel, frais de vente compris » d'A-1108. On ne sait pas comment elle se
-      serait terminée : la compter inventerait une sortie. LE RISQUE, dit à Jean-Luc avant sa décision : une version qui
-      finit sur de grosses pertes non vendues paraîtrait meilleure qu'elle n'est ; c'est pourquoi ce résultat latent est
-      TOUJOURS rendu, même quand il vaut zéro.
+    ⑧ POURQUOI — A-1154 (02-12-2026, 16h04) : le défaut A645-1 de la relecture de Cowork du 02-12-2026 — une version
+      « sans stop » et « sans délai » ne réalise jamais de perte (elle ne vend qu'à son objectif) ; exclure ses positions
+      restées ouvertes la faisait juger « réussite 100 %, creux nul ». Les logiciels de test professionnels ferment ou
+      comptent les positions ouvertes en fin de test (RealTest « EndOfTestExits », NinjaTrader, AmiBroker ; vérification
+      d'expert rapportée par le Chat). Le juge vend une telle position à la DERNIÈRE CLÔTURE CONNUE, sous le motif
+      FIN_DES_DONNEES (`MODULE_POSITIONS`, décision de Jean-Luc du 12-11-2026 à 09h18) : son `net` est exactement
+      « vendue au dernier cours connu, frais de vente compris ». Le relevé à part est TOUJOURS rendu, même à zéro.
     ⑨ CE QUI CLOCHE — ① La loi dit « NON TERMINÉES » ; le code n'a qu'un motif, FIN_DES_DONNEES : aucun motif « NON
       TERMINÉE » n'existe au 28-11-2026 (recherche dans programmes/). ② Une version À DURÉE CHIFFRÉE forcée par la fin des
       données porte le motif HORIZON (MODULE_POSITIONS, ⑨) : elle n'est pas reconnue ici, comme avant (A-1100 ne vise que
@@ -4314,16 +4321,15 @@ def mettre_a_part_les_non_terminees(ops):
       [sort: non]
     """
     import math
-    terminees, a_part = [], []
-    for o in (ops or []):
-        (a_part if est_non_terminee(o) else terminees).append(o)
+    toutes = list(ops or [])
+    a_part = [o for o in toutes if est_non_terminee(o)]
     latent = 0.0
     for o in a_part:
         net = o.get("net")
         if isinstance(net, bool) or not isinstance(net, (int, float)) or not math.isfinite(net):
             raise ValueError("position non terminée au gain latent illisible : %r" % (net,))
         latent += net
-    return terminees, {"n": len(a_part), "resultat_latent_eur": latent, "role": "AFFICHAGE"}
+    return toutes, {"n": len(a_part), "resultat_latent_eur": latent, "role": "AFFICHAGE"}
 
 
 def _garde_d_entree(cas, k, ops, point_mort_pct, declaration_manquants, seances_hors_examen, regards_anterieurs,
@@ -4444,12 +4450,12 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
     ④ CONDITIONS D'ENTRÉE — Aucune : toute entrée hors de sa forme est écartée par `_garde_d_entree` et devient INCONNU.
     ⑤ SORTIE — UNE valeur : un dictionnaire de sept clés : `verdict` (un mot de MOTS_DU_VERDICT), `motif`,
       `premier_controle_bloquant` (une clé, ou vide), `seuil_de_preuve`, `seuil_du_hasard` (nombres ou None),
-      `controles` ({clé de CONTROLES_DU_VERDICT : CONTROLE_DU_VERDICT}) et `non_terminees` (AFFICHAGE d'A-1108 : nombre
+      `controles` ({clé de CONTROLES_DU_VERDICT : CONTROLE_DU_VERDICT}) et `non_terminees` (AFFICHAGE, A-1154 : nombre
       et résultat latent des positions encore ouvertes au dernier jour, rendu de `mettre_a_part_les_non_terminees`). Le juge y ajoute ce que le contrat VERDICT
       demande d'autre (règle, date, fiche, déclaration, k, affichages, empreinte, préenregistrement).
       [rend: 1]
-    ⑥ TRAITEMENT — ① la garde d'entrée, puis les positions NON TERMINÉES mises à part (A-1108 : hors du gain jugé et du
-      taux de réussite, affichées) · ② lire les seuils (`seuil_de_la_loi`, domaines compris) · ③ ranger chaque
+    ⑥ TRAITEMENT — ① la garde d'entrée, puis les positions NON TERMINÉES relevées (A-1154, qui remplace A-1108 : dans
+      le gain jugé et le taux de réussite au dernier cours, affichées) · ② lire les seuils (`seuil_de_la_loi`, domaines compris) · ③ ranger chaque
       contrôle, PASSE / BLOQUE / INCONNU / SANS_OBJET (seulement ⑧ en cas 1), l'état étant CALCULÉ depuis la mesure et
       le seuil (strictesse comprise) · ④ imposer à chaque contrôle le rôle de la loi ou de la table (`role_du_controle`), jamais celui de l'appelant ; en cas 2, `gain_bat_zero` est un AFFICHAGE (AFFICHAGE_EN_CAS_2 : R-505 v2, étape 5, A-1095 — le contrôle 1 y est le Sharpe dégonflé), et `observations_independantes` aussi (A-1103 : PASSE dès qu'elles sont mesurées, le minimum d'A-782 affiché sans décider) · ⑤ NON JUGEABLE si la déclaration manque un
       champ (motif : le premier champ) · ⑥ RÉFUTÉE si la déclaration, les années et le regard passent, si les
@@ -4483,8 +4489,8 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                                 regards_anterieurs, hasard, epoques_declarees, annees_d_examen, seances_d_examen,
                                 mesures_externes)
     cas, ops, point_mort_pct = g["cas"], g["ops"] or [], g["point_mort_pct"]
-    # LES POSITIONS NON TERMINÉES SONT MISES À PART AVANT TOUT CALCUL (A-1108, décision de Jean-Luc du 27-11-2026 à
-    # 22h29, « 2 ») : hors du gain jugé et du taux de réussite, rendues dans `non_terminees` (nombre et résultat latent).
+    # LES POSITIONS NON TERMINÉES SONT COMPTÉES AU DERNIER COURS (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04,
+    # qui remplace A-1108) : dans le gain jugé et le taux de réussite, et relevées dans `non_terminees` (nombre, résultat).
     ops, non_terminees = mettre_a_part_les_non_terminees(ops)
     declaration_manquants, seances_hors_examen = g["declaration_manquants"], g["seances_hors_examen"]
     regards_anterieurs, hasard = g["regards_anterieurs"], g["hasard"]

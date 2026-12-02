@@ -120,8 +120,10 @@ SABOTAGES = {
     "S20_fin_des_donnees_ecrite_horizon": [(MODP, '    motif = _motif_fin_des_donnees() if aucune else "HORIZON"', '    motif = "HORIZON"')],
     # S21 recalé le 02-12-2026 (lot A645) sur `resumer` d'après la réunion I1 (règle unique `est_non_terminee`, 28-11) :
     # sa cible n'existait plus (ARRET, code 2, passage 46887366092) ; même intention.
-    "S21_resumer_compte_la_fin_des_donnees": [(BAN, '    ouvertes = [o for o in ops if _non_terminee(o)]\n    ops = [o for o in ops if not _non_terminee(o)]',
-                                                '    ouvertes = [o for o in ops if _non_terminee(o)]')],
+    # S21 retourné le 02-12-2026 (lot A645, A-1154 remplace A-1108) : il REMET l'exclusion de la fin des données
+    # dans `resumer` ; V15 et V16 rougissent.
+    "S21_resumer_exclut_la_fin_des_donnees": [(BAN, '    ouvertes = [o for o in ops if _non_terminee(o)]\n',
+                                                '    ouvertes = [o for o in ops if _non_terminee(o)]\n    ops = [o for o in ops if not _non_terminee(o)]\n')],
     "S22_resumer_oublie_la_case_a_part": [(BAN, '              if ouvertes else {})', '              if False else {})')],
     "S23_embargo_compte_la_fin_des_donnees": [(BAN, '        if o["date_signal"] > frontiere or o["motif"] in ("HORIZON", MOTIF_FIN_DES_DONNEES):',
                                                 '        if o["date_signal"] > frontiere or o["motif"] == "HORIZON":')],
@@ -384,7 +386,8 @@ def v13():
 essai("V13", v13)
 
 def v15():
-    # `resumer` met à part les positions encore ouvertes à la fin des données (décision de Jean-Luc du 12-11-2026, 09h18)
+    # `resumer` COMPTE les positions encore ouvertes à la fin des données au dernier cours et les redit à part
+    # (A-1154, Jean-Luc 02-12-2026 à 16h04, qui remplace A-1108 et la mise à part du 12-11-2026)
     # date de sortie posée (lot A645, 02-12-2026) : sans elle, toute opération est « non terminée » depuis la règle
     # unique de la réunion I1 (28-11-2026, `est_non_terminee`), et V15 rougissait sur main
     op = lambda m, net: {"motif": m, "net": net, "date_sortie": "2026-01-02"}
@@ -393,9 +396,12 @@ def v15():
     seules = B.resumer([op("FIN_DES_DONNEES", -10000.0)])
     attendu_sans = {"n": 2, "wr": 50.0, "wr_exact": 50.0, "net": 1000.0, "motifs": {"SL": 1, "TP": 1}}
     o = (avec, sans, seules)
-    note("V15 resumer : FIN_DES_DONNEES hors du compte, de la reussite, du total et des motifs ; a part avec nombre et gain du moment ; sans elles, sortie d'avant",
-         avec == dict(attendu_sans, fin_des_donnees={"n": 2, "net": -9974.5}) and sans == attendu_sans
-         and seules == {"n": 0, "fin_des_donnees": {"n": 1, "net": -10000.0}}, o)
+    note("V15 resumer : FIN_DES_DONNEES comptee au dernier cours dans le compte, la reussite, le total et les motifs (A-1154) ; redite a part ; sans elles, sortie d'avant",
+         avec == {"n": 4, "wr": 50.0, "wr_exact": 50.0, "net": -8974.5,
+                  "motifs": {"SL": 1, "TP": 1, "FIN_DES_DONNEES": 2}, "fin_des_donnees": {"n": 2, "net": -9974.5}}
+         and sans == attendu_sans
+         and seules == {"n": 1, "wr": 0.0, "wr_exact": 0.0, "net": -10000.0, "motifs": {"FIN_DES_DONNEES": 1},
+                        "fin_des_donnees": {"n": 1, "net": -10000.0}}, o)
 essai("V15", v15)
 
 def v16():
@@ -409,10 +415,10 @@ def v16():
     r = B.resumer(ops)
     ventes = [o for o in ops if o["motif"] != "FIN_DES_DONNEES"]
     fin = [o for o in ops if o["motif"] == "FIN_DES_DONNEES"]
-    ok = (len(fin) >= 1 and r["n"] == len(ventes) and r["net"] == round(sum(o["net"] for o in ventes), 2)
+    ok = (len(fin) >= 1 and r["n"] == len(ops) and r["net"] == round(sum(o["net"] for o in ops), 2)
           and r["fin_des_donnees"] == {"n": len(fin), "net": round(sum(o["net"] for o in fin), 2)}
-          and "FIN_DES_DONNEES" not in r["motifs"])
-    note("V16 vraie serie ENGIE « aucune » : total = ventes seules ; fin des donnees a part", ok,
+          and r["motifs"].get("FIN_DES_DONNEES") == len(fin))
+    note("V16 vraie serie ENGIE « aucune » : total = ventes ET fin des donnees au dernier cours (A-1154) ; redite a part", ok,
          (r, len(ventes), len(fin)))
 essai("V16", v16)
 
