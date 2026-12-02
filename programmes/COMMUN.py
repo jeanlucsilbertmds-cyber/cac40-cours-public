@@ -1891,6 +1891,13 @@ class _StopAucun:
 
 STOP_AUCUN = _StopAucun()
 
+# LE STOP LE PLUS LARGE QUI AIT UN SENS, EN FRACTION DU PRIX D'ACHAT : 1,0 = une perte de 100 %. Décision de Jean-Luc du
+# 02-12-2026 à 13h29 (BACKLOG A-1150, réponse « 1 » à « Aucune borne haute pour l'objectif ; le stop limité à 100 % ») :
+# au-delà, le stop est IMPOSSIBLE (on ne perd pas plus que sa mise : critère A5 de
+# CONTRATS_DES_FICHIERS.CRITERES_IMPOSSIBLES) ; 100 % pile se lit comme « sans stop » (le prix n'atteint jamais 0 : même
+# effet), il n'est pas refusé. Aucune borne haute n'existe pour l'objectif de gain (A-1149, A-1150).
+STOP_MAXIMUM_EN_FRACTION = 1.0
+
 
 def est_le_mot_du_stop_aucun(x):
     """Dit si une case écrite vaut « sans stop » : LA reconnaissance du mot, pour tout le dépôt.
@@ -1945,6 +1952,67 @@ MOTIF_FIN_DES_DONNEES = "FIN_DES_DONNEES"
 import math  # noqa: E402  `pas_entier` a été déplacée avec son corps d'origine, qui emploie math.isfinite
 POURCENT_MINIMUM = 0.01   # en dessous, la fraction écrite (6 décimales) perdrait la valeur
 POURCENT_MAXIMUM = 50.0   # un objectif ou un stop au-delà de 50 % n'a pas de sens sur 3 à 20 séances
+
+
+def pourcent_maximum_du_reglage(parametre):
+    """Rend la borne haute, en POURCENTS, d'un objectif ou d'un stop proposé à la moulinette (⓪ PREPARER, ① DECLINER).
+
+    ① RÔLE — Donner à la moulinette la borne décidée par Jean-Luc, réglage par réglage, au lieu d'une borne commune.
+    ② CONTEXTE D'APPEL — `valeur_de_sortie` et `preparer` de PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES ;
+      `cle_d_une_valeur` de DECLINER_LES_STRATEGIES.
+    ③ ENTRÉE — `parametre` : « tp » ou « sl » (tout autre nom est lu comme un stop).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : l'infini pour « tp » ; STOP_MAXIMUM_EN_FRACTION × 100 (100,0) sinon.
+      [rend: 1]
+    ⑥ TRAITEMENT — choisir selon le nom.
+    ⑦ UNITÉ — Pourcents (150 = +150 %).
+    ⑧ POURQUOI — Décision de Jean-Luc du 02-12-2026 à 13h29 (BACKLOG A-1150) : « Aucune borne haute pour l'objectif ;
+      le stop limité à 100 % » ; A-1149 (13h22) : « je ne suis pas d'accord avec la limite de 50% » (exemple de NVIDIA).
+      Défaut E1-D3 : PREPARER refusait « +150% » sous le motif inexact « pas de valeur lisible », que le contrat
+      acceptait. La valeur de la fiche est jugée par le contrat (critères A3, A5, A8) ; ici ne reste que la borne.
+    ⑨ CE QUI CLOCHE — POURCENT_MAXIMUM (50) borne encore la grille des voisins du JUGE (`voisinage_sur_grille`,
+      R-505 ⑩) : un objectif de 150 % y voit ses voisins hauts coupés, et `confondus` le dit — non changé ici.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    return math.inf if parametre == "tp" else STOP_MAXIMUM_EN_FRACTION * 100
+
+
+def seuil_de_version_pour_la_fiche(texte):
+    """Rend le texte qu'une fiche doit porter pour un objectif ou un stop écrit en FRACTION dans une combinatoire.
+
+    ① RÔLE — Faire passer un seuil d'une version de la moulinette (fraction sans « % », « 1.5 » = +150 %) dans une fiche,
+      que le juge relit par `JUGE_DES_STRATEGIES.pourcent`, sans changer sa valeur.
+    ② CONTEXTE D'APPEL — `fusionner` de programmes/JOUER_LES_VERSIONS.py (chaque version jouée) ; `ajouter_la_fiche`
+      de programmes/ENCHAINER_LA_MOULINETTE.py (la version jugée, écrite au registre de la copie).
+    ③ ENTRÉE — `texte` : la case `tp` ou `sl` d'une ligne de combinatoire (fraction « 0.04 », « 1.5 », ou un mot
+      comme « sans stop »).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte inchangé s'il n'est pas un nombre ou s'il vaut moins de 1 ; sinon le même nombre
+      écrit en POURCENTS avec « % » (« 1.5 » → « 150.0% », « 1 » → « 100% »).
+      [rend: 1]
+    ⑥ TRAITEMENT — lire en décimal exact ; ≥ 1 : multiplier par 100 en décimal, écrire avec « % ».
+    ⑦ UNITÉ — Entrée en fraction ; sortie en fraction (< 1) ou en pourcents marqués « % » (≥ 1).
+    ⑧ POURQUOI — `pourcent` DEVINE l'unité d'un nombre sans « % » : 1 ou plus est lu comme des pourcents (« 1.5 » →
+      0,015 ; convention d'A-548, non décidée). Une version à +150 % était donc jouée à +1,5 % : mesuré le 02-12-2026
+      par le rejeu d'E1 (PROP-C030, « la version …-0001, identique à la fiche, ne retrouve pas la fiche »), dès que
+      l'objectif de 100 % et plus est devenu jouable (A-1150). Sous 1, rien ne change : aucune version d'avant
+      n'est touchée.
+    ⑨ CE QUI CLOCHE — Le défaut vient de la devinette de `pourcent` (A-548) ; ce texte ne la corrige pas, il l'évite aux
+      deux seuls endroits où une fraction devient une fiche.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    from decimal import Decimal, InvalidOperation
+    try:
+        d = Decimal(str(texte).strip())
+    except (InvalidOperation, ValueError):
+        return texte
+    if not d.is_finite() or d < 1:
+        return texte
+    return format(d * 100, "f") + "%"
 
 
 def pas_entier(texte):

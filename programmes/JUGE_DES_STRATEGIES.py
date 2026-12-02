@@ -5701,6 +5701,9 @@ def main():
       code, non lancé).
     ⑩ EFFET — N'ÉCRIT AUCUN FICHIER et ne touche pas au réseau : `git status` reste
       vide après un passage complet sur une copie du dépôt, mesuré le 20-09-2026.
+      SAUF, depuis le 02-12-2026 (A-1148) : une fiche MARQUÉE de moulinette que la
+      porte de la chaîne refuse ajoute ses motifs à rapports/FICHES_MISES_A_PART.csv
+      (aucune fiche du registre réel n'est marquée au 02-12-2026).
       Elle LIT sept fichiers, EXÉCUTE le code des modules Python chargés
       depuis le disque (positions, jugement, statistiques, et le module de signal
       nommé par chaque fiche recevable), et AFFICHE le rapport : 167 lignes mesurées le 20-09-2026
@@ -5976,6 +5979,9 @@ def main():
         if _porte:
             print("ARRET (A-919) : %s est une version de moulinette (marquée) dont la chaîne n'est pas faite, a changé,"
                   " ou dont les réglages ne sont pas ceux joués :\n  %s\nRien n'est juge." % (cible, "\n  ".join(_porte)))
+            # MISE À PART, NOMMÉE (A-1148, 02-12-2026) : une ligne par motif au fichier unique des mises à part.
+            import CONTRATS_DES_FICHIERS as _CMP
+            _CMP.mettre_a_part_les_refus(os.path.abspath(base), _f.get("id", ""), _porte, "JUGE ④ (porte de la chaîne)")
             return 1
 
     print("PORTE 0 - une fiche incomplete est refusee AVANT tout calcul :")
@@ -6106,6 +6112,9 @@ def main():
             _porte = ["vérification impossible : %s" % _e]
         if _porte:
             print("=== %s . REFUSÉE PAR LA PORTE DE LA CHAÎNE (A-919) :\n  %s" % (f["id"], "\n  ".join(_porte)))
+            # MISE À PART, NOMMÉE (A-1148, 02-12-2026), puis la fiche suivante.
+            import CONTRATS_DES_FICHIERS as _CMP
+            _CMP.mettre_a_part_les_refus(os.path.abspath(base), f["id"], _porte, "JUGE ④ (porte de la chaîne)")
             en_echec.append(f["id"])
             continue
         # LE SIGNAL JOUÉ EST CELUI QUE LA FICHE NOMME, LU À LA PORTE (A-542, 30-10-2026) — plus aucun repli vers C5.

@@ -42,8 +42,8 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   univers lisibles : chaque code de l'univers doit exister au référentiel des
   valeurs (`REFERENTIEL_VALEURS*.csv`, un seul, dans le dossier du registre) et
   n'y être pas marqué hors univers (exemple réel : ArcelorMittal, MT, coté à
-  Amsterdam, écarté par Jean-Luc le 13-09-2026). Objectif et stop sont compris
-  entre 0,01 et 50 %. Le pas de voisinage de la durée est un nombre entier. Le
+  Amsterdam, écarté par Jean-Luc le 13-09-2026). Objectif au moins 0,01 %, sans borne
+  haute ; stop entre 0,01 et 100 % (A-1150, 02-12-2026 ; avant : 50 % pour les deux). Le pas de voisinage de la durée est un nombre entier. Le
   voisinage porte une ligne pour tp, sl et horizon. L'identifiant ne contient
   que lettres, chiffres, point, tiret ou tiret bas. Le tableau à écrire n'existe
   pas déjà : un numéro d'essai ne sert qu'une fois (A-541, décision de Jean-Luc
@@ -259,7 +259,7 @@ def valeur_de_sortie(parametre, texte):
     ⑤ SORTIE — UNE valeur : pour « sl », `COMMUN.MOT_DU_STOP_AUCUN` si le texte est « sans stop » (lu par
       `COMMUN.est_le_mot_du_stop_aucun`) ; pour « horizon », `COMMUN.MOT_DE_L_HORIZON_AUCUNE` si le texte est
       « aucune » (lu par `COMMUN.lire_horizon_ou_aucune`) ; sinon le nombre lu (pourcents par `pourcents_de`, entre
-      POURCENT_MINIMUM et POURCENT_MAXIMUM ; séances entières > 0 par `COMMUN.lire_horizon_ou_aucune`, en nombre à
+      POURCENT_MINIMUM et `COMMUN.pourcent_maximum_du_reglage` — aucune borne haute pour tp, 100 pour sl, A-1150 ; séances entières > 0 par `COMMUN.lire_horizon_ou_aucune`, en nombre à
       virgule) ; None si illisible ou hors des bornes.
       [rend: 1]
     ⑥ TRAITEMENT — ① reconnaître le mot du paramètre · ② sinon lire le nombre par la lecture de son unité · ③ borner.
@@ -280,7 +280,8 @@ def valeur_de_sortie(parametre, texte):
             return COMMUN.MOT_DE_L_HORIZON_AUCUNE
         return None if h is None else float(h)
     v = pourcents_de(texte)
-    if v is None or not POURCENT_MINIMUM <= v <= POURCENT_MAXIMUM:
+    # LA BORNE HAUTE EST CELLE DU RÉGLAGE (A-1150, 02-12-2026 ; défaut E1-D3) : aucune pour l'objectif, 100 % pour le stop.
+    if v is None or not POURCENT_MINIMUM <= v <= COMMUN.pourcent_maximum_du_reglage(parametre):
         return None
     return v
 
@@ -446,7 +447,7 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
         if p == "horizon":
             vals = [x for x in vals if x >= 1]
         else:
-            vals = [x for x in vals if POURCENT_MINIMUM <= x <= POURCENT_MAXIMUM]
+            vals = [x for x in vals if POURCENT_MINIMUM <= x <= COMMUN.pourcent_maximum_du_reglage(p)]
         lignes.append(nouvelle_ligne(ident, essai, horodatage, p, ecrire_nombre(v),
                                      ";".join(ecrire_nombre(x) for x in vals),
                                      unite, "OUI", voisinage[p].get("raison", "")))
@@ -530,7 +531,8 @@ def main(argv):
       celui qui est À CÔTÉ DU REGISTRE : deux fichiers différents si le registre est hors du dépôt (épreuves de la
       déclinaison) ; dans la chaîne, c'est le même. ② Le contrat charge (exécute) le module de signal déclaré par la
       fiche : ce programme ne le faisait pas avant le 19-11-2026.
-    ⑩ EFFET — Écrit un fichier nouveau ; l'efface si sa relecture échoue ; charge le module de signal de la fiche.
+    ⑩ EFFET — Écrit un fichier nouveau ; l'efface si sa relecture échoue ; charge le module de signal de la fiche ;
+      sur un refus, ajoute une ligne par motif à rapports/FICHES_MISES_A_PART.csv sous la racine (A-1148, 02-12-2026).
     ⑪ TERMINAISON — Rend la main avec un code ; c'est le bloc final qui sort.
       [sort: non]
     """
@@ -584,9 +586,12 @@ def main(argv):
         return 1
     manques = ["contrat de stratégie (A-923) — " + r for r in refus_du_contrat] + manques
     if manques:
-        print("REFUS — rien n'est écrit :")
+        print("REFUS — rien n'est écrit, hors la mise à part (%s) :" % CONTRAT.FICHES_MISES_A_PART)
         for m in manques:
             print("  · " + m)
+        # LA FICHE REFUSÉE EST MISE À PART, NOMMÉE, AVEC SON CRITÈRE (A-1148, 02-12-2026) : une ligne par motif au fichier
+        # unique des mises à part, sous la racine du dépôt où ce programme tourne ; la chaîne des autres fiches continue.
+        CONTRAT.mettre_a_part_les_refus(racine, ident, manques, "PREPARER ⓪")
         return 1
     sortie = os.path.join(dossier, "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (ident, essai))
     os.makedirs(dossier, exist_ok=True)

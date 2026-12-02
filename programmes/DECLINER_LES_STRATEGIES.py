@@ -59,8 +59,8 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   `valide_par` écrit exactement « Jean-Luc le JJ-MM-AAAA » (exemple : « Jean-Luc
   le 07-10-2026 ») : c'est lui seul qui valide, et toute autre mention — « à
   valider », « Jean-Luc : NON » — est refusée. Chaque
-  valeur est lisible, sans doublon une fois normalisée ; objectif et stop entre 0
-  et 50 % ; durée entière ; depuis le 11-11-2026, le stop peut valoir « sans stop »
+  valeur est lisible, sans doublon une fois normalisée ; objectif au moins 0,01 %
+  sans borne haute, stop de 0,01 à 100 % (A-1150, 02-12-2026 ; avant : 50 %) ; durée entière ; depuis le 11-11-2026, le stop peut valoir « sans stop »
   et la durée « aucune » (A-541, A-645), écrits tels quels dans la combinatoire. La fiche existe une seule fois au registre, et la
   colonne `valeur_fiche` dit la même chose qu'elle. Chaque ensemble de valeurs
   ne contient que des codes de l'univers de la fiche, connus du référentiel et
@@ -186,7 +186,7 @@ def normaliser(parametre, texte):
     if parametre == "horizon" and COMMUN.lire_horizon_ou_aucune(t) is COMMUN.HORIZON_AUCUNE:
         return COMMUN.HORIZON_AUCUNE, COMMUN.MOT_DE_L_HORIZON_AUCUNE
     if parametre in ("tp", "sl"):
-        if not FORME_NOMBRE.match(t) or not PREPARER.POURCENT_MINIMUM <= float(t) <= PREPARER.POURCENT_MAXIMUM:
+        if not FORME_NOMBRE.match(t) or not PREPARER.POURCENT_MINIMUM <= float(t) <= COMMUN.pourcent_maximum_du_reglage(parametre):
             return None
         cle = round(float(t), 6)
         return cle, ("%.6f" % (cle / 100)).rstrip("0").rstrip(".")

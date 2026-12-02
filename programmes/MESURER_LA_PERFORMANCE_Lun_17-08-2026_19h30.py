@@ -2190,7 +2190,8 @@ def ligne(date_mesure, strat_id, comptabilite, etat, s, carte, golden, temoin_p,
       l'arborescence du dossier du programme et EXÉCUTE deux fichiers voisins, par
       l'intermédiaire du calcul du point mort.
     ⑪ TERMINAISON — Rend la main. PEUT LEVER : si une clé manque au dictionnaire
-      de chiffres, et si le point mort calculé sort de l'intervalle de 0 à 100.
+      de chiffres. Depuis le 02-12-2026 (A-1148, E1-D2), un point mort hors de 0 à
+      100 (ValueError) ne lève plus : la ligne porte « point mort non chiffrable ».
       Un de ses appels peut ne pas revenir : `point_mort_en_pourcents` lève quand
       un fichier voisin est introuvable, et quand les unités ont été croisées.
       [sort: non]
@@ -2233,10 +2234,13 @@ def ligne(date_mesure, strat_id, comptabilite, etat, s, carte, golden, temoin_p,
     # methode A, seules les valeurs JOUEES comptent : une valeur de l'univers jamais achetee ne bloque rien.
     _fnc = getattr(_positions(), "FraisNonChiffrables", None)
     _raison = None
+    # DEPUIS LE 02-12-2026 (A-1148, défaut E1-D2) : un point mort IMPOSSIBLE (ValueError de la garde du module de
+    # jugement, par exemple un objectif sous les frais) n'emporte plus la mesure de TOUTES les stratégies : il est traité
+    # comme des frais non chiffrables — cette stratégie seule, raison écrite, mise à part par `main`, les autres mesurées.
     try:
         pm = point_mort_en_pourcents(tp, sl, operations)
     except Exception as e:
-        if _fnc is None or not isinstance(e, _fnc):
+        if not isinstance(e, ValueError) and (_fnc is None or not isinstance(e, _fnc)):
             raise
         pm, _raison = None, str(e)
     bb = wilson_borne_basse(s['gagnantes'], s['n'])
@@ -2459,7 +2463,9 @@ def main():
       les deux noms de comptabilité et les deux colonnes de résultat. Une
       troisième comptabilité ou un troisième état demanderait de modifier ce
       code.
-    ⑩ EFFET — AJOUTE des lignes à la fin de `donnees/historique_mesures.csv` sous
+    ⑩ EFFET — Depuis le 02-12-2026 (A-1148), AJOUTE aussi une ligne par stratégie
+      sans point mort à `rapports/FICHES_MISES_A_PART.csv` sous `base`
+      (CONTRATS_DES_FICHIERS.mettre_a_part). AJOUTE des lignes à la fin de `donnees/historique_mesures.csv` sous
       le dossier de sortie, ou le crée avec son en-tête s'il n'existe pas. Il ne
       réécrit jamais une ligne déjà présente. Mesuré le 19-09-2026 sur une copie :
       le fichier passe de 85 à 89 lignes et son empreinte change. LIT le journal
@@ -2720,6 +2726,12 @@ def main():
               f"cumul {l['cumul_net_eur']} EUR · C7 {l['verdict_c7']} · compteur {l['compteur']}/{l['seuil']}")
     print(f"ECRIT   : {dest} (empile, jamais ecrase)")
     _nc = [l for l in lignes if str(l['verdict_c7']).startswith(PREFIXE_NON_CHIFFRABLE)]
+    # CHAQUE STRATÉGIE SANS POINT MORT EST ÉCRITE AU FICHIER DES MISES À PART (A-1148), une ligne par stratégie : le
+    # fichier unique que tous les maillons tiennent (CONTRATS_DES_FICHIERS.mettre_a_part, R-708).
+    from CONTRATS_DES_FICHIERS import mettre_a_part as _mettre_a_part
+    for _sid in sorted({l['strategie'] for l in _nc}):
+        _v = next(l['verdict_c7'] for l in _nc if l['strategie'] == _sid)
+        _mettre_a_part(base, _sid, "point mort non chiffrable", _v, "MESURER_LA_PERFORMANCE")
     if _nc:
         print(f"ALERTE : {len(_nc)} ligne(s) SANS POINT MORT, faute de frais chiffrables — "
               + " | ".join(f"{l['strategie']} · {l['comptabilite']} : {l['verdict_c7']}" for l in _nc[:4]))

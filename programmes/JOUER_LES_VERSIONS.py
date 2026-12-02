@@ -843,7 +843,8 @@ def fusionner(fiche, version):
       [rend: 1]
     ⑥ TRAITEMENT — ① copier la fiche, avec le signal qu'elle nomme · ② y remplacer
       tp, sl, horizon, univers, et `quand_jouer` si la version le porte (REGLAGES_FACULTATIFS, lot W2e-FIX).
-    ⑦ UNITÉ — tp et sl en fractions ; horizon en séances.
+    ⑦ UNITÉ — tp et sl en fractions ; horizon en séances. Un seuil de 1 ou plus (100 % et plus) est écrit dans la
+      fiche en pourcents marqués « % » (`COMMUN.seuil_de_version_pour_la_fiche`, 02-12-2026).
     ⑧ POURQUOI — DECLINER le prescrit dans son en-tête : la version ne porte que
       ce qui varie, le reste vient de la fiche.
     ⑨ CE QUI CLOCHE — —
@@ -851,9 +852,11 @@ def fusionner(fiche, version):
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
     """
+    import COMMUN
     f = dict(fiche)
     for k in REGLAGES:
-        f[k] = version[k]
+        # UN SEUIL DE 100 % OU PLUS GARDE SA VALEUR (02-12-2026, A-1150) : « 1.5 » sans « % » serait relu +1,5 %.
+        f[k] = COMMUN.seuil_de_version_pour_la_fiche(version[k]) if k in ("tp", "sl") else version[k]
     for k in REGLAGES_FACULTATIFS:   # présent dans la version : il remplace celui de la fiche (lot W2e-FIX)
         if k in version:
             f[k] = version[k]
@@ -1272,13 +1275,16 @@ def main():
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête, ④.
     ⑤ SORTIE — UNE valeur : 0 ou 1, passée à la sortie du processus ; 2 quand un essai déclaré est refusé (A-863)
       ou quand le contrat de stratégie n'a pas pu être contrôlé (R-734, depuis le 19-11-2026 ; AVANT le calibrage
-      depuis le 20-11-2026, pour que le juge qui tombe faute de référentiel ne masque plus ce 2 par un 1).
+      depuis le 20-11-2026, pour que le juge qui tombe faute de référentiel ne masque plus ce 2 par un 1) ;
+      CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION (4) depuis le 02-12-2026 (E1-D5) : la fiche ne produit aucune opération
+      dans la partie de réglage — un résultat nommé, rien n'est joué ni écrit hors la mise à part.
       [rend: 1]
     ⑥ TRAITEMENT — Voir l'en-tête, ⑥.
     ⑦ UNITÉ — Voir l'en-tête, ⑦.
     ⑧ POURQUOI — Voir l'en-tête, ⑧.
     ⑨ CE QUI CLOCHE — Voir l'en-tête, ⑨.
-    ⑩ EFFET — Crée le fichier de résultats.
+    ⑩ EFFET — Crée le fichier de résultats ; depuis le 02-12-2026 (A-1148), ajoute à rapports/FICHES_MISES_A_PART.csv
+      sous la racine une ligne par refus du contrat (fiche ou version) et pour le résultat « aucune opération ».
     ⑪ TERMINAISON — Rend la main ; une exception imprévue efface le fichier
       provisoire puis remonte.
       [sort: non]
@@ -1406,6 +1412,8 @@ def main():
     try:
         refus_du_contrat = contrat.manques_du_contrat(fiche, base, J=J, mod_pos=mod_pos)
         if refus_du_contrat:
+            # MISE À PART, NOMMÉE (A-1148, 02-12-2026) : une ligne par motif, puis l'arrêt de CETTE fiche seule.
+            contrat.mettre_a_part_les_refus(base, sid, refus_du_contrat, "JOUER_LES_VERSIONS ②")
             return arreter("la fiche %s ne suit pas le contrat de stratégie (A-923) : %s"
                            % (sid, " ; ".join(refus_du_contrat)))
         refus_des_v = refus_des_versions(contrat, J, mod_pos, base, fiche, versions)
@@ -1413,6 +1421,11 @@ def main():
         print("ARRÊT : le contrat de stratégie n'a pas pu être contrôlé (R-734) : %s. Rien n'est joué." % e)
         return 2
     if refus_des_v:
+        # CHAQUE VERSION REFUSÉE EST MISE À PART, NOMMÉE (A-1148) ; le jeu des autres versions reste arrêté comme avant :
+        # l'assemblage exige un résultat par version de la combinatoire (consigné au BACKLOG par le lot SORTIR).
+        for _r in refus_des_v:
+            _idv, _motif = _r.split(" — ", 1)
+            contrat.mettre_a_part(base, _idv, contrat.critere_d_un_refus(_motif), _motif, "JOUER_LES_VERSIONS ②")
         return arreter("%d version(s) ne suivent pas le contrat de stratégie (A-923) : %s%s. Rien n'est joué."
                        % (len(refus_des_v), " ‖ ".join(refus_des_v[:5]), " ‖ …" if len(refus_des_v) > 5 else ""))
     print("CONTRAT DE STRATÉGIE : la fiche et les %d versions le suivent" % len(versions))
@@ -1556,9 +1569,12 @@ def main():
 
     ok, ligne_juge = calibrer_par_le_juge(base, sid, autre_cours, essai=jeton is not None, partie=(derniere, fin))
     print("CALIBRAGE PAR LE JUGE SEUL : %s" % ("OK" if ok else "ÉCHEC"))
-    if not ok or not ligne_juge:
-        return arreter("le juge des stratégies ne se calibre pas, ou n'a pas joué la fiche")
-    print("  le juge affiche : %s" % ligne_juge)
+    if not ok:
+        return arreter("le juge des stratégies ne se calibre pas")
+    # UN JUGE CALIBRÉ QUI N'AFFICHE AUCUNE LIGNE DE RÉSULTAT N'EST PLUS UN ÉCHEC D'EMBLÉE (E1-D5, 02-12-2026) : si la
+    # fiche ne produit aucune opération dans la partie de réglage, c'est un RÉSULTAT, nommé plus bas, une fois que ce
+    # programme l'a constaté lui-même ; sinon, l'arrêt dit lequel des deux a joué la fiche.
+    print("  le juge affiche : %s" % (ligne_juge or "aucune ligne de résultat"))
     # LE SIGNAL N'EST PLUS CHARGÉ ICI (A-542, 30-10-2026) : chaque fiche jouée le nomme, `jouer_une` le lit par
     # `signal_de_la_fiche` du juge, la seule lecture (R-708). LE MODULE DE POSITIONS, LA FICHE ET LE CONTRAT sont
     # chargés et contrôlés AVANT le calibrage depuis le 20-11-2026 (plus haut).
@@ -1621,8 +1637,22 @@ def main():
 
     # LA FICHE, JOUÉE SUR LA PARTIE DE RÉGLAGE SEULE, DOIT RETROUVER LA LIGNE DU JUGE SEUL, joué sur la même coupe.
     ref, _b_ref = jouer_une(dict(fiche), periode=periode_jouee)
+    if ref["n"] == 0 and not ligne_juge:
+        # LE RÉSULTAT « AUCUNE OPÉRATION » (E1-D5 ; A-208 : un zéro se DIT, il ne se tait pas et ne plante pas) : le juge
+        # et ce programme s'accordent — la fiche ne produit aucune opération dans la partie de réglage. Rien à calibrer
+        # ni à décliner : la fiche est mise à part sous ce nom, et le code dit un résultat, pas une panne.
+        _motif0 = ("la fiche ne produit aucune opération dans la partie de réglage (%s -> %s) : rien à comparer ni à "
+                   "décliner" % (periode_jouee[0], periode_jouee[1]))
+        print("RÉSULTAT : AUCUNE OPÉRATION — %s. Ce n'est pas une panne (code %d)."
+              % (_motif0, contrat.CODE_RESULTAT_AUCUNE_OPERATION))
+        contrat.mettre_a_part(base, sid, contrat.RESULTAT_AUCUNE_OPERATION, _motif0, "JOUER_LES_VERSIONS ②")
+        return contrat.CODE_RESULTAT_AUCUNE_OPERATION
+    if not ligne_juge:
+        return arreter("le juge des stratégies n'a affiché aucune ligne de résultat, ce programme trouve %d opération(s)"
+                       % ref["n"])
     if ref["n"] == 0:
-        return arreter("la fiche elle-même ne produit aucune opération dans la partie de réglage")
+        return arreter("la fiche elle-même ne produit aucune opération dans la partie de réglage, le juge affiche : %s"
+                       % ligne_juge)
     texte_ref = "{} operations . {} % de reussite . {:+,.2f} EUR".format(ref["n"], ref["wr"], ref["net"])
     print("  ce programme : %s" % texte_ref)
     if texte_ref != ligne_juge:

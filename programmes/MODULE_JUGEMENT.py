@@ -516,7 +516,8 @@ def _exiger_des_fractions(tp, sl):
       si elle vaut `None` · ③ la convertir en nombre et prendre sa valeur
       absolue · ④ lever si cette valeur atteint ou dépasse 1,0, en nommant le
       paramètre fautif et en indiquant la fonction à employer pour des
-      pourcents.
+      pourcents. Depuis le 02-12-2026 (A-1150) : la perte acceptée seule, et
+      seulement au-delà de 1,0.
     ⑦ UNITÉ — Elle contrôle que les valeurs reçues sont des FRACTIONS, c'est-à-dire
       strictement comprises entre −1 et 1 hors bornes.
     ⑧ POURQUOI — Un nom de fonction est une convention, et une convention ne
@@ -526,6 +527,10 @@ def _exiger_des_fractions(tp, sl):
       arrêté. Allonger le nom rendait l'erreur moins probable ; cette fonction
       la rend impossible au-dessus de 1,0.
     ⑨ CE QUI CLOCHE —
+      ⓪ (02-12-2026, A-1150, E1-D4) ELLE NE GARDE PLUS L'OBJECTIF : un objectif
+      de 100 % ou plus est une décision de Jean-Luc, pas une erreur d'unité ; un
+      appel qui passerait 4.0 pour +4 % en objectif n'est plus arrêté ici. La
+      perte acceptée n'est refusée qu'au-delà de 1,0 (100 % pile admis).
       ① Elle ne ferme que la moitié bruyante, et le fichier le dit déjà en
       commentaire sans que ce soit fermé. Un objectif de +0,9 % écrit `0.9` au
       lieu de `0.009` ne déclenche rien. Mesuré le 19-09-2026 avec les frais
@@ -574,8 +579,13 @@ def _exiger_des_fractions(tp, sl):
     # CE QUI LA FERMERAIT VRAIMENT : que l unite voyage DANS LA VALEUR, pas
     # seulement dans le nom de la fonction. Ce n est pas une ligne, c est un
     # changement de type, et il n a pas ete fait.
-    for nom, v in (("tp", tp), ("sl", sl)):
-        if v is not None and abs(float(v)) >= 1.0:
+    # DEPUIS LE 02-12-2026 (BACKLOG A-1150, décision de Jean-Luc à 13h29 : « Aucune borne haute pour l'objectif ; le
+    # stop limité à 100 % » ; défaut E1-D4 : un objectif de +150 % faisait lever la mesure du soir pour TOUTES les
+    # fiches) : l'OBJECTIF n'est plus contrôlé ici — 1,5 est une fraction légitime (+150 %), et la garde ne peut plus
+    # distinguer « +150 % » de « 1.5 écrit pour 1,5 % ». La PERTE ACCEPTÉE reste gardée, au-delà de 1,0 seulement :
+    # 1,0 (100 %, qui vaut « sans stop ») est admis ; au-delà, la fiche est refusée à l'entrée (critère A5 du contrat).
+    for nom, v in (("sl", sl),):
+        if v is not None and abs(float(v)) > 1.0:
             raise ValueError(
                 f"{nom}={v} n est pas une FRACTION : cette fonction attend 0.040 "
                 f"pour +4 %, pas 4.0. Pour des seuils en POURCENTS, employer "

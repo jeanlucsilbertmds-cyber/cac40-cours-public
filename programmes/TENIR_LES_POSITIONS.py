@@ -3269,7 +3269,8 @@ def tenir_pour_de_vrai(base):
       rien qui garantisse que les deux aboutissent.** Une interruption entre les
       deux laisserait des positions clôturées absentes du journal, ou l inverse —
       **et la mesure de performance lit les deux.**
-    ⑩ EFFET — **RÉÉCRIT les positions ouvertes et le journal des trades EN
+    ⑩ EFFET — (02-12-2026, A-1148) AJOUTE à rapports/FICHES_MISES_A_PART.csv une ligne par fiche qu'il met à part lui-même.
+      **RÉÉCRIT les positions ouvertes et le journal des trades EN
       ENTIER**, sauf sur une faute d'écriture, où RIEN n'est écrit · **crée les
       dossiers manquants** · **exécute le code du module et du juge des stratégies.**
     ⑪ TERMINAISON — Rend la main avec un code — 2 aussi quand la lecture des cours par
@@ -3511,6 +3512,12 @@ def tenir_pour_de_vrai(base):
               "les autres strategies sont tenues :")
         for _i, _m in _mises_a_part:
             print(f"     {_i} : {_m}")
+        # LE FICHIER UNIQUE DES MISES À PART (A-1148, 02-12-2026) : une ligne par fiche que CE programme écarte ; celles
+        # du détecteur y sont déjà, écrites par lui (`_par_le_detecteur`), et ne sont pas recopiées.
+        import CONTRATS_DES_FICHIERS as _CMP
+        for _i, _m in _mises_a_part:
+            if _i not in _par_le_detecteur:
+                _CMP.mettre_a_part(base, _i, "refusée au soir par le teneur", _m, "TENIR_LES_POSITIONS")
     for l in lignes_v:
         if l["id"] in _retenues:
             print(f"  horizon lu au registre · {l['id']} : "
