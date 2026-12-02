@@ -54,6 +54,8 @@ PREP = "programmes/PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES.py"
 MESURE = "programmes/MESURER_LA_PERFORMANCE_Lun_17-08-2026_19h30.py"
 JUGEMENT = "programmes/MODULE_JUGEMENT.py"
 JOUER = "programmes/JOUER_LES_VERSIONS.py"
+ENCHAINER = "programmes/ENCHAINER_LA_MOULINETTE.py"
+DECLINER = "programmes/DECLINER_LES_STRATEGIES.py"
 LABO = "C5-EI-PARAMS"        # vraie fiche du laboratoire (LABO) : le soir ne la lit pas, ses refus sont ceux du contrat
 QA = "C5E10-QA-V1"           # vraie fiche suivie par le soir (QA)
 
@@ -92,6 +94,10 @@ SABOTAGES = (
     ("S-FUS la fusion d'une version recopie de nouveau « 1.5 » tel quel (relu +1,5 %)", JOUER,
      '        f[k] = COMMUN.seuil_de_version_pour_la_fiche(version[k]) if k in ("tp", "sl") else version[k]',
      "        f[k] = version[k]", {"FUS"}),
+    ("S-ENC la fiche jugée écrite par ENCHAINER reprend « 1.5 » tel quel (SO-4 ① du RELU Cowork)", ENCHAINER,
+     '("tp", COMMUN.seuil_de_version_pour_la_fiche(v["tp"]))', '("tp", v["tp"])', {"ENC"}),
+    ("S-DEC DECLINER borne de nouveau l'objectif à 50 % (SO-4 ②)", DECLINER,
+     "<= COMMUN.pourcent_maximum_du_reglage(parametre)", "<= PREPARER.POURCENT_MAXIMUM", {"DEC"}),
 )
 
 
@@ -222,6 +228,23 @@ def sonde(racine):
         lu = (J.seuil_de_la_fiche(haut, "tp"), J.seuil_de_la_fiche(haut, "sl"), bas["tp"], bas["sl"])
         return lu == (1.5, 1.0, "0.04", "0.025"), "lu %s" % (lu,)
     e("FUS une version à +150 % / 100 % fusionnée garde sa valeur ; sous 1, le texte est inchangé", fus)
+
+    def enc():
+        # LA FICHE DE LA VERSION RETENUE, ÉCRITE AU REGISTRE DE LA COPIE PAR L'ENCHAÎNEUR (étape juger) : tp « 1.5 »
+        # (+150 %) doit s'y relire 1,5 (SO-4 ① du RELU Cowork du 02-12-2026).
+        import ENCHAINER_LA_MOULINETTE as EN
+        base = fiches["C5E10-OBS-V1"]
+        EN.ajouter_la_fiche(racine, "C5E10-OBS-V1", "E01", {"id_version": "SORTIR-ENC", "tp": "1.5", "sl": "0.025",
+                                                             "horizon": base["horizon"], "univers": base["univers"]})
+        f = CT.fiches_du_registre(os.path.join(racine, CT.REGISTRE_DES_STRATEGIES))["SORTIR-ENC"]
+        return J.seuil_de_la_fiche(f, "tp") == 1.5, "tp écrit %r" % f.get("tp")
+    e("ENC la fiche jugée écrite par ENCHAINER garde +150 %", enc)
+
+    def dec():
+        import DECLINER_LES_STRATEGIES as DE
+        a, b = DE.normaliser("tp", "150"), DE.normaliser("sl", "150")
+        return a is not None and b is None, "tp 150 -> %r · sl 150 -> %r" % (a, b)
+    e("DEC DECLINER admet un objectif de 150 %, refuse un stop de 150 % (A-1150)", dec)
     # LE FICHIER DES MISES À PART EST REMIS À ZÉRO pour la sonde suivante (ISO exige qu'il parte vide)
     f_map = os.path.join(racine, CT.FICHES_MISES_A_PART)
     if os.path.exists(f_map):

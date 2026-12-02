@@ -538,10 +538,14 @@ def cas_jouer_dehors(racine):
            sur_0500(horizon="300"), "pas assez de cours après la période")
     un_cas("JOUER, horizon de 5000 séances : la bande retirée mange toute la partie de réglage, refus",
            sur_0500(horizon="5000"), "aucune séance des 70 % ne reste avant la bande retirée")
-    d, f_out, _ = un_cas("JOUER, objectif écrit 1.5 au lieu d'une fraction : fusion fausse",
-                         sur_0500(tp="1.5"),
-                         ("fusion fausse pour %s-%s-0500" % (SID, ESSAI), "tp lu '1.5', version '1.5'"))
-    noter("JOUER, fusion fausse : le fichier provisoire est effacé", not os.path.exists(f_out + ".en_cours") and not os.path.exists(f_out))
+    # DEPUIS LE 02-12-2026 (A-1150, lot SORTIR) : « 1.5 » dans une combinatoire est une FRACTION légitime (+150 % pour
+    # l'objectif) ; la fusion l'écrit « 150.0% » (COMMUN.seuil_de_version_pour_la_fiche) et la « fusion fausse » d'avant
+    # n'est plus atteinte par une valeur de fiche. Le cas éprouve désormais le STOP de 150 % : impossible (critère A5),
+    # refusé par le contrat avant tout jeu, version et case nommées.
+    d, f_out, _ = un_cas("JOUER, stop écrit 1.5 (150 %) : le contrat refuse la version (A5)",
+                         sur_0500(sl="1.5"),
+                         ("ne suivent pas le contrat de stratégie", "%s-%s-0500 — sl" % (SID, ESSAI), "critère A5"))
+    noter("JOUER, version refusée : aucun fichier provisoire ni de résultats", not os.path.exists(f_out + ".en_cours") and not os.path.exists(f_out))
     # (20-11-2026, M5 du RELU e77edfacf) CHAQUE VERSION fusionnée passe le contrat de stratégie AVANT le calibrage et
     # avant tout jeu : un horizon 0 ou un code inconnu du référentiel y est refusé, la version et la case nommées.
     # Jusqu'au 20-11-2026, ces quatre cas atteignaient plus loin la fusion fausse (« horizon lu '0' »), « valeurs
@@ -755,7 +759,7 @@ def cas_jouer_dedans(racine):
     fiche = {"id": "F", "tp": "0.04", "sl": "0.025", "horizon": "20", "univers": "TTE"}
 
     def un_cas(nom, fragment, nb_fiches=1, ligne_juge="1 operations . 100.0 % de reussite . +10.00 EUR", leve=False,
-               derniere=None, **reglages):
+               derniere=None, code_attendu=1, **reglages):
         """Appelle `main` de JOUER_LES_VERSIONS dans ce processus, avec un faux juge, et juge le cas.
 
         ① RÔLE — Jouer un refus interne de JOUER_LES_VERSIONS.
@@ -770,8 +774,8 @@ def cas_jouer_dedans(racine):
           [rend: 0]
         ⑥ TRAITEMENT — ① fabriquer un dépôt factice, un registre, une combinatoire de deux versions · ② poser le
           faux juge dans `sys.modules`, les arguments dans `sys.argv`, un calibrage qui rend `ligne_juge` ·
-          ③ appeler `main` · ④ TOUT rétablir dans un `finally` · ⑤ exiger le code 1 ou l'erreur, le fragment, et
-          qu'aucun fichier ne reste.
+          ③ appeler `main` · ④ TOUT rétablir dans un `finally` · ⑤ exiger le code `code_attendu` (1 ; 4 pour le
+          résultat « aucune opération », 02-12-2026) ou l'erreur, le fragment, et qu'aucun fichier ne reste.
         ⑦ UNITÉ — —
         ⑧ POURQUOI — Ces refus ne s'atteignent pas avec de vraies données cohérentes.
         ⑨ CE QUI CLOCHE — Voir `faux_juge`, ⑨.
@@ -818,7 +822,7 @@ def cas_jouer_dedans(racine):
                 sys.modules["JUGE_DES_STRATEGIES"] = avant_mod
         texte = tampon.getvalue() + erreur
         reste = os.path.exists(f_out) or os.path.exists(f_out + ".en_cours")
-        ok = (bool(erreur) if leve else code == 1) and fragment in texte and not reste
+        ok = (bool(erreur) if leve else code == code_attendu) and fragment in texte and not reste
         noter(nom, ok, "code %s · erreur %r · fragment %s · fichier restant %s" % (code, erreur[:80], "vu" if fragment in texte else "ABSENT", reste))
 
     un_cas("JOUER (faux juge), juge importé d'ailleurs", "le juge importé n'est pas celui du dépôt", ailleurs=True)
@@ -841,8 +845,13 @@ def cas_jouer_dedans(racine):
     un_cas("JOUER (faux juge), cours qui ne couvrent pas la période déclarée : refus de couverture",
            "COUVERTURE DES COURS INSUFFISANTE : la fiche commence le 2000-01-03, les cours lus le 2024-01-02",
            porte=(True, [], ("2000-01-03", "2026-07-10")))
-    un_cas("JOUER (faux juge), le juge ne se calibre pas (aucune ligne de résultat)",
-           "le juge des stratégies ne se calibre pas", ligne_juge=None)
+    # DEPUIS LE 02-12-2026 (E1-D5, lot SORTIR) : un juge calibré sans ligne de résultat n'est plus « ne se calibre pas » ;
+    # si ce programme trouve des opérations, l'arrêt le dit (sans opération des deux côtés : résultat nommé, code 4).
+    un_cas("JOUER (faux juge), le juge n'affiche aucune ligne de résultat, ce programme joue des opérations",
+           "le juge des stratégies n'a affiché aucune ligne de résultat", ligne_juge=None)
+    # E1-D5 (02-12-2026) : le juge calibré sans ligne ET ce programme sans opération = un RÉSULTAT nommé, code 4.
+    un_cas("JOUER (faux juge), aucune opération des deux côtés : résultat nommé, code 4",
+           "RÉSULTAT : AUCUNE OPÉRATION", ligne_juge=None, n=0, code_attendu=4)
     un_cas("JOUER (faux juge), le juge seul dit autre chose", "ne rendent pas la même chose pour la fiche",
            ligne_juge="2 operations . 50.0 % de reussite . +5.00 EUR")
     un_cas("JOUER (faux juge), période différente pour une version", "période différente pour F-E01-2", leve=True,

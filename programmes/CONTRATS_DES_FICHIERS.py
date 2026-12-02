@@ -2295,6 +2295,9 @@ CRITERES_IMPOSSIBLES = (
 RAISON_DU_CRITERE = {c["numero"]: c["raison"] for c in CRITERES_IMPOSSIBLES}
 MARQUE_DU_CRITERE = " — critère %s : %s"
 CRITERE_HORS_TYPOLOGIE = "contrat (hors A1-A8)"
+# Les critères qui sont des contrôles NEUFS (aucun autre contrôle du contrat ne les voit) : eux seuls ajoutent un refus ;
+# les autres (A1, A2, A3, A4, A6, A7) nomment un refus que la porte 0 ou le contrôle de l'id rend déjà.
+CRITERES_QUI_AJOUTENT_UN_REFUS = ("A5", "A8")
 # Les cases que A1 contrôle, telles que la typologie v2 les nomme (« id, univers, période, module ou fonction du
 # signal ») ; une autre case vide (tp, sl, horizon…) reste un refus du contrat sans numéro — c'est A2 qui juge
 # l'absence de TOUTE sortie.
@@ -2667,7 +2670,8 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
       `J.lecture_du_soir` · ⑥ attribuer chaque motif à sa case (`_case_du_motif`) · ⑦ (02-12-2026, A-1148) les critères
       d'impossibilité : `criteres_impossibles` (A1 à A7) et, au contrôle de l'univers quand `tp` et `sl` passent,
       `objectif_sous_les_frais` (A8, MODULE_JUGEMENT chargé sous `racine` comme MODULE_POSITIONS) ; un refus dont la
-      case touche un critère reçoit « — critère A<n> : <raison> », un critère qu'aucun refus ne dit devient un refus ·
+      case touche un critère reçoit « — critère A<n> : <raison> » ; A5 et A8 (CRITERES_QUI_AJOUTENT_UN_REFUS), contrôles
+      neufs, deviennent un refus quand aucun refus ne les dit ·
       ⑧ trier dans l'ordre du contrat.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-923 : l'inventaire du 19-11-2026 (68 identifiants × 14 maillons) a trouvé des refus que `porte_0`
@@ -2826,7 +2830,10 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
         marques.append((case, motif))
     refus = marques
     for numero, case, lu in criteres:
-        if numero not in dits:
+        # SEULS A5 ET A8 SONT DES CONTRÔLES NEUFS (02-12-2026) : les autres critères NOMMENT un refus que le contrat rend
+        # déjà (porte 0, id, période) ; les ajouter ici doublerait ces contrôles, et le retrait de l'un ne se verrait
+        # plus (sabotage S5 de l'épreuve du contrat, « id vide accepté », resté vert sur 515c422f4 ; R-708).
+        if numero in CRITERES_QUI_AJOUTENT_UN_REFUS and numero not in dits:
             dits.add(numero)
             refus.append((case, lu + MARQUE_DU_CRITERE % (numero, RAISON_DU_CRITERE[numero])))
     ordre = {c: k for k, c in enumerate(CASES_DU_CONTRAT)}
