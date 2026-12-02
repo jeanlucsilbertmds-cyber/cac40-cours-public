@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=VeriteJuge,VenteUnique,Moulinette,JugeLecteur,Lanceur,Pilotage,ContratNuit,ContratSabot,BaremeFrais
+pointe=66e7a8a032950ce3a32e32160ff9c121f42b556f
