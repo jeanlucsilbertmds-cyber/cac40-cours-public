@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Bloc5A,PorteEntree
+pointe=40b9b83871d6abb2d9fb630d43d8218c10747a39
