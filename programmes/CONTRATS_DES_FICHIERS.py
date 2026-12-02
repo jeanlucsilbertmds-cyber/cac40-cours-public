@@ -3123,9 +3123,45 @@ MESUREURS_DU_JUGE = {
 # LES GAINS QUOTIDIENS DES VERSIONS ENVOYÉES AU JUGE (réunion I1 du plan R505, 28-11-2026 ; contradiction C3 de la
 # relecture V2) : un fichier par fiche, une ligne par (version, séance), gains en euros mesurés sur les 70 %. LU par
 # `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_les_series_des_versions_envoyees`, d'où `k_du_juge` tire k (A-1082, A-772).
-# ÉCRIVAIN : AUCUN au 28-11-2026 (à faire écrire par la moulinette ; Section 0 du BACKLOG) — sans lui, k est INCONNU.
+# ÉCRIVAIN (lot SERIESK, 28-11-2026) : la moulinette, `JOUER_LES_VERSIONS.series_des_versions`, à côté de son fichier de
+# résultats (`chemin_des_series_a_cote`), par une fabrication UNIQUE : `MODULE_COURBE_DU_COMPTE.courbe_du_compte`, champ
+# `gains_eur` (gain du compte de chaque séance, valorisé chaque soir à la clôture, frais le jour de la vente — la méthode
+# de l'expert du 14-11-2026) ; l'assemblage des tranches les réunit ; l'enchaîneur (étape juger) les pose au chemin
+# SERIES_DES_VERSIONS_ENVOYEES pour la version jugée. Les MÊMES colonnes partout. FORME CREUSE : une ligne par séance où
+# la version tient une position ; LE CALENDRIER EST L'UNION DES DATES DU FICHIER (le lecteur l'établit ainsi) : une
+# séance où aucune version ne tient de position s'écrit par une ligne à 0 de la première version qui a des opérations
+# (gain nul exact, rien n'est inventé). Une version sans aucune opération terminée n'a AUCUNE ligne (série nulle,
+# exclue de la corrélation : expert du 14-11, ligne 64). Aucune date à la frontière 70/30 ni après : l'écrivain refuse,
+# et le lecteur refuse quand on lui donne la frontière. Sans ce fichier, k est INCONNU. Les gains s'écrivent par repr()
+# (le flottant exact, relu à l'identique).
 SERIES_DES_VERSIONS_ENVOYEES = "donnees/SERIES_DES_VERSIONS_ENVOYEES_AU_JUGE/{fiche_id}.csv"
 SERIE_D_UNE_VERSION_ENVOYEE = ["id_version", "date", "gain_eur"]
+SUFFIXE_DES_SERIES_A_COTE = "_SERIES_QUOTIDIENNES.csv"
+
+
+def chemin_des_series_a_cote(f_resultats):
+    """Rend le chemin du fichier des séries quotidiennes écrit à côté d'un fichier de résultats de la moulinette.
+
+    ① RÔLE — Nommer UNE fois (R-708 : deux écritures d'une même chose divergent toujours) le fichier des séries que
+      JOUER écrit, que l'assemblage réunit et que l'enchaîneur pose pour le juge (lot SERIESK, 28-11-2026).
+    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.main` et `assembler` ; `ENCHAINER_LA_MOULINETTE.faire` (juger) ;
+      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.calibrer_sur_c5` ; les épreuves.
+    ③ ENTRÉE — `f_resultats` : le chemin d'un fichier de résultats ou de tranche (exemple réel de l'enchaîneur :
+      `CHAINE_C5E10-OBS-V1_E01/e2/tranche_0.csv`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le chemin, même dossier, « .csv » final remplacé par SUFFIXE_DES_SERIES_A_COTE
+      (`…/e2/tranche_0_SERIES_QUOTIDIENNES.csv`).
+      [rend: 1]
+    ⑥ TRAITEMENT — retirer « .csv » s'il termine le nom, ajouter le suffixe.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Les séries suivent leur fichier de résultats : une tranche, ses séries ; un assemblage, les siennes.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    base = f_resultats[:-4] if f_resultats.endswith(".csv") else f_resultats
+    return base + SUFFIXE_DES_SERIES_A_COTE
 SEUILS_EN_ATTENTE_DU_REGISTRE = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
 SEUIL_EN_ATTENTE = ["cle", "valeur", "sens", "source"]
 # Lot W2c (27-11-2026) : les deux seuils de la ressemblance pour la mise en service (A-791, étape 6 ⑤), lus par

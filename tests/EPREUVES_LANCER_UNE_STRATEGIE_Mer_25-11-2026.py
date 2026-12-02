@@ -112,6 +112,14 @@ if sys.argv[1] == "--assembler":
     if len(par_id) != len(toutes) or set(par_id) != set(ids):
         print("doublure : assemblage refusé, version en double ou manquante"); sys.exit(1)
     ecrire(sortie, [par_id[i] for i in ids])
+    # depuis le lot SERIESK (02-12-2026, A-1082) le vrai assemblage écrit À CÔTÉ les séries quotidiennes, que
+    # l'enchaîneur (étape juger) pose pour k ; la doublure écrit ce fichier au nom et à l'en-tête du CONTRAT (R-708),
+    # gains nuls (aucun cours réel n'est lu)
+    import CONTRATS_DES_FICHIERS as C
+    with open(C.chemin_des_series_a_cote(sortie), "w", newline="") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(C.SERIE_D_UNE_VERSION_ENVOYEE)
+        w.writerows([i, "2024-01-02", 0.0] for i in ids)
     sys.exit(0)
 comb, sortie, tranche = sys.argv[2], sys.argv[3], sys.argv[4]
 try:

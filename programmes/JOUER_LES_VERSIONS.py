@@ -119,7 +119,11 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   dans un fichier provisoire — chiffres de la période JOUÉE (depuis le 27-11-2026 : la partie de réglage, plus jamais
   la période entière) ET, colonnes « _70 », les mêmes par la coupure, les seules que le tri lit ; la version identique
   doit retrouver la fiche rejouée · ⑧ comparer au témoin de résultats s'il
-  existe · ⑨ renommer le fichier provisoire en fichier final.
+  existe · ⑨ renommer le fichier provisoire en fichier final · ⑩ (lot SERIESK,
+  28-11-2026) hors essai déclaré : la série quotidienne de chaque version (gain du compte
+  valorisé chaque soir à la clôture, par `MODULE_COURBE_DU_COMPTE.courbe_du_compte`), sur
+  la seule partie de réglage, écrite à côté des résultats (`series_des_versions`) ; le
+  compte des essais par ressemblance (k, A-1082) la lit.
   OÙ VIT LA FIN CALCULÉE : dans la colonne `periode_fin` de chaque ligne du
   fichier de résultats (la fin réellement jouée) ; la fin écrite dans la fiche
   est recopiée à côté, colonne `fin_ecrite_dans_la_fiche`, et le fichier de
@@ -165,8 +169,11 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   est celle de l'horizon chiffré le plus long : une version plus courte perd les séances entre sa propre bande et
   celle-là (prudence, aucune séance des 30 % lue) · ⑩ (V1-2) le fichier des 20 ans s'arrête au 2026-11-11.
 ⑩ EFFET — Crée le fichier de résultats, via un fichier provisoire `.en_cours`
-  effacé en cas d'échec s'il a été créé par ce lancement. Rien d'autre n'est
-  écrit : le juge est lancé avec `-B`.
+  effacé en cas d'échec s'il a été créé par ce lancement ; depuis le 28-11-2026 (lot
+  SERIESK, A-1082), hors essai déclaré, À CÔTÉ de lui le fichier des SÉRIES QUOTIDIENNES
+  de chaque version (`CONTRATS.chemin_des_series_a_cote`, colonnes
+  SERIE_D_UNE_VERSION_ENVOYEE ; `series_des_versions`), par le même geste provisoire,
+  renommé APRÈS les résultats. Rien d'autre n'est écrit : le juge est lancé avec `-B`.
 ⑪ TERMINAISON — Sort du programme avec le code 0, 1 ou 2 (voir ⑤). Le juge est lancé dans un
   processus séparé, sans limite de temps : s'il ne revenait pas, ce programme
   non plus.
@@ -278,13 +285,17 @@ def assembler(arguments):
     ④ exiger `versions_dans_l_essai` = la combinatoire entière et une seule valeur par colonne commune au tri ·
     ⑤ comparer l'ensemble au témoin de résultats ENTIER, sans filtre d'identifiants (`comparer_au_temoin` ; sous un
     autre barème que le témoin, les identifiants seuls) · ⑥ écrire dans l'ordre de la combinatoire, par un fichier
-    provisoire renommé.
+    provisoire renommé · ⑦ (lot SERIESK, 28-11-2026) les SÉRIES QUOTIDIENNES de chaque tranche, à côté d'elle, lues par
+    `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_les_series_par_version` avec la frontière commune : refus d'une tranche
+    sans séries, d'une série d'une version hors de sa tranche, d'une séance à la frontière ou après, et de calendriers
+    qui ne sont pas les débuts d'une même liste de séances ; réunies à côté du fichier assemblé — refus d'un fichier
+    de séries déjà présent, APRÈS tous les refus de contenu (S4m d'Enchainer, 02-12-2026).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — le tri exige un fichier par essai.
     ⑨ CE QUI CLOCHE — les chiffres ne sont pas rejoués : l'assemblage recopie. `--cours=` compare des NOMS de
     fichier (chemins normalisés), pas les octets : l'empreinte des cours est gardée par la porte du juge
     (VERIFIER_LA_CHAINE.motifs, `empreinte_des_cours_jusqu_a`).
-    ⑩ EFFET — Écrit la sortie.
+    ⑩ EFFET — Écrit la sortie et, à côté, ses séries quotidiennes.
     ⑪ TERMINAISON — rend la main.
     [sort: non]
     """
@@ -301,9 +312,11 @@ def assembler(arguments):
     f_comb, f_out, tranches = arguments[0], arguments[1], arguments[2:]
     if os.path.exists(f_out):
         return arreter("le fichier de résultats existe déjà : %s" % f_out)
+    f_series = C.chemin_des_series_a_cote(f_out)
     ids = [v["id_version"] for v in csv.DictReader(open(f_comb, encoding="utf-8-sig"))]
-    vus = {}
+    vus, par_tranche = {}, {}
     for f in tranches:
+        par_tranche[f] = set()
         lecteur = csv.DictReader(open(f, encoding="utf-8"))
         if lecteur.fieldnames != list(C.RESULTATS_DES_VERSIONS):
             return arreter("%s : colonnes différentes du contrat RESULTATS_DES_VERSIONS" % f)
@@ -315,6 +328,7 @@ def assembler(arguments):
                                "d'autres cours ne s'assemble pas (A-1076)" % (f, r["id_version"], r["cours_joues"],
                                                                             attendu[0]))
             vus[r["id_version"]] = r
+            par_tranche[f].add(r["id_version"])
     hors, manque = sorted(set(vus) - set(ids)), [i for i in ids if i not in vus]
     if hors or manque:
         return arreter("%d versions hors de la combinatoire (%s) · %d versions de la combinatoire sans résultat (%s)"
@@ -342,12 +356,42 @@ def assembler(arguments):
     if ecarts:
         return arreter("l'ensemble assemblé diffère du témoin de résultats entier (%d écarts) : %s"
                        % (len(ecarts), " · ".join(ecarts[:5])))
+    # LES SÉRIES QUOTIDIENNES DES TRANCHES (lot SERIESK, 28-11-2026) : réunies, jamais recalculées ; lues par LE lecteur
+    # du contrat (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_les_series_par_version`, R-708), avec la frontière commune.
+    import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR
+    frontiere = communes["frontiere_70_30"].copy().pop()   # colonne commune au tri : une seule valeur (vérifié plus haut)
+    lignes_s, cal_par_tranche = [], {}
+    for f in tranches:
+        lues, raison = KR.lire_les_series_par_version(C.chemin_des_series_a_cote(f), frontiere)
+        if lues is None:
+            return arreter("%s : séries de la tranche refusées : %s" % (f, raison))
+        etrangeres = sorted(set(lues) - par_tranche[f])
+        if etrangeres:
+            return arreter("%s : séries de versions qui ne sont pas dans la tranche : %s" % (f, etrangeres[:3]))
+        cal_par_tranche[f] = sorted({d for g in lues.values() for d in g})
+        lignes_s.extend([vid, d, g] for vid, gains in lues.items() for d, g in gains.items())
+    # UN MÊME CALENDRIER : chaque tranche s'arrête à SA dernière sortie ; ses séances sont donc le DÉBUT de la réunion
+    # (mêmes séances jusqu'à sa dernière), sinon une tranche a lu d'autres cours et l'ensemble ne s'assemble pas.
+    union = sorted({d for c in cal_par_tranche.values() for d in c})
+    for f, c in cal_par_tranche.items():
+        if c and c != [d for d in union if d <= c[-1]]:
+            return arreter("%s : les séances de ses séries ne sont pas le début de celles des autres tranches" % f)
+    rang = {i: n for n, i in enumerate(ids)}
+    lignes_s.sort(key=lambda l: (rang[l[0]], l[1]))
+    # LE REFUS D'ÉCRASER LES SÉRIES VIENT APRÈS LES REFUS DE CONTENU (épreuve longue Enchainer, S4m, passage 46792601045,
+    # 02-12-2026) : un assemblage retiré laisse ses séries à côté ; refuser d'abord sur elles masquait le vrai motif
+    # (« versions de la combinatoire sans résultat »). Le refus demeure : rien n'est jamais écrasé.
+    if os.path.exists(f_series) or os.path.exists(f_series + ".en_cours"):
+        return arreter("le fichier des séries existe déjà : %s" % f_series)
+    prov_s = ecrire_les_series(f_series, lignes_s, C)
     with open(f_out + ".en_cours", "x", encoding="utf-8", newline="") as s:
         w = csv.DictWriter(s, fieldnames=list(C.RESULTATS_DES_VERSIONS))
         w.writeheader()
         w.writerows(vus[i] for i in ids)
     os.replace(f_out + ".en_cours", f_out)
-    print("ASSEMBLÉ : %s · %d versions de %d tranches" % (f_out, len(ids), len(tranches)))
+    os.replace(prov_s, f_series)
+    print("ASSEMBLÉ : %s · %d versions de %d tranches · séries : %s (%d séances)" % (f_out, len(ids), len(tranches),
+                                                                                     f_series, len(union)))
     return 0
 # D'OÙ VIENT LE RECUL MAXIMUM (A-1100) : il était lu, jusqu'au 27-11-2026, dans
 # donnees/combinatoires/RECUL_MAXIMUM_DE_LA_FIN.csv (26 séances, « PROVISOIRE, À DÉCIDER PAR JEAN-LUC », posé par
@@ -1110,6 +1154,115 @@ def comparer_au_temoin(f_comb, sid, essai, f_resultats, ids=None, chiffres=True,
     return ecarts
 
 
+def series_des_versions(jouees, ops_par_version, cours_du_jeu, cles, debut, derniere, frontiere, mod_jug, mod_courbe):
+    """Rend les lignes du fichier des séries quotidiennes de chaque version jouée, sur la partie de réglage seule.
+
+    ① RÔLE — Écrire, UNE fois et dans la moulinette, la série que le compte des essais par ressemblance lit (k, A-1082 ;
+      lot SERIESK du 28-11-2026) : avant ce lot, aucun programme du circuit ne l'écrivait, k restait INCONNU et
+      COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE refaisait la série lui-même dans son calibrage (une seconde fabrication, R-708).
+    ② CONTEXTE D'APPEL — `main`, après le jeu de toutes les versions et la comparaison au témoin, hors essai déclaré.
+    ③ ENTRÉE — `jouees` : les lignes de la combinatoire jouées (ordre du fichier) · `ops_par_version` : {id : (opérations
+      jouées, résumé du juge)} · `cours_du_jeu` : les cours COUPÉS à la dernière séance de la partie de réglage (clé de
+      valeur → séances) · `cles` : les clés des valeurs des univers de la combinatoire · `debut` : le début de la période
+      jouée · `derniere` : la dernière séance lue · `frontiere` : la frontière 70/30 · `mod_jug` : MODULE_JUGEMENT
+      chargé · `mod_courbe` : MODULE_COURBE_DU_COMPTE chargé.
+    ④ CONDITIONS D'ENTRÉE — Dates AAAA-MM-JJ ; chaque opération terminée entre et sort sur une séance des cours du jeu.
+    ⑤ SORTIE — DEUX valeurs : la liste des lignes [id_version, date, gain en euros (flottant)] dans l'ordre des
+      versions puis des dates, et un résumé {versions_avec_serie, versions_sans_operation, seances, premiere, derniere,
+      ecart_max_au_gain_net}.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① opérations TERMINÉES (`mod_jug.est_non_terminee`, la seule règle) · ② calendrier = les séances des
+      cours du jeu des valeurs de la combinatoire, du début de la période à la DERNIÈRE SORTIE des versions jouées (expert
+      du 14-11-2026, ligne 63) · ③ refus si ce calendrier atteint la frontière ou dépasse la dernière séance lue · ④ pour
+      chaque version qui a des opérations terminées : `mod_courbe.courbe_du_compte(ops, calendrier, clôtures)`, champ
+      `gains_eur` ; refus si sa somme s'écarte de plus d'un demi-centime du gain net du juge (`resumer`, arrondi au
+      centime) · ⑤ une ligne par séance où la version tient une position ; refus d'un gain non nul hors position ·
+      ⑥ chaque séance du calendrier sans aucune ligne : une ligne à 0 de la première version qui a une série.
+    ⑦ UNITÉ — Euros par séance ; dates AAAA-MM-JJ.
+    ⑧ POURQUOI — LA FABRICATION EST CELLE DE LA COURBE DU COMPTE (lot W2b, A-1071), pas une nouvelle : son `gains_eur`
+      est le gain du compte valorisé chaque soir à la clôture, frais le jour de la vente, 100 000 € par opération —
+      exactement la série de l'expert du 14-11-2026 (« gain quotidien en euros, valorisé chaque soir à la clôture »,
+      EXPERT_ESSAIS_SEMBLABLES l.55-56) ; R-708. Les cours du jeu sont déjà coupés avant la bande : la série ne peut
+      contenir que les 70 % ; le refus ③ le vérifie au lieu de le supposer.
+    ⑨ CE QUI CLOCHE — ① Sous --tranche, le calendrier d'une tranche s'arrête à SA dernière sortie : l'assemblage
+      réunit les calendriers (préfixes d'une même liste de séances) et le vérifie. ② Les positions non terminées sont
+      hors de la série (A-1108, comme la courbe) : leur gain latent n'entre pas dans k. ③ La mise est
+      MODULE_POSITIONS.CAPITAL, lue par la courbe ; un autre montant par trade changerait les euros, pas les corrélations.
+    ⑩ EFFET — Aucun (rend des lignes ; `main` les écrit).
+    ⑪ TERMINAISON — Rend la main ; lève ValueError sur un refus.
+      [sort: non]
+    """
+    terminees = {v["id_version"]: [o for o in ops_par_version[v["id_version"]][0] if not mod_jug.est_non_terminee(o)]
+                 for v in jouees}
+    sorties = [o["date_sortie"] for ops in terminees.values() for o in ops]
+    resume = {"versions_avec_serie": 0, "versions_sans_operation": 0, "seances": 0, "premiere": None, "derniere": None,
+              "ecart_max_au_gain_net": 0.0}
+    if not sorties:
+        resume["versions_sans_operation"] = len(jouees)
+        return [], resume
+    fin = max(sorties)
+    seances = sorted({b["date"] for c in cles for b in cours_du_jeu.get(c, []) if debut <= b["date"] <= fin})
+    if not seances or seances[-1] >= frontiere or seances[-1] > derniere:
+        raise ValueError("séries : le calendrier va jusqu'au %s, la frontière 70/30 est le %s et la dernière séance lue "
+                         "le %s — aucune séance des 30 %% ne s'écrit (R-505 v2, étape 3)"
+                         % (seances[-1] if seances else None, frontiere, derniere))
+    clotures = mod_courbe.clotures_des_cours(cours_du_jeu)
+    lignes, couvertes, premiere_avec_serie = [], set(), None
+    for v in jouees:
+        vid = v["id_version"]
+        if not terminees[vid]:
+            resume["versions_sans_operation"] += 1
+            continue
+        c = mod_courbe.courbe_du_compte(terminees[vid], seances, clotures)
+        net = ops_par_version[vid][1].get("net", 0.0)
+        ecart = abs(sum(c["gains_eur"]) - net)
+        resume["ecart_max_au_gain_net"] = max(resume["ecart_max_au_gain_net"], ecart)
+        if ecart > 0.005 + 1e-6:
+            raise ValueError("séries : la série de %s somme %.6f €, le juge rend %.2f € de gain net" % (
+                vid, sum(c["gains_eur"]), net))
+        for d, g, k in zip(c["dates"], c["gains_eur"], c["positions_ouvertes"]):
+            if k:
+                lignes.append([vid, d, g])
+                couvertes.add(d)
+            elif g != 0.0:
+                raise ValueError("séries : %s gagne %r € le %s sans position ouverte" % (vid, g, d))
+        premiere_avec_serie = premiere_avec_serie or vid
+        resume["versions_avec_serie"] += 1
+    for d in seances:
+        if d not in couvertes:
+            lignes.append([premiere_avec_serie, d, 0.0])
+    ordre = {v["id_version"]: i for i, v in enumerate(jouees)}
+    lignes.sort(key=lambda l: (ordre[l[0]], l[1]))
+    resume.update({"seances": len(seances), "premiere": seances[0], "derniere": seances[-1]})
+    return lignes, resume
+
+
+def ecrire_les_series(chemin, lignes, contrat):
+    """Écrit le fichier des séries quotidiennes au format du contrat, par un fichier provisoire.
+
+    ① RÔLE — L'écriture du fichier SERIE_D_UNE_VERSION_ENVOYEE (lot SERIESK), à un seul endroit.
+    ② CONTEXTE D'APPEL — `main` et `assembler`.
+    ③ ENTRÉE — `chemin` : le fichier final · `lignes` : [id_version, date, gain] · `contrat` : CONTRATS_DES_FICHIERS.
+    ④ CONDITIONS D'ENTRÉE — `chemin` et `chemin + ".en_cours"` n'existent pas.
+    ⑤ SORTIE — UNE valeur : le chemin du fichier PROVISOIRE écrit (l'appelant le renomme quand tout a tenu).
+      [rend: 1]
+    ⑥ TRAITEMENT — en-tête du contrat ; chaque gain par repr() (le flottant exact).
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — repr() relit le même flottant : la somme relue égale la somme écrite, au bit près.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Écrit `chemin + ".en_cours"`.
+    ⑪ TERMINAISON — Rend la main ; lève FileExistsError si le provisoire existe.
+      [sort: non]
+    """
+    provisoire = chemin + ".en_cours"
+    with open(provisoire, "x", encoding="utf-8", newline="") as s:
+        w = csv.writer(s, lineterminator="\n")
+        w.writerow(list(contrat.SERIE_D_UNE_VERSION_ENVOYEE))
+        for vid, d, g in lignes:
+            w.writerow([vid, d, repr(float(g))])
+    return provisoire
+
+
 def main():
     """Contrôle, calibre, puis joue toutes les versions.
 
@@ -1518,6 +1671,13 @@ def main():
     # avec un code de module, un signal ou une période différents ne se mêlent plus en un classement.
     empreinte_fiche = J.empreinte_des_reglages(fiche, lire_module)[0]
     provisoire = f_out + ".en_cours"
+    # LES SÉRIES QUOTIDIENNES À CÔTÉ DES RÉSULTATS (lot SERIESK, 28-11-2026 ; A-1082) : le compte des essais par
+    # ressemblance les lit ; hors essai déclaré (un essai n'est ni résultat ni sélection, il ne va pas au juge).
+    f_series = None if jeton is not None else contrat.chemin_des_series_a_cote(f_out)
+    if f_series is not None and (os.path.exists(f_series) or os.path.exists(f_series + ".en_cours")):
+        return arreter("le fichier des séries existe déjà : %s" % f_series)
+    ops_par_version = {}
+    provisoire_series = None
     cree = False  # on n'efface que ce qu'on a créé (relecture du 08-10-2026, N5)
     try:
         with open(provisoire, "x", encoding="utf-8", newline="") as s:
@@ -1550,6 +1710,7 @@ def main():
                     raise ValueError("période différente pour %s : %s" % (v["id_version"], b))
                 emb_v, r70 = partie_de_reglage(mod_jug, ops_r, seances_fiche, COMMUN.lire_horizon_ou_aucune(v["horizon"]),
                                                frontiere)
+                ops_par_version[v["id_version"]] = (ops_r, r)   # pour les séries quotidiennes (lot SERIESK)
                 if v is ident_v[0] and (r["n"], r.get("wr_exact"), r.get("net")) != (
                         ref_jouee["n"], ref_jouee.get("wr_exact"), ref_jouee.get("net")):
                     raise ValueError("la version %s, identique à la fiche, ne retrouve pas la fiche sur la période"
@@ -1604,11 +1765,28 @@ def main():
                 print("  %s" % e)
             os.remove(provisoire)
             return arreter("les résultats ne retrouvent pas le témoin : rien n'est écrit")
+        if f_series is not None:
+            # LA SÉRIE DE CHAQUE VERSION, PAR LA COURBE DU COMPTE (une seule fabrication, R-708), SUR LA PARTIE DE
+            # RÉGLAGE SEULE : `series_des_versions` refuse toute séance à la frontière ou après.
+            import MODULE_COURBE_DU_COMPTE as _MCC
+            _cles = sorted({mnemo.get(m, J.cle_valeur(m)) for v in jouees for m in codes(v["univers"])})
+            lignes_s, resume_s = series_des_versions(jouees, ops_par_version, cours_du_jeu, _cles, periode_jouee[0],
+                                                     derniere, frontiere, mod_jug, _MCC)
+            provisoire_series = ecrire_les_series(f_series, lignes_s, contrat)
+            print("SÉRIES QUOTIDIENNES (lot SERIESK, A-1082) : %d versions avec série, %d sans opération terminée (aucune "
+                  "ligne) · %d séances %s -> %s · écart max de la somme au gain net du juge %.6f € · frontière %s"
+                  % (resume_s["versions_avec_serie"], resume_s["versions_sans_operation"], resume_s["seances"],
+                     resume_s["premiere"], resume_s["derniere"], resume_s["ecart_max_au_gain_net"], frontiere))
     except BaseException:
         if cree and os.path.exists(provisoire):
             os.remove(provisoire)
+        if provisoire_series is not None and os.path.exists(provisoire_series):
+            os.remove(provisoire_series)
         raise
     os.replace(provisoire, f_out)
+    if provisoire_series is not None:
+        os.replace(provisoire_series, f_series)
+        print("ÉCRIT : %s" % f_series)
     print("ÉCRIT : %s · %d versions" % (f_out, len(jouees)))
     return 0
 
