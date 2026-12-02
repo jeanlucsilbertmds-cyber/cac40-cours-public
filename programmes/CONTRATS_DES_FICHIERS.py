@@ -2747,7 +2747,7 @@ def frais_non_chiffrables(mod_pos, nom_du_bareme, a_chiffrer):
     return out
 
 
-def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
+def manques_du_contrat(fiche, racine, J=None, mod_pos=None, mod_jug=None):
     """Rend la liste des cases d'une fiche qui manquent ou ne suivent pas le contrat de stratégie, chacune nommée.
 
     ① RÔLE — LE contrôle d'entrée d'une fiche dans la chaîne (A-923) : il APPELLE les contrôles existants, chacun pour
@@ -2760,7 +2760,9 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
     ③ ENTRÉE — `fiche` : un dictionnaire de champs (ligne du registre des stratégies) · `racine` : la racine du dépôt
       ou d'une copie (où sont le module de signal, le référentiel, le réglage du soir et MODULE_POSITIONS.py) · `J` :
       le module du juge (None : importé) · `mod_pos` : le module de positions (None : chargé sous `racine` comme le
-      juge le charge, `J.trouver` puis `J.charger_module`, gardé en mémoire par chemin).
+      juge le charge, `J.trouver` puis `J.charger_module`, gardé en mémoire par chemin) · `mod_jug` : le module
+      MODULE_JUGEMENT que lit le critère A8 (None : chargé sous `racine` de la même façon, par son chemin RÉSOLU,
+      gardé en mémoire par chemin ; donné : employé tel quel, ni cherché ni résolu — A-1182, sur le modèle de `mod_pos`).
     ④ CONDITIONS D'ENTRÉE — Une case absente vaut vide. Le référentiel des valeurs, MODULE_POSITIONS.py et
       donnees/VALEURS_TTF.csv se trouvent sous `racine`, sinon ContratImpossible.
     ⑤ SORTIE — UNE valeur : la liste des refus, VIDE si la fiche suit le contrat ; chaque refus est un texte
@@ -2782,7 +2784,8 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
       · ⑤ fiche suivie par le soir (`suivie_par_le_soir`) et seuils/horizon passés :
       `J.lecture_du_soir` · ⑥ attribuer chaque motif à sa case (`_case_du_motif`) · ⑦ (02-12-2026, A-1148) les critères
       d'impossibilité : `criteres_impossibles` (A1 à A7) et, au contrôle de l'univers quand `tp` et `sl` passent,
-      `objectif_sous_les_frais` (A8, MODULE_JUGEMENT chargé sous `racine` comme MODULE_POSITIONS ; univers « composition
+      `objectif_sous_les_frais` (A8, `mod_jug` s'il est donné, sinon MODULE_JUGEMENT chargé sous `racine` comme
+      MODULE_POSITIONS ; univers « composition
       du jour » : aucune valeur connue ici, A8 ne regarde rien — réunion 3, ⑫) ; un refus dont la
       case touche un critère reçoit « — critère A<n> : <raison> » ; A5 et A8 (CRITERES_QUI_AJOUTENT_UN_REFUS), contrôles
       neufs, deviennent un refus quand aucun refus ne les dit ·
@@ -2831,9 +2834,19 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
       le juge seul ne le font pas : un achat non chiffrable y lève FraisNonChiffrables au jeu (la fiche « EN ÉCHEC »,
       jamais un chiffre faux). Mesuré le 02-12-2026 sur le témoin des 20 ans : Teleperformance (TEP), dans l'indice du
       2024-01-02 au 2025-09-12, n'a aucune ligne en 2024 ni 2025 dans VALEURS_TTF — un jugement sur 2024-2025 tomberait.
+      ⑬ A8 SUIT LE MODULE DE JUGEMENT PAR SON CHEMIN RÉSOLU quand `mod_jug` n'est pas donné (lot SORTIR, 1817cfc0e) :
+      sur une racine dont programmes/ est fait de LIENS (le dépôt fabriqué de l'épreuve par propriétés, « --suite-seule »),
+      il chargeait MODULE_JUGEMENT du dépôt réel, et la garde A-945 de l'épreuve refusait la lecture (610 ouvertures
+      refusées, A945 JUG POS ACC rouges sur 66e7a8a03 et 9580fade5, 02-12-2026). Remède (A-1182) : le paramètre
+      `mod_jug`, comme `mod_pos` l'a été pour le même défaut le 20-11-2026 ; la suite passe le module qu'elle a chargé.
+      Le chemin résolu est GARDÉ quand `mod_jug` manque, comme pour `mod_pos` : la clé du cache `_MODULES_DU_CONTRAT`
+      est le fichier réel, deux racines liées au même fichier partagent un seul chargement, et changer cela ferait
+      diverger les deux branches (R-708). Les appelants qui ne passent pas `mod_jug` (PREPARER, JOUER_LES_VERSIONS,
+      VERIFIER_LA_CHAINE, les épreuves du contrat) gardent ce comportement ; aucune épreuve ne mesure qu'un `mod_jug`
+      DONNÉ est bien celui que lit A8, hors la suite (sabotage : retirer `mod_jug` de l'appel de la suite rougit A945).
     ⑩ EFFET — LIT le référentiel, VALEURS_TTF, le barème des frais et le réglage du soir ; CHARGE (exécute) le module de signal déclaré et
-      MODULE_POSITIONS ; garde en mémoire le chemin du référentiel de chaque racine (`_REFERENTIELS_DU_CONTRAT`). N'écrit rien.
-    ⑪ TERMINAISON — Rend la main, ou lève ContratImpossible (référentiel, MODULE_POSITIONS ou MODULE_JUGEMENT introuvables, référentiel,
+      MODULE_POSITIONS et MODULE_JUGEMENT quand `mod_pos` / `mod_jug` ne sont pas donnés ; garde en mémoire le chemin du référentiel de chaque racine (`_REFERENTIELS_DU_CONTRAT`). N'écrit rien.
+    ⑪ TERMINAISON — Rend la main, ou lève ContratImpossible (référentiel, MODULE_POSITIONS ou MODULE_JUGEMENT introuvables quand `mod_pos` / `mod_jug` manquent, référentiel,
       barème des frais ou VALEURS_TTF illisibles ou absents). Un module de signal dont le chargement ne revient pas bloque l'appel (⑪ de `signal_de_la_fiche`).
       [sort: non]
     """
@@ -2913,14 +2926,18 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
             # A8 — L'OBJECTIF COUVRE-T-IL LES FRAIS ? (A-1148, E1-D2) Demandé à la fonction du point mort, sous le même
             # barème, au début et à la fin de la période, sur les valeurs connues de l'univers.
             if not {"tp", "sl"} & {c for c, _ in refus}:
-                f_jug = J.trouver(racine, "MODULE_JUGEMENT.py")
-                if not f_jug:
-                    raise ContratImpossible("MODULE_JUGEMENT.py introuvable sous %s" % racine)
-                f_jug = _os.path.realpath(f_jug)
-                if f_jug not in _MODULES_DU_CONTRAT:
-                    _MODULES_DU_CONTRAT[f_jug] = J.charger_module(f_jug, "jug_du_contrat")
+                # `mod_jug` DONNÉ : employé tel quel, comme `mod_pos` (A-1182) — une racine de liens ne fait plus lire
+                # le module du dépôt réel. Absent : cherché sous `racine`, chemin résolu, gardé par chemin (⑨ ⑬).
+                if mod_jug is None:
+                    f_jug = J.trouver(racine, "MODULE_JUGEMENT.py")
+                    if not f_jug:
+                        raise ContratImpossible("MODULE_JUGEMENT.py introuvable sous %s" % racine)
+                    f_jug = _os.path.realpath(f_jug)
+                    if f_jug not in _MODULES_DU_CONTRAT:
+                        _MODULES_DU_CONTRAT[f_jug] = J.charger_module(f_jug, "jug_du_contrat")
+                    mod_jug = _MODULES_DU_CONTRAT[f_jug]
                 motif_a8 = objectif_sous_les_frais(fiche, [c for c in codes if c not in inconnus], list(bornes),
-                                                   mod_pos, _MODULES_DU_CONTRAT[f_jug], nom_du_bareme, J=J)
+                                                   mod_pos, mod_jug, nom_du_bareme, J=J)
                 if motif_a8:
                     a8.append(motif_a8)
     # ⑤ UNE FICHE SUIVIE PAR LE SOIR SE LIT COMME LE SOIR LA LIT (« sans stop », « aucune »)

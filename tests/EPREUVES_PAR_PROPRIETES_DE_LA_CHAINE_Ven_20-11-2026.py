@@ -123,6 +123,11 @@ USAGE
   suite : aucune vraie fiche, consigne du 20-11-2026). ⑨ `CONTRATS_DES_FICHIERS.manques_du_contrat` résout le chemin
   RÉEL de MODULE_POSITIONS (`realpath`) : sur un dépôt de liens, il chargeait le module du dépôt réel, et ses frais
   auraient lu les données réelles (292 ouvertures refusées par la garde, 20-11-2026) ; la suite lui passe `mod_pos`.
+  Même défaut, même remède pour MODULE_JUGEMENT, que le critère A8 du contrat (lot SORTIR, 1817cfc0e) chargeait par son
+  chemin résolu : 610 ouvertures refusées, A945 JUG POS ACC rouges sans sabotage (02-12-2026) ; la suite lui passe
+  `mod_jug`, le module qu'elle a chargé (A-1182). Les appels du maillon ① (`couche`, `chaine`, `soir`) et de
+  « --bout-en-bout » (`beb`) ne le passent pas : ① n'a pas de garde, et `beb` lie programmes/ en liens DURS que sa
+  garde permet.
   JOUER_LES_VERSIONS, TRIER_LES_VARIANTES, le juge et la mesure en ligne de commande ne sont pas joués : leur
   calibrage lit le témoin du golden ou les chiffres du golden (2000-2026), sans équivalent sur 2024 et après.
   ⑩ La suite : P5 (maillon ①) rejoue encore par `vendre` et `frais_aller_retour` (`ecarts_d_une_vente`) ; les
@@ -1414,7 +1419,7 @@ def juge_une_fiche(f, R, ctx, avec_juger):
     import contextlib
     CT, J = ctx["CT"], ctx["J"]
     try:
-        m = CT.manques_du_contrat(f, R, J=J, mod_pos=ctx["pos"])   # le module de R : le contrat, seul, le chercherait
+        m = CT.manques_du_contrat(f, R, J=J, mod_pos=ctx["pos"], mod_jug=ctx["jug"])   # les modules de R : le contrat, seul, les chercherait
     except Exception as e:  # noqa: BLE001 — R-734 : un contrat qui n'a pas tourné n'est pas un refus
         return "PLANTE", "contrat : %s: %s" % (type(e).__name__, str(e)[:160]), [], None, ""
     if m:
@@ -2184,7 +2189,7 @@ def suite(R, racine):
     lisibles = []
     for i in sorted(fiches):
         try:
-            if CT.manques_du_contrat(fiches[i], R, J=J, mod_pos=mod_pos):
+            if CT.manques_du_contrat(fiches[i], R, J=J, mod_pos=mod_pos, mod_jug=ctx["jug"]):
                 continue
             J.lecture_du_soir(R, fiches[i])
         except ValueError:      # le refus NOMMÉ du soir (JUGE.lecture_du_soir, ⑪ : « lève ValueError avec le motif »)
