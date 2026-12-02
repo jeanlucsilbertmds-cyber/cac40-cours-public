@@ -1949,7 +1949,11 @@ except (OSError, ValueError) as _e:
 # Codes au plus dans la table : une demande qui les nomme tous reste sous TAILLE_DE_DEMANDE (1 000 octets). 64 → 67 le
 # 29-11-2026 (lot ALIMENTER, décision de Jean-Luc de 13h53 de produire les preuves ; la table était pleine, et rien ne
 # se retire sans accord) : la demande qui nomme les 67 codes mesure 930 octets (pointe de 40 caractères comprise).
-EPREUVES_AU_PLUS = 67
+# 67 → 68 le 02-12-2026 (étape B1 du plan R505 : la famille de tranches « Banc », le banc des stratégies simulées
+# d'A-1094, qui doit tourner sur GitHub ; la table était pleine, et rien ne se retire sans accord) : une famille n'entre
+# pas dans « toutes » ; la demande qui nomme les 66 codes simples ET les 7 tranches des deux familles (MoulEssai, Banc)
+# mesure 984 octets (pointe de 40 caractères comprise), sous TAILLE_DE_DEMANDE.
+EPREUVES_AU_PLUS = 68
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
