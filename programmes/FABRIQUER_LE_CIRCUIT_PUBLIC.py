@@ -1949,7 +1949,12 @@ except (OSError, ValueError) as _e:
 # Codes au plus dans la table : une demande qui les nomme tous reste sous TAILLE_DE_DEMANDE (1 000 octets). 64 → 67 le
 # 29-11-2026 (lot ALIMENTER, décision de Jean-Luc de 13h53 de produire les preuves ; la table était pleine, et rien ne
 # se retire sans accord) : la demande qui nomme les 67 codes mesure 930 octets (pointe de 40 caractères comprise).
-EPREUVES_AU_PLUS = 67
+# 67 → 68 le 02-12-2026 (lot SHARPE du plan R505, A-1152 : le code « ShB1 », la reproduction du banc B1 par le calcul
+# unique du Sharpe dégonflé, plus de 2 minutes, donc sur GitHub ; la table était pleine, et rien ne se retire sans
+# accord). À LA FUSION AVEC B1, QUI PORTE AUSSI 67 → 68 : le total devient 69 ; la demande qui nomme tous les codes
+# mesure alors 989 octets, sous TAILLE_DE_DEMANDE (mesuré le 02-12-2026 : 961 octets sur la branche du lot, 70 codes
+# et tranches, pointe de 40 caractères ; + 28 octets pour « ,BancT0,BancT1,BancT2,BancT3 ») — à remesurer à la fusion.
+EPREUVES_AU_PLUS = 68
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
