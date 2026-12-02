@@ -322,6 +322,13 @@ SABOTAGES = {
     "S119_module_non_appele": [(FAB, "            if forme.porte_une_forme_de_jeton(octets):\n", "            if False:\n")],
     "S120_controles_admis": [(FAB, "            if controle is not None:\n", "            if False:\n")],
     "S121_borne_gh_remise_a_b": [(MOD, '(?<![A-Za-z0-9])gh[pousr]_', '\\bgh[pousr]_')],
+    # E8FIX (02-12-2026) : le motif ENTIER de MOD recopié dans le fabricant et passé à `fullmatch` doit rougir — le
+    # détecteur juge désormais un `fullmatch` comme un `fullmatch`, il ne doit pas en devenir aveugle.
+    "S151_motif_recopie_sous_fullmatch": [(FAB, 'MODULE_DU_JETON = "FORME_D_UN_JETON.py"\n',
+                                           'MODULE_DU_JETON = "FORME_D_UN_JETON.py"\n_AUTRE = lambda s: re.fullmatch('
+                                           'rb"github_pat_\\w{20,}|(?<![A-Za-z0-9])gh[pousr]_[A-Za-z0-9]{20,}'
+                                           '|https?://[^/\\s:@]+:[^/\\s@]+@|authorization:[ \\t]*basic[ \\t]+'
+                                           '[A-Za-z0-9+/=]{8,}", s, re.IGNORECASE)\n')],
     # Ancre sans le paquet qui suit coverage : numpy y a été inséré le 08-11-2026 (bloc 3, cas E7 de la lecture de la fiche).
     # A-891 (17-11-2026) : le pas qui vérifie les Python de l'empreinte n'écrit plus « command -v python3.13 » ;
     # l'épreuve de l'empreinte cherche python3.13 par shutil.which, E6 doit le voir.
@@ -429,6 +436,7 @@ MOTIFS_ATTENDUS = {
     "S119_module_non_appele": "E8 non refusé : JETON_M5_LOIN.py",
     "S120_controles_admis": "E8 non refusé : tests/outils/U16NB_M5.py",
     "S121_borne_gh_remise_a_b": "E8 motif : « jeton ghp_ collé derrière « _ » » non reconnu",
+    "S151_motif_recopie_sous_fullmatch": "E8 propriété : motif de jeton compilé hors de programmes/FORME_D_UN_JETON.py : programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py",
     "S150_python_compare_non_verifie": "E6 logiciel non vérifié avant la certification : python3.13",
     "S95_installation_en_echo": "E6 bis paquet de la certification privée non installé au public : coverage==7.16.2",
     'S122_series_sans_garde_des_parts': 'sans lire needs.jouer.result',
@@ -668,8 +676,10 @@ def motifs_de_jeton_compiles(source):
       [rend: 1]
     ⑥ TRAITEMENT — Pour chaque appel `x.<un de APPELS_A_MOTIF>(…)` dont le premier argument est une chaîne ou des
       octets littéraux : le compiler (re.IGNORECASE s'il figure parmi les autres arguments) ; c'est un motif de jeton
-      s'il reconnaît au moins un cas POSITIF de CAS_DU_MOTIF et AUCUN cas négatif. Un motif qui ne se compile pas est
-      ignoré.
+      s'il reconnaît au moins un cas POSITIF de CAS_DU_MOTIF et AUCUN cas négatif, reconnaître se jugeant COMME
+      L'APPEL L'EMPLOIE : `fullmatch` sur la chaîne entière, `match` sur son début, tout autre appel (`compile`
+      compris : l'emploi du motif compilé n'est pas suivi, sens prudent) par une recherche n'importe où. Un motif qui
+      ne se compile pas est ignoré.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une PROPRIÉTÉ, pas une liste d'écritures : « reconnaît un jeton et pas ses sosies ». Un motif qui
       reconnaît aussi un cas négatif (« \\w+ », « : ») n'est pas un motif de jeton ; une citation du mot n'est pas un
@@ -678,7 +688,9 @@ def motifs_de_jeton_compiles(source):
       chaîne de shell n'est pas vu : seul le littéral passé directement à re l'est. Un appel `.split(",")` d'une
       chaîne est examiné comme un motif : sans effet, une virgule seule reconnaît aussi des cas négatifs. · Il ne voit
       qu'une copie AUSSI STRICTE que les cas : une copie divergente (seuil abaissé, masquage plus lâche) ou appelée par
-      `from re import compile` ne se voit pas (relecture du tour 2, D2, cas P2, P4, P5).
+      `from re import compile` ne se voit pas (relecture du tour 2, D2, cas P2, P4, P5). · Sous `fullmatch` ou `match`,
+      une copie qui ne garderait QUE la branche de l'adresse à identifiants (sans « .* » autour) ne se voit pas : son
+      cas positif porte une suite après « @ ». Une copie du motif entier se voit (calibrage d'`epreuve_du_motif`, S151).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -700,8 +712,14 @@ def motifs_de_jeton_compiles(source):
         except (re.error, TypeError, ValueError):
             continue
         sous = (lambda s: s.encode("utf-8")) if isinstance(motif, bytes) else (lambda s: s)
-        if any(c.search(sous(ch)) for _, ch, pos in CAS_DU_MOTIF if pos) and \
-                not any(c.search(sous(ch)) for _, ch, pos in CAS_DU_MOTIF if not pos):
+        # LE MOTIF SE JUGE COMME L'APPEL L'EMPLOIE (E8FIX, 02-12-2026) : `fullmatch` exige la chaîne ENTIÈRE, `match`
+        # son DÉBUT, tout autre appel (compile compris, sens prudent) une recherche n'importe où. Juger un `fullmatch`
+        # par `search` prenait « module:fonction » de programmes/CONTROLER_LA_GRILLE.py pour un motif d'adresse à
+        # identifiants (il trouvait « u:s3cr3t » DANS la chaîne, que l'appel réel refuse) : CircuitPublic rouge du
+        # 29-11 au 02-12-2026, passages 46312422918, 46573729231, 46788281728.
+        juge = {"fullmatch": c.fullmatch, "match": c.match}.get(n.func.attr, c.search)
+        if any(juge(sous(ch)) for _, ch, pos in CAS_DU_MOTIF if pos) and \
+                not any(juge(sous(ch)) for _, ch, pos in CAS_DU_MOTIF if not pos):
             lignes.append(n.lineno)
     return lignes
 
@@ -722,6 +740,9 @@ def epreuve_du_motif(r):
       `porte_une_forme_de_jeton` ; ② calibrer le détecteur `motifs_de_jeton_compiles` sur un motif (doit être vu)
       et sur une citation du mot (ne doit pas l'être) ; ③ le passer sur chaque `.py` que publie le fabricant DE
       L'ÉPREUVE (`code_a_publier`, PROPRIETE : jamais la liste de la copie sabotée) : MOD doit être vu, et seul.
+      Depuis le 02-12-2026 (E8FIX), le calibrage ② compte aussi un motif de jeton passé à `fullmatch` et à `match`
+      (doit être vu) et le motif « MODULE:fonction » de programmes/CONTROLER_LA_GRILLE.py sous `fullmatch` (ne doit pas
+      l'être).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Superviseur R-759 du 05-11-2026 à 00h52 (D1, D2) : le motif attendu des sabotages S104 et S105 du
       tour 1 (« ne peuvent pas aller au dépôt public ») collait à n'importe quel refus ; une épreuve unitaire nomme le
@@ -747,6 +768,22 @@ def epreuve_du_motif(r):
         fautes.append("E8 propriété : le détecteur ne voit pas un motif de jeton (calibrage positif)")
     if motifs_de_jeton_compiles('import re\nM = re.compile(r"github' + '_pat_")\n'):
         fautes.append("E8 propriété : le détecteur prend une citation du mot pour un motif (calibrage négatif)")
+    # E8FIX (02-12-2026) : un motif de jeton passé à `fullmatch` ou à `match` reste vu ; le motif « MODULE:fonction »
+    # de la VRAIE ligne 428 de programmes/CONTROLER_LA_GRILLE.py (R-732), passé à `fullmatch`, n'est pas un jeton.
+    for appel in ("fullmatch", "match"):
+        if not motifs_de_jeton_compiles('import re\nM = re.' + appel + '(r"gh' + 's_[A-Za-z0-9]{20,}", s)\n'):
+            fautes.append(f"E8 propriété : le détecteur ne voit pas un motif de jeton passé à {appel} (calibrage positif)")
+    # … et un `compile` se juge toujours par une recherche : la seule branche de l'adresse à identifiants, qui ne
+    # couvre pas la chaîne entière de son cas, reste vue (un détecteur qui jugerait tout appel en `fullmatch` rougit).
+    if not motifs_de_jeton_compiles('import re\nM = re.compile(r"https?://[^/\\s:@]+:[^/\\s@]+@")\n'):
+        fautes.append("E8 propriété : le détecteur ne voit pas un motif d'adresse à identifiants compilé (calibrage positif)")
+    if motifs_de_jeton_compiles('import re\nm = re.fullmatch(r"([A-Za-z_][\\w-]*):([A-Za-z_]\\w*)'
+                                '(?:\\.([A-Za-z_]\\w*))?", ref)\n'):
+        fautes.append("E8 propriété : le détecteur prend « MODULE:fonction » sous fullmatch pour un motif de jeton "
+                      "(calibrage négatif)")
+    # … et `match` n'essaie que le DÉBUT : « mot:mot@ » ne trouve « u:s3cr3t@ » qu'au milieu de son cas positif.
+    if motifs_de_jeton_compiles('import re\nm = re.match(r"[a-z]+:[a-z0-9]+@", s)\n'):
+        fautes.append("E8 propriété : le détecteur juge un `match` comme une recherche n'importe où (calibrage négatif)")
     porteurs = {}
     for rel in PROPRIETE.code_a_publier(r):
         if rel.endswith(".py"):
