@@ -60,7 +60,7 @@ SABOTAGES = {
                                              "if sortie is not None and j <= sortie:")],
     "S02_departage_r207bis_retire": [(MP, "enveloppes = TP.departager_r207bis(enveloppes)",
                                       "enveloppes = list(enveloppes)")],
-    "S03_couture_sans_garde": [(MP, 'if tour == 1 and (_non_terminee(o) or not o["date_sortie"] < depart):',
+    "S03_couture_sans_garde": [(MP, 'if tour == 1 and (not o.get("date_sortie") or not o["date_sortie"] < depart):',
                                 "if False:")],
     "S04_creux_sur_le_seul_historique": [(MP, "seuil = MLI.seuils_1_sur_20_sur_5_ans(melange, rythme,",
                                           'seuil = MLI.seuils_1_sur_20_sur_5_ans(resumes[0]["nets"], rythme,')],
@@ -72,8 +72,13 @@ SABOTAGES = {
                                       "part = sum(1 for m in tires if m >= m_h) / len(tires)")],
     "S08_grappe_sans_le_meme_jour": [(MP, 'if p["date_signal"] <= o["date_signal"] < p["date_sortie"] and o is not p]',
                                       'if p["date_signal"] < o["date_signal"] < p["date_sortie"] and o is not p]')],
-    "S09_non_terminee_comptee": [(MP, 'return o.get("motif") == COMMUN.MOTIF_FIN_DES_DONNEES or not o.get("date_sortie")',
-                                  'return not o.get("date_sortie")')],
+    # S09 RETIRÉ le 02-12-2026 (lot A645) : sa cible n'existait plus depuis la réunion I1, et sous A-1154 la marque
+    # locale ne change plus aucun résultat du parcours (une position non terminée est vendue à la dernière séance : elle
+    # tient le jeton jusqu'au bout par sa date ; gain et relevé passent par la règle unique de MODULE_JUGEMENT, sabotée
+    # dans EPREUVES_DE_LA_REUNION_I1, S1 et S2). Recalé, il restait MUET (mesuré).
+    # S13 (réunion 2, A645-6) : le jeton d'une NON TERMINÉE remis jusqu'en « 9999-12-31 » — E7c doit rougir.
+    "S13_non_terminee_garde_le_jeton_pour_toujours": [(MP, 'sortie = o.get("date_sortie") or "9999-12-31"',
+                                                       'sortie = "9999-12-31" if _non_terminee(o) else o["date_sortie"]')],
     "S10_facon_de_tirer_non_controlee": [(MP, "    if tirage not in TIRAGES:\n        raise",
                                           "    if False:\n        raise")],
     "S11_r207bis_recopie": [(MP, "enveloppes = TP.departager_r207bis(enveloppes)",
@@ -357,17 +362,28 @@ def cas(prog, racine):
                and pi["grappes"]["premiers"]["taux_reussite_pct"] == (0.0 if perd < 0 else 100.0), pi["grappes"])
     essai("E6", e6)
 
-    # E7 — LES NON TERMINÉES (A-1100) : une opération restée ouverte à la fin garde le jeton jusqu'au bout et n'entre
-    # dans aucun gain ; elle est comptée à part.
+    # E7 — LES NON TERMINÉES (A-1100 ; A-1154, Jean-Luc 02-12-2026 à 16h04, qui remplace A-1108) : une opération restée
+    # ouverte à la fin garde le jeton jusqu'à SA date de sortie (ici la dernière séance : elle bloque B ; A645-6, E7c, pour
+    # une série plus courte), ENTRE dans le gain au dernier cours, et est comptée à part.
     def e7():
         cal = jours(30)
         ops = [op("A", cal[0], cal[2], 500.0, -100), op("Z", cal[5], cal[29], 9999.0, -100, motif="FIN_DES_DONNEES"),
                op("B", cal[10], cal[12], 700.0, -100)]
         m = P.mesurer_les_parcours(ops, (cal[0], cal[-1]), cal, P.CHOIX_AU_HASARD, 20, racine, GRAINE,
                                    tirages_du_seuil=200)
-        ok("E7a la NON TERMINÉE n'entre pas dans le gain, et bloque B", m["historique"]["gain_net_eur"] == 500.0
+        ok("E7a la NON TERMINÉE entre dans le gain (500 + 9 999 €, A-1154), et bloque B",
+           m["historique"]["gain_net_eur"] == 10499.0 and m["historique"]["operations"] == 2
            and m["historique"]["non_terminees"] == 1, m["historique"])
         ok("E7b elle est comptée à part dans les parcours", m["parcours_avec_non_terminee"] == 20)
+        # E7c — A645-6 (RELU Cowork du 02-12-2026, 16h51) : une valeur dont la SÉRIE S'ARRÊTE AVANT LES AUTRES (société
+        # sortie de la cote) est vendue à SA dernière séance (FIN_DES_DONNEES, A-1154) ; le jeton se libère à cette date,
+        # et le signal qui suit est PRIS. Avant la réparation, le jeton restait pris jusqu'en « 9999-12-31 ».
+        ops = [op("Z", cal[5], cal[8], -300.0, -100, motif="FIN_DES_DONNEES"), op("B", cal[10], cal[12], 700.0, -100),
+               op("C", cal[20], cal[22], 400.0, -100)]
+        r = P.prendre_en_un_jeton(ops, cal[0], P.ORDRE_R207BIS, racine)
+        ok("E7c une NON TERMINÉE à série courte libère le jeton à SA date de sortie : B et C sont pris (A645-6)",
+           [o["valeur"] for o in r["pris"]] == ["Z", "B", "C"] and not r["ignores"],
+           ([o["valeur"] for o in r["pris"]], [(o["valeur"], c) for o, c in r["ignores"]]))
     essai("E7", e7)
 
     # E8 — LES REFUS : façon de tirer inconnue, aucune façon par défaut, nombre de parcours nul, période nulle.

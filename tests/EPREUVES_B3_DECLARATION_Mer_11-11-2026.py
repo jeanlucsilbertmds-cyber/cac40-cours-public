@@ -54,6 +54,7 @@ _git_sans_la_machine = importlib.util.module_from_spec(_sp_git)
 _sp_git.loader.exec_module(_git_sans_la_machine)
 _git_sans_la_machine.isoler_git_de_la_machine()
 DECL = "programmes/DECLARER_UNE_STRATEGIE.py"
+CONTRATS = "programmes/CONTRATS_DES_FICHIERS.py"   # réunion 3 : cible du sabotage S16
 CODE = (DECL, "programmes/CONTRATS_DES_FICHIERS.py", "programmes/TENIR_LE_REGISTRE_DES_ESSAIS.py", "programmes/COMMUN.py",
         "programmes/JUGE_DES_STRATEGIES.py")   # le juge : LA lecture des colonnes du signal (REGARD tour 3, T2-D2)
 FICHE = "IND-001-RETEST"                       # vraie fiche du registre, au vrai module de signal
@@ -89,6 +90,9 @@ SABOTAGES = {
                                         "if False:")],
     "S13_jamais_non_jugeable": [(DECL, "etat=non_jugeable if champs else complete", "etat=complete")],
     "S14_engagee_remplacee_par_le_disque": [(DECL, "            ligne = engagee\n", "")],
+    # Réunion 3 (D1-R1) : la lecture prend la ligne d'une AUTRE fiche — L1b le voit dès que le fichier porte une ligne
+    "S16_ligne_d_une_autre_fiche_prise": [(CONTRATS, '        if ligne["fiche_id"] != canon:\n            continue\n',
+                                           "")],
     "S15_ecrivain_sans_la_forme": [(DECL, '    defauts += ["%s : %s" % (c, r) for c, r in par_champ.items() if c not in vides]\n', "")],
 }
 
@@ -214,9 +218,18 @@ def cas(copie, racine):
                 entete = next(csv.reader(f))
             ok("L1 vraie ligne : l'en-tête du fichier du dépôt est le contrat DECLARATION_DATEE",
                entete == C.DECLARATION_DATEE)
-            r = D.lire_la_declaration(d, FICHE, "2031-01-01T00:00:00+01:00")
-            ok("L1b le vrai fichier (en-tête seul) : NON_JUGEABLE, chaque champ exigé nommé, jamais []",
-               r["etat"] == "NON_JUGEABLE" and r["champs_en_defaut"] == C.champs_de_la_declaration_manquants(None)
+            # Réunion 3 (décision du Chat de 21h33, D1-R1, même principe qu'A-1174) : le vrai fichier PEUT porter des
+            # lignes (D1 d'IND-001-RETEST, 02-12-2026). L'hypothèse « en-tête seul » tombe ; la règle reste : une fiche
+            # du registre SANS ligne au fichier se lit NON_JUGEABLE, chaque champ exigé nommé, jamais []. La fiche
+            # éprouvée est la première du vrai registre qui n'a aucune ligne au vrai fichier.
+            with open(os.path.join(racine, C.DECLARATIONS_DATEES), encoding="utf-8-sig") as f:
+                declarees = {x["fiche_id"] for x in csv.DictReader(f)}
+            sans = next((i for i in C.lire_les_fiches(d) if i not in declarees), None)
+            r = D.lire_la_declaration(d, sans, "2031-01-01T00:00:00+01:00") if sans else None
+            ok("L1b le vrai fichier (%d ligne(s)) : une fiche du registre sans ligne (%s) se lit NON_JUGEABLE, chaque "
+               "champ exigé nommé, jamais []" % (len(declarees), sans),
+               r is not None and r["etat"] == "NON_JUGEABLE"
+               and r["champs_en_defaut"] == C.champs_de_la_declaration_manquants(None)
                and r["engagee"] is None and r["declaration"] is None, r)
             ok("L1c la lecture rend exactement les clés du contrat LECTURE_DE_LA_DECLARATION",
                list(r) == C.LECTURE_DE_LA_DECLARATION, list(r))

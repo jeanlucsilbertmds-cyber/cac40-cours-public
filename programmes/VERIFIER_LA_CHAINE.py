@@ -658,6 +658,107 @@ def porte_du_juge(racine, fiche, juge_fait=False, J=None, mod_pos=None):
         raise Impossible("%s: %s" % (type(e).__name__, e))
 
 
+def quand_jouer_de_la_chaine(racine, fiche, exiger=False):
+    """Rend le réglage « quand jouer » que la chaîne a joué pour une fiche MARQUÉE, lu dans SA combinatoire, ou None.
+
+    ① RÔLE — Donner au juge le réglage « quand jouer » d'une version de moulinette, que le registre ne porte pas
+      (A-1163 ①, décision déléguée au Chat le 02-12-2026 à 18h24 : le juge lit quand_jouer dans la combinatoire de la
+      chaîne pour une fiche marquée, sur le modèle de la marque A-921 ; on n'ajoute pas de colonne au registre).
+    ② CONTEXTE D'APPEL — Tous les lecteurs d'une fiche du registre qui en calculent l'empreinte des réglages ou la
+      jouent (lot JQUAND2, 02-12-2026 : le même défaut relevé ailleurs par la passe ② du lot JQUAND) :
+      `JUGE_DES_STRATEGIES.main` (une fois par fiche, avant toute porte ; la ligne « QUAND JOUER » n'est écrite
+      qu'après la porte), `JUGE_DES_STRATEGIES.versions_du_registre` (k à la date, `exiger`),
+      `JUGE_DES_STRATEGIES.jeton_d_essai`, `JUGER_UNE_FICHE.juger_une_fiche` (`exiger`), `main` ci-dessous ;
+      tests/EPREUVES_DU_JUGE_QUAND_JOUER_Mer_02-12-2026.py (Q5, Q6, Q7) et
+      tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py.
+    ③ ENTRÉE — `racine` : la copie où la chaîne a tourné · `fiche` : une ligne du registre (dictionnaire) ·
+      `exiger` : faux (défaut) ou vrai — vrai pour un appelant qu'aucune porte de la chaîne ne suit (k à la date, la
+      porte d'entrée du jugement), qui ne peut pas prendre « je ne sais pas » pour « toujours ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : None (fiche non marquée ; colonne `quand_jouer` absente de la combinatoire ; case vide ;
+      et, si `exiger` est faux : marque mal formée, chaîne, combinatoire ou ligne de la version absente, journal ou
+      combinatoire illisible), ou le texte de la case `quand_jouer` de la ligne de la version dans la combinatoire ①
+      témoignée, tel qu'écrit (exemple de l'épreuve : « BAISSE_CALME » pour FICT-JQUAND-E01-0002).
+    [rend: 1]
+    ⑥ TRAITEMENT — ① `marque_de` : non marquée → None ; marque mal formée → None, la porte du juge la refuse
+      ensuite avec SON motif (`marque_de` y lève « marque de moulinette mal formée ») — sous `exiger`, Impossible ·
+      ② le témoin « 1-decliner » du journal de la chaîne et son fichier ; absents ou illisibles → None : la porte du
+      juge (`porte_du_juge`, appelée ensuite) refuse alors la fiche avec SON motif (étape absente, chaîne
+      introuvable) — sous `exiger`, Impossible · ③ la ligne de la combinatoire dont `id_version` vaut
+      l'identifiant de la fiche après `norme` : aucune → None (la porte la refuse : absente du tri ③), sous `exiger`
+      Impossible ; plusieurs → Impossible · ④ colonne absente ou case vide → None · ⑤ si la fiche porte déjà une case
+      `quand_jouer` non vide qui ne se lit pas comme celle de la chaîne (`MODULE_QUAND_JOUER.lire_quand_jouer`), ou
+      si l'une des deux est illisible → Impossible : deux réglages pour une version, aucun n'est choisi en silence ·
+      ⑥ rendre la case.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Mesure de l'agent QUAND du 02-12-2026 : `ENCHAINER_LA_MOULINETTE.ajouter_la_fiche` ne recopie que
+      tp, sl, horizon, univers ; le juge refusait toute version « quand jouer » autre que « toujours » (empreinte des
+      réglages f22b… contre 2ab9… jouée par ②). Une version BAISSE_CALME jugée comme « toujours » serait une autre
+      stratégie que celle choisie (A-754). La combinatoire est le fichier où DECLINER a écrit la version : la lire ici
+      ne recalcule rien (R-708), et son empreinte est confrontée à son témoin par `motifs` à la porte du juge.
+    ⑨ CE QUI CLOCHE — ① La combinatoire est lue AVANT que `porte_du_juge` ne confronte son empreinte à son témoin :
+      une combinatoire changée fait refuser la fiche ensuite (la porte), mais la ligne « QUAND JOUER » du juge a déjà
+      été écrite. ② Le trou d'A-921 demeure : une fiche non marquée n'est pas touchée, son réglage est celui de sa case
+      (absente : « toujours »). ③ La case est rendue telle qu'écrite ; sa lecture (mots, mélanges) reste celle de
+      `MODULE_QUAND_JOUER.lire_quand_jouer`, au jeu et à l'empreinte. ④ Rendre None quand la chaîne manque laisse la
+      porte refuser seule : premier jet du 02-12-2026, la fonction levait, et l'arrêt « A-1163 » masquait les motifs
+      de la porte (sabotages S0 et S1 de tests/EPREUVES_ENCHAINER_LA_MOULINETTE_Jeu_19-11-2026.py, KO) ; second
+      jet : un journal mal formé levait encore ici, et la porte retirée restait rouge (S16, phase « contre », KO).
+      ⑤ Lot JQUAND2 : une marque mal formée levait encore ici, avant la porte (« ARRET (A-1163) » au lieu du motif de
+      la porte) ; réparé, éprouvé par P5 de tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py. ⑥ La combinatoire
+      est lue sous `racine` AU JOUR de l'appel, même par k à la date (`versions_du_registre`) : une chaîne refaite
+      depuis la date donne le réglage d'aujourd'hui. ⑦ « Colonne absente ou case vide » vaut « toujours » même sous
+      `exiger` : c'est ce qu'écrit DECLINER pour une version sans réglage ; une case effacée à la main n'est pas
+      distinguée — la porte la refuse (empreinte du fichier ① changée), k à la date ne la voit pas.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main, ou lève Impossible (version en double, réglage en conflit ou illisible ; sous
+      `exiger`, toute réponse « je ne sais pas » de ⑥ ① ② ③).
+    [sort: non]
+    """
+    try:
+        quoi = marque_de(fiche)
+    except Impossible:
+        if exiger:
+            raise
+        return None     # marque mal formée : la porte du juge la refuse ensuite, avec SON motif (P5, lot JQUAND2)
+    if quoi is None:
+        return None
+    ch = dossier(racine, *quoi)
+    try:
+        t = temoins(ch)
+        if exiger and "1-decliner" not in t:
+            raise Impossible("la fiche %r porte la marque %s %s, mais sa chaîne n'a pas de combinatoire témoignée (%s)"
+                             " : son réglage « quand jouer » est inconnu" % (fiche.get("id"), quoi[0], quoi[1], ch))
+        lignes = lire(os.path.join(ch, t["1-decliner"][0]), ["id_version"]) if "1-decliner" in t else []
+    except Impossible:
+        if exiger:
+            raise
+        return None     # journal ou combinatoire illisible : la porte du juge le dit, avec SON motif (S16)
+    trouvees = [l for l in lignes if norme(l["id_version"]) == norme(fiche.get("id"))]
+    if not trouvees:
+        if exiger:
+            raise Impossible("la version %r est absente de la combinatoire de sa chaîne (%s) : son réglage « quand "
+                             "jouer » est inconnu" % (fiche.get("id"), ch))
+        return None     # version absente de ① : la porte la refuse (absente du tri ③, réglages non joués)
+    if len(trouvees) > 1:   # écrit autrement que dans `fiche_du_registre` : la phase « contre3 » d'ENCHAINER y sabote ce texte-là
+        raise Impossible("la version %r est %d fois dans la combinatoire de sa chaîne (%s) : son réglage « quand jouer »"
+                         " est introuvable" % (fiche.get("id"), len(trouvees), t["1-decliner"][0]))
+    case = (trouvees[0].get("quand_jouer") or "").strip()
+    if not case:
+        return None
+    deja = (fiche.get("quand_jouer") or "").strip()
+    if deja:
+        import MODULE_QUAND_JOUER as Q
+        try:
+            pareil = Q.lire_quand_jouer(deja) == Q.lire_quand_jouer(case)
+        except ValueError as e:
+            raise Impossible("réglage « quand jouer » illisible pour %r : %s" % (fiche.get("id"), e))
+        if not pareil:
+            raise Impossible("la fiche %r porte quand_jouer %r, sa chaîne a joué %r : deux réglages pour une version"
+                             % (fiche.get("id"), deja, case))
+    return case
+
+
 def fiche_du_registre(racine, ident, fiches=None, absente_permise=False):
     """Rend LA fiche du registre de la racine dont l'identifiant vaut `ident` après `norme`.
 
@@ -703,10 +804,13 @@ def main(argv):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : 0, 1 ou 2 (voir ⑤ du fichier).
     [rend: 1]
-    ⑥ TRAITEMENT — `fiche_du_registre`, `porte_du_juge`, affichage.
+    ⑥ TRAITEMENT — `fiche_du_registre` ; le réglage « quand jouer » de la chaîne posé sur la fiche (sur une copie)
+      par `quand_jouer_de_la_chaine`, comme le juge le fait ; `porte_du_juge` ; affichage.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — —
-    ⑨ CE QUI CLOCHE — —
+    ⑧ POURQUOI — Lot JQUAND2 (A-1163 ①, passe ② du lot JQUAND, 02-12-2026) : sans le réglage, la vérification à la
+      main refusait une version BAISSE_CALME que le juge accepte (empreinte des réglages d'une fiche « toujours »
+      confrontée à celle que ② a jouée) — deux réponses à la même question (R-708).
+    ⑨ CE QUI CLOCHE — Le réglage n'est pas affiché ici (seul le juge le dit, après sa porte).
     ⑩ EFFET — affiche.
     ⑪ TERMINAISON — rend la main ; c'est `__main__` qui passe le code à `sys.exit`.
     [sort: non]
@@ -717,7 +821,11 @@ def main(argv):
         return 2
     racine = os.path.abspath(args[0])
     try:
-        m = porte_du_juge(racine, fiche_du_registre(racine, args[1]), "--juge-fait" in argv)
+        fiche = dict(fiche_du_registre(racine, args[1]))
+        qj = quand_jouer_de_la_chaine(racine, fiche)       # A-1163 : le réglage joué par ②, comme le juge (R-708)
+        if qj is not None:
+            fiche["quand_jouer"] = qj
+        m = porte_du_juge(racine, fiche, "--juge-fait" in argv)
     except Impossible as e:
         print("CONTRÔLE IMPOSSIBLE (R-734) : %s" % e)
         return 2

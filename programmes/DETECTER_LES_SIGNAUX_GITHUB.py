@@ -1010,7 +1010,8 @@ def main():
       ses fiches seraient mises à part (rien publié s il était le seul) — ce qui est le bon comportement, mais la cause
       afficherait « signal connu non retrouvé », **qui se lit comme un défaut du
       détecteur et non comme une donnée manquante.**
-    ⑩ EFFET — **ÉCRIT `donnees/signaux_du_jour.json`, EN ENTIER, à chaque
+    ⑩ EFFET — (02-12-2026, A-1148) AJOUTE à rapports/FICHES_MISES_A_PART.csv une ligne par fiche mise à part.
+      **ÉCRIT `donnees/signaux_du_jour.json`, EN ENTIER, à chaque
       exécution** — y compris la ligne `calcule_le`, qui dit QUAND les signaux ont
       été calculés. **Relancer ce programme hors du circuit écrase cette trace :
       une heure de midi sur une séance close la veille rend la preuve
@@ -1122,6 +1123,10 @@ def main():
     # les compte dans `fiches_mises_a_part`, et le pas de fin « Rougir si une fiche suivie a ete mise a part » rougit.
     if mod.mises_a_part:
         sortie["fiches_mises_a_part"] = [{"fiche": i, "motif": m} for i, m in mod.mises_a_part]
+        # ET AU FICHIER UNIQUE DES MISES À PART (A-1148, 02-12-2026), une ligne par fiche, sous la racine du soir.
+        from CONTRATS_DES_FICHIERS import mettre_a_part as _mettre_a_part
+        for i, m in mod.mises_a_part:
+            _mettre_a_part(racine, i, "mise à part par le détecteur", m, "DETECTER_LES_SIGNAUX")
     # LE CONTRAT TRANCHE AVANT D ECRIRE — 13-09-2026.
     # Le 12-09, ce programme ecrivait « date » quand TENIR attendait
     # « date_signal ». **Aucun des deux n avait tort : ils n avaient rien en

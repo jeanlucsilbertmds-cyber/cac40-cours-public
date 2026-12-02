@@ -113,12 +113,16 @@ SAB = {
     # Q-1 et Q-2 de Cowork (14-11-2026) : la garde M dans `jouer` avec un reçu (R12) ; la fenêtre de M épinglée (R11)
     "S30 la garde M absente de la porte à reçu": ("        if _refus_m:\n            raise UniversBorneSurLeRegard",
                                                  "        if False:\n            raise UniversBorneSurLeRegard"),
-    "S31 la fenêtre de M coupée au 2015-12-31": ("m_regard += sum(1 for d in jours if r_debut <= d <= r_fin)",
-                                                "m_regard += sum(1 for d in jours if r_debut <= d <= \"2015-12-31\")"),
+    # S31 et S28 recalés le 02-12-2026 (lot UNIVERS) : la présence des sociétés se lit par `presence_des_societes`
+    # (R-708, une écriture avec la composition du jour) ; `composition_hors_univers` en garde le filtre — même intention.
+    "S31 la fenêtre de M coupée au 2015-12-31": ("m_regard += sum(1 for d in s[\"jours\"] if r_debut <= d <= r_fin)",
+                                                "m_regard += sum(1 for d in s[\"jours\"] if r_debut <= d <= \"2015-12-31\")"),
     # K-9 de Cowork (14-11-2026) : une seule écriture de « les séances touchent la fenêtre » (R12)
     "S32 la fenêtre du regard jamais touchée": ("    return bool(premiere) and not (str(premiere) > fin or str(derniere) < debut)",
                                                 "    return False"),
-    "S28 la garde M compte les sociétés écrites dans l'univers": ("        if mnemos[numero] & univers:\n            continue\n", ""),
+    "S28 la garde M compte les sociétés écrites dans l'univers": (
+        "        if s[\"sortie\"] is not True or s[\"mnemoniques\"] & univers:\n",
+        "        if s[\"sortie\"] is not True:\n"),
     "S29 la ligne de la garde M non affichée": ("            _ligne_signal += \"\\n\" + _ligne_m\n", "            pass\n"),
     "S24 une clé prise deux fois admise": ("        if v in cours:\n            raise ValueError(\"le lecteur unique rend deux",
                                            "        if False:\n            raise ValueError(\"le lecteur unique rend deux"),
@@ -148,6 +152,39 @@ def charger(chemin, racine):
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
+
+
+def univers_ecrit_d_avant(racine, B, fiche):
+    """Rend la fiche avec un univers ÉCRIT : elle-même, ou, si elle porte « COMPOSITION DU JOUR », les valeurs d'aujourd'hui.
+
+    ① RÔLE — Garder à R11 et R12 leur sujet (la garde M d'un univers ÉCRIT, sur la vraie fiche d'IND-001-RETEST) depuis
+      que cette fiche porte l'univers « COMPOSITION DU JOUR » (lot UNIVERS2, 02-12-2026, A-780) : `composition_hors_univers`
+      refuse ce mot (ValueError ; sa garde est `composition_sans_cours`, éprouvée par
+      tests/EPREUVES_DE_LA_COMPOSITION_DU_JOUR_Mer_02-12-2026.py).
+    ② CONTEXTE D'APPEL — R11 et R12 de `cas`.
+    ③ ENTRÉE — `racine` : la racine éprouvée · `B` : le juge chargé · `fiche` : la dernière ligne d'IND-001-RETEST.
+    ④ CONDITIONS D'ENTRÉE — Un seul référentiel des valeurs (`B.trouver(racine, "REFERENTIEL_VALEURS")`).
+    ⑤ SORTIE — UNE valeur : `fiche` telle quelle si son univers est écrit ; sinon une copie dont l'univers est la liste
+      des mnémoniques du référentiel non marqués hors univers, dans son ordre — ce que la fiche portait avant le
+      02-12-2026 (39 codes, mesuré : identique au caractère près).
+      [rend: 1]
+    ⑥ TRAITEMENT — `B.est_la_composition_du_jour` (R-708) ; lecture du référentiel.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R11 compare M à un calcul indépendant pour un univers écrit (61 284 au superviseur du 14-11-2026) ;
+      R12 exige le refus « UniversBorneSurLeRegard » d'un univers écrit, avant le reçu.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit le référentiel.
+    ⑪ TERMINAISON — Rend la main, ou lève (référentiel introuvable).
+      [sort: non]
+    """
+    import csv as _csv
+    if not B.est_la_composition_du_jour(fiche["univers"]):
+        return fiche
+    f_ref = B.trouver(racine, "REFERENTIEL_VALEURS")
+    lignes = [l for l in open(f_ref, encoding="utf-8-sig") if not l.startswith("#")]
+    codes = [(r.get("mnemonique") or "").strip() for r in _csv.DictReader(lignes)
+             if (r.get("mnemonique") or "").strip() and not (r.get("hors_univers") or "").strip()]
+    return dict(fiche, univers=",".join(codes))
 
 
 def seances(*dates):
@@ -560,7 +597,8 @@ def cas(copie, racine):
 
         def r11():
             # la garde M, fonction seule : l'univers écrit d'IND-001-RETEST, et le même avec UG (sortie) ajouté
-            f11 = contrat.fiches_du_registre(B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"]
+            f11 = univers_ecrit_d_avant(racine, B, contrat.fiches_du_registre(
+                B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"])
             u = B.mnemoniques_de_l_univers(f11["univers"])
             m1 = B.composition_hors_univers(racine, f11, "2000-01-03", "2026-10-30")
             m2 = B.composition_hors_univers(racine, dict(f11, univers=f11["univers"] + ",UG"), "2000-01-03", "2026-10-30")
@@ -575,7 +613,8 @@ def cas(copie, racine):
         def r12():
             # Q-1 de Cowork : la porte qui consomme le regard unique passe un reçu à `jouer` ; la garde M doit l'arrêter
             # AVANT la vérification du reçu (un reçu fictif : sans la garde, c'est le reçu qui serait refusé, autrement)
-            f12 = contrat.fiches_du_registre(B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"]
+            f12 = univers_ecrit_d_avant(racine, B, contrat.fiches_du_registre(
+                B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"])
             c12, l12 = B.lire_par_le_lecteur(racine, HISTORIQUE, mnemo)
             try:
                 B.jouer(f12, c12, mnemo, B.signal_de_la_fiche(racine, f12), pos, periode=("2000-01-03", "2023-12-29"),

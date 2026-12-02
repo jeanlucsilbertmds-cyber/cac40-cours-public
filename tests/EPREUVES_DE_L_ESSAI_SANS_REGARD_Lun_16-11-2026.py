@@ -720,7 +720,8 @@ def cas_longs(copie, dossier):
     """Joue les cas longs, sur les 20 ans ; rend la liste des cas faux. ① RÔLE — Les refus « comme aujourd'hui » et
     l'essai joué de bout en bout. ② CONTEXTE D'APPEL — `main`, Z0 seulement. ③ ENTRÉE — la copie ; un dossier de
     travail. ④ CONDITIONS D'ENTRÉE — `ajouter_les_fiches` a tourné. ⑤ SORTIE — UNE valeur : la liste. [rend: 1]
-    ⑥ TRAITEMENT — E2b ESSAI-IND-001 sans l'option dans un dépôt → code 1, refus du regard ; E3 ESSAI-C5-2000-2026 sans
+    ⑥ TRAITEMENT — E2b ESSAI-IND-001 sans l'option dans un dépôt → code 1, refus du regard (ou de la garde M de la
+    composition du jour, depuis le 02-12-2026) ; E3 ESSAI-C5-2000-2026 sans
     l'option → code 1, « REFUSEE (garde M, regard unique) » ; E4b et E10 avec l'option (`juge_d_essai_complet`) :
     juge → 0, toutes lignes marquées, calibré, des opérations, hasard joué, voisinage NON joué (A-866), aucun échec ; moulinette → 0, colonne d'essai écrite ; état
     de la copie identique avant et après ; le tri refuse le vrai fichier. ⑦ UNITÉ — Des secondes. ⑧ POURQUOI — fiche
@@ -730,7 +731,10 @@ def cas_longs(copie, dossier):
     subprocess.run(["git", "init", "-q", copie], check=True)
     try:
         code, sortie = lancer(copie, JUGE, copie, "ESSAI-IND-001", "--cours=" + VINGT_ANS)
-        if code != 1 or not ("REFUSEE (garde M, regard unique)" in sortie or "RegardNonInscrit" in sortie):
+        # (lot UNIVERS2, 02-12-2026) la ligne recopiée d'IND-001-RETEST porte l'univers « COMPOSITION DU JOUR » : sa
+        # garde M est celle de la composition, au texte « REFUSEE (garde M, composition du jour, regard unique) »
+        if code != 1 or not ("REFUSEE (garde M, regard unique)" in sortie or "RegardNonInscrit" in sortie
+                             or "REFUSEE (garde M, composition du jour, regard unique)" in sortie):
             faux.append("E2b sans option dans un dépôt : code %d, %r" % (code, sortie[-300:]))
     finally:
         shutil.rmtree(os.path.join(copie, ".git"), ignore_errors=True)

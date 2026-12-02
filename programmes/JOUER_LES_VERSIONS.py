@@ -150,7 +150,13 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   fins différentes, alors que le bloc 5g ① veut une fin commune (question posée
   à Jean-Luc dans echanges/A_RELIRE_TRI.md) ; une valeur dont les cours
   s'arrêtent tôt (sortie de la cote) ramène la fin de TOUTES les versions — au
-  plus de `recul_maximum` séances (délai chiffré le plus long + 1), au-delà le programme refuse en la nommant ·
+  plus de `recul_maximum` séances (délai chiffré le plus long + 1), au-delà le programme refuse en la nommant ;
+  SAUF pour l'univers « COMPOSITION DU JOUR » (lot UNIVERS2, 02-12-2026, choix D-U5 délégué, A-1160) : seules les
+  valeurs achetables à la dernière séance lue (dans l'indice et cotées ce jour-là) fixent la fin ; les positions
+  d'une valeur dont les cours s'arrêtent avant son horizon sont mises à part « fin des données » par le juge ·
+  ③bis COMPOSITION DU JOUR : les valeurs jouées sont celles du juge (`valeurs_de_l_univers`, qui appelle
+  `valeurs_jouees`) ; leurs frais sont contrôlés sur leurs séances dans l'indice de la période jouée (une par mois),
+  avant tout jeu (`CONTRATS.frais_non_chiffrables`, choix D-U3) ; le contrat d'entrée ne le fait pas pour elles ·
   ④bis le juge, lui, ne lit pas la fin calculée (relecteur neuf, D10, question
   posée) : la partie de réglage est coupée sur les bornes de la FICHE, comme le
   juge les coupe, donc la frontière 70/30 est la même des deux côtés ; seuls les
@@ -831,6 +837,37 @@ def codes(texte):
     return sorted(x.strip().upper() for x in (texte or "").split(",") if x.strip())
 
 
+def valeurs_de_l_univers(J, texte, cours, mnemo, lecture):
+    """Rend les valeurs qu'un univers fait jouer : {nom dit à l'écran : clé de la série de cours}.
+
+    ① RÔLE — Traduire la case univers d'une version en clés de cours, pour la fin calculée, le contrôle des frais et les
+      séries quotidiennes de ce programme — y compris le mot « composition du jour », sans le redéfinir.
+    ② CONTEXTE D'APPEL — `main`, pour chaque version (fin calculée, frais, séries quotidiennes).
+    ③ ENTRÉE — `J` : le juge chargé (celui du dépôt joué) · `texte` : la case univers · `cours` : clé → séances, lues
+      EN ENTIER par le lecteur unique · `mnemo` : la table des mnémoniques · `lecture` : le second rendu de
+      `J.lire_par_le_lecteur`.
+    ④ CONDITIONS D'ENTRÉE — Pour le mot : une lecture qui dit la composition (sinon ValueError du juge, avant tout jeu).
+    ⑤ SORTIE — UNE valeur : le dictionnaire {nom : clé}. Univers écrit : {mnémonique : clé traduite}, comme avant le
+      02-12-2026, présente ou non dans les cours. Composition du jour : {clé : clé} des valeurs que `J.valeurs_jouees`
+      rend. Exemple mesuré le 02-12-2026 sur le témoin des 20 ans : 76 clés, dont SORTIE54 (Lagardère), sans MT.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `J.est_la_composition_du_jour` · ② oui : `J.valeurs_jouees` (la traduction du juge) · ③ non :
+      chaque code de `codes`, traduit par `mnemo`, repli `J.cle_valeur` (le geste d'avant, inchangé).
+    ⑦ UNITÉ — Des clés de valeurs.
+    ⑧ POURQUOI — R-708 : la composition du jour se lit dans la table des PASSAGES par le juge (`valeurs_jouees`) ; la
+      recopier ici aurait divergé. Avant le 02-12-2026 (lot UNIVERS2), le mot se traduisait en une clé inexistante
+      (« COMPOSITION_DU_JOUR ») et ce programme s'arrêtait : « aucune valeur de l'univers n'a de séance dans les 70 % ».
+    ⑨ CE QUI CLOCHE — Le geste de l'univers écrit (③) reste une seconde écriture de la traduction du juge (`codes`, ⑨).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (mot mêlé à des codes, lecture sans composition). Aucun de mes appels
+      ne peut ne pas revenir.
+      [sort: non]
+    """
+    if J.est_la_composition_du_jour(texte):
+        return {v: v for v in J.valeurs_jouees({"univers": texte}, cours, mnemo, lecture)[0]}
+    return {m: mnemo.get(m, J.cle_valeur(m)) for m in codes(texte)}
+
+
 def fusionner(fiche, version):
     """Rend une copie de la fiche portant les réglages de la version.
 
@@ -843,7 +880,8 @@ def fusionner(fiche, version):
       [rend: 1]
     ⑥ TRAITEMENT — ① copier la fiche, avec le signal qu'elle nomme · ② y remplacer
       tp, sl, horizon, univers, et `quand_jouer` si la version le porte (REGLAGES_FACULTATIFS, lot W2e-FIX).
-    ⑦ UNITÉ — tp et sl en fractions ; horizon en séances.
+    ⑦ UNITÉ — tp et sl en fractions ; horizon en séances. Un seuil de 1 ou plus (100 % et plus) est écrit dans la
+      fiche en pourcents marqués « % » (`COMMUN.seuil_de_version_pour_la_fiche`, 02-12-2026).
     ⑧ POURQUOI — DECLINER le prescrit dans son en-tête : la version ne porte que
       ce qui varie, le reste vient de la fiche.
     ⑨ CE QUI CLOCHE — —
@@ -851,9 +889,11 @@ def fusionner(fiche, version):
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
     """
+    import COMMUN
     f = dict(fiche)
     for k in REGLAGES:
-        f[k] = version[k]
+        # UN SEUIL DE 100 % OU PLUS GARDE SA VALEUR (02-12-2026, A-1150) : « 1.5 » sans « % » serait relu +1,5 %.
+        f[k] = COMMUN.seuil_de_version_pour_la_fiche(version[k]) if k in ("tp", "sl") else version[k]
     for k in REGLAGES_FACULTATIFS:   # présent dans la version : il remplace celui de la fiche (lot W2e-FIX)
         if k in version:
             f[k] = version[k]
@@ -1171,7 +1211,8 @@ def series_des_versions(jouees, ops_par_version, cours_du_jeu, cles, debut, dern
       versions puis des dates, et un résumé {versions_avec_serie, versions_sans_operation, seances, premiere, derniere,
       ecart_max_au_gain_net}.
       [rend: 2]
-    ⑥ TRAITEMENT — ① opérations TERMINÉES (`mod_jug.est_non_terminee`, la seule règle) · ② calendrier = les séances des
+    ⑥ TRAITEMENT — ① TOUTES les opérations, non terminées comprises au dernier cours (A-1154 ; avant, A-1108 : les
+      seules terminées), par `mod_jug.mettre_a_part_les_non_terminees` · ② calendrier = les séances des
       cours du jeu des valeurs de la combinatoire, du début de la période à la DERNIÈRE SORTIE des versions jouées (expert
       du 14-11-2026, ligne 63) · ③ refus si ce calendrier atteint la frontière ou dépasse la dernière séance lue · ④ pour
       chaque version qui a des opérations terminées : `mod_courbe.courbe_du_compte(ops, calendrier, clôtures)`, champ
@@ -1185,14 +1226,16 @@ def series_des_versions(jouees, ops_par_version, cours_du_jeu, cles, debut, dern
       EXPERT_ESSAIS_SEMBLABLES l.55-56) ; R-708. Les cours du jeu sont déjà coupés avant la bande : la série ne peut
       contenir que les 70 % ; le refus ③ le vérifie au lieu de le supposer.
     ⑨ CE QUI CLOCHE — ① Sous --tranche, le calendrier d'une tranche s'arrête à SA dernière sortie : l'assemblage
-      réunit les calendriers (préfixes d'une même liste de séances) et le vérifie. ② Les positions non terminées sont
-      hors de la série (A-1108, comme la courbe) : leur gain latent n'entre pas dans k. ③ La mise est
+      réunit les calendriers (préfixes d'une même liste de séances) et le vérifie. ② Depuis A-1154 (02-12-2026) les positions non
+      terminées sont DANS la série, au dernier cours, comme dans la courbe. ③ La mise est
       MODULE_POSITIONS.CAPITAL, lue par la courbe ; un autre montant par trade changerait les euros, pas les corrélations.
     ⑩ EFFET — Aucun (rend des lignes ; `main` les écrit).
     ⑪ TERMINAISON — Rend la main ; lève ValueError sur un refus.
       [sort: non]
     """
-    terminees = {v["id_version"]: [o for o in ops_par_version[v["id_version"]][0] if not mod_jug.est_non_terminee(o)]
+    # A-1154 (02-12-2026, remplace A-1108) : les positions NON TERMINÉES entrent dans la série, au dernier cours, par la
+    # règle unique (`mettre_a_part_les_non_terminees` rend toutes les opérations)
+    terminees = {v["id_version"]: mod_jug.mettre_a_part_les_non_terminees(ops_par_version[v["id_version"]][0])[0]
                  for v in jouees}
     sorties = [o["date_sortie"] for ops in terminees.values() for o in ops]
     resume = {"versions_avec_serie": 0, "versions_sans_operation": 0, "seances": 0, "premiere": None, "derniere": None,
@@ -1272,13 +1315,16 @@ def main():
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête, ④.
     ⑤ SORTIE — UNE valeur : 0 ou 1, passée à la sortie du processus ; 2 quand un essai déclaré est refusé (A-863)
       ou quand le contrat de stratégie n'a pas pu être contrôlé (R-734, depuis le 19-11-2026 ; AVANT le calibrage
-      depuis le 20-11-2026, pour que le juge qui tombe faute de référentiel ne masque plus ce 2 par un 1).
+      depuis le 20-11-2026, pour que le juge qui tombe faute de référentiel ne masque plus ce 2 par un 1) ;
+      CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION (4) depuis le 02-12-2026 (E1-D5) : la fiche ne produit aucune opération
+      dans la partie de réglage — un résultat nommé, rien n'est joué ni écrit hors la mise à part.
       [rend: 1]
     ⑥ TRAITEMENT — Voir l'en-tête, ⑥.
     ⑦ UNITÉ — Voir l'en-tête, ⑦.
     ⑧ POURQUOI — Voir l'en-tête, ⑧.
     ⑨ CE QUI CLOCHE — Voir l'en-tête, ⑨.
-    ⑩ EFFET — Crée le fichier de résultats.
+    ⑩ EFFET — Crée le fichier de résultats ; depuis le 02-12-2026 (A-1148), ajoute à rapports/FICHES_MISES_A_PART.csv
+      sous la racine une ligne par refus du contrat (fiche ou version) et pour le résultat « aucune opération ».
     ⑪ TERMINAISON — Rend la main ; une exception imprévue efface le fichier
       provisoire puis remonte.
       [sort: non]
@@ -1406,6 +1452,8 @@ def main():
     try:
         refus_du_contrat = contrat.manques_du_contrat(fiche, base, J=J, mod_pos=mod_pos)
         if refus_du_contrat:
+            # MISE À PART, NOMMÉE (A-1148, 02-12-2026) : une ligne par motif, puis l'arrêt de CETTE fiche seule.
+            contrat.mettre_a_part_les_refus(base, sid, refus_du_contrat, "JOUER_LES_VERSIONS ②")
             return arreter("la fiche %s ne suit pas le contrat de stratégie (A-923) : %s"
                            % (sid, " ; ".join(refus_du_contrat)))
         refus_des_v = refus_des_versions(contrat, J, mod_pos, base, fiche, versions)
@@ -1413,6 +1461,11 @@ def main():
         print("ARRÊT : le contrat de stratégie n'a pas pu être contrôlé (R-734) : %s. Rien n'est joué." % e)
         return 2
     if refus_des_v:
+        # CHAQUE VERSION REFUSÉE EST MISE À PART, NOMMÉE (A-1148) ; le jeu des autres versions reste arrêté comme avant :
+        # l'assemblage exige un résultat par version de la combinatoire (consigné au BACKLOG par le lot SORTIR).
+        for _r in refus_des_v:
+            _idv, _motif = _r.split(" — ", 1)
+            contrat.mettre_a_part(base, _idv, contrat.critere_d_un_refus(_motif), _motif, "JOUER_LES_VERSIONS ②")
         return arreter("%d version(s) ne suivent pas le contrat de stratégie (A-923) : %s%s. Rien n'est joué."
                        % (len(refus_des_v), " ‖ ".join(refus_des_v[:5]), " ‖ …" if len(refus_des_v) > 5 else ""))
     print("CONTRAT DE STRATÉGIE : la fiche et les %d versions le suivent" % len(versions))
@@ -1497,9 +1550,15 @@ def main():
     # l'horizon CHIFFRÉ le plus long plus la séance d'achat AVANT la dernière séance lue. Une valeur sans aucune séance
     # dans les 70 % (entrée en bourse plus tard) ne joue pas et ne ramène pas la fin : elle est dite.
     # UN HORIZON ILLISIBLE (« 0 », « abc ») N'EST PAS ARRÊTÉ ICI : `controler_fusion` l'arrête version par version.
+    # LES VALEURS DE L'UNIVERS PAR `valeurs_de_l_univers` (lot UNIVERS2, 02-12-2026) : la composition du jour par le
+    # juge ; un univers écrit comme avant (mnémonique → clé).
+    noms_cles = {}
+    for v in versions:
+        noms_cles.update(valeurs_de_l_univers(J, v["univers"], cours, mnemo, lecture))
+    compo_du_jour = any(J.est_la_composition_du_jour(v["univers"]) for v in versions)
     dates, sans_seance = {}, []
-    for m in sorted({c for v in versions for c in codes(v["univers"])}):
-        cle = mnemo.get(m, J.cle_valeur(m))
+    for m in sorted(noms_cles):
+        cle = noms_cles[m]
         ds = [b["date"] for b in cours_du_jeu.get(cle, [])]
         if ds:
             dates[m] = ds
@@ -1510,12 +1569,29 @@ def main():
               % ", ".join(sans_seance))
     if not dates:
         return arreter("aucune valeur de l'univers n'a de séance dans les 70 %")
-    fin, limite = fin_utilisable(dates, bornes[0], derniere, h_max)
+    # LES VALEURS QUI FIXENT LA FIN (lot UNIVERS2, 02-12-2026, choix D-U5 délégué, A-1160) : univers écrit, toutes, comme
+    # avant ; composition du jour, celles qu'on peut ACHETER à la dernière séance lue — dans l'indice ce jour-là
+    # (`J.dans_l_indice`) ET avec un cours ce jour-là. Sinon une société sortie de l'indice en 2000 (Legrand, cours
+    # jusqu'au 2000-05), ou dont les cours manquent (Valeo, dans l'indice jusqu'en 2019, cours au témoin jusqu'en 2016 :
+    # mesuré le 02-12-2026, recul de 608 séances), ramènerait la fin de toutes les versions et ce programme s'arrêterait
+    # toujours. Une position ouverte sur une société dont les cours s'arrêtent avant son horizon est mise à part « fin
+    # des données » par le juge (colonnes « _a_part_fin_des_donnees »), jamais tue.
+    dates_fin = {m: ds for m, ds in dates.items()
+                 if not compo_du_jour or (ds[-1] == derniere
+                                          and J.dans_l_indice(lecture["passages"].get(noms_cles[m], []), derniere))}
+    if not dates_fin:
+        return arreter("composition du jour : aucune valeur jouée n'est dans l'indice avec un cours le %s, dernière séance "
+                       "lue" % derniere)
+    if compo_du_jour:
+        print("COMPOSITION DU JOUR : %d valeurs jouées (%d avec des séances dans les 70 %%) ; la fin des achats se calcule "
+              "sur les %d dans l'indice avec un cours le %s (choix D-U5)" % (len(noms_cles), len(dates), len(dates_fin),
+                                                                           derniere))
+    fin, limite = fin_utilisable(dates_fin, bornes[0], derniere, h_max)
     if fin is None:
         return arreter("pas assez de cours après la période pour %s et l'horizon %d" % (limite, h_max))
     periode_jouee = (bornes[0], fin)
     recul_max = recul_maximum(h_max)   # CALCULÉ, plus lu dans un fichier (A-1100)
-    recul = recul_en_seances(dates, fin, derniere)
+    recul = recul_en_seances(dates_fin, fin, derniere)
     print("RECUL DE LA FIN : %d séance(s) · au plus %d (calculé : délai chiffré le plus long %d + 1 ; %s)"
           % (recul, recul_max, h_max, DECISION_DU_RECUL))
     if recul > recul_max:
@@ -1527,7 +1603,7 @@ def main():
                                    if limite is not None else "dernière séance lue"))
     # LA MARGE SE COMPTE VALEUR PAR VALEUR, ET SE RECOMPTE APRÈS LE CALCUL (relecture du 08-10-2026, défaut N3) : ce
     # recompte est le garde-fou du calcul ; il ne peut rougir que si `fin_utilisable` se trompe.
-    marge = {m: sum(1 for d in ds if d > fin) for m, ds in dates.items()}
+    marge = {m: sum(1 for d in ds if d > fin) for m, ds in dates_fin.items()}
     plus_court = min(marge, key=marge.get)
     print("PÉRIODE JOUÉE : %s -> %s · cours : %s · marge la plus courte : %s, %d séances après la fin"
           " · horizon max %d" % (periode_jouee[0], periode_jouee[1], f_cours_rel, plus_court, marge[plus_court],
@@ -1535,6 +1611,34 @@ def main():
     if marge[plus_court] < h_max + 1:
         return arreter("pas assez de cours après la période pour %s et l'horizon %d"
                        % (plus_court, h_max))
+
+    # LES FRAIS DE LA COMPOSITION DU JOUR, AVANT TOUT JEU (lot UNIVERS2, 02-12-2026, choix D-U3 délégué, A-1160) : le
+    # contrat d'entrée ne lit pas les cours et ne peut donc pas savoir quelles valeurs la composition achètera ; ici, on
+    # le sait. Chaque valeur jouée, sur ses séances DANS L'INDICE de la période jouée (une par mois), passe la boucle du
+    # contrat (`frais_non_chiffrables`, R-708) : un achat dont les frais ne se chiffrent pas arrête tout, en le nommant,
+    # au lieu de faire tomber `jouer` en plein calcul. Mesuré le 02-12-2026 : sur 2000-2023, aucune ; Teleperformance
+    # en 2024-2025 (hors de la partie de réglage).
+    if compo_du_jour:
+        a_chiffrer = []
+        for m in sorted(noms_cles):
+            cle, mois = noms_cles[m], {}
+            for b_ in cours_du_jeu.get(cle, []):
+                d_ = str(b_["date"])
+                if periode_jouee[0] <= d_ <= periode_jouee[1] and J.dans_l_indice(lecture["passages"].get(cle, []), d_):
+                    mois.setdefault(d_[:7], d_)
+            if mois:
+                a_chiffrer.append((m, [cle], sorted(mois.values())))
+        try:
+            manque_f = contrat.frais_non_chiffrables(mod_pos, J.bareme_des_verdicts(None, mod_pos), a_chiffrer)
+        except contrat.ContratImpossible as e:
+            print("ARRÊT : les frais de la composition du jour n'ont pas pu être contrôlés (R-734) : %s. Rien n'est joué."
+                  % e)
+            return 2
+        if manque_f:
+            return arreter("composition du jour : achats dont les frais ne se chiffrent pas (donnees/VALEURS_TTF.csv, "
+                           "A-550) : %s. Rien n'est joué." % " ; ".join("%s en %s" % (c, ", ".join(a_)) for c, a_ in manque_f))
+        print("FRAIS DE LA COMPOSITION DU JOUR : %d valeurs, %d séances dans l'indice contrôlées (une par mois), toutes "
+              "chiffrables" % (len(a_chiffrer), sum(len(x[2]) for x in a_chiffrer)))
 
     # LE REÇU DU JEU. Essai déclaré (A-863) : son jeton, comme avant. Sinon, dans la fenêtre du regard unique du contrat
     # (2000-2023, celle du cas 1 de C5) : un JETON DE RÉGLAGE (`jeton_de_reglage` du juge, la seule décision) — la
@@ -1556,9 +1660,12 @@ def main():
 
     ok, ligne_juge = calibrer_par_le_juge(base, sid, autre_cours, essai=jeton is not None, partie=(derniere, fin))
     print("CALIBRAGE PAR LE JUGE SEUL : %s" % ("OK" if ok else "ÉCHEC"))
-    if not ok or not ligne_juge:
-        return arreter("le juge des stratégies ne se calibre pas, ou n'a pas joué la fiche")
-    print("  le juge affiche : %s" % ligne_juge)
+    if not ok:
+        return arreter("le juge des stratégies ne se calibre pas")
+    # UN JUGE CALIBRÉ QUI N'AFFICHE AUCUNE LIGNE DE RÉSULTAT N'EST PLUS UN ÉCHEC D'EMBLÉE (E1-D5, 02-12-2026) : si la
+    # fiche ne produit aucune opération dans la partie de réglage, c'est un RÉSULTAT, nommé plus bas, une fois que ce
+    # programme l'a constaté lui-même ; sinon, l'arrêt dit lequel des deux a joué la fiche.
+    print("  le juge affiche : %s" % (ligne_juge or "aucune ligne de résultat"))
     # LE SIGNAL N'EST PLUS CHARGÉ ICI (A-542, 30-10-2026) : chaque fiche jouée le nomme, `jouer_une` le lit par
     # `signal_de_la_fiche` du juge, la seule lecture (R-708). LE MODULE DE POSITIONS, LA FICHE ET LE CONTRAT sont
     # chargés et contrôlés AVANT le calibrage depuis le 20-11-2026 (plus haut).
@@ -1621,8 +1728,22 @@ def main():
 
     # LA FICHE, JOUÉE SUR LA PARTIE DE RÉGLAGE SEULE, DOIT RETROUVER LA LIGNE DU JUGE SEUL, joué sur la même coupe.
     ref, _b_ref = jouer_une(dict(fiche), periode=periode_jouee)
+    if ref["n"] == 0 and not ligne_juge:
+        # LE RÉSULTAT « AUCUNE OPÉRATION » (E1-D5 ; A-208 : un zéro se DIT, il ne se tait pas et ne plante pas) : le juge
+        # et ce programme s'accordent — la fiche ne produit aucune opération dans la partie de réglage. Rien à calibrer
+        # ni à décliner : la fiche est mise à part sous ce nom, et le code dit un résultat, pas une panne.
+        _motif0 = ("la fiche ne produit aucune opération dans la partie de réglage (%s -> %s) : rien à comparer ni à "
+                   "décliner" % (periode_jouee[0], periode_jouee[1]))
+        print("RÉSULTAT : AUCUNE OPÉRATION — %s. Ce n'est pas une panne (code %d)."
+              % (_motif0, contrat.CODE_RESULTAT_AUCUNE_OPERATION))
+        contrat.mettre_a_part(base, sid, contrat.RESULTAT_AUCUNE_OPERATION, _motif0, "JOUER_LES_VERSIONS ②")
+        return contrat.CODE_RESULTAT_AUCUNE_OPERATION
+    if not ligne_juge:
+        return arreter("le juge des stratégies n'a affiché aucune ligne de résultat, ce programme trouve %d opération(s)"
+                       % ref["n"])
     if ref["n"] == 0:
-        return arreter("la fiche elle-même ne produit aucune opération dans la partie de réglage")
+        return arreter("la fiche elle-même ne produit aucune opération dans la partie de réglage, le juge affiche : %s"
+                       % ligne_juge)
     texte_ref = "{} operations . {} % de reussite . {:+,.2f} EUR".format(ref["n"], ref["wr"], ref["net"])
     print("  ce programme : %s" % texte_ref)
     if texte_ref != ligne_juge:
@@ -1769,7 +1890,9 @@ def main():
             # LA SÉRIE DE CHAQUE VERSION, PAR LA COURBE DU COMPTE (une seule fabrication, R-708), SUR LA PARTIE DE
             # RÉGLAGE SEULE : `series_des_versions` refuse toute séance à la frontière ou après.
             import MODULE_COURBE_DU_COMPTE as _MCC
-            _cles = sorted({mnemo.get(m, J.cle_valeur(m)) for v in jouees for m in codes(v["univers"])})
+            # les clés par `valeurs_de_l_univers` (lot UNIVERS2) : la composition du jour par le juge, l'écrit comme avant
+            _cles = sorted({c_ for v in jouees for c_ in valeurs_de_l_univers(J, v["univers"], cours, mnemo,
+                                                                              lecture).values()})
             lignes_s, resume_s = series_des_versions(jouees, ops_par_version, cours_du_jeu, _cles, periode_jouee[0],
                                                      derniere, frontiere, mod_jug, _MCC)
             provisoire_series = ecrire_les_series(f_series, lignes_s, contrat)

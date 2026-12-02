@@ -1021,9 +1021,15 @@ FICHIERS_DE_COURS_INCREMENTS = ("donnees/claude_cours_nouveaux.csv",)
 # (l'assemblage ne le fait pas encore — BACKLOG).
 FICHIERS_DE_COURS_AU_COURS_BRUT = (
     "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv",
+    # 02-12-2026, lot UNIVERS (B1 d'A-829, A-780) : le même assemblage, même coupure, plus les barres N3 gardées des 19
+    # sociétés sorties qui ont reçu une clé de lecture SORTIE<numéro> (délégation A-1160) ; au cours brut comme lui.
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
 )
 
 FICHIERS_DE_COURS_FIGES = {
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv": {
+        "fin": "2026-11-11",
+        "sha256": "327cb3969ad9caf628e14f2a3338ee895ccc7aea2635011660e90aea5a957175"},
     "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv": {
         "fin": "2026-11-11",
         "sha256": "34795576d85ee80b743f059e21828480f7523ecf3a71a200c6f3e62043178a11"},
@@ -1108,6 +1114,49 @@ def dossier_d_etalonnage(racine):
 # ne voit pas des sociétés sorties de la composition historique dans la fenêtre du regard unique (garde M, superviseur
 # R-759 du 14-11-2026 ②), sauf si elle est ici. Vide au 14-11-2026 : aucune décision.
 UNIVERS_BORNES_ACCEPTES_SUR_LE_REGARD_UNIQUE = {}
+
+# L'UNIVERS « COMPOSITION DU JOUR » (02-12-2026, lot UNIVERS du plan R505 ; reprend B3 de la branche travail-compo,
+# 8b052a7b3, et répare ses défauts D-1, D-2 et D-5 relevés par Cowork le 19-11-2026). Décision de Jean-Luc du 14-11-2026
+# à 16h29 (A-780, « 1 » à « Les actions réellement dans le CAC 40 à chaque date ») : IND-001-RETEST est jouée sur la
+# composition réelle du CAC 40 de chaque séance, sociétés sorties comprises. Une fiche qui écrit CE MOT, SEUL, dans sa
+# case « univers » est jouée par le juge sur toutes les valeurs du fichier de cours lu qui ont un passage dans l'indice
+# (table des PASSAGES, par le lecteur unique), moins celles que le référentiel met hors univers par décision
+# (ArcelorMittal, A-410) ; une valeur n'est achetée que si elle est dans l'indice le jour de l'achat (`achat_admis`).
+# Écrit en clair, avec ses espaces : Jean-Luc le lit tel quel dans le registre. Exemple : la case « univers » d'une fiche
+# porte « COMPOSITION DU JOUR » au lieu de « AC,AI,AIR,… ». Depuis le lot UNIVERS2 (02-12-2026), la moulinette le connaît
+# aussi, toujours par `JUGE_DES_STRATEGIES.est_la_composition_du_jour` et `valeurs_jouees` (R-708) : PREPARER_LES_
+# VARIABLES_DE_DECLINAISON_DES_STRATEGIES propose le mot seul (aucune déclinaison par valeur), DECLINER_LES_STRATEGIES
+# le garde tel quel, JOUER_LES_VERSIONS joue les valeurs de la composition et chiffre leurs frais sur les cours joués,
+# le contrat d'entrée (`manques_du_contrat`) refuse le mot mêlé à des codes. Avant ce lot, tous les quatre le refusaient
+# (« pas une liste de codes du référentiel »).
+UNIVERS_COMPOSITION_DU_JOUR = "COMPOSITION DU JOUR"
+
+# LES FICHES « COMPOSITION DU JOUR » DONT LES DONNÉES MANQUANTES SONT ACCEPTÉES SUR LE REGARD UNIQUE — écrit À LA MAIN, sur
+# décision écrite de Jean-Luc seulement : {identifiant de la fiche : (« qui, quand, la réponse et la question »,
+# M maximal accepté)}. M est le nombre de séances × sociétés où la société était dans le CAC 40 (table des PASSAGES) sans
+# cours jouable dans le fichier jugé, compté dans la fenêtre du regard unique (`JUGE_DES_STRATEGIES.composition_sans_cours`).
+# Le juge refuse une telle fiche dès que M > 0 dans la fenêtre, sauf si elle est ici ET que M ne dépasse pas la valeur
+# figée : un manque qui grandit après la décision est refusé de nouveau (B9 d'A-829 : une exemption doit figer M). Une
+# entrée mal formée vaut refus. Vide au 02-12-2026 : aucune décision. Forme (exemple, pas une décision) :
+# {"IND-001-RETEST": ("Jean-Luc, JJ-MM-AAAA à HHhMM, « 1 » à « … »", 12872)}.
+# PREMIÈRE ENTRÉE — DÉCISION PAR DÉLÉGATION (02-12-2026 à 18h52, lot UNIVERS). Jean-Luc a délégué au Chat, par écrit,
+# le 02-12-2026 à 17h59 (A-1160, « 1 » à « Oui, délégation complète, bornée »), chaque CHOIX DE MÉTHODE jusqu'au premier
+# verdict d'IND-001-RETEST, à trancher selon la recommandation d'expert, marqué « DÉLÉGUÉ — À REVOIR PAR JEAN-LUC » ;
+# la mission UNIVERS cite ce cas : « seuil de données manquantes acceptable ». QUESTION : sur 2000-2023, avec le témoin
+# re-figé le 02-12-2026 à 18h50 (barres des 19 sociétés à clé SORTIE<numéro> versées, B1), M = 12 872 séances × sociétés
+# de la composition sans cours jouable sur 245 285 (5,25 %) : ArcelorMittal 4 842 (hors univers par la décision A-410
+# de Jean-Luc, société toujours cotée : pas un survivant manquant), Suez Lyonnaise des Eaux 2 183 et TechnipFMC 811
+# (aucune barre au dépôt, B2), 5 036 « pas de barre » (surtout les sorties après le 2017-02-28, fin des archives de
+# Paris au dépôt, B2). OPTIONS : ① refuser jusqu'à B2 (sources externes, durée inconnue) ; ② accepter en figeant M ;
+# ③ un seuil général en pour cent. CHOISI : ② — un expert accepte un manque MESURÉ, DIT société par société et FIGÉ
+# (s'il grandit, refus), et interdit d'en tirer une promotion tant que B2 n'est pas fait ; un seuil général (③)
+# laisserait passer en silence un manque qui change de nature. RESTE DIT : le manque résiduel touche des sociétés
+# sorties en baisse (Atos 217, Worldline 227 séances) : un résultat favorable d'une stratégie de rebond y est flatté.
+COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {
+    "IND-001-RETEST": ("DÉLÉGUÉ — À REVOIR PAR JEAN-LUC (A-1160) : le Chat, 02-12-2026 à 18h52, lot UNIVERS, option ② "
+                       "« accepter en figeant M » à « seuil de données manquantes acceptable pour IND-001-RETEST sur "
+                       "2000-2023, univers composition du jour » ; aucune promotion avant B2 d'A-829", 12872),
+}
 
 # LES FICHES DÉJÀ VUES SUR LE REGARD UNIQUE, DONT UN ESSAI PEUT RECOPIER LES RÉGLAGES — écrit À LA MAIN, sur décision écrite
 # de Jean-Luc seulement : {identifiant de la fiche : (« qui, quand, la réponse », EMPREINTE FIGÉE)}. Sens : la famille de
@@ -1214,6 +1263,8 @@ OPTION_DE_LA_PARTIE_DE_REGLAGE = "--partie-de-reglage="
 # demain s'y ajoute au gel (l'assemblage ne le fait pas encore — au BACKLOG, A-829).
 FICHIERS_DE_COURS_QUI_PORTENT_LES_SOCIETES_SORTIES = (
     "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv",
+    # 02-12-2026, lot UNIVERS (B1 d'A-829) : le témoin qui porte AUSSI les 19 sociétés à clé de lecture SORTIE<numéro>
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
 )
 
 # LES LIGNES D'UN FICHIER DE COURS ÉCARTÉES SUR DÉCISION — écrit À LA MAIN, une entrée par ligne écartée, sous le chemin
@@ -1928,7 +1979,9 @@ DETAILS_DES_CONTROLES = {
     "kelly": ["kelly", "gain_moyen_net_eur"],
     # S_dsr (n°109) : sans nombre d'essais compté, l'état est INCONNU (A-525), jamais 0 ni 1
     "surapprentissage": ["pbo", "nombre_d_essais"],
-    "sharpe_degonfle": ["sharpe_degonfle", "nombre_d_essais"],
+    # Lot SHARPE (02-12-2026, A-1152) : « nombre_d_essais » est N, le NOMBRE DE GROUPES de versions semblables ;
+    # « versions_couvertes » est le nombre de versions dans ces groupes, que la grille confronte à k (D2 du tour 3).
+    "sharpe_degonfle": ["sharpe_degonfle", "nombre_d_essais", "versions_couvertes"],
 }
 # Une époque du contrôle ⑦, dans la liste `detail.epoques` (lot S_per).
 EPOQUE_DU_VERDICT = ["debut", "fin", "n_operations", "gain_moyen_eur", "p_perdante", "gagnante"]
@@ -2212,13 +2265,14 @@ CONTRAT_DE_STRATEGIE = (
                "MODULE_POSITIONS:valeur_taxee (A-550) ; étude A-923, trou T1",
      "controle": "JUGE_DES_STRATEGIES:porte_0 + JUGE_DES_STRATEGIES:mnemoniques_absents_du_referentiel + "
                  "MODULE_POSITIONS:cout_d_un_ordre (barème des verdicts)"},
-    {"case": "tp", "type": "pourcent écrit", "admis": "fraction finie > 0, sans signe moins ; borne haute À DÉCIDER (avis)",
-     "source": "JUGE_DES_STRATEGIES:seuil_de_la_fiche ; A-547, A-548",
+    {"case": "tp", "type": "pourcent écrit",
+     "admis": "fraction finie > 0, sans signe moins, au-dessus des frais (A8) ; AUCUNE borne haute (A-1149, A-1150)",
+     "source": "JUGE_DES_STRATEGIES:seuil_de_la_fiche ; A-547, A-548 ; A-1150",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (seuil_de_la_fiche_ou_aucun)"},
     {"case": "sl", "type": "pourcent écrit, ou « sans stop »",
-     "admis": "fraction finie > 0, sans signe plus ; « sans stop » admis au laboratoire, refusé au soir ; borne haute "
-              "À DÉCIDER (avis)",
-     "source": "JUGE_DES_STRATEGIES:seuil_de_la_fiche_ou_aucun ; A-541 (19-10-2026 20h22) ; A-645",
+     "admis": "fraction finie > 0, sans signe plus, au plus 100 % (A5 ; 100 % pile vaut « sans stop ») ; « sans stop » "
+              "admis au laboratoire, refusé au soir",
+     "source": "JUGE_DES_STRATEGIES:seuil_de_la_fiche_ou_aucun ; A-541 (19-10-2026 20h22) ; A-645 ; A-1150",
      "controle": "JUGE_DES_STRATEGIES:porte_0 ; JUGE_DES_STRATEGIES:lecture_du_soir (fiche suivie par le soir)"},
     {"case": "horizon", "type": "« N », « Nj » (N entier > 0, en séances) ou « aucune »",
      "admis": "« aucune » refusé au soir tant que donnees/REGLAGES_DU_SOIR.csv ne dit pas « accepter »",
@@ -2253,15 +2307,67 @@ CONTRAT_DE_STRATEGIE = (
 )
 CASES_DU_CONTRAT = tuple(c["case"] for c in CONTRAT_DE_STRATEGIE)
 
-# À DÉCIDER PAR JEAN-LUC (étude A-923, trous T3 et T5 ; A-548, A-769) — le contrat NE TRANCHE PAS : tant que ces deux
-# réglages valent None, `avis_du_contrat` rend un AVIS, jamais un refus.
-# · la borne haute d'un seuil, en POURCENTS (« +150% » vaut 150). None : l'avis se donne au-delà de la seule borne écrite
-#   aujourd'hui dans le code, COMMUN.POURCENT_MAXIMUM (la grille du voisinage de PREPARER ⓪, 50 % au 19-11-2026), qui
-#   n'est PAS une borne décidée pour la fiche.
-# · la liste fermée des états de vie. None : l'avis ne se donne que sur une case vide. Candidate connue : les six états
-#   d'A-194 que le radar écrit (programmes/audit_ecosysteme.py, ETATS_OFFICIELS) — non recopiés ici (R-708).
-BORNE_HAUTE_DES_SEUILS_EN_POURCENTS = None
+# LA BORNE HAUTE DES SEUILS EST DÉCIDÉE (02-12-2026 à 13h29, BACKLOG A-1150, Jean-Luc : « 1 », à « Aucune borne haute
+# pour l'objectif ; le stop limité à 100 % ») : plus d'avis sur la grandeur d'un seuil ; un stop au-delà de 100 % est
+# REFUSÉ par le critère A5 (CRITERES_IMPOSSIBLES, plus bas), un objectif n'a aucune borne haute. Avant, un seuil au-delà
+# de COMMUN.POURCENT_MAXIMUM (50 %, la borne de la GRILLE de voisinage, jamais décidée pour la fiche) donnait un avis.
+# À DÉCIDER PAR JEAN-LUC (étude A-923, trou T5 ; A-769) — le contrat NE TRANCHE PAS : la liste fermée des états de vie.
+# None : l'avis ne se donne que sur une case vide. Candidate connue : les six états d'A-194 que le radar écrit
+# (programmes/audit_ecosysteme.py, ETATS_OFFICIELS) — non recopiés ici (R-708).
 ETATS_DE_VIE_ADMIS = None
+
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# LES STRATÉGIES IMPOSSIBLES (BACKLOG A-1148, A-1149, A-1150 ; typologie v2 du 02-12-2026). EN UNE PHRASE : une fiche
+# n'est SORTIE du circuit que si elle est IMPOSSIBLE — sans sens physique ou arithmétique ; tout réglage VOULU par une
+# décision de Jean-Luc (« sans stop », A-541 ; horizon « aucune », A-645 ; objectif très haut, A-1149 ; vente sur signal,
+# A-645) est TRAITÉ, jamais sorti ici. Décision de Jean-Luc du 02-12-2026 à 13h13 (A-1148) : « il faut bien sûr que le
+# circuit détecte qu'il y a un problème et sorte proprement ces stratégies qui sont délirantes ». Les huit critères
+# vivent ICI, une fois (R-708 : deux écritures d'une même chose divergent toujours) ; `criteres_impossibles` les mesure,
+# `manques_du_contrat` les rend avec leur numéro, et chaque maillon qui refuse écrit la fiche au fichier des mises à part
+# (FICHES_MISES_A_PART) puis CONTINUE avec les autres.
+# Le numéro voyage dans le texte du refus sous la forme « — critère A<n> : <raison> » (MARQUE_DU_CRITERE) :
+# `critere_d_un_refus` le relit. Un refus du contrat qui n'est pas un de ces huit cas (univers hors référentiel, moment
+# d'achat non jouable, « sans stop » au soir…) garde son motif, sans numéro : critère CRITERE_HORS_TYPOLOGIE.
+# ══════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+CRITERES_IMPOSSIBLES = (
+    {"numero": "A1", "raison": "case vide ou illisible (id, univers, période, module ou fonction du signal) : il n'y a "
+                               "rien à calculer"},
+    {"numero": "A2", "raison": "aucune façon de sortir (ni objectif, ni stop, ni durée) : la position ne se fermerait "
+                               "jamais"},
+    {"numero": "A3", "raison": "objectif nul, négatif ou écrit avec « − » pour une stratégie qui achète : on vendrait à "
+                               "perte par construction (A-547, A-548, A-1148)"},
+    {"numero": "A4", "raison": "stop nul, négatif ou écrit avec « + » : un stop au-dessus du prix d'achat n'est pas un "
+                               "stop de perte (A-547, A-548)"},
+    {"numero": "A5", "raison": "stop au-delà de 100 % : une baisse de plus de 100 % n'existe pas (A-1149, A-1150) ; "
+                               "100 % pile vaut « sans stop » et n'est pas refusé"},
+    {"numero": "A6", "raison": "horizon nul ou négatif : on vendrait avant d'avoir acheté"},
+    {"numero": "A7", "raison": "période dont le début suit la fin, ou date hors du calendrier : aucune séance à jouer"},
+    {"numero": "A8", "raison": "objectif sous les frais : le point mort dépasse 100 %, on perd même en gagnant à chaque "
+                               "fois (E1-D2)"},
+)
+RAISON_DU_CRITERE = {c["numero"]: c["raison"] for c in CRITERES_IMPOSSIBLES}
+MARQUE_DU_CRITERE = " — critère %s : %s"
+CRITERE_HORS_TYPOLOGIE = "contrat (hors A1-A8)"
+# Les critères qui sont des contrôles NEUFS (aucun autre contrôle du contrat ne les voit) : eux seuls ajoutent un refus ;
+# les autres (A1, A2, A3, A4, A6, A7) nomment un refus que la porte 0 ou le contrôle de l'id rend déjà.
+CRITERES_QUI_AJOUTENT_UN_REFUS = ("A5", "A8")
+# Les cases que A1 contrôle, telles que la typologie v2 les nomme (« id, univers, période, module ou fonction du
+# signal ») ; une autre case vide (tp, sl, horizon…) reste un refus du contrat sans numéro — c'est A2 qui juge
+# l'absence de TOUTE sortie.
+CASES_DU_CRITERE_A1 = ("id", "univers", "periode", "module_signal", "fonction_signal")
+
+# LE FICHIER DES MISES À PART (A-1148 ; principe du versement partiel tranché par Jean-Luc le 30-10-2026 à 13h55, A-638 :
+# la ligne fautive est mise à part et nommée, les autres passent). Chaque maillon du soir et de la chaîne ⓪→④ y AJOUTE
+# une ligne par fiche qu'il refuse ou qui plante chez lui, puis continue. Jamais réécrit : on ajoute. Sous la racine où
+# le maillon tourne (le dépôt le soir, la copie de la chaîne pour la moulinette).
+FICHES_MISES_A_PART = "rapports/FICHES_MISES_A_PART.csv"
+FICHE_MISE_A_PART = ["id", "critere", "raison", "maillon", "heure_paris"]
+# Le RÉSULTAT « aucune opération » n'est pas un critère d'impossibilité (A-208 : « 0 opération SILENCIEUSEMENT » était
+# le défaut ; il faut le dire) : il s'écrit au même fichier sous ce nom, pour que TRIER et Jean-Luc le voient (E1-D5).
+RESULTAT_AUCUNE_OPERATION = "aucune opération (résultat, pas une panne)"
+# Le code de sortie de JOUER_LES_VERSIONS pour ce résultat nommé (ni 0 : rien n'est joué ni écrit ; ni 1 : ce n'est pas un
+# refus ; ni 2 : le contrôle a tourné). ENCHAINER_LA_MOULINETTE le rend tel quel et le dit.
+CODE_RESULTAT_AUCUNE_OPERATION = 4
 
 # Les contrôles qui touchent au SIGNAL et au SOIR rendent des motifs qui ne nomment pas toujours leur case (« le module
 # … n'expose pas la fonction … », « sans stop : … ») : ils sont alors attribués au GROUPE de cases que ce contrôle lit.
@@ -2369,6 +2475,278 @@ def dates_d_achat_a_controler(debut, fin):
     return [x.isoformat() for x in dates]
 
 
+def criteres_impossibles(fiche, J=None):
+    """Rend les critères d'impossibilité A1 à A7 qu'une fiche touche, chacun avec sa case et ce qui a été lu.
+
+    ① RÔLE — Mesurer, sur la seule fiche, les critères de CRITERES_IMPOSSIBLES qui ne demandent aucun fichier (A8, le
+      point mort, demande les frais : `objectif_sous_les_frais`).
+    ② CONTEXTE D'APPEL — `manques_du_contrat`, une fois par fiche ; les épreuves du contrat.
+    ③ ENTRÉE — `fiche` : un dictionnaire de champs (ligne du registre) · `J` : le module du juge (None : importé).
+    ④ CONDITIONS D'ENTRÉE — Aucune : une case absente vaut vide.
+    ⑤ SORTIE — UNE valeur : la liste des triplets (numéro, case, ce qui a été lu), dans l'ordre A1 → A7, vide si la fiche
+      n'en touche aucun. Exemples : `tp` « -3% » → [("A3", "tp", "tp lu '-3%'")] ; `sl` « -150% » → [("A5", "sl", …)] ;
+      `sl` « -100% » → [] (100 % pile vaut « sans stop ») ; C5E10-QA-V1 du registre → [].
+      [rend: 1]
+    ⑥ TRAITEMENT — A1 : une case de CASES_DU_CRITERE_A1 vide (`J.VIDE`), ou une période qui n'a pas la forme « date ->
+      date » · A2 : `tp` vide ET `sl` vide, « sans stop » ou 100 % ET `horizon` vide ou « aucune » · A3 : `tp` écrit avec
+      « - », ou lu par `J.pourcent` à zéro, négatif ou non fini · A4 : `sl` (hors « sans stop ») écrit avec « + », ou lu
+      à zéro ou non fini · A5 : `sl` lu au-delà de COMMUN.STOP_MAXIMUM_EN_FRACTION · A6 : `horizon` écrit en entier
+      (« N » ou « Nj ») nul ou négatif · A7 : période de la bonne forme que `J.bornes_de_la_periode` refuse (date hors
+      calendrier, début après la fin).
+    ⑦ UNITÉ — Les seuils lus en FRACTIONS (0,04 = 4 %) ; l'horizon en séances.
+    ⑧ POURQUOI — A-1148 : une fiche impossible doit être sortie AVEC SA RAISON, sans faire tomber les autres ; la raison
+      se lit sur une PROPRIÉTÉ de la fiche, pas sur le texte d'un message (renommer un message ne change pas le critère).
+      Les lectures sont celles du juge (`J.pourcent`, `J.bornes_de_la_periode`, `J.VIDE`, R-708).
+    ⑨ CE QUI CLOCHE — ① La FORME de la période (A1 contre A7) et la forme entière de l'horizon (A6) sont relues ici par
+      un motif : une seconde écriture d'une forme que `bornes_de_la_periode` et `lire_horizon_ou_aucune` portent déjà
+      (R-708), parce que ces deux fonctions ne disent pas POURQUOI elles refusent. ② A2 ignore la vente sur signal :
+      aucune case de la fiche ne la porte encore (lot A-645) ; aujourd'hui un `tp` vide est de toute façon refusé.
+      ③ Une vente à découvert (C-109) viserait une baisse : A3 la refuserait — décision ouverte, comportement d'avant.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    import math as _math
+    import re as _re
+    import COMMUN as _COMMUN
+    if J is None:
+        import JUGE_DES_STRATEGIES as J
+
+    _lu = lambda case: str(fiche.get(case) if fiche.get(case) is not None else "").strip()   # noqa: E731
+    _vide = lambda case: _lu(case).lower() in J.VIDE                                          # noqa: E731
+
+    trouves = []
+    forme_de_la_periode = _re.match(r"^\d{4}-\d{2}-\d{2}\s*->\s*\d{4}-\d{2}-\d{2}$", _lu("periode"))
+    for case in CASES_DU_CRITERE_A1:
+        if _vide(case) or (case == "periode" and not forme_de_la_periode):
+            trouves.append(("A1", case, "%s lu %r" % (case, _lu(case))))
+    sl_texte = _lu("sl")
+    sl_sans_stop = _COMMUN.est_le_mot_du_stop_aucun(sl_texte)
+    sl_v = None if (sl_sans_stop or _vide("sl")) else J.pourcent(sl_texte)
+    h = _COMMUN.lire_horizon_ou_aucune(_lu("horizon"))
+    if (_vide("tp") and (_vide("sl") or sl_sans_stop or sl_v == _COMMUN.STOP_MAXIMUM_EN_FRACTION)
+            and (_vide("horizon") or h is _COMMUN.HORIZON_AUCUNE)):
+        trouves.append(("A2", "tp", "tp %r, sl %r, horizon %r" % (_lu("tp"), sl_texte, _lu("horizon"))))
+    if not _vide("tp"):
+        tp_v = J.pourcent(_lu("tp"))
+        if _lu("tp")[:1] == "-" or (tp_v is not None and not (_math.isfinite(tp_v) and tp_v > 0)):
+            trouves.append(("A3", "tp", "tp lu %r" % _lu("tp")))
+    if not sl_sans_stop and not _vide("sl"):
+        if sl_texte[:1] == "+" or (sl_v is not None and not (_math.isfinite(sl_v) and sl_v > 0)):
+            trouves.append(("A4", "sl", "sl lu %r" % sl_texte))
+        elif sl_v is not None and sl_v > _COMMUN.STOP_MAXIMUM_EN_FRACTION:
+            trouves.append(("A5", "sl", "sl lu %r, soit %g %% de perte" % (sl_texte, round(sl_v * 100, 6))))
+    m_h = _re.match(r"^([+-]?\d+)\s*[jJ]?$", _lu("horizon"))
+    if m_h and int(m_h.group(1)) <= 0:
+        trouves.append(("A6", "horizon", "horizon lu %r" % _lu("horizon")))
+    if forme_de_la_periode and J.bornes_de_la_periode(_lu("periode"))[1] is not None:
+        trouves.append(("A7", "periode", J.bornes_de_la_periode(_lu("periode"))[1]))
+    return trouves
+
+
+def objectif_sous_les_frais(fiche, codes, dates, mod_pos, mod_jug, bareme, J=None):
+    """Rend le motif du critère A8 (objectif sous les frais) si une valeur de l'univers y tombe, sinon None.
+
+    ① RÔLE — Dire si l'objectif de la fiche couvre les frais d'un aller-retour : sinon le point mort dépasse 100 % et la
+      stratégie perd même en gagnant à chaque fois (critère A8, E1-D2 : « +0,01 % » → 138,18 %).
+    ② CONTEXTE D'APPEL — `manques_du_contrat`, une fois par fiche dont l'univers est connu et la période lisible.
+    ③ ENTRÉE — `fiche` · `codes` : les mnémoniques connus de l'univers · `dates` : les dates d'achat où regarder ·
+      `mod_pos` : MODULE_POSITIONS chargé · `mod_jug` : MODULE_JUGEMENT chargé · `bareme` : le nom du barème des
+      verdicts · `J` : le juge (None : importé).
+    ④ CONDITIONS D'ENTRÉE — Les codes sont au référentiel et chiffrables (vérifié avant par `manques_du_contrat`).
+    ⑤ SORTIE — UNE valeur : None, ou le texte « point mort impossible … pour <valeur> le <date> ». Exemple : `tp`
+      « +0.01% », `sl` « -1.8% », TTE le 2024-04-29 → un texte ; C5E10-QA-V1 (+4 %, −2,5 %) → None.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire `tp` et `sl` par `J.seuil_de_la_fiche_ou_aucun` ; illisible, ou stop au-delà de 100 % (A5) :
+      None (un autre critère le dit) ; « sans stop » se compte comme COMMUN.STOP_MAXIMUM_EN_FRACTION (100 %, même effet)
+      · ② pour chaque valeur et chaque date : `mod_jug.point_mort_en_fractions`, LA fonction du point mort (R-708) ;
+      la PointMortImpossible de sa garde `_impossible` (point mort hors de 0 à 100) donne le motif ; une LookupError (frais non
+      chiffrables) est laissée au contrôle de l'univers.
+    ⑦ UNITÉ — Seuils en FRACTIONS ; point mort en pourcents.
+    ⑧ POURQUOI — A-1148, typologie v2, critère 8 ; refuser à l'ENTRÉE ce que la mesure du soir refusait en levant pour
+      toutes les fiches (E1-D2).
+    ⑨ CE QUI CLOCHE — ① Seules les dates données sont regardées (`manques_du_contrat` passe le début et la fin de la
+      période) : une taxe propre à une date intermédiaire ne serait pas vue. ② Seule MODULE_JUGEMENT.PointMortImpossible est attrapée (02-12-2026) : une autre
+      ValueError (barème corrompu) remonte, le contrôle n'a pas tourné.
+    ⑩ EFFET — Aucun (le module des positions lit son barème au premier appel).
+    ⑪ TERMINAISON — Rend toujours la main, sauf ce que lève `frais_ordre` hors LookupError (barème illisible).
+      [sort: non]
+    """
+    import COMMUN as _COMMUN
+    if J is None:
+        import JUGE_DES_STRATEGIES as J
+    try:
+        tp = J.seuil_de_la_fiche_ou_aucun(fiche, "tp")
+        sl = J.seuil_de_la_fiche_ou_aucun(fiche, "sl")
+    except ValueError:
+        return None
+    if sl is _COMMUN.STOP_AUCUN:
+        sl = _COMMUN.STOP_MAXIMUM_EN_FRACTION
+    if sl > _COMMUN.STOP_MAXIMUM_EN_FRACTION:
+        return None
+    for c in codes:
+        for d in dates:
+            try:
+                mod_jug.point_mort_en_fractions(tp, sl, mod_pos, c, d, bareme)
+            except LookupError:
+                continue
+            except mod_jug.PointMortImpossible as e:   # elle seule (une autre ValueError lève : contrôle impossible)
+                return "%s — pour %s le %s" % (e, c, d)
+    return None
+
+
+def critere_d_un_refus(texte):
+    """Rend le numéro du critère d'impossibilité qu'un refus du contrat porte, sinon CRITERE_HORS_TYPOLOGIE.
+
+    ① RÔLE — Relire le numéro (« A3 ») qu'a posé `manques_du_contrat`, pour l'écrire au fichier des mises à part.
+    ② CONTEXTE D'APPEL — `mettre_a_part_les_refus`.
+    ③ ENTRÉE — `texte` : un refus « <case> : <motif>[ — critère A<n> : <raison>] ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : « A1 » … « A8 », ou CRITERE_HORS_TYPOLOGIE.
+      [rend: 1]
+    ⑥ TRAITEMENT — chercher la marque MARQUE_DU_CRITERE ; garder le numéro s'il est dans RAISON_DU_CRITERE.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le numéro voyage avec le motif (un seul texte, R-708).
+    ⑨ CE QUI CLOCHE — Un motif qui contiendrait lui-même « — critère A9 : » serait lu hors typologie : voulu.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    import re as _re
+    m = _re.search(r" — critère (A\d+) : ", str(texte))
+    return m.group(1) if m and m.group(1) in RAISON_DU_CRITERE else CRITERE_HORS_TYPOLOGIE
+
+
+def mettre_a_part(racine, ident, critere, raison, maillon):
+    """Ajoute UNE ligne au fichier des mises à part : cette fiche est sortie par ce maillon, pour ce critère.
+
+    ① RÔLE — L'écriture unique du fichier FICHES_MISES_A_PART (A-1148) : chaque maillon l'appelle, aucun ne l'écrit
+      lui-même (R-708).
+    ② CONTEXTE D'APPEL — Les maillons de la chaîne ⓪→④ (PREPARER, JOUER_LES_VERSIONS, la porte du juge de
+      VERIFIER_LA_CHAINE) et du soir (DETECTER_LES_SIGNAUX_GITHUB, TENIR_LES_POSITIONS, MESURER_LA_PERFORMANCE), au
+      moment où ils écartent une fiche ; `mettre_a_part_les_refus`.
+    ③ ENTRÉE — `racine` : la racine où le maillon tourne · `ident` : l'identifiant de la fiche · `critere` : « A1 » …
+      « A8 », CRITERE_HORS_TYPOLOGIE, RESULTAT_AUCUNE_OPERATION ou un texte court du maillon · `raison` : le motif ·
+      `maillon` : le nom du programme.
+    ④ CONDITIONS D'ENTRÉE — `racine` est un dossier où l'on peut écrire.
+    ⑤ SORTIE — UNE valeur : le chemin du fichier écrit.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① créer rapports/ si besoin · ② fichier absent ou vide : écrire l'en-tête FICHE_MISE_A_PART ;
+      présent : exiger que son en-tête soit FICHE_MISE_A_PART (sinon ValueError, rien n'est écrit) · ③ ajouter la ligne,
+      l'heure de Paris au format AAAA-MM-JJ_HHhMM, les retours à la ligne du motif remplacés par « ⏎ ».
+    ⑦ UNITÉ — L'heure : heure de Paris (Europe/Paris), à la minute.
+    ⑧ POURQUOI — Consigne du 02-12-2026 (lot SORTIR) : « une fiche refusée ou qui plante est écrite dans UN fichier des
+      mises à part (id, critère, raison, maillon, heure de Paris) et le traitement CONTINUE pour les autres ».
+    ⑨ CE QUI CLOCHE — ① Deux maillons qui écriraient au même instant sur la même racine pourraient mêler leurs lignes :
+      aucun ne tourne en même temps qu'un autre sur une même racine au 02-12-2026. ② Le fichier grandit sans fin ; aucune
+      purge n'est décidée.
+    ⑩ EFFET — ÉCRIT (ajoute) sous `racine`.
+    ⑪ TERMINAISON — Rend la main, ou lève OSError / ValueError (en-tête étranger).
+      [sort: non]
+    """
+    import csv as _csv
+    import os as _os
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _Z
+    chemin = _os.path.join(racine, FICHES_MISES_A_PART)
+    _os.makedirs(_os.path.dirname(chemin), exist_ok=True)
+    neuf = not _os.path.exists(chemin) or _os.path.getsize(chemin) == 0
+    if not neuf:
+        with open(chemin, encoding="utf-8", newline="") as f:
+            entete = next(_csv.reader(f), [])
+        if entete != FICHE_MISE_A_PART:
+            raise ValueError("%s : en-tête %r, attendu %r (contrat FICHE_MISE_A_PART) — rien n'est écrit"
+                             % (chemin, entete, FICHE_MISE_A_PART))
+    with open(chemin, "a", encoding="utf-8", newline="") as f:
+        w = _csv.writer(f)
+        if neuf:
+            w.writerow(FICHE_MISE_A_PART)
+        w.writerow([ident, critere, " ⏎ ".join(str(raison).splitlines()), maillon,
+                    _dt.now(_Z("Europe/Paris")).strftime("%Y-%m-%d_%Hh%M")])
+    return chemin
+
+
+def mettre_a_part_les_refus(racine, ident, refus, maillon):
+    """Écrit au fichier des mises à part une ligne par refus du contrat, son critère relu dans le texte.
+
+    ① RÔLE — Le geste commun des maillons qui appellent `manques_du_contrat` et refusent la fiche.
+    ② CONTEXTE D'APPEL — PREPARER ⓪, JOUER_LES_VERSIONS ②, la porte du juge (VERIFIER_LA_CHAINE).
+    ③ ENTRÉE — `racine`, `ident`, `maillon` : ceux de `mettre_a_part` · `refus` : la liste rendue par
+      `manques_du_contrat` (ou d'autres motifs du maillon, sans numéro).
+    ④ CONDITIONS D'ENTRÉE — Celles de `mettre_a_part`.
+    ⑤ SORTIE — UNE valeur : le nombre de lignes écrites.
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque refus : `mettre_a_part(racine, ident, critere_d_un_refus(r), r, maillon)`.
+    ⑦ UNITÉ — Des lignes.
+    ⑧ POURQUOI — Une écriture, un seul endroit (R-708).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Celui de `mettre_a_part`.
+    ⑪ TERMINAISON — Celle de `mettre_a_part`.
+      [sort: non]
+    """
+    for r in refus:
+        mettre_a_part(racine, ident, critere_d_un_refus(r), r, maillon)
+    return len(refus)
+
+
+def frais_non_chiffrables(mod_pos, nom_du_bareme, a_chiffrer):
+    """Rend, pour chaque valeur à acheter, les années où son achat ne se chiffre pas (aucune ligne de taxe unique).
+
+    ① RÔLE — LA boucle « l'achat se chiffre-t-il ? » du contrat (trou T1, A-923), écrite une fois pour l'univers écrit
+      (`manques_du_contrat`) et pour la composition du jour (`programmes/JOUER_LES_VERSIONS.py`, sur les cours joués).
+    ② CONTEXTE D'APPEL — `manques_du_contrat` ④ (univers écrit) ; `main` de programmes/JOUER_LES_VERSIONS.py, une fois,
+      pour une fiche « composition du jour », après la coupe des cours à la partie de réglage et avant tout jeu ;
+      l'épreuve tests/EPREUVES_DE_LA_MOULINETTE_SUR_LA_COMPOSITION_DU_JOUR_Mer_02-12-2026.py.
+    ③ ENTRÉE — `mod_pos` : le module de positions chargé · `nom_du_bareme` : le barème des verdicts
+      (`J.bareme_des_verdicts`) · `a_chiffrer` : la liste des (nom dit dans le refus, mnémoniques ou clés dont UNE doit
+      se chiffrer, dates AAAA-MM-JJ à contrôler).
+    ④ CONDITIONS D'ENTRÉE — Les dates existent au calendrier des séances (sinon `cout_d_un_ordre` lève ValueError,
+      rendue en ContratImpossible).
+    ⑤ SORTIE — UNE valeur : la liste des (nom, années AAAA où aucune clé ne se chiffre), dans l'ordre de `a_chiffrer`,
+      vide si tout se chiffre. Exemple mesuré le 02-12-2026 (témoin des 20 ans, composition du jour, toute la période
+      d'IND-001-RETEST) : Teleperformance, achats dans l'indice du 2024-01-02 au 2025-09-12, aucune ligne en 2024 ni
+      2025 ; sur 2000-2023 : aucune valeur.
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque valeur, chaque date (une année déjà manquante est sautée) : `cout_d_un_ordre` de
+      `mod_pos`, achat de `mod_pos.CAPITAL` sous `nom_du_bareme`, clé après clé jusqu'à la première qui se chiffre ;
+      LookupError (FraisNonChiffrables) pour toutes → l'année manque ; ValueError ou OSError → ContratImpossible.
+    ⑦ UNITÉ — Des années ; le capital est celui du module (euros), sans effet sur la réponse.
+    ⑧ POURQUOI — R-708 (deux écritures d'une même chose divergent toujours) : la boucle vivait dans
+      `manques_du_contrat` seul ; la composition du jour en a besoin sur les valeurs RÉELLEMENT jouées, que seul
+      JOUER_LES_VERSIONS connaît (il lit les cours). Le comportement de l'univers écrit est inchangé (une clé par
+      valeur, les mêmes dates, le même refus).
+    ⑨ CE QUI CLOCHE — Les dates sont celles que l'appelant donne : échantillonnées pour l'univers écrit
+      (`dates_d_achat_a_controler`, son ⑨) ; pour la composition du jour, JOUER donne une séance de présence par mois.
+    ⑩ EFFET — Lit le barème et VALEURS_TTF par le module de positions (qui les garde en mémoire) ; n'écrit rien.
+    ⑪ TERMINAISON — Rend la main, ou lève ContratImpossible (frais illisibles ou fichier absent : le contrôle n'a pas
+      tourné, R-734). Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    out = []
+    for c, alternatives, dates_c in a_chiffrer:
+        manquent = []
+        for d in dates_c:
+            if d[:4] in manquent:
+                continue
+            for m in alternatives:
+                try:
+                    mod_pos.cout_d_un_ordre(m, d, "achat", mod_pos.CAPITAL, bareme=nom_du_bareme)
+                    break
+                except LookupError:      # FraisNonChiffrables : pas de liste pour l'année, ou pas de ligne unique
+                    continue
+                except (ValueError, OSError) as e:  # barème ou liste illisible OU ABSENT : le contrôle n'a
+                    # pas tourné (R-734). OSError depuis le 20-11-2026 : sans donnees/VALEURS_TTF.csv,
+                    # `_lire_un_tableau` lève FileNotFoundError, qui sortait du contrat en trace Python (code 1)
+                    # alors que le ④ annonçait ContratImpossible (mesuré sur une copie sans ce fichier).
+                    raise ContratImpossible("frais non lisibles pour %s le %s : %s: %s"
+                                            % (m, d, type(e).__name__, e))
+            else:   # aucune clé ne se chiffre ce jour-là
+                manquent.append(d[:4])
+        if manquent:
+            out.append((c, manquent))
+    return out
+
+
 def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
     """Rend la liste des cases d'une fiche qui manquent ou ne suivent pas le contrat de stratégie, chacune nommée.
 
@@ -2386,8 +2764,10 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
     ④ CONDITIONS D'ENTRÉE — Une case absente vaut vide. Le référentiel des valeurs, MODULE_POSITIONS.py et
       donnees/VALEURS_TTF.csv se trouvent sous `racine`, sinon ContratImpossible.
     ⑤ SORTIE — UNE valeur : la liste des refus, VIDE si la fiche suit le contrat ; chaque refus est un texte
-      « <case> : <motif> », dans l'ordre des cases du contrat. Exemple réel (19-11-2026) : MA200-S1 rend, entre
-      autres, « univers : mnémonique(s) absent(s) du référentiel : A TRANCHER — VOIR ETUDE_REF ».
+      « <case> : <motif> », dans l'ordre des cases du contrat, suivi de « — critère A<n> : <raison> » quand c'est un
+      des huit cas impossibles (CRITERES_IMPOSSIBLES). Exemple réel (19-11-2026) : MA200-S1 rend, entre autres,
+      « univers : mnémonique(s) absent(s) du référentiel : A TRANCHER — VOIR ETUDE_REF » (hors typologie, sans numéro) ;
+      C5E10-QA-V1 au `sl` « -150% » rend « sl : sl lu '-150%', soit 150 % de perte — critère A5 : stop au-delà … ».
       [rend: 1]
     ⑥ TRAITEMENT — ① `id` vide (VIDE du juge) → refus · ② `J.porte_0`, qui rend tous les manques, motif précis
       d'une période mal formée en tête (trou T2 ; depuis le 02-12-2026, lot E1FIX, plus de second appel) · ③ si aucune case du signal n'est refusée : `J.signal_de_la_fiche` (le module existe, se
@@ -2396,8 +2776,17 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
       `J.mnemoniques_absents_du_referentiel` (la règle du soir) ; puis, période lue par `J.bornes_de_la_periode` (la
       lecture de `porte_0`), chaque code connu passé à `cout_d_un_ordre` de MODULE_POSITIONS — achat de `CAPITAL` sous
       `J.bareme_des_verdicts`, la fonction et le barème que `jouer` emploie à chaque achat — à chaque date de
-      `dates_d_achat_a_controler` ; une FraisNonChiffrables (LookupError) donne le refus, l'année nommée · ⑤ fiche suivie par le soir (`suivie_par_le_soir`) et seuils/horizon passés :
-      `J.lecture_du_soir` · ⑥ attribuer chaque motif à sa case (`_case_du_motif`), trier dans l'ordre du contrat.
+      `dates_d_achat_a_controler`, par `frais_non_chiffrables` ; une FraisNonChiffrables (LookupError) donne le refus,
+      l'année nommée. Univers « composition du jour » (lot UNIVERS2, 02-12-2026) : reconnu par
+      `J.est_la_composition_du_jour` ; mêlé à des codes → refus « univers » ; seul → ni référentiel ni frais ici (⑨ ⑫)
+      · ⑤ fiche suivie par le soir (`suivie_par_le_soir`) et seuils/horizon passés :
+      `J.lecture_du_soir` · ⑥ attribuer chaque motif à sa case (`_case_du_motif`) · ⑦ (02-12-2026, A-1148) les critères
+      d'impossibilité : `criteres_impossibles` (A1 à A7) et, au contrôle de l'univers quand `tp` et `sl` passent,
+      `objectif_sous_les_frais` (A8, MODULE_JUGEMENT chargé sous `racine` comme MODULE_POSITIONS ; univers « composition
+      du jour » : aucune valeur connue ici, A8 ne regarde rien — réunion 3, ⑫) ; un refus dont la
+      case touche un critère reçoit « — critère A<n> : <raison> » ; A5 et A8 (CRITERES_QUI_AJOUTENT_UN_REFUS), contrôles
+      neufs, deviennent un refus quand aucun refus ne les dit ·
+      ⑧ trier dans l'ordre du contrat.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-923 : l'inventaire du 19-11-2026 (68 identifiants × 14 maillons) a trouvé des refus que `porte_0`
       ne voyait pas — univers « A TRANCHER » accepté par la porte du juge (mesuré `(True, [])`) puis refusé à ⓪ et au
@@ -2436,9 +2825,15 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
       VALEURS_TTF n'est pas relue entre deux appels : le module la garde (`_CACHE` de MODULE_POSITIONS) pour la durée
       du processus, et le module lui-même est gardé par chemin (`_MODULES_DU_CONTRAT`) ; une liste changée en cours de
       processus n'est pas vue. Aucune épreuve ne le mesure.
+      ⑫ COMPOSITION DU JOUR (lot UNIVERS2, 02-12-2026, choix D-U3 délégué, A-1160) : les valeurs achetées dépendent du
+      fichier de cours, que ce contrôle ne lit pas ; il ne chiffre donc pas leurs frais. JOUER_LES_VERSIONS le fait sur
+      les cours qu'il va jouer, avant tout jeu, par `frais_non_chiffrables`. La porte du juge (VERIFIER_LA_CHAINE) et
+      le juge seul ne le font pas : un achat non chiffrable y lève FraisNonChiffrables au jeu (la fiche « EN ÉCHEC »,
+      jamais un chiffre faux). Mesuré le 02-12-2026 sur le témoin des 20 ans : Teleperformance (TEP), dans l'indice du
+      2024-01-02 au 2025-09-12, n'a aucune ligne en 2024 ni 2025 dans VALEURS_TTF — un jugement sur 2024-2025 tomberait.
     ⑩ EFFET — LIT le référentiel, VALEURS_TTF, le barème des frais et le réglage du soir ; CHARGE (exécute) le module de signal déclaré et
       MODULE_POSITIONS ; garde en mémoire le chemin du référentiel de chaque racine (`_REFERENTIELS_DU_CONTRAT`). N'écrit rien.
-    ⑪ TERMINAISON — Rend la main, ou lève ContratImpossible (référentiel ou MODULE_POSITIONS introuvables, référentiel,
+    ⑪ TERMINAISON — Rend la main, ou lève ContratImpossible (référentiel, MODULE_POSITIONS ou MODULE_JUGEMENT introuvables, référentiel,
       barème des frais ou VALEURS_TTF illisibles ou absents). Un module de signal dont le chargement ne revient pas bloque l'appel (⑪ de `signal_de_la_fiche`).
       [sort: non]
     """
@@ -2446,6 +2841,7 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
     if J is None:
         import JUGE_DES_STRATEGIES as J
     refus = []
+    a8 = []          # le motif du critère A8, posé au contrôle de l'univers (il lui faut les frais)
     if (fiche.get("id") or "").strip().lower() in J.VIDE:
         refus.append(("id", "aucun identifiant"))
     # ② LA PORTE DU JUGE, ET TOUS SES MANQUES MÊME QUAND LA PÉRIODE EST MAL FORMÉE (trou T2). Depuis le 02-12-2026
@@ -2477,12 +2873,21 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
             table = J.table_mnemoniques(f_ref)
         except (OSError, ValueError) as e:
             raise ContratImpossible("référentiel illisible : %s: %s" % (type(e).__name__, e))
-        codes = J.mnemoniques_de_l_univers(fiche.get("univers") or "")
+        # LE MOT « COMPOSITION DU JOUR » (A-780 ; lot UNIVERS2 du 02-12-2026, B3 dans la moulinette) : reconnu par LA
+        # fonction du juge (`J.est_la_composition_du_jour`, R-708) ; mêlé à des codes, refusé ici comme le juge le
+        # refuserait au jeu. Ce n'est pas un mnémonique : il ne passe pas au référentiel ; les frais de ses valeurs se
+        # contrôlent sur les cours joués, dans JOUER_LES_VERSIONS (plus bas, D-U3).
+        try:
+            compo = J.est_la_composition_du_jour(fiche.get("univers") or "")
+        except ValueError as e:
+            refus.append(("univers", str(e)))
+            compo = None
+        codes = J.mnemoniques_de_l_univers(fiche.get("univers") or "") if compo is False else []
         inconnus = J.mnemoniques_absents_du_referentiel(codes, table)   # la règle du soir, une seule (R-708)
         if inconnus:
             refus.append(("univers", "mnémonique(s) absent(s) du référentiel : " + ", ".join(inconnus)))
         bornes = J.bornes_de_la_periode(fiche.get("periode"))[0]        # la lecture de `porte_0`, une seule (R-708)
-        if "periode" not in deja and bornes is not None:
+        if "periode" not in deja and bornes is not None and compo is not None:
             if mod_pos is None:
                 f_pos = J.trouver(racine, "MODULE_POSITIONS.py")
                 if not f_pos:
@@ -2497,26 +2902,27 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
             # les années par « l'année a une liste dans VALEURS_TTF » était une seconde définition).
             nom_du_bareme = J.bareme_des_verdicts(None, mod_pos)
             dates = dates_d_achat_a_controler(*bornes)
-            for c in codes:
-                if c in inconnus:
-                    continue
-                manquent = []
-                for d in dates:
-                    if d[:4] in manquent:
-                        continue
-                    try:
-                        mod_pos.cout_d_un_ordre(c, d, "achat", mod_pos.CAPITAL, bareme=nom_du_bareme)
-                    except LookupError:      # FraisNonChiffrables : pas de liste pour l'année, ou pas de ligne unique
-                        manquent.append(d[:4])
-                    except (ValueError, OSError) as e:  # barème ou liste illisible OU ABSENT : le contrôle n'a
-                        # pas tourné (R-734). OSError depuis le 20-11-2026 : sans donnees/VALEURS_TTF.csv,
-                        # `_lire_un_tableau` lève FileNotFoundError, qui sortait du contrat en trace Python (code 1)
-                        # alors que le ④ annonçait ContratImpossible (mesuré sur une copie sans ce fichier).
-                        raise ContratImpossible("frais non lisibles pour %s le %s : %s: %s"
-                                                % (c, d, type(e).__name__, e))
-                if manquent:
-                    refus.append(("univers", "%s sans ligne unique dans donnees/VALEURS_TTF.csv pour : %s (les frais "
-                                             "ne se chiffreraient pas, A-550)" % (c, ", ".join(manquent))))
+            # UNIVERS ÉCRIT : chaque code connu, sur toutes les dates échantillonnées, par `frais_non_chiffrables` (la
+            # boucle d'avant le 02-12-2026, déplacée telle quelle pour servir aussi à JOUER_LES_VERSIONS). COMPOSITION DU
+            # JOUR : rien ici — les valeurs achetées dépendent du fichier de cours, que ce contrôle ne lit pas ;
+            # JOUER_LES_VERSIONS fait le contrôle sur les cours qu'il va jouer, AVANT tout jeu (lot UNIVERS2, D-U3).
+            a_chiffrer = [] if compo else [(c, [c], dates) for c in codes if c not in inconnus]
+            for c, annees in frais_non_chiffrables(mod_pos, nom_du_bareme, a_chiffrer):
+                refus.append(("univers", "%s sans ligne unique dans donnees/VALEURS_TTF.csv pour : %s (les frais "
+                                         "ne se chiffreraient pas, A-550)" % (c, ", ".join(annees))))
+            # A8 — L'OBJECTIF COUVRE-T-IL LES FRAIS ? (A-1148, E1-D2) Demandé à la fonction du point mort, sous le même
+            # barème, au début et à la fin de la période, sur les valeurs connues de l'univers.
+            if not {"tp", "sl"} & {c for c, _ in refus}:
+                f_jug = J.trouver(racine, "MODULE_JUGEMENT.py")
+                if not f_jug:
+                    raise ContratImpossible("MODULE_JUGEMENT.py introuvable sous %s" % racine)
+                f_jug = _os.path.realpath(f_jug)
+                if f_jug not in _MODULES_DU_CONTRAT:
+                    _MODULES_DU_CONTRAT[f_jug] = J.charger_module(f_jug, "jug_du_contrat")
+                motif_a8 = objectif_sous_les_frais(fiche, [c for c in codes if c not in inconnus], list(bornes),
+                                                   mod_pos, _MODULES_DU_CONTRAT[f_jug], nom_du_bareme, J=J)
+                if motif_a8:
+                    a8.append(motif_a8)
     # ⑤ UNE FICHE SUIVIE PAR LE SOIR SE LIT COMME LE SOIR LA LIT (« sans stop », « aucune »)
     deja = {c for c, _ in refus}
     if suivie_par_le_soir(fiche) and not deja & set(GROUPE_DU_SOIR):
@@ -2524,6 +2930,28 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
             J.lecture_du_soir(racine, fiche)
         except ValueError as e:
             refus.append((_case_du_motif(str(e), GROUPE_DU_SOIR), "lecture du soir : " + str(e)))
+    # ⑥ LES CRITÈRES D'IMPOSSIBILITÉ A1 À A8 (A-1148) : chaque refus dont la case touche un critère en porte le numéro et
+    # la raison ; un critère que nul refus n'a encore dit (A2, A5, A6, A8 le plus souvent) devient un refus de plus.
+    criteres = criteres_impossibles(fiche, J=J) + [("A8", "tp", m) for m in a8]
+    par_case = {}
+    for numero, case, _lu in criteres:
+        par_case.setdefault(case, numero)
+    dits = set()
+    marques = []
+    for case, motif in refus:
+        numero = par_case.get(case.split("/")[0])
+        if numero:
+            dits.add(numero)
+            motif += MARQUE_DU_CRITERE % (numero, RAISON_DU_CRITERE[numero])
+        marques.append((case, motif))
+    refus = marques
+    for numero, case, lu in criteres:
+        # SEULS A5 ET A8 SONT DES CONTRÔLES NEUFS (02-12-2026) : les autres critères NOMMENT un refus que le contrat rend
+        # déjà (porte 0, id, période) ; les ajouter ici doublerait ces contrôles, et le retrait de l'un ne se verrait
+        # plus (sabotage S5 de l'épreuve du contrat, « id vide accepté », resté vert sur 515c422f4 ; R-708).
+        if numero in CRITERES_QUI_AJOUTENT_UN_REFUS and numero not in dits:
+            dits.add(numero)
+            refus.append((case, lu + MARQUE_DU_CRITERE % (numero, RAISON_DU_CRITERE[numero])))
     ordre = {c: k for k, c in enumerate(CASES_DU_CONTRAT)}
     refus.sort(key=lambda r: ordre.get(r[0].split("/")[0], len(ordre)))
     return ["%s : %s" % r for r in refus]
@@ -2532,46 +2960,27 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
 def avis_du_contrat(fiche, J=None):
     """Rend les AVIS du contrat sur une fiche : ce que Jean-Luc n'a pas encore tranché. N'arrête jamais rien.
 
-    ① RÔLE — Signaler, sans refuser, un seuil au-delà de la borne et un état de vie hors de la liste, tant que la
-      borne et la liste ne sont pas décidées (BORNE_HAUTE_DES_SEUILS_EN_POURCENTS, ETATS_DE_VIE_ADMIS).
+    ① RÔLE — Signaler, sans refuser, un état de vie vide ou hors de la liste, tant que la liste n'est pas décidée
+      (ETATS_DE_VIE_ADMIS).
     ② CONTEXTE D'APPEL — `main` de programmes/PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES.py (affichés) ;
       l'épreuve du contrat.
-    ③ ENTRÉE — `fiche` : un dictionnaire de champs · `J` : le module du juge (None : importé).
-    ④ CONDITIONS D'ENTRÉE — Aucune : une case illisible ne donne pas d'avis (`manques_du_contrat` la refuse).
-    ⑤ SORTIE — UNE valeur : la liste des avis, textes « <case> : AVIS — <motif> ». Exemple : `tp` « +150% » →
-      « tp : AVIS — 150 % dépasse 50 % (COMMUN.POURCENT_MAXIMUM, borne de la grille de voisinage ; borne de la fiche
-      À DÉCIDER par Jean-Luc, A-548) ».
+    ③ ENTRÉE — `fiche` : un dictionnaire de champs · `J` : le module du juge (None : importé ; gardé pour les appelants).
+    ④ CONDITIONS D'ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : la liste des avis, textes « <case> : AVIS — <motif> ». Exemple : `etat_vie` vide →
+      « etat_vie : AVIS — case vide (liste fermée des états À DÉCIDER par Jean-Luc, A-769) » ; `tp` « +150% » → aucun
+      avis (A-1150).
       [rend: 1]
-    ⑥ TRAITEMENT — ① tp et sl lus par `J.seuil_de_la_fiche_ou_aucun` ; « sans stop » et illisible : rien · ② au-delà de
-      la borne (décidée, sinon COMMUN.POURCENT_MAXIMUM) : avis · ③ `etat_vie` vide, ou hors de ETATS_DE_VIE_ADMIS si
-      la liste est décidée : avis.
-    ⑦ UNITÉ — Pourcents (la borne et le message) ; la fiche porte des pourcents écrits, lus en fraction puis × 100.
-    ⑧ POURQUOI — Consigne du Chat du 19-11-2026 (A-925) : « NE TRANCHE PAS ce qui revient à Jean-Luc (borne haute des
-      seuils, liste fermée des etat_vie) : laisse-les en paramètre À DÉCIDER et rends un AVIS, pas un refus ». Mesuré
-      par l'étude (T3) : `tp` « +150% » passe `porte_0`.
-    ⑨ CE QUI CLOCHE — ① Les avis ne sont affichés qu'à ⓪ : la porte du juge rend des refus seulement. ② La borne de
-      repli est celle de la grille de PREPARER : PREPARER refuse déjà « +150% » à ⓪ (« pas de valeur lisible »), le
-      juge l'accepte — divergence connue (A-548).
+    ⑥ TRAITEMENT — `etat_vie` vide, ou hors de ETATS_DE_VIE_ADMIS si la liste est décidée : avis.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Consigne du Chat du 19-11-2026 (A-925) : « NE TRANCHE PAS ce qui revient à Jean-Luc […] rends un AVIS,
+      pas un refus ». La borne haute des seuils, l'autre avis d'avant, est TRANCHÉE le 02-12-2026 à 13h29 (A-1150) :
+      aucune borne pour l'objectif, le stop refusé au-delà de 100 % (critère A5, un refus de `manques_du_contrat`).
+    ⑨ CE QUI CLOCHE — Les avis ne sont affichés qu'à ⓪ : la porte du juge rend des refus seulement.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
     """
-    if J is None:
-        import JUGE_DES_STRATEGIES as J
-    import COMMUN as _COMMUN
     avis = []
-    borne = BORNE_HAUTE_DES_SEUILS_EN_POURCENTS
-    nom = ("BORNE_HAUTE_DES_SEUILS_EN_POURCENTS, décidée" if borne is not None else
-           "COMMUN.POURCENT_MAXIMUM, borne de la grille de voisinage ; borne de la fiche À DÉCIDER par Jean-Luc, A-548")
-    if borne is None:
-        borne = _COMMUN.POURCENT_MAXIMUM
-    for c in ("tp", "sl"):
-        try:
-            v = J.seuil_de_la_fiche_ou_aucun(fiche, c)
-        except ValueError:
-            continue
-        if isinstance(v, float) and v * 100 > borne:
-            avis.append("%s : AVIS — %g %% dépasse %g %% (%s)" % (c, round(v * 100, 6), borne, nom))
     etat = (fiche.get("etat_vie") or "").strip().upper()
     if not etat:
         avis.append("etat_vie : AVIS — case vide (liste fermée des états À DÉCIDER par Jean-Luc, A-769)")
@@ -3102,8 +3511,9 @@ MESUREURS_DU_JUGE = {
     # rendement quotidien du compte de chaque version (A-1071, lot W2b) — un mesureur (racine, fiche, ops) qui rendrait
     # toujours « impossible » ferait croire le contrôle branché (L3, 27-11-2026).
     "surapprentissage": None,
-    # R-505 v2, étape 5, contrôle 1 (A-1095) : le calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle`, qui prend
-    # la série quotidienne du compte de la version, k et les Sharpe des essais) ; SANS AUTEUR À LA PORTE pour la même
+    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes, V sur les groupes) : le
+    # calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`, qui prend la série quotidienne du compte
+    # de la version et les séries des versions envoyées, rangées par groupes de versions semblables) ; SANS AUTEUR À LA PORTE pour la même
     # raison (A-1071, W2b) et parce que la porte juge UNE fiche, alors que la variance des Sharpe porte sur les k essais.
     "sharpe_degonfle": None,
 }

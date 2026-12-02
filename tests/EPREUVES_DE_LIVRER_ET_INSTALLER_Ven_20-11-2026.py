@@ -11,7 +11,11 @@ vrai (même garde de branche que `refus_de_branche`) et un faux garde-fou. Le ra
 ① RÔLE — Dire, cas par cas, si les trois programmes font ce que la consigne du 20-11-2026 (19h38, ajout de 19h40)
   demande, et, avec « --saboter », que chaque sabotage fait tomber au moins une épreuve.
 ② CONTEXTE D'APPEL — À la main : python3 -B tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py <racine>
-  [--saboter | --saboter=S18,M1,…] [--cas=I27,L15] [--ancres]. Durée mesurée : voir la note de livraison.
+  [--saboter | --saboter=S18,M1,…] [--tranche K N] [--cas=I27,L15] [--ancres]. Durée mesurée : voir la note de
+  livraison. « --saboter --tranche K N » (lot TRANCHES, A-1147, 02-12-2026) ne joue que les sabotages de rang
+  i ≡ K (mod N) de SABOTAGES (`tranche_des_sabotages`) : N lancements, K = 0 … N-1, jouent ensemble TOUS les
+  sabotages, chacun une fois ; « K N » en deux mots, comme le banc, parce qu'une famille de la table des épreuves
+  longues ne remplace que des arguments entiers « {k} » et « {n} ».
 ③ ENTRÉE — La racine du dépôt à éprouver (ses programmes/ et tests/ sont copiés) ; « --saboter ».
 ④ CONDITIONS D'ENTRÉE — git et python3 installés ; aucun réseau nécessaire.
 ⑤ SORTIE — Code 0 si toutes les épreuves passent (et, avec --saboter, si chaque sabotage mord) ; 1 sinon.
@@ -1368,6 +1372,127 @@ def cas_des_arguments(progs, source):
                       + ("ok" if not ecarts else " ; ".join(ecarts)))]
 
 
+def tranche_des_sabotages(noms, k, n):
+    """Rend les noms de sabotages de la tranche k sur n : ceux de rang i tel que i % n == k, dans l'ordre reçu.
+
+    ① RÔLE — Répartir les sabotages en n tranches disjointes dont l'union est le tout, pour jouer LivrerSabots sur n
+      machines GitHub en parallèle (environ 50 min sur une seule, estimation du Chat du 02-12-2026).
+    ② CONTEXTE D'APPEL — `main` (option « --tranche K N ») ; le cas T3 de `cas_des_tranches`.
+    ③ ENTRÉE — `noms` : la liste des noms courts des sabotages (premier mot de chaque entrée de SABOTAGES) · `k`,
+      `n` : entiers.
+    ④ CONDITIONS D'ENTRÉE — n ≥ 1 et 0 ≤ k < n (vérifiés par `main`, code 2 sinon).
+    ⑤ SORTIE — UNE valeur : la liste des noms retenus.
+      [rend: 1]
+    ⑥ TRAITEMENT — Rang modulo n.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une répartition par rang ne dépend d'aucun nom : un sabotage ajouté entre d'office dans une tranche
+      (propriété, pas énumération).
+    ⑨ CE QUI CLOCHE — Les tranches n'ont pas la même durée (les sabotages ne coûtent pas tous pareil). Chaque tranche
+      rejoue aussi les cas propres (environ 100 s) : ce temps est payé n fois.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return [x for i, x in enumerate(noms) if i % n == k]
+
+
+def cas_des_tranches(progs, source):
+    """T1, T2, T3 : les codes de tranche sont des codes pour LIVRER et INSTALLER ; les tranches de sabotages font le tout.
+
+    ① RÔLE — Éprouver le lot TRANCHES (A-1147, 02-12-2026) : LIVRER.codes_a_jouer reconnaît « BancT0 » (T1),
+      INSTALLER.prouver_les_epreuves le cherche comme un code au lieu de le refuser « sans code » (T2), et les
+      tranches de « --tranche K N » sont disjointes et couvrent tous les sabotages (T3).
+    ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : le dossier des programmes copiés (sabotable), avec « EPREUVE.py » · `source` : la racine du
+      dépôt (sa VRAIE table tests/LANCEMENT_DES_EPREUVES.json : la première famille qu'elle porte, « MoulEssai » de
+      3 tranches sur main le 02-12-2026, « Banc » de 4 sur la réunion ; son fabricant donne la forme des codes).
+    ④ CONDITIONS D'ENTRÉE — La table de `source` porte au moins une famille (sinon T1, T2, T3 tombent : R-734).
+    ⑤ SORTIE — UNE valeur : la liste des (nom, vrai si passé, détail), T1, T2, T3 (chacun absent s'il n'est pas choisi).
+      [rend: 1]
+    ⑥ TRAITEMENT — T1 et T2 tournent dans un sous-processus Python neuf dont le chemin d'import est `progs` (un
+      module déjà importé d'une autre copie ne peut pas masquer la copie sabotée) et impriment un JSON.
+      T1 : note de la forme de celle de B1 (« - `BancT0` … » à « - `BancT3` »), sur la famille F de N tranches :
+      FT0 … FT(N-1) codes, aucun sans code ; FTN (hors famille) → sans code ; sans forme (None) → toutes sans code
+      (comportement d'avant).
+      T2 : INSTALLER.prouver_les_epreuves, git simulé (note et table lues, aucune branche de résultat) → refus qui
+      dit « aucune preuve GitHub pour FT0 », et non « sans code ».
+      T3 : `tranche_des_sabotages` d'EPREUVE.py sur les noms réels de SABOTAGES, n de 1 à 8 : union = tout, sans
+      doublon ; puis EPREUVE.py « --saboter --tranche 4 4 --ancres », « --tranche 0 4 --ancres » (sans --saboter)
+      et « --saboter --tranche x 4 --ancres » rendent 2.
+    ⑦ UNITÉ — Secondes (délai de 60 s par lancement).
+    ⑧ POURQUOI — Avant ce lot, la note de B1 rendait ([], ['BancT0', 'BancT1', 'BancT2', 'BancT3'], 'liste') :
+      INSTALLER refusait toute pièce dont une épreuve longue est une tranche (mesuré le 02-12-2026).
+    ⑨ CE QUI CLOCHE — T2 simule git (aucun RESULTAT.json réel) : la recherche d'un résultat de tranche sur une vraie
+      branche origin/epreuves-longues/<passage>/BancT0 n'est pas éprouvée ici.
+    ⑩ EFFET — Sous-processus, aucune écriture.
+    ⑪ TERMINAISON — Rend la main ; chaque lancement est borné (60 s).
+      [sort: non]
+    """
+    sortie = []
+    entete = "import sys, json, types; sys.path.insert(0, %r); sys.argv = ['x']\n" % progs
+
+    def py(code):
+        try:
+            p = subprocess.run([sys.executable, "-B", "-c", entete + code], capture_output=True, text=True,
+                               timeout=60, cwd=progs)
+        except subprocess.TimeoutExpired:
+            return None, "délai dépassé"
+        try:
+            return json.loads(p.stdout.strip().splitlines()[-1]), ""
+        except (ValueError, IndexError):
+            return None, f"sortie illisible (code {p.returncode}) : {(p.stdout + p.stderr)[-200:]}"
+    table = os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json")
+    try:
+        with open(table, encoding="utf-8") as f:
+            fam, n_f = next((c, e["tranches"]) for c, e in json.load(f)["epreuves_longues"].items()
+                            if isinstance(e, dict) and isinstance(e.get("tranches"), int))
+    except (OSError, ValueError, KeyError, StopIteration) as x:   # R-734 : rien à éprouver n'est jamais vert
+        return [(c, False, f"{c} aucune famille de tranches lisible dans la table : {type(x).__name__}")
+                for c in ("T1", "T2") if choisi(c)] + ([] if not choisi("T3") else [("T3", False, "T3 non joué")])
+    tr = [f"{fam}T{k}" for k in range(n_f)]
+    note = "## ÉPREUVES LONGUES À JOUER SUR GITHUB\n" + "".join(f"- `{c}` — tranche.\n" for c in tr)
+    if choisi("T1"):
+        r, e = py("import LIVRER as L\n"
+                  "t = json.load(open(%r, encoding='utf-8'))['epreuves_longues']\n"
+                  "f = L.constantes_du_fabricant(%r)['forme_de_tranche']\n"
+                  "print(json.dumps([L.codes_a_jouer(%r, t, f), L.codes_a_jouer(%r, t, f), L.codes_a_jouer(%r, t, None)]))"
+                  % (table, source, note, note.replace(tr[-1], f"{fam}T{n_f}"), note))
+        attendu = [[tr, [], "liste"], [tr[:-1], [f"{fam}T{n_f}"], "liste"], [[], tr, "liste"]]
+        sortie.append(("T1", r == attendu, f"T1 LIVRER.codes_a_jouer : {tr[0]}..{tr[-1]} codes, {fam}T{n_f} sans code, sans forme "
+                                           "rien de déplié : " + ("ok" if r == attendu else e or f"rendu {r}")))
+    if choisi("T2"):
+        r, e = py("import INSTALLER as I\n"
+                  "def faux(racine, *a, **k):\n"
+                  "    if a[0] == 'show' and a[1].endswith(':' + I.L.NOTE): return types.SimpleNamespace(returncode=0, stdout=%r)\n"
+                  "    if a[0] == 'show' and a[1].endswith(':' + I.L.TABLE): return types.SimpleNamespace(returncode=0, stdout=open(%r, encoding='utf-8').read())\n"
+                  "    return types.SimpleNamespace(returncode=0, stdout='')\n"
+                  "I.L.git = faux\n"
+                  "try:\n    I.prouver_les_epreuves(%r, 'a' * 40); print(json.dumps('rendu sans refus'))\n"
+                  "except I.L.Arret as x:\n    print(json.dumps(str(x.args[-1])))" % (note, table, source))
+        bon = isinstance(r, str) and f"aucune preuve GitHub pour {tr[0]}" in r and "sans code" not in r
+        sortie.append(("T2", bon, f"T2 INSTALLER cherche le résultat de {tr[0]} au lieu de le refuser sans code : "
+                                  + ("ok" if bon else e or f"rendu {r!r}")))
+    if choisi("T3"):
+        r, e = py("import importlib.util\n"
+                  "s = importlib.util.spec_from_file_location('EPR', 'EPREUVE.py'); E = importlib.util.module_from_spec(s)\n"
+                  "s.loader.exec_module(E)\n"
+                  "noms = [x[0].split()[0] for x in E.SABOTAGES]\n"
+                  "rates = [n for n in range(1, 9) if sorted(sum((E.tranche_des_sabotages(noms, k, n) for k in range(n)), [])) != sorted(noms)]\n"
+                  "print(json.dumps([len(noms), rates]))")
+        ecarts = [] if (r and r[0] > 0 and not r[1]) else [e or f"n en défaut : {r}"]
+        for args in (["--saboter", "--tranche", "4", "4"], ["--tranche", "0", "4"], ["--saboter", "--tranche", "x", "4"]):
+            try:
+                p = subprocess.run([sys.executable, "-B", os.path.join(progs, "EPREUVE.py"), source] + args + ["--ancres"],
+                                   capture_output=True, text=True, timeout=60)
+                if p.returncode != 2:
+                    ecarts.append(f"{' '.join(args)} : code {p.returncode} (attendu 2)")
+            except subprocess.TimeoutExpired:
+                ecarts.append(f"{' '.join(args)} : délai dépassé")
+        sortie.append(("T3", not ecarts, f"T3 tranches de sabotages disjointes, union = les {r[0] if r else '?'}, "
+                                         "options fausses → 2 : " + ("ok" if not ecarts else " ; ".join(ecarts))))
+    return sortie
+
+
 SABOTAGES = (
     ("S1 publication sautée", "LIVRER.py",
      "public, pub = publier_au_public(wt, branche)",
@@ -1520,6 +1645,20 @@ SABOTAGES = (
     ("N31b nom de cas inconnu accepté (N31)", "EPREUVE.py",
      "        if inconnus_c:   # N-31 " + "/ R-734", "        if False:   # N-31 " + "/ R-734"),
     # N-29 du RELU de Cowork sur 6f2775bf3 (22-11-2026) : un sabotage par `except` de republier_apres_installation
+    # Lot TRANCHES (A-1147, 02-12-2026) : chaque morceau de la correction, retiré, doit faire tomber T1, T2 ou T3
+    ("T1a code de tranche non reconnu par LIVRER", "LIVRER.py",
+     "        code = nom if (nom in table or nom in tranches) else", "        code = nom if (nom in table) else"),
+    ("T1b borne de famille ignorée", "LIVRER.py",
+     "tranches.update(forme_de_tranche % (code, k) for k in range(n))",
+     "tranches.update(forme_de_tranche % (code, k) for k in range(n + 1))"),
+    ("T2a INSTALLER sans la forme des tranches", "INSTALLER.py",
+     '                                        L.constantes_du_fabricant(racine).get("forme_de_tranche"))',
+     '                                        None)'),
+    ("T3a une tranche perd un sabotage", "EPREUVE.py",
+     "    return [x for i, x in enumerate(noms) if i % n " + "== k]",
+     "    return [x for i, x in enumerate(noms) if i % n == k and i != 1]"),
+    ("T3b tranche hors bornes acceptée", "EPREUVE.py",
+     "        if not (0 <= k_t < n_t):   # lot TRANCHES " + "/ R-734", "        if False:   # lot TRANCHES " + "/ R-734"),
     ("N29a arrêt prévu de la vérification rendu comme 0", "INSTALLER.py",
      '        return PUBLIC_EN_RETARD, f"vérification impossible : {e.args[1]}"', '        return INSTALLE, ""'),
     ("N29b autre exception de la vérification rendue comme 0", "INSTALLER.py",
@@ -1541,7 +1680,8 @@ def jouer(progs, source):
     """
     avant = laisses()
     r = (cas_livrer(progs, source) + cas_installer(progs, source) + cas_republier(progs, source)
-         + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source))
+         + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
+         + cas_des_tranches(progs, source))
     restes = sorted(laisses() - avant)
     r.append(("R0", not restes, f"R0 aucun dossier laissé sous /tmp/livrer_ : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
     for d in restes:
@@ -1635,13 +1775,30 @@ def main():
     ⑩ EFFET — Dossiers temporaires. ⑪ TERMINAISON — Sort du programme par sys.exit.
       [sort: oui]
     """
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    inconnues_o = [a for a in sys.argv[1:] if a.startswith("--") and not a.startswith(("--cas=", "--saboter="))
+    argv = sys.argv[1:]
+    tranche = None
+    if "--tranche" in argv:   # « --tranche K N » : deux mots après l'option (lot TRANCHES, A-1147)
+        i = argv.index("--tranche")
+        valeurs, argv = argv[i + 1:i + 3], argv[:i] + argv[i + 3:]
+        try:
+            k_t, n_t = int(valeurs[0]), int(valeurs[1])
+        except (ValueError, IndexError):
+            print(f"❌ ÉCHEC — « --tranche K N » attend deux entiers, reçu : {' '.join(valeurs) or 'rien'}")
+            sys.exit(2)
+        if not (0 <= k_t < n_t):   # lot TRANCHES / R-734 : une tranche vide rendrait 0 sans rien saboter
+            print(f"❌ ÉCHEC — tranche {k_t} sur {n_t} : il faut 0 ≤ K < N")
+            sys.exit(2)
+        if "--saboter" not in argv:   # une tranche de quoi ? « --saboter=liste » et « --tranche » ne se mêlent pas
+            print("❌ ÉCHEC — « --tranche K N » ne va qu'avec « --saboter » (sans liste)")
+            sys.exit(2)
+        tranche = (k_t, n_t)
+    args = [a for a in argv if not a.startswith("--")]
+    inconnues_o = [a for a in argv if a.startswith("--") and not a.startswith(("--cas=", "--saboter="))
                    and a not in ("--saboter", "--ancres")]
     en_trop = args[1:]
     if inconnues_o or en_trop:   # N-34 / R-734 : un contrôle lancé avec une option qu'il ignore ne rend jamais 0
         print(f"❌ ÉCHEC — option(s) inconnue(s) ou argument(s) en trop : {' '.join(inconnues_o + en_trop)}"
-              " · options connues : --cas= --saboter --saboter= --ancres")
+              " · options connues : --cas= --saboter --saboter= --tranche K N --ancres")
         sys.exit(2)
     source = os.path.abspath(args[0] if args else ".")
     for a in sys.argv[1:]:
@@ -1675,6 +1832,10 @@ def main():
             sys.exit(2)
         if any(a == "--saboter" or a.startswith("--saboter=") for a in sys.argv):
             choisis = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--saboter=")), None)
+            if tranche:
+                choisis = tranche_des_sabotages(noms_sabotages, *tranche)
+                print(f"   tranche {tranche[0]} sur {tranche[1]} : {len(choisis)} sabotage(s) sur {len(noms_sabotages)} : "
+                      + " ".join(choisis), flush=True)
             for s in SABOTAGES:
                 if choisis and s[0].split()[0] not in choisis:
                     continue

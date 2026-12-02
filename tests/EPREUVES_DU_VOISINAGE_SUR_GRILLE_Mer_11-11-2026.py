@@ -90,8 +90,12 @@ SABOTAGES = [
     ("S10_pas_nul_accepte", COMM, "    if n != int(n) or not 1 <= n <= 10:", "    if n != int(n) or not 0 <= n <= 10:", "E6"),
     # S11 : objectif et perte acceptée inversés à la conversion. (Une première forme, « / 1 » au lieu de « / 100 » sur
     # l'objectif, ne mordait pas, mesuré le 11-11-2026 : `pourcent` du juge lit « 4.0 » comme 4 % — il masque l'oubli.)
-    ("S11_reglages_croises", JUGE, 'dict(j, tp=round(j["tp"] / 100, 6), sl=round(j["sl"] / 100, 6))',
-     'dict(j, tp=round(j["sl"] / 100, 6), sl=round(j["tp"] / 100, 6))', "E8"),
+    # S11 recalé à la réunion 2 (02-12-2026) : la ligne visée a changé au lot A645 (« sans stop » : sl facultatif), et
+    # la cible était introuvable (« NE MORD PAS », mesuré) ; même sabotage, objectif et stop croisés
+    ("S11_reglages_croises", JUGE, 'dict(j, tp=round(j["tp"] / 100, 6),\n'
+     '                                           **({"sl": round(j["sl"] / 100, 6)} if "sl" in j else {}))',
+     'dict(j, tp=round(j.get("sl", j["tp"]) / 100, 6),\n'
+     '                                           **({"sl": round(j["tp"] / 100, 6)} if "sl" in j else {}))', "E8"),
     ("S12_moulinette_avec_sa_propre_grille", PREP,
      "from COMMUN import voisins, pas_entier, POURCENT_MINIMUM, POURCENT_MAXIMUM  # noqa: E402,F401\n",
      "from COMMUN import voisins, pas_entier, POURCENT_MINIMUM, POURCENT_MAXIMUM  # noqa: E402,F401\n"
@@ -118,10 +122,15 @@ SABOTAGES = [
      '        _g = GRILLE.grille_du_voisinage(_centre, _rv["bougent"], _rv["amplitude_relative"],',
      '        _g = GRILLE.grille_du_voisinage(_centre, _rv["bougent"], 10.0,', "E9"),
     ("S21_grille_sans_la_fonction_commune", COMM,
-     '            bruts = voisins(v, {"pas": pas, "de_part_et_d_autre": pas_de_part_et_d_autre,\n'
-     '                                "minimum": POURCENT_MINIMUM, "maximum": POURCENT_MAXIMUM})\n',
+     '            bruts = voisins(v, {"pas": pas, "de_part_et_d_autre": pas_de_part_et_d_autre, "minimum": POURCENT_MINIMUM,\n'
+     '                                "maximum": min(pourcent_maximum_du_reglage(p), v + pas_de_part_et_d_autre * pas + 1)})\n',
      "            bruts = sorted({round(v + k * pas, 4) for k in range(-pas_de_part_et_d_autre,"
      " pas_de_part_et_d_autre + 1)})\n", "E2"),
+    # Réunion 2 (SO-1, A-1150) : la borne de 50 % remise dans la grille ; puis le stop sans borne haute.
+    ("S22_borne_de_50_remise", COMM, '"maximum": min(pourcent_maximum_du_reglage(p), v + pas_de_part_et_d_autre * pas + 1)})',
+     '"maximum": POURCENT_MAXIMUM})', "E12"),
+    ("S23_stop_sans_borne_haute", COMM, '"maximum": min(pourcent_maximum_du_reglage(p), v + pas_de_part_et_d_autre * pas + 1)})',
+     '"maximum": v + pas_de_part_et_d_autre * pas + 1})', "E12"),
 ]
 
 def charger(racine, chemin, nom):
@@ -502,6 +511,20 @@ def epreuves(racine):
              "durée non entière refusée", ok, "%s ; 4 → %s ; refus %s" % (dur, g4, refuse))
     except Exception as e:
         note("E11 arrondi de la durée", False, repr(e))
+    try:
+        # E12 — SO-1 (RELU Cowork de SORTIR, 02-12-2026 16h25), réparé à la réunion 2 en appliquant A-1150 (Jean-Luc,
+        # 02-12-2026 à 13h29, « 1 » : « Aucune borne haute pour l'objectif ; le stop limité à 100 % ») : un objectif de
+        # 150 % voit ses voisins à ±10 % (135 et 165) et garde ses 26 voisins ; un stop de 100 % ne passe pas 100 %.
+        g150 = grille({"tp": 150.0, "sl": 5.0, "horizon": 20.0})
+        tp150 = sorted({x["tp"] for x in g150["jeux"]})
+        g100 = grille({"tp": 4.0, "sl": 100.0, "horizon": 20.0})
+        sl100 = sorted({x["sl"] for x in g100["jeux"]})
+        ok = (len(g150["jeux"]) == 26 and tp150 == [135.0, 150.0, 165.0] and g150["confondus"] == []
+              and sl100 == [90.0, 100.0] and any(t.startswith("sl :") for t in g100["confondus"]))
+        note("E12 A-1150 : objectif 150 % → voisins 135/165, 26 voisins ; stop 100 % → voisin haut coupé à 100 %, dit",
+             ok, "tp %s, %d jeux, %s ; sl %s, %s" % (tp150, len(g150["jeux"]), g150["confondus"], sl100, g100["confondus"]))
+    except Exception as e:
+        note("E12 bornes de la grille selon A-1150", False, repr(e))
     return res
 
 

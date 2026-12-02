@@ -308,9 +308,12 @@ def epreuves(prep, decl, juge, registre):
       == {"duree_cmf", "duree_cci", "seuil_cci", "entree", "filtres"})
     e("preparer : univers en minuscules normalisé", lambda: [l for l in prep.preparer(dict(fiche, univers="tte,engi"), VOIS, "E01", "h", CODES)[0]
                if l["parametre"] == "univers"][0]["valeur_fiche"] == "TTE,ENGI")
-    e("preparer : objectif de 0 % ou de 150 % refusé",
+    # DEPUIS LE 02-12-2026 (A-1150, décision de Jean-Luc à 13h29 : « Aucune borne haute pour l'objectif ; le stop
+    # limité à 100 % ») : un objectif de 150 % passe ⓪, un stop de 150 % est refusé. Avant : 150 % refusé pour les deux.
+    e("preparer : objectif de 0 % refusé, de 150 % admis ; stop de 150 % refusé (A-1150)",
       lambda: len(prep.preparer(dict(fiche, tp="0%"), VOIS, "E01", "h", CODES)[1]) == 1
-      and len(prep.preparer(dict(fiche, tp="150%"), VOIS, "E01", "h", CODES)[1]) == 1)
+      and len(prep.preparer(dict(fiche, tp="150%"), VOIS, "E01", "h", CODES)[1]) == 0
+      and len(prep.preparer(dict(fiche, sl="150%"), VOIS, "E01", "h", CODES)[1]) == 1)
     e("preparer : pas d'horizon infini refusé sans planter",
       lambda: len(prep.preparer(fiche, dict(VOIS, horizon=dict(VOIS["horizon"], pas="inf")), "E01", "h", CODES)[1]) == 1)
     e("preparer : voisins sous 0,01 % écartés",
@@ -484,7 +487,7 @@ SABOTAGES = [
     (P_DECL, "la forme de la stratégie n'est plus contrôlée", ' or not FORME_ID.match(next(iter(strategies)) or "")', ""),
     (P_PREP, "un pas d'horizon non entier passe", 'if p == "horizon" and not pas_entier(voisinage[p].get("pas")):', "if False:"),
     (P_PREP, "la forme de l'identifiant n'est plus contrôlée", "if not FORME_ID.match(ident):", "if False:"),
-    (P_DECL, "un objectif nul ou énorme passe", "not PREPARER.POURCENT_MINIMUM <= float(t) <= PREPARER.POURCENT_MAXIMUM", "False"),
+    (P_DECL, "un objectif nul ou énorme passe", "not PREPARER.POURCENT_MINIMUM <= float(t) <= COMMUN.pourcent_maximum_du_reglage(parametre)", "False"),
     (P_DECL, "un réglage du signal jouable passe", 'elif p in DU_SIGNAL and j != "NON":', "elif False:"),
     (P_DECL, "le moment d'achat n'est plus confronté au registre", 'if l.get("parametre") in D_ACHAT and fiche is not None and', 'if False and'),
     (P_DECL, "une ligne NON porte des valeurs sans alerte", 'if l.get("jouable") == "NON" and (l.get("valeurs_a_essayer") or "").strip():', "if False:"),
@@ -500,7 +503,7 @@ SABOTAGES = [
     (P_DECL, "la date de validation n'est plus contrôlée", "return jour >= prepare", "return True"),
     (P_DECL, "les espaces de bord ne sont plus retirés", 'texte = (ligne.get("valide_par") or "").strip()', 'texte = (ligne.get("valide_par") or "")'),
     (P_DECL, "l'ordre d'un ensemble distingue deux doublons", "tuple(sorted(codes))", "tuple(codes)"),
-    (P_PREP, "les voisins trop petits ne sont plus écartés", "if POURCENT_MINIMUM <= x <= POURCENT_MAXIMUM]", "if x > 0]"),
+    (P_PREP, "les voisins trop petits ne sont plus écartés", "if POURCENT_MINIMUM <= x <= COMMUN.pourcent_maximum_du_reglage(p)]", "if x > 0]"),
 ]
 
 

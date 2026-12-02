@@ -41,7 +41,8 @@ GitHub (A-1017) : ce qui en dépend vit dans un ADAPTATEUR D'EXÉCUTION nommé d
 ⑤ SORTIE — EN TÊTE, chaque ligne « DÉCISION POUR JEAN-LUC [étape] : » des preuves (R-764) ; puis les lignes du
   pilote, puis celles de l'exécutant : TERMINÉ · LANCÉE · ÉCHEC · À LANCER PAR · INCERTAIN ·
   ANTÉRIEURE · MESURE IMPOSSIBLE · puis UNE ligne « RÉVEILLER CELUI QUI PILOTE : oui|non — raisons ». Écrit aussi
-  EXECUTIONS.txt et REVEIL.txt dans le dossier d'état. Code de sortie, UNE valeur : 0 passage fait · 3 le pilote a
+  EXECUTIONS.txt et REVEIL.txt dans le dossier d'état ; REVEIL.txt garde tout « oui » non lu (`ecrire_le_reveil` :
+  lire un réveil, c'est effacer le fichier). Code de sortie, UNE valeur : 0 passage fait · 3 le pilote a
   rendu 3 (contrôle en ALERTE) · 4 une action a échoué à CE passage, ou une mesure n'a pas pu se faire, ou le pilote
   a rendu 4 (R-734) · 2 rien n'a pu être conclu.
 ⑥ TRAITEMENT — `lire_les_declarations` → `detecter_les_fins` → `PILOTE.passage` → `traiter_les_lancements` →
@@ -195,7 +196,9 @@ def lire_les_declarations(dossier, planning):
     ③ ENTRÉE — `dossier` du planning ; `planning` (valeur de PILOTE.lire_planning).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — TROIS valeurs : {etape: (lanceur, argument)} · {etape: (detecteur, argument)} · {nom: fonction} des
-      lanceurs (dont « commande ») et des détecteurs réunis sous deux clés « lanceurs » et « detecteurs ».
+      lanceurs (dont « commande ») et des détecteurs réunis sous deux clés « lanceurs » et « detecteurs », plus
+      « qui_lance » : {exécutant de etapes.csv: qui fait le geste} (QUI_LANCE de l'adaptateur, facultatif — défaut 4
+      du lot ACTIONS, 02-12-2026 : « À LANCER PAR GitHub » quand c'est le Chat qui envoie).
       [rend: 3]
     ⑥ TRAITEMENT — `PILOTE.lire_table` (en-tête exact, facultatif) ; étapes connues et uniques ; noms existants.
     ⑦ UNITÉ — —
@@ -206,7 +209,7 @@ def lire_les_declarations(dossier, planning):
     ⑪ TERMINAISON — revient ou lève Arret.
       [sort: non]
     """
-    fonctions = {"lanceurs": {"commande": lancer_une_commande}, "detecteurs": {}}
+    fonctions = {"lanceurs": {"commande": lancer_une_commande}, "detecteurs": {}, "qui_lance": {}}
     nom = planning["params"].get("adaptateur_d_execution", "")
     if nom:
         chemin = nom if os.path.isabs(nom) else os.path.normpath(os.path.join(dossier, nom))
@@ -218,6 +221,10 @@ def lire_les_declarations(dossier, planning):
             if not isinstance(d, dict) or not all(callable(f) for f in d.values()):
                 raise Arret(f"l'adaptateur {chemin} : {attr} doit être un dictionnaire de fonctions")
             fonctions[cle].update(d)
+        q = getattr(m, "QUI_LANCE", {})
+        if not isinstance(q, dict) or not all(isinstance(k, str) and isinstance(x, str) for k, x in q.items()):
+            raise Arret(f"l'adaptateur {chemin} : QUI_LANCE doit être un dictionnaire texte → texte")
+        fonctions["qui_lance"] = dict(q)
     lus = []
     for fichier, cols, cle in (("actions.csv", COL_ACTIONS, "lanceurs"), ("reveils.csv", COL_REVEILS, "detecteurs")):
         table = {}
@@ -297,6 +304,91 @@ def decisions_pour_jean_luc(planning, racine):
     return out
 
 
+def echeance_du_lancement_passee(planning, lancement, maintenant):
+    """① RÔLE — Dire si l'échéance d'un lancement guetté est passée, par LA règle du pilote (A-1021).
+    ② CONTEXTE D'APPEL — `marquer_en_cours`, à chaque pose ou maintien de la marque (réunion 2, OUT2-1).
+    ③ ENTRÉE — `planning` (de `PILOTE.lire_planning` : `etapes`, `attendues`) ; `lancement` : une entrée de la mémoire
+      de l'exécutant (`etape`, `heure_du_pilote` ISO avec fuseau) ; `maintenant` (heure avec fuseau).
+    ④ CONDITIONS D'ENTRÉE — l'étape est au planning.
+    ⑤ SORTIE — UNE valeur : vrai si l'âge du lancement, en minutes entières tronquées, dépasse la durée prévue
+      (`attendues` de la ressource de l'étape, sinon `duree_h` × 60) ; faux sinon, et faux pour une durée nulle ou
+      une heure illisible.
+      [rend: 1]
+    ⑥ TRAITEMENT — même calcul que `PILOTER_UN_PLANNING.echeances` (âge > prévue), sur l'heure du lancement du pilote.
+    ⑦ UNITÉ — minutes entières.
+    ⑧ POURQUOI — OUT2-1 (RELU Cowork du 02-12-2026, 17h05, BLOQUANT) : la marque reposée à chaque passage gardait
+      l'étape DÉMARRÉE pour toujours ; le pilote ne la signalait jamais À VÉRIFIER, et --liberer était refusé (sur OUT1,
+      le même cas se libérait). Passée l'échéance, la marque n'a plus de raison d'être : l'ENQUÊTER a sonné, la
+      suite est le geste humain, que le pilote n'accepte qu'après À VÉRIFIER.
+    ⑨ CE QUI CLOCHE — seconde écriture de la règle de l'échéance (R-708) : celle du pilote ne s'appelle pas sur une
+      entrée de la mémoire de l'exécutant ; si la règle du pilote change, celle-ci doit suivre (épreuve L1-L3 de
+      tests/EPREUVES_DE_L_EXECUTANT.py, qui rougit si la marque reste au-delà de l'échéance). La ressource lue est
+      celle de l'ÉTAPE : la mémoire de l'exécutant ne garde pas celle de l'ORDRE de lancement, que le pilote prend
+      quand l'ordre en porte une ; sur un tel ordre, les deux échéances peuvent différer.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — revient toujours.
+      [sort: non]
+    """
+    l = planning["etapes"].get(lancement.get("etape"))
+    if not l:
+        return False
+    try:
+        depart = datetime.datetime.fromisoformat(lancement["heure_du_pilote"])
+    except (KeyError, TypeError, ValueError):
+        return False
+    prevue = planning.get("attendues", {}).get(l.get("ressource"), (l["duree"] * 60, ""))[0]
+    if prevue <= 0:
+        return False
+    return int((maintenant - depart).total_seconds() // 60) > prevue
+
+
+MARQUE_DE_L_EXECUTANT = "marque posée par l'exécutant : "
+
+
+def marquer_en_cours(planning, racine, etape, lancement=None, maintenant=None):
+    """① RÔLE — Poser la marque « <preuve>.en_cours » d'une étape lancée dont la fin est guettée, pour que le pilote
+      la voie DÉMARRÉE.
+    ② CONTEXTE D'APPEL — `traiter_les_lancements` (au lancement) et `detecter_les_fins` (lancements plus anciens).
+    ③ ENTRÉE — `planning` ; `racine` ; `etape` ; `lancement` (son entrée de mémoire) et `maintenant`, facultatifs :
+      donnés, la marque n'est plus posée au-delà de l'échéance du lancement, et celle de l'exécutant est retirée
+      (OUT2-1, réunion 2 du 02-12-2026, `echeance_du_lancement_passee`).
+    ④ CONDITIONS D'ENTRÉE — le lancement est au statut « lancee » et l'étape a un détecteur (reveils.csv).
+    ⑤ SORTIE — UNE valeur : le chemin de la marque posée, ou "" (déjà posée, preuve déjà là, ou préfixe non lu
+      comme un fichier).
+      [rend: 1]
+    ⑥ TRAITEMENT — `chemin_de_la_preuve` ; ni preuve ni marque → marque vide écrite durablement (le texte dit qui
+      l'a posée).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Mesuré sur le vrai plan le 02-12-2026 (OUT2, passages de 16h06 à 16h36) : les étapes suivies
+      restaient « LANCÉE NON CONFIRMÉE » ; au délai de confirmation (45 min), le pilote les aurait signalées À
+      VÉRIFIER et la boucle aurait réveillé le Chat pour rien, alors que l'exécutant les guette. La marque est le
+      moyen du pilote lui-même (adaptateur intégré : « EN COURS quand une marque <preuve>.en_cours existe ») ; son
+      échéance (ENQUÊTER) continue de valoir.
+    ⑨ CE QUI CLOCHE — la marque reste après la preuve (le pilote lit la preuve d'abord ; sans effet).
+    ⑩ EFFET — écrit un fichier à côté de la preuve.
+    ⑪ TERMINAISON — revient toujours, ou lève OSError.
+      [sort: non]
+    """
+    c = chemin_de_la_preuve(planning, racine, etape)
+    if not c or os.path.exists(c):
+        return ""
+    if lancement is not None and maintenant is not None and echeance_du_lancement_passee(planning, lancement, maintenant):
+        # OUT2-1 (réunion 2) : passée l'échéance, la marque de l'EXÉCUTANT est retirée et jamais reposée, pour que le
+        # pilote signale l'étape À VÉRIFIER et accepte --liberer ; une marque posée par un autre n'est pas touchée
+        try:
+            with open(c + ".en_cours", encoding="utf-8") as f:
+                if f.read().startswith(MARQUE_DE_L_EXECUTANT):
+                    os.remove(c + ".en_cours")
+        except (OSError, UnicodeDecodeError):
+            pass
+        return ""
+    if os.path.exists(c + ".en_cours"):
+        return ""
+    os.makedirs(os.path.dirname(c), exist_ok=True)
+    ecrire_durablement(c + ".en_cours", f"{MARQUE_DE_L_EXECUTANT}{etape} lancée, fin guettée\n")
+    return c + ".en_cours"
+
+
 def appeler_detecteur(f, argument, ctx):
     """① RÔLE — Appeler un détecteur et vérifier la forme de sa réponse.
     ② CONTEXTE D'APPEL — `detecter_les_fins` et `traiter_les_lancements` (signature de départ).
@@ -304,7 +396,8 @@ def appeler_detecteur(f, argument, ctx):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : la réponse ({signature, verdict, detail}) ou None ; la raison de l'impossibilité ("").
       [rend: 2]
-    ⑥ TRAITEMENT — appel ; toute exception ou réponse mal formée → None et raison.
+    ⑥ TRAITEMENT — appel ; toute exception ou réponse mal formée → None et raison. « fini » (facultatif) doit être un
+      booléen, et « fini » vrai sans verdict est mal formé (une fin absolue tranche toujours).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-734 : une mesure impossible se dit, et ne vaut ni « fini » ni « pas fini ».
     ⑨ CE QUI CLOCHE — —
@@ -317,7 +410,8 @@ def appeler_detecteur(f, argument, ctx):
     except Exception as e:
         return None, f"{type(e).__name__} : {e}"
     if not isinstance(r, dict) or not isinstance(r.get("signature"), str) or \
-            r.get("verdict", "") not in ("", PILOTE.VERDICT_FAIT, PILOTE.VERDICT_RATE):
+            r.get("verdict", "") not in ("", PILOTE.VERDICT_FAIT, PILOTE.VERDICT_RATE) or \
+            not isinstance(r.get("fini", False), bool) or (r.get("fini") and not r.get("verdict")):
         return None, f"réponse mal formée : {r!r}"[:300]
     return r, ""
 
@@ -331,8 +425,10 @@ def detecter_les_fins(memoire, reveils, fonctions, planning, racine, dossier, ma
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : la liste des étapes terminées à ce passage ; vrai si une mesure a été impossible.
       [rend: 2]
-    ⑥ TRAITEMENT — lancements au statut lancee ou manuel, à détecteur déclaré, non terminés ; signature de départ
-      absente → prise maintenant ; signature différente → preuve écrite (première ligne « VERDICT : LIVRÉ »,
+    ⑥ TRAITEMENT — lancements au statut lancee ou manuel, à détecteur déclaré, non terminés ; réponse « fini » vraie
+      → fin, quelle que soit la signature (cas d'une étape SUIVIE dont la fin est survenue avant le premier passage,
+      ⑨ e de l'en-tête — OUT2, 02-12-2026) ; sinon signature de départ absente → prise maintenant ; signature
+      différente → preuve écrite (première ligne « VERDICT : LIVRÉ »,
       « VERDICT : NON LIVRÉ », ou « VERDICT : À VÉRIFIER » si le détecteur ne tranche pas — que le pilote lit À
       VÉRIFIER), jamais par-dessus une preuve existante ; statut « terminee ».
     ⑦ UNITÉ — —
@@ -345,10 +441,18 @@ def detecter_les_fins(memoire, reveils, fonctions, planning, racine, dossier, ma
       [sort: non]
     """
     finies, impossible = [], False
+    # OUT2-1 (réunion 2) : seul le DERNIER lancement « lancee » d'une étape tient sa marque ; un lancement plus ancien
+    # (libéré par --liberer puis relancé) ne la pose ni ne la retire plus
+    dernier = {}
+    for v in memoire["lancements"].values():
+        if v["statut"] == "lancee" and str(v.get("heure_du_pilote", "")) > dernier.get(v["etape"], ""):
+            dernier[v["etape"]] = str(v.get("heure_du_pilote", ""))
     for cle, v in sorted(memoire["lancements"].items()):
         e = v["etape"]
         if v["statut"] not in ("lancee", "manuel") or e not in reveils or e not in planning["etapes"]:
             continue
+        if v["statut"] == "lancee" and str(v.get("heure_du_pilote", "")) == dernier.get(e):
+            marquer_en_cours(planning, racine, e, v, maintenant)
         nom, argument = reveils[e]
         ctx = {"racine": racine, "dossier": dossier, "etape": e, "params": planning["params"], "maintenant": maintenant}
         r, pourquoi = appeler_detecteur(fonctions["detecteurs"][nom], argument, ctx)
@@ -356,10 +460,11 @@ def detecter_les_fins(memoire, reveils, fonctions, planning, racine, dossier, ma
             lignes.append(f"MESURE IMPOSSIBLE {e} — détecteur {nom} : {pourquoi} — rien n'est conclu pour cette étape")
             impossible = True
             continue
-        if v.get("signature_de_depart") is None:
+        fini = r.get("fini") is True   # fin ABSOLUE (OUT2) : se lit sans signature de départ
+        if v.get("signature_de_depart") is None and not fini:
             v["signature_de_depart"] = r["signature"]
             continue
-        if r["signature"] == v["signature_de_depart"]:
+        if not fini and r["signature"] == v["signature_de_depart"]:
             continue
         verdict = r.get("verdict") or "À VÉRIFIER"
         chemin = chemin_de_la_preuve(planning, racine, e)
@@ -452,8 +557,9 @@ def traiter_les_lancements(r, memoire, actions, reveils, fonctions, planning, ra
         if v["demarre"]:
             continue
         executant = r["etats"][e]["executant"] or "?"
+        qui = fonctions.get("qui_lance", {}).get(executant, executant)
         n = {"etape": e, "heure_du_pilote": v["heure"].isoformat(), "inscrit": maintenant.isoformat(),
-             "executant": executant, "lanceur": "", "argument": "", "statut": "", "texte": "",
+             "executant": executant, "lance_par": qui, "lanceur": "", "argument": "", "statut": "", "texte": "",
              "signature_de_depart": None, "fin": None}
         if v["heure"] < depuis:
             n.update(statut="anterieure", texte="annoncé par le pilote avant le premier passage de l'exécutant : "
@@ -468,7 +574,7 @@ def traiter_les_lancements(r, memoire, actions, reveils, fonctions, planning, ra
             n["signature_de_depart"] = rep["signature"] if rep else None
         if e not in actions:
             n.update(statut="manuel", texte=f"aucune action automatisable déclarée (actions.csv) : à lancer par "
-                                            f"{executant} — {r['etats'][e]['action']}")
+                                            f"{qui} — {r['etats'][e]['action']}")
             memoire["lancements"][cle] = n
             ecrire_durablement(chemin, json.dumps(memoire, ensure_ascii=False, indent=1) + "\n")
             faits.append((e, "manuel"))
@@ -487,6 +593,8 @@ def traiter_les_lancements(r, memoire, actions, reveils, fonctions, planning, ra
             statut, texte = "echec", f"statut inconnu rendu par le lanceur {lanceur} : {statut!r} — {texte}"
         n.update(statut=statut, texte=str(texte)[:500], fin=None)
         ecrire_durablement(chemin, json.dumps(memoire, ensure_ascii=False, indent=1) + "\n")
+        if statut == "lancee" and e in reveils:
+            marquer_en_cours(planning, racine, e, n, maintenant)
         faits.append((e, statut))
     return faits
 
@@ -515,7 +623,7 @@ def lignes_de_l_executant(memoire, faits, maintenant):
         if v["statut"] == "terminee" or (v["statut"] == "lancee" and v["etape"] not in neufs):
             continue
         h = datetime.datetime.fromisoformat(v["heure_du_pilote"]).astimezone(PARIS)
-        tete = mots[v["statut"]] + (f" {v['executant']}" if v["statut"] == "manuel" else "")
+        tete = mots[v["statut"]] + (f" {v.get('lance_par') or v['executant']}" if v["statut"] == "manuel" else "")
         quoi = f" — {v['lanceur']} « {v['argument']} »" if v["lanceur"] else ""
         suite = ""
         if v["statut"] in ("echec", "incertain"):
@@ -561,6 +669,45 @@ def raisons_de_reveiller(r, faits, finies, impossible, memoire, decisions=()):
     memoire["deja_dit"] = sorted(set(candidates) | {c for c in deja if c.split(" ")[0] in
                                                     ("manuel", "echec", "incertain", "anterieure", "terminee")})   # les autres : tant que vraies
     return neuves
+
+
+TETE_DU_REVEIL = "RÉVEILLER CELUI QUI PILOTE : oui"
+
+
+def ecrire_le_reveil(chemin, reveil):
+    """① RÔLE — Écrire REVEIL.txt sans jamais effacer un réveil que personne n'a encore lu.
+    ② CONTEXTE D'APPEL — `passage_sous_verrou`, en dernier.
+    ③ ENTRÉE — `chemin` : REVEIL.txt du dossier d'état ; `reveil` : la ligne « RÉVEILLER CELUI QUI PILOTE : oui|non — … »
+      de ce passage.
+    ④ CONDITIONS D'ENTRÉE — verrou de l'exécutant tenu.
+    ⑤ SORTIE — UNE valeur : « écrit », « ajouté » ou « gardé ».
+      [rend: 1]
+    ⑥ TRAITEMENT — lignes « oui » déjà dans le fichier = réveils NON LUS ; ce passage dit « oui » → ses lignes non lues
+      gardées et la nouvelle ajoutée ; ce passage dit « non » et des lignes non lues existent → fichier inchangé ;
+      sinon le fichier prend la ligne de ce passage. LIRE un réveil, c'est EFFACER REVEIL.txt (celui qui pilote, ou la
+      boucle qui le réveille, après l'avoir affiché).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Défaut 2 du lot ACTIONS (02-12-2026 15h43) : REVEIL.txt était réécrit à chaque passage ; un réveil
+      produit par un passage (par exemple après --liberer) était effacé par le « non » du passage suivant de la boucle
+      (essai : 1 « oui », 40 « non », boucle jamais sortie).
+    ⑨ CE QUI CLOCHE — un lecteur qui n'efface pas le fichier laisse le « oui » vivant : la boucle s'arrête à nouveau
+      au passage suivant (préférable à un réveil perdu).
+    ⑩ EFFET — écrit REVEIL.txt (écriture durable).
+    ⑪ TERMINAISON — revient toujours, ou lève OSError.
+      [sort: non]
+    """
+    try:
+        with open(chemin, encoding="utf-8") as f:
+            non_lus = [l for l in f.read().splitlines() if l.startswith(TETE_DU_REVEIL)]
+    except FileNotFoundError:
+        non_lus = []
+    if not reveil.startswith(TETE_DU_REVEIL):
+        if non_lus:
+            return "gardé"
+        ecrire_durablement(chemin, reveil + "\n")
+        return "écrit"
+    ecrire_durablement(chemin, "\n".join(non_lus + [reveil]) + "\n")
+    return "ajouté" if non_lus else "écrit"
 
 
 def passage_d_execution(dossier, maintenant, params=None, dossier_etat=None, liberer=()):
@@ -646,7 +793,7 @@ def passage_sous_verrou(dossier, maintenant, params, dossier_etat, liberer):
     L = [f"{MARQUEUR_DE_DECISION[:-2]} [{e}] :{x[len(MARQUEUR_DE_DECISION):]}" for e, x in decisions] + \
         r["lignes"] + [f"EXÉCUTANT {maintenant.astimezone(PARIS):%d-%m-%Y %Hh%M} (Paris)"] + L_exec + [reveil]
     ecrire_durablement(os.path.join(dossier_etat, NOM_RAPPORT), "\n".join(L) + "\n")
-    ecrire_durablement(os.path.join(dossier_etat, NOM_REVEIL), reveil + "\n")
+    ecrire_le_reveil(os.path.join(dossier_etat, NOM_REVEIL), reveil)
     echec = any(s == "echec" for _, s in faits)
     code = 3 if r["code"] == 3 else 4 if (r["code"] == 4 or echec or impossible) else 0
     return {"lignes": L, "code": code, "faits": faits, "finies": finies, "reveil": neuves, "pilote": r}
