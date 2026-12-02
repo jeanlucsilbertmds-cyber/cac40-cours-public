@@ -28,6 +28,22 @@ cette ligne, le contrôle K23 (CONTROLER_L_HISTORIQUE_LONG) refuse tout fichier 
 arrivé le 29-11-2026 (relecture de Cowork, 17h02, « PAS DE DÉPLOYABLE »). Un allongement dont l'état précédent ou la
 réponse lue ne se trouve pas au registre n'est pas écrit (code 2).
 Code de sortie : 0 écrit ou rien à ajouter · 2 arguments, réseau ou lecture · 3 désaccord, trou ou écart : rien écrit.
+
+LES ONZE ÉLÉMENTS (R-752), pour le programme entier — le détail est dans la fiche de `main` :
+① RÔLE — Allonger donnees/sources_indice/INDICE_CAC40.csv des séances closes qui y manquent, par ajout à la fin, et
+  réinscrire sa ligne au registre de provenance ; sinon dire pourquoi rien n'est écrit.
+② CONTEXTE D'APPEL — Le circuit du soir de GitHub, pas « Allonger l indice CAC 40 » de .github/workflows/collecte_abc.yml,
+  sans --brut (BACKLOG A-1138, branché le 02-12-2026) ; à la main, par le Chat ; les épreuves.
+③ ENTRÉE — La ligne de commande : la racine du dépôt, puis éventuellement « --brut <réponse de Yahoo .json> ».
+④ CONDITIONS D'ENTRÉE — Celles de `main` : l'indice, le fichier quotidien d'ABC, programmes/, la liste d'Euronext et
+  le registre ; sans --brut, le réseau joint Yahoo.
+⑤ SORTIE — UNE valeur : le code de sortie (0, 2 ou 3, ci-dessus).
+⑥ TRAITEMENT — Celui de `main`.
+⑦ UNITÉ — Points d'indice ; dates de Paris.
+⑧ POURQUOI — A-1118, A-1120, A-1139, A-1138 (ci-dessus).
+⑨ CE QUI CLOCHE — Ceux de `main` et des fonctions.
+⑩ EFFET — Écrit l'indice (par ajout), le registre de provenance et, sans --brut, la réponse de Yahoo au dépôt.
+⑪ TERMINAISON — Celle de `main` : le téléchargement est borné à 60 secondes.
 Simulation uniquement.
 """
 import csv, datetime, hashlib, importlib, io, json, os, sys, urllib.request
@@ -285,7 +301,9 @@ def main(argv, maintenant=None):
     """Allonge le fichier de l'indice ; rend le code de sortie.
 
     ① RÔLE — Ajouter à la fin de l'indice CAC 40 les séances closes qui y manquent, ou dire pourquoi rien n'est écrit.
-    ② CONTEXTE D'APPEL — À la main, par le Chat (aucun circuit ne le lance au 28-11-2026) ; les épreuves.
+    ② CONTEXTE D'APPEL — Le circuit du soir de GitHub, pas « Allonger l indice CAC 40 » de
+      .github/workflows/collecte_abc.yml, sans --brut (BACKLOG A-1138, branché le 02-12-2026) ; à la main, par le
+      Chat ; les épreuves.
     ③ ENTRÉE — `argv` : la racine du dépôt, puis éventuellement « --brut <fichier> » · `maintenant` : instant de Paris
       (None = l'horloge), pour les épreuves.
     ④ CONDITIONS D'ENTRÉE — La racine porte le fichier de l'indice, le fichier quotidien d'ABC, programmes/ et la liste
@@ -304,7 +322,8 @@ def main(argv, maintenant=None):
     ⑦ UNITÉ — Points d'indice ; dates de Paris.
     ⑧ POURQUOI — A-1118 (allonger le fichier) et A-1120 (reprendre ce qui a fonctionné) ; R-754 : un programme refait
       le geste à l'identique.
-    ⑨ CE QUI CLOCHE — ① Aucun circuit du soir ne le lance : le fichier se remettra à retarder dès le 30-11-2026.
+    ⑨ CE QUI CLOCHE — ① Lancé chaque soir depuis le 02-12-2026 (A-1138) : un soir où il échoue, le fichier garde un
+      jour de retard de plus, jusqu'au soir suivant qui réussit (le pas du circuit le dit en rouge).
       ② Le calendrier ne couvre que 2026 : la météo (épreuves E2-E10) suppose huit jours de bourse après la fin de
       l'historique, ce qui casse si le fichier atteint la mi-décembre 2026. ③ Yahoo peut réviser une clôture : c'est
       le garde-fou ① qui le voit, sur RECOUVREMENT jours seulement.

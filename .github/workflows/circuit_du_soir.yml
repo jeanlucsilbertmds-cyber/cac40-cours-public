@@ -367,12 +367,38 @@ jobs:
         continue-on-error: true
         run: python3 programmes/METEO_DU_MARCHE.py "$GITHUB_WORKSPACE" || { echo "::error::Calculer la météo du marché A ÉCHOUÉ — lire rapports/meteo_du_marche.md"; exit 1; }
 
+      - name: Allonger l indice CAC 40
+        id: allonger_l_indice
+        continue-on-error: true
+        run: |
+          set +e
+          INDICE=donnees/sources_indice/INDICE_CAC40.csv
+          REGISTRE=donnees/PROVENANCE_DES_FICHIERS.csv
+          python3 programmes/ALLONGER_L_INDICE_CAC40.py "$GITHUB_WORKSPACE"
+          CODE=$?
+          echo "allongement de l indice : code $CODE"
+          git diff --quiet -- "$INDICE"; INDICE_CHANGE=$?
+          git diff --quiet -- "$REGISTRE"; REGISTRE_CHANGE=$?
+          MOTIF=""
+          if [ "$CODE" -ne 0 ]; then MOTIF="le programme a rendu le code $CODE (2 : reseau, lecture, calendrier ou registre ; 3 : desaccord, trou ou ecart a ABC, rien n est ecrit)"; fi
+          if [ -z "$MOTIF" ] && [ "$INDICE_CHANGE" -ne "$REGISTRE_CHANGE" ]; then MOTIF="l indice et le registre de provenance n ont pas change ensemble (indice $INDICE_CHANGE, registre $REGISTRE_CHANGE ; 1 = change)"; fi
+          if [ -n "$MOTIF" ] || [ "$INDICE_CHANGE" -eq 0 ]; then
+            git checkout -- "$INDICE" "$REGISTRE" || MOTIF="$MOTIF ; ET la remise de l indice et du registre A ECHOUE"
+            git clean -fq -- donnees/sources_indice/ || MOTIF="$MOTIF ; ET l effacement des reponses non inscrites A ECHOUE"
+          fi
+          if [ -n "$MOTIF" ]; then
+            echo "::error::Allonger l indice CAC 40 A ECHOUE — $MOTIF — l indice garde son retard, le controle 2 de R-505 rendra INCONNU les jours qui manquent (A-1118)"
+            exit 1
+          fi
+          echo "indice : $(tail -n 1 "$INDICE")"
+
       - name: Commiter mesures, PILOTE et rapport du radar
         id: commiter_mesures_pilote_et_rapport_du_
         run: |
           git add donnees/historique_mesures.csv gouvernance/PILOTE.md rapports/audit_du_jour.md \
                   rapports/AUDIT_ECOSYSTEME.md \
                   rapports/meteo_du_marche.md donnees/meteo_du_marche.csv donnees/indice_cac40_quotidien.csv \
+                  donnees/sources_indice/ donnees/PROVENANCE_DES_FICHIERS.csv \
             || { echo "::error::git add A ECHOUE — un fichier manque ou a change de nom"; exit 1; }
           OUBLIES=$(git diff --name-only)
           if [ -n "$OUBLIES" ]; then
