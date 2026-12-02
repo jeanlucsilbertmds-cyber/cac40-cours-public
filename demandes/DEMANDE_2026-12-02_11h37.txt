@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=LectureFiche,ContratNuit,ContratSabot,ProprietesBout
+pointe=336a7721fe803a516a9c8b87993c4e2cb3e1a322
