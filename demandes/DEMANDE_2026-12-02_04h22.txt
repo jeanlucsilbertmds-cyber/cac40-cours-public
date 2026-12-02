@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=CentainesT0,CentainesT1,CentainesT2,CentainesT3
+pointe=c41d4c26dad1b1e41be31818e4b4f842024e7a92
