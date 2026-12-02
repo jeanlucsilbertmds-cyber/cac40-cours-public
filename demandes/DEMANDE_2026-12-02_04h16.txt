@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=EssaisRessemblance,ChaineC5,Moulinette
+pointe=05eeb8b8883c103e76cbeb345513f1b9ff70e19d
