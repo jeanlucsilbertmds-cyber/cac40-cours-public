@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=VenteUnique,VeriteJuge
+pointe=7b86445516b9c3129a1a0a623970d81db8a446a9
