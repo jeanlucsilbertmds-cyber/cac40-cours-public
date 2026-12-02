@@ -243,9 +243,15 @@ def memoire_signal(mode="seuil", baisse=0.02, k=5, graine=7, jour=""):
 # le teneur ignore toujours les seuils de SA fiche et prend ceux de C5.
 FORCE_C5 = ('            tp, sl, _h = juge.lecture_du_soir(base, x)\n', '            tp, sl, _h = 0.04, 0.025, 20\n')
 SABOTAGES = (
+    # CIBLE RETROUVÉE LE 02-12-2026 (passage 46970904919, ProprietesSabot : S-P1 « NON JOUÉ — texte à saboter présent
+    # 0 fois ») : le commit a449e5415 (lot UNIVERS2) a sorti la boucle « l'achat se chiffre-t-il ? » de
+    # `manques_du_contrat` vers `frais_non_chiffrables` (programmes/CONTRATS_DES_FICHIERS.py), que le contrat appelle
+    # pour un univers écrit ; l'appel visé y est passé de `c` à `m` et de 24 à 20 espaces. La propriété est la même :
+    # une valeur sans ligne dans VALEURS_TTF pour une année de la période est refusée au contrat. Le sabotage vise
+    # désormais LA FONCTION qui répond, et non plus une ligne de sa boucle : elle répond « tout se chiffre ».
     ("S-P1 contrôle VALEURS_TTF neutralisé", "P1", CONTRATS,
-     [('                        mod_pos.cout_d_un_ordre(c, d, "achat", mod_pos.CAPITAL, bareme=nom_du_bareme)\n',
-       '                        pass\n')]),
+     [('    out = []\n    for c, alternatives, dates_c in a_chiffrer:\n',
+       '    return []\n    out = []\n    for c, alternatives, dates_c in a_chiffrer:\n')]),
     ("S-P2 manques_du_jeu rend []", "P2", JUGE,
      [('    manq = []\n    entree = (fiche.get("entree") or "").strip()\n',
        '    return []\n    manq = []\n    entree = (fiche.get("entree") or "").strip()\n')]),
@@ -955,9 +961,10 @@ SABOTAGES_SUITE = (
        '"JUGE_DES_STRATEGIES.py"))\n')]),
     ("S-ETA vente du juge jouée avec un autre tp", "ETA", JUGE, [SABOTAGES[6][3][0]]),
     ("S-JUG juger lève KeyError", "JUG", JUGE,
-     [('    # SANS STOP, PAS DE POINT MORT, DONC PAS DE VERDICT (A-541 ④) : refus nommé, avant la lecture stricte du stop.\n',
-       '    raise KeyError("sabotage S-JUG")\n'
-       '    # SANS STOP, PAS DE POINT MORT, DONC PAS DE VERDICT (A-541 ④) : refus nommé, avant la lecture stricte du stop.\n')]),
+     # CIBLE RETROUVÉE LE 02-12-2026 : le commit 177a4b45b (lot A645, « sans stop » jugé au lieu d'être refusé) a
+     # réécrit le commentaire visé ; la levée se pose au même endroit de `juger`, juste après `mnemo = mnemo or {}`.
+     [('    mnemo = mnemo or {}\n',
+       '    mnemo = mnemo or {}\n    raise KeyError("sabotage S-JUG")\n')]),
     ("S-POS échéance du teneur décalée d'une séance", "POS", TENIR,
      [('    return _moteur().seance_d_echeance(seances if seances is not None else dates, date_entree, h)\n',
        '    return _moteur().seance_d_echeance(seances if seances is not None else dates, date_entree, h + 1)\n')]),

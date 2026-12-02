@@ -643,12 +643,13 @@ def cas_jouer_dehors(racine):
           not os.path.exists(f_out) and not os.path.exists(f_out + ".en_cours"))
 
 
-def faux_juge(base, **reglages):
+def faux_juge(base, racine, **reglages):
     """Fabrique un faux juge des stratégies, pour atteindre les refus internes de JOUER_LES_VERSIONS.
 
     ① RÔLE — Remplacer le module `JUGE_DES_STRATEGIES` par un objet qui rend des situations choisies.
     ② CONTEXTE D'APPEL — `cas_jouer_dedans`.
-    ③ ENTRÉE — `base` : la racine que JOUER croira être le dépôt · `reglages` : `ailleurs` (vrai : le faux juge
+    ③ ENTRÉE — `base` : la racine que JOUER croira être le dépôt · `racine` : le dépôt éprouvé, dont le VRAI juge
+      prête ses fonctions de traduction de l'univers · `reglages` : `ailleurs` (vrai : le faux juge
       dit venir d'un autre dossier), `porte` (ok, manques, bornes) ou une fonction de la fiche, `inconnus`,
       `n` (nombre d'opérations), `registre` (chemin du registre à lire), `refus_lecture` (vrai : le lecteur
       refuse la lecture, comme le vrai juge quand des lignes sont mises à part, 27-10-2026).
@@ -657,11 +658,15 @@ def faux_juge(base, **reglages):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le module fabriqué.
       [rend: 1]
-    ⑥ TRAITEMENT — Créer un module, poser chaque fonction que JOUER appelle.
+    ⑥ TRAITEMENT — Créer un module, poser chaque fonction que JOUER appelle. La lecture de la case univers
+      (`est_la_composition_du_jour`) RENVOIE à la fonction du vrai juge de `racine`, jamais recopiée.
     ⑦ UNITÉ — Les opérations, la réussite en pourcents, le gain en euros, comme le vrai juge.
     ⑧ POURQUOI — Ces refus protègent contre un juge ou des données incohérents ; de vraies données
       cohérentes ne peuvent pas les produire. On éprouve donc la logique de JOUER, pas le juge.
-    ⑨ CE QUI CLOCHE — Le faux juge ne prouve pas que le vrai produit ces situations.
+    ⑨ CE QUI CLOCHE — Le faux juge ne prouve pas que le vrai produit ces situations. Une fonction du juge que JOUER
+      appelle sans que le faux juge la pose interrompt la famille (AttributeError) : mesuré le 02-12-2026 sur 403141ea4,
+      passage 46970904919. `valeurs_jouees`, `dans_l_indice` et `jeton_de_reglage` ne sont pas posés : aucun cas de la
+      famille ne les atteint (univers « TTE », jamais la composition du jour ; hors de la fenêtre du regard unique).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -728,6 +733,11 @@ def faux_juge(base, **reglages):
     # tests/EPREUVES_UN_IDENTIFIANT_UNE_EMPREINTE_Sam_14-11-2026.py et par T1e de l'épreuve du tri
     J.lire_module_du_jour = lambda b: (lambda chemin, rang=None: None)
     J.empreinte_des_reglages = lambda ligne, lire_module: ("0" * 16, True)
+    # (02-12-2026, lot UNIVERS2, passage 46970904919) JOUER lit la case univers par le juge (`valeurs_de_l_univers`,
+    # le contrôle de la fin) : le faux juge RENVOIE à la fonction du vrai juge du dépôt éprouvé — deux implémentations
+    # d'une même chose divergent toujours (R-708). Le vrai juge n'est pas posé dans `sys.modules` : importé à part.
+    vrai = importer(racine, "programmes/JUGE_DES_STRATEGIES.py", "juge_vrai_pour_le_faux_juge")
+    J.est_la_composition_du_jour = vrai.est_la_composition_du_jour
     return J
 
 
@@ -793,7 +803,7 @@ def cas_jouer_dedans(racine):
                        [fiche] * (nb_fiches - 1) + [dict(fiche, **(derniere or {}))])
         f_comb = ecrire(os.path.join(d, "COMBINATOIRE_F_E01.csv"), colonnes, deux)
         f_out = os.path.join(d, "RESULTATS.csv")
-        J = faux_juge(os.path.abspath(base), registre=f_reg, **reglages)
+        J = faux_juge(os.path.abspath(base), racine, registre=f_reg, **reglages)
         avant_mod, avant_argv, avant_cal = sys.modules.get("JUGE_DES_STRATEGIES"), sys.argv, jouer.calibrer_par_le_juge
         sys.modules["JUGE_DES_STRATEGIES"] = J
         sys.argv = ["JOUER_LES_VERSIONS.py", base, f_comb, f_out]
@@ -856,7 +866,7 @@ def cas_jouer_dedans(racine):
            ligne_juge="2 operations . 50.0 % de reussite . +5.00 EUR")
     un_cas("JOUER (faux juge), période différente pour une version", "période différente pour F-E01-2", leve=True,
            porte=lambda f: (True, [], ("2024-01-02", "2026-07-10") if f.get("tp") == "0.04" else ("2024-01-03", "2026-07-10")))
-    J = faux_juge("x")
+    J = faux_juge("x", racine)
     e_h = jouer.controler_fusion(J, {"tp": "0.04", "sl": "0.025", "horizon": "20", "univers": "TTE"},
                                  {"tp": "0.04", "sl": "0.025", "horizon": "25", "univers": "TTE"})
     noter("JOUER.controler_fusion, horizon différent : un écart « horizon lu »", len(e_h) == 1 and e_h[0].startswith("horizon lu"), str(e_h))
