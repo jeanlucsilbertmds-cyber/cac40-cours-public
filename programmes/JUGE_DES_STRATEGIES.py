@@ -2255,24 +2255,22 @@ def porte_0(fiche):
       bornes de période qu'elle vient de valider. Refuser une fiche n'est pas
       rejeter l'idée : c'est mettre sa fiche en attente, et le compteur d'essais de
       la stratégie n'est pas entamé.
-    ② CONTEXTE D'APPEL — Deux appelants, tous deux dans ce programme.
-      · `main`, une fois par fiche du registre restée après le tri des états de
-      vie — 37 appels mesurés le 20-09-2026.
-      · `calibrer`, une fois, sur la fiche de calibrage qu'il construit lui-même,
-      pour que cette fiche passe la même porte que les autres.
+    ② CONTEXTE D'APPEL — Dans ce programme : `main`, une fois par fiche du registre restée après le tri des états
+      de vie ; `calibrer`, sur la fiche de calibrage qu'il construit ; `fiche_suivie`, `lecture_de_jeu` et
+      `trente_pour_cent_de_la_fiche`. Hors de ce programme (relevé par l'arbre syntaxique le 02-12-2026) :
+      JOUER_LES_VERSIONS (`main`, `jouer_une`), TRIER_LES_VARIANTES (`frontiere_attendue`), JUGER_UNE_FICHE,
+      CONTRATS_DES_FICHIERS (`manques_du_contrat`), COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE, EPREUVES_DE_LA_DECLINAISON.
     ③ ENTRÉE — `fiche` : un dictionnaire de champs, soit une ligne du registre des
       stratégies lue telle quelle, soit la fiche construite par `calibrer`. Les
       champs regardés sont `periode`, `indicateurs`, `univers`, `tp`, `sl`,
       `horizon` et, depuis le 30-10-2026 (A-542), les trois colonnes du signal
       `module_signal`, `fonction_signal` et `reglages_signal`.
     ④ CONDITIONS D'ENTRÉE — Aucune. Un champ absent est traité comme un champ vide.
-    ⑤ SORTIE — **DEUX valeurs (2) dans un cas, TROIS valeurs (3) dans l'autre — elle a DEUX
-      FORMES, et c'est un défaut.** DANS LE CAS ORDINAIRE, elle
-      rend TROIS valeurs : un oui-ou-non, la liste des manques, et le couple des
-      bornes de période quand la fiche passe, `None` sinon. QUAND LA PÉRIODE EST
-      MAL FORMÉE, elle rend DEUX valeurs seulement : un non et la liste d'un seul
-      message.
-      [rend: 2 ou 3]
+    ⑤ SORTIE — TROIS valeurs (3), TOUJOURS, quelle que soit la fiche : un oui-ou-non, la liste des manques (des
+      textes ; vide quand la fiche passe), et le couple des bornes de période (deux dates AAAA-MM-JJ) quand la
+      fiche passe, `None` sinon. Une période mal formée (illisible, date inexistante, inversée) est un manque
+      comme les autres, rangé EN TÊTE de la liste. Avant le 02-12-2026 (E1-D1), ce cas rendait DEUX valeurs.
+      [rend: 3]
     ⑥ TRAITEMENT — ① si une période est écrite, vérifier qu'elle a la forme
       `AAAA-MM-JJ -> AAAA-MM-JJ`, que ses deux dates existent au calendrier, et que
       le début précède la fin (`bornes_de_la_periode`, la lecture unique, depuis le
@@ -2304,22 +2302,15 @@ def porte_0(fiche):
       lit, et une fiche refusée garderait les bornes d'un appel précédent si on la
       repassait.
     ⑨ CE QUI CLOCHE —
-      ① ELLE REND DEUX VALEURS DANS UNE SITUATION ET TROIS DANS TOUTES LES
-      AUTRES, ET SES DEUX APPELANTS EN ATTENDENT TROIS. Les trois retours du bloc de période —
-      période illisible, date inexistante, période inversée — ne rendent qu'un
-      couple. Mesuré le 20-09-2026 : `porte_0` appelée sur une fiche dont la période
-      vaut « banane » rend 2 valeurs, et le dépaquetage en trois lève
-      « ValueError: not enough values to unpack (expected 3, got 2) ». Mesuré de
-      bout en bout le même jour, en ajoutant au registre d'une copie une fiche
-      `ZZ-TEST` de période « du 2 janvier au 10 juillet » : le juge des stratégies affiche les
-      36 premières fiches puis s'arrête, ligne 831, code de sortie 1. Aucune des
-      trois fiches recevables n'a été jugée. La porte existe pour refuser une fiche
-      SANS arrêter le travail, et elle arrête le travail.
-      ② LE CONTRÔLE DE PÉRIODE EST FAIT AVANT LE CONTRÔLE DE PRÉSENCE, DONC IL
-      PASSE AVANT LE VERDICT D'ENSEMBLE. Une fiche vide de partout mais dont la
-      période serait mal écrite est refusée pour cette seule raison, et les cinq
-      autres manques ne sont jamais affichés. Jean-Luc corrigerait un champ et
-      découvrirait les cinq autres au passage suivant.
+      ① RÉPARÉ LE 02-12-2026 (E1-D1, lot E1FIX) — ELLE RENDAIT DEUX VALEURS SUR UNE PÉRIODE MAL FORMÉE ET TROIS
+      PARTOUT AILLEURS, ET TOUS SES APPELANTS EN ATTENDENT TROIS. Mesuré le 20-09-2026 (période « banane » →
+      « ValueError: not enough values to unpack (expected 3, got 2) », le juge s'arrêtait après 36 fiches) puis le
+      02-12-2026 par l'épreuve E1 (une fiche à période illisible au registre : « CALIBRAGE PAR LE JUGE SEUL :
+      ÉCHEC » de JOUER_LES_VERSIONS pour toutes les fiches). Depuis, une seule forme de sortie. Épreuve :
+      tests/EPREUVES_DE_LA_PORTE_0_A_TROIS_VALEURS_Mer_02-12-2026.py.
+      ② RÉPARÉ LE MÊME JOUR, PAR LE MÊME GESTE — le contrôle de période sortait avant le contrôle de présence,
+      et les autres manques n'étaient pas affichés. Le motif de période est désormais le premier manque, et
+      les autres suivent.
       ③ LA VALEUR `—` EST REFUSÉE, MAIS PAS `à renseigner` ÉCRIT AUTREMENT. La
       liste des textes tenus pour vides porte le tiret, le tiret cadratin et deux
       écritures de « à renseigner ». Mesuré le 20-09-2026 sur le registre réel :
@@ -2336,10 +2327,8 @@ def porte_0(fiche):
       passerait ce contrôle-là.
     ⑩ EFFET — Aucun : elle ne modifie PAS la fiche reçue, ne lit ni n'écrit aucun
       fichier, ne touche pas au réseau, n'affiche rien.
-    ⑪ TERMINAISON — Rend toujours la main. Elle ne lève pas elle-même, mais le
-      nombre de valeurs qu'elle rend fait lever ses deux appelants sur une période
-      mal formée, ce qui arrête le programme avec le code 1. Aucun de ses appels ne
-      termine le programme.
+    ⑪ TERMINAISON — Rend toujours la main, avec trois valeurs. Elle ne lève pas elle-même (un seuil illisible
+      devient un manque). Aucun de ses appels ne termine le programme.
       [sort: non]
     ⑫ DÉFINITIONS
       l'horizon : le nombre de séances pendant lesquelles une position est
@@ -2384,10 +2373,15 @@ def porte_0(fiche):
     # LA LECTURE DE LA PÉRIODE VIT DANS `bornes_de_la_periode` (extraite le 19-11-2026, relecteur neuf du contrat, M2 ② :
     # le contrat de stratégie la recopiait — R-708, deux écritures d'une même chose divergent toujours). Mêmes motifs.
     _bornes_lues, _motif_periode = bornes_de_la_periode(_p)
-    if _motif_periode is not None:
-        return False, [_motif_periode]
-    manq = [c for c in CHAMPS_OBLIGATOIRES
-            if (fiche.get(c) or "").strip().lower() in VIDE]
+    # UNE PÉRIODE MAL FORMÉE EST UN MANQUE COMME LES AUTRES, PAS UNE SORTIE À PART (E1-D1, lot E1FIX du 02-12-2026).
+    # Avant : « return False, [_motif_periode] », DEUX valeurs là où tous les appelants en déballent TROIS ; l'épreuve
+    # E1 du 02-12-2026 a mesuré qu'une seule fiche de période « banane » au registre faisait lever `main` (« ValueError:
+    # not enough values to unpack (expected 3, got 2) ») et donc échouer le calibrage par le juge seul de
+    # JOUER_LES_VERSIONS pour TOUTES les fiches. Le motif est rangé EN TÊTE des manques, puis la porte relève les
+    # autres : une seule forme de sortie, et tous les manques d'un coup (défaut ⑨ ② d'avant).
+    manq = [] if _motif_periode is None else [_motif_periode]
+    manq += [c for c in CHAMPS_OBLIGATOIRES
+             if (fiche.get(c) or "").strip().lower() in VIDE]
     # LA FICHE NOMME SON SIGNAL (A-542, 30-10-2026) : sans module ni fonction nommés, elle est refusée ici, jamais
     # complétée par le signal C5 comme avant. La règle s'écrit une fois, dans `manques_du_signal`.
     manq += manques_du_signal(fiche)

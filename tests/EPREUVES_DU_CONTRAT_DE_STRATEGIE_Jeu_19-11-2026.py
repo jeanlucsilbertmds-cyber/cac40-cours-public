@@ -101,8 +101,11 @@ SABOTAGES = (
     ("S3 attribution non bornée aux cases du contrôle", CONTRATS,
      '    for c in cases_du_controle:\n        m = _re.search',
      '    for c in CASES_DU_CONTRAT:\n        m = _re.search', None),
-    ("S4 rappel de porte_0 sans la période retiré (T2)", CONTRATS,
-     '    if len(rendu) == 2:\n', '    if False:\n', {"E6b"}),
+    # S4 (lot E1FIX, 02-12-2026) : le trou T2 est comblé dans `porte_0` (trois valeurs, tous les manques) et non plus
+    # par un second appel du contrat ; le sabotage vise donc la porte : période mal formée → le seul motif de période.
+    ("S4 porte_0 tait les autres manques d'une période mal formée (T2)", JUGE,
+     '    manq = [] if _motif_periode is None else [_motif_periode]\n',
+     '    if _motif_periode is not None:\n        return False, [_motif_periode], None\n    manq = []\n', {"E6b"}),
     ("S5 id vide accepté", CONTRATS,
      '        refus.append(("id", "aucun identifiant"))\n', '        pass\n', {"E13"}),
     ("S6 MODULE_POSITIONS absent : pas d'arrêt", CONTRATS,
