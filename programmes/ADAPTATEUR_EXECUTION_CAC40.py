@@ -56,6 +56,28 @@ def _etat_des_travaux():
     return m
 
 
+def _installer():
+    """① RÔLE — Charger programmes/INSTALLER.py (motif de signature « RELU PAR : Cowork », et LIVRER.est_cowork).
+    ② CONTEXTE D'APPEL — `detecter_relu`.
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — INSTALLER.py et LIVRER.py à côté de ce fichier.
+    ⑤ SORTIE — UNE valeur : le module.
+      [rend: 1]
+    ⑥ TRAITEMENT — importlib, depuis le dossier de ce fichier (INSTALLER importe LIVRER par son propre chemin).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-708 : la signature d'un RELU de Cowork se lit à un seul endroit, celui de l'installation.
+    ⑨ CE QUI CLOCHE — charger INSTALLER exécute ses définitions de tête (aucun geste) ; il ajoute son dossier aux
+      chemins d'import.
+    ⑩ EFFET — exécute le module.
+    ⑪ TERMINAISON — revient.
+      [sort: non]
+    """
+    spec = importlib.util.spec_from_file_location("installer_du_depot", os.path.join(_ICI, "INSTALLER.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def _depot(ctx):
     """① RÔLE — Rendre le clone privé désigné par le paramètre depot_prive.
     ② CONTEXTE D'APPEL — chaque fonction de ce fichier.
@@ -138,7 +160,10 @@ def detecter_relu(argument, ctx):
     ② CONTEXTE D'APPEL — l'exécutant, pour une étape dont reveils.csv dit « relu ».
     ③ ENTRÉE — `argument` : la branche (sans « origin/ ») ; `ctx` (params.depot_prive).
     ④ CONDITIONS D'ENTRÉE — la branche existe à origin.
-    ⑤ SORTIE — UNE valeur : {signature : le commit, verdict : « LIVRÉ » si la ligne de verdict du RELU dit
+    ⑤ SORTIE — UNE valeur : un RELU qui ne compte pas (`ne_compte_pas` : non signé Cowork, sans pointe relue, pointe
+      hors de l'histoire, code changé depuis) rend {signature : "", verdict : "", detail : la raison} — il ne termine
+      pas l'étape, qui attend une vraie relecture (et ENQUÊTE à l'échéance). Sinon {signature : le commit, verdict :
+      « LIVRÉ » si la ligne de verdict du RELU dit
       DÉPLOYABLE (au sens de ETAT_DES_TRAVAUX.est_deployable : « DÉPLOYABLE APRÈS CORRECTIONS » ne l'est pas) ou
       LIVRÉ, « NON LIVRÉ » pour toute autre ligne de verdict (« NON DÉPLOYABLE », « À REPRENDRE »…), "" sans ligne
       de verdict ; detail}.
@@ -149,23 +174,69 @@ def detecter_relu(argument, ctx):
     ⑧ POURQUOI — A-823 : la fin d'un passage de Cowork est la poussée de son RELU. OUT1-1 (RELU Cowork du
       02-12-2026, 03h52, sur 04debbf1d) : tout RELU, même « NON DÉPLOYABLE — À REPRENDRE », rendait « LIVRÉ » ; l'étape
       de relecture était comptée faite et la suite libérée. Un refus du relecteur ne libère jamais la suite (A-1146).
-    ⑨ CE QUI CLOCHE — un RELU poussé par un autre que Cowork sur la même branche termine aussi l'étape.
+    ⑨ CE QUI CLOCHE — voir `ne_compte_pas` ; OUT1-5 et OUT1-6 (classement hérité d'ETAT_DES_TRAVAUX) acceptés d'office.
     ⑩ EFFET — git fetch.
     ⑪ TERMINAISON — bornée par ETAT_DES_TRAVAUX.DELAI_S par commande ; lève Impossible.
       [sort: non]
     """
-    E = _etat_des_travaux()
+    E, I = _etat_des_travaux(), _installer()
     depot = _depot(ctx)
     E.git(depot, "fetch", "-q", "origin")
-    sig = E.git(depot, "log", "-1", "--format=%H", f"origin/{argument}", "--", "echanges/RELU.md").strip()
+    ref = f"origin/{argument}"
+    sig = E.git(depot, "log", "-1", "--format=%H", ref, "--", "echanges/RELU.md").strip()
     try:
-        relu = E.git(depot, "show", f"origin/{argument}:echanges/RELU.md") if sig else ""
+        relu = E.git(depot, "show", f"{ref}:echanges/RELU.md") if sig else ""
     except E.Impossible:
         relu = ""
     v = E.verdict_du_relu(relu)
+    pourquoi = ne_compte_pas(E, I, depot, ref, sig, relu)
+    if pourquoi:
+        return {"signature": "", "verdict": "",
+                "detail": f"RELU {sig[:9] or 'absent'} sur {argument} NON COMPTÉ : {pourquoi} — verdict lu « {v or 'aucun'} »"}
     favorable = E.est_deployable(v) or v.strip("* ").upper() == "LIVRÉ"
     return {"signature": sig, "verdict": ("LIVRÉ" if favorable else "NON LIVRÉ") if v else "",
-            "detail": f"RELU {sig[:9]} sur {argument} — verdict du relecteur : « {v or 'aucun'} »"}
+            "detail": f"RELU {sig[:9]} de Cowork sur {argument} — verdict du relecteur : « {v or 'aucun'} »"}
+
+
+def ne_compte_pas(E, I, depot, ref, sig, relu):
+    """① RÔLE — Dire pourquoi un RELU ne compte PAS comme la relecture du code actuel de la branche ("" s'il compte).
+    ② CONTEXTE D'APPEL — `detecter_relu`.
+    ③ ENTRÉE — `E` : ETAT_DES_TRAVAUX ; `I` : INSTALLER ; `depot` : le clone ; `ref` : « origin/<branche> » ; `sig` : le
+      dernier commit qui touche echanges/RELU.md ("" sans RELU) ; `relu` : son texte.
+    ④ CONDITIONS D'ENTRÉE — `ref` lu (fetch fait).
+    ⑤ SORTIE — UNE valeur : la raison, ou "" si le RELU compte.
+      [rend: 1]
+    ⑥ TRAITEMENT — dans l'ordre : RELU absent ; ligne « RELU PAR : Cowork » absente (I.MOTIF_RELU_PAR_COWORK) ; auteur
+      git du commit du RELU autre que « cowork » (I.L.est_cowork) ; pointe relue illisible (E.pointe_relue) ; pointe
+      relue hors de l'histoire de la branche ; code changé depuis la pointe relue (E.meme_code : seuls echanges/ et
+      archives/ ne comptent pas).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — OUT1-4 (RELU de Cowork du 02-12-2026, 05h14, sur 4b40e338e) : un RELU « DÉPLOYABLE » non signé
+      Cowork, sans pointe relue, ou sur une pointe dont le code a changé depuis, était compté LIVRÉ, et la suite
+      libérée. Mêmes conditions que l'installation (INSTALLER.juger_le_relu) et que le rangement
+      (ETAT_DES_TRAVAUX.ranger), par leurs propres fonctions (R-708).
+    ⑨ CE QUI CLOCHE — l'auteur git se déclare (même limite qu'INSTALLER, son ⑨) ; un code changé APRÈS qu'un RELU
+      favorable a terminé l'étape ne la rouvre pas (la preuve écrite reste ; l'installation revérifie).
+    ⑩ EFFET — lance git en lecture.
+    ⑪ TERMINAISON — bornée par ETAT_DES_TRAVAUX.DELAI_S par commande ; lève Impossible.
+      [sort: non]
+    """
+    if not sig:
+        return "aucun RELU sur la branche"
+    if not I.MOTIF_RELU_PAR_COWORK.search(relu):
+        return "le RELU ne porte pas « RELU PAR : Cowork »"
+    auteur = E.git(depot, "log", "-1", "--format=%an", sig).strip()
+    if not I.L.est_cowork(auteur):
+        return f"le commit du RELU n'est pas de Cowork (auteur : {auteur or 'aucun'})"
+    relue = E.pointe_relue(depot, relu)
+    if not relue:
+        return "le RELU ne nomme pas de pointe relue lisible"
+    if E.commande(["git", "-C", depot, "merge-base", "--is-ancestor", relue, ref], tolere=True) != 0:
+        return f"pointe relue {relue[:9]} hors de l'histoire de {ref}"
+    pointe = E.git(depot, "rev-parse", ref).strip()
+    if not E.meme_code(depot, relue, pointe):
+        return f"le code a changé depuis la pointe relue {relue[:9]} (pointe actuelle {pointe[:9]})"
+    return ""
 
 
 def detecter_github(argument, ctx):

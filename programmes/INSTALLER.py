@@ -76,6 +76,9 @@ DOSSIER_DES_RESULTATS = "rapports/epreuves_longues"                 # où le cir
 # « Même code » : une seule écriture, LIVRER.changes_hors_permis (R-708, N-14 du RELU de Cowork sur e7b230083) ;
 # ce nom la désigne ici pour `juger_le_relu` et `meme_code`.
 changes_hors_permis = L.changes_hors_permis
+# La ligne de signature d'un RELU de Cowork : un seul motif, lu ici par `juger_le_relu` et par le détecteur « relu »
+# de programmes/ADAPTATEUR_EXECUTION_CAC40.py (R-708 ; OUT1-4 du RELU de Cowork du 02-12-2026, 05h14).
+MOTIF_RELU_PAR_COWORK = re.compile(r"(?im)^\s*RELU PAR\s*:\s*\**\s*Cowork\b")
 
 
 def juger_le_relu(racine, branche):
@@ -107,7 +110,7 @@ def juger_le_relu(racine, branche):
     if lu.returncode != 0:
         raise L.Arret(REFUS, f"{RELU} absent de {ref}")
     texte = lu.stdout
-    if not re.search(r"(?im)^\s*RELU PAR\s*:\s*\**\s*Cowork\b", texte):
+    if not MOTIF_RELU_PAR_COWORK.search(texte):
         raise L.Arret(REFUS, "le RELU ne porte pas « RELU PAR : Cowork »")
     auteur = L.git(racine, "log", "-1", "--format=%an", ref, "--", RELU).stdout.strip()
     if not L.est_cowork(auteur):

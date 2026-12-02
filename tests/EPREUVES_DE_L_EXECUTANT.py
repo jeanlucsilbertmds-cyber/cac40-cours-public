@@ -357,12 +357,18 @@ ACTEURS_FICTIFS = {
         "    refus = os.path.exists(os.path.join(d, 'SABOTAGE_refuse'))\n"
         "    v = \"NON DÉPLOYABLE EN L'ÉTAT — À REPRENDRE\" if refus else 'DÉPLOYABLE'\n"
         "    c = os.path.join(d, 'clone')\n"
+        "    relue = subprocess.run(['git', '-C', c, 'rev-parse', 'HEAD'], capture_output=True, text=True).stdout.strip()\n"
+        "    g = ['git', '-C', c, '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false']\n"
+        "    if os.path.exists(os.path.join(d, 'SABOTAGE_perime')):\n"
+        "        open(os.path.join(c, 'code.txt'), 'a').write('corrigé pendant la relecture\\n')\n"
+        "        subprocess.run(g + ['-c', 'user.name=t', 'commit', '-qam', 'code'], check=True)\n"
+        "    signe = 'Claude' if os.path.exists(os.path.join(d, 'SABOTAGE_non_signe')) else 'Cowork'\n"
         "    os.makedirs(os.path.join(c, 'echanges'), exist_ok=True)\n"
         "    with open(os.path.join(c, 'echanges', 'RELU.md'), 'w', encoding='utf-8') as f:\n"
-        "        f.write('SERT : A-1\\n## VERDICT : ' + v + '\\n')\n"
-        "    g = ['git', '-C', c, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false']\n"
-        "    subprocess.run(g + ['add', '-A'], check=True)\n"
-        "    subprocess.run(g + ['commit', '-qm', 'relu'], check=True)\n"
+        "        f.write('RELU PAR : ' + signe + ' · branche travail-x · pointe relue ' + relue + ' · début\\n'\n"
+        "                'SERT : A-1\\n## VERDICT : ' + v + '\\n')\n"
+        "    subprocess.run(g + ['-c', 'user.name=cowork', 'add', '-A'], check=True)\n"
+        "    subprocess.run(g + ['-c', 'user.name=cowork', 'commit', '-qm', 'relu'], check=True)\n"
         "    subprocess.run(g + ['push', '-q', 'origin', 'HEAD:travail-x'], check=True, capture_output=True)\n"),
     # L'adaptateur de l'essai : le VRAI détecteur « relu » de l'adaptateur CAC 40, chargé là où vivent les programmes
     # éprouvés (paramètre programmes_reels : la copie mutée pendant les mutations).
@@ -428,7 +434,9 @@ def essai_de_bout_en_bout(sabotage=None):
     ② CONTEXTE D'APPEL — `epreuves_de_bout_en_bout`.
     ③ ENTRÉE — `sabotage` : None, « tuer » (le travail détaché de P1 meurt sans rien produire), « rouge »
       (l'épreuve de E rend 1), « muet » (le relecteur de R ne répond jamais), « refuse » (le relecteur pousse
-      un RELU « NON DÉPLOYABLE EN L'ÉTAT — À REPRENDRE », OUT1-1), « tuer_synchrone » (la commande de P1
+      un RELU « NON DÉPLOYABLE EN L'ÉTAT — À REPRENDRE », OUT1-1), « perime » (du code est poussé pendant la
+      relecture : le RELU porte sur une pointe dont le code a changé, OUT1-4), « non_signe » (RELU PAR : Claude, OUT1-4),
+      « tuer_synchrone » (la commande de P1
       est tuée par SIGKILL).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : la liste des (heure, code, sortie) des passages ; le dossier du planning.
@@ -482,9 +490,9 @@ def essai_de_bout_en_bout(sabotage=None):
 def epreuves_de_bout_en_bout():
     """① RÔLE — A-1146 : le plan fictif sain va au bout sans personne ; chaque sabotage fait rougir ou ENQUÊTER.
     ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — — [rend: 0]
-    ⑥ TRAITEMENT — six essais (sain, tuer, tuer_synchrone, rouge, muet, refuse), propriétés lues sur les sorties réelles.
+    ⑥ TRAITEMENT — huit essais (sain, tuer, tuer_synchrone, rouge, muet, refuse, perime, non_signe), propriétés lues sur les sorties réelles.
     ⑦ UNITÉ — — ⑧ POURQUOI — voir `essai_de_bout_en_bout`. ⑨ CE QUI CLOCHE — voir `essai_de_bout_en_bout`.
-    ⑩ EFFET — dossiers temporaires. ⑪ TERMINAISON — bornée (6 × 11 passages).
+    ⑩ EFFET — dossiers temporaires. ⑪ TERMINAISON — bornée (8 × 11 passages).
     """
     def tout(ps):
         return "\n".join(s for _, _, s in ps)
@@ -510,7 +518,13 @@ def epreuves_de_bout_en_bout():
              lambda ps: any(" R " in x for x in lignes(ps, "ENQUÊTER")) and not lignes(ps, "LANCÉE F")),
             ("refuse", "B9 relecteur qui REFUSE (RELU NON DÉPLOYABLE) → preuve NON LIVRÉ, réveil, F jamais lancée",
              lambda ps: any("NON LIVRÉ" in x for x in lignes(ps, "TERMINÉ R")) and not lignes(ps, "LANCÉE F")
-             and any("preuve_a_verifier R" in s for _, _, s in ps))):
+             and any("preuve_a_verifier R" in s for _, _, s in ps)),
+            ("perime", "B10 relecture d'une pointe PÉRIMÉE (code poussé pendant la relecture) → pas TERMINÉ, ENQUÊTER R, F jamais lancée",
+             lambda ps: not lignes(ps, "TERMINÉ R") and any(" R " in x for x in lignes(ps, "ENQUÊTER"))
+             and not lignes(ps, "LANCÉE F")),
+            ("non_signe", "B11 RELU DÉPLOYABLE non signé Cowork → pas TERMINÉ, ENQUÊTER R, F jamais lancée",
+             lambda ps: not lignes(ps, "TERMINÉ R") and any(" R " in x for x in lignes(ps, "ENQUÊTER"))
+             and not lignes(ps, "LANCÉE F"))):
         ps, d = essai_de_bout_en_bout(sab)
         voir(nom, bool(cond(ps)), lignes(ps, ("ENQUÊTER", "ÉCHEC", "LANCÉE", "TERMINÉ"))[-6:])
         if sab == "muet":
@@ -531,19 +545,33 @@ def epreuves_de_l_adaptateur():
     voir("AD1 cowork : « manuel », jamais « lancee »", s == "manuel", s)
     base = tempfile.mkdtemp(prefix="adapt_")
     nu, clone = os.path.join(base, "nu.git"), os.path.join(base, "clone")
-    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"]
+    g0 = ["git", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"]
+    g = g0 + ["-c", "user.name=t"]
     subprocess.run(g + ["init", "-q", "--bare", nu], check=True)
     subprocess.run(g + ["clone", "-q", nu, clone], check=True, capture_output=True)
-    ecrire(os.path.join(clone, "echanges/RELU.md"), "SERT : A-1\n## VERDICT : À REPRENDRE\n")
-    subprocess.run(g + ["-C", clone, "add", "-A"], check=True)
-    subprocess.run(g + ["-C", clone, "commit", "-qm", "relu 1"], check=True)
-    subprocess.run(g + ["-C", clone, "push", "-q", "origin", "HEAD:travail-x"], check=True, capture_output=True)
     ctx = {"params": {"depot_prive": clone}}
-    r1 = A.detecter_relu("travail-x", ctx)
-    ecrire(os.path.join(clone, "echanges/RELU.md"), "SERT : A-1\n## VERDICT : DÉPLOYABLE\n")
-    subprocess.run(g + ["-C", clone, "commit", "-qam", "relu 2"], check=True)
-    subprocess.run(g + ["-C", clone, "push", "-q", "origin", "HEAD:travail-x"], check=True, capture_output=True)
-    r2 = A.detecter_relu("travail-x", ctx)
+
+    def code(texte):
+        ecrire(os.path.join(clone, "code.py"), texte)
+        subprocess.run(g + ["-C", clone, "add", "-A"], check=True)
+        subprocess.run(g + ["-C", clone, "commit", "-qm", "code"], check=True)
+        subprocess.run(g + ["-C", clone, "push", "-q", "origin", "HEAD:travail-x"], check=True, capture_output=True)
+        return subprocess.run(["git", "-C", clone, "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+
+    def relu(ligne, relue, signe="Cowork", auteur="cowork"):
+        # En-tête calqué sur la VRAIE première ligne du RELU de Cowork du 02-12-2026 05h14 (R-732).
+        tete = (f"RELU PAR : {signe} · Mer 02-12-2026 05h14 (horloge Europe/Paris) · branche travail-x"
+                + (f" · pointe relue {relue} · début" if relue else " · début"))
+        ecrire(os.path.join(clone, "echanges/RELU.md"), tete + "\nSERT : A-1057\n\n" + ligne + "\n")
+        ga = g0 + ["-c", f"user.name={auteur}"]
+        subprocess.run(ga + ["-C", clone, "add", "-A"], check=True)
+        subprocess.run(ga + ["-C", clone, "commit", "-qm", "relu"], check=True)
+        subprocess.run(ga + ["-C", clone, "push", "-q", "origin", "HEAD:travail-x"], check=True, capture_output=True)
+        return A.detecter_relu("travail-x", ctx)
+
+    p1 = code("v = 1\n")
+    r1 = relu("## VERDICT : À REPRENDRE", p1)
+    r2 = relu("## VERDICT : DÉPLOYABLE", p1)
     voir("AD2 relu : la signature change à la poussée d'un RELU", r1["signature"] != r2["signature"] and r2["signature"])
     voir("AD3 relu : verdict du relecteur porté au détail", "DÉPLOYABLE" in r2["detail"] and r2["verdict"] == "LIVRÉ",
          r2)
@@ -555,11 +583,24 @@ def epreuves_de_l_adaptateur():
            ("## VERDICT : À REPRENDRE", "NON LIVRÉ"),
            ("## VERDICT : **DÉPLOYABLE**", "LIVRÉ"))
     for n, (ligne, attendu) in enumerate(cas, start=4):
-        ecrire(os.path.join(clone, "echanges/RELU.md"), "SERT : A-1\n" + ligne + "\n")
-        subprocess.run(g + ["-C", clone, "commit", "-qam", f"relu {n}"], check=True)
-        subprocess.run(g + ["-C", clone, "push", "-q", "origin", "HEAD:travail-x"], check=True, capture_output=True)
-        r = A.detecter_relu("travail-x", ctx)
+        r = relu(ligne, p1)
         voir(f"AD{n} relu « {ligne[13:50]}… » → {attendu}", r["verdict"] == attendu, r)
+    # OUT1-4 (RELU de Cowork du 02-12-2026 05h14) : un RELU « DÉPLOYABLE » ne compte que signé Cowork, par un commit
+    # de Cowork, sur le code ACTUEL de la branche. Sinon : ni LIVRÉ ni fin (signature vide), la raison au détail.
+    for n, (quoi, f) in enumerate((
+            ("non signé (RELU PAR : Claude)", lambda: relu("## VERDICT : DÉPLOYABLE", p1, signe="Claude")),
+            ("commit d'un autre que cowork", lambda: relu("## VERDICT : DÉPLOYABLE", p1, auteur="Claude")),
+            ("sans pointe relue", lambda: relu("## VERDICT : DÉPLOYABLE", "")),
+            ("pointe hors de l'histoire", lambda: relu("## VERDICT : DÉPLOYABLE", "0123456789abcdef0123456789abcdef01234567")),
+            ("code changé après la pointe relue", lambda: (code("v = 2\n"), relu("## VERDICT : DÉPLOYABLE", p1))[1])),
+            start=8):
+        r = f()
+        voir(f"AD{n} relu DÉPLOYABLE {quoi} → ne compte pas", r["verdict"] == "" and r["signature"] == ""
+             and "NON COMPTÉ" in r["detail"], r)
+    p2 = subprocess.run(["git", "-C", clone, "rev-parse", "HEAD~1"], capture_output=True, text=True).stdout.strip()
+    r = relu("## VERDICT : DÉPLOYABLE", p2)
+    voir("AD13 relu DÉPLOYABLE sur la pointe du code actuel (RELU poussés depuis : echanges/ seul) → LIVRÉ",
+         r["verdict"] == "LIVRÉ" and r["signature"], r)
     shutil.rmtree(base, ignore_errors=True)
 
 
@@ -597,6 +638,12 @@ MUTATIONS = [
      "décisions jamais relevées"),
     ("PILOTER_UN_PLANNING", 'codecs.getincrementaldecoder("utf-8")().decode(brut, final=False)', 'brut.decode("utf-8")',
      "caractère coupé par la borne rendu ILLISIBLE"),
+    ("ADAPTATEUR_EXECUTION_CAC40", '    if not E.meme_code(depot, relue, pointe):', '    if False:',
+     "RELU d'une pointe dont le code a changé compté (OUT1-4)"),
+    ("ADAPTATEUR_EXECUTION_CAC40", '    if not I.MOTIF_RELU_PAR_COWORK.search(relu):', '    if False:',
+     "RELU non signé Cowork compté (OUT1-4)"),
+    ("ADAPTATEUR_EXECUTION_CAC40", '    pourquoi = ne_compte_pas(E, I, depot, ref, sig, relu)', '    pourquoi = ""',
+     "validité du RELU jamais vérifiée (OUT1-4)"),
     ("ADAPTATEUR_EXECUTION_CAC40", 'favorable = E.est_deployable(v) or v.strip("* ").upper() == "LIVRÉ"',
      "favorable = True", "RELU négatif rendu LIVRÉ (OUT1-1)"),
     ("PILOTER_UN_PLANNING", "    L[1:1] = [t for _, t in enqueter]", "    pass", "ENQUÊTER jamais affiché"),
@@ -616,8 +663,10 @@ def lancer_les_mutations():
     pire = 0
     for fichier, avant, apres, nom in MUTATIONS:
         copie = tempfile.mkdtemp(prefix="mut_")
-        for f in ("PILOTER_UN_PLANNING", "EXECUTER_UN_PLANNING", "ADAPTATEUR_EXECUTION_CAC40", "ETAT_DES_TRAVAUX"):
-            shutil.copy(os.path.join(PROGRAMMES, f + ".py"), copie)
+        # Tout le dossier des programmes : l'adaptateur charge INSTALLER, qui charge LIVRER (OUT1-4, 02-12-2026) ;
+        # une liste de noms se périme dès qu'un programme en importe un autre.
+        for f in [x for x in os.listdir(PROGRAMMES) if x.endswith('.py')]:
+            shutil.copy(os.path.join(PROGRAMMES, f), copie)
         c = os.path.join(copie, fichier + ".py")
         texte = open(c, encoding="utf-8").read()
         if texte.count(avant) != 1:
