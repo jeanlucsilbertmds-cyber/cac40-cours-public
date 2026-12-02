@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ContratNuit,ContratSabot,Moulinette,BaremeFrais
+pointe=ddb995beead935048ad41203be72fcb59aa7e36b
