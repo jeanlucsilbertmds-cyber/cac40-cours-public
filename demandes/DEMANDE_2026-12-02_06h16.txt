@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Pilotage,LivrerSabots
+pointe=f8dae096efb705198ae62424b0c651d1b6119d26
