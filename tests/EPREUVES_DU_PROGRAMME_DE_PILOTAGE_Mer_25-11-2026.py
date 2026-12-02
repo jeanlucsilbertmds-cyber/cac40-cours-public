@@ -17,7 +17,7 @@ Simulation uniquement : aucun ordre réel, jamais.
 ④ CONDITIONS D'ENTRÉE — programmes/PILOTER_UN_PLANNING.py, COMPTER_LES_DEFAUTS.py, ADAPTATEUR_PILOTAGE_CAC40.py et
   ETAT_DES_TRAVAUX.py présents ; git installé (épreuve de l'adaptateur).
 ⑤ SORTIE — une ligne par épreuve, et UNE valeur : le code 0 si tout passe (et, avec --mutations, si chaque mutation
-  est tuée), 1 sinon, 2 si une mutation ne trouve plus son texte (l'épreuve ne peut pas tourner, R-734).
+  est tuée ET si tests/EPREUVES_DE_L_EXECUTANT.py --mutations rend 0 — ajout du 02-12-2026), 1 sinon, 2 si une mutation ne trouve plus son texte (l'épreuve ne peut pas tourner, R-734).
 ⑥ TRAITEMENT — fabrique des plannings dans des dossiers temporaires, appelle `passage` avec une heure imposée et
   compare ; avec --mutations, pour chaque mutation, relance CE fichier dans un sous-processus borné qui réécrit une
   copie du fichier visé, la charge et rejoue la suite concernée ; une suite qui dépasse le délai compte TUÉE.
@@ -1450,7 +1450,8 @@ def main(argv):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le code (voir ⑤ du module).
     ⑥ TRAITEMENT — --une-mutation=K → `une_mutation` seule ; sinon cœur, défauts, adaptateur, puis mutations sur
-      demande.
+      demande, puis (avec --mutations) tests/EPREUVES_DE_L_EXECUTANT.py --mutations dans un sous-processus borné à
+      3 600 s (dépassement → 2) ; le pire des deux codes, 2 l'emportant.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — —
     ⑨ CE QUI CLOCHE — —
@@ -1466,6 +1467,17 @@ def main(argv):
     if "--mutations" in argv:
         m = mutations()
         code = 2 if m == 2 else max(code, m)
+        # L'exécutant (programmes/EXECUTER_UN_PLANNING.py) importe ce pilote et fait partie du programme de pilotage :
+        # sa suite et ses mutations jouent ici, sous le code « Pilotage » (02-12-2026 : la table des épreuves longues
+        # est pleine, EPREUVES_AU_PLUS = 67, et rien ne s'y ajoute sans toucher au fabricant du circuit).
+        x = os.path.join(os.path.dirname(os.path.abspath(__file__)), "EPREUVES_DE_L_EXECUTANT.py")
+        print("SUITE DE L'EXÉCUTANT (avec mutations) :", flush=True)
+        try:
+            rx = subprocess.run([sys.executable, "-I", x, "--mutations"], timeout=3600).returncode
+        except subprocess.TimeoutExpired:
+            rx = 2
+        print(f"SUITE DE L'EXÉCUTANT : code {rx}")
+        code = 2 if 2 in (code, rx) else max(code, rx)
     return code
 
 
