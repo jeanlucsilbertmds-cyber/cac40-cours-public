@@ -48,7 +48,9 @@ USAGE
   la chaîne. ② La période jouée est celle de la fiche : aucun regard consommé. ③ Une chaîne commencée avant le
   27-11-2026 n'a pas de témoin des cours : jouer, assembler et juger la refusent (code 2), elle est à refaire.
   ④ L'enchaîneur ne vérifie pas que le fichier des 20 ans existe dans la racine : JOUER le refuse s'il manque.
-⑩ EFFET — Écrit sous le dossier de la chaîne ; juger ajoute au plus une ligne au registre de la racine.
+⑩ EFFET — Écrit sous le dossier de la chaîne ; juger ajoute au plus une ligne au registre de la racine et, depuis le
+  28-11-2026 (lot SERIESK), pose les séries quotidiennes de l'assemblage au chemin CONTRATS.SERIES_DES_VERSIONS_ENVOYEES
+  de la version jugée (écrase une copie antérieure de la même version).
 ⑪ TERMINAISON — Chaque programme est borné (580 s JOUER et le juge, 300 s les autres). [sort: oui — code]
 """
 import csv
@@ -251,7 +253,7 @@ def faire(racine, sid, essai, etape, args, maitre=False):
       fixés, `ecrire_les_cours`) · decliner (e1, et le témoin de résultats recopié s'il existe) · jouer (une tranche,
       e2, avec `options_de_cours`, puis la ligne « COURS LUS » affichée) · assembler (e2, avec `options_de_cours` :
       JOUER refuse une tranche jouée sur d'autres cours) · trier (e3) · juger (la fiche ajoutée au registre, MARQUÉE,
-      puis le juge sur cette fiche avec `options_de_cours`, e4) · declarer (`V.declarer_la_famille`, une
+      les séries quotidiennes de l'assemblage posées pour elle au chemin du contrat — lot SERIESK —, puis le juge sur cette fiche avec `options_de_cours`, e4) · declarer (`V.declarer_la_famille`, une
       fois : une seconde déclaration ne change rien et le dit) ; le témoin au journal après un code 0.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-919 : une étape n'existe pour la suite que si son témoin est écrit, et il ne l'est qu'après réussite.
@@ -321,6 +323,16 @@ def faire(racine, sid, essai, etape, args, maitre=False):
         ident = args[0]
         retenue = [r for r in V.lire(os.path.join(ch, t["3-trier"][0])) if V.norme(r["id_version"]) == V.norme(ident)]
         ajouter_la_fiche(racine, sid, essai, retenue[0])
+        # LES SÉRIES QUOTIDIENNES DES VERSIONS ENVOYÉES AU JUGE (lot SERIESK, 28-11-2026 ; A-1082) : celles que
+        # l'assemblage a réunies, posées au chemin du contrat pour la version jugée — k par ressemblance les lit
+        # (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge`). Copiées octet pour octet, jamais refaites ; absentes → refus.
+        f_s = C.chemin_des_series_a_cote(os.path.join(ch, t["2-assembler"][0]))
+        if not os.path.isfile(f_s):
+            print("REFUS ④ : séries quotidiennes de l'assemblage absentes (%s) — k par ressemblance incalculable" % f_s)
+            return 1
+        f_j = os.path.join(racine, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=ident))
+        os.makedirs(os.path.dirname(f_j), exist_ok=True)
+        shutil.copyfile(f_s, f_j)
         os.makedirs(os.path.join(ch, "e4"), exist_ok=True)
         if lancer(racine, ch, "e4/juge_%s" % ident, "programmes/JUGE_DES_STRATEGIES.py", racine, ident,
                   *options_de_cours(ch), delai=580):
