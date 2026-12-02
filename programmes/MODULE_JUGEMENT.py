@@ -1399,7 +1399,7 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
     if aucune:
         debut_bande = cal[max(i_frontiere - embargo_seances, 0)]
         # une position NON TERMINÉE se reconnaît par la seule règle `est_non_terminee` (réunion I1, R-708)
-        purgees = [o for o in avant if est_non_terminee(o) or not o["date_sortie"] < debut_bande]
+        purgees = [o for o in avant if purgee_sans_delai(o, debut_bande)]
         _p = {id(o) for o in purgees}
         avant = [o for o in avant if id(o) not in _p]
     return {"frontiere": frontiere, "embargo_seances": embargo_seances,
@@ -1583,10 +1583,13 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
       nombre de séances pendant lesquelles une position est tenue, lu sur la
       fiche de la stratégie · `point_mort_pct` : le point mort de la stratégie
       en pourcents, `None` par défaut ; sans lui, aucun verdict n'est rendu.
-      CONTRAT DU LOT 0 (09-11-2026) — `horizon` est un entier > 0, None (non
-      fourni), ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale). Ce dernier
-      refuse tout calcul par une TypeError : il n'est accepté qu'avec un
-      embargo explicite (`embargo`), sinon elle tombe (`int(horizon or 0)`). Rien n'y lit « aucune » en texte.
+      `horizon` est un entier > 0, None (non fourni), ou `COMMUN.HORIZON_AUCUNE`
+      (aucune durée maximale), reconnu par identité, jamais par son texte.
+      DEPUIS LE 02-12-2026 (lot A645) « aucune » ne lève plus de TypeError (contrat du
+      lot 0 du 09-11-2026, retiré) : la largeur vaut alors 21 séances si `embargo`
+      n'est pas donné, et chaque fenêtre PURGE ses opérations non refermées avant
+      le début de sa zone retirée (`purgee_sans_delai`, la règle d'A-1106, la même
+      que `coupure_70_30`).
     ④ CONDITIONS D'ENTRÉE — Les dates doivent s'écrire de la même façon dans les
       opérations et dans le calendrier. Le nombre de fenêtres demandé doit être
       au moins 1. Le calendrier doit porter au moins autant de séances que de
@@ -1600,11 +1603,12 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
       [rend: 1]
     ⑥ TRAITEMENT — ① rendre un motif si la liste ou le calendrier sont vides ·
       ② si aucune largeur n'est imposée, prendre la plus grande des deux valeurs
-      entre 21 séances et l'horizon · ③ numéroter les séances dans l'ordre ·
+      entre 21 séances et l'horizon ; pour « aucune », 21 séances · ③ numéroter les séances dans l'ordre ·
       ④ ne garder que les opérations reconnues au calendrier · ⑤ découper le
       calendrier en morceaux de même longueur, le dernier prenant le reste ·
       ⑥ pour chaque morceau, garder les opérations nées entre son début et sa
-      fin moins la zone retirée · ⑦ noter pour chaque fenêtre la fin RÉELLEMENT
+      fin moins la zone retirée ; pour « aucune », retirer en plus (purge) celles
+      que `purgee_sans_delai` désigne, comptées dans `n_purgees` · ⑦ noter pour chaque fenêtre la fin RÉELLEMENT
       jugée et la fin du découpage, qui diffèrent de la largeur retirée ·
       ⑧ pour chaque fenêtre portant au moins 5 opérations, calculer la borne
       basse de Wilson et dire si elle passe le point mort · ⑨ compter les
@@ -1678,13 +1682,16 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
 """
     if not ops or not seances_projet:
         return {"n_fenetres": 0, "motif": "operations ou calendrier absents"}
+    aucune = horizon is _commun().HORIZON_AUCUNE
     if embargo is None:
-        embargo = max(21, int(horizon or 0))
+        # « aucune » : la largeur publiée seule (A-1106), la durée étant tenue par la purge plus bas
+        embargo = EMBARGO_PUBLIE_SEANCES if aucune else max(21, int(horizon or 0))
     cal = sorted(seances_projet)
     rang = {d: i for i, d in enumerate(cal)}
     connues = [o for o in ops if o["date_signal"] in rang]
     if not connues:
         return {"n_fenetres": 0, "motif": "aucune date reconnue"}
+    n_purgees = 0
 
     taille = len(cal) // n
     fenetres = []
@@ -1695,6 +1702,14 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
         # qui deborderaient sur la suivante
         dedans = [o for o in connues
                   if i_debut <= rang[o["date_signal"]] < i_fin - embargo]
+        # SANS DÉLAI, UNE POSITION PEUT ENJAMBER LA FENÊTRE SUIVANTE (lot A645, 02-12-2026) : la règle d'A-1106,
+        # celle de la coupure, s'applique à chaque fin de fenêtre ; sinon une fenêtre serait jugée sur les cours de
+        # la suivante ; la dernière aussi, pour qu'aucune fenêtre ne lise un cours après la fin qu'elle affiche.
+        if aucune:
+            _debut_bande = cal[min(max(i_fin - embargo, 0), len(cal) - 1)]
+            _p = [o for o in dedans if purgee_sans_delai(o, _debut_bande)]
+            n_purgees += len(_p)
+            dedans = [o for o in dedans if not any(o is q for q in _p)]
         # LA FENETRE AFFICHE LA FIN QU'ELLE JUGE, PAS CELLE DU DECOUPAGE.
         # L'embargo retire les operations nees dans les dernieres seances ; la
         # fin REELLEMENT jugee est donc anterieure a la fin du decoupage — de
@@ -1752,7 +1767,40 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
             "toutes_tiennent": (all(f["tient"] for f in utiles)
                                 if utiles and point_mort_pct is not None
                                 else None),
-            "n_sous_le_point_mort": sum(1 for f in utiles if f.get("tient") is False)}
+            "n_sous_le_point_mort": sum(1 for f in utiles if f.get("tient") is False),
+            **({"n_purgees": n_purgees} if aucune else {})}
+
+
+def purgee_sans_delai(o, debut_bande):
+    """Dit si UNE opération d'une version « sans délai » est PURGÉE d'une partie qui s'arrête avant `debut_bande`.
+
+    ① RÔLE — L'endroit UNIQUE (R-708 : deux implémentations d'une même chose divergent toujours) de la règle d'A-1106 :
+      une opération qui n'est pas refermée AVANT la première séance de la bande retirée sort de la partie qui précède
+      la bande ; elle n'est comptée nulle part.
+    ② CONTEXTE D'APPEL — `coupure_70_30` (la bande avant la frontière 70/30) et `fenetres_glissantes` (la bande en fin
+      de chaque fenêtre), pour un horizon « aucune » seulement. Depuis le 02-12-2026 (lot A645).
+    ③ ENTRÉE — `o` : une opération (cases `motif`, `date_sortie`, AAAA-MM-JJ) · `debut_bande` : la date de la première
+      séance de la bande (AAAA-MM-JJ).
+    ④ CONDITIONS D'ENTRÉE — Les dates s'écrivent AAAA-MM-JJ, comparables comme textes.
+    ⑤ SORTIE — UNE valeur : vrai si l'opération est NON TERMINÉE (`est_non_terminee`) ou si sa date de sortie n'est pas
+      strictement antérieure à `debut_bande` ; faux sinon.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① non terminée → vrai · ② sinon comparer la date de sortie au début de la bande.
+    ⑦ UNITÉ — Des dates.
+    ⑧ POURQUOI — A-1106 (APPLIQUÉ le 27-11-2026, application d'A-305 ② validé par Jean-Luc le 28-08-2026, purge de
+      López de Prado 2018) et R-505 v2, table, ligne `bande_retiree_sans_delai`. La règle retenue est LA PLUS STRICTE
+      des deux lectures possibles (« ouverte à la frontière » ou « ouverte au début de la bande ») : une partie n'est
+      jamais jugée sur un cours qui lui est postérieur, ni sur un cours de la bande. Exemple réel : la coupure de C5 ;
+      une opération signalée avant la bande et vendue dans la bande est retirée des 70 %.
+    ⑨ CE QUI CLOCHE — ① La loi écrit « encore ouverte à la frontière » ; le code (depuis le 28-11-2026) retire aussi
+      celles qui se referment DANS la bande : plus strict que le texte, consigné pour le Chat (note du lot A645).
+      ② Une opération purgée n'est comptée NI dans la partie qui précède NI dans la suivante : son résultat est perdu
+      pour le jugement (seul son nombre est rendu).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur une opération sans `date_sortie` (elle est non terminée, vrai).
+      [sort: non]
+    """
+    return est_non_terminee(o) or not o["date_sortie"] < debut_bande
 
 
 # ─────────────────────────────────────────────────────────────────────

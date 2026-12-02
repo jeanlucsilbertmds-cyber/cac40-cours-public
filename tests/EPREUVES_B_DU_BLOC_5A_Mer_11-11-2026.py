@@ -663,15 +663,21 @@ def cas(copie, racine):
                 ok("G9f coupure : « aucune » sans embargo est coupée par la purge (embargo 21, A-1106)",
                    rc.get("embargo_seances") == 21 and "n_purgees" in rc, rc.get("embargo_seances"))
             else:
-                try:
-                    f(horizon=A)
-                    ok("G9f %s : « aucune » sans embargo est refusée" % nom, False, "pas d'erreur")
-                except TypeError as ex:
-                    ok("G9f %s : « aucune » sans embargo est refusée" % nom,
-                       COMMUN.MESSAGE_DE_L_HORIZON_AUCUNE[:30] in str(ex))
+                # DEPUIS LE 02-12-2026 (lot A645, décision de Jean-Luc du 02-12-2026 à 13h20 : « aucune » est un
+                # réglage voulu) les fenêtres coupent « aucune » comme la coupure : purge, embargo publié de 21 séances
+                rf = f(horizon=A)
+                ok("G9f fenetres : « aucune » sans embargo est coupée par la purge (embargo 21, lot A645)",
+                   rf.get("embargo_seances") == 21 and "n_purgees" in rf, rf.get("embargo_seances"))
             cle = "embargo_seances" if nom == "coupure" else "embargo"
             a, b = f(horizon=A, **{cle: 25}), f(horizon=20, **{cle: 25})
-            ok("G9g %s : « aucune » avec embargo 25 = horizon 20 avec embargo 25" % nom, a == b)
+            if nom == "coupure":
+                ok("G9g %s : « aucune » avec embargo 25 = horizon 20 avec embargo 25" % nom, a == b)
+            else:
+                # la purge retire des fenêtres de « aucune » exactement ses purgées, rien d'autre
+                ok("G9g fenetres : « aucune » avec embargo 25 = horizon 20 avec embargo 25, moins ses purgées",
+                   sum(x["n"] for x in b["fenetres"]) - sum(x["n"] for x in a["fenetres"]) == a["n_purgees"]
+                   and a["embargo_seances"] == b["embargo_seances"] == 25,
+                   (sum(x["n"] for x in a["fenetres"]), sum(x["n"] for x in b["fenetres"]), a.get("n_purgees")))
     essai("G9", g9)
 
     def g10():

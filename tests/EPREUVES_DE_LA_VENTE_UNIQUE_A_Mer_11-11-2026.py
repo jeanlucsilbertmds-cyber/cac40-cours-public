@@ -30,7 +30,8 @@ CE QUI EST ÉPROUVÉ :
   V8 VALEURS CONNUES écrites à la main, motif par motif (TP, TP_GAP, SL, SL_GAP, HORIZON, garder, fin des données) :
      `vendre` et `prix_de_convention`. Le radar garde son recalcul INDÉPENDANT (A-208 ⑤) : il n'est plus éprouvé ici.
   V14 `juger` refuse tout horizon illisible (N2 du relecteur, tour 2).
-  V12 `juger` refuse une fiche « aucune » avec son motif nommé ; V13 l'embargo proposé exclut les 30 % et la fin des données.
+  V12 `juger` JUGE une fiche « aucune » (lot A645, 02-12-2026 : avant, refus nommé MOTIF_AUCUNE_NON_TRANCHEE, retiré ;
+      la coupure purge, A-1106) ; V13 l'embargo proposé exclut les 30 % et la fin des données.
   V9 propriété R-708 par l'arbre syntaxique : le soir n'appelle pas `tester_seance`.
   V11 le juge joue une fiche « aucune » (ENGIE du témoin) : aucune vente à l'échéance ; la fin des données porte
       FIN_DES_DONNEES, et seulement à la dernière séance.
@@ -101,8 +102,8 @@ SABOTAGES = {
     # S9 = M9 du relecteur neuf du 11-11-2026 : le prix de convention d'une échéance devient l'objectif.
     "S9_convention_horizon_a_l_objectif": [(MODP, '    if motif.startswith("TP"):\n        return objectif\n    return prix_sortie',
                                             '    if motif.startswith("TP"):\n        return objectif\n    return objectif')],
-    "S10_juger_ne_refuse_plus_aucune": [(BAN, '    if h is HORIZON_AUCUNE:\n        raise ValueError(MOTIF_AUCUNE_NON_TRANCHEE)',
-                                          '    if False:\n        raise ValueError(MOTIF_AUCUNE_NON_TRANCHEE)')],
+    # S10 retourné le 02-12-2026 (lot A645) : `juger` juge « aucune » ; le sabotage remet un refus.
+    "S10_juger_refuse_aucune": [(BAN, '    _h_emb = h\n', '    if h is HORIZON_AUCUNE:\n        raise ValueError("NON JUGEABLE — aucune")\n    _h_emb = h\n')],
     "S15_embargo_mesure_sur_les_30_et_la_fin_des_donnees": [(BAN, '        if o["date_signal"] > frontiere or o["motif"] in ("HORIZON", MOTIF_FIN_DES_DONNEES):\n            continue',
                                                              '        if False:\n            continue')],
     "S17_juger_juge_un_horizon_illisible": [(BAN, '    if h is None:\n        raise ValueError("fiche %s non jugeable : horizon illisible %r"',
@@ -358,13 +359,15 @@ def v12():
     ops, _ = B.jouer(fiche, {"ENGIE": s}, mnemo, sig, P, bareme="HIST_FORFAIT_300")
     import MODULE_JUGEMENT as J, io, contextlib
     S = importlib.util.module_from_spec(importlib.util.spec_from_file_location("st", sorted(glob.glob("programmes/MODULE_STATISTIQUES_*.py"))[-1]))
+    S.__spec__.loader.exec_module(S)   # lot A645 : le juge va désormais jusqu'au voisinage, qui appelle S
     try:
         with contextlib.redirect_stdout(io.StringIO()):
-            B.juger(fiche, ops, {"ENGIE": s}, {x["date"] for x in s}, J, S, P, mnemo, None, (sig,), None, "HIST_FORFAIT_300")
+            B.juger(fiche, ops, {"ENGIE": s}, {x["date"] for x in s}, J, S, P, mnemo, None, (sig,), None, "HIST_FORFAIT_300",
+                    racine=".")
         o = "juge sans refus"
-    except ValueError as e:
-        o = "refus nomme" if str(e) == B.MOTIF_AUCUNE_NON_TRANCHEE else "autre refus : %s" % e
-    note("V12 juger refuse une fiche « aucune » avec son motif nomme (embargo non tranche)", o == "refus nomme", o)
+    except Exception as e:
+        o = "refus : %s : %s" % (type(e).__name__, e)
+    note("V12 juger juge une fiche « aucune » (lot A645 ; la coupure purge, A-1106)", o == "juge sans refus", o)
 essai("V12", v12)
 
 def v13():

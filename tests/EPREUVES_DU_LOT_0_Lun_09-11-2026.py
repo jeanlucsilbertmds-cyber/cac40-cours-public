@@ -14,8 +14,11 @@ E1 `lire_horizon` REFUSE « aucune » (None) sous trois écritures : ses dix app
 E2 `lire_horizon_ou_aucune` rend HORIZON_AUCUNE pour ces trois écritures, 20 pour « 20j », None pour « aucun », « none »,
    « 0 », « », « ∞ », None, « Intraday ».
 E3 HORIZON_AUCUNE refuse int, float, <, + par une TypeError qui nomme le lot 0 ; il vaut True ; str() rend « aucune ».
-E4 le jugement : coupure_70_30 et fenetres_glissantes TOMBENT (TypeError du lot 0) avec horizon=HORIZON_AUCUNE et sans
-   embargo ; avec un embargo explicite, elles ne lisent pas l'horizon et rendent un résultat.
+E4 le jugement : DEPUIS LE 28-11-2026 pour la coupure (A-1106) et le 02-12-2026 pour les fenêtres (lot A645, décision
+   de Jean-Luc du 02-12-2026 à 13h20 : « aucune » est un réglage voulu, le circuit le traite), coupure_70_30 et
+   fenetres_glissantes NE TOMBENT PLUS avec horizon=HORIZON_AUCUNE sans embargo : elles PURGENT (case `n_purgees`) avec
+   la largeur publiée de 21 séances ; avec un embargo explicite, elles rendent un résultat. (Jusque-là elles levaient
+   la TypeError du lot 0 ; E4 était rouge sur main depuis le 28-11-2026, la coupure ne levant plus.)
 E5 VRAIES LIGNES (R-732) de donnees/cac40_strategies.csv : C1-002 « 5j » → 5 et C2-001 « Intraday » → None, par les deux
    lecteurs ; et sur TOUTES les lignes réelles, les deux lecteurs sont d'accord (aucune ne porte « aucune » au 09-11).
 E6 chaque colonne de LECTEURS_DE_LA_FICHE_POUR_LE_SOIR est dans le contrat STRATEGIE ET dans l'en-tête réel du registre,
@@ -23,7 +26,8 @@ E6 chaque colonne de LECTEURS_DE_LA_FICHE_POUR_LE_SOIR est dans le contrat STRAT
 
 LES SABOTAGES (--saboter), chacun sur une copie de programmes/ dans un dossier temporaire, avec les épreuves qui DOIVENT
 rougir : S1 le mot devient « aucun » (E2) · S2 la sentinelle vaut False en logique, `int(h or 0)` donnerait 21 séances
-en silence (E3, E4) · S3 la sentinelle ne refuse plus int/float (E3, E4) · S4 `lire_horizon_ou_aucune` rend None pour
+en silence (E3 ; E4 ne lit plus l'horizon par `int` depuis le 02-12-2026) · S3 la sentinelle ne refuse plus int/float
+(E3) · S4 `lire_horizon_ou_aucune` rend None pour
 « aucune » (E2) · S5 un lecteur de la fiche renommé vers une fonction absente (E6) · S6 `lire_horizon` accepte « aucune »
 (E1 ; E5 ne le voit pas : aucune ligne réelle ne porte « aucune » au 09-11-2026 — constaté au premier passage).
 
@@ -106,15 +110,18 @@ def epreuves(dossier_programmes):
         cal = ["2024-01-%02d" % d for d in range(2, 31)]
         ops = [{"date_signal": "1999-01-04"}]
         tombe = []
+        # la purge se voit : sur 100 séances, une opération signalée à la première et vendue à la dernière enjambe la
+        # bande de la coupure (rangs 49 à 70) et celle de la première fenêtre (rangs 12 à 33) : les deux la purgent
+        import datetime
+        cal_p = [(datetime.date(2024, 1, 1) + datetime.timedelta(days=i)).isoformat() for i in range(100)]
+        ops_p = [{"date_signal": cal_p[0], "date_entree": cal_p[1], "date_sortie": cal_p[99], "motif": "TP", "net": 1.0}]
         for f, kw in ((MJ.coupure_70_30, "embargo_seances"), (MJ.fenetres_glissantes, "embargo")):
-            # la coupure reçoit sa frontière (exigée depuis le 12-11-2026, mission TRI) : le refus attendu est alors
-            # CELUI DE L'HORIZON « aucune », quel que soit l'ordre des contrôles dans la coupure (tour 5, E4)
-            extra = {"frontiere": MJ.frontiere_de_la_fiche({}, cal, None)} if f is MJ.coupure_70_30 else {}
+            extra = {"frontiere": MJ.frontiere_de_la_fiche({}, cal_p, None)} if f is MJ.coupure_70_30 else {}
             try:
-                f(ops, cal, horizon=H, **extra)
-                tombe.append("PASSE")
+                r = f(ops_p, cal_p, horizon=H, **extra)
+                tombe.append(r.get("embargo_seances") == 21 and r.get("n_purgees") == 1)
             except TypeError as e:
-                tombe.append("lot 0" in str(e))
+                tombe.append("TOMBE : %s" % e)
         # la frontière est exigée par la coupure depuis le 12-11-2026 (mission TRI, tour 4, M1) : elle est donnée ici
         explicite = [isinstance(MJ.coupure_70_30(ops, cal, embargo_seances=40, horizon=H,
                                                  frontiere=MJ.frontiere_de_la_fiche({}, cal, None)), dict),
@@ -155,8 +162,11 @@ def epreuves(dossier_programmes):
 SABOTAGES = {
     "S1_mot_aucun": ("COMMUN.py", 'MOT_DE_L_HORIZON_AUCUNE = "aucune"', 'MOT_DE_L_HORIZON_AUCUNE = "aucun"', {"E2"}),
     "S2_sentinelle_fausse": ("COMMUN.py", "    __slots__ = ()\n",
-                             "    __slots__ = ()\n    __bool__ = lambda self: False\n", {"E3", "E4"}),
-    "S3_int_admis": ("COMMUN.py", "    __int__ = __index__ = __float__ = _refuser_le_calcul\n", "", {"E3", "E4"}),
+                             "    __slots__ = ()\n    __bool__ = lambda self: False\n", {"E3"}),
+    "S3_int_admis": ("COMMUN.py", "    __int__ = __index__ = __float__ = _refuser_le_calcul\n", "", {"E3"}),
+    # S7 (lot A645, 02-12-2026) : la purge des fenêtres retirée — E4 rougit.
+    "S7_fenetres_sans_purge": ("MODULE_JUGEMENT.py", "            _p = [o for o in dedans if purgee_sans_delai(o, _debut_bande)]",
+                               "            _p = []", {"E4"}),
     "S4_aucune_illisible": ("COMMUN.py", "        return HORIZON_AUCUNE\n    return lire_horizon(x)",
                             "        return None\n    return lire_horizon(x)", {"E2"}),
     "S5_lecteur_absent": ("CONTRATS_DES_FICHIERS.py", '"JUGE_DES_STRATEGIES:mnemoniques_de_l_univers"',
