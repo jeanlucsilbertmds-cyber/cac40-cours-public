@@ -32,7 +32,8 @@ planning.csv) et dans des CONTRÔLES (des commandes nommées dans controles.csv)
                 « mesurée » ou « estimée » — A-1021) ; toute autre clé est un PARAMÈTRE transmis.
   etapes.csv    « etape;libelle;depend_de;executant;ressource;duree_h;preuve;etat » — depend_de : identifiants
                 séparés par « | » ; duree_h : nombre décimal ≥ 0 ; preuve : « <préfixe>:<texte> », le préfixe étant
-                lu par l'adaptateur intégré (« fichier: ») ou DÉCLARÉ par l'adaptateur du projet (PREUVES_LUES) ;
+                lu par l'adaptateur intégré (« fichier: », « verdict: » — voir
+                `adaptateur_integre`) ou DÉCLARÉ par l'adaptateur du projet (PREUVES_LUES) ;
                 etat (déclaré) : vide ou a_faire · pause · attend:<qui et quoi> · bloque:<raison>. « en_cours » et
                 « fait » ne se DÉCLARENT pas : ils s'observent.
   ressources.csv « ressource;capacite;palier_initial;pas;source;mesure » — capacite, palier_initial, pas : entiers
@@ -47,7 +48,7 @@ planning.csv) et dans des CONTRÔLES (des commandes nommées dans controles.csv)
   de ce qu'il doit produire — jamais la pointe d'une branche, qu'un commit sans rapport fait bouger) ; sinon son `detail` en tient lieu.
 ⑤ SORTIE — Des lignes affichées (et ACTIONS.txt) : ENQUÊTER (EN TÊTE, à chaque passage tant qu'une échéance est
   dépassée ; son apparition et sa disparition sont des changements, notifiés une fois — A-1021) · CHANGEMENT · CONTRADICTION · LANCER · À VÉRIFIER (une seule
-  fois par lancement) · LANCÉE NON CONFIRMÉE · EN COURS · EN FILE · ATTEND · BLOQUÉE · EN PAUSE · RESSOURCE BLOQUÉE · MESURE IMPOSSIBLE · PALIER · CONTRÔLE ·
+  fois par lancement) · LANCÉE NON CONFIRMÉE · EN COURS · EN FILE · PREUVE À VÉRIFIER (preuve présente sans verdict LIVRÉ) · ATTEND · BLOQUÉE · EN PAUSE · RESSOURCE BLOQUÉE · MESURE IMPOSSIBLE · PALIER · CONTRÔLE ·
   puis UNE ligne VERDICT et UNE ligne NOTIFIER. Code de sortie, UNE valeur : 0 verdict rendu, contrôles muets ·
   3 verdict rendu, un contrôle ALERTE (l'emporte sur 4, les deux sont alors annoncés) · 4 verdict rendu, mais un
   contrôle ou une mesure n'a pas pu se faire (R-734) · 2 rien n'a pu être conclu.
@@ -64,8 +65,8 @@ planning.csv) et dans des CONTRÔLES (des commandes nommées dans controles.csv)
   qui ne monte que sur l'observé, préfixes de preuve déclarés.
 ⑨ CE QUI CLOCHE — (a) Le chemin critique existe aussi dans un autre programme du projet d'origine (en pause) :
   deux implémentations d'une même chose divergent toujours ; à fondre à l'installation (voir la note de livraison). (b) Les durées sont
-  déclarées, jamais mesurées. (c) Le programme ne lance rien : il ÉCRIT les actions ; les exécuter repose sur la
-  parole de celui qui pilote. (d) Un adaptateur est du code exécuté avec les droits du programme. (e) Le palier
+  déclarées, jamais mesurées. (c) Le programme ne lance rien : il ÉCRIT les actions ; programmes/EXECUTER_UN_PLANNING.py
+  les exécute quand le planning déclare une action automatisable, sinon les exécuter repose sur la parole de celui qui pilote. (d) Un adaptateur est du code exécuté avec les droits du programme. (e) Le palier
   monte d'un pas à CHAQUE passage où la ressource est pleine d'étapes OBSERVÉES : plus les passages sont rapprochés,
   plus il monte vite ; il n'est freiné que par la capacité et par les refus observés. (f) Sans signal de refus
   (l'adaptateur n'en rend pas pour la ressource), le palier peut monter jusqu'à la capacité déclarée. (g) Un
@@ -85,6 +86,7 @@ planning.csv) et dans des CONTRÔLES (des commandes nommées dans controles.csv)
 ⑪ TERMINAISON — Pas de boucle ouverte ; chaque contrôle est borné à DELAI_CONTROLE_S secondes ; un adaptateur qui
   ne rend pas la main bloquerait le passage (son propre ⑪ doit le dire).
 """
+import codecs
 import csv
 import datetime
 import fcntl
@@ -100,10 +102,13 @@ from zoneinfo import ZoneInfo
 
 PARIS = ZoneInfo("Europe/Paris")
 DELAI_CONTROLE_S = 120
-ETATS = ("a_faire", "en_cours", "fait", "pause", "attend", "bloque")
+ETATS = ("a_faire", "en_cours", "fait", "a_verifier", "pause", "attend", "bloque")
 DECLARABLES = ("a_faire", "pause", "attend", "bloque")
-OBSERVABLES = ("a_faire", "en_cours", "fait")
-PREUVES_INTEGREES = ("fichier:",)
+OBSERVABLES = ("a_faire", "en_cours", "fait", "a_verifier")
+PREUVES_INTEGREES = ("fichier:", "verdict:")
+MOTIF_LIGNE_DE_VERDICT = re.compile(r"^[#*\s]*VERDICT\s*:[*\s]*(.*?)[*\s]*$")
+VERDICT_FAIT = "LIVRÉ"
+VERDICT_RATE = "NON LIVRÉ"
 COL_ETAPES = ("etape", "libelle", "depend_de", "executant", "ressource", "duree_h", "preuve", "etat")
 COL_RESSOURCES = ("ressource", "capacite", "palier_initial", "pas", "source", "mesure")
 COL_CONTROLES = ("controle", "commande")
@@ -320,32 +325,100 @@ def a_un_cycle(deps):
     return False
 
 
+def verdict_de_la_preuve(chemin):
+    """① RÔLE — Lire le verdict qu'une preuve porte sur sa PREMIÈRE ligne non vide (« VERDICT : LIVRÉ » ou
+      « VERDICT : NON LIVRÉ »), pour qu'un fichier présent ne vaille plus « fait » par sa seule présence.
+    ② CONTEXTE D'APPEL — `adaptateur_integre`, pour chaque preuve présente (préfixes « fichier: » et « verdict: ») ;
+      programmes/EXECUTER_UN_PLANNING.py l'importe pour relire les preuves qu'il écrit (R-708 : un seul lecteur).
+    ③ ENTRÉE — `chemin` : chemin d'un fichier qui existe.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : le mot rendu, parmi « LIVRÉ » · « NON LIVRÉ » · « SANS VERDICT » (aucune ligne
+      VERDICT en tête) · « ILLISIBLE » (fichier non UTF-8 ou illisible) · « AUTRE » (une ligne VERDICT dont la valeur
+      n'est ni LIVRÉ ni NON LIVRÉ) ; et le texte brut de la valeur lue (vide si aucune).
+      [rend: 2]
+    ⑥ TRAITEMENT — lire au plus les 4 096 premiers octets ; retirer l'indicateur d'ordre des octets ; première ligne
+      non vide ; motif MOTIF_LIGNE_DE_VERDICT (dièses, astérisques et espaces de tête tolérés, « VERDICT », deux-points,
+      valeur sans astérisques ni espaces de début et de fin — « # VERDICT : **LIVRÉ** » rend LIVRÉ, V3 du
+      02-12-2026) ; valeur comparée EXACTEMENT à VERDICT_FAIT et VERDICT_RATE après mise en
+      majuscules (« LIVRE » sans accent est AUTRE : la règle la plus stricte prime).
+    ⑦ UNITÉ — octets (la borne de lecture).
+    ⑧ POURQUOI — Le 27-11-2026 à 21h21, le pilote a compté FAIT un lot dont le fichier de preuve disait « NON LIVRÉ »
+      dans son titre : il ne regardait que la présence du fichier (A-1110, lot OUT1 du plan R505).
+    ⑨ CE QUI CLOCHE — un verdict placé ailleurs qu'en première ligne non vide n'est pas vu (voulu : un seul endroit,
+      sinon une citation d'un ancien verdict serait prise pour le verdict) ; une première ligne de plus de 4 096
+      octets est coupée et rend AUTRE ou SANS VERDICT, jamais LIVRÉ à tort. Un caractère coupé par la borne est
+      ignoré (décodage incrémental), il ne rend plus ILLISIBLE (02-12-2026).
+    ⑩ EFFET — lit un fichier.
+    ⑪ TERMINAISON — revient toujours.
+      [sort: non]
+    """
+    try:
+        with open(chemin, "rb") as f:
+            brut = f.read(4096)
+        # final=False : une séquence UTF-8 COUPÉE par la borne de 4 096 octets est mise de côté, pas refusée ; un
+        # octet invalide ailleurs lève toujours (mesure du 02-12-2026 : L4_LIVRE.md, V1_RELU.md et I1FIX_LIVRE.md,
+        # UTF-8 valides, étaient rendus ILLISIBLE, un « É » coupé à l'octet 4 095).
+        texte = codecs.getincrementaldecoder("utf-8")().decode(brut, final=False)
+    except (OSError, UnicodeDecodeError):
+        return "ILLISIBLE", ""
+    lignes = [x for x in texte.lstrip("\ufeff").splitlines() if x.strip()]
+    if not lignes:
+        return "SANS VERDICT", ""
+    m = MOTIF_LIGNE_DE_VERDICT.match(lignes[0])
+    if not m:
+        return "SANS VERDICT", ""
+    valeur = m.group(1).strip()
+    mot = valeur.upper()
+    if mot == VERDICT_FAIT:
+        return VERDICT_FAIT, valeur
+    if mot == VERDICT_RATE:
+        return VERDICT_RATE, valeur
+    return "AUTRE", valeur
+
+
 def adaptateur_integre(planning, racine):
-    """① RÔLE — L'adaptateur par défaut, « fichiers » : une étape est FAITE quand sa preuve existe et n'est pas vide,
-      EN COURS quand une marque « <preuve>.en_cours » existe.
-    ② CONTEXTE D'APPEL — `observer`, toujours, pour les étapes dont la preuve commence par « fichier: ».
+    """① RÔLE — L'adaptateur par défaut, « fichiers ». Deux préfixes de preuve :
+      « verdict: <chemin> » — FAITE seulement quand la preuve existe ET que sa première ligne non vide dit
+      « VERDICT : LIVRÉ » ; présente avec « VERDICT : NON LIVRÉ », sans verdict, avec un autre verdict ou illisible →
+      À VÉRIFIER (état observé « a_verifier ») ;
+      « fichier: <chemin> » — l'ANCIEN préfixe, gardé pour les plannings déjà écrits : FAITE quand la preuve existe et
+      n'est pas vide, SAUF si sa première ligne non vide porte une ligne VERDICT qui n'est pas « LIVRÉ » (alors À
+      VÉRIFIER). Pour les deux : EN COURS quand une marque « <preuve>.en_cours » existe et que la preuve est absente.
+    ② CONTEXTE D'APPEL — `observer`, toujours, pour les étapes dont la preuve commence par l'un des deux préfixes.
     ③ ENTRÉE — `planning` (valeur de `lire_planning`) ; `racine` : dossier de base des chemins relatifs.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : {id: {etat, detail}} pour les étapes à preuve « fichier: » · {} (aucune ressource
-      mesurée).
+    ⑤ SORTIE — DEUX valeurs : {id: {etat, detail}} pour les étapes à preuve « fichier: » ou « verdict: » · {} (aucune
+      ressource mesurée).
       [rend: 2]
-    ⑥ TRAITEMENT — pour chaque étape dont la preuve commence par « fichier: ».
+    ⑥ TRAITEMENT — pour chaque étape à l'un des deux préfixes : chemin rendu absolu ; présent et non vide → lire son
+      verdict par `verdict_de_la_preuve` et trancher comme au ① ; sinon marque .en_cours → en_cours ; sinon a_faire.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Luigi (une tâche est faite quand sa cible existe) : l'état se tire d'une preuve, jamais d'une
-      déclaration (conception de l'ordonnanceur, 20-11-2026, § 1.2).
-    ⑨ CE QUI CLOCHE — un octet suffit : il voit qu'un fichier EXISTE, jamais qu'il est BON.
-    ⑩ EFFET — lit l'existence de fichiers.
+      déclaration (conception de l'ordonnanceur, 20-11-2026, § 1.2). Le préfixe « verdict: » ajoute que la cible doit
+      DIRE qu'elle est bonne : le 27-11-2026 à 21h21, un lot dont la preuve disait « NON LIVRÉ » a été compté fait
+      (A-1110, lot OUT1). « fichier: » n'est pas rendu strict d'office : les preuves déjà écrites des plannings en
+      cours n'ont pas de ligne VERDICT, et les passer toutes À VÉRIFIER est une décision du propriétaire du planning.
+    ⑨ CE QUI CLOCHE — Avec « fichier: », un fichier sans ligne VERDICT reste FAIT par sa seule présence : le défaut du
+      27-11-2026 reste ouvert pour ce préfixe tant que le planning n'est pas passé à « verdict: ». Un verdict « LIVRÉ »
+      écrit par un auteur qui se trompe reste cru : le programme lit une déclaration, il ne la juge pas.
+    ⑩ EFFET — lit l'existence et la tête de fichiers.
     ⑪ TERMINAISON — revient toujours.
       [sort: non]
     """
     obs = {}
     for e, l in planning["etapes"].items():
-        if not l["preuve"].startswith("fichier:"):
+        prefixe = next((p for p in PREUVES_INTEGREES if l["preuve"].startswith(p)), None)
+        if prefixe is None:
             continue
-        c = l["preuve"][len("fichier:"):].strip()
+        c = l["preuve"][len(prefixe):].strip()
         c = c if os.path.isabs(c) else os.path.join(racine, c)
         if os.path.isfile(c) and os.path.getsize(c) > 0:
-            obs[e] = {"etat": "fait", "detail": f"preuve présente : {c}"}
+            mot, valeur = verdict_de_la_preuve(c)
+            if mot == VERDICT_FAIT or (prefixe == "fichier:" and mot == "SANS VERDICT"):
+                obs[e] = {"etat": "fait", "detail": f"preuve présente : {c}"}
+            else:
+                lu = f"« VERDICT : {valeur} »" if valeur else mot.lower()
+                obs[e] = {"etat": "a_verifier", "detail": f"preuve présente mais {lu} : {c}"}
         elif os.path.exists(c + ".en_cours"):
             obs[e] = {"etat": "en_cours", "detail": f"marque {c}.en_cours"}
         else:
@@ -389,7 +462,7 @@ def observer(planning, dossier):
     """① RÔLE — Obtenir l'état réel des étapes et la mesure des ressources.
     ② CONTEXTE D'APPEL — `passage`, une fois.
     ③ ENTRÉE — `planning` ; `dossier` du planning.
-    ④ CONDITIONS D'ENTRÉE — l'adaptateur, s'il est nommé, rend DEUX valeurs : {id: {etat (a_faire|en_cours|fait),
+    ④ CONDITIONS D'ENTRÉE — l'adaptateur, s'il est nommé, rend DEUX valeurs : {id: {etat (a_faire|en_cours|fait|a_verifier),
       action?, ressource?, detail?}} et {ressource: {occupees: int ou None (None = mesure impossible), capacite?:
       int, refus?: liste d'heures ISO des refus observés ou None (None = mesure impossible), detail?: str}} ; il
       peut remplir, pendant `observer`, une liste de module CONTROLES_DU_PASSAGE de (nom, liste d'arguments) ou
@@ -454,7 +527,8 @@ def etats_finals(planning, obs):
     ④ CONDITIONS D'ENTRÉE — chaque étape a une observation (garanti par `observer`).
     ⑤ SORTIE — UNE valeur : {id: {etat, motif, ressource, action, detail, executant, contradiction}}.
       [rend: 1]
-    ⑥ TRAITEMENT — observé en_cours ou fait → c'est l'état retenu, TOUJOURS ; si le déclaré dit autre chose
+    ⑥ TRAITEMENT — observé en_cours, fait ou a_verifier (preuve présente sans verdict LIVRÉ, son détail devient le
+      motif) → c'est l'état retenu, TOUJOURS ; si le déclaré dit autre chose
       (pause, attend, bloque), la contradiction est écrite. Observé a_faire → l'état déclaré (a_faire, pause,
       attend, bloque), qui sert alors à EMPÊCHER le lancement.
     ⑦ UNITÉ — —
@@ -471,8 +545,8 @@ def etats_finals(planning, obs):
         o = obs[e]
         decl = l["etat"]
         contradiction = ""
-        if o["etat"] in ("en_cours", "fait"):
-            brut = o["etat"]
+        if o["etat"] in ("en_cours", "fait", "a_verifier"):
+            brut = o["etat"] + (":" + o.get("detail", "") if o["etat"] == "a_verifier" else "")
             if decl != "a_faire":
                 contradiction = f"déclaré « {decl} », observé « {o['etat']} » : l'observé l'emporte"
         else:
@@ -1167,7 +1241,7 @@ def verdict_sans_les_a_verifier(etats, lancer, en_file, bloquees, en_attente):
     if vivantes:
         return "RESTER ÉVEILLÉ", f"{len(vivantes)} étape(s) prêtes en file d'une ressource : {', '.join(vivantes)}"
     restes = [f"{e} ({v['etat']}{' : ' + v['motif'] if v['motif'] else ''})" for e, v in etats.items()
-              if v["etat"] in ("attend", "bloque", "pause")]
+              if v["etat"] in ("a_verifier", "attend", "bloque", "pause")]
     restes += [f"{e} ({en_file[e]})" for e in bloquees]
     return "PEUT S'ARRÊTER", "plus rien ne peut avancer sans quelqu'un : " + ("; ".join(restes) or "étapes en attente de dépendances")
 
@@ -1480,6 +1554,8 @@ def rediger(planning, dossier, maintenant, etats, reste, ress, lancer, en_file, 
             L.append(f"ATTEND {e} — {v['motif']}")
         elif v["etat"] == "bloque":
             L.append(f"BLOQUÉE {e} — {v['motif']}")
+        elif v["etat"] == "a_verifier":
+            L.append(f"PREUVE À VÉRIFIER {e} — {v['motif']} — l'étape n'est pas faite ; rien n'est relancé")
         elif v["etat"] == "pause":
             L.append(f"EN PAUSE {e}{' — ' + v['motif'] if v['motif'] else ''}")
     for r, v in ress.items():
