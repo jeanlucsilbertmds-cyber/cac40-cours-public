@@ -61,7 +61,9 @@ def choisi(nom):
 PROGRAMMES = ("LIVRER.py", "INSTALLER.py", "QUI_FAIT_QUOI.py", "REPUBLIER.py", "CONTRATS_DES_FICHIERS.py",
               # 21-11-2026 (N-7, N-11) : le fabricant et le module qu'il charge à côté de lui, pour que R5 et R8 lisent
               # la copie, sabotable, et non le dépôt
-              "FABRIQUER_LE_CIRCUIT_PUBLIC.py", "FORME_D_UN_JETON.py")
+              "FABRIQUER_LE_CIRCUIT_PUBLIC.py", "FORME_D_UN_JETON.py",
+              # 02-12-2026 (lot INSTFIX) : INSTALLER importe le seul juge du verdict, posé à côté de lui (R-708)
+              "ETAT_DES_TRAVAUX.py")
 
 FAUX_GH = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys, tempfile
@@ -563,14 +565,15 @@ def preuve(m, code, pointe, sortie=0, passage=9500):
     m.git(w, "push", "-q", m.prive, f"HEAD:refs/heads/epreuves-longues/{passage}/{code}")
 
 
-def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, avant_relu=None, ranger=None):
+def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, avant_relu=None, ranger=None, tete=""):
     """Pousse un RELU sur travail-x, comme Cowork (ou un autre), et au besoin un changement avant ou après lui.
 
     ① RÔLE — Préparer une installation. ② CONTEXTE D'APPEL — Les cas I.
     ③ ENTRÉE — `m` : le monde · `verdict` · `auteur` · `pointe` : la pointe relue écrite (défaut : la pointe au
       moment du RELU) · `apres` : un chemin modifié après le RELU, ou None · `avant_relu` : un chemin modifié et
       commité avant le RELU (comme la note réécrite par LIVRER), ou None · `ranger` : un programme rangé en archives/
-      APRÈS le RELU (« git mv », relecture de Cowork D-2), ou None.
+      APRÈS le RELU (« git mv », relecture de Cowork D-2), ou None · `tete` : des lignes écrites entre l'en-tête et le
+      titre du verdict (lot INSTFIX : une « QUESTION POUR JEAN-LUC » en tête du RELU), ou "".
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la pointe relue écrite.
       [rend: 1]
@@ -585,10 +588,11 @@ def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, ava
         with open(os.path.join(w, avant_relu), "a") as f:
             f.write("ajout de LIVRER\n")
         subprocess.run(["git", "commit", "-q", "-am", "note de LIVRER"], cwd=w, env=m.env)
+    entete = tete
     tete = m.git(w, "rev-parse", "HEAD").strip()
     with open(os.path.join(w, "echanges", "RELU.md"), "w") as f:
         f.write(f"DÉCIDÉ · Rôle : porter la relecture du travail soumis.\n\nRELU PAR : Cowork · branche travail-x · "
-                f"pointe relue {pointe or tete}\n\n## VERDICT : {verdict}\n")
+                f"pointe relue {pointe or tete}\n{entete}\n## VERDICT : {verdict}\n")
     env = dict(m.env, GIT_AUTHOR_NAME=auteur, GIT_COMMITTER_NAME=auteur)
     subprocess.run(["git", "add", "-A"], cwd=w, env=env)
     subprocess.run(["git", "commit", "-q", "-m", "RELU"], cwd=w, env=env)
@@ -1036,6 +1040,21 @@ def cas_installer(progs, source):
         ("I31", 1, preuves, {"auteur": "pas-cowork"}),
         # N-35 (RELU de Cowork sur 35f8fde7a) : une règle plus large (ponctuation ignorée) est refusée par un CAS
         ("I32", 1, preuves, {"auteur": "co-work"}),
+        # Lot INSTFIX (02-12-2026, décision de Jean-Luc de 11h40 « Corriger INSTALLER », A-1057, A-1136) : les VRAIES
+        # lignes de verdict des RELU de Cowork (git show origin/<branche>:echanges/RELU.md), R-732.
+        ("I33", 0, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1, E8-2, E8-3, E8-4, E8-5)"}),
+        ("I34", 0, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — GRI-1, GRI-2, GRI-3, GRI-4, "
+                                        "GRI-5 ; L4-3 en cas 1 maintenu, déjà accepté)"}),
+        ("I35", 0, preuves, {"verdict": "DÉPLOYABLE\n(défauts acceptés : règle A-1057 — SK-2, SK-3, SK-4)"}),
+        ("I36", 1, preuves, {"verdict": "NON DÉPLOYABLE — OUT1-4 (un RELU positif sur une autre pointe ou sans pointe "
+                                        "relue rend LIVRÉ)"}),
+        ("I37", 1, preuves, {"verdict": "PAS DÉPLOYABLE — en attente de la réponse de Jean-Luc (L4-1, L4-2, L4-3)"}),
+        ("I38", 1, preuves, {"verdict": "DÉPLOYABLE ?"}),
+        ("I39", 1, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1) mais à revoir"}),
+        ("I40", 1, preuves, {"verdict": "DÉPLOYABLE — D-T1 fermée. Une réserve NON bloquante (D-T2)."}),
+        ("I41", 1, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1)",
+                             "tete": "QUESTION POUR JEAN-LUC : le lot allonge donnees/sources_indice/INDICE_CAC40.csv "
+                                     "sans inscrire sa nouvelle empreinte\n"}),
     )
     mondes = {"I14": {"liste": "- aucune"}, "I15": {"liste": "- aucune", "code_change": False},
               "I18": {"liste": "- aucune", "code_change": False},
@@ -1374,8 +1393,16 @@ SABOTAGES = (
      "        if time.monotonic() >= fin:\n            raise Arret(TOMBE, f\"plafond atteint : {len(occ)}",
      "        if False:\n            raise Arret(TOMBE, f\"plafond atteint : {len(occ)}"),
     ("S10 installation pendant un passage (A-818)", "INSTALLER.py", "            if occupes:\n", "            if False:\n"),
-    ("S12 verdict lu au début seulement", "INSTALLER.py", 'if valeur != "DÉPLOYABLE":',
-     'if not valeur.startswith("DÉPLOYABLE"):'),
+    # Lot INSTFIX (02-12-2026) : le juge est ETAT_DES_TRAVAUX.est_deployable, appelé par INSTALLER ; S12 garde son sens
+    ("S12 verdict lu au début seulement", "INSTALLER.py", "    if not E.est_deployable(valeur):",
+     '    if not valeur.startswith("DÉPLOYABLE"):'),
+    ("V1 (INSTFIX) l'ancien juge d'INSTALLER revient : « DÉPLOYABLE » seul", "INSTALLER.py",
+     "    if not E.est_deployable(valeur):", '    if valeur != "DÉPLOYABLE":'),
+    ("V2 (INSTFIX) la question à Jean-Luc ignorée", "INSTALLER.py", "    if question:", "    if False:"),
+    ("V3 (INSTFIX) la forme A-1057 refusée par le juge", "ETAT_DES_TRAVAUX.py",
+     '    return MOTIF_DEPLOYABLE.match(re.sub(r"[*`_]", "", verdict).strip()) is not None',
+     '    return re.sub(r"[*`_]", "", verdict).strip() == "DÉPLOYABLE"'),
+    ("V4 (INSTFIX) un reste admis après la parenthèse", "ETAT_DES_TRAVAUX.py", "[^()]*\\))?$", "[^()]*\\).*)?$"),
     # N-28 (RELU de Cowork sur 6f2775bf3) : depuis N-26, INSTALLER délègue la règle à LIVRER.est_cowork ; l'ancre suit
     ("S13 auteur du RELU non vérifié", "INSTALLER.py", "    if not L.est_cowork(auteur):", "    if False:"),
     ("D2 renommage suivi : programme rangé en archives/ accepté", "LIVRER.py",

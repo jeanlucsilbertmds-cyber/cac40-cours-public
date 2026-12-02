@@ -30,8 +30,9 @@ réduit aux branches : il ne lance rien et n'écrit rien au dépôt.
 ⑧ POURQUOI — Le 20-11-2026, trois faits : Cowork a rejoué des épreuves que GitHub jouait au même moment ; des étapes
   étaient « en cours » sans travail réel ; le Chat ne voit l'état qu'à ses réveils. Un état tiré des preuves, recalculé
   à chaque appel, ne dépend d'aucune mémoire.
-⑨ CE QUI CLOCHE — (a) Un verdict autre que « DÉPLOYABLE » tout court (par exemple « DÉPLOYABLE APRÈS CORRECTIONS »)
-  renvoie la branche en ÉCRITURE : règle la plus stricte, choisie ici, non décidée par Jean-Luc. (b) Une branche née de
+⑨ CE QUI CLOCHE — (a) Un verdict autre que « DÉPLOYABLE » tout court ou « DÉPLOYABLE (défauts acceptés : règle A-1057 —
+  <liste>) » (par exemple « DÉPLOYABLE APRÈS CORRECTIONS »), ou un RELU qui pose une QUESTION POUR JEAN-LUC, renvoie
+  la branche en ÉCRITURE : règle la plus stricte ; le juge est `est_deployable`, le même qu'INSTALLER (R-708). (b) Une branche née de
   main sans aucun commit, ou qui n'ajoute que la note, le RELU et archives/, est rangée INSTALLÉE. (c) Un passage vivant est rattaché à une
   branche par son nom (headBranch), pas par sa pointe. (d) Épreuves, relecture et installation valent tant que le
   CODE est le même (`meme_code` : la différence ne touche que echanges/ et archives/) ; la relecture est rattachée à
@@ -72,6 +73,11 @@ RENDU, IMPOSSIBLE, PLANTAGE = 0, 2, 5
 MOTIF_POINTE_DU_JOURNAL = re.compile(r"source de la publication : le commit ([0-9a-f]{7,40}) du dépôt privé")
 MOTIF_VERDICT = re.compile(r"^\s*(#{1,6}\s*)?(\d+\s*·\s*)?\**VERDICT( EN UNE LIGNE)?\**\s*(:|$)")
 MOTIF_POINTE_RELUE = re.compile(r"(?i)pointe relue\W{0,12}([0-9a-f]{7,40})")
+# La seule valeur de verdict qui s'installe, avec ou sans la liste des défauts acceptés d'office (A-1057) ; lue par
+# `est_deployable`, le seul juge (R-708).
+MOTIF_DEPLOYABLE = re.compile(r"^DÉPLOYABLE(\s*\(\s*(?i:défauts acceptés)\s*:\s*(?i:règle) A-1057\s*[—–-]\s*[^()\s][^()]*\))?$")
+# Une question laissée à Jean-Luc par le relecteur (A-1057 ①) ; lue par `question_pour_jean_luc`.
+MOTIF_QUESTION = re.compile(r"(?i)^[\s#*_-]*QUESTION POUR JEAN-LUC\b")
 # HORS DU CODE : ce que le relecteur et l'auteur écrivent sans changer le programme éprouvé (la note, le RELU, les
 # archives). Une différence limitée à ces dossiers ne rend caduques ni les épreuves, ni la relecture, ni l'installation.
 HORS_CODE = ("echanges/", "archives/")
@@ -312,6 +318,35 @@ def codes_a_jouer(note, connus):
     return codes, illisibles
 
 
+def lignes_hors_des_blocs(texte):
+    """Rend les lignes d'un texte qui sont hors des blocs de code, avec leur rang.
+
+    ① RÔLE — Écrire une seule fois le saut des blocs de code d'un RELU (R-708).
+    ② CONTEXTE D'APPEL — `verdict_du_relu`, `question_pour_jean_luc`.
+    ③ ENTRÉE — `texte` : le texte entier.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des (rang dans texte.splitlines(), ligne), dans l'ordre.
+      [rend: 1]
+    ⑥ TRAITEMENT — Une ligne qui commence (après ses blancs) par « ``` » ouvre ou ferme un bloc, et n'est pas
+      rendue ; les lignes d'un bloc ne sont pas rendues.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — RELU Cowork L4, 21-11-2026, 02h15 : un RELU qui CITE « VERDICT : DÉPLOYABLE » d'un ancien RELU dans
+      un bloc de code était rangé à installer ; la question à Jean-Luc citée dans un bloc ne doit pas non plus compter.
+    ⑨ CE QUI CLOCHE — Un bloc ouvert et jamais fermé avale la fin du texte.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    rendu, dans_un_bloc = [], False
+    for i, ligne in enumerate(texte.splitlines()):
+        if ligne.lstrip().startswith("```"):
+            dans_un_bloc = not dans_un_bloc
+            continue
+        if not dans_un_bloc:
+            rendu.append((i, ligne))
+    return rendu
+
+
 def verdict_du_relu(relu):
     """Relève le verdict d'un RELU.
 
@@ -321,7 +356,7 @@ def verdict_du_relu(relu):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le texte du verdict, ou "" s'il n'y en a pas.
       [rend: 1]
-    ⑥ TRAITEMENT — Hors des blocs de code (entre deux lignes « ``` »), première ligne qui OUVRE par « VERDICT »
+    ⑥ TRAITEMENT — Hors des blocs de code (`lignes_hors_des_blocs`), première ligne qui OUVRE par « VERDICT »
       (précédé ou non de « # », d'un numéro et de « ** ») suivi de « : » ou de la fin de ligne ; le texte après « : »,
       ou, s'il n'y en a pas, la première ligne non vide qui suit.
     ⑦ UNITÉ — —
@@ -335,12 +370,9 @@ def verdict_du_relu(relu):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    lignes, dans_un_bloc = relu.splitlines(), False
-    for i, ligne in enumerate(lignes):
-        if ligne.lstrip().startswith("```"):
-            dans_un_bloc = not dans_un_bloc
-            continue
-        if not dans_un_bloc and MOTIF_VERDICT.match(ligne):
+    lignes = relu.splitlines()
+    for i, ligne in lignes_hors_des_blocs(relu):
+        if MOTIF_VERDICT.match(ligne):
             reste = ligne.split(":", 1)[1].strip() if ":" in ligne else ""
             if reste:
                 return reste
@@ -350,32 +382,72 @@ def verdict_du_relu(relu):
 
 
 def est_deployable(verdict):
-    """Dit si un verdict autorise l'installation.
+    """Dit si une valeur de verdict autorise l'installation — LE SEUL JUGE de cette valeur (R-708).
 
-    ① RÔLE — Trancher DÉPLOYABLE contre tout le reste.
-    ② CONTEXTE D'APPEL — `ranger`.
-    ③ ENTRÉE — `verdict` : le texte rendu par `verdict_du_relu`.
-    ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : vrai si le verdict est « DÉPLOYABLE » seul, ou suivi seulement de « · CLORE … » ou
-      « — CLORE … », ou fermé par un point (« **DÉPLOYABLE.** Le jeu entier… », RELU de travail-a924-f1f3).
+    ① RÔLE — Trancher DÉPLOYABLE contre tout le reste, pour tous les programmes qui lisent un RELU de Cowork.
+    ② CONTEXTE D'APPEL — `ranger` (ici) ; programmes/INSTALLER.py (`juger_le_relu`, étape ①) ; le détecteur « relu »
+      de programmes/ADAPTATEUR_EXECUTION_CAC40.py (branche travail-r505-OUT1, pas encore sur main).
+    ③ ENTRÉE — `verdict` : la valeur de la ligne de verdict, telle que l'appelant l'a lue (`verdict_du_relu` ici, la
+      valeur du titre unique « ## VERDICT : » dans INSTALLER).
+    ④ CONDITIONS D'ENTRÉE — Une chaîne (vide permise : elle est refusée).
+    ⑤ SORTIE — UNE valeur : vrai si, une fois retirés les signes de mise en forme « * », « ` », « _ » et les blancs
+      des deux bouts, la valeur est exactement « DÉPLOYABLE », ou exactement « DÉPLOYABLE (défauts acceptés : règle
+      A-1057 — <liste non vide>) » ; faux pour tout le reste.
       [rend: 1]
-    ⑥ TRAITEMENT — Retirer les « * » de tête ; exiger le mot DÉPLOYABLE ; le reste, privé des « * », doit être
-      vide, commencer par un point, ou être « · CLORE » / « — CLORE ».
+    ⑥ TRAITEMENT — Retirer la mise en forme ; comparer à MOTIF_DEPLOYABLE, ancré au début et à la fin : après le mot
+      DÉPLOYABLE, seule la parenthèse A-1057 peut suivre, fermée en fin de valeur, sans autre parenthèse dedans.
+      Refusés, entre autres : « DÉPLOYABLE APRÈS CORRECTIONS », « NON DÉPLOYABLE… », « PAS DÉPLOYABLE… »,
+      « DÉPLOYABLE ? », « DÉPLOYABLE. <réserve> », « DÉPLOYABLE · CLORE … », une parenthèse sans « règle A-1057 »
+      ou sans liste.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — « DÉPLOYABLE APRÈS CORRECTIONS » demande des corrections : la règle la plus stricte prime.
-    ⑨ CE QUI CLOCHE — « CONFORME — RIEN DE NEUF QUI BLOQUE » n'est pas reconnu déployable.
+    ⑧ POURQUOI — A-1057 (décision de Jean-Luc du 26-11-2026 à 16h09, « 1 ») : un défaut non bloquant qui ne fausse
+      le verdict d'aucune stratégie est accepté d'office, et le relecteur écrit alors « DÉPLOYABLE (défauts acceptés :
+      règle A-1057 — <liste>) ». INSTALLER n'acceptait que « DÉPLOYABLE » seul et a refusé cette forme le 29-11-2026
+      à 03h48 (A-1136) puis le 02-12-2026 (« verdict « DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1, E8-2,
+      E8-3, E8-4, E8-5) » : seul « DÉPLOYABLE » s'installe ») ; décision de Jean-Luc du 02-12-2026 à 11h40 :
+      « Corriger INSTALLER ». Deux juges existaient (celui-ci, qui acceptait en plus « DÉPLOYABLE. … » et
+      « · CLORE … », et la comparaison exacte d'INSTALLER) : deux écritures d'une même règle divergent toujours
+      (R-708) ; il n'en reste qu'une, ici. « DÉPLOYABLE. <réserve> » accepté était le défaut OUT1-6 du RELU de Cowork
+      du 02-12-2026 ; la règle la plus stricte prime.
+    ⑨ CE QUI CLOCHE — (a) Une liste de défauts qui contient elle-même une parenthèse (« N-99 (important) ») est
+      refusée : refus du bon côté, le relecteur réécrit sans parenthèse. (b) « défauts acceptés » et « règle » sont
+      comparés sans tenir compte de la casse ; le mot DÉPLOYABLE, lui, exactement. (c) La présence d'une question à
+      Jean-Luc dans le RELU n'est PAS jugée ici (la valeur seule) : c'est `question_pour_jean_luc`, que chaque
+      appelant doit appeler aussi.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    v = verdict.lstrip("*").strip()
-    if not v.startswith("DÉPLOYABLE"):
-        return False
-    reste = v[len("DÉPLOYABLE"):]
-    if reste.startswith("."):
-        return True
-    reste = reste.strip("* ")
-    return reste == "" or re.match(r"^[·—-]\s*CLORE", reste) is not None
+    return MOTIF_DEPLOYABLE.match(re.sub(r"[*`_]", "", verdict).strip()) is not None
+
+
+def question_pour_jean_luc(relu):
+    """Rend la première ligne du RELU qui pose une QUESTION POUR JEAN-LUC, ou "".
+
+    ① RÔLE — Dire qu'un RELU attend une décision de Jean-Luc : il ne s'installe pas, quel que soit son verdict.
+    ② CONTEXTE D'APPEL — `faits_d_une_branche` (ici) ; programmes/INSTALLER.py (`juger_le_relu`).
+    ③ ENTRÉE — `relu` : le texte entier de echanges/RELU.md.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la ligne trouvée, sans ses blancs de bout, ou "" s'il n'y en a pas.
+      [rend: 1]
+    ⑥ TRAITEMENT — Hors des blocs de code (`lignes_hors_des_blocs`), première ligne qui OUVRE, après d'éventuels
+      « # », « - », « * », « _ » et blancs, par « QUESTION POUR JEAN-LUC » (casse ignorée).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1057, geste ① : si un défaut est bloquant ou peut fausser le verdict d'une stratégie, « pas de
+      DÉPLOYABLE et la question va à Jean-Luc ». Les RELU de Cowork l'écrivent en tête, sous la forme « QUESTION POUR
+      JEAN-LUC (R5-39, …) : … » (echanges/RELU_PRECEDENT_travail-r505-INDICE_second_RELU_Cowork_29-11-2026_17h02.md,
+      ligne 5). Consigne du Chat du 02-12-2026 (lot INSTFIX) : une ligne « QUESTION POUR JEAN-LUC » en tête du RELU
+      est refusée. La ligne est cherchée dans TOUT le RELU, pas seulement en tête : la règle la plus stricte prime.
+    ⑨ CE QUI CLOCHE — Une ligne « ## QUESTION POUR JEAN-LUC : aucune » est comptée comme une question (refus du bon
+      côté). Une question écrite autrement (« Décision pour Jean-Luc », « à trancher par Jean-Luc ») n'est pas vue.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    for _, ligne in lignes_hors_des_blocs(relu):
+        if MOTIF_QUESTION.match(ligne):
+            return ligne.strip()
+    return ""
 
 
 def resultats_github(depot):
@@ -581,7 +653,7 @@ def ranger(faits):
     ① RÔLE — Le cœur du programme : des faits à l'état, sans rien lire.
     ② CONTEXTE D'APPEL — `etat_des_travaux`, une fois par branche ; les épreuves l'appellent directement.
     ③ ENTRÉE — `faits` : un dict {installee, note_heure, codes, illisibles, passages_vivants, resultats, relu_heure,
-      relu_pointe, relu_meme_code, verdict, pointe}.
+      relu_pointe, relu_meme_code, verdict, pointe} ; facultatif : question (absente = aucune).
     ④ CONDITIONS D'ENTRÉE — `resultats` ne porte que les résultats joués sur un commit de MÊME CODE que la pointe.
     ⑤ SORTIE — DEUX valeurs : l'état (un des ETATS) · la prochaine action, en français.
       [rend: 2]
@@ -589,7 +661,8 @@ def ranger(faits):
       sur la branche → ÉCRITURE · section « À JOUER » illisible → ÉCRITURE (réécrire la section) · un passage GitHub
       vivant sur la branche → EN ÉPREUVE · un code demandé rendu non nul → ÉPREUVE ROUGE · un code demandé sans
       résultat → À ÉPROUVER · pas de RELU, RELU sans pointe relue, code changé depuis la pointe relue, ou note plus
-      récente que le RELU → À RELIRE · verdict DÉPLOYABLE → DÉPLOYABLE · sinon ÉCRITURE (reprendre selon le RELU).
+      récente que le RELU → À RELIRE · question pour Jean-Luc dans le RELU → ÉCRITURE (attendre sa réponse, lot
+      INSTFIX du 02-12-2026) · verdict DÉPLOYABLE au sens d'`est_deployable` → DÉPLOYABLE · sinon ÉCRITURE.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Cet ordre suit la conception (§ 2.4 ②) : la relecture Cowork ne devient prête qu'une fois
       l'épreuve longue du MÊME code verte ; c'est ce qui supprime le doublon du 20-11-2026.
@@ -625,6 +698,8 @@ def ranger(faits):
         return "À RELIRE", relire + f" — le code a changé depuis la pointe relue {faits['relu_pointe'][:9]}"
     if faits["relu_heure"] < faits["note_heure"]:
         return "À RELIRE", relire + " — la note est plus récente que le RELU"
+    if faits.get("question"):
+        return "ÉCRITURE", f"question du RELU à Jean-Luc, rien ne s'installe avant sa réponse : « {faits['question'][:70]} »"
     if est_deployable(faits["verdict"]):
         return "DÉPLOYABLE", "installer sur main, quand rien ne tourne sur GitHub (A-818), puis republier"
     return "ÉCRITURE", f"reprendre selon le RELU (verdict : « {faits['verdict'][:70]} »)"
@@ -655,7 +730,7 @@ def faits_d_une_branche(depot, branche, resultats, vivants):
     pointe = git(depot, "rev-parse", ref).strip()
     faits = {"branche": branche, "pointe": pointe, "pointe_heure": int(git(depot, "log", "-1", "--format=%ct", ref)),
              "installee": False, "note_heure": None, "codes": [], "illisibles": [], "passages_vivants": [],
-             "resultats": {}, "relu_heure": None, "relu_pointe": "", "relu_meme_code": False, "verdict": ""}
+             "resultats": {}, "relu_heure": None, "relu_pointe": "", "relu_meme_code": False, "verdict": "", "question": ""}
     base = git(depot, "merge-base", pointe, "origin/main").strip()
     faits["installee"] = meme_code(depot, base, pointe)
     if faits["installee"]:
@@ -668,6 +743,7 @@ def faits_d_une_branche(depot, branche, resultats, vivants):
     if faits["relu_heure"] is not None:
         relu = git(depot, "show", f"{ref}:{RELU}")
         faits["verdict"] = verdict_du_relu(relu)
+        faits["question"] = question_pour_jean_luc(relu)
         faits["relu_pointe"] = pointe_relue(depot, relu)
         if faits["relu_pointe"]:
             faits["relu_meme_code"] = meme_code(depot, faits["relu_pointe"], pointe)

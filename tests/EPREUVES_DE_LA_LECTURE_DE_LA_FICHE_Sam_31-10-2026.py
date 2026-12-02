@@ -33,7 +33,12 @@ Quand l'appeler : avant toute livraison qui touche `pourcent`, `seuil_de_la_fich
      et (relecteur de la version B, D8) le même signal C5 rendu en rangs numpy (`np.int64`) passe, rendu en
      flottants (« 3.0 ») est refusé ;
   E8 (point 8, refus au jeu) dans le programme principal du juge, une fiche dont le module rend un rang négatif est
-     « REFUSÉE AU JEU » (pas « EN ÉCHEC »), C5E10-QA-V1 est jugée ensuite, le code reste 0 ;
+     « REFUSÉE AU JEU » (pas « EN ÉCHEC »), C5E10-QA-V1 est jugée ensuite, le code reste 0 — sur un REGISTRE RÉDUIT
+     à la fiche mal formée et aux lignes réelles de C5E10-QA-V1, dans la copie. (Jusqu'au 02-12-2026, E8 lisait le
+     lancement du juge sur le registre ENTIER : depuis la garde du regard unique installée le 13-11-2026 (R-505 ③,
+     commit 18ecc2872), `main` du juge, qui ne passe aucun reçu, met « EN ÉCHEC » toute fiche du registre réel jouée
+     dans la fenêtre du regard — IND-001-RETEST le 02-12-2026, code 1 — et E8 rougissait pour une fiche qui n'est
+     pas la sienne. L'attente est inchangée ; seul le registre jugé ne dépend plus des autres fiches.) ;
   E9 le calibrage du juge reste vert (100 opérations, 100/100 sorties identiques) et C5E10-QA-V1, C5E10-OBS-V1 et
      C5-EI-PARAMS rendent les opérations mesurées avant la version B. Pour C5-EI-PARAMS, c'est sa DERNIÈRE ligne,
      telle qu'elle est au registre : la ligne AJOUTÉE avec « DÉFAUT » dans sa case entree (décision de Jean-Luc du
@@ -76,6 +81,7 @@ import ast
 import csv
 import glob
 import hashlib
+import io
 import importlib.util
 import json
 import os
@@ -158,6 +164,14 @@ SABOTAGES = {
     "P17_premiere_ligne_fait_foi": [(CON, "        fiches.pop(cle, None)        # la place de la fiche est celle de sa "
                                           "DERNIÈRE ligne (⑧)\n        fiches[cle] = ligne\n",
                                      "        fiches.setdefault(cle, ligne)\n")],
+    # E8 (02-12-2026) : le refus au jeu ne s'inscrit pas dans « FICHES EN ÉCHEC » mais rend quand même le code 1 —
+    # E8 doit rougir par « code 0 » sur le registre réduit (sur le registre entier, le code est déjà 1 : rien ne le
+    # verrait)
+    "P18_refus_au_jeu_rend_code_1": [
+        (JUGE, "            print(\"    REFUSÉE AU JEU (ce n'est pas une panne) : %s\\n\" % _refus_au_jeu)\n",
+               "            print(\"    REFUSÉE AU JEU (ce n'est pas une panne) : %s\\n\" % _refus_au_jeu)\n"
+               "            main._refus_vu = True\n"),
+        (JUGE, "    return 0\n\n\nif __name__", "    return 1 if getattr(main, '_refus_vu', False) else 0\n\n\nif __name__")],
 }
 
 
@@ -261,8 +275,10 @@ def cas(copie):
     ③ ENTRÉE — `copie` : la racine d'une copie du dépôt, éventuellement sabotée.
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête, ④.
     ⑤ SORTIE — UNE valeur : la liste des (nom, réussi, détail). [rend: 1]
-    ⑥ TRAITEMENT — ① lire le registre réel de la copie · ② E1 à E9 (E6 et E8 partagent un lancement du juge, fait
-      après avoir posé en tête du registre une fiche au module « mal formé ») ; un cas qui lève compte comme échoué.
+    ⑥ TRAITEMENT — ① lire le registre réel de la copie · ② E1 à E9 (E6 et E9 lisent un lancement du juge sur le
+      registre entier, fait après avoir posé en tête une fiche au module « mal formé » ; E8 lit un second lancement
+      sur le registre réduit à cette fiche et à C5E10-QA-V1, depuis le 02-12-2026) ; un cas qui lève compte comme
+      échoué.
     ⑦ UNITÉ — Voir l'en-tête, ⑦.
     ⑧ POURQUOI — Voir l'en-tête, ⑧.
     ⑨ CE QUI CLOCHE — Voir l'en-tête, ⑨.
@@ -400,7 +416,7 @@ def cas(copie):
         return all(vu.values()), " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items())
     un("E5 point 9 : la case donnees_demandees est lue, refus nommé", e5)
 
-    # ── le lancement du juge partagé par E6, E8 et E9 : une fiche « mal formée » en tête du registre ──────────────
+    # ── les lancements du juge : registre entier (E6, E9) puis réduit (E8), une fiche « mal formée » en tête ─────
     module_mal_forme = "programmes/EPREUVE_SIGNAL_MAL_FORME.py"
     open(module_mal_forme, "w", encoding="utf-8").write(
         '"""EN ESSAI · module de signal · Rôle : module d\'épreuve qui rend un rang NÉGATIF (sortie mal formée).\n"""\n'
@@ -410,6 +426,20 @@ def cas(copie):
                                             etat_vie="LABO", module_signal=module_mal_forme, fonction_signal="signaux",
                                             reglages_signal="")])
     code_j, sortie_j = lancer(copie, JUGE, ".")
+    # E8 SUR UN REGISTRE RÉDUIT (02-12-2026) : la fiche mal formée et les lignes RÉELLES de C5E10-QA-V1, rien d'autre,
+    # pour que le code et les « EN ÉCHEC » ne dépendent que d'elles — sur le registre entier, la garde du regard unique
+    # (R-505 ③) met en échec les fiches jouées dans la fenêtre du regard (IND-001-RETEST, code 1). Le registre entier
+    # est remis octet pour octet ensuite.
+    _p_reg = os.path.join(copie, REGISTRE_DES_STRATEGIES)
+    _registre_entier = open(_p_reg, "rb").read()
+    _lignes_reg = list(csv.reader(io.StringIO(_registre_entier.decode("utf-8-sig"))))
+    _col_id = _lignes_reg[0].index("id")
+    _tampon_reduit = io.StringIO()
+    csv.writer(_tampon_reduit, lineterminator="\r\n").writerows(
+        [_lignes_reg[0]] + [x for x in _lignes_reg[1:] if x and x[_col_id] in ("AAA-EPREUVE-MAL-FORME", "C5E10-QA-V1")])
+    open(_p_reg, "w", encoding="utf-8", newline="").write(_tampon_reduit.getvalue())
+    code_r, sortie_r = lancer(copie, JUGE, ".")
+    open(_p_reg, "wb").write(_registre_entier)
     os.remove(module_mal_forme)
 
     # ── E6 QJ-17 : les filtres affichés, jamais joués ──────────────────────────────────────────────────────────────
@@ -480,12 +510,14 @@ def cas(copie):
     # ── E8 point 8 : le refus au jeu ───────────────────────────────────────────────────────────────────────────────
     def e8():
         vu = {}
-        bloc = sortie_j.split("=== AAA-EPREUVE-MAL-FORME", 1)[1].split("===", 1)[0] if "=== AAA-EPREUVE-MAL-FORME" in sortie_j else ""
+        # le registre RÉDUIT (02-12-2026) : la fiche mal formée et C5E10-QA-V1 seules, voir le lancement plus haut
+        bloc = sortie_r.split("=== AAA-EPREUVE-MAL-FORME", 1)[1].split("===", 1)[0] if "=== AAA-EPREUVE-MAL-FORME" in sortie_r else ""
         vu["juge : la fiche mal formée REFUSÉE AU JEU"] = "REFUSÉE AU JEU" in bloc and "mal formée" in bloc
-        vu["juge : pas EN ÉCHEC"] = "EN ÉCHEC" not in sortie_j
-        vu["juge : C5E10-QA-V1 jugée ensuite"] = re.search(r"=== C5E10-QA-V1 .*\n(?:.*\n){0,3}?\s+51 operations", sortie_j) is not None
-        vu["juge : code 0"] = code_j == 0
-        return all(vu.values()), " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items()) + " · code %d" % code_j
+        vu["juge : pas EN ÉCHEC"] = "EN ÉCHEC" not in sortie_r
+        vu["juge : C5E10-QA-V1 jugée ensuite"] = re.search(r"=== C5E10-QA-V1 .*\n(?:.*\n){0,3}?\s+51 operations", sortie_r) is not None
+        vu["juge : registre réduit à 2 fiches"] = sortie_r.count("\n=== ") + sortie_r.startswith("=== ") == 2
+        vu["juge : code 0"] = code_r == 0
+        return all(vu.values()), " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items()) + " · code %d" % code_r
     un("E8 point 8 : un signal mal formé est REFUSÉ AU JEU, pas EN ÉCHEC", e8)
 
     # ── E9 le calibrage et les opérations de C5 ────────────────────────────────────────────────────────────────────
