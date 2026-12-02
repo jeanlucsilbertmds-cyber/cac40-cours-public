@@ -347,11 +347,54 @@ ACTEURS_FICTIFS = {
                           "ok = os.path.exists(os.path.join(d, 'p', 'P1.md')) and not os.path.exists(os.path.join(d, 'SABOTAGE_rouge'))\n"
                           "print('épreuve fictive :', 'verte' if ok else 'ROUGE')\nif not ok:\n    sys.exit(1)\n"
                           "open(os.path.join(d, 'p', 'E.md'), 'w', encoding='utf-8').write('VERDICT : LIVRÉ\\n')\n",
-    # Le relecteur fictif de R : écrit « servi » dans relu, sauf sabotage « muet ».
-    "relecteur_fictif.py": "import os, time\nd = os.path.dirname(os.path.abspath(__file__))\ntime.sleep(0.05)\n"
-                           "if not os.path.exists(os.path.join(d, 'SABOTAGE_muet')):\n"
-                           "    open(os.path.join(d, 'relu'), 'w', encoding='utf-8').write('servi')\n",
+    # Le relecteur fictif de R : pousse un RELU sur la branche travail-x du dépôt nu, comme Cowork ; « muet » : rien ;
+    # « refuse » : un RELU NÉGATIF (OUT1-1, RELU Cowork du 02-12-2026 03h52).
+    "relecteur_fictif.py": (
+        "import os, subprocess, time\n"
+        "d = os.path.dirname(os.path.abspath(__file__))\n"
+        "time.sleep(0.05)\n"
+        "if not os.path.exists(os.path.join(d, 'SABOTAGE_muet')):\n"
+        "    refus = os.path.exists(os.path.join(d, 'SABOTAGE_refuse'))\n"
+        "    v = \"NON DÉPLOYABLE EN L'ÉTAT — À REPRENDRE\" if refus else 'DÉPLOYABLE'\n"
+        "    c = os.path.join(d, 'clone')\n"
+        "    os.makedirs(os.path.join(c, 'echanges'), exist_ok=True)\n"
+        "    with open(os.path.join(c, 'echanges', 'RELU.md'), 'w', encoding='utf-8') as f:\n"
+        "        f.write('SERT : A-1\\n## VERDICT : ' + v + '\\n')\n"
+        "    g = ['git', '-C', c, '-c', 'user.name=t', '-c', 'user.email=t@t', '-c', 'commit.gpgsign=false']\n"
+        "    subprocess.run(g + ['add', '-A'], check=True)\n"
+        "    subprocess.run(g + ['commit', '-qm', 'relu'], check=True)\n"
+        "    subprocess.run(g + ['push', '-q', 'origin', 'HEAD:travail-x'], check=True, capture_output=True)\n"),
+    # L'adaptateur de l'essai : le VRAI détecteur « relu » de l'adaptateur CAC 40, chargé là où vivent les programmes
+    # éprouvés (paramètre programmes_reels : la copie mutée pendant les mutations).
+    "adaptateur_bout_en_bout.py": (
+        "import importlib.util, os\n"
+        "def detecter_relu(argument, ctx):\n"
+        "    c = os.path.join(ctx['params']['programmes_reels'], 'ADAPTATEUR_EXECUTION_CAC40.py')\n"
+        "    s = importlib.util.spec_from_file_location('adaptateur_reel', c)\n"
+        "    m = importlib.util.module_from_spec(s)\n"
+        "    s.loader.exec_module(m)\n"
+        "    return m.detecter_relu(argument, ctx)\n"
+        "LANCEURS = {}\n"
+        "DETECTEURS = {'relu': detecter_relu}\n"),
 }
+
+
+def depot_de_relecture(d):
+    """① RÔLE — Fabriquer, dans le dossier du planning, un dépôt nu et son clone, avec une branche travail-x SANS RELU.
+    ② CONTEXTE D'APPEL — `essai_de_bout_en_bout`. ③ ENTRÉE — dossier. ④ CONDITIONS D'ENTRÉE — git.
+    ⑤ SORTIE — UNE valeur : le chemin du clone. [rend: 1] ⑥ TRAITEMENT — init nu, clone, un commit, poussée.
+    ⑦ UNITÉ — — ⑧ POURQUOI — la branche doit exister avant la relecture, sinon le détecteur ne peut pas prendre sa
+    signature de départ. ⑨ CE QUI CLOCHE — — ⑩ EFFET — crée deux dépôts. ⑪ TERMINAISON — git local borné.
+    """
+    nu, clone = os.path.join(d, "nu.git"), os.path.join(d, "clone")
+    g = ["git", "-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false"]
+    subprocess.run(g + ["init", "-q", "--bare", nu], check=True, timeout=60)
+    subprocess.run(g + ["clone", "-q", nu, clone], check=True, capture_output=True, timeout=60)
+    ecrire(os.path.join(clone, "code.txt"), "travail\n")
+    subprocess.run(g + ["-C", clone, "add", "-A"], check=True, timeout=60)
+    subprocess.run(g + ["-C", clone, "commit", "-qm", "travail"], check=True, timeout=60)
+    subprocess.run(g + ["-C", clone, "push", "-q", "origin", "HEAD:travail-x"], check=True, capture_output=True, timeout=60)
+    return clone
 
 
 def attendre_les_acteurs(d, borne_s=20.0):
@@ -384,13 +427,14 @@ def essai_de_bout_en_bout(sabotage=None):
       sous-processus, sans geste de personne), sain ou saboté, et rendre ce qu'il a dit.
     ② CONTEXTE D'APPEL — `epreuves_de_bout_en_bout`.
     ③ ENTRÉE — `sabotage` : None, « tuer » (le travail détaché de P1 meurt sans rien produire), « rouge »
-      (l'épreuve de E rend 1), « muet » (le relecteur de R ne répond jamais), « tuer_synchrone » (la commande de P1
+      (l'épreuve de E rend 1), « muet » (le relecteur de R ne répond jamais), « refuse » (le relecteur pousse
+      un RELU « NON DÉPLOYABLE EN L'ÉTAT — À REPRENDRE », OUT1-1), « tuer_synchrone » (la commande de P1
       est tuée par SIGKILL).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : la liste des (heure, code, sortie) des passages ; le dossier du planning.
       [rend: 2]
     ⑥ TRAITEMENT — plan P1 (agent, travail détaché) → E (agent, épreuve) → R (Cowork, relecteur détaché, fin guettée
-      par le détecteur « fichier ») → F (agent) ; durée 1 h chacune ; un passage toutes les 10 minutes simulées de
+      par le VRAI détecteur « relu » de programmes/ADAPTATEUR_EXECUTION_CAC40.py, sur un dépôt nu local) → F (agent) ; durée 1 h chacune ; un passage toutes les 10 minutes simulées de
       10h00 à 11h40 ; entre deux passages, attente de la fin réelle des acteurs détachés (`attendre_les_acteurs`).
     ⑦ UNITÉ — heures de Paris simulées ; secondes réelles.
     ⑧ POURQUOI — A-1146 (Jean-Luc, 29-11-2026 20h40, « 1 ») : « un plan d'essai fictif joué entièrement par OUT1
@@ -413,9 +457,15 @@ def essai_de_bout_en_bout(sabotage=None):
                  f"E;commande;{py} {{dossier}}/epreuve_fictive.py",
                  f"R;commande;{py} {{dossier}}/detacher.py {{dossier}}/relecteur_fictif.py",
                  f"F;commande;{py} -c \"open('p/F.md','w',encoding='utf-8').write('VERDICT : LIVRÉ')\""],
-        reveils=["R;fichier;relu"])
+        reveils=["R;relu;travail-x"])
     for nom, texte in ACTEURS_FICTIFS.items():
         ecrire(os.path.join(d, nom), texte)
+    clone = depot_de_relecture(d)
+    with open(os.path.join(d, "planning.csv"), encoding="utf-8") as f:
+        lignes = [x for x in f.read().splitlines() if not x.startswith("adaptateur_d_execution;")]
+    lignes += ["adaptateur_d_execution;adaptateur_bout_en_bout.py", f"depot_prive;{clone}",
+               f"programmes_reels;{PROGRAMMES}"]
+    ecrire(os.path.join(d, "planning.csv"), "\n".join(lignes) + "\n")
     if sabotage and sabotage != "tuer_synchrone":
         ecrire(os.path.join(d, "SABOTAGE_" + sabotage), "")
     passages = []
@@ -432,9 +482,9 @@ def essai_de_bout_en_bout(sabotage=None):
 def epreuves_de_bout_en_bout():
     """① RÔLE — A-1146 : le plan fictif sain va au bout sans personne ; chaque sabotage fait rougir ou ENQUÊTER.
     ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — — [rend: 0]
-    ⑥ TRAITEMENT — cinq essais (sain, tuer, tuer_synchrone, rouge, muet), propriétés lues sur les sorties réelles.
+    ⑥ TRAITEMENT — six essais (sain, tuer, tuer_synchrone, rouge, muet, refuse), propriétés lues sur les sorties réelles.
     ⑦ UNITÉ — — ⑧ POURQUOI — voir `essai_de_bout_en_bout`. ⑨ CE QUI CLOCHE — voir `essai_de_bout_en_bout`.
-    ⑩ EFFET — dossiers temporaires. ⑪ TERMINAISON — bornée (5 × 11 passages).
+    ⑩ EFFET — dossiers temporaires. ⑪ TERMINAISON — bornée (6 × 11 passages).
     """
     def tout(ps):
         return "\n".join(s for _, _, s in ps)
@@ -457,7 +507,10 @@ def epreuves_de_bout_en_bout():
             ("rouge", "B6 épreuve rouge → ÉCHEC E, code 4, R jamais lancée",
              lambda ps: lignes(ps, "ÉCHEC E") and any(c == 4 for _, c, _ in ps) and not lignes(ps, "LANCÉE R")),
             ("muet", "B7 relecteur muet → ENQUÊTER R, F jamais lancée",
-             lambda ps: any(" R " in x for x in lignes(ps, "ENQUÊTER")) and not lignes(ps, "LANCÉE F"))):
+             lambda ps: any(" R " in x for x in lignes(ps, "ENQUÊTER")) and not lignes(ps, "LANCÉE F")),
+            ("refuse", "B9 relecteur qui REFUSE (RELU NON DÉPLOYABLE) → preuve NON LIVRÉ, réveil, F jamais lancée",
+             lambda ps: any("NON LIVRÉ" in x for x in lignes(ps, "TERMINÉ R")) and not lignes(ps, "LANCÉE F")
+             and any("preuve_a_verifier R" in s for _, _, s in ps))):
         ps, d = essai_de_bout_en_bout(sab)
         voir(nom, bool(cond(ps)), lignes(ps, ("ENQUÊTER", "ÉCHEC", "LANCÉE", "TERMINÉ"))[-6:])
         if sab == "muet":
@@ -494,6 +547,19 @@ def epreuves_de_l_adaptateur():
     voir("AD2 relu : la signature change à la poussée d'un RELU", r1["signature"] != r2["signature"] and r2["signature"])
     voir("AD3 relu : verdict du relecteur porté au détail", "DÉPLOYABLE" in r2["detail"] and r2["verdict"] == "LIVRÉ",
          r2)
+    # OUT1-1 : un RELU négatif ne vaut jamais LIVRÉ. Vraies lignes de verdict (R-732) : RELU de Cowork du 02-12-2026
+    # 03h52 sur cette branche (a06ec7078) ; RELU « après corrections » (forme relevée dans PLAN_R505/preuves).
+    cas = (("## VERDICT : NON DÉPLOYABLE EN L'ÉTAT — une seule question (OUT1-1) ; tout le reste est vert et la preuve "
+            "A-1146 est réelle", "NON LIVRÉ"),
+           ("## VERDICT : DÉPLOYABLE APRÈS CORRECTIONS — pas DÉPLOYABLE en l'état", "NON LIVRÉ"),
+           ("## VERDICT : À REPRENDRE", "NON LIVRÉ"),
+           ("## VERDICT : **DÉPLOYABLE**", "LIVRÉ"))
+    for n, (ligne, attendu) in enumerate(cas, start=4):
+        ecrire(os.path.join(clone, "echanges/RELU.md"), "SERT : A-1\n" + ligne + "\n")
+        subprocess.run(g + ["-C", clone, "commit", "-qam", f"relu {n}"], check=True)
+        subprocess.run(g + ["-C", clone, "push", "-q", "origin", "HEAD:travail-x"], check=True, capture_output=True)
+        r = A.detecter_relu("travail-x", ctx)
+        voir(f"AD{n} relu « {ligne[13:50]}… » → {attendu}", r["verdict"] == attendu, r)
     shutil.rmtree(base, ignore_errors=True)
 
 
@@ -531,6 +597,8 @@ MUTATIONS = [
      "décisions jamais relevées"),
     ("PILOTER_UN_PLANNING", 'codecs.getincrementaldecoder("utf-8")().decode(brut, final=False)', 'brut.decode("utf-8")',
      "caractère coupé par la borne rendu ILLISIBLE"),
+    ("ADAPTATEUR_EXECUTION_CAC40", 'favorable = E.est_deployable(v) or v.strip("* ").upper() == "LIVRÉ"',
+     "favorable = True", "RELU négatif rendu LIVRÉ (OUT1-1)"),
     ("PILOTER_UN_PLANNING", "    L[1:1] = [t for _, t in enqueter]", "    pass", "ENQUÊTER jamais affiché"),
     ("PILOTER_UN_PLANNING", 'r"^[#*\\s]*VERDICT\\s*:[*\\s]*(.*?)[*\\s]*$"', 'r"^[#*\\s]*VERDICT\\s*:\\s*(.*?)[*\\s]*$"',
      "astérisques après le deux-points gardés (V3)"),

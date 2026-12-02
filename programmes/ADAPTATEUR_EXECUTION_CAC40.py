@@ -138,12 +138,17 @@ def detecter_relu(argument, ctx):
     ② CONTEXTE D'APPEL — l'exécutant, pour une étape dont reveils.csv dit « relu ».
     ③ ENTRÉE — `argument` : la branche (sans « origin/ ») ; `ctx` (params.depot_prive).
     ④ CONDITIONS D'ENTRÉE — la branche existe à origin.
-    ⑤ SORTIE — UNE valeur : {signature : le commit, verdict : « LIVRÉ » si le RELU porte une ligne VERDICT (la
-      relecture est faite ; son verdict est dans le détail), "" sinon ; detail}.
+    ⑤ SORTIE — UNE valeur : {signature : le commit, verdict : « LIVRÉ » si la ligne de verdict du RELU dit
+      DÉPLOYABLE (au sens de ETAT_DES_TRAVAUX.est_deployable : « DÉPLOYABLE APRÈS CORRECTIONS » ne l'est pas) ou
+      LIVRÉ, « NON LIVRÉ » pour toute autre ligne de verdict (« NON DÉPLOYABLE », « À REPRENDRE »…), "" sans ligne
+      de verdict ; detail}.
       [rend: 1]
-    ⑥ TRAITEMENT — git fetch ; git log -1 sur echanges/RELU.md ; ETAT_DES_TRAVAUX.verdict_du_relu.
+    ⑥ TRAITEMENT — git fetch ; git log -1 sur echanges/RELU.md ; ETAT_DES_TRAVAUX.verdict_du_relu (la ligne de
+      verdict exacte, blocs de code sautés) puis ETAT_DES_TRAVAUX.est_deployable (R-708 : le classement existe).
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — A-823 : la fin d'un passage de Cowork est la poussée de son RELU.
+    ⑧ POURQUOI — A-823 : la fin d'un passage de Cowork est la poussée de son RELU. OUT1-1 (RELU Cowork du
+      02-12-2026, 03h52, sur 04debbf1d) : tout RELU, même « NON DÉPLOYABLE — À REPRENDRE », rendait « LIVRÉ » ; l'étape
+      de relecture était comptée faite et la suite libérée. Un refus du relecteur ne libère jamais la suite (A-1146).
     ⑨ CE QUI CLOCHE — un RELU poussé par un autre que Cowork sur la même branche termine aussi l'étape.
     ⑩ EFFET — git fetch.
     ⑪ TERMINAISON — bornée par ETAT_DES_TRAVAUX.DELAI_S par commande ; lève Impossible.
@@ -158,7 +163,8 @@ def detecter_relu(argument, ctx):
     except E.Impossible:
         relu = ""
     v = E.verdict_du_relu(relu)
-    return {"signature": sig, "verdict": "LIVRÉ" if v else "",
+    favorable = E.est_deployable(v) or v.strip("* ").upper() == "LIVRÉ"
+    return {"signature": sig, "verdict": ("LIVRÉ" if favorable else "NON LIVRÉ") if v else "",
             "detail": f"RELU {sig[:9]} sur {argument} — verdict du relecteur : « {v or 'aucun'} »"}
 
 
