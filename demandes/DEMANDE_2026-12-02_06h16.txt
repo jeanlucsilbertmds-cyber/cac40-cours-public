@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ProprietesBout,ProprietesBoutSabot
+pointe=3ce0ef26c32f3a1524c773ea1d182d8f235c4195
