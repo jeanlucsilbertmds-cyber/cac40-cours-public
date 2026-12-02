@@ -97,8 +97,9 @@ SABOTAGES = {
                                        '"encore au-dessus du point mort" if _bb < pm')],
     "S3_hasard_lu_a_l_envers": [(JUGE, '"au-dessus du" if _net > hz["gain_95pct"] else "sous le",',
                                  '"au-dessus du" if _net < hz["gain_95pct"] else "sous le",')],
-    "S4_point_mort_a_zero": [(JUGE, "pm = J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)",
-                              "pm = 0.0 * J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)")],
+    # S4 recalé le 02-12-2026 (lot A645 : la ligne porte désormais le cas « sans stop ») ; même intention.
+    "S4_point_mort_a_zero": [(JUGE, "else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)",
+                              "else 0.0 * J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)")],
     "S5_les_fenetres_tiennent_toujours": [(MODULE, 'f["tient"] = f["au_pire"] > point_mort_pct',
                                            'f["tient"] = True')],
     "S6_borne_basse_egale_au_taux": [(MODULE, "    return 100.0 * (c - e)", "    return wr_pct")],

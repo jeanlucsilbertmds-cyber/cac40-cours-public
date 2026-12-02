@@ -118,8 +118,10 @@ SABOTAGES = {
     "S13_completer_sans_aucune": [(TEN, '        if h is HORIZON_AUCUNE:\n            if ancienne not in', '        if False:\n            if ancienne not in')],
     # 13-11-2026 — décision de Jean-Luc du 12-11-2026 à 09h18 (positions ouvertes à la fin des données mises à part).
     "S20_fin_des_donnees_ecrite_horizon": [(MODP, '    motif = _motif_fin_des_donnees() if aucune else "HORIZON"', '    motif = "HORIZON"')],
-    "S21_resumer_compte_la_fin_des_donnees": [(BAN, '    ouvertes = [o for o in ops if o["motif"] == MOTIF_FIN_DES_DONNEES]\n    ops = [o for o in ops if o["motif"] != MOTIF_FIN_DES_DONNEES]',
-                                                '    ouvertes = [o for o in ops if o["motif"] == MOTIF_FIN_DES_DONNEES]')],
+    # S21 recalé le 02-12-2026 (lot A645) sur `resumer` d'après la réunion I1 (règle unique `est_non_terminee`, 28-11) :
+    # sa cible n'existait plus (ARRET, code 2, passage 46887366092) ; même intention.
+    "S21_resumer_compte_la_fin_des_donnees": [(BAN, '    ouvertes = [o for o in ops if _non_terminee(o)]\n    ops = [o for o in ops if not _non_terminee(o)]',
+                                                '    ouvertes = [o for o in ops if _non_terminee(o)]')],
     "S22_resumer_oublie_la_case_a_part": [(BAN, '              if ouvertes else {})', '              if False else {})')],
     "S23_embargo_compte_la_fin_des_donnees": [(BAN, '        if o["date_signal"] > frontiere or o["motif"] in ("HORIZON", MOTIF_FIN_DES_DONNEES):',
                                                 '        if o["date_signal"] > frontiere or o["motif"] == "HORIZON":')],
@@ -383,7 +385,9 @@ essai("V13", v13)
 
 def v15():
     # `resumer` met à part les positions encore ouvertes à la fin des données (décision de Jean-Luc du 12-11-2026, 09h18)
-    op = lambda m, net: {"motif": m, "net": net}
+    # date de sortie posée (lot A645, 02-12-2026) : sans elle, toute opération est « non terminée » depuis la règle
+    # unique de la réunion I1 (28-11-2026, `est_non_terminee`), et V15 rougissait sur main
+    op = lambda m, net: {"motif": m, "net": net, "date_sortie": "2026-01-02"}
     avec = B.resumer([op("TP", 3000.0), op("SL", -2000.0), op("FIN_DES_DONNEES", -10000.0), op("FIN_DES_DONNEES", 25.5)])
     sans = B.resumer([op("TP", 3000.0), op("SL", -2000.0)])
     seules = B.resumer([op("FIN_DES_DONNEES", -10000.0)])
