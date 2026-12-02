@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=LivrerSabots,EtatTravauxSabot,Pilotage,LectureFiche,ContratNuit,ContratSabot,ProprietesBout,CircuitPublic,Bloc5A,PorteEntree,BancT0,BancT1,BancT2,BancT3
+pointe=4fa6e45a97a4ded6a86a2e962295f9dccaee5476
