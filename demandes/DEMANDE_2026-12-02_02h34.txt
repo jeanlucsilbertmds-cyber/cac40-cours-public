@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=CircuitPublic,Carte,CircuitLecteur
+pointe=f16c95d3e5bbc028b7591ae1892f8eab7868c6ea
