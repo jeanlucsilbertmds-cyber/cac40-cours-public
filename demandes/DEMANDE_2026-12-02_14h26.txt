@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=SoirDecide,BaremeFrais,VenteReglable
+pointe=515c422f43ed15d8863dd5acd2c575193cc88648
