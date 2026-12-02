@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=VeriteJuge,JugeLecteur,ChaineC5
+pointe=7a5bf2ae17ca49aeb20367430334e5ac6af4866d
