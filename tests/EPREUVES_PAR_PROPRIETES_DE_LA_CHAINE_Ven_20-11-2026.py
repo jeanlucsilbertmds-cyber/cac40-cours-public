@@ -2795,10 +2795,13 @@ ECARTS_CONNUS = (
               "② JOUER_LES_VERSIONS s'arrête EN ÉCHEC sous un motif inexact (« le juge des stratégies ne se calibre "
               "pas, ou n'a pas joué la fiche », alors que « CALIBRAGE PAR LE JUGE SEUL : OK ») — reconnu APRÈS COUP, "
               "sur la sortie de ② (passage 46790798361, essai local 5 : PROP-C045)"),
-    ("E1-D6", "stop « sans stop » (réglage du laboratoire, A-541, que le contrat et la moulinette acceptent en LABO) : "
-              "le juge ④ lève « NON JUGEABLE — stop « sans stop » […] la fiche se JOUE, elle ne se JUGE pas » et sort "
-              "en 1 ; l'enchaîneur dit « le juge a échoué » (essai local 5 : PROP-C022)"),
+    ("E1-D6", "réglage du laboratoire (A-541) que le contrat et la moulinette acceptent en LABO — stop « sans stop » "
+              "ou horizon « aucune » — : le juge ④ lève « NON JUGEABLE — … » et sort en 1 ; l'enchaîneur dit « le juge "
+              "a échoué » (essai local 5 : PROP-C022 ; passage 46802096403 : PROP-C094, C121, C128, C135, C172) — "
+              "reconnu APRÈS COUP, dans la sortie du juge (e4/)"),
 )
+# les deux motifs du juge (JUGE_DES_STRATEGIES l.4374 et l.4381, relevés le 02-12-2026) : leur début seulement
+SIGNATURES_E1_D6 = ("NON JUGEABLE — stop « sans stop »", "NON JUGEABLE — horizon « aucune »")
 # la signature de E1-D5 dans la sortie de ② JOUER_LES_VERSIONS, reconnue par `beb` sous « --ecarts-connus-a-part »
 SIGNATURE_E1_D5 = ("CALIBRAGE PAR LE JUGE SEUL : OK", "ARRÊT : le juge des stratégies ne se calibre pas, ou n'a pas "
                    "joué la fiche")
@@ -2811,7 +2814,8 @@ def ecart_connu(f, J):
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : texte ou None. [rend: 1] ⑥ TRAITEMENT — D1 : la lecture de
     la période par le juge (`bornes_de_la_periode`) rend un motif ; D2 : l'objectif lu par le juge
     (`seuil_de_la_fiche_ou_aucun`) est un nombre sous 0,01 ; D4 : 1 ou plus ; D3 : plus de 0,5 ; D5 : la période
-    ne se prédit pas (reconnue après coup par `beb`, SIGNATURE_E1_D5) ; D6 : « sans stop ». ⑦ UNITÉ — fractions. ⑧ POURQUOI — sans cela, les deux
+    ne se prédit pas (reconnue après coup par `beb`, SIGNATURE_E1_D5) ; D6 aussi, au juge ④ (SIGNATURES_E1_D6).
+    ⑦ UNITÉ — fractions. ⑧ POURQUOI — sans cela, les deux
     défauts arrêtent la chaîne de TOUTES les fiches et l'épreuve ne mesure plus rien d'autre. ⑨ CE QUI CLOCHE — le
     seuil de D2 n'est pas la frontière exacte (voir ECARTS_CONNUS). ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
     [sort: non]"""
@@ -2829,7 +2833,8 @@ def ecart_connu(f, J):
         return "E1-D4"
     if isinstance(tp, float) and tp > 0.5:
         return "E1-D3"
-    return "E1-D6" if (f.get("sl") or "").strip().lower() == "sans stop" else None
+    return None          # E1-D5 et E1-D6 se reconnaissent APRÈS COUP (SIGNATURE_E1_D5, SIGNATURES_E1_D6) : la fiche
+    #                      passe donc ⓪ ① ② ③ avant d'être nommée
 
 
 # LA FAMILLE DES CENTAINES : la table des épreuves longues est PLEINE (FABRIQUER_LE_CIRCUIT_PUBLIC.EPREUVES_AU_PLUS) et
@@ -3310,7 +3315,15 @@ def beb(R, racine, sabotage):
                 else:
                     code, texte, lus = lancer_garde(R, journal, racine, os.path.join(R, ENCH), R, ident, ESSAI,
                                                     "juger", retenues[0]["id_version"], delai=900)
-                    noter(sous, code, texte, lus)
+                    if noter(sous, code, texte, lus) == "EN ÉCHEC" and plan.get("ecarts_a_part") and (
+                            ident in plan["conformes"]):
+                        e4 = os.path.join(R, "CHAINE_%s_%s" % (ident, ESSAI), "e4")
+                        dit_e4 = "\n".join(open(os.path.join(e4, x), encoding="utf-8", errors="replace").read()
+                                            for x in sorted(os.listdir(e4))) if os.path.isdir(e4) else ""
+                        if any(x in dit_e4 for x in SIGNATURES_E1_D6):     # E1-D6, reconnu après coup : nommé
+                            maillons[-1][1] = "ÉCART CONNU"
+                            maillons[-1][2] = "E1-D6 — " + next(l.strip() for l in dit_e4.splitlines() if any(
+                                x in l for x in SIGNATURES_E1_D6))[:240]
     # ④ LE SOIR, BEB_SOIRS FOIS, EN LIGNE DE COMMANDE — dans un dépôt git jetable, comme au circuit
     # LES MUTÉES DES CENTAINES QUITTENT LE REGISTRE APRÈS LEUR REFUS À ⓪ (une fiche refusée se corrige) : restées, une
     # mutée à univers « ZZZ » fait sortir CONTROLER_LES_VALEURS en 1 chaque soir (« MNEMONIQUE INCONNU dans l univers
@@ -3476,6 +3489,13 @@ def beb(R, racine, sabotage):
         —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
         return nommee(sorties.get(nom_complet, ""), f) or nommee(texte_de(fichiers_du_maillon(nom, f)), f)
 
+    # LE RADAR NE NOMME QU'UNE FICHE QUI A DES OPÉRATIONS (audit_ecosysteme ③ : « l'univers déclaré correspond-il aux
+    # valeurs réellement jouées ? ») : une fiche sans trade — univers entier sorti de l'indice (FABF seule,
+    # passage 46802096403 : PROP-C048, C070, C102, C081, C147, C193) — n'y paraît pas, et c'est juste
+    # (le JOURNAL DES TRADES seulement : une position en attente, jamais entrée, ne le fait pas nommer — essai local 8,
+    # PROP-C070, univers FABF seule, achats refusés après la sortie de l'indice)
+    avec_operations = {x.get("strategie") for x in trades}
+    NOMME_SEULEMENT_AVEC_OPERATIONS = ("radar audit_ecosysteme",)
     base_de = {}                     # {nom complet : (nom de base, fiche ou None pour un maillon commun)}
     for m in maillons:
         f = fiche_de.get(m[0])
@@ -3504,6 +3524,8 @@ def beb(R, racine, sabotage):
             prop["BEB-PASSE"].append("%s : maillon déclaré nulle part (MAILLONS_A_FICHE, MAILLONS_SANS_FICHE)" % nom)
             continue
         for g in pour:
+            if nb in NOMME_SEULEMENT_AVEC_OPERATIONS and g not in avec_operations:
+                continue
             if not porte(nom, nb, g):
                 prop["BEB-PASSE"].append("%s : %s absente de sa sortie et de ce qu'il écrit" % (nom, g))
     # BEB-REFUS : chaque fiche refusée l'est au maillon ⓪ PREPARER, sur une PHRASE EXACTE du contrat (pour PROP-BEB-X,
@@ -3529,7 +3551,8 @@ def beb(R, racine, sabotage):
     # les maillons communs), la fiche ne disparaît pas sans refus nommé
     for f in conformes:
         joues = [m[0] for m in maillons if m[1] == "JOUÉ" and base_de[m[0]][1] in ((f, None) if f in du_soir else (f,))
-                 and base_de[m[0]][0] in MAILLONS_A_FICHE]
+                 and base_de[m[0]][0] in MAILLONS_A_FICHE and not (
+                     base_de[m[0]][0] in NOMME_SEULEMENT_AVEC_OPERATIONS and f not in avec_operations)]
         for a, b in zip(joues, joues[1:]):
             n["BEB-SILENCE"] += 1
             if porte(a, base_de[a][0], f) and not porte(b, base_de[b][0], f):
@@ -3940,7 +3963,7 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
             """Dit si le maillon est la ② où E1-D5 a été reconnu (affiché ; ses suites ne le sont pas). [rend: 1]
             ① RÔLE — l'affichage. ② CONTEXTE D'APPEL — la boucle d'affichage. ③ ENTRÉE — nom, état. ④ —. ⑤ UNE valeur :
             booléen. ⑥ comparer. ⑦ —. ⑧ lisibilité. ⑨ —. ⑩ aucun. ⑪ rend la main. [sort: non]"""
-            return etat == "ÉCART CONNU" and nom.startswith("② JOUER_LES_VERSIONS")
+            return etat == "ÉCART CONNU" and (nom.startswith("② JOUER_LES_VERSIONS") or nom.startswith("④ juge"))
         print("\n— MAILLONS (mesurés) —")
         for nom, etat, motif in maillons:
             if centaines and etat in ("JOUÉ", "ÉCART CONNU") and " · PROP-C" in nom and not etat_d5(nom, etat):
@@ -3980,10 +4003,11 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
         # E1 : un ARRÊT MOTIVÉ (tri vide d'une fiche tirée, ligne du tri citée) n'est pas en défaut ; il est compté
         motives = [m for m in maillons if m[1] in ("ARRÊT MOTIVÉ", "ÉCART CONNU")]
         if centaines:                         # E1-D5, reconnu par `beb` sur la sortie de ② : compté avec les mis à part
-            a_part += [(m[0].rsplit(" · ", 1)[-1], "E1-D5") for m in maillons if m[1] == "ÉCART CONNU" and
-                       m[2].startswith("E1-D5")]
-            for i, _c in [x for x in a_part if x[1] == "E1-D5"]:
-                print("  ÉCART CONNU E1-D5 reconnu après coup : %s" % i)
+            apres = [(m[0].rsplit(" · ", 1)[-1], m[2][:5]) for m in maillons if m[1] == "ÉCART CONNU" and
+                     m[2][:5] in ("E1-D5", "E1-D6")]
+            a_part += apres
+            for i, c in apres:
+                print("  ÉCART CONNU %s reconnu après coup : %s" % (c, i))
         en_defaut = [m for m in maillons if m[1] != "JOUÉ" and m not in par_construction and m not in motives and not
                      any(m[0] == "⓪ PREPARER · " + x and m[1] == "EN ÉCHEC" for x in refusees)]
         rouge = rouge or bool(en_defaut) or not maillons
