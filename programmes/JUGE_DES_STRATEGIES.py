@@ -157,9 +157,12 @@ USAGE
   UNE EXCEPTION, ET ELLE EST UN DÉFAUT : la fiche de calibrage construite par
   `calibrer` recopie ces trois chiffres dans le code du juge des stratégies.
 ⑨ CE QUI CLOCHE —
-  ① UNE SEULE FICHE MAL REMPLIE ARRÊTE TOUT LE RAPPORT. `porte_0` rend DEUX
-  valeurs quand la période est mal formée, et TROIS dans tous les autres cas ;
-  ses deux appelants en attendent trois. Mesuré le 20-09-2026 en ajoutant au
+  ① RÉPARÉ LE 02-12-2026 (lot E1FIX, défaut E1-D1 de l'épreuve E1) — UNE SEULE
+  FICHE MAL REMPLIE ARRÊTAIT TOUT LE RAPPORT : `porte_0` rendait DEUX valeurs
+  quand la période était mal formée, TROIS dans tous les autres cas, et ses
+  appelants en attendent trois. Elle en rend désormais TROIS, toujours (voir sa
+  fiche ⑤ ; épreuve tests/EPREUVES_DE_LA_PORTE_0_A_TROIS_VALEURS_Mer_02-12-2026.py).
+  Mesuré le 20-09-2026 en ajoutant au
   registre d'une copie une fiche `ZZ-TEST` dont la période vaut « du 2 janvier
   au 10 juillet » : le juge des stratégies affiche les 36 premières fiches, puis s'arrête sur
   « ValueError: not enough values to unpack (expected 3, got 2) », ligne 831,

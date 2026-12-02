@@ -21,7 +21,7 @@ aucune stratégie n'est jouée (préambule du plan R505, §4 : aucun regard sur 
 ① RÔLE — Jouer trois cas sur une racine, puis chaque SABOTAGE sur une racine de liens où un seul programme est faussé :
   chaque sabotage doit faire tomber au moins un cas.
   · P1 PORTE : sur chaque fiche du registre, telle quelle puis avec chacune des trois périodes fausses du cas E1,
-    `porte_0` rend TROIS valeurs ; une période fausse donne non, son motif EN TÊTE des manques, puis exactement les
+    `porte_0` rend TROIS valeurs, des bornes si la fiche passe et `None` sinon ; une période fausse donne non, son motif EN TÊTE des manques, puis exactement les
     manques que la même fiche aurait avec une période juste, et des bornes `None`.
   · P2 JUGE : le juge lancé (`main`) sur le registre réel augmenté de la fiche E1FIX-BANANE (C5-EI-PARAMS, période
     « banane ») ne lève pas, refuse E1FIX-BANANE en nommant « periode illisible », et laisse passer exactement les
@@ -70,6 +70,8 @@ SABOTAGES = [
     ("S2", "motif de période perdu (la fiche passerait)", JUGE, _MOTIF, "    manq = []\n"),
     ("S3", "trois valeurs mais les autres manques tus", JUGE, _MOTIF,
      "    if _motif_periode is not None:\n        return False, [_motif_periode], None\n    manq = []\n"),
+    ("S5", "bornes rendues aussi sur refus (FIX-4 de Cowork)", JUGE,
+     "    _b = _bornes_lues if (not manq and _p) else None\n", "    _b = _bornes_lues\n"),
     ("S4", "un appelant déballe deux valeurs", TRIER, "    ok, manques, bornes = J.porte_0(fiche)\n",
      "    ok, manques = J.porte_0(fiche)[:2]; bornes = None\n"),
 ]
@@ -105,6 +107,14 @@ def cas_internes(racine):
         if not isinstance(r, tuple) or len(r) != 3:
             fautes.append("%s telle quelle : %r valeurs" % (sid, len(r)))
             continue
+        # LA TROISIÈME VALEUR (FIX-4 du RELU de Cowork, 02-12-2026) : des bornes si la fiche passe, `None` sinon.
+        if (r[2] is None) == bool(r[0]):
+            fautes.append("%s telle quelle : passe=%r, bornes=%r" % (sid, r[0], r[2]))
+        # ... y compris pour une fiche refusée dont la période, elle, est lisible (aucune au registre réel : toutes
+        # les refusées ont une période vide) : la période juste de C5-EI-PARAMS, l'horizon vidé.
+        rv = J.porte_0(dict(f, periode=bonne, horizon=""))
+        if len(rv) != 3 or rv[0] or rv[2] is not None:
+            fautes.append("%s période juste, horizon vide : rendu %r" % (sid, rv))
         for p in PERIODES_FAUSSES:
             rf = J.porte_0(dict(f, periode=p))
             if len(rf) != 3:
