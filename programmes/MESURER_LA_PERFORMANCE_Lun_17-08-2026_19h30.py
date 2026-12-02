@@ -774,7 +774,7 @@ def _refuser_l_impossible(r, tp, sl):
     if r is None:
         return None
     if not (0.0 <= r <= 100.0):
-        raise ValueError(
+        raise _jugement().PointMortImpossible(   # une ValueError NOMMÉE (02-12-2026, E11bis de BaremeFrais)
             f"point mort impossible : {r:.2f} % pour tp={tp} sl={sl}. "
             f"Un point mort est un TAUX DE REUSSITE — il ne peut pas sortir de "
             f"[0 ; 100]. Cause la plus probable : une UNITE croisee (pourcents "
@@ -2234,13 +2234,14 @@ def ligne(date_mesure, strat_id, comptabilite, etat, s, carte, golden, temoin_p,
     # methode A, seules les valeurs JOUEES comptent : une valeur de l'univers jamais achetee ne bloque rien.
     _fnc = getattr(_positions(), "FraisNonChiffrables", None)
     _raison = None
-    # DEPUIS LE 02-12-2026 (A-1148, défaut E1-D2) : un point mort IMPOSSIBLE (ValueError de la garde du module de
-    # jugement, par exemple un objectif sous les frais) n'emporte plus la mesure de TOUTES les stratégies : il est traité
+    # DEPUIS LE 02-12-2026 (A-1148, défaut E1-D2) : un point mort IMPOSSIBLE (MODULE_JUGEMENT.PointMortImpossible, et
+    # elle SEULE : une autre ValueError — barème corrompu — lève encore, E11bis de BaremeFrais ; par exemple un objectif
+    # sous les frais) n'emporte plus la mesure de TOUTES les stratégies : il est traité
     # comme des frais non chiffrables — cette stratégie seule, raison écrite, mise à part par `main`, les autres mesurées.
     try:
         pm = point_mort_en_pourcents(tp, sl, operations)
     except Exception as e:
-        if not isinstance(e, ValueError) and (_fnc is None or not isinstance(e, _fnc)):
+        if not isinstance(e, _jugement().PointMortImpossible) and (_fnc is None or not isinstance(e, _fnc)):
             raise
         pm, _raison = None, str(e)
     bb = wilson_borne_basse(s['gagnantes'], s['n'])

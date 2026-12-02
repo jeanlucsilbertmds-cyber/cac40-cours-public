@@ -592,6 +592,27 @@ def _exiger_des_fractions(tp, sl):
                 f"MESURER_LA_PERFORMANCE.point_mort_en_pourcents().")
 
 
+class PointMortImpossible(ValueError):
+    """Le point mort calculé sort de [0 ; 100] : la stratégie est impossible à chiffrer (objectif sous les frais).
+
+    ① RÔLE — Distinguer « point mort impossible » de toute autre ValueError (barème corrompu, nature inconnue…).
+    ② CONTEXTE D'APPEL — Levée par `_impossible` (ce module) et par `_refuser_l_impossible` de MESURER_LA_PERFORMANCE ;
+      attrapée par `ligne` de MESURER (stratégie mise à part) et par `objectif_sous_les_frais` du contrat (critère A8).
+    ③ ENTRÉE — Le motif, en texte.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Aucune (exception).
+      [rend: 0]
+    ⑥ TRAITEMENT — Celui de ValueError, dont elle hérite : tout appelant qui attrapait ValueError l'attrape encore.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — 02-12-2026, épreuve longue BaremeFrais (passage 46901992055, E11bis) : la mesure du lot SORTIR attrapait
+      TOUTE ValueError ; un barème corrompu était alors écrit « non chiffrable » au lieu de lever (R-734).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — —
+      [sort: non]
+    """
+
+
 def _impossible(r, tp, sl):
     """Un point mort hors de [0 ; 100] est impossible — Y1 de Cowork, 13-09-2026.
     ICI, tp et sl sont des FRACTIONS : 0.040 et 0.025. Passer 4.0 et 2.5 rend
@@ -667,7 +688,7 @@ def _impossible(r, tp, sl):
     if r is None:
         return None
     if not (0.0 <= r <= 100.0):
-        raise ValueError(
+        raise PointMortImpossible(
             f"point mort impossible : {r:.2f} % pour tp={tp} sl={sl}. "
             f"ICI les seuils sont des FRACTIONS (0.040), pas des pourcents (4.0).")
     return r

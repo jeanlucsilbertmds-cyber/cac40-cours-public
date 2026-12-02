@@ -2507,14 +2507,14 @@ def objectif_sous_les_frais(fiche, codes, dates, mod_pos, mod_jug, bareme, J=Non
     ⑥ TRAITEMENT — ① lire `tp` et `sl` par `J.seuil_de_la_fiche_ou_aucun` ; illisible, ou stop au-delà de 100 % (A5) :
       None (un autre critère le dit) ; « sans stop » se compte comme COMMUN.STOP_MAXIMUM_EN_FRACTION (100 %, même effet)
       · ② pour chaque valeur et chaque date : `mod_jug.point_mort_en_fractions`, LA fonction du point mort (R-708) ;
-      la ValueError de sa garde `_impossible` (point mort hors de 0 à 100) donne le motif ; une LookupError (frais non
+      la PointMortImpossible de sa garde `_impossible` (point mort hors de 0 à 100) donne le motif ; une LookupError (frais non
       chiffrables) est laissée au contrôle de l'univers.
     ⑦ UNITÉ — Seuils en FRACTIONS ; point mort en pourcents.
     ⑧ POURQUOI — A-1148, typologie v2, critère 8 ; refuser à l'ENTRÉE ce que la mesure du soir refusait en levant pour
       toutes les fiches (E1-D2).
     ⑨ CE QUI CLOCHE — ① Seules les dates données sont regardées (`manques_du_contrat` passe le début et la fin de la
-      période) : une taxe propre à une date intermédiaire ne serait pas vue. ② La ValueError attrapée peut venir de
-      `_exiger_des_fractions` si un seuil passé n'était pas une fraction : exclu ici par ①.
+      période) : une taxe propre à une date intermédiaire ne serait pas vue. ② Seule MODULE_JUGEMENT.PointMortImpossible est attrapée (02-12-2026) : une autre
+      ValueError (barème corrompu) remonte, le contrôle n'a pas tourné.
     ⑩ EFFET — Aucun (le module des positions lit son barème au premier appel).
     ⑪ TERMINAISON — Rend toujours la main, sauf ce que lève `frais_ordre` hors LookupError (barème illisible).
       [sort: non]
@@ -2537,7 +2537,7 @@ def objectif_sous_les_frais(fiche, codes, dates, mod_pos, mod_jug, bareme, J=Non
                 mod_jug.point_mort_en_fractions(tp, sl, mod_pos, c, d, bareme)
             except LookupError:
                 continue
-            except ValueError as e:
+            except mod_jug.PointMortImpossible as e:   # elle seule (une autre ValueError lève : contrôle impossible)
                 return "%s — pour %s le %s" % (e, c, d)
     return None
 

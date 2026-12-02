@@ -84,7 +84,7 @@ SABOTAGES = (
     ("S-PM la garde du point mort refuse de nouveau un objectif de 100 % ou plus (E1-D4)", JUGEMENT,
      '    for nom, v in (("sl", sl),):', '    for nom, v in (("tp", tp), ("sl", sl)):', {"PM", "VOULU150", "PREP150"}),
     ("S-MES la mesure lève de nouveau sur un point mort impossible (E1-D2)", MESURE,
-     "        if not isinstance(e, ValueError) and (_fnc is None or not isinstance(e, _fnc)):",
+     "        if not isinstance(e, _jugement().PointMortImpossible) and (_fnc is None or not isinstance(e, _fnc)):",
      "        if _fnc is None or not isinstance(e, _fnc):", {"MES"}),
     ("S-ISO PREPARER n'écrit plus la mise à part", PREP,
      '        CONTRAT.mettre_a_part_les_refus(racine, ident, manques, "PREPARER ⓪")', "        pass", {"ISO"}),
