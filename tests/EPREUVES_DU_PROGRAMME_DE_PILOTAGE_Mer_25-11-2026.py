@@ -107,7 +107,8 @@ MUTATIONS = [
     ("coeur", "N-67 : --json sans les non confirmées", 'sortie["non_confirmees"] = {', 'sortie["_"] = {'),
     ("coeur", "ancien format « lancees » accepté", 'if "lancees" in brut:', 'if False:'),
     ("coeur", "lancées non confirmées relancées", 'if etats[e]["etat"] == "a_faire" and e not in en_attente', 'if etats[e]["etat"] == "a_faire"'),
-    ("coeur", "le déclaré l'emporte sur l'observé", 'if o["etat"] in ("en_cours", "fait"):', 'if decl == "a_faire" and o["etat"] in ("en_cours", "fait"):'),
+    ("coeur", "le déclaré l'emporte sur l'observé", 'if o["etat"] in ("en_cours", "fait", "a_verifier"):',
+     'if decl == "a_faire" and o["etat"] in ("en_cours", "fait", "a_verifier"):'),   # texte recalé le 02-12-2026 : le lot OUT1 (27-11) a ajouté « a_verifier » à la ligne, la mutation rendait INTROUVABLE (code 2, passage GitHub 46788494727)
     ("coeur", "contradiction tue", 'L.append(f"CONTRADICTION {e} — {v[\'contradiction\']}")', 'pass'),
     ("coeur", "en_cours déclarable", 'DECLARABLES = ("a_faire", "pause", "attend", "bloque")', 'DECLARABLES = ETATS'),
     ("coeur", "preuve non lue acceptée", 'if not any(l["preuve"].startswith(p) for p in lues):', 'if False:'),
