@@ -69,8 +69,7 @@ SABOTAGES = {
     # passer un rendu sans mode · Y02 relâche la garde à 1 ÷ (n + 1).
     "S03_tirages_jamais_insuffisants": [(C2, "    if 1.0 / n_t >= seuil:", "    if False:")],
     "S04_inconnu_ne_bloque_pas": [(GRILLE, '        if etat == "INCONNU":\n            return cle', '        pass')],
-    "S05_role_toujours_condition": [(GRILLE, '        if v == "condition":\n            return "CONDITION", ""',
-                                     '        if True:\n            return "CONDITION", ""')],
+    # S05_role_toujours_condition RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : la lecture du rôle à la table ne sert plus à aucune clé (ROLE_LU_A_LA_TABLE vide : les rôles viennent de R-505 v2) ; un sabotage de ce chemin est muet par construction
     "S06_declaration_ignoree": [(GRILLE, 'if c["declaration"]["etat"] == "BLOQUE":', "if False:")],
     "S07_annees_ignorees": [(GRILLE, "elif seances_hors_examen > 0:", "elif False:")],
     "S08_c7_a_l_envers": [(GRILLE, "bas > point_mort_pct) else", "bas < point_mort_pct) else")],
@@ -126,8 +125,7 @@ SABOTAGES = {
                            '_controle("PASSE",')],
     "X04_declaration_inconnue_valide": [(GRILLE, 'c["declaration"] = _controle("INCONNU", raison=rejet("declaration_manquants")',
                                          'c["declaration"] = _controle("PASSE", raison=rejet("declaration_manquants")')],
-    "X05_role_illisible_affichage": [(GRILLE, '        return None, "rôle illisible à la table de R-505 : « %s »" % table[cle]["valeur"]',
-                                      '        return "AFFICHAGE", ""')],
+    # X05_role_illisible_affichage RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : même raison que S05
     "X06_creux_ignore": [(GRILLE, '''    if m is None:
         c["creux_un_jeton"] = _controle("INCONNU", raison=r)''', '''    if m is None:
         c["creux_un_jeton"] = _controle("PASSE", raison=r)''')],
@@ -137,8 +135,7 @@ SABOTAGES = {
                                'superficiel ou illisible"', '    if False:\n        return None, "histoire absente : dépôt '
                                'superficiel ou illisible"')],
     "X09_empreinte_hypothese_non_verifiee": [(ESSAIS, '            if recalc != e["empreinte_hypothese"]:', '            if False:')],
-    "X10_c8_role_affichage_force": [(GRILLE, '    role8, r8 = role_du_controle(table, "borne_basse_du_gain")',
-                                     '    role8, r8 = "AFFICHAGE", ""')],
+    # X10_c8_role_affichage_force RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : C8 EST un affichage par la loi v2 (A-1085) : forcer AFFICHAGE est la loi, plus un sabotage
     "X11_kelly_absent_passe": [(GRILLE, '''    if m is None:
         c["kelly"] = _controle("INCONNU", raison=r)''', '''    if m is None:
         c["kelly"] = _controle("PASSE", raison=r)''')],
@@ -177,7 +174,7 @@ SABOTAGES = {
     # LES SABOTAGES SURVIVANTS DU RELECTEUR DU TOUR 3 (M01 à M12, rapport brut du 11-11-2026), PORTÉS sur le code de
     # ce tour, et ceux des réparations D1, D2, D4, D5 et du regard par fiche
     "Z01_M01_epoque_perdante_au_sens_large": [(GRILLE, 'if proba["p_perdante"] < seuil_epoque:', 'if proba["p_perdante"] <= seuil_epoque:')],
-    "Z02_M02_minimum_moins_un": [(GRILLE, '    if gagnantes < minimum:\n', '    if gagnantes < minimum - 1:\n')],
+    # Z02_M02_minimum_moins_un RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : le minimum d'époques gagnantes ne bloque plus (A-1096) ; sa cible n'existe plus ; le sabotage inverse (le minimum qui bloque à nouveau) est S7 de tests/EPREUVES_DES_LIGNES_DE_LA_GRILLE_Sam_28-11-2026.py
     "Z03_M03_refutation_au_sens_large": [(GRILLE, 'rr["p_perdante"] < niveau', 'rr["p_perdante"] <= niveau')],
     "Z04_M04_gain_un_jeton_nul_admis": [(GRILLE, '_controle("PASSE" if m["gain_un_jeton_eur"] > 0 else "BLOQUE"',
                                          '_controle("PASSE" if m["gain_un_jeton_eur"] >= 0 else "BLOQUE"')],
@@ -474,13 +471,13 @@ def cas(copie, racine):
            J.seuil_de_la_loi(t, "plancher_observations") == (30.0, "")
            and abs(J.seuil_de_la_loi(t, "seuil_de_preuve", 69)[0] - 0.05 / 69) < 1e-15,
            "%r" % (J.seuil_de_la_loi(t, "seuil_de_preuve", 69),))
-        # avec la table réelle du jour, les rôles de C7 et C8 manquent : rien n'est validé (dépendance envers A)
+        # (lot GRILLE, 28-11-2026 : R-505 v2, A-1084 et A-1085 : C7 et C8 sont des AFFICHAGES donnés par la loi, plus lus à la table)
         # (lot I1FIX3, 29-11-2026) la table réelle RECOUVERTE des seuils en attente, comme la porte du juge la compose
-        # (JUGER_UNE_FICHE, A-1093) : sans eux, le plafond d'A-1133 manque et le contrôle ⑥ est INCONNU avant C7
+        # (JUGER_UNE_FICHE, A-1093) : sans eux, le plafond d'A-1133 manque et le contrôle ⑥ est INCONNU
         t = dict(t, **J.table_des_seuils_en_attente(racine))
         r = g_base(table=t)
-        ok("G0b table réelle du 11-11 : pas de validation tant que la ligne de C7 manque",
-           r["verdict"] != VALIDEE and r["premier_controle_bloquant"] == "taux_face_au_point_mort",
+        ok("G0b table réelle : C7 et C8 affichés par la loi v2, la référence est Validée",
+           r["verdict"] == VALIDEE and r["controles"]["taux_face_au_point_mort"]["role"] == "AFFICHAGE",
            "%s / %s / %s" % (r["verdict"], r["motif"], r["premier_controle_bloquant"]))
     essai("G0", g0)
 
@@ -577,8 +574,10 @@ def cas(copie, racine):
                      epoques_declarees="%s..%s ; %s..%s" % (s5[0], s5[m5 - 1], s5[m5], s5[-1]),
                      annees_d_examen="%s..%s" % (s5[0], s5[-1]), seances_d_examen=s5)
         r = g_base(**base5)
-        ok("G5 C7 en condition : taux sous le point mort → pas de validation, C7 nommé",
-           r["verdict"] != VALIDEE and r["premier_controle_bloquant"] == "taux_face_au_point_mort",
+        # (lot GRILLE, 28-11-2026 : R-505 v2, A-1084 : le taux face au point mort est AFFICHÉ, il ne décide pas)
+        ok("G5 C7 : taux sous le point mort → BLOQUE affiché, la stratégie reste Validée",
+           r["verdict"] == VALIDEE and r["controles"]["taux_face_au_point_mort"]["etat"] == "BLOQUE"
+           and r["controles"]["taux_face_au_point_mort"]["role"] == "AFFICHAGE",
            "%s / %s" % (r["verdict"], r["premier_controle_bloquant"]))
         r = g_base(table=table(c7="affichage"), **base5)
         ok("G5b C7 en affichage (la table change, le code non) : Validée", r["verdict"] == VALIDEE,
@@ -586,8 +585,8 @@ def cas(copie, racine):
         t = J.table_de_la_loi(TABLE_SYNTHETIQUE.format(c7="condition", emb="30").replace(
             "  | taux_face_au_point_mort | condition | ancien C7 | épreuve |\n", ""))
         r = g_base(table=t)
-        ok("G5c ligne de C7 absente : rôle INCONNU, pas de validation",
-           r["motif"] == "MESURE MANQUANTE taux_face_au_point_mort", r["motif"])
+        ok("G5c ligne de C7 absente de la table : le rôle vient de la loi v2 (AFFICHAGE), Validée",
+           r["verdict"] == VALIDEE and r["controles"]["taux_face_au_point_mort"]["role"] == "AFFICHAGE", r["motif"])
     essai("G5", g5)
 
     def g6():
@@ -614,11 +613,14 @@ def cas(copie, racine):
         ok("G7b cas 1 : le surapprentissage est SANS_OBJET",
            r["controles"]["surapprentissage"]["etat"] == "SANS_OBJET")
         r = g_base(mesures_externes={**tout_passe, "voisins": {"n_voisins": 26, "n_voisins_gagnants": 25, "ecart_pct": 10.0}})
+        # cas 1 : inchangé (le retrait des voisins, A-1066, ne vaut qu'en cas 2 — RETIRES_EN_CAS_2, lot I1FIX3)
         ok("G7c drapeau des voisins levé (25 gagnants sur 26) : DRAPEAU", r["motif"] == "DRAPEAU", r["motif"])
         r = g_base(mesures_externes={**tout_passe, "kelly": {"kelly": 0.01, "gain_moyen_net_eur": 500.0}})
         ok("G7d Kelly 0,01 sous 0,05 : KELLY", r["motif"] == "KELLY", r["motif"])
         r = g_base(mesures_externes={c: v for c, v in tout_passe.items() if c != "gain_un_jeton"})
-        ok("G7e gain en un jeton non mesuré : aucun INCONNU admis, pas de validation", r["verdict"] != VALIDEE,
+        # (lot GRILLE, 28-11-2026 : R-505 v2, A-1092, A-1114 : le jeu en un jeton est de l'étape 6, hors du verdict)
+        ok("G7e gain en un jeton non mesuré : SANS_OBJET affiché, Validée",
+           r["verdict"] == VALIDEE and r["controles"]["gain_un_jeton"]["etat"] == "SANS_OBJET",
            r["motif"])
     essai("G7", g7)
 
@@ -716,7 +718,8 @@ def cas(copie, racine):
             pert = [("etat", "INCONNU"), ("etat", "ROUGE"), ("etat", "passe"), ("etat", NAN), ("etat", None),
                     ("role", "affichage"), ("role", None), ("absente", None), ("pas_un_dict", None)]
             pert += [("etat", "BLOQUE")] if role == "CONDITION" else []
-            pert += [("etat", "SANS_OBJET")] if cle not in J.SANS_OBJET_EN_CAS_1 else []
+            # lot GRILLE (28-11-2026) : SANS_OBJET est admis pour HORS_DU_VERDICT (A-1068, A-1092, A-1114) ; éprouvé en G11c
+            pert += [("etat", "SANS_OBJET")] if cle not in J.SANS_OBJET_EN_CAS_1 and cle not in J.HORS_DU_VERDICT else []
             for champ, v in pert:
                 x = copy.deepcopy(base)
                 if champ == "absente":
@@ -733,6 +736,17 @@ def cas(copie, racine):
         x = copy.deepcopy(base)
         for cle in J.SANS_OBJET_EN_CAS_1:
             x[cle]["etat"] = "SANS_OBJET"
+        y = copy.deepcopy(base)
+        for cle in J.HORS_DU_VERDICT:
+            y[cle]["etat"] = "SANS_OBJET"
+        z = copy.deepcopy(y)
+        for cle in J.HORS_DU_VERDICT:
+            z[cle]["role"] = "CONDITION"
+        ok("G11c HORS_DU_VERDICT en SANS_OBJET : admis en AFFICHAGE, refusé en CONDITION (lot GRILLE)",
+           J.verdict_par_inclusion(y, C.CONTROLES_DU_VERDICT, "1") == "",
+           J.verdict_par_inclusion(y, C.CONTROLES_DU_VERDICT, "1"))
+        ok("G11d HORS_DU_VERDICT en SANS_OBJET et en CONDITION : refusé",
+           J.verdict_par_inclusion(z, C.CONTROLES_DU_VERDICT, "1") in J.HORS_DU_VERDICT)
         ok("G11b ⑧ SANS_OBJET : admis en cas 1, refusé en cas 2",
            J.verdict_par_inclusion(x, C.CONTROLES_DU_VERDICT, "1") == ""
            and J.verdict_par_inclusion(x, C.CONTROLES_DU_VERDICT, "2") == "surapprentissage")
@@ -844,7 +858,8 @@ def cas(copie, racine):
             "point mort négatif": dict(point_mort_pct=-1.0),
             "rôle de C7 illisible, C7 BLOQUE": dict(table=t_c7("conditionnel à Q-G3 : affichage en attendant"),
                                                     point_mort_pct=99.0),
-            "rôle de C7 « Condition (n°352) »": dict(table=t_c7("Condition (n°352)")),
+            # « rôle de C7 « Condition (n°352) » » RETIRÉ le 28-11-2026 (lot GRILLE) : le rôle de C7 n'est plus lu à la
+            # table, la loi v2 le donne (AFFICHAGE, A-1084) — une case illisible ne peut plus rien changer.
             "N-D seuil de preuve « 5 ÷ k », k = 69 (0,072 : une probabilité, mais moins stricte)":
                 dict(table=t_val("seuil_de_preuve", "5 ÷ k"), k=69, hasard=[hasard(net_bon, 20000)]),
             "N-D seuil de preuve « 1 »": dict(table=t_val("seuil_de_preuve", "1")),
@@ -891,17 +906,30 @@ def cas(copie, racine):
         r = g_base(mesures_externes={c: {"etat": "PASSE"} for c in tout_passe})
         ok("G12-0b témoin INVERSÉ (N-A) : des états « PASSE » sans mesure ne valident JAMAIS",
            r["verdict"] != VALIDEE, "%s / %s" % (r["verdict"], r["motif"]))
-        tombes = []
+        tombes, affichees = [], []
+        # lot GRILLE (28-11-2026) : une perturbation qui ne touche qu'un AFFICHAGE de R-505 v2 (voisins, C7, C8, A-1066,
+        # A-1084, A-1085) ou un contrôle HORS_DU_VERDICT (frais doublés A-1068 ; un jeton A-1092, A-1114) ne retient
+        # plus le verdict : elle est rangée à part quand un affichage a changé d'état par rapport au témoin et qu'aucune
+        # CONDITION n'a changé ; une CONDITION qui passe à tort fait toujours « tomber ».
+        ref_c = g_base()["controles"]
         for nom, kw in perturbations.items():
             try:
                 r = g_base(**kw)
                 if r["verdict"] == VALIDEE:
-                    tombes.append(nom)
+                    chg = {c for c in r["controles"] if r["controles"][c]["etat"] != ref_c[c]["etat"]}
+                    if chg and all(r["controles"][c]["role"] == "AFFICHAGE" for c in chg):
+                        affichees.append(nom)
+                    else:
+                        tombes.append(nom)
             except Exception as ex:
                 tombes.append("%s (%s: %s)" % (nom, type(ex).__name__, str(ex)[:60]))
         ok("G12 %d entrées perturbées une à une (BLOQUE / INCONNU / hors contrat / NaN / champ retiré ou mal typé / "
            "seuil moins strict) : aucune « Validée », aucune erreur" % len(perturbations), not tombes,
            "; ".join(tombes)[:400])
+        ok("G12b perturbations d'un AFFICHAGE seul : Validée par la loi v2 (lot GRILLE) — %d" % len(affichees),
+           len(affichees) > 0 and all(any(m in n for m in ("voisins", "frais", "jeton", "point mort", "C7", "C8",
+                                                            "borne", "taux"))
+                                      for n in affichees), "; ".join(affichees)[:400])
     essai("G12", g12)
 
     def g13():
@@ -1051,7 +1079,8 @@ def cas(copie, racine):
             ],
             "creux_un_jeton": [   # aucune limite à la table : mesuré → affiché ; non mesuré → INCONNU
                 ("mesuré", dict(), "PASSE"),
-                ("non mesuré", dict(mesures_externes={c: v for c, v in tout_passe.items() if c != "creux_un_jeton"}), "INCONNU"),
+                ("non mesuré", dict(mesures_externes={c: v for c, v in tout_passe.items() if c != "creux_un_jeton"}),
+                 "SANS_OBJET"),   # lot GRILLE : hors du verdict (étape 6, A-1092, A-1114)
             ],
             "declaration": [("0 champ manquant", dict(declaration_manquants=[]), "PASSE"),
                             ("1 champ manquant", dict(declaration_manquants=["lignee"]), "BLOQUE")],
@@ -1060,7 +1089,7 @@ def cas(copie, racine):
             "epoques": [
                 # le minimum (k = 1, deux moitiés : 1) — une gagnante sur deux le fait, zéro ne le fait pas
                 ("1 époque gagnante, minimum 1", dict(ops=ep_une, **ep_args), "PASSE"),
-                ("0 époque gagnante, minimum 1", dict(ops=ep_zero, **ep_args), "BLOQUE"),
+                ("0 époque gagnante, minimum 1", dict(ops=ep_zero, **ep_args), "PASSE"),   # A-1096 : affiché (lot GRILLE)
                 # une époque d'une seule opération : non mesurable → INCONNU (relecteur du tour 3, M11)
                 ("une époque d'une seule opération", dict(ops=ep_seule, **ep_args), "INCONNU"),
             ],

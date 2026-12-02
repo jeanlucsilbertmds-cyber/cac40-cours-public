@@ -2598,9 +2598,10 @@ def controle_des_epoques(ops, epoques, parts_des_seances, seuil_de_preuve, seuil
     rendu["valeur"] = gagnantes
     rendu["detail"] = {"epoques": lignes, "epoques_gagnantes": gagnantes, "minimum_d_epoques_gagnantes": minimum,
                        "parts_des_seances": parts}
+    # LE MINIMUM D'ÉPOQUES GAGNANTES EST SEULEMENT AFFICHÉ (R-505 v2, table des seuils, ligne epoques_gagnantes_minimum :
+    # « retiré comme condition, AFFICHÉ » ; décision de Jean-Luc du 27-11-2026 à 19h04, « 1 », BACKLOG A-1096) : il reste
+    # dans `detail` (minimum_d_epoques_gagnantes, epoques_gagnantes) et ne fait plus BLOQUER (lot GRILLE, 28-11-2026).
     raisons = list(perdantes)
-    if gagnantes < minimum:
-        raisons.append("%d époque(s) gagnante(s) sur %d, minimum calculé %d" % (gagnantes, len(lignes), minimum))
     if raisons:
         rendu["etat"] = "BLOQUE"
         rendu["raison"] = " ; ".join(raisons + (["non mesurées : " + " ; ".join(inconnues)] if inconnues else []))
@@ -3621,7 +3622,28 @@ CLES_DE_LA_TABLE_LUES_PAR_LA_GRILLE = tuple(DOMAINES_DES_CLES_DE_LA_TABLE)
 ROLE_DONNE_PAR_LA_LOI = {cle: "CONDITION" for cle in (
     "declaration", "annees_d_examen", "regard_unique", "observations_independantes", "gain_bat_zero",
     "bat_le_hasard", "epoques", "surapprentissage", "sharpe_degonfle", "kelly", "voisins", "frais_doubles")}
-ROLE_LU_A_LA_TABLE = ("taux_face_au_point_mort", "borne_basse_du_gain", "gain_un_jeton", "creux_un_jeton")
+# LES AFFICHAGES DE R-505 v2 (lot GRILLE du plan R505, 28-11-2026) — ils sont calculés et montrés, ils ne décident pas :
+# · `taux_face_au_point_mort` : ancien C7, « AFFICHÉ DANS LE VERDICT […] MAIS N'EST PAS UNE CONDITION DE VALIDATION »
+#   (affichage ④ ; Jean-Luc, 27-11-2026 à 16h59, « 1 », A-1084) ;
+# · `borne_basse_du_gain` : ancien C8, le pire cas en argent, « c'est un affichage, il ne décide rien » (affichage ⑤ ;
+#   Jean-Luc, 27-11-2026 à 17h01, A-1085).
+# (`voisins` et `frais_doubles`, retirés par la loi v2 — A-1066, A-1068 —, passent en AFFICHAGE en cas 2 seulement, par
+# RETIRES_EN_CAS_2 du lot I1FIX3 ci-dessous ; leur sort en cas 1 est une décision pour Jean-Luc, note d'I1FIX3.)
+# Avant ce lot, ces deux-là avaient leur rôle « à lire à la table », que le REGISTRE (version 1) ne porte pas :
+# rôle inconnu, donc INCONNU et CONDITION — aucune stratégie ne pouvait être validée.
+ROLE_DONNE_PAR_LA_LOI.update({cle: "AFFICHAGE" for cle in ("taux_face_au_point_mort", "borne_basse_du_gain")})
+# LES CONTRÔLES QUI NE FONT PLUS PARTIE DU VERDICT (lot GRILLE, 28-11-2026) : calculés s'ils sont mesurés, AFFICHÉS, et
+# SANS_OBJET quand ils ne le sont pas — jamais un INCONNU qui retiendrait « Validée ». Raison, par clé (le texte voyage
+# dans la case `raison`) : le verdict exige « tous les contrôles de l'étape 5 passés, aucun INCONNU » (R-505 v2, LES
+# QUATRE VERDICTS, A-1074) ; ces deux-là ne sont pas de l'étape 5 (le frais doublés, retiré, vit dans RETIRES_EN_CAS_2).
+HORS_DU_VERDICT = {
+    "gain_un_jeton": "le jeu en un jeton décide la MISE EN DIRECT, sur les parcours (étape 6 ; A-1092) ; le verdict "
+                     "n'attend pas l'étape 6 (Jean-Luc, 28-11-2026 à 12h25, A-1114)",
+    "creux_un_jeton": "le creux en un jeton décide la MISE EN DIRECT (étape 6 ②, creux_maximum_direct ; A-796, A-1092) ; "
+                      "le verdict n'attend pas l'étape 6 (Jean-Luc, 28-11-2026 à 12h25, A-1114)",
+}
+ROLE_DONNE_PAR_LA_LOI.update({cle: "AFFICHAGE" for cle in HORS_DU_VERDICT})
+ROLE_LU_A_LA_TABLE = ()
 # LES SEULS CONTRÔLES QUI PEUVENT ÊTRE SANS OBJET, et quand : la grille le décide elle-même (R-505 ⑧, cas 1).
 SANS_OBJET_EN_CAS_1 = ("surapprentissage", "sharpe_degonfle")
 # LES CONTRÔLES QUI PASSENT EN AFFICHAGE EN CAS 2 (R-505 version 2, étape 5, contrôle 1 ; décision de Jean-Luc du
@@ -4004,6 +4026,8 @@ def role_du_controle(table, cle):
     ⑧ POURQUOI — Une lecture par début de mot faisait de « conditionnel … affichage en attendant » une CONDITION
       (sonde du relecteur, P18). Absente, une ligne ne reçoit plus de rôle « en attendant » : le plus strict prime.
     ⑨ CE QUI CLOCHE — « Condition (n°352) » est refusé aussi : la case porte le mot seul, la source va dans sa colonne.
+      Depuis le lot GRILLE (28-11-2026), ROLE_LU_A_LA_TABLE est VIDE : les quatre clés qui y vivaient ont leur rôle dans
+      la loi v2 (ROLE_DONNE_PAR_LA_LOI, HORS_DU_VERDICT) ; la lecture à la table reste pour une clé future.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -4688,6 +4712,9 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                            % (x["etat"], (" — " + x["raison"]) if x.get("raison") else ""))
             x["etat"] = "SANS_OBJET"
         x["role"] = role
+        if cle in HORS_DU_VERDICT and x["etat"] == "INCONNU":
+            # lot GRILLE : non mesuré, il n'est pas un contrôle du verdict — SANS_OBJET, avec la raison de la loi
+            x["etat"], x["raison"] = "SANS_OBJET", "hors du verdict : %s ; %s" % (HORS_DU_VERDICT[cle], x["raison"])
     if cas != "1":
         for cle in SANS_OBJET_EN_CAS_1:
             if c[cle]["etat"] == "SANS_OBJET":
@@ -4742,7 +4769,9 @@ def verdict_par_inclusion(controles, ordre, cas):
     ⑤ SORTIE — UNE valeur : la clé du premier contrôle qui empêche, dans l'ordre du contrat, ou "".
       [rend: 1]
     ⑥ TRAITEMENT — pour chaque clé de `ordre` : absente, pas un dictionnaire, état ou rôle hors contrat → elle ;
-      SANS_OBJET hors de ⑧ en cas 1 et des retirés en cas 2 → elle ; CONDITION dont l'état n'est pas PASSE → elle ; AFFICHAGE INCONNU → elle.
+      SANS_OBJET hors de ⑧ en cas 1, des retirés en cas 2 (I1FIX3) et de HORS_DU_VERDICT en AFFICHAGE (lot GRILLE,
+      28-11-2026 : gain et creux en un jeton, étape 6, A-1092, A-1114) → elle ; CONDITION dont l'état n'est pas
+      PASSE → elle ; AFFICHAGE INCONNU → elle.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Superviseur R-759 (11-11-2026), point 1 (a) : « Validée seulement si CHAQUE clé … ; tout autre cas
       donne INCONNU ». Un état « ROUGE », « passe » ou NaN ne fait plus jamais valider.
@@ -4764,7 +4793,9 @@ def verdict_par_inclusion(controles, ordre, cas):
                 continue
             if cas == "2" and cle in RETIRES_EN_CAS_2 and role == "AFFICHAGE":
                 continue                 # L4-3 (lot I1FIX3) : drapeaux retirés par la loi v2 (A-1066, A-1068)
-            return cle                   # SANS_OBJET n'est admis que pour ⑧ en cas 1 (et les retirés en cas 2)
+            if cle in HORS_DU_VERDICT and role == "AFFICHAGE":
+                continue                 # lot GRILLE : hors du verdict (HORS_DU_VERDICT), jamais une CONDITION
+            return cle                   # sinon SANS_OBJET n'est admis que pour ⑧ en cas 1, quel que soit le rôle
         if role == "CONDITION":
             if etat == "PASSE":
                 continue

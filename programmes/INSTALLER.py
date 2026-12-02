@@ -25,11 +25,12 @@ de défense.
   python3 -B programmes/INSTALLER.py <branche travail-…>
   (la republication est enchaînée par INSTALLER ; sur le code 4 seulement : python3 -B programmes/REPUBLIER.py)
 ③ ENTRÉE — La branche. Les variables LIVRER_* de programmes/LIVRER.py valent ici aussi.
-④ CONDITIONS D'ENTRÉE — Celles de LIVRER.py ; main n'est extraite dans aucun worktree, ou dans un worktree propre à
+④ CONDITIONS D'ENTRÉE — Celles de LIVRER.py ; ETAT_DES_TRAVAUX.py posé à côté de ce programme (il juge le verdict) ; main n'est extraite dans aucun worktree, ou dans un worktree propre à
   la pointe d'origin/main.
 ⑤ SORTIE — Le code de sortie : 0 INSTALLÉ ET PUBLIC À JOUR (main poussée, REPUBLIER puis REPUBLIER --verifier
   rendent 0) · 4 INSTALLÉ, PUBLIC EN RETARD (main poussée, mais la republication ou son contrôle a échoué : la
-  commande à lancer est affichée) · 1 REFUSÉ, rien installé (RELU absent, pas de Cowork, verdict autre que DÉPLOYABLE, pointe
+  commande à lancer est affichée) · 1 REFUSÉ, rien installé (RELU absent, pas de Cowork, verdict non déployable au sens
+  d'ETAT_DES_TRAVAUX.est_deployable, question pour Jean-Luc dans le RELU, pointe
   relue hors de l'histoire ou dépassée par du code, preuve des épreuves absente, d'une autre pointe ou rouge, fusion
   en conflit, poussée de main refusée) · 3 RÉESSAYER (un passage tourne ou attend, A-818 ; rien n'est écrit) ·
   5 PLANTAGE (exception imprévue : l'état de main est à relire, le programme ne sait pas s'il a poussé).
@@ -64,6 +65,8 @@ import traceback
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import LIVRER as L
+# Le seul juge de la valeur d'un verdict et de la question à Jean-Luc (R-708 ; lot INSTFIX du 02-12-2026, A-1136).
+import ETAT_DES_TRAVAUX as E
 
 RELU = "echanges/RELU.md"
 INSTALLE, REFUS, REESSAYER, PLANTAGE = 0, 1, 3, L.PLANTAGE
@@ -92,7 +95,10 @@ def juger_le_relu(racine, branche):
       [rend: 1]
     ⑥ TRAITEMENT — echanges/RELU.md à origin/<branche> : une ligne « RELU PAR : Cowork » ; le dernier commit qui
       touche ce fichier a pour auteur exactement « cowork » (casse ignorée) ; UN seul titre « VERDICT : … », dont la valeur
-      est exactement DÉPLOYABLE (« DÉPLOYABLE APRÈS CORRECTIONS » refusé) ; « pointe relue <sha> » se résout, est un
+      est jugée par ETAT_DES_TRAVAUX.est_deployable, le seul juge (R-708) : « DÉPLOYABLE » seul ou « DÉPLOYABLE (défauts
+      acceptés : règle A-1057 — <liste>) » (A-1057, décision de Jean-Luc du 02-12-2026 à 11h40, A-1136), tout le reste
+      refusé (« DÉPLOYABLE APRÈS CORRECTIONS », « NON DÉPLOYABLE », « DÉPLOYABLE ? »…) ; aucune ligne « QUESTION POUR
+      JEAN-LUC » hors des blocs de code (ETAT_DES_TRAVAUX.question_pour_jean_luc) ; « pointe relue <sha> » se résout, est un
       ancêtre de la pointe (sabotage M5 du relecteur : une pointe hors de l'histoire), et seuls echanges/, archives/
       et le registre des travaux ont changé depuis.
     ⑦ UNITÉ — —
@@ -119,8 +125,12 @@ def juger_le_relu(racine, branche):
     if len(verdicts) != 1:
         raise L.Arret(REFUS, f"le RELU porte {len(verdicts)} titre(s) « VERDICT : » (un seul attendu)")
     valeur = re.sub(r"[*`_]", "", verdicts[0]).strip()
-    if valeur != "DÉPLOYABLE":
-        raise L.Arret(REFUS, f"verdict « {valeur} » : seul « DÉPLOYABLE » s'installe")
+    if not E.est_deployable(valeur):
+        raise L.Arret(REFUS, f"verdict « {valeur} » : seuls « DÉPLOYABLE » et « DÉPLOYABLE (défauts acceptés : règle "
+                             f"A-1057 — <liste>) » s'installent")
+    question = E.question_pour_jean_luc(texte)
+    if question:
+        raise L.Arret(REFUS, f"le RELU pose une question à Jean-Luc, rien ne s'installe avant sa réponse : « {question[:120]} »")
     m = re.search(r"(?i)pointe relue\s*:?\s*`?([0-9a-f]{7,40})", texte)
     if not m:
         raise L.Arret(REFUS, "le RELU ne dit pas sa « pointe relue »")

@@ -74,7 +74,10 @@ IDS_ATTENDUS = (["E2-%d" % i for i in range(1, 6)] + ["E3-S%d" % i for i in rang
                 + ["DIR-%d" % i for i in range(1, 7)] + ["VERDICT-%d" % i for i in range(1, 5)])
 # (lot I1FIX3, 29-11-2026) 33 → 35 : la loi de travail-carte 0ad8edf63 ajoute tirages_du_hasard_achat_non_termine (A-1128)
 # et tirages_du_hasard_maximum (A-1133) à sa table ; recalage de la grille, deux lignes neuves (E5-TIRAGES-*).
-SEUILS_ATTENDUS = 35
+SEUILS_ATTENDUS = 36   # lot GRILLE (02-12-2026) : + sharpe_degonfle_ecart_des_essais (A-1137, loi 076375624)
+# G3 et G4 sabotent une ligne NON BRANCHÉE : sur une ligne BRANCHÉE, la règle L4-4 (l'épreuve nomme une de ses fonctions)
+# ajoute sa propre faute au cas « vrai » ; E5-6 est passé BRANCHÉ au lot GRILLE (28-11-2026), d'où E5-4.
+HOTE_G3_G4 = "E5-4"
 RETIRES_ATTENDUS = {"epoques_gagnantes_minimum", "voisins", "frais_doubles", "minimum_de_donnees"}
 
 SABOTAGES = [
@@ -421,10 +424,10 @@ def les_cas(racine, controleur, loi, backlog):
             ⑪ TERMINAISON — Rend la main.
               [sort: non]
             """
-            r1 = ctl(avec("E5-6", fonction="MODULE_JUGEMENT:kelly_qui_n_existe_pas"))
-            r2 = ctl(avec("E5-6", fonction="MODULE_QUI_N_EXISTE_PAS:f"))
-            r3 = ctl(avec("E5-6", fonction=VRAIE_FONCTION))
-            ok = (a_faute(r1, "E5-6", "kelly_qui_n_existe_pas") and a_faute(r2, "E5-6", "MODULE_QUI_N_EXISTE_PAS")
+            r1 = ctl(avec(HOTE_G3_G4, fonction="MODULE_JUGEMENT:kelly_qui_n_existe_pas"))
+            r2 = ctl(avec(HOTE_G3_G4, fonction="MODULE_QUI_N_EXISTE_PAS:f"))
+            r3 = ctl(avec(HOTE_G3_G4, fonction=VRAIE_FONCTION))
+            ok = (a_faute(r1, HOTE_G3_G4, "kelly_qui_n_existe_pas") and a_faute(r2, HOTE_G3_G4, "MODULE_QUI_N_EXISTE_PAS")
                   and not r3["fautes"])
             return ok, "inexistante=%s module=%s vraie=%s" % (len(r1["fautes"]), len(r2["fautes"]), len(r3["fautes"]))
 
@@ -445,10 +448,10 @@ def les_cas(racine, controleur, loi, backlog):
             ⑪ TERMINAISON — Rend la main.
               [sort: non]
             """
-            r1 = ctl(avec("E5-6", epreuve="EPREUVES_QUI_N_EXISTENT_PAS.py:C1"))
-            r2 = ctl(avec("E5-6", epreuve=VRAIE_EPREUVE.split(":")[0] + ":CAS_ABSENT_ZZ9"))
-            r3 = ctl(avec("E5-6", epreuve=VRAIE_EPREUVE))
-            ok = (a_faute(r1, "E5-6", "n'existe pas") and a_faute(r2, "E5-6", "CAS_ABSENT_ZZ9") and not r3["fautes"])
+            r1 = ctl(avec(HOTE_G3_G4, epreuve="EPREUVES_QUI_N_EXISTENT_PAS.py:C1"))
+            r2 = ctl(avec(HOTE_G3_G4, epreuve=VRAIE_EPREUVE.split(":")[0] + ":CAS_ABSENT_ZZ9"))
+            r3 = ctl(avec(HOTE_G3_G4, epreuve=VRAIE_EPREUVE))
+            ok = (a_faute(r1, HOTE_G3_G4, "n'existe pas") and a_faute(r2, HOTE_G3_G4, "CAS_ABSENT_ZZ9") and not r3["fautes"])
             return ok, "absente=%d cas=%d vraie=%d" % (len(r1["fautes"]), len(r2["fautes"]), len(r3["fautes"]))
 
         def g5():
@@ -706,7 +709,9 @@ def les_cas(racine, controleur, loi, backlog):
             ⑪ TERMINAISON — Rend la main.
               [sort: non]
             """
-            ancre = "**LES SEUILS DE CETTE LOI**"
+            # lot GRILLE (02-12-2026) : l'annexe A de la loi 076375624 porte aussi « **LES SEUILS DE CETTE LOI** »
+            # (texte d'A-1083, suivi de « [DÉCISION JL ») : l'ancre s'allonge jusqu'au « ; » du corps de la loi
+            ancre = "**LES SEUILS DE CETTE LOI** — ils vivent ici, et le juge les lit ici (R-743 ②) ;"
             if loi.count(ancre) != 1:
                 return False, "texte visé absent de la loi"
             r1 = ctl(lignes)
@@ -904,14 +909,14 @@ def les_cas(racine, controleur, loi, backlog):
             def chg(ident, avant, apres):
                 return [dict(l, decisions=l["decisions"].replace(avant, apres)) if l["identifiant"] == ident else l
                         for l in lignes]
-            r1 = ctl(chg("E5-1", "A-1095", "A-1059"))
+            r1 = ctl(chg("E5-1", "A-1095", "A-1001"))   # A-1059 est entré dans la loi (annexe, 076375624)
             r2 = ctl(chg("AFF-4", "A-1084", "n°999"))
             r3 = ctl([dict(l, decisions=l["decisions"] + " ; DÉL-D99") if l["identifiant"] == "E5-2" else l
                       for l in lignes])
-            ok = (a_faute(r1, "A-1059", "absente de la loi") and a_faute(r2, "n°999", "absente de la loi")
+            ok = (a_faute(r1, "A-1001", "absente de la loi") and a_faute(r2, "n°999", "absente de la loi")
                   and a_faute(r3, "DÉL-D99", "absente de la loi") and "A-1095" in par_id["E5-1"]["decisions"]
                   and "A-1084" in par_id["AFF-4"]["decisions"])
-            return ok, "A-1059 : %d · n°999 : %d · DÉL-D99 : %d" % (len(r1["fautes"]), len(r2["fautes"]),
+            return ok, "A-1001 : %d · n°999 : %d · DÉL-D99 : %d" % (len(r1["fautes"]), len(r2["fautes"]),
                                                                    len(r3["fautes"]))
 
         def g20():

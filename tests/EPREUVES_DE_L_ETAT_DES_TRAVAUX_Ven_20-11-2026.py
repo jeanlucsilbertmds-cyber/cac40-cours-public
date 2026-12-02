@@ -424,9 +424,48 @@ def jouer(racine, dossier_programmes, tmp):
     voir("C1 codes « - `Certification` » et « - Tri », pas « - (aucune …) »",
          E.codes_a_jouer("## À JOUER SUR GITHUB\n- `Certification`\n- Tri\n- (aucune : courte)\n# R-740\n- Pas\n",
                          {"Certification", "Tri", "Pas"}) == (["Certification", "Tri"], ["- (aucune : courte)"]))
-    voir("C3 « **DÉPLOYABLE.** Le jeu… » et « DÉPLOYABLE · CLORE : oui » déployables ; « APRÈS CORRECTIONS » non",
+    # Lot INSTFIX (02-12-2026, décision de Jean-Luc de 11h40, A-1057, A-1136) : un seul juge, le même qu'INSTALLER.
+    # « DÉPLOYABLE. … » et « · CLORE » étaient déployables ici et refusés par INSTALLER : ils sont refusés partout
+    # (OUT1-6 du RELU de Cowork du 02-12-2026) ; ce cas remplace l'ancien C3 qui les disait déployables.
+    voir("C3 « **DÉPLOYABLE.** Le jeu… », « DÉPLOYABLE · CLORE : oui », « APRÈS CORRECTIONS » refusés ; « DÉPLOYABLE » oui",
          [E.est_deployable(v) for v in ("**DÉPLOYABLE.** Le jeu entier", "DÉPLOYABLE · CLORE : oui",
-                                        "DÉPLOYABLE APRÈS CORRECTIONS", "DÉPLOYABLE")] == [True, True, False, True])
+                                        "DÉPLOYABLE APRÈS CORRECTIONS", "DÉPLOYABLE")] == [False, False, False, True])
+    # Les VRAIES lignes de verdict des RELU de Cowork du 02-12-2026 (git show origin/<branche>:echanges/RELU.md,
+    # valeur après « ## VERDICT : »), R-732.
+    vraies_acceptees = (
+        "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1, E8-2, E8-3, E8-4, E8-5)",            # travail-r505-E8FIX
+        "DÉPLOYABLE (défauts acceptés : règle A-1057 — GRI-1, GRI-2, GRI-3, GRI-4, GRI-5 ; L4-3 en cas 1 maintenu, "
+        "déjà accepté)",                                                                           # travail-r505-GRILLE
+        "DÉPLOYABLE (défauts acceptés : règle A-1057 — B1-1, B1-2, B1-3, B1-4, B1-5, B1-6, B1-7)",  # travail-r505-B1
+        "DÉPLOYABLE")                                                       # travail-r505-SERIESK et travail-r505-OUT1
+    voir("C4 les vraies lignes A-1057 de E8FIX, GRILLE, B1 et « DÉPLOYABLE » de SERIESK/OUT1 sont déployables",
+         all(E.est_deployable(v) for v in vraies_acceptees), [E.est_deployable(v) for v in vraies_acceptees])
+    vraies_refusees = (
+        "NON DÉPLOYABLE — OUT1-4 (un RELU positif sur une autre pointe ou sans pointe relue rend LIVRÉ)",  # lot-r505-OUT1
+        "PAS DÉPLOYABLE — en attente de la réponse de Jean-Luc (L4-1, L4-2, L4-3)",                       # lot-r505-L4
+        "PAS DE DÉPLOYABLE",                                                                          # lot-r505-INDICE
+        "DÉPLOYABLE APRÈS CORRECTIONS (petites, aucune bloquante)",                                   # travail-indic
+        "DÉPLOYABLE — D-T1 fermée. Une réserve NON bloquante (D-T2).",      # archives/RELU_RADAR_…_TOUR3_4b6b92162
+        "DÉPLOYABLE ?", "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1) mais à revoir",
+        "DÉPLOYABLE (défauts acceptés : règle A-1057 — )", "DÉPLOYABLE (défauts acceptés : règle A-1042 — E8-1)",
+        "DÉPLOYABLE (réserves : E8-1)", "DÉPLOYABLE (défauts acceptés : règle A-1057 — N-99 (important))", "")
+    voir("C5 refusés : NON/PAS DÉPLOYABLE, APRÈS CORRECTIONS, « — réserve », « ? », A-1057 suivi d'un reste, vide…",
+         not any(E.est_deployable(v) for v in vraies_refusees),
+         [v for v in vraies_refusees if E.est_deployable(v)])
+    question_reelle = ("QUESTION POUR JEAN-LUC : le lot allonge donnees/sources_indice/INDICE_CAC40.csv sans inscrire "
+                       "sa nouvelle empreinte")   # echanges/RELU_PRECEDENT_travail-r505-INDICE_second_RELU_…17h02.md:5
+    voir("C6 « QUESTION POUR JEAN-LUC » vue en tête et sous un titre, pas dans un bloc de code ni au milieu d'une phrase",
+         [bool(E.question_pour_jean_luc(t)) for t in (
+             "RELU PAR : Cowork\n" + question_reelle + "\n## VERDICT : DÉPLOYABLE\n",
+             "## QUESTION POUR JEAN-LUC\nfaut-il ?\n", "```\nQUESTION POUR JEAN-LUC : citée\n```\n",
+             "Aucune question pour Jean-Luc ici.\n", "## VERDICT : DÉPLOYABLE\n")] == [True, True, False, False, False])
+    faits_q = {"installee": False, "note_heure": 1, "illisibles": [], "passages_vivants": [], "resultats": {},
+               "codes": [], "relu_heure": 2, "relu_pointe": "a" * 40, "relu_meme_code": True, "pointe": "a" * 40,
+               "verdict": vraies_acceptees[0], "question": ""}
+    sans_q = E.ranger(faits_q)[0]
+    avec_q = E.ranger(dict(faits_q, question=question_reelle))
+    voir("C7 ranger : verdict A-1057 → DÉPLOYABLE ; le même avec une question pour Jean-Luc → ÉCRITURE",
+         sans_q == "DÉPLOYABLE" and avec_q[0] == "ÉCRITURE" and "question" in avec_q[1], (sans_q, avec_q))
     voir("C2 verdicts lus sous leurs quatre formes",
          [E.verdict_du_relu(t) for t in ("## VERDICT : DÉPLOYABLE\n", "VERDICT : À REPRENDRE\n",
                                          "## VERDICT EN UNE LIGNE\nÀ REPRENDRE : x\n", "## 0 · VERDICT : OK\n")]
@@ -497,8 +536,19 @@ SABOTAGES = [
     ("S19 (L3) le titre lu pour tout passage", "ETAT_DES_TRAVAUX.py",
      'if p.get("workflowName") in longs else None', "if True else None"),
     ("S20 (L4) les blocs de code lus", "ETAT_DES_TRAVAUX.py", 'if ligne.lstrip().startswith("```"):', "if False:"),
-    ("S11 (m2) « **DÉPLOYABLE.** » refusé", "ETAT_DES_TRAVAUX.py",
-     '    if reste.startswith("."):\n        return True\n', "    if False:\n        return True\n"),
+    # Lot INSTFIX (02-12-2026) : S11 disait « **DÉPLOYABLE.** » à accepter ; la décision du jour le refuse (un seul
+    # juge, celui d'INSTALLER, plus la forme A-1057). Les sabotages suivants gardent le nouveau juge.
+    ("S11 (INSTFIX) l'ancien juge : tout ce qui commence par DÉPLOYABLE", "ETAT_DES_TRAVAUX.py",
+     '    return MOTIF_DEPLOYABLE.match(re.sub(r"[*`_]", "", verdict).strip()) is not None',
+     '    return re.sub(r"[*`_]", "", verdict).strip().startswith("DÉPLOYABLE")'),
+    ("S21 (INSTFIX) la forme A-1057 refusée", "ETAT_DES_TRAVAUX.py",
+     '    return MOTIF_DEPLOYABLE.match(re.sub(r"[*`_]", "", verdict).strip()) is not None',
+     '    return re.sub(r"[*`_]", "", verdict).strip() == "DÉPLOYABLE"'),
+    ("S22 (INSTFIX) un reste admis après la parenthèse", "ETAT_DES_TRAVAUX.py", "[^()]*\\))?$", "[^()]*\\).*)?$"),
+    ("S23 (INSTFIX) la question à Jean-Luc ignorée par ranger", "ETAT_DES_TRAVAUX.py",
+     '    if faits.get("question"):', "    if False:"),
+    ("S24 (INSTFIX) la question lue dans les blocs de code", "ETAT_DES_TRAVAUX.py",
+     "        if not dans_un_bloc:\n            rendu.append", "        if True:\n            rendu.append"),
 ]
 
 

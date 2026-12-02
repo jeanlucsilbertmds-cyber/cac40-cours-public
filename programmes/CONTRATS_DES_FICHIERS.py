@@ -2389,9 +2389,8 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
       « <case> : <motif> », dans l'ordre des cases du contrat. Exemple réel (19-11-2026) : MA200-S1 rend, entre
       autres, « univers : mnémonique(s) absent(s) du référentiel : A TRANCHER — VOIR ETUDE_REF ».
       [rend: 1]
-    ⑥ TRAITEMENT — ① `id` vide (VIDE du juge) → refus · ② `J.porte_0` ; si elle rend DEUX valeurs (période mal formée,
-      son ⑨ ①, trou T2), la rappeler sur la fiche sans période pour avoir AUSSI les autres manques, et garder le motif
-      précis de la période · ③ si aucune case du signal n'est refusée : `J.signal_de_la_fiche` (le module existe, se
+    ⑥ TRAITEMENT — ① `id` vide (VIDE du juge) → refus · ② `J.porte_0`, qui rend tous les manques, motif précis
+      d'une période mal formée en tête (trou T2 ; depuis le 02-12-2026, lot E1FIX, plus de second appel) · ③ si aucune case du signal n'est refusée : `J.signal_de_la_fiche` (le module existe, se
       déclare, se charge, la fonction existe, les réglages s'appliquent) · ④ univers lisible (non vide) : les codes de
       `J.mnemoniques_de_l_univers` absents de `J.table_mnemoniques` du référentiel, par
       `J.mnemoniques_absents_du_referentiel` (la règle du soir) ; puis, période lue par `J.bornes_de_la_periode` (la
@@ -2449,12 +2448,11 @@ def manques_du_contrat(fiche, racine, J=None, mod_pos=None):
     refus = []
     if (fiche.get("id") or "").strip().lower() in J.VIDE:
         refus.append(("id", "aucun identifiant"))
-    # ② LA PORTE DU JUGE, ET TOUS SES MANQUES MÊME QUAND LA PÉRIODE EST MAL FORMÉE (trou T2)
-    rendu = J.porte_0(fiche)
-    motifs = [str(m) for m in rendu[1]]
-    if len(rendu) == 2:
-        reste = J.porte_0(dict(fiche, periode=""))
-        motifs += [str(m) for m in reste[1] if str(m) != "periode"]
+    # ② LA PORTE DU JUGE, ET TOUS SES MANQUES MÊME QUAND LA PÉRIODE EST MAL FORMÉE (trou T2). Depuis le 02-12-2026
+    # (lot E1FIX, défaut E1-D1) `porte_0` rend TOUJOURS trois valeurs et relève elle-même tous les manques, motif de
+    # période en tête : le second appel « sans période » qui comblait le trou ici est retiré (R-708 : la propriété vit
+    # à UN endroit, la porte du juge ; le sabotage S4 de l'épreuve du contrat vise désormais la porte).
+    motifs = [str(m) for m in J.porte_0(fiche)[1]]
     for m in motifs:
         refus.append((_case_du_motif(m, CASES_DU_CONTRAT), m))
     deja = {c for c, _ in refus}
