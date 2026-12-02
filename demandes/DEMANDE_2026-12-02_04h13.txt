@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ContratNuit,ContratSabot,ProprietesBout
+pointe=9b11c88e4e089c8562b2b8be2fbd17d1247742cd
