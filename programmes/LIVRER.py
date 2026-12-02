@@ -325,10 +325,12 @@ def constantes_du_fabricant(racine):
     ② CONTEXTE D'APPEL — `main` et INSTALLER.
     ③ ENTRÉE — `racine` : la racine où lire programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py.
     ④ CONDITIONS D'ENTRÉE — Le fabricant s'importe.
-    ⑤ SORTIE — UNE valeur : un dict (relais, epreuves, groupe_long, motif_version, nom_de_demande).
+    ⑤ SORTIE — UNE valeur : un dict (relais, epreuves, groupe_long, motif_version, nom_de_demande,
+      forme_de_tranche). « forme_de_tranche » vaut None pour un fabricant sans familles de tranches (d'avant le
+      27-11-2026, ou fabricant d'épreuve) : `codes_a_jouer` ne déplie alors aucune famille.
       [rend: 1]
     ⑥ TRAITEMENT — `charger`, puis lecture de CIRCUIT_RELAIS, CIRCUIT_EPREUVES, CIRCUITS_DU_GROUPE_LONG,
-      MOTIF_DE_VERSION, NOM_DE_DEMANDE.
+      MOTIF_DE_VERSION, NOM_DE_DEMANDE, FORME_D_UNE_TRANCHE (lot TRANCHES, A-1147, 02-12-2026).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-708 : ces noms sont écrits une fois, dans le fabricant.
     ⑨ CE QUI CLOCHE — Un fabricant qui ne s'importe pas fait lever Arret(3).
@@ -340,7 +342,7 @@ def constantes_du_fabricant(racine):
         f = charger(os.path.join(racine, FABRICANT), "FABRICANT_POUR_LIVRER")
         return {"relais": os.path.basename(f.CIRCUIT_RELAIS), "epreuves": os.path.basename(f.CIRCUIT_EPREUVES),
                 "groupe_long": tuple(f.CIRCUITS_DU_GROUPE_LONG), "motif_version": f.MOTIF_DE_VERSION,
-                "nom_de_demande": f.NOM_DE_DEMANDE}
+                "nom_de_demande": f.NOM_DE_DEMANDE, "forme_de_tranche": getattr(f, "FORME_D_UNE_TRANCHE", None)}
     except Exception as e:
         raise Arret(TOMBE, f"fabricant illisible : {type(e).__name__} : {e}")
 
@@ -947,13 +949,15 @@ def sans_accents(texte):
     return "".join(c for c in unicodedata.normalize("NFD", texte) if not unicodedata.combining(c)).upper()
 
 
-def codes_a_jouer(note, table):
+def codes_a_jouer(note, table, forme_de_tranche=None):
     """Étape ③ : relève les épreuves de la section « à jouer sur GitHub » et les confronte à la table.
 
     ① RÔLE — Dire QUOI demander à GitHub, sans que le Chat le recopie de mémoire.
-    ② CONTEXTE D'APPEL — `main`.
+    ② CONTEXTE D'APPEL — `main` ; INSTALLER.prouver_les_epreuves.
     ③ ENTRÉE — `note` : le texte de echanges/A_RELIRE.md · `table` : le dict epreuves_longues de
-      tests/LANCEMENT_DES_EPREUVES.json (code → chemin, arguments).
+      tests/LANCEMENT_DES_EPREUVES.json (code → chemin, arguments, et « tranches » = N pour une famille) ·
+      `forme_de_tranche` : FORME_D_UNE_TRANCHE du fabricant (« %sT%d »), lue par `constantes_du_fabricant` (R-708 :
+      la forme d'un code de tranche n'est écrite qu'une fois, dans le fabricant) ; None → aucune famille dépliée.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — TROIS valeurs : la liste des codes (ordre de la note, sans doublon) ; la liste des noms sans code ;
       un état, « absente », « vide » (section sans élément), « aucune » ou « liste ».
@@ -962,10 +966,15 @@ def codes_a_jouer(note, table):
       plus haut. Chaque élément de liste (« - », « * », « 1. ») : son premier `texte entre accents graves`, sinon son
       premier mot. « aucune » en tête d'élément → état « aucune », SAUF s'il nomme quelque chose entre accents graves
       (« aucune autre que `X` ») : l'élément entier va aux noms sans code (N-3). Un nom est un code de la table, ou le chemin d'UNE
-      seule entrée ; sinon il est sans code (un chemin porté par deux entrées est ambigu, donc sans code).
+      seule entrée, ou (lot TRANCHES, 02-12-2026) le code d'une TRANCHE d'une famille, forme_de_tranche % (famille, k)
+      pour k de 0 à N-1 (« BancT0 »… « BancT3 ») ; sinon il est sans code (un chemin porté par deux entrées est
+      ambigu, donc sans code).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Consigne du 20-11-2026, étape ③ : « Un nom sans code fait sortir en code 2 ».
-    ⑨ CE QUI CLOCHE — Un élément sur deux lignes n'est lu que par sa première.
+    ⑨ CE QUI CLOCHE — Un élément sur deux lignes n'est lu que par sa première. Le code d'une FAMILLE nommé seul
+      (« Banc ») est rendu comme code, alors que GitHub ne joue que ses tranches : INSTALLER ne trouvera aucun
+      résultat à ce nom et refusera (consigné, non corrigé : lot réduit). Avant le 02-12-2026, un code de tranche
+      était « sans code » : INSTALLER refusait toute note qui en portait (mesuré sur la note de B1).
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -982,6 +991,12 @@ def codes_a_jouer(note, table):
     par_chemin = {}
     for code, e in table.items():
         par_chemin.setdefault(e.get("chemin"), []).append(code)
+    tranches = set()
+    if forme_de_tranche:
+        for code, e in table.items():
+            n = e.get("tranches") if isinstance(e, dict) else None
+            if isinstance(n, int) and not isinstance(n, bool) and n > 0:
+                tranches.update(forme_de_tranche % (code, k) for k in range(n))
     codes, sans, aucune = [], [], False
     for l in lignes[debut:]:
         m = re.match(r"^(#+)\s", l)
@@ -1002,7 +1017,7 @@ def codes_a_jouer(note, table):
         nom = (b.group(1) if b else (texte.split() or [""])[0]).strip()
         if not nom:
             continue
-        code = nom if nom in table else (par_chemin.get(nom, [None, None])[0]
+        code = nom if (nom in table or nom in tranches) else (par_chemin.get(nom, [None, None])[0]
                                          if len(par_chemin.get(nom, [])) == 1 else None)
         if code is None:
             sans.append(nom)
@@ -1528,7 +1543,7 @@ def main():
         with open(os.path.join(wt, TABLE), encoding="utf-8") as f:
             table = json.load(f).get("epreuves_longues", {})
         with open(os.path.join(wt, NOTE), encoding="utf-8") as f:
-            codes, sans, etat = codes_a_jouer(f.read(), table)
+            codes, sans, etat = codes_a_jouer(f.read(), table, k.get("forme_de_tranche"))
         if etat in ("absente", "vide"):
             raise Arret(NOMS, f"section « À JOUER SUR GITHUB » {etat} dans la note (une liste de codes, ou « aucune »)")
         if sans:
