@@ -916,7 +916,8 @@ def _k_moyennes(X, K, rng):
       ② Coût MESURÉ (lot ONC) : chaque tour lit le tableau n × p entier ; sur les lignes de D (p = n), un k-moyennes
       coûte de l'ordre de (K + tours) × n² opérations — c'est la MÉTHODE (dimension = nombre de versions), pas
       l'écriture.
-    ⑩ EFFET — Fait avancer `rng` ; alloue un tampon d'au plus 2 000 000 nombres (16 Mo) le temps du départ.
+    ⑩ EFFET — Fait avancer `rng` ; alloue un tampon d'au plus 2 000 000 nombres (16 Mo) le temps du départ, rendu
+      ensuite par « tampon = None » (un « del » ferait lire à pyflakes un nom indéfini dans `carres`).
     ⑪ TERMINAISON — Au plus ONC_ITERATIONS tours ; rend la main.
       [sort: non]
     """
@@ -968,7 +969,10 @@ def _k_moyennes(X, K, rng):
         centres.append(c)
         pris[c] = True
         d2 = np.minimum(d2, carres(c))
-    del tampon
+    # réparation BaremeFrais (passage 46980210976, 02-12-2026) : le tampon est rendu par « = None » et non par « del » :
+    # un « del » d'un nom que lit `carres` fait lire à pyflakes (E12) un nom indéfini dans `carres` (faux positif à
+    # l'exécution : `carres` n'est plus appelée après) ; le tampon reste rendu dès la fin du départ, comme avant
+    tampon = None
     C = X[centres].copy()
     large = n * K * X.shape[1] > 4_000_000
     xx = (X * X).sum(axis=1)[:, None] if large else None   # lot ONC : calculé une fois, identique à chaque tour

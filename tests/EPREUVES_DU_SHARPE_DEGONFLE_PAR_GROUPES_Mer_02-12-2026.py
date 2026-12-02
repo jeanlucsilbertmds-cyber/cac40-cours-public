@@ -39,7 +39,8 @@ etudes/R505_V2/preuves/B1/T0.txt à T3.txt), et que chaque sabotage les fait rou
   version « pont » ne les fusionne pas (l'ancien regroupement, refait dans l'épreuve, les fusionne : cas calibré) ·
   E1c, E1h et E3b (lot SHFIX, défaut SH-3) : la série d'un groupe est agrégée en inverse des variances · E8 (lot
   ONC) l'écriture accélérée d'ONC rend les mêmes nombres au bit près que celle du lot SHFIX (anciennes écritures
-  recopiées comme témoins, empreintes de quatre cas fixes) · E9 (lot ONC) le plafond est lu à un seul endroit
+  recopiées comme témoins, empreintes de quatre cas fixes ; E8e, réparation BaremeFrais du 02-12-2026 : `carres` à
+  plusieurs tranches dont une partielle) · E9 (lot ONC) le plafond est lu à un seul endroit
   (ONC_PLAFOND_DES_GROUPES) et le contrôle des deux plafonds refuse un jeu où le plafond peut mordre.
 ⑦ UNITÉ — Rendements : fractions par séance ; Sharpe par séance ; probabilités : fractions.
 ⑧ POURQUOI — R-731 et R-740 : une épreuve par propriété, un cas réel (R-732), des sabotages qui doivent rougir.
@@ -132,6 +133,14 @@ SABOTAGES = {
                                 "        a = sommes[lignes, pos] / ti\n", False),
     "S15_distances_faussees_d_un_bit": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py", "    d2 -= g\n",
                                         "    d2 -= g\n    d2 *= 1.0000000000000002\n", False),
+    # réparation BaremeFrais (passage 46980210976) : la tranche partielle de `carres` prend le tampon entier — vu par
+    # E8e seul (E8b n'a qu'une tranche, pleine)
+    "S18_tranche_partielle_pleine": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+                                     "            t = tampon[: b - a]\n", "            t = tampon\n", False),
+    # même réparation : la seconde tranche n'est plus écrite (distances nulles, sans exception) — vu par E8e seul
+    "S19_seconde_tranche_a_zero": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+                                   "            out[a:b] = t.sum(axis=1)\n",
+                                   "            out[a:b] = t.sum(axis=1) if a == 0 else 0.0\n", False),
     "S16_controle_des_deux_plafonds_retire": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
                                               "            if sorted(sorted(g) for g in moitie) != "
                                               "sorted(sorted(g) for g in trouves):\n", "            if False:\n",
@@ -473,7 +482,9 @@ def e8(CE):
     vidés ; 6 dégénérés à deux points distincts, où le départ tire au hasard uniforme), confrontés aux anciennes écritures recopiées ci-dessus, égalité des bits exigée ; (d) groupes entiers sur
     quatre cas fixes, confrontés aux empreintes relevées avec l'ancien code · ⑦ — · ⑧ mission du lot ONC, point 3 :
     « même graine, mêmes groupes, prouvé sur cas fixes » · ⑨ cas fictifs de 16 à 89 versions : l'égalité à 200 et
-    2 695 versions a été mesurée une fois, hors épreuve (note du lot ONC) · ⑩ imprime · ⑪ rend. [sort: non]"""
+    2 695 versions a été mesurée une fois, hors épreuve (note du lot ONC) ; (e) E8e : trois k-moyennes à 13 × 250 000,
+    où `carres` passe par deux tranches dont une partielle (les 46 tirages n'en font qu'une) · ⑩ imprime · ⑪ rend.
+    [sort: non]"""
     import hashlib
     import numpy as np
     ecarts = {"a": [], "b": [], "c": []}
@@ -502,6 +513,18 @@ def e8(CE):
     ok("E8b k-moyennes : 46 tirages (dont 6 dégénérés), mêmes étiquettes que l'ancienne écriture (même graine)",
        not ecarts["b"], ecarts["b"][:5])
     ok("E8c distances entre lignes : 46 tirages identiques au bit près", not ecarts["c"], ecarts["c"][:5])
+    # E8e (réparation BaremeFrais, passage 46980210976, 02-12-2026) : les 46 tirages de E8b ont au plus 119 colonnes,
+    # donc UNE seule tranche dans `carres` (tranche = n) — le chemin à plusieurs tranches, dont une partielle, n'était
+    # jamais parcouru. 13 lignes × 250 000 colonnes : tranche = 2 000 000 // 250 000 = 8, deux tranches (8 puis 5).
+    faux_e = []
+    for g in range(3):
+        Xe = np.random.default_rng(100 + g).normal(size=(13, 250_000))
+        if not np.array_equal(_ancien_k_moyennes(np, Xe, 3, np.random.default_rng(g), CE.ONC_ITERATIONS),
+                              CE._k_moyennes(Xe, 3, np.random.default_rng(g))):
+            faux_e.append(g)
+        del Xe
+    ok("E8e k-moyennes à plusieurs tranches (13 × 250 000, tranches de 8 puis 5) : mêmes étiquettes, 3 graines",
+       not faux_e, faux_e)
     rendu = {}
     for cas, attendu in sorted(EMPREINTES_ONC_SHFIX.items()):
         m, F, graine, bruit, plafond = cas

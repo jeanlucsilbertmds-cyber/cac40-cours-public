@@ -285,7 +285,12 @@ EPROUVES_AILLEURS = {
                                        "autre barème » (la taxe payée de part et d'autre, C15) et ses sabotages C15",
     # 21-11-2026 : posée par le contrat de stratégie (38bec5772, A-923). Elle ne CHIFFRE aucun frais : elle demande à
     # `cout_d_un_ordre` si chaque achat SE chiffre (LookupError → refus de l'univers nommé, année comprise).
-    ("CONTRATS_DES_FICHIERS.py", "manques_du_contrat"): "tests/EPREUVES_DU_CONTRAT_DE_STRATEGIE_Jeu_19-11-2026.py, "
+    # 02-12-2026 (réparation BaremeFrais, passage 46980210976) : le lot UNIVERS2 (a449e5415) a déplacé cette boucle de
+    # `manques_du_contrat` vers `frais_non_chiffrables`, que `manques_du_contrat` appelle ; `manques_du_contrat`
+    # n'appelle plus `cout_d_un_ordre` (mesuré par l'AST au 02-12-2026 : seule `frais_non_chiffrables` l'appelle dans
+    # ce module). L'entrée suit la boucle ; les sabotages S8 et S11 de l'épreuve du contrat visent désormais
+    # `frais_non_chiffrables` (mêmes textes, moins indentés).
+    ("CONTRATS_DES_FICHIERS.py", "frais_non_chiffrables"): "tests/EPREUVES_DU_CONTRAT_DE_STRATEGIE_Jeu_19-11-2026.py, "
                                        "cas E5 (AIR sans ligne VALEURS_TTF 2025 : refus « univers : AIR … 2025 »), E5b "
                                        "(année sans liste) et E18 (VALEURS_TTF absent : ContratImpossible), et leurs "
                                        "sabotages S8 (→ E5b) et S11 (→ E18)",
