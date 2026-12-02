@@ -5963,6 +5963,27 @@ def main():
     except _VC.Impossible as _e:
         print("ARRET : la fiche visée %s ne désigne pas UNE fiche : %s. Rien n'est juge." % (cible, _e))
         return 2
+    # LE RÉGLAGE « QUAND JOUER » D'UNE VERSION DE MOULINETTE (A-1163 ①, décision déléguée au Chat le 02-12-2026 à
+    # 18h24) : le registre n'a pas de colonne `quand_jouer`, et l'enchaîneur ne la recopie pas ; pour une fiche MARQUÉE
+    # (A-921), le juge lit le réglage dans la combinatoire de SA chaîne (`_VC.quand_jouer_de_la_chaine`, la seule
+    # définition) et le pose sur la fiche AVANT la porte de la chaîne et avant tout jeu : l'empreinte des réglages
+    # confrontée à ② et le jeu sur la période (puis les 30 % de `juger`) portent alors le réglage joué par ②. Avant le
+    # 02-12-2026, une version BAISSE_CALME était refusée (empreinte f22b… contre 2ab9…, mesure de l'agent QUAND).
+    # Réglage illisible ou en conflit : la fiche visée arrête tout (2), une autre est EN ÉCHEC, plus bas.
+    _qj_refus = {}
+    for _f in ([_visee] if _visee is not None else ([] if cible else fiches)):
+        try:
+            _qj_chaine = _VC.quand_jouer_de_la_chaine(os.path.abspath(base), _f)
+        except _VC.Impossible as _e:
+            _qj_refus[id(_f)] = "réglage « quand jouer » de la chaîne introuvable (A-1163) : %s" % _e
+            continue
+        if _qj_chaine is not None:
+            _f["quand_jouer"] = _qj_chaine
+            print("QUAND JOUER (A-1163) : %s joue « %s », lu dans la combinatoire de sa chaîne\n"
+                  % (_f.get("id"), _f.get("quand_jouer")))
+    if _visee is not None and id(_visee) in _qj_refus:
+        print("ARRET (A-1163) : %s. Rien n'est juge." % _qj_refus[id(_visee)])
+        return 2
     # LA PORTE DE LA CHAÎNE POUR LA FICHE VISÉE (A-919, A-921), avant tout calcul : refus → 1, contrôle impossible → 2.
     for _f in ([_visee] if _visee is not None else []):
         try:
@@ -6097,8 +6118,9 @@ def main():
         # LA PORTE DE LA CHAÎNE, FICHE PAR FICHE quand aucune n'est visée (A-919, A-921) : une fiche marquée refusée, ou
         # dont la vérification n'a pas pu tourner, est EN ÉCHEC ; elle seule — les suivantes sont jugées.
         try:
-            _porte = None if cible else _VC.porte_du_juge(os.path.abspath(base), f, J=sys.modules[__name__],
-                                                          mod_pos=mod_pos)
+            # un réglage « quand jouer » de la chaîne introuvable (A-1163) : la fiche est EN ÉCHEC, sans autre porte
+            _porte = [_qj_refus[id(f)]] if id(f) in _qj_refus else \
+                None if cible else _VC.porte_du_juge(os.path.abspath(base), f, J=sys.modules[__name__], mod_pos=mod_pos)
         except _VC.Impossible as _e:
             _porte = ["vérification impossible : %s" % _e]
         if _porte:
@@ -6192,6 +6214,9 @@ def main():
             _ligne_signal += ("\n    ATTENTION - TROUS NON EXPLIQUES DANS L'UNIVERS (nature non decidee, R-111 ⑤) : %d seance(s) "
                               "sur %d valeur(s) — %s" % (sum(x[1] for x in _trous_nx), len(_trous_nx),
                                                          " . ".join("%s %d (%s..%s)" % x for x in _trous_nx[:6])))
+        if _tm is not None:   # A-1163 : le réglage joué et le compte des opérations, dits après le résultat (M3)
+            _ligne_signal += ("\n    quand jouer : « %s » · OPERATIONS JOUEES (A-1163) : %d"
+                              % (f.get("quand_jouer"), len(ops)))
         _filtres = (f.get("filtres") or "").strip()
         if _filtres.lower() not in VIDE:
             _ligne_signal += "\n    filtres non joués : %s" % _filtres
