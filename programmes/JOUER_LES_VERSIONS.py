@@ -288,7 +288,8 @@ def assembler(arguments):
     provisoire renommé · ⑦ (lot SERIESK, 28-11-2026) les SÉRIES QUOTIDIENNES de chaque tranche, à côté d'elle, lues par
     `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_les_series_par_version` avec la frontière commune : refus d'une tranche
     sans séries, d'une série d'une version hors de sa tranche, d'une séance à la frontière ou après, et de calendriers
-    qui ne sont pas les débuts d'une même liste de séances ; réunies à côté du fichier assemblé.
+    qui ne sont pas les débuts d'une même liste de séances ; réunies à côté du fichier assemblé — refus d'un fichier
+    de séries déjà présent, APRÈS tous les refus de contenu (S4m d'Enchainer, 02-12-2026).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — le tri exige un fichier par essai.
     ⑨ CE QUI CLOCHE — les chiffres ne sont pas rejoués : l'assemblage recopie. `--cours=` compare des NOMS de
@@ -312,8 +313,6 @@ def assembler(arguments):
     if os.path.exists(f_out):
         return arreter("le fichier de résultats existe déjà : %s" % f_out)
     f_series = C.chemin_des_series_a_cote(f_out)
-    if os.path.exists(f_series) or os.path.exists(f_series + ".en_cours"):
-        return arreter("le fichier des séries existe déjà : %s" % f_series)
     ids = [v["id_version"] for v in csv.DictReader(open(f_comb, encoding="utf-8-sig"))]
     vus, par_tranche = {}, {}
     for f in tranches:
@@ -379,6 +378,11 @@ def assembler(arguments):
             return arreter("%s : les séances de ses séries ne sont pas le début de celles des autres tranches" % f)
     rang = {i: n for n, i in enumerate(ids)}
     lignes_s.sort(key=lambda l: (rang[l[0]], l[1]))
+    # LE REFUS D'ÉCRASER LES SÉRIES VIENT APRÈS LES REFUS DE CONTENU (épreuve longue Enchainer, S4m, passage 46792601045,
+    # 02-12-2026) : un assemblage retiré laisse ses séries à côté ; refuser d'abord sur elles masquait le vrai motif
+    # (« versions de la combinatoire sans résultat »). Le refus demeure : rien n'est jamais écrasé.
+    if os.path.exists(f_series) or os.path.exists(f_series + ".en_cours"):
+        return arreter("le fichier des séries existe déjà : %s" % f_series)
     prov_s = ecrire_les_series(f_series, lignes_s, C)
     with open(f_out + ".en_cours", "x", encoding="utf-8", newline="") as s:
         w = csv.DictWriter(s, fieldnames=list(C.RESULTATS_DES_VERSIONS))
