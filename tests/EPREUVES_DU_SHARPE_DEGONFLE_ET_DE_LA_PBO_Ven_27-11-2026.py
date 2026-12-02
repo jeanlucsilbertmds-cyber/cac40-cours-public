@@ -394,6 +394,10 @@ def cas(prog, racine):
         ok("E8n une probabilité non finie rend (None, raison)", nan_m is None and "non finie" in nan_r, (nan_m, nan_r))
 
         def grille(cas, externes):
+            # lot SHARPE (A-1152, 02-12-2026) : la grille confronte à k les VERSIONS COUVERTES par les groupes ; une
+            # mesure à N = k est le cas où chaque version forme son propre groupe : versions couvertes = N
+            externes = {c: (dict(v, versions_couvertes=v["nombre_d_essais"]) if c == "sharpe_degonfle" and
+                            isinstance(v, dict) and "versions_couvertes" not in v else v) for c, v in externes.items()}
             return J.grille_de_validation(table, cas, k, mesures_externes=externes)
         g2, g1 = grille("2", {"sharpe_degonfle": m}), grille("1", {})
         ok("E8d cas 2 : le gain > 0 (calcul A) est un AFFICHAGE ; cas 1 : une CONDITION (inchangé)",
@@ -404,7 +408,8 @@ def cas(prog, racine):
            c1["etat"] == "PASSE" and c1["seuil"] == 0.05 and 1.0 - m["sharpe_degonfle"] < 0.05, c1)
         # D2 (relecture V1) : 0,05 ÷ k ≤ 1 − p < 0,05 — la frontière qui sépare la loi corrigée de l'erreur
         g20 = J.grille_de_validation(table, "2", 20, mesures_externes={"sharpe_degonfle": {"sharpe_degonfle": 0.97,
-                                                                                            "nombre_d_essais": 20}})
+                                                                                            "nombre_d_essais": 20,
+                                                                                            "versions_couvertes": 20}})
         c20 = g20["controles"]["sharpe_degonfle"]
         ok("E8j k = 20, 1 − p = 0,03 : entre 0,05 ÷ 20 = 0,0025 et 0,05 → PASSE (A-1095 corrigée)",
            0.05 / 20 <= 1.0 - 0.97 < 0.05 and c20["etat"] == "PASSE" and c20["seuil"] == 0.05, c20)
@@ -486,7 +491,7 @@ def cas(prog, racine):
         for kk in (1, 5, 20, 100):
             dsr = lambda sr, kk=kk: M.sharpe_degonfle(sr, kk, v if kk > 1 else None, t, 0.0, 3.0)["probabilite"]
             par_la_grille = minimum(lambda sr, kk=kk: J.grille_de_validation(table, "2", kk, mesures_externes={
-                "sharpe_degonfle": {"sharpe_degonfle": dsr(sr), "nombre_d_essais": kk}})["controles"]["sharpe_degonfle"]["etat"] == "PASSE")
+                "sharpe_degonfle": {"sharpe_degonfle": dsr(sr), "nombre_d_essais": kk, "versions_couvertes": kk}})["controles"]["sharpe_degonfle"]["etat"] == "PASSE")
             article = minimum(lambda sr: dsr(sr) > 0.95)
             ancienne = minimum(lambda sr, kk=kk: 1.0 - dsr(sr) < 0.05 / kk)
             lignes.append((kk, par_la_grille, article, ancienne))

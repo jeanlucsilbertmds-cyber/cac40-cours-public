@@ -1928,7 +1928,9 @@ DETAILS_DES_CONTROLES = {
     "kelly": ["kelly", "gain_moyen_net_eur"],
     # S_dsr (n°109) : sans nombre d'essais compté, l'état est INCONNU (A-525), jamais 0 ni 1
     "surapprentissage": ["pbo", "nombre_d_essais"],
-    "sharpe_degonfle": ["sharpe_degonfle", "nombre_d_essais"],
+    # Lot SHARPE (02-12-2026, A-1152) : « nombre_d_essais » est N, le NOMBRE DE GROUPES de versions semblables ;
+    # « versions_couvertes » est le nombre de versions dans ces groupes, que la grille confronte à k (D2 du tour 3).
+    "sharpe_degonfle": ["sharpe_degonfle", "nombre_d_essais", "versions_couvertes"],
 }
 # Une époque du contrôle ⑦, dans la liste `detail.epoques` (lot S_per).
 EPOQUE_DU_VERDICT = ["debut", "fin", "n_operations", "gain_moyen_eur", "p_perdante", "gagnante"]
@@ -3104,8 +3106,9 @@ MESUREURS_DU_JUGE = {
     # rendement quotidien du compte de chaque version (A-1071, lot W2b) — un mesureur (racine, fiche, ops) qui rendrait
     # toujours « impossible » ferait croire le contrôle branché (L3, 27-11-2026).
     "surapprentissage": None,
-    # R-505 v2, étape 5, contrôle 1 (A-1095) : le calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle`, qui prend
-    # la série quotidienne du compte de la version, k et les Sharpe des essais) ; SANS AUTEUR À LA PORTE pour la même
+    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes, V sur les groupes) : le
+    # calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`, qui prend la série quotidienne du compte
+    # de la version et les séries des versions envoyées, rangées par groupes de versions semblables) ; SANS AUTEUR À LA PORTE pour la même
     # raison (A-1071, W2b) et parce que la porte juge UNE fiche, alors que la variance des Sharpe porte sur les k essais.
     "sharpe_degonfle": None,
 }

@@ -3910,6 +3910,60 @@ def mesurer_le_sharpe_degonfle(rendements, k, sharpes_des_essais):
     return m, ""
 
 
+# CE QUE LA GRILLE CONFRONTE À k, PAR CONTRÔLE (défaut D2 du relecteur du tour 3 : une correction qui couvre moins
+# d'essais que de stratégies jugées corrige moins que promis). Surapprentissage : le nombre d'essais de la mesure.
+# Sharpe dégonflé : les VERSIONS COUVERTES par les groupes, parce que depuis A-1152 (Jean-Luc, 02-12-2026 à 13h43,
+# « Oui, prends la façon publiée ») son nombre d'essais N est le NOMBRE DE GROUPES, plus petit que k par construction.
+ESSAIS_CONFRONTES_A_K = {"surapprentissage": "nombre_d_essais", "sharpe_degonfle": "versions_couvertes"}
+
+
+def mesurer_le_sharpe_degonfle_par_groupes(rendements, series_par_groupe):
+    """Rend la mesure `sharpe_degonfle` du contrôle 1 À LA FAÇON DES AUTEURS (A-1152), ou la raison.
+
+    ① RÔLE — Le mesureur du contrôle 1 de l'étape 5 de R-505 v2 : la stratégie gagne plus que le meilleur des essais
+      sans talent ne ferait par chance — calculé par le Sharpe dégonflé, V sur les GROUPES de versions semblables et
+      N = le NOMBRE DE GROUPES (décision de Jean-Luc du 02-12-2026 à 13h43, A-1152, qui remplace « N = k » d'A-1137 ;
+      R-505 v2, ligne `sharpe_degonfle_ecart_des_essais`). La grille compare ensuite 1 − Sharpe dégonflé au seuil
+      qu'elle LIT (clé `sharpe_degonfle_risque_maximum`, 0,05, SANS division par k ; A-1095 corrigée le 27-11-2026 à
+      21h19 ; Bailey et López de Prado 2014 comparent la probabilité à 0,95).
+    ② CONTEXTE D'APPEL — Le juge (pas encore : `CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE["sharpe_degonfle"]` reste
+      None tant que la série du compte au jour le jour, A-1071, n'existe pas) ; les épreuves
+      tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py.
+    ③ ENTRÉE — `rendements` : la série quotidienne du compte de la version jugée, une FRACTION par séance, sur les
+      séances d'examen · `series_par_groupe` : les groupes de versions semblables envoyées au juge (formés par
+      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`), chaque groupe étant la liste des séries
+      de ses versions sur les MÊMES séances.
+    ④ CONDITIONS D'ENTRÉE — Celles de `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes`.
+    ⑤ SORTIE — DEUX valeurs : la mesure (le dictionnaire de `sharpe_degonfle_par_groupes`, avec les champs du contrat
+      DETAILS_DES_CONTROLES["sharpe_degonfle"] : `sharpe_degonfle`, la probabilité NON ARRONDIE ; `nombre_d_essais` =
+      N = nombre de groupes ; `versions_couvertes`), ou None ; et la raison (vide si mesurée).
+      [rend: 2]
+    ⑥ TRAITEMENT — appeler `sharpe_degonfle_par_groupes` ; une ValueError ou une ArithmeticError, ou une probabilité
+      hors de [0, 1] ou non finie, devient (None, sa raison) ; sinon recopier la probabilité sous le nom du contrat.
+    ⑦ UNITÉ — Probabilité : fraction entre 0 et 1 ; Sharpe : par séance.
+    ⑧ POURQUOI — Même forme que `mesurer_le_sharpe_degonfle` (la grille ne reçoit que des mesures) ; le calcul vit à
+      UN seul endroit, `MODULE_SHARPE_DEGONFLE`, appelé aussi par le banc (R-708).
+    ⑨ CE QUI CLOCHE — ① Voir ⑨ de `sharpe_degonfle_par_groupes` (sur le banc B1, un seul groupe par idée : N = 1, aucun
+      dégonflage). ② `mesurer_le_sharpe_degonfle` (N = k) reste en place, appelée par MODULE_COURBE_DU_COMPTE et des
+      épreuves ; elle ne porte pas `versions_couvertes` : sa mesure rend désormais le contrôle 1 INCONNU à la grille.
+      La retirer ou la garder revient au relecteur et à Jean-Luc (R-751 ⑩ : rien ne se supprime sans accord).
+    ⑩ EFFET — Charge MODULE_SHARPE_DEGONFLE au premier appel.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import math
+    try:
+        r = _module_du_sharpe_degonfle().sharpe_degonfle_par_groupes(rendements, series_par_groupe)
+    except (ValueError, ArithmeticError) as e:
+        return None, "Sharpe dégonflé non calculable : %s: %s" % (type(e).__name__, e)
+    p = r.get("probabilite")
+    if isinstance(p, bool) or not isinstance(p, float) or not math.isfinite(p) or not 0.0 <= p <= 1.0:
+        return None, "Sharpe dégonflé non calculable : probabilité %r hors de [0, 1] ou non finie" % (p,)
+    m = dict(r)
+    m["sharpe_degonfle"] = r["probabilite"]
+    return m, ""
+
+
 def table_des_seuils_en_attente(racine):
     """Rend, au format de `table_de_la_loi`, les seuils de R-505 v2 que le REGISTRE ne porte pas encore.
 
@@ -4585,13 +4639,16 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
             m, r = _mesure(externes.get(cle), cle)
             if m is None:
                 c[cle] = _controle("INCONNU", raison=r)
-            elif kk is None or m["nombre_d_essais"] < kk:
+            elif kk is None or m[ESSAIS_CONFRONTES_A_K[cle]] < kk:
                 # D2 (relecteur du tour 3) : une correction qui compte moins d'essais que de stratégies jugées corrige
                 # moins que le seuil 0,05 ÷ k ; lecture de B, la plus stricte (R-505 ⑧ ne dit pas comment se compte
-                # le nombre d'essais : A-226) — question pour Jean-Luc
-                c[cle] = _controle("INCONNU", valeur=m["nombre_d_essais"], seuil=kk, detail=m,
-                                   raison="nombre d'essais %r inférieur à k = %r (ou k inconnu) : la correction du "
-                                   "nombre d'essais ne couvre pas toutes les stratégies jugées" % (m["nombre_d_essais"], kk))
+                # le nombre d'essais : A-226). Pour le Sharpe dégonflé, A-1152 (Jean-Luc, 02-12-2026 13h43) fait de N
+                # le NOMBRE DE GROUPES, plus petit que k par construction : ce sont alors les VERSIONS COUVERTES par
+                # les groupes qui doivent couvrir k (ESSAIS_CONFRONTES_A_K)
+                n_ess = ESSAIS_CONFRONTES_A_K[cle]
+                c[cle] = _controle("INCONNU", valeur=m[n_ess], seuil=kk, detail=m,
+                                   raison="%s %r inférieur à k = %r (ou k inconnu) : la correction du "
+                                   "nombre d'essais ne couvre pas toutes les stratégies jugées" % (n_ess, m[n_ess], kk))
             elif cle == "surapprentissage":
                 # « au-dessus du seuil, la stratégie n'est pas validée » (R-505 v2, étape 5) ; l'article : « reject
                 # models for which PBO is estimated to be greater than 0.05 » — une PBO ÉGALE au seuil PASSE
@@ -4804,7 +4861,7 @@ def _mesure(detail, cle):
                                 [c for c in detail if c in attendus], attendus)
     if ecarts:
         return None, " ; ".join(ecarts)
-    entiers = {"nombre_d_essais": 1, "n_voisins": 0, "n_voisins_gagnants": 0}
+    entiers = {"nombre_d_essais": 1, "versions_couvertes": 1, "n_voisins": 0, "n_voisins_gagnants": 0}
     for c in attendus:
         v = detail[c]
         if c in entiers:
