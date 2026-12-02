@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=VeriteJuge,VenteUnique,Moulinette,JugeLecteur,Lanceur,Pilotage,ContratNuit,ContratSabot,BaremeFrais,ChaineC5,Enchainer,EssaisRessemblance,Tri,MoulinetteEssai,ChronoEssai,LectureFiche,RsiRebond,PorteEntree,VingtAns,LectureCours,EssaiSansRegard,ProprietesChaine,ProprietesSabot,ProprietesBout,CircuitPublic,ProprietesBoutSabot,LivrerSabots,EtatTravauxSabot,MoulEssaiT0,MoulEssaiT1,MoulEssaiT2,ShB1,Bloc5A,MoulCompo,ProprietesSuite,ProprietesSuiteSabot
+pointe=a8ebd98fe8794ac506402dc9e0b74226eb73ec1d
