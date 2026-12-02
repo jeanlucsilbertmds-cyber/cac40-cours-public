@@ -50,9 +50,13 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
 ⑧ POURQUOI — Voir le sens en tête. La simulation du maximum est retenue parce qu'elle « ne dépend d'aucun seuil choisi,
   et c'est exactement la question posée » (expert, §4 point 2) ; les autres méthodes divergent de 65 à 2 509 sur nos
   données (Nyholt, Galwey, Li et Ji, regroupements à seuil ; expert, §3, point 4 de la lecture).
-⑨ CE QUI CLOCHE — ① La série quotidienne de chaque version n'est pas encore fabriquée par le circuit (A-1071, lot W2b) :
-  les fonctions la prennent en paramètre ; le calibrage refait la série comme l'expert (valorisée chaque soir), ce qui
-  est une SECONDE fabrication, provisoire, à remplacer par celle de W2b dès qu'elle existe (R-708). ② La contre-expertise
+⑨ CE QUI CLOCHE — ① DEPUIS LE LOT SERIESK (28-11-2026), la série quotidienne de chaque version est écrite par la
+  moulinette (`JOUER_LES_VERSIONS.series_des_versions`, fabrication de `MODULE_COURBE_DU_COMPTE.courbe_du_compte`, lot
+  W2b) et LUE ici (`lire_les_series_par_version`) : le calibrage de k ne la refait plus. RESTE une seconde fabrication,
+  `_serie_valorisee_chaque_soir`, pour la seule ressemblance EN UN JETON du calibrage (affichée, non comparée) et les
+  épreuves tests/EPREUVES_DE_LA_RESSEMBLANCE : la moulinette n'écrit que les séries en jetons illimités ; à remplacer
+  quand la mise en service lira des séries « un jeton » écrites par le circuit (R-708). `_jouer_les_versions_de_c5`
+  n'est plus appelé par le calibrage (gardé : rien ne se supprime sans accord). ② La contre-expertise
   du 14-11-2026 (CONTRE_EXPERTISE_ESSAIS_SEMBLABLES_Sam_14-11-2026.md, §4 ; « corrections appliquées sans question »,
   A-774) demandait le quantile du maximum de la statistique DU JUGE par rééchantillonnage stationnaire, sur la famille
   entière en un seul maximum ; la loi v2 a retenu le nombre de l'expert (point ⑨) : ce programme suit la loi, l'écart est
@@ -62,7 +66,9 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
   2 et script `combine.py`) et « au moins une fois sur deux » (loi) : le programme applique « ≥ », comme la définition
   et le script du collège ; signalé dans la note.
 ⑩ EFFET — Les fonctions de mesure ne lisent ni n'écrivent rien, sauf `lire_les_seuils` et `strategies_deja_jugees`
-  (lecture). Le calibrage lit le dépôt et lance le juge en mémoire (`JUGE_DES_STRATEGIES.jouer`) ; il n'écrit rien.
+  (lecture), et les deux lecteurs de séries. Le calibrage lance la moulinette (JOUER_LES_VERSIONS) dans un processus,
+  sur un dossier temporaire qu'il efface, et le juge en mémoire (`JUGE_DES_STRATEGIES.jouer`) pour les cinq versions de
+  la ressemblance affichée ; il n'écrit rien sous la racine.
 ⑪ TERMINAISON — Le chargement rend la main ; `main` sort par sys.exit.
 ⑫ DÉFINITIONS
   une version : une stratégie déclinée par la moulinette ; « une version est équivalent à une nouvelle stratégie »
@@ -564,38 +570,37 @@ def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, 
             "empreinte_des_series": empreinte_des_series(series_des_versions_envoyees), "avant": avant}
 
 
-def lire_les_series_des_versions_envoyees(racine, fiche_id):
-    """Rend les gains quotidiens de chaque version envoyée au juge pour une fiche, alignés sur leurs séances communes.
+def lire_les_series_par_version(chemin, frontiere=None):
+    """Lit un fichier de séries quotidiennes au format du contrat et rend {version : {date : gain}}, ou None et la raison.
 
-    ① RÔLE — Donner à `compter_les_essais` son entrée, lue à UN endroit déclaré au contrat
-      (`CONTRATS_DES_FICHIERS.SERIES_DES_VERSIONS_ENVOYEES`, champs `SERIE_D_UNE_VERSION_ENVOYEE`).
-    ② CONTEXTE D'APPEL — `k_du_juge`.
-    ③ ENTRÉE — `racine` : le dépôt · `fiche_id` : l'identifiant de la fiche jugée.
+    ① RÔLE — LA lecture unique (R-708) du fichier SERIE_D_UNE_VERSION_ENVOYEE, qu'il soit au chemin du juge
+      (`lire_les_series_des_versions_envoyees`), à côté des résultats de la moulinette (`calibrer_sur_c5`) ou d'une
+      tranche (`JOUER_LES_VERSIONS.assembler`) — lot SERIESK, 28-11-2026.
+    ② CONTEXTE D'APPEL — `lire_les_series_des_versions_envoyees` ; `calibrer_sur_c5` ; `JOUER_LES_VERSIONS.assembler` ;
+      les épreuves.
+    ③ ENTRÉE — `chemin` : le fichier · `frontiere` : la frontière 70/30 (AAAA-MM-JJ) ou None.
     ④ CONDITIONS D'ENTRÉE — Le fichier, s'il existe, a l'en-tête du contrat ; dates AAAA-MM-JJ ; gains en euros, finis.
-    ⑤ SORTIE — DEUX valeurs : (la liste des séries, une par version, toutes de la même longueur ; None si le fichier
-      manque ou est illisible) et la raison (texte vide si tout est lu).
+    ⑤ SORTIE — DEUX valeurs : ({id_version : {date : gain}} ; None si le fichier manque, est illisible, porte une date
+      en double pour une version ou, `frontiere` donnée, une date à la frontière ou après) et la raison (vide si tout
+      est lu).
       [rend: 2]
-    ⑥ TRAITEMENT — ① chemin du contrat · ② absent → (None, raison) · ③ lire les lignes, en-tête confronté au contrat ·
-      ④ calendrier = l'union triée des dates · ⑤ chaque version alignée par `aligner_sur_le_calendrier` (0 les jours
-      sans gain).
+    ⑥ TRAITEMENT — ① absent → (None, raison) · ② en-tête confronté au contrat · ③ chaque ligne : gain fini, date non
+      répétée pour la version, date avant la frontière si elle est donnée.
     ⑦ UNITÉ — Euros par séance.
-    ⑧ POURQUOI — A-1082 (Jean-Luc, 27-11-2026 à 16h46, « 1 ») : k compte les versions RÉELLEMENT envoyées au juge,
-      regroupées par ressemblance de leurs gains quotidiens (A-772) ; ces gains doivent donc être lus, pas supposés.
-    ⑨ CE QUI CLOCHE — ① AU 28-11-2026, AUCUN PROGRAMME N'ÉCRIT CE FICHIER : la moulinette (JOUER_LES_VERSIONS) ne
-      garde que des totaux par version (contrat RESULTATS_DES_VERSIONS). Tant que l'écrivain manque, k est INCONNU et
-      aucun verdict n'est rendu (réunion I1 ; à porter en Section 0 du BACKLOG). ② Les gains doivent être mesurés sur
-      les 70 % (expert, §4 point 3) : ce lecteur ne le vérifie pas, c'est à l'écrivain de le garantir.
+    ⑧ POURQUOI — k se mesure sur les 70 % (expert, §4 point 3 ; R-505 v2, étape 3) : une date des 30 % dans les séries
+      est refusée ici dès que l'appelant connaît la frontière, jamais seulement supposée absente.
+    ⑨ CE QUI CLOCHE — Sans `frontiere` (le juge, `k_du_juge`, ne la passe pas au 28-11-2026), la garantie des 70 %
+      repose sur l'écrivain (`JOUER_LES_VERSIONS.series_des_versions`, qui refuse).
     ⑩ EFFET — Lit un fichier.
-    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé (rend None et la raison).
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé.
       [sort: non]
     """
     import csv
-    sys.path.insert(0, os.path.join(racine, "programmes"))
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
     import CONTRATS_DES_FICHIERS as CT
-    chemin = os.path.join(racine, CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche_id))
     if not os.path.isfile(chemin):
         return None, ("séries des versions envoyées au juge absentes (%s) : k par ressemblance (A-1082) incalculable"
-                      % os.path.relpath(chemin, racine))
+                      % chemin)
     par_version = {}
     try:
         with open(chemin, encoding="utf-8", newline="") as f:
@@ -606,12 +611,49 @@ def lire_les_series_des_versions_envoyees(racine, fiche_id):
                 g = float(ligne["gain_eur"])
                 if not math.isfinite(g):
                     return None, "gain non fini pour %s le %s" % (ligne["id_version"], ligne["date"])
+                if frontiere is not None and ligne["date"] >= frontiere:
+                    return None, ("%s le %s : séance à la frontière 70/30 (%s) ou après — k se mesure sur les 70 %% "
+                                  "seulement" % (ligne["id_version"], ligne["date"], frontiere))
                 d = par_version.setdefault(ligne["id_version"], {})
                 if ligne["date"] in d:
                     return None, "date en double pour %s : %s" % (ligne["id_version"], ligne["date"])
                 d[ligne["date"]] = g
-    except (OSError, ValueError, KeyError) as ex:
+    except (OSError, ValueError, KeyError, TypeError) as ex:
         return None, "séries illisibles : %s: %s" % (type(ex).__name__, ex)
+    return par_version, ""
+
+
+def lire_les_series_des_versions_envoyees(racine, fiche_id):
+    """Rend les gains quotidiens de chaque version envoyée au juge pour une fiche, alignés sur leurs séances communes.
+
+    ① RÔLE — Donner à `compter_les_essais` son entrée, lue à UN endroit déclaré au contrat
+      (`CONTRATS_DES_FICHIERS.SERIES_DES_VERSIONS_ENVOYEES`, champs `SERIE_D_UNE_VERSION_ENVOYEE`).
+    ② CONTEXTE D'APPEL — `k_du_juge`.
+    ③ ENTRÉE — `racine` : le dépôt · `fiche_id` : l'identifiant de la fiche jugée.
+    ④ CONDITIONS D'ENTRÉE — Celles de `lire_les_series_par_version`.
+    ⑤ SORTIE — DEUX valeurs : (la liste des séries, une par version, toutes de la même longueur ; None si le fichier
+      manque ou est illisible) et la raison (texte vide si tout est lu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① chemin du contrat · ② `lire_les_series_par_version` (absent ou illisible → (None, raison)) ·
+      ③ calendrier = l'union triée des dates · ④ chaque version alignée par `aligner_sur_le_calendrier` (0 les jours
+      sans gain), dans l'ordre trié des identifiants.
+    ⑦ UNITÉ — Euros par séance.
+    ⑧ POURQUOI — A-1082 (Jean-Luc, 27-11-2026 à 16h46, « 1 ») : k compte les versions RÉELLEMENT envoyées au juge,
+      regroupées par ressemblance de leurs gains quotidiens (A-772) ; ces gains doivent donc être lus, pas supposés.
+    ⑨ CE QUI CLOCHE — ① DEPUIS LE LOT SERIESK (28-11-2026), la moulinette écrit ces séries
+      (`JOUER_LES_VERSIONS.series_des_versions`, à côté de ses résultats) et l'enchaîneur les pose à ce chemin à l'étape
+      juger ; une fiche jugée hors de la chaîne n'en a pas : k reste INCONNU. ② Les gains doivent être mesurés sur les
+      70 % (expert, §4 point 3) : sans la frontière, ce lecteur ne le vérifie pas (voir `lire_les_series_par_version`).
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé (rend None et la raison).
+      [sort: non]
+    """
+    sys.path.insert(0, os.path.join(racine, "programmes"))
+    import CONTRATS_DES_FICHIERS as CT
+    chemin = os.path.join(racine, CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche_id))
+    par_version, raison = lire_les_series_par_version(chemin)
+    if par_version is None:
+        return None, raison.replace(chemin, os.path.relpath(chemin, racine))
     if not par_version:
         return None, "aucune version dans %s" % os.path.relpath(chemin, racine)
     cal = sorted({d for v in par_version.values() for d in v})
@@ -1074,14 +1116,21 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
 
     ① RÔLE — Le CALIBRAGE OBLIGATOIRE avant tout usage des deux mesures (mandat du lot W2c ; préférences §9bis) ;
       depuis le lot I1FIX2 (28-11-2026, A-1127), contre les chiffres de la PARTIE DE RÉGLAGE recalculés à part (REFK).
-    ② CONTEXTE D'APPEL — `main` (« --calibrer-c5 ») ; l'épreuve longue « EssaisRessemblance » sur GitHub (sans raccourci).
-    ③ ENTRÉE — `racine` : une COPIE du dépôt · `raccourci` · `processus`.
-    ④ CONDITIONS D'ENTRÉE — Celles de `_preparer_c5` ; numpy.
+    ② CONTEXTE D'APPEL — `main` (« --calibrer-c5 ») ; l'épreuve longue « EssaisRessemblance » sur GitHub (plus de 2
+      minutes : la moulinette joue les 2 695 versions).
+    ③ ENTRÉE — `racine` : une COPIE du dépôt · `raccourci`, `processus` : SANS EFFET depuis le lot SERIESK
+      (28-11-2026) — les séries viennent de la moulinette, qui joue toujours toutes les versions, en un processus ;
+      gardés pour les appels existants.
+    ④ CONDITIONS D'ENTRÉE — Celles de `_preparer_c5` ; programmes/JOUER_LES_VERSIONS.py sous la racine ; numpy.
     ⑤ SORTIE — DEUX valeurs : vrai si TOUT est reproduit, et la liste des lignes du compte rendu.
       [rend: 2]
-    ⑥ TRAITEMENT — ① rejouer (0 écart exigé) · ② calendrier de l'expert (séances des valeurs jouées, de la date de début du
-      témoin à la dernière sortie), séries valorisées chaque soir, reconstruction du gain net exigée au centime ·
-      ③ exclure les versions sans opération (série nulle), compter séances, versions avec et sans opération ·
+    ⑥ TRAITEMENT — ① LA MOULINETTE (lot SERIESK, 28-11-2026) : JOUER_LES_VERSIONS lancé sur la combinatoire de C5
+      dans un dossier temporaire ; il se compare lui-même au témoin et écrit les résultats ET les séries quotidiennes
+      (une seule fabrication : `MODULE_COURBE_DU_COMPTE.courbe_du_compte`) ; code non nul → non reproduit · ② LIRE les
+      séries (`lire_les_series_par_version`, frontière 70/30 des résultats : une séance des 30 % est refusée), calendrier
+      = union de leurs dates ; somme de chaque série arrondie au centime = gain net du TÉMOIN (lu ici, à part) ; une
+      version sans série doit avoir 0 opération au témoin ·
+      ③ compter séances, versions avec et sans opération ·
       ④ statistiques des corrélations des paires (chiffres sans hasard, égaux à la précision publiée) · ⑤ k par
       `mesurer_le_nombre_effectif` au risque lu à la loi (k plein à ±5 % de 127,01 ; k prudent ≥ k plein) · ⑥ k plein
       des sous-familles (TTE, URW, DG, univers entier, tp seul) à ±5 %, à 200 000 tirages (bruit mesuré sous 5 %) · ⑦ ressemblance en un jeton (collège) :
@@ -1094,44 +1143,82 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
       IND-001-RETEST n'est PAS rejouée : sur 2024-2026 elle serait jouée sur ses propres années d'examen (les 30 % des 20
       ans), interdit par le préambule du plan (§4) ; le chiffre du collège « 0,26 ; 21 % » reste donc non reproduit.
     ⑨ CE QUI CLOCHE — ① Le calibrage prouve le programme sur la partie de réglage de C5 (407 séances), pas la valeur de
-      la mesure sur les 20 ans. ② La ressemblance pour la mise en service (A-791) n'a plus de référence vérifiée : les
+      la mesure sur les 20 ans. ①bis La moulinette est lancée sur le fichier de cours par défaut (le maître), comme le
+      témoin ; elle dure plus de 2 minutes (épreuve longue). ② La ressemblance pour la mise en service (A-791) n'a plus de référence vérifiée : les
       chiffres du collège portaient sur l'ancienne période. ③ Les sous-familles de REFK sont tirées l'une après l'autre
       avec un même générateur ; l'outil reprend le même flux (un générateur pour toutes, dans l'ordre de REFK), mais un autre
       LAPACK (GitHub) peut signer autrement les vecteurs propres : la bande de ±5 % reste la règle.
-    ⑩ EFFET — Lance des processus ; lit des fichiers ; n'écrit rien.
-    ⑪ TERMINAISON — Rend la main ; un processus fils bloqué ne rendrait pas la main.
+    ⑩ EFFET — Lance la moulinette dans un processus ; écrit puis efface un dossier temporaire ; n'écrit rien sous la
+      racine (JOUER est lancé avec -B et écrit dans le dossier temporaire).
+    ⑪ TERMINAISON — Rend la main ; la moulinette est bornée à 3 000 s (TimeoutExpired remonte à `main`, code 2).
       [sort: non]
     """
+    import csv
+    import shutil
+    import subprocess
+    import tempfile
     import time
     import numpy as np
     debut = time.time()
-    ops, versions, lignes, ecarts = _jouer_les_versions_de_c5(racine, raccourci, processus)
-    lignes.append("durée du jeu : %.1f s" % (time.time() - debut))
-    ok = ecarts == 0
-    p = _ETAT["p"]
-    t0 = next(iter(p["temoin"].values()))
-    ids = [v["id_version"] for v in versions]
-    valeurs = sorted({o["valeur"] for v in ids for o in ops[v]})
-    fin = max(o["date_sortie"] for v in ids for o in ops[v])
-    cal = sorted({b["date"] for m in valeurs for b in p["cours"][m] if t0["periode_debut"] <= b["date"] <= fin})
-    rang = {d: i for i, d in enumerate(cal)}
-    close = {m: {b["date"]: b["close"] for b in p["cours"][m]} for m in valeurs}
-    dates_m = {m: [d for d in sorted(close[m]) if d in rang] for m in valeurs}
-    X = np.array([_serie_valorisee_chaque_soir(ops[v], close, dates_m, rang) for v in ids])
-    recon = max(abs(X[j].sum() - sum(o["net"] for o in ops[v])) for j, v in enumerate(ids))
-    lignes.append("CALENDRIER : %d séances %s -> %s ; reconstruction max |somme série - gain net| = %.6f EUR"
-                  % (len(cal), cal[0], cal[-1], recon))
-    ok = ok and recon < 0.01
+    lignes = []
+    sys.path.insert(0, os.path.join(racine, "programmes"))
+    import CONTRATS_DES_FICHIERS as CT
+    f_comb = os.path.join(racine, "donnees", "combinatoires", "COMBINATOIRE_C5E10-OBS-V1_E01.csv")
+    with open(f_comb, encoding="utf-8-sig") as f:
+        versions = list(csv.DictReader(f))
+    with open(os.path.join(racine, "donnees", "combinatoires", "TEMOIN_RESULTATS_C5E10-OBS-V1_E01.csv"),
+              encoding="utf-8-sig") as f:
+        temoin = {r["id_version"]: r for r in csv.DictReader(f)}
+    # ① LA MOULINETTE ÉCRIT LES SÉRIES (lot SERIESK) : ce programme ne les refait plus (R-708)
+    tmp = tempfile.mkdtemp(prefix="SERIESK_calibrage_")
+    try:
+        f_res = os.path.join(tmp, "RESULTATS_C5E10-OBS-V1_E01.csv")
+        r_m = subprocess.run([sys.executable, "-B", os.path.join(racine, "programmes", "JOUER_LES_VERSIONS.py"), racine,
+                              f_comb, f_res], capture_output=True, text=True, timeout=3000)
+        sortie_m = (r_m.stdout + r_m.stderr).strip().splitlines()
+        lignes.append("MOULINETTE (JOUER_LES_VERSIONS) : code %d en %.0f s" % (r_m.returncode, time.time() - debut))
+        lignes.extend("  " + l for l in sortie_m if l.startswith(("TÉMOIN DE RÉSULTATS", "SÉRIES QUOTIDIENNES", "ARRÊT")))
+        if r_m.returncode != 0:
+            lignes.extend("  " + l for l in sortie_m[-8:])
+            lignes.append("CALIBRAGE : NON REPRODUIT (la moulinette n'a pas écrit ses séries)")
+            return False, lignes
+        with open(f_res, encoding="utf-8") as f:
+            frontieres = {r["frontiere_70_30"] for r in csv.DictReader(f)}
+        if len(frontieres) != 1:
+            lignes.append("CALIBRAGE : NON REPRODUIT (frontières 70/30 multiples dans les résultats : %s)" % sorted(frontieres))
+            return False, lignes
+        frontiere = frontieres.pop()
+        lues, raison = lire_les_series_par_version(CT.chemin_des_series_a_cote(f_res), frontiere)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+    if lues is None:
+        lignes.append("SÉRIES ÉCRITES PAR LA MOULINETTE REFUSÉES : %s" % raison)
+        lignes.append("CALIBRAGE : NON REPRODUIT")
+        return False, lignes
+    # ② LECTURE : calendrier = union des dates (contrat) ; chaque série redonne le gain net du témoin au centime
+    ids_tous = [v["id_version"] for v in versions]
+    ids = [v for v in ids_tous if v in lues]
+    cal = sorted({d for g in lues.values() for d in g})
+    X = np.array([aligner_sur_le_calendrier(lues[v], cal) for v in ids])
+    ecarts_net = [v for j, v in enumerate(ids) if "%.2f" % X[j].sum() != temoin[v]["gain_net_euros"]]
+    sans_serie_avec_ops = [v for v in ids_tous if v not in lues and temoin[v]["operations"] != "0"]
+    etrangeres = sorted(set(lues) - set(ids_tous))
+    recon = max(abs(X[j].sum() - float(temoin[v]["gain_net_euros"])) for j, v in enumerate(ids))
+    lignes.append("SÉRIES LUES : %d versions × %d séances %s -> %s · somme ≠ gain net du témoin au centime : %d %s · "
+                  "versions sans série mais avec opérations au témoin : %d %s · versions hors combinatoire : %d · écart "
+                  "max au témoin %.6f EUR" % (len(ids), len(cal), cal[0], cal[-1], len(ecarts_net), ecarts_net[:3],
+                                               len(sans_serie_avec_ops), sans_serie_avec_ops[:3], len(etrangeres), recon))
+    ok = not ecarts_net and not sans_serie_avec_ops and not etrangeres
     ref = lire_les_references_du_calibrage(racine)   # I1-9 (lot I1FIX3) : hors de l'outil, au dépôt
     tol = ref["tolerance_relative_du_k_simule"]
     # A-1127 / REFK : les versions SANS AUCUNE OPÉRATION (série nulle, corrélation non définie) sont EXCLUES de la
-    # corrélation et du maximum, comme l'écrit l'expert (ligne 64) ; leur nombre est vérifié
+    # corrélation et du maximum, comme l'écrit l'expert (ligne 64) ; la moulinette ne leur écrit aucune ligne
     actives = [j for j in range(len(ids)) if X[j].std() > 0]
     bon_n = (len(cal) == ref["seances"] and len(actives) == ref["versions_avec_operations"]
-             and len(ids) - len(actives) == ref["versions_sans_operation"])
+             and len(ids_tous) - len(actives) == ref["versions_sans_operation"])
     ok = ok and bon_n
     lignes.append("SÉRIES : %d versions × %d séances ; %d avec opérations, %d sans (exclues de la corrélation) "
-                  "(référence %d séances, %d, %d) %s" % (len(ids), len(cal), len(actives), len(ids) - len(actives),
+                  "(référence %d séances, %d, %d) %s" % (len(ids_tous), len(cal), len(actives), len(ids_tous) - len(actives),
                                                          ref["seances"], ref["versions_avec_operations"],
                                                          ref["versions_sans_operation"], "REPRODUIT" if bon_n else "ÉCART"))
     Xa = X[actives]
@@ -1192,6 +1279,18 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2):
     # période et n'ont pas été recalculés sur la partie de réglage (A-1127, REFK)
     cle = {(v["tp"], v["sl"], v["horizon"], v["univers"]): v["id_version"] for v in versions}
     table = lire_les_seuils(racine)
+    # les opérations des SEULES versions affichées, rejouées par le jeu du calibrage, et valorisées sur le calendrier lu
+    _initialiser(racine)
+    p = _ETAT["p"]
+    par_id = {v["id_version"]: v for v in versions}
+    affichees = {cle[x] for x in (("0.02", "0.025", "20", entier), ("0.03", "0.025", "20", entier),
+                                  ("0.08", "0.025", "20", entier), ("0.04", "0.025", "20", "DG"),
+                                  ("0.04", "0.025", "20", "TTE"))}
+    ops = {vid: _jouer_une(par_id[vid])[1] for vid in sorted(affichees)}
+    rang = {d: i for i, d in enumerate(cal)}
+    valeurs = sorted({o["valeur"] for o_s in ops.values() for o in o_s})
+    close = {m: {b["date"]: b["close"] for b in p["cours"][m]} for m in valeurs}
+    dates_m = {m: [d for d in sorted(close[m]) if d in rang] for m in valeurs}
     for nom, a, b in (("tp2_tp3", ("0.02", "0.025", "20", entier), ("0.03", "0.025", "20", entier)),
                       ("tp2_tp8", ("0.02", "0.025", "20", entier), ("0.08", "0.025", "20", entier)),
                       ("dg_tte", ("0.04", "0.025", "20", "DG"), ("0.04", "0.025", "20", "TTE"))):

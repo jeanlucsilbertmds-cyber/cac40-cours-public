@@ -148,6 +148,9 @@ def tri_illisible(ch, c):
 def tranche_perdue_avant_assemblage(ch, c):
     """La tranche 2 n'a jamais été jouée : son témoin et l'assemblage retirés (M1 : rougir par les manquantes)."""
     os.remove(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI)))
+    # l'assemblage retiré emporte ses séries quotidiennes, écrites à côté depuis le lot SERIESK (SK-1, RELU Cowork du
+    # 02-12-2026 04h01) : sinon l'assemblage relancé refuse de les écraser
+    os.remove(_C.chemin_des_series_a_cote(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI))))
     reecrire_journal(ch, [l for l in journal(ch) if l["etape"] not in ("2-tranche-2", "2-assembler", "3-trier")])
 
 
@@ -272,6 +275,9 @@ def temoin_augmente(ch, c):
 
 def assemblage_a_refaire(ch, c):
     os.remove(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI)))
+    # l'assemblage retiré emporte ses séries quotidiennes, écrites à côté depuis le lot SERIESK (SK-1, RELU Cowork du
+    # 02-12-2026 04h01) : sinon l'assemblage relancé refuse de les écraser
+    os.remove(_C.chemin_des_series_a_cote(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI))))
     reecrire_journal(ch, [l for l in journal(ch) if l["etape"] not in ("2-assembler", "3-trier")])
 
 
