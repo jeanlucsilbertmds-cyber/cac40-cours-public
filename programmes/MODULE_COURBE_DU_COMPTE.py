@@ -12,9 +12,9 @@ CE QUI A CHANGÉ LE 27-11-2026 AU SOIR (lot W2bFIX) — DEUX DÉCISIONS DE JEAN-
   (A-1074) ; un contrôle de plus pour la même question est une chance de plus de rejeter une bonne stratégie (A-1094).
   `assez_de_donnees` rend donc toujours le nombre de séances nécessaire et disponible, avec une ÉTIQUETTE
   (`constat`) et le rôle AFFICHAGE : aucun programme ne doit s'en servir pour décider (épreuve E11).
-② A-1108, 22h29, « 2 » à « les exclure du gain jugé et les afficher seulement » : les positions encore ouvertes au
-  dernier jour des données (motif FIN_DES_DONNEES, « NON TERMINÉES » dans la loi) sont EXCLUES de la courbe du compte
-  dès leur achat ; leur nombre et leur résultat latent au dernier cours réel, frais de vente compris, sont AFFICHÉS
+② A-1154 (Jean-Luc, 02-12-2026 à 16h04, « 1 », qui remplace A-1108 du 27-11-2026) : les positions encore ouvertes au
+  dernier jour des données (motif FIN_DES_DONNEES, « NON TERMINÉES » dans la loi) sont COMPTÉES dans la courbe du compte,
+  vendues au dernier cours ; leur nombre et leur résultat au dernier cours réel, frais de vente compris, sont AFFICHÉS
   (`courbe_du_compte` → `non_terminees`, par `MODULE_JUGEMENT.mettre_a_part_les_non_terminees`, l'endroit unique).
 
 LE SENS EN TÊTE — R-505 version 2, étape 5, contrôle 4 (texte accepté par Jean-Luc le 27-11-2026 à 18h38) :
@@ -186,10 +186,10 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
     ⑤ SORTIE — UNE valeur : un dictionnaire de dix clés : `dates` (les séances), `rendements` (un par séance, fraction
       du capital engagé), `gains_eur` (gain du compte de chaque séance, euros), `positions_ouvertes` (nombre par
       séance), `mode` (AU_COURS ou LISSEE), `n_seances`, `n_seances_investies`, `n_operations` (opérations TERMINÉES
-      portées par la courbe), `clotures_manquantes`, `non_terminees` (AFFICHAGE d'A-1108 : {n, resultat_latent_eur,
+      et non terminées, portées par la courbe), `clotures_manquantes`, `non_terminees` (AFFICHAGE, A-1154 : {n, resultat_latent_eur,
       role}, rendu de `MODULE_JUGEMENT.mettre_a_part_les_non_terminees`).
       [rend: 1]
-    ⑥ TRAITEMENT — ⓪ mettre à part les positions NON TERMINÉES (A-1108 : exclues de la courbe dès leur achat, affichées)
+    ⑥ TRAITEMENT — ⓪ relever les positions NON TERMINÉES (A-1154 : dans la courbe au dernier cours, affichées)
       · ① contrôler les séances et chaque opération terminée · ② pour chaque opération, la VALEUR de la position à la
       fin de chaque séance tenue : au cours, mise × clôture ÷ prix d'entrée (clôture manquante : valeur de la veille) ;
       lissée, mise × (1 + net ÷ mise)^(i ÷ n) à la i-ième des n séances ; la séance de vente, mise + net · ③ le gain de
@@ -215,7 +215,7 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
     """
     mise = MP.CAPITAL if mise is None else mise
     import MODULE_JUGEMENT as J
-    ops, non_terminees = J.mettre_a_part_les_non_terminees(ops)   # A-1108 : hors de la courbe, affichées
+    ops, non_terminees = J.mettre_a_part_les_non_terminees(ops)   # A-1154 : dans la courbe au dernier cours, affichées
     if isinstance(mise, bool) or not isinstance(mise, (int, float)) or not math.isfinite(mise) or not mise > 0:
         raise ValueError("mise = %r : il faut un nombre fini > 0" % (mise,))
     dates = list(seances)

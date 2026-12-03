@@ -59,7 +59,10 @@ import tempfile
 sys.dont_write_bytecode = True
 
 REGISTRE = os.path.join("donnees", "cac40_strategies.csv")
-COURS_DES_VINGT_ANS = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv"
+# 02-12-2026, lot UNIVERS (B1 d'A-829, A-780) : le témoin re-figé avec les barres des 19 sociétés sorties à clé de
+# lecture SORTIE<numéro> ; l'ancien (…_Ven_13-11-2026_10h59.csv) reste au dépôt et au contrat, intact (un figé ne se
+# réécrit jamais). Mesure : nouveau = ancien + 42 919 lignes SORTIE<n> − la ligne VK du 2016-03-28 écartée sur décision.
+COURS_DES_VINGT_ANS = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv"
 IDENTIFIANT = "ESSAI-C5-2000-2026"
 ESSAI = "E01"
 COMBINATOIRE = os.path.join("donnees", "combinatoires", "COMBINATOIRE_%s_%s.csv" % (IDENTIFIANT, ESSAI))

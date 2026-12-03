@@ -187,7 +187,7 @@ SABOTAGES = {
     "Z09_D1_minimum_au_seuil_005": [(GRILLE, 'lu["parts_des_seances"], s_preuve, s_epoque)', 'lu["parts_des_seances"], 0.05, s_epoque)')],
     "Z10_D1_motif_des_epoques_ignore": [(GRILLE, '            return _controle("INCONNU", raison=lu["motif"])',
                                          '            return _controle("PASSE", raison=lu["motif"])')],
-    "Z11_D2_essais_non_confrontes_a_k": [(GRILLE, 'elif kk is None or m["nombre_d_essais"] < kk:', 'elif kk is None:')],
+    "Z11_D2_essais_non_confrontes_a_k": [(GRILLE, 'elif kk is None or m[ESSAIS_CONFRONTES_A_K[cle]] < kk:', 'elif kk is None:')],
     "Z12_D4_voisins_sans_reference": [(GRILLE, '        r = _au_moins_aussi_strict(nom, x, REFERENCES_DES_DRAPEAUX[nom])\n        if r:\n',
                                        '        r = _au_moins_aussi_strict(nom, x, REFERENCES_DES_DRAPEAUX[nom])\n        if False:\n')],
     "Z13_D4_ecart_des_voisins_ignore": [(GRILLE, 'elif m["ecart_pct"] != ecart_exige:', 'elif False:')],
@@ -420,7 +420,7 @@ def cas(copie, racine):
                   "gain_un_jeton": {"gain_un_jeton_eur": 1000.0},
                   "creux_un_jeton": {"creux_un_jeton_eur": -2000.0}}
     mesures_cas2 = {"surapprentissage": {"pbo": 0.10, "nombre_d_essais": 5},
-                    "sharpe_degonfle": {"sharpe_degonfle": 0.999, "nombre_d_essais": 5}}
+                    "sharpe_degonfle": {"sharpe_degonfle": 0.999, "nombre_d_essais": 5, "versions_couvertes": 5}}
 
     def hasard(net, n, au_dessus=0):
         """Un étalon de hasard synthétique : `n` tirages, dont `au_dessus` font au moins aussi bien que `net`.
@@ -446,7 +446,10 @@ def cas(copie, racine):
     net_bon = sum(o["net"] for o in bonnes)
     # LES ÉPOQUES SONT DÉCLARÉES, LA GRILLE LES CALCULE (D1) : deux moitiés des années d'examen synthétiques
     _m = len(seances) // 2
-    epoques_args = dict(epoques_declarees="%s..%s ; %s..%s" % (seances[0], seances[_m - 1], seances[_m], seances[-1]),
+    # A-1197 (lot essai-m1-juge) : la case nomme le découpage figé ; la grille reçoit le type de chaque séance
+    _types = lambda ss: {s: ("HAUSSE_CALME" if i < len(ss) // 2 else "BAISSE_CALME") for i, s in enumerate(ss)}
+    _case = C.MARQUE_DES_TYPES_DE_MARCHE_FIGES + " fictif.csv @ " + "0" * 16
+    epoques_args = dict(epoques_declarees=_case, types_des_seances_d_examen=_types(seances),
                         annees_d_examen="%s..%s" % (seances[0], seances[-1]), seances_d_examen=seances)
 
     def g_base(**kw):
@@ -571,7 +574,7 @@ def cas(copie, racine):
         hz = [hasard(sum(o["net"] for o in rares), 2000)]
         m5 = len(s5) // 2      # les époques suivent la période de ces opérations (deux moitiés)
         base5 = dict(ops=rares, point_mort_pct=50.0, hasard=hz,
-                     epoques_declarees="%s..%s ; %s..%s" % (s5[0], s5[m5 - 1], s5[m5], s5[-1]),
+                     epoques_declarees=_case, types_des_seances_d_examen=_types(s5),
                      annees_d_examen="%s..%s" % (s5[0], s5[-1]), seances_d_examen=s5)
         r = g_base(**base5)
         # (lot GRILLE, 28-11-2026 : R-505 v2, A-1084 : le taux face au point mort est AFFICHÉ, il ne décide pas)
@@ -665,15 +668,21 @@ def cas(copie, racine):
                 ok("G9f coupure : « aucune » sans embargo est coupée par la purge (embargo 21, A-1106)",
                    rc.get("embargo_seances") == 21 and "n_purgees" in rc, rc.get("embargo_seances"))
             else:
-                try:
-                    f(horizon=A)
-                    ok("G9f %s : « aucune » sans embargo est refusée" % nom, False, "pas d'erreur")
-                except TypeError as ex:
-                    ok("G9f %s : « aucune » sans embargo est refusée" % nom,
-                       COMMUN.MESSAGE_DE_L_HORIZON_AUCUNE[:30] in str(ex))
+                # DEPUIS LE 02-12-2026 (lot A645, décision de Jean-Luc du 02-12-2026 à 13h20 : « aucune » est un
+                # réglage voulu) les fenêtres coupent « aucune » comme la coupure : purge, embargo publié de 21 séances
+                rf = f(horizon=A)
+                ok("G9f fenetres : « aucune » sans embargo est coupée par la purge (embargo 21, lot A645)",
+                   rf.get("embargo_seances") == 21 and "n_purgees" in rf, rf.get("embargo_seances"))
             cle = "embargo_seances" if nom == "coupure" else "embargo"
             a, b = f(horizon=A, **{cle: 25}), f(horizon=20, **{cle: 25})
-            ok("G9g %s : « aucune » avec embargo 25 = horizon 20 avec embargo 25" % nom, a == b)
+            if nom == "coupure":
+                ok("G9g %s : « aucune » avec embargo 25 = horizon 20 avec embargo 25" % nom, a == b)
+            else:
+                # la purge retire des fenêtres de « aucune » exactement ses purgées, rien d'autre
+                ok("G9g fenetres : « aucune » avec embargo 25 = horizon 20 avec embargo 25, moins ses purgées",
+                   sum(x["n"] for x in b["fenetres"]) - sum(x["n"] for x in a["fenetres"]) == a["n_purgees"]
+                   and a["embargo_seances"] == b["embargo_seances"] == 25,
+                   (sum(x["n"] for x in a["fenetres"]), sum(x["n"] for x in b["fenetres"]), a.get("n_purgees")))
     essai("G9", g9)
 
     def g10():
@@ -807,6 +816,9 @@ def cas(copie, racine):
             "epoques qui débordent": dict(epoques_declarees="%s..%s ; %s..%s" % (seances[0], seances[_m - 1],
                                                                               seances[_m], "2099-12-31")),
             "epoques en dictionnaire (un état venu de l'appelant)": dict(epoques_declarees={"etat": "PASSE"}),
+            "types de marché absents (A-1197)": dict(types_des_seances_d_examen=None),
+            "types de marché avec une séance sans type (A-1197)": dict(
+                types_des_seances_d_examen={s: x for s, x in _types(seances).items() if s != seances[3]}),
             "annees d'examen absentes": dict(annees_d_examen=None),
             "annees d'examen illisibles": dict(annees_d_examen="toujours"),
             "seances absentes": dict(seances_d_examen=None),
@@ -877,15 +889,17 @@ def cas(copie, racine):
             perturbations["cas 2, " + cle + " absent"] = cas2_sans(cle)
             perturbations["cas 2, " + cle + " état PASSE vide (N-A)"] = cas2(cle, {"etat": "PASSE"})
         perturbations["cas 2, surapprentissage BLOQUE (0,40)"] = cas2("surapprentissage", {"pbo": 0.40, "nombre_d_essais": 5})
-        perturbations["cas 2, Sharpe dégonflé BLOQUE (0,90)"] = cas2("sharpe_degonfle", {"sharpe_degonfle": 0.90, "nombre_d_essais": 5})
+        perturbations["cas 2, Sharpe dégonflé BLOQUE (0,90)"] = cas2("sharpe_degonfle", {"sharpe_degonfle": 0.90, "nombre_d_essais": 5, "versions_couvertes": 5})
         perturbations["cas 2, nombre d'essais 0"] = cas2("surapprentissage", {"pbo": 0.1, "nombre_d_essais": 0})
         perturbations["cas 2, pbo négatif (−0,01)"] = cas2("surapprentissage", {"pbo": -0.01, "nombre_d_essais": 5})
         perturbations["cas 2, Sharpe dégonflé au-dessus de 1"] = cas2("sharpe_degonfle", {"sharpe_degonfle": 1.01,
-                                                                                         "nombre_d_essais": 5})
+                                                                                         "nombre_d_essais": 5, "versions_couvertes": 5})
         for cle in ("surapprentissage", "sharpe_degonfle"):
             # D2 : k = 69, une correction qui compte 1 essai
-            kw = cas2(cle, dict(mesures_cas2[cle], nombre_d_essais=1))
-            kw["mesures_externes"] = {c: (dict(v, nombre_d_essais=69) if c in mesures_cas2 and c != cle else v)
+            # lot SHARPE (A-1152) : pour le Sharpe dégonflé, ce sont les versions couvertes qui sont confrontées à k
+            kw = cas2(cle, dict(mesures_cas2[cle], **{J.ESSAIS_CONFRONTES_A_K[cle]: 1}))
+            kw["mesures_externes"] = {c: (dict(v, **{J.ESSAIS_CONFRONTES_A_K[c]: 69}) if c in mesures_cas2 and c != cle
+                                          else v)
                                       for c, v in kw["mesures_externes"].items()}
             perturbations["D2 cas 2, k = 69, %s compté sur 1 essai" % cle] = dict(kw, k=69,
                                                                                 hasard=[hasard(net_bon, 20000)])
@@ -1001,7 +1015,10 @@ def cas(copie, racine):
             o2, _s = ops_synthetiques(g2, debut=ep_s[90])
             return o1 + o2
         ep_s = seances
-        ep_args = dict(epoques_declarees="%s..%s ; %s..%s" % (ep_s[0], ep_s[89], ep_s[90], ep_s[-1]),
+        # A-1197 : deux types de marché, les 90 premières séances et les suivantes
+        ep_args = dict(epoques_declarees=_case,
+                       types_des_seances_d_examen={s: ("HAUSSE_CALME" if i < 90 else "BAISSE_CALME")
+                                                   for i, s in enumerate(ep_s)},
                        annees_d_examen="%s..%s" % (ep_s[0], ep_s[-1]), seances_d_examen=ep_s)
         tiede = [900] * 13 + [-800] * 17          # moyenne −63 € : perdante, pas « à coup sûr » (p ≈ 0,3)
         franche = [900] * 20 + [-300] * 10
@@ -1065,12 +1082,12 @@ def cas(copie, racine):
             # D3 (M07) : « 1 − 0,95 = 0,050000000000000044 » n'est pas une frontière en flottants ; 0,03125 = 2⁻⁵ et
             # 0,96875 = 1 − 2⁻⁵ sont exacts : 1 − 0,96875 == 0,03125, sans arrondi
             "sharpe_degonfle": [
-                ("1 − dsr juste sous le seuil (dsr = nextafter(0,96875, 1))", dict(cas="2", table=tv("sharpe_degonfle_risque_maximum", "0,03125"), mesures_externes={**tout_passe, **mesures_cas2, "sharpe_degonfle": {"sharpe_degonfle": math.nextafter(0.96875, 1.0), "nombre_d_essais": 5}}), "PASSE"),
-                ("1 − dsr = seuil exactement (0,03125)", dict(cas="2", table=tv("sharpe_degonfle_risque_maximum", "0,03125"), mesures_externes={**tout_passe, **mesures_cas2, "sharpe_degonfle": {"sharpe_degonfle": 0.96875, "nombre_d_essais": 5}}), "BLOQUE"),
-                ("1 − dsr juste au-dessus du seuil", dict(cas="2", table=tv("sharpe_degonfle_risque_maximum", "0,03125"), mesures_externes={**tout_passe, **mesures_cas2, "sharpe_degonfle": {"sharpe_degonfle": math.nextafter(0.96875, 0.0), "nombre_d_essais": 5}}), "BLOQUE"),
+                ("1 − dsr juste sous le seuil (dsr = nextafter(0,96875, 1))", dict(cas="2", table=tv("sharpe_degonfle_risque_maximum", "0,03125"), mesures_externes={**tout_passe, **mesures_cas2, "sharpe_degonfle": {"sharpe_degonfle": math.nextafter(0.96875, 1.0), "nombre_d_essais": 5, "versions_couvertes": 5}}), "PASSE"),
+                ("1 − dsr = seuil exactement (0,03125)", dict(cas="2", table=tv("sharpe_degonfle_risque_maximum", "0,03125"), mesures_externes={**tout_passe, **mesures_cas2, "sharpe_degonfle": {"sharpe_degonfle": 0.96875, "nombre_d_essais": 5, "versions_couvertes": 5}}), "BLOQUE"),
+                ("1 − dsr juste au-dessus du seuil", dict(cas="2", table=tv("sharpe_degonfle_risque_maximum", "0,03125"), mesures_externes={**tout_passe, **mesures_cas2, "sharpe_degonfle": {"sharpe_degonfle": math.nextafter(0.96875, 0.0), "nombre_d_essais": 5, "versions_couvertes": 5}}), "BLOQUE"),
                 # D2 : nombre d'essais confronté à k (k = 10)
-                ("D2 nombre d'essais = k", dict(cas="2", k=10, mesures_externes={**tout_passe, "surapprentissage": {"pbo": 0.1, "nombre_d_essais": 10}, "sharpe_degonfle": {"sharpe_degonfle": 0.999999, "nombre_d_essais": 10}}), "PASSE"),
-                ("D2 nombre d'essais = k − 1", dict(cas="2", k=10, mesures_externes={**tout_passe, "surapprentissage": {"pbo": 0.1, "nombre_d_essais": 10}, "sharpe_degonfle": {"sharpe_degonfle": 0.999999, "nombre_d_essais": 9}}), "INCONNU"),
+                ("D2 nombre d'essais = k", dict(cas="2", k=10, mesures_externes={**tout_passe, "surapprentissage": {"pbo": 0.1, "nombre_d_essais": 10}, "sharpe_degonfle": {"sharpe_degonfle": 0.999999, "nombre_d_essais": 10, "versions_couvertes": 10}}), "PASSE"),
+                ("D2 nombre d'essais = k − 1", dict(cas="2", k=10, mesures_externes={**tout_passe, "surapprentissage": {"pbo": 0.1, "nombre_d_essais": 10}, "sharpe_degonfle": {"sharpe_degonfle": 0.999999, "nombre_d_essais": 9, "versions_couvertes": 9}}), "INCONNU"),
             ],
             "gain_un_jeton": [
                 ("gain +ε", dict(mesures_externes={**tout_passe, "gain_un_jeton": {"gain_un_jeton_eur": eps}}), "PASSE"),
@@ -1090,8 +1107,9 @@ def cas(copie, racine):
                 # le minimum (k = 1, deux moitiés : 1) — une gagnante sur deux le fait, zéro ne le fait pas
                 ("1 époque gagnante, minimum 1", dict(ops=ep_une, **ep_args), "PASSE"),
                 ("0 époque gagnante, minimum 1", dict(ops=ep_zero, **ep_args), "PASSE"),   # A-1096 : affiché (lot GRILLE)
-                # une époque d'une seule opération : non mesurable → INCONNU (relecteur du tour 3, M11)
-                ("une époque d'une seule opération", dict(ops=ep_seule, **ep_args), "INCONNU"),
+                # un type d'une seule opération : trop peu pour PROUVER une perte → le type passe, affiché (R-505 v2,
+                # ⓔ : « à coup sûr » exige la PREUVE d'une perte ; lot essai-m1-juge, A-1197 ; était INCONNU, M11)
+                ("un type d'une seule opération", dict(ops=ep_seule, **ep_args), "PASSE"),
             ],
         }
         # ④ (A-782) : minimum = arrondi supérieur de ln(seuil) ÷ ln(1 − q) ; 6 opérations, 3 perdantes, q = 1/2 → minimum = log2(1/seuil)
@@ -1107,7 +1125,7 @@ def cas(copie, racine):
            "sans frontière : %s" % manque)
         # la frontière de « perdante à coup sûr » : p de la 1re époque d'ep_une, mesuré, puis seuil = p, p × 1,0001
         p1 = g_base(ops=ep_une, **ep_args)["controles"]["epoques"]["detail"]["epoques"][0]["p_perdante"]
-        dit = lambda r: "perdante à coup sûr" in r["controles"]["epoques"]["raison"]
+        dit = lambda r: "à coup sûr" in r["controles"]["epoques"]["raison"]
         ok("G14-p p de l'époque tiède mesuré, dans ]0,05 ; 1[ (la référence de strictesse l'admet)", 0.05 < p1 < 1, repr(p1))
         ok("G14-p seuil d'époque = p : pas « perdante à coup sûr » (p < seuil, strictement)",
            not dit(g_base(ops=ep_une, table=tv("epoque_perdante", nombre(p1)), **ep_args)))
@@ -1202,12 +1220,14 @@ def cas(copie, racine):
            "epoques" not in params and {"epoques_declarees", "annees_d_examen", "seances_d_examen"} <= set(params))
         # le minimum se calcule au seuil de preuve DU JUGEMENT : k = 69 → 0,05 ÷ 69 → 2 (deux moitiés), pas 1 (0,05)
         r = g_base(k=69, hasard=[hasard(net_bon, 20000)])
-        lu = J.lire_les_epoques(epoques_args["epoques_declarees"], epoques_args["annees_d_examen"], seances)
-        attendu = J.minimum_d_epoques_gagnantes(lu["parts_des_seances"], 0.05 / 69, 0.05)["minimum"]
-        a_005 = J.minimum_d_epoques_gagnantes(lu["parts_des_seances"], 0.05, 0.05)["minimum"]
+        # A-1197 : les parts sont celles des séances d'examen de chaque type portant des séances (deux moitiés)
+        _tt = list(epoques_args["types_des_seances_d_examen"].values())
+        _parts = [_tt.count(x) / len(_tt) for x in ("HAUSSE_CALME", "BAISSE_CALME")]
+        attendu = J.minimum_d_epoques_gagnantes(_parts, 0.05 / 69, 0.05)["minimum"]
+        a_005 = J.minimum_d_epoques_gagnantes(_parts, 0.05, 0.05)["minimum"]
         ok("G17b k = 69 : minimum d'époques gagnantes = %r (calculé à 0,05 ÷ 69), pas %r (0,05)" % (attendu, a_005),
-           r["controles"]["epoques"]["seuil"] == attendu and attendu != a_005,
-           repr(r["controles"]["epoques"]["seuil"]))
+           r["controles"]["epoques"]["detail"]["minimum_d_epoques_gagnantes"] == attendu and attendu != a_005,
+           repr(r["controles"]["epoques"]["detail"]))
         # « gagnante » se calcule : une époque à −5 000 € de moyenne n'est jamais gagnante
         ops = [dict(o, net=-5000.0 - i) if o["date_entree"] < seances[_m] else o for i, o in enumerate(bonnes)]
         r = g_base(ops=ops)
@@ -1481,12 +1501,29 @@ def cas(copie, racine):
         ok("D1c une lignée vide est un défaut", any("lignee" in x for x in D.defauts_d_une_declaration(sans)))
     essai("D1", d1)
 
+    def entete_reelle(d):
+        """Pose dans le dépôt jetable `d` le fichier des déclarations réduit à l'EN-TÊTE réel du dépôt.
+        ① RÔLE — l'état de départ de D2 et D4. ② CONTEXTE D'APPEL — `d2`, `d4`. ③ ENTRÉE — `d` : le dépôt jetable.
+        ④ CONDITIONS D'ENTRÉE — `d`/donnees existe. ⑤ SORTIE — aucune valeur [rend: rien]. ⑥ TRAITEMENT — lire la première
+        ligne du vrai fichier, l'écrire seule. ⑦ UNITÉ — —. ⑧ POURQUOI — réunion 3, D1-R2 (décision du Chat de 21h33) :
+        D2 et D4 copiaient le vrai fichier ENTIER en supposant « en-tête seul ». Depuis D1 (02-12-2026), il porte la ligne
+        d'IND-001-RETEST ; le registre FICTIF de l'épreuve (IDS_DE_L_EPREUVE) ne la connaît pas, et l'écrivain refuse —
+        à raison — tout le fichier (« fiche IND-001-RETEST inconnue du registre »). Le défaut est dans l'HYPOTHÈSE de
+        l'épreuve, pas dans le code : seule la forme réelle (l'en-tête, contrat DECLARATION_DATEE) sert ici ; D1 garde
+        la vraie ligne. ⑨ CE QUI CLOCHE — une seconde ligne réelle n'est plus éprouvée par D2/D4 (elle l'est par B3,
+        L1b, et par DECLARER --controler). ⑩ EFFET — écrit un fichier sous `d`. ⑪ TERMINAISON — rend la main.
+        [sort: non]"""
+        with open(os.path.join(racine, C.DECLARATIONS_DATEES), "rb") as f:
+            premiere = f.readline()
+        with open(os.path.join(d, C.DECLARATIONS_DATEES), "wb") as f:
+            f.write(premiere)
+
     def d2():
         d = tempfile.mkdtemp(prefix="b_d2_")
         poser_le_registre(d)
         try:
             os.makedirs(os.path.join(d, "donnees"), exist_ok=True)
-            shutil.copy(os.path.join(racine, C.DECLARATIONS_DATEES), os.path.join(d, C.DECLARATIONS_DATEES))
+            entete_reelle(d)
             avant = open(os.path.join(d, C.DECLARATIONS_DATEES), "rb").read()
             n = D.ajouter_une_declaration(d, ligne_complete())
             D.ajouter_une_declaration(d, ligne_complete("AUTRE", "2030-01-06T10:00+01:00"))
@@ -1511,7 +1548,7 @@ def cas(copie, racine):
         try:
             examen = "2000-01-03..2023-12-29"
             os.makedirs(os.path.join(d, "donnees"), exist_ok=True)
-            shutil.copy(os.path.join(racine, C.DECLARATIONS_DATEES), os.path.join(d, C.DECLARATIONS_DATEES))
+            entete_reelle(d)
             # la portée du regard, lue par B2 : le VRAI réglage du dépôt (« lignee » au 11-11-2026)
             shutil.copy(os.path.join(racine, T.REGLAGES), os.path.join(d, T.REGLAGES))
             reg = os.path.join(d, T.REGLAGES)     # son dépôt commun : son dépôt nu local (mission REGARD, tour 2)
@@ -1584,6 +1621,8 @@ def cas(copie, racine):
         try:
             os.makedirs(os.path.join(d, "programmes"))
             shutil.copy(os.path.join(racine, "emp.py"), os.path.join(d, "emp.py"))
+            for _p in C.PROGRAMMES_DU_JUGE:     # A-1198 : l'empreinte du juge couvre les trois programmes
+                shutil.copy(os.path.join(racine, _p), os.path.join(d, _p))
             src = open(os.path.join(racine, "programmes/JUGE_DES_STRATEGIES.py"), encoding="utf-8").read()
             os.makedirs(os.path.dirname(os.path.join(d, f["module_signal"])), exist_ok=True)
             shutil.copy(os.path.join(racine, f["module_signal"]), os.path.join(d, f["module_signal"]))

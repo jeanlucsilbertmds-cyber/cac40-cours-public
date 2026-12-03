@@ -217,7 +217,9 @@ def cas(prog, racine, materiau):
     par_v = {}
     for vid, d, g in lignes:
         par_v.setdefault(vid, {})[d] = par_v.get(vid, {}).get(d, 0.0) + g
-    terminees = {vid: [o for o in o_r[0] if not MJ.est_non_terminee(o)] for vid, o_r in mat["ops"].items()}
+    # A-1154 (Jean-Luc, 02-12-2026 à 16h04, remplace A-1108) : les positions non terminées sont dans la série, au dernier
+    # cours ; l'oracle prend donc TOUTES les opérations (le nom de la variable est gardé)
+    terminees = {vid: list(o_r[0]) for vid, o_r in mat["ops"].items()}
     fin_attendue = max(o["date_sortie"] for os_ in terminees.values() for o in os_)
     cal = sorted({b["date"] for c in mat["cles"] for b in mat["cours_du_jeu"].get(c, [])
                   if mat["debut"] <= b["date"] <= fin_attendue})

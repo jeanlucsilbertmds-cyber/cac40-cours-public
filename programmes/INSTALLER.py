@@ -187,7 +187,8 @@ def prouver_les_epreuves(racine, relue):
     ⑤ SORTIE — UNE valeur : la liste des (code, numéro de passage) ; vide si la note relue déclare « aucune » ET que
       le travail ne change aucun code qui s'exécute (`LIVRER.code_change_par`, N-3) ; sinon refus.
       [rend: 1]
-    ⑥ TRAITEMENT — La note et la table à la pointe relue donnent les codes (`LIVRER.codes_a_jouer`, R-708 ; section
+    ⑥ TRAITEMENT — La note et la table à la pointe relue donnent les codes (`LIVRER.codes_a_jouer`, R-708, avec la
+      forme des codes de tranche lue dans le fabricant de `racine` — lot TRANCHES 02-12-2026 : « BancT0 » est un code ; section
       absente, vide ou nom sans code → refus). Pour chaque code : chaque branche
       origin/epreuves-longues/<passage>/<CODE> ; son RESULTAT.json ; on garde ceux dont « pointe_jouee » porte le même
       code que la pointe relue (`meme_code`) ; le passage le plus récent (numéro le plus grand) fait foi ; son
@@ -205,7 +206,8 @@ def prouver_les_epreuves(racine, relue):
     table = L.git(racine, "show", f"{relue}:{L.TABLE}")
     if note.returncode != 0 or table.returncode != 0:
         raise L.Arret(REFUS, f"note ou table des épreuves illisible à la pointe relue {relue[:12]}")
-    codes, sans, etat = L.codes_a_jouer(note.stdout, json.loads(table.stdout).get("epreuves_longues", {}))
+    codes, sans, etat = L.codes_a_jouer(note.stdout, json.loads(table.stdout).get("epreuves_longues", {}),
+                                        L.constantes_du_fabricant(racine).get("forme_de_tranche"))
     if etat in ("absente", "vide") or sans:
         raise L.Arret(REFUS, f"la note relue ne dit pas quoi jouer (section {etat}, sans code : {', '.join(sans) or '—'})")
     change = L.code_change_par(racine, relue) if etat == "aucune" else []

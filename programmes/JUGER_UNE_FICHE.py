@@ -59,6 +59,7 @@ import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR  # noqa: E402  k du juge, par r
 import MODULE_CONTROLE_2_DU_HASARD as C2  # noqa: E402  nombre de tirages du contrôle 2 (R-708)
 import MODULE_QUAND_JOUER as QJ  # noqa: E402  le découpage du jour même (A-1105)
 import TENIR_LE_REGISTRE_DES_ESSAIS as TR  # noqa: E402
+import VERIFIER_LA_CHAINE as VC  # noqa: E402  le réglage « quand jouer » d'une version de moulinette (A-1163 ①)
 
 PARIS = ZoneInfo("Europe/Paris")
 # LE REGISTRE DES RÈGLES, où vit la table « LES SEUILS DE CETTE LOI » de R-505 (instructions du projet, §11 : nom fixe,
@@ -361,26 +362,27 @@ def _jouer_les_annees_d_examen(racine, fiche, bornes, recu):
         return None, "valeur(s) de la fiche absente(s) des cours : %s (identité des valeurs)" % ", ".join(inconnus)
     tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche(fiche, "sl")
     h = JS.lire_horizon_ou_aucune(fiche["horizon"])
-    univ = [mnemo.get(m, JS.cle_valeur(m)) for m in JS.mnemoniques_de_l_univers(fiche["univers"])]
+    univ = JS.valeurs_jouees(fiche, cours, mnemo, lecture)[0]   # la traduction de `jouer` (R-708, 02-12-2026)
     return {"ops": ops, "cours": cours, "lecture": lecture, "mnemo": mnemo, "mod_pos": mod_pos, "tp": tp, "sl": sl,
-            "h": h, "univ": [v for v in univ if v in cours], "periode": periode, "recu": recu}, ""
+            "h": h, "univ": univ, "periode": periode, "recu": recu}, ""
 
 
 def _operations_jugees(jeu):
-    """Rend le jeu dont les opérations sont les seules TERMINÉES, et l'affichage des positions non terminées.
+    """Rend le jeu dont les opérations sont TOUTES comptées (non terminées au dernier cours), et leur relevé à part.
 
-    ① RÔLE — Faire, à un endroit éprouvable, la mise à part d'A-1108 AVANT le point mort, le hasard et les mesureurs
+    ① RÔLE — Faire, à un endroit éprouvable, le relevé des non terminées (A-1154 : comptées au dernier cours, qui
+      remplace la mise à part d'A-1108) AVANT le point mort, le hasard et les mesureurs
       (réunion I1 du 28-11-2026 : le sabotage « résultat de la mise à part jeté » restait vert, relecture V2, W2bFIX ②).
     ② CONTEXTE D'APPEL — `juger_une_fiche`, une fois ; les épreuves de la réunion I1.
     ③ ENTRÉE — `jeu` : le rendu de `_jouer_les_annees_d_examen` (case `ops`).
     ④ CONDITIONS D'ENTRÉE — Celles de `MODULE_JUGEMENT.mettre_a_part_les_non_terminees`.
-    ⑤ SORTIE — DEUX valeurs : un NOUVEAU dictionnaire de jeu, `ops` = les opérations terminées ; l'affichage
+    ⑤ SORTIE — DEUX valeurs : un NOUVEAU dictionnaire de jeu, `ops` = toutes les opérations (A-1154) ; l'affichage
       {n, resultat_latent_eur, role}.
       [rend: 2]
-    ⑥ TRAITEMENT — appeler `mettre_a_part_les_non_terminees` ; recopier le jeu avec les opérations terminées.
+    ⑥ TRAITEMENT — appeler `mettre_a_part_les_non_terminees` ; recopier le jeu avec les opérations qu'elle rend.
     ⑦ UNITÉ — Nombre de positions ; euros.
-    ⑧ POURQUOI — A-1108 (Jean-Luc, 27-11-2026 à 22h29, « 2 ») : les positions non terminées sont exclues du Kelly, du
-      hasard et du point mort ; la grille, elle, reçoit TOUTES les opérations et les met à part elle-même pour les afficher.
+    ⑧ POURQUOI — A-1154 (Jean-Luc, 02-12-2026 à 16h04, « 1 », remplace A-1108 du 27-11-2026) : les positions non
+      terminées sont comptées au dernier cours dans le Kelly, le hasard et le point mort, et affichées à part.
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Aucun : le jeu reçu n'est pas modifié.
     ⑪ TERMINAISON — Rend la main, ou lève ValueError.
@@ -448,16 +450,22 @@ def juger_une_fiche(racine, fiche_id, cas):
     ⑥ TRAITEMENT — ① HEAD = la branche principale du contrat et arbre propre (`_head_est_la_branche`), sinon tout
       INCONNU (table vide, `cas=None`), et rien n'est lu ni joué · ①bis le registre des règles absent → tout INCONNU
       (relecteur J, D8) · ①ter la table de la loi, recouverte par les seuils de R-505 v2 pas encore au REGISTRE
-      (`MODULE_JUGEMENT.table_des_seuils_en_attente`, A-1093), et la fiche · ② la déclaration, par `DECLARER_UNE_STRATEGIE.lire_la_declaration`
+      (`MODULE_JUGEMENT.table_des_seuils_en_attente`, A-1093), et la fiche · ①quater une fiche MARQUÉE (A-921) reçoit
+      le réglage « quand jouer » de sa chaîne (`VERIFIER_LA_CHAINE.quand_jouer_de_la_chaine`, sous `exiger`, A-1163 ① ;
+      lot JQUAND2) ; inconnu, illisible ou en conflit → tout INCONNU, rien n'est inscrit ni joué · ② la déclaration, par `DECLARER_UNE_STRATEGIE.lire_la_declaration`
       (B3) : COMPLETE → on continue ; NON_JUGEABLE (absente, incomplète, non engagée avant le premier regard, empreinte
       du code changée) → NON JUGEABLE avec ses champs ; ILLISIBLE → contrôle ① INCONNU ; dans ces deux cas RIEN n'est
       joué (aucun regard sans déclaration) · ③ le cas : celui de la déclaration ; l'appelant en dit un autre → cas inconnu ·
-      ⑤ les séances d'examen au calendrier (`seances_entre`) · ⑥ PRÉENREGISTRER le regard · ④ puis le BILAN de B2
+      ⑤ les séances d'examen au calendrier (`seances_entre`) · ⑤bis cas 2 : la frontière de la fiche et le début des
+      années d'examen doivent être la frontière décidée (`MODULE_JUGEMENT.frontiere_refusee`, A-1155, JQ-4), sinon NON
+      JUGEABLE, rien n'est inscrit ni joué · ⑤ter la case `epoques` nomme le découpage figé en quatre types de marché
+      (`MODULE_JUGEMENT.lire_la_case_des_types_de_marche`, A-1197) ; illisible → NON JUGEABLE (champ epoques), rien
+      n'est inscrit ni joué (E1 du superviseur R-759, 03-12-2026) · ⑥ PRÉENREGISTRER le regard · ④ puis le BILAN de B2
       (`bilan_de_la_fiche`, en s'excluant par `sauf`) : k du registre (AFFICHÉ seulement), regards de la lignée,
       parts déjà regardées déclarées par la lignée ; k du juge par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge`
       (A-1082, réunion I1) · ⑦ jouer ·
       ⑧ séances hors examen (toutes les opérations), puis les positions NON TERMINÉES mises à part
-      (`_operations_jugees`, A-1108) avant le point mort, le hasard et les mesures externes des mesureurs du contrat (`_mesureurs`) · ⑨ la grille · ⑩ inscrire le
+      (`_operations_jugees`, A-1154 qui remplace A-1108 : comptées au dernier cours, relevées) avant le point mort, le hasard et les mesures externes des mesureurs du contrat (`_mesureurs`) · ⑨ la grille · ⑩ inscrire le
       résultat (ou l'échec, puis relever l'erreur).
     ⑦ UNITÉ — Celles de la grille : probabilités sans unité, point mort en POURCENTS, gains en EUROS.
     ⑧ POURQUOI — Point 2 du superviseur : une liste vide reçue ne distingue pas « lu et rien » de « pas lu ». Ici,
@@ -473,6 +481,8 @@ def juger_une_fiche(racine, fiche_id, cas):
       remplace une fonction, mute `C.MESUREURS_DU_JUGE` ou calcule à la main passe outre (M4) — périmètre « erreur
       d'agent, pas faussaire » (J1, décidée par Jean-Luc le 12-11-2026 à 08h58, « 1 · Empêcher l'erreur (recommandé) », BACKLOG A-708). ⑤ Deux jugements
       simultanés du même périmètre se BLOQUENT l'un l'autre (chacun voit le regard de l'autre) : le côté strict.
+      ⑥ La porte de la chaîne (`VERIFIER_LA_CHAINE.porte_du_juge`) n'est PAS appelée ici : le réglage d'une version de
+      moulinette est lu dans une combinatoire que rien ne confronte à son témoin dans cette porte (BACKLOG).
     ⑩ EFFET — Inscrit et POUSSE deux entrées sur la branche des regards quand la déclaration permet de jouer (aucun
       fichier du disque) ; lance git ; exécute les modules de positions, de statistiques et de signal.
     ⑪ TERMINAISON — Rend la main, ou lève (LookupError, ValueError, et ce que lèvent les lecteurs du juge) ; git et le
@@ -526,6 +536,18 @@ def juger_une_fiche(racine, fiche_id, cas):
     if fiche_id not in fiches:
         raise LookupError("fiche %r absente du registre des stratégies" % (fiche_id,))
     fiche = fiches[fiche_id]
+    # ①quater LE RÉGLAGE « QUAND JOUER » D'UNE VERSION DE MOULINETTE (A-1163 ①, lot JQUAND2 du 02-12-2026) : lu dans la
+    # combinatoire de SA chaîne par la seule lecture (`VERIFIER_LA_CHAINE.quand_jouer_de_la_chaine`, R-708), sous
+    # `exiger` — aucune porte de la chaîne ne suit ici : « je ne sais pas » n'est pas « toujours ». Inconnu, illisible
+    # ou en conflit → tout INCONNU, AVANT la déclaration et le préenregistrement : rien n'est inscrit ni joué. Avant,
+    # l'hypothèse du regard (son empreinte des réglages) et le jeu prenaient une version BAISSE_CALME pour « toujours ».
+    try:
+        _qj = VC.quand_jouer_de_la_chaine(racine, fiche, exiger=True)
+    except VC.Impossible as e:
+        raisons["quand_jouer"] = "réglage « quand jouer » de la chaîne inconnu, illisible ou en conflit (A-1163) : %s" % e
+        return rendre(cas=None, k="INCONNU", declaration_manquants=None)
+    if _qj is not None:
+        fiche = dict(fiche, quand_jouer=_qj)
     # ② LA DÉCLARATION : la lecture CONTRÔLÉE de B3 (`lire_la_declaration`) — champs en défaut calculés, empreintes du
     # code recalculées ; rien n'est joué sinon. L'ancrage par l'historique git est GARDÉ ET RÉPARÉ (décision de
     # Jean-Luc du 12-11-2026 à 09h04, « Reparer ») : la branche est lue dedans, l'instant est l'horloge de la porte.
@@ -551,8 +573,31 @@ def juger_une_fiche(racine, fiche_id, cas):
             seances_d_examen = [d.isoformat() for d, _etat in CAL.seances_entre(bornes[0], bornes[1], sc)]
         except Exception as e:      # HorsCalendrier, fichier absent : le calendrier n'est pas lu, la grille le dira
             raisons["calendrier"] = "%s : %s" % (type(e).__name__, e)
+    # ⑤bis LA FRONTIÈRE DÉCIDÉE (JQ-4, A-1196 ①, A-1197 ; A-1155 : la même pour toutes les stratégies) — cas 2 seulement,
+    # le cas 1 n'a pas de 70/30. AVANT tout regard : une frontière autre rend NON JUGEABLE, rien n'est inscrit ni joué.
+    # La frontière est lue par `frontiere_au_calendrier`, QUELLE QUE SOIT la période de la fiche (03-12-2026) : la
+    # lecture par `trente_pour_cent_de_la_fiche` rendait None à toute fiche hors de 2000-2023 (« la fiche coupe au None »).
+    if cas_retenu == "2":
+        _trente = JS.frontiere_au_calendrier(fiche, racine)
+        motif_fr = J.frontiere_refusee(_trente[0] if _trente else None,
+                                       bornes[0].isoformat() if bornes is not None else None)
+        if motif_fr:
+            raisons["frontiere_70_30"] = motif_fr
+            return rendre(cas=None, k="INCONNU", declaration_manquants=["annees_d_examen"])
+    # ⑤ter LES QUATRE TYPES DE MARCHÉ (A-1197) : la case `epoques` NOMME le découpage figé ; il est lu ICI (la grille ne
+    # lit aucun fichier), et la grille reçoit le type de chaque séance d'examen. UNE CASE ILLISIBLE (format v1, empreinte
+    # autre, figé absent ou changé) REND NON JUGEABLE AVANT LE REGARD, comme la frontière (exigence E1 du superviseur
+    # R-759, 03-12-2026) : avant, le motif était noté puis la porte inscrivait le regard et jouait les 30 % — le seul
+    # regard était dépensé pour un verdict qui ne pouvait être que « MESURE MANQUANTE epoques ».
+    types_des_seances = None
+    if seances_d_examen is not None:
+        types_des_seances, motif_tm = J.lire_la_case_des_types_de_marche(decl["epoques"], racine, seances_d_examen)
+        if motif_tm:
+            raisons["epoques"] = motif_tm
+            return rendre(cas=None, k="INCONNU", declaration_manquants=["epoques"])
     entrees = dict(cas=cas_retenu, k="INCONNU", declaration_manquants=[], epoques_declarees=decl["epoques"],
-                   annees_d_examen=decl["annees_d_examen"], seances_d_examen=seances_d_examen)
+                   annees_d_examen=decl["annees_d_examen"], seances_d_examen=seances_d_examen,
+                   types_des_seances_d_examen=types_des_seances)
     if bornes is None:
         return rendre(**entrees)
     # ⑥ LE REGARD : préenregistré AVANT le jeu, puis les regards antérieurs de cette fiche, lui excepté
@@ -598,9 +643,9 @@ def juger_une_fiche(racine, fiche_id, cas):
             if r_hors:
                 raisons["seances_hors_examen"] = r_hors
             entrees["seances_hors_examen"] = n_hors
-            # LES POSITIONS NON TERMINÉES (A-1108, décision de Jean-Luc du 27-11-2026 à 22h29, « 2 ») n'entrent ni dans
-            # le point mort, ni dans le hasard, ni dans les mesureurs (Kelly, Sharpe dégonflé…) ; la grille reçoit TOUTES
-            # les opérations et les met à part elle-même, par la même fonction (R-708), pour les AFFICHER.
+            # LES POSITIONS NON TERMINÉES (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04, qui remplace A-1108)
+            # entrent au dernier cours dans le point mort, le hasard et les mesureurs (Kelly, Sharpe dégonflé…) ; la
+            # grille les relève elle-même, par la même fonction (R-708), pour les AFFICHER.
             jeu, _non_terminees = _operations_jugees(jeu)
             ops = jeu["ops"]
             if ops:

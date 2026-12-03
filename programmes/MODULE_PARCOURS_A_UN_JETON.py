@@ -132,7 +132,9 @@ def _non_terminee(o):
 
     ① RÔLE — Le seul test « non terminée » du module : il APPELLE `MODULE_JUGEMENT.est_non_terminee`, la règle unique
       du dépôt (réunion I1 du 28-11-2026, contradiction C1 de la relecture V2 : ce module en avait une copie, R-708).
-    ② CONTEXTE D'APPEL — `prendre_en_un_jeton`, `_resumer`, `comparer_pris_et_ignores`, `mesurer_les_parcours`.
+    ② CONTEXTE D'APPEL — Aucun appelant dans ce module depuis la réunion 2 du 02-12-2026 (A645-6 : `prendre_en_un_jeton`
+      lit désormais la date de sortie de l'opération) ; le sabotage S13 de tests/EPREUVES_DES_PARCOURS_A_UN_JETON
+      la rappelle pour remettre l'ancienne règle.
     ③ ENTRÉE — `o` : une opération.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le rendu de `MODULE_JUGEMENT.est_non_terminee(o)` (motif FIN_DES_DONNEES ou sortie absente).
@@ -141,7 +143,8 @@ def _non_terminee(o):
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Décision de Jean-Luc du 27-11-2026 à 19h29 (A-1100) : les positions encore ouvertes à la fin sont
       marquées « NON TERMINÉES » et comptées à part, jamais inventées ; le motif vit dans COMMUN (R-708).
-    ⑨ CE QUI CLOCHE — —
+    ⑨ CE QUI CLOCHE — Sans appelant de production depuis la réunion 2 (voir ②) : la retirer demande l'accord de
+      Jean-Luc (rien ne se supprime sans accord) et la réécriture du sabotage S13 — à consigner au BACKLOG.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -173,7 +176,10 @@ def prendre_en_un_jeton(operations, depart, ordre_du_jour, racine, hasard=None):
       (sinon elle chevaucherait le début du parcours : elle est ignorée, cause « couture ») · ③ chaque jour, ordonner
       ses signaux : par `TENIR_LES_POSITIONS.departager_r207bis` (CCI le plus bas, égalité → alphabétique), ou au
       hasard · ④ le premier signal est pris si le jour du signal est postérieur ou égal à la sortie de la position
-      en cours ; une opération NON TERMINÉE prise garde le jeton jusqu'à la fin de son tour.
+      en cours ; une opération NON TERMINÉE prise libère le jeton à SA date de sortie, la dernière séance de sa valeur
+      (A-1154 : comptée vendue au dernier cours ; A645-6, réunion 2 du 02-12-2026 : une série qui s'arrête avant les
+      autres ne bloque plus les signaux suivants) ; seule une opération SANS date de sortie garde le jeton jusqu'à la
+      fin de son tour, et la couture ignore une opération sans date de sortie ou qui sort à `depart` ou après.
     ⑦ UNITÉ — Dates AAAA-MM-JJ.
     ⑧ POURQUOI — C'est la règle du circuit du soir (`TENIR_LES_POSITIONS.tenir`) : on clôture AVANT d'ouvrir, donc
       une position sortie le jour D libère le jeton pour un signal de D (son ⑧) ; une position en attente d'entrée ou
@@ -224,11 +230,13 @@ def prendre_en_un_jeton(operations, depart, ordre_du_jour, racine, hasard=None):
                 if sortie is not None and j < sortie:
                     ignores.append((o, "jeton occupé"))
                     continue
-                if tour == 1 and (_non_terminee(o) or not o["date_sortie"] < depart):
+                if tour == 1 and (not o.get("date_sortie") or not o["date_sortie"] < depart):
                     ignores.append((o, "couture"))
                     continue
                 pris.append(o)
-                sortie = "9999-12-31" if _non_terminee(o) else o["date_sortie"]
+                # A645-6 (réunion 2, 02-12-2026) : une NON TERMINÉE vendue à la dernière séance DE SA VALEUR (A-1154) libère
+                # le jeton à cette date ; seule une opération SANS date de sortie le garde jusqu'au bout
+                sortie = o.get("date_sortie") or "9999-12-31"
     return {"pris": pris, "ignores": ignores, "depart": depart, "ordre_du_jour": ordre_du_jour}
 
 
@@ -286,10 +294,11 @@ def _resumer(parcours, annees):
     ③ ENTRÉE — `parcours` : un rendu de `prendre_en_un_jeton` · `annees` : la durée de la période, en années.
     ④ CONDITIONS D'ENTRÉE — `annees` > 0.
     ⑤ SORTIE — UNE valeur : un dictionnaire (`nets`, `operations`, `gain_net_eur`, `gain_net_par_an_eur`,
-      `gagnant`, `non_terminees` (leur nombre), `resultat_latent_non_terminees_eur` (A-1108 : la somme de leurs `net`,
+      `gagnant`, `non_terminees` (leur nombre), `resultat_latent_non_terminees_eur` (A-1154 : la somme de leurs `net`,
       résultat latent au dernier cours réel, frais de vente compris ; rendu même à zéro), `cle`).
       [rend: 1]
-    ⑥ TRAITEMENT — mettre à part les NON TERMINÉES (A-1100) ; sommer les gains nets des autres ; diviser par les
+    ⑥ TRAITEMENT — relever les NON TERMINÉES (A-1100) ; sommer les gains nets de toutes, non terminées comprises au
+      dernier cours (A-1154) ; diviser par les
       années ; gagnant = gain net strictement positif ; clé = la suite des (valeur, date du signal) prises.
     ⑦ UNITÉ — Euros ; euros par an ; un compte.
     ⑧ POURQUOI — Le gain par an se rapporte à la période DÉCLARÉE, comme `mesurer_les_indicateurs` (son ⑦) ; la
@@ -299,7 +308,7 @@ def _resumer(parcours, annees):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    import MODULE_JUGEMENT   # la mise à part d'A-1108, l'endroit unique (R-708, réunion I1)
+    import MODULE_JUGEMENT   # le relevé des non terminées (A-1154), l'endroit unique (R-708, réunion I1)
     faites, a_part = MODULE_JUGEMENT.mettre_a_part_les_non_terminees(parcours["pris"])
     nets = [float(o["net"]) for o in faites]
     gain = sum(nets)
@@ -368,8 +377,9 @@ def comparer_pris_et_ignores(historique, parcours):
         return {"operations": len(nets), "taux_reussite_pct": 100.0 * sum(1 for x in nets if x > 0) / len(nets),
                 "gain_moyen_eur": sum(nets) / len(nets)}
 
-    pris = [o for o in historique["pris"] if not _non_terminee(o)]
-    ignores = [o for o, cause in historique["ignores"] if cause != "couture" and not _non_terminee(o)]
+    # A-1154 (02-12-2026, remplace A-1108) : les NON TERMINÉES sont comptées au dernier cours, comme partout
+    pris = list(historique["pris"])
+    ignores = [o for o, cause in historique["ignores"] if cause != "couture"]
     premiers, suivants, grappes = [], [], 0
     for p in pris:
         g = [o for o in ignores if p["date_signal"] <= o["date_signal"] < p["date_sortie"] and o is not p]
@@ -387,7 +397,7 @@ def comparer_pris_et_ignores(historique, parcours):
         ④ CONDITIONS D'ENTRÉE — —
         ⑤ SORTIE — UNE valeur : un nombre, ou None sans opération terminée.
           [rend: 1]
-        ⑥ TRAITEMENT — moyenne des gains nets des opérations prises, NON TERMINÉES exclues.
+        ⑥ TRAITEMENT — moyenne des gains nets des opérations prises, NON TERMINÉES comprises au dernier cours (A-1154).
         ⑦ UNITÉ — Euros.
         ⑧ POURQUOI — Le gain moyen par opération ne dépend pas du nombre d'opérations prises.
         ⑨ CE QUI CLOCHE — —
@@ -395,7 +405,7 @@ def comparer_pris_et_ignores(historique, parcours):
         ⑪ TERMINAISON — Rend la main.
           [sort: non]
         """
-        nets = [float(o["net"]) for o in ps["pris"] if not _non_terminee(o)]
+        nets = [float(o["net"]) for o in ps["pris"]]
         return sum(nets) / len(nets) if nets else None
 
     m_h = moyenne(historique)

@@ -50,8 +50,9 @@ SABOTAGES = {
                                              '            if False:\n')],
     "S6_inclusion_admet_tout_sans_objet": [(G, '            if cle in HORS_DU_VERDICT and role == "AFFICHAGE":\n',
                                             '            if True:\n')],
-    "S7_minimum_d_epoques_bloque": [(G, '    raisons = list(perdantes)\n',
-                                     '    raisons = list(perdantes) + (["minimum"] if gagnantes < minimum else [])\n')],
+    "S7_minimum_d_epoques_bloque": [(G, '    if perdantes:\n        rendu["etat"] = "BLOQUE"\n',
+                                     '    if perdantes or (minimum is not None and gagnants < minimum):\n'
+                                     '        rendu["etat"] = "BLOQUE"\n')],
     "S8_motif_des_donnees_de_choix": [(G, '    "annees_d_examen": "DONNÉES DE CHOIX",', '    "annees_d_examen": "TROP PETIT",')],
     "S9_non_jugeable_devient_non_tranchee": [(G, '        rendu.update(verdict=mots[3], motif=declaration_manquants[0]',
                                               '        rendu.update(verdict=mots[2], motif=declaration_manquants[0]')],
@@ -107,6 +108,7 @@ def cas(racine):
     sys.path.insert(0, os.path.join(racine, "programmes"))
     import MODULE_JUGEMENT as J
     import CONTRATS_DES_FICHIERS as C
+    import CONTRATS_DES_FICHIERS as C
     rouges = []
 
     def ok(nom, cond, detail=""):
@@ -146,7 +148,10 @@ def cas(racine):
     def g(**kw):
         a = dict(cas="1", k=1, ops=bonnes, point_mort_pct=40.0, declaration_manquants=[], seances_hors_examen=0,
                  regards_anterieurs=[], hasard=[hasard(sum(gains))], mesures_externes=base_ext,
-                 epoques_declarees="%s..%s ; %s..%s" % (seances[0], seances[m - 1], seances[m], seances[-1]),
+                 # A-1197 (lot essai-m1-juge) : la case nomme le découpage figé ; la grille reçoit les types des séances
+                 epoques_declarees=C.MARQUE_DES_TYPES_DE_MARCHE_FIGES + " fictif.csv @ " + "0" * 16,
+                 types_des_seances_d_examen={s: ("HAUSSE_CALME" if i < m else "BAISSE_CALME")
+                                             for i, s in enumerate(seances)},
                  annees_d_examen="%s..%s" % (seances[0], seances[-1]), seances_d_examen=seances)
         a.update(kw)
         return J.grille_de_validation(table, **a)

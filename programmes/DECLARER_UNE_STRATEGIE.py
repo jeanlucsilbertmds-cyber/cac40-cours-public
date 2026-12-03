@@ -66,31 +66,46 @@ import TENIR_LE_REGISTRE_DES_ESSAIS as T  # noqa: E402
 
 
 def empreintes_du_code(racine, chemin_signal):
-    """Rend l'empreinte, sans ses textes, du code du juge et de celle du module de signal d'une fiche.
+    """Rend l'empreinte, sans ses textes, du code des TROIS programmes du juge et celle du module de signal d'une fiche.
 
     ① RÔLE — Remplir `empreinte_code_juge` et `empreinte_code_signal` (contrat : « la règle figée : l'empreinte du code
-      du juge… et celle du code du signal (sans ses textes) »).
-    ② CONTEXTE D'APPEL — Le Chat, en préparant une déclaration ; l'épreuve de B.
+      du juge… et celle du code du signal (sans ses textes) »). L'empreinte du juge couvre TOUS les programmes de
+      `CONTRATS_DES_FICHIERS.PROGRAMMES_DU_JUGE` (A-1198).
+    ② CONTEXTE D'APPEL — `preparer_une_declaration` (l'écrivain) et `lire_la_declaration` (le lecteur, qui la
+      recalcule au moment du regard) ; les épreuves B3, B du bloc 5A, J et M1JUGE.
     ③ ENTRÉE — `racine` · `chemin_signal` : la case `module_signal` de la fiche, relative à la racine.
-    ④ CONDITIONS D'ENTRÉE — `<racine>/emp.py` et les deux fichiers existent.
-    ⑤ SORTIE — DEUX valeurs : l'empreinte du juge et celle du signal, 16 caractères chacune.
+    ④ CONDITIONS D'ENTRÉE — `<racine>/emp.py`, chaque programme de PROGRAMMES_DU_JUGE et le signal existent.
+    ⑤ SORTIE — DEUX valeurs : l'empreinte du juge et celle du signal, 16 caractères hexadécimaux chacune.
       [rend: 2]
-    ⑥ TRAITEMENT — charger `emp.py` de la racine, appliquer `empreinte` aux deux sources.
+    ⑥ TRAITEMENT — ① charger `emp.py` de la racine · ② pour chaque programme de PROGRAMMES_DU_JUGE, dans l'ordre de
+      la liste : « chemin=empreinte » (`emp.empreinte`, code sans textes) · ③ l'empreinte du juge = les seize premiers
+      caractères du sha256 de ces lignes jointes par un saut de ligne, précédées de l'étiquette « juge-v2 » ·
+      ④ l'empreinte du signal = `emp.empreinte` du module de signal.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — `emp.py` sert déjà de preuve dans les livraisons (`LIRE_LE_CODE.empreinte_du_code`) : une seconde
-      façon de calculer divergerait (R-708). Sans les textes : une fiche explicative corrigée ne change pas la règle.
-    ⑨ CE QUI CLOCHE — Le juge importe d'autres modules (jugement, positions) : leur changement ne change pas cette
-      empreinte.
-    ⑩ EFFET — Lit deux fichiers.
-    ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError.
+    ⑧ POURQUOI — Décision de Jean-Luc du 03-12-2026 à 08h27 (A-1198) : sans les trois programmes, « on pourrait
+      modifier le calcul du verdict après la déclaration » sans que cela se voie — la grille vit dans MODULE_JUGEMENT,
+      la porte du regard dans JUGER_UNE_FICHE. La liste vient d'une seule source (R-708). `emp.py` est la seule
+      définition de l'empreinte d'un fichier : une seconde façon de calculer divergerait (R-708). Sans les textes :
+      une fiche explicative corrigée ne change pas la règle. L'étiquette « juge-v2 » est dans le texte haché : une
+      empreinte de l'ancienne forme (JUGE_DES_STRATEGIES seul) ne peut pas être prise pour la nouvelle.
+    ⑨ CE QUI CLOCHE — ① Les autres modules que le juge charge (positions, statistiques, contrôle 2, compte de k, quand
+      jouer…) ne sont toujours pas couverts : la décision A-1198 nomme trois programmes, pas davantage (BACKLOG).
+      ② Toute déclaration écrite avant ce changement porte l'empreinte de l'ancienne forme : elle devient NON
+      JUGEABLE à la lecture (attendu : D1 d'IND-001-RETEST, que D1BIS remplacera).
+    ⑩ EFFET — Lit quatre fichiers et `emp.py`.
+    ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError si un fichier manque. Aucun appel ne boucle.
       [sort: non]
     """
+    import hashlib
     import importlib.util
     spec = importlib.util.spec_from_file_location("emp_de_la_racine", os.path.join(racine, "emp.py"))
     emp = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(emp)
-    with open(os.path.join(racine, "programmes", "JUGE_DES_STRATEGIES.py"), encoding="utf-8") as f:
-        juge = emp.empreinte(f.read())
+    lignes = []
+    for chemin in C.PROGRAMMES_DU_JUGE:
+        with open(os.path.join(racine, chemin), encoding="utf-8") as f:
+            lignes.append("%s=%s" % (chemin, emp.empreinte(f.read())))
+    juge = hashlib.sha256(("juge-v2\n" + "\n".join(lignes)).encode("utf-8")).hexdigest()[:16]
     with open(os.path.join(racine, chemin_signal), encoding="utf-8") as f:
         signal = emp.empreinte(f.read())
     return juge, signal

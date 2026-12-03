@@ -71,7 +71,13 @@ CE QUE CE FICHIER ÉPROUVE (Z0, tout doit être vert) :
   E15 le VRAI `jouer` du juge, sur C5E10-QA-V1 et le maître, au barème piège de E10 : chaque opération paie les frais
      calculés à la main, et son gain est la variation moins ses frais. E15bis le VRAI `juger` demande le point mort
      moyen des opérations JUGÉES (les mêmes, une seule fois), sous le barème donné, et ce point mort vaut la moyenne
-     calculée à la main au barème piège (méthode A, décision de Jean-Luc du 29-10-2026 à 21h28).
+     calculée à la main au barème piège (méthode A, décision de Jean-Luc du 29-10-2026 à 21h28). Depuis le 02-12-2026
+     (A-1154, décision de Jean-Luc de 16h04 : les positions non terminées sont COMPTÉES au dernier cours dans toutes
+     les mesures), une opération non terminée (motif `COMMUN.MOTIF_FIN_DES_DONNEES`) est ajoutée aux opérations de
+     `jouer` : le point mort doit la compter. « Les mêmes » se lit opération par opération (chaque élément est le même
+     objet, dans le même ordre), et non plus « la même liste » : `juger` reçoit désormais la liste recopiée par
+     `MODULE_JUGEMENT.mettre_a_part_les_non_terminees` (mesuré le 02-12-2026 : sur main 538f8e268, même liste ; sur la
+     réunion 2, autre liste, mêmes 51 opérations, même point mort 48,7031452156 %).
   E16 une borne du barème mal écrite (« 2026-5-1 ») lève en nommant la borne.
   E17 (relecture de Cowork du 29-10-2026, défaut 1) DEUX BARÈMES, DEUX ÉTIQUETTES : la vraie mesure, lancée deux fois
      sur deux copies qui ne diffèrent que par `BAREME_DES_VERDICTS` (HIST_COURTAGE_SANS_TTF, puis REEL), écrit des
@@ -184,7 +190,9 @@ SABOTAGES = {
     # le radar ne contrôle plus l'étiquette des trades récents (D5 « MA ») — vu par E9
     "S21_radar_sans_controle_reel": [(A9, 'and bar != "REEL":', "and False:")],
     # la mesure avale toute erreur des frais (D5 « MC ») — vu par E11bis
-    "S22_mesure_avale_tout": [(MES, "        if _fnc is None or not isinstance(e, _fnc):\n            raise\n",
+    # recalé le 02-12-2026 (réunion 2, A-1148 : la garde laisse aussi passer `PointMortImpossible`, et elle seule)
+    "S22_mesure_avale_tout": [(MES, "        if not isinstance(e, _jugement().PointMortImpossible) and (_fnc is None "
+                                    "or not isinstance(e, _fnc)):\n            raise\n",
                                "        if False:\n            raise\n")],
     # le forfait revient dans les opérations du juge, en aval de jouer_une_entree (D4 « MG ») — vu par E15
     "S23_forfait_dans_jouer": [(BAN, '"motif": op["motif"], "net": op["net"], "date_sortie"',
@@ -196,6 +204,10 @@ SABOTAGES = {
     # juger ne passe plus le barème au point mort — vu par E15bis
     "S25_juger_sans_bareme": [(BAN, "J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)",
                                "J.point_mort_des_operations(tp, sl, ops, mod_pos)")],
+    # juger écarte les positions non terminées au lieu de les compter (contraire à A-1154, 02-12-2026) — vu par E15bis
+    "S40_juger_ecarte_les_non_terminees": [(BAN, "    ops, _non_terminees = J.mettre_a_part_les_non_terminees(ops)\n",
+                                            "    ops, _non_terminees = J.mettre_a_part_les_non_terminees(\n"
+                                            "        [o for o in ops if not J.est_non_terminee(o)])\n")],
     # le teneur écrit un montant de convention au forfait (D4 « MH ») — vu par E10
     "S26_convention_au_forfait": [(TEN, '"pnl_net_convention_eur": "%.2f" % (q * (prix_conv - pe) - f_conv),',
                                    '"pnl_net_convention_eur": "%.2f" % (q * (prix_conv - pe) - 300.0),')],
@@ -273,10 +285,21 @@ EPROUVES_AILLEURS = {
                                        "autre barème » (la taxe payée de part et d'autre, C15) et ses sabotages C15",
     # 21-11-2026 : posée par le contrat de stratégie (38bec5772, A-923). Elle ne CHIFFRE aucun frais : elle demande à
     # `cout_d_un_ordre` si chaque achat SE chiffre (LookupError → refus de l'univers nommé, année comprise).
-    ("CONTRATS_DES_FICHIERS.py", "manques_du_contrat"): "tests/EPREUVES_DU_CONTRAT_DE_STRATEGIE_Jeu_19-11-2026.py, "
+    # 02-12-2026 (réparation BaremeFrais, passage 46980210976) : le lot UNIVERS2 (a449e5415) a déplacé cette boucle de
+    # `manques_du_contrat` vers `frais_non_chiffrables`, que `manques_du_contrat` appelle ; `manques_du_contrat`
+    # n'appelle plus `cout_d_un_ordre` (mesuré par l'AST au 02-12-2026 : seule `frais_non_chiffrables` l'appelle dans
+    # ce module). L'entrée suit la boucle ; les sabotages S8 et S11 de l'épreuve du contrat visent désormais
+    # `frais_non_chiffrables` (mêmes textes, moins indentés).
+    ("CONTRATS_DES_FICHIERS.py", "frais_non_chiffrables"): "tests/EPREUVES_DU_CONTRAT_DE_STRATEGIE_Jeu_19-11-2026.py, "
                                        "cas E5 (AIR sans ligne VALEURS_TTF 2025 : refus « univers : AIR … 2025 »), E5b "
                                        "(année sans liste) et E18 (VALEURS_TTF absent : ContratImpossible), et leurs "
                                        "sabotages S8 (→ E5b) et S11 (→ E18)",
+    # 02-12-2026 (réunion 2, épreuve longue 46948015287) : posée le 21-11-2026 (fbb5debeb). Elle ne CHIFFRE aucun frais
+    # elle-même : chaque montant vient de `MODULE_POSITIONS.pnl_net`, qui lit `donnees/BAREME_FRAIS.csv` (R-708).
+    ("EXPLIQUER_L_ECART_DE_GAIN_C5.py", "mesurer"): "tests/EPREUVE_DE_L_ECART_DE_GAIN_C5_Sam_21-11-2026.py, cas E1 "
+                                       "(trois vraies lignes du tableau des 100 trades retrouvées au forfait), E3 et E5 "
+                                       "(courtage + taxe = forfait − réel ; taxe nulle sur une valeur non taxée), et son "
+                                       "sabotage S1 (« barème ignoré » : `pnl_net` sourd au barème → E1 rouge)",
 }
 
 MOTIF = re.compile(r"frais|ttf|courtage", re.I)
@@ -783,6 +806,12 @@ def epreuves(sab):
             "        faux.append((o['valeur'], o['date_entree'], round(o['frais'], 2), round(att, 2), round(o['net'], 2)))\n"
             "taxees = sum(1 for o in ops if o['date_entree'] != o['date_sortie'] and liste.get((o['date_entree'][:4], inv.get(o['valeur']))) == 'OUI')\n"
             "print('OPS', len(ops), 'TAXEES', taxees, 'FAUX', faux[:3])\n"
+            # A-1154 (décision de Jean-Luc du 02-12-2026 à 16h04) : une position NON TERMINÉE est comptée au dernier
+            # cours dans toutes les mesures. C5E10-QA-V1 (durée chiffrée) n'en a pas : la dernière opération, recopiée
+            # avec le motif de fin des données, en fait une ; le point mort à la main et `juger` la reçoivent.
+            "import COMMUN\n"
+            "nt = dict(ops[-1]); nt['motif'] = COMMUN.MOTIF_FIN_DES_DONNEES\n"
+            "ops_j = ops + [nt]\n"
             # LE POINT MORT ATTENDU, À LA MAIN, AU BARÈME PIÈGE (méthode A, décision de Jean-Luc du 29-10-2026 à 21h28) :
             # pour chaque opération jugée, achat = courtage piège + taxe piège de la période de son ACHAT si la valeur
             # est taxée dans la liste de son année (sans exonération du jour même : le point mort la suppose payée),
@@ -791,7 +820,7 @@ def epreuves(sab):
             # puis la MOYENNE sur les opérations. tp et sl : ceux de la fiche C5E10-QA-V1 (+4,0 % / −2,5 %).
             "tp, sl = B.pourcent(f['tp']), B.pourcent(f['sl'])\n"
             "pms = []\n"
-            "for o in ops:\n"
+            "for o in ops_j:\n"
             "    taxe = 0.0\n"
             "    if liste.get((o['date_entree'][:4], inv.get(o['valeur']))) == 'OUI':\n"
             "        taxe = 100000.0 * (" + repr(PIEGE_TAXE_AVANT) + " if o['date_entree'] <= '2026-04-30' else " + repr(PIEGE_TAXE_APRES) + ")\n"
@@ -809,9 +838,11 @@ def epreuves(sab):
             "fs = B.trouver(R, 'MODULE_STATISTIQUES'); sp = iu.spec_from_file_location('sta', fs); S_ = iu.module_from_spec(sp); sp.loader.exec_module(S_)\n"
             "seances = {x['date'] for s_ in cr.values() for x in s_}\n"
             "with contextlib.redirect_stdout(io.StringIO()):\n"
-            "    B.juger(f, ops, cr, seances, mand, S_, P, mnemo, bornes, (sig,), lecture=lr, bareme='REEL', racine=R)\n"
+            "    B.juger(f, ops_j, cr, seances, mand, S_, P, mnemo, bornes, (sig,), lecture=lr, bareme='REEL', racine=R)\n"
             "a, k, r = vus[0] if vus else ((None,) * 5, {}, None)\n"
-            "print('JUGER', len(vus), a[2] is ops, (list(a) + [None] * 5)[4] or k.get('bareme'),\n"
+            # « les mêmes » : chaque opération reçue est l'objet même de `ops_j`, dans l'ordre, ni plus ni moins
+            "memes = isinstance(a[2], list) and len(a[2]) == len(ops_j) and all(x is y for x, y in zip(a[2], ops_j))\n"
+            "print('JUGER', len(vus), memes, (list(a) + [None] * 5)[4] or k.get('bareme'),\n"
             "      'ECART_A_LA_MAIN', 'aucun' if r is not None and abs(r - att) < 1e-9 else (r, att),\n"
             "      'MIN %.4f MAX %.4f' % (min(pms), max(pms)))\n")
     c, o = run(d, "-c", code)

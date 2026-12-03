@@ -27,7 +27,8 @@ CE QUI EST ÉPROUVÉ :
   W6 propriété : sur toute la série ENGIE du témoin, sans stop, aucune vente ne porte un motif SL ; avec stop, si.
   W7 le juge : `seuil_de_la_fiche` REFUSE « sans stop » (le soir, le juge à 8 critères) ; `seuil_de_la_fiche_ou_aucun`
      l'accepte pour sl et le refuse pour tp ; `porte_0` accepte la vraie fiche C5E10-QA-V1 mise « sans stop » ;
-     `juger` la refuse par MOTIF_SANS_STOP_NON_JUGEABLE.
+     `juger` la JUGE depuis le 02-12-2026 (lot A645, décision de Jean-Luc du 02-12-2026 à 13h20 : « sans stop » est
+     un réglage voulu ; avant : refus par MOTIF_SANS_STOP_NON_JUGEABLE) — sans opération, il rend la main.
   W8 `jouer` sur la vraie fiche C5E10-QA-V1 mise « sans stop » : autant d'opérations qu'avec le stop (jetons
      illimités : les mêmes signaux), aucune sortie SL, au moins une sortie différente.
   W9 PREPARER : la vraie ligne `sl` de VOISINAGE.csv donne les 15 valeurs de la grille du 19-10-2026, « sans stop » en
@@ -104,8 +105,9 @@ SABOTAGES = {
                                                 '        return seuils_de_vente(prix_entree, tp, 0.99)')],
     "T4_juge_ne_lit_plus_sans_stop": [(BAN, '    if champ == "sl" and est_le_mot_du_stop_aucun(fiche.get("sl")):\n        return STOP_AUCUN',
                                        '    if False:\n        return STOP_AUCUN')],
-    "T5_juger_sans_refus_nomme": [(BAN, '    if seuil_de_la_fiche_ou_aucun(fiche, "sl") is STOP_AUCUN:\n        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)',
-                                   '    if False:\n        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)')],
+    # T5 retourné le 02-12-2026 (lot A645) : `juger` juge une fiche sans stop ; le sabotage remet le refus.
+    "T5_juger_refuse_sans_stop": [(BAN, '    sans_stop = sl is STOP_AUCUN\n',
+                                   '    sans_stop = sl is STOP_AUCUN\n    if sans_stop:\n        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)\n')],
     "T6_le_soir_lit_sans_stop": [(BAN, '    texte = fiche.get(champ)\n    v = pourcent(texte)\n',
                                   '    texte = fiche.get(champ)\n    if champ == "sl" and est_le_mot_du_stop_aucun(texte):\n        return STOP_AUCUN\n    v = pourcent(texte)\n')],
     "T7_liste_ignoree": [(PREP, '        liste = (voisinage[p].get("liste") or "").strip()', '        liste = ""')],
@@ -233,12 +235,15 @@ def w7():
     except ValueError:
         o.append("tp refuse")
     o.append(B.porte_0(f)[0])   # porte_0 = la porte du LABORATOIRE (la moulinette la passe) ; le soir : W15
+    import MODULE_JUGEMENT as MJ
     try:
-        B.juger(f, [], cours, [], None, None, P); o.append("juger rend")
+        with contextlib.redirect_stdout(io.StringIO()):
+            B.juger(f, [], cours, [], MJ, None, P)
+        o.append("juger rend")
     except ValueError as e:
-        o.append(str(e) == B.MOTIF_SANS_STOP_NON_JUGEABLE)
-    note("W7 juge (laboratoire) : lecture stricte refuse, lecture ou_aucun accepte (sl seul), porte 0 du laboratoire passe, juger refuse par son motif",
-         o == ["strict refuse", True, "tp refuse", True, True], o)
+        o.append("juger refuse : %s" % e)
+    note("W7 juge (laboratoire) : lecture stricte refuse, lecture ou_aucun accepte (sl seul), porte 0 du laboratoire passe, juger juge (lot A645)",
+         o == ["strict refuse", True, "tp refuse", True, "juger rend"], o)
 essai("W7", w7)
 
 def w8():

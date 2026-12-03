@@ -41,7 +41,6 @@ sys.dont_write_bytecode = True
 
 PROGRAMME = os.path.join("programmes", "PREPARER_LA_MOULINETTE_D_ESSAI.py")
 REGISTRE = os.path.join("donnees", "cac40_strategies.csv")
-VINGT_ANS = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv"
 SOURCE_ATTENDUE = "C5E10-QA-V1"
 CHANGEES = ("id", "periode", "statut", "etat_vie")
 DELAI = 120
@@ -73,6 +72,31 @@ def empreinte(chemin):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+def cours_des_vingt_ans(racine):
+    """Rend le chemin relatif du fichier des 20 ans que la préparation lit.
+    ① RÔLE — Donner aux cas le MÊME fichier des 20 ans que le programme éprouvé, sans recopier son nom.
+    ② CONTEXTE D'APPEL — `mini_copie` et `jouer_les_cas`, à chaque cas.
+    ③ ENTRÉE — `racine` : la racine reçue (lue, jamais écrite).
+    ④ CONDITIONS D'ENTRÉE — racine/programmes/PREPARER_LA_MOULINETTE_D_ESSAI.py existe et déclare COURS_DES_VINGT_ANS.
+    ⑤ SORTIE — UNE valeur : le texte `COURS_DES_VINGT_ANS` du programme de la racine. [rend: 1]
+    ⑥ TRAITEMENT — Charge le programme de la racine comme module (importlib, sans le lancer : son point d'entrée est
+      gardé par `__main__`) et lit sa constante.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Deux écritures d'un même nom divergent toujours (R-708) : le 02-12-2026, le lot UNIVERS (B1 d'A-829)
+      a fait lire à la préparation le témoin re-figé …_FIGE_Mer_02-12-2026_18h50.csv, l'épreuve copiait encore celui
+      du 13-11 recopié ici, et Z0 rendait « ARRET …_18h50.csv absent de la copie » (03-12-2026).
+    ⑨ CE QUI CLOCHE — Le nom est lu dans le programme de la RACINE, pas dans le texte saboté : un sabotage qui
+      changerait COURS_DES_VINGT_ANS ne serait pas suivi par les cas (aucun ne le fait au 03-12-2026).
+    ⑩ EFFET — Exécute le haut du programme de la racine (des imports et des constantes).
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
+    import importlib.util as _u
+    sp = _u.spec_from_file_location("preparation_lue", os.path.join(racine, PROGRAMME))
+    module = _u.module_from_spec(sp)
+    sp.loader.exec_module(module)
+    return module.COURS_DES_VINGT_ANS
+
+
 def mini_copie(racine, texte_du_programme, avec_git):
     """Fabrique une mini-copie neuve et rend son chemin. ① RÔLE — Un lieu jetable par cas. ② CONTEXTE D'APPEL —
     `jouer_les_cas`. ③ ENTRÉE — la racine reçue ; le texte du programme à poser ; `avec_git` : poser un dossier .git.
@@ -89,7 +113,8 @@ def mini_copie(racine, texte_du_programme, avec_git):
     os.makedirs(os.path.join(d, "donnees", "combinatoires"))
     shutil.copyfile(os.path.join(racine, REGISTRE), os.path.join(d, REGISTRE))
     os.makedirs(os.path.join(d, "temoins"))
-    os.symlink(os.path.join(os.path.abspath(racine), VINGT_ANS), os.path.join(d, VINGT_ANS))
+    vingt_ans = cours_des_vingt_ans(racine)
+    os.symlink(os.path.join(os.path.abspath(racine), vingt_ans), os.path.join(d, vingt_ans))
     if avec_git:
         os.makedirs(os.path.join(d, ".git"))
     return d
@@ -152,7 +177,8 @@ def jouer_les_cas(racine, texte_du_programme):
         entete = lues_o[0]
         src = [r for r in lues_o[1:] if r and r[0] == SOURCE_ATTENDUE][-1]
         essai = lues_n[-1]
-        dates = {r["date"] for r in csv.DictReader(open(os.path.join(racine, VINGT_ANS), encoding="utf-8-sig"))}
+        dates = {r["date"] for r in csv.DictReader(open(os.path.join(racine, cours_des_vingt_ans(racine)),
+                                                       encoding="utf-8-sig"))}
         periode = "%s -> %s" % (min(x for x in dates if x[:4] == "2000"), max(x for x in dates if x < "2026-10-30"))
         attendu = dict(zip(entete, src), id="ESSAI-C5-2000-2026", periode=periode)
         ecarts = [c for c in entete if c not in ("statut", "etat_vie") and dict(zip(entete, essai)).get(c) != attendu[c]]

@@ -1953,7 +1953,36 @@ except (OSError, ValueError) as _e:
 # d'A-1094, qui doit tourner sur GitHub ; la table était pleine, et rien ne se retire sans accord) : une famille n'entre
 # pas dans « toutes » ; la demande qui nomme les 66 codes simples ET les 7 tranches des deux familles (MoulEssai, Banc)
 # mesure 984 octets (pointe de 40 caractères comprise), sous TAILLE_DE_DEMANDE.
-EPREUVES_AU_PLUS = 68
+# 67 → 68 le 02-12-2026 (lot SHARPE du plan R505, A-1152 : le code « ShB1 », la reproduction du banc B1 par le calcul
+# unique du Sharpe dégonflé, plus de 2 minutes, donc sur GitHub ; la table était pleine, et rien ne se retire sans
+# accord). À LA FUSION AVEC B1, QUI PORTE AUSSI 67 → 68 : le total devient 69 ; la demande qui nomme tous les codes
+# mesure alors 989 octets, sous TAILLE_DE_DEMANDE (mesuré le 02-12-2026 : 961 octets sur la branche du lot, 70 codes
+# et tranches, pointe de 40 caractères ; + 28 octets pour « ,BancT0,BancT1,BancT2,BancT3 ») — à remesurer à la fusion.
+# 68 → 69 le 02-12-2026 (lot B2 du plan R505 : la famille « Banc2 », le banc à plusieurs groupes par idée, plus de
+# 2 minutes, donc sur GitHub ; la table était pleine, et rien ne se retire sans accord). À la fusion avec B1 : 70.
+# 69 → 70 le 02-12-2026 (RÉUNION 2 du plan R505, A-1147 : B1, installé sur main avec « Banc », et B2, qui porte
+# « ShB1 » et « Banc2 », réunis ; les deux lots annonçaient ce total). Taille de la demande remesurée à la réunion :
+# voir la note de la réunion 2 (echanges/A_RELIRE.md, passe ③).
+# 68 → 69 le 02-12-2026 (lot E1GH du plan R505, A-923, A-1077, A-1144 : la famille « E1 », 18 tranches E1T0 à E1T17,
+# l'épreuve des centaines découpée sur les 18 places GitHub d'A-888 ; la table était pleine, et rien ne se retire sans
+# accord). La demande qui nommerait TOUS les codes simples ET TOUTES les tranches mesure alors 1 082 octets, au-dessus de
+# TAILLE_DE_DEMANDE : cette borne ne tient plus pour « tout nommer d'un coup », qui n'est jamais envoyé (une famille
+# n'entre pas dans « toutes » ; un passage n'a que 18 places). Mesuré sur la branche du lot : « toutes » (les 66 codes
+# simples) 920 octets ; la demande d'E1 seule (18 tranches) 171 octets — les deux sous TAILLE_DE_DEMANDE. À REMESURER
+# à chaque réunion qui ajoute une entrée (choix de méthode du lot E1GH, consigné dans sa note : à trancher par le Chat).
+# 70 → 71 le 02-12-2026 (RÉUNION 3 du plan R505, A-1144, A-1160 : la réunion 2, à 70, et le lot E1GH, qui porte la
+# famille « E1 », réunis ; chacun annonçait ce total). Taille de la demande remesurée à la réunion : voir la note de
+# la réunion 3 (echanges/A_RELIRE.md, passe ③).
+# Réunion des deux 68 (lot SHFIX, 02-12-2026) : la table porte « Banc » (famille, B1) ET « ShB1 » : 68 → 69. (déjà compté par la réunion 2, à 70 ; la réunion 3 ne l'ajoute pas une seconde fois)
+# 71 → 72 le 02-12-2026 (RÉUNION 3, décision du Chat de 21h33, A-1160 : UNE entrée de plus, « MoulCompo », l'épreuve de
+# la moulinette sur la composition du jour avec ses sabotages, la plus importante pour le passage d'IND-001 ; la table
+# était pleine, et rien ne se retire sans accord). Demande « toutes » remesurée : voir la note de la réunion 3.
+# 72 → 73 le 03-12-2026 (étape M1 du plan R505 : la famille « MoulIND001 », 18 tranches ; la table était pleine, et rien
+# ne se retire sans accord ; une famille n'entre pas dans « toutes »).
+# 73 → 74 le 03-12-2026 (essai-m1-chemin, A-1077, A-1201 : l'épreuve « RepetitionGenerale », la stratégie témoin de bout
+# en bout jusqu'au juge sur main ; la table était pleine, et rien ne se retire sans accord). Demande « toutes » (69 codes
+# simples, pointe de 40 caractères) mesurée à 954 octets, sous TAILLE_DE_DEMANDE.
+EPREUVES_AU_PLUS = 74
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

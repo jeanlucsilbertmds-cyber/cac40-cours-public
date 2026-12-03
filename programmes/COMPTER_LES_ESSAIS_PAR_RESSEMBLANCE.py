@@ -35,8 +35,9 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
     python3 -B programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py <racine> --calibrer-c5 [--raccourci] [--processus=N]
   (sans « --raccourci » : les 2 695 versions rejouées une à une, plus de 2 minutes, à jouer sur GitHub, code
   « EssaisRessemblance » de tests/LANCEMENT_DES_EPREUVES.json). DESTINÉ au juge (contrôle 1 de l'étape 5, le Sharpe
-  dégonflé avec N = k, programmes/MODULE_SHARPE_DEGONFLE.py) et à la mise en service (étape 6 ⑤) quand la courbe du
-  compte au jour le jour de chaque version existera (A-1071, lot W2b du plan R505) : AUCUN programme du circuit ne
+  dégonflé, programmes/MODULE_SHARPE_DEGONFLE.py — depuis A-1152 du 02-12-2026, N = le nombre de GROUPES formés par
+  `grouper_les_versions_semblables` — algorithme ONC des auteurs depuis le lot SHFIX —, et non plus k) et à la mise
+  en service (étape 6 ⑤) quand la courbe du compte au jour le jour de chaque version existera (A-1071, lot W2b du plan R505) : AUCUN programme du circuit ne
   l'appelle encore. Il exige numpy, que le circuit du soir n'installe pas.
 ③ ENTRÉE — Voir chaque fonction ; la ligne de commande ci-dessus.
 ④ CONDITIONS D'ENTRÉE — Python 3.9 et plus ; numpy (une matrice de corrélation de milliers de versions et sa
@@ -831,6 +832,434 @@ def se_ressemblent(gains_a, gains_b, jours_a, jours_b, table):
     chev = chevauchement(jours_a, jours_b)
     par = [c for c, oui in (("correlation", rho >= s_rho), ("chevauchement", chev >= s_chev)) if oui]
     return {"correlation": rho, "chevauchement": chev, "semblables": bool(par), "par": par}
+
+
+ONC_ESSAIS = 10      # répétitions de la boucle des K (« n_init »), chacune avec un départ au hasard différent
+ONC_GRAINE = 0       # graine fixe : le même jeu de versions rend toujours les mêmes groupes (rejouable)
+ONC_ITERATIONS = 300  # plafond des itérations de Lloyd d'un k-moyennes (il s'arrête avant, dès que rien ne bouge)
+# LE PLAFOND DU NOMBRE DE GROUPES (lot ONC, 02-12-2026, choix de méthode délégué A-1166, à tracer par le Chat A-1160) :
+# le plus grand K essayé par le k-moyennes de base d'ONC, à chaque étage. SEUL ENDROIT où il est écrit ; lu par
+# `grouper_les_versions_semblables` quand `plafond` vaut None. Les auteurs essaient K = 2 … N − 1 (« k = 2, …, N − 1 »,
+# section 8.1 ; annexe A.2 : `maxNumClusters=corr0.shape[1]-1`) : hors de portée au-delà de quelques centaines de
+# versions (le coût croît comme N⁴). 30 = le plus grand plafond mesuré sous 10 minutes à la taille de C5 (2 695
+# versions : 224 s, machine locale à 2 cœurs). FIDÈLE tant que le vrai nombre de groupes ne dépasse pas 30 (mesuré :
+# 3, 12 et 30 familles retrouvées exactement) ; AU-DELÀ, ONC NE PLAFONNE PAS PROPREMENT, IL S'EFFONDRE (mesuré :
+# 60 familles → 2 à 6 groupes) : N sous-estimé, verdict plus indulgent. C'est pourquoi le regroupement refait ONC à
+# la MOITIÉ de ce plafond et REFUSE (ValueError) si la partition change (`grouper_les_versions_semblables`, ④).
+# Voir echanges/A_RELIRE.md du lot ONC.
+ONC_PLAFOND_DES_GROUPES = 30
+
+
+def _distances_entre_lignes(X):
+    """Rend la matrice des distances euclidiennes entre les lignes de X.
+
+    ① RÔLE — La « distance des distances » de l'algorithme ONC, et la base des silhouettes.
+    ② CONTEXTE D'APPEL — `_silhouettes` (via `_onc_base` et `_onc`).
+    ③ ENTRÉE — `X` : tableau numpy n × p.
+    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis.
+    ⑤ SORTIE — UNE valeur : tableau n × n, diagonale nulle, symétrique, ≥ 0.
+      [rend: 1]
+    ⑥ TRAITEMENT — ‖a‖² + ‖b‖² − 2 a·b, ramené à 0 s'il est négatif (arrondi), racine ; diagonale mise à 0 ; symétrisé.
+      Depuis le lot ONC (02-12-2026), les mêmes opérations dans le même ordre sont faites EN PLACE : au plus deux
+      tableaux n × n vivants (10 000 versions : 800 Mo chacun) ; égalité au bit près avec l'ancienne écriture (E8c).
+    ⑦ UNITÉ — celle de X (une distance tirée des corrélations, sans unité).
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 : la classification porte sur une « distance of
+      distances » (distance euclidienne entre les lignes de la matrice des distances de corrélation).
+    ⑨ CE QUI CLOCHE — La forme développée perd des chiffres pour deux lignes très proches (racine d'un petit nombre) :
+      sans effet sur l'ordre des distances au point de changer un groupe, non mesuré au-delà des épreuves.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    sq = (X * X).sum(axis=1)
+    # lot ONC : mêmes opérations, dans le même ordre, faites EN PLACE (au plus deux tableaux n × n vivants au lieu de
+    # quatre ou cinq : 10 000 versions = 800 Mo par tableau) ; égalité au bit près éprouvée (E8)
+    g = X @ X.T
+    g *= 2.0
+    d2 = sq[:, None] + sq[None, :]
+    d2 -= g
+    del g
+    d2[d2 < 0] = 0.0
+    np.sqrt(d2, out=d2)
+    np.fill_diagonal(d2, 0.0)
+    d = d2 + d2.T
+    del d2
+    d /= 2.0
+    return d
+
+
+def _k_moyennes(X, K, rng):
+    """Rend les étiquettes d'un k-moyennes à K groupes sur les lignes de X, départ « k-means++ » tiré par `rng`.
+
+    ① RÔLE — La classification de base de l'algorithme ONC (une partition en K groupes).
+    ② CONTEXTE D'APPEL — `_onc_base`.
+    ③ ENTRÉE — `X` : tableau numpy n × p · `K` : nombre de groupes · `rng` : un `numpy.random.Generator`.
+    ④ CONDITIONS D'ENTRÉE — 2 ≤ K ≤ n − 1 ; nombres finis.
+    ⑤ SORTIE — UNE valeur : tableau numpy de n étiquettes entières de 0 à K − 1, chaque étiquette employée au moins
+      une fois.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① départ k-means++ : un premier centre tiré au hasard, chaque suivant tiré avec une probabilité
+      proportionnelle au carré de la distance au centre le plus proche (uniforme parmi les points restants si toutes
+      ces distances sont nulles) · ② Lloyd : chaque point au centre le plus proche (égalité → le plus petit numéro),
+      chaque centre à la moyenne de ses points ; un groupe vidé reçoit, parmi les points d'un groupe qui en compte
+      plusieurs, le plus éloigné de son centre (K ≤ n − 1 : un tel groupe existe toujours) ·
+      ③ arrêt dès que les étiquettes ne changent plus, au plus ONC_ITERATIONS tours. Lot ONC (02-12-2026) : mêmes
+      calculs, même ordre, mêmes tirages de `rng`, écrits sans boucle Python sur les points (masque des centres pris,
+      carrés en place, ‖x‖² calculé une fois, boucle des groupes vidés seulement s'il y en a, membres d'un groupe par
+      un tri stable) ; étiquettes identiques au bit près à l'ancienne écriture (E8b).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 : ONC part du k-moyennes et choisit K ; k-means++
+      (Arthur et Vassilvitskii, 2007) est le départ d'usage. Écrit ici en numpy pour ne dépendre d'aucune autre
+      bibliothèque (le circuit n'installe que numpy) et pour être rejouable avec une graine.
+    ⑨ CE QUI CLOCHE — ① Un k-moyennes trouve un optimum LOCAL : ONC compense en répétant les départs (ONC_ESSAIS).
+      ② Coût MESURÉ (lot ONC) : chaque tour lit le tableau n × p entier ; sur les lignes de D (p = n), un k-moyennes
+      coûte de l'ordre de (K + tours) × n² opérations — c'est la MÉTHODE (dimension = nombre de versions), pas
+      l'écriture.
+    ⑩ EFFET — Fait avancer `rng` ; alloue un tampon d'au plus 2 000 000 nombres (16 Mo) le temps du départ, rendu
+      ensuite par « tampon = None » (un « del » ferait lire à pyflakes un nom indéfini dans `carres`).
+    ⑪ TERMINAISON — Au plus ONC_ITERATIONS tours ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    n = X.shape[0]
+    centres = [int(rng.integers(n))]
+    pris = np.zeros(n, dtype=bool)          # lot ONC : un masque au lieu de « i not in centres » (O(n·K²) en Python)
+    pris[centres[0]] = True
+    # lot ONC : (X − X[c])² sommé par ligne, calculé en place par tranches de lignes (mêmes opérations, mêmes bits :
+    # chaque ligne est sommée seule, comme avant), sans allouer deux tableaux n × p par centre
+    tranche = max(1, min(n, 2_000_000 // max(1, X.shape[1])))
+    tampon = np.empty((tranche, X.shape[1]))
+
+    def carres(c):
+        """Rend, pour chaque ligne de X, le carré de sa distance à la ligne `c`.
+
+        ① RÔLE — Le poids du départ k-means++.
+        ② CONTEXTE D'APPEL — `_k_moyennes`, à chaque centre tiré.
+        ③ ENTRÉE — `c` : position d'une ligne de X.
+        ④ CONDITIONS D'ENTRÉE — 0 ≤ c < n.
+        ⑤ SORTIE — UNE valeur : tableau de n nombres ≥ 0.
+          [rend: 1]
+        ⑥ TRAITEMENT — Par tranches de lignes : différence, carré, somme de chaque ligne, dans le tampon.
+        ⑦ UNITÉ — Celle de X, au carré.
+        ⑧ POURQUOI — Mêmes bits que « ((X − X[c]) ** 2).sum(axis=1) » (chaque ligne sommée seule), sans deux tableaux
+          n × p par centre (E8b).
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Écrit dans le tampon.
+        ⑪ TERMINAISON — Boucle bornée ; rend la main.
+          [sort: non]
+        """
+        out = np.empty(n)
+        for a in range(0, n, tranche):
+            b = min(n, a + tranche)
+            t = tampon[: b - a]
+            np.subtract(X[a:b], X[c], out=t)
+            np.multiply(t, t, out=t)
+            out[a:b] = t.sum(axis=1)
+        return out
+    d2 = carres(centres[0])
+    while len(centres) < K:
+        restants = np.flatnonzero(~pris)    # mêmes positions, même ordre croissant que l'ancienne liste
+        poids = d2[restants]
+        s = poids.sum()
+        if s > 0:
+            c = int(restants[rng.choice(len(restants), p=poids / s)])
+        else:
+            c = int(restants[rng.integers(len(restants))])
+        centres.append(c)
+        pris[c] = True
+        d2 = np.minimum(d2, carres(c))
+    # réparation BaremeFrais (passage 46980210976, 02-12-2026) : le tampon est rendu par « = None » et non par « del » :
+    # un « del » d'un nom que lit `carres` fait lire à pyflakes (E12) un nom indéfini dans `carres` (faux positif à
+    # l'exécution : `carres` n'est plus appelée après) ; le tampon reste rendu dès la fin du départ, comme avant
+    tampon = None
+    C = X[centres].copy()
+    large = n * K * X.shape[1] > 4_000_000
+    xx = (X * X).sum(axis=1)[:, None] if large else None   # lot ONC : calculé une fois, identique à chaque tour
+    etiquettes = None
+    for _ in range(ONC_ITERATIONS):
+        dist = ((X[:, None, :] - C[None, :, :]) ** 2).sum(axis=2) if not large else (
+            xx + (C * C).sum(axis=1)[None, :] - 2.0 * (X @ C.T))
+        nouvelles = dist.argmin(axis=1)
+        if np.bincount(nouvelles, minlength=K).min() == 0:   # lot ONC : la boucle des groupes vidés, seulement s'il y en a
+            for k in range(K):
+                if not (nouvelles == k).any():
+                    tailles = np.bincount(nouvelles, minlength=K)
+                    candidats = np.where(tailles[nouvelles] > 1)[0]
+                    loin = int(candidats[dist[candidats, nouvelles[candidats]].argmax()])
+                    nouvelles[loin] = k
+        if etiquettes is not None and (nouvelles == etiquettes).all():
+            break
+        etiquettes = nouvelles
+        ordre = np.argsort(etiquettes, kind="stable")      # lot ONC : les membres de chaque groupe, en ordre croissant
+        bornes = np.concatenate(([0], np.cumsum(np.bincount(etiquettes, minlength=K))))
+        C = np.array([X[ordre[bornes[k]:bornes[k + 1]]].mean(axis=0) for k in range(K)])
+    return etiquettes
+
+
+def _silhouettes(Dx, etiquettes):
+    """Rend la silhouette de chaque point (Rousseeuw, 1987), sur une matrice de distances.
+
+    ① RÔLE — La mesure de qualité d'une partition dans ONC.
+    ② CONTEXTE D'APPEL — `_onc_base`, `_onc`.
+    ③ ENTRÉE — `Dx` : distances n × n · `etiquettes` : n étiquettes.
+    ④ CONDITIONS D'ENTRÉE — numpy ; au moins deux groupes.
+    ⑤ SORTIE — UNE valeur : tableau de n silhouettes entre −1 et 1.
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque point : a = distance moyenne aux AUTRES points de son groupe ; b = la plus petite
+      distance moyenne aux points d'un autre groupe ; s = (b − a) ÷ max(a, b), 0 si ce maximum est nul ; un point seul
+      dans son groupe vaut 0. Lot ONC (02-12-2026) : calcul par tableaux, chaque nombre étant le même quotient, le
+      même minimum et la même différence que dans l'ancienne boucle par point ; égalité au bit près (E8a).
+    ⑦ UNITÉ — sans unité.
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 : « we utilize the silhouette score introduced by
+      Rousseeuw [1987] » ; la convention 0 pour un point seul est celle de Rousseeuw.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError s'il y a moins de deux groupes (l'ancienne boucle levait la même,
+      par « min » d'une liste vide).
+      [sort: non]
+    """
+    import numpy as np
+    labs = np.asarray(etiquettes)
+    uniques, pos = np.unique(labs, return_inverse=True)   # lot ONC : `pos` sans « uniques.index » (O(n·K) en Python)
+    pos = pos.ravel()
+    n, K = len(labs), len(uniques)
+    if K < 2:
+        raise ValueError("silhouettes : au moins deux groupes exigés")
+    ordre = np.argsort(pos, kind="stable")                # membres de chaque groupe, en ordre croissant
+    bornes = np.concatenate(([0], np.cumsum(np.bincount(pos, minlength=K))))
+    sommes = np.stack([Dx[:, ordre[bornes[j]:bornes[j + 1]]].sum(axis=1) for j in range(K)], axis=1)
+    tailles = np.diff(bornes).astype(float)
+    # lot ONC : la boucle par point devient un calcul par tableau ; chaque nombre est le MÊME quotient, la même
+    # comparaison, la même différence que dans la boucle (épreuve E8 : au bit près)
+    ti = tailles[pos]
+    lignes = np.arange(n)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        a = sommes[lignes, pos] / (ti - 1.0)
+        moy = sommes / tailles[None, :]
+        moy[lignes, pos] = np.inf
+        b = moy.min(axis=1)
+        m = np.maximum(a, b)
+        s = np.where(m <= 0, 0.0, (b - a) / m)
+    s[ti <= 1] = 0.0
+    return s
+
+
+def _qualite(s):
+    """Rend la qualité d'un ensemble de silhouettes : moyenne ÷ écart-type (le « t » des silhouettes).
+
+    ① RÔLE — Le critère de choix d'ONC.
+    ② CONTEXTE D'APPEL — `_onc_base`, `_onc`.
+    ③ ENTRÉE — `s` : tableau de silhouettes.
+    ④ CONDITIONS D'ENTRÉE — au moins une valeur.
+    ⑤ SORTIE — UNE valeur : un nombre réel, ou ±inf si l'écart-type est nul et la moyenne non nulle, 0 si les deux
+      sont nuls.
+      [rend: 1]
+    ⑥ TRAITEMENT — moyenne ÷ écart-type (numpy, écart-type de population, comme la référence des auteurs).
+    ⑦ UNITÉ — sans unité.
+    ⑧ POURQUOI — López de Prado et Lewis (2019), annexe A.1 : la qualité est la moyenne des silhouettes divisée par
+      leur écart-type, « the t-value of the silhouette scores ».
+    ⑨ CE QUI CLOCHE — L'infini (silhouettes toutes égales et non nulles : groupes parfaitement séparés) est un choix
+      technique d'ici : il classe cette partition au-dessus de toute autre.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    m, e = float(np.mean(s)), float(np.std(s))
+    if e > 0:
+        return m / e
+    return 0.0 if m == 0 else (float("inf") if m > 0 else float("-inf"))
+
+
+def _onc_base(D, Dx, plafond, rng):
+    """Rend la meilleure partition de base d'ONC : k-moyennes répétés pour K de 2 à `plafond`, gardé au meilleur « t ».
+
+    ① RÔLE — Le premier étage d'ONC (« base clustering »).
+    ② CONTEXTE D'APPEL — `_onc`.
+    ③ ENTRÉE — `D` : distances de corrélation m × m, D = √((1 − R) ÷ 2) · `Dx` : distances entre les lignes de D
+      (`_distances_entre_lignes(D)`) · `plafond` : le plus grand K essayé · `rng` : générateur numpy.
+    ④ CONDITIONS D'ENTRÉE — m ≥ 3 ; 2 ≤ plafond ≤ m − 1 ; D et Dx calculés par `_onc` sur la même matrice R.
+    ⑤ SORTIE — DEUX valeurs : la liste des groupes (listes de positions 0..m−1) et le tableau des silhouettes.
+      [rend: 2]
+    ⑥ TRAITEMENT — pour chaque essai (ONC_ESSAIS) et chaque K de 2 à `plafond` : k-moyennes sur
+      les lignes de D, silhouettes sur la distance entre lignes de D, qualité ; on garde la meilleure qualité
+      (strictement meilleure : à égalité, la première trouvée).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 et annexe A.1 : deux boucles (K, puis les départs), « we
+      select the clustering with the highest q ».
+    ⑨ CE QUI CLOCHE — K = 1 n'est jamais essayé (la silhouette n'existe pas pour un seul groupe) : ONC rend toujours au
+      moins deux groupes. Coût : ONC_ESSAIS × (plafond − 1) k-moyennes sur une matrice m × m — MESURÉ au lot ONC
+      (02-12-2026, séries fictives, machine locale à 2 cœurs) : 2 695 versions, plafond 10 : 23 à 72 s ; 20 : 109 à
+      131 s ; 30 : 224 s. Sans plafond (m − 1), le coût croît comme m⁴ : 200 versions 25 à 34 s, 2 695 hors de portée.
+    ⑩ EFFET — Fait avancer `rng`.
+    ⑪ TERMINAISON — Boucles bornées ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    meilleur = None
+    for _ in range(ONC_ESSAIS):
+        for K in range(2, plafond + 1):
+            lab = _k_moyennes(D, K, rng)
+            s = _silhouettes(Dx, lab)
+            q = _qualite(s)
+            if meilleur is None or q > meilleur[0]:
+                meilleur = (q, lab, s)
+    _, lab, s = meilleur
+    groupes = [np.flatnonzero(lab == u).tolist() for u in np.unique(lab)]   # lot ONC : sans boucle Python O(m·K)
+    return groupes, s
+
+
+def _onc(R, plafond, rng):
+    """Rend les groupes d'ONC (positions 0..m−1) : la base, puis la reprise des groupes de qualité sous la moyenne.
+
+    ① RÔLE — L'algorithme ONC entier (« optimal number of clusters ») sur une matrice de corrélation.
+    ② CONTEXTE D'APPEL — `grouper_les_versions_semblables` ; lui-même, sur un sous-ensemble.
+    ③ ENTRÉE — `R` : corrélation m × m · `plafond` : le plus grand K, ou None (m − 1) · `rng` : générateur numpy.
+    ④ CONDITIONS D'ENTRÉE — numpy ; corrélations finies.
+    ⑤ SORTIE — UNE valeur : la liste des groupes, chacun une liste de positions.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① m ≤ 2 : chaque version seule (aucun K entre 2 et m − 1) · ② la base (`_onc_base`) · ③ qualité de
+      chaque groupe (moyenne ÷ écart-type de ses silhouettes) ; les groupes SOUS la moyenne de ces qualités sont à
+      reprendre ; moins de deux → la base est rendue · ④ sinon, ONC refait sur les seules versions de ces groupes ;
+      la partition neuve = groupes gardés + groupes refaits, silhouettes recalculées sur toutes les versions ; elle est
+      gardée si la moyenne de ses qualités de groupe DÉPASSE la moyenne des qualités des groupes repris, sinon la base.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 et annexe A.2 : « Those clusters with quality greater or
+      equal than average remain unchanged » ; les autres sont reclassés, et le résultat neuf n'est gardé que s'il
+      améliore la qualité.
+    ⑨ CE QUI CLOCHE — ① La comparaison de l'étape ④ (moyenne de la partition neuve contre moyenne des seuls groupes
+      repris) suit la référence des auteurs telle que comprise ici ; non confrontée à leur code ligne à ligne. ② m ≤ 2
+      → chaque version seule : convention d'ici (prudente : N le plus grand), ONC ne dit rien de ce cas.
+      ③ ÉCART À LA SOURCE relevé au lot ONC (02-12-2026), NON TRANCHÉ : la version SSRN de l'article (« This
+      version » du 01-11-2018, annexe A.2, page 16) écrit `if len(redoClusters)<=2:` — la base est rendue quand DEUX
+      groupes ou moins sont sous la moyenne ; ce code ne la rend qu'à UN ou moins (`len(reprendre) <= 1`). La même
+      version écrit `if newTstatMean<=meanRedoTstat:` (base gardée), conforme à l'étape ④. Non corrigé ici : le
+      changement modifierait les groupes ; à consigner au BACKLOG par le Chat. ④ Le plafond est appliqué à chaque
+      étage (min(plafond, m − 1)) ; la version SSRN passe `corrTmp.shape[1]-1` à l'étage imbriqué (sans plafond).
+    ⑩ EFFET — Fait avancer `rng`.
+    ⑪ TERMINAISON — Chaque appel imbriqué porte sur un sous-ensemble STRICT (des groupes sous la moyenne ne peuvent
+      pas être tous les groupes) : la récursion finit.
+      [sort: non]
+    """
+    import numpy as np
+    m = R.shape[0]
+    if m <= 2:
+        return [[i] for i in range(m)]
+    pl = m - 1 if plafond is None else max(2, min(plafond, m - 1))
+    D = np.sqrt(np.clip((1.0 - R) / 2.0, 0.0, None))
+    Dx = _distances_entre_lignes(D)                    # lot ONC : calculées une fois, servent aussi à l'étape ④
+    groupes, s = _onc_base(D, Dx, pl, rng)
+    qual = [_qualite(s[g]) for g in groupes]
+    moyenne = float(np.mean(qual))
+    reprendre = [j for j, q in enumerate(qual) if q < moyenne]
+    if len(reprendre) <= 1:
+        return groupes
+    pos = [i for j in reprendre for i in groupes[j]]
+    sous = _onc(R[np.ix_(pos, pos)], plafond, rng)
+    neufs = [groupes[j] for j in range(len(groupes)) if j not in reprendre] + [[pos[i] for i in g] for g in sous]
+    lab = np.zeros(m, dtype=int)
+    for j, g in enumerate(neufs):
+        lab[g] = j
+    s2 = _silhouettes(Dx, lab)
+    q_neuve = float(np.mean([_qualite(s2[g]) for g in neufs]))
+    q_reprise = float(np.mean([qual[j] for j in reprendre]))
+    return neufs if q_neuve > q_reprise else groupes
+
+
+def grouper_les_versions_semblables(indices, gains, plafond=None):
+    """Range des versions en groupes de versions semblables PAR L'ALGORITHME DES AUTEURS (ONC), sur leurs corrélations.
+
+    ① RÔLE — Former, à UN SEUL endroit (R-708), les groupes sur lesquels le Sharpe dégonflé mesure N (le nombre de
+      groupes) et V (la variance des Sharpe de groupe) : R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` (A-1137,
+      Jean-Luc 29-11-2026 12h43 ; A-1152, Jean-Luc 02-12-2026 13h43, « comme chez les auteurs » ; A-1156, 17h10).
+    ② CONTEXTE D'APPEL — Le juge, avant `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes` ; le banc des
+      stratégies simulées ; les épreuves.
+    ③ ENTRÉE — `indices` : les identifiants des versions envoyées au juge · `gains` : {identifiant : gains quotidiens
+      alignés sur un même calendrier, 70 %} · `plafond` : le plus grand nombre de groupes essayé par le k-moyennes de
+      base ; None (le juge) = ONC_PLAFOND_DES_GROUPES, lu à l'appel ; un entier ≥ nombre de versions − 1 = la
+      référence des auteurs sans plafond (épreuves et mesures seulement).
+    ④ CONDITIONS D'ENTRÉE — numpy ; identifiants distincts et comparables entre eux (tri) ; séries de même longueur
+      (au moins deux séances), nombres finis.
+    ⑤ SORTIE — UNE valeur : la liste des groupes, chaque groupe étant la liste triée de ses identifiants ; liste triée.
+      Chaque version envoyée est dans UN groupe et un seul.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① identifiants triés (le résultat ne dépend pas de l'ordre reçu) · ② une version dont toutes les
+      valeurs sont égales (aucune opération) n'a pas de corrélation : elle forme un groupe seule · ③ les autres : matrice des corrélations
+      de leurs gains (`numpy.corrcoef`), puis ONC (`_onc`) avec un générateur de graine ONC_GRAINE · ④ LE CONTRÔLE
+      DES DEUX PLAFONDS (lot ONC) : seulement quand `plafond` vaut None ET que le plafond tronque la méthode (plus de
+      ONC_PLAFOND_DES_GROUPES + 1 versions vivantes) : ONC refait au plafond ÷ 2 (arrondi en dessous), même graine ;
+      la partition doit être IDENTIQUE, sinon ValueError « plafond d'ONC insuffisant ».
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — LE DÉFAUT SH-1 (Cowork, RELU de travail-r505-SHARPE, d6de22555, et de travail-r505-B2, ed63253ba,
+      02-12-2026) : l'ancien regroupement réunissait les « composantes connexes » du graphe « se ressemblent »
+      (corrélation ≥ 0,5 OU chevauchement ≥ 0,5, A-791) ; si A ressemble à B et B à C, les trois faisaient un groupe
+      même si A et C diffèrent — sur le banc B2, 98 idées sur 236 avaient MOINS de groupes que de familles construites
+      pour différer, jamais plus. LES AUTEURS FORMENT LES GROUPES PAR ONC : López de Prado et Lewis, « Detection of
+      false investment strategies using unsupervised learning methods », Quantitative Finance 19(9), 2019,
+      p. 1555-1565 (SSRN 3167017), section 8.1 (« We denote this algorithm ONC, since it searches for the optimal
+      number of clusters within a correlation matrix ») et annexes A.1-A.2 ; leur section 10 : « ONC extracts from a
+      series of backtests the number of effectively uncorrelated trials ». CHOIX DE MÉTHODE tranché par le Chat par
+      délégation (A-1160) au lot SHFIX, 02-12-2026 : A-1152 et A-1156 ont choisi « la façon publiée » parce qu'elle se
+      défend et se vérifie ; un regroupement maison sans effet de chaîne (lien complet) aurait été plus simple, mais
+      ne serait pas publié. La ressemblance de la loi (A-791) reste celle de la mise en service ; elle ne forme plus
+      les groupes du Sharpe dégonflé.
+    ⑨ CE QUI CLOCHE — ① ONC rend toujours au moins DEUX groupes dès que deux versions ou plus ont une corrélation :
+      N = 1 n'arrive plus qu'avec une seule version envoyée (propriété de la méthode publiée, ⑨ de `_onc_base`).
+      ② LE PLAFOND (lot ONC, 02-12-2026) : sans plafond, ONC_ESSAIS × (m − 2) k-moyennes sur une matrice m × m, coût
+      en m⁴ (MESURÉ : 120 versions 16 s, 200 versions 25 à 34 s ; les 2 695 versions de C5 hors de portée). Le juge
+      passe donc par ONC_PLAFOND_DES_GROUPES (30 : 2 695 versions en 224 s, mesuré localement). Limite MESURÉE :
+      quand le vrai nombre de groupes dépasse le plafond, ONC s'effondre (N de 2 à 16 pour 60 ou 100 familles) —
+      N sous-estimé, donc verdict plus indulgent ; rien ne le détecte aujourd'hui (BACKLOG, à consigner par le Chat).
+      Avec plus de 31 versions, le résultat plafonné peut différer du résultat sans plafond même quand le plafond ne
+      mord pas : les tirages au hasard ne sont plus les mêmes (la boucle des K est plus courte). LE CONTRÔLE DES DEUX
+      PLAFONDS (④ du traitement) rend cet effondrement BRUYANT : MESURÉ sur 600 versions fictives (24 jeux à plus de 15
+      familles : 24 refus ; 8 jeux à 5 ou 12 familles : 8 acceptés, partitions exactes) ; il refuse aussi, par
+      prudence, des jeux de 16 à 30 groupes que le plafond 30 aurait bien rendus (4 sur 4 à 20 familles). Exiger le
+      même N seulement aurait accepté à tort 2 jeux sur 24 (100 familles : N = 2 aux deux plafonds). C'est une
+      PROPRIÉTÉ MESURÉE, pas une garantie. Coût : un passage de plus, au quart environ du principal. ③ C5 (étude de
+      l'expert du 14-11-2026, etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/rapports_du_11-11-2026/
+      EXPERT_ESSAIS_SEMBLABLES_Sam_14-11-2026.md) : 11 univers presque sans corrélation entre eux, « groupes dont la
+      corrélation moyenne interne ≥ 0.7 : 33 », nombre effectif de 140 à 170 : le contrôle refusera PROBABLEMENT C5
+      (THÉORIQUE — ONC n'a pas été joué sur les versions réelles). ③ Les tableaux des bancs B1 et B2 ont été mesurés avec
+      l'ancien regroupement : à rejouer. ④ Le chevauchement des jours en position (A-791) n'entre plus dans les
+      groupes : les auteurs ne regardent que les corrélations des rendements.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucles bornées (voir `_onc`) ; rend la main, ou lève ValueError (données, ou contrôle des deux
+      plafonds : l'appelant — le juge — doit alors rendre INCONNU, jamais un N).
+      [sort: non]
+    """
+    import numpy as np
+    ids = sorted(indices)
+    if len(set(ids)) != len(ids):
+        raise ValueError("identifiants de versions en double")
+    if not ids:
+        return []
+    X = np.array([[float(x) for x in gains[i]] for i in ids], dtype=float)
+    if X.ndim != 2 or X.shape[1] < 2 or not np.isfinite(X).all():
+        raise ValueError("gains : séries de même longueur (≥ 2 séances) et finies exigées")
+    constantes = [j for j in range(len(ids)) if not X[j].max() > X[j].min()]
+    vivantes = [j for j in range(len(ids)) if j not in constantes]
+    groupes = [[ids[j]] for j in constantes]
+    if vivantes:
+        R = np.corrcoef(X[vivantes]) if len(vivantes) > 1 else np.ones((1, 1))
+        R = np.clip(R, -1.0, 1.0)
+        rng = np.random.default_rng(ONC_GRAINE)
+        controle = plafond is None and len(vivantes) - 1 > ONC_PLAFOND_DES_GROUPES
+        plafond = ONC_PLAFOND_DES_GROUPES if plafond is None else plafond
+        trouves = _onc(R, plafond, rng)
+        if controle:
+            # lot ONC : LE CONTRÔLE DES DEUX PLAFONDS — le plafond tronque la méthode des auteurs (K jusqu'à m − 1) ;
+            # ONC refait à la moitié du plafond, même graine, doit rendre la MÊME partition, sinon le plafond est
+            # réputé mordre : refus bruyant (ValueError), jamais un N effondré rendu en silence
+            moitie = _onc(R, max(2, ONC_PLAFOND_DES_GROUPES // 2), np.random.default_rng(ONC_GRAINE))
+            if sorted(sorted(g) for g in moitie) != sorted(sorted(g) for g in trouves):
+                raise ValueError("plafond d'ONC insuffisant : %d groupes au plafond %d, %d à sa moitié — le vrai "
+                                 "nombre de groupes dépasse probablement la moitié du plafond : N non mesurable"
+                                 % (len(trouves), ONC_PLAFOND_DES_GROUPES, len(moitie)))
+        for g in trouves:
+            groupes.append([ids[vivantes[i]] for i in g])
+    return sorted(sorted(g) for g in groupes)
 
 
 def mettre_en_service(candidats, table):

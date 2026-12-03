@@ -113,13 +113,21 @@ SAB = {
     # Q-1 et Q-2 de Cowork (14-11-2026) : la garde M dans `jouer` avec un reçu (R12) ; la fenêtre de M épinglée (R11)
     "S30 la garde M absente de la porte à reçu": ("        if _refus_m:\n            raise UniversBorneSurLeRegard",
                                                  "        if False:\n            raise UniversBorneSurLeRegard"),
-    "S31 la fenêtre de M coupée au 2015-12-31": ("m_regard += sum(1 for d in jours if r_debut <= d <= r_fin)",
-                                                "m_regard += sum(1 for d in jours if r_debut <= d <= \"2015-12-31\")"),
+    # S31 et S28 recalés le 02-12-2026 (lot UNIVERS) : la présence des sociétés se lit par `presence_des_societes`
+    # (R-708, une écriture avec la composition du jour) ; `composition_hors_univers` en garde le filtre — même intention.
+    "S31 la fenêtre de M coupée au 2015-12-31": ("m_regard += sum(1 for d in s[\"jours\"] if r_debut <= d <= r_fin)",
+                                                "m_regard += sum(1 for d in s[\"jours\"] if r_debut <= d <= \"2015-12-31\")"),
     # K-9 de Cowork (14-11-2026) : une seule écriture de « les séances touchent la fenêtre » (R12)
     "S32 la fenêtre du regard jamais touchée": ("    return bool(premiere) and not (str(premiere) > fin or str(derniere) < debut)",
                                                 "    return False"),
-    "S28 la garde M compte les sociétés écrites dans l'univers": ("        if mnemos[numero] & univers:\n            continue\n", ""),
+    "S28 la garde M compte les sociétés écrites dans l'univers": (
+        "        if s[\"sortie\"] is not True or s[\"mnemoniques\"] & univers:\n",
+        "        if s[\"sortie\"] is not True:\n"),
     "S29 la ligne de la garde M non affichée": ("            _ligne_signal += \"\\n\" + _ligne_m\n", "            pass\n"),
+    # M8 réparé le 03-12-2026 (passage 46987808709) : la fiche IND-001-RETEST porte « COMPOSITION DU JOUR » (A-780) ;
+    # M8 éprouve désormais le refus de CETTE branche — S33 le retire, M8 doit rougir (le juge va jusqu'à RegardNonInscrit).
+    "S33 la garde M de la composition du jour ne refuse pas sur le regard unique": (
+        "        if m_regard and (fige is None or m_regard > fige):", "        if False:"),
     "S24 une clé prise deux fois admise": ("        if v in cours:\n            raise ValueError(\"le lecteur unique rend deux",
                                            "        if False:\n            raise ValueError(\"le lecteur unique rend deux"),
 }
@@ -148,6 +156,39 @@ def charger(chemin, racine):
     m = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(m)
     return m
+
+
+def univers_ecrit_d_avant(racine, B, fiche):
+    """Rend la fiche avec un univers ÉCRIT : elle-même, ou, si elle porte « COMPOSITION DU JOUR », les valeurs d'aujourd'hui.
+
+    ① RÔLE — Garder à R11 et R12 leur sujet (la garde M d'un univers ÉCRIT, sur la vraie fiche d'IND-001-RETEST) depuis
+      que cette fiche porte l'univers « COMPOSITION DU JOUR » (lot UNIVERS2, 02-12-2026, A-780) : `composition_hors_univers`
+      refuse ce mot (ValueError ; sa garde est `composition_sans_cours`, éprouvée par
+      tests/EPREUVES_DE_LA_COMPOSITION_DU_JOUR_Mer_02-12-2026.py).
+    ② CONTEXTE D'APPEL — R11 et R12 de `cas`.
+    ③ ENTRÉE — `racine` : la racine éprouvée · `B` : le juge chargé · `fiche` : la dernière ligne d'IND-001-RETEST.
+    ④ CONDITIONS D'ENTRÉE — Un seul référentiel des valeurs (`B.trouver(racine, "REFERENTIEL_VALEURS")`).
+    ⑤ SORTIE — UNE valeur : `fiche` telle quelle si son univers est écrit ; sinon une copie dont l'univers est la liste
+      des mnémoniques du référentiel non marqués hors univers, dans son ordre — ce que la fiche portait avant le
+      02-12-2026 (39 codes, mesuré : identique au caractère près).
+      [rend: 1]
+    ⑥ TRAITEMENT — `B.est_la_composition_du_jour` (R-708) ; lecture du référentiel.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R11 compare M à un calcul indépendant pour un univers écrit (61 284 au superviseur du 14-11-2026) ;
+      R12 exige le refus « UniversBorneSurLeRegard » d'un univers écrit, avant le reçu.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit le référentiel.
+    ⑪ TERMINAISON — Rend la main, ou lève (référentiel introuvable).
+      [sort: non]
+    """
+    import csv as _csv
+    if not B.est_la_composition_du_jour(fiche["univers"]):
+        return fiche
+    f_ref = B.trouver(racine, "REFERENTIEL_VALEURS")
+    lignes = [l for l in open(f_ref, encoding="utf-8-sig") if not l.startswith("#")]
+    codes = [(r.get("mnemonique") or "").strip() for r in _csv.DictReader(lignes)
+             if (r.get("mnemonique") or "").strip() and not (r.get("hors_univers") or "").strip()]
+    return dict(fiche, univers=",".join(codes))
 
 
 def seances(*dates):
@@ -290,7 +331,9 @@ def cas(copie, racine):
     ⑤ SORTIE — UNE valeur : la liste des (nom du cas, réussi ou non, détail).
       [rend: 1]
     ⑥ TRAITEMENT — Cas fabriqués T1 à T8 ; cas réels R1 à R9 (R8 et R9 depuis le 14-11-2026, QE : une vraie ligne
-      de Peugeot S.A., sortie, sous UG ; R10 depuis QE2 : ses trous non expliqués, sur la période) ; lancements M1 à M7. Un cas qui lève une erreur
+      de Peugeot S.A., sortie, sous UG ; R10 depuis QE2 : ses trous non expliqués, sur la période) ; lancements M1 à M7. M8 (depuis le 03-12-2026, passage
+      46987808709) : sa prémisse et son M attendu par `premisse_du_cas_m8`, du juge du dépôt ; la branche de la garde M
+      lue dans la sortie suit l'univers de la fiche (composition du jour ou univers écrit). Un cas qui lève une erreur
       compte comme échoué, avec l'erreur en détail.
     ⑦ UNITÉ — Des dates, des motifs, des nombres d'opérations.
     ⑧ POURQUOI — Voir ⑧ de l'en-tête.
@@ -560,7 +603,8 @@ def cas(copie, racine):
 
         def r11():
             # la garde M, fonction seule : l'univers écrit d'IND-001-RETEST, et le même avec UG (sortie) ajouté
-            f11 = contrat.fiches_du_registre(B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"]
+            f11 = univers_ecrit_d_avant(racine, B, contrat.fiches_du_registre(
+                B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"])
             u = B.mnemoniques_de_l_univers(f11["univers"])
             m1 = B.composition_hors_univers(racine, f11, "2000-01-03", "2026-10-30")
             m2 = B.composition_hors_univers(racine, dict(f11, univers=f11["univers"] + ",UG"), "2000-01-03", "2026-10-30")
@@ -575,7 +619,8 @@ def cas(copie, racine):
         def r12():
             # Q-1 de Cowork : la porte qui consomme le regard unique passe un reçu à `jouer` ; la garde M doit l'arrêter
             # AVANT la vérification du reçu (un reçu fictif : sans la garde, c'est le reçu qui serait refusé, autrement)
-            f12 = contrat.fiches_du_registre(B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"]
+            f12 = univers_ecrit_d_avant(racine, B, contrat.fiches_du_registre(
+                B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"])
             c12, l12 = B.lire_par_le_lecteur(racine, HISTORIQUE, mnemo)
             try:
                 B.jouer(f12, c12, mnemo, B.signal_de_la_fiche(racine, f12), pos, periode=("2000-01-03", "2023-12-29"),
@@ -677,31 +722,36 @@ def cas(copie, racine):
         # aucune grande opération ne peut alors tomber entre 2000 et le maître. M ne dépend que de l'univers et de la
         # date de début : le cas éprouve la même garde, avec le même M attendu.
         long_ = os.path.join(d, "avec_2000.csv")
-        C8 = B.charger_module(os.path.join(racine, "programmes", "COURBE_DES_CALCULS.py"), "courbe_du_cas_m8")
-        connus8, ops8 = C8.lire_les_operations(racine)
-        u8 = B.mnemoniques_de_l_univers(contrat.fiches_du_registre(
-            B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"]["univers"])
-        noms8 = {mnemo[m].replace("_", " ") for m in u8 if m in mnemo} & (connus8 - set(ops8))
-        ligne8 = next((l.rstrip("\n") for l in open(os.path.join(racine, HISTORIQUE), encoding="utf-8")
-                       if l.split(",")[1:2] == ["2000-01-03"] and l.split(",")[0] in noms8), None)
-        with open(long_, "w", encoding="utf-8") as h:
-            h.write(open(f_maitre, encoding="utf-8").read().rstrip("\n") + "\n" + (ligne8 or "") + "\n")
+        # RÉPARÉ le 03-12-2026 (passage GitHub 46987808709, réunion 3 du plan R505) : depuis le lot UNIVERS2 (A-780),
+        # la fiche porte « COMPOSITION DU JOUR » ; lire des codes dans sa case univers rendait 0 candidate et M8 rougissait
+        # en PRÉMISSE FAUSSE. Les candidates et le M attendu viennent maintenant du juge du dépôt lui-même
+        # (`premisse_du_cas_m8`, R-708 : deux implémentations d'une même chose divergent toujours).
+        p8 = premisse_du_cas_m8(racine, B, contrat, f_maitre, long_)
+        ligne8 = p8["ligne"]
         dates_maitre = sorted(l.split(",")[1] for l in open(f_maitre, encoding="utf-8").read().splitlines()[1:] if l)
-
         def m8():
             if ligne8 is None:
                 return False, ("PRÉMISSE FAUSSE : aucune ligne du 2000-01-03 dans %s pour une valeur de l'univers "
                                "d'IND-001-RETEST sans opération sur titre connue (%d candidate(s)) — rien n'est éprouvé"
-                               % (HISTORIQUE, len(noms8)))
+                               % (HISTORIQUE, len(p8["candidates"])))
             code, out = lancer_le_juge(copie, racine, "IND-001-RETEST", "--cours=" + long_)
-            n = re.search(r"UNIVERS BORNE \(garde M\) : M = (\d+) .*?dont (\d+) dans la fenetre", out)
-            u = B.mnemoniques_de_l_univers(contrat.fiches_du_registre(
-                B.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"]["univers"])
-            att = composition_attendue(u, "2000-01-03", min("2026-10-30", dates_maitre[-1]))
-            ok = (code == 1 and "REFUSEE (garde M, regard unique)" in out and "RegardNonInscrit" not in out
-                  and n is not None and int(n.group(1)) == att)
-            return ok, "IND-001-RETEST avec une ligne de 2000 (%s) : code %d, refus dit %s, M lu %s (attendu %d)" % (
-                ligne8.split(",")[0], code, "REFUSEE (garde M" in out, n.group(1) if n else "absent", att)
+            if p8["composition"]:
+                # la composition du jour : la ligne « COMPOSITION DU JOUR (garde M) » et son refus sur le regard unique
+                n = re.search(r"COMPOSITION DU JOUR \(garde M\) : M = (\d+) .*?dont (\d+) sur \d+ ", out)
+                refus = "REFUSEE (garde M, composition du jour, regard unique)"
+                lu = (int(n.group(1)), int(n.group(2))) if n else None
+                att = (p8["attendu"][0], p8["attendu"][1])
+            else:
+                # un univers écrit (comme avant le 02-12-2026) : la ligne « UNIVERS BORNE », M par le calcul de l'épreuve
+                n = re.search(r"UNIVERS BORNE \(garde M\) : M = (\d+) .*?dont (\d+) dans la fenetre", out)
+                refus = "REFUSEE (garde M, regard unique)"
+                lu = (int(n.group(1)), int(n.group(2))) if n else None
+                att = (composition_attendue(p8["univers_ecrit"], p8["periode"][0], p8["periode"][1]), lu[1] if lu else -1)
+            ok = (code == 1 and refus in out and "RegardNonInscrit" not in out and lu is not None and lu == att
+                  and att[1] > 0)
+            return ok, "IND-001-RETEST (%s) avec une ligne de 2000 (%s) : code %d, refus dit %s, M lu %s (attendu %s)" % (
+                "composition du jour" if p8["composition"] else "univers écrit", ligne8.split(",")[0], code,
+                refus in out, lu if lu else "absent", att)
 
         def m9():
             code, out = lancer_le_juge(copie, racine, FICHE)
@@ -718,6 +768,68 @@ def cas(copie, racine):
     finally:
         shutil.rmtree(d, ignore_errors=True)
     return res
+
+
+def premisse_du_cas_m8(racine, B, contrat, f_maitre, long_):
+    """Fabrique la prémisse du cas M8 : la vraie ligne de 2000 ajoutée au maître, et le M que le juge doit dire.
+
+    ① RÔLE — Choisir, par une PROPRIÉTÉ et par la traduction du JUGE LUI-MÊME, la vraie ligne du 2000-01-03 qui fait
+      entrer IND-001-RETEST dans la fenêtre du regard unique ; écrire le maître allongé ; rendre le M attendu.
+    ② CONTEXTE D'APPEL — `cas`, une fois, avant le cas M8.
+    ③ ENTRÉE — `racine` : la racine éprouvée · `B` : le juge chargé (la copie, sabotée ou non ; seuls `charger_module`
+      et `trouver` en sont pris) · `contrat` : CONTRATS_DES_FICHIERS · `f_maitre` : le fichier maître · `long_` : le
+      chemin du maître allongé à écrire (dossier temporaire).
+    ④ CONDITIONS D'ENTRÉE — Sous `racine` : le juge, COURBE_DES_CALCULS, le registre avec IND-001-RETEST et sa période
+      « début -> fin », le référentiel, l'historique des 20 ans (HISTORIQUE).
+    ⑤ SORTIE — UNE valeur : un dictionnaire {« ligne » : la vraie ligne retenue, ou None s'il n'y a aucune candidate ·
+      « candidates » : l'ensemble des noms candidats · « composition » : vrai si la fiche porte « COMPOSITION DU JOUR » ·
+      « periode » : (début, fin) jugés, AAAA-MM-JJ · « attendu » : (M total, M dans la fenêtre) du juge pour la
+      composition du jour, None pour un univers écrit · « univers_ecrit » : les mnémoniques d'un univers écrit, [] sinon}.
+      Exemple mesuré le 03-12-2026 sur 937f69177 : composition du jour, 5 candidates (AIRBUS, CAPGEMINI, LEGRAND,
+      RENAULT, THALES), ligne CAPGEMINI du 2000-01-03, attendu (247258, 245284), période 2000-01-03 -> 2026-10-30.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① charger le juge DU DÉPÔT (`programmes/JUGE_DES_STRATEGIES.py` de `racine`, jamais la copie
+      sabotée) et sa table des mnémoniques · ② lire le maître par `lire_par_le_lecteur` ; les valeurs jouées par
+      `valeurs_jouees` (univers écrit ou composition du jour, la seule traduction, R-708) · ③ candidates : ces valeurs,
+      sous leur nom des 20 ans, connues de COURBE_DES_CALCULS sans aucune opération sur titre · ④ la première ligne du
+      2000-01-03 d'une candidate dans HISTORIQUE · ⑤ écrire le maître + cette ligne dans `long_` (le maître seul si
+      aucune ligne) · ⑥ composition du jour : lire `long_` par le lecteur, période = celle de la fiche coupée aux
+      séances lues (comme `main`), attendu = `composition_sans_cours` du juge du dépôt.
+    ⑦ UNITÉ — Des séances × sociétés ; des dates AAAA-MM-JJ.
+    ⑧ POURQUOI — Passage GitHub 46987808709 (03-12-2026) : la fiche passée à « COMPOSITION DU JOUR » par le lot UNIVERS2
+      (A-780) ne portait plus de codes ; l'ancienne prémisse les lisait dans la case univers et trouvait 0 candidate.
+      Les candidates viennent donc de la traduction du juge, jamais d'une liste recopiée (R-708 : deux implémentations
+      d'une même chose divergent toujours). Le juge du dépôt, et non la copie, pour qu'un sabotage ne déplace pas la
+      prémisse avec ce qu'il casse. N-14 (16-11-2026) : une valeur sans opération sur titre, pour que la courbe des
+      calculs ne refuse pas le fichier avant la garde M.
+    ⑨ CE QUI CLOCHE — Pour la composition du jour, le M attendu est calculé par la fonction même que le juge emploie
+      (`composition_sans_cours`) : le cas prouve que `main` passe la bonne lecture, la bonne période et refuse avant
+      RegardNonInscrit, pas que le compte est juste — le compte indépendant vit dans
+      tests/EPREUVES_DE_LA_COMPOSITION_DU_JOUR_Mer_02-12-2026.py.
+    ⑩ EFFET — Écrit `long_` ; lit des fichiers.
+    ⑪ TERMINAISON — Rend la main, ou lève l'erreur de lecture. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    JR = B.charger_module(os.path.join(racine, "programmes", "JUGE_DES_STRATEGIES.py"), "juge_du_depot_m8")
+    mnr = JR.table_mnemoniques(JR.trouver(racine, "REFERENTIEL_VALEURS"))
+    fiche = contrat.fiches_du_registre(JR.trouver(racine, contrat.NOM_DU_REGISTRE_DES_STRATEGIES))["IND-001-RETEST"]
+    compo = JR.est_la_composition_du_jour(fiche["univers"])
+    cm, lm = JR.lire_par_le_lecteur(racine, os.path.relpath(f_maitre, racine), mnr)
+    jouees = JR.valeurs_jouees(fiche, cm, mnr, lm)[0]
+    C8 = B.charger_module(os.path.join(racine, "programmes", "COURBE_DES_CALCULS.py"), "courbe_du_cas_m8")
+    connus, ops = C8.lire_les_operations(racine)
+    candidates = {v.replace("_", " ") for v in jouees} & (connus - set(ops))
+    ligne = next((l.rstrip("\n") for l in open(os.path.join(racine, HISTORIQUE), encoding="utf-8")
+                  if l.split(",")[1:2] == ["2000-01-03"] and l.split(",")[0] in candidates), None)
+    with open(long_, "w", encoding="utf-8") as h:
+        h.write(open(f_maitre, encoding="utf-8").read().rstrip("\n") + "\n" + (ligne + "\n" if ligne else ""))
+    deb, fin = [x.strip() for x in fiche["periode"].split("->")]
+    cl, ll = JR.lire_par_le_lecteur(racine, os.path.relpath(long_, racine), mnr)
+    s_ = ll.get("seances") or []
+    periode = (max(deb, s_[0]), min(fin, s_[-1])) if s_ else (deb, fin)
+    attendu = JR.composition_sans_cours(racine, cl, ll, mnr, *periode)[:2] if compo else None
+    return {"ligne": ligne, "candidates": candidates, "composition": compo, "periode": periode, "attendu": attendu,
+            "univers_ecrit": [] if compo else JR.mnemoniques_de_l_univers(fiche["univers"])}
 
 
 def copier(src, racine, a, b):

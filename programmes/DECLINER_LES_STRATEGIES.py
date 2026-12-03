@@ -59,12 +59,14 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   `valide_par` écrit exactement « Jean-Luc le JJ-MM-AAAA » (exemple : « Jean-Luc
   le 07-10-2026 ») : c'est lui seul qui valide, et toute autre mention — « à
   valider », « Jean-Luc : NON » — est refusée. Chaque
-  valeur est lisible, sans doublon une fois normalisée ; objectif et stop entre 0
-  et 50 % ; durée entière ; depuis le 11-11-2026, le stop peut valoir « sans stop »
+  valeur est lisible, sans doublon une fois normalisée ; objectif au moins 0,01 %
+  sans borne haute, stop de 0,01 à 100 % (A-1150, 02-12-2026 ; avant : 50 %) ; durée entière ; depuis le 11-11-2026, le stop peut valoir « sans stop »
   et la durée « aucune » (A-541, A-645), écrits tels quels dans la combinatoire. La fiche existe une seule fois au registre, et la
   colonne `valeur_fiche` dit la même chose qu'elle. Chaque ensemble de valeurs
   ne contient que des codes de l'univers de la fiche, connus du référentiel et
-  non marqués hors univers. La valeur de la fiche figure parmi les valeurs à
+  non marqués hors univers ; une fiche dont l'univers est le mot « composition du
+  jour » (A-780, lot UNIVERS2 du 02-12-2026) n'admet que ce mot, seul, gardé tel
+  quel dans la combinatoire. La valeur de la fiche figure parmi les valeurs à
   essayer. Le fichier de sortie n'existe pas déjà.
 ⑤ SORTIE — Un code de sortie et un fichier. 0 : la combinatoire
   `COMBINATOIRE_<STRATÉGIE>_<ESSAI>.csv` est écrite puis relue conforme ·
@@ -168,7 +170,9 @@ def normaliser(parametre, texte):
       à six décimales au plus · horizon : entier ≥ 1 · univers : codes en majuscules,
       séparés par des virgules, sans doublon dans l'ensemble ; la clé de comparaison
       est la liste TRIÉE des codes, pour que « ENGI,TTE » et « TTE,ENGI » soient le
-      même ensemble.
+      même ensemble ; le mot « composition du jour » (lot UNIVERS2, 02-12-2026),
+      reconnu par le juge via `PREPARER.univers_composition_du_jour` : clé (mot,),
+      texte CONTRATS.UNIVERS_COMPOSITION_DU_JOUR ; mêlé à des codes : None.
     ⑦ UNITÉ — Entrée en pourcents ; sortie en fraction pour tp et sl ; les deux mots restent des mots.
     ⑧ POURQUOI — Un doublon masqué par un espace ou un « .0 » fabriquait des
       versions identiques sous deux numéros (relevé à la relecture du 07-10-2026).
@@ -186,7 +190,7 @@ def normaliser(parametre, texte):
     if parametre == "horizon" and COMMUN.lire_horizon_ou_aucune(t) is COMMUN.HORIZON_AUCUNE:
         return COMMUN.HORIZON_AUCUNE, COMMUN.MOT_DE_L_HORIZON_AUCUNE
     if parametre in ("tp", "sl"):
-        if not FORME_NOMBRE.match(t) or not PREPARER.POURCENT_MINIMUM <= float(t) <= PREPARER.POURCENT_MAXIMUM:
+        if not FORME_NOMBRE.match(t) or not PREPARER.POURCENT_MINIMUM <= float(t) <= COMMUN.pourcent_maximum_du_reglage(parametre):
             return None
         cle = round(float(t), 6)
         return cle, ("%.6f" % (cle / 100)).rstrip("0").rstrip(".")
@@ -195,6 +199,13 @@ def normaliser(parametre, texte):
             return None
         return int(float(t)), str(int(float(t)))
     if parametre == "univers":
+        # LE MOT « COMPOSITION DU JOUR » (lot UNIVERS2, 02-12-2026) : reconnu par le juge, via PREPARER (R-708) ; sa
+        # clé est le mot seul, son texte le mot du contrat ; mêlé à des codes, illisible.
+        compo, motif_compo = PREPARER.univers_composition_du_jour(t)
+        if motif_compo:
+            return None
+        if compo:
+            return (CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,), CONTRAT.UNIVERS_COMPOSITION_DU_JOUR
         codes = [c.strip().upper() for c in t.split(",") if c.strip()]
         if not codes or len(codes) != len(set(codes)) or not all(FORME_CODE.match(c) for c in codes):
             return None
@@ -296,7 +307,15 @@ def verifier(lignes, fiche, codes_connus):
             motifs.append("ligne « %s » : la valeur de la fiche %r manque parmi les valeurs à essayer" % (p, l.get("valeur_fiche")))
         if fiche is not None and f is not None and f[0] != valeur_au_registre(p, fiche):
             motifs.append("ligne « %s » : valeur_fiche %r ne dit pas ce que dit le registre" % (p, l.get("valeur_fiche")))
-        if p == "univers" and fiche is not None:
+        if p == "univers" and fiche is not None and valeur_au_registre("univers", fiche) == (
+                CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,):
+            # LA COMPOSITION DU JOUR (lot UNIVERS2, 02-12-2026) : une seule valeur permise, le mot de la fiche ; un code
+            # ajouté changerait l'univers décidé (A-780)
+            for x in lues:
+                if x is not None and x[0] != (CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,):
+                    motifs.append("ligne « univers » : la fiche demande la composition du jour, seule (A-780) ; "
+                                  "valeur refusée : %s" % ",".join(x[0]))
+        elif p == "univers" and fiche is not None:
             permis = set(valeur_au_registre("univers", fiche) or ()) & codes_connus
             for x in lues:
                 if x is not None and not set(x[0]) <= permis:
@@ -350,7 +369,9 @@ def valeur_au_registre(parametre, fiche):
       (horizon « aucune »), ou None si la fiche est illisible.
       [rend: 1]
     ⑥ TRAITEMENT — sl « sans stop » par `COMMUN.est_le_mot_du_stop_aucun` ; tp et sl par
-      `PREPARER.pourcents_de` ; horizon par `COMMUN.lire_horizon_ou_aucune` ; univers en majuscules, découpé aux virgules.
+      `PREPARER.pourcents_de` ; horizon par `COMMUN.lire_horizon_ou_aucune` ; univers en majuscules, découpé aux virgules ;
+      le mot « composition du jour » (`PREPARER.univers_composition_du_jour`, depuis le 02-12-2026) → le tuple du seul
+      mot, mêlé à des codes → None.
     ⑦ UNITÉ — Pourcents, séances, mnémoniques.
     ⑧ POURQUOI — Un tableau retouché à la main ne doit pas pouvoir prétendre que la
       fiche dit autre chose que ce qu'elle dit (relecture du 07-10-2026 : une
@@ -369,6 +390,10 @@ def valeur_au_registre(parametre, fiche):
         # « aucune » compris (11-11-2026, A-645) : HORIZON_AUCUNE, la clé que `normaliser` rend pour ce mot
         return COMMUN.lire_horizon_ou_aucune(fiche.get(parametre))
     if parametre == "univers":
+        # la composition du jour (lot UNIVERS2, 02-12-2026) : la clé que `normaliser` rend pour le mot ; mêlé : None
+        compo, motif_compo = PREPARER.univers_composition_du_jour(fiche.get("univers") or "")
+        if compo or motif_compo:
+            return (CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,) if compo else None
         return tuple(sorted(c.strip().upper() for c in (fiche.get("univers") or "").split(",") if c.strip()))
     if parametre == "quand_jouer":   # absent ou vide au registre : « toujours » (lot W2e-FIX)
         import MODULE_QUAND_JOUER

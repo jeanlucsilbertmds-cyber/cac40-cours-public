@@ -348,7 +348,10 @@ def cas_c(racine):
         # (28-11-2026, lot I1FIX, I1-4 du RELU de Cowork) le nom EXACT : « MODULE_POSITIONS » seul est un DÉBUT de nom
         # pour `trouver`, qui pouvait rendre un fichier d'étude selon l'ordre du disque (C10 rouge chez Cowork)
         _pos = J.charger_module(J.trouver(racine, "MODULE_POSITIONS.py"), "pos_c10")
-        J.jouer(dict(f2), court, mnemo, None, _pos, periode=("2024-01-02", "2024-06-28"))
+        # (02-12-2026, lot UNIVERS2) LA LECTURE DU LECTEUR UNIQUE EST PASSÉE, comme `main` du juge la passe : la fiche
+        # réelle d'IND-001-RETEST porte l'univers « COMPOSITION DU JOUR » (A-780), que `valeurs_jouees` refuse sans
+        # elle (ValueError avant la garde) ; avec elle, l'arrêt attendu reste celui de la garde des 30 %.
+        J.jouer(dict(f2), court, mnemo, None, _pos, periode=("2024-01-02", "2024-06-28"), lecture=_l)
         g10 = "joué"
     except J.RegardNonInscrit as e:
         g10 = str(e)

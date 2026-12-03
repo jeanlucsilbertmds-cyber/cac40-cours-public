@@ -30,6 +30,7 @@
 """
 import csv
 import importlib.util
+import io
 import os
 import shutil
 import subprocess
@@ -62,6 +63,37 @@ SABOTAGES = {
                                              "    inattendus = []\n")],
 }
 
+
+
+def sans_les_cles_de_lecture(octets):
+    """Rend la table des identités vivante telle que le programme l'a écrite, avant la pose des clés de lecture.
+
+    ① RÔLE — Retirer de la table VIVANTE ce qui y a été ajouté à la main APRÈS le programme : les clés de lecture
+      SORTIE<numéro> du lot UNIVERS (02-12-2026), pour que N9 compare le programme à ce qu'il a lui-même écrit.
+    ② CONTEXTE D'APPEL — N9 de `epreuves`, une fois.
+    ③ ENTRÉE — `octets` : le contenu de donnees/sources_indice/IDENTITES_DES_SOCIETES.csv.
+    ④ CONDITIONS D'ENTRÉE — Du texte UTF-8, en-tête du contrat IDENTITES_DES_SOCIETES (mnemonique 6e, preuve 8e).
+    ⑤ SORTIE — UNE valeur : les octets, chaque ligne dont le mnémonique vaut exactement « SORTIE » suivi de SON numéro
+      ramenée à « non trouvé », la note de pose retirée de sa preuve ; les autres lignes intactes. [rend: 1]
+    ⑥ TRAITEMENT — Lire chaque ligne au module csv ; reconnaître la clé par PROPRIÉTÉ (« SORTIE » + le numéro de la
+      ligne), jamais par une liste ; couper la preuve à la note « ; CLÉ DE LECTURE SORTIE » ; réécrire.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — B1 d'A-829, A-780 (lot UNIVERS, délégation A-1160) : 19 sociétés sorties sans mnémonique sourcé ont
+      reçu une clé de lecture pour verser leurs barres N3 ; le programme de numérotation, lui, écrit « non trouvé ».
+      Comme TechnipFMC numérotée après coup (même cas, ci-dessous), l'ajout manuel ne doit pas faire mentir N9.
+    ⑨ CE QUI CLOCHE — Une clé SORTIE<n> posée sur une AUTRE société que n n'est pas ramenée : N9 rougit, c'est voulu.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    sortie = io.StringIO()
+    w = csv.writer(sortie, lineterminator="\n")
+    for i, x in enumerate(csv.reader(octets.decode("utf-8-sig").splitlines())):
+        if i and len(x) > 7 and x[5] == "SORTIE" + x[0]:
+            x[5] = "non trouvé"
+            x[7] = x[7].split(" ; CLÉ DE LECTURE SORTIE")[0]
+        w.writerow(x)
+    return sortie.getvalue().encode("utf-8")
 
 def charger(chemin):
     """Charge le programme éprouvé comme module.
@@ -202,7 +234,7 @@ def tour(outil):
         # une société garde son numéro (I-7). N9 compare donc les lignes par code ISIN, numéro mis à part, puis exige
         # autant de numéros distincts — l'octet près reste exigé pour la liste des taxes.
         par_isin = lambda b: sorted([x[1:] for x in csv.reader(b.decode("utf-8-sig").splitlines()[1:]) if x])
-        if vivant_id != o_id and (par_isin(open(os.path.join(d, F_ID), "rb").read()) != par_isin(vivant_id)
+        if vivant_id != o_id and (par_isin(open(os.path.join(d, F_ID), "rb").read()) != par_isin(sans_les_cles_de_lecture(vivant_id))
                                   or len({x[0] for x in csv.reader(open(os.path.join(d, F_ID), encoding="utf-8-sig").read().splitlines()[1:]) if x})
                                   != len({x[0] for x in csv.reader(vivant_id.decode("utf-8-sig").splitlines()[1:]) if x})
                                   or open(os.path.join(d, F_TTF), "rb").read() != open(os.path.join(RACINE, F_TTF), "rb").read()):

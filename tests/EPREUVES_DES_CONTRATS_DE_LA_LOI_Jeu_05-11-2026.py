@@ -92,8 +92,9 @@ def verdict_etalon():
     ⑧ POURQUOI — La forme d'un NON TRANCHÉE (DONNÉES DE CHOIX), l'exemple de R-505 ⑫ pour C5 sur 2024-2026.
     ⑨ CE QUI CLOCHE — Aucun chiffre n'est une mesure. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
-    epoque = {"debut": "2000-01-03", "fin": "2007-12-31", "n_operations": 20, "gain_moyen_eur": 100.0,
-              "p_perdante": 0.4, "gagnante": True}
+    epoque = {"type_de_marche": "HAUSSE_CALME", "debut": "2000-01-03", "fin": "2007-12-31", "n_seances": 2009,
+              "n_operations": 20, "observations_retenues": 20, "gain_moyen_eur": 100.0, "p_perdante": 0.4,
+              "gagnante": True, "note": ""}   # A-1197 ; n_seances, observations_retenues : E3 du superviseur, 03-12-2026
     return {
         "regle": "R-505 v1 du 04-11-2026", "date_verdict": REGARD, "fiche_id": "C5E10-QA-V1", "cas": "1",
         "declaration": {"date_declaration": "2026-11-10T09:00:00+01:00", "empreinte": "0123456789abcdef"},
