@@ -61,7 +61,9 @@
   2009-11-18, diviseur 1,02, effet 1,96 %). P9 compte à part les ancres démenties : un `dernier_cours` pris d'une
   barre que BARRES_BNAINS_FAUSSES.csv liste (AIR LIQUIDE 2014-05-30, 97,14, document AMF) n'est ni une ancre ni un
   écart. · P10 ne regarde que la couture : un facteur faux à l'intérieur de 2024-2026 ne s'y voit que s'il change
-  la couture. · P11 ne voit pas un aller-retour sous le seuil de variation (LAFARGE, −13 % les mêmes jours de
+  la couture. · P11 ne juge pas un aller-retour dont chaque jambe vaut au plus un pas de cotation (le pas lu dans les
+  clôtures de la valeur l'année même : Dexia, SORTIE41, 0,02 → 0,03 → 0,02 € en 2013, huit cas comptés à part) — une
+  barre fausse d'un seul centime sur un cours de quelques centimes lui échappe donc. · P11 ne voit pas un aller-retour sous le seuil de variation (LAFARGE, −13 % les mêmes jours de
   2006-2007, ne se voyait pas avant E2c), ni une barre fausse qui dure deux séances ou plus (ce n'est plus un
   aller-retour d'une séance), ni un doublon (deux séances à la même barre : un mouvement nul), ni un échange de journée
   (m-4 du relecteur E2c tour 1) — l'échange que l'indice prouve est gardé par P17 ; le doublon reste une mesure de
@@ -617,7 +619,9 @@ def verifier(e):
     ⑦ UNITÉ — Des lignes.
     ⑧ POURQUOI — —
     ⑨ CE QUI CLOCHE — P1 range une valeur d'aujourd'hui sous son mnémonique (deux écritures d'un même nom sont la
-      même clé) et une société sortie sous son texte.
+      même clé) et une société sortie sous son texte. P11 lit le pas de cotation au nombre de décimales ÉCRIT : une
+      clôture dont le zéro final a été ôté (« 0.03 » pour 0,030) le rend dix fois trop gros si toute l'année est ainsi
+      écrite — elle excuserait alors un aller-retour réel de dix pas (03-12-2026, consigné, non corrigé).
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -714,17 +718,30 @@ def verifier(e):
     r["P10"] = (not sauts_couture, f"couture du {debut}, tolérance {e['tolerance_p10']:.0%} · sauts : "
                                    f"{len(sauts_couture)} {sorted(sauts_couture)[:3]}")
     # P11 (E2c, jours douteux) : aucun aller-retour d'une séance au-delà du seuil lu, aucun trou déclaré écrit
-    allers = []
+    # Écart connu (03-12-2026, re-fige UNIVERS B1) : un aller-retour dont chaque jambe vaut au plus UN PAS DE COTATION
+    # n'est pas une barre fausse, c'est la résolution du cours — Dexia (SORTIE41) en 2013, 0,02 → 0,03 → 0,02 €, toutes
+    # ses clôtures de l'année écrites au centime. Le pas se LIT dans le témoin : 10 ** −(le plus grand nombre de
+    # décimales écrit dans les clôtures de la valeur cette année-là) ; rien n'est recopié. Ces cas sont comptés à part.
+    decimales = {}
+    for l in lignes:
+        k = (e["table"].get(e["norm"](l[0]), l[0]), l[1][:4])
+        decimales[k] = max(decimales.get(k, 0), len(l[5].partition(".")[2]))
+    allers, d_un_pas = [], []
     for v, s in series.items():
         s.sort()
         for (_, c0), (d1, c1), (_, c2) in zip(s, s[1:], s[2:]):
             if (abs(c1 / c0 - 1) > e["seuil"] and abs(c2 / c1 - 1) > e["seuil"]
                     and abs(c2 / c0 - 1) <= e["seuil"]):
-                allers.append(f"{v} {d1}")
+                pas = 10 ** -decimales[(v, d1[:4])]
+                if abs(c1 - c0) <= pas * (1 + 1e-6) and abs(c2 - c1) <= pas * (1 + 1e-6):
+                    d_un_pas.append(f"{v} {d1}")
+                else:
+                    allers.append(f"{v} {d1}")
     cles_ecrites = {(l[0], l[1]) for l in lignes}
     trous_ecrits = [f"{v} {d}" for v, d, *_ in m.get("trous_declares", []) if (v, d) in cles_ecrites]
     r["P11"] = (not allers and not trous_ecrits and "trous_declares" in m,
-                f"seuil lu {e['seuil']} · allers-retours : {len(allers)} {allers[:3]} · trous déclarés au manifeste : "
+                f"seuil lu {e['seuil']} · allers-retours : {len(allers)} {allers[:3]} · d'un seul pas de cotation, non "
+                f"jugés (écart connu) : {len(d_un_pas)} {d_un_pas[:3]} · trous déclarés au manifeste : "
                 f"{len(m.get('trous_declares', []))}, dont écrits au témoin : {len(trous_ecrits)} {trous_ecrits[:3]}")
     # P12 (E2c tour 2, B-1) : aucune journée datée d'un autre jour, jugée sans K, contre l'historique réparé
     echangees = journees_datees_d_un_autre_jour(lignes, e["repare"], e["fin_bnains"])
