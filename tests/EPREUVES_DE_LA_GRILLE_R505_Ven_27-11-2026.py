@@ -14,7 +14,7 @@ BACKLOG, « plus tard » non écrit par la loi, ligne BRANCHÉE sans épreuve, e
   sabotées de la grille et de la loi ; avec --saboter, le juger sur des copies sabotées de lui-même.
 ② CONTEXTE D'APPEL — À la main avant toute livraison qui touche la grille ou le contrôleur (R-731), et par la
   certification : python3 -B tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py [<racine>] [--loi SOURCE]
-  [--backlog SOURCE] [--saboter]. Avant l'installation de la loi au REGISTRE (étape I1), la loi se passe par --loi
+  [--backlog SOURCE] [--loi-en-attente] [--saboter]. Avant l'installation de la loi au REGISTRE (étape I1), la loi se passe par --loi
   (par exemple origin/travail-carte:etudes/R505_V2/R505_v2_corps.md, ou un fichier).
 ③ ENTRÉE — La racine (défaut : le parent de tests/) : programmes/CONTROLER_LA_GRILLE.py, programmes/
   CONTRATS_DES_FICHIERS.py, donnees/GRILLE_R505_V2.csv, la loi et le BACKLOG (mêmes défauts que le contrôleur :
@@ -64,6 +64,32 @@ import tempfile
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 CONTROLEUR = "programmes/CONTROLER_LA_GRILLE.py"
+# (lot M1FUS12) l'épreuve fictive PARLE LE PROTOCOLE D'UN CAS (CONTRATS.OPTION_D_UN_CAS) : la porte exige désormais le
+# reçu du prouveur, qui joue le cas seul, FICTIF.appliquer neutralisée ; CAS1 l'appelle, donc rougit sans elle.
+# « --cas=G6,G17 » : ne jouer que ces cas (vide : tous). Lot M1FUS12 : la suite entière dépasse 2 minutes en local.
+CAS_CHOISIS = set()
+# (lot M1FUS13) la porte refuse une PREUVE DE CARREFOUR : une fonction nommée par plus de N = lignes ÷ étapes lignes de la
+# grille ne prouve rien (N9 du superviseur R-759 de fusion12). Le dépôt fictif « tout BRANCHÉ » RÉPARTIT donc ses lignes
+# sur K fonctions FICTIF.f0 … f(K-1), chacune prouvée par son cas CASFk (environ 7 lignes par fonction, sous N ≈ 10,8).
+K_FICTIF = 15
+FICTIF_REPARTI = "def appliquer():\n    return 1\n" + "".join("\n\ndef f%d():\n    return 1\n" % k for k in range(K_FICTIF))
+FICTIVE_AU_PROTOCOLE = ("import os, sys\nsys.path.insert(0, os.path.join(sys.argv[3] if len(sys.argv) > 3 else '.', "
+                        "'programmes'))\nimport FICTIF\n\n\ndef cas1():\n    FICTIF.appliquer()\n\n\n"
+                        + "".join("def casf%d():\n    FICTIF.f%d()\n\n\n" % (k, k) for k in range(K_FICTIF))
+                        + "CAS = {%s}\n\n\n" % ", ".join(['"CAS1": cas1'] + ['"CASF%d": casf%d' % (k, k)
+                                                            for k in range(K_FICTIF)])
+                        + "if __name__ == '__main__' and sys.argv[1:2] == ['--un-cas']:\n    try:\n"
+                        "        CAS[sys.argv[2]]()\n    except Exception:\n        sys.exit(1)\n    sys.exit(0)\n")
+
+
+def reparti(i):
+    """Rend (fonction, cas) de la i-ème ligne du dépôt fictif réparti. ① RÔLE — aucune fonction n'est un carrefour.
+    ② CONTEXTE D'APPEL — G6, G17. ③ ENTRÉE — le rang. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs. [rend: 2]
+    ⑥ TRAITEMENT — i modulo K_FICTIF. ⑦ UNITÉ — —. ⑧ POURQUOI — règle du carrefour (lot M1FUS13). ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return "FICTIF:f%d" % (i % K_FICTIF), "CASF%d" % (i % K_FICTIF)
+
+
 VRAIE_FONCTION = "MODULE_JUGEMENT:frontiere_de_la_fiche"
 VRAIE_EPREUVE = "EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py:F10"
 # Calibrage sur la loi du 27-11-2026, pointe 683f65ca0 d'origin/travail-carte (48 critères, 33 seuils, 4 retirés) ;
@@ -89,11 +115,12 @@ SABOTAGES = [
     ("Z3 sans le lien loi → grille", "    for ident in sorted(set(ids_loi) - vus):", "    for ident in []:",
      {"G5"}),
     ("Z4 le refus du verdict oublie les non branchées",
-     "    return list(r[\"fautes\"]) + [\"critère décidé non branché : %s\" % i for i in r[\"non_branchees_du_verdict\"]]",
-     "    return list(r[\"fautes\"])", {"G6", "G17"}),
+     # (lot M1FUS13, N11 du superviseur R-759 de fusion12) recalé : la porte a été réécrite en fusion12 (+ motifs_du_recu)
+     "    return (list(r[\"fautes\"]) + [\"critère décidé non branché : %s\" % i for i in r[\"non_branchees_du_verdict\"]]",
+     "    return (list(r[\"fautes\"]) + []", {"G6", "G17"}),
     ("Z4b le refus de la mise en direct oublie les non branchées",
-     "    return list(r[\"fautes\"]) + [\"critère décidé non branché : %s\" % i for i in r[\"non_branchees\"]]",
-     "    return list(r[\"fautes\"])", {"G6", "G17"}),
+     "    return (list(r[\"fautes\"]) + [\"critère décidé non branché : %s\" % i for i in r[\"non_branchees\"]]",
+     "    return (list(r[\"fautes\"]) + []", {"G6", "G17"}),
     ("Z4c l'étape 6 retient aussi le verdict (A-1109 ignoré)",
      "            if l[\"etape\"] not in ETAPES_DE_LA_MISE_EN_DIRECT:", "            if True:", {"G17"}),
     ("Z5 extrait non cherché", "        elif extrait not in bloc_nu:", "        elif False:", {"G7"}),
@@ -143,10 +170,24 @@ SABOTAGES = [
      "            if False:", {"G18"}),
     ("Z23 références de la ligne non confrontées à la loi (L4-1)",
      "            if x.replace(\" \", \"\") not in refs_de_la_loi:", "            if False:", {"G19"}),
-    ("Z24 épreuve qui ne nomme pas la fonction admise (L4-4)",
-     "                    if not any(re.search(r\"\\b%s\\b\" % re.escape(v), texte_e) for v in voulus):",
-     "                    if False:", {"G20"}),
+    # (lot M1FUS13, N12 du superviseur R-759 de fusion12) recalé sur B3, qui a remplacé L4-4 en fusion10 : « l'épreuve
+    # APPELLE une de ses fonctions » (arbre syntaxique) ; G20 et G21 le gardent
+    ("Z24 épreuve qui n'appelle pas la fonction admise (B3, ex-L4-4)",
+     "                    if not (atteintes & voulus):",
+     "                    if False:", {"G20", "G21"}),
 ]
+
+
+def charger_un_programme(chemin):
+    """Charge un programme par son chemin, sous un nom neuf. ① RÔLE — le prouveur à côté du contrôleur (lot M1FUS12).
+    ② CONTEXTE D'APPEL — `prouver_fictif`. ③ ENTRÉE — le chemin. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur :
+    le module. [rend: 1] ⑥ TRAITEMENT — importlib. ⑦ UNITÉ — —. ⑧ POURQUOI — rester dans la copie sabotée.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — exécute le module. ⑪ TERMINAISON — rend la main ou lève. [sort: non]"""
+    import importlib.util
+    sp = importlib.util.spec_from_file_location("prouveur_%d" % abs(hash(chemin)), chemin)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
 
 
 def charger(chemin):
@@ -237,6 +278,16 @@ def les_cas(racine, controleur, loi, backlog):
     """
     G = charger(controleur)
     tmp = tempfile.mkdtemp(prefix="grille_r505_")
+
+    def prouver_fictif(fic, grille):
+        """Lance le prouveur placé à côté du contrôleur éprouvé sur un dépôt fictif ; écrit son reçu (lot M1FUS12).
+        ① RÔLE — Donner à la porte le reçu qu'elle exige. ② CONTEXTE D'APPEL — G6, G17. ③ ENTRÉE — le dépôt, la
+        grille. ④ CONDITIONS D'ENTRÉE — PROUVER_LES_LIGNES_BRANCHEES.py à côté du contrôleur. ⑤ SORTIE — aucune.
+        [rend: 0] ⑥ TRAITEMENT — `prouver`. ⑦ UNITÉ — —. ⑧ POURQUOI — exigence 1 du superviseur R-759 de fusion11.
+        ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit fic/donnees/. ⑪ TERMINAISON — rend la main. [sort: non]"""
+        P = charger_un_programme(os.path.join(os.path.dirname(os.path.abspath(controleur)),
+                                              "PROUVER_LES_LIGNES_BRANCHEES.py"))
+        P.prouver(fic, grille, None, None, 60, dire=lambda *_: None)
     res = {}
     try:
         f_loi, f_bk = os.path.join(tmp, "loi.md"), os.path.join(tmp, "backlog.md")
@@ -293,6 +344,29 @@ def les_cas(racine, controleur, loi, backlog):
               [sort: non]
             """
             return [dict(l, **chg) if l["identifiant"] == ident else dict(l) for l in lignes]
+
+        def recaler(lgn):
+            """Rend les lignes où la ligne LOI-EMPREINTE porte l'empreinte « lignes= » de CES lignes, états compris.
+
+            ① RÔLE — Faire, sur une grille d'épreuve, le geste qu'un lot fait en passant des lignes BRANCHÉ : recopier
+              l'empreinte (lot M1FUS10, B3 : l'état de chaque ligne entre dans l'empreinte).
+            ② CONTEXTE D'APPEL — G6, G17, G21.
+            ③ ENTRÉE — `lgn` : les lignes.
+            ④ CONDITIONS D'ENTRÉE — une ligne LOI-EMPREINTE porte « lignes=<64 hex> ».
+            ⑤ SORTIE — UNE valeur : la liste des lignes.
+              [rend: 1]
+            ⑥ TRAITEMENT — `empreintes` du contrôleur (R-708), puis la case constat recopiée.
+            ⑦ UNITÉ — —
+            ⑧ POURQUOI — Sans ce geste, toute grille d'épreuve où des états changent porte la faute d'empreinte.
+            ⑨ CE QUI CLOCHE — —
+            ⑩ EFFET — Aucun.
+            ⑪ TERMINAISON — Rend la main.
+              [sort: non]
+            """
+            ids = [l["identifiant"] for l in lgn]
+            e = G.empreintes("", ids, {l["identifiant"]: G.cle_d_empreinte(l) for l in lgn})[1]
+            return [dict(l, constat=re.sub(r"lignes=[0-9a-f]{64}", "lignes=" + e, l["constat"]))
+                    if l["identifiant"] == G.LIGNE_D_EMPREINTE else dict(l) for l in lgn]
 
         def a_faute(r, *mots):
             """Dit si une faute NOUVELLE du rendu (absente du contrôle de la vraie grille) porte tous les mots.
@@ -381,7 +455,11 @@ def les_cas(racine, controleur, loi, backlog):
             r = ctl(lignes)
             attendues = [l["identifiant"] for l in lignes if l["etat"] == "DÉCIDÉ_NON_BRANCHÉ"]
             code, out = lancer("--racine", racine, "--loi", f_loi, "--backlog", f_bk, "--voir-les-lots")
-            ok = (not r["fautes"] and r["non_branchees"] == attendues and "P-GRILLE-REFUS" in r["pretes"]
+            # (lot M1FUS8, 03-12-2026) P-GRILLE-REFUS est BRANCHÉE (la porte appelle le garde-fou) : elle n'est plus
+            # « prête » mais branchée — ce que G1 exigeait avant (« prête ») était l'état d'avant l'appel
+            p_refus = [l for l in lignes if l["identifiant"] == "P-GRILLE-REFUS"]
+            ok = (not r["fautes"] and r["non_branchees"] == attendues and len(p_refus) == 1
+                  and p_refus[0]["etat"] == "BRANCHÉ" and "P-GRILLE-REFUS" not in r["non_branchees"]
                   and code == 1 and "AUCUN VERDICT NE PEUT SORTIR" in out)
             return ok, "fautes=%d non_branchees=%d code=%d" % (len(r["fautes"]), len(r["non_branchees"]), code)
 
@@ -426,7 +504,8 @@ def les_cas(racine, controleur, loi, backlog):
             """
             r1 = ctl(avec(HOTE_G3_G4, fonction="MODULE_JUGEMENT:kelly_qui_n_existe_pas"))
             r2 = ctl(avec(HOTE_G3_G4, fonction="MODULE_QUI_N_EXISTE_PAS:f"))
-            r3 = ctl(avec(HOTE_G3_G4, fonction=VRAIE_FONCTION))
+            # (lot M1FUS12, N7) la fonction entre dans l'empreinte des lignes : le cas « vrai » recopie l'empreinte
+            r3 = ctl(recaler(avec(HOTE_G3_G4, fonction=VRAIE_FONCTION)))
             ok = (a_faute(r1, HOTE_G3_G4, "kelly_qui_n_existe_pas") and a_faute(r2, HOTE_G3_G4, "MODULE_QUI_N_EXISTE_PAS")
                   and not r3["fautes"])
             return ok, "inexistante=%s module=%s vraie=%s" % (len(r1["fautes"]), len(r2["fautes"]), len(r3["fautes"]))
@@ -450,7 +529,8 @@ def les_cas(racine, controleur, loi, backlog):
             """
             r1 = ctl(avec(HOTE_G3_G4, epreuve="EPREUVES_QUI_N_EXISTENT_PAS.py:C1"))
             r2 = ctl(avec(HOTE_G3_G4, epreuve=VRAIE_EPREUVE.split(":")[0] + ":CAS_ABSENT_ZZ9"))
-            r3 = ctl(avec(HOTE_G3_G4, epreuve=VRAIE_EPREUVE))
+            # (lot M1FUS12, N7) l'épreuve entre dans l'empreinte des lignes : le cas « vrai » recopie l'empreinte
+            r3 = ctl(recaler(avec(HOTE_G3_G4, epreuve=VRAIE_EPREUVE)))
             ok = (a_faute(r1, HOTE_G3_G4, "n'existe pas") and a_faute(r2, HOTE_G3_G4, "CAS_ABSENT_ZZ9") and not r3["fautes"])
             return ok, "absente=%d cas=%d vraie=%d" % (len(r1["fautes"]), len(r2["fautes"]), len(r3["fautes"]))
 
@@ -502,14 +582,14 @@ def les_cas(racine, controleur, loi, backlog):
             fic = os.path.join(tmp, "depot_fictif")
             os.makedirs(os.path.join(fic, "programmes"))
             os.makedirs(os.path.join(fic, "tests"))
-            open(os.path.join(fic, "programmes", "FICTIF.py"), "w").write("def appliquer():\n    return 1\n")
-            # (lot I1FIX3, L4-4) l'épreuve fictive NOMME la fonction qu'elle prouve
-            open(os.path.join(fic, "tests", "EPREUVES_FICTIVES.py"), "w").write(
-                "import FICTIF\n\n\ndef cas1():\n    FICTIF.appliquer()\n")
-            tout = [dict(l, etat="BRANCHÉ", fonction="FICTIF:appliquer", epreuve="EPREUVES_FICTIVES.py:CAS1")
-                    if l["etat"] != "PLUS_TARD" else dict(l) for l in lignes]
+            open(os.path.join(fic, "programmes", "FICTIF.py"), "w").write(FICTIF_REPARTI)
+            # (lot I1FIX3, L4-4) l'épreuve fictive NOMME la fonction qu'elle prouve ; (lot M1FUS13) répartie, sans carrefour
+            open(os.path.join(fic, "tests", "EPREUVES_FICTIVES.py"), "w").write(FICTIVE_AU_PROTOCOLE)
+            tout = recaler([dict(l, etat="BRANCHÉ", fonction=reparti(i)[0], epreuve="EPREUVES_FICTIVES.py:" + reparti(i)[1])
+                            if l["etat"] != "PLUS_TARD" else dict(l) for i, l in enumerate(lignes)])
             gf = os.path.join(tmp, "g6_fictive.csv")
             ecrire_grille(gf, col, tout)
+            prouver_fictif(fic, gf)                   # lot M1FUS12 : le reçu du prouveur
             m2 = G.motifs_de_refus_du_verdict(fic, gf, f_loi, f_bk)
             m2b = G.motifs_de_refus_de_la_mise_en_direct(fic, gf, f_loi, f_bk)
             code0, _o = lancer("--racine", fic, "--grille", gf, "--loi", f_loi, "--backlog", f_bk)
@@ -521,7 +601,10 @@ def les_cas(racine, controleur, loi, backlog):
             m4b = G.motifs_de_refus_de_la_mise_en_direct(fic, os.path.join(tmp, "absente.csv"), f_loi, f_bk)
             code3, _o = lancer("--racine", fic, "--grille", os.path.join(tmp, "absente.csv"), "--loi", f_loi,
                                "--backlog", f_bk)
-            ok = ("critère décidé non branché : E5-1" in m1 and "critère décidé non branché : E6-2" in m1b
+            # (lot M1FUS8) E5-1 est BRANCHÉE dans la vraie grille : la ligne de l'étape 5 attendue dans les motifs est
+            # désormais lue dans la grille (la première DÉCIDÉ_NON_BRANCHÉ de l'étape 5) — une propriété, pas un nom
+            e5_nb = next(l["identifiant"] for l in lignes if l["etape"] == "5" and l["etat"] == "DÉCIDÉ_NON_BRANCHÉ")
+            ok = ("critère décidé non branché : %s" % e5_nb in m1 and "critère décidé non branché : E6-2" in m1b
                   and "critère décidé non branché : E6-2" not in m1 and m2 == [] and m2b == [] and code0 == 0
                   and any("E5-1" in x and "BRANCHÉ sans épreuve" in x for x in m3) and len(m4) == 1
                   and len(m4b) == 1 and code3 == 3)
@@ -854,17 +937,18 @@ def les_cas(racine, controleur, loi, backlog):
             fic = os.path.join(tmp, "depot_a1109")
             os.makedirs(os.path.join(fic, "programmes"))
             os.makedirs(os.path.join(fic, "tests"))
-            open(os.path.join(fic, "programmes", "FICTIF.py"), "w").write("def appliquer():\n    return 1\n")
+            open(os.path.join(fic, "programmes", "FICTIF.py"), "w").write(FICTIF_REPARTI)
             # (lot I1FIX3, L4-4) l'épreuve fictive NOMME la fonction qu'elle prouve : sinon chaque ligne BRANCHÉE est fautive
-            open(os.path.join(fic, "tests", "EPR.py"), "w").write("import FICTIF\n\n\ndef cas1():\n    FICTIF.appliquer()\n")
+            open(os.path.join(fic, "tests", "EPR.py"), "w").write(FICTIVE_AU_PROTOCOLE)
             res = []
             for laisse in ("E6-2", "DIR-1", "E5-3"):
-                t = [dict(l, etat="BRANCHÉ", fonction="FICTIF:appliquer", epreuve="EPR.py:CAS1")
-                     if l["etat"] != "PLUS_TARD" and l["identifiant"] != laisse
-                     else dict(l, fonction="", epreuve="", etat="DÉCIDÉ_NON_BRANCHÉ") if l["identifiant"] == laisse
-                     else dict(l) for l in lignes]
+                t = recaler([dict(l, etat="BRANCHÉ", fonction=reparti(i)[0], epreuve="EPR.py:" + reparti(i)[1])
+                             if l["etat"] != "PLUS_TARD" and l["identifiant"] != laisse
+                             else dict(l, fonction="", epreuve="", etat="DÉCIDÉ_NON_BRANCHÉ")
+                             if l["identifiant"] == laisse else dict(l) for i, l in enumerate(lignes)])
                 g = os.path.join(tmp, "g17.csv")
                 ecrire_grille(g, col, t)
+                prouver_fictif(fic, g)                # lot M1FUS12 : le reçu du prouveur
                 res.append((G.motifs_de_refus_du_verdict(fic, g, f_loi, f_bk),
                             G.motifs_de_refus_de_la_mise_en_direct(fic, g, f_loi, f_bk)))
             g = os.path.join(tmp, "g17_vraie.csv")
@@ -930,17 +1014,67 @@ def les_cas(racine, controleur, loi, backlog):
             ⑨ CE QUI CLOCHE — Nommer n'est pas prouver. ⑩ EFFET — Dossier jetable. ⑪ TERMINAISON — Rend la main.
               [sort: non]
             """
-            r1 = ctl([dict(l, fonction="CONTROLER_LA_GRILLE:_liste") if l["identifiant"] == "E3-GLISSEMENT" else l
-                      for l in lignes])
+            # lot M1FUS10 (B3) : « nommer » est devenu « appeler » (arbre syntaxique, fermeture par les programmes) ;
+            # `_liste` est atteinte par homonymie depuis les épreuves de W2e (mesuré) : la fonction sans rapport est
+            # désormais `cas_dans_l_arbre`, qu'elles n'atteignent pas (mesuré)
+            r1 = ctl([dict(l, fonction="CONTROLER_LA_GRILLE:cas_dans_l_arbre") if l["identifiant"] == "E3-GLISSEMENT"
+                      else l for l in lignes])
             r0 = ctl(lignes)
-            ok = (par_id["E3-GLISSEMENT"]["etat"] == "BRANCHÉ" and a_faute(r1, "E3-GLISSEMENT", "ne nomme aucune")
-                  and not any("ne nomme aucune" in f for f in r0["fautes"]))
+            ok = (par_id["E3-GLISSEMENT"]["etat"] == "BRANCHÉ" and a_faute(r1, "E3-GLISSEMENT", "n'appelle aucune")
+                  and not any("n'appelle aucune" in f for f in r0["fautes"]))
             return ok, "sans rapport : %d faute(s) · vraie : %d" % (len(r1["fautes"]), len(r0["fautes"]))
+
+        def g21():
+            """G21 — B3 (lot M1FUS10, superviseur R-759 du 03-12-2026) : une ligne ne passe plus BRANCHÉ sur un nom.
+
+            ① RÔLE — Rejouer les attaques N1 et A7 du superviseur, et l'épreuve faite d'un commentaire.
+            ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — Aucune. ④ CONDITIONS D'ENTRÉE — la vraie grille.
+            ⑤ SORTIE — DEUX valeurs. [rend: 2]
+            ⑥ TRAITEMENT — ① N1 : chaque ligne DÉCIDÉ_NON_BRANCHÉ hors étapes 6 et DIRECT passée BRANCHÉ avec
+              MODULE_JUGEMENT:grille_de_validation et EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py:G3 (une vraie fonction, une
+              vraie épreuve qui l'appelle) → faute d'empreinte, porte du verdict fermée ; ② A7 : la seule E4-3 → même faute ;
+              ③ dans un dépôt fictif, une épreuve qui ne fait que NOMMER sa fonction en commentaire, empreinte recalée →
+              faute « n'appelle aucune ».
+            ⑦ UNITÉ — — ⑧ POURQUOI — B3. ⑨ CE QUI CLOCHE — l'empreinte se recopie : un recalage malveillant passe
+              ①, mais il se voit dans la case constat de LOI-EMPREINTE. ⑩ EFFET — Dossier jetable.
+            ⑪ TERMINAISON — Rend la main. [sort: non]
+            """
+            n1 = [dict(l, etat="BRANCHÉ", fonction="MODULE_JUGEMENT:grille_de_validation",
+                       epreuve="EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py:G3")
+                  if l["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and l["etape"] not in ("6", "DIRECT") else dict(l) for l in lignes]
+            r_n1 = ctl(n1)
+            g_n1 = os.path.join(tmp, "g21_n1.csv")
+            ecrire_grille(g_n1, col, n1)
+            m_n1 = G.motifs_de_refus_du_verdict(racine, g_n1, f_loi, f_bk)
+            a7 = avec("E4-3", etat="BRANCHÉ", fonction="MODULE_JUGEMENT:grille_de_validation",
+                      epreuve="EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py:G3")
+            r_a7 = ctl(a7)
+            fic = os.path.join(tmp, "depot_b3")
+            os.makedirs(os.path.join(fic, "programmes"))
+            os.makedirs(os.path.join(fic, "tests"))
+            open(os.path.join(fic, "programmes", "FICTIF.py"), "w").write("def appliquer():\n    return 1\n")
+            open(os.path.join(fic, "tests", "EPR.py"), "w").write(
+                "import FICTIF\n\n\ndef cas1():\n    # FICTIF.appliquer() — nommée, jamais appelée\n    return 1\n")
+            com = recaler([dict(l, etat="BRANCHÉ", fonction="FICTIF:appliquer", epreuve="EPR.py:CAS1")
+                           if l["etat"] != "PLUS_TARD" else dict(l) for l in lignes])
+            g_c = os.path.join(tmp, "g21_com.csv")
+            ecrire_grille(g_c, col, com)
+            r_c = G.controler(fic, g_c, f_loi, f_bk)
+            emp = "les lignes de la grille ont changé"
+            ok = (any(emp in f for f in r_n1["fautes"]) and len(m_n1) >= 1 and any(emp in f for f in r_a7["fautes"])
+                  and any("n'appelle aucune" in f for f in r_c["fautes"]))
+            return ok, "N1 : %d ligne(s) passée(s), %d motif(s) de refus, empreinte %s · A7 : empreinte %s · commentaire : %d " \
+                       "faute(s) « n'appelle aucune »" % (sum(1 for a, b in zip(lignes, n1) if a["etat"] != b["etat"]),
+                                                          len(m_n1), any(emp in f for f in r_n1["fautes"]),
+                                                          any(emp in f for f in r_a7["fautes"]),
+                                                          sum("n'appelle aucune" in f for f in r_c["fautes"]))
 
         for nom, f in (("G1", g1), ("G2", g2), ("G3", g3), ("G4", g4), ("G5", g5), ("G6", g6), ("G7", g7),
                        ("G8", g8), ("G9", g9), ("G10", g10), ("G11", g11), ("G12", g12), ("G13", g13),
                        ("G14", g14), ("G15", g15), ("G16", g16), ("G17", g17), ("G18", g18), ("G19", g19),
-                       ("G20", g20)):
+                       ("G20", g20), ("G21", g21)):
+            if CAS_CHOISIS and nom not in CAS_CHOISIS:      # « --cas=G6,G17 » (lot M1FUS12 : la limite locale de 2 min)
+                continue
             cas(nom, f)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -968,8 +1102,25 @@ def main():
       [sort: oui]
     """
     args = sys.argv[1:]
-    saboter = "--saboter" in args
-    args = [a for a in args if a != "--saboter"]
+    # « --saboter=Z4 » (lot M1FUS13) : ce seul sabotage (nommé par le premier mot de son nom), joué sur ses seuls cas
+    # visés si --cas= n'est pas donné — la limite locale de 2 minutes ; la référence sans sabotage se joue sur les
+    # mêmes cas
+    un_seul = [a.split("=", 1)[1] for a in args if a.startswith("--saboter=")]
+    saboter = "--saboter" in args or bool(un_seul)
+    CAS_CHOISIS.update(x for a in args if a.startswith("--cas=") for x in a[6:].split(",") if x)
+    choisis = [z for z in SABOTAGES if z[0].split()[0] in un_seul]
+    if un_seul and len(choisis) != len(set(un_seul)):
+        print("SABOTAGE INCONNU : %s" % sorted(set(un_seul) - {z[0].split()[0] for z in choisis}))
+        sys.exit(2)
+    if choisis and not CAS_CHOISIS:
+        CAS_CHOISIS.update(*[z[3] for z in choisis])
+    # « --loi-en-attente » (réunion M1, 03-12-2026) : la loi et le BACKLOG sont les copies datées que le contrat nomme
+    # (CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1, BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1), lues sous la racine — le circuit
+    # des épreuves longues n'admet que des mots de 40 caractères sans « / » (FABRIQUER_LE_CIRCUIT_PUBLIC.ARGUMENT_FIGE),
+    # un chemin ne peut pas y passer ; le contrat le donne, une seule écriture (R-708)
+    en_attente = "--loi-en-attente" in args
+    args = [a for a in args if a != "--saboter" and not a.startswith("--cas=") and not a.startswith("--saboter=")
+            and a != "--loi-en-attente"]
     opts, pos = {}, []
     while args:
         a = args.pop(0)
@@ -978,6 +1129,11 @@ def main():
         else:
             pos.append(a)
     racine = os.path.abspath(pos[0] if pos else os.path.dirname(ICI))
+    if en_attente:
+        sys.path.insert(0, os.path.join(racine, "programmes"))
+        import CONTRATS_DES_FICHIERS as CT
+        opts.setdefault("loi", CT.LOI_R505_V2_EN_ATTENTE_D_I1)
+        opts.setdefault("backlog", CT.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1)
     vrai = os.path.join(racine, CONTROLEUR)
     G = charger(vrai)
     try:
@@ -997,7 +1153,7 @@ def main():
     if not saboter:
         sys.exit(0)
     fautes = 0
-    for nom, ancien, neuf, vises in SABOTAGES:
+    for nom, ancien, neuf, vises in (choisis or SABOTAGES):
         src = open(vrai, encoding="utf-8").read()
         if src.count(ancien) != 1:
             print("SABOTAGE %s : le texte visé n'est plus unique dans le contrôleur (%d)" % (nom, src.count(ancien)))
@@ -1005,6 +1161,7 @@ def main():
         d = tempfile.mkdtemp(prefix="sabotage_grille_")
         try:
             shutil.copy(os.path.join(racine, "programmes", "CONTRATS_DES_FICHIERS.py"), d)
+            shutil.copy(os.path.join(racine, "programmes", "PROUVER_LES_LIGNES_BRANCHEES.py"), d)   # lot M1FUS12
             mut = os.path.join(d, "CONTROLER_LA_GRILLE.py")
             open(mut, "w", encoding="utf-8").write(src.replace(ancien, neuf, 1))
             r = les_cas(racine, mut, loi, backlog)
@@ -1015,7 +1172,7 @@ def main():
         fautes += not bon
         print("%s %s — rouges : %s (visés : %s)" % ("SABOTAGE MORD " if bon else "SABOTAGE MUET ", nom,
                                                     ",".join(sorted(rg)) or "aucun", ",".join(sorted(vises))))
-    print("%d/%d sabotages mordent" % (len(SABOTAGES) - fautes, len(SABOTAGES)))
+    print("%d/%d sabotages mordent" % (len(choisis or SABOTAGES) - fautes, len(choisis or SABOTAGES)))
     sys.exit(1 if fautes else 0)
 
 

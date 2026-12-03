@@ -63,6 +63,8 @@ import MODULE_CONTROLE_2_DU_HASARD as C2  # noqa: E402  nombre de tirages du con
 import MODULE_QUAND_JOUER as QJ  # noqa: E402  le découpage du jour même (A-1105)
 import TENIR_LE_REGISTRE_DES_ESSAIS as TR  # noqa: E402
 import VERIFIER_LA_CHAINE as VC  # noqa: E402  le réglage « quand jouer » d'une version de moulinette (A-1163 ①)
+import AFFICHER_LE_VERDICT as AV  # noqa: E402  ce que le verdict affiche, sans décider (lot A, 03-12-2026)
+import COMMUN  # noqa: E402  STOP_AUCUN, importé par son NOM comme le fait MODULE_POSITIONS (revente au hasard)
 
 PARIS = ZoneInfo("Europe/Paris")
 # LE REGISTRE DES RÈGLES, où vit la table « LES SEUILS DE CETTE LOI » de R-505 (instructions du projet, §11 : nom fixe,
@@ -71,9 +73,14 @@ REGISTRE_DES_REGLES = os.path.join("gouvernance", "REGISTRE_REGLES.md")
 # LES MODES DE L'ÉTALON DE HASARD JOUÉS PAR LA PORTE (réunion I1 du 28-11-2026, A-1081, décision de Jean-Luc du
 # 27-11-2026 à 16h40) : « meme_type », le JOUR AU HASARD dans le même type de marché mesuré le jour même, le SEUL qui
 # décide (grille, contrôle ⑥, par `MODULE_CONTROLE_2_DU_HASARD.controle_2`) ; « valeur », l'ACTION au hasard le même
-# jour, AFFICHÉE sans décider. Le mode « date » n'est plus joué (A-1081 ne le compte pas parmi les trois comparaisons ;
-# la REVENTE au hasard, troisième comparaison, n'est pas programmée : ligne non branchée de la grille).
-MODES_DU_HASARD = ("meme_type", "valeur")
+# jour, AFFICHÉE sans décider. Le mode « date » n'est plus joué (A-1081 ne le compte pas parmi les trois comparaisons).
+# LOT A (03-12-2026) : « revente », la REVENTE AU HASARD, troisième comparaison d'A-1081 (R-505 v2, « ce que le verdict
+# affiche » ③) — mêmes achats, revente à une durée tirée parmi les durées observées —, AFFICHÉE sans décider (la grille
+# ne fait décider que « meme_type »).
+MODES_DU_HASARD = ("meme_type", "valeur", "revente")
+# LE MOT « NON JUGEABLE », reconnu à son MOT et non à sa position dans CONTRATS.MOTS_DU_VERDICT (lot M1FUS7, non
+# bloquant du superviseur R-759) : le même mot que compare `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.strategies_deja_jugees`
+MOT_NON_JUGEABLE = "NON JUGEABLE"
 # LA BRANCHE PRINCIPALE est UNE constante du contrat (`CONTRATS_DES_FICHIERS.BRANCHE_PRINCIPALE`), jamais un paramètre.
 
 
@@ -529,7 +536,8 @@ def _hasard(racine, jeu, s_hasard):
     ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.nombre_de_tirages(seuil)` (la seule formule, R-708) ·
       ② le découpage du jour même, `MODULE_QUAND_JOUER.decoupage_par_defaut(racine)` (A-1105) · ③ pour chaque mode,
       `etalon_hasard` avec l'achat et l'admission du juge (`jouer_une_entree`, `achat_admis`), la période des années
-      d'examen et, pour « meme_type », le découpage.
+      d'examen et, pour « meme_type », le découpage ; pour « revente » (lot A), `revendre` (la même mécanique sans
+      objectif ni stop, échéance d séances) et le calendrier de la lecture.
     ⑦ UNITÉ — Des tirages ; des euros.
     ⑧ POURQUOI — R-505 ⑥ : « Il faut assez de tirages pour que 1 ÷ (nombre de tirages) passe sous le seuil, sinon le
       contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas.
@@ -549,7 +557,12 @@ def _hasard(racine, jeu, s_hasard):
             jeu["ops"], cours, jeu["univ"], tp, sl, h, mod_pos, mode=mode, n_tirages=n,
             entree=lambda v, j: JS.jouer_une_entree(v, cours[v], j, tp, sl, h, mod_pos, lecture, None, jeu["recu"]),
             admis=lambda v, j: JS.achat_admis(v, cours[v], j, lecture), periode=jeu["periode"],
-            decoupage=decoupage if mode == "meme_type" else None))
+            decoupage=decoupage if mode == "meme_type" else None,
+            # LA REVENTE AU HASARD (lot A) : la MÊME mécanique (`jouer_une_entree`, R-708), sans objectif (une cible
+            # infinie, qu'aucun prix n'atteint) ni stop (`COMMUN.STOP_AUCUN`), vendue à la d-ième séance du calendrier
+            revendre=lambda v, j, d: JS.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos,
+                                                         lecture, None, jeu["recu"]),
+            seances=(lecture or {}).get("seances")))
     return rendus
 
 
@@ -566,7 +579,8 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     ⑤ SORTIE — UNE valeur : None (le regard peut suivre ; `etat` porte alors `fiche`, `decl`, `bornes`,
       `seances_d_examen`, `entrees`), ou le dictionnaire des entrées de la grille d'une sortie anticipée (aucun regard).
       [rend: 1]
-    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (①bis à ⑤ter), déplacé tel quel ; la fonction locale `rendre` y rend
+    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (①bis à ⑤ter), déplacé tel quel ; ⑤sexies (lot J) : `_ou_la_version_joue` ; puis ⑤quinquies, LE GARDE-FOU DE LA
+      GRILLE (`_refus_de_la_grille`, lot M1FUS8 : `etat["grille"]` posé, sortie anticipée) ; la fonction locale `rendre` y rend
       les entrées au lieu d'appeler la grille ; les années d'examen illisibles (`bornes` None) sont une sortie anticipée.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un envoi n'inscrit son regard qu'après avoir vérifié TOUTES ses versions (décision du Chat par
@@ -612,8 +626,11 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
         return rendre(cas=None, k="INCONNU", declaration_manquants=None)
     with open(chemin_loi, encoding="utf-8") as f:
         table.update(J.table_de_la_loi(f.read()))
-    # LES SEUILS DE R-505 v2 PAS ENCORE AU REGISTRE (lot L3, 27-11-2026) : la PBO maximale 0,05 (A-1093) RECOUVRE le
-    # 0,30 de la version 1 ; une lecture qui échoue rend la clé ILLISIBLE, donc le contrôle INCONNU, jamais l'ancien 0,30.
+    # LES SEUILS DE R-505 v2 PAS ENCORE AU REGISTRE (lot L3, 27-11-2026) : la PBO maximale, FIGÉE à 0,30 par Jean-Luc
+    # le 02-12-2026 à 17h20 (« Ok pour le 1, figé le 0,30 », A-1157, qui remplace le départ 0,05 d'A-1093), se lit
+    # dans ce fichier et RECOUVRE la ligne du REGISTRE (version 1, n°109) ; lot M1FUS9 : le fichier portait encore
+    # 0,05, la porte comparait donc à 0,05 ; une lecture qui échoue rend la clé ILLISIBLE, donc le contrôle INCONNU,
+    # jamais la ligne du REGISTRE.
     table.update(J.table_des_seuils_en_attente(racine))
     fiches = C.lire_les_fiches(racine)
     if fiche_id not in fiches:
@@ -669,7 +686,8 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     if cas_retenu == "2":
         _trente = JS.frontiere_au_calendrier(fiche, racine)
         motif_fr = J.frontiere_refusee(_trente[0] if _trente else None,
-                                       bornes[0].isoformat() if bornes is not None else None)
+                                       bornes[0].isoformat() if bornes is not None else None,
+                                       bornes[1].isoformat() if bornes is not None else None)
         if motif_fr:
             raisons["frontiere_70_30"] = motif_fr
             return rendre(cas=None, k="INCONNU", declaration_manquants=["annees_d_examen"])
@@ -687,10 +705,120 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     entrees = dict(cas=cas_retenu, k="INCONNU", declaration_manquants=[], epoques_declarees=decl["epoques"],
                    annees_d_examen=decl["annees_d_examen"], seances_d_examen=seances_d_examen,
                    types_des_seances_d_examen=types_des_seances)
+    # ⑤sexies OÙ LA VERSION JOUE, MESURÉ LE JOUR MÊME (lot J, 03-12-2026 ; contrôle 3 de l'étape 5, A-1105, A-1220) :
+    # le réglage « quand jouer » de la fiche (celui de ①quater pour une version de moulinette) et le découpage du jour
+    # même, lus AVANT le regard (ils ne dépendent que de l'indice et des réglages) ; la grille range les opérations.
+    # Illisible → la raison est notée et la grille rend le contrôle 3 INCONNU (pas de sortie anticipée : ⑨ de
+    # `_ou_la_version_joue`).
+    ou_joue, r_ou = _ou_la_version_joue(racine, fiche)
+    if ou_joue is None:
+        raisons["ou_la_version_joue"] = r_ou
+    else:
+        entrees["ou_la_version_joue"] = ou_joue
     if bornes is None:
+        return rendre(**entrees)
+    # ⑤quinquies LE GARDE-FOU DE LA GRILLE (A-1067, réglé par A-1109 ; lot M1FUS8, défaut R4-1 du RELU Cowork du
+    # 03-12-2026) : « le juge REFUSE de rendre un verdict tant qu'un critère décidé n'est pas branché ». À UN SEUL
+    # ENDROIT, le dernier geste avant le regard, pour la porte d'une fiche et celle d'un envoi : rien n'est inscrit ni
+    # joué. Placé APRÈS les refus NON JUGEABLE (déclaration, frontière, types…) : ceux-là disent un défaut de la fiche,
+    # qui reste vrai quand la grille sera branchée ; le garde-fou dit un défaut du CODE.
+    motifs_g = _refus_de_la_grille(racine)
+    if motifs_g:
+        raisons["grille"] = " ; ".join(motifs_g)
+        etat["grille"] = list(motifs_g)
         return rendre(**entrees)
     etat.update(fiche=fiche, decl=decl, bornes=bornes, seances_d_examen=seances_d_examen, entrees=entrees)
     return None
+
+
+def _ou_la_version_joue(racine, fiche):
+    """Rend l'entrée `ou_la_version_joue` de la grille : le réglage « quand jouer » de la fiche et le découpage du
+    jour même ; ou None et la raison.
+
+    ① RÔLE — Donner au contrôle 3 de l'étape 5 (`MODULE_JUGEMENT.controle_ou_la_version_joue`) ce qu'il range : où la
+      version JOUE, mesuré LE JOUR MÊME (A-1105), et seulement là (A-1220).
+    ② CONTEXTE D'APPEL — `_avant_le_regard` (⑤sexies), une fois par fiche, et donc une fois par version d'un envoi ;
+      l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J3).
+    ③ ENTRÉE — `racine` : le dépôt (indice et réglages des types de marché) · `fiche` : la ligne du registre des
+      stratégies, avec le réglage « quand jouer » de sa chaîne posé par ①quater pour une version de moulinette.
+    ④ CONDITIONS D'ENTRÉE — La racine porte ce que lit `MODULE_QUAND_JOUER.decoupage_par_defaut`.
+    ⑤ SORTIE — DEUX valeurs : {« quand_jouer » : texte, « jour_meme » : vrai, « types_du_jour_meme » : {date : type}}
+      ou None ; et la raison ("" si rendu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① le réglage : la case `quand_jouer` de la fiche, « toujours » si elle est vide — la même lecture
+      que le jeu (`JUGE_DES_STRATEGIES`, ligne `fiche.get("quand_jouer") or MODULE_QUAND_JOUER.TOUJOURS`) — et il doit
+      se lire (`MODULE_QUAND_JOUER.lire_quand_jouer`) · ② le découpage : `MODULE_QUAND_JOUER.decoupage_par_defaut`
+      (celui que tire déjà le hasard du contrôle 2, `_hasard`), qui doit se dire « jour_meme » · ③ toute erreur → None
+      et sa raison.
+    ⑦ UNITÉ — Dates AAAA-MM-JJ ; noms de types.
+    ⑧ POURQUOI — La grille ne lit aucun fichier : la porte lit, la grille juge (R-708 : le découpage du jour même n'est
+      calculé qu'à un endroit, `decoupage_du_jour_meme`). Lu avant le regard : il ne dépend que de l'indice et des
+      réglages, jamais des résultats.
+    ⑨ CE QUI CLOCHE — ① Un découpage illisible ne retient pas le regard (pas de sortie anticipée) : le contrôle 3 sera
+      INCONNU après un regard dépensé. Le contrôle 2 (`_hasard`) lit le même découpage APRÈS le regard et lève en cas
+      d'échec ; rendre la porte stricte ici (sortie NON JUGEABLE) changerait des épreuves de la porte qui ne portent
+      pas l'indice — proposé au superviseur, non fait. ② Le découpage rendu couvre toutes les séances de l'indice,
+      les 30 % compris : c'est l'indice seul, permis (A-1064).
+    ⑩ EFFET — Lit deux fichiers (par `decoupage_par_defaut`, gardé en mémoire par racine).
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    try:
+        texte = (fiche.get("quand_jouer") or QJ.TOUJOURS) if isinstance(fiche, dict) else QJ.TOUJOURS
+        QJ.lire_quand_jouer(texte)
+        decoupage = QJ.decoupage_par_defaut(racine)
+    except Exception as e:  # noqa: BLE001 — fermé par défaut : la raison va à la grille, qui rend INCONNU
+        return None, "où la version joue : %s : %s" % (type(e).__name__, e)
+    if getattr(decoupage, "jour_meme", False) is not True:
+        return None, "où la version joue : le découpage par défaut n'est pas celui du jour même (A-1105)"
+    return {"quand_jouer": texte, "jour_meme": True, "types_du_jour_meme": dict(decoupage.types)}, ""
+
+
+def _refus_de_la_grille(racine):
+    """Rend les raisons, lues par le contrôle de la grille de R-505 v2, de refuser tout verdict ; [] si aucune.
+
+    ① RÔLE — Le garde-fou décidé par Jean-Luc le 27-11-2026 à 13h25 (A-1067 : « le juge REFUSE de rendre un verdict
+      tant qu'un critère décidé n'est pas branché », réglé par étape par A-1109), branché dans la porte (lot M1FUS8).
+    ② CONTEXTE D'APPEL — `_avant_le_regard`, une fois par fiche (une fois par version d'un envoi), en dernier geste
+      avant le regard. La répétition générale (étape E5G, sabotage S31).
+    ③ ENTRÉE — `racine` : la racine du dépôt jugé.
+    ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient une raison (fermé par défaut).
+    ⑤ SORTIE — UNE valeur : la liste des raisons (phrases « critère décidé non branché : <identifiant> », fautes de la
+      grille, ou « grille non contrôlée … ») ; [] = le verdict peut sortir.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① charger programmes/CONTROLER_LA_GRILLE.py par son chemin, à côté de ce programme · ② appeler
+      `motifs_de_refus_du_verdict(racine, source_loi, source_backlog)` avec les deux chemins du contrat
+      `LOI_R505_V2_EN_ATTENTE_D_I1` et `BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1` (None : le défaut du programme, le
+      REGISTRE et le BACKLOG de la racine) · ③ toute exception (chargement compris) devient une raison.
+    ⑦ UNITÉ — Des lignes de la grille.
+    ⑧ POURQUOI — Défaut R4-1 du RELU Cowork du 03-12-2026 : la porte pouvait rendre « Validée » alors que 78 lignes de
+      la grille étaient DÉCIDÉ_NON_BRANCHÉ ; le choix délégué de ne pas brancher ce garde-fou (A-1204) contredisait une
+      décision écrite de Jean-Luc. Le contrôle existe déjà (CONTROLER_LA_GRILLE, lot L4) : il est APPELÉ, jamais
+      recopié (R-708) ; ce qui retient le verdict (étapes 1 à 5, PRINCIPE, VERDICT, AFFICHAGE ; pas 6 ni DIRECT) est
+      décidé par sa case `etape`, à un seul endroit.
+    ⑨ CE QUI CLOCHE — ① La loi lue est une COPIE datée de travail-carte, la loi n'étant pas installée (I1) ; la loi
+      assemblée y est en retard sur son corps (CONTRATS, ⑨ de LOI_R505_V2_EN_ATTENTE_D_I1). ② « BRANCHÉ » veut dire
+      « fonction et épreuve nommées, existantes » (⑨ (1) de CONTROLER_LA_GRILLE) : une ligne mal passée BRANCHÉ ouvre
+      la porte ; c'est la relecture de la grille qui en répond. ③ Le contrôle relit la grille, la loi, le BACKLOG et
+      l'arbre syntaxique des programmes et épreuves nommés à CHAQUE version d'un envoi : quelques secondes de plus par
+      version. ④ Les épreuves de la porte dans un dépôt jetable doivent porter la grille, la loi, le BACKLOG et tests/,
+      ou simuler une grille branchée (`fabriquer` de l'épreuve J) : sinon elles rendent toutes « grille non
+      contrôlée ».
+    ⑩ EFFET — Lit des fichiers ; peut lancer `git show` en lecture (sources « REF:CHEMIN »).
+    ⑪ TERMINAISON — Rend la main, toujours ; `git show` est borné à 60 s par CONTROLER_LA_GRILLE.
+      [sort: non]
+    """
+    try:
+        import importlib.util
+        sp = importlib.util.spec_from_file_location(
+            "CONTROLER_LA_GRILLE_de_la_porte", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                            "CONTROLER_LA_GRILLE.py"))
+        cg = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(cg)
+        return list(cg.motifs_de_refus_du_verdict(racine, source_loi=C.LOI_R505_V2_EN_ATTENTE_D_I1,
+                                                  source_backlog=C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1))
+    except Exception as e:  # noqa: BLE001 — fermé par défaut : une panne refuse, elle ne laisse jamais passer
+        return ["grille non contrôlée (%s) : %s" % (type(e).__name__, e)]
 
 
 def _apres_le_regard(racine, fiche_id, nom, etat):
@@ -874,7 +1002,7 @@ def juger_une_fiche(racine, fiche_id, cas):
         return _rendre(etat, anticipee)
     # ⑤quater UNE FICHE MARQUÉE SE JUGE PAR ENVOI, JAMAIS SEULE (lot M1FUS6, bloquant B1 (b) du superviseur R-759 du
     # 03-12-2026, attaque A6) : AVANT tout regard, rien n'est inscrit ni joué
-    r_envoi = _se_juge_par_envoi(etat["fiche"])
+    r_envoi = _se_juge_par_envoi(racine, fiche_id, etat["fiche"])
     if r_envoi:
         raisons["envoi"] = r_envoi
         return _rendre(etat, dict(etat["entrees"], cas=None, declaration_manquants=["envoi"]))
@@ -900,27 +1028,38 @@ def juger_une_fiche(racine, fiche_id, cas):
     return rendu
 
 
-def _se_juge_par_envoi(fiche):
-    """Dit si une fiche ne peut se juger que par envoi (fiche marquée), et pourquoi ; vide si elle se juge seule.
+def _se_juge_par_envoi(racine, fiche_id, fiche):
+    """Dit si une fiche ne peut se juger que par envoi (fiche marquée, au disque OU à J1PREP), et pourquoi ; vide si
+    elle se juge seule.
 
-    ① RÔLE — Le refus, par `juger_une_fiche`, de toute fiche qui porte une marque de moulinette (A-921).
+    ① RÔLE — Le refus, par `juger_une_fiche`, de toute fiche qui porte une marque de moulinette (A-921), ou qui la
+      portait au commit J1PREP (lot M1FUS7, E-T8).
     ② CONTEXTE D'APPEL — `juger_une_fiche`, une fois, après `_avant_le_regard`, AVANT le préenregistrement.
-    ③ ENTRÉE — `fiche` : la ligne du registre des stratégies (dictionnaire), telle que la porte l'a lue.
+    ③ ENTRÉE — `racine` : le dépôt (HEAD = la branche principale, vérifié par `_avant_le_regard`) · `fiche_id` :
+      l'identifiant tel que reçu · `fiche` : la ligne du registre des stratégies (dictionnaire), telle que la porte
+      l'a lue au disque.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : la raison du refus (texte non vide), ou "" (fiche non marquée).
+    ⑤ SORTIE — UNE valeur : la raison du refus (texte non vide), ou "" (fiche non marquée, ni au disque ni à J1PREP).
       [rend: 1]
-    ⑥ TRAITEMENT — `VERIFIER_LA_CHAINE.marque_de(fiche)` : une marque → refus « se juge par envoi » ; une marque mal
-      formée (Impossible) → refus aussi ; None → "".
+    ⑥ TRAITEMENT — ① `VERIFIER_LA_CHAINE.marque_de(fiche)` : une marque → refus « se juge par envoi » ; une marque mal
+      formée (Impossible) → refus aussi · ② (lot M1FUS7) `_marque_au_commit_j1prep` : histoire ou registre figé
+      illisibles → refus ; une marque au commit J1PREP → refus « portait la marque à J1PREP » ; sinon "".
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Bloquant B1 (b) du superviseur R-759 du 03-12-2026, attaque A6 mesurée : `juger_une_fiche` sur
       RG-MERE-E01-0001 seule dépensait un regard sur les 30 %, puis l'envoi [0001, 0002] rendait 0001 BLOQUE mais 0002
       « Validée » — les mêmes 30 % de la même marque regardés deux fois. R-505 v2, étape 4 : « partent au juge TOUTES
       les versions » ; étape 5 : « UNE SEULE FOIS ». La propriété : AUCUN regard ne s'inscrit au nom d'une seule
-      fiche marquée ; le seul chemin est `juger_un_envoi`.
-    ⑨ CE QUI CLOCHE — Les refus de `_avant_le_regard` (déclaration, frontière, types…) passent AVANT celui-ci : une
+      fiche marquée ; le seul chemin est `juger_un_envoi`. ② (lot M1FUS7) attaque T8 du superviseur R-759, mesurée
+      sur aba082222 : la colonne « origine » de RG-MERE-E01-0002 réécrite au disque (« copie manuelle »), commitée —
+      0002 jugée seule était acceptée (regard inscrit, regard_unique PASSE) : la marque se lisait sur une colonne
+      modifiable. Elle se lit aussi au registre FIGÉ du commit J1PREP (E-T8).
+    ⑨ CE QUI CLOCHE — ① Les refus de `_avant_le_regard` (déclaration, frontière, types…) passent AVANT celui-ci : une
       fiche marquée mal déclarée garde son motif (les étapes E5bis, E7 et E8 de la répétition générale le lisent).
-    ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main.
+      ② Une fiche marquée sans commit J1PREP (séries jamais commitées) puis démarquée au disque n'est pas vue
+      (`TENIR_LE_REGISTRE_DES_ESSAIS.commit_j1prep`, ⑨ ①). ③ Deux appels git de plus par fiche jugée seule (trois si
+      elle a un commit J1PREP).
+    ⑩ EFFET — Lance git en lecture ; écrit puis efface une copie temporaire (registre figé).
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
       [sort: non]
     """
     try:
@@ -928,9 +1067,53 @@ def _se_juge_par_envoi(fiche):
     except VC.Impossible as e:
         return "marque de moulinette mal formée, la fiche ne se juge ni seule ni par envoi : %s" % e
     if marque is None:
-        return ""
+        pose, marque, r_fig = _marque_au_commit_j1prep(racine, fiche_id)
+        if r_fig:
+            return "marque figée de %s illisible (E-T8), la fiche ne se juge pas seule : %s" % (fiche_id, r_fig)
+        if marque is None:
+            return ""
+        return ("la fiche %s portait la marque de moulinette %s %s au commit J1PREP %s et ne la porte plus au registre "
+                "(démarquage, attaque T8) : elle se juge par envoi, jamais seule — aucun regard inscrit"
+                % (fiche_id, marque[0], marque[1], pose[:12]))
     return ("la fiche %s porte la marque de moulinette %s %s : elle se juge par envoi (`juger_un_envoi`, R-505 v2, "
             "étapes 4 et 5), jamais seule — aucun regard inscrit" % (fiche.get("id"), marque[0], marque[1]))
+
+
+def _marque_au_commit_j1prep(racine, fiche_id):
+    """Rend la marque de moulinette qu'une fiche portait au registre des stratégies À SON COMMIT J1PREP.
+
+    ① RÔLE — LA lecture de la marque à la source FIGÉE (lot M1FUS7, exigence E-T8 du superviseur R-759).
+    ② CONTEXTE D'APPEL — `_se_juge_par_envoi` (porte d'une fiche) ; `_refus_de_l_envoi` (porte d'un envoi, ⑥).
+    ③ ENTRÉE — `racine` : un dépôt git · `fiche_id` : l'identifiant (ramené à sa forme canonique ici).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — TROIS valeurs : le commit J1PREP (40 hex, ou "" s'il n'y en a pas), la marque figée ((stratégie, essai)
+      ou None) et la raison d'illisibilité ("" si tout se lit). [rend: 3]
+    ⑥ TRAITEMENT — ① forme canonique (`CONTRATS.identite_de_la_fiche`, sinon l'identifiant tel quel) ·
+      ② `TENIR_LE_REGISTRE_DES_ESSAIS.commit_j1prep` ; None → raison ; "" → ("", None, "") · ③ le registre à ce commit
+      (`registre_et_declarations_au_commit`) ; la ligne de la fiche ; `VERIFIER_LA_CHAINE.marque_de` (mal formée → raison).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — E-T8 : « la marque et l'unité se lisent à une source FIGÉE […] Refuser, avant tout regard, une fiche
+      qui porte une marque à J1PREP et qui ne la porte plus » ; T8 mesurée : un DictWriter qui réécrit le registre
+      efface la marque sans le vouloir.
+    ⑨ CE QUI CLOCHE — Voir `commit_j1prep` ⑨ (une fiche sans séries commitées n'a pas de commit J1PREP).
+    ⑩ EFFET — Lance git en lecture ; écrit puis efface une copie temporaire.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    canon, _r = C.identite_de_la_fiche(racine, fiche_id)
+    canon = canon if canon is not None else fiche_id
+    pose, raison = TR.commit_j1prep(racine, canon)
+    if pose is None:
+        return "", None, raison
+    if not pose:
+        return "", None, ""
+    figees, _decls, raison = TR.registre_et_declarations_au_commit(racine, pose)
+    if figees is None:
+        return pose, None, raison
+    try:
+        return pose, VC.marque_de(figees.get(canon) or {"id": canon}), ""
+    except VC.Impossible as e:
+        return pose, None, "marque mal formée au commit J1PREP %s : %s" % (pose[:12], e)
 
 
 def _verdict_de_tete(canons, rendus):
@@ -951,10 +1134,13 @@ def _verdict_de_tete(canons, rendus):
       pour un envoi dont une version est RÉFUTÉE. `par_version` fait foi pour chaque version. « NON JUGEABLE » n'est
       en tête que si aucune version n'a été jugée : `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.strategies_deja_jugees` ne
       compte pas un jugement « NON JUGEABLE », et un envoi dont une version a été jugée doit compter dans k.
+      (lot M1FUS7, non bloquant du superviseur) « NON JUGEABLE » se reconnaît à son MOT (MOT_NON_JUGEABLE, le mot que
+      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.strategies_deja_jugees` compare), plus à sa position dans le contrat ; un
+      contrat qui ne le porte plus lève ValueError.
     ⑨ CE QUI CLOCHE — L'ordre « moins favorable » est celui du contrat (Validée, RÉFUTÉE, NON TRANCHÉE, NON JUGEABLE) :
       NON TRANCHÉE passe après RÉFUTÉE. Choix de lot, signalé (aucune règle ne classe ces deux mots).
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError (mot absent du contrat).
       [sort: non]
     """
     def rang(v):
@@ -963,7 +1149,9 @@ def _verdict_de_tete(canons, rendus):
         est le moins favorable · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
         return (C.MOTS_DU_VERDICT.index(rendus[v]["verdict"]) if rendus[v]["verdict"] in C.MOTS_DU_VERDICT
                 else len(C.MOTS_DU_VERDICT))
-    juges = [v for v in canons if rendus[v]["verdict"] != C.MOTS_DU_VERDICT[3]] or list(canons)
+    if MOT_NON_JUGEABLE not in C.MOTS_DU_VERDICT:
+        raise ValueError("le mot %r n'est plus au contrat MOTS_DU_VERDICT" % MOT_NON_JUGEABLE)
+    juges = [v for v in canons if rendus[v]["verdict"] != MOT_NON_JUGEABLE] or list(canons)
     return sorted(juges, key=lambda v: (-rang(v), v))[0]
 
 
@@ -975,10 +1163,11 @@ def _series_fixees_au_commit_j1prep(racine, version, rel, empreinte):
     ③ ENTRÉE — `racine` : le dépôt (HEAD = la branche principale, arbre propre : vérifié par `_avant_le_regard`) ·
       `version` : l'identifiant canonique · `rel` : le chemin relatif des séries · `empreinte` : celle des octets lus
       sur le disque (16 hex).
-    ④ CONDITIONS D'ENTRÉE — git ; l'histoire de HEAD entière (non superficielle).
+    ④ CONDITIONS D'ENTRÉE — git ; une histoire superficielle est REFUSÉE ici (⓪).
     ⑤ SORTIE — UNE valeur : la raison du refus, ou "".
       [rend: 1]
-    ⑥ TRAITEMENT — ① le PREMIER commit de HEAD qui a AJOUTÉ le fichier des séries (`git log --diff-filter=A
+    ⑥ TRAITEMENT — ⓪ (lot M1FUS7, T7) l'histoire de HEAD entière (`TENIR_LE_REGISTRE_DES_ESSAIS.histoire_lisible`),
+      sinon refus · ① le PREMIER commit de HEAD qui a AJOUTÉ le fichier des séries (`git log --diff-filter=A
       --reverse`) ; aucun → refus · ② les octets du fichier à ce commit : leur empreinte doit être celle du disque ·
       ③ la déclaration de la version (une ligne du fichier des déclarations dont `fiche_id` est la version) doit
       exister à ce commit et ne PAS exister à son parent : séries et déclaration posées au MÊME commit (J1PREP).
@@ -989,7 +1178,7 @@ def _series_fixees_au_commit_j1prep(racine, version, rel, empreinte):
       jugement sous la même déclaration. PROPRIÉTÉ : ce qui est lu = ce que J1PREP a posé avec la déclaration.
     ⑨ CE QUI CLOCHE — ① Un fichier changé puis remis à l'octet passe (ce qui est lu est bien ce qui a été posé).
       ② Une déclaration posée AVANT les séries, dans un commit à part, est refusée (le circuit J1PREP les pose
-      ensemble : `PREPARER_J1PREP.preparer`, puis un commit, A-1200). ③ Trois appels git par version.
+      ensemble : `PREPARER_J1PREP.preparer`, puis un commit, A-1200). ③ Quatre appels git par version.
     ⑩ EFFET — Lance git en lecture.
     ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
       [sort: non]
@@ -998,6 +1187,11 @@ def _series_fixees_au_commit_j1prep(racine, version, rel, empreinte):
     import hashlib
     import io
     git = TR.git_de(racine)
+    # (lot M1FUS7, T7) L'HISTOIRE ENTIÈRE, VÉRIFIÉE ICI : en clone superficiel, le commit racine « ajoute » tout fichier,
+    # et la garde passait seule ; elle ne dépend plus d'une autre garde (la déclaration engagée) pour le voir
+    sommet, r_h = TR.histoire_lisible(racine, "HEAD")
+    if sommet is None:
+        return "séries de %s non confrontables au commit J1PREP : %s" % (version, r_h)
     code, s = git("log", "--format=%H", "--diff-filter=A", "--reverse", "HEAD", "--", rel)
     commits = s.decode().split() if code == 0 else []
     if not commits:
@@ -1038,9 +1232,12 @@ def _rendre(etat, entrees):
     ③ ENTRÉE — `etat` : le dictionnaire du jugement d'une fiche (clés `table`, `lu`) · `entrees` : les entrées nommées
       de `grille_de_validation`, sauf la table.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : le rendu de la grille, avec la clé `lu`.
+    ⑤ SORTIE — UNE valeur : le rendu de la grille, avec les clés `affichages` (lot A) et `lu`.
       [rend: 1]
-    ⑥ TRAITEMENT — appeler, joindre.
+    ⑥ TRAITEMENT — appeler ; si le garde-fou de la grille a refusé (`etat["grille"]`, posé par `_avant_le_regard`),
+      remplacer verdict, motif et premier contrôle bloquant par NON TRANCHÉE, CONTRATS.MOTIF_DU_REFUS_DE_LA_GRILLE et
+      « grille » (lot M1FUS8) ; puis les affichages (`AFFICHER_LE_VERDICT.afficher_le_verdict`, sur une copie : ils
+      ne changent ni le verdict ni rien du rendu) ; joindre.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un seul endroit appelle la grille (c'était la fonction locale `rendre` de `juger_une_fiche` jusqu'au
       lot M1FUS4).
@@ -1050,6 +1247,13 @@ def _rendre(etat, entrees):
       [sort: non]
     """
     r = J.grille_de_validation(etat["table"], **entrees)
+    if etat.get("grille"):
+        # LE GARDE-FOU DE LA GRILLE A REFUSÉ (`_refus_de_la_grille`, lot M1FUS8) : quel que soit le rendu de la grille sur
+        # des entrées sans regard, le verdict est NON TRANCHÉE avec le motif du contrat (mot PROVISOIRE)
+        r.update(verdict=C.MOTS_DU_VERDICT[2], motif=C.MOTIF_DU_REFUS_DE_LA_GRILLE, premier_controle_bloquant="grille")
+    # CE QUE LE VERDICT AFFICHE, SANS DÉCIDER (lot A, 03-12-2026 ; R-505 v2 ; A-1214) : APRÈS le verdict, sur une COPIE
+    # (`afficher_le_verdict` ne touche ni le rendu ni les mesures). À FUSIONNER APRÈS LE LOT J (même fichier).
+    r["affichages"] = AV.afficher_le_verdict(r, AV.mesures_de_la_porte(etat, entrees))
     r["lu"] = etat["lu"]
     return r
 
@@ -1179,16 +1383,24 @@ def _refus_de_l_envoi(racine, marque, versions, etats):
       (une marque mal formée ailleurs → refus) · ③ les années d'examen et la date de déclaration sont les mêmes pour
       toutes · ④ le fichier des séries de chaque version existe (posé par J1PREP), et toutes les copies ont les mêmes
       octets · ⑤ (lot M1FUS6, B3) chaque copie est, à l'octet, celle que le commit J1PREP a posée avec la déclaration
-      de la version (`_series_fixees_au_commit_j1prep`).
+      de la version (`_series_fixees_au_commit_j1prep`) · ⑥ (lot M1FUS7, E-T8) chaque version portait la marque reçue
+      au registre FIGÉ de son commit J1PREP (`_marque_au_commit_j1prep`), et les fiches marquées ainsi à ce(s)
+      commit(s) sont EXACTEMENT les versions reçues · ⑦ (lot M1FUS7, E-T9) les déclarations de chaque version et de sa
+      mère sont, à l'octet, celles du commit J1PREP (`_declarations_retouchees`).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-505 v2, étape 4 : « partent au juge TOUTES les versions bonnes sur les 70 % » — un envoi partiel
       laisserait des versions à juger plus tard, sous un autre regard ; étape 5 : un seul regard. Les séries pinées au
       reçu servent à refaire le jugement (contrat, champ `octets`).
+      ⑥ et ⑦ : attaques T8 (démarquage au disque, puis envoi [0001] : regard_unique PASSE) et T9 (déclarations
+      retouchées après J1PREP : « Validée ») du superviseur R-759, mesurées sur aba082222.
     ⑨ CE QUI CLOCHE — ① Le registre entier est lu : une marque mal formée sur une autre fiche bloque l'envoi (côté
       strict). ② « Toutes les versions de la marque » suppose que J1PREP ne marque que les versions envoyées (c'est le
-      cas : il marque les versions retenues par le tri ③).
-    ⑩ EFFET — Lit le registre des stratégies et les fichiers des séries ; lance git en lecture (⑤).
-    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (⑤).
+      cas : il marque les versions retenues par le tri ③). ③ ② (disque) et ⑥ (figé) se doublent pour une marque
+      inchangée : ② garde le motif historique de l'envoi partiel (sabotage S18), ⑥ couvre le démarquage.
+      ④ Environ cinq appels git de plus par version (⑥, ⑦).
+    ⑩ EFFET — Lit le registre des stratégies et les fichiers des séries ; lance git en lecture (⑤, ⑥, ⑦) ; écrit puis
+      efface des copies temporaires (⑥, ⑦).
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (⑤, ⑥, ⑦).
       [sort: non]
     """
     import hashlib
@@ -1232,7 +1444,96 @@ def _refus_de_l_envoi(racine, marque, versions, etats):
         r_s = _series_fixees_au_commit_j1prep(racine, v, series[v][0], series[v][1])
         if r_s:
             return r_s, {}
+    # ⑥ LA MARQUE ET L'UNITÉ SE LISENT AU REGISTRE FIGÉ DU COMMIT J1PREP (lot M1FUS7, E-T8, attaque T8) : chaque
+    # version la porte à J1PREP, et les fiches marquées à J1PREP sont EXACTEMENT les versions reçues — une version
+    # démarquée au disque après J1PREP ne sort ni de l'envoi ni de la marque
+    poses, marquees_figees = {}, set()
+    for v in versions:
+        pose, m_fig, r_fig = _marque_au_commit_j1prep(racine, v)
+        if r_fig or not pose:
+            return "marque figée de %s illisible au commit J1PREP (E-T8) : %s" % (v, r_fig or "aucun commit J1PREP"), {}
+        if m_fig is None or (VC.norme(m_fig[0]), VC.norme(m_fig[1])) != cible:
+            return ("la version %s ne portait pas la marque de l'envoi %s %s au commit J1PREP %s (elle portait %r)"
+                    % (v, cible[0], cible[1], pose[:12], m_fig)), {}
+        poses[v] = pose
+    for pose in sorted(set(poses.values())):
+        figees, _decls, r_fig = TR.registre_et_declarations_au_commit(racine, pose)
+        if figees is None:
+            return "registre figé illisible au commit J1PREP %s : %s" % (pose[:12], r_fig), {}
+        for fid, f in figees.items():
+            try:
+                m = VC.marque_de(f)
+            except VC.Impossible as e:
+                return "registre figé au commit J1PREP %s : marque illisible : %s" % (pose[:12], e), {}
+            if m is not None and (VC.norme(m[0]), VC.norme(m[1])) == cible:
+                marquees_figees.add(fid)
+    if sorted(marquees_figees) != sorted(versions):
+        return ("l'envoi ne porte pas TOUTES les versions marquées %s %s au commit J1PREP (E-T8 : une marque retirée "
+                "au registre après J1PREP ne retire pas la version) : reçues %s, marquées à J1PREP %s"
+                % (cible[0], cible[1], sorted(versions), sorted(marquees_figees))), {}
+    # ⑦ LES DÉCLARATIONS LUES SONT CELLES DU COMMIT J1PREP, À L'OCTET (lot M1FUS7, E-T9, attaque T9) : versions et mère
+    mere, r_mere = C.identite_de_la_fiche(racine, marque[0])
+    if mere is None:
+        return "mère de l'envoi inconnue du registre des stratégies : %s" % r_mere, {}
+    for v in versions:
+        r_d = _declarations_retouchees(racine, poses[v], [(v, etats[v]["decl"]), (mere, None)])
+        if r_d:
+            return r_d, {}
     return "", series
+
+
+def _declarations_retouchees(racine, pose, fiches):
+    """Dit si une déclaration lue par la porte n'est pas, À L'OCTET, celle que le commit J1PREP a posée ; vide sinon.
+
+    ① RÔLE — Fixer les déclarations d'un envoi (versions ET mère) au commit J1PREP, avant le regard (lot M1FUS7,
+      exigence E-T9 du superviseur R-759 du 03-12-2026).
+    ② CONTEXTE D'APPEL — `_refus_de_l_envoi`, ⑦, une fois par version (avec sa mère), après ⑤ et ⑥.
+    ③ ENTRÉE — `racine` : le dépôt (HEAD = la branche principale, arbre propre : vérifié par `_avant_le_regard`) ·
+      `pose` : le commit J1PREP de la version (40 hex) · `fiches` : [(identifiant canonique, déclaration lue par la
+      porte ou None)] — None : la ligne que lit `DECLARER_LES_VERSIONS.ligne_de_la_version` (la dernière de la fiche,
+      sans limite de date, `CONTRATS.declaration_de_la_fiche`).
+    ④ CONDITIONS D'ENTRÉE — Le fichier des déclarations se lit au disque et au commit.
+    ⑤ SORTIE — UNE valeur : la raison du refus, ou "".
+      [rend: 1]
+    ⑥ TRAITEMENT — ① au commit `pose`, les lignes du fichier des déclarations
+      (`TENIR_LE_REGISTRE_DES_ESSAIS.registre_et_declarations_au_commit`) ; au disque, `CONTRATS.declarations_du_fichier`
+      · ② pour chaque fiche : la suite de SES lignes, chacune écrite en CSV par
+      `DECLARER_UNE_STRATEGIE.ligne_csv_de_la_declaration`, doit être la même octet pour octet au disque et au commit
+      (toute ligne ajoutée, retirée ou changée après J1PREP → refus) · ③ la déclaration lue (ou la dernière ligne du
+      disque) doit être, octet pour octet, la DERNIÈRE ligne de la fiche au commit.
+    ⑦ UNITÉ — Des lignes, comparées en octets.
+    ⑧ POURQUOI — Attaque T9 du superviseur, mesurée sur aba082222 : une ligne de déclaration ajoutée pour la mère et
+      pour chaque version, même date, champ « temoins » changé, commitée après J1PREP — les deux versions sortaient
+      « Validée » (bilan k : « témoins illisibles : 'retouche T9' ») : B3 vérifiait qu'une ligne EXISTAIT au commit
+      J1PREP, pas que la ligne LUE était celle-là. PROPRIÉTÉ : ce que la porte lit = ce que J1PREP a posé.
+    ⑨ CE QUI CLOCHE — ① Une mère redéclarée APRÈS J1PREP (geste légitime pour un essai futur) rend NON JUGEABLES les
+      versions de l'essai déjà posé : le côté strict, comme la garde 5b. ② Deux lectures du fichier par version (au
+      commit, au disque).
+    ⑩ EFFET — Lance git en lecture ; écrit puis efface une copie temporaire ; lit le fichier des déclarations.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    _figees, au_commit, raison = TR.registre_et_declarations_au_commit(racine, pose)
+    if au_commit is None:
+        return "déclarations illisibles au commit J1PREP %s : %s" % (pose[:12], raison)
+    try:
+        au_disque = C.declarations_du_fichier(racine)
+    except (OSError, ValueError) as e:
+        return "déclarations du disque illisibles : %s" % e
+    for fid, lue in fiches:
+        posees = [D.ligne_csv_de_la_declaration(l) for l in au_commit if l["fiche_id"] == fid]
+        lues = [D.ligne_csv_de_la_declaration(l) for l in au_disque if l["fiche_id"] == fid]
+        if not posees:
+            return "aucune déclaration de %s au commit J1PREP %s" % (fid, pose[:12])
+        if lues != posees:
+            return ("déclarations de %s RETOUCHÉES depuis le commit J1PREP %s (%d ligne(s) au commit, %d au disque, "
+                    "E-T9) : elles se fixent au commit J1PREP, avant le regard" % (fid, pose[:12], len(posees),
+                                                                                    len(lues)))
+        octets = D.ligne_csv_de_la_declaration(lue) if lue is not None else lues[-1]
+        if octets != posees[-1]:
+            return ("la déclaration de %s lue par la porte n'est pas, à l'octet, celle posée au commit J1PREP %s (E-T9)"
+                    % (fid, pose[:12]))
+    return ""
 
 
 def juger_un_envoi(racine, marque, versions, cas):

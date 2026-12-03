@@ -28,7 +28,8 @@ le verdict ne parle plus que du tableau ; m-2 (reprise après le jugement R-759 
 ④ CONDITIONS D'ENTRÉE — La racine porte programmes/MODULE_POSITIONS.py, programmes/JUGE_DES_STRATEGIES.py,
   programmes/CONTRATS_DES_FICHIERS.py, programmes/COMPARER_LE_CALIBRAGE_C5.py, donnees/TABLEAU_100_TRADES_C5E10_*.csv et
   le golden (gouvernance/golden_tests_*.json, trouvé par `trouver` du juge, comme le fait le comparateur). Le tableau doit
-  rendre les n, net, réussite et motifs de « C5-ETENDU-10 » / « jetons_illimites » du golden : sinon rien n'est calculé.
+  rendre les n, net, réussite et motifs de « C5-ETENDU-10 » / « jetons_illimites_avec_dividendes_R113 » du golden (lot D,
+  03-12-2026 : le tableau porte les dividendes) : sinon rien n'est calculé.
   TOUTE DATE DU TABLEAU doit être postérieure à la fin de la fenêtre du regard unique
   (CONTRATS.fenetre_du_regard_unique) : sinon rien n'est calculé. Aucun fichier de cours n'est lu.
 ⑤ SORTIE — Le code de sortie : 0 hypothèse confirmée (chaque opération retrouvée au forfait) · 1 hypothèse réfutée
@@ -129,7 +130,8 @@ def confronter_au_golden(operations, golden):
     contre 111 334,24 € déclarés).
     ② CONTEXTE D'APPEL — `main`, avant `mesurer` ; l'épreuve.
     ③ ENTRÉE — `operations` de `lire_le_tableau` (TOUT le tableau), `golden` le dictionnaire lu du fichier du golden.
-    ④ CONDITIONS D'ENTRÉE — `golden["C5-ETENDU-10"]["jetons_illimites"]` porte n, net, wr, motifs.
+    ④ CONDITIONS D'ENTRÉE — `golden["C5-ETENDU-10"]["jetons_illimites_avec_dividendes_R113"]` (lot D, 03-12-2026 ;
+      avant : « jetons_illimites ») porte n, net, wr, motifs.
     ⑤ SORTIE — UNE valeur : la liste des écarts, en phrases (vide si le tableau rend le golden).
     [rend: 1]
     ⑥ TRAITEMENT — compter les opérations ; sommer les gains au centime ; réussite = part des gains > 0, en %, à une
@@ -142,7 +144,11 @@ def confronter_au_golden(operations, golden):
     ⑪ TERMINAISON — Rend la main ; lève si une clé du golden manque.
     [sort: non]
     """
-    g = golden["C5-ETENDU-10"]["jetons_illimites"]
+    # LE BLOC QUE LE TABLEAU REND (lot D, 03-12-2026) : depuis que le tableau des 100 trades porte les sorties AVEC
+    # dividendes (R-113 ; décision A-656 de Jean-Luc du 31-10-2026 à 18h49, « 1 »), il rend le bloc
+    # « jetons_illimites_avec_dividendes_R113 » du golden ; le bloc « jetons_illimites » reste celui du rejeu SANS
+    # dividendes par le circuit du soir (MESURER_LES_INDICATEURS.calibrer_sur_le_golden).
+    g = golden["C5-ETENDU-10"]["jetons_illimites_avec_dividendes_R113"]
     n = len(operations)
     net = round(sum(o["ref"] for o in operations), 2)
     wr = round(100.0 * sum(1 for o in operations if o["ref"] > 0) / n, 1) if n else 0.0

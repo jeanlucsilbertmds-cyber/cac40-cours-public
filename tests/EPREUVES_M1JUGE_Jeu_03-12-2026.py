@@ -184,12 +184,21 @@ def epreuves_empreinte():
 # ── JQ-4 : UNE SEULE FRONTIÈRE ───────────────────────────────────────────────────────────────────────────────
 def epreuves_frontiere():
     dec = C.FRONTIERE_70_30_DECIDEE
-    ok("F1 frontière décidée, examen qui y commence → accepté", J.frontiere_refusee(dec, dec) == "")
-    m2 = J.frontiere_refusee("2018-10-16", dec)
+    fin = C.FIN_DES_ANNEES_D_EXAMEN_DECIDEE      # lot M1FUS8 (R4-2) : la fin décidée, lue au contrat comme la frontière
+    ok("F1 frontière décidée, examen qui y commence et finit à la fin décidée → accepté",
+       J.frontiere_refusee(dec, dec, fin) == "")
+    m2 = J.frontiere_refusee("2018-10-16", dec, fin)
     ok("F2 frontière d'une séance plus tard → NON JUGEABLE avec le motif", m2.startswith(
         "NON JUGEABLE — frontière 70/30") and "2018-10-16" in m2, m2)
-    ok("F3 aucune frontière (None) → refus", J.frontiere_refusee(None, dec) != "")
-    ok("F4 examen déclaré qui commence ailleurs → refus", "années d'examen" in J.frontiere_refusee(dec, "2019-01-02"))
+    ok("F3 aucune frontière (None) → refus", J.frontiere_refusee(None, dec, fin) != "")
+    ok("F4 examen déclaré qui commence ailleurs → refus",
+       "années d'examen" in J.frontiere_refusee(dec, "2019-01-02", fin))
+    # F7, F8 (lot M1FUS8, R4-2 du RELU Cowork du 03-12-2026) : la FIN des années d'examen est confrontée à la décision
+    # A-1155 (« Examen du 15-10-2018 au 29-12-2023 ») — avant, « 2018-10-15..2020-01-02 » passait
+    m7 = J.frontiere_refusee(dec, dec, "2020-01-02")
+    ok("F7 examen déclaré qui finit plus tôt (2020-01-02) → NON JUGEABLE, le motif nomme la fin",
+       m7.startswith("NON JUGEABLE — frontière 70/30") and "finissent le 2020-01-02" in m7 and fin in m7, m7)
+    ok("F8 aucune fin (None) → refus", "finissent le None" in J.frontiere_refusee(dec, dec, None))
     # F5 : la date ne s'écrit qu'à UN endroit du code (constante du contrat) — propriété, pas énumération
     lieux = []
     for nom in sorted(os.listdir(os.path.join(RACINE, "programmes"))):
@@ -200,6 +209,16 @@ def epreuves_frontiere():
                     lieux.append("%s:%d" % (nom, n.lineno))
     ok("F5 « %s » écrite une seule fois dans le code de programmes/" % dec,
        len(lieux) == 1 and lieux[0].startswith("CONTRATS_DES_FICHIERS.py:"), lieux)
+    # F9 (lot M1FUS8) : la fin décidée ne s'écrit, elle aussi, qu'à UN endroit du code (R-708), à côté de la frontière
+    lieux_f = []
+    for nom in sorted(os.listdir(os.path.join(RACINE, "programmes"))):
+        if nom.endswith(".py"):
+            arbre = ast.parse(open(os.path.join(RACINE, "programmes", nom), encoding="utf-8").read())
+            for n in ast.walk(arbre):
+                if isinstance(n, ast.Constant) and n.value == fin:
+                    lieux_f.append("%s:%d" % (nom, n.lineno))
+    ok("F9 « %s » écrite une seule fois dans le code de programmes/" % fin,
+       len(lieux_f) == 1 and lieux_f[0].startswith("CONTRATS_DES_FICHIERS.py:"), lieux_f)
     # F6 (lecture du code) RETIRÉE le 03-12-2026 (E5 du superviseur R-759) : la porte tourne désormais de bout en bout,
     # cas 2, dans tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py, étapes E7 (frontière autre que
     # celle du dépôt → NON JUGEABLE, aucun regard) et E8 (figé changé après la déclaration → NON JUGEABLE, aucun regard).

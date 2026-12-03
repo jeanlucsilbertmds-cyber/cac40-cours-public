@@ -1565,6 +1565,29 @@ FIGEAGE_DES_TYPES_DE_MARCHE = ("jusqu_au", "premiere_seance", "derniere_seance",
 # AVANT de regarder les résultats d'une stratégie »). Écrit ICI une fois (R-708) ; lu par
 # `MODULE_JUGEMENT.lire_la_case_des_types_de_marche`, et par elle seule.
 MARQUE_DES_TYPES_DE_MARCHE_FIGES = "TYPES DE MARCHÉ FIGÉS :"
+# ⑤ LA SENSIBILITÉ DU DÉCOUPAGE, AFFICHÉE ET JAMAIS CHOISIE (lot T, 03-12-2026 ; ligne E2-3 de la grille). La loi
+# R-505 v2, étape 2 ③ (décision de Jean-Luc du 27-11-2026 à 16h03, A-1078) : « Les seuils (baisse de 15, 20 ou 25 % ;
+# fenêtre de volatilité) sont fixés par programme, avec leur raison […], et le résultat est toujours AFFICHÉ aux autres
+# seuils » ; table des seuils de la loi, ligne `seuil_hausse_baisse` : « résultat toujours affiché aussi par le filtre
+# de Lunde et Timmermann aux seuils de 15, 20 et 25 % ». Décision de Jean-Luc du 03-12-2026 à 14h09 (A-1215) : la
+# fenêtre d'agitation se choisit parmi 5, 10, 21 et 63 séances (et le rapport 21/63) par une mesure, « toutes les
+# fenêtres sont affichées à côté, en sensibilité, et ne servent jamais à rechoisir ». Les valeurs ci-dessous sont
+# les VARIANTES AFFICHÉES, jamais un réglage : le découpage figé ne lit que donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv.
+# Le rapport 21/63 n'est pas une fenêtre de volatilité de DATER_LES_TYPES_DE_MARCHE (aucun seuil « naturel », ⑨ ⑤ du
+# programme de la mesure) : il n'est pas affiché ici ; son score est dans la mesure d'A-1218.
+# Lunde et Timmermann ont deux seuils (hausse et baisse) ; la loi en donne trois valeurs sans dire lequel : la
+# variante les met TOUS LES DEUX à la même valeur, comme l'option `mesures` du programme depuis le lot L5.
+SEUILS_LT_AFFICHES = (0.15, 0.20, 0.25)            # fraction (0,20 = 20 %)
+FENETRES_D_AGITATION_AFFICHEES = (5, 10, 21, 63)   # séances
+# Le fichier de sensibilité, écrit par `DATER_LES_TYPES_DE_MARCHE.figer` À CÔTÉ du découpage figé (même chemin +
+# « .sensibilite.csv »), APRÈS lui : une ligne par variante. `variante` son nom ; `parametre` et `valeur` le réglage
+# changé ; `seances_communes`, `sens_changes`, `types_changes` les séances de la période, et combien changent de sens
+# ou de type par rapport au découpage figé ; `phases_terminees` le nombre d'époques terminées de la variante ;
+# `motif` vide, ou « impossible : … » si la variante ne peut pas dater la période ; `role` toujours
+# ROLE_DE_LA_SENSIBILITE.
+SENSIBILITE_DES_TYPES_DE_MARCHE = ["variante", "parametre", "valeur", "seances_communes", "sens_changes",
+                                   "types_changes", "phases_terminees", "motif", "role"]
+ROLE_DE_LA_SENSIBILITE = "AFFICHÉ, JAMAIS CHOISI"
 
 # LA NATURE DE CHAQUE TROU — la seule chose qu'on ne calcule pas sur un trou (R-111 ⑤, décision de Jean-Luc du
 # 10-10-2026). Un trou est une séance du calendrier sans cours pour une valeur ; la liste des trous se RECALCULE à
@@ -1776,6 +1799,42 @@ NOM_DES_DECLARATIONS_DATEES = DECLARATIONS_DATEES.rsplit("/", 1)[-1]
 # calendrier la déplacerait sans décision. La frontière n'entre PAS dans `empreinte_des_reglages` : une seule valeur
 # est admise, il n'y a donc pas deux stratégies qui ne diffèrent que par elle.
 FRONTIERE_70_30_DECIDEE = "2018-10-15"
+# LA FIN DES ANNÉES D'EXAMEN DÉCIDÉE — LA MÊME POUR TOUTES LES STRATÉGIES DU CAS 2 (même décision, BACKLOG A-1155, Jean-Luc
+# le 02-12-2026 à 17h07 : « Examen du 15-10-2018 au 29-12-2023 »). Écrite ICI une fois, À CÔTÉ DE LA FRONTIÈRE (R-708 :
+# deux écritures d'une même chose divergent toujours), et lue par la même et seule comparaison,
+# `MODULE_JUGEMENT.frontiere_refusee` : une déclaration du cas 2 dont les années d'examen finissent ailleurs est NON
+# JUGEABLE avant tout regard (défaut R4-2 du RELU Cowork du 03-12-2026 : la fin n'était comparée à rien — une
+# déclaration « 2018-10-15..2020-01-02 » aurait été jugée sur deux ans au lieu de cinq, sans que personne le dise).
+# POURQUOI une date écrite et non recalculée : comme la frontière, la décision porte sur CETTE date.
+FIN_DES_ANNEES_D_EXAMEN_DECIDEE = "2023-12-29"
+# LE GARDE-FOU DE LA GRILLE (A-1067, Jean-Luc le 27-11-2026 à 13h25 : « toutes les décisions qu'on prend […] seront
+# bien branchées sur le circuit. Parce que si on fait tout ça et qu'à la fin, le circuit ne fonctionne pas et que tu me
+# reposes la question et que tu me dis "Ah oui, c'est vrai, on l'a noté, mais on ne l'a pas fait", ça n'a pas de sens » ;
+# réglé par étape par A-1109 : le verdict attend les lignes des étapes 1 à 5, PRINCIPE, VERDICT et AFFICHAGE comprises).
+# La porte (`JUGER_UNE_FICHE._refus_de_la_grille`) appelle `CONTROLER_LA_GRILLE.motifs_de_refus_du_verdict` AVANT TOUT
+# REGARD ; une liste non vide rend NON TRANCHÉE avec ce motif (lot M1FUS8, 03-12-2026, défaut R4-1 du RELU Cowork).
+# LE MOT EST PROVISOIRE : Jean-Luc ne l'a pas choisi ; c'est la forme existante la plus proche de ses autres refus
+# (« MESURE MANQUANTE <contrôle> », celle que la grille rend quand une mesure manque). Le premier contrôle bloquant
+# rendu est « grille ».
+MOTIF_DU_REFUS_DE_LA_GRILLE = "MESURE MANQUANTE grille"
+# LA LOI R-505 v2 QUE LIT LE GARDE-FOU, EN ATTENTE DE SON INSTALLATION AU REGISTRE (étape I1 du plan R505) : tant
+# qu'elle n'est pas au REGISTRE (gouvernance/REGISTRE_REGLES.md ne porte pas « R-505 — VERSION 2 », mesuré le
+# 03-12-2026 sur origin/main et origin/lot-r505-I1), le garde-fou lit DEUX COPIES À L'OCTET de la branche travail-carte :
+# ① LE CORPS de la loi en vigueur, etudes/R505_V2/R505_v2_corps.md, copié au commit 75e24e7e0 (03-12-2026 ; blob
+# 6eebe8aca1ab, dernier changement du corps : 3b7960d4b, A-1166) — lot M1FUS10, exigence B4 du superviseur R-759 du
+# 03-12-2026 : la copie précédente était la loi ASSEMBLÉE (R505_v2_complet.md, blob 44df4ca37cab), en retard sur le
+# corps depuis le 02-12-2026 (A-1152, A-1154, A-1157, A-1162, A-1166 absents ; elle disait encore « 0,05 au départ »
+# pour la PBO) ; elle est en archives/ sous un nom qui dit pourquoi ; ② BACKLOG_DECISIONS.md au commit 8ac9acbb1 (blob
+# b1f58ca40088 : la grille cite A-1058 à A-1166, que le BACKLOG de cette branche, arrêté à A-1057, ne porte pas).
+# Vérifiable : `git hash-object` de chaque copie = le blob cité.
+# À L'INSTALLATION (I1) : ces deux chemins redeviennent `CONTROLER_LA_GRILLE.LOI_PAR_DEFAUT` et `BACKLOG_PAR_DEFAUT`
+# (None ici = le défaut du programme), et les copies partent en archives/ sous un nom qui dit pourquoi.
+# ⑨ Le corps n'a pas de « complet » réassemblé à jour sur travail-carte (constat du lot M1FUS9) : si le Chat réassemble,
+# la copie se refait à l'octet et l'empreinte de LOI-EMPREINTE se recalcule.
+LOI_R505_V2_EN_ATTENTE_D_I1 = ("etudes/R505_V2/EN_ATTENTE_D_I1/R505_v2_corps_COPIE_DE_travail-carte_75e24e7e0_"
+                               "Jeu_03-12-2026.md")
+BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1 = ("etudes/R505_V2/EN_ATTENTE_D_I1/BACKLOG_DECISIONS_COPIE_DE_travail-carte_"
+                                             "8ac9acbb1_Jeu_03-12-2026.md")
 # LES PROGRAMMES DU JUGE — ceux dont l'empreinte forme `empreinte_code_juge` d'une déclaration datée (décision de
 # Jean-Luc du 03-12-2026 à 08h27, « 1 », BACKLOG A-1198 : « l'empreinte « du juge » inscrite dans une déclaration
 # couvre les TROIS programmes du juge, JUGE_DES_STRATEGIES, MODULE_JUGEMENT et JUGER_UNE_FICHE » ; « la liste vient
@@ -1976,9 +2035,12 @@ CONTROLES_DU_VERDICT = (
     "observations_independantes",  # ④ mesurées (lot S_ep) ; plancher lu à la table
     "gain_bat_zero",               # ⑤ gain moyen frais et taxe payés, au seuil 0,05 ÷ k
     "bat_le_hasard",               # ⑥ au même seuil
+    "types_ou_elle_joue",          # R-505 v2, étape 5, contrôle 3 (lot J, 03-12-2026) : ne perd à coup sûr dans aucun
+                                   # type de marché OÙ ELLE JOUE, découpage DU JOUR MÊME (A-1064, A-1079, A-1105,
+                                   # A-1220) ; `MODULE_JUGEMENT.controle_ou_la_version_joue`
     "epoques",                     # ⑦ aucun type de marché perdant à coup sûr, découpage APRÈS COUP (A-1096) — PAS le
-                                   # contrôle 3 « où la version joue » du jour même (A-1105), NON BRANCHÉ ; minimum
-                                   # d'époques gagnantes affiché (lot S_per)
+                                   # contrôle 3 « où la version joue » du jour même (A-1105) : c'est
+                                   # `types_ou_elle_joue` ; minimum d'époques gagnantes affiché (lot S_per)
     "surapprentissage",            # ⑧ cas 2 seulement (lot S_dsr)
     "sharpe_degonfle",             # ⑧ cas 2 seulement (lot S_dsr)
     "kelly",                       # ⑨ filet (lot S_kk)
@@ -2017,7 +2079,14 @@ DETAILS_DES_CONTROLES = {
     # Lot SHARPE (02-12-2026, A-1152) : « nombre_d_essais » est N, le NOMBRE DE GROUPES de versions semblables ;
     # « versions_couvertes » est le nombre de versions dans ces groupes, que la grille confronte à k (D2 du tour 3).
     "sharpe_degonfle": ["sharpe_degonfle", "nombre_d_essais", "versions_couvertes"],
+    # Lot J (03-12-2026) : le contrôle 3 du jour même — le réglage lu, les types où il fait jouer, une ligne
+    # EPOQUE_DU_VERDICT par type de marché (les quatre ; « hors du réglage » pour ceux où la version ne joue pas), le
+    # nombre d'opérations EXCLUES parce que leur signal tombe un jour sans type mesuré le jour même (A-1117 appliqué)
+    "types_ou_elle_joue": ["quand_jouer", "types_ou_elle_joue", "types", "operations_exclues_sans_type"],
 }
+# LES CONTRÔLES DONT LE DÉTAIL PORTE UNE LISTE DE LIGNES EPOQUE_DU_VERDICT, et sous quel champ (lot J : une
+# propriété du contrat, lue par `_ecarts_d_un_verdict`, plutôt qu'un nom de contrôle écrit dans le vérificateur)
+LIGNES_PAR_TYPE_DES_CONTROLES = {"epoques": "epoques", "types_ou_elle_joue": "types"}
 # Une époque du contrôle ⑦, dans la liste `detail.epoques` (lot S_per).
 # Depuis A-1197 (03-12-2026) une ligne est un des QUATRE TYPES DE MARCHÉ regroupés (`type_de_marche`) ; `debut` et `fin`
 # sont sa première et sa dernière séance d'examen ; `note` dit « aucune opération » (A-1113) ou « trop peu pour prouver
@@ -2099,12 +2168,37 @@ CAS_D_ETALON = [
     "source",                         # qui a mesuré ou décidé ce cas, et quand
 ]
 VERSIONS_D_UN_CAS = ("1", "2")
-# Les affichages de R-505 ⑪ et ④, qui ne décident jamais : le témoin (n°79), la phrase « l'avantage vient du moment »
-# (DÉL-D14), la probabilité de gain et le gain moyen avec leur confiance (n°94, n°98), le nombre d'opérations nécessaire
-# pour conclure (n°42, DÉL-D39), et N, le nombre d'essais compté par le registre des essais (grille C-9).
-AFFICHAGES_DU_VERDICT = ("temoin", "avantage_du_moment", "probabilite_de_gain", "gain_moyen_par_operation",
-                         "operations_necessaires", "nombre_d_essais")
-AFFICHAGE_DU_VERDICT = ["valeur", "confiance", "raison"]
+# LES AFFICHAGES DU VERDICT — VERSION 2 (lot A du plan R505, 03-12-2026). Ils ne décident JAMAIS : R-505 v2, « CE QUE
+# LE VERDICT AFFICHE, SANS DÉCIDER » — « Chaque affichage qui deviendrait une condition doublerait un test déjà fait et
+# augmenterait le risque de rejeter une bonne stratégie par malchance (A-1081, A-1084, A-1085) ». Mais ils RETIENNENT
+# le verdict tant qu'ils ne sont pas construits et branchés (décision de Jean-Luc du 03-12-2026 à 14h01, A-1214,
+# réponse « 1 » à « 1 · Le juge attend que les 14 affichages soient construits · 2 · Le juge rend le verdict et
+# signale les affichages manquants ») : c'est le garde-fou de la grille (CONTROLER_LA_GRILLE) qui le fait, pas eux.
+# Écrits par `AFFICHER_LE_VERDICT.afficher_le_verdict` (UNE fonction, appelée par `JUGER_UNE_FICHE._rendre`), lus par
+# le contrôle intérieur du verdict (`_ecarts_d_un_verdict`). Une clé par affichage ; entre parenthèses, l'élément de
+# la loi et la ligne de la grille (donnees/GRILLE_R505_V2.csv) :
+#   raison (① AFF-1, A-1090) · temoin (② AFF-2 : l'ACTION au hasard le même jour, n°57, n°79) · avantage_du_moment
+#   (② AFF-2 : la phrase « l'avantage vient du moment — à comparer au fonds indiciel », DÉL-D14) · revente_au_hasard
+#   (③ AFF-3) · taux_face_au_point_mort (④ AFF-4, A-1084) · pire_cas_en_argent (⑤ AFF-5, A-1085) ·
+#   achat_conservation_du_cac40 (⑥ AFF-6, A-1088) · reglages_voisins (⑦ AFF-7, A-1066) · gain_moyen_par_operation et
+#   probabilite_de_gain (⑧ AFF-8, n°94, n°98) · types_de_marche_et_surapprentissage (⑨ AFF-9) · sortino_et_calmar
+#   (⑩ AFF-10, DÉL-D27) · operations_necessaires (⑪ AFF-11, DÉL-D39) · origine_du_gain (AFF-ORIGINE-DU-GAIN, A-1081) ·
+#   deux_probabilites (AFF-DEUX-PROBABILITES, A-1078) · retires_par_la_purge (AFF-RETIRES-PAR-LA-PURGE, A-1106) ·
+#   jours_par_type (AFF-JOURS-PAR-TYPE, A-1107) · nombre_d_essais (version 1, grille C-9 : N, le nombre d'essais du
+#   registre — GARDÉ, la loi v2 ne le retire pas ; directive ⑩ : rien ne se retire sans accord).
+# VERSION 1 (05-11-2026) : temoin, avantage_du_moment, probabilite_de_gain, gain_moyen_par_operation,
+# operations_necessaires, nombre_d_essais — toutes GARDÉES sous le même nom ; la version 2 en ajoute douze.
+AFFICHAGES_DU_VERDICT = ("raison", "temoin", "avantage_du_moment", "revente_au_hasard", "taux_face_au_point_mort",
+                         "pire_cas_en_argent", "achat_conservation_du_cac40", "reglages_voisins",
+                         "gain_moyen_par_operation", "probabilite_de_gain", "types_de_marche_et_surapprentissage",
+                         "sortino_et_calmar", "operations_necessaires", "origine_du_gain", "deux_probabilites",
+                         "retires_par_la_purge", "jours_par_type", "nombre_d_essais")
+# UN AFFICHAGE : son état (une valeur de ETATS_D_UN_AFFICHAGE), sa valeur (un nombre, un texte, un objet, ou null), sa
+# confiance (fourchette, tirages… ou null) et sa raison (pourquoi INCONNU ou NON_BRANCHE ; la phrase montrée sinon).
+# « etat » est un AJOUT de la version 2 : un affichage absent doit se distinguer d'un affichage nul (« INCONNU » : la
+# mesure n'a pas pu se faire ; « NON_BRANCHE » : le code qui la ferait n'existe pas encore, A-1214).
+AFFICHAGE_DU_VERDICT = ["etat", "valeur", "confiance", "raison"]
+ETATS_D_UN_AFFICHAGE = ("MONTRE", "INCONNU", "NON_BRANCHE")
 
 # LE TABLEAU DE BORD DU COCKPIT (AVIS_COCKPIT.md, §2.1 et §3.1 point 7) : « les programmes calculent, un seul fichier
 # résume, la page affiche ». Écrit par le programme résumeur RESUMER_POUR_LE_COCKPIT (lot CKa, pas encore écrit), lu par
@@ -2186,6 +2280,87 @@ GRILLE_R505_V2 = ["identifiant", "libelle", "role", "etape", "decisions", "phras
 ETATS_DE_LA_GRILLE = ("DÉCIDÉ_NON_BRANCHÉ", "BRANCHÉ", "PLUS_TARD")
 ROLES_DE_LA_GRILLE = ("DÉCIDE", "AFFICHE")
 ETAPES_DE_LA_GRILLE = ("PRINCIPE", "1", "2", "3", "4", "5", "6", "VERDICT", "AFFICHAGE", "DIRECT")
+# LE REÇU DE LA PREUVE DES LIGNES BRANCHÉES (lot M1FUS12, 03-12-2026 ; exigence 1 du superviseur R-759 de fusion11,
+# réparation décidée par le Chat par délégation, A-1160). POURQUOI : l'empreinte « lignes= » que la faute affichait se
+# recopiait (attaques A1, A1bis, A2 : 48 lignes passées BRANCHÉ à la main, empreinte recopiée, porte ouverte). Une ligne
+# BRANCHÉE se PROUVE désormais par programme : programmes/PROUVER_LES_LIGNES_BRANCHEES.py neutralise, sur une copie
+# jetable, les fonctions nommées par la ligne, joue SEUL chaque cas nommé, et exige qu'il passe de vert à rouge, une
+# fonction neutralisée ayant été atteinte. Il écrit ce reçu ; `CONTROLER_LA_GRILLE.motifs_de_refus_du_verdict` le lit.
+# FABRIQUÉ, JAMAIS ÉCRIT À LA MAIN : son sceau (sha256 du reçu sans le sceau) refuse une retouche ; ses empreintes le
+# lient à l'état exact de la grille (octets du fichier), de chaque fonction nommée (texte de sa définition), de chaque
+# fichier d'épreuve (octets) et du prouveur lui-même. Depuis A-1230 (décision de Jean-Luc du 03-12-2026 à 19h48 : « le
+# prouveur reste une alarme : il refuse une ligne qu'il prouve mal construite, mais ne suffit jamais seul à l'ouvrir »),
+# la porte ne refuse que les lignes que le reçu dit REFUSÉES ; une ligne non éprouvée ou changée est AFFICHÉE pour Cowork.
+RECU_DES_LIGNES_BRANCHEES = "donnees/RECU_DES_LIGNES_BRANCHEES.json"
+# FORME v2 (lot M1FUS13, 03-12-2026, superviseur R-759 de fusion12, exigences E2 à E4 et « simplifier » §1.4) : le reçu
+# est LIÉ LIGNE PAR LIGNE, et non plus aux octets de toute la grille — retoucher le constat d'une ligne n'invalide plus
+# les autres. Les clés du reçu, toutes obligatoires. `forme` : FORME_DU_RECU · `fabrique_le` : date et heure de Paris ·
+# `portee` : « TOUTES » ou la liste des identifiants éprouvés · `prouveur` : sha256 des octets du prouveur (changer la
+# méthode invalide tout) · `depot` : {controle, avant, apres} — le contrôle de propreté du dépôt
+# avant et après le passage (« git status » ou « inventaire ») · `origine` : {passage, pointe} — GITHUB_RUN_ID et
+# POINTE_JOUEE lus dans l'environnement du passage, vides hors du circuit GitHub · `lignes` : {identifiant : entrée} ·
+# `sceau` : sha256 du JSON canonique (clés triées, ensure_ascii) du reçu privé de `sceau`.
+# FORME v3 (A-1230, 03-12-2026) : la clé `carrefour` est RETIRÉE avec le seuil de carrefour (superviseur R-759 de
+# fusion13, §1 : le seuil dépendait du nombre de lignes non branchées et du libellé des étapes) ; l'empreinte d'une
+# ligne couvre sa phrase de la loi et ses seuils (N14).
+CLES_DU_RECU = ("forme", "fabrique_le", "portee", "prouveur", "depot", "origine", "lignes", "sceau")
+FORME_DU_RECU = "RECU_DES_LIGNES_BRANCHEES v3"
+# Les clés d'une entrée de `lignes`. `etat`, `fonction`, `epreuve` : les cases de la ligne, telles quelles ·
+# `empreintes_des_fonctions` : {MODULE:fonction : sha256 du texte de sa définition, ou "" si introuvable} ·
+# `empreintes_des_epreuves` : {tests/F.py : sha256 des octets} · `empreinte_de_la_ligne` : sha256 de tout cela, plus
+# la phrase de la loi et les seuils de la ligne (N14)
+# (CONTROLER_LA_GRILLE.empreinte_de_la_ligne, un seul calcul) — c'est elle que la porte et le fichier des relectures du
+# sens comparent · `cas` : une entrée par épreuve {epreuve, code_sans, atteintes_sans, seules : {fonction : {code,
+# atteinte}}, mordent_seules, mord, pourquoi} · `verdict` : un mot de VERDICTS_DU_RECU · `raison` : pourquoi,
+# en clair · `jamais_atteintes` : les fonctions nommées qu'aucun cas n'atteint au jeu de référence (affiché).
+CLES_D_UNE_LIGNE_DU_RECU = ("etat", "fonction", "epreuve", "empreintes_des_fonctions", "empreintes_des_epreuves",
+                            "empreinte_de_la_ligne", "cas", "verdict", "raison", "jamais_atteintes")
+VERDICTS_DU_RECU = ("PROUVÉE", "REFUSÉE", "NON_ÉPROUVÉE")
+# LES DEUX VERROUS DE LA PORTE (lot M1FUS13 ; recommandés par le superviseur R-759 de fusion12, §1 et §7 E2-E3).
+# ÉTEINTS PAR DÉFAUT : leur activation attend l'accord de Jean-Luc (question J1 : « la preuve par programme ne prouve que
+# la DÉPENDANCE ; l'ouverture exige en plus une relecture du sens par Cowork, et un reçu fabriqué par GitHub seul »).
+# CE RÉGLAGE, ÉCRIT EN CLAIR, EST LE SEUL INTERRUPTEUR : passer une valeur à True l'allume, au prochain dépôt, visible
+# dans le diff. Aucune variable d'environnement ne l'allume ni ne l'éteint.
+#  « RECU_DU_CIRCUIT » (verrou ①) : la porte refuse un reçu qui ne vient pas du circuit des épreuves longues. Preuve
+#    retenue (la plus simple qui tienne avec ce qui existe, A-1120) : le reçu porte `origine` = {passage : GITHUB_RUN_ID,
+#    pointe : POINTE_JOUEE} ; sous tests/resultats/epreuves_longues/<passage>/<CODE_DU_PROUVEUR_AU_CIRCUIT>/, rangé par
+#    tests/outils/rapatrier_les_epreuves_longues.py, RESULTAT.json nomme le prouveur et la même pointe, et SORTIE.txt
+#    (la sortie capturée par le joueur du circuit) contient le sceau du reçu. Contournable volontairement (écrire ces
+#    fichiers à la main), plus par inadvertance : un prouveur lancé sur la machine du Chat n'a pas de passage.
+#  « RELECTURE_DU_SENS » (verrou ②) : la porte exige, pour chaque ligne BRANCHÉE de sa portée, une ligne de
+#    RELECTURES_DU_SENS au verdict SENS_CONFIRMÉ, écrite par un relecteur de RELECTEURS_DU_SENS, à l'empreinte de la
+#    ligne du moment ; une ligne SENS_REFUSÉ à cette empreinte ferme la porte.
+VERROUS_DE_LA_PORTE = {"RECU_DU_CIRCUIT": False, "RELECTURE_DU_SENS": False}
+# Le code de l'épreuve longue qui fait tourner le prouveur au circuit (table `epreuves_longues` de
+# tests/LANCEMENT_DES_EPREUVES.json) et le chemin du rangement du rapatrieur.
+CODE_DU_PROUVEUR_AU_CIRCUIT = "ProuverLesLignes"
+RESULTATS_DES_EPREUVES_LONGUES = "tests/resultats/epreuves_longues"
+# Les marques qui encadrent le reçu imprimé par le prouveur (`--imprimer-le-recu`) : c'est par la sortie capturée
+# (SORTIE.txt) qu'il revient du circuit au dépôt privé ; `--extraire-le-recu SORTIE.txt` le réécrit à sa place.
+MARQUES_DU_RECU_IMPRIME = ("=== RECU DES LIGNES BRANCHEES : DEBUT ===", "=== RECU DES LIGNES BRANCHEES : FIN ===")
+# LE FICHIER DES RELECTURES DU SENS (verrou ②, lot M1FUS13). ÉCRIT PAR COWORK SEUL (le relecteur, rôle séparé de
+# l'auteur de la grille), une ligne par relecture : « ce cas prouve-t-il CETTE phrase de la loi ? la fonction nommée
+# porte-t-elle le critère ? ». Lu par CONTROLER_LA_GRILLE.motifs_du_recu quand le verrou ② est allumé. Séparateur « ; ».
+# `identifiant` : la ligne de la grille · `empreinte_de_la_ligne` : celle du reçu au moment de la relecture (une ligne
+# changée depuis n'est plus couverte) · `verdict` : un mot de VERDICTS_DU_SENS · `relecteur` : un mot de
+# RELECTEURS_DU_SENS · `date` : AAAA-MM-JJ_HHhMM, Paris · `motif` : la raison en clair (obligatoire pour SENS_REFUSÉ).
+RELECTURES_DU_SENS = "donnees/RELECTURES_DU_SENS.csv"
+NOM_DES_RELECTURES_DU_SENS = RELECTURES_DU_SENS.rsplit("/", 1)[-1]
+COLONNES_DES_RELECTURES_DU_SENS = ["identifiant", "empreinte_de_la_ligne", "verdict", "relecteur", "date", "motif"]
+VERDICTS_DU_SENS = ("SENS_CONFIRMÉ", "SENS_REFUSÉ")
+RELECTEURS_DU_SENS = ("Cowork",)
+# Fichier « à venir » : personne ne l'écrit encore (Cowork l'écrira après l'accord J1) ; dès qu'il existe, il est
+# confronté par son en-tête (`confronter_les_fichiers_a_venir`).
+FICHIERS_A_VENIR[RELECTURES_DU_SENS] = ("COLONNES_DES_RELECTURES_DU_SENS", "ÉCRIT PAR COWORK", "M1FUS13")
+# LE PROTOCOLE D'UN CAS — ce que doit savoir faire un fichier d'épreuve dont un cas prouve une ligne BRANCHÉE :
+# `python3 -B tests/F.py --un-cas CAS RACINE` joue CE CAS SEUL sur la racine donnée et sort 0 (vert), 1 (rouge ; une
+# exception levée dans le cas est un rouge) ou un autre code (le cas n'a pas pu se jouer : cas inconnu, préparation
+# tombée). Un fichier qui ne le sait pas faire ne prouve aucune ligne : elle est NON_ÉPROUVÉE, et la porte la refuse.
+OPTION_D_UN_CAS = "--un-cas"
+# La marque de la neutralisation : la fonction neutralisée écrit sa référence MODULE:fonction dans le fichier que nomme
+# la variable d'environnement VARIABLE_DE_LA_TRACE, puis lève une exception de la classe EXCEPTION_DU_PROUVEUR.
+EXCEPTION_DU_PROUVEUR = "SabotageDuProuveur"
+VARIABLE_DE_LA_TRACE = "PROUVEUR_TRACE"
 
 # La table qui relie un fichier à son contrat — un seul endroit.
 CONTRATS_PAR_FICHIER = {
@@ -3597,8 +3772,9 @@ MESURES_D_UN_ENVOI = ("sharpe_degonfle",)
 # LES SEUILS DE R-505 VERSION 2 QUE LE REGISTRE NE PORTE PAS ENCORE (lot L3 du plan R505, 27-11-2026) — un fichier de
 # données UNIQUE, lu par `MODULE_JUGEMENT.table_des_seuils_en_attente`, que la porte du juge (`JUGER_UNE_FICHE`) pose
 # PAR-DESSUS la table du REGISTRE. Plusieurs clés (CLES_DES_SEUILS_EN_ATTENTE ci-dessous) ; la première, `surapprentissage_maximum`, le seuil de la probabilité de
-# surapprentissage, 0,05 au départ (décision de Jean-Luc du 27-11-2026 à 18h53, A-1093), alors que le REGISTRE porte
-# encore 0,30 (version 1, n°109). Raison : le mandat L3 exige ce seuil « lu à UN seul endroit […] jamais en dur dans le
+# surapprentissage, 0,05 au départ (décision de Jean-Luc du 27-11-2026 à 18h53, A-1093), FIGÉ à 0,30 le 02-12-2026 à
+# 17h20 (« Ok pour le 1, figé le 0,30 », A-1157 ; porté au fichier par le lot M1FUS9), le REGISTRE portant 0,30 au titre
+# de la version 1 (n°109). Raison : le mandat L3 exige ce seuil « lu à UN seul endroit […] jamais en dur dans le
 # code » avant l'installation. À L'INSTALLATION de R-505 v2 au REGISTRE (étape I1) : la ligne passe au REGISTRE, le
 # fichier part en archives/ sous un nom qui dit pourquoi, sa lecture sort de la porte (R-708). Les colonnes sont celles
 # d'une ligne de la table « LES SEUILS DE CETTE LOI » (clé, valeur, sens, source), lues de la même façon par
@@ -3658,9 +3834,14 @@ SEUIL_EN_ATTENTE = ["cle", "valeur", "sens", "source"]
 # « À PRÉCISER » ⑦ : 80 %), lue par `MODULE_COURBE_DU_COMPTE.puissance_visee` ; la table de la loi n'en a pas de ligne.
 # Lot I1FIX3 (29-11-2026) : `tirages_du_hasard_maximum`, le plafond du nombre de tirages du contrôle 2, 1 000 000 ; au-delà,
 # INCONNU (décision de Jean-Luc du 28-11-2026 à 22h57, A-1133), lu par `MODULE_CONTROLE_2_DU_HASARD.plafond_des_tirages`.
+# Lot M1FUS10 (03-12-2026, exigence B1 du superviseur R-759) : `refutation_borne_haute`, le niveau de la voie RÉFUTÉE
+# (« 0,05 (fourchette à 95 %, sur la courbe au jour le jour) » de la table du corps de R-505 v2 ; décision de Jean-Luc
+# A-1074, 27-11-2026 à 15h09, « Ok, je confirme donc les 4 verdicts » ; DÉL-D40) : la table du REGISTRE (version 1) ne
+# la porte pas, et sans elle RÉFUTÉE était inatteignable par la porte réelle (les épreuves l'atteignaient par leur table
+# synthétique). Lue par `MODULE_JUGEMENT.grille_de_validation` (seuil_de_la_loi).
 CLES_DES_SEUILS_EN_ATTENTE = ("surapprentissage_maximum", "ressemblance_correlation_minimum",
                               "ressemblance_chevauchement_minimum", "sharpe_degonfle_risque_maximum",
-                              "puissance_visee", "tirages_du_hasard_maximum")
+                              "puissance_visee", "tirages_du_hasard_maximum", "refutation_borne_haute")
 
 
 def declaration_de_la_fiche(racine, fiche_id, avant):
@@ -3925,7 +4106,8 @@ def _ecarts_d_un_verdict(nom, v):
       ③ `controles` : exactement les clés de CONTROLES_DU_VERDICT, chacune un objet CONTROLE_DU_VERDICT, `etat` et
       `role` dans leurs valeurs admises ; si l'état est PASSE ou BLOQUE et que le contrôle est dans
       DETAILS_DES_CONTROLES, son `detail` porte exactement ces champs ; chaque époque de `detail.epoques` porte
-      EPOQUE_DU_VERDICT · ④ `affichages` : exactement AFFICHAGES_DU_VERDICT, chacun un objet AFFICHAGE_DU_VERDICT.
+      EPOQUE_DU_VERDICT · ④ `affichages` : exactement AFFICHAGES_DU_VERDICT, chacun un objet AFFICHAGE_DU_VERDICT
+      dont l'`etat` est dans ETATS_D_UN_AFFICHAGE (version 2, lot A du 03-12-2026).
     ⑦ UNITÉ — Des noms de champs et des valeurs admises.
     ⑧ POURQUOI — « Le juge calcule et affiche tous les contrôles » (grille, règle commune (a)) : un contrôle absent du
       fichier est un contrôle que personne ne peut relire. Les valeurs admises sont confrontées, comme les sources du
@@ -3970,10 +4152,12 @@ def _ecarts_d_un_verdict(nom, v):
             detail = c.get("detail") if isinstance(c.get("detail"), dict) else {}
             ecarts += _ecarts_de_cles(f"{ici}.detail", f"DETAILS_DES_CONTROLES[{cle}]", list(detail),
                                       DETAILS_DES_CONTROLES[cle])
-            epoques = detail.get("epoques") if cle == "epoques" else []
+            champ_l = LIGNES_PAR_TYPE_DES_CONTROLES.get(cle)
+            epoques = detail.get(champ_l) if champ_l else []
             for i, epoque in enumerate(epoques if isinstance(epoques, list) else [epoques]):
                 trouves = list(epoque) if isinstance(epoque, dict) else []
-                ecarts += _ecarts_de_cles(f"{ici}.detail.epoques[{i}]", "EPOQUE_DU_VERDICT", trouves, EPOQUE_DU_VERDICT)
+                ecarts += _ecarts_de_cles(f"{ici}.detail.{champ_l}[{i}]", "EPOQUE_DU_VERDICT", trouves,
+                                          EPOQUE_DU_VERDICT)
     affichages = v.get("affichages")
     if not isinstance(affichages, dict):
         ecarts.append(f"{nom} : affichages n'est pas un objet")
@@ -3982,6 +4166,9 @@ def _ecarts_d_un_verdict(nom, v):
     for cle, a in affichages.items():
         trouves = list(a) if isinstance(a, dict) else []
         ecarts += _ecarts_de_cles(f"{nom}, affichages.{cle}", "AFFICHAGE_DU_VERDICT", trouves, AFFICHAGE_DU_VERDICT)
+        # (lot A, version 2 des affichages) l'état d'un affichage est une valeur admise, comme celui d'un contrôle
+        if isinstance(a, dict) and a.get("etat") not in ETATS_D_UN_AFFICHAGE:
+            ecarts.append(f"{nom}, affichages.{cle} : etat « {a.get('etat')} » HORS CONTRAT ETATS_D_UN_AFFICHAGE")
     return ecarts
 
 

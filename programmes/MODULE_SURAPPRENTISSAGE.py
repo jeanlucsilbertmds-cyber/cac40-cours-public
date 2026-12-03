@@ -6,7 +6,8 @@ rendements passés, aucun ordre réel n'est jamais passé.
 LE SENS EN TÊTE — R-505 version 2, étape 5 (texte accepté par Jean-Luc le 27-11-2026 à 18h38) : « LA PROBABILITÉ DE
 SURAPPRENTISSAGE, calculée sur les 70 % sur toutes les versions, est reportée dans le verdict — EXIGÉE : au-dessus du
 seuil, la stratégie n'est pas validée » ; seuil de départ 0,05, la valeur de l'article (décision de Jean-Luc du
-27-11-2026 à 18h53, « 1 », BACKLOG A-1093 ; A-654, A-1066). Ce module porte l'algorithme de l'article, transcrit pas à
+27-11-2026 à 18h53, « 1 », BACKLOG A-1093 ; A-654, A-1066), FIGÉ à 0,30 après le banc B2 (décision de Jean-Luc du
+02-12-2026 à 17h20, « Ok pour le 1, figé le 0,30 », A-1157). Ce module porte l'algorithme de l'article, transcrit pas à
 pas et éprouvé contre lui ; il ne décide rien : la grille de `MODULE_JUGEMENT` compare la PBO au seuil
 `surapprentissage_maximum`, que la porte du juge lit dans `donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv`.
 
@@ -166,7 +167,7 @@ def mesurer_le_surapprentissage(matrice_des_70):
     ① RÔLE — Le mesureur du contrôle 5 : « LA PROBABILITÉ DE SURAPPRENTISSAGE, calculée sur les 70 % sur toutes les
       versions, est reportée dans le verdict — EXIGÉE : au-dessus du seuil, la stratégie n'est pas validée » (R-505 v2,
       étape 5 ; décisions de Jean-Luc du 31-10-2026 à 17h35, n°30, du 01-11-2026 à 13h23, n°109, et du 27-11-2026 à
-      18h47 et 18h53, A-1093). La grille compare la PBO au seuil `surapprentissage_maximum`, que la porte du juge lit
+      18h47 et 18h53, A-1093 ; seuil FIGÉ à 0,30 le 02-12-2026 à 17h20, A-1157). La grille compare la PBO au seuil `surapprentissage_maximum`, que la porte du juge lit
       dans le fichier des seuils en attente (`MODULE_JUGEMENT.table_des_seuils_en_attente`).
     ② CONTEXTE D'APPEL — Les épreuves ; depuis le 03-12-2026 (lot M1FUS3), la porte du juge par
       `JUGER_UNE_FICHE._surapprentissage`, sur les séries quotidiennes de l'envoi (lot SERIESK).

@@ -237,7 +237,7 @@ def _chemin_des_donnees(nom_du_fichier):
     raise FileNotFoundError(f"{nom_du_fichier} introuvable : essayé " + " puis ".join(essais))
 
 
-def _lire_un_tableau(nom_du_fichier, nom_du_contrat):
+def _lire_un_tableau(nom_du_fichier, nom_du_contrat, commentaire=True):
     """Lit un fichier de `donnees/` dont la première ligne est un commentaire, et le confronte à son contrat.
 
     ① RÔLE — Lire le barème des frais ou la liste des valeurs taxées, une fois, et
@@ -245,9 +245,11 @@ def _lire_un_tableau(nom_du_fichier, nom_du_contrat):
     ② CONTEXTE D'APPEL — `_bareme` et `_valeurs_ttf`, à leur premier appel ; le
       résultat est gardé en mémoire (`_CACHE`) pour la durée du programme.
     ③ ENTRÉE — `nom_du_fichier` : le nom dans `donnees/` · `nom_du_contrat` : le nom
-      de la liste de champs dans `programmes/CONTRATS_DES_FICHIERS.py`.
-    ④ CONDITIONS D'ENTRÉE — Le fichier existe, en UTF-8 ; sa première ligne commence
-      par « # » (le rôle du fichier), la deuxième est l'en-tête.
+      de la liste de champs dans `programmes/CONTRATS_DES_FICHIERS.py` · `commentaire` (lot D, 03-12-2026) : vrai
+      (défaut) si la première ligne est le commentaire « # … » ; faux pour `donnees/TABLE_DES_DIVIDENDES.csv`, que
+      son écrivain (FABRIQUER_LA_TABLE_DES_DIVIDENDES) produit sans commentaire.
+    ④ CONDITIONS D'ENTRÉE — Le fichier existe, en UTF-8 ; avec `commentaire`, sa première ligne commence
+      par « # » (le rôle du fichier) et la deuxième est l'en-tête ; sans, la première est l'en-tête.
     ⑤ SORTIE — UNE valeur : la liste des lignes, chacune un dictionnaire.
       [rend: 1]
     ⑥ TRAITEMENT — ① lire le fichier · ② sauter la ligne de commentaire · ③ confronter
@@ -271,9 +273,9 @@ def _lire_un_tableau(nom_du_fichier, nom_du_contrat):
     with open(chemin, encoding="utf-8-sig") as f:
         texte = f.read()
     lignes_texte = texte.splitlines()
-    if not lignes_texte or not lignes_texte[0].startswith("#"):
+    if commentaire and (not lignes_texte or not lignes_texte[0].startswith("#")):
         raise ValueError(f"{chemin} : la première ligne doit être le commentaire « # … » qui dit le rôle du fichier")
-    lecteur = csv.DictReader(io.StringIO("\n".join(lignes_texte[1:])))
+    lecteur = csv.DictReader(io.StringIO("\n".join(lignes_texte[1:] if commentaire else lignes_texte)))
     champs = list(lecteur.fieldnames or [])
     sp = importlib.util.spec_from_file_location(
         "_contrats_frais", os.path.join(os.path.dirname(os.path.abspath(__file__)), "CONTRATS_DES_FICHIERS.py"))
@@ -390,6 +392,89 @@ def valeur_taxee(valeur, date):
                              f"(admis seulement sur une ligne OUI, dans l'année de la ligne)")
         return date <= jusqu_au
     return drapeau == "OUI"
+
+
+# LE DIVIDENDE PENDANT UNE POSITION (R-113, décision de Jean-Luc du 10-10-2026, « 1 » puis « Oui, brut (Recommandé) ») :
+# « le jour du détachement, le stop et l'objectif baissent du montant du dividende, et le dividende s'ajoute, brut, au
+# gain du trade ». Appliqué au juge par le lot D du plan des 57 critères (03-12-2026), sur la décision A-656 (Jean-Luc,
+# 31-10-2026 à 18h49, « 1 ») : « les 100 trades de référence (golden du 01-08) sont recalculés une seule fois, avec
+# toutes les nouvelles règles de vente ET les dividendes (R-113 : stop et objectif baissés du montant le jour du
+# détachement, dividende ajouté brut au gain) ». Un montant est connu quand la case `rendement` est remplie : c'est le
+# contrat de la table (CONTRATS_DES_FICHIERS, au-dessus de TABLE_DES_DIVIDENDES : « une valeur inconnue est une case
+# VIDE, jamais 0 »), pas le mot du statut, qui vit dans FABRIQUER_LA_TABLE_DES_DIVIDENDES.STATUTS (R-708 : il n'est pas
+# recopié ici ; le charger ferait dépendre le circuit du soir des lecteurs de Yahoo).
+
+
+def dividendes_de_la_position(valeur, date_d_achat):
+    """Rend les dividendes qu'une position achetée à une date peut traverser, lus dans la table des dividendes.
+
+    ① RÔLE — Dire, pour une valeur achetée à l'ouverture d'une séance, quels détachements tombent APRÈS cette séance :
+      ceux dont le montant se calcule (date et rendement), ceux dont le montant est inconnu, et jusqu'à quel jour la table
+      couvre cette valeur. C'est la seule lecture de `donnees/TABLE_DES_DIVIDENDES.csv` par le calcul d'une opération.
+    ② CONTEXTE D'APPEL — `programmes/JUGE_DES_STRATEGIES.py`, `jouer_une_entree`, à chaque entrée (donc `jouer`, l'étalon
+      de hasard, la moulinette et le calibrage). Le circuit du soir (`TENIR_LES_POSITIONS`) ne l'appelle PAS : il n'a pas
+      les dividendes À VENIR (A-555) — voir ⑨.
+    ③ ENTRÉE — `valeur` : le mnémonique (« BVI ») ou le nom, sous toute graphie que la clé du juge rapproche
+      (« BUREAU_VERITAS ») · `date_d_achat` : AAAA-MM-JJ, la séance d'achat (R-601 : à l'ouverture).
+    ④ CONDITIONS D'ENTRÉE — `donnees/TABLE_DES_DIVIDENDES.csv` existe et suit son contrat (TABLE_DES_DIVIDENDES de
+      `programmes/CONTRATS_DES_FICHIERS.py`) ; chaque `date_detachement` existe au calendrier.
+    ⑤ SORTIE — UNE valeur : un dictionnaire de trois clés — `detachements` (liste triée de dictionnaires {« date » :
+      AAAA-MM-JJ, « rendement » : fraction}, les détachements STRICTEMENT après `date_d_achat` dont le montant est connu),
+      `inconnus` (liste triée des dates de détachement après `date_d_achat` au montant inconnu), `couverte_jusqu_au`
+      (AAAA-MM-JJ, le plus tard des `couverte_jusqu_au` des lignes de la valeur ; « » si la table n'a aucune ligne pour
+      elle). [rend: 1]
+    ⑥ TRAITEMENT — ① lire la table une fois (gardée en mémoire), la ranger par valeur (mnémonique, puis nom rapproché)
+      · ② garder les détachements après `date_d_achat` : acheter à l'ouverture du jour du détachement, c'est acheter
+      sans le dividende · ③ un rendement vide va dans `inconnus` (propriété du contrat, pas le mot du statut).
+    ⑦ UNITÉ — `rendement` : une FRACTION de la clôture de la veille du détachement (0.031 = 3,1 %) ; le montant en euros
+      par titre se calcule dans `vendre`, sur la courbe qu'elle parcourt (règle du fragment DIV, rapportée dans
+      `programmes/CONTRATS_DES_FICHIERS.py` au-dessus du contrat TABLE_DES_DIVIDENDES : « montant = `rendement` × clôture
+      de la veille de `date_detachement` dans cette courbe ; une ligne « MONTANT INCONNU » ne se crédite pas, et cela se
+      dit »).
+    ⑧ POURQUOI — R-113 n'était appliquée par aucune ligne de code (annexe du 31-10-2026, n°16 ; R-505 v2, étape 3 :
+      « les dividendes ne sont pas encore dans le gain de chaque opération, R-113 ») ; la loi exige le juge fiable,
+      « chiffres de référence refaits avec les dividendes », avant tout jugement sur les 20 ans (n°46). Le rendement, et
+      non le montant de Yahoo, parce que Yahoo donne un montant ajusté des divisions : le rendement rapporté à la courbe
+      que le juge lit reste juste quelle que soit l'échelle de cette courbe (décision de Jean-Luc du 05-11-2026 à 14h22,
+      Q-DIV5 : « date et montant de Yahoo tels quels », écarts signalés, jamais corrigés).
+    ⑨ CE QUI CLOCHE — Consigné, non corrigé (R-752) : ① au-delà de `couverte_jusqu_au`, l'absence de ligne veut dire
+      « on ne sait pas », jamais « aucun dividende » ; cette fonction ne refuse rien, `jouer_une_entree` le DIT sur
+      l'opération (`dividendes_couverts`), sans refuser — refuser ou signaler n'est pas tranché (question du lot D) ;
+      ② la date de Yahoo est prise telle quelle (Q-DIV5) : quand Yahoo donne la veille (378 fois sur 1 237, mesure du
+      28-10-2026, A-630), le stop baisse un jour trop tôt ; ③ le soir ne l'applique pas (A-555, dividendes à venir) : une
+      position vécue et la même jouée par le juge peuvent diverger le jour d'un détachement (A-644) ; ④ une valeur sans
+      aucune ligne (« » de couverture) est rendue sans détachement : `jouer_une_entree` la dit non couverte ; ⑤ un
+      statut « MONTANT INCONNU » porté par une ligne au rendement rempli serait crédité : la contradiction n'est pas
+      contrôlée ici (le contrat de l'écrivain l'exclut ; épreuve de la table, tests/EPREUVES_DE_LA_TABLE_DES_DIVIDENDES_Jeu_05-11-2026.py).
+    ⑩ EFFET — Lit un fichier au premier appel ; n'écrit rien.
+    ⑪ TERMINAISON — Rend la main ; lève `FileNotFoundError` si la table manque, `ValueError` si ses colonnes ne sont pas
+      celles du contrat ou si une date est illisible. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import bisect
+    if "dividendes" not in _CACHE:
+        par_mnemo, par_nom = {}, {}
+        cle = _cle_des_valeurs()
+        for l in _lire_un_tableau("TABLE_DES_DIVIDENDES.csv", "TABLE_DES_DIVIDENDES", commentaire=False):
+            _date_du_calendrier(l["date_detachement"], "date de détachement de %s" % l["mnemonique"])
+            par_mnemo.setdefault(l["mnemonique"].strip().upper(), []).append(l)
+            par_nom.setdefault(cle(l["valeur"]), []).append(l)
+        for d in (par_mnemo, par_nom):
+            for k in d:
+                d[k].sort(key=lambda l: l["date_detachement"])
+        _CACHE["dividendes"] = (par_mnemo, par_nom)
+    par_mnemo, par_nom = _CACHE["dividendes"]
+    v = str(valeur).strip()
+    lignes = par_mnemo.get(v.upper()) or par_nom.get(_cle_des_valeurs()(v)) or []
+    couverte = max((l["couverte_jusqu_au"].strip() for l in lignes), default="")
+    k = bisect.bisect_right([l["date_detachement"] for l in lignes], date_d_achat)
+    connus, inconnus = [], []
+    for l in lignes[k:]:
+        if l["rendement"].strip():
+            connus.append({"date": l["date_detachement"], "rendement": float(l["rendement"])})
+        else:
+            inconnus.append(l["date_detachement"])
+    return {"detachements": connus, "inconnus": inconnus, "couverte_jusqu_au": couverte}
 
 
 def _nombre(texte):
@@ -1000,7 +1085,23 @@ def prix_de_convention(motif, prix_sortie, objectif, stop):
     return prix_sortie
 
 
-def vendre(serie, j, vente, fin_des_donnees, seances=None):
+def _du_dividende(dividendes, appliques):
+    """Rend les clés du dividende d'une vente : rien sans dividendes demandés, sinon le total par titre et la liste.
+
+    ① RÔLE — Écrire une fois (R-708) ce que chaque sortie de `vendre` ajoute quand R-113 s'applique. ② CONTEXTE
+    D'APPEL — `vendre`, à chacun de ses quatre retours chiffrés. ③ ENTRÉE — `dividendes` : ce que `vendre` a reçu ·
+    `appliques` : les (date, montant par titre) détachés pendant la position. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE
+    valeur : {} si `dividendes` vaut None (la vente d'avant, à l'identique), sinon {« dividende » : somme en euros par
+    titre, « detachements » : la liste}. [rend: 1] ⑥ TRAITEMENT — somme. ⑦ UNITÉ — euros par titre. ⑧ POURQUOI — un
+    appelant qui ne demande rien (le soir) garde exactement la sortie d'avant. ⑨ CE QUI CLOCHE — — ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    if dividendes is None:
+        return {}
+    return {"dividende": sum(m for _, m in appliques), "detachements": list(appliques)}
+
+
+def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
     """Dit quand et à quel prix se revend un achat fait à l'ouverture de la séance `j` : LA décision de vente, pour tout le dépôt.
 
     ① RÔLE — Le seul endroit où se décide une vente : à partir d'un achat à l'ouverture de la séance `j`, rendre le
@@ -1022,7 +1123,10 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None):
       posée par `seance_d_echeance` (le soir la porte dans la position, depuis le 27-11-2026, lot L2) · `seances` : le
       calendrier des séances, liste triée AAAA-MM-JJ (`calendrier_des_seances`), sur lequel se compte `horizon`
       (R-112) ; None : les dates de `serie` elle-même — l'ancien compte en lignes, gardé pour les appelants sans
-      calendrier (voir ⑨) · `fin_des_donnees` :
+      calendrier (voir ⑨) · `dividendes` (lot D, 03-12-2026, R-113) : None — aucun dividende appliqué, la vente
+      d'avant (le soir) — ou la liste `detachements` de `dividendes_de_la_position` ({« date », « rendement »}, triée) ;
+      un détachement après la séance d'achat baisse l'objectif et le stop du montant, à partir de la première séance de
+      la série datée de ce jour ou après · `fin_des_donnees` :
       `"vendre"` (le juge rejoue un passé fini : une série qui s'arrête avant l'échéance vend à la dernière clôture)
       ou `"garder"` (le soir vit un présent qui continue : la position reste ouverte).
     ④ CONDITIONS D'ENTRÉE — `0 <= j < len(serie)` ; `vente` porte exactement l'un de `horizon` et `echeance`, et
@@ -1032,7 +1136,10 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None):
       (`"vendre"` : aucune séance après lui) ; sinon un dictionnaire de six clés — `pe` (l'ouverture de `serie[j]`),
       `px` (le prix de vente), `motif` (`SL_GAP`, `TP_GAP`, `SL`, `TP` ou `HORIZON`), `date_sortie`, `objectif` et
       `stop` (les deux seuils en euros, pour le prix de convention ; `stop` vaut `COMMUN.STOP_AUCUN` sans stop, et
-      aucun motif `SL…` n'est alors possible). UNE ÉCHÉANCE SANS COURS POUR LA VALEUR (un trou, une suspension) vend
+      aucun motif `SL…` n'est alors possible). AVEC `dividendes` (lot D), DEUX clés de plus : `dividende` (euros PAR
+      TITRE, la somme des montants détachés pendant la position, séance de sortie comprise) et `detachements` (la liste
+      des (date, montant en euros par titre) appliqués) ; `objectif` et `stop` sont alors ceux EN VIGUEUR à la sortie,
+      baissés. UNE ÉCHÉANCE SANS COURS POUR LA VALEUR (un trou, une suspension) vend
       à l'OUVERTURE de la première séance cotée après elle, motif `HORIZON` (R-112 ②). En `"vendre"`, un achat suivi de
       moins de
       `horizon` séances (aucune séance cotée à l'échéance ni après) est vendu à la dernière clôture connue, motif
@@ -1097,6 +1204,9 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None):
       une séance : une journée de bourse pour une valeur, avec son ouverture, son plus haut, son plus bas, sa clôture et son volume.
       une valeur : une entreprise cotée du CAC 40, telle qu'elle est nommée dans les fichiers du projet
     """
+    # R-113 (lot D, 03-12-2026) : le montant d'un détachement = rendement × clôture de la séance qui le précède dans
+    # CETTE série (règle du fragment DIV) ; il baisse l'objectif et le stop dès la première séance datée du détachement
+    # ou après, et s'ajoute au gain (`dividende`, par titre). Les seuils baissés restent arrondis à cinq décimales (n°311).
     if fin_des_donnees not in ("vendre", "garder"):
         raise ValueError("vendre : fin_des_donnees %r inconnue ; \"vendre\" (le juge) ou \"garder\" (le soir, le "
                          "radar)" % (fin_des_donnees,))
@@ -1143,20 +1253,33 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None):
     # UN PARCOURS PAR RANG, SANS COPIE DE LA SÉRIE : la boucle s'arrête à l'échéance ; seule une vente sans durée
     # parcourt la série jusqu'au bout, comme avant (mesure du lot L2 : une copie `serie[j:]` à chaque vente ralentissait
     # le juge sur les longues séries).
+    _a_detacher = [x for x in (dividendes or []) if x["date"] > serie[j]["date"]]
+    _appliques = []
     for k in range(j, len(serie)):
         b = serie[k]
+        while _a_detacher and _a_detacher[0]["date"] <= b["date"]:
+            _x = _a_detacher.pop(0)
+            _montant = _x["rendement"] * serie[k - 1]["close"]   # k > j : le détachement est après la séance d'achat
+            if not (_montant >= 0.0 and _montant != float("inf")):
+                raise ValueError("vendre : montant de dividende %r le %s (rendement %r)" % (_montant, _x["date"],
+                                                                                          _x["rendement"]))
+            objectif = round(objectif - _montant, 5)
+            if stop != float("-inf"):
+                stop = round(stop - _montant, 5)
+                stop_rendu = stop
+            _appliques.append((_x["date"], _montant))
         if echeance is not None and b["date"] > echeance:
             # L'ÉCHÉANCE N'A PAS DE COURS POUR LA VALEUR (R-112 ② : « la vente se fait à l'ouverture de la reprise ») :
             # la première séance cotée après elle vend à son ouverture, le premier prix possible.
             return {"pe": pe, "px": b["open"], "motif": "HORIZON", "date_sortie": b["date"],
-                    "objectif": objectif, "stop": stop_rendu}
+                    "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
         r = tester_seance(b, objectif, stop)
         if r:
             return {"pe": pe, "px": r[0], "motif": r[1], "date_sortie": b["date"],
-                    "objectif": objectif, "stop": stop_rendu}
+                    "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
         if echeance is not None and b["date"] == echeance:
             return {"pe": pe, "px": b["close"], "motif": "HORIZON", "date_sortie": b["date"],
-                    "objectif": objectif, "stop": stop_rendu}
+                    "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
     # LA SERIE S'ARRETE AVANT L'ECHEANCE (ou il n'y en a pas) : le soir GARDE la position, le juge,
     # qui rejoue un passe fini, la VEND a la derniere cloture (RealTest : « when the data ends before the test does »).
     if fin_des_donnees == "garder" or j + 1 >= len(serie):
@@ -1168,7 +1291,7 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None):
     # C'est la marque « NON TERMINÉE » de R-505 v2 (A-1100) : jamais une vente HORIZON au dernier cours.
     motif = _motif_fin_des_donnees() if aucune else "HORIZON"
     return {"pe": pe, "px": dernier["close"], "motif": motif, "date_sortie": dernier["date"],
-            "objectif": objectif, "stop": stop_rendu}
+            "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
 
 # ══════════════════════════════════════════════════════════════
 # CALIBRAGE — reproduire des résultats connus AVANT tout usage (A-550 ④, ÉTUDE 18 A5).

@@ -180,6 +180,7 @@ TTF = "donnees/VALEURS_TTF.csv"
 POS = "donnees/claude_positions_ouvertes.csv"
 SIG = "donnees/signaux_du_jour.json"
 COURS = "donnees/cours_maitre.csv"
+DIVIDENDES = "donnees/TABLE_DES_DIVIDENDES.csv"   # réunion M1 (03-12-2026) : R-113 du lot D, lu par le juge à côté du module
 CONTRATS = "programmes/CONTRATS_DES_FICHIERS.py"
 JUGE = "programmes/JUGE_DES_STRATEGIES.py"
 TENIR = "programmes/TENIR_LES_POSITIONS.py"
@@ -924,7 +925,10 @@ def ecarts_d_une_vente(serie, op, tp, sl, h, mod_pos, bareme):
     ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     j = [b["date"] for b in serie].index(op["date_entree"])
-    v = mod_pos.vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")
+    # lot D (03-12-2026, R-113, A-656) : le juge passe à `vendre` les détachements de la position ; le rejeu aussi,
+    # par la même lecture (`dividendes_de_la_position`, R-708), et le dividende rendu entre dans le gain recalculé
+    _div = mod_pos.dividendes_de_la_position(op["valeur"], op["date_entree"])["detachements"]
+    v = mod_pos.vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre", dividendes=_div)
     if v is None:
         return ["vendre ne rend rien"]
     q = mod_pos.CAPITAL / v["pe"]
@@ -935,8 +939,8 @@ def ecarts_d_une_vente(serie, op, tp, sl, h, mod_pos, bareme):
             abs(fr - op["frais"]) > 1:
         rendu.append("écrit (%s, %s, %s) · rejoué (%s, %s, %s)" % (op["px"], op["motif"], op["date_sortie"], v["px"],
                                                                  v["motif"], v["date_sortie"]))
-    if "net" in op and abs(q * (v["px"] - v["pe"]) - fr - op["net"]) > 0.01:
-        rendu.append("gain écrit %.2f · recalculé %.2f" % (op["net"], q * (v["px"] - v["pe"]) - fr))
+    if "net" in op and abs(q * (v["px"] - v["pe"]) + q * v["dividende"] - fr - op["net"]) > 0.01:
+        rendu.append("gain écrit %.2f · recalculé %.2f" % (op["net"], q * (v["px"] - v["pe"]) + q * v["dividende"] - fr))
     return rendu
 
 
@@ -2491,7 +2495,8 @@ def fabriquer_l_etalonnage(racine, E):
 
 def completer_r_pour_l_etalon(racine, R):
     """Pose dans R ce que l'étalon RÉEL de C5 exige du dépôt calibré : les valeurs taxées réelles de 2024 et après, et
-    le fichier des corrections décidées des comptes un jeton (A-952).
+    le fichier des corrections décidées des comptes un jeton (A-952) ; depuis la réunion M1 (03-12-2026, R-113 du lot D),
+    les détachements réels de 2024 et après de la table des dividendes.
     ① RÔLE — que ② JOUER_LES_VERSIONS (par le juge) et la mesure se calibrent sur le dépôt fabriqué au lieu de
     s'arrêter faute d'une donnée que le dépôt réel porte. ② CONTEXTE D'APPEL — `passage_bout_en_bout`, après
     `fabriquer_l_etalonnage`, AVANT le contrôle statique `partages_avec_le_reel` (hors de la garde A-945 : lectures du
@@ -2530,6 +2535,27 @@ def completer_r_pour_l_etalon(racine, R):
         for l in ajout:
             w.writerow(l)
     copier_un_reglage(racine, R, corrections)
+    # RÉUNION M1 (03-12-2026) : le juge applique R-113 depuis le lot D (A-656) — `MODULE_POSITIONS.dividendes_de_la_position`
+    # lit donnees/TABLE_DES_DIVIDENDES.csv À CÔTÉ du module, donc celui de R, et l'étalon de C5 (refait par le lot D) a
+    # ses sorties baissées des détachements. Mesuré le 03-12-2026 (répétition générale, E2) : sans table dans R, « le
+    # juge des stratégies ne se calibre pas ». Même geste que VALEURS_TTF : les lignes RÉELLES dont le détachement est
+    # de 2024 ou après, jamais avant (aucune donnée 2000-2023 dans R).
+    f_div_r, f_div = os.path.join(R, DIVIDENDES), os.path.join(racine, DIVIDENDES)
+    entete_reel_d, reelles_d = lire_csv(f_div)
+    if os.path.exists(f_div_r):
+        entete_r_d, fab_d = lire_csv(f_div_r)
+        if entete_r_d != entete_reel_d:
+            raise RuntimeError("TABLE_DES_DIVIDENDES : en-tête fabriqué %r, réel %r" % (entete_r_d, entete_reel_d))
+    else:
+        fab_d = []
+        with open(f_div_r, "w", encoding="utf-8", newline="") as fh:
+            csv.DictWriter(fh, fieldnames=entete_reel_d, lineterminator="\n").writeheader()
+    deja_d = {(l["mnemonique"], l["date_detachement"]) for l in fab_d}
+    with open(f_div_r, "a", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=entete_reel_d, lineterminator="\n")
+        for l in reelles_d:
+            if l["date_detachement"] >= "2024-01-01" and (l["mnemonique"], l["date_detachement"]) not in deja_d:
+                w.writerow(l)
 
 
 def completer_l_etalonnage(R, E, cours, jusqu_au, sabotage):

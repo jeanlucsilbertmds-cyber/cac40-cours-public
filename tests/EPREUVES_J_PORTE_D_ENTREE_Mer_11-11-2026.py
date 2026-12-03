@@ -221,6 +221,8 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
       d'un sabotage présent UNE fois dans la copie.
     ⑤ SORTIE — UNE valeur : {fin_coupee, frontiere, fige, debut_examen}. [rend: 1]
     ⑥ TRAITEMENT — copier programmes et fichiers ; appliquer le sabotage à la copie AVANT tout calcul d'empreinte ;
+      SIMULER une grille R-505 v2 entièrement branchée (`poser_la_grille` de la répétition générale, lot M1FUS8 : le
+      garde-fou A-1067 de la porte refuserait sinon tout verdict) ;
       écrire la table de la loi, les cours, les signaux, le registre des
       stratégies (modèle : la vraie ligne C5E10-QA-V1, R-732) ; avec `figer_les_types` : l'indice FABRIQUÉ sur les
       cours fabriqués (`indice_fabrique` de la répétition ; l'indice réel n'est jamais copié), la frontière décidée DU
@@ -235,7 +237,7 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
       nomme pas le découpage figé ; JQ-4 : la frontière d'un dépôt est la sienne (CONTRATS.FRONTIERE_70_30_DECIDEE).
     ⑨ CE QUI CLOCHE — ① Sans `figer_les_types` (appel de la répétition générale), les déclarations J portent encore
       l'ancien format : la porte réparée les refuserait ; la répétition ne les juge pas. ③ Les premières séances
-      fabriquées (la fenêtre de volatilité, 20 séances au réglage `fenetre_de_volatilite` mesuré le 03-12-2026) n'ont
+      fabriquées (la fenêtre de volatilité : le réglage `fenetre_de_volatilite`, 21 séances depuis le lot T — A-1215, A-1218, 03-12-2026) n'ont
       pas de type (« INCONNU ») : une opération achetée ce jour-là rend le contrôle ⑦ INCONNU (« un jour sans type
       n'est jamais rangé d'office », R-505 v2 étape 3) ; les années d'examen commencent donc après elles — l'examen
       perd ces séances, les cas gardent leur sens. ② Les types sont figés sur les
@@ -265,9 +267,23 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
         if texte_s.count(avant_s) != 1:
             raise LookupError("sabotage : texte visé présent %d fois dans %s" % (texte_s.count(avant_s), f_s))
         open(p_s, "w", encoding="utf-8").write(texte_s.replace(avant_s, apres_s))
+    # LA GRILLE SIMULÉE BRANCHÉE (lot M1FUS8, 03-12-2026) : depuis que la porte appelle le garde-fou A-1067
+    # (`JUGER_UNE_FICHE._refus_de_la_grille`), tout verdict est refusé tant que la grille réelle a des lignes décidées non
+    # branchées ; le dépôt fabriqué SIMULE une grille entièrement branchée pour que ses fiches passent le regard (la
+    # fonction et sa raison : `poser_la_grille` de la répétition générale, R-708). Le garde-fou réel est éprouvé par
+    # la répétition générale, étape E5G.
+    charger(os.path.join(source, "tests", REPETITION), "repetition_pour_j_grille").poser_la_grille(dossier, source, True)
     ref = [f for f in os.listdir(os.path.join(source, "donnees")) if f.startswith("REFERENTIEL_VALEURS")]
     for f in ref:
         shutil.copy(os.path.join(source, "donnees", f), os.path.join(dossier, "donnees", f))
+    # RÉUNION M1 (03-12-2026) : depuis le lot D (R-113, A-656) le juge lit donnees/TABLE_DES_DIVIDENDES.csv à chaque
+    # opération (`MODULE_POSITIONS.dividendes_de_la_position`) et s'arrête si elle manque. Les valeurs du dépôt sont
+    # FABRIQUÉES : elles ne détachent aucun dividende. La table posée ici porte l'EN-TÊTE réel (lu dans la source, une
+    # seule écriture du contrat) et AUCUNE ligne — jamais une donnée réelle de 2000-2023.
+    with open(os.path.join(source, "donnees", "TABLE_DES_DIVIDENDES.csv"), encoding="utf-8") as f_div:
+        entete_div = f_div.readline()
+    with open(os.path.join(dossier, "donnees", "TABLE_DES_DIVIDENDES.csv"), "w", encoding="utf-8") as f_div:
+        f_div.write(entete_div)
     sys.path.insert(0, os.path.join(source, "tests"))
     b = charger(os.path.join(source, "tests", "EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py"), "epreuve_b_table")
     os.makedirs(os.path.join(dossier, "gouvernance"))
@@ -437,7 +453,7 @@ def figer_les_types_du_depot(source, dossier, dates):
     RG = charger(os.path.join(source, "tests", REPETITION), "repetition_pour_j")
     RG.indice_fabrique(dossier)
     frontiere = dates[int(0.70 * len(dates))]
-    RG.poser_la_frontiere(dossier, frontiere)
+    RG.poser_la_frontiere(dossier, frontiere, dates[-1])      # lot M1FUS8 : et SA fin des années d'examen (R4-2)
     os.makedirs(os.path.dirname(os.path.join(dossier, FIGE_J)), exist_ok=True)
     code, dit = RG.lancer(dossier, "programmes/DATER_LES_TYPES_DE_MARCHE.py", dossier, "figer", dates[-1],
                           os.path.join(dossier, FIGE_J))
@@ -588,9 +604,16 @@ def cas(dossier):
        "k %r · seuil %r" % ({c: kk.get(c) for c in ("k", "k_des_versions", "autres_strategies_jugees")},
                             r.get("seuil_de_preuve")))
     # V9 — BONNE-C, l'appelant dit cas 2, la déclaration dit 1 : jamais Validée
+    # RECALÉ (lot M1FUS7, S07 SURVIT sur GitHub, passages 46167517547 puis 47080205730) : depuis JQ-4 (la frontière
+    # confrontée AVANT le regard, au cas 2 seulement), un appelant CRU sur « cas 2 » est refusé par la frontière (BONNE-C,
+    # déclarée en cas 1, n'a pas d'années d'examen à la frontière décidée) : NON JUGEABLE, ⑧ INCONNU — les deux attentes
+    # tenaient sans que le cas soit lu à la déclaration. V9 exige donc AUSSI ce qu'il dit éprouver : la porte NOMME
+    # l'écart (raison « cas ») et le chemin du cas 2 n'a pas été pris (aucune raison « frontiere_70_30 »)
     r = juger("BONNE-C", "2")
+    raisons_v9 = (r.get("lu") or {}).get("raisons") or {}
     ok("V9 cas 2 annoncé, cas 1 déclaré : pas Validée, ⑧ INCONNU", r["verdict"] != VAL
-       and etats(r).get("surapprentissage") == "INCONNU", dit(r))
+       and etats(r).get("surapprentissage") == "INCONNU" and "cas" in raisons_v9
+       and "frontiere_70_30" not in raisons_v9, "%s · raisons %s" % (dit(r), sorted(raisons_v9)))
     # V10 — FIN-COUPEE : une vente après la fin des années d'examen
     r = juger("FIN-COUPEE")
     ok("V10 vente après la fin des années d'examen : NON TRANCHÉE (DONNÉES DE CHOIX) par ②", r["verdict"] == NT

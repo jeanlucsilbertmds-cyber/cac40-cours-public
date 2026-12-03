@@ -56,7 +56,11 @@ DECL = "programmes/DECLARER_UNE_STRATEGIE.py"
 # (28-11-2026, réunion I1) la grille appelle `MODULE_CONTROLE_2_DU_HASARD.controle_2` (contrôle ⑥, A-1081), qui importe
 # MODULE_QUAND_JOUER : les deux voisins sont copiés avec elle.
 VOISINS = ("programmes/CONTRATS_DES_FICHIERS.py", "programmes/COMMUN.py", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
-           "programmes/MODULE_QUAND_JOUER.py")
+           "programmes/MODULE_QUAND_JOUER.py",
+           # (lot M1FUS7) le registre des essais lit la marque de moulinette par VERIFIER_LA_CHAINE.marque_de depuis le
+           # lot M1FUS6 (`_unite_du_regard`), importé du DOSSIER DU MODULE : la copie du bloc doit le porter (G15 rouge
+           # sur GitHub, passage 47080205730 : « No module named 'VERIFIER_LA_CHAINE' »)
+           "programmes/VERIFIER_LA_CHAINE.py")
 
 # LES SABOTAGES : (fichier, texte présent UNE fois, remplacement). Chacun retire ce qu'un cas teste.
 SABOTAGES = {
@@ -163,7 +167,11 @@ SABOTAGES = {
     "Y04_chevauchement_strict": [(ESSAIS, "if p[0] <= examen[1] and examen[0] <= p[1]:", "if p[0] < examen[1] and examen[0] < p[1]:")],
     "Y05_refutee_sans_regard_unique": [(GRILLE, 'c["annees_d_examen"]["etat"] == "PASSE" and c["regard_unique"]["etat"] == "PASSE"',
                                         'c["annees_d_examen"]["etat"] == "PASSE"')],
-    "Y06_regard_de_toutes_les_fiches": [(ESSAIS, '        if perimetre != "toutes" and e["fiche_id"] not in perimetre:\n            continue',
+    # Y06 RECIBLÉ (lot M1FUS7) : le lot M1FUS4 a ajouté au filtre du périmètre la clause des reçus d'envoi ; même visée
+    # (toute entrée, de toute fiche, devient un regard)
+    "Y06_regard_de_toutes_les_fiches": [(ESSAIS, '        if perimetre != "toutes" and e["fiche_id"] not in perimetre \\\n'
+                                                 '                and not set(versions_d_un_recu_d_envoi(e) or ()) & set(perimetre):\n'
+                                                 '            continue',
                                          '        if False:\n            continue')],
     "Y07_strictesse_ignoree": [(GRILLE, '    if (sens == "<=" and not valeur <= ref) or (sens == ">=" and not valeur >= ref):',
                                 '    if False:')],
@@ -464,7 +472,11 @@ def cas(copie, racine):
     _types = lambda ss: {s: ("HAUSSE_CALME" if i < len(ss) // 2 else "BAISSE_CALME") for i, s in enumerate(ss)}
     _case = C.MARQUE_DES_TYPES_DE_MARCHE_FIGES + " fictif.csv @ " + "0" * 16
     epoques_args = dict(epoques_declarees=_case, types_des_seances_d_examen=_types(seances),
-                        annees_d_examen="%s..%s" % (seances[0], seances[-1]), seances_d_examen=seances)
+                        annees_d_examen="%s..%s" % (seances[0], seances[-1]), seances_d_examen=seances,
+                        # lot J (03-12-2026) : le contrôle 3 du jour même reçoit le réglage et le découpage du jour
+                        # même ; ici une version « toujours », toutes les séances en hausse calme
+                        ou_la_version_joue={"quand_jouer": "toujours", "jour_meme": True,
+                                            "types_du_jour_meme": {s: "HAUSSE_CALME" for s in seances}})
 
     def g_base(**kw):
         """La grille sur la bonne stratégie, tout fourni, avec des remplacements. ① RÔLE — un appel de référence.
@@ -510,7 +522,8 @@ def cas(copie, racine):
             premier_controle_bloquant=r["premier_controle_bloquant"],
             k={c: 1 for c in C.K_DU_VERDICT} | {"compte": C.COMPTES_DE_K[0]}, seuil_de_preuve=r["seuil_de_preuve"],
             controles=r["controles"],
-            affichages={a: {"valeur": None, "confiance": None, "raison": ""} for a in C.AFFICHAGES_DU_VERDICT},
+            affichages={a: {"etat": "INCONNU", "valeur": None, "confiance": None, "raison": ""}   # v2 (lot A)
+                        for a in C.AFFICHAGES_DU_VERDICT},
             empreinte_code_juge="z", preenregistrement="p"), "VERDICT")
 
     def g1():
@@ -589,7 +602,10 @@ def cas(copie, racine):
         m5 = len(s5) // 2      # les époques suivent la période de ces opérations (deux moitiés)
         base5 = dict(ops=rares, point_mort_pct=50.0, hasard=hz,
                      epoques_declarees=_case, types_des_seances_d_examen=_types(s5),
-                     annees_d_examen="%s..%s" % (s5[0], s5[-1]), seances_d_examen=s5)
+                     annees_d_examen="%s..%s" % (s5[0], s5[-1]), seances_d_examen=s5,
+                     # lot J : le contrôle 3 du jour même suit la période de ces opérations
+                     ou_la_version_joue={"quand_jouer": "toujours", "jour_meme": True,
+                                         "types_du_jour_meme": {s: "HAUSSE_CALME" for s in s5}})
         r = g_base(**base5)
         # (lot GRILLE, 28-11-2026 : R-505 v2, A-1084 : le taux face au point mort est AFFICHÉ, il ne décide pas)
         ok("G5 C7 : taux sous le point mort → BLOQUE affiché, la stratégie reste Validée",
@@ -1126,6 +1142,32 @@ def cas(copie, racine):
                 ("un type d'une seule opération", dict(ops=ep_seule, **ep_args), "PASSE"),
             ],
         }
+        # LOT J (03-12-2026) : le contrôle 3 du jour même (`types_ou_elle_joue`) — les types se lisent au jour du
+        # SIGNAL de chaque opération ; avant ep_s[90] hausse calme, ensuite baisse agitée
+        def ou(ops, qj="toujours", sans=()):
+            """Le réglage et le découpage du jour même de ces opérations. ① RÔLE — l'entrée du contrôle 3.
+            ② CONTEXTE D'APPEL — G14. ③ ENTRÉE — les opérations, le réglage, des dates à retirer du découpage.
+            ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : les arguments de g_base. [rend: 1]
+            ⑥ TRAITEMENT — un type par date de signal. ⑦ UNITÉ — —. ⑧ POURQUOI — vérité connue. ⑨ CE QUI CLOCHE — —.
+            ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+            types = {o["date_signal"]: ("HAUSSE_CALME" if o["date_signal"] < ep_s[90] else "BAISSE_AGITEE")
+                     for o in ops if o["date_signal"] not in sans}
+            return dict(ops=ops, ou_la_version_joue={"quand_jouer": qj, "jour_meme": True,
+                                                     "types_du_jour_meme": types})
+        pertes_franches = [-300.0 - 7 * i for i in range(30)]
+        tj_perdant, tj_tiede = deux(franche, pertes_franches), deux(franche, tiede)
+        tj_rare, tj_aucune = deux(franche, [-5000]), ops_synthetiques(franche)[0]
+        frontieres["types_ou_elle_joue"] = [
+            ("30 pertes différentes dans la baisse agitée : perdant à coup sûr", ou(tj_perdant), "BLOQUE"),
+            ("perdant tiède (p ≈ 0,3) : pas de preuve", ou(tj_tiede), "PASSE"),
+            ("une seule perte : trop peu pour prouver (A-1107)", ou(tj_rare), "PASSE"),
+            ("aucune opération dans trois types (A-1113)", ou(tj_aucune), "PASSE"),
+            ("réglage HAUSSE, un achat en baisse : INCONNU", ou(tj_rare, "HAUSSE"), "INCONNU"),
+            ("réglage BAISSE : la hausse n'est pas jugée, mais un achat y tombe : INCONNU", ou(tj_perdant, "BAISSE"),
+             "INCONNU"),
+            ("jour du signal absent du découpage : INCONNU (A-1118 (b))",
+             ou(tj_rare, sans=(tj_rare[-1]["date_signal"],)), "INCONNU"),
+        ]
         # ④ (A-782) : minimum = arrondi supérieur de ln(seuil) ÷ ln(1 − q) ; 6 opérations, 3 perdantes, q = 1/2 → minimum = log2(1/seuil)
         six = ops_synthetiques([900, -300] * 3)[0]
         frontieres["observations_independantes"] = [

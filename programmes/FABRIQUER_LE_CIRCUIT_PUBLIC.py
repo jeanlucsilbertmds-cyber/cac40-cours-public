@@ -1982,7 +1982,12 @@ except (OSError, ValueError) as _e:
 # 73 → 74 le 03-12-2026 (essai-m1-chemin, A-1077, A-1201 : l'épreuve « RepetitionGenerale », la stratégie témoin de bout
 # en bout jusqu'au juge sur main ; la table était pleine, et rien ne se retire sans accord). Demande « toutes » (69 codes
 # simples, pointe de 40 caractères) mesurée à 954 octets, sous TAILLE_DE_DEMANDE.
-EPREUVES_AU_PLUS = 74
+# 74 → 76 le 03-12-2026 (réunion M1 du plan R505, A-1229, A-1230 : « ProuverLesLignes », le prouveur des lignes de la
+# grille sur toutes les lignes, reçu imprimé — M1FUS13_POUR_SUPERVISEUR §7 — et « GrilleR505Sabot », le --saboter
+# complet de l'épreuve de la grille, E1 du superviseur R-759 de fusion13 ; la table était pleine, et rien ne se retire
+# sans accord). Demande « toutes » (71 codes simples, pointe de 40 caractères) mesurée à 987 octets, sous
+# TAILLE_DE_DEMANDE (1 000) : la prochaine entrée simple la fera dépasser — à trancher avant d'en ajouter une.
+EPREUVES_AU_PLUS = 76
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

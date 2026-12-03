@@ -220,6 +220,10 @@ TR.preenregistrer = lambda *a, **k: pre.append(a) or "regard"
 # la garde 5b (lot M1FUS3, 03-12-2026) confronte la déclaration d'une version à celle de sa mère : elle fait partie de
 # la lecture de la déclaration, REMPLACÉE ci-dessus ; ce dépôt n'a pas de fichier des déclarations
 JU._declaration_de_version_refusee = lambda racine, fiche, decl: ([], "")
+# le garde-fou de la grille (lot M1FUS8, 03-12-2026, A-1067) refuse tout verdict tant que la grille réelle a des lignes
+# décidées non branchées ; ce dépôt n'a pas de grille : il est REMPLACÉ comme les autres portes, l'épreuve visant
+# « quand jouer » (le garde-fou réel est éprouvé par la répétition générale, étape E5G)
+JU._refus_de_la_grille = lambda racine: []
 def juger(f):
     C.lire_les_fiches = lambda racine: {f["id"]: f}
     try:

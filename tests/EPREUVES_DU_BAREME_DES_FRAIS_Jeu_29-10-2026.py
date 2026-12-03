@@ -802,7 +802,9 @@ def epreuves(sab):
             "    if o['date_entree'] != o['date_sortie'] and liste.get((o['date_entree'][:4], inv.get(o['valeur']))) == 'OUI':\n"
             "        taxe = 100000.0 * (" + repr(PIEGE_TAXE_AVANT) + " if o['date_entree'] <= '2026-04-30' else " + repr(PIEGE_TAXE_APRES) + ")\n"
             "    att = " + repr(PIEGE_COURTAGE) + " * 100000.0 + " + repr(PIEGE_COURTAGE) + " * q * o['px'] + taxe\n"
-            "    if abs(o['frais'] - att) > 0.01 or abs(o['net'] - (q * (o['px'] - o['pe']) - o['frais'])) > 0.01:\n"
+            # lot D (03-12-2026, R-113, A-656) : le gain porte aussi le dividende brut détaché pendant la position ;
+            # cette épreuve garde les FRAIS, le dividende est éprouvé par tests/EPREUVES_DU_LOT_D_Jeu_03-12-2026.py (D1)
+            "    if abs(o['frais'] - att) > 0.01 or abs(o['net'] - (q * (o['px'] - o['pe']) + o['dividende'] - o['frais'])) > 0.01:\n"
             "        faux.append((o['valeur'], o['date_entree'], round(o['frais'], 2), round(att, 2), round(o['net'], 2)))\n"
             "taxees = sum(1 for o in ops if o['date_entree'] != o['date_sortie'] and liste.get((o['date_entree'][:4], inv.get(o['valeur']))) == 'OUI')\n"
             "print('OPS', len(ops), 'TAXEES', taxees, 'FAUX', faux[:3])\n"
@@ -847,7 +849,7 @@ def epreuves(sab):
             "      'MIN %.4f MAX %.4f' % (min(pms), max(pms)))\n")
     c, o = run(d, "-c", code)
     m15 = re.search(r"OPS (\d+) TAXEES (\d+) FAUX (\[.*\])", o)
-    dire("E15 vrai `jouer` au barème piège : chaque opération paie ses frais à la main, gain = variation − frais",
+    dire("E15 vrai `jouer` au barème piège : chaque opération paie ses frais à la main, gain = variation + dividende − frais",
          c == 0 and m15 and int(m15.group(1)) > 10 and int(m15.group(2)) > 0 and m15.group(3) == "[]",
          o.strip()[-200:])
     m15b = re.search(r"MIN (\S+) MAX (\S+)", o)

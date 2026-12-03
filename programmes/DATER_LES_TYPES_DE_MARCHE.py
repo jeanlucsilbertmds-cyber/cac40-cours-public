@@ -14,11 +14,12 @@ d'après la relecture V1. Simulation uniquement.
   de Lunde et Timmermann (2004) ; ② le calme et l'agité se mesurent par la volatilité des rendements quotidiens sur
   une fenêtre glissante, comparée à un centile de toute la période.
 ② CONTEXTE D'APPEL — À la main, ou importé (`dater`, `types_aux_dates`, `figer`, `lire_le_fige`, `mesurer`,
-  `lire_les_reglages`). Aucun appelant au 27-11-2026 : le juge, la moulinette et la météo ne le lisent pas encore
+  `lire_les_reglages`, `sensibilite`, `epoques_non_terminees`). Aucun appelant au 27-11-2026 : le juge, la moulinette et la météo ne le lisent pas encore
   (étapes suivantes du plan R505, W2a).
 ③ ENTRÉE — argv[1] : la racine du dépôt · argv[2] facultatif : `mesures` (affiche la sensibilité), `ecrire` suivi
   d'un chemin (une ligne par séance au contrat TYPES_DE_MARCHE), ou `figer` suivi d'une date de fin AAAA-MM-JJ et
-  d'un chemin (découpage figé de la période, avec sa fiche d'empreintes).
+  d'un chemin (découpage figé de la période, avec sa fiche d'empreintes et, à côté, sa sensibilité aux autres seuils
+  et fenêtres — lot T, 03-12-2026).
 ④ CONDITIONS D'ENTRÉE — donnees/sources_indice/INDICE_CAC40.csv (contrat INDICE_CAC40), donnees/CALENDRIER_EURONEXT.csv
   et donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv (contrat REGLAGES_DES_TYPES_DE_MARCHE) existent.
 ⑤ SORTIE — Lancé à la main : UN code de sortie, 0 si le découpage a été fait, 2 sinon (fichier absent ou faux,
@@ -51,7 +52,7 @@ d'après la relecture V1. Simulation uniquement.
   va au 2026-11-11 : `types_aux_dates` rend INCONNU ces dates (jamais rangées d'office) ; prolonger l'indice reste à
   faire avant le branchement au juge.
 ⑩ EFFET — Lit trois fichiers et l'horloge (par le calendrier) ; n'écrit que les chemins donnés après `ecrire` ou
-  `figer`.
+  `figer` (avec `figer` : le CSV, sa fiche « .fige.json » et sa sensibilité « .sensibilite.csv »).
 ⑪ TERMINAISON — Rend la main : toutes les boucles sont bornées par le nombre de séances ou de points.
 ⑫ DÉFINITIONS
   un sommet (un creux) : une séance dont la clôture est la plus haute (basse) de la fenêtre entière qui l'entoure
@@ -67,6 +68,7 @@ import csv, hashlib, importlib.util, math, os, sys
 ICI = os.path.dirname(os.path.abspath(__file__))
 REGLAGES = os.path.join("donnees", "REGLAGES_DES_TYPES_DE_MARCHE.csv")
 INDICE = os.path.join("donnees", "sources_indice", "INDICE_CAC40.csv")
+SUFFIXE_SENSIBILITE = ".sensibilite.csv"   # à côté du découpage figé (lot T, ligne E2-3)
 HAUSSE, BAISSE = "HAUSSE", "BAISSE"
 CALME, AGITE, INCONNUE = "CALME", "AGITE", "INCONNUE"
 SOMMET, CREUX = "SOMMET", "CREUX"
@@ -107,11 +109,13 @@ def lire_les_reglages(racine):
     ⑤ SORTIE — UNE valeur : un dictionnaire {paramètre: valeur}, nombres en float, textes tels quels.
       [rend: 1]
     ⑥ TRAITEMENT — ① lire · ② refuser en-tête, paramètre manquant, doublon, inconnu, unité fausse, nombre illisible,
-      fraction hors ]0 ; 1[, durée négative.
+      fraction hors ]0 ; 1[, durée négative, RAISON VIDE.
     ⑦ UNITÉ — Celle de chaque ligne : mois, séances, fraction, logarithme (écart de logarithme), ou « — ».
     ⑧ POURQUOI — Un réglage mal écrit qui passerait en silence changerait tout le découpage sans que rien ne le dise.
-    ⑨ CE QUI CLOCHE — `methode`, `durees_minimales` et `pas_de_temps` sont contrôlés sur leur liste de valeurs ; les
-      textes `source` et `raison` ne sont pas contrôlés.
+      La raison est EXIGÉE depuis le lot T (03-12-2026, ligne E2-3 de la grille) : la loi R-505 v2, étape 2 ③ (A-1078),
+      dit « Les seuils […] sont fixés par programme, avec leur raison » ; un seuil sans raison n'est pas lu.
+    ⑨ CE QUI CLOCHE — `methode`, `durees_minimales` et `pas_de_temps` sont contrôlés sur leur liste de valeurs ; la
+      `raison` n'est contrôlée que NON VIDE (son sens reste au relecteur) ; la `source` n'est pas contrôlée.
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main ou lève ValueError.
       [sort: non]
@@ -130,6 +134,9 @@ def lire_les_reglages(racine):
         nom, valeur, unite = l[0], l[1], l[2]
         if nom not in attendus:
             raise ValueError(f"réglages, ligne {n} : paramètre inconnu « {nom} »")
+        if len(l) < 5 or not l[4].strip():
+            raise ValueError(f"réglages, ligne {n} : « {nom} » sans raison (loi R-505 v2, étape 2 ③ : un seuil se fixe "
+                             f"avec sa raison)")
         if nom in lu:
             raise ValueError(f"réglages, ligne {n} : « {nom} » écrit deux fois")
         if unite != attendus[nom]:
@@ -917,21 +924,24 @@ def figer(racine, jusqu_au, chemin):
       est déclarée, le résultat écrit une fois, jamais réécrit.
     ② CONTEXTE D'APPEL — `main` (option `figer`) ; les épreuves.
     ③ ENTRÉE — `racine` : la racine du dépôt · `jusqu_au` : date AAAA-MM-JJ incluse, fin de la période datée ·
-      `chemin` : le CSV à écrire (la fiche s'écrit à `chemin` + « .fige.json »).
-    ④ CONDITIONS D'ENTRÉE — `jusqu_au` n'est pas après la dernière séance de l'indice ; ni le CSV ni la fiche
-      n'existent déjà.
+      `chemin` : le CSV à écrire (la fiche s'écrit à `chemin` + « .fige.json », la sensibilité à `chemin` +
+      SUFFIXE_SENSIBILITE).
+    ④ CONDITIONS D'ENTRÉE — `jusqu_au` n'est pas après la dernière séance de l'indice ; ni le CSV, ni la fiche, ni la
+      sensibilité n'existent déjà.
     ⑤ SORTIE — UNE valeur : la fiche (dictionnaire aux clés FIGEAGE_DES_TYPES_DE_MARCHE).
       [rend: 1]
     ⑥ TRAITEMENT — ① refuser une fin au-delà de l'indice (sinon on daterait moins que demandé, en silence) et un
       fichier existant · ② `dater(racine, jusqu_au=…)` · ③ écrire le CSV au contrat TYPES_DE_MARCHE · ④ écrire la
       fiche : période, empreintes de l'entrée, de l'indice, des réglages, du programme, du CSV, réglages, points,
-      heure de Paris.
+      heure de Paris · ⑤ APRÈS seulement : la sensibilité (`sensibilite`), écrite à côté au contrat
+      SENSIBILITE_DES_TYPES_DE_MARCHE (lot T, ligne E2-3).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Défaut D8 de la relecture V1 : dater les seuls 70 % change le type de 214 des 4 790 séances
-      (4,5 %) ; la loi (R-505 v2, étape 2 ⑤) exige un découpage figé et déclaré.
+      (4,5 %) ; la loi (R-505 v2, étape 2 ⑤) exige un découpage figé et déclaré ; étape 2 ③ : le résultat est
+      « toujours AFFICHÉ aux autres seuils », jamais rechoisi — d'où la sensibilité écrite après le figé.
     ⑨ CE QUI CLOCHE — Le refus d'écraser ne protège que le chemin donné : rien n'empêche de figer ailleurs une
       autre période ; c'est la déclaration de la stratégie qui doit nommer le fichier figé (à faire, W2a).
-    ⑩ EFFET — Écrit deux fichiers.
+    ⑩ EFFET — Écrit trois fichiers.
     ⑪ TERMINAISON — Rend la main ou lève ValueError.
       [sort: non]
     """
@@ -939,7 +949,7 @@ def figer(racine, jusqu_au, chemin):
     from zoneinfo import ZoneInfo
     c = _module("CONTRATS_DES_FICHIERS")
     fiche_chemin = chemin + ".fige.json"
-    for x in (chemin, fiche_chemin):
+    for x in (chemin, fiche_chemin, chemin + SUFFIXE_SENSIBILITE):
         if os.path.exists(x):
             raise ValueError(f"{x} existe déjà : un découpage figé ne se réécrit pas")
     tous, _, _ = lire_l_indice(racine)
@@ -958,6 +968,11 @@ def figer(racine, jusqu_au, chemin):
     assert tuple(fiche) == tuple(c.FIGEAGE_DES_TYPES_DE_MARCHE)
     with open(fiche_chemin, "w", encoding="utf-8") as f:
         json.dump(fiche, f, ensure_ascii=False, indent=1)
+    # la sensibilité s'écrit APRÈS le figé et sa fiche, qu'elle ne peut donc pas changer (jamais rechoisi, E2-3)
+    variantes = sensibilite(racine, jusqu_au, lignes)
+    with open(chemin + SUFFIXE_SENSIBILITE, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=list(c.SENSIBILITE_DES_TYPES_DE_MARCHE))
+        w.writeheader(); w.writerows(variantes)
     return fiche
 
 
@@ -996,6 +1011,89 @@ def lire_le_fige(chemin, racine=None):
     with open(chemin, encoding="utf-8", newline="") as f:
         lignes = list(csv.DictReader(f))
     return lignes, fiche
+
+
+def sensibilite(racine, jusqu_au, reference):
+    """Rend le découpage de la même période aux AUTRES seuils et fenêtres, pour l'afficher — jamais pour choisir.
+
+    ① RÔLE — Ligne E2-3 de la grille : « seuils fixés par programme avec leur raison ; résultat affiché aux autres
+      seuils, jamais rechoisi ». Dire, pour chaque variante, combien de séances de la période changeraient de sens ou
+      de type par rapport au découpage retenu.
+    ② CONTEXTE D'APPEL — `figer` (écrit le rendu à côté du figé, APRÈS lui) ; `main` l'affiche ; les épreuves.
+    ③ ENTRÉE — `racine` : la racine du dépôt · `jusqu_au` : la fin de la période, AAAA-MM-JJ incluse, ou None ·
+      `reference` : le premier rendu de `dater(racine, jusqu_au=jusqu_au)` (le découpage retenu, au réglage du fichier).
+    ④ CONDITIONS D'ENTRÉE — Celles de `dater`.
+    ⑤ SORTIE — UNE valeur : la liste des variantes, dictionnaires au contrat SENSIBILITE_DES_TYPES_DE_MARCHE, dans
+      cet ordre : Lunde et Timmermann à chaque seuil de CONTRATS.SEUILS_LT_AFFICHES (hausse et baisse au même seuil),
+      puis chaque fenêtre de CONTRATS.FENETRES_D_AGITATION_AFFICHEES (celle du réglage comprise : 0 séance changée).
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque variante : `dater(racine, surcharge, jusqu_au)` sur la MÊME période, puis
+      `sens_differents` contre `reference` et `mesurer` (époques terminées) ; une variante qui ne peut pas dater la
+      période (ValueError de `dater`) donne une ligne « impossible : … », sans arrêter les autres.
+    ⑦ UNITÉ — Séances ; seuils en fraction ; fenêtres en séances.
+    ⑧ POURQUOI — Loi R-505 v2, étape 2 ③ (A-1078, Jean-Luc, 27-11-2026 à 16h03) et ligne `seuil_hausse_baisse` de sa
+      table (Lunde et Timmermann à 15, 20 et 25 %) ; A-1215 ⑥ (Jean-Luc, 03-12-2026 à 14h09) : « toutes les fenêtres
+      sont affichées à côté, en sensibilité, et ne servent jamais à rechoisir ». Rien dans ce programme ne relit ce
+      rendu pour dater : le découpage figé ne dépend que du fichier des réglages.
+    ⑨ CE QUI CLOCHE — ① Les variantes Lunde et Timmermann gardent les durées minimales du fichier (« oui » au
+      03-12-2026) : c'est l'assemblage du lot L5 (⑨ de `dater_hausse_baisse`), aucune source ne l'emploie. ② Les deux
+      seuils de Lunde et Timmermann reçoivent la même valeur (lecture littérale de la loi, qui n'en donne qu'une). ③ Les
+      valeurs affichées sont écrites au contrat (CONTRATS_DES_FICHIERS) et AUSSI dans le programme figé de la mesure
+      d'A-1218 (etudes/FENETRE_AGITATION_A1215_Jeu_03-12-2026, liste FENETRES) : une étude figée ne s'importe pas, les
+      deux peuvent diverger si la loi change. ④ Le rapport 21/63 n'est pas affiché (voir le contrat).
+    ⑩ EFFET — Lit l'indice et les réglages une fois par variante.
+    ⑪ TERMINAISON — Rend la main ; bornée par le nombre de variantes ; une erreur autre que ValueError remonte.
+      [sort: non]
+    """
+    c = _module("CONTRATS_DES_FICHIERS")
+    variantes = [("LT %g %%" % (100 * s), "seuil_de_hausse+seuil_de_baisse", s,
+                  {"methode": "LT", "seuil_de_hausse": s, "seuil_de_baisse": s}) for s in c.SEUILS_LT_AFFICHES]
+    variantes += [("fenêtre %d séances" % f, "fenetre_de_volatilite", f, {"fenetre_de_volatilite": f})
+                  for f in c.FENETRES_D_AGITATION_AFFICHEES]
+    out = []
+    for nom, param, valeur, surcharge in variantes:
+        ligne = {"variante": nom, "parametre": param, "valeur": valeur, "seances_communes": "", "sens_changes": "",
+                 "types_changes": "", "phases_terminees": "", "motif": "", "role": c.ROLE_DE_LA_SENSIBILITE}
+        try:
+            autre, _ = dater(racine, surcharge, jusqu_au=jusqu_au)
+        except ValueError as e:
+            ligne["motif"] = f"impossible : {e}"
+        else:
+            n, ds, dt = sens_differents(reference, autre)
+            ligne.update(seances_communes=n, sens_changes=ds, types_changes=dt,
+                         phases_terminees=mesurer(autre)["phases_terminees"])
+        out.append(ligne)
+    return out
+
+
+def epoques_non_terminees(lignes):
+    """Rend les époques dont le sens n'est pas confirmé par la règle (phase_terminee = 0).
+
+    ① RÔLE — Afficher la réserve R1 de l'expert d'A-1219 (03-12-2026) : « les 8 premiers et les 8 derniers mois ne
+      peuvent pas porter de retournement ; par exemple, la hausse de janvier à août 2000 est rangée en BAISSE non
+      terminée ». La trancher revient à Jean-Luc ; ce programme la montre seulement.
+    ② CONTEXTE D'APPEL — `main` (option `figer`) ; les épreuves.
+    ③ ENTRÉE — `lignes` : le premier rendu de `dater`, ou les lignes d'un découpage figé (textes).
+    ④ CONDITIONS D'ENTRÉE — Chaque ligne porte `epoque`, `sens`, `phase_terminee`, `date`.
+    ⑤ SORTIE — UNE valeur : la liste, dans l'ordre des époques, de {epoque, sens, premiere, derniere, seances} pour
+      chaque époque dont `phase_terminee` vaut 0 (entier ou texte « 0 »).
+      [rend: 1]
+    ⑥ TRAITEMENT — regroupement par époque.
+    ⑦ UNITÉ — Dates ; séances.
+    ⑧ POURQUOI — A-1216 et A-1219 : la condition de l'expert est remplie sous réserves ; R1 n'est pas tranchée.
+    ⑨ CE QUI CLOCHE — Une époque dont les lignes ne portent pas toutes la même valeur de `phase_terminee` est rangée
+      selon sa première ligne (jamais vu : `dater` écrit une valeur par époque).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    par = {}
+    for l in lignes:
+        e = par.setdefault(int(l["epoque"]), {"epoque": int(l["epoque"]), "sens": l["sens"], "premiere": l["date"],
+                                              "derniere": l["date"], "seances": 0,
+                                              "terminee": str(l["phase_terminee"]) == "1"})
+        e["derniere"] = l["date"]; e["seances"] += 1
+    return [{k: v for k, v in e.items() if k != "terminee"} for _, e in sorted(par.items()) if not e["terminee"]]
 
 
 def _mediane(xs):
@@ -1121,9 +1219,11 @@ def main(argv):
       [rend: 1]
     ⑥ TRAITEMENT — ① découpage au réglage du fichier, avec le cours extrême encore en attente à la fin des
       données · ② `mesures` : méthodes PS et LT, seuils 15, 20, 25 %, avec et sans durées minimales, fenêtres de
-      volatilité 20 et 60 ; puis le PAS MENSUEL DES AUTEURS CONTRE LE PAS QUOTIDIEN ; puis l'effet de la fin des
+      volatilité de CONTRATS.FENETRES_D_AGITATION_AFFICHEES (5, 10, 21, 63 au 03-12-2026, A-1215) ; puis le PAS MENSUEL DES AUTEURS CONTRE LE PAS QUOTIDIEN ; puis l'effet de la fin des
       données (dater en s'arrêtant 250, 500, 1 000 et 2 000 séances plus tôt) · ③ `ecrire` : CSV au contrat ·
-      ④ `figer` : `figer(racine, jusqu_au, chemin)`.
+      ④ `figer` : `figer(racine, jusqu_au, chemin)`, puis AFFICHER la sensibilité écrite à côté (`sensibilite`, ligne
+      E2-3) et les époques NON TERMINÉES du découpage figé (`epoques_non_terminees`, réserve R1 de l'expert
+      d'A-1219, qui revient à Jean-Luc : affichée, pas tranchée).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-734 : un code non nul quand rien n'a pu se faire. La sensibilité s'AFFICHE, elle ne sert jamais
       à rechoisir un réglage après coup (R-505 v2, étape 2 ③).
@@ -1151,12 +1251,13 @@ def main(argv):
                   f"des séances depuis le dernier point peut changer — le découpage d'une période se FIGE (option figer)")
         print(f"mesures : {m}")
         if len(argv) > 2 and argv[2] == "mesures":
+            c_ = _module("CONTRATS_DES_FICHIERS")
             print("méthode;seuil;durées;fenêtre;phases_terminées;hausse_méd;baisse_méd;hausse_méd_avec_fin;cycles;"
                   "épisodes_agités;agité_méd;épisodes_calmes;calme_méd;même_type_3;même_type_10;même_type_20;même_époque_20")
             for methode in ("PS", "LT"):
                 for seuil in (0.15, 0.20, 0.25):
                     for durees in ("oui", "non"):
-                        for fen in (20, 60):
+                        for fen in c_.FENETRES_D_AGITATION_AFFICHEES:
                             s = {"methode": methode, "durees_minimales": durees, "fenetre_de_volatilite": fen}
                             s.update({"seuil_de_levee": seuil} if methode == "PS" else
                                      {"seuil_de_hausse": seuil, "seuil_de_baisse": seuil})
@@ -1188,6 +1289,16 @@ def main(argv):
             fiche = figer(racine, argv[3], argv[4])
             print(f"figé : {argv[4]} · {fiche['seances']} séances du {fiche['premiere_seance']} au {fiche['derniere_seance']} · "
                   f"empreinte de l'entrée {fiche['empreinte_entree']} · du CSV {fiche['empreinte_sortie']}")
+            relu, _ = lire_le_fige(argv[4])
+            for e in epoques_non_terminees(relu):
+                print(f"ÉPOQUE NON TERMINÉE (phase_terminee = 0) : époque {e['epoque']}, {e['sens']}, du {e['premiere']} au "
+                      f"{e['derniere']}, {e['seances']} séances — son sens n'est pas confirmé par la règle (réserve R1 "
+                      f"d'A-1219, à trancher par Jean-Luc)")
+            with open(argv[4] + SUFFIXE_SENSIBILITE, encoding="utf-8", newline="") as f:
+                sens_lignes = list(csv.DictReader(f))
+            print(f"SENSIBILITÉ ({argv[4] + SUFFIXE_SENSIBILITE}) — affichée, jamais choisie (loi R-505 v2 étape 2 ③) :")
+            for l in sens_lignes:
+                print("  " + " · ".join(f"{k} {v}" for k, v in l.items()))
         return 0
     except Exception as e:
         print(f"ÉCHEC : {type(e).__name__} : {e}")

@@ -6,25 +6,34 @@
   ligne de taxe qui a une date de début porte cette date EN TOUTES LETTRES dans sa propre colonne `source`, sous la
   forme « à compter du <jour> <mois> <année> » (« 1er » pour le premier du mois) ; ② P2 — dans chaque suite de lignes
   de taxe de même barème, même instrument et même sens, les périodes se suivent sans trou ni chevauchement (le début
-  d'une ligne est le lendemain de la fin de la précédente ; seule la dernière peut être sans fin).
+  d'une ligne est le lendemain de la fin de la précédente ; seule la dernière peut être sans fin) ; ③ P3 (lot D,
+  03-12-2026, ligne E5-TTF-TAUX de la grille R-505 v2) — chaque ligne de taxe qui a une date de début porte son TAUX en
+  toutes lettres dans sa propre colonne `source`, sous la forme « à <taux> % » (« fixé à 0,2 % », « porte à 0,4 % »),
+  le taux écrit en pourcent avec la virgule, sans zéro inutile.
 ② CONTEXTE D'APPEL — `python3 -I <ce fichier> <racine> [--saboter]`, à la main ou par la certification.
 ③ ENTRÉE — La racine du dépôt. Le barème est lu par le lecteur du circuit (MODULE_POSITIONS._lire_un_tableau, qui le
   confronte à son contrat), sur une COPIE (programmes/MODULE_POSITIONS.py, programmes/CONTRATS_DES_FICHIERS.py,
   donnees/BAREME_FRAIS.csv) dans un dossier jetable.
 ④ CONDITIONS D'ENTRÉE — Les trois fichiers existent. Sinon : code 2.
-⑤ SORTIE — Le code de sortie : 0 si P1 et P2 tiennent sur le barème tel quel (et, avec --saboter, si chaque sabotage
+⑤ SORTIE — Le code de sortie : 0 si P1, P2 et P3 tiennent sur le barème tel quel (et, avec --saboter, si chaque sabotage
   fait rougir au moins une propriété) ; 1 sinon ; 2 si un sabotage ne s'applique plus ou si une lecture échoue.
   [rend: 1]
 ⑥ TRAITEMENT — Z0 : P1 et P2 sur le barème tel quel, une ligne par ligne de taxe (sa source contient-elle sa date ?)
   · avec --saboter : chaque sabotage change le barème DE LA COPIE (texte remplacé une fois exactement), puis P1 et P2
   sont rejoués ; un sabotage « mord » si au moins une propriété rougit.
+  P3 dépend de `MODULE_POSITIONS.frais_ordre` en ce sens : le taux qu'il prélève est `taux_fraction` de la ligne, et
+  P3 exige que ce nombre soit celui que le texte officiel cité dans la ligne écrit.
 ⑦ UNITÉ — Des dates AAAA-MM-JJ et des jours civils.
-⑧ POURQUOI — Relecteur E2a du tour 3 (12-11-2026, D1, « MOYEN ») : début de la ligne 0,2 % avancé de 2012-08-01 à
+⑧ POURQUOI — P3 : le lot G (03-12-2026, A-1211) a laissé E5-TTF-TAUX non branchée parce que le taux de 0,4 % n'était
+  cité que dans la remarque, sa source ne l'écrivait pas ; la loi (R-505 v2, étape 5) exige les taux « VÉRIFIÉS sur les
+  textes officiels et portés, avec leurs sources, par donnees/BAREME_FRAIS.csv » (A-635). Relecteur E2a du tour 3 (12-11-2026, D1, « MOYEN ») : début de la ligne 0,2 % avancé de 2012-08-01 à
   2012-01-01 sur une copie → taxe prélevée à tort de janvier à juillet 2012, et l'inventaire, l'épreuve du barème et le
   calibrage restaient verts. Superviseur R-759 du même jour (marche qui fait foi) : une épreuve sur une PROPRIÉTÉ, la
   date lue dans la source de la même ligne, jamais une date recopiée dans l'épreuve ; le K3 de l'inventaire relit le
   même barème que le calcul et ne peut pas voir une donnée fausse.
-⑨ CE QUI CLOCHE — P1 vérifie que la date ÉCRITE dans la source est celle de `debut`, pas que la source dit vrai :
+⑨ CE QUI CLOCHE — P3, comme P1, vérifie que le taux ÉCRIT dans la source est celui de `taux_fraction`, pas que la
+  source dit vrai : la phrase est recopiée à la main (relevés du Chat et du lot D, 03-12-2026) · P3 accepte le taux
+  n'importe où dans la source, citation ou non. · P1 vérifie que la date ÉCRITE dans la source est celle de `debut`, pas que la source dit vrai :
   la phrase a été recopiée à la main (ligne 0,4 % : relevée le 12-11-2026 sur le BOFiP). · P1 ne porte que sur
   `debut` : les `fin` sont gardées par P2 et la ligne suivante, SAUF LA DERNIÈRE — donner une fin à la ligne 0,4 %
   (une taxe qui s'arrêterait au 2025-12-31) reste vert (relecteur E2a tour 4, R1, 12-11-2026 : consigné, non réparé). · Une ligne de taxe sans date
@@ -52,7 +61,19 @@ SABOTAGES = ("S1_debut_du_0_2_avance_au_premier_janvier", "S2_phrase_datee_retir
              # « à compter du » (`en_lettres`) n'étaient gardées par aucun sabotage ; D2 : la branche « ligne sans
              # fin suivie d'une autre » non plus
              "S5_sources_des_lignes_0_2_et_0_3_echangees", "S6_date_nue_sans_a_compter_du_dans_la_ligne_0_2",
-             "S7_ligne_de_taxe_ajoutee_apres_la_ligne_sans_fin")
+             "S7_ligne_de_taxe_ajoutee_apres_la_ligne_sans_fin",
+             # lot D (03-12-2026), P3 : un taux qui n'est plus celui de sa source, une source qui ne cite plus son taux
+             "S8_taux_0_4_porte_a_0_5", "S9_citations_du_taux_retirees_de_la_ligne_0_4")
+
+
+def en_pourcent(taux):
+    """Écrit un taux comme le texte fiscal l'écrit. ① RÔLE — « 0,4 » pour 0.004. ② CONTEXTE D'APPEL — `proprietes`,
+    `saboter`. ③ ENTRÉE — `taux` : le texte de `taux_fraction`. ④ CONDITIONS D'ENTRÉE — un nombre lisible.
+    ⑤ SORTIE — UNE valeur : le texte, virgule décimale, sans zéro inutile. [rend: 1] ⑥ TRAITEMENT — × 100, arrondi
+    à six décimales. ⑦ UNITÉ — pourcent. ⑧ POURQUOI — P3. ⑨ CE QUI CLOCHE — une source qui écrirait « 0,40 % » ne
+    serait pas reconnue (P3 rougit). ⑩ EFFET — — ⑪ TERMINAISON — Rend la main ; lève ValueError. [sort: non]
+    """
+    return ("%.6f" % (float(taux) * 100)).rstrip("0").rstrip(".").replace(".", ",")
 
 
 def en_lettres(d):
@@ -101,6 +122,11 @@ def proprietes(lignes):
         constats.append(f"{nom} : début {l['debut']} — « {texte} » dans sa source : {'oui' if ok else 'NON'}")
         if not ok:
             fautes.append(f"P1 {nom} : la source ne porte pas « {texte} »")
+        taux = f"à {en_pourcent(l['taux_fraction'])} %"
+        ok3 = taux in l["source"]
+        constats.append(f"{nom} : taux — « {taux} » dans sa source : {'oui' if ok3 else 'NON'}")
+        if not ok3:
+            fautes.append(f"P3 {nom} : la source ne porte pas « {taux} »")
     suites = {}
     for l in taxes:
         if l["debut"] or l["fin"]:
@@ -163,6 +189,17 @@ def saboter(texte, nom, lignes):
             d = D(l["debut"])
             nue = f"{'1er' if d.day == 1 else d.day} {MOIS[d.month - 1]} {d.year}"
             a, b = "à compter du " + nue, nue
+        elif nom.startswith("S8"):
+            l = par_taux["0.004"]
+            a, b = f",{l['taux_fraction']},,,,{l['debut']},", f",0.005,,,,{l['debut']},"
+        elif nom.startswith("S9"):
+            l = par_taux["0.004"]
+            t9 = texte
+            for x in ("porte à 0,4 %", "fixé à 0,4 %"):
+                if t9.count(x) != 1:
+                    return None
+                t9 = t9.replace(x, "porte le taux")
+            return t9
         else:
             l = par_taux["0.004"]
             if l["fin"]:
@@ -223,7 +260,7 @@ def main():
         sys.exit(2)
     for c in constats:
         print("   " + c)
-    print("Z0 barème tel quel : " + ("P1 et P2 tiennent" if not fautes else "ROUGE — " + " · ".join(fautes)))
+    print("Z0 barème tel quel : " + ("P1, P2 et P3 tiennent" if not fautes else "ROUGE — " + " · ".join(fautes)))
     code = 1 if fautes else 0
     if "--saboter" in sys.argv:
         for nom in SABOTAGES:

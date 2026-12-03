@@ -832,6 +832,20 @@ def main(argv):
     ⑥ TRAITEMENT — voir l'en-tête. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731, R-734. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — affiche.
     ⑪ TERMINAISON — rend la main. [sort: non]"""
     global RACINE
+    if argv[1:2] == ["--un-cas"]:
+        # PROTOCOLE_D_UN_CAS (CONTRATS_DES_FICHIERS ; lot M1FUS12, A-1160) : CE CAS SEUL sur la racine donnée :
+        # 0 vert · 1 rouge (une exception du cas est un rouge : le prouveur neutralise une fonction en la faisant
+        # lever) · 2 le cas n'a pas pu se jouer.
+        if len(argv) != 4 or argv[2] not in CAS:
+            print("UN CAS : cas inconnu ou arguments faux : %s" % argv[2:])
+            return 2
+        RACINE = os.path.abspath(argv[3])
+        try:
+            ok, det = CAS[argv[2]]()
+        except Exception as e:
+            ok, det = False, "EXCEPTION %s: %s" % (type(e).__name__, e)
+        print("%s %s — %s" % ("VERT " if ok else "ROUGE", argv[2], det), flush=True)
+        return 0 if ok else 1
     if len(argv) < 2:
         print("USAGE : python3 -B %s <racine> [--saboter | --cas=A,B]" % os.path.basename(__file__))
         return 2

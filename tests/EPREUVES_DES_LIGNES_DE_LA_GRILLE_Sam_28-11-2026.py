@@ -98,6 +98,10 @@ def lancer(racine, sabotage):
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+# PROTOCOLE_D_UN_CAS (lot M1FUS12) : le cas que « --un-cas » fait jouer seul, s'il a été joué, et s'il a rougi.
+UN_CAS = {"nom": None, "joue": False, "rouge": False}
+
+
 def cas(racine):
     """Joue les cas sur la copie `racine` et rend le nombre de rouges.
     ① RÔLE — Les propriétés des lignes de la grille branchées par le lot GRILLE. ② CONTEXTE D'APPEL — `main --cas`.
@@ -117,10 +121,17 @@ def cas(racine):
             rouges.append(nom)
 
     def essai(nom, f):
+        # PROTOCOLE_D_UN_CAS (lot M1FUS12, A-1160) : avec « --un-cas », seul le cas nommé se joue, et son rouge à lui
+        # seul fait le code
+        if UN_CAS["nom"] is not None and nom != UN_CAS["nom"]:
+            return
+        avant = len(rouges)
         try:
             f()
         except Exception as ex:   # une exception est un rouge, jamais un silence (R-734)
             ok(nom + " (exception)", False, "%s: %s" % (type(ex).__name__, ex))
+        if nom == UN_CAS["nom"]:
+            UN_CAS["joue"], UN_CAS["rouge"] = True, len(rouges) > avant
 
     # LA VRAIE TABLE (R-732) : R-505 du REGISTRE, recouverte par les seuils en attente, comme la porte (JUGER_UNE_FICHE ①ter)
     table = J.table_de_la_loi(open(os.path.join(racine, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8").read())
@@ -152,7 +163,10 @@ def cas(racine):
                  epoques_declarees=C.MARQUE_DES_TYPES_DE_MARCHE_FIGES + " fictif.csv @ " + "0" * 16,
                  types_des_seances_d_examen={s: ("HAUSSE_CALME" if i < m else "BAISSE_CALME")
                                              for i, s in enumerate(seances)},
-                 annees_d_examen="%s..%s" % (seances[0], seances[-1]), seances_d_examen=seances)
+                 annees_d_examen="%s..%s" % (seances[0], seances[-1]), seances_d_examen=seances,
+                 # lot J (03-12-2026) : le contrôle 3 du jour même — version « toujours », tout en hausse calme
+                 ou_la_version_joue={"quand_jouer": "toujours", "jour_meme": True,
+                                     "types_du_jour_meme": {s: "HAUSSE_CALME" for s in seances}})
         a.update(kw)
         return J.grille_de_validation(table, **a)
 
@@ -274,6 +288,21 @@ def main():
     ⑥ TRAITEMENT — « --cas D » : les cas ; sinon Z0 puis chaque sabotage, qui doit rendre 1 (un rouge).
     ⑦ UNITÉ — —. ⑧ POURQUOI — R-731, R-734. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — affiche. ⑪ TERMINAISON — sort. [sort: oui]"""
     a = sys.argv[1:]
+    if a[:1] == ["--un-cas"]:
+        # PROTOCOLE_D_UN_CAS (CONTRATS_DES_FICHIERS) : 0 vert · 1 rouge · 2 le cas n'a pas pu se jouer
+        if len(a) != 3:
+            print("UN CAS : arguments faux : %s" % a[1:])
+            sys.exit(2)
+        UN_CAS["nom"] = a[1]
+        try:
+            cas(a[2])
+        except Exception as ex:
+            print("UN CAS : LE CAS N'A PAS PU SE JOUER : %s: %s" % (type(ex).__name__, ex))
+            sys.exit(2)
+        if not UN_CAS["joue"]:
+            print("UN CAS : cas inconnu : %s" % a[1])
+            sys.exit(2)
+        sys.exit(1 if UN_CAS["rouge"] else 0)
     if a[:1] == ["--cas"]:
         try:
             sys.exit(1 if cas(a[1]) else 0)

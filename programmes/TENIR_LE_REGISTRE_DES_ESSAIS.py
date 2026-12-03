@@ -1253,9 +1253,15 @@ def _unite_du_regard(racine, fiche_id):
     ⑤ SORTIE — DEUX valeurs : la liste triée des fiches canoniques de l'unité (la fiche comprise), ou None ; la raison.
       [rend: 2]
     ⑥ TRAITEMENT — ① lire le registre des stratégies (illisible → None) · ② la marque de la fiche
-      (`VERIFIER_LA_CHAINE.marque_de`) : None → [fiche] ; mal formée → None · ③ la mère, ramenée à sa forme canonique
-      (`identite_de_la_fiche`) ; inconnue → None · ④ toutes les fiches du registre dont la marque, ramenée par `norme`,
-      est la même ; une marque mal formée ailleurs → None · ⑤ l'unité = la mère + la fiche + ces fiches.
+      (`VERIFIER_LA_CHAINE.marque_de`) ; mal formée → None · ②bis (lot M1FUS7, E-T8) LA MARQUE FIGÉE : si la racine est
+      un dépôt git, le commit J1PREP de la fiche (`commit_j1prep` ; histoire illisible → None) ; s'il existe, le
+      registre À CE COMMIT (`registre_et_declarations_au_commit`) donne sa marque figée ; figée et disque toutes deux
+      présentes et différentes → None ; sinon la marque est la figée, à défaut celle du disque · ②ter (lot M1FUS7, T5)
+      aucune marque → l'unité est la fiche + toutes les fiches du DISQUE dont la marque nomme cette fiche pour mère
+      (`CONTRATS.cle_d_identite`) — l'unité d'une mère contient ses versions, comme celle d'une version contient sa
+      mère · ③ la mère, ramenée à sa forme canonique (`identite_de_la_fiche`) ; inconnue → None · ④ toutes les fiches
+      dont la marque, ramenée par `norme`, est la même, au registre du disque ET au registre figé ; une marque mal
+      formée ailleurs → None · ⑤ l'unité = la mère + la fiche + ces fiches.
     ⑦ UNITÉ — Des identifiants de fiches, canoniques.
     ⑧ POURQUOI — PROPRIÉTÉ, ÉCRITE POUR NE DÉPENDRE D'AUCUNE VALEUR DE `portee_du_regard` (consigne du Chat par
       délégation, A-1160, A-1184, 03-12-2026 à 10h25 : le réglage reste « À CONFIRMER PAR JEAN-LUC » et ne change
@@ -1266,13 +1272,23 @@ def _unite_du_regard(racine, fiche_id):
       RG-MERE-E01-0002 ne contenait pas RG-MERE-E01-0001, et un regard solitaire sur 0001 ne bloquait pas 0002 — les
       mêmes 30 % de la même marque étaient regardés deux fois. Sonde A1 : une version ajoutée après le reçu d'envoi
       voyait [] quand sa mère voyait le reçu.
-    ⑨ CE QUI CLOCHE — ① L'unité est lue au registre des stratégies DU DISQUE (celui de la porte, HEAD = la branche
-      principale), pas à la branche des regards. ② Une marque mal formée sur une fiche quelconque rend toute unité
-      marquée inconnue (côté strict, comme `JUGER_UNE_FICHE._refus_de_l_envoi`). ③ La mère ne voit pas ses versions
-      par cette fonction (elle n'est pas marquée) : elle voit le reçu d'envoi parce qu'il porte son identifiant
-      (`_regards_dans`) ; un regard solitaire sur une version (inscrit avant le lot M1FUS6) n'est pas vu par la mère.
-    ⑩ EFFET — Lit le registre des stratégies.
-    ⑪ TERMINAISON — Rend la main.
+      LOT M1FUS7 — E-T8 (attaque T8 du superviseur R-759, mesurée sur aba082222) : la colonne « origine » de
+      RG-MERE-E01-0002 réécrite au disque en « copie manuelle » et commitée ; l'unité, lue au disque, ne contenait plus
+      0002 ni ne la contenait : les mêmes 30 % regardés deux fois. L'unité est désormais l'UNION du disque et du
+      registre figé au commit J1PREP : démarquer au disque ne la rétrécit jamais. T5 (non bloquant) : la mère ne
+      voyait pas le regard solitaire d'une version (mère jugée seule : regard_unique PASSE) — la relation « est dans
+      l'unité de » est désormais symétrique entre une mère et ses versions.
+    ⑨ CE QUI CLOCHE — ① Une marque AJOUTÉE au disque après J1PREP élargit l'unité (côté strict) ; une marque RETIRÉE
+      au disque ne la rétrécit pas, mais seulement pour une fiche qui a un commit J1PREP (`commit_j1prep`, ⑨ ①) : une
+      fiche marquée jamais posée par J1PREP et démarquée au disque sort de l'unité. ② Une marque mal formée sur une
+      fiche quelconque rend toute unité marquée inconnue (côté strict, comme `JUGER_UNE_FICHE._refus_de_l_envoi`) ;
+      pour l'unité d'une fiche NON marquée (②ter), une marque mal formée ailleurs est sautée : elle ne nomme aucune
+      mère lisible. ③ L'unité d'une mère (②ter) ne lit que les marques du DISQUE : une version démarquée au disque
+      n'y est plus — la porte la refuse avant tout regard (`JUGER_UNE_FICHE._se_juge_par_envoi`, lot M1FUS7), et le
+      reçu d'envoi porte l'identifiant de la mère. ④ Hors dépôt git (racine sans .git), aucune source figée n'existe :
+      l'unité se lit au disque seul. ⑤ Un appel git de plus (deux si la fiche a un commit J1PREP) par lecture.
+    ⑩ EFFET — Lit le registre des stratégies ; lance git en lecture ; écrit puis efface une copie temporaire.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
       [sort: non]
     """
     dossier = os.path.dirname(os.path.abspath(__file__))
@@ -1287,21 +1303,147 @@ def _unite_du_regard(racine, fiche_id):
         marque = VC.marque_de(fiches.get(fiche_id) or {"id": fiche_id})
     except VC.Impossible as ex:
         return None, "unité du regard : %s" % ex
+    # ②bis LA MARQUE FIGÉE AU COMMIT J1PREP (lot M1FUS7, E-T8) : démarquer au disque ne change ni la marque ni l'unité
+    figees = {}
+    if lancer_git(racine, ["rev-parse", "--git-dir"])[0] == 0:
+        pose, raison = commit_j1prep(racine, fiche_id)
+        if pose is None:
+            return None, "unité du regard de %s : %s" % (fiche_id, raison)
+        if pose:
+            figees, _decls, raison = registre_et_declarations_au_commit(racine, pose)
+            if figees is None:
+                return None, "unité du regard de %s : %s" % (fiche_id, raison)
+            try:
+                m_fig = VC.marque_de(figees.get(fiche_id) or {"id": fiche_id})
+            except VC.Impossible as ex:
+                return None, "unité du regard : marque figée illisible : %s" % ex
+            if m_fig is not None:
+                if marque is not None and (VC.norme(marque[0]), VC.norme(marque[1])) != (VC.norme(m_fig[0]),
+                                                                                          VC.norme(m_fig[1])):
+                    return None, ("unité du regard de %s : marque du disque %r autre que la marque figée au commit "
+                                  "J1PREP %s %r" % (fiche_id, marque, pose[:12], m_fig))
+                marque = m_fig
     if marque is None:
-        return [fiche_id], ""
+        # ②ter LA MÈRE VOIT SES VERSIONS (lot M1FUS7, T5) : l'unité est symétrique entre une mère et ses versions
+        unite = {fiche_id}
+        for fid, f in fiches.items():
+            try:
+                m = VC.marque_de(f)
+            except VC.Impossible:
+                continue
+            if m is not None and C.cle_d_identite(m[0]) == C.cle_d_identite(fiche_id):
+                unite.add(fid)
+        return sorted(unite), ""
     cible = (VC.norme(marque[0]), VC.norme(marque[1]))
     mere, raison = C.identite_de_la_fiche(racine, marque[0], fiches)
     if mere is None:
         return None, "unité du regard de %s : mère %r inconnue : %s" % (fiche_id, marque[0], raison)
     unite = {mere, fiche_id}
-    for fid, f in fiches.items():
-        try:
-            m = VC.marque_de(f)
-        except VC.Impossible as ex:
-            return None, "unité du regard : marque illisible au registre : %s" % ex
-        if m is not None and (VC.norme(m[0]), VC.norme(m[1])) == cible:
-            unite.add(fid)
+    for source in (fiches, figees):       # le disque ET le registre figé au commit J1PREP (E-T8) : l'union
+        for fid, f in source.items():
+            try:
+                m = VC.marque_de(f)
+            except VC.Impossible as ex:
+                return None, "unité du regard : marque illisible au registre : %s" % ex
+            if m is not None and (VC.norme(m[0]), VC.norme(m[1])) == cible:
+                unite.add(fid)
     return sorted(unite), ""
+
+
+def commit_j1prep(racine, fiche_id):
+    """Rend le commit J1PREP d'une fiche : le PREMIER commit de HEAD qui a AJOUTÉ le fichier de ses séries envoyées.
+
+    ① RÔLE — Dire, par une source FIGÉE (l'histoire git), si une fiche a été posée par J1PREP et à quel commit (lot
+      M1FUS7, exigence E-T8 du superviseur R-759 du 03-12-2026).
+    ② CONTEXTE D'APPEL — `_unite_du_regard` ; `JUGER_UNE_FICHE._marque_au_commit_j1prep` (porte d'une fiche et d'un
+      envoi) ; `JUGER_UNE_FICHE._series_fixees_au_commit_j1prep`.
+    ③ ENTRÉE — `racine` : un dépôt git · `fiche_id` : l'identifiant canonique (celui qui nomme le fichier des séries,
+      CONTRATS.SERIES_DES_VERSIONS_ENVOYEES, ex. « RG-MERE-E01-0002 »).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : le commit (40 hex), "" (aucun commit de HEAD n'a jamais ajouté ce fichier : la fiche n'a
+      jamais été posée par J1PREP) ou None (histoire illisible : dépôt superficiel, git en échec) ; et la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① dépôt superficiel ou illisible (`git rev-parse --is-shallow-repository`, le geste de
+      `histoire_lisible`) → None · ② HEAD sans aucun commit (dépôt neuf, épreuves du bloc 5A R9 : le registre des
+      essais vit sur sa propre branche) → "" : aucune histoire, donc aucun commit J1PREP · ③ `git log --format=%H
+      --diff-filter=A --reverse HEAD -- <séries>` ; échec → None ; vide → "" ; sinon le premier.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Attaque T8 du superviseur (mesurée sur aba082222) : la colonne « origine » de RG-MERE-E01-0002 réécrite
+      au registre du DISQUE (« copie manuelle »), puis commitée — la version jugée seule était acceptée et l'envoi
+      [0001] passait : les mêmes 30 % regardés deux fois. Un fichier ajouté reste ajouté dans l'histoire, même effacé
+      ensuite : effacer les séries ne fait pas oublier le commit J1PREP. ① (histoire lisible) : non bloquant T7, un
+      clone superficiel fait passer son commit racine pour celui qui a « ajouté » tout fichier.
+    ⑨ CE QUI CLOCHE — ① Une fiche MARQUÉE dont les séries n'ont jamais été commitées (une version que le tri n'a pas
+      retenue, si J1PREP la marquait) n'a pas de commit J1PREP : sa marque ne se lit qu'au disque. ② Une réécriture
+      forcée de l'histoire efface ce commit (voie de faussaire, hors J1, BACKLOG A-708).
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    git = git_de(racine)
+    code, sortie = git("rev-parse", "--is-shallow-repository")
+    if code != 0 or sortie.strip() != b"false":
+        return None, "histoire absente : dépôt superficiel ou illisible"
+    code, sortie = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if code != 0 or not sortie.strip():
+        return "", ""                 # HEAD sans aucun commit : aucune histoire, donc aucun commit J1PREP
+    rel = C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche_id)
+    code, sortie = git("log", "--format=%H", "--diff-filter=A", "--reverse", "HEAD", "--", rel)
+    if code != 0:
+        return None, "histoire de %s illisible (git log, code %d)" % (rel, code)
+    commits = sortie.decode().split()
+    return (commits[0] if commits else ""), ""
+
+
+def registre_et_declarations_au_commit(racine, commit):
+    """Rend le registre des stratégies et les déclarations datées TELS QU'ILS ÉTAIENT à un commit.
+
+    ① RÔLE — LA lecture de la source figée de E-T8 et E-T9 (lot M1FUS7) : ce que le commit J1PREP a posé.
+    ② CONTEXTE D'APPEL — `_unite_du_regard` ; `JUGER_UNE_FICHE._marque_au_commit_j1prep`,
+      `JUGER_UNE_FICHE._declarations_retouchees`.
+    ③ ENTRÉE — `racine` : un dépôt git · `commit` : un commit (40 hex) de son histoire.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — TROIS valeurs : {identifiant : DERNIÈRE ligne} du registre au commit (`CONTRATS.lire_les_fiches`), la
+      liste des lignes de déclaration au commit (`CONTRATS.declarations_du_fichier`, identifiants canoniques — liste
+      vide si le fichier n'existait pas encore), et la raison ; (None, None, raison) si rien ne se lit.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① `git show <commit>:<registre>` et `<commit>:<déclarations>` écrits dans une copie temporaire (même
+      arborescence) · ② lus par les lecteurs du contrat, sur cette copie (R-708 : aucune seconde lecture du format).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — E-T8 : « la marque et l'unité se lisent à une source FIGÉE […] le registre des stratégies au commit
+      J1PREP » ; E-T9 : la ligne de déclaration lue par la porte se compare à celle posée au commit J1PREP. Les lecteurs
+      du contrat lisent sous une RACINE : la copie leur en donne une (le geste de
+      `DECLARER_UNE_STRATEGIE.declaration_engagee`).
+    ⑨ CE QUI CLOCHE — Les identifiants des déclarations sont ramenés par le registre DU COMMIT (pas celui du disque).
+    ⑩ EFFET — Lance git en lecture ; écrit puis efface une copie temporaire.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    import shutil
+    import tempfile
+    git = git_de(racine)
+    octets = {}
+    for rel in (C.REGISTRE_DES_STRATEGIES, C.DECLARATIONS_DATEES):
+        code, o = git("show", "%s:%s" % (commit, rel))
+        if code != 0 and rel == C.REGISTRE_DES_STRATEGIES:
+            return None, None, "registre des stratégies absent au commit %s" % commit[:12]
+        octets[rel] = o if code == 0 else None
+    copie = tempfile.mkdtemp(prefix="j1prep_fige_")
+    try:
+        for rel, o in octets.items():
+            if o is None:
+                continue
+            os.makedirs(os.path.join(copie, os.path.dirname(rel)), exist_ok=True)
+            with open(os.path.join(copie, rel), "wb") as f:
+                f.write(o)
+        try:
+            fiches = C.lire_les_fiches(copie)
+            decls = C.declarations_du_fichier(copie) if octets[C.DECLARATIONS_DATEES] is not None else []
+        except (OSError, ValueError) as ex:
+            return None, None, "registre ou déclarations illisibles au commit %s : %s" % (commit[:12], ex)
+    finally:
+        shutil.rmtree(copie, ignore_errors=True)
+    return fiches, decls, ""
 
 
 def versions_d_un_recu_d_envoi(entree):

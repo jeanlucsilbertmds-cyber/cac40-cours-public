@@ -4525,6 +4525,9 @@ def jouer(fiche, cours, mnemo, mod_signal, mod_positions, periode=None, lecture=
                             "frais": op["frais"], "date_entree": op["date_entree"],
                             "glissement": op["glissement"], "net_glissement_paye": op["net_glissement_paye"],
                             "glissement_estime": op["glissement_estime"],
+                            # R-113 (lot D) : le dividende brut déjà compris dans `net`, et ce qui ne l'est pas
+                            "dividende": op["dividende"], "dividendes_inconnus": op["dividendes_inconnus"],
+                            "dividendes_couverts": op["dividendes_couverts"],
                             "glissement_sensibilite": MODULE_GLISSEMENT.sensibilite_du_glissement(serie, j, op)})
     return ops, inconnus
 
@@ -4611,13 +4614,18 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
       (euros, frais payés), `date_sortie`, `frais` (euros, les deux ordres), `date_entree` (le jour de l'achat, celui
       où la taxe frappe), et depuis le 27-11-2026 (lot W2e, A-1068) `glissement` (euros, la demi-fourchette des ordres,
       `MODULE_GLISSEMENT.cout_du_glissement`), `net_glissement_paye` (euros, `net` moins `glissement`) et
-      `glissement_estime` (vrai si les demi-fourchettes payées ont pu être estimées). [rend: 1]
+      `glissement_estime` (vrai si les demi-fourchettes payées ont pu être estimées) ; depuis le 03-12-2026 (lot D,
+      R-113) `dividende` (euros, brut, déjà compris dans `net`), `dividendes_inconnus` (nombre de détachements au
+      montant inconnu pendant la position, non crédités) et `dividendes_couverts` (faux si la position finit après le
+      dernier jour que la table des dividendes couvre pour la valeur, ou si la table n'a aucune ligne pour elle).
       [rend: 1]
-    ⑥ TRAITEMENT — ① refuser un achat non permis · ② demander la vente à `MODULE_POSITIONS.vendre` (fin des
+    ⑥ TRAITEMENT — ① refuser un achat non permis · ①bis lire les détachements après la séance d'achat
+      (`MODULE_POSITIONS.dividendes_de_la_position`, R-113) · ② demander la vente à `MODULE_POSITIONS.vendre` (fin des
       données : `"vendre"`), qui entre à l'ouverture de `serie[j]`, teste les séances jusqu'à l'échéance, séance
       d'achat comprise (R-608), sort à la première qui touche un seuil, sinon à la clôture de la h-ième séance DU
       CALENDRIER après l'achat (R-112, lot L2 du 27-11-2026 ; à l'ouverture de la séance cotée suivante si l'échéance
-      n'a pas de cours) · ③ retrancher les frais des deux ordres.
+      n'a pas de cours), objectif et stop baissés du montant de chaque détachement (R-113) · ③ ajouter le dividende
+      brut, retrancher les frais des deux ordres.
     ⑦ UNITÉ — Seuils en FRACTIONS du prix d'entrée ; horizon en SÉANCES ; prix et gains en EUROS, pour 100 000 €
       engagés.
     ⑧ POURQUOI — Ce corps vivait dans `jouer`, et l'étalon de hasard en avait sa copie ; le superviseur R-759 du
@@ -4632,7 +4640,10 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
       sur les transactions financières à l'achat d'une valeur taxée, au taux de la date (0,3 % puis 0,4 % depuis le
       01-04-2025). Exemple : achat de 100 000 € de Bouygues le 30-04-2026, 150 € de courtage et 400 € de taxe.
     ⑨ CE QUI CLOCHE — Le capital de 100 000 € est écrit ici, comme il l'était dans `jouer` : MODULE_POSITIONS porte le
-      sien. Ne pas le changer garde les opérations identiques ; consigné au BACKLOG.
+      sien. Ne pas le changer garde les opérations identiques ; consigné au BACKLOG. · (lot D) Une position qui dépasse
+      la couverture de la table des dividendes n'est pas refusée : elle est DITE (`dividendes_couverts` faux) et
+      `resumer` ne la compte pas encore — refuser ou signaler n'est pas tranché (question du lot D). Le soir n'applique
+      pas R-113 (A-555) : le juge et le soir peuvent diverger le jour d'un détachement (A-644).
     ⑩ EFFET — Appelle le module des positions.
     ⑪ TERMINAISON — Rend la main ; lève RegardNonInscrit (garde du regard unique, avant tout calcul), RuntimeError si le module des positions n'expose pas `vendre` ou
       `frais_aller_retour`, ce que lève `vendre` (une séance sans l'une de ses clés de prix), et ce que lève `frais_aller_retour` (une date absente du calendrier, une valeur ou une année absente de la liste des valeurs taxées : un juge qui rejoue
@@ -4659,11 +4670,25 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     if _cal is not None:
         import functools
         _vendre = functools.partial(_vendre, seances=_cal)
+    # LE DIVIDENDE PENDANT LA POSITION (R-113 ; lot D du 03-12-2026, décision A-656 de Jean-Luc du 31-10-2026 à 18h49,
+    # « 1 ») : les détachements après la séance d'achat, lus à UN SEUL endroit (`MODULE_POSITIONS.dividendes_de_la_position`),
+    # baissent l'objectif et le stop dans `vendre`, et le dividende s'ajoute BRUT au gain. Pas de repli : un module des
+    # positions sans cette lecture arrête le juge, comme un module sans `vendre` (un juge sans R-113 rendrait des chiffres
+    # que la loi dit faux, R-505 v2 étape 3, n°46).
+    _div_de = getattr(mod_positions, "dividendes_de_la_position", None)
+    if not callable(_div_de):
+        raise RuntimeError("MODULE_POSITIONS n'expose pas dividendes_de_la_position : "
+                           "le juge des stratégies ne joue pas sans R-113")
+    _div = _div_de(v, serie[j]["date"])
+    import functools as _ft
+    _vendre = _ft.partial(_vendre, dividendes=_div["detachements"])
     _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")
     if _vente is None:
         return None
     pe, px, motif, d_sortie = _vente["pe"], _vente["px"], _vente["motif"], _vente["date_sortie"]
     q = 100000.0 / pe
+    # le dividende en EUROS pour la position : quantité × somme des montants par titre détachés pendant la position
+    _dividende = q * _vente["dividende"]
     _far = getattr(mod_positions, "frais_aller_retour", None)
     if callable(_far):
         # les DEUX ordres, chacun au jour où il est passé (A-550) : la taxe ne frappe que l'achat,
@@ -4680,11 +4705,19 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     # figés ne bougent pas) ; `net_glissement_paye` est le gain frais, taxe ET glissement payés, en euros.
     import MODULE_GLISSEMENT
     _g = MODULE_GLISSEMENT.cout_du_glissement(serie, j, _vente)
-    net = q * (px - pe) - f_tot
+    net = q * (px - pe) + _dividende - f_tot
+    import bisect as _ft_bisect
     return {"pe": pe, "px": px, "motif": motif, "net": net, "date_sortie": d_sortie,
             "frais": f_tot, "date_entree": serie[j]["date"],
             "glissement": _g["glissement_eur"], "net_glissement_paye": net - _g["glissement_eur"],
-            "glissement_estime": _g["estime"]}
+            "glissement_estime": _g["estime"],
+            # R-113, lot D : ce qui est crédité, ce qui ne l'est pas, et si la table couvrait la position (fragment DIV :
+            # au-delà de la couverture, l'absence de ligne veut dire « on ne sait pas »)
+            "dividende": _dividende,
+            # sans boucle dans cette fonction (épreuve de la sortie réglable, E8 : la vente vit dans `vendre`) :
+            # les dates inconnues sont triées, on compte celles d'avant la sortie comprise
+            "dividendes_inconnus": _ft_bisect.bisect_right(_div["inconnus"], d_sortie),
+            "dividendes_couverts": bool(_div["couverte_jusqu_au"]) and d_sortie <= _div["couverte_jusqu_au"]}
 
 
 # LE REFUS NOMMÉ D'UNE FICHE « AUCUNE » PAR `juger` (11-11-2026) EST RETIRÉ LE 02-12-2026 (lot A645, décision de

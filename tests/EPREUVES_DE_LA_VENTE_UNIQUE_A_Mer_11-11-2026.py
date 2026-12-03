@@ -22,7 +22,8 @@ CE QUI EST ÉPROUVÉ :
   V4 refus : horizon 0, True, 20.0, « 20 », None ; fin des données inconnue ; seuils ambigus → ValueError.
   V5 LA MÊME VENTE PARTOUT, sur les vraies séries du témoin (ENGIE, VINCI, AIRBUS), chaque séance d'achat dont
      l'échéance est connue : le juge, le soir (une position fabriquée comme `entrer` la fabrique) et le radar rendent
-     le même motif, la même date, le même prix réel (le juge et le soir).
+     le même motif, la même date, le même prix réel (le juge et le soir) — SAUF, depuis le lot D (03-12-2026), une
+     position où le juge crédite un dividende (R-113, A-656) : le soir ne l'applique pas encore (A-555, A-644).
   V6 le soir et « aucune » : sans le réglage du soir (donnees/REGLAGES_DU_SOIR.csv, À DÉCIDER, 12-11-2026), la fiche
      n'est pas réglée ; avec « accepter » : `reglages_du_registre` → `horizon_connu` rend HORIZON_AUCUNE (jamais 20),
      `completer_echeances` écrit « aucune », `cloturer` garde la position sans seuil touché et la vend à l'objectif.
@@ -230,7 +231,7 @@ def v4():
 essai("V4", v4)
 
 def v5():
-    ecarts, n = [], 0
+    ecarts, n, admis = [], 0, []
     for val in ("ENGIE", "VINCI", "AIRBUS"):
         s = cours[val]
         for j in range(1, len(s) - 21):
@@ -248,9 +249,17 @@ def v5():
             a = (juge["motif"], juge["date_sortie"], "%.5f" % juge["px"])
             bb = (t0["motif_sortie"], t0["date_sortie"], t0["prix_sortie"])
             if a != bb:
-                ecarts.append((val, s[j]["date"], a, bb))
+                # LOT D (03-12-2026) : le juge applique R-113 (A-656), le soir pas encore (il n'a pas les dividendes à
+                # venir, A-555 ; écart connu, A-644). Un écart est ADMIS seulement si le juge a crédité un dividende
+                # pendant la position ; tout autre écart reste rouge.
+                if juge.get("dividende", 0) > 0:
+                    admis.append((val, s[j]["date"]))
+                else:
+                    ecarts.append((val, s[j]["date"], a, bb))
     # le radar garde son recalcul INDEPENDANT (A-208 ⑤, decision de Jean-Luc du 14-08-2026) : il n'est pas compare ici.
-    note("V5 la meme vente : juge et soir sur trois vraies series", n > 1500 and not ecarts, "%d achats, %d ecarts : %s" % (n, len(ecarts), ecarts[:2]))
+    note("V5 la meme vente : juge et soir sur trois vraies series", n > 1500 and not ecarts,
+         "%d achats, %d ecarts : %s · %d ecarts admis (dividende credite par le juge, R-113, lot D)"
+         % (n, len(ecarts), ecarts[:2], len(admis)))
 essai("V5", v5)
 
 def v6():

@@ -51,8 +51,13 @@ MODULE = "programmes/MODULE_JUGEMENT.py"
 VOISINS = ("programmes/CONTRATS_DES_FICHIERS.py", "programmes/COMMUN.py")
 TABLEAU_C5 = "donnees/TABLEAU_100_TRADES_C5E10_Sam_01-08-2026_23h35.csv"
 # VALEURS FIGÉES le 14-11-2026 sur la livraison (vraie série des 100 opérations de C5) : voir l'en-tête, ⑧.
-P_C5_SEUIL_DE_LA_LOI = 0.012791813239526703      # 40 tirages « aussi bien » sur 3 127, au seuil 0,05 ÷ 69
-P_C5_SEUIL_005 = 0.012                           # 40 sur 3 333, au seuil 0,05
+# REFIGÉES LE 03-12-2026 (lot D, essai-lot-D) : le tableau des 100 trades est refait avec les dividendes (R-113 ;
+# décision A-656 de Jean-Luc du 31-10-2026 à 18h49, « 1 ») — trois lignes changent (Bureau Veritas 2025-06-19 :
+# −2 800,00 → −161,11 ; Bureau Veritas 2025-06-23 : −2 800,00 → −1 268,19 ; Vinci 2025-10-07 : 3 700,00 inchangé,
+# sortie un jour plus tôt). Avant : 0.012791813239526703 (40 tirages sur 3 127) et 0.012 (40 sur 3 333). Le minimum
+# (H1c) ne change pas : 39 perdantes sur 100, comme avant.
+P_C5_SEUIL_DE_LA_LOI = 0.01077295987072448       # tableau refait avec les dividendes (lot D), seuil 0,05 ÷ 69
+P_C5_SEUIL_005 = 0.009                           # même tableau, seuil 0,05
 MINIMUM_C5_SEUIL_DE_LA_LOI = 15                  # q = 39 perdantes / 100 → ln(0,05 ÷ 69) ÷ ln(0,61) = 14,63 → 15 (A-782)
 
 # LES SABOTAGES : (fichier, texte présent UNE fois, remplacement). Chacun retire ce qu'un cas teste.

@@ -6,8 +6,11 @@ Simulation uniquement : des séries synthétiques et des cours réels 2024-2026 
 
 LE SENS EN TÊTE — R-505 version 2, étape 5 : le contrôle 1 du juge se calcule par le Sharpe dégonflé, N = k (décision
 de Jean-Luc du 27-11-2026 à 19h00, A-1095), au seuil 0,05 SANS division par k (A-1095, correction du 27-11-2026 à
-21h19 : « le Sharpe dégonflé compte déjà les k essais ») ; la PBO est exigée, seuil de départ 0,05 lu à un seul endroit (décision du
-27-11-2026 à 18h53, A-1093). Ces épreuves prouvent que les formules sont celles des articles, AU CHIFFRE PRÈS sur les
+21h19 : « le Sharpe dégonflé compte déjà les k essais ») ; la PBO est exigée, seuil lu à un seul endroit : départ 0,05 (décision du
+27-11-2026 à 18h53, A-1093), FIGÉ à 0,30 (décision de Jean-Luc du 02-12-2026 à 17h20, « Ok pour le 1, figé le 0,30 »,
+A-1157 ; porté au fichier par le lot M1FUS9, 03-12-2026, la porte comparant encore à 0,05). E11 sépare 0,05 de 0,30
+sur la vraie table : une PBO de 0,20 PASSE, une PBO de 0,35 BLOQUE ; le sabotage de DONNÉES S24 remet le fichier à 0,05
+et doit la faire rougir. Ces épreuves prouvent que les formules sont celles des articles, AU CHIFFRE PRÈS sur les
 résultats publiés (E1, E5), que leurs refus ne rendent jamais un chiffre (E2, E7, E8c, E8l, E8m), que la grille du
 juge décide le contrôle 1 par le Sharpe dégonflé en cas 2, au seuil 0,05 lu dans le fichier déclaré (E8e, E8j), et la
 PBO au seuil lu au même fichier, une PBO égale au seuil passant (E8h, E9) ; E10 recalcule la barre qui en résulte. Une épreuve qui
@@ -64,6 +67,7 @@ MS = "MODULE_SURAPPRENTISSAGE.py"
 MJ = "MODULE_JUGEMENT.py"
 JF = "JUGER_UNE_FICHE.py"
 STAT = "MODULE_STATISTIQUES_*"
+SEUILS = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"   # une cible de sabotage DE DONNÉES (chemin sous la racine)
 
 # LES SABOTAGES : {nom : [(fichier, texte présent une fois, remplaçant)]}. Chacun retire ou fausse UNE propriété.
 SABOTAGES = {
@@ -98,6 +102,9 @@ SABOTAGES = {
                                      "    except ValueError as e:\n        return None, \"Sharpe dégonflé")],
     "S23_dsr_non_fini_admis": [(MJ, "or not math.isfinite(p) or not 0.0 <= p <= 1.0:\n        return None, \"Sharpe dégonflé",
                                 ":\n        return None, \"Sharpe dégonflé")],
+    # Lot M1FUS9 (03-12-2026) : un sabotage de DONNÉES — le seuil de PBO remis au départ 0,05 d'A-1093 dans le fichier
+    # des seuils en attente, l'état d'avant la réparation. Il doit faire rougir E11 (et E8a, E9a).
+    "S24_seuil_pbo_remis_a_0_05": [(SEUILS, 'surapprentissage_maximum,"0,30",', 'surapprentissage_maximum,"0,05",')],
 }
 
 
@@ -107,9 +114,16 @@ def lancer(racine, sabotage):
     ① RÔLE — Un passage d'épreuves sur une copie, intacte (Z0) ou sabotée. ② CONTEXTE D'APPEL — `main`.
     ③ ENTRÉE — `racine` ; `sabotage` : un nom de SABOTAGES ou None. ④ CONDITIONS D'ENTRÉE — les programmes existent.
     ⑤ SORTIE — DEUX valeurs : le code de la relance (2 si une cible est introuvable) et sa sortie. [rend: 2]
-    ⑥ TRAITEMENT — copier, remplacer (texte présent une fois exactement), relancer avec un délai de 600 s.
-    ⑦ UNITÉ — — ⑧ POURQUOI — R-731 : le sabotage porte sur une COPIE, jamais sur le dépôt.
-    ⑨ CE QUI CLOCHE — — ⑩ EFFET — un dossier temporaire, effacé. ⑪ TERMINAISON — bornée à 600 s. [sort: non]"""
+    ⑥ TRAITEMENT — copier les programmes ; une cible qui commence par « donnees/ » (sabotage de DONNÉES, lot M1FUS9) :
+      fabriquer une racine fantôme — chaque entrée de la vraie racine liée par un lien symbolique, sauf `donnees/`,
+      recréé avec un lien par entrée, sauf le fichier visé, COPIÉ — et la passer à la relance ; remplacer (texte présent
+      une fois exactement) ; relancer avec un délai de 600 s. Exemple : S24 remet `surapprentissage_maximum,"0,30",` à
+      `"0,05"` dans la copie de donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv.
+    ⑦ UNITÉ — — ⑧ POURQUOI — R-731 : le sabotage porte sur une COPIE, jamais sur le dépôt ; le seuil de la PBO vit
+      dans un fichier de DONNÉES (R-708), pas dans un programme : son sabotage doit toucher la donnée.
+    ⑨ CE QUI CLOCHE — La racine fantôme lie les vrais fichiers : un cas qui ÉCRIRAIT sous la racine écrirait dans le
+      dépôt (aucun cas de ce fichier n'écrit sous la racine au 03-12-2026 : E9 écrit dans son propre dossier temporaire).
+    ⑩ EFFET — un dossier temporaire, effacé. ⑪ TERMINAISON — bornée à 600 s. [sort: non]"""
     tmp = tempfile.mkdtemp(prefix="L3_epreuve_")
     try:
         prog = os.path.join(tmp, "programmes")
@@ -118,14 +132,28 @@ def lancer(racine, sabotage):
             shutil.copy(os.path.join(racine, "programmes", n), prog)
         for f in glob.glob(os.path.join(racine, "programmes", STAT + ".py")):
             shutil.copy(f, prog)
+        racine_jouee = racine
         for fichier, avant, apres in (SABOTAGES[sabotage] if sabotage else []):
-            p = os.path.join(prog, fichier)
+            if fichier.startswith("donnees/"):
+                racine_jouee = os.path.join(tmp, "racine")
+                if not os.path.isdir(racine_jouee):
+                    os.makedirs(os.path.join(racine_jouee, "donnees"))
+                    for e in os.listdir(racine):
+                        if e != "donnees":
+                            os.symlink(os.path.join(racine, e), os.path.join(racine_jouee, e))
+                    for e in os.listdir(os.path.join(racine, "donnees")):
+                        if os.path.join("donnees", e) != fichier:
+                            os.symlink(os.path.join(racine, "donnees", e), os.path.join(racine_jouee, "donnees", e))
+                    shutil.copy(os.path.join(racine, fichier), os.path.join(racine_jouee, fichier))
+                p = os.path.join(racine_jouee, fichier)
+            else:
+                p = os.path.join(prog, fichier)
             s = open(p, encoding="utf-8").read()
             if s.count(avant) != 1:
                 return 2, "CIBLE INTROUVABLE (%d fois) dans %s : %r" % (s.count(avant), fichier, avant[:70])
             open(p, "w", encoding="utf-8").write(s.replace(avant, apres))
         try:
-            r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--cas", prog, racine],
+            r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--cas", prog, racine_jouee],
                                capture_output=True, text=True, timeout=600)
             return r.returncode, r.stdout + r.stderr
         except subprocess.TimeoutExpired:
@@ -135,7 +163,7 @@ def lancer(racine, sabotage):
 
 
 def cas(prog, racine):
-    """Joue les cas E1 à E10 sur les programmes du dossier `prog` et rend le nombre de rouges.
+    """Joue les cas E1 à E11 sur les programmes du dossier `prog` et rend le nombre de rouges.
 
     ① RÔLE — Les épreuves elles-mêmes. ② CONTEXTE D'APPEL — `main`, en « --cas ». ③ ENTRÉE — `prog` : le dossier
     des programmes (copie) ; `racine` : les données. ④ CONDITIONS D'ENTRÉE — voir l'en-tête. ⑤ SORTIE — UNE valeur :
@@ -356,7 +384,7 @@ def cas(prog, racine):
         avant = table.get("surapprentissage_maximum", {}).get("valeur")
         table.update(J.table_des_seuils_en_attente(racine))
         s, r = J.seuil_de_la_loi(table, "surapprentissage_maximum")
-        ok("E8a le seuil de PBO lu est 0,05 (fichier), la table du REGISTRE disait %r" % avant, s == 0.05, (s, r))
+        ok("E8a le seuil de PBO lu est 0,30 (fichier, A-1157), la table du REGISTRE disait %r" % avant, s == 0.30, (s, r))
         s1, r1 = J.seuil_de_la_loi(table, "sharpe_degonfle_risque_maximum")
         ok("E8a2 le seuil du contrôle 1 lu est 0,05, SANS ÷ k (fichier ; A-1095 corrigée le 27-11 à 21h19)",
            s1 == 0.05 and J.seuil_de_la_loi(table, "sharpe_degonfle_risque_maximum", 20)[0] == 0.05, (s1, r1))
@@ -420,18 +448,18 @@ def cas(prog, racine):
         x = np.random.default_rng(3).normal(0, 0.01, (320, 8))
         mp, _r = P.mesurer_le_surapprentissage(x)
         etat = grille("2", {"surapprentissage": mp})["controles"]["surapprentissage"]
-        attendu = "PASSE" if mp["pbo"] < 0.05 else "BLOQUE"
-        ok("E8g la PBO est comparée à 0,05, nombre_d_essais = nombre de versions (8)",
-           etat["etat"] == attendu and etat["seuil"] == 0.05 and mp["nombre_d_essais"] == 8, (mp["pbo"], etat["etat"]))
-        bonne = dict(mp, pbo=0.04)
-        moyenne = dict(mp, pbo=0.06)
-        ok("E8h PBO 0,04 PASSE, 0,06 BLOQUE (l'ancien 0,30 l'aurait laissé passer)",
+        attendu = "PASSE" if mp["pbo"] <= 0.30 else "BLOQUE"
+        ok("E8g la PBO est comparée à 0,30 (A-1157), nombre_d_essais = nombre de versions (8)",
+           etat["etat"] == attendu and etat["seuil"] == 0.30 and mp["nombre_d_essais"] == 8, (mp["pbo"], etat["etat"]))
+        bonne = dict(mp, pbo=0.29)
+        moyenne = dict(mp, pbo=0.31)
+        ok("E8h PBO 0,29 PASSE, 0,31 BLOQUE (de part et d'autre du seuil figé 0,30, A-1157)",
            grille("2", {"surapprentissage": bonne})["controles"]["surapprentissage"]["etat"] == "PASSE"
            and grille("2", {"surapprentissage": moyenne})["controles"]["surapprentissage"]["etat"] == "BLOQUE")
         # D6 (relecture V1) : « au-dessus du seuil, la stratégie n'est pas validée » (loi) ; « greater than 0.05 »
-        # (article) — une PBO ÉGALE au seuil passe ; atteignable avec S = 6 blocs (20 coupures, 1 sur 20 = 0,05)
-        pile = grille("2", {"surapprentissage": dict(mp, pbo=0.05)})["controles"]["surapprentissage"]
-        ok("E8h2 PBO = 0,05 pile (le seuil) : PASSE", pile["etat"] == "PASSE", pile["etat"])
+        # (article) — une PBO ÉGALE au seuil passe ; atteignable avec S = 6 blocs (20 coupures, 6 sur 20 = 0,30)
+        pile = grille("2", {"surapprentissage": dict(mp, pbo=0.30)})["controles"]["surapprentissage"]
+        ok("E8h2 PBO = 0,30 pile (le seuil) : PASSE", pile["etat"] == "PASSE", pile["etat"])
         # D5 (relecture V1) : un calcul de PBO en échec rend (None, raison), jamais 0,0, la meilleure valeur
         rate, r_rate = P.mesurer_le_surapprentissage([[0.01, 0.02], [0.01]] * 40)
         ok("E8l une matrice irrégulière rend (None, raison), jamais une PBO", rate is None and r_rate, (rate, r_rate))
@@ -455,8 +483,8 @@ def cas(prog, racine):
     def e9():
         import CONTRATS_DES_FICHIERS as CT
         vrai = open(os.path.join(racine, CT.SEUILS_EN_ATTENTE_DU_REGISTRE), encoding="utf-8").read()
-        ok("E9a le vrai fichier rend « 0,05 »",
-           J.table_des_seuils_en_attente(racine)["surapprentissage_maximum"]["valeur"] == "0,05")
+        ok("E9a le vrai fichier rend « 0,30 » (A-1157)",
+           J.table_des_seuils_en_attente(racine)["surapprentissage_maximum"]["valeur"] == "0,30")
         ligne = [l for l in vrai.splitlines() if l.startswith("surapprentissage_maximum")][0]
         variantes = {"absent": None, "en-tête faux": vrai.replace("cle,valeur,sens,source", "cle,valeur,sens"),
                      "clé en double": vrai + "\n" + ligne + "\n", "clé inconnue": vrai + '\nautre_seuil,"1",x,y\n',
@@ -509,6 +537,25 @@ def cas(prog, racine):
     table = J.table_de_la_loi(open(os.path.join(racine, "gouvernance", "REGISTRE_REGLES.md"), encoding="utf-8").read())
     table.update(J.table_des_seuils_en_attente(racine))
     essai("E10", e10)
+
+    # E11 — LE SEUIL QUE LA PORTE COMPARE RÉELLEMENT À LA PBO EST CELUI D'A-1157 (lot M1FUS9, 03-12-2026). Jusqu'au
+    # 03-12-2026, le fichier des seuils en attente portait encore 0,05 (départ d'A-1093) alors que Jean-Luc avait figé
+    # 0,30 le 02-12-2026 à 17h20 (« Ok pour le 1, figé le 0,30 », A-1157) : la porte comparait à 0,05. Ce cas passe par
+    # le MÊME chemin que la porte (`JUGER_UNE_FICHE` : table du REGISTRE, puis fichier des seuils en attente par-dessus,
+    # puis `grille_de_validation`) et choisit deux PBO qui SÉPARENT 0,05 de 0,30 : 0,20 doit PASSER (0,05 la bloquerait),
+    # 0,35 doit BLOQUER (les deux la bloquent ; elle garde le sens « au-dessus, pas de validation »).
+    def e11():
+        t = J.table_de_la_loi(open(os.path.join(racine, "gouvernance", "REGISTRE_REGLES.md"), encoding="utf-8").read())
+        t.update(J.table_des_seuils_en_attente(racine))
+        mesure = {"pbo": None, "nombre_d_essais": 8, "n_versions": 8}
+        etats = {}
+        for pbo in (0.20, 0.35):
+            c = J.grille_de_validation(t, "2", 4, mesures_externes={"surapprentissage": dict(mesure, pbo=pbo)})
+            etats[pbo] = (c["controles"]["surapprentissage"]["etat"], c["controles"]["surapprentissage"]["seuil"])
+        ok("E11a PBO 0,20 PASSE (au seuil 0,05, elle bloquerait)", etats[0.20][0] == "PASSE", etats[0.20])
+        ok("E11b PBO 0,35 BLOQUE", etats[0.35][0] == "BLOQUE", etats[0.35])
+        ok("E11c le seuil rendu par la grille est 0,30 (A-1157)", etats[0.20][1] == 0.30 == etats[0.35][1], etats)
+    essai("E11", e11)
 
     print("== %d rouge(s)%s" % (len(rouges), (" : " + ", ".join(rouges)) if rouges else ""))
     return len(rouges)

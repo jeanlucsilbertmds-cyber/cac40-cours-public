@@ -59,8 +59,16 @@ MODP, BAN = "programmes/MODULE_POSITIONS.py", "programmes/JUGE_DES_STRATEGIES.py
 # lieu de 13.780000000000001) et 17 où la vente change de jour ou de motif — chacun parce qu'un prix de la séance vaut
 # EXACTEMENT le seuil arrondi (liste dans echanges/A_RELIRE_A.md) ; 8 d'entre eux sous le réglage de C5 (+4 % / −2,5 % /
 # 20), le chiffre de la conception J1. Les 100 opérations de l'étalon (E3) ne changent pas.
-FIGE_E2 = "3be8709635df423a"   # 100 444 entrées (4 réglages × 25 111 séances du témoin)
-FIGE_E3 = {"REEL": "788dc3a04cddc988", "HIST_FORFAIT_300": "484bfe7935a44017"}
+# E2 ET E3 REFIGÉES LE 03-12-2026 (lot D, essai-lot-D) : R-113 appliquée par le juge (décision A-656 de Jean-Luc du
+# 31-10-2026 à 18h49, « 1 » : les chiffres de référence refaits avec les dividendes ; stop et objectif baissés du montant
+# le jour du détachement, dividende ajouté brut au gain). Avant : E2 « 3be8709635df423a », E3 REEL « 788dc3a04cddc988 »,
+# HIST_FORFAIT_300 « 484bfe7935a44017 ». Mesuré entrée par entrée (PLAN_R505/preuves/LOTD_outils/mesurer_E2_E3.py) :
+# SANS dividendes, l'empreinte E2 retrouve exactement « 3be8709635df423a » (rien d'autre n'a changé) ; AVEC, 1 619
+# entrées sur 100 444 changent (696 sous +4 %/−2,5 %/20, 140 sous 2 %/1 %/5, 144 sous 10 %/5 %/1, 639 sous 3 %/3 %/40),
+# et TOUTES portent un dividende crédité. E3 : trois opérations de l'étalon changent (Bureau Veritas des 2025-06-19 et
+# 2025-06-23, Vinci du 2025-10-07 ; liste des chiffres dans etudes/LOT_D_DIVIDENDES/CHIFFRES_FIGES_CHANGES.csv).
+FIGE_E2 = "bc5e0145c8338890"   # 100 444 entrées (4 réglages × 25 111 séances du témoin), avec dividendes (lot D)
+FIGE_E3 = {"REEL": "a7d6770faa914a91", "HIST_FORFAIT_300": "f38e1c2a45362f56"}   # avec dividendes (lot D)
 FIGE_E1 = {"A": ["TP_GAP", "2026-01-03", 105], "B": ["SL", "2026-01-02", 97.5],
            "C": ["HORIZON", "2026-01-07", 100], "D": ["HORIZON", "2026-01-22", 100.5]}
 
@@ -285,9 +293,11 @@ def e9():
     # E9 — par le comportement : un module des positions dont `vendre` rend une vente SENTINELLE et dont
     # `tester_seance` lève. Le juge doit rendre exactement la sentinelle, pour chaque séance d'achat d'une vraie
     # série (ENGIE, témoin) : s'il décidait la vente ailleurs, il rendrait autre chose ou lèverait.
-    def sentinelle(serie, j, vente, fin):
+    # lot D (03-12-2026) : le juge passe les détachements à `vendre` (R-113) et lit le dividende rendu ; la sentinelle
+    # les reçoit et rend un dividende nul, pour que la vente rendue reste exactement la sienne
+    def sentinelle(serie, j, vente, fin, dividendes=None):
         return {"pe": serie[j]["open"], "px": round(serie[j]["open"] * 1.01234, 4), "motif": "SENTINELLE",
-                "date_sortie": serie[min(j + 2, len(serie) - 1)]["date"]}
+                "date_sortie": serie[min(j + 2, len(serie) - 1)]["date"], "dividende": 0.0, "detachements": []}
     def interdit(*a, **k):
         raise AssertionError("le juge a appele tester_seance")
     faux = types.SimpleNamespace(**{n: getattr(P, n) for n in dir(P) if not n.startswith("__")})

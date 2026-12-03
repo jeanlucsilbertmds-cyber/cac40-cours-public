@@ -183,7 +183,16 @@ def j6():
         note("J6 non-regression : le juge d'avant est introuvable", False, avant)
         return
     f = fiche("+4%", "-2.5%", "20")
-    _, s = juger(f)
+    # LOT D (03-12-2026) : le juge applique désormais R-113 (A-656, changement DÉLIBÉRÉ de définition) ; le juge d'avant
+    # ne la connaît pas. La non-régression du lot A645 se juge donc SANS dividendes des deux côtés : le nouveau juge
+    # joue ici avec une lecture des dividendes qui ne rend rien ; ce que R-113 change est éprouvé par
+    # tests/EPREUVES_DU_LOT_D_Jeu_03-12-2026.py.
+    _vrai_div = P.dividendes_de_la_position
+    P.dividendes_de_la_position = lambda v, d: {"detachements": [], "inconnus": [], "couverte_jusqu_au": "9999-12-31"}
+    try:
+        _, s = juger(f)
+    finally:
+        P.dividendes_de_la_position = _vrai_div
     sys.path.insert(0, avant)
     for m in ("JUGE_DES_STRATEGIES", "MODULE_JUGEMENT"):
         sys.modules.pop(m, None)

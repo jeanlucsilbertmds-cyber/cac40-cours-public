@@ -74,18 +74,26 @@ MODULE = "programmes/MODULE_JUGEMENT.py"
 JUGE = "programmes/JUGE_DES_STRATEGIES.py"
 TABLEAU = "donnees/TABLEAU_100_TRADES_C5E10_Sam_01-08-2026_23h35.csv"
 # CAS CONNU (superviseur R-759, 05-11-2026, mesuré par son propre programme avant cette épreuve) : tableau des 100.
-CONNU_TABLEAU_OBSERVATIONS, CONNU_TABLEAU_PAIRES = 68.82, 143
+# LOT D (03-12-2026, essai-lot-D) : le tableau est refait avec les dividendes (R-113, A-656) ; les positions de Bureau
+# Veritas des 2025-06-20 et 2025-06-24 durent 20 séances au lieu de 7 et 5. LES PAIRES (143 → 147) sont RECOMPTÉES
+# INDÉPENDAMMENT du module (PLAN_R505/preuves/LOT_D_POUR_SUPERVISEUR.md : paires d'intervalles [entrée, sortie] qui se
+# touchent ; la même recette rend 143 sur l'ancien tableau). LES OBSERVATIONS MESURÉES (68,82) NE SONT PAS REFAITES :
+# leur programme indépendant (superviseur R-759 du 05-11-2026) n'est pas au dépôt ; le module rend 73,94 sur le tableau
+# refait. E3 RESTE ROUGE sur ce point tant qu'un programme indépendant ne l'a pas remesuré (question du lot D).
+CONNU_TABLEAU_OBSERVATIONS, CONNU_TABLEAU_PAIRES = 68.82, 147
 # CAS CONNUS DU TOUR 3 : K = 52 périodes distinctes pour les 100 opérations de C5, tableau et juge (mêmes dates) —
 # superviseur R-759, superviseur_nuit/sep_t3/sortie_disjointes.txt ; 70,585 mesurées sur les opérations du juge —
 # relecteur du tour 2, recalcul en fractions exactes (lot_Sep_relecture_t2/sorties/recalcul.txt).
 CONNU_C5_PERIODES = 52
 CONNU_JUGE_MESUREES = 70.585
 # TÉMOINS DE RÉGRESSION, relevés APRÈS l'écriture de l'épreuve (05-11-2026, PROGRES du tour 2) — pas des vérités.
-TEMOIN_TABLEAU_P = 0.0305
+TEMOIN_TABLEAU_P = 0.0745   # lot D (03-12-2026) : tableau refait avec les dividendes ; avant 0.0305
 # C5 rejouée par le juge (barème réel), relevé à 15h37 au premier Z0 (sorties/z0_essai1.txt du tour 2) :
-TEMOIN_JUGE_OBSERVATIONS = 70.58527047235057
-TEMOIN_JUGE_PAIRES = 143
-TEMOIN_JUGE_P = 0.0475
+# lot D (03-12-2026) : le juge applique R-113 ; avant 70.58527047235057, 143 et 0.0475. CONNU_JUGE_MESUREES (70,585,
+# recalcul indépendant du relecteur) N'EST PAS refait : E3 reste rouge sur ce point (question du lot D).
+TEMOIN_JUGE_OBSERVATIONS = 77.23323351071515
+TEMOIN_JUGE_PAIRES = 147
+TEMOIN_JUGE_P = 0.103
 
 # LES SABOTAGES : (fichier, texte qui doit y être UNE fois, remplacement). Les six premiers sont la liste du
 # superviseur R-759 du 05-11-2026 ; les suivants retirent chacun ce qu'un autre cas teste.
