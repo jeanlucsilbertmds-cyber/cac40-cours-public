@@ -87,7 +87,8 @@
      10 % au milieu, elle le dit (« FICHIER FIGÉ MODIFIÉ », un signalement) — un fichier figé ne change pas (relecture
      de Cowork 81998cc, cas 3). L26 (complétée le 12-10-2026, même relecture, cas 1) : lue jusqu'au 09-10-2026, la
      référence n'a plus aucun trou de tout le marché — la demande au-delà de sa fin déclarée est dite (« AU-DELÀ DU
-     FICHIER FIGÉ », un seul signalement au lieu de 65 trous) ; et les 14 dernières séances de Vinci au 09-10-2026
+     FICHIER FIGÉ », un seul signalement au lieu de 65 trous, préavis de fin de liste d'Euronext non compté : il dépend
+     du jour et L25 l'éprouve) ; et les 14 dernières séances de Vinci au 09-10-2026
      s'arrêtent au 10-07-2026, toutes avec leur barre (relecture indépendante du 12-10-2026 : elles sortaient vides du
      22-09 au 09-10-2026).
   L28 (ajoutée le 12-10-2026, cassure B de Cowork e183c98 ; décision de Jean-Luc A8 et « Oui, clore et passer à B ») :
@@ -137,7 +138,7 @@
      signalée et comptée, la lecture se poursuit ; présente, elle arrête la lecture. L39 : une société sortie sous un
      mnémonique du référentiel (DG) est refusée par la garde de `lire` (X1 de Cowork).
   L44 (ajoutée le 14-11-2026, K-3 de Cowork) : les deux autres anomalies tolérées par I-1 — un mnémonique pour deux
-     sociétés sorties (Dexia écrite « UG »), deux dernières lignes le même jour (Peugeot sous UG et UGX) — sont
+     sociétés sorties (Dexia écrite « UG » au lieu de son mnémonique, SORTIE41 depuis le lot UNIVERS), deux dernières lignes le même jour (Peugeot sous UG et UGX) — sont
      signalées sur le maître et arrêtent la lecture avec une ligne UG. Filet posé AVANT tout remaniement de `refuser`.
   L45 (ajoutée le 14-11-2026, K-4 de Cowork) : la fin de Dexia écrite « 2010-9-17 » est tolérée sur le maître ; sur un
      fichier déclaré porter les sociétés sorties, elle arrête la lecture, et le message dit pourquoi (fichier déclaré).
@@ -479,6 +480,36 @@ def racine(tmp, nom, cours=None, indice=None, natures=None, referentiel=None, eu
             with open(cible, "w", encoding="utf-8") as f:
                 f.write("\n".join(remplace) + "\n")
     return r
+
+
+PREAVIS = "  CALENDRIER : la liste d'Euronext s'arrête au "   # début exact de la ligne de préavis de `resume`
+
+
+def signalements_hors_preavis(r):
+    """Rend le compte de signalements d'un `resume`, sans la ligne de préavis de fin de liste d'Euronext.
+
+    ① RÔLE — Compter les signalements d'une lecture sans celui qui dépend de l'horloge du jour.
+    ② CONTEXTE D'APPEL — L26 et L27, sur le résultat de `M.resume`.
+    ③ ENTRÉE — `r` : le couple rendu par `M.resume` — (liste des lignes, nombre de signalements).
+    ④ CONDITIONS D'ENTRÉE — `resume` compte UN signalement par ligne de préavis, ligne qui commence par PREAVIS.
+    ⑤ SORTIE — UNE valeur : le nombre de signalements moins le nombre de lignes de préavis.
+      [rend: 1]
+    ⑥ TRAITEMENT — retirer du compte les lignes qui commencent par PREAVIS.
+    ⑦ UNITÉ — Des signalements.
+    ⑧ POURQUOI — Passage 46987808709 (03-12-2026) : L26 et L27 rougissaient sur toutes les pointes, main comprise,
+      sans qu'aucun programme ait changé. `resume` ajoute un signalement quand la liste d'Euronext s'arrête dans
+      PREAVIS_DU_CALENDRIER jours (30) ou moins, comptés depuis la veille à l'horloge : la liste s'arrête au
+      31-12-2026, le préavis s'ouvre le 02-12-2026 (veille 01-12, reste 30). Prouvé sur a53a97dc2 : horloge figée au
+      01-12-2026 23h47, 40 vertes ; au 02-12-2026 08h00, L26 et L27 rouges. Le préavis est juste (R-110 ② : relever
+      l'année suivante) et a sa propre épreuve, L25, sur des listes fabriquées ; L26 et L27 éprouvent les AUTRES
+      signalements et ne doivent pas dépendre du jour où elles jouent.
+    ⑨ CE QUI CLOCHE — Un défaut qui écrirait une ligne fautive commençant exactement par PREAVIS ne serait pas compté
+      ici ; L25 le verrait.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return r[1] - sum(1 for x in r[0] if x.startswith(PREAVIS))
 
 
 class PremisseFausse(Exception):
@@ -1348,7 +1379,8 @@ def epreuves(dossier, tmp):
         ⑦ UNITÉ — Des barres, des séances.
         ⑧ POURQUOI — Relecture de Cowork du 11-10-2026 : le lecteur « pour tous » refusait ces deux fichiers. Les comptes
           attendus (25 116 lignes, 39 valeurs, dernière date 10-07-2026, 65 jours de semaine du 13-07 au 09-10-2026) ont
-          été mesurés à part, sans le module, le 11-10-2026.
+          été mesurés à part, sans le module, le 11-10-2026. Le compte des signalements exclut le préavis de fin de
+          liste d'Euronext, qui dépend du jour (`signalements_hors_preavis`, passage 46987808709).
         ⑨ CE QUI CLOCHE — —
         ⑩ EFFET — Écrit une racine jetable.
         ⑪ TERMINAISON — Rend la main.
@@ -1361,7 +1393,8 @@ def epreuves(dossier, tmp):
         return (sum(len(b) for b in g["barres"].values()) == 25116 and len(g["barres"]) == 39
                 and not g["source_ecrite"] and M.trous_de_tout_le_marche(g) == []
                 and g["au_dela_du_fige"] == FIN[CM] and g["fin"] == D("2026-07-10")
-                and M.resume(g)[1] == 1 and any(x.startswith("  AU-DELÀ DU FICHIER FIGÉ") for x in M.resume(g)[0])
+                and signalements_hors_preavis(M.resume(g)) == 1
+                and any(x.startswith("  AU-DELÀ DU FICHIER FIGÉ") for x in M.resume(g)[0])
                 and M.dernieres_seances(g, "DG", 14, FIN[CM])[-1][0] == D("2026-07-10")
                 and all(x[1] for x in M.dernieres_seances(g, "DG", 14, FIN[CM]))
                 and not n["source_ecrite"] and n["barres"] and refuse)
@@ -1387,7 +1420,8 @@ def epreuves(dossier, tmp):
           seul nom, le figé faisait taire une copie posée ailleurs ; fini à sa dernière date lue, une référence tronquée
           se taisait aussi.
         ⑨ CE QUI CLOCHE — La seconde lecture prend la veille à l'horloge : elle compte au moins les 65 séances du 13-07 au
-          09-10-2026, et davantage chaque jour.
+          09-10-2026, et davantage chaque jour. Les comptes de signalements excluent le préavis de fin de liste
+          d'Euronext, qui dépend du jour (`signalements_hors_preavis`, passage 46987808709).
         ⑩ EFFET — Écrit une racine jetable.
         ⑪ TERMINAISON — Rend la main.
           [sort: non]
@@ -1435,7 +1469,7 @@ def epreuves(dossier, tmp):
                 and temoin["fige"] and M.trous_de_tout_le_marche(temoin) == [] and not soir["fige"]
                 and allonge["fige_allonge"] == [D("2026-07-13")] and dit and not g["fige_allonge"]
                 and len(vinci) == 1 and change["fige_modifie"] and dit_change and not g["fige_modifie"]
-                and M.resume(change)[1] == 1 and M.resume(g)[1] == 0)
+                and signalements_hors_preavis(M.resume(change)) == 1 and signalements_hors_preavis(M.resume(g)) == 0)
     essai("L27 la référence Google, déclarée figée, se lit sans date jusqu'au 10-07-2026 ; son contenu sous le nom du "
           "maître sort ses trous", l27)
     def meme_increment():
@@ -2099,19 +2133,23 @@ def epreuves(dossier, tmp):
           pas — un mnémonique pour deux sociétés sorties, deux dernières lignes le même jour.
         ② CONTEXTE D'APPEL — `essai`.
         ③ ENTRÉE — —
-        ④ CONDITIONS D'ENTRÉE — IDENTITES porte la vraie ligne de Dexia (41, « non trouvé », BE0003796134) et celle de
-          Peugeot S.A. (48, fin 2021-01-15, UG) (prémisses) ; le maître figé n'a aucune ligne UG ; « UGX » n'est
-          l'écriture d'aucune valeur.
+        ④ CONDITIONS D'ENTRÉE — IDENTITES porte une seule vraie ligne de Dexia (41, fin 2010-09-17, BE0003796134), dont
+          le mnémonique n'est pas UG, et celle de Peugeot S.A. (48, fin 2021-01-15, UG) (prémisses) ; le maître figé n'a
+          aucune ligne UG ; « UGX » n'est l'écriture d'aucune valeur.
         ⑤ SORTIE — UNE valeur : vrai si verte.
           [rend: 1]
         ⑥ TRAITEMENT — Pour chaque cas, sur une copie de la vraie table : ① le maître lu : lecture faite, aucune ligne à
           part, l'anomalie rendue sous « anomalies_d_identite » avec son texte exact · ② le maître plus la vraie ligne
           UG du 2017-02-28 : la lecture s'arrête, avec le texte et « elle touche une valeur écrite ». Cas a : Dexia
-          écrite « UG » · cas b : une seconde ligne de Peugeot au 2021-01-15 sous « UGX ».
+          écrite « UG » à la place de son mnémonique, quel qu'il soit · cas b : une seconde ligne de Peugeot au
+          2021-01-15 sous « UGX ».
         ⑦ UNITÉ — —
         ⑧ POURQUOI — K-3 de Cowork : remettre `refuser(` en `raise ValueError(` sur ces deux chemins laissait le jeu
           vert (SX1, SX2, mesuré sur fabd8224). Le superviseur R-759 du 14-11-2026 : les écrire SUR LE CODE ACTUEL,
-          comme filet du remaniement de `refuser` (lot C).
+          comme filet du remaniement de `refuser` (lot C). Passage 46987808709 (03-12-2026) : la prémisse exigeait le
+          mnémonique « non trouvé » ; le lot UNIVERS (c6c53932d, réuni par 15efa9a80) a posé à bon droit la clé de
+          lecture SORTIE41 (A-829 B1, délégation A-1160) et L44 sortait NON JUGÉE. La prémisse porte désormais sur la
+          ligne (numéro, nom, dates, ISIN) et non sur son mnémonique, qui sera remplacé une fois sourcé.
         ⑨ CE QUI CLOCHE — —
         ⑩ EFFET — Écrit des racines jetables.
         ⑪ TERMINAISON — Rend la main.
@@ -2119,12 +2157,16 @@ def epreuves(dossier, tmp):
         """
         with open(os.path.join(DEPOT, "donnees", "sources_indice", "IDENTITES_DES_SOCIETES.csv"), encoding="utf-8") as f:
             ident = f.read().splitlines()
-        dexia = "41,Dexia (Ex-Dexia Belgium),2000-01-03,2010-09-17,Dexia (Ex-Dexia Belgium),non trouvé,BE0003796134,"
+        dexia = "41,Dexia (Ex-Dexia Belgium),2000-01-03,2010-09-17,Dexia (Ex-Dexia Belgium),"
+        lignes_dexia = [x for x in ident if x.startswith(dexia)]
+        premisse(len(lignes_dexia) == 1 and lignes_dexia[0].split(",", 7)[6] == "BE0003796134"
+                 and lignes_dexia[0].split(",", 7)[5] != "UG",
+                 "L44 : la ligne de Dexia (41, BE0003796134, mnémonique autre que UG) n'est plus unique")
+        mnemo_dexia = lignes_dexia[0].split(",", 7)[5]
         peugeot = "48,Peugeot S.A.,2000-01-03,2021-01-15,Peugeot S.A.,UG,FR0000121501,"
-        premisse(sum(x.startswith(dexia) for x in ident) == 1, "L44 : la ligne de Dexia (41) n'est plus « non trouvé »")
         premisse(sum(x.startswith(peugeot) for x in ident) == 1, "L44 : la ligne de Peugeot S.A. (48) a changé")
         ug = "UG,2017-02-28,18.015,18.085,17.9,17.96,2561602,bnains archives (société sortie 48)"
-        cas = {"a": ([x.replace(",non trouvé,BE0003796134,", ",UG,BE0003796134,") if x.startswith(dexia) else x
+        cas = {"a": ([x.replace("," + mnemo_dexia + ",BE0003796134,", ",UG,BE0003796134,") if x.startswith(dexia) else x
                       for x in ident], "identités : le mnémonique UG désigne deux sociétés sorties (41 et 48)"),
                "b": (ident + ["48,Peugeot S.A.,2000-01-03,2021-01-15,Peugeot S.A.,UGX,,épreuve,épreuve"],
                      "identités : la société sortie 48 (Peugeot S.A.) a deux dernières lignes le 2021-01-15, sous UG "
