@@ -1066,6 +1066,34 @@ def sensibilite(racine, jusqu_au, reference):
     return out
 
 
+def phase_non_terminee(ligne):
+    """Dit si UNE ligne du découpage appartient à une phase « non terminée » (`phase_terminee` = 0).
+
+    ① RÔLE — LA seule lecture du champ `phase_terminee` (R-708 : deux implémentations d'une même chose divergent
+      toujours). Réunion 2 (03-12-2026) : le lot T lisait le champ PAR ÉPOQUE (`epoques_non_terminees`, « tout sauf 1
+      est non terminé »), le lot V PAR SÉANCE (`MODULE_JUGEMENT.seances_des_phases_non_terminees`, « ni 0 ni 1 est
+      illisible ») ; les deux appellent désormais celle-ci, et la plus stricte des deux lectures est gardée.
+    ② CONTEXTE D'APPEL — `epoques_non_terminees` (affichage de la réserve R1, A-1219) ;
+      `MODULE_JUGEMENT.seances_des_phases_non_terminees` (exclusion du contrôle ⑦, A-1232).
+    ③ ENTRÉE — `ligne` : une ligne du découpage (dictionnaire ; `phase_terminee` entier ou texte, `date`).
+    ④ CONDITIONS D'ENTRÉE — `phase_terminee` vaut 0 ou 1 (entier ou texte, espaces ignorés) ; sinon ValueError.
+    ⑤ SORTIE — UNE valeur : True si la phase est non terminée (0), False si terminée (1).
+      [rend: 1]
+    ⑥ TRAITEMENT — texte du champ, espaces retirés ; « 0 » → True ; « 1 » → False ; autre → ValueError.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une valeur illisible rangée d'office « non terminée » (ancienne lecture du lot T) aurait retiré des
+      achats du contrôle A-1096 sans raison écrite ; la lever fait dire « NON JUGEABLE » au juge (lot V).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    v = str(ligne.get("phase_terminee", "")).strip()
+    if v not in ("0", "1"):
+        raise ValueError("phase_terminee illisible %r le %s" % (ligne.get("phase_terminee"), ligne.get("date")))
+    return v == "0"
+
+
 def epoques_non_terminees(lignes):
     """Rend les époques dont le sens n'est pas confirmé par la règle (phase_terminee = 0).
 
@@ -1076,7 +1104,8 @@ def epoques_non_terminees(lignes):
     ③ ENTRÉE — `lignes` : le premier rendu de `dater`, ou les lignes d'un découpage figé (textes).
     ④ CONDITIONS D'ENTRÉE — Chaque ligne porte `epoque`, `sens`, `phase_terminee`, `date`.
     ⑤ SORTIE — UNE valeur : la liste, dans l'ordre des époques, de {epoque, sens, premiere, derniere, seances} pour
-      chaque époque dont `phase_terminee` vaut 0 (entier ou texte « 0 »).
+      chaque époque dont `phase_terminee` vaut 0 (lu par `phase_non_terminee`, la seule lecture ; une valeur ni 0 ni 1
+      lève ValueError).
       [rend: 1]
     ⑥ TRAITEMENT — regroupement par époque.
     ⑦ UNITÉ — Dates ; séances.
@@ -1091,7 +1120,7 @@ def epoques_non_terminees(lignes):
     for l in lignes:
         e = par.setdefault(int(l["epoque"]), {"epoque": int(l["epoque"]), "sens": l["sens"], "premiere": l["date"],
                                               "derniere": l["date"], "seances": 0,
-                                              "terminee": str(l["phase_terminee"]) == "1"})
+                                              "terminee": not phase_non_terminee(l)})
         e["derniere"] = l["date"]; e["seances"] += 1
     return [{k: v for k, v in e.items() if k != "terminee"} for _, e in sorted(par.items()) if not e["terminee"]]
 
@@ -1146,7 +1175,10 @@ def mesurer(lignes):
     """
     phases = {}
     for k, l in enumerate(lignes):
-        p = phases.setdefault(l["epoque"], {"sens": l["sens"], "terminee": l["phase_terminee"], "debut": k, "fin": k})
+        # RÉUNION 3 (N17 du superviseur de la réunion 2, R-708) : `phase_terminee` se lit par LA seule lecture,
+        # `phase_non_terminee` — un « 0 » texte (figé CSV) était vrai en Python et rangeait la phase parmi les terminées
+        p = phases.setdefault(l["epoque"], {"sens": l["sens"], "terminee": not phase_non_terminee(l), "debut": k,
+                                            "fin": k})
         p["fin"] = k
     ordre = [phases[e] for e in sorted(phases)]
     for j, p in enumerate(ordre):

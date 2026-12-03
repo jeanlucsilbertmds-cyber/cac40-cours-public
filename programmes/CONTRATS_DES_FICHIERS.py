@@ -1020,7 +1020,11 @@ FICHIERS_DE_COURS_INCREMENTS = ("donnees/claude_cours_nouveaux.csv",)
 # DÉCLARE, ELLE NE SE DEVINE PAS dans les lignes. Écrit À LA MAIN : un témoin figé demain s'y ajoute à son gel
 # (l'assemblage ne le fait pas encore — BACKLOG).
 FICHIERS_DE_COURS_AU_COURS_BRUT = (
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv",
+    # 03-12-2026, lot M2 (E3-TEMOIN-20-ANS, tri des questions ligne 15) : le témoin du 13-11 est passé en archives/,
+    # sous un nom qui dit pourquoi (instructions du projet §2 et §8 : une seule version vivante, l'ancienne en archives/ ;
+    # R-713 : une pièce d'archive garde son nom daté) ; DÉPLACÉ, jamais supprimé ni réécrit (même empreinte).
+    # Il reste déclaré ici sous son nouveau chemin : des épreuves le relisent pour comparer l'ancien et le nouveau.
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv",
     # 02-12-2026, lot UNIVERS (B1 d'A-829, A-780) : le même assemblage, même coupure, plus les barres N3 gardées des 19
     # sociétés sorties qui ont reçu une clé de lecture SORTIE<numéro> (délégation A-1160) ; au cours brut comme lui.
     "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
@@ -1030,7 +1034,7 @@ FICHIERS_DE_COURS_FIGES = {
     "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv": {
         "fin": "2026-11-11",
         "sha256": "327cb3969ad9caf628e14f2a3338ee895ccc7aea2635011660e90aea5a957175"},
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv": {
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv": {
         "fin": "2026-11-11",
         "sha256": "34795576d85ee80b743f059e21828480f7523ecf3a71a200c6f3e62043178a11"},
     "donnees/cac40_ohlcv.csv": {
@@ -1262,7 +1266,7 @@ OPTION_DE_LA_PARTIE_DE_REGLAGE = "--partie-de-reglage="
 # un témoin qui aurait perdu toutes les lignes de Peugeot S.A. (UG) les voit manquer. Écrit À LA MAIN : un témoin figé
 # demain s'y ajoute au gel (l'assemblage ne le fait pas encore — au BACKLOG, A-829).
 FICHIERS_DE_COURS_QUI_PORTENT_LES_SOCIETES_SORTIES = (
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv",
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv",
     # 02-12-2026, lot UNIVERS (B1 d'A-829) : le témoin qui porte AUSSI les 19 sociétés à clé de lecture SORTIE<numéro>
     "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
 )
@@ -1273,7 +1277,7 @@ FICHIERS_DE_COURS_QUI_PORTENT_LES_SOCIETES_SORTIES = (
 # entrée qui ne retrouve pas sa ligne, à l'identique, arrête la lecture. « ligne » : la ligne CSV exacte ; « cause » :
 # pourquoi elle est fausse, avec les faits ; « decision » : qui, quand, et la réponse donnée à quelle question.
 LIGNES_ECARTEES_SUR_DECISION = {
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv": [
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv": [
         {"ligne": "VK,2016-03-28,3.318,3.318,3.318,3.318,0,bnains archives (société sortie 66)",
          "cause": "barre fausse : le 2016-03-28 est le lundi de Pâques, Bourse de Paris fermée (calendrier Euronext) ; "
                   "barre plate 3,318 et volume 0 ; seule ligne du témoin un jour férié Euronext, seule date du témoin à "
@@ -2071,7 +2075,9 @@ DETAILS_DES_CONTROLES = {
     # S_ep (n°106, n°107) : la mesure, la taille des groupes qui sert au tirage, la méthode et sa référence
     "observations_independantes": ["n_operations", "observations_independantes", "taille_des_groupes", "methode"],
     # S_per (n°58, n°80, n°79) : chaque époque déclarée, et le minimum calculé AVANT le regard
-    "epoques": ["epoques", "epoques_gagnantes", "minimum_d_epoques_gagnantes"],
+    "epoques": ["epoques", "epoques_gagnantes", "minimum_d_epoques_gagnantes",
+                # lot V (A-1232) : les opérations achetées dans une phase NON TERMINÉE, exclues du contrôle, affichées
+                "epoques_non_terminees"],
     # S_kk (n°88) : le Kelly entier, sur les gains réels nets
     "kelly": ["kelly", "gain_moyen_net_eur"],
     # S_dsr (n°109) : sans nombre d'essais compté, l'état est INCONNU (A-525), jamais 0 ni 1
@@ -2105,6 +2111,14 @@ K_DU_VERDICT = [
     "versions_comptees",    # le nombre de VERSIONS du registre à cette date (la propriété, plus bas)
     "temoins",              # le nombre de témoins déclarés comptés
     "compte",               # une valeur de COMPTES_DE_K : ce que k a compté
+    # RÉUNION 3 (03-12-2026, VERDICT-FICHIER ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : DEUX NOMBRES DISTINCTS, jamais l'un
+    # pour l'autre. « valeur » est k d'A-1082 (Jean-Luc, 27-11-2026 à 16h46 : les versions réellement ENVOYÉES au
+    # juge, regroupées par ressemblance, plus les autres stratégies déjà jugées) — il divise la barre 0,05 ÷ k.
+    "n_du_sharpe_degonfle",  # N d'A-1239 (Jean-Luc, 03-12-2026 à 21h15, « 1 » : « la barre du juge (Sharpe dégonflé)
+                             # compte toutes les versions jouées, regroupées par ressemblance ; cela remplace sur ce
+                             # point A-1082 ») — le nombre de GROUPES de toutes les versions JOUÉES, lu au détail du
+                             # contrôle sharpe_degonfle ; null quand ce contrôle n'est pas mesuré
+    "versions_jouees_couvertes",  # le nombre de versions jouées dans ces groupes (`versions_couvertes`), ou null
 ]
 # Q-G5 TRANCHÉE par Jean-Luc le 05-11-2026 à 13h40, réponse « 1 », précisée ainsi : k compte chaque VERSION QUI CHANGE UN
 # CALCUL — « une ligne ajoutée au registre des stratégies qui modifie un réglage de calcul (signal, valeurs, objectif,
@@ -2116,7 +2130,10 @@ K_DU_VERDICT = [
 # précédente. Le programme qui compte est au lot S_kk ; il écrit cette valeur dans `compte`, et la lit ici (« trancher
 # Q-G5 dans le code » reste une rustine interdite, superviseur « avant D », S_kk). Les lignes et les fiches restent
 # affichées dans K_DU_VERDICT.
-COMPTES_DE_K = ("chaque_version_qui_change_un_calcul",)
+COMPTES_DE_K = ("chaque_version_qui_change_un_calcul",
+                # réunion 3 : le compte de k du JUGE depuis A-1082 (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge`),
+                # écrit par `JUGER_UNE_FICHE.composer_le_verdict`
+                "versions_envoyees_par_ressemblance_et_strategies_jugees")
 
 # CE QU'EST UNE VERSION — LA PROPRIÉTÉ, EN UNE PHRASE (superviseur R-759 du 05-11-2026, 14h58-15h05) : DEUX LIGNES
 # D'UNE MÊME FICHE SONT LA MÊME VERSION SI ET SEULEMENT SI LE JUGE, EN LES LISANT COMME IL LES LIT POUR JOUER, EN TIRE
@@ -4596,6 +4613,47 @@ def champs_de_l_en_tete(chemin):
 # (relecteur neuf du tour 1 de la mission TRI, D1 : le tri choisissait sur les 30 % gardés pour le jugement).
 # Un fichier écrit avant le 11-11-2026 n'a pas ces colonnes : le tri le refuse, il ne sait pas séparer ses 30 %.
 # Pas de confrontation automatique : ces fichiers n'ont pas de chemin fixe (un par stratégie et par essai).
+# LES DEUX DÉCOUPAGES DES MESURES PAR TYPE (lot M, 03-12-2026) et LA DATE QUI RANGE UNE OPÉRATION dans chacun —
+# celle que lit le contrôle du juge qui s'en sert : « jour_meme » = MODULE_QUAND_JOUER.decoupage_par_defaut, au jour du
+# SIGNAL (A-1105 ; `admis` et le contrôle 3 du lot J lisent `date_signal`) ; « apres_coup » = le figé de l'étape 2, au
+# jour de l'ACHAT (`MODULE_JUGEMENT.controle_des_types_de_marche` lit `date_entree`). Les noms de colonnes ci-dessus
+# sont fabriqués des mêmes mots ; l'épreuve EPREUVES_DU_LOT_M confronte les deux.
+DECOUPAGES_MESURES_PAR_TYPE = {"jour_meme": "date_signal", "apres_coup": "date_entree"}
+# Les deux mesures gardées par type (A-1220 ② : « opérations, gain »).
+MESURES_PAR_TYPE = ("operations", "gain_net_euros")
+
+
+def colonne_par_type(mesure, decoupage, type_):
+    """Rend le nom de la colonne d'une mesure par type de marché du fichier RESULTATS_DES_VERSIONS.
+
+    ① RÔLE — La seule fabrique de ces noms (R-708) : le contrat, JOUER_LES_VERSIONS et les épreuves l'appellent.
+    ② CONTEXTE D'APPEL — La liste RESULTATS_DES_VERSIONS (au chargement) ; `JOUER_LES_VERSIONS.mesures_par_type`.
+    ③ ENTRÉE — `mesure` : un de MESURES_PAR_TYPE · `decoupage` : une clé de DECOUPAGES_MESURES_PAR_TYPE · `type_` : un
+      de TYPES_DE_MARCHE_ADMIS.
+    ④ CONDITIONS D'ENTRÉE — Les trois sont connus ; sinon ValueError (un nom inventé ne doit pas passer).
+    ⑤ SORTIE — UNE valeur : « <mesure>_70_<découpage>_<type> », par exemple « gain_net_euros_70_jour_meme_BAISSE_CALME ».
+      [rend: 1]
+    ⑥ TRAITEMENT — contrôler, assembler.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le suffixe « _70 » dit que la colonne ne porte que la partie de réglage (le tri ne lit que les 70 %).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ou lève ValueError.
+      [sort: non]
+    """
+    if mesure not in MESURES_PAR_TYPE or decoupage not in DECOUPAGES_MESURES_PAR_TYPE or \
+            type_ not in TYPES_DE_MARCHE_ADMIS:
+        raise ValueError("colonne par type inconnue : %r, %r, %r" % (mesure, decoupage, type_))
+    return "%s_70_%s_%s" % (mesure, decoupage, type_)
+
+
+# LE NOM DE LA COLONNE DE LA CONDITION 3 DU TRI (E4-3, réunion 2) : écrit ici une fois (R-708) ; JOUER l'écrit, le tri la lit.
+COLONNE_DES_TYPES_PERDANTS_70 = "types_perdants_70"
+# LE NOM DE LA COLONNE DU NOMBRE RETIRÉ PAR LA PURGE (lot R3B, 03-12-2026, ligne AFF-RETIRES-PAR-LA-PURGE ; loi R-505 v2,
+# A-1106 : « Une opération retirée par la purge ne compte d'aucun côté ; leur nombre est affiché ») : écrit ici une
+# fois (R-708) ; JOUER l'écrit (`JOUER_LES_VERSIONS.retirees_par_la_purge_70`), la porte du juge le lit pour
+# l'AFFICHER (`JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`). Le tri ne le lit jamais : un affichage ne décide pas.
+COLONNE_DES_RETIREES_PAR_LA_PURGE_70 = "operations_70_retirees_par_la_purge"
 RESULTATS_DES_VERSIONS = [
     "id_version", "strategie", "essai", "versions_dans_l_essai", "tp", "sl", "horizon", "univers",
     "periode_debut", "periode_fin", "operations", "reussite_pourcents_exacte", "gain_net_euros", "bareme",
@@ -4621,7 +4679,61 @@ RESULTATS_DES_VERSIONS = [
     # JOUER ; relue par la porte du juge (programmes/VERIFIER_LA_CHAINE.py), qui la recalcule sur le barème que le
     # juge utiliserait. Exemple : courtage REEL 0.0015 → 0.015 change l'empreinte sous le même nom « REEL ».
     "empreinte_du_bareme",
+    # ═══ LOT M DU PLAN R505 (03-12-2026) — CHAMPS NEUFS, TOUS DE LA SEULE PARTIE DE RÉGLAGE (« _70 ») ═══
+    # E2-1, E2-5 (A-1064, A-1078, A-1222) : LE DÉCOUPAGE FIGÉ LU par la moulinette, écrit tel que la case `epoques` d'une
+    # déclaration le nomme (« TYPES DE MARCHÉ FIGÉS : <chemin> @ <empreinte> », MARQUE_DES_TYPES_DE_MARCHE_FIGES) : la
+    # moulinette et le juge lisent le MÊME figé par la même fonction (`MODULE_JUGEMENT.lire_la_case_des_types_de_marche`).
+    # Colonne commune du tri (ci-dessous) : deux fichiers joués sur deux figés différents ne se mêlent pas.
+    "types_de_marche_figes",
+    # E3-S1 (principe de Jean-Luc du 23-10-2026, loi R-505 v2 étape 3, « LA SORTIE » ① : « une position ne sort qu'à
+    # l'objectif ou au stop […] les 20 jours restent un repère, avec une alerte sans vente au-delà de la 20e séance ») :
+    # le NOMBRE d'opérations des 70 % tenues plus de SEANCES_DE_L_ALERTE_SANS_VENTE séances du calendrier. Une ALERTE,
+    # jamais une vente ni une condition du tri.
+    "operations_70_au_dela_de_l_alerte",
+    # E4-3 (réunion 2, 03-12-2026 ; loi R-505 v2, étape 4, condition 3 : « pas de perte à coup sûr dans un type de marché
+    # OÙ LA VERSION JOUE » ; A-1079, A-1220) : le NOMBRE de types de marché où la version joue (son réglage « quand
+    # jouer », découpage DU JOUR MÊME, A-1105) qui sont perdants à coup sûr sur les opérations des 70 %, jugé par
+    # `MODULE_JUGEMENT.controle_ou_la_version_joue` (le contrôle 3 de l'étape 5, R-708). Case VIDE si le contrôle est
+    # INCONNU. Lu par le tri : plus de zéro → la version ne passe pas ; vide → non mesurable, elle ne passe pas.
+    COLONNE_DES_TYPES_PERDANTS_70,
+    # AFF-RETIRES-PAR-LA-PURGE (lot R3B, 03-12-2026 ; A-1106) : le NOMBRE d'opérations des 70 % que la purge de
+    # `MODULE_JUGEMENT.coupure_70_30` retire (`n_purgees` : pour un horizon chiffré, celles revendues sur la frontière
+    # ou après, A-1144 ; pour « aucune », celles non refermées avant la bande). Un entier ≥ 0, jamais vide. AFFICHÉ au
+    # verdict, jamais lu par le tri.
+    COLONNE_DES_RETIREES_PAR_LA_PURGE_70,
+] + [
+    # E3-MESURES-PAR-TYPE (loi R-505 v2, étape 3 : « mesure pour chacune le gain, les opérations, le résultat par époque
+    # et par type de marché » ; A-1220, Jean-Luc 03-12-2026 14h23 : ce qu'elle aurait fait ailleurs « gardé quelque part
+    # […] pour d'autres analyses ») : pour CHAQUE découpage de DECOUPAGES_MESURES_PAR_TYPE et chaque type de
+    # TYPES_DE_MARCHE_ADMIS (INCONNU compris : un jour sans type n'est jamais rangé d'office), le nombre d'opérations
+    # et le gain net des 70 %, en euros. Écrits par JOUER_LES_VERSIONS.mesures_par_type, jamais écrasés (le fichier
+    # de résultats ne se réécrit pas). La somme sur les cinq types égale `operations_70` et `gain_net_euros_70`.
+    colonne_par_type(mesure, decoupage, type_)
+    for decoupage in DECOUPAGES_MESURES_PAR_TYPE
+    for type_ in TYPES_DE_MARCHE_ADMIS
+    for mesure in MESURES_PAR_TYPE
 ]
+# LE SEUIL DE L'ALERTE SANS VENTE, en séances du calendrier (R-112) : la 20e séance du principe du 23-10-2026, écrite
+# dans la loi R-505 v2, étape 3, « LA SORTIE » ①. Écrit ICI une fois (R-708) ; lu par JOUER_LES_VERSIONS.
+SEANCES_DE_L_ALERTE_SANS_VENTE = 20
+# LE DÉCOUPAGE FIGÉ QUE LA MOULINETTE LIT PAR DÉFAUT (A-1222 : « un figé des types de marché existe […] la moulinette
+# doit LIRE ce figé », lot T, essai-lot-T 5b6f35a32). Écrit comme une case `epoques` ; l'option `--types-figes=` de
+# JOUER_LES_VERSIONS en nomme un autre (épreuves). L'empreinte est `empreinte_sortie` de sa fiche .fige.json : un figé
+# changé est refusé par `lire_le_fige`. REPOINTÉ le 03-12-2026 (réunion 4) sur le figé ARRÊTÉ AU 2026-10-30, dernière
+# fin de mois (A-1231, qui tranche R3 d'A-1222 ; A-1112), produit à 22h41 par DATER_LES_TYPES_DE_MARCHE.py `figer`,
+# essai-fige-1030 29dd8709c. L'ancien (arrêté au 2026-11-11, 14h35, @ ecd879fe303872f4) reste au dépôt (R-713) ; deux
+# séances changent de type (2013-07-05, 2014-10-17 : le seuil d'agitation, 80e centile de la période figée, bouge).
+TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE = (
+    "TYPES DE MARCHÉ FIGÉS : donnees/types_de_marche/"
+    "TYPES_DE_MARCHE_FIGES_FENETRE_21_2000-01-03_AU_2026-10-30_Jeu_03-12-2026_22h41.csv @ 8afc09db5e39169d")
+# LOT R3A (03-12-2026, Q-R2-1 = J-b du lot M ; A-1197, E2-5, A-1063, A-1064 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) :
+# l'option, sans valeur, que l'enchaîneur (ENCHAINER_LA_MOULINETTE, étape « jouer ») passe TOUJOURS à
+# JOUER_LES_VERSIONS. Avec elle, JOUER lit le figé que NOMME la case `epoques` de la DÉCLARATION DATÉE de la mère (la
+# case que la porte du juge lit, A-1197), jamais TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE ; une déclaration absente ou
+# une case qui ne nomme pas de figé ARRÊTE le jeu, motif dit. Raison : le même découpage figé sert des deux côtés de la
+# coupure (R-505 v2, étape 2 ⑤) ; avant, rien ne reliait le figé lu par la moulinette à celui lu par le juge (J-b du
+# lot M), et une répétition sur indice fabriqué rougissait à « E2 jouer ». Écrite ICI une fois (R-708).
+OPTION_TYPES_DE_LA_DECLARATION = "--types-de-la-declaration"
 # Les SEULES colonnes qu'un critère du tri peut lire : celles de la partie de réglage. Les colonnes `operations`,
 # `reussite_pourcents_exacte` et `gain_net_euros` portent la période ENTIÈRE, 30 % compris : elles servent à la
 # comparaison au témoin de résultats de JOUER_LES_VERSIONS, jamais au tri.
@@ -4629,7 +4741,9 @@ COLONNES_DU_TRI = ("operations_70", "reussite_pourcents_exacte_70", "gain_net_eu
 # Les colonnes qui doivent porter UNE seule valeur sur tous les fichiers que le tri réunit : sinon les versions n'ont
 # pas été jouées dans les mêmes conditions (relecteur neuf, D4).
 COLONNES_COMMUNES_A_UN_TRI = ("periode_debut", "periode_fin", "fin_ecrite_dans_la_fiche", "bareme", "cours_joues",
-                              "empreinte_des_cours", "frontiere_70_30", "empreinte_de_la_fiche", "empreinte_du_bareme")
+                              "empreinte_des_cours", "frontiere_70_30", "empreinte_de_la_fiche", "empreinte_du_bareme",
+                              # lot M (E2-5) : un seul découpage figé par tri
+                              "types_de_marche_figes")
 
 def confronter_tous(base):
     """Confronte CHAQUE fichier de liaison à son contrat. Rend la liste des écarts.

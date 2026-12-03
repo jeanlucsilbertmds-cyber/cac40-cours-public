@@ -54,6 +54,16 @@ l'indice un jour donné n'est jamais achetée ce jour-là. Simulation uniquement
 ⑪ TERMINAISON — Sort par sys.exit. Chaque processus fils a un délai de 1 500 s ; au-delà : code 2.
   [sort: oui]
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve de la moulinette sur la composition du jour : fiche FICTIVE, copie jetable (lot P, réunion 2)"
 import csv
 import os
 import shutil
@@ -76,6 +86,10 @@ LIGNE_PEUGEOT = "FR0000121501,Peugeot S.A.,2000-01-03,2012-09-21,"
 LIGNE_TTF_RETIREE = "2013,AC,ACCOR,"
 # le voisinage réduit : deux versions (tp 4 % et 5 %), le reste à la valeur de la fiche
 LISTES = {"tp": "4;5", "sl": "2.5", "horizon": "20", "quand_jouer": "toujours"}
+# RÉUNION 3 (03-12-2026) : l'outil commun des épreuves de l'enchaîneur ajoute les SŒURS exigées depuis le lot M (« sans
+# stop », « aucune », « toujours » : A-1225, A-1099, A-1220 ①) et pose le figé du contrat en vrais fichiers (E2-1).
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402
 NOMS_DES_CAS = ("C1", "C2", "C3", "C4", "C5", "C6")
 SABOTAGES = {
     # nom : (fichier, texte visé, remplacement, ce que le sabotage retire, cas visés)
@@ -211,10 +225,12 @@ def preparer(racine, dossier, sabotage):
     # ③ le voisinage réduit
     f_v = materialiser(dossier, VOISINAGE)
     v = list(csv.DictReader(open(f_v, encoding="utf-8")))
+    listes = OUTIL.listes_avec_les_soeurs(LISTES, racine)
     for r in v:
-        if r["parametre"] not in LISTES:
+        if r["parametre"] not in listes:
             return "ligne de voisinage inattendue : %s" % r["parametre"]
-        r["liste"] = LISTES[r["parametre"]]
+        r["liste"] = listes[r["parametre"]]
+    OUTIL.fige_du_contrat_en_vrai(dossier, racine)     # réunion 3 : E2-1, la lecture du juge refuse un lien hors racine
     with open(f_v, "w", encoding="utf-8", newline="") as s:
         w = csv.DictWriter(s, fieldnames=list(v[0]))
         w.writeheader()
@@ -400,7 +416,11 @@ def cas(dossier, voulus):
                         encoding="utf-8").read().splitlines()
         lu = [l.strip() for l in sortie_j if "COMPOSITION DU JOUR : " in l][:1]
         frais = any("FRAIS DE LA COMPOSITION DU JOUR" in l for l in sortie_j)
-        ok = len(res) == 2 and all(o > 0 for o in ops) and bool(lu) and frais and all(r["univers"] == mot for r in res)
+        # réunion 3 : autant de versions que le produit des listes AVEC leurs sœurs (×4 : « sans stop », « aucune »)
+        attendu = 1
+        for x in OUTIL.listes_avec_les_soeurs(LISTES, dossier).values():
+            attendu *= len([y for y in x.split(";") if y.strip()])
+        ok = len(res) == attendu and all(o > 0 for o in ops) and bool(lu) and frais and all(r["univers"] == mot for r in res)
         return ok, "%s · %d versions, opérations %s · %s" % (" · ".join(codes), len(res), ops, (lu or ["—"])[0][:170])
 
     def cas_c4():

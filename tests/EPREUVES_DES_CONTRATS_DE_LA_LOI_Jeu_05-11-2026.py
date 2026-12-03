@@ -101,7 +101,9 @@ def verdict_etalon():
         "verdict": "NON TRANCHÉE", "motif": "DONNÉES DE CHOIX", "premier_controle_bloquant": "annees_d_examen",
         "k": {"valeur": 69, "date_de_comptage": "2026-11-10T09:00:00+01:00", "lignes_du_registre": 69,
               "fiches_du_registre": 68, "versions_comptees": 68, "temoins": 1,
-              "compte": "chaque_version_qui_change_un_calcul"},
+              "compte": "chaque_version_qui_change_un_calcul",
+              # réunion 3 (A-1239, VERDICT-FICHIER) : N du Sharpe dégonfle, distinct de k (A-1082) ; null si non mesuré
+              "n_du_sharpe_degonfle": None, "versions_jouees_couvertes": None},
         "seuil_de_preuve": 0.0007,
         "controles": {
             "declaration": _c("PASSE"), "annees_d_examen": _c("BLOQUE", raison="2024-2026 a servi à régler"),
@@ -111,7 +113,11 @@ def verdict_etalon():
             "gain_bat_zero": _c("INCONNU", raison="forme"), "bat_le_hasard": _c("INCONNU", raison="forme"),
             "types_ou_elle_joue": _c("INCONNU", raison="forme"),   # lot J : contrôle 3 du jour même
             "epoques": _c("PASSE", detail={"epoques": [epoque], "epoques_gagnantes": 1,
-                                           "minimum_d_epoques_gagnantes": 1}),
+                                           "minimum_d_epoques_gagnantes": 1,
+                                           # lot V (A-1232) : les phases non terminées, affichées à part
+                                           "epoques_non_terminees": {"n_operations": 0, "gain_eur": 0.0,
+                                                                     "n_seances": 0, "role": "AFFICHAGE",
+                                                                     "regle": "A-1232"}}),
             "surapprentissage": _c("SANS_OBJET", raison="cas 1"), "sharpe_degonfle": _c("SANS_OBJET", raison="cas 1"),
             "kelly": _c("PASSE", detail={"kelly": 0.1, "gain_moyen_net_eur": 500.0}),
             "voisins": _c("INCONNU", raison="forme"), "frais_doubles": _c("INCONNU", raison="forme"),

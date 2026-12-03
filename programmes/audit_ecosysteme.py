@@ -3004,6 +3004,101 @@ def _maillon_des_frais():
 _maillon_des_frais()
 
 
+# LA C5 EN SERVICE GARDE SA VENTE À 20 SÉANCES (ligne E3-S3 de la grille R-505 v2 ; lot P, 03-12-2026).
+# La loi R-505 v2, étape 3 : « ③ la C5 en service garde sa vente à 20 séances, témoin de l'ancienne règle ».
+# A-492 (Jean-Luc, 27-09-2026 à 20h33, « 1 » à « Garder les 20 jours comme filet de sécurité, tels quels. »).
+# A-655 (Jean-Luc, 31-10-2026 à 18h35) : « on passe au juge une des versions de cette stratégie. C'est tout. Donc pour
+# moi, oui, on la garde en mémoire, sachant qu'à un moment, il faudra que cette stratégie repasse par la moulinette » —
+# la version de C5 en service (vente au délai de 20 séances) continue sans changement.
+# LE DÉLAI N'EST PAS RECOPIÉ ICI (R-708) : il est lu dans la spécification de R-201 au REGISTRE (« · 20 séances · »).
+# LA C5 EST RECONNUE À SON SIGNAL, pas à son nom : la fonction de signal que le registre des stratégies donne à ses
+# fiches (case `fonction_signal`), c'est-à-dire le signal de R-201 (CMF(14) croise 0↑ ET CCI(14) < −50).
+FONCTION_DU_SIGNAL_DE_LA_C5 = "signaux_c5etendu10"
+MOTIF_DU_DELAI_DE_R201 = r"·\s*(\d+)\s*séances\s*·"
+
+
+def delai_de_la_c5_en_service(fiches, texte_du_registre_des_regles):
+    """Rend (délai de R-201, fiches C5 en service, écarts, impossible) : le constat de la ligne E3-S3.
+
+    ① RÔLE — Dire si chaque fiche de la C5 EN SERVICE a toujours, au registre des stratégies, le délai de vente de la
+      spécification figée de R-201.
+    ② CONTEXTE D'APPEL — `_maillon_du_delai_de_la_c5`, une fois par passage du radar ; l'épreuve du lot P
+      (tests/EPREUVES_DU_LOT_P_Jeu_03-12-2026.py, cas P3), par le radar lancé sur une copie.
+    ③ ENTRÉE — `fiches` : les fiches du registre des stratégies, dernière ligne par identifiant (n°83), comme les rend
+      `_lire_le_registre` ; `texte_du_registre_des_regles` : le texte de gouvernance/REGISTRE_REGLES.md, ou None.
+      Exemple réel : la fiche C5E10-OBS-V1 (etat_vie QA, fonction_signal signaux_c5etendu10, horizon 20).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — QUATRE valeurs : le délai lu dans R-201 (un entier) ou None ; la liste des identifiants de la C5 en
+      service ; la liste des écarts (« identifiant : horizon X au lieu de N ») ; le motif d'impossibilité (texte vide si
+      le contrôle a tourné).
+      [rend: 4]
+    ⑥ TRAITEMENT — ① au REGISTRE, la ligne qui commence par « - **R-201** » ; une seule ; son « · N séances · », un seul
+      → N ; sinon IMPOSSIBLE · ② la C5 en service : les fiches dont `etat_vie` vaut QA ou PRODUCTION (arbitrage A-324)
+      ET dont `fonction_signal` vaut FONCTION_DU_SIGNAL_DE_LA_C5 ; aucune → IMPOSSIBLE (A-655 dit qu'elle continue) ·
+      ③ un écart pour chaque fiche dont l'horizon, sans blancs, n'est pas l'écriture décimale de N.
+    ⑦ UNITÉ — Des SÉANCES.
+    ⑧ POURQUOI — A-492 et A-655 (ci-dessus) ; le plan des 57 lignes : « aucun code ne protège cette valeur ».
+    ⑨ CE QUI CLOCHE — ① Si Jean-Luc retire la C5 du service, le constat devient IMPOSSIBLE (alerte) : c'est voulu, la
+      règle n'a alors plus d'objet et la grille doit le dire. ② Le contrôle lit la case `horizon` du registre ; que le
+      soir vende bien à cette valeur est le travail de MODULE_POSITIONS et du maillon des seuils par fiche, pas d'ici.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if texte_du_registre_des_regles is None:
+        return None, [], [], "REGISTRE des règles introuvable"
+    lignes = [l for l in texte_du_registre_des_regles.splitlines() if l.startswith("- **R-201**")]
+    if len(lignes) != 1:
+        return None, [], [], "%d ligne(s) « - **R-201** » au REGISTRE au lieu d'une" % len(lignes)
+    trouves = re.findall(MOTIF_DU_DELAI_DE_R201, lignes[0])
+    if len(set(trouves)) != 1:
+        return None, [], [], "délai de R-201 illisible (%d mention(s) « · N séances · » distinctes)" % len(set(trouves))
+    delai = int(trouves[0])
+    c5 = [s for s in fiches if (s.get("etat_vie") or "").strip().upper() in ("QA", "PRODUCTION")
+          and (s.get("fonction_signal") or "").strip() == FONCTION_DU_SIGNAL_DE_LA_C5]
+    if not c5:
+        return delai, [], [], "aucune fiche en service ne porte le signal de la C5 (%s)" % FONCTION_DU_SIGNAL_DE_LA_C5
+    ecarts = ["%s : horizon %r au lieu de %d" % (s.get("id"), s.get("horizon"), delai) for s in c5
+              if (s.get("horizon") or "").strip() != str(delai)]
+    return delai, [s.get("id") for s in c5], ecarts, ""
+
+
+def _maillon_du_delai_de_la_c5():
+    """Le maillon 10ter du radar : la C5 en service garde sa vente à 20 séances (ligne E3-S3).
+
+    ① RÔLE — Écrire au rapport du soir le constat de `delai_de_la_c5_en_service`.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, juste après le maillon 10bis.
+    ③ ENTRÉE — Aucun paramètre : le registre des stratégies par `_lire_le_registre`, le REGISTRE des règles par
+      `chemin_registre`.
+    ④ CONDITIONS D'ENTRÉE — `check`, `_lire_le_registre` et `chemin_registre` sont définis plus haut.
+    ⑤ SORTIE — Rien : une ligne au rapport, ❌ CRITIQUE si un écart ou si le contrôle n'a pas pu tourner (R-734 : un
+      contrôle impossible n'est jamais vert), ✅ sinon.
+      [rend: rien]
+    ⑥ TRAITEMENT — lire les deux fichiers ; `delai_de_la_c5_en_service` ; `check` critique.
+    ⑦ UNITÉ — Des séances.
+    ⑧ POURQUOI — Voir le commentaire au-dessus de FONCTION_DU_SIGNAL_DE_LA_C5.
+    ⑨ CE QUI CLOCHE — Le radar rend le code 0 même avec une ligne ❌ (convention du radar) : l'alerte est dans le
+      rapport, que le rituel lit (§3 des instructions).
+    ⑩ EFFET — Ajoute une ligne à `rapport` et augmente `score`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    fiches, _nom, _defaut = _lire_le_registre()
+    chemin, _origine = chemin_registre()
+    texte = None
+    if chemin:
+        with open(chemin, encoding="utf-8") as fh:
+            texte = fh.read()
+    delai, c5, ecarts, impossible = delai_de_la_c5_en_service(fiches, texte)
+    check("10ter-Délai C5", not impossible and not ecarts,
+          f"La C5 en service garde sa vente à {delai} séances (R-201, A-492, A-655) : {', '.join(c5)}",
+          ("CONTRÔLE IMPOSSIBLE (R-734) — délai de la C5 en service : " + impossible) if impossible else
+          "LA C5 EN SERVICE A CHANGÉ DE DÉLAI DE VENTE (R-201, A-492, A-655) : " + " · ".join(ecarts), critique=True)
+
+
+_maillon_du_delai_de_la_c5()
+
+
 def _maillon_des_seuils_par_fiche(ouvertes):
     """Confronte l'objectif et le stop de chaque position ouverte aux seuils de SA fiche, au registre des stratégies.
 

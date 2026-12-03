@@ -531,7 +531,10 @@ def volume(champs_contrat, n=None, **changer):
                  operations_70=l["operations"], reussite_pourcents_exacte_70=l["reussite_pourcents_exacte"],
                  gain_net_euros_70=l["gain_net_euros"],
                  # les deux colonnes « à part » (fin des données, 13-11-2026) : le fichier réel est à durée chiffrée
-                 operations_a_part_fin_des_donnees="0", gain_net_euros_a_part_fin_des_donnees="0.00")
+                 operations_a_part_fin_des_donnees="0", gain_net_euros_a_part_fin_des_donnees="0.00",
+                 # la condition 3 de l'étape 4 (réunion 2, E4-3) : FABRIQUÉE à zéro type perdant — le compte et les refus
+                 # éprouvés ici n'en dépendent pas ; sa propre épreuve est EPREUVES_DE_LA_REUNION_2_E4 (E43)
+                 types_perdants_70="0")
         if n:
             x["versions_dans_l_essai"] = str(n)
         x.update(changer)
@@ -565,7 +568,8 @@ def famille_tri():
     if voulu("T1"):
         out = os.path.join(dossier(), "TRI.csv")
         c, s = lancer(P_TRI, ".", out, F["resultats"])
-        att = {l["id_version"] for l in reel if int(l["operations_70"]) > 0 and float(l["gain_net_euros_70"]) > 0}
+        att = {l["id_version"] for l in reel if int(l["operations_70"]) > 0 and float(l["gain_net_euros_70"]) > 0
+               and l.get("types_perdants_70") == "0"}     # réunion 2 : la condition 3 de l'étape 4 (E4-3)
         _, tri = lire(out) if c == 0 else ([], [])
         noter("T1 vrai fichier de JOUER (3 versions) : retenues = gain_70 > 0 calculé à part, 3 essayées, critère "
               "provisoire annoncé", c == 0 and len(reel) == 3 and {l["id_version"] for l in tri} == att and att
@@ -784,7 +788,8 @@ def famille_tri():
         T = module(P_TRI, "tri_t35")
         _, reel32 = lire(os.path.join(RACINE, REEL_ANCIEN))
         l32 = dict(reel32[0], operations_70=reel32[0]["operations"], gain_net_euros_70=reel32[0]["gain_net_euros"],
-                   reussite_pourcents_exacte_70=reel32[0]["reussite_pourcents_exacte"])
+                   reussite_pourcents_exacte_70=reel32[0]["reussite_pourcents_exacte"],
+                   types_perdants_70="0")     # réunion 2 : condition 3 de l'étape 4, fabriquée à zéro (E4-3)
         seuil = T.nombre(l32["gain_net_euros_70"])
         attendu32, rendu32 = [], []
         for ecart, verdicts in ((0.0, {">": False, ">=": True, "<": False, "<=": True}),

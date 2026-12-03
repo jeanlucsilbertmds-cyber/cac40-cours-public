@@ -116,8 +116,9 @@ SABOTAGES = [
      'f_tot = _far(q, pe, px, v, serie[j]["date"], d_sortie, bareme)["total"]',
      "f_tot = 0.0015 * q * (pe + px)", ("G5",)),
     ("SG6", "un type perdant à coup sûr ne bloque plus", MJ,
-     '                if proba["p_perdante"] < seuil_epoque:\n                    perdantes.append("type %s',
-     '                if False:\n                    perdantes.append("type %s', ("G6",)),
+     # réunion 3 : ancre MORTE depuis le lot J (le jugement d'un type a quitté la boucle) — recalée sur la fonction
+     '    if proba["p_perdante"] < seuil_epoque:\n        return "PERDANT"',
+     '    if False:\n        return "PERDANT"', ("G6",)),
     ("SG7", "`dans_l_indice` répond toujours oui", JS,
      "    return any(a <= jour and (b is None or jour <= b) for a, b in passages)", "    return True", ("G7",)),
     ("SG7b", "`achat_admis` ne consulte plus la composition", JS,

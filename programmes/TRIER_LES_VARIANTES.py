@@ -399,6 +399,8 @@ def passe_le_critere(ligne, conditions):
       R-759 E1F phase 2, M-1 : ne pas compter sur une case vide, une condition sur une autre colonne passerait) ·
       ① zéro opération dans la partie de réglage → non mesurable, ne passe JAMAIS, quel que soit le
       critère (relecteur neuf du 11-11-2026, D2 : « gain_net_euros >= 0 » retenait une version sans opération) ·
+      ①bis (réunion 2, E4-3) la case `types_perdants_70` : plus de zéro → ne passe pas ; vide, ou autre chose qu'un
+      entier ≥ 0 écrit en chiffres (réunion 3, N19 : « −1 », « −0 », « 0.5 ») → non mesurable ·
       ② pour chaque condition : lire la case ; vide → non mesurable, ne passe pas ; sinon comparer.
     ⑦ UNITÉ — Celle de chaque colonne.
     ⑧ POURQUOI — « Toutes » plutôt qu'« une » : chaque condition est une exigence ; ce choix est soumis à
@@ -417,6 +419,19 @@ def passe_le_critere(ligne, conditions):
     if ops70.isdigit() and int(ops70) == 0:      # le NOMBRE, pas le texte : « 00 » est zéro (relecteur, tour 2, N4)
         return False, True, RAISON_ZERO
     passe, non_mesurable = True, False
+    # LA CONDITION 3 DE L'ÉTAPE 4 (réunion 2, 03-12-2026 ; ligne E4-3, loi R-505 v2 : « pas de perte à coup sûr dans un
+    # type de marché OÙ LA VERSION JOUE », A-1079, A-1220) : une condition de la LOI, pas un seuil choisi — elle ne vit
+    # pas dans le critère du REGISTRE. Plus de zéro type perdant → ne passe pas ; case vide (contrôle INCONNU) → non
+    # mesurable, ne passe pas.
+    import CONTRATS_DES_FICHIERS as _C
+    perdants = nombre(ligne.get(_C.COLONNE_DES_TYPES_PERDANTS_70))
+    # RÉUNION 3 (N19 du superviseur de la réunion 2) : un COMPTE est un entier ≥ 0 ; « −1 », « −0 », « 0.5 » ne sont
+    # pas des comptes → non mesurable (avant : « −1 » et « −0 » passaient)
+    texte_p = str(ligne.get(_C.COLONNE_DES_TYPES_PERDANTS_70) or "").strip()
+    if perdants is None or not texte_p.isdigit():
+        passe, non_mesurable = False, True
+    elif perdants > 0:
+        passe = False
     for col, comp, val in conditions:
         x = nombre(ligne.get(col))
         if x is None:

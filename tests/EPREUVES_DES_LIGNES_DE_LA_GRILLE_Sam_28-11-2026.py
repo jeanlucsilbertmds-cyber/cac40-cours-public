@@ -142,7 +142,7 @@ def cas(racine):
     random.Random(7).shuffle(gains)
     d0 = dt.date(2030, 1, 1)
     seances = [(d0 + dt.timedelta(days=i)).isoformat() for i in range(len(gains) * 3 + 5)]
-    bonnes = [{"net": float(g), "date_signal": seances[i * 3], "date_entree": seances[i * 3],
+    bonnes = [{"net": float(g), "net_glissement_paye": float(g), "date_signal": seances[i * 3], "date_entree": seances[i * 3],
                "date_sortie": seances[i * 3 + 1], "valeur": "X"} for i, g in enumerate(gains)]
 
     def hasard(net, n=2000, au_dessus=0):
@@ -215,7 +215,7 @@ def cas(racine):
 
     def l5():   # AFF-EPOQUES-GAGNANTES (A-1096) — MODULE_JUGEMENT.controle_des_epoques, appelé par la grille
         # +300 / −305 alternés partout : aucune époque gagnante, aucune perdante « à coup sûr » (perte de 15 € en moyenne, écart-type ~315 €)
-        ops = [dict(o, net=(300.0 if i % 2 == 0 else -330.0)) for i, o in enumerate(bonnes)]
+        ops = [dict(o, net=(300.0 if i % 2 == 0 else -330.0), net_glissement_paye=(300.0 if i % 2 == 0 else -330.0)) for i, o in enumerate(bonnes)]
         x = g(ops=ops, hasard=[hasard(sum(o["net"] for o in ops))])["controles"]["epoques"]
         d = x["detail"]
         ok("L5 AFF-EPOQUES-GAGNANTES : moins d'époques gagnantes que le minimum, aucune perdante → PASSE, minimum affiché",

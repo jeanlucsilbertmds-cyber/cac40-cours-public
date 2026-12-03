@@ -85,6 +85,16 @@ sur un indice FABRIQUÉ (jamais l'indice réel) ; le juge est celui du dépôt, 
 ⑩ EFFET — Crée puis efface un dossier temporaire ; lance git et python.
 ⑪ TERMINAISON — Chaque programme lancé est borné (900 s) ; git local peut bloquer.
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "répétition générale : stratégie témoin FACTICE, cours fabriqués 2024-2025, dépôt jetable (lot P, réunion 2)"
 import csv
 import importlib.util
 import json
@@ -100,6 +110,16 @@ ENCH = "programmes/ENCHAINER_LA_MOULINETTE.py"
 EPREUVE_J = "EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py"
 EPREUVE_E1 = "EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py"
 TP_A_ESSAYER = ("4", "5")
+
+
+def _mot_aucune(racine):
+    """Le mot de la durée « sans délai », lu dans COMMUN de la copie (R-708). ⑤ SORTIE — UNE valeur. [rend: 1]
+    ⑪ TERMINAISON — rend la main ou lève AttributeError (R-734). [sort: non]"""
+    import importlib.util as _u
+    sp = _u.spec_from_file_location("commun_rg_mot", os.path.join(racine, "programmes", "COMMUN.py"))
+    m = _u.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m.MOT_DE_L_HORIZON_AUCUNE
 # FICHIERS DE LA MOULINETTE que la fabrication de l'épreuve J ne copie pas : réglages et étalons LUS par PREPARER,
 # DECLINER, JOUER (calibrage de l'instrument sur le golden de C5, 2024-2026) et TRIER. Aucun ne porte de cours d'avant
 # 2024 (le témoin du golden couvre 2024-01-02 → 2026-07-10, mesuré le 20-11-2026, E1 `fabriquer_l_etalonnage`).
@@ -254,10 +274,15 @@ f = os.path.join(D, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=versions[0]))
 try:
     lignes = avant.decode().splitlines(True)
     open(f, "w", encoding="utf-8").write("".join(lignes[:1] + [l for l in lignes[1:] if l.startswith(versions[0] + ",")]))
-    m5, r5 = P._surapprentissage(D, fiches[versions[0]], None)
+    # lot R3A : depuis E3-PBO-TOUTES (lot M2), une fiche MARQUÉE de moulinette voit TOUTES les versions jouées de son
+    # envoi (les autres entrent en séries plates) ; le cas « une seule version » n'existe donc que pour une fiche NON
+    # marquée — la même fiche, sa marque ôtée (avant ce lot, N4 n'était jamais atteint : « E2 jouer » rougissait)
+    m5, r5 = P._surapprentissage(D, dict(fiches[versions[0]], **{C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE: ""}), None)
+    m5m, r5m = P._surapprentissage(D, fiches[versions[0]], None)
 finally:
     open(f, "wb").write(avant)
-dire("N4_pbo_une_version", m5 is None and "au moins deux" in r5, r5)
+dire("N4_pbo_une_version", m5 is None and "au moins deux" in r5 and m5m is not None,
+     "%%s · marquée : %%s" %% (r5, m5m and m5m.get("nombre_d_essais")))
 # N6 — garde 5b : la date identique, UN AUTRE champ différent → la version est refusée (X6)
 base6 = DLV.ligne_de_la_version(D, versions[0])
 autre = [c for c in C.DECLARATION_DATEE if c not in ("fiche_id", "date_declaration")][-1]
@@ -427,10 +452,12 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     if sabotage == "S32_refutation_illisible_au_fichier":   # la ligne du fichier rendue illisible : RÉFUTÉE perdue
         f_s = os.path.join(D, "donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
         texte_s = open(f_s, encoding="utf-8").read()
-        if texte_s.count('refutation_borne_haute,"0,05",') != 1:
+        # lot V (03-12-2026) : la valeur n'est plus épelée (0,05 devenu 0,025, A-1074 au sens bilatéral) — toute valeur
+        import re as _re
+        if len(_re.findall(r'^refutation_borne_haute,"[^"]*",', texte_s, _re.M)) != 1:
             raise RuntimeError("sabotage S32 non applicable")
-        open(f_s, "w", encoding="utf-8").write(texte_s.replace('refutation_borne_haute,"0,05",',
-                                                               'refutation_borne_haute,"—",'))
+        open(f_s, "w", encoding="utf-8").write(_re.sub(r'^refutation_borne_haute,"[^"]*",',
+                                                       'refutation_borne_haute,"—",', texte_s, flags=_re.M))
     for f in FICHIERS_DE_LA_MOULINETTE:
         os.makedirs(os.path.dirname(os.path.join(D, f)), exist_ok=True)
         shutil.copyfile(os.path.join(source, f), os.path.join(D, f))
@@ -491,8 +518,14 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     saisie.update(fiche_id=SID, cas="2", periode_conception="%s..%s" % (dates[0], dates[rang - 1]),
                   part_regardee="aucune", date_regle_univers="2026-11-01", lignee="aucune", parametres_libres="1",
                   annees_d_examen="%s..%s" % (frontiere, dates[-1]), regard_sans_decision="", temoins="aucun",
-                  reglages=json.dumps({"tp": list(TP_A_ESSAYER)}),
+                  # LA GRILLE DÉCLARÉE (lot M2, E1-VERSIONS-DECLAREES, A-1199, A-541 ; réunion 2) : JOUER refuse une
+                  # version absente de la grille de la déclaration datée — celle du tableau des variables ci-dessous
+                  reglages=json.dumps({"tp": list(TP_A_ESSAYER), "grille": {
+                      "tp": list(TP_A_ESSAYER), "sl": ["2.5"], "horizon": ["20", _mot_aucune(D)],
+                      "quand_jouer": ["toujours"], "univers": [mere["univers"]]}}),
                   epoques="%s %s @ %s" % (C.MARQUE_DES_TYPES_DE_MARCHE_FIGES, FIGE, fige["empreinte_sortie"]))
+    if sabotage == "S35_case_epoques_libre":      # lot R3A : une case qui ne NOMME pas de figé (A-1197)
+        saisie["epoques"] = "les quatre types de marché, datés une fois pour toutes (texte libre, sans chemin)"
     if sabotage != "S1_mere_non_declaree":
         DS.ajouter_une_declaration(D, DS.preparer_une_declaration(D, saisie))
     for a in (("add", "-A"), ("commit", "-q", "-m", "mère et sa déclaration"), ("push", "-q", "origin", "main"),
@@ -523,7 +556,10 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     tableau = [dict(strategie=SID, essai=ESSAI, parametre=p, valeur_fiche=vf, valeurs_a_essayer=va, unite=u,
                     jouable="OUI", raison=raison, valide_par=vp, prepare_le=pl)
                for p, vf, va, u in (("tp", "4", ";".join(TP_A_ESSAYER), "pourcents"), ("sl", "2.5", "2.5", "pourcents"),
-                                    ("horizon", "20", "20", "seances"), ("univers", mere["univers"], mere["univers"],
+                                    # la sœur SANS DÉLAI est TOUJOURS dans la liste (lot M, E3-S2, A-1099, A-1220 ① ;
+                                    # réunion 2) : le mot vient de COMMUN, jamais recopié (R-708)
+                                    ("horizon", "20", "20;" + _mot_aucune(W), "seances"),
+                                    ("univers", mere["univers"], mere["univers"],
                                                                          "mnemoniques"))]
     ecrire_csv(os.path.join(W, "donnees", "combinatoires", "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI)),
                list(tableau[0]), tableau)
@@ -538,8 +574,15 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     # ── E3 · CE QUE LA MOULINETTE A LU ET ÉCRIT ───────────────────────────────────────────────────────────────────
     with open(os.path.join(W, "CHAINE_%s_%s" % (SID, ESSAI), "e3", "TRI_%s_%s.csv" % (SID, ESSAI)), encoding="utf-8") as f:
         tri = list(csv.DictReader(f))
+    # lot R3A (03-12-2026) : la combinatoire porte DEUX horizons depuis la réunion 2 (« 20 » et la sœur sans délai,
+    # E3-S2) : len(TP_A_ESSAYER) × 2 versions ; le tri les retient toutes, dans l'ordre de la combinatoire (avant ce
+    # lot, l'étape E3 n'était jamais atteinte : le chemin rougissait à « E2 jouer »)
+    with open(os.path.join(W, "CHAINE_%s_%s" % (SID, ESSAI), "e1", "COMBINATOIRE_%s_%s.csv" % (SID, ESSAI)),
+              encoding="utf-8") as f:
+        ids_comb = [l["id_version"] for l in csv.DictReader(f)]
     exiger("E3", (
-        [r["id_version"] for r in tri] == ["%s-%s-%04d" % (SID, ESSAI, k + 1) for k in range(len(TP_A_ESSAYER))]
+        [r["id_version"] for r in tri] == ids_comb == ["%s-%s-%04d" % (SID, ESSAI, k + 1)
+                                                        for k in range(len(TP_A_ESSAYER) * 2)]
         and all(r["cours_joues"] == "donnees/cours_maitre.csv" and r["frontiere_70_30"] == frontiere
                 and r["periode_debut"] == dates[0] and r["periode_fin"] < frontiere and int(r["operations_70"]) > 0
                 and int(r["operations"]) == int(r["operations_70"]) for r in tri)),
@@ -1301,6 +1344,12 @@ SABOTAGES = {
     # LOT M1FUS10 (03-12-2026) : B1 et NB1 du superviseur R-759
     "S32_refutation_illisible_au_fichier": "E6",  # la ligne refutation_borne_haute du fichier illisible : RÉFUTÉE perdue
     "S33_garde_fou_avant_les_refus": "E7G",  # le garde-fou placé AVANT les refus NON JUGEABLE (attaque Z1)
+    # lot R3A (03-12-2026, A-1197, E2-5) : l'enchaîneur ne passe plus l'option qui fait lire le figé de la déclaration
+    # de la mère — JOUER relit le figé du CONTRAT, absent du dépôt fabriqué : « E2 jouer » doit rougir
+    "S34_fige_du_contrat": "E2",
+    # lot R3A : la case `epoques` de la mère en texte libre (comme la déclaration réelle d'IND-001-RETEST du 02-12) :
+    # la moulinette lancée par l'enchaîneur refuse en disant pourquoi — « E2 jouer » doit rougir
+    "S35_case_epoques_libre": "E2",
     "S31_garde_fou_de_la_grille_neutralise": "E5G",  # la porte n'appelle plus le garde-fou A-1067 : BONNE passe le regard
     # (lot M1FUS12) commentaire ORPHELIN, collé ici depuis M1FUS4 (2731fb2e1, alors sur S19) ; son sabotage n'est pas
     # retrouvé ; gardé (R-751 ⑩) : « l'envoi juge les versions qui passent, sans la version refusée : regard dépensé »
@@ -1384,6 +1433,8 @@ SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplace
                                       "    # ⑤bis LA FRONTIÈRE DÉCIDÉE (JQ-4"),
     "S31_garde_fou_de_la_grille_neutralise": ("JUGER_UNE_FICHE.py", "    motifs_g = _refus_de_la_grille(racine)\n",
                                               "    motifs_g = []\n"),
+    "S34_fige_du_contrat": ("ENCHAINER_LA_MOULINETTE.py", "C.OPTION_TYPES_DE_LA_DECLARATION, delai=580)",
+                            "delai=580)"),
     "S16_sharpe_neutralise": ("CONTRATS_DES_FICHIERS.py", '"sharpe_degonfle": "JUGER_UNE_FICHE._sharpe_degonfle",',
                               '"sharpe_degonfle": None,'),
     "S17_regard_d_envoi_ignore": ("TENIR_LE_REGISTRE_DES_ESSAIS.py",

@@ -79,6 +79,62 @@ OPTION_DU_MAITRE = "--cours-du-maitre"
 MOT_DU_MAITRE = "MAITRE (aucune option --cours= : le fichier maître, défaut de JUGE_DES_STRATEGIES.fichiers_de_cours)"
 TEMOIN_DES_COURS = "0-cours-de-la-chaine"
 FICHIER_DES_COURS = "cours_de_la_chaine.txt"
+# LE CALCUL DE LA MOULINETTE PASSE SUR GITHUB (ligne E3-SUR-GITHUB de la grille R-505 v2 ; lot P, 03-12-2026).
+# La loi R-505 v2, étape 3 : « les calculs doivent passer sur GitHub (A-835, A-840, A-965) ». A-835 (Jean-Luc,
+# 15-11-2026 à 22h09) : « Donc ça veut dire qu'il faut mettre tout au maximum des possibilités sur GitHub » ; le
+# même texte : « chaque exception se dit avec sa raison ». A-965 (Jean-Luc, 21-11-2026 à 14h43, « 1 ») : le lanceur
+# « répartit l'étape "jouer" sur la file des 18 places ». A-1120 (Jean-Luc, 28-11-2026 à 17h10) : on reprend le
+# circuit qui a déjà tourné — les tranches de DECOUPER_LA_MOULINETTE jouées sur les machines de GitHub.
+# GitHub pose VARIABLE_DE_GITHUB à « true » sur chacune de ses machines ; le joueur des épreuves longues
+# (tests/outils/jouer_une_epreuve_longue.py) et DECOUPER_LA_MOULINETTE.enchainer la transmettent telle quelle.
+VARIABLE_DE_GITHUB = "GITHUB_ACTIONS"
+VALEUR_SUR_GITHUB = "true"
+# L'exception DITE (A-835) : hors de GitHub, l'étape de calcul ne tourne que si cette variable porte la RAISON, en
+# toutes lettres ; elle est affichée en tête de la sortie. Exemple : une épreuve courte de relecture sur une fiche
+# factice de quelques versions, jouée en local par R-731.
+VARIABLE_D_EXCEPTION = "MOULINETTE_HORS_GITHUB"
+# L'étape de calcul : celle que le circuit décidé répartit sur les machines de GitHub (A-965, A-1120). Les autres
+# étapes (assembler, trier, juger) se font au centre dans ce circuit : voir ⑨ de `motif_hors_github`.
+ETAPE_DE_CALCUL = "jouer"
+
+
+def motif_hors_github(etape, environ):
+    """Rend les motifs de refus d'une étape de calcul lancée hors de GitHub sans exception dite : [] ou [une phrase].
+
+    ① RÔLE — Garder la règle « les calculs de la moulinette passent sur GitHub, jamais en local » (R-505 v2, étape 3 ;
+      ligne E3-SUR-GITHUB de la grille).
+    ② CONTEXTE D'APPEL — `main`, avant toute écriture (aucun dossier de chaîne n'est créé pour une étape refusée).
+    ③ ENTRÉE — `etape` : le nom de l'étape (« jouer », « assembler »…) ; `environ` : un dictionnaire de variables
+      d'environnement (os.environ dans `main`). Exemple réel : sur une machine de GitHub, {"GITHUB_ACTIONS": "true", …}.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste, vide si l'étape peut tourner, sinon une phrase de refus.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① une étape autre que ETAPE_DE_CALCUL → [] · ② VARIABLE_DE_GITHUB vaut exactement
+      VALEUR_SUR_GITHUB → [] · ③ VARIABLE_D_EXCEPTION porte un texte non blanc → la ligne « EXCEPTION HORS GITHUB
+      DITE (A-835) : <raison> » est affichée, puis [] · ④ sinon → [la phrase de refus, qui nomme la variable à poser].
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Cas fondateur d'A-1067 (grille) : le 26-11-2026, le lanceur tournait en local. A-835 : « chaque
+      exception se dit avec sa raison » — une variable vide ou faite d'espaces n'est pas une raison.
+    ⑨ CE QUI CLOCHE — ① La garde protège de l'ERREUR, pas d'un agent qui tricherait : poser GITHUB_ACTIONS=true à la
+      main la passe (même limite que le registre des essais, A-708). ② Seule l'étape « jouer » est gardée : le circuit
+      décidé (A-1120, programmes/TRANSPORTER_LA_MOULINETTE.py) rassemble, trie et juge au centre ; A-835 cite aussi
+      « juge sur l'historique » parmi les calculs lourds — question posée dans la note du lot P. ③ JOUER_LES_VERSIONS
+      lancé directement, sans l'enchaîneur, n'est pas gardé. ④ Les épreuves locales qui lancent « jouer » par
+      l'enchaîneur doivent désormais poser VARIABLE_D_EXCEPTION avec leur raison (liste dans la note du lot P) ; celles
+      qui retirent les variables GITHUB_* de l'environnement de l'enchaîneur le doivent aussi sur GitHub.
+    ⑩ EFFET — Affiche la ligne de l'exception dite, s'il y en a une.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if etape != ETAPE_DE_CALCUL or environ.get(VARIABLE_DE_GITHUB) == VALEUR_SUR_GITHUB:
+        return []
+    raison = (environ.get(VARIABLE_D_EXCEPTION) or "").strip()
+    if raison:
+        print("EXCEPTION HORS GITHUB DITE (A-835) : %s" % raison)
+        return []
+    return ["l'étape %s est un calcul de la moulinette : elle passe sur GitHub, jamais en local (R-505 v2 étape 3 ; "
+            "A-835, A-840, A-965) — ici %s ne vaut pas « %s ». Une exception se dit avec sa raison : poser %s=<raison>"
+            % (etape, VARIABLE_DE_GITHUB, VALEUR_SUR_GITHUB, VARIABLE_D_EXCEPTION)]
 
 
 def ecrire_les_cours(ch, maitre):
@@ -113,7 +169,7 @@ def options_de_cours(ch):
     ② CONTEXTE D'APPEL — `faire`, aux étapes jouer, assembler et juger ; LANCER_UNE_STRATEGIE, à la reprise.
     ③ ENTRÉE — `ch` : le dossier de la chaîne.
     ④ CONDITIONS D'ENTRÉE — `V.motifs` a vérifié l'empreinte des témoins (le fichier des cours n'a pas changé).
-    ⑤ SORTIE — UNE liste : [« --cours=temoins/TEMOIN_VINGT_ANS_…_10h59.csv »] pour les 20 ans, [] pour le maître.
+    ⑤ SORTIE — UNE liste : [« --cours=temoins/TEMOIN_VINGT_ANS_…_Mer_02-12-2026_18h50.csv »] pour les 20 ans, [] pour le maître.
     [rend: 1]
     ⑥ TRAITEMENT — témoin cherché au journal ; contenu lu ; comparé aux deux seules valeurs permises.
     ⑦ UNITÉ — —
@@ -304,7 +360,10 @@ def faire(racine, sid, essai, etape, args, maitre=False):
         os.makedirs(os.path.join(ch, "e2"), exist_ok=True)
         code = lancer(racine, ch, "e2/sortie_%s" % k, "programmes/JOUER_LES_VERSIONS.py", ".",
                       os.path.join(ch, t["1-decliner"][0]), os.path.join(ch, "e2", "tranche_%s.csv" % k),
-                      "--tranche=%s/%s" % (k, n), *options_de_cours(ch), delai=580)
+                      "--tranche=%s/%s" % (k, n), *options_de_cours(ch),
+                      # lot R3A (A-1197, E2-5) : le figé des types de marché est celui que nomme la déclaration de la
+                      # mère, la case que le juge lit ; sans case, JOUER refuse (DÉLÉGUÉ — À REVOIR PAR JEAN-LUC)
+                      C.OPTION_TYPES_DE_LA_DECLARATION, delai=580)
         afficher_les_cours_lus(ch, "e2/sortie_%s" % k)
         if code == C.CODE_RESULTAT_AUCUNE_OPERATION:   # E1-D5 (02-12-2026) : un résultat nommé, pas une panne
             print("RÉSULTAT : AUCUNE OPÉRATION — la fiche ne produit aucune opération dans la partie de réglage ; la "
@@ -362,7 +421,8 @@ def main(argv):
     [rend: 1]
     ⑥ TRAITEMENT — ⓪ l'option « --cours-du-maitre » ôtée de la ligne, refusée (usage, 2) hors de preparer ou écrite
       deux fois · ① arguments (nombre, étape connue ; pour « jouer » : k et N entiers ASCII écrits sans zéro de tête,
-      0 ≤ k < N — L-10 et L-7 du RELU Cowork du 25-11-2026) · ② .git refusé (A-861) · ③ garde :
+      0 ≤ k < N — L-10 et L-7 du RELU Cowork du 25-11-2026) · ② .git refusé (A-861) · ②bis l'étape de calcul hors
+      de GitHub sans exception dite est refusée (`motif_hors_github`, code 1, rien n'est écrit ; lot P) · ③ garde :
       `V.motifs` exige les témoins des étapes précédentes (et, à juger, la garde de famille), une étape déjà faite est
       refusée, et « jouer k N » est refusé si les tranches déjà jouées sont d'un autre découpage (`V.decoupage_mele`)
       · ④ `faire` · ⑤ les erreurs de fichier et de contrôle converties en code 2.
@@ -389,6 +449,10 @@ def main(argv):
     if os.path.lexists(os.path.join(racine, ".git")):
         print("ARRÊT : %s porte .git — la moulinette ne tourne que sur une copie (A-861)" % racine)
         return 2
+    hors_github = motif_hors_github(etape, os.environ)
+    if hors_github:
+        print("REFUS de l'étape %s — le calcul passe sur GitHub :\n  %s" % (etape, "\n  ".join(hors_github)))
+        return 1
     try:
         os.makedirs(V.dossier(racine, sid, essai), exist_ok=True)
         m = V.motifs(racine, sid, essai, EXIGEES[etape], args[0] if etape == "juger" else None)

@@ -74,6 +74,41 @@ def memes_arbres(a, b):
     return la == lb and all(filecmp.cmp(os.path.join(a, x), os.path.join(b, x), shallow=False) for x in la)
 
 
+def envoi_qui_n_est_pas_le_tri(envoyees, triees):
+    """Dit pourquoi un envoi au juge n'est pas EXACTEMENT la liste des versions retenues par le tri.
+
+    ① RÔLE — E4-TOUTES (lot M) : « partent au juge TOUTES les versions bonnes sur les 70 % » (loi R-505 v2, étape 4,
+      A-775, A-1078), ni plus, ni moins.
+    ② CONTEXTE D'APPEL — `preparer`, une fois ; l'épreuve tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py (M6).
+    ③ ENTRÉE — `envoyees` : les identifiants demandés (normés) · `triees` : ceux du fichier trié ③ (normés).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le motif du refus, ou "" si l'envoi est la liste triée.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① un identifiant demandé deux fois · ② une version triée non envoyée · ③ une version envoyée non
+      triée ; chacun nommé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Choisir à la main une partie des versions retenues serait une sélection hors de la règle : le juge
+      compense le nombre d'essais (k), pas un choix fait après avoir vu les 70 %. La liste vient du tri, par programme
+      (R-754).
+    ⑨ CE QUI CLOCHE — L'ordre n'est pas contrôlé (il ne change pas le jugement).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    motifs = []
+    doubles = sorted({i for i in envoyees if envoyees.count(i) > 1})
+    if doubles:
+        motifs.append("version(s) demandée(s) deux fois : %s" % ", ".join(doubles))
+    manquent = [i for i in triees if i not in set(envoyees)]
+    if manquent:
+        motifs.append("%d version(s) retenue(s) par le tri ③ et non envoyée(s) au juge : %s — TOUTES partent (R-505 v2, "
+                      "étape 4, A-775)" % (len(manquent), ", ".join(manquent[:10])))
+    en_trop = [i for i in envoyees if i not in set(triees)]
+    if en_trop:
+        motifs.append("version(s) envoyée(s) hors du tri ③ : %s" % ", ".join(en_trop))
+    return " ; ".join(motifs)
+
+
 def preparer(copie, depot, sid, essai, ids=None):
     """Pose dans `depot` la chaîne, les fiches marquées, les séries et les déclarations des versions envoyées au juge.
 
@@ -82,7 +117,8 @@ def preparer(copie, depot, sid, essai, ids=None):
     ③ ENTRÉE — `copie` : la racine de la moulinette (sans .git ; exemple du plan M1 : /dev/shm/m1c) · `depot` : le
       dépôt où poser (un worktree de la branche de livraison) · `sid`, `essai` : la mère et l'essai (exemple :
       IND-001-RETEST, E01) · `ids` : les versions envoyées au juge, ou None pour TOUTES les versions retenues par le tri
-      (R-505 v2, étape 4 : « TOUTES les versions qui y gagnent nettement » ; A-1199).
+      (R-505 v2, étape 4 : « TOUTES les versions qui y gagnent nettement » ; A-1199) ; depuis le lot M (E4-TOUTES), une
+      liste donnée doit être EXACTEMENT celle du tri (`envoi_qui_n_est_pas_le_tri`), sinon ValueError.
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête.
     ⑤ SORTIE — UNE valeur : un dictionnaire {chaine : chemin relatif, versions : [ids], series : [chemins relatifs],
       declarations : relevé de `DECLARER_LES_VERSIONS.declarer_les_versions`}.
@@ -114,6 +150,10 @@ def preparer(copie, depot, sid, essai, ids=None):
     hors = [i for i in voulues if i not in par_id]
     if hors:
         raise ValueError("version(s) absente(s) du tri ③ de la chaîne : %s" % ", ".join(hors))
+    # E4-TOUTES (lot M) : l'envoi au juge est EXACTEMENT la liste triée, ni plus ni moins
+    ecart = envoi_qui_n_est_pas_le_tri(voulues, list(par_id))
+    if ecart:
+        raise ValueError(ecart)
     if not voulues:
         raise ValueError("aucune version retenue par le tri ③ : rien à envoyer au juge")
     ch_d = V.dossier(depot, sid, essai)

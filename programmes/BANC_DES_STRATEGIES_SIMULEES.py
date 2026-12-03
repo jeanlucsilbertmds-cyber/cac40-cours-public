@@ -787,7 +787,8 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
             """
             if (v, j) not in cache:
                 o = JS.jouer_une_entree(v, cours[v], j, tp, sl, h, MP, None, None, seances=dates)
-                cache[(v, j)] = None if o is None else dict(o, net=o["net_glissement_paye"], net_frais=o["net"])
+                # le gain jugé : la seule définition (lot V, R-708), plus une copie locale
+                cache[(v, j)] = J.operation_au_gain_juge(o)
             return cache[(v, j)]
         return e
     def admis(v, j):

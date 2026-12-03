@@ -45,7 +45,7 @@ import tempfile
 
 FICHE = "IND-001-RETEST"
 REGARD = ("2000-01-03", "2023-12-29")
-ANCIEN = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv"
+ANCIEN = "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv"
 NOUVEAU = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv"
 N3 = "etudes/brouillons_chat/NUIT_DES_20_ANS_Mer_21-10-2026/N3_societes_sorties/BARRES_SOCIETES_SORTIES_PROPOSITION.csv.gz"
 IDENT = "donnees/sources_indice/IDENTITES_DES_SOCIETES.csv"
@@ -136,6 +136,10 @@ def preparer(racine, dossier, sabotage):
             os.makedirs(os.path.join(dossier, d))
             for e in os.listdir(os.path.join(racine, d)):
                 os.symlink(os.path.join(racine, d, e), os.path.join(dossier, d, e))
+    # LOT M2 (03-12-2026) : l'ancien témoin est passé en archives/ (E3-TEMOIN-20-ANS) ; il est RECOPIÉ, en vrai fichier
+    # (jamais un lien : incident du lot M), seul de ce dossier, pour que U2 et U5 le relisent.
+    os.makedirs(os.path.join(dossier, os.path.dirname(ANCIEN)), exist_ok=True)
+    shutil.copyfile(os.path.join(racine, ANCIEN), os.path.join(dossier, ANCIEN))
     if sabotage:
         rel, a, b, _ = SABOTAGES[sabotage]
         p = materialiser(dossier, rel)

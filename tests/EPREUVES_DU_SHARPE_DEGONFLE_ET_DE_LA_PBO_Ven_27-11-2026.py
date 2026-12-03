@@ -87,7 +87,10 @@ SABOTAGES = {
     "S13_seuils_absents_rendent_vide": [(MJ, 'return illisible("seuils en attente illisibles (%s) : %s" % (type(e).__name__, chemin))',
                                          'return {}')],
     "S14_cle_en_double_admise": [(MJ, '        if cle in table:\n            return illisible("clé %r écrite deux fois" % cle)\n', "")],
-    "S15_porte_sans_les_seuils": [(JF, "    table.update(J.table_des_seuils_en_attente(racine))\n", "")],
+    # réunion 3 (exigence 4 du superviseur de la réunion 2) : la porte compose la table par la SEULE fonction
+    # `MODULE_JUGEMENT.table_de_la_loi_et_des_seuils_en_attente` ; le sabotage vise donc ses seuils, là
+    "S15_porte_sans_les_seuils": [(MJ, "    table.update(table_des_seuils_en_attente(racine))\n    return table\n",
+                                   "    return table\n")],
     "S16_mesure_arrondie": [(MJ, 'm["sharpe_degonfle"] = r["probabilite"]', 'm["sharpe_degonfle"] = round(r["probabilite"], 3)')],
     "S17_pbo_nombre_d_essais_k": [(MS, 'm["nombre_d_essais"] = r["n_versions"]', 'm["nombre_d_essais"] = 1')],
     # Lot L3-FIX (relecture V1 du lot L3 : D1, D2, D4 à D7 ; ses sabotages muets N07, N08, N09, N11)
@@ -474,9 +477,21 @@ def cas(prog, racine):
             for n in ast.walk(defs["juger_une_fiche"]))
         appels = [n.func.attr for n in sorted((n for n in ast.walk(f) if isinstance(n, ast.Call)
                                                and isinstance(n.func, ast.Attribute)), key=lambda n: (n.lineno, n.col_offset))]
-        ok("E8i la porte du juge pose les seuils en attente APRÈS la table du REGISTRE (structure du code)",
-           appelle and "table_de_la_loi" in appels and "table_des_seuils_en_attente" in appels
-           and appels.index("table_des_seuils_en_attente") > appels.index("table_de_la_loi"))
+        # RÉUNION 3 (exigence 4 du superviseur de la réunion 2, R-708) : la porte appelle la SEULE composition,
+        # `table_de_la_loi_et_des_seuils_en_attente`, et ne compose plus elle-même ; c'est cette fonction qui pose les
+        # seuils en attente APRÈS la table du REGISTRE
+        src_mj = open(os.path.join(prog, MJ), encoding="utf-8").read()
+        f_mj = {n.name: n for n in ast.walk(ast.parse(src_mj)) if isinstance(n, ast.FunctionDef)}[
+            "table_de_la_loi_et_des_seuils_en_attente"]
+        appels_mj = [n.func.id for n in sorted((n for n in ast.walk(f_mj) if isinstance(n, ast.Call)
+                                                and isinstance(n.func, ast.Name)), key=lambda n: (n.lineno, n.col_offset))]
+        ok("E8i la porte du juge pose les seuils en attente APRÈS la table du REGISTRE (structure du code, une seule "
+           "composition)",
+           appelle and "table_de_la_loi_et_des_seuils_en_attente" in appels and "table_de_la_loi" not in appels
+           and "table_des_seuils_en_attente" not in appels and "table_de_la_loi" in appels_mj
+           and "table_des_seuils_en_attente" in appels_mj
+           and appels_mj.index("table_des_seuils_en_attente") > appels_mj.index("table_de_la_loi"),
+           (appels[:6], appels_mj))
     essai("E8", e8)
 
     # E9 — LE LECTEUR DU FICHIER DES SEUILS : tout défaut rend ILLISIBLE (donc INCONNU), jamais l'ancien 0,30

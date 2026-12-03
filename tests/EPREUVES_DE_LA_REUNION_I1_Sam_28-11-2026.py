@@ -253,8 +253,18 @@ def cas(racine):
     essai("R5", r5)
 
     def r6():
-        jeu = {"ops": [dict(o) for o in quatre], "autre": 1}
+        # lot V (03-12-2026, A-1068 (c)) : une opération du juge porte toujours son gain glissement payé
+        jeu = {"ops": [dict(o, net_glissement_paye=o["net"] - 7.0) for o in quatre], "autre": 1}
         j2, a = JUF._operations_jugees(jeu)
+        sans = None
+        try:
+            JUF._operations_jugees({"ops": [dict(o) for o in quatre]})
+        except ValueError as e:
+            sans = str(e)
+        ok("R6c porte (lot V) : le gain jugé est glissement compris (net − 7 €) ; une opération sans glissement lève",
+           [o["net"] for o in j2["ops"]] == [o["net"] - 7.0 for o in quatre]
+           and [o["net_frais_et_taxe"] for o in j2["ops"]] == [o["net"] for o in quatre] and sans is not None,
+           ([o["net"] for o in j2["ops"]], sans))
         ok("R6 porte : _operations_jugees garde les 4 opérations et relève les 2 non terminées (A-1154)",
            len(j2["ops"]) == 4 and a["n"] == 2
            and len(jeu["ops"]) == 4 and j2["autre"] == 1, (len(j2["ops"]), a["n"]))

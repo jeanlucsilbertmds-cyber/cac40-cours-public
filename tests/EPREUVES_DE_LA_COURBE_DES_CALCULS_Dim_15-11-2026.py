@@ -66,7 +66,7 @@ import subprocess
 import sys
 import tempfile
 
-TEMOIN = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv"
+TEMOIN = "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv"
 DETACHEMENTS = "donnees/sources_bnains/DETACHEMENTS_OFFICIELS.csv"
 
 
@@ -221,13 +221,15 @@ SAB = {
     "S5 deux noms sous un même mnémonique admis": ("COURBE_DES_CALCULS.py", "        if m in de:\n", "        if False:\n"),
     "S6 volume multiplié au lieu de divisé": ("COURBE_DES_CALCULS.py", 'repr(float(ligne["volume"]) / p)',
                                               'repr(float(ligne["volume"]) * p)'),
-    # S7 : la cible porte le suffixe « ,\n)\n\nFICHIERS_DE_COURS_FIGES = {\n » — le chemin seul est écrit deux fois
-    # dans le contrat (la déclaration et FICHIERS_DE_COURS_FIGES) ; avec ce suffixe, une seule fois, copie comprise
+    # S7 : la cible porte le suffixe « ,\n    # 02-12-2026, lot UNIVERS » — le chemin seul est écrit plusieurs fois
+    # dans le contrat ; avec ce suffixe, une seule fois, copie comprise. LOT M2 (03-12-2026) : l'ancien suffixe
+    # « ,\n)\n\nFICHIERS_DE_COURS_FIGES » n'existait plus depuis l'ajout du témoin du 02-12-2026 en fin de déclaration
+    # (S7 rendait « NON JUGÉ, cible introuvable », mesuré) ; la cible suit désormais le chemin d'archive.
     "S7 témoin mal écrit dans la déclaration": ("CONTRATS_DES_FICHIERS.py",
-                                                '    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv"'
-                                                ',\n)\n\nFICHIERS_DE_COURS_FIGES = {\n',
-                                                '    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h58.csv"'
-                                                ',\n)\n\nFICHIERS_DE_COURS_FIGES = {\n'),
+                                                '    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv"'
+                                                ',\n    # 02-12-2026, lot UNIVERS (B1 d\'A-829, A-780)',
+                                                '    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h58_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv"'
+                                                ',\n    # 02-12-2026, lot UNIVERS (B1 d\'A-829, A-780)'),
     "S8 barres corrigées retirées": ("COURBE_DES_CALCULS.py", "            c[d] = x\n",
                                      "            if p == 1.0:\n                c[d] = x\n"),
     "S9 la règle 2 de la garde retirée (non déclaré, vue)": ("COURBE_DES_CALCULS.py",

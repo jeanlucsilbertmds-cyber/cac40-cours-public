@@ -38,6 +38,9 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   `<dossier_sortie>` : le dossier où écrire le tableau.
 ④ CONDITIONS D'ENTRÉE — Le registre contient la fiche demandée ; si elle y est écrite plusieurs fois, sa DERNIÈRE
   ligne fait foi (décision n°83, depuis le 05-11-2026 ; avant, une fiche double était refusée).
+  DEPUIS LE 03-12-2026 (lot M, A-1225 ; A-541 : « toutes les stratégies reçoivent la même grille », VOISINAGE.csv
+  seule source des valeurs) : la grille fabriquée porte TOUJOURS « sans stop », « aucune » (durée) et « toujours »
+  (quand jouer) — sinon refus nommé (`mots_toujours_presents`) ; la fiche ajoute sa valeur, ne retire rien.
   La fiche porte un objectif (`tp`), un stop (`sl`), une durée (`horizon`) et un
   univers lisibles : chaque code de l'univers doit exister au référentiel des
   valeurs (`REFERENTIEL_VALEURS*.csv`, un seul, dans le dossier du registre) et
@@ -525,7 +528,63 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
         lignes.append(nouvelle_ligne(ident, essai, horodatage, p, (fiche.get(p) or "").strip(), "", "", "NON",
                                      "NON JOUABLE aujourd'hui : %s — le juge ne lit pas cette colonne de la fiche ;"
                                      " toutes les versions gardent celle de la fiche (A-546 ⑤ ⑥)" % libelle))
+    # LA GRILLE COMMUNE GARDE TOUJOURS SES TROIS MOTS (lot M, A-1225) : une propriété du tableau fabriqué
+    manques.extend(mots_toujours_presents(lignes))
     return lignes, manques
+
+
+# LES TROIS VALEURS QUE LA GRILLE D'UNE STRATÉGIE PORTE TOUJOURS (A-1225, décision de Jean-Luc du 03-12-2026 à 15h06 :
+# la grille commune, la fiche « peut ajouter des valeurs, jamais en retirer » ; « tous les jours », « sans stop » et
+# « aucune durée » garantis). Les MOTS viennent de COMMUN et de MODULE_QUAND_JOUER (R-708), jamais recopiés ici.
+def mots_toujours_presents(lignes):
+    """Dit si le tableau fabriqué perd l'un des trois mots que la grille commune porte toujours.
+
+    ① RÔLE — A-1225 (lot M) : « toujours » (quand jouer), « sans stop » (stop) et « aucune » (durée) sont TOUJOURS
+      parmi les valeurs à essayer d'une stratégie.
+    ② CONTEXTE D'APPEL — `preparer`, une fois, à la fin ; l'épreuve tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py (M5).
+    ③ ENTRÉE — `lignes` : les lignes fabriquées par `preparer` (`parametre`, `valeurs_a_essayer`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des manques (vide si les trois mots sont là).
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour « sl », « horizon », « quand_jouer » : la ligne existe et une de ses valeurs se lit comme le mot
+      (`COMMUN.est_le_mot_du_stop_aucun`, `COMMUN.lire_horizon_ou_aucune`, `MODULE_QUAND_JOUER.lire_quand_jouer` qui
+      rend None pour « toujours »).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — La source des valeurs est donnees/combinatoires/VOISINAGE.csv, une seule pour toutes les stratégies
+      (A-541 : « toutes les stratégies reçoivent la même grille », Jean-Luc, « Du coup tu l'appliques à tous, pourquoi
+      pas ») ; un voisinage réécrit sans l'un des mots, ou une ligne sans liste (pas régulier), le perdrait en silence.
+      UNE PROPRIÉTÉ, PAS UNE LISTE DE STRATÉGIES : elle vaut pour toute fiche.
+    ⑨ CE QUI CLOCHE — La ligne « quand_jouer » de VOISINAGE.csv ne porte que « toujours » (03-12-2026) ; le tableau
+      d'IND-001-RETEST (E01) porte en plus les quatre types : ces quatre valeurs ne viennent pas du voisinage.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    import MODULE_QUAND_JOUER
+
+    def toujours(v):
+        """Dit si `v` est le mot « toujours ». ① RÔLE — lire. ② CONTEXTE D'APPEL — `mots_toujours_presents`.
+        ③ ENTRÉE — un texte. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT —
+        `lire_quand_jouer` (None = toujours) ; illisible : faux. ⑦ UNITÉ — —. ⑧ POURQUOI — R-708. ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        try:
+            return MODULE_QUAND_JOUER.lire_quand_jouer(v) is None
+        except ValueError:
+            return False
+
+    lecteurs = {
+        "sl": (COMMUN.MOT_DU_STOP_AUCUN, COMMUN.est_le_mot_du_stop_aucun),
+        "horizon": (COMMUN.MOT_DE_L_HORIZON_AUCUNE, lambda v: COMMUN.lire_horizon_ou_aucune(v) is COMMUN.HORIZON_AUCUNE),
+        "quand_jouer": (MODULE_QUAND_JOUER.TOUJOURS, toujours),
+    }
+    par = {l.get("parametre"): l for l in lignes}
+    manques = []
+    for p, (mot, est) in lecteurs.items():
+        valeurs = [v.strip() for v in ((par.get(p) or {}).get("valeurs_a_essayer") or "").split(";") if v.strip()]
+        if not any(est(v) for v in valeurs):
+            manques.append("la grille de « %s » ne porte pas « %s » : la grille commune le porte TOUJOURS (A-1225) — "
+                           "ligne absente du voisinage, ou sans liste" % (p, mot))
+    return manques
 
 
 def nombre_de_versions(lignes):

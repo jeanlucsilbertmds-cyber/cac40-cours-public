@@ -60,7 +60,11 @@ VOISINS = ("programmes/CONTRATS_DES_FICHIERS.py", "programmes/COMMUN.py", "progr
            # (lot M1FUS7) le registre des essais lit la marque de moulinette par VERIFIER_LA_CHAINE.marque_de depuis le
            # lot M1FUS6 (`_unite_du_regard`), importé du DOSSIER DU MODULE : la copie du bloc doit le porter (G15 rouge
            # sur GitHub, passage 47080205730 : « No module named 'VERIFIER_LA_CHAINE' »)
-           "programmes/VERIFIER_LA_CHAINE.py")
+           "programmes/VERIFIER_LA_CHAINE.py",
+           # (lot V, 03-12-2026) la voie RÉFUTÉE lit le mode de la courbe à MODULE_COURBE_DU_COMPTE (A-1071), qui
+           # importe MODULE_POSITIONS et MODULE_SHARPE_DEGONFLE
+           "programmes/MODULE_COURBE_DU_COMPTE.py", "programmes/MODULE_POSITIONS.py",
+           "programmes/MODULE_SHARPE_DEGONFLE.py")
 
 # LES SABOTAGES : (fichier, texte présent UNE fois, remplacement). Chacun retire ce qu'un cas teste.
 SABOTAGES = {
@@ -79,6 +83,11 @@ SABOTAGES = {
     "S08_c7_a_l_envers": [(GRILLE, "bas > point_mort_pct) else", "bas < point_mort_pct) else")],
     "S09_k_ignore": [(GRILLE, "        nombre = nombre / k\n", "        nombre = nombre\n")],
     "S10_plancher_ignore": [(GRILLE, '"PASSE" if n_obs >= plancher else "BLOQUE"', '"PASSE"')],
+    # LOT V (03-12-2026) : V1 juge l'ancien `net` (G3g) · V2 RÉFUTÉE par opération (G3c) · V3 courbe lissée admise (G3d)
+    "V1_gain_hors_glissement": [(GRILLE, "    ops = operations_au_gain_juge(ops, exiger=False)\n", "")],
+    "V2_refutation_par_operation": [(GRILLE, "        jours, _rc = rendements_de_la_courbe(courbe_du_compte)\n",
+                                     "        jours, _rc = list(gains), \"\"\n")],
+    "V3_courbe_lissee_admise": [(GRILLE, '    if courbe.get("mode") != CC.AU_COURS:', "    if False:")],
     "S11_refutation_sans_condition": [(GRILLE, '_nombre_fini(rr["p_perdante"]) and rr["p_perdante"] < niveau',
                                        '_nombre_fini(rr["p_perdante"])')],
     "S12_embargo_faux": [(GRILLE, 'return int(nombre), ""', 'return int(nombre) + 1, ""')],
@@ -140,9 +149,13 @@ SABOTAGES = {
         c["creux_un_jeton"] = _controle("PASSE", raison=r)''')],
     "X07_resultats_multiples_admis": [(ESSAIS, '    defauts += ["préenregistrement %s : %d résultats" % (p, n) for p, n in '
                                        'sorted(vus.items()) if n > 1]', '    pass')],
+    # réunion 3 : le texte visé existe DEUX fois (`commit_j1prep` le recopie) — l'ancre porte la ligne suivante de
+    # `histoire_lisible`, la seule visée (une occurrence)
     "X08_superficiel_admis": [(ESSAIS, '    if code != 0 or sortie.strip() != b"false":\n        return None, "histoire absente : dépôt '
-                               'superficiel ou illisible"', '    if False:\n        return None, "histoire absente : dépôt '
-                               'superficiel ou illisible"')],
+                               'superficiel ou illisible"\n    code, sortie = git("rev-parse", "--verify", "--quiet", '
+                               'branche + "^{commit}")', '    if False:\n        return None, "histoire absente : dépôt '
+                               'superficiel ou illisible"\n    code, sortie = git("rev-parse", "--verify", "--quiet", '
+                               'branche + "^{commit}")')],
     "X09_empreinte_hypothese_non_verifiee": [(ESSAIS, '            if recalc != e["empreinte_hypothese"]:', '            if False:')],
     # X10_c8_role_affichage_force RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : C8 EST un affichage par la loi v2 (A-1085) : forcer AFFICHAGE est la loi, plus un sabotage
     "X11_kelly_absent_passe": [(GRILLE, '''    if m is None:
@@ -226,6 +239,11 @@ SABOTAGES = {
                                                     '        if False:\n')],
     "Z20_L43_retire_sans_objet_refuse": [(GRILLE, '            if cas == "2" and cle in RETIRES_EN_CAS_2 and role == "AFFICHAGE":\n',
                                           '            if False:\n')],
+    # N22 du superviseur de la réunion 3 : la garde d'entrée de la grille ne regarde plus le gain des opérations
+    # (sur 6b10eac75 ce sabotage était MUET ; il fait tomber G12 par le cas « ops NaN déjà convertie »)
+    "Z21_N22_garde_des_ops_sans_gain_fini": [(GRILLE, '                      and all(isinstance(o, dict) and '
+                                              '_nombre_fini(o.get("net")) for o in ops),',
+                                              '                      and all(isinstance(o, dict) for o in ops),')],
 }
 
 
@@ -282,11 +300,18 @@ def ops_synthetiques(gains, pas=3, debut="2030-01-01"):
     seances = [(d0 + dt.timedelta(days=i)).isoformat() for i in range(len(gains) * pas + 5)]
     ops = []
     for i, g in enumerate(gains):
-        ops.append({"net": float(g), "date_signal": seances[i * pas], "date_entree": seances[i * pas],
+        ops.append({"net": float(g), "net_glissement_paye": float(g), "date_signal": seances[i * pas], "date_entree": seances[i * pas],
                     "date_sortie": seances[i * pas + 1], "valeur": "X"})
     return ops, seances
 
 
+
+
+def _net(o, net):
+    """Rend une copie de l'opération dont le gain change — `net` ET `net_glissement_paye` (glissement nul).
+    ① RÔLE — réunion 3 (exigence 2 du superviseur de la réunion 2) : la grille est STRICTE, elle juge le gain
+    glissement payé ; une perturbation qui ne changerait que `net` ne toucherait plus le gain jugé. [rend: 1] [sort: non]"""
+    return dict(o, net=net, net_glissement_paye=net)
 def poser_la_portee(d, C, portee):
     """Écrit sous `d` les réglages du registre des essais (portée du regard) et un fichier des déclarations vide.
     ① RÔLE — Donner aux cas du regard la racine que lit B2 (`regards_sur_les_annees` lit la portée dans
@@ -572,10 +597,44 @@ def cas(copie, racine):
         ok("G2d p_du_hasard : 11 tirages 0..10, la stratégie à 10 → p = 2/12", abs(p - 2 / 12) < 1e-12 and n == 11)
     essai("G2", g2)
 
+    def courbe_de(gains, mode="au_cours"):
+        """Une courbe du compte synthétique : une séance par gain, rendement = gain ÷ 100 000 €.
+        ① RÔLE — donner à la voie RÉFUTÉE la courbe qu'elle exige depuis le lot V (A-1071). ② CONTEXTE D'APPEL — G3,
+        G14-r, G3c à G3f. ③ ENTRÉE — gains en euros, mode. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un
+        dictionnaire au format de `courbe_du_compte` (clés lues par la grille : mode, rendements). [rend: 1]
+        ⑥ TRAITEMENT — diviser. ⑦ UNITÉ — fraction par séance. ⑧ POURQUOI — vérité connue, sans cours. ⑨ CE QUI CLOCHE —
+        la fonction réelle de la courbe a ses propres épreuves (EPREUVES_DE_LA_COURBE_DU_COMPTE). ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        return {"mode": mode, "rendements": [g / 100000.0 for g in gains]}
+
     def g3():
         mauvaises, _s = ops_synthetiques([-900] * 40 + [300] * 20)
-        r = g_base(ops=mauvaises, hasard=[hasard(sum(o["net"] for o in mauvaises), 2000, au_dessus=1500)])
+        c_m = courbe_de([o["net"] for o in mauvaises])
+        r = g_base(ops=mauvaises, hasard=[hasard(sum(o["net"] for o in mauvaises), 2000, au_dessus=1500),],
+                   courbe_du_compte=c_m)
         ok("G3 stratégie perdante franche : RÉFUTÉE", r["verdict"] == C.MOTS_DU_VERDICT[1], r["verdict"])
+        # LOT V (03-12-2026, A-1071 ; R-505 v2 l. 67) : RÉFUTÉE se juge sur la COURBE DU COMPTE AU COURS, jamais sur les
+        # gains par opération. G3c : sans courbe, la voie est fermée · G3d : courbe lissée, fermée · G3e : opérations
+        # perdantes mais courbe qui gagne → pas RÉFUTÉE (la courbe décide) · G3f : opérations qui gagnent, courbe qui
+        # perd franchement → RÉFUTÉE (la courbe décide, dans l'autre sens).
+        r = g_base(ops=mauvaises)
+        ok("G3c sans courbe du compte : jamais RÉFUTÉE (voie fermée, A-1071)", r["verdict"] != C.MOTS_DU_VERDICT[1],
+           r["verdict"])
+        r = g_base(ops=mauvaises, courbe_du_compte=courbe_de([o["net"] for o in mauvaises], mode="lissee"))
+        ok("G3d courbe lissée : jamais RÉFUTÉE", r["verdict"] != C.MOTS_DU_VERDICT[1], r["verdict"])
+        r = g_base(ops=mauvaises, courbe_du_compte=courbe_de([900] * 40 + [-300] * 20))
+        ok("G3e opérations perdantes, courbe gagnante : pas RÉFUTÉE (la courbe décide)",
+           r["verdict"] != C.MOTS_DU_VERDICT[1], r["verdict"])
+        r = g_base(courbe_du_compte=c_m)
+        ok("G3f opérations gagnantes, courbe franchement perdante : RÉFUTÉE (la courbe décide)",
+           r["verdict"] == C.MOTS_DU_VERDICT[1], r["verdict"])
+        # LOT V (A-1068 (c)) : le gain JUGÉ est glissement compris. Mêmes opérations que la référence, chacune portant un
+        # `net_glissement_paye` de 2 000 € sous son `net` : le contrôle du gain passe à la référence et bloque ici.
+        glisse = [dict(o, net_glissement_paye=o["net"] - 2000.0) for o in bonnes]
+        r0, r = g_base(), g_base(ops=glisse)
+        e0, e1 = r0["controles"]["gain_bat_zero"]["etat"], r["controles"]["gain_bat_zero"]["etat"]
+        ok("G3g gain jugé glissement compris : la référence passe le gain, la même avec 2 000 € de glissement bloque",
+           e0 == "PASSE" and e1 == "BLOQUE" and r["verdict"] != VALIDEE, "%s → %s, %s" % (e0, e1, r["verdict"]))
         t = J.table_de_la_loi(TABLE_SYNTHETIQUE.format(c7="condition", emb="30").replace(
             "  | refutation_borne_haute | 0,05 | réfutée | épreuve |\n", ""))
         r = g_base(ops=mauvaises, table=t)
@@ -795,7 +854,13 @@ def cas(copie, racine):
         # niveau des ENTRÉES : chaque canal, isolément, BLOQUE / INCONNU / hors contrat / NaN → jamais « Validée » ;
         # puis CHAQUE CHAMP de chaque mesure retiré un par un, puis mal typé (superviseur, N-A)
         ext = lambda cle, v: {**tout_passe, cle: v} if v is not None else {c: w for c, w in tout_passe.items() if c != cle}
-        ops_nan = [dict(o) for o in bonnes]; ops_nan[3]["net"] = NAN
+        ops_nan = [dict(o) for o in bonnes]; ops_nan[3]["net"] = ops_nan[3]["net_glissement_paye"] = NAN
+        # N22 du superviseur de la réunion 3 : ci-dessus, c'est la CONVERSION stricte qui refuse le NaN ; la garde
+        # d'entrée de la grille (`_garde_d_entree`, « liste d'opérations au gain fini ») n'est plus atteinte. Une
+        # opération DÉJÀ convertie (case `net_frais_et_taxe` présente) traverse la conversion telle quelle
+        # (idempotence) : avec `net` NaN, seule la garde l'arrête — c'est elle que ce cas prouve.
+        ops_nan_convertie = [dict(o) for o in bonnes]
+        ops_nan_convertie[3] = dict(ops_nan_convertie[3], net=NAN, net_glissement_paye=NAN, net_frais_et_taxe=100.0)
         peu, _s = ops_synthetiques([900, 900, -300] * 2)   # minimum calculé 8 > 6 (A-782)
         h_nan = hasard(net_bon, 2000); h_nan["gains_des_tirages"] = [NAN] * 1990 + [net_bon + 5] * 10
         t_c7 = lambda v: J.table_de_la_loi(TABLE_SYNTHETIQUE.format(c7=v, emb="30"))
@@ -826,6 +891,7 @@ def cas(copie, racine):
             "ops INCONNU": dict(ops=None),
             "ops hors contrat": dict(ops="x"),
             "ops NaN": dict(ops=ops_nan),
+            "ops NaN déjà convertie (garde d'entrée, N22)": dict(ops=ops_nan_convertie),
             "gain BLOQUE (k énorme)": dict(k=10 ** 9),
             "k INCONNU": dict(k=None),
             "k booléen": dict(k=True),
@@ -856,7 +922,7 @@ def cas(copie, racine):
             "seances mal typées": dict(seances_d_examen=[1, 2, 3]),
             "seances illisibles": dict(seances_d_examen=["hier"] + seances[1:]),
             "epoques : une époque perdante (gains de la 1re moitié retournés)": dict(
-                ops=[dict(o, net=-abs(o["net"]) - 100) if o["date_entree"] < seances[_m] else o for o in bonnes]),
+                ops=[_net(o, -abs(o["net"]) - 100) if o["date_entree"] < seances[_m] else o for o in bonnes]),
             "kelly BLOQUE": dict(mesures_externes=ext("kelly", {"kelly": 0.01, "gain_moyen_net_eur": 1.0})),
             "kelly INCONNU": dict(mesures_externes=ext("kelly", None)),
             "kelly texte": dict(mesures_externes=ext("kelly", {"kelly": "0.2", "gain_moyen_net_eur": 1.0})),
@@ -1024,7 +1090,7 @@ def cas(copie, racine):
         # la frontière se vérifie par la PROPRIÉTÉ « PASSE ⟺ p rendu < seuil » sur trois séries de p connus d'avance
         moyen = ops_synthetiques([900] * 20 + [-800] * 20, pas=5)[0]     # p de l'ordre de 0,03 à 0,05 ÷ 1
         _rnd_m = __import__("random").Random(11); _g = [o["net"] for o in moyen]; _rnd_m.shuffle(_g)
-        moyen = [dict(o, net=g) for o, g in zip(moyen, _g)]
+        moyen = [_net(o, g) for o, g in zip(moyen, _g)]
         h10 = hasard(net_bon, 20000, au_dessus=10)      # p = 11 / 20001, loin de la borne 1 / tirages (DÉL-D38)
         p_hz = g_base(hasard=[h10])["controles"]["bat_le_hasard"]["valeur"]
         c7 = reference["controles"]["taux_face_au_point_mort"]["valeur"]
@@ -1081,9 +1147,9 @@ def cas(copie, racine):
                 ("point mort = borne + ε", dict(point_mort_pct=c7 + 1e-6), "BLOQUE"),
             ],
             "borne_basse_du_gain": [
-                ("borne basse décalée à +1 €", dict(ops=[dict(o, net=o["net"] - bb + 1) for o in bonnes]), "PASSE"),
-                ("borne basse décalée à 0 €", dict(ops=[dict(o, net=o["net"] - bb) for o in bonnes]), "BLOQUE"),
-                ("borne basse décalée à −1 €", dict(ops=[dict(o, net=o["net"] - bb - 1) for o in bonnes]), "BLOQUE"),
+                ("borne basse décalée à +1 €", dict(ops=[_net(o, o["net"] - bb + 1) for o in bonnes]), "PASSE"),
+                ("borne basse décalée à 0 €", dict(ops=[_net(o, o["net"] - bb) for o in bonnes]), "BLOQUE"),
+                ("borne basse décalée à −1 €", dict(ops=[_net(o, o["net"] - bb - 1) for o in bonnes]), "BLOQUE"),
             ],
             "kelly": [
                 ("kelly = minimum + ε", dict(mesures_externes={**tout_passe, "kelly": {"kelly": 0.05 + eps, "gain_moyen_net_eur": 1.0}}), "PASSE"),
@@ -1203,15 +1269,17 @@ def cas(copie, racine):
            r_sm["etat"] == "INCONNU" and r_sm["raison"].startswith("MESURE MANQUANTE")
            and "type BAISSE_CALME" in r_sm["raison"], "%s · %s" % (r_sm["etat"], r_sm["raison"][:300]))
         # la frontière de RÉFUTÉE (M03) : la borne haute au niveau p, puis p × 1,0001
+        # LOT V : la frontière se lit sur la COURBE DU COMPTE (une séance = une observation), plus sur les opérations
         mauvaises, _s = ops_synthetiques([-900] * 40 + [300] * 20)
-        rm = g_base(ops=mauvaises)
-        p_ref = J.probabilite_epoque_perdante([o["net"] for o in mauvaises],
-                                              rm["controles"]["observations_independantes"]["valeur"])["p_perdante"]
+        c_m = courbe_de([o["net"] for o in mauvaises])
+        p_ref = J.probabilite_epoque_perdante(c_m["rendements"], len(c_m["rendements"]))["p_perdante"]
         ok("G14-r niveau de réfutation = p : pas RÉFUTÉE (p < niveau, strictement)", 0 < p_ref < 0.05
-           and g_base(ops=mauvaises, table=tv("refutation_borne_haute", nombre(p_ref)))["verdict"] != C.MOTS_DU_VERDICT[1],
+           and g_base(ops=mauvaises, courbe_du_compte=c_m,
+                      table=tv("refutation_borne_haute", nombre(p_ref)))["verdict"] != C.MOTS_DU_VERDICT[1],
            repr(p_ref))
         ok("G14-r niveau de réfutation = p × 1,0001 : RÉFUTÉE",
-           g_base(ops=mauvaises, table=tv("refutation_borne_haute", nombre(p_ref * 1.0001)))["verdict"]
+           g_base(ops=mauvaises, courbe_du_compte=c_m,
+                  table=tv("refutation_borne_haute", nombre(p_ref * 1.0001)))["verdict"]
            == C.MOTS_DU_VERDICT[1])
         faux = []
         for cle, cas_ in frontieres.items():
@@ -1298,7 +1366,7 @@ def cas(copie, racine):
            r["controles"]["epoques"]["detail"]["minimum_d_epoques_gagnantes"] == attendu and attendu != a_005,
            repr(r["controles"]["epoques"]["detail"]))
         # « gagnante » se calcule : une époque à −5 000 € de moyenne n'est jamais gagnante
-        ops = [dict(o, net=-5000.0 - i) if o["date_entree"] < seances[_m] else o for i, o in enumerate(bonnes)]
+        ops = [_net(o, -5000.0 - i) if o["date_entree"] < seances[_m] else o for i, o in enumerate(bonnes)]
         r = g_base(ops=ops)
         ep = r["controles"]["epoques"]["detail"]["epoques"]
         ok("G17c une époque à −5 000 € n'est pas gagnante, et le contrôle ne passe pas",

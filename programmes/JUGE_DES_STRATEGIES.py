@@ -4682,7 +4682,11 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     _div = _div_de(v, serie[j]["date"])
     import functools as _ft
     _vendre = _ft.partial(_vendre, dividendes=_div["detachements"])
-    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")
+    # DURÉE 0 (lot V, A-1081 ③) : la revente au hasard rejoue une vente du jour même ; elle passe par l'échéance
+    # DATÉE du jour d'achat, la seule forme que `vendre` admet pour cela (l'horizon 0 y reste refusé). `juger` refuse
+    # toujours une fiche d'horizon 0 (épreuve V14 de la vente unique).
+    _duree = {"echeance": serie[j]["date"]} if (type(h) is int and h == 0) else {"horizon": h}
+    _vente = _vendre(serie, j, dict({"tp": tp, "sl": sl}, **_duree), "vendre")
     if _vente is None:
         return None
     pe, px, motif, d_sortie = _vente["pe"], _vente["px"], _vente["motif"], _vente["date_sortie"]

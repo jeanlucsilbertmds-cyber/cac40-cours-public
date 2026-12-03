@@ -57,14 +57,16 @@ def op(achat, vente, net, valeur="AAA"):
 
 
 # ── M1P-4 : LES QUATRE TYPES ─────────────────────────────────────────────────────────────────────────────────
-def figé_synthetique(dossier, types_par_date):
-    """Écrit un découpage figé fictif au contrat (CSV + fiche) ; rend (chemin relatif, empreinte)."""
-    chemin = os.path.join(dossier, "TYPES_FIGES.csv")
+def figé_synthetique(dossier, types_par_date, non_terminees=(), nom="TYPES_FIGES.csv"):
+    """Écrit un découpage figé fictif au contrat (CSV + fiche) ; rend (chemin relatif, empreinte).
+    Lot V : `non_terminees` = les dates écrites avec phase_terminee = 0 (A-1232)."""
+    chemin = os.path.join(dossier, nom)
     with open(chemin, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=C.TYPES_DE_MARCHE)
         w.writeheader()
         for d, t in sorted(types_par_date.items()):
-            w.writerow({"date": d, "cloture": "1", "sens": t.split("_")[0], "epoque": "1", "phase_terminee": "1",
+            w.writerow({"date": d, "cloture": "1", "sens": t.split("_")[0], "epoque": "1",
+                        "phase_terminee": "0" if d in non_terminees else "1",
                         "volatilite": "0.01", "agitation": t.split("_")[-1], "type": t})
     with open(chemin, "rb") as f:
         emp = hashlib.sha256(f.read()).hexdigest()[:16]
@@ -86,7 +88,9 @@ def epreuves_types():
     # le module des types, sans relecture de l'indice (⑨ ①)
     vrai = J._module_des_types_de_marche()
     faux = _types.SimpleNamespace(lire_le_fige=lambda chemin, racine=None: vrai.lire_le_fige(chemin),
-                                  types_aux_dates=vrai.types_aux_dates)
+                                  types_aux_dates=vrai.types_aux_dates,
+                                  # réunion 2 : LA seule lecture de `phase_terminee` vit dans le module des types (R-708)
+                                  phase_non_terminee=vrai.phase_non_terminee)
     J._module_des_types_de_marche = lambda: faux
     # T1 : l'ancien format chronologique est refusé
     t, m = J.lire_la_case_des_types_de_marche("2019-01-01..2019-01-14 ; 2019-01-15..2019-01-28", racine, jours)
@@ -109,10 +113,32 @@ def epreuves_types():
     for i, d in enumerate(jours[:7] + jours[14:21]):                     # HAUSSE_CALME et BAISSE_CALME : gains
         ops.append(op(d, d, 3000 + 10 * i))
     for i, d in enumerate(jours[21:28]):                                  # BAISSE_AGITEE : pertes nettes
-        ops.append(op(d, d, -1000 - 37 * i))
+        ops.append(op(d, d, -3000 - 37 * i))   # réunion 3 (A-1241) : pertes à l'échelle des gains (variance regroupée)
     r = J._epoques_calculees(ops, case, types, 0.05, "", "", None, jours, EXAMEN)
     ok("T4 type BAISSE_AGITEE perdant à coup sûr (gain d'ensemble > 0) → BLOQUE", r["etat"] == "BLOQUE"
        and "BAISSE_AGITEE" in r["raison"], (r["etat"], r["raison"]))
+    # TV1-TV3 (lot V, A-1232, Jean-Luc 03-12-2026 à 20h15) : les phases NON TERMINÉES aux bouts des données sont EXCLUES
+    # du contrôle « aucune époque perdante à coup sûr » et AFFICHÉES à part (trades, gain). Les 7 séances BAISSE_AGITEE
+    # (celles des pertes de T4) sont écrites phase_terminee = 0 dans un second découpage figé.
+    bout = jours[21:28]
+    rel_v, emp_v = figé_synthetique(racine, types, non_terminees=set(bout), nom="TYPES_FIGES_BOUT.csv")
+    case_v = "%s %s @ %s" % (marque, rel_v, emp_v)
+    nt, m_nt = J.seances_des_phases_non_terminees(case_v, racine, jours)
+    rel_t, emp_t = figé_synthetique(racine, types, nom="TYPES_FIGES_TERMINES.csv")   # T3 a changé le premier
+    case_t = "%s %s @ %s" % (marque, rel_t, emp_t)
+    ok("TV1 lecture : les 7 séances de phase non terminée, et aucune dans le découpage tout terminé",
+       m_nt == "" and nt == set(bout) and J.seances_des_phases_non_terminees(case_t, racine, jours) == (set(), ""),
+       (nt, m_nt))
+    rv = J._epoques_calculees(ops, case_v, types, 0.05, "", "", None, jours, EXAMEN, seances_non_terminees=nt)
+    a_part = (rv.get("detail") or {}).get("epoques_non_terminees") or {}
+    perte = sum(o["net"] for o in ops if o["date_entree"] in nt)
+    ok("TV2 mêmes opérations que T4, pertes dans la phase non terminée : EXCLUES → PASSE, affichées (7 trades, %.0f €)"
+       % perte, rv["etat"] == "PASSE" and a_part.get("n_operations") == 7 and abs(a_part.get("gain_eur", 0) - perte) < 1e-9
+       and a_part.get("role") == "AFFICHAGE", (rv["etat"], rv["raison"][:120], a_part))
+    rv0 = J._epoques_calculees(ops, case_v, types, 0.05, "", "", None, jours, EXAMEN, seances_non_terminees=set())
+    ok("TV3 sans séance non terminée : BLOQUE comme T4, affichage à zéro",
+       rv0["etat"] == "BLOQUE" and (rv0.get("detail") or {}).get("epoques_non_terminees", {}).get("n_operations") == 0,
+       (rv0["etat"], (rv0.get("detail") or {}).get("epoques_non_terminees")))
     # T5 : la grille ne lit plus une case chronologique
     r5 = J._epoques_calculees(ops, "2019-01-01..2019-01-28", types, 0.05, "", "", None, jours, EXAMEN)
     ok("T5 case v1 à la grille → INCONNU « NON JUGEABLE — epoques »", r5["etat"] == "INCONNU"
@@ -178,7 +204,15 @@ def epreuves_empreinte():
     print("       E2 déclaration D1 : empreinte_code_juge écrite %s ; recalculée (trois programmes) %s"
           % (d1[0]["empreinte_code_juge"] if d1 else None, juge))
     ok("E2 cas réel : la ligne D1 d'IND-001-RETEST porte une autre empreinte → NON JUGEABLE à la lecture (attendu)",
-       len(d1) == 1 and d1[0]["empreinte_code_juge"] != juge, (d1 and d1[0]["empreinte_code_juge"], juge))
+       len(d1) >= 1 and d1[0]["date_declaration"] == "2026-12-02T19:45+01:00" and d1[0]["empreinte_code_juge"] != juge,
+       (d1 and d1[0]["empreinte_code_juge"], juge))
+    # E2b (réunion 4, D1BIS refaite ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160) : la DERNIÈRE ligne d'IND-001-RETEST, celle
+    # qui fera foi au regard, porte l'empreinte du code ACTUEL des trois programmes du juge (A-1198 : entre cette
+    # déclaration et le verdict, on ne touche plus au juge ; un juge touché après elle rougit ici)
+    print("       E2b dernière déclaration (%s) : empreinte_code_juge écrite %s ; recalculée %s"
+          % (d1[-1]["date_declaration"] if d1 else None, d1[-1]["empreinte_code_juge"] if d1 else None, juge))
+    ok("E2b cas réel : la dernière déclaration d'IND-001-RETEST porte l'empreinte du juge actuel",
+       len(d1) >= 2 and d1[-1]["empreinte_code_juge"] == juge, (d1 and d1[-1]["empreinte_code_juge"], juge))
 
 
 # ── JQ-4 : UNE SEULE FRONTIÈRE ───────────────────────────────────────────────────────────────────────────────

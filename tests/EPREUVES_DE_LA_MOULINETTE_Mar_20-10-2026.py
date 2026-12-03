@@ -816,6 +816,13 @@ def cas_jouer_dedans(racine):
         import CONTRATS_DES_FICHIERS as _CT
         avant_contrat = _CT.manques_du_contrat
         _CT.manques_du_contrat = lambda *a, **k: []
+        # LES TYPES DE MARCHÉ ET LES MESURES PAR TYPE SONT NEUTRALISÉS (lot M, 03-12-2026) : la base factice n'a ni figé
+        # ni indice, et le faux `jouer` rend des opérations « op » sans dates. Ils sont éprouvés par
+        # tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py (M1, M2, M3, M7) ; ici, la logique de JOUER seule, comme le contrat.
+        avant_lot_m = (jouer.lire_les_types_de_marche, jouer.mesures_par_type, jouer.operations_au_dela_de_l_alerte)
+        jouer.lire_les_types_de_marche = lambda b, mj, case, seances: {"apres_coup": {}, "jour_meme": {}}
+        jouer.mesures_par_type = lambda *a, **k: {}
+        jouer.operations_au_dela_de_l_alerte = lambda *a, **k: 0
         tampon, code, erreur = io.StringIO(), None, ""
         try:
             with contextlib.redirect_stdout(tampon):
@@ -824,6 +831,7 @@ def cas_jouer_dedans(racine):
             erreur = str(e)
         finally:
             _CT.manques_du_contrat = avant_contrat
+            jouer.lire_les_types_de_marche, jouer.mesures_par_type, jouer.operations_au_dela_de_l_alerte = avant_lot_m
             jouer.calibrer_par_le_juge = avant_cal
             sys.argv = avant_argv
             if avant_mod is None:

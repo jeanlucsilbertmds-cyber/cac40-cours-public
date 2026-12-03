@@ -42,6 +42,16 @@ de la porte doivent cesser de rougir, sinon ces épreuves ne prouvent rien.
 ⑩ EFFET — Écrit sous <travail> seulement.
 ⑪ TERMINAISON — Chaque programme lancé est borné à 600 s. [sort: oui — code]
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve de l'enchaîneur : copie jetable, période de la fiche dès 2024 (lot P, réunion 2)"
 import csv
 import hashlib
 import importlib.util
@@ -54,6 +64,8 @@ import time
 
 sys.dont_write_bytecode = True
 ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ICI, "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402 — réunion 3, l'outil commun de l'enchaîneur
 _spec = importlib.util.spec_from_file_location("EPREUVE_C5", os.path.join(ICI, "EPREUVE_DE_LA_CHAINE_C5_SUR_COPIE_Jeu_19-11-2026.py"))
 E = importlib.util.module_from_spec(_spec)
 _argv, sys.argv = sys.argv, sys.argv[:1]
@@ -458,6 +470,11 @@ def main():
         json.dump(av, open(os.path.join(travail, "avant.json"), "w"))
         E.RACINE = source
         shutil.copytree(source, copie, ignore=E.ignorer, symlinks=False)
+        # RÉUNION 3 (03-12-2026) : la VRAIE combinatoire de C5E10-OBS-V1 (E01, 08-10-2026) n'a pas la durée « aucune »
+        # que DECLINER exige depuis le lot M (A-1099) : dans la COPIE seulement, l'outil commun l'ajoute
+        OUTIL.tableau_avec_les_soeurs(os.path.join(copie, "donnees", "combinatoires", "VARIABLES_DE_DECLINAISON_%s_%s.csv"
+                                                   % (SID, ESSAI)), copie, parametres=("horizon",))
+        OUTIL.temoin_perime_a_part(copie, SID, ESSAI)
         print("EMPREINTES AVANT : %s\nCOPIE : %s · .git %s · prompts_taches %s" % (
             av, copie, os.path.lexists(os.path.join(copie, ".git")),
             os.path.lexists(os.path.join(copie, "prompts_taches"))))

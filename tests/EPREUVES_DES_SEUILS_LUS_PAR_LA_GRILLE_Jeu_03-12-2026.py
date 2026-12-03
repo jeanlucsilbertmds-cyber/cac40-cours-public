@@ -24,7 +24,13 @@ référence (le corps de R-505 v2, copie CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1) p
 ⑥ TRAITEMENT — P0 calibre le relevé des clés sur des clés connues (cas qui doit trouver, cas qui doit échouer) · P1 la
   propriété sur les vrais fichiers · P2 la porte réelle rend RÉFUTÉE à une stratégie perdante franche, et plus jamais
   sans la ligne du fichier · --saboter : S1 la clé retirée de la table de la porte (l'état d'avant ce lot), S2 la PBO
-  remise à 0,05 dans la table de la porte, S3 la valeur de la loi changée ; chacun doit rougir P1.
+  remise à 0,05 dans la table de la porte, S3 la valeur de la loi changée, S4 (lot V) le niveau de RÉFUTÉE remis à
+  0,05 d'un seul côté dans la table de la porte (la lecture « fourchette à 90 % » d'avant le lot V) ; chacun doit
+  rougir P1.
+  LOT V (03-12-2026, A-1074 lu au sens standard, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) : une case de la loi qui
+  dit « fourchette à N % » donne l'alpha TOTAL d'une fourchette BILATÉRALE ; la porte porte UN CÔTÉ, (1 − N ÷ 100) ÷ 2
+  (« 0,05 (fourchette à 95 %) » → 0,025). La règle est une PROPRIÉTÉ du texte de la case (`nombre_attendu_a_la_porte`),
+  jamais une liste de clés.
 ⑦ UNITÉ — Des nombres sans unité (probabilités, multiplicateurs) ; « N % » vaut N ÷ 100.
 ⑧ POURQUOI — B1 du superviseur ; R-708 (un chiffre écrit à deux endroits diverge) ; R-731 (une épreuve qui reste verte
   sans ce qu'elle teste est une décoration).
@@ -126,6 +132,36 @@ def nombre_de_la_case(valeur):
     return (round(x / 100 if m.group(2) else x, 12), bool(m.group(3)))
 
 
+FOURCHETTE = re.compile(r"fourchette\s+à\s+(\d+(?:[,.]\d+)?)\s*%")
+
+
+def nombre_attendu_a_la_porte(valeur_de_la_loi):
+    """Rend (nombre, « ÷ k » ou non) que la porte doit porter pour une case de la loi, ou None sans nombre.
+
+    ① RÔLE — Lire une case de la loi comme la porte doit l'appliquer : une « fourchette à N % » est bilatérale, la porte
+      en porte UN côté (lot V, 03-12-2026 ; A-1074, « même la fourchette haute à 95 % du gain moyen est sous zéro »,
+      lue au sens standard : alpha 0,05 partagé, 0,025 par côté — DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③).
+    ② CONTEXTE D'APPEL — `confronter`, P2.
+    ③ ENTRÉE — le texte de la case de la loi.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : (float, bool) ou None.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① « fourchette à N % » dans la case → ((1 − N ÷ 100) ÷ 2, False) · ② sinon `nombre_de_la_case`.
+    ⑦ UNITÉ — sans unité.
+    ⑧ POURQUOI — La loi écrit l'alpha total (« 0,05 (fourchette à 95 %…) ») ; la grille compare une probabilité d'UN
+      côté (`probabilite_epoque_perdante`, unilatérale) : recopier 0,05 faisait une fourchette à 90 %.
+    ⑨ CE QUI CLOCHE — Le premier nombre de la case (0,05) n'est pas confronté au N % : une case « 0,10 (fourchette à
+      95 %) » serait lue 0,025 sans alerte.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    m = FOURCHETTE.search(valeur_de_la_loi or "")
+    if m and not (valeur_de_la_loi or "").strip().startswith("—"):
+        return (round((1.0 - float(m.group(1).replace(",", ".")) / 100.0) / 2.0, 12), False)
+    return nombre_de_la_case(valeur_de_la_loi)
+
+
 def confronter(cles, table_porte, table_loi, domaines=None):
     """Rend, pour chaque clé, (état, détail) : VERT, SIGNALÉE (retirée par la loi, encore lue) ou ROUGE.
     ① RÔLE — La propriété B1. ② CONTEXTE D'APPEL — P1 et les sabotages. ③ ENTRÉE — les clés, les deux tables
@@ -152,7 +188,7 @@ def confronter(cles, table_porte, table_loi, domaines=None):
         if loi is None:
             rendu[c] = ("ROUGE", "absente de la table de la loi")
             continue
-        n_loi = nombre_de_la_case(loi["valeur"])
+        n_loi = nombre_attendu_a_la_porte(loi["valeur"])   # lot V : « fourchette à N % » → un côté
         porte = table_porte.get(c)
         if n_loi is None:
             rendu[c] = ("SIGNALÉE", "retirée par la loi (« %s »), encore lue par la porte (« %s »)"
@@ -234,8 +270,10 @@ def main(argv):
     niveau, raison = J.seuil_de_la_loi(porte, "refutation_borne_haute")
     sans = {k: v for k, v in porte.items() if k != "refutation_borne_haute"}
     niveau_sans, _r = J.seuil_de_la_loi(sans, "refutation_borne_haute")
-    ok("P2 seuil de la voie RÉFUTÉE lu dans la table de la porte réelle", niveau == 0.05 and niveau_sans is None,
-       "avec le fichier %s %s · sans la ligne %s" % (niveau, raison, niveau_sans))
+    attendu = nombre_attendu_a_la_porte(loi["refutation_borne_haute"]["valeur"])   # lot V : 0,025, lu dans la loi
+    ok("P2 seuil de la voie RÉFUTÉE lu dans la table de la porte réelle, un côté de la fourchette de la loi",
+       attendu is not None and niveau == attendu[0] and niveau_sans is None,
+       "avec le fichier %s %s · attendu %s · sans la ligne %s" % (niveau, raison, attendu, niveau_sans))
     if "--saboter" in argv:
         sabotages = {
             "S1_cle_retiree_de_la_porte": (sans, loi),
@@ -243,6 +281,9 @@ def main(argv):
                                                                                valeur="0,05")), loi),
             "S3_valeur_de_la_loi_changee": (porte, dict(loi, refutation_borne_haute=dict(
                 loi["refutation_borne_haute"], valeur="0,10 (fourchette à 90 %)"))),
+            # lot V : la lecture d'avant (0,05 d'un seul côté, fourchette à 90 %) remise à la porte
+            "S4_refutation_remise_a_0_05_d_un_cote": (dict(porte, refutation_borne_haute=dict(
+                porte["refutation_borne_haute"], valeur="0,05")), loi),
         }
         for nom, (tp, tl) in sabotages.items():
             mord = any(e == "ROUGE" for e, _d in confronter(cles, tp, tl, dom).values())

@@ -52,6 +52,16 @@ Q3 et Q4 DOIVENT rougir ; s'ils restent verts, l'épreuve est une décoration et
 ⑩ EFFET — Écrit sous le dossier de travail seulement, effacé à la fin.
 ⑪ TERMINAISON — Chaque programme lancé est borné (580 s). [sort: oui — code]
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve du juge « quand jouer » : fiche d'épreuve, copie jetable (lot P, réunion 2)"
 import csv
 import io
 import json
@@ -64,6 +74,8 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402 — réunion 3, l'outil commun de l'enchaîneur
 
 SID, ESSAI = "FICT-JQUAND", "E01"
 MODELE = "C5E10-QA-V1"                       # la vraie ligne qui sert de modèle (R-732)
@@ -190,6 +202,10 @@ def fabriquer(depot):
                             ("quand_jouer", "toujours", "toujours;" + QUAND, "—")):
             w.writerow([SID, ESSAI, p, vf, v, u, "OUI", "FACTICE — épreuve A-1163, copie jetable : aucune validation "
                         "réelle", "Jean-Luc le " + quand, time.strftime("%Y-%m-%d %Hh%M Paris")])
+    # RÉUNION 3 (03-12-2026) : l'outil commun ajoute les sœurs exigées depuis le lot M (durée « aucune », A-1099) :
+    # et « sans stop », A-1225) : HUIT versions, autant sous « toujours » que sous BAISSE_CALME
+    OUTIL.tableau_avec_les_soeurs(os.path.join(depot, "donnees", "combinatoires",
+                                               "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI)), depot)
     entete_s, seuil = lire_csv(os.path.join(depot, SEUIL))
     for l in seuil:
         if l.get("colonne") == "gain_net_euros_70":
@@ -308,7 +324,8 @@ def main(argv):
         code, texte, version = chaine(depot)
         comb = os.path.join(depot, "CHAINE_%s_%s" % (SID, ESSAI), "e1", "COMBINATOIRE_%s_%s.csv" % (SID, ESSAI))
         qj_comb = [l.get("quand_jouer") for l in lire_csv(comb)[1]] if os.path.exists(comb) else []
-        res["Q1"] = (code == 0 and version is not None and sorted(qj_comb) == sorted(["toujours", QUAND]),
+        res["Q1"] = (code == 0 and version is not None and set(qj_comb) == {"toujours", QUAND}
+                     and qj_comb.count("toujours") == qj_comb.count(QUAND),
                      "chaîne code %d, version %s, quand_jouer de la combinatoire %s" % (code, version, qj_comb))
         if code or version is None:
             print(texte)

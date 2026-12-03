@@ -363,6 +363,8 @@ import time
 import types
 
 SOI = "tests/EPREUVES_DE_L_ARRIVEE_DES_SIGNAUX_Sam_31-10-2026.py"
+# LE PROGRAMME OÙ VIT `comparer` depuis le 03-12-2026 (lot R3B, R-708) : neuf sabotages visent désormais ses lignes.
+CMP = "programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py"
 JUGE = "programmes/JUGE_DES_STRATEGIES.py"
 # LA FENÊTRE, en séances : le nombre des DERNIÈRES DATES coupées dans la série entière que le juge joue.
 # ① Décision de Jean-Luc du 31-10-2026 à 21h15 : « sur TOUS les jours d'une période fixe de 400 séances ».
@@ -428,7 +430,11 @@ JUGE = "programmes/JUGE_DES_STRATEGIES.py"
 #      CE QUI ROUGIT après ① seul (tour t3 ; cas rougis : mesurés par programme ; tricheurs : relevés à l'œil) : A3
 #      (X10 passe, sa précondition tombe), A10 (au tour t3, le JSON disait 11 000 s, le calcul 10 800 s ; le pas ③ seul
 #      le rendait vert, vérifié par programme ; non rejoué au tour t6).
-FENETRE = 400
+# FENETRE est DÉFINIE dans programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py depuis le 03-12-2026 (lot R3B, R-708 : la
+# fonction `comparer` y vit ; une seule définition) ; les décisions ci-dessus restent son pourquoi.
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes"))
+from COMPARER_L_ARRIVEE_DES_SIGNAUX import (FENETRE, MEMOIRE_TROP_COURTE, comparer,  # noqa: E402
+                                            decision_depuis_l_origine, dates_eprouvees)
 # Le seuil de longueur des tricheurs X5 et X6 : plus grand que FENETRE (sinon ils trichent aussi dans les coupes et ne
 # prouvent plus rien sur la référence) et atteint par au moins une valeur du maître (contrôlé dans A3, R-734).
 SEUIL_DES_TRICHEURS_LONGS = FENETRE + 100
@@ -459,7 +465,7 @@ NOMBRE_DE_CAS = 11
 SANS_LE_DEPOT = "--sans-les-signaux-du-depot"
 # LE MOT DU DIAGNOSTIC DE LA MÉMOIRE (tour t6), écrit une fois : le refus d'une mémoire trop courte le porte, et le
 # cas A12 le cherche. Il ne contient pas « seulement », le mot des refus « lit l'avenir » (A3).
-MEMOIRE_TROP_COURTE = "MÉMOIRE DÉCLARÉE TROP COURTE"
+# MEMOIRE_TROP_COURTE : DÉFINI dans programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py (lot R3B), importé plus haut.
 # LE MOT PROPRE À LA VÉRIFICATION PAR DÉCALAGE (tour t7), écrit une fois : son refus le porte, celui de la coupe jamais ;
 # le cas A12 le cherche pour prouver que c'est bien le DÉCALAGE qui a refusé (relecteur r6, N1).
 MOTIF_DU_DECALAGE = "privée de ses"
@@ -652,15 +658,15 @@ SABOTAGES = {
     # Sa : un échantillon de 10 dates, tirées parmi les FENETRE dernières, au lieu de toutes (`connait_l_echantillon`,
     # qui évite exactement ces dates, passe alors à coup sûr ; la fuite rare sur signal fréquent passe ou non). Cible
     # déplacée par le lot N72 (R-723) : les dates se choisissent désormais dans `dates_eprouvees`, plus dans `comparer`
-    "Sa_dix_dates_au_lieu_de_toutes": [(SOI, "    return sorted(set(reparties) | set(recentes))\n",
+    "Sa_dix_dates_au_lieu_de_toutes": [(CMP, "    return sorted(set(reparties) | set(recentes))\n",
                                         "    import random\n"
                                         "    return sorted(random.Random(20261031).sample(range(max(0, len(s) - FENETRE), len(s)),\n"
                                         "                                                 min(10, len(s), FENETRE)))\n")],
     # Sb : la série entière appelée AVANT les coupes (le tricheur `memoire` doit alors passer)
-    "Sb_entiere_avant_les_coupes": [(SOI, "    coupes = {}\n    for j in dates:\n",
+    "Sb_entiere_avant_les_coupes": [(CMP, "    coupes = {}\n    for j in dates:\n",
                                      "    entiere_d_abord = {x[\"i\"] for x in sig(s)}\n    coupes = {}\n    for j in dates:\n")],
     # Sc : seules les dates signalées sur la série entière sont comparées (`filtre_lendemain` doit alors passer)
-    "Sc_un_seul_sens": [(SOI, "        if coupes[j] != (j in entiere):\n", "        if (j in entiere) and not coupes[j]:\n")],
+    "Sc_un_seul_sens": [(CMP, "        if coupes[j] != (j in entiere):\n", "        if (j in entiere) and not coupes[j]:\n")],
     # Sd : les modules lus dans une liste écrite au lieu de leur propriété (les tricheurs déposés ne sont plus vus) ; la
     # liste garde le témoin « sans verdict » (tour de n°83) : sans lui, la boucle extérieure dirait « NE MORD PAS : POUR
     # SA RAISON », et le sabotage ne viserait plus ce qu'il vise
@@ -674,7 +680,7 @@ SABOTAGES = {
     # mémoire) ou de la mémoire déclarée. Jusqu'au tour t5, il mordait par le RSI(2) du dépôt, refusé à tort (A1) ; depuis
     # le tour t6, la série ne lance plus les signaux du dépôt, et il mord par X12 « longue série sans mémoire », qui
     # passe alors (A3)
-    "Sf_fenetre_glissante": [(SOI, "        debut = 0 if memoire is None else max(0, j - memoire + 1)\n",
+    "Sf_fenetre_glissante": [(CMP, "        debut = 0 if memoire is None else max(0, j - memoire + 1)\n",
                               "        debut = max(0, j - 59)\n")],
     # Sg : la référence ramenée aux FENETRE dernières séances, comme au tour 2 (X5 et X6 doivent alors passer, et X7 des
     # 20 ans aussi depuis le lot N72 : la ligne visée est dans la boucle sur les fichiers de référence, une seule fois)
@@ -700,9 +706,9 @@ SABOTAGES = {
     "S_remplacement": [(SOI, "    return [maitre] + longs\n", "    return longs\n")],
     # S_recentes_seules : les FENETRE derniers jours seuls, sans les jours répartis — la réponse « 1 » à la question
     # n°213 (X10 « fuite avant le maître » doit alors passer : A3 rougit)
-    "S_recentes_seules": [(SOI, "    return sorted(set(reparties) | set(recentes))\n", "    return recentes\n")],
+    "S_recentes_seules": [(CMP, "    return sorted(set(reparties) | set(recentes))\n", "    return recentes\n")],
     # S_hors_indice : `comparer` saute en silence les dates où la valeur est hors de l'indice (X9 doit alors passer)
-    "S_hors_indice": [(SOI, "    dates = dates_eprouvees(s)\n",
+    "S_hors_indice": [(CMP, "    dates = dates_eprouvees(s)\n",
                        "    dates = [j for j in dates_eprouvees(s) if dans(s[j][\"date\"])]\n")],
     # S_valeur_hors_indice_sautee : une valeur hors de l'indice à une date retenue est sautée en entier, en silence
     # (Eiffage et Euronext sur les deux fichiers ; X9 doit alors passer)
@@ -744,15 +750,15 @@ SABOTAGES = {
                               "        return 1\n    m = f(**sig.reglages)\n")],
     # S_coupe_plus_courte_que_la_memoire : la coupe garde une séance de moins que la mémoire déclarée ; le module honnête
     # (mémoire 2) doit alors être refusé (A2), et sa ligne PASSE des 20 ans manquer (A12)
-    "S_coupe_plus_courte_que_la_memoire": [(SOI, "        debut = 0 if memoire is None else max(0, j - memoire + 1)\n",
+    "S_coupe_plus_courte_que_la_memoire": [(CMP, "        debut = 0 if memoire is None else max(0, j - memoire + 1)\n",
                                             "        debut = 0 if memoire is None else max(0, j - memoire + 2)\n")],
     # S_sans_diagnostic : la date fautive n'est plus rejouée depuis l'origine ; les deux modules honnêtes à mémoire fausse
     # doivent alors être dits « lit l'avenir » au lieu de MEMOIRE_TROP_COURTE (A12)
-    "S_sans_diagnostic": [(SOI, "            if memoire is not None and decision_depuis_l_origine(neuf, s, j) == (j in entiere):\n",
+    "S_sans_diagnostic": [(CMP, "            if memoire is not None and decision_depuis_l_origine(neuf, s, j) == (j in entiere):\n",
                            "            if False:\n")],
     # S_diagnostic_toujours_memoire : tout écart à la mémoire est mis sur le compte de la mémoire ; X10, qui lit
     # l'avenir et déclare une mémoire, doit alors être excusé au lieu d'être refusé comme tricheur (A3)
-    "S_diagnostic_toujours_memoire": [(SOI, "            if memoire is not None and decision_depuis_l_origine(neuf, s, j) == (j in entiere):\n",
+    "S_diagnostic_toujours_memoire": [(CMP, "            if memoire is not None and decision_depuis_l_origine(neuf, s, j) == (j in entiere):\n",
                                        "            if memoire is not None:\n")],
     # S_diagnostic_sans_rechargement : le diagnostic rejoue la date avec le MÊME module, sans le recharger ; X13, qui a
     # retenu la série entière, doit alors être excusé au lieu d'être refusé comme tricheur (A3)
@@ -876,33 +882,8 @@ def fichiers_de_reference(racine):
     return [maitre] + longs
 
 
-def dates_eprouvees(s):
-    """Rend les rangs des jours coupés dans une série : les FENETRE derniers, plus FENETRE répartis depuis l'origine.
-
-    ① RÔLE — Porter, à UN seul endroit, la règle de la décision n°213 (« quels jours vérifier »).
-    ② CONTEXTE D'APPEL — `comparer`, une fois par valeur et par fichier ; `tricheurs_des_donnees`, pour les
-      préconditions ; le sabotage S_valeur_hors_indice_sautee.
-    ③ ENTRÉE — `s` : la série entière d'une valeur, triée par date.
-    ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : la liste triée, sans doublon, des rangs retenus. Avec L = len(s) et D = max(0, L − FENETRE) :
-      les rangs D à L − 1, plus les rangs 0, p, 2p… sous D, de pas p = max(1, D // FENETRE). Exemples réels : le maître
-      (L ≤ 727) → tous ses rangs ; SOCIETE_GENERALE aux 20 ans (L = 6 844) → D = 6 444, p = 16, 403 + 400 = 803 rangs.
-      [rend: 1]
-    ⑥ TRAITEMENT — Deux plages, puis leur union triée.
-    ⑦ UNITÉ — Des rangs dans la série (séances).
-    ⑧ POURQUOI — Décision n°213 de Jean-Luc (05-11-2026, 23h57, « 2 ») : « Ces 400 jours, plus 400 jours répartis sur
-      les 20 ans. Chaque époque est vérifiée. » Pas fixe depuis l'origine (superviseur R-759 du 05-11-2026, §6). Le
-      pas est arrondi vers le bas : il y a au moins FENETRE jours répartis, jusqu'au début de la fenêtre.
-    ⑨ CE QUI CLOCHE — Le nombre de jours répartis va de FENETRE à 2 × FENETRE − 1 selon l'arrondi (une série de
-      799 séances a les 399 premiers rangs, pas 1, plus 400 : toutes ses séances). Un jour entre deux jours répartis
-      n'est pas vu (⑨ ② de l'en-tête).
-    ⑩ EFFET — —
-    ⑪ TERMINAISON — Rend la main. [sort: non]
-    """
-    debut = max(0, len(s) - FENETRE)
-    recentes = list(range(debut, len(s)))
-    reparties = list(range(0, debut, max(1, debut // FENETRE)))
-    return sorted(set(reparties) | set(recentes))
+# `dates_eprouvees` : DÉPLACÉE le 03-12-2026 (lot R3B, R-708) dans programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py,
+# à l'octet ; importée plus haut (une seule définition).
 
 
 def dans_l_indice_sans_cours(passages, mnemo, cours, seances):
@@ -1610,123 +1591,12 @@ def verifier_la_memoire(sig, s, memoire):
     return None, rangs
 
 
-def decision_depuis_l_origine(neuf, s, j):
-    """Rejoue la date de rang j DEPUIS L'ORIGINE avec un module rechargé, et dit si elle y est signalée.
-
-    ① RÔLE — Le DIAGNOSTIC obligatoire (superviseur R-759 du 06-11-2026, condition ①) : séparer « la mémoire déclarée
-      est trop courte » de « le signal lit l'avenir » quand une coupe à la mémoire décide autrement que la série entière.
-    ② CONTEXTE D'APPEL — `comparer`, au plus une fois par valeur, seulement quand elle coupe à la mémoire et va refuser.
-    ③ ENTRÉE — `neuf` : une fonction sans argument qui rend le signal fraîchement rechargé (`charger` de
-      `eprouver_un_signal`) · `s` : la série entière · `j` : le rang de la date fautive.
-    ④ CONDITIONS D'ENTRÉE — 0 ≤ j < len(s).
-    ⑤ SORTIE — UNE valeur : True si le rang j est signalé sur la série coupée à j depuis l'origine, False sinon, None si
-      cet appel lève (une erreur qui n'est pas de l'environnement). Exemple (A12) : le module honnête à mémoire trop
-      courte, sa date fautive rejouée depuis l'origine → la même décision que la série entière. [rend: 1]
-    ⑥ TRAITEMENT — ① recharger le signal (`neuf`) · ② l'appeler sur s[:j + 1] · ③ dire si le dernier rang est signalé.
-    ⑦ UNITÉ — —
-    ⑧ POURQUOI — Une coupe depuis l'origine, comme avant le tour t6, ne contient aucun cours postérieur à j : si elle
-      décide comme la série entière, l'écart venait des séances que la mémoire a retirées, pas de l'avenir. Le module
-      est RECHARGÉ : la série entière vient d'être appelée, et un module qui l'aurait retenue (le tricheur `memoire`)
-      relirait sinon l'avenir dans la coupe, et serait excusé à tort.
-    ⑨ CE QUI CLOCHE — Un état gardé hors des modules (un fichier, une bibliothèque) n'est pas oublié par le
-      rechargement (limite ① de l'en-tête).
-    ⑩ EFFET — Recharge le module de signal ; celui de la fonction de signal.
-    ⑪ TERMINAISON — Rend la main, ou relance une MemoryError ou une OSError ; un appel de la fonction de signal peut ne
-      pas revenir (le délai du sous-processus l'arrête). [sort: non]
-    """
-    sig = neuf()
-    try:
-        sortie = sig(s[:j + 1])
-    except (MemoryError, OSError):
-        raise
-    except Exception:
-        return None
-    return any(x["i"] == j for x in sortie)
+# `decision_depuis_l_origine` : DÉPLACÉE le 03-12-2026 (lot R3B, R-708) dans programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py,
+# à l'octet ; importée plus haut (une seule définition).
 
 
-def comparer(sig, s, dans, memoire=None, neuf=None):
-    """Compare, pour chaque date retenue par `dates_eprouvees`, le signal sur la série coupée à ce jour et sur la série entière.
-
-    ① RÔLE — Le cœur du test : dire si un signal se sert de l'avenir sur une série.
-    ② CONTEXTE D'APPEL — `eprouver_un_signal`, une fois par valeur et par fichier de référence.
-    ③ ENTRÉE — `sig` : le signal (un `SignalNomme` du juge, fraîchement chargé) · `s` : la série ENTIÈRE d'une valeur,
-      dans un fichier de référence · `dans` : une fonction, d'une date AAAA-MM-JJ à vrai si la valeur est dans l'indice
-      ce jour-là (les passages du lecteur unique, par `dans_l_indice` du juge) · `memoire` : None pour couper depuis
-      l'origine (le maître ; un module sans mémoire déclarée), ou la mémoire déclarée, en séances · `neuf` : avec une
-      mémoire, la fonction qui rend le signal rechargé, pour le diagnostic.
-    ④ CONDITIONS D'ENTRÉE — `s` est triée par date ; `neuf` est donné quand `memoire` l'est.
-    ⑤ SORTIE — QUATRE valeurs : le motif (None si aucun écart, sinon la date et le sens de l'écart, ou le diagnostic
-      MEMOIRE_TROP_COURTE), le nombre de dates coupées, le nombre de ces dates signalées sur la série entière, le nombre
-      de ces dates où la valeur est HORS de l'indice. Exemple : le tricheur `filtre_lendemain` rend (« le 2024-01-… :
-      signalé sur la série coupée seulement », …). [rend: 4]
-    ⑥ TRAITEMENT — ① les dates de `dates_eprouvees`, dans l'ordre croissant, TOUTES, dans l'indice ou non · ② pour
-      chaque jour J, la série coupée à J : depuis l'ORIGINE sans mémoire, ses `memoire` dernières séances sinon ; noter
-      si J (sa dernière séance) est signalé · ③ la série entière, EN DERNIER · ④ refuser au premier jour où les deux
-      diffèrent, dans un sens ou dans l'autre ; une sortie mal formée ou une erreur du signal sur une coupe est aussi un
-      refus — SAUF une erreur de l'environnement (MemoryError, OSError et ses sous-classes), RELANCÉE : ce n'est pas un
-      verdict (depuis le 05-11-2026) · ④bis AVEC UNE MÉMOIRE, avant de refuser : rejouer le jour fautif depuis
-      l'origine (`decision_depuis_l_origine`) ; s'il y décide comme la série entière (ou, pour une erreur, s'il n'y lève
-      pas), le motif est MEMOIRE_TROP_COURTE — le signal ne lit pas l'avenir · ⑤ compter les dates hors de l'indice,
-      pour information.
-    ⑦ UNITÉ — Des rangs dans la série ; des dates AAAA-MM-JJ dans le motif.
-    ⑧ POURQUOI — Le soir, le signal se calcule sur des cours qui s'arrêtent au jour du signal : c'est la série coupée.
-      La référence est la série entière du fichier (superviseur R-759 du tour 3 pour le maître ; lot N72 pour les
-      20 ans). Les deux sens : une fuite qui AJOUTE des achats (`frequent_plus_fuite_rare`) et une fuite qui en RETIRE
-      (`filtre_lendemain`). Les dates hors de l'indice ne sont PAS sautées (superviseur R-759 du 05-11-2026, P4 : ce
-      qu'on éprouve ne dépend pas de l'indice ; sabotage S_hors_indice, tricheur X9). L'ordre et la place de la série
-      entière : voir ⑧ de l'en-tête. La coupe à la mémoire ne contient, elle non plus, aucun cours postérieur à J : un
-      signal qui lit l'avenir y est vu comme depuis l'origine (voir « LA MÉMOIRE DÉCLARÉE » de l'en-tête).
-    ⑨ CE QUI CLOCHE — ① Le coût est d'un calcul du signal par date coupée, sur une série de longueur J + 1 depuis
-      l'origine, ou de la mémoire (`cout_des_coupes`). ② Le nombre de dates signalées est une information ; un signal qui
-      n'en signale aucune n'est pas refusé pour cela (superviseur du tour 3 : un refus ferait rougir un signal honnête
-      et rare). ③ Un signal qui LÈVE LUI-MÊME une OSError ou une MemoryError (une lecture de fichier ratée dans sa
-      logique, par exemple) n'a pas de verdict : l'épreuve rend 2, jamais un refus. Le cas est voulu (un contrôle qui
-      n'a pas pu tourner ne rend ni vert ni mordu, R-734) ; la cause se lit dans la ligne « PAS DE VERDICT ». ④ L'appel
-      sur la série ENTIÈRE n'est pas dans le `try` : toute erreur y arrête le processus sans verdict, comme avant. ⑤ Le
-      refus vient après TOUTES les coupes d'une valeur : un tricheur refusé coûte les coupes de sa première valeur
-      fautive. ⑥ Le diagnostic ne porte que sur le PREMIER jour fautif : un signal dont la mémoire est trop courte ET qui
-      lit l'avenir plus tard est dit « mémoire trop courte » — refusé quand même.
-    ⑩ EFFET — Celui de la fonction de signal ; avec une mémoire et un écart, un rechargement du module.
-    ⑪ TERMINAISON — Rend la main, ou relance une MemoryError ou une OSError du signal ; un appel de la fonction de
-      signal peut ne pas revenir (le délai du sous-processus l'arrête). [sort: non]
-    """
-    if memoire is not None and neuf is None:
-        raise ValueError("comparer : une mémoire sans `neuf`, le diagnostic ne pourrait pas recharger le signal")
-    dates = dates_eprouvees(s)
-    coupes = {}
-    for j in dates:
-        debut = 0 if memoire is None else max(0, j - memoire + 1)
-        coupe = s[debut:j + 1]
-        try:
-            sortie = sig(coupe)
-        except (MemoryError, OSError):
-            # UNE ERREUR DE LA MACHINE N'EST PAS UNE CONCLUSION SUR LE SIGNAL (superviseur R-759 du 05-11-2026, après
-            # le tour final, défaut 4) : relancée, elle arrête le processus en code 1 sans ligne « REFUSÉ · », donc
-            # sans verdict (T3-3) ; rattrapée comme les autres, elle devenait un refus en bonne forme, et un sabotage
-            # pouvait être compté « mord » sur un disque plein. Critère : la famille d'erreurs de l'environnement
-            # (mémoire, système de fichiers), jamais une liste de messages.
-            raise
-        except Exception as e:
-            if memoire is not None and decision_depuis_l_origine(neuf, s, j) is not None:
-                return ("sur la série coupée au %s : %s — la coupe à la mémoire de %d séances lève %s : %s, la coupe "
-                        "depuis l'origine non" % (s[j]["date"], MEMOIRE_TROP_COURTE, memoire, type(e).__name__,
-                                                  str(e)[:160]), len(coupes), 0, 0)
-            return ("sur la série coupée au %s : %s : %s" % (s[j]["date"], type(e).__name__, str(e)[:160]),
-                    len(coupes), 0, 0)
-        coupes[j] = any(x["i"] == len(coupe) - 1 for x in sortie)
-    entiere = {x["i"] for x in sig(s)}
-    signalees = sum(1 for j in dates if j in entiere)
-    hors = sum(1 for j in dates if not dans(s[j]["date"]))
-    for j in dates:
-        if coupes[j] != (j in entiere):
-            # LE DIAGNOSTIC (tour t6) : la date rejouée depuis l'origine, module rechargé
-            if memoire is not None and decision_depuis_l_origine(neuf, s, j) == (j in entiere):
-                return ("le %s : %s — la coupe à la mémoire de %d séances décide autrement que la série entière, la "
-                        "coupe depuis l'origine décide comme elle : le signal ne lit pas l'avenir, sa décision lit plus "
-                        "loin que sa mémoire" % (s[j]["date"], MEMOIRE_TROP_COURTE, memoire), len(dates), signalees, hors)
-            return ("le %s : signalé sur la %s seulement" % (s[j]["date"], "série coupée" if coupes[j] else "série entière"),
-                    len(dates), signalees, hors)
-    return None, len(dates), signalees, hors
+# `comparer` : DÉPLACÉE le 03-12-2026 (lot R3B, R-708) dans programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py,
+# à l'octet ; importée plus haut (une seule définition).
 
 
 def eprouver_un_signal(racine, module, fonction, reglages):

@@ -309,7 +309,7 @@ def sharpe_d_un_groupe(series_du_groupe):
     return m / math.sqrt(v) if v > 0 else None
 
 
-def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoyees):
+def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoyees, membres_sans_serie=None):
     """Rend le Sharpe dégonflé d'une version À LA FAÇON DES AUTEURS : N = nombre de groupes, V = variance des Sharpe de groupe.
 
     ① RÔLE — LE calcul du contrôle 1 de l'étape 5 de R-505 v2, à UN SEUL endroit (R-708), pour le juge
@@ -323,6 +323,10 @@ def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoy
       `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`) · `versions_envoyees` (nommé, obligatoire) :
       le NOMBRE de versions envoyées au juge, le même nombre de séries que celui sur lequel k est mesuré
       (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.compter_les_essais`, clé `mesure` → `n_versions`) ; au banc, `len(env)`.
+      · `membres_sans_serie` (nommé, facultatif ; lot R3B, A-1239) : une liste d'entiers ≥ 0, un par groupe, le nombre
+      de ses versions JOUÉES sans série sur les séances jugées (non envoyées) ; None = aucune. Elles comptent dans
+      `versions_couvertes` ; `versions_envoyees` est alors le nombre de versions JOUÉES (le nom du paramètre est gardé
+      pour les appelants existants).
     ④ CONDITIONS D'ENTRÉE — Au moins un groupe ; les groupes couvrent EXACTEMENT `versions_envoyees` versions ; celles
       de `sharpe_d_un_groupe` et de `sharpe_degonfle_d_une_serie`.
     ⑤ SORTIE — UNE valeur : le dictionnaire de `sharpe_degonfle_d_une_serie` (dont `probabilite` et `nombre_d_essais`
@@ -367,15 +371,23 @@ def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoy
       [sort: non]
     """
     groupes = [list(g) for g in series_par_groupe or ()]
-    if not groupes or any(not g for g in groupes):
+    # LES MEMBRES SANS SÉRIE SUR LES SÉANCES JUGÉES (lot R3B, 03-12-2026 ; A-1239, Jean-Luc 21h15 : les groupes et N se
+    # calculent sur TOUTES les versions jouées par la moulinette, sur les 70 %) : une version jouée mais non envoyée n'a
+    # JAMAIS de série des 30 % (on ne regarde pas les 30 % d'une version qu'on ne juge pas) ; elle compte dans son
+    # groupe, donc dans N et dans les versions couvertes, sans entrer dans le Sharpe du groupe. Un groupe qui n'a AUCUN
+    # membre avec une série est un groupe sans Sharpe : il compte dans N, pas dans V (règle ⑨ ① déjà en place).
+    sans = [0] * len(groupes) if membres_sans_serie is None else list(membres_sans_serie)
+    if len(sans) != len(groupes) or any(isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in sans):
+        raise ValueError("membres sans série %r : un entier ≥ 0 par groupe" % (membres_sans_serie,))
+    if not groupes or any(not g and not x for g, x in zip(groupes, sans)):
         raise ValueError("il faut au moins un groupe, et aucun groupe vide")
     if isinstance(versions_envoyees, bool) or not isinstance(versions_envoyees, int) or versions_envoyees < 1:
         raise ValueError("versions envoyées = %r : il faut un entier ≥ 1" % (versions_envoyees,))
-    couvertes = sum(len(g) for g in groupes)
+    couvertes = sum(len(g) for g in groupes) + sum(sans)
     if couvertes != versions_envoyees:
         raise ValueError("les groupes couvrent %d version(s), %d ont été envoyées au juge : groupes partiels ou version "
                          "comptée deux fois, N et V ne porteraient pas sur tous les essais" % (couvertes, versions_envoyees))
-    sharpes = [sharpe_d_un_groupe(g) for g in groupes]
+    sharpes = [sharpe_d_un_groupe(g) if g else None for g in groupes]
     ng = len(groupes)
     if ng == 1:
         r = sharpe_degonfle_d_une_serie(rendements, 1, [])

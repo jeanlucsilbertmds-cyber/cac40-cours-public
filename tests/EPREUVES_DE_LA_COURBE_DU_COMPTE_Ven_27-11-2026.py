@@ -103,6 +103,13 @@ SABOTAGES = {
 }
 
 
+def _glissement_nul(ops):
+    """Rend des copies des opérations FABRIQUÉES avec `net_glissement_paye` = `net` (glissement nul, DIT).
+    ① RÔLE — réunion 3 (exigence 2 du superviseur de la réunion 2) : la grille est STRICTE — une opération sans la case
+    est refusée (INCONNU), jamais jugée en silence sur ses frais seuls. [rend: 1] [sort: non]"""
+    return [dict(o, net_glissement_paye=o["net"]) if isinstance(o, dict) else o for o in ops]
+
+
 def lancer(racine, sabotage):
     """Copie programmes/, applique un sabotage, relance ce fichier en « --cas » et rend (code, sortie).
     ① RÔLE — Un passage d'épreuves sur une copie, intacte (Z0) ou sabotée. ② CONTEXTE D'APPEL — `main`.
@@ -373,7 +380,7 @@ def cas(prog, racine):
                 "valeur": "X"} for i in range(0, 190, 4)]
         rendus = []
         for p in ("30", "1", "1000000000"):
-            r = J.grille_de_validation(J.table_de_la_loi(modele.format(p=p)), "2", 1, ops=ops)
+            r = J.grille_de_validation(J.table_de_la_loi(modele.format(p=p)), "2", 1, ops=_glissement_nul(ops))
             rendus.append((r["controles"]["observations_independantes"], r["verdict"], r["premier_controle_bloquant"]))
         ok("E7b contrôle ④ et verdict identiques pour un plancher de 30, 1 ou 10⁹", rendus[0] == rendus[1] == rendus[2],
            "④ %s (seuil %s)" % (rendus[0][0]["etat"], rendus[0][0]["seuil"]))
@@ -494,7 +501,11 @@ def cas(prog, racine):
         ops = [{"date_signal": s[30 * i], "date_entree": s[30 * i], "date_sortie": s[30 * i + 3], "net": x,
                 "valeur": "X"} for i, x in enumerate(nets)]
         mini = J.minimum_d_observations(nets, 0.05 / 69)
-        commun = dict(ops=ops, declaration_manquants=[], seances_hors_examen=0, regards_anterieurs=[])
+        # LOT V (03-12-2026, A-1071) : la voie RÉFUTÉE se juge sur la COURBE DU COMPTE AU COURS, faite ici par la vraie
+        # fonction (clôtures constantes à 100 €, prix d'entrée 100 € : chaque gain tombe le jour de la vente)
+        courbe = K.courbe_du_compte([dict(o, pe=100.0) for o in ops], s, {"X": {d: 100.0 for d in s}})
+        commun = dict(ops=_glissement_nul(ops), declaration_manquants=[], seances_hors_examen=0, regards_anterieurs=[],
+                      courbe_du_compte=courbe)
         r2, r1 = J.grille_de_validation(t, "2", 69, **commun), J.grille_de_validation(t, "1", 69, **commun)
         c2, c1 = r2["controles"]["observations_independantes"], r1["controles"]["observations_independantes"]
         mots = J._contrat("MOTS_DU_VERDICT")
@@ -540,8 +551,8 @@ def cas(prog, racine):
                 "net": g.uniform(-2500, 3500), "valeur": "X", "motif": "TP"} for i in range(40)]
         perte = {"date_signal": j[390], "date_entree": j[390], "date_sortie": j[399], "net": -60000.0, "valeur": "X",
                  "motif": motif}
-        ga = J.grille_de_validation(t, "2", 1, ops=ops + [perte], point_mort_pct=40.0)
-        gs = J.grille_de_validation(t, "2", 1, ops=ops, point_mort_pct=40.0)
+        ga = J.grille_de_validation(t, "2", 1, ops=_glissement_nul(ops + [perte]), point_mort_pct=40.0)
+        gs = J.grille_de_validation(t, "2", 1, ops=_glissement_nul(ops), point_mort_pct=40.0)
         vals = lambda r: [(cle, r["controles"][cle]["etat"], r["controles"][cle]["valeur"])
                           for cle in ("observations_independantes", "gain_bat_zero", "taux_face_au_point_mort")]
         ok("E12d grille : la perte non terminée de −60 000 € CHANGE le gain jugé (A-1154 : comptée)",

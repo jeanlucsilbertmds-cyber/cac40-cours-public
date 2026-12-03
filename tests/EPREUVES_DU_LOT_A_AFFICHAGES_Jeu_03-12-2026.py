@@ -9,11 +9,13 @@ uniquement : des opérations fabriquées et seize lignes réelles du journal des
   le mode « revente » d'`etalon_hasard`, la durée observée, et le nombre retiré par la purge toujours rendu.
 ② CONTEXTE D'APPEL — À la main : `python3 -B tests/EPREUVES_DU_LOT_A_AFFICHAGES_Jeu_03-12-2026.py [RACINE]`
   (RACINE : le dépôt qui contient ce fichier par défaut) ; `--sabotage=NOM` rejoue tout sur une COPIE de programmes/
-  sabotée et dit si le cas visé rougit ; `--sabotage=tous` les joue tous.
-③ ENTRÉE — argv : la racine, et facultativement `--sabotage=NOM`.
+  sabotée et dit si le cas visé rougit ; `--sabotage=tous` les joue tous ; `--un-cas CAS RACINE` (protocole du
+  prouveur des lignes, réunion 3 bis) joue le cas CAS seul.
+③ ENTRÉE — argv : la racine, et facultativement `--sabotage=NOM` ; ou `--un-cas CAS RACINE` (et rien d'autre).
 ④ CONDITIONS D'ENTRÉE — `programmes/` sous la racine ; `donnees/claude_journal_trades.csv` (lu, jamais écrit).
 ⑤ SORTIE — UN code de sortie : 0 si tout passe (ou, en sabotage, si chaque sabotage MORD), 1 sinon ; 2 si une épreuve
-  n'a pas pu tourner (R-734). Une ligne OK/ÉCHEC par cas.
+  n'a pas pu tourner (R-734). Une ligne OK/ÉCHEC par cas. Sous `--un-cas` : 0 vert, 1 rouge, 2 cas inconnu ou
+  arguments faux.
 ⑥ TRAITEMENT — Les cas A1 à A15 (un par ligne de la grille, nommés par la ligne), P1 à P5 (propriétés : table des
   afficheurs = contrat ; non-interférence au niveau de la fonction et de la porte ; contrat de l'état ; la porte joue la
   revente), R1 (vraies lignes du journal des trades).
@@ -40,8 +42,11 @@ import sys
 import tempfile
 import types as _types
 
-ARGS = [a for a in sys.argv[1:] if not a.startswith("--")]
-OPTIONS = [a for a in sys.argv[1:] if a.startswith("--")]
+# PROTOCOLE D'UN CAS (CONTRATS_DES_FICHIERS.OPTION_D_UN_CAS, « --un-cas CAS RACINE » ; réunion 3 bis, 03-12-2026) : le
+# prouveur des lignes joue un cas seul — sans lui, une ligne qui cite un cas de ce fichier serait NON_ÉPROUVÉE
+UN_CAS = sys.argv[2] if sys.argv[1:2] == ["--un-cas"] and len(sys.argv) == 4 else None
+ARGS = [sys.argv[3]] if UN_CAS else [a for a in sys.argv[1:] if not a.startswith("--")]
+OPTIONS = [] if UN_CAS else [a for a in sys.argv[1:] if a.startswith("--")]
 RACINE = os.path.abspath(ARGS[0]) if ARGS else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # LE CODE peut venir d'une copie sabotée (--code=), les DONNÉES viennent toujours de la racine
 CODE = next((o.split("=", 1)[1] for o in OPTIONS if o.startswith("--code=")), os.path.join(RACINE, "programmes"))
@@ -111,7 +116,7 @@ def hasard_de(mode, gains):
     """Un rendu d'étalon fabriqué d'un mode. ⑤ SORTIE — un dictionnaire."""
     g = sorted(float(x) for x in gains)
     return {"mode": mode, "n_tirages": len(g), "gains_des_tirages": g, "gain_median": g[len(g) // 2],
-            "gain_95pct": g[int(0.95 * len(g))], "durees_observees": [1, 2, 2], "durees_nulles_portees_a_une": 0}
+            "gain_95pct": g[int(0.95 * len(g))], "durees_observees": [1, 2, 2], "durees_nulles_rejouees_a_zero": 0}
 
 
 def p_a_la_main(net, gains):
@@ -183,9 +188,10 @@ def a3():
                         revendre=revendre)
     ok("A3b le mode « revente » mesure les durées observées 0, 2, 3 (en lignes, sans calendrier)",
        h.get("durees_observees") == [0, 2, 3], h.get("durees_observees"))
-    ok("A3c chaque tirage revend les TROIS mêmes achats à une durée tirée, 0 rejoué à 1 et compté",
-       h["jouees_par_tirage_min"] == 3 and set(appels) <= {1, 2, 3} and h["durees_nulles_portees_a_une"] > 0
-       and all(g in range(3, 10) for g in h["gains_des_tirages"]), (h["gains_des_tirages"][:5], set(appels)))
+    # lot V (A-1081 ③) : la durée 0 réellement observée est rejouée à 0, jamais portée à 1
+    ok("A3c chaque tirage revend les TROIS mêmes achats à une durée tirée, 0 rejoué à 0 et compté",
+       h["jouees_par_tirage_min"] == 3 and set(appels) == {0, 2, 3} and h["durees_nulles_rejouees_a_zero"] > 0
+       and all(g in range(0, 10) for g in h["gains_des_tirages"]), (h["gains_des_tirages"][:5], set(appels)))
     try:
         J.etalon_hasard(ops, {"AAA": serie}, ["AAA"], 0.04, 0.025, 5, None, mode="revente", n_tirages=5)
         refuse = False
@@ -214,23 +220,19 @@ def a5():
 @cas("A6")
 def a6():
     e, v, _c, r = AV.afficher_l_achat_conservation(rendu_type(), mesures_type())
-    ok("A6 AFF-6 NON BRANCHÉ tant que la source n'est pas décidée (Q10), jamais une valeur inventée",
-       e == "NON_BRANCHE" and v is None and "Q10" in r, (e, v, r))
+    ok("A6 AFF-6 INCONNU tant que la série PX1GR n'est pas au dépôt (lot R3B : source tranchée, A-210), jamais une "
+       "valeur inventée", e == "INCONNU" and v is None and "PX1GR absente" in r, (e, v, r))
 
 
 @cas("A7")
 def a7():
-    e, v, _c, _r = AV.afficher_les_reglages_voisins(rendu_type(), mesures_type())
-    ok("A7 AFF-7 aucun mesureur des voisins au contrat → NON_BRANCHE", e == "NON_BRANCHE" and v is None, (e, v))
-    ancien = C.MESUREURS_DU_JUGE.get("voisins")
-    try:
-        C.MESUREURS_DU_JUGE["voisins"] = "UN_MESUREUR._voisins"
-        m = dict(mesures_type(), mesures_externes={"voisins": {"n_voisins": 26, "n_voisins_gagnants": 25}})
-        e, v, _c, _r = AV.afficher_les_reglages_voisins(rendu_type(), m)
-    finally:
-        C.MESUREURS_DU_JUGE["voisins"] = ancien
-    ok("A7b PROPRIÉTÉ : un mesureur nommé au contrat → la mesure reçue est montrée, sans retoucher l'afficheur",
-       e == "MONTRE" and v["n_voisins_gagnants"] == 25, (e, v))
+    e, v, _c, r = AV.afficher_les_reglages_voisins(rendu_type(), dict(mesures_type(), raisons_des_70={
+        "carte_des_voisins": "fiche non marquée de moulinette"}))
+    ok("A7 AFF-7 carte non reçue de la porte → INCONNU avec la raison de la porte (lot R3B)",
+       e == "INCONNU" and v is None and "non marquée" in r, (e, v, r))
+    m = dict(mesures_type(), carte_des_voisins={"attendus": 26, "trouves": 26, "gagnants_70": 25})
+    e, v, _c, _r = AV.afficher_les_reglages_voisins(rendu_type(), m)
+    ok("A7b la carte reçue est montrée telle quelle (sans seuil)", e == "MONTRE" and v["gagnants_70"] == 25, (e, v))
 
 
 @cas("A8")
@@ -290,8 +292,8 @@ def a13():
 @cas("A14")
 def a14():
     e, v, _c, r = AV.afficher_les_retires_par_la_purge(rendu_type(), mesures_type())
-    ok("A14 AFF-RETIRES-PAR-LA-PURGE : la porte ne reçoit pas le nombre → NON_BRANCHE, dit", e == "NON_BRANCHE"
-       and v is None and "lot M" in r, (e, r))
+    ok("A14 AFF-RETIRES-PAR-LA-PURGE : nombre non reçu de la porte → INCONNU, dit (lot R3B)", e == "INCONNU"
+       and v is None and "porte" in r, (e, r))
     cal = ["2025-01-%02d" % i for i in range(1, 31)]
     c = J.coupure_70_30([], cal, horizon=5, frontiere="2025-01-25")
     ok("A14b `coupure_70_30` rend TOUJOURS le nombre purgé (0 sans opération, horizon chiffré)",
@@ -397,12 +399,14 @@ def p5():
     vieux = (JF.J.etalon_hasard, JF.QJ.decoupage_par_defaut, JF.JS.jouer_une_entree)
     try:
         JF.QJ.decoupage_par_defaut = lambda racine: None
-        JF.JS.jouer_une_entree = lambda *a: entrees.append(a) or {"net": 0.0}
+        # une opération du juge porte toujours `net_glissement_paye` ; la revente rend le gain JUGÉ (réunion 2, A-1068 (c))
+        JF.JS.jouer_une_entree = lambda *a: entrees.append(a) or {"net": 0.0, "net_glissement_paye": -5.0}
+        revendues = []
 
         def etalon(*a, **k):
             appels.append(k["mode"])
             if k["mode"] == "revente":
-                k["revendre"]("AAA", 3, 2)
+                revendues.append(k["revendre"]("AAA", 3, 2))
             return {"mode": k["mode"]}
         JF.J.etalon_hasard = etalon
         jeu = {"ops": OPS, "cours": {"AAA": []}, "lecture": {"seances": ["2025-01-02"]}, "mod_pos": None,
@@ -413,7 +417,7 @@ def p5():
     a = entrees[0] if entrees else ()
     ok("P5 la porte joue « revente » et la revend par la SEULE mécanique, sans objectif (∞) ni stop (STOP_AUCUN), "
        "à la durée tirée", "revente" in appels and len(a) > 6 and a[3] == float("inf") and a[4] is COMMUN.STOP_AUCUN
-       and a[5] == 2, (appels, a[:6]))
+       and a[5] == 2 and [r.get("net") for r in revendues] == [-5.0], (appels, a[:6], revendues))
 
 
 # ── LA VRAIE LIGNE (R-732) ────────────────────────────────────────────────────────────────────────────────────────
@@ -448,10 +452,10 @@ SABOTAGES = [
      'c = _controle(rendu, "borne_basse_du_gain")\n    if c.get("valeur") is None:', "A4"),
     ("S07_pire_cas_lu_ailleurs", "AFFICHER_LE_VERDICT.py", 'c = _controle(rendu, "borne_basse_du_gain")',
      'c = _controle(rendu, "gain_bat_zero")', "A5"),
-    ("S08_achat_conservation_invente", "AFFICHER_LE_VERDICT.py", 'return NON_BRANCHE, None, None, ("source de la',
-     'return MONTRE, 0.0, None, ("source de la', "A6"),
-    ("S09_voisins_sans_propriete", "AFFICHER_LE_VERDICT.py", 'if not C.MESUREURS_DU_JUGE.get("voisins"):',
-     'if True:', "A7b"),
+    ("S08_achat_conservation_invente", "AFFICHER_LE_VERDICT.py", 'return INCONNU, None, None, RAISON_SERIE_PX1GR_ABSENTE',
+     'return MONTRE, 0.0, None, RAISON_SERIE_PX1GR_ABSENTE', "A6"),
+    ("S09_voisins_carte_jetee", "AFFICHER_LE_VERDICT.py", '    return MONTRE, carte, None, ""',
+     '    return MONTRE, None, None, ""', "A7"),
     ("S10_gain_moyen_faux", "AFFICHER_LE_VERDICT.py", 'moyenne = math.fsum(o["net"] for o in ops) / len(ops)',
      'moyenne = math.fsum(o["net"] for o in ops) / (len(ops) + 1)', "A8"),
     ("S11_types_sans_p_perdante", "AFFICHER_LE_VERDICT.py",
@@ -492,6 +496,9 @@ SABOTAGES = [
      'JS.jouer_une_entree(v, cours[v], j, tp, sl, d, mod_pos,', "P5"),
     ("S24_revente_non_jouee", "JUGER_UNE_FICHE.py", 'MODES_DU_HASARD = ("meme_type", "valeur", "revente")',
      'MODES_DU_HASARD = ("meme_type", "valeur")', "P5"),
+    # réunion 2 : la revente au hasard payée hors glissement alors que la stratégie le paie (A-1068 (c), R-708)
+    ("S23b_revente_hors_glissement", "JUGER_UNE_FICHE.py",
+     "            revendre=lambda v, j, d: J.operation_au_gain_juge(\n", "            revendre=lambda v, j, d: (\n", "P5"),
 ]
 
 
@@ -532,7 +539,17 @@ def main():
                 muets.append(nom)
         print("SABOTAGES : %d, muets : %s" % (len(noms), muets or "aucun"))
         return 0 if not muets else 1
-    for f in (a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, p1, p2, p3, p4, p5, r1):
+    tous = (a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11, a12, a13, a14, a15, p1, p2, p3, p4, p5, r1)
+    if sys.argv[1:2] == ["--un-cas"]:
+        # le cas seul, dans ce processus : 0 vert, 1 rouge (un ÉCHEC, ou une exception rendue en ÉCHEC par `cas`),
+        # 2 cas inconnu ou arguments faux
+        f = {g.__name__.upper(): g for g in tous}.get(UN_CAS)
+        if f is None:
+            print("UN CAS : cas inconnu ou arguments faux : %s" % sys.argv[2:])
+            return 2
+        f()
+        return 0 if not ECHECS else 1
+    for f in tous:
         f()
     print("ÉCHECS : %d" % len(ECHECS))
     return 0 if not ECHECS else 1

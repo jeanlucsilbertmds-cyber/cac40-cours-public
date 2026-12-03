@@ -1876,7 +1876,7 @@ def epreuves(dossier, tmp):
         ug = "UG,2017-02-28,18.015,18.085,17.9,17.96,2561602,bnains archives (société sortie 48)"
         alo = ("ALO,2023-03-03,27.8000,28.2100,27.6300,28.1600,1140102,yahoo_reconstruit palier 9 facteur 1.000000 ; "
                "fondé sur 6 points de Paris (0 bnains + 6 boursorama) du 2021-04-16 au 2023-03-03 ; volume Yahoo non Paris")
-        temoin = glob.glob(os.path.join(DEPOT_DONNE, "temoins", "TEMOIN_VINGT_ANS_*_FIGE_Ven_13-11-2026_10h59.csv"))
+        temoin = glob.glob(os.path.join(DEPOT_DONNE, "archives", "TEMOIN_VINGT_ANS_*_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_*.csv"))
         if temoin:
             with open(temoin[0], encoding="utf-8") as f:
                 vraies = set(f.read().splitlines())
@@ -1962,7 +1962,7 @@ def epreuves(dossier, tmp):
           [sort: non]
         """
         vk = "VK,2016-03-28,3.318,3.318,3.318,3.318,0,bnains archives (société sortie 66)"
-        temoin = glob.glob(os.path.join(DEPOT_DONNE, "temoins", "TEMOIN_VINGT_ANS_*_FIGE_Ven_13-11-2026_10h59.csv"))
+        temoin = glob.glob(os.path.join(DEPOT_DONNE, "archives", "TEMOIN_VINGT_ANS_*_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_*.csv"))
         if temoin:
             with open(temoin[0], encoding="utf-8") as f:
                 premisse(vk in set(f.read().splitlines()), "L40 : la ligne VK du 2016-03-28 n'est plus celle du témoin")

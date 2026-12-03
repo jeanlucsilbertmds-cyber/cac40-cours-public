@@ -1987,7 +1987,13 @@ except (OSError, ValueError) as _e:
 # complet de l'épreuve de la grille, E1 du superviseur R-759 de fusion13 ; la table était pleine, et rien ne se retire
 # sans accord). Demande « toutes » (71 codes simples, pointe de 40 caractères) mesurée à 987 octets, sous
 # TAILLE_DE_DEMANDE (1 000) : la prochaine entrée simple la fera dépasser — à trancher avant d'en ajouter une.
-EPREUVES_AU_PLUS = 76
+# 76 → 78 le 03-12-2026 (réunion 2 du plan R505, A-1233 : « LotM », les épreuves du lot M avec M7 et M8, et
+# « TemoinC5E10 », le témoin des résultats refait avec les dividendes, A-1221 ; la table était pleine, et rien ne se
+# retire sans accord). Demande « toutes » : 73 codes simples, 930 octets de codes joints (mesuré) ; avec le surplus
+# mesuré par la réunion 1 (987 − 913 = 74 octets : pointe et clés), environ 1 004 octets, AU-DESSUS de
+# TAILLE_DE_DEMANDE (1 000) : « toutes » serait refusée par le circuit — le Chat envoie des listes nommées (à
+# trancher par le Chat : relever TAILLE_DE_DEMANDE ou découper « toutes »).
+EPREUVES_AU_PLUS = 78
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

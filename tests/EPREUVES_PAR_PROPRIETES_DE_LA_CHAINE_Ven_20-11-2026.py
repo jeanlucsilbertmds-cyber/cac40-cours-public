@@ -158,6 +158,16 @@ USAGE
   bout en bout 3 600 s, plus 120 s par fiche des centaines ; chaque programme du circuit 400 s, 900 s pour un pas de
   la moulinette). [sort: oui — code]
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve par propriétés de la chaîne : fiche factice, copie jetable (lot P, réunion 2)"
 import collections
 import csv
 import hashlib
@@ -174,6 +184,8 @@ import time
 
 sys.dont_write_bytecode = True
 ICI = os.path.abspath(__file__)
+sys.path.insert(0, os.path.join(os.path.dirname(ICI), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402 — réunion 3, l'outil commun de l'enchaîneur
 
 REG = "donnees/cac40_strategies.csv"
 TTF = "donnees/VALEURS_TTF.csv"
@@ -700,10 +712,15 @@ def tableau_valide(f, J, quand):
     raison = "FACTICE — épreuve par propriétés (A-923, A-941), copie jetable : aucune validation réelle"
     vp, pl = quand.strftime("Jean-Luc le %d-%m-%Y"), quand.strftime("%Y-%m-%d %Hh%M Paris")
     univ = ",".join(c.strip().upper() for c in f["univers"].split(",") if c.strip())
-    return [dict(strategie=f["id"], essai=ESSAI, parametre=p, valeur_fiche=str(v), valeurs_a_essayer=str(v),
+    # RÉUNION 3 (03-12-2026) : DECLINER exige la sœur « aucune » de la durée depuis le lot M (A-1099) — l'outil commun
+    # l'ajoute aux valeurs essayées (DEUX versions par fiche quand sa durée est chiffrée ; le mot est lu dans COMMUN)
+    racine_j = os.path.dirname(os.path.dirname(os.path.abspath(J.__file__)))
+    h_essai = OUTIL.listes_avec_les_soeurs({"horizon": str(hv)}, racine_j)["horizon"]
+    return [dict(strategie=f["id"], essai=ESSAI, parametre=p, valeur_fiche=str(v), valeurs_a_essayer=e,
                  unite=u, jouable="OUI", raison=raison, valide_par=vp, prepare_le=pl)
-            for p, v, u in (("tp", pct("tp"), "pourcents"), ("sl", pct("sl"), "pourcents"),
-                            ("horizon", hv, "seances"), ("univers", univ, "mnemoniques"))]
+            for p, v, e, u in (("tp", pct("tp"), str(pct("tp")), "pourcents"), ("sl", pct("sl"), str(pct("sl")),
+                                                                                "pourcents"),
+                               ("horizon", hv, h_essai, "seances"), ("univers", univ, univ, "mnemoniques"))]
 
 
 def chaine(W, ids, octet):
@@ -1283,6 +1300,13 @@ def fabriquer_r(racine, R, fiches, durs=False):
                 w.writerow(dict(annee=an, mnemonique=c, nom_usuel="Fabriquee %s" % c[-1],
                                 assujettie="OUI" if k % 2 else "NON", liste_reference="factice", source="factice",
                                 releve_le="2026-11-20"))
+    # RÉUNION M1 (03-12-2026) : le juge lit donnees/TABLE_DES_DIVIDENDES.csv à chaque opération depuis le lot D (R-113)
+    # et lève FileNotFoundError sans elle (mesuré : ProprietesSuite, passage 47185987586, K01-K16). Les valeurs de R sont
+    # FABRIQUÉES : aucun dividende. La table porte l'en-tête réel et AUCUNE ligne.
+    with open(os.path.join(racine, DIVIDENDES), encoding="utf-8") as fh:
+        entete_div = fh.readline()
+    with open(os.path.join(R, DIVIDENDES), "w", encoding="utf-8", newline="") as fh:
+        fh.write(entete_div if entete_div.endswith("\n") else entete_div + "\n")
     with open(os.path.join(racine, REG), encoding="utf-8-sig") as fh:
         entete = fh.readline()
     with open(os.path.join(R, REG), "w", encoding="utf-8", newline="") as fh:

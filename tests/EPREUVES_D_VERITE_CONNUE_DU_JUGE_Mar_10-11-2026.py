@@ -121,6 +121,20 @@ SABOTAGES = {
 }
 
 
+
+def _dividende_par_titre(o):
+    """Rend, en euros PAR TITRE, le dividende détaché pendant l'opération (0 sans détachement).
+    ① RÔLE — R-113 (lot D, A-656, réunion M1 du 03-12-2026) : `MODULE_POSITIONS.vendre` baisse l'objectif du montant de
+    chaque détachement ; « sortie au moins à l'objectif » se lit donc prix de sortie PLUS dividende par titre. Mesuré au
+    passage 47185987586 : AIR_LIQUIDE, entrée le 2026-05-11 à 159,09, sortie TP à 162,09, dividende 2 114,32 € pour la
+    position — 3,36 € par titre — fautive sans ce terme. ② CONTEXTE D'APPEL — les contrôles « au moins à l'objectif ».
+    ③ ENTRÉE — une opération du juge. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1]
+    ⑥ TRAITEMENT — `dividende` (euros pour 100 000 € engagés, le capital du juge) × `pe` ÷ 100 000. ⑦ UNITÉ — euros par
+    titre. ⑧ POURQUOI — l'opération rend le dividende de la POSITION ; la quantité est 100 000 ÷ pe. ⑨ CE QUI CLOCHE —
+    le capital de 100 000 € est recopié du juge (R-708, consigné là-bas aussi). ⑩ EFFET — —. ⑪ TERMINAISON — rend la
+    main. [sort: non]"""
+    return float(o.get("dividende") or 0.0) * o["pe"] / 100000.0
+
 def charger(chemin, nom):
     """Charge un programme Python par son chemin.
 
@@ -353,7 +367,7 @@ def controles(nom, genre, attendu, d, ops, lendemain=None):
     if genre == "gagnante" and lendemain is not None:
         # D-3 (RELU Cowork) : S9 et S10 ne reposaient que sur R1 ; chaque opération de la gagnante est relue.
         mal = [o for o in ops if o["date_entree"] != lendemain.get((o["valeur"], o["date_signal"]))
-               or o["px"] < o["pe"] * (1 + TP) - 1e-9]
+               or o["px"] + _dividende_par_titre(o) < o["pe"] * (1 + TP) - 1e-9]
         r.append(("achat au lendemain du signal, sortie au moins à l'objectif, toutes opérations", not mal,
                   "%d fautive(s) ; première %r" % (len(mal), mal[0] if mal else None)))
     if genre == "surapprise":
@@ -420,7 +434,7 @@ def cas(copie, racine):
         ops, _ = JU.jouer(dict(base, horizon=str(HORIZON), univers="AC"), cours, mnemo, sig, P)
         o = ops[0] if len(ops) == 1 else None
         ok = (o is not None and o["date_entree"] == acc[i + 1]["date"] and abs(o["pe"] - acc[i + 1]["open"]) < 1e-9
-              and o["px"] >= o["pe"] * (1 + TP) - 1e-9 and o["net"] > 0)
+              and o["px"] + _dividende_par_titre(o) >= o["pe"] * (1 + TP) - 1e-9 and o["net"] > 0)
         res.append(("R1 Accor, signal du %s, achat à l'ouverture du %s (%.2f dans le fichier) : gagnante" % (
             acc[i]["date"], acc[i + 1]["date"], acc[i + 1]["open"]), "VERT" if ok else "ROUGE", "opération %r" % o))
     except Exception as ex:

@@ -69,7 +69,7 @@ import COMMUN  # noqa: E402  STOP_AUCUN, importé par son NOM comme le fait MODU
 PARIS = ZoneInfo("Europe/Paris")
 # LE REGISTRE DES RÈGLES, où vit la table « LES SEUILS DE CETTE LOI » de R-505 (instructions du projet, §11 : nom fixe,
 # un seul exemplaire) ; la porte la lit SOUS LA RACINE, jamais dans le dossier de ce fichier.
-REGISTRE_DES_REGLES = os.path.join("gouvernance", "REGISTRE_REGLES.md")
+REGISTRE_DES_REGLES = J.REGISTRE_DES_REGLES   # réunion 3 : le chemin vit UNE fois, au module de jugement (R-708)
 # LES MODES DE L'ÉTALON DE HASARD JOUÉS PAR LA PORTE (réunion I1 du 28-11-2026, A-1081, décision de Jean-Luc du
 # 27-11-2026 à 16h40) : « meme_type », le JOUR AU HASARD dans le même type de marché mesuré le jour même, le SEUL qui
 # décide (grille, contrôle ⑥, par `MODULE_CONTROLE_2_DU_HASARD.controle_2`) ; « valeur », l'ACTION au hasard le même
@@ -185,6 +185,167 @@ def _kelly(racine, fiche, ops):
     return {"kelly": r["kelly_brut"], "gain_moyen_net_eur": sum(gains) / len(gains)}, ""
 
 
+def series_de_toutes_les_versions_jouees(par_version, jouees):
+    """Complète les séries des 70 % par une série PLATE pour chaque version jouée qui n'a aucune opération.
+
+    ① RÔLE — E3-PBO-TOUTES : la probabilité de surapprentissage se calcule sur TOUTES les versions jouées (loi R-505
+      v2, étape 3 : « elle calcule la probabilité de surapprentissage sur TOUTES les versions (A-654, A-1066) »), celles
+      qui n'ont fait aucune opération comprises, comptées comme une série plate (un gain nul chaque séance).
+    ② CONTEXTE D'APPEL — `_surapprentissage`, pour une fiche marquée de moulinette ; les épreuves du lot M2 (M2-P).
+    ③ ENTRÉE — `par_version` : {version : {date : gain en euros}} lu dans le fichier des séries (seules y sont les
+      versions qui ont des opérations) · `jouees` : la liste des identifiants de TOUTES les versions jouées (le
+      fichier de résultats assemblé de la chaîne, une ligne par version, opérations ou non).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — TROIS valeurs : le dictionnaire complété (une COPIE ; une version sans opération reçoit {}), le nombre de
+      séries plates ajoutées, et le motif d'un refus (vide si tout va) : une série d'une version que la chaîne n'a pas
+      jouée, ou aucune version jouée.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① aucune version jouée → refus · ② une version des séries absente des versions jouées → refus (les
+      séries ne viennent pas de cette chaîne) · ③ chaque version jouée absente des séries → {} ·
+      ④ `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.aligner_sur_le_calendrier` rend ensuite 0 chaque séance pour {}.
+    ⑦ UNITÉ — Des versions ; gains en euros.
+    ⑧ POURQUOI — Décision technique par délégation (A-1160 ③, « DÉLÉGUÉ — À REVOIR PAR JEAN-LUC », consigne du Chat
+      du 03-12-2026 pour le lot M2) : on garde le calcul existant à la porte (R-708 : pas de second calcul), sur les
+      séries de toutes les versions jouées ; une version jouée sans opération est un ESSAI (A-541 n°25) : l'écarter
+      rendrait la matrice plus petite que le nombre d'essais réels, et la PBO plus basse qu'elle n'est (Bailey,
+      Borwein, López de Prado et Zhu, 2017 : la PBO monte avec le nombre de versions essayées). Le banc B2 qui a fixé le
+      seuil 0,30 (A-1157) gardait ces versions en colonne nulle (⑨ ② de `_surapprentissage`, avant le 03-12-2026).
+    ⑨ CE QUI CLOCHE — ① Une série plate a un écart-type nul : son Sharpe est celui que rend MODULE_SURAPPRENTISSAGE pour
+      une colonne nulle (mesuré par M2-P, jamais lu dans l'article). ② Les versions jouées se lisent dans le fichier de
+      résultats assemblé de la chaîne posé dans le dépôt : une fiche non marquée de moulinette n'a pas de chaîne, et
+      garde le calcul d'avant.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    jouees = list(jouees or [])
+    if not jouees:
+        return None, 0, "aucune version jouée lue dans la chaîne : la PBO ne sait pas sur quelles versions porter"
+    connues = set(jouees)
+    etrangeres = sorted(v for v in par_version if v not in connues)
+    if etrangeres:
+        return None, 0, "%d série(s) de version(s) que la chaîne n'a pas jouées, dont %s" % (len(etrangeres),
+                                                                                         etrangeres[:3])
+    complet = {v: dict(s) for v, s in par_version.items()}
+    plates = 0
+    for v in jouees:
+        if v not in complet:
+            complet[v] = {}
+            plates += 1
+    return complet, plates, ""
+
+
+def _versions_jouees_de_l_envoi(racine, fiche):
+    """Rend les identifiants de TOUTES les versions jouées par la chaîne d'une fiche marquée, ou None.
+
+    ① RÔLE — Donner à `_surapprentissage` la liste complète des versions jouées. ② CONTEXTE D'APPEL —
+      `_surapprentissage`. ③ ENTRÉE — la racine, la fiche jugée. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste (ou None) et la raison (vide si lue). [rend: 2]
+    ⑥ TRAITEMENT — ① `VERIFIER_LA_CHAINE.marque_de` : non marquée → (None, raison) · ② le dossier de la chaîne, son
+      journal (`temoins`), le fichier témoigné « 2-assembler » (comme PREPARER_J1PREP.preparer) · ③ sa colonne
+      `id_version`. ⑦ UNITÉ — Des versions. ⑧ POURQUOI — Le fichier de résultats assemblé porte une ligne par version
+      jouée, opérations ou non ; le fichier des séries n'a que celles qui ont des opérations (contrat).
+    ⑨ CE QUI CLOCHE — L'empreinte du fichier assemblé n'est pas confrontée ici à son témoin : la porte de la chaîne
+      (`VERIFIER_LA_CHAINE.motifs`) le fait pour les fiches envoyées. ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    lignes, r = _resultats_assembles_de_l_envoi(racine, fiche)
+    if lignes is None:
+        return None, r
+    return [l["id_version"] for l in lignes], ""
+
+
+def _resultats_assembles_de_l_envoi(racine, fiche):
+    """Rend les lignes du fichier de résultats ASSEMBLÉ de la chaîne d'une fiche marquée (une par version jouée), ou None.
+
+    ① RÔLE — LA lecture du fichier témoigné « 2-assembler » (RESULTATS_DES_VERSIONS) par la porte, à un seul endroit
+      (R-708) : sortie le 03-12-2026 (lot R3B) de `_versions_jouees_de_l_envoi`, sans changer un geste, pour que
+      `mesures_des_70_pour_l_affichage` lise les mêmes lignes.
+    ② CONTEXTE D'APPEL — `_versions_jouees_de_l_envoi` ; `mesures_des_70_pour_l_affichage`.
+    ③ ENTRÉE — la racine, la fiche jugée. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste des lignes (dictionnaires) ou None, et la raison (vide si lue). [rend: 2]
+    ⑥ TRAITEMENT — ① `VERIFIER_LA_CHAINE.marque_de` : non marquée → (None, raison) · ② le dossier de la chaîne, son
+      journal (`temoins`), le fichier témoigné « 2-assembler » (comme PREPARER_J1PREP.preparer) · ③ ses lignes, la
+      colonne `id_version` exigée.
+    ⑦ UNITÉ — Des versions. ⑧ POURQUOI — Le fichier de résultats assemblé porte une ligne par version jouée,
+      opérations ou non. ⑨ CE QUI CLOCHE — L'empreinte du fichier n'est pas confrontée ici à son témoin (la porte de
+      la chaîne le fait pour les fiches envoyées). ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    try:
+        marque = VC.marque_de(fiche)
+    except VC.Impossible as e:
+        return None, "marque de moulinette illisible : %s" % e
+    if marque is None:
+        return None, "fiche non marquée de moulinette"
+    ch = VC.dossier(racine, *marque)
+    try:
+        t = VC.temoins(ch)
+        if "2-assembler" not in t:
+            return None, "chaîne %s sans étape « 2-assembler » au journal" % os.path.relpath(ch, racine)
+        lignes = VC.lire(os.path.join(ch, t["2-assembler"][0]), ["id_version"])
+    except VC.Impossible as e:
+        return None, "résultats assemblés de la chaîne illisibles : %s" % e
+    return lignes, ""
+
+
+def mesures_des_70_pour_l_affichage(racine, fiche):
+    """Rend ce que le verdict AFFICHE des 70 % de la version jugée : le nombre retiré par la purge, la carte des voisins.
+
+    ① RÔLE — Lot R3B (03-12-2026) : AFF-RETIRES-PAR-LA-PURGE et AFF-7. Rien de ce qui est rendu ne décide : ces mesures
+      ne vont QUE dans `etat["mesures_des_70"]`, lu par `AFFICHER_LE_VERDICT.mesures_de_la_porte` ; jamais dans les
+      entrées de la grille ni dans MESUREURS_DU_JUGE.
+    ② CONTEXTE D'APPEL — `_avant_le_regard`, une fois, avant le garde-fou de la grille (avant le regard : des chiffres
+      des 70 %).
+    ③ ENTRÉE — la racine, la fiche jugée (clé `id` = l'identifiant de la version pour une fiche de moulinette).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {purge : {n_purgees, embargo_seances, n_ecartes} ou None, carte_des_voisins : la carte ou
+      None, raisons : {purge, carte_des_voisins} (vides si mesurées)}.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les lignes assemblées (`_resultats_assembles_de_l_envoi`) ; absentes → deux raisons · ② la ligne de
+      la version : la colonne CONTRATS.COLONNE_DES_RETIREES_PAR_LA_PURGE_70 lue comme un entier ≥ 0 (absente ou vide →
+      raison) · ③ la carte : `AFFICHER_LE_VERDICT.carte_des_reglages_voisins(lignes, id, VOISINAGE.csv, réglages du
+      voisinage du juge)`, les deux fichiers lus par leurs lecteurs (`PREPARER….lire_tableau`,
+      `COMMUN.lire_reglages_du_voisinage_du_juge`) ; toute erreur → raison.
+    ⑦ UNITÉ — Opérations ; euros.
+    ⑧ POURQUOI — A-1106 (« leur nombre est affiché ») ; A-1066 (« la carte des voisins reste AFFICHÉE comme diagnostic,
+      sans seuil couperet ») ; ces chiffres naissent sur les 70 % (moulinette) : la porte ne joue que les 30 %.
+    ⑨ CE QUI CLOCHE — ① `n_ecartes` est rendu None : la moulinette ne joue jamais la bande (`partie_de_reglage` le
+      refuse) ; seul `n_purgees` voyage. ② L'embargo est celui de la colonne `embargo_seances` de la même ligne.
+    ⑩ EFFET — Lit trois fichiers.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    rendu = {"purge": None, "carte_des_voisins": None, "raisons": {"purge": "", "carte_des_voisins": ""}}
+    lignes, r = _resultats_assembles_de_l_envoi(racine, fiche)
+    if lignes is None:
+        rendu["raisons"] = {"purge": r, "carte_des_voisins": r}
+        return rendu
+    ligne = next((l for l in lignes if l.get("id_version") == fiche.get("id")), None)
+    if ligne is None:
+        r = "version %s absente des résultats assemblés de sa chaîne" % fiche.get("id")
+        rendu["raisons"] = {"purge": r, "carte_des_voisins": r}
+        return rendu
+    texte = (ligne.get(C.COLONNE_DES_RETIREES_PAR_LA_PURGE_70) or "").strip()
+    if texte.isdigit():
+        rendu["purge"] = {"n_purgees": int(texte), "embargo_seances": ligne.get("embargo_seances"), "n_ecartes": None}
+    else:
+        rendu["raisons"]["purge"] = ("colonne %s absente ou illisible (%r) dans les résultats assemblés : fichier "
+                                     "joué avant le lot R3B" % (C.COLONNE_DES_RETIREES_PAR_LA_PURGE_70, texte))
+    try:
+        import COMMUN as _COM
+        import PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES as _PR
+        vois = {x["parametre"]: x for x in _PR.lire_tableau(os.path.join(racine, "donnees", "combinatoires",
+                                                                         "VOISINAGE.csv"))}
+        juge = _COM.lire_reglages_du_voisinage_du_juge(os.path.join(racine, "donnees", "combinatoires",
+                                                                    "VOISINAGE_DU_JUGE.csv"))
+        carte, r_c = AV.carte_des_reglages_voisins(lignes, fiche.get("id"), vois, juge)
+    except (OSError, ValueError, KeyError) as e:
+        carte, r_c = None, "carte des voisins impossible : %s: %s" % (type(e).__name__, e)
+    rendu["carte_des_voisins"] = carte
+    rendu["raisons"]["carte_des_voisins"] = r_c
+    return rendu
+
+
 def _surapprentissage(racine, fiche, ops):
     """Mesure la probabilité de surapprentissage (PBO) de l'envoi de la fiche, sur les 70 %, toutes versions jouées.
 
@@ -238,6 +399,16 @@ def _surapprentissage(racine, fiche, ops):
     par_version, r = KR.lire_les_series_par_version(chemin, frontiere=trente[0])
     if par_version is None:
         return None, "séries des 70 %% : %s" % r.replace(chemin, os.path.relpath(chemin, racine))
+    # E3-PBO-TOUTES (lot M2, 03-12-2026 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) : pour une fiche marquée de
+    # moulinette, TOUTES les versions jouées entrent dans la matrice, celles sans opération comme une série plate.
+    plates = None
+    if VC.marque_de(fiche) is not None:
+        jouees, r_j = _versions_jouees_de_l_envoi(racine, fiche)
+        if jouees is None:
+            return None, "PBO : %s" % r_j
+        par_version, plates, r_c = series_de_toutes_les_versions_jouees(par_version, jouees)
+        if par_version is None:
+            return None, "PBO : %s" % r_c
     if len(par_version) < 2:
         return None, "PBO : %d version(s) dans les séries, il en faut au moins deux" % len(par_version)
     f_pos = JS.trouver(racine, "MODULE_POSITIONS.py")
@@ -255,6 +426,8 @@ def _surapprentissage(racine, fiche, ops):
     if m is None:
         return None, r
     m.update(frontiere_70_30=trente[0], seances_70=len(cal), unite="gain ÷ %.0f € par séance" % mise)
+    if plates is not None:
+        m.update(versions_sans_operation_comptees_plates=plates)
     return m, ""
 
 
@@ -510,16 +683,21 @@ def _operations_jugees(jeu):
     ⑤ SORTIE — DEUX valeurs : un NOUVEAU dictionnaire de jeu, `ops` = toutes les opérations (A-1154) ; l'affichage
       {n, resultat_latent_eur, role}.
       [rend: 2]
-    ⑥ TRAITEMENT — appeler `mettre_a_part_les_non_terminees` ; recopier le jeu avec les opérations qu'elle rend.
+    ⑥ TRAITEMENT — ① mettre chaque opération au GAIN JUGÉ, glissement compris (`MODULE_JUGEMENT.operations_au_gain_juge`,
+      exigé : une opération du juge sans glissement lève ValueError) · ② appeler `mettre_a_part_les_non_terminees` ;
+      recopier le jeu avec les opérations qu'elle rend.
     ⑦ UNITÉ — Nombre de positions ; euros.
     ⑧ POURQUOI — A-1154 (Jean-Luc, 02-12-2026 à 16h04, « 1 », remplace A-1108 du 27-11-2026) : les positions non
-      terminées sont comptées au dernier cours dans le Kelly, le hasard et le point mort, et affichées à part.
+      terminées sont comptées au dernier cours dans le Kelly, le hasard et le point mort, et affichées à part. A-1068
+      (c) (Jean-Luc, 27-11-2026 à 13h33) : « le coût mesuré est AJOUTÉ au calcul des gains » — lot V, 03-12-2026 : tout
+      ce qui lit `jeu["ops"]` après ce point (mesureurs, courbe du compte des 30 %, grille) juge le gain glissement
+      payé ; `net_frais_et_taxe` garde l'ancien.
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Aucun : le jeu reçu n'est pas modifié.
     ⑪ TERMINAISON — Rend la main, ou lève ValueError.
       [sort: non]
     """
-    ops, a_part = J.mettre_a_part_les_non_terminees(jeu["ops"])
+    ops, a_part = J.mettre_a_part_les_non_terminees(J.operations_au_gain_juge(jeu["ops"]))
     return dict(jeu, ops=ops), a_part
 
 
@@ -555,13 +733,17 @@ def _hasard(racine, jeu, s_hasard):
     for mode in MODES_DU_HASARD:
         rendus.append(J.etalon_hasard(
             jeu["ops"], cours, jeu["univ"], tp, sl, h, mod_pos, mode=mode, n_tirages=n,
-            entree=lambda v, j: JS.jouer_une_entree(v, cours[v], j, tp, sl, h, mod_pos, lecture, None, jeu["recu"]),
+            # le hasard paie le MÊME gain jugé que la stratégie, glissement compris (lot V, A-1068 (c))
+            entree=lambda v, j: J.operation_au_gain_juge(
+                JS.jouer_une_entree(v, cours[v], j, tp, sl, h, mod_pos, lecture, None, jeu["recu"])),
             admis=lambda v, j: JS.achat_admis(v, cours[v], j, lecture), periode=jeu["periode"],
             decoupage=decoupage if mode == "meme_type" else None,
             # LA REVENTE AU HASARD (lot A) : la MÊME mécanique (`jouer_une_entree`, R-708), sans objectif (une cible
-            # infinie, qu'aucun prix n'atteint) ni stop (`COMMUN.STOP_AUCUN`), vendue à la d-ième séance du calendrier
-            revendre=lambda v, j, d: JS.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos,
-                                                         lecture, None, jeu["recu"]),
+            # infinie, qu'aucun prix n'atteint) ni stop (`COMMUN.STOP_AUCUN`), vendue à la d-ième séance du calendrier ;
+            # au MÊME gain jugé que la stratégie, glissement compris (réunion 2, lot A × lot V, A-1068 (c), R-708)
+            revendre=lambda v, j, d: J.operation_au_gain_juge(
+                JS.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None,
+                                    jeu["recu"])),
             seances=(lecture or {}).get("seances")))
     return rendus
 
@@ -624,14 +806,15 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     if not os.path.isfile(chemin_loi):
         raisons["table"] = "registre des règles absent : %s" % REGISTRE_DES_REGLES
         return rendre(cas=None, k="INCONNU", declaration_manquants=None)
-    with open(chemin_loi, encoding="utf-8") as f:
-        table.update(J.table_de_la_loi(f.read()))
+    # RÉUNION 3 (exigence 4 du superviseur de la réunion 2, R-708) : UNE SEULE composition de la table — celle de
+    # `MODULE_JUGEMENT.table_de_la_loi_et_des_seuils_en_attente` (le REGISTRE, puis les seuils en attente par-dessus),
+    # que la moulinette lit aussi (E4-3) ; la porte ne garde que sa vérification d'absence, ci-dessus
+    table.update(J.table_de_la_loi_et_des_seuils_en_attente(racine))
     # LES SEUILS DE R-505 v2 PAS ENCORE AU REGISTRE (lot L3, 27-11-2026) : la PBO maximale, FIGÉE à 0,30 par Jean-Luc
     # le 02-12-2026 à 17h20 (« Ok pour le 1, figé le 0,30 », A-1157, qui remplace le départ 0,05 d'A-1093), se lit
     # dans ce fichier et RECOUVRE la ligne du REGISTRE (version 1, n°109) ; lot M1FUS9 : le fichier portait encore
     # 0,05, la porte comparait donc à 0,05 ; une lecture qui échoue rend la clé ILLISIBLE, donc le contrôle INCONNU,
-    # jamais la ligne du REGISTRE.
-    table.update(J.table_des_seuils_en_attente(racine))
+    # jamais la ligne du REGISTRE. (Composés par l'appel ci-dessus depuis la réunion 3.)
     fiches = C.lire_les_fiches(racine)
     if fiche_id not in fiches:
         raise LookupError("fiche %r absente du registre des stratégies" % (fiche_id,))
@@ -696,15 +879,19 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     # autre, figé absent ou changé) REND NON JUGEABLE AVANT LE REGARD, comme la frontière (exigence E1 du superviseur
     # R-759, 03-12-2026) : avant, le motif était noté puis la porte inscrivait le regard et jouait les 30 % — le seul
     # regard était dépensé pour un verdict qui ne pouvait être que « MESURE MANQUANTE epoques ».
-    types_des_seances = None
+    types_des_seances = non_terminees_tm = None
     if seances_d_examen is not None:
         types_des_seances, motif_tm = J.lire_la_case_des_types_de_marche(decl["epoques"], racine, seances_d_examen)
+        if not motif_tm:
+            # A-1232 (Jean-Luc, 03-12-2026 à 20h15) : les séances des phases NON TERMINÉES, exclues du contrôle ⑦ et
+            # affichées à part ; lues au même découpage figé (lot V)
+            non_terminees_tm, motif_tm = J.seances_des_phases_non_terminees(decl["epoques"], racine, seances_d_examen)
         if motif_tm:
             raisons["epoques"] = motif_tm
             return rendre(cas=None, k="INCONNU", declaration_manquants=["epoques"])
     entrees = dict(cas=cas_retenu, k="INCONNU", declaration_manquants=[], epoques_declarees=decl["epoques"],
                    annees_d_examen=decl["annees_d_examen"], seances_d_examen=seances_d_examen,
-                   types_des_seances_d_examen=types_des_seances)
+                   types_des_seances_d_examen=types_des_seances, seances_non_terminees_d_examen=non_terminees_tm)
     # ⑤sexies OÙ LA VERSION JOUE, MESURÉ LE JOUR MÊME (lot J, 03-12-2026 ; contrôle 3 de l'étape 5, A-1105, A-1220) :
     # le réglage « quand jouer » de la fiche (celui de ①quater pour une version de moulinette) et le découpage du jour
     # même, lus AVANT le regard (ils ne dépendent que de l'indice et des réglages) ; la grille range les opérations.
@@ -715,6 +902,9 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
         raisons["ou_la_version_joue"] = r_ou
     else:
         entrees["ou_la_version_joue"] = ou_joue
+    # LOT R3B : ce que le verdict AFFICHE des 70 % (purge, voisins), lu AVANT le garde-fou de la grille pour qu'un
+    # verdict retenu montre aussi ces affichages ; jamais une entrée de la grille (`mesures_des_70_pour_l_affichage`)
+    etat["mesures_des_70"] = mesures_des_70_pour_l_affichage(racine, fiche)
     if bornes is None:
         return rendre(**entrees)
     # ⑤quinquies LE GARDE-FOU DE LA GRILLE (A-1067, réglé par A-1109 ; lot M1FUS8, défaut R4-1 du RELU Cowork du
@@ -834,7 +1024,8 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
     ⑤ SORTIE — Aucune valeur : `etat["entrees"]` est complété (k, regards, ops, mesures…) et `etat["jeu"]` reçoit le
       jeu (opérations toutes comptées, A-1154), ou None si le jeu n'a pas pu se faire.
       [rend: rien]
-    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (④ bilan et k, ⑦ jeu, ⑧ mesures), déplacé tel quel ; les mesureurs
+    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (④ bilan et k, ⑦ jeu, ⑧ mesures), déplacé tel quel, plus (lot V) la
+      courbe du compte au cours des 30 % (`entrees["courbe_du_compte"]`, voie RÉFUTÉE de la grille, A-1071) ; les mesureurs
       d'un envoi (`CONTRATS_DES_FICHIERS.MESURES_D_UN_ENVOI`) sont appelés comme les autres, SANS `envoi` : ils rendent
       None et leur raison (l'envoi les reprend ensuite).
     ⑦ UNITÉ — Celles de la grille.
@@ -894,6 +1085,10 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
         # grille les relève elle-même, par la même fonction (R-708), pour les AFFICHER.
         jeu, _non_terminees = _operations_jugees(jeu)
         ops = jeu["ops"]
+        # RÉUNION 3 (exigence 2 du superviseur de la réunion 2) : la grille et les mesures d'un envoi reçoivent les
+        # opérations CONVERTIES (gain jugé, glissement compris) — avant, `entrees["ops"]` gardait les brutes et le
+        # mode souple de la grille portait la charge du chemin réel
+        entrees["ops"] = ops
         if ops:
             entrees["point_mort_pct"] = J.point_mort_des_operations(jeu["tp"], jeu["sl"], ops, jeu["mod_pos"])
         s_hasard, r_s = J.seuil_de_la_loi(table, "seuil_du_hasard", k if isinstance(k, int) else None)
@@ -920,6 +1115,17 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
             else:
                 externes[cle] = m
         entrees["mesures_externes"] = externes
+        # LA COURBE DU COMPTE AU JOUR LE JOUR, RÉÉVALUÉE AUX CLÔTURES (lot V, 03-12-2026 ; A-1071 (a), Jean-Luc,
+        # 27-11-2026 à 13h46 ; R-505 v2 l. 67) : la voie RÉFUTÉE de la grille se juge sur elle, jamais opération par
+        # opération. La fonction existe (MODULE_COURBE_DU_COMPTE.courbe_du_compte, mode AU_COURS) : appelée, pas
+        # recopiée (R-708) ; mêmes opérations (gain jugé) et mêmes séances que le contrôle 1 d'un envoi. Une courbe
+        # impossible ferme la voie RÉFUTÉE, et le dit.
+        import MODULE_COURBE_DU_COMPTE as CC
+        try:
+            entrees["courbe_du_compte"] = CC.courbe_du_compte(ops, seances_d_examen,
+                                                              CC.clotures_des_cours(jeu["cours"]))
+        except (ValueError, KeyError, TypeError) as e:
+            raisons["courbe_du_compte"] = "courbe du compte des 30 %% impossible : %s" % e
         etat["jeu"] = jeu
 
 
@@ -1258,6 +1464,70 @@ def _rendre(etat, entrees):
     return r
 
 
+def regle_lue_au_registre(racine):
+    """Rend le nom de la règle du juge LU au REGISTRE (« R-505 (RÉÉCRITE le 04-11-2026 …) »), ou None.
+    ① RÔLE — Le champ `regle` du verdict (CONTRATS.VERDICT : « le nom de la règle, LU AU REGISTRE », DÉL-D24).
+    ② CONTEXTE D'APPEL — `donnees_du_verdict`. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : « R-505 (<la parenthèse d'en-tête de la ligne **R-505** jusqu'au premier « — »>) », ou None
+      (REGISTRE absent ou ligne introuvable). [rend: 1] ⑥ TRAITEMENT — la première ligne « - **R-505** ( » du REGISTRE.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — un verdict nomme sa règle (R-505 ⑫, R-743 ①). ⑨ CE QUI CLOCHE — La loi v2 n'est pas
+      encore au REGISTRE (en attente d'I1) : le nom lu est celui de la ligne R-505 en vigueur au REGISTRE, pas « v2 ».
+    ⑩ EFFET — Lit un fichier. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    import re
+    try:
+        texte = open(os.path.join(racine, REGISTRE_DES_REGLES), encoding="utf-8").read()
+    except OSError:
+        return None
+    m = re.search(r"^- \*\*R-505\*\* \(([^—)]*)", texte, re.M)
+    return "R-505 (%s)" % m.group(1).strip() if m else None
+
+
+def donnees_du_verdict(racine, etat, rendu, maintenant=None):
+    """Lit ce que le verdict porte en plus du rendu, puis le fait composer (`AFFICHER_LE_VERDICT.composer_le_verdict`).
+
+    ① RÔLE — Réunion 3, VERDICT-FICHIER (DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : l'objet VERDICT d'un jugement, prêt pour
+      `TENIR_LE_REGISTRE_DES_ESSAIS.inscrire_un_verdict`.
+    ② CONTEXTE D'APPEL — Destiné à `juger_une_fiche` après `_rendre` (l'appel n'y est PAS branché à la réunion 3) ;
+      l'épreuve de la réunion 3 (U5).
+    ③ ENTRÉE — `racine` · `etat` : l'état du jugement (`fiche`, `decl` quand la déclaration a été lue) · `rendu` : le
+      rendu de `_rendre` (avec `lu`) · `maintenant` : l'instant du verdict, ISO avec décalage (défaut : l'heure de
+      Paris).
+    ④ CONDITIONS D'ENTRÉE — `rendu["lu"]` porte `fiche_id`, `cas_declare`, `k`, `regard`.
+    ⑤ SORTIE — UNE valeur : le verdict (CONTRATS.VERDICT).
+      [rend: 1]
+    ⑥ TRAITEMENT — regle (`regle_lue_au_registre`) · declaration = {date_declaration, empreinte : les 16 premiers
+      caractères du sha256 de la ligne lue, JSON trié} ou None · k = `lu["k"]["k"]` (A-1082) · empreinte_code_juge =
+      `DECLARER_UNE_STRATEGIE.empreintes_du_code` (la seule définition, A-1198) · preenregistrement = `lu["regard"]` ;
+      puis `composer_le_verdict`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-505 ⑫ ; la lecture ici, la composition pure là-bas (épreuvable sans fichier).
+    ⑨ CE QUI CLOCHE — ① Une empreinte du code illisible (module de signal absent) laisse `empreinte_code_juge` null.
+      ② Un verdict hors contrat n'est pas refusé ici : `inscrire_un_verdict` le refuse.
+    ⑩ EFFET — Lit le REGISTRE et les programmes du juge.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import hashlib
+    import json
+    lu = rendu.get("lu") or {}
+    decl = etat.get("decl")
+    declaration = None
+    if isinstance(decl, dict):
+        declaration = {"date_declaration": decl.get("date_declaration"),
+                       "empreinte": hashlib.sha256(json.dumps(decl, sort_keys=True, ensure_ascii=False)
+                                                   .encode("utf-8")).hexdigest()[:16]}
+    k_detail = lu.get("k") if isinstance(lu.get("k"), dict) else {}
+    try:
+        emp = D.empreintes_du_code(racine, (etat.get("fiche") or {}).get("module_signal") or "")[0]
+    except Exception:  # noqa: BLE001 — ⑨ ① : dit par un null, jamais inventé
+        emp = None
+    quand = maintenant or datetime.now(PARIS).isoformat(timespec="seconds")
+    return AV.composer_le_verdict(rendu, {
+        "regle": regle_lue_au_registre(racine), "date_verdict": quand, "fiche_id": lu.get("fiche_id"),
+        "cas": lu.get("cas_declare"), "declaration": declaration, "k": k_detail.get("k"),
+        "empreinte_code_juge": emp, "preenregistrement": lu.get("regard")})
+
+
 def _sharpe_degonfle(racine, fiche, ops, envoi=None):
     """Mesure le Sharpe dégonflé PAR GROUPES d'une version d'un envoi (contrôle 1 de l'étape 5 de R-505 v2).
 
@@ -1284,8 +1554,11 @@ def _sharpe_degonfle(racine, fiche, ops, envoi=None):
       versions bonnes sur les 70 % » ; étape 5 : « LE JUGE, UNE SEULE FOIS, SUR LES 30 % » ; A-1199 : une déclaration
       par version). Le banc B2 (`BANC_DES_STRATEGIES_SIMULEES`, `pv["r30"]`, groupes ONC sur les gains des 70 %) a
       fondé A-1156 : même calcul, même unité, une seule implémentation (R-708).
-    ⑨ CE QUI CLOCHE — ① Une version sans aucune opération sur les 70 % n'a pas de série : l'envoi n'a pas de groupes
-      pour elle, la mesure est refusée pour TOUTES (côté strict). ② Les groupes se forment sur les gains en EUROS des
+    ⑨ CE QUI CLOCHE — ① DEPUIS A-1239 (lot R3B) : une version jouée sans aucune opération entre comme série PLATE ;
+      `grouper_les_versions_semblables` range une série plate SEULE dans son groupe (aucune corrélation) : CHAQUE
+      version sans opération ajoute UN groupe à N (côté sévère ; question au superviseur : les réunir en un groupe ?).
+      Une version jouée mais non envoyée n'a pas de série des 30 % : elle compte dans N et dans les versions couvertes,
+      pas dans V. ② Les groupes se forment sur les gains en EUROS des
       70 % (le fichier des séries), comme le banc (`g70`) : la corrélation ne dépend pas de l'échelle.
     ⑩ EFFET — Aucun (charge MODULE_SHARPE_DEGONFLE au premier appel).
     ⑪ TERMINAISON — Rend la main.
@@ -1299,11 +1572,17 @@ def _sharpe_degonfle(racine, fiche, ops, envoi=None):
     r30 = envoi["rendements_30"]
     if fiche.get("id") not in r30:
         return None, "version %s absente des rendements des 30 %% de l'envoi" % fiche.get("id")
-    m, r = J.mesurer_le_sharpe_degonfle_par_groupes(r30[fiche["id"]], [[r30[x] for x in g] for g in envoi["groupes"]],
-                                                    versions_envoyees=len(envoi["versions"]))
+    # A-1239 (lot R3B) : les groupes couvrent TOUTES les versions jouées ; seules les versions envoyées ont une série des
+    # 30 % ; les autres comptent dans leur groupe (N, versions couvertes), sans entrer dans le Sharpe du groupe (V).
+    jouees = envoi.get("jouees") or envoi["versions"]
+    m, r = J.mesurer_le_sharpe_degonfle_par_groupes(
+        r30[fiche["id"]], [[r30[x] for x in g if x in r30] for g in envoi["groupes"]],
+        versions_envoyees=len(jouees), membres_sans_serie=[sum(1 for x in g if x not in r30) for g in envoi["groupes"]])
     if m is None:
         return None, r
-    m.update(groupes=envoi["groupes"], unite="rendement ÷ capital engagé, par séance des 30 %")
+    m.update(groupes=envoi["groupes"], unite="rendement ÷ capital engagé, par séance des 30 %",
+             versions_jouees=len(jouees), versions_jugees_sur_les_30=len(envoi["versions"]),
+             versions_sans_operation_comptees_plates=envoi.get("plates"))
     return m, ""
 
 
@@ -1316,15 +1595,17 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
       clés `jeu` (le jeu des 30 %, opérations toutes comptées) et `seances_d_examen`, `fiche`} · `chemin_des_series` :
       le fichier des séries des 70 % (une copie de J1PREP ; toutes sont égales, vérifié avant le regard).
     ④ CONDITIONS D'ENTRÉE — numpy (ONC).
-    ⑤ SORTIE — UNE valeur : {versions, rendements_30 : {version : liste}, groupes : liste de listes, raison : ""}, ou
-      {versions, raison : la phrase} quand une donnée manque.
+    ⑤ SORTIE — UNE valeur : {versions, jouees, plates, rendements_30 : {version : liste}, groupes : liste de listes
+      (sur les versions JOUÉES), raison : ""}, ou {versions, raison : la phrase} quand une donnée manque.
       [rend: 1]
     ⑥ TRAITEMENT — ① pour chaque version : son jeu existe ; clôtures {valeur : {date : clôture}} tirées de ses cours ;
       `MODULE_COURBE_DU_COMPTE.courbe_du_compte(opérations, séances d'examen, clôtures)` → `rendements` · ② les séries
-      des 70 % par `lire_les_series_par_version` AVEC la frontière de la première version ; chaque version de l'envoi
-      doit y être ; alignement sur l'union des dates (`aligner_sur_le_calendrier`) · ③ groupes par
-      `grouper_les_versions_semblables(versions, gains, None)` (plafond ONC_PLAFOND_DES_GROUPES, lu là) — une
-      ValueError (dont « plafond d'ONC insuffisant ») devient la raison.
+      des 70 % par `lire_les_series_par_version` AVEC la frontière de la première version ; DEPUIS A-1239 (lot R3B) :
+      la liste de TOUTES les versions jouées (`_versions_jouees_de_l_envoi`), chaque version de l'envoi doit y être,
+      et la complétion par des séries plates (`series_de_toutes_les_versions_jouees`) ; alignement sur l'union des
+      dates (`aligner_sur_le_calendrier`) · ③ groupes par `grouper_les_versions_semblables(versions JOUÉES, gains,
+      None)` (plafond ONC_PLAFOND_DES_GROUPES, lu là) — une ValueError (dont « plafond d'ONC insuffisant ») devient la
+      raison.
     ⑦ UNITÉ — Rendements : fraction du capital engagé par séance ; gains des 70 % : euros.
     ⑧ POURQUOI — Les groupes se forment UNE fois par envoi (ONC coûte jusqu'à 224 s à 2 695 versions, mesuré au lot
       ONC) ; A-1173 : au-delà du plafond, le contrôle 1 est INCONNU, jamais un N effondré.
@@ -1353,18 +1634,28 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
     par_version, r = KR.lire_les_series_par_version(chemin_des_series, frontiere=trente[0])
     if par_version is None:
         return {"versions": versions, "raison": "séries des 70 %% : %s" % r}
-    absentes = [v for v in versions if v not in par_version]
-    if absentes:
-        return {"versions": versions, "raison": "version(s) de l'envoi sans série sur les 70 %% : %s — les groupes "
-                "ne couvriraient pas toutes les versions envoyées" % absentes}
-    cal = sorted({d for v in versions for d in par_version[v]})
-    gains = {v: KR.aligner_sur_le_calendrier(par_version[v], cal) for v in versions}
+    # A-1239 (Jean-Luc, 03-12-2026 à 21h15, « 1 » ; lot R3B) : LES GROUPES ET N SUR TOUTES LES VERSIONS JOUÉES par la
+    # moulinette, sur les 70 %, celles sans opération comme une série PLATE — la MÊME liste et la MÊME complétion que la
+    # PBO (`_versions_jouees_de_l_envoi`, `series_de_toutes_les_versions_jouees`, lot M2 ; R-708, aucune seconde liste).
+    jouees, r_j = _versions_jouees_de_l_envoi(racine, etats[versions[0]]["fiche"])
+    if jouees is None:
+        return {"versions": versions, "raison": "versions jouées par la moulinette illisibles (A-1239 : N compte "
+                "toutes les versions jouées) : %s" % r_j}
+    hors = [v for v in versions if v not in set(jouees)]
+    if hors:
+        return {"versions": versions, "raison": "version(s) de l'envoi absente(s) des versions jouées : %s" % hors}
+    par_version, plates, r_c = series_de_toutes_les_versions_jouees(par_version, jouees)
+    if par_version is None:
+        return {"versions": versions, "raison": "séries des 70 %% : %s" % r_c}
+    cal = sorted({d for v in jouees for d in par_version[v]})
+    gains = {v: KR.aligner_sur_le_calendrier(par_version[v], cal) for v in jouees}
     try:
-        groupes = KR.grouper_les_versions_semblables(versions, gains, None)
+        groupes = KR.grouper_les_versions_semblables(list(jouees), gains, None)
     except ValueError as e:
         return {"versions": versions, "raison": "groupes des versions non formés (A-1173 : le contrôle 1 est INCONNU) "
                 ": %s" % e}
-    return {"versions": versions, "rendements_30": r30, "groupes": groupes, "raison": ""}
+    return {"versions": versions, "jouees": list(jouees), "plates": plates, "rendements_30": r30, "groupes": groupes,
+            "raison": ""}
 
 
 def _refus_de_l_envoi(racine, marque, versions, etats):

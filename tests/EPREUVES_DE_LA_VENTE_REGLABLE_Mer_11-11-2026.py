@@ -278,7 +278,9 @@ def w9():
     o = (grille, pas, ajout, hor, len(m1), len(m2), m3, sl3[0]["valeur_fiche"] if sl3 else None)
     note("W9 PREPARER : la grille du 19-10, le pas d'avant, la fiche ajoutee, aucune en dernier, deux refus, fiche sans stop + liste",
          o == (["1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5", "6", "7", "8", "10", "12", "15", "sans stop"],
-               [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5], ["2", "2.5", "5"], ["5", "20", "aucune"], 1, 1, [], "sans stop"), o)
+               [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5], ["2", "2.5", "5"], ["5", "20", "aucune"], 2, 2, [], "sans stop"), o)
+    # (lot M, 03-12-2026, A-1225) m1 et m2 portent chacun UN manque de plus : sans liste du stop, ou avec la liste
+    # « 2;abc », la grille perd « sans stop », que `mots_toujours_presents` exige ; le manque d'origine reste nommé.
 essai("W9", w9)
 
 def w10():
@@ -288,7 +290,9 @@ def w10():
     t = sortie.getvalue()
     import shutil; shutil.rmtree(d, ignore_errors=True)
     # 7 objectifs × 15 stops × 6 durées (5, 10, 15, 20, 25, « aucune » : lot L2 du 27-11-2026, A-1099) × 11 univers
-    note("W10 PREPARER main sur le vrai registre et le vrai voisinage : 6930 versions annoncees", c == 0 and "FABRIQUERA : 6930" in t, (c, t[-200:]))
+    # × 5 « quand jouer » (toujours et les quatre types : VOISINAGE.csv, lot M2 du 03-12-2026, A-1079, DÉLÉGUÉ — À
+    # REVOIR PAR JEAN-LUC, A-1160 ③) = 34 650 ; avant le 03-12-2026, « toujours » seul : 6 930
+    note("W10 PREPARER main sur le vrai registre et le vrai voisinage : 34650 versions annoncees", c == 0 and "FABRIQUERA : 34650" in t, (c, t[-200:]))
 essai("W10", w10)
 
 def w11():

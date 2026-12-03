@@ -1130,7 +1130,8 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
       `"vendre"` (le juge rejoue un passé fini : une série qui s'arrête avant l'échéance vend à la dernière clôture)
       ou `"garder"` (le soir vit un présent qui continue : la position reste ouverte).
     ④ CONDITIONS D'ENTRÉE — `0 <= j < len(serie)` ; `vente` porte exactement l'un de `horizon` et `echeance`, et
-      exactement l'une des deux paires de seuils ; une `echeance` tombe après la séance d'achat.
+      exactement l'une des deux paires de seuils ; une `echeance` tombe le jour de l'achat ou après (correctif 10b ;
+      voir ⑨).
     ⑤ SORTIE — UNE valeur : None si la position reste ouverte (`"garder"` : l'échéance n'est pas encore dans la
       série, ou il n'y en a pas) ou si l'achat tombe sur la DERNIÈRE séance sans qu'un seuil y soit touché
       (`"vendre"` : aucune séance après lui) ; sinon un dictionnaire de six clés — `pe` (l'ouverture de `serie[j]`),
@@ -1187,7 +1188,14 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
       conception J1, non tranchée), pour une stratégie À DURÉE CHIFFRÉE ; depuis le 13-11-2026, une stratégie SANS
       durée maximale y porte `FIN_DES_DONNEES` (décision de Jean-Luc du 12-11-2026 à 09h18, qui ne porte que sur
       elles) · un horizon passé comme booléen est
-      refusé, un flottant aussi : seul un entier Python est un nombre de séances.
+      refusé, un flottant aussi : seul un entier Python est un nombre de séances · DEUX RÈGLES D'« ÉCHÉANCE ADMISE »
+      COEXISTENT (réunion 3, exigence 6 du superviseur de la réunion 2 ; correctif 10b) : ICI, une `echeance` ÉGALE à
+      la séance d'achat est admise (vente le jour même) et seule une échéance AVANT l'achat est refusée (« < ») ; le
+      SOIR (`TENIR_LES_POSITIONS`, sa propre barrière « _fin <= date d'achat ») refuse l'échéance égale et laisse la
+      position ouverte en incident. Voulu : le jour même ne sert qu'à l'étalon de revente (durée 0, A-1081 ③). Le
+      refus de l'horizon ENTIER 0 ne vit plus ici mais chez chaque appelant (`jouer_une_entree` traduit h = 0 en
+      échéance datée ; `jouer` le refuse par `lire_horizon_ou_aucune`) : un futur appelant qui passerait h = 0 à
+      `jouer_une_entree` vendrait le jour même sans lever.
     ⑩ EFFET — Aucun : ne lit ni n'écrit aucun fichier, ne modifie pas `serie`.
     ⑪ TERMINAISON — Rend la main ; lève ValueError (fin des données inconnue, seuils ambigus, horizon refusé,
       calendrier qui ne couvre pas la série),
@@ -1215,8 +1223,11 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
     aucune = False
     if "echeance" in vente:
         echeance = _date_du_calendrier(vente["echeance"], "échéance de la vente")
-        if echeance <= serie[j]["date"]:
-            raise ValueError("vendre : échéance %s pas après la séance d'achat du %s" % (echeance, serie[j]["date"]))
+        # UNE ÉCHÉANCE DATÉE ÉGALE À LA SÉANCE D'ACHAT EST ADMISE (lot V, 03-12-2026 ; A-1081 ③ : une durée 0 est
+        # réellement observée, elle se rejoue à 0) : la position se vend à la clôture du jour d'achat si aucun seuil
+        # n'est touché. L'horizon 0, lui, reste refusé plus bas. DÉLÉGUÉ — À REVOIR PAR JEAN-LUC (A-1160 ③).
+        if echeance < serie[j]["date"]:
+            raise ValueError("vendre : échéance %s avant la séance d'achat du %s" % (echeance, serie[j]["date"]))
     else:
         h = vente["horizon"]
         aucune = h is _horizon_aucune()

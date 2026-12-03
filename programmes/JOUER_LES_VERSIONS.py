@@ -24,6 +24,15 @@ USAGE
     chaque ligne écrite commence par « ESSAI — NI RÉSULTAT NI SÉLECTION », et le fichier
     de résultats porte la colonne `statut_d_essai`, que le tri refuse.
 
+    --types-figes=<case> (lot M, 03-12-2026, E2-1, E2-5) : le découpage figé des types de marché à lire, écrit comme la
+    case `epoques` d'une déclaration (« TYPES DE MARCHÉ FIGÉS : <chemin> @ <empreinte> ») ; sans l'option, celui du
+    contrat (CONTRATS.TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE, le figé du lot T, A-1222).
+
+    --types-de-la-declaration (lot R3A, 03-12-2026, A-1197 ; passée TOUJOURS par l'enchaîneur) : le figé est celui que
+    NOMME la case `epoques` de la déclaration datée de la stratégie (la mère), la case que lit la porte du juge ; une
+    déclaration absente, ou une case qui ne nomme pas de figé, arrête le jeu en disant pourquoi. Avec --types-figes= :
+    refusé (deux sources pour un même figé).
+
     --tranche=<k>/<N> (A-919, 19-11-2026) : ne jouer que la tranche k (0 … N-1) de la combinatoire,
     coupée en N parts contiguës dans l'ordre du fichier (la dernière peut être plus courte) ; la combinatoire
     reste ENTIÈRE et contrôlée entière, chaque ligne écrite porte `versions_dans_l_essai` = la combinatoire
@@ -123,7 +132,13 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   28-11-2026) hors essai déclaré : la série quotidienne de chaque version (gain du compte
   valorisé chaque soir à la clôture, par `MODULE_COURBE_DU_COMPTE.courbe_du_compte`), sur
   la seule partie de réglage, écrite à côté des résultats (`series_des_versions`) ; le
-  compte des essais par ressemblance (k, A-1082) la lit.
+  compte des essais par ressemblance (k, A-1082) la lit · ⑪ (lot M, 03-12-2026) AVANT le calibrage, les TYPES DE
+  MARCHÉ de la partie de réglage : le découpage figé nommé (`lire_les_types_de_marche`, par la lecture du juge
+  `MODULE_JUGEMENT.lire_la_case_des_types_de_marche`) et le découpage du jour même (`MODULE_QUAND_JOUER.
+  decoupage_par_defaut`) ; illisibles → arrêt ; puis, pour chaque version, ses opérations et son gain des 70 % PAR TYPE
+  dans les deux découpages (`mesures_par_type`, E3-MESURES-PAR-TYPE, A-1220 ②) et le nombre d'opérations des 70 %
+  tenues plus de 20 séances (`operations_au_dela_de_l_alerte`, E3-S1 : une alerte, jamais une vente), écrits sur sa
+  ligne ; la case du figé est écrite sur chaque ligne (`types_de_marche_figes`, colonne commune du tri).
   OÙ VIT LA FIN CALCULÉE : dans la colonne `periode_fin` de chaque ligne du
   fichier de résultats (la fin réellement jouée) ; la fin écrite dans la fiche
   est recopiée à côté, colonne `fin_ecrite_dans_la_fiche`, et le fichier de
@@ -212,6 +227,16 @@ OPTION_COURS = "--cours="
 # confronte dès que l'option est lue : sans elle, ce programme n'importe rien de plus qu'avant.
 OPTION_ESSAI = "--essai-sans-regard"
 OPTION_TRANCHE = "--tranche="
+# LOT M (03-12-2026, E2-1, E2-5) : un autre découpage figé que celui du contrat (CONTRATS.TYPES_DE_MARCHE_FIGES_DE_LA_
+# MOULINETTE), écrit comme une case `epoques` : « --types-figes=TYPES DE MARCHÉ FIGÉS : <chemin> @ <empreinte> ».
+# Sert aux épreuves (un figé fabriqué) ; écrit deux fois ou vide, il arrête tout.
+OPTION_TYPES_FIGES = "--types-figes="
+# LOT R3A (03-12-2026, A-1197, E2-5 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) : l'option sans valeur que l'enchaîneur
+# passe toujours ; le figé lu est alors celui que NOMME la case `epoques` de la déclaration datée de la mère
+# (`case_des_types_de_la_declaration`). Son texte vit au contrat (CONTRATS.OPTION_TYPES_DE_LA_DECLARATION) ; il est
+# recopié ici pour être ôté de la ligne AVANT l'import du contrat, puis CONFRONTÉ au contrat dès l'import (comme
+# OPTION_ESSAI) : deux textes différents arrêtent tout.
+OPTION_TYPES_DE_LA_DECLARATION = "--types-de-la-declaration"
 # LES COLONNES QUI PORTENT UN CHIFFRE JOUÉ (noms du contrat RESULTATS_DES_VERSIONS). Du 27 au 28-11-2026, elles étaient
 # vides sur la ligne d'une version « sans délai », non jouée ; depuis A-1106 cette version est jouée : aucun programme
 # n'écrit plus de ligne vide, la liste reste pour les épreuves qui le vérifient.
@@ -279,7 +304,7 @@ def assembler(arguments):
     ③ ENTRÉE — `arguments` : la combinatoire, le fichier de sortie, puis les fichiers de tranche ; et, n'importe où,
       au plus une option `--cours=<fichier, relatif à la racine>` : le fichier de cours que les tranches DEVAIENT jouer
       (l'enchaîneur la passe depuis le 27-11-2026, lot L1, A-1076). Exemple réel :
-      `--cours=temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv`.
+      `--cours=temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv`.
     ④ CONDITIONS D'ENTRÉE — la sortie n'existe pas.
     ⑤ SORTIE — UNE valeur : 0 écrit, 1 refus.
     [rend: 1]
@@ -511,6 +536,153 @@ def couverture_des_cours(seances, bornes):
     return premiere, derniere, dedans, (" ; ".join(motifs) + " — écart de plus d'un mois (A-1076)") if motifs else None
 
 
+def seances_du_temoin_fige(base, rel, figes):
+    """Rend l'ensemble des dates de séance du témoin figé des 20 ans, après avoir vérifié son empreinte.
+
+    ① RÔLE — Donner au contrôle du nombre de séances (`seances_qui_different_du_temoin`) la RÉFÉRENCE figée : les
+      séances du témoin des 20 ans tel qu'il a été gelé.
+    ② CONTEXTE D'APPEL — `main`, une fois, juste après le contrôle de couverture ; les épreuves du lot M2 (M2-T).
+    ③ ENTRÉE — `base` : la racine · `rel` : le chemin du témoin, relatif à la racine (PREPARER_LA_MOULINETTE_D_ESSAI.
+      COURS_DES_VINGT_ANS, lu et non recopié, R-708) · `figes` : CONTRATS.FICHIERS_DE_COURS_FIGES.
+    ④ CONDITIONS D'ENTRÉE — Le fichier existe et porte une colonne `date`.
+    ⑤ SORTIE — UNE valeur : l'ensemble des dates AAAA-MM-JJ du fichier. Exemple réel (03-12-2026) : le témoin du
+      02-12-2026 porte 6 872 dates, du 2000-01-03 au 2026-11-11.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① le chemin doit être déclaré au contrat des fichiers figés, sinon ValueError · ② sha256 des octets
+      comparé à l'empreinte déclarée ; différent → ValueError · ③ lecture de la colonne `date` par csv.
+    ⑦ UNITÉ — Des dates.
+    ⑧ POURQUOI — Un témoin dont l'empreinte a changé n'est plus le témoin figé : il ne peut pas servir de référence.
+      On lit les dates brutes et non par le lecteur unique : 0,3 s au lieu de 8 s (mesuré le 03-12-2026), et le
+      lecteur, lui, est déjà passé sur le fichier joué.
+    ⑨ CE QUI CLOCHE — ① Les dates sont celles des LIGNES du fichier, avant toute mise à l'écart de ligne par décision
+      (CONTRATS.LIGNES_ECARTEES_SUR_DECISION) : le témoin du 02-12-2026 n'en a aucune ; un témoin qui en aurait une
+      ferait refuser la date qu'elle seule porte (sens prudent).
+    ⑩ EFFET — Lit le fichier.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError, OSError.
+      [sort: non]
+    """
+    import hashlib
+    declare = figes.get(rel)
+    if not declare or not declare.get("sha256"):
+        raise ValueError("le témoin %s n'est pas déclaré figé au contrat (FICHIERS_DE_COURS_FIGES)" % rel)
+    chemin = os.path.join(base, rel)
+    h = hashlib.sha256()
+    with open(chemin, "rb") as fh:
+        for bloc in iter(lambda: fh.read(1 << 20), b""):
+            h.update(bloc)
+    if h.hexdigest() != declare["sha256"]:
+        raise ValueError("le témoin %s n'a plus l'empreinte de son gel (%s… au lieu de %s…)"
+                         % (rel, h.hexdigest()[:16], declare["sha256"][:16]))
+    with open(chemin, encoding="utf-8", newline="") as fh:
+        return {ligne["date"] for ligne in csv.DictReader(fh)}
+
+
+def seances_qui_different_du_temoin(seances_lues, seances_du_temoin):
+    """Confronte le NOMBRE et la LISTE des séances lues au témoin figé des 20 ans, sur la période lue.
+
+    ① RÔLE — Le contrôle manquant d'E3-CONTROLE-20-ANS (A-1211 : « le nombre de séances est affiché mais jamais
+      confronté au témoin figé ») : refuser de jouer quand les cours lus n'ont pas, entre leur première et leur dernière
+      séance, exactement les séances du témoin.
+    ② CONTEXTE D'APPEL — `main`, une fois, après `couverture_des_cours` (qui contrôle les deux BOUTS de la période) ;
+      les épreuves du lot M2 (M2-T).
+    ③ ENTRÉE — `seances_lues` : l'ensemble des dates des cours lus, toutes valeurs réunies · `seances_du_temoin` :
+      l'ensemble rendu par `seances_du_temoin_fige`.
+    ④ CONDITIONS D'ENTRÉE — Dates AAAA-MM-JJ.
+    ⑤ SORTIE — TROIS valeurs : le motif du refus (None si tout concorde, ou si les deux périodes ne se recouvrent pas),
+      le nombre de séances lues dans l'empan comparé, le nombre de séances du témoin dans ce même empan.
+      Exemple : un fichier lu de 2000 à 2026 auquel manquent les années 2010-2012 → motif « 754 séance(s) du témoin
+      absentes des cours lus, première 2010-01-04 ».
+      [rend: 3]
+    ⑥ TRAITEMENT — ① l'empan : du plus tard des deux débuts au plus tôt des deux fins (le maître va au-delà du
+      2026-11-11 ; un fichier de 2024 commence après 2000) ; vide → (None, 0, 0) · ② séances du témoin absentes des
+      cours lus, et séances lues absentes du témoin, dans l'empan · ③ l'une ou l'autre non vide → motif qui donne les
+      deux nombres et la première date de chaque écart.
+    ⑦ UNITÉ — Des séances.
+    ⑧ POURQUOI — Loi R-505 v2, étape 3, « CONTRÔLE AJOUTÉ » : « à chaque lancement, elle vérifie qu'elle a bien lu
+      les 20 ans (période et nombre de séances réellement lus) ; sinon elle refuse de jouer » (leçon d'A-1076). La
+      période est déjà contrôlée (`couverture_des_cours`) ; le nombre ne l'était pas : un trou de plusieurs années au
+      milieu du fichier passait (⑨ ① de `couverture_des_cours`). Comparer la LISTE et pas seulement le compte : un
+      jour en trop et un jour en moins se compenseraient dans un compte.
+    ⑨ CE QUI CLOCHE — ① Hors de l'empan du témoin (avant 2000-01-03, après 2026-11-11), rien n'est confronté : le
+      maître, plus long, n'a pas de référence figée au-delà. ② Les séances sont réunies sur toutes les valeurs : une
+      valeur seule qui perd des années n'est pas vue ici (c'est la marge de cours du juge qui la voit).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not seances_lues or not seances_du_temoin:
+        return None, 0, 0
+    debut = max(min(seances_lues), min(seances_du_temoin))
+    fin = min(max(seances_lues), max(seances_du_temoin))
+    if debut > fin:
+        return None, 0, 0
+    lues = {d for d in seances_lues if debut <= d <= fin}
+    temoin = {d for d in seances_du_temoin if debut <= d <= fin}
+    manquent, en_trop = sorted(temoin - lues), sorted(lues - temoin)
+    motifs = []
+    if manquent:
+        motifs.append("%d séance(s) du témoin absentes des cours lus, première %s" % (len(manquent), manquent[0]))
+    if en_trop:
+        motifs.append("%d séance(s) lues absentes du témoin, première %s" % (len(en_trop), en_trop[0]))
+    motif = None
+    if motifs:
+        motif = "%d séances lues contre %d au témoin figé entre %s et %s : %s" % (
+            len(lues), len(temoin), debut, fin, " ; ".join(motifs))
+    return motif, len(lues), len(temoin)
+
+
+def versions_non_declarees(base, sid, versions, contrat, declinaison, instant):
+    """Rend les versions de la combinatoire qui ne figurent pas dans la combinatoire DÉCLARÉE, datée avant le jeu.
+
+    ① RÔLE — E1-VERSIONS-DECLAREES : le circuit refuse de jouer une version qui ne figure pas dans la combinatoire
+      datée et figée avant le jeu. La combinatoire déclarée est la GRILLE de la déclaration datée de la stratégie
+      (donnees/DECLARATIONS_DATEES.csv, case `reglages`, clé `grille`), la dernière écrite strictement avant `instant`.
+    ② CONTEXTE D'APPEL — `main`, une fois, après le contrat de stratégie et AVANT la lecture des cours ; les épreuves
+      du lot M2 (M2-D).
+    ③ ENTRÉE — `base` : la racine · `sid` : la stratégie de la combinatoire (exemple réel : IND-001-RETEST) ·
+      `versions` : les lignes de la combinatoire · `contrat` : CONTRATS_DES_FICHIERS · `declinaison` :
+      DECLINER_LES_STRATEGIES (sa normalisation, R-708) · `instant` : l'heure du jeu, ISO avec décalage.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste des refus « identifiant — motif » (vide si tout est déclaré), ou None quand la
+      stratégie n'a AUCUNE déclaration datée avant le jeu ; et un texte qui dit ce qui a été lu.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `contrat.declaration_de_la_fiche(base, sid, instant)` (LA lecture, R-708) ; fichier absent ou
+      aucune ligne → (None, motif) · ② `reglages` lu en JSON, `grille` exigée (sinon une liste qui refuse TOUTES les
+      versions) · ③ `declinaison.versions_hors_de_la_declaration(versions, grille)`.
+    ⑦ UNITÉ — Des versions.
+    ⑧ POURQUOI — A-1199 (Jean-Luc, 03-12-2026 08h30) : « chaque version déclinée par la moulinette est une stratégie à
+      part entière et reçoit SA PROPRE ligne de déclaration datée » ; A-541 : la combinatoire est « une ligne par
+      variante », chacune « entièrement figée » ; tri des questions du 03-12-2026, ligne 14 : datée et figée avant le
+      jeu, elle sert de déclaration aux versions non envoyées. La grille de la déclaration datée est la seule
+      combinatoire DATÉE : le tableau des variables et le fichier de la combinatoire peuvent être réécrits après.
+    ⑨ CE QUI CLOCHE — ① Une stratégie SANS déclaration n'est pas refusée ici : la calibration, le témoin de C5 et la
+      fiche d'essai (A-863) se jouent sans déclaration, et la porte du juge refuse de toute façon une fiche sans
+      déclaration. Mais rien n'empêche de jouer sans déclarer, regarder, puis déclarer : QUESTION AU SUPERVISEUR.
+      ② L'univers déclaré en TEXTE libre (celui d'IND-001-RETEST) ne reconnaît que la composition du jour
+      (`versions_hors_de_la_declaration`, ⑨).
+    ⑩ EFFET — Lit le fichier des déclarations et le registre des stratégies.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (fichier des déclarations hors contrat).
+      [sort: non]
+    """
+    import json
+    try:
+        decl = contrat.declaration_de_la_fiche(base, sid, instant)
+    except FileNotFoundError:
+        return None, "fichier des déclarations datées absent"
+    if decl is None:
+        return None, "aucune déclaration datée de %s avant %s" % (sid, instant)
+    try:
+        grille = json.loads(decl.get("reglages") or "").get("grille")
+    except (ValueError, AttributeError):
+        grille = None
+    if not isinstance(grille, dict):
+        return (["%s — la déclaration du %s ne porte pas de grille lisible (case reglages, clé grille)"
+                 % (v["id_version"], decl.get("date_declaration")) for v in versions],
+                "déclaration du %s sans grille" % decl.get("date_declaration"))
+    return (declinaison.versions_hors_de_la_declaration(versions, grille),
+            "déclaration datée du %s" % decl.get("date_declaration"))
+
+
 def fiche_couvre_le_fichier(seances, bornes):
     """Dit si la période déclarée par la fiche couvre tout le fichier de cours lu (« les 20 ans »), à un mois près.
 
@@ -662,7 +834,8 @@ def partie_de_reglage(mod_jug, ops, seances_de_la_fiche, horizon, frontiere):
       séance que la frontière reçue, celle que `main` écrit dans le fichier (relecteur, tour 3, M1) · ③bis refuser
       toute opération rangée dans les 30 % ou dans la bande (depuis le 27-11-2026, A-1078 : la moulinette ne lit que
       les 70 % moins la bande ; une telle opération prouverait une séance interdite lue) · ④ rendre son
-      embargo et son résumé « res_70 ».
+      embargo et son résumé « res_70 », calculé sur le GAIN JUGÉ, glissement compris
+      (`operations_au_gain_juge` du module de jugement, lot V du 03-12-2026, A-1068 (c)).
     ⑦ UNITÉ — Dates ; séances ; euros et pourcents dans le résumé.
     ⑧ POURQUOI — Relecteur neuf du 11-11-2026, D1 MAJEUR : le tri choisissait sur la période entière, 30 % réservés
       compris ; la version retenue n'était plus jugée hors échantillon. La coupure est celle du juge (`juger`, ligne
@@ -680,7 +853,11 @@ def partie_de_reglage(mod_jug, ops, seances_de_la_fiche, horizon, frontiere):
       coupe réelle n'est pas la frontière reçue, ou si une opération tombe dans la bande ou dans les 30 %.
       [sort: non]
     """
-    c = mod_jug.coupure_70_30(ops, seances_de_la_fiche, horizon=horizon, frontiere=frontiere)
+    # LE TRI SE FAIT SUR LE GAIN JUGÉ, GLISSEMENT COMPRIS (lot V, 03-12-2026 ; A-1068 (c) ; R-505 v2, étape 4,
+    # condition 1 : « gain positif, frais et glissement payés ») : la seule définition, celle du module de jugement.
+    # Les colonnes de la période entière (comparées au témoin) restent frais et taxe seuls.
+    c = mod_jug.coupure_70_30(mod_jug.operations_au_gain_juge(ops), seances_de_la_fiche, horizon=horizon,
+                              frontiere=frontiere)
     if "motif" in c:
         raise ValueError("coupure 70/30 impossible : %s" % c["motif"])
     if ops and c.get("frontiere") != frontiere:
@@ -694,6 +871,342 @@ def partie_de_reglage(mod_jug, ops, seances_de_la_fiche, horizon, frontiere):
                          "moins la bande (R-505 v2, étape 3 ; A-1078) — rien n'est écrit"
                          % (c.get("n_30", 0), c.get("n_ecartes", 0)))
     return c.get("embargo_seances"), c.get("res_70", {"n": 0})
+
+
+def lire_l_option_des_types_figes(arguments, defaut):
+    """Rend la case du découpage figé à lire : celle de l'option `--types-figes=`, sinon celle du contrat.
+
+    ① RÔLE — Dire QUEL découpage figé la moulinette lit (lot M, E2-1, E2-5 ; A-1222).
+    ② CONTEXTE D'APPEL — `main`, une fois, avant la lecture habituelle de la ligne (l'option en est ôtée).
+    ③ ENTRÉE — `arguments` : `sys.argv[1:]` · `defaut` : CONTRATS.TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la case (texte) ou None, et le motif d'un refus (None si bien écrit).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① aucune option : `defaut` · ② une option non vide : son texte · ③ vide ou écrite deux fois : refus.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le figé est NOMMÉ, jamais deviné (R-505 v2 étape 2 ⑤ : figé avant tout résultat) ; une option écrite
+      deux fois est une ligne de commande à reprendre, comme `--cours=` (`lire_la_ligne_de_commande`).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    opts = [a for a in arguments if a.startswith(OPTION_TYPES_FIGES)]
+    if not opts:
+        return defaut, None
+    if len(opts) > 1 or not opts[0][len(OPTION_TYPES_FIGES):].strip():
+        return None, "option %s vide ou écrite %d fois" % (OPTION_TYPES_FIGES, len(opts))
+    return opts[0][len(OPTION_TYPES_FIGES):].strip(), None
+
+
+def case_des_types_de_la_declaration(base, sid, contrat, instant):
+    """Rend la case `epoques` de la déclaration datée de la stratégie, si elle nomme un découpage figé.
+
+    ① RÔLE — Lot R3A (Q-R2-1 = J-b du lot M ; A-1197, E2-5) : la moulinette lancée par l'enchaîneur lit le figé que
+      NOMME la déclaration de la mère, et non celui du contrat ; sans case, elle refuse en disant pourquoi.
+    ② CONTEXTE D'APPEL — `main`, une fois, quand l'option OPTION_TYPES_DE_LA_DECLARATION est lue, après le contrôle E1
+      (même `instant`) ; l'épreuve tests/EPREUVES_DU_LOT_R3A_Jeu_03-12-2026.py (cas R1).
+    ③ ENTRÉE — `base` : la racine · `sid` : la stratégie de la combinatoire (la mère ; exemple réel : IND-001-RETEST)
+      · `contrat` : CONTRATS_DES_FICHIERS · `instant` : l'heure du jeu, ISO avec décalage.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la case (texte, « TYPES DE MARCHÉ FIGÉS : <chemin> @ <empreinte> ») ou None, et le motif
+      du refus (None si la case est rendue).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `contrat.declaration_de_la_fiche(base, sid, instant)` (LA lecture, R-708) ; fichier absent ou
+      aucune ligne avant `instant` → refus · ② la case `epoques` doit commencer par CONTRATS.MARQUE_DES_TYPES_DE_
+      MARCHE_FIGES, sinon refus (exemple réel : la déclaration d'IND-001-RETEST du 2026-12-02T19:45+01:00 porte un
+      texte libre, « les quatre types de marché de R-505 v2 étape 2, datés une fois pour toutes par … » : refusée,
+      comme la porte du juge la refuse). La case elle-même (chemin, empreinte, figé inchangé) est contrôlée ENSUITE par
+      `lire_les_types_de_marche`, c'est-à-dire par la lecture du juge (`MODULE_JUGEMENT.lire_la_case_des_types_de_
+      marche`, R-708) : rien n'est relu ici à sa façon.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1197 (Jean-Luc, 03-12-2026 08h25) : la déclaration porte « TYPES DE MARCHÉ FIGÉS : <chemin> @
+      <empreinte> » ; R-505 v2 étape 2 ⑤, A-1063, A-1064 : le même découpage figé sert des deux côtés de la coupure.
+      La moulinette (70 %) et le juge (30 %) lisent donc la MÊME case. Avant ce lot, la moulinette lisait le chemin
+      écrit au contrat : un dépôt dont la déclaration nomme un autre figé (la répétition générale, sur indice
+      fabriqué) jouait sur un figé et était jugé sur un autre — ou rougissait (« E2 jouer », réunion 2).
+    ⑨ CE QUI CLOCHE — ① La déclaration lue est la dernière AVANT `instant` (celle d'E1) : une mère redéclarée APRÈS le
+      jeu et avant le regard ferait juger sur un autre figé : la porte du juge ne confronte pas encore la colonne
+      `types_de_marche_figes` du tri à la case qu'elle lit (JUGER_UNE_FICHE, hors de ce lot : à brancher). ② Sans l'option (jeu à la main,
+      calibrage, épreuves), le figé reste celui du contrat ou de --types-figes=.
+    ⑩ EFFET — Lit le fichier des déclarations et le registre des stratégies.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (fichier des déclarations hors contrat), comme
+      `declaration_de_la_fiche`.
+      [sort: non]
+    """
+    try:
+        decl = contrat.declaration_de_la_fiche(base, sid, instant)
+    except FileNotFoundError:
+        decl = None
+    tete = ("la moulinette lancée par l'enchaîneur lit le découpage figé que nomme la case `epoques` de la déclaration "
+            "datée de %s (A-1197, R-505 v2 étape 2 ⑤) : " % sid)
+    if decl is None:
+        return None, tete + "aucune déclaration datée de %s avant %s" % (sid, instant)
+    case = (decl.get("epoques") or "").strip()
+    if not case.startswith(contrat.MARQUE_DES_TYPES_DE_MARCHE_FIGES):
+        return None, tete + ("la déclaration du %s ne nomme pas de découpage figé (case %r ; attendu « %s <chemin> @ "
+                             "<empreinte> »)" % (decl.get("date_declaration"), case[:120],
+                                                 contrat.MARQUE_DES_TYPES_DE_MARCHE_FIGES))
+    return case, None
+
+
+def fige_du_jeu(case, refus, sans_declaration):
+    """Rend le figé d'un jeu lancé par l'enchaîneur : celui de la déclaration, celui du contrat (jeu sans déclaration), ou
+    l'arrêt.
+
+    ① RÔLE — Réunion 3 (03-12-2026), question 1 du lot R3A : « JOUER sans déclaration ». CHOIX DÉLÉGUÉ — À REVOIR PAR
+      JEAN-LUC (A-1160) : pour un JUGEMENT, refus strict ; pour un jeu qui n'en est pas un (témoin de C5, calibrage,
+      épreuves), le figé du contrat, et le jeu est dit « DÉCLARATION : AUCUNE » : aucun verdict n'est possible.
+    ② CONTEXTE D'APPEL — `main`, une fois, quand l'option OPTION_TYPES_DE_LA_DECLARATION est lue, juste après
+      `case_des_types_de_la_declaration` ; l'épreuve tests/EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py (cas U2).
+    ③ ENTRÉE — `case`, `refus` : le rendu de `case_des_types_de_la_declaration` · `sans_declaration` : vrai quand E1
+      (`versions_non_declarees`, MÊME instant) n'a trouvé AUCUNE déclaration datée de la stratégie.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — TROIS valeurs : la case à lire (None = celle du contrat, CONTRATS.TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE,
+      appliquée plus bas par `main`) · le texte à dire (avec un « %s » pour la stratégie) ou le motif de l'arrêt ·
+      vrai s'il faut arrêter.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① une case rendue → elle ; ② aucune déclaration → None, « DÉCLARATION : AUCUNE … » ; ③ sinon (une
+      déclaration EXISTE mais ne nomme pas de figé — elle vise un jugement) → arrêt avec le motif.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une stratégie DÉCLARÉE va vers la porte du juge : elle doit être jouée sur le figé qu'elle nomme, sinon
+      la moulinette (70 %) et le juge (30 %) liraient deux découpages (A-1197, R-505 v2 étape 2 ⑤). Une stratégie SANS
+      déclaration ne peut, elle, jamais être jugée : la porte du juge la refuse (JUGER_UNE_FICHE ②, NON JUGEABLE par
+      `DECLARER_UNE_STRATEGIE.lire_la_declaration`) ; la refuser aussi ici casserait le témoin de C5, le calibrage et
+      les épreuves, sans rien protéger.
+    ⑨ CE QUI CLOCHE — ① « sans déclaration » vient d'E1 : un fichier des déclarations ABSENT se lit aussi « aucune »
+      (le jeu passe alors sur le figé du contrat, sans verdict possible). ② Le jeu n'écrit rien qui l'empêche d'être
+      relu plus tard comme s'il avait été déclaré : c'est la porte qui exige la déclaration, au moment du regard.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    if case is not None:
+        return case, "le figé que nomme la déclaration de %s (A-1197)", False
+    if sans_declaration:
+        return None, ("DÉCLARATION : AUCUNE — %s n'a aucune déclaration datée : le figé est celui du contrat ; ce jeu "
+                      "n'est pas un jugement, aucun verdict n'est possible (la porte du juge exige la déclaration)"), False
+    return None, refus, True
+
+
+def lire_les_types_de_marche(base, mod_jug, case, seances_de_reglage):
+    """Rend les deux découpages des mesures par type, sur les séances de la partie de réglage.
+
+    ① RÔLE — E2-1 et E2-5 (lot M, A-1222) : la moulinette LIT le découpage figé de l'étape 2 (« après coup », Pagan et
+      Sossounov) et le découpage du JOUR MÊME (A-1105), pour garder le résultat de chaque version par type de marché
+      (E3-MESURES-PAR-TYPE, A-1220 ②).
+    ② CONTEXTE D'APPEL — `main`, une fois, après la frontière et avant le calibrage ; l'épreuve EPREUVES_DU_LOT_M.
+    ③ ENTRÉE — `base` : la racine · `mod_jug` : MODULE_JUGEMENT chargé · `case` : « TYPES DE MARCHÉ FIGÉS : <chemin> @
+      <empreinte> » · `seances_de_reglage` : les séances lues de la partie de réglage (textes AAAA-MM-JJ).
+    ④ CONDITIONS D'ENTRÉE — La racine porte le figé nommé, sa fiche, l'indice et les réglages des types de marché.
+    ⑤ SORTIE — UNE valeur : {nom du découpage (clé de CONTRATS.DECOUPAGES_MESURES_PAR_TYPE) : {séance : type}}.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① « apres_coup » : `MODULE_JUGEMENT.lire_la_case_des_types_de_marche` (la lecture du JUGE, R-708 :
+      empreinte du figé, séances de l'indice inchangées) ; un motif → ValueError · ② « jour_meme » :
+      `MODULE_QUAND_JOUER.decoupage_par_defaut(base)` (le découpage qui dit où une version joue, A-1105), ses types
+      restreints aux mêmes séances ; il doit se dire « du jour même », sinon ValueError.
+    ⑦ UNITÉ — Dates ; types.
+    ⑧ POURQUOI — Loi R-505 v2, étape 3 : la moulinette « mesure pour chacune le gain, les opérations, le résultat par
+      époque et par type de marché » ; A-1220 : le résultat d'une version hors des types où elle achète se garde pour
+      d'autres analyses ; étape 2 ⑤ : le découpage est FIGÉ et le même des deux côtés de la coupure.
+    ⑨ CE QUI CLOCHE — ① Le figé « après coup » est daté sur toute la période, 30 % compris (A-1064 le permet) : ses
+      colonnes ne sont JAMAIS des critères du tri (CONTRATS.COLONNES_DU_TRI ne les porte pas). ② Une séance que le
+      figé ne porte pas reste INCONNU (jamais rangée d'office) ; ses opérations vont dans la colonne INCONNU.
+    ⑩ EFFET — Lit le figé, sa fiche, l'indice et les réglages des types de marché.
+    ⑪ TERMINAISON — Rend la main ou lève ValueError. Aucun appel ne boucle.
+      [sort: non]
+    """
+    import MODULE_QUAND_JOUER as _Q
+    types_figes, motif = mod_jug.lire_la_case_des_types_de_marche(case, base, sorted(seances_de_reglage))
+    if types_figes is None:
+        raise ValueError(motif)
+    jm = _Q.decoupage_par_defaut(base)
+    if not getattr(jm, "jour_meme", False):
+        raise ValueError("le découpage par défaut ne se dit pas du jour même (%r)" % getattr(jm, "nom", "?"))
+    return {"apres_coup": types_figes,
+            "jour_meme": {d: jm.types.get(d, _Q.INCONNU) for d in seances_de_reglage}}
+
+
+def mesures_par_type(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, decoupages, res_70, contrat):
+    """Rend, pour une version, le nombre d'opérations et le gain net des 70 % dans chaque type de marché.
+
+    ① RÔLE — E3-MESURES-PAR-TYPE (lot M) : les colonnes `<mesure>_70_<découpage>_<type>` de RESULTATS_DES_VERSIONS.
+    ② CONTEXTE D'APPEL — `main`, une fois par version jouée ; l'épreuve EPREUVES_DU_LOT_M (M2).
+    ③ ENTRÉE — `mod_jug` : MODULE_JUGEMENT chargé · `ops` : TOUTES les opérations jouées de la version · `seances_de_la_
+      fiche`, `horizon`, `frontiere` : ceux que `partie_de_reglage` reçoit · `decoupages` : rendu de
+      `lire_les_types_de_marche` · `res_70` : le résumé des 70 % rendu par `partie_de_reglage` · `contrat` :
+      CONTRATS_DES_FICHIERS.
+    ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net`, `net_glissement_paye` (sinon ValueError de
+      `operations_au_gain_juge`) et les dates de CONTRATS.DECOUPAGES_MESURES_PAR_TYPE.
+    ⑤ SORTIE — UNE valeur : {nom de colonne : valeur écrite}, opérations en entier, gains (glissement compris, comme
+      les colonnes « _70 » de `partie_de_reglage`) en « %.2f ».
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque découpage et chaque type (INCONNU compris, une date absente y va) : les opérations du
+      type passent par `coupure_70_30` du juge, la SEULE coupe (R-708) — la coupe d'une opération ne dépend que de ses
+      propres dates, donc la partie des 70 % d'un sous-ensemble est le sous-ensemble de la partie des 70 % ; puis,
+      GARDE-FOU, la somme des cinq types doit redonner `res_70` (opérations exactes, gain à 0,03 € : six arrondis au
+      centime) ; sinon
+      ValueError.
+    ⑦ UNITÉ — Opérations ; euros pour 100 000 € engagés par opération.
+    ⑧ POURQUOI — Loi R-505 v2, étape 3, et A-1220 ② (Jean-Luc, 03-12-2026 14h23). La date qui range : celle que lit le
+      contrôle du juge de ce découpage (CONTRATS.DECOUPAGES_MESURES_PAR_TYPE).
+    ⑨ CE QUI CLOCHE — Une coupe par type et par découpage : dix appels de `coupure_70_30` par version (chacun trie le
+      calendrier) ; mesuré dans l'épreuve, à confirmer sur une grande combinatoire (GitHub).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ou lève ValueError.
+      [sort: non]
+    """
+    import math
+    rendu = {}
+    # LE GAIN PAR TYPE EST LE GAIN JUGÉ, glissement compris (réunion 2, lot M × lot V, A-1068 (c)) : `res_70` vient de
+    # `partie_de_reglage`, qui coupe les opérations au gain jugé ; sans la MÊME conversion ici (la seule définition,
+    # `operations_au_gain_juge`, R-708), le garde-fou des sommes ci-dessous lèverait pour toute version jouée.
+    ops = mod_jug.operations_au_gain_juge(ops)
+    n_total, net_total = res_70.get("n", 0), res_70.get("net", 0.0) if res_70.get("n") else 0.0
+    for nom, cle_date in contrat.DECOUPAGES_MESURES_PAR_TYPE.items():
+        types = decoupages[nom]
+        n_somme, nets = 0, []
+        for type_ in contrat.TYPES_DE_MARCHE_ADMIS:
+            sous = [o for o in ops if (types.get(o.get(cle_date)) or "INCONNU") == type_]
+            n, net = 0, 0.0
+            if sous:
+                c = mod_jug.coupure_70_30(sous, seances_de_la_fiche, horizon=horizon, frontiere=frontiere)
+                r = c.get("res_70") or {"n": 0}
+                n, net = r.get("n", 0), (r.get("net", 0.0) if r.get("n") else 0.0)
+            n_somme += n
+            nets.append(net)
+            rendu[contrat.colonne_par_type("operations", nom, type_)] = n
+            rendu[contrat.colonne_par_type("gain_net_euros", nom, type_)] = "%.2f" % net
+        # chaque somme est ARRONDIE au centime par `_resume` du module de jugement : cinq types et le total font six
+        # arrondis, au plus 0,005 € chacun, d'où la tolérance de 0,03 €
+        if n_somme != n_total or abs(math.fsum(nets) - net_total) > 0.03:
+            raise ValueError("mesures par type (%s) : %d opérations et %.2f € par type, %d et %.2f € aux 70 %% — rien "
+                             "n'est écrit" % (nom, n_somme, math.fsum(nets), n_total, net_total))
+    return rendu
+
+
+def seuil_du_type_perdant(base, mod_jug):
+    """Rend le seuil « perte à coup sûr » d'un type de marché, lu dans la loi comme la porte du juge le lit.
+
+    ① RÔLE — Donner à la condition 3 du tri (E4-3) le MÊME seuil que le contrôle 3 de l'étape 5.
+    ② CONTEXTE D'APPEL — `main`, une fois par passage, avant tout jeu ; l'épreuve de la réunion 2 (E43).
+    ③ ENTRÉE — `base` : la racine du dépôt · `mod_jug` : MODULE_JUGEMENT chargé.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le seuil (probabilité dans ]0, 1[).
+      [rend: 1]
+    ⑥ TRAITEMENT — `table_de_la_loi_et_des_seuils_en_attente`, puis `seuil_de_la_loi(table, "epoque_perdante")` — la
+      clé que la porte passe à `controle_ou_la_version_joue` (grille_de_validation) ; illisible → ValueError.
+    ⑦ UNITÉ — Une probabilité.
+    ⑧ POURQUOI — Loi R-505 v2, table : `type_de_marche_perdant`, « perte à coup sûr au seuil de 5 % », la même valeur
+      que `epoque_perdante` (n°58) au REGISTRE ; R-708.
+    ⑨ CE QUI CLOCHE — La clé lue est celle de la v1 (`epoque_perdante`), comme à la porte (⑨ ② de
+      `controle_ou_la_version_joue`) : quand la table v2 sera au REGISTRE, les deux lectures changeront ensemble.
+    ⑩ EFFET — Lit deux fichiers.
+    ⑪ TERMINAISON — Rend la main ou lève ValueError, OSError.
+      [sort: non]
+    """
+    seuil, raison = mod_jug.seuil_de_la_loi(mod_jug.table_de_la_loi_et_des_seuils_en_attente(base), "epoque_perdante")
+    if seuil is None or not 0 < seuil < 1:
+        raise ValueError("seuil « epoque_perdante » de la loi illisible : %s" % (raison or seuil))
+    return seuil
+
+
+def types_perdants_70(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, decoupages, quand_jouer, seuil, contrat):
+    """Rend la condition 3 du tri pour une version : le nombre de types de marché OÙ ELLE JOUE perdants à coup sûr.
+
+    ① RÔLE — Ligne E4-3 de la grille R-505 v2 : « pas de perte à coup sûr dans un type de marché OÙ LA VERSION JOUE »,
+      sur les 70 %.
+    ② CONTEXTE D'APPEL — `main`, une fois par version jouée ; l'épreuve de la réunion 2 (E43).
+    ③ ENTRÉE — comme `mesures_par_type` · `quand_jouer` : le réglage de la version (texte ; « toujours » si elle n'en
+      porte pas) · `seuil` : `seuil_du_type_perdant` · `contrat` : CONTRATS_DES_FICHIERS.
+    ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye` (sinon ValueError d'`operations_au_gain_juge`).
+    ⑤ SORTIE — UNE valeur : {COLONNE_DES_TYPES_PERDANTS_70 : le nombre (entier), ou "" si le contrôle est INCONNU}.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les opérations au gain jugé (glissement compris, A-1068 (c)) · ② la coupe (`coupure_70_30`, la
+      seule, opérations des 70 % rendues) · ③ `controle_ou_la_version_joue` sur ces opérations, avec le découpage DU
+      JOUR MÊME de la partie de réglage — le contrôle 3 de l'étape 5, qui appelle `perte_a_coup_sur_d_un_type` (lot J,
+      R-708) · ④ INCONNU → case vide ; sinon sa `valeur`.
+    ⑦ UNITÉ — Des types de marché.
+    ⑧ POURQUOI — A-1079 (n°58) ; A-1220 (Jean-Luc, 03-12-2026 à 14h23) : « on la juge seulement là où elle achète » ;
+      A-1105 : le jour même. Même jugement qu'à l'étape 5, sur la partie de réglage au lieu des 30 %.
+    ⑨ CE QUI CLOCHE — ① Une version sans opération dans les 70 % rend INCONNU (case vide) : le tri l'écarte déjà par
+      « zéro opération ». ② Quatre tests à 5 % sans correction, comme à l'étape 5.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ou lève ValueError.
+      [sort: non]
+    """
+    jugees = mod_jug.operations_au_gain_juge(ops)
+    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,
+                              rendre_les_operations=True)
+    r = mod_jug.controle_ou_la_version_joue(c.get("operations_70") or [],
+                                            {"quand_jouer": quand_jouer, "types_du_jour_meme": decoupages["jour_meme"],
+                                             "jour_meme": True}, seuil)
+    return {contrat.COLONNE_DES_TYPES_PERDANTS_70: "" if r["etat"] == "INCONNU" else int(r["valeur"])}
+
+
+def operations_au_dela_de_l_alerte(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, seuil):
+    """Compte les opérations des 70 % tenues plus de `seuil` séances : l'ALERTE SANS VENTE.
+
+    ① RÔLE — E3-S1 (lot M) : la colonne `operations_70_au_dela_de_l_alerte`.
+    ② CONTEXTE D'APPEL — `main`, une fois par version jouée ; l'épreuve EPREUVES_DU_LOT_M (M3).
+    ③ ENTRÉE — comme `mesures_par_type` · `seuil` : CONTRATS.SEANCES_DE_L_ALERTE_SANS_VENTE (20).
+    ④ CONDITIONS D'ENTRÉE — Chaque opération porte `date_entree` et `date_sortie` (AAAA-MM-JJ).
+    ⑤ SORTIE — UNE valeur : un entier.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la durée tenue = séances du calendrier de la fiche après l'achat jusqu'à la vente comprise (R-112 :
+      des séances du calendrier, jamais des lignes de cours) · ② les opérations au-delà du seuil passent par
+      `coupure_70_30` (la seule coupe) ; on rend le nombre de celles des 70 %.
+    ⑦ UNITÉ — Opérations ; le seuil en séances.
+    ⑧ POURQUOI — Principe de Jean-Luc du 23-10-2026, loi R-505 v2 étape 3, « LA SORTIE » ① : « une position ne sort
+      qu'à l'objectif ou au stop […] avec une alerte sans vente au-delà de la 20e séance ». Ce n'est PAS une vente :
+      les opérations restent dans tous les chiffres ; ce n'est pas une condition du tri.
+    ⑨ CE QUI CLOCHE — Une position NON TERMINÉE (fin des données) est comptée jusqu'à sa date de sortie écrite.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import bisect
+    cal = sorted(seances_de_la_fiche)
+    longues = [o for o in ops
+               if bisect.bisect_right(cal, o["date_sortie"]) - bisect.bisect_right(cal, o["date_entree"]) > seuil]
+    if not longues:
+        return 0
+    c = mod_jug.coupure_70_30(longues, seances_de_la_fiche, horizon=horizon, frontiere=frontiere)
+    return (c.get("res_70") or {"n": 0}).get("n", 0)
+
+
+def retirees_par_la_purge_70(mod_jug, ops, seances_de_la_fiche, horizon, frontiere):
+    """Compte les opérations des 70 % retirées par la PURGE de la coupure 70/30.
+
+    ① RÔLE — AFF-RETIRES-PAR-LA-PURGE (lot R3B, 03-12-2026) : la colonne
+      CONTRATS.COLONNE_DES_RETIREES_PAR_LA_PURGE_70 du fichier RESULTATS_DES_VERSIONS.
+    ② CONTEXTE D'APPEL — `main`, une fois par version jouée, à côté de `operations_au_dela_de_l_alerte` ; l'épreuve
+      tests/EPREUVES_DU_LOT_R3B_Jeu_03-12-2026.py (cas PU1).
+    ③ ENTRÉE — comme `partie_de_reglage` : `mod_jug` (MODULE_JUGEMENT chargé) · `ops` : les opérations jouées ·
+      `seances_de_la_fiche` · `horizon` (séances, ou COMMUN.HORIZON_AUCUNE) · `frontiere` (AAAA-MM-JJ).
+    ④ CONDITIONS D'ENTRÉE — Celles de `coupure_70_30` (frontière dans le calendrier ; pour « aucune », chaque opération
+      porte `date_sortie` et `motif`).
+    ⑤ SORTIE — UNE valeur : un entier ≥ 0, `n_purgees` de la coupure.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la coupure, SUR LES MÊMES OPÉRATIONS que `partie_de_reglage` (au gain jugé,
+      `operations_au_gain_juge` : la purge ne lit que les dates, le nombre est le même ; la même entrée garde la même
+      coupe, R-708) · ② rendre `n_purgees` (rendu TOUJOURS depuis le lot A, zéro sans opération).
+    ⑦ UNITÉ — Opérations.
+    ⑧ POURQUOI — Loi R-505 v2, A-1106 : « Une opération retirée par la purge ne compte d'aucun côté ; leur nombre est
+      affiché ». La purge se fait sur les 70 % (la moulinette) ; la porte ne joue que les 30 % : le nombre doit voyager
+      dans le fichier de résultats pour arriver au verdict (note du lot A, §7). Une coupure de plus par version, comme
+      `operations_au_dela_de_l_alerte` et `mesures_par_type` (la seule coupe, appelée, jamais recopiée).
+    ⑨ CE QUI CLOCHE — `partie_de_reglage` a déjà fait cette coupure : sa sortie (deux valeurs, lue par trois épreuves)
+      n'est pas élargie, d'où un second appel — un coût, pas un écart.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError si la coupure refuse (frontière hors du calendrier).
+      [sort: non]
+    """
+    c = mod_jug.coupure_70_30(mod_jug.operations_au_gain_juge(ops), seances_de_la_fiche, horizon=horizon,
+                              frontiere=frontiere)
+    if "motif" in c:
+        raise ValueError("coupure 70/30 impossible : %s" % c["motif"])
+    return int(c["n_purgees"])
 
 
 def lire_la_ligne_de_commande(arguments):
@@ -1340,6 +1853,19 @@ def main():
     except ValueError as e:
         return arreter("%s. Rien n'est joué." % e)
     sys.argv = [a for a in sys.argv if not a.startswith(OPTION_TRANCHE)]
+    # LOT M (E2-1, E2-5) : le découpage figé nommé ; l'option est ôtée avant la lecture habituelle de la ligne. Le
+    # défaut vit au contrat, lu APRÈS l'import du contrat du dépôt (plus bas) quand l'option est absente.
+    case_types, refus_types = lire_l_option_des_types_figes(sys.argv[1:], None)
+    if refus_types:
+        return arreter(refus_types + ". Rien n'est joué.")
+    sys.argv = [a for a in sys.argv if not a.startswith(OPTION_TYPES_FIGES)]
+    # LOT R3A (A-1197) : lancé par l'enchaîneur, le figé est celui de la déclaration de la mère ; avec --types-figes=,
+    # deux sources pour un même figé : arrêt
+    types_de_la_declaration = sys.argv[1:].count(OPTION_TYPES_DE_LA_DECLARATION)
+    if types_de_la_declaration > 1 or (types_de_la_declaration and case_types is not None):
+        return arreter("%s écrite %d fois, ou avec %s : un seul figé, d'une seule source. Rien n'est joué."
+                       % (OPTION_TYPES_DE_LA_DECLARATION, types_de_la_declaration, OPTION_TYPES_FIGES))
+    sys.argv = [a for a in sys.argv if a != OPTION_TYPES_DE_LA_DECLARATION]
     essai_declare = OPTION_ESSAI in sys.argv[1:]
     if essai_declare and n_tranches is not None:
         return arreter("--tranche= et %s ensemble : un essai sans regard ne joue qu'une version" % OPTION_ESSAI)
@@ -1469,6 +1995,44 @@ def main():
         return arreter("%d version(s) ne suivent pas le contrat de stratégie (A-923) : %s%s. Rien n'est joué."
                        % (len(refus_des_v), " ‖ ".join(refus_des_v[:5]), " ‖ …" if len(refus_des_v) > 5 else ""))
     print("CONTRAT DE STRATÉGIE : la fiche et les %d versions le suivent" % len(versions))
+    # E1-VERSIONS-DECLAREES (lot M2, 03-12-2026 ; A-1199, A-541) : une version qui ne figure pas dans la combinatoire
+    # DÉCLARÉE et datée avant ce jeu (la grille de la déclaration datée de la stratégie) n'est pas jouée ; rien n'est
+    # joué. Sans déclaration, le jeu est dit SANS DÉCLARATION (⑨ ① de `versions_non_declarees`).
+    import datetime as _dt_e1
+    from zoneinfo import ZoneInfo as _zi_e1
+    import DECLINER_LES_STRATEGIES as _DECL
+    _instant = _dt_e1.datetime.now(_zi_e1("Europe/Paris")).isoformat(timespec="seconds")
+    try:
+        _hors, _lu_decl = versions_non_declarees(base, sid, versions, contrat, _DECL, _instant)
+    except ValueError as e:
+        print("ARRÊT : la déclaration datée n'a pas pu être lue (R-734) : %s. Rien n'est joué." % e)
+        return 2
+    if _hors is None:
+        print("DÉCLARATION (E1) : AUCUNE — %s ; ce jeu ne peut mener à aucun verdict (la porte du juge refuse une fiche"
+              " sans déclaration datée)" % _lu_decl)
+    elif _hors:
+        return arreter("%d version(s) hors de la combinatoire déclarée (E1, A-1199, %s) : %s%s. Rien n'est joué."
+                       % (len(_hors), _lu_decl, " ‖ ".join(_hors[:5]), " ‖ …" if len(_hors) > 5 else ""))
+    else:
+        print("DÉCLARATION (E1) : les %d versions figurent dans la combinatoire déclarée (%s)" % (len(versions), _lu_decl))
+    # LOT R3A (A-1197, E2-5 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : lancé par l'enchaîneur, le figé est celui que nomme la
+    # déclaration de la mère, lue au même instant qu'E1 ; le texte de l'option est confronté au contrat (R-708)
+    if types_de_la_declaration:
+        if getattr(contrat, "OPTION_TYPES_DE_LA_DECLARATION", None) != OPTION_TYPES_DE_LA_DECLARATION:
+            print("ARRÊT : option %s différente du contrat (%r). Rien n'est joué."
+                  % (OPTION_TYPES_DE_LA_DECLARATION, getattr(contrat, "OPTION_TYPES_DE_LA_DECLARATION", None)))
+            return 2
+        try:
+            case_types, _refus_decl = case_des_types_de_la_declaration(base, sid, contrat, _instant)
+        except ValueError as e:
+            print("ARRÊT : la déclaration datée n'a pas pu être lue (R-734) : %s. Rien n'est joué." % e)
+            return 2
+        # RÉUNION 3 (03-12-2026, question 1 du lot R3A ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160) : sans AUCUNE
+        # déclaration (E1 l'a dit au même instant), le jeu n'est pas un jugement : figé du contrat, aucun verdict.
+        case_types, _dire_fige, _arret_fige = fige_du_jeu(case_types, _refus_decl, _hors is None)
+        if _arret_fige:
+            return arreter("TYPES DE MARCHÉ (E2-1, A-1197) : %s. Rien n'est joué." % _dire_fige)
+        print("TYPES DE MARCHÉ : %s" % (_dire_fige % sid))
 
     mnemo = J.table_mnemoniques(J.trouver(base, "REFERENTIEL_VALEURS"))
     # LES COURS PASSENT PAR LE LECTEUR UNIQUE, COMME DANS `main` DU JUGE (A-577, étape 1, 27-10-2026) : ce
@@ -1496,6 +2060,23 @@ def main():
         if refus_c:
             return arreter("COUVERTURE DES COURS INSUFFISANTE : %s ; le fichier %s ne couvre pas la période déclarée "
                            "par la fiche %s. Rien n'est joué." % (refus_c, f_cours_rel, sid))
+        # LE NOMBRE DE SÉANCES CONFRONTÉ AU TÉMOIN FIGÉ (lot M2, 03-12-2026 ; E3-CONTROLE-20-ANS, A-1211) : la période
+        # est contrôlée ci-dessus par ses deux bouts ; ici, entre ces bouts, les séances lues doivent être EXACTEMENT
+        # celles du témoin figé des 20 ans (nommé par PREPARER_LA_MOULINETTE_D_ESSAI.COURS_DES_VINGT_ANS, R-708).
+        import PREPARER_LA_MOULINETTE_D_ESSAI as _PMT
+        if not os.path.isfile(os.path.join(base, _PMT.COURS_DES_VINGT_ANS)):
+            print("NOMBRE DE SÉANCES : NON CONFRONTÉ — le témoin figé %s est absent de la racine" % _PMT.COURS_DES_VINGT_ANS)
+        else:
+            try:
+                _sem_t = seances_du_temoin_fige(base, _PMT.COURS_DES_VINGT_ANS, contrat.FICHIERS_DE_COURS_FIGES)
+            except ValueError as e:
+                return arreter("TÉMOIN FIGÉ DES 20 ANS ILLISIBLE : %s. Rien n'est joué." % e)
+            _refus_n, _n_lues, _n_t = seances_qui_different_du_temoin(seances_lues, _sem_t)
+            print("NOMBRE DE SÉANCES : %d lues, %d au témoin figé sur la même période%s"
+                  % (_n_lues, _n_t, "" if _refus_n is None else " — ÉCART"))
+            if _refus_n:
+                return arreter("NOMBRE DE SÉANCES DIFFÉRENT DU TÉMOIN FIGÉ (E3-CONTROLE-20-ANS) : %s ; fichier %s. "
+                               "Rien n'est joué." % (_refus_n, f_cours_rel))
         # EN CHAÎNE « 20 ANS », LA FICHE DOIT DÉCLARER LES 20 ANS (V1-1, 27-11-2026) : le nom du fichier des 20 ans vit
         # dans PREPARER_LA_MOULINETTE_D_ESSAI (`COURS_DES_VINGT_ANS`, lu aussi par l'enchaîneur), jamais recopié ici.
         import PREPARER_LA_MOULINETTE_D_ESSAI as _PM
@@ -1542,6 +2123,22 @@ def main():
         return arreter("aucune séance des 70 %% ne reste avant la bande retirée (%d séances avant la frontière %s)"
                        % (largeur, frontiere))
     cours_du_jeu = {v: [b for b in s_ if b["date"] <= derniere] for v, s_ in cours.items()}
+    # LES TYPES DE MARCHÉ, LUS AVANT TOUT JEU (lot M, E2-1, E2-5, A-1222) : le figé nommé (option, sinon le contrat) et
+    # le découpage du jour même, sur les seules séances de la partie de réglage. Illisible, changé ou absent : arrêt.
+    if case_types is None:
+        case_types = contrat.TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE
+    try:
+        decoupages = lire_les_types_de_marche(base, mod_jug, case_types,
+                                              [d for d in seances_fiche if d <= derniere])
+    except (ValueError, OSError, KeyError) as e:
+        return arreter("TYPES DE MARCHÉ ILLISIBLES (E2-1) : %s. Rien n'est joué." % e)
+    print("TYPES DE MARCHÉ : %s · découpage du jour même · %d séances de la partie de réglage typées"
+          % (case_types, len(decoupages["jour_meme"])))
+    # E4-3 (réunion 2) : le seuil de la perte à coup sûr, lu dans la loi comme la porte le lit ; illisible : arrêt
+    try:
+        seuil_type = seuil_du_type_perdant(base, mod_jug)
+    except (ValueError, OSError) as e:
+        return arreter("SEUIL DU TYPE PERDANT ILLISIBLE (E4-3) : %s. Rien n'est joué." % e)
     print("PARTIE DE RÉGLAGE : frontière 70/30 %s · bande retirée de %d séances (horizon chiffré le plus long %d) · "
           "cours lus jusqu'au %s, rien après : ni la bande ni les 30 %% ne sont lus (R-505 v2, étape 3 ; A-1078)"
           % (frontiere, largeur, h_max, derniere))
@@ -1822,7 +2419,7 @@ def main():
                           "bareme": b_res, "empreinte_du_bareme": empreinte_bareme,
                           "fin_ecrite_dans_la_fiche": bornes[1],
                           "cours_joues": f_cours_rel, "empreinte_des_cours": empreinte_cours,
-                          "frontiere_70_30": frontiere}
+                          "frontiere_70_30": frontiere, "types_de_marche_figes": case_types}
                 # UNE VERSION « SANS DÉLAI » EST JOUÉE COMME LES AUTRES (28-11-2026, A-1106) : sa coupure est la purge
                 # de `coupure_70_30` (horizon « aucune »), appelée par `partie_de_reglage` comme pour un horizon fixe.
                 ops_r = []
@@ -1832,6 +2429,19 @@ def main():
                 emb_v, r70 = partie_de_reglage(mod_jug, ops_r, seances_fiche, COMMUN.lire_horizon_ou_aucune(v["horizon"]),
                                                frontiere)
                 ops_par_version[v["id_version"]] = (ops_r, r)   # pour les séries quotidiennes (lot SERIESK)
+                # LOT M : par type de marché (E3-MESURES-PAR-TYPE, A-1220 ②) et l'alerte sans vente (E3-S1)
+                _h_v = COMMUN.lire_horizon_ou_aucune(v["horizon"])
+                par_type = mesures_par_type(mod_jug, ops_r, seances_fiche, _h_v, frontiere, decoupages, r70 or {"n": 0},
+                                            contrat)
+                par_type["operations_70_au_dela_de_l_alerte"] = operations_au_dela_de_l_alerte(
+                    mod_jug, ops_r, seances_fiche, _h_v, frontiere, contrat.SEANCES_DE_L_ALERTE_SANS_VENTE)
+                # LOT R3B : le nombre retiré par la purge, AFFICHÉ au verdict (AFF-RETIRES-PAR-LA-PURGE, A-1106)
+                par_type[contrat.COLONNE_DES_RETIREES_PAR_LA_PURGE_70] = retirees_par_la_purge_70(
+                    mod_jug, ops_r, seances_fiche, _h_v, frontiere)
+                # RÉUNION 2 : la condition 3 du tri (E4-3), là où la version joue, jour même, sur les 70 %
+                import MODULE_QUAND_JOUER as _QJ
+                par_type.update(types_perdants_70(mod_jug, ops_r, seances_fiche, _h_v, frontiere, decoupages,
+                                                  fusion.get("quand_jouer") or _QJ.TOUJOURS, seuil_type, contrat))
                 if v is ident_v[0] and (r["n"], r.get("wr_exact"), r.get("net")) != (
                         ref_jouee["n"], ref_jouee.get("wr_exact"), ref_jouee.get("net")):
                     raise ValueError("la version %s, identique à la fiche, ne retrouve pas la fiche sur la période"
@@ -1868,7 +2478,7 @@ def main():
                             # restent ouvertes ne s'écrit plus « 0 opération, 0,00 € » sans trace.
                             "operations_a_part_fin_des_donnees": r.get("fin_des_donnees", {}).get("n", 0),
                             "gain_net_euros_a_part_fin_des_donnees": "%.2f" % r.get("fin_des_donnees", {}).get(
-                                "net", 0.0)}, **colonne_d_essai)))
+                                "net", 0.0)}, **dict(par_type, **colonne_d_essai))))
                 if i % 250 == 0:
                     print("  %d / %d" % (i, len(jouees)), flush=True)
         if invariant_faux:

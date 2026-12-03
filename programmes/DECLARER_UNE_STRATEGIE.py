@@ -532,6 +532,21 @@ def lire_la_declaration(racine, fiche_id, instant_du_regard):
                 pass                                    # le défaut de forme le dira (defauts_par_champ)
     for champ, raison in defauts_par_champ(ligne).items():
         defaut(champ, raison)
+    # P-ANNEES-JAMAIS-VUES (lot R3A, 03-12-2026 ; A-1063, A-1231, lecture la plus stricte, DÉLÉGUÉ — À REVOIR PAR
+    # JEAN-LUC) : des résultats de N'IMPORTE QUELLE stratégie regardés sur les années d'examen le jour de la règle de
+    # l'univers ou avant → la règle a pu en profiter : NON JUGEABLE (champ date_regle_univers), AVANT tout regard. Une
+    # fiche en COMPOSITION DU JOUR (A-780) ne choisit pas ses actions : non concernée (tri du 03-12-2026, Q4).
+    if ligne is not None and (ligne.get("date_regle_univers") or "").strip():
+        _fiche_u = (C.lire_les_fiches(racine).get(fiche_id) or {}).get("univers") or ""
+        if not _fiche_u.strip().upper().startswith(C.UNIVERS_COMPOSITION_DU_JOUR.upper()):
+            _avant, _r_av = T.regards_avant_la_regle_de_l_univers(racine, ligne.get("annees_d_examen"),
+                                                                  ligne.get("date_regle_univers"))
+            if _avant is None:
+                defaut("date_regle_univers", "regards antérieurs à la règle de l'univers non mesurables : %s" % _r_av)
+            elif _avant:
+                defaut("date_regle_univers", "des résultats sur les années d'examen ont été regardés le %s ou avant, "
+                       "jour de la règle de l'univers (%d regard(s), dont %s) : la règle a pu en profiter (A-1063)"
+                       % (ligne.get("date_regle_univers"), len(_avant), ", ".join(_avant[:3])))
     if ligne is not None:
         calculees, raison = {}, ""
         try:

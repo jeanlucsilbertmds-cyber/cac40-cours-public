@@ -88,6 +88,10 @@ import CONTRATS_DES_FICHIERS as C  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
 DOSSIER = next(ch for ch, (contrat, _e, _l) in C.FICHIERS_A_VENIR.items() if contrat == "NATURES_DES_ENTREES_D_ESSAI")
+# LE DOSSIER DES VERDICTS (réunion 3, VERDICT-FICHIER ; lieu tranché par le lot R3A, tri Q9, DÉLÉGUÉ — À REVOIR PAR
+# JEAN-LUC) : sur la BRANCHE DES REGARDS, en ajout seul, à côté du registre ; nommé au contrat (FICHIERS_A_VENIR).
+DOSSIER_DES_VERDICTS = next(ch for ch, (contrat, _e, _l) in C.FICHIERS_A_VENIR.items() if contrat == "VERDICT")
+DOSSIERS_DE_LA_BRANCHE_DES_REGARDS = (DOSSIER, DOSSIER_DES_VERDICTS)
 # LES CASES QUE L'HYPOTHÈSE PORTE, telles que le contrat les énumère dans le commentaire de `hypothese`
 # (ENTREE_PREENREGISTREMENT) : sans l'une d'elles, deux calculs différents auraient la même empreinte. DEPUIS LE
 # 14-11-2026 (CARNET partie 1 ; superviseur R-759, §4.3) l'hypothèse CONTIENT l'empreinte des réglages
@@ -332,18 +336,21 @@ def _sommet_distant(racine):
     return sortie.decode().strip(), ""
 
 
-def _pousser_l_entree(racine, nom, octets):
-    """Ajoute `registre_essais/<nom>.json` à la branche des regards, par un commit poussé sans forçage.
+def _pousser_l_entree(racine, nom, octets, dossier=None):
+    """Ajoute `<dossier>/<nom>.json` à la branche des regards (le registre par défaut), par un commit poussé sans forçage.
 
     ① RÔLE — Rendre l'inscription visible de tout clone AVANT que l'appelant calcule.
     ② CONTEXTE D'APPEL — `_ecrire`, une fois par entrée.
-    ③ ENTRÉE — `racine` · `nom` : 16 caractères hexadécimaux · `octets` : le contenu de l'entrée.
-    ④ CONDITIONS D'ENTRÉE — Le dépôt distant joignable.
+    ③ ENTRÉE — `racine` · `nom` : 16 caractères hexadécimaux · `octets` : le contenu de l'entrée · `dossier` (réunion
+      3) : None (le registre, DOSSIER) ou un des DOSSIERS_DE_LA_BRANCHE_DES_REGARDS (`verdicts/` : `inscrire_un_verdict`).
+    ④ CONDITIONS D'ENTRÉE — Le dépôt distant joignable ; `dossier` admis (sinon ValueError, rien n'est poussé).
     ⑤ SORTIE — Aucune valeur : rend la main quand la poussée a réussi.
       [rend: rien]
     ⑥ TRAITEMENT — jusqu'à `poussees_des_regards` fois (lu au fichier des réglages, `_reglage`) : ① sommet distant (`_sommet_distant`), inconnu → tentative
       perdue · ② l'entrée y est déjà → FileExistsError · ③ objet de l'entrée (`hash-object -w`), sous-arbre du
-      dossier = celui du sommet plus l'entrée (`mktree`), arbre racine = ce seul dossier · ④ `commit-tree`, parent =
+      dossier = celui du sommet plus l'entrée (`mktree`), arbre racine = celui du sommet, ce dossier remplacé
+      (RÉUNION 3 : les AUTRES dossiers du sommet sont GARDÉS — avant, l'arbre racine ne portait que ce dossier, et un
+      `verdicts/` aurait été effacé au commit suivant du registre) · ④ `commit-tree`, parent =
       le sommet (aucun s'il n'y a pas de branche) · ⑤ `git push <distant> <commit>:<branche>` SANS forçage ; refusée
       (un autre a poussé entre-temps) → recommencer sur le nouveau sommet.
     ⑦ UNITÉ — Des tentatives.
@@ -353,14 +360,18 @@ def _pousser_l_entree(racine, nom, octets):
       s'applique pas. Le commit est fait par la plomberie de git, sans toucher l'index ni le disque de travail.
     ⑨ CE QUI CLOCHE — ① L'identité du commit est celle du registre (« registre des essais »), pas celle de l'agent :
       choix technique de la mission REGARD, sans incidence sur l'ordre (lu par l'histoire, jamais par les dates).
-      ② La branche des regards ne porte QUE le dossier du registre ; un fichier d'un autre dossier poussé par un tiers
-      serait perdu au commit suivant (non contrôlé).
+      ② (réunion 3) Les dossiers du sommet sont gardés tels quels ; un FICHIER posé à la racine de la branche par un
+      tiers l'est aussi (ls-tree du sommet entier), il n'est pas contrôlé.
     ⑩ EFFET — Écrit des objets git ; pousse ; met à jour la référence de suivi.
     ⑪ TERMINAISON — Rend la main ; lève FileExistsError ou RuntimeError ; git peut ne pas revenir.
       [sort: non]
     """
     distant, ref, _suivi = _depot_des_regards()
-    dossier = DOSSIER.rstrip("/")
+    if dossier is None:
+        dossier = DOSSIER
+    if dossier not in DOSSIERS_DE_LA_BRANCHE_DES_REGARDS:
+        raise ValueError("branche des regards : dossier %r non admis (%s)" % (dossier, DOSSIERS_DE_LA_BRANCHE_DES_REGARDS))
+    dossier = dossier.rstrip("/")
     git = git_de(racine)
     ligne, raison = _reglage(racine, "poussees_des_regards", ENTIER_POSITIF)
     if ligne is None:
@@ -372,8 +383,14 @@ def _pousser_l_entree(racine, nom, octets):
         if sommet is None:
             raisons.append(raison)
             continue
-        lignes = []
+        lignes, racine_du_sommet = [], []
         if sommet:
+            # RÉUNION 3 : l'arbre racine du sommet, pour GARDER les autres dossiers (registre ↔ verdicts)
+            code_r, sortie_r = git("ls-tree", sommet)
+            if code_r != 0:
+                raisons.append("ls-tree de la racine impossible au sommet %s" % sommet[:12])
+                continue
+            racine_du_sommet = [l for l in sortie_r.decode().splitlines() if l.partition("\t")[2] != dossier]
             code, sortie = git("ls-tree", sommet, dossier + "/")
             if code != 0:
                 raisons.append("ls-tree impossible au sommet %s" % sommet[:12])
@@ -389,7 +406,8 @@ def _pousser_l_entree(racine, nom, octets):
             continue
         lignes.append("100644 blob %s\t%s.json" % (blob.decode().strip(), nom))
         code, sous_arbre = git("mktree", entree="".join(l + "\n" for l in lignes).encode())
-        code2, arbre = git("mktree", entree=("040000 tree %s\t%s\n" % (sous_arbre.decode().strip(), dossier)).encode())
+        code2, arbre = git("mktree", entree="".join(l + "\n" for l in racine_du_sommet + [
+            "040000 tree %s\t%s" % (sous_arbre.decode().strip(), dossier)]).encode())
         if code != 0 or code2 != 0:
             raisons.append("mktree impossible")
             continue
@@ -409,6 +427,41 @@ def _pousser_l_entree(racine, nom, octets):
         raisons.append("poussée refusée (code %d) : %s" % (code, err.strip()[:160]))
     raise RuntimeError("registre des essais : entrée %s non inscrite après %d tentatives : %s"
                        % (nom, tentatives, " | ".join(raisons)))
+
+
+def inscrire_un_verdict(racine, verdict):
+    """Inscrit UN verdict, objet au contrat VERDICT, sur la branche des regards (`verdicts/<nom>.json`), en ajout seul ;
+    rend son nom.
+
+    ① RÔLE — L'écrivain du verdict (ligne VERDICT-FICHIER de la grille R-505 v2 ; R-505 ⑫ : « écrire le verdict dans un
+      fichier, avec sa date, le nom de sa règle, k, le seuil, l'empreinte du code du juge, et le premier contrôle qui
+      bloque » ; R-505 ③ : « un verdict ne se réécrit jamais : rejuger crée une nouvelle entrée, datée »).
+    ② CONTEXTE D'APPEL — Destiné à la porte du juge, après `JUGER_UNE_FICHE.composer_le_verdict` (l'appel par la porte
+      n'est PAS branché à la réunion 3) ; l'épreuve tests/EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py (U5).
+    ③ ENTRÉE — `racine` · `verdict` : un dictionnaire au contrat VERDICT.
+    ④ CONDITIONS D'ENTRÉE — Celles de `_pousser_l_entree`.
+    ⑤ SORTIE — UNE valeur : le nom (16 caractères hexadécimaux, empreinte des octets écrits).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `C.ecarts_d_une_entree(…, "VERDICT")` : un écart → ValueError, rien n'est poussé · ② JSON trié,
+      indenté, UTF-8 (comme `_ecrire`) · ③ `_pousser_l_entree` dans DOSSIER_DES_VERDICTS (une entrée existante →
+      FileExistsError : jamais réécrite).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Lieu tranché par le lot R3A (03-12-2026, tri Q9, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : la branche des
+      regards, ajout seul ; la porte exige un arbre de travail propre, rien n'y est écrit.
+    ⑨ CE QUI CLOCHE — ① Le dossier `verdicts/` n'est lu par personne pour k (COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE lit les
+      entrées RESULTAT du registre) : un verdict inscrit ne change aucun compte. ② L'ajout seul est, comme pour le
+      registre, une propriété de la lecture (⑨ ① de `_ecrire`).
+    ⑩ EFFET — Celui de `_pousser_l_entree`.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError, FileExistsError ou RuntimeError ; git peut ne pas revenir.
+      [sort: non]
+    """
+    ecarts = C.ecarts_d_une_entree("verdict à écrire", verdict, "VERDICT")
+    if ecarts:
+        raise ValueError("verdict hors contrat : " + " ; ".join(ecarts))
+    octets = (json.dumps(verdict, sort_keys=True, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
+    nom = hashlib.sha256(octets).hexdigest()[:16]
+    _pousser_l_entree(racine, nom, octets, DOSSIER_DES_VERDICTS)
+    return nom
 
 
 def preenregistrer(racine, fiche_id, hypothese, famille="NON_DECLARE", mere="", octets=None, declaration=None,
@@ -1568,6 +1621,53 @@ def regards_sur_les_annees(racine, annees_d_examen, fiche_id, sauf=()):
     if perimetre is None:
         return None, raison
     return _regards_dans(racine, entrees, examen, perimetre, sauf)
+
+
+def regards_avant_la_regle_de_l_univers(racine, annees_d_examen, date_regle_univers):
+    """Rend les regards de N'IMPORTE QUELLE stratégie sur les années d'examen, inscrits le jour de la règle de l'univers
+    ou avant.
+
+    ① RÔLE — P-ANNEES-JAMAIS-VUES (A-1063, A-1231 ; lot R3A, 03-12-2026) : « une stratégie ne se prouve jamais sur les
+      années qui ont servi à […] CHOISIR SES ACTIONS ». Si des résultats sur les années d'examen ont été regardés avant
+      que la règle qui choisit les actions soit écrite, cette règle a pu en profiter.
+    ② CONTEXTE D'APPEL — `DECLARER_UNE_STRATEGIE.lire_la_declaration` (donc la porte du juge, AVANT tout regard) ;
+      l'épreuve tests/EPREUVES_DU_LOT_R3A_Jeu_03-12-2026.py (cas R5).
+    ③ ENTRÉE — `racine` · `annees_d_examen` : « début..fin » · `date_regle_univers` : « AAAA-MM-JJ » (case de la
+      déclaration).
+    ④ CONDITIONS D'ENTRÉE — Le registre des essais se lit (branche des regards) ; le fichier des réglages du registre.
+    ⑤ SORTIE — DEUX valeurs : la liste triée des noms d'entrées PREENREGISTREMENT, toutes fiches, dont la période
+      touche les années d'examen et dont la date (AAAA-MM-JJ de `horodatage_paris`) est ANTÉRIEURE OU ÉGALE à la date
+      de la règle (vide : aucun) ; ou None si l'on ne sait pas ; et la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① années d'examen et date de la règle lues (illisibles → None) · ② registre lu (abîmé → None) ·
+      ③ `_regards_dans` sur le périmètre « toutes » (la même lecture que le regard unique, R-708 ; le réglage du
+      calibrage s'applique) · ④ garder ceux datés au plus tard le jour de la règle.
+    ⑦ UNITÉ — Des entrées ; des jours (heure de Paris).
+    ⑧ POURQUOI — LECTURE LA PLUS STRICTE (tri des questions du 03-12-2026, Q4 ; A-1231 ; règle de Jean-Luc « la plus
+      stricte prime » ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) : les résultats de N'IMPORTE QUELLE stratégie, pas
+      seulement de sa lignée (celle-ci est déjà couverte par le regard unique). Le jour même compte comme « avant » :
+      une date sans heure ne dit pas l'ordre (sens strict).
+    ⑨ CE QUI CLOCHE — ① Seuls les regards INSCRITS au registre se voient : ceux d'avant le registre (rejeux de C5 sur
+      2000-2023, n°26) ne sont pas vus (A-226) ; ils sont dans `part_regardee`. ② La date de la règle est celle que la
+      déclaration écrit, jamais confrontée à l'histoire du dépôt.
+    ⑩ EFFET — Lit le registre et les réglages.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import re as _re
+    examen = _bornes(annees_d_examen)
+    if examen is None:
+        return None, "années d'examen illisibles : %r" % (annees_d_examen,)
+    regle = (date_regle_univers or "").strip()
+    if not _re.fullmatch(r"\d{4}-\d{2}-\d{2}", regle):
+        return None, "date de la règle de l'univers illisible : %r" % (date_regle_univers,)
+    entrees, defauts = lire_le_registre(racine)
+    if defauts:
+        return None, "registre des essais abîmé : " + defauts[0]
+    vus, raison = _regards_dans(racine, entrees, examen, "toutes", ())
+    if vus is None:
+        return None, raison
+    return sorted(n for n in vus if str(entrees[n].get("horodatage_paris") or "")[:10] <= regle), ""
 
 
 def premier_regard(racine, annees_d_examen, fiche_id):

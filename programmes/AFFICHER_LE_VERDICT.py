@@ -161,7 +161,7 @@ def afficher_la_revente_au_hasard(rendu, mesures):
     """③ La REVENTE AU HASARD : mêmes achats, revente à une durée tirée parmi les durées observées.
     ① RÔLE — AFF-3 (A-1081 ③) · ② `afficher_le_verdict` · ③ rendu, mesures (`hasard` : le rendu du mode
     « revente », `ops`) · ④ — · ⑤ QUATRE valeurs : etat, p, confiance {tirages, gain_strategie_eur, gain_median_eur,
-    durees_observees, durees_nulles_portees_a_une}, raison [rend: 4] · ⑥ `_p_du_mode(…, "revente")` · ⑦ p sans
+    durees_observees, durees_nulles_rejouees_a_zero}, raison [rend: 4] · ⑥ `_p_du_mode(…, "revente")` · ⑦ p sans
     unité ; euros ; séances · ⑧ outil de compréhension du poids des sorties (Basso, Katz et McCormick) · ⑨ voir
     `MODULE_JUGEMENT._etalon_revente` ⑨ · ⑩ aucun · ⑪ rend la main [sort: non]"""
     p, n, r, h = _p_du_mode(mesures, "revente")
@@ -169,7 +169,7 @@ def afficher_la_revente_au_hasard(rendu, mesures):
         return INCONNU, None, None, r
     return MONTRE, p, {"tirages": n, "gain_strategie_eur": _net(mesures), "gain_median_eur": h.get("gain_median"),
                        "durees_observees": h.get("durees_observees"),
-                       "durees_nulles_portees_a_une": h.get("durees_nulles_portees_a_une")}, ""
+                       "durees_nulles_rejouees_a_zero": h.get("durees_nulles_rejouees_a_zero")}, ""
 
 
 def afficher_le_taux_face_au_point_mort(rendu, mesures):
@@ -197,28 +197,142 @@ def afficher_le_pire_cas_en_argent(rendu, mesures):
     return MONTRE, c["valeur"], None, ""
 
 
+# LA RAISON DE L'INCONNU D'AFF-6 (lot R3B, 03-12-2026), écrite une fois : la SOURCE est tranchée (A-210 décision 4,
+# validée le 15-08-2026 : « PX1GR est la bonne référence » ; A-315 ; tri des questions du 03-12-2026, ligne 8, A-1231),
+# la SÉRIE n'est pas au dépôt (recherche du 03-12-2026 dans donnees/ et etudes/ : aucun fichier de données ne porte
+# « PX1GR », « CAC 40 GR » ni « dividendes réinvestis » ; donnees/sources_indice/INDICE_CAC40.csv est l'indice des COURS).
+RAISON_SERIE_PX1GR_ABSENTE = ("INCONNU — série PX1GR absente : la source est tranchée (CAC 40 GR d'Euronext, PX1GR ; "
+                              "A-210, A-315, A-1231), sa série 2000-2026 n'est pas au dépôt — à relever par Cowork "
+                              "(note du lot R3B) ; rien n'est inventé")
+
+
 def afficher_l_achat_conservation(rendu, mesures):
-    """⑥ La comparaison à l'achat-conservation du CAC 40, dividendes réinvestis, frais compris — NON BRANCHÉE.
-    ① RÔLE — AFF-6 (A-1088, A-783) · ② `afficher_le_verdict` · ③ — · ④ — · ⑤ QUATRE valeurs [rend: 4] · ⑥ rendre
-    NON_BRANCHE avec la question · ⑦ — · ⑧ A-210 (décision 4, validée le 15-08-2026) nomme l'indice PX1GR et le
-    chiffre par GOOGLEFINANCE, éteint depuis le 10-09-2026 ; aucune décision ne dit d'où vient la série sur 20 ans ·
-    ⑨ question Q10 du plan, posée par le lot A · ⑩ aucun · ⑪ rend la main [sort: non]"""
-    return NON_BRANCHE, None, None, ("source de la série « CAC 40 dividendes réinvestis » sur 20 ans non décidée "
-                                     "(question Q10, lot A) : rien n'est inventé")
+    """⑥ La comparaison à l'achat-conservation du CAC 40, dividendes réinvestis, frais compris — INCONNU, série absente.
+    ① RÔLE — AFF-6 (A-1088, A-783) · ② `afficher_le_verdict` · ③ — · ④ — · ⑤ QUATRE valeurs : INCONNU, None, None,
+    RAISON_SERIE_PX1GR_ABSENTE [rend: 4] · ⑥ rendre INCONNU avec la raison · ⑦ — · ⑧ la source n'est plus une question
+    (A-210 décision 4 : « PX1GR est la bonne référence » ; A-315 : « l'officiel viendra ensuite » ; tri A-1231) ; c'est
+    la DONNÉE qui manque : un état clair, jamais un chiffre inventé · ⑨ la ligne AFF-6 de la grille reste NON BRANCHÉE
+    tant que la série n'est pas versée et lue ici · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    return INCONNU, None, None, RAISON_SERIE_PX1GR_ABSENTE
+
+
+def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
+    """La CARTE DES RÉGLAGES VOISINS d'une version, sur les 70 %, lue dans les résultats de TOUTES les versions jouées.
+
+    ① RÔLE — Le mesureur d'AFF-7 (lot R3B, 03-12-2026) : un DIAGNOSTIC affiché, sans seuil couperet (A-1066).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`, une fois par fiche jugée ; l'épreuve
+      tests/EPREUVES_DU_LOT_R3B_Jeu_03-12-2026.py (cas VO1).
+    ③ ENTRÉE — `lignes` : les lignes du fichier RESULTATS_DES_VERSIONS assemblé de la chaîne (une par version jouée) ·
+      `id_version` : la version jugée · `voisinage` : {paramètre : ligne} de donnees/combinatoires/VOISINAGE.csv (la
+      grille que la moulinette joue : `pas`, `minimum`, `maximum`, `liste`) · `reglages_du_juge` : le rendu de
+      `COMMUN.lire_reglages_du_voisinage_du_juge` sur donnees/combinatoires/VOISINAGE_DU_JUGE.csv (`bougent`,
+      `pas_de_part_et_d_autre`, `croisement`).
+    ④ CONDITIONS D'ENTRÉE — Les lignes portent les colonnes du contrat RESULTATS_DES_VERSIONS.
+    ⑤ SORTIE — DEUX valeurs : la carte, ou None ; la raison (vide si la carte est faite). La carte : {centre, bougent,
+      pas_de_part_et_d_autre, croisement, attendus (nombre de voisins de la grille), trouves (joués), gagnants_70
+      (voisins au gain des 70 % > 0 €, COMPTÉ pour information, aucun seuil), voisins [{id_version, tp, sl, horizon,
+      operations_70, gain_net_euros_70}], manquants [« tp=… sl=… horizon=… »]}.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① la ligne de la version jugée · ② pour chaque réglage qui bouge : la GRILLE ORDONNÉE de VOISINAGE.csv
+      (la `liste` si elle est écrite ; sinon les valeurs de `COMMUN.voisins`, la seule fonction qui entoure une valeur,
+      R-708, avec `pas_de_part_et_d_autre` pas de chaque côté), lue par `DECLINER_LES_STRATEGIES.normaliser` ; les
+      valeurs à au plus `pas_de_part_et_d_autre` crans de celle de la version · ③ les combinaisons (produit, ou un
+      réglage à la fois), la version elle-même exclue · ④ chaque combinaison cherchée parmi les lignes de MÊME univers
+      et de MÊME « quand jouer », chaque réglage lu par `DECLINER_LES_STRATEGIES.reglage_d_une_version` (la lecture du
+      contrôle de la déclaration) · ⑤ trouvée → ses chiffres des 70 % ; sinon nommée parmi les manquants.
+    ⑦ UNITÉ — Euros (gain des 70 %, frais, taxe et glissement payés : colonne `gain_net_euros_70`) ; opérations ; crans
+      de la grille.
+    ⑧ POURQUOI — A-1066 (Jean-Luc, 27-11-2026 à 13h25) : la règle « tous les réglages voisins doivent gagner » est
+      remplacée par la probabilité de surapprentissage ; « la carte des voisins reste AFFICHÉE comme diagnostic, sans
+      seuil couperet ». Les voisins sont ceux de la GRILLE JOUÉE (VOISINAGE.csv) : seuls eux ont des résultats ; le
+      nombre de crans et le croisement viennent du réglage du juge (VOISINAGE_DU_JUGE.csv, R-505 ⑩ : « les 26 voisins »
+      = un cran, produit), jamais du code.
+    ⑨ CE QUI CLOCHE — ① L'amplitude « ±10 % » de VOISINAGE_DU_JUGE.csv (DÉL-D36) N'EST PAS appliquée : des valeurs à
+      ±10 % ne sont pas jouées par la moulinette, elles n'ont aucun résultat ; la carte montre les crans de la grille
+      jouée. ② « gagnants_70 » compte au-dessus de 0 € : c'est un compte affiché, pas un seuil (la loi n'en fixe
+      aucun). ③ La version jugée doit être dans les lignes : une fiche non marquée de moulinette n'a pas de carte.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import itertools
+    import COMMUN
+    import DECLINER_LES_STRATEGIES as D
+    centre = next((l for l in lignes if l.get("id_version") == id_version), None)
+    if centre is None:
+        return None, "version %s absente des résultats assemblés" % id_version
+    bougent = list(reglages_du_juge["bougent"])
+    n = int(reglages_du_juge["pas_de_part_et_d_autre"])
+    autour = {}
+    for p in bougent:
+        regle = voisinage.get(p)
+        if regle is None:
+            return None, "réglage %s absent de VOISINAGE.csv" % p
+        _b, lu = D.reglage_d_une_version(centre, p)
+        if lu is None:
+            return None, "réglage %s de la version illisible : %r" % (p, centre.get(p))
+        liste = [x.strip() for x in (regle.get("liste") or "").split(";") if x.strip()]
+        if liste:
+            grille = [D.normaliser(p, x) for x in liste]
+            if any(g is None for g in grille):
+                return None, "liste de VOISINAGE.csv illisible pour %s" % p
+            cles = [g[0] for g in grille]
+            if lu[0] not in cles:
+                return None, "réglage %s=%s hors de la liste de VOISINAGE.csv" % (p, centre.get(p))
+            i = cles.index(lu[0])
+            autour[p] = cles[max(0, i - n): i + n + 1]
+        else:
+            if not isinstance(lu[0], (int, float)):
+                return None, "réglage %s=%s : un mot, sans liste écrite à VOISINAGE.csv" % (p, centre.get(p))
+            vals = COMMUN.voisins(float(lu[0]), dict(regle, de_part_et_d_autre=n))
+            autour[p] = [D.normaliser(p, repr(v))[0] for v in vals]
+    fixes = {p: D.reglage_d_une_version(centre, p)[1] for p in ("univers", "quand_jouer")}
+    index = {}
+    for l in lignes:
+        if any(D.reglage_d_une_version(l, p)[1] != fixes[p] for p in fixes):
+            continue
+        cle = tuple((D.reglage_d_une_version(l, p)[1] or (None,))[0] for p in bougent)
+        index.setdefault(cle, l)
+    moi = tuple(D.reglage_d_une_version(centre, p)[1][0] for p in bougent)
+    if reglages_du_juge["croisement"] == "produit":
+        combinaisons = [c for c in itertools.product(*(autour[p] for p in bougent)) if c != moi]
+    else:
+        combinaisons = [tuple(v if q == p else moi[j] for j, q in enumerate(bougent))
+                        for p in bougent for v in autour[p] if v != moi[bougent.index(p)]]
+    voisins, manquants = [], []
+    for c in combinaisons:
+        l = index.get(c)
+        if l is None:
+            manquants.append(" ".join("%s=%s" % (p, v) for p, v in zip(bougent, c)))
+            continue
+        voisins.append({"id_version": l.get("id_version"), "tp": l.get("tp"), "sl": l.get("sl"),
+                        "horizon": l.get("horizon"), "operations_70": l.get("operations_70"),
+                        "gain_net_euros_70": l.get("gain_net_euros_70")})
+
+    def _gain(v):
+        try:
+            return float(v["gain_net_euros_70"])
+        except (TypeError, ValueError):
+            return None
+    return {"centre": id_version, "bougent": bougent, "pas_de_part_et_d_autre": n,
+            "croisement": reglages_du_juge["croisement"], "attendus": len(combinaisons), "trouves": len(voisins),
+            "gagnants_70": sum(1 for v in voisins if (_gain(v) or 0.0) > 0.0), "voisins": voisins,
+            "manquants": manquants}, ""
 
 
 def afficher_les_reglages_voisins(rendu, mesures):
-    """⑦ La carte des réglages voisins, sans seuil couperet — NON BRANCHÉE tant qu'aucun mesureur n'existe.
-    ① RÔLE — AFF-7 (A-1066) · ② `afficher_le_verdict` · ③ mesures (`mesures_externes`) · ④ — · ⑤ QUATRE valeurs
-    [rend: 4] · ⑥ PROPRIÉTÉ : le contrat nomme-t-il un mesureur des voisins ? non → NON_BRANCHE ; oui → la mesure
-    reçue, ou INCONNU · ⑦ — · ⑧ un mesureur branché plus tard rend cet affichage vivant sans retoucher ce fichier ·
-    ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
-    if not C.MESUREURS_DU_JUGE.get("voisins"):
-        return NON_BRANCHE, None, None, "aucun mesureur des réglages voisins (MESUREURS_DU_JUGE[\"voisins\"] vide)"
-    m = (mesures.get("mesures_externes") or {}).get("voisins")
-    if m is None:
-        return INCONNU, None, None, "mesure des voisins non reçue"
-    return MONTRE, m, None, ""
+    """⑦ La carte des réglages voisins, sans seuil couperet, sur les 70 % (lot R3B).
+    ① RÔLE — AFF-7 (A-1066) · ② `afficher_le_verdict` · ③ mesures (`carte_des_voisins`, `raisons_des_70`, posés par
+    `mesures_de_la_porte` depuis `JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`) · ④ — · ⑤ QUATRE valeurs : etat,
+    la carte (voir `carte_des_reglages_voisins`), None, raison [rend: 4] · ⑥ la carte reçue → MONTRE ; absente →
+    INCONNU avec la raison de la porte · ⑦ euros ; opérations · ⑧ A-1066 : affichée, jamais un contrôle — la carte ne
+    passe PAS par `MESUREURS_DU_JUGE["voisins"]` (qui nourrit le drapeau ⑩ de la grille, encore une condition en cas 1)
+    · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    carte = mesures.get("carte_des_voisins")
+    if not isinstance(carte, dict):
+        return INCONNU, None, None, ((mesures.get("raisons_des_70") or {}).get("carte_des_voisins")
+                                     or "carte des voisins non reçue de la porte")
+    return MONTRE, carte, None, ""
 
 
 def afficher_le_gain_moyen(rendu, mesures):
@@ -328,15 +442,16 @@ def afficher_les_deux_probabilites(rendu, mesures):
 
 def afficher_les_retires_par_la_purge(rendu, mesures):
     """Le nombre d'opérations retirées par la purge (A-1106), lu dans `mesures["purge"]` (rendu de `coupure_70_30`).
-    ① RÔLE — AFF-RETIRES-PAR-LA-PURGE · ② `afficher_le_verdict` · ③ mesures · ④ — · ⑤ QUATRE valeurs : etat,
-    n_purgees, confiance {n_ecartes, embargo_seances}, raison [rend: 4] · ⑥ lire · ⑦ des opérations · ⑧ R-505 v2 ⑥ :
-    « leur nombre est affiché » · ⑨ la porte ne joue que les 30 % ; la purge se fait sur les 70 % (moulinette) et
-    RESULTATS_DES_VERSIONS ne porte pas ce nombre : NON_BRANCHE tant que la porte ne le reçoit pas (lot M) ·
-    ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-RETIRES-PAR-LA-PURGE · ② `afficher_le_verdict` · ③ mesures (`purge`, `raisons_des_70`) · ④ — ·
+    ⑤ QUATRE valeurs : etat, n_purgees, confiance {n_ecartes, embargo_seances}, raison [rend: 4] · ⑥ lire · ⑦ des
+    opérations · ⑧ R-505 v2 ⑥ : « leur nombre est affiché » · ⑨ la purge se fait sur les 70 % (moulinette) : depuis le
+    lot R3B, JOUER écrit le nombre dans RESULTATS_DES_VERSIONS (CONTRATS.COLONNE_DES_RETIREES_PAR_LA_PURGE_70) et la
+    porte le lit (`JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`) ; non reçu (fiche non marquée de moulinette,
+    fichier sans la colonne) → INCONNU avec la raison de la porte · ⑩ aucun · ⑪ rend la main [sort: non]"""
     p = mesures.get("purge")
     if not isinstance(p, dict) or "n_purgees" not in p:
-        return NON_BRANCHE, None, None, ("nombre retiré par la purge non reçu : il naît sur les 70 % (moulinette), "
-                                         "RESULTATS_DES_VERSIONS ne le porte pas (lot M)")
+        return INCONNU, None, None, ((mesures.get("raisons_des_70") or {}).get("purge")
+                                     or "nombre retiré par la purge non reçu de la porte")
     return MONTRE, p["n_purgees"], {"n_ecartes": p.get("n_ecartes"), "embargo_seances": p.get("embargo_seances")}, ""
 
 
@@ -429,6 +544,49 @@ def afficher_le_verdict(rendu, mesures):
     return sortie
 
 
+def composer_le_verdict(rendu, lu_par_la_porte):
+    """Compose l'objet VERDICT (contrat CONTRATS.VERDICT) d'un jugement, à partir du rendu et de ce que la porte a lu.
+
+    ① RÔLE — Réunion 3 (VERDICT-FICHIER, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : la composition, PURE, des 14 champs du
+      contrat ; la porte du juge (`JUGER_UNE_FICHE.donnees_du_verdict`) lit les fichiers, cette fonction ne lit rien.
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.donnees_du_verdict`, une fois par verdict ; l'épreuve de la réunion 3 (U5).
+    ③ ENTRÉE — `rendu` : le rendu de `JUGER_UNE_FICHE._rendre` (verdict, motif, premier_controle_bloquant,
+      seuil_de_preuve, controles, affichages) · `lu_par_la_porte` : {regle, date_verdict, fiche_id, cas, declaration,
+      k, k_detail, empreinte_code_juge, preenregistrement} (voir `donnees_du_verdict`).
+    ④ CONDITIONS D'ENTRÉE — `rendu` porte `controles` et `affichages` (sinon KeyError).
+    ⑤ SORTIE — UNE valeur : le dictionnaire, clés EXACTEMENT celles de CONTRATS.VERDICT, dans leur ordre.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① recopier les champs ; ② composer k (CONTRATS.K_DU_VERDICT) : `valeur` = k d'A-1082 (le nombre
+      qui divise la barre), `compte` = « versions_envoyees_par_ressemblance_et_strategies_jugees », `date_de_comptage`
+      = la date du verdict, `n_du_sharpe_degonfle` et `versions_jouees_couvertes` = N d'A-1239 et ses versions, lus au
+      détail du contrôle `sharpe_degonfle` (null s'il n'est pas mesuré) ; les champs du registre (lignes, fiches,
+      versions, témoins) restent null : k ne les compte plus depuis A-1082.
+    ⑦ UNITÉ — Celles du contrat.
+    ⑧ POURQUOI — R-505 ⑫ ; A-1082 et A-1239 : deux nombres DISTINCTS (k divise la barre ; N fait la barre du Sharpe
+      dégonflé), jamais confondus dans un même champ.
+    ⑨ CE QUI CLOCHE — ① Un `k` non entier (« INCONNU ») est recopié tel quel : le contrat ne confronte pas sa valeur
+      (⑨ ① de `_ecarts_d_un_verdict`). ② Les quatre champs du registre restent dans le contrat, null : à retirer sur
+      décision (R-751 ⑩, rien ne se supprime sans accord).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    sd = ((rendu.get("controles") or {}).get("sharpe_degonfle") or {})
+    det = sd.get("detail") if sd.get("etat") in ("PASSE", "BLOQUE") and isinstance(sd.get("detail"), dict) else {}
+    k = {c: None for c in C.K_DU_VERDICT}
+    k.update(valeur=lu_par_la_porte.get("k"), date_de_comptage=lu_par_la_porte.get("date_verdict"),
+             compte="versions_envoyees_par_ressemblance_et_strategies_jugees",
+             n_du_sharpe_degonfle=det.get("nombre_d_essais"), versions_jouees_couvertes=det.get("versions_couvertes"))
+    valeurs = {"regle": lu_par_la_porte.get("regle"), "date_verdict": lu_par_la_porte.get("date_verdict"),
+               "fiche_id": lu_par_la_porte.get("fiche_id"), "cas": lu_par_la_porte.get("cas"),
+               "declaration": lu_par_la_porte.get("declaration"), "verdict": rendu.get("verdict"),
+               "motif": rendu.get("motif") or "", "premier_controle_bloquant": rendu.get("premier_controle_bloquant"),
+               "k": k, "seuil_de_preuve": rendu.get("seuil_de_preuve"), "controles": rendu["controles"],
+               "affichages": rendu["affichages"], "empreinte_code_juge": lu_par_la_porte.get("empreinte_code_juge"),
+               "preenregistrement": lu_par_la_porte.get("preenregistrement")}
+    return {c: valeurs[c] for c in C.VERDICT}
+
+
 def mesures_de_la_porte(etat, entrees):
     """Rassemble, dans la porte du juge, ce que les afficheurs lisent.
 
@@ -437,19 +595,27 @@ def mesures_de_la_porte(etat, entrees):
     ③ ENTRÉE — `etat` : le dictionnaire du jugement (`decl`, `bornes`, `lu` quand ils existent) · `entrees` : les
       entrées de la grille (`ops`, `hasard`, `mesures_externes` quand elles existent).
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : {ops, hasard, mesures_externes, declaration, periode, k_du_registre} ; une clé absente
-      de l'état vaut None.
+    ⑤ SORTIE — UNE valeur : {ops, hasard, mesures_externes, declaration, periode, k_du_registre, purge,
+      carte_des_voisins, raisons_des_70} ; une clé absente de l'état vaut None.
       [rend: 1]
-    ⑥ TRAITEMENT — recopier les références ; la période = les deux bornes des années d'examen en texte AAAA-MM-JJ.
+    ⑥ TRAITEMENT — recopier les références ; la période = les deux bornes des années d'examen en texte AAAA-MM-JJ ;
+      `purge`, `carte_des_voisins` et `raisons_des_70` depuis `etat["mesures_des_70"]` (lot R3B : posé par
+      `JUGER_UNE_FICHE._avant_le_regard`, rendu de `mesures_des_70_pour_l_affichage`).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — `_rendre` ne reçoit que l'état et les entrées : la lecture se fait ici, à un endroit.
-    ⑨ CE QUI CLOCHE — `purge` n'est pas rempli : la porte ne reçoit pas le nombre de la moulinette (lot M).
+    ⑨ CE QUI CLOCHE — Une sortie ANTICIPÉE de la porte (avant le dernier geste de `_avant_le_regard`) n'a pas
+      `mesures_des_70` : les deux affichages sont alors INCONNU, dits.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     bornes = etat.get("bornes")
     periode = (bornes[0].isoformat(), bornes[1].isoformat()) if bornes else None
+    m70 = etat.get("mesures_des_70") or {}
     return {"ops": entrees.get("ops"), "hasard": entrees.get("hasard"),
             "mesures_externes": entrees.get("mesures_externes"), "declaration": etat.get("decl"),
-            "periode": periode, "k_du_registre": (etat.get("lu") or {}).get("k_du_registre")}
+            "periode": periode, "k_du_registre": (etat.get("lu") or {}).get("k_du_registre"),
+            "purge": m70.get("purge"), "carte_des_voisins": m70.get("carte_des_voisins"),
+            "raisons_des_70": m70.get("raisons") or {"purge": "mesures des 70 % non lues par la porte (sortie anticipée)",
+                                                      "carte_des_voisins": "mesures des 70 % non lues par la porte "
+                                                                           "(sortie anticipée)"}}

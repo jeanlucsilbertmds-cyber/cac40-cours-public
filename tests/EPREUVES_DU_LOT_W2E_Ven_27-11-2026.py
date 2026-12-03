@@ -14,7 +14,7 @@
 ③ ENTRÉE — argv[1] : la racine d'un dépôt (une COPIE : rien n'y est écrit, mais la règle du projet est de ne jamais éprouver
   sur le dépôt) · facultatif : `--saboter` (Z0 puis chaque sabotage) · `--cas=A,B` (ces cas seuls, sans sabotage).
 ④ CONDITIONS D'ENTRÉE — La racine porte programmes/, donnees/sources_indice/INDICE_CAC40.csv, donnees/REFERENTIEL_VALEURS*,
-  et le témoin des 20 ans (temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv, nommé par
+  et le témoin des 20 ans (temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv, nommé par
   PREPARER_LA_MOULINETTE_D_ESSAI.COURS_DES_VINGT_ANS, lu par cette constante : R-708).
 ⑤ SORTIE — UN code de sortie : 0 si tous les cas sont verts (et, avec --saboter, si chaque sabotage fait rougir au moins un
   de ses cas) ; 1 sinon ; 2 si un cas n'a pas pu tourner (exception) ou un argument est inconnu (R-734). [rend: 1]
@@ -131,6 +131,24 @@ def seance(d, o, h, l, c):
 
 # ───────────────────────── PIÈCE 1 — LE GLISSEMENT MESURÉ (A-1068) ─────────────────────────
 
+def cout_d_une_vente_a_l_objectif(G, P):
+    """Le coût du glissement d'une vente à l'objectif, par `cout_du_glissement`, confronté à l'ORACLE de l'article.
+    ① RÔLE — Lot R3A (03-12-2026) : donner aux cas G1 et G6 un appel RÉEL de `MODULE_GLISSEMENT.cout_du_glissement`,
+      la fonction de la ligne E3-GLISSEMENT, avec son résultat vérifié (le prouveur refusait G1 et G6 : ils
+      n'atteignaient pas la fonction). ② CONTEXTE D'APPEL — G1, G6. ③ ENTRÉE — les modules du glissement et des
+      positions. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : le coût rendu (euros) et le coût attendu (euros).
+      [rend: 2] ⑥ TRAITEMENT — 30 séances IDENTIQUES (plus haut 101, plus bas 99, clôture 100) : chaque paire a le même
+      écart de Corwin et Schultz, celui de l'oracle `oracle_cs`, donc la moyenne de la fenêtre aussi ; achat au rang 25,
+      vente « TP » au rang 28 à 104 € : attendu = (CAPITAL ÷ 100) × 104 × écart ÷ 2 (par défaut seule la vente en
+      séance paie, R-601). ⑦ UNITÉ — euros. ⑧ POURQUOI — une valeur calculée À PART (l'oracle recopié de l'article),
+      jamais par le module jugé. ⑨ CE QUI CLOCHE — l'estimateur forcé est CS (l'oracle est celui de CS), pas EDGE, le
+      principal. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    s = [seance("2025-02-%02d" % (k + 1), 100.0, 101.0, 99.0, 100.0) for k in range(30)]
+    v = G.cout_du_glissement(s, 25, {"pe": 100.0, "px": 104.0, "motif": "TP", "date_sortie": s[28]["date"]},
+                             estimateur="CS")["glissement_eur"]
+    return v, (P.CAPITAL / 100.0) * 104.0 * oracle_cs(101.0, 99.0, 100.0, 101.0, 99.0) / 2.0
+
+
 @cas("G1")
 def g1():
     """G1 — la formule sur trois paires construites : ordinaire, montée de nuit, écart négatif ramené à 0.
@@ -150,7 +168,11 @@ def g1():
     ok = ok and det[3].startswith("0.000000") and float(det[0].split("/")[0]) > 0 and float(det[2].split("/")[0]) > 0
     # un prix manquant : None, jamais un chiffre
     ok = ok and G.ecart_de_deux_seances({"high": 1, "low": 1}, {"high": 1, "low": 1, "close": 1}) is None
-    return ok, "obtenu/attendu : " + " · ".join(det)
+    # lot R3A : la formule MÈNE au coût d'une opération (cout_du_glissement), confronté à l'oracle
+    m = modules()
+    v_c, e_c = cout_d_une_vente_a_l_objectif(m["G"], m["P"])
+    ok = ok and e_c > 0 and abs(v_c - e_c) < 1e-9
+    return ok, "obtenu/attendu : " + " · ".join(det) + " · coût d'une vente TP %.6f/%.6f €" % (v_c, e_c)
 
 
 @cas("G2")
@@ -249,17 +271,27 @@ def g5():
 def g6():
     """G6 — `resumer` rend la somme du glissement et du gain glissement payé À CÔTÉ de `net`, jamais à sa place ; une
     liste sans glissement rend la forme d'avant. [rend: 1] [sort: non]"""
-    J = modules()["J"]
+    m = modules()
+    J = m["J"]
+    # lot R3A : le glissement de la première opération est CELUI que calcule cout_du_glissement (confronté à l'oracle),
+    # et `resumer` doit le reporter tel quel à côté de `net`
+    g_1, e_1 = cout_d_une_vente_a_l_objectif(m["G"], m["P"])
     # (28-11-2026, lot I1FIX) chaque opération porte sa date de sortie : depuis la réunion I1 (règle UNIQUE
     # `MODULE_JUGEMENT.est_non_terminee`, motif FIN_DES_DONNEES OU sortie absente, A-1100), une opération sans sortie est
     # NON TERMINÉE et `resumer` la met à part — ces opérations-ci, sans sortie, n'étaient plus résumées (KeyError 'net')
     ops = [{"net": 100.0, "motif": "TP", "date_sortie": "2026-01-05", "glissement": 30.0, "net_glissement_paye": 70.0},
            {"net": -50.0, "motif": "SL", "date_sortie": "2026-01-06", "glissement": 20.0, "net_glissement_paye": -70.0}]
     r = J.resumer(ops)
+    r1 = J.resumer([{"net": 100.0, "motif": "TP", "date_sortie": "2026-01-05", "glissement": g_1,
+                     "net_glissement_paye": 100.0 - g_1}])
+    ok_c = abs(g_1 - e_1) < 1e-9 and g_1 > 0 and abs(r1.get("glissement") - round(g_1, 2)) <= 0.005 and \
+        abs(r1.get("net_glissement_paye") - round(100.0 - g_1, 2)) <= 0.005
     r0 = J.resumer([{"net": 1.0, "motif": "TP", "date_sortie": "2026-01-05"}])
     ok = r["net"] == 50.0 and r.get("glissement") == 50.0 and r.get("net_glissement_paye") == 0.0 and \
-        "glissement" not in r0
-    return ok, str({k: r.get(k) for k in ("net", "glissement", "net_glissement_paye")})
+        "glissement" not in r0 and ok_c
+    return ok, str({k: r.get(k) for k in ("net", "glissement", "net_glissement_paye")}) + \
+        " · coût calculé %.4f € (oracle %.4f), résumé %s" % (g_1, e_1, {k: r1.get(k) for k in ("glissement",
+                                                                                              "net_glissement_paye")})
 
 
 @cas("G7")
@@ -383,7 +415,14 @@ def q1():
         ok = False
     except ValueError:
         pass
-    return ok, "toujours, AGITE, hausse+calme, mot inconnu"
+    # lot R3A : le réglage LU sert au filtre `admis` (la fonction de la ligne E3-QUAND-JOUER) — pour chaque type d'un
+    # découpage du jour même fabriqué, une date de ce type est jouée si et seulement si le réglage lu le contient
+    types = ("HAUSSE_CALME", "HAUSSE_AGITEE", "BAISSE_CALME", "BAISSE_AGITEE")
+    dec = Q.Decoupage("essai_q1", {"2020-01-%02d" % (k + 1): t for k, t in enumerate(types)}, True)
+    lus = Q.lire_quand_jouer("hausse + calme")
+    jeux = {t: Q.admis("hausse + calme", dec, "2020-01-%02d" % (k + 1)) for k, t in enumerate(types)}
+    ok = ok and jeux == {t: t in lus for t in types} and sum(jeux.values()) == 3
+    return ok, "toujours, AGITE, hausse+calme, mot inconnu · admis : %s" % jeux
 
 
 @cas("Q2")
