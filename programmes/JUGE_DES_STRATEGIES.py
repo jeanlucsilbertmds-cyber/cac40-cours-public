@@ -4122,10 +4122,15 @@ def _garde_du_regard_unique(qui, premiere, derniere, periode, recu, nom_du_modul
       27-11-2026) → rendre la main s'il couvre `qui` et `derniere` (`_reglage_valable`), lever sinon · ③ pas de reçu → lever · ④ reçu déjà lu
       dans ce processus → son entrée en mémoire, sans relire · ⑤ sinon le registre lu sur la branche des regards (`lire_le_registre`, après
       fetch ; il signale aussi un dépôt distant qui n'est pas le dépôt commun), sans défaut ; l'entrée nommée est un
-      PREENREGISTREMENT ; aucun RESULTAT ne la clôt ; sa fiche est `qui` (forme canonique) si `qui` est donné ; sa
+      PREENREGISTREMENT ; aucun RESULTAT ne la clôt ; si `qui` est donné, il (forme canonique) est la fiche du reçu —
+      ou, pour un reçu d'ENVOI (`TENIR_LE_REGISTRE_DES_ESSAIS.versions_d_un_recu_d_envoi`, lot M1FUS4), l'une de ses
+      versions, jamais sa mère ; sa
       fiche nomme `nom_du_module` s'il est donné ; sa période couvre `periode` (sans période : refus) — sinon lever.
     ⑦ UNITÉ — Des séances (dates AAAA-MM-JJ comparées en texte).
-    ⑧ POURQUOI — La garde porte sur le moment où l'on JOUE, pas sur celui où l'on lit (superviseur GITHUB, M6). Un
+    ⑧ POURQUOI — Le reçu d'envoi (décision du Chat par délégation, A-1160, A-1184, 03-12-2026 à 09h50 : « un regard
+      préenregistré qui couvre l'envoi entier ») : les versions qu'il couvre sont écrites et poussées AVANT le jeu,
+      comme la fiche d'un reçu ordinaire ; il se ferme par UN résultat, après quoi il ne vaut plus pour aucune.
+      La garde porte sur le moment où l'on JOUE, pas sur celui où l'on lit (superviseur GITHUB, M6). Un
       reçu clos par son RÉSULTAT a déjà servi : le rejeu le plus naturel (relecteur REGARD, R-D5). Un reçu d'une copie
       ou d'un dépôt jetable est refusé par la lecture (R-D3). Première et dernière séance plutôt que chaque barre :
       hors fenêtre, rien n'est parcouru (C5 reste identique au golden).
@@ -4185,9 +4190,14 @@ def _garde_du_regard_unique(qui, premiere, derniere, periode, recu, nom_du_modul
             raise RegardNonInscrit(cause + " : le reçu %s est déjà clos par son résultat" % nom)
     if qui is not None:
         canon, raison = _C.identite_de_la_fiche(racine, qui)
-        if canon is None or e["fiche_id"] != canon:
-            raise RegardNonInscrit(cause + " : le reçu %s inscrit la fiche %s, pas celle-ci (%s)" % (
-                nom, e["fiche_id"], raison or canon))
+        # LE REÇU D'UN ENVOI (lot M1FUS4, 03-12-2026) : il couvre SES VERSIONS, et elles seules — pas sa mère, dont il
+        # porte le `fiche_id` ; un reçu ordinaire couvre sa fiche, et elle seule (inchangé)
+        _envoi = _TR.versions_d_un_recu_d_envoi(e)
+        couvertes = [e["fiche_id"]] if _envoi is None else _envoi
+        if canon is None or canon not in couvertes:
+            raise RegardNonInscrit(cause + " : le reçu %s inscrit %s, pas celle-ci (%s)" % (
+                nom, ("la fiche %s" % e["fiche_id"]) if _envoi is None else ("l'envoi %s" % _envoi),
+                raison or canon))
     if nom_du_module is not None:
         f = _C.lire_les_fiches(racine).get(e["fiche_id"]) or {}
         if os.path.basename(declaration_du_signal(f)[0]) != nom_du_module:     # LA lecture du signal (T2-D2)

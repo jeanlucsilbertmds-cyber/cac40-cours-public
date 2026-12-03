@@ -1205,10 +1205,17 @@ def _perimetre_du_regard(racine, fiche_id, entrees):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : un ensemble de fiches canoniques, le mot « toutes », ou None ; et la raison.
       [rend: 2]
-    ⑥ TRAITEMENT — `portee_du_regard` ; « fiche » → {fiche} ; « lignee » → `lignee_de_la_fiche` ; « toutes » → « toutes ».
+    ⑥ TRAITEMENT — ① `portee_du_regard` ; illisible → None · ② « toutes » → « toutes » · ③ l'unité du regard
+      (`_unite_du_regard` : la fiche seule, ou — fiche marquée — sa mère et toutes les fiches de sa marque) ; inconnue
+      → None · ④ « fiche » → l'unité ; « lignee » → l'UNION des lignées (`lignee_de_la_fiche`) de chaque fiche de
+      l'unité, une lignée inconnue → None. (Lot M1FUS6 : avant, « fiche » → {fiche} et « lignee » → la lignée de la
+      fiche seule.)
     ⑦ UNITÉ — Des fiches.
-    ⑧ POURQUOI — Voir `portee_du_regard`.
-    ⑨ CE QUI CLOCHE — —
+    ⑧ POURQUOI — Voir `portee_du_regard` ; et ⑧ de `_unite_du_regard` : deux fiches de la même marque ont le même
+      périmètre QUELLE QUE SOIT la portée (bloquant B1 (a) du superviseur R-759 du 03-12-2026, attaques A6 et A1).
+    ⑨ CE QUI CLOCHE — Pour une fiche non marquée, rien ne change ; pour une fiche marquée sous la portée « fiche », le
+      périmètre n'est plus la fiche seule : c'est le côté strict, la portée « fiche » n'étant d'ailleurs pas le
+      réglage d'aujourd'hui (« lignee », à confirmer par Jean-Luc).
     ⑩ EFFET — Lit des fichiers.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -1216,14 +1223,119 @@ def _perimetre_du_regard(racine, fiche_id, entrees):
     ligne, raison = portee_du_regard(racine)
     if ligne is None:
         return None, raison
-    if ligne["valeur"] == "fiche":
-        return {fiche_id}, ""
     if ligne["valeur"] == "toutes":
         return "toutes", ""
-    famille, _liens, raison = lignee_de_la_fiche(racine, fiche_id, entrees)
-    if famille is None:
-        return None, "lignée inconnue : " + raison
-    return set(famille), ""
+    # L'UNITÉ DU REGARD (lot M1FUS6, bloquant B1 (a) du superviseur R-759 du 03-12-2026) : une fiche marquée se
+    # regarde avec sa mère et toutes les fiches de sa marque ; la portée s'applique ensuite à CHAQUE fiche de l'unité
+    unite, raison = _unite_du_regard(racine, fiche_id)
+    if unite is None:
+        return None, raison
+    if ligne["valeur"] == "fiche":
+        return set(unite), ""
+    perimetre = set()
+    for f in unite:
+        famille, _liens, raison = lignee_de_la_fiche(racine, f, entrees)
+        if famille is None:
+            return None, "lignée inconnue : " + raison
+        perimetre |= set(famille)
+    return perimetre, ""
+
+
+def _unite_du_regard(racine, fiche_id):
+    """Rend l'UNITÉ DU REGARD d'une fiche : elle seule, ou — fiche marquée — sa mère et toutes les fiches de sa marque.
+
+    ① RÔLE — Dire quelles fiches partagent FORCÉMENT le regard d'une fiche, avant toute portée : les versions d'une
+      même marque de moulinette (mère, essai) sont jugées ensemble (R-505 v2, étape 4 : « partent au juge TOUTES les
+      versions » ; étape 5 : « le juge les regarde UNE SEULE FOIS sur les 30 % »), et leur mère fixe leur déclaration.
+    ② CONTEXTE D'APPEL — `_perimetre_du_regard`, une fois par lecture du périmètre.
+    ③ ENTRÉE — `racine` · `fiche_id` : canonique (forme posée par `regards_sur_les_annees` et `premier_regard`).
+    ④ CONDITIONS D'ENTRÉE — Le registre des stratégies sous la racine.
+    ⑤ SORTIE — DEUX valeurs : la liste triée des fiches canoniques de l'unité (la fiche comprise), ou None ; la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① lire le registre des stratégies (illisible → None) · ② la marque de la fiche
+      (`VERIFIER_LA_CHAINE.marque_de`) : None → [fiche] ; mal formée → None · ③ la mère, ramenée à sa forme canonique
+      (`identite_de_la_fiche`) ; inconnue → None · ④ toutes les fiches du registre dont la marque, ramenée par `norme`,
+      est la même ; une marque mal formée ailleurs → None · ⑤ l'unité = la mère + la fiche + ces fiches.
+    ⑦ UNITÉ — Des identifiants de fiches, canoniques.
+    ⑧ POURQUOI — PROPRIÉTÉ, ÉCRITE POUR NE DÉPENDRE D'AUCUNE VALEUR DE `portee_du_regard` (consigne du Chat par
+      délégation, A-1160, A-1184, 03-12-2026 à 10h25 : le réglage reste « À CONFIRMER PAR JEAN-LUC » et ne change
+      pas) : DEUX FICHES DE LA MÊME MARQUE ONT LA MÊME UNITÉ, donc le même périmètre quelle que soit la portée
+      (« fiche » : l'unité ; « lignee » : l'union des lignées de l'unité ; « toutes » : tout). Cas réel mesuré (attaque
+      A6 du superviseur, 03-12-2026) : la déclaration d'une version est la COPIE de celle de sa mère (A-1199), elle
+      porte la lignée de la mère et non le lien mère → version ; le reçu d'envoi a `mere` vide : la lignée de
+      RG-MERE-E01-0002 ne contenait pas RG-MERE-E01-0001, et un regard solitaire sur 0001 ne bloquait pas 0002 — les
+      mêmes 30 % de la même marque étaient regardés deux fois. Sonde A1 : une version ajoutée après le reçu d'envoi
+      voyait [] quand sa mère voyait le reçu.
+    ⑨ CE QUI CLOCHE — ① L'unité est lue au registre des stratégies DU DISQUE (celui de la porte, HEAD = la branche
+      principale), pas à la branche des regards. ② Une marque mal formée sur une fiche quelconque rend toute unité
+      marquée inconnue (côté strict, comme `JUGER_UNE_FICHE._refus_de_l_envoi`). ③ La mère ne voit pas ses versions
+      par cette fonction (elle n'est pas marquée) : elle voit le reçu d'envoi parce qu'il porte son identifiant
+      (`_regards_dans`) ; un regard solitaire sur une version (inscrit avant le lot M1FUS6) n'est pas vu par la mère.
+    ⑩ EFFET — Lit le registre des stratégies.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    dossier = os.path.dirname(os.path.abspath(__file__))
+    if dossier not in sys.path:
+        sys.path.insert(0, dossier)
+    import VERIFIER_LA_CHAINE as VC
+    try:
+        fiches = C.lire_les_fiches(racine)
+    except (OSError, ValueError) as ex:
+        return None, "registre des stratégies illisible : %s" % ex
+    try:
+        marque = VC.marque_de(fiches.get(fiche_id) or {"id": fiche_id})
+    except VC.Impossible as ex:
+        return None, "unité du regard : %s" % ex
+    if marque is None:
+        return [fiche_id], ""
+    cible = (VC.norme(marque[0]), VC.norme(marque[1]))
+    mere, raison = C.identite_de_la_fiche(racine, marque[0], fiches)
+    if mere is None:
+        return None, "unité du regard de %s : mère %r inconnue : %s" % (fiche_id, marque[0], raison)
+    unite = {mere, fiche_id}
+    for fid, f in fiches.items():
+        try:
+            m = VC.marque_de(f)
+        except VC.Impossible as ex:
+            return None, "unité du regard : marque illisible au registre : %s" % ex
+        if m is not None and (VC.norme(m[0]), VC.norme(m[1])) == cible:
+            unite.add(fid)
+    return sorted(unite), ""
+
+
+def versions_d_un_recu_d_envoi(entree):
+    """Rend la liste des versions qu'un préenregistrement d'ENVOI couvre, ou None si l'entrée n'est pas un reçu d'envoi.
+
+    ① RÔLE — LA lecture du reçu d'un envoi (contrat : `CONTRATS_DES_FICHIERS.FAMILLE_D_UN_ENVOI` et
+      `LIBELLE_D_UNE_VERSION_DE_L_ENVOI`), une fois pour tous ses lecteurs (R-708).
+    ② CONTEXTE D'APPEL — `_regards_dans` (un regard d'envoi compte pour chacune de ses versions) ;
+      `JUGE_DES_STRATEGIES._garde_du_regard_unique` (le reçu d'envoi ne vaut que pour ses versions) ;
+      `JUGER_UNE_FICHE.juger_un_envoi` (relecture du reçu qu'il vient d'écrire).
+    ③ ENTRÉE — `entree` : une entrée du registre des essais (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : None (pas un reçu d'envoi : nature autre, ou famille autre que FAMILLE_D_UN_ENVOI), ou la
+      liste triée des identifiants de versions lus dans `octets` (vide si la famille dit « envoi » sans aucune version :
+      un tel reçu ne couvre RIEN).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① PREENREGISTREMENT et famille = FAMILLE_D_UN_ENVOI, sinon None · ② chaque clé de `octets` qui
+      commence par LIBELLE_D_UNE_VERSION_DE_L_ENVOI donne une version (le reste de la clé, tel qu'écrit) · ③ trier.
+    ⑦ UNITÉ — Des identifiants de fiches (écrits sous forme canonique par `JUGER_UNE_FICHE.juger_un_envoi`).
+    ⑧ POURQUOI — Lot M1FUS4 (décision du Chat par délégation, A-1160, A-1184, 03-12-2026 à 09h50) : un seul regard
+      préenregistré pour tout l'envoi, sans champ nouveau au contrat ENTREE_PREENREGISTREMENT — un champ de plus
+      rendait chaque entrée déjà écrite « hors contrat » (`_ecarts_de_cles` exige les clés exactes).
+    ⑨ CE QUI CLOCHE — ① La famille est un texte libre ailleurs (`--famille=` du juge) : un essai déclaré à la main
+      sous la famille FAMILLE_D_UN_ENVOI serait lu comme un reçu d'envoi ; sans clé de version, il ne couvre rien
+      (côté strict). ② Les identifiants ne sont pas ramenés ici à leur forme canonique : l'écrivain les écrit canoniques.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if entree.get("nature") != "PREENREGISTREMENT" or entree.get("famille") != C.FAMILLE_D_UN_ENVOI:
+        return None
+    octets = entree.get("octets") or {}
+    return sorted(c[len(C.LIBELLE_D_UNE_VERSION_DE_L_ENVOI):] for c in octets
+                  if str(c).startswith(C.LIBELLE_D_UNE_VERSION_DE_L_ENVOI))
 
 
 def _regards_dans(racine, entrees, examen, perimetre, sauf):
@@ -1236,12 +1348,16 @@ def _regards_dans(racine, entrees, examen, perimetre, sauf):
     ⑤ SORTIE — DEUX valeurs : la liste triée des noms, ou None ; et la raison.
       [rend: 2]
     ⑥ TRAITEMENT — ① lire `calibrage_compte_comme_regard` (illisible → None) · ② garder les PREENREGISTREMENT du
-      périmètre, hors `sauf`, et hors CALIBRAGE si le réglage dit « non » · ③ une période illisible → None · ④ garder
-      ceux qui chevauchent, bornes comprises.
+      périmètre, hors `sauf`, et hors CALIBRAGE si le réglage dit « non » ; un reçu d'ENVOI est du périmètre si sa
+      fiche (la mère) OU l'une de ses versions (`versions_d_un_recu_d_envoi`) en est (lot M1FUS4) · ③ une période
+      illisible → None · ④ garder ceux qui chevauchent, bornes comprises.
     ⑦ UNITÉ — Des entrées ; des jours.
     ⑧ POURQUOI — Une période illisible : on ne sait pas si l'essai a regardé (R-734). Les fiches sont comparées telles
-      quelles : elles sont déjà canoniques des deux côtés (forme posée à la lecture).
-    ⑨ CE QUI CLOCHE — —
+      quelles : elles sont déjà canoniques des deux côtés (forme posée à la lecture). Le reçu d'un envoi a regardé les
+      30 % de CHACUNE de ses versions : sans ②, un second jugement d'une version après l'envoi ne voyait aucun regard
+      (lot M1FUS4, décision du Chat par délégation du 03-12-2026 à 09h50 : « refuser tout second regard, sur l'envoi
+      comme sur l'une de ses versions »).
+    ⑨ CE QUI CLOCHE — Un reçu d'envoi compte aussi pour sa MÈRE (le côté strict : ses 30 % sont ceux de ses versions).
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]"""
@@ -1252,7 +1368,8 @@ def _regards_dans(racine, entrees, examen, perimetre, sauf):
     for nom, e in entrees.items():
         if e["nature"] != "PREENREGISTREMENT" or nom in sauf:
             continue
-        if perimetre != "toutes" and e["fiche_id"] not in perimetre:
+        if perimetre != "toutes" and e["fiche_id"] not in perimetre \
+                and not set(versions_d_un_recu_d_envoi(e) or ()) & set(perimetre):
             continue
         if e["genre_d_essai"] == "CALIBRAGE" and calib["valeur"] == "non":
             continue

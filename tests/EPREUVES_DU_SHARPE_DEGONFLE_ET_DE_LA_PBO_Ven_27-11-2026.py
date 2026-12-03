@@ -437,11 +437,17 @@ def cas(prog, racine):
         ok("E8l une matrice irrégulière rend (None, raison), jamais une PBO", rate is None and r_rate, (rate, r_rate))
         import ast
         src = open(os.path.join(prog, JF), encoding="utf-8").read()
-        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "juger_une_fiche"][0]
+        # lot M1FUS4 (03-12-2026) : les gestes d'avant le regard vivent dans `_avant_le_regard`, que `juger_une_fiche`
+        # appelle — la structure se lit dans cette fonction, et l'appel se vérifie
+        defs = {n.name: n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)}
+        f = defs.get("_avant_le_regard") or defs["juger_une_fiche"]
+        appelle = "_avant_le_regard" not in defs or any(
+            isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_avant_le_regard"
+            for n in ast.walk(defs["juger_une_fiche"]))
         appels = [n.func.attr for n in sorted((n for n in ast.walk(f) if isinstance(n, ast.Call)
                                                and isinstance(n.func, ast.Attribute)), key=lambda n: (n.lineno, n.col_offset))]
         ok("E8i la porte du juge pose les seuils en attente APRÈS la table du REGISTRE (structure du code)",
-           "table_de_la_loi" in appels and "table_des_seuils_en_attente" in appels
+           appelle and "table_de_la_loi" in appels and "table_des_seuils_en_attente" in appels
            and appels.index("table_des_seuils_en_attente") > appels.index("table_de_la_loi"))
     essai("E8", e8)
 

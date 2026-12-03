@@ -217,6 +217,9 @@ D.lire_la_declaration = lambda racine, fid, maintenant: {
     "declaration": {"cas": "1", "annees_d_examen": "2024-01-02..2024-12-31", "epoques": "", "bareme": "REEL"}}
 JS.empreinte_des_reglages = espion
 TR.preenregistrer = lambda *a, **k: pre.append(a) or "regard"
+# la garde 5b (lot M1FUS3, 03-12-2026) confronte la déclaration d'une version à celle de sa mère : elle fait partie de
+# la lecture de la déclaration, REMPLACÉE ci-dessus ; ce dépôt n'a pas de fichier des déclarations
+JU._declaration_de_version_refusee = lambda racine, fiche, decl: ([], "")
 def juger(f):
     C.lire_les_fiches = lambda racine: {f["id"]: f}
     try:

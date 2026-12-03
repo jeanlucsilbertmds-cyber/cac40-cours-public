@@ -1913,6 +1913,15 @@ ENTREE_RESULTAT = ENTREE_ESSAI_COMMUNS + [
     "echec",               # « TypeErreur: message » si le calcul est tombé, vide sinon
 ]
 NATURES_DES_ENTREES_D_ESSAI = {"PREENREGISTREMENT": ENTREE_PREENREGISTREMENT, "RESULTAT": ENTREE_RESULTAT}
+# LE REÇU D'UN ENVOI (lot M1FUS4, 03-12-2026 ; décision du Chat par délégation A-1160, A-1184, à 09h50 : « la porte juge
+# EN UN SEUL APPEL toutes les versions d'un même envoi », R-505 v2, étape 5, « LE JUGE, UNE SEULE FOIS, SUR LES 30 % ») :
+# UN préenregistrement couvre toutes les versions d'un même envoi de moulinette (même marque : mère et essai). Il se
+# reconnaît à DEUX choses ensemble, sans aucun champ de plus au contrat : sa `famille` vaut FAMILLE_D_UN_ENVOI, et son
+# `octets` porte une clé « LIBELLE_D_UNE_VERSION_DE_L_ENVOI + identifiant canonique » par version, valeur [chemin des
+# séries de la version, empreinte de leurs octets] (ce qui sert à refaire le jugement). Son `fiche_id` est la MÈRE.
+# Une seule lecture : `TENIR_LE_REGISTRE_DES_ESSAIS.versions_d_un_recu_d_envoi` (R-708).
+FAMILLE_D_UN_ENVOI = "ENVOI_AU_JUGE"
+LIBELLE_D_UNE_VERSION_DE_L_ENVOI = "version_envoyee:"
 # LE JOURNAL DES JUGEMENTS (lot I1FIX2, 28-11-2026 ; A-1082, Jean-Luc, 27-11-2026 à 16h46, À FAIRE : « compter k par
 # programme à partir du journal des jugements, jamais à la main »). Les clés que la porte de jugement inscrit dans la case
 # `resultat` d'une entrée RESULTAT : écrites par `JUGER_UNE_FICHE.juger_une_fiche` (seul écrivain de résultats au
@@ -3556,17 +3565,34 @@ MESUREURS_DU_JUGE = {
     "frais_doubles": None,      # R-505 ⑩ : courtage et taxe × 2 — sans auteur
     "gain_un_jeton": None,      # Q-G2 — sans auteur
     "creux_un_jeton": None,     # Q-G2 — sans auteur
-    # R-505 v2, étape 5, contrôle 5 (A-1093) : le calcul existe (`MODULE_SURAPPRENTISSAGE.mesurer_le_surapprentissage`, qui
-    # prend la matrice séances × versions des 70 %) ; SANS AUTEUR À LA PORTE tant que la moulinette ne rend pas le
-    # rendement quotidien du compte de chaque version (A-1071, lot W2b) — un mesureur (racine, fiche, ops) qui rendrait
-    # toujours « impossible » ferait croire le contrôle branché (L3, 27-11-2026).
-    "surapprentissage": None,
-    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes, V sur les groupes) : le
-    # calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`, qui prend la série quotidienne du compte
-    # de la version et les séries des versions envoyées, rangées par groupes de versions semblables) ; SANS AUTEUR À LA PORTE pour la même
-    # raison (A-1071, W2b) et parce que la porte juge UNE fiche, alors que la variance des Sharpe porte sur les k essais.
-    "sharpe_degonfle": None,
+    # R-505 v2, étape 5, contrôle 5 (A-1093 ; seuil 0,30 figé par A-1157) : BRANCHÉ le 03-12-2026 (lot M1FUS3). Le
+    # calcul `MODULE_SURAPPRENTISSAGE.mesurer_le_surapprentissage` (CSCV) prend la matrice séances × versions des 70 % ;
+    # elle existe depuis le lot SERIESK (les séries quotidiennes de toutes les versions jouées, posées par J1PREP au
+    # chemin SERIES_DES_VERSIONS_ENVOYEES) — la raison de l'absence d'auteur (A-1071, W2b) est levée. Le mesureur lit
+    # ces séries, coupées à la frontière 70/30, et divise chaque gain par la mise d'un jeton (son ⑨ : l'unité diffère
+    # de celle du banc B2 — question à Jean-Luc).
+    "surapprentissage": "JUGER_UNE_FICHE._surapprentissage",
+    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes, V sur les groupes ; A-1156 :
+    # le calcul publié CONFIRMÉ sur le banc B2) : le calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`,
+    # groupes par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`, ONC plafonné à 30, A-1166,
+    # A-1173). TOUJOURS SANS AUTEUR (lot M1FUS3, 03-12-2026) — ARRÊT SUR UNE QUESTION À JEAN-LUC : le calcul confirmé
+    # (banc B2, `BANC_DES_STRATEGIES_SIMULEES`, et ③ de `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes` : séries
+    # « alignées sur les MÊMES séances » que la version jugée) prend le Sharpe de chaque groupe sur les 30 % de TOUTES
+    # les versions envoyées ; la porte juge UNE fiche, sous UN reçu de regard, et la garde du regard unique
+    # (`JUGE_DES_STRATEGIES._garde_du_regard_unique`) refuse de jouer les 30 % d'une autre fiche sous ce reçu. Brancher
+    # demande soit que la porte juge en UN appel toutes les versions d'un même envoi (un regard par version), soit de
+    # mesurer V sur les 70 % (écart au banc qui a fondé A-1156). Aucun des deux n'est décidé.
+    # BRANCHÉ le 03-12-2026 (lot M1FUS4 ; décision du Chat par délégation A-1160, A-1184, à 09h50, l'option 1 : « la
+    # porte juge EN UN SEUL APPEL toutes les versions d'un même envoi », un reçu pour l'envoi, les 30 % joués pour chaque
+    # version, un verdict par version ; l'option 2, l'écart des Sharpe sur les 70 %, est écartée : moins prudente, et
+    # elle s'écarte du banc qui a fondé A-1156). Le mesureur ne mesure QUE dans `JUGER_UNE_FICHE.juger_un_envoi`, qui
+    # lui passe les rendements des 30 % de toutes les versions et leurs groupes (MESURES_D_UN_ENVOI) ; appelé par
+    # `juger_une_fiche` (une fiche seule), il rend None et sa raison : le contrôle 1 est alors INCONNU.
+    "sharpe_degonfle": "JUGER_UNE_FICHE._sharpe_degonfle",
 }
+# LES MESURES QUI PORTENT SUR UN ENVOI ENTIER (lot M1FUS4) : leur mesureur reçoit en plus `envoi=` (les données de
+# toutes les versions de l'envoi) ; sans lui, il rend None et sa raison.
+MESURES_D_UN_ENVOI = ("sharpe_degonfle",)
 
 # LES SEUILS DE R-505 VERSION 2 QUE LE REGISTRE NE PORTE PAS ENCORE (lot L3 du plan R505, 27-11-2026) — un fichier de
 # données UNIQUE, lu par `MODULE_JUGEMENT.table_des_seuils_en_attente`, que la porte du juge (`JUGER_UNE_FICHE`) pose

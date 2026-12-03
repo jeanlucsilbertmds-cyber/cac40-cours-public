@@ -118,7 +118,12 @@ SABOTAGES = {
     # (que S34 sabotait) n'existe plus.
     "S33_ancre_au_sommet_meme_apres_un_regard": [(DECL, "    ancre = sommet\n    if regard:", "    ancre = sommet\n    if False:")],
     # LES DOUZE SABOTAGES DU RELECTEUR (/tmp/relB_sondes/sabotages.sh), PORTÉS : même défaut, texte de la version 2
-    "X01_epoques_toujours_passe": [(GRILLE, '    if raisons:\n        rendu["etat"] = "BLOQUE"', '    if False:\n        rendu["etat"] = "BLOQUE"')],
+    # X01, Y10, Z01 RECIBLÉS LE 03-12-2026 (lot essai-m1-porte) : depuis A-1197 (lot essai-m1-juge), le contrôle ⑦ de la
+    # grille passe par `controle_des_types_de_marche` (les quatre types regroupés), plus par `controle_des_epoques`
+    # (époques chronologiques), que la grille n'appelle plus. Leurs anciennes cibles visaient `controle_des_epoques` :
+    # X01 et Y10 sont devenus MUETS (GitHub, passage 47067500276), et le texte de Z01 existe désormais deux fois (code 2).
+    # Même défaut visé, texte du contrôle que la grille appelle.
+    "X01_epoques_toujours_passe": [(GRILLE, '    if perdantes:\n        rendu["etat"] = "BLOQUE"', '    if False:\n        rendu["etat"] = "BLOQUE"')],
     "X02_frais_doubles_ignore": [(GRILLE, '_controle("PASSE" if m["gain_moyen_frais_doubles_eur"] > 0 else "BLOQUE",',
                                   '_controle("PASSE",')],
     "X03_sharpe_ignore": [(GRILLE, '_controle("PASSE" if 1.0 - m["sharpe_degonfle"] < s_dsr else "BLOQUE",',
@@ -166,14 +171,15 @@ SABOTAGES = {
                                       "    if False:\n        return None, \" ; \".join(ecarts)\n    entiers")],
     "Y09_mesure_mal_typee_admise": [(GRILLE, "        elif not _nombre_fini(v):\n            return None, \"%s : %s = %r n'est pas un nombre fini\"",
                                      "        elif False:\n            return None, \"%s : %s = %r n'est pas un nombre fini\"")],
-    "Y10_epoque_p_non_mesuree_admise": [(GRILLE, '                    inconnues.append("époque %s : %s" % (nom, proba["motif"]))',
-                                         '                    pass')],
+    "Y10_epoque_p_non_mesuree_admise": [(GRILLE, '                inconnues.append("type %s : %s" % (t, proba["motif"]))',
+                                         '                pass')],
     "Y11_kelly_strict": [(GRILLE, '_controle("PASSE" if m["kelly"] >= kmin else "BLOQUE"', '_controle("PASSE" if m["kelly"] > kmin else "BLOQUE"')],
     "Y12_voisins_sans_compte": [(GRILLE, '        ok_v = m["n_voisins"] == n_exige and m["n_voisins_gagnants"] == m["n_voisins"]',
                                  '        ok_v = m["n_voisins_gagnants"] == m["n_voisins"]')],
     # LES SABOTAGES SURVIVANTS DU RELECTEUR DU TOUR 3 (M01 à M12, rapport brut du 11-11-2026), PORTÉS sur le code de
     # ce tour, et ceux des réparations D1, D2, D4, D5 et du regard par fiche
-    "Z01_M01_epoque_perdante_au_sens_large": [(GRILLE, 'if proba["p_perdante"] < seuil_epoque:', 'if proba["p_perdante"] <= seuil_epoque:')],
+    "Z01_M01_epoque_perdante_au_sens_large": [(GRILLE, 'if proba["p_perdante"] < seuil_epoque:\n                    perdantes.append("type %s',
+                                               'if proba["p_perdante"] <= seuil_epoque:\n                    perdantes.append("type %s')],
     # Z02_M02_minimum_moins_un RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : le minimum d'époques gagnantes ne bloque plus (A-1096) ; sa cible n'existe plus ; le sabotage inverse (le minimum qui bloque à nouveau) est S7 de tests/EPREUVES_DES_LIGNES_DE_LA_GRILLE_Sam_28-11-2026.py
     "Z03_M03_refutation_au_sens_large": [(GRILLE, 'rr["p_perdante"] < niveau', 'rr["p_perdante"] <= niveau')],
     "Z04_M04_gain_un_jeton_nul_admis": [(GRILLE, '_controle("PASSE" if m["gain_un_jeton_eur"] > 0 else "BLOQUE"',
@@ -184,9 +190,17 @@ SABOTAGES = {
                                                          '(sens == ">=" and not valeur >= ref * 0.99)')],
     "Z07_M07_sharpe_au_sens_large": [(GRILLE, '1.0 - m["sharpe_degonfle"] < s_dsr', '1.0 - m["sharpe_degonfle"] <= s_dsr')],
     "Z08_M08_pbo_jusqu_a_moins_un": [(GRILLE, 'not 0.0 <= v <= 1.0', 'not -1.0 <= v <= 1.0')],
-    "Z09_D1_minimum_au_seuil_005": [(GRILLE, 'lu["parts_des_seances"], s_preuve, s_epoque)', 'lu["parts_des_seances"], 0.05, s_epoque)')],
-    "Z10_D1_motif_des_epoques_ignore": [(GRILLE, '            return _controle("INCONNU", raison=lu["motif"])',
-                                         '            return _controle("PASSE", raison=lu["motif"])')],
+    # Z09 et Z10 RECIBLÉS LE 03-12-2026 (lot essai-m1-porte), même cause que X01, Y10 et Z01 : leurs textes visaient
+    # la lecture des époques chronologiques (`lire_les_epoques`, `lu["parts_des_seances"]`, `lu["motif"]`) que la grille
+    # ne fait plus depuis A-1197 (présents 0 fois : code 2, masqué sur GitHub par l'arrêt sur Z01). Z09 : le minimum
+    # AFFICHÉ calculé à 0,05 au lieu du seuil de preuve (G17b le voit) ; Z10 : la case sans la marque des types figés
+    # passe au lieu d'être INCONNU « NON JUGEABLE — epoques » (les perturbations « epoques déclarées … » le voient).
+    "Z09_D1_minimum_au_seuil_005": [(GRILLE, 'x = controle_des_types_de_marche(ops, types_des_seances, s_epoque, s_preuve)',
+                                     'x = controle_des_types_de_marche(ops, types_des_seances, s_epoque, 0.05)')],
+    "Z10_D1_motif_des_epoques_ignore": [(GRILLE, '        return _controle("INCONNU", raison=rejet_d_entree or (\n'
+                                                 '            "NON JUGEABLE — epoques : la case ne nomme pas',
+                                         '        return _controle("PASSE", raison=rejet_d_entree or (\n'
+                                         '            "NON JUGEABLE — epoques : la case ne nomme pas')],
     "Z11_D2_essais_non_confrontes_a_k": [(GRILLE, 'elif kk is None or m[ESSAIS_CONFRONTES_A_K[cle]] < kk:', 'elif kk is None:')],
     "Z12_D4_voisins_sans_reference": [(GRILLE, '        r = _au_moins_aussi_strict(nom, x, REFERENCES_DES_DRAPEAUX[nom])\n        if r:\n',
                                        '        r = _au_moins_aussi_strict(nom, x, REFERENCES_DES_DRAPEAUX[nom])\n        if False:\n')],
@@ -1133,6 +1147,19 @@ def cas(copie, racine):
            dit(g_base(ops=ep_une, table=tv("epoque_perdante", nombre(p1 * 1.0001)), **ep_args)))
         ok("G14-p seuil d'époque = p × 0,9999 : pas « perdante à coup sûr »",
            not dit(g_base(ops=ep_une, table=tv("epoque_perdante", nombre(p1 * 0.9999)), **ep_args)))
+        # UN TYPE AUX OBSERVATIONS NON MESURABLES N'EST JAMAIS ADMIS (03-12-2026, lot essai-m1-porte ; cible de Y10, muet
+        # depuis A-1197 : aucun cas ne faisait passer la grille par la branche « mesure manquante » d'un TYPE) — la
+        # dernière opération d'ep_une (type BAISSE_CALME, série franche) reçoit une date de sortie illisible : ses
+        # observations indépendantes sont INCONNUES, p ne se calcule pas (motif « MESURE MANQUANTE ») ; l'autre type
+        # (tiède, p ≈ 0,3) n'est pas perdant à coup sûr. Attendu : le contrôle ⑦ INCONNU, sa raison commence par
+        # « MESURE MANQUANTE » et nomme le type ; jamais PASSE (R-734 : un contrôle qui n'a pas pu se mesurer).
+        ep_sans_mesure = [dict(o) for o in ep_une]
+        ep_sans_mesure[-1]["date_sortie"] = "illisible"
+        r_sm = g_base(ops=ep_sans_mesure, **ep_args)["controles"]["epoques"]
+        ok("G14-m un type aux observations non mesurables (date de sortie illisible) : contrôle ⑦ INCONNU, "
+           "« MESURE MANQUANTE », type nommé, jamais PASSE",
+           r_sm["etat"] == "INCONNU" and r_sm["raison"].startswith("MESURE MANQUANTE")
+           and "type BAISSE_CALME" in r_sm["raison"], "%s · %s" % (r_sm["etat"], r_sm["raison"][:300]))
         # la frontière de RÉFUTÉE (M03) : la borne haute au niveau p, puis p × 1,0001
         mauvaises, _s = ops_synthetiques([-900] * 40 + [300] * 20)
         rm = g_base(ops=mauvaises)

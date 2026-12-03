@@ -458,8 +458,8 @@ def mesurer_le_nombre_effectif(series, alpha, graine=GRAINE, tirages=TIRAGES, re
             "k_par_reechantillonnage": k_blocs, "k_prudent": max([k_plein] + k_blocs), "procedure": procedure}
 
 
-def strategies_deja_jugees(racine, avant, entrees=None):
-    """Compte les stratégies déjà RÉELLEMENT jugées, d'après le journal des jugements (le registre des essais).
+def strategies_deja_jugees(racine, avant, entrees=None, meme_envoi=None):
+    """Compte les stratégies déjà RÉELLEMENT jugées, d'après le journal des jugements (le registre des essais), hors du même envoi.
 
     ① RÔLE — La seconde moitié de k : « et les autres stratégies déjà RÉELLEMENT jugées ; pas les lignes du registre
       jamais jugées » (A-1082) ; « rejuger crée un nouveau verdict daté […] et il compte dans k » (loi, « À PRÉCISER »,
@@ -470,16 +470,21 @@ def strategies_deja_jugees(racine, avant, entrees=None):
     ② CONTEXTE D'APPEL — `compter_les_essais` ; les épreuves (avec `entrees`).
     ③ ENTRÉE — `racine` : la racine du dépôt · `avant` : l'instant du jugement, un TEXTE ISO avec fuseau,
       AAAA-MM-JJTHH:MM:SS+01:00 · `entrees` : les entrées du registre déjà lues ({nom : entrée}), ou None pour les lire
-      par `TENIR_LE_REGISTRE_DES_ESSAIS.lire_le_registre(racine)`.
+      par `TENIR_LE_REGISTRE_DES_ESSAIS.lire_le_registre(racine)` · `meme_envoi` (lot M1FUS3, 03-12-2026 ; RESTREINT
+      au lot M1FUS6) : None, ou le NOM du préenregistrement EN COURS (le reçu du regard qui se juge, 16 caractères ;
+      exemple de la répétition générale : le reçu de l'envoi [RG-MERE-E01-0001, RG-MERE-E01-0002]).
     ④ CONDITIONS D'ENTRÉE — Les entrées suivent les contrats ENTREE_PREENREGISTREMENT et ENTREE_RESULTAT ; un
       jugement est une entrée RESULTAT dont le `resultat` porte les clés de `CONTRATS_DES_FICHIERS.RESULTAT_D_UN_JUGEMENT`.
-    ⑤ SORTIE — DEUX valeurs : le nombre de jugements comptés, et la liste des (fiche_id, horodatage_paris) comptés.
+    ⑤ SORTIE — DEUX valeurs : le nombre de jugements comptés, et la liste des (fiche_id, horodatage_paris) comptés
+      (les jugements écartés comme « même envoi » n'y sont pas).
       [rend: 2]
     ⑥ TRAITEMENT — ① `avant` : texte ISO avec fuseau, sinon refus · ② lire le registre si `entrees` est None ; un
       défaut du registre → refus · ③ pour chaque entrée RESULTAT : `resultat` absent (échec du calcul) ou sans les clés
       d'un jugement (un calcul du juge sans verdict) → ignorée · ④ un verdict hors de MOTS_DU_VERDICT → refus ·
       ⑤ comptée si son `horodatage_paris` ≤ `avant` et si le verdict n'est pas « NON JUGEABLE » ; la fiche est lue au
-      préenregistrement qu'elle ferme.
+      préenregistrement qu'elle ferme · ⑥ `meme_envoi` donné : le jugement qui FERME ce préenregistrement (son champ
+      `preenregistrement` est ce nom) n'est pas compté — c'est le regard en cours, déjà dans k des versions ; TOUT
+      autre jugement compte, celui d'une sœur de la même marque sous un autre reçu compris (lot M1FUS6).
     ⑦ UNITÉ — Des jugements.
     ⑧ POURQUOI — « NON JUGEABLE » dit qu'il manquait un champ de la déclaration : rien n'a été jugé (contrôle ① de la
       version 1). Chaque jugement compte UN, même pour une stratégie à plusieurs versions : la loi compte « les autres
@@ -487,7 +492,18 @@ def strategies_deja_jugees(racine, avant, entrees=None):
       écrite avant ; deux jugements dans la même seconde ne doivent pas se manquer. Un registre abîmé refuse au lieu de
       rendre 0, comme `TENIR_LE_REGISTRE_DES_ESSAIS.nombre_d_essais` (R-734) : un jugement perdu sous-compterait k et
       élargirait la barre 0,05 ÷ k.
-    ⑨ CE QUI CLOCHE — ① Ces lectures (NON JUGEABLE exclu ; un jugement = 1 quelles que soient ses versions ; le jugement
+      LE MÊME ENVOI (⑥, défaut « 5a » de l'essai M1-FUSION2, 03-12-2026) : R-505 v2, étape 5, « le juge les regarde UNE
+      SEULE FOIS sur les 30 % » — toutes les versions envoyées par une même moulinette forment UN envoi, compté UNE fois
+      par k des versions (`compter_les_essais`, sur les séries de toutes ses versions). Sans ⑥, la version jugée en
+      premier devenait une « autre stratégie jugée » pour la suivante : k = 2 puis 3 dans la répétition générale, pour
+      le même envoi — k dépendait de l'ORDRE des jugements, et une même version comptait deux fois.
+      LA RESTRICTION (lot M1FUS6, bloquant B1 (c) du superviseur R-759 du 03-12-2026, décision du Chat par délégation,
+      A-1160, A-1184, 10h25 : « RESTREINDRE l'exclusion 5a au seul reçu de l'envoi en cours. Ne la retire pas ») :
+      depuis le lot M1FUS4, toutes les versions d'une marque se jugent sous UN reçu ; un jugement d'une sœur sous un
+      AUTRE reçu est un autre regard, et l'écarter retirait de k un jugement réel (attaque A6 : k 2, autres 0, après
+      un jugement solitaire de la sœur).
+    ⑨ CE QUI CLOCHE — ⓪ AUJOURD'HUI, ⑥ N'ÉCARTE RIEN : `JUGER_UNE_FICHE` compte k AVANT d'inscrire le résultat de son
+      reçu ; ⑥ garde seulement qu'un résultat du reçu en cours, s'il existait, ne se compte pas lui-même. ① Ces lectures (NON JUGEABLE exclu ; un jugement = 1 quelles que soient ses versions ; le jugement
       d'une même fiche, rejugée, compte aussi) sont des choix du lot, signalés dans la note : la loi ne les dit pas mot à
       mot. ② Le registre est lu au dépôt distant (`lire_le_registre`, un fetch) : un dépôt distant illisible rend k
       INCONNU (refus), jamais 0. ③ Le contrat ENTREE_ESSAI_COMMUNS disait de `horodatage_paris` « n'ordonne rien » : il
@@ -526,12 +542,15 @@ def strategies_deja_jugees(racine, avant, entrees=None):
             raise ValueError("jugement %s : horodatage sans fuseau %r" % (nom, e["horodatage_paris"]))
         if d <= limite and res["verdict"] != "NON JUGEABLE":
             fiche = (entrees.get(e.get("preenregistrement")) or {}).get("fiche_id", "")
+            # ⑥ LE REGARD EN COURS : déjà compté dans k des versions (R-505 v2, étape 5, « une seule fois »)
+            if meme_envoi is not None and e.get("preenregistrement") == meme_envoi:
+                continue
             comptes.append((fiche, e["horodatage_paris"]))
     return len(comptes), comptes
 
 
 def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, entrees_du_registre=None,
-                       **procedure):
+                       meme_envoi=None, **procedure):
     """Rend k, le nombre d'essais du juge, fixé AVANT le jugement : versions envoyées regroupées par ressemblance + autres.
 
     ① RÔLE — La valeur de k que le contrôle 1 de l'étape 5 (Sharpe dégonflé, N = k) et la barre 0,05 ÷ k emploient
@@ -540,14 +559,16 @@ def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, 
     ③ ENTRÉE — `series_des_versions_envoyees` : les gains quotidiens de CHAQUE version envoyée au juge, mesurés sur les
       70 % (expert, §4 point 3), une ligne par version · `racine` · `avant` : l'instant du jugement, texte ISO avec fuseau ·
       `table` : la table des seuils, ou None pour `lire_les_seuils(racine)` · `entrees_du_registre` : les entrées du
-      registre des essais déjà lues, ou None pour les lire (voir `strategies_deja_jugees`) · `procedure` : les réglages
+      registre des essais déjà lues, ou None pour les lire (voir `strategies_deja_jugees`) · `meme_envoi` : None, ou
+      le nom du préenregistrement en cours, passé à `strategies_deja_jugees` (lot M1FUS3, restreint au lot M1FUS6) · `procedure` : les réglages
       de `mesurer_le_nombre_effectif`, par défaut ceux de l'expert.
     ④ CONDITIONS D'ENTRÉE — Celles de `mesurer_le_nombre_effectif` et de `strategies_deja_jugees`.
     ⑤ SORTIE — UNE valeur : un dictionnaire — k (entier ≥ 1), k_des_versions (entier), autres_strategies_jugees
       (entier), verdicts_comptes, mesure (le rendu de `mesurer_le_nombre_effectif`), empreinte_des_series, avant.
       [rend: 1]
     ⑥ TRAITEMENT — ① alpha lu à la loi · ② mesure · ③ k_des_versions = ⌈k_prudent⌉, borné à n (une version ne vaut
-      jamais plus d'un essai) · ④ + les jugements déjà inscrits au registre des essais · ⑤ l'empreinte des séries.
+      jamais plus d'un essai) · ④ + les jugements déjà inscrits au registre des essais, hors du même envoi
+      (`meme_envoi`) · ⑤ l'empreinte des séries.
     ⑦ UNITÉ — Des essais.
     ⑧ POURQUOI — Arrondi vers le HAUT : la valeur la plus prudente (A-772) ; le Sharpe dégonflé exige un entier
       (programmes/MODULE_SHARPE_DEGONFLE.py). Borne à n : au-delà, c'est le bruit de simulation (⑨ ① de la mesure).
@@ -565,7 +586,7 @@ def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, 
     mesure = mesurer_le_nombre_effectif(series_des_versions_envoyees, alpha, **procedure)
     k_versions = min(int(math.ceil(mesure["k_prudent"] - 1e-9)), mesure["n_versions"])
     k_versions = max(k_versions, 1)
-    autres, comptes = strategies_deja_jugees(racine, avant, entrees_du_registre)
+    autres, comptes = strategies_deja_jugees(racine, avant, entrees_du_registre, meme_envoi=meme_envoi)
     return {"k": k_versions + autres, "k_des_versions": k_versions, "autres_strategies_jugees": autres,
             "verdicts_comptes": comptes, "mesure": mesure,
             "empreinte_des_series": empreinte_des_series(series_des_versions_envoyees), "avant": avant}
@@ -661,7 +682,7 @@ def lire_les_series_des_versions_envoyees(racine, fiche_id):
     return [aligner_sur_le_calendrier(par_version[v], cal) for v in sorted(par_version)], ""
 
 
-def k_du_juge(racine, fiche_id, avant, table=None):
+def k_du_juge(racine, fiche_id, avant, table=None, recu=None):
     """Rend k, le nombre d'essais que le juge emploie, PAR `compter_les_essais` — la seule source de k du juge.
 
     ① RÔLE — Le point où le juge prend k (contrôle 1, Sharpe dégonflé N = k ; contrôle 2, barre 0,05 ÷ k) : réunion I1
@@ -670,17 +691,23 @@ def k_du_juge(racine, fiche_id, avant, table=None):
     ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.juger_une_fiche`, une fois par jugement.
     ③ ENTRÉE — `racine` · `fiche_id` · `avant` : l'instant du jugement, un TEXTE ISO avec fuseau,
       AAAA-MM-JJTHH:MM:SS+01:00 (un objet datetime est refusé par `strategies_deja_jugees`, ValueError → k None ; lot
-      I1FIX2, défaut D5) · `table` : la table des seuils ou None.
+      I1FIX2, défaut D5) · `table` : la table des seuils ou None · `recu` : le nom du préenregistrement en cours (le
+      regard de la porte), ou None (lot M1FUS6).
     ④ CONDITIONS D'ENTRÉE — Celles de `lire_les_series_des_versions_envoyees` et de `compter_les_essais`.
     ⑤ SORTIE — TROIS valeurs : k (entier ≥ 1) ou None ; le dictionnaire de `compter_les_essais` ou None ; la raison.
       [rend: 3]
-    ⑥ TRAITEMENT — ① lire les séries · ② absentes → (None, None, raison) · ③ `compter_les_essais` ; une ValueError ou
-      une ImportError (numpy) → (None, None, raison).
+    ⑥ TRAITEMENT — ① lire les séries · ② absentes → (None, None, raison) · ③ `compter_les_essais` avec
+      `meme_envoi=recu` ; une ValueError ou une ImportError (numpy) → (None, None, raison). (Lot M1FUS6 : la lecture
+      de la marque de la fiche, ②bis du lot M1FUS3, est retirée avec la restriction de ⑥ de `strategies_deja_jugees` :
+      elle ne servait qu'à elle.)
     ⑦ UNITÉ — Des essais.
     ⑧ POURQUOI — A-1082 (Jean-Luc, 27-11-2026 à 16h46) : « le nombre qui divise la barre de 5 % (k) compte les versions
       de la stratégie réellement envoyées au juge […] ET les autres stratégies déjà réellement jugées ; PAS les lignes
       du registre jamais jugées ».
-    ⑨ CE QUI CLOCHE — Voir ⑨ ① de `lire_les_series_des_versions_envoyees` : sans écrivain des séries, k est None.
+      LE MÊME ENVOI (lot M1FUS3, défaut « 5a » ; restreint au reçu en cours au lot M1FUS6, B1 (c) du superviseur
+      R-759) : un envoi se juge sous UN reçu ; seul son propre jugement ne compte pas pour lui-même.
+    ⑨ CE QUI CLOCHE — ① Voir ⑨ ① de `lire_les_series_des_versions_envoyees` : sans écrivain des séries, k est None.
+      ② Voir ⑨ ⓪ de `strategies_deja_jugees`.
     ⑩ EFFET — Lit des fichiers.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -689,7 +716,7 @@ def k_du_juge(racine, fiche_id, avant, table=None):
     if series is None:
         return None, None, r
     try:
-        d = compter_les_essais(series, racine, avant, table=table)
+        d = compter_les_essais(series, racine, avant, table=table, meme_envoi=recu)
     except (ValueError, ImportError) as ex:
         return None, None, "compter_les_essais : %s: %s" % (type(ex).__name__, ex)
     return d["k"], d, ""

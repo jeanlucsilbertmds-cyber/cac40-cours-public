@@ -20,11 +20,20 @@ environ toutes les cinq séances, sur une valeur, une baisse de 3,5 % suivie 17 
 stratégie « acheter le lendemain d'une baisse de 3 % » (SIGNAL_J_BON) voit exactement l'événement. La mère RG-MERE est
 déclarée en cas 2 (réglée par la moulinette), années de réglage = les 70 % anciens, années d'examen = les 30 %
 récents ; la moulinette en décline deux versions (objectif +4 % et +5 %, stop −2,5 %, horizon 20, « toujours »).
-VERDICT ATTENDU D'AVANCE pour chaque version envoyée au juge (VERDICT_ATTENDU, fixé à la main le 03-12-2026 avant le
-lancement) : « NON TRANCHÉE », motif « MESURE MANQUANTE surapprentissage », premier contrôle bloquant
-« surapprentissage » — mesure sans auteur (CONTRATS.MESUREURS_DU_JUGE) ; la déclaration, les années d'examen, le regard
-unique, le hasard et les types de marché (« epoques », découpage après coup) doivent être PASSE. Tout autre rendu est un
-défaut du chemin. LE DÉPÔT JETABLE porte SA frontière décidée (CONTRATS.FRONTIERE_70_30_DECIDEE = la séance de rang
+DEUX ENVOIS TÉMOINS, DEUX VERDICTS FIXÉS D'AVANCE (VERDICTS_ATTENDUS, fixés à la main le 03-12-2026 vers 09h40, AVANT
+le lancement, lot M1FUS3 ; A-1074 : quatre verdicts, Validée, RÉFUTÉE, NON TRANCHÉE, NON JUGEABLE) :
+① « BONNE » — les cours de l'épreuve J tels quels (17 événements réussis sur 20, partout) : la version gagne sur les 70 %
+  ET sur les 30 %. Elle DEVRAIT être « Validée » ; elle ne peut pas l'être tant que le Sharpe dégonflé (contrôle 1 de
+  l'étape 5) n'a pas d'auteur à la porte (arrêt du lot M1FUS3 sur une question à Jean-Luc, CONTRATS.MESUREURS_DU_JUGE).
+  Attendu : « NON TRANCHÉE », « MESURE MANQUANTE sharpe_degonfle », premier bloquant « sharpe_degonfle » — ET
+  « Validée à une mesure près » : tout contrôle qui DÉCIDE est PASSE sauf `sharpe_degonfle` (la PBO comprise : les
+  deux versions diffèrent par l'objectif seul, +5 % gagne plus que +4 % à chaque événement réussi et perd autant à
+  chaque échec ; la meilleure sur une moitié des blocs reste la meilleure sur l'autre — PBO proche de 0, sous 0,30).
+② « REFUSÉE » — mêmes cours jusqu'à la frontière 70/30, puis TOUS les événements des 30 % échouent (−3,5 % puis
+  trois baisses de 1,5 %) : les versions gagnent sur les 70 % (le tri les envoie au juge, comme ①) et perdent à chaque
+  opération des 30 % (stop de −2,5 % touché le surlendemain de l'achat, plus les frais). Attendu : « RÉFUTÉE », premier
+  bloquant « gain_bat_zero » (la seule voie RÉFUTÉE de la grille : la borne haute du gain sous zéro, DÉL-D40, A-1074).
+Tout autre rendu est un défaut du chemin. LE DÉPÔT JETABLE porte SA frontière décidée (CONTRATS.FRONTIERE_70_30_DECIDEE = la séance de rang
 int(0,70 × 511) des cours fabriqués, 2025-05-28) et SES quatre types de marché, figés par DATER_LES_TYPES_DE_MARCHE.py
 sur un indice FABRIQUÉ (jamais l'indice réel) ; le juge est celui du dépôt, inchangé.
 
@@ -40,13 +49,25 @@ sur un indice FABRIQUÉ (jamais l'indice réel) ; le juge est celui du dépôt, 
 ⑦ UNITÉ — Des étapes ; des séances.
 ⑧ POURQUOI — A-1077, A-923, A-1201 ; R-731 (un sabotage par étape) ; R-732 (la fiche témoin est faite sur la vraie
   ligne C5E10-QA-V1 du registre, par la fabrication de l'épreuve J) ; R-734.
-⑨ CE QUI CLOCHE — ① La moulinette tourne sur le fichier maître FABRIQUÉ (« --cours-du-maitre », A-952), jamais sur
+⑨ CE QUI CLOCHE — ⓪bis LOT M1FUS6 (03-12-2026, superviseur R-759 de fusion4) : la porte d'une fiche refuse toute
+  version marquée (B1 b) — E5bis, E6bis, E7 et E8 passent donc par la porte d'un ENVOI ; envoi d'attaque « A6 » (une
+  version seule refusée, puis un regard solitaire SIMULÉ sur 0001 : l'envoi entier BLOQUE, k compte la sœur, autres 1) ;
+  E5quater (attaque A4 à demeure : séries changées après la déclaration → refus avant le regard) ; A1 (sonde à demeure :
+  une version ajoutée après le reçu voit les regards de ses sœurs) ; N1 à N6 (fonctions de la porte sur des cas
+  qu'aucun chemin vert ne joue) ; sabotages X1 à X8 du superviseur, S14 reciblé, S21 à S23 ; S17 mord par un reçu
+  d'envoi porté par une autre fiche (E6bis ④) ; S18 vise E5bis. ⓪ DEPUIS LE LOT M1FUS4 (03-12-2026) : E6 juge l'envoi par `JUGER_UNE_FICHE.juger_un_envoi` (un
+  appel, un reçu, un verdict par version) ; le Sharpe dégonflé est branché et « BONNE » est VALIDÉE (VERDICTS_ATTENDUS,
+  calcul fixé avant le lancement) ; E5ter (une version sans déclaration → l'envoi entier NON JUGEABLE, aucun regard),
+  E6bis (second regard refusé : la garde sur le reçu clos, la porte d'une version après l'envoi), E6ter (la garde sur
+  un reçu d'envoi ouvert) et l'envoi « PLAFOND » (A-1173, effondrement d'ONC SIMULÉ) sont neufs ; S14 est devenu
+  inerte (SABOTAGES_INERTES). Le ① ci-dessus (« ne peut pas l'être ») date du lot M1FUS3. Le garde-fou de la grille
+  (A-1067) n'est toujours pas appelé par la porte (note M1FUS3) — aucun sabotage ne le vise. ① La moulinette tourne sur le fichier maître FABRIQUÉ (« --cours-du-maitre », A-952), jamais sur
   les 20 ans : le contrôle « les 20 ans ont bien été lus » de l'étape 3 de R-505 v2 n'est pas éprouvé ici. ② Le dépôt
   « origin » est un dépôt nu local : la poussée réelle vers GitHub et INSTALLER (relecture Cowork) ne sont pas jouées ;
   le commit J1PREP est posé DIRECTEMENT sur main du dépôt jetable. ③ Deux versions seulement, une tranche : le
-  découpage en tranches de GitHub (DECOUPER_LA_MOULINETTE) n'est pas joué. ④ Le verdict attendu est NON TRANCHÉE par
-  construction (six mesures sans auteur) : « Validée » n'est pas atteinte, et l'épreuve ne simule aucune mesure. ⑤ k dépend de l'ordre des jugements (k 2 puis 3 : la première version
-  jugée compte comme « autre stratégie jugée » pour la seconde) — constaté, non réparé (note du 03-12-2026). ⑥ Les types
+  découpage en tranches de GitHub (DECOUPER_LA_MOULINETTE) n'est pas joué. ④ L'épreuve ne simule aucune mesure.
+  ⑤ k ne dépend plus de l'ordre des jugements (lot M1FUS3) : E6 exige le même k pour toutes les versions de l'envoi,
+  sans « autre stratégie jugée » (sabotage S14). ⑥ Les types
   des 30 % ne sont que deux (HAUSSE_CALME, HAUSSE_AGITEE) : les types en baisse passent « aucune opération ».
 ⑩ EFFET — Crée puis efface un dossier temporaire ; lance git et python.
 ⑪ TERMINAISON — Chaque programme lancé est borné (900 s) ; git local peut bloquer.
@@ -115,9 +136,169 @@ r = P.juger_une_fiche(%r, %r, "2")
 print("RENDU " + json.dumps({"verdict": r.get("verdict"), "motif": r.get("motif"),
       "premier_controle_bloquant": r.get("premier_controle_bloquant"),
       "etats": {k: v.get("etat") for k, v in (r.get("controles") or {}).items()},
+      "roles": {k: v.get("role") for k, v in (r.get("controles") or {}).items()},
+      "pbo": ((r.get("controles") or {}).get("surapprentissage") or {}).get("valeur"),
+      "k_autres": ((r.get("lu") or {}).get("k") or {}).get("autres_strategies_jugees")
+      if isinstance((r.get("lu") or {}).get("k"), dict) else None,
       "raisons": (r.get("lu") or {}).get("raisons"), "regard": (r.get("lu") or {}).get("regard"), "k": ((r.get("lu") or {}).get("k") or {}).get("k")
       if isinstance((r.get("lu") or {}).get("k"), dict) else (r.get("lu") or {}).get("k")}, ensure_ascii=False, default=str))
 """
+
+# L'APPEL DE LA PORTE D'UN ENVOI (lot M1FUS4, 03-12-2026) : toutes les versions de la marque en UN appel, UN regard
+JUGER_ENVOI = """import sys, json; sys.path.insert(0, %r + "/programmes"); import JUGER_UNE_FICHE as P
+rs = P.juger_un_envoi(%r, %r, %r, "2")
+for v, r in rs.items():
+    print("RENDU " + json.dumps({"version": v, "verdict": r.get("verdict"), "motif": r.get("motif"),
+      "premier_controle_bloquant": r.get("premier_controle_bloquant"),
+      "etats": {k: x.get("etat") for k, x in (r.get("controles") or {}).items()},
+      "roles": {k: x.get("role") for k, x in (r.get("controles") or {}).items()},
+      "pbo": ((r.get("controles") or {}).get("surapprentissage") or {}).get("valeur"),
+      "dsr": ((r.get("controles") or {}).get("sharpe_degonfle") or {}).get("valeur"),
+      "groupes": (((r.get("controles") or {}).get("sharpe_degonfle") or {}).get("detail") or {}).get("nombre_d_essais"),
+      "k_autres": ((r.get("lu") or {}).get("k") or {}).get("autres_strategies_jugees")
+      if isinstance((r.get("lu") or {}).get("k"), dict) else None,
+      "raisons": (r.get("lu") or {}).get("raisons"), "regard": (r.get("lu") or {}).get("regard"),
+      "envoi": (r.get("lu") or {}).get("envoi"), "k": ((r.get("lu") or {}).get("k") or {}).get("k")
+      if isinstance((r.get("lu") or {}).get("k"), dict) else (r.get("lu") or {}).get("k")}, ensure_ascii=False, default=str))
+"""
+# LA GARDE DU REGARD UNIQUE, appelée seule sur le reçu d'un envoi CLOS (lot M1FUS4) : elle doit refuser
+GARDE_SUR_RECU_CLOS = """import sys; sys.path.insert(0, %r + "/programmes"); import JUGE_DES_STRATEGIES as JS
+try:
+    JS._garde_du_regard_unique(%r, %r, %r, (%r, %r), (%r, %r), trente=(%r, %r))
+    print("GARDE PASSE")
+except JS.RegardNonInscrit as e:
+    print("GARDE REFUSE " + str(e))
+"""
+
+# LA GARDE SUR UN REÇU D'ENVOI OUVERT (lot M1FUS4) : un reçu d'envoi préenregistré (comme la porte l'écrit), puis la
+# garde pour chaque fiche nommée ; rend une ligne « GARDE <fiche> PASSE|REFUSE »
+GARDE_SUR_RECU_OUVERT = """import sys; sys.path.insert(0, %r + "/programmes")
+import JUGE_DES_STRATEGIES as JS, TENIR_LE_REGISTRE_DES_ESSAIS as TR, CONTRATS_DES_FICHIERS as C
+D, mere, versions, b0, b1, qui = %r, %r, %r, %r, %r, %r
+nom = TR.preenregistrer(D, mere, {"empreinte_des_reglages": "0" * 16, "periode": b0 + ".." + b1, "bareme": "REEL"},
+                        famille=C.FAMILLE_D_UN_ENVOI, octets={C.LIBELLE_D_UNE_VERSION_DE_L_ENVOI + v: ["x", "y"]
+                                                               for v in versions})
+for f in qui:
+    try:
+        JS._garde_du_regard_unique(f, b0, b1, (b0, b1), (D, nom), trente=(b0, b1))
+        print("GARDE %%s PASSE" %% f)
+    except JS.RegardNonInscrit as e:
+        print("GARDE %%s REFUSE %%s" %% (f, str(e)[-120:]))
+"""
+
+
+# LES ÉPREUVES DE FONCTIONS DANS LE DÉPÔT JETABLE (lot M1FUS6, non bloquants N1 à N6 du superviseur R-759 du
+# 03-12-2026) : chacune confronte UNE fonction de la porte à un cas qu'aucun chemin vert ne joue, et rend une ligne
+# « CAS <nom> <OK|ECHEC> <détail> ». Les fichiers touchés sur le disque sont remis à l'octet (rien n'est commité).
+FONCTIONS_DE_LA_PORTE = """import sys, os, json, hashlib; sys.path.insert(0, %r + "/programmes")
+import JUGER_UNE_FICHE as P, CONTRATS_DES_FICHIERS as C, MODULE_JUGEMENT as J, DECLARER_LES_VERSIONS as DLV
+D, versions, marque, frontiere, derniere = %r, %r, %r, %r, %r
+fiches = C.lire_les_fiches(D)
+def dire(nom, ok, detail):
+    print("CAS %%s %%s %%s" %% (nom, "OK" if ok else "ECHEC", str(detail)[:200].replace(chr(10), " ")))
+def etats():
+    return {v: {"fiche": fiches[v], "decl": C.declaration_de_la_fiche(D, v, "9999-12-31T23:59:59+00:00")} for v in versions}
+# N2a, N2b — l'envoi refusé quand les années d'examen, ou la date de déclaration, diffèrent entre versions (X2)
+for cle, autre in (("annees_d_examen", frontiere + ".." + frontiere), ("date_declaration", "2026-01-01T00:00+01:00")):
+    e = etats(); e[versions[-1]]["decl"] = dict(e[versions[-1]]["decl"], **{cle: autre})
+    r, s = P._refus_de_l_envoi(D, marque, versions, e)
+    dire("N2_" + cle, ("mêmes " + cle) in r and s == {}, r)
+# N2c — l'envoi refusé quand les séries d'une version diffèrent de celles des autres (X3) ; le fichier est remis
+f = os.path.join(D, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=versions[-1])); avant = open(f, "rb").read()
+try:
+    open(f, "ab").write(avant.splitlines(True)[-1])
+    r, s = P._refus_de_l_envoi(D, marque, versions, etats())
+finally:
+    open(f, "wb").write(avant)
+dire("N2_series", "diffèrent" in r and s == {}, r)
+dire("N2_temoin", P._refus_de_l_envoi(D, marque, versions, etats()) [0] == "", "l'envoi intact doit passer")
+# N1 — une séance des 30 %% dans les séries : la PBO refuse (elle ne voit jamais les 30 %%) (X8)
+f = os.path.join(D, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=versions[0])); avant = open(f, "rb").read()
+m0, r0 = P._surapprentissage(D, fiches[versions[0]], None)
+try:
+    der = avant.decode().splitlines()[-1].split(",")
+    open(f, "ab").write((",".join([der[0], derniere] + der[2:]) + chr(10)).encode())
+    m1, r1 = P._surapprentissage(D, fiches[versions[0]], None)
+finally:
+    open(f, "wb").write(avant)
+dire("N1_pbo_30", m0 is not None and m1 is None and r1, "sans : %%s · avec une séance du %%s : %%s %%s" %% (
+     m0 and m0.get("pbo"), derniere, m1 and m1.get("pbo"), r1))
+# N3 — la tête du journal d'un envoi : la MOINS favorable des versions jugées (X4)
+M = C.MOTS_DU_VERDICT
+cas3 = {"a": {"verdict": M[0]}, "b": {"verdict": M[2]}, "c": {"verdict": M[3]}}
+cas3b = {"a": {"verdict": M[3]}, "b": {"verdict": M[3]}}
+dire("N3_tete", P._verdict_de_tete(["a", "b", "c"], cas3) == "b" and P._verdict_de_tete(["a", "b"], cas3b) == "a",
+     (P._verdict_de_tete(["a", "b", "c"], cas3), P._verdict_de_tete(["a", "b"], cas3b)))
+# N4 — MESURES : le Sharpe dégonflé d'un envoi d'UNE version, un seul groupe (N = 1 : la barre est 0, la PSR) ; la PBO
+# d'une seule version (refusée : « il en faut au moins deux »)
+import random
+g = random.Random(4); r30 = [g.gauss(0.004, 0.014) for _ in range(152)]
+m4, r4 = J.mesurer_le_sharpe_degonfle_par_groupes(r30, [[r30]], versions_envoyees=1)
+dire("N4_un_groupe", m4 is not None and m4["nombre_d_essais"] == 1 and m4["sharpe_du_meilleur_hasard"] == 0.0,
+     "p %%s, barre %%s, N %%s" %% (m4 and round(m4["probabilite"], 6), m4 and m4["sharpe_du_meilleur_hasard"],
+                                 m4 and m4["nombre_d_essais"]))
+f = os.path.join(D, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=versions[0])); avant = open(f, "rb").read()
+try:
+    lignes = avant.decode().splitlines(True)
+    open(f, "w", encoding="utf-8").write("".join(lignes[:1] + [l for l in lignes[1:] if l.startswith(versions[0] + ",")]))
+    m5, r5 = P._surapprentissage(D, fiches[versions[0]], None)
+finally:
+    open(f, "wb").write(avant)
+dire("N4_pbo_une_version", m5 is None and "au moins deux" in r5, r5)
+# N6 — garde 5b : la date identique, UN AUTRE champ différent → la version est refusée (X6)
+base6 = DLV.ligne_de_la_version(D, versions[0])
+autre = [c for c in C.DECLARATION_DATEE if c not in ("fiche_id", "date_declaration")][-1]
+e6, r6 = P._declaration_de_version_refusee(D, fiches[versions[0]], dict(base6, **{autre: str(base6.get(autre)) + " (changé)"}))
+e6t, _r = P._declaration_de_version_refusee(D, fiches[versions[0]], dict(base6))
+dire("N6_5b_" + autre, autre in (e6 or []) and not e6t, "écarts %%s · témoin %%s" %% (e6, e6t))
+"""
+
+# LA SONDE A1 DU SUPERVISEUR (lot M1FUS6) : une version de la même marque ajoutée au registre APRÈS le reçu d'envoi
+# voit les mêmes regards que ses sœurs (l'unité du regard) ; rend « REGARDS <json> »
+# UN REÇU D'ENVOI COMPTE POUR CHACUNE DE SES VERSIONS, MÊME QUAND SA FICHE N'EST PAS LEUR MÈRE (lot M1FUS6) : depuis
+# l'unité du regard, la mère est toujours du périmètre d'une version, et le reçu se voyait par elle ; ce reçu-ci porte
+# une AUTRE fiche (BONNE-A) : seule la règle « une de ses versions » de `_regards_dans` le voit (sabotage S17)
+RECU_D_UNE_AUTRE_FICHE = """import sys, json; sys.path.insert(0, %r + "/programmes")
+import TENIR_LE_REGISTRE_DES_ESSAIS as TR, CONTRATS_DES_FICHIERS as C
+D, autre, v, annees = %r, %r, %r, %r
+nom = TR.preenregistrer(D, autre, {"empreinte_des_reglages": "17" * 8, "periode": annees, "bareme": "REEL"},
+                        famille=C.FAMILLE_D_UN_ENVOI, octets={C.LIBELLE_D_UNE_VERSION_DE_L_ENVOI + v: ["x", "y"]})
+print("RECU " + json.dumps([nom, TR.regards_sur_les_annees(D, annees, v)]))
+"""
+
+SONDE_A1 = """import sys, json; sys.path.insert(0, %r + "/programmes"); import TENIR_LE_REGISTRE_DES_ESSAIS as T
+D, annees, qui = %r, %r, %r
+print("REGARDS " + json.dumps({f: T.regards_sur_les_annees(D, annees, f) for f in qui}))
+"""
+
+# UN REGARD SOLITAIRE SUR UNE VERSION, INSCRIT PAR UN AUTRE CHEMIN QUE LA PORTE (attaque A6 du superviseur, lot
+# M1FUS6) : depuis la réparation B1 (b), `juger_une_fiche` refuse une fiche marquée ; un regard d'avant la réparation,
+# ou d'un autre programme, peut pourtant exister au registre des essais — il est SIMULÉ ici, préenregistré et fermé
+# par un résultat « NON TRANCHÉE » comme la porte l'aurait écrit
+REGARD_SOLITAIRE = """import sys; sys.path.insert(0, %r + "/programmes")
+import TENIR_LE_REGISTRE_DES_ESSAIS as TR, CONTRATS_DES_FICHIERS as C
+D, v = %r, %r
+decl = C.declaration_de_la_fiche(D, v, "9999-12-31T23:59:59+00:00")
+nom = TR.preenregistrer(D, v, {"empreinte_des_reglages": "a6" * 8, "periode": decl["annees_d_examen"],
+                               "bareme": decl["bareme"]}, declaration=decl)
+TR.inscrire_le_resultat(D, nom, resultat={"verdict": C.MOTS_DU_VERDICT[2], "motif": "DONNÉES DE CHOIX",
+                                          "premier_controle_bloquant": "regard_unique"})
+print("SOLITAIRE " + nom)
+"""
+
+
+def cas_lus(dit):
+    """Lit les lignes « CAS <nom> <OK|ECHEC> <détail> » d'une épreuve de fonctions ; rend {nom : (état, détail)}.
+    ① RÔLE — relire FONCTIONS_DE_LA_PORTE. ② CONTEXTE D'APPEL — `chemin`, étapes N1 à N6. ③ ENTRÉE — la sortie.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1] ⑥ TRAITEMENT — découper.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — une ligne par cas. ⑨ CE QUI CLOCHE — un cas absent n'est pas une ligne : l'appelant
+    exige chaque nom. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    lus = {}
+    for l in dit.splitlines():
+        if l.startswith("CAS "):
+            m = l.split(" ", 3)
+            lus[m[1]] = (m[2], m[3] if len(m) > 3 else "")
+    return lus
 
 
 class Rouge(Exception):
@@ -151,13 +332,14 @@ def ecrire_csv(chemin, entete, lignes):
         w.writerows(lignes)
 
 
-def chemin(source, base, sabotage=""):
-    """Joue le chemin E0 → E6 dans `base` ; rend le relevé des étapes et le verdict de chaque version.
+def chemin(source, base, sabotage="", envoi="BONNE"):
+    """Joue le chemin E0 → E8 dans `base` ; rend le relevé des étapes et le verdict de chaque version.
 
     ① RÔLE — Le parcours entier, chaque étape confrontée à ce qu'elle doit lire et écrire.
     ② CONTEXTE D'APPEL — `main`, une fois pour le chemin vert, puis une fois par sabotage (processus neuf).
     ③ ENTRÉE — `source` : la racine du clone (programmes copiés depuis elle) · `base` : un dossier vide · `sabotage` :
-      un nom de SABOTAGES, ou "".
+      un nom de SABOTAGES, ou "" · `envoi` : « BONNE » ou « REFUSEE » (clé de VERDICTS_ATTENDUS : les cours de
+      l'épreuve J tels quels, ou ceux de `cours_du_temoin_refuse`).
     ④ CONDITIONS D'ENTRÉE — git.
     ⑤ SORTIE — UNE valeur : {etapes : [(étape, ce qui a été lu)], verdicts : {version : (verdict, motif, états)}}.
       [rend: 1]
@@ -171,7 +353,10 @@ def chemin(source, base, sabotage=""):
       confronté à VERDICT_ATTENDU · E7 la frontière du dépôt déplacée d'une séance → la porte rend NON JUGEABLE
       (frontiere_70_30) SANS regard (JQ-4 dans le chemin réel, remplace F6 de l'épreuve M1JUGE) · E8 un type du figé
       changé après la déclaration → NON JUGEABLE (epoques) SANS regard (exigence E1 du superviseur R-759). E0 fabrique
-      aussi l'indice, pose la frontière du dépôt jetable et fige les types.
+      aussi l'indice, pose la frontière du dépôt jetable et fige les types. Lot M1FUS3 : E5bis une version re-déclarée
+      à une autre date que sa mère → la porte rend NON JUGEABLE (date_declaration) SANS regard, puis la ligne est
+      retirée (git revert) ; E6 confronte chaque version au verdict de SON envoi et exige le même k, sans « autre
+      stratégie jugée », pour toutes ; E7 et E8 ne se jouent que sur l'envoi « BONNE ».
     ⑦ UNITÉ — Des séances ; des euros.
     ⑧ POURQUOI — A-1077.
     ⑨ CE QUI CLOCHE — voir l'en-tête.
@@ -184,6 +369,10 @@ def chemin(source, base, sabotage=""):
     D, W = os.path.join(base, "depot"), os.path.join(base, "copie_moulinette")
     os.makedirs(D)
     # ── E0 · LE DÉPÔT FABRIQUÉ, son « origin » nu local ─────────────────────────────────────────────────────────────
+    cours_de_l_indice = None                      # l'indice se fabrique sur les cours du dépôt…
+    if envoi == "REFUSEE":                        # les 30 % fabriqués pour échouer, avant l'écriture des cours
+        cours_de_l_indice = J.cours_fabriques(J.seances(source))[0]   # … sauf ici : le marché reste celui de « BONNE »
+        J.cours_fabriques = lambda dates, _o=J.cours_fabriques: cours_du_temoin_refuse(dates, _o)
     J.fabriquer(source, D)
     for f in FICHIERS_DE_LA_MOULINETTE:
         os.makedirs(os.path.dirname(os.path.join(D, f)), exist_ok=True)
@@ -202,7 +391,7 @@ def chemin(source, base, sabotage=""):
     frontiere = dates[rang]
     # E0bis · L'INDICE DU DÉPÔT JETABLE EST FABRIQUÉ (jamais l'indice réel) : la moyenne des trois clôtures fabriquées,
     # aux séances fabriquées ; il REMPLACE la copie de l'indice réel posée par `fabriquer` (épreuve J), avant tout usage
-    indice_fabrique(D)
+    indice_fabrique(D, cours_de_l_indice)
     # E0ter · LA FRONTIÈRE DÉCIDÉE DU DÉPÔT JETABLE : CONTRATS.FRONTIERE_70_30_DECIDEE vit dans le dépôt ; la copie jetable
     # porte SA valeur, celle de ses cours fabriqués (le juge, inchangé, refuse toute autre frontière que celle du dépôt)
     poser_la_frontiere(D, frontiere)
@@ -219,9 +408,11 @@ def chemin(source, base, sabotage=""):
         par_type = __import__("collections").Counter(l["type"] for l in csv.DictReader(f) if l["date"] >= frontiere)
     rel.append(("E0 indice, frontière, types", "indice FABRIQUÉ %d séances · frontière du dépôt jetable %s · figé %s @ %s"
                 " · types des 30 %% : %s" % (len(dates), frontiere, FIGE, fige["empreinte_sortie"], dict(par_type))))
-    for nom_s, (avant, apres) in SABOTAGES_DU_CODE.items():
-        if sabotage == nom_s:
-            f_s = os.path.join(D, "programmes", "JUGER_UNE_FICHE.py")
+    for nom_s, gestes in SABOTAGES_DU_CODE.items():
+        if sabotage != nom_s and not (envoi == "PLAFOND" and nom_s == "@PLAFOND"):
+            continue
+        for fichier_s, avant, apres in (gestes if isinstance(gestes, list) else [gestes]):
+            f_s = os.path.join(D, "programmes", fichier_s)
             texte = open(f_s, encoding="utf-8").read()
             if texte.count(avant) != 1:
                 raise RuntimeError("sabotage %s non applicable (%d occurrences)" % (nom_s, texte.count(avant)))
@@ -347,30 +538,207 @@ def chemin(source, base, sabotage=""):
         rel.append(("E5 déclaration de %s" % v, "%s · date %s (celle de la mère : %s)" % (
             lu["etat"], (lu["declaration"] or {}).get("date_declaration"),
             (lu["declaration"] or {}).get("date_declaration") == (decl_mere or {}).get("date_declaration"))))
+    # ── E5bis · UNE VERSION DÉCLARÉE À UNE AUTRE DATE QUE SA MÈRE EST REFUSÉE PAR LA PORTE, AVANT TOUT REGARD (5b) ────
+    # (lot M1FUS3, A-1199) : une ligne de plus pour la première version, la ligne de sa mère à la date d'aujourd'hui (le
+    # choix « date de fabrication » que T1 a écarté), engagée sur main ; la porte doit rendre NON JUGEABLE, motif
+    # « date_declaration », sans inscrire de regard ; puis la ligne est retirée par git revert (main revient à J1PREP)
+    import DECLARER_LES_VERSIONS as DLV
+    ligne_5b = dict(DLV.ligne_de_la_version(D, versions[0]), date_declaration=__import__("datetime").datetime.now(
+        __import__("zoneinfo").ZoneInfo("Europe/Paris")).isoformat(timespec="seconds"))
+    DS.ajouter_une_declaration(D, ligne_5b)
+    pousser(D, "E5bis", "E5bis : la première version re-déclarée à la date du jour")
+    __import__("time").sleep(1.1)
+    # (lot M1FUS6) par la porte d'un ENVOI : la porte d'une fiche refuse toute version seule (B1 (b)), ce qui
+    # masquerait la garde 5b (mesuré : S15 ne mordait plus que par le motif)
+    r5e = porte_envoi(D, versions, "E5bis")
+    r5 = r5e[versions[0]]
+    exiger("E5bis", r5["verdict"] == C.MOTS_DU_VERDICT[3] and r5["motif"] == "date_declaration"
+           and "declaration_de_la_version" in (r5["raisons"] or {}) and r5["regard"] is None
+           and all(r5e[v]["regard"] is None and r5e[v]["verdict"] == C.MOTS_DU_VERDICT[3] for v in versions),
+           "version re-déclarée : %s" % r5e)
+    rel.append(("E5bis date de version refusée", "%s · %s · regard %s" % (r5["verdict"], (r5["raisons"] or {}).get(
+        "declaration_de_la_version", "")[:110], r5["regard"])))
+    for a in (("revert", "--no-edit", "HEAD"), ("push", "-q", "origin", "main"), ("fetch", "-q", "origin")):
+        code, dit = git(D, *a)
+        exiger("E5bis", code == 0, "git %s : %s" % (a[0], dit))
     if sabotage == "S7_juge_change":              # le code du juge change APRÈS la déclaration : règle plus figée
         f_j = os.path.join(D, "programmes", "JUGE_DES_STRATEGIES.py")
         open(f_j, "a", encoding="utf-8").write("\n_SABOTAGE_RG = 1\n")
         for a in (("commit", "-q", "-am", "sabotage S7"), ("push", "-q", "origin", "main"), ("fetch", "-q", "origin")):
             git(D, *a)
-    # ── E6 · LE JUGE, PAR SA PORTE, SUR MAIN PROPRE ───────────────────────────────────────────────────────────────
+    # ── E5ter · UNE VERSION DE L'ENVOI SANS DÉCLARATION : L'ENVOI ENTIER EST NON JUGEABLE, AUCUN REGARD (lot M1FUS4) ──
+    # la ligne de la DERNIÈRE version est retirée du fichier des déclarations (commit poussé) ; la porte d'envoi doit
+    # rendre NON JUGEABLE pour TOUTES les versions, sans inscrire de regard ; puis git revert (main revient à J1PREP)
+    if envoi == "BONNE":
+        f_d = os.path.join(D, C.DECLARATIONS_DATEES)
+        lignes_d = open(f_d, encoding="utf-8").read().splitlines(True)
+        gardees = [l for l in lignes_d if not l.startswith(versions[-1] + ",")]
+        exiger("E5ter", len(gardees) < len(lignes_d), "aucune ligne de %s dans les déclarations" % versions[-1])
+        open(f_d, "w", encoding="utf-8").write("".join(gardees))
+        pousser(D, "E5ter", "E5ter : la déclaration de la dernière version retirée")
+        __import__("time").sleep(1.1)
+        r5t = porte_envoi(D, versions, "E5ter")
+        exiger("E5ter", all(r5t[v]["verdict"] == C.MOTS_DU_VERDICT[3] and r5t[v]["regard"] is None
+                            and "envoi" in (r5t[v]["raisons"] or {}) for v in versions),
+               "envoi avec une version sans déclaration : %s" % {v: (r5t[v]["verdict"], r5t[v]["motif"],
+                                                                     r5t[v]["regard"]) for v in versions})
+        rel.append(("E5ter version sans déclaration", "envoi entier %s · motifs %s · regards %s" % (
+            sorted({r5t[v]["verdict"] for v in versions}), [r5t[v]["motif"] for v in versions],
+            [r5t[v]["regard"] for v in versions])))
+        for a in (("revert", "--no-edit", "HEAD"), ("push", "-q", "origin", "main"), ("fetch", "-q", "origin")):
+            code, dit = git(D, *a)
+            exiger("E5ter", code == 0, "git %s : %s" % (a[0], dit))
+    # ── A6 · L'ATTAQUE A6 DU SUPERVISEUR, À DEMEURE (lot M1FUS6, bloquant B1) — envoi « A6 » ─────────────────────────
+    # (b) la porte d'une fiche refuse une version seule, AVANT tout regard ; (a) un regard solitaire sur la première
+    # version (simulé : un autre chemin, ou d'avant la réparation) BLOQUE toutes les versions de la marque ; (c) k compte
+    # ce jugement de la sœur (autres = 1), pour chaque version
+    if envoi == "A6":
+        r_b = porte(D, versions[0], "A6b")
+        exiger("A6b", r_b["verdict"] == C.MOTS_DU_VERDICT[3] and r_b["motif"] == "envoi" and r_b["regard"] is None
+               and "se juge par envoi" in str((r_b["raisons"] or {}).get("envoi")),
+               "fiche marquée jugée seule : %s" % {c: r_b.get(c) for c in ("verdict", "motif", "regard")})
+        code, dit = lancer(D, "-c", REGARD_SOLITAIRE % (D, D, versions[0]))
+        exiger("A6", code == 0 and "SOLITAIRE " in dit, "regard solitaire : %s" % dit[-300:])
+        r_a6 = porte_envoi(D, versions, "A6")
+        exiger("A6", all(r_a6[v]["etats"].get("regard_unique") == "BLOQUE" and r_a6[v]["verdict"] != C.MOTS_DU_VERDICT[0]
+                         and r_a6[v].get("k_autres") == 1 for v in versions),
+               "envoi après un regard solitaire sur %s : %s" % (versions[0], {v: (
+                   r_a6[v]["verdict"], r_a6[v]["etats"].get("regard_unique"), r_a6[v]["k"], r_a6[v].get("k_autres"))
+                   for v in versions}))
+        rel.append(("A6b version seule refusée", "%s · %s · regard %s" % (r_b["verdict"], r_b["motif"], r_b["regard"])))
+        rel.append(("A6 envoi après un regard solitaire", "%s" % {v: (r_a6[v]["verdict"], r_a6[v]["etats"].get(
+            "regard_unique"), "k %s autres %s" % (r_a6[v]["k"], r_a6[v].get("k_autres"))) for v in versions}))
+        return {"etapes": rel, "verdicts": {}}
+    # ── E6 · LE JUGE, PAR LA PORTE D'UN ENVOI, SUR MAIN PROPRE (lot M1FUS4 : un appel, un regard, un verdict par version)
     verdicts = {}
+    attendu = VERDICTS_ATTENDUS.get(envoi)
     sans_auteur = sorted(c for c, n in C.MESUREURS_DU_JUGE.items() if n is None)
-    exiger("E6", VERDICT_ATTENDU[2] in sans_auteur, "le premier manque attendu %r n'est plus une mesure sans auteur : %s"
-           % (VERDICT_ATTENDU[2], sans_auteur))
-    for v in versions + (versions[:1] if sabotage == "S8_regard_deja_fait" else []):
-        r = porte(D, v, "E6")
-        etat, detail = verdict_attendu(r, C.MOTS_DU_VERDICT)
+    exiger("E6", "surapprentissage" not in sans_auteur, "la PBO n'a plus d'auteur à la porte : %s" % sans_auteur)
+    rendus_envoi = porte_envoi(D, versions, "E6")
+    if sabotage == "S8_regard_deja_fait":         # l'envoi rejugé : un second regard sur l'envoi entier
+        rendus_envoi = porte_envoi(D, versions, "E6")
+    regards = {r["regard"] for r in rendus_envoi.values()}
+    exiger("E6", len(regards) == 1 and None not in regards, "un seul reçu pour l'envoi : %s" % regards)
+    for v in versions:
+        r = rendus_envoi[v]
+        etat, detail = verdict_attendu(r, C.MOTS_DU_VERDICT, attendu)
         verdicts[v] = dict(r, attendu=etat)
-        rel.append(("E6 juge %s" % v, "%s · %s · bloquant %s · k %s · époques %s → %s" % (
-            r["verdict"], r["motif"], r["premier_controle_bloquant"], r["k"], r["etats"].get("epoques"), etat)))
+        rel.append(("E6 juge %s" % v, "%s · %s · bloquant %s · k %s (autres %s) · PBO %s (%s) · Sharpe dégonflé %s "
+                    "(%s, groupes %s) · époques %s · regard %s → %s" % (
+            r["verdict"], r["motif"], r["premier_controle_bloquant"], r["k"], r.get("k_autres"),
+            r["etats"].get("surapprentissage"), r.get("pbo"), r["etats"].get("sharpe_degonfle"), r.get("dsr"),
+            r.get("groupes"), r["etats"].get("epoques"), r["regard"], etat)))
         exiger("E6", etat == "VERT", "%s : %s" % (v, detail))
+    # LE MÊME ENVOI, LE MÊME k (5a, lot M1FUS3) : R-505 v2, étape 5, « le juge les regarde UNE SEULE FOIS » — aucune
+    # version de l'envoi ne compte comme « autre stratégie jugée » pour une autre
+    ks = {v: (verdicts[v]["k"], verdicts[v].get("k_autres")) for v in versions}
+    exiger("E6", len(set(ks.values())) == 1 and all(a == 0 for _k, a in ks.values()),
+           "k selon l'ordre des jugements : %s" % ks)
+    if envoi != "BONNE":
+        return {"etapes": rel, "verdicts": verdicts}
+    # ── E6bis · UN SECOND REGARD APRÈS LE REÇU D'ENVOI EST REFUSÉ (lot M1FUS4) ────────────────────────────────────
+    # ① la garde, appelée seule sur le reçu d'envoi CLOS par son résultat, refuse de jouer les 30 % d'une version ;
+    # ② la porte d'une fiche, sur la première version de l'envoi : le reçu d'envoi est un regard antérieur → le
+    # contrôle regard_unique BLOQUE, jamais « Validée »
+    nom_envoi = next(iter(regards))
+    b30 = decl_mere["annees_d_examen"].split("..")
+    code, dit = lancer(D, "-c", GARDE_SUR_RECU_CLOS % (D, versions[0], b30[0], b30[1], b30[0], b30[1], D, nom_envoi,
+                                                    b30[0], b30[1]))
+    exiger("E6bis", code == 0 and "GARDE REFUSE" in dit and "déjà clos" in dit, "garde sur le reçu clos : %s" % dit[-400:])
+    # ② (lot M1FUS6, B1 (b)) la porte d'une fiche refuse une version seule, AVANT tout regard ; ③ le second regard
+    # passe donc par un second ENVOI : chaque version y est BLOQUÉE par le reçu du premier
+    r6s = porte(D, versions[0], "E6bis")
+    exiger("E6bis", r6s["verdict"] == C.MOTS_DU_VERDICT[3] and r6s["motif"] == "envoi" and r6s["regard"] is None,
+           "version seule après l'envoi : %s" % {c: r6s.get(c) for c in ("verdict", "motif", "regard")})
+    r6e = porte_envoi(D, versions, "E6bis")
+    r6b = r6e[versions[0]]
+    exiger("E6bis", all(r6e[v]["etats"].get("regard_unique") == "BLOQUE" and r6e[v]["verdict"] != C.MOTS_DU_VERDICT[0]
+                        and r6e[v]["regard"] not in (None, nom_envoi) for v in versions),
+           "second envoi : %s" % {v: (r6e[v]["verdict"], r6e[v]["etats"].get("regard_unique"), r6e[v]["regard"])
+                                  for v in versions})
+    # ④ (lot M1FUS6) un reçu d'envoi porté par une AUTRE fiche que la mère compte pour sa version (sabotage S17)
+    code, dit_17 = lancer(D, "-c", RECU_D_UNE_AUTRE_FICHE % (D, D, "BONNE-A", versions[0], decl_mere["annees_d_examen"]))
+    lu_17 = json.loads([l for l in dit_17.splitlines() if l.startswith("RECU ")][-1][5:]) if "RECU " in dit_17 else None
+    exiger("E6bis", code == 0 and lu_17 and lu_17[1][0] is not None and lu_17[0] in lu_17[1][0],
+           "reçu d'envoi d'une autre fiche, non vu par sa version : %s · %s" % (lu_17, dit_17[-300:]))
+    # E6ter · LA GARDE SUR UN REÇU D'ENVOI OUVERT : elle couvre ses versions, jamais sa mère ni une autre fiche
+    code, dit_t = lancer(D, "-c", GARDE_SUR_RECU_OUVERT % (D, D, SID, versions[:1], b30[0], b30[1],
+                                                           [versions[0], versions[1], SID, "BONNE-A"]))
+    garde = {l.split()[1]: l.split()[2] for l in dit_t.splitlines() if l.startswith("GARDE ")}
+    exiger("E6ter", code == 0 and garde == {versions[0]: "PASSE", versions[1]: "REFUSE", SID: "REFUSE",
+                                            "BONNE-A": "REFUSE"}, "garde sur un reçu d'envoi ouvert : %s · %s"
+           % (garde, dit_t[-300:]))
+    rel.append(("E6ter garde sur un reçu d'envoi ouvert", "reçu couvrant %s seulement : %s" % (versions[:1], garde)))
+    # N5 (lot M1FUS6) · UN REÇU D'ENVOI SANS AUCUNE CLÉ DE VERSION ne couvre RIEN, ni sa mère (sabotage X1)
+    code, dit_5 = lancer(D, "-c", GARDE_SUR_RECU_OUVERT % (D, D, SID, [], b30[0], b30[1], [SID, versions[0]]))
+    garde5 = {l.split()[1]: l.split()[2] for l in dit_5.splitlines() if l.startswith("GARDE ")}
+    exiger("N5", code == 0 and garde5 == {SID: "REFUSE", versions[0]: "REFUSE"},
+           "reçu d'envoi sans version : %s · %s" % (garde5, dit_5[-300:]))
+    rel.append(("N5 reçu d'envoi vide", "couvre : %s" % garde5))
+    # N1, N2, N3, N4, N6 (lot M1FUS6) · LES FONCTIONS DE LA PORTE SUR DES CAS QU'AUCUN CHEMIN VERT NE JOUE
+    code, dit_n = lancer(D, "-c", FONCTIONS_DE_LA_PORTE % (D, D, versions, (SID, ESSAI), frontiere, dates[-1]))
+    lus_n = cas_lus(dit_n)
+    exiger("N0", code == 0 and lus_n, "épreuves de fonctions : code %d : %s" % (code, dit_n[-500:]))
+    for nom_n in ("N2_annees_d_examen", "N2_date_declaration", "N2_series", "N2_temoin", "N1_pbo_30", "N3_tete",
+                  "N4_un_groupe", "N4_pbo_une_version"):
+        exiger(nom_n.split("_")[0], lus_n.get(nom_n, ("ABSENT",))[0] == "OK", "%s : %s" % (nom_n, lus_n.get(nom_n)))
+    n6 = [n for n in lus_n if n.startswith("N6_")]
+    exiger("N6", len(n6) == 1 and lus_n[n6[0]][0] == "OK", "garde 5b, un autre champ que la date : %s" % (
+        {n: lus_n[n] for n in n6},))
+    rel.append(("N1 N2 N3 N4 N6 fonctions de la porte", " · ".join("%s %s" % (n, lus_n[n][0]) for n in sorted(lus_n))))
+    rel.append(("N4 mesures", "%s · %s" % (lus_n["N4_un_groupe"][1], lus_n["N4_pbo_une_version"][1][:80])))
+    # A1 (lot M1FUS6) · LA SONDE A1 DU SUPERVISEUR, À DEMEURE : une version de la même marque ajoutée au registre APRÈS
+    # le reçu d'envoi (copie de la ligne de la dernière version, identifiant changé) voit les MÊMES regards que ses
+    # sœurs, le reçu compris ; le registre est remis à l'octet
+    v3 = "%s-%s-%04d" % (SID, ESSAI, len(versions) + 1)
+    f_reg = os.path.join(D, C.REGISTRE_DES_STRATEGIES)
+    avant_reg = open(f_reg, "rb").read()
+    try:
+        src = [l for l in avant_reg.decode("utf-8").splitlines(True) if l.startswith(versions[-1] + ",")]
+        exiger("A1", len(src) == 1, "ligne de %s au registre : %d" % (versions[-1], len(src)))
+        open(f_reg, "ab").write(src[0].replace(versions[-1], v3, 1).encode("utf-8"))
+        code, dit_a1 = lancer(D, "-c", SONDE_A1 % (D, D, decl_mere["annees_d_examen"], [v3] + list(versions)))
+    finally:
+        open(f_reg, "wb").write(avant_reg)
+    lu_a1 = json.loads([l for l in dit_a1.splitlines() if l.startswith("REGARDS ")][-1][len("REGARDS "):]) \
+        if code == 0 and "REGARDS " in dit_a1 else {}
+    exiger("A1", lu_a1 and all(lu_a1[f] == lu_a1[v3] for f in versions) and lu_a1[v3][0]
+           and nom_envoi in lu_a1[v3][0], "regards : %s · %s" % (lu_a1, dit_a1[-300:]))
+    rel.append(("A1 version ajoutée après le reçu", "regards de %s : %d, dont le reçu %s · égaux à ceux de %s" % (
+        v3, len(lu_a1[v3][0]), nom_envoi, versions)))
+    rel.append(("E6bis second regard refusé", "garde : %s · porte : %s · %s · regard_unique %s" % (
+        dit.strip().splitlines()[-1][:90], r6b["verdict"], r6b["motif"], r6b["etats"].get("regard_unique"))))
+    # ── E5quater · L'ATTAQUE A4 DU SUPERVISEUR, À DEMEURE (lot M1FUS6, bloquant B3) : une ligne sur deux des séries
+    # retirée APRÈS la déclaration, puis commitée ; l'envoi doit être refusé AVANT tout regard (les séries se fixent au
+    # commit J1PREP), puis git revert (main revient à J1PREP). Jouée APRÈS E6 : le refus vient avant le préenregistrement,
+    # le reçu d'E6 n'y est pour rien, et les sabotages qui visent E6 y rougissent d'abord
+    if envoi == "BONNE":
+        for v in versions:
+            f_a4 = os.path.join(D, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=v))
+            l_a4 = open(f_a4, encoding="utf-8").read().splitlines(True)
+            open(f_a4, "w", encoding="utf-8").write(l_a4[0] + "".join(l_a4[1::2]))
+        pousser(D, "E5quater", "E5quater : séries amputées après la déclaration (attaque A4)")
+        r_a4 = porte_envoi(D, versions, "E5quater")
+        exiger("E5quater", all(r_a4[v]["verdict"] == C.MOTS_DU_VERDICT[3] and r_a4[v]["regard"] is None
+                               and "CHANGÉES" in str((r_a4[v]["raisons"] or {}).get("envoi")) for v in versions),
+               "séries changées après la déclaration : %s" % {v: (r_a4[v]["verdict"], r_a4[v]["regard"], str(
+                   (r_a4[v]["raisons"] or {}).get("envoi"))[:160]) for v in versions})
+        rel.append(("E5quater A4 séries changées refusées", "%s · regards %s · %s" % (
+            sorted({r_a4[v]["verdict"] for v in versions}), [r_a4[v]["regard"] for v in versions],
+            str((r_a4[versions[0]]["raisons"] or {}).get("envoi"))[:110])))
+        for a in (("revert", "--no-edit", "HEAD"), ("push", "-q", "origin", "main"), ("fetch", "-q", "origin")):
+            code, dit = git(D, *a)
+            exiger("E5quater", code == 0, "git %s : %s" % (a[0], dit))
     # ── E7 · UNE FRONTIÈRE DE FICHE AUTRE QUE CELLE DU DÉPÔT EST REFUSÉE AVANT TOUT REGARD (JQ-4, dans le chemin réel) ──
     # la constante du dépôt passe à la séance suivante (commitée, poussée) : la fiche coupe toujours à `frontiere`
     poser_la_frontiere(D, dates[rang + 1])
     pousser(D, "E7", "E7 : frontière du dépôt déplacée d'une séance")
-    r7 = porte(D, versions[0], "E7")
-    exiger("E7", r7["verdict"] == C.MOTS_DU_VERDICT[3] and "frontiere_70_30" in (r7["raisons"] or {})
-           and r7["regard"] is None, "frontière autre : %s" % r7)
+    # (lot M1FUS6) par la porte d'un ENVOI : la porte d'une fiche refuse toute version seule (B1 (b)), ce qui
+    # masquerait ce refus-ci ; chaque version doit porter le motif de la frontière, sans regard
+    r7e = porte_envoi(D, versions, "E7")
+    r7 = r7e[versions[0]]
+    exiger("E7", all(r7e[v]["verdict"] == C.MOTS_DU_VERDICT[3] and "frontiere_70_30" in (r7e[v]["raisons"] or {})
+                     and r7e[v]["regard"] is None for v in versions), "frontière autre : %s" % r7e)
     rel.append(("E7 frontière autre refusée", "%s · %s · regard %s" % (r7["verdict"], (r7["raisons"] or {}).get(
         "frontiere_70_30", "")[:90], r7["regard"])))
     poser_la_frontiere(D, frontiere)
@@ -384,38 +752,54 @@ def chemin(source, base, sabotage=""):
     lignes_f[i_m] = ",".join(champs_m) + "\n"
     open(f_fige, "w", encoding="utf-8").write("".join(lignes_f))
     pousser(D, "E8", "E8 : un type du figé changé après la déclaration")
-    r8 = porte(D, versions[0], "E8")
-    exiger("E8", r8["verdict"] == C.MOTS_DU_VERDICT[3] and "epoques" in (r8["raisons"] or {})
-           and r8["regard"] is None, "figé changé : %s" % r8)
+    r8e = porte_envoi(D, versions, "E8")       # par la porte d'un ENVOI (lot M1FUS6), comme E7
+    r8 = r8e[versions[0]]
+    exiger("E8", all(r8e[v]["verdict"] == C.MOTS_DU_VERDICT[3] and "epoques" in (r8e[v]["raisons"] or {})
+                     and r8e[v]["regard"] is None for v in versions), "figé changé : %s" % r8e)
     rel.append(("E8 figé changé refusé", "%s · %s · regard %s" % (r8["verdict"], (r8["raisons"] or {}).get(
         "epoques", "")[:90], r8["regard"])))
     return {"etapes": rel, "verdicts": verdicts}
 
 
-def verdict_attendu(r, mots):
-    """Confronte le rendu de la porte au verdict FIXÉ D'AVANCE (VERDICT_ATTENDU) ; rend (« VERT » | « ROUGE », détail).
+def verdict_attendu(r, mots, attendu_fixe):
+    """Confronte le rendu de la porte au verdict FIXÉ D'AVANCE de son envoi ; rend (« VERT » | « ROUGE », détail).
 
     ① RÔLE — Le contrôle final de la répétition générale. ② CONTEXTE D'APPEL — `chemin`, E6, pour chaque version.
-    ③ ENTRÉE — `r` : le rendu réduit de la porte (verdict, motif, premier_controle_bloquant, etats, raisons, k, regard)
-      · `mots` : CONTRATS.MOTS_DU_VERDICT.
+    ③ ENTRÉE — `r` : le rendu réduit de la porte (verdict, motif, premier_controle_bloquant, etats, roles, raisons, k,
+      k_autres, regard) · `mots` : CONTRATS.MOTS_DU_VERDICT · `attendu_fixe` : une valeur de VERDICTS_ATTENDUS.
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : l'état, le détail. [rend: 2]
-    ⑥ TRAITEMENT — ① k est un entier · ② chaque contrôle de CONTROLES_PASSE est PASSE (les types de marché compris) ·
-      ③ verdict, motif et premier contrôle bloquant égaux, mot pour mot, à VERDICT_ATTENDU. Tout écart → ROUGE.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1077 : « une stratégie témoin dont on connaît d'avance le résultat ». Avant le
-      03-12-2026 (essai-m1-fusion2), « ATTEND M1P-4 » (code 3) tenait lieu de verdict : M1P-4 est réuni, il n'y a plus
-      d'attente. ⑨ CE QUI CLOCHE — Le verdict attendu est NON TRANCHÉE par construction (mesures sans auteur) : la
-      voie « Validée » n'est pas jouée. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    ⑥ TRAITEMENT — ① k est un entier · ② chaque contrôle de « passe » est PASSE · ③ verdict, motif et premier contrôle
+      bloquant égaux, mot pour mot, à l'attendu · ④ si l'attendu donne « seul_manque » : parmi les contrôles qui
+      DÉCIDENT (rôle « CONDITION » de CONTRATS.ROLES_D_UN_CONTROLE), le seul qui n'est ni PASSE ni SANS_OBJET est celui-là (« Validée à une mesure
+      près »). Tout écart → ROUGE.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1077 : « une stratégie témoin dont on connaît d'avance le résultat » ; A-1074 : le
+      verdict attendu est un des quatre verdicts (consigne du Chat du 03-12-2026, lot M1FUS3). ⑨ CE QUI CLOCHE — La
+      voie « Validée » n'est pas jouée : le Sharpe dégonflé n'a pas d'auteur ; ④ montre qu'il est le seul manque.
+      ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
     e = r.get("etats") or {}
     if not isinstance(r.get("k"), int):
         return "ROUGE", "k non lu : %r (raisons %s)" % (r.get("k"), r.get("raisons"))
-    pas_passe = [c for c in CONTROLES_PASSE if e.get(c) != "PASSE"]
+    pas_passe = [c for c in attendu_fixe["passe"] if e.get(c) != "PASSE"]
     if pas_passe:
         return "ROUGE", "contrôles qui devaient PASSER : %s · %s · %s" % (
             {c: e.get(c) for c in pas_passe}, r.get("motif"), r.get("raisons"))
+    pas_bloque = [c for c in attendu_fixe.get("bloque", ()) if e.get(c) != "BLOQUE"]
+    if pas_bloque:
+        return "ROUGE", "contrôles qui devaient BLOQUER : %s · %s" % ({c: e.get(c) for c in pas_bloque}, r.get("raisons"))
+    if attendu_fixe.get("raison_contient"):
+        cle_r, mot_r = attendu_fixe["raison_contient"]
+        if mot_r not in str((r.get("raisons") or {}).get(cle_r, "")):
+            return "ROUGE", "raison de %s sans « %s » : %r" % (cle_r, mot_r, (r.get("raisons") or {}).get(cle_r))
     obtenu = (r.get("verdict"), r.get("motif"), r.get("premier_controle_bloquant"))
-    attendu = (mots[VERDICT_ATTENDU[0]], VERDICT_ATTENDU[1], VERDICT_ATTENDU[2])
+    attendu = (mots[attendu_fixe["verdict"]], attendu_fixe["motif"], attendu_fixe["bloquant"])
     if obtenu != attendu:
-        return "ROUGE", "verdict obtenu %r, attendu %r" % (obtenu, attendu)
+        return "ROUGE", "verdict obtenu %r, attendu %r · états %s" % (obtenu, attendu, e)
+    if attendu_fixe.get("seul_manque"):
+        roles = r.get("roles") or {}
+        manques = sorted(c for c, x in e.items() if roles.get(c) == "CONDITION" and x not in ("PASSE", "SANS_OBJET"))
+        if manques != [attendu_fixe["seul_manque"]]:
+            return "ROUGE", "« Validée à une mesure près » faux : contrôles qui décident et manquent %s · états %s · " \
+                            "rôles %s" % (manques, e, roles)
     return "VERT", "verdict égal à l'attendu : %r" % (attendu,)
 
 
@@ -433,6 +817,21 @@ def porte(D, version, etape):
     return json.loads(ligne[-1][len("RENDU "):])
 
 
+def porte_envoi(D, versions, etape):
+    """Appelle LA porte d'un ENVOI sur toutes ses versions, en processus neuf ; rend {version : rendu réduit}.
+    ① RÔLE — le jugement réel d'un envoi, par `JUGER_UNE_FICHE.juger_un_envoi(depot, (SID, ESSAI), versions, "2")`
+    (lot M1FUS4). ② CONTEXTE D'APPEL — `chemin`, E5ter, E6 (et S8). ③ ENTRÉE — le dépôt jetable, les versions,
+    l'étape. ④ CONDITIONS D'ENTRÉE — main propre et poussé. ⑤ SORTIE — UNE valeur : {version : rendu réduit}.
+    [rend: 1] ⑥ TRAITEMENT — `lancer` le texte JUGER_ENVOI, lire les lignes « RENDU ». ⑦ UNITÉ — —. ⑧ POURQUOI — la
+    décision du Chat du 03-12-2026 à 09h50 (un appel par envoi). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui de la porte
+    (un regard poussé pour l'envoi, s'il est jugeable). ⑪ TERMINAISON — bornée (900 s) ; lève Rouge sans rendu.
+    [sort: non]"""
+    code, dit = lancer(D, "-c", JUGER_ENVOI % (D, D, (SID, ESSAI), list(versions)))
+    lignes = [json.loads(l[len("RENDU "):]) for l in dit.splitlines() if l.startswith("RENDU ")]
+    exiger(etape, code == 0 and len(lignes) == len(versions), "envoi %s : code %d : %s" % (versions, code, dit[-600:]))
+    return {r["version"]: r for r in lignes}
+
+
 def pousser(D, etape, message):
     """Commite tout et pousse sur main du dépôt jetable. ① RÔLE — garder main propre et poussé (la porte l'exige).
     ② CONTEXTE D'APPEL — `chemin`, E7, E8. ③ ENTRÉE — dépôt, étape, message. ④ CONDITIONS D'ENTRÉE — git.
@@ -443,10 +842,13 @@ def pousser(D, etape, message):
         exiger(etape, code == 0, "git %s : %s" % (a[0], dit))
 
 
-def indice_fabrique(D):
+def indice_fabrique(D, lignes=None):
     """Remplace l'indice du dépôt jetable par un indice FABRIQUÉ à partir des cours fabriqués.
     ① RÔLE — Donner aux types de marché et au calendrier du dépôt jetable un indice qui ne doit rien à l'indice réel.
-    ② CONTEXTE D'APPEL — `chemin`, E0, avant tout usage de l'indice. ③ ENTRÉE — le dépôt jetable.
+    ② CONTEXTE D'APPEL — `chemin`, E0, avant tout usage de l'indice. ③ ENTRÉE — le dépôt jetable · `lignes` : None
+      (les cours du dépôt), ou les lignes de cours d'où tirer l'indice — l'envoi « REFUSEE » passe celles de l'envoi
+      « BONNE » : ses 30 % s'effondrent (−57 % mesurés sur la moyenne des trois clôtures) et l'indice tiré d'eux n'a
+      plus qu'un retournement (« découpage impossible », mesuré le 03-12-2026) ; le marché reste celui de « BONNE ».
     ④ CONDITIONS D'ENTRÉE — donnees/cours_maitre.csv fabriqué (épreuve J). ⑤ SORTIE — aucune. [rend: 0]
     ⑥ TRAITEMENT — par séance : 100 × exp(tendance fabriquée) × moyenne des trois clôtures fabriquées ÷ leur moyenne
       de la première séance, dans les colonnes `bnains` et `yahoo` (contrat INDICE_CAC40) ; seules les séances
@@ -458,9 +860,13 @@ def indice_fabrique(D):
     ⑨ CE QUI CLOCHE — Le calendrier du dépôt jetable s'arrête au 2025-12-31 (puis la liste d'Euronext).
     ⑩ EFFET — Écrit donnees/sources_indice/INDICE_CAC40.csv du dépôt jetable. ⑪ TERMINAISON — Rend la main. [sort: non]"""
     par_date = {}
-    with open(os.path.join(D, "donnees", "cours_maitre.csv"), encoding="utf-8") as f:
-        for l in csv.DictReader(f):
-            par_date.setdefault(l["date"], []).append(float(l["close"]))
+    if lignes is not None:
+        for l in lignes:
+            par_date.setdefault(l[1], []).append(float(l[5]))
+    else:
+        with open(os.path.join(D, "donnees", "cours_maitre.csv"), encoding="utf-8") as f:
+            for l in csv.DictReader(f):
+                par_date.setdefault(l["date"], []).append(float(l["close"]))
     jours = sorted(par_date)
     base = sum(par_date[jours[0]]) / len(par_date[jours[0]])
     import bisect
@@ -518,35 +924,214 @@ SABOTAGES = {
     "S6_j1prep_non_commite": "E5",     # J1PREP posé mais pas sur main : la déclaration n'est pas engagée (le trou T2)
     "S9_date_de_fabrication": "E5",    # la version datée à sa fabrication : ce n'est plus le texte daté de la mère
     "S7_juge_change": "E6",            # le code du juge change après la déclaration : NON JUGEABLE
-    "S4_chaine_absente": "E6",         # la chaîne n'est pas sur main : « quand jouer » inconnu, INCONNU
+    "S4_chaine_absente": "E5bis",      # la chaîne n'est pas sur main : « quand jouer » inconnu, INCONNU — vu dès le
+                                       # premier appel de la porte, E5bis depuis le lot M1FUS3 (E6 avant)
     "S5_series_absentes": "E6",        # les séries ne sont pas sur main : k INCONNU
     "S8_regard_deja_fait": "E6",       # une version jugée deux fois : le regard unique la refuse (DONNÉES DE CHOIX)
     "S12_frontiere_lue_par_la_garde": "E6",  # la porte relit la frontière par la garde des 20 ans : « coupe au None »
     "S10_jq4_debranche": "E7",         # `cas_retenu == "2"` → "9" : la frontière n'est plus confrontée (JQ-4)
     "S11_motif_des_types_ignore": "E8",  # la porte note le motif des types puis continue : regard dépensé (E1)
+    # LOT M1FUS3 (03-12-2026) — un sabotage par contrôle branché
+    "S13_pbo_neutralisee": "E6",       # le mesureur de la PBO remis à None au contrat : « MESURE MANQUANTE surapprentissage »
+    "S15_garde_5b_retiree": "E5bis",   # la porte ne confronte plus la déclaration d'une version à celle de sa mère
+    # LOT M1FUS4 (03-12-2026) — le jugement d'un envoi
+    "S16_sharpe_neutralise": "E6",     # le mesureur du Sharpe dégonflé remis à None : « MESURE MANQUANTE sharpe_degonfle »
+    "S17_regard_d_envoi_ignore": "E6bis",  # le reçu d'envoi n'est plus compté pour ses versions : second regard admis
+    "S18_envoi_partiel": "E5bis",      # (lot M1FUS6 : E5bis passe par la porte d'un envoi, c'est désormais le premier envoi
+                                       # dont une version est refusée — avant, E5ter ; mesuré : S18 y rougit d'abord)
+    "S19_garde_couvre_la_mere": "E6ter",  # la garde accepte aussi la mère (fiche_id) d'un reçu d'envoi
+    # LOT M1FUS6 (03-12-2026) : les sabotages X1 à X8 du superviseur R-759 (recalés sur le code réparé quand leur texte
+    # a changé : X4, X7), S14 reciblé sur la restriction de 5a, et un sabotage par réparation (S21 à S23)
+    "X1_garde_envoi_vide": "N5",       # un reçu d'envoi sans version couvre sa mère
+    "X2_annees_non_confrontees": "N2",  # l'envoi ne confronte plus années d'examen ni date de déclaration
+    "X3_series_non_confrontees": "N2",  # l'envoi ne confronte plus les séries des versions entre elles
+    "X4_tete_la_plus_favorable": "N3",  # le journal reprend en tête le verdict le PLUS favorable
+    "X5_N_un": "E6",                    # le Sharpe dégonflé croit qu'une seule version a été envoyée
+    "X6_5b_date_seule": "N6",           # la garde 5b ne confronte plus que la date
+    "X7_k_exclut_tout": "A6",           # k n'écarte plus seulement le reçu en cours : il écarte tout jugement
+    "X8_pbo_voit_les_30": "N1",         # la PBO lit les séries sans frontière
+    "S14_k_recompte": "A6",             # la restriction de 5a levée : un jugement d'une fiche marquée ne compte plus
+    "S21_unite_du_regard_retiree": "A1",  # le périmètre d'une fiche marquée redevient celui de la fiche seule
+    "S22_fiche_marquee_jugee_seule": "E6bis",  # la porte d'une fiche accepte une fiche marquée
+    "S23_series_non_fixees": "E5quater",  # les séries ne sont plus confrontées au commit J1PREP      # l'envoi juge les versions qui passent, sans la version refusée : regard dépensé
 }
+# LES SABOTAGES DEVENUS INERTES (lot M1FUS4, 03-12-2026) — sortis de SABOTAGES, gardés ici (R-751 ⑩ : rien ne se
+# supprime sans accord ; à trancher par le Chat) : « S14_k_recompte » (vise E6) ne mord plus. Raison mesurée : la porte
+# d'un envoi n'inscrit le résultat qu'APRÈS avoir jugé toutes les versions ; aucune version de l'envoi n'est donc un
+# « jugement antérieur » d'une autre, avec ou sans l'exclusion du même envoi (5a) — k = 2 pour les deux, rendu par
+# le passage S14 « resté vert ». L'exclusion 5a reste dans le code (une fiche marquée jugée seule) ; aucun chemin de la
+# répétition ne l'exerce plus.
+SABOTAGES_INERTES = {}       # lot M1FUS6 : S14, reciblé sur la restriction de 5a, est revenu dans SABOTAGES
+# LES SABOTAGES QUI SE JOUENT SUR UN AUTRE ENVOI QUE « BONNE » (lot M1FUS6) : leur étape n'existe que là
+ENVOI_D_UN_SABOTAGE = {"X7_k_exclut_tout": "A6", "S14_k_recompte": "A6"}
 # LES SABOTAGES DU CODE DE LA PORTE (posés dans la copie jetable AVANT la déclaration : l'empreinte du juge les couvre)
-SABOTAGES_DU_CODE = {
-    "S10_jq4_debranche": ('    if cas_retenu == "2":\n        _trente', '    if cas_retenu == "9":\n        _trente'),
-    "S11_motif_des_types_ignore": ('            raisons["epoques"] = motif_tm\n            return rendre(cas=None, k="INCONNU", '
+SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplacement)
+    "S10_jq4_debranche": ("JUGER_UNE_FICHE.py", '    if cas_retenu == "2":\n        _trente',
+                          '    if cas_retenu == "9":\n        _trente'),
+    "S11_motif_des_types_ignore": ("JUGER_UNE_FICHE.py",
+                                   '            raisons["epoques"] = motif_tm\n            return rendre(cas=None, k="INCONNU", '
                                    'declaration_manquants=["epoques"])\n',
                                    '            raisons["epoques"] = motif_tm\n'),
-    "S12_frontiere_lue_par_la_garde": ("_trente = JS.frontiere_au_calendrier(fiche, racine)",
+    "S12_frontiere_lue_par_la_garde": ("JUGER_UNE_FICHE.py", "_trente = JS.frontiere_au_calendrier(fiche, racine)",
                                        "_trente = JS.trente_pour_cent_de_la_fiche(fiche, racine)"),
+    "S13_pbo_neutralisee": ("CONTRATS_DES_FICHIERS.py", '"surapprentissage": "JUGER_UNE_FICHE._surapprentissage",',
+                            '"surapprentissage": None,'),
+    # S14 RECIBLÉ (lot M1FUS6, N7 du superviseur) : la restriction de 5a levée — tout jugement d'une fiche MARQUÉE est
+    # écarté de k, comme avant la restriction (et au-delà : toute marque) ; mord à l'envoi « A6 » (autres 0 au lieu de 1)
+    "S14_k_recompte": ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+                       '            if meme_envoi is not None and e.get("preenregistrement") == meme_envoi:',
+                       '            if meme_envoi is not None and (e.get("preenregistrement") == meme_envoi or __import__('
+                       '"VERIFIER_LA_CHAINE").marque_de(CT.lire_les_fiches(racine).get(fiche) or {}) is not None):'),
+    "X1_garde_envoi_vide": ("JUGE_DES_STRATEGIES.py", 'couvertes = [e["fiche_id"]] if _envoi is None else _envoi',
+                            'couvertes = [e["fiche_id"]] if not _envoi else _envoi'),
+    "X2_annees_non_confrontees": ("JUGER_UNE_FICHE.py", '    for cle in ("annees_d_examen", "date_declaration"):',
+                                  '    for cle in ():'),
+    "X3_series_non_confrontees": ("JUGER_UNE_FICHE.py", '    if len(empreintes) != 1:', '    if False:'),
+    "X4_tete_la_plus_favorable": ("JUGER_UNE_FICHE.py", '    return sorted(juges, key=lambda v: (-rang(v), v))[0]',
+                                  '    return sorted(juges, key=lambda v: (rang(v), v))[0]'),
+    "X5_N_un": ("JUGER_UNE_FICHE.py", 'versions_envoyees=len(envoi["versions"]))', 'versions_envoyees=1)'),
+    "X6_5b_date_seule": ("JUGER_UNE_FICHE.py", 'ecarts = [c for c in C.DECLARATION_DATEE if c != "fiche_id" and',
+                         'ecarts = [c for c in C.DECLARATION_DATEE if c == "date_declaration" and'),
+    "X7_k_exclut_tout": ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+                         '            if meme_envoi is not None and e.get("preenregistrement") == meme_envoi:',
+                         '            if True:'),
+    "X8_pbo_voit_les_30": ("JUGER_UNE_FICHE.py",
+                           'par_version, r = KR.lire_les_series_par_version(chemin, frontiere=trente[0])',
+                           'par_version, r = KR.lire_les_series_par_version(chemin, frontiere=None)'),
+    "S21_unite_du_regard_retiree": ("TENIR_LE_REGISTRE_DES_ESSAIS.py",
+                                    "    unite, raison = _unite_du_regard(racine, fiche_id)\n",
+                                    "    unite, raison = [fiche_id], \"\"\n"),
+    "S22_fiche_marquee_jugee_seule": ("JUGER_UNE_FICHE.py", "    if r_envoi:\n        raisons[\"envoi\"] = r_envoi",
+                                      "    if False:\n        raisons[\"envoi\"] = r_envoi"),
+    "S23_series_non_fixees": ("JUGER_UNE_FICHE.py", "        if r_s:\n            return r_s, {}",
+                              "        if False:\n            return r_s, {}"),
+    "S15_garde_5b_retiree": ("JUGER_UNE_FICHE.py", "    if ecarts_v:\n        raisons[", "    if False:\n        raisons["),
+    "S16_sharpe_neutralise": ("CONTRATS_DES_FICHIERS.py", '"sharpe_degonfle": "JUGER_UNE_FICHE._sharpe_degonfle",',
+                              '"sharpe_degonfle": None,'),
+    "S17_regard_d_envoi_ignore": ("TENIR_LE_REGISTRE_DES_ESSAIS.py",
+                                  "                and not set(versions_d_un_recu_d_envoi(e) or ()) & set(perimetre):",
+                                  "                and True:"),
+    "S19_garde_couvre_la_mere": ("JUGE_DES_STRATEGIES.py",
+                                 'couvertes = [e["fiche_id"]] if _envoi is None else _envoi',
+                                 'couvertes = [e["fiche_id"]] + list(_envoi or [])'),
+    # DEUX remplacements : la version refusée est retirée de l'envoi ET la règle « toutes les versions de la marque »
+    # est coupée — chacune seule suffit à refuser l'envoi partiel (deux défenses : mesuré au lot M1FUS4)
+    "S18_envoi_partiel": [("JUGER_UNE_FICHE.py", "    if anticipees:\n        premiere",
+                           "    canons = [v for v in canons if v not in anticipees]\n"
+                           "    versions = [v for v in versions if v in canons]\n    if False:\n        premiere"),
+                          ("JUGER_UNE_FICHE.py", "    if sorted(marquees) != sorted(versions):",
+                           "    if False:")],
 }
-# LE VERDICT FIXÉ D'AVANCE (pour chaque version) : (rang dans MOTS_DU_VERDICT, motif, premier contrôle bloquant).
-# Établi À LA MAIN avant le lancement du 03-12-2026, depuis les opérations fabriquées (épreuve J, `cours_fabriques`) :
-# un événement toutes les cinq séances, 17 sur 20 réussis (+3 × 2 % après −3,5 %), répartis sur toute la période → la
-# version gagne dans chaque type de marché où elle achète, aucun n'est perdant à coup sûr : les types (« epoques ») PASSENT.
-# Ensuite, dans l'ordre de CONTRATS.CONTROLES_DU_VERDICT, le premier contrôle qui n'est pas PASSE en cas 2 est
-# `surapprentissage` (mesure sans auteur : MESUREURS_DU_JUGE à None) → NON TRANCHÉE, « MESURE MANQUANTE surapprentissage ».
-VERDICT_ATTENDU = (2, "MESURE MANQUANTE surapprentissage", "surapprentissage")
-CONTROLES_PASSE = ("declaration", "annees_d_examen", "regard_unique", "bat_le_hasard", "epoques")
+# L'ENVOI « PLAFOND » (A-1173, lot M1FUS4) : avec deux versions, le plafond d'ONC ne peut pas mordre (il faut plus de
+# 31 versions vivantes) ; l'effondrement d'ONC est donc SIMULÉ dans la copie jetable — le contrôle des deux plafonds est
+# rendu actif (plafond 0) et forcé à voir deux partitions différentes. Ce qui est éprouvé : la RÉACTION de la porte
+# (contrôle 1 INCONNU, la raison dit « plafond »), pas la détection d'ONC (éprouvée par ses propres épreuves).
+SABOTAGES_DU_CODE["@PLAFOND"] = [
+    ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py", "ONC_PLAFOND_DES_GROUPES = 30\n", "ONC_PLAFOND_DES_GROUPES = 0\n"),
+    ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+     "            if sorted(sorted(g) for g in moitie) != sorted(sorted(g) for g in trouves):",
+     "            if True:")]
+# LES VERDICTS FIXÉS D'AVANCE, UN PAR ENVOI (pour chacune de ses versions) — établis À LA MAIN le 03-12-2026 vers 09h40,
+# AVANT le premier lancement du lot M1FUS3, depuis les cours fabriqués (épreuve J, `cours_fabriques`) :
+# « BONNE » — un événement toutes les cinq séances, 17 sur 20 réussis (−3,5 % puis +3 × 2 %), partout : la version gagne
+#   dans chaque type de marché où elle achète (types PASSE), bat le jour au hasard (PASSE). PBO : les deux versions ne
+#   diffèrent que par l'objectif ; à chaque réussite, +5 % rapporte plus que +4 %, à chaque échec le même stop (−2,5 %)
+#   coûte autant : la meilleure sur une moitié des blocs est la meilleure sur l'autre → PBO ≈ 0, sous 0,30 (PASSE). Dans
+#   l'ordre de CONTRATS.CONTROLES_DU_VERDICT, le premier contrôle qui n'est pas PASSE en cas 2 est `sharpe_degonfle`
+#   (sans auteur) → NON TRANCHÉE, « MESURE MANQUANTE sharpe_degonfle » ; c'est le SEUL contrôle qui décide et manque
+#   (Kelly : 17 gains de 4 à 5 % pour 3 pertes de 2,5 %, très au-dessus de 0,05).
+# « REFUSEE » — les mêmes cours jusqu'à la frontière, puis chaque événement des 30 % échoue : chaque opération des 30 %
+#   perd (stop −2,5 % le surlendemain, plus les frais) ; la borne haute du gain est sous zéro → RÉFUTÉE (la seule voie
+#   RÉFUTÉE de la grille, premier bloquant `gain_bat_zero`, motif vide). La déclaration, les années et le regard PASSENT.
+# LOT M1FUS4 (03-12-2026, fixé À LA MAIN AVANT le premier lancement, entre 09h46 et 10h07 — heure lue par outil) — LE SHARPE DÉGONFLÉ EST BRANCHÉ :
+# « BONNE » doit être VALIDÉE. Calcul : sur les 30 % (frontière 2025-05-28 → 2025-12-31, 153 séances), un événement
+#   toutes les cinq séances (≈ 30), 17 sur 20 réussis. Réussite : achat à l'ouverture après −3,5 %, puis +2 % par
+#   séance : +4 % atteint en 2 séances (1,02² = 1,0404), +5 % en 3 (1,02³ = 1,0612) ; échec : −1,5 % par séance, stop
+#   −2,5 % touché à la 2e (0,985² = 0,970). Rendement d'une séance tenue (÷ capital engagé) ≈ +2 % (réussite) ou −1,5 %
+#   (échec) ; ≈ 2,5 séances tenues sur 5. Moyenne par séance ≈ (0,85 × 4 % − 0,15 × 2,8 %) ÷ 5 ≈ 0,6 % ; écart-type
+#   ≈ √(0,5 × 0,02²) ≈ 1,4 % ; Sharpe par séance ≈ 0,4 ; z ≈ 0,4 × √152 ≈ 5. Deux versions presque identiques : ONC
+#   rend deux groupes d'une version (N = 2 ; ⑨ ① de `grouper_les_versions_semblables`) ; leurs Sharpe diffèrent de
+#   quelques centièmes → V ≈ (0,05)² ÷ 2 ≈ 0,0013, barre dégonflée ≈ √V × 0,5772 × Φ⁻¹(1 − 1/(2e)) ≈ 0,036 × 0,58 × 0,90
+#   ≈ 0,02 ≪ 0,4 : probabilité ≈ 1, 1 − p ≈ 0 < 0,05 → PASSE. Les autres contrôles qui décident étaient déjà PASSE
+#   (M1FUS3 : « Validée à une mesure près », la mesure manquante étant celle-ci) → VALIDÉE, motif vide, aucun bloquant.
+# « REFUSEE » : la grille rend RÉFUTÉE par la voie gain_bat_zero AVANT l'ordre des contrôles : verdict inchangé.
+#   CORRIGÉ APRÈS LE PREMIER LANCEMENT DE CET ENVOI (03-12-2026, avant 10h07), ET DIT : j'avais fixé « Sharpe dégonflé BLOQUE »
+#   (Sharpe < 0). Obtenu : INCONNU, « variance des Sharpe des essais = 0.0 ». Juste, et je ne l'avais pas vu : sur les
+#   30 % de cet envoi, CHAQUE opération touche le stop (−2,5 %) avant tout objectif ; les deux versions ne diffèrent
+#   que par l'objectif (+4 %, +5 %), jamais atteint : leurs courbes sont identiques, V = 0, et le calcul existant
+#   (MODULE_SHARPE_DEGONFLE, R-708, non réécrit) refuse. Le verdict fixé (RÉFUTÉE) ne dépend pas de ce contrôle.
+# « PLAFOND » (A-1173) : l'envoi « BONNE », l'effondrement d'ONC simulé (SABOTAGES_DU_CODE["@PLAFOND"]) : les groupes ne
+#   se forment pas → contrôle 1 INCONNU → NON TRANCHÉE, « MESURE MANQUANTE sharpe_degonfle », et c'est le SEUL manque.
+VERDICTS_ATTENDUS = {
+    "BONNE": {"verdict": 0, "motif": "", "bloquant": "",
+              "passe": ("declaration", "annees_d_examen", "regard_unique", "bat_le_hasard", "epoques",
+                        "surapprentissage", "sharpe_degonfle", "kelly")},
+    "REFUSEE": {"verdict": 1, "motif": "", "bloquant": "gain_bat_zero",
+                "passe": ("declaration", "annees_d_examen", "regard_unique"),
+                "raison_contient": ("sharpe_degonfle", "variance des Sharpe des essais = 0.0")},
+    "PLAFOND": {"verdict": 2, "motif": "MESURE MANQUANTE sharpe_degonfle", "bloquant": "sharpe_degonfle",
+                "passe": ("declaration", "annees_d_examen", "regard_unique", "bat_le_hasard", "epoques",
+                          "surapprentissage", "kelly"),
+                "seul_manque": "sharpe_degonfle", "raison_contient": ("sharpe_degonfle", "plafond")},
+}
+
+
+def cours_du_temoin_refuse(dates, origine):
+    """Rend les cours de l'envoi « REFUSEE » : ceux de l'épreuve J, sauf que chaque événement des 30 % échoue.
+
+    ① RÔLE — Fabriquer une stratégie qui gagne sur les 70 % (le tri l'envoie) et perd sur les 30 %.
+    ② CONTEXTE D'APPEL — `chemin`, envoi « REFUSEE », à la place de `cours_fabriques` dans `fabriquer` (épreuve J).
+    ③ ENTRÉE — `dates` : les séances · `origine` : `cours_fabriques` de l'épreuve J.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs, comme `cours_fabriques` : les lignes, les événements (rang, valeur, réussi).
+      [rend: 2]
+    ⑥ TRAITEMENT — La boucle de `cours_fabriques`, mot pour mot, la réussite d'un événement forcée à faux à partir du
+      rang de la frontière (int(0,70 × séances)) ; puis CONFRONTATION : chaque ligne d'avant la frontière doit être
+      égale, octet pour octet, à celle de `origine` — sinon RuntimeError (la copie a divergé, R-708).
+    ⑦ UNITÉ — euros, séances.
+    ⑧ POURQUOI — Les tirages du bruit ne dépendent pas de la réussite des événements : avant la frontière, les cours
+      sont ceux de l'épreuve J, à l'octet (vérifié, ⑥).
+    ⑨ CE QUI CLOCHE — La boucle est recopiée de l'épreuve J (la fonction ne prend pas la réussite en paramètre) ; la
+      confrontation ⑥ attrape une divergence d'avant la frontière, pas d'après.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ou lève RuntimeError.
+      [sort: non]
+    """
+    import random
+    lignes_o, _ev_o = origine(dates)
+    rang = int(0.70 * len(dates))
+    alea = random.Random(20261111)
+    evenements = {}
+    for e, t in enumerate(range(10, len(dates) - 6, 5)):
+        evenements[(t, e % 3)] = (e * 7) % 20 >= 3 and t < rang
+    lignes = []
+    for v, (nom, _m) in enumerate(origine.__globals__["VALEURS"]):
+        c, suite = 100.0, {}
+        for t, d in enumerate(dates):
+            ouverture = c * (1 + alea.uniform(-0.001, 0.001))
+            if (t, v) in evenements:
+                r = -0.035
+                for u in (1, 2, 3):
+                    suite[t + u] = evenements[(t, v)]
+            elif t in suite:
+                r = 0.02 if suite[t] else -0.015
+                ouverture = c * (1.002 if suite[t] else 0.998)
+            else:
+                r = alea.uniform(-0.01, 0.01) - 0.0007
+            cloture = c * (1 + r)
+            haut, bas = max(ouverture, cloture) * 1.004, min(ouverture, cloture) * 0.996
+            lignes.append([nom, d, "%.4f" % ouverture, "%.4f" % haut, "%.4f" % bas, "%.4f" % cloture, "100000", "google"])
+            c = cloture
+    avant_o = [l for l in lignes_o if l[1] < dates[rang]]
+    avant = [l for l in lignes if l[1] < dates[rang]]
+    if avant != avant_o or len(lignes) != len(lignes_o):
+        raise RuntimeError("cours du témoin refusé : avant la frontière, ils ne sont plus ceux de l'épreuve J")
+    return lignes, sorted(evenements.items())
 FIGE = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_REPETITION.csv"
 def un_passage(source, sabotage):
     """Joue le chemin dans un dossier neuf et affiche son relevé en JSON (dernière ligne).
     ① RÔLE — un passage isolé. ② CONTEXTE D'APPEL — `main`, en processus neuf (« --un <sabotage> »). ③ ENTRÉE — la
-    racine, le sabotage ("" pour le chemin vert). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune valeur ; un JSON
+    racine, le sabotage ("" pour le chemin vert de l'envoi « BONNE », « @REFUSEE » pour celui de l'envoi « REFUSEE »). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune valeur ; un JSON
     {rouge : « E<n> : … » ou None, etapes, attend, impossible}. [rend: 0] ⑥ TRAITEMENT — dossier temporaire, `chemin`,
     Rouge rangé, toute autre exception = contrôle impossible ; dossier effacé. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules
     du dépôt fabriqué sont chargés dans le processus : un passage par processus. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit
@@ -554,7 +1139,8 @@ def un_passage(source, sabotage):
     base = tempfile.mkdtemp(prefix="repetition_generale_")
     rendu = {"rouge": None, "etapes": [], "impossible": None}
     try:
-        r = chemin(source, base, sabotage)
+        r = (chemin(source, base, "", envoi=sabotage[1:]) if sabotage.startswith("@")
+             else chemin(source, base, sabotage, envoi=ENVOI_D_UN_SABOTAGE.get(sabotage, "BONNE")))
         rendu.update(etapes=r["etapes"])
     except Rouge as e:
         rendu["rouge"] = str(e)
@@ -569,8 +1155,9 @@ def un_passage(source, sabotage):
 def main(argv):
     """Rend le code de sortie.
     ① RÔLE — Le chemin vert, puis les sabotages demandés. ② CONTEXTE D'APPEL — `__main__`. ③ ENTRÉE — `argv`.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 3 (voir l'en-tête). [rend: 1] ⑥ TRAITEMENT — chaque
-    passage en processus neuf (`un_passage`), borné à 900 s ; un sabotage « mord » si son passage rougit À L'ÉTAPE QU'IL
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 3 (voir l'en-tête). [rend: 1] ⑥ TRAITEMENT — le
+    chemin vert de CHAQUE envoi de VERDICTS_ATTENDUS (« BONNE », « REFUSEE », « PLAFOND »), puis de l'envoi d'attaque
+    « A6 » (lot M1FUS6), puis chaque sabotage (sur l'envoi « BONNE », ou celui d'ENVOI_D_UN_SABOTAGE) ; chaque passage en processus neuf (`un_passage`), borné à 900 s ; un sabotage « mord » si son passage rougit À L'ÉTAPE QU'IL
     VISE (une autre étape = il ne mord pas ce qu'il prétend). ⑦ UNITÉ — —. ⑧ POURQUOI — R-731. ⑨ CE QUI CLOCHE — —.
     ⑩ EFFET — affiche. ⑪ TERMINAISON — Rend la main. [sort: non]"""
     if len(argv) >= 3 and argv[1] == "--un":
@@ -603,16 +1190,17 @@ def main(argv):
         except (IndexError, ValueError):
             return {"impossible": "aucun JSON (code %d) : %s" % (p.returncode, (p.stdout + p.stderr)[-600:])}
     code = 0
-    vert = passer("")
-    print("═══ LE CHEMIN, SANS SABOTAGE ═══")
-    for e, dit in vert.get("etapes", []):
-        print("  ✔ %-38s %s" % (e, dit))
-    if vert.get("impossible"):
-        print("  CONTRÔLE IMPOSSIBLE (R-734) : %s" % vert["impossible"])
-        return 2
-    if vert.get("rouge"):
-        print("  ✘ ROUGE — %s" % vert["rouge"])
-        code = 1
+    for envoi in list(VERDICTS_ATTENDUS) + ["A6"]:   # les envois témoins, puis l'envoi d'attaque « A6 » (lot M1FUS6)
+        vert = passer("" if envoi == "BONNE" else "@" + envoi)
+        print("═══ LE CHEMIN, SANS SABOTAGE — ENVOI %s ═══" % envoi)
+        for e, dit in vert.get("etapes", []):
+            print("  ✔ %-38s %s" % (e, dit))
+        if vert.get("impossible"):
+            print("  CONTRÔLE IMPOSSIBLE (R-734) : %s" % vert["impossible"])
+            return 2
+        if vert.get("rouge"):
+            print("  ✘ ROUGE — %s" % vert["rouge"])
+            code = 1
     for sab in demandes:
         r = passer(sab)
         vise = SABOTAGES[sab]
