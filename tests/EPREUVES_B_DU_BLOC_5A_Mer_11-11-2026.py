@@ -198,8 +198,15 @@ SABOTAGES = {
     # `perte_a_coup_sur_d_un_type` ; l'ancienne cible (« inconnues.append(... proba["motif"]) ») n'existait plus
     # (« --saboter » rendait 2 sur GitHub, passage 47251199769). Même défaut visé : un type dont p n'a pas pu se
     # mesurer est admis comme s'il passait. Cible de G14-m.
-    "Y10_epoque_p_non_mesuree_admise": [(GRILLE, '    if proba["motif"]:\n        return "INCONNU", proba["motif"]',
-                                         '    if proba["motif"]:\n        return "PASSE", ""')],
+    # Y10 RECIBLÉ UNE SECONDE FOIS (réunion 9, 04-12-2026) : A-1255 (essai-signe4, e265e4641) a glissé, entre
+    # « if proba["motif"]: » et « return "INCONNU", … », la colonne du signe mise à INCONNU et sa confrontation au
+    # contrat ; l'ancre de deux lignes n'existait plus (« --saboter » rendait 2 sur GitHub, passage 47423978668).
+    # L'ancre est désormais le retour lui-même, précédé de la confrontation (texte unique dans le module). Même
+    # défaut visé, même cible : G14-m.
+    "Y10_epoque_p_non_mesuree_admise": [(GRILLE, '        _confronter_la_colonne_du_signe(ligne)\n'
+                                                 '        return "INCONNU", proba["motif"]',
+                                         '        _confronter_la_colonne_du_signe(ligne)\n'
+                                         '        return "PASSE", ""')],
     "Y11_kelly_strict": [(GRILLE, '_controle("PASSE" if m["kelly"] >= kmin else "BLOQUE"', '_controle("PASSE" if m["kelly"] > kmin else "BLOQUE"')],
     "Y12_voisins_sans_compte": [(GRILLE, '        ok_v = m["n_voisins"] == n_exige and m["n_voisins_gagnants"] == m["n_voisins"]',
                                  '        ok_v = m["n_voisins_gagnants"] == m["n_voisins"]')],

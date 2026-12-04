@@ -388,8 +388,10 @@ SABOTAGES = [
     ("SA7", "assemblage sans contrôle des cours", JOUER,
      '            if attendu and os.path.normpath(r["cours_joues"]) != os.path.normpath(attendu[0]):',
      "            if False:", False),
-    ("SA8", "jouer sans --cours=", ENCH, '"--tranche=%s/%s" % (k, n), *options_de_cours(ch), delai=580)',
-     '"--tranche=%s/%s" % (k, n), delai=580)', False),
+    # ancre recalée (04-12-2026 au soir) : le lot R3A a ajouté une option et un commentaire entre « options_de_cours »
+    # et le délai (l'ancienne ancre n'était plus trouvée), puis le délai de JOUER est devenu DELAI_DE_JOUER
+    ("SA8", "jouer sans --cours=", ENCH, '"--tranche=%s/%s" % (k, n), *options_de_cours(ch),\n',
+     '"--tranche=%s/%s" % (k, n),\n', False),
     ("SA9", "assembler sans --cours=", ENCH, "*[os.path.join(ch, t[e][0]) for e in noms], *options_de_cours(ch)):",
      "*[os.path.join(ch, t[e][0]) for e in noms]):", False),
     ("SA10", "juge sans --cours=", ENCH, "racine, ident,\n                  *options_de_cours(ch), delai=580)",

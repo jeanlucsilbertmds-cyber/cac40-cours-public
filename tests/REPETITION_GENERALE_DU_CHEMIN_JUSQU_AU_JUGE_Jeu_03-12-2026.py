@@ -49,14 +49,30 @@ sur un indice FABRIQUÉ (jamais l'indice réel) ; le juge est celui du dépôt, 
 ⑦ UNITÉ — Des étapes ; des séances.
 ⑧ POURQUOI — A-1077, A-923, A-1201 ; R-731 (un sabotage par étape) ; R-732 (la fiche témoin est faite sur la vraie
   ligne C5E10-QA-V1 du registre, par la fabrication de l'épreuve J) ; R-734.
-⑨ CE QUI CLOCHE — ⓪quater LOT M1FUS8 (03-12-2026, RELU Cowork de fusion6, R4-1 et R4-2) : LE GARDE-FOU DE LA GRILLE
-  (A-1067) EST BRANCHÉ dans la porte ; le dépôt jetable SIMULE une grille entièrement branchée dès sa fabrication
-  (`poser_la_grille`, appelée par `fabriquer` de l'épreuve J), sinon rien ne passerait le regard ; l'étape E5G (envoi
-  « BONNE ») remet le contrôle RÉEL et exige NON TRANCHÉE, « MESURE MANQUANTE grille », aucun regard et EXACTEMENT les
+⑨ CE QUI CLOCHE — ⓪quinquies DEUX PASSAGES POUR L'ENVOI « BONNE » (essai-rg, 04-12-2026 ; REU9 §2, voie (i) jugée DE
+  FOND par le superviseur R-759 du 04-12-2026 à 23h41, compléments C1 à C3). Depuis A-1257, l'empreinte du juge prise
+  par chaque déclaration couvre la fermeture des imports du juge, 39 fichiers, CONTROLER_LA_GRILLE.py compris : le code
+  de la grille est du CODE JUGÉ. Une déclaration prise sous la grille simulée rend donc NON JUGEABLE
+  (« empreinte_code_juge ») toute porte appelée après qu'on a remis la vraie grille — c'est ce qui rougissait E5G au
+  passage GitHub 47423978668 (« manquantes ['E3-GLISSEMENT', 'E3-QUAND-JOUER'] »). Deux états du code exigent deux
+  familles de déclarations, donc deux dépôts jetables : ① LE PASSAGE SIMULÉ (`grille="simulee"`, le chemin de toujours)
+  garde la grille simulée de bout en bout et ne joue NI E5G NI E7G ; ② LE PASSAGE RÉEL (`grille="reelle"`, envoi
+  « BONNE » seulement) pose la VRAIE grille juste après `fabriquer`, AVANT toute déclaration (déclarations et porte sur
+  le même code, comme en production), joue E0 à E5, puis E5G et E7G, et s'arrête. E5bis et E5ter restent au passage
+  simulé (C2 : sous grille réelle, leurs versions refusées par la grille restent NON TRANCHÉE au lieu du NON JUGEABLE
+  qu'elles exigent — mesuré par le superviseur, SUPERVISEUR_RG_outils/porte_E5bis.json et porte_E5ter.json). E5G ne
+  repose ni ne commite la grille (C3 : rien à commiter, `pousser` rougirait). Les sabotages dont l'étape n'existe qu'au
+  passage réel (S12 et S31 → E5G, S33 → E7G ; C1) y sont joués, par la PROPRIÉTÉ `passage_d_un_sabotage` (l'étape visée
+  est dans ETAPES_SOUS_GRILLE_REELLE), jamais par une liste de noms.
+  ⓪quater LOT M1FUS8 (03-12-2026, RELU Cowork de fusion6, R4-1 et R4-2) : LE GARDE-FOU DE LA GRILLE
+  (A-1067) EST BRANCHÉ dans la porte ; le dépôt jetable du passage simulé porte une grille entièrement branchée dès sa
+  fabrication (`poser_la_grille`, appelée par `fabriquer` de l'épreuve J), sinon rien ne passerait le regard ; l'étape
+  E5G, au passage réel (⓪quinquies), exige NON TRANCHÉE, « MESURE MANQUANTE grille », aucun regard et EXACTEMENT les
   lignes que la porte doit refuser — depuis A-1230 (03-12-2026), CALCULÉES par `lignes_que_la_porte_doit_refuser` :
-  les lignes non branchées de sa portée et les BRANCHÉES que le reçu du prouveur dit REFUSÉES. TOUT VERDICT RENDU APRÈS E5G
-  L'EST SOUS GRILLE SIMULÉE : « BONNE » Validée dit ce que la porte rendra quand ces lignes seront branchées. E7bis : la fin des années d'examen du dépôt déplacée → NON
-  JUGEABLE avant le regard (R4-2). Sabotages S30 (fin non confrontée → E7bis) et S31 (garde-fou neutralisé → E5G).
+  les lignes non branchées de sa portée et les BRANCHÉES que le reçu du prouveur dit REFUSÉES. TOUT VERDICT DU PASSAGE
+  SIMULÉ EST RENDU SOUS GRILLE SIMULÉE : « BONNE » Validée dit ce que la porte rendra quand ces lignes seront branchées.
+  E7bis : la fin des années d'examen du dépôt déplacée → NON JUGEABLE avant le regard (R4-2). Sabotages S30 (fin non
+  confrontée → E7bis) et S31 (garde-fou neutralisé → E5G, passage réel).
   ⓪ter LOT M1FUS7 (03-12-2026, superviseur R-759 de fusion6) : envoi « A6 », AVANT A6b, T9 (déclarations
   de la mère et des versions retouchées après J1PREP → envoi refusé avant le regard) et T8 (dernière version
   démarquée au registre, commitée → la version seule et l'envoi [0001] refusés avant le regard) ; après le regard
@@ -404,15 +420,18 @@ def ecrire_csv(chemin, entete, lignes):
         w.writerows(lignes)
 
 
-def chemin(source, base, sabotage="", envoi="BONNE"):
+def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee"):
     """Joue le chemin E0 → E8 dans `base` ; rend le relevé des étapes et le verdict de chaque version.
 
     ① RÔLE — Le parcours entier, chaque étape confrontée à ce qu'elle doit lire et écrire.
-    ② CONTEXTE D'APPEL — `main`, une fois pour le chemin vert, puis une fois par sabotage (processus neuf).
+    ② CONTEXTE D'APPEL — `main`, une fois par passage vert, puis une fois par sabotage (processus neuf).
     ③ ENTRÉE — `source` : la racine du clone (programmes copiés depuis elle) · `base` : un dossier vide · `sabotage` :
-      un nom de SABOTAGES, ou "" · `envoi` : « BONNE » ou « REFUSEE » (clé de VERDICTS_ATTENDUS : les cours de
-      l'épreuve J tels quels, ou ceux de `cours_du_temoin_refuse`).
-    ④ CONDITIONS D'ENTRÉE — git.
+      un nom de SABOTAGES, ou "" · `envoi` : « BONNE », « REFUSEE », « PLAFOND » ou « A6 » (« BONNE » et « REFUSEE » :
+      les cours de l'épreuve J tels quels, ou ceux de `cours_du_temoin_refuse`) · `grille` : « simulee » (le passage
+      simulé, E5G et E7G sautés) ou « reelle » (le passage réel : la vraie grille posée juste après `fabriquer`, E0 à
+      E5 puis E5G et E7G, et arrêt ; envoi « BONNE » seulement) — en-tête, ⓪quinquies.
+    ④ CONDITIONS D'ENTRÉE — git ; `grille` est « simulee » ou « reelle », et « reelle » va avec l'envoi « BONNE »
+      (sinon ValueError, avant tout geste : un contrôle qui ne peut pas tourner, R-734).
     ⑤ SORTIE — UNE valeur : {etapes : [(étape, ce qui a été lu)], verdicts : {version : (verdict, motif, états)}}.
       [rend: 1]
     ⑥ TRAITEMENT — E0 dépôt fabriqué (épreuve J) avec son dépôt nu « origin » · E1 la mère au registre et SA
@@ -428,7 +447,9 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
       aussi l'indice, pose la frontière du dépôt jetable et fige les types. Lot M1FUS3 : E5bis une version re-déclarée
       à une autre date que sa mère → la porte rend NON JUGEABLE (date_declaration) SANS regard, puis la ligne est
       retirée (git revert) ; E6 confronte chaque version au verdict de SON envoi et exige le même k, sans « autre
-      stratégie jugée », pour toutes ; E7 et E8 ne se jouent que sur l'envoi « BONNE ».
+      stratégie jugée », pour toutes ; E7 et E8 ne se jouent que sur l'envoi « BONNE ». Passage réel (essai-rg,
+      ⓪quinquies de l'en-tête) : la vraie grille posée juste après `fabriquer` ; E0 à E5 ; E5G ; E7G ; arrêt — ni
+      E5bis, ni E5ter, ni E6 et la suite (ils exigent la grille simulée).
     ⑦ UNITÉ — Des séances ; des euros.
     ⑧ POURQUOI — A-1077.
     ⑨ CE QUI CLOCHE — voir l'en-tête.
@@ -436,6 +457,9 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     ⑪ TERMINAISON — Rend la main ; lève Rouge (une étape a dévié) ou une exception (un contrôle n'a pas pu tourner).
       [sort: non]
     """
+    if grille not in ("simulee", "reelle") or (grille == "reelle" and envoi != "BONNE"):
+        raise ValueError("passage impossible : grille %r, envoi %r (le passage réel ne joue que l'envoi BONNE)"
+                         % (grille, envoi))
     rel = []
     J = charger(os.path.join(ICI, EPREUVE_J), "epreuve_j_pour_rg")
     D, W = os.path.join(base, "depot"), os.path.join(base, "copie_moulinette")
@@ -446,6 +470,13 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
         cours_de_l_indice = J.cours_fabriques(J.seances(source))[0]   # … sauf ici : le marché reste celui de « BONNE »
         J.cours_fabriques = lambda dates, _o=J.cours_fabriques: cours_du_temoin_refuse(dates, _o)
     J.fabriquer(source, D)
+    # E0 · LE PASSAGE RÉEL (essai-rg, voie (i) du superviseur R-759 du 04-12-2026 ; ⓪quinquies de l'en-tête) : la VRAIE
+    # grille remplace la simulée posée par `fabriquer`, ICI, avant les sabotages du code et avant toute déclaration
+    # (E1, J1PREP) — les déclarations prennent l'empreinte du juge sur le code que la porte jugera, comme en production.
+    # La remettre plus tard rend NON JUGEABLE « empreinte_code_juge » (REU9 §2) : CONTROLER_LA_GRILLE.py est l'un des
+    # 39 fichiers de l'empreinte depuis A-1257. Le commit d'E1 (« add -A ») l'engage avec la mère.
+    if grille == "reelle":
+        poser_la_grille(D, source, simulee=False)
     # E0 · B1 (lot M1FUS10, superviseur R-759) : la table synthétique du dépôt jetable perd toute clé que porte le
     # fichier des seuils en attente — comme la vraie porte, le juge les lit dans CE fichier (copié de la source) ; ainsi
     # « REFUSEE » n'est RÉFUTÉE que si le vrai fichier porte refutation_borne_haute (avant : la table synthétique la
@@ -481,7 +512,8 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     # E0ter · LA FRONTIÈRE DÉCIDÉE DU DÉPÔT JETABLE : CONTRATS.FRONTIERE_70_30_DECIDEE vit dans le dépôt ; la copie jetable
     # porte SA valeur, celle de ses cours fabriqués (le juge, inchangé, refuse toute autre frontière que celle du dépôt)
     poser_la_frontiere(D, frontiere, dates[-1])
-    # (la grille SIMULÉE branchée est posée par `fabriquer` de l'épreuve J, avant tout : lot M1FUS8 ; réelle à E5G)
+    # (la grille SIMULÉE branchée est posée par `fabriquer` de l'épreuve J, avant tout : lot M1FUS8 ; au passage réel,
+    # la vraie la remplace juste après `fabriquer`, plus haut)
     # E0quater · LES QUATRE TYPES FIGÉS, tirés de l'indice FABRIQUÉ par le programme du dépôt (option `figer`) — par
     # l'outil commun (A-1258, R-708), qui exige un figé couvrant exactement les séances fabriquées.
     # SOUS S1 SEULEMENT, la COPIE du contrat nomme ce figé, comme elle porte SA frontière (A-1258 ③, NR-3) : la mère
@@ -647,6 +679,8 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
         rel.append(("E5 déclaration de %s" % v, "%s · date %s (celle de la mère : %s)" % (
             lu["etat"], (lu["declaration"] or {}).get("date_declaration"),
             (lu["declaration"] or {}).get("date_declaration") == (decl_mere or {}).get("date_declaration"))))
+    if grille == "reelle":
+        return passage_reel_apres_e5(D, versions, frontiere, dates, C, rel)
     # ── E5bis · UNE VERSION DÉCLARÉE À UNE AUTRE DATE QUE SA MÈRE EST REFUSÉE PAR LA PORTE, AVANT TOUT REGARD (5b) ────
     # (lot M1FUS3, A-1199) : une ligne de plus pour la première version, la ligne de sa mère à la date d'aujourd'hui (le
     # choix « date de fabrication » que T1 a écarté), engagée sur main ; la porte doit rendre NON JUGEABLE, motif
@@ -780,61 +814,11 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
         rel.append(("A6 envoi après un regard solitaire", "%s" % {v: (r_a6[v]["verdict"], r_a6[v]["etats"].get(
             "regard_unique"), "k %s autres %s" % (r_a6[v]["k"], r_a6[v].get("k_autres"))) for v in versions}))
         return {"etapes": rel, "verdicts": {}}
-    # ── E5G · LE GARDE-FOU DE LA GRILLE, RÉEL (lot M1FUS8, défaut R4-1 du RELU Cowork ; A-1067, A-1109) ─────────────
-    # Le dépôt jetable SIMULE une grille entièrement branchée depuis sa fabrication (`poser_la_grille`, appelée par
-    # `fabriquer` de l'épreuve J) : sans cela, aucun chemin ne passerait le regard et rien d'après ne serait éprouvé. ICI,
-    # et ici seulement, le vrai contrôle de la grille est remis (avec la vraie grille, la copie datée de la loi, celle du
-    # BACKLOG et tests/), commité, poussé : l'envoi « BONNE » doit être refusé AVANT tout regard, NON TRANCHÉE, motif et
-    # lignes FIXÉS D'AVANCE (GRILLE_ATTENDUE) ; puis la simulation est remise pour la suite du chemin.
-    if envoi == "BONNE":
-        poser_la_grille(D, source, simulee=False)
-        pousser(D, "E5G", "E5G : le contrôle réel de la grille")
-        rg = porte_envoi(D, versions, "E5G")
-        att = dict(GRILLE_ATTENDUE)
-        # A-1230 (03-12-2026, superviseur R-759 de fusion13, N16) : PLUS DE LISTE FIGÉE. Les lignes attendues se
-        # CALCULENT, par une lecture indépendante du contrôleur (csv et json lus ici), sur la grille et le reçu posés
-        # dans le dépôt jetable : la porte refuse EXACTEMENT les lignes non branchées de sa portée (étapes hors 6 et
-        # DIRECT, A-1109), dans l'ordre de la grille, et les lignes BRANCHÉES que le reçu du prouveur dit REFUSÉES.
-        att["lignes"], att["non_prouvees"] = lignes_que_la_porte_doit_refuser(D)
-        exiger("E5G", bool(att["lignes"] or att["non_prouvees"]),
-               "la grille réelle ne retient plus rien : le verdict attendu (NON TRANCHÉE) est à revoir")
-        for v in versions:
-            r = rg[v]
-            dits = [x for x in str((r["raisons"] or {}).get("grille", "")).split(" ; ") if x]
-            lignes = [x.split(" : ", 1)[1] for x in dits if x.startswith("critère décidé non branché : ")]
-            # lot M1FUS12, A-1230 : les lignes BRANCHÉES refusées par le reçu, comparées à la propriété
-            non_prouvees = sorted(x.split(" : ", 1)[1].split(" — ")[0] for x in dits
-                                  if x.startswith("ligne BRANCHÉE non prouvée : "))
-            exiger("E5G", non_prouvees == sorted(att["non_prouvees"]),
-                   "%s : refusées par le reçu en trop %s · manquantes %s" % (v, sorted(set(non_prouvees) - set(att["non_prouvees"])),
-                                                                   sorted(set(att["non_prouvees"]) - set(non_prouvees))))
-            dits = [x for x in dits if not x.startswith("ligne BRANCHÉE non prouvée : ")]
-            exiger("E5G", r["verdict"] == C.MOTS_DU_VERDICT[att["verdict"]] and r["motif"] == att["motif"]
-                   and r["premier_controle_bloquant"] == att["bloquant"] and r["regard"] is None
-                   and lignes == list(att["lignes"]) and len(dits) == len(lignes) + len(att["fautes"]),
-                   "%s : %s · %s · %s · regard %s · lignes en trop %s · manquantes %s · autres motifs %s" % (
-                       v, r["verdict"], r["motif"], r["premier_controle_bloquant"], r["regard"],
-                       sorted(set(lignes) - set(att["lignes"])), sorted(set(att["lignes"]) - set(lignes)),
-                       [x for x in dits if not x.startswith("critère décidé non branché : ")][:5]))
-            autres = [x for x in dits if not x.startswith("critère décidé non branché : ")]
-            exiger("E5G", len(autres) == len(att["fautes"])
-                   and all(a.startswith(p) for a, p in zip(sorted(autres), sorted(att["fautes"]))),
-                   "%s : fautes de grille %s, attendu %s" % (v, autres, att["fautes"]))
-        # NB4 (lot M1FUS10) : le garde-fou de la porte, appelé ICI dans le processus sur le même dépôt, rend la même
-        # liste que la porte réelle (la porte juge en processus neuf : aucun arbre syntaxique ne voyait l'appel)
-        import JUGER_UNE_FICHE as JF_D
-        directs = JF_D._refus_de_la_grille(D)
-        dits0 = [x for x in str((rg[versions[0]]["raisons"] or {}).get("grille", "")).split(" ; ") if x]
-        exiger("E5G", directs == dits0, "garde-fou dans le processus : %d motif(s), porte : %d" % (len(directs),
-                                                                                                    len(dits0)))
-        rel.append(("E5G garde-fou de la grille", "%s · %s · bloquant %s · %d lignes (b), égales à l'attendu · "
-                    "regard %s" % (rg[versions[0]]["verdict"], rg[versions[0]]["motif"],
-                                   rg[versions[0]]["premier_controle_bloquant"], len(att["lignes"]),
-                                   rg[versions[0]]["regard"])))
-        poser_la_grille(D, source, simulee=True)
-        pousser(D, "E5G", "E5G : grille simulée branchée, remise pour la suite du chemin")
-    # (lot M1FUS8) S7 est posé ICI, après E5G et non plus après E5bis : posé avant, la première porte appelée ensuite
-    # sur l'envoi « BONNE » est désormais E5G, qui rougissait pour l'empreinte du juge (mesuré) — S7 vise E6
+    # (essai-rg) E5G n'est plus joué ici : sous grille simulée, il n'a rien à éprouver ; il vit au passage réel
+    # (`passage_reel_apres_e5`, ⓪quinquies de l'en-tête)
+    # (lot M1FUS8) S7 est posé ICI, juste avant E6 qu'il vise : posé plus tôt, la première porte appelée ensuite sur
+    # l'envoi « BONNE » rougissait pour l'empreinte du juge (mesuré au lot M1FUS8, alors à E5G). Depuis essai-rg, E5G
+    # n'est plus dans ce passage (passage réel, ⓪quinquies) : la porte qui suit est E6.
     if sabotage == "S7_juge_change":              # le code du juge change APRÈS la déclaration : règle plus figée
         f_j = os.path.join(D, "programmes", "JUGE_DES_STRATEGIES.py")
         open(f_j, "a", encoding="utf-8").write("\n_SABOTAGE_RG = 1\n")
@@ -1002,23 +986,7 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
         r7be[versions[0]]["regard"])))
     poser_la_frontiere(D, frontiere, dates[-1])
     pousser(D, "E7bis", "E7bis : fin des années d'examen du dépôt remise")
-    # ── E7G · SOUS GRILLE RÉELLE, LES REFUS NON JUGEABLE PASSENT AVANT LE GARDE-FOU (NB1, lot M1FUS10) ────────────────
-    # le même geste qu'E7bis, la grille RÉELLE posée : la porte doit dire NON JUGEABLE (frontiere_70_30), jamais
-    # « MESURE MANQUANTE grille ». Sous grille simulée, un garde-fou déplacé AVANT les refus restait vert (attaque Z1 du
-    # superviseur R-759) : le sabotage S33 le déplace, E7G doit rougir.
-    poser_la_grille(D, source, simulee=False)
-    poser_la_frontiere(D, frontiere, dates[-2])
-    pousser(D, "E7G", "E7G : grille réelle, fin des années d'examen déplacée d'une séance")
-    r7g = porte_envoi(D, versions, "E7G")
-    exiger("E7G", all(r7g[v]["verdict"] == C.MOTS_DU_VERDICT[3] and "frontiere_70_30" in (r7g[v]["raisons"] or {})
-                      and "grille" not in (r7g[v]["raisons"] or {}) and r7g[v]["regard"] is None for v in versions),
-           "grille réelle, fin autre : %s" % {v: (r7g[v]["verdict"], r7g[v]["motif"], sorted(r7g[v]["raisons"] or {}))
-                                                for v in versions})
-    rel.append(("E7G refus avant le garde-fou", "%s · %s · regard %s" % (
-        r7g[versions[0]]["verdict"], sorted(r7g[versions[0]]["raisons"] or {}), r7g[versions[0]]["regard"])))
-    poser_la_frontiere(D, frontiere, dates[-1])
-    poser_la_grille(D, source, simulee=True)
-    pousser(D, "E7G", "E7G : fin remise, grille simulée remise")
+    # (essai-rg) E7G n'est plus joué ici : il vit au passage réel (`passage_reel_apres_e5`, C1 du superviseur R-759)
     # ── E8 · UN FIGÉ MODIFIÉ APRÈS LA DÉCLARATION EST REFUSÉ AVANT TOUT REGARD (M1P-4, exigence E1 du superviseur) ──────
     f_fige = os.path.join(D, FIGE)
     lignes_f = open(f_fige, encoding="utf-8").read().splitlines(True)
@@ -1035,6 +1003,112 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     rel.append(("E8 figé changé refusé", "%s · %s · regard %s" % (r8["verdict"], (r8["raisons"] or {}).get(
         "epoques", "")[:90], r8["regard"])))
     return {"etapes": rel, "verdicts": verdicts}
+
+
+def passage_reel_apres_e5(D, versions, frontiere, dates, C, rel):
+    """Joue E5G puis E7G sur le dépôt jetable du PASSAGE RÉEL, puis arrête le chemin ; rend son relevé.
+
+    ① RÔLE — Éprouver le garde-fou de la grille (A-1067) sur le vrai code de la grille, déclarations comprises : E5G
+      (l'envoi « BONNE » refusé AVANT tout regard, exactement sur les lignes que la porte doit refuser) et E7G (sous
+      grille réelle, un refus NON JUGEABLE passe AVANT le garde-fou).
+    ② CONTEXTE D'APPEL — `chemin`, passage réel (`grille="reelle"`, envoi « BONNE »), juste après E5 ; ses sabotages
+      sont ceux de `passage_d_un_sabotage` (S12, S31 → E5G ; S33 → E7G).
+    ③ ENTRÉE — `D` : le dépôt jetable, la vraie grille posée juste après `fabriquer` · `versions` : les identifiants de
+      l'envoi (J1PREP) · `frontiere` : la frontière décidée du dépôt jetable · `dates` : ses séances · `C` : le module
+      CONTRATS_DES_FICHIERS du dépôt jetable · `rel` : le relevé des étapes d'E0 à E5, complété ici.
+    ④ CONDITIONS D'ENTRÉE — main propre et poussé (commit J1PREP) ; la vraie grille, son reçu et sa loi dans D depuis
+      la fabrication (`poser_la_grille(D, source, False)`, `chemin`, E0) ; aucune porte encore appelée (aucun regard).
+    ⑤ SORTIE — UNE valeur : {etapes : rel, verdicts : {}} (aucun verdict « juge » n'est rendu ici). [rend: 1]
+    ⑥ TRAITEMENT — E5G : SANS reposer ni commiter la grille (C3 du superviseur R-759 du 04-12-2026 : elle est déjà là,
+      « git commit : nothing to commit » rougirait), la porte d'un envoi ; chaque version doit être NON TRANCHÉE,
+      motif et premier bloquant de GRILLE_ATTENDUE, sans regard, ses lignes « critère décidé non branché » et
+      « ligne BRANCHÉE non prouvée » ÉGALES à celles de `lignes_que_la_porte_doit_refuser`, aucune autre faute ; le
+      garde-fou appelé dans ce processus rend la même liste que la porte (NB4). E7G : la fin des années d'examen du
+      dépôt passe à la séance d'avant (commitée, poussée) ; chaque version doit être NON JUGEABLE avec la raison
+      « frontiere_70_30 », SANS la raison « grille », sans regard. Puis arrêt : rien n'est remis.
+    ⑦ UNITÉ — Des séances (dates AAAA-MM-JJ).
+    ⑧ POURQUOI — REU9 §2 et le superviseur R-759 du 04-12-2026 (voie (i), DE FOND sous C1 à C3) : depuis A-1257,
+      CONTROLER_LA_GRILLE.py est dans l'empreinte du juge (39 fichiers) ; une porte ne juge que le code sur lequel la
+      déclaration a été prise. Remettre la vraie grille après des déclarations prises sous la simulée rendait NON
+      JUGEABLE « empreinte_code_juge » : E5G rougissait (passage 47423978668), et E7G aurait rougi au motif
+      « declaration » (C1 : `lire_la_declaration` sort avant la frontière). Ici déclarations et porte voient le même
+      code, comme en production.
+    ⑨ CE QUI CLOCHE — ① E5bis et E5ter ne sont pas joués ici (C2) : sous grille réelle, les versions refusées par la
+      grille restent NON TRANCHÉE (raison « envoi ») là où elles exigent NON JUGEABLE ; le ⑥③ de la porte d'un envoi
+      (JUGER_UNE_FICHE, « chaque autre est NON JUGEABLE au motif envoi ») ne dit pas ce cas — un des 39 fichiers, à
+      consigner au BACKLOG, non réparé ici. ② Ce passage n'éprouve aucun regard : rien de ce qui suit le regard ne se
+      joue sous grille réelle tant que des lignes restent non branchées. ③ Plus lent que le passage simulé (la vraie
+      grille se contrôle à chaque porte) : non mesuré en local (règle A-1268).
+    ⑩ EFFET — Deux appels de la porte (aucun regard attendu) ; un commit poussé sur main du dépôt jetable (E7G).
+    ⑪ TERMINAISON — Rend la main ; lève Rouge (une étape a dévié) ; chaque porte est bornée (900 s, `lancer`) ; git
+      local peut bloquer (120 s, `git`). [sort: non]
+    """
+    # ── E5G · LE GARDE-FOU DE LA GRILLE, RÉEL (lot M1FUS8, défaut R4-1 du RELU Cowork ; A-1067, A-1109) ─────────────
+    # La vraie grille (avec sa copie datée de la loi, celle du BACKLOG, le prouveur, son reçu et tests/) est dans le
+    # dépôt jetable depuis sa fabrication, engagée au commit d'E1 : rien à reposer ni à commiter (C3). L'envoi « BONNE »
+    # doit être refusé AVANT tout regard, NON TRANCHÉE, motif et bloquant FIXÉS D'AVANCE (GRILLE_ATTENDUE), lignes
+    # CALCULÉES (A-1230).
+    rg = porte_envoi(D, versions, "E5G")
+    att = dict(GRILLE_ATTENDUE)
+    # A-1230 (03-12-2026, superviseur R-759 de fusion13, N16) : PLUS DE LISTE FIGÉE. Les lignes attendues se
+    # CALCULENT, par une lecture indépendante du contrôleur (csv et json lus ici), sur la grille et le reçu posés
+    # dans le dépôt jetable : la porte refuse EXACTEMENT les lignes non branchées de sa portée (étapes hors 6 et
+    # DIRECT, A-1109), dans l'ordre de la grille, et les lignes BRANCHÉES que le reçu du prouveur dit REFUSÉES.
+    att["lignes"], att["non_prouvees"] = lignes_que_la_porte_doit_refuser(D)
+    exiger("E5G", bool(att["lignes"] or att["non_prouvees"]),
+           "la grille réelle ne retient plus rien : le verdict attendu (NON TRANCHÉE) est à revoir")
+    for v in versions:
+        r = rg[v]
+        dits = [x for x in str((r["raisons"] or {}).get("grille", "")).split(" ; ") if x]
+        lignes = [x.split(" : ", 1)[1] for x in dits if x.startswith("critère décidé non branché : ")]
+        # lot M1FUS12, A-1230 : les lignes BRANCHÉES refusées par le reçu, comparées à la propriété
+        non_prouvees = sorted(x.split(" : ", 1)[1].split(" — ")[0] for x in dits
+                              if x.startswith("ligne BRANCHÉE non prouvée : "))
+        exiger("E5G", non_prouvees == sorted(att["non_prouvees"]),
+               "%s : refusées par le reçu en trop %s · manquantes %s · verdict %s · motif %s · raisons %s" % (
+                   v, sorted(set(non_prouvees) - set(att["non_prouvees"])),
+                   sorted(set(att["non_prouvees"]) - set(non_prouvees)), r["verdict"], r["motif"],
+                   sorted(r["raisons"] or {})))
+        dits = [x for x in dits if not x.startswith("ligne BRANCHÉE non prouvée : ")]
+        exiger("E5G", r["verdict"] == C.MOTS_DU_VERDICT[att["verdict"]] and r["motif"] == att["motif"]
+               and r["premier_controle_bloquant"] == att["bloquant"] and r["regard"] is None
+               and lignes == list(att["lignes"]) and len(dits) == len(lignes) + len(att["fautes"]),
+               "%s : %s · %s · %s · regard %s · lignes en trop %s · manquantes %s · autres motifs %s" % (
+                   v, r["verdict"], r["motif"], r["premier_controle_bloquant"], r["regard"],
+                   sorted(set(lignes) - set(att["lignes"])), sorted(set(att["lignes"]) - set(lignes)),
+                   [x for x in dits if not x.startswith("critère décidé non branché : ")][:5]))
+        autres = [x for x in dits if not x.startswith("critère décidé non branché : ")]
+        exiger("E5G", len(autres) == len(att["fautes"])
+               and all(a.startswith(p) for a, p in zip(sorted(autres), sorted(att["fautes"]))),
+               "%s : fautes de grille %s, attendu %s" % (v, autres, att["fautes"]))
+    # NB4 (lot M1FUS10) : le garde-fou de la porte, appelé ICI dans le processus sur le même dépôt, rend la même
+    # liste que la porte réelle (la porte juge en processus neuf : aucun arbre syntaxique ne voyait l'appel)
+    import JUGER_UNE_FICHE as JF_D
+    directs = JF_D._refus_de_la_grille(D)
+    dits0 = [x for x in str((rg[versions[0]]["raisons"] or {}).get("grille", "")).split(" ; ") if x]
+    exiger("E5G", directs == dits0, "garde-fou dans le processus : %d motif(s), porte : %d" % (len(directs),
+                                                                                                len(dits0)))
+    rel.append(("E5G garde-fou de la grille", "%s · %s · bloquant %s · %d lignes (b), égales à l'attendu · "
+                "regard %s" % (rg[versions[0]]["verdict"], rg[versions[0]]["motif"],
+                               rg[versions[0]]["premier_controle_bloquant"], len(att["lignes"]),
+                               rg[versions[0]]["regard"])))
+    # ── E7G · SOUS GRILLE RÉELLE, LES REFUS NON JUGEABLE PASSENT AVANT LE GARDE-FOU (NB1, lot M1FUS10) ────────────────
+    # le même geste qu'E7bis (passage simulé), sous la grille RÉELLE : la porte doit dire NON JUGEABLE
+    # (frontiere_70_30), jamais « MESURE MANQUANTE grille ». Sous grille simulée, un garde-fou déplacé AVANT les refus
+    # restait vert (attaque Z1 du superviseur R-759) : le sabotage S33 le déplace, E7G doit rougir. Depuis essai-rg
+    # (C1), E7G est joué ICI, où la déclaration a été prise sur le vrai code : avant, la vraie grille remise sur une
+    # déclaration prise sous la simulée faisait sortir la porte à la lecture de la déclaration (raison « declaration »),
+    # avant la frontière. Rien n'est remis ensuite : le passage s'arrête.
+    poser_la_frontiere(D, frontiere, dates[-2])
+    pousser(D, "E7G", "E7G : grille réelle, fin des années d'examen déplacée d'une séance")
+    r7g = porte_envoi(D, versions, "E7G")
+    exiger("E7G", all(r7g[v]["verdict"] == C.MOTS_DU_VERDICT[3] and "frontiere_70_30" in (r7g[v]["raisons"] or {})
+                      and "grille" not in (r7g[v]["raisons"] or {}) and r7g[v]["regard"] is None for v in versions),
+           "grille réelle, fin autre : %s" % {v: (r7g[v]["verdict"], r7g[v]["motif"], sorted(r7g[v]["raisons"] or {}))
+                                                for v in versions})
+    rel.append(("E7G refus avant le garde-fou", "%s · %s · regard %s" % (
+        r7g[versions[0]]["verdict"], sorted(r7g[versions[0]]["raisons"] or {}), r7g[versions[0]]["regard"])))
+    return {"etapes": rel, "verdicts": {}}
 
 
 def verdict_attendu(r, mots, attendu_fixe):
@@ -1230,7 +1304,7 @@ def retirer_de_la_table_les_seuils_en_attente(D, source):
 def lignes_que_la_porte_doit_refuser(D):
     """Rend ce que la porte du verdict DOIT refuser, lu directement dans la grille et le reçu du dépôt jetable.
     ① RÔLE — La PROPRIÉTÉ qui remplace les listes figées d'E5G (A-1230 ; N16 du superviseur R-759 de fusion13 : « réparer
-      par une propriété plutôt que par l'énumération »). ② CONTEXTE D'APPEL — E5G de `chemin`.
+      par une propriété plutôt que par l'énumération »). ② CONTEXTE D'APPEL — E5G, `passage_reel_apres_e5`.
     ③ ENTRÉE — D : le dépôt jetable, où `poser_la_grille(simulee=False)` a recopié la grille et le reçu.
     ④ CONDITIONS D'ENTRÉE — la grille se lit (sinon l'exception rougit E5G par `exiger`, plus haut).
     ⑤ SORTIE — DEUX valeurs : les identifiants DÉCIDÉ_NON_BRANCHÉ des étapes autres que 6 et DIRECT, dans l'ordre de la
@@ -1258,9 +1332,11 @@ def lignes_que_la_porte_doit_refuser(D):
 def poser_la_grille(D, source, simulee):
     """Donne au dépôt jetable soit une grille SIMULÉE entièrement branchée, soit le contrôle RÉEL de la grille.
     ① RÔLE — Permettre d'éprouver ce qui suit le regard alors que le garde-fou A-1067 refuse aujourd'hui tout verdict, et
-      d'éprouver le garde-fou lui-même à une étape dédiée (E5G). ② CONTEXTE D'APPEL — `figer_les_types_du_depot` de
-      l'épreuve J (simulee=True, avant le premier commit : la répétition, l'épreuve J et celle du regard unique en
-      héritent) ; `chemin`, E5G (False, puis True). ③ ENTRÉE — le dépôt jetable, la racine source, simulee (booléen).
+      d'éprouver le garde-fou lui-même sur un passage dédié (E5G, E7G). ② CONTEXTE D'APPEL — `fabriquer` de l'épreuve J
+      (simulee=True, avant le premier commit : la répétition, l'épreuve J et celle du regard unique en héritent) ;
+      `chemin`, passage réel seulement, juste après `fabriquer` et avant toute déclaration (False, une fois ; jamais
+      remise ensuite — essai-rg, ⓪quinquies de l'en-tête). ③ ENTRÉE — le dépôt jetable, la racine source, simulee
+      (booléen).
     ④ CONDITIONS D'ENTRÉE — programmes/ copié dans D. ⑤ SORTIE — aucune. [rend: 0]
     ⑥ TRAITEMENT — simulee : dans la copie de programmes/CONTROLER_LA_GRILLE.py, remplacer le SEUL texte
       LIGNE_DU_REFUS_DE_LA_GRILLE (le premier geste de `motifs_de_refus_du_verdict`) par SIMULATION_DE_LA_GRILLE : la
@@ -1268,10 +1344,19 @@ def poser_la_grille(D, source, simulee):
       copies datées de la loi et du BACKLOG (CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1, BACKLOG_DE_LA_LOI_…) et chaque
       fichier de tests/ absent de D (la grille vérifie que ses épreuves existent).
     ⑦ UNITÉ — —. ⑧ POURQUOI — Même démarche que la frontière (`poser_la_frontiere`) et l'effondrement d'ONC (@PLAFOND) :
-      le dépôt jetable porte SA valeur, déclarée ; le juge (trois programmes du juge) reste celui du dépôt.
-    ⑨ CE QUI CLOCHE — ① Hors de E5G, tout verdict de ces épreuves est rendu SOUS GRILLE SIMULÉE : il dit ce que la porte
-      rendrait le jour où la grille sera branchée, pas ce qu'elle rend aujourd'hui (E5G le dit). ② La simulation touche
-      un programme qui n'est pas dans l'empreinte du juge : elle ne change aucune déclaration.
+      le dépôt jetable porte SA valeur, posée AVANT toute déclaration. Depuis A-1257, l'empreinte du juge que prend
+      chaque déclaration couvre la fermeture des imports du juge (`DECLARER_UNE_STRATEGIE.programmes_du_juge`,
+      39 fichiers mesurés par le superviseur R-759 le 04-12-2026), CONTROLER_LA_GRILLE.py compris : la grille, simulée
+      ou réelle, fait partie du code jugé, et le reste du juge est celui de la source.
+    ⑨ CE QUI CLOCHE — ① Hors du passage réel (E5G, E7G), tout verdict de ces épreuves est rendu SOUS GRILLE SIMULÉE : il
+      dit ce que la porte rendrait le jour où la grille sera branchée, pas ce qu'elle rend aujourd'hui (E5G le dit).
+      ② La simulation RÉÉCRIT un des 39 fichiers de l'empreinte du juge : elle change l'empreinte de toute déclaration
+      prise après elle. Changer de grille APRÈS une déclaration rend donc la porte NON JUGEABLE
+      (« empreinte_code_juge », REU9 §2, passage GitHub 47423978668) : un dépôt jetable ne connaît qu'UNE grille, posée
+      avant sa première déclaration — d'où deux passages (⓪quinquies de l'en-tête). Avant A-1257 (empreinte de trois
+      programmes), ce ② disait l'inverse, et E5G échangeait la grille entre déclaration et porte. ③ Les déclarations
+      que `fabriquer` de l'épreuve J écrit (BONNE-A et les autres) sont prises sous la grille simulée ; au passage réel,
+      elles restent fausses de ce point de vue, et aucune porte du passage réel ne les juge.
     ⑩ EFFET — Écrit la copie jetable, jamais le dépôt source. ⑪ TERMINAISON — Rend la main ; lève RuntimeError si la
       ligne à remplacer n'est pas unique. [sort: non]"""
     f_g = os.path.join(D, "programmes", "CONTROLER_LA_GRILLE.py")
@@ -1314,7 +1399,8 @@ SABOTAGES = {
     "S12_frontiere_lue_par_la_garde": "E5G",  # la porte relit la frontière par la garde des 20 ans : « coupe au None »
                                        # (lot M1FUS8 : E5G est désormais la PREMIÈRE porte de l'envoi « BONNE » qui doit
                                        # franchir toutes les gardes d'avant le regard ; mesuré : S12 y rougit, motif
-                                       # « annees_d_examen » — avant ce lot, E6)
+                                       # « annees_d_examen » — avant ce lot, E6 ; essai-rg : E5G vit au passage réel,
+                                       # où il reste la première porte — S12 y est joué, `passage_d_un_sabotage`)
     "S10_jq4_debranche": "E7",         # `cas_retenu == "2"` → "9" : la frontière n'est plus confrontée (JQ-4)
     "S11_motif_des_types_ignore": "E8",  # la porte note le motif des types puis continue : regard dépensé (E1)
     # LOT M1FUS3 (03-12-2026) — un sabotage par contrôle branché
@@ -1351,7 +1437,8 @@ SABOTAGES = {
     "S30_fin_d_examen_non_confrontee": "E7bis",  # la fin des années d'examen n'est plus comparée à la décision
     # LOT M1FUS10 (03-12-2026) : B1 et NB1 du superviseur R-759
     "S32_refutation_illisible_au_fichier": "E6",  # la ligne refutation_borne_haute du fichier illisible : RÉFUTÉE perdue
-    "S33_garde_fou_avant_les_refus": "E7G",  # le garde-fou placé AVANT les refus NON JUGEABLE (attaque Z1)
+    "S33_garde_fou_avant_les_refus": "E7G",  # le garde-fou placé AVANT les refus NON JUGEABLE (attaque Z1) ; passage
+                                       # réel (essai-rg, C1)
     # lot R3A (03-12-2026, A-1197, E2-5) : l'enchaîneur ne passe plus l'option qui fait lire le figé de la déclaration
     # de la mère — JOUER relit le figé du CONTRAT, absent du dépôt fabriqué : « E2 jouer » doit rougir
     "S34_fige_du_contrat": "E2",
@@ -1359,6 +1446,7 @@ SABOTAGES = {
     # la moulinette lancée par l'enchaîneur refuse en disant pourquoi — « E2 jouer » doit rougir
     "S35_case_epoques_libre": "E2",
     "S31_garde_fou_de_la_grille_neutralise": "E5G",  # la porte n'appelle plus le garde-fou A-1067 : BONNE passe le regard
+                                       # (passage réel, essai-rg)
     # (lot M1FUS12) commentaire ORPHELIN, collé ici depuis M1FUS4 (2731fb2e1, alors sur S19) ; son sabotage n'est pas
     # retrouvé ; gardé (R-751 ⑩) : « l'envoi juge les versions qui passent, sans la version refusée : regard dépensé »
 }
@@ -1373,6 +1461,31 @@ SABOTAGES_INERTES = {}       # lot M1FUS6 : S14, reciblé sur la restriction de 
 ENVOI_D_UN_SABOTAGE = {"S32_refutation_illisible_au_fichier": "REFUSEE", "X7_k_exclut_tout": "A6", "S14_k_recompte": "A6", "S24_marque_figee_ignoree": "A6",
                        "S25_toutes_les_versions_au_disque": "A6", "S26_declarations_non_fixees": "A6",
                        "S27_unite_asymetrique": "A6", "S29_unite_lue_au_disque": "A6"}
+# LES ÉTAPES QUI N'EXISTENT QU'AU PASSAGE RÉEL (essai-rg, ⓪quinquies de l'en-tête) : un sabotage qui vise l'une d'elles
+# se joue sur ce passage — par la PROPRIÉTÉ (`passage_d_un_sabotage`), jamais par une liste de noms de sabotages
+ETAPES_SOUS_GRILLE_REELLE = ("E5G", "E7G")
+# le passage vert sous grille réelle, nommé comme un envoi d'attaque (« @ ») pour `un_passage` et `main`
+PASSAGE_REEL = "@GRILLE_REELLE"
+
+
+def passage_d_un_sabotage(sabotage):
+    """Rend l'envoi et la grille du passage où se joue `sabotage`.
+    ① RÔLE — Router chaque sabotage vers le seul passage où son étape existe (C1 du superviseur R-759 du 04-12-2026 :
+      S12, S31 et S33 sur le passage réel). ② CONTEXTE D'APPEL — `un_passage`. ③ ENTRÉE — un nom de SABOTAGES.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : l'envoi (ENVOI_D_UN_SABOTAGE, sinon « BONNE ») et la grille
+      (« reelle » si l'étape visée est dans ETAPES_SOUS_GRILLE_REELLE, sinon « simulee »). [rend: 2]
+    ⑥ TRAITEMENT — lire les deux tables ; un sabotage qui viserait une étape du passage réel sur un autre envoi que
+      « BONNE » lève ValueError (le passage réel ne joue que « BONNE »). ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Un sabotage joué sur un passage où son étape n'est jamais atteinte reste vert sans rien prouver ; la
+      propriété (l'étape visée) suit un sabotage nouveau sans qu'on pense à l'inscrire. ⑨ CE QUI CLOCHE — Une étape
+      nouvelle du passage réel doit entrer dans ETAPES_SOUS_GRILLE_REELLE : sinon son sabotage part au passage simulé,
+      reste vert, et `main` le dit « NE MORD PAS » (sens prudent). ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError. [sort: non]"""
+    envoi = ENVOI_D_UN_SABOTAGE.get(sabotage, "BONNE")
+    grille = "reelle" if SABOTAGES.get(sabotage) in ETAPES_SOUS_GRILLE_REELLE else "simulee"
+    if grille == "reelle" and envoi != "BONNE":
+        raise ValueError("sabotage %s : étape %s du passage réel, envoi %s" % (sabotage, SABOTAGES[sabotage], envoi))
+    return envoi, grille
 # LES SABOTAGES DU CODE DE LA PORTE (posés dans la copie jetable AVANT la déclaration : l'empreinte du juge les couvre)
 SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplacement)
     "S10_jq4_debranche": ("JUGER_UNE_FICHE.py", '    if cas_retenu == "2":\n        _trente',
@@ -1443,8 +1556,9 @@ SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplace
                                       "    # ⑤bis LA FRONTIÈRE DÉCIDÉE (JQ-4"),
     "S31_garde_fou_de_la_grille_neutralise": ("JUGER_UNE_FICHE.py", "    motifs_g = _refus_de_la_grille(racine)\n",
                                               "    motifs_g = []\n"),
-    "S34_fige_du_contrat": ("ENCHAINER_LA_MOULINETTE.py", "C.OPTION_TYPES_DE_LA_DECLARATION, delai=580)",
-                            "delai=580)"),
+    # ancre recalée (04-12-2026 au soir) : le délai de JOUER est désormais la constante DELAI_DE_JOUER de l'enchaîneur
+    "S34_fige_du_contrat": ("ENCHAINER_LA_MOULINETTE.py", "C.OPTION_TYPES_DE_LA_DECLARATION, delai=DELAI_DE_JOUER)",
+                            "delai=DELAI_DE_JOUER)"),
     "S16_sharpe_neutralise": ("CONTRATS_DES_FICHIERS.py", '"sharpe_degonfle": "JUGER_UNE_FICHE._sharpe_degonfle",',
                               '"sharpe_degonfle": None,'),
     "S17_regard_d_envoi_ignore": ("TENIR_LE_REGISTRE_DES_ESSAIS.py",
@@ -1590,7 +1704,9 @@ FIGE = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_REPETITION.csv"
 def un_passage(source, sabotage):
     """Joue le chemin dans un dossier neuf et affiche son relevé en JSON (dernière ligne).
     ① RÔLE — un passage isolé. ② CONTEXTE D'APPEL — `main`, en processus neuf (« --un <sabotage> »). ③ ENTRÉE — la
-    racine, le sabotage ("" pour le chemin vert de l'envoi « BONNE », « @REFUSEE » pour celui de l'envoi « REFUSEE »). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune valeur ; un JSON
+    racine, le sabotage ("" pour le chemin vert de l'envoi « BONNE » au passage simulé, PASSAGE_REEL pour son passage
+    réel, « @REFUSEE » pour celui de l'envoi « REFUSEE » ; un nom de SABOTAGES se joue sur le passage que rend
+    `passage_d_un_sabotage`). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune valeur ; un JSON
     {rouge : « E<n> : … » ou None, etapes, attend, impossible}. [rend: 0] ⑥ TRAITEMENT — dossier temporaire, `chemin`,
     Rouge rangé, toute autre exception = contrôle impossible ; dossier effacé. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules
     du dépôt fabriqué sont chargés dans le processus : un passage par processus. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit
@@ -1598,8 +1714,13 @@ def un_passage(source, sabotage):
     base = tempfile.mkdtemp(prefix="repetition_generale_")
     rendu = {"rouge": None, "etapes": [], "impossible": None}
     try:
-        r = (chemin(source, base, "", envoi=sabotage[1:]) if sabotage.startswith("@")
-             else chemin(source, base, sabotage, envoi=ENVOI_D_UN_SABOTAGE.get(sabotage, "BONNE")))
+        if sabotage == PASSAGE_REEL:
+            r = chemin(source, base, "", envoi="BONNE", grille="reelle")
+        elif sabotage.startswith("@"):
+            r = chemin(source, base, "", envoi=sabotage[1:])
+        else:
+            envoi_s, grille_s = passage_d_un_sabotage(sabotage)
+            r = chemin(source, base, sabotage, envoi=envoi_s, grille=grille_s)
         rendu.update(etapes=r["etapes"])
     except Rouge as e:
         rendu["rouge"] = str(e)
@@ -1615,8 +1736,9 @@ def main(argv):
     """Rend le code de sortie.
     ① RÔLE — Le chemin vert, puis les sabotages demandés. ② CONTEXTE D'APPEL — `__main__`. ③ ENTRÉE — `argv`.
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 3 (voir l'en-tête). [rend: 1] ⑥ TRAITEMENT — le
-    chemin vert de CHAQUE envoi de VERDICTS_ATTENDUS (« BONNE », « REFUSEE », « PLAFOND »), puis de l'envoi d'attaque
-    « A6 » (lot M1FUS6), puis chaque sabotage (sur l'envoi « BONNE », ou celui d'ENVOI_D_UN_SABOTAGE) ; chaque passage en processus neuf (`un_passage`), borné à 900 s ; un sabotage « mord » si son passage rougit À L'ÉTAPE QU'IL
+    chemin vert de CHAQUE envoi de VERDICTS_ATTENDUS (« BONNE », « REFUSEE », « PLAFOND »), « BONNE » joué deux fois :
+    passage simulé, puis passage réel (PASSAGE_REEL : E5G, E7G — essai-rg), puis de l'envoi d'attaque
+    « A6 » (lot M1FUS6), puis chaque sabotage (sur le passage que rend `passage_d_un_sabotage`) ; chaque passage en processus neuf (`un_passage`), borné à 900 s ; un sabotage « mord » si son passage rougit À L'ÉTAPE QU'IL
     VISE (une autre étape = il ne mord pas ce qu'il prétend). ⑦ UNITÉ — —. ⑧ POURQUOI — R-731. ⑨ CE QUI CLOCHE — —.
     ⑩ EFFET — affiche. ⑪ TERMINAISON — Rend la main. [sort: non]"""
     if len(argv) >= 3 and argv[1] == "--un":
@@ -1649,8 +1771,12 @@ def main(argv):
         except (IndexError, ValueError):
             return {"impossible": "aucun JSON (code %d) : %s" % (p.returncode, (p.stdout + p.stderr)[-600:])}
     code = 0
-    for envoi in list(VERDICTS_ATTENDUS) + ["A6"]:   # les envois témoins, puis l'envoi d'attaque « A6 » (lot M1FUS6)
-        vert = passer("" if envoi == "BONNE" else "@" + envoi)
+    # les envois témoins, « BONNE » sur ses deux passages (essai-rg), puis l'envoi d'attaque « A6 » (lot M1FUS6)
+    passages_verts = [("BONNE", "")]
+    passages_verts += [("BONNE, GRILLE RÉELLE (E5G, E7G)", PASSAGE_REEL)]
+    passages_verts += [(e, "@" + e) for e in VERDICTS_ATTENDUS if e != "BONNE"] + [("A6", "@A6")]
+    for envoi, jeton in passages_verts:
+        vert = passer(jeton)
         print("═══ LE CHEMIN, SANS SABOTAGE — ENVOI %s ═══" % envoi)
         for e, dit in vert.get("etapes", []):
             print("  ✔ %-38s %s" % (e, dit))

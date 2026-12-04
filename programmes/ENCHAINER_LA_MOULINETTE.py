@@ -36,7 +36,7 @@ USAGE
   pas pu tourner (R-734) · 4 (CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION, depuis le 02-12-2026, E1-D5) à l'étape jouer :
   la fiche ne produit aucune opération — un résultat nommé, pas une panne. Fichiers sous <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (journal, e0 … e4, sorties .txt).
 ⑥ TRAITEMENT — garde · lancement du programme de l'étape · témoin si et seulement si le programme a rendu 0.
-⑦ UNITÉ — secondes (délais).
+⑦ UNITÉ — secondes (délais ; DELAI_DE_JOUER : son calcul est écrit à côté de lui).
 ⑧ POURQUOI — A-919 : le 19-11-2026, le juge a été lancé sans ① ② ③. Rien n'est recalculé ici (R-708). A-1076 (⛔,
   27-11-2026) : le 26-11-2026, JOUER (l.~194-196), l'assemblage et le juge étaient lancés SANS « --cours= » et lisaient
   donc donnees/cours_maitre.csv (2024-01-02 → 2026-11-25) : IND-001-RETEST, déclarée 2000-2026, a été jouée sur 742
@@ -49,10 +49,14 @@ USAGE
   la chaîne. ② La période jouée est celle de la fiche : aucun regard consommé. ③ Une chaîne commencée avant le
   27-11-2026 n'a pas de témoin des cours : jouer, assembler et juger la refusent (code 2), elle est à refaire.
   ④ L'enchaîneur ne vérifie pas que le fichier des 20 ans existe dans la racine : JOUER le refuse s'il manque.
+  ⑤ Le délai du juge (580 s, écrit à l'appel de l'étape juger) n'est pas DELAI_DE_JOUER : il n'a pas été mesuré
+  le 04-12-2026 et reste l'ancien chiffre. Deux bornes AU-DESSUS de DELAI_DE_JOUER le lisent ici :
+  DECOUPER_LA_MOULINETTE.DELAI_D_UNE_ETAPE et LANCER_UNE_STRATEGIE.DELAI.
 ⑩ EFFET — Écrit sous le dossier de la chaîne ; juger ajoute au plus une ligne au registre de la racine et, depuis le
   28-11-2026 (lot SERIESK), pose les séries quotidiennes de l'assemblage au chemin CONTRATS.SERIES_DES_VERSIONS_ENVOYEES
   de la version jugée (écrase une copie antérieure de la même version).
-⑪ TERMINAISON — Chaque programme est borné (580 s JOUER et le juge, 300 s les autres). [sort: oui — code]
+⑪ TERMINAISON — Chaque programme est borné (DELAI_DE_JOUER pour JOUER, son calcul écrit à côté de lui — 580 s
+  avant le 04-12-2026 au soir ; 580 s le juge ; 300 s les autres). [sort: oui — code]
 """
 import csv
 import io
@@ -96,6 +100,21 @@ VARIABLE_D_EXCEPTION = "MOULINETTE_HORS_GITHUB"
 # L'étape de calcul : celle que le circuit décidé répartit sur les machines de GitHub (A-965, A-1120). Les autres
 # étapes (assembler, trier, juger) se font au centre dans ce circuit : voir ⑨ de `motif_hors_github`.
 ETAPE_DE_CALCUL = "jouer"
+# LE DÉLAI DE JOUER — en secondes, écrit ICI une fois (R-708 : deux implémentations d'une même chose divergent
+# toujours) ; DECOUPER_LA_MOULINETTE et LANCER_UNE_STRATEGIE le LISENT pour borner leur propre appel à l'enchaîneur
+# au-dessus de lui (c'est l'enchaîneur qui doit couper d'abord : il dit « CONTRÔLE IMPOSSIBLE (R-734) … délai … »).
+# POURQUOI CE CHIFFRE (mesure du 04-12-2026, passages publics 47431824317 et 47440521445, 175 versions par tranche,
+# IND-001-RETEST E01, 18 tranches) : l'ancien délai, 580 s, a fait tomber 13 tranches sur 17 (T1, T3 à T6, T9 à T14,
+# T16, T17 : toutes à 580-581 s de « duree_secondes » dans RESULTAT.json, sortie de T6 : « délai de 580 s dépassé »).
+# Les tranches tenues ont duré, préparer et décliner compris (environ 1 s : 581 − 580 sur les rouges) : T0 432 s,
+# T2 449 s, T7 522 s, T8 431 s, T15 576 s. JOUER n'affiche pas sa propre durée : ces chiffres la bornent par au-dessus.
+# Calcul : 2,5 × 576 s (la plus longue tenue) = 1 440 s. Plafond : la tranche entière (préparer ≤ 300 s, décliner
+# ≤ 300 s, jouer ≤ DECOUPER_LA_MOULINETTE.DELAI_D_UNE_ETAPE = 1 440 + 320 s) reste ≤ 2 360 s, très sous les
+# 19 144 s que le joueur des épreuves longues laissait à T6 (« delai_secondes », soit 330 min du job − 10 min
+# d'écriture − le démarrage). LIMITE : 13 tranches sur 17 ont été coupées, leur vraie durée n'est pas connue — les
+# vertes sont les plus rapides ; l'écart mesuré entre machines (431 → 576 s, × 1,34) laisse la marge de 2,5 large,
+# mais une tranche qui dépasserait 1 440 s tomberait de la même façon (code 2, « délai … dépassé »).
+DELAI_DE_JOUER = 1440
 
 
 def motif_hors_github(etape, environ):
@@ -223,8 +242,8 @@ def lancer(racine, ch, nom, *args, delai=300):
     ① RÔLE — Lancer un programme de la chaîne par son chemin réel dans la racine, et garder sa sortie.
     ② CONTEXTE D'APPEL — `faire`, une fois par étape (preparer, decliner, jouer, assembler, trier, juger).
     ③ ENTRÉE — `racine` : la copie ; `ch` : le dossier de la chaîne ; `nom` : la sortie, relative à `ch`, sans .txt ;
-      `args` : le programme, relatif à la racine, et ses arguments ; `delai` : en secondes (300, ou 580 pour JOUER et
-      le juge). Exemple réel : `lancer(racine, ch, "e3/sortie", "programmes/TRIER_LES_VARIANTES.py", …)`.
+      `args` : le programme, relatif à la racine, et ses arguments ; `delai` : en secondes (300 ; DELAI_DE_JOUER pour
+      JOUER ; 580 pour le juge). Exemple réel : `lancer(racine, ch, "e3/sortie", "programmes/TRIER_LES_VARIANTES.py", …)`.
     ④ CONDITIONS D'ENTRÉE — le sous-dossier de `nom` existe sous `ch` (créé par `faire` avant l'appel).
     ⑤ SORTIE — UNE valeur : le code de sortie du programme lancé.
     [rend: 1]
@@ -363,7 +382,7 @@ def faire(racine, sid, essai, etape, args, maitre=False):
                       "--tranche=%s/%s" % (k, n), *options_de_cours(ch),
                       # lot R3A (A-1197, E2-5) : le figé des types de marché est celui que nomme la déclaration de la
                       # mère, la case que le juge lit ; sans case, JOUER refuse (DÉLÉGUÉ — À REVOIR PAR JEAN-LUC)
-                      C.OPTION_TYPES_DE_LA_DECLARATION, delai=580)
+                      C.OPTION_TYPES_DE_LA_DECLARATION, delai=DELAI_DE_JOUER)
         afficher_les_cours_lus(ch, "e2/sortie_%s" % k)
         if code == C.CODE_RESULTAT_AUCUNE_OPERATION:   # E1-D5 (02-12-2026) : un résultat nommé, pas une panne
             print("RÉSULTAT : AUCUNE OPÉRATION — la fiche ne produit aucune opération dans la partie de réglage ; la "

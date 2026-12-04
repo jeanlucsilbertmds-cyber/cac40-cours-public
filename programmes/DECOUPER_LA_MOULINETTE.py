@@ -48,7 +48,7 @@ USAGE
 ⑥ TRAITEMENT — Voir `main` et chaque mode.
 ⑦ UNITÉ — Secondes ; versions ; tranches ; places (machines de GitHub en même temps).
 ⑧ POURQUOI — Mesure de L1 (27-11-2026, machine du Chat) : une tranche d'une version sur 20 ans prend 75 s, dont
-  lecture 26 s et calibrage 40 s, payés à CHAQUE tranche ; sous le délai de 580 s de l'enchaîneur, 60 à 80 versions
+  lecture 26 s et calibrage 40 s, payés à CHAQUE tranche ; sous le délai de 580 s qu'avait alors l'enchaîneur, 60 à 80 versions
   par tranche ; IND-001-RETEST compte environ 21 000 versions (A-1076). La lecture et le calibrage ne se partagent
   PAS entre machines proprement (il faudrait transporter les cours lus, hors du lecteur unique A-577) : ils se paient
   une fois PAR TRANCHE, et la seule façon propre de les payer moins souvent est d'avoir MOINS de tranches, plus
@@ -109,6 +109,12 @@ MARQUES = (("contrat", "CONTRAT DE STRATÉGIE"), ("cours_lus", "COURS LUS"),
 DEBUT_DU_BLOC, FIN_DU_BLOC = "=== BLOC DE TRANCHE (DECOUPER_LA_MOULINETTE) ===", "=== FIN DU BLOC DE TRANCHE ==="
 # Les témoins de la chaîne qu'une machine et le centre doivent porter À L'IDENTIQUE (⑨ ④ : pas « 0-proposition »).
 TEMOINS_COMPARES = (E.TEMOIN_DES_COURS, "0-variables-validees", E.FAITE["decliner"])
+# LE DÉLAI D'UNE ÉTAPE de l'enchaîneur lancée par `enchainer` : toujours AU-DESSUS du délai que l'enchaîneur laisse à
+# JOUER (ENCHAINER_LA_MOULINETTE.DELAI_DE_JOUER, LU et non recopié, R-708), pour que ce soit l'enchaîneur qui coupe
+# d'abord et dise pourquoi (« CONTRÔLE IMPOSSIBLE (R-734) … délai … »). La marge, 320 s, est celle de l'ancien couple
+# (900 s ici pour 580 s à JOUER, jusqu'au 04-12-2026) : le démarrage de Python, la garde et l'écriture du témoin.
+# Jusqu'au 04-12-2026 au soir, ce délai était écrit 900 en clair : relevé de JOUER à 1 440 s, il aurait coupé avant lui.
+DELAI_D_UNE_ETAPE = E.DELAI_DE_JOUER + 320
 DELAI_DU_CHRONOMETRAGE = 1800   # secondes : 75 s mesurées par L1 sur la machine du Chat ; borne large, sous 30 min
 TEMOIN_DE_TRANCHE = "2-tranche-%d"   # la forme que l'enchaîneur écrit (`faire`, étape jouer) ; vérifiée en tête de main
 
@@ -317,7 +323,7 @@ def planifier(versions, fixe, par_version, budget, places, surcout):
     ① RÔLE — Dire, avant de lancer, combien de tranches, de vagues, d'exécutions et de temps une fiche coûtera.
     ② CONTEXTE D'APPEL — `main`, mode planifier ; les épreuves.
     ③ ENTRÉE — `versions` (≥ 1) ; `fixe`, `par_version` : secondes mesurées (`couts`) ; `budget` : secondes qu'un
-      lancement de JOUER peut durer (580 sous l'enchaîneur ; jusqu'à 19 200 sous un job de GitHub) ; `places` (≥ 1) :
+      lancement de JOUER peut durer (E.DELAI_DE_JOUER sous l'enchaîneur ; jusqu'à 19 200 sous un job de GitHub) ; `places` (≥ 1) :
       machines en même temps ; `surcout` : secondes d'un job hors JOUER (démarrage, clone, copie, preparer, decliner,
       dépôt du résultat), mesurées sur un passage.
     ④ CONDITIONS D'ENTRÉE — par_version > 0 ; budget > fixe (sinon aucune version ne tient : ValueError).
@@ -464,8 +470,8 @@ def enchainer(copie, sid, essai, *args):
     ⑤ SORTIE — UNE valeur : le code de l'enchaîneur (124 au délai).
     [rend: 1]
     ⑥ TRAITEMENT — « python3 -B <ce dossier>/ENCHAINER_LA_MOULINETTE.py <copie> <S> <E> <étape…> », sortie
-      affichée telle quelle. Délai : 900 s (les délais propres de l'enchaîneur — 580 s pour JOUER, 300 s sinon — sont
-      plus courts : c'est lui qui coupe d'abord).
+      affichée telle quelle. Délai : DELAI_D_UNE_ETAPE (au-dessus des délais propres de l'enchaîneur — DELAI_DE_JOUER
+      pour JOUER, 300 s sinon : c'est lui qui coupe d'abord).
     ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — R-708 : l'enchaîneur VOISIN de ce programme — celui que `E` importe, donc
       celui de la version jouée quand ce programme est lancé depuis la copie (sur GitHub : <copie>/programmes/).
@@ -476,9 +482,9 @@ def enchainer(copie, sid, essai, *args):
     """
     try:
         p = subprocess.run([sys.executable, "-B", os.path.join(ICI, "ENCHAINER_LA_MOULINETTE.py"),
-                            copie, sid, essai] + list(args), cwd=copie, capture_output=True, text=True, timeout=900)
+                            copie, sid, essai] + list(args), cwd=copie, capture_output=True, text=True, timeout=DELAI_D_UNE_ETAPE)
     except subprocess.TimeoutExpired:
-        print("ÉTAPE %s : délai de 900 s dépassé" % " ".join(args))
+        print("ÉTAPE %s : délai de %d s dépassé" % (" ".join(args), DELAI_D_UNE_ETAPE))
         return 124
     sys.stdout.write(p.stdout + p.stderr)
     return p.returncode

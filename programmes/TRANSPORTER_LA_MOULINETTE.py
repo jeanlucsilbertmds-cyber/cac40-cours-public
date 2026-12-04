@@ -44,8 +44,10 @@ USAGE
   machines de cette branche à la fois, vague après vague ; la file des 18 places du réservoir (A-888) les borne
   aussi. ③ Une tranche qui rend 0 sans bloc lisible (sortie tronquée) est refusée par `rassembler` (bloc tronqué) :
   tout le paquet reçu est alors refusé, rien n'est écrit — la tranche fautive est nommée. ④ Le délai de JOUER dans
-  l'enchaîneur (580 s) n'est pas porté à la borne du job : une vraie tranche de plus de 580 s tombe (code 124 de
-  l'enchaîneur) ; la tranche d'essai n'y passe pas (DECOUPER, délai de 30 min). ⑤ Les sorties rapatriées restent sous
+  l'enchaîneur (ENCHAINER_LA_MOULINETTE.DELAI_DE_JOUER, relevé de 580 s à 1 440 s le 04-12-2026 au soir sur mesure :
+  13 tranches sur 17 d'IND-001-RETEST tombaient à 580 s) n'est pas porté à la borne du job : une vraie tranche plus
+  longue que lui tombe (code 2 de l'enchaîneur, « délai … dépassé ») ; la tranche d'essai n'y passe pas (DECOUPER,
+  délai de 30 min). ⑤ Les sorties rapatriées restent sous
   tests/resultats/epreuves_longues/<passage>/ du clone privé (fichiers non suivis) : elles portent les résultats de
   la fiche jouée ; ce programme ne les affiche jamais.
 ⑩ EFFET — « envoyer » : celui d'ENVOYER (poussées au dépôt public : code de la branche, demandes). « recevoir » : des
