@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ProprietesSuiteSabot,EssaiSansRegard,MoulCompo,ProuverLesLignes,RepetitionGenerale,ProprietesBout,ProprietesBoutSabot,E1T0
+pointe=6759d3ecc74d74300f0a0b006ccd999e070d3d00
