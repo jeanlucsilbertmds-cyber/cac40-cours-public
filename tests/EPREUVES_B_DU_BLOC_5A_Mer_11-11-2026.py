@@ -194,15 +194,21 @@ SABOTAGES = {
                                       "    if False:\n        return None, \" ; \".join(ecarts)\n    entiers")],
     "Y09_mesure_mal_typee_admise": [(GRILLE, "        elif not _nombre_fini(v):\n            return None, \"%s : %s = %r n'est pas un nombre fini\"",
                                      "        elif False:\n            return None, \"%s : %s = %r n'est pas un nombre fini\"")],
-    "Y10_epoque_p_non_mesuree_admise": [(GRILLE, '                inconnues.append("type %s : %s" % (t, proba["motif"]))',
-                                         '                pass')],
+    # Y10 RECIBLÉ LE 04-12-2026 (essai-y05) : le lot J (0461bbe39) a SORTI le jugement d'un type dans
+    # `perte_a_coup_sur_d_un_type` ; l'ancienne cible (« inconnues.append(... proba["motif"]) ») n'existait plus
+    # (« --saboter » rendait 2 sur GitHub, passage 47251199769). Même défaut visé : un type dont p n'a pas pu se
+    # mesurer est admis comme s'il passait. Cible de G14-m.
+    "Y10_epoque_p_non_mesuree_admise": [(GRILLE, '    if proba["motif"]:\n        return "INCONNU", proba["motif"]',
+                                         '    if proba["motif"]:\n        return "PASSE", ""')],
     "Y11_kelly_strict": [(GRILLE, '_controle("PASSE" if m["kelly"] >= kmin else "BLOQUE"', '_controle("PASSE" if m["kelly"] > kmin else "BLOQUE"')],
     "Y12_voisins_sans_compte": [(GRILLE, '        ok_v = m["n_voisins"] == n_exige and m["n_voisins_gagnants"] == m["n_voisins"]',
                                  '        ok_v = m["n_voisins_gagnants"] == m["n_voisins"]')],
     # LES SABOTAGES SURVIVANTS DU RELECTEUR DU TOUR 3 (M01 à M12, rapport brut du 11-11-2026), PORTÉS sur le code de
     # ce tour, et ceux des réparations D1, D2, D4, D5 et du regard par fiche
-    "Z01_M01_epoque_perdante_au_sens_large": [(GRILLE, 'if proba["p_perdante"] < seuil_epoque:\n                    perdantes.append("type %s',
-                                               'if proba["p_perdante"] <= seuil_epoque:\n                    perdantes.append("type %s')],
+    # Z01 RECIBLÉ LE 04-12-2026 (essai-y05) : même cause que Y10 — le lot J (0461bbe39) a sorti la comparaison au seuil
+    # dans `perte_a_coup_sur_d_un_type` ; l'ancienne cible était absente (code 2). Même défaut : « < » relâché en « <= ».
+    "Z01_M01_epoque_perdante_au_sens_large": [(GRILLE, '    if proba["p_perdante"] < seuil_epoque:\n        return "PERDANT", ',
+                                               '    if proba["p_perdante"] <= seuil_epoque:\n        return "PERDANT", ')],
     # Z02_M02_minimum_moins_un RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : le minimum d'époques gagnantes ne bloque plus (A-1096) ; sa cible n'existe plus ; le sabotage inverse (le minimum qui bloque à nouveau) est S7 de tests/EPREUVES_DES_LIGNES_DE_LA_GRILLE_Sam_28-11-2026.py
     "Z03_M03_refutation_au_sens_large": [(GRILLE, 'rr["p_perdante"] < niveau', 'rr["p_perdante"] <= niveau')],
     "Z04_M04_gain_un_jeton_nul_admis": [(GRILLE, '_controle("PASSE" if m["gain_un_jeton_eur"] > 0 else "BLOQUE"',
@@ -218,8 +224,10 @@ SABOTAGES = {
     # ne fait plus depuis A-1197 (présents 0 fois : code 2, masqué sur GitHub par l'arrêt sur Z01). Z09 : le minimum
     # AFFICHÉ calculé à 0,05 au lieu du seuil de preuve (G17b le voit) ; Z10 : la case sans la marque des types figés
     # passe au lieu d'être INCONNU « NON JUGEABLE — epoques » (les perturbations « epoques déclarées … » le voient).
-    "Z09_D1_minimum_au_seuil_005": [(GRILLE, 'x = controle_des_types_de_marche(ops, types_des_seances, s_epoque, s_preuve)',
-                                     'x = controle_des_types_de_marche(ops, types_des_seances, s_epoque, 0.05)')],
+    # Z09 RECIBLÉ LE 04-12-2026 (essai-y05) : le lot V (7ab103bb6) a ajouté `seances_non_terminees=` à l'appel ; la
+    # parenthèse fermante de l'ancienne cible n'y est plus (code 2). Même défaut : le seuil de preuve remplacé par 0,05.
+    "Z09_D1_minimum_au_seuil_005": [(GRILLE, 'x = controle_des_types_de_marche(ops, types_des_seances, s_epoque, s_preuve,',
+                                     'x = controle_des_types_de_marche(ops, types_des_seances, s_epoque, 0.05,')],
     "Z10_D1_motif_des_epoques_ignore": [(GRILLE, '        return _controle("INCONNU", raison=rejet_d_entree or (\n'
                                                  '            "NON JUGEABLE — epoques : la case ne nomme pas',
                                          '        return _controle("PASSE", raison=rejet_d_entree or (\n'
@@ -1299,8 +1307,12 @@ def cas(copie, racine):
     def g15():
         # LES CINQ CAS NOMMÉS PAR LE SUPERVISEUR (3e saisine)
         mauvaises, _s = ops_synthetiques([-900] * 40 + [300] * 20)
+        # (04-12-2026, essai-y05) G15a reçoit la COURBE DU COMPTE de G3 : depuis le lot V (7ab103bb6, A-1071), sans
+        # courbe la voie RÉFUTÉE est fermée d'office (G3c), et G15a ne pouvait plus voir Y05 (MUET, GitHub passage
+        # 47251199769). Avec la courbe, sans regard ce cas serait RÉFUTÉE (G3) : seul le regard l'en empêche.
         r = g_base(ops=mauvaises, regards_anterieurs=["0123456789abcdef"],
-                   hasard=[hasard(sum(o["net"] for o in mauvaises), 2000, au_dessus=1500)])
+                   hasard=[hasard(sum(o["net"] for o in mauvaises), 2000, au_dessus=1500)],
+                   courbe_du_compte=courbe_de([o["net"] for o in mauvaises]))
         ok("G15a RÉFUTÉE avec un regard antérieur : pas RÉFUTÉE, motif DONNÉES DE CHOIX",
            r["verdict"] == C.MOTS_DU_VERDICT[2] and r["motif"] == "DONNÉES DE CHOIX", "%s / %s" % (r["verdict"], r["motif"]))
         d = tempfile.mkdtemp(prefix="b_g15_")
