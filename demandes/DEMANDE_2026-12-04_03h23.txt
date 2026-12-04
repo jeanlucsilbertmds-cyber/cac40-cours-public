@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=EssaisRessemblance,Pilotage,CircuitSeries,CircuitPublic,Relais,NuitDecoupee,Certification,VenteUnique,MessageDuSoir,VingtAns,RegistreEssais,Bloc5A,DossierLancement,RegistreStrategies,CircuitLecteur,JugeLecteur,Tri,Moulinette,ArriveeSignaux,LectureCours,PorteEntree,Comblement,VeriteJuge,SeanceAchat,VenteReglable,ContratSabot,Comptabilites,BaremeFrais,LectureFiche,GardeFou,Confrontation,JeuRadar,RsiRebond,SoirFiche,TroisElements,CopieBoucles,ChronoEssai,MoulinetteEssai,File,LivrerSabots,ContratNuit,ChaineC5,Lanceur,Enchainer,SoirDecide,NomsContrat,Carte,AncreC5,Calibrage,EcartDeGain
+pointe=b1c52498d8560dffc440cda422d421167110aeeb
