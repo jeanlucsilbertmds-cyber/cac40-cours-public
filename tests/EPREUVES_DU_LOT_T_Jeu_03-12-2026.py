@@ -15,6 +15,10 @@ Jeu 03-12-2026 (Paris), lot T du plan PLAN_DES_57_CRITERES. Simulation uniquemen
   `… <racine> --sabotage "<nom>"` : un seul sabotage (code 0 si son cas ROUGIT, 1 s'il reste vert, 2 si le
   sabotage n'a pas pu se poser). Ces deux modes servent au prouveur des lignes branchées (A-1217 : « le programme
   neutralise la fonction nommée, joue le cas nommé seul et exige qu'il rougisse »).
+  `… --un-cas <nom> <racine>` : le PROTOCOLE D'UN CAS du prouveur (CONTRATS_DES_FICHIERS.OPTION_D_UN_CAS, « --un-cas
+  CAS RACINE ») ; il est ramené à `<racine> --cas <nom>` et rend les mêmes codes (0 vert, 1 rouge, 2 cas inconnu ou
+  arguments faux). Ajouté le Ven 04-12-2026 (dette DETTE_UNCAS) : sans lui, le prouveur ne lançait jamais ce fichier
+  et laissait E2-2 et E2-3 NON_ÉPROUVÉES.
 ③ ENTRÉE — argv[1] : la racine du dépôt ; argv[2..3] facultatifs, voir ②.
 ④ CONDITIONS D'ENTRÉE — Sous la racine : donnees/sources_indice/INDICE_CAC40.csv, donnees/CALENDRIER_EURONEXT.csv,
   donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv et les programmes nommés dans PROGRAMMES ; tests/
@@ -543,18 +547,26 @@ def main(argv):
 
     ① RÔLE — Le point d'entrée (voir ② du fichier).
     ② CONTEXTE D'APPEL — Ligne de commande.
-    ③ ENTRÉE — `argv` : [programme, racine, (--cas NOM | --sabotage NOM)].
+    ③ ENTRÉE — `argv` : [programme, racine, (--cas NOM | --sabotage NOM)] ou [programme, --un-cas, NOM, racine].
     ④ CONDITIONS D'ENTRÉE — Celles du fichier.
     ⑤ SORTIE — UNE valeur : le code de sortie (② du fichier).
       [rend: 1]
-    ⑥ TRAITEMENT — charger le vrai programme ; selon l'option, jouer.
+    ⑥ TRAITEMENT — « --un-cas NOM RACINE » (protocole du prouveur) est d'abord RÉÉCRIT en « RACINE --cas NOM » : un
+      seul chemin joue un cas seul (R-708 : deux implémentations d'une même chose divergent toujours) ; puis charger le
+      vrai programme ; selon l'option, jouer.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-731, R-734 ; A-1217 (le prouveur joue un cas seul).
-    ⑨ CE QUI CLOCHE — Un nom de cas ou de sabotage inconnu rend 2.
+    ⑨ CE QUI CLOCHE — Un nom de cas ou de sabotage inconnu rend 2 ; « --un-cas » avec un nombre d'arguments autre que
+      deux rend 2.
     ⑩ EFFET — Affiche ; écrit et efface des dossiers temporaires.
     ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée (code 2 ou 1).
       [sort: non]
     """
+    if argv[1:2] == ["--un-cas"]:
+        # PROTOCOLE_D_UN_CAS (CONTRATS_DES_FICHIERS.OPTION_D_UN_CAS) : ramené au mode « --cas » existant
+        if len(argv) != 4:
+            print(f"UN CAS : arguments faux : {argv[2:]}"); return 2
+        argv = [argv[0], argv[3], "--cas", argv[2]]
     if len(argv) < 2:
         print(__doc__.split("\n")[0]); return 2
     racine = os.path.abspath(argv[1])

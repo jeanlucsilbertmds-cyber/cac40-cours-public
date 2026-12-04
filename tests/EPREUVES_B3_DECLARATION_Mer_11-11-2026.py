@@ -25,8 +25,8 @@ est introuvable, un nom inconnu ou une donnée manquante (R-734).
   donnees/DECLARATIONS_DATEES.csv et donnees/cac40_strategies.csv ; git.
 ⑤ SORTIE — Le code de sortie dit en « CODE » ; une ligne par cas et par sabotage.
   [rend: 1]
-⑥ TRAITEMENT — ① pour Z0 puis chaque sabotage : copier les quatre programmes du code éprouvé dans un dossier
-  temporaire, appliquer le sabotage (un texte présent UNE fois) · ② relancer ce programme en « --cas » sur la copie ·
+⑥ TRAITEMENT — ① pour Z0 puis chaque sabotage : copier les programmes du code éprouvé (CODE) ET la fermeture de
+  leurs imports (`COPIER_POUR_LES_BOUCLES.deriver`) dans un dossier temporaire, appliquer le sabotage (un texte présent UNE fois) · ② relancer ce programme en « --cas » sur la copie ·
   ③ Z0 doit être vert ; un sabotage doit faire rougir au moins un cas.
 ⑦ UNITÉ — Des instants en heure de Paris avec décalage ; des champs.
 ⑧ POURQUOI — R-731 (sabotages), R-732 (cas tirés de vraies lignes : L1, et le registre et le module réels du faux
@@ -461,12 +461,22 @@ def jouer(racine, sabotage):
     """Joue les cas sur une copie du code, sabotée ou non.
     ① RÔLE — un tour. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — `racine`, `sabotage` (« Z0 » ou une clé de SABOTAGES).
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste des [nom, vert, détail]. [rend: 1] ⑥ TRAITEMENT —
-    copier CODE dans /tmp/B3_code_*, appliquer, relancer en « --cas », effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731.
+    copier CODE et la fermeture de ses imports dans /tmp/B3_code_*, appliquer, relancer en « --cas », effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731.
     ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit et efface un dossier. ⑪ TERMINAISON — Rend la main ; lève LookupError si
     une cible de sabotage n'est pas présente une fois. [sort: non]"""
     copie = tempfile.mkdtemp(prefix="B3_code_")
     try:
-        for f in CODE:
+        # LA FERMETURE DES IMPORTS DE CODE, JAMAIS UNE LISTE (05-12-2026) : les cinq programmes seuls ne suffisaient
+        # pas — JUGE_DES_STRATEGIES et TENIR_LE_REGISTRE_DES_ESSAIS importent VERIFIER_LA_CHAINE, absent de la copie,
+        # et L2, L5, L7, L12 rougissaient déjà sur la base 583ebab70 (« ModuleNotFoundError VERIFIER_LA_CHAINE »).
+        # La fermeture est calculée par `COPIER_POUR_LES_BOUCLES.deriver`, déjà écrite (R-708 : deux implémentations
+        # d'une même chose divergent toujours) ; un programme renommé ou un import ajouté entre sans que rien ne
+        # s'écrive ici. CODE reste la liste des RACINES éprouvées (et des cibles des sabotages), pas celle des copies.
+        _sp_cop = importlib.util.spec_from_file_location(
+            "COPIER_POUR_LES_BOUCLES", os.path.join(racine, "programmes", "COPIER_POUR_LES_BOUCLES.py"))
+        _cop = importlib.util.module_from_spec(_sp_cop)
+        _sp_cop.loader.exec_module(_cop)
+        for f in _cop.deriver(racine, list(CODE)):
             os.makedirs(os.path.dirname(os.path.join(copie, f)), exist_ok=True)
             shutil.copy(os.path.join(racine, f), os.path.join(copie, f))
         for f, avant, apres in SABOTAGES.get(sabotage, []):

@@ -8,6 +8,7 @@ PLAN_DES_57_CRITERES.md, partie 3). Simulation uniquement : aucun ordre réel.
 
 USAGE
     python3 -B tests/EPREUVES_DU_LOT_D_Jeu_03-12-2026.py <racine> [--sans-sabotages]
+    python3 -B tests/EPREUVES_DU_LOT_D_Jeu_03-12-2026.py --un-cas <CAS> <racine>      (protocole du prouveur)
     La racine peut être le dépôt lui-même : rien n'y est écrit. Chaque sabotage vit dans une racine faite de liens
     symboliques vers la racine, où seul le fichier saboté est une vraie copie, sous un dossier temporaire effacé à la fin.
 
@@ -42,7 +43,12 @@ LE SENS EN TÊTE — Les cas, chacun pour une ligne de la grille (donnees/GRILLE
 
 ① RÔLE — Jouer D1 à D8 sur la racine, puis chaque SABOTAGE sur les cas qu'il vise : chacun doit en faire tomber un.
 ② CONTEXTE D'APPEL — À la main (l'auteur, le superviseur, Cowork) ; épreuve courte du lot D.
-③ ENTRÉE — La racine ; `--sans-sabotages` ; `--interne <racine> <travail> <cas,…>` est l'appel de soi-même.
+③ ENTRÉE — La racine ; `--sans-sabotages` ; `--interne <racine> <travail> <cas,…>` est l'appel de soi-même ;
+  `--un-cas <CAS> <racine>` est le PROTOCOLE D'UN CAS du prouveur des lignes branchées
+  (CONTRATS_DES_FICHIERS.OPTION_D_UN_CAS) : CE cas seul, dans CE processus, par le même chemin que `--interne`
+  (`jouer_dans_ce_processus`), code 0 vert · 1 rouge (une exception est un rouge) · 2 cas inconnu ou arguments faux.
+  Ajouté le Ven 04-12-2026 (dette DETTE_UNCAS) : sans lui, le prouveur ne lançait jamais ce fichier et laissait
+  E3-FRAIS-ET-TAXE, E3-JUGE-FIABLE, E5-TTF-LISTES et E5-TTF-TAUX NON_ÉPROUVÉES.
 ④ CONDITIONS D'ENTRÉE — La racine porte programmes/, tests/EPREUVES_DES_DATES_DU_BAREME_Jeu_12-11-2026.py, donnees/
   (cours_maitre.csv, TABLE_DES_DIVIDENDES.csv, BAREME_FRAIS.csv, VALEURS_TTF.csv, la composition et le calendrier),
   gouvernance/ (golden) et temoins/ (son témoin).
@@ -419,12 +425,15 @@ def _racine_de_liens(source, cible, rel, texte):
     open(os.path.join(cible, rel), "w", encoding="utf-8", newline="").write(texte)
 
 
-def interne(racine, travail, noms):
-    """Joue les cas nommés dans ce processus et les écrit en JSON. ① RÔLE — isoler une racine. ② CONTEXTE D'APPEL —
-    `main`, par sous-processus. ③ ENTRÉE — `racine`, `travail`, `noms`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — aucune
-    valeur ; une ligne « @@RESULTATS@@ ». [rend: rien] ⑥ TRAITEMENT — programmes/ de la racine en tête de sys.path ;
-    chaque cas sous try. ⑦ UNITÉ — — ⑧ POURQUOI — les modules d'une racine saboteuse ne se mêlent pas aux vrais.
-    ⑨ CE QUI CLOCHE — — ⑩ EFFET — écrit sous `travail`. ⑪ TERMINAISON — rend la main. [sort: non]
+def jouer_dans_ce_processus(racine, travail, noms):
+    """Joue les cas nommés dans CE processus et rend leurs résultats. ① RÔLE — le seul endroit qui joue un cas : `interne`
+    (sous-processus de `main`) et le protocole « --un-cas » (prouveur) passent par ici (R-708). ② CONTEXTE D'APPEL —
+    `interne`, `main`. ③ ENTRÉE — `racine`, `travail`, `noms`. ④ CONDITIONS D'ENTRÉE — un processus neuf (les modules
+    chargés par `_module` restent en cache dans sys.modules). ⑤ SORTIE — UNE valeur : la liste [(nom, vert, détail)],
+    dans l'ordre de CAS. [rend: 1] ⑥ TRAITEMENT — programmes/ de la racine en tête de sys.path ; dossier courant = la
+    racine ; chaque cas sous try (une exception rend le cas faux, nommée — R-734). ⑦ UNITÉ — — ⑧ POURQUOI — les modules
+    d'une racine saboteuse ne se mêlent pas aux vrais. ⑨ CE QUI CLOCHE — un nom inconnu est ignoré ici (l'appelant le
+    refuse avant). ⑩ EFFET — écrit sous `travail` ; change le dossier courant. ⑪ TERMINAISON — rend la main. [sort: non]
     """
     global TRAVAIL
     TRAVAIL = travail
@@ -440,6 +449,17 @@ def interne(racine, travail, noms):
         except Exception as e:   # noqa: BLE001 — une exception rend le cas faux, nommée
             ok, detail = False, "EXCEPTION %s: %s" % (type(e).__name__, e)
         r.append((nom, bool(ok), str(detail)))
+    return r
+
+
+def interne(racine, travail, noms):
+    """Joue les cas nommés dans ce processus et les écrit en JSON. ① RÔLE — isoler une racine. ② CONTEXTE D'APPEL —
+    `main`, par sous-processus. ③ ENTRÉE — `racine`, `travail`, `noms`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — aucune
+    valeur ; une ligne « @@RESULTATS@@ ». [rend: rien] ⑥ TRAITEMENT — `jouer_dans_ce_processus`, puis JSON.
+    ⑦ UNITÉ — — ⑧ POURQUOI — les modules d'une racine saboteuse ne se mêlent pas aux vrais. ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — écrit sous `travail`. ⑪ TERMINAISON — rend la main. [sort: non]
+    """
+    r = jouer_dans_ce_processus(racine, travail, noms)
     print("@@RESULTATS@@" + json.dumps(r, ensure_ascii=False))
 
 
@@ -459,7 +479,8 @@ def jouer_les_cas(racine, travail, noms):
 
 def main(argv):
     """Verdict. ① RÔLE — cas vrais, puis sabotages. ② CONTEXTE D'APPEL — le bas du fichier. ③ ENTRÉE — `argv`.
-    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : 0, 1 ou 2. [rend: 1] ⑥ TRAITEMENT — ① cas D1 à D8 · ② si tous
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : 0, 1 ou 2. [rend: 1] ⑥ TRAITEMENT — ⓪ « --un-cas CAS RACINE » :
+    ce cas seul par `jouer_dans_ce_processus`, dossier de travail temporaire effacé, 0/1 (2 : cas inconnu) · ① cas D1 à D8 · ② si tous
     verts et sans --sans-sabotages : chaque sabotage, dans une racine de liens, rejoue ses cas visés ; au moins un doit
     tomber. ⑦ UNITÉ — — ⑧ POURQUOI — instructions §7. ⑨ CE QUI CLOCHE — un sabotage ne rejoue que ses cas visés.
     ⑩ EFFET — dossier temporaire, effacé. ⑪ TERMINAISON — rend la main. [sort: non]
@@ -467,6 +488,18 @@ def main(argv):
     if argv[1:2] == ["--interne"]:
         interne(argv[2], argv[3], argv[4].split(","))
         return 0
+    if argv[1:2] == ["--un-cas"]:
+        # PROTOCOLE_D_UN_CAS (CONTRATS_DES_FICHIERS.OPTION_D_UN_CAS ; lot M1FUS12, A-1160)
+        if len(argv) != 4 or argv[2] not in dict(CAS):
+            print("UN CAS : cas inconnu ou arguments faux : %s" % argv[2:])
+            return 2
+        travail = tempfile.mkdtemp(prefix="lot_d_un_cas_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
+        try:
+            ((nom, ok, detail),) = jouer_dans_ce_processus(os.path.abspath(argv[3]), travail, [argv[2]])
+        finally:
+            shutil.rmtree(travail, ignore_errors=True)
+        print("%s %s : %s" % ("VERT " if ok else "ROUGE", nom, detail[:400]))
+        return 0 if ok else 1
     opts = [a for a in argv[1:] if a.startswith("--")]
     pos = [a for a in argv[1:] if not a.startswith("--")]
     if len(pos) != 1 or set(opts) - {"--sans-sabotages"}:
