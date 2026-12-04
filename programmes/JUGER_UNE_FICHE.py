@@ -1169,7 +1169,10 @@ def juger_une_fiche(racine, fiche_id, cas):
       parts déjà regardées déclarées par la lignée ; k du juge par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge`
       (A-1082, réunion I1), hors du seul jugement qui fermerait CE regard (lot M1FUS3, restreint au lot M1FUS6) · ⑦ jouer ·
       ⑧ séances hors examen (toutes les opérations), puis les positions NON TERMINÉES mises à part
-      (`_operations_jugees`, A-1154 qui remplace A-1108 : comptées au dernier cours, relevées) avant le point mort, le hasard et les mesures externes des mesureurs du contrat (`_mesureurs`) · ⑨ la grille · ⑩ inscrire le
+      (`_operations_jugees`, A-1154 qui remplace A-1108 : comptées au dernier cours, relevées) avant le point mort, le hasard et les mesures externes des mesureurs du contrat (`_mesureurs`) · ⑨ la grille · ⑨ter TOUT
+      CE QUI PRÉCÈDE SE FAIT DANS LA FENÊTRE DES CHARGEMENTS (`DECLARER_UNE_STRATEGIE.fenetre_des_chargements`) : un
+      fichier réellement exécuté hors de l'empreinte du juge et du module de signal, un processus Python enfant →
+      NON JUGEABLE, champ `empreinte_code_juge` (`_contre_verifier_les_chargements`) · ⑩ inscrire le
       résultat (ou l'échec, puis relever l'erreur). DEPUIS LE LOT M1FUS4 (03-12-2026), ① à ⑤ter vivent dans
       `_avant_le_regard` et ④, ⑦, ⑧ dans `_apres_le_regard`, partagés avec `juger_un_envoi` (R-708) ; le texte et
       l'ordre des gestes sont inchangés. Le Sharpe dégonflé (contrôle 1) ne se mesure que sur un envoi entier : ici,
@@ -1195,6 +1198,20 @@ def juger_une_fiche(racine, fiche_id, cas):
     ⑪ TERMINAISON — Rend la main, ou lève (LookupError, ValueError, et ce que lèvent les lecteurs du juge) ; git et le
       module de signal peuvent ne pas revenir.
       [sort: non]
+    """
+    with D.fenetre_des_chargements(racine) as releve:      # ⑨ter : ce qui se charge au jugement est relevé
+        return _juger_une_fiche_dans_la_fenetre(racine, fiche_id, cas, releve)
+
+
+def _juger_une_fiche_dans_la_fenetre(racine, fiche_id, cas, releve):
+    """Le corps de `juger_une_fiche`, exécuté dans la fenêtre des chargements (point ① (c) du superviseur R-759 du
+    04-12-2026). ① RÔLE — juger une fiche, puis contre-vérifier ce qui a été chargé. ② CONTEXTE D'APPEL —
+    `juger_une_fiche`, seule. ③ ENTRÉE — celles de `juger_une_fiche`, plus `releve` (`D.fenetre_des_chargements`).
+    ④ CONDITIONS D'ENTRÉE — celles de `juger_une_fiche`. ⑤ SORTIE — UNE valeur : celle de `juger_une_fiche`. [rend: 1]
+    ⑥ TRAITEMENT — celui de `juger_une_fiche` (⑥), ⑨ter compris. ⑦ UNITÉ — —. ⑧ POURQUOI — garder le texte des gestes
+    tel quel (les épreuves J le sabotent mot pour mot) en ouvrant la fenêtre AVANT le premier geste.
+    ⑨ CE QUI CLOCHE — Une sortie anticipée (refus avant le regard) n'est pas contre-vérifiée : rien n'a été joué.
+    ⑩ EFFET — celui de `juger_une_fiche`. ⑪ TERMINAISON — celle de `juger_une_fiche`. [sort: non]
     """
     maintenant = _maintenant()
     raisons = {}
@@ -1225,6 +1242,10 @@ def juger_une_fiche(racine, fiche_id, cas):
         _apres_le_regard(racine, fiche_id, nom, etat)
         # ⑨ LA GRILLE
         rendu = _rendre(etat, etat["entrees"])
+        # ⑨ter LA CONTRE-VÉRIFICATION DES CHARGEMENTS (superviseur R-759 du 04-12-2026, point ① (c)) : un fichier
+        # réellement chargé au jugement hors de l'empreinte du juge → NON JUGEABLE, champ empreinte_code_juge
+        rendu = _contre_verifier_les_chargements(racine, etat, releve, rendu,
+                                                 [JS.declaration_du_signal(fiche or {})[0]])
     except BaseException as e:
         TR.inscrire_le_resultat(racine, nom, echec="%s: %s" % (type(e).__name__, e))
         raise
@@ -1427,6 +1448,29 @@ def _series_fixees_au_commit_j1prep(racine, version, rel, empreinte):
         return ("séries de %s posées au commit %s, qui n'est pas celui de sa déclaration (J1PREP pose les deux "
                 "ensemble)" % (version, pose[:12]))
     return ""
+
+
+def _contre_verifier_les_chargements(racine, etat, releve, rendu, modules_signal):
+    """Rend le rendu tel quel si tout ce qui a été chargé au jugement est dans l'empreinte, sinon un rendu NON JUGEABLE.
+
+    ① RÔLE — Le geste ⑨ter de `juger_une_fiche` (point ① (c) du superviseur R-759 du 04-12-2026). ② CONTEXTE D'APPEL
+    — `_juger_une_fiche_dans_la_fenetre`, `_juger_un_envoi_dans_la_fenetre`, après la grille, fenêtre ouverte.
+    ③ ENTRÉE — `racine` · `etat` : l'état du jugement · `releve` : celui de `D.fenetre_des_chargements` · `rendu` : le
+    rendu de la grille · `modules_signal` : les cases `module_signal` admises. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : `rendu`, ou un nouveau rendu de la grille avec `declaration_manquants=
+    ["empreinte_code_juge"]` (verdict NON JUGEABLE). [rend: 1]
+    ⑥ TRAITEMENT — `D.chargements_hors_empreinte` ; un écart → la raison `empreinte_code_juge` les nomme tous, et la
+    grille est rappelée (`_rendre`, le seul appel de la grille).
+    ⑦ UNITÉ — —. ⑧ POURQUOI — La déclaration fige l'empreinte de la liste calculée par analyse ; si le juge a chargé
+    autre chose, ce qui a été jugé n'est pas la règle figée (R-505 ①), quel que soit le verdict de la grille.
+    ⑨ CE QUI CLOCHE — Les limites de la fenêtre (`fenetre_des_chargements`, ⑨). ⑩ EFFET — écrit dans
+    `etat["raisons"]`. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    hors = D.chargements_hors_empreinte(racine, releve, modules_signal)
+    if not hors:
+        return rendu
+    etat["raisons"]["empreinte_code_juge"] = ("chargé au jugement HORS de l'empreinte du juge (le code jugé n'est pas "
+                                              "la règle figée) : " + " ; ".join(hors))
+    return _rendre(etat, dict(etat["entrees"], declaration_manquants=["empreinte_code_juge"]))
 
 
 def _rendre(etat, entrees):
@@ -1874,6 +1918,20 @@ def juger_un_envoi(racine, marque, versions, cas):
       module de signal peuvent ne pas revenir.
       [sort: non]
     """
+    with D.fenetre_des_chargements(racine) as releve:      # ce qui se charge au jugement est relevé (point ① (c))
+        return _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve)
+
+
+def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
+    """Le corps de `juger_un_envoi`, exécuté dans la fenêtre des chargements (point ① (c) du superviseur R-759 du
+    04-12-2026). ① RÔLE — juger un envoi, puis contre-vérifier ce qui a été chargé. ② CONTEXTE D'APPEL —
+    `juger_un_envoi`, seule. ③ ENTRÉE — celles de `juger_un_envoi`, plus `releve`. ④ CONDITIONS D'ENTRÉE — celles de
+    `juger_un_envoi`. ⑤ SORTIE — UNE valeur : celle de `juger_un_envoi`. [rend: 1] ⑥ TRAITEMENT — celui de
+    `juger_un_envoi` ; après les grilles, chaque version est contre-vérifiée (`_contre_verifier_les_chargements`,
+    modules de signal de TOUTES les versions admis). ⑦ UNITÉ — —. ⑧ POURQUOI — voir `_juger_une_fiche_dans_la_fenetre`.
+    ⑨ CE QUI CLOCHE — Un refus avant le regard n'est pas contre-vérifié : rien n'a été joué. ⑩ EFFET — celui de
+    `juger_un_envoi`. ⑪ TERMINAISON — celle de `juger_un_envoi`. [sort: non]
+    """
     import hashlib
     import json
     if not versions:
@@ -1942,6 +2000,8 @@ def juger_un_envoi(racine, marque, versions, cas):
                         entrees["mesures_externes"][cle] = m
                         etats[v]["raisons"].pop(cle, None)
         rendus = {v: _rendre(etats[v], etats[v]["entrees"]) for v in canons}
+        signaux = [JS.declaration_du_signal(etats[v].get("fiche") or {})[0] for v in canons]
+        rendus = {v: _contre_verifier_les_chargements(racine, etats[v], releve, rendus[v], signaux) for v in canons}
     except BaseException as e:
         TR.inscrire_le_resultat(racine, nom, echec="%s: %s" % (type(e).__name__, e))
         raise

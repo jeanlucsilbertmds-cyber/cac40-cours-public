@@ -58,7 +58,9 @@ CE QU'IL AJOUTE, ET QUI MANQUAIT
   appelant aujourd'hui est `tests/EPREUVES_DES_EPOQUES_Jeu_05-11-2026.py`, le juge de la loi (lot JG)
   les branchera). Le 14-11-2026 (A-782, A-786), deux s'ajoutent pour R-505 ④ et ⑤ :
   `probabilite_que_le_gain_soit_du_hasard` et `minimum_d_observations`, appelées par
-  `grille_de_validation`. Lancé en ligne de commande : il SORT DU
+  `grille_de_validation`. Le 04-12-2026 (A-1252), `beta_incomplete_regularisee` SORT de
+  `loi_de_student_inferieure` pour être partagée avec le test du signe (R-708 ; le compte de
+  quinze n'a pas été tenu à jour par les lots suivants). Lancé en ligne de commande : il SORT DU
   PROGRAMME avec 0 si tous les contrôles de calibrage passent, 1 si l'un
   échoue, après avoir affiché une ligne par contrôle.
 ⑥ TRAITEMENT — ① poser le capital simulé, les frais de repli et la graine de
@@ -2056,52 +2058,51 @@ def lire_les_epoques(texte, annees_d_examen, seances):
     return rendu
 
 
-def loi_de_student_inferieure(t, ddl):
-    """Rend la probabilité qu'une variable de Student à `ddl` degrés de liberté soit inférieure ou égale à `t`.
+def beta_incomplete_regularisee(x, a, b):
+    """Rend la fonction bêta incomplète régularisée I_x(a, b), par sa fraction continue : la SEULE implémentation du
+    dépôt, partagée par la loi de Student et le test du signe (A-1252).
 
-    ① RÔLE — Donner la probabilité d'un résultat aussi bas que `t` sous la loi de Student, celle de la
-      moyenne d'un petit échantillon dont l'écart-type est estimé. Elle sert à dire si une époque est
-      « perdante à coup sûr » (R-505 ⑦).
-    ② CONTEXTE D'APPEL — `probabilite_epoque_perdante`, une fois par époque ; l'épreuve
-      `tests/EPREUVES_DES_EPOQUES_Jeu_05-11-2026.py` (E4, valeurs connues).
-    ③ ENTRÉE — `t` : un nombre réel · `ddl` : le nombre de degrés de liberté, un nombre réel strictement
-      positif (il peut avoir une virgule : le nombre d'observations retenu en a souvent une).
-    ④ CONDITIONS D'ENTRÉE — `t` fini, `ddl` fini et > 0 ; sinon `ValueError`. Un booléen est refusé.
-    ⑤ SORTIE — UNE valeur : la probabilité, entre 0 et 1.
+    ① RÔLE — Calculer I_x(a, b) = P(B ≤ x) pour B de loi bêta(a, b). Deux usages : la loi de Student
+      (`loi_de_student_inferieure`, avec a = ddl ÷ 2 et b = ½) et la queue de la loi binomiale du test du signe
+      (`probabilite_de_perte_par_le_signe` : P(X ≥ k) = I_q(k, n − k + 1), q = fréquence de perte), qui accepte des
+      nombres À VIRGULE (décision de Jean-Luc du 04-12-2026 à 19h30, A-1252, « 1 » à « Garder la virgule »).
+    ② CONTEXTE D'APPEL — `loi_de_student_inferieure` (une fois par appel) ; `probabilite_de_perte_par_le_signe` (une
+      fois par type de marché jugé) ; l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J5 : ≥ 20 queues binomiales
+      entières exactes, calculées en fractions, écart < 1e-12).
+    ③ ENTRÉE — `x` : un réel · `a`, `b` : deux réels (les paramètres de la loi bêta ; ils peuvent avoir une virgule).
+    ④ CONDITIONS D'ENTRÉE — `x`, `a`, `b` finis ; 0 < x < 1 ; a > 0 ; b > 0 ; sinon `ValueError`. Un booléen est
+      refusé. Les bords (x = 0 ou 1, a = 0) sont à traiter par l'appelant, qui sait ce qu'ils veulent dire pour lui.
+    ⑤ SORTIE — UNE valeur : I_x(a, b), entre 0 et 1.
       [rend: 1]
-    ⑥ TRAITEMENT — ① t = 0 rend un demi · ② sinon x = ddl ÷ (ddl + t²) et la fonction bêta incomplète
-      régularisée I_x(ddl ÷ 2, ½) se calcule par sa fraction continue (méthode de Lentz modifiée), sur
-      x ou sur 1 − x selon le côté où elle converge vite · ③ P(T ≤ t) = ½ I_x pour t < 0, 1 − ½ I_x
-      sinon.
-    ⑦ UNITÉ — Sans unité : `t` est un nombre d'écarts-types, la sortie une probabilité.
-    ⑧ POURQUOI — Sur une époque de peu d'observations, la loi normale rend des probabilités trop
-      petites et déclarerait « perdante » une époque saine (superviseur R-759 du 05-11-2026, lot S_per,
-      §3). Aucune loi de Student n'existait dans `programmes/` (seule `phi_inv`, enfermée dans le module
-      de statistiques), et scipy n'est pas dans le circuit. La formule est celle des manuels :
-      Abramowitz et Stegun, 26.7.1 et 26.5.8 ; fraction continue de la bêta incomplète, Press et al.,
-      « Numerical Recipes », §6.4.
-    ⑨ CE QUI CLOCHE — ① Le plafond d'itérations est un nombre de calcul (100 fois la racine de
-      ddl ÷ 2 + ½, plus 100) ; s'il est atteint, elle lève au lieu de rendre une valeur fausse.
-      ② Précision éprouvée à 10⁻³ près sur trois valeurs de table (E4), pas au-delà.
+    ⑥ TRAITEMENT — ① tête = x^a (1 − x)^b ÷ B(a, b), en logarithmes (`math.lgamma`) · ② la fraction continue de
+      Numerical Recipes (betacf, méthode de Lentz modifiée) se calcule sur (a, b, x) si x < (a + 1) ÷ (a + b + 2), sinon
+      sur (b, a, 1 − x), le côté où elle converge vite · ③ I = tête × fraction ÷ a, ou 1 − tête × fraction ÷ b.
+    ⑦ UNITÉ — Sans unité : x et la sortie sont des probabilités ; a et b des nombres (d'observations pour le signe).
+    ⑧ POURQUOI — Ce calcul vivait DANS `loi_de_student_inferieure` (écrit le 05-11-2026 : scipy n'est pas dans le
+      circuit — .github/workflows n'installe que coverage, numpy, pyflakes, cryptography, pyyaml, relu le 04-12-2026).
+      A-1252 demande la même fonction pour le test du signe : elle en est SORTIE telle quelle plutôt que réécrite une
+      seconde fois (R-708 : deux implémentations d'une même chose divergent toujours). Le code est celui qui était
+      dans la loi de Student, aux noms près ; la loi de Student rend les MÊMES nombres au bit près (mesuré le
+      04-12-2026 sur une grille de valeurs, SIGNE3). Formule : Press et al., « Numerical Recipes », §6.4 ;
+      Abramowitz et Stegun, 26.5.8 ; I_q(k, n − k + 1) = P(X ≥ k) pour X binomiale (n, q) : Abramowitz et Stegun
+      26.5.24.
+    ⑨ CE QUI CLOCHE — ① Le plafond d'itérations est un nombre de calcul (100 fois la racine entière de a + b, plus
+      100) ; s'il est atteint, elle lève au lieu de rendre une valeur fausse. ② Le critère d'arrêt (2 epsilon machine)
+      est celui de la loi de Student ; précision éprouvée à 1e-12 contre des queues binomiales exactes (J5) et contre
+      scipy hors du circuit (SIGNE3), pas au-delà ; non éprouvée pour a + b au-delà de quelques centaines.
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (entrée invalide) ou `ArithmeticError` (fraction
-      continue non convergée au plafond). La boucle est bornée par le plafond. Aucun de ses appels ne
-      peut ne pas revenir : `math` seulement.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (entrée invalide) ou `ArithmeticError` (fraction continue non
+      convergée au plafond). La boucle est bornée par le plafond. Aucun de ses appels ne peut ne pas revenir : `math`
+      et `sys` seulement.
       [sort: non]
     """
     import math
     import sys
-    for nom, v in (("t", t), ("ddl", ddl)):
+    for nom, v in (("x", x), ("a", a), ("b", b)):
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-            raise ValueError("%s = %r : pas un nombre fini" % (nom, v))
-    if ddl <= 0:
-        raise ValueError("ddl = %r : doit être strictement positif" % (ddl,))
-    if t == 0:
-        return 0.5
-    x = ddl / (ddl + t * t)
-    a, b = ddl / 2, 0.5
-    if x >= 1:
-        return 0.5
+            raise ValueError("bêta incomplète : %s = %r, pas un nombre fini" % (nom, v))
+    if not 0 < x < 1 or a <= 0 or b <= 0:
+        raise ValueError("bêta incomplète : x = %r, a = %r, b = %r — il faut 0 < x < 1, a > 0, b > 0" % (x, a, b))
     tete = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x))
     symetrique = x >= (a + 1) / (a + b + 2)
     aa, bb, xx = (b, a, 1 - x) if symetrique else (a, b, x)
@@ -2113,7 +2114,7 @@ def loi_de_student_inferieure(t, ddl):
     m = 1
     while True:
         if m > plafond:
-            raise ArithmeticError("loi de Student : fraction continue non convergée (t=%r, ddl=%r)" % (t, ddl))
+            raise ArithmeticError("bêta incomplète : fraction continue non convergée (x=%r, a=%r, b=%r)" % (x, a, b))
         num = m * (bb - m) * xx / ((aa - 1 + 2 * m) * (aa + 2 * m))
         d = 1 + num * d
         d = 1 / (d if abs(d) >= minuscule else minuscule)
@@ -2129,7 +2130,56 @@ def loi_de_student_inferieure(t, ddl):
         if abs(d * c - 1) <= 2 * eps:
             break
         m += 1
-    i_x = 1 - tete * h / aa if symetrique else tete * h / aa
+    return 1 - tete * h / aa if symetrique else tete * h / aa
+
+
+def loi_de_student_inferieure(t, ddl):
+    """Rend la probabilité qu'une variable de Student à `ddl` degrés de liberté soit inférieure ou égale à `t`.
+
+    ① RÔLE — Donner la probabilité d'un résultat aussi bas que `t` sous la loi de Student, celle de la
+      moyenne d'un petit échantillon dont l'écart-type est estimé. Elle sert à dire si une époque est
+      « perdante à coup sûr » (R-505 ⑦).
+    ② CONTEXTE D'APPEL — `probabilite_epoque_perdante`, une fois par époque ; l'épreuve
+      `tests/EPREUVES_DES_EPOQUES_Jeu_05-11-2026.py` (E4, valeurs connues).
+    ③ ENTRÉE — `t` : un nombre réel · `ddl` : le nombre de degrés de liberté, un nombre réel strictement
+      positif (il peut avoir une virgule : le nombre d'observations retenu en a souvent une).
+    ④ CONDITIONS D'ENTRÉE — `t` fini, `ddl` fini et > 0 ; sinon `ValueError`. Un booléen est refusé.
+    ⑤ SORTIE — UNE valeur : la probabilité, entre 0 et 1.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① t = 0 rend un demi · ② sinon x = ddl ÷ (ddl + t²) et la fonction bêta incomplète
+      régularisée I_x(ddl ÷ 2, ½) se calcule par sa fraction continue (méthode de Lentz modifiée), sur
+      x ou sur 1 − x selon le côté où elle converge vite — `beta_incomplete_regularisee`, SORTIE d'ici le
+      04-12-2026 pour être partagée avec le test du signe (A-1252, R-708), mêmes nombres au bit près ·
+      ③ P(T ≤ t) = ½ I_x pour t < 0, 1 − ½ I_x sinon.
+    ⑦ UNITÉ — Sans unité : `t` est un nombre d'écarts-types, la sortie une probabilité.
+    ⑧ POURQUOI — Sur une époque de peu d'observations, la loi normale rend des probabilités trop
+      petites et déclarerait « perdante » une époque saine (superviseur R-759 du 05-11-2026, lot S_per,
+      §3). Aucune loi de Student n'existait dans `programmes/` (seule `phi_inv`, enfermée dans le module
+      de statistiques), et scipy n'est pas dans le circuit. La formule est celle des manuels :
+      Abramowitz et Stegun, 26.7.1 et 26.5.8 ; fraction continue de la bêta incomplète, Press et al.,
+      « Numerical Recipes », §6.4.
+    ⑨ CE QUI CLOCHE — ① Le plafond d'itérations est un nombre de calcul (100 fois la racine de
+      ddl ÷ 2 + ½, plus 100) ; s'il est atteint, elle lève au lieu de rendre une valeur fausse.
+      ② Précision éprouvée à 10⁻³ près sur trois valeurs de table (E4), pas au-delà.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (entrée invalide) ou laisse remonter `ArithmeticError`
+      de `beta_incomplete_regularisee` (fraction continue non convergée au plafond). Aucun de ses appels ne
+      peut ne pas revenir : `beta_incomplete_regularisee` est bornée par son plafond.
+      [sort: non]
+    """
+    import math
+    for nom, v in (("t", t), ("ddl", ddl)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise ValueError("%s = %r : pas un nombre fini" % (nom, v))
+    if ddl <= 0:
+        raise ValueError("ddl = %r : doit être strictement positif" % (ddl,))
+    if t == 0:
+        return 0.5
+    x = ddl / (ddl + t * t)
+    a, b = ddl / 2, 0.5
+    if x >= 1:
+        return 0.5
+    i_x = beta_incomplete_regularisee(x, a, b)
     return 0.5 * i_x if t < 0 else 1 - 0.5 * i_x
 
 
@@ -2220,6 +2270,169 @@ def probabilite_epoque_perdante(gains_eur, n_retenu, gains_de_la_strategie=None,
     t = (math.fsum(gains) / len(gains)) / (s / math.sqrt(n_retenu))
     rendu.update(t=t, ddl=ddl, p_perdante=loi_de_student_inferieure(t, ddl))
     return rendu
+
+def probabilite_de_perte_par_le_signe(gains_du_type_eur, gains_de_la_strategie_eur, n_retenu):
+    """Rend la probabilité de voir AU MOINS autant de trades perdants dans un type de marché si ce type perdait aussi
+    souvent que toute la stratégie : le TEST DU SIGNE du contrôle « perte à coup sûr » d'un type (A-1246).
+
+    ① RÔLE — Le second test du contrôle « perte à coup sûr » d'un type de marché (contrôle 3 de l'étape 5, ligne E4-3
+      de la grille R-505 v2 ; contrôle après coup A-1096) : il ne regarde pas les montants, seulement si chaque trade
+      du type a gagné ou perdu. Décision de Jean-Luc du 04-12-2026 à 00h13 (A-1246, « 1 » à l'option « Ajouter le test
+      du signe ») : « si l'un des deux tests dit "perte à coup sûr", le type est bloqué » ; le premier test (Student à
+      variance regroupée, A-1241) n'est pas touché. DEPUIS A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement
+      l'afficher ») : CE TEST NE BLOQUE PLUS ; sa probabilité est AFFICHÉE dans la colonne « pertes plus fréquentes
+      qu'ailleurs » de la ligne du type, avec ⚠️ sous le seuil. La comparaison au seuil est faite par l'appelant.
+    ② CONTEXTE D'APPEL — `perte_a_coup_sur_d_un_type`, une fois par type qui porte au moins une opération (donc par
+      ses deux appelants, `controle_ou_la_version_joue` et `controle_des_types_de_marche`) ; l'épreuve
+      tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J5, J6).
+    ③ ENTRÉE — `gains_du_type_eur` : les gains nets des trades du type, en euros · `gains_de_la_strategie_eur` : les
+      gains nets de TOUS les trades de la stratégie (le type compris), en euros — ceux que l'appelant donne déjà à la
+      variance regroupée d'A-1241 · `n_retenu` : le nombre d'observations indépendantes RETENU pour les trades du type
+      (`observations_independantes(ops_du_type)["n_observations"]`, n°197 — le même que Student), nombre à virgule,
+      ou None s'il est INCONNU. OBLIGATOIRE : aucun appel ne retombe en silence sur le compte des trades un par un.
+    ④ CONDITIONS D'ENTRÉE — Chaque gain est un nombre fini, sinon `ValueError` ; un booléen est refusé ; `n_retenu`
+      est None ou un nombre fini strictement positif, sinon `ValueError`.
+    ⑤ SORTIE — UNE valeur : un dictionnaire {"p_signe", "pertes", "n", "pertes_retenues", "n_retenu",
+      "frequence_de_perte", "motif"} ; `p_signe` vaut None et `motif` dit pourquoi quand la probabilité ne se calcule
+      pas (aucun trade dans le type ou dans la stratégie ; `n_retenu` INCONNU) ; sinon `motif` vaut None.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① contrôler les gains · ② aucun trade → motif « NON TRANCHÉE » · ③ `n_retenu` None → motif
+      « MESURE MANQUANTE » : le signe ne tranche pas (A-1252, A-1113) · ④ `pertes` = nombre de trades du type dont le
+      gain est STRICTEMENT négatif, `n` = nombre de trades du type · ⑤ `frequence_de_perte` = part des trades de TOUTE
+      la stratégie dont le gain est strictement négatif (hypothèse nulle : le type perd aussi souvent que la
+      stratégie) · ⑥ À L'ÉCHELLE DES OBSERVATIONS INDÉPENDANTES (A-1252) : `pertes_retenues` = pertes × n_retenu ÷ n,
+      total = `n_retenu` — nombres à virgule, JAMAIS arrondis · ⑦ p = P(X ≥ pertes_retenues) pour X « binomiale »
+      (n_retenu, frequence_de_perte), par sa forme qui accepte les virgules : I_q(k, n_retenu − k + 1)
+      (`beta_incomplete_regularisee`) — sur des entiers, c'est EXACTEMENT la queue binomiale (J5 : ≥ 20 cas à 1e-12) ;
+      test UNILATÉRAL (seul l'excès de pertes compte) ; aucune perte (k = 0) → p = 1 ; fréquence 1 → p = 1 ;
+      fréquence 0 → p = 0 s'il y a une perte.
+    ⑦ UNITÉ — Gains en EUROS (seul leur signe sert) ; `pertes` et `n` en trades ; `pertes_retenues` et `n_retenu` en
+      observations indépendantes (à virgule) ; `frequence_de_perte` et `p_signe` sans unité (des probabilités).
+    ⑧ POURQUOI — Défaut mesuré par la réunion 3 et confirmé par le superviseur (SUPERVISEUR_REU3.md, N18, piste (a)) :
+      une stratégie qui gagne 18 fois +3 700 € et perd 12 fois −2 800 € et qui, dans un type, perd 30 fois sur 30
+      entre −300 et −503 € PASSE le test de Student à variance regroupée (p = 0,18) : les gros montants des autres
+      trades noient les petites pertes régulières ; le test du signe, qui ne regarde pas l'écart-type, la voit
+      (A-1246 la bloquait ; depuis A-1255, elle s'AFFICHE avec ⚠️ et passe).
+      HYPOTHÈSE NULLE = LA FRÉQUENCE DE PERTE DE LA STRATÉGIE, PAS UN DEMI : avec un demi, une stratégie qui perd
+      souvent PARTOUT (60 % de trades perdants et un gain positif par des gains plus gros que les pertes) serait
+      bloquée dans chaque type assez fourni, alors que ce type ne perd pas plus souvent qu'ailleurs. UN TRADE À
+      EXACTEMENT 0 € N'EST PAS UNE PERTE, ni dans le type ni dans la fréquence de la stratégie : « perte à coup sûr »
+      exige la PREUVE d'une perte (R-505 v2 ⓔ, A-1107), un trade nul n'en est pas une ; le compter de la même façon
+      aux deux endroits garde l'hypothèse nulle cohérente (un zéro ne gonfle ni le compte du type ni la fréquence).
+      Le seuil n'est pas ici : l'appelant compare p, pour l'alerte ⚠️, au MÊME seuil que le premier test, la clé
+      `epoque_perdante` de la table de la loi (n°58), lue par la porte — jamais recopié (R-708) ; A-1255 : « un signal
+      ⚠️ sous 5 % ».
+      À L'ÉCHELLE DES OBSERVATIONS INDÉPENDANTES, AVEC LA VIRGULE (A-1252, Jean-Luc, 04-12-2026 à 19h30, « 1 » à
+      « Garder la virgule ») : compter les trades un par un rendait p trop petit sur des trades qui se chevauchent (N°1
+      du superviseur R-759 de l'essai signe : 52 observations pour 100 trades de C5-ETENDU-10 ; blocage à tort de
+      10,4 % en grappes de 6) ; la loi a déjà tranché que le nombre qui compte est le nombre RETENU (n°197) ; la
+      taille d'échantillon efficace de Rao et Scott (1992) ramène pertes et total par n_retenu ÷ n. Le nombre étant à
+      virgule, aucun arrondi n'est choisi (chacun faisait basculer des verdicts au seuil) : la forme exacte qui
+      accepte les virgules, la bêta incomplète régularisée, REMPLACE la somme binomiale (une seule implémentation,
+      R-708). Exemple présenté à Jean-Luc : 30 trades tous perdants valant 4,6 observations, fréquence 0,5 →
+      I_0,5(4,6 ; 1) = 0,5^4,6 ≈ 0,041 < 0,05 ; l'arrondi prudent (4 sur 5) aurait donné 0,19.
+      INCONNU NE DEVIENT PAS PERDANT (A-1252, condition du superviseur ; A-1113, Jean-Luc, 28-11-2026 : « je peux pas
+      décider, j'ai pas l'information ») : sans nombre retenu, le signe ne tranche pas.
+    ⑨ CE QUI CLOCHE — ① L'ÉCHELLE SUPPOSE DES GRAPPES DE MÊME SIGNE : ramener pertes et total par le même rapport
+      (Rao et Scott) est exact pour des grappes homogènes ; des grappes mêlées (gains et pertes ouverts ensemble) ne
+      sont pas éprouvées. Le nombre retenu est celui de la règle en vigueur (n°197), en attente de l'épreuve A-1251.
+      ② LA FRÉQUENCE DE LA STRATÉGIE
+      COMPREND LE TYPE JUGÉ (« TOUS les trades », comme l'écart-type d'A-1241) : un type très perdant relève lui-même
+      la fréquence et se masque en partie (sens prudent ; même effet que N21) ; elle est traitée comme connue alors
+      qu'elle est estimée. ③ CE TEST COMPTE DES PERTES, PAS DES EUROS (superviseur SIGNE3, point ⑤ ; A-1255) : il
+      répond à « perd-il plus SOUVENT qu'ailleurs ? », pas à « perd-il de l'ARGENT ? » ; un type rentable qui perd
+      souvent de petites sommes (26 × −300 €, 4 × +1 500 €) a p = 0,00016 : bloquant, il bloquait à tort 9 à 35 % des
+      types sains de ce genre ; c'est pourquoi il n'est plus qu'AFFICHÉ. Le seuil de l'alerte est le même que celui
+      de Student (5 %, A-1255 : « ⚠️ sous 5 % »). ④ CETTE FONCTION N'A AUCUN
+      MINIMUM : seule, elle rendrait p = q pour un seul trade perdant (q = fréquence de perte). Le minimum vit chez
+      l'appelant (`perte_a_coup_sur_d_un_type`, A-1252, A-1255) : pas d'alerte ⚠️ là où Student dit « trop peu »
+      (R-505 v2 ⓔ), ni pour un type de gain moyen positif ou nul (N25 : le test du signe porte sur la médiane, pas
+      sur la moyenne). ⑤ La population « tous les trades » est celle de l'appelant : elle diffère entre les deux appelants
+      (A-1232 retire les phases non terminées d'un côté, A-1117 garde les opérations sans type de l'autre — écart
+      R-708 déjà nommé par le superviseur de la réunion 3).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError`, ou laisse remonter `ArithmeticError` de
+      `beta_incomplete_regularisee`. Aucune boucle hors de la lecture des gains. Aucun de ses appels ne peut ne pas
+      revenir : `beta_incomplete_regularisee` est bornée par son plafond.
+      [sort: non]
+    """
+    import math
+    rendu = {"p_signe": None, "pertes": None, "n": None, "pertes_retenues": None, "n_retenu": None,
+             "frequence_de_perte": None, "motif": None}
+    listes = []
+    for nom, valeurs in (("du type", gains_du_type_eur), ("de la stratégie", gains_de_la_strategie_eur)):
+        lus = list(valeurs or [])
+        for i, g in enumerate(lus):
+            if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g):
+                raise ValueError("gain %s n°%d = %r : pas un nombre fini" % (nom, i, g))
+        listes.append(lus)
+    du_type, de_la_strategie = listes
+    if not du_type or not de_la_strategie:
+        rendu["motif"] = ("NON TRANCHÉE : %d trade(s) dans le type, %d dans la stratégie : le test du signe ne se "
+                          "calcule pas (A-1246)" % (len(du_type), len(de_la_strategie)))
+        return rendu
+    if n_retenu is None:
+        rendu["motif"] = ("MESURE MANQUANTE : nombre d'observations indépendantes retenu du type INCONNU, le test du "
+                          "signe ne tranche pas (A-1252, A-1113)")
+        return rendu
+    if isinstance(n_retenu, bool) or not isinstance(n_retenu, (int, float)) or not math.isfinite(n_retenu) \
+            or n_retenu <= 0:
+        raise ValueError("n_retenu = %r : pas un nombre fini strictement positif" % (n_retenu,))
+    n = len(du_type)
+    pertes = sum(1 for g in du_type if g < 0)
+    frequence = sum(1 for g in de_la_strategie if g < 0) / len(de_la_strategie)
+    # A-1252 (Jean-Luc, 04-12-2026 à 19h30, « 1 ») : pertes et total À L'ÉCHELLE des observations retenues, à virgule
+    pertes_retenues = pertes * n_retenu / n
+    if pertes == 0 or frequence >= 1:
+        p = 1.0
+    elif frequence <= 0:
+        p = 0.0
+    else:
+        # P(X ≥ k) = I_q(k, n − k + 1) : la queue binomiale, sous sa forme qui accepte les virgules
+        p = beta_incomplete_regularisee(frequence, pertes_retenues, max(0.0, n_retenu - pertes_retenues) + 1)
+        p = min(1.0, max(0.0, p))
+    rendu.update(p_signe=p, pertes=pertes, n=n, pertes_retenues=pertes_retenues, n_retenu=n_retenu,
+                 frequence_de_perte=frequence)
+    return rendu
+
+
+def _raison_de_la_perte(proba, signe, seuil_epoque, alerte):
+    """Écrit la raison d'un type « perdant à coup sûr » : la p de Student qui a bloqué, et, à côté, la colonne
+    « pertes plus fréquentes qu'ailleurs » (le test du signe, AFFICHÉ seulement depuis A-1255).
+
+    ① RÔLE — Dire, dans la raison que le contrôle affiche, que le type est bloqué par le SEUL test qui bloque (Student à
+      variance regroupée, A-1241), avec sa probabilité, et rappeler la p du test du signe et son alerte, pour que
+      Jean-Luc les voie au même endroit.
+    ② CONTEXTE D'APPEL — `perte_a_coup_sur_d_un_type`, quand Student dit « perdant » (au plus une fois par type).
+    ③ ENTRÉE — `proba` : le rendu de `probabilite_epoque_perdante` (p calculée) · `signe` : le rendu de
+      `probabilite_de_perte_par_le_signe` · `seuil_epoque` : le seuil `epoque_perdante` · `alerte` : la valeur de
+      `alerte_pertes_plus_frequentes` déjà décidée par l'appelant (jamais recalculée ici).
+    ④ CONDITIONS D'ENTRÉE — `proba["p_perdante"]` est un nombre.
+    ⑤ SORTIE — UNE valeur : le texte, qui commence par « perdant à coup sûr, bloqué par le test de Student » (les
+      appelants le préfixent par « type <nom> »).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la partie Student : p et sa comparaison au seuil · ② la partie signe, sous l'intitulé du contrat
+      (INTITULE_DES_PERTES_PLUS_FREQUENTES) : l'alerte, p, pertes sur trades, échelle retenue, fréquence de perte de la
+      stratégie ; ou son motif quand p ne se calcule pas.
+    ⑦ UNITÉ — Probabilités ; trades ; observations.
+    ⑧ POURQUOI — A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher ») : « Seul le premier contrôle
+      (Student à variance regroupée, A-1241) bloque » ; le test du signe est affiché dans une colonne. Avant A-1255
+      (A-1246), cette raison disait lequel des DEUX tests avait bloqué.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; aucun appel ne boucle.
+      [sort: non]
+    """
+    student = "p = %.4g < %s" % (proba["p_perdante"], seuil_epoque)
+    if signe.get("p_signe") is None:
+        du_signe = "%s (%s)" % (alerte or "non mesurée", signe.get("motif"))
+    else:
+        du_signe = ("%sp = %.4g, %d perte(s) sur %d trade(s), soit %.4g sur %.4g observation(s) retenue(s) (A-1252), "
+                    "fréquence de perte de la stratégie %.4g"
+                    % (alerte + " " if alerte else "", signe["p_signe"], signe["pertes"], signe["n"],
+                       signe["pertes_retenues"], signe["n_retenu"], signe["frequence_de_perte"]))
+    return ("perdant à coup sûr, bloqué par le test de Student (variance regroupée, A-1241) : %s ; %s (test du signe, "
+            "affiché seulement, A-1255) : %s" % (student, _contrat("INTITULE_DES_PERTES_PLUS_FREQUENTES"), du_signe))
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -3002,7 +3215,8 @@ def _module_des_types_de_marche():
 
 
 def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
-    """Juge UN type de marché : « perdant à coup sûr », « pas de preuve d'une perte », ou « mesure manquante ».
+    """Juge UN type de marché : « perdant à coup sûr », « pas de preuve d'une perte », ou « mesure manquante » ; et
+    remplit la colonne AFFICHÉE « pertes plus fréquentes qu'ailleurs » (test du signe, A-1255).
 
     ① RÔLE — Le jugement d'un type de marché, à UN SEUL endroit (R-708 : deux implémentations d'une même chose
       divergent toujours), pour les deux contrôles qui le font : « aucune époque perdante à coup sûr » dans le
@@ -3010,7 +3224,7 @@ def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
       marché où elle joue » dans le découpage DU JOUR MÊME (`controle_ou_la_version_joue`, contrôle 3 de l'étape 5,
       A-1064, A-1079, A-1105, A-1220).
     ② CONTEXTE D'APPEL — `controle_des_types_de_marche` et `controle_ou_la_version_joue`, une fois par type ;
-      l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J4).
+      l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J4 ; J5 et J6 pour le test du signe, A-1246, A-1255).
     ③ ENTRÉE — `ops_t` : les opérations rangées dans ce type (case `net`, en euros ; `date_entree`, `date_sortie`
       pour les observations indépendantes) · `seuil_epoque` : la clé `epoque_perdante` de la table de la loi, déjà
       contrôlée par l'appelant · `ligne` : la ligne d'affichage du type (EPOQUE_DU_VERDICT), complétée ici ·
@@ -3019,32 +3233,58 @@ def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
       seul type.
     ④ CONDITIONS D'ENTRÉE — `seuil_epoque` dans ]0, 1[ (contrôlé par l'appelant).
     ⑤ SORTIE — DEUX valeurs : le statut (« PASSE », « PERDANT » ou « INCONNU ») et sa raison (texte, vide pour
-      PASSE). `ligne` est complétée : `gain_moyen_eur`, `gagnante`, `observations_retenues`, `p_perdante`, `note`.
+      PASSE ; pour PERDANT, la p de Student et, à côté, la colonne du signe, `_raison_de_la_perte`).
+      `ligne` est complétée : `gain_moyen_eur`, `gagnante`, `observations_retenues`, `p_perdante` (celle de Student),
+      `note`, `p_pertes_plus_frequentes` et `alerte_pertes_plus_frequentes` (A-1255, contrat
+      CONTRATS_DES_FICHIERS.ALERTES_DES_PERTES_PLUS_FREQUENTES).
       [rend: 2]
-    ⑥ TRAITEMENT — ① aucune opération → PASSE, note « aucune opération » (A-1113) · ② gain moyen, observations
-      retenues (`observations_independantes`), p (`probabilite_epoque_perdante`, Student à VARIANCE REGROUPÉE :
-      moyenne du type, écart-type de TOUS les trades de la stratégie, degrés de liberté du total — A-1241, Jean-Luc,
-      03-12-2026 à 21h47, « 1 » ; défaut N18 du superviseur de la réunion 2 : deux stops presque égaux, −2 105 et
-      −2 110 €, rendaient p = 0,0004 et une stratégie saine était déclarée perdante 14,9 % du temps) · ③ motif « NON TRANCHÉE » (trop peu pour un écart-type) → PASSE, note « trop peu pour prouver une
-      perte » (R-505 v2 ⓔ, A-1107 : « à coup sûr » exige la PREUVE d'une perte) · ④ autre motif (« MESURE
-      MANQUANTE ») → INCONNU · ⑤ p < seuil → PERDANT ; sinon PASSE.
+    ⑥ TRAITEMENT — ① aucune opération → PASSE, note « aucune opération » (A-1113), colonne du signe vide (p null,
+      alerte « ») · ② gain moyen, observations retenues (`observations_independantes`), p
+      (`probabilite_epoque_perdante`, Student à VARIANCE REGROUPÉE : moyenne du type, écart-type de TOUS les trades de
+      la stratégie, degrés de liberté du total — A-1241, Jean-Luc, 03-12-2026 à 21h47, « 1 » ; défaut N18 du
+      superviseur de la réunion 2 : deux stops presque égaux, −2 105 et −2 110 €, rendaient p = 0,0004 et une
+      stratégie saine était déclarée perdante 14,9 % du temps) · ③ LA COLONNE DU SIGNE, CALCULÉE TOUJOURS, JAMAIS
+      BLOQUANTE (A-1255, Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher » : « le test du signe NE BLOQUE
+      PLUS un type de marché ; il est seulement AFFICHÉ […] avec sa probabilité et un signal ⚠️ sous 5 % ») :
+      `probabilite_de_perte_par_le_signe` (A-1246 ; à l'échelle des observations RETENUES du type, à virgule,
+      A-1252) ; p dans `p_pertes_plus_frequentes` ; alerte « ⚠️ » si p < `seuil_epoque` (frontière stricte, N26) ET
+      gain moyen du type STRICTEMENT négatif (N25), sinon « » ; p non calculable (nombre retenu du type INCONNU,
+      A-1113) → alerte « INCONNU » · ④ Student motif « NON TRANCHÉE » (trop peu pour un écart-type) → PASSE, note
+      « trop peu pour prouver une perte » (R-505 v2 ⓔ, A-1107 : « à coup sûr » exige la PREUVE d'une perte) ; pas
+      d'alerte ⚠️ non plus (condition A-1252 gardée), la p reste affichée · ⑤ autre motif (« MESURE MANQUANTE »,
+      pour le type ou pour la SEULE stratégie) → INCONNU ; la colonne aussi : p null, alerte « INCONNU » (cas manquant
+      du superviseur SIGNE3, point ④ : une donnée cassée dans la stratégie se voit comme une mesure manquante, A-1255
+      ③) · ⑥ p de Student < seuil → PERDANT ; sinon PASSE, quelle que soit la colonne du signe · ⑦ avant chaque sortie
+      qui suit le calcul du signe, la colonne est confrontée au contrat (`_confronter_la_colonne_du_signe`, qui lit
+      `CONTRATS_DES_FICHIERS.ecarts_des_pertes_plus_frequentes`) ; un écart lève `ValueError` (l'écrivain se
+      confronte au contrat).
     ⑦ UNITÉ — Gains en EUROS ; p probabilité.
     ⑧ POURQUOI — A-1107 (application des mots de la règle validée par Jean-Luc le 27-11-2026 à 16h03) : « un type de
       marché où la version a trop peu de jours pour prouver quoi que ce soit ne prouve pas de perte, le contrôle passe
       donc pour ce type, et le nombre de jours et d'opérations de chaque type est AFFICHÉ » ; A-1113 (Jean-Luc,
       28-11-2026 à 12h12, « 1 ») : aucune opération → le contrôle passe, « aucune opération » s'affiche. Le texte de
       ce jugement vivait dans `controle_des_types_de_marche` ; il en est SORTI tel quel (lot J) pour être partagé.
+      A-1255 : le superviseur du 04-12 (SUPERVISEUR_SIGNE3.md, 4 000 tirages par case sur la vraie fonction) a mesuré
+      que le test du signe, bloquant, bloquait À TORT des types RENTABLES qui perdent souvent de petites sommes et
+      gagnent parfois beaucoup, de 9 à 35 % du temps (26 pertes de −300 € et 4 gains de +1 500 € : signe p = 0,00016,
+      Student p = 0,45) ; il répond à « perd-il plus SOUVENT qu'ailleurs ? », pas à « perd-il de l'ARGENT ? ».
     ⑨ CE QUI CLOCHE — « Trop peu » veut dire ce que dit `probabilite_epoque_perdante` : moins de deux gains ou de deux
       observations retenues dans le type, moins de deux pour la stratégie, ou un écart-type nul. La variance regroupée
       suppose que la dispersion d'un trade est la même dans chaque type (hypothèse du test à variance commune) ; un
       type plus agité que les autres est jugé avec un écart-type trop petit, un type plus calme avec un trop grand.
+      LE PRIX D'A-1255, DIT À JEAN-LUC : le cas N18 (30 petites pertes régulières noyées par la variance des autres
+      trades, Student p = 0,18) n'est plus bloqué automatiquement ; il apparaît avec ⚠️ ; un test qui regarde
+      l'ARGENT perdu de façon robuste reste à chercher (A-1255 ④). Le test du signe porte ses propres limites,
+      consignées au ⑨ de `probabilite_de_perte_par_le_signe`.
     ⑩ EFFET — Modifie `ligne`.
-    ⑪ TERMINAISON — Rend la main ; aucun de ses appels ne boucle (`observations_independantes` : permutations
-      bornées).
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (colonne hors contrat) ; aucun de ses appels ne boucle
+      (`observations_independantes` : permutations bornées ; `probabilite_de_perte_par_le_signe` :
+      `beta_incomplete_regularisee`, bornée par son plafond).
       [sort: non]
     """
     import math
     ligne["note"] = "aucune opération" if not ops_t else ""
+    ligne["p_pertes_plus_frequentes"], ligne["alerte_pertes_plus_frequentes"] = None, ""
     if not ops_t:
         return "PASSE", ""
     gains = [o["net"] for o in ops_t]
@@ -3055,15 +3295,47 @@ def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
     tous = list(ops_de_la_strategie or [])
     n_total = observations_independantes(tous)["n_observations"] if tous else 0
     proba = probabilite_epoque_perdante(gains, n_retenu, [o["net"] for o in tous], n_total)
+    # A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher ») : le test du signe (A-1246, à virgule par
+    # A-1252) est CALCULÉ et AFFICHÉ, il NE BLOQUE PLUS ; ⚠️ sous le seuil `epoque_perdante` (R-708), seulement pour un
+    # type de gain moyen STRICTEMENT négatif (N25) ; INCONNU quand il ne se mesure pas (A-1113)
+    signe = probabilite_de_perte_par_le_signe(gains, [o["net"] for o in tous], n_retenu)
+    alerte = signe["p_signe"] is not None and signe["p_signe"] < seuil_epoque
+    alerte = alerte and ligne["gain_moyen_eur"] < 0
+    ligne["p_pertes_plus_frequentes"] = signe["p_signe"]
+    ligne["alerte_pertes_plus_frequentes"] = "INCONNU" if signe["p_signe"] is None else ("⚠️" if alerte else "")
+    # Student « trop peu » : pas de preuve d'une perte, pas d'alerte ⚠️ non plus (R-505 v2 ⓔ, A-1107 ; A-1252)
     if proba["motif"] and proba["motif"].startswith("NON TRANCHÉE"):
+        if ligne["alerte_pertes_plus_frequentes"] == "⚠️":
+            ligne["alerte_pertes_plus_frequentes"] = ""
+        _confronter_la_colonne_du_signe(ligne)
         ligne["note"] = "trop peu pour prouver une perte : %s" % proba["motif"]
         return "PASSE", ""
     if proba["motif"]:
+        # MESURE MANQUANTE, pour le type ou pour la SEULE stratégie : la colonne aussi est INCONNUE (A-1255 ③)
+        ligne["p_pertes_plus_frequentes"], ligne["alerte_pertes_plus_frequentes"] = None, "INCONNU"
+        _confronter_la_colonne_du_signe(ligne)
         return "INCONNU", proba["motif"]
     ligne["p_perdante"] = proba["p_perdante"]
+    _confronter_la_colonne_du_signe(ligne)
+    # SEUL STUDENT BLOQUE (A-1255) : la colonne du signe ne change jamais le statut
     if proba["p_perdante"] < seuil_epoque:
-        return "PERDANT", "perdant à coup sûr (p = %.4g < %s)" % (proba["p_perdante"], seuil_epoque)
+        return "PERDANT", _raison_de_la_perte(proba, signe, seuil_epoque, ligne["alerte_pertes_plus_frequentes"])
     return "PASSE", ""
+
+
+def _confronter_la_colonne_du_signe(ligne):
+    """Confronte la colonne « pertes plus fréquentes qu'ailleurs » d'une ligne de type au contrat, ou lève.
+    ① RÔLE — l'écrivain se confronte au contrat (A-1255 ; « ce qui se partage se déclare ») · ② CONTEXTE D'APPEL —
+    `perte_a_coup_sur_d_un_type`, avant chaque sortie qui suit le calcul du signe · ③ ENTRÉE — `ligne` : la ligne
+    EPOQUE_DU_VERDICT du type · ④ CONDITIONS D'ENTRÉE — — · ⑤ SORTIE — aucune valeur [rend: 0] · ⑥ TRAITEMENT —
+    `CONTRATS_DES_FICHIERS.ecarts_des_pertes_plus_frequentes` (la seule confrontation, R-708) ; un écart → ValueError ·
+    ⑦ UNITÉ — — · ⑧ POURQUOI — une colonne qui se contredit (« ⚠️ » sans p, p à côté d'« INCONNU ») ne doit jamais
+    sortir du juge · ⑨ CE QUI CLOCHE — — · ⑩ EFFET — aucun · ⑪ TERMINAISON — rend la main ou lève ValueError
+    [sort: non]"""
+    ecarts = _contrat("ecarts_des_pertes_plus_frequentes")("type %s" % ligne.get("type_de_marche"), ligne)
+    if ecarts:
+        raise ValueError("colonne « %s » hors contrat : %s" % (_contrat("INTITULE_DES_PERTES_PLUS_FREQUENTES"),
+                                                                 " ; ".join(ecarts)))
 
 
 def controle_des_types_de_marche(ops, types_des_seances, seuil_epoque, seuil_de_preuve=None, seances_non_terminees=None):
@@ -3083,7 +3355,9 @@ def controle_des_types_de_marche(ops, types_des_seances, seuil_epoque, seuil_de_
       nombre de types gagnants ; `detail` aux champs de DETAILS_DES_CONTROLES["epoques"], une ligne par type
       (EPOQUE_DU_VERDICT : `type_de_marche`, `debut` et `fin` = première et dernière séance d'examen du type,
       `n_seances` = son nombre de séances d'examen, `observations_retenues` — R-505 v2 ⓔ, A-1107 : jours et opérations
-      de chaque type AFFICHÉS ; E3 du superviseur R-759, 03-12-2026).
+      de chaque type AFFICHÉS ; E3 du superviseur R-759, 03-12-2026 ; `p_pertes_plus_frequentes` et
+      `alerte_pertes_plus_frequentes`, la colonne « pertes plus fréquentes qu'ailleurs », A-1255 : affichée, jamais
+      bloquante).
       [rend: 1]
     ⑥ TRAITEMENT — ⓪ (lot V, A-1232) une opération ACHETÉE une séance de phase non terminée est MISE À PART : hors
       des quatre types, comptée et sommée dans `detail.epoques_non_terminees` (AFFICHAGE : n_operations, gain_eur) ·
@@ -3146,7 +3420,8 @@ def controle_des_types_de_marche(ops, types_des_seances, seuil_epoque, seuil_de_
         ops_t = groupes[t]
         ligne = {"type_de_marche": t, "debut": jours[0] if jours else None, "fin": jours[-1] if jours else None,
                  "n_seances": len(jours), "n_operations": len(ops_t), "gain_moyen_eur": None, "p_perdante": None, "gagnante": False,
-                 "observations_retenues": 0, "note": "aucune opération" if not ops_t else ""}
+                 "observations_retenues": 0, "note": "aucune opération" if not ops_t else "",
+                 "p_pertes_plus_frequentes": None, "alerte_pertes_plus_frequentes": ""}   # A-1255
         # LE JUGEMENT D'UN TYPE vit à UN endroit (`perte_a_coup_sur_d_un_type`, lot J, 03-12-2026 ; R-708) : le
         # contrôle 3 du jour même (`controle_ou_la_version_joue`) le partage
         statut, raison_t = perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops)   # A-1241 : tous les trades
@@ -3196,7 +3471,8 @@ def controle_ou_la_version_joue(ops, ou_la_version_joue, seuil_epoque, seances_d
       nombre de types perdants à coup sûr parmi ceux où elle joue ; `detail` aux champs de
       DETAILS_DES_CONTROLES["types_ou_elle_joue"] : `quand_jouer`, `types_ou_elle_joue` (liste), `types` (une ligne
       EPOQUE_DU_VERDICT par type de marché, les quatre, dans l'ordre du contrat ; `note` « hors du réglage » pour un
-      type où elle ne joue pas).
+      type où elle ne joue pas, colonne « pertes plus fréquentes qu'ailleurs » vide ; A-1255 : cette colonne est
+      AFFICHÉE et ne bloque jamais).
       [rend: 1]
     ⑥ TRAITEMENT — ① « jour_meme » doit être vrai (A-1105 : jamais le découpage après coup), sinon INCONNU · ② le
       réglage se lit par `MODULE_QUAND_JOUER.lire_quand_jouer` (la seule lecture, R-708) ; « toujours » → les quatre
@@ -3278,7 +3554,8 @@ def controle_ou_la_version_joue(ops, ou_la_version_joue, seuil_epoque, seances_d
         jours = sorted(d for d, x in types_jm.items() if x == t and (examen is None or d in examen))
         ligne = {"type_de_marche": t, "debut": jours[0] if jours else None, "fin": jours[-1] if jours else None,
                  "n_seances": len(jours), "n_operations": len(groupes.get(t, [])), "observations_retenues": 0,
-                 "gain_moyen_eur": None, "p_perdante": None, "gagnante": False, "note": ""}
+                 "gain_moyen_eur": None, "p_perdante": None, "gagnante": False, "note": "",
+                 "p_pertes_plus_frequentes": None, "alerte_pertes_plus_frequentes": ""}   # A-1255 : colonne vide
         if t not in groupes:
             ligne["note"] = "hors du réglage « quand jouer » : la version n'y joue pas, ce type n'est pas jugé (A-1220)"
         else:

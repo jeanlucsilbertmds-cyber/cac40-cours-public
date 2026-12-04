@@ -63,17 +63,39 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import CONTRATS_DES_FICHIERS as C  # noqa: E402  les noms de fichiers vivent au contrat (R-708)
 import JUGER_UNE_FICHE as J  # noqa: E402  le chemin du REGISTRE des règles y vit (R-708), lu, jamais recopié
+import DECLARER_UNE_STRATEGIE as D  # noqa: E402  LA liste des programmes du juge, `programmes_du_juge` (R-708, A-1257)
 import TENIR_LE_REGISTRE_DES_ESSAIS as T  # noqa: E402  la branche des regards et les reçus d'envoi y vivent (R-708)
 
 BACKLOG = "BACKLOG_DECISIONS.md"
 DELAI_GIT = 120
 MARQUE = "CONSÉQUENCE POSSIBLE — à annuler, ou années vues à exclure (décision de Jean-Luc)"
 # LES FICHIERS DE LA MÉTHODE (« règles de la méthode » de la loi) : la loi R-505 v2 (son dossier, déduit du chemin que
-# le contrat lui donne), le REGISTRE des règles, les programmes du juge (contrat, R-505 ① « la règle figée ») et le
-# fichier des seuils que la porte pose par-dessus la loi.
+# le contrat lui donne), le REGISTRE des règles, les programmes du juge (R-505 ① « la règle figée ») et le fichier des
+# seuils que la porte pose par-dessus la loi. LES PROGRAMMES DU JUGE sont TOUS ceux que couvre l'empreinte du juge,
+# relevés par LA MÊME fonction, `DECLARER_UNE_STRATEGIE.programmes_du_juge` (décision de Jean-Luc du 04-12-2026 à 20h20,
+# A-1257 ; R-723 : une règle nouvelle traite dans le même geste chaque règle qu'elle touche ; superviseur R-759 du
+# 04-12-2026, point ⑦) — avant, les trois racines seules : un commit sur MODULE_SHARPE_DEGONFLE après un regard
+# n'était pas classé « règles de la méthode ». Calculés à l'appel, sur la racine lue (`fichiers_de_la_methode`).
 DOSSIER_DE_LA_LOI = os.path.dirname(os.path.dirname(C.LOI_R505_V2_EN_ATTENTE_D_I1)) + "/"
-FICHIERS_DE_LA_METHODE = frozenset((J.REGISTRE_DES_REGLES.replace(os.sep, "/"), C.SEUILS_EN_ATTENTE_DU_REGISTRE)
-                                   + tuple(C.PROGRAMMES_DU_JUGE))
+
+
+def fichiers_de_la_methode(racine):
+    """Rend les fichiers de la méthode d'une racine : le REGISTRE des règles, les seuils en attente, et TOUS les
+    programmes du juge.
+
+    ① RÔLE — Le critère « règles de la méthode » de `commits_posterieurs`. ② CONTEXTE D'APPEL — `commits_posterieurs` ;
+    l'épreuve EMPREINTE_DU_JUGE (E9). ③ ENTRÉE — `racine` : le clone lu. ④ CONDITIONS D'ENTRÉE — `programmes/` de la
+    racine s'analyse (`programmes_du_juge`). ⑤ SORTIE — UNE valeur : un frozenset de chemins relatifs. [rend: 1]
+    ⑥ TRAITEMENT — les deux fichiers de gouvernance, plus `DECLARER_UNE_STRATEGIE.programmes_du_juge(racine)`.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — Voir le commentaire au-dessus : une seule liste des programmes du juge (R-708, R-723).
+    ⑨ CE QUI CLOCHE — La fermeture est celle de la racine AUJOURD'HUI, pas celle du jour du regard : un module sorti
+    du juge depuis n'est plus compté (un module entré depuis l'est). ⑩ EFFET — Lit les programmes de la racine.
+    ⑪ TERMINAISON — Rend la main, ou lève Impossible si la fermeture ne se calcule pas (R-734). [sort: non]"""
+    try:
+        juge = D.programmes_du_juge(racine)
+    except (ValueError, OSError, SyntaxError) as e:
+        raise Impossible("les programmes du juge ne se calculent pas (%s: %s)" % (type(e).__name__, e))
+    return frozenset((J.REGISTRE_DES_REGLES.replace(os.sep, "/"), C.SEUILS_EN_ATTENTE_DU_REGISTRE) + tuple(juge))
 # LES FICHIERS DE DÉCISION D'UNE FICHE (« réglages de la fiche, liste des versions, choix de la version jugée ») : tout
 # fichier sous le dossier des données dont le chemin ou une ligne changée nomme la fiche, plus le module de son signal.
 DOSSIER_DES_DONNEES = os.path.dirname(C.REGISTRE_DES_STRATEGIES) + "/"
@@ -211,6 +233,7 @@ def commits_posterieurs(racine, branche, moment, ids, modules=()):
       [sort: non]
     """
     motif = motif_des_identifiants(ids)
+    FICHIERS_DE_LA_METHODE = fichiers_de_la_methode(racine)     # noqa: N806 — le nom que lit l'épreuve du lot P (P1)
     since = "--since=" + moment.isoformat()
     sortie = git(racine, "log", branche, since, "--format=@@%H%x09%cI%x09%s", "--name-only")
     commits, ordre = {}, []

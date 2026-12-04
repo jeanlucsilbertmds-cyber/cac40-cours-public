@@ -14,7 +14,8 @@ qu'une ligne déclare ne suffit pas, puisqu'on peut l'écrire après coup.
 
 ① RÔLE — `ajouter_une_declaration` : ajouter une ligne au fichier, refusée si elle est incomplète, mal datée ou si
   le fichier a été réécrit ; `empreintes_du_code` : calculer les deux empreintes « sans textes » que la déclaration
-  fixe ; `declaration_engagee` : la déclaration qui fait foi pour le regard, celle que portait la branche
+  fixe ; `programmes_du_juge` : LA liste des fichiers que l'empreinte du juge couvre, la fermeture des imports des
+  trois programmes du juge (A-1257, 04-12-2026) ; `declaration_engagee` : la déclaration qui fait foi pour le regard, celle que portait la branche
   principale au commit que le premier regard a vu en naissant (jamais par les dates).
   Mission B3 du plan V7 (11-11-2026, découpe du lot B par le superviseur R-759 de 22h19, point 5) :
   `preparer_une_declaration` calcule la date et les empreintes (R-728) ; `lire_la_declaration` est LA lecture
@@ -54,6 +55,7 @@ import csv
 import io
 import json
 import os
+import re
 import shutil
 import sys
 from datetime import datetime
@@ -65,35 +67,719 @@ import CONTRATS_DES_FICHIERS as C  # noqa: E402
 import TENIR_LE_REGISTRE_DES_ESSAIS as T  # noqa: E402
 
 
+class ImportIntrouvable(ValueError):
+    """Un import ou un chargement du juge qu'on ne sait pas résoudre : l'empreinte du juge n'est pas calculée (R-734).
+
+    ① RÔLE — Nommer, au lieu de l'oublier, ce que `programmes_du_juge` ne sait pas rattacher à un fichier. ② CONTEXTE
+    D'APPEL — levée par `programmes_du_juge` ; attrapée comme ValueError par `lire_la_declaration` (« non
+    recalculable »). ③ ENTRÉE — le message, qui nomme le fichier, la ligne et le nom. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — —. ⑥ TRAITEMENT — —. ⑦ UNITÉ — —. ⑧ POURQUOI — A-1257 (« jamais par une liste écrite à la main ») et
+    R-734 (un contrôle qui n'a pas pu se faire ne rend jamais « tout va bien ») : un module oublié en silence
+    laisserait passer un juge modifié. ValueError : le lecteur de la déclaration l'attrape déjà. ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —. ⑪ TERMINAISON — —. [sort: non]
+    """
+
+
+def _chemin_du_module(racine, nom):
+    """Rend le fichier du dépôt qu'un `import nom` charge depuis un programme, ou None.
+
+    ① RÔLE — Rattacher un nom de module à un fichier du dépôt. ② CONTEXTE D'APPEL — `programmes_du_juge`.
+    ③ ENTRÉE — `racine` ; `nom` : le premier mot du module (« A » pour « A.B »). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : « programmes/NOM.py » ou « NOM.py » (relatif à la racine), ou None. [rend: 1]
+    ⑥ TRAITEMENT — le dossier programmes/ d'abord, puis la racine du dépôt. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Ce sont les deux dossiers où l'import d'un programme du juge trouve un fichier du dépôt : le sien,
+      que Python place en tête de `sys.path`, et la racine, que LIRE_LE_CODE y ajoute pour importer emp.py (même
+      ordre que `COPIER_POUR_LES_BOUCLES.dependances`). ⑨ CE QUI CLOCHE — Un paquet (dossier à `__init__.py`) n'est
+      pas suivi : il lève ImportIntrouvable plutôt que d'être oublié. ⑩ EFFET — Lit le disque.
+    ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    for dossier in ("programmes", ""):
+        rel = os.path.join(dossier, nom + ".py") if dossier else nom + ".py"
+        if os.path.isfile(os.path.join(racine, rel)):
+            return rel.replace(os.sep, "/")
+        if os.path.isdir(os.path.join(racine, dossier, nom)) and os.path.isfile(
+                os.path.join(racine, dossier, nom, "__init__.py")):
+            raise ImportIntrouvable("le module %r est un paquet du dépôt (%s/) : non suivi par l'empreinte du juge"
+                                    % (nom, os.path.join(dossier, nom)))
+    return None
+
+
+_HORS_DU_DEPOT = {}
+
+
+def _hors_du_depot(nom):
+    """Dit si un module est de la bibliothèque standard ou installé hors du dépôt (numpy).
+
+    ① RÔLE — Écarter de l'empreinte ce qui n'est pas du code du dépôt, sans rien écarter d'introuvable.
+    ② CONTEXTE D'APPEL — `programmes_du_juge`, pour un nom que `_chemin_du_module` n'a pas trouvé.
+    ③ ENTRÉE — `nom` : le premier mot du module. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : « standard », « installé », ou None (introuvable : à lever). [rend: 1]
+    ⑥ TRAITEMENT — `sys.stdlib_module_names`, puis `importlib.util.find_spec`, dont l'origine doit être sous un
+      dossier d'installation de Python (`sysconfig`, `site`). ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Un module trouvé AILLEURS (un autre clone sur `sys.path`) n'est pas « installé » : il est introuvable
+      dans la racine jugée, donc nommé (R-734). ⑨ CE QUI CLOCHE — ① Le résultat dépend de la machine : sans numpy
+      installé, un import de numpy lève ImportIntrouvable (fail-loud, pas un oubli). ② `find_spec` d'un nom de
+      premier niveau ne l'exécute pas. ⑩ EFFET — Lit le disque. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    import importlib.util
+    import site
+    import sysconfig
+    if nom in sys.stdlib_module_names:
+        return "standard"
+    if nom in _HORS_DU_DEPOT:
+        return _HORS_DU_DEPOT[nom]
+    _HORS_DU_DEPOT[nom] = _hors_du_depot_mesure(nom, importlib.util, site, sysconfig)
+    return _HORS_DU_DEPOT[nom]
+
+
+def _hors_du_depot_mesure(nom, iu, site, sysconfig):
+    """La mesure de `_hors_du_depot`, sans la mémoire. ① RÔLE — chercher un module installé hors du dépôt.
+    ② CONTEXTE D'APPEL — `_hors_du_depot`, une fois par nom et par processus. ③ ENTRÉE — le nom, et les modules
+    `importlib.util`, `site`, `sysconfig`. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : « standard »,
+    « installé » ou None. [rend: 1] ⑥ TRAITEMENT — voir `_hors_du_depot`. ⑦ UNITÉ — —. ⑧ POURQUOI — `find_spec`
+    parcourt le disque : une fois par nom suffit (l'installation ne change pas pendant un processus).
+    ⑨ CE QUI CLOCHE — un module installé PENDANT le processus n'est pas vu. ⑩ EFFET — Lit le disque.
+    ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    importlib_util = iu
+    try:
+        spec = importlib_util.find_spec(nom)
+    except (ImportError, ValueError):
+        return None
+    origine = getattr(spec, "origin", None) or ""
+    lieux = {sysconfig.get_paths()[k] for k in ("purelib", "platlib", "stdlib", "platstdlib")}
+    try:
+        lieux |= set(site.getsitepackages()) | {site.getusersitepackages()}
+    except AttributeError:
+        pass
+    if spec is not None and origine in ("built-in", "frozen"):
+        return "standard"
+    if spec is not None and any(origine.startswith(os.path.join(l, "")) for l in lieux if l):
+        return "installé"
+    return None
+
+
+_RE_FICHIER = re.compile(r"[A-Za-z0-9_\-]+\.py")
+_RE_NOM = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_CHARGEURS = {"import_module": 0, "__import__": 0, "spec_from_file_location": 1, "SourceFileLoader": 1,
+              "run_path": 0, "load_source": 1, "run_module": 0}
+
+
+def programmes_du_juge(racine, detail=None):
+    """Rend, triés, TOUS les fichiers Python du dépôt que le juge utilise : la fermeture de ses imports.
+
+    ① RÔLE — LA liste des programmes dont l'empreinte forme `empreinte_code_juge` (décision de Jean-Luc du
+      04-12-2026 à 20h20, A-1257 : « l'empreinte couvre TOUS les programmes que le juge utilise, relevés
+      AUTOMATIQUEMENT … jamais par une liste écrite à la main »). Écrite ICI une fois (R-708 : deux implémentations
+      d'une même chose divergent toujours) ; `empreintes_du_code` la lit, pour l'écrivain ET le lecteur.
+    ② CONTEXTE D'APPEL — `empreintes_du_code` ; les épreuves M1JUGE (E3 à E8), B3 et B du bloc 5A, qui copient ces
+      fichiers dans un dépôt fabriqué.
+    ③ ENTRÉE — `racine` : le dossier du dépôt (ou d'une copie qui en garde l'arborescence) · `detail` : None, ou un
+      dictionnaire que la fonction remplit (clés « hors_du_depot » : {nom : « standard »/« installé »},
+      « dynamiques » : [(fichier, ligne, résolu en)], « hors_empreinte » : [(clé, raison)]) — pour l'affichage.
+    ④ CONDITIONS D'ENTRÉE — Les racines `CONTRATS_DES_FICHIERS.PROGRAMMES_DU_JUGE` existent sous `racine` et
+      s'analysent en Python ; `programmes/CONTRATS_DES_FICHIERS.py` de la racine porte
+      CHARGEMENTS_DYNAMIQUES_DU_JUGE (lu par analyse, jamais exécuté).
+    ⑤ SORTIE — UNE valeur : la liste triée des chemins relatifs à la racine (« emp.py », « programmes/X.py »), les
+      trois racines comprises. Exemple mesuré le 04-12-2026 sur travail-r505-M1 (pointe 4cb4088c4) : 37 fichiers, dont
+      programmes/MODULE_SHARPE_DEGONFLE.py, programmes/MODULE_SURAPPRENTISSAGE.py, programmes/MODULE_COURBE_DU_COMPTE.py ;
+      sur essai-empreinte2 (reprise du superviseur R-759) : 39, les deux de plus étant TENIR_LES_POSITIONS et
+      MESURER_LA_PERFORMANCE_Lun_17-08-2026_19h30, que AFFICHER_LE_VERDICT exécute au jugement (trouvés par la
+      contre-vérification sur l'épreuve J).
+      [rend: 1]
+    ⑥ TRAITEMENT — Point fixe, partant des trois racines : pour chaque fichier atteint, analyse statique (ast) de
+      TOUT son arbre, fonctions comprises : ① `import X` et `from X import …` — X du dépôt (programmes/ puis racine)
+      → ajouté ; X standard ou installé hors du dépôt → écarté, noté dans `detail` ; sinon → ImportIntrouvable ;
+      un import relatif → ImportIntrouvable · ② chaque appel à un chargeur (`import_module`, `__import__`,
+      `spec_from_file_location`, `SourceFileLoader`, `run_path`, `load_source`, `run_module`) : son argument cible est
+      résolu par `_resoudre` (texte écrit en clair, variable affectée dans la fonction, ou paramètre suivi jusqu'aux
+      appels de la fonction dans TOUS les fichiers atteints, ou `trouver(racine, "MOTIF")` résolu par
+      `JUGE_DES_STRATEGIES.trouver` elle-même) ; un site qui ne se résout pas est cherché dans
+      CHARGEMENTS_DYNAMIQUES_DU_JUGE sous la clé de SON SITE, « fichier::fonction::appel » (texte exact de l'appel,
+      `ast.unparse`) — absent → ImportIntrouvable ; une clé qui répond à deux sites → ImportIntrouvable · ③ une entrée
+      de CHARGEMENTS_DYNAMIQUES_DU_JUGE qui n'a servi à aucun site → ImportIntrouvable (déclaration périmée) ·
+      ④ recommencer tant que l'ensemble grandit (un fichier nouveau peut appeler un chargeur d'un autre).
+    ⑦ UNITÉ — Des chemins sous la racine.
+    ⑧ POURQUOI — Une PROPRIÉTÉ du code, pas une énumération : un import ajouté au juge entre dans l'empreinte sans
+      que personne l'écrive ; un module modifié après la déclaration change l'empreinte. Le trou que cela bouche :
+      R4-3 du RELU de Cowork du 04-12-2026 (01h00, 08h18) — MODULE_SHARPE_DEGONFLE, MODULE_SURAPPRENTISSAGE et
+      MODULE_COURBE_DU_COMPTE, appelés par le juge, n'étaient pas dans l'empreinte. Rien d'introuvable n'est oublié
+      en silence (R-734). Les fichiers de la racine (emp.py, la définition de l'empreinte) sont gardés : A-1257 dit
+      « les modules du dépôt ».
+    ⑨ CE QUI CLOCHE — ① Statique : un import placé dans une branche jamais exécutée compte quand même (l'empreinte
+      s'élargit plutôt que de se taire) ; un nom composé à l'exécution hors des formes suivies par `_resoudre` lève.
+      ② Les DONNÉES que le juge lit (CSV, réglages) ne sont pas du code : hors de cette liste. ③ Le module de signal
+      est écarté par déclaration (« hors_empreinte ») : il a sa propre empreinte, `empreinte_code_signal`.
+      ④ `COPIER_POUR_LES_BOUCLES.deriver` fait une autre fermeture des imports, avec d'autres règles (elle lit aussi
+      les « X.py » écrits dans les messages et se tait sur un nom introuvable) : deux implémentations voisines
+      (BACKLOG). ⑤ `RELEVER_LES_CONSEQUENCES_DU_REGARD.fichiers_de_la_methode` lit cette liste (depuis le
+      04-12-2026, R-723). ⑥ `_hors_du_depot` dépend de la machine (numpy). ⑦ L'analyse ne voit pas un chargeur
+      appelé sous un alias, rangé dans une variable, ni un processus enfant : la contre-vérification au jugement
+      (`fenetre_des_chargements`, `chargements_hors_empreinte`) relève ce qui s'exécute réellement.
+    ⑩ EFFET — Lit des fichiers ; n'exécute aucun d'eux.
+    ⑪ TERMINAISON — Rend la main ou lève ImportIntrouvable / SyntaxError / OSError. Un de mes appels peut-il ne pas
+      revenir ? Non : chaque fichier n'est analysé qu'une fois par tour, l'ensemble est borné par le dépôt et ne fait
+      que grandir, et `_resoudre` est borné en profondeur.
+      [sort: non]
+    """
+    import ast
+    declares = _chargements_declares(racine)
+    sites = {}          # clé déclarée → {(fichier, ligne, colonne)} des sites qu'elle a couverts, à ce tour
+    arbres = {}
+    detail = detail if detail is not None else {}
+    detail.update(hors_du_depot={}, dynamiques=[], hors_empreinte=[])
+
+    def arbre(rel, avec_fonctions=False):
+        """Lit et garde l'arbre d'un fichier. ① RÔLE — n'analyser chaque fichier qu'une fois. ② CONTEXTE D'APPEL — la
+        boucle ci-dessous, `_resoudre`. ③ ENTRÉE — `rel` ; `avec_fonctions` : False (l'arbre), True (les nœuds utiles
+        avec leur fonction : imports et appels) ou « importes » ({(module, nom)} des `from … import`). ④ CONDITIONS
+        D'ENTRÉE — le fichier existe. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — ast.parse, une fois.
+        ⑦ UNITÉ — —. ⑧ POURQUOI — le temps (mesuré le 04-12-2026 : 4,4 s sans cette mémoire, 0,8 s avec).
+        ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit un fichier. ⑪ TERMINAISON — Rend la main ou lève OSError/SyntaxError.
+        [sort: non]"""
+        if rel not in arbres:
+            with open(os.path.join(racine, rel), encoding="utf-8-sig") as f:
+                t = ast.parse(f.read(), filename=rel)
+            noeuds = _noeuds_avec_fonction(t)
+            importes = {(i.module, a.name) for _f, i in noeuds if isinstance(i, ast.ImportFrom) for a in i.names}
+            utiles = [(f, n) for f, n in noeuds if isinstance(n, (ast.Import, ast.ImportFrom))
+                      or (isinstance(n, ast.Call) and _nom_appele(n) is not None)]
+            arbres[rel] = {False: t, True: utiles, "importes": importes}
+        return arbres[rel][avec_fonctions]
+
+    arbre.memoire_de_trouver = {}       # `trouver` une fois par motif et par calcul (`_par_trouver`, ③)
+
+    def module_ou_lever(nom, ou):
+        """Rend le fichier du dépôt d'un module, ou None s'il est hors du dépôt, ou lève. ① RÔLE — LA règle d'un
+        import (R-734). ② CONTEXTE D'APPEL — la boucle ci-dessous. ③ ENTRÉE — `nom` : le premier mot du module ;
+        `ou` : « fichier:ligne » pour le message. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1]
+        ⑥ TRAITEMENT — `_chemin_du_module`, puis `_hors_du_depot` (noté dans `detail`), sinon ImportIntrouvable.
+        ⑦ UNITÉ — —. ⑧ POURQUOI — un oubli silencieux laisserait passer un juge modifié. ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — écrit dans `detail`. ⑪ TERMINAISON — Rend la main ou lève. [sort: non]"""
+        rel = _chemin_du_module(racine, nom)
+        if rel is not None:
+            return rel
+        genre = _hors_du_depot(nom)
+        if genre is None:
+            raise ImportIntrouvable("import introuvable dans %s : le module %r n'est ni dans le dépôt (programmes/, "
+                                    "racine), ni standard, ni installé — l'empreinte du juge n'est pas calculée"
+                                    % (ou, nom))
+        detail["hors_du_depot"][nom] = genre
+        return None
+
+    ensemble = set(C.PROGRAMMES_DU_JUGE)
+    for r in ensemble:
+        if not os.path.isfile(os.path.join(racine, r)):
+            raise ImportIntrouvable("racine du juge absente : %s (CONTRATS_DES_FICHIERS.PROGRAMMES_DU_JUGE)" % r)
+    while True:
+        avant = set(ensemble)
+        detail["dynamiques"], detail["hors_empreinte"] = [], []
+        sites.clear()
+        for rel in sorted(avant):
+            for fonction, n in arbre(rel, True):
+                ou = "%s:%d" % (rel, getattr(n, "lineno", 0))
+                if isinstance(n, ast.Import):
+                    for a in n.names:
+                        m = module_ou_lever(a.name.split(".")[0], ou)
+                        if m:
+                            ensemble.add(m)
+                elif isinstance(n, ast.ImportFrom):
+                    if n.level or not n.module:
+                        raise ImportIntrouvable("import relatif dans %s : non suivi par l'empreinte du juge" % ou)
+                    m = module_ou_lever(n.module.split(".")[0], ou)
+                    if m:
+                        ensemble.add(m)
+                elif isinstance(n, ast.Call) and _nom_appele(n) in _CHARGEURS:
+                    cible = _argument(n, _CHARGEURS[_nom_appele(n)],
+                                      "location" if _CHARGEURS[_nom_appele(n)] == 1 else "name")
+                    if cible is None:
+                        continue      # `spec_from_file_location(nom)` sans chemin : rien n'est chargé par chemin
+                    trouves, echecs = _resoudre(racine, rel, fonction, cible, avant, arbre, 0, (rel, fonction, n))
+                    for cle, position in sorted(echecs):
+                        if cle not in declares:
+                            raise ImportIntrouvable(
+                                "chargement dynamique non résolu au site %s (%s:%d, chargeur %s appelé en %s) : ni un "
+                                "nom écrit en clair, ni `trouver`, ni une déclaration de CE site dans "
+                                "CHARGEMENTS_DYNAMIQUES_DU_JUGE — l'empreinte du juge n'est pas calculée"
+                                % (cle, position[0], position[1], _nom_appele(n), ou))
+                        sites.setdefault(cle, set()).add(position)
+                        if len(sites[cle]) > 1:
+                            raise ImportIntrouvable(
+                                "la déclaration %s de CHARGEMENTS_DYNAMIQUES_DU_JUGE répond à %d sites (%s) : une "
+                                "déclaration couvre UN site — l'empreinte du juge n'est pas calculée"
+                                % (cle, len(sites[cle]), ", ".join("%s:%d" % s[:2] for s in sorted(sites[cle]))))
+                        sorte, valeur = declares[cle]
+                        if sorte == "hors_empreinte":
+                            detail["hors_empreinte"].append((cle, valeur))
+                        elif sorte == "noms_du_contrat":
+                            for nom in _valeurs_du_contrat(racine, valeur):
+                                m = module_ou_lever(str(nom).rpartition(".")[0].split(".")[0] or str(nom), cle)
+                                if m:
+                                    trouves.add(m)
+                    for p in trouves:
+                        if p.endswith(".py"):
+                            ensemble.add(p)
+                        else:
+                            m = module_ou_lever(p, ou)
+                            if m:
+                                ensemble.add(m)
+                    detail["dynamiques"].append((rel, getattr(n, "lineno", 0), sorted(trouves)))
+        if ensemble == avant:
+            break
+    perimees = sorted(set(declares) - set(sites))
+    if perimees:
+        raise ImportIntrouvable("CHARGEMENTS_DYNAMIQUES_DU_JUGE déclare des sites qui n'existent plus : %s"
+                                % ", ".join(perimees))
+    return sorted(ensemble)
+
+
+def _noeuds_avec_fonction(t):
+    """Rend chaque nœud de l'arbre avec la fonction qui le contient (nom, nœud), ou (None, nœud) au niveau du module.
+
+    ① RÔLE — Savoir dans quelle fonction un import ou un chargeur est écrit. ② CONTEXTE D'APPEL — `programmes_du_juge`,
+    `_resoudre`. ③ ENTRÉE — un arbre ast. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : une liste de couples
+    (nœud de fonction ou None, nœud). [rend: 1] ⑥ TRAITEMENT — parcours en profondeur ; la fonction la plus proche
+    l'emporte. ⑦ UNITÉ — —. ⑧ POURQUOI — `ast.walk` ne dit pas le parent. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main (arbre fini). [sort: non]
+    """
+    import ast
+    sortie, pile = [], [(None, t)]
+    while pile:
+        f, n = pile.pop()
+        sortie.append((f, n))
+        g = n if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) else f
+        pile.extend((g, e) for e in ast.iter_child_nodes(n))
+    return sortie
+
+
+def _nom_appele(appel):
+    """Rend le nom d'une fonction appelée (`a.b.c(...)` → « c », `f(...)` → « f »), ou None. ① RÔLE — reconnaître
+    un chargeur ou un appel de fonction. ② CONTEXTE D'APPEL — `programmes_du_juge`, `_resoudre`. ③ ENTRÉE — un nœud
+    ast.Call. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — Attribute → attr,
+    Name → id. ⑦ UNITÉ — —. ⑧ POURQUOI — les chargeurs s'écrivent `importlib.util.X` ou `_ilu.X`.
+    ⑨ CE QUI CLOCHE — deux fonctions de même nom dans deux modules se confondent (l'empreinte s'élargit).
+    ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    import ast
+    f = appel.func
+    return f.attr if isinstance(f, ast.Attribute) else (f.id if isinstance(f, ast.Name) else None)
+
+
+def _argument(appel, position, mot):
+    """Rend l'expression passée à un appel à la `position` donnée ou sous le mot-clé `mot`, ou None. ① RÔLE — lire
+    l'argument qui désigne ce qui est chargé. ② CONTEXTE D'APPEL — `programmes_du_juge`, `_resoudre`. ③ ENTRÉE — un
+    ast.Call, un rang, un mot-clé. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT —
+    positionnel d'abord. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — un `*args` n'est pas suivi (None : le site
+    n'est pas résolu, donc nommé). ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    import ast
+    if len(appel.args) > position and not isinstance(appel.args[position], ast.Starred):
+        return appel.args[position]
+    for k in appel.keywords:
+        if k.arg == mot:
+            return k.value
+    return None
+
+
+def _cle_du_site(site):
+    """Rend la clé d'un site de chargement et sa position : (« fichier::fonction::appel », (fichier, ligne, colonne)).
+
+    ① RÔLE — Nommer UN site, et non une fonction (superviseur R-759 du 04-12-2026, point ① (a)). ② CONTEXTE D'APPEL —
+    `_resoudre`. ③ ENTRÉE — `site` : (fichier relatif, nœud de fonction ou None, nœud ast.Call de l'appel qui charge).
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : la clé et la position. [rend: 2] ⑥ TRAITEMENT — la clé
+    joint le fichier, le nom de la fonction (« <module> » hors fonction) et `ast.unparse` de l'appel ; la position
+    est (fichier, ligne, colonne). ⑦ UNITÉ — lignes et colonnes du fichier. ⑧ POURQUOI — une clé « fichier::fonction »
+    absorbait tout chargement ajouté plus tard dans la même fonction (mesuré : MODULE_ESPION). Le texte de l'appel,
+    et non sa ligne : une retouche au-dessus du site ne périme pas la déclaration, une retouche DU site, si. Deux
+    appels écrits pareil dans la même fonction ont la même clé : `programmes_du_juge` le refuse par la position.
+    ⑨ CE QUI CLOCHE — `ast.unparse` normalise espaces et guillemets : deux écritures du même appel ont la même clé
+    (voulu). ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    import ast
+    rel, fonction, appel = site
+    cle = "%s::%s::%s" % (rel, fonction.name if fonction is not None else "<module>", ast.unparse(appel))
+    return cle, (rel, getattr(appel, "lineno", 0), getattr(appel, "col_offset", 0))
+
+
+_RECHERCHES_DU_JUGE = ("trouver", "trouver_tous")      # les deux recherches par motif de JUGE_DES_STRATEGIES
+
+
+def _motifs_ecrits(appel, fonction):
+    """Rend les jeux de motifs qu'un appel `trouver(base, …)` / `trouver_tous(base, …)` peut recevoir, ou None.
+
+    ① RÔLE — Lire, sans exécuter, les motifs passés à une recherche du juge. ② CONTEXTE D'APPEL — `_par_la_recherche_
+    du_juge`. ③ ENTRÉE — `appel` : le nœud ast.Call ; `fonction` : le nœud de la fonction qui le contient (ou None).
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : une liste de listes de motifs (une par jeu possible), ou None
+    si un motif n'est ni un texte en clair ni un nom lié par une boucle `for` sur une valeur littérale. [rend: 1]
+    ⑥ TRAITEMENT — ① tous les motifs en clair → un seul jeu · ② un seul motif, un nom lié dans la fonction par
+    `for … in <littéral>` (boucle ou compréhension), à la même place du `for` → un jeu par valeur du littéral ·
+    ③ sinon None. Un mot-clé, ou rien après la base → None.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — `MESURER_LES_INDICATEURS.charger_les_briques` cherche ses briques par
+    `trouver_tous(prog, debut)` dans `for sigle, debut in (("MJ", "MODULE_JUGEMENT.py"), …)` : les motifs sont écrits
+    UNE fois, dans le code ; les lire là évite de les recopier (R-708). Mesuré le 04-12-2026 : sans cette lecture,
+    l'analyse rattachait ce site à JUGE_DES_STRATEGIES (le nom `JS` de l'expression) et laissait TENIR_LES_POSITIONS
+    et MESURER_LA_PERFORMANCE, exécutés au jugement par AFFICHER_LE_VERDICT, HORS de l'empreinte, en silence — vu par la
+    contre-vérification (`fenetre_des_chargements`) sur l'épreuve J.
+    ⑨ CE QUI CLOCHE — Un nom lié deux fois (deux boucles) mêle leurs valeurs (l'empreinte s'élargit). ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    import ast
+    motifs = appel.args[1:]
+    if not motifs or appel.keywords:
+        return None
+    if all(isinstance(m, ast.Constant) and isinstance(m.value, str) for m in motifs):
+        return [[m.value for m in motifs]]
+    if len(motifs) != 1 or not isinstance(motifs[0], ast.Name) or fonction is None:
+        return None
+    nom, jeux = motifs[0].id, []
+    for n in ast.walk(fonction):
+        boucles = [n] if isinstance(n, ast.For) else (list(n.generators) if isinstance(
+            n, (ast.ListComp, ast.SetComp, ast.GeneratorExp, ast.DictComp)) else [])
+        for bcl in boucles:
+            cible = bcl.target
+            if isinstance(cible, ast.Name) and cible.id == nom:
+                rang = None
+            elif isinstance(cible, ast.Tuple) and any(isinstance(e, ast.Name) and e.id == nom for e in cible.elts):
+                rang = [i for i, e in enumerate(cible.elts) if isinstance(e, ast.Name) and e.id == nom][0]
+            else:
+                continue
+            try:
+                valeurs = ast.literal_eval(bcl.iter)
+            except ValueError:
+                return None                 # lié par une boucle sur une valeur calculée : non suivi, donc nommé
+            for v in valeurs:
+                v = v if rang is None else v[rang]
+                if not isinstance(v, str):
+                    return None
+                jeux.append([v])
+    return jeux or None
+
+
+def _par_la_recherche_du_juge(racine, appel, fonction, site, memoire=None):
+    """Rend les fichiers qu'une recherche du juge (`trouver`, `trouver_tous`) désigne, par la fonction même du juge.
+
+    ① RÔLE — Rattacher `trouver(base, "MODULE_STATISTIQUES")` et `trouver_tous(prog, debut)` aux fichiers que le juge
+      chargera, sans recopier la règle de recherche (R-708 : deux implémentations d'une même chose divergent toujours).
+    ② CONTEXTE D'APPEL — `_resoudre`, sur un appel dont le nom est « trouver » ou « trouver_tous ».
+    ③ ENTRÉE — `racine` ; `appel` : le nœud ast.Call ; `fonction` : la fonction qui le contient (motifs liés par une
+      boucle) ; `site` : le site du chargement, pour les messages ; `memoire` : None, ou un dictionnaire propre à UN
+      calcul de la fermeture (mesuré le 04-12-2026 : 56 appels à `trouver`, 2 s sur 4,4, chacun parcourant tout le
+      dépôt).
+    ④ CONDITIONS D'ENTRÉE — `JUGE_DES_STRATEGIES.py` voisin de ce programme.
+    ⑤ SORTIE — UNE valeur : l'ensemble des chemins relatifs à la racine (« programmes/X.py »), ou None si les motifs
+      ne se lisent pas (`_motifs_ecrits`) — le site n'est alors pas résolu, donc nommé plus haut. [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque jeu de motifs : `trouver` → `JUGE_DES_STRATEGIES.trouver(racine, *motifs)`, LA
+      fonction que le juge appelle (la racine d'abord, puis tous les dossiers, archives/ comprise, dans l'ordre du
+      disque) ; rien → ImportIntrouvable ; un fichier hors de la racine ou qui n'est pas un source « .py » (un compilé
+      du cache) → ImportIntrouvable · `trouver_tous` → `JUGE_DES_STRATEGIES.trouver_tous(racine, *motifs)`, ses
+      sources « .py » TOUS gardés (aucun source → ImportIntrouvable).
+    ⑦ UNITÉ — —. ⑧ POURQUOI — Superviseur R-759 du 04-12-2026 (point ①, H2) : l'analyse rattachait un nom par
+      `_chemin_du_module` (programmes/ puis la racine) alors que le juge cherche par `trouver` ; un homonyme dans
+      archives/ ou à la racine était chargé par le juge et absent de l'empreinte, en silence. La base passée par le
+      code (premier argument) n'est pas lue : la recherche part de la RACINE, qui contient toute base plus étroite
+      (`prog` = racine/programmes) — pour `trouver_tous` l'ensemble rendu est donc un SUR-ensemble (côté strict) ;
+      pour `trouver`, la base est la racine dans tous les sites relevés le 04-12-2026, et la contre-vérification au
+      jugement (`chargements_hors_empreinte`) attrape un écart.
+    ⑨ CE QUI CLOCHE — ① Le résultat dépend de l'ordre du disque, comme celui du juge (`trouver`, ⑨ ②) : c'est le même
+      calcul, sur la même racine ; un fichier ajouté ENTRE l'empreinte et le chargement n'est vu que par la
+      contre-vérification. ② Le module JUGE_DES_STRATEGIES voisin est importé (le code de la racine est lu, jamais
+      exécuté). ③ `trouver_tous` ne garde que les « .py » : un autre fichier ne se charge pas comme du code.
+    ⑩ EFFET — Lit les noms des fichiers de la racine. ⑪ TERMINAISON — Rend la main ou lève. [sort: non]"""
+    import JUGE_DES_STRATEGIES as JS          # LA règle de recherche du juge, appelée (R-708)
+    jeux = _motifs_ecrits(appel, fonction)
+    if jeux is None:
+        return None
+    if memoire is None:
+        memoire = {}
+    cle = _cle_du_site(site)[0]
+    quoi = _nom_appele(appel)
+    sortie = set()
+    for motifs in jeux:
+        if (quoi, tuple(motifs)) not in memoire:
+            memoire[(quoi, tuple(motifs))] = (JS.trouver(racine, *motifs) if quoi == "trouver"
+                                              else JS.trouver_tous(racine, *motifs))
+        trouves = memoire[(quoi, tuple(motifs))]
+        if quoi == "trouver":
+            trouves = [] if trouves is None else [trouves]
+        rels = [os.path.relpath(os.path.abspath(p), os.path.abspath(racine)).replace(os.sep, "/") for p in trouves]
+        if quoi == "trouver_tous":
+            rels = [r for r in rels if r.endswith(".py")]
+        if not rels:
+            raise ImportIntrouvable("%s(racine, %s) ne rend aucun source Python à la racine %s (site %s) : l'empreinte du "
+                                    "juge n'est pas calculée" % (quoi, ", ".join(map(repr, motifs)), racine, cle))
+        for rel in rels:
+            if rel.startswith("../") or not rel.endswith(".py") or "/__pycache__/" in "/" + rel:
+                raise ImportIntrouvable("%s(racine, %s) rend %s (site %s) : ni un source Python ni sous la racine — "
+                                        "l'empreinte du juge n'est pas calculée" % (quoi, ", ".join(map(repr, motifs)),
+                                                                                    rel, cle))
+            sortie.add(rel)
+    return sortie
+
+
+def _resoudre(racine, rel, fonction, expr, connus, arbre, profondeur, site):
+    """Rattache l'argument d'un chargeur aux fichiers ou modules qu'il désigne.
+
+    ① RÔLE — Dire ce qu'un chargement dynamique charge, sans exécuter le code. ② CONTEXTE D'APPEL —
+    `programmes_du_juge`, et elle-même (paramètre suivi jusqu'aux appels).
+    ③ ENTRÉE — `rel` : le fichier · `fonction` : le nœud de la fonction qui contient `expr` (ou None) · `expr` :
+    l'expression · `connus` : les fichiers atteints (où chercher les appels) · `arbre` : la lecture des arbres ·
+    `profondeur` : le nombre de renvois déjà suivis · `site` : (fichier, fonction, nœud de l'appel) — l'appel dont
+    `expr` est l'argument, celui qu'un échec nomme.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — DEUX valeurs : l'ensemble trouvé (chemins « …py » du dépôt, ou noms de modules) et l'ensemble des
+    échecs, chacun (clé « fichier::fonction::appel », (fichier, ligne, colonne)) — le SITE où rien n'a pu être
+    trouvé. [rend: 2]
+    ⑥ TRAITEMENT — ⓪ `expr` est un appel `trouver(base, "MOTIF"…)` ou `trouver_tous(…)`, ou une compréhension qui
+    itère sur l'un d'eux → les fichiers que rend la fonction du juge (`_par_la_recherche_du_juge`) ; une recherche
+    cachée ailleurs dans `expr` → échec · ① les textes écrits en clair dans `expr` :
+    « X.py » (le dernier morceau d'un chemin) ou un nom « X » → X.py s'il existe au dépôt · ①bis `expr` appelle une
+    fonction du dépôt (`trouver_module(base)`) → ses `return`, suivis dans sa portée · ② si rien : chaque nom de
+    variable de `expr` — affecté dans la fonction (ou au niveau du module), ou lié par `for nom in X` (X littéral : ses
+    textes ; X un nom : suivi) → ses valeurs, suivies une fois, même site ; paramètre de la fonction, paramètre étoilé
+    compris (`*noms` : tous les positionnels qui suivent) → l'argument correspondant de CHAQUE appel de cette fonction
+    dans les fichiers connus, chaque appel devenant le site · ③ si toujours rien : le site est un échec.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — Les chargeurs du juge passent par une fonction (`charger_module(chemin, nom)`,
+    `_module(nom)`) : suivre le paramètre jusqu'à ses appels rattache chaque appel à son fichier, sans liste écrite.
+    L'échec nomme un SITE, pas une fonction : une déclaration ne peut couvrir qu'un appel (superviseur R-759 du
+    04-12-2026, point ① (a)).
+    ⑨ CE QUI CLOCHE — ① Profondeur bornée à 3 renvois : au-delà, échec nommé. ② Un texte en clair trouvé dispense de
+    suivre les variables de la même expression (`os.path.join(base, "programmes", "X.py")`) ; de même une variable
+    affectée qui donne un fichier dispense de suivre les paramètres voisins. Un texte en clair se rattache par
+    `_chemin_du_module` (programmes/ puis la racine), pas par le chemin que l'expression construit. ③ Un appel `X.f(...)`
+    de même nom dans un autre module compte (élargit) ; un appel `f(...)` d'un autre module ne compte que s'il importe
+    `f` de ce fichier ; un alias (`import … as`, `f = JS.charger_module`) n'est PAS suivi — la contre-vérification
+    au jugement l'attrape. ④ Un paramètre dont la fonction n'est appelée nulle part dans les fichiers atteints est un
+    échec nommé (rappel, `getattr`), jamais « rien n'est chargé ». ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main (profondeur bornée). [sort: non]
+    """
+    import ast
+    trouves, echecs = set(), set()
+    ici = _cle_du_site(site)
+    recherche = expr if isinstance(expr, ast.Call) and _nom_appele(expr) in _RECHERCHES_DU_JUGE else None
+    if isinstance(expr, (ast.ListComp, ast.SetComp, ast.GeneratorExp)):
+        # `[p for p in trouver_tous(base, motif) if …]` : la recherche est l'itérable de la compréhension
+        iters = [g.iter for g in expr.generators if isinstance(g.iter, ast.Call)
+                 and _nom_appele(g.iter) in _RECHERCHES_DU_JUGE]
+        recherche = iters[0] if len(iters) == 1 and len(expr.generators) == 1 else None
+    if recherche is not None:
+        p = _par_la_recherche_du_juge(racine, recherche, fonction, site, getattr(arbre, "memoire_de_trouver", None))
+        return (p, echecs) if p is not None else (trouves, {ici})
+    if any(isinstance(n, ast.Call) and _nom_appele(n) in _RECHERCHES_DU_JUGE for n in ast.walk(expr)):
+        return trouves, {ici}           # une recherche dans une forme non suivie : nommée, jamais devinée par ses textes
+    for n in ast.walk(expr):
+        if isinstance(n, ast.Constant) and isinstance(n.value, str):
+            b = n.value.replace("\\", "/").rsplit("/", 1)[-1]
+            if _RE_FICHIER.fullmatch(b) and _chemin_du_module(racine, b[:-3]):
+                trouves.add(_chemin_du_module(racine, b[:-3]))
+            elif _RE_NOM.fullmatch(b) and _chemin_du_module(racine, b):
+                trouves.add(_chemin_du_module(racine, b))
+            elif _RE_NOM.fullmatch(b) and isinstance(expr, ast.Constant) and _hors_du_depot(b):
+                trouves.add(b)
+    if trouves:
+        return trouves, echecs
+    if profondeur >= 3:
+        return trouves, {ici}
+    if isinstance(expr, ast.Call) and _nom_appele(expr) is not None:
+        # UN APPEL À UNE FONCTION DU DÉPÔT QUI REND LE CHEMIN (`charger_module_positions(trouver_module(base))`) : ses
+        # `return` sont suivis, dans sa portée ; une fonction homonyme de chaque fichier atteint compte (élargit)
+        for autre in sorted(connus):
+            for f2 in arbre(autre).body:
+                if not (isinstance(f2, ast.FunctionDef) and f2.name == _nom_appele(expr)):
+                    continue
+                if isinstance(expr.func, ast.Name) and autre != rel and \
+                        (autre.rsplit("/", 1)[-1][:-3], f2.name) not in arbre(rel, "importes"):
+                    continue          # un homonyme d'un autre module, que ce fichier n'importe pas
+                for r in _retours(f2):
+                    t, _e = _resoudre(racine, autre, f2, r, connus, arbre, profondeur + 1, site)
+                    trouves |= t
+        if trouves:
+            return trouves, echecs
+    noms = sorted({n.id for n in ast.walk(expr) if isinstance(n, ast.Name)})
+    suivi_par_les_appels = False
+    portee = fonction if fonction is not None else arbre(rel)
+    parametres = []
+    if fonction is not None:
+        a = fonction.args
+        parametres = [x.arg for x in a.posonlyargs + a.args] + [x.arg for x in a.kwonlyargs] + (
+            [a.vararg.arg] if a.vararg is not None else [])
+    for nom in noms:
+        valeurs = []
+        for lieu in ([portee] + ([arbre(rel)] if fonction is not None else [])):
+            corps = ast.walk(lieu) if lieu is portee else (x for x in lieu.body)
+            for s in corps:
+                if isinstance(s, ast.Assign) and any(nom in {t.id for t in ast.walk(c) if isinstance(t, ast.Name)}
+                                                     for c in s.targets):
+                    valeurs.append(s.value)
+                elif isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name) and s.target.id == nom \
+                        and s.value is not None:
+                    valeurs.append(s.value)
+                elif lieu is portee and isinstance(s, (ast.For, ast.comprehension)) and nom in {
+                        x.id for x in ast.walk(s.target) if isinstance(x, ast.Name)}:
+                    # un nom lié par `for nom in X` : X littéral → ses textes ; X un nom → suivi comme une valeur
+                    # (`for _n in noms`, `noms` paramètre étoilé : ses appels) ; sinon muet
+                    try:
+                        valeurs.extend(ast.Constant(value=v) for v in _textes_d_un_litteral(ast.literal_eval(s.iter)))
+                    except ValueError:
+                        if isinstance(s.iter, ast.Name):
+                            valeurs.append(s.iter)
+        for v in valeurs:
+            t, _e = _resoudre(racine, rel, fonction, v, connus, arbre, profondeur + 1, site)
+            trouves |= t          # une valeur affectée muette n'est pas un échec : le site entier l'est, plus bas
+    if trouves:
+        return trouves, echecs        # une variable affectée a donné le fichier : les paramètres voisins (un dossier) ne
+                                      # sont pas suivis (`os.path.join(racine, CONTRAT)`)
+    for nom in noms:
+        if nom in parametres and fonction is not None:
+            positionnels = [x.arg for x in fonction.args.posonlyargs + fonction.args.args]
+            rang = positionnels.index(nom) if nom in positionnels else 10 ** 6
+            etoile = fonction.args.vararg is not None and nom == fonction.args.vararg.arg
+            module_de_rel = rel.rsplit("/", 1)[-1][:-3]
+            appels = 0
+            for autre in sorted(connus):
+                importe_le_nom = (module_de_rel, fonction.name) in arbre(autre, "importes")
+                for f2, n2 in arbre(autre, True):
+                    if not (isinstance(n2, ast.Call) and _nom_appele(n2) == fonction.name):
+                        continue
+                    if isinstance(n2.func, ast.Name) and autre != rel and not importe_le_nom:
+                        continue      # un homonyme d'un autre module, qui n'importe pas cette fonction
+                    appels += 1
+                    la = (autre, f2, n2)
+                    # un paramètre étoilé (`*noms`) reçoit tous les positionnels qui suivent les nommés ; un `*x` passé
+                    # à l'appel n'est pas suivi (échec nommé)
+                    args = ([x for x in n2.args[len(positionnels):]] if etoile else [_argument(n2, rang, nom)])
+                    if not args or any(x is None or isinstance(x, ast.Starred) for x in args):
+                        echecs.add(_cle_du_site(la))
+                        continue
+                    for arg in args:
+                        t, e = _resoudre(racine, autre, f2, arg, connus, arbre, profondeur + 1, la)
+                        trouves |= t
+                        echecs |= e
+                        if not t and not e:
+                            echecs.add(_cle_du_site(la))
+            suivi_par_les_appels = True
+            if not appels:
+                echecs.add(ici)       # aucun appel vu (fonction passée en rappel, appelée par getattr…) : nommé
+    if not trouves and not suivi_par_les_appels:
+        echecs.add(ici)
+    return trouves, echecs
+
+
+def _retours(fonction):
+    """Rend les expressions des `return` d'une fonction, hors fonctions imbriquées. ① RÔLE — suivre ce qu'une fonction
+    du dépôt rend. ② CONTEXTE D'APPEL — `_resoudre`. ③ ENTRÉE — un nœud de fonction. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : la liste des expressions. [rend: 1] ⑥ TRAITEMENT — parcours qui ne descend pas dans une
+    autre fonction ni une lambda. ⑦ UNITÉ — —. ⑧ POURQUOI — `TENIR_LES_POSITIONS.trouver_module` rend le chemin du
+    module des positions par `return p` (mesuré le 04-12-2026). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main (arbre fini). [sort: non]"""
+    import ast
+    sortie, pile = [], list(ast.iter_child_nodes(fonction))
+    while pile:
+        n = pile.pop()
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            continue
+        if isinstance(n, ast.Return) and n.value is not None:
+            sortie.append(n.value)
+        pile.extend(ast.iter_child_nodes(n))
+    return sortie
+
+
+def _textes_d_un_litteral(valeur):
+    """Rend tous les textes d'une valeur littérale (tuple, liste, imbriqués). ① RÔLE — les valeurs d'un `for x in
+    (…)` écrit en clair. ② CONTEXTE D'APPEL — `_resoudre`. ③ ENTRÉE — une valeur de `ast.literal_eval`.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste des textes, à plat. [rend: 1] ⑥ TRAITEMENT — parcours.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — une boucle sur des couples (`for sigle, debut in ((…), …)`) lie chaque nom à une place :
+    tous les textes sont gardés (l'empreinte s'élargit plutôt que de se taire). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main (valeur finie). [sort: non]"""
+    if isinstance(valeur, str):
+        return [valeur]
+    if isinstance(valeur, (tuple, list, set, frozenset)):
+        return [x for v in valeur for x in _textes_d_un_litteral(v)]
+    return []
+
+
+def _chargements_declares(racine):
+    """Rend CHARGEMENTS_DYNAMIQUES_DU_JUGE tel que la racine l'écrit, lu par analyse et jamais exécuté.
+
+    ① RÔLE — Lire les seuls chargements que l'analyse ne sait pas rattacher, déclarés au contrat. ② CONTEXTE D'APPEL —
+    `programmes_du_juge`. ③ ENTRÉE — `racine`. ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py existe.
+    ⑤ SORTIE — UNE valeur : {clé « fichier::fonction » : (sorte, valeur)}. [rend: 1] ⑥ TRAITEMENT — `_valeurs_du_contrat`.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — Lire la racine jugée, pas le programme qui tourne : c'est son code qu'on photographie.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Lit un fichier. ⑪ TERMINAISON — Rend la main, ou lève ImportIntrouvable.
+    [sort: non]"""
+    brut = _valeurs_du_contrat(racine, "CHARGEMENTS_DYNAMIQUES_DU_JUGE", dictionnaire=True)
+    sortie = {}
+    for cle, (sorte, valeur) in brut.items():
+        if sorte not in ("hors_empreinte", "noms_du_contrat"):    # « modules » (un nom écrit à la main) n'existe plus
+            raise ImportIntrouvable("CHARGEMENTS_DYNAMIQUES_DU_JUGE[%r] : sorte inconnue %r" % (cle, sorte))
+        sortie[cle] = (sorte, valeur)
+    return sortie
+
+
+def _valeurs_du_contrat(racine, nom, dictionnaire=False):
+    """Rend la valeur littérale d'un nom du contrat de la racine (les valeurs d'un dictionnaire, ou le dictionnaire).
+
+    ① RÔLE — Lire une constante de programmes/CONTRATS_DES_FICHIERS.py de la racine sans l'exécuter. ② CONTEXTE
+    D'APPEL — `_chargements_declares` ; `programmes_du_juge` (sorte « noms_du_contrat », MESUREURS_DU_JUGE).
+    ③ ENTRÉE — `racine`, `nom`, `dictionnaire` (rendre le dictionnaire entier). ④ CONDITIONS D'ENTRÉE — le nom est
+    affecté au niveau du module par une valeur littérale. ⑤ SORTIE — UNE valeur : le dictionnaire, ou la liste de ses
+    valeurs non None (d'une liste ou d'un tuple : ses éléments). [rend: 1] ⑥ TRAITEMENT — ast + literal_eval ; la
+    dernière affectation fait foi. ⑦ UNITÉ — —. ⑧ POURQUOI — voir `_chargements_declares`. ⑨ CE QUI CLOCHE — une
+    valeur calculée (non littérale) lève. ⑩ EFFET — Lit un fichier. ⑪ TERMINAISON — Rend la main ou lève
+    ImportIntrouvable. [sort: non]"""
+    import ast
+    chemin = os.path.join(racine, "programmes", "CONTRATS_DES_FICHIERS.py")
+    if not os.path.isfile(chemin):
+        raise ImportIntrouvable("programmes/CONTRATS_DES_FICHIERS.py absent de la racine %s : %s n'est pas lisible, "
+                                "l'empreinte du juge n'est pas calculée" % (racine, nom))
+    with open(chemin, encoding="utf-8-sig") as f:
+        t = ast.parse(f.read())
+    valeur, vu = None, False
+    for s in t.body:
+        if isinstance(s, ast.Assign) and any(isinstance(c, ast.Name) and c.id == nom for c in s.targets):
+            try:
+                valeur, vu = ast.literal_eval(s.value), True
+            except ValueError:
+                raise ImportIntrouvable("%s du contrat n'est pas une valeur littérale" % nom)
+    if not vu:
+        raise ImportIntrouvable("%s absent de programmes/CONTRATS_DES_FICHIERS.py de la racine %s" % (nom, racine))
+    if dictionnaire:
+        return dict(valeur)
+    vals = valeur.values() if isinstance(valeur, dict) else valeur
+    return [v for v in vals if v is not None]
+
+
 def empreintes_du_code(racine, chemin_signal):
-    """Rend l'empreinte, sans ses textes, du code des TROIS programmes du juge et celle du module de signal d'une fiche.
+    """Rend l'empreinte, sans ses textes, du code de TOUS les programmes du juge et celle du module de signal d'une fiche.
 
     ① RÔLE — Remplir `empreinte_code_juge` et `empreinte_code_signal` (contrat : « la règle figée : l'empreinte du code
-      du juge… et celle du code du signal (sans ses textes) »). L'empreinte du juge couvre TOUS les programmes de
-      `CONTRATS_DES_FICHIERS.PROGRAMMES_DU_JUGE` (A-1198).
+      du juge… et celle du code du signal (sans ses textes) »). L'empreinte du juge couvre TOUS les fichiers que rend
+      `programmes_du_juge` : la fermeture des imports des trois racines `CONTRATS_DES_FICHIERS.PROGRAMMES_DU_JUGE`
+      (A-1198, complétée par A-1257).
     ② CONTEXTE D'APPEL — `preparer_une_declaration` (l'écrivain) et `lire_la_declaration` (le lecteur, qui la
-      recalcule au moment du regard) ; les épreuves B3, B du bloc 5A, J et M1JUGE.
+      recalcule au moment du regard) ; `JUGER_UNE_FICHE` (affichage du verdict) ; les épreuves B3, B du bloc 5A, J,
+      M1JUGE et EMPREINTE_DU_JUGE.
     ③ ENTRÉE — `racine` · `chemin_signal` : la case `module_signal` de la fiche, relative à la racine.
-    ④ CONDITIONS D'ENTRÉE — `<racine>/emp.py`, chaque programme de PROGRAMMES_DU_JUGE et le signal existent.
+    ④ CONDITIONS D'ENTRÉE — `<racine>/emp.py`, chaque fichier de `programmes_du_juge(racine)` et le signal existent.
     ⑤ SORTIE — DEUX valeurs : l'empreinte du juge et celle du signal, 16 caractères hexadécimaux chacune.
       [rend: 2]
-    ⑥ TRAITEMENT — ① charger `emp.py` de la racine · ② pour chaque programme de PROGRAMMES_DU_JUGE, dans l'ordre de
-      la liste : « chemin=empreinte » (`emp.empreinte`, code sans textes) · ③ l'empreinte du juge = les seize premiers
-      caractères du sha256 de ces lignes jointes par un saut de ligne, précédées de l'étiquette « juge-v2 » ·
-      ④ l'empreinte du signal = `emp.empreinte` du module de signal.
+    ⑥ TRAITEMENT — ① charger `emp.py` de la racine · ② `programmes_du_juge(racine)` : la liste triée · ③ pour chaque
+      fichier, dans cet ordre : « chemin=empreinte » (`emp.empreinte`, code sans textes) · ④ l'empreinte du juge = les
+      seize premiers caractères du sha256 de ces lignes jointes par un saut de ligne, précédées de l'étiquette
+      « juge-v3 » · ⑤ l'empreinte du signal = `emp.empreinte` du module de signal.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Décision de Jean-Luc du 03-12-2026 à 08h27 (A-1198) : sans les trois programmes, « on pourrait
-      modifier le calcul du verdict après la déclaration » sans que cela se voie — la grille vit dans MODULE_JUGEMENT,
-      la porte du regard dans JUGER_UNE_FICHE. La liste vient d'une seule source (R-708). `emp.py` est la seule
-      définition de l'empreinte d'un fichier : une seconde façon de calculer divergerait (R-708). Sans les textes :
-      une fiche explicative corrigée ne change pas la règle. L'étiquette « juge-v2 » est dans le texte haché : une
-      empreinte de l'ancienne forme (JUGE_DES_STRATEGIES seul) ne peut pas être prise pour la nouvelle.
-    ⑨ CE QUI CLOCHE — ① Les autres modules que le juge charge (positions, statistiques, contrôle 2, compte de k, quand
-      jouer…) ne sont toujours pas couverts : la décision A-1198 nomme trois programmes, pas davantage (BACKLOG).
-      ② Toute déclaration écrite avant ce changement porte l'empreinte de l'ancienne forme : elle devient NON
-      JUGEABLE à la lecture (attendu : D1 d'IND-001-RETEST, que D1BIS remplacera).
-    ⑩ EFFET — Lit quatre fichiers et `emp.py`.
-    ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError si un fichier manque. Aucun appel ne boucle.
+    ⑧ POURQUOI — Décision de Jean-Luc du 03-12-2026 à 08h27 (A-1198) : sans les programmes du juge, « on pourrait
+      modifier le calcul du verdict après la déclaration » sans que cela se voie. Décision de Jean-Luc du 04-12-2026 à
+      20h20 (A-1257, « 1 » à « La photo couvre automatiquement tous les programmes que le juge utilise ») : le trou R4-3
+      du RELU de Cowork du 04-12-2026 — MODULE_SHARPE_DEGONFLE, MODULE_SURAPPRENTISSAGE, MODULE_COURBE_DU_COMPTE, que
+      le juge appelle, n'étaient pas photographiés. La liste vient d'une seule source, `programmes_du_juge` (R-708).
+      `emp.py` est la seule définition de l'empreinte d'un fichier (R-708). Sans les textes : une fiche explicative
+      corrigée ne change pas la règle. L'étiquette « juge-v3 » est dans le texte haché : une empreinte d'une forme
+      ancienne (« juge-v2 », trois programmes ; ou JUGE_DES_STRATEGIES seul) ne peut pas être prise pour la nouvelle.
+    ⑨ CE QUI CLOCHE — ① Toute déclaration écrite avant ce changement porte l'empreinte d'une forme ancienne : à la
+      lecture, `lire_la_declaration` la rend NON JUGEABLE, champ `empreinte_code_juge` (« le code a changé depuis la
+      déclaration ») — attendu : la dernière D1BIS d'IND-001-RETEST est à refaire, une fois, après l'intégration des
+      autres branches. ② Plus de fichiers couverts = plus de changements qui rendent une déclaration NON JUGEABLE :
+      toucher à n'importe lequel des fichiers de la fermeture entre déclaration et verdict l'invalide (voulu). ③ Les
+      limites de la fermeture sont celles de `programmes_du_juge` (⑨). ④ Environ une seconde par appel (deux
+      analyses de chaque fichier), mesuré le 04-12-2026.
+    ⑩ EFFET — Lit les fichiers de la fermeture, `emp.py` et le module de signal.
+    ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError si un fichier manque, ImportIntrouvable (une ValueError) si
+      la fermeture ne se calcule pas. Aucun appel ne boucle.
       [sort: non]
     """
     import hashlib
@@ -102,13 +788,166 @@ def empreintes_du_code(racine, chemin_signal):
     emp = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(emp)
     lignes = []
-    for chemin in C.PROGRAMMES_DU_JUGE:
+    for chemin in programmes_du_juge(racine):
         with open(os.path.join(racine, chemin), encoding="utf-8") as f:
             lignes.append("%s=%s" % (chemin, emp.empreinte(f.read())))
-    juge = hashlib.sha256(("juge-v2\n" + "\n".join(lignes)).encode("utf-8")).hexdigest()[:16]
+    juge = hashlib.sha256(("juge-v3\n" + "\n".join(lignes)).encode("utf-8")).hexdigest()[:16]
     with open(os.path.join(racine, chemin_signal), encoding="utf-8") as f:
         signal = emp.empreinte(f.read())
     return juge, signal
+
+
+_FENETRES = []          # les relevés ouverts par `fenetre_des_chargements` (une pile : les fenêtres s'emboîtent)
+_CROCHET = {"pose": False, "dedans": False}
+_RE_PYTHON = re.compile(r"python[0-9.]*(\.exe)?$", re.IGNORECASE)
+
+
+def _crochet_des_chargements(evenement, args):
+    """Le crochet d'audit de Python (`sys.addaudithook`) : relève, pendant une fenêtre ouverte, ce qui s'exécute.
+
+    ① RÔLE — Voir les fichiers RÉELLEMENT chargés au jugement, quelle que soit la façon de les charger (point ① (c) du
+      superviseur R-759 du 04-12-2026). ② CONTEXTE D'APPEL — Python lui-même, à chaque événement d'audit du processus,
+      après `fenetre_des_chargements` (posé une fois). ③ ENTRÉE — `evenement`, `args` : ceux de l'audit de Python.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune valeur. [rend: rien]
+    ⑥ TRAITEMENT — Rien si aucune fenêtre n'est ouverte. Sinon : « exec » → le fichier du code exécuté
+      (`co_filename`) ; « open » d'un « .pyc » → le source dont il est le cache (`source_from_cache`), ou le « .pyc »
+      lui-même si ce source n'existe pas ; « subprocess.Popen » d'un exécutable Python → noté comme processus enfant.
+      Chaque chemin est ramené, s'il est sous une des racines de la fenêtre, à un chemin relatif ; le reste (la
+      bibliothèque standard, numpy) est ignoré.
+    ⑦ UNITÉ — Des chemins relatifs à la racine. ⑧ POURQUOI — L'événement « exec » est levé par CHAQUE exécution d'un
+      module (import ordinaire, `exec_module` de `charger_module`, `runpy.run_path`), sous n'importe quel nom ou
+      alias : c'est la seule source qui ne dépend pas de la façon d'écrire le chargement (mesuré le 04-12-2026 sous
+      Python 3.13 : import, `spec_from_file_location`, `run_path` lèvent « exec » ; un module déjà en cache, non).
+    ⑨ CE QUI CLOCHE — ① Un crochet d'audit ne se retire pas : il reste posé, muet hors fenêtre. ② Une erreur dans le
+      crochet est GARDÉE dans le relevé (« erreurs ») et rend la contre-vérification négative — jamais avalée.
+    ⑩ EFFET — Écrit dans les relevés ouverts. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    if not _FENETRES or _CROCHET["dedans"] or evenement not in ("exec", "open", "subprocess.Popen"):
+        return
+    _CROCHET["dedans"] = True
+    try:
+        if evenement == "subprocess.Popen":
+            programme = os.path.basename(str(args[0] or (list(args[1])[:1] or [""])[0]))
+            if _RE_PYTHON.search(programme) or os.path.realpath(str(args[0] or "")) == os.path.realpath(sys.executable):
+                for releve in _FENETRES:
+                    releve["enfants"].append(" ".join(map(str, list(args[1]))))
+            return
+        if evenement == "exec":
+            chemin = getattr(args[0], "co_filename", None)
+        else:
+            chemin = args[0] if isinstance(args[0], str) else None
+            if not chemin or not chemin.endswith(".pyc"):
+                return
+            import importlib.util
+            try:
+                source = importlib.util.source_from_cache(chemin)
+                chemin = source if os.path.isfile(source) else chemin
+            except ValueError:
+                pass                    # un « .pyc » hors de __pycache__ : relevé tel quel
+        if not chemin or chemin.startswith("<"):
+            return                      # code écrit en texte (`exec("…")`) : sans fichier, hors de portée (⑨ de la fenêtre)
+        reel = os.path.realpath(os.path.abspath(chemin))
+        for releve in _FENETRES:
+            for racine in releve["racines"]:
+                if reel.startswith(racine + os.sep):
+                    releve["executes"].add(os.path.relpath(reel, racine).replace(os.sep, "/"))
+                    break
+    except Exception as e:  # noqa: BLE001 — gardée, jamais avalée (⑨ ②)
+        for releve in _FENETRES:
+            releve["erreurs"].append("%s: %s" % (type(e).__name__, e))
+    finally:
+        _CROCHET["dedans"] = False
+
+
+class fenetre_des_chargements:
+    """Ouvre, le temps d'un `with`, le relevé des fichiers réellement chargés par le processus.
+
+    ① RÔLE — La contre-vérification au moment du jugement (point ① (c) du superviseur R-759 du 04-12-2026) : la
+      porte du juge (`JUGER_UNE_FICHE.juger_une_fiche`, `juger_un_envoi`) juge DANS cette fenêtre, puis confronte le
+      relevé à l'empreinte par `chargements_hors_empreinte`.
+    ② CONTEXTE D'APPEL — `with D.fenetre_des_chargements(racine) as releve:` ; l'épreuve EMPREINTE_DU_JUGE (E8).
+    ③ ENTRÉE — `racine` : la racine jugée. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — `__enter__` rend UNE valeur, le relevé : {« racines » : (la racine jugée, le dépôt du code qui tourne),
+      « executes » : {chemins relatifs}, « enfants » : [lignes de commande de processus Python lancés],
+      « erreurs » : [erreurs du crochet]}. [rend: 1]
+    ⑥ TRAITEMENT — poser une fois le crochet `_crochet_des_chargements` ; empiler le relevé ; le dépiler à la sortie,
+      exception ou non.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — L'analyse statique (`programmes_du_juge`) ne voit pas un chargement écrit sous un alias
+      (`from JUGE_DES_STRATEGIES import charger_module as _cm`), un chargeur rangé dans une variable
+      (`f = JS.charger_module`), un `trouver` sur une autre base, ni un homonyme apparu entre l'empreinte et le
+      chargement : le relevé de ce qui s'exécute les voit tous (mesuré, épreuve E8). Les DEUX racines sont relevées :
+      celle qu'on juge et celle du code qui tourne (`ICI/..`), qui ne sont pas toujours la même (une épreuve joue un
+      dépôt fabriqué).
+    ⑨ CE QUI CLOCHE — CE QUE LA FENÊTRE NE VOIT PAS : ① un module du dépôt DÉJÀ chargé dans le processus avant la
+      fenêtre et repris du cache (`sys.modules`) par un chargement dynamique — aucun événement « exec » ; ② du code
+      écrit en texte puis exécuté (`exec(open(f).read())`) : « exec » sans fichier ; ③ ce que charge un processus
+      ENFANT : il n'est que NOTÉ (« enfants »), et `chargements_hors_empreinte` le compte hors empreinte — le côté
+      strict ; ④ un fil d'exécution (thread) d'un autre travail du même processus pendant la fenêtre serait relevé
+      avec le jugement (le côté strict).
+    ⑩ EFFET — Pose un crochet d'audit au processus (une fois, irréversible, muet hors fenêtre).
+    ⑪ TERMINAISON — Rend la main. [sort: non]"""
+
+    def __init__(self, racine):
+        """Garde la racine. ① RÔLE — préparer la fenêtre. ② CONTEXTE D'APPEL — `with`. ③ ENTRÉE — `racine`.
+        ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune valeur. [rend: rien] ⑥ TRAITEMENT — les deux racines, en chemins
+        réels. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la classe. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        racines = [os.path.realpath(os.path.abspath(racine)), os.path.realpath(os.path.dirname(ICI))]
+        self.releve = {"racines": tuple(dict.fromkeys(racines)), "executes": set(), "enfants": [], "erreurs": []}
+
+    def __enter__(self):
+        """Ouvre la fenêtre. ① RÔLE — commencer le relevé. ② CONTEXTE D'APPEL — `with`. ③ ENTRÉE — —.
+        ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le relevé. [rend: 1] ⑥ TRAITEMENT — poser le crochet
+        une fois, empiler. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la classe. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — le crochet.
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        if not _CROCHET["pose"]:
+            sys.addaudithook(_crochet_des_chargements)
+            _CROCHET["pose"] = True
+        _FENETRES.append(self.releve)
+        return self.releve
+
+    def __exit__(self, *_exc):
+        """Ferme la fenêtre. ① RÔLE — finir le relevé. ② CONTEXTE D'APPEL — `with`. ③ ENTRÉE — l'exception éventuelle.
+        ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : False (l'exception continue). [rend: 1] ⑥ TRAITEMENT —
+        dépiler. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la classe. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —.
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        if self.releve in _FENETRES:
+            _FENETRES.remove(self.releve)
+        return False
+
+
+def chargements_hors_empreinte(racine, releve, modules_signal=()):
+    """Rend ce qui a été chargé au jugement HORS de l'empreinte du juge : la liste vide si tout y est.
+
+    ① RÔLE — Comparer les fichiers RÉELLEMENT chargés (relevé de `fenetre_des_chargements`) à la liste de l'empreinte
+      (`programmes_du_juge`) : un fichier qui en sort rend le jugement NON JUGEABLE (point ① (c) du superviseur R-759
+      du 04-12-2026 : « la seule propriété qui ferme d'un coup H1, H2 et le ③ »).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._contre_verifier_les_chargements`, après la grille, dans la fenêtre ;
+      l'épreuve EMPREINTE_DU_JUGE (E8).
+    ③ ENTRÉE — `racine` · `releve` : le relevé · `modules_signal` : les cases `module_signal` des fiches jugées
+      (relatives à la racine), couvertes par `empreinte_code_signal`.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : la liste triée des écarts, en phrases (« programmes/X.py », « processus Python enfant :
+      … », « fermeture non calculable : … », « crochet : … »). Vide = rien n'est sorti de l'empreinte. [rend: 1]
+    ⑥ TRAITEMENT — ① la fermeture (`programmes_du_juge`) plus les modules de signal ; une fermeture qui ne se calcule
+      pas est un écart · ② chaque fichier exécuté hors de cet ensemble · ③ chaque processus Python enfant · ④ chaque
+      erreur du crochet.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — R-734 : un contrôle qui n'a pas pu se faire ne rend jamais « tout va bien » ; d'où le
+      compte des enfants et des erreurs comme écarts.
+    ⑨ CE QUI CLOCHE — ① Ce que la fenêtre ne voit pas (⑨ de `fenetre_des_chargements`) ne sort pas ici. ② Les imports
+      du MODULE DE SIGNAL qui ne sont pas dans la fermeture du juge sortent (le côté strict : l'empreinte du signal ne
+      couvre que son fichier). ③ La fermeture est recalculée ici, après le jeu : un fichier ajouté au dépôt PENDANT le
+      jugement est confronté à la fermeture d'après.
+    ⑩ EFFET — Lit les fichiers de la fermeture. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    ecarts = []
+    try:
+        liste = set(programmes_du_juge(racine))
+    except (ValueError, OSError, SyntaxError) as e:
+        return ["fermeture non calculable : %s: %s" % (type(e).__name__, e)]
+    liste |= {m.strip().replace(os.sep, "/") for m in modules_signal if m and m.strip()}
+    ecarts += sorted(f for f in releve["executes"] if f not in liste)
+    ecarts += ["processus Python enfant (ses chargements ne sont pas vus) : %s" % c for c in releve["enfants"]]
+    ecarts += ["crochet : %s" % e for e in releve["erreurs"]]
+    return ecarts
 
 
 def defauts_par_champ(ligne):

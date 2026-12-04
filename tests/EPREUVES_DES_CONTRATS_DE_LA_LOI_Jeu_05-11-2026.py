@@ -94,7 +94,9 @@ def verdict_etalon():
     """
     epoque = {"type_de_marche": "HAUSSE_CALME", "debut": "2000-01-03", "fin": "2007-12-31", "n_seances": 2009,
               "n_operations": 20, "observations_retenues": 20, "gain_moyen_eur": 100.0, "p_perdante": 0.4,
-              "gagnante": True, "note": ""}   # A-1197 ; n_seances, observations_retenues : E3 du superviseur, 03-12-2026
+              "gagnante": True, "note": "",   # A-1197 ; n_seances, observations_retenues : E3 du superviseur, 03-12-2026
+              # A-1255 (04-12-2026, 20h14) : la colonne « pertes plus fréquentes qu'ailleurs » du contrat
+              "p_pertes_plus_frequentes": 0.3, "alerte_pertes_plus_frequentes": ""}
     return {
         "regle": "R-505 v1 du 04-11-2026", "date_verdict": REGARD, "fiche_id": "C5E10-QA-V1", "cas": "1",
         "declaration": {"date_declaration": "2026-11-10T09:00:00+01:00", "empreinte": "0123456789abcdef"},

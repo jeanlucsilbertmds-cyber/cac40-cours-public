@@ -91,10 +91,13 @@ def rendu_type():
     """Un rendu de grille fabriqué, aux valeurs connues. ⑤ SORTIE — un dictionnaire."""
     ep = [{"type_de_marche": "HAUSSE_CALME", "debut": "2025-06-02", "fin": "2025-12-31", "n_seances": 139,
            "n_operations": 12, "observations_retenues": 11, "gain_moyen_eur": 410.0, "p_perdante": 0.08,
-           "gagnante": True, "note": ""},
+           "gagnante": True, "note": "",
+           # A-1255 (04-12-2026, 20h14) : la colonne « pertes plus fréquentes qu'ailleurs » du contrat EPOQUE_DU_VERDICT
+           "p_pertes_plus_frequentes": 0.62, "alerte_pertes_plus_frequentes": ""},
           {"type_de_marche": "HAUSSE_AGITEE", "debut": "2025-06-10", "fin": "2025-07-01", "n_seances": 15,
            "n_operations": 3, "observations_retenues": 3, "gain_moyen_eur": -120.0, "p_perdante": 0.4,
-           "gagnante": False, "note": "trop peu pour prouver une perte"}]
+           "gagnante": False, "note": "trop peu pour prouver une perte",
+           "p_pertes_plus_frequentes": 0.2, "alerte_pertes_plus_frequentes": ""}]
     return {"verdict": "NON TRANCHÉE", "motif": "MESURE MANQUANTE sharpe_degonfle",
             "premier_controle_bloquant": "sharpe_degonfle", "seuil_de_preuve": 0.025, "seuil_du_hasard": 0.025,
             "non_terminees": {"n": 0},
@@ -250,9 +253,12 @@ def a8():
 @cas("A9")
 def a9():
     e, v, _c, _r = AV.afficher_les_types_de_marche(rendu_type(), mesures_type())
-    ok("A9 AFF-9 résultat par type (deux types) et PBO 0,12", e == "MONTRE" and v["pbo"] == 0.12
+    ok("A9 AFF-9 résultat par type (deux types), colonne « pertes plus fréquentes qu'ailleurs » (A-1255) et PBO 0,12", e == "MONTRE" and v["pbo"] == 0.12
        and [t["type_de_marche"] for t in v["par_type"]] == ["HAUSSE_CALME", "HAUSSE_AGITEE"]
-       and v["par_type"][1]["p_perdante"] == 0.4, (e, v))
+       and v["par_type"][1]["p_perdante"] == 0.4
+       # A-1255 : la colonne « pertes plus fréquentes qu'ailleurs » est montrée, avec son intitulé
+       and v["par_type"][0]["p_pertes_plus_frequentes"] == 0.62 and v["par_type"][1]["alerte_pertes_plus_frequentes"] == ""
+       and v["intitules"]["p_pertes_plus_frequentes"] == "pertes plus fréquentes qu'ailleurs", (e, v))
 
 
 @cas("A10")
@@ -461,6 +467,9 @@ SABOTAGES = [
     ("S11_types_sans_p_perdante", "AFFICHER_LE_VERDICT.py",
      '("type_de_marche", "gain_moyen_eur", "p_perdante", "gagnante", "note")',
      '("type_de_marche", "gain_moyen_eur", "gagnante", "note")', "A9"),
+    # A-1255 (04-12-2026, 20h14) : l'afficheur perd la colonne « pertes plus fréquentes qu'ailleurs »
+    ("S11b_types_sans_colonne_du_signe", "AFFICHER_LE_VERDICT.py",
+     '"note") + C.COLONNES_DES_PERTES_PLUS_FREQUENTES', '"note")', "A9"),
     ("S12_sortino_remplace", "AFFICHER_LE_VERDICT.py", '{"sortino": m.get("sortino"), "calmar": m.get("calmar")}',
      '{"sortino": m.get("kelly"), "calmar": m.get("calmar")}', "A10"),
     ("S13_minimum_perdu", "AFFICHER_LE_VERDICT.py", 'n = d.get("minimum_a_782", c.get("seuil"))',

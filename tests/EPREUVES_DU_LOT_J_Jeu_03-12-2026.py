@@ -37,6 +37,44 @@ LES CAS, un par fonction nommée dans le fragment de grille PLAN_R505/preuves/GR
                              opération → PASSE et la note s'affiche ; trente pertes → BLOQUE ; deux stops dans une
                              stratégie saine PASSENT, seuls (A-1241) ET par les deux appelants, le contrôle 3 du jour
                              même et le contrôle après coup (N20 du superviseur de la réunion 3 : SJ13, SJ14).
+  J5  E4-3                   le TEST DU SIGNE (A-1246, Jean-Luc, 04-12-2026 à 00h13, « 1 » à l'option « Ajouter le
+                             test du signe ») — DEPUIS A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement
+                             l'afficher ») il NE BLOQUE PLUS : seul Student (A-1241) décide du statut PERDANT ; le signe
+                             remplit la colonne « pertes plus fréquentes qu'ailleurs » (sa p, et ⚠️ sous le seuil) :
+                             (a) le cas MESURÉ par la réunion 3 (N18) — 18 × +3 700 € et 12 × −2 800 €, un type de 30
+                             pertes de −300 à −503 € → PASSE (Student p ≈ 0,18) avec ⚠️ affiché, aussi par les deux
+                             appelants ; (b) une stratégie qui perd 60 % du temps partout, un type à 60 % de
+                             pertes → PASSE (hypothèse nulle = fréquence de la stratégie, pas un demi) ; (c) les deux
+                             stops de N18 : p de Student identique au calcul d'A-1241, signe p ≈ 0,19 → PASSE ;
+                             (e) un trade à 0 € n'est pas une perte ; (f) le signe lit le seuil REÇU (pas 0,05 recopié) ;
+                             AVEC A-1252 (Jean-Luc, 04-12-2026 à 19h30, « 1 » à « Garder la virgule ») et les
+                             conditions du superviseur de l'essai signe qu'elle retient :
+                             (g) nombre retenu INCONNU (cinq stops identiques) → INCONNU, le signe ne tranche pas ;
+                             (h) Student « trop peu » (une seule perte dans une stratégie qui perd moins de 5 % du
+                             temps) → PASSE, le signe ne bloque pas (R-505 v2 ⓔ) ;
+                             (i) la bêta incomplète rend la queue binomiale EXACTE sur des entiers (≥ 20 cas calculés
+                             en fractions, écart < 1e-12) ;
+                             (j) LA VIRGULE : 30 pertes valant 4,6 observations, fréquence 0,5 → p = 0,5^4,6 ≈ 0,041
+                             (forme fermée I_q(k, 1) = q^k), et 7 pertes sur 10 valant 10/3 observations → forme
+                             fermée I_q(k, 2) ; (k) cinq grappes de six trades ouverts ensemble (1 gagnante, 4
+                             perdantes) : 5 observations retenues, signe p = 0,337 → PASSE (compté un par un : 0,017) ;
+                             (l) N25 : un type qui GAGNE en moyenne (+1 000 €) et perd plus souvent que la stratégie
+                             → PASSE ; un type de gain moyen EXACTEMENT nul → PASSE (strictement négatif exigé) ;
+                             (m) N26 : seuil = p du signe exactement → pas d'alerte ; le flottant juste au-dessus → ⚠️ ;
+                             (n) le cas concret du superviseur SIGNE3 : 26 × −300 € et 4 × +1 500 € (rentable en
+                             moyenne dans sa loi) → PASSE (Student p ≈ 0,45) avec ⚠️ (signe p ≈ 0,00016) ;
+                             (o) le cas manquant du superviseur SIGNE3 : seul le nombre retenu de la STRATÉGIE est
+                             inconnu → INCONNU, colonne INCONNU (A-1255 ③). Dans (b) à (m), « pas d'alerte » remplace
+                             l'ancien « PASSE » là où le type passait parce que le signe ne bloquait pas.
+  J6  E4-3                   la colonne au contrat (A-1255 ; « ce qui se partage se déclare ») : intitulé, trois
+                             alertes, deux champs de EPOQUE_DU_VERDICT ; l'écrivain (`perte_a_coup_sur_d_un_type`), la
+                             grille, le lecteur (AFFICHER_LE_VERDICT, AFF-9) et le vérificateur des verdicts s'y
+                             confrontent ; une ligne hors contrat dans les SEULES lignes du jour même est nommée (R2
+                             du superviseur SIGNE4, 04-12-2026 : SJ39).
+  J7  E4-3                   PROPRIÉTÉ (R1 du superviseur SIGNE4, 04-12-2026) : sur les cas de J4 et J5 et un cas de
+                             frontière (Student p ≈ 0,061), remplacer la p du signe par 0, 1 ou « non calculable » ne
+                             change aucun statut, ni l'état des deux appelants ; un témoin prouve que la doublure est
+                             lue. SJ37 et SJ38 (Y1, Y2 du superviseur : reblocages PARTIELS) doivent mordre.
 LES SABOTAGES (R-731) : chacun fausse UN programme d'une copie, rejoue ses cas visés par le protocole « --un-cas » ;
 au moins un doit tomber.
 
@@ -50,7 +88,19 @@ au moins un doit tomber.
   (03-12-2026) et NON CHANGÉ : un type dont toutes les opérations ont le MÊME gain (cinq stops identiques) a des
   observations indépendantes INCONNUES (`observations_independantes` : « ressemblance sans sens ») et rend le contrôle
   INCONNU, comme `controle_des_types_de_marche` depuis toujours ; deux pertes DIFFÉRENTES suffisent à « perdant à coup
-  sûr » (Student à 1 degré de liberté). Signalé au superviseur.
+  sûr » (Student à 1 degré de liberté). Signalé au superviseur. DU 04-12-2026 à 00h28 (A-1246) À A-1252 : le test du
+  signe rendait ce type PERDANT (J5 (g) : cinq stops à −2 800 € dans 18 × +3 700 / 12 × −2 800, signe p = 0,027) ;
+  DEPUIS A-1252 (04-12-2026, 19h30) il redevient INCONNU : sans nombre retenu, le signe ne tranche pas (A-1113).
+  ④ SJ19 et SJ20 ont été RETOURNÉS par A-1252 : ils sabotaient « le signe ne bloque plus quand Student dit trop peu /
+  mesure manquante » ; ils sabotent désormais l'inverse — le signe qui bloque quand Student dit « trop peu » (SJ19), le
+  signe qui tranche sur un nombre retenu INCONNU (SJ20). Les anciennes ancres n'existent plus dans le code.
+  ⑤ A-1255 (04-12-2026, 20h14) : le signe ne bloque plus. Les sabotages qui visaient la variable du BLOCAGE
+  (`par_le_signe`, disparue) — SJ15, SJ18, SJ21, SJ22, SJ23 — sont RECALÉS sur la variable de l'ALERTE (`alerte`), même
+  geste ; SJ19 vise la remise à zéro de l'alerte quand Student dit « trop peu ». Leurs cas visés (a), (f), (h), (l),
+  (m) lisent désormais la colonne au lieu du statut : la preuve est gardée (chacun rougit encore). Neufs : SJ28 (le
+  signe rebloque), SJ29 et SJ30 (X1 et X2 du superviseur SIGNE3 transposés), SJ31 à SJ36 (la colonne au contrat).
+  ⑥ RÉUNION 8 (04-12-2026) : R1 et R2 du superviseur SIGNE4 (verdict DE FOND) — J7 (propriété) et J6 ⑤bis ; SJ37, SJ38,
+  SJ39 = ses Y1, Y2, Y3. DÉLÉGUÉ — À REVOIR PAR JEAN-LUC (A-1160).
 ⑩ EFFET — Dossiers temporaires, effacés. ⑪ TERMINAISON — Rend la main ; chaque sous-processus est borné (300 s).
 """
 import datetime as dt
@@ -342,7 +392,404 @@ def j4(racine):
                                           "dans une stratégie passent (p = %.3g, A-1241)" % ligne.get("p_perdante"))
 
 
-CAS = [("J1", j1), ("J2", j2), ("J3", j3), ("J4", j4)]
+def j5(racine):
+    """E4-3 : le test du signe (A-1246, à virgule par A-1252) est CALCULÉ et AFFICHÉ dans la colonne « pertes plus
+    fréquentes qu'ailleurs » ; depuis A-1255 il NE BLOQUE PLUS : seul Student (A-1241) décide du statut PERDANT.
+    ① RÔLE — ① du fichier, J5. ② CONTEXTE D'APPEL — `main`, `--un-cas J5`. ③ ENTRÉE — la racine.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : vrai/faux, le détail. [rend: 2] ⑥ TRAITEMENT — (a) la fonction
+    partagée puis les deux appelants sur le cas N18 ; (b) la stratégie à 60 % de pertes ; (c) N18 deux stops ; (e) le
+    zéro ; (f) un seuil reçu de 1e-6 ; (g) à (m) A-1252 et les conditions du superviseur ; (n) le cas concret du
+    superviseur SIGNE3 ; (o) le cas manquant du superviseur SIGNE3 (voir l'en-tête du fichier).
+    ⑦ UNITÉ — euros ; probabilités ; observations. ⑧ POURQUOI — A-1246, A-1252, A-1255 ; cas (a) mesuré par la réunion 3
+    (SUPERVISEUR_REU3.md, N18 : Student regroupé p = 0,181) ; N25, N26 (SUPERVISEUR_SIGNE.md) ; points ② ④ ⑤ de
+    SUPERVISEUR_SIGNE3.md ; R-731.
+    ⑨ CE QUI CLOCHE — chiffres synthétiques ; (b) prouve l'hypothèse nulle sur UN cas, pas son calibrage.
+    ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    J, C = _modules(racine)
+    faux = []
+    A = "alerte_pertes_plus_frequentes"
+    P = "p_pertes_plus_frequentes"
+    strategie = _ops([3700.0] * 18 + [-2800.0] * 12)
+    # (a) le cas N18 mesuré : 30 pertes de −300 à −503 € (PERTES) — Student passe (p ≈ 0,18) ; le signe (p ≈ 2e-5)
+    # NE BLOQUE PLUS (A-1255) : le type PASSE, et la colonne affiche ⚠️ (SJ15, SJ28 le défont)
+    petites = _ops(PERTES, debut="2032-01-05")
+    ligne = {}
+    st, r = J.perte_a_coup_sur_d_un_type(petites, CAS_SEUIL, ligne, strategie + petites)
+    if st != "PASSE" or r != "" or not (ligne.get("p_perdante") or 0) > CAS_SEUIL or ligne.get(A) != "⚠️" \
+            or not (ligne.get(P) if ligne.get(P) is not None else 1) < CAS_SEUIL:
+        faux.append("(a) cas N18 : %s p_student=%s colonne=%r/%r %r" % (st, ligne.get("p_perdante"), ligne.get(A),
+                                                                      ligne.get(P), r[:160]))
+    p_a = ligne.get("p_perdante")
+    ops_a, ou_a = _ou({"HAUSSE_CALME": strategie, "BAISSE_AGITEE": petites})
+    r_jm = J.controle_ou_la_version_joue(ops_a, ou_a, CAS_SEUIL)
+    r_ac = J.controle_des_types_de_marche(ops_a, {o["date_entree"]: t for t, l in (("HAUSSE_CALME", strategie),
+                                                                                 ("BAISSE_AGITEE", petites)) for o in l},
+                                          CAS_SEUIL)
+    for nom_c, rc_, champ in (("jour même", r_jm, "types"), ("après coup", r_ac, "epoques")):
+        l_ = {l["type_de_marche"]: l for l in (rc_.get("detail") or {}).get(champ, [])}
+        if rc_["etat"] != "PASSE" or l_.get("BAISSE_AGITEE", {}).get(A) != "⚠️" \
+                or l_.get("HAUSSE_CALME", {}).get(A) != "":
+            faux.append("(a) par le contrôle %s : %s %s %r" % (nom_c, rc_["etat"], rc_["raison"][:120],
+                                                              {k: v.get(A) for k, v in l_.items()}))
+    # (b) 60 % de pertes partout (gains +1 600 €, pertes −1 000 €) ; le type : 40 gains, 60 pertes → PASSE, pas d'alerte
+    ailleurs = _ops([1600.0] * 16 + [-1000.0] * 24)
+    type_b = _ops([1600.0] * 40 + [-1000.0] * 60, debut="2032-01-05")
+    ligne_b = {}
+    st_b, r_b = J.perte_a_coup_sur_d_un_type(type_b, CAS_SEUIL, ligne_b, ailleurs + type_b)
+    sg_b = J.probabilite_de_perte_par_le_signe([o["net"] for o in type_b], [o["net"] for o in ailleurs + type_b],
+                                              J.observations_independantes(type_b)["n_observations"])
+    if st_b != "PASSE" or abs(sg_b["frequence_de_perte"] - 0.6) > 1e-12 or not sg_b["p_signe"] > CAS_SEUIL \
+            or ligne_b.get(A) != "":
+        faux.append("(b) 60 %% de pertes partout : %s %s %r %r" % (st_b, sg_b, ligne_b.get(A), r_b[:120]))
+    # (c) N18 : les deux stops — la p de Student est exactement celle d'A-1241 ; signe p = (14/32)² ≈ 0,19 : pas d'alerte
+    deux = _ops([-2105.0, -2110.0], debut="2031-06-02", pas=30)
+    ligne_c = {}
+    st_c, _r = J.perte_a_coup_sur_d_un_type(deux, CAS_SEUIL, ligne_c, strategie + deux)
+    tous_c = strategie + deux
+    p_1241 = J.probabilite_epoque_perdante([o["net"] for o in deux], J.observations_independantes(deux)["n_observations"],
+                                           [o["net"] for o in tous_c],
+                                           J.observations_independantes(tous_c)["n_observations"])["p_perdante"]
+    sg_c = J.probabilite_de_perte_par_le_signe([-2105.0, -2110.0], [o["net"] for o in tous_c],
+                                              J.observations_independantes(deux)["n_observations"])
+    if st_c != "PASSE" or ligne_c.get("p_perdante") != p_1241 or abs(sg_c["p_signe"] - (14 / 32) ** 2) > 1e-12 \
+            or ligne_c.get(A) != "" or ligne_c.get(P) != sg_c["p_signe"]:
+        faux.append("(c) N18 : %s p=%s (A-1241 : %s) signe %s colonne %r/%r" % (
+            st_c, ligne_c.get("p_perdante"), p_1241, sg_c, ligne_c.get(A), ligne_c.get(P)))
+    # (e) un trade à 0 € n'est pas une perte : cinq zéros dans une stratégie qui perd une fois sur dix → aucune perte
+    sg_e = J.probabilite_de_perte_par_le_signe([0.0] * 5, [0.0] * 5 + [500.0] * 4 + [-500.0], 5)
+    if (sg_e["pertes"], sg_e["p_signe"], sg_e["frequence_de_perte"]) != (0, 1.0, 0.1):
+        faux.append("(e) zéro : %s" % sg_e)
+    # (f) l'alerte compare au seuil REÇU : à 1e-6, le cas (a) (p du signe ≈ 2,3e-5) n'a plus d'alerte (SJ18)
+    ligne_f = {}
+    st_f, r_f = J.perte_a_coup_sur_d_un_type(petites, 1e-6, ligne_f, strategie + petites)
+    if st_f != "PASSE" or ligne_f.get(A) != "":
+        faux.append("(f) seuil reçu 1e-6 : %s %r %r" % (st_f, ligne_f.get(A), r_f[:120]))
+    # (g) A-1252 : cinq stops IDENTIQUES, nombre retenu INCONNU (« ressemblance sans sens ») → INCONNU, le signe ne
+    # se mesure pas (A-1113) : colonne INCONNU, p nulle ; compté un par un, il aurait dit p ≈ 0,027 (SJ20 le remet)
+    cinq = _ops([-2800.0] * 5, debut="2032-01-05")
+    ligne_g = {}
+    st_g, r_g = J.perte_a_coup_sur_d_un_type(cinq, CAS_SEUIL, ligne_g, strategie + cinq)
+    sg_g = J.probabilite_de_perte_par_le_signe([o["net"] for o in cinq], [o["net"] for o in strategie + cinq], None)
+    if st_g != "INCONNU" or "MESURE MANQUANTE" not in r_g or sg_g["p_signe"] is not None \
+            or "MESURE MANQUANTE" not in (sg_g["motif"] or "") or (ligne_g.get(A), ligne_g.get(P)) != ("INCONNU", None):
+        faux.append("(g) nombre retenu inconnu : %s %r %s %r/%r" % (st_g, r_g[:160], sg_g, ligne_g.get(A), ligne_g.get(P)))
+    # (h) A-1252 (R-505 v2 ⓔ) : une seule perte, stratégie qui perd 1 fois sur 41 : Student « trop peu » → PASSE et PAS
+    # d'alerte, même si le signe dit p = 1/41 ≈ 0,024 < 0,05 — la p reste affichée (SJ19 remet l'alerte)
+    rare, une = _ops([900.0] * 39 + [-300.0]), _ops([-400.0], debut="2032-01-05")
+    ligne_h = {}
+    st_h, r_h = J.perte_a_coup_sur_d_un_type(une, CAS_SEUIL, ligne_h, rare + une)
+    sg_h = J.probabilite_de_perte_par_le_signe([-400.0], [o["net"] for o in rare + une], 1.0)
+    if st_h != "PASSE" or "trop peu" not in ligne_h.get("note", "") or not sg_h["p_signe"] < CAS_SEUIL \
+            or ligne_h.get(A) != "" or ligne_h.get(P) != sg_h["p_signe"]:
+        faux.append("(h) trop peu pour Student : %s %r %r %s %r/%r" % (st_h, ligne_h.get("note"), r_h[:120], sg_h,
+                                                                      ligne_h.get(A), ligne_h.get(P)))
+    # (i) A-1252 : sur des ENTIERS, la bêta incomplète rend EXACTEMENT la queue binomiale P(X ≥ k), calculée ici en
+    # fractions (aucun flottant) — 36 cas, écart < 1e-12 ; k = 0 → 1
+    from fractions import Fraction
+    pire, n_i = 0.0, 0
+    for n_ in (1, 2, 5, 12, 30, 52):
+        for k_ in sorted({0, 1, n_ // 2, n_}):
+            for perd, total in ((1, 41), (27, 60), (7, 10)):
+                q_ = Fraction(perd, total)
+                exact = sum(Fraction(math.comb(n_, i)) * q_ ** i * (1 - q_) ** (n_ - i) for i in range(k_, n_ + 1))
+                p_ = J.probabilite_de_perte_par_le_signe([-1.0] * k_ + [1.0] * (n_ - k_),
+                                                         [-1.0] * perd + [1.0] * (total - perd), n_)["p_signe"]
+                pire, n_i = max(pire, abs(p_ - float(exact))), n_i + 1
+    if n_i < 20 or not pire < 1e-12:
+        faux.append("(i) queue binomiale exacte : %d cas, écart max %.3g" % (n_i, pire))
+    # (j) A-1252, LA VIRGULE : 30 pertes valant 4,6 observations, fréquence 0,5 → I_0,5(4,6 ; 1) = 0,5^4,6 ≈ 0,0412
+    # (l'exemple présenté à Jean-Luc ; arrondis : 4 sur 4 → 0,0625, 5 sur 5 → 0,031, 4 sur 5 → 0,19) ; et 7 pertes sur
+    # 10 valant 10/3 observations : k = 7/3, n − k + 1 = 2 → forme fermée I_q(k, 2) = q^k (1 + k (1 − q))
+    sg_j = J.probabilite_de_perte_par_le_signe([-300.0] * 30, [-300.0] * 30 + [900.0] * 30, 4.6)
+    sg_j2 = J.probabilite_de_perte_par_le_signe([-300.0] * 7 + [900.0] * 3, [-300.0] * 10 + [900.0] * 10, 10 / 3)
+    k2 = 7 / 3
+    if abs(sg_j["p_signe"] - 0.5 ** 4.6) > 1e-12 or abs(sg_j["pertes_retenues"] - 4.6) > 1e-12 \
+            or abs(sg_j2["p_signe"] - 0.5 ** k2 * (1 + k2 * 0.5)) > 1e-12:
+        faux.append("(j) la virgule : %s · %s" % (sg_j, sg_j2))
+    # (k) A-1252, point 1 du superviseur : cinq grappes de six trades OUVERTS ENSEMBLE (1 gagnante, 4 perdantes) dans la
+    # stratégie de (a) : 5 observations retenues → signe p = 0,337 → PASSE, pas d'alerte ; compté un par un (24 sur
+    # 30) : 0,017 → aurait affiché ⚠️ (SJ24, SJ25 le remettent)
+    d0 = dt.date(2033, 1, 3)
+    grappes = []
+    for c_ in range(5):
+        for j_ in range(6):
+            g_ = (3700.0 if c_ < 1 else -2800.0) + 7 * j_ - 20
+            e_, s_ = d0 + dt.timedelta(days=10 * c_), d0 + dt.timedelta(days=10 * c_ + 5)
+            grappes.append({"net": g_, "net_glissement_paye": g_, "date_signal": e_.isoformat(),
+                            "date_entree": e_.isoformat(), "date_sortie": s_.isoformat(), "valeur": "X"})
+    ligne_k = {}
+    st_k, r_k = J.perte_a_coup_sur_d_un_type(grappes, CAS_SEUIL, ligne_k, strategie + grappes)
+    if st_k != "PASSE" or ligne_k.get("observations_retenues") != 5 or not ligne_k.get("gain_moyen_eur", 0) < 0 \
+            or not (ligne_k.get("p_perdante") or 0) > CAS_SEUIL or ligne_k.get(A) != "" \
+            or not (ligne_k.get(P) or 0) > CAS_SEUIL:
+        faux.append("(k) grappes : %s retenues=%s gain=%s p_student=%s colonne %r/%r %r" % (
+            st_k, ligne_k.get("observations_retenues"), ligne_k.get("gain_moyen_eur"), ligne_k.get("p_perdante"),
+            ligne_k.get(A), ligne_k.get(P), r_k[:120]))
+    # (l) N25 : l'alerte ⚠️ exige un gain moyen du type STRICTEMENT négatif. Un type de 40 trades (20 × +3 000,
+    # 20 × −1 000 : +1 000 € en moyenne) dans une stratégie qui gagne 75 % du temps ailleurs : signe p ≈ 0,021 < 0,05,
+    # mais le type GAGNE → pas d'alerte (SJ21) ; un type de gain moyen EXACTEMENT nul (29 × −100, 1 × +2 900) : signe
+    # p ≈ 1,6e-4, Student p = 0,5 → pas d'alerte (SJ22)
+    ailleurs_l = _ops([3700.0] * 60 + [-2800.0] * 20)
+    type_l = _ops([3000.0] * 20 + [-1000.0] * 20, debut="2032-01-05")
+    ligne_l = {}
+    st_l, r_l = J.perte_a_coup_sur_d_un_type(type_l, CAS_SEUIL, ligne_l, ailleurs_l + type_l)
+    sg_l = J.probabilite_de_perte_par_le_signe([o["net"] for o in type_l], [o["net"] for o in ailleurs_l + type_l],
+                                               ligne_l.get("observations_retenues"))
+    nul = _ops([-100.0] * 29 + [2900.0], debut="2032-01-05")
+    ligne_n = {}
+    st_n, r_n = J.perte_a_coup_sur_d_un_type(nul, CAS_SEUIL, ligne_n, strategie + nul)
+    sg_n = J.probabilite_de_perte_par_le_signe([o["net"] for o in nul], [o["net"] for o in strategie + nul],
+                                               ligne_n.get("observations_retenues"))
+    if st_l != "PASSE" or not ligne_l.get("gain_moyen_eur", 0) > 0 or not (sg_l["p_signe"] or 1) < CAS_SEUIL \
+            or ligne_l.get(A) != "":
+        faux.append("(l) N25 type gagnant : %s gain=%s %s %r %r" % (st_l, ligne_l.get("gain_moyen_eur"), sg_l,
+                                                                   ligne_l.get(A), r_l[:120]))
+    if st_n != "PASSE" or ligne_n.get("gain_moyen_eur") != 0 or not (sg_n["p_signe"] or 1) < CAS_SEUIL \
+            or ligne_n.get(A) != "":
+        faux.append("(l) N25 gain nul : %s gain=%s %s %r %r" % (st_n, ligne_n.get("gain_moyen_eur"), sg_n,
+                                                               ligne_n.get(A), r_n[:120]))
+    # (m) N26 : la frontière de l'alerte est STRICTE. Le cas (a) avec un seuil reçu ÉGAL à la p de son signe → pas
+    # d'alerte ; avec le flottant juste au-dessus → ⚠️ ; les deux PASSENT (Student, 0,181) (SJ23 : « <= » rougit)
+    p_m = J.probabilite_de_perte_par_le_signe([o["net"] for o in petites], [o["net"] for o in strategie + petites],
+                                              J.observations_independantes(petites)["n_observations"])["p_signe"]
+    ligne_m, ligne_m2 = {}, {}
+    st_m, r_m = J.perte_a_coup_sur_d_un_type(petites, p_m, ligne_m, strategie + petites)
+    st_m2, r_m2 = J.perte_a_coup_sur_d_un_type(petites, math.nextafter(p_m, 1.0), ligne_m2, strategie + petites)
+    if (st_m, st_m2, ligne_m.get(A), ligne_m2.get(A)) != ("PASSE", "PASSE", "", "⚠️"):
+        faux.append("(m) N26 frontière à p = %r : %s %r · juste au-dessus : %s %r" % (p_m, st_m, ligne_m.get(A), st_m2,
+                                                                                   ligne_m2.get(A)))
+    # (n) LE CAS CONCRET DU SUPERVISEUR SIGNE3 (cas_concret.py, point ⑤) : 26 × −300 € et 4 × +1 500 € (gain moyen
+    # −60 €, tiré d'une loi à +150 €), reste 42 × +3 700 et 28 × −2 800, une opération tous les 20 jours tenue 10
+    # jours : avant A-1255, PERDANT « bloqué par le test du signe » (signe p = 0,00016, Student p = 0,4526) ; depuis,
+    # PASSE avec ⚠️ affiché (SJ28 le rebloque)
+    o0 = dt.date(2020, 1, 1)
+    op_ = lambda g, d: {"net": float(g), "date_signal": (o0 + dt.timedelta(days=d)).isoformat(),
+                        "date_entree": (o0 + dt.timedelta(days=d)).isoformat(),
+                        "date_sortie": (o0 + dt.timedelta(days=d + 10)).isoformat(), "valeur": "X"}
+    reste = [op_(3700 if i < 42 else -2800, 20 * i) for i in range(70)]
+    typ = [op_(-300 if j < 26 else 1500, 20 * (70 + j)) for j in range(30)]
+    ligne_s = {}
+    st_s, r_s = J.perte_a_coup_sur_d_un_type(typ, CAS_SEUIL, ligne_s, reste + typ)
+    if st_s != "PASSE" or abs((ligne_s.get("p_perdante") or 0) - 0.4526) > 1e-3 or ligne_s.get(A) != "⚠️" \
+            or abs((ligne_s.get(P) or 1) - 0.000162) > 1e-5:
+        faux.append("(n) cas du superviseur : %s p_student=%s colonne %r/%r %r" % (
+            st_s, ligne_s.get("p_perdante"), ligne_s.get(A), ligne_s.get(P), r_s[:120]))
+    # (o) LE CAS MANQUANT DU SUPERVISEUR SIGNE3 (points ② et ④ ; A-1255 ③) : le type (les 30 pertes de (a)) est mesuré,
+    # mais UNE opération hors du type a une date de sortie illisible : le nombre retenu de la STRATÉGIE seule est
+    # INCONNU → Student « MESURE MANQUANTE » → INCONNU, et la colonne affiche INCONNU (p nulle), alors que le signe,
+    # calculé seul, dirait p < 0,05 (SJ29 = X1 transposé : la colonne garde p ; SJ30 = X2 transposé : le signe rebloque)
+    casse = [dict(o) for o in strategie]
+    casse[0]["date_sortie"] = "illisible"
+    ligne_o = {}
+    st_o, r_o = J.perte_a_coup_sur_d_un_type(petites, CAS_SEUIL, ligne_o, casse + petites)
+    sg_o = J.probabilite_de_perte_par_le_signe([o["net"] for o in petites], [o["net"] for o in casse + petites],
+                                               ligne_o.get("observations_retenues"))
+    if st_o != "INCONNU" or "de la stratégie INCONNU" not in r_o or (ligne_o.get(A), ligne_o.get(P)) != ("INCONNU", None) \
+            or not (sg_o["p_signe"] if sg_o["p_signe"] is not None else 1) < CAS_SEUIL \
+            or ligne_o.get("observations_retenues") is None:
+        faux.append("(o) stratégie seule à nombre inconnu : %s %r colonne %r/%r signe %s" % (
+            st_o, r_o[:120], ligne_o.get(A), ligne_o.get(P), sg_o))
+    return not faux, " ; ".join(faux) or ("signe AFFICHÉ, jamais bloquant : cas N18 PASSE avec ⚠️ (Student p = %.3g) "
+                                          "par la fonction et les deux appelants ; 60 %% partout sans alerte (signe "
+                                          "p = %.3g) ; N18 inchangé ; zéro non compté ; seuil reçu ; INCONNU reste "
+                                          "INCONNU ; trop peu sans alerte ; %d queues binomiales exactes (écart %.2g) ; "
+                                          "virgule 4,6 → %.4g ; grappes sans alerte ; N25 ; frontière stricte ; cas du "
+                                          "superviseur PASSE avec ⚠️ ; stratégie seule inconnue → INCONNU"
+                                          % (p_a, sg_b["p_signe"], n_i, pire, sg_j["p_signe"]))
+
+
+def j6(racine):
+    """E4-3 : la colonne « pertes plus fréquentes qu'ailleurs » (A-1255) au contrat : déclarée, écrite, filtrée par la
+    grille, lue par l'affichage, confrontée par l'écrivain, le lecteur et le vérificateur des verdicts.
+    ① RÔLE — ① du fichier, J6. ② CONTEXTE D'APPEL — `main`, `--un-cas J6`. ③ ENTRÉE — la racine.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : vrai/faux, le détail. [rend: 2] ⑥ TRAITEMENT — ① le contrat :
+    intitulé (mots de la décision, écrits ici À LA MAIN comme vérité connue), trois alertes, deux champs ·
+    ② `ecarts_des_pertes_plus_frequentes` sur une bonne ligne et quatre mauvaises · ③ l'écrivain lève sur une mauvaise
+    ligne · ④ la grille (contrôle 3 et contrôle ⑦) garde les deux champs · ⑤ l'affichage AFF-9 montre la colonne des
+    deux contrôles et son intitulé ; une ligne hors contrat → INCONNU ; ⑤bis une ligne hors contrat dans les SEULES
+    lignes du jour même → INCONNU qui nomme « jour même » (R2 du superviseur SIGNE4) · ⑥ `_ecarts_d_un_verdict` nomme
+    une alerte hors contrat. ⑦ UNITÉ — —. ⑧ POURQUOI — « ce qui se partage se déclare » ; A-1255 : « une colonne nouvelle du tableau
+    du verdict […], intitulée "pertes plus fréquentes qu'ailleurs", avec sa probabilité et un signal ⚠️ sous 5 % ».
+    ⑨ CE QUI CLOCHE — ⑤ passe par un rendu FABRIQUÉ à partir des vrais contrôles (pas par la porte JUGER_UNE_FICHE).
+    ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    J, C = _modules(racine)
+    import AFFICHER_LE_VERDICT as AV
+    faux = []
+    A, P = "alerte_pertes_plus_frequentes", "p_pertes_plus_frequentes"
+    # ① le contrat — l'intitulé est celui d'A-1255, MOT POUR MOT
+    if C.INTITULE_DES_PERTES_PLUS_FREQUENTES != "pertes plus fréquentes qu'ailleurs":
+        faux.append("① intitulé %r" % C.INTITULE_DES_PERTES_PLUS_FREQUENTES)
+    if tuple(C.ALERTES_DES_PERTES_PLUS_FREQUENTES) != ("⚠️", "", "INCONNU") \
+            or tuple(C.COLONNES_DES_PERTES_PLUS_FREQUENTES) != (P, A) \
+            or not set(C.COLONNES_DES_PERTES_PLUS_FREQUENTES) <= set(C.EPOQUE_DU_VERDICT):
+        faux.append("① contrat %r %r" % (C.ALERTES_DES_PERTES_PLUS_FREQUENTES, C.EPOQUE_DU_VERDICT))
+    # ② la confrontation : une bonne ligne passe, chaque mauvaise est nommée
+    e = C.ecarts_des_pertes_plus_frequentes
+    if e("bonne", {A: "⚠️", P: 0.01}) or e("bonne", {A: "", P: None}) or e("bonne", {A: "INCONNU", P: None}):
+        faux.append("② bonnes lignes refusées")
+    for nom, l_ in (("alerte hors liste", {A: "!", P: 0.01}), ("p hors [0, 1]", {A: "", P: 1.5}),
+                    ("p booléenne", {A: "", P: True}), ("INCONNU avec p", {A: "INCONNU", P: 0.2}),
+                    ("⚠️ sans p", {A: "⚠️", P: None}), ("alerte absente", {P: 0.2})):
+        if not e(nom, l_):
+            faux.append("② %s acceptée" % nom)
+    # ③ l'écrivain se confronte au contrat
+    try:
+        J._confronter_la_colonne_du_signe({"type_de_marche": "X", A: "⚠️", P: None})
+        faux.append("③ l'écrivain n'a pas levé sur « ⚠️ sans p »")
+    except ValueError:
+        pass
+    # ④ la grille garde les deux champs, pour le contrôle 3 (jour même) et le contrôle ⑦ (après coup)
+    strategie = _ops([3700.0] * 18 + [-2800.0] * 12)
+    petites = _ops(PERTES, debut="2032-01-05")
+    ops, ou = _ou({"HAUSSE_CALME": strategie, "BAISSE_AGITEE": petites})
+    table = J.table_de_la_loi(open(os.path.join(racine, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8").read())
+    g = J.grille_de_validation(table, "1", 1, ops=ops, ou_la_version_joue=ou)["controles"]["types_ou_elle_joue"]
+    lg = {l["type_de_marche"]: l for l in g["detail"].get("types", [])}
+    if g["etat"] != "PASSE" or lg.get("BAISSE_AGITEE", {}).get(A) != "⚠️":
+        faux.append("④ grille, contrôle 3 : %s %r" % (g["etat"], {k: v.get(A) for k, v in lg.items()}))
+    ac = J.controle_des_types_de_marche(ops, {o["date_entree"]: t for t, l in (("HAUSSE_CALME", strategie),
+                                                                             ("BAISSE_AGITEE", petites)) for o in l},
+                                        CAS_SEUIL)
+    champs = list(C.EPOQUE_DU_VERDICT)
+    filtrees = [{c: x[c] for c in champs} for x in ac["detail"]["epoques"]]   # le filtre de `_epoques` (même contrat)
+    # ⑤ l'affichage AF-9 : la colonne des deux contrôles, et son intitulé
+    rendu = {"controles": {"epoques": {"etat": ac["etat"], "detail": {"epoques": filtrees}},
+                           "types_ou_elle_joue": g, "surapprentissage": {"valeur": 0.1}}}
+    et, v, _c, r = AV.afficher_les_types_de_marche(rendu, {})
+    vu = lambda lignes: {x["type_de_marche"]: x.get(A) for x in (lignes or [])}
+    if et != "MONTRE" or vu(v["par_type"]).get("BAISSE_AGITEE") != "⚠️" \
+            or vu(v["types_ou_elle_joue"]).get("BAISSE_AGITEE") != "⚠️" \
+            or v.get("intitules", {}).get(P) != "pertes plus fréquentes qu'ailleurs" \
+            or not all(x.get(P) is not None for x in v["par_type"] if x.get(A) == "⚠️"):
+        faux.append("⑤ affichage : %s %r %r" % (et, v, r))
+    casse = {"controles": {"epoques": {"detail": {"epoques": [dict(filtrees[0], **{A: "!"})]}}}}
+    et2, _v2, _c2, r2 = AV.afficher_les_types_de_marche(casse, {})
+    if et2 != "INCONNU" or "hors contrat" not in r2:
+        faux.append("⑤ affichage d'une ligne hors contrat : %s %r" % (et2, r2))
+    # ⑤bis R2 du superviseur SIGNE4 (04-12-2026) : la ligne hors contrat est SEULEMENT dans les lignes du JOUR MÊME
+    # (contrôle 3) ; les lignes d'après coup sont bonnes. Le lecteur doit rendre INCONNU et nommer « jour même »
+    # (Y3 du superviseur, devenu SJ39 : sans ce cas, retirer la confrontation des lignes du jour même passait inaperçu)
+    g_casse = dict(g, detail=dict(g["detail"], types=[dict(g["detail"]["types"][0], **{A: "!"})]
+                                  + list(g["detail"]["types"][1:])))
+    rendu_jm = {"controles": {"epoques": {"etat": ac["etat"], "detail": {"epoques": filtrees}},
+                              "types_ou_elle_joue": g_casse, "surapprentissage": {"valeur": 0.1}}}
+    et3, _v3, _c3, r3 = AV.afficher_les_types_de_marche(rendu_jm, {})
+    if et3 != "INCONNU" or "hors contrat" not in r3 or "jour même" not in r3:
+        faux.append("⑤bis ligne hors contrat du jour même seulement : %s %r" % (et3, r3))
+    # ⑥ le vérificateur des verdicts nomme une alerte hors contrat (et se tait sur une bonne ligne)
+    def phrases(lignes):
+        v_ = {"controles": {"types_ou_elle_joue": dict(g, detail=dict(g["detail"], types=lignes))}}
+        return [x for x in C._ecarts_d_un_verdict("v", v_) if "pertes_plus_frequentes" in x]
+    if phrases(g["detail"]["types"]) or not phrases([dict(g["detail"]["types"][0], **{A: "!"})]):
+        faux.append("⑥ vérificateur : %r / %r" % (phrases(g["detail"]["types"]),
+                                                  phrases([dict(g["detail"]["types"][0], **{A: "!"})])))
+    return not faux, " ; ".join(faux) or ("colonne « pertes plus fréquentes qu'ailleurs » : contrat, confrontation, "
+                                          "écrivain, grille, affichage des deux contrôles, vérificateur")
+
+
+def j7(racine):
+    """E4-3 : PROPRIÉTÉ — le statut d'un type ne dépend PAS du test du signe (A-1255 ; R1 du superviseur SIGNE4).
+    ① RÔLE — prouver, sur les cas de J4 et J5 et deux cas de frontière, que remplacer la p du signe par 0, par 1 ou par
+    « non calculable » ne change AUCUN statut (PASSE, PERDANT, INCONNU) rendu par `perte_a_coup_sur_d_un_type`, ni
+    l'état des deux appelants (contrôle 3 du jour même, contrôle après coup).
+    ② CONTEXTE D'APPEL — `main`, `--un-cas J7`. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — DEUX valeurs : vrai/faux, le détail. [rend: 2]
+    ⑥ TRAITEMENT — ① pour chaque cas, le statut avec le VRAI signe ; ② `MODULE_JUGEMENT.probabilite_de_perte_par_le_signe`
+    remplacé (dans le module, le temps d'un appel, puis remis) par une doublure qui appelle la vraie et n'en change que
+    `p_signe` (0, 1, None — None avec un motif « MESURE MANQUANTE ») ; ③ statut identique exigé ; ④ TÉMOIN DE NON-VACUITÉ :
+    sur le cas de frontière (Student p ≈ 0,061), la doublure p = 0 doit allumer ⚠️ et p = 1 l'éteindre — sinon la
+    doublure n'est pas lue et la propriété ne prouve rien (rouge).
+    ⑦ UNITÉ — euros ; probabilités. ⑧ POURQUOI — A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement
+    l'afficher ») : « le test du signe NE BLOQUE PLUS ». SJ28 ne garde que le reblocage TOTAL ; le superviseur SIGNE4
+    a mesuré que deux reblocages PARTIELS (Y1 : ⚠️ et Student p < 0,10 ; Y2 : ⚠️ et signe p < 1e-6) laissaient J1-J6
+    verts. Ce cas en fait SJ37 et SJ38, qui doivent mordre ; c'est le geste B de
+    SUPERVISEUR_SIGNE4_outils/simulation_student_seul.py (492 000 vérifications, 0 statut changé), réduit à des cas fixes.
+    ⑨ CE QUI CLOCHE — les cas sont fixes, pas tirés : un reblocage limité à une région qu'aucun cas n'atteint passerait
+    (la simulation du superviseur couvre le hasard, hors circuit). Le cas de frontière (Student p ≈ 0,061) est celui
+    qui attrape Y1 ; un reblocage sur Student p dans ]0,061 ; 0,18[ seulement n'y serait pas vu.
+    ⑩ EFFET — remplace un attribut du module pendant l'appel, puis le remet (finally).
+    ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    J, C = _modules(racine)
+    A = "alerte_pertes_plus_frequentes"
+    vrai = J.probabilite_de_perte_par_le_signe
+
+    def doublure(p):
+        def f(gains_du_type, gains_de_la_strategie, n_retenu):
+            r = dict(vrai(gains_du_type, gains_de_la_strategie, n_retenu))
+            r["p_signe"] = p
+            r["motif"] = None if p is not None else "MESURE MANQUANTE : doublure de l'épreuve J7"
+            return r
+        return f
+
+    def sous(signe, appel):
+        J.probabilite_de_perte_par_le_signe = signe
+        try:
+            return appel()
+        finally:
+            J.probabilite_de_perte_par_le_signe = vrai
+
+    strategie = _ops([3700.0] * 18 + [-2800.0] * 12)
+    o0 = dt.date(2020, 1, 1)
+    op_ = lambda g, d: {"net": float(g), "date_signal": (o0 + dt.timedelta(days=d)).isoformat(),
+                        "date_entree": (o0 + dt.timedelta(days=d)).isoformat(),
+                        "date_sortie": (o0 + dt.timedelta(days=d + 10)).isoformat(), "valeur": "X"}
+    reste = [op_(3700 if i < 42 else -2800, 20 * i) for i in range(70)]
+    typ_n = [op_(-300 if j < 26 else 1500, 20 * (70 + j)) for j in range(30)]
+    frontiere = _ops([-600.0 - 7 * i for i in range(30)], debut="2032-01-05")   # Student p ≈ 0,061 (mesuré)
+    rare = _ops([900.0] * 39 + [-300.0])
+    casse = [dict(o) for o in strategie]
+    casse[0]["date_sortie"] = "illisible"
+    petites = _ops(PERTES, debut="2032-01-05")
+    cas = [  # (nom, opérations du type, opérations de la stratégie) — J4, J5, frontière
+        ("J4 une perte", _ops([-5000.0], debut="2030-06-03"), None),
+        ("J4 deux pertes dispersées", _ops([-100.0, -5000.0], debut="2030-06-03"), None),
+        ("J4 aucune opération", [], None),
+        ("J4 trente pertes", _ops(PERTES, debut="2030-06-03"), None),
+        ("J4 deux stops (A-1241)", _ops([-2105.0, -2110.0], debut="2031-06-02", pas=30), strategie),
+        ("J4 trente stops", _ops([-2800.0 - 3 * i for i in range(30)], debut="2032-01-05"), strategie),
+        ("J5 (a) N18", petites, strategie),
+        ("J5 (g) cinq stops identiques", _ops([-2800.0] * 5, debut="2032-01-05"), strategie),
+        ("J5 (h) trop peu", _ops([-400.0], debut="2032-01-05"), rare),
+        ("J5 (n) cas du superviseur", typ_n, reste),
+        ("J5 (o) stratégie seule inconnue", petites, casse),
+        ("frontière Student p ≈ 0,061", frontiere, strategie),
+    ]
+    faux, verifs = [], 0
+    for nom, o_t, o_s in cas:
+        tous = o_t + (o_s or [])
+        st, _r = J.perte_a_coup_sur_d_un_type(o_t, CAS_SEUIL, {}, tous)
+        for p in (0.0, 1.0, None):
+            verifs += 1
+            st_d, _rd = sous(doublure(p), lambda: J.perte_a_coup_sur_d_un_type(o_t, CAS_SEUIL, {}, tous))
+            if st_d != st:
+                faux.append("%s : signe remplacé par p = %r, statut %s → %s" % (nom, p, st, st_d))
+    # les deux appelants, sur le cas de frontière et le cas N18
+    for nom, o_t in (("frontière", frontiere), ("N18", petites)):
+        ops, ou = _ou({"HAUSSE_CALME": strategie, "BAISSE_AGITEE": o_t})
+        dates = {o["date_entree"]: t for t, l in (("HAUSSE_CALME", strategie), ("BAISSE_AGITEE", o_t)) for o in l}
+        jm = lambda: J.controle_ou_la_version_joue(ops, ou, CAS_SEUIL)["etat"]
+        ac = lambda: J.controle_des_types_de_marche(ops, dates, CAS_SEUIL)["etat"]
+        for nom_c, appel in (("contrôle 3 du jour même", jm), ("contrôle après coup", ac)):
+            e0 = appel()
+            for p in (0.0, 1.0, None):
+                verifs += 1
+                e_d = sous(doublure(p), appel)
+                if e_d != e0:
+                    faux.append("%s, %s : signe remplacé par p = %r, état %s → %s" % (nom, nom_c, p, e0, e_d))
+    # témoin de non-vacuité : la doublure est LUE (p = 0 allume ⚠️, p = 1 l'éteint) sur le cas de frontière
+    l0, l1, lv = {}, {}, {}
+    sous(doublure(0.0), lambda: J.perte_a_coup_sur_d_un_type(frontiere, CAS_SEUIL, l0, frontiere + strategie))
+    sous(doublure(1.0), lambda: J.perte_a_coup_sur_d_un_type(frontiere, CAS_SEUIL, l1, frontiere + strategie))
+    st_v, _rv = J.perte_a_coup_sur_d_un_type(frontiere, CAS_SEUIL, lv, frontiere + strategie)
+    if l0.get(A) != "⚠️" or l1.get(A) != "" or st_v != "PASSE" \
+            or not (0.05 < (lv.get("p_perdante") or 0) < 0.10):
+        faux.append("témoin : doublure non lue ou frontière déplacée (p=0 → %r, p=1 → %r, statut %s, Student p=%s)"
+                    % (l0.get(A), l1.get(A), st_v, lv.get("p_perdante")))
+    return not faux, " ; ".join(faux) or ("statut indépendant du signe : %d vérifications (12 cas × 3 doublures, "
+                                          "2 cas × 2 appelants × 3), 0 changé ; doublure lue (témoin) ; frontière "
+                                          "Student p = %.3g" % (verifs, lv.get("p_perdante")))
+
+CAS = [("J1", j1), ("J2", j2), ("J3", j3), ("J4", j4), ("J5", j5), ("J6", j6), ("J7", j7)]
 
 # (nom, ce qu'il casse, programme, texte exact, remplacement, cas visés) — chaque ancre doit exister UNE fois
 SABOTAGES = [
@@ -388,6 +835,88 @@ SABOTAGES = [
     ("SJ14", "le contrôle après coup passe le type au lieu de la stratégie (N20)", "MODULE_JUGEMENT.py",
      "perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops)",
      "perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_t)", ("J4",)),
+    # A-1246 (04-12-2026) : le test du signe
+    ("SJ15", "le test du signe retiré : l'alerte ⚠️ ne s'allume plus (A-1246, A-1255 défaits)", "MODULE_JUGEMENT.py",
+     '    alerte = signe["p_signe"] is not None and signe["p_signe"] < seuil_epoque',
+     "    alerte = False", ("J5",)),
+    ("SJ16", "hypothèse nulle du signe à un demi au lieu de la fréquence de la stratégie", "MODULE_JUGEMENT.py",
+     "    frequence = sum(1 for g in de_la_strategie if g < 0) / len(de_la_strategie)",
+     "    frequence = 0.5", ("J5",)),
+    ("SJ17", "un trade à 0 € compté comme une perte", "MODULE_JUGEMENT.py",
+     "    pertes = sum(1 for g in du_type if g < 0)", "    pertes = sum(1 for g in du_type if g <= 0)", ("J5",)),
+    ("SJ18", "le signe comparé à 0,05 recopié au lieu du seuil reçu (R-708)", "MODULE_JUGEMENT.py",
+     '    alerte = signe["p_signe"] is not None and signe["p_signe"] < seuil_epoque',
+     '    alerte = signe["p_signe"] is not None and signe["p_signe"] < 0.05', ("J5",)),
+    # A-1252 (04-12-2026, 19h30) : SJ19 et SJ20 RETOURNÉS — ils sabotent désormais le signe qui passerait outre « trop
+    # peu » (SJ19) ou un nombre retenu INCONNU (SJ20) ; les anciennes ancres n'existent plus (voir ⑨ ④ de l'en-tête)
+    ("SJ19", "l'alerte ⚠️ gardée quand Student dit « trop peu » (R-505 v2 ⓔ, condition A-1252 défaite)",
+     "MODULE_JUGEMENT.py",
+     '        if ligne["alerte_pertes_plus_frequentes"] == "⚠️":\n            ligne["alerte_pertes_plus_frequentes"] = ""',
+     '        if False:\n            ligne["alerte_pertes_plus_frequentes"] = ""', ("J5",)),
+    ("SJ20", "le signe tranche sur un nombre retenu INCONNU, compté un par un (A-1113, A-1252 défait)",
+     "MODULE_JUGEMENT.py",
+     "    if n_retenu is None:\n        rendu[\"motif\"] = (\"MESURE MANQUANTE : nombre d'observations",
+     "    if n_retenu is None:\n        n_retenu = len(du_type)\n    if False:\n"
+     "        rendu[\"motif\"] = (\"MESURE MANQUANTE : nombre d'observations", ("J5",)),
+    # A-1252 (Jean-Luc, 04-12-2026 à 19h30) et les conditions du superviseur de l'essai signe
+    ("SJ21", "N25 défait : l'alerte ⚠️ s'allume pour un type qui gagne en moyenne", "MODULE_JUGEMENT.py",
+     '    alerte = alerte and ligne["gain_moyen_eur"] < 0', "    alerte = alerte", ("J5",)),
+    ("SJ22", "N25 relâché : un gain moyen NUL suffit à l'alerte (« <= 0 »)", "MODULE_JUGEMENT.py",
+     '    alerte = alerte and ligne["gain_moyen_eur"] < 0',
+     '    alerte = alerte and ligne["gain_moyen_eur"] <= 0', ("J5",)),
+    ("SJ23", "N26 : frontière de l'alerte relâchée (« <= » au lieu de « < »)", "MODULE_JUGEMENT.py",
+     '    alerte = signe["p_signe"] is not None and signe["p_signe"] < seuil_epoque',
+     '    alerte = signe["p_signe"] is not None and signe["p_signe"] <= seuil_epoque', ("J5",)),
+    ("SJ24", "l'échelle retirée : les trades recomptés un par un (A-1252 défait)", "MODULE_JUGEMENT.py",
+     "    pertes_retenues = pertes * n_retenu / n", "    pertes_retenues, n_retenu = pertes, n", ("J5",)),
+    ("SJ25", "la virgule arrondie : plancher des pertes et du total (A-1252 : jamais arrondis)", "MODULE_JUGEMENT.py",
+     "    pertes_retenues = pertes * n_retenu / n",
+     "    pertes_retenues, n_retenu = math.floor(pertes * n_retenu / n), math.floor(n_retenu)", ("J5",)),
+    ("SJ26", "la bêta incomplète mal paramétrée : I_q(k, n − k + 2) au lieu de I_q(k, n − k + 1)", "MODULE_JUGEMENT.py",
+     "max(0.0, n_retenu - pertes_retenues) + 1)", "max(0.0, n_retenu - pertes_retenues) + 2)", ("J5",)),
+    ("SJ27", "k = 0 ne rend plus 1 (le raccourci « aucune perte » retiré)", "MODULE_JUGEMENT.py",
+     "    if pertes == 0 or frequence >= 1:", "    if frequence >= 1:", ("J5",)),
+    # A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher ») : le signe NE BLOQUE PLUS ; la colonne
+    # « pertes plus fréquentes qu'ailleurs » au contrat
+    ("SJ28", "le signe REBLOQUE : une alerte ⚠️ rend le type PERDANT (A-1255 défait)", "MODULE_JUGEMENT.py",
+     "    # SEUL STUDENT BLOQUE (A-1255) : la colonne du signe ne change jamais le statut\n",
+     '    if ligne["alerte_pertes_plus_frequentes"] == "⚠️":\n        return "PERDANT", "x"\n', ("J5",)),
+    ("SJ29", "X1 du superviseur SIGNE3, transposé : stratégie seule à nombre inconnu, la colonne garde la p du signe",
+     "MODULE_JUGEMENT.py",
+     '        ligne["p_pertes_plus_frequentes"], ligne["alerte_pertes_plus_frequentes"] = None, "INCONNU"\n',
+     "        pass\n", ("J5",)),
+    ("SJ30", "X2 du superviseur SIGNE3, transposé : stratégie seule à nombre inconnu, le signe bloque", "MODULE_JUGEMENT.py",
+     '        return "INCONNU", proba["motif"]\n',
+     '        return ("PERDANT" if signe["p_signe"] is not None and signe["p_signe"] < seuil_epoque else "INCONNU"), '
+     'proba["motif"]\n', ("J5",)),
+    ("SJ31", "le LECTEUR ne se confronte plus au contrat de la colonne", "AFFICHER_LE_VERDICT.py",
+     "    if ecarts:\n        return INCONNU, None, None, \"colonne", "    if False:\n        return INCONNU, None, None, \"colonne",
+     ("J6",)),
+    ("SJ32", "le contrat admet n'importe quelle alerte", "CONTRATS_DES_FICHIERS.py",
+     "    if a not in ALERTES_DES_PERTES_PLUS_FREQUENTES:", "    if False:", ("J6",)),
+    ("SJ33", "l'ÉCRIVAIN ne se confronte plus au contrat de la colonne", "MODULE_JUGEMENT.py",
+     "    if ecarts:\n        raise ValueError(\"colonne", "    if False:\n        raise ValueError(\"colonne", ("J6",)),
+    ("SJ34", "la colonne retirée du contrat EPOQUE_DU_VERDICT (la grille la filtre)", "CONTRATS_DES_FICHIERS.py",
+     '"gagnante", "note"] + list(COLONNES_DES_PERTES_PLUS_FREQUENTES)', '"gagnante", "note"]', ("J6",)),
+    ("SJ35", "l'intitulé changé (pas les mots d'A-1255)", "CONTRATS_DES_FICHIERS.py",
+     "INTITULE_DES_PERTES_PLUS_FREQUENTES = \"pertes plus fréquentes qu'ailleurs\"",
+     "INTITULE_DES_PERTES_PLUS_FREQUENTES = \"test du signe\"", ("J6",)),
+    ("SJ36", "le vérificateur des verdicts ne confronte plus la colonne", "CONTRATS_DES_FICHIERS.py",
+     '                ecarts += ecarts_des_pertes_plus_frequentes(f"{ici}.detail.{champ_l}[{i}]", epoque)',
+     "                pass", ("J6",)),
+    # R1 et R2 du superviseur SIGNE4 (04-12-2026, verdict DE FOND) : ses sabotages Y1, Y2, Y3, qui ne mordaient pas
+    ("SJ37", "Y1 : reblocage PARTIEL — alerte ⚠️ ET Student p < 0,10 → PERDANT (A-1255 défait en partie)",
+     "MODULE_JUGEMENT.py",
+     '    # SEUL STUDENT BLOQUE (A-1255) : la colonne du signe ne change jamais le statut\n    if proba["p_perdante"] < seuil_epoque:\n',
+     '    # SEUL STUDENT BLOQUE (A-1255) : la colonne du signe ne change jamais le statut\n    if proba["p_perdante"] < seuil_epoque'
+     ' or (ligne["alerte_pertes_plus_frequentes"] == "⚠️" and proba["p_perdante"] < 0.10):\n', ("J5", "J7")),
+    ("SJ38", "Y2 : reblocage PARTIEL — alerte ⚠️ ET signe p < 1e-6 → PERDANT (A-1255 défait en partie)",
+     "MODULE_JUGEMENT.py",
+     '    # SEUL STUDENT BLOQUE (A-1255) : la colonne du signe ne change jamais le statut\n    if proba["p_perdante"] < seuil_epoque:\n',
+     '    # SEUL STUDENT BLOQUE (A-1255) : la colonne du signe ne change jamais le statut\n    if proba["p_perdante"] < seuil_epoque'
+     ' or (ligne["alerte_pertes_plus_frequentes"] == "⚠️" and signe["p_signe"] < 1e-6):\n', ("J5", "J7")),
+    ("SJ39", "Y3 : AF-9 ne confronte plus au contrat les lignes du JOUR MÊME", "AFFICHER_LE_VERDICT.py",
+     '("jour même", jour_meme or [])', '("jour même", [])', ("J6",)),
 ]
 
 

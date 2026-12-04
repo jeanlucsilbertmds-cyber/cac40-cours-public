@@ -365,18 +365,39 @@ def afficher_la_probabilite_de_gain(rendu, mesures):
 
 
 def afficher_les_types_de_marche(rendu, mesures):
-    """⑨ Le résultat par TYPE DE MARCHÉ et la probabilité de surapprentissage.
-    ① RÔLE — AFF-9 (A-1064, A-1066) · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat, valeur
-    {par_type : [{type_de_marche, gain_moyen_eur, p_perdante, gagnante, note}], pbo}, None, raison [rend: 4] ·
-    ⑥ lire `controles.epoques.detail.epoques` et `controles.surapprentissage.valeur` · ⑦ euros ; sans unité ·
-    ⑧ R-708 · ⑨ en cas 1, la PBO est sans objet (None, dit) · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    """⑨ Le résultat par TYPE DE MARCHÉ, avec la colonne « pertes plus fréquentes qu'ailleurs », et la probabilité de
+    surapprentissage.
+    ① RÔLE — AFF-9 (A-1064, A-1066) ; colonne du test du signe (A-1255, Jean-Luc, 04-12-2026 à 20h14, « 1 » à
+    « Seulement l'afficher ») · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat, valeur
+    {par_type : [{type_de_marche, gain_moyen_eur, p_perdante, gagnante, note, p_pertes_plus_frequentes,
+    alerte_pertes_plus_frequentes}] (après coup, contrôle ⑦), types_ou_elle_joue : la même liste pour le contrôle 3 du
+    jour même (None s'il n'a pas de lignes), intitules : {p_pertes_plus_frequentes : l'intitulé du contrat}, pbo}, None,
+    raison [rend: 4] · ⑥ lire `controles.epoques.detail.epoques` et `controles.types_ou_elle_joue.detail.types`
+    (EPOQUE_DU_VERDICT), puis `controles.surapprentissage.valeur` ; chaque ligne lue est confrontée au contrat de la
+    colonne (`CONTRATS_DES_FICHIERS.ecarts_des_pertes_plus_frequentes`) : un écart → INCONNU, qui le nomme (le lecteur
+    se confronte au contrat) · ⑦ euros ; sans unité · ⑧ R-708 ; A-1255 : « une colonne nouvelle du tableau du verdict
+    (une ligne par type de marché), intitulée "pertes plus fréquentes qu'ailleurs", avec sa probabilité et un signal
+    ⚠️ sous 5 % » ; le signal est lu, jamais recalculé ici · ⑨ en cas 1, la PBO est sans objet (None, dit) ; le
+    contrôle 3 du jour même n'avait pas d'affichage avant A-1255 : ses lignes sont ajoutées ici, sous une clé à part,
+    sans rien changer à `par_type` · ⑩ aucun · ⑪ rend la main [sort: non]"""
     ep = (_controle(rendu, "epoques").get("detail") or {}).get("epoques")
     if not isinstance(ep, list) or not ep:
         return INCONNU, None, None, _controle(rendu, "epoques").get("raison") or "types de marché non calculés"
-    par_type = [{k: e.get(k) for k in ("type_de_marche", "gain_moyen_eur", "p_perdante", "gagnante", "note")}
-                for e in ep]
+    colonnes = ("type_de_marche", "gain_moyen_eur", "p_perdante", "gagnante", "note") + C.COLONNES_DES_PERTES_PLUS_FREQUENTES
+    par_type = [{k: e.get(k) for k in colonnes} for e in ep]
+    jm = (_controle(rendu, "types_ou_elle_joue").get("detail") or {}).get("types")
+    jour_meme = [{k: e.get(k) for k in colonnes} for e in jm] if isinstance(jm, list) and jm else None
+    ecarts = []
+    for nom, lignes in (("après coup", par_type), ("jour même", jour_meme or [])):
+        for i, e in enumerate(lignes):
+            ecarts += C.ecarts_des_pertes_plus_frequentes("%s, ligne %d" % (nom, i), e)
+    if ecarts:
+        return INCONNU, None, None, "colonne « %s » hors contrat : %s" % (C.INTITULE_DES_PERTES_PLUS_FREQUENTES,
+                                                                         " ; ".join(ecarts))
     s = _controle(rendu, "surapprentissage")
-    return MONTRE, {"par_type": par_type, "pbo": s.get("valeur")}, None, (
+    return MONTRE, {"par_type": par_type, "types_ou_elle_joue": jour_meme,
+                    "intitules": {"p_pertes_plus_frequentes": C.INTITULE_DES_PERTES_PLUS_FREQUENTES},
+                    "pbo": s.get("valeur")}, None, (
         "" if s.get("valeur") is not None else "probabilité de surapprentissage : %s" % (s.get("raison") or "absente"))
 
 

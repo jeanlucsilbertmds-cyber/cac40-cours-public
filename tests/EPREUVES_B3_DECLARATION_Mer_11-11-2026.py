@@ -82,6 +82,9 @@ SABOTAGES = {
                                         "                       raisons=[\"fichier : lecture impossible (%s)")],
     "S09_champ_calcule_saisi_accepte": [(DECL, "    if saisis:\n        raise ValueError",
                                          "    if False:\n        raise ValueError")],
+    # A-1257 : retour à la liste écrite de trois programmes — L5c doit rougir (le module importé ne se voit plus)
+    "S17_empreinte_sur_les_trois_racines_seules": [(DECL, "    for chemin in programmes_du_juge(racine):\n",
+                                                    "    for chemin in C.PROGRAMMES_DU_JUGE:\n")],
     "S10_empreinte_non_calculee": [(DECL, "empreinte_code_juge=juge, empreinte_code_signal=signal)",
                                     "empreinte_code_juge=saisie.get('empreinte_code_juge', ''), "
                                     "empreinte_code_signal=signal)")],
@@ -174,7 +177,10 @@ def cas(copie, racine):
                 {c: ligne.get(c, "") for c in C.DECLARATION_DATEE})
 
     try:
-        for f in ("emp.py",) + tuple(C.PROGRAMMES_DU_JUGE) + (module, fiches["C5E10-QA-V1"]["module_signal"],
+        # A-1257 (décision de Jean-Luc du 04-12-2026 à 20h20) : l'empreinte du juge couvre la FERMETURE des imports des
+        # trois racines (`D.programmes_du_juge`) ; le dépôt fabriqué en porte donc chaque fichier, sinon l'empreinte
+        # n'y serait pas calculable (ImportIntrouvable).
+        for f in ("emp.py",) + tuple(D.programmes_du_juge(racine)) + (module, fiches["C5E10-QA-V1"]["module_signal"],
                   C.REGISTRE_DES_STRATEGIES, C.DECLARATIONS_DATEES, T.REGLAGES):
             # T.REGLAGES (mission REGARD, 12-11-2026) : depuis B2, la portée du regard est un réglage LU ; sans lui,
             # `premier_regard` rendait « réglages absents » et huit cas rougissaient déjà sur la pointe 689e0149.
@@ -307,6 +313,22 @@ def cas(copie, racine):
                    r["champs_en_defaut"] == ["empreinte_code_juge"], r["raisons"])
             finally:
                 open(juge, "w", encoding="utf-8").write(src)
+            # L5c (A-1257) : un module que MODULE_JUGEMENT importe DANS UNE FONCTION (MODULE_SHARPE_DEGONFLE, relevé le
+            # 04-12-2026), modifié APRÈS la déclaration → NON_JUGEABLE « juge changé » ; avec la liste de trois, muet.
+            sharpe = os.path.join(d, "programmes/MODULE_SHARPE_DEGONFLE.py")
+            src_s = open(sharpe, encoding="utf-8").read()
+            try:
+                r = D.lire_la_declaration(d, FICHE, instant)
+                ok("L5c-avant la déclaration est COMPLETE avant toute modification", r["etat"] == "COMPLETE",
+                   r["raisons"])
+                open(sharpe, "w", encoding="utf-8").write(src_s + "\nX_B3_SHARPE = 1\n")
+                r = D.lire_la_declaration(d, FICHE, instant)
+                ok("L5c un module importé par MODULE_JUGEMENT changé après la déclaration : NON_JUGEABLE, "
+                   "empreinte_code_juge (A-1257)", r["etat"] == "NON_JUGEABLE"
+                   and r["champs_en_defaut"] == ["empreinte_code_juge"]
+                   and "le code a changé depuis la déclaration" in " ".join(r["raisons"]), r["raisons"])
+            finally:
+                open(sharpe, "w", encoding="utf-8").write(src_s)
             sig = os.path.join(d, module)
             src = open(sig, encoding="utf-8").read()
             try:

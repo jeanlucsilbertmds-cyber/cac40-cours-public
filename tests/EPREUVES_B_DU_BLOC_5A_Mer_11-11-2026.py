@@ -1257,13 +1257,20 @@ def cas(copie, racine):
            "sans frontière : %s" % manque)
         # la frontière de « perdante à coup sûr » : p de la 1re époque d'ep_une, mesuré, puis seuil = p, p × 1,0001
         p1 = g_base(ops=ep_une, **ep_args)["controles"]["epoques"]["detail"]["epoques"][0]["p_perdante"]
-        dit = lambda r: "à coup sûr" in r["controles"]["epoques"]["raison"]
+        # A-1246 (Jean-Luc, 04-12-2026 à 00h13) : un SECOND test, du signe, juge le type au MÊME seuil ; relevé ici à
+        # p ≈ 0,3, il bloque l'époque tiède (17 pertes sur 30 contre 27 sur 60 pour la stratégie). G14-p éprouve la
+        # frontière du test de STUDENT : « dit » lit dans la raison que Student a bloqué (seul ou avec le signe) —
+        # recalage essai-signe du 04-12-2026 ; sans lui, le signe ferait rougir les deux cas « pas à coup sûr ».
+        # Depuis A-1255 (Jean-Luc, 04-12-2026 à 20h14) le signe ne bloque plus : seule « bloqué par le test de Student »
+        # peut encore paraître ; l'autre mot est gardé (il ne coûte rien et rougirait si le blocage double revenait).
+        dit = lambda r: any(m in r["controles"]["epoques"]["raison"]
+                            for m in ("bloqué par le test de Student", "bloqué par les deux tests"))
         ok("G14-p p de l'époque tiède mesuré, dans ]0,05 ; 1[ (la référence de strictesse l'admet)", 0.05 < p1 < 1, repr(p1))
-        ok("G14-p seuil d'époque = p : pas « perdante à coup sûr » (p < seuil, strictement)",
+        ok("G14-p seuil d'époque = p : Student ne dit pas « perdante à coup sûr » (p < seuil, strictement)",
            not dit(g_base(ops=ep_une, table=tv("epoque_perdante", nombre(p1)), **ep_args)))
-        ok("G14-p seuil d'époque = p × 1,0001 : « perdante à coup sûr »",
+        ok("G14-p seuil d'époque = p × 1,0001 : Student dit « perdante à coup sûr »",
            dit(g_base(ops=ep_une, table=tv("epoque_perdante", nombre(p1 * 1.0001)), **ep_args)))
-        ok("G14-p seuil d'époque = p × 0,9999 : pas « perdante à coup sûr »",
+        ok("G14-p seuil d'époque = p × 0,9999 : Student ne dit pas « perdante à coup sûr »",
            not dit(g_base(ops=ep_une, table=tv("epoque_perdante", nombre(p1 * 0.9999)), **ep_args)))
         # UN TYPE AUX OBSERVATIONS NON MESURABLES N'EST JAMAIS ADMIS (03-12-2026, lot essai-m1-porte ; cible de Y10, muet
         # depuis A-1197 : aucun cas ne faisait passer la grille par la branche « mesure manquante » d'un TYPE) — la
@@ -1772,7 +1779,7 @@ def cas(copie, racine):
         try:
             os.makedirs(os.path.join(d, "programmes"))
             shutil.copy(os.path.join(racine, "emp.py"), os.path.join(d, "emp.py"))
-            for _p in C.PROGRAMMES_DU_JUGE:     # A-1198 : l'empreinte du juge couvre les trois programmes
+            for _p in D.programmes_du_juge(racine):  # A-1257 : l'empreinte couvre la fermeture des imports du juge
                 shutil.copy(os.path.join(racine, _p), os.path.join(d, _p))
             src = open(os.path.join(racine, "programmes/JUGE_DES_STRATEGIES.py"), encoding="utf-8").read()
             os.makedirs(os.path.dirname(os.path.join(d, f["module_signal"])), exist_ok=True)

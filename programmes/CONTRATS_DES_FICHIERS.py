@@ -1839,13 +1839,44 @@ LOI_R505_V2_EN_ATTENTE_D_I1 = ("etudes/R505_V2/EN_ATTENTE_D_I1/R505_v2_corps_COP
                                "Jeu_03-12-2026.md")
 BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1 = ("etudes/R505_V2/EN_ATTENTE_D_I1/BACKLOG_DECISIONS_COPIE_DE_travail-carte_"
                                              "8ac9acbb1_Jeu_03-12-2026.md")
-# LES PROGRAMMES DU JUGE — ceux dont l'empreinte forme `empreinte_code_juge` d'une déclaration datée (décision de
-# Jean-Luc du 03-12-2026 à 08h27, « 1 », BACKLOG A-1198 : « l'empreinte « du juge » inscrite dans une déclaration
-# couvre les TROIS programmes du juge, JUGE_DES_STRATEGIES, MODULE_JUGEMENT et JUGER_UNE_FICHE » ; « la liste vient
-# d'une seule source »). Écrite ICI une fois (R-708) ; lue par `DECLARER_UNE_STRATEGIE.empreintes_du_code`, que
-# l'écrivain ET le lecteur de la déclaration appellent. Chemins relatifs à la racine.
+# LES PROGRAMMES DU JUGE — LES TROIS RACINES d'où part l'empreinte `empreinte_code_juge` d'une déclaration datée.
+# Décision de Jean-Luc du 03-12-2026 à 08h27, « 1 », BACKLOG A-1198 : « l'empreinte « du juge » inscrite dans une
+# déclaration couvre les TROIS programmes du juge, JUGE_DES_STRATEGIES, MODULE_JUGEMENT et JUGER_UNE_FICHE » ; « la
+# liste vient d'une seule source ». COMPLÉTÉE par la décision de Jean-Luc du 04-12-2026 à 20h20, « 1 » à « La photo
+# couvre automatiquement tous les programmes que le juge utilise », BACKLOG A-1257 : l'empreinte couvre TOUS les
+# modules du dépôt importés, directement ou non, par ces trois programmes, « relevés AUTOMATIQUEMENT … jamais par une
+# liste écrite à la main ». Cette liste n'est donc plus la liste complète : c'est le POINT DE DÉPART de la fermeture
+# que calcule `DECLARER_UNE_STRATEGIE.programmes_du_juge` (la seule, R-708 : deux implémentations d'une même chose
+# divergent toujours), lue par `empreintes_du_code`, que l'écrivain ET le lecteur de la déclaration appellent.
+# Chemins relatifs à la racine.
 PROGRAMMES_DU_JUGE = ("programmes/JUGE_DES_STRATEGIES.py", "programmes/MODULE_JUGEMENT.py",
                       "programmes/JUGER_UNE_FICHE.py")
+# LES CHARGEMENTS DYNAMIQUES DU JUGE QUE L'ANALYSE NE SAIT PAS RATTACHER (A-1257) — et SEULEMENT eux, UN SITE PAR
+# ENTRÉE. Tout le reste (`import`, `from … import`, chargeurs dont le fichier s'écrit en clair, passe par un paramètre
+# suivi jusqu'à ses appels, ou par `trouver(racine, "MOTIF")` résolu par la fonction même du juge) est relevé par
+# `DECLARER_UNE_STRATEGIE.programmes_du_juge`, qui LÈVE ImportIntrouvable (R-734 : jamais un oubli silencieux) sur : un
+# site qu'il ne sait pas résoudre et qui n'est pas ici ; une entrée d'ici qui ne sert plus (déclaration périmée) ; une
+# entrée qui répond à PLUS D'UN site (deux appels écrits pareil dans la même fonction).
+# Lu PAR ANALYSE (ast.literal_eval), jamais exécuté : valeurs littérales seulement.
+# CLÉ : « fichier::fonction::appel », où « appel » est le texte EXACT de l'appel qui charge, tel que `ast.unparse` le
+# réécrit (espaces et guillemets normalisés). Une clé par SITE, jamais par fonction (superviseur R-759 du 04-12-2026 à
+# 20h56, point ① : une clé « fichier::fonction » absorbait EN SILENCE tout chargement ajouté plus tard dans la même
+# fonction — mesuré : MODULE_ESPION chargé par JUGE_DES_STRATEGIES::main restait hors de l'empreinte, rien n'était levé).
+# Relevé le 04-12-2026 sur essai-empreinte (de595acba). Valeur : (sorte, valeur) —
+#   « hors_empreinte », raison : ce qui est chargé n'est pas du code du juge et a sa propre empreinte ;
+#   « noms_du_contrat », NOM : le chargement prend ses modules dans les valeurs « MODULE.fonction » du NOM du contrat.
+# La sorte « modules » (un nom de fichier écrit à la main) n'existe plus : `trouver(…, "MODULE_STATISTIQUES")` se
+# résout par la règle même de `trouver` (R-708), appelée et non recopiée.
+CHARGEMENTS_DYNAMIQUES_DU_JUGE = {
+    # `charger_module(chemin, …)` sur la case `module_signal` de la fiche : le MODULE DE SIGNAL, couvert par
+    # `empreinte_code_signal` de la même déclaration (contrat DECLARATION_DATEE).
+    "programmes/JUGE_DES_STRATEGIES.py::signal_de_la_fiche::charger_module(chemin, 'signal_' + "
+    "hashlib.sha256(chemin.encode('utf-8')).hexdigest()[:12])": (
+        "hors_empreinte", "le module de signal de la fiche : couvert par empreinte_code_signal"),
+    # `importlib.import_module(module)` sur chaque mesureur « MODULE.fonction » branché au contrat.
+    "programmes/JUGER_UNE_FICHE.py::_mesureurs::importlib.import_module(module)": (
+        "noms_du_contrat", "MESUREURS_DU_JUGE"),
+}
 # Les champs P0 de la grille (plan V3, lot C : période de conception, part déjà regardée, univers défini par une règle
 # datée, lignée mère → fille, hypothèse écrite d'avance, nombre de paramètres libres, moment du regard écrit d'avance,
 # biais du survivant). Les quatre premiers portent LES NOMS QUE LE REGISTRE DES ESSAIS EMPLOIE DÉJÀ (fragment de L4,
@@ -2100,8 +2131,26 @@ LIGNES_PAR_TYPE_DES_CONTROLES = {"epoques": "epoques", "types_ou_elle_joue": "ty
 # `n_seances` (séances d'examen du type) et `observations_retenues` : R-505 v2 ⓔ, A-1107, « le nombre de jours et
 # d'opérations de chaque type est AFFICHÉ » (E3 du superviseur R-759, 03-12-2026 ; avant, `observations_retenues` était
 # calculé puis effacé par ce filtre).
+# `p_pertes_plus_frequentes` et `alerte_pertes_plus_frequentes` (A-1255, Jean-Luc, 04-12-2026 à 20h14, « 1 » à
+# « Seulement l'afficher ») : le test du signe (A-1246, à virgule par A-1252) NE BLOQUE PLUS un type de marché ; il est
+# AFFICHÉ dans une colonne intitulée « pertes plus fréquentes qu'ailleurs » (INTITULE_DES_PERTES_PLUS_FREQUENTES), avec
+# sa probabilité (nombre dans [0, 1], ou null quand elle ne se calcule pas) et un signal tiré de
+# ALERTES_DES_PERTES_PLUS_FREQUENTES. Le type passe ; Jean-Luc décide à la main de l'exclure. Raison
+# (SUPERVISEUR_SIGNE3.md) : ce test répond à « perd-il plus SOUVENT qu'ailleurs ? », pas à « perd-il de l'ARGENT ? » ;
+# bloquant, il bloquait à tort des types RENTABLES de 9 à 35 % du temps.
+COLONNES_DES_PERTES_PLUS_FREQUENTES = ("p_pertes_plus_frequentes", "alerte_pertes_plus_frequentes")
 EPOQUE_DU_VERDICT = ["type_de_marche", "debut", "fin", "n_seances", "n_operations", "observations_retenues",
-                     "gain_moyen_eur", "p_perdante", "gagnante", "note"]
+                     "gain_moyen_eur", "p_perdante", "gagnante", "note"] + list(COLONNES_DES_PERTES_PLUS_FREQUENTES)
+# L'intitulé AFFICHÉ de la colonne (A-1255, mots de la décision), lu par AFFICHER_LE_VERDICT — jamais recopié (R-708).
+INTITULE_DES_PERTES_PLUS_FREQUENTES = "pertes plus fréquentes qu'ailleurs"
+# Les TROIS valeurs admises de `alerte_pertes_plus_frequentes`, écrites par MODULE_JUGEMENT.perte_a_coup_sur_d_un_type
+# et confrontées par l'écrivain ET par le lecteur (« ce qui se partage se déclare ») :
+#   "⚠️"      — p < le seuil `epoque_perdante` (5 %, n°58), gain moyen du type STRICTEMENT négatif (N25), et Student
+#               a tranché (pas « trop peu », R-505 v2 ⓔ) : à regarder par Jean-Luc ;
+#   ""        — pas de signal (p ≥ seuil, type gagnant ou nul, trop peu, aucune opération, type hors du réglage) ;
+#   "INCONNU" — la probabilité ne se mesure pas : nombre d'observations indépendantes retenu INCONNU, pour le type ou
+#               pour la SEULE stratégie (A-1113 ; cas manquant du superviseur SIGNE3, point ④) ; p vaut alors null.
+ALERTES_DES_PERTES_PLUS_FREQUENTES = ("⚠️", "", "INCONNU")
 # k (R-505 ⑤, lot S_kk) : compté À LA DATE DE LA DÉCLARATION, témoins déclarés compris.
 K_DU_VERDICT = [
     "valeur",               # k
@@ -4108,6 +4157,50 @@ def _ecarts_de_cles(nom, nom_du_contrat, trouves, attendus):
     return ecarts
 
 
+def ecarts_des_pertes_plus_frequentes(nom, ligne):
+    """Confronte la colonne « pertes plus fréquentes qu'ailleurs » d'UNE ligne de type (EPOQUE_DU_VERDICT) au contrat.
+
+    ① RÔLE — La seule confrontation des VALEURS des deux champs d'A-1255 (`p_pertes_plus_frequentes`,
+      `alerte_pertes_plus_frequentes`), partagée par l'écrivain, le lecteur et le vérificateur des verdicts (R-708 :
+      deux implémentations d'une même chose divergent toujours).
+    ② CONTEXTE D'APPEL — `MODULE_JUGEMENT.perte_a_coup_sur_d_un_type` (l'écrivain, à chaque type jugé) ;
+      `AFFICHER_LE_VERDICT.afficher_les_types_de_marche` (le lecteur, à chaque ligne affichée) ; `_ecarts_d_un_verdict`
+      (chaque ligne d'un verdict relu) ; l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J6).
+    ③ ENTRÉE — `nom` : ce qu'on confronte, pour la phrase · `ligne` : la ligne d'un type (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste de phrases, vide si la colonne tient.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `ligne` n'est pas un dictionnaire → une phrase · ② l'alerte est une des
+      ALERTES_DES_PERTES_PLUS_FREQUENTES · ③ la probabilité est null ou un nombre fini dans [0, 1] (un booléen est
+      refusé) · ④ alerte « INCONNU » ⇔ probabilité null hors des lignes sans mesure : « INCONNU » exige null ; « ⚠️ »
+      exige un nombre.
+    ⑦ UNITÉ — Une probabilité, sans unité.
+    ⑧ POURQUOI — « Ce qui se partage se déclare » : le champ est écrit par le juge et lu par l'affichage ; chacun se
+      confronte au contrat. Un « ⚠️ » sans probabilité, ou une probabilité à côté d'« INCONNU », serait une colonne
+      qui se contredit sous les yeux de Jean-Luc.
+    ⑨ CE QUI CLOCHE — Le lien entre l'alerte et le seuil (p < seuil, gain moyen < 0) n'est pas confronté ici : le seuil
+      n'est pas dans la ligne ; c'est le travail de l'épreuve J6.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import math
+    if not isinstance(ligne, dict):
+        return [f"{nom} : la ligne n'est pas un objet EPOQUE_DU_VERDICT"]
+    ecarts = []
+    a, p = ligne.get("alerte_pertes_plus_frequentes"), ligne.get("p_pertes_plus_frequentes")
+    if a not in ALERTES_DES_PERTES_PLUS_FREQUENTES:
+        ecarts.append(f"{nom} : alerte_pertes_plus_frequentes « {a} » HORS CONTRAT ALERTES_DES_PERTES_PLUS_FREQUENTES")
+    if p is not None and (isinstance(p, bool) or not isinstance(p, (int, float)) or not math.isfinite(p)
+                          or not 0 <= p <= 1):
+        ecarts.append(f"{nom} : p_pertes_plus_frequentes = {p!r} : ni null ni une probabilité dans [0, 1]")
+    if a == "INCONNU" and p is not None:
+        ecarts.append(f"{nom} : alerte « INCONNU » avec une probabilité ({p!r}) : la colonne se contredit")
+    if a == "⚠️" and p is None:
+        ecarts.append(f"{nom} : alerte « ⚠️ » sans probabilité : la colonne se contredit")
+    return ecarts
+
+
 def _ecarts_d_un_verdict(nom, v):
     """Confronte l'INTÉRIEUR d'un verdict à ses sous-contrats : contrôles, affichages, k, mots admis.
 
@@ -4122,8 +4215,9 @@ def _ecarts_d_un_verdict(nom, v):
       MOTIFS_DE_NON_TRANCHEE ; `cas` dans CAS_DE_LA_LOI · ② `k` : clés de K_DU_VERDICT, `compte` dans COMPTES_DE_K ·
       ③ `controles` : exactement les clés de CONTROLES_DU_VERDICT, chacune un objet CONTROLE_DU_VERDICT, `etat` et
       `role` dans leurs valeurs admises ; si l'état est PASSE ou BLOQUE et que le contrôle est dans
-      DETAILS_DES_CONTROLES, son `detail` porte exactement ces champs ; chaque époque de `detail.epoques` porte
-      EPOQUE_DU_VERDICT · ④ `affichages` : exactement AFFICHAGES_DU_VERDICT, chacun un objet AFFICHAGE_DU_VERDICT
+      DETAILS_DES_CONTROLES, son `detail` porte exactement ces champs ; chaque ligne par type (champ nommé par
+      LIGNES_PAR_TYPE_DES_CONTROLES) porte EPOQUE_DU_VERDICT, et sa colonne « pertes plus fréquentes qu'ailleurs »
+      tient (`ecarts_des_pertes_plus_frequentes`, A-1255) · ④ `affichages` : exactement AFFICHAGES_DU_VERDICT, chacun un objet AFFICHAGE_DU_VERDICT
       dont l'`etat` est dans ETATS_D_UN_AFFICHAGE (version 2, lot A du 03-12-2026).
     ⑦ UNITÉ — Des noms de champs et des valeurs admises.
     ⑧ POURQUOI — « Le juge calcule et affiche tous les contrôles » (grille, règle commune (a)) : un contrôle absent du
@@ -4175,6 +4269,8 @@ def _ecarts_d_un_verdict(nom, v):
                 trouves = list(epoque) if isinstance(epoque, dict) else []
                 ecarts += _ecarts_de_cles(f"{ici}.detail.{champ_l}[{i}]", "EPOQUE_DU_VERDICT", trouves,
                                           EPOQUE_DU_VERDICT)
+                # A-1255 : les VALEURS de la colonne « pertes plus fréquentes qu'ailleurs »
+                ecarts += ecarts_des_pertes_plus_frequentes(f"{ici}.detail.{champ_l}[{i}]", epoque)
     affichages = v.get("affichages")
     if not isinstance(affichages, dict):
         ecarts.append(f"{nom} : affichages n'est pas un objet")

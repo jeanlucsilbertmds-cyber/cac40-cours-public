@@ -105,6 +105,8 @@ import sys
 import tempfile
 
 ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ICI, "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402 — A-1258 : le figé et la saisie des fiches factices, une fois
 SID, ESSAI = "RG-MERE", "E01"
 ENCH = "programmes/ENCHAINER_LA_MOULINETTE.py"
 EPREUVE_J = "EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py"
@@ -480,15 +482,20 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
     # porte SA valeur, celle de ses cours fabriqués (le juge, inchangé, refuse toute autre frontière que celle du dépôt)
     poser_la_frontiere(D, frontiere, dates[-1])
     # (la grille SIMULÉE branchée est posée par `fabriquer` de l'épreuve J, avant tout : lot M1FUS8 ; réelle à E5G)
-    # E0quater · LES QUATRE TYPES FIGÉS, tirés de l'indice FABRIQUÉ par le programme du dépôt (option `figer`)
-    os.makedirs(os.path.dirname(os.path.join(D, FIGE)), exist_ok=True)
-    code, dit = lancer(D, "programmes/DATER_LES_TYPES_DE_MARCHE.py", D, "figer", dates[-1], os.path.join(D, FIGE))
-    exiger("E0", code == 0, "figer : code %d : %s" % (code, dit[-400:]))
-    with open(os.path.join(D, FIGE + ".fige.json"), encoding="utf-8") as f:
-        fige = json.load(f)
-    exiger("E0", fige["premiere_seance"] == dates[0] and fige["derniere_seance"] == dates[-1]
-           and fige["seances"] == len(dates), "figé : %s" % {c: fige[c] for c in ("premiere_seance", "derniere_seance",
-                                                                               "seances")})
+    # E0quater · LES QUATRE TYPES FIGÉS, tirés de l'indice FABRIQUÉ par le programme du dépôt (option `figer`) — par
+    # l'outil commun (A-1258, R-708), qui exige un figé couvrant exactement les séances fabriquées.
+    # SOUS S1 SEULEMENT, la COPIE du contrat nomme ce figé, comme elle porte SA frontière (A-1258 ③, NR-3) : la mère
+    # sans déclaration lit le figé du contrat, et au dépôt réel ce figé EXISTE (celui de l'indice réel) — S1 doit donc
+    # tomber là où la vraie chaîne tomberait, à J1PREP (E4), et non sur un figé absent (E2, réunion 6). PARTOUT AILLEURS
+    # le contrat du dépôt jetable garde le figé réel, ABSENT ici : c'est ce qui fait mordre S34 (l'option de la
+    # déclaration retirée → JOUER lit le figé du contrat → « E2 jouer ») ; nommé partout, S34 restait vert (mesuré le
+    # 04-12-2026, essai-nr1). DÉLÉGUÉ — À REVOIR PAR JEAN-LUC (A-1160).
+    try:
+        case_du_fige, fige = OUTIL.figer_les_types_de_l_indice(D, dates, FIGE, lambda *a: lancer(D, *a))
+        if sabotage == "S1_mere_non_declaree":
+            OUTIL.nommer_le_fige_au_contrat(D, case_du_fige)
+    except RuntimeError as e:
+        exiger("E0", False, str(e))
     with open(os.path.join(D, FIGE), encoding="utf-8") as f:
         par_type = __import__("collections").Counter(l["type"] for l in csv.DictReader(f) if l["date"] >= frontiere)
     rel.append(("E0 indice, frontière, types", "indice FABRIQUÉ %d séances · frontière du dépôt jetable %s · figé %s @ %s"
@@ -514,16 +521,17 @@ def chemin(source, base, sabotage="", envoi="BONNE"):
                 note="répétition générale A-1077 — FACTICE")
     with open(reg, "a", encoding="utf-8", newline="") as f:
         csv.DictWriter(f, fieldnames=entete, lineterminator="\n").writerow(mere)
-    saisie = {c: "répétition générale A-1077" for c in C.DECLARATION_DATEE if c not in C.CHAMPS_CALCULES_DE_LA_DECLARATION}
-    saisie.update(fiche_id=SID, cas="2", periode_conception="%s..%s" % (dates[0], dates[rang - 1]),
-                  part_regardee="aucune", date_regle_univers="2026-11-01", lignee="aucune", parametres_libres="1",
-                  annees_d_examen="%s..%s" % (frontiere, dates[-1]), regard_sans_decision="", temoins="aucun",
+    # LA SAISIE DES FICHES FACTICES (A-1258, R-708) : l'outil commun pose cas 2, part regardée « aucune », règle
+    # d'univers du 2026-11-01, lignée « aucune », un paramètre libre, aucun témoin — les cases de la répétition
+    saisie = OUTIL.saisie_d_une_fiche_factice(
+                  D, SID, "répétition générale A-1077", periode_conception="%s..%s" % (dates[0], dates[rang - 1]),
+                  annees_d_examen="%s..%s" % (frontiere, dates[-1]),
                   # LA GRILLE DÉCLARÉE (lot M2, E1-VERSIONS-DECLAREES, A-1199, A-541 ; réunion 2) : JOUER refuse une
                   # version absente de la grille de la déclaration datée — celle du tableau des variables ci-dessous
                   reglages=json.dumps({"tp": list(TP_A_ESSAYER), "grille": {
                       "tp": list(TP_A_ESSAYER), "sl": ["2.5"], "horizon": ["20", _mot_aucune(D)],
                       "quand_jouer": ["toujours"], "univers": [mere["univers"]]}}),
-                  epoques="%s %s @ %s" % (C.MARQUE_DES_TYPES_DE_MARCHE_FIGES, FIGE, fige["empreinte_sortie"]))
+                  epoques=case_du_fige)
     if sabotage == "S35_case_epoques_libre":      # lot R3A : une case qui ne NOMME pas de figé (A-1197)
         saisie["epoques"] = "les quatre types de marché, datés une fois pour toutes (texte libre, sans chemin)"
     if sabotage != "S1_mere_non_declaree":

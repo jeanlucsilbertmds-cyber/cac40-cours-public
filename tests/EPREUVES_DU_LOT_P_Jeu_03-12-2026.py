@@ -165,6 +165,12 @@ def p1(racine, travail):
     _ecrire(depot, "donnees/cac40_strategies.csv", entete + "\n" + ligne("+4.0%") + "\n")
     _ecrire(depot, "gouvernance/REGISTRE_REGLES.md", "- **R-1** règle\n")
     _ecrire(depot, "BACKLOG_DECISIONS.md", backlog)
+    # LES PROGRAMMES DU JUGE VIENNENT DU DÉPÔT LU (A-1257 ; superviseur R-759 du 04-12-2026, point ⑦) : les « règles de
+    # la méthode » sont calculées par `programmes_du_juge(depot)`, qui exige programmes/ et emp.py — copiés tels quels
+    # au commit de fondation, avant le regard, donc sans effet sur les attendus
+    shutil.copytree(os.path.join(racine, "programmes"), os.path.join(depot, "programmes"),
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copy(os.path.join(racine, "emp.py"), os.path.join(depot, "emp.py"))
     _git(depot, "add", "-A")
     _git(depot, "commit", "-q", "-m", "c0 fondation", date="2026-11-01T10:00:00+01:00")
     _ecrire(depot, "donnees/cac40_strategies.csv", entete + "\n" + ligne("+4.5%") + "\n")

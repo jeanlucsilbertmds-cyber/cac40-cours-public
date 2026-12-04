@@ -2480,6 +2480,11 @@ BEB_SORTIE_LE = "2025-11-28"      # sa dernière séance dans l'indice fabriqué
 # -657 581,69 €), le tri (donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv : gain net > 0 sur les 70 %, A-708) ne
 # retient aucune version et ④ juge n'est jamais joué. La dérive rend la fiche gagnante SANS toucher au seuil du tri.
 BEB_DERIVE = 0.006
+# A-1258 (Jean-Luc, 04-12-2026 à 20h21) : LE FIGÉ DES TYPES DE MARCHÉ DE R, tiré de SON indice fabriqué par le programme
+# du dépôt (DATER_LES_TYPES_DE_MARCHE figer, l'outil commun) ; chaque fiche conforme est DÉCLARÉE avec lui, comme la
+# vraie stratégie (IND-001-RETEST, D1BIS) l'est avec le figé du 30-10
+FIGE_DE_R = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_PROPRIETES.csv"
+MOTIF_DES_DECLARATIONS = "FACTICE — épreuve par propriétés, dépôt fabriqué R (A-923, A-1258)"
 BEB_SOIRS = 14                    # les soirs rejoués en ligne de commande : les 14 derniers jours ouvrés de 2025
 ETALONNAGE_BEB = "etalonnage_a952"   # le dossier d'étalonnage du dépôt fabriqué, À CÔTÉ de R (jamais dedans : le juge
 #                                      fouille R par `trouver`, il y trouverait deux golden et deux référentiels)
@@ -3403,6 +3408,27 @@ def beb(R, racine, sabotage):
         g["C5-ETENDU-10"]["jetons_illimites"]["n"] += 1
         json.dump(g, open(ch, "w", encoding="utf-8"), ensure_ascii=False)
     os.makedirs(os.path.join(R, "donnees", "combinatoires"), exist_ok=True)
+    # A-1258 ① : LE FIGÉ DES TYPES DE MARCHÉ DE R, tiré de l'indice fabriqué ci-dessus (toutes les séances, soirs
+    # compris : l'indice est écrit une fois, il ne change plus), SOUS LA GARDE A-945 (le figeage ne lit que R ; une
+    # lecture refusée rougit BEB-A945, comme pour un maillon). Un figeage impossible lève : contrôle impossible (R-734).
+    lus_du_fige = []
+
+    def _lancer_le_figeage(*a):
+        """Lance un programme dans R sous la garde et garde ses lectures refusées ; rend le triplet de `lancer_garde`.
+        ① RÔLE — le `lancer` que reçoit OUTIL.figer_les_types_de_l_indice. ② CONTEXTE D'APPEL — `beb`, une fois.
+        ③ ENTRÉE — le programme et ses arguments. ④ CONDITIONS D'ENTRÉE — la garde écrite. ⑤ SORTIE — TROIS valeurs
+        (code, texte, lectures refusées). [rend: 3] ⑥ TRAITEMENT — `lancer_garde`, lectures ajoutées à `lus_du_fige`.
+        ⑦ UNITÉ — —. ⑧ POURQUOI — A-1258 ①, A-945. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui du programme.
+        ⑪ TERMINAISON — dans le délai de `lancer_garde`. [sort: non]"""
+        rendu = lancer_garde(R, journal, racine, *a)
+        lus_du_fige.extend(rendu[2])
+        return rendu
+    case_de_r = OUTIL.figer_les_types_de_l_indice(R, dates, FIGE_DE_R, _lancer_le_figeage)[0]
+    n["BEB-A945"] += 1
+    if lus_du_fige:
+        prop["BEB-A945"].append("figeage des types de R : lit le dépôt réel (refusé par la garde A-945) : %s" % sorted(
+            set(os.path.relpath(x.split("\t", 1)[-1], racine) for x in lus_du_fige))[:3])
+    rang_70 = int(0.70 * len(dates))         # R-505 v2 : la séance de rang int(0,70 × nombre) ouvre les 30 %
     fiches = CT.fiches_du_registre(os.path.join(R, REG))
     plan = lire_le_plan_des_centaines(R)
     conformes += plan["conformes"]
@@ -3433,6 +3459,14 @@ def beb(R, racine, sabotage):
             w = csv.DictWriter(fh, fieldnames=list(lignes[0]), lineterminator="\n")
             w.writeheader()
             w.writerows(lignes)
+        # A-1258 ② : CHAQUE FICHE CONFORME EST DÉCLARÉE avec le figé de R, la grille étant celle de SON tableau, avant ⓪ —
+        # le chemin de la vraie stratégie (JOUER lit le figé que nomme la déclaration). Les fiches REFUSÉES ne le sont
+        # pas : le contrat les arrête à ⓪, avant tout ce que la déclaration commande, et plusieurs mutées (module de
+        # signal vide ou absent) sont indéclarables par construction (DECLARER_UNE_STRATEGIE.preparer_une_declaration)
+        if ident in conformes:
+            OUTIL.declarer_une_fiche_factice(R, ident, MOTIF_DES_DECLARATIONS, OUTIL.grille_du_tableau(lignes), case_de_r,
+                                             "%s..%s" % (dates[0], dates[rang_70 - 1]),
+                                             "%s..%s" % (dates[rang_70], dates[-1]))
         bloque, suite = None, "NON JOUÉ"
         for nom, args in etapes:
             sous = nom if ident == BEB_FICHE else "%s · %s" % (nom, ident)
@@ -4062,6 +4096,10 @@ def passage_bout_en_bout(racine, base, fiches, sabotage, plan=((), ())):
         # « ModuleNotFoundError: No module named 'emp' ». COPIÉ (un lien dur hors de programmes/ serait un partage
         # avec le dépôt, D3), après la même preuve qu'aucune ligne n'a la forme d'un cours.
         copier_un_reglage(racine, R, "emp.py")
+        # A-1258 : les réglages des types de marché (fenêtre, seuils, pas), que DATER_LES_TYPES_DE_MARCHE lit pour figer
+        # les types de l'indice fabriqué de R (`beb`) — un RÉGLAGE copié, après la même preuve qu'aucune ligne n'est un
+        # cours ; sans lui, le figeage s'arrête (DATER ④)
+        copier_un_reglage(racine, R, "donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv")
         fautes = partages_avec_le_reel(racine, R)
         if fautes:
             raise RuntimeError("R partage avec le dépôt réel, hors de programmes/ (A-945, D3) : %s" % fautes[:5])

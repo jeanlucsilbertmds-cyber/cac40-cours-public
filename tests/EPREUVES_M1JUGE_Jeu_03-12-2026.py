@@ -176,7 +176,7 @@ def epreuves_empreinte():
     d = tempfile.mkdtemp(prefix="m1juge_emp_"); TEMP.append(d)
     os.makedirs(os.path.join(d, "programmes"))
     shutil.copy(os.path.join(RACINE, "emp.py"), d)
-    for chemin in C.PROGRAMMES_DU_JUGE:
+    for chemin in D.programmes_du_juge(RACINE):     # A-1257 : la fermeture des imports, sans quoi l'empreinte lève
         shutil.copy(os.path.join(RACINE, chemin), os.path.join(d, chemin))
     with open(os.path.join(d, "programmes", "SIG.py"), "w", encoding="utf-8") as f:
         f.write("def signal():\n    return 1\n")
