@@ -72,6 +72,10 @@ SELECTION = None        # None : tous les cas ; sinon les seuls cas nommés (mod
 FIXTURE = {}
 
 # Chaque sabotage : (programme, texte à remplacer, remplacement, cas qui doivent rougir, la condition neutralisée).
+# L'APPEL DE LA COUPURE PAR `partie_de_reglage` (JOUER_LES_VERSIONS), la fin de l'appel suivie des deux lignes qui ne
+# suivent que lui ; « %s » reçoit la fin de l'appel, vraie ou sabotée (réunion 5, 04-12-2026).
+ANCRE_COUPURE_DE_JOUER = ("%s\n    if \"motif\" in c:\n        raise ValueError(\"coupure 70/30 impossible : %%s\" %% c[\"motif\"])\n"
+                          "    if ops and c.get(\"frontiere\") != frontiere:")
 SABOTAGES = {
     "S1": (P_JOUER, "        commande.append(OPTION_COURS + cours)\n", "        pass\n", ["J5"],
            "le juge n'est plus lancé avec --cours="),
@@ -122,7 +126,10 @@ SABOTAGES = {
     "S21": (P_JOUER, "    frontiere = mod_jug.frontiere_de_la_fiche(fiche, seances_lues, bornes)",
             "    frontiere = mod_jug.frontiere_de_la_fiche(fiche, seances_lues, None)", ["J10"],
             "JOUER prend sa frontière hors des bornes de la fiche (relecteur, tour 2, S21)"),
-    "S22": (P_JOUER, "horizon=horizon, frontiere=frontiere)", "horizon=horizon, frontiere=frontiere, embargo_seances=0)",
+    # S22 ET S31 RECALÉS LE 04-12-2026 (réunion 5, R6-4) : l'appel de `partie_de_reglage` tient sur deux lignes depuis le
+    # lot V, et deux autres appels de la coupure (lot M, lot R3B) finissent pareil ; l'ancre porte la ligne suivante, qui
+    # n'existe que dans `partie_de_reglage`.
+    "S22": (P_JOUER, ANCRE_COUPURE_DE_JOUER % "frontiere=frontiere)", ANCRE_COUPURE_DE_JOUER % "frontiere=frontiere, embargo_seances=0)",
             ["J10", "J9"], "JOUER retire l'embargo (relecteur, tour 2, S22)"),
     "S23": (P_JUGE, "frontiere=J.frontiere_de_la_fiche(fiche, seances, _bornes))",
             "frontiere=J.frontiere_de_la_fiche(fiche, seances, None))", ["J10"],
@@ -144,7 +151,7 @@ SABOTAGES = {
     "S30": (P_MJ,
             "        if bornes and not (bornes[0] <= declaree <= bornes[1]):", "        if False:", ["F10"],
             "une frontière déclarée hors des bornes est acceptée"),
-    "S31": (P_JOUER, "horizon=horizon, frontiere=frontiere)\n", "horizon=horizon, frontiere=None)\n", ["J11"],
+    "S31": (P_JOUER, ANCRE_COUPURE_DE_JOUER % "frontiere=frontiere)", ANCRE_COUPURE_DE_JOUER % "frontiere=None)", ["J11"],
             "X4 du relecteur : JOUER appelle la coupure sans la frontière reçue"),
     "S32": (P_JOUER, "    if ops and c.get(\"frontiere\") != frontiere:", "    if False:", ["J12"],
             "JOUER ne compare plus la coupe réelle à la frontière écrite (M1)"),
@@ -168,7 +175,8 @@ SABOTAGES = {
     "S40": (P_TRI, "        if not ancienne_aucune and vides:", "        if False:", ["T19"],
             "une case de réglage vide sur une version à durée chiffrée passe"),
     # S41, S42, S46 RECALÉS LE 28-11-2026 (réunion I1) : leurs ancres ont changé avec A-1106 (lot L1CORR2).
-    "S41": (P_TRI, "        if aucune and remplies and len(remplies) != len(CASES_DE_LA_PARTIE_DE_REGLAGE):", "        if False:", ["T19"],
+    # S41 RECALÉ LE 04-12-2026 (réunion 5, R6-1) : l'arrêt exempte la réussite à zéro opération (`attendues`).
+    "S41": (P_TRI, "        if aucune and remplies and any(c not in remplies for c in attendues):", "        if False:", ["T19"],
             "une version « aucune » aux cases vides en partie passe"),
     "S42": (P_TRI, "        ancienne_aucune = aucune and not remplies\n",
             "        if aucune and len(remplies) == len(CASES_DE_LA_PARTIE_DE_REGLAGE):\n            raise ValueError(\"partie "
@@ -398,7 +406,8 @@ def fausse_racine(registre_texte=None, provisoire=None, autres=None):
       jugement et les cours (N1) : une racine minimale ne suffit plus, et le disque ne permet pas une copie.
     ⑨ CE QUI CLOCHE — `trouver` du juge ne descend pas dans un dossier qui est un lien : tous les dossiers sont
       donc de vrais dossiers ici (environ 700 dossiers et 6 800 liens, moins d'une seconde). Et le juge refuse un
-      module de signal dont le chemin réel sort de la racine (« lien hors racine ») : `programmes/` est copié.
+      module de signal dont le chemin réel sort de la racine (« lien hors racine ») : `programmes/` est copié, et
+      `donnees/types_de_marche/` aussi (le figé lu par JOUER, refusé « hors de la racine » s'il est un lien).
     ⑩ EFFET — Écrit des fichiers et des liens temporaires. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     d = dossier()
@@ -414,8 +423,10 @@ def fausse_racine(registre_texte=None, provisoire=None, autres=None):
             r = os.path.normpath(os.path.join(rel, nom))
             if r in remplaces or r == ".git":
                 continue
-            if r.startswith("programmes" + os.sep):
-                # COPIÉS, pas liés : la porte du signal refuse un module dont le chemin réel sort de la racine
+            if r.startswith("programmes" + os.sep) or r.startswith(os.path.join("donnees", "types_de_marche") + os.sep):
+                # COPIÉS, pas liés : la porte du signal refuse un module dont le chemin réel sort de la racine ; et
+                # depuis le lot M (03-12-2026) JOUER lit le figé des types de marché, refusé « hors de la racine » s'il
+                # est un lien (réunion 5, 04-12-2026, R6-4 : J11 rouge au passage 47219395336 ; 820 Ko)
                 shutil.copy2(os.path.join(RACINE, r), os.path.join(d, r))
             else:
                 os.symlink(os.path.join(RACINE, r), os.path.join(d, r))
@@ -1332,7 +1343,10 @@ def famille_jouer():
         w.writerow(rangs[0] + ["frontiere_70_30"])
         for l in rangs[1:]:
             w.writerow(l + ["2025-06-02" if l and l[i_id] == "C5E10-OBS-V1" else ""])
-        fr = fausse_racine(None, None, {contrat_.REGISTRE_DES_STRATEGIES: tampon.getvalue(),
+        # (04-12-2026, réunion 5, R6-4) le VRAI REGISTRE, pas le REGISTRE minimal : depuis la réunion 2 (E4-3), JOUER lit
+        # la table de la loi (« LES SEUILS DE CETTE LOI ») ; il ne porte pas la marque du tri, qui lit donc le provisoire
+        fr = fausse_racine(open(os.path.join(RACINE, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8").read(), None,
+                           {contrat_.REGISTRE_DES_STRATEGIES: tampon.getvalue(),
                                          "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv":
                                          open(os.path.join(RACINE, "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv"),
                                               encoding="utf-8").read()})
@@ -1362,8 +1376,11 @@ def famille_jouer():
     if voulu("J12"):
         # M1 : `partie_de_reglage` refuse une coupure qui a coupé ailleurs que la frontière reçue
         V = module(P_JOUER, "jouer_j12")
+        # (04-12-2026, réunion 5, R6-4) `partie_de_reglage` convertit d'abord au gain jugé (lot V, A-1068 (c)) : le
+        # faux module rend les opérations telles quelles — ce cas éprouve la comparaison des frontières, pas le gain
         faux = types.SimpleNamespace(coupure_70_30=lambda ops, sea, horizon=None, frontiere=None: {
-            "frontiere": "2025-10-06", "embargo_seances": 21, "res_70": {"n": 1}})
+            "frontiere": "2025-10-06", "embargo_seances": 21, "res_70": {"n": 1}},
+            operations_au_gain_juge=lambda ops, exiger=True: ops)
         try:
             V.partie_de_reglage(faux, [{"date_signal": "2025-01-02"}], {"2025-01-02"}, 20, "2025-06-02")
             r12 = "PASSE"

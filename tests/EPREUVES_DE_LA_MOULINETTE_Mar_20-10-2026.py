@@ -567,10 +567,15 @@ def cas_jouer_dehors(racine):
     if c == 0 and os.path.exists(f_out):
         shutil.copyfile(f_out, f_trois)
     _col_r, _jouees = lire(f_trois) if os.path.exists(f_trois) else ([], [])
-    noter("JOUER, sans témoin : rien des 30 % — fin jouée avant la frontière, colonnes de la période = colonnes « _70 »",
-          len(_jouees) == 3 and all(l["periode_fin"] < l["frontiere_70_30"] and
-                                    (l["operations"], l["gain_net_euros"]) == (l["operations_70"], l["gain_net_euros_70"])
-                                    for l in _jouees), str([(l["periode_fin"], l["frontiere_70_30"]) for l in _jouees]))
+    # RECALÉ LE 04-12-2026 (réunion 5, R6-3 et R6-4 du RELU Cowork c2db2c4d5) : depuis le lot V (A-1068 (c)), les
+    # colonnes « _70 » portent le gain JUGÉ, glissement payé, et celles de la période le gain frais et taxe seuls (comparé
+    # au témoin) ; l'égalité des gains ne peut plus tenir. Ce qui prouve « rien des 30 % » reste : la fin jouée avant la
+    # frontière et le MÊME nombre d'opérations ; le gain jugé est PLUS BAS (le glissement se paie, il ne se reçoit pas).
+    noter("JOUER, sans témoin : rien des 30 % — fin jouée avant la frontière, mêmes opérations que les « _70 », gain "
+          "« _70 » plus bas (glissement payé)",
+          len(_jouees) == 3 and all(l["periode_fin"] < l["frontiere_70_30"] and l["operations"] == l["operations_70"]
+                                    and float(l["gain_net_euros_70"]) < float(l["gain_net_euros"])
+                                    for l in _jouees), str([(l["periode_fin"], l["frontiere_70_30"], l["operations"], l["operations_70"], l["gain_net_euros"], l["gain_net_euros_70"]) for l in _jouees]))
 
     def temoin_abime(d):
         """Écrit dans un dossier un témoin réel réduit, abîmé d'un euro.
@@ -698,6 +703,8 @@ def faux_juge(base, racine, **reglages):
         frontiere_de_la_fiche=lambda fiche, seances, bornes: "2025-06-02",
         # (27-11-2026, A-1078) la dernière séance lue de la partie de réglage : fixe, la fin de la fiche
         fin_de_la_partie_de_reglage=lambda sea, horizon, frontiere: (bornes[1], 21),
+        # (04-12-2026, réunion 5) `partie_de_reglage` convertit au gain jugé (lot V) : les « op » du faux jeu, telles quelles
+        operations_au_gain_juge=lambda ops, exiger=True: ops,
         coupure_70_30=lambda ops, sea, horizon=None, frontiere=None: {
             "frontiere": frontiere, "embargo_seances": 21, "res_70": {"n": 1, "wr_exact": 100.0, "net": 10.0}}) \
         if nom == "jug" else (types.SimpleNamespace(       # (19-11-2026, I2) JOUER lit le CONTENU du barème par ce module
@@ -820,6 +827,13 @@ def cas_jouer_dedans(racine):
         # ni indice, et le faux `jouer` rend des opérations « op » sans dates. Ils sont éprouvés par
         # tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py (M1, M2, M3, M7) ; ici, la logique de JOUER seule, comme le contrat.
         avant_lot_m = (jouer.lire_les_types_de_marche, jouer.mesures_par_type, jouer.operations_au_dela_de_l_alerte)
+        # (04-12-2026, réunion 5, R6-4 du RELU Cowork c2db2c4d5) LA MÊME NEUTRALISATION pour ce que la réunion 2 (E4-3 :
+        # seuil lu dans la loi, types perdants) et le lot R3B (retirées par la purge) ont ajouté au jeu : le faux juge
+        # n'a ni loi ni opérations datées. Éprouvés par tests/EPREUVES_DE_LA_REUNION_2_E4_Jeu_03-12-2026.py et le lot R3B.
+        avant_reu2 = (jouer.seuil_du_type_perdant, jouer.types_perdants_70, jouer.retirees_par_la_purge_70)
+        jouer.seuil_du_type_perdant = lambda base, mj: 0.05
+        jouer.types_perdants_70 = lambda *a, **k: {}
+        jouer.retirees_par_la_purge_70 = lambda *a, **k: 0
         jouer.lire_les_types_de_marche = lambda b, mj, case, seances: {"apres_coup": {}, "jour_meme": {}}
         jouer.mesures_par_type = lambda *a, **k: {}
         jouer.operations_au_dela_de_l_alerte = lambda *a, **k: 0
@@ -832,6 +846,7 @@ def cas_jouer_dedans(racine):
         finally:
             _CT.manques_du_contrat = avant_contrat
             jouer.lire_les_types_de_marche, jouer.mesures_par_type, jouer.operations_au_dela_de_l_alerte = avant_lot_m
+            jouer.seuil_du_type_perdant, jouer.types_perdants_70, jouer.retirees_par_la_purge_70 = avant_reu2
             jouer.calibrer_par_le_juge = avant_cal
             sys.argv = avant_argv
             if avant_mod is None:

@@ -107,8 +107,10 @@ SABOTAGES = {
                                                      'a, b = c["res_70"], c["res_70"]')],
     "S8_gain_de_la_strategie_oublie": [(JUGE, '_net = sum(o["net"] for o in ops)', "_net = 0.0")],
     "S9_achat_le_jour_du_signal": [(JUGE, "j = rang[d_sig] + 1           #", "j = rang[d_sig]           #")],
-    "S10_objectif_et_perte_echanges": [(JUGE, '_vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")',
-                                        '_vente = _vendre(serie, j, {"tp": sl, "sl": tp, "horizon": h}, "vendre")')],
+    # RECALÉ LE 04-12-2026 (réunion 5, R6-4 du RELU Cowork c2db2c4d5) : le lot V (A-1081 ③) a écrit la durée à part
+    # (`_duree`, l'échéance datée pour la durée 0) ; le sabotage échange toujours l'objectif et le stop.
+    "S10_objectif_et_perte_echanges": [(JUGE, '_vente = _vendre(serie, j, dict({"tp": tp, "sl": sl}, **_duree), "vendre")',
+                                        '_vente = _vendre(serie, j, dict({"tp": sl, "sl": tp}, **_duree), "vendre")')],
     # S11 (RELU Cowork D-1) : le sabotage COMBINÉ qui laissait V4-V6 verts ; il doit faire valider V7, la fausse.
     "S11_jamais_vue_borne_et_fenetres_toujours_bonnes": [
         (JUGE, '"au-dessus du" if b["wr"] > pm else "sous le"', '"au-dessus du" if True else "sous le"'),

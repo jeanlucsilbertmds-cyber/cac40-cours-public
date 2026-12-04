@@ -34,8 +34,9 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG, fonction ③ ;
   `COLONNES_COMMUNES_A_UN_TRI` du contrat (période, fin, barème, cours et leur empreinte, frontière 70/30, et depuis
   le 14-11-2026 l'empreinte de la fiche de base, écrite par JOUER) ·
   ④ tout nombre est fini ; une version à zéro opération porte un gain « 0.00 » et une réussite vide ; une version à
-  durée « aucune » porte VIDES, toutes ensemble, les quatre `CASES_DE_LA_PARTIE_DE_REGLAGE`, et une version à durée
-  chiffrée n'en laisse vide aucune (hors la réussite à zéro opération) ·
+  durée « aucune » d'avant A-1106 porte VIDES, toutes ensemble, les quatre `CASES_DE_LA_PARTIE_DE_REGLAGE`, et toute
+  autre version (durée chiffrée, ou « aucune » jouée depuis A-1106) n'en laisse vide aucune (hors la réussite à zéro
+  opération ; réunion 5, R6-1) ·
   ⑤ le critère du tri existe, au REGISTRE ou, à défaut, dans le fichier provisoire, marqué « À DÉCIDER PAR
   JEAN-LUC », et ne lit que les `COLONNES_DU_TRI` du contrat. Le moindre manquement arrête tout, sans rien écrire.
 ⑤ SORTIE — UNE valeur : le code de sortie, 0 quand le fichier trié est écrit (même vide de versions retenues :
@@ -338,7 +339,16 @@ def lire_les_resultats(chemin, contrat):
         # DEPUIS LE 28-11-2026 (A-1106) une durée « aucune » est JOUÉE et coupée par la purge : sa partie de réglage est
         # chiffrée comme celle d'une durée chiffrée. La ligne d'avant (cases vides ENSEMBLE, version non jouée) reste lue.
         ancienne_aucune = aucune and not remplies
-        if aucune and remplies and len(remplies) != len(CASES_DE_LA_PARTIE_DE_REGLAGE):
+        # RÉUNION 5 (04-12-2026, R6-1 du RELU Cowork c2db2c4d5 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160) : une durée
+        # « aucune » chiffrée suit la règle de toute version, écrite au ④ de l'en-tête — « une version à zéro opération
+        # porte un gain « 0.00 » et une réussite vide » (JOUER_LES_VERSIONS l'écrit ainsi pour toutes les durées).
+        # Sans opération dans la partie de réglage, la réussite est donc la SEULE case attendue vide ; avant, l'arrêt
+        # exigeait les quatre et refusait la vraie ligne C5E10-OBS-V1-E01-0061 (« aucune », 0 opération, réussite
+        # vide : Enchainer, passage 47219395336). Une réussite ÉCRITE à zéro opération reste refusée plus bas.
+        attendues = [c for c in CASES_DE_LA_PARTIE_DE_REGLAGE
+                     if not (c == "reussite_pourcents_exacte_70" and (l["operations_70"] or "").strip().isdigit()
+                             and int(l["operations_70"].strip()) == 0)]
+        if aucune and remplies and any(c not in remplies for c in attendues):
             raise ValueError("%s : %s, durée « aucune » dont les cases de la partie de réglage sont vides en partie "
                              "seulement (remplies : %s) : vides toutes ensemble, ou c'est un défaut d'écriture"
                              % (nom, l["id_version"], ", ".join(remplies)))

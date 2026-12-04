@@ -84,7 +84,9 @@ SABOTAGES = {
     "S09_k_ignore": [(GRILLE, "        nombre = nombre / k\n", "        nombre = nombre\n")],
     "S10_plancher_ignore": [(GRILLE, '"PASSE" if n_obs >= plancher else "BLOQUE"', '"PASSE"')],
     # LOT V (03-12-2026) : V1 juge l'ancien `net` (G3g) · V2 RÉFUTÉE par opération (G3c) · V3 courbe lissée admise (G3d)
-    "V1_gain_hors_glissement": [(GRILLE, "    ops = operations_au_gain_juge(ops, exiger=False)\n", "")],
+    # RECALÉ LE 04-12-2026 (réunion 5, R6-4 du RELU Cowork c2db2c4d5) : la réunion 3 (700f30a3e) a mis la ligne en mode
+    # strict, dans un `try` ; le sabotage retire toujours la conversion au gain jugé (« pass » garde le `try` valide).
+    "V1_gain_hors_glissement": [(GRILLE, "        ops = operations_au_gain_juge(ops, exiger=True)\n", "        pass\n")],
     "V2_refutation_par_operation": [(GRILLE, "        jours, _rc = rendements_de_la_courbe(courbe_du_compte)\n",
                                      "        jours, _rc = list(gains), \"\"\n")],
     "V3_courbe_lissee_admise": [(GRILLE, '    if courbe.get("mode") != CC.AU_COURS:', "    if False:")],
