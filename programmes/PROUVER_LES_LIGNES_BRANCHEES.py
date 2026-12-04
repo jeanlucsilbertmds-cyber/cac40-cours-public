@@ -222,32 +222,56 @@ def copie_neutralisee(racine, fonctions, lever, C):
     ① RÔLE — Le terrain d'un jeu. ② CONTEXTE D'APPEL — `prouver`, deux fois par ligne. ③ ENTRÉE — la racine, les
       références « MODULE:fonction », `lever`, le contrat. ④ CONDITIONS D'ENTRÉE — programmes/ et tests/ existent.
     ⑤ SORTIE — DEUX valeurs : le dossier de la copie (ou None), et la raison d'un refus. [rend: 2]
-    ⑥ TRAITEMENT — /dev/shm si possible ; programmes/ et tests/ COPIÉS (sans __pycache__) ; pour chaque autre entrée
-      de la racine, sauf .git : un fichier est LIÉ, un dossier est RECRÉÉ et chacun de ses fichiers LIÉ (os.walk ne
-      descend pas dans un dossier lié) ; puis `neutraliser` sur chaque programme visé.
+    ⑥ TRAITEMENT — /dev/shm s'il est sur le MÊME système de fichiers que la racine, sinon à côté de la racine ;
+      programmes/ et tests/ COPIÉS (sans __pycache__) ; pour chaque autre entrée de la racine, sauf .git : un fichier
+      est LIÉ EN DUR (`lier`), un dossier est RECRÉÉ et chacun de ses fichiers LIÉ EN DUR (os.walk ne descend pas dans
+      un dossier lié) ; puis `neutraliser` sur chaque programme visé. Réunion 6 (04-12-2026) : un lien SYMBOLIQUE se
+      résout dans le dépôt, et le juge refuse tout fichier dont le chemin RÉEL sort de la racine (MODULE_JUGEMENT,
+      « chemin … hors de la racine » du figé des types de marché, lu par JOUER depuis le lot M 3adcc692b) : G4 et G9 du
+      lot G rougissaient SANS sabotage dans la copie du prouveur (passage 47264611005), verts sur un vrai dépôt.
     ⑦ UNITÉ — —. ⑧ POURQUOI — R-752 : on relance sur une copie, jamais sur le dépôt ; les données (centaines de Mo) ne
       se recopient pas. ⑨ CE QUI CLOCHE — (5) du programme. ⑩ EFFET — écrit un dossier temporaire (l'appelant l'efface).
     ⑪ TERMINAISON — rend la main. [sort: non]"""
-    base = "/dev/shm" if os.path.isdir("/dev/shm") and os.access("/dev/shm", os.W_OK) else None
+    source = os.path.abspath(racine)
+    base = "/dev/shm" if os.path.isdir("/dev/shm") and os.access("/dev/shm", os.W_OK) and \
+        os.stat("/dev/shm").st_dev == os.stat(source).st_dev else os.path.dirname(source)
     d = tempfile.mkdtemp(prefix="prouveur_", dir=base)
+
+    def lier(src, dst):
+        """Lie `dst` à `src` EN DUR (le chemin réel reste dans la copie) ; un lien symbolique du dépôt est recopié tel
+        quel ; copie si le lien dur est impossible. ① RÔLE — un fichier de la copie sans sortir de sa racine.
+        ② CONTEXTE D'APPEL — la boucle ci-dessous. ③ ENTRÉE — deux chemins. ④ CONDITIONS D'ENTRÉE — `dst` absent.
+        ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — os.link sans suivre ; OSError → shutil.copy2. ⑦ UNITÉ — —.
+        ⑧ POURQUOI — ⑥ de la fonction. ⑨ CE QUI CLOCHE — un programme qui RÉÉCRIRAIT un fichier en place écrirait le
+        dépôt, comme avec le lien symbolique d'avant : `etat_du_depot` le voit. ⑩ EFFET — crée `dst`.
+        ⑪ TERMINAISON — rend la main. [sort: non]"""
+        if os.path.islink(src):
+            os.symlink(os.readlink(src), dst)
+            return
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
     for x in COPIES:
         shutil.copytree(os.path.join(racine, x), os.path.join(d, x), symlinks=True,
                         ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
     # Les DOSSIERS sont recréés pour de vrai et seuls les FICHIERS sont liés : des programmes cherchent leurs fichiers
     # par os.walk, qui ne descend pas dans un dossier lié (mesuré le 03-12-2026 : JUGE_DES_STRATEGIES.trouver_tous ne
     # trouvait plus le registre des stratégies, G4 et G7 du lot G rougissaient SANS sabotage).
-    source = os.path.abspath(racine)
     for x in os.listdir(source):
         if x in JAMAIS_LIES:
             continue
-        if not os.path.isdir(os.path.join(source, x)) or os.path.islink(os.path.join(source, x)):
+        if os.path.islink(os.path.join(source, x)):
             os.symlink(os.path.join(source, x), os.path.join(d, x))
+            continue
+        if not os.path.isdir(os.path.join(source, x)):
+            lier(os.path.join(source, x), os.path.join(d, x))
             continue
         for haut, dossiers, fichiers in os.walk(os.path.join(source, x)):
             rel = os.path.relpath(haut, source)
             os.makedirs(os.path.join(d, rel), exist_ok=True)
             for f in fichiers:
-                os.symlink(os.path.join(haut, f), os.path.join(d, rel, f))
+                lier(os.path.join(haut, f), os.path.join(d, rel, f))
     par_module = {}
     for ref in fonctions:
         par_module.setdefault(ref.split(":", 1)[0], []).append(ref)

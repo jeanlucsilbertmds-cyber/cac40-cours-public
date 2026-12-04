@@ -1390,7 +1390,9 @@ SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplace
     "X3_series_non_confrontees": ("JUGER_UNE_FICHE.py", '    if len(empreintes) != 1:', '    if False:'),
     "X4_tete_la_plus_favorable": ("JUGER_UNE_FICHE.py", '    return sorted(juges, key=lambda v: (-rang(v), v))[0]',
                                   '    return sorted(juges, key=lambda v: (rang(v), v))[0]'),
-    "X5_N_un": ("JUGER_UNE_FICHE.py", 'versions_envoyees=len(envoi["versions"]))', 'versions_envoyees=1)'),
+    # ancre recalée (réunion 6, 04-12-2026) : depuis R3B (d769f6afe, A-1239) N est le nombre de versions JOUÉES de
+    # l'envoi, `len(jouees)` ; « 0 occurrences » sur GitHub, passage 47264611005. Même sabotage : N vaut un.
+    "X5_N_un": ("JUGER_UNE_FICHE.py", 'versions_envoyees=len(jouees),', 'versions_envoyees=1,'),
     "X6_5b_date_seule": ("JUGER_UNE_FICHE.py", 'ecarts = [c for c in C.DECLARATION_DATEE if c != "fiche_id" and',
                          'ecarts = [c for c in C.DECLARATION_DATEE if c == "date_declaration" and'),
     "X7_k_exclut_tout": ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",

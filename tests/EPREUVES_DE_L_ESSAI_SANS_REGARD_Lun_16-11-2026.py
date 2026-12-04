@@ -325,7 +325,7 @@ def empreinte(chemin):
 def copie_jetable(racine):
     """Fabrique une copie jetable de la racine, sans .git, et rend son chemin. ① RÔLE — Ne jamais écrire la racine.
     ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — fiche en tête, ④. ⑤ SORTIE — UNE
-    valeur : le chemin de la copie. [rend: 1] ⑥ TRAITEMENT — tout sauf EXCLUS ; les dossiers PAR_LIENS par liens durs.
+    valeur : le chemin de la copie. [rend: 1] ⑥ TRAITEMENT — tout sauf EXCLUS ; VINGT_ANS recopié seul ; les dossiers PAR_LIENS par liens durs.
     ⑦ UNITÉ — — ⑧ POURQUOI — 130 Mo au lieu de 640 ; les sources ne sont que lues par le juge et la moulinette.
     ⑨ CE QUI CLOCHE — Un programme qui ÉCRIRAIT dans une source liée écrirait la racine : aucun ne le fait ici.
     ⑩ EFFET — Crée un dossier temporaire. ⑪ TERMINAISON — Rend la main. [sort: non]"""
@@ -341,6 +341,11 @@ def copie_jetable(racine):
         return [n for n in noms if os.path.normpath(os.path.join(rel, n)) in EXCLUS + PAR_LIENS
                 or n in ("__pycache__", ".git") or (rel == "temoins" and n.startswith("DOCUMENTS_"))]
     shutil.copytree(racine, d, ignore=ignorer, symlinks=True)
+    # LE TÉMOIN DES 20 ANS QUE CETTE ÉPREUVE JOUE (VINGT_ANS) vit en archives/ depuis le lot M2 (525e99a58), dossier
+    # EXCLU de la copie : il y est recopié SEUL, à son chemin (réunion 6, 04-12-2026 ; FileNotFoundError sur GitHub,
+    # passage 47264611005). Les autres archives restent hors de la copie.
+    os.makedirs(os.path.join(d, os.path.dirname(VINGT_ANS)), exist_ok=True)
+    shutil.copy2(os.path.join(racine, VINGT_ANS), os.path.join(d, VINGT_ANS))
     for p in PAR_LIENS:
         if os.path.isdir(os.path.join(racine, p)):
             shutil.copytree(os.path.join(racine, p), os.path.join(d, p), copy_function=os.link)

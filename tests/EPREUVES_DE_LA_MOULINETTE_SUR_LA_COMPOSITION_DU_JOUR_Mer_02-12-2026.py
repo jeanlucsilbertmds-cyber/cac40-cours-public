@@ -91,6 +91,8 @@ LISTES = {"tp": "4;5", "sl": "2.5", "horizon": "20", "quand_jouer": "toujours"}
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
 import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402
 NOMS_DES_CAS = ("C1", "C2", "C3", "C4", "C5", "C6")
+# C3 joue la moulinette en quatre tranches (deux versions chacune, comme la table d'avant les sœurs) : réunion 6.
+TRANCHES_DE_C3 = 4
 SABOTAGES = {
     # nom : (fichier, texte visé, remplacement, ce que le sabotage retire, cas visés)
     "S1": (CONTRAT, 'codes = J.mnemoniques_de_l_univers(fiche.get("univers") or "") if compo is False else []',
@@ -374,7 +376,7 @@ def cas(dossier, voulus):
         ① RÔLE — La preuve de bout en bout de la mission. ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — —
         ④ CONDITIONS D'ENTRÉE — Copie préparée ; témoin des 20 ans présent. ⑤ SORTIE — DEUX valeurs. [rend: 2]
         ⑥ TRAITEMENT — ① PREPARER dans un dossier à part, puis le tableau validé pour l'épreuve posé où l'enchaîneur le
-        prend (donnees/combinatoires de la copie) · ② preparer, decliner, jouer 0 1, assembler, trier · ③ lire au fichier
+        prend (donnees/combinatoires de la copie) · ② preparer, decliner, jouer k TRANCHES_DE_C3 pour chaque k, assembler, trier · ③ lire au fichier
         assemblé le nombre d'opérations de chaque version ; exiger les lignes « COMPOSITION DU JOUR : » et « FRAIS DE LA
         COMPOSITION DU JOUR » dans la sortie de JOUER (e2/sortie_0.txt de la chaîne). ⑦ UNITÉ — Codes, opérations. ⑧ POURQUOI — Mission UNIVERS2 ③.
         ⑨ CE QUI CLOCHE — Les gains restent dans les fichiers de la copie, jamais imprimés. ⑩ EFFET — Écrit sous la
@@ -401,8 +403,14 @@ def cas(dossier, voulus):
             w.writeheader()
             w.writerows(lignes)
         codes, sorties = [], {}
-        for etape, args in (("preparer", ()), ("decliner", ()), ("jouer", ("0", "1")), ("assembler", ()),
-                            ("trier", ())):
+        # JOUER EN TRANCHES_DE_C3 tranches (réunion 6, 04-12-2026) : depuis la réunion 3 la table porte les sœurs (× 4,
+        # huit versions) et chaque version mesure ses types de marché sur tous ses trades (A-1241) ; d'un tenant, JOUER
+        # dépassait les 580 s que l'enchaîneur lui donne (passage 47264611005 : « jouer 2 »). Mêmes versions, mêmes
+        # contrôles ; l'assemblage réunit les tranches, comme pour une vraie moulinette.
+        etapes = [("preparer", ()), ("decliner", ())] + [("jouer", (str(k), str(TRANCHES_DE_C3)))
+                                                          for k in range(TRANCHES_DE_C3)] + [("assembler", ()),
+                                                                                              ("trier", ())]
+        for etape, args in etapes:
             c, sorties[etape] = lancer(dossier, etape, *args)
             codes.append("%s %d" % (etape, c))
             if c:

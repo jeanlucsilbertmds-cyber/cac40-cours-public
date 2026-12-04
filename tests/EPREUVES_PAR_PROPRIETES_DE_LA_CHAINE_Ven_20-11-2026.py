@@ -2421,7 +2421,18 @@ def passage_suite(racine, base, fiches, sabotage):
                 if texte.count(avant) != 1:
                     raise RuntimeError("%s : texte à saboter présent %d fois" % (sabotage[0], texte.count(avant)))
                 texte = texte.replace(avant, apres)
-            fichier = os.path.join(base, "EPREUVE_SABOTEE_%s.py" % nom)
+            # LES VOISINS DE L'ÉPREUVE (réunion 6, 04-12-2026) : en tête, la garde de « jouer » lit ../programmes/
+            # ENCHAINER_LA_MOULINETTE.py et l'épreuve importe outils/PREPARER_UNE_CHAINE_D_EPREUVE.py, tous deux à côté
+            # du fichier LANCÉ ; écrite seule sous `base`, la copie ne les avait pas (FileNotFoundError puis
+            # ModuleNotFoundError au chargement, ProprietesSuiteSabot S-I1c et S-I1d, passage 47264611005). La copie est
+            # donc écrite sous base/copie_sabotee/tests/, à côté de deux liens vers les VRAIS voisins de cette épreuve —
+            # les mêmes que lit le passage sans sabotage ; rien n'est écrit dans le dépôt.
+            voisins = os.path.join(base, "copie_sabotee_%s" % nom)
+            os.makedirs(os.path.join(voisins, "tests"))
+            os.symlink(os.path.join(os.path.dirname(ICI), "outils"), os.path.join(voisins, "tests", "outils"))
+            os.symlink(os.path.join(os.path.dirname(os.path.dirname(ICI)), "programmes"),
+                       os.path.join(voisins, "programmes"))
+            fichier = os.path.join(voisins, "tests", "EPREUVE_SABOTEE_%s.py" % nom)
             open(fichier, "w", encoding="utf-8").write(texte)
         elif sabotage is not None and sabotage[2] != "EPREUVE":
             cible = sabotage[2]
@@ -2444,6 +2455,8 @@ def passage_suite(racine, base, fiches, sabotage):
             shutil.rmtree(R, ignore_errors=True)
         if fichier != ICI and os.path.exists(fichier):
             os.unlink(fichier)
+        if fichier != ICI:
+            shutil.rmtree(os.path.dirname(os.path.dirname(fichier)), ignore_errors=True)   # les liens seuls, jamais leur cible
     if "impossible" in r:
         return {p: ["NON MESURÉE", "suite : IMPOSSIBLE — %s" % r["impossible"]] for p in PROPRIETES_SUITE}, [], []
     return {p: [v[0], "suite : %s" % v[1]] for p, v in r["proprietes"].items()}, r.get("refus", []), \
@@ -4034,12 +4047,15 @@ def passage_bout_en_bout(racine, base, fiches, sabotage, plan=((), ())):
         fabriquer_l_etalonnage(racine, dossier_d_etalonnage_beb(R))
         completer_r_pour_l_etalon(racine, R)
         # D3 : une copie, jamais un lien. TOUS les réglages de la moulinette, par PROPRIÉTÉ et non par liste : chaque
-        # fichier de donnees/combinatoires/ qui n'est pas propre à une stratégie (son nom ne finit pas par
-        # « _<identifiant>_E<nn>.csv »). Mesuré le 20-11-2026 : avec VOISINAGE.csv seul, ② JOUER_LES_VERSIONS
+        # fichier de donnees/combinatoires/ qui n'est pas propre à une stratégie (son nom ne porte pas « _E<nn> » suivi
+        # de « .csv » ou d'un « _ » : « _<identifiant>_E<nn>.csv », ou un témoin DATÉ « _<identifiant>_E<nn>_…_<date>.csv »
+        # de REFAIRE_LE_TEMOIN_DES_RESULTATS --dater, réunion 3 ce36a990a, que la garde A-945 refusait comme réglage :
+        # E1 et ProprietesBout, passage 47264611005 ; réunion 6, 04-12-2026 — les réglages copiés restent les trois
+        # d'avant : RECUL_MAXIMUM_DE_LA_FIN, SEUIL_DU_TRI_PROVISOIRE, VOISINAGE, VOISINAGE_DU_JUGE). Mesuré le 20-11-2026 : avec VOISINAGE.csv seul, ② JOUER_LES_VERSIONS
         # s'arrêtait sur « réglage introuvable : donnees/combinatoires/RECUL_MAXIMUM_DE_LA_FIN.csv », une fois
         # le calibrage du juge passé ; ③ TRIER_LES_VARIANTES lit de même SEUIL_DU_TRI_PROVISOIRE.csv.
         for x in sorted(os.listdir(os.path.join(racine, "donnees", "combinatoires"))):
-            if x.endswith(".csv") and not re.search(r"_E\d+\.csv$", x):
+            if x.endswith(".csv") and not re.search(r"_E\d+(?:\.csv$|_)", x):
                 copier_un_reglage(racine, R, "donnees/combinatoires/" + x)
         # emp.py, à la racine du dépôt : programmes/LIRE_LE_CODE.py l'importe depuis le dossier PARENT de programmes/
         # (« import emp as _emp »), et ② JOUER_LES_VERSIONS charge LIRE_LE_CODE. Mesuré le 20-11-2026 : sans lui,
