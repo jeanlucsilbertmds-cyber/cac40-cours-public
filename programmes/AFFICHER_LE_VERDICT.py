@@ -67,27 +67,59 @@ PHRASE_DE_L_AVANTAGE_DU_MOMENT = "l'avantage vient du moment — à comparer au 
 
 def _controle(rendu, cle):
     """Rend le contrôle `cle` du rendu de la grille, ou {}.
-    ① RÔLE — lire un contrôle sans lever · ② les afficheurs · ③ le rendu, une clé de CONTROLES_DU_VERDICT · ④ — ·
-    ⑤ UNE valeur, un dictionnaire [rend: 1] · ⑥ lire `controles[cle]` · ⑦ — · ⑧ un rendu de sortie anticipée peut ne
-    pas porter tous les contrôles · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — lire un contrôle sans lever ·
+    ② les afficheurs ·
+    ③ `rendu` : le rendu, `cle` : une clé de CONTROLES_DU_VERDICT ·
+    ④ — ·
+    ⑤ UNE valeur, un dictionnaire
+    [rend: 1] ·
+    ⑥ lire `controles[cle]` ·
+    ⑦ — ·
+    ⑧ un rendu de sortie anticipée peut ne
+    pas porter tous les contrôles ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     c = (rendu.get("controles") or {}).get(cle)
     return c if isinstance(c, dict) else {}
 
 
 def _net(mesures):
     """Rend la somme des gains nets des opérations jugées, en euros, ou None.
-    ① RÔLE — le gain de la stratégie, comparé aux tirages · ② les afficheurs du hasard · ③ les mesures · ④ — ·
-    ⑤ UNE valeur [rend: 1] · ⑥ `math.fsum` des `net` · ⑦ euros · ⑧ la grille compare la même somme (contrôle ⑥) ·
-    ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — le gain de la stratégie, comparé aux tirages ·
+    ② les afficheurs du hasard ·
+    ③ `mesures` : les mesures ·
+    ④ — ·
+    ⑤ UNE valeur
+    [rend: 1] ·
+    ⑥ `math.fsum` des `net` ·
+    ⑦ euros ·
+    ⑧ la grille compare la même somme (contrôle ⑥) ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     ops = mesures.get("ops") or []
     return math.fsum(o["net"] for o in ops) if ops else None
 
 
 def _hasard_du_mode(mesures, mode):
     """Rend le rendu d'`etalon_hasard` du mode demandé, ou None.
-    ① RÔLE — retrouver un mode parmi les rendus de la porte · ② les afficheurs du hasard · ③ les mesures, un mode ·
-    ④ — · ⑤ UNE valeur [rend: 1] · ⑥ premier rendu dont `mode` est le mode · ⑦ — · ⑧ la porte joue un rendu par
-    mode (MODES_DU_HASARD) · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — retrouver un mode parmi les rendus de la porte ·
+    ② les afficheurs du hasard ·
+    ③ `mesures` : les mesures, `mode` : un mode ·
+    ④ — ·
+    ⑤ UNE valeur
+    [rend: 1] ·
+    ⑥ premier rendu dont `mode` est le mode ·
+    ⑦ — ·
+    ⑧ la porte joue un rendu par
+    mode (MODES_DU_HASARD) ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     for h in mesures.get("hasard") or []:
         if isinstance(h, dict) and h.get("mode") == mode:
             return h
@@ -96,10 +128,21 @@ def _hasard_du_mode(mesures, mode):
 
 def _p_du_mode(mesures, mode):
     """Rend (p, tirages, raison, rendu du mode) : la part des tirages qui font au moins aussi bien que la stratégie.
-    ① RÔLE — la probabilité sous le hasard d'un mode · ② les afficheurs ② ③ et le tableau « D'où vient le gain » ·
-    ③ les mesures, un mode · ④ — · ⑤ QUATRE valeurs [rend: 4] · ⑥ `MODULE_JUGEMENT.p_du_hasard` (la seule
-    formule, R-708) sur la somme des gains · ⑦ sans unité · ⑧ la grille lit la même formule pour décider (mode
-    « meme_type ») · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — la probabilité sous le hasard d'un mode ·
+    ② les afficheurs ② ③ et le tableau « D'où vient le gain » ·
+    ③ `mesures` : les mesures, `mode` : un mode ·
+    ④ — ·
+    ⑤ QUATRE valeurs
+    [rend: 4] ·
+    ⑥ `MODULE_JUGEMENT.p_du_hasard` (la seule
+    formule, R-708) sur la somme des gains ·
+    ⑦ sans unité ·
+    ⑧ la grille lit la même formule pour décider (mode
+    « meme_type ») ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     h = _hasard_du_mode(mesures, mode)
     net = _net(mesures)
     if h is None:
@@ -112,10 +155,20 @@ def _p_du_mode(mesures, mode):
 
 def afficher_la_raison(rendu, mesures):
     """① La RAISON de la stratégie (R-505 v2 ①, A-1090), recopiée de la déclaration datée.
-    ① RÔLE — AFF-1 · ② `afficher_le_verdict` · ③ `mesures["declaration"]` : la ligne lue de DECLARATIONS_DATEES ·
-    ④ — · ⑤ QUATRE valeurs : etat, valeur (le texte), confiance (None), raison [rend: 4] · ⑥ lire la case `raison`
-    · ⑦ texte · ⑧ A-1090 : la raison est obligatoire à la déclaration, le verdict la montre · ⑨ — · ⑩ aucun ·
-    ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-1 ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` : non lu · `mesures` : `mesures["declaration"]` : la ligne lue de DECLARATIONS_DATEES ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, valeur (le texte), confiance (None), raison
+    [rend: 4] ·
+    ⑥ lire la case `raison`
+    ·
+    ⑦ texte ·
+    ⑧ A-1090 : la raison est obligatoire à la déclaration, le verdict la montre ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     decl = mesures.get("declaration")
     if not isinstance(decl, dict):
         return INCONNU, None, None, "déclaration non lue par la porte"
@@ -127,10 +180,21 @@ def afficher_la_raison(rendu, mesures):
 
 def afficher_le_temoin(rendu, mesures):
     """② L'ACTION AU HASARD le même jour (mode « valeur » de l'étalon), le « témoin ».
-    ① RÔLE — AFF-2 (n°57, n°79 : « le TÉMOIN INFORME, il ne fait pas échouer ») · ② `afficher_le_verdict` ·
-    ③ rendu, mesures (`hasard`, `ops`) · ④ — · ⑤ QUATRE valeurs : etat, p (sans unité), confiance {tirages,
-    gain_strategie_eur, gain_median_eur, gain_95pct_eur}, raison [rend: 4] · ⑥ `_p_du_mode(…, "valeur")` · ⑦ p sans
-    unité, gains en euros · ⑧ R-505 v2 ② · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-2 (n°57, n°79 : « le TÉMOIN INFORME, il ne fait pas échouer ») ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu), `mesures` (`hasard`, `ops`) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, p (sans unité), confiance {tirages,
+    gain_strategie_eur, gain_median_eur, gain_95pct_eur}, raison
+    [rend: 4] ·
+    ⑥ `_p_du_mode(…, "valeur")` ·
+    ⑦ p sans
+    unité, gains en euros ·
+    ⑧ R-505 v2 ② ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     p, n, r, h = _p_du_mode(mesures, "valeur")
     if p is None:
         return INCONNU, None, None, r
@@ -141,11 +205,21 @@ def afficher_le_temoin(rendu, mesures):
 def afficher_l_avantage_du_moment(rendu, mesures):
     """② LA PHRASE « l'avantage vient du moment — à comparer au fonds indiciel » (DÉL-D14), quand la stratégie ne bat
     pas une autre valeur achetée le même jour.
-    ① RÔLE — AFF-2, la phrase · ② `afficher_le_verdict` · ③ rendu (`seuil_du_hasard`), mesures · ④ — · ⑤ QUATRE
-    valeurs : etat, valeur (vrai = la phrase s'affiche), confiance {p, seuil}, raison (la phrase, ou « ») [rend: 4]
-    · ⑥ « ne bat pas » = p de l'action au hasard ≥ la barre du hasard du verdict (`seuil_du_hasard`, 0,05 ÷ k) ·
-    ⑦ — · ⑧ R-505 v2 ② · ⑨ LECTURE DU LOT A, à confirmer : la loi ne dit pas comment se mesure « ne bat pas » ; on
-    prend le sens de « battre le hasard » du contrôle 2 (même barre), jamais un autre seuil · ⑩ aucun · ⑪ rend la main
+    ① RÔLE — AFF-2, la phrase ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (`seuil_du_hasard`), `mesures` ·
+    ④ — ·
+    ⑤ QUATRE
+    valeurs : etat, valeur (vrai = la phrase s'affiche), confiance {p, seuil}, raison (la phrase, ou « »)
+    [rend: 4]
+    ·
+    ⑥ « ne bat pas » = p de l'action au hasard ≥ la barre du hasard du verdict (`seuil_du_hasard`, 0,05 ÷ k) ·
+    ⑦ — ·
+    ⑧ R-505 v2 ② ·
+    ⑨ LECTURE DU LOT A, à confirmer : la loi ne dit pas comment se mesure « ne bat pas » ; on
+    prend le sens de « battre le hasard » du contrôle 2 (même barre), jamais un autre seuil ·
+    ⑩ aucun ·
+    ⑪ rend la main
     [sort: non]"""
     p, _n, r, _h = _p_du_mode(mesures, "valeur")
     seuil = rendu.get("seuil_du_hasard")
@@ -159,11 +233,23 @@ def afficher_l_avantage_du_moment(rendu, mesures):
 
 def afficher_la_revente_au_hasard(rendu, mesures):
     """③ La REVENTE AU HASARD : mêmes achats, revente à une durée tirée parmi les durées observées.
-    ① RÔLE — AFF-3 (A-1081 ③) · ② `afficher_le_verdict` · ③ rendu, mesures (`hasard` : le rendu du mode
-    « revente », `ops`) · ④ — · ⑤ QUATRE valeurs : etat, p, confiance {tirages, gain_strategie_eur, gain_median_eur,
-    durees_observees, durees_nulles_rejouees_a_zero}, raison [rend: 4] · ⑥ `_p_du_mode(…, "revente")` · ⑦ p sans
-    unité ; euros ; séances · ⑧ outil de compréhension du poids des sorties (Basso, Katz et McCormick) · ⑨ voir
-    `MODULE_JUGEMENT._etalon_revente` ⑨ · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-3 (A-1081 ③) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu), `mesures` (`hasard`, le rendu du mode
+    « revente », `ops`) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, p, confiance {tirages, gain_strategie_eur, gain_median_eur,
+    durees_observees, durees_nulles_rejouees_a_zero}, raison
+    [rend: 4] ·
+    ⑥ `_p_du_mode(…, "revente")` ·
+    ⑦ p sans
+    unité ; euros ; séances ·
+    ⑧ outil de compréhension du poids des sorties (Basso, Katz et McCormick) ·
+    ⑨ voir
+    `MODULE_JUGEMENT._etalon_revente` ⑨ ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     p, n, r, h = _p_du_mode(mesures, "revente")
     if p is None:
         return INCONNU, None, None, r
@@ -174,10 +260,21 @@ def afficher_la_revente_au_hasard(rendu, mesures):
 
 def afficher_le_taux_face_au_point_mort(rendu, mesures):
     """④ Le taux de réussite face au point mort, avec sa borne basse de Wilson — lu dans le contrôle de la grille.
-    ① RÔLE — AFF-4 (A-1084) · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat, borne basse de
-    Wilson en POURCENTS, confiance {taux_pct, point_mort_pct, n_wilson}, raison [rend: 4] · ⑥ lire
-    `controles.taux_face_au_point_mort` · ⑦ pourcents · ⑧ la grille le calcule déjà (R-708 : pas de second calcul) ·
-    ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-4 (A-1084) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` · `mesures` (non lu) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, borne basse de
+    Wilson en POURCENTS, confiance {taux_pct, point_mort_pct, n_wilson}, raison
+    [rend: 4] ·
+    ⑥ lire
+    `controles.taux_face_au_point_mort` ·
+    ⑦ pourcents ·
+    ⑧ la grille le calcule déjà (R-708 : pas de second calcul) ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     c = _controle(rendu, "taux_face_au_point_mort")
     if c.get("valeur") is None:
         return INCONNU, None, None, c.get("raison") or "contrôle non calculé"
@@ -188,9 +285,21 @@ def afficher_le_taux_face_au_point_mort(rendu, mesures):
 
 def afficher_le_pire_cas_en_argent(rendu, mesures):
     """⑤ Le pire cas en argent : le bas de la fourchette à 95 % du gain moyen par trade — lu dans la grille.
-    ① RÔLE — AFF-5 (A-1085) · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat, euros, None,
-    raison [rend: 4] · ⑥ lire `controles.borne_basse_du_gain` · ⑦ euros par opération · ⑧ R-708 · ⑨ calculé
-    opération par opération, sa fourchette est trop étroite (la loi le dit) · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-5 (A-1085) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` · `mesures` (non lu) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, euros, None,
+    raison
+    [rend: 4] ·
+    ⑥ lire `controles.borne_basse_du_gain` ·
+    ⑦ euros par opération ·
+    ⑧ R-708 ·
+    ⑨ calculé
+    opération par opération, sa fourchette est trop étroite (la loi le dit) ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     c = _controle(rendu, "borne_basse_du_gain")
     if c.get("valeur") is None:
         return INCONNU, None, None, c.get("raison") or "contrôle non calculé"
@@ -208,11 +317,23 @@ RAISON_SERIE_PX1GR_ABSENTE = ("INCONNU — série PX1GR absente : la source est 
 
 def afficher_l_achat_conservation(rendu, mesures):
     """⑥ La comparaison à l'achat-conservation du CAC 40, dividendes réinvestis, frais compris — INCONNU, série absente.
-    ① RÔLE — AFF-6 (A-1088, A-783) · ② `afficher_le_verdict` · ③ — · ④ — · ⑤ QUATRE valeurs : INCONNU, None, None,
-    RAISON_SERIE_PX1GR_ABSENTE [rend: 4] · ⑥ rendre INCONNU avec la raison · ⑦ — · ⑧ la source n'est plus une question
+    ① RÔLE — AFF-6 (A-1088, A-783) ·
+    ② `afficher_le_verdict` ·
+    ③ — (`rendu` et `mesures` non lus) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : INCONNU, None, None,
+    RAISON_SERIE_PX1GR_ABSENTE
+    [rend: 4] ·
+    ⑥ rendre INCONNU avec la raison ·
+    ⑦ — ·
+    ⑧ la source n'est plus une question
     (A-210 décision 4 : « PX1GR est la bonne référence » ; A-315 : « l'officiel viendra ensuite » ; tri A-1231) ; c'est
-    la DONNÉE qui manque : un état clair, jamais un chiffre inventé · ⑨ la ligne AFF-6 de la grille reste NON BRANCHÉE
-    tant que la série n'est pas versée et lue ici · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    la DONNÉE qui manque : un état clair, jamais un chiffre inventé ·
+    ⑨ la ligne AFF-6 de la grille reste NON BRANCHÉE
+    tant que la série n'est pas versée et lue ici ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     return INCONNU, None, None, RAISON_SERIE_PX1GR_ABSENTE
 
 
@@ -310,6 +431,23 @@ def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
                         "gain_net_euros_70": l.get("gain_net_euros_70")})
 
     def _gain(v):
+        """Rend le gain des 70 % d'un voisin, en nombre, ou None s'il ne se lit pas.
+
+        ① RÔLE — Lire la case `gain_net_euros_70` d'un voisin pour compter les `gagnants_70` de la carte.
+        ② CONTEXTE D'APPEL — `carte_des_reglages_voisins`, dont elle est imbriquée, une fois par voisin trouvé.
+        ③ ENTRÉE — `v` : un voisin de la liste `voisins` (dictionnaire bâti juste au-dessus, clé `gain_net_euros_70`).
+        ④ CONDITIONS D'ENTRÉE — `v` porte la clé `gain_net_euros_70` (toujours vrai : le dictionnaire est bâti avec).
+        ⑤ SORTIE — UNE valeur : le gain en nombre (float), ou None si la case est vide ou illisible.
+          [rend: 1]
+        ⑥ TRAITEMENT — `float` de la case ; une TypeError ou une ValueError rend None.
+        ⑦ UNITÉ — Euros (gain net des 70 %).
+        ⑧ POURQUOI — Une case vide ou illisible ne doit pas faire tomber la carte : elle n'est simplement pas comptée
+          parmi les gagnants (l'appelant écrit `(_gain(v) or 0.0) > 0.0`).
+        ⑨ CE QUI CLOCHE — Une KeyError n'est pas rattrapée (impossible ici, la clé est toujours posée).
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
         try:
             return float(v["gain_net_euros_70"])
         except (TypeError, ValueError):
@@ -322,12 +460,24 @@ def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
 
 def afficher_les_reglages_voisins(rendu, mesures):
     """⑦ La carte des réglages voisins, sans seuil couperet, sur les 70 % (lot R3B).
-    ① RÔLE — AFF-7 (A-1066) · ② `afficher_le_verdict` · ③ mesures (`carte_des_voisins`, `raisons_des_70`, posés par
-    `mesures_de_la_porte` depuis `JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`) · ④ — · ⑤ QUATRE valeurs : etat,
-    la carte (voir `carte_des_reglages_voisins`), None, raison [rend: 4] · ⑥ la carte reçue → MONTRE ; absente →
-    INCONNU avec la raison de la porte · ⑦ euros ; opérations · ⑧ A-1066 : affichée, jamais un contrôle — la carte ne
+    ① RÔLE — AFF-7 (A-1066) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu) · `mesures` (`carte_des_voisins`, `raisons_des_70`, posés par
+    `mesures_de_la_porte` depuis `JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat,
+    la carte (voir `carte_des_reglages_voisins`), None, raison
+    [rend: 4] ·
+    ⑥ la carte reçue → MONTRE ; absente →
+    INCONNU avec la raison de la porte ·
+    ⑦ euros ; opérations ·
+    ⑧ A-1066 : affichée, jamais un contrôle — la carte ne
     passe PAS par `MESUREURS_DU_JUGE["voisins"]` (qui nourrit le drapeau ⑩ de la grille, encore une condition en cas 1)
-    · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     carte = mesures.get("carte_des_voisins")
     if not isinstance(carte, dict):
         return INCONNU, None, None, ((mesures.get("raisons_des_70") or {}).get("carte_des_voisins")
@@ -337,10 +487,21 @@ def afficher_les_reglages_voisins(rendu, mesures):
 
 def afficher_le_gain_moyen(rendu, mesures):
     """⑧ Le GAIN MOYEN PAR OPÉRATION, avec sa fourchette à 90 % (rééchantillonnage).
-    ① RÔLE — AFF-8 (n°94, n°98) · ② `afficher_le_verdict` · ③ mesures (`ops`) · ④ — · ⑤ QUATRE valeurs : etat,
-    euros, confiance {borne_basse_5pct, borne_haute_95pct, n}, raison [rend: 4] · ⑥ `MODULE_JUGEMENT.borne_basse_gain`
-    (la seule, R-708 ; même graine que la grille, même résultat) · ⑦ euros par opération · ⑧ n°98 · ⑨ — · ⑩ aucun ·
-    ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-8 (n°94, n°98) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu) · `mesures` (`ops`) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat,
+    euros, confiance {borne_basse_5pct, borne_haute_95pct, n}, raison
+    [rend: 4] ·
+    ⑥ `MODULE_JUGEMENT.borne_basse_gain`
+    (la seule, R-708 ; même graine que la grille, même résultat) ·
+    ⑦ euros par opération ·
+    ⑧ n°98 ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     ops = mesures.get("ops") or []
     if not ops:
         return INCONNU, None, None, "aucune opération jugée"
@@ -354,9 +515,21 @@ def afficher_le_gain_moyen(rendu, mesures):
 
 def afficher_la_probabilite_de_gain(rendu, mesures):
     """⑧ La PROBABILITÉ DE GAIN (taux de réussite), avec sa borne basse de Wilson sur les observations indépendantes.
-    ① RÔLE — AFF-8 (n°94) · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat, pourcents,
-    confiance {wilson_bas_pct, n}, raison [rend: 4] · ⑥ lire le détail du contrôle « taux face au point mort » (la
-    grille calcule taux et Wilson, R-708) · ⑦ pourcents · ⑧ n°94 · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-8 (n°94) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` · `mesures` (non lu) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, pourcents,
+    confiance {wilson_bas_pct, n}, raison
+    [rend: 4] ·
+    ⑥ lire le détail du contrôle « taux face au point mort » (la
+    grille calcule taux et Wilson, R-708) ·
+    ⑦ pourcents ·
+    ⑧ n°94 ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     c = _controle(rendu, "taux_face_au_point_mort")
     d = c.get("detail") or {}
     if d.get("taux_pct") is None:
@@ -368,18 +541,30 @@ def afficher_les_types_de_marche(rendu, mesures):
     """⑨ Le résultat par TYPE DE MARCHÉ, avec la colonne « pertes plus fréquentes qu'ailleurs », et la probabilité de
     surapprentissage.
     ① RÔLE — AFF-9 (A-1064, A-1066) ; colonne du test du signe (A-1255, Jean-Luc, 04-12-2026 à 20h14, « 1 » à
-    « Seulement l'afficher ») · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat, valeur
+    « Seulement l'afficher ») ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` · `mesures` (non lu) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, valeur
     {par_type : [{type_de_marche, gain_moyen_eur, p_perdante, gagnante, note, p_pertes_plus_frequentes,
     alerte_pertes_plus_frequentes}] (après coup, contrôle ⑦), types_ou_elle_joue : la même liste pour le contrôle 3 du
     jour même (None s'il n'a pas de lignes), intitules : {p_pertes_plus_frequentes : l'intitulé du contrat}, pbo}, None,
-    raison [rend: 4] · ⑥ lire `controles.epoques.detail.epoques` et `controles.types_ou_elle_joue.detail.types`
+    raison
+    [rend: 4] ·
+    ⑥ lire `controles.epoques.detail.epoques` et `controles.types_ou_elle_joue.detail.types`
     (EPOQUE_DU_VERDICT), puis `controles.surapprentissage.valeur` ; chaque ligne lue est confrontée au contrat de la
     colonne (`CONTRATS_DES_FICHIERS.ecarts_des_pertes_plus_frequentes`) : un écart → INCONNU, qui le nomme (le lecteur
-    se confronte au contrat) · ⑦ euros ; sans unité · ⑧ R-708 ; A-1255 : « une colonne nouvelle du tableau du verdict
+    se confronte au contrat) ·
+    ⑦ euros ; sans unité ·
+    ⑧ R-708 ; A-1255 : « une colonne nouvelle du tableau du verdict
     (une ligne par type de marché), intitulée "pertes plus fréquentes qu'ailleurs", avec sa probabilité et un signal
-    ⚠️ sous 5 % » ; le signal est lu, jamais recalculé ici · ⑨ en cas 1, la PBO est sans objet (None, dit) ; le
+    ⚠️ sous 5 % » ; le signal est lu, jamais recalculé ici ·
+    ⑨ en cas 1, la PBO est sans objet (None, dit) ; le
     contrôle 3 du jour même n'avait pas d'affichage avant A-1255 : ses lignes sont ajoutées ici, sous une clé à part,
-    sans rien changer à `par_type` · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    sans rien changer à `par_type` ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     ep = (_controle(rendu, "epoques").get("detail") or {}).get("epoques")
     if not isinstance(ep, list) or not ep:
         return INCONNU, None, None, _controle(rendu, "epoques").get("raison") or "types de marché non calculés"
@@ -403,12 +588,23 @@ def afficher_les_types_de_marche(rendu, mesures):
 
 def afficher_sortino_et_calmar(rendu, mesures):
     """⑩ Sortino et Calmar, par `MESURER_LES_INDICATEURS` (R-502ter, DÉL-D27).
-    ① RÔLE — AFF-10 · ② `afficher_le_verdict` · ③ mesures (`ops`, `periode`) · ④ — · ⑤ QUATRE valeurs : etat,
-    {sortino, calmar}, None, raison [rend: 4] · ⑥ `mesurer_les_indicateurs(ops, JETONS_ILLIMITES, periode, racine du
-    code, un seul tirage du seuil de creux, non lu)` ; la comptabilité des jetons illimités est celle du juge (toutes les opérations jugées) · ⑦ sans unité,
-    Sortino par opération, Calmar par an · ⑧ R-708 : « l'appeler sur la courbe des 30 % », pas de second calcul ·
+    ① RÔLE — AFF-10 ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu) · `mesures` (`ops`, `periode`) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat,
+    {sortino, calmar}, None, raison
+    [rend: 4] ·
+    ⑥ `mesurer_les_indicateurs(ops, JETONS_ILLIMITES, periode, racine du
+    code, un seul tirage du seuil de creux, non lu)` ; la comptabilité des jetons illimités est celle du juge (toutes les opérations jugées) ·
+    ⑦ sans unité,
+    Sortino par opération, Calmar par an ·
+    ⑧ R-708 : « l'appeler sur la courbe des 30 % », pas de second calcul ·
     ⑨ la racine passée est celle du CODE (le dossier parent de ce fichier) : `mesurer_les_indicateurs` y charge ses
-    briques ; toute erreur rend INCONNU avec sa raison · ⑩ charge des modules · ⑪ rend la main [sort: non]"""
+    briques ; toute erreur rend INCONNU avec sa raison ·
+    ⑩ charge des modules ·
+    ⑪ rend la main
+    [sort: non]"""
     ops = mesures.get("ops") or []
     periode = mesures.get("periode")
     if not ops or not periode:
@@ -425,10 +621,21 @@ def afficher_sortino_et_calmar(rendu, mesures):
 
 def afficher_les_operations_necessaires(rendu, mesures):
     """⑪ Le nombre d'opérations nécessaire pour conclure, à côté du verdict (DÉL-D39), lu dans la grille.
-    ① RÔLE — AFF-11 · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat, nombre, confiance
-    {observations_independantes}, raison [rend: 4] · ⑥ cas 2 : `detail.minimum_a_782` du contrôle ④ ; sinon son
-    `seuil` (même calcul, `minimum_d_observations`) · ⑦ des observations indépendantes · ⑧ R-708 · ⑨ — · ⑩ aucun ·
-    ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-11 ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` · `mesures` (non lu) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, nombre, confiance
+    {observations_independantes}, raison
+    [rend: 4] ·
+    ⑥ cas 2 : `detail.minimum_a_782` du contrôle ④ ; sinon son
+    `seuil` (même calcul, `minimum_d_observations`) ·
+    ⑦ des observations indépendantes ·
+    ⑧ R-708 ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     c = _controle(rendu, "observations_independantes")
     d = c.get("detail") or {}
     n = d.get("minimum_a_782", c.get("seuil"))
@@ -439,10 +646,22 @@ def afficher_les_operations_necessaires(rendu, mesures):
 
 def afficher_l_origine_du_gain(rendu, mesures):
     """Le tableau « D'OÙ VIENT LE GAIN » : le jour, l'action et la revente au hasard, des deux côtés de la coupure.
-    ① RÔLE — AFF-ORIGINE-DU-GAIN (A-1081) · ② `afficher_le_verdict` · ③ mesures (`hasard`, `ops`) · ④ — · ⑤ QUATRE
-    valeurs : etat, {"30": {jour, action, revente}, "70": None}, None, raison [rend: 4] · ⑥ `_p_du_mode` pour
-    « meme_type », « valeur », « revente » · ⑦ p sans unité · ⑧ A-1081 · ⑨ LE CÔTÉ 70 % N'EST PAS BRANCHÉ (moulinette,
-    lot M2) : l'état est NON_BRANCHE même quand les 30 % sont montrés · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-ORIGINE-DU-GAIN (A-1081) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu) · `mesures` (`hasard`, `ops`) ·
+    ④ — ·
+    ⑤ QUATRE
+    valeurs : etat, {"30": {jour, action, revente}, "70": None}, None, raison
+    [rend: 4] ·
+    ⑥ `_p_du_mode` pour
+    « meme_type », « valeur », « revente » ·
+    ⑦ p sans unité ·
+    ⑧ A-1081 ·
+    ⑨ LE CÔTÉ 70 % N'EST PAS BRANCHÉ (moulinette,
+    lot M2) : l'état est NON_BRANCHE même quand les 30 % sont montrés ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     trente = {nom: _p_du_mode(mesures, mode)[0] for nom, mode in (("jour", "meme_type"), ("action", "valeur"),
                                                                   ("revente", "revente"))}
     return NON_BRANCHE, {"30": trente, "70": None}, None, "côté 70 % non branché : il vient de la moulinette (lot M2)"
@@ -450,9 +669,21 @@ def afficher_l_origine_du_gain(rendu, mesures):
 
 def afficher_les_deux_probabilites(rendu, mesures):
     """La probabilité que le gain soit dû au hasard ET la probabilité de surapprentissage, toutes deux affichées.
-    ① RÔLE — AFF-DEUX-PROBABILITES (A-1078) · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat,
-    {gain_du_au_hasard, surapprentissage}, None, raison [rend: 4] · ⑥ lire `gain_bat_zero.valeur` et
-    `surapprentissage.valeur` · ⑦ sans unité · ⑧ R-708 · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-DEUX-PROBABILITES (A-1078) ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` · `mesures` (non lu) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat,
+    {gain_du_au_hasard, surapprentissage}, None, raison
+    [rend: 4] ·
+    ⑥ lire `gain_bat_zero.valeur` et
+    `surapprentissage.valeur` ·
+    ⑦ sans unité ·
+    ⑧ R-708 ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     g, s = _controle(rendu, "gain_bat_zero"), _controle(rendu, "surapprentissage")
     valeur = {"gain_du_au_hasard": g.get("valeur"), "surapprentissage": s.get("valeur")}
     if valeur["gain_du_au_hasard"] is None and valeur["surapprentissage"] is None:
@@ -463,12 +694,23 @@ def afficher_les_deux_probabilites(rendu, mesures):
 
 def afficher_les_retires_par_la_purge(rendu, mesures):
     """Le nombre d'opérations retirées par la purge (A-1106), lu dans `mesures["purge"]` (rendu de `coupure_70_30`).
-    ① RÔLE — AFF-RETIRES-PAR-LA-PURGE · ② `afficher_le_verdict` · ③ mesures (`purge`, `raisons_des_70`) · ④ — ·
-    ⑤ QUATRE valeurs : etat, n_purgees, confiance {n_ecartes, embargo_seances}, raison [rend: 4] · ⑥ lire · ⑦ des
-    opérations · ⑧ R-505 v2 ⑥ : « leur nombre est affiché » · ⑨ la purge se fait sur les 70 % (moulinette) : depuis le
+    ① RÔLE — AFF-RETIRES-PAR-LA-PURGE ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu) · `mesures` (`purge`, `raisons_des_70`) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, n_purgees, confiance {n_ecartes, embargo_seances}, raison
+    [rend: 4] ·
+    ⑥ lire ·
+    ⑦ des
+    opérations ·
+    ⑧ R-505 v2 ⑥ : « leur nombre est affiché » ·
+    ⑨ la purge se fait sur les 70 % (moulinette) : depuis le
     lot R3B, JOUER écrit le nombre dans RESULTATS_DES_VERSIONS (CONTRATS.COLONNE_DES_RETIREES_PAR_LA_PURGE_70) et la
     porte le lit (`JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`) ; non reçu (fiche non marquée de moulinette,
-    fichier sans la colonne) → INCONNU avec la raison de la porte · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    fichier sans la colonne) → INCONNU avec la raison de la porte ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     p = mesures.get("purge")
     if not isinstance(p, dict) or "n_purgees" not in p:
         return INCONNU, None, None, ((mesures.get("raisons_des_70") or {}).get("purge")
@@ -478,10 +720,21 @@ def afficher_les_retires_par_la_purge(rendu, mesures):
 
 def afficher_les_jours_par_type(rendu, mesures):
     """Le nombre de jours et d'opérations de chaque type de marché (A-1107), lu dans le contrôle ⑦ de la grille.
-    ① RÔLE — AFF-JOURS-PAR-TYPE · ② `afficher_le_verdict` · ③ rendu · ④ — · ⑤ QUATRE valeurs : etat,
-    [{type_de_marche, n_seances, n_operations, observations_retenues}], None, raison [rend: 4] · ⑥ lire
-    `controles.epoques.detail.epoques` (EPOQUE_DU_VERDICT) · ⑦ séances ; opérations · ⑧ R-708 · ⑨ — · ⑩ aucun ·
-    ⑪ rend la main [sort: non]"""
+    ① RÔLE — AFF-JOURS-PAR-TYPE ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` · `mesures` (non lu) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat,
+    [{type_de_marche, n_seances, n_operations, observations_retenues}], None, raison
+    [rend: 4] ·
+    ⑥ lire
+    `controles.epoques.detail.epoques` (EPOQUE_DU_VERDICT) ·
+    ⑦ séances ; opérations ·
+    ⑧ R-708 ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     ep = (_controle(rendu, "epoques").get("detail") or {}).get("epoques")
     if not isinstance(ep, list) or not ep:
         return INCONNU, None, None, _controle(rendu, "epoques").get("raison") or "types de marché non calculés"
@@ -491,9 +744,20 @@ def afficher_les_jours_par_type(rendu, mesures):
 
 def afficher_le_nombre_d_essais(rendu, mesures):
     """N, le nombre d'essais compté par le registre des essais (version 1 des affichages, grille C-9), affiché.
-    ① RÔLE — garder l'affichage de la version 1 · ② `afficher_le_verdict` · ③ mesures (`k_du_registre`) · ④ — ·
-    ⑤ QUATRE valeurs [rend: 4] · ⑥ lire · ⑦ des essais · ⑧ la porte l'affiche déjà (`lu["k_du_registre"]`) ; le k
-    qui décide est celui par ressemblance (A-1082) · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+    ① RÔLE — garder l'affichage de la version 1 ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu` (non lu) · `mesures` (`k_du_registre`) ·
+    ④ — ·
+    ⑤ QUATRE valeurs
+    [rend: 4] ·
+    ⑥ lire ·
+    ⑦ des essais ·
+    ⑧ la porte l'affiche déjà (`lu["k_du_registre"]`) ; le k
+    qui décide est celui par ressemblance (A-1082) ·
+    ⑨ — ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
     k = mesures.get("k_du_registre")
     if k is None or k == "INCONNU":
         return INCONNU, None, None, "k du registre non lu"

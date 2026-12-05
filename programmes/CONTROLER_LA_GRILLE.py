@@ -532,13 +532,20 @@ def epreuve_existe(racine, ref, branche=None):
 
 def _appels(noeud):
     """Rend les noms appelés sous un nœud de l'arbre syntaxique.
-    ① RÔLE — Lire « qui appelle quoi » sans exécuter. ② CONTEXTE D'APPEL — `fonctions_atteintes`.
-    ③ ENTRÉE — `noeud` : un nœud de `ast.parse`. ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : l'ensemble des noms appelés (`f(...)` → « f » ; `M.f(...)` → « f »). [rend: 1]
-    ⑥ TRAITEMENT — parcourir le sous-arbre, garder le nom de chaque appel. ⑦ UNITÉ — —
+    ① RÔLE — Lire « qui appelle quoi » sans exécuter.
+    ② CONTEXTE D'APPEL — `fonctions_atteintes`.
+    ③ ENTRÉE — `noeud` : un nœud de `ast.parse`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : l'ensemble des noms appelés (`f(...)` → « f » ; `M.f(...)` → « f »).
+    [rend: 1]
+    ⑥ TRAITEMENT — parcourir le sous-arbre, garder le nom de chaque appel.
+    ⑦ UNITÉ — —
     ⑧ POURQUOI — B3 (lot M1FUS10) : « l'épreuve nommée appelle cette fonction ».
     ⑨ CE QUI CLOCHE — Un appel par une chaîne (`getattr`, une table du contrat comme MESUREURS_DU_JUGE) ou dans un
-      processus lancé n'est pas vu. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+      processus lancé n'est pas vu.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
     noms = set()
     for n in ast.walk(noeud):
         if isinstance(n, ast.Call):
@@ -595,16 +602,22 @@ def fonctions_atteintes(racine, fichier_d_epreuve, graphe=None):
 
 def _graphe_des_appels(racine):
     """Rend le graphe des appels des programmes : {nom de fonction : noms qu'elle appelle}.
-    ① RÔLE — Base de `fonctions_atteintes`. ② CONTEXTE D'APPEL — `fonctions_atteintes`.
-    ③ ENTRÉE — `racine`. ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1]
+    ① RÔLE — Base de `fonctions_atteintes`.
+    ② CONTEXTE D'APPEL — `fonctions_atteintes`.
+    ③ ENTRÉE — `racine`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le dictionnaire.
+    [rend: 1]
     ⑥ TRAITEMENT — chaque racine/programmes/*.py lisible ; chaque définition de fonction (à tout niveau) ajoute ses
       appels à son nom. Un programme illisible est sauté (il ne fait atteindre rien : sens prudent).
-    ⑦ UNITÉ — —. ⑧ POURQUOI — B3 ; le graphe est gardé (_GRAPHES_LUS) tant qu'aucun programme ne change de date ni de
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — B3 ; le graphe est gardé (_GRAPHES_LUS) tant qu'aucun programme ne change de date ni de
       taille : l'épreuve de la grille appelle le contrôle des dizaines de fois (2 min dépassées sans cela, mesuré).
     ⑨ CE QUI CLOCHE — voir `fonctions_atteintes` ; un programme réécrit à la même nanoseconde et à la même taille
       garderait l'ancien graphe.
-    ⑩ EFFET — Lit des fichiers. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
     dossier = os.path.join(racine, "programmes")
     noms = [n for n in sorted(os.listdir(dossier)) if n.endswith(".py")] if os.path.isdir(dossier) else []
     cle = (os.path.abspath(dossier), tuple((n, os.stat(os.path.join(dossier, n)).st_mtime_ns,
@@ -677,11 +690,19 @@ def empreintes(bloc, identifiants, etats=None):
 def cle_d_empreinte(ligne):
     """Rend ce qu'une ligne apporte à l'empreinte des lignes : « état;fonction;épreuve ».
     ① RÔLE — Un seul endroit pour cette clé (R-708) : `controler` et l'épreuve qui recale une grille d'épreuve.
-    ② CONTEXTE D'APPEL — `controler`, une fois par ligne ; l'épreuve. ③ ENTRÉE — une ligne de la grille (dictionnaire).
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le texte. [rend: 1] ⑥ TRAITEMENT — joindre par « ; ».
-    ⑦ UNITÉ — —. ⑧ POURQUOI — N7 (superviseur R-759 de fusion11) : changer la fonction ou l'épreuve d'une ligne
-    BRANCHÉE sans changer son état ne rougissait pas (attaque A3). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ② CONTEXTE D'APPEL — `controler`, une fois par ligne ; l'épreuve.
+    ③ ENTRÉE — `ligne` : une ligne de la grille (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : le texte.
+    [rend: 1]
+    ⑥ TRAITEMENT — joindre par « ; ».
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — N7 (superviseur R-759 de fusion11) : changer la fonction ou l'épreuve d'une ligne
+    BRANCHÉE sans changer son état ne rougissait pas (attaque A3).
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     return "%s;%s;%s" % (ligne.get("etat", ""), ligne.get("fonction", ""), ligne.get("epreuve", ""))
 
 
@@ -689,9 +710,17 @@ def empreinte_d_un_fichier(chemin):
     """Rend le sha256 des octets d'un fichier, ou "" s'il ne se lit pas.
     ① RÔLE — Lier le reçu du prouveur à l'état EXACT de la grille, du prouveur et des fichiers d'épreuve.
     ② CONTEXTE D'APPEL — `motifs_du_recu` ; le prouveur (qui l'emprunte ici : un seul calcul, R-708).
-    ③ ENTRÉE — un chemin. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux, ou "".
-    [rend: 1] ⑥ TRAITEMENT — sha256. ⑦ UNITÉ — —. ⑧ POURQUOI — exigence 1 du superviseur R-759 de fusion11.
-    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ③ ENTRÉE — `chemin` : un chemin.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux, ou "".
+    [rend: 1]
+    ⑥ TRAITEMENT — sha256.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — exigence 1 du superviseur R-759 de fusion11.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     try:
         with open(chemin, "rb") as f:
             return hashlib.sha256(f.read()).hexdigest()
@@ -701,9 +730,19 @@ def empreinte_d_un_fichier(chemin):
 
 def fichier_de_l_epreuve(epreuve):
     """Rend « tests/F.py » pour « F.py:CAS » ou « tests/F.py:CAS ».
-    ① RÔLE — Nommer le fichier d'un cas, une fois. ② CONTEXTE D'APPEL — `motifs_du_recu`, le prouveur.
-    ③ ENTRÉE — la référence. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — couper au
-    premier « : ». ⑦ UNITÉ — —. ⑧ POURQUOI — R-708. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main.
+    ① RÔLE — Nommer le fichier d'un cas, une fois.
+    ② CONTEXTE D'APPEL — `motifs_du_recu`, le prouveur.
+    ③ ENTRÉE — `epreuve` : la référence.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — couper au
+    premier « : ».
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-708.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     f = epreuve.split(":", 1)[0].strip()
     return f if f.startswith("tests/") else "tests/" + f
@@ -712,12 +751,20 @@ def fichier_de_l_epreuve(epreuve):
 def empreinte_d_une_fonction(racine, ref):
     """Rend le sha256 du texte de la définition de « MODULE:fonction » (ou « MODULE:Classe.methode »), ou "".
     ① RÔLE — Lier le reçu à l'état exact de chaque fonction nommée : une fonction changée refait tomber la porte.
-    ② CONTEXTE D'APPEL — `motifs_du_recu` ; le prouveur. ③ ENTRÉE — la racine, la référence.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux, ou "" si introuvable. [rend: 1]
+    ② CONTEXTE D'APPEL — `motifs_du_recu` ; le prouveur.
+    ③ ENTRÉE — `racine` : la racine, `ref` : la référence.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux, ou "" si introuvable.
+    [rend: 1]
     ⑥ TRAITEMENT — lire programmes/MODULE.py ; la définition au premier niveau (ou la méthode de la classe) ; son texte
-    exact (`ast.get_source_segment`, du `def` à sa dernière ligne) ; sha256. ⑦ UNITÉ — —.
-    ⑧ POURQUOI — exigence 1 du superviseur R-759 de fusion11. ⑨ CE QUI CLOCHE — les fonctions qu'elle appelle ne sont
-    pas couvertes (⑨ (2) du prouveur). ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    exact (`ast.get_source_segment`, du `def` à sa dernière ligne) ; sha256.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — exigence 1 du superviseur R-759 de fusion11.
+    ⑨ CE QUI CLOCHE — les fonctions qu'elle appelle ne sont
+    pas couvertes (⑨ (2) du prouveur).
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     m = re.fullmatch(r"([A-Za-z_][\w-]*):([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?", ref.strip())
     if not m:
         return ""
@@ -741,12 +788,23 @@ def empreinte_d_une_fonction(racine, ref):
 
 def sceau_du_recu(recu):
     """Rend le sceau du reçu : sha256 du JSON canonique du reçu privé de sa clé `sceau`.
-    ① RÔLE — Refuser un reçu retouché à la main (un verdict changé, une empreinte recopiée). ② CONTEXTE D'APPEL — le
-    prouveur, qui scelle ; `motifs_du_recu`, qui vérifie. ③ ENTRÉE — le reçu (dictionnaire). ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux. [rend: 1] ⑥ TRAITEMENT — json.dumps(clés triées, ensure_ascii,
-    séparateurs fixes). ⑦ UNITÉ — —. ⑧ POURQUOI — CONTRATS.RECU_DES_LIGNES_BRANCHEES : fabriqué, jamais écrit à la
-    main. ⑨ CE QUI CLOCHE — un sceau n'est pas une signature : un programme qui le recalcule contrefait le reçu (⑨ (3)
-    du prouveur). ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ① RÔLE — Refuser un reçu retouché à la main (un verdict changé, une empreinte recopiée).
+    ② CONTEXTE D'APPEL — le
+    prouveur, qui scelle ; `motifs_du_recu`, qui vérifie.
+    ③ ENTRÉE — `recu` : le reçu (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux.
+    [rend: 1]
+    ⑥ TRAITEMENT — json.dumps(clés triées, ensure_ascii,
+    séparateurs fixes).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — CONTRATS.RECU_DES_LIGNES_BRANCHEES : fabriqué, jamais écrit à la
+    main.
+    ⑨ CE QUI CLOCHE — un sceau n'est pas une signature : un programme qui le recalcule contrefait le reçu (⑨ (3)
+    du prouveur).
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     sans = {k: v for k, v in recu.items() if k != "sceau"}
     return hashlib.sha256(json.dumps(sans, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
                           .encode("utf-8")).hexdigest()
@@ -762,7 +820,8 @@ def empreinte_de_la_ligne(racine, ligne):
       reçu dans RELECTURES_DU_SENS).
     ③ ENTRÉE — `racine` ; `ligne` : une ligne de la grille (dictionnaire).
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux. [rend: 1]
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux.
+    [rend: 1]
     ⑥ TRAITEMENT — Le texte « identifiant;état;fonction;épreuve » (`cle_d_empreinte`), puis « phrase=<case
       phrase_de_la_loi> » et « seuils=<case seuils_de_la_loi> », puis une ligne « fonction=<sha256 du texte de sa
       définition> » par fonction nommée (triées), puis une ligne « epreuve=<tests/F.py>=<sha256 des octets> » par
@@ -774,7 +833,9 @@ def empreinte_de_la_ligne(racine, ligne):
       l'empreinte identique) : ce que Cowork relit, c'est « ce cas prouve CETTE phrase avec CES seuils » ; une relecture
       ne doit pas survivre à un changement de phrase (décision de Jean-Luc du 03-12-2026 à 19h48, A-1230).
     ⑨ CE QUI CLOCHE — Comme `empreinte_d_une_fonction` : le texte des fonctions APPELÉES n'est pas couvert.
-    ⑩ EFFET — Lit des fichiers. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
     parts = ["%s;%s" % (ligne.get("identifiant", ""), cle_d_empreinte(ligne))]
     parts += ["phrase=%s" % ligne.get("phrase_de_la_loi", ""), "seuils=%s" % ligne.get("seuils_de_la_loi", "")]
     parts += ["fonction=%s=%s" % (f, empreinte_d_une_fonction(racine, f)) for f in sorted(_liste(ligne.get("fonction")))]
@@ -787,9 +848,11 @@ def motif_de_l_origine(racine, recu, C):
     """Rend "" si le reçu vient du circuit des épreuves longues (verrou ①), sinon la raison.
     ① RÔLE — Verrou ① du superviseur R-759 de fusion12 (E2) : « le reçu n'est fabriqué QUE par le circuit GitHub ».
       ÉTEINT PAR DÉFAUT (CONTRATS.VERROUS_DE_LA_PORTE) jusqu'à l'accord de Jean-Luc (J1).
-    ② CONTEXTE D'APPEL — `motifs_du_recu`, si le verrou est allumé. ③ ENTRÉE — la racine, le reçu, le contrat.
+    ② CONTEXTE D'APPEL — `motifs_du_recu`, si le verrou est allumé.
+    ③ ENTRÉE — `racine` : la racine, `recu` : le reçu, `C` : le contrat.
     ④ CONDITIONS D'ENTRÉE — le reçu est déjà reconnu au contrat (clés, sceau).
-    ⑤ SORTIE — UNE valeur : "" ou une phrase. [rend: 1]
+    ⑤ SORTIE — UNE valeur : "" ou une phrase.
+    [rend: 1]
     ⑥ TRAITEMENT — ① `origine.passage` est fait de chiffres et `origine.pointe` de 40 caractères hexadécimaux ;
       ② sous CONTRATS.RESULTATS_DES_EPREUVES_LONGUES/<passage>/<CODE_DU_PROUVEUR_AU_CIRCUIT>/ (le rangement de
       tests/outils/rapatrier_les_epreuves_longues.py) : RESULTAT.json se lit, son `chemin` est le prouveur, sa
@@ -805,7 +868,9 @@ def motif_de_l_origine(racine, recu, C):
       arrête l'inadvertance (un prouveur relancé sur la machine du Chat n'a ni passage ni pointe), pas la fraude.
       THÉORIQUE — à tester au premier passage réel : que GITHUB_RUN_ID et POINTE_JOUEE atteignent bien le prouveur
       (le joueur retire seulement les fichiers de commandes de GitHub de l'environnement).
-    ⑩ EFFET — Lit des fichiers. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
     o = recu.get("origine") if isinstance(recu.get("origine"), dict) else {}
     passage, pointe = str(o.get("passage", "")), str(o.get("pointe", ""))
     if not re.fullmatch(r"\d+", passage) or not re.fullmatch(r"[0-9a-f]{40}", pointe):
@@ -827,14 +892,21 @@ def motif_de_l_origine(racine, recu, C):
 
 def relectures_du_sens(racine, C):
     """Rend les relectures du sens : {(identifiant, empreinte) : verdicts}, ou une raison si le fichier ne se lit pas.
-    ① RÔLE — Lire le fichier du verrou ② (CONTRATS.RELECTURES_DU_SENS). ② CONTEXTE D'APPEL — `motifs_du_recu`.
-    ③ ENTRÉE — la racine, le contrat. ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — DEUX valeurs : le dictionnaire (ou None), la raison ("" si lu). [rend: 2]
+    ① RÔLE — Lire le fichier du verrou ② (CONTRATS.RELECTURES_DU_SENS).
+    ② CONTEXTE D'APPEL — `motifs_du_recu`.
+    ③ ENTRÉE — `racine` : la racine, `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — DEUX valeurs : le dictionnaire (ou None), la raison ("" si lu).
+    [rend: 2]
     ⑥ TRAITEMENT — csv « ; » ; en-tête égal au contrat ; ne garde que les lignes dont le relecteur est de
       RELECTEURS_DU_SENS et le verdict de VERDICTS_DU_SENS ; un SENS_REFUSÉ sans motif est ignoré.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — Fermé par défaut (R-734) : un fichier absent ou faux ne couvre aucune ligne.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Fermé par défaut (R-734) : un fichier absent ou faux ne couvre aucune ligne.
     ⑨ CE QUI CLOCHE — La colonne `relecteur` est écrite par celui qui écrit le fichier : elle dit QUI a relu, elle ne
-      le prouve pas (même limite que le verrou ①). ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+      le prouve pas (même limite que le verrou ①).
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
     try:
         with open(os.path.join(racine, C.RELECTURES_DU_SENS), encoding="utf-8", newline="") as f:
             lecteur = csv.DictReader(f, delimiter=";")
@@ -867,7 +939,8 @@ def motifs_du_recu(racine, chemin_grille=None, chemin_recu=None, toutes_les_etap
     ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient une raison.
     ⑤ SORTIE — UNE valeur : une liste de phrases, « ligne BRANCHÉE non prouvée : <identifiant> — <raison> ». Vide = aucune
       ligne BRANCHÉE de la portée n'est refusée par le reçu. Effet de bord voulu : `a_relire` reçoit « ligne BRANCHÉE à
-      relire par Cowork : <identifiant> — <raison> ». [rend: 1]
+      relire par Cowork : <identifiant> — <raison> ».
+    [rend: 1]
     ⑥ TRAITEMENT — Raisons COMMUNES : fichier du reçu ABSENT → chaque ligne affichée (aucun refus : rien n'a été éprouvé,
       rien n'est prouvé mal construit) ; reçu illisible, hors du contrat (clés ou forme), sceau faux, dépôt sali pendant
       le passage, verrou ① allumé et reçu hors du circuit → chaque ligne REFUSÉE (fermé par défaut, R-734 : un reçu qu'on
@@ -889,7 +962,9 @@ def motifs_du_recu(racine, chemin_grille=None, chemin_recu=None, toutes_les_etap
       la relecture de Cowork AVANT l'installation, que ce programme n'exige pas (verrou ② éteint). (2) Une ligne jamais
       éprouvée n'est pas refusée : c'est voulu (A-1230), elle est seulement affichée. (3) Le sceau refuse la retouche à
       la main, pas la contrefaçon par programme.
-    ⑩ EFFET — Lit des fichiers ; ajoute à `a_relire`. ⑪ TERMINAISON — Rend la main, toujours. [sort: non]"""
+    ⑩ EFFET — Lit des fichiers ; ajoute à `a_relire`.
+    ⑪ TERMINAISON — Rend la main, toujours.
+    [sort: non]"""
     affiches = a_relire if a_relire is not None else []
     try:
         C = _contrat()
@@ -1246,7 +1321,8 @@ def motifs_de_refus_du_verdict(racine, chemin_grille=None, source_loi=None, sour
     ② CONTEXTE D'APPEL — Le juge, avant tout regard : `JUGER_UNE_FICHE._refus_de_la_grille` (lot M1FUS8, 03-12-2026,
       avant l'installation I1, avec la loi et le BACKLOG en copies datées) ; si la liste n'est pas vide, la porte rend
       NON TRANCHÉE, « MESURE MANQUANTE grille », et la liste est écrite dans ses raisons. L'épreuve.
-    ③ ENTRÉE — `racine`, `chemin_grille`, `source_loi`, `source_backlog` : comme `controler`.
+    ③ ENTRÉE — `racine`, `chemin_grille`, `source_loi`, `source_backlog` : comme `controler` · `chemin_recu` : le
+      reçu du prouveur, passé tel quel à `motifs_du_recu` (None : celui du contrat).
     ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient un motif.
     ⑤ SORTIE — UNE valeur : une liste de phrases. Vide = le verdict peut sortir.
       [rend: 1]
@@ -1281,7 +1357,8 @@ def motifs_de_refus_de_la_mise_en_direct(racine, chemin_grille=None, source_loi=
     ② CONTEXTE D'APPEL — Le programme qui ferait passer une stratégie validée en direct (étape 6), avant de le faire
       (appel à poser à l'installation, étape I1). L'épreuve.
     ③ ENTRÉE — `racine` : le dépôt · `chemin_grille` : la grille (défaut : celle du contrat) · `source_loi` : la loi ·
-      `source_backlog` : le BACKLOG — comme `controler`.
+      `source_backlog` : le BACKLOG — comme `controler` · `chemin_recu` : le reçu du prouveur, passé tel quel à
+      `motifs_du_recu` (None : celui du contrat).
     ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient un motif.
     ⑤ SORTIE — UNE valeur : une liste de phrases. Vide = la mise en direct peut se faire.
       [rend: 1]

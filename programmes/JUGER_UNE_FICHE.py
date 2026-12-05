@@ -238,15 +238,23 @@ def series_de_toutes_les_versions_jouees(par_version, jouees):
 def _versions_jouees_de_l_envoi(racine, fiche):
     """Rend les identifiants de TOUTES les versions jouées par la chaîne d'une fiche marquée, ou None.
 
-    ① RÔLE — Donner à `_surapprentissage` la liste complète des versions jouées. ② CONTEXTE D'APPEL —
-      `_surapprentissage`. ③ ENTRÉE — la racine, la fiche jugée. ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : la liste (ou None) et la raison (vide si lue). [rend: 2]
+    ① RÔLE — Donner à `_surapprentissage` la liste complète des versions jouées.
+    ② CONTEXTE D'APPEL —
+      `_surapprentissage`.
+    ③ ENTRÉE — `racine` : la racine, `fiche` : la fiche jugée.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste (ou None) et la raison (vide si lue).
+    [rend: 2]
     ⑥ TRAITEMENT — ① `VERIFIER_LA_CHAINE.marque_de` : non marquée → (None, raison) · ② le dossier de la chaîne, son
       journal (`temoins`), le fichier témoigné « 2-assembler » (comme PREPARER_J1PREP.preparer) · ③ sa colonne
-      `id_version`. ⑦ UNITÉ — Des versions. ⑧ POURQUOI — Le fichier de résultats assemblé porte une ligne par version
+      `id_version`.
+    ⑦ UNITÉ — Des versions.
+    ⑧ POURQUOI — Le fichier de résultats assemblé porte une ligne par version
       jouée, opérations ou non ; le fichier des séries n'a que celles qui ont des opérations (contrat).
     ⑨ CE QUI CLOCHE — L'empreinte du fichier assemblé n'est pas confrontée ici à son témoin : la porte de la chaîne
-      (`VERIFIER_LA_CHAINE.motifs`) le fait pour les fiches envoyées. ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main.
+      (`VERIFIER_LA_CHAINE.motifs`) le fait pour les fiches envoyées.
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     lignes, r = _resultats_assembles_de_l_envoi(racine, fiche)
@@ -262,14 +270,21 @@ def _resultats_assembles_de_l_envoi(racine, fiche):
       (R-708) : sortie le 03-12-2026 (lot R3B) de `_versions_jouees_de_l_envoi`, sans changer un geste, pour que
       `mesures_des_70_pour_l_affichage` lise les mêmes lignes.
     ② CONTEXTE D'APPEL — `_versions_jouees_de_l_envoi` ; `mesures_des_70_pour_l_affichage`.
-    ③ ENTRÉE — la racine, la fiche jugée. ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : la liste des lignes (dictionnaires) ou None, et la raison (vide si lue). [rend: 2]
+    ③ ENTRÉE — `racine` : la racine, `fiche` : la fiche jugée.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste des lignes (dictionnaires) ou None, et la raison (vide si lue).
+    [rend: 2]
     ⑥ TRAITEMENT — ① `VERIFIER_LA_CHAINE.marque_de` : non marquée → (None, raison) · ② le dossier de la chaîne, son
       journal (`temoins`), le fichier témoigné « 2-assembler » (comme PREPARER_J1PREP.preparer) · ③ ses lignes, la
       colonne `id_version` exigée.
-    ⑦ UNITÉ — Des versions. ⑧ POURQUOI — Le fichier de résultats assemblé porte une ligne par version jouée,
-      opérations ou non. ⑨ CE QUI CLOCHE — L'empreinte du fichier n'est pas confrontée ici à son témoin (la porte de
-      la chaîne le fait pour les fiches envoyées). ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main. [sort: non]
+    ⑦ UNITÉ — Des versions.
+    ⑧ POURQUOI — Le fichier de résultats assemblé porte une ligne par version jouée,
+      opérations ou non.
+    ⑨ CE QUI CLOCHE — L'empreinte du fichier n'est pas confrontée ici à son témoin (la porte de
+      la chaîne le fait pour les fiches envoyées).
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
     """
     try:
         marque = VC.marque_de(fiche)
@@ -296,7 +311,7 @@ def mesures_des_70_pour_l_affichage(racine, fiche):
       entrées de la grille ni dans MESUREURS_DU_JUGE.
     ② CONTEXTE D'APPEL — `_avant_le_regard`, une fois, avant le garde-fou de la grille (avant le regard : des chiffres
       des 70 %).
-    ③ ENTRÉE — la racine, la fiche jugée (clé `id` = l'identifiant de la version pour une fiche de moulinette).
+    ③ ENTRÉE — `racine` : la racine, `fiche` : la fiche jugée (clé `id` = l'identifiant de la version pour une fiche de moulinette).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : {purge : {n_purgees, embargo_seances, n_ecartes} ou None, carte_des_voisins : la carte ou
       None, raisons : {purge, carte_des_voisins} (vides si mesurées)}.
@@ -1210,13 +1225,22 @@ def juger_une_fiche(racine, fiche_id, cas):
 
 def _juger_une_fiche_dans_la_fenetre(racine, fiche_id, cas, releve):
     """Le corps de `juger_une_fiche`, exécuté dans la fenêtre des chargements (point ① (c) du superviseur R-759 du
-    04-12-2026). ① RÔLE — juger une fiche, puis contre-vérifier ce qui a été chargé. ② CONTEXTE D'APPEL —
-    `juger_une_fiche`, seule. ③ ENTRÉE — celles de `juger_une_fiche`, plus `releve` (`D.fenetre_des_chargements`).
-    ④ CONDITIONS D'ENTRÉE — celles de `juger_une_fiche`. ⑤ SORTIE — UNE valeur : celle de `juger_une_fiche`. [rend: 1]
-    ⑥ TRAITEMENT — celui de `juger_une_fiche` (⑥), ⑨ter compris. ⑦ UNITÉ — —. ⑧ POURQUOI — garder le texte des gestes
+    04-12-2026).
+    ① RÔLE — juger une fiche, puis contre-vérifier ce qui a été chargé.
+    ② CONTEXTE D'APPEL —
+    `juger_une_fiche`, seule.
+    ③ ENTRÉE — celles de `juger_une_fiche` (`racine`, `fiche_id`, `cas`), plus `releve` (`D.fenetre_des_chargements`).
+    ④ CONDITIONS D'ENTRÉE — celles de `juger_une_fiche`.
+    ⑤ SORTIE — UNE valeur : celle de `juger_une_fiche`.
+    [rend: 1]
+    ⑥ TRAITEMENT — celui de `juger_une_fiche` (⑥), ⑨ter compris.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — garder le texte des gestes
     tel quel (les épreuves J le sabotent mot pour mot) en ouvrant la fenêtre AVANT le premier geste.
     ⑨ CE QUI CLOCHE — Une sortie anticipée (refus avant le regard) n'est pas contre-vérifiée : rien n'a été joué.
-    ⑩ EFFET — celui de `juger_une_fiche`. ⑪ TERMINAISON — celle de `juger_une_fiche`. [sort: non]
+    ⑩ EFFET — celui de `juger_une_fiche`.
+    ⑪ TERMINAISON — celle de `juger_une_fiche`.
+    [sort: non]
     """
     maintenant = _maintenant()
     raisons = {}
@@ -1319,7 +1343,8 @@ def _marque_au_commit_j1prep(racine, fiche_id):
     ③ ENTRÉE — `racine` : un dépôt git · `fiche_id` : l'identifiant (ramené à sa forme canonique ici).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — TROIS valeurs : le commit J1PREP (40 hex, ou "" s'il n'y en a pas), la marque figée ((stratégie, essai)
-      ou None) et la raison d'illisibilité ("" si tout se lit). [rend: 3]
+      ou None) et la raison d'illisibilité ("" si tout se lit).
+    [rend: 3]
     ⑥ TRAITEMENT — ① forme canonique (`CONTRATS.identite_de_la_fiche`, sinon l'identifiant tel quel) ·
       ② `TENIR_LE_REGISTRE_DES_ESSAIS.commit_j1prep` ; None → raison ; "" → ("", None, "") · ③ le registre à ce commit
       (`registre_et_declarations_au_commit`) ; la ligne de la fiche ; `VERIFIER_LA_CHAINE.marque_de` (mal formée → raison).
@@ -1376,9 +1401,21 @@ def _verdict_de_tete(canons, rendus):
       [sort: non]
     """
     def rang(v):
-        """Rang d'un verdict dans le contrat ; ① RÔLE — classer · ② `_verdict_de_tete` · ③ une version · ④ — ·
-        ⑤ UNE valeur, un entier [rend: 1] · ⑥ index dans MOTS_DU_VERDICT, sinon leur nombre · ⑦ — · ⑧ un mot inconnu
-        est le moins favorable · ⑨ — · ⑩ aucun · ⑪ rend la main [sort: non]"""
+        """Rang d'un verdict dans le contrat ;
+        ① RÔLE — classer ·
+        ② `_verdict_de_tete` ·
+        ③ `v` : une version ·
+        ④ — ·
+        ⑤ UNE valeur, un entier
+        [rend: 1] ·
+        ⑥ index dans MOTS_DU_VERDICT, sinon leur nombre ·
+        ⑦ — ·
+        ⑧ un mot inconnu
+        est le moins favorable ·
+        ⑨ — ·
+        ⑩ aucun ·
+        ⑪ rend la main
+        [sort: non]"""
         return (C.MOTS_DU_VERDICT.index(rendus[v]["verdict"]) if rendus[v]["verdict"] in C.MOTS_DU_VERDICT
                 else len(C.MOTS_DU_VERDICT))
     if MOT_NON_JUGEABLE not in C.MOTS_DU_VERDICT:
@@ -1438,10 +1475,21 @@ def _series_fixees_au_commit_j1prep(racine, version, rel, empreinte):
                     version, pose[:12], hashlib.sha256(octets).hexdigest()[:16], empreinte))
 
     def declaree(commit):
-        """La version a-t-elle une ligne au fichier des déclarations de ce commit ? ① RÔLE — lire une révision ·
-        ② `_series_fixees_au_commit_j1prep` · ③ un commit · ④ — · ⑤ UNE valeur, booléen [rend: 1] · ⑥ git show,
-        csv, `fiche_id` comparé tel quel · ⑦ — · ⑧ la date de pose · ⑨ un fichier absent → False · ⑩ git ·
-        ⑪ rend la main [sort: non]"""
+        """La version a-t-elle une ligne au fichier des déclarations de ce commit ?
+        ① RÔLE — lire une révision ·
+        ② `_series_fixees_au_commit_j1prep` ·
+        ③ `commit` : un commit ·
+        ④ — ·
+        ⑤ UNE valeur, booléen
+        [rend: 1] ·
+        ⑥ git show,
+        csv, `fiche_id` comparé tel quel ·
+        ⑦ — ·
+        ⑧ la date de pose ·
+        ⑨ un fichier absent → False ·
+        ⑩ git ·
+        ⑪ rend la main
+        [sort: non]"""
         c, o = git("show", "%s:%s" % (commit, C.DECLARATIONS_DATEES))
         if c != 0:
             return False
@@ -1458,18 +1506,24 @@ def _series_fixees_au_commit_j1prep(racine, version, rel, empreinte):
 def _contre_verifier_les_chargements(racine, etat, releve, rendu, modules_signal):
     """Rend le rendu tel quel si tout ce qui a été chargé au jugement est dans l'empreinte, sinon un rendu NON JUGEABLE.
 
-    ① RÔLE — Le geste ⑨ter de `juger_une_fiche` (point ① (c) du superviseur R-759 du 04-12-2026). ② CONTEXTE D'APPEL
-    — `_juger_une_fiche_dans_la_fenetre`, `_juger_un_envoi_dans_la_fenetre`, après la grille, fenêtre ouverte.
+    ① RÔLE — Le geste ⑨ter de `juger_une_fiche` (point ① (c) du superviseur R-759 du 04-12-2026).
+    ② CONTEXTE D'APPEL — `_juger_une_fiche_dans_la_fenetre`, `_juger_un_envoi_dans_la_fenetre`, après la grille, fenêtre ouverte.
     ③ ENTRÉE — `racine` · `etat` : l'état du jugement · `releve` : celui de `D.fenetre_des_chargements` · `rendu` : le
-    rendu de la grille · `modules_signal` : les cases `module_signal` admises. ④ CONDITIONS D'ENTRÉE — —.
+    rendu de la grille · `modules_signal` : les cases `module_signal` admises.
+    ④ CONDITIONS D'ENTRÉE — —.
     ⑤ SORTIE — UNE valeur : `rendu`, ou un nouveau rendu de la grille avec `declaration_manquants=
-    ["empreinte_code_juge"]` (verdict NON JUGEABLE). [rend: 1]
+    ["empreinte_code_juge"]` (verdict NON JUGEABLE).
+    [rend: 1]
     ⑥ TRAITEMENT — `D.chargements_hors_empreinte` ; un écart → la raison `empreinte_code_juge` les nomme tous, et la
     grille est rappelée (`_rendre`, le seul appel de la grille).
-    ⑦ UNITÉ — —. ⑧ POURQUOI — La déclaration fige l'empreinte de la liste calculée par analyse ; si le juge a chargé
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — La déclaration fige l'empreinte de la liste calculée par analyse ; si le juge a chargé
     autre chose, ce qui a été jugé n'est pas la règle figée (R-505 ①), quel que soit le verdict de la grille.
-    ⑨ CE QUI CLOCHE — Les limites de la fenêtre (`fenetre_des_chargements`, ⑨). ⑩ EFFET — écrit dans
-    `etat["raisons"]`. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    ⑨ CE QUI CLOCHE — Les limites de la fenêtre (`fenetre_des_chargements`, ⑨).
+    ⑩ EFFET — écrit dans
+    `etat["raisons"]`.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
     hors = D.chargements_hors_empreinte(racine, releve, modules_signal)
     if not hors:
         return rendu
@@ -1516,12 +1570,20 @@ def _rendre(etat, entrees):
 def regle_lue_au_registre(racine):
     """Rend le nom de la règle du juge LU au REGISTRE (« R-505 (RÉÉCRITE le 04-11-2026 …) »), ou None.
     ① RÔLE — Le champ `regle` du verdict (CONTRATS.VERDICT : « le nom de la règle, LU AU REGISTRE », DÉL-D24).
-    ② CONTEXTE D'APPEL — `donnees_du_verdict`. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — —.
+    ② CONTEXTE D'APPEL — `donnees_du_verdict`.
+    ③ ENTRÉE — `racine` : la racine.
+    ④ CONDITIONS D'ENTRÉE — —.
     ⑤ SORTIE — UNE valeur : « R-505 (<la parenthèse d'en-tête de la ligne **R-505** jusqu'au premier « — »>) », ou None
-      (REGISTRE absent ou ligne introuvable). [rend: 1] ⑥ TRAITEMENT — la première ligne « - **R-505** ( » du REGISTRE.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — un verdict nomme sa règle (R-505 ⑫, R-743 ①). ⑨ CE QUI CLOCHE — La loi v2 n'est pas
+      (REGISTRE absent ou ligne introuvable).
+    [rend: 1]
+    ⑥ TRAITEMENT — la première ligne « - **R-505** ( » du REGISTRE.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — un verdict nomme sa règle (R-505 ⑫, R-743 ①).
+    ⑨ CE QUI CLOCHE — La loi v2 n'est pas
       encore au REGISTRE (en attente d'I1) : le nom lu est celui de la ligne R-505 en vigueur au REGISTRE, pas « v2 ».
-    ⑩ EFFET — Lit un fichier. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
     import re
     try:
         texte = open(os.path.join(racine, REGISTRE_DES_REGLES), encoding="utf-8").read()
@@ -1982,13 +2044,25 @@ def juger_un_envoi(racine, marque, versions, cas):
 
 def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
     """Le corps de `juger_un_envoi`, exécuté dans la fenêtre des chargements (point ① (c) du superviseur R-759 du
-    04-12-2026). ① RÔLE — juger un envoi, puis contre-vérifier ce qui a été chargé. ② CONTEXTE D'APPEL —
-    `juger_un_envoi`, seule. ③ ENTRÉE — celles de `juger_un_envoi`, plus `releve`. ④ CONDITIONS D'ENTRÉE — celles de
-    `juger_un_envoi`. ⑤ SORTIE — UNE valeur : celle de `juger_un_envoi`. [rend: 1] ⑥ TRAITEMENT — celui de
+    04-12-2026).
+    ① RÔLE — juger un envoi, puis contre-vérifier ce qui a été chargé.
+    ② CONTEXTE D'APPEL —
+    `juger_un_envoi`, seule.
+    ③ ENTRÉE — celles de `juger_un_envoi` (`racine`, `marque`, `versions`, `cas`), plus `releve`.
+    ④ CONDITIONS D'ENTRÉE — celles de
+    `juger_un_envoi`.
+    ⑤ SORTIE — UNE valeur : celle de `juger_un_envoi`.
+    [rend: 1]
+    ⑥ TRAITEMENT — celui de
     `juger_un_envoi` ; après les grilles, chaque version est contre-vérifiée (`_contre_verifier_les_chargements`,
-    modules de signal de TOUTES les versions admis). ⑦ UNITÉ — —. ⑧ POURQUOI — voir `_juger_une_fiche_dans_la_fenetre`.
-    ⑨ CE QUI CLOCHE — Un refus avant le regard n'est pas contre-vérifié : rien n'a été joué. ⑩ EFFET — celui de
-    `juger_un_envoi`. ⑪ TERMINAISON — celle de `juger_un_envoi`. [sort: non]
+    modules de signal de TOUTES les versions admis).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — voir `_juger_une_fiche_dans_la_fenetre`.
+    ⑨ CE QUI CLOCHE — Un refus avant le regard n'est pas contre-vérifié : rien n'a été joué.
+    ⑩ EFFET — celui de
+    `juger_un_envoi`.
+    ⑪ TERMINAISON — celle de `juger_un_envoi`.
+    [sort: non]
     """
     import hashlib
     import json

@@ -410,8 +410,23 @@ def jours_de_chute(monde, part=None):
     chute = {t for _, t in rend[:max(1, int(round(part * len(dates))))]}
 
     def permis(j):
-        """①jour permis ②fabriquer_les_signaux ③j : rang d'achat ④— ⑤booléen ⑥la veille est-elle un jour de chute
-        ⑦— ⑧achats groupés ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+        """Dit si l'achat au rang `j` est permis : la veille doit être un jour de chute.
+
+        ① RÔLE — Le filtre « jour permis » du monde fictif.
+        ② CONTEXTE D'APPEL — `fabriquer_les_signaux`, qui reçoit cette fonction de la fonction englobante.
+        ③ ENTRÉE — `j` : le rang d'achat dans les dates du monde fictif, un entier.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : un booléen, vrai si la séance `j - 1` est un jour de chute.
+          [rend: 1]
+        ⑥ TRAITEMENT — Chercher `j - 1` dans l'ensemble des jours de chute calculé par la fonction englobante.
+        ⑦ UNITÉ — Des rangs de séance.
+        ⑧ POURQUOI — Des achats nés de la même chute ne sont qu'une preuve (A-1071) : ce filtre fabrique des achats
+          groupés.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
         return (j - 1) in chute
     return permis
 
@@ -1548,8 +1563,24 @@ def compter_par_colonne(idees, seuil_pbo, calcul_1=None):
 
 
 def _choisir(comptes, admis):
-    """①choisir ②regle_de_la_largeur ③comptes, colonnes admises ④— ⑤la colonne ou None ⑥le plus de V ; à égalité
-    EXACTE, la plus LARGE (A-1301) ⑦— ⑧la règle ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    """Choisit la colonne admise qui reconnaît le plus de vraies stratégies ; à égalité exacte, la plus large.
+
+    ① RÔLE — Le choix final de la règle de la largeur (A-1301).
+    ② CONTEXTE D'APPEL — `regle_de_la_largeur`.
+    ③ ENTRÉE — `comptes` : {colonne : {« V » : vraies reconnues, « F » : fausses validées, …}} · `admis` : les
+      colonnes admises, des textes qui se lisent en nombre.
+    ④ CONDITIONS D'ENTRÉE — Chaque colonne de `admis` est une clé de `comptes`.
+    ⑤ SORTIE — UNE valeur : la colonne choisie, ou None si `admis` est vide.
+      [rend: 1]
+    ⑥ TRAITEMENT — Rendre None si `admis` est vide ; sinon le maximum selon (V, largeur lue en nombre).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — La règle d'A-1301 : « garder celle qui fait reconnaître le plus de vraies stratégies … ; à égalité,
+      la plus large ».
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
     if not admis:
         return None
     return max(admis, key=lambda L: (comptes[L]["V"], float(L)))
@@ -1894,11 +1925,22 @@ def poser_une_largeur_d_essai(racine_de_la_copie, valeur=LARGEUR_D_ESSAI):
 
     def remplacer(octets):
         """Écrit le fichier des seuils d'un coup : provisoire, puis `os.replace`.
-        ① RÔLE — l'écriture atomique. ② CONTEXTE D'APPEL — l'écriture et la remise de l'ancien octet.
-        ③ ENTRÉE — `octets`. ④ CONDITIONS D'ENTRÉE — le provisoire n'existe pas. ⑤ SORTIE — aucune. [rend: 0]
-        ⑥ TRAITEMENT — open « x », écrire, `os.replace`. ⑦ UNITÉ — octets. ⑧ POURQUOI — `os.replace` remplace le nom :
-        un lien résiduel est cassé, jamais suivi. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit un fichier. ⑪ TERMINAISON —
-        rend la main ou lève OSError. [sort: non]"""
+
+        ① RÔLE — L'écriture atomique du fichier des seuils.
+        ② CONTEXTE D'APPEL — La fonction englobante, deux fois au plus : l'écriture de la largeur d'essai, puis, si la
+          relecture ne la retrouve pas, la remise des anciens octets.
+        ③ ENTRÉE — `octets` : le contenu entier à écrire. Le chemin vient de la fonction englobante.
+        ④ CONDITIONS D'ENTRÉE — Le provisoire (chemin + « .essai_en_cours ») n'existe pas.
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Ouvrir le provisoire en création exclusive (« x »), écrire, puis `os.replace` vers le chemin.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — `os.replace` remplace le nom : un lien résiduel est cassé, jamais suivi.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Écrit un fichier.
+        ⑪ TERMINAISON — Rend la main, ou lève OSError.
+          [sort: non]
+        """
         provisoire = chemin + ".essai_en_cours"
         with open(provisoire, "xb") as g:
             g.write(octets)
@@ -2059,11 +2101,22 @@ def declarer_une_racine_jetable(racine):
 
     def ecrire(chemin, texte):
         """Écrit un fichier d'un coup : provisoire, puis `os.replace`.
-        ① RÔLE — l'écriture de la marque et du .gitignore. ② CONTEXTE D'APPEL — `declarer_une_racine_jetable`.
-        ③ ENTRÉE — chemin, texte. ④ CONDITIONS D'ENTRÉE — le provisoire n'existe pas. ⑤ SORTIE — aucune. [rend: 0]
-        ⑥ TRAITEMENT — open « x », écrire, `os.replace`. ⑦ UNITÉ — —. ⑧ POURQUOI — `os.replace` remplace le NOM : un lien
-        est remplacé, jamais suivi. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit un fichier. ⑪ TERMINAISON — rend la main ou
-        lève OSError. [sort: non]"""
+
+        ① RÔLE — L'écriture de la marque et du .gitignore.
+        ② CONTEXTE D'APPEL — `declarer_une_racine_jetable`, la fonction englobante.
+        ③ ENTRÉE — `chemin` : le fichier à écrire · `texte` : son contenu entier.
+        ④ CONDITIONS D'ENTRÉE — Le provisoire (chemin + « .declaration_en_cours ») n'existe pas.
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Ouvrir le provisoire en création exclusive (« x »), écrire en utf-8, puis `os.replace` vers
+          `chemin`.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — `os.replace` remplace le NOM : un lien est remplacé, jamais suivi.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Écrit un fichier.
+        ⑪ TERMINAISON — Rend la main, ou lève OSError.
+          [sort: non]
+        """
         provisoire = chemin + ".declaration_en_cours"
         with open(provisoire, "x", encoding="utf-8") as g:
             g.write(texte)

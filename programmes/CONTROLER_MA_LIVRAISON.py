@@ -25,9 +25,13 @@
   rend aucune occurrence.
 
 ③ ENTRÉE — La ligne de commande. Un argument obligatoire, le chemin du document
-  à contrôler ; deux options facultatives, « --verifier », et « --attendu=livraison »
+  à contrôler ; trois options facultatives, « --verifier », « --attendu=livraison »
   ou « --attendu=relecture » (le rôle que le document doit déclarer en tête ;
-  programmes/BOUCLE_DE_CHECK.py la passe d après le nom du fichier d échange).
+  programmes/BOUCLE_DE_CHECK.py la passe d après le nom du fichier d échange), et
+  « --base=<commit> » (A-1262, 04-12-2026), RÉSERVÉ AUX ÉPREUVES depuis le
+  05-12-2026 (A-1297 ; recommandation Q2 du superviseur, à confirmer par
+  Jean-Luc) : il remplace, pour le seul périmètre, la base commune avec
+  `origin/main`, et s affiche alors comme un ÉCART.
   Sans argument, le programme affiche ce texte et sort en 1.
 
 ④ CONDITIONS D ENTRÉE — Le fichier doit exister et se lire en UTF-8. Il doit
@@ -38,7 +42,11 @@
   rangé ailleurs que dans un sous-dossier du dépôt fait tomber cette racine sur
   le dossier courant. Depuis le 30-09-2026, le dossier grand-parent du document
   doit aussi être un dépôt Git qui connaît la version officielle sous le nom
-  `origin/main` : sinon la livraison est refusée (R-734).
+  `origin/main` : sinon la livraison est refusée (R-734). Depuis le 05-12-2026
+  (A-1297), HEAD doit aussi avoir une BASE COMMUNE avec `origin/main`
+  (`git merge-base origin/main HEAD`) : c est d elle que se mesurent le périmètre
+  de la livraison (A-1262) et les programmes modifiés (R-755 ②) ; sinon la
+  livraison est refusée (R-734).
 
 ⑤ SORTIE — Un code de sortie, et un compte rendu affiché. 0 quand les quatre
   propriétés sont portées · 1 à chaque refus. Le programme sort lui-même ; il ne
@@ -52,14 +60,20 @@
   ⑥ refuser plus d une ligne de contrôle · ⑦ refuser si l une des cinq passes
   manque · ⑧ refuser une passe de mandat inversé, de famille ou de régression
   qui ne porte aucune sortie capturée · ⑨ refuser une passe de non-éprouvé qui
-  dit « rien » sans énumérer · ⑩ confronter au code les fiches des fonctions de
-  TOUS les fichiers Python du dossier `programmes`, refuser celles que le code
-  contredit, et refuser s il n y a aucun programme à confronter · ⑪ refuser
-  toute fonction, à tous les niveaux, qui ne porte pas ses onze premiers
-  éléments · ⑫ refuser
+  dit « rien » sans énumérer · ⑨bis (04-12-2026, A-1262) calculer le PÉRIMÈTRE de
+  la livraison — les fichiers Python de `programmes` et les fonctions changés
+  depuis la base commune avec `origin/main` (A-1297, 05-12-2026) — et refuser si
+  la base ou le périmètre est illisible · ⑩ confronter
+  au code les fiches des fonctions de TOUS les fichiers Python du dossier
+  `programmes`, refuser celles que le code contredit DANS le périmètre, et refuser
+  s il n y a aucun programme à confronter · ⑪ refuser toute fonction du périmètre,
+  à tous les niveaux, qui ne porte pas ses onze premiers éléments ; les défauts
+  de ⑩ et ⑪ HORS du périmètre sont affichés en bloc « DETTE ANCIENNE (A-1262) »,
+  avec leur nombre, sans refuser · ⑫ refuser
   toute affirmation de conformité qui n est ni citée, ni enfermée dans un bloc,
   ni précédée d une sortie capturée · ⑫bis (30-09-2026) refuser un programme dont
-  le code diffère de la version officielle `origin/main` sans épreuve de `tests/`
+  le code diffère de la version officielle — depuis le 05-12-2026 (A-1297), de sa
+  base commune avec `origin/main`, la même que celle du périmètre — sans épreuve de `tests/`
   qui le désigne, et, pour une livraison qui modifie un programme, un piège de
   R-755 ③ sans sortie qui l écarte ; refuser si `origin/main` est introuvable ·
   ⑫ter (16-11-2026, A-857) refuser ce que l étage A de la publication refuserait :
@@ -137,7 +151,8 @@
 
 ⑪ TERMINAISON — SORT DU PROGRAMME à chaque issue, sans jamais rendre la main.
   Code 1 : aucun argument · fichier introuvable · repère des cinq passes
-  absent · au moins un motif de refus · ligne de contrôle absente ou empreinte
+  absent · au moins un motif de refus, dont une base de livraison illisible
+  (A-1262) · ligne de contrôle absente ou empreinte
   différente en mode relecture. Code 0 : livraison acceptée, ou relecture qui
   retrouve l empreinte. Un de ses appels peut ne pas revenir : les commandes
   citées sont relancées dans des processus séparés, chacun borné à 120 secondes.
@@ -157,7 +172,7 @@
   le dépôt : le dépôt GitHub où vivent les fichiers du système, le projet n'en étant qu'une copie de lecture
 """
 
-import hashlib, os, re, sys
+import ast, hashlib, os, re, sys
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -831,13 +846,19 @@ def _lire_code():
     return LIRE_LE_CODE
 
 
+# A-1297 (05-12-2026) : la version officielle, par sa référence ENTIÈRE — un tag du même nom ne la masque pas.
+BASE_DE_MAIN = "refs/remotes/origin/main"
+
+
 def _git(racine, *arguments):
     """Lance une commande `git` en lecture dans la racine et rend son résultat.
 
     ① RÔLE — Un seul endroit où ce programme appelle `git`.
-    ② CONTEXTE D APPEL — `programmes_modifies`, trois fois, puis une fois par
-      programme qui diffère de la version officielle ; `copies_de_fichiers_publies`,
-      deux fois (A-857, 16-11-2026), l étage A lançant ses propres appels.
+    ② CONTEXTE D APPEL — `base_commune_avec_main`, deux fois ; `programmes_modifies`,
+      deux fois, puis une fois par programme qui diffère de la base ;
+      `base_de_la_livraison` et `perimetre_de_la_livraison` (A-1262, A-1297) ;
+      `copies_de_fichiers_publies`, deux fois (A-857, 16-11-2026), l étage A lançant
+      ses propres appels.
     ③ ENTRÉE — `racine` : le dossier du dépôt · `arguments` : les mots de la
       commande, sans le mot `git`.
     ④ CONDITIONS D ENTRÉE — `git` doit être installé ; sinon l appel lève.
@@ -859,59 +880,104 @@ def _git(racine, *arguments):
                    capture_output=True, text=True, timeout=60)
 
 
+def base_commune_avec_main(racine):
+    """Rend la BASE COMMUNE de HEAD avec la version officielle : la seule base des contrôles de code du garde-fou.
+
+    ① RÔLE — Dire, en UN seul endroit, à partir de quel commit se mesure « ce que la livraison apporte » : le dernier
+      commit de la version officielle `origin/main` dont HEAD descend (`git merge-base origin/main HEAD`). Le
+      périmètre (A-1262) et le relevé des programmes modifiés (R-755 ②) la prennent tous deux.
+    ② CONTEXTE D APPEL — `programmes_modifies` et `base_de_la_livraison`, une fois chacun par passage.
+    ③ ENTRÉE — `racine` : le dossier du dépôt examiné.
+    ④ CONDITIONS D ENTRÉE — `racine` est un dépôt Git qui connaît `origin/main` (référence entière
+      `refs/remotes/origin/main`) et dont HEAD désigne un commit. Sinon, la fonction rend une erreur.
+    ⑤ SORTIE — DEUX valeurs : l identifiant complet du commit de base, puis rien ; ou rien, puis le texte de l erreur.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① vérifier que `origin/main` existe · ② demander à git la base commune de `origin/main` et de HEAD ·
+      ③ rendre une erreur si git n en trouve aucune (HEAD sans commit, ou histoire sans lien avec la version officielle).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 05-12-2026 vers 00h48 (A-1297, « Par rapport à main (Recommandé) ») : est
+      « ancien » ce qui est déjà dans la version officielle. Le superviseur R-759 du 04-12-2026
+      (SUPERVISEUR_LIVRAISON.md, hors dépôt) avait mesuré que la base précédente, la pointe nommée par le dernier
+      RELU de Cowork, rangeait en « dette ancienne » 106 défauts dont aucun n était dans main (101 sur des fonctions
+      absentes de main, 5 sur des fonctions modifiées depuis) ; qu elle se contournait (« --base=HEAD » vidait le
+      périmètre ; echanges/RELU.md se réécrit) ; et que le programme portait deux bases (son défaut ⑥). La base
+      commune ne dépend d aucun fichier du dépôt : seul INSTALLER pousse main. La base commune, et non la pointe de
+      `origin/main` : si main avance après le départ de la version en attente, ce que main a reçu depuis n est pas
+      « apporté » par la livraison. Un contrôle qui ne peut pas tourner le dit (R-734).
+    ⑨ CE QUI CLOCHE — `origin/main` est la copie LOCALE de la version officielle : non rafraîchie, la base peut être
+      plus ancienne que la vraie (le jugement est alors plus large, jamais plus étroit, tant que l histoire n a pas
+      été réécrite). Avant le 05-12-2026, R-755 ② comparait à la POINTE de `origin/main` (A-494) : les deux ne
+      diffèrent que si main a avancé depuis le départ de la version, et la base commune est alors la bonne.
+    ⑩ EFFET — Lance `git` en lecture.
+    ⑪ TERMINAISON — Rend la main ; chaque appel à `git` est borné à 60 secondes, un dépassement lève et remonte.
+      [sort: non]
+    ⑫ DÉFINITIONS
+      la base commune : le commit le plus récent qui est à la fois dans `origin/main` et dans l histoire de HEAD
+    """
+    if _git(racine, "rev-parse", "--verify", "--quiet", BASE_DE_MAIN).returncode != 0:
+        return None, ("la version officielle origin/main est introuvable dans " + racine
+                      + " — pas de dépôt Git, ou pas de copie locale de la version officielle")
+    m = _git(racine, "merge-base", BASE_DE_MAIN, "HEAD")
+    if m.returncode != 0 or not m.stdout.strip():
+        return None, ("aucune base commune entre origin/main et HEAD (HEAD sans commit, ou histoire sans lien avec "
+                      "la version officielle) : ce que la livraison apporte ne peut pas être mesuré")
+    return m.stdout.strip(), None
+
+
 def programmes_modifies(racine):
-    """Rend les programmes dont le CODE diffère de la version officielle du dépôt.
+    """Rend les programmes dont le CODE diffère de la base commune avec la version officielle du dépôt.
 
     ① RÔLE — Désigner, sans rien demander à l auteur, les programmes qu une
       livraison change, pour exiger de chacun une épreuve (R-755 ②).
     ② CONTEXTE D APPEL — `main`, une fois par passage.
     ③ ENTRÉE — `racine` : le dossier du dépôt examiné.
-    ④ CONDITIONS D ENTRÉE — `racine` doit être un dépôt Git qui connaît la version
-      officielle sous le nom `origin/main`. Sinon, la fonction rend une erreur.
+    ④ CONDITIONS D ENTRÉE — Celles de `base_commune_avec_main` : `racine` est un dépôt
+      Git qui connaît `origin/main`, et HEAD en a une base commune. Sinon, la fonction
+      rend une erreur.
     ⑤ SORTIE — DEUX valeurs : la liste triée des chemins des programmes modifiés
       (relatifs à la racine), puis rien ; ou rien, puis le texte de l erreur.
       [rend: 2]
-    ⑥ TRAITEMENT — ① vérifier que `origin/main` existe · ② relever les fichiers
-      Python de `programmes/` qui diffèrent de `origin/main`, enregistrés ou non,
-      et ceux qui ne sont pas encore suivis · ③ écarter ceux qui n existent plus ·
-      ④ écarter ceux dont seul le texte explicatif de tête diffère, par l empreinte
-      que le projet emploie déjà (`LIRE_LE_CODE.empreinte_du_code`, qui passe la
-      main à `emp.py` : fiches du module, des classes et des fonctions retirées).
+    ⑥ TRAITEMENT — ① prendre la base commune (`base_commune_avec_main`) · ② relever
+      les fichiers Python de `programmes/` qui diffèrent de cette base, enregistrés
+      ou non, et ceux qui ne sont pas encore suivis · ③ écarter ceux qui n existent
+      plus · ④ écarter ceux dont seul le texte explicatif de tête diffère, par
+      l empreinte que le projet emploie déjà (`LIRE_LE_CODE.empreinte_du_code`, qui
+      passe la main à `emp.py` : fiches du module, des classes et des fonctions
+      retirées).
     ⑦ UNITÉ — Des CHEMINS de fichiers.
     ⑧ POURQUOI — Décision de Jean-Luc du 29-09-2026 à 09h36 (« 1 », écrite dans
       A-494) : la base de comparaison est la VERSION OFFICIELLE, `origin/main`.
       Elle ne bouge qu à la fusion : enregistrer (commiter) ne peut donc plus faire
       taire le contrôle — le défaut mesuré le 20-09-2026, quand la base était la
       dernière version enregistrée et qu un travail commité ne différait plus de
-      rien. Un contrôle qui ne peut pas tourner le dit (R-734) : sans `origin/main`,
-      l erreur est rendue, et `main` refuse.
-    ⑨ CE QUI CLOCHE — `origin/main` est la copie LOCALE de la version officielle :
-      si elle n a pas été rafraîchie, la comparaison porte sur une version
-      ancienne. Ne sont pas examinés : un programme hors de `programmes/`, les
+      rien. Depuis le 05-12-2026 (A-1297), la comparaison part de la BASE COMMUNE
+      avec `origin/main`, la même que le périmètre de la livraison : une seule base
+      dans le programme (défaut ⑥ du superviseur R-759 du 04-12-2026). Un contrôle
+      qui ne peut pas tourner le dit (R-734) : l erreur est rendue, et `main` refuse.
+    ⑨ CE QUI CLOCHE — Ne sont pas examinés : un programme hors de `programmes/`, les
       tâches du circuit (`.github/workflows/`), un programme supprimé ou déplacé
-      hors de `programmes/`. Pour un programme qui existe dans la version
-      officielle, un changement du seul texte explicatif de tête n est pas compté,
-      même quand le programme l AFFICHE (`print(__doc__…)` : onze appels dans dix
-      programmes de la version en attente, recomptés par le relecteur le
-      30-09-2026) : ce qu il affiche change alors sans épreuve. Un programme NEUF,
-      absent de la version officielle, est toujours compté — c est le cas de
-      QUI_TOUCHE_CE_FICHIER.py, créé par la version en attente. Lire
-      « modifié » comme « dont le code diffère » est une lecture du Chat de la
-      décision du 29-09 (qui dit « tout programme qui en diffère »), soumise à
-      Jean-Luc.
+      hors de `programmes/`. Pour un programme qui existe dans la base, un
+      changement du seul texte explicatif de tête n est pas compté, même quand le
+      programme l AFFICHE (`print(__doc__…)` : onze appels dans dix programmes de
+      la version en attente, recomptés par le relecteur le 30-09-2026) : ce qu il
+      affiche change alors sans épreuve. Un programme NEUF, absent de la base, est
+      toujours compté — c est le cas de QUI_TOUCHE_CE_FICHIER.py, créé par la
+      version en attente. Lire « modifié » comme « dont le code diffère » est une
+      lecture du Chat de la décision du 29-09 (qui dit « tout programme qui en
+      diffère »), soumise à Jean-Luc. Une HEAD sans commit (branche orpheline) n a
+      pas de base commune : refus, là où l ancienne comparaison à la pointe passait.
     ⑩ EFFET — Lance `git` en lecture dans la racine. Aucun fichier n est écrit.
     ⑪ TERMINAISON — Rend la main. Chaque appel à `git` est borné à 60 secondes ;
       un dépassement lève et remonte à `main`.
       [sort: non]
     """
-    base_ref = "refs/remotes/origin/main"   # la référence entière : un tag du même nom ne la masque pas
-    if _git(racine, "rev-parse", "--verify", "--quiet", base_ref).returncode != 0:
-        return None, ("la version officielle origin/main est introuvable dans " + racine
-                      + " — pas de dépôt Git, ou pas de copie locale de la version officielle")
+    base_ref, err = base_commune_avec_main(racine)
+    if err:
+        return None, err
     diff = _git(racine, "diff", "-z", "--name-only", base_ref, "--", "programmes/")
     neufs = _git(racine, "ls-files", "-z", "--others", "--exclude-standard", "--", "programmes/")
     if diff.returncode != 0 or neufs.returncode != 0:
-        return None, "git n a pas pu comparer à origin/main : " + (diff.stderr or neufs.stderr).strip()[:200]
+        return None, "git n a pas pu comparer à la base commune avec origin/main : " + (diff.stderr or neufs.stderr).strip()[:200]
     modifies = []
     for chemin in sorted({c for c in diff.stdout.split("\0") + neufs.stdout.split("\0") if c}):
         if not chemin.endswith(".py") or not os.path.isfile(os.path.join(racine, chemin)):
@@ -928,6 +994,270 @@ def programmes_modifies(racine):
                 pass                     # illisible : compté comme modifié
         modifies.append(chemin)
     return modifies, None
+
+
+# A-1262 — décision de Jean-Luc du 04-12-2026 à 22h07 (« 1 » à « Il ne juge que ce que la livraison modifie ») :
+# les contrôles qui portent sur le CODE (fiches confrontées au code, onze éléments) ne jugent plus que le PÉRIMÈTRE
+# de la livraison ; les défauts hors de ce périmètre s affichent en DETTE ANCIENNE sans refuser. `TOUT` marque un
+# fichier entièrement dans le périmètre (fichier neuf, ou dont la version de base ne s analyse pas).
+TOUT = "*"
+DEFS_DU_PERIMETRE = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+
+
+# A-1297 (05-12-2026) : l origine affichée quand la base vient de « --base » — un ÉCART, jamais la règle.
+ORIGINE_EPREUVE = ("« --base » — ÉCART : réservé aux épreuves (A-1297, Q2 du superviseur, recommandation à confirmer "
+                   "par Jean-Luc), la règle est la base commune avec origin/main")
+
+
+def base_de_la_livraison(racine, arguments):
+    """Rend le commit à partir duquel la livraison se mesure, et d où il a été lu.
+
+    ① RÔLE — Donner au calcul du périmètre (A-1262) son point de départ : la base commune avec la version officielle
+      (A-1297). Tout ce qui a changé depuis est « ce que la livraison modifie » ; tout ce qui est déjà dans main est de
+      la dette.
+    ② CONTEXTE D APPEL — `perimetre_de_la_livraison`, une fois par passage du garde-fou.
+    ③ ENTRÉE — `racine` : le dossier du dépôt examiné · `arguments` : les mots de la ligne de commande, dont un
+      éventuel « --base=<commit> », RÉSERVÉ AUX ÉPREUVES (programmes/EPREUVES_DU_GARDE_FOU.py le passe pour que
+      ses programmes fabriqués soient « apportés » par la livraison).
+    ④ CONDITIONS D ENTRÉE — `racine` est un dépôt Git. Sans « --base », il connaît `origin/main` et HEAD en a une base
+      commune (`base_commune_avec_main`).
+    ⑤ SORTIE — TROIS valeurs : l identifiant complet du commit de base, puis son origine en clair (« base commune avec
+      origin/main », ou `ORIGINE_EPREUVE` pour « --base »), puis rien ; ou rien, rien, puis le texte de l erreur.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① prendre « --base=<commit> » s il est donné, avec l origine `ORIGINE_EPREUVE` · ② sinon prendre
+      la base commune avec `origin/main` · ③ exiger que ce soit un commit connu du dépôt · ④ quand HEAD désigne un
+      commit, exiger que la base en soit un ancêtre.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 05-12-2026 vers 00h48 (A-1297) : le garde-fou mesure ce qui est NOUVEAU PAR
+      RAPPORT À MAIN, et non plus par rapport à la pointe relue au dernier RELU de Cowork (A-1262, 04-12-2026, qui
+      lisait la ligne « RELU PAR … pointe relue <commit> » d echanges/RELU.md : base contournable, et 106 défauts
+      jamais entrés dans main rangés en dette — superviseur R-759 du 04-12-2026). « --base » n est pas retiré : le
+      superviseur recommande de le RÉSERVER AUX ÉPREUVES (sa question Q2), et Jean-Luc ne l a pas encore tranché ;
+      il est donc gardé, et son origine s affiche comme un ÉCART à chaque passage. La base n est jamais devinée en
+      silence : une base fausse change ce qui est jugé. Une base qui n est pas un ancêtre de HEAD ne mesure pas « ce
+      que la livraison modifie » mais l écart à une autre branche : refusée (R-734).
+    ⑨ CE QUI CLOCHE — Rien n empêche encore un auteur de donner « --base » égale à sa propre pointe : le périmètre ne
+      contient alors que le travail non commité ; l ÉCART est affiché, le relecteur le voit, aucun programme ne le
+      refuse (à trancher par Jean-Luc, Q2). Avec « --base » et une HEAD sans commit, l ascendance n est pas vérifiée ;
+      sans « --base », une HEAD sans commit n a pas de base commune et refuse.
+    ⑩ EFFET — Lance `git` en lecture.
+    ⑪ TERMINAISON — Rend la main ; chaque appel à `git` est borné à 60 secondes, un dépassement lève et remonte.
+      [sort: non]
+    ⑫ DÉFINITIONS
+      la base : le commit à partir duquel on mesure ce que la livraison modifie
+      le périmètre : les fichiers et fonctions que la livraison modifie, calculés depuis la base
+    """
+    explicite = next((a.split("=", 1)[1] for a in arguments if a.startswith("--base=")), None)
+    if explicite is not None:
+        ref, origine = explicite.strip(), ORIGINE_EPREUVE
+    else:
+        ref, err = base_commune_avec_main(racine)
+        if err:
+            return None, None, err
+        origine = "base commune avec origin/main (A-1297)"
+    if not ref:
+        return None, None, "« --base= » vide"
+    v = _git(racine, "rev-parse", "--verify", "--quiet", ref + "^{commit}")
+    if v.returncode != 0:
+        return None, None, f"la base « {ref} » ({origine}) n est pas un commit connu de ce dépôt"
+    sha = v.stdout.strip()
+    if _git(racine, "rev-parse", "--verify", "--quiet", "HEAD^{commit}").returncode == 0:
+        a = _git(racine, "merge-base", "--is-ancestor", sha, "HEAD")
+        if a.returncode != 0:
+            return None, None, (f"la base « {ref} » ({origine}) n est pas un ancêtre de HEAD : le périmètre mesurerait "
+                                "l écart à une autre branche, pas ce que la livraison modifie")
+    return sha, origine, None
+
+
+def cles_des_fonctions(arbre):
+    """Rend, pour chaque fonction d un arbre, une clé stable : son chemin de noms et son rang parmi ses homonymes.
+
+    ① RÔLE — Reconnaître la MÊME fonction dans la version de base et dans la version livrée, sans dépendre des numéros
+      de ligne : une fonction déplacée n est pas une fonction changée.
+    ② CONTEXTE D APPEL — `perimetre_de_la_livraison`, deux fois par fichier changé (base et livrée) ; `main`, une
+      fois par fichier pour chacun des deux contrôles de code.
+    ③ ENTRÉE — `arbre` : l arbre d un fichier Python, rendu par `ast.parse`.
+    ④ CONDITIONS D ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : un dictionnaire, identité du nœud de fonction vers sa clé, par exemple
+      « Serie.deux#0 » pour la méthode `deux` de la classe `Serie`, « f.g#0 » pour `g` écrite dans `f`.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① parcourir l arbre avec une pile de couples (nœud, préfixe) · ② à chaque définition de fonction
+      ou de classe, allonger le préfixe de son nom · ③ pour une fonction, compter ses homonymes de même chemin déjà
+      vus et former la clé « chemin#rang ».
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Un nom seul n est unique à aucun niveau (relevé de Cowork du 22-09-2026, recopié dans `main`) ; le
+      chemin et le rang le rendent unique dans un fichier. L ordre du parcours suit l ordre du texte, donc le rang
+      d un homonyme est le même dans les deux versions tant qu aucun homonyme n est ajouté avant lui.
+    ⑨ CE QUI CLOCHE — Ajouter une fonction homonyme AVANT une autre décale les rangs : la seconde est alors vue comme
+      changée. C est une sur-détection (plus strict), jamais un défaut caché.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main : le parcours finit avec l arbre.
+      [sort: non]
+    """
+    import ast as _a
+    cles, rangs = {}, {}
+    pile = [(arbre, "")]
+    while pile:
+        n, prefixe = pile.pop(0)
+        for e in _a.iter_child_nodes(n):
+            if isinstance(e, DEFS_DU_PERIMETRE):
+                nom = prefixe + e.name
+                if not isinstance(e, _a.ClassDef):
+                    cles[id(e)] = f"{nom}#{rangs.get(nom, 0)}"
+                    rangs[nom] = rangs.get(nom, 0) + 1
+                pile.append((e, nom + "."))
+            else:
+                pile.append((e, prefixe))
+    return cles
+
+
+def empreinte_propre(fn):
+    """Rend le résumé d une fonction, fiche comprise, sans les fonctions et classes qu elle contient.
+
+    ① RÔLE — Dire si le corps OU la fiche d une fonction a changé, sans qu un changement dans une fonction imbriquée
+      fasse juger aussi celle qui l enveloppe.
+    ② CONTEXTE D APPEL — `perimetre_de_la_livraison`, une fois par fonction de chaque version d un fichier changé.
+    ③ ENTRÉE — `fn` : le nœud d une fonction.
+    ④ CONDITIONS D ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : le texte de l arbre de la fonction, sans numéros de ligne, chaque définition imbriquée
+      remplacée par une marque portant son seul nom.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① copier le nœud · ② parcourir la copie et remplacer chaque définition de fonction ou de classe
+      rencontrée dans une liste par une marque « <def nom> » · ③ résumer la copie sans les positions.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — « les fonctions dont le corps ou la fiche a changé, par l arbre syntaxique » (consigne du Chat du
+      04-12-2026, A-1262). La fiche est dans l arbre (première instruction) : la changer change le résumé. Les
+      positions sont écartées : déplacer une fonction n est pas la modifier.
+    ⑨ CE QUI CLOCHE — Un changement de commentaire « # » ne se voit pas (l arbre ne porte pas les commentaires) ;
+      aucun contrôle de code n en dépend.
+    ⑩ EFFET — Aucun : le nœud reçu reste intact.
+    ⑪ TERMINAISON — Rend la main : le parcours finit avec l arbre copié.
+      [sort: non]
+    """
+    import ast as _a
+    import copy as _cp
+    c = _cp.deepcopy(fn)
+    pile = [c]
+    while pile:
+        n = pile.pop()
+        for _champ, valeur in _a.iter_fields(n):
+            if isinstance(valeur, list):
+                for i, x in enumerate(valeur):
+                    if isinstance(x, DEFS_DU_PERIMETRE):
+                        valeur[i] = _a.Expr(_a.Constant("<def " + x.name + ">"))
+                    elif isinstance(x, _a.AST):
+                        pile.append(x)
+            elif isinstance(valeur, _a.AST):
+                pile.append(valeur)
+    return _a.dump(c, include_attributes=False)
+
+
+def perimetre_de_la_livraison(racine, arguments):
+    """Rend ce que la livraison modifie : par fichier Python de `programmes/`, les fonctions changées depuis la base.
+
+    ① RÔLE — Borner les contrôles de CODE (fiches confrontées au code, onze éléments) à ce que la livraison apporte
+      (A-1262). Ce qui n a pas changé depuis la base est de la dette ancienne : affichée, pas refusée.
+    ② CONTEXTE D APPEL — `main`, une fois par passage, avant les deux contrôles de code.
+    ③ ENTRÉE — `racine` : le dossier du dépôt examiné · `arguments` : les mots de la ligne de commande, passés à
+      `base_de_la_livraison`.
+    ④ CONDITIONS D ENTRÉE — Celles de `base_de_la_livraison` ; `programmes/LIRE_LE_CODE.py` à côté de ce programme.
+    ⑤ SORTIE — TROIS valeurs : le périmètre — un dictionnaire, chemin relatif du fichier vers `TOUT` ou vers
+      l ensemble des clés de ses fonctions changées —, puis une phrase qui le décrit (base, origine, comptes), puis
+      rien ; ou rien, rien, puis le texte de l erreur.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① lire la base · ② relever les fichiers de `programmes/` qui diffèrent de la base sur le DISQUE
+      (enregistrés ou non) et ceux qui ne sont pas encore suivis · ③ pour chaque fichier Python présent : `TOUT` s il
+      est neuf ou si sa version de base ne s analyse pas ; sinon les fonctions absentes de la base, celles dont
+      `empreinte_propre` diffère, et celles dont ce que `LIRE_LE_CODE.faits_de_la_fonction` calcule (valeurs rendues,
+      sortie) diffère · ④ un fichier qui ne s analyse plus est porté `TOUT`.
+    ⑦ UNITÉ — Des CHEMINS relatifs à la racine ; des NOMBRES de fichiers et de fonctions dans la phrase.
+    ⑧ POURQUOI — Décision de Jean-Luc du 04-12-2026 à 22h07 (A-1262) : « on juge ce qu on apporte ; un garde-fou qui
+      refuse toujours ne protège plus rien » — le 04-12 à 05h05, 92 fonctions sans onze éléments et 15 fiches
+      contredites, anciennes, faisaient refuser toute livraison. Le disque est lu, et non le commit, parce que le
+      garde-fou tourne AVANT le commit (même raison que `copies_de_fichiers_publies`). Les faits recalculés entrent
+      dans le périmètre parce qu une marque « [rend: …] » peut devenir fausse quand une AUTRE fonction du même
+      fichier change ce qu elle rend : ce défaut est apporté par la livraison.
+    ⑨ CE QUI CLOCHE — Seul `programmes/` est relevé, comme les deux contrôles qu il borne. Une fonction dont la marque
+      devient fausse par un changement dans un AUTRE fichier n est pas vue (`LIRE_LE_CODE` ne résout que les appels
+      du même fichier). Depuis le 05-12-2026 (A-1297), la base est la base commune avec `origin/main` : elle ne
+      dépend d aucun fichier ; une histoire sans lien avec main n en a pas, et l erreur le dit.
+    ⑩ EFFET — Lance `git` en lecture ; lit des fichiers du dépôt.
+    ⑪ TERMINAISON — Rend la main ; chaque appel à `git` est borné à 60 secondes, un dépassement lève et remonte à
+      `main`, qui refuse.
+      [sort: non]
+    ⑫ DÉFINITIONS
+      la base : le commit à partir duquel on mesure ce que la livraison modifie
+      le périmètre : les fichiers et fonctions que la livraison modifie, calculés depuis la base
+      la dette ancienne : les défauts de code qui existaient déjà dans la base — depuis A-1297, déjà dans la
+        version officielle —, affichés sans refuser (A-1262)
+    """
+    import ast as _a
+    base, origine, err = base_de_la_livraison(racine, arguments)
+    if err:
+        return None, None, err
+    diff = _git(racine, "diff", "--relative", "-z", "--name-only", base, "--", "programmes/")
+    neufs = _git(racine, "ls-files", "-z", "--others", "--exclude-standard", "--", "programmes/")
+    if diff.returncode != 0 or neufs.returncode != 0:
+        return None, None, "git n a pas pu comparer à la base : " + (diff.stderr or neufs.stderr).strip()[:200]
+    lire = _lire_code()
+    perimetre = {}
+    for chemin in sorted({c for c in diff.stdout.split("\0") + neufs.stdout.split("\0") if c}):
+        if not chemin.endswith(".py") or not os.path.isfile(os.path.join(racine, chemin)):
+            continue
+        try:
+            arbre = _a.parse(open(os.path.join(racine, chemin), encoding="utf-8", errors="replace").read())
+        except SyntaxError:
+            perimetre[chemin] = TOUT
+            continue
+        ancien = _git(racine, "show", base + ":./" + chemin)
+        try:
+            arbre0 = _a.parse(ancien.stdout) if ancien.returncode == 0 else None
+        except SyntaxError:
+            arbre0 = None
+        if arbre0 is None:
+            perimetre[chemin] = TOUT
+            continue
+        cles0 = cles_des_fonctions(arbre0)
+        avant = {cles0[id(f)]: f for f in lire.fonctions_du_fichier(arbre0)}
+        cles = cles_des_fonctions(arbre)
+        changees = set()
+        for f in lire.fonctions_du_fichier(arbre):
+            k = cles[id(f)]
+            f0 = avant.get(k)
+            if (f0 is None or empreinte_propre(f0) != empreinte_propre(f)
+                    or lire.faits_de_la_fonction(f0, arbre0) != lire.faits_de_la_fonction(f, arbre)):
+                changees.add(k)
+        perimetre[chemin] = changees
+    n_fn = sum(len(v) for v in perimetre.values() if v is not TOUT)
+    n_tout = sum(1 for v in perimetre.values() if v is TOUT)
+    phrase = (f"base {base[:12]} ({origine}) · {len(perimetre)} fichier(s) Python de programmes/ changé(s), dont "
+              f"{n_tout} entier(s) · {n_fn} fonction(s) changée(s) dans les autres")
+    return perimetre, phrase, None
+
+
+def dans_le_perimetre(perimetre, chemin, cle):
+    """Dit si une fonction — ou un fichier entier, clé vide — est jugée par les contrôles de code.
+
+    ① RÔLE — Trancher, en un seul endroit, ce qui refuse (dans le périmètre) et ce qui s affiche en dette (hors).
+    ② CONTEXTE D APPEL — `main`, une fois par défaut trouvé par le contrôle des fiches ou celui des onze éléments.
+    ③ ENTRÉE — `perimetre` : le dictionnaire rendu par `perimetre_de_la_livraison`, ou None quand il n a pas pu être
+      calculé · `chemin` : le chemin relatif du fichier · `cle` : la clé de la fonction (`cles_des_fonctions`), ou
+      une chaîne vide pour un défaut du fichier entier (illisible).
+    ④ CONDITIONS D ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : vrai si le défaut est dans le périmètre.
+      [rend: 1]
+    ⑥ TRAITEMENT — vrai si le périmètre est inconnu (None : tout est jugé, comme avant A-1262), ou si le fichier y est
+      et que, soit il y est entier, soit la clé y est, soit la clé est vide.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Un périmètre qui n a pas pu être calculé ne doit rien laisser passer : son erreur refuse déjà
+      (R-734), et tout est jugé comme avant. Écrit en une seule ligne pour que l épreuve du périmètre puisse la
+      saboter (« tout » / « rien ») et vérifier que ses cas rougissent.
+    ⑨ CE QUI CLOCHE — Rien vu.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return perimetre is None or (chemin in perimetre and (perimetre[chemin] is TOUT or not cle or cle in perimetre[chemin]))
 
 
 def _fabricant():
@@ -1309,8 +1639,11 @@ def main():
       19-09-2026, la recherche du nom du programme dans les fichiers de tâches du
       dossier `.github/workflows` n en rend aucune occurrence.
     ③ ENTRÉE — Aucun paramètre. Elle lit la ligne de commande : le premier mot qui
-      ne commence pas par deux tirets est pris pour le chemin du document, et la
-      présence du mot « --verifier » met le programme en mode relecture.
+      ne commence pas par deux tirets est pris pour le chemin du document, la
+      présence du mot « --verifier » met le programme en mode relecture, et
+      « --base=<commit> » (A-1262), réservé aux épreuves depuis le 05-12-2026
+      (A-1297, à confirmer par Jean-Luc), remplace pour le seul périmètre la base
+      commune avec `origin/main`, et s affiche comme un ÉCART.
     ④ CONDITIONS D ENTRÉE — Un chemin doit être donné, et le fichier doit exister et
       se lire. Le document doit porter le repère des cinq passes. Hors mode
       relecture, il doit être accessible en écriture. Le dossier grand-parent du
@@ -1332,15 +1665,20 @@ def main():
       ⑪ refuser une passe de non-éprouvé qui dit « rien » sans énumérer ·
         [sort: oui]
       ⑫ relever TOUS les fichiers Python du dossier `programmes`, et refuser s il
-      n y en a aucun · refuser une fiche que le code contredit sur ses paramètres,
+      n y en a aucun · ⑫bis (A-1262, 04-12-2026 ; base commune avec `origin/main`
+      depuis A-1297, 05-12-2026) calculer le périmètre de la
+      livraison (`perimetre_de_la_livraison`) et refuser si la base ou le périmètre
+      est illisible, tout étant alors jugé · refuser, DANS le périmètre
+      (`dans_le_perimetre`), une fiche que le code contredit sur ses paramètres,
       sur son nombre de valeurs rendues — un appel à une fonction du même fichier
       rendant ce qu elle rend — ou sur sa terminaison, une fonction qui lève
       toujours ne rendant pas la main · afficher le nombre de fiches dont le
-      nombre de valeurs n a pu être confronté · ⑬ refuser toute fonction, à tous
-      les niveaux, qui ne porte pas ses onze premiers éléments · ⑭ refuser toute affirmation de conformité qui
+      nombre de valeurs n a pu être confronté · ⑬ refuser toute fonction du
+      périmètre, à tous les niveaux, qui ne porte pas ses onze premiers éléments ;
+      les défauts de ⑫ et ⑬ hors du périmètre vont à la dette ancienne · ⑭ refuser toute affirmation de conformité qui
       n est ni citée entre délimiteurs, ni enfermée dans un bloc, ni précédée d une
       sortie capturée · ⑭bis (30-09-2026, R-755 ② et ③) relever les programmes dont
-      le code diffère de la version officielle `origin/main` (et, juste avant, depuis le 16-11-2026, A-857 : refuser
+      le code diffère de la base commune avec `origin/main` (A-1297) (et, juste avant, depuis le 16-11-2026, A-857 : refuser
       ce que l étage A de la publication refuserait, `copies_de_fichiers_publies`, qui l appelle,
       et refuser si ce relevé échoue, R-734), refuser si ce relevé
       est impossible, refuser chacun qu aucune épreuve de `tests/` ne désigne, et,
@@ -1354,7 +1692,8 @@ def main():
       relecteur (`gestes_du_relecteur`) n a pas sa ligne sous un titre « … GESTES DU RELECTEUR … » ; les deux
       passent par `gestes_non_declares` ; et refuser un rôle qui parle de relecture sans être l un des deux, et, avec
       « --attendu=livraison » ou « --attendu=relecture », un document qui ne déclare pas ce rôle-là · ⑮ afficher le
-      compte rendu et sortir en 1 s il y a un refus · ⑯ calculer l empreinte du corps du document · ⑰ en mode relecture, la
+      compte rendu — dont le périmètre et le bloc « DETTE ANCIENNE (A-1262) » avec
+      son nombre et chaque défaut — et sortir en 1 s il y a un refus · ⑯ calculer l empreinte du corps du document · ⑰ en mode relecture, la
       comparer à la ligne de contrôle et sortir ; sinon réécrire le document avec
       sa nouvelle ligne de contrôle et sortir en 0.
     ⑦ UNITÉ — Un NOMBRE DE CARACTÈRES pour la taille du document affichée · des
@@ -1408,6 +1747,13 @@ def main():
       sorties, des passes entières peuvent y être cachés et satisfaire le contrôle.
       Le contrôle des pièges (⑭bis) ne juge pas le contenu d une sortie : une sortie
       vide de sens, placée au bon endroit, le satisfait.
+      ⑩ (05-12-2026, A-1297) Le périmètre et R-755 ② (⑭bis) partent de la MÊME
+      base, la base commune avec `origin/main` ; R-755 ② n est pas borné par le
+      périmètre. « --base » reste possible et déplace le SEUL périmètre : celui qui
+      livre peut donner « --base » égale à sa propre pointe, et le périmètre se
+      vide. Ce mot est réservé aux épreuves (Q2 du superviseur, à confirmer par
+      Jean-Luc) ; il est AFFICHÉ comme un ÉCART à chaque passage, aucun programme ne
+      le refuse.
     ⑩ EFFET — RÉÉCRIT entièrement le document contrôlé quand il est accepté et que
       le mode relecture est absent : corps du texte, puis une ligne de contrôle
       portant l empreinte et l horodatage de Paris. RECOPIE le dépôt entier dans un
@@ -1416,10 +1762,12 @@ def main():
       mode relecture. LIT tous les fichiers Python du dossier `programmes` pour en
       confronter les fiches, sans consulter Git pour ce contrôle-là, et fait
       calculer `programmes/LIRE_LE_CODE.py`. LANCE `git` en
-      lecture dans la racine du document pour comparer les programmes à
-      `origin/main` (depuis le 30-09-2026) et relever les copies de fichiers publiés (A-857, 16-11-2026), et importe
+      lecture dans la racine du document pour comparer les programmes à la base
+      commune avec `origin/main` (depuis le 30-09-2026 ; base commune depuis le
+      05-12-2026) et relever les copies de fichiers publiés (A-857, 16-11-2026), et importe
       `QUI_TOUCHE_CE_FICHIER.py` et `FABRIQUER_LE_CIRCUIT_PUBLIC.py`.
-      Affiche de deux à une dizaine de lignes. Aucun autre fichier du dépôt n est
+      Affiche de deux à une dizaine de lignes, plus une ligne par défaut de la
+      dette ancienne (A-1262). Aucun autre fichier du dépôt n est
       touché.
     ⑪ TERMINAISON — SORT DU PROGRAMME à chaque issue, et ne rend jamais la main.
       Code 1 : aucun argument · fichier introuvable · repère des cinq passes
@@ -1643,6 +1991,20 @@ def main():
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     import LIRE_LE_CODE as _lire5
     _racine5 = os.path.dirname(os.path.dirname(os.path.abspath(chemin)))
+    # LE PÉRIMÈTRE — A-1262, décision de Jean-Luc du 04-12-2026 à 22h07 (« 1 » à « Il ne juge que ce que la livraison
+    # modifie »). Les deux contrôles de CODE qui suivent (fiches, onze éléments) ne refusent que ce que la livraison
+    # modifie depuis la base — la base commune avec origin/main depuis A-1297 (05-12-2026), ou « --base=<commit> »,
+    # réservé aux épreuves et affiché comme ÉCART ; le reste est AFFICHÉ en dette ancienne. Une base ou un périmètre
+    # illisible refuse (R-734), et tout est alors jugé, comme avant.
+    try:
+        _perim, _phrase_perim, _err_perim = perimetre_de_la_livraison(_racine5, sys.argv[1:])
+    except Exception as _e:
+        _perim, _phrase_perim, _err_perim = None, None, f"{type(_e).__name__} : {_e}"
+    if _err_perim:
+        refus.append(f"BASE DE LA LIVRAISON ILLISIBLE (R-734, A-1262) — {_err_perim} : le périmètre de ce que la "
+                     "livraison modifie ne peut pas être calculé, tout le code est donc jugé ; il faut une version "
+                     "officielle origin/main à jour dont HEAD descend (git fetch origin), A-1297")
+    _dette_faux, _dette6 = [], []
     _dos5 = os.path.join(_racine5, "programmes")
     _pys = sorted(os.path.join("programmes", x) for x in
                   (os.listdir(_dos5) if os.path.isdir(_dos5) else [])
@@ -1682,7 +2044,10 @@ def main():
         # valeurs »… dans le ⑤ et trois formules dans le ⑪ : chaque mot ajoute a
         # cette liste, le 22-09-2026, a produit un faux refus ailleurs.
         _fns5 = _lire5.fonctions_du_fichier(_a5)
+        _cles5 = cles_des_fonctions(_a5)
         for _fn in _fns5:
+            # A-1262 : un défaut hors du périmètre va à la dette, sans refuser
+            _vers5 = _faux if dans_le_perimetre(_perim, _p5, _cles5[id(_fn)]) else _dette_faux
             # **UN ELEMENT SE RECONNAIT EN DEBUT DE LIGNE — releve de Cowork,
             # 22-09-2026.** Premier etat : le SIGNE cherche n importe ou dans le
             # texte. Cas construit par lui : une fiche sans son ⑦ UNITE, dont le
@@ -1752,20 +2117,20 @@ def main():
             _mq_sort5 = re.search(r"(?m)^[ \t]*\[sort: (oui|non)\]", _d5)
             _ou5 = f"{_fn.name} dans {os.path.basename(_p5)}"
             if not _mq_rend5 or not _mq_sort5:
-                _faux.append(f"{_ou5} : fiche sans sa marque — relancer "
+                _vers5.append(f"{_ou5} : fiche sans sa marque — relancer "
                              f"programmes/MARQUER_LES_FICHES.py")
             else:
                 if _mq_rend5.group(1) != _rend5:
-                    _faux.append(f"{_ou5} : la marque dit « rend: {_mq_rend5.group(1)} », "
+                    _vers5.append(f"{_ou5} : la marque dit « rend: {_mq_rend5.group(1)} », "
                                  f"le code rend « {_rend5} »")
                 if (_mq_sort5.group(1) == "oui") != _sort5:
-                    _faux.append(f"{_ou5} : la marque dit « sort: {_mq_sort5.group(1)} », "
+                    _vers5.append(f"{_ou5} : la marque dit « sort: {_mq_sort5.group(1)} », "
                                  f"le code {'sort' if _sort5 else 'rend la main'}")
             if _oublies:
-                _faux.append(f"{_fn.name} dans {os.path.basename(_p5)} : ③ ne nomme pas "
+                _vers5.append(f"{_fn.name} dans {os.path.basename(_p5)} : ③ ne nomme pas "
                              + ", ".join(_oublies))
             if _inventes:
-                _faux.append(f"{_fn.name} dans {os.path.basename(_p5)} : ③ annonce "
+                _vers5.append(f"{_fn.name} dans {os.path.basename(_p5)} : ③ annonce "
                              + ", ".join(_inventes) + " — absent(s) de la signature")
     if _faux:
         refus.append("FICHE CONTREDITE PAR LE CODE — " + " · ".join(_faux[:4])
@@ -1796,8 +2161,10 @@ def main():
         try:
             _ap6 = _ast6.parse(open(_abs6, encoding="utf-8", errors="replace").read())
         except Exception as _e6:
-            _sans6.append(f"{os.path.basename(_p6)} : illisible ({type(_e6).__name__})")
+            (_sans6 if dans_le_perimetre(_perim, _p6, "") else _dette6).append(
+                f"{os.path.basename(_p6)} : illisible ({type(_e6).__name__})")
             continue
+        _cles6 = cles_des_fonctions(_ap6)
         for _fn6 in _ast6.walk(_ap6):
             if not isinstance(_fn6, (_ast6.FunctionDef, _ast6.AsyncFunctionDef)):
                 continue
@@ -1807,8 +2174,8 @@ def main():
             _mq = [c for c in "①②③④⑤⑥⑦⑧⑨⑩⑪"
                    if not re.search(rf"(?m)^\s*{c}", _d6)]
             if _mq:
-                _sans6.append(f"{_fn6.name} dans {os.path.basename(_p6)} : "
-                              f"éléments manquants {''.join(_mq)}")
+                (_sans6 if dans_le_perimetre(_perim, _p6, _cles6[id(_fn6)]) else _dette6).append(
+                    f"{_fn6.name} dans {os.path.basename(_p6)} : éléments manquants {''.join(_mq)}")
     if _sans6:
         refus.append("FONCTION SANS SES ONZE PREMIERS ÉLÉMENTS — " + " · ".join(_sans6[:4])
                      + (f" … et {len(_sans6) - 4} autre(s)" if len(_sans6) > 4 else ""))
@@ -2018,6 +2385,15 @@ def main():
                              f"« {_titre} » : " + " ".join(_absents)
                              + " (un geste sans objet s'écrit « sans objet », avec sa raison)")
     print(f"  fichier : {chemin} · {len(t)} caractères · {len(captures)} sortie(s) capturée(s) · {len(proses)} bloc(s) de prose")
+    # A-1262 : ce qui est jugé, et la dette ancienne AFFICHÉE avec son nombre, sans refuser ; A-1297 : la base est la
+    # base commune avec origin/main, « --base » s affiche comme un ÉCART (dans la phrase, par son origine)
+    print(f"  PÉRIMÈTRE (A-1262, A-1297) — {_phrase_perim or 'non calculé : tout le code est jugé'}")
+    if _dette_faux or _dette6:
+        print(f"  DETTE ANCIENNE (A-1262) — {len(_dette_faux) + len(_dette6)} défaut(s) HORS du périmètre, affichés, "
+              f"non refusés : {len(_dette_faux)} fiche(s) contredite(s) par le code · {len(_dette6)} fonction(s) "
+              "sans ses onze premiers éléments")
+        for _d in _dette_faux + _dette6:
+            print(f"     · {_d}")
     if refus:
         print(f"\n  ❌ LIVRAISON REFUSÉE — {len(refus)} motif(s) :")
         for r in refus:

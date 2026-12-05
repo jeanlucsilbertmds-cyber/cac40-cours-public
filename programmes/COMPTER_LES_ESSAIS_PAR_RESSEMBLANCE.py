@@ -760,10 +760,24 @@ class _FluxDesMorceaux(io.RawIOBase):
     BLOC = 1 << 20
 
     def __init__(self, chemins):
-        """Prépare le flux. ① RÔLE — retenir l'ordre des morceaux. ② CONTEXTE D'APPEL — les deux appelants de la
-        classe. ③ ENTRÉE — `chemins` [(k, chemin)]. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune. [rend: 0]
-        ⑥ TRAITEMENT — initialiser les compteurs. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun.
-        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        """Prépare le flux.
+
+        ① RÔLE — Retenir l'ordre des morceaux et mettre à zéro les compteurs et les empreintes.
+        ② CONTEXTE D'APPEL — Les deux appelants de la classe : `releve_des_morceaux` et `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux en construction · `chemins` : la liste [(k, chemin absolu du morceau)], dans
+          l'ordre de lecture.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Initialiser l'objet io, puis les compteurs (rang du morceau, fichier ouvert, tampon, position),
+          l'en-tête, le hachage du flux `reuni`, `sha_par_k`, `ecarts` et `fini`.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Aucun morceau n'est ouvert ici : l'ouverture se fait à la lecture (`_remplir`), un à la fois.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun : ne lit aucun fichier.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
         super().__init__()
         self._chemins = list(chemins)
         self._i = -1
@@ -778,16 +792,45 @@ class _FluxDesMorceaux(io.RawIOBase):
         self.fini = False
 
     def readable(self):
-        """Dit que le flux se lit. ① RÔLE — exigé par io. ② io.BufferedReader. ③ —. ④ —. ⑤ UNE valeur : True.
-        [rend: 1] ⑥ —. ⑦ —. ⑧ —. ⑨ —. ⑩ —. ⑪ Rend la main. [sort: non]"""
+        """Dit que le flux se lit.
+
+        ① RÔLE — Répondre « oui » à la question que io pose à tout flux brut avant de le lire.
+        ② CONTEXTE D'APPEL — `io.BufferedReader`, dans `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : True.
+          [rend: 1]
+        ⑥ TRAITEMENT — Rendre True.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — `io.RawIOBase` répond « non » par défaut, et `io.BufferedReader` refuse alors de lire.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
         return True
 
     def _remplir(self):
         """Met le bloc suivant du flux dans le tampon ; rend faux à la fin du dernier morceau.
-        ① RÔLE — avancer d'un bloc. ② CONTEXTE D'APPEL — `readinto`, `vider`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — —.
-        ⑤ SORTIE — UNE valeur : vrai si un bloc non vide est prêt. [rend: 1] ⑥ TRAITEMENT — voir ⑥ de la classe.
-        ⑦ UNITÉ — octets. ⑧ POURQUOI — lecture bornée en mémoire (un Mio). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit, hache.
-        ⑪ TERMINAISON — Rend la main ; lève OSError si un morceau ne s'ouvre pas. [sort: non]"""
+
+        ① RÔLE — Avancer le flux d'un bloc.
+        ② CONTEXTE D'APPEL — `readinto` et `vider`.
+        ③ ENTRÉE — `self` : le flux, avec son morceau ouvert ou aucun.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : vrai si un bloc non vide est prêt dans le tampon, faux après le dernier morceau.
+          [rend: 1]
+        ⑥ TRAITEMENT — ① aucun morceau ouvert : ouvrir le suivant ; s'il n'y en a plus, noter `fini` et rendre faux ·
+          ② lire sa première ligne et la hacher dans l'empreinte du morceau ; pour le morceau 0, elle devient l'en-tête
+          et passe dans le flux ; pour les suivants, elle doit être cet en-tête (sinon un écart est noté) et elle est
+          sautée · ③ lire un bloc d'au plus un Mio, le hacher, le donner et rendre vrai · ④ morceau épuisé : le fermer,
+          noter son sha256 par k, et passer au suivant.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — Une lecture bornée en mémoire (un Mio) : les morceaux d'IND-001 font environ 195 Mo.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Ouvre, lit et ferme les morceaux ; hache.
+        ⑪ TERMINAISON — Rend la main ; lève OSError si un morceau ne s'ouvre pas.
+          [sort: non]
+        """
         while True:
             if self._f is None:
                 if self._i + 1 >= len(self._chemins):
@@ -819,16 +862,43 @@ class _FluxDesMorceaux(io.RawIOBase):
             self.sha_par_k[self._chemins[self._i][0]] = self._h.hexdigest()
 
     def _donner(self, bloc):
-        """Pose un bloc dans le tampon et le hache dans le flux. ① RÔLE — un seul endroit où le flux est haché.
-        ② `_remplir`. ③ un bloc d'octets. ④ —. ⑤ aucune. [rend: 0] ⑥ hacher, poser. ⑦ octets. ⑧ `reuni` = ce que
-        l'analyseur reçoit, exactement. ⑨ —. ⑩ hache. ⑪ Rend la main. [sort: non]"""
+        """Pose un bloc dans le tampon et le hache dans le flux.
+
+        ① RÔLE — Le seul endroit où le flux rendu est haché.
+        ② CONTEXTE D'APPEL — `_remplir`.
+        ③ ENTRÉE — `self` : le flux · `bloc` : des octets non vides.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Hacher le bloc dans `reuni`, puis le poser comme tampon, position remise à zéro.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — `reuni` doit être exactement ce que l'analyseur reçoit : un seul point de passage le garantit.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Hache ; remplace le tampon.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
         self.reuni.update(bloc)
         self._tampon, self._pos = bloc, 0
 
     def readinto(self, b):
         """Copie dans `b` les octets suivants du flux ; rend leur nombre (0 à la fin).
-        ① RÔLE — l'interface io. ② io.BufferedReader. ③ un tampon modifiable. ④ —. ⑤ UNE valeur : un entier.
-        [rend: 1] ⑥ remplir si vide, copier. ⑦ octets. ⑧ —. ⑨ —. ⑩ lit. ⑪ Rend la main. [sort: non]"""
+
+        ① RÔLE — L'interface de lecture que io attend d'un flux brut.
+        ② CONTEXTE D'APPEL — `io.BufferedReader`, dans `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux · `b` : un tampon modifiable fourni par io.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : le nombre d'octets copiés, un entier ; 0 à la fin du dernier morceau.
+          [rend: 1]
+        ⑥ TRAITEMENT — ① tampon épuisé : `_remplir` ; faux → rendre 0 · ② copier au plus la taille de `b` · ③ avancer
+          la position.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — Rendre 0 seulement à la fin : io lit ce 0 comme la fin du fichier.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Écrit dans `b` ; lit les morceaux par `_remplir`.
+        ⑪ TERMINAISON — Rend la main ; lève OSError par `_remplir`.
+          [sort: non]
+        """
         if self._pos >= len(self._tampon) and not self._remplir():
             return 0
         n = min(len(b), len(self._tampon) - self._pos)
@@ -838,17 +908,45 @@ class _FluxDesMorceaux(io.RawIOBase):
 
     def vider(self):
         """Lit jusqu'au bout ce qui reste, pour hacher chaque morceau en entier.
-        ① RÔLE — finir les empreintes quand l'analyse s'est arrêtée avant la fin (refus) ou pour seulement hacher.
-        ② `releve_des_morceaux`, `lire_les_series_d_un_envoi`. ③ —. ④ —. ⑤ aucune. [rend: 0] ⑥ `_remplir` jusqu'à
-        faux. ⑦ octets. ⑧ une raison d'empreinte prime sur une raison d'analyse. ⑨ —. ⑩ lit, hache.
-        ⑪ Rend la main. [sort: non]"""
+
+        ① RÔLE — Finir les empreintes quand l'analyse s'est arrêtée avant la fin (refus), ou quand on veut seulement
+          hacher.
+        ② CONTEXTE D'APPEL — `releve_des_morceaux` et `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Jeter le reste du tampon, puis appeler `_remplir` jusqu'à ce qu'il rende faux, en jetant chaque
+          bloc.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — Une raison d'empreinte prime sur une raison d'analyse : il faut donc toutes les empreintes, même
+          quand l'analyse a refusé tôt.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Lit et hache les morceaux restants.
+        ⑪ TERMINAISON — Rend la main ; lève OSError par `_remplir`.
+          [sort: non]
+        """
         self._pos = len(self._tampon)
         while self._remplir():
             self._pos = len(self._tampon)
 
     def close(self):
-        """Ferme le morceau ouvert. ① RÔLE — ne laisser aucun fichier ouvert. ② io. ③ —. ④ —. ⑤ aucune. [rend: 0]
-        ⑥ fermer. ⑦ —. ⑧ —. ⑨ —. ⑩ ferme. ⑪ Rend la main. [sort: non]"""
+        """Ferme le morceau ouvert, puis le flux.
+
+        ① RÔLE — Ne laisser aucun fichier ouvert.
+        ② CONTEXTE D'APPEL — `releve_des_morceaux` et `lire_les_series_d_un_envoi` (dans leur `finally`) ; io.
+        ③ ENTRÉE — `self` : le flux.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Fermer le morceau ouvert s'il y en a un, puis fermer l'objet io.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Une lecture arrêtée en cours de morceau (refus de l'analyse) laisserait sinon un fichier ouvert.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Ferme un fichier.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
         if self._f is not None:
             self._f.close()
             self._f = None
@@ -860,8 +958,8 @@ def releve_des_morceaux(racine, ch):
 
     ① RÔLE — Mesurer les morceaux d'une chaîne (taille, sha256, sha256 du flux réuni) au format RELEVE_DES_MORCEAUX
       (A-1294 ; superviseur §1 point 3).
-    ② CONTEXTE D'APPEL — `ecrire_le_releve_des_morceaux` ; `PREPARER_J1PREP.preparer` (gestes ③ et ④, AVANT toute
-      écriture, sur la chaîne de la copie de la moulinette).
+    ② CONTEXTE D'APPEL — `ecrire_le_releve_des_morceaux` ; `PREPARER_J1PREP.preparer` (ses gestes numérotés 3 et 4,
+      AVANT toute écriture, sur la chaîne de la copie de la moulinette).
     ③ ENTRÉE — `racine` : la racine sous laquelle vit la chaîne · `ch` : le dossier de la chaîne (exemple :
       `<racine>/CHAINE_IND-001-RETEST_E01`).
     ④ CONDITIONS D'ENTRÉE — `ch` est sous `racine` ; ses morceaux témoignés existent.
@@ -1091,12 +1189,23 @@ def lire_les_series_d_un_envoi(racine, chemin_du_releve, frontiere=None):
 
 def _empreintes_du_flux(flux, ordre, reuni):
     """Dit si un flux lu a les empreintes du relevé ; rend la raison, vide si tout concorde.
-    ① RÔLE — la vérification qui précède tout résultat (superviseur §1 point 6 f). ② CONTEXTE D'APPEL —
-    `lire_les_series_d_un_envoi`, après la lecture. ③ ENTRÉE — le flux, les morceaux [(k, fichier, octets, sha256)],
-    le sha256 réuni attendu. ④ CONDITIONS D'ENTRÉE — le flux a été vidé. ⑤ SORTIE — UNE valeur : la raison ou "".
-    [rend: 1] ⑥ TRAITEMENT — ① tout lu · ② aucun écart d'en-tête · ③ sha256 de chaque morceau · ④ sha256 du flux.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — une retouche, une troncature compensée ou un autre ordre ne passent pas.
-    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+
+    ① RÔLE — La vérification qui précède tout résultat (superviseur §1 point 6 f).
+    ② CONTEXTE D'APPEL — `lire_les_series_d_un_envoi`, après la lecture.
+    ③ ENTRÉE — `flux` : le `_FluxDesMorceaux` lu · `ordre` : les morceaux du relevé [(k, fichier, octets, sha256)] ·
+      `reuni` : le sha256 du flux réuni attendu, en hexadécimal.
+    ④ CONDITIONS D'ENTRÉE — Le flux a été vidé.
+    ⑤ SORTIE — UNE valeur : la raison du refus, ou "" si tout concorde.
+      [rend: 1]
+    ⑥ TRAITEMENT — Dans cet ordre, la première faute trouvée est rendue : 1. tout n'a pas été lu · 2. un écart
+      d'en-tête · 3. le sha256 d'un morceau n'est pas celui du relevé · 4. le sha256 du flux n'est pas `reuni`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une retouche, une troncature compensée ou un autre ordre ne passent pas.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
     if not flux.fini:
         return "lecture des morceaux interrompue : tous n'ont pas été lus"
     if flux.ecarts:

@@ -365,10 +365,20 @@ def soeurs_manquantes(lignes, fiche):
 
     def cles(parametre):
         """Rend les clés lues des valeurs à essayer d'une ligne du tableau.
-        ① RÔLE — lire une ligne. ② CONTEXTE D'APPEL — `soeurs_manquantes`. ③ ENTRÉE — le paramètre.
-        ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : l'ensemble des clés (illisibles ignorées : `verifier` les
-        refuse). [rend: 1] ⑥ TRAITEMENT — `normaliser`. ⑦ UNITÉ — —. ⑧ POURQUOI — R-708. ⑨ CE QUI CLOCHE — —.
-        ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        ① RÔLE — lire une ligne.
+        ② CONTEXTE D'APPEL — `soeurs_manquantes`.
+        ③ ENTRÉE — `parametre` : le paramètre.
+        ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur : l'ensemble des clés (illisibles ignorées : `verifier` les
+        refuse).
+        [rend: 1]
+        ⑥ TRAITEMENT — `normaliser`.
+        ⑦ UNITÉ — —.
+        ⑧ POURQUOI — R-708.
+        ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+        [sort: non]"""
         brutes = [v for v in (par[parametre].get("valeurs_a_essayer") or "").split(";") if v.strip()]
         return {x[0] for x in (normaliser(parametre, v) for v in brutes) if x is not None}
 

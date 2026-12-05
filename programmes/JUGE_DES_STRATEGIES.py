@@ -321,6 +321,7 @@ USAGE
 
 import ast
 import csv
+import decimal
 import hashlib
 import importlib.util
 import json
@@ -2278,20 +2279,34 @@ def pourcent(txt, defaut=None):
     ⑤ SORTIE — UNE valeur : une fraction positive, ou la valeur de repli. Exemples
       réels : `+4.0%` rend 0,04 · `-2.5%` rend 0,025 · `-0.6%` (stop de la fiche
       C1-004) rend 0,006 depuis le 31-10-2026 (0,6 avant) · `12` rend 0,12 ·
-      `0.005` (fraction écrite par la moulinette) rend 0,005 · `abc` rend `None`.
+      `0.005` (fraction écrite par la moulinette) rend 0,005 · `abc` rend `None` ·
+      `-5.9%` (stop de la fiche tirée PROP-C115) rend 0,059 depuis le 05-12-2026
+      (0,059000000000000004 avant).
       [rend: 1]
     ⑥ TRAITEMENT — ① rendre la valeur de repli si le texte est `None` · ② noter si
       le texte porte le signe « % » · ③ remplacer la virgule par un point, retirer
       le signe pourcent et les espaces · ④ rendre la valeur de repli si plus rien ne
-      reste · ⑤ lire le nombre et en prendre la VALEUR ABSOLUE, ou rendre la valeur
-      de repli s'il est illisible · ⑥ AVEC « % » : toujours diviser par cent ;
-      SANS « % » : diviser par cent si le nombre vaut au moins 1, le garder tel
-      quel sinon (la lecture d'avant, gardée : voir ⑨ ①).
+      reste · ⑤ lire le nombre EN DÉCIMAL EXACT et en prendre la VALEUR ABSOLUE, ou
+      rendre la valeur de repli s'il est illisible ; un nombre non fini (« nan »,
+      « inf ») est rendu tel quel en flottant, pour que le contrôle « non fini » de
+      `programmes/CONTRATS_DES_FICHIERS.py` le voie encore · ⑥ AVEC « % » : toujours
+      diviser par cent en décimal, puis convertir en flottant ; SANS « % » : diviser
+      par cent en décimal si le nombre vaut au moins 1, le garder tel quel sinon,
+      puis convertir en flottant (la lecture d'avant, gardée : voir ⑨ ①).
     ⑦ UNITÉ — Une FRACTION du prix d'entrée : 0,040 vaut 4 %.
     ⑧ POURQUOI — La valeur absolue est prise parce que la perte acceptée s'écrit
       avec un signe moins dans le registre, `-2.5%`, alors que les calculs la
       veulent positive : le prix de sortie se construit en RETRANCHANT cette
-      fraction, et un signe conservé la rajouterait.
+      fraction, et un signe conservé la rajouterait. La division se fait en
+      décimal exact (05-12-2026, superviseur R-759 du même jour) pour que la fiche
+      et la version écrite en fraction par `programmes/DECLINER_LES_STRATEGIES.py`
+      donnent le MÊME flottant : en flottant, « -5.9% » rendait 0,059000000000000004
+      et la version « 0.059 » rendait 0,059 ; un plus bas tombé sur la frontière du
+      stop faisait alors sortir autrement la fiche et sa version « identique », et
+      la chaîne s'arrêtait (E1T7, fiche tirée PROP-C115). La même lecture décimale
+      existe dans `seuil_de_version_pour_la_fiche` de `programmes/COMMUN.py` : une
+      seule façon de lire un seuil (R-708, deux implémentations d'une même chose
+      divergent toujours).
     ⑨ CE QUI CLOCHE —
       ① [RÉPARÉ LE 31-10-2026 POUR LE TEXTE AVEC « % », A-547] Un seuil au-dessous
       de 1 % était lu cent fois trop grand : `pourcent("0.8%")` rendait 0,8 (mesuré
@@ -2310,6 +2325,11 @@ def pourcent(txt, defaut=None):
       fait, sur des versions déjà passées par la porte 0).
       ③ Le texte illisible et le texte vide rendent la même chose. `seuil_de_la_fiche`
       les sépare dans son motif.
+      ④ LIMITE (relevée le 05-12-2026, consignée au BACKLOG, non corrigée ici) :
+      au-delà de 4 décimales de pourcent, la version que DECLINER dit identique ne
+      l'est pas. `normaliser` y accepte 6 décimales mais écrit la fraction à 6
+      décimales, soit 4 décimales de pourcent : « -11.27129% » donne la version
+      « 0.112713 ». Aucune fiche du registre n'a aujourd'hui plus de 4 décimales.
     ⑩ EFFET — Aucun : elle ne lit ni n'écrit aucun fichier, ne touche pas au
       réseau, n'affiche rien.
     ⑪ TERMINAISON — Rend toujours la main. Elle ne lève pas : l'échec de lecture du
@@ -2345,13 +2365,15 @@ def pourcent(txt, defaut=None):
     if not s:
         return defaut
     try:
-        v = abs(float(s))
-    except ValueError:
+        d = abs(decimal.Decimal(s))
+    except (decimal.InvalidOperation, ValueError):
         return defaut
+    if not d.is_finite():          # « nan », « inf » : rendus comme avant, pour que CONTRATS A3 les voie
+        return float(d)
     # A-547 (31-10-2026) : un texte qui porte « % » est un POURCENT, quelle que soit sa taille — « -0.6% » vaut 0,006.
     if avec_signe_pourcent:
-        return v / 100
-    return v / 100 if v >= 1 else v
+        return float(d / 100)
+    return float(d / 100) if d >= 1 else float(d)
 
 
 def seuil_de_la_fiche(fiche, champ):

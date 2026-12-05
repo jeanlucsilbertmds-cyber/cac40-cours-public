@@ -1998,7 +1998,13 @@ except (OSError, ValueError) as _e:
 # se retire sans accord). Demande « toutes » : deux codes simples de plus (« A4 », « A4Sabot », 2 + 7 caractères et
 # leurs deux virgules, 11 octets) sur une demande déjà estimée au-dessus de TAILLE_DE_DEMANDE : le Chat continue
 # d'envoyer des listes nommées.
-EPREUVES_AU_PLUS = 80
+# 80 → 82 le 05-12-2026 (A-1317, décision de Jean-Luc du 05-12-2026 à 09h57, réponse « 1 » : « HarnaisTriVide » et
+# « TriNomInstable », les deux contrôles de la réunion 10 du plan R505 — tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_
+# 20-11-2026.py --harnais-victime-au-tri-vide et tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py
+# --epreuve-du-nom-instable ; sans place, ils ne tournaient qu'à la main ; la table était pleine, et rien ne se retire
+# sans accord). Demande « toutes » : deux codes simples de plus (14 + 14 caractères et leurs deux virgules, 30 octets)
+# sur une demande déjà au-dessus de TAILLE_DE_DEMANDE : le Chat continue d'envoyer des listes nommées.
+EPREUVES_AU_PLUS = 82
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

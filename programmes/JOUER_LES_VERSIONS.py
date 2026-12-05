@@ -1037,8 +1037,8 @@ def mesures_par_type(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, deco
 
     ① RÔLE — E3-MESURES-PAR-TYPE (lot M) : les colonnes `<mesure>_70_<découpage>_<type>` de RESULTATS_DES_VERSIONS.
     ② CONTEXTE D'APPEL — `main`, une fois par version jouée ; l'épreuve EPREUVES_DU_LOT_M (M2).
-    ③ ENTRÉE — `mod_jug` : MODULE_JUGEMENT chargé · `ops` : TOUTES les opérations jouées de la version · `seances_de_la_
-      fiche`, `horizon`, `frontiere` : ceux que `partie_de_reglage` reçoit · `decoupages` : rendu de
+    ③ ENTRÉE — `mod_jug` : MODULE_JUGEMENT chargé · `ops` : TOUTES les opérations jouées de la version ·
+      `seances_de_la_fiche`, `horizon`, `frontiere` : ceux que `partie_de_reglage` reçoit · `decoupages` : rendu de
       `lire_les_types_de_marche` · `res_70` : le résumé des 70 % rendu par `partie_de_reglage` · `contrat` :
       CONTRATS_DES_FICHIERS.
     ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net`, `net_glissement_paye` (sinon ValueError de
@@ -1122,7 +1122,8 @@ def types_perdants_70(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, dec
     ① RÔLE — Ligne E4-3 de la grille R-505 v2 : « pas de perte à coup sûr dans un type de marché OÙ LA VERSION JOUE »,
       sur les 70 %.
     ② CONTEXTE D'APPEL — `main`, une fois par version jouée ; l'épreuve de la réunion 2 (E43).
-    ③ ENTRÉE — comme `mesures_par_type` · `quand_jouer` : le réglage de la version (texte ; « toujours » si elle n'en
+    ③ ENTRÉE — comme `mesures_par_type` (`mod_jug`, `ops`, `seances_de_la_fiche`, `horizon`, `frontiere`,
+      `decoupages`) · `quand_jouer` : le réglage de la version (texte ; « toujours » si elle n'en
       porte pas) · `seuil` : `seuil_du_type_perdant` · `contrat` : CONTRATS_DES_FICHIERS.
     ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye` (sinon ValueError d'`operations_au_gain_juge`).
     ⑤ SORTIE — UNE valeur : {COLONNE_DES_TYPES_PERDANTS_70 : le nombre (entier), ou "" si le contrôle est INCONNU}.
@@ -1160,7 +1161,7 @@ def periode_des_signaux_70(seances_de_la_fiche, frontiere, embargo, periode_joue
       par `coupure_70_30`) · `periode_jouee` : (début, fin des achats) de `main`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : (début, fin) en textes, ou None si aucune séance ne reste avant la bande.
-      [rend: 1]
+      [rend: 1 ou 2] (le garde-fou compte None pour 1 et le couple (début, fin) pour 2)
     ⑥ TRAITEMENT — rang de la frontière = celui de la première séance qui ne la précède pas (la règle de `coupure_70_30`,
       MODULE_JUGEMENT, « i_frontiere ») ; un signal est des 70 % si son rang est < rang de la frontière − bande ; la
       dernière séance permise est donc celle de rang (frontière − bande − 1) ; la fin est la plus petite de celle-ci et
@@ -1270,7 +1271,8 @@ def operations_au_dela_de_l_alerte(mod_jug, ops, seances_de_la_fiche, horizon, f
 
     ① RÔLE — E3-S1 (lot M) : la colonne `operations_70_au_dela_de_l_alerte`.
     ② CONTEXTE D'APPEL — `main`, une fois par version jouée ; l'épreuve EPREUVES_DU_LOT_M (M3).
-    ③ ENTRÉE — comme `mesures_par_type` · `seuil` : CONTRATS.SEANCES_DE_L_ALERTE_SANS_VENTE (20).
+    ③ ENTRÉE — comme `mesures_par_type` (`mod_jug`, `ops`, `seances_de_la_fiche`, `horizon`, `frontiere`) · `seuil` :
+      CONTRATS.SEANCES_DE_L_ALERTE_SANS_VENTE (20).
     ④ CONDITIONS D'ENTRÉE — Chaque opération porte `date_entree` et `date_sortie` (AAAA-MM-JJ).
     ⑤ SORTIE — UNE valeur : un entier.
       [rend: 1]
@@ -1303,7 +1305,7 @@ def retirees_par_la_purge_70(mod_jug, ops, seances_de_la_fiche, horizon, frontie
       CONTRATS.COLONNE_DES_RETIREES_PAR_LA_PURGE_70 du fichier RESULTATS_DES_VERSIONS.
     ② CONTEXTE D'APPEL — `main`, une fois par version jouée, à côté de `operations_au_dela_de_l_alerte` ; l'épreuve
       tests/EPREUVES_DU_LOT_R3B_Jeu_03-12-2026.py (cas PU1).
-    ③ ENTRÉE — comme `partie_de_reglage` : `mod_jug` (MODULE_JUGEMENT chargé) · `ops` : les opérations jouées ·
+    ③ ENTRÉE — comme `partie_de_reglage`, soit `mod_jug` (MODULE_JUGEMENT chargé) · `ops` : les opérations jouées ·
       `seances_de_la_fiche` · `horizon` (séances, ou COMMUN.HORIZON_AUCUNE) · `frontiere` (AAAA-MM-JJ).
     ④ CONDITIONS D'ENTRÉE — Celles de `coupure_70_30` (frontière dans le calendrier ; pour « aucune », chaque opération
       porte `date_sortie` et `motif`).

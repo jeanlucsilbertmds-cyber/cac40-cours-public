@@ -422,7 +422,8 @@ def dividendes_de_la_position(valeur, date_d_achat):
       AAAA-MM-JJ, « rendement » : fraction}, les détachements STRICTEMENT après `date_d_achat` dont le montant est connu),
       `inconnus` (liste triée des dates de détachement après `date_d_achat` au montant inconnu), `couverte_jusqu_au`
       (AAAA-MM-JJ, le plus tard des `couverte_jusqu_au` des lignes de la valeur ; « » si la table n'a aucune ligne pour
-      elle). [rend: 1]
+      elle).
+    [rend: 1]
     ⑥ TRAITEMENT — ① lire la table une fois (gardée en mémoire), la ranger par valeur (mnémonique, puis nom rapproché)
       · ② garder les détachements après `date_d_achat` : acheter à l'ouverture du jour du détachement, c'est acheter
       sans le dividende · ③ un rendement vide va dans `inconnus` (propriété du contrat, pas le mot du statut).
@@ -1088,13 +1089,23 @@ def prix_de_convention(motif, prix_sortie, objectif, stop):
 def _du_dividende(dividendes, appliques):
     """Rend les clés du dividende d'une vente : rien sans dividendes demandés, sinon le total par titre et la liste.
 
-    ① RÔLE — Écrire une fois (R-708) ce que chaque sortie de `vendre` ajoute quand R-113 s'applique. ② CONTEXTE
-    D'APPEL — `vendre`, à chacun de ses quatre retours chiffrés. ③ ENTRÉE — `dividendes` : ce que `vendre` a reçu ·
-    `appliques` : les (date, montant par titre) détachés pendant la position. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE
+    ① RÔLE — Écrire une fois (R-708) ce que chaque sortie de `vendre` ajoute quand R-113 s'applique.
+    ② CONTEXTE D'APPEL — `vendre`, à chacun de ses quatre retours chiffrés.
+    ③ ENTRÉE — `dividendes` : ce que `vendre` a reçu ·
+    `appliques` : les (date, montant par titre) détachés pendant la position.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE
     valeur : {} si `dividendes` vaut None (la vente d'avant, à l'identique), sinon {« dividende » : somme en euros par
-    titre, « detachements » : la liste}. [rend: 1] ⑥ TRAITEMENT — somme. ⑦ UNITÉ — euros par titre. ⑧ POURQUOI — un
-    appelant qui ne demande rien (le soir) garde exactement la sortie d'avant. ⑨ CE QUI CLOCHE — — ⑩ EFFET — —
-    ⑪ TERMINAISON — Rend la main. [sort: non]
+    titre, « detachements » : la liste}.
+    [rend: 1]
+    ⑥ TRAITEMENT — somme.
+    ⑦ UNITÉ — euros par titre.
+    ⑧ POURQUOI — un
+    appelant qui ne demande rien (le soir) garde exactement la sortie d'avant.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
     """
     if dividendes is None:
         return {}

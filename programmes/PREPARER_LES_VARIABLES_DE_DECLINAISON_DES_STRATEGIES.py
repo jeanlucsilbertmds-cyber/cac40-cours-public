@@ -563,10 +563,21 @@ def mots_toujours_presents(lignes):
     import MODULE_QUAND_JOUER
 
     def toujours(v):
-        """Dit si `v` est le mot « toujours ». ① RÔLE — lire. ② CONTEXTE D'APPEL — `mots_toujours_presents`.
-        ③ ENTRÉE — un texte. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT —
-        `lire_quand_jouer` (None = toujours) ; illisible : faux. ⑦ UNITÉ — —. ⑧ POURQUOI — R-708. ⑨ CE QUI CLOCHE — —.
-        ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        """Dit si `v` est le mot « toujours ».
+        ① RÔLE — lire.
+        ② CONTEXTE D'APPEL — `mots_toujours_presents`.
+        ③ ENTRÉE — `v` : un texte.
+        ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur : booléen.
+        [rend: 1]
+        ⑥ TRAITEMENT —
+        `lire_quand_jouer` (None = toujours) ; illisible : faux.
+        ⑦ UNITÉ — —.
+        ⑧ POURQUOI — R-708.
+        ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+        [sort: non]"""
         try:
             return MODULE_QUAND_JOUER.lire_quand_jouer(v) is None
         except ValueError:

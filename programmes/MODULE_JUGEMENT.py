@@ -1294,7 +1294,9 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       fourni), ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale). DEPUIS LE
       28-11-2026 (A-1106, lot L1CORR2), « aucune » est COUPÉ PAR LA PURGE : les
       opérations doivent alors porter aussi `date_sortie` (et `motif`). Rien n'y
-      lit « aucune » en texte.
+      lit « aucune » en texte. `rendre_les_operations` : faux par défaut ; vrai, le
+      rendu porte en plus la case `operations_70`, les opérations que la coupe range
+      dans les 70 % (réunion 2, 03-12-2026, ligne E4-3 de la grille).
     ④ CONDITIONS D'ENTRÉE — Les dates doivent s'écrire de la même façon dans
       les opérations, dans le calendrier et dans la frontière (AAAA-MM-JJ). Le
       calendrier ne doit pas être vide, sans quoi la recherche de la frontière tombe.
@@ -3325,12 +3327,22 @@ def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
 
 def _confronter_la_colonne_du_signe(ligne):
     """Confronte la colonne « pertes plus fréquentes qu'ailleurs » d'une ligne de type au contrat, ou lève.
-    ① RÔLE — l'écrivain se confronte au contrat (A-1255 ; « ce qui se partage se déclare ») · ② CONTEXTE D'APPEL —
-    `perte_a_coup_sur_d_un_type`, avant chaque sortie qui suit le calcul du signe · ③ ENTRÉE — `ligne` : la ligne
-    EPOQUE_DU_VERDICT du type · ④ CONDITIONS D'ENTRÉE — — · ⑤ SORTIE — aucune valeur [rend: 0] · ⑥ TRAITEMENT —
+    ① RÔLE — l'écrivain se confronte au contrat (A-1255 ; « ce qui se partage se déclare ») ·
+    ② CONTEXTE D'APPEL —
+    `perte_a_coup_sur_d_un_type`, avant chaque sortie qui suit le calcul du signe ·
+    ③ ENTRÉE — `ligne` : la ligne
+    EPOQUE_DU_VERDICT du type ·
+    ④ CONDITIONS D'ENTRÉE — — ·
+    ⑤ SORTIE — aucune valeur
+    [rend: rien] ·
+    ⑥ TRAITEMENT —
     `CONTRATS_DES_FICHIERS.ecarts_des_pertes_plus_frequentes` (la seule confrontation, R-708) ; un écart → ValueError ·
-    ⑦ UNITÉ — — · ⑧ POURQUOI — une colonne qui se contredit (« ⚠️ » sans p, p à côté d'« INCONNU ») ne doit jamais
-    sortir du juge · ⑨ CE QUI CLOCHE — — · ⑩ EFFET — aucun · ⑪ TERMINAISON — rend la main ou lève ValueError
+    ⑦ UNITÉ — — ·
+    ⑧ POURQUOI — une colonne qui se contredit (« ⚠️ » sans p, p à côté d'« INCONNU ») ne doit jamais
+    sortir du juge ·
+    ⑨ CE QUI CLOCHE — — ·
+    ⑩ EFFET — aucun ·
+    ⑪ TERMINAISON — rend la main ou lève ValueError
     [sort: non]"""
     ecarts = _contrat("ecarts_des_pertes_plus_frequentes")("type %s" % ligne.get("type_de_marche"), ligne)
     if ecarts:
@@ -3865,7 +3877,10 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       plus lu ici depuis le 28-10-2026 : la mécanique le porte ·
       `decoupage` (lot W2a, 28-11-2026) : en mode « meme_type » SEULEMENT, un
       `MODULE_QUAND_JOUER.Decoupage` MESURÉ LE JOUR MÊME (`jour_meme` vrai), qui
-      donne le type de marché de chaque date de signal ; ignoré dans les autres modes.
+      donne le type de marché de chaque date de signal ; ignoré dans les autres modes ·
+      `revendre` : en mode « revente » SEULEMENT, la revente `revendre(v, j, d)` passée
+      telle quelle à `_etalon_revente` (voir sa fiche), ignorée dans les autres modes ·
+      `seances` : en mode « revente », le calendrier (textes AAAA-MM-JJ), ou None.
       MODE « meme_type » (A-1072, A-1105, loi R-505 v2 étape 5 contrôle 2) : pour
       chaque opération réelle, l'action ET le jour sont tirés au hasard parmi les
       achats permis dont la date de signal est du MÊME type de marché, mesuré le
@@ -5776,7 +5791,7 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
       exact est écrit dans echanges/A_RELIRE_B.md. L'épreuve `tests/EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py`.
     ③ ENTRÉE — `table` : `table_de_la_loi(texte du REGISTRE)` · `cas` : « 1 » ou « 2 » (CAS_DE_LA_LOI) · `k` : la
       valeur de k (entier) ou « INCONNU » · `ops` : les opérations jugées (`net`, `date_entree`, `date_sortie` ; le gain jugé est
-      `net_glissement_paye` quand l'opération le porte, par `operations_au_gain_juge` — lot V, A-1068) ·
+      `net_glissement_paye` quand l'opération le porte, par `operations_au_gain_juge`, lot V, A-1068) ·
       `point_mort_pct` : le point mort en POURCENTS (0 à 100) · `declaration_manquants` : la liste rendue par
       `CONTRATS_DES_FICHIERS.champs_de_la_declaration_manquants`, ou None si non lue · `seances_hors_examen` : le
       nombre de séances jugées qui ne sont pas des années d'examen (R-505 ②), ou None · `regards_anterieurs` : la liste

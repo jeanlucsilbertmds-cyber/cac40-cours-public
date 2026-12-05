@@ -96,12 +96,24 @@ def fichiers_de_la_chaine_a_poser(ch):
 
 def memes_arbres(a, b):
     """Dit si la chaîne déjà posée `b` porte exactement, aux mêmes octets, les fichiers à poser de la chaîne `a`.
-    ① RÔLE — refuser d'écraser une chaîne différente. ② CONTEXTE D'APPEL — `preparer`. ③ ENTRÉE — `a` : la chaîne de
-    la copie ; `b` : celle du dépôt. ④ CONDITIONS D'ENTRÉE — `a` témoigne « 2-assembler ». ⑤ SORTIE — UNE valeur :
-    booléen. [rend: 1] ⑥ TRAITEMENT — `fichiers_de_la_chaine_a_poser(a)` égale à la liste de TOUS les fichiers de
-    `b`, puis chaque fichier comparé octet pour octet (`filecmp.cmp`, shallow=False). ⑦ UNITÉ — —. ⑧ POURQUOI — une
+    ① RÔLE — refuser d'écraser une chaîne différente.
+    ② CONTEXTE D'APPEL — `preparer`.
+    ③ ENTRÉE — `a` : la chaîne de
+    la copie ; `b` : celle du dépôt.
+    ④ CONDITIONS D'ENTRÉE — `a` témoigne « 2-assembler ».
+    ⑤ SORTIE — UNE valeur :
+    booléen.
+    [rend: 1]
+    ⑥ TRAITEMENT — `fichiers_de_la_chaine_a_poser(a)` égale à la liste de TOUS les fichiers de
+    `b`, puis chaque fichier comparé octet pour octet (`filecmp.cmp`, shallow=False).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — une
     chaîne déjà livrée ne se remplace pas en silence ; le même ensemble que la copie (A-1294) : un assemblé reposé
-    dans `b` est une différence. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — Rend la main. [sort: non]
+    dans `b` est une différence.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
     """
     la = fichiers_de_la_chaine_a_poser(a)
     lb = sorted(os.path.relpath(os.path.join(d, f), b) for d, _s, fs in os.walk(b) for f in fs)
@@ -250,10 +262,21 @@ def preparer(copie, depot, sid, essai, ids=None):
 
 def main(argv):
     """Rend le code de sortie de la ligne de commande.
-    ① RÔLE — Préparer J1PREP. ② CONTEXTE D'APPEL — `__main__`. ③ ENTRÉE — `argv` : [programme, copie, dépôt,
-    STRATÉGIE, ESSAI, id…]. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 0, 1 ou 2. [rend: 1] ⑥ TRAITEMENT —
-    `preparer`, relevé affiché ; refus → 1 avec le motif. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —.
-    ⑩ EFFET — celui de `preparer`. ⑪ TERMINAISON — Rend la main. [sort: non]
+    ① RÔLE — Préparer J1PREP.
+    ② CONTEXTE D'APPEL — `__main__`.
+    ③ ENTRÉE — `argv` : [programme, copie, dépôt,
+    STRATÉGIE, ESSAI, id…].
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
+    [rend: 1]
+    ⑥ TRAITEMENT —
+    `preparer`, relevé affiché ; refus → 1 avec le motif.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — —.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — celui de `preparer`.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
     """
     if len(argv) < 5:
         print(__doc__.split("① RÔLE")[0])

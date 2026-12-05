@@ -424,12 +424,22 @@ def lire_les_resultats(chemin, contrat):
 
 def _premiere_barre(barre, nom):
     """Note `nom` dans la liste `barre` si elle est donnée et encore vide : la PREMIÈRE barre qui écarte une version.
-    ① RÔLE — le compte par barre du bilan (BARRES_DU_TRI). ② CONTEXTE D'APPEL — `passe_le_critere`, à chaque point où
-    une version cesse de passer. ③ ENTRÉE — `barre` (None, ou une liste que l'appelant passe vide) ; `nom` (une de
-    BARRES_DU_TRI). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — ajouter `nom` si la liste
-    existe et est vide. ⑦ UNITÉ — —. ⑧ POURQUOI — superviseur R-759 REU10 §7 : le tri dit quelle barre a vidé un tri ;
-    UNE barre par version, pour que la somme fasse le nombre des écartées. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — modifie
-    `barre`. ⑪ TERMINAISON — rend la main. [sort: non]"""
+
+    ① RÔLE — Le compte par barre du bilan (BARRES_DU_TRI).
+    ② CONTEXTE D'APPEL — `passe_le_critere`, à chaque point où une version cesse de passer.
+    ③ ENTRÉE — `barre` : None, ou une liste que l'appelant passe vide · `nom` : un des noms de BARRES_DU_TRI.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Aucune valeur.
+      [rend: rien]
+    ⑥ TRAITEMENT — Ajouter `nom` si la liste existe et est vide.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur R-759 REU10 §7 : le tri dit quelle barre a vidé un tri ; UNE barre par version, pour que
+      la somme fasse le nombre des écartées.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Modifie `barre`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
     if barre is not None and not barre:
         barre.append(nom)
 
@@ -705,11 +715,23 @@ def essais_de_l_idee_non_rejoues(racine, strategie, essais, essayees):
 
     def versions(nom, lignes):
         """Rend (réglages croisés, réglages fixes, ensemble des versions) d'un tableau, ou lève ValueError.
-        ① RÔLE — l'identité des versions d'un essai. ② CONTEXTE D'APPEL — la fonction englobante. ③ ENTRÉE — le nom
-        du fichier, ses lignes. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — TROIS valeurs. [rend: 3] ⑥ TRAITEMENT —
-        `croises_du_tableau`, `normaliser` de DECLINER (R-708), produit des clés. ⑦ UNITÉ — —. ⑧ POURQUOI — deux
-        écritures d'une même valeur (« 2 », « 2.0 ») sont une même version. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun.
-        ⑪ TERMINAISON — rend la main ou lève ValueError. [sort: non]"""
+
+        ① RÔLE — L'identité des versions d'un essai.
+        ② CONTEXTE D'APPEL — La fonction englobante, `essais_de_l_idee_non_rejoues`, une fois par essai déclaré.
+        ③ ENTRÉE — `nom` : le nom du fichier du tableau, pour les messages · `lignes` : ses lignes lues par
+          `lire_tableau` de DECLINER.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — TROIS valeurs : les réglages croisés, les réglages fixes (couples triés), l'ensemble des versions.
+          [rend: 3]
+        ⑥ TRAITEMENT — `croises_du_tableau`, puis `normaliser` de DECLINER (R-708) sur chaque valeur à essayer, puis le
+          produit des clés.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Deux écritures d'une même valeur (« 2 », « 2.0 ») sont une même version.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+          [sort: non]
+        """
         par = {(l.get("parametre") or "").strip(): l for l in lignes}
         croises = DECL.croises_du_tableau(par)
         listes = []

@@ -523,6 +523,52 @@ MONTAGE_MODIFIE = {"fichiers": {"gouvernance/REGISTRE_REGLES.md": REGISTRE_R755}
 MONTAGE_EPROUVE = {"fichiers": {"gouvernance/REGISTRE_REGLES.md": REGISTRE_R755,
                                 "tests/EPREUVE_DE_CAS.py": EPREUVE_DE_CAS},
                    "apres": {"programmes/cas.py": CAS_CODE_CHANGE}}
+# ── A-1262 — 04-12-2026 (décision de Jean-Luc de 22h07) : le garde-fou ne juge que ce que la livraison modifie ──
+# PROG_DETTE porte deux défauts ANCIENS (déjà dans origin/main, A-1297) : `nue` sans ses onze éléments, `tenir` dont la marque
+# est contredite par le code. DETTE_TEXTE_CHANGE ne change que la fiche de `compter` (la première) : la livraison
+# touche le fichier, pas les deux fonctions fautives — elles sont de la dette, affichée, sans refus.
+PROG_DETTE = PROG_SANS_FICHE + "\n" + PROG_MARQUE_FAUSSE
+DETTE_TEXTE_CHANGE = PROG_DETTE.replace("Servir d épreuve au garde-fou.", "Servir d épreuve au garde-fou, texte changé.", 1)
+DETTE_ET_DEFAUT_NEUF = PROG_DETTE + "\ndef nue_neuve(x):\n    return x\n"
+# A-1297 (05-12-2026) : ces montages prennent la base de la RÈGLE, la base commune avec origin/main
+# (`base_par_defaut`) : les programmes sont dans main, la livraison n en change qu une partie.
+MONTAGE_DETTE = {"programmes_dans_la_base": True, "base_par_defaut": True,
+                 "apres": {"programmes/cas.py": DETTE_TEXTE_CHANGE},
+                 "sortie_contient": ["DETTE ANCIENNE (A-1262) — 2 défaut(s) HORS du périmètre",
+                                     "base commune avec origin/main (A-1297)"]}
+MONTAGE_NEUF_DANS_LE_DIFF = {**MONTAGE_EPROUVE, "programmes_dans_la_base": True, "base_par_defaut": True}
+# ── A-1297 — 05-12-2026 (décision de Jean-Luc vers 00h48) : « ancien » veut dire « déjà dans main » ──
+# Le cas réel mesuré par le superviseur R-759 du 04-12-2026 : un défaut écrit sur la version en attente, jamais entré
+# dans main, mais déjà présent à la pointe qu un RELU a relue. main = la version SANS les programmes ; la pointe
+# relue (nommée par echanges/RELU.md) les porte avec leur défaut ; la livraison n y change rien. Avec la base commune,
+# le défaut est apporté par la version en attente : refus. Avec l ANCIENNE base (la pointe relue), il était rangé en
+# dette et passait — le sabotage (d4) de tests/EPREUVES_DU_PERIMETRE_DE_LA_LIVRAISON_Ven_04-12-2026.py le rejoue.
+MONTAGE_VU_PAR_UN_RELU = {"base_par_defaut": True, "main_sans_les_programmes": True, "relu_de_la_pointe": True,
+                          "fichiers": {"gouvernance/REGISTRE_REGLES.md": REGISTRE_R755,
+                                       "tests/EPREUVE_DE_CAS.py": EPREUVE_DE_CAS,
+                                       # les scripts cités par le document sont eux aussi hors de main : R-755 ②
+                                       # leur demande une épreuve, comme à tout programme neuf
+                                       "tests/EPREUVE_DES_SCRIPTS_CITES.py":
+                                           "# éprouve programmes/EPREUVES_DU_SOCLE.py\n"
+                                           "# éprouve programmes/CONTRATS_DES_FICHIERS.py\n"}}
+# main a AVANCÉ après le départ de la version : il a réécrit `nue` (dette) ; la version en attente, partie avant, ne
+# l a pas reçu. La base commune garde `nue` en dette ; la POINTE de main la verrait « changée » et la jugerait.
+MONTAGE_MAIN_A_AVANCE = {**MONTAGE_DETTE,
+                         "main_avance": {"programmes/cas.py": PROG_DETTE.replace("    return x", "    return x + 0", 1)}}
+# Une marque rendue fausse par une AUTRE fonction : `deleguer` n est pas touchée, mais `donner`, qu elle appelle, rend
+# désormais un couple ; la marque « [rend: 1] » de `deleguer` devient fausse par le fait de la livraison.
+PROG_DELEGUE_1 = f"""def donner():
+    \"\"\"{FICHE.format(role='Donne.', trois='Aucun paramètre.', cinq='UNE valeur.', rend='1',
+                    onze=_RENDRE, sort='non')}\"\"\"
+    return 1
+
+def deleguer():
+    \"\"\"{FICHE.format(role='Délègue.', trois='Aucun paramètre.', cinq='Ce que rend `donner`.', rend='1',
+                    onze=_RENDRE, sort='non')}\"\"\"
+    return donner()
+"""
+PROG_DELEGUE_2 = PROG_DELEGUE_1.replace("UNE valeur.\n      [rend: 1]", "DEUX valeurs.\n      [rend: 2]", 1).replace(
+    "    return 1\n", "    return 1, 2\n")
 
 CAS = [
     # ① le cas de référence — il doit passer, sinon tout le reste ne prouve rien
@@ -725,6 +771,51 @@ CAS = [
      {"cas.py": PROG_CORRECT}, {**MONTAGE_EPROUVE, "fichiers": {"gouvernance/REGISTRE_REGLES.md": REGISTRE_SANS_LISTE,
                                                "tests/EPREUVE_DE_CAS.py": EPREUVE_DE_CAS}}),
 
+    # ── A-1262 — 04-12-2026 : le périmètre de la livraison (base commune avec origin/main depuis A-1297, ou --base) ──
+    ("A-1262 : défaut ancien hors du diff", CORRECT, 0,
+     "A-1262 : un défaut déjà présent dans main (A-1297) s affiche en dette ancienne, sans refuser",
+     {"cas.py": PROG_DETTE}, MONTAGE_DETTE),
+    ("A-1262 : fonction neuve sans onze éléments", CORRECT_PIEGES, 1,
+     "A-1262 : un défaut apporté par la livraison refuse toujours",
+     {"cas.py": PROG_CORRECT}, {**MONTAGE_NEUF_DANS_LE_DIFF, "apres": {"programmes/cas.py": PROG_SANS_FICHE}}),
+    ("A-1262 : marque fausse apportée", CORRECT_PIEGES, 1,
+     "A-1262 : une fiche contredite apportée par la livraison refuse toujours",
+     {"cas.py": PROG_CORRECT},
+     {**MONTAGE_NEUF_DANS_LE_DIFF, "apres": {"programmes/cas.py": PROG_CORRECT + "\n" + PROG_MARQUE_FAUSSE}}),
+    ("A-1262 : défaut neuf à côté de la dette", CORRECT_PIEGES, 1,
+     "A-1262 : la dette ne couvre pas un défaut neuf du même fichier, et elle reste affichée",
+     {"cas.py": PROG_DETTE},
+     {**MONTAGE_NEUF_DANS_LE_DIFF, "apres": {"programmes/cas.py": DETTE_ET_DEFAUT_NEUF},
+      "sortie_contient": ["DETTE ANCIENNE (A-1262) — 2 défaut(s)", "nue_neuve dans cas.py"]}),
+    ("A-1262 : marque rendue fausse par une autre fonction", CORRECT_PIEGES, 1,
+     "A-1262 : la fonction n est pas touchée, mais ce que le code calcule pour elle change — elle est jugée",
+     {"cas.py": PROG_DELEGUE_1}, {**MONTAGE_NEUF_DANS_LE_DIFF, "apres": {"programmes/cas.py": PROG_DELEGUE_2}}),
+    ("A-1262 : --base inconnue", CORRECT, 1,
+     "R-734 : une base qui n est pas un commit du dépôt — refus",
+     {"cas.py": PROG_CORRECT}, {"arguments": ["--base=0123456789abcdef"]}),
+
+    # ── A-1297 — 05-12-2026 : la base est la base commune avec origin/main ──
+    ("A-1297 : défaut jamais entré dans main, vu par un RELU", CORRECT_PIEGES, 1,
+     "A-1297 : un défaut absent de main est apporté par la version en attente, même si un RELU a vu sa pointe",
+     {"cas.py": PROG_SANS_FICHE}, {**MONTAGE_VU_PAR_UN_RELU, "sortie_contient": ["nue dans cas.py"]}),
+    ("A-1297 : calibrage du précédent, sans défaut", CORRECT_PIEGES, 0,
+     "calibrage : le même montage, programmes justes — le refus du précédent vient bien du défaut",
+     {"cas.py": PROG_CORRECT}, {**MONTAGE_VU_PAR_UN_RELU, "sortie_contient": ["base commune avec origin/main (A-1297)"]}),
+    ("A-1297 : main a avancé, base commune", CORRECT, 0,
+     "A-1297 : ce que main a reçu après le départ de la version n est pas apporté par elle — la dette reste dette",
+     {"cas.py": PROG_DETTE}, MONTAGE_MAIN_A_AVANCE),
+    ("A-1297 : sans base commune avec main", CORRECT, 1,
+     "R-734 : une histoire sans lien avec origin/main n a pas de base commune — refus",
+     {"cas.py": PROG_CORRECT}, {"base_par_defaut": True, "main_sans_lien": True,
+                                "sortie_contient": ["aucune base commune entre origin/main et HEAD"]}),
+    ("A-1297 : --base affiché comme ÉCART", CORRECT, 0,
+     "Q2 du superviseur (à confirmer par Jean-Luc) : « --base » reste permis, réservé aux épreuves, et se voit",
+     {"cas.py": PROG_CORRECT}, {"sortie_contient": ["ÉCART : réservé aux épreuves"]}),
+    ("A-857 : relevé des copies impossible, seul", CORRECT, 1,
+     "R-734 : le relevé des copies qui ne peut pas tourner refuse ; depuis A-1297, le cas orphelin refuse aussi "
+     "par la base commune, et ce cas garde ce refus-là surveillé seul (circuit privé absent)",
+     {"cas.py": PROG_CORRECT}, {"sans_circuit": True}),
+
     # ── les gestes du protocole, déclarés un par un — 16-10-2026, décision de Jean-Luc de 18h52 ──
     ("gestes : titre absent", CORRECT.replace(GESTES_DE_CORRECT, "## UNE LISTE"), 1,
      "geste ⑨ : la livraison déclare les gestes sous un titre qui les annonce"),
@@ -860,7 +951,17 @@ def batir(texte, programmes=_DEFAUT, montage=None):
       changements ; `sans_git`, vrai pour ne pas faire de dépôt Git ; `sans_origine`
       (16-11-2026), vrai pour un dépôt Git SANS `origin/main` ; `orphelin` (16-11-2026),
       vrai pour placer HEAD sur une branche orpheline, sans commit, après la version de
-      départ (git échoue alors sur « HEAD »).
+      départ (git échoue alors sur « HEAD ») ; A-1262 (04-12-2026) : `programmes_dans_la_base`,
+      vrai pour mettre les programmes dans le PREMIER commit (leurs défauts sont alors de la
+      dette ancienne) ; `sortie_contient` (lu par `jouer`) : les textes que la sortie du
+      garde-fou doit porter ; A-1297 (05-12-2026) : `base_par_defaut`, vrai pour NE PAS
+      passer « --base=<premier commit> » au garde-fou (la base est alors celle de la règle,
+      la base commune avec origin/main) ; `main_sans_les_programmes`, vrai pour placer
+      origin/main sur le premier commit ; `relu_de_la_pointe`, vrai pour enregistrer après la
+      version de départ un `echanges/RELU.md` qui la nomme « pointe relue » ;
+      `main_avance`, des fichiers que origin/main reçoit APRÈS la version de départ, sans
+      que HEAD les reçoive ; `main_sans_lien`, vrai pour placer origin/main sur un commit
+      sans lien avec HEAD ; `sans_circuit`, vrai pour ne pas écrire le circuit privé.
     ④ CONDITIONS D ENTRÉE — Pouvoir créer un dossier temporaire et y écrire ;
       `git` doit être installé, sauf avec `sans_git`.
     ⑤ SORTIE — UNE valeur : le chemin absolu du document écrit, une chaîne.
@@ -868,9 +969,13 @@ def batir(texte, programmes=_DEFAUT, montage=None):
     ⑥ TRAITEMENT — ① créer un dossier jetable · ② y écrire le document sous
       `echanges/A_RELIRE.md` · ③ si des programmes sont fournis, créer
       `programmes` et y écrire chacun · ④ écrire les `fichiers` du montage ·
-      ⑤ sauf `sans_git`, faire du dossier un dépôt Git, enregistrer la version de
-      départ et la nommer `origin/main` (sauf `sans_origine`), passer sur une branche
-      orpheline avec `orphelin`, puis écrire les fichiers `apres` et, si
+      ⑤ sauf `sans_git`, faire du dossier un dépôt Git, enregistrer d abord un
+      PREMIER commit (tout sauf `programmes`, sauf `programmes_dans_la_base`),
+      enregistrer la version de départ et la nommer `origin/main` (sauf
+      `sans_origine` ; sur le premier commit avec `main_sans_les_programmes`),
+      enregistrer le RELU de `relu_de_la_pointe`, faire avancer origin/main seul avec
+      `main_avance`, le placer hors de l histoire avec `main_sans_lien`, passer sur
+      une branche orpheline avec `orphelin`, puis écrire les fichiers `apres` et, si
       demandé, les enregistrer · ⑥ rendre le chemin du document.
     ⑦ UNITÉ — Aucune grandeur : des chemins et des textes.
     ⑧ POURQUOI — **Deux endroits fabriquaient ce dépôt, `jouer` et
@@ -893,7 +998,7 @@ def batir(texte, programmes=_DEFAUT, montage=None):
       une fiche : le texte explicatif écrit en tête d une fonction, qui porte ses
         onze ou douze éléments
     """
-    return _batir(texte, programmes, montage)[1]
+    return _batir(texte, programmes, dict(montage or {}))[1]   # une copie : `_batir` y note la base d épreuve
 
 
 def _batir(texte, programmes=_DEFAUT, montage=None):
@@ -914,7 +1019,9 @@ def _batir(texte, programmes=_DEFAUT, montage=None):
       autre chose, ou rien.
     ⑨ CE QUI CLOCHE — Si `git` échoue (`check=True`), le dossier déjà créé n'est effacé par
       personne (BACKLOG A-589 ⑩).
-    ⑩ EFFET — Celui de `batir` : un dossier temporaire, ses fichiers, un dépôt `git`.
+    ⑩ EFFET — Celui de `batir` : un dossier temporaire, ses fichiers, un dépôt `git`. Depuis le
+      05-12-2026 (A-1297), note aussi dans le `montage` REÇU, sous `_base_d_epreuve`, le premier
+      commit à passer en « --base » (sauf `base_par_defaut`) : ses appelants lui donnent une copie.
     ⑪ TERMINAISON — Rend la main après avoir écrit ; aucun de ses appels ne peut bloquer au-delà
       d'une écriture de fichier ou d'une commande `git` locale.
       [sort: non]
@@ -929,7 +1036,7 @@ def _batir(texte, programmes=_DEFAUT, montage=None):
         os.makedirs(os.path.join(d, "programmes"), exist_ok=True)
         for nom, source in {**SCRIPTS_CITES, **programmes}.items():
             open(os.path.join(d, "programmes", nom), "w", encoding="utf-8").write(source)
-    montage = montage or {}
+    montage = {} if montage is None else montage   # A-1297 : le même dict, où la base d épreuve est notée
     # un registre qui porte le protocole, sauf si le montage en pose un autre (16-10-2026 : `gestes_du_protocole`)
     _ecrire(d, {"gouvernance/REGISTRE_REGLES.md": REGISTRE_PROTOCOLE, **montage.get("fichiers", {})})
     # le circuit privé du vrai dépôt (16-11-2026, superviseur R-759 SUPERVISEUR_COPIE_CTL_Lun_16-11-2026.md) : le
@@ -937,16 +1044,45 @@ def _batir(texte, programmes=_DEFAUT, montage=None):
     # circuit privé, rien ne se fabrique et le relevé des copies refuse (R-734). Absent du vrai dépôt : non écrit, et
     # chaque cas qui doit passer rougit, au lieu de se taire.
     _circuit = os.path.join(os.path.dirname(ICI), ".github", "workflows", "collecte_abc.yml")
-    if os.path.isfile(_circuit):
+    if os.path.isfile(_circuit) and not montage.get("sans_circuit"):
         _ecrire(d, {".github/workflows/collecte_abc.yml": open(_circuit, encoding="utf-8").read()})
     if not montage.get("sans_git"):
-        # la version de départ tient lieu de version officielle (origin/main)
         g = ["git", "-C", d, "-c", "user.name=epreuve", "-c", "user.email=epreuve@local"]
-        for a in (["init", "-q"], ["add", "-A"], ["commit", "-q", "-m", "base"],
-                  ["update-ref", "refs/remotes/origin/main", "HEAD"]):
+        # A-1262 (04-12-2026), A-1297 (05-12-2026) : le PREMIER commit précède les programmes, sauf
+        # `programmes_dans_la_base`. Sauf `base_par_defaut`, il est passé au garde-fou en « --base » (réservé aux
+        # épreuves) : chaque programme d un cas est donc apporté par la livraison et jugé comme avant A-1262, alors que
+        # origin/main, pour R-755 ②, reste la version de départ qui porte les programmes.
+        subprocess.run(g + ["init", "-q"], capture_output=True, check=True)
+        subprocess.run(g + (["add", "-A"] if montage.get("programmes_dans_la_base")
+                            else ["add", "-A", "--", ".", ":(exclude)programmes"]), capture_output=True, check=True)
+        subprocess.run(g + ["commit", "-q", "--allow-empty", "-m", "premier commit"], capture_output=True, check=True)
+        _premier = subprocess.run(g + ["rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+        if not montage.get("base_par_defaut"):
+            montage["_base_d_epreuve"] = _premier
+        # la version de départ tient lieu de version officielle (origin/main)
+        for a in (["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "base"],
+                  ["update-ref", "refs/remotes/origin/main",
+                   _premier if montage.get("main_sans_les_programmes") else "HEAD"]):
             if a[0] == "update-ref" and montage.get("sans_origine"):
                 continue
             subprocess.run(g + a, capture_output=True, check=True)
+        if montage.get("relu_de_la_pointe"):
+            _pointe = subprocess.run(g + ["rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+            _ecrire(d, {"echanges/RELU.md": f"Rôle : relecture d épreuve.\nRELU PAR : épreuve · pointe relue {_pointe} · fin\n"})
+            for a in (["add", "-A"], ["commit", "-q", "-m", "relu"]):
+                subprocess.run(g + a, capture_output=True, check=True)
+        if montage.get("main_avance"):
+            _depart = subprocess.run(g + ["rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+            _ecrire(d, montage["main_avance"])
+            for a in (["add", "-A"], ["commit", "-q", "-m", "main avance"],
+                      ["update-ref", "refs/remotes/origin/main", "HEAD"], ["reset", "-q", "--hard", _depart]):
+                subprocess.run(g + a, capture_output=True, check=True)
+        if montage.get("main_sans_lien"):
+            _vide = subprocess.run(g + ["hash-object", "-t", "tree", "/dev/null"], capture_output=True, text=True,
+                                   check=True).stdout.strip()
+            _seul = subprocess.run(g + ["commit-tree", _vide, "-m", "sans lien"], capture_output=True, text=True,
+                                   check=True).stdout.strip()
+            subprocess.run(g + ["update-ref", "refs/remotes/origin/main", _seul], capture_output=True, check=True)
         if montage.get("orphelin"):
             # HEAD sans commit (branche orpheline), origin/main présent : git échoue sur « HEAD » (A-857, R-734)
             subprocess.run(g + ["checkout", "-q", "--orphan", "orpheline"], capture_output=True, check=True)
@@ -1039,14 +1175,16 @@ def jouer(nom, texte, attendu, motif, programmes=_DEFAUT, montage=None):
     ④ CONDITIONS D ENTRÉE — Le fichier du garde-fou doit exister ; la fonction
       principale l a vérifié avant le premier appel. Il faut pouvoir créer un
       dossier temporaire et lancer un processus Python.
-    ⑤ SORTIE — **UNE valeur : vrai si le garde-fou a rendu le code attendu, faux
-      sinon.** Le détail part à l affichage, pas dans la valeur rendue.
+    ⑤ SORTIE — **UNE valeur : vrai si le garde-fou a rendu le code attendu — et,
+      depuis le 04-12-2026 (A-1262), si sa sortie porte chaque texte du
+      `sortie_contient` du montage —, faux sinon.** Le détail part à l affichage,
+      pas dans la valeur rendue.
       [rend: 1]
     ⑥ TRAITEMENT — ①②③ faire lancer le cas par `lancer_un_cas` : dépôt
       jetable qui porte le document sous `echanges/A_RELIRE.md` et ses
       programmes, garde-fou lancé dans un processus séparé, avec les arguments du
       montage, depuis le dossier `dossier_neutre()` · ④ comparer le code rendu
-      au code attendu · ⑤ afficher une ligne de résultat portant le nom du cas, le
+      au code attendu, et chercher dans la sortie les textes exigés · ⑤ afficher une ligne de résultat portant le nom du cas, le
       code obtenu et le code attendu · ⑥ si le cas tombe à côté, afficher le motif
       puis les lignes de la sortie du garde-fou qui contiennent un point médian ou
       le mot REFUS, tronquées à 86 caractères · ⑦ rendre le verdict.
@@ -1089,7 +1227,8 @@ def jouer(nom, texte, attendu, motif, programmes=_DEFAUT, montage=None):
 """
     r = lancer_un_cas(GARDE, texte, programmes, montage)
     code = r.returncode
-    ok = code == attendu
+    # A-1262 : un cas peut exiger un texte dans la sortie (la dette ancienne AFFICHÉE, pas seulement tue)
+    ok = code == attendu and all(x in r.stdout for x in (montage or {}).get("sortie_contient", ()))
     print(f"  {'OK ' if ok else '❌ '} {nom:<38} code {code} "
           f"(attendu {attendu})")
     if not ok:
@@ -1112,9 +1251,10 @@ def lancer_un_cas(garde, texte, programmes=_DEFAUT, montage=None):
     ⑤ SORTIE — UNE valeur : le processus terminé (`subprocess.CompletedProcess`) — son code de sortie
       (`returncode`) et ses sorties (`stdout`, `stderr`), que `jouer` affiche quand un cas tombe.
       [rend: 1]
-    ⑥ TRAITEMENT — ① `_batir` le dépôt jetable · ② lancer le garde-fou sur le document, avec les arguments du
-      montage, depuis `dossier_neutre()` · ③ effacer le dépôt jetable, même si le lancement échoue · ④ rendre
-      le processus.
+    ⑥ TRAITEMENT — ① `_batir` le dépôt jetable, sur une COPIE du montage · ② lancer le garde-fou sur le document,
+      avec les arguments du montage — plus, depuis le 05-12-2026 (A-1297), « --base=<premier commit> » quand le cas
+      n en donne pas et ne prend pas `base_par_defaut` —, depuis `dossier_neutre()` · ③ effacer le dépôt jetable,
+      même si le lancement échoue · ④ rendre le processus.
     ⑦ UNITÉ — Un code de sortie et des textes.
     ⑧ POURQUOI — Deux lanceurs d'une même chose divergent toujours (R-708) : jusqu'au 17-10-2026, le sabotage
       relançait les cas SANS les arguments du montage ; les trois cas « --attendu » ajoutés le 16-10-2026
@@ -1123,14 +1263,24 @@ def lancer_un_cas(garde, texte, programmes=_DEFAUT, montage=None):
       Il rend le processus entier, pas son seul code : la première version ne rendait que le code, et
       `jouer` lisait encore la sortie d'une variable disparue — plantage au premier cas qui tombe, vu par le
       relecteur neuf du 17-10-2026 à 22h50.
-    ⑨ CE QUI CLOCHE — —
+      La « --base » d épreuve (A-1297, 05-12-2026) : avec la base de la règle, les programmes fabriqués seraient
+      DANS origin/main et leurs défauts de la dette, et presque aucun cas de fiche ne refuserait plus ; R-755 ②
+      garde, lui, la base commune avec origin/main, qui porte les programmes.
+    ⑨ CE QUI CLOCHE — Les cas sans `base_par_defaut` éprouvent les contrôles de code à travers « --base », pas à
+      travers la base de la règle : ce chemin-là n est éprouvé que par les cas « A-1262 »/« A-1297 » qui le prennent.
     ⑩ EFFET — Un dépôt jetable par appel, créé puis effacé ; le garde-fou réécrit le document s'il l'accepte.
     ⑪ TERMINAISON — Rend la main ; le lancement n'a pas de délai maximal (voir `saboter_le_programme`, ⑪).
       [sort: non]
     """
+    montage = dict(montage or {})          # `_batir` y note la base d épreuve : jamais dans la liste CAS partagée
     d, p = _batir(texte, programmes, montage)
+    arguments = list(montage.get("arguments", []))
+    # A-1297 (05-12-2026) : « --base » réservé aux épreuves — le premier commit du dépôt jetable, sauf si le cas
+    # en donne un lui-même ou prend la base de la règle (`base_par_defaut`)
+    if montage.get("_base_d_epreuve") and not any(a.startswith("--base=") for a in arguments):
+        arguments.append("--base=" + montage["_base_d_epreuve"])
     try:
-        r = subprocess.run([sys.executable, garde, p] + list((montage or {}).get("arguments", [])),
+        r = subprocess.run([sys.executable, garde, p] + arguments,
                        capture_output=True, text=True, errors="replace",
                        cwd=dossier_neutre())
     finally:

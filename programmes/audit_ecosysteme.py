@@ -3111,7 +3111,7 @@ def _maillon_de_la_largeur_d_essai():
     ④ CONDITIONS D'ENTRÉE — `rapport`, `score`, `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
     ⑤ SORTIE — Rien : rend None. Une ligne au rapport : ✅ ; ❌ CRITIQUE « LARGEUR D'ESSAI AU VRAI DÉPÔT » ; ou ❌
       CRITIQUE « CONTRÔLE IMPOSSIBLE (R-734) » si le banc ne se charge pas ou si la ligne ne se lit pas.
-      [rend: 0]
+      [rend: rien]
     ⑥ TRAITEMENT — ① charger `BANC_DES_STRATEGIES_SIMULEES.py` de la racine auditée par `importlib` (nom privé) ·
       ② `largeur_d_essai_presente(PROJ)` : la seule définition de « largeur d'essai » (R-708 : la marque et le contrôle
       vivent ensemble dans le banc) · ③ un constat.
@@ -3920,6 +3920,93 @@ else:
                   f"dernière date au dépôt {_dt} (âge {_age} j, seuil {_seuil}) — {_quoi}",
                   f"N'AVANCE PLUS : dernière date {_dt}, {_age} jours — {_quoi}. "
                   f"Soit la tâche n'écrit plus, soit elle écrit ailleurs qu'au dépôt.")
+
+# ═══ MAILLON 20 — LE PUBLIC EST-IL CELUI DE MAIN ? (A-1316, Sam 05-12-2026) ═══
+# Dans la nuit du 04 au 05-12-2026, main a été modifié sans republier le public : le circuit du soir a refusé de
+# tourner toute la nuit, et la séance du vendredi n'a été lue que le lendemain. R-708 (deux implémentations d'une
+# même chose divergent toujours) : ce maillon NE RECODE RIEN, il lance programmes/REPUBLIER.py --verifier, le même
+# contrôle que le pas « Le public porte-t-il le code de main ? » du circuit public.
+VERIFICATION_DU_PUBLIC_BORNE = 900   # secondes ; la borne par défaut de LIVRER.lancer
+
+
+def _maillon_du_public_et_de_main(projet, public, borne=VERIFICATION_DU_PUBLIC_BORNE):
+    """Dit si le clone public porte exactement le code que fabrique le dépôt examiné, par REPUBLIER.py --verifier.
+
+    ① RÔLE — Le maillon 20 du radar : « PUBLIC DIFFÉRENT DE MAIN » en ❌ critique quand le dépôt public ne porte pas
+      le code du dépôt privé examiné ; ⚠️ explicite quand cela ne peut pas être vérifié ; ✅ seulement sur la réponse
+      « égal » de REPUBLIER. Jamais vert par défaut.
+    ② CONTEXTE D'APPEL — Une fois, au niveau du module, juste avant le méta-radar, avec `PROJ` et la variable
+      d'environnement GARDE_CODE ; tests/EPREUVES_DU_PUBLIC_ET_DE_MAIN_Sam_05-12-2026.py lance le radar entier sur un
+      clone public fabriqué.
+    ③ ENTRÉE — `projet` : le dépôt privé examiné (PROJ ; dans le circuit, $GITHUB_WORKSPACE, la pointe de main) ·
+      `public` : le chemin du clone public, ou une chaîne vide · `borne` : secondes accordées à la vérification.
+    ④ CONDITIONS D'ENTRÉE — Aucune exigée : chaque manque (pas de clone public, REPUBLIER absent, délai dépassé,
+      code inattendu) devient un ⚠️ nommé.
+    ⑤ SORTIE — UNE valeur : le code rendu par REPUBLIER (0 égal, 1 différent, 2 invérifiable, 5 plantage), ou None
+      quand REPUBLIER n'a pas pu rendre de code. Le constat va au rapport (par `check` ou `rapport.append`).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① pas de clone public (GARDE_CODE vide ou sans « .git ») → ⚠️ NON VÉRIFIABLE · ② REPUBLIER.py absent
+      de programmes/ → ⚠️ · ③ « python3 -B programmes/REPUBLIER.py --verifier <projet> <public> », sortie capturée,
+      borné à `borne` · ④ code 0 → ✅ ; 1 → ❌ critique « PUBLIC DIFFÉRENT DE MAIN » avec les lignes de REPUBLIER (la
+      commande de republication et les fichiers) ; tout autre code, ou délai dépassé → ⚠️ NON VÉRIFIABLE avec la
+      dernière ligne de REPUBLIER.
+    ⑦ UNITÉ — `borne` en secondes.
+    ⑧ POURQUOI — A-1316 : « CE QUI RENDRAIT L'ERREUR IMPOSSIBLE (À FAIRE, non fait) : un contrôle programmé plus tôt
+      que le circuit du soir — par exemple l'audit de 22h, ou LIVRER/la boucle, qui lance REPUBLIER.py --verifier et
+      rougit si le public n'est pas celui de main ». Le clone public vient du circuit lui-même : le pas « Poser les
+      programmes publics » le met dans $RUNNER_TEMP/code et l'annonce par GARDE_CODE, au même sens que
+      programmes/N_EXECUTER_AU_PUBLIC_QUE_LE_CODE_PUBLIE.py ; aucun réseau supplémentaire. Hors du circuit, aucun
+      clone : le maillon le DIT en ⚠️, parce qu'un vert sans vérification est le pire des silences.
+    ⑨ CE QUI CLOCHE — ① LE RADAR TOURNE DANS LE CIRCUIT DU SOIR, APRÈS le pas « Poser les programmes publics », qui
+      arrête le passage dès qu'un fichier de programmes/ diffère : le cas même d'A-1316 (programmes/BOUCLE_DE_CHECK.py)
+      n'atteint donc JAMAIS ce maillon. Il ne voit que les écarts hors de programmes/*.py (épreuves tests/*.py, outils,
+      fiches de circuit), que le pas public_a_jour voit déjà ; ce qu'il ajoute, c'est le constat écrit dans
+      rapports/audit_du_jour.md, que lit le rituel de début de session. Il n'est PAS « bien avant le circuit » : le
+      contrôle plus tôt reste à poser (LIVRER, la boucle, ou une protection de main) — proposé dans
+      /home/claude/PLAN_R505/preuves/CONTROLE_PUBLIC_MAIN.md, à consigner au BACKLOG. ② Un ❌ ne change pas le code de
+      sortie du radar (⑨ ① de `check`). ③ La vérification refait une fabrication à blanc : quelques dizaines de
+      secondes de plus par passage.
+    ⑩ EFFET — Lance REPUBLIER (qui écrit puis efface une copie temporaire du clone public) ; ajoute UN constat au
+      rapport et augmente un compteur du score. N'écrit rien au dépôt ni au clone public.
+    ⑪ TERMINAISON — Rend la main au plus tard après `borne` secondes (subprocess.run, timeout) ; ne lève pas.
+      [sort: non]
+    """
+    import subprocess
+    m = "20-Public"
+    if not public or not os.path.isdir(os.path.join(public, ".git")):
+        rapport.append((WARN, m, "PUBLIC NON VÉRIFIABLE — aucun clone public ici (GARDE_CODE vide ou sans .git) : "
+                                 "seul le circuit du soir en porte un ; ce constat n'est PAS un « égal »"))
+        score["warn"] += 1
+        return None
+    if "REPUBLIER.py" not in fichiers_du_code:
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — {DOSSIER_DU_CODE}/REPUBLIER.py absent"))
+        score["warn"] += 1
+        return None
+    try:
+        r = subprocess.run([sys.executable, "-B", chemin_du_code("REPUBLIER.py"), "--verifier",
+                            os.path.abspath(projet), os.path.abspath(public)],
+                           capture_output=True, text=True, timeout=borne)
+    except subprocess.TimeoutExpired:
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — REPUBLIER.py --verifier dépasse {borne} s"))
+        score["warn"] += 1
+        return None
+    except Exception as e:   # noqa: BLE001 — un lancement impossible n'est jamais un verdict
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — REPUBLIER.py non lancé : {type(e).__name__} : {e}"))
+        score["warn"] += 1
+        return None
+    lignes = [l.strip() for l in ((r.stdout or "") + (r.stderr or "")).splitlines() if l.strip()]
+    if r.returncode == 0:
+        check(m, True, "le public porte exactement le code de main (REPUBLIER.py --verifier : égal)", "sans objet")
+    elif r.returncode == 1:
+        check(m, False, "", "PUBLIC DIFFÉRENT DE MAIN — " + " | ".join(lignes[:12]), critique=True)
+    else:
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — REPUBLIER.py --verifier rend {r.returncode} : "
+                                 + (lignes[-1] if lignes else "(pas de sortie)")))
+        score["warn"] += 1
+    return r.returncode
+
+
+_maillon_du_public_et_de_main(PROJ, os.environ.get("GARDE_CODE", ""))
 
 # ═══ MÉTA-VÉRIFICATION — angles morts du radar ═══
 # Liste les fichiers du projet qu'AUCUNE vérification ci-dessus ne surveille.

@@ -1678,6 +1678,7 @@ def famille_jouer():
         entiere = J.resumer(J.jouer(dict(fiche), lus, mn, mod_sig, mod_pos, periode=tuple(bornes),
                                     lecture=lecture)[0])
         ecrit = (v[0]["periode_fin"], v[0]["operations"], v[0]["gain_net_euros"]) if v else None
+        ecrit_m = ecrit or (None, None, None)   # S38 : sans version -0914, le détail ne doit pas lever
         noter("J13 période ramenée jouée : periode_fin écrite = fin calculée et opérations écrites = celles du juge sur "
               "cette période, distinctes de la fiche entière",
               bool(v) and attendu is not None and attendu < bornes[1] and ramenee["n"] != entiere["n"]
@@ -1685,7 +1686,7 @@ def famille_jouer():
               # AUCUN GAIN AFFICHÉ (garde de fuite, REU10 §4.3) : les gains de cette version sont ceux des résultats
               # réels de JOUER ; seule leur ÉGALITÉ se dit
               "écrit (fin, opérations) %s, gain écrit = gain du juge : %s · juge sur la période ramenée %s · sur la "
-              "fiche entière %s · bornes %s" % (ecrit[:2], ecrit[2:] == (("%.2f" % ramenee["net"]) if ramenee["n"] else
+              "fiche entière %s · bornes %s" % (ecrit_m[:2], ecrit_m[2:] == (("%.2f" % ramenee["net"]) if ramenee["n"] else
                                                                        "0.00",), (attendu, ramenee["n"]),
                                                 (bornes[1], entiere["n"]), bornes),
               "fin calculée %s ; opérations %d sur la période ramenée, %d sur la fiche entière" % (

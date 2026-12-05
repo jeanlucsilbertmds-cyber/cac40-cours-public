@@ -138,11 +138,20 @@ def declarer_les_versions(racine, ids):
 def main(argv):
     """Rend le code de sortie de la ligne de commande.
 
-    ① RÔLE — Déclarer les versions nommées. ② CONTEXTE D'APPEL — `__main__`. ③ ENTRÉE — `argv` : [programme, racine,
-    id…]. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 0, 1 ou 2 (voir l'en-tête). [rend: 1]
+    ① RÔLE — Déclarer les versions nommées.
+    ② CONTEXTE D'APPEL — `__main__`.
+    ③ ENTRÉE — `argv` : [programme, racine,
+    id…].
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 0, 1 ou 2 (voir l'en-tête).
+    [rend: 1]
     ⑥ TRAITEMENT — `declarer_les_versions`, relevé affiché ; refus et fichiers illisibles → 1 avec le motif.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui de `declarer_les_versions`.
-    ⑪ TERMINAISON — Rend la main. [sort: non]
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — —.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — celui de `declarer_les_versions`.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
     """
     if len(argv) < 3:
         print(__doc__.split("① RÔLE")[0])
