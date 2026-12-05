@@ -1902,7 +1902,9 @@ CHAMPS_P0 = [
 ]
 DECLARATION_DATEE = [
     "fiche_id",               # l'identifiant de la fiche au registre des stratégies (colonne `id`)
-    "date_declaration",       # AAAA-MM-JJTHH:MM+01:00, heure de Paris avec son décalage : k se compte À CETTE DATE
+    "date_declaration",       # AAAA-MM-JJTHH:MM:SS+01:00, heure de Paris avec son décalage, À LA SECONDE (A-1288,
+                              # 04-12-2026) ; les lignes écrites avant la réparation sont à la minute et se lisent
+                              # HH:MM:00 (jamais réécrites : append only) ; k se compte À CETTE DATE
                               # (R-505 ⑤) ; c'est ainsi que la déclaration « fixe k » (R-505 ①) — k se calcule, il ne
                               # s'écrit pas à la main (R-728)
     "declaree_par",           # qui a écrit la ligne (« Chat », « Jean-Luc »)
@@ -3847,31 +3849,70 @@ MESURES_D_UN_ENVOI = ("sharpe_degonfle",)
 # `MODULE_JUGEMENT.seuil_de_la_loi`. Une clé qui n'est pas listée ici est REFUSÉE : ce fichier n'est pas une grille
 # (la grille unique des critères est le lot L4).
 # LES GAINS QUOTIDIENS DES VERSIONS ENVOYÉES AU JUGE (réunion I1 du plan R505, 28-11-2026 ; contradiction C3 de la
-# relecture V2) : un fichier par fiche, une ligne par (version, séance), gains en euros mesurés sur les 70 %. LU par
-# `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_les_series_des_versions_envoyees`, d'où `k_du_juge` tire k (A-1082, A-772).
-# ÉCRIVAIN (lot SERIESK, 28-11-2026) : la moulinette, `JOUER_LES_VERSIONS.series_des_versions`, à côté de son fichier de
-# résultats (`chemin_des_series_a_cote`), par une fabrication UNIQUE : `MODULE_COURBE_DU_COMPTE.courbe_du_compte`, champ
+# relecture V2) : une ligne par (version, séance), gains en euros mesurés sur les 70 %, colonnes SERIE_D_UNE_VERSION_ENVOYEE.
+# ÉCRIVAIN (lot SERIESK, 28-11-2026) : la moulinette, `JOUER_LES_VERSIONS.series_des_versions`, à côté de chaque fichier
+# de tranche (`chemin_des_series_a_cote`), par une fabrication UNIQUE : `MODULE_COURBE_DU_COMPTE.courbe_du_compte`, champ
 # `gains_eur` (gain du compte de chaque séance, valorisé chaque soir à la clôture, frais le jour de la vente — la méthode
-# de l'expert du 14-11-2026) ; l'assemblage des tranches les réunit ; l'enchaîneur (étape juger) les pose au chemin
-# SERIES_DES_VERSIONS_ENVOYEES pour la version jugée. Les MÊMES colonnes partout. FORME CREUSE : une ligne par séance où
-# la version tient une position ; LE CALENDRIER EST L'UNION DES DATES DU FICHIER (le lecteur l'établit ainsi) : une
+# de l'expert du 14-11-2026) ; l'assemblage des tranches les réunit à côté du fichier assemblé. Les MÊMES colonnes
+# partout : SERIE_D_UNE_VERSION_ENVOYEE est l'en-tête de chaque morceau ET de l'assemblé. FORME CREUSE : une ligne par
+# séance où la version tient une position ; LE CALENDRIER EST L'UNION DES DATES (le lecteur l'établit ainsi) : une
 # séance où aucune version ne tient de position s'écrit par une ligne à 0 de la première version qui a des opérations
 # (gain nul exact, rien n'est inventé). Une version sans aucune opération terminée n'a AUCUNE ligne (série nulle,
 # exclue de la corrélation : expert du 14-11, ligne 64). Aucune date à la frontière 70/30 ni après : l'écrivain refuse,
-# et le lecteur refuse quand on lui donne la frontière. Sans ce fichier, k est INCONNU. Les gains s'écrivent par repr()
-# (le flottant exact, relu à l'identique).
+# et le lecteur refuse quand on lui donne la frontière. Les gains s'écrivent par repr() (le flottant exact, relu à
+# l'identique).
+# LES SÉRIES VONT AU JUGE EN MORCEAUX, POSÉS UNE FOIS (décision de Jean-Luc A-1294, option ① ; conception du superviseur
+# R-759 du 05-12-2026 à 00h50, jugée « DE FOND », PLAN_R505/preuves/SUPERVISEUR_SERIES.md). AVANT : l'assemblé (195 Mo
+# pour les 3 150 versions d'IND-001-RETEST E01) était recopié ENTIER sous chaque version envoyée au juge, 131 fois, alors
+# qu'il dépasse à lui seul la limite de 100 Mo par fichier de GitHub. DEPUIS : les morceaux sont les séries À CÔTÉ DES
+# TRANCHES, dans la chaîne posée sur main (`CHAINE_<STRATÉGIE>_<ESSAI>/e2/tranche_<k>_SERIES_QUOTIDIENNES.csv`, chemin
+# calculé par `chemin_des_series_a_cote` du fichier témoigné « 2-tranche-<k> » au journal de la chaîne, jamais en dur) ;
+# l'assemblé reste dans la copie de la moulinette et NE PART PAS sur main (la seule exclusion, faite par
+# `PREPARER_J1PREP.fichiers_de_la_chaine_a_poser` ; le journal ne témoigne d'aucun fichier de séries, il ne ment donc
+# pas). Mesure du superviseur : l'en-tête du morceau 0 puis le corps (sans sa ligne d'en-tête) de chaque morceau, dans
+# l'ordre de k, redonne l'assemblé OCTET POUR OCTET (sha256 5e683ad9… pour IND-001-RETEST E01) : le lecteur du juge lit
+# donc exactement les mêmes octets qu'avant, et aucun chiffre ne peut changer.
+# LE CHEMIN PAR VERSION (SERIES_DES_VERSIONS_ENVOYEES, INCHANGÉ) PORTE DÉSORMAIS UN RELEVÉ DES MORCEAUX de quelques Ko,
+# colonnes RELEVE_DES_MORCEAUX, les mêmes octets pour chaque version de l'envoi. Il est gardé parce qu'il n'est pas QUE
+# de la donnée (piège P-A du superviseur) : `TENIR_LE_REGISTRE_DES_ESSAIS.commit_j1prep` et
+# `JUGER_UNE_FICHE._series_fixees_au_commit_j1prep` repèrent le commit J1PREP par « le premier commit qui a AJOUTÉ ce
+# chemin », défense contre les attaques T8 et A4 ; le reçu du regard épingle son empreinte (champ `octets`). Le relevé
+# fixé au commit J1PREP fixe à son tour chaque morceau par son sha256 COMPLET (piège P-B).
+# UN SEUL ÉCRIVAIN DU RELEVÉ : `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.ecrire_le_releve_des_morceaux` (appelé par
+# `PREPARER_J1PREP.preparer` et par l'étape « juger » de `ENCHAINER_LA_MOULINETTE`) ; UN SEUL LECTEUR :
+# `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_le_releve_des_morceaux` (le relevé) et `lire_les_series_d_un_envoi` (les
+# séries, relevé vérifié). Sans relevé, k est INCONNU.
 SERIES_DES_VERSIONS_ENVOYEES = "donnees/SERIES_DES_VERSIONS_ENVOYEES_AU_JUGE/{fiche_id}.csv"
 SERIE_D_UNE_VERSION_ENVOYEE = ["id_version", "date", "gain_eur"]
 SUFFIXE_DES_SERIES_A_COTE = "_SERIES_QUOTIDIENNES.csv"
+# LE RELEVÉ DES MORCEAUX (A-1294 ; superviseur R-759 du 05-12-2026, §1 point 3), au chemin SERIES_DES_VERSIONS_ENVOYEES :
+# une ligne par morceau, écrites dans l'ordre de k.
+#   chaine       : le dossier de la chaîne, relatif à la racine (« CHAINE_IND-001-RETEST_E01 ») ; le même sur toutes
+#                  les lignes ;
+#   n            : le nombre de morceaux (= le nombre de témoins « 2-tranche-* » du journal) ; le même partout ;
+#   k            : le rang du morceau, entier de 0 à n − 1, chacun une fois ;
+#   fichier      : le chemin du morceau, relatif à la chaîne (« e2/tranche_0_SERIES_QUOTIDIENNES.csv ») ;
+#   octets       : sa taille en octets ;
+#   sha256       : son sha256 complet, 64 caractères hexadécimaux ;
+#   sha256_reuni : le sha256 du flux « en-tête du morceau 0 + corps des morceaux 0 … n − 1 dans l'ordre de k »,
+#                  c'est-à-dire de l'assemblé ; le même sur toutes les lignes (5e683ad9… pour IND-001-RETEST E01).
+RELEVE_DES_MORCEAUX = ["chaine", "n", "k", "fichier", "octets", "sha256", "sha256_reuni"]
+# LA TAILLE MAXIMALE D'UN FICHIER POSÉ SUR MAIN (A-1294 ; superviseur, §1 point 5 ④), en OCTETS : 50 Mio = 52 428 800.
+# GitHub avertit à 50 Mio et refuse un fichier de 100 Mio. `PREPARER_J1PREP.preparer` refuse un morceau qui ne reste pas
+# SOUS cette taille, AVANT toute écriture. Ce qui fixe la taille d'un morceau : les versions par tranche (DECOUPER) ×
+# environ 62 Ko par version (mesure du superviseur sur IND-001-RETEST E01 : 195 315 931 octets ÷ 3 150 versions).
+TAILLE_MAXIMALE_D_UN_FICHIER_POSE = 50 * 1024 * 1024
 
 
 def chemin_des_series_a_cote(f_resultats):
     """Rend le chemin du fichier des séries quotidiennes écrit à côté d'un fichier de résultats de la moulinette.
 
     ① RÔLE — Nommer UNE fois (R-708 : deux écritures d'une même chose divergent toujours) le fichier des séries que
-      JOUER écrit, que l'assemblage réunit et que l'enchaîneur pose pour le juge (lot SERIESK, 28-11-2026).
-    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.main` et `assembler` ; `ENCHAINER_LA_MOULINETTE.faire` (juger) ;
-      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.calibrer_sur_c5` ; les épreuves.
+      JOUER écrit et que l'assemblage réunit (lot SERIESK, 28-11-2026) ; depuis A-1294 (05-12-2026), les séries À CÔTÉ
+      DES TRANCHES sont les MORCEAUX que le juge lit, relevés au chemin SERIES_DES_VERSIONS_ENVOYEES.
+    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.main` et `assembler` ; `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.calibrer_sur_c5`
+      et `morceaux_temoignes` (la liste des morceaux d'une chaîne, pour l'écrivain du relevé, PREPARER_J1PREP et la
+      porte du juge) ; `PREPARER_J1PREP` (l'assemblé, comparé puis laissé hors de main) ; les épreuves.
     ③ ENTRÉE — `f_resultats` : le chemin d'un fichier de résultats ou de tranche (exemple réel de l'enchaîneur :
       `CHAINE_C5E10-OBS-V1_E01/e2/tranche_0.csv`).
     ④ CONDITIONS D'ENTRÉE — —
@@ -3905,9 +3946,17 @@ SEUIL_EN_ATTENTE = ["cle", "valeur", "sens", "source"]
 # A-1074, 27-11-2026 à 15h09, « Ok, je confirme donc les 4 verdicts » ; DÉL-D40) : la table du REGISTRE (version 1) ne
 # la porte pas, et sans elle RÉFUTÉE était inatteignable par la porte réelle (les épreuves l'atteignaient par leur table
 # synthétique). Lue par `MODULE_JUGEMENT.grille_de_validation` (seuil_de_la_loi).
+# Lot E4-2 (05-12-2026 ; A-1301, superviseur R-759 du 05-12-2026, condition ⑦) : `hasard_filtre_large_70`, la LARGEUR du
+# filtre large du jour au hasard sur les 70 % (ligne E4-2 de la grille). Sa valeur est « EN ATTENTE DU BANC (A-1301) »
+# jusqu'à ce que `BANC_DES_STRATEGIES_SIMULEES --fixer-la-largeur` l'écrive (le seul écrivain) ; lue par
+# `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large`, qui la refuse tant qu'elle n'est pas un nombre — le tri
+# s'arrête alors (code 1). La clé et sa ligne entrent dans le MÊME commit : une clé du contrat absente du fichier, ou
+# l'inverse, rend TOUTES les clés « ILLISIBLE » (`MODULE_JUGEMENT.table_des_seuils_en_attente`), donc tout le juge
+# INCONNU.
 CLES_DES_SEUILS_EN_ATTENTE = ("surapprentissage_maximum", "ressemblance_correlation_minimum",
                               "ressemblance_chevauchement_minimum", "sharpe_degonfle_risque_maximum",
-                              "puissance_visee", "tirages_du_hasard_maximum", "refutation_borne_haute")
+                              "puissance_visee", "tirages_du_hasard_maximum", "refutation_borne_haute",
+                              "hasard_filtre_large_70")
 
 
 def declaration_de_la_fiche(racine, fiche_id, avant):
@@ -3942,7 +3991,15 @@ def declaration_de_la_fiche(racine, fiche_id, avant):
       l'octet (relecteur de B2, D1, D6c).
     ⑨ CE QUI CLOCHE — ① La date est celle que la ligne déclare ; rien ici ne la confronte à la date du commit qui a
       ajouté la ligne (à faire par le lot P0D ou JG, avec l'historique du dépôt). ② Deux lignes de même fiche dans le
-      désordre des dates : c'est l'ordre du fichier qui décide, pas la plus grande date.
+      désordre des dates : c'est l'ordre du fichier qui décide, pas la plus grande date. ③ LA SECONDE MÊME DE LA
+      DATE (superviseur R-759 du 04-12-2026, 23h49 ; A-1288, A-1289) : la comparaison est STRICTE et l'instant du jeu
+      est tronqué à la seconde (JOUER, JUGER) ; un regard dans la seconde même d'une déclaration ne la retient pas et
+      rend, EN SILENCE, la déclaration PRÉCÉDENTE de la fiche (ou None). L'écrivain ferme cette fenêtre :
+      `DECLARER_UNE_STRATEGIE.preparer_une_declaration` date à la seconde et ne rend la ligne qu'une fois sa seconde
+      finie ; un regard lancé en parallèle, pendant l'écriture, la relit encore (limite consignée). « < » reste : « <= »
+      retiendrait une déclaration écrite après un regard de la même seconde. Une ligne ancienne, à la minute (HH:MM),
+      se lit HH:MM:00 : écrite en réalité plus tard dans sa minute, elle est retenue par un regard de cette minute
+      qui l'a précédée — le trou que la date à la seconde ferme pour les lignes nouvelles, pas pour les anciennes.
     ⑩ EFFET — Lit le fichier.
     ⑪ TERMINAISON — Rend la main. LÈVE ValueError (en-tête hors contrat, identifiant de ligne inconnu ou ambigu,
       `avant` sans décalage, date de ligne illisible ou sans décalage) et FileNotFoundError (fichier absent).
@@ -4750,6 +4807,21 @@ COLONNE_DES_TYPES_PERDANTS_70 = "types_perdants_70"
 # fois (R-708) ; JOUER l'écrit (`JOUER_LES_VERSIONS.retirees_par_la_purge_70`), la porte du juge le lit pour
 # l'AFFICHER (`JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`). Le tri ne le lit jamais : un affichage ne décide pas.
 COLONNE_DES_RETIREES_PAR_LA_PURGE_70 = "operations_70_retirees_par_la_purge"
+# LES QUATRE COLONNES D'E4-2 (lot essai-e42, 05-12-2026 ; A-1301, décision de Jean-Luc du 05-12-2026 vers 01h05 : « au
+# tri (étape 4 de la loi), comme E4-3 : JOUER écrit p70 et p_hasard_70, TRIER compare à 1/N et à la largeur lue au
+# fichier des seuils » ; superviseur R-759 du 05-12-2026, §3.1 et §3.3) : écrites ici une fois (R-708) ; JOUER les écrit
+# (`JOUER_LES_VERSIONS.condition_e4_2_70`), le tri les lit (`TRIER_LES_VARIANTES.passe_le_critere`).
+# p70 : la probabilité qu'une version SANS talent fasse aussi bien sur les 70 % (`MODULE_JUGEMENT.
+#   probabilite_que_le_gain_soit_du_hasard`, au seuil 1 ÷ N de l'essai) ; texte « %.6g », vide si non mesurée.
+COLONNE_P70 = "p70"
+# p_hasard_70 : la part des tirages du jour au hasard du même type (199 tirages, `MODULE_CONTROLE_2_DU_HASARD.
+#   TIRAGES_DU_FILTRE_LARGE`) qui font aussi bien que la version sur les 70 % (`mesurer_le_hasard`) ; vide si non mesurée.
+COLONNE_P_HASARD_70 = "p_hasard_70"
+# tirages_hasard_70 : le nombre de tirages exploités qui a donné p_hasard_70 (une DONNÉE, pas une constante : le tri
+#   vérifie DÉL-D38, « 1 ÷ tirages passe sous la barre ») ; vide si non mesurée.
+COLONNE_TIRAGES_HASARD_70 = "tirages_hasard_70"
+# raison_e4_2_70 : vide si les deux probabilités sont mesurées ; sinon ce qui les empêche (« p70 : … ; hasard : … »).
+COLONNE_RAISON_E4_2_70 = "raison_e4_2_70"
 RESULTATS_DES_VERSIONS = [
     "id_version", "strategie", "essai", "versions_dans_l_essai", "tp", "sl", "horizon", "univers",
     "periode_debut", "periode_fin", "operations", "reussite_pourcents_exacte", "gain_net_euros", "bareme",
@@ -4797,6 +4869,10 @@ RESULTATS_DES_VERSIONS = [
     # ou après, A-1144 ; pour « aucune », celles non refermées avant la bande). Un entier ≥ 0, jamais vide. AFFICHÉ au
     # verdict, jamais lu par le tri.
     COLONNE_DES_RETIREES_PAR_LA_PURGE_70,
+    # E4-2 (A-1301) : les deux probabilités que le tri compare, le nombre de tirages et la raison (voir leurs
+    # constantes plus haut). Un fichier écrit avant le 05-12-2026 ne les porte pas : l'assemblage et le tri le refusent
+    # (en-tête différent du contrat) — la moulinette se rejoue.
+    COLONNE_P70, COLONNE_P_HASARD_70, COLONNE_TIRAGES_HASARD_70, COLONNE_RAISON_E4_2_70,
 ] + [
     # E3-MESURES-PAR-TYPE (loi R-505 v2, étape 3 : « mesure pour chacune le gain, les opérations, le résultat par époque
     # et par type de marché » ; A-1220, Jean-Luc 03-12-2026 14h23 : ce qu'elle aurait fait ailleurs « gardé quelque part

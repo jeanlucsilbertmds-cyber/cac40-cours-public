@@ -57,6 +57,17 @@ import sys
 import tempfile
 import types
 
+
+def _passe_e4_2(T, ligne, conditions):
+    """Appelle `TRIER_LES_VARIANTES.passe_le_critere` avec les deux barres d'E4-2 (lot essai-e42, 05-12-2026), les cases
+    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 sur 199 tirages, sous N = 1 et la largeur 0,5) : cette épreuve
+    éprouve d'autres conditions ; E4-2 a ses épreuves (tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py).
+    ①appeler ②cette épreuve ③module, ligne, conditions ④— ⑤les trois valeurs de passe_le_critere ⑥copie de la ligne
+    ⑦— ⑧la signature a gagné `barres` ⑨— ⑩— ⑪rend. [rend: 3] [sort: non]"""
+    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="199"), conditions,
+                              {"N": 1, "largeur": 0.5})
+
+
 sys.dont_write_bytecode = True
 DELAI = 300
 RACINE = None
@@ -777,8 +788,8 @@ def famille_tri():
         T = module(P_TRI, "tri_epreuve")
         peu = volume(C, n=3)
         zero = dict(peu[2], operations_70="0", gain_net_euros_70="0.00", reussite_pourcents_exacte_70="")
-        r1 = T.passe_le_critere(zero, [("gain_net_euros_70", ">=", 0.0)])
-        r2 = T.passe_le_critere(dict(peu[2], reussite_pourcents_exacte_70=""), [("reussite_pourcents_exacte_70", ">=",
+        r1 = _passe_e4_2(T, zero, [("gain_net_euros_70", ">=", 0.0)])
+        r2 = _passe_e4_2(T, dict(peu[2], reussite_pourcents_exacte_70=""), [("reussite_pourcents_exacte_70", ">=",
                                                                                  0.0)])
         noter("T13 zéro opération et « gain_70 >= 0 » : jamais retenue, non mesurable (D2) ; case vide : non mesurable",
               r1 == (False, True, T.RAISON_ZERO) and r2 == (False, True, T.RAISON_CASE_VIDE), (r1, r2))
@@ -809,9 +820,9 @@ def famille_tri():
             ligne = dict(l32, gain_net_euros_70="%.2f" % (seuil + ecart))
             for comp, v in verdicts.items():
                 attendu32.append((ecart, comp, v))
-                rendu32.append((ecart, comp, T.passe_le_critere(ligne, [("gain_net_euros_70", comp, seuil)])[0]))
+                rendu32.append((ecart, comp, _passe_e4_2(T, ligne, [("gain_net_euros_70", comp, seuil)])[0]))
         conds, _statut, _src = T.lire_le_critere(RACINE)
-        reels = [(c, o, T.passe_le_critere(dict(l32, **{c: "%.2f" % v}), [(c, o, v)])[0]) for c, o, v in conds]
+        reels = [(c, o, _passe_e4_2(T, dict(l32, **{c: "%.2f" % v}), [(c, o, v)])[0]) for c, o, v in conds]
         noter("T35 frontière exacte des quatre comparaisons (vraie ligne %s, gain %s) : « > » et « < » stricts, « >= » "
               "et « <= » larges ; critère réel %s : la version qui l'égale %s"
               % (l32["id_version"], l32["gain_net_euros_70"], [(c, o, v) for c, o, v in conds],
@@ -938,8 +949,8 @@ def famille_tri():
         peu = volume(C, n=4)
         vide4 = dict(operations_70="", gain_net_euros_70="", reussite_pourcents_exacte_70="", embargo_seances="")
         auc = dict(peu[1], horizon="aucune", **vide4)
-        r1 = T.passe_le_critere(auc, [("gain_net_euros_70", ">=", -1e9)])
-        r2 = T.passe_le_critere(auc, [("operations", ">=", 0.0)])
+        r1 = _passe_e4_2(T, auc, [("gain_net_euros_70", ">=", -1e9)])
+        r2 = _passe_e4_2(T, auc, [("operations", ">=", 0.0)])
         noter("T18a « aucune » : (False, True, « %s ») avant toute condition, même sur une colonne hors réglage"
               % T.RAISON_AUCUNE, r1 == r2 == (False, True, T.RAISON_AUCUNE), (r1, r2))
         # programme entier : une « aucune » + une « sans stop » chiffrée + deux chiffrées, seuil qui laisse tout passer

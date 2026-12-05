@@ -104,11 +104,20 @@ JAMAIS_LIES = (".git",) + COPIES
 
 
 def _charger(nom, chemin):
-    """Charge un programme par son chemin. ① RÔLE — lire le contrat et le contrôleur à côté de ce programme (R-708 : un
-    seul endroit). ② CONTEXTE D'APPEL — `contrat`, `controleur`. ③ ENTRÉE — un nom de module, un chemin.
-    ④ CONDITIONS D'ENTRÉE — le fichier existe. ⑤ SORTIE — UNE valeur : le module. [rend: 1] ⑥ TRAITEMENT — importlib.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — ne pas dépendre de sys.path. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — exécute le module (des
-    déclarations seulement). ⑪ TERMINAISON — rend la main ou lève. [sort: non]"""
+    """Charge un programme par son chemin.
+    ① RÔLE — lire le contrat et le contrôleur à côté de ce programme (R-708 : un seul endroit).
+    ② CONTEXTE D'APPEL — `contrat`, `controleur`.
+    ③ ENTRÉE — `nom` : un nom de module, `chemin` : un chemin.
+    ④ CONDITIONS D'ENTRÉE — le fichier existe.
+    ⑤ SORTIE — UNE valeur : le module.
+    [rend: 1]
+    ⑥ TRAITEMENT — importlib.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — ne pas dépendre de sys.path.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — exécute le module (des déclarations seulement).
+    ⑪ TERMINAISON — rend la main ou lève.
+    [sort: non]"""
     sp = importlib.util.spec_from_file_location(nom, chemin)
     m = importlib.util.module_from_spec(sp)
     sp.loader.exec_module(m)
@@ -116,30 +125,57 @@ def _charger(nom, chemin):
 
 
 def contrat():
-    """Rend CONTRATS_DES_FICHIERS, chargé à côté de ce programme. ① RÔLE — les noms du reçu et du protocole.
-    ② CONTEXTE D'APPEL — partout ici. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1]
-    ⑥ TRAITEMENT — `_charger`. ⑦ UNITÉ — —. ⑧ POURQUOI — R-708. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    """Rend CONTRATS_DES_FICHIERS, chargé à côté de ce programme.
+    ① RÔLE — les noms du reçu et du protocole.
+    ② CONTEXTE D'APPEL — partout ici.
+    ③ ENTRÉE — —.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — `_charger`.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-708.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     return _charger("CONTRATS_DES_FICHIERS_prouveur", os.path.join(ICI, "CONTRATS_DES_FICHIERS.py"))
 
 
 def controleur():
-    """Rend CONTROLER_LA_GRILLE, chargé à côté de ce programme. ① RÔLE — calculer les empreintes et le sceau AU MÊME
-    endroit que la porte qui les vérifie (R-708). ② CONTEXTE D'APPEL — `prouver`. ③ ENTRÉE — —. ④ CONDITIONS
-    D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — `_charger`. ⑦ UNITÉ — —. ⑧ POURQUOI — deux calculs
-    d'une même empreinte divergent toujours. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main.
+    """Rend CONTROLER_LA_GRILLE, chargé à côté de ce programme.
+    ① RÔLE — calculer les empreintes et le sceau AU MÊME endroit que la porte qui les vérifie (R-708).
+    ② CONTEXTE D'APPEL — `prouver`.
+    ③ ENTRÉE — —.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — `_charger`.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — deux calculs d'une même empreinte divergent toujours.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     return _charger("CONTROLER_LA_GRILLE_prouveur", os.path.join(ICI, "CONTROLER_LA_GRILLE.py"))
 
 
 def parle_le_protocole(texte, option):
-    """Dit si un fichier d'épreuve déclare le protocole d'un cas. ① RÔLE — ne jamais lancer un fichier qui jouerait
-    tout. ② CONTEXTE D'APPEL — `prouver`, une fois par fichier. ③ ENTRÉE — le texte du fichier, l'option
-    (CONTRATS.OPTION_D_UN_CAS). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : vrai si l'option est une CHAÎNE de
-    l'arbre syntaxique (pas un commentaire). [rend: 1] ⑥ TRAITEMENT — ast.walk. ⑦ UNITÉ — —. ⑧ POURQUOI — une
-    propriété du fichier, pas une liste. ⑨ CE QUI CLOCHE — déclarer l'option sans la traiter : le jeu sort alors avec un
-    code autre que 0 et la ligne est NON_ÉPROUVÉE (le jeu de référence doit être VERT). ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    """Dit si un fichier d'épreuve déclare le protocole d'un cas.
+    ① RÔLE — ne jamais lancer un fichier qui jouerait tout.
+    ② CONTEXTE D'APPEL — `prouver`, une fois par fichier.
+    ③ ENTRÉE — `texte` : le texte du fichier, `option` : l'option (CONTRATS.OPTION_D_UN_CAS).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : vrai si l'option est une CHAÎNE de l'arbre syntaxique (pas un commentaire).
+    [rend: 1]
+    ⑥ TRAITEMENT — ast.walk.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — une propriété du fichier, pas une liste.
+    ⑨ CE QUI CLOCHE — déclarer l'option sans la traiter : le jeu sort alors avec un code autre que 0 et la ligne est
+      NON_ÉPROUVÉE (le jeu de référence doit être VERT).
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     try:
         arbre = ast.parse(texte)
     except SyntaxError:
@@ -149,10 +185,19 @@ def parle_le_protocole(texte, option):
 
 def trouver_la_definition(arbre, ref):
     """Rend le nœud `def` de « MODULE:fonction » ou « MODULE:Classe.methode », au premier niveau, ou None.
-    ① RÔLE — la même recherche que `CONTROLER_LA_GRILLE.fonction_existe`. ② CONTEXTE D'APPEL — `neutraliser`.
-    ③ ENTRÉE — l'arbre du programme, la référence. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1]
-    ⑥ TRAITEMENT — premier niveau, puis méthode d'une classe. ⑦ UNITÉ — —. ⑧ POURQUOI — viser la fonction que la grille
-    nomme, pas une homonyme imbriquée. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ① RÔLE — la même recherche que `CONTROLER_LA_GRILLE.fonction_existe`.
+    ② CONTEXTE D'APPEL — `neutraliser`.
+    ③ ENTRÉE — `arbre` : l'arbre du programme, `ref` : la référence.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — premier niveau, puis méthode d'une classe.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — viser la fonction que la grille nomme, pas une homonyme imbriquée.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     nom = ref.split(":", 1)[1]
     classe, _, methode = nom.rpartition(".")
     for n in arbre.body:
@@ -168,15 +213,22 @@ def trouver_la_definition(arbre, ref):
 def neutraliser(texte, refs, lever, C):
     """Réécrit le texte d'un programme : chaque fonction de `refs` trace son appel, et, si `lever`, lève ensuite.
     ① RÔLE — Le sabotage nommé de la ligne (lever=True) et son jeu de référence (lever=False, trace seule).
-    ② CONTEXTE D'APPEL — `copie_neutralisee`, une fois par programme touché. ③ ENTRÉE — le texte, les références
-      « MODULE:fonction » de CE programme, `lever`, le contrat. ④ CONDITIONS D'ENTRÉE — le texte se lit (ast).
-    ⑤ SORTIE — DEUX valeurs : le texte réécrit (ou None), et la raison d'un refus ("" sinon). [rend: 2]
+    ② CONTEXTE D'APPEL — `copie_neutralisee`, une fois par programme touché.
+    ③ ENTRÉE — `texte` : le texte, `refs` : les références « MODULE:fonction » de CE programme, `lever`, `C` : le
+      contrat.
+    ④ CONDITIONS D'ENTRÉE — le texte se lit (ast).
+    ⑤ SORTIE — DEUX valeurs : le texte réécrit (ou None), et la raison d'un refus ("" sinon).
+    [rend: 2]
     ⑥ TRAITEMENT — Pour chaque `def`, de la fin du fichier vers le début (les numéros de lignes restent vrais) : la
       première instruction du corps qui n'est pas la docstring ; y insérer la ligne de trace ; si `lever`, remplacer le
       reste du corps par la levée de CONTRATS.EXCEPTION_DU_PROUVEUR. La docstring est gardée (des programmes lisent les
       docstrings). Le texte rendu doit se relire (ast) et la fonction doit y être encore définie.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — ⑧ du programme. ⑨ CE QUI CLOCHE — (4) du programme. ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — ⑧ du programme.
+    ⑨ CE QUI CLOCHE — (4) du programme.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     try:
         arbre = ast.parse(texte)
     except SyntaxError as ex:
@@ -219,9 +271,12 @@ def neutraliser(texte, refs, lever, C):
 
 def copie_neutralisee(racine, fonctions, lever, C):
     """Fabrique une copie jetable du dépôt où les fonctions nommées sont neutralisées (ou seulement tracées).
-    ① RÔLE — Le terrain d'un jeu. ② CONTEXTE D'APPEL — `prouver`, deux fois par ligne. ③ ENTRÉE — la racine, les
-      références « MODULE:fonction », `lever`, le contrat. ④ CONDITIONS D'ENTRÉE — programmes/ et tests/ existent.
-    ⑤ SORTIE — DEUX valeurs : le dossier de la copie (ou None), et la raison d'un refus. [rend: 2]
+    ① RÔLE — Le terrain d'un jeu.
+    ② CONTEXTE D'APPEL — `prouver`, deux fois par ligne.
+    ③ ENTRÉE — `racine` : la racine, `fonctions` : les références « MODULE:fonction », `lever`, `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — programmes/ et tests/ existent.
+    ⑤ SORTIE — DEUX valeurs : le dossier de la copie (ou None), et la raison d'un refus.
+    [rend: 2]
     ⑥ TRAITEMENT — /dev/shm s'il est sur le MÊME système de fichiers que la racine, sinon à côté de la racine ;
       programmes/ et tests/ COPIÉS (sans __pycache__) ; pour chaque autre entrée de la racine, sauf .git : un fichier
       est LIÉ EN DUR (`lier`), un dossier est RECRÉÉ et chacun de ses fichiers LIÉ EN DUR (os.walk ne descend pas dans
@@ -229,9 +284,13 @@ def copie_neutralisee(racine, fonctions, lever, C):
       résout dans le dépôt, et le juge refuse tout fichier dont le chemin RÉEL sort de la racine (MODULE_JUGEMENT,
       « chemin … hors de la racine » du figé des types de marché, lu par JOUER depuis le lot M 3adcc692b) : G4 et G9 du
       lot G rougissaient SANS sabotage dans la copie du prouveur (passage 47264611005), verts sur un vrai dépôt.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — R-752 : on relance sur une copie, jamais sur le dépôt ; les données (centaines de Mo) ne
-      se recopient pas. ⑨ CE QUI CLOCHE — (5) du programme. ⑩ EFFET — écrit un dossier temporaire (l'appelant l'efface).
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-752 : on relance sur une copie, jamais sur le dépôt ; les données (centaines de Mo) ne se
+      recopient pas.
+    ⑨ CE QUI CLOCHE — (5) du programme.
+    ⑩ EFFET — écrit un dossier temporaire (l'appelant l'efface).
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     source = os.path.abspath(racine)
     base = "/dev/shm" if os.path.isdir("/dev/shm") and os.access("/dev/shm", os.W_OK) and \
         os.stat("/dev/shm").st_dev == os.stat(source).st_dev else os.path.dirname(source)
@@ -239,12 +298,21 @@ def copie_neutralisee(racine, fonctions, lever, C):
 
     def lier(src, dst):
         """Lie `dst` à `src` EN DUR (le chemin réel reste dans la copie) ; un lien symbolique du dépôt est recopié tel
-        quel ; copie si le lien dur est impossible. ① RÔLE — un fichier de la copie sans sortir de sa racine.
-        ② CONTEXTE D'APPEL — la boucle ci-dessous. ③ ENTRÉE — deux chemins. ④ CONDITIONS D'ENTRÉE — `dst` absent.
-        ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — os.link sans suivre ; OSError → shutil.copy2. ⑦ UNITÉ — —.
-        ⑧ POURQUOI — ⑥ de la fonction. ⑨ CE QUI CLOCHE — un programme qui RÉÉCRIRAIT un fichier en place écrirait le
-        dépôt, comme avec le lien symbolique d'avant : `etat_du_depot` le voit. ⑩ EFFET — crée `dst`.
-        ⑪ TERMINAISON — rend la main. [sort: non]"""
+        quel ; copie si le lien dur est impossible.
+        ① RÔLE — un fichier de la copie sans sortir de sa racine.
+        ② CONTEXTE D'APPEL — la boucle ci-dessous.
+        ③ ENTRÉE — deux chemins : `src`, `dst`.
+        ④ CONDITIONS D'ENTRÉE — `dst` absent.
+        ⑤ SORTIE — Aucune.
+        [rend: rien]
+        ⑥ TRAITEMENT — os.link sans suivre ; OSError → shutil.copy2.
+        ⑦ UNITÉ — —.
+        ⑧ POURQUOI — ⑥ de la fonction.
+        ⑨ CE QUI CLOCHE — un programme qui RÉÉCRIRAIT un fichier en place écrirait le dépôt, comme avec le lien
+          symbolique d'avant : `etat_du_depot` le voit.
+        ⑩ EFFET — crée `dst`.
+        ⑪ TERMINAISON — rend la main.
+        [sort: non]"""
         if os.path.islink(src):
             os.symlink(os.readlink(src), dst)
             return
@@ -292,12 +360,20 @@ def copie_neutralisee(racine, fonctions, lever, C):
 
 def jouer_un_cas(copie, epreuve, delai, C):
     """Joue UN cas seul dans une copie et rend son code et les fonctions tracées.
-    ① RÔLE — Un jeu. ② CONTEXTE D'APPEL — `prouver`. ③ ENTRÉE — la copie, « FICHIER.py:CAS », le délai (secondes), le
-      contrat. ④ CONDITIONS D'ENTRÉE — le fichier parle le protocole (vérifié avant). ⑤ SORTIE — TROIS valeurs : le code
-      de sortie (None si le délai est dépassé), l'ensemble des références tracées, la fin de la sortie (400 caractères).
-      [rend: 3] ⑥ TRAITEMENT — `python3 -B tests/F.py --un-cas CAS COPIE`, dossier courant = la copie, trace dans un
-      fichier neuf. ⑦ UNITÉ — secondes. ⑧ POURQUOI — ⑧ du programme. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lance un processus.
-    ⑪ TERMINAISON — bornée par `delai`. [sort: non]"""
+    ① RÔLE — Un jeu.
+    ② CONTEXTE D'APPEL — `prouver`.
+    ③ ENTRÉE — `copie` : la copie, `epreuve` : « FICHIER.py:CAS », `delai` : le délai (secondes), `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — le fichier parle le protocole (vérifié avant).
+    ⑤ SORTIE — TROIS valeurs : le code de sortie (None si le délai est dépassé), l'ensemble des références tracées, la
+      fin de la sortie (400 caractères).
+      [rend: 3]
+    ⑥ TRAITEMENT — `python3 -B tests/F.py --un-cas CAS COPIE`, dossier courant = la copie, trace dans un fichier neuf.
+    ⑦ UNITÉ — secondes.
+    ⑧ POURQUOI — ⑧ du programme.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lance un processus.
+    ⑪ TERMINAISON — bornée par `delai`.
+    [sort: non]"""
     fichier, cas = epreuve.split(":", 1)
     fichier = fichier[len("tests/"):] if fichier.startswith("tests/") else fichier
     trace = os.path.join(copie, ".trace_du_prouveur")
@@ -318,10 +394,20 @@ def jouer_un_cas(copie, epreuve, delai, C):
 
 
 def lire_la_grille(chemin, C):
-    """Rend les lignes de la grille. ① RÔLE — la lecture du prouveur. ② CONTEXTE D'APPEL — `prouver`. ③ ENTRÉE — le
-    chemin, le contrat. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste de dictionnaires. [rend: 1]
-    ⑥ TRAITEMENT — csv « ; », en-tête égal au contrat sinon ValueError. ⑦ UNITÉ — —. ⑧ POURQUOI — R-734.
-    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main ou lève. [sort: non]"""
+    """Rend les lignes de la grille.
+    ① RÔLE — la lecture du prouveur.
+    ② CONTEXTE D'APPEL — `prouver`.
+    ③ ENTRÉE — `chemin` : le chemin, `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : la liste de dictionnaires.
+    [rend: 1]
+    ⑥ TRAITEMENT — csv « ; », en-tête égal au contrat sinon ValueError.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-734.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main ou lève.
+    [sort: non]"""
     import csv
     with open(chemin, encoding="utf-8", newline="") as f:
         lecteur = csv.DictReader(f, delimiter=";")
@@ -337,17 +423,23 @@ class DepotSaliParLePassage(Exception):
 def etat_du_depot(racine):
     """Rend l'état du dépôt, pour le comparer avant et après le passage.
     ① RÔLE — Voir qu'un jeu a écrit dans le dépôt à travers un fichier LIÉ de la copie (superviseur R-759 de fusion12,
-      §4 et E4). ② CONTEXTE D'APPEL — `prouver`, avant le premier jeu et après le dernier.
-    ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — —.
+      §4 et E4).
+    ② CONTEXTE D'APPEL — `prouver`, avant le premier jeu et après le dernier.
+    ③ ENTRÉE — `racine` : la racine.
+    ④ CONDITIONS D'ENTRÉE — —.
     ⑤ SORTIE — DEUX valeurs : le nom du contrôle (« git status » ou « inventaire »), et son empreinte sha256 (64
-      caractères). [rend: 2]
+      caractères).
+      [rend: 2]
     ⑥ TRAITEMENT — Si la racine porte un .git et que `git status --porcelain=v1 --untracked-files=all` répond (code 0) :
       sa sortie, et, pour chaque chemin qu'elle nomme et qui est un fichier, le sha256 de ses octets (un fichier déjà
       modifié puis modifié de nouveau garde la même ligne de `git status`). Sinon : l'inventaire de chaque fichier sous
       la racine (hors .git) — chemin, taille, date de modification en nanosecondes. sha256 du tout.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — R-734 : le contrôle tourne toujours (l'inventaire quand git manque : dépôts fictifs des
-      épreuves, copie du circuit si elle n'est pas un clone). ⑨ CE QUI CLOCHE — (5) du programme.
-    ⑩ EFFET — Lance git (lecture seule), lit des fichiers. ⑪ TERMINAISON — git borné à 300 s ; rend la main.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-734 : le contrôle tourne toujours (l'inventaire quand git manque : dépôts fictifs des épreuves,
+      copie du circuit si elle n'est pas un clone).
+    ⑨ CE QUI CLOCHE — (5) du programme.
+    ⑩ EFFET — Lance git (lecture seule), lit des fichiers.
+    ⑪ TERMINAISON — git borné à 300 s ; rend la main.
     [sort: non]"""
     if os.path.exists(os.path.join(racine, ".git")):
         try:
@@ -378,12 +470,20 @@ def etat_du_depot(racine):
 
 def _origine():
     """Rend {passage, pointe} lus dans l'environnement du circuit (vides ailleurs).
-    ① RÔLE — Dire au reçu d'où il vient (verrou ①). ② CONTEXTE D'APPEL — `prouver`. ③ ENTRÉE — l'environnement :
-    GITHUB_RUN_ID, POINTE_JOUEE (posée par le pas « Jouer l epreuve » du circuit). ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — garder une valeur seulement si elle a la forme attendue (chiffres ;
-    40 caractères hexadécimaux). ⑦ UNITÉ — —. ⑧ POURQUOI — CONTROLER_LA_GRILLE.motif_de_l_origine. ⑨ CE QUI CLOCHE —
-    une variable posée à la main contrefait l'origine (le verrou ① exige en plus la sortie rapatriée). ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ① RÔLE — Dire au reçu d'où il vient (verrou ①).
+    ② CONTEXTE D'APPEL — `prouver`.
+    ③ ENTRÉE — l'environnement : GITHUB_RUN_ID, POINTE_JOUEE (posée par le pas « Jouer l epreuve » du circuit).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — garder une valeur seulement si elle a la forme attendue (chiffres ; 40 caractères hexadécimaux).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — CONTROLER_LA_GRILLE.motif_de_l_origine.
+    ⑨ CE QUI CLOCHE — une variable posée à la main contrefait l'origine (le verrou ① exige en plus la sortie
+      rapatriée).
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     run, pointe = os.environ.get("GITHUB_RUN_ID", ""), os.environ.get("POINTE_JOUEE", "")
     return {"passage": run if run.isdigit() else "",
             "pointe": pointe if len(pointe) == 40 and all(c in "0123456789abcdef" for c in pointe) else ""}
@@ -391,12 +491,21 @@ def _origine():
 
 def _jeu(racine, fonctions, epreuve, lever, delai, C):
     """Un jeu d'un cas seul sur une copie où `fonctions` sont tracées (lever=False) ou neutralisées (lever=True).
-    ① RÔLE — Le geste élémentaire. ② CONTEXTE D'APPEL — `prouver`, par les fils de ThreadPoolExecutor.
-    ③ ENTRÉE — la racine, les références, « FICHIER.py:CAS », `lever`, le délai, le contrat. ④ CONDITIONS D'ENTRÉE —
-    le fichier existe et parle le protocole (vérifié avant). ⑤ SORTIE — UNE valeur : {code, vues (triées), sortie,
-    impossible} ; `impossible` est la raison d'une neutralisation impossible ("" sinon). [rend: 1]
-    ⑥ TRAITEMENT — `copie_neutralisee`, `jouer_un_cas`, copie effacée. ⑦ UNITÉ — secondes. ⑧ POURQUOI — ⑧ du programme.
-    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — copie jetable, processus. ⑪ TERMINAISON — bornée par `delai`. [sort: non]"""
+    ① RÔLE — Le geste élémentaire.
+    ② CONTEXTE D'APPEL — `prouver`, par les fils de ThreadPoolExecutor.
+    ③ ENTRÉE — `racine` : la racine, `fonctions` : les références, `epreuve` : « FICHIER.py:CAS », `lever`, `delai` :
+      le délai, `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — le fichier existe et parle le protocole (vérifié avant).
+    ⑤ SORTIE — UNE valeur : {code, vues (triées), sortie, impossible} ; `impossible` est la raison d'une
+      neutralisation impossible ("" sinon).
+    [rend: 1]
+    ⑥ TRAITEMENT — `copie_neutralisee`, `jouer_un_cas`, copie effacée.
+    ⑦ UNITÉ — secondes.
+    ⑧ POURQUOI — ⑧ du programme.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — copie jetable, processus.
+    ⑪ TERMINAISON — bornée par `delai`.
+    [sort: non]"""
     d, pourquoi = copie_neutralisee(racine, list(fonctions), lever, C)
     if d is None:
         return {"code": None, "vues": [], "sortie": "", "impossible": pourquoi}
@@ -408,10 +517,19 @@ def _jeu(racine, fonctions, epreuve, lever, delai, C):
 
 
 def _protocole(racine, epreuve, C):
-    """Rend "" si le cas peut se jouer seul, sinon la raison. ① RÔLE — ne jamais lancer un fichier qui jouerait tout.
-    ② CONTEXTE D'APPEL — `prouver`. ③ ENTRÉE — la racine, « FICHIER.py:CAS », le contrat. ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — forme, fichier présent, `parle_le_protocole`. ⑦ UNITÉ — —.
-    ⑧ POURQUOI — ⑧ du programme (UN CAS SEUL). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main.
+    """Rend "" si le cas peut se jouer seul, sinon la raison.
+    ① RÔLE — ne jamais lancer un fichier qui jouerait tout.
+    ② CONTEXTE D'APPEL — `prouver`.
+    ③ ENTRÉE — `racine` : la racine, `epreuve` : « FICHIER.py:CAS », `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — forme, fichier présent, `parle_le_protocole`.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — ⑧ du programme (UN CAS SEUL).
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     if ":" not in epreuve:
         return "forme fausse (attendu FICHIER.py:CAS)"
@@ -427,18 +545,25 @@ def _protocole(racine, epreuve, C):
 
 def juger_un_cas(epreuve, fonctions, refus, trace, seules):
     """Rend le jugement d'un cas à partir de ses jeux.
-    ① RÔLE — La règle de la preuve, à UN endroit. ② CONTEXTE D'APPEL — `prouver`. ③ ENTRÉE — le cas ; les fonctions de
-      la ligne ; `refus` (raison de protocole, "" sinon) ; `trace` : le jeu tracé (`_jeu`) ; `seules` : {fonction : jeu
-      neutralisé de CETTE fonction seule} pour les fonctions atteintes au jeu tracé.
+    ① RÔLE — La règle de la preuve, à UN endroit.
+    ② CONTEXTE D'APPEL — `prouver`.
+    ③ ENTRÉE — `epreuve` : le cas ; `fonctions` : les fonctions de la ligne ; `refus` (raison de protocole, "" sinon) ;
+      `trace` : le jeu tracé (`_jeu`) ; `seules` : {fonction : jeu neutralisé de CETTE fonction seule} pour les
+      fonctions atteintes au jeu tracé.
     ④ CONDITIONS D'ENTRÉE — —.
     ⑤ SORTIE — UNE valeur : {epreuve, code_sans, atteintes_sans, seules : {fonction : {code, atteinte}},
-      mordent_seules, mord (vrai, faux, None = non éprouvé), pourquoi}. [rend: 1]
+      mordent_seules, mord (vrai, faux, None = non éprouvé), pourquoi}.
+      [rend: 1]
     ⑥ TRAITEMENT — ① refus → None · ② jeu tracé : code 1 → faux « rouge SANS sabotage » ; autre que 0 → None · ③ une
       fonction mord seule si son jeu sort 1 ET qu'elle est dans sa trace · ④ aucune ne mord : faux, « ne mord pas »
       (tous verts), « rouge sans avoir atteint » (un 1 sans trace), « n'a pas pu se jouer » (autre code), ou None si
       une neutralisation était impossible · ⑤ sinon vrai.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — ⑧ du programme. ⑨ CE QUI CLOCHE — (6), (7) du programme. ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — ⑧ du programme.
+    ⑨ CE QUI CLOCHE — (6), (7) du programme.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     r = {"epreuve": epreuve, "code_sans": None, "atteintes_sans": [], "seules": {}, "mordent_seules": [],
          "mord": None, "pourquoi": ""}
     if refus:
@@ -479,18 +604,25 @@ def juger_un_cas(epreuve, fonctions, refus, trace, seules):
 
 def prouver(racine, chemin_grille=None, chemin_recu=None, lignes_voulues=None, delai=900, dire=print, paralleles=2):
     """Éprouve les lignes BRANCHÉES et écrit le reçu.
-    ① RÔLE — Le tout (① du programme). ② CONTEXTE D'APPEL — `main` ; l'épreuve du prouveur ; l'épreuve de la grille.
+    ① RÔLE — Le tout (① du programme).
+    ② CONTEXTE D'APPEL — `main` ; l'épreuve du prouveur ; l'épreuve de la grille.
     ③ ENTRÉE — `racine` ; `chemin_grille`, `chemin_recu` (défauts du contrat sous la racine) ; `lignes_voulues` :
       None (toutes les BRANCHÉES) ou une liste d'identifiants ; `delai` (secondes) ; `dire` : où écrire le déroulé ;
       `paralleles` : jeux menés en même temps.
-    ④ CONDITIONS D'ENTRÉE — ④ du programme. ⑤ SORTIE — UNE valeur : le reçu (dictionnaire), déjà écrit. [rend: 1]
+    ④ CONDITIONS D'ENTRÉE — ④ du programme.
+    ⑤ SORTIE — UNE valeur : le reçu (dictionnaire), déjà écrit.
+    [rend: 1]
     ⑥ TRAITEMENT — ① état du dépôt AVANT · ② les jeux TRACÉS, un par couple
       (fonctions de la ligne, cas) distinct · ③ les jeux NEUTRALISÉS, un par couple (fonction atteinte, cas) distinct —
       partagés entre les lignes : même code, même sabotage, même cas, même résultat · ④ le jugement de chaque cas
       (`juger_un_cas`), le verdict de chaque ligne (une REFUSÉE l'emporte sur une NON_ÉPROUVÉE) · ⑤ état du dépôt APRÈS :
       différent → DepotSaliParLePassage, aucun reçu · ⑥ empreintes (calculées par le contrôleur), sceau, écriture.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — ⑧ du programme. ⑨ CE QUI CLOCHE — ⑨ du programme. ⑩ EFFET — ⑩ du programme.
-    ⑪ TERMINAISON — rend la main ; lève si la grille ne se lit pas ou si le dépôt a changé. [sort: non]"""
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — ⑧ du programme.
+    ⑨ CE QUI CLOCHE — ⑨ du programme.
+    ⑩ EFFET — ⑩ du programme.
+    ⑪ TERMINAISON — rend la main ; lève si la grille ne se lit pas ou si le dépôt a changé.
+    [sort: non]"""
     C, G = contrat(), controleur()
     racine = os.path.abspath(racine)
     chemin_grille = chemin_grille or os.path.join(racine, C.GRILLE_R505)
@@ -569,9 +701,19 @@ def prouver(racine, chemin_grille=None, chemin_recu=None, lignes_voulues=None, d
 
 
 def ecrire_le_recu(recu, chemin_recu):
-    """Écrit le reçu (JSON, clés triées). ① RÔLE — une seule écriture. ② CONTEXTE D'APPEL — `prouver`, `extraire_le_recu`.
-    ③ ENTRÉE — le reçu, le chemin. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune. [rend: 0] ⑥ TRAITEMENT — json.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — R-708. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit un fichier. ⑪ TERMINAISON — rend la main.
+    """Écrit le reçu (JSON, clés triées).
+    ① RÔLE — une seule écriture.
+    ② CONTEXTE D'APPEL — `prouver`, `extraire_le_recu`.
+    ③ ENTRÉE — `recu` : le reçu, `chemin_recu` : le chemin.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — aucune.
+    [rend: rien]
+    ⑥ TRAITEMENT — json.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-708.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — écrit un fichier.
+    ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     os.makedirs(os.path.dirname(os.path.abspath(chemin_recu)), exist_ok=True)
     with open(chemin_recu, "w", encoding="utf-8") as f:
@@ -583,11 +725,16 @@ def extraire_le_recu(chemin_sortie, chemin_recu):
     """Lit le reçu imprimé dans une sortie capturée (SORTIE.txt rapatriée), vérifie son sceau, l'écrit au chemin du reçu.
     ① RÔLE — Le retour du reçu du circuit des épreuves longues au dépôt privé, par ce qui existe (A-1120).
     ② CONTEXTE D'APPEL — `main --extraire-le-recu`, par le Chat, après `rapatrier_les_epreuves_longues.py`.
-    ③ ENTRÉE — le chemin de SORTIE.txt, le chemin du reçu. ④ CONDITIONS D'ENTRÉE — les deux marques
-    (CONTRATS.MARQUES_DU_RECU_IMPRIME) présentes une fois chacune.
-    ⑤ SORTIE — UNE valeur : le reçu. [rend: 1] ⑥ TRAITEMENT — couper entre les marques ; json ; sceau recalculé égal.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — Le joueur du circuit ne pousse que sa sortie et RESULTAT.json : le reçu voyage dans la
-    sortie. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit le reçu. ⑪ TERMINAISON — rend la main ou lève (ValueError).
+    ③ ENTRÉE — `chemin_sortie` : le chemin de SORTIE.txt, `chemin_recu` : le chemin du reçu.
+    ④ CONDITIONS D'ENTRÉE — les deux marques (CONTRATS.MARQUES_DU_RECU_IMPRIME) présentes une fois chacune.
+    ⑤ SORTIE — UNE valeur : le reçu.
+    [rend: 1]
+    ⑥ TRAITEMENT — couper entre les marques ; json ; sceau recalculé égal.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Le joueur du circuit ne pousse que sa sortie et RESULTAT.json : le reçu voyage dans la sortie.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — écrit le reçu.
+    ⑪ TERMINAISON — rend la main ou lève (ValueError).
     [sort: non]"""
     C, G = contrat(), controleur()
     texte = open(chemin_sortie, encoding="utf-8", errors="replace").read()
@@ -602,10 +749,20 @@ def extraire_le_recu(chemin_sortie, chemin_recu):
 
 
 def _paris():
-    """Le fuseau de Paris. ① RÔLE — l'horodatage du reçu. ② CONTEXTE D'APPEL — `prouver`. ③ ENTRÉE — —.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un tzinfo. [rend: 1] ⑥ TRAITEMENT — ZoneInfo, sinon UTC.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — instructions : horodatage Europe/Paris. ⑨ CE QUI CLOCHE — sans base de fuseaux, l'heure
-    est en UTC (écrite telle). ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    """Le fuseau de Paris.
+    ① RÔLE — l'horodatage du reçu.
+    ② CONTEXTE D'APPEL — `prouver`.
+    ③ ENTRÉE — —.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : un tzinfo.
+    [rend: 1]
+    ⑥ TRAITEMENT — ZoneInfo, sinon UTC.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — instructions : horodatage Europe/Paris.
+    ⑨ CE QUI CLOCHE — sans base de fuseaux, l'heure est en UTC (écrite telle).
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     try:
         from zoneinfo import ZoneInfo
         return ZoneInfo("Europe/Paris")
@@ -614,11 +771,20 @@ def _paris():
 
 
 def main():
-    """La ligne de commande. ① RÔLE — ② du programme. ② CONTEXTE D'APPEL — la ligne de commande. ③ ENTRÉE — sys.argv
-    (③ du programme). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — le code (⑤ du programme). [rend: rien] ⑥ TRAITEMENT —
-    options, `prouver` (ou `extraire_le_recu`), bilan, reçu imprimé sur demande. ⑦ UNITÉ — —. ⑧ POURQUOI — R-734.
-    ⑨ CE QUI CLOCHE — une option inconnue : code 3. ⑩ EFFET — écrit le reçu, affiche. ⑪ TERMINAISON — sort,
-    toujours. [sort: oui]"""
+    """La ligne de commande.
+    ① RÔLE — ② du programme.
+    ② CONTEXTE D'APPEL — la ligne de commande.
+    ③ ENTRÉE — sys.argv (③ du programme).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — le code (⑤ du programme).
+    [rend: rien]
+    ⑥ TRAITEMENT — options, `prouver` (ou `extraire_le_recu`), bilan, reçu imprimé sur demande.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-734.
+    ⑨ CE QUI CLOCHE — une option inconnue : code 3.
+    ⑩ EFFET — écrit le reçu, affiche.
+    ⑪ TERMINAISON — sort, toujours.
+    [sort: oui]"""
     args, opts = sys.argv[1:], {}
     while args:
         a = args.pop(0)

@@ -49,6 +49,14 @@ CLE_DU_FILTRE_LARGE = "hasard_filtre_large_70"     # la ligne attendue dans les 
 # A-1133 (Jean-Luc, 28-11-2026 à 22h57) : le plafond du nombre de tirages, 1 000 000 ; au-delà, INCONNU, dit. La valeur
 # vit dans donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv (contrat CLES_DES_SEUILS_EN_ATTENTE), jamais ici (R-728).
 CLE_DU_PLAFOND = "tirages_du_hasard_maximum"
+# E4-2 (lot essai-e42, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑥) : le NOMBRE FIXE de tirages du jour au
+# hasard sur les 70 % (filtre large), le MÊME au banc qui calibre la largeur et dans la moulinette qui l'applique — écrit
+# ICI une fois (R-708 : deux écritures d'une même chose divergent toujours), lu par BANC_DES_STRATEGIES_SIMULEES et
+# JOUER_LES_VERSIONS. Raison du nombre (expert E4-2, §③ 6) : `nombre_de_tirages(L)` ne donne que le MINIMUM (3 tirages
+# pour L = 0,50), trop grossier pour un tri ; avec 199 tirages, la résolution 1 ÷ 199 ≈ 0,005 passe sous la plus petite
+# largeur comparée (0,05) et l'erreur de Monte-Carlo vaut √(0,2 × 0,8 ÷ 199) ≈ 0,028 à p = 0,2. CHOIX TECHNIQUE (le
+# banc B1 tirait déjà 199 fois, `TIRAGES_DU_HASARD_70` d'avant ce lot), ce n'est pas un seuil de la loi.
+TIRAGES_DU_FILTRE_LARGE = 199
 
 
 def nombre_de_tirages(seuil):
@@ -152,6 +160,118 @@ def tirer_le_jour_au_hasard(ops, cours, univers, entree, admis, periode, decoupa
                            periode=periode, decoupage=decoupage)
 
 
+def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None, bareme=None, memoire=None,
+                        seances=None):
+    """Rend la mécanique d'achat-sortie et la règle d'achat que le jour au hasard rejoue : (entree, admis).
+
+    ① RÔLE — Écrire UNE fois (R-708) l'achat imaginaire du jour au hasard : le même achat, la même sortie, les mêmes
+      frais et le même glissement que la version (lot V, A-1068 (c) : « le coût mesuré est AJOUTÉ au calcul des
+      gains »). Avant ce lot (05-12-2026), il était écrit trois fois : le juge (`JUGER_UNE_FICHE._hasard`, deux lambdas),
+      le banc (`entree_de`, avec mémoire) et, demain, la moulinette (superviseur R-759 du 05-12-2026, condition ⑤).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._hasard` (les 30 %, sans mémoire) ; `JOUER_LES_VERSIONS.condition_e4_2_70`
+      (les 70 %, mémoire partagée entre les versions d'un passage) ; `BANC_DES_STRATEGIES_SIMULEES._jouer_une_idee`
+      (mémoire par idée) ; les épreuves du lot E4-2 (E3, E4, E10).
+    ③ ENTRÉE — `juge` : le module JUGE_DES_STRATEGIES de l'appelant (il porte `jouer_une_entree` et `achat_admis` ; passé
+      en paramètre pour que ce module n'importe pas le juge, qui ne l'importe pas non plus) · `cours` : {clé : séances}
+      — pour la moulinette, les cours COUPÉS à la dernière séance de la partie de réglage (A-1078 : jamais les cours
+      entiers) · `tp`, `sl`, `h` : objectif, stop (fractions) et horizon (séances, ou `COMMUN.HORIZON_AUCUNE`) de la
+      version · `mod_pos` : le module des positions · `lecture` : la lecture du lecteur unique (None au banc, monde
+      fictif) · `recu` : le reçu du jeu (jeton d'essai ou de réglage) — EXIGÉ par `jouer_une_entree` dans la fenêtre du
+      regard unique 2000-2023 (mesuré par le superviseur le 05-12-2026, M0 : sans reçu, RegardNonInscrit) · `bareme` :
+      None pour le barème des verdicts (celui des résultats), sinon un nom · `memoire` : None (aucune) ou un
+      dictionnaire que l'appelant garde vivant le temps où `cours`, `lecture` et `recu` ne changent pas · `seances` :
+      le calendrier passé à `jouer_une_entree` (le banc : les dates du monde fictif), sinon None.
+    ④ CONDITIONS D'ENTRÉE — Une même `memoire` servie avec d'autres `cours`, `lecture` ou `recu` lève ValueError au
+      premier appel d'`entree` : la mémoire ne vaut que pour UN jeu de données.
+    ⑤ SORTIE — DEUX valeurs : `entree(v, j)` → l'opération au GAIN JUGÉ (`MODULE_JUGEMENT.operation_au_gain_juge`,
+      glissement payé), ou None (achat non joué : dernière séance) ; `admis(v, j)` → vrai si l'achat est permis
+      (`juge.achat_admis`, dans l'indice ce jour-là quand la lecture le demande).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① sans mémoire : `entree` appelle `juge.jouer_une_entree(v, cours[v], j, tp, sl, h, mod_pos, lecture,
+      bareme, recu[, seances=…])` puis `operation_au_gain_juge` · ② avec mémoire : la case de la mémoire est
+      `memoire[(tp, sl, h, bareme)][(v, j)]` — un achat (v, j) d'une version de mêmes (objectif, stop, horizon, barème)
+      donne la même opération (la mécanique ne lit rien d'autre de la version) ; la mémoire porte aussi, sous la clé
+      `MEMOIRE_DU_CONTEXTE`, l'identité de (cours, lecture, recu) du premier appel, confrontée à chaque appel d'`entree`.
+    ⑦ UNITÉ — Euros pour 100 000 € par opération ; rangs de séance.
+    ⑧ POURQUOI — R-708 (une seule mécanique) ; mesuré par le superviseur le 05-12-2026 (M1) : la mémoire ne change AUCUN
+      gain (« mêmes gains True ») et ramène 199 tirages de 16,1 s à 0,94 s sur 400 opérations ; partagée par (tp, sl,
+      h), elle sert toutes les versions de mêmes réglages de sortie d'un passage de la moulinette.
+    ⑨ CE QUI CLOCHE — ① La mémoire n'est jamais vidée : sa taille croît avec le nombre d'achats distincts tirés (au plus
+      valeurs × séances par réglage de sortie) ; sa mémoire vive n'est PAS mesurée (superviseur §3.6, à mesurer à
+      l'épreuve ChronoEssai). ② La clé suppose que `jouer_une_entree` ne lit de la version que (tp, sl, h) et le barème :
+      si sa signature grandissait (un réglage de vente de plus), la clé devrait grandir avec elle — l'épreuve E10
+      rougit quand la clé perd un champ, pas quand la signature en gagne un. ③ La règle d'achat `admis` n'est pas mise
+      en mémoire (elle ne coûte presque rien).
+    ⑩ EFFET — `entree` remplit la mémoire ; exécute le module des positions.
+    ⑪ TERMINAISON — Rend la main ; `entree` et `admis` rendent la main (la mécanique du juge est bornée par l'horizon et
+      les séances).
+      [sort: non]
+    """
+    sup = {} if seances is None else {"seances": seances}
+    contexte = (id(cours), id(lecture), id(recu))
+    case = None
+    if memoire is not None:
+        case = memoire.setdefault((tp, sl, h, bareme), {})
+
+    def entree(v, j):
+        """Rend l'achat imaginaire (v, j) au gain jugé, ou None.
+
+        ① RÔLE — Un achat du jour au hasard, par la mécanique de la version.
+        ② CONTEXTE D'APPEL — `MODULE_JUGEMENT.etalon_hasard` (une fois par achat tiré) ; les épreuves.
+        ③ ENTRÉE — `v` : la clé de la valeur dans `cours` · `j` : le rang de la séance d'ACHAT (le signal est j − 1).
+        ④ CONDITIONS D'ENTRÉE — `v` est une clé de `cours` ; avec mémoire, le contexte n'a pas changé (sinon ValueError).
+        ⑤ SORTIE — UNE valeur : l'opération (dictionnaire, `net` = gain jugé) ou None.
+          [rend: 1]
+        ⑥ TRAITEMENT — confronter le contexte ; chercher en mémoire ; sinon jouer, convertir, ranger.
+        ⑦ UNITÉ — Euros.
+        ⑧ POURQUOI — Les tirages reviennent souvent sur les mêmes achats (M1 du superviseur : 9 950 appels pour 3 235
+          achats distincts sur 50 opérations).
+        ⑨ CE QUI CLOCHE — L'opération rangée est rendue telle quelle à chaque appel (même objet) : `etalon_hasard` ne la
+          modifie pas (lu le 05-12-2026 : il ne lit que `net` et `est_non_terminee`).
+        ⑩ EFFET — Remplit la mémoire.
+        ⑪ TERMINAISON — Rend la main, ou lève ValueError, RegardNonInscrit (garde du regard unique, sans reçu).
+          [sort: non]
+        """
+        if case is not None:
+            vu = memoire.setdefault(MEMOIRE_DU_CONTEXTE, contexte)
+            if vu != contexte:
+                raise ValueError("mecanique_du_tirage : la mémoire a servi à d'autres cours, une autre lecture ou un "
+                                 "autre reçu : elle ne vaut que pour un jeu de données")
+            if (v, j) in case:
+                return case[(v, j)]
+        o = J.operation_au_gain_juge(juge.jouer_une_entree(v, cours[v], j, tp, sl, h, mod_pos, lecture, bareme, recu,
+                                                           **sup))
+        if case is not None:
+            case[(v, j)] = o
+        return o
+
+    def admis(v, j):
+        """Dit si l'achat (v, j) est permis par la règle d'achat du juge.
+
+        ① RÔLE — La règle d'achat de la version, pour le tirage.
+        ② CONTEXTE D'APPEL — `MODULE_JUGEMENT.etalon_hasard` ; les épreuves.
+        ③ ENTRÉE — `v` : clé de la valeur · `j` : rang de la séance d'achat.
+        ④ CONDITIONS D'ENTRÉE — `v` est une clé de `cours`.
+        ⑤ SORTIE — UNE valeur : un booléen.
+          [rend: 1]
+        ⑥ TRAITEMENT — `juge.achat_admis(v, cours[v], j, lecture)`.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — R-708 : la règle du juge, jamais recopiée.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        return juge.achat_admis(v, cours[v], j, lecture)
+
+    return entree, admis
+
+
+# La clé de la mémoire de `mecanique_du_tirage` où se range l'identité du jeu de données (aucun quadruplet de réglages
+# ne peut lui être égal : c'est un texte).
+MEMOIRE_DU_CONTEXTE = "contexte (cours, lecture, reçu)"
+
+
 def types_sans_operation(rendu):
     """Rend les types de marché où la version n'a aucune opération : rien à tirer, affiché.
 
@@ -182,15 +302,21 @@ def largeur_du_filtre_large(racine):
     ② CONTEXTE D'APPEL — `controle_2` sur les 70 %, quand l'appelant ne la passe pas.
     ③ ENTRÉE — `racine` : la racine d'un dépôt ou d'une copie.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : la largeur (une probabilité) ou None, et la raison (vide si la largeur est rendue).
+    ⑤ SORTIE — DEUX valeurs : la largeur (une probabilité dans ]0, 1[) ou None, et la raison (vide si la largeur est
+      rendue).
       [rend: 2]
     ⑥ TRAITEMENT — `MODULE_JUGEMENT.table_des_seuils_en_attente(racine)` puis `seuil_de_la_loi` sur
-      `hasard_filtre_large_70`.
+      `hasard_filtre_large_70` ; depuis le lot E4-2 (05-12-2026), une valeur lue hors de ]0, 1[ est refusée (None et la
+      raison) : la table ne connaît pas le domaine de cette clé (`DOMAINES_DES_CLES_DE_LA_TABLE` la lit « positif »), et
+      une largeur de 1 ou plus ne filtre rien.
     ⑦ UNITÉ — Une probabilité.
     ⑧ POURQUOI — A-1081 : « la largeur du filtre des 70 % est à fixer par programme et à éprouver par simulation
-      (fausses stratégies sans avantage) avant de servir ». Elle ne s'invente pas dans le code (R-728, R-754).
-    ⑨ CE QUI CLOCHE — À ce jour la ligne n'existe pas : le filtre large rend INCONNU tant que la simulation n'est pas
-      faite et la largeur décidée (BACKLOG).
+      (fausses stratégies sans avantage) avant de servir ». Elle ne s'invente pas dans le code (R-728, R-754). A-1301
+      (Jean-Luc, 05-12-2026 vers 01h05) : sa VALEUR est calculée par le banc (`BANC_DES_STRATEGIES_SIMULEES
+      --fixer-la-largeur`), seul écrivain de la ligne.
+    ⑨ CE QUI CLOCHE — Depuis le lot E4-2 la ligne existe et porte « EN ATTENTE DU BANC (A-1301) » : `seuil_de_la_loi` la
+      refuse (« n'est pas un nombre ») ; le filtre reste INCONNU et le tri s'arrête (code 1) tant que le banc n'a pas
+      écrit la valeur.
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -204,62 +330,48 @@ def largeur_du_filtre_large(racine):
                       "et à éprouver par simulation (fausses stratégies sans avantage) avant de servir » (A-1081)"
                       % CLE_DU_FILTRE_LARGE)
     largeur, raison = J.seuil_de_la_loi(table, CLE_DU_FILTRE_LARGE)
+    if largeur is not None and not 0.0 < largeur < 1.0:
+        return None, "largeur du filtre large %r hors de ]0, 1[ : refusée (A-1301)" % (largeur,)
     return largeur, raison
 
 
-def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeur=""):
-    """Rend l'état du contrôle 2 « mieux que le hasard » sur les 70 % (filtre large) ou les 30 % (preuve stricte).
+def mesurer_le_hasard(ops, rendu, calculer=True):
+    """Mesure p, la part des tirages du jour au hasard qui font aussi bien que la version, sans la juger à une barre.
 
-    ① RÔLE — Juger la part des tirages du même type, mesuré le jour même, qui font aussi bien que la version, à la
-      barre de la partie (A-1081) ; afficher les types sans opération.
-    ② CONTEXTE D'APPEL — Le juge : `MODULE_JUGEMENT.grille_de_validation`, contrôle ⑥, `part="30"` (branché à la
-      réunion I1 du 28-11-2026) ; la moulinette (étape 4, `part="70"`) : PAS ENCORE branchée ; les épreuves.
-    ③ ENTRÉE — `ops` : les opérations réelles (case `net`, en euros) · `rendu` : celui de `tirer_le_jour_au_hasard`
-      sur ces mêmes opérations · `part` : « 70 » ou « 30 » · `k` : le nombre d'essais de
-      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.compter_les_essais` (clé « k »), exigé sur les 30 % · `table` : la table de
-      la loi (`MODULE_JUGEMENT.table_de_la_loi`), exigée sur les 30 % · `largeur` : la barre du filtre large (de
-      `largeur_du_filtre_large`), exigée sur les 70 % ; `raison_largeur` : la raison rendue avec une largeur None.
-    ④ CONDITIONS D'ENTRÉE — `part` hors de {« 70 », « 30 »} lève ValueError.
-    ⑤ SORTIE — UNE valeur : un dictionnaire {etat : PASSE, BLOQUE ou INCONNU ; valeur : p ou None ; seuil ; raison ;
-      barre : « filtre large (70 %) » ou « preuve stricte 0,05 ÷ k (30 %) » ; tirages ; types_sans_operation ;
-      operations_par_type ; operations_sans_type ; operations_exclues_sans_type : le nombre d'opérations EXCLUES parce
-      que leur jour n'a pas de type mesuré le jour même (A-1117), AFFICHÉ ; None si le rendu ne le dit pas ;
-      operations_absentes_du_decoupage : le nombre d'opérations dont le jour MANQUE dans le découpage (A-1118 (b)) ;
-      None si le rendu ne le dit pas ; depuis le lot I1FIX2 (28-11-2026) : achats_tires_non_termines (achats tirés
-      encore ouverts, remplacés, D4), operations_sans_achat_termine (la borne d'A-1128), operations_de_la_version
-      (opérations comparées, après l'exclusion d'A-1117) et operations_moyennes_par_tirage (A-1128, « à mesurer »)}.
+    ① RÔLE — La MESURE du contrôle 2 « mieux que le hasard », séparée du jugement (superviseur R-759 du 05-12-2026,
+      condition ① : avant ce lot, `controle_2` rendait INCONNU AVANT de calculer p dès que la barre manquait ; la
+      moulinette, qui doit ÉCRIRE p sans connaître la largeur, ne pouvait pas l'obtenir sans passer une largeur
+      factice — une rustine). Toutes les gardes d'avant y sont, dans le même ordre.
+    ② CONTEXTE D'APPEL — `controle_2` ; `JOUER_LES_VERSIONS.condition_e4_2_70` (la case `p_hasard_70`) ;
+      `BANC_DES_STRATEGIES_SIMULEES._jouer_une_idee` ; les épreuves (E1).
+    ③ ENTRÉE — `ops` : les opérations réelles de la version (cases `date_signal`, `net` en euros) · `rendu` : celui de
+      `tirer_le_jour_au_hasard` sur ces mêmes opérations · `calculer` : vrai par défaut ; faux pour ne rendre que les
+      cases affichées (raison « non calculé »), sans garde ni p — ce que `controle_2` affiche quand la barre manque,
+      comme avant le lot E4-2 (il ne calculait rien alors).
+    ④ CONDITIONS D'ENTRÉE — Chaque opération porte `date_signal` et, si le rendu passe les gardes, `net`.
+    ⑤ SORTIE — UNE valeur : {valeur : p ou None ; tirages : le nombre de tirages exploités par `p_du_hasard` ou None ;
+      raison : vide si p est mesuré, sinon la garde qui l'empêche ; cases : les cases affichées par `controle_2` (les
+      types sans opération, les opérations exclues sans type (A-1117), absentes du découpage (A-1118 (b)), les achats
+      tirés non terminés, la borne d'A-1128, les opérations comparées, la moyenne par tirage, les tirages du rendu)}.
       [rend: 1]
-    ⑥ TRAITEMENT — ① la barre : sur les 30 %, `seuil_de_la_loi(table, "seuil_du_hasard", k)` ; sur les 70 %, `largeur`
-      · ② A-1117 et A-1118 (a) (28-11-2026) : les opérations dont la date de signal est dans `signaux_sans_type` du
-      rendu (jour typé « INCONNU » : première année des données) sont EXCLUES, leur nombre est rendu ; A-1118 (b) : les
-      opérations dont la date est dans `signaux_absents_du_decoupage` (jour qui MANQUE au fichier de l'indice) sont
-      comptées · ③ INCONNU si la barre manque, si aucune opération ne reste, si le rendu ne dit pas quels signaux sont
-      sans type ou absents du découpage, si la barre exige plus de tirages que le plafond d'A-1133 ou si ce plafond est illisible (lot
-      I1FIX3), si UNE
-      opération tombe un jour absent du découpage (A-1118 (b), décision de
-      Jean-Luc du 28-11-2026 à 15h48 : « 1 »), si le rendu ne dit pas la borne d'A-1128 ou si une opération a été
-      tirée dans un type sans plus aucun achat qui se termine (A-1128, Jean-Luc, 28-11-2026 à 19h30, « 1 »), si une
-      opération TYPÉE n'a rien à tirer dans son
-      type (DÉL-D26), ou si 1 ÷ tirages ne passe pas sous la barre (DÉL-D38) · ④ p par `MODULE_JUGEMENT.p_du_hasard`
-      sur le gain net des opérations GARDÉES (celles que le tirage a remplacées) ; PASSE si p < barre, sinon BLOQUE.
-    ⑦ UNITÉ — p et barres sont des probabilités ; gains en EUROS.
-    ⑧ POURQUOI — Deux barres (A-1081) : sur les 70 %, une barre stricte éliminerait de vraies bonnes versions avant le
-      juge ; sur les 30 %, la preuve stricte est la seule qui décide. 0,05 ÷ k sur les 30 % (A-1070, A-1095 corrigée).
-    ⑨ CE QUI CLOCHE — ① Un tirage qui joue moins d'opérations que la version a une somme plus petite, ce qui avantage
-      la version. Depuis le lot I1FIX3 (I1-10, 29-11-2026), en mode « meme_type », l'achat tiré à la dernière séance
-      est remplacé comme tout achat non terminé (`MODULE_JUGEMENT.etalon_hasard`) : chaque tirage joue chacune des
-      opérations comparées, ou le contrôle est INCONNU (sans type exclu des deux côtés, jour absent, type sans achat
-      tirable, borne d'A-1128) ; la moyenne par tirage reste AFFICHÉE, non confrontée. Sur les 70 %, le plafond d'A-1133 n'est confronté que si la
-      table est passée (la moulinette n'est pas branchée). ② La largeur du filtre large n'existe pas encore (A-1081). ③ A-1117
-      était une application par le Chat de la règle de Jean-Luc d'A-1113 ; A-1118 (Jean-Luc, 28-11-2026 à 15h48) la
-      confirme pour la première année et la refuse pour les jours absents du fichier de l'indice.
+    ⑥ TRAITEMENT — ① compter les opérations un jour ABSENT du découpage (A-1118 (b)), AVANT l'exclusion · ② exclure les
+      opérations un jour SANS TYPE (A-1117, A-1118 (a)), compter les exclues · ③ dans cet ordre, rendre une raison si :
+      aucune opération ne reste ; le rendu n'est pas tiré dans le même type (mode autre que « meme_type ») ; il ne dit
+      pas ses signaux sans type ; il ne dit pas ses signaux absents du découpage ; une opération tombe un jour absent
+      (A-1118 (b), Jean-Luc 28-11-2026 à 15h48) ; il ne dit pas la borne d'A-1128 ; la borne n'est pas nulle (A-1128,
+      Jean-Luc 28-11-2026 à 19h30) ; une opération typée n'a rien à tirer dans son type (DÉL-D26) · ④ sinon p par
+      `MODULE_JUGEMENT.p_du_hasard` sur le gain net des opérations GARDÉES.
+    ⑦ UNITÉ — p : une probabilité ; gains en EUROS.
+    ⑧ POURQUOI — R-708 : une seule mesure, lue par le juge (30 %), la moulinette et le banc (70 %).
+    ⑨ CE QUI CLOCHE — ① La garde « aucune opération après l'exclusion » d'avant ce lot n'était jamais atteinte (la
+      première garde « aucune opération » porte déjà sur les opérations GARDÉES) : elle est retirée, sans effet — le
+      témoin figé d'E1 le prouve (263 cas, mêmes sorties). ② Le tirage par opération indépendante est indulgent quand
+      les achats sont groupés dans le temps (expert E4-2, §① ; case « achats groupés » du banc) : consigné, non réparé
+      ici (R-752 ⑨).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    if part not in ("70", "30"):
-        raise ValueError("controle_2 : part « 70 » ou « 30 », reçu %r" % (part,))
-    barre = "filtre large (70 %)" if part == "70" else "preuve stricte 0,05 ÷ k (30 %)"
     sans = types_sans_operation(rendu)
     sans_type = (rendu or {}).get("signaux_sans_type") if isinstance(rendu, dict) else None
     absents = (rendu or {}).get("signaux_absents_du_decoupage") if isinstance(rendu, dict) else None
@@ -276,19 +388,163 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
         gardees = [o for o in (ops or []) if o.get("date_signal") not in dates_sans_type]
         exclues = len(ops or []) - len(gardees)
         ops = gardees
-    base = {"barre": barre, "types_sans_operation": sans,
-            "operations_par_type": (rendu or {}).get("operations_par_type"),
-            "operations_sans_type": (rendu or {}).get("operations_sans_type"),
-            "operations_exclues_sans_type": exclues,
-            "operations_absentes_du_decoupage": absentes,
-            # D4 du relecteur neuf de I1FIX (lot I1FIX2) : le nombre « compté à part » est AFFICHÉ, jusqu'au verdict
-            "achats_tires_non_termines": (rendu or {}).get("achats_tires_non_termines"),
-            # A-1128 (décision de Jean-Luc du 28-11-2026 à 19h30) : la borne, et la mesure demandée — le nombre moyen
-            # d'opérations d'un tirage à côté de celui de la version (opérations gardées, après l'exclusion d'A-1117)
-            "operations_sans_achat_termine": (rendu or {}).get("operations_sans_achat_termine"),
-            "operations_de_la_version": len(ops or []),
-            "operations_moyennes_par_tirage": (rendu or {}).get("operations_moyennes_par_tirage"),
-            "tirages": (rendu or {}).get("n_tirages", 0)}
+    cases = {"types_sans_operation": sans,
+             "operations_par_type": (rendu or {}).get("operations_par_type"),
+             "operations_sans_type": (rendu or {}).get("operations_sans_type"),
+             "operations_exclues_sans_type": exclues,
+             "operations_absentes_du_decoupage": absentes,
+             # D4 du relecteur neuf de I1FIX (lot I1FIX2) : le nombre « compté à part » est AFFICHÉ, jusqu'au verdict
+             "achats_tires_non_termines": (rendu or {}).get("achats_tires_non_termines"),
+             # A-1128 (décision de Jean-Luc du 28-11-2026 à 19h30) : la borne, et la mesure demandée — le nombre moyen
+             # d'opérations d'un tirage à côté de celui de la version (opérations gardées, après l'exclusion d'A-1117)
+             "operations_sans_achat_termine": (rendu or {}).get("operations_sans_achat_termine"),
+             "operations_de_la_version": len(ops or []),
+             "operations_moyennes_par_tirage": (rendu or {}).get("operations_moyennes_par_tirage"),
+             "tirages": (rendu or {}).get("n_tirages", 0)}
+
+    def fin(raison, p=None, n_t=None):
+        """Rend la mesure.
+
+        ① RÔLE — Écrire la sortie de la mesure en un seul endroit.
+        ② CONTEXTE D'APPEL — `mesurer_le_hasard`, à chacune de ses sorties.
+        ③ ENTRÉE — `raison` (vide si mesuré) · `p` · `n_t` : tirages exploités.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : le dictionnaire décrit au ⑤ de `mesurer_le_hasard`.
+          [rend: 1]
+        ⑥ TRAITEMENT — réunir.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Chaque sortie porte les mêmes cases.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        return {"valeur": p, "tirages": n_t, "raison": raison, "cases": cases}
+
+    if not calculer:
+        return fin("non calculé")
+    if not ops:
+        return fin("aucune opération")
+    if not isinstance(rendu, dict) or (rendu.get("mode") is not None and rendu.get("mode") != "meme_type"):
+        return fin("le hasard reçu n'est pas tiré dans le même type de marché (mode %r)" % ((rendu or {}).get("mode"),))
+    if exclues is None:
+        return fin("le rendu du hasard ne dit pas quels signaux sont sans type (`signaux_sans_type`) : l'exclusion "
+                   "d'A-1117 ne peut pas se faire")
+    if absentes is None:
+        return fin("le rendu du hasard ne dit pas quels signaux manquent au découpage (`signaux_absents_du_decoupage`) "
+                   ": A-1118 (b) ne peut pas se vérifier")
+    if absentes:
+        return fin("%d opération(s) un jour absent du fichier de l'indice (A-1118) : le contrôle attend l'allongement "
+                   "du fichier" % absentes)
+    if rendu.get("operations_sans_achat_termine") is None:
+        return fin("le rendu du hasard ne dit pas combien d'opérations n'ont trouvé aucun achat qui se termine "
+                   "(`operations_sans_achat_termine`) : la borne d'A-1128 ne peut pas se vérifier")
+    if rendu["operations_sans_achat_termine"]:
+        return fin("%d opération(s) tirée(s) dans un type de marché qui n'a plus aucun achat qui se termine avant la fin "
+                   "des données (A-1128)" % rendu["operations_sans_achat_termine"])
+    if rendu.get("operations_sans_achat_tirable"):
+        return fin("%d opération(s) d'un type de marché sans achat tirable dans ce type (DÉL-D26)"
+                   % rendu["operations_sans_achat_tirable"])
+    p, n_t, r = J.p_du_hasard(math.fsum(o["net"] for o in ops), rendu)
+    if p is None:
+        return fin(r)
+    return fin("", p, n_t)
+
+
+def juger_la_barre(p, tirages, seuil):
+    """Juge une probabilité à une barre : PASSE si p est STRICTEMENT sous la barre, sinon BLOQUE ; INCONNU si l'un manque.
+
+    ① RÔLE — LA comparaison « p < barre » du hasard et de p70, écrite une fois (R-708 ; superviseur R-759 du 05-12-2026,
+      conditions ① et ⑥ : avant ce lot, le banc recopiait `e4["p70"] < s70`).
+    ② CONTEXTE D'APPEL — `controle_2` (barre stricte des 30 %, filtre large des 70 %) ; `TRIER_LES_VARIANTES.
+      passe_le_critere` (p70 < 1/N et p_hasard_70 < largeur) ; `BANC_DES_STRATEGIES_SIMULEES` ; les épreuves (E1, E5).
+    ③ ENTRÉE — `p` : une probabilité ou None · `tirages` : le nombre de tirages qui a donné p (contrôle DÉL-D38), ou
+      None quand p ne vient pas de tirages comptés (p70 par rééchantillonnage, dont la résolution est gardée par
+      `probabilite_que_le_gain_soit_du_hasard` elle-même) · `seuil` : la barre (probabilité) ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : l'état (« PASSE », « BLOQUE » ou « INCONNU ») et la raison (vide sauf INCONNU).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① barre absente → INCONNU · ② p absent → INCONNU · ③ tirages donnés : moins d'un tirage, ou
+      1 ÷ tirages ≥ barre → INCONNU (DÉL-D38 : « le nombre de tirages doit être assez grand pour que 1 ÷ (nombre de
+      tirages) passe sous la barre ») · ④ p < barre → PASSE, sinon BLOQUE (une p ÉGALE à la barre ne passe pas).
+    ⑦ UNITÉ — Probabilités.
+    ⑧ POURQUOI — « p70 < 1/N » (A-781, décision de Jean-Luc du 14-11-2026 à 16h52) et « PASSE si p < barre » (contrôle 2)
+      sont des inégalités STRICTES ; une seule écriture les garde strictes partout.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if seuil is None:
+        return "INCONNU", "barre absente"
+    if p is None:
+        return "INCONNU", "probabilité non mesurée"
+    if tirages is not None:
+        if isinstance(tirages, bool) or not isinstance(tirages, int) or tirages < 1:
+            return "INCONNU", "nombre de tirages illisible : %r (DÉL-D38)" % (tirages,)
+        if 1.0 / tirages >= seuil:
+            return "INCONNU", ("%d tirages : 1 ÷ tirages = %.6f ne passe pas sous la barre %.6f (DÉL-D38)"
+                               % (tirages, 1.0 / tirages, seuil))
+    return ("PASSE" if p < seuil else "BLOQUE"), ""
+
+
+def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeur=""):
+    """Rend l'état du contrôle 2 « mieux que le hasard » sur les 70 % (filtre large) ou les 30 % (preuve stricte).
+
+    ① RÔLE — Juger la part des tirages du même type, mesuré le jour même, qui font aussi bien que la version, à la
+      barre de la partie (A-1081) ; afficher les types sans opération. Depuis le lot E4-2 (05-12-2026) : la COMPOSITION
+      de `mesurer_le_hasard` (la mesure) et de `juger_la_barre` (la comparaison), sorties IDENTIQUES à celles d'avant
+      (épreuve E1, témoin figé de 263 cas).
+    ② CONTEXTE D'APPEL — Le juge : `MODULE_JUGEMENT.grille_de_validation`, contrôle ⑥, `part="30"` (branché à la
+      réunion I1 du 28-11-2026) ; le banc ; les épreuves. La moulinette (étape 4) ne l'appelle PAS : elle écrit p par
+      `mesurer_le_hasard` et le tri le juge par `juger_la_barre` (A-1301).
+    ③ ENTRÉE — `ops` : les opérations réelles (case `net`, en euros) · `rendu` : celui de `tirer_le_jour_au_hasard`
+      sur ces mêmes opérations · `part` : « 70 » ou « 30 » · `k` : le nombre d'essais de
+      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.compter_les_essais` (clé « k »), exigé sur les 30 % · `table` : la table de
+      la loi (`MODULE_JUGEMENT.table_de_la_loi`), exigée sur les 30 % · `largeur` : la barre du filtre large (de
+      `largeur_du_filtre_large`), exigée sur les 70 % ; `raison_largeur` : la raison rendue avec une largeur None.
+    ④ CONDITIONS D'ENTRÉE — `part` hors de {« 70 », « 30 »} lève ValueError.
+    ⑤ SORTIE — UNE valeur : un dictionnaire {etat : PASSE, BLOQUE ou INCONNU ; valeur : p ou None ; seuil ; raison ;
+      barre : « filtre large (70 %) » ou « preuve stricte 0,05 ÷ k (30 %) » ; tirages ; types_sans_operation ;
+      operations_par_type ; operations_sans_type ; operations_exclues_sans_type : le nombre d'opérations EXCLUES parce
+      que leur jour n'a pas de type mesuré le jour même (A-1117), AFFICHÉ ; None si le rendu ne le dit pas ;
+      operations_absentes_du_decoupage : le nombre d'opérations dont le jour MANQUE dans le découpage (A-1118 (b)) ;
+      None si le rendu ne le dit pas ; depuis le lot I1FIX2 (28-11-2026) : achats_tires_non_termines (achats tirés
+      encore ouverts, remplacés, D4), operations_sans_achat_termine (la borne d'A-1128), operations_de_la_version
+      (opérations comparées, après l'exclusion d'A-1117) et operations_moyennes_par_tirage (A-1128, « à mesurer »)}.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la barre : sur les 30 %, `seuil_de_la_loi(table, "seuil_du_hasard", k)` ; sur les 70 %, `largeur`
+      ; absente → INCONNU, sans mesure (comme avant : seules les cases affichées, `mesurer_le_hasard(…, calculer=False)`)
+      · ② la table passée (toujours sur les 30 %) : le plafond d'A-1133
+      (`plafond_des_tirages`) ; illisible, ou la barre exige plus de tirages que lui → INCONNU (lot I1FIX3) ·
+      ③ `mesurer_le_hasard(ops, rendu)` : ses gardes (A-1117, A-1118 (a)(b), mode, A-1128, DÉL-D26) → INCONNU avec sa
+      raison · ④ `juger_la_barre(p, tirages, barre)` : DÉL-D38, puis PASSE si p < barre, sinon BLOQUE.
+    ⑦ UNITÉ — p et barres sont des probabilités ; gains en EUROS.
+    ⑧ POURQUOI — Deux barres (A-1081) : sur les 70 %, une barre stricte éliminerait de vraies bonnes versions avant le
+      juge ; sur les 30 %, la preuve stricte est la seule qui décide. 0,05 ÷ k sur les 30 % (A-1070, A-1095 corrigée).
+    ⑨ CE QUI CLOCHE — ① Un tirage qui joue moins d'opérations que la version a une somme plus petite, ce qui avantage
+      la version. Depuis le lot I1FIX3 (I1-10, 29-11-2026), en mode « meme_type », l'achat tiré à la dernière séance
+      est remplacé comme tout achat non terminé (`MODULE_JUGEMENT.etalon_hasard`) : chaque tirage joue chacune des
+      opérations comparées, ou le contrôle est INCONNU (sans type exclu des deux côtés, jour absent, type sans achat
+      tirable, borne d'A-1128) ; la moyenne par tirage reste AFFICHÉE, non confrontée. Sur les 70 %, le plafond
+      d'A-1133 n'est confronté que si la table est passée. ② La largeur du filtre large attend le banc (A-1301 : ligne
+      « EN ATTENTE ») ; le tri s'arrête tant qu'elle n'est pas chiffrée. ③ A-1117 était une application par le Chat de
+      la règle de Jean-Luc d'A-1113 ; A-1118 (Jean-Luc, 28-11-2026 à 15h48) la confirme pour la première année et la
+      refuse pour les jours absents du fichier de l'indice.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if part not in ("70", "30"):
+        raise ValueError("controle_2 : part « 70 » ou « 30 », reçu %r" % (part,))
+    barre = "filtre large (70 %)" if part == "70" else "preuve stricte 0,05 ÷ k (30 %)"
+    if part == "30":
+        seuil, r = J.seuil_de_la_loi(table, CLE_DU_SEUIL_STRICT, k)
+    else:
+        seuil, r = largeur, (raison_largeur or "largeur du filtre large non fournie (A-1081)")
+    # les cases affichées d'abord, sans rien calculer : une barre absente ou un plafond dépassé rendent INCONNU AVANT
+    # toute mesure, comme avant le lot E4-2 (une opération sans `net` n'y fait donc pas tomber le contrôle)
+    mesure = mesurer_le_hasard(ops, rendu, calculer=False)
 
     def fin(etat, raison="", valeur=None, seuil=None):
         """Rend le dictionnaire de sortie du contrôle.
@@ -299,7 +555,7 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
         ④ CONDITIONS D'ENTRÉE — —
         ⑤ SORTIE — UNE valeur : le dictionnaire décrit au ⑤ de `controle_2`.
           [rend: 1]
-        ⑥ TRAITEMENT — réunir les quatre cases reçues et celles de `base`.
+        ⑥ TRAITEMENT — réunir les quatre cases reçues, la barre et les cases de la mesure.
         ⑦ UNITÉ — —
         ⑧ POURQUOI — Une sortie qui oublierait les types sans opération les tairait (A-1113).
         ⑨ CE QUI CLOCHE — —
@@ -307,12 +563,8 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
         ⑪ TERMINAISON — Rend la main.
           [sort: non]
         """
-        return {"etat": etat, "valeur": valeur, "seuil": seuil, "raison": raison, **base}
+        return {"etat": etat, "valeur": valeur, "seuil": seuil, "raison": raison, "barre": barre, **mesure["cases"]}
 
-    if part == "30":
-        seuil, r = J.seuil_de_la_loi(table, CLE_DU_SEUIL_STRICT, k)
-    else:
-        seuil, r = largeur, (raison_largeur or "largeur du filtre large non fournie (A-1081)")
     if seuil is None:
         return fin("INCONNU", r)
     if table is not None or part == "30":
@@ -324,36 +576,8 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
         if exige > plafond:
             return fin("INCONNU", "la barre %.3g exige %d tirages, au-delà du plafond de %d (A-1133) : le contrôle ne "
                        "conclut pas" % (seuil, exige, plafond), seuil=seuil)
-    if not ops:
-        return fin("INCONNU", "aucune opération", seuil=seuil)
-    if not isinstance(rendu, dict) or (rendu.get("mode") is not None and rendu.get("mode") != "meme_type"):
-        return fin("INCONNU", "le hasard reçu n'est pas tiré dans le même type de marché (mode %r)"
-                   % ((rendu or {}).get("mode"),), seuil=seuil)
-    if exclues is None:
-        return fin("INCONNU", "le rendu du hasard ne dit pas quels signaux sont sans type (`signaux_sans_type`) : "
-                   "l'exclusion d'A-1117 ne peut pas se faire", seuil=seuil)
-    if absentes is None:
-        return fin("INCONNU", "le rendu du hasard ne dit pas quels signaux manquent au découpage "
-                   "(`signaux_absents_du_decoupage`) : A-1118 (b) ne peut pas se vérifier", seuil=seuil)
-    if absentes:
-        return fin("INCONNU", "%d opération(s) un jour absent du fichier de l'indice (A-1118) : le contrôle attend "
-                   "l'allongement du fichier" % absentes, seuil=seuil)
-    if not ops:
-        return fin("INCONNU", "aucune opération après l'exclusion de %d opération(s) sans type (A-1117)" % exclues,
-                   seuil=seuil)
-    if rendu.get("operations_sans_achat_termine") is None:
-        return fin("INCONNU", "le rendu du hasard ne dit pas combien d'opérations n'ont trouvé aucun achat qui se "
-                   "termine (`operations_sans_achat_termine`) : la borne d'A-1128 ne peut pas se vérifier", seuil=seuil)
-    if rendu["operations_sans_achat_termine"]:
-        return fin("INCONNU", "%d opération(s) tirée(s) dans un type de marché qui n'a plus aucun achat qui se termine "
-                   "avant la fin des données (A-1128)" % rendu["operations_sans_achat_termine"], seuil=seuil)
-    if rendu.get("operations_sans_achat_tirable"):
-        return fin("INCONNU", "%d opération(s) d'un type de marché sans achat tirable dans ce type (DÉL-D26)"
-                   % rendu["operations_sans_achat_tirable"], seuil=seuil)
-    p, n_t, r = J.p_du_hasard(math.fsum(o["net"] for o in ops), rendu)
-    if p is None:
-        return fin("INCONNU", r, seuil=seuil)
-    if 1.0 / n_t >= seuil:
-        return fin("INCONNU", "%d tirages : 1 ÷ tirages = %.6f ne passe pas sous la barre %.6f (DÉL-D38)"
-                   % (n_t, 1.0 / n_t, seuil), valeur=p, seuil=seuil)
-    return fin("PASSE" if p < seuil else "BLOQUE", valeur=p, seuil=seuil)
+    mesure = mesurer_le_hasard(ops, rendu)
+    if mesure["raison"]:
+        return fin("INCONNU", mesure["raison"], seuil=seuil)
+    etat, r_b = juger_la_barre(mesure["valeur"], mesure["tirages"], seuil)
+    return fin(etat, r_b, valeur=mesure["valeur"], seuil=seuil)

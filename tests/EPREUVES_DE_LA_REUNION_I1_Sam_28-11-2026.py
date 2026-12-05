@@ -68,8 +68,8 @@ SABOTAGES = {
     "S14_k_du_registre": [("JUGER_UNE_FICHE.py", "        k = k_r if k_r is not None else \"INCONNU\"",
                            "        k = k_r if k_r is not None else (bilan[\"k\"] or {}).get(\"valeur\", \"INCONNU\")")],
     "S15_series_entete_non_confrontee": [("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
-                                          "            if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
-                                          "            if False:")],
+                                          "        if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
+                                          "        if False:")],   # indentation recalée (A-1294 : `_lire_les_lignes`)
     # S16 recalé le 28-11-2026 (lot I1FIX) : la case est désormais suivie de celles d'A-1118 (b) et de W2bFIX-1
     "S16_etalon_sans_signaux": [("MODULE_JUGEMENT.py", '                   "signaux_sans_type": sorted(set(signaux_sans_type)),\n',
                                  "")],
@@ -355,12 +355,31 @@ def cas(racine):
                     shutil.copy(os.path.join(prog, nom), os.path.join(tmp, "programmes", nom))
             k, d, r = KR.k_du_juge(tmp, "FICTIVE-I1", None)
             ok("R12 sans séries : k None, raison dite", k is None and "absentes" in r, r[:90])
-            dossier = os.path.join(tmp, "donnees", "SERIES_DES_VERSIONS_ENVOYEES_AU_JUGE")
-            os.makedirs(dossier)
-            with open(os.path.join(dossier, "FICTIVE-I1.csv"), "w", encoding="utf-8") as f:
+            # A-1294 (05-12-2026) : le chemin du juge porte le RELEVÉ des morceaux ; le morceau est posé par l'outil
+            # unique (tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py, l'écrivain officiel), puis son en-tête est faussé
+            # et le relevé refait par le même écrivain — seul l'en-tête des SÉRIES est hors contrat (S15)
+            import importlib.util
+            import CONTRATS_DES_FICHIERS as CT
+            import VERIFIER_LA_CHAINE as VC
+            spec = importlib.util.spec_from_file_location(
+                "poser_i1", os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils",
+                                         "POSER_DES_SERIES_EN_MORCEAUX.py"))
+            outil = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(outil)
+            ch = VC.dossier(tmp, "FICTIVE", "E01")
+            outil.poser(tmp, ch, [[["V1", "2030-01-07", 1.0]]], ["FICTIVE-I1"], KR, VC, CT)
+            with open(os.path.join(ch, "e2", "tranche_0" + CT.SUFFIXE_DES_SERIES_A_COTE), "w", encoding="utf-8") as f:
+                f.write("version,date,gain\nV1,2030-01-07,1\n")
+            KR.ecrire_le_releve_des_morceaux(tmp, ch, ["FICTIVE-I1"])
+            k, d, r = KR.k_du_juge(tmp, "FICTIVE-I1", None)
+            ok("R12b en-tête des séries hors contrat : k None", k is None and "en-tête" in r and "relevé" not in r,
+               r[:90])
+            releve = os.path.join(tmp, CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id="FICTIVE-I1"))
+            with open(releve, "w", encoding="utf-8") as f:
                 f.write("version,date,gain\nV1,2030-01-07,1\n")
             k, d, r = KR.k_du_juge(tmp, "FICTIVE-I1", None)
-            ok("R12b en-tête hors contrat : k None", k is None and "en-tête" in r, r[:90])
+            ok("R12c relevé des morceaux hors contrat : k None", k is None and "relevé des morceaux : en-tête" in r,
+               r[:90])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     essai("R12", r12)

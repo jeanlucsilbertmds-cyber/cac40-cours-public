@@ -1085,27 +1085,50 @@ def ajouter_une_declaration(racine, ligne):
     """Ajoute une déclaration complète au fichier, sans jamais toucher aux lignes déjà écrites.
 
     ① RÔLE — La seule écriture de `donnees/DECLARATIONS_DATEES.csv`.
-    ② CONTEXTE D'APPEL — Le Chat, une fois la déclaration préparée ; l'épreuve de B.
+    ② CONTEXTE D'APPEL — Le Chat, une fois la déclaration préparée ; `DECLARER_LES_VERSIONS` (copie de la ligne de
+      la mère) ; l'épreuve de B ; l'épreuve de la déclaration à la seconde.
     ③ ENTRÉE — `racine` · `ligne` : un dictionnaire aux champs de DECLARATION_DATEE.
     ④ CONDITIONS D'ENTRÉE — Le fichier existe et son en-tête est le contrat.
     ⑤ SORTIE — UNE valeur : le numéro de la ligne écrite dans le fichier (l'en-tête est la ligne 1).
       [rend: 1]
-    ⑥ TRAITEMENT — ① refuser une ligne qui a un défaut · ② lire les octets du fichier et vérifier son en-tête ·
+    ⑥ TRAITEMENT — ① refuser une ligne qui a un défaut · ①bis refuser une date qui n'est pas À LA SECONDE
+      (AAAA-MM-JJTHH:MM:SS±HH:MM : ni à la minute, ni à la microseconde), SAUF si elle est ÉGALE à la date de la
+      dernière déclaration de la mère de la fiche (fiche portant la marque de moulinette, `VERIFIER_LA_CHAINE.marque_de` ;
+      la mère lue par `C.declaration_de_la_fiche`, sans limite) · ② lire les octets du fichier et vérifier son en-tête ·
       ③ fabriquer la ligne CSV · ④ réécrire le fichier = anciens octets + la ligne (en ajoutant d'abord une fin de ligne
       si le fichier n'en finit pas) · ⑤ relire : les anciens octets sont un préfixe exact, et la ligne relue est égale
       à celle donnée.
     ⑦ UNITÉ — Des octets, puis des lignes.
     ⑧ POURQUOI — « On n'efface ni ne modifie jamais une ligne : une déclaration corrigée est une ligne de plus »
-      (contrat DECLARATION_DATEE). La relecture : un fichier peut être écrit ailleurs ou tronqué (lot L4).
-    ⑨ CE QUI CLOCHE — Aucun verrou : deux écrivains simultanés perdraient une ligne ; la relecture le verrait chez
-      le second.
+      (contrat DECLARATION_DATEE). La relecture : un fichier peut être écrit ailleurs ou tronqué (lot L4). ①bis :
+      décision de Jean-Luc A-1293 (05-12-2026 vers 00h30, « Oui, refuser (Recommandé) ») — une ligne préparée à la main
+      et datée à la minute rouvrait le trou de la minute (un jeu lancé à 00:20:30 retenait une ligne « 00:20 » écrite
+      peut-être à 00:20:59, donc après lui) ; l'exception : DECLARER_LES_VERSIONS recopie la date de la mère, et les
+      anciennes mères sont à la minute (n° 7 : 2026-12-04T21:44+01:00). L'exception se PROUVE (date égale à celle de la
+      mère, lue au fichier), elle ne se déclare pas.
+    ⑨ CE QUI CLOCHE — ① Aucun verrou : deux écrivains simultanés perdraient une ligne ; la relecture le verrait chez
+      le second. ② L'exception de ①bis accepte toute ligne d'une version dont la date égale celle de la mère, même
+      écrite à la main : elle ne rouvre pas de trou NOUVEAU, la date étant celle d'une ligne déjà écrite.
     ⑩ EFFET — Réécrit le fichier, avec une ligne de plus.
-    ⑪ TERMINAISON — Rend la main ; lève ValueError (défaut, en-tête, relecture).
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (défaut, date qui n'est pas à la seconde ni recopiée de la mère,
+      en-tête, relecture) et ce que lèvent `marque_de` (marque mal formée) et `declaration_de_la_fiche`.
       [sort: non]
     """
     defauts = defauts_d_une_declaration(ligne)
     if defauts:
         raise ValueError("déclaration refusée : " + " ; ".join(defauts))
+    date = ligne.get("date_declaration") or ""
+    if not re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", date):   # A-1293
+        import VERIFIER_LA_CHAINE as V         # importé ici seulement : la seule lecture de la marque (A-921)
+        fiches = C.lire_les_fiches(racine)
+        canon = C.identite_de_la_fiche(racine, ligne.get("fiche_id"), fiches)[0]
+        quoi = V.marque_de(fiches[canon]) if canon in fiches else None
+        mere = C.declaration_de_la_fiche(racine, quoi[0], "9999-12-31T23:59:59+00:00") if quoi else None
+        date_de_la_mere = None if mere is None else mere.get("date_declaration")
+        if date != date_de_la_mere:
+            raise ValueError("déclaration refusée : date_declaration %r n'est pas à la seconde (AAAA-MM-JJTHH:MM:SS"
+                             "±HH:MM) et n'est pas la date recopiée de la déclaration mère (%r) — A-1293"
+                             % (date, date_de_la_mere))
     chemin = os.path.join(racine, C.DECLARATIONS_DATEES)
     with open(chemin, "rb") as f:
         avant = f.read()
@@ -1213,13 +1236,16 @@ def preparer_une_declaration(racine, saisie):
       module de signal que la fiche y nomme (`module_signal`) existent.
     ⑤ SORTIE — UNE valeur : la ligne, un dictionnaire {champ : texte} aux champs de DECLARATION_DATEE. Exemple :
       pour la fiche C5E10-QA-V1, `empreinte_code_signal` est l'empreinte sans textes de son `module_signal`, et
-      `date_declaration` l'instant de l'appel, « 2026-11-11T22:58+01:00 ».
+      `date_declaration` l'instant de l'appel, À LA SECONDE, « 2026-12-04T23:52:37+01:00 » (A-1288 ; les lignes
+      écrites avant le 04-12-2026 sont à la minute, « 2026-12-04T21:44+01:00 », et se lisent HH:MM:00).
       [rend: 1]
     ⑥ TRAITEMENT — ① refuser une saisie qui remplit un champ calculé · ② trouver la fiche au registre
       (`CONTRATS_DES_FICHIERS.lire_les_fiches`, dernière ligne, n°83) et son `module_signal` · ③ calculer les deux
-      empreintes (`empreintes_du_code`) · ④ dater à l'horloge, heure de Paris, à la minute, avec le décalage ·
-      ⑤ refuser la ligne si `defauts_d_une_declaration` y trouve un défaut.
-    ⑦ UNITÉ — Un instant en heure de Paris (Europe/Paris) avec son décalage.
+      empreintes (`empreintes_du_code`) · ④ dater à l'horloge, heure de Paris, À LA SECONDE, avec le décalage, APRÈS
+      les empreintes · ⑤ refuser la ligne si `defauts_d_une_declaration` y trouve un défaut · ⑥ ATTENDRE LA FIN DE
+      LA SECONDE de la date, plus 0,01 s, calculée sur l'axe UTC, au plus 1,01 s, puis REFUSER si l'horloge ne l'a
+      pas atteinte, avant de rendre la ligne (A-1289 : l'attente vit ici, dans le déclarant).
+    ⑦ UNITÉ — Un instant en heure de Paris (Europe/Paris) avec son décalage, à la seconde ; l'attente en secondes.
     ⑧ POURQUOI — Une empreinte recopiée à la main peut être celle d'un autre état du code ; une date tapée peut
       précéder un regard qu'elle suit. Calculées ici, et recalculées à la lecture (`lire_la_declaration`), elles
       lient la déclaration au code réellement jugé (R-505 ① : la déclaration fixe « la règle figée (empreinte du code
@@ -1228,10 +1254,20 @@ def preparer_une_declaration(racine, saisie):
       réglages » (question laissée au Chat, note B3) ; rien ne le confronte donc à la fiche. ② `bareme` se saisit
       aussi : le contrat le dit « les lignes de donnees/BAREME_FRAIS.csv et l'année de donnees/VALEURS_TTF.csv
       employées », sans forme calculable fixée. ③ La date est celle de l'appel, pas celle du commit qui portera la
-      ligne : l'antériorité au regard se prouve à la lecture, par l'histoire (`declaration_engagee`).
-    ⑩ EFFET — Lit le registre, `emp.py` et deux programmes ; lit l'horloge.
-    ⑪ TERMINAISON — Rend la main ; lève ValueError (champ calculé saisi, fiche absente ou sans module, défaut) et
-      FileNotFoundError (fichier manquant).
+      ligne : l'antériorité au regard se prouve à la lecture, par l'histoire (`declaration_engagee`). ④ POURQUOI LA
+      SECONDE ET L'ATTENTE (décision de Jean-Luc, A-1288 et A-1289, sur le superviseur R-759 du 04-12-2026 à 23h49) :
+      JOUER et le juge tronquent leur instant à la seconde et retiennent une déclaration datée STRICTEMENT avant lui.
+      À la minute, une déclaration écrite à 23:52:37 était datée 23:52 et un jeu lancé à 23:52:10, 27 s AVANT elle,
+      la retenait (mesuré par le superviseur) ; à la seconde, ce trou se ferme. Reste la seconde même de la date : un
+      jeu lancé dedans relirait EN SILENCE la déclaration précédente. L'attente ⑥ la ferme pour tout jeu lancé APRÈS le
+      retour de cette fonction ; un jeu lancé en parallèle, PENDANT l'écriture, la relit encore (aucun chemin réel ne
+      le fait : limite consignée, non réparée). L'attente se calcule en UTC (en heure murale, la bascule d'hiver
+      demandait 3600 s : D1, 05-12-2026) ; si l'horloge recule, la ligne est REFUSÉE plutôt que rendue dans sa propre
+      seconde. Coût : 0,5 s en moyenne, au plus 1,01 s par déclaration.
+    ⑩ EFFET — Lit le registre, `emp.py` et deux programmes ; lit l'horloge ; DORT au plus 1,01 s (⑥ ⑥).
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (champ calculé saisi, fiche absente ou sans module, défaut,
+      horloge qui a reculé pendant l'attente) et FileNotFoundError (fichier manquant). Un de mes appels peut-il ne pas
+      revenir ? Non : l'attente est bornée à 1,01 s par un plafond explicite.
       [sort: non]
     """
     from zoneinfo import ZoneInfo
@@ -1247,11 +1283,24 @@ def preparer_une_declaration(racine, saisie):
         raise ValueError("déclaration refusée : la fiche %r ne nomme aucun module de signal" % saisie.get("fiche_id"))
     juge, signal = empreintes_du_code(racine, module)
     ligne = dict(saisie)
-    ligne.update(date_declaration=datetime.now(ZoneInfo("Europe/Paris")).isoformat(timespec="minutes"),
+    instant = datetime.now(ZoneInfo("Europe/Paris"))
+    ligne.update(date_declaration=instant.isoformat(timespec="seconds"),
                  empreinte_code_juge=juge, empreinte_code_signal=signal)
     defauts = defauts_d_une_declaration(ligne)
     if defauts:
         raise ValueError("préparation refusée : " + " ; ".join(defauts))
+    # LA LIGNE N'EST RENDUE QU'UNE FOIS SA SECONDE FINIE (A-1288, A-1289 ; superviseur R-759 du 04-12-2026, 23h49) :
+    # un jeu lancé après le retour a une heure, tronquée à la seconde, STRICTEMENT postérieure à la date de la ligne,
+    # et la lecture stricte (« date < limite », CONTRATS.declaration_de_la_fiche) la retient.
+    # Calcul sur l'axe UTC (superviseur R-759 du 05-12-2026, D1 : en heure murale, 3600 s à la bascule d'hiver).
+    import math
+    import time
+    fin = math.floor(instant.timestamp()) + 1     # sur l'axe UTC : timestamp() tient compte de fold (D1, hiver)
+    reste = fin - time.time()                     # ancre = instant, LA VALEUR ÉCRITE, jamais une autre lecture
+    time.sleep(min(max(0.0, reste), 1.0) + 0.01)  # au plus 1,01 s, même si l'horloge a reculé
+    if time.time() < fin:
+        raise ValueError("préparation refusée : l'horloge a reculé pendant l'attente (date %s) ; relancer"
+                         % ligne["date_declaration"])
     return ligne
 
 

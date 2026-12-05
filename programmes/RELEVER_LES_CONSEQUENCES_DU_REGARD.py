@@ -83,14 +83,20 @@ def fichiers_de_la_methode(racine):
     """Rend les fichiers de la méthode d'une racine : le REGISTRE des règles, les seuils en attente, et TOUS les
     programmes du juge.
 
-    ① RÔLE — Le critère « règles de la méthode » de `commits_posterieurs`. ② CONTEXTE D'APPEL — `commits_posterieurs` ;
-    l'épreuve EMPREINTE_DU_JUGE (E9). ③ ENTRÉE — `racine` : le clone lu. ④ CONDITIONS D'ENTRÉE — `programmes/` de la
-    racine s'analyse (`programmes_du_juge`). ⑤ SORTIE — UNE valeur : un frozenset de chemins relatifs. [rend: 1]
+    ① RÔLE — Le critère « règles de la méthode » de `commits_posterieurs`.
+    ② CONTEXTE D'APPEL — `commits_posterieurs` ; l'épreuve EMPREINTE_DU_JUGE (E9).
+    ③ ENTRÉE — `racine` : le clone lu.
+    ④ CONDITIONS D'ENTRÉE — `programmes/` de la racine s'analyse (`programmes_du_juge`).
+    ⑤ SORTIE — UNE valeur : un frozenset de chemins relatifs.
+    [rend: 1]
     ⑥ TRAITEMENT — les deux fichiers de gouvernance, plus `DECLARER_UNE_STRATEGIE.programmes_du_juge(racine)`.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — Voir le commentaire au-dessus : une seule liste des programmes du juge (R-708, R-723).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Voir le commentaire au-dessus : une seule liste des programmes du juge (R-708, R-723).
     ⑨ CE QUI CLOCHE — La fermeture est celle de la racine AUJOURD'HUI, pas celle du jour du regard : un module sorti
-    du juge depuis n'est plus compté (un module entré depuis l'est). ⑩ EFFET — Lit les programmes de la racine.
-    ⑪ TERMINAISON — Rend la main, ou lève Impossible si la fermeture ne se calcule pas (R-734). [sort: non]"""
+      du juge depuis n'est plus compté (un module entré depuis l'est).
+    ⑩ EFFET — Lit les programmes de la racine.
+    ⑪ TERMINAISON — Rend la main, ou lève Impossible si la fermeture ne se calcule pas (R-734).
+    [sort: non]"""
     try:
         juge = D.programmes_du_juge(racine)
     except (ValueError, OSError, SyntaxError) as e:
@@ -108,11 +114,19 @@ class Impossible(Exception):
 def git(racine, *args):
     """Rend la sortie d'une commande git en lecture, ou lève Impossible.
 
-    ① RÔLE — Lancer git en lecture sur le clone. ② CONTEXTE D'APPEL — toutes les fonctions qui lisent l'histoire.
-    ③ ENTRÉE — `racine` ; `args` : la commande git. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le texte.
-    [rend: 1] ⑥ TRAITEMENT — `git -C racine …`, borné ; code non nul → Impossible. ⑦ UNITÉ — secondes (délai).
-    ⑧ POURQUOI — R-734 : un git qui échoue ne rend jamais « aucune conséquence ». ⑨ CE QUI CLOCHE — —.
-    ⑩ EFFET — lance git. ⑪ TERMINAISON — bornée à DELAI_GIT. [sort: non]
+    ① RÔLE — Lancer git en lecture sur le clone.
+    ② CONTEXTE D'APPEL — toutes les fonctions qui lisent l'histoire.
+    ③ ENTRÉE — `racine` ; `args` : la commande git.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : le texte.
+    [rend: 1]
+    ⑥ TRAITEMENT — `git -C racine …`, borné ; code non nul → Impossible.
+    ⑦ UNITÉ — secondes (délai).
+    ⑧ POURQUOI — R-734 : un git qui échoue ne rend jamais « aucune conséquence ».
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lance git.
+    ⑪ TERMINAISON — bornée à DELAI_GIT.
+    [sort: non]
     """
     try:
         p = subprocess.run(["git", "-C", racine] + list(args), capture_output=True, text=True, timeout=DELAI_GIT)
@@ -126,11 +140,19 @@ def git(racine, *args):
 def lire_le_moment(texte):
     """Rend le moment du regard, un datetime AVEC son décalage, ou lève Impossible.
 
-    ① RÔLE — Lire « AAAA-MM-JJTHH:MM[:SS]+HH:MM ». ② CONTEXTE D'APPEL — `main`, `moment_et_fiches_du_recu`.
-    ③ ENTRÉE — `texte`. Exemple réel : « 2026-10-30T00:00+01:00 ». ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur.
-    [rend: 1] ⑥ TRAITEMENT — `datetime.fromisoformat` ; sans décalage → Impossible. ⑦ UNITÉ — minute.
+    ① RÔLE — Lire « AAAA-MM-JJTHH:MM[:SS]+HH:MM ».
+    ② CONTEXTE D'APPEL — `main`, `moment_et_fiches_du_recu`.
+    ③ ENTRÉE — `texte`. Exemple réel : « 2026-10-30T00:00+01:00 ».
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — `datetime.fromisoformat` ; sans décalage → Impossible.
+    ⑦ UNITÉ — minute.
     ⑧ POURQUOI — sans décalage, une heure de Paris et une heure UTC se confondent d'une à deux heures.
-    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]
     """
     try:
         m = datetime.fromisoformat(texte)
@@ -156,7 +178,8 @@ def moment_et_fiches_du_recu(racine, nom):
     ⑦ UNITÉ — minute.
     ⑧ POURQUOI — Le plus tôt des deux : le côté strict (une fenêtre plus large ne fait que lister plus).
     ⑨ CE QUI CLOCHE — Le reçu est lu tel quel ; son empreinte n'est pas recontrôlée ici (`T.lire_le_registre` le fait).
-    ⑩ EFFET — lance git. ⑪ TERMINAISON — rend la main, ou lève Impossible.
+    ⑩ EFFET — lance git.
+    ⑪ TERMINAISON — rend la main, ou lève Impossible.
       [sort: non]
     """
     if not re.fullmatch(r"[0-9a-f]{16}", nom or ""):
@@ -181,12 +204,19 @@ def moment_et_fiches_du_recu(racine, nom):
 def motif_des_identifiants(ids):
     """Rend l'expression régulière qui trouve l'un des identifiants, borné à gauche seulement (⑨ ⑤ de l'en-tête).
 
-    ① RÔLE — Une seule façon de reconnaître une fiche dans un texte. ② CONTEXTE D'APPEL — `commits_posterieurs`,
-    `entrees_posterieures_du_backlog`. ③ ENTRÉE — `ids` : liste non vide. ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — UNE valeur : le motif (texte). [rend: 1] ⑥ TRAITEMENT — identifiants échappés, joints par « | », précédés
-    d'une borne « ni lettre, ni chiffre, ni _ ni - ». ⑦ UNITÉ — —. ⑧ POURQUOI — sans borne à gauche, « OBS-V1 »
-    trouverait « C5E10-OBS-V1 ». ⑨ CE QUI CLOCHE — pas de borne à droite (voulu, côté strict). ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]
+    ① RÔLE — Une seule façon de reconnaître une fiche dans un texte.
+    ② CONTEXTE D'APPEL — `commits_posterieurs`, `entrees_posterieures_du_backlog`.
+    ③ ENTRÉE — `ids` : liste non vide.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : le motif (texte).
+    [rend: 1]
+    ⑥ TRAITEMENT — identifiants échappés, joints par « | », précédés d'une borne « ni lettre, ni chiffre, ni _ ni - ».
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — sans borne à gauche, « OBS-V1 » trouverait « C5E10-OBS-V1 ».
+    ⑨ CE QUI CLOCHE — pas de borne à droite (voulu, côté strict).
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]
     """
     return r"(?<![A-Za-z0-9_-])(?:%s)" % "|".join(re.escape(i) for i in ids)
 
@@ -195,11 +225,21 @@ def modules_des_fiches(racine, ids):
     """Rend les chemins des modules de signal des fiches (case `module_signal` du registre des stratégies).
 
     ① RÔLE — Le code du signal d'une fiche est un de ses réglages : un commit qui le change est une conséquence
-    possible. ② CONTEXTE D'APPEL — `consequences_du_regard`. ③ ENTRÉE — `racine`, `ids`. ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — UNE valeur : un ensemble de chemins (vide si le registre manque). [rend: 1] ⑥ TRAITEMENT — lecture du
-    registre par le contrat (`C.fiches_du_registre`, {identifiant : ligne} : la dernière ligne fait foi, n°83). ⑦ UNITÉ — —. ⑧ POURQUOI —
-    R-708 : une seule lecture du registre. ⑨ CE QUI CLOCHE — un registre absent rend un ensemble vide, sans alerte (les
-    commits sur le registre lui-même restent cherchés). ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]
+      possible.
+    ② CONTEXTE D'APPEL — `consequences_du_regard`.
+    ③ ENTRÉE — `racine`, `ids`.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : un ensemble de chemins (vide si le registre manque).
+    [rend: 1]
+    ⑥ TRAITEMENT — lecture du registre par le contrat (`C.fiches_du_registre`, {identifiant : ligne} : la dernière
+      ligne fait foi, n°83).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-708 : une seule lecture du registre.
+    ⑨ CE QUI CLOCHE — un registre absent rend un ensemble vide, sans alerte (les commits sur le registre lui-même
+      restent cherchés).
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]
     """
     chemin = os.path.join(racine, C.REGISTRE_DES_STRATEGIES)
     if not os.path.isfile(chemin):
@@ -229,7 +269,8 @@ def commits_posterieurs(racine, branche, moment, ids, modules=()):
     ⑧ POURQUOI — La loi nomme quatre conséquences : réglages de la fiche, liste des versions, choix de la version
       jugée (tous dans les données ou le code du signal), règles de la méthode.
     ⑨ CE QUI CLOCHE — ⑨ ③ de l'en-tête (date du committeur).
-    ⑩ EFFET — lance git. ⑪ TERMINAISON — rend la main, ou lève Impossible.
+    ⑩ EFFET — lance git.
+    ⑪ TERMINAISON — rend la main, ou lève Impossible.
       [sort: non]
     """
     motif = motif_des_identifiants(ids)
@@ -258,13 +299,20 @@ def commits_posterieurs(racine, branche, moment, ids, modules=()):
 def dates_d_une_entree(texte):
     """Rend les dates complètes (« JJ-MM-AAAA » ou « JJ/MM/AAAA ») écrites dans un texte, en objets date.
 
-    ① RÔLE — Dater une entrée du BACKLOG par ce qu'elle écrit. ② CONTEXTE D'APPEL — `entrees_posterieures_du_backlog`.
-    ③ ENTRÉE — `texte`. Exemple réel (A-655) : « … du 31-10-2026 à 18h35 … ». ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — UNE valeur : la liste des dates valides (une date impossible est ignorée). [rend: 1]
-    ⑥ TRAITEMENT — motif JJ-MM-AAAA ou JJ/MM/AAAA, années 2000 à 2099. ⑦ UNITÉ — jour. ⑧ POURQUOI — une entrée reçoit
-    des AJOUTS datés après son ouverture : sa date la plus récente dit si elle a pu bouger après le regard.
+    ① RÔLE — Dater une entrée du BACKLOG par ce qu'elle écrit.
+    ② CONTEXTE D'APPEL — `entrees_posterieures_du_backlog`.
+    ③ ENTRÉE — `texte`. Exemple réel (A-655) : « … du 31-10-2026 à 18h35 … ».
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : la liste des dates valides (une date impossible est ignorée).
+    [rend: 1]
+    ⑥ TRAITEMENT — motif JJ-MM-AAAA ou JJ/MM/AAAA, années 2000 à 2099.
+    ⑦ UNITÉ — jour.
+    ⑧ POURQUOI — une entrée reçoit des AJOUTS datés après son ouverture : sa date la plus récente dit si elle a pu
+      bouger après le regard.
     ⑨ CE QUI CLOCHE — les dates abrégées (« 27/11 », « 27-11 18h06 ») sont ignorées (année inconnue).
-    ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]
     """
     r = []
     for j, m, a in re.findall(r"(?<!\d)(\d{2})[-/](\d{2})[-/](20\d{2})(?!\d)", texte):
@@ -289,7 +337,8 @@ def entrees_posterieures_du_backlog(texte, moment, ids):
     ⑦ UNITÉ — jour (le jour même du regard compte : côté strict).
     ⑧ POURQUOI — Une décision prise après le regard sur la fiche regardée peut en être une conséquence.
     ⑨ CE QUI CLOCHE — Voir ⑨ ④ de l'en-tête.
-    ⑩ EFFET — —. ⑪ TERMINAISON — rend la main.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
       [sort: non]
     """
     motif = re.compile(motif_des_identifiants(ids))
@@ -311,13 +360,18 @@ def entrees_posterieures_du_backlog(texte, moment, ids):
 def consequences_du_regard(racine, ids, moment, branche="HEAD", chemin_backlog=None):
     """Rend le relevé des conséquences possibles d'un regard : {commits, backlog}.
 
-    ① RÔLE — Le relevé complet, en un appel. ② CONTEXTE D'APPEL — `main` ; l'épreuve du lot P (P1, P2).
+    ① RÔLE — Le relevé complet, en un appel.
+    ② CONTEXTE D'APPEL — `main` ; l'épreuve du lot P (P1, P2).
     ③ ENTRÉE — `racine` (clone git) ; `ids` : liste non vide de fiches ; `moment` ; `branche` ; `chemin_backlog`
-      (défaut <racine>/BACKLOG_DECISIONS.md). ④ CONDITIONS D'ENTRÉE — —.
+      (défaut <racine>/BACKLOG_DECISIONS.md).
+    ④ CONDITIONS D'ENTRÉE — —.
     ⑤ SORTIE — UNE valeur : {"commits": […], "backlog": […]} ; deux listes vides = AUCUNE conséquence possible.
       [rend: 1]
     ⑥ TRAITEMENT — `modules_des_fiches`, `commits_posterieurs`, `entrees_posterieures_du_backlog`.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — voir l'en-tête. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit ; lance git.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — voir l'en-tête.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lit ; lance git.
     ⑪ TERMINAISON — rend la main, ou lève Impossible (BACKLOG illisible, git en échec, aucune fiche).
       [sort: non]
     """
@@ -336,11 +390,20 @@ def consequences_du_regard(racine, ids, moment, branche="HEAD", chemin_backlog=N
 def main(argv):
     """Rend le code de sortie (⑤ de l'en-tête).
 
-    ① RÔLE — Lire la ligne de commande, relever, afficher. ② CONTEXTE D'APPEL — `__main__`.
-    ③ ENTRÉE — `argv` (USAGE). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 0, 1 ou 2. [rend: 1]
+    ① RÔLE — Lire la ligne de commande, relever, afficher.
+    ② CONTEXTE D'APPEL — `__main__`.
+    ③ ENTRÉE — `argv` (USAGE).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
+    [rend: 1]
     ⑥ TRAITEMENT — options ; --recu XOR (--fiche et --moment) ; .git exigé ; relevé ; affichage, chaque élément
-    marqué MARQUE ; toute panne imprévue rend 2 (R-734). ⑦ UNITÉ — —. ⑧ POURQUOI — voir l'en-tête. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — affiche ; lance git.
-    ⑪ TERMINAISON — rend la main. [sort: non]
+      marqué MARQUE ; toute panne imprévue rend 2 (R-734).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — voir l'en-tête.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — affiche ; lance git.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]
     """
     pos = [a for a in argv[1:] if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) for a in argv[1:] if a.startswith("--") and "=" in a)

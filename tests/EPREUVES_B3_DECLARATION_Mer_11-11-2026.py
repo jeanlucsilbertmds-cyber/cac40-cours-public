@@ -254,9 +254,11 @@ def cas(copie, racine):
             date = datetime.fromisoformat(ligne["date_declaration"])
             ok("P2 empreintes calculées par programme, égales à celles du code",
                ligne["empreinte_code_juge"] == juge and ligne["empreinte_code_signal"] == signal, ligne)
-            ok("P3 date calculée à l'horloge, heure de Paris avec décalage",
+            ok("P3 date calculée à l'horloge, heure de Paris avec décalage, À LA SECONDE (A-1288)",
                date.tzinfo is not None and abs(date - avant) < timedelta(minutes=2)
-               and date.utcoffset() == avant.utcoffset(), ligne["date_declaration"])
+               and date.utcoffset() == avant.utcoffset()
+               and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", ligne["date_declaration"]) is not None,
+               ligne["date_declaration"])
             try:
                 D.preparer_une_declaration(d, dict(saisie, parametres_libres="trois"))
                 ok("P4 forme fautive : refusée", False)

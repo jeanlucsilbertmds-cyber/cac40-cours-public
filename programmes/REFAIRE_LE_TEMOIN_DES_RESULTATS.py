@@ -52,10 +52,20 @@ CHIFFRES = ("operations", "reussite_pourcents_exacte", "gain_net_euros")
 
 
 def main(argv):
-    """La ligne de commande. ① RÔLE — voir l'en-tête. ② CONTEXTE D'APPEL — `__main__`, l'épreuve M8. ③ ENTRÉE — argv.
-    ④ CONDITIONS D'ENTRÉE — voir l'en-tête. ⑤ SORTIE — UNE valeur : 0, 1 ou 2. [rend: 1] ⑥ TRAITEMENT — voir l'en-tête.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1221. ⑨ CE QUI CLOCHE — voir l'en-tête. ⑩ EFFET — voir l'en-tête.
-    ⑪ TERMINAISON — rend la main ; un sous-processus borné. [sort: non]"""
+    """La ligne de commande.
+    ① RÔLE — voir l'en-tête.
+    ② CONTEXTE D'APPEL — `__main__`, l'épreuve M8.
+    ③ ENTRÉE — `argv`.
+    ④ CONDITIONS D'ENTRÉE — voir l'en-tête.
+    ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
+    [rend: 1]
+    ⑥ TRAITEMENT — voir l'en-tête.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — A-1221.
+    ⑨ CE QUI CLOCHE — voir l'en-tête.
+    ⑩ EFFET — voir l'en-tête.
+    ⑪ TERMINAISON — rend la main ; un sous-processus borné.
+    [sort: non]"""
     pos = [a for a in argv[1:] if not a.startswith("--")]
     opts = [a for a in argv[1:] if a.startswith("--")]
     # RÉUNION 3 (03-12-2026 ; A-1235 dividendes, A-1239 ; R-713 : un fichier neuf DATÉ, l'ancien jamais remplacé ;

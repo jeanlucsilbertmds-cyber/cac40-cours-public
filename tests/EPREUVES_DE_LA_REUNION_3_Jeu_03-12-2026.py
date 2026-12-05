@@ -40,6 +40,17 @@ import subprocess
 import sys
 import tempfile
 
+
+def _passe_e4_2(T, ligne, conditions):
+    """Appelle `TRIER_LES_VARIANTES.passe_le_critere` avec les deux barres d'E4-2 (lot essai-e42, 05-12-2026), les cases
+    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 sur 199 tirages, sous N = 1 et la largeur 0,5) : cette épreuve
+    éprouve d'autres conditions ; E4-2 a ses épreuves (tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py).
+    ①appeler ②cette épreuve ③module, ligne, conditions ④— ⑤les trois valeurs de passe_le_critere ⑥copie de la ligne
+    ⑦— ⑧la signature a gagné `barres` ⑨— ⑩— ⑪rend. [rend: 3] [sort: non]"""
+    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="199"), conditions,
+                              {"N": 1, "largeur": 0.5})
+
+
 ICI = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -307,7 +318,7 @@ def u7(racine):
     T = _module(racine, "TRIER_LES_VARIANTES")
     base = {c: "1" for c in T.CASES_DE_LA_PARTIE_DE_REGLAGE}
     base.update(operations_70="12", gain_net_euros_70="500.00")
-    r = {v: T.passe_le_critere(dict(base, types_perdants_70=v), [("gain_net_euros_70", ">", 0.0)])[:2]
+    r = {v: _passe_e4_2(T, dict(base, types_perdants_70=v), [("gain_net_euros_70", ">", 0.0)])[:2]
          for v in ("0", "1", "-1", "-0", "0.5")}
     ok = (r["0"] == (True, False) and r["1"] == (False, False)
           and all(r[v] == (False, True) for v in ("-1", "-0", "0.5")))

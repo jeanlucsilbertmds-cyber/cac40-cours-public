@@ -69,10 +69,20 @@ SEPARATEURS = re.compile(r"\s*[,;·]\s*")
 
 
 def _charger(nom):
-    """Charge un programme voisin. ① RÔLE — lire le contrat et le contrôleur. ② CONTEXTE D'APPEL — `verser`.
-    ③ ENTRÉE — le nom du programme. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le module. [rend: 1]
-    ⑥ TRAITEMENT — importlib. ⑦ UNITÉ — —. ⑧ POURQUOI — R-708 : les colonnes et l'empreinte vivent là.
-    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — exécute le module chargé. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    """Charge un programme voisin.
+    ① RÔLE — lire le contrat et le contrôleur.
+    ② CONTEXTE D'APPEL — `verser`.
+    ③ ENTRÉE — `nom` : le nom du programme.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : le module.
+    [rend: 1]
+    ⑥ TRAITEMENT — importlib.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-708 : les colonnes et l'empreinte vivent là.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — exécute le module chargé.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     spec = importlib.util.spec_from_file_location(nom, os.path.join(ICI, nom + ".py"))
     m = importlib.util.module_from_spec(spec)
     sys.modules[nom] = m
@@ -82,11 +92,19 @@ def _charger(nom):
 
 def etat_lu_dans_le_constat(constat):
     """Rend l'état d'une ligne lu dans son constat, ou "" s'il ne se lit pas.
-    ① RÔLE — ③ du programme. ② CONTEXTE D'APPEL — `verser`, pour un fragment sans colonne `etat`.
-    ③ ENTRÉE — le constat (texte). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : « BRANCHÉ »,
-    « DÉCIDÉ_NON_BRANCHÉ » ou "". [rend: 1] ⑥ TRAITEMENT — la première mention en capitales. ⑦ UNITÉ — —.
+    ① RÔLE — ③ du programme.
+    ② CONTEXTE D'APPEL — `verser`, pour un fragment sans colonne `etat`.
+    ③ ENTRÉE — `constat` : le constat (texte).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : « BRANCHÉ », « DÉCIDÉ_NON_BRANCHÉ » ou "".
+    [rend: 1]
+    ⑥ TRAITEMENT — la première mention en capitales.
+    ⑦ UNITÉ — —.
     ⑧ POURQUOI — les fragments des lots A et J n'ont pas de colonne `etat` ; leur constat l'écrit en tête.
-    ⑨ CE QUI CLOCHE — ⑨ (1) du programme. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑨ CE QUI CLOCHE — ⑨ (1) du programme.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     m = MOTIF_ETAT.search(constat or "")
     if not m:
         return ""
@@ -95,38 +113,63 @@ def etat_lu_dans_le_constat(constat):
 
 def elements(case):
     """Rend l'ensemble des éléments d'une case de la grille.
-    ① RÔLE — N24 du superviseur de la réunion 3 : voir ce qui DISPARAÎT d'une case. ② CONTEXTE D'APPEL — `retraits`.
-    ③ ENTRÉE — le texte de la case. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un ensemble de textes non vides.
-    [rend: 1] ⑥ TRAITEMENT — découpe sur SEPARATEURS, bouts ôtés de leurs espaces. ⑦ UNITÉ — —. ⑧ POURQUOI — les cases
-    fonction et epreuve sont des listes « a, b, c » ; une case de texte (libellé) est un ou plusieurs éléments.
+    ① RÔLE — N24 du superviseur de la réunion 3 : voir ce qui DISPARAÎT d'une case.
+    ② CONTEXTE D'APPEL — `retraits`.
+    ③ ENTRÉE — `case` : le texte de la case.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : un ensemble de textes non vides.
+    [rend: 1]
+    ⑥ TRAITEMENT — découpe sur SEPARATEURS, bouts ôtés de leurs espaces.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — les cases fonction et epreuve sont des listes « a, b, c » ; une case de texte (libellé) est un ou
+      plusieurs éléments.
     ⑨ CE QUI CLOCHE — un texte qui porte une virgule se découpe aussi : changer un libellé est un retrait à déclarer.
-    ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     return {x for x in SEPARATEURS.split((case or "").strip()) if x}
 
 
 def retraits(ancien, nouveau):
     """Rend les éléments de `ancien` absents de `nouveau`, triés.
-    ① RÔLE — N24 : la propriété « aucun élément d'une case ne disparaît sans être déclaré ». ② CONTEXTE D'APPEL —
-    `verser`, pour CHAQUE case versée hors CASES_A_REGLE_PROPRE ; l'épreuve
-    de la réunion 3 bis (tests/EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py, U10). ③ ENTRÉE — deux textes de case.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : une liste. [rend: 1] ⑥ TRAITEMENT — différence d'ensembles.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — VERSER remplaçait les cases fonction et epreuve EN BLOC : une ligne BRANCHÉE passait de
-    7 épreuves à 1 avec le code 0 (E3-GLISSEMENT, mesure du superviseur). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —.
-    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ① RÔLE — N24 : la propriété « aucun élément d'une case ne disparaît sans être déclaré ».
+    ② CONTEXTE D'APPEL — `verser`, pour CHAQUE case versée hors CASES_A_REGLE_PROPRE ; l'épreuve de la réunion 3 bis
+      (tests/EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py, U10).
+    ③ ENTRÉE — deux textes de case : `ancien`, `nouveau`.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : une liste.
+    [rend: 1]
+    ⑥ TRAITEMENT — différence d'ensembles.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — VERSER remplaçait les cases fonction et epreuve EN BLOC : une ligne BRANCHÉE passait de 7 épreuves à 1
+      avec le code 0 (E3-GLISSEMENT, mesure du superviseur).
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     return sorted(elements(ancien) - elements(nouveau))
 
 
 def constat_garde(ancien, nouveau):
     """Rend le constat d'une ligne après versement : l'ancien en tête, puis le nouveau — jamais l'un à la place de l'autre.
-    ① RÔLE — Q-R2-4 (réunion 2, lot R3A) : rien ne se supprime (R-751 ⑩). ② CONTEXTE D'APPEL — `verser`, pour la case
-    `constat` d'une ligne qu'un fragment remplit ; l'épreuve du lot R3A (cas R2). ③ ENTRÉE — `ancien` : le constat de
-    la grille · `nouveau` : celui du fragment. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le texte. [rend: 1]
-    ⑥ TRAITEMENT — ① ancien vide → le nouveau · ② l'ancien déjà CONTENU dans le nouveau (le fragment l'a recopié, comme
-    le lot P ; ou une restauration) → le nouveau · ③ le nouveau déjà contenu dans l'ancien (versement refait) →
-    l'ancien · ④ sinon « <ancien> · <nouveau> ». ⑦ UNITÉ — —. ⑧ POURQUOI — Les réunions M1 et 2 ont remplacé des constats
-    d'origine (exemple réel : E2-1, constat de la grille d'avant le lot M, perdu au versement 1c2c7e626).
+    ① RÔLE — Q-R2-4 (réunion 2, lot R3A) : rien ne se supprime (R-751 ⑩).
+    ② CONTEXTE D'APPEL — `verser`, pour la case `constat` d'une ligne qu'un fragment remplit ; l'épreuve du lot R3A
+      (cas R2).
+    ③ ENTRÉE — `ancien` : le constat de la grille · `nouveau` : celui du fragment.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : le texte.
+    [rend: 1]
+    ⑥ TRAITEMENT — ① ancien vide → le nouveau · ② l'ancien déjà CONTENU dans le nouveau (le fragment l'a recopié,
+      comme le lot P ; ou une restauration) → le nouveau · ③ le nouveau déjà contenu dans l'ancien (versement
+      refait) → l'ancien · ④ sinon « <ancien> · <nouveau> ».
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Les réunions M1 et 2 ont remplacé des constats d'origine (exemple réel : E2-1, constat de la grille
+      d'avant le lot M, perdu au versement 1c2c7e626).
     ⑨ CE QUI CLOCHE — Le texte ne fait que grandir ; « contenu » est une comparaison de texte exacte, bouts ôtés de
-    leurs espaces. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+      leurs espaces.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     a, n = (ancien or "").strip(), (nouveau or "").strip()
     if not a or a in n:
         return nouveau
@@ -137,11 +180,19 @@ def constat_garde(ancien, nouveau):
 
 def verser(racine, fragments, ecrire=True, dire=print):
     """Verse les fragments ; rend le code de sortie.
-    ① RÔLE — ① du programme. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — la racine, la liste des fragments, `ecrire`,
-    `dire`. ④ CONDITIONS D'ENTRÉE — ④ du programme. ⑤ SORTIE — UNE valeur : 0 ou 2. [rend: 1]
-    ⑥ TRAITEMENT — ⑥ du programme. ⑦ UNITÉ — —. ⑧ POURQUOI — ⑧ du programme. ⑨ CE QUI CLOCHE — ⑨ du programme.
-    ⑩ EFFET — écrit la grille (si `ecrire` et rien d'arrêté). ⑪ TERMINAISON — rend la main ; lève si la grille ne
-    se lit pas. [sort: non]"""
+    ① RÔLE — ① du programme.
+    ② CONTEXTE D'APPEL — `main`.
+    ③ ENTRÉE — `racine` : la racine · `fragments` : la liste des fragments · `ecrire`, `dire`.
+    ④ CONDITIONS D'ENTRÉE — ④ du programme.
+    ⑤ SORTIE — UNE valeur : 0 ou 2.
+    [rend: 1]
+    ⑥ TRAITEMENT — ⑥ du programme.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — ⑧ du programme.
+    ⑨ CE QUI CLOCHE — ⑨ du programme.
+    ⑩ EFFET — écrit la grille (si `ecrire` et rien d'arrêté).
+    ⑪ TERMINAISON — rend la main ; lève si la grille ne se lit pas.
+    [sort: non]"""
     C, G = _charger("CONTRATS_DES_FICHIERS"), _charger("CONTROLER_LA_GRILLE")
     chemin = os.path.join(racine, C.GRILLE_R505)
     with open(chemin, encoding="utf-8", newline="") as f:
@@ -248,9 +299,19 @@ def verser(racine, fragments, ecrire=True, dire=print):
 
 
 def main():
-    """La ligne de commande. ① RÔLE — ② du programme. ② CONTEXTE D'APPEL — la ligne de commande. ③ ENTRÉE — argv.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — le code (⑤ du programme). [rend: rien] ⑥ TRAITEMENT — options, `verser`.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — R-734. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui de `verser`. ⑪ TERMINAISON — sort.
+    """La ligne de commande.
+    ① RÔLE — ② du programme.
+    ② CONTEXTE D'APPEL — la ligne de commande.
+    ③ ENTRÉE — argv.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — le code (⑤ du programme).
+    [rend: rien]
+    ⑥ TRAITEMENT — options, `verser`.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-734.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — celui de `verser`.
+    ⑪ TERMINAISON — sort.
     [sort: oui]"""
     a, racine, essai, frags = sys.argv[1:], os.path.dirname(ICI), False, []
     while a:

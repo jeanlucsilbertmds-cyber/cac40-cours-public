@@ -64,7 +64,8 @@ def dates_eprouvees(s):
       799 séances a les 399 premiers rangs, pas 1, plus 400 : toutes ses séances). Un jour entre deux jours répartis
       n'est pas vu (⑨ ② de l'en-tête).
     ⑩ EFFET — —
-    ⑪ TERMINAISON — Rend la main. [sort: non]
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
     """
     debut = max(0, len(s) - FENETRE)
     recentes = list(range(debut, len(s)))
@@ -83,7 +84,8 @@ def decision_depuis_l_origine(neuf, s, j):
     ④ CONDITIONS D'ENTRÉE — 0 ≤ j < len(s).
     ⑤ SORTIE — UNE valeur : True si le rang j est signalé sur la série coupée à j depuis l'origine, False sinon, None si
       cet appel lève (une erreur qui n'est pas de l'environnement). Exemple (A12) : le module honnête à mémoire trop
-      courte, sa date fautive rejouée depuis l'origine → la même décision que la série entière. [rend: 1]
+      courte, sa date fautive rejouée depuis l'origine → la même décision que la série entière.
+      [rend: 1]
     ⑥ TRAITEMENT — ① recharger le signal (`neuf`) · ② l'appeler sur s[:j + 1] · ③ dire si le dernier rang est signalé.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une coupe depuis l'origine, comme avant le tour t6, ne contient aucun cours postérieur à j : si elle
@@ -94,7 +96,8 @@ def decision_depuis_l_origine(neuf, s, j):
       rechargement (limite ① de l'en-tête).
     ⑩ EFFET — Recharge le module de signal ; celui de la fonction de signal.
     ⑪ TERMINAISON — Rend la main, ou relance une MemoryError ou une OSError ; un appel de la fonction de signal peut ne
-      pas revenir (le délai du sous-processus l'arrête). [sort: non]
+      pas revenir (le délai du sous-processus l'arrête).
+      [sort: non]
     """
     sig = neuf()
     try:
@@ -120,7 +123,8 @@ def comparer(sig, s, dans, memoire=None, neuf=None):
     ⑤ SORTIE — QUATRE valeurs : le motif (None si aucun écart, sinon la date et le sens de l'écart, ou le diagnostic
       MEMOIRE_TROP_COURTE), le nombre de dates coupées, le nombre de ces dates signalées sur la série entière, le nombre
       de ces dates où la valeur est HORS de l'indice. Exemple : le tricheur `filtre_lendemain` rend (« le 2024-01-… :
-      signalé sur la série coupée seulement », …). [rend: 4]
+      signalé sur la série coupée seulement », …).
+      [rend: 4]
     ⑥ TRAITEMENT — ① les dates de `dates_eprouvees`, dans l'ordre croissant, TOUTES, dans l'indice ou non · ② pour
       chaque jour J, la série coupée à J : depuis l'ORIGINE sans mémoire, ses `memoire` dernières séances sinon ; noter
       si J (sa dernière séance) est signalé · ③ la série entière, EN DERNIER · ④ refuser au premier jour où les deux
@@ -150,7 +154,8 @@ def comparer(sig, s, dans, memoire=None, neuf=None):
       lit l'avenir plus tard est dit « mémoire trop courte » — refusé quand même.
     ⑩ EFFET — Celui de la fonction de signal ; avec une mémoire et un écart, un rechargement du module.
     ⑪ TERMINAISON — Rend la main, ou relance une MemoryError ou une OSError du signal ; un appel de la fonction de
-      signal peut ne pas revenir (le délai du sous-processus l'arrête). [sort: non]
+      signal peut ne pas revenir (le délai du sous-processus l'arrête).
+      [sort: non]
     """
     if memoire is not None and neuf is None:
         raise ValueError("comparer : une mémoire sans `neuf`, le diagnostic ne pourrait pas recharger le signal")

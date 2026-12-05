@@ -333,19 +333,24 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     # compte dix (k_prudent mesuré 10,46 → plafonné au nombre de versions), comme les dix lignes que comptait le
     # registre avant — la barre 0,05 ÷ k reste aussi stricte qu'avant. Aucun programme n'écrit encore ces séries pour
     # les vraies fiches (hors de ce lot) : ce fichier est la donnée d'épreuve, pas une donnée du circuit.
-    contrat_j = charger(os.path.join(source, "programmes", "CONTRATS_DES_FICHIERS.py"), "contrat_des_series_j")
+    # A-1294 (05-12-2026) : le chemin du contrat porte le RELEVÉ des morceaux ; chaque fiche reçoit sa chaîne d'épreuve
+    # CHAINE_<id>_J (un morceau : les mêmes lignes, tirées dans le même ordre), posée par l'outil unique
+    # tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py, qui appelle l'écrivain officiel du relevé
+    sys.path.insert(0, os.path.join(dossier, "programmes"))
+    import CONTRATS_DES_FICHIERS as contrat_j
+    import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR_j
+    import VERIFIER_LA_CHAINE as VC_j
+    outil_j = charger(os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils", "POSER_DES_SERIES_EN_MORCEAUX.py"),
+                      "poser_des_series_j")
     import random as _rnd
     for l in fiches:
-        f_s = os.path.join(dossier, contrat_j.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=l["id"]))
-        os.makedirs(os.path.dirname(f_s), exist_ok=True)
         g_s = _rnd.Random("series-" + l["id"])
-        with open(f_s, "w", encoding="utf-8", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(contrat_j.SERIE_D_UNE_VERSION_ENVOYEE)
-            for n_v in range(10):
-                for d_s in dates[:300]:
-                    w.writerow(["%s-V%02d" % (l["id"], n_v), d_s,
-                                repr(round(g_s.gauss(0.0, 100.0), 2)) if g_s.random() < 0.3 else "0.0"])
+        lignes_s = []
+        for n_v in range(10):
+            for d_s in dates[:300]:
+                lignes_s.append(["%s-V%02d" % (l["id"], n_v), d_s,
+                                 round(g_s.gauss(0.0, 100.0), 2) if g_s.random() < 0.3 else 0.0])
+        outil_j.poser(dossier, VC_j.dossier(dossier, l["id"], "J"), [lignes_s], [l["id"]], KR_j, VC_j, contrat_j)
     git = lambda *a, date=None: subprocess.run(["git", "-C", dossier] + list(a), check=True, capture_output=True,
                                                env=dict(os.environ, GIT_AUTHOR_DATE=date or "",
                                                         GIT_COMMITTER_DATE=date or ""))

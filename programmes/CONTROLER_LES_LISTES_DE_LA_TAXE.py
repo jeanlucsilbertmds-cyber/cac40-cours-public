@@ -55,11 +55,18 @@ sys.dont_write_bytecode = True
 def charger(racine, nom):
     """Charge un programme de `racine`/programmes comme un module.
 
-    ① RÔLE — Atteindre les fonctions du dépôt contrôlé, jamais une copie (R-708). ② CONTEXTE D'APPEL — `trous_des_listes`.
-    ③ ENTRÉE — `racine`, `nom` (nom de fichier sans « .py »). ④ CONDITIONS D'ENTRÉE — le fichier existe.
-    ⑤ SORTIE — UNE valeur : le module. [rend: 1] ⑥ TRAITEMENT — importlib, le dossier des programmes en tête du chemin.
-    ⑦ UNITÉ — — ⑧ POURQUOI — l'épreuve passe une COPIE sabotée ; il faut charger celle-là. ⑨ CE QUI CLOCHE — le
-    chemin d'import reste modifié. ⑩ EFFET — exécute le haut du fichier. ⑪ TERMINAISON — Lève ce que lève l'import.
+    ① RÔLE — Atteindre les fonctions du dépôt contrôlé, jamais une copie (R-708).
+    ② CONTEXTE D'APPEL — `trous_des_listes`.
+    ③ ENTRÉE — `racine`, `nom` (nom de fichier sans « .py »).
+    ④ CONDITIONS D'ENTRÉE — le fichier existe.
+    ⑤ SORTIE — UNE valeur : le module.
+    [rend: 1]
+    ⑥ TRAITEMENT — importlib, le dossier des programmes en tête du chemin.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — l'épreuve passe une COPIE sabotée ; il faut charger celle-là.
+    ⑨ CE QUI CLOCHE — le chemin d'import reste modifié.
+    ⑩ EFFET — exécute le haut du fichier.
+    ⑪ TERMINAISON — Lève ce que lève l'import.
     [sort: non]
     """
     d = os.path.join(racine, "programmes")
@@ -74,13 +81,19 @@ def charger(racine, nom):
 def debut_de_la_taxe(mod_pos):
     """Rend le premier jour où une ligne de taxe du barème des verdicts s'applique aux actions.
 
-    ① RÔLE — Lire la borne basse par défaut, jamais l'écrire ici (R-708). ② CONTEXTE D'APPEL — `main`.
-    ③ ENTRÉE — `mod_pos` : le module des positions chargé. ④ CONDITIONS D'ENTRÉE — le barème a au moins une ligne de
-    taxe datée pour « action » sous `BAREME_DES_VERDICTS`. ⑤ SORTIE — UNE valeur : AAAA-MM-JJ. [rend: 1]
+    ① RÔLE — Lire la borne basse par défaut, jamais l'écrire ici (R-708).
+    ② CONTEXTE D'APPEL — `main`.
+    ③ ENTRÉE — `mod_pos` : le module des positions chargé.
+    ④ CONDITIONS D'ENTRÉE — le barème a au moins une ligne de taxe datée pour « action » sous `BAREME_DES_VERDICTS`.
+    ⑤ SORTIE — UNE valeur : AAAA-MM-JJ.
+    [rend: 1]
     ⑥ TRAITEMENT — le plus petit `debut` des lignes `nature` « ttf », instrument « action », barème des verdicts.
-    ⑦ UNITÉ — une date. ⑧ POURQUOI — une date recopiée diverge (R-708). ⑨ CE QUI CLOCHE — lit une fonction privée
-    du module (`_lire_un_tableau`), comme l'épreuve des dates du barème. ⑩ EFFET — lit le barème.
-    ⑪ TERMINAISON — Rend la main ; lève ValueError s'il n'y a aucune ligne. [sort: non]
+    ⑦ UNITÉ — une date.
+    ⑧ POURQUOI — une date recopiée diverge (R-708).
+    ⑨ CE QUI CLOCHE — lit une fonction privée du module (`_lire_un_tableau`), comme l'épreuve des dates du barème.
+    ⑩ EFFET — lit le barème.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError s'il n'y a aucune ligne.
+    [sort: non]
     """
     lignes = [l for l in mod_pos._lire_un_tableau("BAREME_FRAIS.csv", "BAREME_FRAIS")
               if l["nature"] == "ttf" and l["instrument"] == "action" and l["nom_bareme"] == mod_pos.BAREME_DES_VERDICTS
@@ -93,13 +106,20 @@ def debut_de_la_taxe(mod_pos):
 def trous_des_listes(racine, debut, fin):
     """Rend les trous des listes de la taxe : [(société, mnémoniques, [années])], dans l'ordre des sociétés.
 
-    ① RÔLE — Le cœur du contrôle (fiche en tête). ② CONTEXTE D'APPEL — `main` ; l'épreuve du lot D (D3).
+    ① RÔLE — Le cœur du contrôle (fiche en tête).
+    ② CONTEXTE D'APPEL — `main` ; l'épreuve du lot D (D3).
     ③ ENTRÉE — `racine` : le dépôt (ou une copie) · `debut`, `fin` : AAAA-MM-JJ, bornes comprises.
-    ④ CONDITIONS D'ENTRÉE — voir la fiche en tête. ⑤ SORTIE — UNE valeur : la liste des (nom de la société, ses
-    mnémoniques triés, années AAAA sans ligne qui se chiffre), vide si aucun trou. [rend: 1]
-    ⑥ TRAITEMENT — fiche en tête, ② à ⑤. ⑦ UNITÉ — années. ⑧ POURQUOI — fiche en tête. ⑨ CE QUI CLOCHE — fiche en tête.
-    ⑩ EFFET — lit des fichiers. ⑪ TERMINAISON — Rend la main, ou lève ContratImpossible (frais illisibles : le contrôle
-    n'a pas tourné), OSError ou ValueError (lecture de la composition). Aucun de mes appels ne peut ne pas revenir.
+    ④ CONDITIONS D'ENTRÉE — voir la fiche en tête.
+    ⑤ SORTIE — UNE valeur : la liste des (nom de la société, ses mnémoniques triés, années AAAA sans ligne qui se
+      chiffre), vide si aucun trou.
+    [rend: 1]
+    ⑥ TRAITEMENT — fiche en tête, ② à ⑤.
+    ⑦ UNITÉ — années.
+    ⑧ POURQUOI — fiche en tête.
+    ⑨ CE QUI CLOCHE — fiche en tête.
+    ⑩ EFFET — lit des fichiers.
+    ⑪ TERMINAISON — Rend la main, ou lève ContratImpossible (frais illisibles : le contrôle n'a pas tourné), OSError
+      ou ValueError (lecture de la composition). Aucun de mes appels ne peut ne pas revenir.
     [sort: non]
     """
     J = charger(racine, "JUGE_DES_STRATEGIES")
@@ -126,10 +146,19 @@ def trous_des_listes(racine, debut, fin):
 def main():
     """Lance le contrôle et sort par son code.
 
-    ① RÔLE — fiche en tête. ② CONTEXTE D'APPEL — ligne de commande. ③ ENTRÉE — sys.argv. ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : le code (0, 1, 2), par sys.exit. [rend: 1] ⑥ TRAITEMENT — bornes, `trous_des_listes`,
-    affichage. ⑦ UNITÉ — — ⑧ POURQUOI — fiche en tête. ⑨ CE QUI CLOCHE — — ⑩ EFFET — affiche.
-    ⑪ TERMINAISON — sys.exit. [sort: oui]
+    ① RÔLE — fiche en tête.
+    ② CONTEXTE D'APPEL — ligne de commande.
+    ③ ENTRÉE — sys.argv.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le code (0, 1, 2), par sys.exit.
+    [rend: rien]
+    ⑥ TRAITEMENT — bornes, `trous_des_listes`, affichage.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — fiche en tête.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — affiche.
+    ⑪ TERMINAISON — sys.exit.
+    [sort: oui]
     """
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     racine = os.path.abspath(args[0]) if args else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

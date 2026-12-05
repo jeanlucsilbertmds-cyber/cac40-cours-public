@@ -1644,11 +1644,12 @@ def cas(copie, racine):
     essai("R9", r9)
 
     # ── LA DÉCLARATION DATÉE ──
-    def ligne_complete(fiche="SYN", date="2030-01-05T10:00+01:00"):
+    def ligne_complete(fiche="SYN", date="2030-01-05T10:00:00+01:00"):
         """Une déclaration complète synthétique. ① RÔLE — un cas. ② CONTEXTE D'APPEL — les cas D. ③ ENTRÉE — fiche,
         date. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1] ⑥ TRAITEMENT — remplir
         chaque champ du contrat. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun.
         ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        # dates À LA SECONDE : depuis A-1293 (05-12-2026), l'écrivain refuse une ligne nouvelle à la minute
         l = {c: "valeur de l'épreuve" for c in C.DECLARATION_DATEE}
         l.update(fiche_id=fiche, date_declaration=date, cas="1", reglages='{"tp": 0.04, "horizon": "aucune"}',
                  regard_sans_decision="", parametres_libres="2", date_regle_univers="2029-12-01", lignee="aucune")
@@ -1691,7 +1692,7 @@ def cas(copie, racine):
             entete_reelle(d)
             avant = open(os.path.join(d, C.DECLARATIONS_DATEES), "rb").read()
             n = D.ajouter_une_declaration(d, ligne_complete())
-            D.ajouter_une_declaration(d, ligne_complete("AUTRE", "2030-01-06T10:00+01:00"))
+            D.ajouter_une_declaration(d, ligne_complete("AUTRE", "2030-01-06T10:00:00+01:00"))
             apres = open(os.path.join(d, C.DECLARATIONS_DATEES), "rb").read()
             ok("D2 ajout seul : l'ancien fichier est un préfixe exact, deux lignes de plus",
                apres.startswith(avant) and apres.count(b"\n") == avant.count(b"\n") + 2 and n == 2, "ligne %r" % n)
@@ -1723,28 +1724,28 @@ def cas(copie, racine):
                                                    % os.path.join(d, ".depot_nu"))
             g("add", "-A"); g("commit", "-qm", "entete", date="2030-01-01T12:00:00+01:00")
             # BONNE : déclarée, commitée, PUIS regardée
-            D.ajouter_une_declaration(d, ligne_complete("BONNE", "2030-01-05T10:00+01:00"))
+            D.ajouter_une_declaration(d, ligne_complete("BONNE", "2030-01-05T10:00:00+01:00"))
             g("add", "-A"); g("commit", "-qm", "decl bonne", date="2030-01-05T10:00:00+01:00")
             T.preenregistrer(d, "BONNE", dict(hyp, periode="2001-01-02..2005-12-30"))
             g("add", "-A"); g("commit", "-q", "--allow-empty", "-m", "regard bonne", date="2030-01-06T10:00:00+01:00")
             # ENTRE : regardée, déclarée, regardée encore (superviseur : « premier_regard min → max »)
             T.preenregistrer(d, "ENTRE", dict(hyp, periode="2002-01-02..2003-12-30"))
             g("add", "-A"); g("commit", "-q", "--allow-empty", "-m", "regard 1 entre", date="2030-01-06T12:00:00+01:00")
-            D.ajouter_une_declaration(d, ligne_complete("ENTRE", "2030-01-07T10:00+01:00"))
+            D.ajouter_une_declaration(d, ligne_complete("ENTRE", "2030-01-07T10:00:00+01:00"))
             g("add", "-A"); g("commit", "-qm", "decl entre", date="2030-01-07T10:00:00+01:00")
             T.preenregistrer(d, "ENTRE", dict(hyp, periode="2004-01-02..2005-12-30"))
             g("add", "-A"); g("commit", "-q", "--allow-empty", "-m", "regard 2 entre", date="2030-01-08T10:00:00+01:00")
             # TARDIVE : regardée PUIS déclarée, dans un commit daté AVANT le regard (rebase, amend)
             T.preenregistrer(d, "TARDIVE", dict(hyp, periode="2001-01-02..2005-12-30"))
             g("add", "-A"); g("commit", "-q", "--allow-empty", "-m", "regard tardive", date="2030-01-10T10:00:00+01:00")
-            D.ajouter_une_declaration(d, ligne_complete("TARDIVE", "2030-01-04T10:00+01:00"))
+            D.ajouter_une_declaration(d, ligne_complete("TARDIVE", "2030-01-04T10:00:00+01:00"))
             g("add", "-A"); g("commit", "-qm", "decl tardive", date="2030-01-02T10:00:00+01:00")
             # MEME : déclaration et regard dans le MÊME commit
             T.preenregistrer(d, "MEME", dict(hyp, periode="2001-01-02..2005-12-30"))
-            D.ajouter_une_declaration(d, ligne_complete("MEME", "2030-01-11T10:00+01:00"))
+            D.ajouter_une_declaration(d, ligne_complete("MEME", "2030-01-11T10:00:00+01:00"))
             g("add", "-A"); g("commit", "-qm", "les deux")
             # NEUVE : déclarée et commitée APRÈS les regards d'AUTRES fiches, jamais regardée elle-même
-            D.ajouter_une_declaration(d, ligne_complete("NEUVE", "2030-01-12T10:00+01:00"))
+            D.ajouter_une_declaration(d, ligne_complete("NEUVE", "2030-01-12T10:00:00+01:00"))
             g("add", "-A"); g("commit", "-qm", "decl neuve")
             l, r = D.declaration_engagee(d, "BONNE", examen)
             ok("D4 déclarée, commitée, puis regardée : engagée", l is not None and l["fiche_id"] == "BONNE", r)
@@ -1761,7 +1762,7 @@ def cas(copie, racine):
                l is None, r)
             l, r = D.declaration_engagee(d, "NEUVE", "2026-01-02..2026-06-30")
             ok("D4h sans aucun regard sur SES années d'examen, déclarée sur la branche : engagée", l is not None, r)
-            D.ajouter_une_declaration(d, ligne_complete("DISQUE", "2030-01-13T10:00+01:00"))
+            D.ajouter_une_declaration(d, ligne_complete("DISQUE", "2030-01-13T10:00:00+01:00"))
             l, r = D.declaration_engagee(d, "DISQUE", examen)
             ok("D4e écrite sur le disque, pas commitée : NON engagée", l is None, r)
             # un effacement de déclaration APRÈS le regard ne change pas l'ancre

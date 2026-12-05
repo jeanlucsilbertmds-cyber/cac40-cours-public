@@ -343,9 +343,11 @@ def declarer_une_fiche_factice(racine, fiche_id, motif, grille, case_epoques, pe
     ⑥ TRAITEMENT — ① en-tête posé si le fichier manque · ② `saisie_d_une_fiche_factice` avec reglages =
       {"grille": grille} et epoques = la case · ③ DECLARER_UNE_STRATEGIE.preparer_une_declaration (dates et empreintes
       calculées, R-728) puis ajouter_une_declaration (LA seule écriture du fichier) — ceux de la racine.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1258. ⑨ CE QUI CLOCHE — ① La date de la ligne est à la minute : JOUER retient la
-      dernière déclaration STRICTEMENT avant son instant (à la seconde) ; un jeu lancé à HH:MM:00,000 exactement ne la
-      verrait pas. ② Les années d'examen et la période ne sont lues ni par JOUER ni par le juge de la chaîne (④) : elles
+    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1258. ⑨ CE QUI CLOCHE — ① JOUER retient la dernière déclaration STRICTEMENT avant
+      son instant tronqué à la seconde. La fenêtre où un jeu ne verrait pas la ligne (à la minute : toute la première
+      seconde de la minute, passage GitHub 47423978668, E1T2) est fermée par l'écrivain réel depuis le 04-12-2026 :
+      date à la seconde et attente de la fin de cette seconde (A-1288, A-1289) ; aucune seconde attente ici (R-708).
+      ② Les années d'examen et la période ne sont lues ni par JOUER ni par le juge de la chaîne (④) : elles
       remplissent la ligne. ⑩ EFFET — écrit donnees/DECLARATIONS_DATEES.csv de la racine.
     ⑪ TERMINAISON — rend la main ; lève ValueError (déclaration refusée) ou FileNotFoundError. [sort: non]"""
     import csv as _csv

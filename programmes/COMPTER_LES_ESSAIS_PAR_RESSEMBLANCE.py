@@ -80,6 +80,7 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
     action le même jour
 """
 import hashlib
+import io
 import json
 import math
 import os
@@ -595,11 +596,12 @@ def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, 
 def lire_les_series_par_version(chemin, frontiere=None):
     """Lit un fichier de séries quotidiennes au format du contrat et rend {version : {date : gain}}, ou None et la raison.
 
-    ① RÔLE — LA lecture unique (R-708) du fichier SERIE_D_UNE_VERSION_ENVOYEE, qu'il soit au chemin du juge
-      (`lire_les_series_des_versions_envoyees`), à côté des résultats de la moulinette (`calibrer_sur_c5`) ou d'une
-      tranche (`JOUER_LES_VERSIONS.assembler`) — lot SERIESK, 28-11-2026.
-    ② CONTEXTE D'APPEL — `lire_les_series_des_versions_envoyees` ; `calibrer_sur_c5` ; `JOUER_LES_VERSIONS.assembler` ;
-      les épreuves.
+    ① RÔLE — LA lecture unique (R-708) d'un FICHIER au format SERIE_D_UNE_VERSION_ENVOYEE, à côté des résultats de la
+      moulinette (`calibrer_sur_c5`) ou d'une tranche (`JOUER_LES_VERSIONS.assembler`) — lot SERIESK, 28-11-2026. Le
+      chemin du juge porte, depuis A-1294 (05-12-2026), un relevé de morceaux lu par `lire_les_series_d_un_envoi` ; les
+      deux lecteurs partagent l'analyse, `_lire_les_lignes`.
+    ② CONTEXTE D'APPEL — `calibrer_sur_c5` ; `JOUER_LES_VERSIONS.assembler` ; les épreuves. (Le juge lit, depuis
+      A-1294, par `lire_les_series_d_un_envoi`, qui passe par la MÊME boucle, `_lire_les_lignes`.)
     ③ ENTRÉE — `chemin` : le fichier · `frontiere` : la frontière 70/30 (AAAA-MM-JJ) ou None.
     ④ CONDITIONS D'ENTRÉE — Le fichier, s'il existe, a l'en-tête du contrat ; dates AAAA-MM-JJ ; gains en euros, finis.
     ⑤ SORTIE — DEUX valeurs : ({id_version : {date : gain}} ; None si le fichier manque, est illisible, porte une date
@@ -617,32 +619,494 @@ def lire_les_series_par_version(chemin, frontiere=None):
     ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé.
       [sort: non]
     """
-    import csv
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
-    import CONTRATS_DES_FICHIERS as CT
     if not os.path.isfile(chemin):
         return None, ("séries des versions envoyées au juge absentes (%s) : k par ressemblance (A-1082) incalculable"
                       % chemin)
-    par_version = {}
     try:
         with open(chemin, encoding="utf-8", newline="") as f:
-            r = csv.DictReader(f)
-            if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):
-                return None, "en-tête %r, contrat %r" % (r.fieldnames, list(CT.SERIE_D_UNE_VERSION_ENVOYEE))
-            for ligne in r:
-                g = float(ligne["gain_eur"])
-                if not math.isfinite(g):
-                    return None, "gain non fini pour %s le %s" % (ligne["id_version"], ligne["date"])
-                if frontiere is not None and ligne["date"] >= frontiere:
-                    return None, ("%s le %s : séance à la frontière 70/30 (%s) ou après — k se mesure sur les 70 %% "
-                                  "seulement" % (ligne["id_version"], ligne["date"], frontiere))
-                d = par_version.setdefault(ligne["id_version"], {})
-                if ligne["date"] in d:
-                    return None, "date en double pour %s : %s" % (ligne["id_version"], ligne["date"])
-                d[ligne["date"]] = g
+            return _lire_les_lignes(f, frontiere)
+    except (OSError, ValueError, KeyError, TypeError) as ex:
+        return None, "séries illisibles : %s: %s" % (type(ex).__name__, ex)
+
+
+def _lire_les_lignes(texte, frontiere):
+    """Analyse un texte de séries quotidiennes au format du contrat ; rend {version : {date : gain}}, ou None et la raison.
+
+    ① RÔLE — LA boucle d'analyse des séries (R-708), extraite le 05-12-2026 (A-1294) de `lire_les_series_par_version`
+      pour que le fichier unique et le flux des morceaux passent par les MÊMES lignes de code : mêmes octets lus, mêmes
+      chiffres rendus.
+    ② CONTEXTE D'APPEL — `lire_les_series_par_version` (un fichier ouvert) ; `lire_les_series_d_un_envoi` (le flux des
+      morceaux, décodé par io.TextIOWrapper).
+    ③ ENTRÉE — `texte` : un itérable de lignes de texte, ouvert en utf-8 avec newline="" (exemple : le fichier
+      `e2/RESULTATS_IND-001-RETEST_E01_SERIES_QUOTIDIENNES.csv` ouvert, ou le flux de ses 18 morceaux) · `frontiere` :
+      la frontière 70/30 (AAAA-MM-JJ) ou None.
+    ④ CONDITIONS D'ENTRÉE — Celles de `lire_les_series_par_version`.
+    ⑤ SORTIE — DEUX valeurs : ({id_version : {date : gain}} ou None) et la raison (vide si tout est lu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① en-tête confronté au contrat · ② chaque ligne : gain fini, date avant la frontière si elle est
+      donnée, date non répétée pour la version · ③ une erreur de lecture (OSError, ValueError, KeyError, TypeError) →
+      (None, « séries illisibles : … »).
+    ⑦ UNITÉ — Euros par séance.
+    ⑧ POURQUOI — Voir `lire_les_series_par_version` ; l'extraction est la condition de l'égalité exigée par le
+      superviseur R-759 du 05-12-2026 (« le même analyseur lit les mêmes octets »).
+    ⑨ CE QUI CLOCHE — Un refus rend la main AVANT la fin du texte : l'appelant d'un flux doit le vider lui-même s'il veut
+      vérifier les empreintes (`lire_les_series_d_un_envoi` le fait).
+    ⑩ EFFET — Lit l'itérable.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un texte mal formé.
+      [sort: non]
+    """
+    import csv
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+    import CONTRATS_DES_FICHIERS as CT
+    par_version = {}
+    try:
+        r = csv.DictReader(texte)
+        if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):
+            return None, "en-tête %r, contrat %r" % (r.fieldnames, list(CT.SERIE_D_UNE_VERSION_ENVOYEE))
+        for ligne in r:
+            g = float(ligne["gain_eur"])
+            if not math.isfinite(g):
+                return None, "gain non fini pour %s le %s" % (ligne["id_version"], ligne["date"])
+            if frontiere is not None and ligne["date"] >= frontiere:
+                return None, ("%s le %s : séance à la frontière 70/30 (%s) ou après — k se mesure sur les 70 %% "
+                              "seulement" % (ligne["id_version"], ligne["date"], frontiere))
+            d = par_version.setdefault(ligne["id_version"], {})
+            if ligne["date"] in d:
+                return None, "date en double pour %s : %s" % (ligne["id_version"], ligne["date"])
+            d[ligne["date"]] = g
     except (OSError, ValueError, KeyError, TypeError) as ex:
         return None, "séries illisibles : %s: %s" % (type(ex).__name__, ex)
     return par_version, ""
+
+
+def morceaux_temoignes(ch):
+    """Rend les morceaux de séries qu'une chaîne TÉMOIGNE à son journal : [(k, fichier relatif à la chaîne)], ou None.
+
+    ① RÔLE — Dire, d'après le journal de la chaîne et lui seul, quels morceaux de séries existent et dans quel ordre
+      (A-1294 ; superviseur R-759 du 05-12-2026, §1 points 1, 5 ② et 6 « n ancré au journal »). Écrit UNE fois (R-708)
+      pour l'écrivain du relevé, PREPARER_J1PREP et la porte du juge.
+    ② CONTEXTE D'APPEL — `releve_des_morceaux` (donc `ecrire_le_releve_des_morceaux`) ; `PREPARER_J1PREP.preparer` ;
+      `JUGER_UNE_FICHE._morceaux_de_l_envoi` (④bis de `_refus_de_l_envoi`).
+    ③ ENTRÉE — `ch` : le dossier de la chaîne (exemple réel : `<racine>/CHAINE_IND-001-RETEST_E01`).
+    ④ CONDITIONS D'ENTRÉE — Le journal de la chaîne (`VERIFIER_LA_CHAINE.JOURNAL`) se lit.
+    ⑤ SORTIE — DEUX valeurs : la liste [(k, fichier)] dans l'ordre de k entier, k = 0 … n − 1, `fichier` en
+      séparateurs « / » (exemple : (0, « e2/tranche_0_SERIES_QUOTIDIENNES.csv »)) — ou None ; et la raison (vide si lue).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① les témoins du journal (`VERIFIER_LA_CHAINE.temoins`, la dernière ligne d'une étape fait foi) ·
+      ② chaque étape « 2-tranche-<k> » : k écrit en chiffres décimaux sans zéro de tête, sinon refus · ③ aucune →
+      refus · ④ les k doivent être EXACTEMENT 0 … n − 1, n = le nombre de témoins · ⑤ pour chaque k,
+      `CONTRATS_DES_FICHIERS.chemin_des_series_a_cote` du fichier témoigné.
+    ⑦ UNITÉ — Des morceaux.
+    ⑧ POURQUOI — Piège P-C du superviseur : une version sans ligne compte comme série PLATE ; un morceau oublié ferait
+      passer ses quelque 175 versions pour plates, sans alerte. Le nombre de morceaux se lit donc à ce que la chaîne
+      PROUVE (son journal), jamais à ce que dit le relevé seul.
+    ⑨ CE QUI CLOCHE — ① Le journal ne témoigne pas les SÉRIES, seulement les tranches (superviseur §4 5e) : le lien
+      « tranche k → ses séries » est le nom calculé, et les octets des séries sont fixés par le relevé. ② Une tranche
+      relancée a deux lignes au journal : la dernière fait foi (comme `temoins`).
+    ⑩ EFFET — Lit le journal.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas.
+      [sort: non]
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import CONTRATS_DES_FICHIERS as CT
+    import VERIFIER_LA_CHAINE as VC
+    try:
+        t = VC.temoins(ch)
+    except VC.Impossible as e:
+        return None, "journal de la chaîne illisible : %s" % e
+    pref = "2-tranche-"
+    par_k = {}
+    for etape, (fichier, _h) in t.items():
+        if not etape.startswith(pref):
+            continue
+        rang = etape[len(pref):]
+        if not (rang.isdigit() and rang.isascii() and str(int(rang)) == rang):
+            return None, "témoin %r au journal : le rang de la tranche n'est pas un entier écrit sans zéro de tête" % etape
+        par_k[int(rang)] = fichier
+    if not par_k:
+        return None, "aucune tranche témoignée « 2-tranche-<k> » au journal de %s" % os.path.basename(ch)
+    n = len(par_k)
+    if sorted(par_k) != list(range(n)):
+        return None, "tranches témoignées aux rangs %s : il faut exactement 0 à %d" % (sorted(par_k), n - 1)
+    return [(k, CT.chemin_des_series_a_cote(par_k[k]).replace(os.sep, "/")) for k in range(n)], ""
+
+
+class _FluxDesMorceaux(io.RawIOBase):
+    """Le flux « en-tête du morceau 0 + corps des morceaux dans l'ordre donné », haché au passage.
+
+    ① RÔLE — Faire lire n morceaux comme UN fichier (A-1294 ; superviseur §1 point 6 f) : l'analyseur reçoit exactement
+      les octets de l'assemblé, et chaque morceau ainsi que le flux entier sont hachés pendant la lecture.
+    ② CONTEXTE D'APPEL — `releve_des_morceaux` (pour calculer les empreintes) ; `lire_les_series_d_un_envoi` (pour lire
+      et vérifier), sous io.BufferedReader et io.TextIOWrapper.
+    ③ ENTRÉE — `chemins` : la liste [(k, chemin absolu du morceau)] DANS L'ORDRE DE LECTURE (l'appelant la trie par k
+      entier).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Un objet lisible (`readinto`), et après lecture : `sha_par_k` {k : sha256 hexadécimal du fichier
+      entier}, `reuni` (hashlib, le flux), `ecarts` (textes), `fini` (vrai quand tous les morceaux ont été lus).
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque morceau, dans l'ordre : ① ouvrir · ② lire sa première ligne ; pour le premier, elle est
+      l'en-tête de référence et passe dans le flux ; pour les suivants, elle doit être, octet pour octet, cet en-tête
+      (sinon un écart est noté) et elle est SAUTÉE · ③ le reste passe dans le flux par blocs d'un Mio · ④ le sha256 du
+      fichier entier (première ligne comprise) est noté par k ; le flux rendu est haché dans `reuni`.
+    ⑦ UNITÉ — Des octets.
+    ⑧ POURQUOI — Mesure du superviseur (IND-001-RETEST E01) : ce flux redonne l'assemblé à l'octet (sha256
+      identique) ; c'est ce qui rend la réparation DE FOND : le même analyseur lit les mêmes octets.
+    ⑨ CE QUI CLOCHE — Le flux ne JUGE rien : il note. Comparer les empreintes au relevé et exiger `fini` est le travail
+      de l'appelant, AVANT de rendre un résultat (`lire_les_series_d_un_envoi`).
+    ⑩ EFFET — Lit les fichiers.
+    ⑪ TERMINAISON — Chaque lecture rend la main ; la fin du dernier morceau rend 0 octet.
+      [sort: non]
+    """
+    BLOC = 1 << 20
+
+    def __init__(self, chemins):
+        """Prépare le flux. ① RÔLE — retenir l'ordre des morceaux. ② CONTEXTE D'APPEL — les deux appelants de la
+        classe. ③ ENTRÉE — `chemins` [(k, chemin)]. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — aucune. [rend: 0]
+        ⑥ TRAITEMENT — initialiser les compteurs. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        super().__init__()
+        self._chemins = list(chemins)
+        self._i = -1
+        self._f = None
+        self._h = None
+        self._tampon = b""
+        self._pos = 0
+        self.entete = None
+        self.reuni = hashlib.sha256()
+        self.sha_par_k = {}
+        self.ecarts = []
+        self.fini = False
+
+    def readable(self):
+        """Dit que le flux se lit. ① RÔLE — exigé par io. ② io.BufferedReader. ③ —. ④ —. ⑤ UNE valeur : True.
+        [rend: 1] ⑥ —. ⑦ —. ⑧ —. ⑨ —. ⑩ —. ⑪ Rend la main. [sort: non]"""
+        return True
+
+    def _remplir(self):
+        """Met le bloc suivant du flux dans le tampon ; rend faux à la fin du dernier morceau.
+        ① RÔLE — avancer d'un bloc. ② CONTEXTE D'APPEL — `readinto`, `vider`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur : vrai si un bloc non vide est prêt. [rend: 1] ⑥ TRAITEMENT — voir ⑥ de la classe.
+        ⑦ UNITÉ — octets. ⑧ POURQUOI — lecture bornée en mémoire (un Mio). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit, hache.
+        ⑪ TERMINAISON — Rend la main ; lève OSError si un morceau ne s'ouvre pas. [sort: non]"""
+        while True:
+            if self._f is None:
+                if self._i + 1 >= len(self._chemins):
+                    self.fini = True
+                    return False
+                self._i += 1
+                k, chemin = self._chemins[self._i]
+                self._f = open(chemin, "rb")
+                self._h = hashlib.sha256()
+                premiere = self._f.readline()
+                self._h.update(premiere)
+                if self._i == 0:
+                    self.entete = premiere
+                    bloc = premiere
+                else:
+                    if premiere != self.entete:
+                        self.ecarts.append("morceau %s : sa première ligne n'est pas l'en-tête du morceau 0" % k)
+                    bloc = b""
+                if bloc:
+                    self._donner(bloc)
+                    return True
+            bloc = self._f.read(self.BLOC)
+            if bloc:
+                self._h.update(bloc)
+                self._donner(bloc)
+                return True
+            self._f.close()
+            self._f = None
+            self.sha_par_k[self._chemins[self._i][0]] = self._h.hexdigest()
+
+    def _donner(self, bloc):
+        """Pose un bloc dans le tampon et le hache dans le flux. ① RÔLE — un seul endroit où le flux est haché.
+        ② `_remplir`. ③ un bloc d'octets. ④ —. ⑤ aucune. [rend: 0] ⑥ hacher, poser. ⑦ octets. ⑧ `reuni` = ce que
+        l'analyseur reçoit, exactement. ⑨ —. ⑩ hache. ⑪ Rend la main. [sort: non]"""
+        self.reuni.update(bloc)
+        self._tampon, self._pos = bloc, 0
+
+    def readinto(self, b):
+        """Copie dans `b` les octets suivants du flux ; rend leur nombre (0 à la fin).
+        ① RÔLE — l'interface io. ② io.BufferedReader. ③ un tampon modifiable. ④ —. ⑤ UNE valeur : un entier.
+        [rend: 1] ⑥ remplir si vide, copier. ⑦ octets. ⑧ —. ⑨ —. ⑩ lit. ⑪ Rend la main. [sort: non]"""
+        if self._pos >= len(self._tampon) and not self._remplir():
+            return 0
+        n = min(len(b), len(self._tampon) - self._pos)
+        b[:n] = self._tampon[self._pos:self._pos + n]
+        self._pos += n
+        return n
+
+    def vider(self):
+        """Lit jusqu'au bout ce qui reste, pour hacher chaque morceau en entier.
+        ① RÔLE — finir les empreintes quand l'analyse s'est arrêtée avant la fin (refus) ou pour seulement hacher.
+        ② `releve_des_morceaux`, `lire_les_series_d_un_envoi`. ③ —. ④ —. ⑤ aucune. [rend: 0] ⑥ `_remplir` jusqu'à
+        faux. ⑦ octets. ⑧ une raison d'empreinte prime sur une raison d'analyse. ⑨ —. ⑩ lit, hache.
+        ⑪ Rend la main. [sort: non]"""
+        self._pos = len(self._tampon)
+        while self._remplir():
+            self._pos = len(self._tampon)
+
+    def close(self):
+        """Ferme le morceau ouvert. ① RÔLE — ne laisser aucun fichier ouvert. ② io. ③ —. ④ —. ⑤ aucune. [rend: 0]
+        ⑥ fermer. ⑦ —. ⑧ —. ⑨ —. ⑩ ferme. ⑪ Rend la main. [sort: non]"""
+        if self._f is not None:
+            self._f.close()
+            self._f = None
+        super().close()
+
+
+def releve_des_morceaux(racine, ch):
+    """Calcule, sans rien écrire, les lignes du relevé des morceaux d'une chaîne.
+
+    ① RÔLE — Mesurer les morceaux d'une chaîne (taille, sha256, sha256 du flux réuni) au format RELEVE_DES_MORCEAUX
+      (A-1294 ; superviseur §1 point 3).
+    ② CONTEXTE D'APPEL — `ecrire_le_releve_des_morceaux` ; `PREPARER_J1PREP.preparer` (gestes ③ et ④, AVANT toute
+      écriture, sur la chaîne de la copie de la moulinette).
+    ③ ENTRÉE — `racine` : la racine sous laquelle vit la chaîne · `ch` : le dossier de la chaîne (exemple :
+      `<racine>/CHAINE_IND-001-RETEST_E01`).
+    ④ CONDITIONS D'ENTRÉE — `ch` est sous `racine` ; ses morceaux témoignés existent.
+    ⑤ SORTIE — DEUX valeurs : la liste des lignes (dictionnaires aux clés RELEVE_DES_MORCEAUX, valeurs en texte, dans
+      l'ordre de k) ou None ; et la raison (vide si mesurée).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `morceaux_temoignes` · ② `chaine` = le chemin de `ch` relatif à `racine`, en « / », sans « .. » ·
+      ③ le flux `_FluxDesMorceaux` lu jusqu'au bout ; un écart d'en-tête → refus · ④ une ligne par morceau : n, k,
+      fichier, taille (os.path.getsize), sha256, sha256 du flux.
+    ⑦ UNITÉ — Octets.
+    ⑧ POURQUOI — Une seule fabrication des empreintes (R-708), lue par l'écrivain et par la garde de PREPARER.
+    ⑨ CE QUI CLOCHE — Lit les 195 Mo des morceaux d'IND-001 (une lecture, hachée).
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un morceau absent (la raison le dit).
+      [sort: non]
+    """
+    racine, ch = os.path.abspath(racine), os.path.abspath(ch)
+    morceaux, r = morceaux_temoignes(ch)
+    if morceaux is None:
+        return None, r
+    chaine = os.path.relpath(ch, racine).replace(os.sep, "/")
+    if chaine.startswith("..") or chaine == ".":
+        return None, "la chaîne %s n'est pas sous la racine %s" % (ch, racine)
+    flux = _FluxDesMorceaux([(k, os.path.join(ch, f)) for k, f in morceaux])
+    try:
+        flux.vider()
+        tailles = {k: os.path.getsize(os.path.join(ch, f)) for k, f in morceaux}
+    except OSError as e:
+        return None, "morceau illisible : %s" % e
+    finally:
+        flux.close()
+    if flux.ecarts:
+        return None, " ; ".join(flux.ecarts)
+    reuni = flux.reuni.hexdigest()
+    return [{"chaine": chaine, "n": str(len(morceaux)), "k": str(k), "fichier": f, "octets": str(tailles[k]),
+             "sha256": flux.sha_par_k[k], "sha256_reuni": reuni} for k, f in morceaux], ""
+
+
+def ecrire_le_releve_des_morceaux(racine, ch, fiche_ids):
+    """Écrit LE relevé des morceaux d'une chaîne au chemin SERIES_DES_VERSIONS_ENVOYEES de chaque version donnée.
+
+    ① RÔLE — L'écrivain UNIQUE du relevé (R-708 ; A-1294 ; superviseur §1 point 4).
+    ② CONTEXTE D'APPEL — `PREPARER_J1PREP.preparer` (geste ⑦, sur le dépôt où la chaîne vient d'être posée) ;
+      `ENCHAINER_LA_MOULINETTE.faire`, étape « juger » (sur la copie de la moulinette) ; l'outil d'épreuve
+      tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py.
+    ③ ENTRÉE — `racine` : la racine (le dépôt ou la copie) · `ch` : le dossier de la chaîne sous cette racine ·
+      `fiche_ids` : les identifiants des versions (exemple : [« IND-001-RETEST-E01-0007 »]).
+    ④ CONDITIONS D'ENTRÉE — Celles de `releve_des_morceaux`.
+    ⑤ SORTIE — UNE valeur : la liste des chemins écrits, relatifs à la racine, dans l'ordre de `fiche_ids`.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `releve_des_morceaux` ; refus → ValueError · ② les mêmes octets (en-tête RELEVE_DES_MORCEAUX,
+      lignes dans l'ordre de k, fin de ligne « \\n ») écrits sous chaque version, par un fichier provisoire renommé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le relevé reste au chemin de la version (piège P-A : `commit_j1prep` et la garde A4 repèrent le commit
+      J1PREP par lui) ; il porte le sha256 complet de chaque morceau (piège P-B) ; les séries ne sont plus copiées 131
+      fois (195 Mo chacune pour IND-001).
+    ⑨ CE QUI CLOCHE — Hache les morceaux une fois par appel, quel que soit le nombre de versions.
+    ⑩ EFFET — Écrit un fichier par version (et crée son dossier).
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (refus) ou OSError.
+      [sort: non]
+    """
+    import csv
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import CONTRATS_DES_FICHIERS as CT
+    lignes, r = releve_des_morceaux(racine, ch)
+    if lignes is None:
+        raise ValueError("relevé des morceaux impossible : %s" % r)
+    tampon = io.StringIO()
+    w = csv.DictWriter(tampon, fieldnames=CT.RELEVE_DES_MORCEAUX, lineterminator="\n")
+    w.writeheader()
+    w.writerows(lignes)
+    octets = tampon.getvalue().encode("utf-8")
+    ecrits = []
+    for fid in fiche_ids:
+        f = os.path.join(os.path.abspath(racine), CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fid))
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f + ".en_cours", "wb") as s:
+            s.write(octets)
+        os.replace(f + ".en_cours", f)
+        ecrits.append(os.path.relpath(f, os.path.abspath(racine)))
+    return ecrits
+
+
+def lire_le_releve_des_morceaux(racine, chemin_du_releve):
+    """Lit et contrôle un relevé des morceaux (structure, rien d'autre, tailles) ; rend son contenu ou None et la raison.
+
+    ① RÔLE — Le lecteur UNIQUE du relevé (R-708), parties a à e du superviseur R-759 du 05-12-2026 (§1 point 6).
+    ② CONTEXTE D'APPEL — `lire_les_series_d_un_envoi` ; `JUGER_UNE_FICHE._morceaux_de_l_envoi` (④bis de la porte).
+    ③ ENTRÉE — `racine` : la racine du dépôt · `chemin_du_releve` : le fichier (exemple :
+      `<racine>/donnees/SERIES_DES_VERSIONS_ENVOYEES_AU_JUGE/IND-001-RETEST-E01-0007.csv`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : {chaine, n, sha256_reuni, morceaux : [(k, fichier, octets, sha256)] dans l'ordre de k
+      ENTIER} ou None ; et la raison (vide si le relevé est conforme).
+      [rend: 2]
+    ⑥ TRAITEMENT — a) en-tête = RELEVE_DES_MORCEAUX, au moins une ligne, `chaine`, `n` et `sha256_reuni` identiques sur
+      toutes les lignes, entiers et empreintes bien formés · b) les k : aucun manquant, aucun hors de 0 … n − 1, aucun
+      en double · c) `chaine` et `fichier` sont des chemins relatifs normalisés, sans « .. », et les fichiers sont deux
+      à deux distincts · d) RIEN D'AUTRE : les fichiers de la chaîne dont le nom finit par SUFFIXE_DES_SERIES_A_COTE sont
+      EXACTEMENT les `fichier` du relevé · e) chaque morceau a la taille `octets`.
+    ⑦ UNITÉ — Octets, morceaux.
+    ⑧ POURQUOI — Piège P-C (un morceau manquant ferait des séries plates en silence) ; d) est une propriété et non une
+      énumération : elle refuse aussi l'assemblé s'il revenait sur main. Les tailles d'abord : échouer vite.
+    ⑨ CE QUI CLOCHE — ① Ne lit pas les octets des morceaux : les empreintes sont vérifiées par
+      `lire_les_series_d_un_envoi`. ② Ne sait pas si `n` est celui du journal : c'est la porte qui le confronte
+      (`JUGER_UNE_FICHE._morceaux_de_l_envoi`). ③ Dans la copie de la moulinette, l'assemblé est À CÔTÉ des morceaux :
+      d) y refuse (la porte du juge ne juge que main, où PREPARER_J1PREP ne le pose pas).
+    ⑩ EFFET — Lit le relevé ; liste le dossier de la chaîne.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas.
+      [sort: non]
+    """
+    import csv
+    import posixpath
+    import re
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import CONTRATS_DES_FICHIERS as CT
+    if not os.path.isfile(chemin_du_releve):
+        return None, ("séries des versions envoyées au juge absentes (%s) : k par ressemblance (A-1082) incalculable"
+                      % chemin_du_releve)
+    try:
+        with open(chemin_du_releve, encoding="utf-8", newline="") as f:
+            r = csv.DictReader(f)
+            if list(r.fieldnames or []) != list(CT.RELEVE_DES_MORCEAUX):
+                return None, "relevé des morceaux : en-tête %r, contrat %r" % (r.fieldnames, list(CT.RELEVE_DES_MORCEAUX))
+            lignes = list(r)
+    except (OSError, ValueError, csv.Error) as e:
+        return None, "relevé des morceaux illisible : %s: %s" % (type(e).__name__, e)
+    # a) LA STRUCTURE
+    if not lignes:
+        return None, "relevé des morceaux vide : aucun morceau"
+    for cle in ("chaine", "n", "sha256_reuni"):
+        if len({l[cle] for l in lignes}) != 1:
+            return None, "relevé des morceaux : `%s` n'est pas le même sur toutes les lignes" % cle
+    hexa = re.compile(r"[0-9a-f]{64}\Z")
+    entier = re.compile(r"(0|[1-9][0-9]*)\Z")
+    for l in lignes:
+        if not (entier.match(l["n"] or "") and entier.match(l["k"] or "") and entier.match(l["octets"] or "")):
+            return None, "relevé des morceaux : n, k ou octets n'est pas un entier : %r" % dict(l)
+        if not (hexa.match(l["sha256"] or "") and hexa.match(l["sha256_reuni"] or "")):
+            return None, "relevé des morceaux : empreinte mal formée (64 caractères hexadécimaux) : %r" % dict(l)
+    n = int(lignes[0]["n"])
+    ks = [int(l["k"]) for l in lignes]
+    # b) LES RANGS : aucun manquant, aucun en trop, aucun en double
+    manquants = [k for k in range(n) if k not in ks]
+    if manquants:
+        return None, "relevé des morceaux : morceau(x) manquant(s) %s sur %d (une version absente serait comptée plate)" % (manquants, n)
+    en_trop = sorted(k for k in ks if not 0 <= k < n)
+    if en_trop:
+        return None, "relevé des morceaux : rang(s) %s hors de 0 à %d" % (en_trop, n - 1)
+    doubles = sorted({k for k in ks if ks.count(k) > 1})
+    if doubles:
+        return None, "relevé des morceaux : rang(s) en double %s" % doubles
+    # c) LES CHEMINS
+    chaine = lignes[0]["chaine"]
+    for p in [chaine] + [l["fichier"] for l in lignes]:
+        if (not p or p.startswith("/") or "\\" in p or posixpath.normpath(p) != p or ".." in p.split("/")
+                or p == "."):
+            return None, "relevé des morceaux : chemin %r refusé (relatif, normalisé, sans « .. »)" % p
+    fichiers = [l["fichier"] for l in lignes]
+    if len(set(fichiers)) != len(fichiers):
+        return None, "relevé des morceaux : un même fichier pour deux rangs"
+    ch = os.path.join(racine, *chaine.split("/"))
+    # d) RIEN D'AUTRE : les séries présentes dans la chaîne sont exactement celles du relevé
+    presents = {os.path.relpath(os.path.join(d, x), ch).replace(os.sep, "/")
+                for d, _s, xs in os.walk(ch) for x in xs if x.endswith(CT.SUFFIXE_DES_SERIES_A_COTE)}
+    if presents != set(fichiers):
+        return None, ("relevé des morceaux : la chaîne %s porte d'autres séries que le relevé (en plus %s, absentes %s)"
+                      % (chaine, sorted(presents - set(fichiers))[:3], sorted(set(fichiers) - presents)[:3]))
+    # e) LES TAILLES, d'abord : échouer vite
+    morceaux = sorted((int(l["k"]), l["fichier"], int(l["octets"]), l["sha256"]) for l in lignes)
+    for k, f, octets, _h in morceaux:
+        try:
+            taille = os.path.getsize(os.path.join(ch, *f.split("/")))
+        except OSError as e:
+            return None, "morceau %d illisible : %s" % (k, e)
+        if taille != octets:
+            return None, "morceau %d : %d octets, le relevé en annonce %d (tronqué ou changé)" % (k, taille, octets)
+    return {"chaine": chaine, "n": n, "sha256_reuni": lignes[0]["sha256_reuni"], "morceaux": morceaux}, ""
+
+
+def lire_les_series_d_un_envoi(racine, chemin_du_releve, frontiere=None):
+    """Lit les séries d'un envoi en morceaux, relevé vérifié ; rend la MÊME paire que `lire_les_series_par_version`.
+
+    ① RÔLE — Le lecteur des séries que le juge emploie depuis A-1294 (superviseur R-759 du 05-12-2026, §1 point 6 f) :
+      il rend exactement ce que `lire_les_series_par_version` rendait sur l'assemblé, et rien avant d'avoir vérifié
+      toutes les empreintes.
+    ② CONTEXTE D'APPEL — `lire_les_series_des_versions_envoyees` (k du juge, sans frontière) ;
+      `JUGER_UNE_FICHE._surapprentissage` (PBO) et `_donnees_du_sharpe_de_l_envoi` (groupes et N du Sharpe dégonflé),
+      avec la frontière.
+    ③ ENTRÉE — `racine` · `chemin_du_releve` : le relevé (chemin SERIES_DES_VERSIONS_ENVOYEES d'une version) ·
+      `frontiere` : AAAA-MM-JJ ou None.
+    ④ CONDITIONS D'ENTRÉE — Celles de `lire_le_releve_des_morceaux` et de `lire_les_series_par_version`.
+    ⑤ SORTIE — DEUX valeurs : ({id_version : {date : gain}} ou None) et la raison (vide si tout est lu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `lire_le_releve_des_morceaux` (a à e) · ② le flux des morceaux DANS L'ORDRE DE k ENTIER (et non
+      l'ordre alphabétique, où tranche_10 passe avant tranche_2), décodé comme l'ouverture d'un fichier (utf-8,
+      newline="") · ③ analysé par `_lire_les_lignes`, la boucle de `lire_les_series_par_version` · ④ le flux vidé
+      jusqu'au bout · ⑤ AUCUN résultat rendu avant : tout lu, aucun écart d'en-tête, le sha256 de chaque morceau égal
+      au relevé, le sha256 du flux égal à `sha256_reuni` · ⑥ une raison d'empreinte prime sur une raison d'analyse.
+    ⑦ UNITÉ — Euros par séance.
+    ⑧ POURQUOI — Couvre la lecture partielle, le fichier tronqué, le pointeur LFS, la retouche et l'ordre (superviseur,
+      §4 points 2 et 3). Le même analyseur lit les mêmes octets : aucun chiffre ne peut changer.
+    ⑨ CE QUI CLOCHE — ① Sans frontière (k du juge), la garantie des 70 % repose sur l'écrivain, comme avant. ② Hache
+      les morceaux à chaque lecture (trois fois par envoi : k, PBO, Sharpe dégonflé ; environ 195 Mo pour IND-001).
+    ⑩ EFFET — Lit le relevé et les morceaux.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé.
+      [sort: non]
+    """
+    releve, r = lire_le_releve_des_morceaux(racine, chemin_du_releve)
+    if releve is None:
+        return None, r
+    ch = os.path.join(racine, *releve["chaine"].split("/"))
+    ordre = releve["morceaux"]          # dans l'ordre de k ENTIER : trié UNE fois, par `lire_le_releve_des_morceaux`
+    flux = _FluxDesMorceaux([(k, os.path.join(ch, *f.split("/"))) for k, f, _o, _h in ordre])
+    try:
+        texte = io.TextIOWrapper(io.BufferedReader(flux, _FluxDesMorceaux.BLOC), encoding="utf-8", newline="")
+        par_version, raison = _lire_les_lignes(texte, frontiere)
+        flux.vider()
+    except OSError as e:
+        return None, "morceau illisible : %s" % e
+    finally:
+        flux.close()
+    verification = _empreintes_du_flux(flux, ordre, releve["sha256_reuni"])
+    if verification:
+        return None, verification
+    return par_version, raison
+
+
+def _empreintes_du_flux(flux, ordre, reuni):
+    """Dit si un flux lu a les empreintes du relevé ; rend la raison, vide si tout concorde.
+    ① RÔLE — la vérification qui précède tout résultat (superviseur §1 point 6 f). ② CONTEXTE D'APPEL —
+    `lire_les_series_d_un_envoi`, après la lecture. ③ ENTRÉE — le flux, les morceaux [(k, fichier, octets, sha256)],
+    le sha256 réuni attendu. ④ CONDITIONS D'ENTRÉE — le flux a été vidé. ⑤ SORTIE — UNE valeur : la raison ou "".
+    [rend: 1] ⑥ TRAITEMENT — ① tout lu · ② aucun écart d'en-tête · ③ sha256 de chaque morceau · ④ sha256 du flux.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — une retouche, une troncature compensée ou un autre ordre ne passent pas.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    if not flux.fini:
+        return "lecture des morceaux interrompue : tous n'ont pas été lus"
+    if flux.ecarts:
+        return "séries en morceaux : " + " ; ".join(flux.ecarts)
+    for k, f, _o, h in ordre:
+        if flux.sha_par_k.get(k) != h:
+            return "morceau %d (%s) CHANGÉ : son sha256 n'est pas celui du relevé" % (k, f)
+    if flux.reuni.hexdigest() != reuni:
+        return "séries en morceaux : le flux réuni n'a pas le sha256 du relevé (ordre ou contenu changé)"
+    return ""
 
 
 def lire_les_series_des_versions_envoyees(racine, fiche_id):
@@ -656,24 +1120,26 @@ def lire_les_series_des_versions_envoyees(racine, fiche_id):
     ⑤ SORTIE — DEUX valeurs : (la liste des séries, une par version, toutes de la même longueur ; None si le fichier
       manque ou est illisible) et la raison (texte vide si tout est lu).
       [rend: 2]
-    ⑥ TRAITEMENT — ① chemin du contrat · ② `lire_les_series_par_version` (absent ou illisible → (None, raison)) ·
+    ⑥ TRAITEMENT — ① chemin du contrat : depuis A-1294 (05-12-2026), le RELEVÉ DES MORCEAUX · ②
+      `lire_les_series_d_un_envoi` (relevé et morceaux vérifiés ; absent, illisible ou refusé → (None, raison)) ·
       ③ calendrier = l'union triée des dates · ④ chaque version alignée par `aligner_sur_le_calendrier` (0 les jours
       sans gain), dans l'ordre trié des identifiants.
     ⑦ UNITÉ — Euros par séance.
     ⑧ POURQUOI — A-1082 (Jean-Luc, 27-11-2026 à 16h46, « 1 ») : k compte les versions RÉELLEMENT envoyées au juge,
       regroupées par ressemblance de leurs gains quotidiens (A-772) ; ces gains doivent donc être lus, pas supposés.
     ⑨ CE QUI CLOCHE — ① DEPUIS LE LOT SERIESK (28-11-2026), la moulinette écrit ces séries
-      (`JOUER_LES_VERSIONS.series_des_versions`, à côté de ses résultats) et l'enchaîneur les pose à ce chemin à l'étape
-      juger ; une fiche jugée hors de la chaîne n'en a pas : k reste INCONNU. ② Les gains doivent être mesurés sur les
+      (`JOUER_LES_VERSIONS.series_des_versions`, à côté de chaque tranche) ; depuis A-1294, PREPARER_J1PREP et l'étape
+      juger de l'enchaîneur écrivent à ce chemin le relevé des morceaux (`ecrire_le_releve_des_morceaux`) ; une fiche
+      jugée hors de la chaîne n'en a pas : k reste INCONNU. ② Les gains doivent être mesurés sur les
       70 % (expert, §4 point 3) : sans la frontière, ce lecteur ne le vérifie pas (voir `lire_les_series_par_version`).
-    ⑩ EFFET — Lit un fichier.
+    ⑩ EFFET — Lit le relevé et les morceaux.
     ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé (rend None et la raison).
       [sort: non]
     """
     sys.path.insert(0, os.path.join(racine, "programmes"))
     import CONTRATS_DES_FICHIERS as CT
     chemin = os.path.join(racine, CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche_id))
-    par_version, raison = lire_les_series_par_version(chemin)
+    par_version, raison = lire_les_series_d_un_envoi(racine, chemin)
     if par_version is None:
         return None, raison.replace(chemin, os.path.relpath(chemin, racine))
     if not par_version:

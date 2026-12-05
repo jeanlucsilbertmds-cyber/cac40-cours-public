@@ -1993,7 +1993,12 @@ except (OSError, ValueError) as _e:
 # mesuré par la réunion 1 (987 − 913 = 74 octets : pointe et clés), environ 1 004 octets, AU-DESSUS de
 # TAILLE_DE_DEMANDE (1 000) : « toutes » serait refusée par le circuit — le Chat envoie des listes nommées (à
 # trancher par le Chat : relever TAILLE_DE_DEMANDE ou découper « toutes »).
-EPREUVES_AU_PLUS = 78
+# 78 → 80 le 05-12-2026 (épreuve A4 du plan R505, A-1291, décision de Jean-Luc du 05-12-2026 vers 00h10 : « A4 » et
+# « A4Sabot », tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py, jeu et sabotages ; la table était pleine, et rien ne
+# se retire sans accord). Demande « toutes » : deux codes simples de plus (« A4 », « A4Sabot », 2 + 7 caractères et
+# leurs deux virgules, 11 octets) sur une demande déjà estimée au-dessus de TAILLE_DE_DEMANDE : le Chat continue
+# d'envoyer des listes nommées.
+EPREUVES_AU_PLUS = 80
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

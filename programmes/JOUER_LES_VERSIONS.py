@@ -138,7 +138,12 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   decoupage_par_defaut`) ; illisibles → arrêt ; puis, pour chaque version, ses opérations et son gain des 70 % PAR TYPE
   dans les deux découpages (`mesures_par_type`, E3-MESURES-PAR-TYPE, A-1220 ②) et le nombre d'opérations des 70 %
   tenues plus de 20 séances (`operations_au_dela_de_l_alerte`, E3-S1 : une alerte, jamais une vente), écrits sur sa
-  ligne ; la case du figé est écrite sur chaque ligne (`types_de_marche_figes`, colonne commune du tri).
+  ligne ; la case du figé est écrite sur chaque ligne (`types_de_marche_figes`, colonne commune du tri) · ⑫ (lot
+  E4-2, 05-12-2026 ; A-1301, décision de Jean-Luc du 05-12-2026 vers 01h05) pour chaque version, les DEUX PROBABILITÉS
+  de la ligne E4-2 de la grille, sur les opérations des 70 % au gain jugé (`condition_e4_2_70`) : p70 au seuil 1 ÷ N
+  (N = versions de la combinatoire) et p_hasard_70, le jour au hasard du même type (199 tirages, la mécanique unique
+  `MODULE_CONTROLE_2_DU_HASARD.mecanique_du_tirage` sur les cours COUPÉS, avec le reçu du jeu, une mémoire partagée
+  par réglage de sortie) ; aucune barre n'est appliquée ici : le tri les compare (`TRIER_LES_VARIANTES`).
   OÙ VIT LA FIN CALCULÉE : dans la colonne `periode_fin` de chaque ligne du
   fichier de résultats (la fin réellement jouée) ; la fin écrite dans la fiche
   est recopiée à côté, colonne `fin_ecrite_dans_la_fiche`, et le fichier de
@@ -1142,6 +1147,122 @@ def types_perdants_70(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, dec
                                             {"quand_jouer": quand_jouer, "types_du_jour_meme": decoupages["jour_meme"],
                                              "jour_meme": True}, seuil)
     return {contrat.COLONNE_DES_TYPES_PERDANTS_70: "" if r["etat"] == "INCONNU" else int(r["valeur"])}
+
+
+def periode_des_signaux_70(seances_de_la_fiche, frontiere, embargo, periode_jouee):
+    """Rend les bornes des SIGNAUX que la coupe range dans les 70 % : là où le jour au hasard a le droit de tirer.
+
+    ① RÔLE — Donner au tirage du filtre large (E4-2) la période des signaux des opérations comparées (superviseur R-759 du
+      05-12-2026, condition ④ : « la période des signaux = celle des opérations des 70 % »).
+    ② CONTEXTE D'APPEL — `condition_e4_2_70`, une fois par version ; l'épreuve E3 du lot E4-2.
+    ③ ENTRÉE — `seances_de_la_fiche` : les séances lues dans les bornes de la fiche (textes AAAA-MM-JJ) · `frontiere` :
+      la frontière 70/30 (`frontiere_de_la_fiche`) · `embargo` : la largeur de la bande de la version (séances, rendue
+      par `coupure_70_30`) · `periode_jouee` : (début, fin des achats) de `main`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : (début, fin) en textes, ou None si aucune séance ne reste avant la bande.
+      [rend: 1]
+    ⑥ TRAITEMENT — rang de la frontière = celui de la première séance qui ne la précède pas (la règle de `coupure_70_30`,
+      MODULE_JUGEMENT, « i_frontiere ») ; un signal est des 70 % si son rang est < rang de la frontière − bande ; la
+      dernière séance permise est donc celle de rang (frontière − bande − 1) ; la fin est la plus petite de celle-ci et
+      de la fin des achats jouée.
+    ⑦ UNITÉ — Dates.
+    ⑧ POURQUOI — Un achat tiré dont le signal tomberait dans la bande ou les 30 % comparerait la version à des jours
+      qu'elle n'avait pas le droit de jouer (A-1078).
+    ⑨ CE QUI CLOCHE — La règle « rang < frontière − bande » est RELUE de `coupure_70_30`, pas appelée (la coupure ne rend
+      pas cette borne) : deux écritures ; l'épreuve E3 confronte chaque signal des opérations des 70 % rendues par la
+      coupure à cette période (une opération hors période rougit).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    cal = sorted(seances_de_la_fiche)
+    i_f = next((i for i, d in enumerate(cal) if d >= frontiere), len(cal))
+    i_der = i_f - int(embargo or 0) - 1
+    if i_der < 0:
+        return None
+    fin = min(cal[i_der], periode_jouee[1])
+    if fin < periode_jouee[0]:
+        return None
+    return (periode_jouee[0], fin)
+
+
+def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, frontiere, periode_jouee, n_versions,
+                      cours_du_jeu, univers, entree, admis, decoupage, contrat):
+    """Rend les quatre cases d'E4-2 d'une version : p70, p_hasard_70, tirages_hasard_70, raison_e4_2_70.
+
+    ① RÔLE — Ligne E4-2 de la grille R-505 v2 (« gain net et pas de justesse : p70 < 1/N, et meilleur que le jour au
+      hasard avec un filtre LARGE ») : MESURER, sur les 70 %, les deux probabilités que le tri compare (A-1301, décision
+      de Jean-Luc du 05-12-2026 vers 01h05 : « au tri (étape 4 de la loi), comme E4-3 : JOUER écrit p70 et
+      p_hasard_70, TRIER compare à 1/N et à la largeur lue au fichier des seuils »). AUCUNE comparaison à une barre ici.
+    ② CONTEXTE D'APPEL — `main`, une fois par version jouée, après `types_perdants_70` ; les épreuves E2 et E3 du lot
+      E4-2.
+    ③ ENTRÉE — `mod_jug` : MODULE_JUGEMENT chargé · `mod_c2` : MODULE_CONTROLE_2_DU_HASARD · `ops` : les opérations
+      jouées de la version (rendues par `jouer`, gain frais et taxe) · `seances_de_la_fiche`, `horizon`, `frontiere` :
+      comme `types_perdants_70` · `periode_jouee` : (début, fin des achats) · `n_versions` : N, le nombre de versions
+      de la combinatoire (`versions_dans_l_essai`) · `cours_du_jeu` : les cours COUPÉS à la dernière séance de la partie
+      de réglage · `univers` : les clés jouées de la version (`JUGE_DES_STRATEGIES.valeurs_jouees`) · `entree`, `admis` :
+      la mécanique de `mod_c2.mecanique_du_tirage` (cours du jeu, reçu du jeu) · `decoupage` : le découpage du jour
+      même (`MODULE_QUAND_JOUER.decoupage_par_defaut`) · `contrat` : CONTRATS_DES_FICHIERS.
+    ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye` (sinon ValueError d'`operations_au_gain_juge`) ;
+      n_versions ≥ 1.
+    ⑤ SORTIE — UNE valeur : un dictionnaire de quatre cases (noms au contrat : COLONNE_P70, COLONNE_P_HASARD_70,
+      COLONNE_TIRAGES_HASARD_70, COLONNE_RAISON_E4_2_70) ; p en texte « %.6g », tirages en entier ; une case vide = non
+      mesurée, et la raison le dit.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les opérations au GAIN JUGÉ (glissement payé, A-1068 (c)) coupées par `coupure_70_30`
+      (`rendre_les_operations`) : EXACTEMENT celles de `types_perdants_70` et de `gain_net_euros_70` — la somme de
+      leurs gains est confrontée au résumé de la même coupe (écart > 0,01 € → ValueError) · ② p70 =
+      `probabilite_que_le_gain_soit_du_hasard(ops70, 1 ÷ N)` — le seuil fixe le nombre de tirages, jamais la
+      comparaison (ValueError : moins de 2 opérations, de 5 blocs, incertitude nulle → case vide et raison) ·
+      ③ période des signaux des 70 % (`periode_des_signaux_70`) · ④ `tirer_le_jour_au_hasard(ops70, cours_du_jeu,
+      univers, entree, admis, période, decoupage, TIRAGES_DU_FILTRE_LARGE)` puis `mesurer_le_hasard` : p_hasard_70 et
+      les tirages exploités, ou la raison.
+    ⑦ UNITÉ — Probabilités ; tirages ; gains en EUROS.
+    ⑧ POURQUOI — A-781 (Jean-Luc, 14-11-2026 à 16h52) : p70 < 1/N, N = nombre de versions essayées ; A-1081 (Jean-Luc,
+      27-11-2026 à 16h40) : le filtre large sur les 70 % ; A-1301 : la largeur se fixe APRÈS la moulinette sans la
+      rejouer, d'où des probabilités écrites plutôt qu'un verdict. Superviseur R-759 du 05-12-2026, conditions ④ ⑤ ⑥ :
+      cours coupés et reçu du jeu, mécanique unique, 199 tirages à un seul endroit.
+    ⑨ CE QUI CLOCHE — ① Le coût : ≈ opérations des 70 % × 199 × 0,2 ms par version sans mémoire (mesuré par le
+      superviseur sur 2024-2026) ; la mémoire partagée de `main` le réduit, sa taille n'est pas mesurée. ② p70 est
+      calculé au seuil 1/N de CET essai : des essais réunis au tri (N plus grand) le rendent trop grossier — le tri
+      s'arrête alors (`TRIER_LES_VARIANTES.passe_le_critere`). ③ Le tirage par opération indépendante est indulgent
+      pour des achats groupés dans le temps (expert E4-2 §①) : case « achats groupés » du banc, consigné.
+    ⑩ EFFET — Exécute le module des positions (achats imaginaires).
+    ⑪ TERMINAISON — Rend la main ou lève ValueError, RegardNonInscrit (sans reçu dans la fenêtre du regard unique).
+      [sort: non]
+    """
+    jugees = mod_jug.operations_au_gain_juge(ops)
+    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,
+                              rendre_les_operations=True)
+    ops70 = c.get("operations_70") or []
+    net_resume = (c.get("res_70") or {}).get("net", 0.0) if ops70 else 0.0
+    if abs(sum(o["net"] for o in ops70) - net_resume) > 0.01:
+        raise ValueError("E4-2 : les opérations des 70 %% (%.2f €) ne sont pas celles du gain des 70 %% (%.2f €) : rien "
+                         "n'est écrit" % (sum(o["net"] for o in ops70), net_resume))
+    raisons = []
+    cases = {contrat.COLONNE_P70: "", contrat.COLONNE_P_HASARD_70: "", contrat.COLONNE_TIRAGES_HASARD_70: "",
+             contrat.COLONNE_RAISON_E4_2_70: ""}
+    try:
+        p70 = mod_jug.probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / n_versions)
+        cases[contrat.COLONNE_P70] = "%.6g" % p70
+    except ValueError as e:
+        raisons.append("p70 : %s" % str(e)[:160])
+    periode = periode_des_signaux_70(seances_de_la_fiche, frontiere, c.get("embargo_seances"), periode_jouee)
+    if not ops70:
+        raisons.append("hasard : aucune opération sur les 70 %")
+    elif periode is None:
+        raisons.append("hasard : aucune séance de signal avant la bande")
+    else:
+        rendu = mod_c2.tirer_le_jour_au_hasard(ops70, cours_du_jeu, univers, entree, admis, periode, decoupage,
+                                               mod_c2.TIRAGES_DU_FILTRE_LARGE)
+        m = mod_c2.mesurer_le_hasard(ops70, rendu)
+        if m["raison"]:
+            raisons.append("hasard : %s" % m["raison"][:160])
+        else:
+            cases[contrat.COLONNE_P_HASARD_70] = "%.6g" % m["valeur"]
+            cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(m["tirages"])
+    cases[contrat.COLONNE_RAISON_E4_2_70] = " ; ".join(raisons)
+    return cases
 
 
 def operations_au_dela_de_l_alerte(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, seuil):
@@ -2395,6 +2516,13 @@ def main():
     if f_series is not None and (os.path.exists(f_series) or os.path.exists(f_series + ".en_cours")):
         return arreter("le fichier des séries existe déjà : %s" % f_series)
     ops_par_version = {}
+    # E4-2 (lot essai-e42, 05-12-2026 ; A-1301, superviseur R-759 du 05-12-2026) : le jour au hasard des 70 % tire dans
+    # le découpage du jour même (A-1105), avec la mécanique unique (`mecanique_du_tirage`) sur les cours COUPÉS et le reçu
+    # du jeu ; une mémoire partagée par (objectif, stop, horizon, barème) sert toutes les versions de ce passage
+    import MODULE_CONTROLE_2_DU_HASARD as _C2
+    import MODULE_QUAND_JOUER as _QJ2
+    decoupage_du_tirage = _QJ2.decoupage_par_defaut(base)
+    memoire_du_tirage = {}
     provisoire_series = None
     cree = False  # on n'efface que ce qu'on a créé (relecture du 08-10-2026, N5)
     try:
@@ -2442,6 +2570,14 @@ def main():
                 import MODULE_QUAND_JOUER as _QJ
                 par_type.update(types_perdants_70(mod_jug, ops_r, seances_fiche, _h_v, frontiere, decoupages,
                                                   fusion.get("quand_jouer") or _QJ.TOUJOURS, seuil_type, contrat))
+                # E4-2 (A-1301) : les deux probabilités que le tri compare à 1/N et à la largeur du filtre large
+                _entree, _admis = _C2.mecanique_du_tirage(J, cours_du_jeu, J.seuil_de_la_fiche(fusion, "tp"),
+                                                          J.seuil_de_la_fiche_ou_aucun(fusion, "sl"), _h_v, mod_pos, lecture,
+                                                          recu_du_jeu, None, memoire_du_tirage)
+                par_type.update(condition_e4_2_70(
+                    mod_jug, _C2, ops_r, seances_fiche, _h_v, frontiere, periode_jouee, len(versions), cours_du_jeu,
+                    J.valeurs_jouees(fusion, cours_du_jeu, mnemo, lecture)[0], _entree, _admis, decoupage_du_tirage,
+                    contrat))
                 if v is ident_v[0] and (r["n"], r.get("wr_exact"), r.get("net")) != (
                         ref_jouee["n"], ref_jouee.get("wr_exact"), ref_jouee.get("net")):
                     raise ValueError("la version %s, identique à la fiche, ne retrouve pas la fiche sur la période"

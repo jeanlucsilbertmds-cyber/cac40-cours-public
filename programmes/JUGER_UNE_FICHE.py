@@ -360,16 +360,17 @@ def _surapprentissage(racine, fiche, ops):
       non lues (la PBO ne porte pas sur les 30 %).
     ④ CONDITIONS D'ENTRÉE — numpy installé (exigé par `MODULE_SURAPPRENTISSAGE`) ; le fichier des séries quotidiennes
       de l'envoi au chemin du contrat (`CONTRATS_DES_FICHIERS.SERIES_DES_VERSIONS_ENVOYEES`, posé par
-      `PREPARER_J1PREP` : copie des séries de l'assemblage de la moulinette, une ligne par (version, séance), gains en
-      euros, toutes les versions jouées qui ont des opérations).
+      `PREPARER_J1PREP`) : depuis A-1294 (05-12-2026), le RELEVÉ des morceaux de séries de la chaîne, qui réunis
+      redonnent à l'octet les séries de l'assemblage (une ligne par (version, séance), gains en euros, toutes les
+      versions jouées qui ont des opérations).
     ⑤ SORTIE — DEUX valeurs : la mesure (le dictionnaire de `MODULE_SURAPPRENTISSAGE.mesurer_le_surapprentissage`, dont
       `pbo` et `nombre_d_essais` = nombre de versions de la matrice, plus `frontiere_70_30`, `seances_70` et `unite`)
       ou None ; et la raison (vide si mesurée).
       [rend: 2]
     ⑥ TRAITEMENT — ① la frontière 70/30 de la fiche au calendrier (`JUGE_DES_STRATEGIES.frontiere_au_calendrier`, la
       lecture de la porte au ⑤bis) ; aucune → None · ② les séries par LA lecture du contrat
-      (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_les_series_par_version`) AVEC la frontière : une séance à la frontière
-      ou après → refus (la PBO ne voit jamais les 30 %) · ③ calendrier = l'union triée des dates (forme creuse du
+      (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_les_series_d_un_envoi`, relevé et morceaux vérifiés, A-1294) AVEC la
+      frontière : une séance à la frontière ou après → refus (la PBO ne voit jamais les 30 %) · ③ calendrier = l'union triée des dates (forme creuse du
       contrat), chaque version alignée par `aligner_sur_le_calendrier` (0 les jours sans gain), versions triées ·
       ④ matrice séances × versions, chaque gain divisé par la mise d'un jeton (`MODULE_POSITIONS.CAPITAL`, lu dans le
       module de positions de la racine) : un RENDEMENT en fraction d'un jeton par séance · ⑤
@@ -396,7 +397,7 @@ def _surapprentissage(racine, fiche, ops):
     if not trente:
         return None, "frontière 70/30 de la fiche illisible au calendrier : la PBO ne sait pas où s'arrêtent les 70 %"
     chemin = os.path.join(racine, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche.get("id")))
-    par_version, r = KR.lire_les_series_par_version(chemin, frontiere=trente[0])
+    par_version, r = KR.lire_les_series_d_un_envoi(racine, chemin, frontiere=trente[0])
     if par_version is None:
         return None, "séries des 70 %% : %s" % r.replace(chemin, os.path.relpath(chemin, racine))
     # E3-PBO-TOUTES (lot M2, 03-12-2026 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) : pour une fiche marquée de
@@ -713,14 +714,17 @@ def _hasard(racine, jeu, s_hasard):
       [rend: 1]
     ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.nombre_de_tirages(seuil)` (la seule formule, R-708) ·
       ② le découpage du jour même, `MODULE_QUAND_JOUER.decoupage_par_defaut(racine)` (A-1105) · ③ pour chaque mode,
-      `etalon_hasard` avec l'achat et l'admission du juge (`jouer_une_entree`, `achat_admis`), la période des années
-      d'examen et, pour « meme_type », le découpage ; pour « revente » (lot A), `revendre` (la même mécanique sans
-      objectif ni stop, échéance d séances) et le calendrier de la lecture.
+      `etalon_hasard` avec l'achat et l'admission du juge rendus par `MODULE_CONTROLE_2_DU_HASARD.mecanique_du_tirage`
+      (`jouer_une_entree` au gain jugé, `achat_admis` ; depuis le lot E4-2 du 05-12-2026, la seule écriture, sans
+      mémoire ici), la période des années d'examen et, pour « meme_type », le découpage ; pour « revente » (lot A),
+      `revendre` (la même mécanique sans objectif ni stop, échéance d séances) et le calendrier de la lecture.
     ⑦ UNITÉ — Des tirages ; des euros.
     ⑧ POURQUOI — R-505 ⑥ : « Il faut assez de tirages pour que 1 ÷ (nombre de tirages) passe sous le seuil, sinon le
       contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas.
     ⑨ CE QUI CLOCHE — ① `JUGE_DES_STRATEGIES.juger` (l'ancien juge) joue encore « valeur » et « date » : deux listes
       (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode : long sur les vraies données (non mesuré ici).
+      ③ `revendre` appelle encore `jouer_une_entree` ici (objectif infini, stop « aucun », échéance d) : une autre
+      mécanique que l'achat-sortie de la version, hors du périmètre de `mecanique_du_tirage` (lot E4-2).
     ⑩ EFFET — Exécute le module de positions.
     ⑪ TERMINAISON — Rend la main ; le nombre de tirages est borné par le seuil.
       [sort: non]
@@ -729,14 +733,15 @@ def _hasard(racine, jeu, s_hasard):
     cours, lecture, mod_pos = jeu["cours"], jeu["lecture"], jeu["mod_pos"]
     tp, sl, h = jeu["tp"], jeu["sl"], jeu["h"]
     decoupage = QJ.decoupage_par_defaut(racine)
+    # LA MÉCANIQUE UNIQUE DU TIRAGE (lot E4-2, 05-12-2026 ; superviseur R-759, condition ⑤ ; R-708) : l'achat imaginaire
+    # au MÊME gain jugé que la stratégie, glissement compris (lot V, A-1068 (c)), et la règle d'achat du juge ; sans
+    # mémoire (une fiche, un jugement) — avant ce lot, deux lambdas écrites ici, une troisième écriture au banc
+    entree, admis = C2.mecanique_du_tirage(JS, cours, tp, sl, h, mod_pos, lecture, jeu["recu"])
     rendus = []
     for mode in MODES_DU_HASARD:
         rendus.append(J.etalon_hasard(
             jeu["ops"], cours, jeu["univ"], tp, sl, h, mod_pos, mode=mode, n_tirages=n,
-            # le hasard paie le MÊME gain jugé que la stratégie, glissement compris (lot V, A-1068 (c))
-            entree=lambda v, j: J.operation_au_gain_juge(
-                JS.jouer_une_entree(v, cours[v], j, tp, sl, h, mod_pos, lecture, None, jeu["recu"])),
-            admis=lambda v, j: JS.achat_admis(v, cours[v], j, lecture), periode=jeu["periode"],
+            entree=entree, admis=admis, periode=jeu["periode"],
             decoupage=decoupage if mode == "meme_type" else None,
             # LA REVENTE AU HASARD (lot A) : la MÊME mécanique (`jouer_une_entree`, R-708), sans objectif (une cible
             # infinie, qu'aucun prix n'atteint) ni stop (`COMMUN.STOP_AUCUN`), vendue à la d-ième séance du calendrier ;
@@ -1637,14 +1642,15 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
     ② CONTEXTE D'APPEL — `juger_un_envoi`, une fois, après le jeu de toutes les versions sous le reçu d'envoi.
     ③ ENTRÉE — `racine` · `versions` : les identifiants canoniques de l'envoi · `etats` : {version : état du jugement,
       clés `jeu` (le jeu des 30 %, opérations toutes comptées) et `seances_d_examen`, `fiche`} · `chemin_des_series` :
-      le fichier des séries des 70 % (une copie de J1PREP ; toutes sont égales, vérifié avant le regard).
+      le relevé des morceaux de séries des 70 % (une copie de J1PREP ; toutes sont égales, vérifié avant le regard ;
+      A-1294).
     ④ CONDITIONS D'ENTRÉE — numpy (ONC).
     ⑤ SORTIE — UNE valeur : {versions, jouees, plates, rendements_30 : {version : liste}, groupes : liste de listes
       (sur les versions JOUÉES), raison : ""}, ou {versions, raison : la phrase} quand une donnée manque.
       [rend: 1]
     ⑥ TRAITEMENT — ① pour chaque version : son jeu existe ; clôtures {valeur : {date : clôture}} tirées de ses cours ;
       `MODULE_COURBE_DU_COMPTE.courbe_du_compte(opérations, séances d'examen, clôtures)` → `rendements` · ② les séries
-      des 70 % par `lire_les_series_par_version` AVEC la frontière de la première version ; DEPUIS A-1239 (lot R3B) :
+      des 70 % par `lire_les_series_d_un_envoi` (A-1294) AVEC la frontière de la première version ; DEPUIS A-1239 (lot R3B) :
       la liste de TOUTES les versions jouées (`_versions_jouees_de_l_envoi`), chaque version de l'envoi doit y être,
       et la complétion par des séries plates (`series_de_toutes_les_versions_jouees`) ; alignement sur l'union des
       dates (`aligner_sur_le_calendrier`) · ③ groupes par `grouper_les_versions_semblables(versions JOUÉES, gains,
@@ -1656,7 +1662,7 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
     ⑨ CE QUI CLOCHE — ① Une opération qui déborderait des séances d'examen (vente après leur fin) fait refuser la
       courbe (ValueError) : la mesure est alors INCONNUE pour tout l'envoi. ② Les clôtures sont celles des cours lus par
       le jeu de la version (le fichier maître), comme le jeu lui-même.
-    ⑩ EFFET — Lit le fichier des séries.
+    ⑩ EFFET — Lit le relevé et les morceaux des séries.
     ⑪ TERMINAISON — Rend la main ; ONC est borné (voir `grouper_les_versions_semblables`).
       [sort: non]
     """
@@ -1675,7 +1681,7 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
     trente = JS.frontiere_au_calendrier(etats[versions[0]]["fiche"], racine)
     if not trente:
         return {"versions": versions, "raison": "frontière 70/30 illisible : les groupes des 70 % ne se forment pas"}
-    par_version, r = KR.lire_les_series_par_version(chemin_des_series, frontiere=trente[0])
+    par_version, r = KR.lire_les_series_d_un_envoi(racine, chemin_des_series, frontiere=trente[0])
     if par_version is None:
         return {"versions": versions, "raison": "séries des 70 %% : %s" % r}
     # A-1239 (Jean-Luc, 03-12-2026 à 21h15, « 1 » ; lot R3B) : LES GROUPES ET N SUR TOUTES LES VERSIONS JOUÉES par la
@@ -1717,7 +1723,8 @@ def _refus_de_l_envoi(racine, marque, versions, etats):
       ramenés par `norme`) · ② les versions reçues sont EXACTEMENT les fiches du registre qui portent cette marque
       (une marque mal formée ailleurs → refus) · ③ les années d'examen et la date de déclaration sont les mêmes pour
       toutes · ④ le fichier des séries de chaque version existe (posé par J1PREP), et toutes les copies ont les mêmes
-      octets · ⑤ (lot M1FUS6, B3) chaque copie est, à l'octet, celle que le commit J1PREP a posée avec la déclaration
+      octets · ④bis (A-1294, 05-12-2026) ce fichier est un relevé des morceaux conforme, et ses morceaux sont ceux de
+      la chaîne de la marque, tous, tels que son journal les témoigne (`_morceaux_de_l_envoi`) · ⑤ (lot M1FUS6, B3) chaque copie est, à l'octet, celle que le commit J1PREP a posée avec la déclaration
       de la version (`_series_fixees_au_commit_j1prep`) · ⑥ (lot M1FUS7, E-T8) chaque version portait la marque reçue
       au registre FIGÉ de son commit J1PREP (`_marque_au_commit_j1prep`), et les fiches marquées ainsi à ce(s)
       commit(s) sont EXACTEMENT les versions reçues · ⑦ (lot M1FUS7, E-T9) les déclarations de chaque version et de sa
@@ -1774,6 +1781,12 @@ def _refus_de_l_envoi(racine, marque, versions, etats):
         empreintes.add(e)
     if len(empreintes) != 1:
         return "les séries posées pour les versions de l'envoi diffèrent : %s" % series, {}
+    # ④bis LES MORCEAUX SONT CEUX DE LA CHAÎNE DE LA MARQUE, ET TOUS (A-1294 ; superviseur R-759 du 05-12-2026, §1
+    # point 6) : le relevé (le même pour toutes, vérifié ci-dessus) nomme la chaîne de cette marque, n morceaux = les n
+    # tranches témoignées au journal, chacun les séries de sa tranche — AVANT le reçu
+    r_m = _morceaux_de_l_envoi(racine, marque, series[versions[0]][0])
+    if r_m:
+        return r_m, {}
     # ⑤ LES SÉRIES SONT CELLES DU COMMIT J1PREP (lot M1FUS6, bloquant B3 du superviseur R-759, attaque A4)
     for v in versions:
         r_s = _series_fixees_au_commit_j1prep(racine, v, series[v][0], series[v][1])
@@ -1815,6 +1828,51 @@ def _refus_de_l_envoi(racine, marque, versions, etats):
         if r_d:
             return r_d, {}
     return "", series
+
+
+def _morceaux_de_l_envoi(racine, marque, rel):
+    """Dit si le relevé des morceaux d'un envoi nomme la chaîne de la marque et TOUS ses morceaux ; rend la raison, vide si oui.
+
+    ① RÔLE — Le ④bis de `_refus_de_l_envoi` (A-1294 ; superviseur R-759 du 05-12-2026, §1 point 6, « même chaîne, et
+      n ancré au journal : à la porte ») : la seule place qui connaît la marque, avant le reçu.
+    ② CONTEXTE D'APPEL — `_refus_de_l_envoi`, une fois, après la confrontation des relevés entre eux (④).
+    ③ ENTRÉE — `racine` · `marque` : (mère, essai), tels que reçus par `juger_un_envoi` (exemple : (« IND-001-RETEST »,
+      « E01 »)) · `rel` : le chemin relatif du relevé d'une version de l'envoi (tous sont égaux, vérifié au ④).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la raison du refus, ou "".
+      [rend: 1]
+    ⑥ TRAITEMENT — ① le relevé par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.lire_le_releve_des_morceaux` (structure, rien
+      d'autre, tailles) · ② `chaine` = le dossier de la chaîne de la marque (`VERIFIER_LA_CHAINE.dossier`), relatif à
+      la racine · ③ n = le nombre de tranches témoignées au journal de cette chaîne, aux rangs 0 … n − 1
+      (`morceaux_temoignes`) · ④ le `fichier` de rang k = les séries de la tranche témoignée k.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Piège P-C : un relevé réécrit avec un morceau de moins, cohérent avec lui-même, passerait le lecteur ;
+      ses versions compteraient comme séries PLATES (PBO et N du Sharpe dégonflé faux, sans alerte). Le journal de la
+      chaîne, posé au même commit J1PREP, dit combien il y en a.
+    ⑨ CE QUI CLOCHE — Ne lit pas les octets des morceaux : les empreintes sont vérifiées à chaque lecture des séries
+      (`lire_les_series_d_un_envoi`), après le reçu.
+    ⑩ EFFET — Lit le relevé et le journal de la chaîne ; liste le dossier de la chaîne.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    releve, r = KR.lire_le_releve_des_morceaux(racine, os.path.join(racine, rel))
+    if releve is None:
+        return "relevé des morceaux de l'envoi refusé (%s) : %s" % (rel, r.replace(os.path.join(racine, rel), rel))
+    ch = VC.dossier(racine, *marque)
+    attendue = os.path.relpath(ch, racine).replace(os.sep, "/")
+    if releve["chaine"] != attendue:
+        return "le relevé des morceaux nomme la chaîne %s, celle de la marque de l'envoi est %s" % (releve["chaine"],
+                                                                                                  attendue)
+    temoignes, r_t = KR.morceaux_temoignes(ch)
+    if temoignes is None:
+        return "morceaux de la chaîne %s illisibles au journal : %s" % (attendue, r_t)
+    if releve["n"] != len(temoignes):
+        return ("le relevé annonce %d morceaux, le journal de la chaîne %s témoigne %d tranches (piège P-C : un morceau "
+                "absent compterait ses versions comme plates)" % (releve["n"], attendue, len(temoignes)))
+    for (k, f, _o, _h), (k_t, f_t) in zip(releve["morceaux"], temoignes):
+        if (k, f) != (k_t, f_t):
+            return "morceau %d du relevé : %s, la tranche %d témoignée a ses séries en %s" % (k, f, k_t, f_t)
+    return ""
 
 
 def _declarations_retouchees(racine, pose, fiches):

@@ -1736,7 +1736,7 @@ def bilan_de_la_fiche(racine, fiche_id, annees_d_examen, date_declaration=None, 
     ② CONTEXTE D'APPEL — La porte d'entrée du juge ; l'épreuve de B2.
     ③ ENTRÉE — `racine` · `fiche_id` : sous n'importe quelle écriture que `identite_de_la_fiche` ramène ·
       `annees_d_examen` : « début..fin » · `date_declaration` : celle de la déclaration retenue
-      (AAAA-MM-JJTHH:MM+01:00), ou None · `temoins` : son champ `temoins` (« aucun » ou un entier), ou None · `sauf` :
+      (AAAA-MM-JJTHH:MM:SS+01:00 ; à la minute pour les lignes d'avant le 04-12-2026), ou None · `temoins` : son champ `temoins` (« aucun » ou un entier), ou None · `sauf` :
       des entrées à ne pas compter comme regards (le préenregistrement du jugement lui-même).
     ④ CONDITIONS D'ENTRÉE — Celles de `regards_sur_les_annees` ; pour k, un dépôt git entier (non superficiel).
     ⑤ SORTIE — UNE valeur : un dictionnaire aux clés CLES_DU_BILAN, dans cet ordre :

@@ -44,52 +44,98 @@ MOTS_SANS_RAISON = ("inconnue", "inconnu", "aucune", "aucun")
 
 
 def _sans_accents(texte):
-    """Le texte en minuscules, sans accents ni blancs de bord. ① RÔLE — comparer « Inconnue » et « inconnue ».
-    ② CONTEXTE D'APPEL — `a_une_raison`. ③ ENTRÉE — un texte ou None. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE
-    valeur, un texte. [rend: 1] ⑥ TRAITEMENT — NFKD, sans marques, minuscules. ⑦ UNITÉ — —. ⑧ POURQUOI — la dictée
-    écrit les accents de façon variable. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    """Le texte en minuscules, sans accents ni blancs de bord.
+    ① RÔLE — comparer « Inconnue » et « inconnue ».
+    ② CONTEXTE D'APPEL — `a_une_raison`.
+    ③ ENTRÉE — `texte` : un texte ou None.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur, un texte.
+    [rend: 1]
+    ⑥ TRAITEMENT — NFKD, sans marques, minuscules.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — la dictée écrit les accents de façon variable.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     t = unicodedata.normalize("NFKD", (texte or "").strip().lower())
     return "".join(c for c in t if not unicodedata.combining(c)).strip(" .")
 
 
 def a_une_raison(texte):
     """Dit si la case `raison` d'une déclaration donne une raison qui compte pour l'ordre de passage.
-    ① RÔLE — Q-P2 (DÉLÉGUÉ). ② CONTEXTE D'APPEL — `ordre_de_passage` ; l'épreuve R6. ③ ENTRÉE — le texte de la case,
-    ou None. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : vrai ou faux. [rend: 1] ⑥ TRAITEMENT — vide → faux ;
-    un mot de MOTS_SANS_RAISON (sans accents ni casse) → faux ; sinon vrai. ⑦ UNITÉ — —. ⑧ POURQUOI — A-1090 : « les
-    idées qui ont une raison passent d'abord » ; « inconnue » dit qu'il n'y en a pas. ⑨ CE QUI CLOCHE — ⑨ ② du
-    programme. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ① RÔLE — Q-P2 (DÉLÉGUÉ).
+    ② CONTEXTE D'APPEL — `ordre_de_passage` ; l'épreuve R6.
+    ③ ENTRÉE — `texte` : le texte de la case, ou None.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+    [rend: 1]
+    ⑥ TRAITEMENT — vide → faux ; un mot de MOTS_SANS_RAISON (sans accents ni casse) → faux ; sinon vrai.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — A-1090 : « les idées qui ont une raison passent d'abord » ; « inconnue » dit qu'il n'y en a pas.
+    ⑨ CE QUI CLOCHE — ⑨ ② du programme.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     t = _sans_accents(texte)
     return bool(t) and t not in MOTS_SANS_RAISON
 
 
 def fiches_en_attente(fiches, essais_par_fiche, etat_labo):
     """Rend les identifiants des fiches LABO sans aucun essai, dans l'ordre du registre.
-    ① RÔLE — Q-P1 (DÉLÉGUÉ). ② CONTEXTE D'APPEL — `main` ; l'épreuve R6. ③ ENTRÉE — `fiches` : {id : ligne} dans
-    l'ordre du registre · `essais_par_fiche` : {id : nombre de préenregistrements} · `etat_labo` : le mot « LABO ».
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste. [rend: 1] ⑥ TRAITEMENT — garder `etat_vie` égal au
-    mot (sans blancs de bord, en majuscules) et un compte d'essais nul ou absent. ⑦ UNITÉ — fiches. ⑧ POURQUOI — seul
-    point où des essais se consomment (A-605, A-541). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la
-    main. [sort: non]"""
+    ① RÔLE — Q-P1 (DÉLÉGUÉ).
+    ② CONTEXTE D'APPEL — `main` ; l'épreuve R6.
+    ③ ENTRÉE — `fiches` : {id : ligne} dans l'ordre du registre · `essais_par_fiche` : {id : nombre de
+      préenregistrements} · `etat_labo` : le mot « LABO ».
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : la liste.
+    [rend: 1]
+    ⑥ TRAITEMENT — garder `etat_vie` égal au mot (sans blancs de bord, en majuscules) et un compte d'essais nul ou
+      absent.
+    ⑦ UNITÉ — fiches.
+    ⑧ POURQUOI — seul point où des essais se consomment (A-605, A-541).
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     return [i for i, f in fiches.items()
             if (f.get("etat_vie") or "").strip().upper() == etat_labo.upper() and not essais_par_fiche.get(i)]
 
 
 def ordre_de_passage(en_attente, raisons):
     """Rend l'ordre de passage : d'abord les fiches qui ont une raison, puis les autres, chaque groupe dans l'ordre reçu.
-    ① RÔLE — E1-ORDRE-PAR-RAISON (A-1090). ② CONTEXTE D'APPEL — `main` ; l'épreuve R6. ③ ENTRÉE — `en_attente` : la
-    liste de `fiches_en_attente` · `raisons` : {id : texte de la case raison de sa dernière déclaration}.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste ordonnée de (id, a_une_raison). [rend: 1]
-    ⑥ TRAITEMENT — tri STABLE sur « n'a pas de raison » (`a_une_raison`). ⑦ UNITÉ — fiches. ⑧ POURQUOI — A-1090.
-    ⑨ CE QUI CLOCHE — ⑨ ① et ③ du programme. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ① RÔLE — E1-ORDRE-PAR-RAISON (A-1090).
+    ② CONTEXTE D'APPEL — `main` ; l'épreuve R6.
+    ③ ENTRÉE — `en_attente` : la liste de `fiches_en_attente` · `raisons` : {id : texte de la case raison de sa
+      dernière déclaration}.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : la liste ordonnée de (id, a_une_raison).
+    [rend: 1]
+    ⑥ TRAITEMENT — tri STABLE sur « n'a pas de raison » (`a_une_raison`).
+    ⑦ UNITÉ — fiches.
+    ⑧ POURQUOI — A-1090.
+    ⑨ CE QUI CLOCHE — ⑨ ① et ③ du programme.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
     marques = [(i, a_une_raison(raisons.get(i))) for i in en_attente]
     return sorted(marques, key=lambda x: not x[1])
 
 
 def main():
-    """La ligne de commande. ① RÔLE — ② du programme. ② CONTEXTE D'APPEL — la ligne de commande. ③ ENTRÉE — argv.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — le code (⑤ du programme). [rend: rien] ⑥ TRAITEMENT — lire, ordonner,
-    afficher. ⑦ UNITÉ — —. ⑧ POURQUOI — R-734. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — affiche. ⑪ TERMINAISON — sort.
+    """La ligne de commande.
+    ① RÔLE — ② du programme.
+    ② CONTEXTE D'APPEL — la ligne de commande.
+    ③ ENTRÉE — argv.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — le code (⑤ du programme).
+    [rend: rien]
+    ⑥ TRAITEMENT — lire, ordonner, afficher.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-734.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — affiche.
+    ⑪ TERMINAISON — sort.
     [sort: oui]"""
     racine = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.dirname(ICI))
     sys.path.insert(0, os.path.join(racine, "programmes"))

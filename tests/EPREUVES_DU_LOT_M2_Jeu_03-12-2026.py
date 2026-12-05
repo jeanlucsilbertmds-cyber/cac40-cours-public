@@ -196,12 +196,26 @@ def cas_t1(racine):
                 "trou : %s · dimanche : %s" % (archive_ok, vivants, w2e_ok, len(t), change_refuse, m0, nl, nt, m1, m2))
 
 
-def _racine_pbo(racine, C, VC, ids, series):
+def _outil_des_morceaux():
+    """Charge tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py (A-1294). ① RÔLE — poser des séries en morceaux par l'outil
+    unique, qui appelle l'écrivain officiel du relevé. ② les cas qui posent des séries. ③ —. ④ l'outil est à côté.
+    ⑤ UNE valeur : le module. [rend: 1] ⑥ importlib par chemin. ⑦ —. ⑧ superviseur R-759 du 05-12-2026, §3 point 3 :
+    « aucune épreuve ne fabrique un relevé à la main ». ⑨ —. ⑩ exécute le haut du module. ⑪ Rend la main. [sort: non]"""
+    spec = importlib.util.spec_from_file_location(
+        "poser_des_series_en_morceaux", os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils",
+                                                     "POSER_DES_SERIES_EN_MORCEAUX.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
+def _racine_pbo(racine, C, VC, ids, series, KR):
     """Fabrique une racine fictive pour `_surapprentissage`. ① RÔLE — le terrain de P1. ② CONTEXTE D'APPEL — `cas_p1`.
     ③ ENTRÉE — la racine source, le contrat, VERIFIER_LA_CHAINE, les identifiants joués, {id : {date : gain}}.
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : le dossier, la fiche marquée. [rend: 2] ⑥ TRAITEMENT —
     MODULE_POSITIONS.py recopié ; la chaîne CHAINE_S_E01 : résultats assemblés (id_version), journal (étape
-    « 2-assembler ») ; le fichier des séries au chemin du contrat. ⑦ UNITÉ — euros. ⑧ POURQUOI — éprouver l'APPEL dans
+    « 2-assembler ») ; depuis A-1294, les séries en DEUX morceaux dans la chaîne et leur relevé au chemin du contrat,
+    par tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py. ⑦ UNITÉ — euros. ⑧ POURQUOI — éprouver l'APPEL dans
     `_surapprentissage`. ⑨ CE QUI CLOCHE — le journal n'a qu'une étape. ⑩ EFFET — écrit un dossier temporaire.
     ⑪ TERMINAISON — Rend la main. [sort: non]"""
     w = tempfile.mkdtemp(prefix="lot_m2_p1_")
@@ -215,16 +229,10 @@ def _racine_pbo(racine, C, VC, ids, series):
         wr.writerow(VC.CHAMPS)
         wr.writerow(["2-assembler", "assemble.csv", "0" * 64, "2026-12-03T21:00"])
     fiche = {"id": "S-E01-0001", C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE: C.MARQUE_DE_MOULINETTE + " S E01"}
-    f = os.path.join(w, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche["id"]))
-    os.makedirs(os.path.dirname(f), exist_ok=True)
-    with open(f, "w", encoding="utf-8", newline="") as fh:
-        wr = csv.DictWriter(fh, fieldnames=list(C.SERIE_D_UNE_VERSION_ENVOYEE))
-        wr.writeheader()
-        for v, s in series.items():
-            for d, g in sorted(s.items()):
-                ligne = {k: "" for k in C.SERIE_D_UNE_VERSION_ENVOYEE}
-                ligne.update(id_version=v, date=d, gain_eur=repr(g))
-                wr.writerow(ligne)
+    # A-1294 (05-12-2026) : les séries en morceaux dans la chaîne (ici deux), le relevé au chemin du contrat, par l'outil
+    lignes = [[v, d, g] for v, s in series.items() for d, g in sorted(s.items())]
+    milieu = [i for i in range(1, len(lignes)) if lignes[i][0] != lignes[i - 1][0]][len(series) // 2 - 1]
+    _outil_des_morceaux().poser(w, ch, [lignes[:milieu], lignes[milieu:]], [fiche["id"]], KR, VC, C)
     return w, fiche
 
 
@@ -253,7 +261,7 @@ def cas_p1(racine):
     JF.JS.frontiere_au_calendrier = lambda fiche, racine=None: ("2025-01-02",)
     mesures = []
     for jouees in (tous, sorted(series)):
-        w, fiche = _racine_pbo(racine, C, VC, jouees, series)
+        w, fiche = _racine_pbo(racine, C, VC, jouees, series, JF.KR)
         try:
             m, r = JF._surapprentissage(w, fiche, None)
             mesures.append(((m or {}).get("nombre_d_essais"),

@@ -42,6 +42,17 @@ import subprocess
 import sys
 import tempfile
 
+
+def _passe_e4_2(T, ligne, conditions):
+    """Appelle `TRIER_LES_VARIANTES.passe_le_critere` avec les deux barres d'E4-2 (lot essai-e42, 05-12-2026), les cases
+    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 sur 199 tirages, sous N = 1 et la largeur 0,5) : cette épreuve
+    éprouve d'autres conditions ; E4-2 a ses épreuves (tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py).
+    ①appeler ②cette épreuve ③module, ligne, conditions ④— ⑤les trois valeurs de passe_le_critere ⑥copie de la ligne
+    ⑦— ⑧la signature a gagné `barres` ⑨— ⑩— ⑪rend. [rend: 3] [sort: non]"""
+    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="199"), conditions,
+                              {"N": 1, "largeur": 0.5})
+
+
 # LA VRAIE LIGNE C5E10-OBS-V1-E01-0061 (RESULTATS_C5E10-OBS-V1_E01.csv écrit par l'épreuve Enchainer, pointe
 # 12cbc686c, copie jetable, 04-12-2026) — recopiée telle quelle, colonne par colonne, sauf `versions_dans_l_essai`.
 LIGNE_0061 = {
@@ -134,7 +145,7 @@ def r1(racine):
     lignes, arret, T = _lire(racine)
     if lignes is None:
         return False, "ARRÊT : %s" % arret[:300]
-    p = T.passe_le_critere(lignes[0], [("gain_net_euros_70", ">", 0.0)])
+    p = _passe_e4_2(T, lignes[0], [("gain_net_euros_70", ">", 0.0)])
     return p == (False, True, T.RAISON_ZERO), "lue ; critère : %s" % (p,)
 
 
@@ -158,7 +169,7 @@ def r4(racine):
     lignes, arret, T = _lire(racine, **vide)
     if lignes is None:
         return False, "ARRÊT : %s" % arret[:300]
-    p = T.passe_le_critere(lignes[0], [("gain_net_euros_70", ">", 0.0)])
+    p = _passe_e4_2(T, lignes[0], [("gain_net_euros_70", ">", 0.0)])
     return p == (False, True, T.RAISON_AUCUNE), "lue ; critère : %s" % (p,)
 
 

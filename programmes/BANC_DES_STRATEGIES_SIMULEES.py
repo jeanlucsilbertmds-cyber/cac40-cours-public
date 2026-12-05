@@ -104,8 +104,38 @@ STOPS = (0.03, 0.06)
 HORIZONS = (10, 20)
 VARIANTES = ("A", "B")            # B garde la moitié des signaux de A : des versions semblables, pas identiques
 LARGEURS_DU_FILTRE_LARGE = (0.05, 0.10, 0.20, 0.30, 0.50)   # candidats comparés (A-1081) ; aucun n'est décidé
-TIRAGES_DU_HASARD_70 = 199        # 1 ÷ 199 < 0,0051 : résolution du p des 70 % assez fine pour la plus petite largeur
-CALCULS_DU_CONTROLE_1 = ("dsr_groupes", "dsr_toutes", "dsr_auteurs", "gain_zero")
+# LA COLONNE « aucun » (lot E4-2, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ② ; A-1305) : le filtre large
+# n'est PAS appliqué (ni p, ni INCONNU ne bloquent) — ce n'est PAS L = 1, qui bloquerait p = 1 et les INCONNU. Elle est
+# la RÉFÉRENCE de la contrainte « sans plus de fausses validées que sans filtre » d'A-1301, jamais une candidate.
+SANS_FILTRE = "aucun"
+COLONNES_DU_FILTRE_LARGE = tuple(str(L) for L in LARGEURS_DU_FILTRE_LARGE) + (SANS_FILTRE,)
+# Le nombre de tirages du jour au hasard des 70 % n'est plus écrit ici (lot E4-2, condition ⑥ ; R-708) : il vit dans
+# MODULE_CONTROLE_2_DU_HASARD.TIRAGES_DU_FILTRE_LARGE (199), lu au jeu, le MÊME que celui de la moulinette.
+CALCULS_DU_CONTROLE_1 = ("dsr_groupes", "dsr_toutes", "dsr_auteurs", "gain_zero", "dsr_a1239")
+# dsr_a1239 (lot E4-2) : le calcul EN VIGUEUR de la grille — groupes ONC et N sur TOUTES les versions jouées de l'idée
+# (A-1239, Jean-Luc 03-12-2026 à 21h15), V sur les seules versions envoyées, comme `JUGER_UNE_FICHE._sharpe_de_l_envoi`
+CALCUL_EN_VIGUEUR = "dsr_a1239"
+MARQUE_A1239 = "A-1239"           # écrite dans chaque idée jouée par ce code ; la règle de la largeur l'exige
+
+# LES CASES D'E4-2 (lot E4-2, 05-12-2026 ; A-1301 : « Le banc reçoit les cases « sans talent, forte dérive » et
+# « achats groupés » » ; expert E4-2 §C ; superviseur §3.4 ③ ④). Elles s'AJOUTENT aux idées de base (option
+# --idees-e42=m), avec leur propre graine : les idées de base restent celles d'avant, au bit près.
+GRAINE_E4_2 = 20261205
+# La dérive de la case « forte dérive » : CHOIX TECHNIQUE, la plus petite de (0,12 ; 0,24 ; 0,36) qui fait passer
+# p70 < 1/16 à au moins une version sans talent dans au moins une idée sur quatre (`mesurer_la_forte_derive`, sortie
+# gardée : voir DERIVE_FORTE_MESURE). Raison : au banc B1, 0 % des versions sans talent passaient p70 < 1/16 (expert
+# E4-2 §C) — le rôle propre du filtre large, écarter ce que la hausse du marché porte, n'avait jamais été éprouvé.
+DERIVES_FORTES_ESSAYEES = (0.12, 0.24, 0.36)
+DERIVE_FORTE = 0.12               # retenue par la mesure ci-dessous (la plus petite qui suffit)
+# DERIVE_FORTE_MESURE — sortie de `--mesurer-la-derive` sur essai-e42, le 05-12-2026 (Paris), 21,3 s en local, 4 idées
+# θ = 0, graines GRAINE_E4_2 + 900 000 + 1000 q ; gardée aussi dans PLAN_R505/preuves/E4_2_ECRITE.md :
+#   « dérive 0.12 : 2 idée(s) sur 4 … ; 4 version(s) sur 64 » · « dérive 0.24 : 3 idée(s) sur 4 … ; 21 version(s) sur
+#   64 » · « dérive 0.36 : 4 idée(s) sur 4 … ; 43 version(s) sur 64 » · « DÉRIVE RETENUE : 0.12 »
+# La case « achats groupés » : les signaux ne tombent que les JOURS DE CHUTE du marché fictif — la part
+# PART_DES_JOURS_DE_CHUTE des séances où l'indice baisse le plus (CHOIX TECHNIQUE : 5 %, assez pour ~150 jours sur
+# 3 000 séances, assez peu pour que 20 valeurs achètent souvent le même jour, « vingt achats nés de la même chute »,
+# A-1071).
+PART_DES_JOURS_DE_CHUTE = 0.05
 # dsr_groupes : la loi (A-1095 N = k ; A-1137 V sur les groupes) · dsr_toutes : V sur toutes les versions envoyées ·
 # dsr_auteurs : N = nombre de groupes ET V sur les groupes (le découpage unique des auteurs, López de Prado 2018 ; la
 # grille le rendrait INCONNU quand N < k, MODULE_JUGEMENT l. 4588) · gain_zero : calcul A, « gain > 0 à 0,05 ÷ k »
@@ -159,7 +189,9 @@ def _charger(racine):
     import DATER_LES_TYPES_DE_MARCHE as D
     import JUGER_UNE_FICHE as JF
     mp = JS.charger_module(JS.trouver(racine, "MODULE_POSITIONS.py"), "pos_banc")
-    return {"JS": JS, "J": J, "QJ": QJ, "C2": C2, "CC": CC, "SD": SD, "SU": SU, "CE": CE, "D": D, "JF": JF, "MP": mp}
+    import CONTRATS_DES_FICHIERS as CT
+    return {"JS": JS, "J": J, "QJ": QJ, "C2": C2, "CC": CC, "SD": SD, "SU": SU, "CE": CE, "D": D, "JF": JF, "MP": mp,
+            "CT": CT}
 
 
 def lire_les_seuils_du_banc(racine, M):
@@ -343,6 +375,43 @@ def fabriquer_les_signaux(monde, graine, talent, signaux_par_valeur=None, valeur
     moy = sum(fut.values()) / len(fut)
     avantage = sum(fut[x] for x in a) / len(a) - moy
     return {"A": a, "B": b, "avantage": avantage, "n_bons": len(bons)}
+
+
+def jours_de_chute(monde, part=None):
+    """Rend la fonction « jour permis » de la case « achats groupés » : les achats dont la veille est un jour de chute.
+
+    ① RÔLE — Fabriquer des idées dont les achats sont GROUPÉS dans le temps (expert E4-2 §① : le tirage par opération
+      indépendante y devient trop indulgent ; A-1301 : la case « achats groupés »).
+    ② CONTEXTE D'APPEL — `_jouer_une_idee` (case « groupes ») ; les épreuves.
+    ③ ENTRÉE — `monde` (de `fabriquer_le_monde`) · `part` : la part des séances retenues (None : PART_DES_JOURS_DE_CHUTE).
+    ④ CONDITIONS D'ENTRÉE — 0 < part < 1 ; au moins deux séances.
+    ⑤ SORTIE — UNE valeur : une fonction du rang d'ACHAT j, vraie si la séance j − 1 (le signal) est un jour de chute.
+      [rend: 1]
+    ⑥ TRAITEMENT — rendement de l'indice fictif de chaque séance (clôture ÷ clôture de la veille − 1) ; les
+      round(part × séances) plus fortes baisses (au moins une) forment l'ensemble des jours de chute.
+    ⑦ UNITÉ — Rangs de séance.
+    ⑧ POURQUOI — Des achats nés de la même chute ne sont qu'une preuve (A-1071) : la case mesure ce que le filtre en
+      laisse passer sans talent, à comparer à la largeur.
+    ⑨ CE QUI CLOCHE — Les jours de chute sont choisis sur TOUT le monde fictif (les 70 % et les 30 %) : c'est un choix de
+      fabrication du signal (le signal fictif connaît déjà l'avenir pour θ > 0), sans effet sur le tirage du hasard.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    part = PART_DES_JOURS_DE_CHUTE if part is None else part
+    if not 0.0 < part < 1.0:
+        raise ValueError("part des jours de chute hors de ]0, 1[ : %r" % (part,))
+    dates = monde["dates"]
+    ind = monde["indice"]
+    rend = [(ind[dates[t]] / ind[dates[t - 1]] - 1.0, t) for t in range(1, len(dates))]
+    rend.sort()
+    chute = {t for _, t in rend[:max(1, int(round(part * len(dates))))]}
+
+    def permis(j):
+        """①jour permis ②fabriquer_les_signaux ③j : rang d'achat ④— ⑤booléen ⑥la veille est-elle un jour de chute
+        ⑦— ⑧achats groupés ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+        return (j - 1) in chute
+    return permis
 
 
 def versions_de_l_idee():
@@ -670,11 +739,11 @@ class EcartEnMemoire:
         return None
 
 
-def jouer_une_idee(racine, M, S, graine, talent, derive, memoire=True, banc="B1"):
+def jouer_une_idee(racine, M, S, graine, talent, derive, memoire=True, banc="B1", case="base"):
     """Fait passer UNE idée (voir `_jouer_une_idee`), avec ou sans la mémoire des écarts (`EcartEnMemoire`).
     ① RÔLE — enveloppe
     ② `main`, épreuves
-    ③ `racine`, `M`, `S`, `graine`, `talent`, `derive`, `banc` : ceux de `_jouer_une_idee` · `memoire` : vrai par défaut ; faux pour l'épreuve E4
+    ③ `racine`, `M`, `S`, `graine`, `talent`, `derive`, `banc`, `case` : ceux de `_jouer_une_idee` · `memoire` : vrai par défaut ; faux pour l'épreuve E4
     ④ —
     ⑤ le rendu de `_jouer_une_idee`
       [rend: 1]
@@ -687,36 +756,46 @@ def jouer_une_idee(racine, M, S, graine, talent, derive, memoire=True, banc="B1"
       [sort: non]
     """
     if not memoire:
-        return _jouer_une_idee(racine, M, S, graine, talent, derive, banc)
+        return _jouer_une_idee(racine, M, S, graine, talent, derive, banc, case)
     with EcartEnMemoire(M):
-        return _jouer_une_idee(racine, M, S, graine, talent, derive, banc)
+        return _jouer_une_idee(racine, M, S, graine, talent, derive, banc, case)
 
 
-def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
+def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"):
     """Fait passer UNE idée fictive (16 versions) par toute la méthode ; rend ce que chaque filtre a dit.
 
     ① RÔLE — Le cœur du banc.
     ② CONTEXTE D'APPEL — `main` (une fois par idée), les épreuves.
     ③ ENTRÉE — `racine` · `M` (modules) · `S` (seuils, `lire_les_seuils_du_banc`) · `graine` · `talent` θ · `derive`
       (fraction par an) · `banc` : « B1 » (16 versions qui partagent leurs signaux, 20 valeurs) ou « B2 » (des familles
-      qui diffèrent vraiment, `familles_de_l_idee`, 40 valeurs).
-    ④ CONDITIONS D'ENTRÉE — Celles des modules appelés.
+      qui diffèrent vraiment, `familles_de_l_idee`, 40 valeurs) · `case` (lot E4-2) : « base » (les idées d'avant),
+      « forte_derive » (θ = 0 attendu, dérive forte passée par l'appelant) ou « groupes » (signaux les seuls jours de
+      chute, `jours_de_chute`) ; B1 seulement.
+    ④ CONDITIONS D'ENTRÉE — Celles des modules appelés ; une case inconnue, ou une case d'E4-2 au banc B2, lève
+      ValueError.
     ⑤ SORTIE — UNE valeur : un dictionnaire sérialisable : paramètres, avantage, PBO, et par largeur du filtre large :
       versions envoyées, k, groupes, et par version envoyée les états des contrôles du juge ; plus, par version, les
       états de l'étape 4. Au banc B2 en plus : « familles » (réglages de chaque famille) et « calibrage » (versions,
       versions actives, groupes et k plein mesurés sur TOUTES les versions actives, 70 %) ; et, par version jugée,
-      « n_auteurs » : le N réellement employé par le Sharpe dégonflé des auteurs.
+      « n_auteurs » : le N réellement employé par le Sharpe dégonflé des auteurs. Depuis le lot E4-2 : « case »,
+      « controle_1 » = MARQUE_A1239, la colonne « aucun » dans « par_largeur », et par version jugée « dsr_a1239 »,
+      « n_a1239 » ; à l'étape 4, « p_hasard70 », « tirages_hasard70 », « raison_hasard70 ».
       [rend: 1]
     ⑥ TRAITEMENT — ① monde et signaux (B2 : familles) · ② découpage du jour même par `QJ.decoupage_du_jour_meme` sur l'indice fictif,
       avec les réglages lus (`D.lire_les_reglages`) · ③ chaque version jouée par `JS.jouer_une_entree` (frais du
       barème réel ; « net » = gain frais ET glissement payés, R-505 v2 étape 4 ①) · ④ coupure : frontière par
       `J.frontiere_de_la_fiche`, bande par `J.coupure_70_30`, partage confronté à ses comptes · ⑤ courbes du compte
       (`CC.courbe_du_compte`) sur 70 % et 30 % · ⑥ PBO sur les 70 %, toutes versions (`SU.probabilite_de_surapprentissage`)
-      · ⑦ étape 4 par version : gain > 0 ; p70 < 1/N (`J.probabilite_que_le_gain_soit_du_hasard`) ; jour au hasard du
-      même type sur les 70 % (`C2.tirer_le_jour_au_hasard` puis `C2.controle_2` « 70 » à chaque largeur) ; types
+      · ⑦ étape 4 par version : gain > 0 ; p70 < 1/N (`J.probabilite_que_le_gain_soit_du_hasard`, jugé par
+      `C2.juger_la_barre`) ; jour au hasard du même type sur les 70 % (`C2.tirer_le_jour_au_hasard`, 
+      `C2.TIRAGES_DU_FILTRE_LARGE` tirages, mesuré UNE fois par `C2.mesurer_le_hasard`, jugé à chaque largeur par
+      `C2.juger_la_barre` ; « aucun » : non appliqué) ; la mécanique de l'achat par `C2.mecanique_du_tirage` (une
+      mémoire par idée, partagée par réglage de sortie) ; types
       perdants · ⑧ pour chaque largeur : versions envoyées ; k = `CE.mesurer_le_nombre_effectif` (k prudent arrondi au
       dessus, borné par le nombre envoyé ; 1 si une seule) ; groupes ; contrôle 1 par les trois calculs ; contrôle 2
-      (`C2.controle_2` « 30 ») ; types ; Kelly (`JF._kelly`).
+      (`C2.controle_2` « 30 ») ; types ; Kelly (`JF._kelly`) ; contrôle 1 EN VIGUEUR (A-1239) : groupes ONC formés
+      UNE fois sur les gains des 70 % de TOUTES les versions (série plate sans opération), N = toutes les versions, V
+      sur les envoyées (`J.mesurer_le_sharpe_degonfle_par_groupes`, `membres_sans_serie`).
     ⑦ UNITÉ — Euros, fractions.
     ⑧ POURQUOI — A-1094 ① : « faire passer toute la méthode sur le banc […] et mesurer, filtre par filtre puis tous
       ensemble, le taux de fausses stratégies validées et le taux de vraies reconnues ».
@@ -730,13 +809,16 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
     JS, J, QJ, C2, CC, SD, SU, CE, D, JF, MP = (M[x] for x in ("JS", "J", "QJ", "C2", "CC", "SD", "SU", "CE", "D", "JF",
                                                                "MP"))
     import numpy as np
+    if case not in ("base", "forte_derive", "groupes") or (banc != "B1" and case != "base"):
+        raise ValueError("case %r inconnue au banc %r (les cases d'E4-2 sont du banc B1)" % (case, banc))
     if banc == "B2":
         monde = fabriquer_le_monde(graine, derive, n_valeurs=N_VALEURS_B2)
         descr = familles_de_l_idee(monde, graine + 1, talent)
         sig = None
     elif banc == "B1":
         monde = fabriquer_le_monde(graine, derive)
-        sig = fabriquer_les_signaux(monde, graine + 1, talent)
+        sig = fabriquer_les_signaux(monde, graine + 1, talent,
+                                    jours_permis=jours_de_chute(monde) if case == "groupes" else None)
     else:
         raise ValueError("banc inconnu : %r" % (banc,))
     dates, cours, clot = monde["dates"], monde["cours"], monde["clotures"]
@@ -749,71 +831,17 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
     if banc == "B1":
         descr = [{"v": x, "signaux": sig[x[0]], "univers": univ} for x in versions_de_l_idee()]
     N = len(descr)
-    caches = {}
-
-    def entree_de(tp, sl, h):
-        """Rend la mécanique d'achat d'une version, avec sa mémoire.
-        ① mécanique du juge
-        ② `_jouer_une_idee`
-        ③ `tp` : objectif · `sl` : stop · `h` : horizon
-        ④ —
-        ⑤ une fonction (v, j)
-          [rend: 1]
-        ⑥ envelopper `JS.jouer_une_entree`
-        ⑦ fractions, séances
-        ⑧ R-708 ; « net » = frais et glissement payés (R-505 v2)
-        ⑨ —
-        ⑩ —
-        ⑪ rend.
-          [sort: non]
-        """
-        cle = (tp, sl, h)
-        cache = caches.setdefault(cle, {})
-        def e(v, j):
-            """Joue un achat.
-            ① un achat
-            ② banc, jour au hasard
-            ③ `v` : valeur · `j` : rang d'achat
-            ④ —
-            ⑤ une opération ou None
-              [rend: 1]
-            ⑥ `JS.jouer_une_entree`, une fois par (v, j)
-            ⑦ euros
-            ⑧ les tirages reviennent souvent sur les mêmes achats
-            ⑨ —
-            ⑩ remplit la mémoire
-            ⑪ rend.
-              [sort: non]
-            """
-            if (v, j) not in cache:
-                o = JS.jouer_une_entree(v, cours[v], j, tp, sl, h, MP, None, None, seances=dates)
-                # le gain jugé : la seule définition (lot V, R-708), plus une copie locale
-                cache[(v, j)] = J.operation_au_gain_juge(o)
-            return cache[(v, j)]
-        return e
-    def admis(v, j):
-        """Achat permis ?
-        ① règle d'achat du juge
-        ② banc, jour au hasard
-        ③ `v` : valeur · `j` : rang
-        ④ —
-        ⑤ booléen
-          [rend: 1]
-        ⑥ `JS.achat_admis`
-        ⑦ —
-        ⑧ R-708
-        ⑨ —
-        ⑩ —
-        ⑪ rend.
-          [sort: non]
-        """
-        return JS.achat_admis(v, cours[v], j, None)
+    # LA MÉCANIQUE UNIQUE DU TIRAGE (lot E4-2, 05-12-2026 ; superviseur R-759, condition ⑤ ; R-708) : `entree_de` et
+    # `admis`, écrits ici jusque-là, sont ceux de `C2.mecanique_du_tirage` ; une mémoire par idée, partagée par réglage
+    # de sortie (la clé d'avant, (tp, sl, h), plus le barème)
+    memoire = {}
+    admis = C2.mecanique_du_tirage(JS, cours, None, None, None, MP, None, None, None, None, seances=dates)[1]
 
     seances70, seances30 = dates[:i_f], dates[i_f + 1:]
     par_version = []
     for de in descr:
         tp, sl, h = de["v"][-3:]
-        e = entree_de(tp, sl, h)
+        e = C2.mecanique_du_tirage(JS, cours, tp, sl, h, MP, None, None, None, memoire, seances=dates)[0]
         ops = []
         for (v, j) in de["signaux"]:
             if admis(v, j):
@@ -846,16 +874,18 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
             e4["p70"] = J.probabilite_que_le_gain_soit_du_hasard(o70, s70)
         except ValueError as x:
             e4["p70"], e4["p70_raison"] = None, str(x)[:120]
-        rendu = C2.tirer_le_jour_au_hasard(o70, cours, pv["univ"], pv["e"], admis, periode70, dec, TIRAGES_DU_HASARD_70)
-        e4["hasard70"] = {}
+        rendu = C2.tirer_le_jour_au_hasard(o70, cours, pv["univ"], pv["e"], admis, periode70, dec,
+                                           C2.TIRAGES_DU_FILTRE_LARGE)
+        m = C2.mesurer_le_hasard(o70, rendu)
+        e4["p_hasard70"], e4["tirages_hasard70"], e4["raison_hasard70"] = m["valeur"], m["tirages"], m["raison"][:120]
+        e4["hasard70"] = {SANS_FILTRE: "NON APPLIQUÉ"}
         for L in LARGEURS_DU_FILTRE_LARGE:
-            r2 = C2.controle_2(o70, rendu, "70", largeur=L)
-            e4["hasard70"][str(L)] = r2["etat"]
-            e4["p_hasard70"] = r2["valeur"]
+            e4["hasard70"][str(L)] = ("INCONNU" if m["raison"] else
+                                      C2.juger_la_barre(m["valeur"], m["tirages"], L)[0])
         tp70 = _types_perdants(o70, dec.types, J, S["epoque_perdante"])
         e4["types70"] = "INCONNU" if tp70 is None else ("BLOQUE" if tp70 else "PASSE")
-        e4["base"] = bool(e4["gain70"] > 0 and e4["p70"] is not None and e4["p70"] < s70
-                          and e4["types70"] == "PASSE")
+        e4["p70_etat"] = C2.juger_la_barre(e4["p70"], None, s70)[0]
+        e4["base"] = bool(e4["gain70"] > 0 and e4["p70_etat"] == "PASSE" and e4["types70"] == "PASSE")
         pv["e4"] = e4
 
     # contrôles des 30 % qui ne dépendent pas de k : calculés une fois par version qui pourrait être envoyée
@@ -889,9 +919,17 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
     for i in candidats:
         pv = par_version[i]
         gains70[i] = list(pv["g70"])
+    # LE CONTRÔLE 1 EN VIGUEUR (A-1239, Jean-Luc 03-12-2026 à 21h15 ; lot E4-2) : les groupes et N sur TOUTES les versions
+    # jouées de l'idée, une fois — une version sans opération y entre comme série plate (`g70` de la courbe du compte)
+    try:
+        groupes_tous = CE.grouper_les_versions_semblables(list(range(N)), {i: list(pv["g70"])
+                                                                            for i, pv in enumerate(par_version)}, None)
+        raison_tous = ""
+    except ValueError as x:
+        groupes_tous, raison_tous = None, str(x)[:120]
     par_largeur = {}
-    for L in LARGEURS_DU_FILTRE_LARGE:
-        env = [i for i in candidats if par_version[i]["e4"]["hasard70"][str(L)] == "PASSE"]
+    for L in COLONNES_DU_FILTRE_LARGE:
+        env = envoyees_de_la_colonne(candidats, [pv["e4"] for pv in par_version], L)
         res = {"envoyees": env, "k": None, "groupes": None, "juge": {}}
         if env:
             if len(env) == 1:
@@ -923,6 +961,17 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
                                                                            for g in groupes],
                                                                 versions_envoyees=len(env))   # SH-2
                 j["n_auteurs"] = None if m is None else m["nombre_d_essais"]
+                # A-1239 : V sur les seules envoyées de chaque groupe, les autres membres comptés sans série
+                if groupes_tous is None:
+                    m = None
+                else:
+                    _e = set(env)
+                    m, r = J.mesurer_le_sharpe_degonfle_par_groupes(
+                        pv["r30"], [[par_version[x]["r30"] for x in g if x in _e] for g in groupes_tous],
+                        versions_envoyees=N, membres_sans_serie=[sum(1 for x in g if x not in _e) for g in groupes_tous])
+                j["n_a1239"] = None if m is None else m["nombre_d_essais"]
+                j["dsr_a1239"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
+                                                             else "BLOQUE")
                 j["dsr_auteurs"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
                                                                else "BLOQUE")
                 p = e5["p_gain30"]
@@ -934,11 +983,12 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
                 j["kelly"] = ("INCONNU" if e5["kelly"] is None else
                               ("PASSE" if e5["kelly"] >= S["kelly_min"] else "BLOQUE"))
                 res["juge"][str(i)] = j
-        par_largeur[str(L)] = res
+        par_largeur[L] = res
 
     sortie = {"graine": graine, "talent": talent, "derive": derive, "pbo": pbo, "pbo_raison": pbo_raison,
               "versions": [{"v": pv["v"], "e4": pv["e4"], "e5": pv.get("e5")} for pv in par_version],
-              "par_largeur": par_largeur}
+              "par_largeur": par_largeur, "case": case, "controle_1": MARQUE_A1239,
+              "groupes_a1239": None if groupes_tous is None else len(groupes_tous), "raison_a1239": raison_tous}
     if banc == "B1":
         sortie["avantage"], sortie["n_signaux"] = sig["avantage"], [len(sig["A"]), len(sig["B"])]
         return sortie
@@ -962,6 +1012,32 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1"):
     return sortie
 
 
+def envoyees_de_la_colonne(candidats, e4_par_version, colonne):
+    """Rend les versions envoyées au juge dans une colonne du filtre large (une largeur, ou « aucun »).
+
+    ① RÔLE — Dire, en un seul endroit, ce que la colonne « aucun » veut dire : le filtre large n'est PAS appliqué
+      (superviseur R-759 du 05-12-2026, condition ② : « pas de filtre » n'est pas L = 1, qui bloquerait p = 1 et les
+      INCONNU).
+    ② CONTEXTE D'APPEL — `_jouer_une_idee`, une fois par colonne ; l'épreuve E8 du lot E4-2.
+    ③ ENTRÉE — `candidats` : rangs des versions qui passent les autres conditions de l'étape 4 · `e4_par_version` : la
+      case « e4 » de chaque version (rang → dictionnaire, « hasard70 » : {colonne : état}) · `colonne` : texte d'une
+      largeur de LARGEURS_DU_FILTRE_LARGE, ou SANS_FILTRE.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des rangs envoyés, dans l'ordre des candidats.
+      [rend: 1]
+    ⑥ TRAITEMENT — « aucun » : tous les candidats ; sinon ceux dont l'état du filtre à cette largeur est PASSE.
+    ⑦ UNITÉ — Rangs.
+    ⑧ POURQUOI — La colonne « aucun » est la RÉFÉRENCE de la règle d'A-1301 (A-1305).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if colonne == SANS_FILTRE:
+        return list(candidats)
+    return [i for i in candidats if e4_par_version[i]["hasard70"][colonne] == "PASSE"]
+
+
 def decider(idee, S, largeur, calcul_1, seuil_pbo):
     """Rend, pour une idée jouée et UNE combinaison de choix, la liste des versions validées.
 
@@ -973,7 +1049,8 @@ def decider(idee, S, largeur, calcul_1, seuil_pbo):
     ⑤ SORTIE — UNE valeur : la liste des rangs des versions validées (vide si aucune).
       [rend: 1]
     ⑥ TRAITEMENT — PBO ≤ seuil (une PBO égale passe, comme la grille) ; puis, pour chaque version envoyée : contrôle 1
-      choisi, jour au hasard, types et Kelly tous « PASSE » ; un INCONNU ne valide jamais (DÉL-D26).
+      choisi, jour au hasard, types et Kelly tous « PASSE » ; un INCONNU ne valide jamais (DÉL-D26), une case absente
+      non plus (lot E4-2 : `largeur` peut valoir « aucun », et `calcul_1` « dsr_a1239 », absent des idées d'avant).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir ⑨ ⑤ de l'en-tête.
     ⑨ CE QUI CLOCHE — Recopie des inégalités de la grille (⑨ ⑤ de l'en-tête).
@@ -987,7 +1064,8 @@ def decider(idee, S, largeur, calcul_1, seuil_pbo):
     res = idee["par_largeur"][largeur]
     ok = []
     for i, j in res["juge"].items():
-        if all(j[c] == "PASSE" for c in (calcul_1, "hasard30", "types30", "kelly")):
+        # .get (lot E4-2) : une idée d'avant ce lot n'a pas « dsr_a1239 » — absent = jamais PASSE (DÉL-D26)
+        if all(j.get(c) == "PASSE" for c in (calcul_1, "hasard30", "types30", "kelly")):
             ok.append(int(i))
     return sorted(ok)
 
@@ -1002,7 +1080,7 @@ def lire_les_idees(chemins):
       [rend: 2]
     ⑥ lire, garder les lignes qui commencent par « IDEE », décoder
     ⑦ —
-    ⑧ une tranche peut être rejouée : un doublon (même graine, talent, dérive) est refusé
+    ⑧ une tranche peut être rejouée : un doublon (même graine, talent, dérive, case — « base » si absente) est refusé
     ⑨ —
     ⑩ lit
     ⑪ rend ou lève ValueError sur un doublon.
@@ -1014,7 +1092,7 @@ def lire_les_idees(chemins):
             for l in f:
                 if l.startswith("IDEE "):
                     d = json.loads(l[5:])
-                    cle = (d["graine"], d["talent"], d["derive"])
+                    cle = (d["graine"], d["talent"], d["derive"], d.get("case", "base"))
                     if cle in vus:
                         raise ValueError("idée en double : %r (%s)" % (cle, ch))
                     vus.add(cle)
@@ -1134,7 +1212,7 @@ def assembler(idees, S=None):
                 L, len(js), ("%.2f" % (sum(ks) / len(ks))) if ks else "—",
                 ("%.2f" % (sum(gs) / len(gs))) if gs else "—", inc)
             for c in CALCULS_DU_CONTROLE_1 + ("hasard30", "types30", "kelly"):
-                l += "\n        %-12s passe : %s" % (c, wilson(sum(1 for j in js if j[c] == "PASSE"), len(js)))
+                l += "\n        %-12s passe : %s" % (c, wilson(sum(1 for j in js if j.get(c) == "PASSE"), len(js)))
             seul1 = sum(1 for j in js if j["dsr_groupes"] == "PASSE" and j["hasard30"] != "PASSE")
             seul2 = sum(1 for j in js if j["dsr_groupes"] != "PASSE" and j["hasard30"] == "PASSE")
             l += "\n        concordance : DSR (groupes) sans hasard30 %d · hasard30 sans DSR %d" % (seul1, seul2)
@@ -1281,33 +1359,393 @@ def assembler_b2(idees, racine=None):
     return "\n".join(lignes), agit
 
 
-def tranche_des_idees(n_idees, i, n, graine0=None):
-    """Rend la liste (graine, talent, dérive) des idées de la tranche i sur n.
+def cases_e4_2():
+    """Rend le cycle des idées d'E4-2 : (case, talent, dérive), lu au moment de l'appel.
+    ① RÔLE — Dire, en un seul endroit, quelles idées les cases d'E4-2 ajoutent
+    ② `tranche_des_idees`, les épreuves
+    ③ —
+    ④ DERIVE_FORTE fixée (sinon ValueError : la case n'a pas de dérive)
+    ⑤ une liste de six triplets
+      [rend: 1]
+    ⑥ forte dérive deux fois (θ = 0 seulement, superviseur §3.4 ③) ; achats groupés à θ = 0 et θ = 0,20 (un talent de
+      TALENTS), dans les deux marchés de DERIVES_ANNUELLES (§3.4 ④)
+    ⑦ talents et dérives en fractions
+    ⑧ la forte dérive est la case que le filtre doit écarter : elle pèse double, comme θ = 0 dans TALENTS
+    ⑨ CHOIX TECHNIQUE du banc (le talent 0,20 et le poids double), pas un seuil de la loi
+    ⑩ —
+    ⑪ rend ou lève ValueError.
+      [sort: non]
+    """
+    if DERIVE_FORTE is None:
+        raise ValueError("DERIVE_FORTE n'est pas fixée : mesurer d'abord (--mesurer-la-derive)")
+    return [("forte_derive", 0.0, DERIVE_FORTE), ("forte_derive", 0.0, DERIVE_FORTE),
+            ("groupes", 0.0, DERIVES_ANNUELLES[0]), ("groupes", 0.0, DERIVES_ANNUELLES[1]),
+            ("groupes", 0.20, DERIVES_ANNUELLES[0]), ("groupes", 0.20, DERIVES_ANNUELLES[1])]
+
+
+def tranche_des_idees(n_idees, i, n, graine0=None, n_e42=0):
+    """Rend la liste (graine, talent, dérive, case) des idées de la tranche i sur n.
     ① RÔLE — Répartir les idées entre les places GitHub sans doublon
     ② `main`, les épreuves
-    ③ `n_idees` : nombre total · `i` : rang de la tranche · `n` : nombre de tranches · `graine0` : None (GRAINE, banc
-      B1) ou GRAINE_B2
+    ③ `n_idees` : nombre d'idées de base · `i` : rang de la tranche · `n` : nombre de tranches · `graine0` : None (GRAINE, banc
+      B1) ou GRAINE_B2 · `n_e42` : nombre d'idées des cases d'E4-2 en plus (B1 seulement ; 0 : comme avant)
     ④ 0 ≤ i < n
     ⑤ une liste
       [rend: 1]
-    ⑥ idée m → talent TALENTS[m % len], dérive DERIVES[(m // len) % 2], graine GRAINE + 1000 m ; la tranche i prend les m ≡ i (mod n)
+    ⑥ idée m → talent TALENTS[m % len], dérive DERIVES[(m // len) % 2], graine GRAINE + 1000 m, case « base » ; la tranche
+      i prend les m ≡ i (mod n) ; puis l'idée d'E4-2 q (0 ≤ q < n_e42) → `cases_e4_2()`[q % 6], graine GRAINE_E4_2 +
+      1000 q, prise par la tranche (n_idees + q) mod n
     ⑦ —
-    ⑧ chaque tranche a le même mélange de talents et de dérives
+    ⑧ chaque tranche a le même mélange de talents et de dérives ; les idées de base sont celles d'avant le lot E4-2
     ⑨ —
     ⑩ —
-    ⑪ rend.
+    ⑪ rend ou lève ValueError.
       [sort: non]
     """
     if not 0 <= i < n:
         raise ValueError("tranche %d/%d" % (i, n))
+    if n_e42 and graine0 is not None:
+        raise ValueError("les cases d'E4-2 sont du banc B1")
     out = []
     for m in range(n_idees):
         if m % n == i:
             tal = TALENTS if graine0 is None else TALENTS_B2
             t = tal[m % len(tal)]
             dr = DERIVES_ANNUELLES[(m // len(TALENTS)) % len(DERIVES_ANNUELLES)]
-            out.append(((GRAINE if graine0 is None else graine0) + 1000 * m, t, dr))
+            out.append(((GRAINE if graine0 is None else graine0) + 1000 * m, t, dr, "base"))
+    if n_e42:
+        cyc = cases_e4_2()
+        for q in range(n_e42):
+            if (n_idees + q) % n == i:
+                c, t, dr = cyc[q % len(cyc)]
+                out.append((GRAINE_E4_2 + 1000 * q, t, dr, c))
     return out
+
+
+def p70_des_versions_sans_talent(racine, M, graine, derive):
+    """Rend, pour une idée SANS talent (θ = 0) du banc B1, l'état de p70 < 1/N de chacune de ses versions.
+
+    ① RÔLE — La mesure qui fixe DERIVE_FORTE (superviseur R-759 du 05-12-2026, §3.4 ③) : seule l'étape 4 ① ② est jouée,
+      sans hasard ni 30 % (une idée entière coûte ≈ 34 s sur GitHub, B1).
+    ② CONTEXTE D'APPEL — `mesurer_la_forte_derive` ; les épreuves (E8).
+    ③ ENTRÉE — `racine` · `M` (modules de `_charger`) · `graine` · `derive` (fraction par an).
+    ④ CONDITIONS D'ENTRÉE — Celles de `_jouer_une_idee`.
+    ⑤ SORTIE — UNE valeur : la liste, par version, de (p70 ou None, état de `C2.juger_la_barre(p70, None, 1/N)`).
+      [rend: 1]
+    ⑥ TRAITEMENT — monde, signaux θ = 0, versions jouées par `C2.mecanique_du_tirage`, partage 70/30 confronté à la coupure,
+      p70 par `J.probabilite_que_le_gain_soit_du_hasard(o70, 1/N)`.
+    ⑦ UNITÉ — Probabilités.
+    ⑧ POURQUOI — Les mêmes appels que `_jouer_une_idee` (R-708) ; la case « forte dérive » n'éprouve le filtre que si des
+      versions sans talent passent p70 < 1/N.
+    ⑨ CE QUI CLOCHE — Les gains jugés ici ne sont pas ceux de l'idée entière jouée plus tard (autre graine) : la mesure
+      choisit la dérive, elle ne prédit pas le banc.
+    ⑩ EFFET — Exécute le module des positions.
+    ⑪ TERMINAISON — Bornée.
+      [sort: non]
+    """
+    JS, J, C2, MP = M["JS"], M["J"], M["C2"], M["MP"]
+    monde = fabriquer_le_monde(graine, derive)
+    sig = fabriquer_les_signaux(monde, graine + 1, 0.0)
+    dates, cours = monde["dates"], monde["cours"]
+    rang = {d: i for i, d in enumerate(dates)}
+    fr = J.frontiere_de_la_fiche({}, dates, None)
+    vs = versions_de_l_idee()
+    N = len(vs)
+    memoire, out = {}, []
+    for (var, tp, sl, h) in vs:
+        e, admis = C2.mecanique_du_tirage(JS, cours, tp, sl, h, MP, None, None, None, memoire, seances=dates)
+        ops = []
+        for (v, j) in sig[var]:
+            if admis(v, j):
+                o = e(v, j)
+                if o is not None:
+                    ops.append(dict(o, valeur=v, date_signal=dates[j - 1]))
+        o70 = partager_70_30(J, ops, dates, rang, fr, h)[0]
+        try:
+            p = J.probabilite_que_le_gain_soit_du_hasard(o70, 1.0 / N)
+        except ValueError:
+            p = None
+        out.append((p, C2.juger_la_barre(p, None, 1.0 / N)[0]))
+    return out
+
+
+def mesurer_la_forte_derive(racine, derives=None, n_idees=4):
+    """Mesure, pour chaque dérive essayée, combien d'idées sans talent ont au moins une version qui passe p70 < 1/N.
+
+    ① RÔLE — Choisir DERIVE_FORTE par une règle fixée d'avance (superviseur §3.4 ③) : la plus petite dérive de
+      DERIVES_FORTES_ESSAYEES qui fait passer p70 < 1/16 à au moins une version sans talent dans au moins une idée sur
+      quatre, à graine fixe.
+    ② CONTEXTE D'APPEL — `main --mesurer-la-derive <racine>` ; sa sortie est gardée (DERIVE_FORTE_MESURE).
+    ③ ENTRÉE — `racine` · `derives` (None : DERIVES_FORTES_ESSAYEES) · `n_idees` (4).
+    ④ CONDITIONS D'ENTRÉE — Celles de `_charger`.
+    ⑤ SORTIE — DEUX valeurs : la dérive retenue (ou None si aucune ne suffit) ; les lignes de texte de la mesure.
+      [rend: 2]
+    ⑥ TRAITEMENT — graines GRAINE_E4_2 + 900 000 + 1000 q (q < n_idees), les mêmes pour chaque dérive ;
+      `p70_des_versions_sans_talent` ; une idée compte si une de ses versions passe ; règle ci-dessus.
+    ⑦ UNITÉ — Dérives en fraction par an ; comptes d'idées et de versions.
+    ⑧ POURQUOI — Au banc B1, 0 % des versions sans talent passaient p70 < 1/16 (expert E4-2 §C) : sans cette case, le
+      rôle propre du filtre large n'est jamais éprouvé.
+    ⑨ CE QUI CLOCHE — Quatre idées : la mesure est grossière (c'est ce que demandait le superviseur).
+    ⑩ EFFET — Aucun hors l'écran.
+    ⑪ TERMINAISON — Bornée.
+      [sort: non]
+    """
+    derives = DERIVES_FORTES_ESSAYEES if derives is None else derives
+    M = _charger(racine)
+    lignes, retenue = [], None
+    for dr in sorted(derives):
+        idees_ok, vers_ok, total = 0, 0, 0
+        for q in range(n_idees):
+            r = p70_des_versions_sans_talent(racine, M, GRAINE_E4_2 + 900000 + 1000 * q, dr)
+            n = sum(1 for _, etat in r if etat == "PASSE")
+            vers_ok += n
+            total += len(r)
+            idees_ok += 1 if n else 0
+        lignes.append("dérive %g : %d idée(s) sur %d avec au moins une version sans talent qui passe p70 < 1/16 ; "
+                      "%d version(s) sur %d" % (dr, idees_ok, n_idees, vers_ok, total))
+        if retenue is None and idees_ok >= 1:
+            retenue = dr
+    lignes.append("DÉRIVE RETENUE : %s" % (retenue,))
+    return retenue, lignes
+
+
+def compter_par_colonne(idees, seuil_pbo, calcul_1=None):
+    """Rend, pour chaque colonne du filtre large (largeurs et « aucun »), les comptes ENTIERS de la règle d'A-1301.
+
+    ① RÔLE — V = idées AVEC talent (θ > 0) dont au moins une version est validée de bout en bout (vraies reconnues) ;
+      F = idées SANS talent (θ = 0) dont au moins une version est validée (fausses validées) ; au total et par case.
+    ② CONTEXTE D'APPEL — `regle_de_la_largeur`, `rapport_par_largeur`, les épreuves (E9).
+    ③ ENTRÉE — `idees` : rendus relus du JSON · `seuil_pbo` : la PBO maximale EN VIGUEUR · `calcul_1` : None
+      (CALCUL_EN_VIGUEUR).
+    ④ CONDITIONS D'ENTRÉE — Chaque idée porte toutes les colonnes (sinon KeyError).
+    ⑤ SORTIE — UNE valeur : {colonne : {« V », « F », « par_case » : {(case, dérive, talent) : compte}}}.
+      [rend: 1]
+    ⑥ TRAITEMENT — `decider(idée, None, colonne, calcul_1, seuil_pbo)` non vide → l'idée compte.
+    ⑦ UNITÉ — Idées.
+    ⑧ POURQUOI — « bout en bout » = validées par le juge des 30 %, avec les choix EN VIGUEUR lus (superviseur §3.4 ⑥).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    c1 = CALCUL_EN_VIGUEUR if calcul_1 is None else calcul_1
+    out = {}
+    for col in COLONNES_DU_FILTRE_LARGE:
+        V = F = 0
+        par = {}
+        for d in idees:
+            cle = (d.get("case", "base"), d["derive"], d["talent"])
+            x = 1 if decider(d, None, col, c1, seuil_pbo) else 0
+            par[cle] = par.get(cle, 0) + x
+            if d["talent"] > 0:
+                V += x
+            else:
+                F += x
+        out[col] = {"V": V, "F": F, "par_case": par}
+    return out
+
+
+def _choisir(comptes, admis):
+    """①choisir ②regle_de_la_largeur ③comptes, colonnes admises ④— ⑤la colonne ou None ⑥le plus de V ; à égalité
+    EXACTE, la plus LARGE (A-1301) ⑦— ⑧la règle ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    if not admis:
+        return None
+    return max(admis, key=lambda L: (comptes[L]["V"], float(L)))
+
+
+def regle_de_la_largeur(idees, seuil_pbo, echecs=0):
+    """Applique la règle d'A-1301 (lecture d'A-1305) aux idées du banc ; rend la largeur à écrire, ou les refus.
+
+    ① RÔLE — Le programme de la règle (A-1301, décision de Jean-Luc du 05-12-2026 vers 01h05 : « parmi les largeurs
+      comparées au banc (dont « pas de filtre »), garder celle qui fait reconnaître le plus de vraies stratégies de bout
+      en bout, sans plus de fausses validées que sans filtre ; à égalité, la plus large »). LECTURE RETENUE (A-1305,
+      délégué, à revoir par Jean-Luc) : « aucun » est la RÉFÉRENCE, les candidates sont LARGEURS_DU_FILTRE_LARGE.
+    ② CONTEXTE D'APPEL — `appliquer_la_regle_de_la_largeur` ; les épreuves (E9).
+    ③ ENTRÉE — `idees` : rendus relus · `seuil_pbo` : PBO maximale en vigueur · `echecs` : lignes « ÉCHEC » lues.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {« largeur » : texte de la colonne retenue ou None, « refus » : liste de raisons (vide si une
+      largeur est rendue), « comptes », « choix_total », « choix_par_case »}.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① refus si : un échec ; aucune idée ; une idée sans la marque A-1239 ou sans la colonne « aucun » ;
+      aucune idée de la case « forte_derive » ou « groupes » · ② comptes ENTIERS par colonne · ③ admises au total :
+      F(L) ≤ F(aucun) ; admises case par case : F_c(L) ≤ F_c(aucun) dans CHAQUE case sans talent · ④ choix = le plus de
+      V parmi les admises, égalité EXACTE → la plus large (aucune marge) · ⑤ refus si : aucune admise ; les deux
+      lectures de « sans plus de fausses » choisissent autrement ; V(aucun) > V(choix) (question à Jean-Luc : rouvrir
+      A-1081 ?) ; aucune version sans talent de la case « forte_derive » n'a passé p70 < 1/N (rôle du filtre non éprouvé).
+    ⑦ UNITÉ — Comptes d'idées.
+    ⑧ POURQUOI — Superviseur R-759 du 05-12-2026, §3.5 : le programme NE DEVINE PAS ; tout désaccord remonte à Jean-Luc.
+    ⑨ CE QUI CLOCHE — « Case par case » ne porte que sur la contrainte des fausses (les deux lectures que nomme le
+      superviseur) ; le maximum de V se lit au total.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    refus = []
+    if echecs:
+        refus.append("%d idée(s) en échec dans les sorties" % echecs)
+    if not idees:
+        refus.append("aucune idée lue")
+        return {"largeur": None, "refus": refus}
+    vieilles = sum(1 for d in idees if d.get("controle_1") != MARQUE_A1239 or SANS_FILTRE not in d.get("par_largeur", {}))
+    if vieilles:
+        refus.append("%d idée(s) jouée(s) avant A-1239 ou sans la colonne « aucun » : banc à rejouer" % vieilles)
+    for c in ("forte_derive", "groupes"):
+        if not any(d.get("case") == c for d in idees):
+            refus.append("aucune idée de la case « %s » : le banc n'est pas complet (A-1301)" % c)
+    if refus:
+        return {"largeur": None, "refus": refus}
+    comptes = compter_par_colonne(idees, seuil_pbo)
+    candidats = [str(L) for L in LARGEURS_DU_FILTRE_LARGE]
+    ref = comptes[SANS_FILTRE]
+    admis_total = [L for L in candidats if comptes[L]["F"] <= ref["F"]]
+    cases0 = [c for c in ref["par_case"] if c[2] == 0]
+    admis_case = [L for L in candidats if all(comptes[L]["par_case"][c] <= ref["par_case"][c] for c in cases0)]
+    choix, choix_c = _choisir(comptes, admis_total), _choisir(comptes, admis_case)
+    if choix is None:
+        refus.append("aucune largeur n'a au plus autant de fausses validées que « aucun » (%d)" % ref["F"])
+    elif choix != choix_c:
+        refus.append("les deux lectures de « sans plus de fausses » divergent : au total %s, case par case %s — question "
+                     "à Jean-Luc" % (choix, choix_c))
+    elif ref["V"] > comptes[choix]["V"]:
+        refus.append("« aucun » reconnaît STRICTEMENT plus de vraies (%d) que la largeur choisie %s (%d) : question à "
+                     "Jean-Luc — rouvrir A-1081 ou non (A-1305)" % (ref["V"], choix, comptes[choix]["V"]))
+    fortes = [v for d in idees if d.get("case") == "forte_derive" and d["talent"] == 0 for v in d["versions"]]
+    if not any(v["e4"].get("p70_etat") == "PASSE" for v in fortes):
+        refus.append("aucune version sans talent de la case « forte dérive » n'a passé p70 < 1/N : le rôle propre du "
+                     "filtre n'est pas éprouvé")
+    return {"largeur": None if refus else choix, "refus": refus, "comptes": comptes, "choix_total": choix,
+            "choix_par_case": choix_c}
+
+
+def rapport_par_largeur(idees, seuil_pbo):
+    """Rend le tableau par colonne du filtre large : vraies, fausses, envoyées, k, passage du filtre seul à θ = 0.
+
+    ① RÔLE — Le rapport demandé par le superviseur (§3.4 ⑤), affiché avec la règle.
+    ② CONTEXTE D'APPEL — `appliquer_la_regle_de_la_largeur`.
+    ③ ENTRÉE — `idees` · `seuil_pbo`.
+    ④ CONDITIONS D'ENTRÉE — Celles de `compter_par_colonne`.
+    ⑤ SORTIE — UNE valeur : une liste de lignes.
+      [rend: 1]
+    ⑥ TRAITEMENT — par colonne : V et F avec Wilson ; envoyées et k moyens par idée ; part des versions sans talent dont
+      le filtre seul passe (à comparer à L).
+    ⑦ UNITÉ — Comptes, pour cent.
+    ⑧ POURQUOI — Montrer l'incertitude (Wilson) et la case « achats groupés » à côté de L.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    comptes = compter_par_colonne(idees, seuil_pbo)
+    nv = sum(1 for d in idees if d["talent"] > 0)
+    nf = len(idees) - nv
+    out = ["colonne | vraies reconnues | fausses validées | envoyées moy. | k moy. | filtre seul θ=0 (base / groupes)"]
+    for col in COLONNES_DU_FILTRE_LARGE:
+        env = [len(d["par_largeur"][col]["envoyees"]) for d in idees]
+        ks = [d["par_largeur"][col]["k"] for d in idees if d["par_largeur"][col]["k"]]
+        txt = []
+        for c in ("base", "groupes", "forte_derive"):
+            vs = [v for d in idees if d["talent"] == 0 and d.get("case", "base") == c for v in d["versions"]]
+            x = sum(1 for v in vs if col == SANS_FILTRE or v["e4"]["hasard70"][col] == "PASSE")
+            txt.append("%s %s" % (c, _wilson(x, len(vs))))
+        out.append("%s | %s | %s | %.2f | %s | %s" % (col, _wilson(comptes[col]["V"], nv), _wilson(comptes[col]["F"], nf),
+                                                     sum(env) / max(1, len(env)),
+                                                     ("%.2f" % (sum(ks) / len(ks))) if ks else "—", " · ".join(txt)))
+    return out
+
+
+LIGNE_DE_LA_LARGEUR = "hasard_filtre_large_70"
+VALEUR_EN_ATTENTE = "EN ATTENTE"
+
+
+def appliquer_la_regle_de_la_largeur(racine, chemins, passage):
+    """Lit les sorties du banc, applique la règle d'A-1301 et écrit la largeur à la ligne « EN ATTENTE » des seuils.
+
+    ① RÔLE — Le mode `--fixer-la-largeur` : le SEUL écrivain de `hasard_filtre_large_70` (R-728 : ce qui se calcule ne
+      s'écrit pas à la main).
+    ② CONTEXTE D'APPEL — `main --fixer-la-largeur <racine> --passage=<n°> SORTIE…` (local, < 2 min : relecture de JSON).
+    ③ ENTRÉE — `racine` : le dépôt dont le fichier des seuils est réécrit · `chemins` : les sorties des tranches du banc
+      complété (GitHub) · `passage` : le numéro du passage GitHub qui les a produites (texte non vide).
+    ④ CONDITIONS D'ENTRÉE — La ligne existe et sa valeur COMMENCE par « EN ATTENTE » ; sinon refus (changer une largeur
+      fixée appartient à Jean-Luc, et jamais après IND-001).
+    ⑤ SORTIE — UNE valeur : le code (0 écrit ; 1 refus, rien d'écrit).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire les idées · ② PBO maximale en vigueur lue aux seuils en attente (`surapprentissage_maximum`) ·
+      ③ `rapport_par_largeur`, `regle_de_la_largeur` ; refus → afficher et rendre 1 · ④ lire le fichier, trouver
+      l'unique ligne, refuser si la valeur n'est pas « EN ATTENTE… » · ⑤ écrire valeur « 0,50 » (virgule) et source
+      (date de Paris, A-1301, sha256 des sorties, passage) par un fichier provisoire · ⑥ relire par
+      `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large` ; écart → remettre l'ancien fichier, rendre 1 · ⑦ afficher
+      les empreintes avant/après et l'ancienne ligne (R-721 : réversible).
+    ⑦ UNITÉ — Probabilité.
+    ⑧ POURQUOI — A-1301 ; superviseur §3.5.
+    ⑨ CE QUI CLOCHE — Le numéro de passage est déclaré par l'appelant, non vérifié contre GitHub.
+    ⑩ EFFET — Réécrit donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv sous la racine (une ligne).
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import csv
+    import datetime
+    import hashlib
+    import io
+    from zoneinfo import ZoneInfo
+    if not str(passage or "").strip():
+        print("REFUS : le numéro du passage GitHub manque (--passage=)")
+        return 1
+    idees, echecs = lire_les_idees(chemins)
+    M = _charger(racine)
+    att = M["J"].table_des_seuils_en_attente(racine)
+    seuil_pbo, r = M["J"].seuil_de_la_loi(att, "surapprentissage_maximum")
+    if seuil_pbo is None:
+        print("REFUS : PBO maximale illisible : %s" % r)
+        return 1
+    if idees and all(SANS_FILTRE in d.get("par_largeur", {}) for d in idees):
+        for l in rapport_par_largeur(idees, seuil_pbo):
+            print("  " + l)
+    res = regle_de_la_largeur(idees, seuil_pbo, echecs)
+    print("RÈGLE D'A-1301 : choix au total %s · case par case %s" % (res.get("choix_total"), res.get("choix_par_case")))
+    if res["refus"]:
+        for x in res["refus"]:
+            print("REFUS : %s" % x)
+        print("RIEN N'EST ÉCRIT")
+        return 1
+    chemin = os.path.join(racine, M["CT"].SEUILS_EN_ATTENTE_DU_REGISTRE)
+    brut = open(chemin, "rb").read()
+    texte = brut.decode("utf-8")
+    lignes = texte.split("\n")
+    rangs = [i for i, l in enumerate(lignes) if l.startswith(LIGNE_DE_LA_LARGEUR + ",")]
+    if len(rangs) != 1:
+        print("REFUS : %d ligne(s) « %s » dans %s" % (len(rangs), LIGNE_DE_LA_LARGEUR, chemin))
+        return 1
+    ancienne = lignes[rangs[0]]
+    champs = next(csv.reader([ancienne]))
+    if len(champs) != 4 or not champs[1].strip().startswith(VALEUR_EN_ATTENTE):
+        print("REFUS : la valeur actuelle %r n'est pas « EN ATTENTE » : une largeur fixée ne se réécrit pas ici "
+              "(Jean-Luc décide, jamais après IND-001)" % (champs[1] if len(champs) > 1 else None))
+        return 1
+    valeur = ("%.2f" % float(res["largeur"])).replace(".", ",")
+    quand = datetime.datetime.now(ZoneInfo("Europe/Paris")).strftime("%d-%m-%Y à %Hh%M")
+    emp_s = ", ".join("%s %s" % (os.path.basename(c), hashlib.sha256(open(c, "rb").read()).hexdigest()[:16])
+                      for c in chemins)
+    champs[1] = valeur
+    champs[3] = ("calculé par BANC_DES_STRATEGIES_SIMULEES --fixer-la-largeur le %s (Paris) selon A-1301 (lecture "
+                 "A-1305) ; sorties %s ; passage GitHub %s ; avant : %s" % (quand, emp_s, passage, champs[3]))
+    f = io.StringIO()
+    csv.writer(f, lineterminator="").writerow(champs)
+    lignes[rangs[0]] = f.getvalue()
+    provisoire = chemin + ".en_cours"
+    with open(provisoire, "x", encoding="utf-8", newline="") as g:
+        g.write("\n".join(lignes))
+    os.replace(provisoire, chemin)
+    lu, r = M["C2"].largeur_du_filtre_large(racine)
+    if lu is None or abs(lu - float(res["largeur"])) > 1e-12:
+        with open(chemin, "wb") as g:
+            g.write(brut)
+        print("REFUS : relu %r (%s) au lieu de %s : l'ancien fichier est remis" % (lu, r, valeur))
+        return 1
+    print("ANCIENNE LIGNE : %s" % ancienne)
+    print("EMPREINTE AVANT %s · APRÈS %s" % (hashlib.sha256(brut).hexdigest(),
+                                            hashlib.sha256(open(chemin, "rb").read()).hexdigest()))
+    print("ÉCRIT : %s = %s dans %s" % (LIGNE_DE_LA_LARGEUR, valeur, chemin))
+    return 0
 
 
 def main(argv):
@@ -1331,6 +1769,23 @@ def main(argv):
     ⑪ TERMINAISON — Rend le code.
       [sort: non]
     """
+    if argv[:1] == ["--fixer-la-largeur"]:
+        pos = [a for a in argv[1:] if not a.startswith("--")]
+        pas = [a.split("=", 1)[1] for a in argv[1:] if a.startswith("--passage=")]
+        if len(pos) < 2 or len(pas) != 1 or any(a.startswith("--") and not a.startswith("--passage=") for a in argv[1:]):
+            print("usage : --fixer-la-largeur <racine> --passage=<n°> SORTIE1.txt …")
+            return 2
+        return appliquer_la_regle_de_la_largeur(pos[0], pos[1:], pas[0])
+    if argv[:1] == ["--mesurer-la-derive"]:
+        if len(argv) != 2:
+            print("usage : --mesurer-la-derive <racine>")
+            return 2
+        t0 = time.time()
+        retenue, lignes = mesurer_la_forte_derive(argv[1])
+        for l in lignes:
+            print(l)
+        print("durée %.1f s" % (time.time() - t0))
+        return 0 if retenue is not None else 1
     if argv[:1] == ["--assembler-b2"]:
         if len(argv) < 2:
             print("usage : --assembler-b2 SORTIE1.txt …")
@@ -1363,8 +1818,8 @@ def main(argv):
         argv[r:r + 3] = ["--tranche=%s/%s" % (argv[r + 1], argv[r + 2])]
     pos = [a for a in argv if not a.startswith("--")]
     opts = dict(a[2:].split("=", 1) for a in argv if a.startswith("--") and "=" in a)
-    mal = [a for a in argv if a.startswith("--") and ("=" not in a or a[2:].split("=", 1)[0] not in ("tranche",
-                                                                                                   "idees", "banc"))]
+    mal = [a for a in argv if a.startswith("--") and ("=" not in a or a[2:].split("=", 1)[0] not in (
+        "tranche", "idees", "banc", "idees-e42"))]
     if len(pos) != 1 or mal or "tranche" not in opts:
         print("usage : BANC_DES_STRATEGIES_SIMULEES.py <racine> --tranche=i/n (ou --tranche i n) [--idees=m]")
         return 2
@@ -1375,6 +1830,7 @@ def main(argv):
         print("tranche illisible : %r" % opts["tranche"])
         return 2
     n_idees = int(opts.get("idees", "80"))
+    n_e42 = int(opts.get("idees-e42", "0"))
     banc = opts.get("banc", "B1")
     if banc not in ("B1", "B2"):
         print("banc inconnu : %r (B1 ou B2)" % banc)
@@ -1384,13 +1840,13 @@ def main(argv):
     print("BANC %s — tranche %d/%d, %d idées au total ; seuils lus : PBO %r, risque DSR %r, Kelly %r, époque %r"
           % (banc, i, n, n_idees, S["pbo"], S["dsr_risque"], S["kelly_min"], S["epoque_perdante"]), flush=True)
     code, faites = 0, 0
-    for (g, t, dr) in tranche_des_idees(n_idees, i, n, GRAINE_B2 if banc == "B2" else None):
+    for (g, t, dr, case) in tranche_des_idees(n_idees, i, n, GRAINE_B2 if banc == "B2" else None, n_e42):
         t0 = time.time()
         try:
-            r = jouer_une_idee(racine, M, S, g, t, dr, banc=banc)
+            r = jouer_une_idee(racine, M, S, g, t, dr, banc=banc, case=case)
         except Exception as x:   # une idée qui tombe est dite, et le code devient 1 (R-734)
-            print("ÉCHEC graine %d talent %g dérive %g : %s: %s" % (g, t, dr, type(x).__name__, str(x)[:300]),
-                  flush=True)
+            print("ÉCHEC graine %d talent %g dérive %g case %s : %s: %s" % (g, t, dr, case, type(x).__name__,
+                                                                          str(x)[:300]), flush=True)
             code = 1
             continue
         r["pbo_seuils"] = S["pbo"]

@@ -3334,7 +3334,8 @@ def k_a_la_date(racine, date_declaration, temoins):
     ① RÔLE — Compter les versions du registre tel qu'il était à `date_declaration` (R-505 ⑤ : k se compte à la date
       de la déclaration), plus les témoins déclarés.
     ② CONTEXTE D'APPEL — Aucun programme du circuit aujourd'hui ; l'épreuve du compte des essais.
-    ③ ENTRÉE — `racine` : un dépôt git · `date_declaration` : AAAA-MM-JJTHH:MM+01:00 (contrat DECLARATION_DATEE) ·
+    ③ ENTRÉE — `racine` : un dépôt git · `date_declaration` : AAAA-MM-JJTHH:MM:SS+01:00, à la seconde
+      (contrat DECLARATION_DATEE ; une ligne ancienne, AAAA-MM-JJTHH:MM+01:00, se lit HH:MM:00) ·
       `temoins` : le nombre de témoins déclarés, entier ou texte ; « aucun » vaut 0.
     ④ CONDITIONS D'ENTRÉE — Le dépôt porte la branche principale du contrat (`BRANCHE_PRINCIPALE`, lue à
       `CONTRATS_DES_FICHIERS`) ; sinon INCONNU, avec la raison « branche principale … absente du dépôt » — JAMAIS de

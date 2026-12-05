@@ -161,7 +161,9 @@ def e8_structure(B, idee):
             continue
         plat = sorted(i for g in r["groupes"] for i in g)
         bon &= plat == sorted(env) and 1 <= r["k"] <= len(env) and sorted(int(i) for i in r["juge"]) == sorted(env)
-        bon &= all(idee["versions"][i]["e4"]["base"] and idee["versions"][i]["e4"]["hasard70"][L] == "PASSE"
+        # lot E4-2 (05-12-2026) : la colonne « aucun » n'applique pas le filtre large (superviseur R-759, condition ②)
+        bon &= all(idee["versions"][i]["e4"]["base"] and (L == B.SANS_FILTRE
+                                                          or idee["versions"][i]["e4"]["hasard70"][L] == "PASSE")
                    for i in env)
         det.append("%s:%d env, k=%d, %d groupe(s)" % (L, len(env), r["k"], len(r["groupes"])))
     return ok("E8 structure de l'idée", bon and bool(det), " ; ".join(det) or "aucune version envoyée")

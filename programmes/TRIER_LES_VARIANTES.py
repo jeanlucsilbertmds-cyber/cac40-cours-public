@@ -40,8 +40,9 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG, fonction ③ ;
   ⑤ le critère du tri existe, au REGISTRE ou, à défaut, dans le fichier provisoire, marqué « À DÉCIDER PAR
   JEAN-LUC », et ne lit que les `COLONNES_DU_TRI` du contrat. Le moindre manquement arrête tout, sans rien écrire.
 ⑤ SORTIE — UNE valeur : le code de sortie, 0 quand le fichier trié est écrit (même vide de versions retenues :
-  c'est un résultat), 1 si un fichier de résultats est refusé, 2 si le critère est introuvable ou illisible (le
-  contrôle n'a pas pu tourner, R-734).
+  c'est un résultat), 1 si un fichier de résultats est refusé, ou (lot E4-2, 05-12-2026) si la largeur du filtre
+  large n'est pas lisible — « EN ATTENTE DU BANC » compris — ou si N dépasse les versions pour lesquelles p70 a été
+  calculé, 2 si le critère est introuvable ou illisible (le contrôle n'a pas pu tourner, R-734).
   [rend: 1]
 ⑥ TRAITEMENT — ① lire la ligne de commande · ② lire le critère (`lire_le_critere`) · ③ lire et contrôler chaque
   fichier de résultats (`lire_les_resultats`) · ④ exiger des conditions de jeu communes · ④bis recalculer la
@@ -49,9 +50,11 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG, fonction ③ ;
   que le juge et JOUER) et refuser tout écart · ⑤ compter les versions essayées par leur EMPREINTE de réglages,
   la colonne `empreinte_des_reglages` que JOUER écrit au jeu (`JUGE_DES_STRATEGIES.empreinte_des_reglages` de la fiche
   fusionnée, la seule définition ; superviseur R-759 du 14-11-2026, CARNET partie 1, §4.2) : une même version recopiée sous un autre essai ne compte qu'une fois et n'est écrite
-  qu'une fois si ses chiffres sont les mêmes ; des chiffres différents pour les mêmes réglages arrêtent tout · ⑥ écarter toute version sans opération dans la partie de
-  réglage, quel que soit le critère, et garder chaque autre version qui passe TOUTES les conditions
-  (`passe_le_critere`) · ⑦ écrire le fichier trié, par un fichier provisoire renommé à la fin · ⑧ afficher le bilan.
+  qu'une fois si ses chiffres sont les mêmes ; des chiffres différents pour les mêmes réglages arrêtent tout ·
+  ⑤bis (lot E4-2, A-1301) lire les deux barres de la ligne E4-2 de la grille — N = versions essayées, la largeur du
+  filtre large aux seuils en attente — et s'arrêter (code 1) si l'une ne tient pas · ⑥ écarter toute version sans
+  opération dans la partie de réglage, quel que soit le critère, et garder chaque autre version qui passe TOUTES les
+  conditions (`passe_le_critere`, conditions de loi E4-3 et E4-2 comprises) · ⑦ écrire le fichier trié, par un fichier provisoire renommé à la fin · ⑧ afficher le bilan.
 ⑦ UNITÉ — Les colonnes gardent l'unité de JOUER_LES_VERSIONS : gains en EUROS pour 100 000 € par opération,
   réussite en POURCENTS, opérations en NOMBRE ; le compte des versions essayées en VERSIONS.
 ⑧ POURQUOI — Des milliers de versions ne peuvent pas toutes passer le jugement complet, et plus on en essaie, plus
@@ -112,6 +115,9 @@ CASES_DE_LA_PARTIE_DE_REGLAGE = ("operations_70", "gain_net_euros_70", "reussite
 RAISON_AUCUNE = "durée « aucune » : embargo non tranché"
 RAISON_ZERO = "zéro opération dans la partie de réglage"
 RAISON_CASE_VIDE = "case lue par le critère vide"
+# E4-2 (lot essai-e42, 05-12-2026 ; A-1301 ; superviseur R-759 du 05-12-2026, §3.2) : les raisons propres des deux moitiés
+RAISON_P70 = "p70 non mesurée (case vide ou hors de [0, 1])"
+RAISON_HASARD_70 = "jour au hasard des 70 % non mesuré (case vide, tirages illisibles ou trop peu nombreux : DÉL-D38)"
 
 
 def nombre(texte):
@@ -392,16 +398,19 @@ def lire_les_resultats(chemin, contrat):
     return lignes
 
 
-def passe_le_critere(ligne, conditions):
+def passe_le_critere(ligne, conditions, barres):
     """Dit si une version passe toutes les conditions du critère.
 
     ① RÔLE — La seule comparaison d'une version au seuil.
     ② CONTEXTE D'APPEL — `main`, une fois par version ; les épreuves du tri.
-    ③ ENTRÉE — `ligne` : une version · `conditions` : la liste rendue par `lire_le_critere`.
-    ④ CONDITIONS D'ENTRÉE — La ligne a passé `lire_les_resultats`.
+    ③ ENTRÉE — `ligne` : une version · `conditions` : la liste rendue par `lire_le_critere` · `barres` : les deux
+      barres d'E4-2 (lot essai-e42, 05-12-2026), un dictionnaire {« N » : le nombre de versions ESSAYÉES (entier ≥ 1),
+      « largeur » : la largeur du filtre large lue par `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large`
+      (probabilité dans ]0, 1[)} — OBLIGATOIRE : la condition est de LOI, aucun appel ne s'en passe.
+    ④ CONDITIONS D'ENTRÉE — La ligne a passé `lire_les_resultats` ; `barres` bien formé, sinon ValueError.
     ⑤ SORTIE — TROIS valeurs : vrai si TOUTES les conditions sont passées ; vrai si la version est « non
-      mesurable » (elle ne passe pas) ; la RAISON, en texte (RAISON_AUCUNE, RAISON_ZERO ou RAISON_CASE_VIDE), vide
-      quand la version est mesurable.
+      mesurable » (elle ne passe pas) ; la RAISON, en texte (RAISON_AUCUNE, RAISON_ZERO, RAISON_CASE_VIDE, RAISON_P70,
+      RAISON_HASARD_70, plusieurs jointes par « ; » dans cet ordre), vide quand la version est mesurable.
       [rend: 3]
     ⑥ TRAITEMENT — ⓪ durée « aucune » (lue par `COMMUN.lire_horizon_ou_aucune`) dont la partie de réglage est VIDE (ligne
       d'avant le 28-11-2026 : depuis A-1106 elle est jouée et chiffrée, et se trie comme les autres) → non mesurable,
@@ -411,11 +420,18 @@ def passe_le_critere(ligne, conditions):
       critère (relecteur neuf du 11-11-2026, D2 : « gain_net_euros >= 0 » retenait une version sans opération) ·
       ①bis (réunion 2, E4-3) la case `types_perdants_70` : plus de zéro → ne passe pas ; vide, ou autre chose qu'un
       entier ≥ 0 écrit en chiffres (réunion 3, N19 : « −1 », « −0 », « 0.5 ») → non mesurable ·
+      ①ter (lot E4-2, ligne E4-2 de la grille, A-1301) : p70 (case vide ou hors de [0, 1] → non mesurable, RAISON_P70)
+      jugée par `MODULE_CONTROLE_2_DU_HASARD.juger_la_barre(p70, None, 1 ÷ N)` ; p_hasard_70 et tirages_hasard_70
+      (vides, illisibles, ou 1 ÷ tirages ≥ largeur → non mesurable, RAISON_HASARD_70) jugées par
+      `juger_la_barre(p_hasard_70, tirages, largeur)` ; BLOQUE → ne passe pas ·
       ② pour chaque condition : lire la case ; vide → non mesurable, ne passe pas ; sinon comparer.
-    ⑦ UNITÉ — Celle de chaque colonne.
+    ⑦ UNITÉ — Celle de chaque colonne ; p70, p_hasard_70 et la largeur sont des probabilités.
     ⑧ POURQUOI — « Toutes » plutôt qu'« une » : chaque condition est une exigence ; ce choix est soumis à
-      Jean-Luc avec les critères (echanges/A_RELIRE_TRI.md).
-    ⑨ CE QUI CLOCHE — Voir ⑨ ② de l'en-tête : la case vide écarte.
+      Jean-Luc avec les critères (echanges/A_RELIRE_TRI.md). E4-2 : A-781 (Jean-Luc, 14-11-2026 à 16h52, p70 < 1/N,
+      N = nombre de versions essayées) et A-1081 / A-1301 (filtre large, largeur calculée par le banc) — conditions de
+      LOI, comme E4-3, pas des seuils du critère A-708 ; les inégalités strictes vivent dans `juger_la_barre` (R-708).
+    ⑨ CE QUI CLOCHE — Voir ⑨ ② de l'en-tête : la case vide écarte. E4-2 : p70 a été calculé par JOUER au seuil
+      1 ÷ versions de SON essai ; `main` s'arrête si N dépasse ce nombre (essais réunis), cette fonction ne le revoit pas.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
@@ -448,7 +464,31 @@ def passe_le_critere(ligne, conditions):
             passe, non_mesurable = False, True
         elif not COMPARAISONS[comp](x, val):
             passe = False
-    return passe, non_mesurable, (RAISON_CASE_VIDE if non_mesurable else "")
+    raisons = [RAISON_CASE_VIDE] if non_mesurable else []
+    # E4-2 (lot essai-e42, 05-12-2026 ; ligne E4-2 de la grille R-505 v2 : « gain net et pas de justesse : p70 < 1/N, et
+    # meilleur que le jour au hasard avec un filtre LARGE » ; A-781, A-1081, A-1301) : deux conditions de LOI, jugées par
+    # la seule comparaison `juger_la_barre` (R-708 ; superviseur R-759 du 05-12-2026, condition ⑥)
+    import MODULE_CONTROLE_2_DU_HASARD as _C2
+    if not isinstance(barres, dict) or isinstance(barres.get("N"), bool) or not isinstance(barres.get("N"), int) \
+            or barres["N"] < 1 or not isinstance(barres.get("largeur"), float) or not 0.0 < barres["largeur"] < 1.0:
+        raise ValueError("passe_le_critere : barres d'E4-2 mal formées : %r" % (barres,))
+    p70 = nombre(ligne.get(_C.COLONNE_P70))
+    if p70 is None or not 0.0 <= p70 <= 1.0:
+        passe, non_mesurable = False, True
+        raisons.append(RAISON_P70)
+    elif _C2.juger_la_barre(p70, None, 1.0 / barres["N"])[0] != "PASSE":
+        passe = False
+    p_h = nombre(ligne.get(_C.COLONNE_P_HASARD_70))
+    t_h = str(ligne.get(_C.COLONNE_TIRAGES_HASARD_70) or "").strip()
+    etat_h = "INCONNU"
+    if p_h is not None and 0.0 <= p_h <= 1.0 and t_h.isdigit():
+        etat_h = _C2.juger_la_barre(p_h, int(t_h), barres["largeur"])[0]
+    if etat_h == "INCONNU":
+        passe, non_mesurable = False, True
+        raisons.append(RAISON_HASARD_70)
+    elif etat_h != "PASSE":
+        passe = False
+    return passe, non_mesurable, " ; ".join(raisons)
 
 
 def texte_du_critere(conditions):
@@ -476,7 +516,11 @@ def texte_du_critere(conditions):
 # neuf, m-1) : deux jeux qui ne mettent pas à part les mêmes positions ne sont pas le même jeu.
 CHIFFRES_D_UNE_VERSION = ("operations", "reussite_pourcents_exacte", "gain_net_euros", "operations_70",
                           "reussite_pourcents_exacte_70", "gain_net_euros_70",
-                          "operations_a_part_fin_des_donnees", "gain_net_euros_a_part_fin_des_donnees")
+                          "operations_a_part_fin_des_donnees", "gain_net_euros_a_part_fin_des_donnees",
+                          # E4-2 (lot essai-e42, 05-12-2026 ; superviseur R-759, §3.2) : les noms vivent au contrat
+                          # (COLONNE_P70, COLONNE_P_HASARD_70, COLONNE_TIRAGES_HASARD_70) ; recopiés ici en texte parce
+                          # que ce tuple se lit avant l'import du contrat de la racine — l'épreuve E5 les confronte
+                          "p70", "p_hasard_70", "tirages_hasard_70")
 
 
 def frontiere_attendue(racine, ligne):
@@ -628,9 +672,29 @@ def main():
         print("ARRÊT : %s" % e)
         return 1
     essayees = len(uniques)
+    # E4-2 (lot essai-e42, 05-12-2026 ; A-1301 ; superviseur R-759 du 05-12-2026, §3.2) : LES DEUX BARRES, AVANT TOUT
+    # ÉCRIT. ① N = les versions ESSAYÉES (uniques, A-781 « chaque jeu de réglages une fois ») ; p70 a été calculé par JOUER
+    # au seuil 1 ÷ versions de son essai : des essais réunis (N plus grand) le rendent trop grossier → arrêt, à rejouer.
+    # ② La largeur du filtre large, lue aux seuils en attente ; illisible ou « EN ATTENTE » → arrêt, code 1 (R-734 : un
+    # contrôle qui n'a pas pu tourner) — la garantie STRUCTURELLE d'A-1301, « avant toute application à IND-001 ».
+    trop_petits = sorted({l["versions_dans_l_essai"] for l in uniques
+                          if not str(l["versions_dans_l_essai"]).isdigit() or int(l["versions_dans_l_essai"]) < essayees})
+    if trop_petits:
+        print("ARRÊT (E4-2) : %d versions essayées, mais p70 a été calculé pour %s versions (essais réunis) : la barre "
+              "1/N exige un p70 calculé pour N, à rejouer ; rien n'est trié" % (essayees, ", ".join(trop_petits)))
+        return 1
+    import MODULE_CONTROLE_2_DU_HASARD as C2
+    largeur, raison_l = C2.largeur_du_filtre_large(racine)
+    if largeur is None:
+        print("ARRÊT (E4-2) : la largeur du filtre large n'est pas lisible : %s. Le tri attend que le banc l'écrive "
+              "(BANC_DES_STRATEGIES_SIMULEES --fixer-la-largeur, A-1301) ; rien n'est trié" % raison_l)
+        return 1
+    barres = {"N": essayees, "largeur": float(largeur)}
     critere = texte_du_critere(conditions)
     print("CRITÈRE DU TRI : %s · %s · lu dans %s · sur la PARTIE DE RÉGLAGE seule (frontière %s)"
           % (critere, statut, source, par_fichier[0][0]["frontiere_70_30"]))
+    print("CONDITIONS DE LOI E4-2 : p70 < 1/N = 1/%d = %.6g · jour au hasard des 70 %% : p < largeur %.6g (lue dans %s)"
+          % (essayees, 1.0 / essayees, largeur, contrat.SEUILS_EN_ATTENTE_DU_REGISTRE))
     if statut == STATUT_PROVISOIRE:
         print("  ⚠ CE SEUIL EST PROVISOIRE — %s (A-541 : « c'est Jean-Luc qui le fixe »)" % STATUT_PROVISOIRE)
     if doublons:
@@ -638,7 +702,7 @@ def main():
               % doublons)
     gardees, non_mesurables, raisons = [], 0, {}
     for l in uniques:
-        passe, nm, raison = passe_le_critere(l, conditions)
+        passe, nm, raison = passe_le_critere(l, conditions, barres)
         non_mesurables += nm
         if raison:
             raisons[raison] = raisons.get(raison, 0) + 1

@@ -104,6 +104,19 @@ def _chaine(w, C, VC, lignes, champs):
         wr.writerow(["2-assembler", "assemble.csv", "0" * 64, "2026-12-03T21:00"])
 
 
+def _outil_des_morceaux():
+    """Charge tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py (A-1294). ① RÔLE — poser des séries en morceaux par l'outil
+    unique, qui appelle l'écrivain officiel du relevé. ② les cas qui posent des séries. ③ —. ④ l'outil est à côté.
+    ⑤ UNE valeur : le module. [rend: 1] ⑥ importlib par chemin. ⑦ —. ⑧ superviseur R-759 du 05-12-2026, §3 point 3 :
+    « aucune épreuve ne fabrique un relevé à la main ». ⑨ —. ⑩ exécute le haut du module. ⑪ Rend la main. [sort: non]"""
+    spec = importlib.util.spec_from_file_location(
+        "poser_des_series_en_morceaux", os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils",
+                                                     "POSER_DES_SERIES_EN_MORCEAUX.py"))
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def _fiche(C, vid):
     """Une fiche marquée de moulinette. ⑤ SORTIE — UNE valeur. [rend: 1] ⑪ rend la main. [sort: non]"""
     return {"id": vid, C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE: C.MARQUE_DE_MOULINETTE + " S E01"}
@@ -253,13 +266,10 @@ def cas_sd1(racine):
     w = tempfile.mkdtemp(prefix="r3b_sd1_")
     try:
         _chaine(w, C, JF.VC, [{"id_version": v} for v in ids], list(C.RESULTATS_DES_VERSIONS))
-        f = os.path.join(w, "series.csv")
-        with open(f, "w", encoding="utf-8", newline="") as fh:
-            wr = csv.writer(fh)
-            wr.writerow(C.SERIE_D_UNE_VERSION_ENVOYEE)
-            for v, s in series.items():
-                for d, g in sorted(s.items()):
-                    wr.writerow([v, d, repr(g)])
+        # A-1294 (05-12-2026) : les séries en morceaux (un par version qui en a), le relevé par l'outil unique
+        morceaux = [[[v, d, g] for d, g in sorted(s.items())] for v, s in series.items()]
+        f = os.path.join(w, _outil_des_morceaux().poser(w, JF.VC.dossier(w, "S", "E01"), morceaux, [ids[0]],
+                                                        JF.KR, JF.VC, C)[0])
         JF.JS.frontiere_au_calendrier = lambda fiche, racine=None: ("2025-01-01",)
         cours = {"AAA": [{"date": d, "close": 100.0 + i % 7} for i, d in enumerate(d30)]}
         etats = {}

@@ -45,6 +45,17 @@ import subprocess
 import sys
 import tempfile
 
+
+def _passe_e4_2(T, ligne, conditions):
+    """Appelle `TRIER_LES_VARIANTES.passe_le_critere` avec les deux barres d'E4-2 (lot essai-e42, 05-12-2026), les cases
+    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 sur 199 tirages, sous N = 1 et la largeur 0,5) : cette épreuve
+    éprouve d'autres conditions ; E4-2 a ses épreuves (tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py).
+    ①appeler ②cette épreuve ③module, ligne, conditions ④— ⑤les trois valeurs de passe_le_critere ⑥copie de la ligne
+    ⑦— ⑧la signature a gagné `barres` ⑨— ⑩— ⑪rend. [rend: 3] [sort: non]"""
+    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="199"), conditions,
+                              {"N": 1, "largeur": 0.5})
+
+
 ICI = os.path.abspath(__file__)
 # Les seuls fichiers que les cas lisent : copiés en VRAIS fichiers dans la racine d'un sabotage.
 COPIES = ("gouvernance/REGISTRE_REGLES.md", "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv",
@@ -103,8 +114,8 @@ def e41(racine):
     conditions, _statut, _source = T.lire_le_critere(racine)
     _e, r_perd = JV.partie_de_reglage(J, perd, set(cal), 5, front)
     _e, r_gagne = JV.partie_de_reglage(J, gagne, set(cal), 5, front)
-    p_perd = T.passe_le_critere(_ligne_du_tri(gain_net_euros_70="%.2f" % r_perd["net"]), conditions)[0]
-    p_gagne = T.passe_le_critere(_ligne_du_tri(gain_net_euros_70="%.2f" % r_gagne["net"]), conditions)[0]
+    p_perd = _passe_e4_2(T, _ligne_du_tri(gain_net_euros_70="%.2f" % r_perd["net"]), conditions)[0]
+    p_gagne = _passe_e4_2(T, _ligne_du_tri(gain_net_euros_70="%.2f" % r_gagne["net"]), conditions)[0]
     ok = r_perd["net"] < 0 < r_gagne["net"] and not p_perd and p_gagne
     return ok, "critère réel %s · gain jugé %.2f → passe %s ; %.2f → passe %s" % (
         conditions, r_perd["net"], p_perd, r_gagne["net"], p_gagne)
@@ -142,9 +153,9 @@ def e43t(racine):
     """E4-3, tri : plus de zéro → ne passe pas ; vide → non mesurable ; zéro → passe (critère réel). [rend: 2]"""
     _J, _JV, T, _C = _modules(racine)
     conditions, _s, _src = T.lire_le_critere(racine)
-    zero = T.passe_le_critere(_ligne_du_tri(types_perdants_70="0"), conditions)
-    un = T.passe_le_critere(_ligne_du_tri(types_perdants_70="1"), conditions)
-    vide = T.passe_le_critere(_ligne_du_tri(types_perdants_70=""), conditions)
+    zero = _passe_e4_2(T, _ligne_du_tri(types_perdants_70="0"), conditions)
+    un = _passe_e4_2(T, _ligne_du_tri(types_perdants_70="1"), conditions)
+    vide = _passe_e4_2(T, _ligne_du_tri(types_perdants_70=""), conditions)
     ok = zero[0] and not un[0] and not un[1] and not vide[0] and vide[1]
     return ok, "zéro %r · un %r · vide %r" % (zero, un, vide)
 
