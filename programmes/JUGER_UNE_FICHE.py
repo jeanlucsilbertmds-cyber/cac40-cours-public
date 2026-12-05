@@ -1281,7 +1281,7 @@ def _juger_une_fiche_dans_la_fenetre(racine, fiche_id, cas, releve):
     # ⑩ LE RÉSULTAT DU REGARD
     # LE JOURNAL DES JUGEMENTS : les clés viennent du contrat (RESULTAT_D_UN_JUGEMENT), que le compte de k relit (A-1082)
     TR.inscrire_le_resultat(racine, nom, resultat={c: rendu[c] for c in C.RESULTAT_D_UN_JUGEMENT})
-    return rendu
+    return _inscrire_le_verdict(racine, etat, rendu)
 
 
 def _se_juge_par_envoi(racine, fiche_id, fiche):
@@ -1593,12 +1593,45 @@ def regle_lue_au_registre(racine):
     return "R-505 (%s)" % m.group(1).strip() if m else None
 
 
+def _inscrire_le_verdict(racine, etat, rendu):
+    """Écrit le verdict d'un jugement dans un fichier, sur la branche des regards, et rend le rendu qui le nomme.
+
+    ① RÔLE — Brancher la ligne VERDICT-FICHIER de la grille R-505 v2 (« le verdict s'écrit dans un fichier : date,
+      « R-505 v2 du <date> », k, seuil, empreinte du code du juge, premier contrôle bloquant ») : composer l'objet
+      VERDICT (`donnees_du_verdict`) et le pousser (`TENIR_LE_REGISTRE_DES_ESSAIS.inscrire_un_verdict`).
+    ② CONTEXTE D'APPEL — `_juger_une_fiche_dans_la_fenetre`, une fois, après l'inscription du résultat du regard ;
+      `juger_un_envoi`, une fois par version, après l'inscription du résultat de l'envoi. Jamais sur une sortie
+      anticipée : sans regard, aucun verdict n'est rendu (R-505 ③).
+    ③ ENTRÉE — `racine` · `etat` : l'état du jugement de cette fiche (`fiche`, `decl`) · `rendu` : le rendu de
+      `_rendre` (avec `lu`).
+    ④ CONDITIONS D'ENTRÉE — le regard a été préenregistré et son résultat inscrit (`rendu["lu"]["regard"]`).
+    ⑤ SORTIE — UNE valeur : `rendu`, dont `lu["verdict_inscrit"]` porte le nom du fichier écrit (16 caractères).
+      [rend: 1]
+    ⑥ TRAITEMENT — `donnees_du_verdict` puis `inscrire_un_verdict` ; le nom est rangé dans `rendu["lu"]`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Ligne VERDICT-FICHIER : lieu tranché au lot R3A (branche des regards, ajout seul ; DÉLÉGUÉ — À
+      REVOIR PAR JEAN-LUC, A-1160 ③), écrivain et composition écrits et éprouvés à la réunion 3 (U5) ; seul l'appel
+      manquait (A-1341, feu vert de Jean-Luc du 05-12-2026 à 18h08). R-708 : on appelle ce qui existe, rien n'est
+      recopié.
+    ⑨ CE QUI CLOCHE — ① Un verdict hors contrat ou déjà écrit lève (ValueError, FileExistsError) APRÈS l'inscription
+      du résultat : le regard reste inscrit avec son résultat, le verdict manque, et l'appelant le voit (l'exception
+      remonte, R-734). ② Deux verdicts identiques à l'octet auraient le même nom : la date à la seconde et la fiche
+      les distinguent.
+    ⑩ EFFET — Pousse une entrée `verdicts/<nom>.json` sur la branche des regards du dépôt distant.
+    ⑪ TERMINAISON — Rend la main ; lève ce que lèvent les deux appelés ; git peut ne pas revenir.
+      [sort: non]
+    """
+    verdict = donnees_du_verdict(racine, etat, rendu)
+    rendu.setdefault("lu", {})["verdict_inscrit"] = TR.inscrire_un_verdict(racine, verdict)
+    return rendu
+
+
 def donnees_du_verdict(racine, etat, rendu, maintenant=None):
     """Lit ce que le verdict porte en plus du rendu, puis le fait composer (`AFFICHER_LE_VERDICT.composer_le_verdict`).
 
     ① RÔLE — Réunion 3, VERDICT-FICHIER (DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : l'objet VERDICT d'un jugement, prêt pour
       `TENIR_LE_REGISTRE_DES_ESSAIS.inscrire_un_verdict`.
-    ② CONTEXTE D'APPEL — Destiné à `juger_une_fiche` après `_rendre` (l'appel n'y est PAS branché à la réunion 3) ;
+    ② CONTEXTE D'APPEL — `_inscrire_le_verdict`, après `_rendre` (branché le 05-12-2026, A-1341) ;
       l'épreuve de la réunion 3 (U5).
     ③ ENTRÉE — `racine` · `etat` : l'état du jugement (`fiche`, `decl` quand la déclaration a été lue) · `rendu` : le
       rendu de `_rendre` (avec `lu`) · `maintenant` : l'instant du verdict, ISO avec décalage (défaut : l'heure de
@@ -2141,4 +2174,5 @@ def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
     resultat = {c: rendus[tete][c] for c in C.RESULTAT_D_UN_JUGEMENT}
     resultat["par_version"] = {v: {c: rendus[v][c] for c in C.RESULTAT_D_UN_JUGEMENT} for v in canons}
     TR.inscrire_le_resultat(racine, nom, resultat=resultat)
+    rendus = {v: _inscrire_le_verdict(racine, etats[v], rendus[v]) for v in canons}
     return {v_recu: rendus[v] for v, v_recu in zip(canons, versions)}
