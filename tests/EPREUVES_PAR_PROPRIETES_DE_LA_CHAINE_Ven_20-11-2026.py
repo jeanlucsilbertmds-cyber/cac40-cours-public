@@ -1239,7 +1239,7 @@ CAS_CONNUS = (
 TAUX_ACCIDENTS = (("saut_bas", 0.02), ("saut_haut", 0.02), ("double", 0.02), ("trou", 0.01))
 
 
-def fabriquer_r(racine, R, fiches, durs=False):
+def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai=True):
     """Fabrique le dépôt jetable R de la suite : le code, trois fichiers de réglages, et des données FABRIQUÉES de 2024
     et après seulement (référentiel, liste des valeurs taxées, registre des fiches factices, module de signal factice).
     ① RÔLE — un dépôt où ② ③ ④ tournent sans rien lire d'avant 2024 (A-945). ② CONTEXTE D'APPEL — `passage_suite`.
@@ -1260,7 +1260,10 @@ def fabriquer_r(racine, R, fiches, durs=False):
     dates de début de tarif antérieures à 2024, ce ne sont ni des cours ni des séances. ⑩ EFFET — écrit sous R.
     ⑪ TERMINAISON — rend la main ; lève OSError si un fichier de réglages manque, RuntimeError si un réglage porte
     une ligne de cours (`copier_un_reglage`) ou si R partage un fichier avec le dépôt hors de programmes/
-    (`partages_avec_le_reel`). [sort: non]
+    (`partages_avec_le_reel`) ; lève RuntimeError si l'écrivain de la largeur d'essai refuse. [sort: non]
+    LOT ESSAI-LARGEUR (05-12-2026) : le fichier des seuils en attente est un quatrième réglage copié ; avec
+    `largeur_d_essai` (vrai par défaut), la largeur d'ESSAI y est posée (`poser_la_largeur_d_essai_dans`) AVANT le
+    contrôle final `partages_avec_le_reel`, qui doit rester vide. Faux : le cas « pose oubliée » (S-BEB26).
     D3 DU SUPERVISEUR R-759 (20-11-2026) : les fichiers de réglages étaient des LIENS SYMBOLIQUES ; la garde, qui ne
     résolvait pas les liens, laissait lire le dépôt réel par eux. Ils sont désormais COPIÉS, après la preuve qu'aucune
     ligne n'a la forme d'un cours, et un contrôle statique final refuse tout fichier de R, hors de programmes/, qui
@@ -1276,8 +1279,15 @@ def fabriquer_r(racine, R, fiches, durs=False):
             except OSError:
                 shutil.copy2(os.path.join(racine, "programmes", x), os.path.join(R, "programmes", x))
     for rel in ("gouvernance/REGISTRE_REGLES.md", "donnees/BAREME_FRAIS.csv",
-                "donnees/combinatoires/VOISINAGE_DU_JUGE.csv"):
+                "donnees/combinatoires/VOISINAGE_DU_JUGE.csv",
+                # LES SEUILS EN ATTENTE (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58,
+                # condition ⑤) : sans eux, `table_des_seuils_en_attente` rend « ILLISIBLE » pour CHAQUE clé, et ③ TRIER
+                # rendait 1 dans toutes les tranches (passage GitHub 47461819801). Un fichier NEUF, mesuré : 0 ligne
+                # de cours, 0 en-tête de cours (le superviseur, §1).
+                SEUILS_EN_ATTENTE_R):
         copier_un_reglage(racine, R, rel)
+    if largeur_d_essai:
+        poser_la_largeur_d_essai_dans(racine, R)
     sys.path.insert(0, os.path.join(R, "programmes"))
     try:
         import CONTRATS_DES_FICHIERS as CT
@@ -1316,6 +1326,28 @@ def fabriquer_r(racine, R, fiches, durs=False):
     fautes = partages_avec_le_reel(racine, R)
     if fautes:
         raise RuntimeError("R partage avec le dépôt réel, hors de programmes/ (A-945, D3) : %s" % fautes[:5])
+
+
+SEUILS_EN_ATTENTE_R = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
+
+
+def poser_la_largeur_d_essai_dans(racine, R):
+    """Pose la largeur d'ESSAI dans le fichier des seuils de R, par le SEUL écrivain d'essai, en processus neuf.
+    ① RÔLE — Que ③ TRIER lise un nombre dans R (superviseur R-759 du 05-12-2026 à 03h58, conditions ① et ⑤), sans que
+    la vraie ligne quitte « EN ATTENTE DU BANC (A-1301) ». ② CONTEXTE D'APPEL — `fabriquer_r`. ③ ENTRÉE — la racine
+    réelle (dont le banc est l'écrivain), R. ④ CONDITIONS D'ENTRÉE — le fichier des seuils de R est COPIÉ (un lien serait
+    refusé par l'écrivain : voulu). ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — `python3 -B -c` : importer le banc de
+    programmes/ de la racine, `poser_une_largeur_d_essai(R)` ; code ≠ 0 → RuntimeError avec la sortie. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Un processus NEUF : importer le banc ici chargerait MODULE_JUGEMENT et le contrat de la racine dans le
+    processus de l'épreuve, avant les imports de R (R-708 : on appelle l'écrivain, on ne le recopie pas). ⑨ CE QUI
+    CLOCHE — —. ⑩ EFFET — réécrit UNE ligne d'un fichier de R. ⑪ TERMINAISON — rend la main ou lève ; 120 s au plus.
+    [sort: non]"""
+    r = subprocess.run([sys.executable, "-B", "-c",
+                        "import sys; sys.path.insert(0, sys.argv[1]); import BANC_DES_STRATEGIES_SIMULEES as B; "
+                        "print('LARGEUR D ESSAI POSÉE', B.poser_une_largeur_d_essai(sys.argv[2]))",
+                        os.path.join(racine, "programmes"), R], capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError("largeur d'essai refusée pour R : %s" % (r.stdout + r.stderr)[-600:])
 
 
 # UNE LIGNE QUI A LA FORME D'UN COURS : une date AAAA-MM-JJ suivie de quatre nombres (ouverture, plus haut, plus bas,
@@ -3984,7 +4016,31 @@ SABOTAGES_BEB = (
     # code 0, aucun Traceback, rien écrit. `etat_d_un_lancement` le range « JOUÉ » (son ⑨) ; BEB-SIGNAL doit rougir
     # sur l'étalon non annoncé. S-BEB16 et S-BEB17 couvrent le détecteur qui LÈVE ; celui-ci, celui qui se tait.
     ("S-BEB25 le détecteur sort en 0 sans rien faire (effondré en silence)", "BEB-SIGNAL", "detecteur-muet"),
+    # S-BEB26 (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑥) : LA GARDE E4-2 GARDÉE
+    # VISIBLE DANS LA CHAÎNE. La pose de la largeur d'essai oubliée partout (le fichier des seuils copié reste « EN
+    # ATTENTE DU BANC (A-1301) », comme au vrai dépôt) : ATTENDU — ③ TRIER EN ÉCHEC, « ARRÊT (E4-2) … n'est pas un
+    # nombre », et ④ juge NON JOUÉ (« la chaîne ne se saute pas », A-919) ; BEB-PASSE rougit. C'est la sortie réelle du
+    # passage GitHub 47461819801 (R-732), où la largeur manquait à toutes les tranches. Le motif exact est confronté
+    # par `garde_e42_vue` en plus de la propriété.
+    ("S-BEB26 largeur d'essai jamais posée : la garde E4-2 de ③ TRIER rend 1, ④ juge NON JOUÉ", "BEB-PASSE",
+     "sans-largeur-d-essai"),
 )
+
+
+def garde_e42_vue(maillons):
+    """Dit si les maillons d'un passage montrent la garde E4-2 de TRIER telle qu'attendue sans largeur d'essai.
+    ① RÔLE — Le cas « sans largeur → TRIER rend 1 » de la chaîne (superviseur R-759 du 05-12-2026, condition ⑥).
+    ② CONTEXTE D'APPEL — `main_bout_en_bout`, sous S-BEB26. ③ ENTRÉE — la liste des maillons [nom, état, motif].
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : vrai/faux, le détail. [rend: 2] ⑥ TRAITEMENT — ③ TRIER de
+    PROP-BEB EN ÉCHEC avec « ARRÊT (E4-2) » et « n'est pas un nombre » dans son motif ; ④ juge de PROP-BEB NON JOUÉ.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — une propriété rouge ne dit pas POURQUOI : S-BEB26 doit rougir PAR la garde E4-2.
+    ⑨ CE QUI CLOCHE — le motif est celui que `noter` garde de la sortie (tronqué) : la ligne ARRÊT est la dernière de
+    TRIER. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    tri = [m for m in maillons if m[0] == "③ TRIER_LES_VARIANTES"]
+    juge = [m for m in maillons if m[0] == "④ juge (ENCHAINER juger)"]
+    vu = (len(tri) == 1 and tri[0][1] == "EN ÉCHEC" and "ARRÊT (E4-2)" in tri[0][2] and "n'est pas un nombre" in
+          tri[0][2] and len(juge) == 1 and juge[0][1] == "NON JOUÉ")
+    return vu, "③ %s · ④ %s" % ([m[1:] for m in tri][:1], [m[1:] for m in juge][:1])
 # LES GESTES SUR UN PROGRAMME : {geste: (programme, texte présent UNE fois — ou None : ajouté à la fin —, remplacement)}.
 # Fait par `saboter_un_programme`, dans R, jamais au dépôt.
 SABOTAGES_DE_PROGRAMME = {
@@ -4076,7 +4132,8 @@ def passage_bout_en_bout(racine, base, fiches, sabotage, plan=((), ())):
             # phrase attendue » rougissait). sl mal signé fait refuser ⓪ ; le geste de SABOTAGES_DE_PROGRAMME de même nom
             # retire, dans R seulement, la phrase de tp de ce que ⓪ écrit.
             fiches = [dict(f, sl="+2%") if f["id"] == BEB_REFUSEE else f for f in fiches]
-        fabriquer_r(racine, R, fiches, durs=sabotage != "liens-symboliques")
+        fabriquer_r(racine, R, fiches, durs=sabotage != "liens-symboliques",
+                    largeur_d_essai=sabotage != "sans-largeur-d-essai")
         shutil.rmtree(dossier_d_etalonnage_beb(R), ignore_errors=True)
         fabriquer_l_etalonnage(racine, dossier_d_etalonnage_beb(R))
         completer_r_pour_l_etalon(racine, R)
@@ -4190,6 +4247,18 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
         if centaines:
             print("  … maillons JOUÉS des fiches des centaines : %d" % sum(
                 1 for m in maillons if m[1] == "JOUÉ" and " · PROP-C" in m[0]))
+        # LE COMPTE ② (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑦ ②) : sous E4-2, p70
+        # < 1/N peut tout écarter sur cours fabriqués. Une tranche dont AUCUNE fiche n'atteint le juge ne peut rien
+        # prouver des sabotages du juge (S-CENT6 et suivants) : ROUGE « NON PROBANT » (R-734).
+        juges = [m for m in maillons if m[0].startswith("④ juge")]
+        retenant = [m for m in juges if m[1] not in ("ARRÊT MOTIVÉ", "NON JOUÉ")]
+        print("\nFICHES DONT LE TRI RETIENT ≥ 1 VERSION (le juge est lancé) : %d sur %d" % (len(retenant), len(juges)))
+        du_juge = [s[0] for s in (sabotages if saboter else ()) if re.match(r"S-CENT(\d+) ", s[0])
+                   and int(re.match(r"S-CENT(\d+) ", s[0]).group(1)) >= 6]
+        if du_juge and not retenant:
+            print("ROUGE NON PROBANT : 0 fiche retenue par le tri, et la tranche porte des sabotages du juge %s — le "
+                  "sabotage n'aurait rien à mordre" % du_juge)
+            rouge = True
         print("\n— TABLEAU PROPRIÉTÉ × VERDICT (sans sabotage) —")
         for p in PROPRIETES_BEB:
             e, det = final[p]
@@ -4208,6 +4277,10 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
                 _m, f2, _r = passage_bout_en_bout(racine, base, fiches, sab[2], plan)
                 probant = final[sab[1]][0] == "VERT"
                 mord = f2[sab[1]][0] == "ROUGE" and probant
+                if sab[2] == "sans-largeur-d-essai":       # S-BEB26 : rougir PAR la garde E4-2 (condition ⑥)
+                    vu, det = garde_e42_vue(_m)
+                    print("  S-BEB26 garde E4-2 vue dans la chaîne : %s — %s" % ("OUI" if vu else "NON", det[:400]))
+                    mord = mord and vu
                 etats_des_sabotages[sab[0]] = "MORD" if mord else (
                     "NON PROBANT (%s déjà %s sans sabotage)" % (sab[1], final[sab[1]][0]) if not probant else
                     "SURVIT (%s)" % f2[sab[1]][0])

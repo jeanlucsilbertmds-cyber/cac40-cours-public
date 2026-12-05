@@ -17,7 +17,10 @@ USAGE : python3 -B tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py <racine
 CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve n'a pas pu tourner (R-734).
 
 ① RÔLE — Éprouver la scission de `controle_2`, la mécanique unique du tirage, le branchement dans JOUER et TRIER, la
-  ligne de seuil, la liste des fichiers du juge, le banc (« aucun », forte dérive) et le programme de la règle.
+  ligne de seuil, la liste des fichiers du juge, le banc (« aucun », forte dérive) et le programme de la règle ; et
+  (P1 à P6, lot essai-largeur du 05-12-2026, superviseur R-759 du 05-12-2026 à 03h58, §3) l'écrivain de la largeur
+  d'ESSAI `poser_une_largeur_d_essai` (refus par liens, dépôt commun, ligne ; valeur hors des candidates), le contrôle
+  `largeur_d_essai_presente` et l'absence de tout appel de l'écrivain dans programmes/ (analyse ast).
 ② CONTEXTE D'APPEL — À la main (local, < 2 min) ; sur GitHub par tests/LANCEMENT_DES_EPREUVES.json.
 ③ ENTRÉE — La racine d'un dépôt ou d'une copie ; les options.
 ④ CONDITIONS D'ENTRÉE — Sous la racine : programmes/, donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv,
@@ -531,7 +534,277 @@ def e10(M, racine):
        "%d opérations" % n_ops)
 
 
-EPREUVES = {"E1": e1, "E2": e2, "E3": e3, "E4": e4, "E5": e5, "E6": e6, "E7": e7, "E8": e8, "E9": e9, "E10": e10}
+# ═══ P1 à P6 — L'ÉCRIVAIN DE LA LARGEUR D'ESSAI (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à
+# 03h58, SUPERVISEUR_LARGEUR_ESSAI.md, §3). `poser_une_largeur_d_essai` écrit une largeur dans une copie JETABLE pour que
+# les épreuves de la chaîne jouent TRIER ; elle refuse par PROPRIÉTÉS (liens, dépôt commun, ligne). Chaque propriété a
+# son cas et son sabotage (table SABOTAGES, plus bas). ═══
+SEUILS_REL = os.path.join("donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
+REGLAGES_REL = os.path.join("donnees", "REGLAGES_DU_REGISTRE_DES_ESSAIS.csv")
+
+
+def _copie_jetable(racine, avec_reglages=False):
+    """Fabrique une racine jetable portant le VRAI fichier des seuils (copié, pas lié). ①fabriquer ②P1-P6 ③racine,
+    avec_reglages ④le vrai fichier existe ⑤le chemin ⑥mkdtemp, copier ⑦— ⑧R-732 : le vrai fichier, ligne « EN ATTENTE »
+    ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 1] [sort: non]"""
+    d = tempfile.mkdtemp(prefix="largeur_essai_")
+    os.makedirs(os.path.join(d, "donnees"))
+    shutil.copy(os.path.join(racine, SEUILS_REL), os.path.join(d, SEUILS_REL))
+    if avec_reglages:
+        shutil.copy(os.path.join(racine, REGLAGES_REL), os.path.join(d, REGLAGES_REL))
+    return d
+
+
+def _sha(chemin):
+    """①empreinte ②P2-P4 ③chemin ④— ⑤le sha256 ⑥lire ⑦octets ⑧« cible intacte » se mesure ⑨— ⑩lit ⑪rend.
+    [rend: 1] [sort: non]"""
+    import hashlib
+    return hashlib.sha256(open(chemin, "rb").read()).hexdigest()
+
+
+def _refuse(B, d, **kw):
+    """Appelle l'écrivain d'essai et rend le texte du refus, ou None s'il a écrit. ①appeler ②P2-P4 ③banc, racine
+    ④— ⑤le texte du refus ou None ⑥rattrape LargeurDEssaiRefusee SEULEMENT (une autre erreur remonte : R-734)
+    ⑦— ⑧un refus se reconnaît à son type ⑨— ⑩peut écrire si l'écrivain accepte ⑪rend. [rend: 1] [sort: non]"""
+    try:
+        B.poser_une_largeur_d_essai(d, **kw)
+        return None
+    except B.LargeurDEssaiRefusee as ex:
+        return str(ex)
+
+
+def p1(M, racine):
+    """P1 — copie neuve sans .git : la pose écrit 0,45, la marque en tête de la source, l'ancienne source au bout ;
+    `largeur_d_essai_presente` vrai ; P1b : la MARQUE seule suffit à la reconnaître (valeur candidate 0,50 + marque).
+    ①éprouver ②main ③M, racine ④le vrai fichier des seuils ⑤aucune ⑥poser, relire ⑦probabilité ⑧conditions ① ②
+    ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
+    B, C2, J = M["B"], M["C"], M["J"]
+    d = _copie_jetable(racine)
+    try:
+        avant = J.table_des_seuils_en_attente(racine)["hasard_filtre_large_70"]["source"]
+        lu = B.poser_une_largeur_d_essai(d)
+        ligne = J.table_des_seuils_en_attente(d)["hasard_filtre_large_70"]
+        ok("P1 copie neuve sans .git : largeur relue = LARGEUR_D_ESSAI (%r), source « MARQUE — avant : <ancienne> »"
+           % B.LARGEUR_D_ESSAI,
+           lu == B.LARGEUR_D_ESSAI and C2.largeur_du_filtre_large(d) == (B.LARGEUR_D_ESSAI, "")
+           and ligne["source"].startswith(B.MARQUE_DE_LA_LARGEUR_D_ESSAI) and ligne["source"].endswith(avant)
+           and B.largeur_d_essai_presente(d)[0] is True, (lu, ligne["valeur"], ligne["source"][:120]))
+        # P1b : la marque seule — une valeur CANDIDATE (0,50) mais la source marquée → reconnue
+        t = open(os.path.join(d, SEUILS_REL), encoding="utf-8").read()
+        open(os.path.join(d, SEUILS_REL), "w", encoding="utf-8").write(t.replace('hasard_filtre_large_70,"0,45"',
+                                                                                 'hasard_filtre_large_70,"0,50"', 1))
+        ok("P1b valeur candidate 0,50 sous la MARQUE : largeur_d_essai_presente vrai (la marque suffit)",
+           B.largeur_d_essai_presente(d)[0] is True and C2.largeur_du_filtre_large(d)[0] == 0.5,
+           B.largeur_d_essai_presente(d))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def p2(M, racine):
+    """P2 — fichier des seuils LIEN SYMBOLIQUE → refus, cible intacte ; P2b lien DUR → refus, cible intacte ; P2c
+    dossier donnees/ lié → refus (chemin réel hors racine). ①éprouver ②main ③M, racine ④— ⑤aucune ⑥fabriquer les
+    liens vers une CIBLE jetable (jamais le vrai fichier), poser ⑦— ⑧condition ①-1 : Tri (liens symboliques), E1
+    (liens durs) ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
+    B = M["B"]
+    cible = _copie_jetable(racine)
+    d = tempfile.mkdtemp(prefix="largeur_essai_lien_")
+    try:
+        f_cible = os.path.join(cible, SEUILS_REL)
+        h0 = _sha(f_cible)
+        os.makedirs(os.path.join(d, "s", "donnees"))
+        os.symlink(f_cible, os.path.join(d, "s", SEUILS_REL))
+        r = _refuse(B, os.path.join(d, "s"))
+        ok("P2 fichier des seuils LIEN SYMBOLIQUE : refus, cible intacte", r is not None and "LIEN SYMBOLIQUE" in r
+           and _sha(f_cible) == h0, r)
+        os.makedirs(os.path.join(d, "h", "donnees"))
+        os.link(f_cible, os.path.join(d, "h", SEUILS_REL))
+        r = _refuse(B, os.path.join(d, "h"))
+        ok("P2b fichier des seuils LIEN DUR : refus, cible intacte", r is not None and "LIEN DUR" in r
+           and _sha(f_cible) == h0, r)
+        # P2c sur une cible NEUVE : celle de P2b porte désormais deux noms (le lien dur), qui répondrait avant
+        cible2 = _copie_jetable(racine)
+        f_cible2 = os.path.join(cible2, SEUILS_REL)
+        os.makedirs(os.path.join(d, "dl"))
+        os.symlink(os.path.join(cible2, "donnees"), os.path.join(d, "dl", "donnees"))
+        r = _refuse(B, os.path.join(d, "dl"))
+        ok("P2c dossier donnees/ LIÉ : refus (chemin réel hors de la racine), cible intacte", r is not None
+           and "sort de la racine" in r and _sha(f_cible2) == h0, r)
+        shutil.rmtree(cible2, ignore_errors=True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(cible, ignore_errors=True)
+
+
+def _git(d, *args):
+    """①git jetable ②P3 ③dossier, arguments ④— ⑤le code ⑥subprocess, environnement sans GIT_DIR ⑦— ⑧un dépôt
+    FABRIQUÉ, jamais le vrai ⑨— ⑩écrit dans le dépôt jetable ⑪rend ; 60 s au plus. [rend: 1] [sort: non]"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    return subprocess.run(["git", "-C", d] + list(args), capture_output=True, text=True, timeout=60, env=env).returncode
+
+
+def p3(M, racine):
+    """P3 — racine dans un dépôt git JETABLE dont l'origine est l'adresse du dépôt commun (lue au fichier des
+    réglages) → refus ; une racine SANS .git posée DANS ce dépôt → refus (rev-parse remonte) ; le même dépôt avec une
+    origine LOCALE → accepté. ①éprouver ②main ③M, racine ④git installé ⑤aucune ⑥git init, remote add, poser
+    ⑦— ⑧condition ①-2 : /tmp/prive_complet et la copie de CERTIFIER (.git copié) sont refusés ; D de la RG (origine
+    = nu local) accepté ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
+    B = M["B"]
+    _C2, _J, TR = B._modules_de_l_ecrivain_d_essai()
+    adresse = TR._reglage(racine, "depot_des_regards", TR.ADRESSE)[0]["valeur"]
+    distant = TR.C.BRANCHE_PRINCIPALE.split("/", 1)[0]
+    d = _copie_jetable(racine, avec_reglages=True)
+    try:
+        f = os.path.join(d, SEUILS_REL)
+        h0 = _sha(f)
+        os.makedirs(os.path.join(d, "sous", "donnees"))
+        shutil.copy(f, os.path.join(d, "sous", SEUILS_REL))
+        ok("P3 dépôt fabriqué", _git(d, "init", "-q") == 0 and _git(d, "remote", "add", distant, adresse) == 0
+           and TR._depot_commun(d)[0] is True, TR._depot_commun(d))
+        r = _refuse(B, d)
+        ok("P3a origine = le dépôt commun : refus, fichier intact", r is not None and "dépôt commun" in r
+           and _sha(f) == h0, r)
+        r = _refuse(B, os.path.join(d, "sous"))
+        ok("P3b racine SANS .git posée DANS ce dépôt : refus (rev-parse remonte)", r is not None
+           and "dépôt commun" in r, r)
+        nu = tempfile.mkdtemp(prefix="largeur_essai_nu_")
+        try:
+            _git(d, "remote", "set-url", distant, nu)
+            r = _refuse(B, d)
+            ok("P3c même dépôt, origine LOCALE (comme D de la RG) : accepté", r is None
+               and B.largeur_d_essai_presente(d)[0] is True, r)
+        finally:
+            shutil.rmtree(nu, ignore_errors=True)
+        # P3e : le dépôt de la RG (épreuve J, `poser_le_depot_commun`) : ses réglages nomment SON nu local comme dépôt
+        # commun, et son origine est ce nu → `_depot_commun` rend vrai, mais ce n'est pas LE dépôt commun → accepté
+        d3 = _copie_jetable(racine, avec_reglages=True)
+        nu3 = tempfile.mkdtemp(prefix="largeur_essai_nu_")
+        try:
+            lignes = [l for l in open(os.path.join(d3, REGLAGES_REL), encoding="utf-8").read().splitlines(True)
+                      if not l.startswith("depot_des_regards,")]
+            open(os.path.join(d3, REGLAGES_REL), "w", encoding="utf-8").write(
+                "".join(lignes).rstrip("\n") + "\ndepot_des_regards,%s,épreuve,épreuve\n" % nu3)
+            _git(d3, "init", "-q")
+            _git(d3, "remote", "add", distant, nu3)
+            r = _refuse(B, d3)
+            ok("P3e dépôt fabriqué comme la RG (réglages = son nu local, origine = ce nu ; _depot_commun %s) : accepté"
+               % TR._depot_commun(d3)[0], r is None and TR._depot_commun(d3)[0] is True, r)
+        finally:
+            shutil.rmtree(d3, ignore_errors=True)
+            shutil.rmtree(nu3, ignore_errors=True)
+        # P3d : un dépôt git dont le fichier des réglages ne se lit pas → refus (on ne sait pas, R-734)
+        d2 = _copie_jetable(racine)
+        try:
+            _git(d2, "init", "-q")
+            r = _refuse(B, d2)
+            ok("P3d dépôt git SANS fichier des réglages lisible : refus (on ne sait pas)", r is not None
+               and "ne se lit pas" in r, r)
+        finally:
+            shutil.rmtree(d2, ignore_errors=True)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def p4(M, racine):
+    """P4 — deux poses successives : la seconde refuse ; P4b ligne absente / doublée → refus ; P4c une valeur
+    CANDIDATE (0,50) ou hors de ]0, 1[ → refus. ①éprouver ②main ③M, racine ④— ⑤aucune ⑥poser deux fois ; réécrire
+    la ligne ⑦— ⑧condition ①-3 et ② ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
+    B = M["B"]
+    d = _copie_jetable(racine)
+    try:
+        B.poser_une_largeur_d_essai(d)
+        h1 = _sha(os.path.join(d, SEUILS_REL))
+        r = _refuse(B, d)
+        ok("P4 seconde pose : refus (la valeur n'est plus « EN ATTENTE »), fichier intact", r is not None
+           and "EN ATTENTE" in r and _sha(os.path.join(d, SEUILS_REL)) == h1, r)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    vrai = open(os.path.join(racine, SEUILS_REL), encoding="utf-8").read()
+    lignes = vrai.split("\n")
+    la = [l for l in lignes if l.startswith("hasard_filtre_large_70,")]
+    for nom, texte in (("absente", "\n".join(l for l in lignes if l not in la)),
+                       ("doublée", "\n".join(lignes + la))):
+        d = _copie_jetable(racine)
+        try:
+            open(os.path.join(d, SEUILS_REL), "w", encoding="utf-8").write(texte)
+            h = _sha(os.path.join(d, SEUILS_REL))
+            r = _refuse(B, d)
+            ok("P4b ligne %s : refus, fichier intact" % nom, r is not None and "ligne(s)" in r
+               and _sha(os.path.join(d, SEUILS_REL)) == h, r)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    for v in (max(B.LARGEURS_DU_FILTRE_LARGE), 1.0, 0.0):
+        d = _copie_jetable(racine)
+        try:
+            r = _refuse(B, d, valeur=v)
+            ok("P4c valeur %r (candidate, ou hors de ]0, 1[) : refus" % v, r is not None and "candidates" in r, r)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+NOM_DE_L_ECRIVAIN_D_ESSAI = "poser_une_largeur_d_essai"
+
+
+def appels_de_l_ecrivain_d_essai(dossier_programmes):
+    """Rend chaque appel (ou référence) à l'écrivain d'essai dans les programmes, hors de sa définition.
+    ①relever ②P5 ③le dossier programmes/ ④— ⑤la liste [(fichier, ligne)] ⑥ast de chaque *.py : un nom, un attribut
+    ou un texte EXACTEMENT égal au nom de l'écrivain (getattr compris), hors du `def` lui-même ⑦— ⑧condition ③ : c'est
+    la seule voie d'une largeur d'essai vers une racine de production SANS .git (la moulinette, A-861) ⑨un appel
+    construit (texte assemblé) n'est pas vu ⑩lit ⑪rend. [rend: 1] [sort: non]"""
+    import ast
+    trouves = []
+    for nom in sorted(os.listdir(dossier_programmes)):
+        if not nom.endswith(".py"):
+            continue
+        arbre = ast.parse(open(os.path.join(dossier_programmes, nom), encoding="utf-8").read(), filename=nom)
+        for n in ast.walk(arbre):
+            if (isinstance(n, ast.Name) and n.id == NOM_DE_L_ECRIVAIN_D_ESSAI) \
+                    or (isinstance(n, ast.Attribute) and n.attr == NOM_DE_L_ECRIVAIN_D_ESSAI) \
+                    or (isinstance(n, ast.Constant) and n.value == NOM_DE_L_ECRIVAIN_D_ESSAI) \
+                    or (isinstance(n, ast.alias) and n.name == NOM_DE_L_ECRIVAIN_D_ESSAI):
+                trouves.append((nom, getattr(n, "lineno", 0)))
+    return trouves
+
+
+def p5(M, racine):
+    """P5 — aucun programme de programmes/ n'appelle l'écrivain d'essai hors de sa définition (analyse ast) ; la
+    définition existe une fois, dans le banc. ①éprouver ②main ③M, racine ④— ⑤aucune ⑥`appels_de_l_ecrivain_d_essai`
+    ⑦— ⑧condition ③ ⑨— ⑩lit ⑪rend. [rend: 0] [sort: non]"""
+    import ast
+    prog = os.path.join(racine, "programmes")
+    defs = []
+    for nom in sorted(os.listdir(prog)):
+        if nom.endswith(".py"):
+            arbre = ast.parse(open(os.path.join(prog, nom), encoding="utf-8").read())
+            defs += [(nom, n.lineno) for n in ast.walk(arbre)
+                     if isinstance(n, ast.FunctionDef) and n.name == NOM_DE_L_ECRIVAIN_D_ESSAI]
+    appels = appels_de_l_ecrivain_d_essai(prog)
+    ok("P5 aucun appel de « %s » dans programmes/ (ast) ; une seule définition, dans le banc"
+       % NOM_DE_L_ECRIVAIN_D_ESSAI, not appels and [n for n, _ in defs] == ["BANC_DES_STRATEGIES_SIMULEES.py"],
+       "appels %s · définitions %s" % (appels, defs))
+
+
+def p6(M, racine):
+    """P6 — `largeur_d_essai_presente` : le vrai fichier → faux ; « 0,50 » sans marque → faux ; « 0,45 » sans marque →
+    vrai (valeur hors des candidates). ①éprouver ②main ③M, racine ④— ⑤aucune ⑥réécrire la valeur dans une copie
+    ⑦probabilité ⑧condition ④ : la fuite se voit deux fois ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
+    B = M["B"]
+    r0 = B.largeur_d_essai_presente(racine)
+    ok("P6 le vrai fichier des seuils (« EN ATTENTE ») : pas une largeur d'essai", r0[0] is False, r0)
+    texte_essai = ("%.2f" % B.LARGEUR_D_ESSAI).replace(".", ",")
+    for v, attendu in (("0,50", False), (texte_essai, True)):
+        d = _copie_jetable(racine)
+        try:
+            t = open(os.path.join(d, SEUILS_REL), encoding="utf-8").read()
+            open(os.path.join(d, SEUILS_REL), "w", encoding="utf-8").write(
+                t.replace('hasard_filtre_large_70,"EN ATTENTE DU BANC (A-1301)"', 'hasard_filtre_large_70,"%s"' % v, 1))
+            r = B.largeur_d_essai_presente(d)
+            ok("P6 « %s » SANS marque : largeur d'essai = %s" % (v, attendu), r[0] is attendu
+               and M["C"].largeur_du_filtre_large(d)[0] is not None, r)
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+
+
+EPREUVES = {"E1": e1, "E2": e2, "E3": e3, "E4": e4, "E5": e5, "E6": e6, "E7": e7, "E8": e8, "E9": e9, "E10": e10,
+            "P1": p1, "P2": p2, "P3": p3, "P4": p4, "P5": p5, "P6": p6}
 
 # LES SABOTAGES (superviseur §5) : (épreuve, fichier, texte exact, remplacement, nom). Chacun doit faire rougir
 # son épreuve, sur une copie.
@@ -567,6 +840,40 @@ SABOTAGES = [
      "key=lambda L: (comptes[L][\"V\"], -float(L)))", "égalité → la plus étroite"),
     ("E10", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", "memoire.setdefault((tp, sl, h, bareme), {})",
      "memoire.setdefault((tp, sl, bareme), {})", "clé de mémoire sans l'horizon"),
+    # L'ÉCRIVAIN DE LA LARGEUR D'ESSAI (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, §3)
+    ("P2", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "    if os.path.islink(chemin):\n        raise LargeurDEssaiRefusee(",
+     "    if False:\n        raise LargeurDEssaiRefusee(", "garde du lien symbolique ôtée (①-1)"),
+    ("P2", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "    if os.stat(chemin).st_nlink > 1:",
+     "    if False:", "garde du lien dur ôtée (①-1)"),
+    ("P2", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "    if os.path.commonpath([reel_r, reel_f]) != reel_r:",
+     "    if False:", "garde du chemin réel ôtée (①-1)"),
+    ("P3", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     '        if commun and du_sommet["valeur"] == du_banc["valeur"]:\n            raise LargeurDEssaiRefusee(',
+     '        if False:\n            raise LargeurDEssaiRefusee(', "garde du dépôt commun ôtée (①-2)"),
+    ("P3", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     '        if commun and du_sommet["valeur"] == du_banc["valeur"]:\n            raise LargeurDEssaiRefusee(',
+     '        if commun:\n            raise LargeurDEssaiRefusee(', "adresse du banc ignorée (la RG serait refusée)"),
+    ("P3", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     'code, sortie, err = TR.lancer_git(racine, ["rev-parse", "--show-toplevel"])',
+     'code, sortie, err = 1, b"", "not a git repository"', "rev-parse ignoré (le dépôt n'est jamais vu)"),
+    ("P4", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     "startswith(VALEUR_EN_ATTENTE):\n        raise LargeurDEssaiRefusee(",
+     "startswith(VALEUR_EN_ATTENTE) and False:\n        raise LargeurDEssaiRefusee(", "pose par-dessus un nombre (①-3)"),
+    ("P4", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "    if len(rangs) != 1:\n        raise LargeurDEssaiRefusee(",
+     "    if not rangs:\n        raise LargeurDEssaiRefusee(", "ligne doublée acceptée (①-3)"),
+    ("P4", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "            or any(abs(float(valeur) - L) < 1e-12 for L in LARGEURS_DU_FILTRE_LARGE):",
+     "            or False:", "valeur candidate acceptée (②)"),
+    ("P1", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "LARGEUR_D_ESSAI = 0.45\n", "LARGEUR_D_ESSAI = 0.5\n",
+     "largeur d'essai = la candidate 0,50 (garde-fou au chargement)"),
+    ("P1", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     "    if source.startswith(MARQUE_DE_LA_LARGEUR_D_ESSAI):\n        return True, texte",
+     "    if False:\n        return True, texte", "marque ignorée par largeur_d_essai_presente"),
+    ("P6", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     "    if valeur is not None and not any(abs(valeur - L) < 1e-12 for L in LARGEURS_DU_FILTRE_LARGE):",
+     "    if False:", "valeur hors des candidates ignorée par largeur_d_essai_presente"),
+    ("P5", "programmes/ENCHAINER_LA_MOULINETTE.py", '\nif __name__ == "__main__":',
+     '\ndef _sabotage_p5(r):\n    import BANC_DES_STRATEGIES_SIMULEES as B_\n    B_.poser_une_largeur_d_essai(r)\n\n\n'
+     'if __name__ == "__main__":', "un appel de l'écrivain d'essai ajouté dans ENCHAINER"),
 ]
 
 

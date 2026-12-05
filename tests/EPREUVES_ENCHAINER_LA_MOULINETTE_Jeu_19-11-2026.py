@@ -475,6 +475,16 @@ def main():
         OUTIL.tableau_avec_les_soeurs(os.path.join(copie, "donnees", "combinatoires", "VARIABLES_DE_DECLINAISON_%s_%s.csv"
                                                    % (SID, ESSAI)), copie, parametres=("horizon",))
         OUTIL.temoin_perime_a_part(copie, SID, ESSAI)
+        # LA LARGEUR D'ESSAI (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58, condition ⑤) :
+        # dans la COPIE seulement, par le seul écrivain d'essai (le banc de la source) ; sans elle, « trier » rendait 1
+        # (« EN ATTENTE DU BANC (A-1301) », passage GitHub 47461819801). La phase « bilan » compare les empreintes
+        # AVANT/APRÈS de la source et du vrai dépôt : elle doit rester verte — la preuve qu'aucune écriture n'a fui.
+        import importlib.util as _u
+        _sp = _u.spec_from_file_location("banc_largeur_enchainer", os.path.join(source, "programmes",
+                                                                                 "BANC_DES_STRATEGIES_SIMULEES.py"))
+        _B = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_B)
+        print("LARGEUR D'ESSAI POSÉE DANS LA COPIE : %r" % _B.poser_une_largeur_d_essai(copie))
         print("EMPREINTES AVANT : %s\nCOPIE : %s · .git %s · prompts_taches %s" % (
             av, copie, os.path.lexists(os.path.join(copie, ".git")),
             os.path.lexists(os.path.join(copie, "prompts_taches"))))
@@ -496,6 +506,12 @@ def main():
                                                                           % (SID, ESSAI)), encoding="utf-8"))]
         debuts = {r["periode_debut"] for r in csv.DictReader(open(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv"
                                                                                % (SID, ESSAI)), encoding="utf-8"))}
+        if not tri:
+            # lot essai-largeur (superviseur R-759 du 05-12-2026, condition ⑦ ②) : un tri vide levait IndexError ; il
+            # est dit, ROUGE. La décision (autre essai plus petit, ou tri vide = arrêt motivé) remonte au Chat.
+            print("ROUGE : tri vide sous E4-2 (p70 ≥ 1/N ou p_hasard_70 ≥ largeur pour les %d versions) — décision au "
+                  "Chat, jamais réparée en silence" % len(tous))
+            return 1
         jugee = tri[0]["id_version"]
         hors = [i for i in tous if i not in {r["id_version"] for r in tri}][0]
         json.dump({"jugee": jugee, "hors_retenues": hors}, open(os.path.join(travail, "passage.json"), "w"))

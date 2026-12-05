@@ -74,7 +74,8 @@ résultats du banc avant de choisir »).
   les talents (TALENTS_B2) sont des CHOIX TECHNIQUES ; le seuil p70 < 1/N y vaut 1/(16 × familles), plus sévère qu'au
   B1 ; `grouper_les_semblables` n'est plus appelée (remplacée par le calcul unique) mais n'est pas retirée sans
   accord (R-751 ⑩) ; le tableau de B1 (`assembler`) écrit encore 1/16 en dur (défaut B1-4).
-⑩ EFFET — Lit les fichiers de la racine nommés au ④ ; écrit sur la sortie standard ; n'écrit aucun fichier.
+⑩ EFFET — Lit les fichiers de la racine nommés au ④ ; écrit sur la sortie standard. Deux écrivains seulement, hors du mode
+  « tranche » : `--fixer-la-largeur` (la vraie ligne) et `poser_une_largeur_d_essai` (une copie jetable, épreuves seules).
 ⑪ TERMINAISON — Chaque idée est bornée (nombre de versions, de tirages et de séances fixés) ; aucun appel réseau.
 """
 
@@ -1656,6 +1657,246 @@ def rapport_par_largeur(idees, seuil_pbo):
 LIGNE_DE_LA_LARGEUR = "hasard_filtre_large_70"
 VALEUR_EN_ATTENTE = "EN ATTENTE"
 
+# LA LARGEUR D'ESSAI DES ÉPREUVES (superviseur R-759 du 05-12-2026 à 03h58, SUPERVISEUR_LARGEUR_ESSAI.md, verdict DE FOND
+# sous huit conditions ; diagnostic ROUGES_REU9B.md, cause C1). Les épreuves de la chaîne (RG, E1, Enchainer, Tri) doivent
+# jouer TRIER dans l'état FUTUR où la largeur est un nombre, sans que la vraie ligne quitte « EN ATTENTE » (A-1301 :
+# « avant toute application à IND-001 »). Elles posent donc une largeur d'ESSAI dans leur copie JETABLE, par UN seul
+# écrivain, ici, à côté du seul écrivain réel (`appliquer_la_regle_de_la_largeur`) — R-708 : deux écritures d'une même
+# ligne divergent toujours.
+# La MARQUE commence la source écrite : une largeur d'essai se reconnaît à sa source (`largeur_d_essai_presente`).
+MARQUE_DE_LA_LARGEUR_D_ESSAI = "LARGEUR D'ESSAI FABRIQUÉE PAR UNE ÉPREUVE — PAS LA VRAIE (A-1301)"
+# 0,45 et non 0,50 (condition ② du superviseur, mandat inversé) : 0,50 est la candidate la plus large, celle qu'A-1301
+# choisit « si le banc ne sépare aucune largeur » ; une largeur d'essai à 0,50 qui fuirait serait INDISCERNABLE par sa
+# valeur d'une vraie. À 0,45, une fuite se voit deux fois : par la marque, et par une valeur que `--fixer-la-largeur`
+# ne peut pas écrire (il n'écrit qu'une candidate). Les épreuves LISENT cette constante, jamais « 0,45 » en clair.
+LARGEUR_D_ESSAI = 0.45
+if any(abs(LARGEUR_D_ESSAI - L) < 1e-12 for L in LARGEURS_DU_FILTRE_LARGE) or not 0.0 < LARGEUR_D_ESSAI < 1.0:
+    # garde-fou au chargement : la liste des candidates est LUE (LARGEURS_DU_FILTRE_LARGE), jamais recopiée
+    raise RuntimeError("LARGEUR_D_ESSAI %r est une candidate du banc %r, ou hors de ]0, 1[ : une fuite serait "
+                       "indiscernable d'une vraie largeur (superviseur R-759 du 05-12-2026, condition ②)"
+                       % (LARGEUR_D_ESSAI, LARGEURS_DU_FILTRE_LARGE))
+
+
+class LargeurDEssaiRefusee(RuntimeError):
+    """Le refus de `poser_une_largeur_d_essai` : rien n'a été écrit (ou l'ancien octet a été remis).
+
+    ① RÔLE — Distinguer un refus voulu de l'écrivain d'essai d'une autre erreur. ② CONTEXTE D'APPEL — Levée par
+    `poser_une_largeur_d_essai` ; rattrapée par les épreuves (P2 à P4 de tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py).
+    ③ ENTRÉE — Le texte du refus. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — — ⑥ TRAITEMENT — — ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une épreuve qui attend un refus doit le reconnaître à son type, pas à un mot du message.
+    ⑨ CE QUI CLOCHE — — ⑩ EFFET — — ⑪ TERMINAISON — —
+    """
+
+
+def _modules_de_l_ecrivain_d_essai():
+    """Importe, depuis le dossier de CE programme, les deux modules dont l'écrivain d'essai a besoin.
+
+    ① RÔLE — Donner à `poser_une_largeur_d_essai` et `largeur_d_essai_presente` le seul lecteur de la largeur
+      (`MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large`), la seule lecture de la table des seuils
+      (`MODULE_JUGEMENT.table_des_seuils_en_attente`), la seule comparaison d'adresse au dépôt commun
+      (`TENIR_LE_REGISTRE_DES_ESSAIS._depot_commun`) et le seul lanceur git (`TENIR_LE_REGISTRE_DES_ESSAIS.lancer_git`).
+    ② CONTEXTE D'APPEL — `poser_une_largeur_d_essai`, `largeur_d_essai_presente`.
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — Les modules vivent à côté de ce fichier (programmes/).
+    ⑤ SORTIE — TROIS valeurs : MODULE_CONTROLE_2_DU_HASARD, MODULE_JUGEMENT, TENIR_LE_REGISTRE_DES_ESSAIS.
+      [rend: 3]
+    ⑥ TRAITEMENT — mettre le dossier de ce programme en tête du chemin d'import s'il n'y est pas ; importer.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-708 : on importe, on ne recopie pas. Le dossier de CE programme et non une racine passée : l'audit
+      du soir charge le banc de la racine auditée (`importlib`), les épreuves celui de leur racine.
+    ⑨ CE QUI CLOCHE — Un module déjà importé sous le même nom depuis une autre racine est réutilisé (comme `_charger`,
+      ⑨) : même code tant que les deux racines portent le même commit.
+    ⑩ EFFET — Modifie sys.path ; exécute le haut des modules à leur premier import.
+    ⑪ TERMINAISON — Rend la main ou lève ImportError.
+      [sort: non]
+    """
+    if ICI not in sys.path:
+        sys.path.insert(0, ICI)
+    import MODULE_CONTROLE_2_DU_HASARD as C2
+    import MODULE_JUGEMENT as J
+    import TENIR_LE_REGISTRE_DES_ESSAIS as TR
+    return C2, J, TR
+
+
+def largeur_d_essai_presente(racine):
+    """Dit si la ligne de la largeur, sous cette racine, est une largeur d'ESSAI (fabriquée par une épreuve).
+
+    ① RÔLE — Le contrôle « jamais une largeur d'essai au vrai dépôt » (superviseur R-759 du 05-12-2026, condition ④),
+      écrit ICI, à côté de la marque (R-708).
+    ② CONTEXTE D'APPEL — `programmes/audit_ecosysteme.py` chaque soir sur le vrai dépôt ($GITHUB_WORKSPACE) ;
+      `appliquer_la_regle_de_la_largeur` avant son refus « n'est pas EN ATTENTE » ; les épreuves P1 et P6.
+    ③ ENTRÉE — `racine` : la racine d'un dépôt ou d'une copie.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : vrai (largeur d'essai), faux (pas une largeur d'essai) ou None (la table est illisible :
+      on ne sait pas) ; et le texte qui le dit (valeur, 80 premiers caractères de la source, ou la raison).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `MODULE_JUGEMENT.table_des_seuils_en_attente(racine)` · ② la clé illisible ou absente → None ·
+      ③ vrai si la SOURCE COMMENCE par `MARQUE_DE_LA_LARGEUR_D_ESSAI` · ④ vrai aussi si la VALEUR est un nombre
+      (`MODULE_JUGEMENT.seuil_de_la_loi`) qui n'est aucune des candidates `LARGEURS_DU_FILTRE_LARGE` (le seul écrivain
+      réel n'écrit qu'une candidate) · ⑤ faux sinon (« EN ATTENTE… », ou une candidate sans marque).
+    ⑦ UNITÉ — Une probabilité pour la valeur.
+    ⑧ POURQUOI — Condition ④ du superviseur : une largeur d'essai qui fuit au vrai dépôt (poussée par erreur) doit se
+      voir le soir même. C'est une PROPRIÉTÉ de la ligne (sa source, sa valeur), pas un compte : renommer un fichier ne
+      change pas son avis. Le contrôle ne peut pas vivre dans TRIER (la moulinette tourne sans .git, A-861 : il ne sait
+      pas s'il tourne dans une copie) ni dans un des 39 fichiers du juge (l'empreinte eed6b2a48f7be068 bougerait).
+    ⑨ CE QUI CLOCHE — ① Entre une fuite poussée et l'audit de 22h, un tri lancé le même jour n'est arrêté par rien : il
+      affiche seulement la source (TRIER, « SOURCE DE LA LARGEUR ») — résiduel déclaré par le superviseur, théorique
+      tant que la vraie ligne vaut « EN ATTENTE ». ② Une largeur d'essai qu'on aurait écrite à la main SANS marque et à
+      une valeur candidate n'est pas reconnue (geste délibéré, hors des épreuves ; le contrôle AST P5 garde l'écrivain).
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ; aucun appel qui puisse ne pas revenir.
+      [sort: non]
+    """
+    _C2, J, _TR = _modules_de_l_ecrivain_d_essai()
+    try:
+        table = J.table_des_seuils_en_attente(racine)
+    except (OSError, ValueError) as ex:
+        return None, "seuils en attente illisibles : %s: %s" % (type(ex).__name__, ex)
+    ligne = table.get(LIGNE_DE_LA_LARGEUR) if isinstance(table, dict) else None
+    if not ligne or ligne.get("valeur") == "ILLISIBLE":
+        return None, "ligne « %s » illisible ou absente : %s" % (LIGNE_DE_LA_LARGEUR,
+                                                                  (ligne or {}).get("sens", "table illisible"))
+    source = ligne.get("source") or ""
+    texte = "valeur %r · source « %s »" % (ligne.get("valeur"), source[:80])
+    if source.startswith(MARQUE_DE_LA_LARGEUR_D_ESSAI):
+        return True, texte
+    valeur, _r = J.seuil_de_la_loi(table, LIGNE_DE_LA_LARGEUR)
+    if valeur is not None and not any(abs(valeur - L) < 1e-12 for L in LARGEURS_DU_FILTRE_LARGE):
+        return True, texte + " (nombre hors des candidates %r)" % (LARGEURS_DU_FILTRE_LARGE,)
+    return False, texte
+
+
+def poser_une_largeur_d_essai(racine_jetable, valeur=LARGEUR_D_ESSAI):
+    """Écrit une largeur d'ESSAI à la ligne « EN ATTENTE » des seuils d'une copie JETABLE, ou refuse sans rien écrire.
+
+    ① RÔLE — Le SEUL écrivain d'essai de `hasard_filtre_large_70` (superviseur R-759 du 05-12-2026, conditions ① et
+      ②) : faire jouer aux épreuves de la chaîne un TRIER qui lit un nombre, sans que la vraie ligne quitte
+      « EN ATTENTE DU BANC (A-1301) ».
+    ② CONTEXTE D'APPEL — Les épreuves SEULEMENT : la répétition générale (`fabriquer`), E1 (`fabriquer_r`), les épreuves
+      d'ENCHAINER (phase « avant », sur la copie), celles du tri (`fausse_racine`), et P1 à P6 de
+      tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py. AUCUN programme de programmes/ ne l'appelle : P5 le
+      vérifie par analyse syntaxique (condition ③).
+    ③ ENTRÉE — `racine_jetable` : la racine d'une COPIE · `valeur` : la largeur, `LARGEUR_D_ESSAI` par défaut.
+    ④ CONDITIONS D'ENTRÉE — Refus (LargeurDEssaiRefusee, RIEN d'écrit) si l'une manque :
+      ① `valeur` est un nombre de ]0, 1[ qui n'est AUCUNE des candidates du banc (condition ②) ;
+      ② le fichier des seuils n'est ni un lien symbolique, ni un lien dur (`st_nlink` > 1), et son chemin réel reste
+        sous le chemin réel de la racine (condition ①-1 : écrire à travers un lien écrirait le vrai fichier) ;
+      ③ `git rev-parse --show-toplevel` dans la racine : code 0 → le fichier des réglages du sommet ET celui de la
+        racine du banc se lisent, et le sommet n'est PAS le dépôt commun : refus si
+        `TENIR_LE_REGISTRE_DES_ESSAIS._depot_commun(sommet)` (la seule comparaison d'adresse, R-708) rend vrai ET que
+        l'adresse du dépôt commun écrite au sommet est celle qu'écrit la racine du banc ; code ≠ 0 → seulement avec
+        « not a git repository » (on ne sait pas → on n'écrit pas, R-734) ;
+      ④ la ligne `hasard_filtre_large_70` existe EXACTEMENT une fois et sa valeur COMMENCE par « EN ATTENTE ».
+    ⑤ SORTIE — UNE valeur : la largeur relue (un nombre).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① contrôles ④ ① à ④ · ② remplacer la valeur (« 0,45 », virgule) et la source par
+      `MARQUE_DE_LA_LARGEUR_D_ESSAI + " — avant : " + ancienne source` (rien ne se perd) · ③ écrire un fichier
+      provisoire puis `os.replace` (casse tout lien résiduel) · ④ relire par
+      `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large` ET exiger que la source lue commence par la marque ; écart →
+      remettre l'ancien octet (fichier provisoire puis `os.replace`) et lever.
+    ⑦ UNITÉ — Une probabilité.
+    ⑧ POURQUOI — ROUGES_REU9B (passage GitHub 47461819801) : 17 épreuves sur 21 rouges par la seule garde E4-2 de TRIER
+      (largeur « EN ATTENTE » → code 1) ; la RG perdait ses 45 sabotages, E1 sa propriété BEB-PASSE. La garde doit rester
+      entière au vrai dépôt (A-1301, A-1305 ⑦) : la seule voie sans toucher au code de production est d'écrire la ligne
+      dans la COPIE. Refus par PROPRIÉTÉS (condition ① du superviseur) : un critère unique laisserait passer les liens
+      symboliques de `fausse_racine` (Tri) et les liens durs de `fabriquer_r` (E1, programmes/).
+    ⑨ CE QUI CLOCHE — ① Une racine de production SANS .git (la moulinette, A-861) n'est pas vue par ④ ③ : c'est le
+      contrôle P5 (aucun appel dans programmes/) qui la garde. ② Un dépôt dont le fichier des réglages nomme un AUTRE
+      dépôt commun que la racine du banc est accepté quelle que soit son origine : c'est le geste des dépôts fabriqués
+      (épreuve J, RG) ; dans un vrai clone il faudrait réécrire un fichier versionné (geste délibéré, vu par l'audit
+      du soir s'il fuit). ÉCART au superviseur R-759 du 05-12-2026 (condition ①-2 : « `_depot_commun` rend vrai →
+      refus ») : mesuré à l'écriture, `_depot_commun` rend VRAI dans le dépôt D de la RG (ses réglages nomment son nu
+      local), que le superviseur voulait accepté. ③ `lancer_git` n'a pas de délai.
+    ⑩ EFFET — Réécrit UNE ligne de donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv sous la racine jetable ; lance
+      git en lecture (`rev-parse`, `config --get`).
+    ⑪ TERMINAISON — Rend la main ou lève LargeurDEssaiRefusee. Un de mes appels peut-il ne pas revenir ? git (sans
+      délai), en principe instantané en lecture locale.
+      [sort: non]
+    """
+    import csv
+    import io
+    C2, _J, TR = _modules_de_l_ecrivain_d_essai()
+    import CONTRATS_DES_FICHIERS as CT
+    if isinstance(valeur, bool) or not isinstance(valeur, (int, float)) or not 0.0 < float(valeur) < 1.0 \
+            or any(abs(float(valeur) - L) < 1e-12 for L in LARGEURS_DU_FILTRE_LARGE):
+        raise LargeurDEssaiRefusee("valeur d'essai %r : un nombre de ]0, 1[ hors des candidates %r est exigé"
+                                   % (valeur, LARGEURS_DU_FILTRE_LARGE))
+    racine = os.path.abspath(racine_jetable)
+    chemin = os.path.join(racine, CT.SEUILS_EN_ATTENTE_DU_REGISTRE)
+    # ① LES LIENS (condition ①-1)
+    if os.path.islink(chemin):
+        raise LargeurDEssaiRefusee("%s est un LIEN SYMBOLIQUE (vers %s) : écrire à travers lui écrirait le vrai "
+                                   "fichier" % (chemin, os.path.realpath(chemin)))
+    if not os.path.isfile(chemin):
+        raise LargeurDEssaiRefusee("%s absent" % chemin)
+    if os.stat(chemin).st_nlink > 1:
+        raise LargeurDEssaiRefusee("%s est un LIEN DUR (%d noms) : écrire dedans écrirait l'autre nom"
+                                   % (chemin, os.stat(chemin).st_nlink))
+    reel_r, reel_f = os.path.realpath(racine), os.path.realpath(chemin)
+    if os.path.commonpath([reel_r, reel_f]) != reel_r:
+        raise LargeurDEssaiRefusee("le chemin réel %s sort de la racine %s (un dossier lié ?)" % (reel_f, reel_r))
+    # ② LE DÉPÔT (condition ①-2) : rev-parse REMONTE les dossiers — une racine sans .git posée DANS un clone est vue
+    code, sortie, err = TR.lancer_git(racine, ["rev-parse", "--show-toplevel"])
+    if code == 0:
+        sommet = sortie.decode("utf-8", "replace").strip()
+        du_sommet = TR._reglage(sommet, "depot_des_regards", TR.ADRESSE)[0]
+        du_banc = TR._reglage(os.path.dirname(ICI), "depot_des_regards", TR.ADRESSE)[0]
+        if du_sommet is None or du_banc is None:
+            raise LargeurDEssaiRefusee("racine dans le dépôt git %s : le fichier des réglages (du dépôt %s, ou de la "
+                                       "racine du banc %s) ne se lit pas : on ne sait pas si c'est le dépôt commun, on "
+                                       "n'écrit pas (R-734)" % (sommet, "absent" if du_sommet is None else "lu",
+                                                                os.path.dirname(ICI)))
+        commun, _raison = TR._depot_commun(sommet)
+        # Le dépôt commun est celui que nomme la racine du BANC (le vrai fichier des réglages, versionné). Un dépôt
+        # FABRIQUÉ par l'épreuve J (donc la RG : `poser_le_depot_commun`) nomme son propre dépôt nu local comme dépôt
+        # commun : `_depot_commun` y rend vrai, mais ce n'est pas LE dépôt commun → accepté (écart mesuré au
+        # superviseur, qui attendait « D de la RG → accepté » de `_depot_commun` seul).
+        if commun and du_sommet["valeur"] == du_banc["valeur"]:
+            raise LargeurDEssaiRefusee("racine dans le dépôt git %s dont l'origine EST le dépôt commun : une largeur "
+                                       "d'essai n'y entre jamais (A-1301)" % sommet)
+    elif "not a git repository" not in err:
+        raise LargeurDEssaiRefusee("git rev-parse rend %d (%s) : on ne sait pas si la racine est dans un dépôt, on "
+                                   "n'écrit pas (R-734)" % (code, err.strip()[:200]))
+    # ③ LA LIGNE (condition ①-3)
+    brut = open(chemin, "rb").read()
+    lignes = brut.decode("utf-8").split("\n")
+    rangs = [i for i, l in enumerate(lignes) if l.startswith(LIGNE_DE_LA_LARGEUR + ",")]
+    if len(rangs) != 1:
+        raise LargeurDEssaiRefusee("%d ligne(s) « %s » dans %s (une exactement)" % (len(rangs), LIGNE_DE_LA_LARGEUR,
+                                                                                    chemin))
+    champs = next(csv.reader([lignes[rangs[0]]]))
+    if len(champs) != 4 or not champs[1].strip().startswith(VALEUR_EN_ATTENTE):
+        raise LargeurDEssaiRefusee("la valeur actuelle %r n'est pas « EN ATTENTE » : on ne pose pas une largeur "
+                                   "d'essai par-dessus une valeur chiffrée (un double appel est une faute d'épreuve)"
+                                   % (champs[1] if len(champs) > 1 else None))
+    texte_v = ("%.2f" % float(valeur)).replace(".", ",")
+    champs[1] = texte_v
+    champs[3] = MARQUE_DE_LA_LARGEUR_D_ESSAI + " — avant : " + champs[3]
+    f = io.StringIO()
+    csv.writer(f, lineterminator="").writerow(champs)
+    lignes[rangs[0]] = f.getvalue()
+
+    def remplacer(octets):
+        """Écrit le fichier des seuils d'un coup : provisoire, puis `os.replace`.
+        ① RÔLE — l'écriture atomique. ② CONTEXTE D'APPEL — l'écriture et la remise de l'ancien octet.
+        ③ ENTRÉE — `octets`. ④ CONDITIONS D'ENTRÉE — le provisoire n'existe pas. ⑤ SORTIE — aucune. [rend: 0]
+        ⑥ TRAITEMENT — open « x », écrire, `os.replace`. ⑦ UNITÉ — octets. ⑧ POURQUOI — `os.replace` remplace le nom :
+        un lien résiduel est cassé, jamais suivi. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit un fichier. ⑪ TERMINAISON —
+        rend la main ou lève OSError. [sort: non]"""
+        provisoire = chemin + ".essai_en_cours"
+        with open(provisoire, "xb") as g:
+            g.write(octets)
+        os.replace(provisoire, chemin)
+
+    remplacer("\n".join(lignes).encode("utf-8"))
+    lu, raison = C2.largeur_du_filtre_large(racine)
+    present, _t = largeur_d_essai_presente(racine)
+    if lu is None or abs(lu - float(valeur)) > 1e-12 or present is not True:
+        remplacer(brut)
+        raise LargeurDEssaiRefusee("relu %r (%s), marque %s au lieu de %s : l'ancien fichier est remis"
+                                   % (lu, raison, present, texte_v))
+    return lu
+
 
 def appliquer_la_regle_de_la_largeur(racine, chemins, passage):
     """Lit les sorties du banc, applique la règle d'A-1301 et écrit la largeur à la ligne « EN ATTENTE » des seuils.
@@ -1666,7 +1907,8 @@ def appliquer_la_regle_de_la_largeur(racine, chemins, passage):
     ③ ENTRÉE — `racine` : le dépôt dont le fichier des seuils est réécrit · `chemins` : les sorties des tranches du banc
       complété (GitHub) · `passage` : le numéro du passage GitHub qui les a produites (texte non vide).
     ④ CONDITIONS D'ENTRÉE — La ligne existe et sa valeur COMMENCE par « EN ATTENTE » ; sinon refus (changer une largeur
-      fixée appartient à Jean-Luc, et jamais après IND-001).
+      fixée appartient à Jean-Luc, et jamais après IND-001). Une largeur d'ESSAI (`largeur_d_essai_presente`) est
+      refusée en nommant sa cause (« une largeur d'ESSAI a fui au vrai dépôt »), avant le refus générique.
     ⑤ SORTIE — UNE valeur : le code (0 écrit ; 1 refus, rien d'écrit).
       [rend: 1]
     ⑥ TRAITEMENT — ① lire les idées · ② PBO maximale en vigueur lue aux seuils en attente (`surapprentissage_maximum`) ·
@@ -1717,6 +1959,13 @@ def appliquer_la_regle_de_la_largeur(racine, chemins, passage):
         return 1
     ancienne = lignes[rangs[0]]
     champs = next(csv.reader([ancienne]))
+    # condition ④ du superviseur R-759 du 05-12-2026 : nommer la cause AVANT le refus générique
+    essai, texte_e = largeur_d_essai_presente(racine)
+    if essai is not False:
+        print("REFUS : %s (%s) — rien n'est écrit"
+              % ("une largeur d'ESSAI a fui au vrai dépôt : la ligne doit revenir à « EN ATTENTE » (git) avant tout "
+                 "calcul" if essai else "la ligne de la largeur ne se lit pas", texte_e))
+        return 1
     if len(champs) != 4 or not champs[1].strip().startswith(VALEUR_EN_ATTENTE):
         print("REFUS : la valeur actuelle %r n'est pas « EN ATTENTE » : une largeur fixée ne se réécrit pas ici "
               "(Jean-Luc décide, jamais après IND-001)" % (champs[1] if len(champs) > 1 else None))

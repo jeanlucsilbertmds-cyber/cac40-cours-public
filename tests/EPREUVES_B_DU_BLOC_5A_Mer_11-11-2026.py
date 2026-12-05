@@ -75,7 +75,12 @@ SABOTAGES = {
     # par « seul le jour au hasard du même type décide, les autres modes s'affichent » (A-1081, A-1105). Même visée :
     # S03 retire la garde · S15 laisse décider un mode affiché (le « hasard le plus doux » d'aujourd'hui) · X12 laisse
     # passer un rendu sans mode · Y02 relâche la garde à 1 ÷ (n + 1).
-    "S03_tirages_jamais_insuffisants": [(C2, "    if 1.0 / n_t >= seuil:", "    if False:")],
+    # S03 RECALÉ le 05-12-2026 (lot essai-largeur, ROUGES_REU9B C2 ; superviseur R-759 du 05-12-2026 03h58, §4 point 4) :
+    # la scission de `controle_2` (lot E4-2, commit dda81d236) a porté la garde des tirages insuffisants dans
+    # `juger_la_barre` (« 1 ÷ tirages ≥ barre → INCONNU », DÉL-D38). Même intention : les tirages ne sont jamais
+    # insuffisants. L'ancienne ancre (« if 1.0 / n_t >= seuil: ») était présente 0 fois → « --saboter » rendait 2
+    # (passage GitHub 47461819801).
+    "S03_tirages_jamais_insuffisants": [(C2, "        if 1.0 / tirages >= seuil:", "        if False:")],
     "S04_inconnu_ne_bloque_pas": [(GRILLE, '        if etat == "INCONNU":\n            return cle', '        pass')],
     # S05_role_toujours_condition RETIRÉ le 28-11-2026 (lot GRILLE du plan R505) : la lecture du rôle à la table ne sert plus à aucune clé (ROLE_LU_A_LA_TABLE vide : les rôles viennent de R-505 v2) ; un sabotage de ce chemin est muet par construction
     "S06_declaration_ignoree": [(GRILLE, 'if c["declaration"]["etat"] == "BLOQUE":', "if False:")],

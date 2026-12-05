@@ -3099,6 +3099,55 @@ def _maillon_du_delai_de_la_c5():
 _maillon_du_delai_de_la_c5()
 
 
+def _maillon_de_la_largeur_d_essai():
+    """Le maillon 10quater du radar : jamais une largeur d'ESSAI au vrai dépôt.
+
+    ① RÔLE — Dire, chaque soir, si la ligne `hasard_filtre_large_70` des seuils en attente du dépôt audité porte une
+      largeur d'ESSAI — celle qu'une épreuve pose dans sa copie jetable par `poser_une_largeur_d_essai` — au lieu de
+      « EN ATTENTE DU BANC (A-1301) » ou d'une largeur calculée par `--fixer-la-largeur`.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10ter. Le circuit du soir lance le radar sur
+      « $GITHUB_WORKSPACE » (collecte_abc.yml) : le VRAI dépôt, après toute poussée de quiconque (Chat, Cowork, circuit).
+    ③ ENTRÉE — Aucun paramètre : `chemin_du_code` donne le banc de la racine auditée (PROJ).
+    ④ CONDITIONS D'ENTRÉE — `rapport`, `score`, `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
+    ⑤ SORTIE — Rien : rend None. Une ligne au rapport : ✅ ; ❌ CRITIQUE « LARGEUR D'ESSAI AU VRAI DÉPÔT » ; ou ❌
+      CRITIQUE « CONTRÔLE IMPOSSIBLE (R-734) » si le banc ne se charge pas ou si la ligne ne se lit pas.
+      [rend: 0]
+    ⑥ TRAITEMENT — ① charger `BANC_DES_STRATEGIES_SIMULEES.py` de la racine auditée par `importlib` (nom privé) ·
+      ② `largeur_d_essai_presente(PROJ)` : la seule définition de « largeur d'essai » (R-708 : la marque et le contrôle
+      vivent ensemble dans le banc) · ③ un constat.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur R-759 du 05-12-2026 à 03h58 (SUPERVISEUR_LARGEUR_ESSAI.md, condition ④) : une largeur
+      d'essai qui fuirait au vrai dépôt ouvrirait le tri d'IND-001 sur une largeur que personne n'a calculée (A-1301 :
+      « avant toute application à IND-001 ») et bloquerait `--fixer-la-largeur`, qui refuse d'écrire par-dessus un
+      nombre. Le contrôle ne peut vivre ni dans TRIER (la moulinette tourne sans .git, A-861 : il ne sait pas s'il est
+      dans une copie) ni dans un des 39 fichiers du juge (CONTROLER_LA_GRILLE, la porte, le juge, CONTRATS,
+      MODULE_CONTROLE_2 : l'empreinte du juge bougerait, D1BIS, A-1263). Le radar du soir est le seul lieu qui voit le
+      vrai dépôt à chaque fois.
+    ⑨ CE QUI CLOCHE — ① Entre une fuite poussée et le radar de 22h, rien n'arrête un tri lancé le même jour : TRIER
+      affiche seulement la source (résiduel déclaré par le superviseur, théorique tant que la ligne vaut « EN
+      ATTENTE »). ② Le radar rend le code 0 même avec une ligne ❌ (convention du radar).
+    ⑩ EFFET — Ajoute une ligne à `rapport` et augmente `score` ; exécute le haut du banc ; lit le fichier des seuils.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite. Aucun appel qui puisse ne pas revenir.
+      [sort: non]
+    """
+    import importlib.util as _u
+    try:
+        _sp = _u.spec_from_file_location("banc_largeur_radar", chemin_du_code("BANC_DES_STRATEGIES_SIMULEES.py"))
+        _B = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_B)
+        essai, texte = _B.largeur_d_essai_presente(PROJ)
+    except Exception as e:
+        essai, texte = None, "banc illisible : %s : %s" % (type(e).__name__, e)
+    check("10quater-Largeur d'essai", essai is False,
+          "La ligne de la largeur du filtre large n'est pas une largeur d'essai (A-1301) : " + str(texte)[:160],
+          ("LARGEUR D'ESSAI AU VRAI DÉPÔT — une épreuve a fui : remettre la ligne « EN ATTENTE » (A-1301) : "
+           if essai else "CONTRÔLE IMPOSSIBLE (R-734) — largeur d'essai au vrai dépôt : ") + str(texte)[:300],
+          critique=True)
+
+
+_maillon_de_la_largeur_d_essai()
+
+
 def _maillon_des_seuils_par_fiche(ouvertes):
     """Confronte l'objectif et le stop de chaque position ouverte aux seuils de SA fiche, au registre des stratégies.
 

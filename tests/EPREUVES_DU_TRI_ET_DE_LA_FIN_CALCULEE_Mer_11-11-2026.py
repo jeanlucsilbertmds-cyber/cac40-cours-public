@@ -11,6 +11,7 @@ USAGE
     python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine>                 les épreuves
     python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine> --sabotages     + chaque sabotage
     python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine> --un-sabotage=S3
+    python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine> --epreuve-du-harnais=S7  le harnais
 
 ① RÔLE — Prouver, sur de vraies lignes, que le tri ne lit que la partie de réglage (aucune séance des 30 % gardés
   pour le jugement ne change son choix), garde exactement les versions qui passent le critère, n'en garde jamais une
@@ -33,7 +34,9 @@ USAGE
   (`fin_utilisable` contre une force brute, sur les vraies séries du maître, dont le cas réel d'Accor ; recul) ·
   ③ famille JOUER (sous-processus : options, `--cours=`, colonnes, garde-fous) · ④ avec sabotage : copier le
   programme visé dans un dossier temporaire, y remplacer UN texte (qui doit figurer une fois) pour neutraliser UNE
-  condition, rejouer les seuls cas visés sur la copie, exiger l'échec.
+  condition, rejouer les seuls cas visés sur la copie, exiger qu'un cas VERT sans sabotage y rougisse (MORD ; sinon
+  NON PROBANT ou NE MORD PAS, code 1 — lot essai-largeur, 05-12-2026, `verdict_du_sabotage`) · ⑤ chaque tri se lance
+  sur `racine_d_essai()`, miroir du dépôt où la largeur d'ESSAI est posée (la vraie ligne reste « EN ATTENTE »).
 ⑦ UNITÉ — Des versions, des séances, des dates AAAA-MM-JJ, des euros.
 ⑧ POURQUOI — Un jeu d'épreuves se sabote contre sa propre correction (instructions du projet, §7) ; un cas au moins
   vient d'une vraie ligne de fichier (R-732). Relecteur neuf du 11-11-2026 : D1 à D9 ont chacun un cas et un sabotage.
@@ -50,6 +53,7 @@ USAGE
 import bisect
 import csv
 import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -193,8 +197,11 @@ SABOTAGES = {
             "        if aucune and len(remplies) == len(CASES_DE_LA_PARTIE_DE_REGLAGE):\n            raise ValueError(\"partie "
             "de réglage chiffrée\")\n        ancienne_aucune = aucune and not remplies\n", ["T19"],
             "l'arrêt d'avant A-1106 remis : une version « aucune » chiffrée est refusée (T19c renversé)"),
+    # S43 RECALÉ le 05-12-2026 (lot essai-largeur ; ROUGES_REU9B C2) : le tuple CHIFFRES_D_UNE_VERSION a pris les
+    # trois colonnes E4-2 (lot E4-2) ; la parenthèse fermante ne suit plus la seconde colonne « à part ». Même
+    # intention : retirer les deux colonnes « à part » du tuple.
     "S43": (P_TRI, '"gain_net_euros_70",\n                          "operations_a_part_fin_des_donnees", '
-                   '"gain_net_euros_a_part_fin_des_donnees")', '"gain_net_euros_70")', ["T17"],
+                   '"gain_net_euros_a_part_fin_des_donnees",', '"gain_net_euros_70",', ["T17"],
             "les doublons ignorent les deux colonnes « à part » (m-1)"),
     # S44 et S45 RECALÉS le 14-11-2026 (CARNET partie 1) : l'empreinte du tri n'existe plus ; « aucune » et « sans stop »
     # s'écrivent par leur mot dans la SEULE empreinte, celle du juge — même intention : sans ce mot, le tri s'arrête.
@@ -403,16 +410,22 @@ def lire(chemin):
     return list(r.fieldnames), list(r)
 
 
-def fausse_racine(registre_texte=None, provisoire=None, autres=None):
+def fausse_racine(registre_texte=None, provisoire=None, autres=None, largeur_d_essai=True, dans=None):
     """Fabrique une racine en MIROIR du dépôt, où seuls quelques fichiers sont remplacés.
     ① RÔLE — Faire varier le critère ou le registre des stratégies sans toucher la racine.
     ② CONTEXTE D'APPEL — La famille TRI.
     ③ ENTRÉE — `registre_texte` : le texte du REGISTRE des règles (un texte sans marque si None) · `provisoire` :
-      (champs, lignes) du fichier du seuil, ou None pour l'ôter · `autres` : {chemin relatif : texte} à remplacer.
+      (champs, lignes) du fichier du seuil, ou None pour l'ôter · `autres` : {chemin relatif : texte} à remplacer ·
+      `largeur_d_essai` : vrai par défaut — le fichier des seuils en attente est ÉCRIT (copie du vrai, jamais un lien)
+      et la largeur d'essai y est posée par `poser_une_largeur_d_essai` du banc de la racine (lot essai-largeur,
+      05-12-2026) · `dans` : le dossier parent de la fausse racine (None : un `dossier()` sous /tmp).
     ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : le chemin de la fausse racine. [rend: 1]
     ⑥ TRAITEMENT — ① chaque fichier remplacé est écrit ; ② chaque dossier de la racine (hors .git) est un vrai
       dossier ; les fichiers de `programmes/` sont COPIÉS (5,5 Mo) ; chaque autre fichier est un lien symbolique
-      vers celui de la racine.
+      vers celui de la racine ; ③ avec `largeur_d_essai`, poser la largeur d'essai (superviseur R-759 du 05-12-2026,
+      condition ⑤ : « une aide commune, pas onze copies » ; sans elle, TRIER rend 1 « EN ATTENTE DU BANC », 15 cas
+      rouges au passage GitHub 47461819801). Le fichier des seuils DOIT être écrit : un lien serait refusé par
+      l'écrivain (condition ①-1), et c'est voulu.
     ⑦ UNITÉ — — ⑧ POURQUOI — Depuis le 12-11-2026, le tri relit le registre des stratégies, le juge, le module de
       jugement et les cours (N1) : une racine minimale ne suffit plus, et le disque ne permet pas une copie.
     ⑨ CE QUI CLOCHE — `trouver` du juge ne descend pas dans un dossier qui est un lien : tous les dossiers sont
@@ -421,10 +434,17 @@ def fausse_racine(registre_texte=None, provisoire=None, autres=None):
       `donnees/types_de_marche/` aussi (le figé lu par JOUER, refusé « hors de la racine » s'il est un lien).
     ⑩ EFFET — Écrit des fichiers et des liens temporaires. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
-    d = dossier()
+    if dans is None:
+        d = dossier()
+    else:
+        d = tempfile.mkdtemp(prefix="tri_racine_d_essai_", dir=dans)
+        DOSSIERS.append(d)
     remplaces = {"gouvernance/REGISTRE_REGLES.md":
                  registre_texte if registre_texte is not None else "# REGISTRE\nAucun seuil du tri ici.\n",
                  "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv": None}
+    if largeur_d_essai:
+        remplaces[SEUILS_EN_ATTENTE] = open(os.path.join(RACINE, SEUILS_EN_ATTENTE), encoding="utf-8",
+                                            newline="").read()
     remplaces.update(autres or {})
     for rep_, dossiers, fichiers in os.walk(RACINE):
         dossiers[:] = [x for x in dossiers if x != ".git"]
@@ -447,7 +467,62 @@ def fausse_racine(registre_texte=None, provisoire=None, autres=None):
             open(os.path.join(d, k), "w", encoding="utf-8").write(texte)
     if provisoire is not None:
         ecrire(os.path.join(d, "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv"), *provisoire)
+    if largeur_d_essai:
+        banc().poser_une_largeur_d_essai(d)
     return d
+
+
+SEUILS_EN_ATTENTE = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
+_BANC, _RACINE_D_ESSAI = [], []
+
+
+def banc():
+    """Charge, une fois, le banc des stratégies simulées de la racine (l'écrivain de la largeur d'essai).
+    ① RÔLE — Atteindre `poser_une_largeur_d_essai` et `LARGEUR_D_ESSAI` (R-708 : un seul écrivain, on l'importe).
+    ② CONTEXTE D'APPEL — `fausse_racine`, ③bis de T1. ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — Le banc existe sous la racine.
+    ⑤ SORTIE — UNE valeur : le module. [rend: 1] ⑥ TRAITEMENT — `spec_from_file_location`, nom privé, mis en cache.
+    ⑦ UNITÉ — — ⑧ POURQUOI — Le banc de la RACINE, pas une copie sabotée d'un autre programme. ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Exécute le haut du banc. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    if not _BANC:
+        sp = importlib.util.spec_from_file_location(
+            "banc_epreuve_tri", os.path.join(RACINE, "programmes", "BANC_DES_STRATEGIES_SIMULEES.py"))
+        m = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(m)
+        _BANC.append(m)
+    return _BANC[0]
+
+
+def racine_d_essai():
+    """Rend LA racine où le tri s'éprouve : un miroir du dépôt au VRAI REGISTRE, au VRAI seuil provisoire, et dont la
+    ligne de la largeur porte la largeur d'ESSAI.
+    ① RÔLE — Remplacer « . » (la racine elle-même, dont la ligne vaut « EN ATTENTE DU BANC (A-1301) ») dans chaque
+      lancement du tri (superviseur R-759 du 05-12-2026, condition ⑤ ; ROUGES_REU9B, C1 : 15 cas de Tri rouges par la
+      seule garde E4-2). ② CONTEXTE D'APPEL — Chaque `lancer(P_TRI, racine_d_essai(), …)`.
+    ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — La racine porte le REGISTRE, le seuil provisoire et le fichier des seuils.
+    ⑤ SORTIE — UNE valeur : le chemin (le même pour tout le processus). [rend: 1]
+    ⑥ TRAITEMENT — ① `fausse_racine(<texte du vrai REGISTRE>, None, {seuil provisoire : <son vrai texte>}, dans=<le
+      dossier PARENT de la racine>)`, qui pose la largeur d'essai · ② vérifier qu'un chemin relatif à la racine s'y
+      résout au même fichier (sonde : le dossier des fichiers temporaires) · ③ mettre en cache.
+    ⑦ UNITÉ — — ⑧ POURQUOI — Le tri résout `cours_joues` RELATIVEMENT à la racine qu'on lui passe ; les résultats du
+      vrai JOUER (T1, T16, T17, T30) l'écrivent relativement à la racine : une sœur de la racine (même parent) les
+      résout au même fichier, quelle que soit la profondeur (sur GitHub la racine est une copie de CERTIFIER).
+    ⑨ CE QUI CLOCHE — Le parent de la racine doit être inscriptible ; s'il est dans un dépôt git dont l'origine est le
+      dépôt commun, l'écrivain REFUSE (bruyant : « famille interrompue »), jamais une fuite.
+    ⑩ EFFET — Écrit une fausse racine à côté de la racine (effacée à la fin). ⑪ TERMINAISON — Rend la main ou lève.
+      [sort: non]
+    """
+    if not _RACINE_D_ESSAI:
+        p_prov = "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv"
+        d = fausse_racine(open(os.path.join(RACINE, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8").read(), None,
+                          {p_prov: open(os.path.join(RACINE, p_prov), encoding="utf-8").read()},
+                          dans=os.path.dirname(RACINE))
+        sonde = dossier()
+        if os.path.realpath(os.path.join(d, os.path.relpath(sonde, RACINE))) != os.path.realpath(sonde):
+            raise RuntimeError("racine d'essai %s : un chemin relatif à la racine %s ne s'y résout pas au même fichier"
+                               % (d, RACINE))
+        _RACINE_D_ESSAI.append(d)
+    return _RACINE_D_ESSAI[0]
 
 
 def resultats_reels():
@@ -540,14 +615,20 @@ def volume(champs_contrat, n=None, **changer):
       à remplacer sur toutes les lignes. ④ CONDITIONS D'ENTRÉE — Le fichier réel existe.
     ⑤ SORTIE — UNE valeur : la liste des lignes. [rend: 1]
     ⑥ TRAITEMENT — Colonnes « _70 » recopiées de la période entière ; conditions communes VRAIES (fiche
-      IND-001-RETEST au registre, maître, sa frontière), par `conditions_reelles`.
+      IND-001-RETEST au registre, maître, sa frontière), par `conditions_reelles` ; cases E4-2 NEUTRES (p70 1e-06,
+      p_hasard_70 0.005, tirages lus au module, versions de l'essai = lignes fabriquées), sauf `changer`.
     ⑦ UNITÉ — — ⑧ POURQUOI — Le compte et les refus ne dépendent pas de la coupure ; ce fichier est FABRIQUÉ et dit.
     ⑨ CE QUI CLOCHE — Voir l'en-tête, ⑨ ③. ⑩ EFFET — Lit des fichiers. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     empreinte_maitre, frontiere, bornes = conditions_reelles()
     _, reel = lire(os.path.join(RACINE, REEL_ANCIEN))
+    if "tirages" not in FIXTURE:
+        sys.path.insert(0, os.path.join(RACINE, "programmes"))
+        import MODULE_CONTROLE_2_DU_HASARD as C2_
+        FIXTURE["tirages"] = C2_.TIRAGES_DU_FILTRE_LARGE      # LU, pas « 199 » en clair (R-708)
+    garde = reel[:n] if n else reel
     lignes = []
-    for l in reel[:n] if n else reel:
+    for l in garde:
         x = dict(l, periode_debut=bornes[0], fin_ecrite_dans_la_fiche=bornes[1], cours_joues="donnees/cours_maitre.csv",
                  empreinte_des_cours=empreinte_maitre, frontiere_70_30=frontiere, embargo_seances="21",
                  operations_70=l["operations"], reussite_pourcents_exacte_70=l["reussite_pourcents_exacte"],
@@ -556,9 +637,13 @@ def volume(champs_contrat, n=None, **changer):
                  operations_a_part_fin_des_donnees="0", gain_net_euros_a_part_fin_des_donnees="0.00",
                  # la condition 3 de l'étape 4 (réunion 2, E4-3) : FABRIQUÉE à zéro type perdant — le compte et les refus
                  # éprouvés ici n'en dépendent pas ; sa propre épreuve est EPREUVES_DE_LA_REUNION_2_E4 (E43)
-                 types_perdants_70="0")
-        if n:
-            x["versions_dans_l_essai"] = str(n)
+                 types_perdants_70="0",
+                 # E4-2 (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑦ ③) : FABRIQUÉES
+                 # NEUTRES pour les comptes éprouvés ici — p70 1e-06 (sous 1/N pour tout N ≤ 10⁶), p_hasard_70 0.005
+                 # (= 1/200, la plus petite valeur atteignable à 199 tirages : une valeur RÉELLEMENT possible), les
+                 # tirages du filtre large LUS au module ; l'exclusion par les barres est l'affaire de l'épreuve E4-2
+                 p70="1e-06", p_hasard_70="0.005", tirages_hasard_70=str(FIXTURE["tirages"]),
+                 versions_dans_l_essai=str(len(garde)))
         x.update(changer)
         lignes.append({c: x.get(c, "") for c in champs_contrat})   # l'empreinte des réglages : posée par `ecrire`
     return lignes
@@ -579,7 +664,7 @@ def famille_tri():
     C = list(contrat.RESULTATS_DES_VERSIONS)
     if voulu("T0"):
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, REEL_ANCIEN)
+        c, s = lancer(P_TRI, racine_d_essai(), out, REEL_ANCIEN)
         noter("T0 vrai fichier d'avant le 11-11-2026 (9 800 versions, sans partie de réglage) : refusé",
               c == 1 and "champs absents" in s and "operations_70" in s and not os.path.exists(out), s)
     STATUT_DU_DEPOT = lire(os.path.join(RACINE, "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv"))[1][0]["statut"]
@@ -589,9 +674,30 @@ def famille_tri():
         _, alt = lire(F["resultats_altere"])
     if voulu("T1"):
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, F["resultats"])
+        c, s = lancer(P_TRI, racine_d_essai(), out, F["resultats"])
+        # ③bis (superviseur R-759 du 05-12-2026, condition ⑦) : les VRAIS résultats de JOUER portent de vraies p70 et
+        # p_hasard_70 ; l'attendu applique les deux barres d'E4-2, RÉÉCRITES ICI (mandat inversé, jamais l'appel de
+        # TRIER) : p70 < 1/N strict, N = versions essayées ; p_hasard_70 < largeur strict ; 1/tirages < largeur ; case
+        # vide → écartée. La largeur est LUE dans la racine d'essai.
+        sys.path.insert(0, os.path.join(RACINE, "programmes"))
+        import MODULE_CONTROLE_2_DU_HASARD as C2_
+        larg = C2_.largeur_du_filtre_large(racine_d_essai())[0]
+        n_ess = len({l["empreinte_des_reglages"] for l in reel})
+
+        def e42(l):
+            """①barres E4-2 ②T1 ③ligne ④— ⑤vrai/faux ⑥comparaisons strictes ⑦probabilités ⑧③bis ⑨— ⑩— ⑪rend.
+            [rend: 1] [sort: non]"""
+            try:
+                p70, ph, tir = float(l["p70"]), float(l["p_hasard_70"]), int(l["tirages_hasard_70"])
+            except (KeyError, TypeError, ValueError):
+                return False
+            return larg is not None and tir > 0 and p70 < 1.0 / n_ess and ph < larg and 1.0 / tir < larg
         att = {l["id_version"] for l in reel if int(l["operations_70"]) > 0 and float(l["gain_net_euros_70"]) > 0
-               and l.get("types_perdants_70") == "0"}     # réunion 2 : la condition 3 de l'étape 4 (E4-3)
+               and l.get("types_perdants_70") == "0"     # réunion 2 : la condition 3 de l'étape 4 (E4-3)
+               and e42(l)}
+        noter("T1z la fixture réelle retient au moins une version sous les barres d'E4-2 (largeur d'essai %r, N %d) : "
+              "sinon T1 ne prouve rien" % (larg, n_ess), bool(att),
+              [(l["id_version"], l.get("p70"), l.get("p_hasard_70"), l.get("tirages_hasard_70")) for l in reel])
         _, tri = lire(out) if c == 0 else ([], [])
         noter("T1 vrai fichier de JOUER (3 versions) : retenues = gain_70 > 0 calculé à part, 3 essayées, critère "
               "provisoire annoncé", c == 0 and len(reel) == 3 and {l["id_version"] for l in tri} == att and att
@@ -630,7 +736,7 @@ def famille_tri():
                       gain_net_euros_70=l["gain_net_euros_70"] if attendu == "compte" else "-999.00") for l in reel]
             f_b = ecrire(os.path.join(dossier(), "R_%s.csv" % nom), champs_r, b)
             out = os.path.join(dossier(), "TRI.csv")
-            c, s = lancer(P_TRI, ".", out, F["resultats"], f_b)
+            c, s = lancer(P_TRI, racine_d_essai(), out, F["resultats"], f_b)
             if attendu == "arret":
                 noter("T32 cas t4 : module au CODE changé (empreinte de la fiche %s ≠ %s), mêmes tp/sl/horizon/univers, "
                       "chiffres différents : ARRÊT (conditions de jeu différentes)" % (e_b, e_fiche),
@@ -646,7 +752,7 @@ def famille_tri():
                 f_a = ecrire(os.path.join(dossier(), "R_T34_A.csv"), champs_r, a_vide)
                 f_b2 = ecrire(os.path.join(dossier(), "R_T34_B.csv"), champs_r, b_vide)
                 out = os.path.join(dossier(), "TRI.csv")
-                c, s = lancer(P_TRI, ".", out, f_a, f_b2)
+                c, s = lancer(P_TRI, racine_d_essai(), out, f_a, f_b2)
                 noter("T34 cas de Cowork : empreinte de la fiche VIDE dans les deux fichiers, module au code changé : ARRÊT",
                       c == 1 and "empreinte_de_la_fiche illisible" in s and not os.path.exists(out), s)
     if voulu("T31"):
@@ -655,7 +761,7 @@ def famille_tri():
             f = ecrire(os.path.join(dossier(), "R31.csv"), C,
                        [peu[0], dict(peu[1], empreinte_des_reglages=gate, _garder_l_empreinte=True), peu[2]])
             out = os.path.join(dossier(), "TRI.csv")
-            c, s = lancer(P_TRI, ".", out, f)
+            c, s = lancer(P_TRI, racine_d_essai(), out, f)
             noter("T31 empreinte des réglages « %s » : ARRÊT (seize hexadécimaux attendus)" % gate,
                   c == 1 and "empreinte_des_reglages illisible" in s and not os.path.exists(out), s)
     if voulu("T30"):
@@ -667,8 +773,8 @@ def famille_tri():
                                                                            for b in alt]
         apres_frontiere = bool(F["date_alteree"]) and all(x["frontiere_70_30"] < F["date_alteree"] for x in reel)
         o1, o2 = os.path.join(dossier(), "TRI.csv"), os.path.join(dossier(), "TRI.csv")
-        c1, s1 = lancer(P_TRI, ".", o1, F["resultats"])
-        c2, s2 = lancer(P_TRI, ".", o2, F["resultats_altere"])
+        c1, s1 = lancer(P_TRI, racine_d_essai(), o1, F["resultats"])
+        c2, s2 = lancer(P_TRI, racine_d_essai(), o2, F["resultats_altere"])
         garde = lambda f: [{k: v for k, v in l.items() if k in contrat.COLONNES_DU_TRI or k == "id_version"}
                            for l in lire(f)[1]]
         noter("T30 la PREMIÈRE séance après la frontière altérée (%s) : rien ne change, ni la période jouée ni le choix du "
@@ -683,7 +789,7 @@ def famille_tri():
         f2 = ecrire(os.path.join(d, "R_E02.csv"), C, [dict(l, essai="E02", id_version=l["id_version"].replace(
             "-E01-", "-E02-")) for l in e01])
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, f1, f2)
+        c, s = lancer(P_TRI, racine_d_essai(), out, f1, f2)
         _, tri = lire(out) if c == 0 else ([], [])
         noter("T2 la même combinatoire recopiée sous E02 : comptée UNE fois (9800), « 9800 version(s) en double »",
               c == 0 and "9800 version(s) en double" in s and tri and all(l["variantes_essayees"] == "9800" for l in tri)
@@ -691,12 +797,30 @@ def famille_tri():
         f3 = ecrire(os.path.join(d, "R_E03.csv"), C, [dict(l, essai="E03", tp=repr(float(l["tp"]) + 0.005), id_version=l["id_version"].replace(
             "-E01-", "-E03-")) for l in e01])
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, f1, f3)
+        c, s = lancer(P_TRI, racine_d_essai(), out, f1, f3)
         _, tri = lire(out) if c == 0 else ([], [])
         # FABRIQUÉ : E03 = chaque objectif décalé d'un demi-point, toutes les versions diffèrent de celles de E01
-        noter("T2b deux essais aux réglages différents : 19600 versions essayées, « E01+E03 »",
-              c == 0 and tri and all(l["variantes_essayees"] == "19600" and l["essais_comptes"] == "E01+E03"
-                                     for l in tri), s)
+        # RENVERSÉ le 05-12-2026 (lot essai-largeur ; ROUGES_REU9B C3 ; garde « essais réunis » d'E4-2, voulue —
+        # superviseur R-759 du 05-12-2026, §3.2, épreuve E5g d'E4-2) : chaque essai a calculé p70 au seuil 1/9800 ;
+        # réunis, N = 19600 exige un p70 calculé pour 19600 → ARRÊT, rien d'écrit.
+        noter("T2b deux essais aux réglages différents, p70 calculé pour 9800 chacun : ARRÊT (E4-2) « essais réunis »",
+              c == 1 and "ARRÊT (E4-2)" in s and "19600 versions essayées" in s and "essais réunis" in s
+              and not os.path.exists(out), s)
+        # T2b-19600 : le compte de 19600 versions, sous E4-2. Deux FICHIERS ne peuvent plus porter 19600 : TRIER exige
+        # que chaque fichier annonce exactement ses propres lignes (`lire_les_resultats`, « annonce … versions et en
+        # porte … » ; mesuré au premier essai de ce cas, le 05-12-2026). Un essai de 19600 versions s'écrit donc en UN
+        # fichier : E01 et ses 9800 objectifs décalés d'un demi-point, sous des identifiants distincts, p70 calculé pour
+        # 19600 (versions_dans_l_essai FABRIQUÉ à 19600) → 19600 versions essayées, essai « E01 ».
+        dec = [dict(l, tp=repr(float(l["tp"]) + 0.005), id_version=l["id_version"].replace("-E01-", "-E01D-"))
+               for l in e01]
+        f19 = ecrire(os.path.join(d, "R_E01_19600.csv"), C,
+                     [dict(l, versions_dans_l_essai="19600") for l in e01 + dec])
+        out = os.path.join(dossier(), "TRI.csv")
+        c, s = lancer(P_TRI, racine_d_essai(), out, f19)
+        _, tri = lire(out) if c == 0 else ([], [])
+        noter("T2b-19600 un essai de 19600 versions, p70 calculé pour 19600 : 19600 versions essayées, « E01 »",
+              c == 0 and tri and "VERSIONS ESSAYÉES : 19600" in s
+              and all(l["variantes_essayees"] == "19600" and l["essais_comptes"] == "E01" for l in tri), s)
         # D4 : CHAQUE colonne commune du contrat, changée seule dans l'essai E03, fait refuser (propriété du contrat)
         for col in contrat.COLONNES_COMMUNES_A_UN_TRI:
             # une empreinte de la fiche AUTRE mais BIEN FORMÉE (seize hexadécimaux) : « AUTRE » serait arrêté par le
@@ -704,14 +828,14 @@ def famille_tri():
             autre = "f" * 16 if col == "empreinte_de_la_fiche" else "AUTRE"
             f4 = ecrire(os.path.join(d, "R_%s.csv" % col), C, volume(C, n=5, essai="E04", **{col: autre}))
             out = os.path.join(dossier(), "TRI.csv")
-            c, s = lancer(P_TRI, ".", out, ecrire(os.path.join(d, "R5.csv"), C, volume(C, n=5)), f4)
+            c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(d, "R5.csv"), C, volume(C, n=5)), f4)
             noter("T2c « %s » différent entre deux essais : refus, rien d'écrit" % col,
                   c == 1 and "mêmes conditions" in s and col in s and not os.path.exists(out), s)
     if voulu("T3"):
         f = ecrire(os.path.join(dossier(), "R5.csv"), C, volume(C, n=5))
-        c, s = lancer(P_TRI, ".", os.path.join(dossier(), "T.csv"), f, f)
+        c, s = lancer(P_TRI, racine_d_essai(), os.path.join(dossier(), "T.csv"), f, f)
         noter("T3 le même fichier deux fois : refus", c == 1 and "donné deux fois" in s, s)
-        c, s = lancer(P_TRI, ".", os.path.join(dossier(), "T.csv"), f, os.path.join(dossier(), "x.csv"))
+        c, s = lancer(P_TRI, racine_d_essai(), os.path.join(dossier(), "T.csv"), f, os.path.join(dossier(), "x.csv"))
         noter("T3b un fichier de résultats absent : refus", c == 1 and "ARRÊT" in s, s)
     reg = ("# REGISTRE\n### LES SEUILS DU TRI DES VARIANTES\n\n| colonne | comparaison | valeur | source |\n"
            "|---|---|---|---|\n| operations_70 | >= | 100 | épreuve |\n| gain_net_euros_70 | > | 0 | épreuve |\n\nfin\n")
@@ -782,7 +906,7 @@ def famille_tri():
                 continue
             f = ecrire(os.path.join(d, "R_%d.csv" % len(CAS)), ch, lignes)
             out = os.path.join(dossier(), "TRI.csv")
-            c, s = lancer(P_TRI, ".", out, f)
+            c, s = lancer(P_TRI, racine_d_essai(), out, f)
             noter(nom + " : refus", c == 1 and frag in s and not os.path.exists(out), s)
     if voulu("T13"):
         T = module(P_TRI, "tri_epreuve")
@@ -862,7 +986,7 @@ def famille_tri():
         champs_r, r = lire(F["resultats"])
         d = dossier()
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, ecrire(os.path.join(d, "R_2099.csv"), champs_r,
+        c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(d, "R_2099.csv"), champs_r,
                                               [dict(l, frontiere_70_30="2099-01-01") for l in r]))
         noter("T16a frontière réécrite (2099-01-01) : refus, la frontière de la fiche au registre est nommée",
               c == 1 and "frontière 70/30 des résultats 2099-01-01" in s and r[0]["frontiere_70_30"] in s
@@ -895,7 +1019,7 @@ def famille_tri():
         cc2[k] = dict(cc[k], close=repr(float(cc[k]["close"]) * 1.01))
         f_c2 = ecrire(os.path.join(d, "cours_modifies.csv"), ch_c, cc2)
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, ecrire(os.path.join(d, "R_cours.csv"), champs_r,
+        c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(d, "R_cours.csv"), champs_r,
                                               [dict(l, cours_joues=os.path.relpath(f_c2, RACINE)) for l in r]))
         noter("T16c une séance DANS la période de la fiche modifiée depuis le jeu (%s) : refus" % cc[k]["date"],
               c == 1 and "soit les cours de la période ont changé" in s and "à rejouer" in s
@@ -903,7 +1027,7 @@ def famille_tri():
         # M2 : une séance AJOUTÉE après la fin de la fiche (le maître grandit chaque soir) : accepté
         f_c3 = ecrire(os.path.join(d, "cours_allonges.csv"), ch_c, cc + [dict(cc[-1], date="2026-07-21")])
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, ecrire(os.path.join(d, "R_allonge.csv"), champs_r,
+        c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(d, "R_allonge.csv"), champs_r,
                                               [dict(l, cours_joues=os.path.relpath(f_c3, RACINE)) for l in r]))
         noter("T16d une séance AJOUTÉE après la fin de la fiche (le maître grandit chaque soir) : accepté (M2)",
               c == 0 and os.path.exists(out), s)
@@ -915,7 +1039,7 @@ def famille_tri():
         cc3[k2] = dict(cc[k2], close=repr(float(cc[k2]["close"]) * 1.01))
         f_c4 = ecrire(os.path.join(d, "cours_apres_fin.csv"), ch_c, cc3)
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, ecrire(os.path.join(d, "R_apres_fin.csv"), champs_r,
+        c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(d, "R_apres_fin.csv"), champs_r,
                                               [dict(l, cours_joues=os.path.relpath(f_c4, RACINE)) for l in r]))
         noter("T16e une séance modifiée APRÈS la fin de la fiche (%s, la fin est le %s) : accepté (m3)"
               % (cc[k2]["date"], fin_f), c == 0 and os.path.exists(out) and cc[k2]["date"] < cc[-1]["date"], s)
@@ -926,20 +1050,20 @@ def famille_tri():
         f2 = ecrire(os.path.join(d, "R_E02.csv"), champs_r, [dict(l, essai="E02", id_version=l["id_version"].replace(
             "-E01-", "-E02-"), gain_net_euros_70="-999.00") for l in r])
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, F["resultats"], f2)
+        c, s = lancer(P_TRI, racine_d_essai(), out, F["resultats"], f2)
         noter("T17 mêmes réglages, chiffres différents dans deux essais : ARRÊT qui nomme les deux fichiers (N3)",
               c == 1 and "chiffres différents" in s and "R.csv" in s and "R_E02.csv" in s and not os.path.exists(out), s)
         f3 = ecrire(os.path.join(d, "R_E03.csv"), champs_r, [dict(l, essai="E03", id_version=l["id_version"].replace(
             "-E01-", "-E03-")) for l in r])
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, F["resultats"], f3)
+        c, s = lancer(P_TRI, racine_d_essai(), out, F["resultats"], f3)
         noter("T17b mêmes réglages, mêmes chiffres : comptés une fois", c == 0 and "3 version(s) en double" in s, s)
         # m-1 (relecteur neuf E1F phase 2) : mêmes réglages, mêmes chiffres, mais positions « à part » différentes
         f4 = ecrire(os.path.join(d, "R_E04.csv"), champs_r, [dict(l, essai="E04", id_version=l["id_version"].replace(
             "-E01-", "-E04-"), operations_a_part_fin_des_donnees="1", gain_net_euros_a_part_fin_des_donnees="-5.00")
             for l in r])
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, F["resultats"], f4)
+        c, s = lancer(P_TRI, racine_d_essai(), out, F["resultats"], f4)
         noter("T17c mêmes réglages, mêmes chiffres, positions « à part » différentes : ARRÊT (m-1)",
               c == 1 and "chiffres différents" in s and "R_E04.csv" in s and not os.path.exists(out), s)
     if voulu("T18"):
@@ -984,7 +1108,7 @@ def famille_tri():
         for nom, mauvaise, frag in cas19:
             f = ecrire(os.path.join(dossier(), "R19.csv"), C, [peu[0], mauvaise, peu[2]])
             out = os.path.join(dossier(), "TRI.csv")
-            c, s = lancer(P_TRI, ".", out, f)
+            c, s = lancer(P_TRI, racine_d_essai(), out, f)
             noter(nom + " : ARRÊT", c == 1 and frag in s and not os.path.exists(out), s)
         # T19c RENVERSÉ LE 28-11-2026 (réunion I1) : depuis A-1106 (purge « sans délai », lot L1CORR2), une version
         # « aucune » est JOUÉE et sa partie de réglage CHIFFRÉE ; le tri la lit comme une durée chiffrée, sans arrêt
@@ -993,13 +1117,13 @@ def famille_tri():
                    [peu[0], dict(peu[1], horizon="aucune", operations_70="5", gain_net_euros_70="100.00",
                                  reussite_pourcents_exacte_70="60.000000", embargo_seances="21"), peu[2]])
         out = os.path.join(dossier(), "TRI19c.csv")
-        c, s = lancer(P_TRI, ".", out, f)
+        c, s = lancer(P_TRI, racine_d_essai(), out, f)
         noter("T19c « aucune » avec une partie de réglage chiffrée (A-1106) : LUE, pas d'arrêt", c == 0
               and os.path.exists(out) and "partie de réglage chiffrée" not in s, s)
     if voulu("T14"):
         out = os.path.join(dossier(), "TRI.csv")
         open(out, "w").close()
-        c, s = lancer(P_TRI, ".", out, ecrire(os.path.join(dossier(), "R5.csv"), C, volume(C, n=5)))
+        c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(dossier(), "R5.csv"), C, volume(C, n=5)))
         noter("T14 fichier trié déjà présent : refus", c == 1 and "existe déjà" in s, s)
     if voulu("T15"):
         peu = volume(C, n=3)
@@ -1008,7 +1132,7 @@ def famille_tri():
                    univers=",".join(reversed(peu[0]["univers"].split(","))))
         f = ecrire(os.path.join(dossier(), "R3.csv"), C, peu[:2] + [cop])
         out = os.path.join(dossier(), "TRI.csv")
-        c, s = lancer(P_TRI, ".", out, f)
+        c, s = lancer(P_TRI, racine_d_essai(), out, f)
         _, tri = lire(out) if c == 0 else ([], [])
         noter("T15 mêmes réglages sous un autre identifiant (univers dans un autre ordre) : 2 versions essayées",
               c == 0 and "1 version(s) en double" in s and all(l["variantes_essayees"] == "2" for l in tri), s)
@@ -1531,13 +1655,102 @@ def saboter(code):
     return cas
 
 
+def verdict_du_sabotage(parent, joues, code_fils, interrompu):
+    """Dit si un sabotage MORD : il doit faire rougir un cas VERT sans sabotage.
+    ① RÔLE — Le verdict du harnais (superviseur R-759 du 05-12-2026 à 03h58, condition ⑧ ; ROUGES_REU9B C4 : 14
+      sabotages comptés MORD sur des cas DÉJÀ rouges sans sabotage, au passage GitHub 47461819801).
+    ② CONTEXTE D'APPEL — `jouer_un_sabotage`, `epreuve_du_harnais`.
+    ③ ENTRÉE — `parent` : {nom du cas : tenu} du passage sans sabotage · `joues` : [(nom, tenu)] du fils ·
+      `code_fils` : son code · `interrompu` : vrai si une famille du fils a été interrompue.
+    ④ CONDITIONS D'ENTRÉE — Les noms de cas sont uniques (`noms_en_double` vide).
+    ⑤ SORTIE — DEUX valeurs : « MORD », « NON PROBANT » ou « NE MORD PAS » ; le détail (cas rougis, ou la raison).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① les cas joués par le fils qui étaient VERTS au parent · ② MORD si le fils rend 1, sans famille
+      interrompue, et qu'au moins un de ces cas est ÉCHEC chez lui · ③ NON PROBANT si TOUS les cas joués étaient
+      déjà ROUGES au parent · ④ NE MORD PAS sinon (y compris des cas inconnus du parent : nommés).
+    ⑦ UNITÉ — — ⑧ POURQUOI — Un sabotage qui « rougit » un cas déjà rouge ne prouve rien (E1 : « NON PROBANT » ; RG :
+      « NON ÉPROUVÉ (chemin vert rouge) ») ; NON PROBANT et NE MORD PAS rendent le code 1 (R-734).
+    ⑨ CE QUI CLOCHE — Un cas dont le NOM porte une valeur calculée qui change sous le sabotage n'est pas reconnu : il
+      est compté « inconnu du parent », jamais MORD par erreur.
+    ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    verts = [n for n, _ in joues if parent.get(n) is True]
+    rougis = [n for n, ok in joues if not ok and parent.get(n) is True]
+    inconnus = [n for n, _ in joues if n not in parent]
+    if code_fils == 1 and rougis and not interrompu:
+        return "MORD", "rougit (vert au parent) : " + rougis[0][:150]
+    if joues and not verts and not inconnus:
+        return "NON PROBANT", "les %d cas visés étaient déjà ROUGES sans sabotage" % len(joues)
+    return "NE MORD PAS", ("code %d ; interrompu %s ; %d cas verts au parent, aucun rougi ; inconnus du parent : %s"
+                           % (code_fils, interrompu, len(verts), [n[:60] for n in inconnus][:3]))
+
+
+def noms_en_double(cas):
+    """①relever ②main ③la liste CAS ④— ⑤la liste des noms vus plus d'une fois ⑥compter ⑦— ⑧condition ⑧ : le verdict
+    du harnais compare les cas PAR NOM ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    vus = {}
+    for n, _ in cas:
+        vus[n] = vus.get(n, 0) + 1
+    return sorted(n for n, k in vus.items() if k > 1)
+
+
+def jouer_un_sabotage(k, parent, env):
+    """Relance ce fichier sous UN sabotage et rend son verdict face au passage sans sabotage.
+    ① RÔLE — Un sabotage, un fils, un verdict. ② CONTEXTE D'APPEL — `main` (`--sabotages`), `epreuve_du_harnais`.
+    ③ ENTRÉE — `k` : la clé de SABOTAGES · `parent` : {nom : tenu} · `env` : l'environnement du fils.
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — TROIS valeurs : le verdict, le détail, les cas joués par le fils. [rend: 3]
+    ⑥ TRAITEMENT — ① écrire `parent` en JSON dans un `dossier()` ; son chemin passe au fils par
+      `EPREUVE_TRI_CAS_DU_PARENT` · ② lancer le fils (`--un-sabotage=k`) · ③ lire la ligne « CAS JOUÉS (JSON) » ·
+      ④ `verdict_du_sabotage`. ⑦ UNITÉ — Secondes (délai). ⑧ POURQUOI — Condition ⑧ du superviseur.
+    ⑨ CE QUI CLOCHE — Un fils qui n'écrit pas sa liste (plantage) : joués = [] → NE MORD PAS, code 1.
+    ⑩ EFFET — Lance un processus ; écrit un fichier temporaire. ⑪ TERMINAISON — Rend la main ; délai DELAI × 6.
+      [sort: non]
+    """
+    f = os.path.join(dossier(), "cas_du_parent.json")
+    with open(f, "w", encoding="utf-8") as h:
+        json.dump(parent, h, ensure_ascii=False)
+    r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), RACINE, "--un-sabotage=" + k],
+                       capture_output=True, text=True, timeout=DELAI * 6, env=dict(env, EPREUVE_TRI_CAS_DU_PARENT=f))
+    joues = []
+    for l in r.stdout.splitlines():
+        if l.startswith("CAS JOUÉS (JSON) : "):
+            joues = [tuple(x) for x in json.loads(l[len("CAS JOUÉS (JSON) : "):])]
+    v, detail = verdict_du_sabotage(parent, joues, r.returncode, "famille interrompue" in r.stdout)
+    if not joues:
+        detail += " ; sortie : " + (r.stdout + r.stderr)[-300:]
+    return v, detail, joues
+
+
+def epreuve_du_harnais(k, parent, env):
+    """Sabote le HARNAIS lui-même : un parent qui croit rouges les cas visés doit rendre NON PROBANT.
+    ① RÔLE — Prouver que le verdict compare au passage sans sabotage (superviseur R-759 du 05-12-2026, condition ⑧ :
+      « forcer le parent à croire T1 rouge → S7 doit passer de MORD à NON PROBANT »). ② CONTEXTE D'APPEL — `main`
+      (`--epreuve-du-harnais=S7`). ③ ENTRÉE — `k`, `parent`, `env`. ④ CONDITIONS D'ENTRÉE — Le passage parent a joué
+      les cas de `k`. ⑤ SORTIE — UNE valeur : vrai si le verdict honnête est MORD et le verdict faussé NON PROBANT.
+      [rend: 1] ⑥ TRAITEMENT — ① jouer le sabotage, verdict honnête · ② refaire le verdict avec un parent où chaque
+      cas joué par le fils est ROUGE. ⑦ UNITÉ — — ⑧ POURQUOI — Un harnais qui dirait MORD quoi qu'il arrive est une
+      décoration. ⑨ CE QUI CLOCHE — Le verdict faussé réutilise la sortie du même fils (un seul lancement).
+    ⑩ EFFET — Lance un processus. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    v, detail, joues = jouer_un_sabotage(k, parent, env)
+    faux_parent = dict(parent, **{n: False for n, _ in joues})
+    code_fils = 1 if any(not ok for _, ok in joues) else 0
+    v2, d2 = verdict_du_sabotage(faux_parent, joues, code_fils, False)
+    print("  HARNAIS %s : verdict honnête %s (%s) · parent qui croit rouges les %d cas visés : %s (%s)"
+          % (k, v, detail[:120], len(joues), v2, d2[:120]), flush=True)
+    return v == "MORD" and v2 == "NON PROBANT"
+
+
 def main(argv):
     """Joue les familles, puis les sabotages si demandé.
     ① RÔLE — Le verdict. ② CONTEXTE D'APPEL — Le bas du fichier. ③ ENTRÉE — `argv`.
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête. ⑤ SORTIE — UNE valeur : 0, 1 ou 2. [rend: 1]
-    ⑥ TRAITEMENT — ① vérifier la racine · ② en `--un-sabotage=` : saboter, ne jouer que les cas visés · ③ sinon jouer
-      les trois familles · ④ en `--sabotages` : relancer ce fichier une fois par sabotage (les résultats réels du
-      lancement parent sont prêtés aux sabotages du tri), exiger le code 1 · ⑤ effacer les dossiers.
+    ⑥ TRAITEMENT — ① vérifier la racine · ② en `--un-sabotage=` : saboter, ne jouer que les cas visés, écrire la
+      ligne « CAS JOUÉS (JSON) » · ③ sinon jouer les trois familles · ③bis exiger des noms de cas UNIQUES (doublon →
+      code 1, nommé) · ④ en `--sabotages` : relancer ce fichier une fois par sabotage (les résultats réels du
+      lancement parent sont prêtés aux sabotages du tri) ; verdict `verdict_du_sabotage` : seul MORD laisse le code
+      à 0 (lot essai-largeur, condition ⑧) · ④bis en `--epreuve-du-harnais=Sk` : les cas de Sk seuls, puis
+      `epreuve_du_harnais` · ⑤ effacer les dossiers.
     ⑦ UNITÉ — — ⑧ POURQUOI — Voir l'en-tête. ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Lance des programmes ; efface ses dossiers. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
@@ -1558,6 +1771,9 @@ def main(argv):
     for p in (P_TRI, P_JOUER, P_JUGE, P_MJ):
         CHEMINS[p] = os.path.join(RACINE, p)
     un = next((a.split("=", 1)[1] for a in argv if a.startswith("--un-sabotage=")), None)
+    harnais = next((a.split("=", 1)[1] for a in argv if a.startswith("--epreuve-du-harnais=")), None)
+    if harnais:
+        SELECTION = set(SABOTAGES[harnais][3])
     familles = (("TRI", "T", famille_tri), ("FIN", "F", famille_fin), ("JOUER", "J", famille_jouer))
     code = 1
     try:
@@ -1574,17 +1790,30 @@ def main(argv):
         tenus = sum(ok for _, ok in CAS)
         print("CAS : %d / %d tenus" % (tenus, len(CAS)))
         code = 0 if CAS and tenus == len(CAS) else 1
-        if "--sabotages" in argv and not un:
-            print("SABOTAGES — chacun doit faire rougir les cas qu'il vise :")
-            env = dict(os.environ, EPREUVE_TRI_RESULTATS=FIXTURE.get("dossier", ""))
+        doubles = noms_en_double(CAS)
+        if doubles:
+            print("NOMS DE CAS EN DOUBLE (le harnais compare par nom) : %s" % doubles)
+            code = 1
+        if un:
+            print("CAS JOUÉS (JSON) : " + json.dumps(CAS, ensure_ascii=False))
+            f_p = os.environ.get("EPREUVE_TRI_CAS_DU_PARENT")
+            if f_p and os.path.exists(f_p):
+                parent = json.load(open(f_p, encoding="utf-8"))
+                print("  cas VERTS au parent rougis ici : %s"
+                      % [n[:60] for n, ok in CAS if not ok and parent.get(n) is True][:5])
+        env = dict(os.environ, EPREUVE_TRI_RESULTATS=FIXTURE.get("dossier", ""))
+        parent = dict(CAS)
+        if harnais:
+            bon = epreuve_du_harnais(harnais, parent, env)
+            print("ÉPREUVE DU HARNAIS %s : %s" % (harnais, "TENUE" if bon else "ÉCHEC"))
+            code = 0 if bon and not doubles else 1
+        if "--sabotages" in argv and not un and not harnais:
+            print("SABOTAGES — chacun doit faire rougir un cas VERT sans sabotage (sinon NON PROBANT ou NE MORD PAS, "
+                  "code 1) :")
             for k in SABOTAGES:
-                r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), RACINE, "--un-sabotage=" + k],
-                                   capture_output=True, text=True, timeout=DELAI * 6, env=env)
-                echecs = [l.strip() for l in r.stdout.splitlines() if l.strip().startswith("ÉCHEC")]
-                mord = r.returncode == 1 and echecs and "famille interrompue" not in r.stdout
-                print("  %s %s (%s) : %s" % ("MORD   " if mord else "NE MORD PAS", k, SABOTAGES[k][4],
-                                             echecs[0][:170] if echecs else r.stdout[-300:]), flush=True)
-                code = code if mord else 1
+                v, detail, _j = jouer_un_sabotage(k, parent, env)
+                print("  %-11s %s (%s) : %s" % (v, k, SABOTAGES[k][4], detail[:200]), flush=True)
+                code = code if v == "MORD" else 1
     finally:
         for d in DOSSIERS:
             shutil.rmtree(d, ignore_errors=True)

@@ -52,7 +52,8 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG, fonction ③ ;
   fusionnée, la seule définition ; superviseur R-759 du 14-11-2026, CARNET partie 1, §4.2) : une même version recopiée sous un autre essai ne compte qu'une fois et n'est écrite
   qu'une fois si ses chiffres sont les mêmes ; des chiffres différents pour les mêmes réglages arrêtent tout ·
   ⑤bis (lot E4-2, A-1301) lire les deux barres de la ligne E4-2 de la grille — N = versions essayées, la largeur du
-  filtre large aux seuils en attente — et s'arrêter (code 1) si l'une ne tient pas · ⑥ écarter toute version sans
+  filtre large aux seuils en attente — et s'arrêter (code 1) si l'une ne tient pas ; AFFICHER la source de la largeur
+  (80 caractères : une largeur d'ESSAI d'épreuve s'y lit en clair ; lot essai-largeur, 05-12-2026) · ⑥ écarter toute version sans
   opération dans la partie de réglage, quel que soit le critère, et garder chaque autre version qui passe TOUTES les
   conditions (`passe_le_critere`, conditions de loi E4-3 et E4-2 comprises) · ⑦ écrire le fichier trié, par un fichier provisoire renommé à la fin · ⑧ afficher le bilan.
 ⑦ UNITÉ — Les colonnes gardent l'unité de JOUER_LES_VERSIONS : gains en EUROS pour 100 000 € par opération,
@@ -695,6 +696,12 @@ def main():
           % (critere, statut, source, par_fichier[0][0]["frontiere_70_30"]))
     print("CONDITIONS DE LOI E4-2 : p70 < 1/N = 1/%d = %.6g · jour au hasard des 70 %% : p < largeur %.6g (lue dans %s)"
           % (essayees, 1.0 / essayees, largeur, contrat.SEUILS_EN_ATTENTE_DU_REGISTRE))
+    # LA SOURCE DE LA LARGEUR, AFFICHÉE (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58,
+    # condition ④) : le tri NE REFUSE PAS une largeur d'essai — il ne sait pas s'il tourne dans une copie (la moulinette
+    # n'a pas de .git, A-861) ; le refus vit dans le radar du soir (audit_ecosysteme, maillon 10quater). Mais tout
+    # rapport de tri, y compris celui d'IND-001, porte ainsi en clair la marque d'une largeur d'essai qui aurait fui.
+    print("  SOURCE DE LA LARGEUR : %s" % (C2.J.table_des_seuils_en_attente(racine).get(C2.CLE_DU_FILTRE_LARGE, {})
+                                          .get("source", "")[:80]))
     if statut == STATUT_PROVISOIRE:
         print("  ⚠ CE SEUIL EST PROVISOIRE — %s (A-541 : « c'est Jean-Luc qui le fixe »)" % STATUT_PROVISOIRE)
     if doublons:

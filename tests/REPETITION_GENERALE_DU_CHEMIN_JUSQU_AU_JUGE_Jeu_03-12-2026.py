@@ -536,6 +536,13 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
     # « REFUSEE » n'est RÉFUTÉE que si le vrai fichier porte refutation_borne_haute (avant : la table synthétique la
     # portait, et la répétition atteignait RÉFUTÉE quand la porte réelle ne le pouvait pas)
     retirer_de_la_table_les_seuils_en_attente(D, source)
+    # E0 · LA LARGEUR D'ESSAI (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58, condition ⑤) :
+    # la vraie ligne vaut « EN ATTENTE DU BANC (A-1301) » et TRIER rend 1 sur elle (passage GitHub 47461819801 : les 8
+    # chemins rouges à « E2 trier », les 45 sabotages NON ÉPROUVÉS). Le SEUL écrivain d'essai (le banc de la source)
+    # la pose dans le dépôt JETABLE, ICI : avant S32 et avant E1, dont le commit « add -A » l'engage avec la mère dans
+    # ce dépôt, poussé à son nu LOCAL seulement. Il refuse le vrai dépôt (liens, dépôt commun, ligne déjà chiffrée).
+    charger(os.path.join(source, "programmes", "BANC_DES_STRATEGIES_SIMULEES.py"),
+            "banc_largeur_rg").poser_une_largeur_d_essai(D)
     if sabotage == "S32_refutation_illisible_au_fichier":   # la ligne du fichier rendue illisible : RÉFUTÉE perdue
         f_s = os.path.join(D, "donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
         texte_s = open(f_s, encoding="utf-8").read()
@@ -680,6 +687,33 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
         code, dit = lancer(W, ENCH, W, SID, ESSAI, *etape)
         exiger("E2 " + etape[0], code == 0, "code %d : %s" % (code, dit[-500:]))
         rel.append(("E2 " + etape[0], " ".join(l.strip() for l in dit.splitlines() if "COURS" in l)[:200] or "code 0"))
+    # E2 · LES BARRES D'E4-2, AFFICHÉES (lot essai-largeur ; superviseur R-759 du 05-12-2026, condition ⑦ ②) : p70,
+    # p_hasard_70 et 1/N de chaque version jouée, et les versions qui passent, RECALCULÉES ICI (p70 < 1/N, p_hasard_70 <
+    # largeur, 1/tirages < largeur, strictement ; case vide → écartée). Aucune → ROUGE nommé : c'est le TÉMOIN FACTICE
+    # qui est trop faible (renforcer son talent) — JAMAIS élargir la barre ni la largeur ; la décision remonte au Chat.
+    V2 = charger(os.path.join(W, "programmes", "VERIFIER_LA_CHAINE.py"), "verifier_rg_e42")
+    ch2 = V2.dossier(W, SID, ESSAI)
+    with open(os.path.join(ch2, V2.temoins(ch2)["2-assembler"][0]), encoding="utf-8") as f:
+        jouees = list(csv.DictReader(f))
+    larg = charger(os.path.join(D, "programmes", "MODULE_CONTROLE_2_DU_HASARD.py"),
+                   "c2_largeur_rg").largeur_du_filtre_large(W)[0]
+    n_e42 = len(jouees)
+
+    def passe_e42(r):
+        """①barres E4-2 ②E2 ③une ligne ④— ⑤vrai/faux ⑥comparaisons strictes, case vide → faux ⑦probabilités
+        ⑧condition ⑦ ② ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+        try:
+            p70, ph, tir = float(r["p70"]), float(r["p_hasard_70"]), int(r["tirages_hasard_70"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        return larg is not None and tir > 0 and p70 < 1.0 / n_e42 and ph < larg and 1.0 / tir < larg
+    rel.append(("E2 barres E4-2", "largeur lue %r (copie W) · 1/N = 1/%d = %.4f · %s" % (
+        larg, n_e42, 1.0 / max(1, n_e42), " ; ".join("%s p70 %s p_hasard_70 %s (%s tirages) %s" % (
+            r["id_version"][-4:], r.get("p70"), r.get("p_hasard_70"), r.get("tirages_hasard_70"),
+            "PASSE" if passe_e42(r) else "écartée") for r in jouees))))
+    exiger("E2 barres E4-2", any(passe_e42(r) for r in jouees),
+           "tri vide sous E4-2 (aucune version sous p70 < 1/N et p_hasard_70 < largeur) : le témoin factice est trop "
+           "faible — renforcer son talent, JAMAIS élargir la barre ni la largeur (décision au Chat) : %s" % rel[-1][1])
     if sabotage == "S2_tri_vide":                 # le tri ne retient plus rien : J1PREP doit refuser
         V = charger(os.path.join(W, "programmes", "VERIFIER_LA_CHAINE.py"), "verifier_rg")
         f_tri = os.path.join(V.dossier(W, SID, ESSAI), V.temoins(V.dossier(W, SID, ESSAI))["3-trier"][0])
