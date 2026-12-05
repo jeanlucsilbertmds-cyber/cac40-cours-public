@@ -59,7 +59,9 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG, fonction ③ ;
   si la largeur est une largeur d'ESSAI dans une racine que `BANC_DES_STRATEGIES_SIMULEES.racine_jetable` ne dit pas
   jetable · ⑥ écarter toute version sans
   opération dans la partie de réglage, quel que soit le critère, et garder chaque autre version qui passe TOUTES les
-  conditions (`passe_le_critere`, conditions de loi E4-3 et E4-2 comprises) · ⑦ écrire le fichier trié, par un fichier provisoire renommé à la fin · ⑧ afficher le bilan.
+  conditions (`passe_le_critere`, conditions de loi E4-3 et E4-2 comprises) · ⑦ écrire le fichier trié, par un fichier provisoire renommé à la fin · ⑧ afficher le bilan, dont
+  (superviseur R-759 REU10 §7, 05-12-2026) la ligne « ÉCARTÉES PAR BARRE » : chaque écartée comptée une fois, à la
+  PREMIÈRE barre qui l'écarte (BARRES_DU_TRI) ; une somme qui n'est pas le nombre des écartées → code 1.
 ⑦ UNITÉ — Les colonnes gardent l'unité de JOUER_LES_VERSIONS : gains en EUROS pour 100 000 € par opération,
   réussite en POURCENTS, opérations en NOMBRE ; le compte des versions essayées en VERSIONS.
 ⑧ POURQUOI — Des milliers de versions ne peuvent pas toutes passer le jugement complet, et plus on en essaie, plus
@@ -124,6 +126,18 @@ RAISON_CASE_VIDE = "case lue par le critère vide"
 # E4-2 (lot essai-e42, 05-12-2026 ; A-1301 ; superviseur R-759 du 05-12-2026, §3.2) : les raisons propres des deux moitiés
 RAISON_P70 = "p70 non mesurée (case vide ou hors de [0, 1])"
 RAISON_HASARD_70 = "jour au hasard des 70 % non mesuré (case vide, tirages illisibles ou trop peu nombreux : DÉL-D38)"
+# LES BARRES DU TRI, DANS L'ORDRE OÙ `passe_le_critere` LES JUGE (superviseur R-759 REU10 §7, 05-12-2026 : « TRIER
+# affiche au bilan le compte des écartées PAR BARRE — un programme le dit, pas une supposition »). Chaque version
+# écartée est comptée UNE fois, à la PREMIÈRE barre qui l'écarte (ne passe pas, ou ne se mesure pas) : la somme des
+# comptes est le nombre des écartées. « non mesurable » est la barre d'entrée (durée « aucune » d'avant A-1106, zéro
+# opération dans la partie de réglage).
+BARRE_NON_MESURABLE = "non mesurable"
+BARRE_E4_3 = "E4-3 (type de marché perdant)"
+BARRE_GAIN = "gain (critère du tri)"
+BARRE_P70 = "p70 < 1/N"
+BARRE_FILTRE_LARGE = "filtre large"
+BARRES_DU_TRI = (BARRE_NON_MESURABLE, BARRE_E4_3, BARRE_GAIN, BARRE_P70, BARRE_FILTRE_LARGE)
+MARQUE_DES_BARRES = "ÉCARTÉES PAR BARRE"
 # LES ESSAIS DÉCLARÉS D'UNE IDÉE (lot C9a, 05-12-2026 ; option 2 de C9-21, A-1309) : les tableaux des variables VALIDÉS
 # par Jean-Luc, entrée de DECLINER_LES_STRATEGIES, un par essai (« VARIABLES_DE_DECLINAISON_<STRATÉGIE>_<ESSAI>.csv »).
 DOSSIER_DES_DECLINAISONS = os.path.join("donnees", "combinatoires")
@@ -408,7 +422,19 @@ def lire_les_resultats(chemin, contrat):
     return lignes
 
 
-def passe_le_critere(ligne, conditions, barres):
+def _premiere_barre(barre, nom):
+    """Note `nom` dans la liste `barre` si elle est donnée et encore vide : la PREMIÈRE barre qui écarte une version.
+    ① RÔLE — le compte par barre du bilan (BARRES_DU_TRI). ② CONTEXTE D'APPEL — `passe_le_critere`, à chaque point où
+    une version cesse de passer. ③ ENTRÉE — `barre` (None, ou une liste que l'appelant passe vide) ; `nom` (une de
+    BARRES_DU_TRI). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — ajouter `nom` si la liste
+    existe et est vide. ⑦ UNITÉ — —. ⑧ POURQUOI — superviseur R-759 REU10 §7 : le tri dit quelle barre a vidé un tri ;
+    UNE barre par version, pour que la somme fasse le nombre des écartées. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — modifie
+    `barre`. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if barre is not None and not barre:
+        barre.append(nom)
+
+
+def passe_le_critere(ligne, conditions, barres, barre=None):
     """Dit si une version passe toutes les conditions du critère.
 
     ① RÔLE — La seule comparaison d'une version au seuil.
@@ -416,7 +442,10 @@ def passe_le_critere(ligne, conditions, barres):
     ③ ENTRÉE — `ligne` : une version · `conditions` : la liste rendue par `lire_le_critere` · `barres` : les deux
       barres d'E4-2 (lot essai-e42, 05-12-2026), un dictionnaire {« N » : le nombre de versions ESSAYÉES (entier ≥ 1),
       « largeur » : la largeur du filtre large lue par `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large`
-      (probabilité dans ]0, 1[)} — OBLIGATOIRE : la condition est de LOI, aucun appel ne s'en passe.
+      (probabilité dans ]0, 1[)} — OBLIGATOIRE : la condition est de LOI, aucun appel ne s'en passe · `barre`
+      (superviseur R-759 REU10 §7) : None, ou une liste VIDE qui reçoit le nom de la PREMIÈRE barre (BARRES_DU_TRI)
+      qui écarte la version ; elle reste vide si la version passe, et AUSSI aux deux sorties d'entrée (durée
+      « aucune » d'avant A-1106, zéro opération) : `main` les range alors en BARRE_NON_MESURABLE.
     ④ CONDITIONS D'ENTRÉE — La ligne a passé `lire_les_resultats` ; `barres` bien formé, sinon ValueError.
     ⑤ SORTIE — TROIS valeurs : vrai si TOUTES les conditions sont passées ; vrai si la version est « non
       mesurable » (elle ne passe pas) ; la RAISON, en texte (RAISON_AUCUNE, RAISON_ZERO, RAISON_CASE_VIDE, RAISON_P70,
@@ -468,12 +497,16 @@ def passe_le_critere(ligne, conditions, barres):
         passe, non_mesurable = False, True
     elif perdants > 0:
         passe = False
+    if not passe:
+        _premiere_barre(barre, BARRE_E4_3)
     for col, comp, val in conditions:
         x = nombre(ligne.get(col))
         if x is None:
             passe, non_mesurable = False, True
         elif not COMPARAISONS[comp](x, val):
             passe = False
+    if not passe:
+        _premiere_barre(barre, BARRE_GAIN)
     raisons = [RAISON_CASE_VIDE] if non_mesurable else []
     # E4-2 (lot essai-e42, 05-12-2026 ; ligne E4-2 de la grille R-505 v2 : « gain net et pas de justesse : p70 < 1/N, et
     # meilleur que le jour au hasard avec un filtre LARGE » ; A-781, A-1081, A-1301) : deux conditions de LOI, jugées par
@@ -488,6 +521,8 @@ def passe_le_critere(ligne, conditions, barres):
         raisons.append(RAISON_P70)
     elif _C2.juger_la_barre(p70, None, 1.0 / barres["N"])[0] != "PASSE":
         passe = False
+    if not passe:
+        _premiere_barre(barre, BARRE_P70)
     p_h = nombre(ligne.get(_C.COLONNE_P_HASARD_70))
     t_h = str(ligne.get(_C.COLONNE_TIRAGES_HASARD_70) or "").strip()
     etat_h = "INCONNU"
@@ -498,6 +533,8 @@ def passe_le_critere(ligne, conditions, barres):
         raisons.append(RAISON_HASARD_70)
     elif etat_h != "PASSE":
         passe = False
+    if not passe:
+        _premiere_barre(barre, BARRE_FILTRE_LARGE)
     return passe, non_mesurable, " ; ".join(raisons)
 
 
@@ -859,8 +896,14 @@ def main():
         print("  %d version(s) en double (mêmes réglages sous un autre essai ou identifiant) : comptée(s) une fois"
               % doublons)
     gardees, non_mesurables, raisons = [], 0, {}
+    par_barre = dict.fromkeys(BARRES_DU_TRI, 0)
     for l in uniques:
-        passe, nm, raison = passe_le_critere(l, conditions, barres)
+        barre = []
+        passe, nm, raison = passe_le_critere(l, conditions, barres, barre)
+        if not passe:          # les deux sorties d'entrée (« aucune », zéro opération) ne notent pas de barre :
+            _premiere_barre(barre, BARRE_NON_MESURABLE)      # leur ancre de sabotage (S39 de Tri) reste à l'octet
+        if barre:
+            par_barre[barre[0]] += 1
         non_mesurables += nm
         if raison:
             raisons[raison] = raisons.get(raison, 0) + 1
@@ -890,6 +933,16 @@ def main():
              zero))
     for raison, n in sorted(raisons.items()):
         print("  NON MESURABLE — %s : %d version(s)" % (raison, n))
+    # LE COMPTE PAR BARRE (superviseur R-759 REU10 §7, 05-12-2026) : chaque écartée UNE fois, à la première barre qui
+    # l'écarte ; la somme est contrôlée ici (une version écartée sans barre, ou une barre de trop, est une faute du tri)
+    somme = sum(par_barre.values())
+    print("%s (la première qui écarte, dans l'ordre du jugement) : %s · somme %d · écartées %d" % (
+        MARQUE_DES_BARRES, " · ".join("%s %d" % (b, par_barre[b]) for b in BARRES_DU_TRI), somme,
+        len(uniques) - len(gardees)))
+    if somme != len(uniques) - len(gardees):
+        print("ARRÊT : la somme des écartées par barre (%d) n'est pas le nombre des écartées (%d)" % (
+            somme, len(uniques) - len(gardees)))
+        return 1
     print("ÉCRIT : %s" % f_out)
     return 0
 

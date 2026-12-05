@@ -12,6 +12,7 @@ USAGE
     python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine> --sabotages     + chaque sabotage
     python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine> --un-sabotage=S3
     python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine> --epreuve-du-harnais=S7  le harnais
+    python3 tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py <racine> --epreuve-du-nom-instable  idem (J10)
 
 ① RÔLE — Prouver, sur de vraies lignes, que le tri ne lit que la partie de réglage (aucune séance des 30 % gardés
   pour le jugement ne change son choix), garde exactement les versions qui passent le critère, n'en garde jamais une
@@ -35,8 +36,11 @@ USAGE
   ③ famille JOUER (sous-processus : options, `--cours=`, colonnes, garde-fous) · ④ avec sabotage : copier le
   programme visé dans un dossier temporaire, y remplacer UN texte (qui doit figurer une fois) pour neutraliser UNE
   condition, rejouer les seuls cas visés sur la copie, exiger qu'un cas VERT sans sabotage y rougisse (MORD ; sinon
-  NON PROBANT ou NE MORD PAS, code 1 — lot essai-largeur, 05-12-2026, `verdict_du_sabotage`) · ⑤ chaque tri se lance
-  sur `racine_d_essai()`, miroir du dépôt où la largeur d'ESSAI est posée (la vraie ligne reste « EN ATTENTE »).
+  NON PROBANT ou NE MORD PAS, code 1 — lot essai-largeur, 05-12-2026, `verdict_du_sabotage` ; réunion 10 : un nom
+  joué par le fils et inconnu du parent → NOM INSTABLE, code 1) · ⑤ chaque tri se lance sur `racine_d_essai()`,
+  miroir du dépôt où la largeur d'ESSAI est posée (la vraie ligne reste « EN ATTENTE ») · ⑥ (réunion 10, superviseur
+  R-759 REU10 §4) chaque cas porte un NOM STABLE (code et phrase fixe) et ses VALEURS calculées à part ; la garde de
+  fuite de `noter` refuse, sans l'imprimer, tout gain d'un fichier réel lu par l'épreuve (CHIFFRES_REELS).
 ⑦ UNITÉ — Des versions, des séances, des dates AAAA-MM-JJ, des euros.
 ⑧ POURQUOI — Un jeu d'épreuves se sabote contre sa propre correction (instructions du projet, §7) ; un cas au moins
   vient d'une vraie ligne de fichier (R-732). Relecteur neuf du 11-11-2026 : D1 à D9 ont chacun un cas et un sabotage.
@@ -45,7 +49,8 @@ USAGE
   liste pour 2001, mesuré le 11-11-2026). ③ Les volumes (9 800 versions) viennent du fichier réel d'avant le
   11-11-2026, complété ICI de colonnes recopiées (« _70 » = période entière) : c'est un fichier FABRIQUÉ pour éprouver
   le compte, dit dans chaque cas qui l'emploie. ④ Les sabotages de JOUER tournent sur une copie du programme, le juge
-  restant celui de la racine.
+  restant celui de la racine. ⑤ (réunion 10) Les SORTIE.txt de Tri déjà commitées avant ce lot portent, dans le nom de
+  T35, un gain d'une vraie ligne d'IND-001-RETEST : l'historique n'est pas réécrit (décision de Jean-Luc, BACKLOG).
 ⑩ EFFET — Crée et efface des dossiers temporaires ; lance `python3`. N'écrit rien sous la racine.
 ⑪ TERMINAISON — Sort lui-même. Un de ses appels peut-il ne pas revenir ? Non : 300 s au plus par sous-processus.
   [sort: oui]
@@ -55,6 +60,7 @@ import csv
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -285,15 +291,98 @@ def voulu(cas):
     return SELECTION is None or cas in SELECTION
 
 
-def noter(nom, ok, detail=""):
+# LA GARDE DE FUITE (superviseur R-759 REU10 §4.3, 05-12-2026) : chaque nombre lu dans une colonne dont le nom commence
+# par « gain » d'un fichier RÉEL lu par l'épreuve (REEL_ANCIEN, résultats de `resultats_reels`) est gardé ICI, en
+# mémoire, JAMAIS affiché ; un cas dont le nom, les valeurs ou le détail en contient un est ÉCHEC « FUITE D'UN CHIFFRE
+# RÉEL », sans imprimer le chiffre. Raison : le nom de T35 portait un gain d'une vraie ligne d'IND-001-RETEST, imprimé
+# dans chaque SORTIE.txt de Tri (A-1301 : Jean-Luc peut changer la règle avant son application, jamais après avoir vu
+# IND-001 ; lignée IND-001 / IND-001-RETEST ouverte, A-1309).
+CHIFFRES_REELS = set()
+MESSAGE_DE_FUITE = "FUITE D'UN CHIFFRE RÉEL (un gain d'un fichier réel lu par l'épreuve) — chiffre NON affiché"
+# LE SABOTAGE DU HARNAIS « NOM INSTABLE » (REU10 §4.2-4) : le code d'un cas dont les VALEURS reviennent dans le NOM,
+# comme avant la réunion 10 ; lu dans l'environnement du fils, jamais posé hors de `epreuve_du_nom_instable`
+VARIABLE_DU_NOM_INSTABLE = "EPREUVE_TRI_NOM_INSTABLE"
+
+
+def retenir_les_chiffres_reels(lignes):
+    """Garde en mémoire, sans les afficher, les gains d'un fichier réel lu par l'épreuve.
+    ① RÔLE — Remplir CHIFFRES_REELS. ② CONTEXTE D'APPEL — `volume` et T35 (REEL_ANCIEN), `resultats_reels` (les
+    résultats réels de JOUER). ③ ENTRÉE — `lignes` : des dictionnaires (lignes d'un CSV). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — pour chaque colonne dont le nom commence par « gain » et dont la
+    valeur est un nombre NON NUL : la forme LUE et la forme « %.2f », sans signe, et chacune avec la virgule pour
+    séparateur ; seules les chaînes d'au moins 4 caractères qui portent un séparateur décimal sont gardées.
+    ⑦ UNITÉ — euros. ⑧ POURQUOI — superviseur R-759 REU10 §4.3 ③ : la longueur et le séparateur évitent les faux
+    positifs sur « 0 » ou « 3 ». MESURÉ le 05-12-2026 (lots locaux du Tri) : un gain NUL (« 0.00 », une version sans
+    opération) était pris dans « 0.0005 » (une p70) et dans les sorties de TRIER — quatre faux ÉCHEC ; un gain nul ne
+    dit rien d'une stratégie : il n'est pas gardé, et la comparaison se fait par NOMBRE ENTIER du texte (`fuite_dans`).
+    ⑨ CE QUI CLOCHE — un gain écrit sous une autre forme (« 1 234,5 », arrondi à l'euro) échappe à la garde ; une
+    valeur courte (« 0.5 ») ou nulle n'est pas gardée.
+    ⑩ EFFET — modifie CHIFFRES_REELS. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    for l in lignes:
+        for c, v in l.items():
+            if not c or not str(c).startswith("gain") or v is None:
+                continue
+            try:
+                x = float(str(v).strip())
+            except ValueError:
+                continue
+            if x == 0:
+                continue
+            formes = {str(v).strip().lstrip("+-"), "%.2f" % abs(x)}
+            for f in list(formes):
+                formes.add(f.replace(".", ","))
+            CHIFFRES_REELS.update(f for f in formes if len(f) >= 4 and ("." in f or "," in f))
+
+
+MOTIF_D_UN_NOMBRE_DECIMAL = re.compile(r"\d+[.,]\d+")
+
+
+def fuite_dans(*textes):
+    """Dit si un des textes contient un chiffre réel gardé. ①garde ②`verdict_de_noter`, T35f ③des textes ④— ⑤UNE
+    valeur, booléen ⑥relever chaque NOMBRE décimal entier du texte (MOTIF_D_UN_NOMBRE_DECIMAL, sans signe) et le
+    chercher parmi les chiffres gardés ⑦— ⑧REU10 §4.3 ; par nombre entier et non par sous-chaîne : « 0.00 » n'est pas
+    vu dans « 0.0005 » (mesuré, voir `retenir_les_chiffres_reels`) ⑨un chiffre tronqué dans le texte (« 1234.5 » pour
+    « 1234.56 ») n'est pas vu ⑩aucun ⑪rend. [rend: 1] [sort: non]"""
+    return any(n in CHIFFRES_REELS for x in textes for n in MOTIF_D_UN_NOMBRE_DECIMAL.findall(str(x)))
+
+
+def verdict_de_noter(nom, ok, detail="", valeurs=""):
+    """Rend ce que `noter` garde et affiche d'un cas, garde de fuite comprise.
+    ① RÔLE — la seule mise en forme d'un cas (R-708) : `noter` l'emploie, T35f l'éprouve sans rien ajouter à CAS.
+    ② CONTEXTE D'APPEL — `noter` ; T35f. ③ ENTRÉE — `nom` (libellé STABLE : code et phrase fixe), `ok`, `detail`,
+    `valeurs` (ce qui est CALCULÉ). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : le verdict tenu (booléen), la
+    ligne à afficher. [rend: 2] ⑥ TRAITEMENT — ① sabotage du harnais : si VARIABLE_DU_NOM_INSTABLE vaut le code du cas
+    (premier mot), les valeurs reviennent dans le nom · ② une fuite (`fuite_dans`) dans le nom, les valeurs ou le
+    détail → ÉCHEC, et la ligne ne porte que le nom (s'il est propre) et MESSAGE_DE_FUITE · ③ sinon « OK nom [valeurs] »
+    ou « ÉCHEC nom [valeurs] — détail ». ⑦ UNITÉ — —. ⑧ POURQUOI — REU10 §4.2 : le NOM d'un cas est sa clé au harnais,
+    il ne porte rien de calculé ; les valeurs restent lisibles, même pour un cas vert. ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if valeurs and os.environ.get(VARIABLE_DU_NOM_INSTABLE) == nom.split(" ")[0]:
+        nom = "%s (%s)" % (nom, valeurs)
+    if fuite_dans(nom, valeurs, detail):
+        if fuite_dans(nom):              # le nom lui-même porte le chiffre : il n'est ni gardé ni affiché tel quel
+            nom = "%s (nom masqué : fuite)" % nom.split(" ")[0]
+        return False, nom, "  ÉCHEC  %s  — %s" % (nom, MESSAGE_DE_FUITE)
+    vals = "  [%s]" % str(valeurs)[:300] if valeurs else ""
+    return bool(ok), nom, "  %s  %s%s%s" % ("OK    " if ok else "ÉCHEC ", nom, vals,
+                                            "" if ok else "  — " + str(detail)[:400])
+
+
+def noter(nom, ok, detail="", valeurs=""):
     """Note un cas.
-    ① RÔLE — Garder le verdict d'un cas. ② CONTEXTE D'APPEL — Chaque cas. ③ ENTRÉE — `nom`, `ok`, `detail`.
-    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Aucune valeur. [rend: 0] ⑥ TRAITEMENT — ① ajouter à `CAS` · ② afficher.
-    ⑦ UNITÉ — — ⑧ POURQUOI — Un bilan unique en fin. ⑨ CE QUI CLOCHE — — ⑩ EFFET — Une ligne affichée.
-    ⑪ TERMINAISON — Rend la main. [sort: non]
+    ① RÔLE — Garder le verdict d'un cas. ② CONTEXTE D'APPEL — Chaque cas. ③ ENTRÉE — `nom` : un libellé STABLE (code
+    et phrase fixe ; une clé tirée d'une liste littérale du code, comme la colonne de T2c, est stable) · `ok` ·
+    `detail` (affiché en cas d'échec) · `valeurs` : tout ce qui est CALCULÉ (dates, nombres, empreintes, identifiants,
+    comptes), affiché après le nom, vert ou non (superviseur R-759 REU10 §4.2).
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Aucune valeur. [rend: 0] ⑥ TRAITEMENT — `verdict_de_noter`, puis ① ajouter
+    (nom, tenu) à `CAS` · ② afficher la ligne. ⑦ UNITÉ — — ⑧ POURQUOI — Un bilan unique en fin ; le harnais compare
+    les cas PAR NOM : un nom qui change sous un sabotage n'est plus reconnu (C3 de ROUGES_REU10 : six faux « NE MORD
+    PAS »). ⑨ CE QUI CLOCHE — un nom formé à partir d'une valeur calculée n'est pas refusé ici : il se voit au harnais,
+    « NOM INSTABLE ». ⑩ EFFET — Une ligne affichée. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
-    CAS.append((nom, bool(ok)))
-    print("  %s  %s%s" % ("OK    " if ok else "ÉCHEC ", nom, "" if ok else "  — " + str(detail)[:400]), flush=True)
+    tenu, nom, ligne = verdict_de_noter(nom, ok, detail, valeurs)
+    CAS.append((nom, tenu))
+    print(ligne, flush=True)
 
 
 def dossier():
@@ -585,6 +674,9 @@ def resultats_reels():
                    cours=os.path.join(d, "cours_au_20-07.csv"), resultats=os.path.join(d, "R.csv"),
                    resultats_altere=os.path.join(d, "R_altere.csv"),
                    date_alteree=open(os.path.join(d, "date_alteree")).read())
+    for x in ("R.csv", "R_altere.csv"):     # garde de fuite (REU10 §4.3) : les gains réels de JOUER, jamais affichés
+        if os.path.exists(os.path.join(d, x)):
+            retenir_les_chiffres_reels(lire(os.path.join(d, x))[1])
     return FIXTURE
 
 
@@ -629,6 +721,7 @@ def volume(champs_contrat, n=None, **changer):
     """
     empreinte_maitre, frontiere, bornes = conditions_reelles()
     _, reel = lire(os.path.join(RACINE, REEL_ANCIEN))
+    retenir_les_chiffres_reels(reel)          # garde de fuite (REU10 §4.3) : gardés, jamais affichés
     if "tirages" not in FIXTURE:
         sys.path.insert(0, os.path.join(RACINE, "programmes"))
         import MODULE_CONTROLE_2_DU_HASARD as C2_
@@ -702,9 +795,9 @@ def famille_tri():
         att = {l["id_version"] for l in reel if int(l["operations_70"]) > 0 and float(l["gain_net_euros_70"]) > 0
                and l.get("types_perdants_70") == "0"     # réunion 2 : la condition 3 de l'étape 4 (E4-3)
                and e42(l)}
-        noter("T1z la fixture réelle retient au moins une version sous les barres d'E4-2 (largeur d'essai %r, N %d) : "
-              "sinon T1 ne prouve rien" % (larg, n_ess), bool(att),
-              [(l["id_version"], l.get("p70"), l.get("p_hasard_70"), l.get("tirages_hasard_70")) for l in reel])
+        noter("T1z la fixture réelle retient au moins une version sous les barres d'E4-2 : sinon T1 ne prouve rien",
+              bool(att), [(l["id_version"], l.get("p70"), l.get("p_hasard_70"), l.get("tirages_hasard_70")) for l in reel],
+              "largeur d'essai %r, N %d" % (larg, n_ess))
         _, tri = lire(out) if c == 0 else ([], [])
         noter("T1 vrai fichier de JOUER (3 versions) : retenues = gain_70 > 0 calculé à part, 3 essayées, critère "
               "provisoire annoncé", c == 0 and len(reel) == 3 and {l["id_version"] for l in tri} == att and att
@@ -722,10 +815,11 @@ def famille_tri():
         recalc = {l["id_version"]: empreinte_comme_jouer(l) for l in reel}
         v0914 = [i for i in ecrites if i.endswith("-0914")]
         de_la_fiche = {l["empreinte_de_la_fiche"] for l in reel}
-        noter("T1e le vrai JOUER écrit l'empreinte de la fiche fusionnée (3 versions) ; 0914 = la fiche %s ; la colonne "
-              "empreinte_de_la_fiche = la fiche, sur chaque ligne" % e_fiche,
+        noter("T1e le vrai JOUER écrit l'empreinte de la fiche fusionnée (3 versions) ; 0914 = la fiche ; la colonne "
+              "empreinte_de_la_fiche = la fiche, sur chaque ligne",
               len(ecrites) == 3 and ecrites == recalc and len(set(ecrites.values())) == 3 and len(v0914) == 1
-              and ecrites[v0914[0]] == e_fiche and de_la_fiche == {e_fiche}, (ecrites, recalc, e_fiche, de_la_fiche))
+              and ecrites[v0914[0]] == e_fiche and de_la_fiche == {e_fiche}, (ecrites, recalc, e_fiche, de_la_fiche),
+              "la fiche %s" % e_fiche)
         # LE CAS t4 ET LE CAS t3 DU RELECTEUR DU TOUR 2 (14-11-2026, N1), sur les VRAIS résultats de JOUER : un second
         # fichier aux mêmes tp/sl/horizon/univers, dont les empreintes sont celles d'un module de signal CHANGÉ —
         # t4 : une ligne de CODE ajoutée → ARRÊT (conditions de jeu différentes) ; t3 : un COMMENTAIRE seul → même
@@ -745,9 +839,10 @@ def famille_tri():
             out = os.path.join(dossier(), "TRI.csv")
             c, s = lancer(P_TRI, racine_d_essai(), out, F["resultats"], f_b)
             if attendu == "arret":
-                noter("T32 cas t4 : module au CODE changé (empreinte de la fiche %s ≠ %s), mêmes tp/sl/horizon/univers, "
-                      "chiffres différents : ARRÊT (conditions de jeu différentes)" % (e_b, e_fiche),
-                      e_b != e_fiche and c == 1 and "empreinte_de_la_fiche" in s and not os.path.exists(out), s)
+                noter("T32 cas t4 : module au CODE changé (empreinte de la fiche différente), mêmes tp/sl/horizon/univers, "
+                      "chiffres différents : ARRÊT (conditions de jeu différentes)",
+                      e_b != e_fiche and c == 1 and "empreinte_de_la_fiche" in s and not os.path.exists(out), s,
+                      "empreintes %s ≠ %s" % (e_b, e_fiche))
             else:
                 noter("T33 cas t3 : module au COMMENTAIRE changé : même empreinte, compté une fois (3 versions)",
                       e_b == e_fiche and c == 0 and "3 version(s) en double" in s and "VERSIONS ESSAYÉES : 3" in s, s)
@@ -784,10 +879,10 @@ def famille_tri():
         c2, s2 = lancer(P_TRI, racine_d_essai(), o2, F["resultats_altere"])
         garde = lambda f: [{k: v for k, v in l.items() if k in contrat.COLONNES_DU_TRI or k == "id_version"}
                            for l in lire(f)[1]]
-        noter("T30 la PREMIÈRE séance après la frontière altérée (%s) : rien ne change, ni la période jouée ni le choix du "
-              "tri" % F["date_alteree"], not dents and apres_frontiere and c1 == 0 and c2 == 0 and garde(o1) == garde(o2)
+        noter("T30 la PREMIÈRE séance après la frontière altérée : rien ne change, ni la période jouée ni le choix du "
+              "tri", not dents and apres_frontiere and c1 == 0 and c2 == 0 and garde(o1) == garde(o2)
               and len(garde(o1)) > 0,
-              "dents %s · %s · %s" % (dents, s1[-200:], s2[-200:]))
+              "dents %s · %s · %s" % (dents, s1[-200:], s2[-200:]), "séance altérée %s" % F["date_alteree"])
     if voulu("T2"):
         d = dossier()
         e01 = volume(C)
@@ -940,6 +1035,7 @@ def famille_tri():
         # version qui l'égale : elle ne passe que si la comparaison lue contient « = ».
         T = module(P_TRI, "tri_t35")
         _, reel32 = lire(os.path.join(RACINE, REEL_ANCIEN))
+        retenir_les_chiffres_reels(reel32)    # garde de fuite (REU10 §4.3)
         l32 = dict(reel32[0], operations_70=reel32[0]["operations"], gain_net_euros_70=reel32[0]["gain_net_euros"],
                    reussite_pourcents_exacte_70=reel32[0]["reussite_pourcents_exacte"],
                    types_perdants_70="0")     # réunion 2 : condition 3 de l'étape 4, fabriquée à zéro (E4-3)
@@ -954,13 +1050,27 @@ def famille_tri():
                 rendu32.append((ecart, comp, _passe_e4_2(T, ligne, [("gain_net_euros_70", comp, seuil)])[0]))
         conds, _statut, _src = T.lire_le_critere(RACINE)
         reels = [(c, o, _passe_e4_2(T, dict(l32, **{c: "%.2f" % v}), [(c, o, v)])[0]) for c, o, v in conds]
-        noter("T35 frontière exacte des quatre comparaisons (vraie ligne %s, gain %s) : « > » et « < » stricts, « >= » "
-              "et « <= » larges ; critère réel %s : la version qui l'égale %s"
-              % (l32["id_version"], l32["gain_net_euros_70"], [(c, o, v) for c, o, v in conds],
-                 [r for _, _, r in reels]),
+        # T35 NE MONTRE AUCUN CHIFFRE DE LA VRAIE LIGNE (superviseur R-759 REU10 §4.3) : la ligne reste réelle (R-732),
+        # seuls les VERDICTS des comparaisons s'affichent (vrai / faux), jamais son gain ni son identifiant
+        noter("T35 frontière exacte des quatre comparaisons sur une vraie ligne : « > » et « < » stricts, « >= » et "
+              "« <= » larges ; le critère réel : la version qui l'égale passe seulement si la comparaison porte « = »",
               seuil is not None and rendu32 == attendu32 and reels
               and all(r == ("=" in o) for _, o, r in reels),
-              [x for x, y in zip(rendu32, attendu32) if x != y] or reels)
+              "comparaisons fausses : %d ; critère réel : %s" % (
+                  sum(1 for x, y in zip(rendu32, attendu32) if x != y), [(o, r) for _, o, r in reels]),
+              "comparaisons justes %d sur %d ; critère réel, verdicts %s" % (
+                  sum(1 for x, y in zip(rendu32, attendu32) if x == y), len(attendu32), [r for _, _, r in reels]))
+        # T35f LA GARDE DE FUITE, CALIBRÉE (REU10 §4.3) : l'ANCIEN nom de T35 (avant la réunion 10 : identifiant et gain
+        # de la vraie ligne dans le nom) doit être pris, sans que le chiffre s'affiche ; « 2 retenues sur 3 » (le nom
+        # de T13b) doit passer. Rien de cette ancienne forme n'est imprimé : seuls les deux verdicts.
+        ancien = ("T35 frontière exacte des quatre comparaisons (vraie ligne %s, gain %s) : « > » et « < » stricts"
+                  % (l32["id_version"], l32["gain_net_euros_70"]))
+        pris, _n, ligne_ancien = verdict_de_noter(ancien, True)
+        laisse, _n, _l = verdict_de_noter("T13b programme entier : 2 retenues sur 3", True)
+        noter("T35f la garde de fuite prend l'ancien nom de T35 sans imprimer le chiffre et laisse « 2 retenues sur 3 »",
+              pris is False and MESSAGE_DE_FUITE in ligne_ancien and not fuite_dans(ligne_ancien) and laisse is True,
+              "ancien nom pris : %s ; chiffre absent de la ligne : %s ; « 2 retenues sur 3 » laissé : %s" % (
+                  pris is False, not fuite_dans(ligne_ancien), laisse))
     if voulu("T7"):
         # N5 : un statut de décision à la bonne forme (date, heure, renvoi au BACKLOG) est accepté et recopié
         dec = "DÉCIDÉ PAR JEAN-LUC LE 12-11-2026 À 09h10 (A-708)"
@@ -1028,9 +1138,9 @@ def famille_tri():
         out = os.path.join(dossier(), "TRI.csv")
         c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(d, "R_cours.csv"), champs_r,
                                               [dict(l, cours_joues=os.path.relpath(f_c2, RACINE)) for l in r]))
-        noter("T16c une séance DANS la période de la fiche modifiée depuis le jeu (%s) : refus" % cc[k]["date"],
+        noter("T16c une séance DANS la période de la fiche modifiée depuis le jeu : refus",
               c == 1 and "soit les cours de la période ont changé" in s and "à rejouer" in s
-              and not os.path.exists(out), s)
+              and not os.path.exists(out), s, "séance %s" % cc[k]["date"])
         # M2 : une séance AJOUTÉE après la fin de la fiche (le maître grandit chaque soir) : accepté
         f_c3 = ecrire(os.path.join(d, "cours_allonges.csv"), ch_c, cc + [dict(cc[-1], date="2026-07-21")])
         out = os.path.join(dossier(), "TRI.csv")
@@ -1048,8 +1158,9 @@ def famille_tri():
         out = os.path.join(dossier(), "TRI.csv")
         c, s = lancer(P_TRI, racine_d_essai(), out, ecrire(os.path.join(d, "R_apres_fin.csv"), champs_r,
                                               [dict(l, cours_joues=os.path.relpath(f_c4, RACINE)) for l in r]))
-        noter("T16e une séance modifiée APRÈS la fin de la fiche (%s, la fin est le %s) : accepté (m3)"
-              % (cc[k2]["date"], fin_f), c == 0 and os.path.exists(out) and cc[k2]["date"] < cc[-1]["date"], s)
+        noter("T16e une séance modifiée APRÈS la fin de la fiche : accepté (m3)",
+              c == 0 and os.path.exists(out) and cc[k2]["date"] < cc[-1]["date"], s,
+              "séance %s, la fin est le %s" % (cc[k2]["date"], fin_f))
     if voulu("T17"):
         # N3 : mêmes réglages sous un autre essai, chiffres différents -> ARRÊT en nommant les deux fichiers
         champs_r, r = lire(F["resultats"])
@@ -1082,8 +1193,8 @@ def famille_tri():
         auc = dict(peu[1], horizon="aucune", **vide4)
         r1 = _passe_e4_2(T, auc, [("gain_net_euros_70", ">=", -1e9)])
         r2 = _passe_e4_2(T, auc, [("operations", ">=", 0.0)])
-        noter("T18a « aucune » : (False, True, « %s ») avant toute condition, même sur une colonne hors réglage"
-              % T.RAISON_AUCUNE, r1 == r2 == (False, True, T.RAISON_AUCUNE), (r1, r2))
+        noter("T18a « aucune » : (False, True, sa raison) avant toute condition, même sur une colonne hors réglage",
+              r1 == r2 == (False, True, T.RAISON_AUCUNE), (r1, r2), "raison « %s »" % T.RAISON_AUCUNE)
         # programme entier : une « aucune » + une « sans stop » chiffrée + deux chiffrées, seuil qui laisse tout passer
         sst = dict(peu[2], sl="sans stop")
         lignes = [peu[0], auc, sst, peu[3]]
@@ -1094,9 +1205,9 @@ def famille_tri():
         out = os.path.join(dossier(), "TRI.csv")
         c, s = lancer(P_TRI, fausse_racine(reg18), out, f)
         _, tri = lire(out) if c == 0 else ([], [])
-        noter("T18b programme entier : « aucune » écartée avec sa raison, « sans stop » et chiffrées triées (%d retenues)"
-              % len(attendues), c == 0 and {l["id_version"] for l in tri} == attendues and "VERSIONS ESSAYÉES : 4" in s
-              and "NON MESURABLE — %s : 1 version(s)" % T.RAISON_AUCUNE in s, s)
+        noter("T18b programme entier : « aucune » écartée avec sa raison, « sans stop » et chiffrées triées",
+              c == 0 and {l["id_version"] for l in tri} == attendues and "VERSIONS ESSAYÉES : 4" in s
+              and "NON MESURABLE — %s : 1 version(s)" % T.RAISON_AUCUNE in s, s, "%d retenues" % len(attendues))
     if voulu("T19"):
         # M-1, condition 1 du superviseur : trois cas restent un ARRÊT
         peu = volume(C, n=3)
@@ -1190,12 +1301,14 @@ def famille_fin():
     for h, fin_f in ((20, "2026-07-10"), (25, "2026-10-30"), (100, "2026-10-30"), (300, "2026-10-30")):
         r = V.fin_utilisable(tout, "2024-01-02", fin_f, h)[0]
         b = brute(tout, "2024-01-02", fin_f, h)
-        noter("F2 maître entier, horizon %d, fiche au %s : %s = force brute %s" % (h, fin_f, r, b), r == b, (r, b))
+        # le nom porte h et fin_f, tirés de la liste LITTÉRALE de la boucle (stables) ; r et b sont calculés
+        noter("F2 maître entier, horizon %d, fiche au %s : fin rendue = force brute" % (h, fin_f), r == b, (r, b),
+              "%s = %s" % (r, b))
     d3 = {"A": ["2026-01-%02d" % k for k in range(1, 13)],
           "B": ["2026-01-01", "2026-01-02", "2026-01-03", "2026-01-07", "2026-01-08"]}   # B en trou du 4 au 6
     r3, b3 = V.fin_utilisable(d3, "2026-01-01", "2026-01-12", 1), brute(d3, "2026-01-01", "2026-01-12", 1)
-    noter("F3 valeur B en trou : fin %s = force brute %s, qui n'est pas une séance de B" % (r3[0], b3),
-          r3 == (b3, "B") and b3 not in d3["B"], (r3, b3))
+    noter("F3 valeur B en trou : fin rendue = force brute, qui n'est pas une séance de B",
+          r3 == (b3, "B") and b3 not in d3["B"], (r3, b3), "%s = %s" % (r3[0], b3))
     r4 = V.fin_utilisable({"A": d3["A"], "Z": ["2026-01-01"]}, "2026-01-01", "2026-01-12", 2)
     noter("F4 une valeur sans assez de séances : aucune fin, elle est nommée", r4 == (None, "Z"), r4)
     r5 = V.fin_utilisable(d3, "2026-01-01", "2026-01-05", 1)
@@ -1265,19 +1378,20 @@ def famille_fin():
         hors = [refus14(x) for x in ("2030-01-01", "2023-12-29")] + [refus14("2030-01-01", [])]
         bords = [MJ.coupure_70_30(ops14, set(seances14), horizon=5, frontiere=x).get("frontiere")
                  for x in (seances14[0], seances14[-1], "2025-05-31")]
-        noter("F14 frontière « » ou blancs : « exigée » ; 2030-01-01 et 2023-12-29 (hors des %d séances) : « hors du "
+        noter("F14 frontière « » ou blancs : « exigée » ; 2030-01-01 et 2023-12-29 (hors des séances) : « hors du "
               "calendrier » ; les mêmes refus sur une liste d'opérations VIDE ; première, dernière séance et un samedi : "
-              "acceptées (RT-2)" % len(seances14),
+              "acceptées (RT-2)",
               all("frontière est exigée" in v for v in vides) and all("hors du calendrier" in h for h in hors)
-              and bords == [seances14[0], seances14[-1], "2025-06-02"], (vides, hors, bords))
+              and bords == [seances14[0], seances14[-1], "2025-06-02"], (vides, hors, bords),
+              "%d séances" % len(seances14))
     if voulu("F11"):
         # calcul indépendant : la séance de rang 70 % parmi celles des bornes, comptée à la main sur les vraies séances
         seances = {d for ds in tout.values() for d in ds}
         dans = sorted(d for d in seances if "2024-01-02" <= d <= "2026-07-10")
         attendu = dans[(len(dans) * 7) // 10]
         r = MJ.frontiere_de_la_fiche({}, seances, ("2024-01-02", "2026-07-10"))
-        noter("F11 frontière calculée sur les vraies séances (2024-01-02 -> 2026-07-10) : %s = calcul à part %s"
-              % (r, attendu), r == attendu and r == "2025-10-06", (r, attendu))
+        noter("F11 frontière calculée sur les vraies séances (2024-01-02 -> 2026-07-10) = calcul à part",
+              r == attendu and r == "2025-10-06", (r, attendu), "%s = %s" % (r, attendu))
 
 
 def famille_jouer():
@@ -1332,14 +1446,15 @@ def famille_jouer():
         coupes, der4 = partie_de_reglage(J, f4, lus, ("2024-01-02", "2026-07-10"), max(int(l["horizon"]) for l in trois))
         attendu = brute({m: [b["date"] for b in coupes[mn.get(m, J.cle_valeur(m))]] for m in codes},
                         "2024-01-02", der4, max(int(l["horizon"]) for l in trois))
-        noter("J4 --cours= au 20-07 : code 0, periode_fin = %s (force brute dans la partie de réglage, lue jusqu'au %s), "
-              "fin de la fiche 2026-07-10 recopiée, cours_joues et son empreinte nommés" % (attendu, der4),
+        noter("J4 --cours= au 20-07 : code 0, periode_fin = force brute dans la partie de réglage, "
+              "fin de la fiche 2026-07-10 recopiée, cours_joues et son empreinte nommés",
               c == 0 and len(res) == 3 and attendu < der4
               and all(l["periode_fin"] == attendu and l["fin_ecrite_dans_la_fiche"] == "2026-07-10"
                       and l["cours_joues"] == rel(court)
                       and l["empreinte_des_cours"] == module(P_JOUER, "jouer_j4").empreinte_des_cours_jusqu_a(
                           court, "2026-07-10")
-                      for l in res) and "FIN CALCULÉE : %s" % attendu in s, s)
+                      for l in res) and "FIN CALCULÉE : %s" % attendu in s, s,
+              "periode_fin %s, lue jusqu'au %s" % (attendu, der4))
     if voulu("J5"):
         # (28-11-2026, R2 du RELU de L1CORR, S1 muet) : la coupe à la partie de réglage rendait le maître et ce fichier
         # identiques sur les séances lues ; une séance des 70 % (2024-03-01) est donc altérée ICI (cours × 1,02) : le juge
@@ -1411,9 +1526,9 @@ def famille_jouer():
         s = r.stdout + r.stderr
         # (27-11-2026, lot L1-CORR, A-1078) la bande vaut au moins l'horizon : un horizon qui mangerait toute la période
         # mange d'abord toute la partie de réglage — refus nommé, code 1, jamais KeyError ni fichier écrit
-        noter("J8 horizon %d (jeu figé au 2026-07-20) : la bande mange la partie de réglage, refus nommé, jamais KeyError"
-              % h8, r.returncode == 1 and "aucune séance des 70 % ne reste avant la bande retirée" in s
-              and "KeyError" not in s and not os.path.exists(os.path.join(d, "R8.csv")), s[-600:])
+        noter("J8 horizon calculé (jeu figé au 2026-07-20) : la bande mange la partie de réglage, refus nommé, jamais "
+              "KeyError", r.returncode == 1 and "aucune séance des 70 % ne reste avant la bande retirée" in s
+              and "KeyError" not in s and not os.path.exists(os.path.join(d, "R8.csv")), s[-600:], "horizon %d" % h8)
     if voulu("J9b"):
         # (28-11-2026, lot I1FIX) LA SONDE : le VRAI programme est joué (la copie sabotée sous sabotage), avec
         # `JUGE_DES_STRATEGIES.jouer` enveloppé dans le même processus pour relever la séance la plus tardive des cours
@@ -1446,28 +1561,31 @@ def famille_jouer():
         lu = [l for l in s9.splitlines() if l.startswith("SONDE : ")]
         tard = lu[-1].rsplit(" : ", 1)[1] if lu else ""
         front = lire(out)[1][0]["frontiere_70_30"] if os.path.exists(out) else ""
-        noter("J9b la sonde sur `jouer` : la séance la plus tardive remise au jeu (%s) est AVANT la frontière %s"
-              % (tard, front), r.returncode == 0 and bool(tard) and bool(front) and tard < front, s9[-400:])
+        noter("J9b la sonde sur `jouer` : la séance la plus tardive remise au jeu est AVANT la frontière",
+              r.returncode == 0 and bool(tard) and bool(front) and tard < front, s9[-400:],
+              "%s < %s" % (tard, front))
     if voulu("J9"):
         F = resultats_reels()
         if not os.path.exists(F["resultats"]):   # JOUER a refusé : un échec NOMMÉ, jamais une famille interrompue
-            noter("J9 la séance altérée des 30 % : JOUER n'a écrit aucun résultat", False,
-                  open(F["resultats"] + ".sortie", encoding="utf-8").read()[-400:]
-                  if os.path.exists(F["resultats"] + ".sortie") else "")
+            # LE MÊME NOM que le cas tenu (superviseur R-759 REU10 §4.2) : un échec sous un AUTRE nom est inconnu du
+            # parent et rend « NOM INSTABLE » au harnais (mesuré le 05-12-2026 sur S21 et J10) ; la cause va au détail
+            noter("J9 la PREMIÈRE séance après la frontière altérée : AUCUNE colonne ne change (rien des 30 % n'est lu)",
+                  False, "JOUER n'a écrit aucun résultat — " + (open(F["resultats"] + ".sortie", encoding="utf-8")
+                                                                .read()[-400:] if os.path.exists(F["resultats"] +
+                                                                                                  ".sortie") else ""))
             return
         _, a = lire(F["resultats"])
         _, b = lire(F["resultats_altere"])
         cles = ("id_version", "frontiere_70_30", "operations_70", "reussite_pourcents_exacte_70", "gain_net_euros_70")
         # (27-11-2026, lot L1-CORR, A-1078) la moulinette ne lit plus les 30 % : la séance altérée ne change PLUS RIEN,
         # ni les colonnes « _70 » ni celles de la période jouée (avant : la période entière changeait)
-        noter("J9 la PREMIÈRE séance après la frontière altérée (%s) : AUCUNE colonne ne change (rien des 30 %% n'est lu)"
-              % F["date_alteree"],
+        noter("J9 la PREMIÈRE séance après la frontière altérée : AUCUNE colonne ne change (rien des 30 % n'est lu)",
               len(a) == 3 and [(x["operations"], x["gain_net_euros"]) for x in a]
               == [(x["operations"], x["gain_net_euros"]) for x in b]
               and [{k: x[k] for k in cles} for x in a] == [{k: x[k] for k in cles} for x in b]
               and all(x["frontiere_70_30"] < F["date_alteree"] for x in a),
               open(F["resultats"] + ".sortie", encoding="utf-8").read()[-400:] if os.path.exists(F["resultats"] + ".sortie")
-              else "")
+              else "", "séance altérée %s" % F["date_alteree"])
     if voulu("J11"):
         # M1 : une fiche à frontière DÉCLARÉE (2025-06-02), de bout en bout, dans une racine miroir dont le registre
         # porte une colonne `frontiere_70_30`. JOUER doit écrire ET couper à cette date ; le juge, lancé seul, est le
@@ -1503,14 +1621,15 @@ def famille_jouer():
         m_a = re_.search(r"apprentissage\s+(\d+) op", r2.stdout)
         _, res = lire(out) if r1.returncode == 0 and os.path.exists(out) else ([], [])
         v = [x for x in res if x["id_version"].endswith("-0914")]
-        noter("J11 frontière DÉCLARÉE (2025-06-02) : JOUER l'écrit et y coupe ; le juge seul dit la même date, et au moins autant d'"
-              "opérations de réglage (%s)" % (m_a.group(1) if m_a else None),
+        noter("J11 frontière DÉCLARÉE (2025-06-02) : JOUER l'écrit et y coupe ; le juge seul dit la même date, et au "
+              "moins autant d'opérations de réglage",
               # (27-11-2026, lot L1-CORR) la moulinette ne joue pas les signaux de la fin de la partie de réglage dont
               # la revente lirait la bande (recul de l'horizon + 1) ; le juge, qui lit la bande, en compte davantage :
               # au plus autant, jamais plus — l'écart est consigné dans la note du lot (décision pour Jean-Luc)
               r1.returncode == 0 and v and m_f and m_a and v[0]["frontiere_70_30"] == "2025-06-02" == m_f.group(1)
               and int(v[0]["operations_70"]) <= int(m_a.group(1)),
-              (r1.stdout[-500:] + r1.stderr[-500:] + " || " + r2.stdout[-300:]))
+              (r1.stdout[-500:] + r1.stderr[-500:] + " || " + r2.stdout[-300:]),
+              "opérations de réglage du juge seul : %s" % (m_a.group(1) if m_a else None))
         out_t = os.path.join(dossier(), "TRI.csv")
         c, s_ = lancer(P_TRI, fr, out_t, out)
         noter("J11b le tri accepte ce fichier dans la même racine (frontière déclarée recalculée : la même)",
@@ -1559,13 +1678,18 @@ def famille_jouer():
         entiere = J.resumer(J.jouer(dict(fiche), lus, mn, mod_sig, mod_pos, periode=tuple(bornes),
                                     lecture=lecture)[0])
         ecrit = (v[0]["periode_fin"], v[0]["operations"], v[0]["gain_net_euros"]) if v else None
-        noter("J13 période ramenée jouée : periode_fin écrite = fin calculée (%s) et opérations écrites = celles du juge sur "
-              "cette période (%d), distinctes de la fiche entière (%d)" % (attendu, ramenee["n"], entiere["n"]),
+        noter("J13 période ramenée jouée : periode_fin écrite = fin calculée et opérations écrites = celles du juge sur "
+              "cette période, distinctes de la fiche entière",
               bool(v) and attendu is not None and attendu < bornes[1] and ramenee["n"] != entiere["n"]
               and ecrit == (attendu, str(ramenee["n"]), "%.2f" % ramenee["net"] if ramenee["n"] else "0.00"),
-              "écrit %s · juge sur la période ramenée %s · juge sur la fiche entière %s · bornes %s"
-              % (ecrit, (attendu, ramenee["n"], ramenee.get("net")), (bornes[1], entiere["n"], entiere.get("net")),
-                 bornes))
+              # AUCUN GAIN AFFICHÉ (garde de fuite, REU10 §4.3) : les gains de cette version sont ceux des résultats
+              # réels de JOUER ; seule leur ÉGALITÉ se dit
+              "écrit (fin, opérations) %s, gain écrit = gain du juge : %s · juge sur la période ramenée %s · sur la "
+              "fiche entière %s · bornes %s" % (ecrit[:2], ecrit[2:] == (("%.2f" % ramenee["net"]) if ramenee["n"] else
+                                                                       "0.00",), (attendu, ramenee["n"]),
+                                                (bornes[1], entiere["n"]), bornes),
+              "fin calculée %s ; opérations %d sur la période ramenée, %d sur la fiche entière" % (
+                  attendu, ramenee["n"], entiere["n"]))
     if voulu("J14"):
         # DÉFAUT 1 DU RELECTEUR G9 (A-750 ①, A-751 ④ ; étape MIN, 15-11-2026) : la branche « barème du témoin » de
         # `jouer_une` n'était gardée par aucune épreuve (sabotage « periode=bornes » : tri 83/83 et moulinette 51/51
@@ -1614,19 +1738,22 @@ def famille_jouer():
         ecrire(os.path.join(d14, "TEMOIN_RESULTATS_C5E10-OBS-V1_E01.csv"), champs_t, lignes_t)
         out14 = os.path.join(d14, "R14.csv")
         c, s = lancer(P_JOUER, ".", f_comb14, out14, "--cours=" + os.path.relpath(F["cours"], RACINE))
-        noter("J14 témoin fait sous HIST_COURTAGE_SANS_TTF, fin ramenée au %s : JOUER rejoue le témoin sur la période "
-              "ramenée, 0 écart, l'invariant des barèmes tient, le fichier est écrit (A-750 ①)" % fin14,
+        noter("J14 témoin fait sous HIST_COURTAGE_SANS_TTF, fin ramenée : JOUER rejoue le témoin sur la période "
+              "ramenée, 0 écart, l'invariant des barèmes tient, le fichier est écrit (A-750 ①)",
               bool(b_tem) and fin14 is not None and fin14 < bornes[1] and ecart_vu
               and c == 0 and os.path.exists(out14) and "TÉMOIN FAIT SOUS LE BARÈME HIST_COURTAGE_SANS_TTF" in s
               and "TÉMOIN DE RÉSULTATS : 3 versions comparées, 0 écarts" in s,
-              "barème %s · fin %s · fiche entière distincte %s · code %s · %s" % (b_tem, fin14, ecart_vu, c, s[-700:]))
+              "barème %s · fin %s · fiche entière distincte %s · code %s · %s" % (b_tem, fin14, ecart_vu, c, s[-700:]),
+              "fin ramenée au %s" % fin14)
     if voulu("J10"):
         # N2 : DEUX CHEMINS — la frontière et l'embargo écrits par JOUER contre ceux que le juge IMPRIME pour la fiche
         F = resultats_reels()
         if not os.path.exists(F["resultats"]):   # R2 du RELU de L1CORR (S21) : un échec NOMMÉ, jamais une interruption
-            noter("J10 frontière et embargo de JOUER : JOUER n'a écrit aucun résultat", False,
-                  open(F["resultats"] + ".sortie", encoding="utf-8").read()[-400:]
-                  if os.path.exists(F["resultats"] + ".sortie") else "")
+            # LE MÊME NOM que le cas tenu (superviseur R-759 REU10 §4.2) : mesuré le 05-12-2026, S21 rendait « NOM
+            # INSTABLE » par ce second nom ; la cause va au détail
+            noter("J10 frontière et embargo de JOUER = ceux que le juge imprime", False,
+                  "JOUER n'a écrit aucun résultat — " + (open(F["resultats"] + ".sortie", encoding="utf-8").read()[-400:]
+                                                         if os.path.exists(F["resultats"] + ".sortie") else ""))
             return
         _, a = lire(F["resultats"])
         fiche_v = [x for x in a if x["id_version"].endswith("-0914")][0]     # la version identique à la fiche
@@ -1636,10 +1763,11 @@ def famille_jouer():
                            env=dict(os.environ, PYTHONPATH=os.path.join(RACINE, "programmes")))
         import re as re_
         m = re_.search(r"COUPURE 70/30\s+frontiere (\S+) \. embargo (\d+) seances", r.stdout)
-        noter("J10 frontière et embargo de JOUER (%s, %s) = ceux que le juge imprime (%s)"
-              % (fiche_v["frontiere_70_30"], fiche_v["embargo_seances"], m.groups() if m else None),
+        noter("J10 frontière et embargo de JOUER = ceux que le juge imprime",
               m is not None and (fiche_v["frontiere_70_30"], fiche_v["embargo_seances"]) == m.groups(),
-              r.stdout[-400:] + r.stderr[-300:])
+              r.stdout[-400:] + r.stderr[-300:],
+              "JOUER %s, %s ; juge %s" % (fiche_v["frontiere_70_30"], fiche_v["embargo_seances"],
+                                         m.groups() if m else None))
 
 
 def saboter(code):
@@ -1670,26 +1798,31 @@ def verdict_du_sabotage(parent, joues, code_fils, interrompu):
     ③ ENTRÉE — `parent` : {nom du cas : tenu} du passage sans sabotage · `joues` : [(nom, tenu)] du fils ·
       `code_fils` : son code · `interrompu` : vrai si une famille du fils a été interrompue.
     ④ CONDITIONS D'ENTRÉE — Les noms de cas sont uniques (`noms_en_double` vide).
-    ⑤ SORTIE — DEUX valeurs : « MORD », « NON PROBANT » ou « NE MORD PAS » ; le détail (cas rougis, ou la raison).
+    ⑤ SORTIE — DEUX valeurs : « NOM INSTABLE », « MORD », « NON PROBANT » ou « NE MORD PAS » ; le détail (cas
+      rougis, noms inconnus, ou la raison).
       [rend: 2]
-    ⑥ TRAITEMENT — ① les cas joués par le fils qui étaient VERTS au parent · ② MORD si le fils rend 1, sans famille
-      interrompue, et qu'au moins un de ces cas est ÉCHEC chez lui · ③ NON PROBANT si TOUS les cas joués étaient
-      déjà ROUGES au parent · ④ NE MORD PAS sinon (y compris des cas inconnus du parent : nommés).
+    ⑥ TRAITEMENT — ⓪ (superviseur R-759 REU10 §4.2-3) un nom joué par le fils et INCONNU du parent → « NOM
+      INSTABLE », rouge, les noms cités : le défaut se voit sous SA cause (le nom porte une valeur calculée), et non
+      plus comme un détail d'un « NE MORD PAS » · ① les cas joués par le fils qui étaient VERTS au parent · ② MORD si
+      le fils rend 1, sans famille interrompue, et qu'au moins un de ces cas est ÉCHEC chez lui · ③ NON PROBANT si TOUS
+      les cas joués étaient déjà ROUGES au parent · ④ NE MORD PAS sinon.
     ⑦ UNITÉ — — ⑧ POURQUOI — Un sabotage qui « rougit » un cas déjà rouge ne prouve rien (E1 : « NON PROBANT » ; RG :
       « NON ÉPROUVÉ (chemin vert rouge) ») ; NON PROBANT et NE MORD PAS rendent le code 1 (R-734).
-    ⑨ CE QUI CLOCHE — Un cas dont le NOM porte une valeur calculée qui change sous le sabotage n'est pas reconnu : il
-      est compté « inconnu du parent », jamais MORD par erreur.
+    ⑨ CE QUI CLOCHE — Un nom qui change sous le sabotage n'est jamais compté MORD : il rend NOM INSTABLE (rouge). Un
+      fils qui joue MOINS de cas que le parent n'est pas un défaut ici (la sélection du sabotage).
     ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     verts = [n for n, _ in joues if parent.get(n) is True]
     rougis = [n for n, ok in joues if not ok and parent.get(n) is True]
     inconnus = [n for n, _ in joues if n not in parent]
+    if inconnus:
+        return "NOM INSTABLE", "nom(s) joué(s) par le fils, inconnu(s) du parent : %s" % [n[:80] for n in inconnus][:3]
     if code_fils == 1 and rougis and not interrompu:
         return "MORD", "rougit (vert au parent) : " + rougis[0][:150]
     if joues and not verts and not inconnus:
         return "NON PROBANT", "les %d cas visés étaient déjà ROUGES sans sabotage" % len(joues)
-    return "NE MORD PAS", ("code %d ; interrompu %s ; %d cas verts au parent, aucun rougi ; inconnus du parent : %s"
-                           % (code_fils, interrompu, len(verts), [n[:60] for n in inconnus][:3]))
+    return "NE MORD PAS", ("code %d ; interrompu %s ; %d cas verts au parent, aucun rougi"
+                           % (code_fils, interrompu, len(verts)))
 
 
 def noms_en_double(cas):
@@ -1748,6 +1881,22 @@ def epreuve_du_harnais(k, parent, env):
     return v == "MORD" and v2 == "NON PROBANT"
 
 
+def epreuve_du_nom_instable(parent, env):
+    """Sabote le HARNAIS : une valeur calculée remise dans le nom de J10 doit rendre « NOM INSTABLE », jamais « NE MORD
+    PAS » ni « MORD ».
+    ① RÔLE — l'épreuve du verdict NOM INSTABLE (superviseur R-759 REU10 §4.2-4). ② CONTEXTE D'APPEL — `main`
+    (`--epreuve-du-nom-instable`). ③ ENTRÉE — `parent` (les cas du passage sans sabotage, J10 compris), `env`.
+    ④ CONDITIONS D'ENTRÉE — le parent a joué J10. ⑤ SORTIE — UNE valeur : vrai si le verdict est NOM INSTABLE.
+    [rend: 1] ⑥ TRAITEMENT — jouer S22 (sabotage qui vise J10) avec VARIABLE_DU_NOM_INSTABLE = « J10 » dans
+    l'environnement du fils : ses valeurs reviennent dans son nom, comme avant la réunion 10. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — un harnais qui ne reconnaîtrait pas un nom instable le compterait « NE MORD PAS » (C3 de ROUGES_REU10,
+    six fois au passage 47487732262). ⑨ CE QUI CLOCHE — un seul sabotage, une seule famille éprouvés.
+    ⑩ EFFET — lance un processus. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    v, detail, _j = jouer_un_sabotage("S22", parent, dict(env, **{VARIABLE_DU_NOM_INSTABLE: "J10"}))
+    print("  HARNAIS NOM INSTABLE (S22, valeurs de J10 remises dans son nom) : %s (%s)" % (v, detail[:200]), flush=True)
+    return v == "NOM INSTABLE"
+
+
 def main(argv):
     """Joue les familles, puis les sabotages si demandé.
     ① RÔLE — Le verdict. ② CONTEXTE D'APPEL — Le bas du fichier. ③ ENTRÉE — `argv`.
@@ -1757,7 +1906,8 @@ def main(argv):
       code 1, nommé) · ④ en `--sabotages` : relancer ce fichier une fois par sabotage (les résultats réels du
       lancement parent sont prêtés aux sabotages du tri) ; verdict `verdict_du_sabotage` : seul MORD laisse le code
       à 0 (lot essai-largeur, condition ⑧) · ④bis en `--epreuve-du-harnais=Sk` : les cas de Sk seuls, puis
-      `epreuve_du_harnais` · ⑤ effacer les dossiers.
+      `epreuve_du_harnais` · ④ter (réunion 10) en `--epreuve-du-nom-instable` : les cas de S22 seuls, puis
+      `epreuve_du_nom_instable` · ⑤ effacer les dossiers.
     ⑦ UNITÉ — — ⑧ POURQUOI — Voir l'en-tête. ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Lance des programmes ; efface ses dossiers. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
@@ -1781,6 +1931,9 @@ def main(argv):
     harnais = next((a.split("=", 1)[1] for a in argv if a.startswith("--epreuve-du-harnais=")), None)
     if harnais:
         SELECTION = set(SABOTAGES[harnais][3])
+    instable = "--epreuve-du-nom-instable" in argv          # REU10 §4.2-4 : J10 seul, puis le harnais
+    if instable:
+        SELECTION = set(SABOTAGES["S22"][3])
     familles = (("TRI", "T", famille_tri), ("FIN", "F", famille_fin), ("JOUER", "J", famille_jouer))
     code = 1
     try:
@@ -1814,7 +1967,11 @@ def main(argv):
             bon = epreuve_du_harnais(harnais, parent, env)
             print("ÉPREUVE DU HARNAIS %s : %s" % (harnais, "TENUE" if bon else "ÉCHEC"))
             code = 0 if bon and not doubles else 1
-        if "--sabotages" in argv and not un and not harnais:
+        if instable and not harnais:
+            bon = epreuve_du_nom_instable(parent, env)
+            print("ÉPREUVE DU NOM INSTABLE : %s" % ("TENUE" if bon else "ÉCHEC"))
+            code = 0 if bon and not doubles else 1
+        if "--sabotages" in argv and not un and not harnais and not instable:
             print("SABOTAGES — chacun doit faire rougir un cas VERT sans sabotage (sinon NON PROBANT ou NE MORD PAS, "
                   "code 1) :")
             for k in SABOTAGES:

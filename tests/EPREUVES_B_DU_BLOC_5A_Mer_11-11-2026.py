@@ -180,7 +180,14 @@ SABOTAGES = {
     # LES SABOTAGES SURVIVANTS DU RELECTEUR DU TOUR 2, et ceux des réparations du tour 3
     "Y01_premier_regard_le_dernier": [(ESSAIS, "    return min(vus, key=lambda n: (ajout[n], n)), \"\"",
                                        "    return max(vus, key=lambda n: (ajout[n], n)), \"\"")],
-    "Y02_D38_relache_a_1_sur_n_plus_1": [(C2, "    if 1.0 / n_t >= seuil:", "    if 1.0 / (n_t + 1) >= seuil:")],
+    # Y02 RECALÉ le 05-12-2026 (réunion 10 ; ROUGES_REU10 C4, superviseur R-759 REU10 §5, « DE FOND ») : même cause que
+    # S03 — la scission de `controle_2` a porté l'inégalité DÉL-D38 dans `juger_la_barre` (« 1 ÷ tirages ≥ barre »,
+    # MODULE_CONTROLE_2_DU_HASARD, une occurrence, le MÊME texte que l'ancre de S03 : chacun est joué seul). L'ancienne
+    # ancre (« if 1.0 / n_t >= seuil: ») était présente 0 fois → « --saboter » rendait 2 (passage GitHub 47487732262),
+    # cachée en REU9B derrière S03. Même intention : la règle relâchée à 1 ÷ (tirages + 1). S'il ne mord plus, c'est
+    # qu'aucun cas ne pose « 1 ÷ tirages = seuil » exactement : retour au superviseur, l'ancre ne change pas.
+    "Y02_D38_relache_a_1_sur_n_plus_1": [(C2, "        if 1.0 / tirages >= seuil:",
+                                          "        if 1.0 / (tirages + 1) >= seuil:")],
     # (28-11-2026, lot I1FIX2) D4 : le nombre « compté à part » retiré du détail de la grille → G2g rougit
     "Y02b_non_termines_tus_par_la_grille": [(GRILLE, '                                                   "achats_tires_non_termines": r2["achats_tires_non_termines"],\n', "")],
     "Y03_C7_elargi_de_5_points": [(GRILLE, "bas > point_mort_pct) else", "bas + 5 > point_mort_pct) else")],

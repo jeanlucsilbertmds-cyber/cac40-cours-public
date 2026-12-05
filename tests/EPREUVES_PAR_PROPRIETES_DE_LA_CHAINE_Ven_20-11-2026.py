@@ -514,14 +514,15 @@ MUTATIONS = (   # P2 : (case, valeur fautive) — une case à la fois sur la fic
 )
 
 
-def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0.0):
+def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0.0, talent=False):
     """Fabrique, à graine fixe, une série par valeur aux séances réelles : marche au hasard bornée, et environ une
     séance sur seize une baisse de 2,5 à 4 % ; avec `accidents`, des sauts d'ouverture, des doubles touches et des trous
     de séances, à taux fixe (TAUX_ACCIDENTS).
     ① RÔLE — des cours où les signaux se déclenchent, et, pour la suite, où chaque cas difficile de la vente arrive.
     ② CONTEXTE D'APPEL — `couche` (sans accidents, inchangée) ; `suite` (avec accidents, sauf sabotage S-ACC).
     ③ ENTRÉE — les codes, la table code → nom du juge, les séances, le drapeau `accidents`, et `avant` (date « AAAA-MM-JJ »
-    ou None : None partout sauf sous S-ACC2). ④ CONDITIONS D'ENTRÉE —
+    ou None : None partout sauf sous S-ACC2), `derive` (fraction par séance, 0.0 hors de `beb`) et `talent` (booléen,
+    faux par défaut ; vrai dans `beb` seulement : le TALENT PLANTÉ, voir TALENT_PERIODE). ④ CONDITIONS D'ENTRÉE —
     chaque code est dans `mnemo`. ⑤ SORTIE — UNE valeur : {nom: [séances {date, open, high, low, close, volume}]} ; avec
     accidents, une série peut manquer des dates (jamais la première). [rend: 1] ⑥ TRAITEMENT — Random(GRAINE + rang)
     tire chaque séance comme avant (le tirage de base reste le même, accidents ou non) ; avec accidents, un second
@@ -529,12 +530,17 @@ def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0
     sous la clôture de la veille), vers le haut (5 à 8 % au-dessus), double touche (plus haut 5 à 7 % au-dessus de
     l'ouverture ET plus bas 3,5 à 5 % au-dessous), trou (la séance n'est pas écrite), ou rien. Avec `avant` (une date,
     sabotage S-ACC2 seulement), doubles touches et trous ne tombent que sur les séances antérieures : ils restent dans
-    les cours, hors des séances du soir rejoué. ⑦ UNITÉ — euros.
+    les cours, hors des séances du soir rejoué. Avec `talent` (superviseur R-759 REU10 §1, 05-12-2026) : tout est tiré
+    comme sans lui (aucun appel au hasard de plus ni de moins), puis le rendement final de la séance de rang k de la
+    valeur de rang r est REMPLACÉ : (k + r) % TALENT_PERIODE == 0 → TALENT_CHUTE ; == 1 → TALENT_REBOND ; sinon
+    inchangé (tirage + dérive). ⑦ UNITÉ — euros.
     ⑧ POURQUOI — jamais 2000-2023 (aucun regard) ; réparation du 20-11-2026, point ⑤ : sans ces accidents, les sorties
     SL_GAP, TP_GAP, la convention R-602 et les séances manquantes (R-112) n'arrivaient presque jamais dans la suite.
     ⑨ CE QUI CLOCHE — les jours fériés restent des séances ; un trou n'est pas une suspension (R-112 ②, non éprouvé) ;
     aucun prix n'est jamais PILE sur un seuil (arrondi à quatre décimales d'un tirage continu) : l'égalité ne s'éprouve
-    que par les cas connus K12 à K15.
+    que par les cas connus K12 à K15. Le talent planté est RÉGULIER (une chute toutes les TALENT_PERIODE séances, la
+    même pour toutes les valeurs à un décalage près) : un signal qui l'exploite bat le jour au hasard PAR CONSTRUCTION
+    — c'est voulu pour le témoin, et cela ne dit rien d'une vraie stratégie.
     ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
     cours = {}
     for r, code in enumerate(valeurs):
@@ -544,6 +550,10 @@ def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0
             o = c * (1 + alea.uniform(-0.003, 0.003))
             ret = -alea.uniform(0.025, 0.04) if alea.random() < 1 / 16 else alea.uniform(-0.012, 0.0125)
             ret += derive            # 0.0 hors de « --bout-en-bout » : x + 0.0 == x, les tirages restent à l'octet
+            if talent and (k + r) % TALENT_PERIODE == 0:      # la chute plantée (aucun tirage de plus ni de moins)
+                ret = TALENT_CHUTE
+            elif talent and (k + r) % TALENT_PERIODE == 1:    # le rebond planté, la séance qui suit la chute
+                ret = TALENT_REBOND
             cl = c * (1 + ret)
             hi, lo = max(o, cl) * (1 + alea.uniform(0, 0.006)), min(o, cl) * (1 - alea.uniform(0, 0.006))
             if accidents:
@@ -1239,7 +1249,7 @@ CAS_CONNUS = (
 TAUX_ACCIDENTS = (("saut_bas", 0.02), ("saut_haut", 0.02), ("double", 0.02), ("trou", 0.01))
 
 
-def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai=True):
+def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai="poser"):
     """Fabrique le dépôt jetable R de la suite : le code, trois fichiers de réglages, et des données FABRIQUÉES de 2024
     et après seulement (référentiel, liste des valeurs taxées, registre des fiches factices, module de signal factice).
     ① RÔLE — un dépôt où ② ③ ④ tournent sans rien lire d'avant 2024 (A-945). ② CONTEXTE D'APPEL — `passage_suite`.
@@ -1261,9 +1271,10 @@ def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai=True):
     ⑪ TERMINAISON — rend la main ; lève OSError si un fichier de réglages manque, RuntimeError si un réglage porte
     une ligne de cours (`copier_un_reglage`) ou si R partage un fichier avec le dépôt hors de programmes/
     (`partages_avec_le_reel`) ; lève RuntimeError si l'écrivain de la largeur d'essai refuse. [sort: non]
-    LOT ESSAI-LARGEUR (05-12-2026) : le fichier des seuils en attente est un quatrième réglage copié ; avec
-    `largeur_d_essai` (vrai par défaut), la largeur d'ESSAI y est posée (`poser_la_largeur_d_essai_dans`) AVANT le
-    contrôle final `partages_avec_le_reel`, qui doit rester vide. Faux : le cas « pose oubliée » (S-BEB26).
+    LOT ESSAI-LARGEUR (05-12-2026) : le fichier des seuils en attente est un quatrième réglage copié ; `largeur_d_essai`
+    est l'ÉTAT passé à `poser_la_largeur_d_essai_dans` (« poser » par défaut : la largeur y est prise AVANT le contrôle
+    final `partages_avec_le_reel`, qui doit rester vide ; « en-attente » : S-BEB26 ; « largeur:0,004 » : S-BEB27 ;
+    réunion 10, superviseur R-759 REU10 §1-6 et §2).
     D3 DU SUPERVISEUR R-759 (20-11-2026) : les fichiers de réglages étaient des LIENS SYMBOLIQUES ; la garde, qui ne
     résolvait pas les liens, laissait lire le dépôt réel par eux. Ils sont désormais COPIÉS, après la preuve qu'aucune
     ligne n'a la forme d'un cours, et un contrôle statique final refuse tout fichier de R, hors de programmes/, qui
@@ -1286,7 +1297,7 @@ def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai=True):
                 # de cours, 0 en-tête de cours (le superviseur, §1).
                 SEUILS_EN_ATTENTE_R):
         copier_un_reglage(racine, R, rel)
-    poser_la_largeur_d_essai_dans(racine, R, poser=largeur_d_essai)
+    poser_la_largeur_d_essai_dans(racine, R, largeur_d_essai)
     sys.path.insert(0, os.path.join(R, "programmes"))
     try:
         import CONTRATS_DES_FICHIERS as CT
@@ -1330,29 +1341,88 @@ def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai=True):
 SEUILS_EN_ATTENTE_R = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
 
 
-def poser_la_largeur_d_essai_dans(racine, R, poser=True):
-    """Déclare R JETABLE et, avec `poser`, y prend la largeur (la vraie si chiffrée, sinon celle d'ESSAI), par le banc, en
-    processus neuf. LOT C9a (05-12-2026 ; C9-20 et SC-1, superviseur R-759 SUPERVISEUR_C9.md) : `declarer_une_racine_jetable`
-    (R n'a pas encore de .git : la marque est un fichier de R, ignoré par son .gitignore — `enregistrer_r` ne l'engage
-    pas), puis `largeur_pour_une_epreuve` ; `poser` faux (cas S-BEB26 « pose oubliée ») : la déclaration seule.
-    ① RÔLE — Que ③ TRIER lise un nombre dans R (superviseur R-759 du 05-12-2026 à 03h58, conditions ① et ⑤), sans que
-    la vraie ligne quitte « EN ATTENTE DU BANC (A-1301) ». ② CONTEXTE D'APPEL — `fabriquer_r`. ③ ENTRÉE — la racine
-    réelle (dont le banc est l'écrivain), R, `poser`. ④ CONDITIONS D'ENTRÉE — le fichier des seuils de R est COPIÉ (un lien serait
-    refusé par l'écrivain : voulu). ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — `python3 -B -c` : importer le banc de
-    programmes/ de la racine, `declarer_une_racine_jetable(R)`, puis avec `poser` `largeur_pour_une_epreuve(R)` ; code
-    ≠ 0 → RuntimeError avec la sortie. ⑦ UNITÉ — —.
+# LE GESTE DANS R, en processus neuf (le ⑧ de `poser_la_largeur_d_essai_dans` interdit d'importer le banc dans le
+# processus de l'épreuve). Arguments : programmes/ de la racine, R, l'état, la valeur (pour « largeur:<texte> »).
+TEXTE_DE_LA_POSE = r"""
+import csv, io, os, sys
+sys.path.insert(0, sys.argv[1])
+import BANC_DES_STRATEGIES_SIMULEES as B
+import MODULE_CONTROLE_2_DU_HASARD as C2
+import CONTRATS_DES_FICHIERS as CT
+R, etat = sys.argv[2], sys.argv[3]
+print('RACINE JETABLE', B.declarer_une_racine_jetable(R))
+if etat == 'poser':
+    print('LARGEUR DE R', B.largeur_pour_une_epreuve(R))
+elif etat != 'declarer':
+    valeur = B.VALEUR_EN_ATTENTE + ' — SABOTAGE S-BEB26' if etat == 'en-attente' else etat.split(':', 1)[1]
+    ch = os.path.join(R, CT.SEUILS_EN_ATTENTE_DU_REGISTRE)
+    # REFUS AVANT D'ÉCRIRE, PAR PROPRIÉTÉS (les mêmes que l'écrivain d'essai, SUPERVISEUR_LARGEUR ①-1)
+    if os.path.islink(ch):
+        raise SystemExit('REFUS : le fichier des seuils de R est un lien symbolique')
+    if os.stat(ch).st_nlink > 1:
+        raise SystemExit('REFUS : le fichier des seuils de R partage son inode (st_nlink > 1)')
+    if not os.path.realpath(ch).startswith(os.path.realpath(R) + os.sep):
+        raise SystemExit('REFUS : le fichier des seuils sort de R une fois résolu')
+    if B.racine_jetable(R)[0] is not True:
+        raise SystemExit('REFUS : R ne porte pas la marque de racine jetable')
+    lignes = open(ch, encoding='utf-8').read().split('\n')
+    rangs = [i for i, l in enumerate(lignes) if l.startswith(C2.CLE_DU_FILTRE_LARGE + ',')]
+    if len(rangs) != 1:
+        raise SystemExit('REFUS : %d ligne(s) %s dans R' % (len(rangs), C2.CLE_DU_FILTRE_LARGE))
+    champs = next(csv.reader([lignes[rangs[0]]]))
+    champs[1] = valeur
+    f = io.StringIO()
+    csv.writer(f, lineterminator='').writerow(champs)
+    lignes[rangs[0]] = f.getvalue()
+    open(ch, 'w', encoding='utf-8').write('\n'.join(lignes))
+    lu, raison = C2.largeur_du_filtre_large(R)
+    if etat == 'en-attente' and (lu is not None or "n'est pas un nombre" not in raison):
+        raise SystemExit('REFUS : relu %r (%s) au lieu d une largeur illisible' % (lu, raison))
+    if etat != 'en-attente' and (lu is None or abs(lu - float(valeur.replace(',', '.'))) > 1e-12):
+        raise SystemExit('REFUS : relu %r (%s) au lieu de %s' % (lu, raison, valeur))
+    print('LIGNE DE R RÉÉCRITE', etat, '→ relu', lu, raison)
+"""
+
+
+def poser_la_largeur_d_essai_dans(racine, R, etat="poser"):
+    """Déclare R JETABLE puis, selon `etat`, y prend la largeur (la vraie si chiffrée, sinon celle d'ESSAI), ne fait
+    rien de plus, ou RÉÉCRIT la ligne de la largeur dans R — par le banc, en processus neuf.
+    LOT C9a (05-12-2026 ; C9-20 et SC-1, superviseur R-759 SUPERVISEUR_C9.md) : `declarer_une_racine_jetable` (R n'a pas
+    encore de .git : la marque est un fichier de R, ignoré par son .gitignore — `enregistrer_r` ne l'engage pas), puis
+    `largeur_pour_une_epreuve`. RÉUNION 10 (superviseur R-759 REU10 §2, 05-12-2026) : un troisième état, au lieu du
+    booléen d'avant (`poser` faux ne retirait rien depuis que le vrai fichier des seuils porte « 0,50 », 654d26e63 :
+    S-BEB26 était devenu muet, C2 de ROUGES_REU10).
+    ① RÔLE — Que ③ TRIER lise dans R la largeur voulue par le passage : un nombre (« poser »), celle du fichier copié
+    (« declarer »), une valeur illisible (« en-attente », S-BEB26) ou une valeur donnée (« largeur:<texte> », S-BEB27).
+    ② CONTEXTE D'APPEL — `fabriquer_r`. ③ ENTRÉE — la racine réelle (dont le banc est l'écrivain), R, `etat` :
+    « poser », « declarer », « en-attente » ou « largeur:<texte> » (texte écrit tel quel, par exemple « 0,004 »).
+    ④ CONDITIONS D'ENTRÉE — le fichier des seuils de R est COPIÉ (un lien serait refusé : voulu).
+    ⑤ SORTIE — Aucune. [rend: 0]
+    ⑥ TRAITEMENT — `python3 -B -c TEXTE_DE_LA_POSE` : importer le banc de programmes/ de la racine,
+    `declarer_une_racine_jetable(R)` ; « poser » → `largeur_pour_une_epreuve(R)` ; « en-attente » / « largeur:… » →
+    ① REFUS AVANT D'ÉCRIRE, par propriétés : fichier des seuils de R lien symbolique, ou `st_nlink > 1`, ou chemin
+    résolu hors de R, ou marque de racine jetable absente (`B.racine_jetable`), ou ligne `hasard_filtre_large_70`
+    absente ou doublée → sortie non nulle, rien d'écrit · ② réécrire la valeur de la ligne par le module `csv` :
+    `B.VALEUR_EN_ATTENTE + " — SABOTAGE S-BEB26"` (constante LUE dans le banc, R-708) ou le texte donné · ③ relire par
+    `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large(R)` : « en-attente » doit rendre None avec « n'est pas un
+    nombre » dans la raison, « largeur:… » le nombre écrit ; sinon sortie non nulle. Code ≠ 0 → RuntimeError avec la
+    sortie. ⑦ UNITÉ — une probabilité (la largeur).
     ⑧ POURQUOI — Un processus NEUF : importer le banc ici chargerait MODULE_JUGEMENT et le contrat de la racine dans le
-    processus de l'épreuve, avant les imports de R (R-708 : on appelle l'écrivain, on ne le recopie pas). ⑨ CE QUI
-    CLOCHE — —. ⑩ EFFET — réécrit UNE ligne d'un fichier de R. ⑪ TERMINAISON — rend la main ou lève ; 120 s au plus.
-    [sort: non]"""
-    r = subprocess.run([sys.executable, "-B", "-c",
-                        "import sys; sys.path.insert(0, sys.argv[1]); import BANC_DES_STRATEGIES_SIMULEES as B; "
-                        "print('RACINE JETABLE', B.declarer_une_racine_jetable(sys.argv[2])); "
-                        "sys.argv[3] == 'oui' and print('LARGEUR DE R', B.largeur_pour_une_epreuve(sys.argv[2]))",
-                        os.path.join(racine, "programmes"), R, "oui" if poser else "non"], capture_output=True, text=True,
-                       timeout=120)
+    processus de l'épreuve, avant les imports de R (R-708 : on appelle l'écrivain, on ne le recopie pas). « en-attente »
+    rejoue exactement l'état que la garde E4-2 de TRIER doit voir (sortie réelle du passage GitHub 47461819801, R-732) ;
+    « largeur:0,004 » est sous 1/199 = 0,00503 : la règle DÉL-D38 (« 1 ÷ tirages < seuil ») écarte toute version, quel
+    que soit p (S-BEB27, contre la cécité d'un témoin qui bat nettement le hasard).
+    ⑨ CE QUI CLOCHE — ① le geste écrit dans R seulement ; qu'aucune écriture n'ait fui au vrai fichier des seuils se
+    prouve AILLEURS, par son sha256 avant et après le passage (`main_bout_en_bout`) · ② le texte « largeur:… » n'est pas
+    borné ici : c'est l'appelant qui choisit une valeur d'épreuve.
+    ⑩ EFFET — réécrit au plus UNE ligne d'un fichier de R ; écrit la marque de racine jetable dans R.
+    ⑪ TERMINAISON — rend la main ou lève ; 120 s au plus. [sort: non]"""
+    if etat not in ("poser", "declarer", "en-attente") and not etat.startswith("largeur:"):
+        raise ValueError("poser_la_largeur_d_essai_dans : état inconnu %r" % (etat,))
+    r = subprocess.run([sys.executable, "-B", "-c", TEXTE_DE_LA_POSE, os.path.join(racine, "programmes"), R, etat],
+                       capture_output=True, text=True, timeout=120)
     if r.returncode != 0:
-        raise RuntimeError("largeur d'essai refusée pour R : %s" % (r.stdout + r.stderr)[-600:])
+        raise RuntimeError("largeur d'essai refusée pour R (%s) : %s" % (etat, (r.stdout + r.stderr)[-600:]))
 
 
 # UNE LIGNE QUI A LA FORME D'UN COURS : une date AAAA-MM-JJ suivie de quatre nombres (ouverture, plus haut, plus bas,
@@ -2515,8 +2585,31 @@ BEB_SORTIE_LE = "2025-11-28"      # sa dernière séance dans l'indice fabriqué
 # LA DÉRIVE DES COURS DU BOUT EN BOUT, par séance (fraction de la clôture de la veille). Mesuré le 20-11-2026 : sans
 # elle (marche au hasard qui baisse, une séance sur seize de 2,5 à 4 %), PROP-BEB perd sur les 70 % (« gain_net_euros_70 »
 # -657 581,69 €), le tri (donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv : gain net > 0 sur les 70 %, A-708) ne
-# retient aucune version et ④ juge n'est jamais joué. La dérive rend la fiche gagnante SANS toucher au seuil du tri.
+# retient aucune version et ④ juge n'est jamais joué. La dérive rend la fiche gagnante CONTRE ZÉRO SANS toucher au
+# seuil du tri ; c'est le TALENT PLANTÉ (ci-dessous) qui la rend gagnante CONTRE LE HASARD (filtre large d'E4-2).
 BEB_DERIVE = 0.006
+# LE TALENT PLANTÉ DU TÉMOIN (superviseur R-759 REU10 §1, 05-12-2026 : « DE FOND sous 6 conditions »). Mesuré au passage
+# GitHub 47487732262 : PROP-BEB, signal « toujours », achetait CHAQUE jour, c'est-à-dire la population même du tirage au
+# hasard : p_hasard_70 = 0,535 et 0,51, écartées par le filtre large (E4-2) — un pile-ou-face (écart-type de p autour de
+# 0,5 avec 199 tirages : (0.25/199)**0.5 = 0.035). La dérive fait gagner le témoin contre ZÉRO ; le talent le fait gagner
+# contre le HASARD. Doctrine (SUPERVISEUR_LARGEUR ⑦②) : renforcer le talent du témoin, JAMAIS élargir la barre ni la
+# largeur. `cours_fabriques(..., talent=True)` dans `beb` SEULEMENT (couche et suite restent à l'octet).
+# · TALENT_CHUTE = -5 % : la plus forte baisse du tirage de base vaut -0,04 + 0,006 = -0,034 ; un seuil de baisse à
+#   4,5 % (PROP-BEB, mode « seuil ») ne voit donc QUE les chutes plantées (précision 100 %, sans hasard).
+# · TALENT_REBOND = +2,5 % : PAS plus. Un rebond qui touche le TP (+3 %) à coup sûr le premier jour rendrait des gains
+#   identiques, une incertitude nulle, un p70 vide et une version non mesurable (SUPERVISEUR_E4_2 §3.1 ②) ; à 2,5 %
+#   depuis la veille, le TP est touché certains jours seulement : un mélange TP / horizon, donc une dispersion.
+# · TALENT_PERIODE = 6 : la position (entrée à l'Open du rebond, horizon 3) est close avant la chute suivante, quelle
+#   que soit la convention de compte de l'horizon (rebond + 2 ou 3 séances < 5) ; le décalage par rang de valeur fait
+#   chuter les valeurs des jours différents (le teneur « un jeton » a toujours un signal quelque part) ; au moins deux
+#   chutes par valeur dans les BEB_SOIRS = 14 soirs rejoués (14 / 6 > 2) — sans cela, la victime des S-CENT pourrait
+#   n'avoir aucun signal le soir et S-CENT7/9/11 deviendraient NON PROBANT.
+TALENT_PERIODE = 6
+TALENT_CHUTE = -0.05
+TALENT_REBOND = 0.025
+# LE SEUIL DE BAISSE DE PROP-BEB (mode « seuil » du module factice) : entre la plus forte baisse tirée (3,4 %) et la
+# chute plantée (5 %), pour ne voir que les chutes plantées
+BEB_BAISSE = 0.045
 # A-1258 (Jean-Luc, 04-12-2026 à 20h21) : LE FIGÉ DES TYPES DE MARCHÉ DE R, tiré de SON indice fabriqué par le programme
 # du dépôt (DATER_LES_TYPES_DE_MARCHE figer, l'outil commun) ; chaque fiche conforme est DÉCLARÉE avec lui, comme la
 # vraie stratégie (IND-001-RETEST, D1BIS) l'est avec le figé du 30-10
@@ -2767,7 +2860,8 @@ def fiches_de_bout_en_bout(fiches):
     """Rend les deux fiches du mode « --bout-en-bout », tirées de PROP-Q2 du générateur : la conforme et la refusée.
     ① RÔLE — la fiche qui traverse tout, et celle que le contrat doit arrêter. ② CONTEXTE D'APPEL — `main_bout_en_bout`.
     ③ ENTRÉE — les fiches de `generer` (sur CODES_FAB). ④ CONDITIONS D'ENTRÉE — PROP-Q2 y est. ⑤ SORTIE — UNE valeur :
-    liste de deux dictionnaires. [rend: 1] ⑥ TRAITEMENT — PROP-BEB : QA, signal « toujours », horizon 3 séances (une
+    liste de deux dictionnaires. [rend: 1] ⑥ TRAITEMENT — PROP-BEB : QA, signal « seuil » de baisse BEB_BAISSE (ne voit que les chutes plantées
+    du talent, TALENT_PERIODE ; avant le 05-12-2026 : « toujours », un pile-ou-face face au filtre large), horizon 3 séances (une
     position se ferme au plus tard au troisième soir), univers FABB, FABC et la valeur qui sort de l'indice ; période
     2024-03-01 → 2025-12-31 ; PROP-BEB-X : la même, objectif « -4% ». ⑦ UNITÉ — pourcents écrits, séances.
     ⑧ POURQUOI — une fiche QA est suivie par le soir (CONTRATS.ETATS_SUIVIS_PAR_LE_SOIR) ; horizon court : des trades
@@ -2776,7 +2870,7 @@ def fiches_de_bout_en_bout(fiches):
     q2 = next(f for f in fiches if f["id"] == "PROP-Q2")
     ok = dict(q2, id=BEB_FICHE, nom="factice " + BEB_FICHE, etat_vie="QA", tp="+3.0%", sl="-2.0%", horizon="3",
               univers="FABB,FABC,%s" % BEB_SORTIE, periode="2024-03-01 -> 2025-12-31",
-              reglages_signal=json.dumps({"mode": "toujours"}))
+              reglages_signal=json.dumps({"mode": "seuil", "baisse": BEB_BAISSE}))
     return [ok, dict(ok, id=BEB_REFUSEE, nom="factice " + BEB_REFUSEE, tp="-4%")]
 
 
@@ -2832,7 +2926,7 @@ def fiches_des_centaines(ok, n, graine=CENT_GRAINE):
     (E1-D2 réparé le 03-12-2026 ; à la graine CENT_GRAINE et n = 210 : PROP-C008, C129, C136, C159, C178) ; perte de -0,5 % à -6 %, « sans stop »
     ou -0,01 % ; horizon de 1 à 30 séances, « aucune » ou « Nj » ; signal « toujours », « seuil », « tous_k » ou
     « hasard », réglages tirés ; entrée sous ses trois graphies admises ; début de période tiré du 2024-03-01 au
-    2025-06-30, fin le 2025-12-31. Les fiches de rang < 8 sont des ANCRES (signal « toujours », horizon 3, objectif
+    2025-06-30, fin le 2025-12-31. Les fiches de rang < 8 sont des ANCRES (le signal de PROP-BEB : « seuil » BEB_BAISSE depuis le 05-12-2026, horizon 3, objectif
     +3 %, perte -2 %, univers FABB et FABC) : la première de chaque tranche, la VICTIME des sabotages S-CENT, a donc
     des trades clos et passe le tri. ⑦ UNITÉ — pourcents écrits, séances. ⑧ POURQUOI — A-923 ; la conformité n'est
     PAS supposée : `beb` la fait dire par le contrat (`non_conformes`). ⑨ CE QUI CLOCHE — les univers sont tirés SANS
@@ -3102,7 +3196,7 @@ def fabriquer_le_dessus(R, J, dates, jusqu_au, sortie=True):
     onglet = {c: "FABRIQUEE_%s" % c[-1] for c in CODES_FAB}
     tous = list(CODES_FAB) + ["URW"]                     # la composition porte aussi la valeur du calibrage
     onglet["URW"] = "UNIBAIL_RODAMCO"
-    cours = cours_fabriques(list(CODES_FAB), mnemo, dates, derive=BEB_DERIVE)
+    cours = cours_fabriques(list(CODES_FAB), mnemo, dates, derive=BEB_DERIVE, talent=True)
     nom_de = {mnemo[c]: onglet[c] for c in CODES_FAB}
     os.makedirs(os.path.join(R, "donnees", "sources_indice"), exist_ok=True)
     with open(os.path.join(R, COURS), "w", encoding="utf-8", newline="") as fh:
@@ -3312,6 +3406,68 @@ def etat_d_un_lancement(code, texte, attendu, exige):
     return "JOUÉ", "code %d" % code
 
 
+# LE TÉMOIN DOIT BATTRE LE HASARD NETTEMENT : p_hasard_70 de chaque version retenue de PROP-BEB < largeur lue dans R
+# divisée par ce facteur (superviseur R-759 REU10 §1-5 : « si un jour les cours ou le tirage changent, le témoin qui
+# faiblit se voit AVANT de redevenir un pile-ou-face »)
+TALENT_FACTEUR = 5
+
+
+def talent_du_temoin(R, CT, n, prop, dit_tri=""):
+    """Mesure, affiche et exige le talent de PROP-BEB contre le jour au hasard (filtre large d'E4-2).
+    ① RÔLE — la ligne « témoin trop faible » de BEB-PASSE, et l'affichage des p70 / p_hasard_70 de PROP-BEB dans la
+    sortie de l'épreuve (critère d'acceptation du superviseur R-759 REU10 §1-5, lu dans la sortie et pas seulement
+    dans une note). ② CONTEXTE D'APPEL — `beb`, après la moulinette (⓪ à ④) de toutes les fiches, avant les soirs.
+    ③ ENTRÉE — R (le dépôt fabriqué), le module CONTRATS_DES_FICHIERS de R (`CT`), les comptes `n` et les défauts
+    `prop` des propriétés de `beb`, et `dit_tri` : la sortie de ③ TRIER pour PROP-BEB ("" si absente).
+    ④ CONDITIONS D'ENTRÉE — `sys.path` porte déjà R/programmes (`beb` l'y a mis).
+    ⑤ SORTIE — UNE valeur : le texte affiché (« TALENT DU TÉMOIN PROP-BEB : RETENUES r sur v · … »). [rend: 1]
+    ⑥ TRAITEMENT — ① lire e2/RESULTATS_PROP-BEB_E01.csv (toutes les versions jouées) et e3/TRI_PROP-BEB_E01.csv (les
+    retenues) de la chaîne de PROP-BEB sous R ; ② lire la largeur du filtre large dans R par
+    `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large` (R-708 : le lecteur du tri) ; ③ si au moins une version est
+    retenue ET la largeur est lisible : une mesure de BEB-PASSE, et chaque retenue dont p_hasard_70 n'est pas un
+    nombre STRICTEMENT inférieur à largeur ÷ TALENT_FACTEUR ajoute le défaut « témoin trop faible » nommé ;
+    ④ rendre le texte : retenues sur versions, largeur, pour chaque version jouée son id, p70, p_hasard_70, tirages,
+    et la ligne « ÉCARTÉES PAR BARRE » de TRIER (le cas vert qui calibre `filtre_e42_vu`, R-732).
+    ⑦ UNITÉ — probabilités. ⑧ POURQUOI — superviseur R-759 REU10 §1 : le signal « toujours » était un pile-ou-face
+    face au filtre large (p ≈ 0,5 par construction) ; le talent planté (TALENT_PERIODE) le rend net, et cette ligne
+    garde qu'il le reste. Une PROPRIÉTÉ (une borne tirée de la largeur LUE), pas un compte écrit.
+    ⑨ CE QUI CLOCHE — ① sans version retenue, rien n'est exigé ici : le juge non joué rougit déjà BEB-PASSE ; sous
+    S-BEB26 la largeur est illisible, rien n'est exigé non plus (le tri s'est arrêté) · ② une valeur de p_hasard_70
+    FAUSSE écrite par JOUER (par exemple toujours 0) passerait : c'est le rôle des épreuves E2 d'E4-2 (le calcul),
+    pas de la chaîne (le branchement) · ③ seule PROP-BEB est mesurée, pas les ancres des centaines.
+    ⑩ EFFET — lit deux fichiers de R et le fichier des seuils de R ; écrit dans `n` et `prop`.
+    ⑪ TERMINAISON — rend la main ; aucun de ses appels ne boucle. [sort: non]"""
+    import MODULE_CONTROLE_2_DU_HASARD as C2
+    ch = os.path.join(R, "CHAINE_%s_%s" % (BEB_FICHE, ESSAI))
+    res = os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (BEB_FICHE, ESSAI))
+    tri = os.path.join(ch, "e3", "TRI_%s_%s.csv" % (BEB_FICHE, ESSAI))
+    _e, jouees = lire_csv(res) if os.path.isfile(res) else ([], [])
+    _e, retenues = lire_csv(tri) if os.path.isfile(tri) else ([], [])
+    largeur, raison = C2.largeur_du_filtre_large(R)
+
+    def nombre_ou_rien(x):
+        try:
+            return float(str(x).strip())
+        except ValueError:
+            return None
+    if retenues and largeur is not None:
+        n["BEB-PASSE"] += 1
+        borne = largeur / TALENT_FACTEUR
+        for v in retenues:
+            p = nombre_ou_rien(v.get(CT.COLONNE_P_HASARD_70))
+            if p is None or not p < borne:
+                prop["BEB-PASSE"].append("%s %s : témoin trop faible — p_hasard_70 %s, borne largeur lue dans R ÷ %d = "
+                                         "%.6g (superviseur R-759 REU10 §1-5 : renforcer le talent, jamais élargir)"
+                                         % (BEB_FICHE, v.get("id_version"), v.get(CT.COLONNE_P_HASARD_70),
+                                            TALENT_FACTEUR, borne))
+    barres_dites = [l.strip() for l in (dit_tri or "").splitlines() if "ÉCARTÉES PAR BARRE" in l]
+    return "TALENT DU TÉMOIN %s : RETENUES %d sur %d · largeur lue dans R %s · TRI : %s · %s" % (
+        BEB_FICHE, len(retenues), len(jouees), "%.6g" % largeur if largeur is not None else "illisible (%s)" % raison,
+        barres_dites[0] if barres_dites else "ligne des barres absente", " ; ".join("%s p70 %s p_hasard_70 %s tirages %s" % (v.get("id_version"), v.get(CT.COLONNE_P70),
+                                                            v.get(CT.COLONNE_P_HASARD_70),
+                                                            v.get(CT.COLONNE_TIRAGES_HASARD_70)) for v in jouees))
+
+
 def beb(R, racine, sabotage):
     """Le mode « --bout-en-bout » en processus neuf : la fiche PROP-BEB par ⓪ ① ② ③ ④ (enchaîneur), puis BEB_SOIRS soirs
     (versement, détecteur, teneur), puis mesure, pilote, radar, cockpit ; propriétés BEB-*. Affiche un JSON.
@@ -3319,7 +3475,9 @@ def beb(R, racine, sabotage):
     D'APPEL — `__main__` « --beb <R> <racine> [<sabotage>] ». ③ ENTRÉE — R (fabriqué par `fabriquer_r`, avec PROP-BEB et
     PROP-BEB-X), la racine réelle (pour la garde), le sabotage (texte, ou "" : « sans-<maillon> » retire un maillon,
     « perdre-journal » efface les trades de PROP-BEB entre le teneur et la mesure, « perdre-valide » vide PROP-BEB du
-    tableau validé entre ⓪ et ①). ④ CONDITIONS D'ENTRÉE — R sans .git. ⑤ SORTIE — Aucune valeur ; un JSON {maillons,
+    tableau validé entre ⓪ et ①) ; depuis la réunion 10, TOUT geste « sans-<mot> » / « cent-sans-<mot> » est lu par
+    `maillon_vise`, le même décodage que la probance de `main_bout_en_bout` (superviseur R-759 REU10 §3), et le talent
+    du témoin est mesuré et exigé par `talent_du_temoin` (REU10 §1-5). ④ CONDITIONS D'ENTRÉE — R sans .git. ⑤ SORTIE — Aucune valeur ; un JSON {maillons,
     proprietes, refus} en dernière ligne. [rend: 0] ⑥ TRAITEMENT — ① garde écrite et CALIBRÉE (une lecture du dépôt réel
     doit être refusée, une lecture de R permise) · ② données du dessus · ③ ⓪ ① ② ③ ④ par l'enchaîneur, pour PROP-BEB et
     PROP-BEB-X ; un code non nul garde sa sortie, une lecture refusée par la garde fait le maillon NON JOUÉ, motif
@@ -3471,6 +3629,7 @@ def beb(R, racine, sabotage):
     conformes += plan["conformes"]
     refusees += plan["refusees"]
     victime = plan["victime"]
+    vise, vise_mot = maillon_vise(sabotage)     # LA lecture du geste « sans- » (superviseur R-759 REU10 §3, R-708)
     # « CONFORME AU CONTRAT » SE DIT PAR LE CONTRAT LUI-MÊME (R-708) : une fiche du générateur que le contrat refuse est
     # un défaut de l'épreuve, nommé et rouge (BEB-PASSE), jamais une fiche à faire passer
     non_conformes = {f: CT.manques_du_contrat(fiches[f], R, J=J) for f in plan["conformes"]}
@@ -3513,8 +3672,8 @@ def beb(R, racine, sabotage):
                                  if suite == "ARRÊT MOTIVÉ" else
                                  "la chaîne ne se saute pas (A-919) : %s n'a pas tenu" % bloque])
                 continue
-            if (sabotage == "sans-" + nom.split(" ")[1] and ident == BEB_FICHE) or (
-                    sabotage == "cent-sans-" + nom.split(" ")[1] and ident == victime):
+            if vise_mot == nom.split(" ")[1] and ((vise == BEB_FICHE and ident == BEB_FICHE) or (
+                    vise == "victime" and ident == victime)):
                 maillons.append([sous, "NON JOUÉ", "SABOTAGE : maillon retiré"])
                 bloque = nom
                 continue
@@ -3544,7 +3703,8 @@ def beb(R, racine, sabotage):
                 maillons.append([sous, suite, ("non joué par construction : %s a rendu un résultat nommé" % bloque)
                                  if suite == "ARRÊT MOTIVÉ" else
                                  "la chaîne ne se saute pas (A-919) : %s n'a pas tenu" % bloque])
-            elif sabotage == "cent-sans-juge" and ident == victime:
+            elif vise_mot == sous.split(" ")[1] and ((vise == BEB_FICHE and ident == BEB_FICHE) or (
+                    vise == "victime" and ident == victime)):
                 maillons.append([sous, "NON JOUÉ", "SABOTAGE : maillon retiré"])
             else:
                 tri = os.path.join(R, "CHAINE_%s_%s" % (ident, ESSAI), "e3", "TRI_%s_%s.csv" % (ident, ESSAI))
@@ -3557,7 +3717,10 @@ def beb(R, racine, sabotage):
                     maillons.append([sous, "ARRÊT MOTIVÉ", next(l.strip() for l in dit_tri.splitlines()
                                                                  if "RETENUES : 0 " in l)[:300]])
                 elif not retenues:     # NON JOUÉ, donc ROUGE (BEB-PASSE, R-734) : un tri vide arrête la chaîne
-                    maillons.append([sous, "NON JOUÉ", "aucune version retenue par le tri"])
+                    # la ligne des barres de TRIER citée (superviseur R-759 REU10 §1-6 : `filtre_e42_vu` la confronte)
+                    barres_dites = [l.strip() for l in dit_tri.splitlines() if "ÉCARTÉES PAR BARRE" in l]
+                    maillons.append([sous, "NON JOUÉ", "aucune version retenue par le tri" + (
+                        " — " + barres_dites[0][:300] if barres_dites else "")])
                 else:
                     code, texte, lus = lancer_garde(R, journal, racine, os.path.join(R, ENCH), R, ident, ESSAI,
                                                     "juger", retenues[0]["id_version"], delai=900)
@@ -3570,6 +3733,8 @@ def beb(R, racine, sabotage):
                             maillons[-1][1] = "ÉCART CONNU"
                             maillons[-1][2] = "E1-D6 — " + next(l.strip() for l in dit_e4.splitlines() if any(
                                 x in l for x in SIGNATURES_E1_D6))[:240]
+    # LE TALENT DU TÉMOIN, MESURÉ ET EXIGÉ (superviseur R-759 REU10 §1-5, 05-12-2026)
+    talent_vu = talent_du_temoin(R, CT, n, prop, sorties.get("③ TRIER_LES_VARIANTES", ""))
     # ④ LE SOIR, BEB_SOIRS FOIS, EN LIGNE DE COMMANDE — dans un dépôt git jetable, comme au circuit
     # LES MUTÉES DES CENTAINES QUITTENT LE REGISTRE APRÈS LEUR REFUS À ⓪ (une fiche refusée se corrige) : restées, une
     # mutée à univers « ZZZ » fait sortir CONTROLER_LES_VALEURS en 1 chaque soir (« MNEMONIQUE INCONNU dans l univers
@@ -3606,7 +3771,7 @@ def beb(R, racine, sabotage):
                ("signaux DETECTER_LES_SIGNAUX_GITHUB", [DET, R], (0,)),
                ("positions TENIR_LES_POSITIONS", [TENIR, R], (0,))]
         for nom, args, attendu in pas:
-            if sabotage == "sans-" + nom.split(" ")[0]:
+            if vise == BEB_FICHE and vise_mot == nom.split(" ")[0]:
                 etats_soir.setdefault(nom, []).append(("NON JOUÉ", "SABOTAGE : maillon retiré", ""))
                 if nom.startswith("versement"):
                     ajouter_au_maitre(R, CT, cours, d)
@@ -3665,7 +3830,7 @@ def beb(R, racine, sabotage):
                                                   os.path.join(R, "gouvernance", "PILOTE.md")], (0,), {}),
            ("radar audit_ecosysteme", ["programmes/audit_ecosysteme.py", R], (0,), {})]
     for nom, args, attendu, exige in fin:
-        if sabotage == "sans-" + nom.split(" ")[0]:
+        if vise == BEB_FICHE and vise_mot == nom.split(" ")[0]:
             maillons.append([nom, "NON JOUÉ", "SABOTAGE : maillon retiré"])
             continue
         code, texte, lus = lancer_garde(R, journal, racine, *args)
@@ -3900,8 +4065,8 @@ def beb(R, racine, sabotage):
                  "%d mesure(s) ; %s" % (n[p], apercu_des_defauts(prop[p]))] for p in PROPRIETES_BEB}
     etats["BEB-GAIN"][1] += " · %d fiche(s) avec trades clos ; %s : gain un jeton %s €" % (
         len(gains), BEB_FICHE, "—" if BEB_FICHE not in gains else "%.2f" % gains[BEB_FICHE])
-    etats["BEB-PASSE"][1] += " · %d fiche(s) conforme(s), %d arrêt(s) motivé(s) au juge (tri vide)" % (
-        len(conformes), len(arrets_motives))
+    etats["BEB-PASSE"][1] += " · %d fiche(s) conforme(s), %d arrêt(s) motivé(s) au juge (tri vide) · %s" % (
+        len(conformes), len(arrets_motives), talent_vu)
     print(json.dumps({"maillons": maillons, "proprietes": etats, "refus": refus}, ensure_ascii=False))
 
 
@@ -4022,14 +4187,105 @@ SABOTAGES_BEB = (
     # sur l'étalon non annoncé. S-BEB16 et S-BEB17 couvrent le détecteur qui LÈVE ; celui-ci, celui qui se tait.
     ("S-BEB25 le détecteur sort en 0 sans rien faire (effondré en silence)", "BEB-SIGNAL", "detecteur-muet"),
     # S-BEB26 (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑥) : LA GARDE E4-2 GARDÉE
-    # VISIBLE DANS LA CHAÎNE. La pose de la largeur d'essai oubliée partout (le fichier des seuils copié reste « EN
-    # ATTENTE DU BANC (A-1301) », comme au vrai dépôt) : ATTENDU — ③ TRIER EN ÉCHEC, « ARRÊT (E4-2) … n'est pas un
-    # nombre », et ④ juge NON JOUÉ (« la chaîne ne se saute pas », A-919) ; BEB-PASSE rougit. C'est la sortie réelle du
-    # passage GitHub 47461819801 (R-732), où la largeur manquait à toutes les tranches. Le motif exact est confronté
-    # par `garde_e42_vue` en plus de la propriété.
-    ("S-BEB26 largeur d'essai jamais posée : la garde E4-2 de ③ TRIER rend 1, ④ juge NON JOUÉ", "BEB-PASSE",
-     "sans-largeur-d-essai"),
+    # VISIBLE DANS LA CHAÎNE. ATTENDU — ③ TRIER EN ÉCHEC, « ARRÊT (E4-2) … n'est pas un nombre », et ④ juge NON JOUÉ
+    # (« la chaîne ne se saute pas », A-919) ; BEB-PASSE rougit. C'est la sortie réelle du passage GitHub 47461819801
+    # (R-732), où la largeur manquait à toutes les tranches. Le motif exact est confronté par `garde_e42_vue` en plus de
+    # la propriété. RÉUNION 10 (superviseur R-759 REU10 §2, « DE FOND ») : depuis que le vrai fichier des seuils porte
+    # « 0,50 » (654d26e63), « ne pas poser » ne retirait plus rien (sortie du passage 47487732262 : « garde E4-2 vue :
+    # NON — ③ [['JOUÉ', 'code 0']] ») : la ligne de R est désormais RÉÉCRITE à « EN ATTENTE » (ETAT_DE_LA_LARGEUR).
+    ("S-BEB26 largeur remise « EN ATTENTE » dans R : la garde E4-2 de ③ TRIER rend 1, ④ juge NON JOUÉ", "BEB-PASSE",
+     "largeur-en-attente"),
+    # S-BEB27 (superviseur R-759 REU10 §1-6, « mandat inversé — contre la cécité ») : un témoin qui bat nettement le
+    # hasard laisserait passer une chaîne qui N'APPLIQUE PAS le filtre large. La ligne de R réécrite à 0,004 < 1/199 :
+    # DÉL-D38 écarte toute version. ATTENDU — ③ TRIER de PROP-BEB code 0, RETENUES 0, toutes écartées à la barre
+    # « filtre large » ; ④ juge non lancé → BEB-PASSE rouge ; `filtre_e42_vu` confronte le motif.
+    ("S-BEB27 largeur trop étroite dans R (0,004) : ③ TRIER écarte tout au filtre large, ④ juge NON JOUÉ", "BEB-PASSE",
+     "largeur-etroite"),
 )
+# L'ÉTAT DE LA LARGEUR DANS R, par geste de sabotage (`poser_la_largeur_d_essai_dans`) ; tout autre passage : « poser »
+ETAT_DE_LA_LARGEUR = {"largeur-en-attente": "en-attente", "largeur-etroite": "largeur:0,004"}
+# LE MOTIF CHERCHÉ PAR `filtre_e42_vu`, CALIBRÉ (R-732) sur deux sorties RÉELLES de ③ TRIER, ligne « ÉCARTÉES PAR
+# BARRE » : la première, la chaîne de 621e71dbb (PROP-BEB « toujours », le cas du passage GitHub 47487732262 où les
+# deux versions étaient écartées par la largeur) rejouée en local avec le TRIER de la réunion 10, le 05-12-2026 — doit
+# être PRISE ; la seconde, PROP-BEB réparée (talent planté), sortie verte du même jour — doit ÊTRE LAISSÉE.
+MOTIF_DU_FILTRE_LARGE = re.compile(r"ÉCARTÉES PAR BARRE .*· filtre large (\d+) · somme (\d+) · écartées (\d+)")
+CALIBRAGE_DU_FILTRE_LARGE = (
+    ("ÉCARTÉES PAR BARRE (la première qui écarte, dans l'ordre du jugement) : non mesurable 0 · E4-3 (type de marché "
+     "perdant) 0 · gain (critère du tri) 0 · p70 < 1/N 0 · filtre large 2 · somme 2 · écartées 2", True),
+    ("ÉCARTÉES PAR BARRE (la première qui écarte, dans l'ordre du jugement) : non mesurable 0 · E4-3 (type de marché "
+     "perdant) 0 · gain (critère du tri) 0 · p70 < 1/N 0 · filtre large 0 · somme 0 · écartées 0", False),
+)
+
+
+def tout_au_filtre_large(texte):
+    """Dit si un texte porte la ligne « ÉCARTÉES PAR BARRE » de TRIER où AU MOINS une version, et TOUTES les écartées,
+    le sont à la barre du filtre large.
+    ① RÔLE — le motif de `filtre_e42_vu`, calibré. ② CONTEXTE D'APPEL — `filtre_e42_vu` ; son propre calibrage.
+    ③ ENTRÉE — un texte. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT — chercher
+    MOTIF_DU_FILTRE_LARGE ; vrai si filtre large = somme = écartées ≥ 1. ⑦ UNITÉ — versions. ⑧ POURQUOI — S-BEB27 doit
+    rougir PAR le filtre large, pas par une autre barre (superviseur R-759 REU10 §1-6). ⑨ CE QUI CLOCHE — le motif
+    dépend du libellé « filtre large » de TRIER (BARRE_FILTRE_LARGE) : un libellé changé y fait échouer le calibrage,
+    bruyamment. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    m = MOTIF_DU_FILTRE_LARGE.search(texte or "")
+    return bool(m) and int(m.group(1)) >= 1 and int(m.group(1)) == int(m.group(2)) == int(m.group(3))
+
+
+def filtre_e42_vu(maillons):
+    """Dit si les maillons d'un passage montrent le filtre large de TRIER appliqué à PROP-BEB (S-BEB27).
+    ① RÔLE — la confrontation de S-BEB27, comme `garde_e42_vue` pour S-BEB26 (superviseur R-759 REU10 §1-6).
+    ② CONTEXTE D'APPEL — `main_bout_en_bout`, sous S-BEB27. ③ ENTRÉE — la liste des maillons [nom, état, motif].
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : vrai/faux, le détail. [rend: 2] ⑥ TRAITEMENT — ① calibrer
+    `tout_au_filtre_large` sur CALIBRAGE_DU_FILTRE_LARGE (un cas pris, un cas laissé), sinon RuntimeError · ② ③ TRIER
+    de PROP-BEB JOUÉ (code 0) ; ④ juge de PROP-BEB NON JOUÉ, son motif portant la ligne du tri où toutes les écartées
+    le sont au filtre large. ⑦ UNITÉ — —. ⑧ POURQUOI — une propriété rouge ne dit pas POURQUOI : le tri peut se vider
+    par une autre barre. ⑨ CE QUI CLOCHE — le motif du juge est celui que `beb` y recopie de la sortie de TRIER ; une
+    p_hasard_70 FAUSSE écrite par JOUER (par exemple toujours 0) n'est PAS vue ici : c'est le rôle des épreuves E2
+    d'E4-2 (le calcul), la chaîne prouve le BRANCHEMENT. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main ou lève.
+    [sort: non]"""
+    for texte, attendu in CALIBRAGE_DU_FILTRE_LARGE:
+        if tout_au_filtre_large(texte) != attendu:
+            raise RuntimeError("motif du filtre large non calibré (%s attendu sur %r)" % (attendu, texte[-60:]))
+    tri = [m for m in maillons if m[0] == "③ TRIER_LES_VARIANTES"]
+    juge = [m for m in maillons if m[0] == "④ juge (ENCHAINER juger)"]
+    vu = (len(tri) == 1 and tri[0][1] == "JOUÉ" and len(juge) == 1 and juge[0][1] == "NON JOUÉ" and
+          tout_au_filtre_large(juge[0][2]))
+    return vu, "③ %s · ④ %s" % ([m[1:] for m in tri][:1], [m[1:] for m in juge][:1])
+
+
+def maillon_vise(geste):
+    """Décode un geste de sabotage qui RETIRE un maillon : « cent-sans-<mot> » (la victime des centaines) ou
+    « sans-<mot> » (PROP-BEB).
+    ① RÔLE — LA lecture d'un geste « sans- », partagée par celui qui EXÉCUTE le geste (`beb`) et celui qui JUGE sa
+    probance (`main_bout_en_bout`) — superviseur R-759 REU10 §3 (R-708 : deux lectures d'une même chose divergent).
+    ② CONTEXTE D'APPEL — `beb` (moulinette, juge, soirs, fin) ; `main_bout_en_bout` (probance). ③ ENTRÉE — le geste
+    (troisième champ de SABOTAGES_BEB / SABOTAGES_CENT), ou "". ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs :
+    la cible (« victime », BEB_FICHE, ou None si le geste ne retire rien) et le mot qui nomme le maillon (le second mot
+    d'un maillon de la moulinette, « PREPARER », « juge »… ; le premier d'un maillon du soir, « versement »…), "" si
+    None. [rend: 2] ⑥ TRAITEMENT — préfixe « cent-sans- » d'abord (il contient « sans- »), puis « sans- ».
+    ⑦ UNITÉ — —. ⑧ POURQUOI — avant, `beb` découpait le nom en ligne (`nom.split(" ")[1]`) et la probance des
+    sabotages du juge se jugeait par NUMÉRO (« S-CENT ≥ 6 », C5 de ROUGES_REU10 : S-CENT14 compté « du juge » alors
+    qu'il mordait) : une énumération. ⑨ CE QUI CLOCHE — « sans-garde » rend (BEB_FICHE, « garde ») : aucun maillon ne
+    porte ce mot, la probance retombe alors sur la règle de la propriété (voir `main_bout_en_bout`). ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    for prefixe, cible in (("cent-sans-", "victime"), ("sans-", BEB_FICHE)):
+        if (geste or "").startswith(prefixe):
+            return cible, geste[len(prefixe):]
+    return None, ""
+
+
+def fiche_et_mot(nom):
+    """Rend (fiche, mot) d'un nom de maillon : la fiche qu'il porte (None pour un maillon commun du soir ou de la fin)
+    et le mot que `maillon_vise` y lit.
+    ① RÔLE — l'autre bout de `maillon_vise` pour la probance. ② CONTEXTE D'APPEL — `main_bout_en_bout`. ③ ENTRÉE — le
+    nom (« ② JOUER_LES_VERSIONS · PROP-C000 », « ④ juge (ENCHAINER juger) », « versement TENIR_L_HISTORIQUE »).
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — un nom qui commence par un chiffre
+    cerclé (⓪ à ④) est de la moulinette : sa fiche suit « · », PROP-BEB sinon ; son mot est le second ; tout autre nom :
+    fiche None, premier mot. ⑦ UNITÉ — —. ⑧ POURQUOI — `beb` nomme ainsi ses maillons (« sous ») : même lecture.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    mots = nom.split(" ")
+    if mots[0] in ("⓪", "①", "②", "③", "④"):
+        return (nom.rsplit(" · ", 1)[1] if " · " in nom else BEB_FICHE), mots[1]
+    return None, mots[0]
 
 
 def garde_e42_vue(maillons):
@@ -4138,7 +4394,7 @@ def passage_bout_en_bout(racine, base, fiches, sabotage, plan=((), ())):
             # retire, dans R seulement, la phrase de tp de ce que ⓪ écrit.
             fiches = [dict(f, sl="+2%") if f["id"] == BEB_REFUSEE else f for f in fiches]
         fabriquer_r(racine, R, fiches, durs=sabotage != "liens-symboliques",
-                    largeur_d_essai=sabotage != "sans-largeur-d-essai")
+                    largeur_d_essai=ETAT_DE_LA_LARGEUR.get(sabotage, "poser"))
         shutil.rmtree(dossier_d_etalonnage_beb(R), ignore_errors=True)
         fabriquer_l_etalonnage(racine, dossier_d_etalonnage_beb(R))
         completer_r_pour_l_etalon(racine, R)
@@ -4188,7 +4444,7 @@ def passage_bout_en_bout(racine, base, fiches, sabotage, plan=((), ())):
     return r["maillons"], r["proprietes"], r["refus"]
 
 
-def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=False):
+def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=False, harnais=False):
     """Le déroulé du mode « --bout-en-bout » : passage sans sabotage, tableau des maillons, propriétés, sabotages.
     ① RÔLE — ⑥ de `beb`, rassemblé. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — racine, dossier de base, drapeau des
     sabotages, instant du départ. ④ CONDITIONS D'ENTRÉE — celles de `fabriquer_r`. ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
@@ -4198,7 +4454,12 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
     tient). Superviseur R-759 du 20-11-2026, D4 : le code s'aligne sur la phrase. ⑨ CE QUI CLOCHE — la collecte (réseau
     ABC), la publication au dépôt public, la météo, CONFRONTER_AUX_CONTRATS et DIRE_LES_PAS_TOMBES ne sont pas tentés
     par ce mode : ils ne figurent pas au tableau des maillons (relu par Cowork le 20-11-2026, consigné).
-    ⑩ EFFET — écrit sous `base`. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑩ EFFET — écrit sous `base`. ⑪ TERMINAISON — rend la main. [sort: non]
+    HARNAIS « VICTIME AU TRI VIDE » (`harnais` vrai, option « --harnais-victime-au-tri-vide », avec « --centaines » ;
+    superviseur R-759 REU10 §3-5) : la victime reçoit le signal « jamais » dans une COPIE du plan, et seuls S-CENT6 (④
+    juge retiré pour la victime) et S-CENT14 (détecteur retiré) sont joués. ATTENDU : S-CENT6 NON PROBANT (retirer un
+    juge qui n'était pas joué ne retire rien), S-CENT14 MORD (sa probance ne dépend pas du juge de la victime). Code 0
+    si les deux tiennent, 1 sinon — c'est l'épreuve de la probance par maillon, pas la chaîne."""
     try:
         with open(os.path.join(racine, REG), encoding="utf-8-sig") as fh:
             entete = next(csv.reader([fh.readline()]))
@@ -4220,9 +4481,13 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
                 a_part = [(f["id"], ecart_connu(f, J)) for f in conf + mut if ecart_connu(f, J)]
                 conf = [f for f in conf if not ecart_connu(f, J)]
                 mut = [f for f in mut if not ecart_connu(f, J)]
+            if harnais and conf:                  # la victime au tri vide, dans une COPIE du plan (REU10 §3-5)
+                conf = [dict(conf[0], reglages_signal=json.dumps({"mode": "jamais"}))] + conf[1:]
             fiches += conf + mut
             plan = ([f["id"] for f in conf], [f["id"] for f in mut], ecarts_a_part)
             sabotages = (SABOTAGES_BEB + SABOTAGES_CENT)[ks - 1::ts]
+            if harnais:                           # les deux sabotages que nomme le superviseur, par leur geste
+                sabotages = tuple(s for s in SABOTAGES_CENT if s[2] in ("cent-sans-juge", "sans-signaux"))
             print("ÉPREUVE DES CENTAINES (E1 ; A-923, A-1077) — %d fiche(s) conforme(s) tirée(s) au total (graine %d), "
                   "tranche %d/%d : %d conforme(s) %s … %s et %d mutée(s), en plus de %s et %s ; sabotages, part "
                   "%d/%d" % (n_c, CENT_GRAINE, k, t, len(conf), conf[0]["id"] if conf else "—",
@@ -4258,12 +4523,9 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
         juges = [m for m in maillons if m[0].startswith("④ juge")]
         retenant = [m for m in juges if m[1] not in ("ARRÊT MOTIVÉ", "NON JOUÉ")]
         print("\nFICHES DONT LE TRI RETIENT ≥ 1 VERSION (le juge est lancé) : %d sur %d" % (len(retenant), len(juges)))
-        du_juge = [s[0] for s in (sabotages if saboter else ()) if re.match(r"S-CENT(\d+) ", s[0])
-                   and int(re.match(r"S-CENT(\d+) ", s[0]).group(1)) >= 6]
-        if du_juge and not retenant:
-            print("ROUGE NON PROBANT : 0 fiche retenue par le tri, et la tranche porte des sabotages du juge %s — le "
-                  "sabotage n'aurait rien à mordre" % du_juge)
-            rouge = True
+        # LA LISTE « SABOTAGES DU JUGE » PAR NUMÉRO (S-CENT ≥ 6) EST SUPPRIMÉE (superviseur R-759 REU10 §3-4) : la
+        # probance d'un sabotage qui retire un maillon se juge, sabotage par sabotage, sur l'état de CE maillon pour
+        # la fiche visée, sans sabotage (`maillon_vise`, `fiche_et_mot`, ci-dessous)
         print("\n— TABLEAU PROPRIÉTÉ × VERDICT (sans sabotage) —")
         for p in PROPRIETES_BEB:
             e, det = final[p]
@@ -4279,15 +4541,43 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
                 # Le sabotage est joué (son détail reste lisible) mais NON PROBANT, et rouge (R-734) — mesuré le
                 # 20-11-2026 : sans sabotage, ② et la mesure tombent, BEB-PASSE est rouge, et S-BEB15 « mordrait » sans
                 # rien prouver.
+                # PREUVE QU'AUCUNE ÉCRITURE N'A FUI au vrai fichier des seuils sous un geste qui réécrit la largeur de
+                # R (superviseur R-759 REU10 §2-3) : son sha256 avant et après le passage, affichés ; différent → ROUGE
+                vrai_seuils = os.path.join(racine, SEUILS_EN_ATTENTE_R)
+                sha_avant = hashlib.sha256(open(vrai_seuils, "rb").read()).hexdigest() if sab[2] in \
+                    ETAT_DE_LA_LARGEUR else ""
                 _m, f2, _r = passage_bout_en_bout(racine, base, fiches, sab[2], plan)
+                if sha_avant:
+                    sha_apres = hashlib.sha256(open(vrai_seuils, "rb").read()).hexdigest()
+                    print("  %s sha256 du vrai fichier des seuils : avant %s · après %s — %s" % (
+                        sab[0].split(" ")[0], sha_avant, sha_apres, "INCHANGÉ" if sha_avant == sha_apres else
+                        "CHANGÉ : ROUGE (une écriture a fui au vrai dépôt)"))
+                    rouge = rouge or sha_avant != sha_apres
+                # LA PROBANCE (superviseur R-759 REU10 §3) : ① la propriété visée est VERTE sans sabotage (une morsure
+                # ne prouve rien sur une propriété déjà rouge) ; ② si le geste retire un maillon PORTÉ PAR UNE FICHE
+                # (`maillon_vise`), ce maillon était JOUÉ pour cette fiche sans sabotage — sinon retirer ne retire rien
+                # (la victime au tri vide : son juge n'était pas joué)
                 probant = final[sab[1]][0] == "VERT"
+                raison_np = "%s déjà %s sans sabotage" % (sab[1], final[sab[1]][0])
+                vise, mot = maillon_vise(sab[2])
+                fiche_visee = (plan[0][0] if plan[0] else None) if vise == "victime" else vise
+                vises = [m for m in maillons if vise and fiche_et_mot(m[0]) == (fiche_visee, mot)]
+                if probant and vise == "victime" and not vises:
+                    probant, raison_np = False, "aucun maillon « %s » de la victime %s sans sabotage" % (mot, fiche_visee)
+                elif probant and vises and any(m[1] != "JOUÉ" for m in vises):
+                    probant, raison_np = False, "le maillon visé n'était pas joué pour %s sans sabotage : %s" % (
+                        fiche_visee, [m[1] for m in vises])
                 mord = f2[sab[1]][0] == "ROUGE" and probant
-                if sab[2] == "sans-largeur-d-essai":       # S-BEB26 : rougir PAR la garde E4-2 (condition ⑥)
+                if sab[2] == "largeur-en-attente":       # S-BEB26 : rougir PAR la garde E4-2 (condition ⑥)
                     vu, det = garde_e42_vue(_m)
                     print("  S-BEB26 garde E4-2 vue dans la chaîne : %s — %s" % ("OUI" if vu else "NON", det[:400]))
                     mord = mord and vu
+                if sab[2] == "largeur-etroite":          # S-BEB27 : rougir PAR le filtre large (REU10 §1-6)
+                    vu, det = filtre_e42_vu(_m)
+                    print("  S-BEB27 filtre large vu dans la chaîne : %s — %s" % ("OUI" if vu else "NON", det[:400]))
+                    mord = mord and vu
                 etats_des_sabotages[sab[0]] = "MORD" if mord else (
-                    "NON PROBANT (%s déjà %s sans sabotage)" % (sab[1], final[sab[1]][0]) if not probant else
+                    "NON PROBANT (%s)" % raison_np if not probant else
                     "SURVIT (%s)" % f2[sab[1]][0])
                 print("  %s %s → %s ; %s : %s" % (
                     "✅" if mord else "❌", sab[0], etats_des_sabotages[sab[0]], sab[1], f2[sab[1]][1]))
@@ -4316,6 +4606,13 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
         for m in en_defaut:
             print("  ✗ %s — %s — %s" % (m[0], m[1], m[2][:300]))
         code = 1 if rouge else 0
+        if harnais:                           # REU10 §3-5 : le verdict du harnais remplace celui de la chaîne
+            s6 = next((v for k, v in etats_des_sabotages.items() if k.startswith("S-CENT6 ")), "ABSENT")
+            s14 = next((v for k, v in etats_des_sabotages.items() if k.startswith("S-CENT14 ")), "ABSENT")
+            tient = s6.startswith("NON PROBANT") and s14 == "MORD"
+            print("HARNAIS VICTIME AU TRI VIDE : S-CENT6 → %s (attendu NON PROBANT) · S-CENT14 → %s (attendu MORD) — %s"
+                  % (s6, s14, "TIENT" if tient else "NE TIENT PAS"))
+            return 0 if tient else 1
         if centaines and ecarts_a_part and a_part and not rouge:      # E1 : vert HORS écarts connus, jamais vert
             print("VERDICT : TOUT TIENT HORS ÉCARTS CONNUS (%d fiche(s) mise(s) à part : %s) — code 3, jamais vert" % (
                 len(a_part), ", ".join(sorted({c for _i, c in a_part}))))
@@ -4828,7 +5125,8 @@ def main(argv):
                 centaines = (int(a.split("=", 1)[1]), lire_la_part(argv, "--tranche="),
                              lire_la_part(argv, "--part-des-sabotages="))
         try:
-            return main_bout_en_bout(racine, base, saboter, t0, centaines, "--ecarts-connus-a-part" in argv)
+            return main_bout_en_bout(racine, base, saboter, t0, centaines, "--ecarts-connus-a-part" in argv,
+                                     "--harnais-victime-au-tri-vide" in argv)
         finally:
             shutil.rmtree(base, ignore_errors=True)
     try:
