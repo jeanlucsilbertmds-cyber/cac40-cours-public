@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=HarnaisTriVide,E1T14,E1T16,E1T17,ProprietesBout,ProprietesBoutSabot,ChaineC5,VenteReglable,BaremeFrais,Moulinette,JugeLecteur,VeriteJuge,GardeFou,CircuitPublic,Enchainer,RepetitionGenerale,PorteEntree
+pointe=49d97173c3dccc622207535ed8b8775c91044b71
