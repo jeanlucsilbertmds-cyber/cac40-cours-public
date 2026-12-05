@@ -23,7 +23,10 @@ programmes/JOUER_LES_VERSIONS.py), dans l'ordre, sans en sauter : ⓪ PREPARER_L
 ③ ENTRÉE — `<racine>` : un clone ou worktree (jamais modifié) ; `<travail>` : un dossier hors de la racine, qui reçoit la
   copie (<travail>/depot) et tout ce que les étapes écrivent.
 ④ CONDITIONS D'ENTRÉE — La racine est un dépôt git et porte la combinatoire validée de C5E10-OBS-V1 E01 et son témoin.
-⑤ SORTIE — UNE valeur, le code de sortie : 0 si l'étape a tenu, 1 sinon, 2 si l'étape n'a pas pu tourner. [rend: 1]
+⑤ SORTIE — UNE valeur, le code de sortie : 0 si l'étape a tenu, 1 sinon, 2 si l'étape n'a pas pu tourner, 3 si le
+  tri ne retient aucune version (ligne « ÉCARTÉES PAR BARRE » citée ; d'un tenant, le bilan est joué, puis 0 si le rejet
+  est expliqué par les barres et que le bilan tient : le rejet du vrai C5 est le résultat attendu — décision de Jean-Luc
+  du 05-12-2026 à 12h57). « --saboter-la-correction » : voir `verdict_du_sabotage`. [rend: 1]
 ⑥ TRAITEMENT — voir chaque fonction `etape_*`.
 ⑦ UNITÉ — Euros pour 100 000 € par opération ; tp et sl en fractions dans les versions ; horizon en séances.
 ⑧ POURQUOI — R-708 : chaque calcul vit dans le programme du circuit ; ce fichier ne fait que les lancer et relever.
@@ -221,8 +224,33 @@ def etape_trier(copie, travail):
         return c
     rs = lire(os.path.join(chaine(copie), "e3", "TRI_%s_%s.csv" % (SID, ESSAI)))
     if not rs:
-        print("③ AUCUNE VERSION RETENUE")
-        return 0
+        ETAT_DU_TRI["vide"] = True
+        if SABOTER_LA_CORRECTION:         # la correction M1 retirée : l'ancien geste, « 0 » sur un tri vide
+            print("③ AUCUNE VERSION RETENUE")
+            return 0
+        # TRI VIDE = ARRÊT MOTIVÉ, JAMAIS VERT (M1, 05-12-2026 ; superviseur R-759 du 05-12-2026) : depuis E4-2
+        # (dda81d236, A-781, barre p70 < 1/N) une stratégie sans talent n'a plus aucune version retenue. Avant, l'étape
+        # rendait 0 et ④ tombait sur e3/choisie.json absent (trace d'erreur). Le code CODE_ARRET_MOTIVE, distinct, cite la
+        # ligne « ÉCARTÉES PAR BARRE » de TRIER ; sans elle l'arrêt n'est pas motivé : 1 (R-734).
+        ligne = next((l.strip() for l in o.splitlines() if "ÉCARTÉES PAR BARRE" in l), "")
+        if not ligne:
+            print("③ AUCUNE VERSION RETENUE, et la ligne « ÉCARTÉES PAR BARRE » est absente de la sortie du tri : "
+                  "arrêt NON motivé, code 1")
+            return 1
+        # LE REJET DU VRAI C5 EST LE RÉSULTAT ATTENDU (décision de Jean-Luc du 05-12-2026 à 12h57, réponse « 1 ») : C5 n'a
+        # pas d'avantage prouvé, la loi du tri doit le rejeter ; la suite de la chaîne (juge, fiche, soir) est prouvée par
+        # ProprietesBout sur la fiche fabriquée PROP-BEB à talent planté, et le juge sur données réelles par JugeLecteur et
+        # VeriteJuge. Le rejet n'est attendu que s'il est EXPLIQUÉ : chaque version écartée l'est par une barre nommée
+        # (« somme » = « écartées » > 0 sur la ligne ÉCARTÉES PAR BARRE) ; sinon : 1 (R-734).
+        import re as _re
+        m = _re.search(r"somme (\d+) · écartées (\d+)", ligne)
+        if not m or m.group(1) != m.group(2) or int(m.group(1)) == 0:
+            print("③ AUCUNE VERSION RETENUE, mais le rejet n'est pas expliqué par les barres (somme ≠ écartées) : code 1 — %s"
+                  % ligne[:400])
+            return 1
+        print("③ REJET ATTENDU DU VRAI C5 (code %d, le bilan suit) : aucune version retenue, chaque version écartée par "
+              "une barre nommée — %s" % (CODE_ARRET_MOTIVE, ligne[:400]))
+        return CODE_ARRET_MOTIVE
     meilleure = max(rs, key=lambda r: float(r["gain_net_euros_70"]))
     os.makedirs(os.path.join(travail, "e3"), exist_ok=True)
     json.dump(meilleure, open(os.path.join(travail, "e3", "choisie.json"), "w"))
@@ -318,6 +346,36 @@ def etape_bilan(racine, travail):
     return 0 if egal and not ap["regards"] else 1
 
 
+# LE CODE DU REJET EXPLIQUÉ (M1, 05-12-2026) : tri vide sous E4-2, chaque version écartée par une barre nommée ; signal
+# interne entre `etape_trier` et `d_un_tenant`, qui joue alors le bilan et rend 0 s'il tient (décision du 05-12-2026 12h57)
+CODE_ARRET_MOTIVE = 3
+ETAT_DU_TRI = {"vide": False}
+# « --saboter-la-correction » (décision de Jean-Luc du 05-12-2026 à 12h34, réponse « 1 ») : d'un tenant, l'ancien geste
+# (tri vide → 0, puis ④ sans version choisie) ; il MORD si le tri est vide et que ni le code 3 ni le bilan n'arrivent
+OPTION_DU_SABOTAGE_DE_LA_CORRECTION = "--saboter-la-correction"
+SABOTER_LA_CORRECTION = OPTION_DU_SABOTAGE_DE_LA_CORRECTION in sys.argv
+if SABOTER_LA_CORRECTION:
+    sys.argv = [a for a in sys.argv if a != OPTION_DU_SABOTAGE_DE_LA_CORRECTION]
+
+
+def verdict_du_sabotage(code, bilan_joue):
+    """Rend le code d'un passage d'un tenant ; sous le sabotage de la correction, son verdict.
+    ① RÔLE — dire si le sabotage de la correction M1 mord. ② CONTEXTE D'APPEL — `d_un_tenant`, à sa sortie hors de
+    l'arrêt motivé. ③ ENTRÉE — le code du passage, vrai si le bilan a été joué. ④ —. ⑤ UNE valeur : le code. [rend: 1]
+    ⑥ hors sabotage : le code reçu ; sous le sabotage : NON PROBANT (1) si le tri n'était pas vide (retirer la correction
+    ne retire rien), MORD (0) si le passage ne rend ni CODE_ARRET_MOTIVE ni ne joue le bilan, NE MORD PAS (1) sinon.
+    ⑦ —. ⑧ décision de Jean-Luc du 05-12-2026 à 12h34. ⑨ —. ⑩ affiche. ⑪ rend la main. [sort: non]"""
+    if not SABOTER_LA_CORRECTION:
+        return code
+    if not ETAT_DU_TRI["vide"]:
+        print("SABOTAGE DE LA CORRECTION : NON PROBANT (le tri a retenu au moins une version : rien à retirer)")
+        return 1
+    mord = code != CODE_ARRET_MOTIVE and not bilan_joue
+    print("SABOTAGE DE LA CORRECTION : %s (tri vide ; code du passage %d, attendu ≠ %d ; bilan joué : %s)" % (
+        "MORD" if mord else "NE MORD PAS", code, CODE_ARRET_MOTIVE, bilan_joue))
+    return 0 if mord else 1
+
+
 TRANCHES_D_UN_TENANT = 5   # le découpage de la livraison du 19-11-2026 (1d0bf4905 : « ② JOUER par 5 lots »)
 
 
@@ -340,15 +398,33 @@ def d_un_tenant(racine):
     etapes = [["copie"], ["preparer"], ["decliner"]] + [["jouer", str(k), str(n)] for k in range(n)] + \
         [["assembler"], ["trier"], ["juger"], ["fiche"], ["soir"], ["bilan"]]
     argv = sys.argv
+    bilan_joue = False
     try:
         for e in etapes:
             t = time.time()
             sys.argv = [argv[0], racine, travail] + e
-            c = main()
+            try:
+                c = main()
+            except Exception as x:          # sous le sabotage seulement : la trace devient un code, pour le verdict
+                if not SABOTER_LA_CORRECTION:
+                    raise
+                print("ÉTAPE %s LÈVE : %s: %s" % (" ".join(e), type(x).__name__, x))
+                c = 2
             print("=== ÉTAPE %s : code %d en %.0f s" % (" ".join(e), c, time.time() - t), flush=True)
+            if e == ["trier"] and c == CODE_ARRET_MOTIVE:
+                # L'ARRÊT MOTIVÉ JOUE QUAND MÊME LE BILAN (M1) : la racine jamais modifiée reste prouvée ; un bilan en
+                # défaut l'emporte sur l'arrêt motivé
+                t = time.time()
+                sys.argv = [argv[0], racine, travail, "bilan"]
+                cb = main()
+                bilan_joue = True
+                print("=== ÉTAPE bilan (après l'arrêt motivé) : code %d en %.0f s" % (cb, time.time() - t), flush=True)
+                # le rejet attendu du vrai C5 suivi d'un bilan qui tient est VERT (décision de Jean-Luc du 05-12-2026
+                # à 12h57) ; un bilan en défaut l'emporte
+                return cb if cb else 0
             if c:
-                return c
-        return 0
+                return verdict_du_sabotage(c, bilan_joue)
+        return verdict_du_sabotage(0, bilan_joue)
     finally:
         sys.argv = argv
         shutil.rmtree(jetable, ignore_errors=True)

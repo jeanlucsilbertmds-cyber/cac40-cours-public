@@ -2004,7 +2004,10 @@ except (OSError, ValueError) as _e:
 # --epreuve-du-nom-instable ; sans place, ils ne tournaient qu'à la main ; la table était pleine, et rien ne se retire
 # sans accord). Demande « toutes » : deux codes simples de plus (14 + 14 caractères et leurs deux virgules, 30 octets)
 # sur une demande déjà au-dessus de TAILLE_DE_DEMANDE : le Chat continue d'envoyer des listes nommées.
-EPREUVES_AU_PLUS = 82
+# 82 → 85 le 05-12-2026 (décision de Jean-Luc du 05-12-2026 à 12h34, réponse « 1 » : trois jumelles sabotées
+# VenteReglableSabot, ChaineC5Sabot, MoulinetteSabot ; la quatrième nommée, EnchainerSabot, n'est pas posée : la réparation
+# d'Enchainer n'est pas faite, il n'y a rien à saboter ; la table était pleine, et rien ne se retire sans accord).
+EPREUVES_AU_PLUS = 85
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

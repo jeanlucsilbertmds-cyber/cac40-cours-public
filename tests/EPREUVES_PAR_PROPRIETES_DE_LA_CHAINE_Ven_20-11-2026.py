@@ -4459,7 +4459,13 @@ def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=F
     superviseur R-759 REU10 §3-5) : la victime reçoit le signal « jamais » dans une COPIE du plan, et seuls S-CENT6 (④
     juge retiré pour la victime) et S-CENT14 (détecteur retiré) sont joués. ATTENDU : S-CENT6 NON PROBANT (retirer un
     juge qui n'était pas joué ne retire rien), S-CENT14 MORD (sa probance ne dépend pas du juge de la victime). Code 0
-    si les deux tiennent, 1 sinon — c'est l'épreuve de la probance par maillon, pas la chaîne."""
+    si les deux tiennent, 1 sinon — c'est l'épreuve de la probance par maillon, pas la chaîne.
+    LE HARNAIS EXIGE « --saboter » (M1, 05-12-2026 ; passage public 47505029572) : sans lui, aucun sabotage n'est
+    joué, S-CENT6 et S-CENT14 restent ABSENT/ABSENT et le harnais conclurait « NE TIENT PAS » après tout le passage —
+    un faux rouge qui ne dit pas sa cause. Refus immédiat, code 2 (R-734 : l'épreuve n'a pas pu tourner)."""
+    if harnais and not saboter:
+        print("ÉPREUVE IMPOSSIBLE (R-734) : le harnais exige --saboter")
+        return 2
     try:
         with open(os.path.join(racine, REG), encoding="utf-8-sig") as fh:
             entete = next(csv.reader([fh.readline()]))
