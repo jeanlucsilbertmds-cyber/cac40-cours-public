@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=GrilleR505Sabot,ProprietesSuiteSabot,JugeLecteur,VeriteJuge,ProuverLesLignes
+pointe=b58dcf772d362562c5f0359f920eb05a16c595a2
