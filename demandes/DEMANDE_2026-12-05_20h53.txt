@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=RegistreEssais,VenteReglable,VenteReglableSabot,EssaisRessemblance,ContratSabot,ContratNuit,RegistreStrategies,ProuverLesLignes,PorteEntree
+pointe=bf765e733010c070fe75fa860f525801c951cb5e
