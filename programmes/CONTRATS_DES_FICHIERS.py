@@ -2106,7 +2106,10 @@ ROLES_D_UN_CONTROLE = ("CONDITION", "AFFICHAGE")
 # peut les renommer par son fragment, et le second commit de C les aligne (rien n'est figé ici avant ce fragment).
 DETAILS_DES_CONTROLES = {
     # S_ep (n°106, n°107) : la mesure, la taille des groupes qui sert au tirage, la méthode et sa référence
-    "observations_independantes": ["n_operations", "observations_independantes", "taille_des_groupes", "methode"],
+    "observations_independantes": ["n_operations", "observations_independantes", "taille_des_groupes", "methode",
+                                   # le minimum calculé (A-782) et sa raison, écrits par le juge dans les deux cas
+                                   # depuis le 05-12-2026 (MODULE_JUGEMENT, contrôle ④) ; None quand il n'est pas calculé
+                                   "minimum_a_782", "raison_du_minimum", "au_dessus_du_minimum"],
     # S_per (n°58, n°80, n°79) : chaque époque déclarée, et le minimum calculé AVANT le regard
     "epoques": ["epoques", "epoques_gagnantes", "minimum_d_epoques_gagnantes",
                 # lot V (A-1232) : les opérations achetées dans une phase NON TERMINÉE, exclues du contrôle, affichées

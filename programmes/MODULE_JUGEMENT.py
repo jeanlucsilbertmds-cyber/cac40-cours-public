@@ -5925,12 +5925,17 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                 plancher, r_plancher = minimum_d_observations([o["net"] for o in ops], s_preuve), ""
             except ValueError as ex:
                 r_plancher = str(ex)
+        # LES TROIS CHAMPS DU MINIMUM SONT ÉCRITS DANS LES DEUX CAS (05-12-2026) : le verdict écrit dans un fichier est
+        # confronté à son contrat (CONTRATS.DETAILS_DES_CONTROLES, égalité des clés) ; le cas 2 les ajoutait seul, et
+        # l'écriture du verdict refusait le détail (RepetitionGenerale E6, passage 47576567583 : « 3 champ(s) HORS
+        # CONTRAT »). Un seul détail, déclaré une fois, quel que soit le cas.
+        if n_obs is not None:
+            detail = dict(detail, minimum_a_782=plancher, raison_du_minimum=r_plancher,
+                          au_dessus_du_minimum=None if plancher is None else n_obs >= plancher)
         if n_obs is None:
             c["observations_independantes"] = _controle("INCONNU", raison=e["motif"] or "mesure impossible")
         elif cas == "2":
             # A-1103 : affiché, ne décide plus — l'état ne dépend pas du minimum, qui reste montré.
-            detail = dict(detail, minimum_a_782=plancher, raison_du_minimum=r_plancher,
-                          au_dessus_du_minimum=None if plancher is None else n_obs >= plancher)
             c["observations_independantes"] = _controle("PASSE", valeur=n_obs, seuil=plancher, detail=detail,
                                                         raison="affiché, ne décide pas (A-1103)")
         elif plancher is None:
