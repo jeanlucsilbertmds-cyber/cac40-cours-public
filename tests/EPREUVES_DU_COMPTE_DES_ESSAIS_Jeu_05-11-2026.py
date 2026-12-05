@@ -41,7 +41,10 @@ import tempfile
 JUGE = os.path.join("programmes", "JUGE_DES_STRATEGIES.py")
 CONTRAT = os.path.join("programmes", "CONTRATS_DES_FICHIERS.py")
 LECTURES_EXTRAITES = {   # chaque lecture extraite : les fonctions qui DOIVENT l'appeler (superviseur S_kk, §3.2)
-    "mnemoniques_de_l_univers": {"jouer", "juger", "lecture_de_jeu"},
+    # 02-12-2026 (lot UNIVERS) : `jouer` et `juger` traduisent l'univers par `valeurs_jouees` (R-708, composition du
+    # jour, A-780), qui seule lit la case par `mnemoniques_de_l_univers` pour eux ; même propriété, un étage de plus.
+    "mnemoniques_de_l_univers": {"valeurs_jouees", "lecture_de_jeu"},
+    "valeurs_jouees": {"jouer", "juger"},
     "cle_d_entree": {"manques_du_jeu", "lecture_de_jeu"},
     "reglages_du_texte": {"manques_du_signal", "signal_de_la_fiche", "lecture_de_jeu"},
     "donnees_du_texte": {"manques_du_jeu", "lecture_de_jeu"},
@@ -505,8 +508,8 @@ SABOTAGES = {
            "    return [], []\n    une_version, deux_versions = VERSIONS_D_UN_CAS\n", "étalon non lu"),
     "K5": (JUGE, "    lue = _FicheLue(fiche)\n    rendu = porte_0(lue)\n",
            "    return (\"CONSTANTE\",)\n    lue = _FicheLue(fiche)\n    rendu = porte_0(lue)\n", "lecture constante"),
-    "K6": (JUGE, '    demandes = mnemoniques_de_l_univers(fiche["univers"])\n',
-           '    _filtres = fiche.get("filtres")\n    demandes = mnemoniques_de_l_univers(fiche["univers"])\n',
+    "K6": (JUGE, '    univers, inconnus = valeurs_jouees(fiche, cours, mnemo, lecture)\n',
+           '    _filtres = fiche.get("filtres")\n    univers, inconnus = valeurs_jouees(fiche, cours, mnemo, lecture)\n',
            "jouer lit filtres"),
     "K7": (JUGE, 'frozenset(mnemoniques_de_l_univers(fiche["univers"]))', 'tuple(mnemoniques_de_l_univers(fiche["univers"]))',
            "univers en liste"),
@@ -523,8 +526,9 @@ SABOTAGES = {
     "K14": (JUGE, '    if chemin.lower() in VIDE:\n        return "sans module", None\n',
             '    if chemin.lower() in VIDE or not os.path.isfile(chemin):\n        return "sans module", None\n',
             "« avec module » par l'existence du fichier"),
-    "K15": (JUGE, '    demandes = mnemoniques_de_l_univers(fiche["univers"])\n',
-            '    demandes = [x.strip().upper() for x in fiche["univers"].split(",") if x.strip()]\n',
+    # K6 et K15 recalés le 02-12-2026 (lot UNIVERS) : la lecture de l'univers de `jouer` vit dans `valeurs_jouees`
+    "K15": (JUGE, '    for m in mnemoniques_de_l_univers(fiche["univers"]):\n        v = mnemo.get(m, cle_valeur(m))\n        if v in cours:\n',
+            '    for m in [x.strip().upper() for x in fiche["univers"].split(",") if x.strip()]:\n        v = mnemo.get(m, cle_valeur(m))\n        if v in cours:\n',
             "univers relu en ligne dans jouer"),
     # superviseur R-759 du lot S_kk, avant le tour 2 : la même relecture que S11 de l'épreuve du signal nommé
     "K16": (JUGE, "            forme, emp, fonction,\n", "            forme, emp, fiche[\"fonction_signal\"].strip(),\n",

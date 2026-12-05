@@ -92,15 +92,20 @@ def verdict_etalon():
     ⑧ POURQUOI — La forme d'un NON TRANCHÉE (DONNÉES DE CHOIX), l'exemple de R-505 ⑫ pour C5 sur 2024-2026.
     ⑨ CE QUI CLOCHE — Aucun chiffre n'est une mesure. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
-    epoque = {"debut": "2000-01-03", "fin": "2007-12-31", "n_operations": 20, "gain_moyen_eur": 100.0,
-              "p_perdante": 0.4, "gagnante": True}
+    epoque = {"type_de_marche": "HAUSSE_CALME", "debut": "2000-01-03", "fin": "2007-12-31", "n_seances": 2009,
+              "n_operations": 20, "observations_retenues": 20, "gain_moyen_eur": 100.0, "p_perdante": 0.4,
+              "gagnante": True, "note": "",   # A-1197 ; n_seances, observations_retenues : E3 du superviseur, 03-12-2026
+              # A-1255 (04-12-2026, 20h14) : la colonne « pertes plus fréquentes qu'ailleurs » du contrat
+              "p_pertes_plus_frequentes": 0.3, "alerte_pertes_plus_frequentes": ""}
     return {
         "regle": "R-505 v1 du 04-11-2026", "date_verdict": REGARD, "fiche_id": "C5E10-QA-V1", "cas": "1",
         "declaration": {"date_declaration": "2026-11-10T09:00:00+01:00", "empreinte": "0123456789abcdef"},
         "verdict": "NON TRANCHÉE", "motif": "DONNÉES DE CHOIX", "premier_controle_bloquant": "annees_d_examen",
         "k": {"valeur": 69, "date_de_comptage": "2026-11-10T09:00:00+01:00", "lignes_du_registre": 69,
               "fiches_du_registre": 68, "versions_comptees": 68, "temoins": 1,
-              "compte": "chaque_version_qui_change_un_calcul"},
+              "compte": "chaque_version_qui_change_un_calcul",
+              # réunion 3 (A-1239, VERDICT-FICHIER) : N du Sharpe dégonfle, distinct de k (A-1082) ; null si non mesuré
+              "n_du_sharpe_degonfle": None, "versions_jouees_couvertes": None},
         "seuil_de_preuve": 0.0007,
         "controles": {
             "declaration": _c("PASSE"), "annees_d_examen": _c("BLOQUE", raison="2024-2026 a servi à régler"),
@@ -108,8 +113,13 @@ def verdict_etalon():
             "observations_independantes": _c("PASSE", detail={"n_operations": 89, "observations_independantes": 87,
                                                                 "taille_des_groupes": 1, "methode": "permutations"}),
             "gain_bat_zero": _c("INCONNU", raison="forme"), "bat_le_hasard": _c("INCONNU", raison="forme"),
+            "types_ou_elle_joue": _c("INCONNU", raison="forme"),   # lot J : contrôle 3 du jour même
             "epoques": _c("PASSE", detail={"epoques": [epoque], "epoques_gagnantes": 1,
-                                           "minimum_d_epoques_gagnantes": 1}),
+                                           "minimum_d_epoques_gagnantes": 1,
+                                           # lot V (A-1232) : les phases non terminées, affichées à part
+                                           "epoques_non_terminees": {"n_operations": 0, "gain_eur": 0.0,
+                                                                     "n_seances": 0, "role": "AFFICHAGE",
+                                                                     "regle": "A-1232"}}),
             "surapprentissage": _c("SANS_OBJET", raison="cas 1"), "sharpe_degonfle": _c("SANS_OBJET", raison="cas 1"),
             "kelly": _c("PASSE", detail={"kelly": 0.1, "gain_moyen_net_eur": 500.0}),
             "voisins": _c("INCONNU", raison="forme"), "frais_doubles": _c("INCONNU", raison="forme"),
@@ -118,9 +128,13 @@ def verdict_etalon():
             "gain_un_jeton": _c("INCONNU", role="AFFICHAGE", raison="forme"),
             "creux_un_jeton": _c("INCONNU", role="AFFICHAGE", raison="forme"),
         },
-        "affichages": {n: {"valeur": None, "confiance": None, "raison": "forme"} for n in
-                       ("temoin", "avantage_du_moment", "probabilite_de_gain", "gain_moyen_par_operation",
-                        "operations_necessaires", "nombre_d_essais")},
+        # VERSION 2 des affichages (lot A, 03-12-2026) : douze clés ajoutées aux six de la version 1, et le champ `etat`
+        "affichages": {n: {"etat": "INCONNU", "valeur": None, "confiance": None, "raison": "forme"} for n in
+                       ("raison", "temoin", "avantage_du_moment", "revente_au_hasard", "taux_face_au_point_mort",
+                        "pire_cas_en_argent", "achat_conservation_du_cac40", "reglages_voisins",
+                        "gain_moyen_par_operation", "probabilite_de_gain", "types_de_marche_et_surapprentissage",
+                        "sortino_et_calmar", "operations_necessaires", "origine_du_gain", "deux_probabilites",
+                        "retires_par_la_purge", "jours_par_type", "nombre_d_essais")},
         "empreinte_code_juge": "fedcba9876543210", "preenregistrement": "a45b3aef853ba396",
     }
 

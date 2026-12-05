@@ -3004,6 +3004,150 @@ def _maillon_des_frais():
 _maillon_des_frais()
 
 
+# LA C5 EN SERVICE GARDE SA VENTE À 20 SÉANCES (ligne E3-S3 de la grille R-505 v2 ; lot P, 03-12-2026).
+# La loi R-505 v2, étape 3 : « ③ la C5 en service garde sa vente à 20 séances, témoin de l'ancienne règle ».
+# A-492 (Jean-Luc, 27-09-2026 à 20h33, « 1 » à « Garder les 20 jours comme filet de sécurité, tels quels. »).
+# A-655 (Jean-Luc, 31-10-2026 à 18h35) : « on passe au juge une des versions de cette stratégie. C'est tout. Donc pour
+# moi, oui, on la garde en mémoire, sachant qu'à un moment, il faudra que cette stratégie repasse par la moulinette » —
+# la version de C5 en service (vente au délai de 20 séances) continue sans changement.
+# LE DÉLAI N'EST PAS RECOPIÉ ICI (R-708) : il est lu dans la spécification de R-201 au REGISTRE (« · 20 séances · »).
+# LA C5 EST RECONNUE À SON SIGNAL, pas à son nom : la fonction de signal que le registre des stratégies donne à ses
+# fiches (case `fonction_signal`), c'est-à-dire le signal de R-201 (CMF(14) croise 0↑ ET CCI(14) < −50).
+FONCTION_DU_SIGNAL_DE_LA_C5 = "signaux_c5etendu10"
+MOTIF_DU_DELAI_DE_R201 = r"·\s*(\d+)\s*séances\s*·"
+
+
+def delai_de_la_c5_en_service(fiches, texte_du_registre_des_regles):
+    """Rend (délai de R-201, fiches C5 en service, écarts, impossible) : le constat de la ligne E3-S3.
+
+    ① RÔLE — Dire si chaque fiche de la C5 EN SERVICE a toujours, au registre des stratégies, le délai de vente de la
+      spécification figée de R-201.
+    ② CONTEXTE D'APPEL — `_maillon_du_delai_de_la_c5`, une fois par passage du radar ; l'épreuve du lot P
+      (tests/EPREUVES_DU_LOT_P_Jeu_03-12-2026.py, cas P3), par le radar lancé sur une copie.
+    ③ ENTRÉE — `fiches` : les fiches du registre des stratégies, dernière ligne par identifiant (n°83), comme les rend
+      `_lire_le_registre` ; `texte_du_registre_des_regles` : le texte de gouvernance/REGISTRE_REGLES.md, ou None.
+      Exemple réel : la fiche C5E10-OBS-V1 (etat_vie QA, fonction_signal signaux_c5etendu10, horizon 20).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — QUATRE valeurs : le délai lu dans R-201 (un entier) ou None ; la liste des identifiants de la C5 en
+      service ; la liste des écarts (« identifiant : horizon X au lieu de N ») ; le motif d'impossibilité (texte vide si
+      le contrôle a tourné).
+      [rend: 4]
+    ⑥ TRAITEMENT — ① au REGISTRE, la ligne qui commence par « - **R-201** » ; une seule ; son « · N séances · », un seul
+      → N ; sinon IMPOSSIBLE · ② la C5 en service : les fiches dont `etat_vie` vaut QA ou PRODUCTION (arbitrage A-324)
+      ET dont `fonction_signal` vaut FONCTION_DU_SIGNAL_DE_LA_C5 ; aucune → IMPOSSIBLE (A-655 dit qu'elle continue) ·
+      ③ un écart pour chaque fiche dont l'horizon, sans blancs, n'est pas l'écriture décimale de N.
+    ⑦ UNITÉ — Des SÉANCES.
+    ⑧ POURQUOI — A-492 et A-655 (ci-dessus) ; le plan des 57 lignes : « aucun code ne protège cette valeur ».
+    ⑨ CE QUI CLOCHE — ① Si Jean-Luc retire la C5 du service, le constat devient IMPOSSIBLE (alerte) : c'est voulu, la
+      règle n'a alors plus d'objet et la grille doit le dire. ② Le contrôle lit la case `horizon` du registre ; que le
+      soir vende bien à cette valeur est le travail de MODULE_POSITIONS et du maillon des seuils par fiche, pas d'ici.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if texte_du_registre_des_regles is None:
+        return None, [], [], "REGISTRE des règles introuvable"
+    lignes = [l for l in texte_du_registre_des_regles.splitlines() if l.startswith("- **R-201**")]
+    if len(lignes) != 1:
+        return None, [], [], "%d ligne(s) « - **R-201** » au REGISTRE au lieu d'une" % len(lignes)
+    trouves = re.findall(MOTIF_DU_DELAI_DE_R201, lignes[0])
+    if len(set(trouves)) != 1:
+        return None, [], [], "délai de R-201 illisible (%d mention(s) « · N séances · » distinctes)" % len(set(trouves))
+    delai = int(trouves[0])
+    c5 = [s for s in fiches if (s.get("etat_vie") or "").strip().upper() in ("QA", "PRODUCTION")
+          and (s.get("fonction_signal") or "").strip() == FONCTION_DU_SIGNAL_DE_LA_C5]
+    if not c5:
+        return delai, [], [], "aucune fiche en service ne porte le signal de la C5 (%s)" % FONCTION_DU_SIGNAL_DE_LA_C5
+    ecarts = ["%s : horizon %r au lieu de %d" % (s.get("id"), s.get("horizon"), delai) for s in c5
+              if (s.get("horizon") or "").strip() != str(delai)]
+    return delai, [s.get("id") for s in c5], ecarts, ""
+
+
+def _maillon_du_delai_de_la_c5():
+    """Le maillon 10ter du radar : la C5 en service garde sa vente à 20 séances (ligne E3-S3).
+
+    ① RÔLE — Écrire au rapport du soir le constat de `delai_de_la_c5_en_service`.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, juste après le maillon 10bis.
+    ③ ENTRÉE — Aucun paramètre : le registre des stratégies par `_lire_le_registre`, le REGISTRE des règles par
+      `chemin_registre`.
+    ④ CONDITIONS D'ENTRÉE — `check`, `_lire_le_registre` et `chemin_registre` sont définis plus haut.
+    ⑤ SORTIE — Rien : une ligne au rapport, ❌ CRITIQUE si un écart ou si le contrôle n'a pas pu tourner (R-734 : un
+      contrôle impossible n'est jamais vert), ✅ sinon.
+      [rend: rien]
+    ⑥ TRAITEMENT — lire les deux fichiers ; `delai_de_la_c5_en_service` ; `check` critique.
+    ⑦ UNITÉ — Des séances.
+    ⑧ POURQUOI — Voir le commentaire au-dessus de FONCTION_DU_SIGNAL_DE_LA_C5.
+    ⑨ CE QUI CLOCHE — Le radar rend le code 0 même avec une ligne ❌ (convention du radar) : l'alerte est dans le
+      rapport, que le rituel lit (§3 des instructions).
+    ⑩ EFFET — Ajoute une ligne à `rapport` et augmente `score`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    fiches, _nom, _defaut = _lire_le_registre()
+    chemin, _origine = chemin_registre()
+    texte = None
+    if chemin:
+        with open(chemin, encoding="utf-8") as fh:
+            texte = fh.read()
+    delai, c5, ecarts, impossible = delai_de_la_c5_en_service(fiches, texte)
+    check("10ter-Délai C5", not impossible and not ecarts,
+          f"La C5 en service garde sa vente à {delai} séances (R-201, A-492, A-655) : {', '.join(c5)}",
+          ("CONTRÔLE IMPOSSIBLE (R-734) — délai de la C5 en service : " + impossible) if impossible else
+          "LA C5 EN SERVICE A CHANGÉ DE DÉLAI DE VENTE (R-201, A-492, A-655) : " + " · ".join(ecarts), critique=True)
+
+
+_maillon_du_delai_de_la_c5()
+
+
+def _maillon_de_la_largeur_d_essai():
+    """Le maillon 10quater du radar : jamais une largeur d'ESSAI au vrai dépôt.
+
+    ① RÔLE — Dire, chaque soir, si la ligne `hasard_filtre_large_70` des seuils en attente du dépôt audité porte une
+      largeur d'ESSAI — celle qu'une épreuve pose dans sa copie jetable par `poser_une_largeur_d_essai` — au lieu de
+      « EN ATTENTE DU BANC (A-1301) » ou d'une largeur calculée par `--fixer-la-largeur`.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10ter. Le circuit du soir lance le radar sur
+      « $GITHUB_WORKSPACE » (collecte_abc.yml) : le VRAI dépôt, après toute poussée de quiconque (Chat, Cowork, circuit).
+    ③ ENTRÉE — Aucun paramètre : `chemin_du_code` donne le banc de la racine auditée (PROJ).
+    ④ CONDITIONS D'ENTRÉE — `rapport`, `score`, `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
+    ⑤ SORTIE — Rien : rend None. Une ligne au rapport : ✅ ; ❌ CRITIQUE « LARGEUR D'ESSAI AU VRAI DÉPÔT » ; ou ❌
+      CRITIQUE « CONTRÔLE IMPOSSIBLE (R-734) » si le banc ne se charge pas ou si la ligne ne se lit pas.
+      [rend: rien]
+    ⑥ TRAITEMENT — ① charger `BANC_DES_STRATEGIES_SIMULEES.py` de la racine auditée par `importlib` (nom privé) ·
+      ② `largeur_d_essai_presente(PROJ)` : la seule définition de « largeur d'essai » (R-708 : la marque et le contrôle
+      vivent ensemble dans le banc) · ③ un constat.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur R-759 du 05-12-2026 à 03h58 (SUPERVISEUR_LARGEUR_ESSAI.md, condition ④) : une largeur
+      d'essai qui fuirait au vrai dépôt ouvrirait le tri d'IND-001 sur une largeur que personne n'a calculée (A-1301 :
+      « avant toute application à IND-001 ») et bloquerait `--fixer-la-largeur`, qui refuse d'écrire par-dessus un
+      nombre. Le contrôle ne peut vivre ni dans TRIER (la moulinette tourne sans .git, A-861 : il ne sait pas s'il est
+      dans une copie) ni dans un des 39 fichiers du juge (CONTROLER_LA_GRILLE, la porte, le juge, CONTRATS,
+      MODULE_CONTROLE_2 : l'empreinte du juge bougerait, D1BIS, A-1263). Le radar du soir est le seul lieu qui voit le
+      vrai dépôt à chaque fois.
+    ⑨ CE QUI CLOCHE — ① Entre une fuite poussée et le radar de 22h, rien n'arrête un tri lancé le même jour : TRIER
+      affiche seulement la source (résiduel déclaré par le superviseur, théorique tant que la ligne vaut « EN
+      ATTENTE »). ② Le radar rend le code 0 même avec une ligne ❌ (convention du radar).
+    ⑩ EFFET — Ajoute une ligne à `rapport` et augmente `score` ; exécute le haut du banc ; lit le fichier des seuils.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite. Aucun appel qui puisse ne pas revenir.
+      [sort: non]
+    """
+    import importlib.util as _u
+    try:
+        _sp = _u.spec_from_file_location("banc_largeur_radar", chemin_du_code("BANC_DES_STRATEGIES_SIMULEES.py"))
+        _B = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_B)
+        essai, texte = _B.largeur_d_essai_presente(PROJ)
+    except Exception as e:
+        essai, texte = None, "banc illisible : %s : %s" % (type(e).__name__, e)
+    check("10quater-Largeur d'essai", essai is False,
+          "La ligne de la largeur du filtre large n'est pas une largeur d'essai (A-1301) : " + str(texte)[:160],
+          ("LARGEUR D'ESSAI AU VRAI DÉPÔT — une épreuve a fui : remettre la ligne « EN ATTENTE » (A-1301) : "
+           if essai else "CONTRÔLE IMPOSSIBLE (R-734) — largeur d'essai au vrai dépôt : ") + str(texte)[:300],
+          critique=True)
+
+
+_maillon_de_la_largeur_d_essai()
+
+
 def _maillon_des_seuils_par_fiche(ouvertes):
     """Confronte l'objectif et le stop de chaque position ouverte aux seuils de SA fiche, au registre des stratégies.
 
@@ -3776,6 +3920,93 @@ else:
                   f"dernière date au dépôt {_dt} (âge {_age} j, seuil {_seuil}) — {_quoi}",
                   f"N'AVANCE PLUS : dernière date {_dt}, {_age} jours — {_quoi}. "
                   f"Soit la tâche n'écrit plus, soit elle écrit ailleurs qu'au dépôt.")
+
+# ═══ MAILLON 20 — LE PUBLIC EST-IL CELUI DE MAIN ? (A-1316, Sam 05-12-2026) ═══
+# Dans la nuit du 04 au 05-12-2026, main a été modifié sans republier le public : le circuit du soir a refusé de
+# tourner toute la nuit, et la séance du vendredi n'a été lue que le lendemain. R-708 (deux implémentations d'une
+# même chose divergent toujours) : ce maillon NE RECODE RIEN, il lance programmes/REPUBLIER.py --verifier, le même
+# contrôle que le pas « Le public porte-t-il le code de main ? » du circuit public.
+VERIFICATION_DU_PUBLIC_BORNE = 900   # secondes ; la borne par défaut de LIVRER.lancer
+
+
+def _maillon_du_public_et_de_main(projet, public, borne=VERIFICATION_DU_PUBLIC_BORNE):
+    """Dit si le clone public porte exactement le code que fabrique le dépôt examiné, par REPUBLIER.py --verifier.
+
+    ① RÔLE — Le maillon 20 du radar : « PUBLIC DIFFÉRENT DE MAIN » en ❌ critique quand le dépôt public ne porte pas
+      le code du dépôt privé examiné ; ⚠️ explicite quand cela ne peut pas être vérifié ; ✅ seulement sur la réponse
+      « égal » de REPUBLIER. Jamais vert par défaut.
+    ② CONTEXTE D'APPEL — Une fois, au niveau du module, juste avant le méta-radar, avec `PROJ` et la variable
+      d'environnement GARDE_CODE ; tests/EPREUVES_DU_PUBLIC_ET_DE_MAIN_Sam_05-12-2026.py lance le radar entier sur un
+      clone public fabriqué.
+    ③ ENTRÉE — `projet` : le dépôt privé examiné (PROJ ; dans le circuit, $GITHUB_WORKSPACE, la pointe de main) ·
+      `public` : le chemin du clone public, ou une chaîne vide · `borne` : secondes accordées à la vérification.
+    ④ CONDITIONS D'ENTRÉE — Aucune exigée : chaque manque (pas de clone public, REPUBLIER absent, délai dépassé,
+      code inattendu) devient un ⚠️ nommé.
+    ⑤ SORTIE — UNE valeur : le code rendu par REPUBLIER (0 égal, 1 différent, 2 invérifiable, 5 plantage), ou None
+      quand REPUBLIER n'a pas pu rendre de code. Le constat va au rapport (par `check` ou `rapport.append`).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① pas de clone public (GARDE_CODE vide ou sans « .git ») → ⚠️ NON VÉRIFIABLE · ② REPUBLIER.py absent
+      de programmes/ → ⚠️ · ③ « python3 -B programmes/REPUBLIER.py --verifier <projet> <public> », sortie capturée,
+      borné à `borne` · ④ code 0 → ✅ ; 1 → ❌ critique « PUBLIC DIFFÉRENT DE MAIN » avec les lignes de REPUBLIER (la
+      commande de republication et les fichiers) ; tout autre code, ou délai dépassé → ⚠️ NON VÉRIFIABLE avec la
+      dernière ligne de REPUBLIER.
+    ⑦ UNITÉ — `borne` en secondes.
+    ⑧ POURQUOI — A-1316 : « CE QUI RENDRAIT L'ERREUR IMPOSSIBLE (À FAIRE, non fait) : un contrôle programmé plus tôt
+      que le circuit du soir — par exemple l'audit de 22h, ou LIVRER/la boucle, qui lance REPUBLIER.py --verifier et
+      rougit si le public n'est pas celui de main ». Le clone public vient du circuit lui-même : le pas « Poser les
+      programmes publics » le met dans $RUNNER_TEMP/code et l'annonce par GARDE_CODE, au même sens que
+      programmes/N_EXECUTER_AU_PUBLIC_QUE_LE_CODE_PUBLIE.py ; aucun réseau supplémentaire. Hors du circuit, aucun
+      clone : le maillon le DIT en ⚠️, parce qu'un vert sans vérification est le pire des silences.
+    ⑨ CE QUI CLOCHE — ① LE RADAR TOURNE DANS LE CIRCUIT DU SOIR, APRÈS le pas « Poser les programmes publics », qui
+      arrête le passage dès qu'un fichier de programmes/ diffère : le cas même d'A-1316 (programmes/BOUCLE_DE_CHECK.py)
+      n'atteint donc JAMAIS ce maillon. Il ne voit que les écarts hors de programmes/*.py (épreuves tests/*.py, outils,
+      fiches de circuit), que le pas public_a_jour voit déjà ; ce qu'il ajoute, c'est le constat écrit dans
+      rapports/audit_du_jour.md, que lit le rituel de début de session. Il n'est PAS « bien avant le circuit » : le
+      contrôle plus tôt reste à poser (LIVRER, la boucle, ou une protection de main) — proposé dans
+      /home/claude/PLAN_R505/preuves/CONTROLE_PUBLIC_MAIN.md, à consigner au BACKLOG. ② Un ❌ ne change pas le code de
+      sortie du radar (⑨ ① de `check`). ③ La vérification refait une fabrication à blanc : quelques dizaines de
+      secondes de plus par passage.
+    ⑩ EFFET — Lance REPUBLIER (qui écrit puis efface une copie temporaire du clone public) ; ajoute UN constat au
+      rapport et augmente un compteur du score. N'écrit rien au dépôt ni au clone public.
+    ⑪ TERMINAISON — Rend la main au plus tard après `borne` secondes (subprocess.run, timeout) ; ne lève pas.
+      [sort: non]
+    """
+    import subprocess
+    m = "20-Public"
+    if not public or not os.path.isdir(os.path.join(public, ".git")):
+        rapport.append((WARN, m, "PUBLIC NON VÉRIFIABLE — aucun clone public ici (GARDE_CODE vide ou sans .git) : "
+                                 "seul le circuit du soir en porte un ; ce constat n'est PAS un « égal »"))
+        score["warn"] += 1
+        return None
+    if "REPUBLIER.py" not in fichiers_du_code:
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — {DOSSIER_DU_CODE}/REPUBLIER.py absent"))
+        score["warn"] += 1
+        return None
+    try:
+        r = subprocess.run([sys.executable, "-B", chemin_du_code("REPUBLIER.py"), "--verifier",
+                            os.path.abspath(projet), os.path.abspath(public)],
+                           capture_output=True, text=True, timeout=borne)
+    except subprocess.TimeoutExpired:
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — REPUBLIER.py --verifier dépasse {borne} s"))
+        score["warn"] += 1
+        return None
+    except Exception as e:   # noqa: BLE001 — un lancement impossible n'est jamais un verdict
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — REPUBLIER.py non lancé : {type(e).__name__} : {e}"))
+        score["warn"] += 1
+        return None
+    lignes = [l.strip() for l in ((r.stdout or "") + (r.stderr or "")).splitlines() if l.strip()]
+    if r.returncode == 0:
+        check(m, True, "le public porte exactement le code de main (REPUBLIER.py --verifier : égal)", "sans objet")
+    elif r.returncode == 1:
+        check(m, False, "", "PUBLIC DIFFÉRENT DE MAIN — " + " | ".join(lignes[:12]), critique=True)
+    else:
+        rapport.append((WARN, m, f"PUBLIC NON VÉRIFIABLE — REPUBLIER.py --verifier rend {r.returncode} : "
+                                 + (lignes[-1] if lignes else "(pas de sortie)")))
+        score["warn"] += 1
+    return r.returncode
+
+
+_maillon_du_public_et_de_main(PROJ, os.environ.get("GARDE_CODE", ""))
 
 # ═══ MÉTA-VÉRIFICATION — angles morts du radar ═══
 # Liste les fichiers du projet qu'AUCUNE vérification ci-dessus ne surveille.

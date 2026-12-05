@@ -38,12 +38,17 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   `<dossier_sortie>` : le dossier où écrire le tableau.
 ④ CONDITIONS D'ENTRÉE — Le registre contient la fiche demandée ; si elle y est écrite plusieurs fois, sa DERNIÈRE
   ligne fait foi (décision n°83, depuis le 05-11-2026 ; avant, une fiche double était refusée).
+  DEPUIS LE 03-12-2026 (lot M, A-1225 ; A-541 : « toutes les stratégies reçoivent la même grille », VOISINAGE.csv
+  seule source des valeurs) : la grille fabriquée porte TOUJOURS « sans stop », « aucune » (durée) et « toujours »
+  (quand jouer) — sinon refus nommé (`mots_toujours_presents`) ; la fiche ajoute sa valeur, ne retire rien.
   La fiche porte un objectif (`tp`), un stop (`sl`), une durée (`horizon`) et un
   univers lisibles : chaque code de l'univers doit exister au référentiel des
   valeurs (`REFERENTIEL_VALEURS*.csv`, un seul, dans le dossier du registre) et
   n'y être pas marqué hors univers (exemple réel : ArcelorMittal, MT, coté à
-  Amsterdam, écarté par Jean-Luc le 13-09-2026). Objectif et stop sont compris
-  entre 0,01 et 50 %. Le pas de voisinage de la durée est un nombre entier. Le
+  Amsterdam, écarté par Jean-Luc le 13-09-2026) — ou bien l'univers est le mot
+  « COMPOSITION DU JOUR », SEUL (A-780 ; depuis le 02-12-2026, lot UNIVERS2 :
+  reconnu par le juge, proposé seul, sans déclinaison par valeur). Objectif au moins 0,01 %, sans borne
+  haute ; stop entre 0,01 et 100 % (A-1150, 02-12-2026 ; avant : 50 % pour les deux). Le pas de voisinage de la durée est un nombre entier. Le
   voisinage porte une ligne pour tp, sl et horizon. L'identifiant ne contient
   que lettres, chiffres, point, tiret ou tiret bas. Le tableau à écrire n'existe
   pas déjà : un numéro d'essai ne sert qu'une fois (A-541, décision de Jean-Luc
@@ -259,7 +264,7 @@ def valeur_de_sortie(parametre, texte):
     ⑤ SORTIE — UNE valeur : pour « sl », `COMMUN.MOT_DU_STOP_AUCUN` si le texte est « sans stop » (lu par
       `COMMUN.est_le_mot_du_stop_aucun`) ; pour « horizon », `COMMUN.MOT_DE_L_HORIZON_AUCUNE` si le texte est
       « aucune » (lu par `COMMUN.lire_horizon_ou_aucune`) ; sinon le nombre lu (pourcents par `pourcents_de`, entre
-      POURCENT_MINIMUM et POURCENT_MAXIMUM ; séances entières > 0 par `COMMUN.lire_horizon_ou_aucune`, en nombre à
+      POURCENT_MINIMUM et `COMMUN.pourcent_maximum_du_reglage` — aucune borne haute pour tp, 100 pour sl, A-1150 ; séances entières > 0 par `COMMUN.lire_horizon_ou_aucune`, en nombre à
       virgule) ; None si illisible ou hors des bornes.
       [rend: 1]
     ⑥ TRAITEMENT — ① reconnaître le mot du paramètre · ② sinon lire le nombre par la lecture de son unité · ③ borner.
@@ -280,7 +285,8 @@ def valeur_de_sortie(parametre, texte):
             return COMMUN.MOT_DE_L_HORIZON_AUCUNE
         return None if h is None else float(h)
     v = pourcents_de(texte)
-    if v is None or not POURCENT_MINIMUM <= v <= POURCENT_MAXIMUM:
+    # LA BORNE HAUTE EST CELLE DU RÉGLAGE (A-1150, 02-12-2026 ; défaut E1-D3) : aucune pour l'objectif, 100 % pour le stop.
+    if v is None or not POURCENT_MINIMUM <= v <= COMMUN.pourcent_maximum_du_reglage(parametre):
         return None
     return v
 
@@ -379,6 +385,38 @@ def ligne_quand_jouer(ident, essai, horodatage, fiche, regle):
                            regle.get("raison", ""))], []
 
 
+def univers_composition_du_jour(texte):
+    """Dit si une case `univers` porte le mot « composition du jour », par la fonction du juge.
+
+    ① RÔLE — Reconnaître le mot CONTRATS.UNIVERS_COMPOSITION_DU_JOUR pour la moulinette (⓪ et ①) sans le redéfinir.
+    ② CONTEXTE D'APPEL — `preparer` (ce programme), une fois ; `normaliser` et `valeur_au_registre` de
+      programmes/DECLINER_LES_STRATEGIES.py, pour la ligne « univers ».
+    ③ ENTRÉE — `texte` : la case univers d'une fiche, ou une valeur à essayer de la ligne « univers ».
+    ④ CONDITIONS D'ENTRÉE — programmes/JUGE_DES_STRATEGIES.py est dans le dossier de ce programme (sys.path posé en
+      tête) ; `texte` est un texte.
+    ⑤ SORTIE — DEUX valeurs : vrai si le mot est écrit seul, faux sinon ; le motif du refus quand le mot est mêlé à des
+      codes, vide sinon. Exemple : « Composition du jour » → (True, "") ; « AC,AI » → (False, "") ;
+      « COMPOSITION DU JOUR,UG » → (False, « univers « COMPOSITION DU JOUR,UG » : « COMPOSITION DU JOUR » s'écrit SEUL
+      dans la case univers (A-780) »).
+      [rend: 2]
+    ⑥ TRAITEMENT — Appeler `est_la_composition_du_jour` du juge ; son ValueError devient le motif.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-708 (deux écritures d'une même chose divergent toujours) : le juge reconnaît le mot à un seul
+      endroit ; la moulinette l'appelle. Avant le 02-12-2026 (lot UNIVERS2), ⓪ refusait le mot (« pas une liste de
+      codes du référentiel ») et bloquait le passage M1 d'IND-001-RETEST (A-780, A-1167).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Importe programmes/JUGE_DES_STRATEGIES.py au premier appel (sans effet ensuite).
+    ⑪ TERMINAISON — Rend la main ; lève AttributeError si `texte` n'est pas un texte. Aucun de mes appels ne peut ne
+      pas revenir.
+      [sort: non]
+    """
+    import JUGE_DES_STRATEGIES as _J   # le juge, dans le dossier de ce programme
+    try:
+        return _J.est_la_composition_du_jour(texte), ""
+    except ValueError as e:
+        return False, str(e)
+
+
 def preparer(fiche, voisinage, essai, horodatage, codes_connus):
     """Fabrique les lignes du tableau des réglages à essayer.
 
@@ -398,7 +436,9 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
       ② durée : lire par `COMMUN.lire_horizon_ou_aucune`, entourer de voisins entiers ; une fiche « sans stop » ou
       « aucune » sans liste est refusée (aucun voisin ne se compte autour d'un mot) ·
       ③ univers : refuser un code inconnu ou répété ; proposer l'univers entier,
-      puis chaque valeur seule s'il y en a plusieurs · ④ réglages du signal : une
+      puis chaque valeur seule s'il y en a plusieurs ; le mot « composition du jour »
+      (`univers_composition_du_jour`, depuis le 02-12-2026) : proposé seul, mêlé à
+      des codes : refusé · ④ réglages du signal : une
       ligne NON jouable chacun · ⑤ moment d'achat et filtres : une ligne NON
       jouable chacun, avec la valeur écrite dans la fiche.
     ⑦ UNITÉ — Voir l'en-tête.
@@ -446,7 +486,7 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
         if p == "horizon":
             vals = [x for x in vals if x >= 1]
         else:
-            vals = [x for x in vals if POURCENT_MINIMUM <= x <= POURCENT_MAXIMUM]
+            vals = [x for x in vals if POURCENT_MINIMUM <= x <= COMMUN.pourcent_maximum_du_reglage(p)]
         lignes.append(nouvelle_ligne(ident, essai, horodatage, p, ecrire_nombre(v),
                                      ";".join(ecrire_nombre(x) for x in vals),
                                      unite, "OUI", voisinage[p].get("raison", "")))
@@ -461,7 +501,17 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
     brut = fiche.get("univers") or ""
     codes = [m.strip().upper() for m in brut.split(",") if m.strip()]
     inconnus = [c for c in codes if c not in codes_connus]   # codes_connus exclut les valeurs hors univers
-    if not codes or inconnus:
+    compo, motif_compo = univers_composition_du_jour(brut)
+    if motif_compo:
+        manques.append(motif_compo)
+    elif compo:
+        # LA COMPOSITION DU JOUR (A-780 ; lot UNIVERS2, 02-12-2026, choix D-U4 délégué, A-1160) : UNE seule valeur à
+        # essayer, le mot ; aucune déclinaison par valeur — une valeur seule ne serait plus la composition de l'indice.
+        lignes.append(nouvelle_ligne(ident, essai, horodatage, "univers", CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,
+                                     CONTRAT.UNIVERS_COMPOSITION_DU_JOUR, "composition", "OUI",
+                                     "la composition réelle du CAC 40 de chaque séance (A-780), seule : une valeur prise "
+                                     "seule ne serait plus la composition (choix D-U4, délégué, A-1160)"))
+    elif not codes or inconnus:
         manques.append("l'univers de la fiche n'est pas une liste de codes du référentiel : %r" % brut)
     elif len(codes) != len(set(codes)):
         manques.append("l'univers de la fiche répète un code : %r" % brut)
@@ -478,7 +528,74 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
         lignes.append(nouvelle_ligne(ident, essai, horodatage, p, (fiche.get(p) or "").strip(), "", "", "NON",
                                      "NON JOUABLE aujourd'hui : %s — le juge ne lit pas cette colonne de la fiche ;"
                                      " toutes les versions gardent celle de la fiche (A-546 ⑤ ⑥)" % libelle))
+    # LA GRILLE COMMUNE GARDE TOUJOURS SES TROIS MOTS (lot M, A-1225) : une propriété du tableau fabriqué
+    manques.extend(mots_toujours_presents(lignes))
     return lignes, manques
+
+
+# LES TROIS VALEURS QUE LA GRILLE D'UNE STRATÉGIE PORTE TOUJOURS (A-1225, décision de Jean-Luc du 03-12-2026 à 15h06 :
+# la grille commune, la fiche « peut ajouter des valeurs, jamais en retirer » ; « tous les jours », « sans stop » et
+# « aucune durée » garantis). Les MOTS viennent de COMMUN et de MODULE_QUAND_JOUER (R-708), jamais recopiés ici.
+def mots_toujours_presents(lignes):
+    """Dit si le tableau fabriqué perd l'un des trois mots que la grille commune porte toujours.
+
+    ① RÔLE — A-1225 (lot M) : « toujours » (quand jouer), « sans stop » (stop) et « aucune » (durée) sont TOUJOURS
+      parmi les valeurs à essayer d'une stratégie.
+    ② CONTEXTE D'APPEL — `preparer`, une fois, à la fin ; l'épreuve tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py (M5).
+    ③ ENTRÉE — `lignes` : les lignes fabriquées par `preparer` (`parametre`, `valeurs_a_essayer`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des manques (vide si les trois mots sont là).
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour « sl », « horizon », « quand_jouer » : la ligne existe et une de ses valeurs se lit comme le mot
+      (`COMMUN.est_le_mot_du_stop_aucun`, `COMMUN.lire_horizon_ou_aucune`, `MODULE_QUAND_JOUER.lire_quand_jouer` qui
+      rend None pour « toujours »).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — La source des valeurs est donnees/combinatoires/VOISINAGE.csv, une seule pour toutes les stratégies
+      (A-541 : « toutes les stratégies reçoivent la même grille », Jean-Luc, « Du coup tu l'appliques à tous, pourquoi
+      pas ») ; un voisinage réécrit sans l'un des mots, ou une ligne sans liste (pas régulier), le perdrait en silence.
+      UNE PROPRIÉTÉ, PAS UNE LISTE DE STRATÉGIES : elle vaut pour toute fiche.
+    ⑨ CE QUI CLOCHE — La ligne « quand_jouer » de VOISINAGE.csv ne porte que « toujours » (03-12-2026) ; le tableau
+      d'IND-001-RETEST (E01) porte en plus les quatre types : ces quatre valeurs ne viennent pas du voisinage.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    import MODULE_QUAND_JOUER
+
+    def toujours(v):
+        """Dit si `v` est le mot « toujours ».
+        ① RÔLE — lire.
+        ② CONTEXTE D'APPEL — `mots_toujours_presents`.
+        ③ ENTRÉE — `v` : un texte.
+        ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur : booléen.
+        [rend: 1]
+        ⑥ TRAITEMENT —
+        `lire_quand_jouer` (None = toujours) ; illisible : faux.
+        ⑦ UNITÉ — —.
+        ⑧ POURQUOI — R-708.
+        ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+        [sort: non]"""
+        try:
+            return MODULE_QUAND_JOUER.lire_quand_jouer(v) is None
+        except ValueError:
+            return False
+
+    lecteurs = {
+        "sl": (COMMUN.MOT_DU_STOP_AUCUN, COMMUN.est_le_mot_du_stop_aucun),
+        "horizon": (COMMUN.MOT_DE_L_HORIZON_AUCUNE, lambda v: COMMUN.lire_horizon_ou_aucune(v) is COMMUN.HORIZON_AUCUNE),
+        "quand_jouer": (MODULE_QUAND_JOUER.TOUJOURS, toujours),
+    }
+    par = {l.get("parametre"): l for l in lignes}
+    manques = []
+    for p, (mot, est) in lecteurs.items():
+        valeurs = [v.strip() for v in ((par.get(p) or {}).get("valeurs_a_essayer") or "").split(";") if v.strip()]
+        if not any(est(v) for v in valeurs):
+            manques.append("la grille de « %s » ne porte pas « %s » : la grille commune le porte TOUJOURS (A-1225) — "
+                           "ligne absente du voisinage, ou sans liste" % (p, mot))
+    return manques
 
 
 def nombre_de_versions(lignes):
@@ -530,7 +647,8 @@ def main(argv):
       celui qui est À CÔTÉ DU REGISTRE : deux fichiers différents si le registre est hors du dépôt (épreuves de la
       déclinaison) ; dans la chaîne, c'est le même. ② Le contrat charge (exécute) le module de signal déclaré par la
       fiche : ce programme ne le faisait pas avant le 19-11-2026.
-    ⑩ EFFET — Écrit un fichier nouveau ; l'efface si sa relecture échoue ; charge le module de signal de la fiche.
+    ⑩ EFFET — Écrit un fichier nouveau ; l'efface si sa relecture échoue ; charge le module de signal de la fiche ;
+      sur un refus, ajoute une ligne par motif à rapports/FICHES_MISES_A_PART.csv sous la racine (A-1148, 02-12-2026).
     ⑪ TERMINAISON — Rend la main avec un code ; c'est le bloc final qui sort.
       [sort: non]
     """
@@ -584,9 +702,12 @@ def main(argv):
         return 1
     manques = ["contrat de stratégie (A-923) — " + r for r in refus_du_contrat] + manques
     if manques:
-        print("REFUS — rien n'est écrit :")
+        print("REFUS — rien n'est écrit, hors la mise à part (%s) :" % CONTRAT.FICHES_MISES_A_PART)
         for m in manques:
             print("  · " + m)
+        # LA FICHE REFUSÉE EST MISE À PART, NOMMÉE, AVEC SON CRITÈRE (A-1148, 02-12-2026) : une ligne par motif au fichier
+        # unique des mises à part, sous la racine du dépôt où ce programme tourne ; la chaîne des autres fiches continue.
+        CONTRAT.mettre_a_part_les_refus(racine, ident, manques, "PREPARER ⓪")
         return 1
     sortie = os.path.join(dossier, "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (ident, essai))
     os.makedirs(dossier, exist_ok=True)

@@ -106,7 +106,10 @@ import DECLINER_LES_STRATEGIES as DECLINER  # noqa: E402  la règle de validatio
 
 ENCHAINEUR = os.path.join(ICI, "ENCHAINER_LA_MOULINETTE.py")
 ETAT = "ETAT_DU_LANCEUR.json"
-DELAI = 620                 # secondes : au-dessus des 580 s que l'enchaîneur laisse à JOUER
+# secondes : au-dessus du délai que l'enchaîneur laisse à JOUER (E.DELAI_DE_JOUER, LU et non recopié, R-708), pour que
+# l'enchaîneur coupe d'abord ; la marge, 40 s, est celle de l'ancien couple (620 s ici pour 580 s à JOUER, jusqu'au
+# 04-12-2026 au soir, où JOUER a été relevé : voir le calcul à côté de DELAI_DE_JOUER).
+DELAI = E.DELAI_DE_JOUER + 40
 PARIS = ZoneInfo("Europe/Paris")
 FIN = "TERMINÉ : ⓪ ① ② ③ ④ faits"
 ARRET_REGLAGES = "ATTEND JEAN-LUC : validation des réglages (⓪)"

@@ -10,7 +10,7 @@ Nommé dans planning.csv par la clé adaptateur_d_execution. Aucun geste n'est r
 programmes/ENVOYER_LES_EPREUVES_SUR_GITHUB.py, la lecture des résultats et du verdict d'un RELU par
 programmes/ETAT_DES_TRAVAUX.py (R-708 : deux implémentations d'une même chose divergent toujours).
 
-① RÔLE — Fournir LANCEURS (github, cowork) et DETECTEURS (relu, github).
+① RÔLE — Fournir LANCEURS (github, cowork, suivre_github), DETECTEURS (relu, github) et QUI_LANCE.
 ② CONTEXTE D'APPEL — chargé par EXECUTER_UN_PLANNING.lire_les_declarations ; ses fonctions sont appelées par le cœur.
 ③ ENTRÉE — paramètre de planning depot_prive : un clone COMPLET du dépôt privé (origin = le privé).
 ④ CONDITIONS D'ENTRÉE — git sans invite ; identifiants de poussée au public pour le lanceur github.
@@ -239,45 +239,134 @@ def ne_compte_pas(E, I, depot, ref, sig, relu):
     return ""
 
 
-def detecter_github(argument, ctx):
-    """① RÔLE — Guetter la fin d'un passage d'épreuves GitHub : tous les codes demandés ont un RESULTAT.json pour la
-      pointe de la branche.
-    ② CONTEXTE D'APPEL — l'exécutant, pour une étape dont reveils.csv dit « github ».
-    ③ ENTRÉE — `argument` : « branche|Code1,Code2 » ; `ctx` (params.depot_prive).
+def lire_l_argument_github(argument):
+    """① RÔLE — Découper l'argument d'une étape GitHub : « branche|Code1,Code2 » ou « branche|Code1,Code2|apres=AAAA-MM-JJTHH:MM ».
+    ② CONTEXTE D'APPEL — `detecter_github`, `suivre_github`.
+    ③ ENTRÉE — `argument` : le texte de la 3e colonne de actions.csv ou de reveils.csv.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : {signature : « incomplet <pointe> » tant qu'un code manque, sinon les résultats en JSON ;
-      verdict : « LIVRÉ » si tous les codes de sortie valent 0, « NON LIVRÉ » sinon, "" si incomplet ; detail}.
-      [rend: 1]
-    ⑥ TRAITEMENT — git fetch ; pointe de origin/<branche> ; ETAT_DES_TRAVAUX.resultats_github.
+    ⑤ SORTIE — TROIS valeurs : la branche ; la liste des codes ; l'heure « apres » (datetime de Paris) ou None.
+      [rend: 3]
+    ⑥ TRAITEMENT — découpe sur « | » puis « , » ; « apres= » lu à l'heure de Paris.
+    ⑦ UNITÉ — heure de Paris, à la minute.
+    ⑧ POURQUOI — une étape SUIVIE (envoi fait hors de l'exécutant, sans relance) doit dire à partir de quand un
+      résultat est le sien : avant cette heure, c'est le résultat d'un envoi plus ancien (OUT2, 02-12-2026).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — revient ou lève ValueError (branche vide, aucun code, morceau inconnu, heure illisible).
+      [sort: non]
+    """
+    import datetime
+    from zoneinfo import ZoneInfo
+    morceaux = argument.split("|")
+    branche = morceaux[0].strip()
+    codes = [c.strip() for c in (morceaux[1] if len(morceaux) > 1 else "").split(",") if c.strip()]
+    apres = None
+    for m in morceaux[2:]:
+        if not m.strip().startswith("apres="):
+            raise ValueError(f"morceau inconnu « {m} » dans « {argument} » (seul « apres=AAAA-MM-JJTHH:MM » est lu)")
+        apres = datetime.datetime.strptime(m.strip()[len("apres="):], "%Y-%m-%dT%H:%M").replace(
+            tzinfo=ZoneInfo("Europe/Paris"))
+    if not branche or not codes:
+        raise ValueError(f"argument sans branche ou sans codes : « {argument} »")
+    return branche, codes, apres
+
+
+def suivre_github(argument, ctx):
+    """① RÔLE — « Lancer » une étape GitHub dont les épreuves ont DÉJÀ été envoyées hors de l'exécutant (par le Chat
+      ou un agent) : ne rien relancer, vérifier que la branche existe, et laisser le détecteur github guetter la fin.
+    ② CONTEXTE D'APPEL — l'exécutant, pour une étape dont actions.csv dit « suivre_github ».
+    ③ ENTRÉE — `argument` : « branche|Code1,Code2|apres=AAAA-MM-JJTHH:MM » (apres = heure de l'envoi, lue dans la
+      preuve de l'agent, par exemple « 15h37 ENVOYÉ travail-r505-REUNION 4fa6e45a9 : … ») ; `ctx` (params.depot_prive).
+    ④ CONDITIONS D'ENTRÉE — clone complet du dépôt privé.
+    ⑤ SORTIE — DEUX valeurs : « lancee » si la branche existe à origin et que « apres= » est donné, sinon « echec » ;
+      le texte dit que RIEN n'a été envoyé.
+      [rend: 2]
+    ⑥ TRAITEMENT — `lire_l_argument_github` ; git fetch ; git rev-parse origin/<branche>.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — A-823 : « GitHub par un pas final qui écrit au dépôt privé un fichier fini que le guet lit » — ce
-      fichier existe : RESULTAT.json, rapatrié au privé.
-    ⑨ CE QUI CLOCHE — si la pointe a DÉJÀ tous ses résultats au lancement, la signature ne change jamais et l'étape ne
-      se termine pas par ce détecteur (il faudrait alors ne pas relancer les épreuves) ; une pointe déplacée après le
-      lancement est guettée à sa nouvelle place.
+    ⑧ POURQUOI — OUT2 (Jean-Luc, 02-12-2026 15h49, « 1 ») : sur le vrai plan, OUT1 ne lançait rien et ne suivait rien,
+      parce que les épreuves en cours avaient été envoyées à la main. Les renvoyer occuperait deux fois les places
+      GitHub (A-896) et le préambule interdit de relancer ce qui tourne ; les ignorer laisse la suite sans réveil.
+    ⑨ CE QUI CLOCHE — ce lanceur ne prouve pas que l'envoi a eu lieu : s'il n'a pas eu lieu, aucun résultat n'arrive
+      et le pilote écrit ENQUÊTER à l'échéance (duree_h de etapes.csv).
     ⑩ EFFET — git fetch.
-    ⑪ TERMINAISON — bornée par commande ; lève Impossible.
+    ⑪ TERMINAISON — bornée par ETAT_DES_TRAVAUX.DELAI_S par commande.
+      [sort: non]
+    """
+    branche, codes, apres = lire_l_argument_github(argument)
+    if apres is None:
+        return "echec", f"« apres=AAAA-MM-JJTHH:MM » obligatoire pour suivre un envoi (sinon un ancien résultat ferait foi) : « {argument} »"
+    E = _etat_des_travaux()
+    depot = _depot(ctx)
+    E.git(depot, "fetch", "-q", "origin")
+    if E.commande(["git", "-C", depot, "rev-parse", "--verify", "-q", f"origin/{branche}^{{commit}}"], tolere=True) != 0:
+        return "echec", f"branche origin/{branche} introuvable : rien à suivre"
+    return "lancee", (f"RIEN N'EST ENVOYÉ : épreuves {','.join(codes)} de {branche} envoyées hors de l'exécutant, "
+                      f"suivies à partir du {apres:%d-%m-%Y %Hh%M} par le détecteur github")
+
+
+def detecter_github(argument, ctx):
+    """① RÔLE — Guetter la fin d'un passage d'épreuves GitHub : chaque code demandé a un résultat sur le CODE actuel de
+      la branche, quel que soit le commit qui l'a joué (la pointe relue, ou toute pointe de même code).
+    ② CONTEXTE D'APPEL — l'exécutant, pour une étape dont reveils.csv dit « github ».
+    ③ ENTRÉE — `argument` : « branche|Code1,Code2 » ou « branche|Code1,Code2|apres=AAAA-MM-JJTHH:MM » ; `ctx`
+      (params.depot_prive).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {signature : « incomplet » tant qu'un code manque (texte FIXE : ni la pointe ni les
+      résultats partiels n'y entrent), sinon les codes avec leur passage et leur code de sortie en JSON ; verdict :
+      « LIVRÉ » si tous valent 0, « NON LIVRÉ » sinon, "" si incomplet ; fini : vrai si « apres= » est donné et que
+      tous les codes ont un résultat postérieur à cette heure, OU qu'un code déjà revenu après cette heure est rouge
+      (la fin se lit alors sans signature de départ, verdict « NON LIVRÉ », sans attendre les autres) ; detail}.
+      [rend: 1]
+    ⑥ TRAITEMENT — `lire_l_argument_github` ; git fetch ; ETAT_DES_TRAVAUX.resultats_github puis
+      ETAT_DES_TRAVAUX.faits_d_une_branche, qui garde pour chaque code le résultat le plus récent parmi les commits de
+      la branche de MÊME CODE que la pointe (ETAT_DES_TRAVAUX.meme_code : seuls echanges/ et archives/ diffèrent) —
+      R-708, la règle est celle du tableau des travaux ; résultats antérieurs à « apres » écartés.
+    ⑦ UNITÉ — heure du commit de la branche de résultat (secondes Unix), comparée à « apres ».
+    ⑧ POURQUOI — Défaut 1 du lot ACTIONS (02-12-2026 15h43) : ce détecteur lisait les résultats de la seule TÊTE de
+      branche ; le commit de RELU de Cowork, qui ne touche que echanges/, déplace la tête : E1b, E1FIX, GRILLE
+      restaient « résultats manquants » à 15h38 alors que leurs épreuves avaient joué. Et la signature « incomplet
+      <pointe> » changeait au même déplacement : l'étape se serait terminée À VÉRIFIER sans aucun résultat.
+    ⑨ CE QUI CLOCHE — (a) une branche déjà installée (même code que main) n'a plus de résultats lisibles ici
+      (faits_d_une_branche s'arrête) : l'étape reste incomplète et ENQUÊTE à l'échéance. (b) Sans « apres », des
+      résultats plus anciens de même code comptent : la fin se lit alors au changement de signature (un nouveau
+      passage change le numéro), et un premier résultat neuf parmi plusieurs anciens termine l'étape trop tôt —
+      d'où « apres » pour toute étape suivie. (c) Un code poussé après l'envoi rend les résultats caducs : l'étape
+      attend des épreuves qui ne viendront qu'à un nouvel envoi.
+    ⑩ EFFET — git fetch.
+    ⑪ TERMINAISON — bornée par commande ; lève Impossible ou ValueError.
       [sort: non]
     """
     E = _etat_des_travaux()
     depot = _depot(ctx)
-    branche, _, codes = argument.partition("|")
-    codes = [c.strip() for c in codes.split(",") if c.strip()]
-    if not codes:
-        raise ValueError(f"argument sans codes : « {argument} »")
+    branche, codes, apres = lire_l_argument_github(argument)
     E.git(depot, "fetch", "-q", "origin")
-    pointe = E.git(depot, "rev-parse", f"origin/{branche}^{{commit}}").strip()
     par_pointe, _ = E.resultats_github(depot)
-    res = par_pointe.get(pointe, {})
+    faits = E.faits_d_une_branche(depot, branche, par_pointe, [])
+    seuil = apres.timestamp() if apres else None
+    res = {c: r for c, r in faits["resultats"].items() if seuil is None or r["heure"] >= seuil}
     manque = [c for c in codes if c not in res]
+    depuis = f" (après le {apres:%d-%m-%Y %Hh%M})" if apres else ""
+    rouges = {c: res[c]["sortie"] for c in codes if c in res and res[c]["sortie"] != 0}
+    if manque and rouges and apres is not None:   # un rouge sur ce code, après l'envoi, ne redeviendra pas vert
+        return {"signature": json.dumps({c: [res[c]["passage"], res[c]["sortie"]] for c in rouges}, sort_keys=True),
+                "verdict": "NON LIVRÉ", "fini": True,
+                "detail": f"{branche} {faits['pointe'][:9]} : ROUGE{depuis} {rouges} — encore sans résultat : {', '.join(manque)}"}
     if manque:
-        return {"signature": f"incomplet {pointe}", "verdict": "",
-                "detail": f"{branche} {pointe[:9]} : résultats manquants pour {', '.join(manque)}"}
+        return {"signature": "incomplet", "verdict": "", "fini": False,
+                "detail": f"{branche} {faits['pointe'][:9]} : résultats manquants{depuis} pour {', '.join(manque)}"}
     vus = {c: res[c]["sortie"] for c in codes}
-    return {"signature": json.dumps({"pointe": pointe, "sorties": vus}, sort_keys=True),
-            "verdict": "LIVRÉ" if all(s == 0 for s in vus.values()) else "NON LIVRÉ",
-            "detail": f"{branche} {pointe[:9]} : codes de sortie {vus}"}
+    return {"signature": json.dumps({c: [res[c]["passage"], res[c]["sortie"]] for c in codes}, sort_keys=True),
+            "verdict": "LIVRÉ" if all(s == 0 for s in vus.values()) else "NON LIVRÉ", "fini": apres is not None,
+            "detail": f"{branche} {faits['pointe'][:9]} (résultats du même code{depuis}) : codes de sortie {vus}"}
 
 
-LANCEURS = {"github": lancer_github, "cowork": lancer_cowork}
+# Qui fait le geste quand une étape n'a pas d'action automatisable : l'exécutant d'une étape (colonne executant de
+# etapes.csv) n'est pas toujours celui qui la LANCE. Défaut 4 du lot ACTIONS (02-12-2026 15h43) : M1 s'écrivait
+# « À LANCER PAR GitHub », alors que GitHub ne lance rien de lui-même : c'est le Chat qui envoie (A-1130).
+QUI_LANCE = {"GitHub": "le Chat (programmes/ENVOYER_LES_EPREUVES_SUR_GITHUB.py ou TRANSPORTER_LA_MOULINETTE.py)",
+             "Cowork": "le Chat ou Jean-Luc (« check » Cowork, note echanges/A_RELIRE.md poussée avant)",
+             "agent": "le Chat (lancer un agent)"}
+
+
+LANCEURS = {"github": lancer_github, "cowork": lancer_cowork, "suivre_github": suivre_github}
 DETECTEURS = {"relu": detecter_relu, "github": detecter_github}

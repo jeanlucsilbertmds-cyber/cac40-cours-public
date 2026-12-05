@@ -183,7 +183,9 @@ def cas_a_et_b(racine, travail):
     def espion(f, cours_, *a, **k):
         vus.append({"max": max((b["date"] for s in cours_.values() for b in s), default=""),
                     "horizon": f.get("horizon"), "periode": k.get("periode")})
-        return vrai_jouer(f, cours_, *a, **k)
+        rendu = vrai_jouer(f, cours_, *a, **k)
+        vus[-1]["ops"] = list(rendu[0])   # A5 (réunion 6) : les opérations jouées, pour rechiffrer chaque colonne
+        return rendu
     import importlib.util
     spec = importlib.util.spec_from_file_location("jouer_epreuve", os.path.join(prog, JOUER))
     JV = importlib.util.module_from_spec(spec)
@@ -214,10 +216,27 @@ def cas_a_et_b(racine, travail):
     r.append(("A4 recul calculé sur l'horizon chiffré le plus long (%d), malgré la version « aucune »" % h_max,
               ("délai chiffré le plus long %d + 1" % h_max) in sortie, [l for l in sortie.splitlines() if "RECUL" in l]))
     chiffrees = [l for l in rows if l["horizon"] != "aucune"]
-    r.append(("A5 lignes jouées : fin jouée ≤ limite, colonnes de la période = colonnes « _70 »",
+    # A5 RECALÉ (réunion 6, 04-12-2026 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160) : depuis le lot V (7ab103bb6, A-1068 (c))
+    # les colonnes « _70 » portent le GAIN JUGÉ, glissement compris, et celles de la période le gain frais et taxe seuls
+    # (en-tête de `partie_de_reglage`) : leur égalité n'est plus la propriété. La propriété gardée : MÊMES opérations
+    # (aucune n'est sortie des 70 %), et chaque colonne de gain = la somme, à la main, de SA définition sur les opérations
+    # que `jouer` a rendues pour cet horizon — « net » pour la période, la clé du gain jugé pour « _70 ».
+    def _ops_de(h):
+        """Rend les opérations du dernier appel espionné de cet horizon, ou None. [rend: 1]"""
+        x = [v["ops"] for v in vus if str(v["horizon"]) == h and "ops" in v]
+        return x[-1] if x else None
+
+    def _somme_egale(ops, cle, ecrit):
+        """Vrai si la somme de `cle` sur `ops` vaut le texte `ecrit` au centime. [rend: 1]"""
+        return ops is not None and ecrit != "" and all(cle in o for o in ops) and \
+            abs(round(sum(o[cle] for o in ops), 2) - float(ecrit)) < 0.006
+    r.append(("A5 lignes jouées : fin jouée ≤ limite, mêmes opérations sur la période et sur les 70 %, chaque gain = la "
+              "somme de sa définition",
               len(chiffrees) == 2 and all(l["periode_fin"] <= limite and l["frontiere_70_30"] == frontiere and
-                                          (l["operations"], l["gain_net_euros"]) == (l["operations_70"],
-                                                                                    l["gain_net_euros_70"])
+                                          l["operations"] == l["operations_70"] and
+                                          _somme_egale(_ops_de(l["horizon"]), "net", l["gain_net_euros"]) and
+                                          _somme_egale(_ops_de(l["horizon"]), M.CLE_DU_GAIN_JUGE,
+                                                       l["gain_net_euros_70"])
                                           for l in chiffrees), [(l["periode_fin"], l["operations"]) for l in chiffrees]))
     try:
         spec_t = importlib.util.spec_from_file_location("trier_epreuve", os.path.join(prog, TRIER))
@@ -230,7 +249,9 @@ def cas_a_et_b(racine, travail):
     r.append(("A6 le tri accepte le fichier (ligne « aucune » jouée)", vu_t == "accepté", vu_t[:200]))
     # A7 — le garde-fou : une opération dont le signal tombe dans les 30 % est refusée
     try:
-        JV.partie_de_reglage(M, [{"date_signal": max(d for d in seances if d <= bornes[1]), "net": 1.0}],
+        # réunion 6 : l'opération porte le gain jugé (lot V, A-1068 (c)) — sans lui, le refus serait celui du gain
+        JV.partie_de_reglage(M, [{"date_signal": max(d for d in seances if d <= bornes[1]), "net": 1.0,
+                                  M.CLE_DU_GAIN_JUGE: 1.0}],
                              {d for d in seances if bornes[0] <= d <= bornes[1]}, h_max, frontiere)
         vu7 = "accepté"
     except ValueError as e:
@@ -348,7 +369,10 @@ def cas_c(racine):
         # (28-11-2026, lot I1FIX, I1-4 du RELU de Cowork) le nom EXACT : « MODULE_POSITIONS » seul est un DÉBUT de nom
         # pour `trouver`, qui pouvait rendre un fichier d'étude selon l'ordre du disque (C10 rouge chez Cowork)
         _pos = J.charger_module(J.trouver(racine, "MODULE_POSITIONS.py"), "pos_c10")
-        J.jouer(dict(f2), court, mnemo, None, _pos, periode=("2024-01-02", "2024-06-28"))
+        # (02-12-2026, lot UNIVERS2) LA LECTURE DU LECTEUR UNIQUE EST PASSÉE, comme `main` du juge la passe : la fiche
+        # réelle d'IND-001-RETEST porte l'univers « COMPOSITION DU JOUR » (A-780), que `valeurs_jouees` refuse sans
+        # elle (ValueError avant la garde) ; avec elle, l'arrêt attendu reste celui de la garde des 30 %.
+        J.jouer(dict(f2), court, mnemo, None, _pos, periode=("2024-01-02", "2024-06-28"), lecture=_l)
         g10 = "joué"
     except J.RegardNonInscrit as e:
         g10 = str(e)

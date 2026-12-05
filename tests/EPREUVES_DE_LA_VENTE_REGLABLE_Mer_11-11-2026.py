@@ -27,7 +27,8 @@ CE QUI EST ÉPROUVÉ :
   W6 propriété : sur toute la série ENGIE du témoin, sans stop, aucune vente ne porte un motif SL ; avec stop, si.
   W7 le juge : `seuil_de_la_fiche` REFUSE « sans stop » (le soir, le juge à 8 critères) ; `seuil_de_la_fiche_ou_aucun`
      l'accepte pour sl et le refuse pour tp ; `porte_0` accepte la vraie fiche C5E10-QA-V1 mise « sans stop » ;
-     `juger` la refuse par MOTIF_SANS_STOP_NON_JUGEABLE.
+     `juger` la JUGE depuis le 02-12-2026 (lot A645, décision de Jean-Luc du 02-12-2026 à 13h20 : « sans stop » est
+     un réglage voulu ; avant : refus par MOTIF_SANS_STOP_NON_JUGEABLE) — sans opération, il rend la main.
   W8 `jouer` sur la vraie fiche C5E10-QA-V1 mise « sans stop » : autant d'opérations qu'avec le stop (jetons
      illimités : les mêmes signaux), aucune sortie SL, au moins une sortie différente.
   W9 PREPARER : la vraie ligne `sl` de VOISINAGE.csv donne les 15 valeurs de la grille du 19-10-2026, « sans stop » en
@@ -104,8 +105,9 @@ SABOTAGES = {
                                                 '        return seuils_de_vente(prix_entree, tp, 0.99)')],
     "T4_juge_ne_lit_plus_sans_stop": [(BAN, '    if champ == "sl" and est_le_mot_du_stop_aucun(fiche.get("sl")):\n        return STOP_AUCUN',
                                        '    if False:\n        return STOP_AUCUN')],
-    "T5_juger_sans_refus_nomme": [(BAN, '    if seuil_de_la_fiche_ou_aucun(fiche, "sl") is STOP_AUCUN:\n        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)',
-                                   '    if False:\n        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)')],
+    # T5 retourné le 02-12-2026 (lot A645) : `juger` juge une fiche sans stop ; le sabotage remet le refus.
+    "T5_juger_refuse_sans_stop": [(BAN, '    sans_stop = sl is STOP_AUCUN\n',
+                                   '    sans_stop = sl is STOP_AUCUN\n    if sans_stop:\n        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)\n')],
     "T6_le_soir_lit_sans_stop": [(BAN, '    texte = fiche.get(champ)\n    v = pourcent(texte)\n',
                                   '    texte = fiche.get(champ)\n    if champ == "sl" and est_le_mot_du_stop_aucun(texte):\n        return STOP_AUCUN\n    v = pourcent(texte)\n')],
     "T7_liste_ignoree": [(PREP, '        liste = (voisinage[p].get("liste") or "").strip()', '        liste = ""')],
@@ -233,12 +235,15 @@ def w7():
     except ValueError:
         o.append("tp refuse")
     o.append(B.porte_0(f)[0])   # porte_0 = la porte du LABORATOIRE (la moulinette la passe) ; le soir : W15
+    import MODULE_JUGEMENT as MJ
     try:
-        B.juger(f, [], cours, [], None, None, P); o.append("juger rend")
+        with contextlib.redirect_stdout(io.StringIO()):
+            B.juger(f, [], cours, [], MJ, None, P)
+        o.append("juger rend")
     except ValueError as e:
-        o.append(str(e) == B.MOTIF_SANS_STOP_NON_JUGEABLE)
-    note("W7 juge (laboratoire) : lecture stricte refuse, lecture ou_aucun accepte (sl seul), porte 0 du laboratoire passe, juger refuse par son motif",
-         o == ["strict refuse", True, "tp refuse", True, True], o)
+        o.append("juger refuse : %s" % e)
+    note("W7 juge (laboratoire) : lecture stricte refuse, lecture ou_aucun accepte (sl seul), porte 0 du laboratoire passe, juger juge (lot A645)",
+         o == ["strict refuse", True, "tp refuse", True, "juger rend"], o)
 essai("W7", w7)
 
 def w8():
@@ -273,7 +278,9 @@ def w9():
     o = (grille, pas, ajout, hor, len(m1), len(m2), m3, sl3[0]["valeur_fiche"] if sl3 else None)
     note("W9 PREPARER : la grille du 19-10, le pas d'avant, la fiche ajoutee, aucune en dernier, deux refus, fiche sans stop + liste",
          o == (["1.5", "2", "2.5", "3", "3.5", "4", "4.5", "5", "6", "7", "8", "10", "12", "15", "sans stop"],
-               [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5], ["2", "2.5", "5"], ["5", "20", "aucune"], 1, 1, [], "sans stop"), o)
+               [1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 4.5], ["2", "2.5", "5"], ["5", "20", "aucune"], 2, 2, [], "sans stop"), o)
+    # (lot M, 03-12-2026, A-1225) m1 et m2 portent chacun UN manque de plus : sans liste du stop, ou avec la liste
+    # « 2;abc », la grille perd « sans stop », que `mots_toujours_presents` exige ; le manque d'origine reste nommé.
 essai("W9", w9)
 
 def w10():
@@ -283,7 +290,9 @@ def w10():
     t = sortie.getvalue()
     import shutil; shutil.rmtree(d, ignore_errors=True)
     # 7 objectifs × 15 stops × 6 durées (5, 10, 15, 20, 25, « aucune » : lot L2 du 27-11-2026, A-1099) × 11 univers
-    note("W10 PREPARER main sur le vrai registre et le vrai voisinage : 6930 versions annoncees", c == 0 and "FABRIQUERA : 6930" in t, (c, t[-200:]))
+    # × 5 « quand jouer » (toujours et les quatre types : VOISINAGE.csv, lot M2 du 03-12-2026, A-1079, DÉLÉGUÉ — À
+    # REVOIR PAR JEAN-LUC, A-1160 ③) = 34 650 ; avant le 03-12-2026, « toujours » seul : 6 930
+    note("W10 PREPARER main sur le vrai registre et le vrai voisinage : 34650 versions annoncees", c == 0 and "FABRIQUERA : 34650" in t, (c, t[-200:]))
 essai("W10", w10)
 
 def w11():
@@ -449,6 +458,13 @@ def run(d, *args):
         return 124, "délai de 900 s dépassé"
 
 
+W13_IDEE = "W13-VENTE-REGLABLE"   # l'idée fabriquée de W13 (M1, 05-12-2026), jamais au registre du dépôt
+OPTION_DU_SABOTAGE_DE_LA_CORRECTION = "--saboter-la-correction"
+SABOTER_LA_CORRECTION = OPTION_DU_SABOTAGE_DE_LA_CORRECTION in sys.argv
+# LA RAISON ATTENDUE quand la correction est retirée : la phrase de la garde C9a de TRIER (f82b47858), telle qu'affichée
+MOTIF_DE_LA_GARDE_C9A = "on ne peut pas vérifier qu'il rejoue leurs versions"
+
+
 def bout_en_bout(d):
     """W13 : JOUER_LES_VERSIONS.py, de bout en bout, sur 4 versions de C5E10-OBS-V1 (stop 2,5 % ou sans stop × 20 ou aucune).
 
@@ -476,19 +492,35 @@ def bout_en_bout(d):
     import csv
     t = tempfile.mkdtemp(prefix="vente_reglable_w13_")
     try:
-        univers = None
-        for l in csv.DictReader(open(os.path.join(d, K.REGISTRE_DES_STRATEGIES), encoding="utf-8-sig")):
-            if l.get("id") == "C5E10-OBS-V1":
-                univers = l["univers"]   # la DERNIÈRE ligne fait foi (n°83)
-        f_c = os.path.join(t, "COMBINATOIRE_C5E10-OBS-V1_E97.csv")
+        # L'IDÉE FABRIQUÉE PROPRE À W13 (M1, 05-12-2026 ; superviseur R-759 du 05-12-2026) : depuis la garde C9a de TRIER
+        # (f82b47858, A-1309, option 2 de C9-21), un essai d'une idée qui a d'autres essais DÉCLARÉS au dépôt doit les
+        # rejouer ; C5E10-OBS-V1 a son essai E01, et l'essai E97 de W13 n'a pas de tableau des variables : le tri
+        # s'arrêtait (« ARRÊT (E4-2, A-781) … on ne peut pas vérifier qu'il rejoue leurs versions »). W13 joue donc une
+        # idée À ELLE, W13_IDEE, recopiée de la DERNIÈRE ligne de C5E10-OBS-V1 (mêmes réglages, autre identifiant),
+        # ajoutée au registre de la COPIE seulement : le lien physique est RETIRÉ avant l'écriture (le registre du
+        # dépôt n'est jamais touché), puis le registre est réécrit comme un vrai fichier.
+        f_reg = os.path.join(d, K.REGISTRE_DES_STRATEGIES)
+        registre = list(csv.DictReader(open(f_reg, encoding="utf-8-sig")))
+        source = [l for l in registre if l.get("id") == "C5E10-OBS-V1"][-1]   # la DERNIÈRE ligne fait foi (n°83)
+        univers = source["univers"]
+        # « --saboter-la-correction » (décision de Jean-Luc du 05-12-2026 à 12h34, réponse « 1 ») : la correction
+        # retirée, W13 rejoue la vraie C5E10-OBS-V1 — le tri doit de nouveau s'arrêter sur la garde C9a, et W13 rougir
+        idee = "C5E10-OBS-V1" if SABOTER_LA_CORRECTION else W13_IDEE
+        if not SABOTER_LA_CORRECTION and not any(l.get("id") == W13_IDEE for l in registre):
+            os.remove(f_reg)   # LE LIEN EST RETIRÉ AVANT L'ÉCRITURE
+            with open(f_reg, "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(registre[0].keys()))
+                w.writeheader()
+                w.writerows(registre + [dict(source, id=W13_IDEE)])
+        f_c = os.path.join(t, "COMBINATOIRE_%s_E97.csv" % idee)
         cols = ["id_version", "strategie", "essai", "tp", "sl", "horizon", "univers", "versions_dans_l_essai", "version_de_la_fiche"]
         with open(f_c, "w", encoding="utf-8", newline="") as f:
             w = csv.DictWriter(f, fieldnames=cols)
             w.writeheader()
-            entree = {"C5E10-OBS-V1-E97-%04d" % i: (sl, h) for i, (sl, h) in enumerate(
+            entree = {"%s-E97-%04d" % (idee, i): (sl, h) for i, (sl, h) in enumerate(
                 (("0.025", "20"), ("0.025", "aucune"), ("sans stop", "20"), ("sans stop", "aucune")), 1)}
             for i, (sl, h) in enumerate(entree.values(), 1):
-                w.writerow({"id_version": "C5E10-OBS-V1-E97-%04d" % i, "strategie": "C5E10-OBS-V1", "essai": "E97",
+                w.writerow({"id_version": "%s-E97-%04d" % (idee, i), "strategie": idee, "essai": "E97",
                             "tp": "0.04", "sl": sl, "horizon": h, "univers": univers, "versions_dans_l_essai": "4",
                             "version_de_la_fiche": "OUI" if i == 1 else ""})
         f_r = os.path.join(t, "RESULTATS.csv")
@@ -506,7 +538,7 @@ def bout_en_bout(d):
         chiffrees = {i for i, (_, h) in entree.items() if h != "aucune"}
         # DEPUIS LE 28-11-2026 (A-1106, lot L1CORR2) les versions « aucune » sont JOUÉES et coupées par la purge : le tri
         # les mesure comme les autres (plus de « NON MESURABLE — durée « aucune » ») ; les chiffrées passent toujours.
-        chiffrees_ids = {"C5E10-OBS-V1-E97-%04d" % i for i, (_, h) in enumerate(entree.values(), 1) if h != "aucune"}
+        chiffrees_ids = {"%s-E97-%04d" % (idee, i) for i, (_, h) in enumerate(entree.values(), 1) if h != "aucune"}
         aucunes = [x for x in lignes if x["horizon"] == "aucune"]
         ok_t = (c_t == 0 and "VERSIONS ESSAYÉES : %d (" % len(entree) in o_t
                 and "embargo non tranché" not in o_t
@@ -601,6 +633,23 @@ def main():
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
+    if SABOTER_LA_CORRECTION:
+        # LE SABOTAGE DE LA CORRECTION M1 (décision de Jean-Luc du 05-12-2026 à 12h34, réponse « 1 » : sabotages des
+        # quatre réparations prouvés sur GitHub dans le même passage) : Z0 seul, dans la copie jetable, W13 rejouant
+        # C5E10-OBS-V1 ; il MORD si W13, et elle seule, rougit PAR la garde C9a. Code 0 s'il mord, 1 sinon.
+        try:
+            res = epreuves("Z0")
+        except LookupError as e:
+            print("ARRET : %s" % e)
+            return 2
+        rouges = [k for k, v in res.items() if not v[0]]
+        for k in rouges:
+            print("     ROUGE %s · %s" % (k, res[k][1]))
+        mord = len(rouges) == 1 and rouges[0].startswith("W13 ") and MOTIF_DE_LA_GARDE_C9A in res[rouges[0]][1]
+        print("SABOTAGE DE LA CORRECTION : %s (W13 sur C5E10-OBS-V1 : %d rouge(s), garde C9a citée : %s)" % (
+            "MORD" if mord else "NE MORD PAS", len(rouges),
+            any(MOTIF_DE_LA_GARDE_C9A in res[k][1] for k in rouges)))
+        return 0 if mord else 1
     choix = list(SABOTAGES) if "--saboter" in sys.argv else (["Z0"] + _args[1:2] if len(_args) > 1 else ["Z0"])
     code = 0
     for sab in choix:

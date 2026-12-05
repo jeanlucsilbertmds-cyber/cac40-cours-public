@@ -161,7 +161,9 @@ def e8_structure(B, idee):
             continue
         plat = sorted(i for g in r["groupes"] for i in g)
         bon &= plat == sorted(env) and 1 <= r["k"] <= len(env) and sorted(int(i) for i in r["juge"]) == sorted(env)
-        bon &= all(idee["versions"][i]["e4"]["base"] and idee["versions"][i]["e4"]["hasard70"][L] == "PASSE"
+        # lot E4-2 (05-12-2026) : la colonne « aucun » n'applique pas le filtre large (superviseur R-759, condition ②)
+        bon &= all(idee["versions"][i]["e4"]["base"] and (L == B.SANS_FILTRE
+                                                          or idee["versions"][i]["e4"]["hasard70"][L] == "PASSE")
                    for i in env)
         det.append("%s:%d env, k=%d, %d groupe(s)" % (L, len(env), r["k"], len(r["groupes"])))
     return ok("E8 structure de l'idée", bon and bool(det), " ; ".join(det) or "aucune version envoyée")
@@ -296,15 +298,18 @@ def saboter(B, racine, M, S):
     un("S7 seuils de PBO échangés", lambda: S.update(pbo={"registre": vrai_pbo["attente"], "attente": vrai_pbo["registre"]}),
        lambda: S.update(pbo=vrai_pbo), lambda: e7_vraies_lignes(B, racine, S, M))
     # S8 — un groupe en double : E8 doit rougir
-    vrai_grouper = B.grouper_les_semblables
-    def grouper_double(idx, g, j, t, CE):
-        gs = vrai_grouper(idx, g, j, t, CE)
+    # Réunion 3 (02-12-2026) : la cible était `B.grouper_les_semblables`, que le banc n'appelle plus depuis le lot
+    # SHARPE (S8 muet, hérité, dit par la réunion 2) ; le banc groupe désormais par le calcul du juge (ONC) : c'est lui
+    # que le sabotage double.
+    vrai_grouper = M["CE"].grouper_les_versions_semblables
+    def grouper_double(idx, g, plafond=None):
+        gs = vrai_grouper(idx, g, plafond)
         return gs + gs[:1]
     def e8_sabote():
         idee = B.jouer_une_idee(racine, M, S, 31, 0.8, 0.0)
         return e8_structure(B, idee)
-    un("S8 groupe en double", lambda: setattr(B, "grouper_les_semblables", grouper_double),
-       lambda: setattr(B, "grouper_les_semblables", vrai_grouper), e8_sabote)
+    un("S8 groupe en double", lambda: setattr(M["CE"], "grouper_les_versions_semblables", grouper_double),
+       lambda: setattr(M["CE"], "grouper_les_versions_semblables", vrai_grouper), e8_sabote)
     # S9 — main qui avale l'échec : E9 doit rougir
     vrai_main = B.main
     def main_muet(argv):

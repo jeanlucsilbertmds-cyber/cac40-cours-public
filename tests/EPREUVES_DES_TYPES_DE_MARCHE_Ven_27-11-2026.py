@@ -11,7 +11,7 @@ plan R505, refait par le lot L5-CORR d'après la relecture V1. Simulation unique
 ② CONTEXTE D'APPEL — À la main : `python3 -B tests/EPREUVES_DES_TYPES_DE_MARCHE_Ven_27-11-2026.py <racine>`.
 ③ ENTRÉE — argv[1] : la racine du dépôt (porte donnees/, programmes/ et temoins/).
 ④ CONDITIONS D'ENTRÉE — Les fichiers de données lus par le programme existent sous la racine, et le témoin des
-  20 ans (temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv) pour l'épreuve e14.
+  20 ans (archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv) pour l'épreuve e14.
 ⑤ SORTIE — UN code de sortie : 0 si toutes les épreuves passent sur le programme ET si chaque sabotage fait
   rougir son épreuve ; 1 sinon (R-734 : un contrôle qui n'a pas pu tourner ne se tait pas).
 ⑥ TRAITEMENT — ① charger le programme · ② jouer les épreuves · ③ pour chaque sabotage : copier le programme et ses
@@ -34,7 +34,7 @@ PROG = "DATER_LES_TYPES_DE_MARCHE"
 VOISINS = ("CONTRATS_DES_FICHIERS", "CALENDRIER_DE_LA_BOURSE", "METEO_DU_MARCHE")
 TEMPORAIRES = []
 FIN = "2026-10-02"
-TEMOIN = os.path.join("temoins", "TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv")
+TEMOIN = os.path.join("archives", "TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv")
 # Retournements rendus par le PORTAGE INDÉPENDANT du relecteur V1 (bbstkjae.prg en Python, V1_RELU_L5_outils/
 # commun.py, sortie_port.txt du 27-11-2026), sur l'indice jusqu'au 2026-10-02 : au jour (8/4/16 mois en séances)…
 PORTAGE_JOUR = [("2003-03-12", "CREUX"), ("2007-06-01", "SOMMET"), ("2009-03-09", "CREUX"), ("2011-02-18", "SOMMET"),

@@ -37,7 +37,10 @@ déclarées UNE fois dans programmes/CONTRATS_DES_FICHIERS.py (`GRILLE_R505_V2`)
   par le juge à l'installation (étape I1 du plan R505) : `motifs_de_refus_du_verdict(racine)`, appelée là où le
   verdict se rend (aujourd'hui `MODULE_JUGEMENT.grille_de_validation`, appelée par `JUGER_UNE_FICHE.juger_une_fiche`),
   et `motifs_de_refus_de_la_mise_en_direct(racine)` là où une stratégie passerait en direct (étape 6). Au 27-11-2026,
-  AUCUN programme du circuit ne les appelle (voir ⑨).
+  AUCUN programme du circuit ne les appelle (voir ⑨). DEPUIS LE 03-12-2026 (lot M1FUS8, branche essai-m1-fusion8) : la
+  porte appelle `motifs_de_refus_du_verdict` (`JUGER_UNE_FICHE._refus_de_la_grille`), avant tout regard, avec la loi et
+  le BACKLOG en copies datées de travail-carte (CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1) ; la mise en direct n'a toujours
+  aucun appelant.
   LES DEUX PORTES (A-1109, application d'A-1067 intégrée à la loi le 27-11-2026, point ⓗ) : « le VERDICT attend que
   toutes les lignes des étapes 1 à 5 soient branchées, la MISE EN DIRECT attend en plus celles de l'étape 6 et du suivi
   en direct ». Lecture de ce programme : les lignes des étapes « 6 » et « DIRECT » ne retiennent que la mise en direct ;
@@ -71,14 +74,20 @@ déclarées UNE fois dans programmes/CONTRATS_DES_FICHIERS.py (`GRILLE_R505_V2`)
   rendait « TOUT CRITÈRE DÉCIDÉ EST BRANCHÉ — code 0 »).
   LA LOI CHANGE → LA GRILLE ROUGIT (défaut D4) : la ligne LOI-EMPREINTE porte, dans son `constat`, deux empreintes
   sha256 prises au dernier recalage — « loi=… » celle du bloc entier de la loi ramené à ses mots, « lignes=… » celle de
-  la liste triée des identifiants de la grille. Toute différence est une FAUTE (code 2) jusqu'à ce qu'un relecteur ait
+  la liste triée des lignes de la grille, « identifiant;état » (lot M1FUS10, B3 : l'ÉTAT y entre, une ligne passée
+  BRANCHÉ à la main rougit). Toute différence est une FAUTE (code 2) jusqu'à ce qu'un relecteur ait
   relu chaque ligne contre la loi nouvelle et recopié les deux empreintes que la faute affiche. Ainsi une phrase
   NOUVELLE de la loi, même sans numéro, et une ligne supprimée, même sans numéro, rougissent.
   Une fonction est cherchée dans l'ARBRE SYNTAXIQUE du programme, sans l'importer : importer exécute du code, et un
   programme du circuit écrit des fichiers (R-752 : on relance sur une copie, jamais sur le dépôt).
-⑨ CE QUI CLOCHE — (1) BRANCHÉ veut dire « une fonction NOMMÉE qui existe et une épreuve NOMMÉE qui existe » : le
-  programme ne prouve ni que la fonction applique EXACTEMENT la phrase (A-1083), ni que le juge l'appelle, ni que
-  l'épreuve rougit sans elle. C'est le travail du relecteur, et de la revue de bout en bout (A-1077). (2) Les critères
+⑨ CE QUI CLOCHE — (1) BRANCHÉ veut dire « une fonction NOMMÉE qui existe (arbre syntaxique) et une épreuve NOMMÉE qui
+  existe et qui l'APPELLE, directement ou par les programmes qu'elle appelle (arbre syntaxique, `fonctions_atteintes`,
+  lot M1FUS10, B3) » : le programme ne prouve ni que la fonction applique EXACTEMENT la phrase (A-1083), ni que le juge l'appelle.
+  QUE LE CAS ROUGISSE SANS ELLE se prouve depuis le lot M1FUS12 par programmes/PROUVER_LES_LIGNES_BRANCHEES.py, dont
+  la PORTE (`motifs_de_refus_du_verdict`, `motifs_du_recu`) lit le reçu et refuse les lignes qu'il dit REFUSÉES
+  (A-1230, 03-12-2026 : le prouveur est une alarme, il ne suffit jamais seul à ouvrir ; les autres lignes non prouvées
+  sont affichées pour Cowork) ; `controler` et le code de sortie de `main` ne le lisent pas (ils disent l'état de la
+  grille). Le sens reste au relecteur et à la revue de bout en bout (A-1077). (2) Les critères
   NON NUMÉROTÉS par la loi (étape 1, contrôles nommés de l'étape 3, k…) ne sont liés que dans un sens : leur extrait est
   retrouvé ; une phrase NOUVELLE de la loi rougit désormais par l'empreinte, mais l'empreinte ne dit pas QUELLE ligne
   manque : le relecteur le cherche à la main. Proposition pour l'installation (I1) : poser dans la loi une marque par
@@ -102,6 +111,7 @@ import csv
 import functools
 import hashlib
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -520,15 +530,136 @@ def epreuve_existe(racine, ref, branche=None):
     return ""
 
 
-def empreintes(bloc, identifiants):
-    """Rend les deux empreintes du recalage : celle de la loi et celle de la liste des lignes (défaut D4).
+def _appels(noeud):
+    """Rend les noms appelés sous un nœud de l'arbre syntaxique.
+    ① RÔLE — Lire « qui appelle quoi » sans exécuter.
+    ② CONTEXTE D'APPEL — `fonctions_atteintes`.
+    ③ ENTRÉE — `noeud` : un nœud de `ast.parse`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : l'ensemble des noms appelés (`f(...)` → « f » ; `M.f(...)` → « f »).
+    [rend: 1]
+    ⑥ TRAITEMENT — parcourir le sous-arbre, garder le nom de chaque appel.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — B3 (lot M1FUS10) : « l'épreuve nommée appelle cette fonction ».
+    ⑨ CE QUI CLOCHE — Un appel par une chaîne (`getattr`, une table du contrat comme MESUREURS_DU_JUGE) ou dans un
+      processus lancé n'est pas vu.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
+    noms = set()
+    for n in ast.walk(noeud):
+        if isinstance(n, ast.Call):
+            if isinstance(n.func, ast.Name):
+                noms.add(n.func.id)
+            elif isinstance(n.func, ast.Attribute):
+                noms.add(n.func.attr)
+    return noms
 
-    ① RÔLE — La propriété « la loi change → la grille rougit », et « une ligne disparaît → la grille rougit ».
+
+def fonctions_atteintes(racine, fichier_d_epreuve, graphe=None):
+    """Rend les noms de fonctions qu'une épreuve atteint par ses appels, directement ou par les programmes du dépôt.
+
+    ① RÔLE — Exigence B3 du superviseur R-759 du 03-12-2026 : une ligne ne passe plus BRANCHÉ sur un simple nom ; son
+      épreuve doit APPELER la fonction nommée.
+    ② CONTEXTE D'APPEL — `controler`, une fois par fichier d'épreuve d'une ligne BRANCHÉE.
+    ③ ENTRÉE — `racine` : le dépôt · `fichier_d_epreuve` : « tests/F.py » · `graphe` : le rendu de
+      `_graphe_des_appels(racine)`, ou None (il est alors lu ici).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : l'ensemble des noms atteints, ou None si le fichier n'est pas dans l'arbre de travail.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les noms appelés dans tout le fichier d'épreuve (`_appels`) · ② le graphe des appels des
+      programmes de racine/programmes/ : nom de fonction → noms qu'elle appelle (toutes les définitions de ce nom,
+      tous fichiers confondus) · ③ la fermeture : tout nom appelé par un nom atteint est atteint.
+    ⑦ UNITÉ — Des noms de fonctions.
+    ⑧ POURQUOI — L'appel direct seul refusait des lignes vraiment éprouvées à travers la grille (mesuré sur 92fab6ac7 :
+      7 épreuves n'appellent leur fonction qu'à travers `grille_de_validation`) ; la fermeture les admet, et un mot en
+      commentaire n'appelle rien.
+    ⑨ CE QUI CLOCHE — ① Par NOM : deux fonctions homonymes de programmes différents se confondent (sens permissif).
+      ② Le fichier entier compte, pas le seul cas nommé. ③ Un appel par une chaîne (MESUREURS_DU_JUGE,
+      `getattr`) ou dans un processus lancé (la répétition générale juge en processus neuf) n'est pas vu (sens prudent :
+      la ligne rougit). ④ Que l'épreuve ROUGISSE sans la fonction n'est pas prouvé ici. ⑤ Le graphe se relit à chaque
+      contrôle (environ une seconde : `controler` le lit une fois et le passe ; une fois par fichier d'épreuve).
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    texte = _texte_du_depot(racine, fichier_d_epreuve)
+    if texte is None:
+        return None
+    try:
+        depart = _appels(ast.parse(texte))
+    except SyntaxError:
+        return set()
+    graphe = _graphe_des_appels(racine) if graphe is None else graphe
+    vus, pile = set(), list(depart)
+    while pile:
+        x = pile.pop()
+        if x not in vus:
+            vus.add(x)
+            pile.extend(graphe.get(x, ()))
+    return vus
+
+
+def _graphe_des_appels(racine):
+    """Rend le graphe des appels des programmes : {nom de fonction : noms qu'elle appelle}.
+    ① RÔLE — Base de `fonctions_atteintes`.
+    ② CONTEXTE D'APPEL — `fonctions_atteintes`.
+    ③ ENTRÉE — `racine`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le dictionnaire.
+    [rend: 1]
+    ⑥ TRAITEMENT — chaque racine/programmes/*.py lisible ; chaque définition de fonction (à tout niveau) ajoute ses
+      appels à son nom. Un programme illisible est sauté (il ne fait atteindre rien : sens prudent).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — B3 ; le graphe est gardé (_GRAPHES_LUS) tant qu'aucun programme ne change de date ni de
+      taille : l'épreuve de la grille appelle le contrôle des dizaines de fois (2 min dépassées sans cela, mesuré).
+    ⑨ CE QUI CLOCHE — voir `fonctions_atteintes` ; un programme réécrit à la même nanoseconde et à la même taille
+      garderait l'ancien graphe.
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
+    dossier = os.path.join(racine, "programmes")
+    noms = [n for n in sorted(os.listdir(dossier)) if n.endswith(".py")] if os.path.isdir(dossier) else []
+    cle = (os.path.abspath(dossier), tuple((n, os.stat(os.path.join(dossier, n)).st_mtime_ns,
+                                            os.stat(os.path.join(dossier, n)).st_size) for n in noms))
+    if cle in _GRAPHES_LUS:
+        return _GRAPHES_LUS[cle]
+    graphe = {}
+    for nom in noms:
+        try:
+            with open(os.path.join(dossier, nom), encoding="utf-8") as f:
+                arbre = ast.parse(f.read())
+        except (OSError, SyntaxError, UnicodeDecodeError):
+            continue
+        for n in ast.walk(arbre):
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                graphe.setdefault(n.name, set()).update(_appels(n))
+    _GRAPHES_LUS.clear()
+    _GRAPHES_LUS[cle] = graphe
+    return graphe
+
+
+# Le dernier graphe lu, sous la clé (dossier, (nom, date de modification, taille) de chaque programme) : un programme
+# changé change la clé. Rien n'est gardé d'un processus à l'autre.
+_GRAPHES_LUS = {}
+
+
+def empreintes(bloc, identifiants, etats=None):
+    """Rend les deux empreintes du recalage : celle de la loi et celle des lignes, ÉTAT compris (défaut D4 ; B3).
+
+    ① RÔLE — La propriété « la loi change → la grille rougit », « une ligne disparaît → la grille rougit », et (lot
+      M1FUS10, exigence B3 du superviseur R-759 du 03-12-2026) « une ligne CHANGE D'ÉTAT → la grille rougit ».
     ② CONTEXTE D'APPEL — `controler`, une fois ; l'épreuve.
-    ③ ENTRÉE — `bloc` : le bloc de la loi (`bloc_de_la_loi`) · `identifiants` : les identifiants des lignes de la grille.
+    ③ ENTRÉE — `bloc` : le bloc de la loi (`bloc_de_la_loi`) · `identifiants` : les identifiants des lignes de la grille
+      · `etats` : {identifiant : `cle_d_empreinte(ligne)`} — « état;fonction;épreuve » depuis le lot M1FUS12 (N7 du
+      superviseur R-759 de fusion11 : l'état seul laissait changer la fonction et l'épreuve d'une ligne BRANCHÉE sans
+      rougir, attaque A3) — ou None (l'ancienne empreinte, identifiants seuls, gardée
+      pour les épreuves qui la recalculent sans grille).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : l'empreinte sha256 (64 caractères hexadécimaux) du bloc ramené à ses mots (`_nu`), et
-      celle des identifiants triés, joints par un retour à la ligne.
+      celle des lignes triées, une par ligne : « identifiant;état;fonction;épreuve » (ou l'identifiant seul si
+      `etats` est None),
+      jointes par un retour à la ligne.
       [rend: 2]
     ⑥ TRAITEMENT — sha256 sur l'UTF-8 de chaque texte.
     ⑦ UNITÉ — —
@@ -536,14 +667,389 @@ def empreintes(bloc, identifiants):
       ligne non numérotée supprimée (S7) ; une empreinte du TOUT les voit, quelle que soit la forme (R-505 v2 n'a pas
       encore de marque par critère). Le bloc est ramené à ses mots : un retour à la ligne n'est pas un changement de la
       loi, comme pour les extraits.
-    ⑨ CE QUI CLOCHE — L'empreinte dit QU'il y a un changement, pas lequel : le relecteur compare les deux textes.
+    ⑨ CE QUI CLOCHE — L'empreinte dit QU'il y a un changement, pas lequel : le relecteur compare les deux textes. La
+      faute AFFICHE la valeur à recopier : l'empreinte n'atteste donc AUCUNE relecture (superviseur R-759 de fusion11,
+      attaques A1, A1bis, A2 : recopier suffisait à ouvrir la porte) ; depuis le lot M1FUS12, une ligne BRANCHÉE se
+      PROUVE par le reçu du prouveur (`motifs_du_recu`), et l'empreinte ne sert plus qu'à signaler. Celui
+      qui passe une ligne BRANCHÉ doit recopier l'empreinte : c'est voulu (attaque N1 du superviseur R-759 du
+      03-12-2026 : 57 lignes passées BRANCHÉ à la main, même fonction, même épreuve, ouvraient la porte) ; un lot qui
+      change des états sur une autre branche verra cette faute à la réunion, et recopiera l'empreinte après relecture.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     loi = hashlib.sha256(_nu(bloc).encode("utf-8")).hexdigest()
-    lignes = hashlib.sha256("\n".join(sorted(identifiants)).encode("utf-8")).hexdigest()
+    if etats is None:
+        lignes = hashlib.sha256("\n".join(sorted(identifiants)).encode("utf-8")).hexdigest()
+    else:
+        lignes = hashlib.sha256("\n".join("%s;%s" % (i, etats.get(i, "")) for i in sorted(identifiants))
+                                .encode("utf-8")).hexdigest()
     return loi, lignes
+
+
+def cle_d_empreinte(ligne):
+    """Rend ce qu'une ligne apporte à l'empreinte des lignes : « état;fonction;épreuve ».
+    ① RÔLE — Un seul endroit pour cette clé (R-708) : `controler` et l'épreuve qui recale une grille d'épreuve.
+    ② CONTEXTE D'APPEL — `controler`, une fois par ligne ; l'épreuve.
+    ③ ENTRÉE — `ligne` : une ligne de la grille (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : le texte.
+    [rend: 1]
+    ⑥ TRAITEMENT — joindre par « ; ».
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — N7 (superviseur R-759 de fusion11) : changer la fonction ou l'épreuve d'une ligne
+    BRANCHÉE sans changer son état ne rougissait pas (attaque A3).
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    return "%s;%s;%s" % (ligne.get("etat", ""), ligne.get("fonction", ""), ligne.get("epreuve", ""))
+
+
+def empreinte_d_un_fichier(chemin):
+    """Rend le sha256 des octets d'un fichier, ou "" s'il ne se lit pas.
+    ① RÔLE — Lier le reçu du prouveur à l'état EXACT de la grille, du prouveur et des fichiers d'épreuve.
+    ② CONTEXTE D'APPEL — `motifs_du_recu` ; le prouveur (qui l'emprunte ici : un seul calcul, R-708).
+    ③ ENTRÉE — `chemin` : un chemin.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux, ou "".
+    [rend: 1]
+    ⑥ TRAITEMENT — sha256.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — exigence 1 du superviseur R-759 de fusion11.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    try:
+        with open(chemin, "rb") as f:
+            return hashlib.sha256(f.read()).hexdigest()
+    except OSError:
+        return ""
+
+
+def fichier_de_l_epreuve(epreuve):
+    """Rend « tests/F.py » pour « F.py:CAS » ou « tests/F.py:CAS ».
+    ① RÔLE — Nommer le fichier d'un cas, une fois.
+    ② CONTEXTE D'APPEL — `motifs_du_recu`, le prouveur.
+    ③ ENTRÉE — `epreuve` : la référence.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur.
+    [rend: 1]
+    ⑥ TRAITEMENT — couper au
+    premier « : ».
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-708.
+    ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    f = epreuve.split(":", 1)[0].strip()
+    return f if f.startswith("tests/") else "tests/" + f
+
+
+def empreinte_d_une_fonction(racine, ref):
+    """Rend le sha256 du texte de la définition de « MODULE:fonction » (ou « MODULE:Classe.methode »), ou "".
+    ① RÔLE — Lier le reçu à l'état exact de chaque fonction nommée : une fonction changée refait tomber la porte.
+    ② CONTEXTE D'APPEL — `motifs_du_recu` ; le prouveur.
+    ③ ENTRÉE — `racine` : la racine, `ref` : la référence.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux, ou "" si introuvable.
+    [rend: 1]
+    ⑥ TRAITEMENT — lire programmes/MODULE.py ; la définition au premier niveau (ou la méthode de la classe) ; son texte
+    exact (`ast.get_source_segment`, du `def` à sa dernière ligne) ; sha256.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — exigence 1 du superviseur R-759 de fusion11.
+    ⑨ CE QUI CLOCHE — les fonctions qu'elle appelle ne sont
+    pas couvertes (⑨ (2) du prouveur).
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    m = re.fullmatch(r"([A-Za-z_][\w-]*):([A-Za-z_]\w*)(?:\.([A-Za-z_]\w*))?", ref.strip())
+    if not m:
+        return ""
+    try:
+        with open(os.path.join(racine, "programmes", m.group(1) + ".py"), encoding="utf-8") as f:
+            texte = f.read()
+        arbre = ast.parse(texte)
+    except (OSError, SyntaxError, UnicodeDecodeError):
+        return ""
+    for n in arbre.body:
+        cible = None
+        if m.group(3) is None and isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == m.group(2):
+            cible = n
+        elif m.group(3) is not None and isinstance(n, ast.ClassDef) and n.name == m.group(2):
+            cible = next((x for x in n.body if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef))
+                          and x.name == m.group(3)), None)
+        if cible is not None:
+            return hashlib.sha256((ast.get_source_segment(texte, cible) or "").encode("utf-8")).hexdigest()
+    return ""
+
+
+def sceau_du_recu(recu):
+    """Rend le sceau du reçu : sha256 du JSON canonique du reçu privé de sa clé `sceau`.
+    ① RÔLE — Refuser un reçu retouché à la main (un verdict changé, une empreinte recopiée).
+    ② CONTEXTE D'APPEL — le
+    prouveur, qui scelle ; `motifs_du_recu`, qui vérifie.
+    ③ ENTRÉE — `recu` : le reçu (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux.
+    [rend: 1]
+    ⑥ TRAITEMENT — json.dumps(clés triées, ensure_ascii,
+    séparateurs fixes).
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — CONTRATS.RECU_DES_LIGNES_BRANCHEES : fabriqué, jamais écrit à la
+    main.
+    ⑨ CE QUI CLOCHE — un sceau n'est pas une signature : un programme qui le recalcule contrefait le reçu (⑨ (3)
+    du prouveur).
+    ⑩ EFFET — —.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    sans = {k: v for k, v in recu.items() if k != "sceau"}
+    return hashlib.sha256(json.dumps(sans, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
+                          .encode("utf-8")).hexdigest()
+
+
+def empreinte_de_la_ligne(racine, ligne):
+    """Rend l'empreinte d'UNE ligne BRANCHÉE : son état, sa fonction, son épreuve, le texte de ses fonctions, les
+    octets de ses fichiers d'épreuve.
+    ① RÔLE — Lier le reçu du prouveur et les relectures du sens LIGNE PAR LIGNE (superviseur R-759 de fusion12, §1.4 :
+      « lier le reçu ligne par ligne […] et non aux octets de toute la grille — aujourd'hui, retoucher un constat […]
+      invalide les 38 lignes »).
+    ② CONTEXTE D'APPEL — Le prouveur (il l'écrit) ; `motifs_du_recu` (elle la recalcule) ; Cowork (il la recopie du
+      reçu dans RELECTURES_DU_SENS).
+    ③ ENTRÉE — `racine` ; `ligne` : une ligne de la grille (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux.
+    [rend: 1]
+    ⑥ TRAITEMENT — Le texte « identifiant;état;fonction;épreuve » (`cle_d_empreinte`), puis « phrase=<case
+      phrase_de_la_loi> » et « seuils=<case seuils_de_la_loi> », puis une ligne « fonction=<sha256 du texte de sa
+      définition> » par fonction nommée (triées), puis une ligne « epreuve=<tests/F.py>=<sha256 des octets> » par
+      fichier d'épreuve (triés) ; sha256 de l'ensemble.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-708 : un seul calcul, lu par la porte, le prouveur et le fichier des relectures. Le LIBELLÉ et le
+      CONSTAT n'y entrent pas : les retoucher ne refait tomber aucune ligne. La PHRASE DE LA LOI et les SEUILS y
+      entrent (N14 du superviseur R-759 de fusion13, mesuré : la phrase d'AFF-4 remplacée par celle de VERDICT-3 laissait
+      l'empreinte identique) : ce que Cowork relit, c'est « ce cas prouve CETTE phrase avec CES seuils » ; une relecture
+      ne doit pas survivre à un changement de phrase (décision de Jean-Luc du 03-12-2026 à 19h48, A-1230).
+    ⑨ CE QUI CLOCHE — Comme `empreinte_d_une_fonction` : le texte des fonctions APPELÉES n'est pas couvert.
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
+    parts = ["%s;%s" % (ligne.get("identifiant", ""), cle_d_empreinte(ligne))]
+    parts += ["phrase=%s" % ligne.get("phrase_de_la_loi", ""), "seuils=%s" % ligne.get("seuils_de_la_loi", "")]
+    parts += ["fonction=%s=%s" % (f, empreinte_d_une_fonction(racine, f)) for f in sorted(_liste(ligne.get("fonction")))]
+    fichiers = sorted({fichier_de_l_epreuve(e) for e in _liste(ligne.get("epreuve"))})
+    parts += ["epreuve=%s=%s" % (f, empreinte_d_un_fichier(os.path.join(racine, f))) for f in fichiers]
+    return hashlib.sha256("\n".join(parts).encode("utf-8")).hexdigest()
+
+
+def motif_de_l_origine(racine, recu, C):
+    """Rend "" si le reçu vient du circuit des épreuves longues (verrou ①), sinon la raison.
+    ① RÔLE — Verrou ① du superviseur R-759 de fusion12 (E2) : « le reçu n'est fabriqué QUE par le circuit GitHub ».
+      ÉTEINT PAR DÉFAUT (CONTRATS.VERROUS_DE_LA_PORTE) jusqu'à l'accord de Jean-Luc (J1).
+    ② CONTEXTE D'APPEL — `motifs_du_recu`, si le verrou est allumé.
+    ③ ENTRÉE — `racine` : la racine, `recu` : le reçu, `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — le reçu est déjà reconnu au contrat (clés, sceau).
+    ⑤ SORTIE — UNE valeur : "" ou une phrase.
+    [rend: 1]
+    ⑥ TRAITEMENT — ① `origine.passage` est fait de chiffres et `origine.pointe` de 40 caractères hexadécimaux ;
+      ② sous CONTRATS.RESULTATS_DES_EPREUVES_LONGUES/<passage>/<CODE_DU_PROUVEUR_AU_CIRCUIT>/ (le rangement de
+      tests/outils/rapatrier_les_epreuves_longues.py) : RESULTAT.json se lit, son `chemin` est le prouveur, sa
+      `pointe_jouee` est la pointe du reçu ; ③ SORTIE.txt (la sortie capturée par le joueur du circuit) contient le
+      sceau du reçu.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — La preuve la plus simple qui tienne avec ce qui existe (A-1120 : pas de nouveau circuit). Le
+      superviseur proposait « le dernier commit du reçu est celui du robot » ; écarté : le circuit des épreuves longues
+      ne pousse pas le reçu au dépôt privé, il pousse SA sortie sur une branche epreuves-longues/<passage>/<code>, que le
+      Chat rapatrie ; le commit qui pose le reçu est donc celui du Chat, jamais celui du robot. La sortie rapatriée,
+      elle, est la trace du passage.
+    ⑨ CE QUI CLOCHE — Contournable volontairement : écrire RESULTAT.json et SORTIE.txt à la main ouvre le verrou. Il
+      arrête l'inadvertance (un prouveur relancé sur la machine du Chat n'a ni passage ni pointe), pas la fraude.
+      THÉORIQUE — à tester au premier passage réel : que GITHUB_RUN_ID et POINTE_JOUEE atteignent bien le prouveur
+      (le joueur retire seulement les fichiers de commandes de GitHub de l'environnement).
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
+    o = recu.get("origine") if isinstance(recu.get("origine"), dict) else {}
+    passage, pointe = str(o.get("passage", "")), str(o.get("pointe", ""))
+    if not re.fullmatch(r"\d+", passage) or not re.fullmatch(r"[0-9a-f]{40}", pointe):
+        return "reçu fabriqué hors du circuit des épreuves longues (aucun passage ni pointe) — verrou ①"
+    d = os.path.join(racine, C.RESULTATS_DES_EPREUVES_LONGUES, passage, C.CODE_DU_PROUVEUR_AU_CIRCUIT)
+    try:
+        with open(os.path.join(d, "RESULTAT.json"), encoding="utf-8") as f:
+            res = json.load(f)
+        with open(os.path.join(d, "SORTIE.txt"), encoding="utf-8", errors="replace") as f:
+            sortie = f.read()
+    except (OSError, ValueError) as ex:
+        return "sortie du passage %s non rapatriée (%s) — verrou ①" % (passage, type(ex).__name__)
+    if res.get("chemin") != "programmes/PROUVER_LES_LIGNES_BRANCHEES.py" or res.get("pointe_jouee") != pointe:
+        return "le passage %s rapatrié n'est pas celui du prouveur à cette pointe — verrou ①" % passage
+    if recu.get("sceau", "") not in sortie:
+        return "la sortie rapatriée du passage %s ne porte pas ce reçu — verrou ①" % passage
+    return ""
+
+
+def relectures_du_sens(racine, C):
+    """Rend les relectures du sens : {(identifiant, empreinte) : verdicts}, ou une raison si le fichier ne se lit pas.
+    ① RÔLE — Lire le fichier du verrou ② (CONTRATS.RELECTURES_DU_SENS).
+    ② CONTEXTE D'APPEL — `motifs_du_recu`.
+    ③ ENTRÉE — `racine` : la racine, `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — DEUX valeurs : le dictionnaire (ou None), la raison ("" si lu).
+    [rend: 2]
+    ⑥ TRAITEMENT — csv « ; » ; en-tête égal au contrat ; ne garde que les lignes dont le relecteur est de
+      RELECTEURS_DU_SENS et le verdict de VERDICTS_DU_SENS ; un SENS_REFUSÉ sans motif est ignoré.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Fermé par défaut (R-734) : un fichier absent ou faux ne couvre aucune ligne.
+    ⑨ CE QUI CLOCHE — La colonne `relecteur` est écrite par celui qui écrit le fichier : elle dit QUI a relu, elle ne
+      le prouve pas (même limite que le verrou ①).
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]"""
+    try:
+        with open(os.path.join(racine, C.RELECTURES_DU_SENS), encoding="utf-8", newline="") as f:
+            lecteur = csv.DictReader(f, delimiter=";")
+            if list(lecteur.fieldnames or []) != list(C.COLONNES_DES_RELECTURES_DU_SENS):
+                return None, "fichier des relectures du sens hors du contrat (en-tête) — verrou ②"
+            vus = {}
+            for r in lecteur:
+                if r.get("relecteur") in C.RELECTEURS_DU_SENS and r.get("verdict") in C.VERDICTS_DU_SENS \
+                        and (r["verdict"] != "SENS_REFUSÉ" or (r.get("motif") or "").strip()):
+                    vus.setdefault((r["identifiant"], r["empreinte_de_la_ligne"]), set()).add(r["verdict"])
+            return vus, ""
+    except OSError as ex:
+        return None, "fichier des relectures du sens absent ou illisible (%s) — verrou ②" % type(ex).__name__
+
+
+def motifs_du_recu(racine, chemin_grille=None, chemin_recu=None, toutes_les_etapes=False, verrous=None, a_relire=None):
+    """Rend une raison par ligne BRANCHÉE que le dernier reçu du prouveur dit REFUSÉE (ou que le reçu ne laisse pas lire).
+    ① RÔLE — Le prouveur est une ALARME (décision de Jean-Luc du 03-12-2026 à 19h48, A-1230 : « on arrête de
+      perfectionner le prouveur des lignes ; la preuve qu'une règle est branchée reste la relecture de Cowork, déjà
+      obligatoire avant toute installation. Le prouveur reste une alarme : il refuse une ligne qu'il prouve mal
+      construite, mais ne suffit jamais seul à l'ouvrir »). La porte REFUSE une ligne BRANCHÉE que le reçu dit REFUSÉE ;
+      une ligne NON_ÉPROUVÉE, absente du reçu ou changée depuis le reçu n'est PAS refusée pour ce seul motif : elle est
+      AFFICHÉE, pour Cowork (liste `a_relire`).
+    ② CONTEXTE D'APPEL — `motifs_de_refus_du_verdict` (toutes_les_etapes=False : hors étapes 6 et DIRECT, A-1109) et
+      `motifs_de_refus_de_la_mise_en_direct` (True) ; `main` (avec `a_relire`) ; l'épreuve du prouveur.
+    ③ ENTRÉE — `racine` ; `chemin_grille` (défaut CONTRATS.GRILLE_R505) ; `chemin_recu` (défaut
+      CONTRATS.RECU_DES_LIGNES_BRANCHEES, sous la racine) ; `toutes_les_etapes` ; `verrous` : None (le réglage
+      CONTRATS.VERROUS_DE_LA_PORTE, éteint) ou un dictionnaire de même forme (l'épreuve seule s'en sert) ; `a_relire` :
+      None, ou une liste où sont AJOUTÉES les phrases des lignes affichées pour Cowork.
+    ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient une raison.
+    ⑤ SORTIE — UNE valeur : une liste de phrases, « ligne BRANCHÉE non prouvée : <identifiant> — <raison> ». Vide = aucune
+      ligne BRANCHÉE de la portée n'est refusée par le reçu. Effet de bord voulu : `a_relire` reçoit « ligne BRANCHÉE à
+      relire par Cowork : <identifiant> — <raison> ».
+    [rend: 1]
+    ⑥ TRAITEMENT — Raisons COMMUNES : fichier du reçu ABSENT → chaque ligne affichée (aucun refus : rien n'a été éprouvé,
+      rien n'est prouvé mal construit) ; reçu illisible, hors du contrat (clés ou forme), sceau faux, dépôt sali pendant
+      le passage, verrou ① allumé et reçu hors du circuit → chaque ligne REFUSÉE (fermé par défaut, R-734 : un reçu qu'on
+      ne peut pas croire ne dit pas lesquelles sont REFUSÉES) ; prouveur changé depuis le reçu → les verdicts sont
+      périmés : une REFUSÉE reste refusée, les autres sont affichées. PAR LIGNE : absente du reçu → affichée ; entrée
+      hors du contrat ou verdict inconnu → refusée ; REFUSÉE → refusée, même si la ligne a changé depuis (il faut
+      relancer le prouveur pour lever l'alarme) ; NON_ÉPROUVÉE → affichée ; PROUVÉE mais empreinte d'aujourd'hui
+      (`empreinte_de_la_ligne`) différente de celle du reçu → affichée, la raison nomme ce qui a changé. Enfin, verrou
+      ② allumé (éteint, A-1230) : sur toute ligne non refusée, aucune relecture SENS_CONFIRMÉ à cette empreinte, ou une
+      SENS_REFUSÉ → refusée.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — Le superviseur R-759 de fusion13 (/tmp/sup13_rapport.md, §1, §2) : le prouveur mesure qu'un cas DÉPEND
+      d'une fonction, jamais qu'il vérifie le SENS de la phrase de la loi ; chaque tour fermait une attaque et la
+      suivante passait par une modification de la grille (le seuil de carrefour N = lignes ÷ étapes, retiré ici,
+      disparaissait dès qu'on ajoutait trois lignes). Un programme peut dire qu'une ligne est MAL construite (un cas qui
+      n'atteint pas sa fonction, rouge sans sabotage) ; il ne peut pas dire qu'elle est BIEN construite.
+    ⑨ CE QUI CLOCHE — (1) Une ligne PROUVÉE n'est pas pour autant juste : l'attaque A2 (toutes les lignes sur une même
+      fonction) et l'attaque A4 (VERDICT-2 « prouvée » par le cas de référence) ouvrent la porte ; ce qui les arrête est
+      la relecture de Cowork AVANT l'installation, que ce programme n'exige pas (verrou ② éteint). (2) Une ligne jamais
+      éprouvée n'est pas refusée : c'est voulu (A-1230), elle est seulement affichée. (3) Le sceau refuse la retouche à
+      la main, pas la contrefaçon par programme.
+    ⑩ EFFET — Lit des fichiers ; ajoute à `a_relire`.
+    ⑪ TERMINAISON — Rend la main, toujours.
+    [sort: non]"""
+    affiches = a_relire if a_relire is not None else []
+    try:
+        C = _contrat()
+        chemin_grille = chemin_grille or os.path.join(racine, C.GRILLE_R505)
+        with open(chemin_grille, encoding="utf-8", newline="") as f:
+            toutes = list(csv.DictReader(f, delimiter=";"))
+        verrous = dict(C.VERROUS_DE_LA_PORTE) if verrous is None else dict(verrous)
+    except Exception as ex:                     # fermé par défaut
+        return ["reçu de la preuve non contrôlé (%s) : %s" % (type(ex).__name__, ex)]
+    lignes = [l for l in toutes if l.get("etat") == "BRANCHÉ"
+              and (toutes_les_etapes or l.get("etape") not in ETAPES_DE_LA_MISE_EN_DIRECT)]
+    if not lignes:
+        return []
+    chemin_recu = chemin_recu or os.path.join(racine, C.RECU_DES_LIGNES_BRANCHEES)
+    commune, absent, perime, recu = "", "", "", {}
+    try:
+        with open(chemin_recu, encoding="utf-8") as f:
+            recu = json.load(f)
+    except FileNotFoundError:
+        absent = "reçu du prouveur absent : jamais éprouvée"
+    except (OSError, ValueError) as ex:
+        commune = "reçu du prouveur illisible (%s) : relancer programmes/PROUVER_LES_LIGNES_BRANCHEES.py" \
+                  % type(ex).__name__
+    if not commune and not absent:
+        if not isinstance(recu, dict) or set(recu) != set(C.CLES_DU_RECU) or recu.get("forme") != C.FORME_DU_RECU \
+                or not isinstance(recu.get("lignes"), dict):
+            commune = "reçu hors du contrat (clés ou forme)"
+        elif recu.get("sceau") != sceau_du_recu(recu):
+            commune = "reçu retouché depuis sa fabrication (sceau faux) : un reçu ne s'écrit pas à la main"
+        elif not isinstance(recu.get("depot"), dict) or recu["depot"].get("avant") != recu["depot"].get("apres"):
+            commune = "le dépôt a changé pendant le passage du prouveur : reçu sans valeur"
+        elif verrous.get("RECU_DU_CIRCUIT"):
+            commune = motif_de_l_origine(racine, recu, C)
+        if not commune and recu.get("prouveur") != empreinte_d_un_fichier(
+                os.path.join(ICI, "PROUVER_LES_LIGNES_BRANCHEES.py")):
+            perime = "le prouveur a changé depuis le reçu : verdict périmé, relancer le prouveur"
+    relus, pourquoi_relus = (relectures_du_sens(racine, C) if verrous.get("RELECTURE_DU_SENS") else ({}, ""))
+    motifs = []
+    for l in lignes:
+        ident = l["identifiant"]
+        pourquoi, note = commune, absent
+        e = {} if (commune or absent) else recu["lignes"].get(ident)
+        if not pourquoi and not note and not isinstance(e, dict):
+            note = "absente du reçu (portée du dernier passage : %s) : jamais éprouvée" % (
+                recu.get("portee") if recu.get("portee") == "TOUTES" else "sous-ensemble")
+        elif not pourquoi and not note and set(C.CLES_D_UNE_LIGNE_DU_RECU) - set(e):
+            pourquoi = "entrée du reçu hors du contrat"
+        elif not pourquoi and not note and e["verdict"] not in C.VERDICTS_DU_RECU:
+            pourquoi = "verdict du reçu inconnu : %s" % e["verdict"]
+        elif not pourquoi and not note and e["verdict"] == "REFUSÉE":
+            pourquoi = "REFUSÉE par le prouveur : %s" % str(e.get("raison", ""))[:300]
+        elif not pourquoi and not note and e["verdict"] != "PROUVÉE":
+            note = "%s par le prouveur : %s" % (e["verdict"], str(e.get("raison", ""))[:300])
+        elif not pourquoi and not note and perime:
+            note = perime
+        empreinte = "" if pourquoi else empreinte_de_la_ligne(racine, l)
+        if not pourquoi and not note and e.get("empreinte_de_la_ligne") != empreinte:
+            if (e["etat"], e["fonction"], e["epreuve"]) != (l["etat"], l["fonction"], l["epreuve"]):
+                note = "état, fonction ou épreuve changés depuis le reçu"
+            else:
+                note = "la ligne a changé depuis le reçu (phrase de la loi ou seuils)"
+                for ref in _liste(l["fonction"]):
+                    if e["empreintes_des_fonctions"].get(ref) != empreinte_d_une_fonction(racine, ref):
+                        note = "la fonction %s a changé depuis le reçu" % ref
+                        break
+                else:
+                    for ep in _liste(l["epreuve"]):
+                        fe = fichier_de_l_epreuve(ep)
+                        if e["empreintes_des_epreuves"].get(fe) != empreinte_d_un_fichier(os.path.join(racine, fe)):
+                            note = "l'épreuve %s a changé depuis le reçu" % fe
+                            break
+        if not pourquoi and verrous.get("RELECTURE_DU_SENS"):
+            if relus is None:
+                pourquoi = pourquoi_relus
+            else:
+                v = relus.get((ident, empreinte), set())
+                if "SENS_REFUSÉ" in v:
+                    pourquoi = "sens REFUSÉ par le relecteur à cette empreinte — verrou ②"
+                elif "SENS_CONFIRMÉ" not in v:
+                    pourquoi = "aucune relecture du sens à l'empreinte d'aujourd'hui — verrou ②"
+        if pourquoi:
+            motifs.append("ligne BRANCHÉE non prouvée : %s — %s" % (ident, pourquoi))
+        elif note:
+            affiches.append("ligne BRANCHÉE à relire par Cowork : %s — %s" % (ident, note))
+    return motifs
 
 
 def _liste(case):
@@ -649,6 +1155,8 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
     refs_de_la_loi = {x.replace(" ", "") for x in REFERENCES_CITEES.findall(bloc)}   # L4-1 (lot I1FIX3)
     fautes, non_branchees, pretes, plus_tard, vus, reclames = [], [], [], [], set(), set()
     du_verdict, sur_un_lot, constat_d_empreinte = [], [], None
+    etats_lus = {}                     # B3 (lot M1FUS10) : l'état de chaque ligne entre dans l'empreinte des lignes
+    atteintes_par = {}                 # B3 : épreuve → noms de fonctions atteintes par ses appels (calculé une fois)
     with open(chemin_grille, encoding="utf-8", newline="") as f:
         lecteur = csv.DictReader(f, delimiter=";")
         if list(lecteur.fieldnames or []) != colonnes:
@@ -670,6 +1178,7 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
         if ident in vus:
             fautes.append("%s : identifiant écrit deux fois" % ou)
         vus.add(ident)
+        etats_lus[ident] = cle_d_empreinte(l)          # N7 (lot M1FUS12) : état, fonction et épreuve
         if ident == LIGNE_D_EMPREINTE:
             constat_d_empreinte = l["constat"]
         if l["role"] not in C.ROLES_DE_LA_GRILLE:
@@ -742,25 +1251,27 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
                 fautes.append("%s : BRANCHÉ sans %s" % (ou, "fonction" if not fonctions else "épreuve"))
             else:
                 branchees += 1
-                # L4-4 (Cowork ; lot I1FIX3) : chaque épreuve d'une ligne BRANCHÉE NOMME au moins une de ses fonctions
-                # (mesuré vrai sur la grille réelle : 25 couples, 0 écart)
+                # B3 (lot M1FUS10, superviseur R-759 du 03-12-2026 ; remplace L4-4 « l'épreuve NOMME une de ses
+                # fonctions », qu'un mot en commentaire satisfaisait) : chaque épreuve d'une ligne BRANCHÉE APPELLE au
+                # moins une des fonctions de sa ligne, directement ou par les programmes qu'elle appelle — lu dans les
+                # ARBRES SYNTAXIQUES (`fonctions_atteintes`), jamais par recherche de mot. Mesuré sur la grille de
+                # 92fab6ac7 : 35 couples (ligne, épreuve), 1 seul n'atteint aucune fonction (AFF-EPOQUES-GAGNANTES, L5).
                 voulus = {f.rpartition(":")[2].split(".")[-1] for f in fonctions}
                 for e in epreuves:
                     if e not in trouvees:
                         continue                  # déjà une faute (épreuve introuvable)
                     fichier = e.split(":", 1)[0]
                     fichier = fichier if fichier.startswith("tests/") else "tests/" + fichier
-                    try:
-                        texte_e = _texte_du_depot(racine, fichier)
-                    except (OSError, ValueError, ErreurDeLecture):
-                        texte_e = None
-                    if texte_e is None:
+                    if fichier not in atteintes_par:
+                        if "" not in atteintes_par:                # le graphe des programmes, lu une fois
+                            atteintes_par[""] = _graphe_des_appels(racine)
+                        atteintes_par[fichier] = fonctions_atteintes(racine, fichier, atteintes_par[""])
+                    atteintes = atteintes_par[fichier]
+                    if atteintes is None:
                         continue                  # sur un lot seulement (--voir-les-lots) : rien à lire ici
-                    # NOMMER, c'est écrire le nom comme un mot entier, n'importe où dans le fichier (appel, sabotage
-                    # ou commentaire : G2 du bloc 5A éprouve `controle_2` à travers la grille et le dit en commentaire).
-                    # Nommer n'est pas prouver : le relecteur juge le reste (⑨ (1) du programme).
-                    if not any(re.search(r"\b%s\b" % re.escape(v), texte_e) for v in voulus):
-                        fautes.append("%s : l'épreuve %s ne nomme aucune de ses fonctions (%s)"
+                    if not (atteintes & voulus):
+                        fautes.append("%s : l'épreuve %s n'appelle aucune de ses fonctions (%s), ni directement ni par "
+                                      "les programmes qu'elle appelle (arbre syntaxique)"
                                       % (ou, e, ", ".join(sorted(voulus))))
         elif l["etat"] == "DÉCIDÉ_NON_BRANCHÉ":
             non_branchees.append(ident)
@@ -778,7 +1289,7 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
     for s in sorted(k for k, retire in seuils_loi.items() if not retire and k not in reclames):
         fautes.append("le seuil « %s » de la loi n'est réclamé par aucune ligne" % s)
     # ④ la loi change → la grille rougit (défaut D4)
-    e_loi, e_lignes = empreintes(bloc, vus)
+    e_loi, e_lignes = empreintes(bloc, vus, etats_lus)
     if constat_d_empreinte is None:
         fautes.append("la grille n'a pas de ligne %s : la loi peut changer sans que la grille rougisse"
                       % LIGNE_D_EMPREINTE)
@@ -789,9 +1300,11 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
                           " relire chaque ligne contre la loi, puis recopier l'empreinte dans %s" % (e_loi,
                                                                                        LIGNE_D_EMPREINTE))
         if portee.get("lignes") != e_lignes:
-            fautes.append("les lignes de la grille ont changé depuis le dernier recalage (empreinte des identifiants "
-                          "lus : lignes=%s) : une ligne retirée ou ajoutée se relit, puis l'empreinte se recopie dans "
-                          "%s" % (e_lignes, LIGNE_D_EMPREINTE))
+            fautes.append("les lignes de la grille ont changé depuis le dernier recalage (empreinte de « identifiant;"
+                          "état;fonction;épreuve » de chaque ligne lue : lignes=%s) : une ligne retirée, ajoutée, ou "
+                          "dont l'état, la fonction ou l'épreuve a changé se relit, puis l'empreinte se recopie dans "
+                          "%s — recopier ne prouve rien : une ligne BRANCHÉE se prouve par le reçu du prouveur "
+                          "(motifs_de_refus_du_verdict)" % (e_lignes, LIGNE_D_EMPREINTE))
     return {"fautes": fautes, "non_branchees": non_branchees, "non_branchees_du_verdict": du_verdict,
             "pretes": pretes, "plus_tard": plus_tard, "vus_sur_un_lot": sur_un_lot,
             "empreintes": {"loi": e_loi, "lignes": e_lignes},
@@ -799,20 +1312,24 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
                         "seuils": len(seuils_loi)}}
 
 
-def motifs_de_refus_du_verdict(racine, chemin_grille=None, source_loi=None, source_backlog=None):
+def motifs_de_refus_du_verdict(racine, chemin_grille=None, source_loi=None, source_backlog=None, chemin_recu=None):
     """Rend les raisons de REFUSER un verdict de R-505 v2 ; une liste vide seulement si les étapes 1 à 5 sont branchées.
 
     ① RÔLE — Le verrou que Jean-Luc a demandé (A-1067 ②) : « le juge REFUSE de rendre un verdict tant qu'un critère
       décidé n'est pas branché », réglé PAR ÉTAPE par A-1109 : le verdict attend les lignes des étapes 1 à 5 (et les
       lignes PRINCIPE, VERDICT, AFFICHAGE), pas celles de l'étape 6 ni du suivi en direct.
-    ② CONTEXTE D'APPEL — Le juge, juste avant de rendre un verdict (appel posé à l'installation, étape I1) : si la liste
-      n'est pas vide, aucun verdict n'est rendu et la liste est écrite. L'épreuve.
-    ③ ENTRÉE — `racine`, `chemin_grille`, `source_loi`, `source_backlog` : comme `controler`.
+    ② CONTEXTE D'APPEL — Le juge, avant tout regard : `JUGER_UNE_FICHE._refus_de_la_grille` (lot M1FUS8, 03-12-2026,
+      avant l'installation I1, avec la loi et le BACKLOG en copies datées) ; si la liste n'est pas vide, la porte rend
+      NON TRANCHÉE, « MESURE MANQUANTE grille », et la liste est écrite dans ses raisons. L'épreuve.
+    ③ ENTRÉE — `racine`, `chemin_grille`, `source_loi`, `source_backlog` : comme `controler` · `chemin_recu` : le
+      reçu du prouveur, passé tel quel à `motifs_du_recu` (None : celui du contrat).
     ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient un motif.
     ⑤ SORTIE — UNE valeur : une liste de phrases. Vide = le verdict peut sortir.
       [rend: 1]
     ⑥ TRAITEMENT — Appeler `controler` (jamais en mode --voir-les-lots) ; motifs = chaque faute, puis une phrase par
-      ligne DÉCIDÉ_NON_BRANCHÉ hors étapes 6 et DIRECT ; une exception, quelle qu'elle soit, devient un motif.
+      ligne DÉCIDÉ_NON_BRANCHÉ hors étapes 6 et DIRECT, puis (lot M1FUS12) une phrase par ligne BRANCHÉE hors étapes 6
+      et DIRECT que le reçu du prouveur dit REFUSÉE (`motifs_du_recu` ; `chemin_recu` : défaut du contrat) ; une
+      exception, quelle qu'elle soit, devient un motif.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Fermé par défaut : une grille illisible, absente, vide ou fausse ne laisse jamais passer un verdict
       (R-734).
@@ -827,10 +1344,12 @@ def motifs_de_refus_du_verdict(racine, chemin_grille=None, source_loi=None, sour
         r = controler(racine, chemin_grille, source_loi, source_backlog)
     except Exception as ex:  # fermé par défaut : toute panne refuse
         return ["grille non contrôlée (%s) : %s" % (type(ex).__name__, ex)]
-    return list(r["fautes"]) + ["critère décidé non branché : %s" % i for i in r["non_branchees_du_verdict"]]
+    return (list(r["fautes"]) + ["critère décidé non branché : %s" % i for i in r["non_branchees_du_verdict"]]
+            + motifs_du_recu(racine, chemin_grille, chemin_recu))
 
 
-def motifs_de_refus_de_la_mise_en_direct(racine, chemin_grille=None, source_loi=None, source_backlog=None):
+def motifs_de_refus_de_la_mise_en_direct(racine, chemin_grille=None, source_loi=None, source_backlog=None,
+                                         chemin_recu=None):
     """Rend les raisons de REFUSER une mise en direct ; une liste vide seulement si TOUTES les lignes sont branchées.
 
     ① RÔLE — La seconde porte d'A-1109 : « la MISE EN DIRECT attend en plus celles de l'étape 6 et du suivi en
@@ -838,12 +1357,14 @@ def motifs_de_refus_de_la_mise_en_direct(racine, chemin_grille=None, source_loi=
     ② CONTEXTE D'APPEL — Le programme qui ferait passer une stratégie validée en direct (étape 6), avant de le faire
       (appel à poser à l'installation, étape I1). L'épreuve.
     ③ ENTRÉE — `racine` : le dépôt · `chemin_grille` : la grille (défaut : celle du contrat) · `source_loi` : la loi ·
-      `source_backlog` : le BACKLOG — comme `controler`.
+      `source_backlog` : le BACKLOG — comme `controler` · `chemin_recu` : le reçu du prouveur, passé tel quel à
+      `motifs_du_recu` (None : celui du contrat).
     ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient un motif.
     ⑤ SORTIE — UNE valeur : une liste de phrases. Vide = la mise en direct peut se faire.
       [rend: 1]
     ⑥ TRAITEMENT — Appeler `controler` ; motifs = chaque faute, puis une phrase par ligne DÉCIDÉ_NON_BRANCHÉ, quelle
-      que soit son étape ; une exception devient un motif.
+      que soit son étape, puis une par ligne BRANCHÉE que le reçu du prouveur dit REFUSÉE (lot M1FUS12, A-1230) ; une
+      exception devient un motif.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — « Rien ne passe en direct sans l'étape 6 branchée » (A-1109).
     ⑨ CE QUI CLOCHE — Comme `motifs_de_refus_du_verdict`.
@@ -855,7 +1376,8 @@ def motifs_de_refus_de_la_mise_en_direct(racine, chemin_grille=None, source_loi=
         r = controler(racine, chemin_grille, source_loi, source_backlog)
     except Exception as ex:  # fermé par défaut : toute panne refuse
         return ["grille non contrôlée (%s) : %s — aucune mise en direct" % (type(ex).__name__, ex)]
-    return list(r["fautes"]) + ["critère décidé non branché : %s" % i for i in r["non_branchees"]]
+    return (list(r["fautes"]) + ["critère décidé non branché : %s" % i for i in r["non_branchees"]]
+            + motifs_du_recu(racine, chemin_grille, chemin_recu, toutes_les_etapes=True))
 
 
 def main():
@@ -906,6 +1428,18 @@ def main():
     print("  PORTE DU VERDICT (A-1109, étapes 1 à 5) : %s" % (
         "FERMÉE — %d ligne(s) non branchée(s)" % len(r["non_branchees_du_verdict"]) if r["non_branchees_du_verdict"]
         else ("FERMÉE PAR LES FAUTES" if r["fautes"] else "OUVERTE")))
+    # lot M1FUS12 : la porte lit aussi le reçu du prouveur ; affiché ici, sans changer le code de sortie (le code dit
+    # l'état de la grille ; la porte, elle, appelle `motifs_du_recu`). A-1230 : elle ne refuse que les REFUSÉES ; les
+    # autres lignes non prouvées sont affichées pour Cowork.
+    a_relire = []
+    non_prouvees = motifs_du_recu(racine, opts.get("grille"), a_relire=a_relire)
+    print("  REÇU DU PROUVEUR : %d ligne(s) BRANCHÉE(S) des étapes 1 à 5 refusée(s) par le reçu — la porte les refuse "
+          "aussi" % len(non_prouvees))
+    for x in non_prouvees:
+        print("    " + x)
+    print("  À RELIRE PAR COWORK (affiché, la porte ne les refuse pas — A-1230) : %d ligne(s)" % len(a_relire))
+    for x in a_relire:
+        print("    " + x)
     if r["pretes"]:
         print("  PRÊTES (fonction et épreuve existent, à relire puis passer BRANCHÉ) : " + " ".join(r["pretes"]))
     if r["plus_tard"]:

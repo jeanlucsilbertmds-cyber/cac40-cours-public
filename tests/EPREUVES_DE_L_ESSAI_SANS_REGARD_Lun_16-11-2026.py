@@ -70,7 +70,7 @@ TRI = os.path.join("programmes", "TRIER_LES_VARIANTES.py")
 PREPARER = os.path.join("programmes", "PREPARER_LA_MOULINETTE_D_ESSAI.py")
 REGISTRE = os.path.join("donnees", "cac40_strategies.csv")
 COMBINATOIRE = os.path.join("donnees", "combinatoires", "COMBINATOIRE_ESSAI-C5-2000-2026_E01.csv")
-VINGT_ANS = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv"
+VINGT_ANS = "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv"
 OPTION = "--essai-sans-regard"
 MARQUE = "ESSAI — NI RÉSULTAT NI SÉLECTION · "
 EXCLUS = (".git", "etudes", "archives", "rapports", os.path.join("temoins", "archives_web"), "__pycache__")
@@ -325,7 +325,7 @@ def empreinte(chemin):
 def copie_jetable(racine):
     """Fabrique une copie jetable de la racine, sans .git, et rend son chemin. ① RÔLE — Ne jamais écrire la racine.
     ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — fiche en tête, ④. ⑤ SORTIE — UNE
-    valeur : le chemin de la copie. [rend: 1] ⑥ TRAITEMENT — tout sauf EXCLUS ; les dossiers PAR_LIENS par liens durs.
+    valeur : le chemin de la copie. [rend: 1] ⑥ TRAITEMENT — tout sauf EXCLUS ; VINGT_ANS recopié seul ; les dossiers PAR_LIENS par liens durs.
     ⑦ UNITÉ — — ⑧ POURQUOI — 130 Mo au lieu de 640 ; les sources ne sont que lues par le juge et la moulinette.
     ⑨ CE QUI CLOCHE — Un programme qui ÉCRIRAIT dans une source liée écrirait la racine : aucun ne le fait ici.
     ⑩ EFFET — Crée un dossier temporaire. ⑪ TERMINAISON — Rend la main. [sort: non]"""
@@ -341,6 +341,11 @@ def copie_jetable(racine):
         return [n for n in noms if os.path.normpath(os.path.join(rel, n)) in EXCLUS + PAR_LIENS
                 or n in ("__pycache__", ".git") or (rel == "temoins" and n.startswith("DOCUMENTS_"))]
     shutil.copytree(racine, d, ignore=ignorer, symlinks=True)
+    # LE TÉMOIN DES 20 ANS QUE CETTE ÉPREUVE JOUE (VINGT_ANS) vit en archives/ depuis le lot M2 (525e99a58), dossier
+    # EXCLU de la copie : il y est recopié SEUL, à son chemin (réunion 6, 04-12-2026 ; FileNotFoundError sur GitHub,
+    # passage 47264611005). Les autres archives restent hors de la copie.
+    os.makedirs(os.path.join(d, os.path.dirname(VINGT_ANS)), exist_ok=True)
+    shutil.copy2(os.path.join(racine, VINGT_ANS), os.path.join(d, VINGT_ANS))
     for p in PAR_LIENS:
         if os.path.isdir(os.path.join(racine, p)):
             shutil.copytree(os.path.join(racine, p), os.path.join(d, p), copy_function=os.link)
@@ -720,7 +725,8 @@ def cas_longs(copie, dossier):
     """Joue les cas longs, sur les 20 ans ; rend la liste des cas faux. ① RÔLE — Les refus « comme aujourd'hui » et
     l'essai joué de bout en bout. ② CONTEXTE D'APPEL — `main`, Z0 seulement. ③ ENTRÉE — la copie ; un dossier de
     travail. ④ CONDITIONS D'ENTRÉE — `ajouter_les_fiches` a tourné. ⑤ SORTIE — UNE valeur : la liste. [rend: 1]
-    ⑥ TRAITEMENT — E2b ESSAI-IND-001 sans l'option dans un dépôt → code 1, refus du regard ; E3 ESSAI-C5-2000-2026 sans
+    ⑥ TRAITEMENT — E2b ESSAI-IND-001 sans l'option dans un dépôt → code 1, refus du regard (ou de la garde M de la
+    composition du jour, depuis le 02-12-2026) ; E3 ESSAI-C5-2000-2026 sans
     l'option → code 1, « REFUSEE (garde M, regard unique) » ; E4b et E10 avec l'option (`juge_d_essai_complet`) :
     juge → 0, toutes lignes marquées, calibré, des opérations, hasard joué, voisinage NON joué (A-866), aucun échec ; moulinette → 0, colonne d'essai écrite ; état
     de la copie identique avant et après ; le tri refuse le vrai fichier. ⑦ UNITÉ — Des secondes. ⑧ POURQUOI — fiche
@@ -730,7 +736,10 @@ def cas_longs(copie, dossier):
     subprocess.run(["git", "init", "-q", copie], check=True)
     try:
         code, sortie = lancer(copie, JUGE, copie, "ESSAI-IND-001", "--cours=" + VINGT_ANS)
-        if code != 1 or not ("REFUSEE (garde M, regard unique)" in sortie or "RegardNonInscrit" in sortie):
+        # (lot UNIVERS2, 02-12-2026) la ligne recopiée d'IND-001-RETEST porte l'univers « COMPOSITION DU JOUR » : sa
+        # garde M est celle de la composition, au texte « REFUSEE (garde M, composition du jour, regard unique) »
+        if code != 1 or not ("REFUSEE (garde M, regard unique)" in sortie or "RegardNonInscrit" in sortie
+                             or "REFUSEE (garde M, composition du jour, regard unique)" in sortie):
             faux.append("E2b sans option dans un dépôt : code %d, %r" % (code, sortie[-300:]))
     finally:
         shutil.rmtree(os.path.join(copie, ".git"), ignore_errors=True)

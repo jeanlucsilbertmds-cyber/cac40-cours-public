@@ -15,22 +15,29 @@ USAGE
 ① RÔLE — Prouver : le plan couvre toutes les versions sous le budget ; la mesure se relit d'une sortie au format réel ;
   trois machines jouent trois tranches que le centre reçoit et que l'enchaîneur assemble ; une tranche manquante est
   dite « À REJOUER » puis reçue ; un bloc d'une autre chaîne (réglages, cours, découpage), corrompu, ou en conflit est
-  refusé SANS RIEN ÉCRIRE ; une copie avec .git est refusée.
+  refusé SANS RIEN ÉCRIRE ; une copie avec .git est refusée. Depuis le lot SERIESTR (02-12-2026) : les SÉRIES
+  QUOTIDIENNES de chaque tranche voyagent dans son bloc et arrivent au centre à l'octet ; abîmées, à moitié déclarées,
+  en conflit ou différentes de celles déjà reçues, elles sont refusées ; la reprise complète celles qui manquent
+  (D3s, D12 à D18, `les_cas_des_series`). Depuis le lot M1 (03-12-2026, A-1194 ③) : une sortie à DEUX lignes « PARTIE
+  DE RÉGLAGE » (la vraie sortie de la réunion 3) date le réglage par la SECONDE (D2r, sabotage S20).
 ② CONTEXTE D'APPEL — À la main, ou par la certification (chaque tests/*.py avec la seule copie).
 ③ ENTRÉE — `<source>` : racine d'une copie du dépôt ; `--sans-sabotages` : les cas seulement.
 ④ CONDITIONS D'ENTRÉE — `<source>/programmes/DECOUPER_LA_MOULINETTE.py` et l'épreuve du lanceur existent.
 ⑤ SORTIE — UNE valeur, le code : 0 tout tient · 1 un cas tombe ou un sabotage ne mord pas · 2 l'épreuve n'a pas pu
   tourner (ancre absente, usage faux — R-734).
-⑥ TRAITEMENT — ① dossier de travail sous /dev/shm (sinon /tmp) · ② cas D1 à D11 · ③ chaque sabotage : dossier de
+⑥ TRAITEMENT — ① dossier de travail sous /dev/shm (sinon /tmp) · ② cas D1 à D11 (dont D2r), puis D3s et D12 à D18 · ③ chaque sabotage : dossier de
   programmes fait de liens, DECOUPER remplacé par son texte saboté, cas rejoués, au moins un doit tomber · ④ ménage.
 ⑦ UNITÉ — secondes (délais).
-⑧ POURQUOI — R-731, R-732 (D2 porte des lignes réelles du chronométrage du 27-11-2026, machine du Chat).
+⑧ POURQUOI — R-731, R-732 (D2 porte des lignes réelles du chronométrage du 27-11-2026, machine du Chat ; D2r celles du
+  passage GitHub 47004665087, ChronoEssai de la réunion 3, résultats chiffrés retirés ; D18 des lignes
+  réelles d'un fichier de séries écrit par le vrai JOUER le 02-12-2026).
 ⑨ CE QUI CLOCHE — La doublure de JOUER ne lit pas les cours : la propriété « l'assemblage refuse une tranche jouée sur
   d'autres cours » de JOUER (L1) n'est pas rejouée ici ; c'est le témoin des cours, comparé par « rassembler », qui
   l'est (D7). Le transport par GitHub n'est pas éprouvé (le circuit n'existe pas).
 ⑩ EFFET — écrit sous le dossier de travail, effacé.
 ⑪ TERMINAISON — chaque lancement borné à 120 s. [sort: oui]
 """
+import hashlib
 import importlib.util
 import json
 import os
@@ -52,6 +59,28 @@ CHRONO_REEL = """[+    1.7 s] ESSAI — NI RÉSULTAT NI SÉLECTION · CONTRAT DE
 [+   63.1 s] ESSAI — NI RÉSULTAT NI SÉLECTION · PARTIE DE RÉGLAGE : signaux avant la frontière 2018-10-15
 [+   69.3 s] CODE DE LA MOULINETTE : 0
 CHRONO total=69.5 · fin
+"""
+# LA VRAIE SORTIE DE LA RÉUNION 3 (passage GitHub 47004665087, tranche ChronoEssai, pointe 7b5897445, lue le 03-12-2026 au
+# dépôt : origin/epreuves-longues/47004665087/ChronoEssai, rapports/epreuves_longues/47004665087/ChronoEssai/SORTIE.txt),
+# lignes de résultats chiffrés retirées comme pour CHRONO_REEL. Elle porte DEUX « PARTIE DE RÉGLAGE » (+10,1 s, +23,3 s) :
+# la bonne est la seconde (A-1194 ③, lot M1).
+CHRONO_REUNION3 = """[+    0.7 s] FICHE D'ESSAI ESSAI-C5-2000-2026 : recopie de C5E10-QA-V1 · période 2000-01-03 -> 2026-10-29 · ESSAI (A-853, A-861) : copie jetable, hors de tout compte et de toute sélection
+[+    0.7 s] COMBINATOIRE donnees/combinatoires/COMBINATOIRE_ESSAI-C5-2000-2026_E01.csv : 1 version, tp 0.04 · sl 0.025 · horizon 20 · univers EN,BVI,FGR,RNO,URW,VIE
+[+    0.9 s] ESSAI — NI RÉSULTAT NI SÉLECTION · ESSAI DÉCLARÉ (A-863) : ESSAI-C5-2000-2026, une version ; rien n'est inscrit ni compté, le fichier écrit porte la colonne statut_d_essai et le tri le refuse
+[+    1.1 s] ESSAI — NI RÉSULTAT NI SÉLECTION · CONTRAT DE STRATÉGIE : la fiche et les 1 versions le suivent
+[+   10.0 s] ESSAI — NI RÉSULTAT NI SÉLECTION · COURS LUS : temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv · 2000-01-03 -> 2026-11-11 · 6872 séance(s) lues, dont 6863 dans la période de la fiche 2000-01-03 -> 2026-10-29
+[+   10.1 s] ESSAI — NI RÉSULTAT NI SÉLECTION · PARTIE DE RÉGLAGE : frontière 70/30 2018-10-15 · bande retirée de 21 séances (horizon chiffré le plus long 20) · cours lus jusqu'au 2018-09-13, rien après : ni la bande ni les 30 % ne sont lus (R-505 v2, étape 3 ; A-1078)
+[+   10.1 s] ESSAI — NI RÉSULTAT NI SÉLECTION · RECUL DE LA FIN : 21 séance(s) · au plus 21 (calculé : délai chiffré le plus long 20 + 1 ; A-1100, Jean-Luc, 27-11-2026 à 19h29, « 1 » : le recul est calculé = le délai le plus long de la liste des versions + 1 (la séance d'achat))
+[+   10.1 s] ESSAI — NI RÉSULTAT NI SÉLECTION · PÉRIODE ÉCRITE DANS LA FICHE : 2000-01-03 -> 2026-10-29 · FIN CALCULÉE : 2018-08-15 (fin des achats, dans les 70 %, ramenée par BVI et l'horizon 20 ; la fiche n'est pas modifiée)
+[+   10.1 s] ESSAI — NI RÉSULTAT NI SÉLECTION · PÉRIODE JOUÉE : 2000-01-03 -> 2018-08-15 · cours : temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv · marge la plus courte : BVI, 21 séances après la fin · horizon max 20
+[+   21.1 s] ESSAI — NI RÉSULTAT NI SÉLECTION · CALIBRAGE PAR LE JUGE SEUL : OK
+[+   22.3 s] ESSAI — NI RÉSULTAT NI SÉLECTION ·   ce programme : (chiffres retirés de l'épreuve)
+[+   23.3 s] ESSAI — NI RÉSULTAT NI SÉLECTION ·   version identique ESSAI-C5-2000-2026-E01-0001 : même résultat
+[+   23.3 s] ESSAI — NI RÉSULTAT NI SÉLECTION · PARTIE DE RÉGLAGE : signaux avant la frontière 2018-10-15 moins la bande ; les colonnes de la période jouée et les colonnes « _70 » portent la MÊME partie de réglage, rien des 30 %
+[+   24.8 s] ESSAI — NI RÉSULTAT NI SÉLECTION · AUCUN TÉMOIN DE RÉSULTATS (TEMOIN_RESULTATS_ESSAI-C5-2000-2026_E01.csv) : seuls les réglages de la fiche sont protégés par le calibrage.
+[+   24.8 s] ESSAI — NI RÉSULTAT NI SÉLECTION · ÉCRIT : /home/runner/work/_temp/moulinette_essai_ey_6zrv_/RESULTATS.csv · 1 versions
+[+   24.9 s] CODE DE LA MOULINETTE : 0
+CHRONO total=24.9 · (le reste de la ligne retiré : il recopiait la lecture fausse)
 """
 L = None   # le module de l'épreuve du lanceur (sa `fabriquer`), chargé par `main`
 
@@ -247,6 +276,12 @@ def les_cas(prog_dir, travail):
     fixe, pv, d = D.couts(D.lire_un_chronometrage(f))
     ok = (fixe, pv, d["lecture"], d["calibrage"], d["un_jeu"], d["total"]) == (63.1, 6.2, 14.1, 31.9, 4.8, 69.5)
     cas.append(("D2 mesure relue (lignes réelles)", ok, str(d)))
+    # D2r — la VRAIE sortie de la réunion 3, à deux lignes « PARTIE DE RÉGLAGE » : la seconde date le réglage
+    f3 = os.path.join(travail, "chrono_reunion3.txt")
+    open(f3, "w", encoding="utf-8").write(CHRONO_REUNION3)
+    fixe3, pv3, d3 = D.couts(D.lire_un_chronometrage(f3))
+    ok = (fixe3, pv3, d3["lecture"], d3["calibrage"], d3["un_jeu"], d3["total"]) == (23.3, 1.6, 8.9, 11.1, 1.2, 24.9)
+    cas.append(("D2r réunion 3 : la seconde PARTIE DE RÉGLAGE (passage 47004665087)", ok, str(d3)))
     try:
         D.couts({k: v for k, v in D.lire_un_chronometrage(f).items() if k != "calibrage"})
         cas.append(("D2b marque absente refusée", False, "accepté"))
@@ -365,6 +400,158 @@ def les_cas(prog_dir, travail):
     os.makedirs(os.path.join(g, ".git"))
     code, out = lancer(prog_dir, "tranche", g, L.SID, L.ESSAI, "0", str(N))
     cas.append(("D11 .git refusé avant tout lancement", code == 2 and "ARRÊT (DECOUPER)" in out, "code %d" % code))
+    cas.extend(les_cas_des_series(D, prog_dir, travail, sorties, refuse))
+    return cas
+
+
+# LIGNES RÉELLES (R-732) d'un fichier de séries quotidiennes écrit par le VRAI JOUER_LES_VERSIONS (tranche 0/2 de la
+# fiche FICTIVE FICT-SERIESTR, signal au hasard, cours du fichier maître 2024 et après, copie jetable, 02-12-2026 vers
+# 16h11, lot SERIESTR) : l'en-tête du contrat, une séance à 0 et trois gains au flottant exact (repr).
+SERIES_REELLES = (b"id_version,date,gain_eur\n"
+                  b"FICT-SERIESTR-E01-0001,2024-01-02,0.0\n"
+                  b"FICT-SERIESTR-E01-0001,2024-01-08,1447.4512271869025\n"
+                  b"FICT-SERIESTR-E01-0001,2024-01-09,-5304.2779979047045\n"
+                  b"FICT-SERIESTR-E01-0001,2024-01-10,1048.9466707374959\n")
+
+
+def les_cas_des_series(D, prog_dir, travail, sorties, refuse):
+    """Rend la liste (nom, tenu, détail) des cas des SÉRIES QUOTIDIENNES transportées avec les tranches (lot SERIESTR).
+
+    ① RÔLE — Prouver que le bloc de tranche emporte les séries, que le centre les écrit à côté de chaque tranche à
+      l'octet près et que l'assemblage passe ; qu'une machine sans séries ne rend aucun bloc ; que des séries
+      abîmées, à moitié déclarées, en conflit, ou différentes de celles déjà au centre sont REFUSÉES sans rien écrire ;
+      que la reprise complète des séries manquantes ; que l'emballage rend les octets exacts d'un vrai fichier.
+    ② CONTEXTE D'APPEL — `les_cas`, en fin (après D11), avec ses objets.
+    ③ ENTRÉE — `D` : le module DECOUPER éprouvé ; `prog_dir` : ses programmes ; `travail` : le dossier de travail de
+      `les_cas` ; `sorties` : les trois sorties des machines de D3 ; `refuse` : la fonction de refus de `les_cas`.
+    ④ CONDITIONS D'ENTRÉE — D3 a tourné (les machines m0, m1, m2 existent sous `travail`).
+    ⑤ SORTIE — UNE liste de triplets.
+    [rend: 1]
+    ⑥ TRAITEMENT — D3s (octets des séries au centre = ceux des machines ; séries assemblées pour les 7 versions) ·
+      D12 (machine sans séries : code 2, aucun bloc) · D13 (séries changées sous la même empreinte) · D13b (séries
+      tronquées) · D14 (empreinte des séries sans les séries) · D15 (deux blocs d'une même tranche, séries
+      différentes) · D16 (reçue sans séries : annoncée, assemblage refusé, puis la reprise complète et l'assemblage
+      passe) · D17 (séries déjà au centre, autres octets : refus) · D18 (lignes RÉELLES : emballées puis déballées à
+      l'identique, emballage stable).
+    ⑦ UNITÉ — octets.
+    ⑧ POURQUOI — Panne trouvée par l'agent M1PREP le 02-12-2026 à 16h03 : le bloc ne portait pas les séries, et rien
+      dans ces épreuves ne le voyait (la doublure de JOUER n'en écrivait pas).
+    ⑨ CE QUI CLOCHE — La doublure de JOUER écrit une séance par version : le calendrier commun des vraies séries est
+      contrôlé par le VRAI assemblage, joué sur les vraies données hors de cette épreuve (passe ③ du lot).
+    ⑩ EFFET — Écrit sous `travail`.
+    ⑪ TERMINAISON — Borné (chaque lancement).
+    [sort: non]
+    """
+    cas = []
+    nom_s = "tranche_%d_SERIES_QUOTIDIENNES.csv"
+
+    def octets(chemin):
+        """Rend les octets d'un fichier, ou None s'il n'existe pas.
+
+        ① RÔLE — Comparer des fichiers de séries à l'octet. ② CONTEXTE D'APPEL — Les cas des séries.
+        ③ ENTRÉE — `chemin`. ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : bytes ou None.
+        [rend: 1]
+        ⑥ TRAITEMENT — Lecture binaire. ⑦ UNITÉ — octets. ⑧ POURQUOI — « identique » se mesure à l'octet.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main.
+        [sort: non]
+        """
+        return open(chemin, "rb").read() if os.path.exists(chemin) else None
+
+    def sans_series(b):
+        """Retire les deux champs des séries d'un bloc (un bloc d'avant le lot SERIESTR).
+
+        ① RÔLE — Fabriquer un bloc sans séries. ② CONTEXTE D'APPEL — D16, par `changer_un_bloc`.
+        ③ ENTRÉE — `b` : le dictionnaire du bloc. ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Rien.
+        [rend: rien]
+        ⑥ TRAITEMENT — `pop` des deux champs. ⑦ UNITÉ — — ⑧ POURQUOI — Le cas d'un centre qui a reçu une tranche
+          sans ses séries (avant ce lot). ⑨ CE QUI CLOCHE — — ⑩ EFFET — Modifie `b`. ⑪ TERMINAISON — Rend la main.
+        [sort: non]
+        """
+        b.pop("series_gz_b64", None)
+        b.pop("series_sha256", None)
+
+    def autres_series(b):
+        """Change les séries d'un bloc (une ligne ajoutée) et recalcule leur empreinte : bloc sain, mais autre.
+
+        ① RÔLE — Le conflit de D15 et D17. ② CONTEXTE D'APPEL — `changer_un_bloc`.
+        ③ ENTRÉE — `b` : le dictionnaire du bloc. ④ CONDITIONS D'ENTRÉE — le bloc porte des séries.
+        ⑤ SORTIE — Rien.
+        [rend: rien]
+        ⑥ TRAITEMENT — Déballées, une ligne réelle ajoutée, remballées, empreinte recalculée. ⑦ UNITÉ — octets.
+        ⑧ POURQUOI — Sinon `lire_les_blocs` refuserait déjà (D13) et le conflit ne serait pas éprouvé.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — Modifie `b`. ⑪ TERMINAISON — Rend la main.
+        [sort: non]
+        """
+        neuves = ((D.deballer_les_series(b["series_gz_b64"]) if "series_gz_b64" in b else b"")
+                  + SERIES_REELLES.split(b"\n")[2] + b"\n")
+        b["series_gz_b64"] = D.emballer_les_series(neuves)
+        b["series_sha256"] = hashlib.sha256(neuves).hexdigest()
+
+    # D3s — les séries arrivent au centre aux octets des machines, et l'assemblage les réunit
+    c = centre(prog_dir, travail, "s3")
+    code, out = lancer(prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N), *sorties)
+    pareilles = [octets(os.path.join(c, L.CH, "e2", nom_s % k)) is not None and
+                 octets(os.path.join(c, L.CH, "e2", nom_s % k)) == octets(os.path.join(travail, "m%d" % k, L.CH, "e2",
+                                                                                       nom_s % k)) for k in range(N)]
+    ca, oa = ench(prog_dir, c, "assembler")
+    f_as = os.path.join(c, L.CH, "e2", "RESULTATS_%s_%s_SERIES_QUOTIDIENNES.csv" % (L.SID, L.ESSAI))
+    n_as = len((octets(f_as) or b"").strip().split(b"\n")) - 1
+    cas.append(("D3s séries reçues à l'octet, puis assemblées", code == 0 and all(pareilles) and ca == 0 and n_as == 7,
+                "rassembler %d, pareilles %s, assembler %d, %d lignes de séries · %s" % (code, pareilles, ca, n_as,
+                                                                                         oa.strip()[-120:])))
+    # D12 — la machine qui n'a pas ses séries ne rend aucun bloc
+    cs, fs = machine(prog_dir, travail, "m12", 1,
+                     modifier=lambda copie: open(os.path.join(copie, "SANS_SERIES_JOUER_1"), "w").close())
+    t12 = open(fs, encoding="utf-8").read()
+    cas.append(("D12 machine sans séries : code 2, aucun bloc",
+                cs == 2 and D.DEBUT_DU_BLOC not in t12 and "séries quotidiennes" in t12, "code %d" % cs))
+    # D13 — séries changées, empreinte d'origine gardée
+    f13 = os.path.join(travail, "series_changees.txt")
+    changer_un_bloc(sorties[1], f13, lambda b: b.update(series_gz_b64=D.emballer_les_series(SERIES_REELLES)))
+    ok, det = refuse("c13", sorties[0], f13)
+    cas.append(("D13 séries qui ne portent pas leur empreinte refusées", ok and "empreinte" in det, det))
+    # D13b — séries tronquées en route
+    f13b = os.path.join(travail, "series_tronquees.txt")
+    changer_un_bloc(sorties[1], f13b, lambda b: b.update(series_gz_b64=b.get("series_gz_b64", "")[:-8]))
+    ok, det = refuse("c13b", sorties[0], f13b)
+    cas.append(("D13b séries tronquées refusées", ok and "illisibles" in det, det))
+    # D14 — l'empreinte des séries sans les séries
+    f14 = os.path.join(travail, "series_a_moitie.txt")
+    changer_un_bloc(sorties[1], f14, lambda b: b.pop("series_gz_b64", None))
+    ok, det = refuse("c14", sorties[0], f14)
+    cas.append(("D14 séries à moitié déclarées refusées", ok and "mal formées" in det, det))
+    # D15 — deux blocs d'une même tranche, mêmes résultats, séries différentes
+    f15 = os.path.join(travail, "series_en_conflit.txt")
+    changer_un_bloc(sorties[1], f15, autres_series)
+    ok, det = refuse("c15", sorties[1], f15)
+    cas.append(("D15 deux blocs aux séries différentes refusés", ok and "deux blocs différents" in det, det))
+    # D16 — reçue sans séries : annoncée, l'assemblage refuse ; la reprise complète, l'assemblage passe
+    c = centre(prog_dir, travail, "c16")
+    f16 = os.path.join(travail, "sans_series.txt")
+    changer_un_bloc(sorties[1], f16, sans_series)
+    c1, o1 = lancer(prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N), sorties[0], f16, sorties[2])
+    a1, _ = ench(prog_dir, c, "assembler")
+    c2, o2 = lancer(prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N), *sorties)
+    a2, _ = ench(prog_dir, c, "assembler")
+    ok = (c1 == 0 and "SANS SÉRIES QUOTIDIENNES : tranche(s) 1" in o1 and a1 == 1 and c2 == 0 and
+          "SÉRIES COMPLÉTÉES : tranche 1/3" in o2 and a2 == 0 and journal(c).count("2-tranche-1") == 1)
+    cas.append(("D16 reprise : séries complétées, puis assemblées", ok,
+                "rassembler %d puis %d, assembler %d puis %d" % (c1, c2, a1, a2)))
+    # D17 — séries déjà au centre, renvoyées autrement : refus, rien n'est écrasé
+    c = centre(prog_dir, travail, "c17")
+    lancer(prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N), sorties[1])
+    f_loc = os.path.join(c, L.CH, "e2", nom_s % 1)
+    avant = (octets(f_loc), journal(c))
+    code, out = lancer(prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N), f15)
+    cas.append(("D17 séries déjà reçues autrement refusées", code == 1 and avant[0] is not None and
+                (octets(f_loc), journal(c)) == avant and "d'autres octets" in out, "code %d" % code))
+    # D18 — lignes RÉELLES (R-732) : emballées puis déballées à l'identique ; l'emballage ne dépend pas de l'heure
+    e1 = D.emballer_les_series(SERIES_REELLES)
+    cas.append(("D18 lignes réelles : aller-retour à l'octet, emballage stable",
+                D.deballer_les_series(e1) == SERIES_REELLES and D.emballer_les_series(SERIES_REELLES) == e1,
+                "%d octets → %d caractères" % (len(SERIES_REELLES), len(e1))))
     return cas
 
 
@@ -374,17 +561,50 @@ SABOTAGES = [
     ("S2", "empreinte du bloc non vérifiée", "if empreinte(b[\"tranche\"]) != b[\"sha256\"] or", "if False and"),
     ("S3", "découpage du bloc non comparé", "if (b[\"strategie\"], b[\"essai\"], b[\"n\"]) != (sid, essai, n):",
      "if (b[\"strategie\"], b[\"essai\"]) != (sid, essai):"),
-    ("S4", "conflit entre blocs non vu", "if b[\"k\"] in neufs and neufs[b[\"k\"]][\"sha256\"] != b[\"sha256\"]:",
-     "if False:"),
+    ("S4", "conflit entre blocs non vu", "if b[\"k\"] in recus and (", "if False and ("),
     ("S5", "manquantes jamais dites", "manquent = [k for k in range(n) if TEMOIN_DE_TRANCHE % k not in t]",
      "manquent = []"),
     ("S6", "écrit avant de tout vérifier", "    if refus:\n        print(\"REFUS — rien n'est écrit :\\n  %s\" % \"\\n  \".join(refus))\n        return 1, []\n",
      ""),
     ("S7", "budget sans le fixe", "vpt = int((budget - fixe) // par_version)", "vpt = int(budget // par_version)"),
     ("S8", "déjà reçue autrement non vue", "if cle in local and local[cle][1] != b[\"sha256\"]:", "if False:"),
+    # S20 : la panne trouvée par la préparation de l'après-installation (03-12-2026, A-1194 ③), telle quelle — la
+    # première « PARTIE DE RÉGLAGE » prise, même avant le calibrage. Doit faire tomber D2r.
+    ("S20", "marque prise hors de son ordre (la panne de la réunion 3)",
+     "if nom not in vus and all(n in vus for n, _m in MARQUES[:i]) and porte_la_marque(texte, marque):",
+     "if nom not in vus and porte_la_marque(texte, marque):"),
+    # S21 : le second lecteur, `chronometrer`, revenu à sa propre règle (R-708) — sans effet sur les cas d'ici, qui ne
+    # lancent pas l'essai : il ne PEUT pas mordre ; il n'est PAS listé, et l'épreuve longue ChronoEssai le couvre (voir
+    # la note du lot M1, passe ④).
     ("S10", "places oisives", "n = max(-(-versions // vpt), min(places, versions))", "n = -(-versions // vpt)"),
-    ("S9", ".git accepté", "    if os.path.lexists(os.path.join(copie, \".git\")):\n        print(\"ARRÊT (DECOUPER)",
-     "    if False:\n        print(\"ARRÊT (DECOUPER)"),
+    # S11 : la panne trouvée par M1PREP, telle quelle — le bloc part sans séries, et personne ne l'exige.
+    ("S11", "séries non emportées (la panne M1PREP)",
+     "    if os.path.isfile(f_series):\n        with open(f_series, \"rb\") as fh:\n            octets = fh.read()\n"
+     "        corps[\"series_gz_b64\"] = emballer_les_series(octets)\n"
+     "        corps[\"series_sha256\"] = hashlib.sha256(octets).hexdigest()\n    elif series_exigees:",
+     "    if False:\n        pass\n    elif False:"),
+    ("S12", "absence des séries non exigée", "    elif series_exigees:", "    elif False:"),
+    ("S13", "empreinte des séries non vérifiée", "if hashlib.sha256(octets).hexdigest() != b[\"series_sha256\"]:",
+     "if False:"),
+    ("S14", "séries à moitié déclarées acceptées",
+     "if not (isinstance(b.get(\"series_gz_b64\"), str) and isinstance(b.get(\"series_sha256\"), str)):",
+     "if False:"),
+    ("S15", "conflit de séries entre blocs non vu",
+     "(recus[b[\"k\"]][\"sha256\"], recus[b[\"k\"]][\"series_sha256\"]) != (\n                b[\"sha256\"], b.get(\"series_sha256\"))",
+     "recus[b[\"k\"]][\"sha256\"] != b[\"sha256\"]"),
+    ("S16", "séries déjà au centre écrasables",
+     "if hashlib.sha256(fh.read()).hexdigest() != b[\"series_sha256\"]:", "if False:"),
+    ("S17", "reprise qui ne complète pas",
+     "        if b[\"series\"] is not None and not os.path.isfile(f_s):",
+     "        if b[\"series\"] is not None and not os.path.isfile(f_s) and cle not in local:"),
+    ("S18", "tranche sans séries tue", "    if sans:", "    if False:"),
+    ("S19", "emballage avec perte", "gzip.compress(octets, compresslevel=9, mtime=0)",
+     "gzip.compress(octets[:-1], compresslevel=9, mtime=0)"),
+    # S9 : ancre propre au bout « machine » `faire_une_tranche` (lot SERIESTR, 02-12-2026) ; l'ancre d'avant
+    # (« if os.path.lexists(… .git …) » suivi de « print("ARRÊT (DECOUPER) ») était DEUX fois dans le programme depuis
+    # le lot TRANSPORT (le bout d'essai la porte aussi) : l'épreuve rendait 2 avec ses sabotages.
+    ("S9", ".git accepté", "              % copie)\n        return 2\n    t = V.temoins(V.dossier(copie, sid, essai))",
+     "              % copie if False else \"\")\n    t = V.temoins(V.dossier(copie, sid, essai))"),
 ]
 
 

@@ -59,12 +59,17 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   `valide_par` écrit exactement « Jean-Luc le JJ-MM-AAAA » (exemple : « Jean-Luc
   le 07-10-2026 ») : c'est lui seul qui valide, et toute autre mention — « à
   valider », « Jean-Luc : NON » — est refusée. Chaque
-  valeur est lisible, sans doublon une fois normalisée ; objectif et stop entre 0
-  et 50 % ; durée entière ; depuis le 11-11-2026, le stop peut valoir « sans stop »
-  et la durée « aucune » (A-541, A-645), écrits tels quels dans la combinatoire. La fiche existe une seule fois au registre, et la
+  valeur est lisible, sans doublon une fois normalisée ; objectif au moins 0,01 %
+  sans borne haute, stop de 0,01 à 100 % (A-1150, 02-12-2026 ; avant : 50 %) ; durée entière ; depuis le 11-11-2026, le stop peut valoir « sans stop »
+  et la durée « aucune » (A-541, A-645), écrits tels quels dans la combinatoire. DEPUIS LE 03-12-2026 (lot M, E3-S2,
+  A-1099, A-1220 ①) : la durée porte « aucune » et le réglage « quand jouer » porte « toujours » (sans ligne
+  « quand_jouer », la fiche dit « toujours ») — chaque combinaison a ses sœurs « sans délai » et « toujours »
+  (`soeurs_manquantes`). La fiche existe une seule fois au registre, et la
   colonne `valeur_fiche` dit la même chose qu'elle. Chaque ensemble de valeurs
   ne contient que des codes de l'univers de la fiche, connus du référentiel et
-  non marqués hors univers. La valeur de la fiche figure parmi les valeurs à
+  non marqués hors univers ; une fiche dont l'univers est le mot « composition du
+  jour » (A-780, lot UNIVERS2 du 02-12-2026) n'admet que ce mot, seul, gardé tel
+  quel dans la combinatoire. La valeur de la fiche figure parmi les valeurs à
   essayer. Le fichier de sortie n'existe pas déjà.
 ⑤ SORTIE — Un code de sortie et un fichier. 0 : la combinatoire
   `COMBINATOIRE_<STRATÉGIE>_<ESSAI>.csv` est écrite puis relue conforme ·
@@ -168,7 +173,9 @@ def normaliser(parametre, texte):
       à six décimales au plus · horizon : entier ≥ 1 · univers : codes en majuscules,
       séparés par des virgules, sans doublon dans l'ensemble ; la clé de comparaison
       est la liste TRIÉE des codes, pour que « ENGI,TTE » et « TTE,ENGI » soient le
-      même ensemble.
+      même ensemble ; le mot « composition du jour » (lot UNIVERS2, 02-12-2026),
+      reconnu par le juge via `PREPARER.univers_composition_du_jour` : clé (mot,),
+      texte CONTRATS.UNIVERS_COMPOSITION_DU_JOUR ; mêlé à des codes : None.
     ⑦ UNITÉ — Entrée en pourcents ; sortie en fraction pour tp et sl ; les deux mots restent des mots.
     ⑧ POURQUOI — Un doublon masqué par un espace ou un « .0 » fabriquait des
       versions identiques sous deux numéros (relevé à la relecture du 07-10-2026).
@@ -186,7 +193,7 @@ def normaliser(parametre, texte):
     if parametre == "horizon" and COMMUN.lire_horizon_ou_aucune(t) is COMMUN.HORIZON_AUCUNE:
         return COMMUN.HORIZON_AUCUNE, COMMUN.MOT_DE_L_HORIZON_AUCUNE
     if parametre in ("tp", "sl"):
-        if not FORME_NOMBRE.match(t) or not PREPARER.POURCENT_MINIMUM <= float(t) <= PREPARER.POURCENT_MAXIMUM:
+        if not FORME_NOMBRE.match(t) or not PREPARER.POURCENT_MINIMUM <= float(t) <= COMMUN.pourcent_maximum_du_reglage(parametre):
             return None
         cle = round(float(t), 6)
         return cle, ("%.6f" % (cle / 100)).rstrip("0").rstrip(".")
@@ -195,6 +202,13 @@ def normaliser(parametre, texte):
             return None
         return int(float(t)), str(int(float(t)))
     if parametre == "univers":
+        # LE MOT « COMPOSITION DU JOUR » (lot UNIVERS2, 02-12-2026) : reconnu par le juge, via PREPARER (R-708) ; sa
+        # clé est le mot seul, son texte le mot du contrat ; mêlé à des codes, illisible.
+        compo, motif_compo = PREPARER.univers_composition_du_jour(t)
+        if motif_compo:
+            return None
+        if compo:
+            return (CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,), CONTRAT.UNIVERS_COMPOSITION_DU_JOUR
         codes = [c.strip().upper() for c in t.split(",") if c.strip()]
         if not codes or len(codes) != len(set(codes)) or not all(FORME_CODE.match(c) for c in codes):
             return None
@@ -296,7 +310,15 @@ def verifier(lignes, fiche, codes_connus):
             motifs.append("ligne « %s » : la valeur de la fiche %r manque parmi les valeurs à essayer" % (p, l.get("valeur_fiche")))
         if fiche is not None and f is not None and f[0] != valeur_au_registre(p, fiche):
             motifs.append("ligne « %s » : valeur_fiche %r ne dit pas ce que dit le registre" % (p, l.get("valeur_fiche")))
-        if p == "univers" and fiche is not None:
+        if p == "univers" and fiche is not None and valeur_au_registre("univers", fiche) == (
+                CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,):
+            # LA COMPOSITION DU JOUR (lot UNIVERS2, 02-12-2026) : une seule valeur permise, le mot de la fiche ; un code
+            # ajouté changerait l'univers décidé (A-780)
+            for x in lues:
+                if x is not None and x[0] != (CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,):
+                    motifs.append("ligne « univers » : la fiche demande la composition du jour, seule (A-780) ; "
+                                  "valeur refusée : %s" % ",".join(x[0]))
+        elif p == "univers" and fiche is not None:
             permis = set(valeur_au_registre("univers", fiche) or ()) & codes_connus
             for x in lues:
                 if x is not None and not set(x[0]) <= permis:
@@ -304,7 +326,171 @@ def verifier(lignes, fiche, codes_connus):
                                   % ",".join(sorted(set(x[0]) - permis)))
     if fiche is None:
         motifs.append("la stratégie du tableau est absente du registre")
+    # LES SŒURS « SANS DÉLAI » ET « TOUJOURS » DE CHAQUE COMBINAISON (lot M, E3-S2, A-1099, A-1220 ①)
+    motifs.extend(soeurs_manquantes(lignes, fiche))
     return motifs
+
+
+def soeurs_manquantes(lignes, fiche):
+    """Dit si le tableau ne donnerait pas, à CHAQUE combinaison, sa sœur « sans délai » et sa sœur « toujours ».
+
+    ① RÔLE — E3-S2 et A-1220 ① (lot M) : la combinatoire contient TOUJOURS la version « SANS DÉLAI » (A-1099) et la
+      version « toujours » de chaque combinaison (A-1220).
+    ② CONTEXTE D'APPEL — `verifier`, une fois ; l'épreuve tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py (M4).
+    ③ ENTRÉE — `lignes` : les lignes du tableau des variables · `fiche` : la fiche du registre, ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des motifs (vide si les deux sœurs existent).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la ligne « horizon » doit porter « aucune » parmi ses valeurs à essayer · ② la ligne
+      « quand_jouer », si elle existe, doit porter « toujours » ; sans elle, chaque version garde le réglage de la
+      fiche, qui doit alors être « toujours » (absent au registre = « toujours », comme `valeur_au_registre`).
+      La lecture des mots passe par `normaliser` (COMMUN et MODULE_QUAND_JOUER, R-708).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — DECLINER croise TOUTES les valeurs (produit cartésien) : une valeur présente dans le tableau donne sa
+      sœur à chaque combinaison ; absente, aucune. A-1099 (Jean-Luc, 27-11-2026 à 19h27) : « la liste d'IND-001-RETEST
+      ne l'avait pas » ; A-1220 (Jean-Luc, 03-12-2026 à 14h23) : ce qu'une version restreinte « aurait fait ailleurs »
+      est ce que fait sa sœur « toujours », qui doit donc être jouée. Refuser AVANT de décliner : une combinatoire sans
+      sœur ne se rattrape pas après le jeu.
+    ⑨ CE QUI CLOCHE — ① La combinatoire de C5E10-OBS-V1 (E01, 08-10-2026) n'a pas de durée « aucune » : son tableau
+      serait refusé aujourd'hui ; la combinatoire écrite reste jouable (JOUER ne refait pas ce contrôle) — un fichier
+      écrit à la main échappe donc à ce refus. ② « sans stop » n'est pas exigé ici (A-1099 et A-1220 ne le disent
+      pas) ; il l'est par PREPARER (grille commune, A-1225).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    import MODULE_QUAND_JOUER
+    motifs = []
+    par = {l.get("parametre"): l for l in lignes}
+
+    def cles(parametre):
+        """Rend les clés lues des valeurs à essayer d'une ligne du tableau.
+        ① RÔLE — lire une ligne.
+        ② CONTEXTE D'APPEL — `soeurs_manquantes`.
+        ③ ENTRÉE — `parametre` : le paramètre.
+        ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur : l'ensemble des clés (illisibles ignorées : `verifier` les
+        refuse).
+        [rend: 1]
+        ⑥ TRAITEMENT — `normaliser`.
+        ⑦ UNITÉ — —.
+        ⑧ POURQUOI — R-708.
+        ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+        [sort: non]"""
+        brutes = [v for v in (par[parametre].get("valeurs_a_essayer") or "").split(";") if v.strip()]
+        return {x[0] for x in (normaliser(parametre, v) for v in brutes) if x is not None}
+
+    if "horizon" in par and COMMUN.HORIZON_AUCUNE not in cles("horizon"):
+        motifs.append("ligne « horizon » : la version SANS DÉLAI (« %s ») manque — elle est TOUJOURS dans la liste "
+                      "(A-1099, loi R-505 v2 étape 3, « LA SORTIE » ②)" % COMMUN.MOT_DE_L_HORIZON_AUCUNE)
+    toujours = (MODULE_QUAND_JOUER.TOUJOURS,)
+    if "quand_jouer" in par:
+        if toujours not in cles("quand_jouer"):
+            motifs.append("ligne « quand_jouer » : la version « %s » manque — chaque combinaison garde sa sœur "
+                          "« toujours » (A-1220 ①)" % MODULE_QUAND_JOUER.TOUJOURS)
+    elif fiche is not None and valeur_au_registre("quand_jouer", fiche) != toujours:
+        motifs.append("pas de ligne « quand_jouer » et la fiche porte %r : aucune version « %s » ne serait jouée "
+                      "(A-1220 ①)" % (fiche.get("quand_jouer"), MODULE_QUAND_JOUER.TOUJOURS))
+    return motifs
+
+
+def versions_hors_de_la_declaration(versions, grille):
+    """Rend les versions d'une combinatoire dont un réglage n'est pas dans la grille DÉCLARÉE.
+
+    ① RÔLE — Dire, à UN seul endroit (la normalisation de ce programme, R-708), si une version figure dans la
+      combinatoire déclarée : chacun de ses réglages doit être une valeur de la grille de la déclaration datée.
+    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.versions_non_declarees`, avant tout jeu (E1-VERSIONS-DECLAREES) ; les
+      épreuves du lot M2 (M2-D).
+    ③ ENTRÉE — `versions` : les lignes d'une combinatoire (tp et sl en FRACTION, comme `decliner` les écrit ; horizon ;
+      univers ; quand_jouer s'il y a la colonne) · `grille` : le dictionnaire `grille` de la déclaration (tp et sl en
+      POURCENTS ; « sans stop », « aucune » ; quand_jouer ; univers en liste ou en texte). Exemple réel (déclaration
+      d'IND-001-RETEST du 02-12-2026 19h45) : tp [2, …, 8], sl [1.5, …, 15, « sans stop »], horizon [5, …, 25,
+      « aucune »], quand_jouer [« toujours », « HAUSSE_CALME », …], univers « COMPOSITION DU JOUR ensemble, puis … ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des refus « identifiant — motif », vide si toutes les versions sont déclarées.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① pour tp, sl, horizon, quand_jouer : les clés de `normaliser` des valeurs déclarées ; une liste
+      absente ou une valeur illisible → chaque version refusée (on ne devine pas une grille) ; quand_jouer absent de la
+      grille vaut « toujours » seul · ② univers : une liste → clés de `normaliser` ; un texte → seule la composition du
+      jour, si le texte commence par ce mot · ③ pour chaque version : tp et sl ramenés en pourcents (fraction × 100,
+      six décimales), « quand jouer » absent → « toujours » ; chaque clé doit appartenir aux clés déclarées.
+    ⑦ UNITÉ — Pourcents pour la comparaison de tp et sl ; séances pour horizon.
+    ⑧ POURQUOI — Voir ⑧ de `JOUER_LES_VERSIONS.versions_non_declarees` (A-1199, A-541) ; les CLÉS de `normaliser`
+      et non les textes : « 0.02 » et « 0.020 » sont la même valeur, « HAUSSE+BAISSE » et « BAISSE+HAUSSE » aussi.
+    ⑨ CE QUI CLOCHE — ① L'univers déclaré en TEXTE (« puis chacune des 39 valeurs d'aujourd'hui seule ») ne se lit
+      pas : seule la composition du jour y est reconnue ; une version à une valeur seule est refusée (sens prudent ;
+      le tableau d'IND-001-RETEST E01 ne garde que la composition du jour, choix D-U4). ② Seuls les réglages que la
+      combinatoire porte sont comparés : les réglages du signal ne varient pas encore (A-542).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not isinstance(grille, dict):
+        return ["%s — grille déclarée illisible" % v.get("id_version") for v in versions]
+    cles, defauts = {}, []
+    for p in ("tp", "sl", "horizon", "quand_jouer"):
+        declare = grille.get(p, ["toujours"] if p == "quand_jouer" else None)
+        if not isinstance(declare, list) or not declare:
+            defauts.append("%s : la grille déclarée n'en porte pas de liste" % p)
+            continue
+        lues = [normaliser(p, str(x)) for x in declare]
+        if any(x is None for x in lues):
+            defauts.append("%s : une valeur déclarée est illisible (%r)" % (p, declare))
+            continue
+        cles[p] = {x[0] for x in lues}
+    u = grille.get("univers")
+    if isinstance(u, list):
+        lus = [normaliser("univers", str(x)) for x in u]
+        if any(x is None for x in lus):
+            defauts.append("univers : une valeur déclarée est illisible")
+        else:
+            cles["univers"] = {x[0] for x in lus}
+    elif isinstance(u, str) and u.strip().upper().startswith(CONTRAT.UNIVERS_COMPOSITION_DU_JOUR.upper()):
+        cles["univers"] = {(CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,)}
+    else:
+        defauts.append("univers : la grille déclarée n'en porte ni liste ni la composition du jour")
+    if defauts:
+        return ["%s — %s" % (v.get("id_version"), " ; ".join(defauts)) for v in versions]
+    refus = []
+    for v in versions:
+        motifs = []
+        for p in ("tp", "sl", "horizon", "quand_jouer", "univers"):
+            brut, lu = reglage_d_une_version(v, p)
+            if lu is None or lu[0] not in cles[p]:
+                motifs.append("%s=%s hors de la grille déclarée" % (p, brut))
+        if motifs:
+            refus.append("%s — %s" % (v.get("id_version"), " ; ".join(motifs)))
+    return refus
+
+
+def reglage_d_une_version(v, p):
+    """Rend le texte brut d'un réglage d'une version jouée et sa forme normalisée (`normaliser`).
+    ① RÔLE — LA lecture d'un réglage d'une ligne de combinatoire ou de résultats (tp et sl écrits en FRACTION), à un
+      seul endroit (R-708) : sortie le 03-12-2026 (lot R3B) de `versions_hors_de_la_declaration`, sans changer un geste,
+      pour que la carte des réglages voisins (`AFFICHER_LE_VERDICT.carte_des_reglages_voisins`) lise les versions comme
+      le contrôle de la déclaration.
+    ② CONTEXTE D'APPEL — `versions_hors_de_la_declaration` ; `AFFICHER_LE_VERDICT.carte_des_reglages_voisins`.
+    ③ ENTRÉE — `v` : une ligne (dictionnaire : tp, sl, horizon, quand_jouer, univers) · `p` : un de ces noms.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : le texte brut (« toujours » pour un « quand jouer » vide) ; le rendu de `normaliser` sur
+      ce texte, tp et sl ramenés en pourcents (fraction × 100, six décimales) — None si illisible. Exemple réel
+      (RESULTATS_IND-001-RETEST_E01.csv) : tp « 0.02 » → (« 0.02 », (2.0, « 0.02 »)).
+      [rend: 2]
+    ⑥ TRAITEMENT — Celui des quatre lignes qu'elle remplace dans `versions_hors_de_la_declaration`.
+    ⑦ UNITÉ — Pourcents pour la clé de tp et sl ; séances pour horizon.
+    ⑧ POURQUOI — R-708 : deux lectures d'un même réglage divergent toujours.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    brut = (v.get(p) or "").strip() if p != "quand_jouer" else ((v.get(p) or "").strip() or "toujours")
+    texte = brut
+    if p in ("tp", "sl") and FORME_NOMBRE.match(brut):
+        texte = ("%.6f" % (float(brut) * 100)).rstrip("0").rstrip(".")
+    return brut, normaliser(p, texte)
 
 
 def validation_valable(ligne):
@@ -350,7 +536,9 @@ def valeur_au_registre(parametre, fiche):
       (horizon « aucune »), ou None si la fiche est illisible.
       [rend: 1]
     ⑥ TRAITEMENT — sl « sans stop » par `COMMUN.est_le_mot_du_stop_aucun` ; tp et sl par
-      `PREPARER.pourcents_de` ; horizon par `COMMUN.lire_horizon_ou_aucune` ; univers en majuscules, découpé aux virgules.
+      `PREPARER.pourcents_de` ; horizon par `COMMUN.lire_horizon_ou_aucune` ; univers en majuscules, découpé aux virgules ;
+      le mot « composition du jour » (`PREPARER.univers_composition_du_jour`, depuis le 02-12-2026) → le tuple du seul
+      mot, mêlé à des codes → None.
     ⑦ UNITÉ — Pourcents, séances, mnémoniques.
     ⑧ POURQUOI — Un tableau retouché à la main ne doit pas pouvoir prétendre que la
       fiche dit autre chose que ce qu'elle dit (relecture du 07-10-2026 : une
@@ -369,6 +557,10 @@ def valeur_au_registre(parametre, fiche):
         # « aucune » compris (11-11-2026, A-645) : HORIZON_AUCUNE, la clé que `normaliser` rend pour ce mot
         return COMMUN.lire_horizon_ou_aucune(fiche.get(parametre))
     if parametre == "univers":
+        # la composition du jour (lot UNIVERS2, 02-12-2026) : la clé que `normaliser` rend pour le mot ; mêlé : None
+        compo, motif_compo = PREPARER.univers_composition_du_jour(fiche.get("univers") or "")
+        if compo or motif_compo:
+            return (CONTRAT.UNIVERS_COMPOSITION_DU_JOUR,) if compo else None
         return tuple(sorted(c.strip().upper() for c in (fiche.get("univers") or "").split(",") if c.strip()))
     if parametre == "quand_jouer":   # absent ou vide au registre : « toujours » (lot W2e-FIX)
         import MODULE_QUAND_JOUER

@@ -114,9 +114,10 @@ SABOTAGES = (
     ("S7 JOUER ne passe plus la fiche relue au contrat (M3)", JOUER,
      '        refus_du_contrat = contrat.manques_du_contrat(fiche, base, J=J, mod_pos=mod_pos)\n',
      '        refus_du_contrat = []\n', {"E15", "E24"}),
+    # (02-12-2026, lot UNIVERS2) la boucle des frais vit dans `frais_non_chiffrables` (même texte, moins indenté)
     ("S8 années sans liste dans VALEURS_TTF sautées (ancien choix des années, M2 ③)", CONTRATS,
-     '                    if d[:4] in manquent:\n',
-     '                    if d[:4] in manquent or d[:4] > "2026":\n', {"E5b"}),
+     '            if d[:4] in manquent:\n',
+     '            if d[:4] in manquent or d[:4] > "2026":\n', {"E5b"}),
     # (20-11-2026, RELU e77edfacf : SB, M4, M5) — chacun EXACTEMENT ses épreuves rouges.
     ("S9 JOUER avale ContratImpossible (SB)", JOUER,
      '        print("ARRÊT : le contrat de stratégie n\'a pas pu être contrôlé (R-734) : %s. Rien n\'est joué." % e)\n'
@@ -131,9 +132,10 @@ SABOTAGES = (
      '        print("CONTRÔLE IMPOSSIBLE (R-734) — rien n\'est écrit : le contrat de stratégie n\'a pas pu être contrôlé : %s" % e)\n'
      '        return 2\n',
      '        refus_du_contrat, avis_du_contrat = [], []\n', {"E17"}),
+    # (02-12-2026, lot UNIVERS2) même texte, dans `frais_non_chiffrables` (moins indenté)
     ("S11 le contrat laisse sortir OSError (VALEURS_TTF absent)", CONTRATS,
-     '                    except (ValueError, OSError) as e:  # barème',
-     '                    except ValueError as e:  # barème', {"E18"}),
+     '                except (ValueError, OSError) as e:  # barème',
+     '                except ValueError as e:  # barème', {"E18"}),
     ("S12 le juge rend 1 quand la porte n'a pas pu tourner (M4)", JUGE,
      '            print("ARRET (A-919) : la chaîne de %s n\'a pas pu être vérifiée : %s. Rien n\'est juge." % (cible, _e))\n'
      '            return 2\n',
@@ -200,7 +202,7 @@ def sonde(programmes, A, B, C, D, E, F, G):
     ③ ENTRÉE — `programmes` : le dossier programmes/ de la copie A ; `A` à `G` : les sept racines copiées.
     ④ CONDITIONS D'ENTRÉE — Les copies faites par `copier`.
     ⑤ SORTIE — Aucune valeur rendue ; un JSON affiché sur la sortie standard. [rend: 0]
-    ⑥ TRAITEMENT — E1 fiches complètes · E2 C5-EI-RETEST · E3 MA200-S1 · E4 « +150% » · E5 AIR sans ligne 2025 (B) ·
+    ⑥ TRAITEMENT — E1 fiches complètes · E2 C5-EI-RETEST · E3 MA200-S1 · E4 « +150% » (aucun refus ni avis, A-1150) · E5 AIR sans ligne 2025 (B) ·
       E6 période « banane » et univers « TTE,ZZZ » ensemble · E7 « sans stop » au soir / au labo · E8 module absent ·
       E8b un réglage de signal nommé « periode » (vraie fiche IND-001-RETEST, réglage « inconnu » ajouté) ·
       E9 référentiel absent (C) · E10 forme du contrat · E11 PREPARER ⓪ · E12 porte du juge · ajoutées le 19-11-2026
@@ -266,10 +268,12 @@ def sonde(programmes, A, B, C, D, E, F, G):
     e("E3 MA200-S1 refusée sur l'univers « A TRANCHER »", e3)
 
     def e4():
+        # DEPUIS LE 02-12-2026 (A-1150, décision de Jean-Luc à 13h29 : « Aucune borne haute pour l'objectif ») : ni refus
+        # ni avis. Avant : un avis (borne de la grille, 50 %, jamais décidée pour la fiche).
         f = dict(fiches["C5E10-QA-V1"], tp="+150%")
         r, a = m(f), CT.avis_du_contrat(f, J=J)
-        return r == [] and any(x.startswith("tp : AVIS") for x in a), "refus %s · avis %s" % (r, a)
-    e("E4 tp « +150% » : un avis, aucun refus", e4)
+        return r == [] and not any(x.startswith("tp") for x in a), "refus %s · avis %s" % (r, a)
+    e("E4 tp « +150% » : aucun refus, aucun avis (A-1150)", e4)
 
     def e5():
         r = m(fiches["C5-EI-PARAMS"], B)

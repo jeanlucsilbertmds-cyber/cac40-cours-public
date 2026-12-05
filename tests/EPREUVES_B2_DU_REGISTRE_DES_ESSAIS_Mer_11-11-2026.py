@@ -43,7 +43,10 @@ import csv, importlib.util, json, os, shutil, subprocess, sys, tempfile
 
 ICI = os.path.abspath(__file__)
 ESSAIS = "programmes/TENIR_LE_REGISTRE_DES_ESSAIS.py"
-VOISINS = ("programmes/CONTRATS_DES_FICHIERS.py", "programmes/COMMUN.py", "programmes/JUGE_DES_STRATEGIES.py")
+VOISINS = ("programmes/CONTRATS_DES_FICHIERS.py", "programmes/COMMUN.py", "programmes/JUGE_DES_STRATEGIES.py",
+           # (lot M1FUS7) le registre des essais lit la marque de moulinette par VERIFIER_LA_CHAINE.marque_de depuis
+           # le lot M1FUS6 (`_unite_du_regard`, importé du DOSSIER DU MODULE) : la copie doit le porter
+           "programmes/VERIFIER_LA_CHAINE.py", "programmes/MODULE_QUAND_JOUER.py")
 CONTRAT = VOISINS[0]
 
 # LES SABOTAGES : (fichier, texte présent UNE fois, remplacement). Chacun retire ce qu'un cas teste.

@@ -79,8 +79,9 @@ SABOTAGES = {
     "S07_version_sans_operation_comptee": [(JV_, "        if not terminees[vid]:\n",
                                             "        if not terminees[vid] and False:\n")],
     "S08_lecteur_sans_frontiere": [(KR_, 'if frontiere is not None and ligne["date"] >= frontiere:', "if False:")],
-    "S09_lecteur_accepte_les_doublons": [(KR_, '                if ligne["date"] in d:\n                    return None, "date en double',
-                                          '                if False:\n                    return None, "date en double')],
+    "S09_lecteur_accepte_les_doublons": [(KR_, '            if ligne["date"] in d:\n                return None, "date en double',
+                                          '            if False:\n                return None, "date en double')],
+    # (S09 recalé le 05-12-2026, A-1294 : la boucle vit dans `_lire_les_lignes`, un niveau moins profond)
     "S10_lecteur_sans_controle_d_en_tete": [(KR_, "if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
                                              "if False:")],
     "S11_sortie_au_lendemain_dans_la_courbe": [("MODULE_COURBE_DU_COMPTE.py", "            if j == i1:\n",
@@ -217,7 +218,9 @@ def cas(prog, racine, materiau):
     par_v = {}
     for vid, d, g in lignes:
         par_v.setdefault(vid, {})[d] = par_v.get(vid, {}).get(d, 0.0) + g
-    terminees = {vid: [o for o in o_r[0] if not MJ.est_non_terminee(o)] for vid, o_r in mat["ops"].items()}
+    # A-1154 (Jean-Luc, 02-12-2026 à 16h04, remplace A-1108) : les positions non terminées sont dans la série, au dernier
+    # cours ; l'oracle prend donc TOUTES les opérations (le nom de la variable est gardé)
+    terminees = {vid: list(o_r[0]) for vid, o_r in mat["ops"].items()}
     fin_attendue = max(o["date_sortie"] for os_ in terminees.values() for o in os_)
     cal = sorted({b["date"] for c in mat["cles"] for b in mat["cours_du_jeu"].get(c, [])
                   if mat["debut"] <= b["date"] <= fin_attendue})
@@ -338,13 +341,21 @@ def cas(prog, racine, materiau):
             os.makedirs(os.path.join(tmp6, "donnees"))
             shutil.copy(os.path.join(racine, "donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"),
                         os.path.join(tmp6, "donnees"))
-            f_j = os.path.join(tmp6, CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id="FICTIVE-SERIESK"))
-            os.makedirs(os.path.dirname(f_j))
+            # A-1294 (05-12-2026) : le juge lit un RELEVÉ de morceaux ; la chaîne d'épreuve et son morceau sont posés
+            # par l'outil unique (tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py), qui appelle l'écrivain officiel
+            import importlib.util
+            import VERIFIER_LA_CHAINE as VC
+            spec = importlib.util.spec_from_file_location(
+                "poser_t6", os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils",
+                                         "POSER_DES_SERIES_EN_MORCEAUX.py"))
+            outil = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(outil)
             tte = set(mat["tte"])
-            prov = JV.ecrire_les_series(f_j, [l for l in lignes if l[0] in tte] +
-                                        [[mat["tte"][0], d, 0.0] for d in cal if d not in par_v[mat["tte"][0]]
-                                         and not any(d in par_v[v] for v in tte)], CT)
-            os.replace(prov, f_j)
+            outil.poser(tmp6, VC.dossier(tmp6, "FICTIVE", "SERIESK"),
+                        [[l for l in lignes if l[0] in tte] + [[mat["tte"][0], d, 0.0] for d in cal
+                                                               if d not in par_v[mat["tte"][0]]
+                                                               and not any(d in par_v[v] for v in tte)]],
+                        ["FICTIVE-SERIESK"], K, VC, CT)
             X, raison = K.lire_les_series_des_versions_envoyees(tmp6, "FICTIVE-SERIESK")
             ok("T6a le juge relit une série par version TTE avec opérations", X is not None and len(X) == len(tte),
                (raison, None if X is None else len(X)))

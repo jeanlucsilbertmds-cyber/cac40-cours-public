@@ -6,7 +6,8 @@ rendements passés, aucun ordre réel n'est jamais passé.
 LE SENS EN TÊTE — R-505 version 2, étape 5 (texte accepté par Jean-Luc le 27-11-2026 à 18h38) : « LA PROBABILITÉ DE
 SURAPPRENTISSAGE, calculée sur les 70 % sur toutes les versions, est reportée dans le verdict — EXIGÉE : au-dessus du
 seuil, la stratégie n'est pas validée » ; seuil de départ 0,05, la valeur de l'article (décision de Jean-Luc du
-27-11-2026 à 18h53, « 1 », BACKLOG A-1093 ; A-654, A-1066). Ce module porte l'algorithme de l'article, transcrit pas à
+27-11-2026 à 18h53, « 1 », BACKLOG A-1093 ; A-654, A-1066), FIGÉ à 0,30 après le banc B2 (décision de Jean-Luc du
+02-12-2026 à 17h20, « Ok pour le 1, figé le 0,30 », A-1157). Ce module porte l'algorithme de l'article, transcrit pas à
 pas et éprouvé contre lui ; il ne décide rien : la grille de `MODULE_JUGEMENT` compare la PBO au seuil
 `surapprentissage_maximum`, que la porte du juge lit dans `donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv`.
 
@@ -29,8 +30,10 @@ pas et éprouvé contre lui ; il ne décide rien : la grille de `MODULE_JUGEMENT
   de lignes égales ; elle tire 1 000 coupures au hasard au lieu des 12 870 ; elle rend 0,0, la meilleure valeur, quand
   rien n'est mesuré (son ⑨ ①) ; son seuil 0,30 (GRILLE-26-04) est sans source (A-1093). Elle reste en place, inchangée
   (R-751 ⑩ : rien ne se supprime sans accord).
-⑨ CE QUI CLOCHE — ① La matrice des 70 % n'existe pas encore (A-1071, W2b) : aucun appelant réel ; la porte du juge n'a
-  pas de mesureur de surapprentissage (`CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE`), la grille rend le contrôle INCONNU.
+⑨ CE QUI CLOCHE — ① DEPUIS LE LOT M1FUS3 (03-12-2026), la porte du juge a un mesureur de surapprentissage
+  (`JUGER_UNE_FICHE._surapprentissage`, déclaré dans `CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE`), qui lit la matrice des
+  70 % dans les séries quotidiennes de l'envoi (lot SERIESK) ; son unité (gain ÷ un jeton) n'est pas celle du banc
+  (gain ÷ capital engagé) : voir son ⑨. Le circuit du soir ne l'importe toujours pas.
   ② Les égalités ne sont pas traitées par l'article ; ce module prend le choix le plus sévère (voir la fonction).
   ③ Les cas d'essai publiés de l'article sont reproduits dans leurs fourchettes, sauf deux cas « faible
   surapprentissage » qui sortent un peu SOUS la fourchette publiée (épreuve E6, écart affiché, non expliqué).
@@ -164,10 +167,10 @@ def mesurer_le_surapprentissage(matrice_des_70):
     ① RÔLE — Le mesureur du contrôle 5 : « LA PROBABILITÉ DE SURAPPRENTISSAGE, calculée sur les 70 % sur toutes les
       versions, est reportée dans le verdict — EXIGÉE : au-dessus du seuil, la stratégie n'est pas validée » (R-505 v2,
       étape 5 ; décisions de Jean-Luc du 31-10-2026 à 17h35, n°30, du 01-11-2026 à 13h23, n°109, et du 27-11-2026 à
-      18h47 et 18h53, A-1093). La grille compare la PBO au seuil `surapprentissage_maximum`, que la porte du juge lit
+      18h47 et 18h53, A-1093 ; seuil FIGÉ à 0,30 le 02-12-2026 à 17h20, A-1157). La grille compare la PBO au seuil `surapprentissage_maximum`, que la porte du juge lit
       dans le fichier des seuils en attente (`MODULE_JUGEMENT.table_des_seuils_en_attente`).
-    ② CONTEXTE D'APPEL — Au 27-11-2026 : les épreuves et le banc. PAS ENCORE la porte ni la moulinette : la moulinette
-      ne rend que des lignes de résultats par version, pas les séries quotidiennes que la PBO découpe (A-1071, W2b).
+    ② CONTEXTE D'APPEL — Les épreuves ; depuis le 03-12-2026 (lot M1FUS3), la porte du juge par
+      `JUGER_UNE_FICHE._surapprentissage`, sur les séries quotidiennes de l'envoi (lot SERIESK).
     ③ ENTRÉE — `matrice_des_70` : séances × versions, le rendement quotidien du compte de CHAQUE version essayée sur
       les 70 % (une FRACTION par séance), toutes les colonnes sur les mêmes séances.
     ④ CONDITIONS D'ENTRÉE — Celles de `probabilite_de_surapprentissage`.
@@ -180,7 +183,7 @@ def mesurer_le_surapprentissage(matrice_des_70):
     ⑦ UNITÉ — PBO : fraction entre 0 et 1 ; nombre d'essais : nombre de versions.
     ⑧ POURQUOI — `nombre_d_essais` est le nombre de VERSIONS ESSAYÉES (toutes les colonnes), et non k : la loi calcule
       la PBO « sur TOUTES les versions essayées » ; la grille exige qu'il ne soit pas inférieur à k (lecture D2 de B).
-    ⑨ CE QUI CLOCHE — La matrice des 70 % n'existe pas encore (W2b) : aucun appelant réel.
+    ⑨ CE QUI CLOCHE — La matrice que la porte lui passe est en gain ÷ un jeton (⑨ de `JUGER_UNE_FICHE._surapprentissage`).
     ⑩ EFFET — Charge numpy au premier appel.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]

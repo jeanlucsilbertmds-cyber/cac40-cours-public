@@ -47,7 +47,8 @@ USAGE
   VRAI juge n'est pas jouée (doublure) : C11b appelle `V.motifs` comme elle, avec une version visée. ⑤ La doublure de
   JOUER découpe par la VRAIE fonction `JOUER_LES_VERSIONS.tranche` de la source, et sa doublure d'assemblage refuse un
   doublon ou un manque comme la vraie (MINEUR de L-3) ; elle LIT la tranche par la VRAIE
-  `JOUER_LES_VERSIONS.lire_la_tranche` (L-12). C16 n'a PAS de sabotage propre : la doublure vit dans l'épreuve, pas
+  `JOUER_LES_VERSIONS.lire_la_tranche` (L-12). Depuis le lot SERIESTR (02-12-2026), elle écrit les séries quotidiennes
+  à côté de chaque tranche et son assemblage les exige et les réunit, comme le vrai (lot SERIESK). C16 n'a PAS de sabotage propre : la doublure vit dans l'épreuve, pas
   dans programmes/ (accepté par le superviseur R-759 du 25-11-2026, Q5). ⑥ L-11 et C13 FERMÉS par la décision de Jean-Luc
   du 25-11-2026 à 15h09 (« 1 » à « graver au contrat les empreintes du code de C5 ») : la référence de la famille est
   l'ensemble FIGÉ de CONTRATS.CODE_DES_FAMILLES_DEJA_JOUEES ; C13 (lignes C5E10-QA-V1 retirées) et C13b (une ligne
@@ -58,6 +59,16 @@ USAGE
 ⑩ EFFET — Écrit sous le dossier de travail seulement.
 ⑪ TERMINAISON — Chaque lancement est borné à 120 s. [sort: oui — code]
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve du lanceur : copie jetable, fiche d'épreuve (lot P, réunion 2)"
 import hashlib
 import json
 import os
@@ -111,15 +122,30 @@ if sys.argv[1] == "--assembler":
     ids = [l["id_version"] for l in lire(comb)]
     if len(par_id) != len(toutes) or set(par_id) != set(ids):
         print("doublure : assemblage refusé, version en double ou manquante"); sys.exit(1)
-    ecrire(sortie, [par_id[i] for i in ids])
-    # depuis le lot SERIESK (02-12-2026, A-1082) le vrai assemblage écrit À CÔTÉ les séries quotidiennes, que
-    # l'enchaîneur (étape juger) pose pour k ; la doublure écrit ce fichier au nom et à l'en-tête du CONTRAT (R-708),
-    # gains nuls (aucun cours réel n'est lu)
+    # depuis le lot SERIESK (02-12-2026, A-1082) le vrai assemblage RÉUNIT, à côté du fichier assemblé, les séries
+    # quotidiennes écrites à côté de CHAQUE tranche, et refuse une tranche sans séries ; l'enchaîneur (étape juger) les
+    # pose pour k. Depuis le lot SERIESTR (02-12-2026), la doublure fait de même : nom et en-tête lus au CONTRAT
+    # (R-708), refus d'une tranche sans séries, d'une série d'une version hors de sa tranche, et d'un fichier de séries
+    # déjà présent (rien n'est écrasé) — sinon le transport des tranches sans leurs séries restait vert (panne M1PREP).
     import CONTRATS_DES_FICHIERS as C
-    with open(C.chemin_des_series_a_cote(sortie), "w", newline="") as fh:
+    series = {}
+    for t in tranches:
+        f_s = C.chemin_des_series_a_cote(t)
+        if not os.path.isfile(f_s):
+            print("doublure : séries de la tranche absentes (%s)" % f_s); sys.exit(1)
+        dans = {l["id_version"] for l in lire(t)}
+        for l in lire(f_s):
+            if l["id_version"] not in dans:
+                print("doublure : série d'une version hors de sa tranche (%s)" % l["id_version"]); sys.exit(1)
+            series.setdefault(l["id_version"], []).append([l["id_version"], l["date"], l["gain_eur"]])
+    f_series = C.chemin_des_series_a_cote(sortie)
+    if os.path.exists(f_series):
+        print("doublure : le fichier des séries existe déjà"); sys.exit(1)
+    ecrire(sortie, [par_id[i] for i in ids])
+    with open(f_series, "w", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(C.SERIE_D_UNE_VERSION_ENVOYEE)
-        w.writerows([i, "2024-01-02", 0.0] for i in ids)
+        w.writerows(l for i in ids for l in series.get(i, []))
     sys.exit(0)
 comb, sortie, tranche = sys.argv[2], sys.argv[3], sys.argv[4]
 try:
@@ -132,7 +158,16 @@ cours = lire(os.path.join("donnees", "cours_factices_2024.csv"))
 if any(c["date"] < "2024-01-01" for c in cours):
     print("doublure : date d'avant 2024 refusée"); sys.exit(3)
 somme = sum(float(c["cloture"]) for c in cours)
-ecrire(sortie, [dict(l, gain=round(somme * float(l["tp"]) / 1000, 2)) for l in decouper(lire(comb), k, n)])
+jouees = [dict(l, gain=round(somme * float(l["tp"]) / 1000, 2)) for l in decouper(lire(comb), k, n)]
+ecrire(sortie, jouees)
+# LES SÉRIES À CÔTÉ DE LA TRANCHE, comme le vrai JOUER hors essai déclaré (lot SERIESK) : une ligne par version, au nom
+# et à l'en-tête du CONTRAT ; le fichier SANS_SERIES_JOUER_<k> dans la copie les fait omettre (épreuve de DECOUPER).
+if not os.path.exists("SANS_SERIES_JOUER_%d" % k):
+    import CONTRATS_DES_FICHIERS as C
+    with open(C.chemin_des_series_a_cote(sortie), "w", newline="") as fh:
+        w = csv.writer(fh, lineterminator="\n")
+        w.writerow(C.SERIE_D_UNE_VERSION_ENVOYEE)
+        w.writerows([l["id_version"], "2024-01-02", repr(float(l["gain"]))] for l in jouees)
 ''',
     "TRIER_LES_VARIANTES.py": r'''
 import csv, sys

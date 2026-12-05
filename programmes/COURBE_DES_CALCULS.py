@@ -451,7 +451,7 @@ def main(argv):
     ① RÔLE — La mesure, à la main, de ce que la courbe change pour le juge : le chiffre du chemin critique du point ③
       (les fausses chutes visibles du juge), et la nature mesurée du fichier.
     ② CONTEXTE D'APPEL — Le bloc final. Exemple :
-      python3 programmes/COURBE_DES_CALCULS.py . temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv
+      python3 programmes/COURBE_DES_CALCULS.py . archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv
     ③ ENTRÉE — `argv` : la racine, et le fichier des cours relatif à la racine (par défaut celui du lecteur).
     ④ CONDITIONS D'ENTRÉE — Celles de `LIRE_LES_COURS.lire` et de `lire_les_operations`.
     ⑤ SORTIE — UNE valeur : le code de sortie — 0 quand la mesure a tourné (c'est une mesure, pas un contrôle : elle ne

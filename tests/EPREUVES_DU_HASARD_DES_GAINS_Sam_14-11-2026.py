@@ -51,8 +51,13 @@ MODULE = "programmes/MODULE_JUGEMENT.py"
 VOISINS = ("programmes/CONTRATS_DES_FICHIERS.py", "programmes/COMMUN.py")
 TABLEAU_C5 = "donnees/TABLEAU_100_TRADES_C5E10_Sam_01-08-2026_23h35.csv"
 # VALEURS FIGÉES le 14-11-2026 sur la livraison (vraie série des 100 opérations de C5) : voir l'en-tête, ⑧.
-P_C5_SEUIL_DE_LA_LOI = 0.012791813239526703      # 40 tirages « aussi bien » sur 3 127, au seuil 0,05 ÷ 69
-P_C5_SEUIL_005 = 0.012                           # 40 sur 3 333, au seuil 0,05
+# REFIGÉES LE 03-12-2026 (lot D, essai-lot-D) : le tableau des 100 trades est refait avec les dividendes (R-113 ;
+# décision A-656 de Jean-Luc du 31-10-2026 à 18h49, « 1 ») — trois lignes changent (Bureau Veritas 2025-06-19 :
+# −2 800,00 → −161,11 ; Bureau Veritas 2025-06-23 : −2 800,00 → −1 268,19 ; Vinci 2025-10-07 : 3 700,00 inchangé,
+# sortie un jour plus tôt). Avant : 0.012791813239526703 (40 tirages sur 3 127) et 0.012 (40 sur 3 333). Le minimum
+# (H1c) ne change pas : 39 perdantes sur 100, comme avant.
+P_C5_SEUIL_DE_LA_LOI = 0.01077295987072448       # tableau refait avec les dividendes (lot D), seuil 0,05 ÷ 69
+P_C5_SEUIL_005 = 0.009                           # même tableau, seuil 0,05
 MINIMUM_C5_SEUIL_DE_LA_LOI = 15                  # q = 39 perdantes / 100 → ln(0,05 ÷ 69) ÷ ln(0,61) = 14,63 → 15 (A-782)
 
 # LES SABOTAGES : (fichier, texte présent UNE fois, remplacement). Chacun retire ce qu'un cas teste.
@@ -130,6 +135,15 @@ def ops_c5(racine):
     with open(os.path.join(racine, TABLEAU_C5), encoding="utf-8") as f:
         return [{"net": float(r["net_eur"].replace(",", ".")), "date_entree": r["date_entree"],
                  "date_sortie": r["date_sortie"], "valeur": r["valeur"]} for r in csv.DictReader(f, delimiter=";")]
+
+
+def _glissement_nul(ops):
+    """Rend des copies des opérations avec `net_glissement_paye` = `net` (glissement posé nul, DIT).
+    ① RÔLE — réunion 3 (exigence 2 du superviseur de la réunion 2) : la grille est STRICTE — une opération sans la case
+    est refusée (INCONNU), jamais jugée en silence sur ses frais seuls. Pour les opérations FABRIQUÉES, le glissement
+    est nul par construction ; pour les 100 VRAIES opérations de C5 (`ops_c5`, H8), il n'est PAS MESURÉ sur le tableau
+    du 01-08-2026 et il est POSÉ nul (N23 du superviseur de la réunion 3). [rend: 1] [sort: non]"""
+    return [dict(o, net_glissement_paye=o["net"]) if isinstance(o, dict) else o for o in ops]
 
 
 def ops_espacees(gains, pas=5, debut="2030-01-01", duree=2):
@@ -285,16 +299,19 @@ def cas(copie, racine):
 
     def h8():   # la grille appelle les deux fonctions (vraie table de R-505, vraie série, k = 69)
         t = J.table_de_la_loi(open(os.path.join(racine, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8").read())
-        r = J.grille_de_validation(t, "1", 69, ops=c5, point_mort_pct=43.1, declaration_manquants=[],
+        r = J.grille_de_validation(t, "1", 69, ops=_glissement_nul(c5), point_mort_pct=43.1, declaration_manquants=[],
                                    seances_hors_examen=0, regards_anterieurs=[])
         c4, c5_ = r["controles"]["observations_independantes"], r["controles"]["gain_bat_zero"]
-        ok("H8 grille, ⑤ : le p est celui de la fonction (%r), comparé au seuil 0,05 ÷ 69 → BLOQUE" % P_C5_SEUIL_DE_LA_LOI,
+        # N23 du superviseur de la réunion 3 : ces 100 opérations sont VRAIES ; leur glissement n'est pas mesuré sur ce
+        # tableau du 01-08-2026, il est posé nul par `_glissement_nul` — la preuve porte sur le calcul, pas sur ce gain
+        ok("H8 grille, ⑤ (vraies opérations de C5, glissement non mesuré sur ce tableau du 01-08-2026, posé nul) : le p "
+           "est celui de la fonction (%r), comparé au seuil 0,05 ÷ 69 → BLOQUE" % P_C5_SEUIL_DE_LA_LOI,
            c5_["valeur"] == P_C5_SEUIL_DE_LA_LOI and c5_["etat"] == "BLOQUE", "%r %s" % (c5_["valeur"], c5_["etat"]))
         ok("H8b grille, ④ : le minimum est calculé (15), pas 30 ; 52 observations retenues → PASSE",
            c4["seuil"] == MINIMUM_C5_SEUIL_DE_LA_LOI and c4["etat"] == "PASSE", "%r %r %s" % (c4["seuil"], c4["valeur"],
                                                                                          c4["etat"]))
         vingt = ops_espacees([900, 900, 900, -300] * 5)
-        r = J.grille_de_validation(t, "1", 1, ops=vingt, point_mort_pct=40.0, declaration_manquants=[],
+        r = J.grille_de_validation(t, "1", 1, ops=_glissement_nul(vingt), point_mort_pct=40.0, declaration_manquants=[],
                                    seances_hors_examen=0, regards_anterieurs=[])
         c4 = r["controles"]["observations_independantes"]
         ok("H8c grille, ④ : 20 observations, q = 1/4, seuil 0,05 → minimum 11 → PASSE (le « 30 » aurait bloqué)",
@@ -303,7 +320,7 @@ def cas(copie, racine):
         # 0,000018 mesuré par Cowork sur une série de cette forme) : seul le ④ empêche la validation, c'est le cas pour
         # lequel A-782 a créé le minimum. Le ④ doit être INCONNU (minimum infini) et être le premier contrôle qui bloque.
         gagnantes = ops_espacees([500.0 + (37 * i) % 400 for i in range(40)], pas=9)
-        r = J.grille_de_validation(t, "1", 69, ops=gagnantes, point_mort_pct=40.0, declaration_manquants=[],
+        r = J.grille_de_validation(t, "1", 69, ops=_glissement_nul(gagnantes), point_mort_pct=40.0, declaration_manquants=[],
                                    seances_hors_examen=0, regards_anterieurs=[])
         c4, c5_ = r["controles"]["observations_independantes"], r["controles"]["gain_bat_zero"]
         ok("H8d grille, toutes gagnantes (40 sur un an, k = 69) : ⑤ PASSE mais ④ INCONNU (minimum infini), premier "
@@ -315,7 +332,7 @@ def cas(copie, racine):
         # C-2 (relecture Cowork du 14-11-2026) : 39 opérations sur 39 jours, moins de 5 blocs de 28 jours, à travers la
         # GRILLE (H7 et H13 n'éprouvent que la fonction) : ⑤ INCONNU, jamais validée.
         courte = ops_espacees([900, -300, 900] * 13, pas=1)
-        r = J.grille_de_validation(t, "1", 1, ops=courte, point_mort_pct=40.0, declaration_manquants=[],
+        r = J.grille_de_validation(t, "1", 1, ops=_glissement_nul(courte), point_mort_pct=40.0, declaration_manquants=[],
                                    seances_hors_examen=0, regards_anterieurs=[])
         c5_ = r["controles"]["gain_bat_zero"]
         ok("H8e grille, période de 39 jours (moins de 5 blocs) : ⑤ INCONNU, jamais Validée",

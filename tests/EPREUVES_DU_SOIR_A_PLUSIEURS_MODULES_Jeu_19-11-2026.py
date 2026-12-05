@@ -299,6 +299,44 @@ SABOTAGES = [
 ]
 
 
+def univers_ecrit_pour_le_soir(base, reg0):
+    """Rend la case univers à poser sur IND-001-RETEST dans la copie : {} si la fiche porte un univers écrit.
+
+    ① RÔLE — Garder à cette épreuve son sujet (le soir à plusieurs modules) depuis que la vraie fiche d'IND-001-RETEST
+      porte l'univers « COMPOSITION DU JOUR » (lot UNIVERS2, 02-12-2026, A-780), que le soir ne sait pas lire : il met
+      la fiche à part (« mnémonique(s) absent(s) du référentiel : COMPOSITION DU JOUR »), mesuré le 02-12-2026.
+    ② CONTEXTE D'APPEL — `main`, une fois, pour le registre « IND-001-RETEST en QA ».
+    ③ ENTRÉE — `base` : la copie · `reg0` : le texte du registre de la copie.
+    ④ CONDITIONS D'ENTRÉE — Un seul référentiel des valeurs dans donnees/ de la copie.
+    ⑤ SORTIE — UNE valeur : {} si la dernière ligne d'IND-001-RETEST porte un univers écrit ; sinon {« univers » : les
+      mnémoniques du référentiel non marqués hors univers, dans son ordre, séparés par des virgules} — les valeurs
+      d'aujourd'hui, ce que la fiche portait avant le 02-12-2026 (39 codes, dont LVMH, STELLANTIS et VEOLIA).
+      [rend: 1]
+    ⑥ TRAITEMENT — lire la dernière ligne d'IND-001-RETEST ; reconnaître le mot par le juge de la copie
+      (`est_la_composition_du_jour`, R-708) ; lire le référentiel.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Les cas M1 à M5 attribuent les signaux RSI du 2026-01-21 (LVMH, STELLANTIS) à IND-001-RETEST et
+      vérifient que VEOLIA, aussi dans son univers, ne lui va pas : ils exigent un univers écrit qui les porte.
+    ⑨ CE QUI CLOCHE — Le soir ne sait pas jouer la composition du jour : si IND-001-RETEST passait en QA, elle serait
+      mise à part chaque soir (non tue). Consigné au BACKLOG par la note du lot UNIVERS2.
+    ⑩ EFFET — Lit deux fichiers de la copie ; charge le juge de la copie.
+    ⑪ TERMINAISON — Rend la main, ou lève (référentiel absent ou double, fiche absente).
+      [sort: non]
+    """
+    sys.path.insert(0, os.path.join(base, "programmes"))
+    import JUGE_DES_STRATEGIES as J_copie
+    fiche = [r for r in csv.DictReader(io.StringIO(reg0)) if r["id"] == IND][-1]
+    if not J_copie.est_la_composition_du_jour(fiche["univers"]):
+        return {}
+    refs = [x for x in os.listdir(os.path.join(base, "donnees")) if x.startswith("REFERENTIEL_VALEURS")]
+    if len(refs) != 1:
+        raise OSError("référentiel des valeurs : %d fichier(s) dans donnees/ de la copie" % len(refs))
+    lignes = [l for l in open(os.path.join(base, "donnees", refs[0]), encoding="utf-8-sig") if not l.startswith("#")]
+    codes = [(r.get("mnemonique") or "").strip() for r in csv.DictReader(lignes)
+             if (r.get("mnemonique") or "").strip() and not (r.get("hors_univers") or "").strip()]
+    return {"univers": ",".join(codes)}
+
+
 def main():
     """Joue les cas, puis les sabotages. ① RÔLE — Le programme. ② CONTEXTE D'APPEL — la ligne de commande.
     ③ ENTRÉE — RACINE, SABOTER. ④ CONDITIONS D'ENTRÉE — celles du fichier. ⑤ SORTIE — UNE valeur, le code (voir ⑤ du
@@ -313,7 +351,7 @@ def main():
         return 2
     try:
         reg0 = open(os.path.join(base, REG), encoding="utf-8").read()
-        reg_ind_qa = changer(reg0, IND, {"etat_vie": "QA"})
+        reg_ind_qa = changer(reg0, IND, dict({"etat_vie": "QA"}, **univers_ecrit_pour_le_soir(base, reg0)))
         pos_vide = open(os.path.join(base, POS), encoding="utf-8").readline()
         jou_vide = open(os.path.join(base, JOU), encoding="utf-8").readline()
         textes0 = {f: open(os.path.join(base, f), encoding="utf-8").read() for f in (CTR, DET, TEN, RAD)}

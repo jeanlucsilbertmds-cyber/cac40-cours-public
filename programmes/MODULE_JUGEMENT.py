@@ -58,7 +58,9 @@ CE QU'IL AJOUTE, ET QUI MANQUAIT
   appelant aujourd'hui est `tests/EPREUVES_DES_EPOQUES_Jeu_05-11-2026.py`, le juge de la loi (lot JG)
   les branchera). Le 14-11-2026 (A-782, A-786), deux s'ajoutent pour R-505 ④ et ⑤ :
   `probabilite_que_le_gain_soit_du_hasard` et `minimum_d_observations`, appelées par
-  `grille_de_validation`. Lancé en ligne de commande : il SORT DU
+  `grille_de_validation`. Le 04-12-2026 (A-1252), `beta_incomplete_regularisee` SORT de
+  `loi_de_student_inferieure` pour être partagée avec le test du signe (R-708 ; le compte de
+  quinze n'a pas été tenu à jour par les lots suivants). Lancé en ligne de commande : il SORT DU
   PROGRAMME avec 0 si tous les contrôles de calibrage passent, 1 si l'un
   échoue, après avoir affiché une ligne par contrôle.
 ⑥ TRAITEMENT — ① poser le capital simulé, les frais de repli et la graine de
@@ -516,7 +518,8 @@ def _exiger_des_fractions(tp, sl):
       si elle vaut `None` · ③ la convertir en nombre et prendre sa valeur
       absolue · ④ lever si cette valeur atteint ou dépasse 1,0, en nommant le
       paramètre fautif et en indiquant la fonction à employer pour des
-      pourcents.
+      pourcents. Depuis le 02-12-2026 (A-1150) : la perte acceptée seule, et
+      seulement au-delà de 1,0.
     ⑦ UNITÉ — Elle contrôle que les valeurs reçues sont des FRACTIONS, c'est-à-dire
       strictement comprises entre −1 et 1 hors bornes.
     ⑧ POURQUOI — Un nom de fonction est une convention, et une convention ne
@@ -526,6 +529,10 @@ def _exiger_des_fractions(tp, sl):
       arrêté. Allonger le nom rendait l'erreur moins probable ; cette fonction
       la rend impossible au-dessus de 1,0.
     ⑨ CE QUI CLOCHE —
+      ⓪ (02-12-2026, A-1150, E1-D4) ELLE NE GARDE PLUS L'OBJECTIF : un objectif
+      de 100 % ou plus est une décision de Jean-Luc, pas une erreur d'unité ; un
+      appel qui passerait 4.0 pour +4 % en objectif n'est plus arrêté ici. La
+      perte acceptée n'est refusée qu'au-delà de 1,0 (100 % pile admis).
       ① Elle ne ferme que la moitié bruyante, et le fichier le dit déjà en
       commentaire sans que ce soit fermé. Un objectif de +0,9 % écrit `0.9` au
       lieu de `0.009` ne déclenche rien. Mesuré le 19-09-2026 avec les frais
@@ -574,12 +581,38 @@ def _exiger_des_fractions(tp, sl):
     # CE QUI LA FERMERAIT VRAIMENT : que l unite voyage DANS LA VALEUR, pas
     # seulement dans le nom de la fonction. Ce n est pas une ligne, c est un
     # changement de type, et il n a pas ete fait.
-    for nom, v in (("tp", tp), ("sl", sl)):
-        if v is not None and abs(float(v)) >= 1.0:
+    # DEPUIS LE 02-12-2026 (BACKLOG A-1150, décision de Jean-Luc à 13h29 : « Aucune borne haute pour l'objectif ; le
+    # stop limité à 100 % » ; défaut E1-D4 : un objectif de +150 % faisait lever la mesure du soir pour TOUTES les
+    # fiches) : l'OBJECTIF n'est plus contrôlé ici — 1,5 est une fraction légitime (+150 %), et la garde ne peut plus
+    # distinguer « +150 % » de « 1.5 écrit pour 1,5 % ». La PERTE ACCEPTÉE reste gardée, au-delà de 1,0 seulement :
+    # 1,0 (100 %, qui vaut « sans stop ») est admis ; au-delà, la fiche est refusée à l'entrée (critère A5 du contrat).
+    for nom, v in (("sl", sl),):
+        if v is not None and abs(float(v)) > 1.0:
             raise ValueError(
                 f"{nom}={v} n est pas une FRACTION : cette fonction attend 0.040 "
                 f"pour +4 %, pas 4.0. Pour des seuils en POURCENTS, employer "
                 f"MESURER_LA_PERFORMANCE.point_mort_en_pourcents().")
+
+
+class PointMortImpossible(ValueError):
+    """Le point mort calculé sort de [0 ; 100] : la stratégie est impossible à chiffrer (objectif sous les frais).
+
+    ① RÔLE — Distinguer « point mort impossible » de toute autre ValueError (barème corrompu, nature inconnue…).
+    ② CONTEXTE D'APPEL — Levée par `_impossible` (ce module) et par `_refuser_l_impossible` de MESURER_LA_PERFORMANCE ;
+      attrapée par `ligne` de MESURER (stratégie mise à part) et par `objectif_sous_les_frais` du contrat (critère A8).
+    ③ ENTRÉE — Le motif, en texte.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Aucune (exception).
+      [rend: 0]
+    ⑥ TRAITEMENT — Celui de ValueError, dont elle hérite : tout appelant qui attrapait ValueError l'attrape encore.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — 02-12-2026, épreuve longue BaremeFrais (passage 46901992055, E11bis) : la mesure du lot SORTIR attrapait
+      TOUTE ValueError ; un barème corrompu était alors écrit « non chiffrable » au lieu de lever (R-734).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — —
+      [sort: non]
+    """
 
 
 def _impossible(r, tp, sl):
@@ -657,7 +690,7 @@ def _impossible(r, tp, sl):
     if r is None:
         return None
     if not (0.0 <= r <= 100.0):
-        raise ValueError(
+        raise PointMortImpossible(
             f"point mort impossible : {r:.2f} % pour tp={tp} sl={sl}. "
             f"ICI les seuils sont des FRACTIONS (0.040), pas des pourcents (4.0).")
     return r
@@ -1165,7 +1198,44 @@ def frontiere_de_la_fiche(fiche, seances, bornes, part=0.70):
 EMBARGO_PUBLIE_SEANCES = 21
 
 
-def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, frontiere=None):
+def deborde(o, limite):
+    """Dit si une opération se revend à la séance `limite` ou après : elle déborde de la partie où on l'a rangée.
+
+    ① RÔLE — Porter EN UN SEUL ENDROIT (R-708 : deux implémentations d'une même chose divergent toujours) la propriété
+      « une position rangée d'un côté d'une coupure se revend AVANT la première séance de l'autre côté », quel que
+      soit l'horizon. La coupure 70/30 et les fenêtres glissantes la demandent ici.
+    ② CONTEXTE D'APPEL — `coupure_70_30` (horizon chiffré : limite = la séance de la frontière) ; `fenetres_glissantes`
+      (limite = la première séance de la fenêtre suivante) ; les épreuves de la coupure. Depuis le 02-12-2026 (A-1144,
+      lot COUPURE du plan R505).
+    ③ ENTRÉE — `o` : une opération, un dictionnaire ; seule sa case `date_sortie` (AAAA-MM-JJ) est lue · `limite` : une
+      date AAAA-MM-JJ, la première séance que l'opération n'a pas le droit de toucher.
+    ④ CONDITIONS D'ENTRÉE — Dates écrites de la même façon (AAAA-MM-JJ), qui se comparent donc comme des textes.
+    ⑤ SORTIE — UNE valeur : vrai si l'opération porte une date de sortie et que cette date n'est pas strictement avant
+      `limite` ; faux sinon, y compris quand la date de sortie manque.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire `date_sortie` · ② absente ou vide → faux · ③ sinon vrai si elle n'est pas avant `limite`.
+    ⑦ UNITÉ — Des dates de séance.
+    ⑧ POURQUOI — Banc B2 du plan R505 (02-12-2026, passage GitHub 46905037473, tranches T0 et T1) : 4 idées sur 240
+      tombaient sur « entrée ou sortie hors des séances de la période jugée ». Cause prouvée le 02-12-2026 : l'achat
+      se fait le lendemain du signal (R-601) et la vente à l'horizon tombe h séances après l'achat
+      (`MODULE_POSITIONS.seance_d_echeance`) ; la bande retirée de la coupure, le plus grand de 21 séances et de
+      l'horizon, range dans les 70 % un signal posé h + 1 séances avant la frontière, dont la vente tombe SUR la
+      frontière dès que h ≥ 21 (cas fictif : frontière au rang 140, h = 30, signal 109, achat 110, vente 140 ; cas du
+      banc : achat 1987-12-08, vente 1988-01-19 = la frontière). Élargir la bande d'une séance réparerait ce cas et pas
+      les autres : une valeur qui ne cote pas le jour de l'échéance se revend à l'ouverture de sa séance suivante
+      (`MODULE_POSITIONS.vendre`), plus tard encore. La propriété ne dépend ni de l'horizon ni du calendrier.
+    ⑨ CE QUI CLOCHE — Une opération SANS date de sortie n'est jamais dite débordante : les épreuves anciennes passent des
+      opérations réduites à `date_signal` et `net`, et le juge, la moulinette et le banc écrivent toujours la date de
+      sortie. Une opération réelle qui la perdrait passerait sans bruit (proposé au BACKLOG par la note du lot COUPURE).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Aucun appel.
+      [sort: non]
+    """
+    sortie = o.get("date_sortie")
+    return bool(sortie) and not sortie < limite
+
+
+def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, frontiere=None, rendre_les_operations=False):
     """Coupe le TEMPS en deux, avec PURGE et EMBARGO. Aucun chiffre invente.
 
     LA METHODE VIENT DE LA LITTERATURE, elle n'est pas de nous : purge et
@@ -1224,7 +1294,9 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       fourni), ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale). DEPUIS LE
       28-11-2026 (A-1106, lot L1CORR2), « aucune » est COUPÉ PAR LA PURGE : les
       opérations doivent alors porter aussi `date_sortie` (et `motif`). Rien n'y
-      lit « aucune » en texte.
+      lit « aucune » en texte. `rendre_les_operations` : faux par défaut ; vrai, le
+      rendu porte en plus la case `operations_70`, les opérations que la coupe range
+      dans les 70 % (réunion 2, 03-12-2026, ligne E4-3 de la grille).
     ④ CONDITIONS D'ENTRÉE — Les dates doivent s'écrire de la même façon dans
       les opérations, dans le calendrier et dans la frontière (AAAA-MM-JJ). Le
       calendrier ne doit pas être vide, sans quoi la recherche de la frontière tombe.
@@ -1238,7 +1310,8 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       calendrier »). Quand aucune date n'est reconnue au calendrier : une seule
       case, un motif en clair. Dans le cas normal : huit cases, dont la date de
       frontière, la largeur retenue de la zone retirée, les trois effectifs, le
-      nombre d'opérations PURGÉES (`n_purgees`, toujours 0 pour un horizon fixe)
+      nombre d'opérations PURGÉES (`n_purgees` ; pour un horizon chiffré, depuis le
+      02-12-2026, celles des 70 % revendues sur la frontière ou après, A-1144)
       et les deux résumés chiffrés des deux parties.
       [rend: 1]
     ⑥ TRAITEMENT — ① si aucune largeur n'est imposée, prendre la plus grande des
@@ -1255,8 +1328,10 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       frontière, ou dans la zone retirée · ⑥bis HORIZON « AUCUNE » SEULEMENT, LA
       PURGE (A-1106) : retirer des 70 % toute opération qui n'est pas refermée
       AVANT la première séance de la bande (motif FIN_DES_DONNEES, sortie absente,
-      ou sortie dans la bande ou après), quelle que soit sa durée · ⑦ rendre les
-      effectifs et le résumé de chaque côté.
+      ou sortie dans la bande ou après), quelle que soit sa durée · ⑥ter HORIZON
+      CHIFFRÉ, LA PURGE À LA FRONTIÈRE (A-1144, 02-12-2026) : retirer des 70 % toute
+      opération revendue sur la séance de la frontière ou après (`deborde`) ·
+      ⑦ rendre les effectifs et le résumé de chaque côté.
     ⑦ UNITÉ — Les largeurs et les positions se comptent en SÉANCES de bourse.
       La part de 70 % est une FRACTION du temps (dans `frontiere_de_la_fiche`), jamais un nombre d'opérations. Les
       résumés portent un taux de réussite en POURCENTS et un gain en EUROS.
@@ -1284,6 +1359,15 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
       ouverte (FIN_DES_DONNEES) ; ainsi le juge et la moulinette, qui appellent
       cette même fonction (R-708), purgent les mêmes opérations (lecture du lot
       L1CORR2, signalée dans sa note).
+      LA BANDE NE SUFFIT PAS À UN HORIZON CHIFFRÉ DE 21 SÉANCES OU PLUS (banc B2,
+      02-12-2026, A-1144) : la bande se range sur la date du SIGNAL, l'achat se fait
+      le lendemain (R-601) et la vente h séances après l'achat ; un signal posé
+      h + 1 séances avant la frontière passe la bande et se revend SUR la frontière
+      (prouvé : h = 30, achat 1987-12-08, vente 1988-01-19 = la frontière du monde
+      fictif ; 4 idées sur 240 du banc tombaient). La purge à la frontière (⑥ter)
+      tient pour tout horizon et toute séance sans cours ; pour un horizon de 20
+      séances au plus, sans séance manquante, elle ne retire rien (la vente tombe
+      au plus tard la veille de la frontière).
     ⑨ CE QUI CLOCHE —
       ① Les deux formes courtes du dictionnaire rendu font tomber le seul
       appelant de production. Le juge des stratégies lit les cases `res_70` et `res_30`
@@ -1371,8 +1455,12 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
         # SANS OPÉRATION, LA BANDE A QUAND MÊME UNE LARGEUR (réunion I1 du 28-11-2026 : la moulinette écrivait alors
         # `embargo_seances` vide, et le tri arrêtait 245 versions à durée chiffrée de C5E10-OBS-V1, épreuves GitHub du
         # 28-11, passage 46146140308) : la largeur ne dépend que de l'horizon, elle est rendue pour toute version.
-        return dict({"n_70": 0, "n_30": 0, "n_ecartes": 0, "embargo_seances": embargo_seances},
-                    **({"n_purgees": 0} if aucune else {}))
+        # LE NOMBRE RETIRÉ PAR LA PURGE EST TOUJOURS RENDU (lot A, 03-12-2026, AFF-RETIRES-PAR-LA-PURGE ; R-505 v2 ⑥,
+        # A-1106 : « leur nombre est affiché ») : zéro, pour tout horizon, quand il n'y a aucune opération — jusque-là
+        # la clé manquait pour un horizon chiffré, et un afficheur aurait lu « absent » là où il y a « zéro ».
+        vide = {"n_70": 0, "n_30": 0, "n_ecartes": 0, "embargo_seances": embargo_seances, "n_purgees": 0}
+        # LES OPÉRATIONS DES 70 %, SUR DEMANDE (réunion 2, 03-12-2026, ligne E4-3) : la liste vide
+        return dict(vide, operations_70=[]) if rendre_les_operations else vide
     rang = {d: i for i, d in enumerate(cal)}
     connues = [o for o in ops if o["date_signal"] in rang]
     if not connues:
@@ -1399,12 +1487,23 @@ def coupure_70_30(ops, seances_projet, embargo_seances=None, horizon=None, front
     if aucune:
         debut_bande = cal[max(i_frontiere - embargo_seances, 0)]
         # une position NON TERMINÉE se reconnaît par la seule règle `est_non_terminee` (réunion I1, R-708)
-        purgees = [o for o in avant if est_non_terminee(o) or not o["date_sortie"] < debut_bande]
-        _p = {id(o) for o in purgees}
-        avant = [o for o in avant if id(o) not in _p]
-    return {"frontiere": frontiere, "embargo_seances": embargo_seances,
-            "n_70": len(avant), "n_30": len(apres), "n_ecartes": len(ecartes), "n_purgees": len(purgees),
-            "res_70": _resume(avant), "res_30": _resume(apres)}
+        purgees = [o for o in avant if purgee_sans_delai(o, debut_bande)]
+    elif i_frontiere < len(cal):
+        # HORIZON CHIFFRÉ : AUCUNE POSITION DES 70 % NE SE REVEND SUR LA FRONTIÈRE OU APRÈS (A-1144, banc B2 du
+        # 02-12-2026) — la bande, rangée sur la date du SIGNAL, laisse passer la vente d'un signal posé h + 1 séances
+        # avant la frontière dès que h ≥ 21, et toute vente retardée par une séance sans cours (`deborde`, ⑧).
+        purgees = [o for o in avant if deborde(o, cal[i_frontiere])]
+    _p = {id(o) for o in purgees}
+    avant = [o for o in avant if id(o) not in _p]
+    rendu = {"frontiere": frontiere, "embargo_seances": embargo_seances,
+             "n_70": len(avant), "n_30": len(apres), "n_ecartes": len(ecartes), "n_purgees": len(purgees),
+             "res_70": _resume(avant), "res_30": _resume(apres)}
+    # LES OPÉRATIONS DES 70 %, SUR DEMANDE (réunion 2, 03-12-2026 ; ligne E4-3 de la grille) : la moulinette juge
+    # « pas de perte à coup sûr dans un type de marché où la version joue » sur CES opérations-là, celles que la coupe
+    # garde (la seule coupe, R-708) ; la case n'existe que si on la demande — les autres appelants ne changent pas.
+    if rendre_les_operations:
+        rendu["operations_70"] = list(avant)
+    return rendu
 
 
 def fin_de_la_partie_de_reglage(seances_de_la_fiche, horizon, frontiere):
@@ -1583,10 +1682,13 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
       nombre de séances pendant lesquelles une position est tenue, lu sur la
       fiche de la stratégie · `point_mort_pct` : le point mort de la stratégie
       en pourcents, `None` par défaut ; sans lui, aucun verdict n'est rendu.
-      CONTRAT DU LOT 0 (09-11-2026) — `horizon` est un entier > 0, None (non
-      fourni), ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale). Ce dernier
-      refuse tout calcul par une TypeError : il n'est accepté qu'avec un
-      embargo explicite (`embargo`), sinon elle tombe (`int(horizon or 0)`). Rien n'y lit « aucune » en texte.
+      `horizon` est un entier > 0, None (non fourni), ou `COMMUN.HORIZON_AUCUNE`
+      (aucune durée maximale), reconnu par identité, jamais par son texte.
+      DEPUIS LE 02-12-2026 (lot A645) « aucune » ne lève plus de TypeError (contrat du
+      lot 0 du 09-11-2026, retiré) : la largeur vaut alors 21 séances si `embargo`
+      n'est pas donné, et chaque fenêtre PURGE ses opérations non refermées avant
+      le début de sa zone retirée (`purgee_sans_delai`, la règle d'A-1106, la même
+      que `coupure_70_30`).
     ④ CONDITIONS D'ENTRÉE — Les dates doivent s'écrire de la même façon dans les
       opérations et dans le calendrier. Le nombre de fenêtres demandé doit être
       au moins 1. Le calendrier doit porter au moins autant de séances que de
@@ -1600,11 +1702,18 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
       [rend: 1]
     ⑥ TRAITEMENT — ① rendre un motif si la liste ou le calendrier sont vides ·
       ② si aucune largeur n'est imposée, prendre la plus grande des deux valeurs
-      entre 21 séances et l'horizon · ③ numéroter les séances dans l'ordre ·
+      entre la largeur publiée (`EMBARGO_PUBLIE_SEANCES`, 21 séances) et l'horizon ;
+      pour « aucune », la largeur publiée seule (loi `bande_retiree_sans_delai`,
+      A-1106) — lue et non recopiée depuis la réunion 2 du 02-12-2026 (COUP-5,
+      R-708 : le 21 était écrit en dur) · ③ numéroter les séances dans l'ordre ·
       ④ ne garder que les opérations reconnues au calendrier · ⑤ découper le
       calendrier en morceaux de même longueur, le dernier prenant le reste ·
       ⑥ pour chaque morceau, garder les opérations nées entre son début et sa
-      fin moins la zone retirée · ⑦ noter pour chaque fenêtre la fin RÉELLEMENT
+      fin moins la zone retirée ; pour « aucune », retirer en plus (purge) celles
+      que `purgee_sans_delai` désigne, comptées dans `n_purgees` ; puis en retirer
+      toute opération revendue sur la première séance de la fenêtre suivante ou
+      après (`deborde`, A-1144, 02-12-2026 : même défaut que la coupure 70/30 pour
+      un horizon de 21 séances ou plus) · ⑦ noter pour chaque fenêtre la fin RÉELLEMENT
       jugée et la fin du découpage, qui diffèrent de la largeur retirée ·
       ⑧ pour chaque fenêtre portant au moins 5 opérations, calculer la borne
       basse de Wilson et dire si elle passe le point mort · ⑨ compter les
@@ -1678,13 +1787,17 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
 """
     if not ops or not seances_projet:
         return {"n_fenetres": 0, "motif": "operations ou calendrier absents"}
+    aucune = horizon is _commun().HORIZON_AUCUNE
     if embargo is None:
-        embargo = max(21, int(horizon or 0))
+        # « aucune » : la largeur publiée seule (A-1106, loi `bande_retiree_sans_delai`), la durée étant tenue par la
+        # purge plus bas ; la largeur publiée est LUE, jamais recopiée (R-708 ; COUP-5, réunion 2 du 02-12-2026)
+        embargo = EMBARGO_PUBLIE_SEANCES if aucune else max(EMBARGO_PUBLIE_SEANCES, int(horizon or 0))
     cal = sorted(seances_projet)
     rang = {d: i for i, d in enumerate(cal)}
     connues = [o for o in ops if o["date_signal"] in rang]
     if not connues:
         return {"n_fenetres": 0, "motif": "aucune date reconnue"}
+    n_purgees = 0
 
     taille = len(cal) // n
     fenetres = []
@@ -1695,6 +1808,18 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
         # qui deborderaient sur la suivante
         dedans = [o for o in connues
                   if i_debut <= rang[o["date_signal"]] < i_fin - embargo]
+        # SANS DÉLAI, UNE POSITION PEUT ENJAMBER LA FENÊTRE SUIVANTE (lot A645, 02-12-2026) : la règle d'A-1106,
+        # celle de la coupure, s'applique à chaque fin de fenêtre ; sinon une fenêtre serait jugée sur les cours de
+        # la suivante ; la dernière aussi, pour qu'aucune fenêtre ne lise un cours après la fin qu'elle affiche.
+        if aucune:
+            _debut_bande = cal[min(max(i_fin - embargo, 0), len(cal) - 1)]
+            _p = [o for o in dedans if purgee_sans_delai(o, _debut_bande)]
+            n_purgees += len(_p)
+            dedans = [o for o in dedans if not any(o is q for q in _p)]
+        # AUCUNE POSITION D'UNE FENÊTRE NE SE REVEND SUR LA PREMIÈRE SÉANCE DE LA SUIVANTE (A-1144, même propriété que
+        # la coupure 70/30, `deborde`) : elle va alors avec les écartées, que `n_ecartees_embargo` compte.
+        if i_fin < len(cal):
+            dedans = [o for o in dedans if not deborde(o, cal[i_fin])]
         # LA FENETRE AFFICHE LA FIN QU'ELLE JUGE, PAS CELLE DU DECOUPAGE.
         # L'embargo retire les operations nees dans les dernieres seances ; la
         # fin REELLEMENT jugee est donc anterieure a la fin du decoupage — de
@@ -1752,7 +1877,41 @@ def fenetres_glissantes(ops, seances_projet, n=3, embargo=None, horizon=None,
             "toutes_tiennent": (all(f["tient"] for f in utiles)
                                 if utiles and point_mort_pct is not None
                                 else None),
-            "n_sous_le_point_mort": sum(1 for f in utiles if f.get("tient") is False)}
+            "n_sous_le_point_mort": sum(1 for f in utiles if f.get("tient") is False),
+            **({"n_purgees": n_purgees} if aucune else {})}
+
+
+def purgee_sans_delai(o, debut_bande):
+    """Dit si UNE opération d'une version « sans délai » est PURGÉE d'une partie qui s'arrête avant `debut_bande`.
+
+    ① RÔLE — L'endroit UNIQUE (R-708 : deux implémentations d'une même chose divergent toujours) de la règle d'A-1106 :
+      une opération qui n'est pas refermée AVANT la première séance de la bande retirée sort de la partie qui précède
+      la bande ; elle n'est comptée nulle part.
+    ② CONTEXTE D'APPEL — `coupure_70_30` (la bande avant la frontière 70/30) et `fenetres_glissantes` (la bande en fin
+      de chaque fenêtre), pour un horizon « aucune » seulement. Depuis le 02-12-2026 (lot A645).
+    ③ ENTRÉE — `o` : une opération (cases `motif`, `date_sortie`, AAAA-MM-JJ) · `debut_bande` : la date de la première
+      séance de la bande (AAAA-MM-JJ).
+    ④ CONDITIONS D'ENTRÉE — Les dates s'écrivent AAAA-MM-JJ, comparables comme textes.
+    ⑤ SORTIE — UNE valeur : vrai si l'opération n'a pas de date de sortie ou si celle-ci n'est pas strictement
+      antérieure à `debut_bande` ; faux sinon. Depuis A-1154 (02-12-2026) une position NON TERMINÉE est vendue au
+      dernier cours : sa date de sortie (la dernière séance) la purge d'elle-même, sans règle à part.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① sortie absente → vrai · ② sinon comparer la date de sortie au début de la bande.
+    ⑦ UNITÉ — Des dates.
+    ⑧ POURQUOI — A-1106 (APPLIQUÉ le 27-11-2026, application d'A-305 ② validé par Jean-Luc le 28-08-2026, purge de
+      López de Prado 2018) et R-505 v2, table, ligne `bande_retiree_sans_delai`. La règle retenue est LA PLUS STRICTE
+      des deux lectures possibles (« ouverte à la frontière » ou « ouverte au début de la bande ») : une partie n'est
+      jamais jugée sur un cours qui lui est postérieur, ni sur un cours de la bande. Exemple réel : la coupure de C5 ;
+      une opération signalée avant la bande et vendue dans la bande est retirée des 70 %.
+    ⑨ CE QUI CLOCHE — ① La loi écrit « encore ouverte à la frontière » ; le code (depuis le 28-11-2026) retire aussi
+      celles qui se referment DANS la bande : plus strict que le texte, consigné pour le Chat (note du lot A645).
+      ② Une opération purgée n'est comptée NI dans la partie qui précède NI dans la suivante : son résultat est perdu
+      pour le jugement (seul son nombre est rendu).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur une opération sans `date_sortie` (elle est non terminée, vrai).
+      [sort: non]
+    """
+    return not o.get("date_sortie") or not o["date_sortie"] < debut_bande
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -1901,52 +2060,51 @@ def lire_les_epoques(texte, annees_d_examen, seances):
     return rendu
 
 
-def loi_de_student_inferieure(t, ddl):
-    """Rend la probabilité qu'une variable de Student à `ddl` degrés de liberté soit inférieure ou égale à `t`.
+def beta_incomplete_regularisee(x, a, b):
+    """Rend la fonction bêta incomplète régularisée I_x(a, b), par sa fraction continue : la SEULE implémentation du
+    dépôt, partagée par la loi de Student et le test du signe (A-1252).
 
-    ① RÔLE — Donner la probabilité d'un résultat aussi bas que `t` sous la loi de Student, celle de la
-      moyenne d'un petit échantillon dont l'écart-type est estimé. Elle sert à dire si une époque est
-      « perdante à coup sûr » (R-505 ⑦).
-    ② CONTEXTE D'APPEL — `probabilite_epoque_perdante`, une fois par époque ; l'épreuve
-      `tests/EPREUVES_DES_EPOQUES_Jeu_05-11-2026.py` (E4, valeurs connues).
-    ③ ENTRÉE — `t` : un nombre réel · `ddl` : le nombre de degrés de liberté, un nombre réel strictement
-      positif (il peut avoir une virgule : le nombre d'observations retenu en a souvent une).
-    ④ CONDITIONS D'ENTRÉE — `t` fini, `ddl` fini et > 0 ; sinon `ValueError`. Un booléen est refusé.
-    ⑤ SORTIE — UNE valeur : la probabilité, entre 0 et 1.
+    ① RÔLE — Calculer I_x(a, b) = P(B ≤ x) pour B de loi bêta(a, b). Deux usages : la loi de Student
+      (`loi_de_student_inferieure`, avec a = ddl ÷ 2 et b = ½) et la queue de la loi binomiale du test du signe
+      (`probabilite_de_perte_par_le_signe` : P(X ≥ k) = I_q(k, n − k + 1), q = fréquence de perte), qui accepte des
+      nombres À VIRGULE (décision de Jean-Luc du 04-12-2026 à 19h30, A-1252, « 1 » à « Garder la virgule »).
+    ② CONTEXTE D'APPEL — `loi_de_student_inferieure` (une fois par appel) ; `probabilite_de_perte_par_le_signe` (une
+      fois par type de marché jugé) ; l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J5 : ≥ 20 queues binomiales
+      entières exactes, calculées en fractions, écart < 1e-12).
+    ③ ENTRÉE — `x` : un réel · `a`, `b` : deux réels (les paramètres de la loi bêta ; ils peuvent avoir une virgule).
+    ④ CONDITIONS D'ENTRÉE — `x`, `a`, `b` finis ; 0 < x < 1 ; a > 0 ; b > 0 ; sinon `ValueError`. Un booléen est
+      refusé. Les bords (x = 0 ou 1, a = 0) sont à traiter par l'appelant, qui sait ce qu'ils veulent dire pour lui.
+    ⑤ SORTIE — UNE valeur : I_x(a, b), entre 0 et 1.
       [rend: 1]
-    ⑥ TRAITEMENT — ① t = 0 rend un demi · ② sinon x = ddl ÷ (ddl + t²) et la fonction bêta incomplète
-      régularisée I_x(ddl ÷ 2, ½) se calcule par sa fraction continue (méthode de Lentz modifiée), sur
-      x ou sur 1 − x selon le côté où elle converge vite · ③ P(T ≤ t) = ½ I_x pour t < 0, 1 − ½ I_x
-      sinon.
-    ⑦ UNITÉ — Sans unité : `t` est un nombre d'écarts-types, la sortie une probabilité.
-    ⑧ POURQUOI — Sur une époque de peu d'observations, la loi normale rend des probabilités trop
-      petites et déclarerait « perdante » une époque saine (superviseur R-759 du 05-11-2026, lot S_per,
-      §3). Aucune loi de Student n'existait dans `programmes/` (seule `phi_inv`, enfermée dans le module
-      de statistiques), et scipy n'est pas dans le circuit. La formule est celle des manuels :
-      Abramowitz et Stegun, 26.7.1 et 26.5.8 ; fraction continue de la bêta incomplète, Press et al.,
-      « Numerical Recipes », §6.4.
-    ⑨ CE QUI CLOCHE — ① Le plafond d'itérations est un nombre de calcul (100 fois la racine de
-      ddl ÷ 2 + ½, plus 100) ; s'il est atteint, elle lève au lieu de rendre une valeur fausse.
-      ② Précision éprouvée à 10⁻³ près sur trois valeurs de table (E4), pas au-delà.
+    ⑥ TRAITEMENT — ① tête = x^a (1 − x)^b ÷ B(a, b), en logarithmes (`math.lgamma`) · ② la fraction continue de
+      Numerical Recipes (betacf, méthode de Lentz modifiée) se calcule sur (a, b, x) si x < (a + 1) ÷ (a + b + 2), sinon
+      sur (b, a, 1 − x), le côté où elle converge vite · ③ I = tête × fraction ÷ a, ou 1 − tête × fraction ÷ b.
+    ⑦ UNITÉ — Sans unité : x et la sortie sont des probabilités ; a et b des nombres (d'observations pour le signe).
+    ⑧ POURQUOI — Ce calcul vivait DANS `loi_de_student_inferieure` (écrit le 05-11-2026 : scipy n'est pas dans le
+      circuit — .github/workflows n'installe que coverage, numpy, pyflakes, cryptography, pyyaml, relu le 04-12-2026).
+      A-1252 demande la même fonction pour le test du signe : elle en est SORTIE telle quelle plutôt que réécrite une
+      seconde fois (R-708 : deux implémentations d'une même chose divergent toujours). Le code est celui qui était
+      dans la loi de Student, aux noms près ; la loi de Student rend les MÊMES nombres au bit près (mesuré le
+      04-12-2026 sur une grille de valeurs, SIGNE3). Formule : Press et al., « Numerical Recipes », §6.4 ;
+      Abramowitz et Stegun, 26.5.8 ; I_q(k, n − k + 1) = P(X ≥ k) pour X binomiale (n, q) : Abramowitz et Stegun
+      26.5.24.
+    ⑨ CE QUI CLOCHE — ① Le plafond d'itérations est un nombre de calcul (100 fois la racine entière de a + b, plus
+      100) ; s'il est atteint, elle lève au lieu de rendre une valeur fausse. ② Le critère d'arrêt (2 epsilon machine)
+      est celui de la loi de Student ; précision éprouvée à 1e-12 contre des queues binomiales exactes (J5) et contre
+      scipy hors du circuit (SIGNE3), pas au-delà ; non éprouvée pour a + b au-delà de quelques centaines.
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (entrée invalide) ou `ArithmeticError` (fraction
-      continue non convergée au plafond). La boucle est bornée par le plafond. Aucun de ses appels ne
-      peut ne pas revenir : `math` seulement.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (entrée invalide) ou `ArithmeticError` (fraction continue non
+      convergée au plafond). La boucle est bornée par le plafond. Aucun de ses appels ne peut ne pas revenir : `math`
+      et `sys` seulement.
       [sort: non]
     """
     import math
     import sys
-    for nom, v in (("t", t), ("ddl", ddl)):
+    for nom, v in (("x", x), ("a", a), ("b", b)):
         if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
-            raise ValueError("%s = %r : pas un nombre fini" % (nom, v))
-    if ddl <= 0:
-        raise ValueError("ddl = %r : doit être strictement positif" % (ddl,))
-    if t == 0:
-        return 0.5
-    x = ddl / (ddl + t * t)
-    a, b = ddl / 2, 0.5
-    if x >= 1:
-        return 0.5
+            raise ValueError("bêta incomplète : %s = %r, pas un nombre fini" % (nom, v))
+    if not 0 < x < 1 or a <= 0 or b <= 0:
+        raise ValueError("bêta incomplète : x = %r, a = %r, b = %r — il faut 0 < x < 1, a > 0, b > 0" % (x, a, b))
     tete = math.exp(math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x))
     symetrique = x >= (a + 1) / (a + b + 2)
     aa, bb, xx = (b, a, 1 - x) if symetrique else (a, b, x)
@@ -1958,7 +2116,7 @@ def loi_de_student_inferieure(t, ddl):
     m = 1
     while True:
         if m > plafond:
-            raise ArithmeticError("loi de Student : fraction continue non convergée (t=%r, ddl=%r)" % (t, ddl))
+            raise ArithmeticError("bêta incomplète : fraction continue non convergée (x=%r, a=%r, b=%r)" % (x, a, b))
         num = m * (bb - m) * xx / ((aa - 1 + 2 * m) * (aa + 2 * m))
         d = 1 + num * d
         d = 1 / (d if abs(d) >= minuscule else minuscule)
@@ -1974,11 +2132,60 @@ def loi_de_student_inferieure(t, ddl):
         if abs(d * c - 1) <= 2 * eps:
             break
         m += 1
-    i_x = 1 - tete * h / aa if symetrique else tete * h / aa
+    return 1 - tete * h / aa if symetrique else tete * h / aa
+
+
+def loi_de_student_inferieure(t, ddl):
+    """Rend la probabilité qu'une variable de Student à `ddl` degrés de liberté soit inférieure ou égale à `t`.
+
+    ① RÔLE — Donner la probabilité d'un résultat aussi bas que `t` sous la loi de Student, celle de la
+      moyenne d'un petit échantillon dont l'écart-type est estimé. Elle sert à dire si une époque est
+      « perdante à coup sûr » (R-505 ⑦).
+    ② CONTEXTE D'APPEL — `probabilite_epoque_perdante`, une fois par époque ; l'épreuve
+      `tests/EPREUVES_DES_EPOQUES_Jeu_05-11-2026.py` (E4, valeurs connues).
+    ③ ENTRÉE — `t` : un nombre réel · `ddl` : le nombre de degrés de liberté, un nombre réel strictement
+      positif (il peut avoir une virgule : le nombre d'observations retenu en a souvent une).
+    ④ CONDITIONS D'ENTRÉE — `t` fini, `ddl` fini et > 0 ; sinon `ValueError`. Un booléen est refusé.
+    ⑤ SORTIE — UNE valeur : la probabilité, entre 0 et 1.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① t = 0 rend un demi · ② sinon x = ddl ÷ (ddl + t²) et la fonction bêta incomplète
+      régularisée I_x(ddl ÷ 2, ½) se calcule par sa fraction continue (méthode de Lentz modifiée), sur
+      x ou sur 1 − x selon le côté où elle converge vite — `beta_incomplete_regularisee`, SORTIE d'ici le
+      04-12-2026 pour être partagée avec le test du signe (A-1252, R-708), mêmes nombres au bit près ·
+      ③ P(T ≤ t) = ½ I_x pour t < 0, 1 − ½ I_x sinon.
+    ⑦ UNITÉ — Sans unité : `t` est un nombre d'écarts-types, la sortie une probabilité.
+    ⑧ POURQUOI — Sur une époque de peu d'observations, la loi normale rend des probabilités trop
+      petites et déclarerait « perdante » une époque saine (superviseur R-759 du 05-11-2026, lot S_per,
+      §3). Aucune loi de Student n'existait dans `programmes/` (seule `phi_inv`, enfermée dans le module
+      de statistiques), et scipy n'est pas dans le circuit. La formule est celle des manuels :
+      Abramowitz et Stegun, 26.7.1 et 26.5.8 ; fraction continue de la bêta incomplète, Press et al.,
+      « Numerical Recipes », §6.4.
+    ⑨ CE QUI CLOCHE — ① Le plafond d'itérations est un nombre de calcul (100 fois la racine de
+      ddl ÷ 2 + ½, plus 100) ; s'il est atteint, elle lève au lieu de rendre une valeur fausse.
+      ② Précision éprouvée à 10⁻³ près sur trois valeurs de table (E4), pas au-delà.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (entrée invalide) ou laisse remonter `ArithmeticError`
+      de `beta_incomplete_regularisee` (fraction continue non convergée au plafond). Aucun de ses appels ne
+      peut ne pas revenir : `beta_incomplete_regularisee` est bornée par son plafond.
+      [sort: non]
+    """
+    import math
+    for nom, v in (("t", t), ("ddl", ddl)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise ValueError("%s = %r : pas un nombre fini" % (nom, v))
+    if ddl <= 0:
+        raise ValueError("ddl = %r : doit être strictement positif" % (ddl,))
+    if t == 0:
+        return 0.5
+    x = ddl / (ddl + t * t)
+    a, b = ddl / 2, 0.5
+    if x >= 1:
+        return 0.5
+    i_x = beta_incomplete_regularisee(x, a, b)
     return 0.5 * i_x if t < 0 else 1 - 0.5 * i_x
 
 
-def probabilite_epoque_perdante(gains_eur, n_retenu):
+def probabilite_epoque_perdante(gains_eur, n_retenu, gains_de_la_strategie=None, n_retenu_de_la_strategie=None):
     """Rend la probabilité qu'une époque aussi mauvaise vienne d'une stratégie qui ne perd pas, par Student.
 
     ① RÔLE — Dire si une époque est « perdante à coup sûr » au sens de R-505 ⑦ : la probabilité p de
@@ -1988,7 +2195,10 @@ def probabilite_epoque_perdante(gains_eur, n_retenu):
       l'épreuve `tests/EPREUVES_DES_EPOQUES_Jeu_05-11-2026.py` (E5, E9).
     ③ ENTRÉE — `gains_eur` : les gains nets des opérations de l'époque, en euros · `n_retenu` : le
       nombre d'observations indépendantes RETENU pour ces opérations
-      (`observations_independantes(ops_de_l_epoque)["n_observations"]`), ou `None` s'il est INCONNU.
+      (`observations_independantes(ops_de_l_epoque)["n_observations"]`), ou `None` s'il est INCONNU ·
+      `gains_de_la_strategie`, `n_retenu_de_la_strategie` (A-1241, réunion 3) : les gains de TOUS les trades de la
+      stratégie et leur nombre d'observations retenu ; donnés ENSEMBLE, l'écart-type est le leur et les degrés de
+      liberté ceux du total (Student à VARIANCE REGROUPÉE) ; absents (None), l'ancien calcul sur les seuls gains reçus.
     ④ CONDITIONS D'ENTRÉE — Chaque gain est un nombre fini, sinon `ValueError` ; `n_retenu` est `None`
       ou un nombre fini, sinon `ValueError`.
     ⑤ SORTIE — UNE valeur : un dictionnaire {"p_perdante", "t", "ddl", "motif"} ; `p_perdante`, `t` et
@@ -2035,14 +2245,196 @@ def probabilite_epoque_perdante(gains_eur, n_retenu):
     if len(gains) < 2:
         rendu["motif"] = "NON TRANCHÉE : %d gain(s), il en faut au moins 2 pour un écart-type" % len(gains)
         return rendu
-    s = statistics.stdev(gains)
+    regroupee = gains_de_la_strategie is not None or n_retenu_de_la_strategie is not None
+    if regroupee:
+        # A-1241 (Jean-Luc, 03-12-2026 à 21h47, « 1 ») : VARIANCE REGROUPÉE — l'écart-type de TOUS les trades de la
+        # stratégie et les degrés de liberté du total ; la moyenne reste celle des gains reçus (le type)
+        tous = list(gains_de_la_strategie or [])
+        for i, g in enumerate(tous):
+            if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g):
+                raise ValueError("gain de la stratégie n°%d = %r : pas un nombre fini" % (i, g))
+        if n_retenu_de_la_strategie is None:
+            rendu["motif"] = ("MESURE MANQUANTE : nombre d'observations indépendantes retenu de la stratégie INCONNU "
+                              "(variance regroupée, A-1241)")
+            return rendu
+        if len(tous) < 2 or n_retenu_de_la_strategie < 2:
+            rendu["motif"] = ("NON TRANCHÉE : %d trade(s), %s observation(s) retenue(s) pour toute la stratégie : il en "
+                              "faut au moins 2 pour l'écart-type regroupé (A-1241)" % (len(tous), n_retenu_de_la_strategie))
+            return rendu
+        s = statistics.stdev(tous)
+        ddl = n_retenu_de_la_strategie - 1
+    else:
+        s = statistics.stdev(gains)
+        ddl = n_retenu - 1
     if s == 0:
         rendu["motif"] = "NON TRANCHÉE : les %d gains sont égaux, écart-type nul" % len(gains)
         return rendu
     t = (math.fsum(gains) / len(gains)) / (s / math.sqrt(n_retenu))
-    ddl = n_retenu - 1
     rendu.update(t=t, ddl=ddl, p_perdante=loi_de_student_inferieure(t, ddl))
     return rendu
+
+def probabilite_de_perte_par_le_signe(gains_du_type_eur, gains_de_la_strategie_eur, n_retenu):
+    """Rend la probabilité de voir AU MOINS autant de trades perdants dans un type de marché si ce type perdait aussi
+    souvent que toute la stratégie : le TEST DU SIGNE du contrôle « perte à coup sûr » d'un type (A-1246).
+
+    ① RÔLE — Le second test du contrôle « perte à coup sûr » d'un type de marché (contrôle 3 de l'étape 5, ligne E4-3
+      de la grille R-505 v2 ; contrôle après coup A-1096) : il ne regarde pas les montants, seulement si chaque trade
+      du type a gagné ou perdu. Décision de Jean-Luc du 04-12-2026 à 00h13 (A-1246, « 1 » à l'option « Ajouter le test
+      du signe ») : « si l'un des deux tests dit "perte à coup sûr", le type est bloqué » ; le premier test (Student à
+      variance regroupée, A-1241) n'est pas touché. DEPUIS A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement
+      l'afficher ») : CE TEST NE BLOQUE PLUS ; sa probabilité est AFFICHÉE dans la colonne « pertes plus fréquentes
+      qu'ailleurs » de la ligne du type, avec ⚠️ sous le seuil. La comparaison au seuil est faite par l'appelant.
+    ② CONTEXTE D'APPEL — `perte_a_coup_sur_d_un_type`, une fois par type qui porte au moins une opération (donc par
+      ses deux appelants, `controle_ou_la_version_joue` et `controle_des_types_de_marche`) ; l'épreuve
+      tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J5, J6).
+    ③ ENTRÉE — `gains_du_type_eur` : les gains nets des trades du type, en euros · `gains_de_la_strategie_eur` : les
+      gains nets de TOUS les trades de la stratégie (le type compris), en euros — ceux que l'appelant donne déjà à la
+      variance regroupée d'A-1241 · `n_retenu` : le nombre d'observations indépendantes RETENU pour les trades du type
+      (`observations_independantes(ops_du_type)["n_observations"]`, n°197 — le même que Student), nombre à virgule,
+      ou None s'il est INCONNU. OBLIGATOIRE : aucun appel ne retombe en silence sur le compte des trades un par un.
+    ④ CONDITIONS D'ENTRÉE — Chaque gain est un nombre fini, sinon `ValueError` ; un booléen est refusé ; `n_retenu`
+      est None ou un nombre fini strictement positif, sinon `ValueError`.
+    ⑤ SORTIE — UNE valeur : un dictionnaire {"p_signe", "pertes", "n", "pertes_retenues", "n_retenu",
+      "frequence_de_perte", "motif"} ; `p_signe` vaut None et `motif` dit pourquoi quand la probabilité ne se calcule
+      pas (aucun trade dans le type ou dans la stratégie ; `n_retenu` INCONNU) ; sinon `motif` vaut None.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① contrôler les gains · ② aucun trade → motif « NON TRANCHÉE » · ③ `n_retenu` None → motif
+      « MESURE MANQUANTE » : le signe ne tranche pas (A-1252, A-1113) · ④ `pertes` = nombre de trades du type dont le
+      gain est STRICTEMENT négatif, `n` = nombre de trades du type · ⑤ `frequence_de_perte` = part des trades de TOUTE
+      la stratégie dont le gain est strictement négatif (hypothèse nulle : le type perd aussi souvent que la
+      stratégie) · ⑥ À L'ÉCHELLE DES OBSERVATIONS INDÉPENDANTES (A-1252) : `pertes_retenues` = pertes × n_retenu ÷ n,
+      total = `n_retenu` — nombres à virgule, JAMAIS arrondis · ⑦ p = P(X ≥ pertes_retenues) pour X « binomiale »
+      (n_retenu, frequence_de_perte), par sa forme qui accepte les virgules : I_q(k, n_retenu − k + 1)
+      (`beta_incomplete_regularisee`) — sur des entiers, c'est EXACTEMENT la queue binomiale (J5 : ≥ 20 cas à 1e-12) ;
+      test UNILATÉRAL (seul l'excès de pertes compte) ; aucune perte (k = 0) → p = 1 ; fréquence 1 → p = 1 ;
+      fréquence 0 → p = 0 s'il y a une perte.
+    ⑦ UNITÉ — Gains en EUROS (seul leur signe sert) ; `pertes` et `n` en trades ; `pertes_retenues` et `n_retenu` en
+      observations indépendantes (à virgule) ; `frequence_de_perte` et `p_signe` sans unité (des probabilités).
+    ⑧ POURQUOI — Défaut mesuré par la réunion 3 et confirmé par le superviseur (SUPERVISEUR_REU3.md, N18, piste (a)) :
+      une stratégie qui gagne 18 fois +3 700 € et perd 12 fois −2 800 € et qui, dans un type, perd 30 fois sur 30
+      entre −300 et −503 € PASSE le test de Student à variance regroupée (p = 0,18) : les gros montants des autres
+      trades noient les petites pertes régulières ; le test du signe, qui ne regarde pas l'écart-type, la voit
+      (A-1246 la bloquait ; depuis A-1255, elle s'AFFICHE avec ⚠️ et passe).
+      HYPOTHÈSE NULLE = LA FRÉQUENCE DE PERTE DE LA STRATÉGIE, PAS UN DEMI : avec un demi, une stratégie qui perd
+      souvent PARTOUT (60 % de trades perdants et un gain positif par des gains plus gros que les pertes) serait
+      bloquée dans chaque type assez fourni, alors que ce type ne perd pas plus souvent qu'ailleurs. UN TRADE À
+      EXACTEMENT 0 € N'EST PAS UNE PERTE, ni dans le type ni dans la fréquence de la stratégie : « perte à coup sûr »
+      exige la PREUVE d'une perte (R-505 v2 ⓔ, A-1107), un trade nul n'en est pas une ; le compter de la même façon
+      aux deux endroits garde l'hypothèse nulle cohérente (un zéro ne gonfle ni le compte du type ni la fréquence).
+      Le seuil n'est pas ici : l'appelant compare p, pour l'alerte ⚠️, au MÊME seuil que le premier test, la clé
+      `epoque_perdante` de la table de la loi (n°58), lue par la porte — jamais recopié (R-708) ; A-1255 : « un signal
+      ⚠️ sous 5 % ».
+      À L'ÉCHELLE DES OBSERVATIONS INDÉPENDANTES, AVEC LA VIRGULE (A-1252, Jean-Luc, 04-12-2026 à 19h30, « 1 » à
+      « Garder la virgule ») : compter les trades un par un rendait p trop petit sur des trades qui se chevauchent (N°1
+      du superviseur R-759 de l'essai signe : 52 observations pour 100 trades de C5-ETENDU-10 ; blocage à tort de
+      10,4 % en grappes de 6) ; la loi a déjà tranché que le nombre qui compte est le nombre RETENU (n°197) ; la
+      taille d'échantillon efficace de Rao et Scott (1992) ramène pertes et total par n_retenu ÷ n. Le nombre étant à
+      virgule, aucun arrondi n'est choisi (chacun faisait basculer des verdicts au seuil) : la forme exacte qui
+      accepte les virgules, la bêta incomplète régularisée, REMPLACE la somme binomiale (une seule implémentation,
+      R-708). Exemple présenté à Jean-Luc : 30 trades tous perdants valant 4,6 observations, fréquence 0,5 →
+      I_0,5(4,6 ; 1) = 0,5^4,6 ≈ 0,041 < 0,05 ; l'arrondi prudent (4 sur 5) aurait donné 0,19.
+      INCONNU NE DEVIENT PAS PERDANT (A-1252, condition du superviseur ; A-1113, Jean-Luc, 28-11-2026 : « je peux pas
+      décider, j'ai pas l'information ») : sans nombre retenu, le signe ne tranche pas.
+    ⑨ CE QUI CLOCHE — ① L'ÉCHELLE SUPPOSE DES GRAPPES DE MÊME SIGNE : ramener pertes et total par le même rapport
+      (Rao et Scott) est exact pour des grappes homogènes ; des grappes mêlées (gains et pertes ouverts ensemble) ne
+      sont pas éprouvées. Le nombre retenu est celui de la règle en vigueur (n°197), en attente de l'épreuve A-1251.
+      ② LA FRÉQUENCE DE LA STRATÉGIE
+      COMPREND LE TYPE JUGÉ (« TOUS les trades », comme l'écart-type d'A-1241) : un type très perdant relève lui-même
+      la fréquence et se masque en partie (sens prudent ; même effet que N21) ; elle est traitée comme connue alors
+      qu'elle est estimée. ③ CE TEST COMPTE DES PERTES, PAS DES EUROS (superviseur SIGNE3, point ⑤ ; A-1255) : il
+      répond à « perd-il plus SOUVENT qu'ailleurs ? », pas à « perd-il de l'ARGENT ? » ; un type rentable qui perd
+      souvent de petites sommes (26 × −300 €, 4 × +1 500 €) a p = 0,00016 : bloquant, il bloquait à tort 9 à 35 % des
+      types sains de ce genre ; c'est pourquoi il n'est plus qu'AFFICHÉ. Le seuil de l'alerte est le même que celui
+      de Student (5 %, A-1255 : « ⚠️ sous 5 % »). ④ CETTE FONCTION N'A AUCUN
+      MINIMUM : seule, elle rendrait p = q pour un seul trade perdant (q = fréquence de perte). Le minimum vit chez
+      l'appelant (`perte_a_coup_sur_d_un_type`, A-1252, A-1255) : pas d'alerte ⚠️ là où Student dit « trop peu »
+      (R-505 v2 ⓔ), ni pour un type de gain moyen positif ou nul (N25 : le test du signe porte sur la médiane, pas
+      sur la moyenne). ⑤ La population « tous les trades » est celle de l'appelant : elle diffère entre les deux appelants
+      (A-1232 retire les phases non terminées d'un côté, A-1117 garde les opérations sans type de l'autre — écart
+      R-708 déjà nommé par le superviseur de la réunion 3).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError`, ou laisse remonter `ArithmeticError` de
+      `beta_incomplete_regularisee`. Aucune boucle hors de la lecture des gains. Aucun de ses appels ne peut ne pas
+      revenir : `beta_incomplete_regularisee` est bornée par son plafond.
+      [sort: non]
+    """
+    import math
+    rendu = {"p_signe": None, "pertes": None, "n": None, "pertes_retenues": None, "n_retenu": None,
+             "frequence_de_perte": None, "motif": None}
+    listes = []
+    for nom, valeurs in (("du type", gains_du_type_eur), ("de la stratégie", gains_de_la_strategie_eur)):
+        lus = list(valeurs or [])
+        for i, g in enumerate(lus):
+            if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g):
+                raise ValueError("gain %s n°%d = %r : pas un nombre fini" % (nom, i, g))
+        listes.append(lus)
+    du_type, de_la_strategie = listes
+    if not du_type or not de_la_strategie:
+        rendu["motif"] = ("NON TRANCHÉE : %d trade(s) dans le type, %d dans la stratégie : le test du signe ne se "
+                          "calcule pas (A-1246)" % (len(du_type), len(de_la_strategie)))
+        return rendu
+    if n_retenu is None:
+        rendu["motif"] = ("MESURE MANQUANTE : nombre d'observations indépendantes retenu du type INCONNU, le test du "
+                          "signe ne tranche pas (A-1252, A-1113)")
+        return rendu
+    if isinstance(n_retenu, bool) or not isinstance(n_retenu, (int, float)) or not math.isfinite(n_retenu) \
+            or n_retenu <= 0:
+        raise ValueError("n_retenu = %r : pas un nombre fini strictement positif" % (n_retenu,))
+    n = len(du_type)
+    pertes = sum(1 for g in du_type if g < 0)
+    frequence = sum(1 for g in de_la_strategie if g < 0) / len(de_la_strategie)
+    # A-1252 (Jean-Luc, 04-12-2026 à 19h30, « 1 ») : pertes et total À L'ÉCHELLE des observations retenues, à virgule
+    pertes_retenues = pertes * n_retenu / n
+    if pertes == 0 or frequence >= 1:
+        p = 1.0
+    elif frequence <= 0:
+        p = 0.0
+    else:
+        # P(X ≥ k) = I_q(k, n − k + 1) : la queue binomiale, sous sa forme qui accepte les virgules
+        p = beta_incomplete_regularisee(frequence, pertes_retenues, max(0.0, n_retenu - pertes_retenues) + 1)
+        p = min(1.0, max(0.0, p))
+    rendu.update(p_signe=p, pertes=pertes, n=n, pertes_retenues=pertes_retenues, n_retenu=n_retenu,
+                 frequence_de_perte=frequence)
+    return rendu
+
+
+def _raison_de_la_perte(proba, signe, seuil_epoque, alerte):
+    """Écrit la raison d'un type « perdant à coup sûr » : la p de Student qui a bloqué, et, à côté, la colonne
+    « pertes plus fréquentes qu'ailleurs » (le test du signe, AFFICHÉ seulement depuis A-1255).
+
+    ① RÔLE — Dire, dans la raison que le contrôle affiche, que le type est bloqué par le SEUL test qui bloque (Student à
+      variance regroupée, A-1241), avec sa probabilité, et rappeler la p du test du signe et son alerte, pour que
+      Jean-Luc les voie au même endroit.
+    ② CONTEXTE D'APPEL — `perte_a_coup_sur_d_un_type`, quand Student dit « perdant » (au plus une fois par type).
+    ③ ENTRÉE — `proba` : le rendu de `probabilite_epoque_perdante` (p calculée) · `signe` : le rendu de
+      `probabilite_de_perte_par_le_signe` · `seuil_epoque` : le seuil `epoque_perdante` · `alerte` : la valeur de
+      `alerte_pertes_plus_frequentes` déjà décidée par l'appelant (jamais recalculée ici).
+    ④ CONDITIONS D'ENTRÉE — `proba["p_perdante"]` est un nombre.
+    ⑤ SORTIE — UNE valeur : le texte, qui commence par « perdant à coup sûr, bloqué par le test de Student » (les
+      appelants le préfixent par « type <nom> »).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la partie Student : p et sa comparaison au seuil · ② la partie signe, sous l'intitulé du contrat
+      (INTITULE_DES_PERTES_PLUS_FREQUENTES) : l'alerte, p, pertes sur trades, échelle retenue, fréquence de perte de la
+      stratégie ; ou son motif quand p ne se calcule pas.
+    ⑦ UNITÉ — Probabilités ; trades ; observations.
+    ⑧ POURQUOI — A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher ») : « Seul le premier contrôle
+      (Student à variance regroupée, A-1241) bloque » ; le test du signe est affiché dans une colonne. Avant A-1255
+      (A-1246), cette raison disait lequel des DEUX tests avait bloqué.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; aucun appel ne boucle.
+      [sort: non]
+    """
+    student = "p = %.4g < %s" % (proba["p_perdante"], seuil_epoque)
+    if signe.get("p_signe") is None:
+        du_signe = "%s (%s)" % (alerte or "non mesurée", signe.get("motif"))
+    else:
+        du_signe = ("%sp = %.4g, %d perte(s) sur %d trade(s), soit %.4g sur %.4g observation(s) retenue(s) (A-1252), "
+                    "fréquence de perte de la stratégie %.4g"
+                    % (alerte + " " if alerte else "", signe["p_signe"], signe["pertes"], signe["n"],
+                       signe["pertes_retenues"], signe["n_retenu"], signe["frequence_de_perte"]))
+    return ("perdant à coup sûr, bloqué par le test de Student (variance regroupée, A-1241) : %s ; %s (test du signe, "
+            "affiché seulement, A-1255) : %s" % (student, _contrat("INTITULE_DES_PERTES_PLUS_FREQUENTES"), du_signe))
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -2613,6 +3005,591 @@ def controle_des_epoques(ops, epoques, parts_des_seances, seuil_de_preuve, seuil
     return rendu
 
 
+# ─────────────────────────────────────────────────────────────────────
+# LES QUATRE TYPES DE MARCHÉ REGROUPÉS (R-505 v2, étape 2 ; A-1078, A-1197) et LA FRONTIÈRE DÉCIDÉE (A-1155, JQ-4)
+# lot essai-m1-juge, Jeu 03-12-2026
+# ─────────────────────────────────────────────────────────────────────
+
+def frontiere_refusee(frontiere, debut_d_examen, fin_d_examen):
+    """Dit pourquoi une frontière 70/30 ou des années d'examen sont refusées, ou rend "" si elles sont celles décidées.
+
+    ① RÔLE — La SEULE comparaison à la frontière ET à la fin des années d'examen décidées par Jean-Luc (A-1155 :
+      « Examen du 15-10-2018 au 29-12-2023 », la même pour toutes les stratégies), pour que le juge refuse, NON
+      JUGEABLE avec ce motif, toute autre frontière, tout autre début et toute autre fin (JQ-4, A-1196 ①, A-1197 ;
+      R4-2 du RELU Cowork du 03-12-2026 pour la fin).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._avant_le_regard`, une fois, pour une déclaration du cas 2, avant tout regard ;
+      l'épreuve tests/EPREUVES_M1JUGE_Jeu_03-12-2026.py (cas F1 à F4, F7 et F8) ; la répétition générale (E7, E7bis).
+    ③ ENTRÉE — `frontiere` : la frontière de la fiche rendue par `frontiere_de_la_fiche` (AAAA-MM-JJ) ou None ·
+      `debut_d_examen` : la première date de la case `annees_d_examen` de la déclaration (AAAA-MM-JJ) ou None ·
+      `fin_d_examen` : la dernière date de cette case (AAAA-MM-JJ) ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : "" si les trois valent les dates décidées ; sinon la raison, qui commence par
+      « NON JUGEABLE — frontière 70/30 : ».
+      [rend: 1]
+    ⑥ TRAITEMENT — lire `CONTRATS_DES_FICHIERS.FRONTIERE_70_30_DECIDEE` et `FIN_DES_ANNEES_D_EXAMEN_DECIDEE` · comparer
+      la frontière, puis le début des années d'examen, puis leur fin ; None compte comme différent.
+    ⑦ UNITÉ — Des dates de séance.
+    ⑧ POURQUOI — Question JQ-4 (A-1196 ①) : une frontière différente ferait-elle « une autre stratégie », donc une
+      entrée de `empreinte_des_reglages` et de k ? Jean-Luc a rappelé le 03-12-2026 à 08h22 que la frontière est LA
+      MÊME pour toutes les stratégies (A-1155) : en refusant toute autre valeur, la question ne se pose plus, et la
+      frontière n'a pas à entrer dans l'empreinte. Le début des années d'examen est contrôlé aussi : c'est lui que
+      la porte du regard joue (`annees_d_examen` de la déclaration), et une déclaration qui l'écrirait ailleurs
+      jugerait d'autres 30 %. LA FIN AUSSI (R4-2, 03-12-2026) : la même décision fixe la fin au 29-12-2023 ; une fin
+      plus tôt jugerait une partie des 30 % (moins d'opérations, un autre verdict), une fin plus tard jugerait des
+      séances qui ne sont pas des années d'examen décidées.
+    ⑨ CE QUI CLOCHE — ① Une seule frontière et une seule fin pour tout le cas 2 : une stratégie réglée sur une autre
+      période (mode court 2024 et après, A-952) ne peut plus être jugée au cas 2 sans une décision nouvelle. ② Le cas 1
+      n'a pas de 70/30 (R-505, LES DEUX CAS) : l'appelant ne l'appelle pas pour lui. ③ La fin décidée est une date de
+      séance (29-12-2023, dernier jour de bourse de 2023) : elle est comparée telle quelle à la case de la déclaration,
+      jamais ramenée au calendrier.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Aucun appel ne boucle.
+      [sort: non]
+    """
+    decidee = _contrat("FRONTIERE_70_30_DECIDEE")
+    fin_decidee = _contrat("FIN_DES_ANNEES_D_EXAMEN_DECIDEE")
+    if frontiere != decidee:
+        return ("NON JUGEABLE — frontière 70/30 : la fiche coupe au %s, la frontière décidée est le %s (A-1155, la même "
+                "pour toutes les stratégies)" % (frontiere, decidee))
+    if debut_d_examen != decidee:
+        return ("NON JUGEABLE — frontière 70/30 : les années d'examen déclarées commencent le %s, la frontière décidée "
+                "est le %s (A-1155)" % (debut_d_examen, decidee))
+    if fin_d_examen != fin_decidee:
+        return ("NON JUGEABLE — frontière 70/30 : les années d'examen déclarées finissent le %s, la fin décidée est le "
+                "%s (A-1155, la même pour toutes les stratégies)" % (fin_d_examen, fin_decidee))
+    return ""
+
+
+def lire_la_case_des_types_de_marche(texte, racine, seances_d_examen):
+    """Lit la case `epoques` d'une déclaration, qui NOMME le découpage figé en quatre types de marché, et rend le type
+    de chaque séance d'examen.
+
+    ① RÔLE — La seule lecture de la case `epoques` au format de R-505 v2 (A-1197 : « MODULE_JUGEMENT lit les QUATRE
+      TYPES DE MARCHÉ REGROUPÉS de R-505 v2 (A-1078), et non plus des époques chronologiques contiguës »).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.juger_une_fiche`, une fois, avant la grille (la grille ne lit aucun
+      fichier) ; l'épreuve tests/EPREUVES_M1JUGE_Jeu_03-12-2026.py.
+    ③ ENTRÉE — `texte` : la case, « TYPES DE MARCHÉ FIGÉS : <chemin relatif à la racine> @ <16 hex> » (la marque vient
+      de `CONTRATS_DES_FICHIERS.MARQUE_DES_TYPES_DE_MARCHE_FIGES`) · `racine` : la racine du dépôt · `seances_d_examen` :
+      les séances des années d'examen, textes AAAA-MM-JJ.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : {séance : type} (un de TYPES_DE_MARCHE_ADMIS, « INCONNU » compris) ou None, et le motif
+      (vide si lu), qui commence par « NON JUGEABLE — epoques : ».
+      [rend: 2]
+    ⑥ TRAITEMENT — ① la case doit commencer par la marque, sinon motif (une case « début..fin ; … » de R-505 v1 est
+      REFUSÉE : A-1197) · ② le reste se coupe sur le DERNIER « @ » : chemin, empreinte de 16 hex · ③ le chemin reste
+      sous la racine · ④ `DATER_LES_TYPES_DE_MARCHE.lire_le_fige(chemin, racine)` : CSV conforme à sa fiche, séances
+      de l'indice inchangées depuis le figeage · ⑤ `empreinte_sortie` de la fiche égale à l'empreinte déclarée ·
+      ⑥ `types_aux_dates` sur les séances d'examen : une séance sans type reste « INCONNU » (jamais rangée d'office).
+    ⑦ UNITÉ — Des dates ; des types.
+    ⑧ POURQUOI — R-505 v2 étape 2 ⑤ : le découpage est « FIGÉ AVANT de regarder les résultats d'une stratégie » ; la
+      fiche de `figer` le date, la déclaration le NOMME avec son empreinte (⑨ de `figer` : « c'est la déclaration de la
+      stratégie qui doit nommer le fichier figé »). Lire par `lire_le_fige` et `types_aux_dates` et non recopier :
+      deux lectures d'une même chose divergent (R-708).
+    ⑨ CE QUI CLOCHE — ① Aucun découpage figé n'existe encore au dépôt le 03-12-2026 : il est à figer (DATER_LES_TYPES_
+      DE_MARCHE.py figer) et à nommer dans D1BIS. ② Le fichier de l'indice s'arrête au 2026-10-02 : sans effet pour
+      l'examen d'IND-001 (fin 2023-12-29), à vérifier au figeage.
+    ⑩ EFFET — Lit le CSV figé, sa fiche et l'indice (par `lire_le_fige`).
+    ⑪ TERMINAISON — Rend la main. Les exceptions de lecture deviennent un motif ; aucun appel ne boucle.
+      [sort: non]
+    """
+    lignes, motif = _decoupage_de_la_case(texte, racine)
+    if motif:
+        return None, motif
+    types, _motifs = _module_des_types_de_marche().types_aux_dates(lignes, list(seances_d_examen))
+    return types, ""
+
+
+def _decoupage_de_la_case(texte, racine):
+    """Rend les lignes du découpage figé que NOMME la case `epoques`, contrôlées, ou None et le motif.
+
+    ① RÔLE — La lecture UNIQUE de la case `epoques` et de son découpage figé (R-708), partagée par
+      `lire_la_case_des_types_de_marche` (le type de chaque séance) et `seances_des_phases_non_terminees` (A-1232).
+      Lot V, 03-12-2026 : le corps de `lire_la_case_des_types_de_marche` jusqu'à `lire_le_fige`, déplacé tel quel.
+    ② CONTEXTE D'APPEL — Ces deux fonctions.
+    ③ ENTRÉE — `texte` : la case · `racine` : la racine du dépôt.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste des lignes (dictionnaires au contrat TYPES_DE_MARCHE) ou None ; le motif (vide
+      si lu), qui commence par « NON JUGEABLE — epoques : ».
+      [rend: 2]
+    ⑥ TRAITEMENT — Les étapes ① à ⑤ de `lire_la_case_des_types_de_marche`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir `lire_la_case_des_types_de_marche`.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit le CSV figé, sa fiche et l'indice.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import os
+    import re
+    marque = _contrat("MARQUE_DES_TYPES_DE_MARCHE_FIGES")
+    tete = "NON JUGEABLE — epoques : "
+    if not isinstance(texte, str) or not texte.strip().startswith(marque):
+        return None, tete + ("la case doit nommer le découpage figé en quatre types de marché, « %s <chemin> @ "
+                             "<empreinte> » (A-1197) ; reçu %r" % (marque, texte))
+    reste = texte.strip()[len(marque):]
+    if "@" not in reste:
+        return None, tete + "empreinte du découpage absente (« @ <16 hex> »)"
+    chemin, empreinte = (x.strip() for x in reste.rsplit("@", 1))
+    if not re.fullmatch(r"[0-9a-f]{16}", empreinte):
+        return None, tete + "empreinte %r : pas 16 caractères hexadécimaux" % (empreinte,)
+    complet = os.path.realpath(os.path.join(racine, chemin))
+    if not chemin or os.path.isabs(chemin) or not complet.startswith(os.path.realpath(racine) + os.sep):
+        return None, tete + "chemin %r hors de la racine" % (chemin,)
+    dater = _module_des_types_de_marche()
+    try:
+        lignes, fiche = dater.lire_le_fige(complet, racine)
+    except (OSError, ValueError, KeyError) as e:
+        return None, tete + "découpage figé %s illisible ou changé : %s" % (chemin, e)
+    if fiche.get("empreinte_sortie") != empreinte:
+        return None, tete + ("le découpage %s a l'empreinte %s, la déclaration dit %s : changé depuis la déclaration"
+                             % (chemin, fiche.get("empreinte_sortie"), empreinte))
+    return lignes, ""
+
+
+def seances_des_phases_non_terminees(texte, racine, seances_d_examen):
+    """Rend les séances d'examen qui tombent dans une phase « non terminée » du découpage figé, ou None et le motif.
+
+    ① RÔLE — Donner au contrôle « aucune époque perdante à coup sûr » (A-1096) les séances à EXCLURE : décision de
+      Jean-Luc A-1232 (03-12-2026 à 20h15, « 1 », « On exclut ces bouts de ce contrôle et on les affiche à part ») — les
+      phases aux deux bouts des données, dont la datation de Pagan et Sossounov ne peut pas confirmer le sommet ou le
+      creux (8 mois de chaque côté, A-1219 R1 ; exemple réel : la hausse de janvier à août 2000 rangée dans la baisse
+      qui suit).
+    ② CONTEXTE D'APPEL — La porte du juge (`JUGER_UNE_FICHE`), une fois, à côté de `lire_la_case_des_types_de_marche`.
+    ③ ENTRÉE — `texte` : la case `epoques` · `racine` · `seances_d_examen` : textes AAAA-MM-JJ.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : un ensemble de séances (vide s'il n'y en a pas) ou None ; le motif (vide si lu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `_decoupage_de_la_case` · ② chaque ligne que `DATER_LES_TYPES_DE_MARCHE.phase_non_terminee` dit
+      non terminée et dont la date est une séance d'examen · ③ une ligne sans `phase_terminee` lisible (ni 0 ni 1,
+      ValueError de cette lecture) → None et motif.
+    ⑦ UNITÉ — Des dates.
+    ⑧ POURQUOI — Le champ `phase_terminee` est écrit par DATER_LES_TYPES_DE_MARCHE (lot T, A-1222 ; contrat
+      TYPES_DE_MARCHE) : lu, jamais recalculé ici (R-708).
+    ⑨ CE QUI CLOCHE — ① Réuni (réunion 2, 03-12-2026) : la lecture du champ vit une fois,
+      `DATER_LES_TYPES_DE_MARCHE.phase_non_terminee`, partagée avec la lecture PAR ÉPOQUE du lot T
+      (`epoques_non_terminees`) ; ici le regroupement est PAR SÉANCE, celui dont la grille a besoin. ② Le découpage figé est relu une seconde fois (une fois par la case des types) : quelques
+      millisecondes.
+    ⑩ EFFET — Lit le CSV figé, sa fiche et l'indice.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    lignes, motif = _decoupage_de_la_case(texte, racine)
+    if motif:
+        return None, motif
+    examen = set(seances_d_examen or [])
+    lire = _module_des_types_de_marche().phase_non_terminee      # LA seule lecture du champ (réunion 2, R-708)
+    hors = set()
+    for l in lignes:
+        try:
+            non_terminee = lire(l)
+        except ValueError as e:
+            return None, "NON JUGEABLE — epoques : %s (A-1232)" % e
+        if non_terminee and l.get("date") in examen:
+            hors.add(l["date"])
+    return hors, ""
+
+
+def _module_des_types_de_marche():
+    """Charge programmes/DATER_LES_TYPES_DE_MARCHE.py, voisin de ce module, par son chemin.
+    ① RÔLE — La seule porte de ce module vers le programme des types de marché (R-708 : lire_le_fige et
+      types_aux_dates n'y vivent qu'une fois).
+    ② CONTEXTE D'APPEL — `lire_la_case_des_types_de_marche` ; l'épreuve M1JUGE la remplace pour éprouver la lecture
+      sans fichier de l'indice.
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — Le programme est voisin de ce module.
+    ⑤ SORTIE — UNE valeur : le module chargé.
+      [rend: 1]
+    ⑥ TRAITEMENT — importlib, par chemin.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le programme des types n'est pas importable par son nom depuis toutes les racines de copie.
+    ⑨ CE QUI CLOCHE — Rechargé à chaque appel (un appel par jugement).
+    ⑩ EFFET — Exécute le haut du module chargé (définitions seulement).
+    ⑪ TERMINAISON — Rend la main ou lève ce que lève le chargement.
+      [sort: non]"""
+    import importlib.util
+    import os
+    spec = importlib.util.spec_from_file_location("dater_pour_le_juge",
+                                                  os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                               "DATER_LES_TYPES_DE_MARCHE.py"))
+    dater = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(dater)
+    return dater
+
+
+def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
+    """Juge UN type de marché : « perdant à coup sûr », « pas de preuve d'une perte », ou « mesure manquante » ; et
+    remplit la colonne AFFICHÉE « pertes plus fréquentes qu'ailleurs » (test du signe, A-1255).
+
+    ① RÔLE — Le jugement d'un type de marché, à UN SEUL endroit (R-708 : deux implémentations d'une même chose
+      divergent toujours), pour les deux contrôles qui le font : « aucune époque perdante à coup sûr » dans le
+      découpage APRÈS COUP (`controle_des_types_de_marche`, A-1096) et « elle ne perd à coup sûr dans aucun type de
+      marché où elle joue » dans le découpage DU JOUR MÊME (`controle_ou_la_version_joue`, contrôle 3 de l'étape 5,
+      A-1064, A-1079, A-1105, A-1220).
+    ② CONTEXTE D'APPEL — `controle_des_types_de_marche` et `controle_ou_la_version_joue`, une fois par type ;
+      l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J4 ; J5 et J6 pour le test du signe, A-1246, A-1255).
+    ③ ENTRÉE — `ops_t` : les opérations rangées dans ce type (case `net`, en euros ; `date_entree`, `date_sortie`
+      pour les observations indépendantes) · `seuil_epoque` : la clé `epoque_perdante` de la table de la loi, déjà
+      contrôlée par l'appelant · `ligne` : la ligne d'affichage du type (EPOQUE_DU_VERDICT), complétée ici ·
+      `ops_de_la_strategie` : TOUTES les opérations jugées de la stratégie (tous types), qui donnent l'écart-type et
+      les degrés de liberté (A-1241, réunion 3) — OBLIGATOIRE : aucun appel ne retombe en silence sur la variance du
+      seul type.
+    ④ CONDITIONS D'ENTRÉE — `seuil_epoque` dans ]0, 1[ (contrôlé par l'appelant).
+    ⑤ SORTIE — DEUX valeurs : le statut (« PASSE », « PERDANT » ou « INCONNU ») et sa raison (texte, vide pour
+      PASSE ; pour PERDANT, la p de Student et, à côté, la colonne du signe, `_raison_de_la_perte`).
+      `ligne` est complétée : `gain_moyen_eur`, `gagnante`, `observations_retenues`, `p_perdante` (celle de Student),
+      `note`, `p_pertes_plus_frequentes` et `alerte_pertes_plus_frequentes` (A-1255, contrat
+      CONTRATS_DES_FICHIERS.ALERTES_DES_PERTES_PLUS_FREQUENTES).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① aucune opération → PASSE, note « aucune opération » (A-1113), colonne du signe vide (p null,
+      alerte « ») · ② gain moyen, observations retenues (`observations_independantes`), p
+      (`probabilite_epoque_perdante`, Student à VARIANCE REGROUPÉE : moyenne du type, écart-type de TOUS les trades de
+      la stratégie, degrés de liberté du total — A-1241, Jean-Luc, 03-12-2026 à 21h47, « 1 » ; défaut N18 du
+      superviseur de la réunion 2 : deux stops presque égaux, −2 105 et −2 110 €, rendaient p = 0,0004 et une
+      stratégie saine était déclarée perdante 14,9 % du temps) · ③ LA COLONNE DU SIGNE, CALCULÉE TOUJOURS, JAMAIS
+      BLOQUANTE (A-1255, Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher » : « le test du signe NE BLOQUE
+      PLUS un type de marché ; il est seulement AFFICHÉ […] avec sa probabilité et un signal ⚠️ sous 5 % ») :
+      `probabilite_de_perte_par_le_signe` (A-1246 ; à l'échelle des observations RETENUES du type, à virgule,
+      A-1252) ; p dans `p_pertes_plus_frequentes` ; alerte « ⚠️ » si p < `seuil_epoque` (frontière stricte, N26) ET
+      gain moyen du type STRICTEMENT négatif (N25), sinon « » ; p non calculable (nombre retenu du type INCONNU,
+      A-1113) → alerte « INCONNU » · ④ Student motif « NON TRANCHÉE » (trop peu pour un écart-type) → PASSE, note
+      « trop peu pour prouver une perte » (R-505 v2 ⓔ, A-1107 : « à coup sûr » exige la PREUVE d'une perte) ; pas
+      d'alerte ⚠️ non plus (condition A-1252 gardée), la p reste affichée · ⑤ autre motif (« MESURE MANQUANTE »,
+      pour le type ou pour la SEULE stratégie) → INCONNU ; la colonne aussi : p null, alerte « INCONNU » (cas manquant
+      du superviseur SIGNE3, point ④ : une donnée cassée dans la stratégie se voit comme une mesure manquante, A-1255
+      ③) · ⑥ p de Student < seuil → PERDANT ; sinon PASSE, quelle que soit la colonne du signe · ⑦ avant chaque sortie
+      qui suit le calcul du signe, la colonne est confrontée au contrat (`_confronter_la_colonne_du_signe`, qui lit
+      `CONTRATS_DES_FICHIERS.ecarts_des_pertes_plus_frequentes`) ; un écart lève `ValueError` (l'écrivain se
+      confronte au contrat).
+    ⑦ UNITÉ — Gains en EUROS ; p probabilité.
+    ⑧ POURQUOI — A-1107 (application des mots de la règle validée par Jean-Luc le 27-11-2026 à 16h03) : « un type de
+      marché où la version a trop peu de jours pour prouver quoi que ce soit ne prouve pas de perte, le contrôle passe
+      donc pour ce type, et le nombre de jours et d'opérations de chaque type est AFFICHÉ » ; A-1113 (Jean-Luc,
+      28-11-2026 à 12h12, « 1 ») : aucune opération → le contrôle passe, « aucune opération » s'affiche. Le texte de
+      ce jugement vivait dans `controle_des_types_de_marche` ; il en est SORTI tel quel (lot J) pour être partagé.
+      A-1255 : le superviseur du 04-12 (SUPERVISEUR_SIGNE3.md, 4 000 tirages par case sur la vraie fonction) a mesuré
+      que le test du signe, bloquant, bloquait À TORT des types RENTABLES qui perdent souvent de petites sommes et
+      gagnent parfois beaucoup, de 9 à 35 % du temps (26 pertes de −300 € et 4 gains de +1 500 € : signe p = 0,00016,
+      Student p = 0,45) ; il répond à « perd-il plus SOUVENT qu'ailleurs ? », pas à « perd-il de l'ARGENT ? ».
+    ⑨ CE QUI CLOCHE — « Trop peu » veut dire ce que dit `probabilite_epoque_perdante` : moins de deux gains ou de deux
+      observations retenues dans le type, moins de deux pour la stratégie, ou un écart-type nul. La variance regroupée
+      suppose que la dispersion d'un trade est la même dans chaque type (hypothèse du test à variance commune) ; un
+      type plus agité que les autres est jugé avec un écart-type trop petit, un type plus calme avec un trop grand.
+      LE PRIX D'A-1255, DIT À JEAN-LUC : le cas N18 (30 petites pertes régulières noyées par la variance des autres
+      trades, Student p = 0,18) n'est plus bloqué automatiquement ; il apparaît avec ⚠️ ; un test qui regarde
+      l'ARGENT perdu de façon robuste reste à chercher (A-1255 ④). Le test du signe porte ses propres limites,
+      consignées au ⑨ de `probabilite_de_perte_par_le_signe`.
+    ⑩ EFFET — Modifie `ligne`.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (colonne hors contrat) ; aucun de ses appels ne boucle
+      (`observations_independantes` : permutations bornées ; `probabilite_de_perte_par_le_signe` :
+      `beta_incomplete_regularisee`, bornée par son plafond).
+      [sort: non]
+    """
+    import math
+    ligne["note"] = "aucune opération" if not ops_t else ""
+    ligne["p_pertes_plus_frequentes"], ligne["alerte_pertes_plus_frequentes"] = None, ""
+    if not ops_t:
+        return "PASSE", ""
+    gains = [o["net"] for o in ops_t]
+    ligne["gain_moyen_eur"] = math.fsum(gains) / len(gains)
+    ligne["gagnante"] = ligne["gain_moyen_eur"] > 0
+    n_retenu = observations_independantes(ops_t)["n_observations"]
+    ligne["observations_retenues"] = n_retenu
+    tous = list(ops_de_la_strategie or [])
+    n_total = observations_independantes(tous)["n_observations"] if tous else 0
+    proba = probabilite_epoque_perdante(gains, n_retenu, [o["net"] for o in tous], n_total)
+    # A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher ») : le test du signe (A-1246, à virgule par
+    # A-1252) est CALCULÉ et AFFICHÉ, il NE BLOQUE PLUS ; ⚠️ sous le seuil `epoque_perdante` (R-708), seulement pour un
+    # type de gain moyen STRICTEMENT négatif (N25) ; INCONNU quand il ne se mesure pas (A-1113)
+    signe = probabilite_de_perte_par_le_signe(gains, [o["net"] for o in tous], n_retenu)
+    alerte = signe["p_signe"] is not None and signe["p_signe"] < seuil_epoque
+    alerte = alerte and ligne["gain_moyen_eur"] < 0
+    ligne["p_pertes_plus_frequentes"] = signe["p_signe"]
+    ligne["alerte_pertes_plus_frequentes"] = "INCONNU" if signe["p_signe"] is None else ("⚠️" if alerte else "")
+    # Student « trop peu » : pas de preuve d'une perte, pas d'alerte ⚠️ non plus (R-505 v2 ⓔ, A-1107 ; A-1252)
+    if proba["motif"] and proba["motif"].startswith("NON TRANCHÉE"):
+        if ligne["alerte_pertes_plus_frequentes"] == "⚠️":
+            ligne["alerte_pertes_plus_frequentes"] = ""
+        _confronter_la_colonne_du_signe(ligne)
+        ligne["note"] = "trop peu pour prouver une perte : %s" % proba["motif"]
+        return "PASSE", ""
+    if proba["motif"]:
+        # MESURE MANQUANTE, pour le type ou pour la SEULE stratégie : la colonne aussi est INCONNUE (A-1255 ③)
+        ligne["p_pertes_plus_frequentes"], ligne["alerte_pertes_plus_frequentes"] = None, "INCONNU"
+        _confronter_la_colonne_du_signe(ligne)
+        return "INCONNU", proba["motif"]
+    ligne["p_perdante"] = proba["p_perdante"]
+    _confronter_la_colonne_du_signe(ligne)
+    # SEUL STUDENT BLOQUE (A-1255) : la colonne du signe ne change jamais le statut
+    if proba["p_perdante"] < seuil_epoque:
+        return "PERDANT", _raison_de_la_perte(proba, signe, seuil_epoque, ligne["alerte_pertes_plus_frequentes"])
+    return "PASSE", ""
+
+
+def _confronter_la_colonne_du_signe(ligne):
+    """Confronte la colonne « pertes plus fréquentes qu'ailleurs » d'une ligne de type au contrat, ou lève.
+    ① RÔLE — l'écrivain se confronte au contrat (A-1255 ; « ce qui se partage se déclare ») ·
+    ② CONTEXTE D'APPEL —
+    `perte_a_coup_sur_d_un_type`, avant chaque sortie qui suit le calcul du signe ·
+    ③ ENTRÉE — `ligne` : la ligne
+    EPOQUE_DU_VERDICT du type ·
+    ④ CONDITIONS D'ENTRÉE — — ·
+    ⑤ SORTIE — aucune valeur
+    [rend: rien] ·
+    ⑥ TRAITEMENT —
+    `CONTRATS_DES_FICHIERS.ecarts_des_pertes_plus_frequentes` (la seule confrontation, R-708) ; un écart → ValueError ·
+    ⑦ UNITÉ — — ·
+    ⑧ POURQUOI — une colonne qui se contredit (« ⚠️ » sans p, p à côté d'« INCONNU ») ne doit jamais
+    sortir du juge ·
+    ⑨ CE QUI CLOCHE — — ·
+    ⑩ EFFET — aucun ·
+    ⑪ TERMINAISON — rend la main ou lève ValueError
+    [sort: non]"""
+    ecarts = _contrat("ecarts_des_pertes_plus_frequentes")("type %s" % ligne.get("type_de_marche"), ligne)
+    if ecarts:
+        raise ValueError("colonne « %s » hors contrat : %s" % (_contrat("INTITULE_DES_PERTES_PLUS_FREQUENTES"),
+                                                                 " ; ".join(ecarts)))
+
+
+def controle_des_types_de_marche(ops, types_des_seances, seuil_epoque, seuil_de_preuve=None, seances_non_terminees=None):
+    """Juge « aucun type de marché perdant à coup sûr, découpage APRÈS COUP » (A-1096 ; ligne E2-AUCUNE-EPOQUE-PERDANTE de la grille) sur les QUATRE TYPES REGROUPÉS (R-505 v2) — CE N'EST PAS le contrôle 3 de l'étape 5.
+
+    ① RÔLE — Remplacer, dans le contrôle ⑦ de la grille, les époques chronologiques par les quatre types de marché
+      regroupés (A-1197) : ranger chaque opération dans le type de la séance de son ACHAT, et dire pour chaque type
+      s'il est perdant à coup sûr.
+    ② CONTEXTE D'APPEL — `_epoques_calculees`, une fois ; l'épreuve tests/EPREUVES_M1JUGE_Jeu_03-12-2026.py.
+    ③ ENTRÉE — `ops` : les opérations jugées (`date_entree` AAAA-MM-JJ, `net` en euros) · `types_des_seances` :
+      {séance d'examen : type} rendu par `lire_la_case_des_types_de_marche` · `seuil_epoque` : la clé
+      `epoque_perdante` de la table de la loi, lue par l'appelant · `seuil_de_preuve` : 0,05 ÷ k (clé `seuil_de_preuve`),
+      ou None : il ne sert qu'au minimum AFFICHÉ · `seances_non_terminees` : les séances des phases « non terminées »
+      (`seances_des_phases_non_terminees`, A-1232), ou None (aucune connue).
+    ④ CONDITIONS D'ENTRÉE — `seuil_epoque` dans ]0, 1[ ; sinon ValueError.
+    ⑤ SORTIE — UNE valeur : un contrôle au contrat CONTROLE_DU_VERDICT (PASSE, BLOQUE ou INCONNU) ; `valeur` : le
+      nombre de types gagnants ; `detail` aux champs de DETAILS_DES_CONTROLES["epoques"], une ligne par type
+      (EPOQUE_DU_VERDICT : `type_de_marche`, `debut` et `fin` = première et dernière séance d'examen du type,
+      `n_seances` = son nombre de séances d'examen, `observations_retenues` — R-505 v2 ⓔ, A-1107 : jours et opérations
+      de chaque type AFFICHÉS ; E3 du superviseur R-759, 03-12-2026 ; `p_pertes_plus_frequentes` et
+      `alerte_pertes_plus_frequentes`, la colonne « pertes plus fréquentes qu'ailleurs », A-1255 : affichée, jamais
+      bloquante).
+      [rend: 1]
+    ⑥ TRAITEMENT — ⓪ (lot V, A-1232) une opération ACHETÉE une séance de phase non terminée est MISE À PART : hors
+      des quatre types, comptée et sommée dans `detail.epoques_non_terminees` (AFFICHAGE : n_operations, gain_eur) ·
+      ① une opération dont l'achat n'a pas de type connu (absent, ou « INCONNU ») → INCONNU, qui la
+      nomme · ② pour chacun des quatre types, dans l'ordre du contrat : opérations, gain moyen, observations
+      retenues (`observations_independantes`), p (`probabilite_epoque_perdante`) · ③ aucune opération → le type
+      PASSE et « aucune opération » s'affiche (A-1113) · ④ trop peu pour un écart-type (motif « NON TRANCHÉE ») → le
+      type PASSE et la raison s'affiche (ⓔ de R-505 v2 : « à coup sûr » exige la PREUVE d'une perte) · ⑤ observations
+      INCONNUES (motif « MESURE MANQUANTE ») → INCONNU · ⑥ p < seuil_epoque → perdant à coup sûr → BLOQUE. Les
+      pas ③ à ⑥ se font, type par type, dans `perte_a_coup_sur_d_un_type` (lot J, 03-12-2026 : partagé avec le
+      contrôle 3 du jour même, R-708).
+    ⑦ UNITÉ — Gains en EUROS ; p probabilité ; dates AAAA-MM-JJ.
+    ⑧ POURQUOI — A-1096 : le contrôle « aucune époque perdante à coup sûr » se fait dans le découpage APRÈS COUP de
+      l'étape 2 (A-1105 : l'après coup ne sert plus qu'à l'affichage des époques et à ce contrôle). Le contrôle 3 de
+      l'étape 5, « ELLE NE PERD À COUP SÛR DANS AUCUN TYPE DE MARCHÉ OÙ ELLE JOUE » (A-1064, A-1079), se mesure dans
+      le découpage du JOUR MÊME (A-1105, ligne E5-OU-LA-VERSION-JOUE) : il N'EST PAS BRANCHÉ (lignes E5-3 et
+      E5-OU-LA-VERSION-JOUE de la grille, DÉCIDÉ_NON_BRANCHÉ ; renommage exigé par le superviseur R-759, E2,
+      03-12-2026 : ces fiches l'appelaient « contrôle 3 ») ; étape 2 : les moments agités et calmes sont REGROUPÉS, parce qu'un contrôle par épisode
+      « n'aurait aucun pouvoir » (A-1078) ; le minimum d'époques gagnantes n'est plus qu'AFFICHÉ (A-1096) : il n'est
+      plus que montré : `minimum_d_epoques_gagnantes` sur la part des séances d'examen de chaque type, None sans
+      seuil de preuve. Un jour sans type n'est jamais rangé d'office (étape 3). « À coup sûr » garde le test
+      de la v1, Student sur les observations retenues au seuil `epoque_perdante` lu à la table (n°197).
+    ⑨ CE QUI CLOCHE — ① Le découpage lu ici est celui de l'étape 2, daté APRÈS COUP : ce contrôle n'est donc PAS le
+      contrôle 3 du jour même (A-1105), qui reste à brancher ; « où elle joue » est lu ici comme « où elle a au moins
+      une opération » — question Q1 du superviseur R-759 à Jean-Luc, pour une version « quand jouer » autre que
+      « toujours ». ② Quatre tests au seuil de 5 % sans correction, comme la v1.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; boucles bornées par les opérations et les quatre types. Aucun appel ne boucle.
+      [sort: non]
+    """
+    import math
+    if isinstance(seuil_epoque, bool) or not isinstance(seuil_epoque, (int, float)) or not 0 < seuil_epoque < 1:
+        raise ValueError("seuil_epoque = %r : hors de ]0, 1[" % (seuil_epoque,))
+    rendu = {"etat": "INCONNU", "valeur": None, "seuil": seuil_epoque, "raison": "", "role": "CONDITION",
+             "detail": {}}
+    quatre = [t for t in _contrat("TYPES_DE_MARCHE_ADMIS") if t != "INCONNU"]
+    groupes = {t: [] for t in quatre}
+    sans_type = []
+    # A-1232 (Jean-Luc, 03-12-2026 à 20h15, « 1 ») : les époques NON TERMINÉES aux deux bouts des données sont EXCLUES de
+    # ce contrôle et AFFICHÉES à part (nombre de trades, gain) ; elles comptent partout ailleurs (gain, hasard, Sharpe).
+    hors = set(seances_non_terminees or ())
+    a_part = [o for o in ops if o.get("date_entree") in hors]
+    ops = [o for o in ops if o.get("date_entree") not in hors]
+    non_terminees = {"n_operations": len(a_part), "gain_eur": math.fsum(o["net"] for o in a_part),
+                     "n_seances": len(hors), "role": "AFFICHAGE", "regle": "A-1232"}
+    for i, o in enumerate(ops):
+        t = types_des_seances.get(o.get("date_entree"))
+        if t not in groupes:
+            sans_type.append("operation n°%d (%s, achat %s) : type %s" % (i, o.get("valeur", "?"), o.get("date_entree"),
+                                                                          t or "absent"))
+        else:
+            groupes[t].append(o)
+    if sans_type:
+        rendu["raison"] = ("INCONNU — un jour sans type de marché n'est jamais rangé d'office (R-505 v2 étape 3) : "
+                           + " ; ".join(sans_type))
+        return rendu
+    lignes, inconnues, perdantes = [], [], []
+    for t in quatre:
+        jours = sorted(d for d, x in types_des_seances.items() if x == t)
+        ops_t = groupes[t]
+        ligne = {"type_de_marche": t, "debut": jours[0] if jours else None, "fin": jours[-1] if jours else None,
+                 "n_seances": len(jours), "n_operations": len(ops_t), "gain_moyen_eur": None, "p_perdante": None, "gagnante": False,
+                 "observations_retenues": 0, "note": "aucune opération" if not ops_t else "",
+                 "p_pertes_plus_frequentes": None, "alerte_pertes_plus_frequentes": ""}   # A-1255
+        # LE JUGEMENT D'UN TYPE vit à UN endroit (`perte_a_coup_sur_d_un_type`, lot J, 03-12-2026 ; R-708) : le
+        # contrôle 3 du jour même (`controle_ou_la_version_joue`) le partage
+        statut, raison_t = perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops)   # A-1241 : tous les trades
+        if statut == "INCONNU":
+            inconnues.append("type %s : %s" % (t, raison_t))
+        elif statut == "PERDANT":
+            perdantes.append("type %s %s" % (t, raison_t))
+        lignes.append(ligne)
+    gagnants = sum(1 for ligne in lignes if ligne["gagnante"])
+    rendu["valeur"] = gagnants
+    # LE MINIMUM EST AFFICHÉ, JAMAIS UNE CONDITION (A-1096) : parts des séances d'examen des types qui en portent
+    comptes = [sum(1 for x in types_des_seances.values() if x == t) for t in quatre]
+    parts = [c / sum(comptes) for c in comptes if c] if sum(comptes) else []
+    minimum = (minimum_d_epoques_gagnantes(parts, seuil_de_preuve, seuil_epoque)["minimum"]
+               if parts and seuil_de_preuve is not None else None)
+    rendu["detail"] = {"epoques": lignes, "epoques_gagnantes": gagnants, "minimum_d_epoques_gagnantes": minimum,
+                       "epoques_non_terminees": non_terminees}
+    if perdantes:
+        rendu["etat"] = "BLOQUE"
+        rendu["raison"] = " ; ".join(perdantes + (["non mesurés : " + " ; ".join(inconnues)] if inconnues else []))
+    elif inconnues:
+        rendu["raison"] = "MESURE MANQUANTE — " + " ; ".join(inconnues)
+    else:
+        rendu["etat"] = "PASSE"
+    return rendu
+
+
+def controle_ou_la_version_joue(ops, ou_la_version_joue, seuil_epoque, seances_d_examen=None):
+    """Juge le contrôle 3 de l'étape 5 : « ELLE NE PERD À COUP SÛR DANS AUCUN TYPE DE MARCHÉ OÙ ELLE JOUE », dans le
+    découpage DU JOUR MÊME.
+
+    ① RÔLE — Ranger chaque opération jugée dans le type de marché MESURÉ LE JOUR MÊME au jour de son SIGNAL, ne juger
+      que les types où le réglage « quand jouer » de la version la fait acheter, et dire pour chacun s'il est perdant
+      à coup sûr. Les types où elle ne joue pas sont AFFICHÉS, jamais jugés.
+    ② CONTEXTE D'APPEL — `grille_de_validation`, contrôle `types_ou_elle_joue` (CONTRATS_DES_FICHIERS.
+      CONTROLES_DU_VERDICT), une fois par fiche jugée ; l'épreuve tests/EPREUVES_DU_LOT_J_Jeu_03-12-2026.py (J1, J2,
+      J4).
+    ③ ENTRÉE — `ops` : les opérations jugées (`date_signal` AAAA-MM-JJ, `net` en euros, `date_entree`, `date_sortie`)
+      · `ou_la_version_joue` : {« quand_jouer » : le texte du réglage de la version (« toujours », « AGITE »,
+      « HAUSSE+CALME »…), « types_du_jour_meme » : {date : type} du découpage du jour même, « jour_meme » : vrai}
+      — fabriqué par la porte (`JUGER_UNE_FICHE._ou_la_version_joue`) · `seuil_epoque` : la clé `epoque_perdante`
+      de la table de la loi (la v2 l'appelle `type_de_marche_perdant`, « perte à coup sûr au seuil de 5 % », même
+      source n°58) · `seances_d_examen` : les séances des années d'examen, ou None — elles ne servent qu'à AFFICHER
+      le nombre de jours de chaque type.
+    ④ CONDITIONS D'ENTRÉE — `seuil_epoque` dans ]0, 1[, sinon ValueError ; le reste est contrôlé ici et rend INCONNU.
+    ⑤ SORTIE — UNE valeur : un contrôle au contrat CONTROLE_DU_VERDICT (PASSE, BLOQUE ou INCONNU) ; `valeur` : le
+      nombre de types perdants à coup sûr parmi ceux où elle joue ; `detail` aux champs de
+      DETAILS_DES_CONTROLES["types_ou_elle_joue"] : `quand_jouer`, `types_ou_elle_joue` (liste), `types` (une ligne
+      EPOQUE_DU_VERDICT par type de marché, les quatre, dans l'ordre du contrat ; `note` « hors du réglage » pour un
+      type où elle ne joue pas, colonne « pertes plus fréquentes qu'ailleurs » vide ; A-1255 : cette colonne est
+      AFFICHÉE et ne bloque jamais).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① « jour_meme » doit être vrai (A-1105 : jamais le découpage après coup), sinon INCONNU · ② le
+      réglage se lit par `MODULE_QUAND_JOUER.lire_quand_jouer` (la seule lecture, R-708) ; « toujours » → les quatre
+      types (A-1220) ; illisible → INCONNU · ③ chaque opération : le type de son `date_signal` ; date de signal
+      absente ou jour ABSENT du découpage → INCONNU, qui nomme l'opération ; jour de type INCONNU (première année des
+      données) → opération EXCLUE et COMPTÉE (`operations_exclues_sans_type`, affiché), INCONNU si toutes le sont ;
+      type où le réglage ne la fait pas jouer → INCONNU (le jeu n'a pas appliqué son réglage) · ④ pour
+      chaque type où elle joue : `perte_a_coup_sur_d_un_type` (aucune opération ou trop peu → PASSE, affiché ;
+      mesure manquante → INCONNU ; perdant → BLOQUE) · ⑤ BLOQUE s'il y a un type perdant ; sinon INCONNU s'il y a une
+      mesure manquante ; sinon PASSE.
+    ⑦ UNITÉ — Gains en EUROS ; p probabilité ; dates AAAA-MM-JJ.
+    ⑧ POURQUOI — R-505 v2, étape 5, contrôle 3 (A-1064, A-1079). A-1105 (Jean-Luc, 27-11-2026 à 22h15, « Alors le
+      1 ») : le jour même pour tout ce qui dit où la version joue ; « lecture du Chat » : « les jours OÙ LA VERSION
+      JOUE sont ceux que son réglage « quand jouer » autorise, mesurés le jour même ». A-1220 (Jean-Luc, 03-12-2026 à
+      14h23) la confirme : « Je veux dire bien sûr qu'on la juge seulement là où elle achète ». Le type est celui du
+      JOUR DU SIGNAL, celui que lit `MODULE_QUAND_JOUER.admis` quand la version décide (l'achat suit à l'ouverture
+      J+1, R-601). A-1107 et A-1113 : voir `perte_a_coup_sur_d_un_type`. Un jour ABSENT du découpage rend INCONNU,
+      comme au contrôle 2 (A-1118 (b), Jean-Luc, 28-11-2026 à 15h48 : exclure un jour de la période jugée peut cacher
+      une perte).
+    ⑨ CE QUI CLOCHE — ① Un jour de type INCONNU (la première année des données, 2000) : A-1117 et A-1118 (a) ne
+      parlent que du contrôle 2 ; le lot J leur applique la même règle (EXCLUE et AFFICHÉE), pour que deux contrôles
+      traitent le même fait de la même façon, avec la logique de Jean-Luc d'A-1113 (« je peux pas décider, j'ai pas
+      l'information […] il faut pas qu'on perde ce type d'information ») — APPLICATION PAR UN AGENT, À REVOIR par
+      Jean-Luc ; la lecture plus stricte (INCONNU) rendait INCONNU la porte de l'épreuve J, dont l'indice fabriqué
+      commence en 2024. Sans effet sur une fiche réelle dont l'examen commence après 2000.
+      ② Le seuil lu est `epoque_perdante` (v1, n°58) : la table v2 nomme la même valeur `type_de_marche_perdant`,
+      pas encore au REGISTRE. ③ Quatre tests à 5 % sans correction, comme `controle_des_types_de_marche`. ④ Ce que la
+      version « aurait fait ailleurs » (sa sœur « toujours », A-1220 ①②) n'est pas ici : c'est la moulinette (lot M).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; boucles bornées par les opérations et les quatre types ; aucun appel ne boucle.
+      [sort: non]
+    """
+    if isinstance(seuil_epoque, bool) or not isinstance(seuil_epoque, (int, float)) or not 0 < seuil_epoque < 1:
+        raise ValueError("seuil_epoque = %r : hors de ]0, 1[" % (seuil_epoque,))
+    rendu = {"etat": "INCONNU", "valeur": None, "seuil": seuil_epoque, "raison": "", "role": "CONDITION",
+             "detail": {}}
+    _commun()
+    import MODULE_QUAND_JOUER as QJ
+    o_j = ou_la_version_joue if isinstance(ou_la_version_joue, dict) else {}
+    types_jm = o_j.get("types_du_jour_meme")
+    if o_j.get("jour_meme") is not True or not isinstance(types_jm, dict):
+        rendu["raison"] = ("INCONNU — le découpage DU JOUR MÊME n'a pas été reçu (A-1105 : où la version joue se "
+                           "mesure le jour même, jamais après coup)")
+        return rendu
+    try:
+        ens = QJ.lire_quand_jouer(o_j.get("quand_jouer"))
+    except (ValueError, AttributeError, TypeError) as ex:
+        rendu["raison"] = "INCONNU — réglage « quand jouer » illisible : %s" % ex
+        return rendu
+    quatre = [t for t in _contrat("TYPES_DE_MARCHE_ADMIS") if t != "INCONNU"]
+    joue = [t for t in quatre if ens is None or t in ens]
+    groupes = {t: [] for t in joue}
+    hors, exclues = [], 0
+    for i, o in enumerate(ops or []):
+        d = o.get("date_signal")
+        t = types_jm.get(d) if isinstance(d, str) else None
+        nom = "opération n°%d (%s, signal %s)" % (i, o.get("valeur", "?"), d)
+        if t is None:
+            hors.append("%s : jour absent du découpage du jour même" % nom)
+        elif t not in quatre:
+            # le jour existe au découpage mais n'a pas de type (première année des données) : EXCLUE et COMPTÉE,
+            # comme au contrôle 2 (A-1117, A-1118 (a)) — application au contrôle 3 par le lot J, ⑨ ①
+            exclues += 1
+        elif t not in groupes:
+            hors.append("%s : type %s, où le réglage « %s » ne la fait pas jouer" % (nom, t, o_j.get("quand_jouer")))
+        else:
+            groupes[t].append(o)
+    if not ops or exclues == len(ops):
+        rendu["raison"] = ("INCONNU — aucune opération" if not ops else
+                           "INCONNU — aucune opération jugeable : les %d ont leur signal un jour sans type mesuré le "
+                           "jour même (A-1117)" % exclues)
+        return rendu
+    if hors:
+        rendu["raison"] = "INCONNU — " + " ; ".join(hors[:5]) + (" ; …(%d)" % len(hors) if len(hors) > 5 else "")
+        return rendu
+    examen = set(seances_d_examen) if seances_d_examen else None
+    lignes, inconnues, perdants = [], [], []
+    for t in quatre:
+        jours = sorted(d for d, x in types_jm.items() if x == t and (examen is None or d in examen))
+        ligne = {"type_de_marche": t, "debut": jours[0] if jours else None, "fin": jours[-1] if jours else None,
+                 "n_seances": len(jours), "n_operations": len(groupes.get(t, [])), "observations_retenues": 0,
+                 "gain_moyen_eur": None, "p_perdante": None, "gagnante": False, "note": "",
+                 "p_pertes_plus_frequentes": None, "alerte_pertes_plus_frequentes": ""}   # A-1255 : colonne vide
+        if t not in groupes:
+            ligne["note"] = "hors du réglage « quand jouer » : la version n'y joue pas, ce type n'est pas jugé (A-1220)"
+        else:
+            statut, raison_t = perte_a_coup_sur_d_un_type(groupes[t], seuil_epoque, ligne, ops)   # A-1241
+            if statut == "INCONNU":
+                inconnues.append("type %s : %s" % (t, raison_t))
+            elif statut == "PERDANT":
+                perdants.append("type %s %s" % (t, raison_t))
+        lignes.append(ligne)
+    rendu["valeur"] = len(perdants)
+    rendu["detail"] = {"quand_jouer": o_j.get("quand_jouer"), "types_ou_elle_joue": joue, "types": lignes,
+                       "operations_exclues_sans_type": exclues}
+    if perdants:
+        rendu["etat"] = "BLOQUE"
+        rendu["raison"] = " ; ".join(perdants + (["non mesurés : " + " ; ".join(inconnues)] if inconnues else []))
+    elif inconnues:
+        rendu["raison"] = "MESURE MANQUANTE — " + " ; ".join(inconnues)
+    else:
+        rendu["etat"] = "PASSE"
+    return rendu
+
+
 def afficher_le_groupe_temoin(ops_strategie, ops_temoin, epoques):
     """Montre, sans rien décider, la stratégie à côté de son groupe témoin, sur le tout et par époque.
 
@@ -2827,8 +3804,14 @@ def borne_basse_gain(ops, n_tirages=2000, graine=GRAINE):
 
 def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                   mode="valeur", n_tirages=200, graine=GRAINE, entree=None, admis=None, periode=None,
-                  decoupage=None):
+                  decoupage=None, revendre=None, seances=None):
     """Rejoue le MEME nombre d'operations au hasard, et rend la distribution.
+
+    MODE « revente » (lot A du plan R505, 03-12-2026 ; R-505 v2, « ce que le verdict affiche » ③ ; A-1081 ③) : les
+    MÊMES ACHATS que la stratégie, chacun revendu à une durée tirée au sort parmi les durées réellement observées de
+    la stratégie. Il AFFICHE le poids des sorties, il ne décide jamais (la grille ne fait décider que « meme_type »).
+    Il est délégué à `_etalon_revente` (voir sa fiche) : `revendre(v, j, d)` est OBLIGATOIRE dans ce mode, `entree`
+    et `admis` n'y sont pas lus ; `seances` (le calendrier, textes AAAA-MM-JJ) sert à compter les durées observées.
 
     TROIS MODES, ET LA LITTERATURE DIT DE FAIRE LES TROIS :
       « date »   — on garde les VALEURS reelles, on tire les DATES au hasard.
@@ -2894,7 +3877,10 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       plus lu ici depuis le 28-10-2026 : la mécanique le porte ·
       `decoupage` (lot W2a, 28-11-2026) : en mode « meme_type » SEULEMENT, un
       `MODULE_QUAND_JOUER.Decoupage` MESURÉ LE JOUR MÊME (`jour_meme` vrai), qui
-      donne le type de marché de chaque date de signal ; ignoré dans les autres modes.
+      donne le type de marché de chaque date de signal ; ignoré dans les autres modes ·
+      `revendre` : en mode « revente » SEULEMENT, la revente `revendre(v, j, d)` passée
+      telle quelle à `_etalon_revente` (voir sa fiche), ignorée dans les autres modes ·
+      `seances` : en mode « revente », le calendrier (textes AAAA-MM-JJ), ou None.
       MODE « meme_type » (A-1072, A-1105, loi R-505 v2 étape 5 contrôle 2) : pour
       chaque opération réelle, l'action ET le jour sont tirés au hasard parmi les
       achats permis dont la date de signal est du MÊME type de marché, mesuré le
@@ -3053,6 +4039,9 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       un motif : un morceau de nom passé à une fonction de recherche, par exemple trouve("REGISTRE_REGLES"), au lieu du nom complet du fichier.
       un signal : le repérage, sur la dernière séance connue, d'une configuration de cours qui déclenche une simulation d'achat.
 """
+    # LE MODE « revente » (lot A, 03-12-2026, A-1081 ③) : mêmes achats, durée tirée ; une fonction à part
+    if mode == "revente":
+        return _etalon_revente(ops, cours, n_tirages, graine, revendre, seances)
     # DEPUIS LE 28-10-2026, L'ÉTALON NE JOUE PLUS LUI-MÊME : il tire au sort, et la mécanique d'achat-sortie est
     # celle de la stratégie, `JUGE_DES_STRATEGIES.jouer_une_entree`, que `juger` lui passe (R-708 ; superviseur
     # R-759 du 28-10-2026). Sans elle, il refuse plutôt que de garder une seconde mécanique.
@@ -3123,7 +4112,11 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                     i = r.randrange(len(liste))
                     v, j = liste[i]
                     op = entree(v, j)
-                    if op is not None and not est_non_terminee(op):
+                    if op is not None:
+                        # A-1154 (02-12-2026) : une position tirée restée ouverte est COMPTÉE au dernier cours, comme
+                        # celles de la stratégie ; elle est seulement comptée à part (`achats_tires_non_termines`)
+                        if est_non_terminee(op):
+                            non_termines_tires += 1
                         break
                     # W2bFIX-1 puis A-1128 : position NON TERMINÉE, reconnue par LA seule règle (`est_non_terminee`,
                     # R-708) ; comme celles de la stratégie (A-1100), elle n'entre pas dans la somme — elle est
@@ -3227,6 +4220,141 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
             # LA PART DE TIRAGES BATTUS se lit sur tous les gains, pas sur trois rangs (A-305 ⑤ ; R-505 ⑥ ;
             # `p_du_hasard`, 11-11-2026) : la liste triée des gains totaux de chaque tirage, en euros.
             "gains_des_tirages": list(gains)}
+
+
+def duree_observee(o, serie, seances=None):
+    """Rend la durée d'une opération réelle, en séances après l'achat, comptée comme le module des positions compte
+    l'horizon.
+
+    ① RÔLE — Mesurer « les durées réellement observées de la stratégie » (R-505 v2, « ce que le verdict affiche » ③,
+      A-1081 ③), à UN endroit, pour la revente au hasard.
+    ② CONTEXTE D'APPEL — `_etalon_revente`, une fois par opération réelle ; l'épreuve du lot A.
+    ③ ENTRÉE — `o` : une opération (`date_entree`, `date_sortie`, textes AAAA-MM-JJ) · `serie` : la série de sa
+      valeur (séances à clé `date`) · `seances` : le calendrier des séances (textes AAAA-MM-JJ triés), ou None.
+    ④ CONDITIONS D'ENTRÉE — `date_entree` ≤ `date_sortie`.
+    ⑤ SORTIE — UNE valeur : un entier ≥ 0 (0 = revendue le jour de l'achat), ou None si une date n'est ni au
+      calendrier ni dans la série.
+      [rend: 1]
+    ⑥ TRAITEMENT — avec calendrier : le nombre de séances du calendrier STRICTEMENT après `date_entree` et jusqu'à
+      `date_sortie` comprise (`bisect`) ; sans calendrier : l'écart des rangs des deux dates dans la série.
+    ⑦ UNITÉ — Des séances de bourse.
+    ⑧ POURQUOI — `MODULE_POSITIONS.vendre` compte l'échéance en séances DU CALENDRIER après l'achat (R-112, A-950) :
+      une durée mesurée autrement serait rejouée à une autre date que celle observée (une séance sans cours pour la
+      valeur décalerait tout). Sans calendrier, `vendre` compte en lignes : on mesure en lignes.
+    ⑨ CE QUI CLOCHE — La durée d'une position NON TERMINÉE (fin des données) n'est pas une durée observée : c'est
+      l'appelant qui l'écarte (`est_non_terminee`).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Aucun appel ne boucle.
+      [sort: non]
+    """
+    import bisect
+    a, b = str(o.get("date_entree") or ""), str(o.get("date_sortie") or "")
+    if not a or not b or b < a:
+        return None
+    if seances is not None:
+        i, k = bisect.bisect_right(seances, a), bisect.bisect_right(seances, b)
+        if a not in seances[max(i - 1, 0):i] or b not in seances[max(k - 1, 0):k]:
+            return None
+        return k - i
+    dates = [s["date"] for s in serie]
+    if a not in dates or b not in dates:
+        return None
+    return dates.index(b) - dates.index(a)
+
+
+def _etalon_revente(ops, cours, n_tirages, graine, revendre, seances):
+    """Rejoue les MÊMES ACHATS que la stratégie, chacun revendu à une durée tirée parmi ses durées observées.
+
+    ① RÔLE — Le mode « revente » d'`etalon_hasard` : la REVENTE AU HASARD de R-505 v2 (« ce que le verdict affiche »
+      ③ : « mêmes achats, revente à une durée tirée parmi les durées réellement observées de la stratégie », outil de
+      compréhension du poids des sorties ; A-1081 ③, décision de Jean-Luc du 27-11-2026 à 16h40).
+    ② CONTEXTE D'APPEL — `etalon_hasard(mode="revente")`, appelé par la porte du juge
+      (`JUGER_UNE_FICHE._hasard`, MODES_DU_HASARD) ; l'épreuve du lot A.
+    ③ ENTRÉE — `ops` : les opérations jugées (`valeur`, `date_entree`, `date_sortie`, `net`, `motif`) · `cours` :
+      {valeur : série} · `n_tirages` : entier > 0 · `graine` : entier · `revendre` : `revendre(v, j, d)` rend
+      l'opération d'un achat à l'ouverture de la séance `j` de `v` revendu à la clôture de la `d`-ième séance après
+      l'achat, SANS objectif ni stop, ou None (la porte y passe `JUGE_DES_STRATEGIES.jouer_une_entree`, la seule
+      mécanique) · `seances` : le calendrier, ou None.
+    ④ CONDITIONS D'ENTRÉE — `revendre` appelable, sinon ValueError.
+    ⑤ SORTIE — UNE valeur : un dictionnaire. Deux cases (`n_tirages` = 0, `motif`) si rien n'est tirable ; sinon les
+      treize cases des modes « valeur » et « date » (mode, n_tirages, taux et gains médian / 95e / max, graine,
+      operations_reelles, jouees_par_tirage_min et max, gains_des_tirages), plus `durees_observees` (liste triée, en
+      séances), `operations_sans_achat_retrouve` (achat absent de la série), `durees_nulles_rejouees_a_zero`
+      (tirages d'une durée 0, rejouée à 0 : vente à la clôture du jour d'achat, lot V) et
+      `non_terminees_ecartees_des_durees`.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les durées observées : `duree_observee` de chaque opération TERMINÉE (`est_non_terminee`) ·
+      ② le rang d'achat de chaque opération dans sa série (par `date_entree`) · ③ pour chaque tirage, chaque achat
+      retrouvé reçoit une durée tirée (`random.Random(graine)`), 0 gardé (lot V) · ④ `revendre(v, j, d)`, mis en
+      cache par (v, j, d) : la même revente rend toujours la même opération · ⑤ somme des `net`, gagnantes, jouées.
+    ⑦ UNITÉ — Durées en séances ; gains en EUROS ; taux en POURCENTS.
+    ⑧ POURQUOI — Tom Basso (rapporté par Van Tharp) et Katz et McCormick (« Testing Exit Strategies », 1998) :
+      garder les entrées et changer la sortie isole le poids de la sortie. La revente passe par la mécanique de la
+      stratégie (R-708 : aucune seconde mécanique de vente ici).
+    ⑨ CE QUI CLOCHE — ① Une durée 0 (vente le jour de l'achat) est rejouée à 0 depuis le lot V (A-1081 ③ : « durées
+      réellement observées ») : `jouer_une_entree` la passe à `vendre` en échéance DATÉE du jour d'achat ; comptée
+      (`durees_nulles_rejouees_a_zero`). DÉLÉGUÉ — À REVOIR PAR JEAN-LUC (A-1160 ③). ② Les durées des positions
+      NON TERMINÉES sont écartées du tirage (elles ne sont pas observées) ; leurs ACHATS sont rejoués.
+    ⑩ EFFET — Exécute `revendre`.
+    ⑪ TERMINAISON — Rend la main ; boucles bornées par n_tirages × opérations ; `revendre` rend la main (série finie).
+      [sort: non]
+    """
+    if not callable(revendre):
+        raise ValueError("etalon_hasard, mode « revente » : il faut `revendre(v, j, d)`, la mécanique de la stratégie "
+                         "sans objectif ni stop (R-708)")
+    durees, ecartees = [], 0
+    achats, sans_achat = [], 0
+    for o in ops:
+        serie = cours.get(o.get("valeur"))
+        if est_non_terminee(o):
+            ecartees += 1
+        elif serie is not None:
+            d = duree_observee(o, serie, seances)
+            if d is not None:
+                durees.append(d)
+        dates = [s["date"] for s in serie] if serie is not None else []
+        if o.get("date_entree") in dates:
+            achats.append((o["valeur"], dates.index(o["date_entree"])))
+        else:
+            sans_achat += 1
+    if not durees or not achats:
+        return {"n_tirages": 0, "motif": "aucune durée observée ou aucun achat retrouvé dans les séries"}
+    durees.sort()
+    r = random.Random(graine)
+    cache = {}
+    taux, gains, joues, nulles = [], [], [], 0
+    for _ in range(n_tirages):
+        g = n = 0
+        somme = 0.0
+        for v, j in achats:
+            d = durees[r.randrange(len(durees))]
+            if d == 0:
+                nulles += 1      # rejouée à 0 : vendue à la clôture du jour d'achat (lot V, A-1081 ③)
+            if (v, j, d) not in cache:
+                cache[(v, j, d)] = revendre(v, j, d)
+            op = cache[(v, j, d)]
+            if op is None:
+                continue
+            n += 1
+            g += 1 if op["net"] > 0 else 0
+            somme += op["net"]
+        if n:
+            taux.append(100.0 * g / n)
+            gains.append(somme)
+            joues.append(n)
+    if not taux:
+        return {"n_tirages": 0, "motif": "aucun tirage exploitable"}
+    taux.sort()
+    gains.sort()
+    return {"mode": "revente", "n_tirages": len(taux),
+            "taux_median": round(taux[len(taux) // 2], 1), "taux_95pct": round(taux[int(0.95 * len(taux))], 1),
+            "taux_max": round(taux[-1], 1),
+            "gain_median": round(gains[len(gains) // 2], 0), "gain_95pct": round(gains[int(0.95 * len(gains))], 0),
+            "gain_max": round(gains[-1], 0), "graine": graine, "operations_reelles": len(ops),
+            "jouees_par_tirage_min": min(joues), "jouees_par_tirage_max": max(joues),
+            "gains_des_tirages": list(gains), "durees_observees": durees,
+            "operations_sans_achat_retrouve": sans_achat, "durees_nulles_rejouees_a_zero": nulles,
+            "non_terminees_ecartees_des_durees": ecartees}
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -3558,9 +4686,9 @@ DOMAINES_DES_CLES_DE_LA_TABLE = {
     "borne_basse_du_gain": "rôle",       # ancien C8 (Q-G3 ; n°352 : condition) — À ÉCRIRE PAR A
     "gain_un_jeton": "rôle",             # Q-G2 (en attendant : affichage) — À ÉCRIRE PAR A
     "creux_un_jeton": "rôle",            # Q-G2 (en attendant : affichage) — À ÉCRIRE PAR A
-    "refutation_borne_haute": "proba",   # RÉFUTÉE : DÉL-D40 (« 95 % » → 0,05) — À ÉCRIRE PAR A
+    "refutation_borne_haute": "proba",   # RÉFUTÉE : DÉL-D40 (« 95 % » → 0,05) ; lue au fichier des seuils en attente (M1FUS10, B1)
     "embargo_sans_duree": "texte",       # embargo d'une stratégie sans durée (« non tranché » ⑤) — À ÉCRIRE PAR A
-    "surapprentissage_maximum": "proba", # ⑧ : « 0,30 » (n°109)
+    "surapprentissage_maximum": "proba", # ⑧ : « 0,30 » (n°109 ; FIGÉ par A-1157, Jean-Luc 02-12-2026 17h20)
     "sharpe_degonfle_risque_maximum": "proba",  # étape 5, contrôle 1 de R-505 v2 : « 0,05 », sans ÷ k (A-1095 corrigée le 27-11 à 21h19)
     "ressemblance_correlation_minimum": "proba",    # étape 6 ⑤ de R-505 v2 : « 0,5 » (A-791 ; lot W2c)
     "ressemblance_chevauchement_minimum": "proba",  # étape 6 ⑤ de R-505 v2 : « 0,5 » (A-791 ; lot W2c)
@@ -3583,7 +4711,7 @@ REFERENCES_DE_STRICTESSE = {
     "seuil_du_hasard": ("<=", "0,05 ÷ k", "n°42"),
     "kelly_minimum": (">=", "0,05", "n°88"),
     "epoque_perdante": (">=", "0,05", "n°58"),
-    "surapprentissage_maximum": ("<=", "0,30", "n°109"),
+    "surapprentissage_maximum": ("<=", "0,30", "A-1157"),   # Jean-Luc 02-12-2026 17h20, « figé le 0,30 » (n°109)
     # contrôle 1 de R-505 v2 (Sharpe dégonflé, N = k) : 0,05 SANS division par k — le Sharpe dégonflé compte déjà les
     # k essais ; diviser encore par k les compterait deux fois (A-1095, correction du 27-11-2026 à 21h19)
     "sharpe_degonfle_risque_maximum": ("<=", "0,05", "A-1095"),
@@ -3621,7 +4749,8 @@ CLES_DE_LA_TABLE_LUES_PAR_LA_GRILLE = tuple(DOMAINES_DES_CLES_DE_LA_TABLE)
 # Le rôle n'est JAMAIS pris chez l'appelant : un `role` écrit dans les époques ou dans une mesure externe est ignoré.
 ROLE_DONNE_PAR_LA_LOI = {cle: "CONDITION" for cle in (
     "declaration", "annees_d_examen", "regard_unique", "observations_independantes", "gain_bat_zero",
-    "bat_le_hasard", "epoques", "surapprentissage", "sharpe_degonfle", "kelly", "voisins", "frais_doubles")}
+    "bat_le_hasard", "types_ou_elle_joue", "epoques", "surapprentissage", "sharpe_degonfle", "kelly", "voisins",
+    "frais_doubles")}
 # LES AFFICHAGES DE R-505 v2 (lot GRILLE du plan R505, 28-11-2026) — ils sont calculés et montrés, ils ne décident pas :
 # · `taux_face_au_point_mort` : ancien C7, « AFFICHÉ DANS LE VERDICT […] MAIS N'EST PAS UNE CONDITION DE VALIDATION »
 #   (affichage ④ ; Jean-Luc, 27-11-2026 à 16h59, « 1 », A-1084) ;
@@ -3683,6 +4812,7 @@ MOTIF_DU_CONTROLE_QUI_BLOQUE = {
     "observations_independantes": "TROP PETIT",
     "gain_bat_zero": "NE BAT PAS ZÉRO",
     "bat_le_hasard": "NE BAT PAS LE HASARD",
+    "types_ou_elle_joue": "ÉPOQUE PERDANTE",   # lot J : contrôle 3 du jour même ; le contrat n'a pas de mot plus proche
     "epoques": "ÉPOQUE PERDANTE",
     "surapprentissage": "TROP D'ESSAIS",
     "sharpe_degonfle": "TROP D'ESSAIS",
@@ -3772,6 +4902,40 @@ def table_de_la_loi(texte_du_registre):
         table[cases[0]] = {"valeur": cases[1], "sens": cases[2], "source": cases[3]}
     if not table:
         raise ValueError("table de la loi : aucune ligne lue sous le titre")
+    return table
+
+
+# LE CHEMIN DU REGISTRE DES RÈGLES, UNE FOIS (réunion 3, exigence 4 ; R-708) : lu par la porte du juge
+# (JUGER_UNE_FICHE.REGISTRE_DES_REGLES) et par `table_de_la_loi_et_des_seuils_en_attente`.
+REGISTRE_DES_REGLES = "gouvernance/REGISTRE_REGLES.md"
+
+
+def table_de_la_loi_et_des_seuils_en_attente(racine):
+    """Rend la table de la loi telle que la porte du juge la compose : le REGISTRE, puis les seuils en attente par-dessus.
+
+    ① RÔLE — Donner à la moulinette (étape 4, ligne E4-3) LE MÊME seuil que la porte du juge (étape 5, contrôle 3).
+    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.seuil_du_type_perdant`, une fois par passage ; la porte du juge
+      (`JUGER_UNE_FICHE`, ①ter), une fois par jugement (réunion 3).
+    ③ ENTRÉE — `racine` : le dépôt.
+    ④ CONDITIONS D'ENTRÉE — gouvernance/REGISTRE_REGLES.md existe (sinon OSError).
+    ⑤ SORTIE — UNE valeur : {clé : case}, comme `table_de_la_loi`.
+      [rend: 1]
+    ⑥ TRAITEMENT — `table_de_la_loi` du REGISTRE, puis `table_des_seuils_en_attente` par-dessus (même ordre que
+      `JUGER_UNE_FICHE.juger_une_fiche`, ①ter).
+    ⑦ UNITÉ — Celle de chaque case.
+    ⑧ POURQUOI — Un seuil lu deux fois de deux façons diverge (R-708).
+    ⑨ CE QUI CLOCHE — Depuis la réunion 3 (exigence 4 du superviseur de la réunion 2), la porte du juge l'APPELLE
+      (JUGER_UNE_FICHE ①ter) après sa propre vérification d'absence du REGISTRE : une seule composition (R-708) ; le
+      chemin du REGISTRE vit une fois, REGISTRE_DES_REGLES de ce module.
+    ⑩ EFFET — Lit deux fichiers.
+    ⑪ TERMINAISON — Rend la main ou lève (OSError, ValueError de `table_de_la_loi`).
+      [sort: non]
+    """
+    import os
+    table = {}
+    with open(os.path.join(racine, REGISTRE_DES_REGLES), encoding="utf-8") as f:
+        table.update(table_de_la_loi(f.read()))
+    table.update(table_des_seuils_en_attente(racine))
     return table
 
 
@@ -3919,9 +5083,88 @@ def mesurer_le_sharpe_degonfle(rendements, k, sharpes_des_essais):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
+    # NB2 (lot M1FUS10) : le post-traitement vit dans `_mesure_du_sharpe_degonfle`, une fois (R-708)
+    return _mesure_du_sharpe_degonfle(
+        lambda: _module_du_sharpe_degonfle().sharpe_degonfle_d_une_serie(rendements, k, sharpes_des_essais))
+
+
+# CE QUE LA GRILLE CONFRONTE À k, PAR CONTRÔLE (défaut D2 du relecteur du tour 3 : une correction qui couvre moins
+# d'essais que de stratégies jugées corrige moins que promis). Surapprentissage : le nombre d'essais de la mesure.
+# Sharpe dégonflé : les VERSIONS COUVERTES par les groupes, parce que depuis A-1152 (Jean-Luc, 02-12-2026 à 13h43,
+# « Oui, prends la façon publiée ») son nombre d'essais N est le NOMBRE DE GROUPES, plus petit que k par construction.
+ESSAIS_CONFRONTES_A_K = {"surapprentissage": "nombre_d_essais", "sharpe_degonfle": "versions_couvertes"}
+
+
+def mesurer_le_sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoyees, membres_sans_serie=None):
+    """Rend la mesure `sharpe_degonfle` du contrôle 1 À LA FAÇON DES AUTEURS (A-1152), ou la raison.
+
+    ① RÔLE — Le mesureur du contrôle 1 de l'étape 5 de R-505 v2 : la stratégie gagne plus que le meilleur des essais
+      sans talent ne ferait par chance — calculé par le Sharpe dégonflé, V sur les GROUPES de versions semblables et
+      N = le NOMBRE DE GROUPES (décision de Jean-Luc du 02-12-2026 à 13h43, A-1152, qui remplace « N = k » d'A-1137 ;
+      R-505 v2, ligne `sharpe_degonfle_ecart_des_essais`). La grille compare ensuite 1 − Sharpe dégonflé au seuil
+      qu'elle LIT (clé `sharpe_degonfle_risque_maximum`, 0,05, SANS division par k ; A-1095 corrigée le 27-11-2026 à
+      21h19 ; Bailey et López de Prado 2014 comparent la probabilité à 0,95).
+    ② CONTEXTE D'APPEL — Le juge (pas encore : `CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE["sharpe_degonfle"]` reste
+      None tant que la série du compte au jour le jour, A-1071, n'existe pas) ; les épreuves
+      tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py.
+    ③ ENTRÉE — `rendements` : la série quotidienne du compte de la version jugée, une FRACTION par séance, sur les
+      séances d'examen · `series_par_groupe` : les groupes de versions semblables envoyées au juge (formés par
+      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`), chaque groupe étant la liste des séries
+      de ses versions sur les MÊMES séances · `versions_envoyees` (nommé, obligatoire) : le nombre de versions envoyées
+      au juge, celui sur lequel k est mesuré ; transmis tel quel au calcul, qui refuse des groupes qui ne les couvrent
+      pas toutes (lot SHFIX, défaut SH-2).
+      · `membres_sans_serie` (lot R3B, A-1239) : transmis tel quel (voir `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes`).
+    ④ CONDITIONS D'ENTRÉE — Celles de `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes`.
+    ⑤ SORTIE — DEUX valeurs : la mesure (le dictionnaire de `sharpe_degonfle_par_groupes`, avec les champs du contrat
+      DETAILS_DES_CONTROLES["sharpe_degonfle"] : `sharpe_degonfle`, la probabilité NON ARRONDIE ; `nombre_d_essais` =
+      N = nombre de groupes ; `versions_couvertes`), ou None ; et la raison (vide si mesurée).
+      [rend: 2]
+    ⑥ TRAITEMENT — appeler `sharpe_degonfle_par_groupes` ; une ValueError ou une ArithmeticError, ou une probabilité
+      hors de [0, 1] ou non finie, devient (None, sa raison) ; sinon recopier la probabilité sous le nom du contrat.
+    ⑦ UNITÉ — Probabilité : fraction entre 0 et 1 ; Sharpe : par séance.
+    ⑧ POURQUOI — Même forme que `mesurer_le_sharpe_degonfle` (la grille ne reçoit que des mesures) ; le calcul vit à
+      UN seul endroit, `MODULE_SHARPE_DEGONFLE`, appelé aussi par le banc (R-708).
+    ⑨ CE QUI CLOCHE — ① Voir ⑨ de `sharpe_degonfle_par_groupes` (sur le banc B1, un seul groupe par idée : N = 1, aucun
+      dégonflage). ② `mesurer_le_sharpe_degonfle` (N = k) reste en place, appelée par MODULE_COURBE_DU_COMPTE et des
+      épreuves ; elle ne porte pas `versions_couvertes` : sa mesure rend désormais le contrôle 1 INCONNU à la grille.
+      La retirer ou la garder revient au relecteur et à Jean-Luc (R-751 ⑩ : rien ne se supprime sans accord).
+    ⑩ EFFET — Charge MODULE_SHARPE_DEGONFLE au premier appel.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    # NB2 (lot M1FUS10) : le post-traitement vit dans `_mesure_du_sharpe_degonfle`, une fois (R-708)
+    return _mesure_du_sharpe_degonfle(
+        lambda: _module_du_sharpe_degonfle().sharpe_degonfle_par_groupes(rendements, series_par_groupe,
+                                                                         versions_envoyees=versions_envoyees,
+                                                                         membres_sans_serie=membres_sans_serie))
+
+
+def _mesure_du_sharpe_degonfle(calcul):
+    """Rend la mesure `sharpe_degonfle` à partir d'un calcul du module du Sharpe dégonflé, ou la raison de son refus.
+
+    ① RÔLE — Le post-traitement COMMUN des deux mesureurs du contrôle 1 (`mesurer_le_sharpe_degonfle`,
+      `mesurer_le_sharpe_degonfle_par_groupes`), écrit une fois : exigence NB2 du superviseur R-759 du 03-12-2026
+      (R-708 : deux implémentations d'une même chose divergent toujours ; les deux copies rendaient introuvables les
+      sabotages S16, S22 et S23 de l'épreuve du Sharpe dégonflé, présents deux fois depuis 868eab81e).
+    ② CONTEXTE D'APPEL — Les deux mesureurs, une fois par mesure.
+    ③ ENTRÉE — `calcul` : une fonction sans argument qui rend le dictionnaire du module (clé `probabilite`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : le dictionnaire du module augmenté de `sharpe_degonfle` (la probabilité), et "" ; ou
+      None et la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① appeler `calcul` ; ValueError ou ArithmeticError → (None, raison) · ② la probabilité doit être un
+      flottant fini dans [0, 1], jamais un booléen · ③ copier le dictionnaire et y poser `sharpe_degonfle`.
+    ⑦ UNITÉ — Une probabilité.
+    ⑧ POURQUOI — Un débordement (rendements au-delà de 1e154) ou une probabilité absurde ne doit jamais devenir un chiffre
+      (relecture V1 du lot L3, D7).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Celui de `calcul` (charge MODULE_SHARPE_DEGONFLE au premier appel).
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
     import math
     try:
-        r = _module_du_sharpe_degonfle().sharpe_degonfle_d_une_serie(rendements, k, sharpes_des_essais)
+        r = calcul()
     except (ValueError, ArithmeticError) as e:
         return None, "Sharpe dégonflé non calculable : %s: %s" % (type(e).__name__, e)
     p = r.get("probabilite")
@@ -3935,10 +5178,11 @@ def mesurer_le_sharpe_degonfle(rendements, k, sharpes_des_essais):
 def table_des_seuils_en_attente(racine):
     """Rend, au format de `table_de_la_loi`, les seuils de R-505 v2 que le REGISTRE ne porte pas encore.
 
-    ① RÔLE — Lire à UN seul endroit le seuil de départ de la PBO, 0,05 (décision de Jean-Luc du 27-11-2026 à 18h53,
-      « 1 » à « Partir de 0,05, la valeur de l'article, puis comparer 0,05 et 0,30 sur le banc avant de figer »,
-      A-1093), tant que R-505 v2 n'est pas installée au REGISTRE (étape I1 du plan R505). La table du REGISTRE porte
-      encore 0,30 (version 1, n°109) : la porte du juge RECOUVRE sa ligne par celle-ci.
+    ① RÔLE — Lire à UN seul endroit (R-708 : deux écritures d'une même chose divergent toujours) les seuils de R-505 v2
+      que le REGISTRE ne porte pas encore, dont celui de la PBO, FIGÉ à 0,30 (décision de Jean-Luc du 02-12-2026 à
+      17h20, « Ok pour le 1, figé le 0,30 », A-1157, qui remplace le départ 0,05 d'A-1093 du 27-11-2026 à 18h53),
+      tant que R-505 v2 n'est pas installée au REGISTRE (étape I1 du plan R505). La porte du juge RECOUVRE la table du
+      REGISTRE (version 1, n°109) par celle-ci. La VALEUR vit dans le fichier, jamais ici.
     ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.juger_une_fiche`, juste après `table_de_la_loi` ; les épreuves.
     ③ ENTRÉE — `racine` : la racine du dépôt (les DONNÉES viennent de la racine).
     ④ CONDITIONS D'ENTRÉE — —
@@ -4238,8 +5482,8 @@ def est_non_terminee(o):
     ⑥ TRAITEMENT — ① lire le motif, le comparer au motif de COMMUN (lu, pas recopié) · ② lire la date de sortie.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Décisions de Jean-Luc A-1100 (27-11-2026 à 19h29 : « NON TERMINÉES », comptées à part, jamais
-      inventées) et A-1108 (27-11-2026 à 22h29, « 2 » : exclues du gain jugé, de la courbe, du Kelly et du taux de
-      réussite, affichées à part). Le critère le plus large des deux lots qui en avaient un (W2d, L1CORR2) est gardé :
+      inventées) et A-1154 (02-12-2026 à 16h04, « 1 », qui remplace A-1108 : comptées au dernier cours dans toutes les
+      mesures, avec la marque « non terminée », affichées à part) : cette fonction ne dit plus que la MARQUE. Le critère le plus large des deux lots qui en avaient un (W2d, L1CORR2) est gardé :
       une opération sans date de sortie n'est pas terminée, quel que soit son motif.
     ⑨ CE QUI CLOCHE — ① Une version À DURÉE CHIFFRÉE forcée par la fin des données porte le motif HORIZON
       (MODULE_POSITIONS) : elle n'est PAS reconnue ici (aveu ⑨② du lot W2bFIX, à porter en Section 0 du BACKLOG). ② La
@@ -4253,34 +5497,36 @@ def est_non_terminee(o):
 
 
 def mettre_a_part_les_non_terminees(ops):
-    """Sépare les opérations TERMINÉES des positions NON TERMINÉES (encore ouvertes au dernier jour des données).
+    """Rend TOUTES les opérations — les positions NON TERMINÉES comptées au dernier cours — et le relevé à part de celles-ci.
 
     ① RÔLE — L'endroit UNIQUE (R-708 : deux implémentations d'une même chose divergent toujours) où se fait la règle
-      d'A-1108 : décision de Jean-Luc du 27-11-2026 à 22h29, « 2 », à l'option « les exclure du gain jugé et les afficher
-      seulement » — une position encore ouverte au dernier jour des données, ni vendue à son objectif ni à son stop, est
-      EXCLUE du gain jugé, de la courbe du compte au jour le jour (à partir de son achat), du Kelly et du taux de
-      réussite ; elle est AFFICHÉE à part : leur nombre et leur résultat latent au dernier cours réel, frais de vente
-      compris (R-505 v2, étape 3 ⑤, point ⓕ clos).
+      d'A-1154 : décision de Jean-Luc du 02-12-2026 à 16h04, « 1 » : « oui, il remplace le A 1108, compté au dernier
+      cours partout, avec la marque non terminée » — une position encore ouverte au dernier jour des données est
+      COMPTÉE comme vendue au dernier cours connu, frais de vente compris, dans TOUTES les mesures (gain jugé, taux de
+      réussite, courbe du compte, creux, séries, Kelly, hasard) ; elle garde la marque « NON TERMINÉE » et reste
+      AFFICHÉE à part : leur nombre et leur résultat au dernier cours. JUSQU'AU 02-12-2026 (A-1108, 27-11-2026 à 22h29,
+      « 2 ») elle était EXCLUE de ces mesures ; le nom de la fonction est gardé pour ne pas toucher ses appelants.
     ② CONTEXTE D'APPEL — `grille_de_validation` (gain jugé, taux de réussite) ; `JUGER_UNE_FICHE.juger_une_fiche` avant
       le hasard, le point mort et les mesureurs (dont le Kelly) ; `MODULE_COURBE_DU_COMPTE.courbe_du_compte` (la courbe).
     ③ ENTRÉE — `ops` : une liste d'opérations, chacune un dictionnaire portant `motif` (motif de sortie) et `net` (gain
       net en euros, frais d'achat et de vente payés).
     ④ CONDITIONS D'ENTRÉE — `ops` itérable de dictionnaires ; une opération NON TERMINÉE doit porter un `net` fini, sinon
       ValueError (un résultat latent illisible ne s'affiche pas en silence). `ops` None ou vide : rendu vide.
-    ⑤ SORTIE — DEUX valeurs : la liste des opérations terminées (ordre gardé, mêmes objets) ; le dictionnaire
-      d'affichage {`n` : nombre de positions non terminées, `resultat_latent_eur` : somme de leurs `net`, euros non
-      arrondis, `role` : « AFFICHAGE »}.
+    ⑤ SORTIE — DEUX valeurs : la liste de TOUTES les opérations, non terminées comprises (ordre gardé, mêmes objets,
+      depuis A-1154 ; avant : les seules terminées) ; le dictionnaire d'affichage {`n` : nombre de positions non
+      terminées, `resultat_latent_eur` : somme de leurs `net`, euros non arrondis, `role` : « AFFICHAGE »}.
       [rend: 2]
     ⑥ TRAITEMENT — ① reconnaître une position non terminée par `est_non_terminee` (la seule règle, réunion I1 du
-      28-11-2026 : motif FIN_DES_DONNEES OU sortie absente) · ② les ranger à part, les autres gardées dans l'ordre ·
-      ③ sommer leurs `net`.
+      28-11-2026 : motif FIN_DES_DONNEES OU sortie absente) · ② exiger d'elle un `net` fini · ③ sommer leurs `net`
+      pour l'affichage · ④ rendre la liste entière, inchangée.
     ⑦ UNITÉ — Nombre de positions ; euros.
-    ⑧ POURQUOI — Le juge vend une position sans délai encore ouverte à la DERNIÈRE CLÔTURE CONNUE, sous le motif
-      FIN_DES_DONNEES (`MODULE_POSITIONS`, décision de Jean-Luc du 12-11-2026 à 09h18) : son `net` est donc exactement
-      « le résultat latent au dernier cours réel, frais de vente compris » d'A-1108. On ne sait pas comment elle se
-      serait terminée : la compter inventerait une sortie. LE RISQUE, dit à Jean-Luc avant sa décision : une version qui
-      finit sur de grosses pertes non vendues paraîtrait meilleure qu'elle n'est ; c'est pourquoi ce résultat latent est
-      TOUJOURS rendu, même quand il vaut zéro.
+    ⑧ POURQUOI — A-1154 (02-12-2026, 16h04) : le défaut A645-1 de la relecture de Cowork du 02-12-2026 — une version
+      « sans stop » et « sans délai » ne réalise jamais de perte (elle ne vend qu'à son objectif) ; exclure ses positions
+      restées ouvertes la faisait juger « réussite 100 %, creux nul ». Les logiciels de test professionnels ferment ou
+      comptent les positions ouvertes en fin de test (RealTest « EndOfTestExits », NinjaTrader, AmiBroker ; vérification
+      d'expert rapportée par le Chat). Le juge vend une telle position à la DERNIÈRE CLÔTURE CONNUE, sous le motif
+      FIN_DES_DONNEES (`MODULE_POSITIONS`, décision de Jean-Luc du 12-11-2026 à 09h18) : son `net` est exactement
+      « vendue au dernier cours connu, frais de vente compris ». Le relevé à part est TOUJOURS rendu, même à zéro.
     ⑨ CE QUI CLOCHE — ① La loi dit « NON TERMINÉES » ; le code n'a qu'un motif, FIN_DES_DONNEES : aucun motif « NON
       TERMINÉE » n'existe au 28-11-2026 (recherche dans programmes/). ② Une version À DURÉE CHIFFRÉE forcée par la fin des
       données porte le motif HORIZON (MODULE_POSITIONS, ⑨) : elle n'est pas reconnue ici, comme avant (A-1100 ne vise que
@@ -4290,20 +5536,103 @@ def mettre_a_part_les_non_terminees(ops):
       [sort: non]
     """
     import math
-    terminees, a_part = [], []
-    for o in (ops or []):
-        (a_part if est_non_terminee(o) else terminees).append(o)
+    toutes = list(ops or [])
+    a_part = [o for o in toutes if est_non_terminee(o)]
     latent = 0.0
     for o in a_part:
         net = o.get("net")
         if isinstance(net, bool) or not isinstance(net, (int, float)) or not math.isfinite(net):
             raise ValueError("position non terminée au gain latent illisible : %r" % (net,))
         latent += net
-    return terminees, {"n": len(a_part), "resultat_latent_eur": latent, "role": "AFFICHAGE"}
+    return toutes, {"n": len(a_part), "resultat_latent_eur": latent, "role": "AFFICHAGE"}
+
+
+# LE GAIN JUGÉ, GLISSEMENT COMPRIS (lot V, 03-12-2026 ; A-1068 (c), décision de Jean-Luc du 27-11-2026 à 13h33, « Très
+# bien, oui, fait comme ça » : « le coût mesuré est AJOUTÉ au calcul des gains de chaque stratégie »). Les deux noms
+# vivent ICI une fois (R-708) : la case qui porte le gain glissement payé, écrite par
+# `JUGE_DES_STRATEGIES.jouer_une_entree`, et la case où l'ancien `net` (frais et taxe seuls) reste lisible.
+CLE_DU_GAIN_JUGE = "net_glissement_paye"
+CLE_DU_GAIN_FRAIS_ET_TAXE_SEULS = "net_frais_et_taxe"
+
+
+def operation_au_gain_juge(o, exiger=True):
+    """Rend une COPIE de l'opération dont `net` est le gain jugé : frais, taxe ET glissement payés.
+
+    ① RÔLE — LA seule définition du gain jugé ou trié (R-708 : deux implémentations d'une même chose divergent
+      toujours) : R-505 v2 dit « GLISSEMENT compris (A-1068) » (étape 3), « gain positif, frais et glissement payés »
+      (étape 4, condition 1) et « frais, taxe et glissement payés » (étape 5, contrôle 1).
+    ② CONTEXTE D'APPEL — `operations_au_gain_juge` ; l'étalon de hasard de la porte du juge
+      (`JUGER_UNE_FICHE._hasard`, une fois par achat tiré) ; le banc (`BANC_DES_STRATEGIES_SIMULEES`).
+    ③ ENTRÉE — `o` : une opération de `JUGE_DES_STRATEGIES.jouer_une_entree` (cases `net`, `net_glissement_paye`), ou
+      None (achat non joué) · `exiger` : vrai pour un appelant qui ne reçoit QUE des opérations du juge.
+    ④ CONDITIONS D'ENTRÉE — Une opération SANS `net_glissement_paye`, ou dont cette case n'est pas un nombre fini :
+      ValueError si `exiger` ; sinon aucune — la case absente laisse l'opération telle quelle (copiée, voir ⑨), une case
+      illisible est recopiée dans `net`, où la garde de la grille (`_garde_d_entree`, « liste d'opérations au gain
+      fini ») la refuse : le contrôle devient INCONNU, jamais jugé sur l'ancien `net`.
+    ⑤ SORTIE — UNE valeur : None si `o` est None ; sinon un NOUVEAU dictionnaire, `net` = le gain glissement payé et
+      `net_frais_et_taxe` = l'ancien `net` ; une opération DÉJÀ convertie (case `net_frais_et_taxe` présente) est
+      recopiée sans changement — la fonction est idempotente ; une valeur qui n'est pas un dictionnaire est rendue
+      telle quelle (la garde de la grille la refuse ensuite).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① None, non-dictionnaire ou déjà convertie → rendre · ② case absente → ValueError ou copie telle
+      quelle · ③ case non finie et `exiger` → ValueError · ④ copier, `net` remplacé, l'ancien gardé à côté.
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — `net` reste, dans `jouer_une_entree`, le gain frais et taxe payés : les chiffres de référence figés
+      (golden) sont pris sur lui et ne bougent pas (R-701 : une définition nouvelle est un étalon nouveau, pas une
+      régression ; R-713 : l'ancien chiffre se garde). Remplacer `net` dans une COPIE fait que tous les lecteurs de
+      `net` en aval (gain, réussite, hasard, époques, courbe du compte, RÉFUTÉE) jugent le même gain, sans toucher
+      chacun d'eux — le geste que le banc faisait seul depuis le lot W2e (`dict(o, net=o["net_glissement_paye"])`).
+    ⑨ CE QUI CLOCHE — ① Avec `exiger` faux, une opération sans la case est jugée sur son `net` tel quel : c'est le cas
+      des opérations FABRIQUÉES des épreuves ; toute opération jouée par le juge porte la case (`jouer_une_entree`
+      l'écrit toujours). ② Une opération gagnante d'un euro avant glissement peut devenir perdante : le taux de
+      réussite jugé change aussi — c'est voulu (« gain jugé »).
+    ⑩ EFFET — Aucun : l'opération reçue n'est pas modifiée.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    import math
+    if o is None or not isinstance(o, dict) or CLE_DU_GAIN_FRAIS_ET_TAXE_SEULS in o:
+        return dict(o) if isinstance(o, dict) else o
+    if CLE_DU_GAIN_JUGE not in o:
+        if exiger:
+            raise ValueError("opération %s %s sans « %s » : le gain jugé (glissement compris, A-1068) n'est pas "
+                             "calculable" % (o.get("valeur"), o.get("date_signal"), CLE_DU_GAIN_JUGE))
+        return dict(o)
+    g = o[CLE_DU_GAIN_JUGE]
+    if exiger and (isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g)):
+        raise ValueError("opération %s %s : « %s » illisible %r" % (o.get("valeur"), o.get("date_signal"),
+                                                                    CLE_DU_GAIN_JUGE, g))
+    return dict(o, net=g, **{CLE_DU_GAIN_FRAIS_ET_TAXE_SEULS: o.get("net")})
+
+
+def operations_au_gain_juge(ops, exiger=True):
+    """Rend la liste des opérations au gain jugé (`operation_au_gain_juge`, une par une), ordre gardé.
+
+    ① RÔLE — Appliquer la seule définition du gain jugé à une liste.
+    ② CONTEXTE D'APPEL — `grille_de_validation` (avant sa garde d'entrée, `exiger` VRAI depuis la réunion 3 : mode
+      strict, un refus devient le rejet de l'entrée `ops`, jamais levé) ; la porte du juge
+      (`JUGER_UNE_FICHE._operations_jugees`) ; le tri (`JOUER_LES_VERSIONS.partie_de_reglage`).
+    ③ ENTRÉE — `ops` : une liste ou un tuple d'opérations, ou autre chose · `exiger` : voir `operation_au_gain_juge`.
+    ④ CONDITIONS D'ENTRÉE — Celles de `operation_au_gain_juge`.
+    ⑤ SORTIE — UNE valeur : une NOUVELLE liste ; `ops` qui n'est ni liste ni tuple est rendu tel quel (la garde de la
+      grille le refuse ensuite).
+      [rend: 1]
+    ⑥ TRAITEMENT — une copie par opération.
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — Voir `operation_au_gain_juge`.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    if not isinstance(ops, (list, tuple)):
+        return ops
+    return [operation_au_gain_juge(o, exiger) for o in ops]
 
 
 def _garde_d_entree(cas, k, ops, point_mort_pct, declaration_manquants, seances_hors_examen, regards_anterieurs,
-                    hasard, epoques_declarees, annees_d_examen, seances_d_examen, mesures_externes):
+                    hasard, epoques_declarees, annees_d_examen, seances_d_examen, mesures_externes,
+                    types_des_seances_d_examen=None, ou_la_version_joue=None):
     """LA SEULE GARDE D'ENTRÉE DE LA GRILLE : rend les entrées dont le type est strictement celui du contrat, et None
     à la place de toute autre, avec la raison par entrée.
 
@@ -4312,8 +5641,8 @@ def _garde_d_entree(cas, k, ops, point_mort_pct, declaration_manquants, seances_
       (superviseur R-759, point 1 : « tests d'entrée stricts dans une seule garde, au bord de la grille »).
     ② CONTEXTE D'APPEL — `grille_de_validation`, une fois, avant tout calcul.
     ③ ENTRÉE — `cas`, `k`, `ops`, `point_mort_pct`, `declaration_manquants`, `seances_hors_examen`,
-      `regards_anterieurs`, `hasard`, `epoques_declarees`, `annees_d_examen`, `seances_d_examen`, `mesures_externes` :
-      les entrées de `grille_de_validation`.
+      `regards_anterieurs`, `hasard`, `epoques_declarees`, `annees_d_examen`, `seances_d_examen`, `mesures_externes`,
+      `types_des_seances_d_examen`, `ou_la_version_joue` : les entrées de `grille_de_validation`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : un dictionnaire {nom d'entrée : valeur gardée ou None} et un dictionnaire {nom d'entrée :
       raison du rejet}.
@@ -4387,14 +5716,73 @@ def _garde_d_entree(cas, k, ops, point_mort_pct, declaration_manquants, seances_
         "mesures_externes": garder("mesures_externes", mesures_externes, isinstance(mesures_externes, dict)
                                    and all(isinstance(v, dict) for v in mesures_externes.values()),
                                    "dictionnaire de contrôles"),
+        # A-1197 (lot essai-m1-juge) : le type de chaque séance d'examen, lu par `lire_la_case_des_types_de_marche`
+        "types_des_seances_d_examen": garder("types_des_seances_d_examen", types_des_seances_d_examen,
+                                             isinstance(types_des_seances_d_examen, dict)
+                                             and all(isinstance(a, str) and isinstance(b, str)
+                                                     for a, b in types_des_seances_d_examen.items()),
+                                             "dictionnaire {séance : type de marché}"),
+        # lot J (03-12-2026, contrôle 3 du jour même, A-1105, A-1220) : le réglage et le découpage du jour même
+        "ou_la_version_joue": garder("ou_la_version_joue", ou_la_version_joue,
+                                    isinstance(ou_la_version_joue, dict)
+                                    and isinstance(ou_la_version_joue.get("quand_jouer"), str)
+                                    and ou_la_version_joue.get("jour_meme") is True
+                                    and isinstance(ou_la_version_joue.get("types_du_jour_meme"), dict)
+                                    and all(isinstance(a, str) and isinstance(b, str)
+                                            for a, b in ou_la_version_joue["types_du_jour_meme"].items()),
+                                    "{quand_jouer : texte, jour_meme : vrai, types_du_jour_meme : {date : type}}"),
     }
     return g, rejets
 
 
+def rendements_de_la_courbe(courbe):
+    """Rend la série des rendements quotidiens d'une courbe du compte AU COURS, ou None et la raison.
+
+    ① RÔLE — Donner à la voie RÉFUTÉE de `grille_de_validation` la série d'observations voulue par la loi : la COURBE
+      DU COMPTE AU JOUR LE JOUR, réévaluée aux clôtures (A-1071 (a), Jean-Luc, 27-11-2026 à 13h46, « 1 » : « la
+      stratégie est jugée sur la COURBE DU COMPTE AU JOUR LE JOUR (méthode du portefeuille en temps calendaire, Fama
+      1998) » ; R-505 v2, l. 67 : RÉFUTÉE, « fourchette calculée, comme tout jugement, sur la COURBE DU COMPTE AU JOUR
+      LE JOUR et non opération par opération »).
+    ② CONTEXTE D'APPEL — `grille_de_validation`, voie RÉFUTÉE, une fois par stratégie jugée.
+    ③ ENTRÉE — `courbe` : le rendu de `MODULE_COURBE_DU_COMPTE.courbe_du_compte`, ou None.
+    ④ CONDITIONS D'ENTRÉE — — (toute entrée hors de sa forme rend None et sa raison, jamais une exception).
+    ⑤ SORTIE — DEUX valeurs : la liste des rendements (fractions par séance) ou None ; la raison (vide si rendue).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① None → None, « courbe du compte non reçue » · ② pas un dictionnaire, ou mode autre que AU_COURS
+      (lu à MODULE_COURBE_DU_COMPTE, jamais recopié) → None · ③ `rendements` pas une liste de nombres finis → None ·
+      ④ la liste.
+    ⑦ UNITÉ — Fraction du capital engagé, par séance.
+    ⑧ POURQUOI — Fama (1998, §4.2.2 p. 294, cité au module de la courbe) : le portefeuille réévalué à chaque période,
+      positions ouvertes comprises — donc AU COURS, la même courbe que le contrôle 1 (Sharpe dégonflé). Le mode LISSÉ
+      étale le gain à taux constant, baisse l'écart-type et rendrait la fourchette trop étroite : refusé, comme au
+      contrôle 1. La moyenne des rendements a le signe du gain moyen : « borne haute du gain moyen sous zéro » se lit
+      sur elle sans changer le sens.
+    ⑨ CE QUI CLOCHE — ① Le test de Student traite les séances comme indépendantes ; une courbe de positions tenues
+      plusieurs séances est autocorrélée (Lo 2002, rapporté au module de la courbe) — non corrigé, consigné. ② Les
+      séances sans position valent zéro et restent dans la série (choix du module de la courbe, son ⑧).
+    ⑩ EFFET — Importe MODULE_COURBE_DU_COMPTE au premier appel avec une courbe.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if courbe is None:
+        return None, "courbe du compte non reçue : la voie RÉFUTÉE est fermée (A-1071)"
+    if not isinstance(courbe, dict):
+        return None, "courbe du compte hors contrat : %r" % (type(courbe).__name__,)
+    import MODULE_COURBE_DU_COMPTE as CC
+    if courbe.get("mode") != CC.AU_COURS:
+        return None, "courbe du compte en mode %r : seule la courbe au cours juge (A-1071)" % (courbe.get("mode"),)
+    r = courbe.get("rendements")
+    if not isinstance(r, (list, tuple)) or not all(_nombre_fini(x) for x in r):
+        return None, "rendements de la courbe illisibles"
+    return list(r), ""
+
+
 def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declaration_manquants=None,
                          seances_hors_examen=None, regards_anterieurs=None, hasard=None, epoques_declarees=None,
-                         annees_d_examen=None, seances_d_examen=None, mesures_externes=None):
-    """Rend le verdict de R-505 et ses seize contrôles, à partir des mesures du juge et des seuils lus dans la loi.
+                         annees_d_examen=None, seances_d_examen=None, mesures_externes=None,
+                         types_des_seances_d_examen=None, ou_la_version_joue=None, courbe_du_compte=None,
+                         seances_non_terminees_d_examen=None):
+    """Rend le verdict de R-505 et tous les contrôles de CONTROLES_DU_VERDICT, à partir des mesures du juge et des seuils lus dans la loi.
 
     ① RÔLE — Décider si une stratégie est réelle ou due au hasard (plan V7, bloc 5 : « un verdict « validée » qui veut
       dire quelque chose »). Elle range TOUS les contrôles de CONTROLES_DU_VERDICT, puis rend le mot du verdict et le
@@ -4402,7 +5790,8 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
     ② CONTEXTE D'APPEL — Le juge des stratégies (`juger`, propriété de l'agent A), une fois par fiche jugée ; l'appel
       exact est écrit dans echanges/A_RELIRE_B.md. L'épreuve `tests/EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py`.
     ③ ENTRÉE — `table` : `table_de_la_loi(texte du REGISTRE)` · `cas` : « 1 » ou « 2 » (CAS_DE_LA_LOI) · `k` : la
-      valeur de k (entier) ou « INCONNU » · `ops` : les opérations jugées (`net`, `date_entree`, `date_sortie`) ·
+      valeur de k (entier) ou « INCONNU » · `ops` : les opérations jugées (`net`, `date_entree`, `date_sortie` ; le gain jugé est
+      `net_glissement_paye` quand l'opération le porte, par `operations_au_gain_juge`, lot V, A-1068) ·
       `point_mort_pct` : le point mort en POURCENTS (0 à 100) · `declaration_manquants` : la liste rendue par
       `CONTRATS_DES_FICHIERS.champs_de_la_declaration_manquants`, ou None si non lue · `seances_hors_examen` : le
       nombre de séances jugées qui ne sont pas des années d'examen (R-505 ②), ou None · `regards_anterieurs` : la liste
@@ -4410,8 +5799,15 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
       `TENIR_LE_REGISTRE_DES_ESSAIS.regards_sur_les_annees(racine, annees, fiche_id)` (R-505 ③), ou None · `hasard` :
       une liste de rendus d'`etalon_hasard` (un par mode), ou None · `epoques_declarees` : le champ `epoques` de la
       déclaration datée, tel quel (« début..fin ; … »), ou None · `annees_d_examen` : le champ du même nom de la
-      déclaration (« début..fin »), ou None · `seances_d_examen` : les séances de bourse des années d'examen, textes
-      AAAA-MM-JJ, lues au calendrier (`CALENDRIER_DE_LA_BOURSE.seances_entre`), ou None · `mesures_externes` : {clé de
+      déclaration (« début..fin »), ou None · `types_des_seances_d_examen` : {séance : type de marché} rendu par
+      `lire_la_case_des_types_de_marche` (A-1197), ou None · `ou_la_version_joue` : {quand_jouer, jour_meme,
+      types_du_jour_meme} fabriqué par la porte (`JUGER_UNE_FICHE._ou_la_version_joue`), pour le contrôle 3 du jour
+      même (`controle_ou_la_version_joue`, lot J), ou None · `seances_d_examen` : les séances de bourse des années d'examen, textes
+      AAAA-MM-JJ, lues au calendrier (`CALENDRIER_DE_LA_BOURSE.seances_entre`), ou None · `courbe_du_compte` : le
+      rendu de `MODULE_COURBE_DU_COMPTE.courbe_du_compte` en mode AU_COURS sur les séances d'examen, opérations au gain
+      jugé (lot V, A-1071), ou None — sans elle, la voie RÉFUTÉE est FERMÉE · `seances_non_terminees_d_examen` : les
+      séances d'examen des phases non terminées (`seances_des_phases_non_terminees`, A-1232), exclues du contrôle ⑦ et
+      affichées à part, ou None (aucune connue) · `mesures_externes` : {clé de
       contrôle : MESURE} — pour `surapprentissage`, `sharpe_degonfle` et `kelly`, les champs de DETAILS_DES_CONTROLES du
       contrat ; pour `voisins`, `frais_doubles`, `gain_un_jeton`, `creux_un_jeton`, ceux de
       MESURES_PROPOSEES_HORS_CONTRAT. AUCUN ÉTAT N'EST REÇU : un champ `etat` ou `role` donné par l'appelant est ignoré ;
@@ -4420,17 +5816,20 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
     ④ CONDITIONS D'ENTRÉE — Aucune : toute entrée hors de sa forme est écartée par `_garde_d_entree` et devient INCONNU.
     ⑤ SORTIE — UNE valeur : un dictionnaire de sept clés : `verdict` (un mot de MOTS_DU_VERDICT), `motif`,
       `premier_controle_bloquant` (une clé, ou vide), `seuil_de_preuve`, `seuil_du_hasard` (nombres ou None),
-      `controles` ({clé de CONTROLES_DU_VERDICT : CONTROLE_DU_VERDICT}) et `non_terminees` (AFFICHAGE d'A-1108 : nombre
+      `controles` ({clé de CONTROLES_DU_VERDICT : CONTROLE_DU_VERDICT}) et `non_terminees` (AFFICHAGE, A-1154 : nombre
       et résultat latent des positions encore ouvertes au dernier jour, rendu de `mettre_a_part_les_non_terminees`). Le juge y ajoute ce que le contrat VERDICT
       demande d'autre (règle, date, fiche, déclaration, k, affichages, empreinte, préenregistrement).
       [rend: 1]
-    ⑥ TRAITEMENT — ① la garde d'entrée, puis les positions NON TERMINÉES mises à part (A-1108 : hors du gain jugé et du
-      taux de réussite, affichées) · ② lire les seuils (`seuil_de_la_loi`, domaines compris) · ③ ranger chaque
-      contrôle, PASSE / BLOQUE / INCONNU / SANS_OBJET (seulement ⑧ en cas 1), l'état étant CALCULÉ depuis la mesure et
+    ⑥ TRAITEMENT — ① la garde d'entrée, puis les positions NON TERMINÉES relevées (A-1154, qui remplace A-1108 : dans
+      le gain jugé et le taux de réussite au dernier cours, affichées) · ② lire les seuils (`seuil_de_la_loi`, domaines compris) · ③ ranger chaque
+      contrôle (dont, depuis le lot J, le contrôle 3 du jour même `types_ou_elle_joue`, par
+      `controle_ou_la_version_joue`), PASSE / BLOQUE / INCONNU / SANS_OBJET (seulement ⑧ en cas 1), l'état étant CALCULÉ depuis la mesure et
       le seuil (strictesse comprise) · ④ imposer à chaque contrôle le rôle de la loi ou de la table (`role_du_controle`), jamais celui de l'appelant ; en cas 2, `gain_bat_zero` est un AFFICHAGE (AFFICHAGE_EN_CAS_2 : R-505 v2, étape 5, A-1095 — le contrôle 1 y est le Sharpe dégonflé), et `observations_independantes` aussi (A-1103 : PASSE dès qu'elles sont mesurées, le minimum d'A-782 affiché sans décider) · ⑤ NON JUGEABLE si la déclaration manque un
       champ (motif : le premier champ) · ⑥ RÉFUTÉE si la déclaration, les années et le regard passent, si les
       observations atteignent le plancher (en cas 2 : si elles sont mesurées, A-1103) et si la borne haute du gain moyen, au niveau `refutation_borne_haute`, est
-      sous zéro (DÉL-D40 : « seule voie ») · ⑦ « Validée … » PAR INCLUSION (`verdict_par_inclusion`) · ⑧ sinon NON
+      sous zéro (DÉL-D40 : « seule voie ») — gain moyen QUOTIDIEN de la COURBE DU COMPTE réévaluée aux clôtures
+      (`rendements_de_la_courbe`, lot V : A-1071, R-505 v2 l. 67), jamais la suite des gains par opération ; le niveau
+      est la queue d'UN côté d'une fourchette bilatérale (0,025 pour 95 %, A-1074, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) · ⑦ « Validée … » PAR INCLUSION (`verdict_par_inclusion`) · ⑧ sinon NON
       TRANCHÉE, avec le motif du premier contrôle qui empêche l'inclusion.
     ⑦ UNITÉ — Probabilités sans unité ; point mort et bornes de taux en POURCENTS ; gains en EUROS ; observations en
       nombre d'observations indépendantes.
@@ -4455,12 +5854,23 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
       [sort: non]
     """
     import math
+    # LE GAIN JUGÉ EST GLISSEMENT COMPRIS (lot V, 03-12-2026 ; A-1068 (c) ; R-505 v2, étape 5, contrôle 1 : « frais, taxe
+    # et glissement payés ») : la seule définition, `operations_au_gain_juge`, AVANT la garde, qui vérifie ce gain-là.
+    # RÉUNION 3 (exigence 2 du superviseur de la réunion 2) : MODE STRICT — une opération sans `net_glissement_paye`
+    # n'est plus jugée sur ses frais seuls en silence : `ops` est REJETÉ (INCONNU, avec le motif), jamais levé
+    refus_du_glissement = None
+    try:
+        ops = operations_au_gain_juge(ops, exiger=True)
+    except ValueError as e:
+        refus_du_glissement, ops = "opérations refusées (gain jugé, mode strict) : %s" % e, None
     g, rejets = _garde_d_entree(cas, k, ops, point_mort_pct, declaration_manquants, seances_hors_examen,
                                 regards_anterieurs, hasard, epoques_declarees, annees_d_examen, seances_d_examen,
-                                mesures_externes)
+                                mesures_externes, types_des_seances_d_examen, ou_la_version_joue)
+    if refus_du_glissement:
+        rejets["ops"] = refus_du_glissement
     cas, ops, point_mort_pct = g["cas"], g["ops"] or [], g["point_mort_pct"]
-    # LES POSITIONS NON TERMINÉES SONT MISES À PART AVANT TOUT CALCUL (A-1108, décision de Jean-Luc du 27-11-2026 à
-    # 22h29, « 2 ») : hors du gain jugé et du taux de réussite, rendues dans `non_terminees` (nombre et résultat latent).
+    # LES POSITIONS NON TERMINÉES SONT COMPTÉES AU DERNIER COURS (A-1154, décision de Jean-Luc du 02-12-2026 à 16h04,
+    # qui remplace A-1108) : dans le gain jugé et le taux de réussite, et relevées dans `non_terminees` (nombre, résultat).
     ops, non_terminees = mettre_a_part_les_non_terminees(ops)
     declaration_manquants, seances_hors_examen = g["declaration_manquants"], g["seances_hors_examen"]
     regards_anterieurs, hasard = g["regards_anterieurs"], g["hasard"]
@@ -4593,9 +6003,25 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                                                    "affiches": affiches})
     # ⑦ À ⑩ ET Q-G2 : DES MESURES, JAMAIS UN ÉTAT (simplification 1 du superviseur) — la grille calcule l'état
     s_epoque, r_epoque = seuil_de_la_loi(table, "epoque_perdante")
-    c["epoques"] = _epoques_calculees(ops, g["epoques_declarees"], g["annees_d_examen"], g["seances_d_examen"],
-                                      s_preuve, r_preuve, s_epoque, r_epoque,
-                                      rejet("ops", "epoques_declarees", "annees_d_examen", "seances_d_examen"))
+    # ⑥bis LE CONTRÔLE 3 DE L'ÉTAPE 5 (lot J, 03-12-2026) : « ELLE NE PERD À COUP SÛR DANS AUCUN TYPE DE MARCHÉ OÙ ELLE
+    # JOUE » (A-1064, A-1079), DANS LE DÉCOUPAGE DU JOUR MÊME (A-1105), seulement dans les types où son réglage « quand
+    # jouer » la fait acheter (A-1220, Jean-Luc, 03-12-2026 à 14h23) ; même seuil que ⑦ (n°58, `type_de_marche_perdant`
+    # de la v2). Ce n'est PAS ⑦ (`epoques`), qui juge le découpage APRÈS COUP (A-1096).
+    if not ops:
+        c["types_ou_elle_joue"] = _controle("INCONNU", raison=rejet("ops") or "aucune opération")
+    elif g["ou_la_version_joue"] is None:
+        c["types_ou_elle_joue"] = _controle("INCONNU", raison=rejet("ou_la_version_joue")
+                                            or "réglage « quand jouer » et découpage du jour même non reçus")
+    elif s_epoque is None:
+        c["types_ou_elle_joue"] = _controle("INCONNU", raison=r_epoque)
+    else:
+        c["types_ou_elle_joue"] = controle_ou_la_version_joue(ops, g["ou_la_version_joue"], s_epoque,
+                                                              g["seances_d_examen"])
+    c["epoques"] = _epoques_calculees(ops, g["epoques_declarees"], g["types_des_seances_d_examen"], s_epoque, r_epoque,
+                                      rejet("ops", "epoques_declarees", "types_des_seances_d_examen",
+                                            "seances_d_examen", "annees_d_examen"), s_preuve,
+                                      g["seances_d_examen"], g["annees_d_examen"],
+                                      seances_non_terminees=seances_non_terminees_d_examen)
     # ⑧ CAS 2 SEULEMENT
     s_pbo, r_pbo = seuil_de_la_loi(table, "surapprentissage_maximum")
     # contrôle 1 de R-505 v2 : son seuil est 0,05 SANS ÷ k (A-1095, correction du 27-11-2026 à 21h19), une clé à part
@@ -4609,13 +6035,16 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
             m, r = _mesure(externes.get(cle), cle)
             if m is None:
                 c[cle] = _controle("INCONNU", raison=r)
-            elif kk is None or m["nombre_d_essais"] < kk:
+            elif kk is None or m[ESSAIS_CONFRONTES_A_K[cle]] < kk:
                 # D2 (relecteur du tour 3) : une correction qui compte moins d'essais que de stratégies jugées corrige
                 # moins que le seuil 0,05 ÷ k ; lecture de B, la plus stricte (R-505 ⑧ ne dit pas comment se compte
-                # le nombre d'essais : A-226) — question pour Jean-Luc
-                c[cle] = _controle("INCONNU", valeur=m["nombre_d_essais"], seuil=kk, detail=m,
-                                   raison="nombre d'essais %r inférieur à k = %r (ou k inconnu) : la correction du "
-                                   "nombre d'essais ne couvre pas toutes les stratégies jugées" % (m["nombre_d_essais"], kk))
+                # le nombre d'essais : A-226). Pour le Sharpe dégonflé, A-1152 (Jean-Luc, 02-12-2026 13h43) fait de N
+                # le NOMBRE DE GROUPES, plus petit que k par construction : ce sont alors les VERSIONS COUVERTES par
+                # les groupes qui doivent couvrir k (ESSAIS_CONFRONTES_A_K)
+                n_ess = ESSAIS_CONFRONTES_A_K[cle]
+                c[cle] = _controle("INCONNU", valeur=m[n_ess], seuil=kk, detail=m,
+                                   raison="%s %r inférieur à k = %r (ou k inconnu) : la correction du "
+                                   "nombre d'essais ne couvre pas toutes les stratégies jugées" % (n_ess, m[n_ess], kk))
             elif cle == "surapprentissage":
                 # « au-dessus du seuil, la stratégie n'est pas validée » (R-505 v2, étape 5) ; l'article : « reject
                 # models for which PBO is estimated to be greater than 0.05 » — une PBO ÉGALE au seuil PASSE
@@ -4739,7 +6168,12 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
     obs_ok = (n_obs is not None) if cas == "2" else c["observations_independantes"]["etat"] == "PASSE"
     if (niveau is not None and c["annees_d_examen"]["etat"] == "PASSE" and c["regard_unique"]["etat"] == "PASSE"
             and obs_ok):
-        rr = probabilite_epoque_perdante(gains, n_obs)
+        # LA FOURCHETTE SE CALCULE SUR LA COURBE DU COMPTE AU JOUR LE JOUR (lot V, 03-12-2026 ; A-1071 (a), Jean-Luc,
+        # 27-11-2026 à 13h46 ; R-505 v2, « LES QUATRE VERDICTS » : « et non opération par opération ») : une séance =
+        # une observation, vingt achats nés de la même chute n'en font qu'une. Sans courbe : aucun rr, voie fermée.
+        jours, _rc = rendements_de_la_courbe(courbe_du_compte)
+        rr = (probabilite_epoque_perdante(jours, len(jours)) if jours is not None
+              else {"p_perdante": None, "motif": _rc})
         if _nombre_fini(rr["p_perdante"]) and rr["p_perdante"] < niveau:
             rendu.update(verdict=mots[1], motif="", premier_controle_bloquant="gain_bat_zero")
             return rendu
@@ -4835,7 +6269,7 @@ def _mesure(detail, cle):
                                 [c for c in detail if c in attendus], attendus)
     if ecarts:
         return None, " ; ".join(ecarts)
-    entiers = {"nombre_d_essais": 1, "n_voisins": 0, "n_voisins_gagnants": 0}
+    entiers = {"nombre_d_essais": 1, "versions_couvertes": 1, "n_voisins": 0, "n_voisins_gagnants": 0}
     for c in attendus:
         v = detail[c]
         if c in entiers:
@@ -4848,57 +6282,76 @@ def _mesure(detail, cle):
     return {c: detail[c] for c in attendus}, ""
 
 
-def _epoques_calculees(ops, epoques_declarees, annees_d_examen, seances_d_examen, s_preuve, r_preuve, s_epoque,
-                       r_epoque, rejet_d_entree):
-    """Calcule le contrôle ⑦ (les époques) DANS la grille, depuis la déclaration, le calendrier et les opérations.
+def _epoques_calculees(ops, epoques_declarees, types_des_seances, s_epoque, r_epoque, rejet_d_entree, s_preuve=None,
+                       seances_d_examen=None, annees_d_examen=None, seances_non_terminees=None):
+    """Calcule le contrôle ⑦ DANS la grille : « aucun type de marché perdant à coup sûr, découpage APRÈS COUP » (A-1096 ; ligne E2-AUCUNE-EPOQUE-PERDANTE de la grille).
 
-    ① RÔLE — R-505 ⑦ : « aucune époque fixée d'avance ne soit perdante à coup sûr (seuil de 5 %), et le nombre d'époques
-      gagnantes atteigne un minimum calculé par programme » (décisions de Jean-Luc du 31-10-2026 à 22h49, n°58, et du
-      01-11-2026 à 12h28, n°80). Rien de ce contrôle ne vient plus de l'appelant : ni l'état, ni le booléen
-      « gagnante », ni le minimum.
+    ① RÔLE — Aucun des QUATRE TYPES DE MARCHÉ regroupés de l'étape 2, datés APRÈS COUP, n'est perdant à coup sûr
+      (A-1096). CE N'EST PAS le contrôle 3 de l'étape 5 (« où la version joue », découpage du JOUR MÊME, A-1105), qui
+      N'EST PAS BRANCHÉ (grille : E5-3, E5-OU-LA-VERSION-JOUE). Sur les quatre types regroupés de l'étape 2 (décision de Jean-Luc du 03-12-2026 à 08h25, A-1197 : « MODULE_JUGEMENT lit
+      les QUATRE TYPES DE MARCHÉ REGROUPÉS de R-505 v2 (A-1078), et non plus des époques chronologiques contiguës »).
+      Rien de ce contrôle ne vient de l'appelant : ni l'état, ni le booléen « gagnant ».
     ② CONTEXTE D'APPEL — `grille_de_validation`, une fois.
-    ③ ENTRÉE — `ops` : les opérations gardées par la garde d'entrée (liste, vide si absentes) · `epoques_declarees`,
-      `annees_d_examen` : les deux champs de la déclaration (textes, ou None) · `seances_d_examen` : les séances des
-      années d'examen (liste de textes, ou None) · `s_preuve`, `r_preuve` : le seuil de preuve lu à la table (0,05 ÷ k)
-      et la raison s'il manque · `s_epoque`, `r_epoque` : la clé `epoque_perdante` et la raison s'il manque ·
-      `rejet_d_entree` : la raison de la garde si une de ces entrées a été écartée.
+    ③ ENTRÉE — `ops` : les opérations gardées (liste, vide si absentes) · `epoques_declarees` : la case `epoques` de la
+      déclaration (texte, ou None) · `types_des_seances` : {séance d'examen : type}, rendu par
+      `lire_la_case_des_types_de_marche` (ou None) · `s_epoque`, `r_epoque` : la clé `epoque_perdante` et la raison
+      s'il manque · `rejet_d_entree` : la raison de la garde si une de ces entrées a été écartée · `s_preuve` : le seuil
+      de preuve (0,05 ÷ k), pour le minimum AFFICHÉ seulement, ou None · `seances_d_examen`, `annees_d_examen` : les
+      séances du calendrier des années d'examen et la case de la déclaration, gardées par la grille (ou None) ·
+      `seances_non_terminees` : les séances des phases non terminées (A-1232, lot V), ou None.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : un contrôle (son rôle est imposé ensuite par la grille), dont le détail ne garde que les
-      champs du contrat (DETAILS_DES_CONTROLES["epoques"], EPOQUE_DU_VERDICT).
+    ⑤ SORTIE — UNE valeur : un contrôle, dont le détail ne garde que les champs du contrat (DETAILS_DES_CONTROLES
+      ["epoques"], EPOQUE_DU_VERDICT).
       [rend: 1]
-    ⑥ TRAITEMENT — ① une entrée absente → INCONNU, avec la raison de la garde · ② un seuil absent → INCONNU ·
-      ③ `lire_les_epoques` ; un motif (champ vide, trou, chevauchement, débordement) → INCONNU, motif rendu ·
-      ④ `controle_des_epoques(ops, époques, parts, s_preuve, s_epoque)` : c'est lui qui range les opérations, mesure
-      chaque époque, calcule le minimum au seuil de preuve DU JUGEMENT et rend l'état ; une ValueError ou une TypeError →
-      INCONNU · ⑤ garder les champs du contrat.
-    ⑦ UNITÉ — Des époques ; des probabilités ; gains en EUROS.
-    ⑧ POURQUOI — Relecteur du tour 3, D1 (bloquant) : `_etat_des_epoques` croyait le minimum et le booléen « gagnante »
-      de l'appelant ; un minimum 0 ou « gagnante » sur une époque à −5 000 € validait, et l'épreuve calculait le
-      minimum au seuil 0,05 au lieu de 0,05 ÷ k (minimum réel 2 à k = 69, 1 fourni). Superviseur R-759, 3e saisine,
-      simplification 1 : « la grille ne reçoit JAMAIS d'état, seulement des mesures ». Le découpage vient de la
-      déclaration (« le découpage exact est fixé dans la déclaration, avant de regarder », n°58).
-    ⑨ CE QUI CLOCHE — ① Le calendrier (`seances_d_examen`) vient encore de l'appelant : la grille ne lit aucun fichier ;
-      un calendrier faux donne des parts fausses, donc un minimum faux (épreuve de JONCTION, agent A). ② Une opération
-      dont l'ACHAT est hors des années d'examen rend ce contrôle INCONNU (`controle_des_epoques`) ; une VENTE après leur
-      fin n'est vue ni ici ni au ② (BACKLOG).
+    ⑥ TRAITEMENT — ① opérations absentes → INCONNU · ② case `epoques` qui ne porte pas la marque des types figés
+      (`CONTRATS_DES_FICHIERS.MARQUE_DES_TYPES_DE_MARCHE_FIGES`) → INCONNU « NON JUGEABLE — epoques » : le format
+      chronologique de R-505 v1 n'est plus lu · ③ types non reçus, séances ou années d'examen non reçues → INCONNU ·
+      ③bis les types ne portent pas EXACTEMENT les séances d'examen (une séance sans type, ou un type hors des séances)
+      → INCONNU « NON JUGEABLE — epoques », qui nomme la première : la garde « trou » et « débordement » de la v1
+      reste · ④ seuil absent → INCONNU ·
+      ⑤ `controle_des_types_de_marche` ; ValueError ou TypeError → INCONNU · ⑥ garder les champs du contrat.
+    ⑦ UNITÉ — Des types de marché ; des probabilités ; gains en EUROS.
+    ⑧ POURQUOI — Avant le 03-12-2026, ce contrôle lisait des époques chronologiques contiguës (R-505 v1 ⑦,
+      `lire_les_epoques`) ; R-505 v2 les a remplacées par quatre types regroupés et a écarté le contrôle par épisode
+      (A-1078). Écrire une époque par épisode réintroduisait ce contrôle, une seule le neutralisait (A-1196 ②) : c'est
+      le juge qui s'adapte (A-1197). La grille ne lit aucun fichier : le découpage figé est lu par l'appelant.
+    ⑨ CE QUI CLOCHE — ① `lire_les_epoques` et `controle_des_epoques` restent dans ce module (épreuves des époques) mais
+      ne sont plus appelés par la grille. ② Voir le ⑨ de `controle_des_types_de_marche` (« où elle joue »).
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main ; `controle_des_epoques` est borné (voir sa fiche).
+    ⑪ TERMINAISON — Rend la main ; `controle_des_types_de_marche` est borné.
       [sort: non]
     """
-    if not ops or epoques_declarees is None or annees_d_examen is None or seances_d_examen is None:
-        return _controle("INCONNU", raison=rejet_d_entree or "époques : déclaration, années d'examen, séances ou "
-                         "opérations non reçues")
-    if s_preuve is None:
-        return _controle("INCONNU", raison="époques : seuil de preuve inconnu (%s)" % r_preuve)
+    if not ops:
+        return _controle("INCONNU", raison=rejet_d_entree or "types de marché : opérations non reçues")
+    marque = _contrat("MARQUE_DES_TYPES_DE_MARCHE_FIGES")
+    if not isinstance(epoques_declarees, str) or not epoques_declarees.strip().startswith(marque):
+        return _controle("INCONNU", raison=rejet_d_entree or (
+            "NON JUGEABLE — epoques : la case ne nomme pas le découpage figé en quatre types de marché (« %s <chemin> @ "
+            "<empreinte> », A-1197) ; reçu %r" % (marque, epoques_declarees)))
+    if types_des_seances is None or seances_d_examen is None or annees_d_examen is None:
+        return _controle("INCONNU", raison=rejet_d_entree or "types de marché, séances ou années d'examen non reçus")
+    bornes = annees_d_examen.split("..") if isinstance(annees_d_examen, str) else []
+    if len(bornes) != 2 or not all(len(b.strip()) == 10 and b.strip()[4] == "-" for b in bornes) \
+            or not all(bornes[0].strip() <= s <= bornes[1].strip() for s in seances_d_examen):
+        return _controle("INCONNU", raison=("NON JUGEABLE — annees_d_examen : %r illisible, ou des séances d'examen en "
+                                            "sortent" % (annees_d_examen,)))
+    manquent = sorted(set(seances_d_examen) - set(types_des_seances))
+    en_trop = sorted(set(types_des_seances) - set(seances_d_examen))
+    if manquent or en_trop:
+        return _controle("INCONNU", raison=("NON JUGEABLE — epoques : le découpage ne porte pas exactement les séances "
+                                            "d'examen (%d sans type, première %s ; %d hors des séances, première %s)"
+                                            % (len(manquent), manquent[:1], len(en_trop), en_trop[:1])))
     if s_epoque is None:
-        return _controle("INCONNU", raison="époques : %s" % r_epoque)
+        return _controle("INCONNU", raison="types de marché : %s" % r_epoque)
     try:
-        lu = lire_les_epoques(epoques_declarees, annees_d_examen, seances_d_examen)
-        if lu["motif"]:
-            return _controle("INCONNU", raison=lu["motif"])
-        x = controle_des_epoques(ops, lu["epoques"], lu["parts_des_seances"], s_preuve, s_epoque)
+        if seances_non_terminees is not None and (
+                isinstance(seances_non_terminees, (str, bytes))
+                or not all(isinstance(d, str) for d in seances_non_terminees)):
+            raise TypeError("séances non terminées %r : une collection de dates AAAA-MM-JJ" % (seances_non_terminees,))
+        x = controle_des_types_de_marche(ops, types_des_seances, s_epoque, s_preuve,
+                                         seances_non_terminees=seances_non_terminees)
     except (ValueError, TypeError) as ex:
-        return _controle("INCONNU", raison="époques non calculables : %s" % ex)
+        return _controle("INCONNU", raison="types de marché non calculables : %s" % ex)
     attendus = list(_contrat("DETAILS_DES_CONTROLES")["epoques"])
     champs = list(_contrat("EPOQUE_DU_VERDICT"))
     detail = None
@@ -4906,7 +6359,6 @@ def _epoques_calculees(ops, epoques_declarees, annees_d_examen, seances_d_examen
         detail = {c: x["detail"][c] for c in attendus if c != "epoques"}
         detail["epoques"] = [{c: e[c] for c in champs} for e in x["detail"]["epoques"]]
     return _controle(x["etat"], valeur=x["valeur"], seuil=x["seuil"], raison=x["raison"], detail=detail)
-
 
 def _voisins_exiges(table):
     """Lit dans la table de R-505 le nombre de voisins qui doivent tous gagner et leur écart (« 26 voisins à ±10 %, tous

@@ -33,9 +33,10 @@ USAGE
   sans déclaration (`V.motifs`, garde de famille). « jouer k N » est refusé si une tranche déjà témoignée n'est pas
   celle du découpage en N (`V.decoupage_mele`, L-3 du RELU Cowork du 25-11-2026).
 ⑤ SORTIE — UNE valeur, le code : 0 l'étape a tenu · 1 refus ou programme de la chaîne en échec · 2 un contrôle n'a
-  pas pu tourner (R-734). Fichiers sous <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (journal, e0 … e4, sorties .txt).
+  pas pu tourner (R-734) · 4 (CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION, depuis le 02-12-2026, E1-D5) à l'étape jouer :
+  la fiche ne produit aucune opération — un résultat nommé, pas une panne. Fichiers sous <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (journal, e0 … e4, sorties .txt).
 ⑥ TRAITEMENT — garde · lancement du programme de l'étape · témoin si et seulement si le programme a rendu 0.
-⑦ UNITÉ — secondes (délais).
+⑦ UNITÉ — secondes (délais ; DELAI_DE_JOUER : son calcul est écrit à côté de lui).
 ⑧ POURQUOI — A-919 : le 19-11-2026, le juge a été lancé sans ① ② ③. Rien n'est recalculé ici (R-708). A-1076 (⛔,
   27-11-2026) : le 26-11-2026, JOUER (l.~194-196), l'assemblage et le juge étaient lancés SANS « --cours= » et lisaient
   donc donnees/cours_maitre.csv (2024-01-02 → 2026-11-25) : IND-001-RETEST, déclarée 2000-2026, a été jouée sur 742
@@ -48,10 +49,15 @@ USAGE
   la chaîne. ② La période jouée est celle de la fiche : aucun regard consommé. ③ Une chaîne commencée avant le
   27-11-2026 n'a pas de témoin des cours : jouer, assembler et juger la refusent (code 2), elle est à refaire.
   ④ L'enchaîneur ne vérifie pas que le fichier des 20 ans existe dans la racine : JOUER le refuse s'il manque.
+  ⑤ Le délai du juge (580 s, écrit à l'appel de l'étape juger) n'est pas DELAI_DE_JOUER : il n'a pas été mesuré
+  le 04-12-2026 et reste l'ancien chiffre. Deux bornes AU-DESSUS de DELAI_DE_JOUER le lisent ici :
+  DECOUPER_LA_MOULINETTE.DELAI_D_UNE_ETAPE et LANCER_UNE_STRATEGIE.DELAI.
 ⑩ EFFET — Écrit sous le dossier de la chaîne ; juger ajoute au plus une ligne au registre de la racine et, depuis le
-  28-11-2026 (lot SERIESK), pose les séries quotidiennes de l'assemblage au chemin CONTRATS.SERIES_DES_VERSIONS_ENVOYEES
-  de la version jugée (écrase une copie antérieure de la même version).
-⑪ TERMINAISON — Chaque programme est borné (580 s JOUER et le juge, 300 s les autres). [sort: oui — code]
+  28-11-2026 (lot SERIESK), écrit au chemin CONTRATS.SERIES_DES_VERSIONS_ENVOYEES de la version jugée — depuis A-1294
+  (05-12-2026), le RELEVÉ des morceaux de séries de la chaîne (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.
+  ecrire_le_releve_des_morceaux`), et non plus une copie de l'assemblé (écrase un relevé antérieur de la même version).
+⑪ TERMINAISON — Chaque programme est borné (DELAI_DE_JOUER pour JOUER, son calcul écrit à côté de lui — 580 s
+  avant le 04-12-2026 au soir ; 580 s le juge ; 300 s les autres). [sort: oui — code]
 """
 import csv
 import io
@@ -78,6 +84,77 @@ OPTION_DU_MAITRE = "--cours-du-maitre"
 MOT_DU_MAITRE = "MAITRE (aucune option --cours= : le fichier maître, défaut de JUGE_DES_STRATEGIES.fichiers_de_cours)"
 TEMOIN_DES_COURS = "0-cours-de-la-chaine"
 FICHIER_DES_COURS = "cours_de_la_chaine.txt"
+# LE CALCUL DE LA MOULINETTE PASSE SUR GITHUB (ligne E3-SUR-GITHUB de la grille R-505 v2 ; lot P, 03-12-2026).
+# La loi R-505 v2, étape 3 : « les calculs doivent passer sur GitHub (A-835, A-840, A-965) ». A-835 (Jean-Luc,
+# 15-11-2026 à 22h09) : « Donc ça veut dire qu'il faut mettre tout au maximum des possibilités sur GitHub » ; le
+# même texte : « chaque exception se dit avec sa raison ». A-965 (Jean-Luc, 21-11-2026 à 14h43, « 1 ») : le lanceur
+# « répartit l'étape "jouer" sur la file des 18 places ». A-1120 (Jean-Luc, 28-11-2026 à 17h10) : on reprend le
+# circuit qui a déjà tourné — les tranches de DECOUPER_LA_MOULINETTE jouées sur les machines de GitHub.
+# GitHub pose VARIABLE_DE_GITHUB à « true » sur chacune de ses machines ; le joueur des épreuves longues
+# (tests/outils/jouer_une_epreuve_longue.py) et DECOUPER_LA_MOULINETTE.enchainer la transmettent telle quelle.
+VARIABLE_DE_GITHUB = "GITHUB_ACTIONS"
+VALEUR_SUR_GITHUB = "true"
+# L'exception DITE (A-835) : hors de GitHub, l'étape de calcul ne tourne que si cette variable porte la RAISON, en
+# toutes lettres ; elle est affichée en tête de la sortie. Exemple : une épreuve courte de relecture sur une fiche
+# factice de quelques versions, jouée en local par R-731.
+VARIABLE_D_EXCEPTION = "MOULINETTE_HORS_GITHUB"
+# L'étape de calcul : celle que le circuit décidé répartit sur les machines de GitHub (A-965, A-1120). Les autres
+# étapes (assembler, trier, juger) se font au centre dans ce circuit : voir ⑨ de `motif_hors_github`.
+ETAPE_DE_CALCUL = "jouer"
+# LE DÉLAI DE JOUER — en secondes, écrit ICI une fois (R-708 : deux implémentations d'une même chose divergent
+# toujours) ; DECOUPER_LA_MOULINETTE et LANCER_UNE_STRATEGIE le LISENT pour borner leur propre appel à l'enchaîneur
+# au-dessus de lui (c'est l'enchaîneur qui doit couper d'abord : il dit « CONTRÔLE IMPOSSIBLE (R-734) … délai … »).
+# POURQUOI CE CHIFFRE (mesure du 04-12-2026, passages publics 47431824317 et 47440521445, 175 versions par tranche,
+# IND-001-RETEST E01, 18 tranches) : l'ancien délai, 580 s, a fait tomber 13 tranches sur 17 (T1, T3 à T6, T9 à T14,
+# T16, T17 : toutes à 580-581 s de « duree_secondes » dans RESULTAT.json, sortie de T6 : « délai de 580 s dépassé »).
+# Les tranches tenues ont duré, préparer et décliner compris (environ 1 s : 581 − 580 sur les rouges) : T0 432 s,
+# T2 449 s, T7 522 s, T8 431 s, T15 576 s. JOUER n'affiche pas sa propre durée : ces chiffres la bornent par au-dessus.
+# Calcul : 2,5 × 576 s (la plus longue tenue) = 1 440 s. Plafond : la tranche entière (préparer ≤ 300 s, décliner
+# ≤ 300 s, jouer ≤ DECOUPER_LA_MOULINETTE.DELAI_D_UNE_ETAPE = 1 440 + 320 s) reste ≤ 2 360 s, très sous les
+# 19 144 s que le joueur des épreuves longues laissait à T6 (« delai_secondes », soit 330 min du job − 10 min
+# d'écriture − le démarrage). LIMITE : 13 tranches sur 17 ont été coupées, leur vraie durée n'est pas connue — les
+# vertes sont les plus rapides ; l'écart mesuré entre machines (431 → 576 s, × 1,34) laisse la marge de 2,5 large,
+# mais une tranche qui dépasserait 1 440 s tomberait de la même façon (code 2, « délai … dépassé »).
+DELAI_DE_JOUER = 1440
+
+
+def motif_hors_github(etape, environ):
+    """Rend les motifs de refus d'une étape de calcul lancée hors de GitHub sans exception dite : [] ou [une phrase].
+
+    ① RÔLE — Garder la règle « les calculs de la moulinette passent sur GitHub, jamais en local » (R-505 v2, étape 3 ;
+      ligne E3-SUR-GITHUB de la grille).
+    ② CONTEXTE D'APPEL — `main`, avant toute écriture (aucun dossier de chaîne n'est créé pour une étape refusée).
+    ③ ENTRÉE — `etape` : le nom de l'étape (« jouer », « assembler »…) ; `environ` : un dictionnaire de variables
+      d'environnement (os.environ dans `main`). Exemple réel : sur une machine de GitHub, {"GITHUB_ACTIONS": "true", …}.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste, vide si l'étape peut tourner, sinon une phrase de refus.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① une étape autre que ETAPE_DE_CALCUL → [] · ② VARIABLE_DE_GITHUB vaut exactement
+      VALEUR_SUR_GITHUB → [] · ③ VARIABLE_D_EXCEPTION porte un texte non blanc → la ligne « EXCEPTION HORS GITHUB
+      DITE (A-835) : <raison> » est affichée, puis [] · ④ sinon → [la phrase de refus, qui nomme la variable à poser].
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Cas fondateur d'A-1067 (grille) : le 26-11-2026, le lanceur tournait en local. A-835 : « chaque
+      exception se dit avec sa raison » — une variable vide ou faite d'espaces n'est pas une raison.
+    ⑨ CE QUI CLOCHE — ① La garde protège de l'ERREUR, pas d'un agent qui tricherait : poser GITHUB_ACTIONS=true à la
+      main la passe (même limite que le registre des essais, A-708). ② Seule l'étape « jouer » est gardée : le circuit
+      décidé (A-1120, programmes/TRANSPORTER_LA_MOULINETTE.py) rassemble, trie et juge au centre ; A-835 cite aussi
+      « juge sur l'historique » parmi les calculs lourds — question posée dans la note du lot P. ③ JOUER_LES_VERSIONS
+      lancé directement, sans l'enchaîneur, n'est pas gardé. ④ Les épreuves locales qui lancent « jouer » par
+      l'enchaîneur doivent désormais poser VARIABLE_D_EXCEPTION avec leur raison (liste dans la note du lot P) ; celles
+      qui retirent les variables GITHUB_* de l'environnement de l'enchaîneur le doivent aussi sur GitHub.
+    ⑩ EFFET — Affiche la ligne de l'exception dite, s'il y en a une.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if etape != ETAPE_DE_CALCUL or environ.get(VARIABLE_DE_GITHUB) == VALEUR_SUR_GITHUB:
+        return []
+    raison = (environ.get(VARIABLE_D_EXCEPTION) or "").strip()
+    if raison:
+        print("EXCEPTION HORS GITHUB DITE (A-835) : %s" % raison)
+        return []
+    return ["l'étape %s est un calcul de la moulinette : elle passe sur GitHub, jamais en local (R-505 v2 étape 3 ; "
+            "A-835, A-840, A-965) — ici %s ne vaut pas « %s ». Une exception se dit avec sa raison : poser %s=<raison>"
+            % (etape, VARIABLE_DE_GITHUB, VALEUR_SUR_GITHUB, VARIABLE_D_EXCEPTION)]
 
 
 def ecrire_les_cours(ch, maitre):
@@ -112,7 +189,7 @@ def options_de_cours(ch):
     ② CONTEXTE D'APPEL — `faire`, aux étapes jouer, assembler et juger ; LANCER_UNE_STRATEGIE, à la reprise.
     ③ ENTRÉE — `ch` : le dossier de la chaîne.
     ④ CONDITIONS D'ENTRÉE — `V.motifs` a vérifié l'empreinte des témoins (le fichier des cours n'a pas changé).
-    ⑤ SORTIE — UNE liste : [« --cours=temoins/TEMOIN_VINGT_ANS_…_10h59.csv »] pour les 20 ans, [] pour le maître.
+    ⑤ SORTIE — UNE liste : [« --cours=temoins/TEMOIN_VINGT_ANS_…_Mer_02-12-2026_18h50.csv »] pour les 20 ans, [] pour le maître.
     [rend: 1]
     ⑥ TRAITEMENT — témoin cherché au journal ; contenu lu ; comparé aux deux seules valeurs permises.
     ⑦ UNITÉ — —
@@ -166,8 +243,8 @@ def lancer(racine, ch, nom, *args, delai=300):
     ① RÔLE — Lancer un programme de la chaîne par son chemin réel dans la racine, et garder sa sortie.
     ② CONTEXTE D'APPEL — `faire`, une fois par étape (preparer, decliner, jouer, assembler, trier, juger).
     ③ ENTRÉE — `racine` : la copie ; `ch` : le dossier de la chaîne ; `nom` : la sortie, relative à `ch`, sans .txt ;
-      `args` : le programme, relatif à la racine, et ses arguments ; `delai` : en secondes (300, ou 580 pour JOUER et
-      le juge). Exemple réel : `lancer(racine, ch, "e3/sortie", "programmes/TRIER_LES_VARIANTES.py", …)`.
+      `args` : le programme, relatif à la racine, et ses arguments ; `delai` : en secondes (300 ; DELAI_DE_JOUER pour
+      JOUER ; 580 pour le juge). Exemple réel : `lancer(racine, ch, "e3/sortie", "programmes/TRIER_LES_VARIANTES.py", …)`.
     ④ CONDITIONS D'ENTRÉE — le sous-dossier de `nom` existe sous `ch` (créé par `faire` avant l'appel).
     ⑤ SORTIE — UNE valeur : le code de sortie du programme lancé.
     [rend: 1]
@@ -226,7 +303,9 @@ def ajouter_la_fiche(racine, sid, essai, v):
     lignes = list(csv.reader(io.StringIO(octets.decode("utf-8-sig"), newline="")))
     ent = lignes[0]
     neuve = list([l for l in lignes[1:] if l and l[ent.index("id")] == sid][-1])
-    for col, val in (("id", v["id_version"]), ("tp", v["tp"]), ("sl", v["sl"]), ("horizon", v["horizon"]),
+    import COMMUN   # un seuil de 100 % ou plus garde sa valeur dans la fiche (02-12-2026, A-1150)
+    for col, val in (("id", v["id_version"]), ("tp", COMMUN.seuil_de_version_pour_la_fiche(v["tp"])),
+                     ("sl", COMMUN.seuil_de_version_pour_la_fiche(v["sl"])), ("horizon", v["horizon"]),
                      ("univers", v["univers"]), ("etat_vie", "LABO"),
                      ("statut", "ESSAI (A-919) : version retenue par la moulinette, copie jetable"),
                      (C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE, "%s %s %s" % (C.MARQUE_DE_MOULINETTE, sid, essai))):
@@ -253,7 +332,7 @@ def faire(racine, sid, essai, etape, args, maitre=False):
       fixés, `ecrire_les_cours`) · decliner (e1, et le témoin de résultats recopié s'il existe) · jouer (une tranche,
       e2, avec `options_de_cours`, puis la ligne « COURS LUS » affichée) · assembler (e2, avec `options_de_cours` :
       JOUER refuse une tranche jouée sur d'autres cours) · trier (e3) · juger (la fiche ajoutée au registre, MARQUÉE,
-      les séries quotidiennes de l'assemblage posées pour elle au chemin du contrat — lot SERIESK —, puis le juge sur cette fiche avec `options_de_cours`, e4) · declarer (`V.declarer_la_famille`, une
+      le relevé des morceaux de séries de la chaîne posé pour elle au chemin du contrat — lot SERIESK, A-1294 —, puis le juge sur cette fiche avec `options_de_cours`, e4) · declarer (`V.declarer_la_famille`, une
       fois : une seconde déclaration ne change rien et le dit) ; le témoin au journal après un code 0.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-919 : une étape n'existe pour la suite que si son témoin est écrit, et il ne l'est qu'après réussite.
@@ -301,8 +380,15 @@ def faire(racine, sid, essai, etape, args, maitre=False):
         os.makedirs(os.path.join(ch, "e2"), exist_ok=True)
         code = lancer(racine, ch, "e2/sortie_%s" % k, "programmes/JOUER_LES_VERSIONS.py", ".",
                       os.path.join(ch, t["1-decliner"][0]), os.path.join(ch, "e2", "tranche_%s.csv" % k),
-                      "--tranche=%s/%s" % (k, n), *options_de_cours(ch), delai=580)
+                      "--tranche=%s/%s" % (k, n), *options_de_cours(ch),
+                      # lot R3A (A-1197, E2-5) : le figé des types de marché est celui que nomme la déclaration de la
+                      # mère, la case que le juge lit ; sans case, JOUER refuse (DÉLÉGUÉ — À REVOIR PAR JEAN-LUC)
+                      C.OPTION_TYPES_DE_LA_DECLARATION, delai=DELAI_DE_JOUER)
         afficher_les_cours_lus(ch, "e2/sortie_%s" % k)
+        if code == C.CODE_RESULTAT_AUCUNE_OPERATION:   # E1-D5 (02-12-2026) : un résultat nommé, pas une panne
+            print("RÉSULTAT : AUCUNE OPÉRATION — la fiche ne produit aucune opération dans la partie de réglage ; la "
+                  "chaîne de %s s'arrête là, la fiche est au fichier des mises à part (%s)" % (sid, C.FICHES_MISES_A_PART))
+            return code
         if code:
             return 1
         V.temoigner(ch, "2-tranche-%s" % k, "e2/tranche_%s.csv" % k)
@@ -323,16 +409,17 @@ def faire(racine, sid, essai, etape, args, maitre=False):
         ident = args[0]
         retenue = [r for r in V.lire(os.path.join(ch, t["3-trier"][0])) if V.norme(r["id_version"]) == V.norme(ident)]
         ajouter_la_fiche(racine, sid, essai, retenue[0])
-        # LES SÉRIES QUOTIDIENNES DES VERSIONS ENVOYÉES AU JUGE (lot SERIESK, 28-11-2026 ; A-1082) : celles que
-        # l'assemblage a réunies, posées au chemin du contrat pour la version jugée — k par ressemblance les lit
-        # (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge`). Copiées octet pour octet, jamais refaites ; absentes → refus.
-        f_s = C.chemin_des_series_a_cote(os.path.join(ch, t["2-assembler"][0]))
-        if not os.path.isfile(f_s):
-            print("REFUS ④ : séries quotidiennes de l'assemblage absentes (%s) — k par ressemblance incalculable" % f_s)
+        # LES SÉRIES QUOTIDIENNES DES VERSIONS ENVOYÉES AU JUGE (lot SERIESK, 28-11-2026 ; A-1082) : depuis A-1294
+        # (05-12-2026 ; superviseur R-759, §1 point 4), le chemin du contrat porte le RELEVÉ des morceaux de séries de la
+        # chaîne (les séries à côté des tranches), écrit par LA fonction que PREPARER_J1PREP appelle aussi (R-708) ;
+        # avant, l'assemblé y était recopié. Jamais refaites ; un morceau absent ou mal formé → refus.
+        import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR
+        try:
+            KR.ecrire_le_releve_des_morceaux(racine, ch, [ident])
+        except (ValueError, OSError) as e:
+            print("REFUS ④ : séries quotidiennes des tranches en morceaux impossibles à relever (%s) — k par "
+                  "ressemblance incalculable" % e)
             return 1
-        f_j = os.path.join(racine, C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=ident))
-        os.makedirs(os.path.dirname(f_j), exist_ok=True)
-        shutil.copyfile(f_s, f_j)
         os.makedirs(os.path.join(ch, "e4"), exist_ok=True)
         if lancer(racine, ch, "e4/juge_%s" % ident, "programmes/JUGE_DES_STRATEGIES.py", racine, ident,
                   *options_de_cours(ch), delai=580):
@@ -355,7 +442,8 @@ def main(argv):
     [rend: 1]
     ⑥ TRAITEMENT — ⓪ l'option « --cours-du-maitre » ôtée de la ligne, refusée (usage, 2) hors de preparer ou écrite
       deux fois · ① arguments (nombre, étape connue ; pour « jouer » : k et N entiers ASCII écrits sans zéro de tête,
-      0 ≤ k < N — L-10 et L-7 du RELU Cowork du 25-11-2026) · ② .git refusé (A-861) · ③ garde :
+      0 ≤ k < N — L-10 et L-7 du RELU Cowork du 25-11-2026) · ② .git refusé (A-861) · ②bis l'étape de calcul hors
+      de GitHub sans exception dite est refusée (`motif_hors_github`, code 1, rien n'est écrit ; lot P) · ③ garde :
       `V.motifs` exige les témoins des étapes précédentes (et, à juger, la garde de famille), une étape déjà faite est
       refusée, et « jouer k N » est refusé si les tranches déjà jouées sont d'un autre découpage (`V.decoupage_mele`)
       · ④ `faire` · ⑤ les erreurs de fichier et de contrôle converties en code 2.
@@ -382,6 +470,10 @@ def main(argv):
     if os.path.lexists(os.path.join(racine, ".git")):
         print("ARRÊT : %s porte .git — la moulinette ne tourne que sur une copie (A-861)" % racine)
         return 2
+    hors_github = motif_hors_github(etape, os.environ)
+    if hors_github:
+        print("REFUS de l'étape %s — le calcul passe sur GitHub :\n  %s" % (etape, "\n  ".join(hors_github)))
+        return 1
     try:
         os.makedirs(V.dossier(racine, sid, essai), exist_ok=True)
         m = V.motifs(racine, sid, essai, EXIGEES[etape], args[0] if etape == "juger" else None)

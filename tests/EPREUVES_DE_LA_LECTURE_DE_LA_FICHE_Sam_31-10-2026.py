@@ -47,6 +47,13 @@ Quand l'appeler : avant toute livraison qui touche `pourcent`, `seuil_de_la_fich
      le programme principal du juge la juge : 48 opérations (avant le 04-11-2026, l'épreuve écrivait elle-même
      « DÉFAUT » dans une copie de la fiche). Tant que le code de n°83 n'est pas fait (reporté après le premier
      jugement de C5), la porte 0 du juge liste encore l'ancienne ligne, refusée.
+  E10 (E1T7, superviseur R-759 du 05-12-2026) une fiche et la version que DECLINER écrit « identique » donnent le
+     MÊME flottant : ① le cas réel, la fiche tirée PROP-C115 dont le stop « -5.9% » était lu 0,059000000000000004
+     quand sa version « 0.059 » était lue 0,059 (la chaîne s'arrêtait) ; ② pour tout pourcent de 0,01 à 50 écrit à
+     1 et à 2 décimales, et pour tp et sl, `pourcent("-x%")` = `pourcent` de la version écrite par
+     `normaliser` de programmes/DECLINER_LES_STRATEGIES.py (396 écarts à 1 décimale avec l'ancienne lecture en
+     flottant, mesurés par le superviseur). Au-delà de 4 décimales, DECLINER n'écrit pas la version identique : la
+     limite est consignée au BACKLOG, ce cas ne la teste pas.
 
 USAGE : python3 -B tests/EPREUVES_DE_LA_LECTURE_DE_LA_FICHE_Sam_31-10-2026.py <racine du dépôt> [--saboter | nom]
   sans option : Z0, le dépôt tel quel ; --saboter : Z0 puis chaque sabotage ; un nom de sabotage : celui-là seul.
@@ -110,12 +117,17 @@ REGISTRE_DES_STRATEGIES = _contrat_du_depot.REGISTRE_DES_STRATEGIES
 MAITRE_DE_LA_MESURE = "8898afb2b9d90b91"
 AVANT = {"C5E10-QA-V1": (51, "564ccafa9527e254"), "C5E10-OBS-V1": (89, "cabc7102d02c9b35"),
          "C5-EI-PARAMS": (48, "1eb3d8510391f590")}
-NOMBRE_DE_CAS = 10
+NOMBRE_DE_CAS = 11
 
 SABOTAGES = {
     "Z0": [],
     # A-547 : le « % » ne décide plus, la lecture devine de nouveau sous 1
-    "P1_pourcent_devine_meme_avec_le_signe": [(JUGE, "    if avec_signe_pourcent:\n        return v / 100\n", "")],
+    # (cible recalée le 05-12-2026 : `pourcent` lit en décimal exact, E1T7 ; même intention — la branche « % » retirée)
+    "P1_pourcent_devine_meme_avec_le_signe": [(JUGE, "    if avec_signe_pourcent:\n        return float(d / 100)\n", "")],
+    # E10 (05-12-2026, superviseur R-759) : la lecture redevient « nombre en flottant, divisé par cent » — la fiche
+    # « -5.9% » et sa version « 0.059 » ne donnent plus le même flottant ; E10 doit rougir
+    "P19_pourcent_relu_en_flottant": [(JUGE, "    if avec_signe_pourcent:\n        return float(d / 100)\n",
+                                       "    if avec_signe_pourcent:\n        return float(d) / 100\n")],
     # A-547 ④ : un objectif négatif passe
     "P2_signe_de_l_objectif_non_controle": [(JUGE, '    if champ == "tp" and debut == "-":\n', "    if False:\n")],
     # A-548 : le juge à 8 critères relit les pourcentages à sa façon
@@ -268,7 +280,7 @@ def ajouter_des_fiches_en_tete(copie, fiches):
 
 
 def cas(copie):
-    """Joue les épreuves E1 à E9 dans une copie, et rend la liste de leurs verdicts.
+    """Joue les épreuves E1 à E10 dans une copie, et rend la liste de leurs verdicts.
 
     ① RÔLE — Le cœur de l'épreuve : chaque cas dit vert ou rouge, avec ce qu'il a vu.
     ② CONTEXTE D'APPEL — Le mode « --cas » de ce programme, une fois par copie (Z0 ou un sabotage).
@@ -560,6 +572,51 @@ def cas(copie):
             d.append("maître %s, pas celui de la mesure (%s) : nombres d'opérations seulement" % (maitre, MAITRE_DE_LA_MESURE))
         return all(vu.values()), " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items()) + " ".join(d)
     un("E9 le calibrage reste vert, les fiches C5 rendent les mêmes opérations", e9)
+
+    # ── E10 E1T7 : la fiche et sa version « identique » donnent le même flottant ───────────────────────────────────
+    def e10():
+        """Le cas E10 : un seuil écrit en pourcent dans la fiche et la fraction écrite par DECLINER se lisent pareil.
+
+        ① RÔLE — Voir l'en-tête, E10.
+        ② CONTEXTE D'APPEL — `un`, dans `cas`, une fois.
+        ③ ENTRÉE — Par fermeture : `B` (le juge de la copie) et `copie` (pour charger DECLINER de la copie).
+        ④ CONDITIONS D'ENTRÉE — programmes/DECLINER_LES_STRATEGIES.py existe dans la copie.
+        ⑤ SORTIE — DEUX valeurs : réussi (booléen) et le détail. [rend: 2]
+        ⑥ TRAITEMENT — ① PROP-C115 : `pourcent("-5.9%")` contre `pourcent("0.059")` · ② pour tp et sl, pour chaque
+          pourcent de 0,01 à 50 à 1 et à 2 décimales : la version écrite par `normaliser`, relue par `pourcent`,
+          contre la fiche « -x% » relue par `pourcent` ; les écarts sont comptés, le premier est montré.
+        ⑦ UNITÉ — Des fractions (0,059 vaut 5,9 %) ; des comptes d'écarts.
+        ⑧ POURQUOI — Le 05-12-2026, PROP-C115 arrêtait la chaîne (E1T7) : la fiche et sa version « identique »
+          sortaient autrement au stop, pour un écart au 17e chiffre. Le défaut n'avait été vu que par un tirage
+          aléatoire (graine 20261202) ; ce cas le rend déterministe. L'égalité est EXACTE (`==`), jamais à une
+          tolérance près : le contrôle de JOUER_LES_VERSIONS compare des résultats, et une tolérance cacherait
+          justement ce défaut.
+        ⑨ CE QUI CLOCHE — ① Ne couvre pas 3 et 4 décimales (mesurées sans écart par le superviseur, trop longues
+          ici) ni au-delà de 4 (limite de DECLINER, consignée au BACKLOG). ② Ne couvre que la forme « -x% » ; les
+          formes « x% » et « +x% » passent par la même ligne de `pourcent`.
+        ⑩ EFFET — Charge DECLINER de la copie comme module ; n'écrit rien.
+        ⑪ TERMINAISON — Rend la main. [sort: non]
+        """
+        D = charger(copie, "programmes/DECLINER_LES_STRATEGIES.py", "decliner_e10")
+        vu = {"PROP-C115 : « -5.9% » et « 0.059 » donnent le même flottant": B.pourcent("-5.9%") == B.pourcent("0.059")}
+        for nd in (1, 2):
+            pas = 10 ** nd
+            for champ in ("tp", "sl"):
+                n = ecarts = 0
+                premier = None
+                for k in range(1, 50 * pas + 1):
+                    t = "%.*f" % (nd, k / pas)
+                    r = D.normaliser(champ, t)
+                    if r is None:
+                        continue
+                    n += 1
+                    if B.pourcent("-" + t + "%") != B.pourcent(r[1]):
+                        ecarts += 1
+                        premier = premier or "« -%s%% » contre « %s »" % (t, r[1])
+                vu["%s à %d décimale(s) : %d écart(s) sur %d%s" % (
+                    champ, nd, ecarts, n, (", premier " + premier) if premier else "")] = n > 0 and ecarts == 0
+        return all(vu.values()), " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items())
+    un("E10 E1T7 : la fiche « -5.9% » et sa version « 0.059 » donnent le même flottant", e10)
     return res
 
 

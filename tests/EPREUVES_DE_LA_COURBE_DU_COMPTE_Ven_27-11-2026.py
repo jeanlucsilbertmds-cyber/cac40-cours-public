@@ -80,10 +80,13 @@ SABOTAGES = {
     # lot W2bFIX (28-11-2026)
     "S15_cloture_manquante_mise_a_la_mise": [(MC, "valeur, manquantes = precedente, manquantes + 1",
                                               "valeur, manquantes = float(mise), manquantes + 1")],
-    "S16_non_terminees_dans_la_courbe": [(MC, "    ops, non_terminees = J.mettre_a_part_les_non_terminees(ops)   #",
-                                          "    _x, non_terminees = J.mettre_a_part_les_non_terminees(ops)   #")],
-    "S17_non_terminees_dans_la_grille": [("MODULE_JUGEMENT.py", "    ops, non_terminees = mettre_a_part_les_non_terminees(ops)\n",
-                                          "    _x, non_terminees = mettre_a_part_les_non_terminees(ops)\n")],
+    # S16 et S17 retournés le 02-12-2026 (lot A645, A-1154 remplace A-1108) : ils REMETTENT l'exclusion des non terminées
+    "S16_non_terminees_exclues_de_la_courbe": [(MC, "    ops, non_terminees = J.mettre_a_part_les_non_terminees(ops)   #",
+                                                "    ops, non_terminees = [o for o in ops if not J.est_non_terminee(o)], "
+                                                "J.mettre_a_part_les_non_terminees(ops)[1]   #")],
+    "S17_non_terminees_exclues_de_la_grille": [("MODULE_JUGEMENT.py", "    ops, non_terminees = mettre_a_part_les_non_terminees(ops)\n",
+                                                "    ops, non_terminees = [o for o in ops if not est_non_terminee(o)], "
+                                                "mettre_a_part_les_non_terminees(ops)[1]\n")],
     "S18_latent_faux": [("MODULE_JUGEMENT.py", "        latent += net\n", "        latent += 0.0\n")],
     "S19_minimum_decide_encore_en_cas_2": [("MODULE_JUGEMENT.py", '        elif cas == "2":\n            # A-1103',
                                             '        elif False:\n            # A-1103')],
@@ -98,6 +101,13 @@ SABOTAGES = {
     "S24_assez_au_verdict": [("CONTRATS_DES_FICHIERS.py", '    "observations_independantes",  # ④',
                               '    "assez_de_donnees",\n    "observations_independantes",  # ④')],
 }
+
+
+def _glissement_nul(ops):
+    """Rend des copies des opérations FABRIQUÉES avec `net_glissement_paye` = `net` (glissement nul, DIT).
+    ① RÔLE — réunion 3 (exigence 2 du superviseur de la réunion 2) : la grille est STRICTE — une opération sans la case
+    est refusée (INCONNU), jamais jugée en silence sur ses frais seuls. [rend: 1] [sort: non]"""
+    return [dict(o, net_glissement_paye=o["net"]) if isinstance(o, dict) else o for o in ops]
 
 
 def lancer(racine, sabotage):
@@ -295,14 +305,16 @@ def cas(prog, racine):
         ok("E4h la séance sans clôture rend un gain nul pour la position (valeur de la veille gardée)",
            seul["positions_ouvertes"][s.index(retiree)] == 1 and seul["gains_eur"][s.index(retiree)] == 0.0,
            seul["gains_eur"][s.index(retiree)])
-        # A-1108 sur une VRAIE ligne (R-732) : le dernier trade réel de C5 marqué « non terminé » (motif FIN_DES_DONNEES)
-        # sort de la courbe dès son achat ; la courbe est celle des 99 autres, et son gain s'affiche à part.
+        # A-1154 (Jean-Luc, 02-12-2026 à 16h04, remplace A-1108) sur une VRAIE ligne (R-732) : le dernier trade réel de C5
+        # marqué « non terminé » (motif FIN_DES_DONNEES) RESTE dans la courbe, vendu à son prix ; la courbe est celle des
+        # 100, et son gain est redit à part.
         motif = J._commun().MOTIF_FIN_DES_DONNEES
         marque = ops[:-1] + [dict(ops[-1], motif=motif)]
         c3, c99 = K.courbe_du_compte(marque, s, clot), K.courbe_du_compte(ops[:-1], s, clot)
-        ok("E4i vraie ligne non terminée (%s %s, %+.2f €) : courbe = celle des 99 autres, affichée à part"
+        ok("E4i vraie ligne non terminée (%s %s, %+.2f €) : courbe = celle des 100 (comptée, A-1154), redite à part"
            % (ops[-1]["valeur"], ops[-1]["date_entree"], ops[-1]["net"]),
-           c3["rendements"] == c99["rendements"] and c3["gains_eur"] == c99["gains_eur"] and c3["n_operations"] == 99
+           c3["rendements"] == c["rendements"] and c3["gains_eur"] == c["gains_eur"] and c3["n_operations"] == 100
+           and c3["gains_eur"] != c99["gains_eur"]
            and c3["non_terminees"]["n"] == 1 and c3["non_terminees"]["resultat_latent_eur"] == ops[-1]["net"]
            and c3["non_terminees"]["role"] == "AFFICHAGE" and c["non_terminees"]["n"] == 0,
            c3["non_terminees"])
@@ -368,7 +380,7 @@ def cas(prog, racine):
                 "valeur": "X"} for i in range(0, 190, 4)]
         rendus = []
         for p in ("30", "1", "1000000000"):
-            r = J.grille_de_validation(J.table_de_la_loi(modele.format(p=p)), "2", 1, ops=ops)
+            r = J.grille_de_validation(J.table_de_la_loi(modele.format(p=p)), "2", 1, ops=_glissement_nul(ops))
             rendus.append((r["controles"]["observations_independantes"], r["verdict"], r["premier_controle_bloquant"]))
         ok("E7b contrôle ④ et verdict identiques pour un plancher de 30, 1 ou 10⁹", rendus[0] == rendus[1] == rendus[2],
            "④ %s (seuil %s)" % (rendus[0][0]["etat"], rendus[0][0]["seuil"]))
@@ -489,7 +501,11 @@ def cas(prog, racine):
         ops = [{"date_signal": s[30 * i], "date_entree": s[30 * i], "date_sortie": s[30 * i + 3], "net": x,
                 "valeur": "X"} for i, x in enumerate(nets)]
         mini = J.minimum_d_observations(nets, 0.05 / 69)
-        commun = dict(ops=ops, declaration_manquants=[], seances_hors_examen=0, regards_anterieurs=[])
+        # LOT V (03-12-2026, A-1071) : la voie RÉFUTÉE se juge sur la COURBE DU COMPTE AU COURS, faite ici par la vraie
+        # fonction (clôtures constantes à 100 €, prix d'entrée 100 € : chaque gain tombe le jour de la vente)
+        courbe = K.courbe_du_compte([dict(o, pe=100.0) for o in ops], s, {"X": {d: 100.0 for d in s}})
+        commun = dict(ops=_glissement_nul(ops), declaration_manquants=[], seances_hors_examen=0, regards_anterieurs=[],
+                      courbe_du_compte=courbe)
         r2, r1 = J.grille_de_validation(t, "2", 69, **commun), J.grille_de_validation(t, "1", 69, **commun)
         c2, c1 = r2["controles"]["observations_independantes"], r1["controles"]["observations_independantes"]
         mots = J._contrat("MOTS_DU_VERDICT")
@@ -509,8 +525,9 @@ def cas(prog, racine):
                                                                               vp["premier_controle_bloquant"]))
     essai("E11", e11)
 
-    # E12 — A-1108 (Jean-Luc, 27-11-2026 à 22h29, « 2 ») : LES POSITIONS NON TERMINÉES SONT EXCLUES du gain jugé, de la
-    # courbe (dès leur achat), du Kelly et du taux de réussite, et AFFICHÉES (nombre, résultat latent frais compris).
+    # E12 — A-1154 (Jean-Luc, 02-12-2026 à 16h04, « 1 », qui remplace A-1108 du 27-11-2026) : LES POSITIONS NON
+    # TERMINÉES SONT COMPTÉES au dernier cours dans le gain jugé, la courbe, le Kelly et le taux de réussite, et AFFICHÉES
+    # à part (nombre, résultat au dernier cours, frais compris).
     def e12():
         motif = J._commun().MOTIF_FIN_DES_DONNEES
         s = jours(60)
@@ -518,9 +535,9 @@ def cas(prog, racine):
         termine = {"date_entree": s[2], "date_sortie": s[8], "net": 1200.0, "valeur": "A", "pe": 102.0, "motif": "TP"}
         ouverte = {"date_entree": s[5], "date_sortie": s[59], "net": -9000.0, "valeur": "B", "pe": 50.0, "motif": motif}
         avec, sans = K.courbe_du_compte([termine, ouverte], s, clot), K.courbe_du_compte([termine], s, clot)
-        ok("E12a courbe : la position non terminée n'y entre à aucune séance, dès son achat",
-           avec["rendements"] == sans["rendements"] and avec["positions_ouvertes"] == sans["positions_ouvertes"]
-           and avec["n_operations"] == 1)
+        ok("E12a courbe : la position non terminée y entre, de son achat à la dernière séance ; somme = 1 200 − 9 000 €",
+           avec["rendements"] != sans["rendements"] and avec["n_operations"] == 2
+           and abs(sum(avec["gains_eur"]) - (1200.0 - 9000.0)) < 0.01, (avec["n_operations"], sum(avec["gains_eur"])))
         ok("E12b affichée : 1 position, résultat latent −9 000 € (son net : dernier cours, frais de vente compris)",
            avec["non_terminees"] == {"n": 1, "resultat_latent_eur": -9000.0, "role": "AFFICHAGE"}, avec["non_terminees"])
         ok("E12c un résultat latent illisible est refusé, jamais tu",
@@ -534,12 +551,13 @@ def cas(prog, racine):
                 "net": g.uniform(-2500, 3500), "valeur": "X", "motif": "TP"} for i in range(40)]
         perte = {"date_signal": j[390], "date_entree": j[390], "date_sortie": j[399], "net": -60000.0, "valeur": "X",
                  "motif": motif}
-        ga = J.grille_de_validation(t, "2", 1, ops=ops + [perte], point_mort_pct=40.0)
-        gs = J.grille_de_validation(t, "2", 1, ops=ops, point_mort_pct=40.0)
+        ga = J.grille_de_validation(t, "2", 1, ops=_glissement_nul(ops + [perte]), point_mort_pct=40.0)
+        gs = J.grille_de_validation(t, "2", 1, ops=_glissement_nul(ops), point_mort_pct=40.0)
         vals = lambda r: [(cle, r["controles"][cle]["etat"], r["controles"][cle]["valeur"])
                           for cle in ("observations_independantes", "gain_bat_zero", "taux_face_au_point_mort")]
-        ok("E12d grille : gain jugé, observations et taux de réussite identiques avec ou sans la perte non terminée",
-           vals(ga) == vals(gs) and ga["verdict"] == gs["verdict"], vals(ga))
+        ok("E12d grille : la perte non terminée de −60 000 € CHANGE le gain jugé (A-1154 : comptée)",
+           vals(ga) != vals(gs) and ga["controles"]["gain_bat_zero"]["valeur"] != gs["controles"]["gain_bat_zero"]["valeur"],
+           (vals(ga), vals(gs)))
         ok("E12e grille : la position non terminée est affichée (1, −60 000 €)",
            ga["non_terminees"] == {"n": 1, "resultat_latent_eur": -60000.0, "role": "AFFICHAGE"}
            and gs["non_terminees"]["n"] == 0, ga["non_terminees"])

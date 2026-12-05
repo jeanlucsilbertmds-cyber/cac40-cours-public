@@ -34,6 +34,19 @@ Ce que l'épreuve joue, sur des COPIES faites sous un dossier temporaire de la m
     rend pas son code attendu, ou dont la sortie porte un Traceback, est EN ÉCHEC ; un maillon NON JOUÉ ou EN ÉCHEC
     rougit BEB-PASSE et rend le code 1 (R-734) : il n'existe plus de « blocage connu » rangé à part (A-952, superviseur
     R-759 du 20-11-2026 : « RUSTINE, À REPRENDRE »).
+  · AVEC « --bout-en-bout --centaines=N », et seulement elle (étape E1 du plan R505, 02-12-2026 ; A-923, A-1077,
+    A-1144 : « finir au plus vite TOUT le traitement qui permet de faire tourner n'importe quelle stratégie de bout en
+    bout ») : en plus de PROP-BEB et PROP-BEB-X, N fiches CONFORMES tirées à graine fixe (`fiches_des_centaines` :
+    univers, objectifs, pertes, horizons, signaux, entrées et périodes variés, limites comprises) et les fiches
+    MUTÉES une case à la fois (MUTATIONS de P2) passent TOUTES par le MÊME pilote de chaîne (`beb`), dans le même dépôt
+    fabriqué : ⓪ ① ② ③ ④ pour chacune, puis les quatorze soirs, cockpit, mesure, pilote et radar pour toutes ensemble.
+    Chaque propriété BEB-* regarde CHAQUE fiche (BEB-UNIVERS en plus : univers et un jeton) ; les sabotages S-CENT1 à
+    S-CENT17 cassent un maillon pour une fiche des centaines (la VICTIME, première conforme de la tranche) ou un maillon
+    commun. « --tranche=k,T » garde la k-ième fiche sur T (une place GitHub par tranche) ; « --part-des-sabotages=k,T »
+    le k-ième sabotage sur T. « --ecarts-connus-a-part » retire les fiches qui déclenchent un défaut connu encore
+    ouvert (ECARTS_CONNUS : E1-D1, le juge lève sur une période illisible au registre ; E1-D3, objectif entre 50 et
+    100 % ; E1-D2, E1-D4 et E1-D5 sont RÉPARÉS depuis le lot SORTIR, 1817cfc0e, et ne retirent plus rien), les nomme,
+    et rend au mieux le code 3 (vert HORS écarts, jamais vert).
 Les stratégies factices sortent d'un générateur à graine fixe (Python standard, aucun paquet nouveau) : les limites
 de l'étude une par une sur une fiche ordinaire, plus des fiches tirées au hasard. Leur module de signal factice est
 écrit dans la copie, jamais au dépôt.
@@ -63,6 +76,12 @@ USAGE
     python3 -B tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py <racine> --suite-seule [--saboter]
                 [--seulement=S-ETA,S-JUG]
     python3 -B tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py <racine> --bout-en-bout [--saboter]
+    python3 -B tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py <racine> --bout-en-bout --centaines=210
+                [--tranche=1,2] [--ecarts-connus-a-part] [--saboter [--part-des-sabotages=1,2]]
+    python3 -B tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py <racine> --famille-des-centaines <k> <n>
+                (la tranche k, de 0 à n-1, de `famille_des_centaines(n)` ; n = « tranches » de la table)
+    python3 -B tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py --rassembler <SORTIE.txt> … [--sans-sabotages]
+                (le bilan de TOUTES les tranches : chaque fiche une fois, chaque sabotage une fois ; `rassembler`)
     <racine> : la racine d'une copie du dépôt (sur GitHub, la copie du circuit des épreuves longues), jamais modifiée.
 
 ① RÔLE — Mesurer les propriétés P1 à P8 et SIL, et dresser la liste des maillons où une stratégie CONFORME au contrat
@@ -75,7 +94,8 @@ USAGE
   référentiel, VALEURS_TTF.csv, calendrier, cours maître) et donnees/combinatoires/VOISINAGE.csv.
 ⑤ SORTIE — UNE valeur, le code : 0 toutes les propriétés VERTES (et, avec --saboter, chaque sabotage fait rougir SA
   propriété) · 1 une propriété ROUGE ou NON MESURÉE, ou un sabotage qui ne mord pas · 2 l'épreuve n'a pas pu tourner
-  (R-734). Affiche le tableau propriété × verdict et la liste des refus et des silences sur fiche conforme. [rend: 1]
+  (R-734) · 3 (« --centaines » avec « --ecarts-connus-a-part » seulement) tout tient HORS des fiches mises à part pour
+  un écart connu, nommées : jamais vert. Affiche le tableau propriété × verdict et la liste des refus et des silences sur fiche conforme. [rend: 1]
 ⑥ TRAITEMENT — Pour le passage sans sabotage, puis pour chaque sabotage : ① copie W (programmes, fichiers de données
   utiles) et copie S (le dépôt entier sans .git, etudes, archives) · ② le sabotage posé dans les deux · ③ trois
   processus neufs : couche, chaîne, soir, chacun rend un JSON · ④ propriétés rassemblées · ⑤ copies effacées.
@@ -104,6 +124,11 @@ USAGE
   suite : aucune vraie fiche, consigne du 20-11-2026). ⑨ `CONTRATS_DES_FICHIERS.manques_du_contrat` résout le chemin
   RÉEL de MODULE_POSITIONS (`realpath`) : sur un dépôt de liens, il chargeait le module du dépôt réel, et ses frais
   auraient lu les données réelles (292 ouvertures refusées par la garde, 20-11-2026) ; la suite lui passe `mod_pos`.
+  Même défaut, même remède pour MODULE_JUGEMENT, que le critère A8 du contrat (lot SORTIR, 1817cfc0e) chargeait par son
+  chemin résolu : 610 ouvertures refusées, A945 JUG POS ACC rouges sans sabotage (02-12-2026) ; la suite lui passe
+  `mod_jug`, le module qu'elle a chargé (A-1182). Les appels du maillon ① (`couche`, `chaine`, `soir`) et de
+  « --bout-en-bout » (`beb`) ne le passent pas : ① n'a pas de garde, et `beb` lie programmes/ en liens DURS que sa
+  garde permet.
   JOUER_LES_VERSIONS, TRIER_LES_VARIANTES, le juge et la mesure en ligne de commande ne sont pas joués : leur
   calibrage lit le témoin du golden ou les chiffres du golden (2000-2026), sans équivalent sur 2024 et après.
   ⑩ La suite : P5 (maillon ①) rejoue encore par `vendre` et `frais_aller_retour` (`ecarts_d_une_vente`) ; les
@@ -121,10 +146,28 @@ USAGE
   signal du teneur est posé. Le teneur exige UNIBAIL_RODAMCO pour se calibrer et lit le référentiel sous son nom daté
   (l.3353-3354) : le dépôt fabriqué les porte. La collecte, la publication au dépôt public et la météo (réseau), la
   confrontation aux contrats et « dire les pas tombés » ne sont pas joués.
+  ⑫ « --centaines » (E1) : un tri vide d'une fiche TIRÉE est un ARRÊT MOTIVÉ (TRIER_LES_VARIANTES ⑤ : « c'est un
+  résultat »), cité, non rouge — de même le code « aucune opération » de ② (CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION),
+  ses suites non jouées par construction — PROP-BEB, elle, doit atteindre le juge ; les univers sont tirés sans répétition
+  (divergence connue contrat/PREPARER, CONTRATS.manques_du_contrat ⑨ ③, non éprouvée) ; « +0.01% » est tiré
+  comme MUTÉE (refus attendu sous le critère A8, E1-D2 réparé) ; les fiches mutées sont à l'état
+  LABO (une fiche refusée à ⓪ n'atteint jamais QA) : le soir ne les suit pas — PROP-BEB-X, en QA, reste le cas du
+  soir.
 ⑩ EFFET — Écrit sous un dossier temporaire, effacé à la fin ; affiche.
 ⑪ TERMINAISON — Chaque processus lancé est borné (couche 1 800 s, chaîne 2 400 s, soir 1 800 s, suite 1 800 s,
-  bout en bout 3 600 s ; chaque programme du circuit 400 s, 900 s pour un pas de la moulinette). [sort: oui — code]
+  bout en bout 3 600 s, plus 120 s par fiche des centaines ; chaque programme du circuit 400 s, 900 s pour un pas de
+  la moulinette). [sort: oui — code]
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve par propriétés de la chaîne : fiche factice, copie jetable (lot P, réunion 2)"
 import collections
 import csv
 import hashlib
@@ -141,12 +184,15 @@ import time
 
 sys.dont_write_bytecode = True
 ICI = os.path.abspath(__file__)
+sys.path.insert(0, os.path.join(os.path.dirname(ICI), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402 — réunion 3, l'outil commun de l'enchaîneur
 
 REG = "donnees/cac40_strategies.csv"
 TTF = "donnees/VALEURS_TTF.csv"
 POS = "donnees/claude_positions_ouvertes.csv"
 SIG = "donnees/signaux_du_jour.json"
 COURS = "donnees/cours_maitre.csv"
+DIVIDENDES = "donnees/TABLE_DES_DIVIDENDES.csv"   # réunion M1 (03-12-2026) : R-113 du lot D, lu par le juge à côté du module
 CONTRATS = "programmes/CONTRATS_DES_FICHIERS.py"
 JUGE = "programmes/JUGE_DES_STRATEGIES.py"
 TENIR = "programmes/TENIR_LES_POSITIONS.py"
@@ -217,9 +263,15 @@ def memoire_signal(mode="seuil", baisse=0.02, k=5, graine=7, jour=""):
 # le teneur ignore toujours les seuils de SA fiche et prend ceux de C5.
 FORCE_C5 = ('            tp, sl, _h = juge.lecture_du_soir(base, x)\n', '            tp, sl, _h = 0.04, 0.025, 20\n')
 SABOTAGES = (
+    # CIBLE RETROUVÉE LE 02-12-2026 (passage 46970904919, ProprietesSabot : S-P1 « NON JOUÉ — texte à saboter présent
+    # 0 fois ») : le commit a449e5415 (lot UNIVERS2) a sorti la boucle « l'achat se chiffre-t-il ? » de
+    # `manques_du_contrat` vers `frais_non_chiffrables` (programmes/CONTRATS_DES_FICHIERS.py), que le contrat appelle
+    # pour un univers écrit ; l'appel visé y est passé de `c` à `m` et de 24 à 20 espaces. La propriété est la même :
+    # une valeur sans ligne dans VALEURS_TTF pour une année de la période est refusée au contrat. Le sabotage vise
+    # désormais LA FONCTION qui répond, et non plus une ligne de sa boucle : elle répond « tout se chiffre ».
     ("S-P1 contrôle VALEURS_TTF neutralisé", "P1", CONTRATS,
-     [('                        mod_pos.cout_d_un_ordre(c, d, "achat", mod_pos.CAPITAL, bareme=nom_du_bareme)\n',
-       '                        pass\n')]),
+     [('    out = []\n    for c, alternatives, dates_c in a_chiffrer:\n',
+       '    return []\n    out = []\n    for c, alternatives, dates_c in a_chiffrer:\n')]),
     ("S-P2 manques_du_jeu rend []", "P2", JUGE,
      [('    manq = []\n    entree = (fiche.get("entree") or "").strip()\n',
        '    return []\n    manq = []\n    entree = (fiche.get("entree") or "").strip()\n')]),
@@ -462,14 +514,15 @@ MUTATIONS = (   # P2 : (case, valeur fautive) — une case à la fois sur la fic
 )
 
 
-def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0.0):
+def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0.0, talent=False):
     """Fabrique, à graine fixe, une série par valeur aux séances réelles : marche au hasard bornée, et environ une
     séance sur seize une baisse de 2,5 à 4 % ; avec `accidents`, des sauts d'ouverture, des doubles touches et des trous
     de séances, à taux fixe (TAUX_ACCIDENTS).
     ① RÔLE — des cours où les signaux se déclenchent, et, pour la suite, où chaque cas difficile de la vente arrive.
     ② CONTEXTE D'APPEL — `couche` (sans accidents, inchangée) ; `suite` (avec accidents, sauf sabotage S-ACC).
     ③ ENTRÉE — les codes, la table code → nom du juge, les séances, le drapeau `accidents`, et `avant` (date « AAAA-MM-JJ »
-    ou None : None partout sauf sous S-ACC2). ④ CONDITIONS D'ENTRÉE —
+    ou None : None partout sauf sous S-ACC2), `derive` (fraction par séance, 0.0 hors de `beb`) et `talent` (booléen,
+    faux par défaut ; vrai dans `beb` seulement : le TALENT PLANTÉ, voir TALENT_PERIODE). ④ CONDITIONS D'ENTRÉE —
     chaque code est dans `mnemo`. ⑤ SORTIE — UNE valeur : {nom: [séances {date, open, high, low, close, volume}]} ; avec
     accidents, une série peut manquer des dates (jamais la première). [rend: 1] ⑥ TRAITEMENT — Random(GRAINE + rang)
     tire chaque séance comme avant (le tirage de base reste le même, accidents ou non) ; avec accidents, un second
@@ -477,12 +530,17 @@ def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0
     sous la clôture de la veille), vers le haut (5 à 8 % au-dessus), double touche (plus haut 5 à 7 % au-dessus de
     l'ouverture ET plus bas 3,5 à 5 % au-dessous), trou (la séance n'est pas écrite), ou rien. Avec `avant` (une date,
     sabotage S-ACC2 seulement), doubles touches et trous ne tombent que sur les séances antérieures : ils restent dans
-    les cours, hors des séances du soir rejoué. ⑦ UNITÉ — euros.
+    les cours, hors des séances du soir rejoué. Avec `talent` (superviseur R-759 REU10 §1, 05-12-2026) : tout est tiré
+    comme sans lui (aucun appel au hasard de plus ni de moins), puis le rendement final de la séance de rang k de la
+    valeur de rang r est REMPLACÉ : (k + r) % TALENT_PERIODE == 0 → TALENT_CHUTE ; == 1 → TALENT_REBOND ; sinon
+    inchangé (tirage + dérive). ⑦ UNITÉ — euros.
     ⑧ POURQUOI — jamais 2000-2023 (aucun regard) ; réparation du 20-11-2026, point ⑤ : sans ces accidents, les sorties
     SL_GAP, TP_GAP, la convention R-602 et les séances manquantes (R-112) n'arrivaient presque jamais dans la suite.
     ⑨ CE QUI CLOCHE — les jours fériés restent des séances ; un trou n'est pas une suspension (R-112 ②, non éprouvé) ;
     aucun prix n'est jamais PILE sur un seuil (arrondi à quatre décimales d'un tirage continu) : l'égalité ne s'éprouve
-    que par les cas connus K12 à K15.
+    que par les cas connus K12 à K15. Le talent planté est RÉGULIER (une chute toutes les TALENT_PERIODE séances, la
+    même pour toutes les valeurs à un décalage près) : un signal qui l'exploite bat le jour au hasard PAR CONSTRUCTION
+    — c'est voulu pour le témoin, et cela ne dit rien d'une vraie stratégie.
     ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
     cours = {}
     for r, code in enumerate(valeurs):
@@ -492,6 +550,10 @@ def cours_fabriques(valeurs, mnemo, dates, accidents=False, avant=None, derive=0
             o = c * (1 + alea.uniform(-0.003, 0.003))
             ret = -alea.uniform(0.025, 0.04) if alea.random() < 1 / 16 else alea.uniform(-0.012, 0.0125)
             ret += derive            # 0.0 hors de « --bout-en-bout » : x + 0.0 == x, les tirages restent à l'octet
+            if talent and (k + r) % TALENT_PERIODE == 0:      # la chute plantée (aucun tirage de plus ni de moins)
+                ret = TALENT_CHUTE
+            elif talent and (k + r) % TALENT_PERIODE == 1:    # le rebond planté, la séance qui suit la chute
+                ret = TALENT_REBOND
             cl = c * (1 + ret)
             hi, lo = max(o, cl) * (1 + alea.uniform(0, 0.006)), min(o, cl) * (1 - alea.uniform(0, 0.006))
             if accidents:
@@ -660,10 +722,15 @@ def tableau_valide(f, J, quand):
     raison = "FACTICE — épreuve par propriétés (A-923, A-941), copie jetable : aucune validation réelle"
     vp, pl = quand.strftime("Jean-Luc le %d-%m-%Y"), quand.strftime("%Y-%m-%d %Hh%M Paris")
     univ = ",".join(c.strip().upper() for c in f["univers"].split(",") if c.strip())
-    return [dict(strategie=f["id"], essai=ESSAI, parametre=p, valeur_fiche=str(v), valeurs_a_essayer=str(v),
+    # RÉUNION 3 (03-12-2026) : DECLINER exige la sœur « aucune » de la durée depuis le lot M (A-1099) — l'outil commun
+    # l'ajoute aux valeurs essayées (DEUX versions par fiche quand sa durée est chiffrée ; le mot est lu dans COMMUN)
+    racine_j = os.path.dirname(os.path.dirname(os.path.abspath(J.__file__)))
+    h_essai = OUTIL.listes_avec_les_soeurs({"horizon": str(hv)}, racine_j)["horizon"]
+    return [dict(strategie=f["id"], essai=ESSAI, parametre=p, valeur_fiche=str(v), valeurs_a_essayer=e,
                  unite=u, jouable="OUI", raison=raison, valide_par=vp, prepare_le=pl)
-            for p, v, u in (("tp", pct("tp"), "pourcents"), ("sl", pct("sl"), "pourcents"),
-                            ("horizon", hv, "seances"), ("univers", univ, "mnemoniques"))]
+            for p, v, e, u in (("tp", pct("tp"), str(pct("tp")), "pourcents"), ("sl", pct("sl"), str(pct("sl")),
+                                                                                "pourcents"),
+                               ("horizon", hv, h_essai, "seances"), ("univers", univ, univ, "mnemoniques"))]
 
 
 def chaine(W, ids, octet):
@@ -885,7 +952,10 @@ def ecarts_d_une_vente(serie, op, tp, sl, h, mod_pos, bareme):
     ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     j = [b["date"] for b in serie].index(op["date_entree"])
-    v = mod_pos.vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")
+    # lot D (03-12-2026, R-113, A-656) : le juge passe à `vendre` les détachements de la position ; le rejeu aussi,
+    # par la même lecture (`dividendes_de_la_position`, R-708), et le dividende rendu entre dans le gain recalculé
+    _div = mod_pos.dividendes_de_la_position(op["valeur"], op["date_entree"])["detachements"]
+    v = mod_pos.vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre", dividendes=_div)
     if v is None:
         return ["vendre ne rend rien"]
     q = mod_pos.CAPITAL / v["pe"]
@@ -896,8 +966,8 @@ def ecarts_d_une_vente(serie, op, tp, sl, h, mod_pos, bareme):
             abs(fr - op["frais"]) > 1:
         rendu.append("écrit (%s, %s, %s) · rejoué (%s, %s, %s)" % (op["px"], op["motif"], op["date_sortie"], v["px"],
                                                                  v["motif"], v["date_sortie"]))
-    if "net" in op and abs(q * (v["px"] - v["pe"]) - fr - op["net"]) > 0.01:
-        rendu.append("gain écrit %.2f · recalculé %.2f" % (op["net"], q * (v["px"] - v["pe"]) - fr))
+    if "net" in op and abs(q * (v["px"] - v["pe"]) + q * v["dividende"] - fr - op["net"]) > 0.01:
+        rendu.append("gain écrit %.2f · recalculé %.2f" % (op["net"], q * (v["px"] - v["pe"]) + q * v["dividende"] - fr))
     return rendu
 
 
@@ -929,9 +999,10 @@ SABOTAGES_SUITE = (
        '"JUGE_DES_STRATEGIES.py"))\n')]),
     ("S-ETA vente du juge jouée avec un autre tp", "ETA", JUGE, [SABOTAGES[6][3][0]]),
     ("S-JUG juger lève KeyError", "JUG", JUGE,
-     [('    # SANS STOP, PAS DE POINT MORT, DONC PAS DE VERDICT (A-541 ④) : refus nommé, avant la lecture stricte du stop.\n',
-       '    raise KeyError("sabotage S-JUG")\n'
-       '    # SANS STOP, PAS DE POINT MORT, DONC PAS DE VERDICT (A-541 ④) : refus nommé, avant la lecture stricte du stop.\n')]),
+     # CIBLE RETROUVÉE LE 02-12-2026 : le commit 177a4b45b (lot A645, « sans stop » jugé au lieu d'être refusé) a
+     # réécrit le commentaire visé ; la levée se pose au même endroit de `juger`, juste après `mnemo = mnemo or {}`.
+     [('    mnemo = mnemo or {}\n',
+       '    mnemo = mnemo or {}\n    raise KeyError("sabotage S-JUG")\n')]),
     ("S-POS échéance du teneur décalée d'une séance", "POS", TENIR,
      [('    return _moteur().seance_d_echeance(seances if seances is not None else dates, date_entree, h)\n',
        '    return _moteur().seance_d_echeance(seances if seances is not None else dates, date_entree, h + 1)\n')]),
@@ -1178,7 +1249,7 @@ CAS_CONNUS = (
 TAUX_ACCIDENTS = (("saut_bas", 0.02), ("saut_haut", 0.02), ("double", 0.02), ("trou", 0.01))
 
 
-def fabriquer_r(racine, R, fiches, durs=False):
+def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai="poser"):
     """Fabrique le dépôt jetable R de la suite : le code, trois fichiers de réglages, et des données FABRIQUÉES de 2024
     et après seulement (référentiel, liste des valeurs taxées, registre des fiches factices, module de signal factice).
     ① RÔLE — un dépôt où ② ③ ④ tournent sans rien lire d'avant 2024 (A-945). ② CONTEXTE D'APPEL — `passage_suite`.
@@ -1199,7 +1270,11 @@ def fabriquer_r(racine, R, fiches, durs=False):
     dates de début de tarif antérieures à 2024, ce ne sont ni des cours ni des séances. ⑩ EFFET — écrit sous R.
     ⑪ TERMINAISON — rend la main ; lève OSError si un fichier de réglages manque, RuntimeError si un réglage porte
     une ligne de cours (`copier_un_reglage`) ou si R partage un fichier avec le dépôt hors de programmes/
-    (`partages_avec_le_reel`). [sort: non]
+    (`partages_avec_le_reel`) ; lève RuntimeError si l'écrivain de la largeur d'essai refuse. [sort: non]
+    LOT ESSAI-LARGEUR (05-12-2026) : le fichier des seuils en attente est un quatrième réglage copié ; `largeur_d_essai`
+    est l'ÉTAT passé à `poser_la_largeur_d_essai_dans` (« poser » par défaut : la largeur y est prise AVANT le contrôle
+    final `partages_avec_le_reel`, qui doit rester vide ; « en-attente » : S-BEB26 ; « largeur:0,004 » : S-BEB27 ;
+    réunion 10, superviseur R-759 REU10 §1-6 et §2).
     D3 DU SUPERVISEUR R-759 (20-11-2026) : les fichiers de réglages étaient des LIENS SYMBOLIQUES ; la garde, qui ne
     résolvait pas les liens, laissait lire le dépôt réel par eux. Ils sont désormais COPIÉS, après la preuve qu'aucune
     ligne n'a la forme d'un cours, et un contrôle statique final refuse tout fichier de R, hors de programmes/, qui
@@ -1215,8 +1290,14 @@ def fabriquer_r(racine, R, fiches, durs=False):
             except OSError:
                 shutil.copy2(os.path.join(racine, "programmes", x), os.path.join(R, "programmes", x))
     for rel in ("gouvernance/REGISTRE_REGLES.md", "donnees/BAREME_FRAIS.csv",
-                "donnees/combinatoires/VOISINAGE_DU_JUGE.csv"):
+                "donnees/combinatoires/VOISINAGE_DU_JUGE.csv",
+                # LES SEUILS EN ATTENTE (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58,
+                # condition ⑤) : sans eux, `table_des_seuils_en_attente` rend « ILLISIBLE » pour CHAQUE clé, et ③ TRIER
+                # rendait 1 dans toutes les tranches (passage GitHub 47461819801). Un fichier NEUF, mesuré : 0 ligne
+                # de cours, 0 en-tête de cours (le superviseur, §1).
+                SEUILS_EN_ATTENTE_R):
         copier_un_reglage(racine, R, rel)
+    poser_la_largeur_d_essai_dans(racine, R, largeur_d_essai)
     sys.path.insert(0, os.path.join(R, "programmes"))
     try:
         import CONTRATS_DES_FICHIERS as CT
@@ -1239,6 +1320,13 @@ def fabriquer_r(racine, R, fiches, durs=False):
                 w.writerow(dict(annee=an, mnemonique=c, nom_usuel="Fabriquee %s" % c[-1],
                                 assujettie="OUI" if k % 2 else "NON", liste_reference="factice", source="factice",
                                 releve_le="2026-11-20"))
+    # RÉUNION M1 (03-12-2026) : le juge lit donnees/TABLE_DES_DIVIDENDES.csv à chaque opération depuis le lot D (R-113)
+    # et lève FileNotFoundError sans elle (mesuré : ProprietesSuite, passage 47185987586, K01-K16). Les valeurs de R sont
+    # FABRIQUÉES : aucun dividende. La table porte l'en-tête réel et AUCUNE ligne.
+    with open(os.path.join(racine, DIVIDENDES), encoding="utf-8") as fh:
+        entete_div = fh.readline()
+    with open(os.path.join(R, DIVIDENDES), "w", encoding="utf-8", newline="") as fh:
+        fh.write(entete_div if entete_div.endswith("\n") else entete_div + "\n")
     with open(os.path.join(racine, REG), encoding="utf-8-sig") as fh:
         entete = fh.readline()
     with open(os.path.join(R, REG), "w", encoding="utf-8", newline="") as fh:
@@ -1248,6 +1336,93 @@ def fabriquer_r(racine, R, fiches, durs=False):
     fautes = partages_avec_le_reel(racine, R)
     if fautes:
         raise RuntimeError("R partage avec le dépôt réel, hors de programmes/ (A-945, D3) : %s" % fautes[:5])
+
+
+SEUILS_EN_ATTENTE_R = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
+
+
+# LE GESTE DANS R, en processus neuf (le ⑧ de `poser_la_largeur_d_essai_dans` interdit d'importer le banc dans le
+# processus de l'épreuve). Arguments : programmes/ de la racine, R, l'état, la valeur (pour « largeur:<texte> »).
+TEXTE_DE_LA_POSE = r"""
+import csv, io, os, sys
+sys.path.insert(0, sys.argv[1])
+import BANC_DES_STRATEGIES_SIMULEES as B
+import MODULE_CONTROLE_2_DU_HASARD as C2
+import CONTRATS_DES_FICHIERS as CT
+R, etat = sys.argv[2], sys.argv[3]
+print('RACINE JETABLE', B.declarer_une_racine_jetable(R))
+if etat == 'poser':
+    print('LARGEUR DE R', B.largeur_pour_une_epreuve(R))
+elif etat != 'declarer':
+    valeur = B.VALEUR_EN_ATTENTE + ' — SABOTAGE S-BEB26' if etat == 'en-attente' else etat.split(':', 1)[1]
+    ch = os.path.join(R, CT.SEUILS_EN_ATTENTE_DU_REGISTRE)
+    # REFUS AVANT D'ÉCRIRE, PAR PROPRIÉTÉS (les mêmes que l'écrivain d'essai, SUPERVISEUR_LARGEUR ①-1)
+    if os.path.islink(ch):
+        raise SystemExit('REFUS : le fichier des seuils de R est un lien symbolique')
+    if os.stat(ch).st_nlink > 1:
+        raise SystemExit('REFUS : le fichier des seuils de R partage son inode (st_nlink > 1)')
+    if not os.path.realpath(ch).startswith(os.path.realpath(R) + os.sep):
+        raise SystemExit('REFUS : le fichier des seuils sort de R une fois résolu')
+    if B.racine_jetable(R)[0] is not True:
+        raise SystemExit('REFUS : R ne porte pas la marque de racine jetable')
+    lignes = open(ch, encoding='utf-8').read().split('\n')
+    rangs = [i for i, l in enumerate(lignes) if l.startswith(C2.CLE_DU_FILTRE_LARGE + ',')]
+    if len(rangs) != 1:
+        raise SystemExit('REFUS : %d ligne(s) %s dans R' % (len(rangs), C2.CLE_DU_FILTRE_LARGE))
+    champs = next(csv.reader([lignes[rangs[0]]]))
+    champs[1] = valeur
+    f = io.StringIO()
+    csv.writer(f, lineterminator='').writerow(champs)
+    lignes[rangs[0]] = f.getvalue()
+    open(ch, 'w', encoding='utf-8').write('\n'.join(lignes))
+    lu, raison = C2.largeur_du_filtre_large(R)
+    if etat == 'en-attente' and (lu is not None or "n'est pas un nombre" not in raison):
+        raise SystemExit('REFUS : relu %r (%s) au lieu d une largeur illisible' % (lu, raison))
+    if etat != 'en-attente' and (lu is None or abs(lu - float(valeur.replace(',', '.'))) > 1e-12):
+        raise SystemExit('REFUS : relu %r (%s) au lieu de %s' % (lu, raison, valeur))
+    print('LIGNE DE R RÉÉCRITE', etat, '→ relu', lu, raison)
+"""
+
+
+def poser_la_largeur_d_essai_dans(racine, R, etat="poser"):
+    """Déclare R JETABLE puis, selon `etat`, y prend la largeur (la vraie si chiffrée, sinon celle d'ESSAI), ne fait
+    rien de plus, ou RÉÉCRIT la ligne de la largeur dans R — par le banc, en processus neuf.
+    LOT C9a (05-12-2026 ; C9-20 et SC-1, superviseur R-759 SUPERVISEUR_C9.md) : `declarer_une_racine_jetable` (R n'a pas
+    encore de .git : la marque est un fichier de R, ignoré par son .gitignore — `enregistrer_r` ne l'engage pas), puis
+    `largeur_pour_une_epreuve`. RÉUNION 10 (superviseur R-759 REU10 §2, 05-12-2026) : un troisième état, au lieu du
+    booléen d'avant (`poser` faux ne retirait rien depuis que le vrai fichier des seuils porte « 0,50 », 654d26e63 :
+    S-BEB26 était devenu muet, C2 de ROUGES_REU10).
+    ① RÔLE — Que ③ TRIER lise dans R la largeur voulue par le passage : un nombre (« poser »), celle du fichier copié
+    (« declarer »), une valeur illisible (« en-attente », S-BEB26) ou une valeur donnée (« largeur:<texte> », S-BEB27).
+    ② CONTEXTE D'APPEL — `fabriquer_r`. ③ ENTRÉE — la racine réelle (dont le banc est l'écrivain), R, `etat` :
+    « poser », « declarer », « en-attente » ou « largeur:<texte> » (texte écrit tel quel, par exemple « 0,004 »).
+    ④ CONDITIONS D'ENTRÉE — le fichier des seuils de R est COPIÉ (un lien serait refusé : voulu).
+    ⑤ SORTIE — Aucune. [rend: 0]
+    ⑥ TRAITEMENT — `python3 -B -c TEXTE_DE_LA_POSE` : importer le banc de programmes/ de la racine,
+    `declarer_une_racine_jetable(R)` ; « poser » → `largeur_pour_une_epreuve(R)` ; « en-attente » / « largeur:… » →
+    ① REFUS AVANT D'ÉCRIRE, par propriétés : fichier des seuils de R lien symbolique, ou `st_nlink > 1`, ou chemin
+    résolu hors de R, ou marque de racine jetable absente (`B.racine_jetable`), ou ligne `hasard_filtre_large_70`
+    absente ou doublée → sortie non nulle, rien d'écrit · ② réécrire la valeur de la ligne par le module `csv` :
+    `B.VALEUR_EN_ATTENTE + " — SABOTAGE S-BEB26"` (constante LUE dans le banc, R-708) ou le texte donné · ③ relire par
+    `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large(R)` : « en-attente » doit rendre None avec « n'est pas un
+    nombre » dans la raison, « largeur:… » le nombre écrit ; sinon sortie non nulle. Code ≠ 0 → RuntimeError avec la
+    sortie. ⑦ UNITÉ — une probabilité (la largeur).
+    ⑧ POURQUOI — Un processus NEUF : importer le banc ici chargerait MODULE_JUGEMENT et le contrat de la racine dans le
+    processus de l'épreuve, avant les imports de R (R-708 : on appelle l'écrivain, on ne le recopie pas). « en-attente »
+    rejoue exactement l'état que la garde E4-2 de TRIER doit voir (sortie réelle du passage GitHub 47461819801, R-732) ;
+    « largeur:0,004 » est sous 1/199 = 0,00503 : la règle DÉL-D38 (« 1 ÷ tirages < seuil ») écarte toute version, quel
+    que soit p (S-BEB27, contre la cécité d'un témoin qui bat nettement le hasard).
+    ⑨ CE QUI CLOCHE — ① le geste écrit dans R seulement ; qu'aucune écriture n'ait fui au vrai fichier des seuils se
+    prouve AILLEURS, par son sha256 avant et après le passage (`main_bout_en_bout`) · ② le texte « largeur:… » n'est pas
+    borné ici : c'est l'appelant qui choisit une valeur d'épreuve.
+    ⑩ EFFET — réécrit au plus UNE ligne d'un fichier de R ; écrit la marque de racine jetable dans R.
+    ⑪ TERMINAISON — rend la main ou lève ; 120 s au plus. [sort: non]"""
+    if etat not in ("poser", "declarer", "en-attente") and not etat.startswith("largeur:"):
+        raise ValueError("poser_la_largeur_d_essai_dans : état inconnu %r" % (etat,))
+    r = subprocess.run([sys.executable, "-B", "-c", TEXTE_DE_LA_POSE, os.path.join(racine, "programmes"), R, etat],
+                       capture_output=True, text=True, timeout=120)
+    if r.returncode != 0:
+        raise RuntimeError("largeur d'essai refusée pour R (%s) : %s" % (etat, (r.stdout + r.stderr)[-600:]))
 
 
 # UNE LIGNE QUI A LA FORME D'UN COURS : une date AAAA-MM-JJ suivie de quatre nombres (ouverture, plus haut, plus bas,
@@ -1376,12 +1551,17 @@ def juge_une_fiche(f, R, ctx, avec_juger):
     le témoin du golden (2000-2026), interdit par A-945 : la suite appelle les fonctions qu'elle enchaîne.
     ⑨ CE QUI CLOCHE — ① la grille reçoit k « INCONNU » et aucune déclaration, aucun regard, aucun hasard : son verdict
     est « NON TRANCHÉE » par construction ; la propriété porte sur la FORME du verdict, pas sur sa valeur.
+    CE QUE CETTE ÉPREUVE NE COUVRE PAS, ET QUI LE COUVRE (03-12-2026, A-1201) : le chemin RÉEL jusqu'au verdict —
+    déclaration datée de la mère, déclarations des versions (T1, A-1199), livraison J1PREP sur main (A-1200), porte
+    `JUGER_UNE_FICHE.juger_une_fiche` sur main propre avec le regard unique, k par ressemblance lu dans les séries — n'est
+    PAS joué ici ; il l'est par la répétition générale d'A-1077,
+    tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py (épreuve longue « RepetitionGenerale »).
     ② ContratImpossible (le contrôle n'a pas tourné) compte comme plantage. ⑩ EFFET — `juger` affiche (capturé).
     ⑪ TERMINAISON — rend la main ; `juger` borne ses tirages. [sort: non]"""
     import contextlib
     CT, J = ctx["CT"], ctx["J"]
     try:
-        m = CT.manques_du_contrat(f, R, J=J, mod_pos=ctx["pos"])   # le module de R : le contrat, seul, le chercherait
+        m = CT.manques_du_contrat(f, R, J=J, mod_pos=ctx["pos"], mod_jug=ctx["jug"])   # les modules de R : le contrat, seul, les chercherait
     except Exception as e:  # noqa: BLE001 — R-734 : un contrat qui n'a pas tourné n'est pas un refus
         return "PLANTE", "contrat : %s: %s" % (type(e).__name__, str(e)[:160]), [], None, ""
     if m:
@@ -2151,7 +2331,7 @@ def suite(R, racine):
     lisibles = []
     for i in sorted(fiches):
         try:
-            if CT.manques_du_contrat(fiches[i], R, J=J, mod_pos=mod_pos):
+            if CT.manques_du_contrat(fiches[i], R, J=J, mod_pos=mod_pos, mod_jug=ctx["jug"]):
                 continue
             J.lecture_du_soir(R, fiches[i])
         except ValueError:      # le refus NOMMÉ du soir (JUGE.lecture_du_soir, ⑪ : « lève ValueError avec le motif »)
@@ -2348,7 +2528,18 @@ def passage_suite(racine, base, fiches, sabotage):
                 if texte.count(avant) != 1:
                     raise RuntimeError("%s : texte à saboter présent %d fois" % (sabotage[0], texte.count(avant)))
                 texte = texte.replace(avant, apres)
-            fichier = os.path.join(base, "EPREUVE_SABOTEE_%s.py" % nom)
+            # LES VOISINS DE L'ÉPREUVE (réunion 6, 04-12-2026) : en tête, la garde de « jouer » lit ../programmes/
+            # ENCHAINER_LA_MOULINETTE.py et l'épreuve importe outils/PREPARER_UNE_CHAINE_D_EPREUVE.py, tous deux à côté
+            # du fichier LANCÉ ; écrite seule sous `base`, la copie ne les avait pas (FileNotFoundError puis
+            # ModuleNotFoundError au chargement, ProprietesSuiteSabot S-I1c et S-I1d, passage 47264611005). La copie est
+            # donc écrite sous base/copie_sabotee/tests/, à côté de deux liens vers les VRAIS voisins de cette épreuve —
+            # les mêmes que lit le passage sans sabotage ; rien n'est écrit dans le dépôt.
+            voisins = os.path.join(base, "copie_sabotee_%s" % nom)
+            os.makedirs(os.path.join(voisins, "tests"))
+            os.symlink(os.path.join(os.path.dirname(ICI), "outils"), os.path.join(voisins, "tests", "outils"))
+            os.symlink(os.path.join(os.path.dirname(os.path.dirname(ICI)), "programmes"),
+                       os.path.join(voisins, "programmes"))
+            fichier = os.path.join(voisins, "tests", "EPREUVE_SABOTEE_%s.py" % nom)
             open(fichier, "w", encoding="utf-8").write(texte)
         elif sabotage is not None and sabotage[2] != "EPREUVE":
             cible = sabotage[2]
@@ -2371,6 +2562,8 @@ def passage_suite(racine, base, fiches, sabotage):
             shutil.rmtree(R, ignore_errors=True)
         if fichier != ICI and os.path.exists(fichier):
             os.unlink(fichier)
+        if fichier != ICI:
+            shutil.rmtree(os.path.dirname(os.path.dirname(fichier)), ignore_errors=True)   # les liens seuls, jamais leur cible
     if "impossible" in r:
         return {p: ["NON MESURÉE", "suite : IMPOSSIBLE — %s" % r["impossible"]] for p in PROPRIETES_SUITE}, [], []
     return {p: [v[0], "suite : %s" % v[1]] for p, v in r["proprietes"].items()}, r.get("refus", []), \
@@ -2392,8 +2585,36 @@ BEB_SORTIE_LE = "2025-11-28"      # sa dernière séance dans l'indice fabriqué
 # LA DÉRIVE DES COURS DU BOUT EN BOUT, par séance (fraction de la clôture de la veille). Mesuré le 20-11-2026 : sans
 # elle (marche au hasard qui baisse, une séance sur seize de 2,5 à 4 %), PROP-BEB perd sur les 70 % (« gain_net_euros_70 »
 # -657 581,69 €), le tri (donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv : gain net > 0 sur les 70 %, A-708) ne
-# retient aucune version et ④ juge n'est jamais joué. La dérive rend la fiche gagnante SANS toucher au seuil du tri.
+# retient aucune version et ④ juge n'est jamais joué. La dérive rend la fiche gagnante CONTRE ZÉRO SANS toucher au
+# seuil du tri ; c'est le TALENT PLANTÉ (ci-dessous) qui la rend gagnante CONTRE LE HASARD (filtre large d'E4-2).
 BEB_DERIVE = 0.006
+# LE TALENT PLANTÉ DU TÉMOIN (superviseur R-759 REU10 §1, 05-12-2026 : « DE FOND sous 6 conditions »). Mesuré au passage
+# GitHub 47487732262 : PROP-BEB, signal « toujours », achetait CHAQUE jour, c'est-à-dire la population même du tirage au
+# hasard : p_hasard_70 = 0,535 et 0,51, écartées par le filtre large (E4-2) — un pile-ou-face (écart-type de p autour de
+# 0,5 avec 199 tirages : (0.25/199)**0.5 = 0.035). La dérive fait gagner le témoin contre ZÉRO ; le talent le fait gagner
+# contre le HASARD. Doctrine (SUPERVISEUR_LARGEUR ⑦②) : renforcer le talent du témoin, JAMAIS élargir la barre ni la
+# largeur. `cours_fabriques(..., talent=True)` dans `beb` SEULEMENT (couche et suite restent à l'octet).
+# · TALENT_CHUTE = -5 % : la plus forte baisse du tirage de base vaut -0,04 + 0,006 = -0,034 ; un seuil de baisse à
+#   4,5 % (PROP-BEB, mode « seuil ») ne voit donc QUE les chutes plantées (précision 100 %, sans hasard).
+# · TALENT_REBOND = +2,5 % : PAS plus. Un rebond qui touche le TP (+3 %) à coup sûr le premier jour rendrait des gains
+#   identiques, une incertitude nulle, un p70 vide et une version non mesurable (SUPERVISEUR_E4_2 §3.1 ②) ; à 2,5 %
+#   depuis la veille, le TP est touché certains jours seulement : un mélange TP / horizon, donc une dispersion.
+# · TALENT_PERIODE = 6 : la position (entrée à l'Open du rebond, horizon 3) est close avant la chute suivante, quelle
+#   que soit la convention de compte de l'horizon (rebond + 2 ou 3 séances < 5) ; le décalage par rang de valeur fait
+#   chuter les valeurs des jours différents (le teneur « un jeton » a toujours un signal quelque part) ; au moins deux
+#   chutes par valeur dans les BEB_SOIRS = 14 soirs rejoués (14 / 6 > 2) — sans cela, la victime des S-CENT pourrait
+#   n'avoir aucun signal le soir et S-CENT7/9/11 deviendraient NON PROBANT.
+TALENT_PERIODE = 6
+TALENT_CHUTE = -0.05
+TALENT_REBOND = 0.025
+# LE SEUIL DE BAISSE DE PROP-BEB (mode « seuil » du module factice) : entre la plus forte baisse tirée (3,4 %) et la
+# chute plantée (5 %), pour ne voir que les chutes plantées
+BEB_BAISSE = 0.045
+# A-1258 (Jean-Luc, 04-12-2026 à 20h21) : LE FIGÉ DES TYPES DE MARCHÉ DE R, tiré de SON indice fabriqué par le programme
+# du dépôt (DATER_LES_TYPES_DE_MARCHE figer, l'outil commun) ; chaque fiche conforme est DÉCLARÉE avec lui, comme la
+# vraie stratégie (IND-001-RETEST, D1BIS) l'est avec le figé du 30-10
+FIGE_DE_R = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_PROPRIETES.csv"
+MOTIF_DES_DECLARATIONS = "FACTICE — épreuve par propriétés, dépôt fabriqué R (A-923, A-1258)"
 BEB_SOIRS = 14                    # les soirs rejoués en ligne de commande : les 14 derniers jours ouvrés de 2025
 ETALONNAGE_BEB = "etalonnage_a952"   # le dossier d'étalonnage du dépôt fabriqué, À CÔTÉ de R (jamais dedans : le juge
 #                                      fouille R par `trouver`, il y trouverait deux golden et deux référentiels)
@@ -2446,7 +2667,8 @@ def fabriquer_l_etalonnage(racine, E):
 
 def completer_r_pour_l_etalon(racine, R):
     """Pose dans R ce que l'étalon RÉEL de C5 exige du dépôt calibré : les valeurs taxées réelles de 2024 et après, et
-    le fichier des corrections décidées des comptes un jeton (A-952).
+    le fichier des corrections décidées des comptes un jeton (A-952) ; depuis la réunion M1 (03-12-2026, R-113 du lot D),
+    les détachements réels de 2024 et après de la table des dividendes.
     ① RÔLE — que ② JOUER_LES_VERSIONS (par le juge) et la mesure se calibrent sur le dépôt fabriqué au lieu de
     s'arrêter faute d'une donnée que le dépôt réel porte. ② CONTEXTE D'APPEL — `passage_bout_en_bout`, après
     `fabriquer_l_etalonnage`, AVANT le contrôle statique `partages_avec_le_reel` (hors de la garde A-945 : lectures du
@@ -2485,6 +2707,27 @@ def completer_r_pour_l_etalon(racine, R):
         for l in ajout:
             w.writerow(l)
     copier_un_reglage(racine, R, corrections)
+    # RÉUNION M1 (03-12-2026) : le juge applique R-113 depuis le lot D (A-656) — `MODULE_POSITIONS.dividendes_de_la_position`
+    # lit donnees/TABLE_DES_DIVIDENDES.csv À CÔTÉ du module, donc celui de R, et l'étalon de C5 (refait par le lot D) a
+    # ses sorties baissées des détachements. Mesuré le 03-12-2026 (répétition générale, E2) : sans table dans R, « le
+    # juge des stratégies ne se calibre pas ». Même geste que VALEURS_TTF : les lignes RÉELLES dont le détachement est
+    # de 2024 ou après, jamais avant (aucune donnée 2000-2023 dans R).
+    f_div_r, f_div = os.path.join(R, DIVIDENDES), os.path.join(racine, DIVIDENDES)
+    entete_reel_d, reelles_d = lire_csv(f_div)
+    if os.path.exists(f_div_r):
+        entete_r_d, fab_d = lire_csv(f_div_r)
+        if entete_r_d != entete_reel_d:
+            raise RuntimeError("TABLE_DES_DIVIDENDES : en-tête fabriqué %r, réel %r" % (entete_r_d, entete_reel_d))
+    else:
+        fab_d = []
+        with open(f_div_r, "w", encoding="utf-8", newline="") as fh:
+            csv.DictWriter(fh, fieldnames=entete_reel_d, lineterminator="\n").writeheader()
+    deja_d = {(l["mnemonique"], l["date_detachement"]) for l in fab_d}
+    with open(f_div_r, "a", encoding="utf-8", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=entete_reel_d, lineterminator="\n")
+        for l in reelles_d:
+            if l["date_detachement"] >= "2024-01-01" and (l["mnemonique"], l["date_detachement"]) not in deja_d:
+                w.writerow(l)
 
 
 def completer_l_etalonnage(R, E, cours, jusqu_au, sabotage):
@@ -2617,7 +2860,8 @@ def fiches_de_bout_en_bout(fiches):
     """Rend les deux fiches du mode « --bout-en-bout », tirées de PROP-Q2 du générateur : la conforme et la refusée.
     ① RÔLE — la fiche qui traverse tout, et celle que le contrat doit arrêter. ② CONTEXTE D'APPEL — `main_bout_en_bout`.
     ③ ENTRÉE — les fiches de `generer` (sur CODES_FAB). ④ CONDITIONS D'ENTRÉE — PROP-Q2 y est. ⑤ SORTIE — UNE valeur :
-    liste de deux dictionnaires. [rend: 1] ⑥ TRAITEMENT — PROP-BEB : QA, signal « toujours », horizon 3 séances (une
+    liste de deux dictionnaires. [rend: 1] ⑥ TRAITEMENT — PROP-BEB : QA, signal « seuil » de baisse BEB_BAISSE (ne voit que les chutes plantées
+    du talent, TALENT_PERIODE ; avant le 05-12-2026 : « toujours », un pile-ou-face face au filtre large), horizon 3 séances (une
     position se ferme au plus tard au troisième soir), univers FABB, FABC et la valeur qui sort de l'indice ; période
     2024-03-01 → 2025-12-31 ; PROP-BEB-X : la même, objectif « -4% ». ⑦ UNITÉ — pourcents écrits, séances.
     ⑧ POURQUOI — une fiche QA est suivie par le soir (CONTRATS.ETATS_SUIVIS_PAR_LE_SOIR) ; horizon court : des trades
@@ -2626,8 +2870,284 @@ def fiches_de_bout_en_bout(fiches):
     q2 = next(f for f in fiches if f["id"] == "PROP-Q2")
     ok = dict(q2, id=BEB_FICHE, nom="factice " + BEB_FICHE, etat_vie="QA", tp="+3.0%", sl="-2.0%", horizon="3",
               univers="FABB,FABC,%s" % BEB_SORTIE, periode="2024-03-01 -> 2025-12-31",
-              reglages_signal=json.dumps({"mode": "toujours"}))
+              reglages_signal=json.dumps({"mode": "seuil", "baisse": BEB_BAISSE}))
     return [ok, dict(ok, id=BEB_REFUSEE, nom="factice " + BEB_REFUSEE, tp="-4%")]
+
+
+# ═══ LES CENTAINES — étape E1 du plan R505 (A-923, A-1077, A-1144) ═══════════════════════════════════════════════════
+# Jean-Luc, 19-11-2026 à 19h09 (A-923, réponse « 1 ») : « contrat de stratégie + épreuve par propriétés de toute la
+# chaîne », faite UNE fois, avec des centaines de stratégies factices conformes au contrat — jamais stratégie par
+# stratégie. Jean-Luc, 27-11-2026 à 16h09 (A-1077) : « revoir toute la mécanique du circuit […] de bout en bout ».
+# Le mode « --bout-en-bout » faisait passer UNE fiche (PROP-BEB) ; « --centaines=N » y ajoute N fiches conformes tirées
+# à graine fixe et les fiches mutées une case à la fois (MUTATIONS de P2), TOUTES dans le même dépôt fabriqué R, par le
+# MÊME pilote de chaîne (`beb`, R-708 : aucune seconde implémentation de la chaîne). « --tranche=k,T » n'en garde
+# qu'une part (une place GitHub par tranche) : la k-ième conforme sur T, la k-ième mutée sur T.
+CENT_GRAINE = 20261202
+CENT_PLAN = "plan_des_centaines.json"     # écrit À CÔTÉ de R par `passage_bout_en_bout`, lu par `beb`
+SABOTAGES_CENT = (
+    # E1 : UN SABOTAGE PAR MAILLON, posé sur la VICTIME (la première conforme tirée de la tranche, et non PROP-BEB) :
+    # chacun prouve que la propriété généralisée regarde CHAQUE fiche, pas seulement PROP-BEB
+    ("S-CENT1 ⓪ retiré pour une fiche des centaines", "BEB-PASSE", "cent-sans-PREPARER"),
+    ("S-CENT2 ① retiré pour une fiche des centaines", "BEB-PASSE", "cent-sans-DECLINER"),
+    ("S-CENT3 ② jouer retiré pour une fiche des centaines", "BEB-PASSE", "cent-sans-JOUER_LES_VERSIONS"),
+    ("S-CENT4 ② assembler retiré pour une fiche des centaines", "BEB-PASSE", "cent-sans-assembler"),
+    ("S-CENT5 ③ tri retiré pour une fiche des centaines", "BEB-PASSE", "cent-sans-TRIER_LES_VARIANTES"),
+    ("S-CENT6 ④ juge retiré pour une fiche des centaines", "BEB-PASSE", "cent-sans-juge"),
+    ("S-CENT7 fiche des centaines sortie du soir (repassée en LABO sans refus)", "BEB-SIGNAL", "cent-hors-du-soir"),
+    ("S-CENT8 fiche des centaines perdue entre le teneur et le pilote (registre)", "BEB-SILENCE",
+     "cent-perdre-registre"),
+    ("S-CENT9 trades d'une fiche des centaines perdus entre le teneur et la mesure", "BEB-GAIN", "cent-perdre-journal"),
+    ("S-CENT10 une fiche mutée rendue conforme", "BEB-REFUS", "cent-refusee-conforme"),
+    ("S-CENT11 le teneur ignore l'univers des fiches", "BEB-UNIVERS", "teneur-hors-univers"),
+    # LES MAILLONS COMMUNS QUE SABOTAGES_BEB NE RETIRAIT PAS ENCORE (un par maillon : versement, valeurs, détecteur,
+    # mesure, pilote, radar — le teneur et le cockpit le sont par S-BEB2 et S-BEB5)
+    # le versement retiré laisse BEB-VERSEMENT sans mesure (NON MESURÉE, passage GitHub 46790798361) : c'est BEB-PASSE,
+    # où tout maillon non joué rougit, qui doit mordre
+    ("S-CENT12 versement retiré", "BEB-PASSE", "sans-versement"),
+    ("S-CENT13 contrôle des valeurs retiré", "BEB-PASSE", "sans-valeurs"),
+    ("S-CENT14 détecteur retiré", "BEB-SIGNAL", "sans-signaux"),
+    ("S-CENT15 mesure retirée", "BEB-PASSE", "sans-mesure"),
+    ("S-CENT16 pilote retiré", "BEB-PASSE", "sans-pilote"),
+    ("S-CENT17 radar retiré", "BEB-PASSE", "sans-radar"),
+)
+
+
+def fiches_des_centaines(ok, n, graine=CENT_GRAINE):
+    """Tire n fiches CONFORMES (aux cases variées, limites comprises) et les fiches MUTÉES, toutes calquées sur PROP-BEB.
+    ① RÔLE — le générateur de l'étape E1 (A-923 ② : « valeurs, durées, seuils, signaux variés, aux limites »).
+    ② CONTEXTE D'APPEL — `main_bout_en_bout` (« --centaines=N »), `rassembler`. ③ ENTRÉE — la fiche PROP-BEB
+    (dictionnaire des cases du registre), n ≥ 1, la graine. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : la
+    liste des conformes (id PROP-C000…, n tirées MOINS celles à « +0.01% » : les rangs ont donc des trous), la liste
+    des mutées (id PROP-CX00…, une case de MUTATIONS chacune, sauf « id » vide, qui ne s'écrit pas au registre ; puis
+    les tirées à « +0.01% », sous leur id PROP-C<nnn> ; toutes en LABO). [rend: 2] ⑥ TRAITEMENT — à graine fixe :
+    univers de 1 à 5 valeurs parmi FABB…FABF (FABA, sans liste des valeurs taxées en 2025, est hors tirage : le contrat
+    la refuse, c'est le cas P1) ; objectif de +1 % à +12 %, ou une limite (+0,01 %, +50 %, +150 %) une fois sur dix —
+    la limite +0,01 % ne couvre pas les frais : le critère A8 du contrat la refuse à ⓪, la fiche part aux MUTÉES
+    (E1-D2 réparé le 03-12-2026 ; à la graine CENT_GRAINE et n = 210 : PROP-C008, C129, C136, C159, C178) ; perte de -0,5 % à -6 %, « sans stop »
+    ou -0,01 % ; horizon de 1 à 30 séances, « aucune » ou « Nj » ; signal « toujours », « seuil », « tous_k » ou
+    « hasard », réglages tirés ; entrée sous ses trois graphies admises ; début de période tiré du 2024-03-01 au
+    2025-06-30, fin le 2025-12-31. Les fiches de rang < 8 sont des ANCRES (le signal de PROP-BEB : « seuil » BEB_BAISSE depuis le 05-12-2026, horizon 3, objectif
+    +3 %, perte -2 %, univers FABB et FABC) : la première de chaque tranche, la VICTIME des sabotages S-CENT, a donc
+    des trades clos et passe le tri. ⑦ UNITÉ — pourcents écrits, séances. ⑧ POURQUOI — A-923 ; la conformité n'est
+    PAS supposée : `beb` la fait dire par le contrat (`non_conformes`). ⑨ CE QUI CLOCHE — les univers sont tirés SANS
+    répétition : CONTRATS.manques_du_contrat ⑨ ③ dit qu'un univers qui répète un code passe le contrat et que PREPARER
+    le refuse — divergence connue, non éprouvée ici (elle rougirait par construction). ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    from datetime import date, timedelta
+    alea = random.Random(graine)
+    pool = list(CODES_FAB[1:])
+    conformes, sous_les_frais = [], []
+    for k in range(n):
+        ident = "PROP-C%03d" % k
+        if k < 8:
+            conformes.append(dict(ok, id=ident, nom="factice " + ident, univers="FABB,FABC"))
+            continue
+        mode = alea.choice(("toujours", "seuil", "tous_k", "hasard"))
+        reg = {"mode": mode}
+        if mode == "seuil":
+            reg["baisse"] = round(alea.uniform(0.005, 0.04), 3)
+        elif mode in ("tous_k", "hasard"):
+            reg["k"] = alea.randint(1, 9)
+            if mode == "hasard":
+                reg["graine"] = alea.randint(1, 999)
+        tp = alea.choice(("+0.01%", "+50%", "+150%")) if alea.random() < 0.1 else "+%.1f%%" % alea.uniform(1, 12)
+        x = alea.random()
+        sl = "sans stop" if x < 0.1 else "-0.01%" if x < 0.13 else "-%.1f%%" % alea.uniform(0.5, 6)
+        x = alea.random()
+        horizon = "aucune" if x < 0.05 else ("%dj" % alea.randint(1, 30)) if x < 0.15 else str(alea.randint(1, 30))
+        debut = date(2024, 3, 1) + timedelta(days=alea.randint(0, 486))
+        while debut.weekday() > 4:
+            debut += timedelta(days=1)
+        # « sans stop » et l'horizon « aucune » sont des réglages du LABORATOIRE (A-541) : le contrat les refuse à une
+        # fiche que le soir suit (« le soir ne sait pas tenir une position sans stop », garde-fou d'A-645 ; réglage
+        # horizon_aucune_au_soir) — mesuré au passage GitHub 46790798361 : ces fiches sont donc tirées en LABO
+        etat = "LABO" if sl == "sans stop" or horizon == "aucune" else ok["etat_vie"]
+        tiree = dict(ok, id=ident, nom="factice " + ident, etat_vie=etat,
+                     univers=",".join(alea.sample(pool, alea.randint(1, len(pool)))), tp=tp, sl=sl,
+                     horizon=horizon, periode="%s -> 2025-12-31" % debut.isoformat(),
+                     reglages_signal=json.dumps(reg), entree=alea.choice(("DÉFAUT", "Open J+1", "OPEN_J+1")))
+        # L'OBJECTIF « +0.01% » NE COUVRE PAS LES FRAIS : le critère A8 du contrat (CONTRATS.objectif_sous_les_frais,
+        # lot SORTIR 1817cfc0e) le refuse à ⓪ — la fiche est une MUTÉE (en LABO, refus attendu), plus une conforme
+        # (E1-D2 réparé, 03-12-2026). Le tirage reste le même (aucun appel de plus au hasard) : les autres fiches et
+        # leurs identifiants ne bougent pas.
+        if tp == "+0.01%":
+            sous_les_frais.append(dict(tiree, etat_vie="LABO"))
+        else:
+            conformes.append(tiree)
+    # LES MUTÉES SONT EN LABO : une fiche refusée à ⓪ n'atteint jamais QA ; en QA, une mutée à univers vide fait sortir
+    # CONTROLER_LES_VALEURS en 1 chaque soir (« UNIVERS VIDE : la strategie PROP-CX01 est en QA », mesuré le 02-12-2026
+    # à l'essai local 3) — une alerte juste, pas un défaut du circuit
+    mutees = [dict(ok, id="PROP-CX%02d" % k, nom="factice PROP-CX%02d" % k, etat_vie="LABO", **{case: val})
+              for k, (case, val) in enumerate(m for m in MUTATIONS if m != ("id", ""))]
+    return conformes, mutees + sous_les_frais
+
+
+def rang_de_tirage(f):
+    """Rend le rang de tirage d'une fiche des centaines, lu dans son identifiant (PROP-C045 → 45, PROP-CX03 → 3).
+    ① RÔLE — découper les fiches des centaines en tranches par leur RANG, qui ne bouge pas quand une fiche tirée passe
+    des conformes aux mutées. ② CONTEXTE D'APPEL — `main_bout_en_bout` (« --tranche=k,T »). ③ ENTRÉE — une fiche
+    (dictionnaire, case « id »). ④ CONDITIONS D'ENTRÉE — un identifiant du générateur, « PROP-C<nnn> » ou
+    « PROP-CX<nn> » ; tout autre lève ValueError. ⑤ SORTIE — UNE valeur : entier ≥ 0. [rend: 1] ⑥ TRAITEMENT — lire les
+    chiffres. ⑦ UNITÉ — rang. ⑧ POURQUOI — avant le 03-12-2026, la tranche gardait la k-ième fiche de la LISTE
+    (`conf[k - 1::t]`) ; retirer des conformes les fiches « +0.01% » (E1-D2) aurait décalé toutes les suivantes
+    (PROP-C045 serait passée de la tranche 46 à la tranche 45, et l'épreuve de la réunion R0 compte des rangs). Par
+    le rang, chaque fiche garde SA tranche : rang ≡ k - 1 (mod T), comme avant pour une liste sans trou.
+    ⑨ CE QUI CLOCHE — l'identifiant porte le rang : un changement de format des identifiants du générateur doit
+    passer par ici. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    m = re.match(r"^PROP-CX?(\d+)$", f["id"])
+    if not m:
+        raise ValueError("fiche hors du générateur des centaines : %r" % f["id"])
+    return int(m.group(1))
+
+
+def ecrire_le_plan_des_centaines(R, conformes, refusees, ecarts_a_part=False):
+    """Écrit à côté de R le plan que `beb` lit : les fiches conformes et refusées EN PLUS de PROP-BEB et PROP-BEB-X.
+    ① RÔLE — passer la liste au processus neuf de `beb` sans changer sa ligne de commande. ② CONTEXTE D'APPEL —
+    `passage_bout_en_bout`, à chaque passage (plan vide sans « --centaines »). ③ ENTRÉE — R, deux listes d'identifiants.
+    ④ CONDITIONS D'ENTRÉE — le dossier parent de R existe. ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — JSON ; la
+    victime des sabotages S-CENT est la première conforme. ⑦ UNITÉ — —. ⑧ POURQUOI — E1. ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — écrit un fichier. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    with open(os.path.join(os.path.dirname(os.path.abspath(R)), CENT_PLAN), "w", encoding="utf-8") as fh:
+        json.dump({"conformes": list(conformes), "refusees": list(refusees), "ecarts_a_part": bool(ecarts_a_part),
+                   "victime": conformes[0] if conformes else None}, fh, ensure_ascii=False)
+
+
+def lire_le_plan_des_centaines(R):
+    """Rend le plan écrit par `ecrire_le_plan_des_centaines`, ou un plan vide s'il n'existe pas.
+    ① RÔLE — l'autre bout du plan. ② CONTEXTE D'APPEL — `beb`. ③ ENTRÉE — R. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE
+    valeur : {conformes, refusees, victime}. [rend: 1] ⑥ TRAITEMENT — lire le JSON. ⑦ UNITÉ — —. ⑧ POURQUOI — sans
+    plan, `beb` se comporte comme avant E1 (PROP-BEB et PROP-BEB-X seules). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main ; un JSON illisible lève ValueError. [sort: non]"""
+    ch = os.path.join(os.path.dirname(os.path.abspath(R)), CENT_PLAN)
+    if not os.path.isfile(ch):
+        return {"conformes": [], "refusees": [], "victime": None}
+    return json.load(open(ch, encoding="utf-8"))
+
+
+# LES ÉCARTS CONNUS DE L'ÉTAPE E1 — trouvés par cette épreuve le 02-12-2026 (mesurés en local, sortie dans la preuve de
+# l'étape) : une fiche du registre déclenche une EXCEPTION d'un programme du circuit. Avec « --ecarts-connus-a-part »,
+# les fiches qui les déclenchent sont RETIRÉES du passage, nommées, et le verdict ne peut pas être vert (code 3).
+# Sans l'option, elles restent, et l'épreuve rougit (le comportement fidèle). Le prédicat de E1-D1 est la lecture du
+# juge lui-même (R-708) ; celui de E1-D2 est un SEUIL DE L'ÉPREUVE (objectif sous 1 %), pas la frontière exacte du point
+# mort, non mesurée : il met à part la limite « +0.01% » du générateur, seule fiche tirée sous 1 %.
+ECARTS_CONNUS = (
+    ("E1-D1", "période illisible au registre : JUGE_DES_STRATEGIES.porte_0 rend DEUX valeurs (« return False, "
+              "[_motif_periode] »), `main` en attend trois — ValueError, le juge lève pour TOUTES les fiches, et "
+              "JOUER_LES_VERSIONS ne se calibre plus"),
+    ("E1-D2", "RÉPARÉ (lot SORTIR 1817cfc0e ; épreuve le 03-12-2026) — objectif qui ne couvre pas les frais : le "
+              "critère A8 du contrat refuse la fiche à ⓪ ; le générateur tire « +0.01% » comme MUTÉE, plus aucune "
+              "fiche n'est mise à part sous ce code"),
+    ("E1-D3", "objectif au-dessus de 50 % : le contrat l'accepte (AVIS seulement), ⓪ PREPARER le refuse sous un "
+              "motif inexact (« la fiche ne porte pas de valeur lisible pour tp : '+150%' ») — passage 46790798361"),
+    ("E1-D4", "RÉPARÉ (lot SORTIR 1817cfc0e ; épreuve le 03-12-2026) — objectif de 100 % ou plus : PROP-C018 "
+              "(+150 %), rejouée sans mise à part, tient (code 0) ; plus aucune fiche n'est mise à part sous ce code"),
+    ("E1-D5", "RÉPARÉ (lot SORTIR 1817cfc0e ; épreuve le 03-12-2026) — aucune opération dans la partie de réglage : "
+              "② rend CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION et le dit (« RÉSULTAT : AUCUNE OPÉRATION ») ; `beb` le "
+              "range ARRÊT MOTIVÉ pour une fiche des centaines, ses suites « non jouées par construction » ; plus "
+              "aucune fiche n'est mise à part sous ce code (PROP-C045, C126, C144, C109, C038, C077, C168)"),
+    ("E1-D6", "réglage du laboratoire (A-541) que le contrat et la moulinette acceptent en LABO — stop « sans stop » "
+              "ou horizon « aucune » — : le juge ④ lève « NON JUGEABLE — … » et sort en 1 ; l'enchaîneur dit « le juge "
+              "a échoué » (essai local 5 : PROP-C022 ; passage 46802096403 : PROP-C094, C121, C128, C135, C172) — "
+              "reconnu APRÈS COUP, dans la sortie du juge (e4/)"),
+)
+# les deux motifs du juge (JUGE_DES_STRATEGIES l.4374 et l.4381, relevés le 02-12-2026) : leur début seulement
+SIGNATURES_E1_D6 = ("NON JUGEABLE — stop « sans stop »", "NON JUGEABLE — horizon « aucune »")
+# LE RÉSULTAT « AUCUNE OPÉRATION » DE ② (E1-D5 réparé) : le CODE est lu dans CONTRATS (CODE_RESULTAT_AUCUNE_OPERATION,
+# R-708 : jamais recopié) ; le début de la ligne que l'enchaîneur imprime avec ce code (ENCHAINER_LA_MOULINETTE, étape
+# jouer) sert de seconde garde : un code 4 sans cette ligne reste EN ÉCHEC.
+LIGNE_AUCUNE_OPERATION = "RÉSULTAT : AUCUNE OPÉRATION"
+
+
+def ecart_connu(f, J):
+    """Rend le code de l'écart connu qu'une fiche déclenche (E1-D1, E1-D3), ou None.
+    ① RÔLE — mettre à part, sous « --ecarts-connus-a-part », les fiches qui font lever un programme du circuit.
+    ② CONTEXTE D'APPEL — `main_bout_en_bout`. ③ ENTRÉE — une fiche (cases du registre), le module du juge.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : texte ou None. [rend: 1] ⑥ TRAITEMENT — D1 : la lecture de
+    la période par le juge (`bornes_de_la_periode`) rend un motif ; D3 : l'objectif lu par le juge
+    (`seuil_de_la_fiche_ou_aucun`) est un nombre strictement entre 0,5 et 1 — la borne 1 est celle que posait la
+    branche D4 testée AVANT elle : sans elle, toute fiche à +150 % (PROP-C018, C030, C091, C127, C140, C175, C197)
+    tomberait sous D3 et resterait mise à part. D2 et D4 ne sont PLUS mis à part (03-12-2026) :
+    D4 est fermé en production (PROP-C018, objectif +150 %, rejouée sans mise à part, rend le code 0) ; D2 n'est plus
+    tiré parmi les conformes (`fiches_des_centaines` : « +0.01% » est une mutée, refusée par le critère A8). D5 ne
+    se met plus à part non plus : le code « aucune opération » de ② est un ARRÊT MOTIVÉ, lu par `beb`. D6 se
+    reconnaît après coup, au juge ④ (SIGNATURES_E1_D6). ⑦ UNITÉ — fractions. ⑧ POURQUOI — sans cela, un défaut qui
+    arrête la chaîne de TOUTES les fiches empêche l'épreuve de mesurer autre chose. ⑨ CE QUI CLOCHE — la branche D3
+    reste, mais au 03-12-2026 aucune fiche ne la déclenche : le générateur ne tire aucun objectif entre +50 % (pile
+    0,5, non compris) et +100 % ; elle n'est pas retirée faute de mesure qui dise que l'écart est fermé.
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    # E1-D1 n'est un écart que tant que `porte_0` rend deux valeurs : MESURÉ ici, sur le juge de la racine (réparé par
+    # lot-r505-E1FIX, dc60c63b6 : la fiche n'est alors plus mise à part)
+    if J.bornes_de_la_periode((f.get("periode") or "").strip())[1] is not None:
+        return "E1-D1" if len(J.porte_0({"periode": "banane"})) == 2 else None
+    try:
+        tp = J.seuil_de_la_fiche_ou_aucun(f, "tp")
+    except (ValueError, LookupError):
+        return None
+    if isinstance(tp, float) and 0.5 < tp < 1.0:      # la borne haute est celle que la branche D4, retirée, posait
+        return "E1-D3"                                  # avant elle : le domaine de D3 ne change pas (03-12-2026)
+    return None          # E1-D6 se reconnaît APRÈS COUP (SIGNATURES_E1_D6) : la fiche passe donc ⓪ ① ② ③ avant
+    #                      d'être nommée ; E1-D5 n'est plus un écart (code 4 de ②, ARRÊT MOTIVÉ dans `beb`)
+
+
+# LA FAMILLE DES CENTAINES : la table des épreuves longues est PLEINE (FABRIQUER_LE_CIRCUIT_PUBLIC.EPREUVES_AU_PLUS) et
+# une famille de tranches n'y compte que pour une entrée. Ses arguments ne portent que « {k} » et « {n} » : la tranche k
+# reçoit ici ses options, tirées par `famille_des_centaines(n)`. Avec n = 4 (la famille « Centaines » d'essai, branche
+# travail-r505-E1b) : deux tranches jouent les 210 fiches, deux jouent les sabotages, sur une petite tranche. Avec
+# n = 18 (lot E1GH, 02-12-2026 à 19h46 : « trouve le moyen […] de paralléliser », A-888 : 18 places GitHub) : neuf et
+# neuf. Le bilan se fait par « --rassembler » (`rassembler`), sur les SORTIE.txt de TOUTES les tranches.
+CENT_FICHES = 210              # « des centaines » (A-923 ②) : le nombre de fiches conformes tirées par la famille
+CENT_FICHES_SABOTEES = 16      # la petite tranche des sabotages : « --tranche=1,8 » n'en garde que PROP-C000, la victime
+CENT_TRANCHE_SABOTEE = 8      # (une ancre, rang < 8 : trades clos, tri passé), et quelques mutées
+
+
+def famille_des_centaines(n):
+    """Rend les options de chacune des n tranches de la famille des centaines : une liste de n tuples de textes.
+    ① RÔLE — découper E1 en n places GitHub : les FICHES (tranches « --tranche=i,nf ») et les SABOTAGES (tranches
+    « --part-des-sabotages=j,ns », sur la petite tranche de la victime), en une seule règle pour tout n.
+    ② CONTEXTE D'APPEL — `main` (« --famille-des-centaines k n »), FAMILLE_DES_CENTAINES (n = 4), l'épreuve
+    tests/EPREUVES_DE_LA_REUNION_DES_TRANCHES_E1_Mer_02-12-2026.py. ③ ENTRÉE — n, le nombre de tranches de la famille,
+    lu dans la table des épreuves longues (« tranches »). ④ CONDITIONS D'ENTRÉE — n entier ≥ 2 (sinon ValueError).
+    ⑤ SORTIE — UNE valeur : la liste des n tuples d'options, la tranche k (0 … n-1) au rang k. [rend: 1]
+    ⑥ TRAITEMENT — ns = n // 2 tranches de sabotages, nf = n - ns tranches de fiches ; les nf premières jouent les
+    CENT_FICHES fiches, la i-ième sur nf ; les ns suivantes jouent la j-ième part des sabotages sur ns. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — mesuré sur GitHub (passage 46802096403, 02-12-2026) : une tranche de fiches coûte environ 70 s plus
+    15 à 18 s par fiche (1581 s pour 88 conformes et 12 mutées ; 1912 s pour 93 et 11) ; une tranche de sabotages
+    environ 80 s par passage (1793 s pour 21 sabotages et le passage de base). Moitié-moitié équilibre les deux sur
+    18 places : 9 tranches de fiches de 23 à 24 conformes et 2 à 3 mutées (≈ 70 + 26 × 18 ≈ 540 s), 9 tranches de 4
+    à 5 sabotages plus la base (≈ 6 × 80 ≈ 480 s). Avec n = 4, la règle redonne À L'IDENTIQUE la famille d'essai de
+    travail-r505-E1b (vérifié par l'épreuve de la réunion, cas R0). ⑨ CE QUI CLOCHE — les coûts par fiche sont ceux
+    de la graine CENT_GRAINE ; une tranche qui tombe sur plusieurs fiches à juge lent dure plus. ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if not isinstance(n, int) or isinstance(n, bool) or n < 2:
+        raise ValueError("famille des centaines : %r tranches (au moins 2)" % (n,))
+    ns = n // 2
+    nf = n - ns
+    base = ("--bout-en-bout",)
+    fiches = [base + ("--centaines=%d" % CENT_FICHES, "--tranche=%d,%d" % (i, nf), "--ecarts-connus-a-part")
+              for i in range(1, nf + 1)]
+    sabots = [base + ("--centaines=%d" % CENT_FICHES_SABOTEES, "--tranche=1,%d" % CENT_TRANCHE_SABOTEE,
+                      "--ecarts-connus-a-part", "--saboter", "--part-des-sabotages=%d,%d" % (j, ns))
+              for j in range(1, ns + 1)]
+    return fiches + sabots
+
+
+FAMILLE_DES_CENTAINES = tuple(famille_des_centaines(4))
+
+
+def lire_la_part(argv, prefixe):
+    """Lit une option « <prefixe>k,T » ; rend (k, T), (1, 1) si elle est absente.
+    ① RÔLE — tranches et parts de sabotages. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — argv, le préfixe (avec « = »).
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : entiers. [rend: 2] ⑥ TRAITEMENT — découper. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — une place GitHub par part ; la VIRGULE, pas la barre oblique : la table des épreuves longues
+    n'admet que [A-Za-z0-9_.=,-] dans un argument (FABRIQUER_LE_CIRCUIT_PUBLIC.ARGUMENT_FIGE). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main ;
+    lève ValueError si 1 ≤ k ≤ T n'est pas tenu. [sort: non]"""
+    for a in argv:
+        if a.startswith(prefixe):
+            k, t = (int(x) for x in a[len(prefixe):].split(","))
+            if not 1 <= k <= t:
+                raise ValueError("part %d/%d impossible" % (k, t))
+            return k, t
+    return 1, 1
 
 
 def fabriquer_le_dessus(R, J, dates, jusqu_au, sortie=True):
@@ -2676,7 +3196,7 @@ def fabriquer_le_dessus(R, J, dates, jusqu_au, sortie=True):
     onglet = {c: "FABRIQUEE_%s" % c[-1] for c in CODES_FAB}
     tous = list(CODES_FAB) + ["URW"]                     # la composition porte aussi la valeur du calibrage
     onglet["URW"] = "UNIBAIL_RODAMCO"
-    cours = cours_fabriques(list(CODES_FAB), mnemo, dates, derive=BEB_DERIVE)
+    cours = cours_fabriques(list(CODES_FAB), mnemo, dates, derive=BEB_DERIVE, talent=True)
     nom_de = {mnemo[c]: onglet[c] for c in CODES_FAB}
     os.makedirs(os.path.join(R, "donnees", "sources_indice"), exist_ok=True)
     with open(os.path.join(R, COURS), "w", encoding="utf-8", newline="") as fh:
@@ -2886,6 +3406,68 @@ def etat_d_un_lancement(code, texte, attendu, exige):
     return "JOUÉ", "code %d" % code
 
 
+# LE TÉMOIN DOIT BATTRE LE HASARD NETTEMENT : p_hasard_70 de chaque version retenue de PROP-BEB < largeur lue dans R
+# divisée par ce facteur (superviseur R-759 REU10 §1-5 : « si un jour les cours ou le tirage changent, le témoin qui
+# faiblit se voit AVANT de redevenir un pile-ou-face »)
+TALENT_FACTEUR = 5
+
+
+def talent_du_temoin(R, CT, n, prop, dit_tri=""):
+    """Mesure, affiche et exige le talent de PROP-BEB contre le jour au hasard (filtre large d'E4-2).
+    ① RÔLE — la ligne « témoin trop faible » de BEB-PASSE, et l'affichage des p70 / p_hasard_70 de PROP-BEB dans la
+    sortie de l'épreuve (critère d'acceptation du superviseur R-759 REU10 §1-5, lu dans la sortie et pas seulement
+    dans une note). ② CONTEXTE D'APPEL — `beb`, après la moulinette (⓪ à ④) de toutes les fiches, avant les soirs.
+    ③ ENTRÉE — R (le dépôt fabriqué), le module CONTRATS_DES_FICHIERS de R (`CT`), les comptes `n` et les défauts
+    `prop` des propriétés de `beb`, et `dit_tri` : la sortie de ③ TRIER pour PROP-BEB ("" si absente).
+    ④ CONDITIONS D'ENTRÉE — `sys.path` porte déjà R/programmes (`beb` l'y a mis).
+    ⑤ SORTIE — UNE valeur : le texte affiché (« TALENT DU TÉMOIN PROP-BEB : RETENUES r sur v · … »). [rend: 1]
+    ⑥ TRAITEMENT — ① lire e2/RESULTATS_PROP-BEB_E01.csv (toutes les versions jouées) et e3/TRI_PROP-BEB_E01.csv (les
+    retenues) de la chaîne de PROP-BEB sous R ; ② lire la largeur du filtre large dans R par
+    `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large` (R-708 : le lecteur du tri) ; ③ si au moins une version est
+    retenue ET la largeur est lisible : une mesure de BEB-PASSE, et chaque retenue dont p_hasard_70 n'est pas un
+    nombre STRICTEMENT inférieur à largeur ÷ TALENT_FACTEUR ajoute le défaut « témoin trop faible » nommé ;
+    ④ rendre le texte : retenues sur versions, largeur, pour chaque version jouée son id, p70, p_hasard_70, tirages,
+    et la ligne « ÉCARTÉES PAR BARRE » de TRIER (le cas vert qui calibre `filtre_e42_vu`, R-732).
+    ⑦ UNITÉ — probabilités. ⑧ POURQUOI — superviseur R-759 REU10 §1 : le signal « toujours » était un pile-ou-face
+    face au filtre large (p ≈ 0,5 par construction) ; le talent planté (TALENT_PERIODE) le rend net, et cette ligne
+    garde qu'il le reste. Une PROPRIÉTÉ (une borne tirée de la largeur LUE), pas un compte écrit.
+    ⑨ CE QUI CLOCHE — ① sans version retenue, rien n'est exigé ici : le juge non joué rougit déjà BEB-PASSE ; sous
+    S-BEB26 la largeur est illisible, rien n'est exigé non plus (le tri s'est arrêté) · ② une valeur de p_hasard_70
+    FAUSSE écrite par JOUER (par exemple toujours 0) passerait : c'est le rôle des épreuves E2 d'E4-2 (le calcul),
+    pas de la chaîne (le branchement) · ③ seule PROP-BEB est mesurée, pas les ancres des centaines.
+    ⑩ EFFET — lit deux fichiers de R et le fichier des seuils de R ; écrit dans `n` et `prop`.
+    ⑪ TERMINAISON — rend la main ; aucun de ses appels ne boucle. [sort: non]"""
+    import MODULE_CONTROLE_2_DU_HASARD as C2
+    ch = os.path.join(R, "CHAINE_%s_%s" % (BEB_FICHE, ESSAI))
+    res = os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (BEB_FICHE, ESSAI))
+    tri = os.path.join(ch, "e3", "TRI_%s_%s.csv" % (BEB_FICHE, ESSAI))
+    _e, jouees = lire_csv(res) if os.path.isfile(res) else ([], [])
+    _e, retenues = lire_csv(tri) if os.path.isfile(tri) else ([], [])
+    largeur, raison = C2.largeur_du_filtre_large(R)
+
+    def nombre_ou_rien(x):
+        try:
+            return float(str(x).strip())
+        except ValueError:
+            return None
+    if retenues and largeur is not None:
+        n["BEB-PASSE"] += 1
+        borne = largeur / TALENT_FACTEUR
+        for v in retenues:
+            p = nombre_ou_rien(v.get(CT.COLONNE_P_HASARD_70))
+            if p is None or not p < borne:
+                prop["BEB-PASSE"].append("%s %s : témoin trop faible — p_hasard_70 %s, borne largeur lue dans R ÷ %d = "
+                                         "%.6g (superviseur R-759 REU10 §1-5 : renforcer le talent, jamais élargir)"
+                                         % (BEB_FICHE, v.get("id_version"), v.get(CT.COLONNE_P_HASARD_70),
+                                            TALENT_FACTEUR, borne))
+    barres_dites = [l.strip() for l in (dit_tri or "").splitlines() if "ÉCARTÉES PAR BARRE" in l]
+    return "TALENT DU TÉMOIN %s : RETENUES %d sur %d · largeur lue dans R %s · TRI : %s · %s" % (
+        BEB_FICHE, len(retenues), len(jouees), "%.6g" % largeur if largeur is not None else "illisible (%s)" % raison,
+        barres_dites[0] if barres_dites else "ligne des barres absente", " ; ".join("%s p70 %s p_hasard_70 %s tirages %s" % (v.get("id_version"), v.get(CT.COLONNE_P70),
+                                                            v.get(CT.COLONNE_P_HASARD_70),
+                                                            v.get(CT.COLONNE_TIRAGES_HASARD_70)) for v in jouees))
+
+
 def beb(R, racine, sabotage):
     """Le mode « --bout-en-bout » en processus neuf : la fiche PROP-BEB par ⓪ ① ② ③ ④ (enchaîneur), puis BEB_SOIRS soirs
     (versement, détecteur, teneur), puis mesure, pilote, radar, cockpit ; propriétés BEB-*. Affiche un JSON.
@@ -2893,7 +3475,9 @@ def beb(R, racine, sabotage):
     D'APPEL — `__main__` « --beb <R> <racine> [<sabotage>] ». ③ ENTRÉE — R (fabriqué par `fabriquer_r`, avec PROP-BEB et
     PROP-BEB-X), la racine réelle (pour la garde), le sabotage (texte, ou "" : « sans-<maillon> » retire un maillon,
     « perdre-journal » efface les trades de PROP-BEB entre le teneur et la mesure, « perdre-valide » vide PROP-BEB du
-    tableau validé entre ⓪ et ①). ④ CONDITIONS D'ENTRÉE — R sans .git. ⑤ SORTIE — Aucune valeur ; un JSON {maillons,
+    tableau validé entre ⓪ et ①) ; depuis la réunion 10, TOUT geste « sans-<mot> » / « cent-sans-<mot> » est lu par
+    `maillon_vise`, le même décodage que la probance de `main_bout_en_bout` (superviseur R-759 REU10 §3), et le talent
+    du témoin est mesuré et exigé par `talent_du_temoin` (REU10 §1-5). ④ CONDITIONS D'ENTRÉE — R sans .git. ⑤ SORTIE — Aucune valeur ; un JSON {maillons,
     proprietes, refus} en dernière ligne. [rend: 0] ⑥ TRAITEMENT — ① garde écrite et CALIBRÉE (une lecture du dépôt réel
     doit être refusée, une lecture de R permise) · ② données du dessus · ③ ⓪ ① ② ③ ④ par l'enchaîneur, pour PROP-BEB et
     PROP-BEB-X ; un code non nul garde sa sortie, une lecture refusée par la garde fait le maillon NON JOUÉ, motif
@@ -2919,7 +3503,9 @@ def beb(R, racine, sabotage):
     maillons, refus, prop = [], [], {p: [] for p in PROPRIETES_BEB}
     n = {p: 0 for p in PROPRIETES_BEB}
     sorties = {}
-    au_registre = {}       # {maillon: la fiche conforme était-elle au registre de R à CHACUN de ses lancements ?}
+    au_registre = {}       # {(maillon, fiche): la fiche conforme était-elle au registre de R à CHACUN de ses lancements ?}
+    conformes, refusees, victime = [BEB_FICHE], [BEB_REFUSEE], None      # complétées par le plan des centaines (E1)
+    fiche_de = {}          # {nom du maillon : la fiche qu'il porte} — les maillons de la moulinette seulement
 
     def registre_porte(nom):
         """Note si PROP-BEB est au registre des stratégies de R juste après un lancement du maillon `nom`.
@@ -2931,10 +3517,11 @@ def beb(R, racine, sabotage):
         mesuré le 21-11-2026) même quand la fiche a quitté le registre. ⑨ CE QUI CLOCHE — un registre illisible compte
         comme « absente ». ⑩ EFFET — écrit `au_registre`. ⑪ TERMINAISON — rend la main. [sort: non]"""
         try:
-            la = BEB_FICHE in CT.fiches_du_registre(os.path.join(R, REG))
+            presentes = set(CT.fiches_du_registre(os.path.join(R, REG)))
         except (OSError, LookupError, ValueError, csv.Error):     # m5 de Cowork : un CSV malformé lève csv.Error
-            la = False
-        au_registre[nom] = au_registre.get(nom, True) and la
+            presentes = set()
+        for f in conformes:                       # E1 : CHAQUE fiche conforme, pas seulement PROP-BEB
+            au_registre[(nom, f)] = au_registre.get((nom, f), True) and f in presentes
 
     def noter(nom, code, texte, lus, attendu=(0,), exige=None):
         """Range un maillon : JOUÉ (code attendu, rien refusé), NON JOUÉ (garde, motif nommé) ou EN ÉCHEC (le reste).
@@ -2958,6 +3545,33 @@ def beb(R, racine, sabotage):
         sorties[nom] = texte
         registre_porte(nom)
         return etat
+
+    def aucune_operation(nom, code, texte, etat):
+        """Range en ARRÊT MOTIVÉ la ② d'une fiche des centaines qui rend le résultat « aucune opération » ; rend l'état.
+        ① RÔLE — reconnaître le résultat nommé de JOUER_LES_VERSIONS (E1-D5 réparé, lot SORTIR 1817cfc0e) au lieu de
+        le compter EN ÉCHEC. ② CONTEXTE D'APPEL — la boucle de la moulinette de `beb`, juste après `noter` de
+        « ② JOUER_LES_VERSIONS », pour une fiche CONFORME des centaines (plan["conformes"]) seulement — PROP-BEB, elle,
+        doit atteindre le juge : son code 4 reste EN ÉCHEC, donc rouge. Avec ou sans « --ecarts-connus-a-part ».
+        ③ ENTRÉE — le nom du maillon (texte), le code de sortie de l'enchaîneur (entier), sa sortie (texte), l'état
+        que `noter` vient de poser (texte). ④ CONDITIONS D'ENTRÉE — `noter` vient d'ajouter le maillon : il est le
+        dernier de `maillons`. ⑤ SORTIE — UNE valeur : l'état, « ARRÊT MOTIVÉ » ou l'état reçu. [rend: 1]
+        ⑥ TRAITEMENT — ARRÊT MOTIVÉ si, ensemble : l'état reçu est EN ÉCHEC, le code est
+        CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION (lu dans CT, R-708), la sortie n'a pas de Traceback et porte une ligne
+        qui commence par LIGNE_AUCUNE_OPERATION ; le motif devient cette ligne (300 signes). Sinon rien ne change.
+        ⑦ UNITÉ — —. ⑧ POURQUOI — l'enchaîneur rend ce code « résultat nommé, pas une panne » (ENCHAINER l.309) ;
+        l'épreuve cherchait encore l'ancienne phrase « le juge des stratégies ne se calibre pas » et comptait EN ÉCHEC
+        sept fiches (PROP-C045, C126, C144, C109, C038, C077, C168 ; passage GitHub 47060658411). Les suites de la
+        fiche sont « non jouées par construction » (la boucle les range ARRÊT MOTIVÉ, motif cité) : BEB-PASSE et le
+        décompte du code ne les comptent pas en défaut. ⑨ CE QUI CLOCHE — LIGNE_AUCUNE_OPERATION est le début d'une
+        phrase recopiée de l'enchaîneur, pas lue dans un contrat : si l'enchaîneur la reformule, le code 4 retombe
+        EN ÉCHEC (rouge, donc visible, jamais un faux vert). ⑩ EFFET — modifie le dernier maillon de `maillons`.
+        ⑪ TERMINAISON — rend la main. [sort: non]"""
+        lignes = [l.strip() for l in texte.splitlines() if l.strip().startswith(LIGNE_AUCUNE_OPERATION)]
+        if (etat != "EN ÉCHEC" or code != CT.CODE_RESULTAT_AUCUNE_OPERATION or TRACEBACK in texte or not lignes
+                or maillons[-1][0] != nom):
+            return etat
+        maillons[-1][1], maillons[-1][2] = "ARRÊT MOTIVÉ", lignes[0][:300]
+        return "ARRÊT MOTIVÉ"
 
     # ① LA GARDE, CALIBRÉE SUR UN CAS QUI DOIT ÉCHOUER ET UN CAS QUI DOIT PASSER (instructions § 4 : un motif se calibre)
     sonde = "import sys\ntry:\n    open(sys.argv[1]).close()\n    print('LU')\nexcept PermissionError:\n    print('REFUSÉ')\n"
@@ -2989,18 +3603,51 @@ def beb(R, racine, sabotage):
         g["C5-ETENDU-10"]["jetons_illimites"]["n"] += 1
         json.dump(g, open(ch, "w", encoding="utf-8"), ensure_ascii=False)
     os.makedirs(os.path.join(R, "donnees", "combinatoires"), exist_ok=True)
+    # A-1258 ① : LE FIGÉ DES TYPES DE MARCHÉ DE R, tiré de l'indice fabriqué ci-dessus (toutes les séances, soirs
+    # compris : l'indice est écrit une fois, il ne change plus), SOUS LA GARDE A-945 (le figeage ne lit que R ; une
+    # lecture refusée rougit BEB-A945, comme pour un maillon). Un figeage impossible lève : contrôle impossible (R-734).
+    lus_du_fige = []
+
+    def _lancer_le_figeage(*a):
+        """Lance un programme dans R sous la garde et garde ses lectures refusées ; rend le triplet de `lancer_garde`.
+        ① RÔLE — le `lancer` que reçoit OUTIL.figer_les_types_de_l_indice. ② CONTEXTE D'APPEL — `beb`, une fois.
+        ③ ENTRÉE — le programme et ses arguments. ④ CONDITIONS D'ENTRÉE — la garde écrite. ⑤ SORTIE — TROIS valeurs
+        (code, texte, lectures refusées). [rend: 3] ⑥ TRAITEMENT — `lancer_garde`, lectures ajoutées à `lus_du_fige`.
+        ⑦ UNITÉ — —. ⑧ POURQUOI — A-1258 ①, A-945. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui du programme.
+        ⑪ TERMINAISON — dans le délai de `lancer_garde`. [sort: non]"""
+        rendu = lancer_garde(R, journal, racine, *a)
+        lus_du_fige.extend(rendu[2])
+        return rendu
+    case_de_r = OUTIL.figer_les_types_de_l_indice(R, dates, FIGE_DE_R, _lancer_le_figeage)[0]
+    n["BEB-A945"] += 1
+    if lus_du_fige:
+        prop["BEB-A945"].append("figeage des types de R : lit le dépôt réel (refusé par la garde A-945) : %s" % sorted(
+            set(os.path.relpath(x.split("\t", 1)[-1], racine) for x in lus_du_fige))[:3])
+    rang_70 = int(0.70 * len(dates))         # R-505 v2 : la séance de rang int(0,70 × nombre) ouvre les 30 %
     fiches = CT.fiches_du_registre(os.path.join(R, REG))
+    plan = lire_le_plan_des_centaines(R)
+    conformes += plan["conformes"]
+    refusees += plan["refusees"]
+    victime = plan["victime"]
+    vise, vise_mot = maillon_vise(sabotage)     # LA lecture du geste « sans- » (superviseur R-759 REU10 §3, R-708)
+    # « CONFORME AU CONTRAT » SE DIT PAR LE CONTRAT LUI-MÊME (R-708) : une fiche du générateur que le contrat refuse est
+    # un défaut de l'épreuve, nommé et rouge (BEB-PASSE), jamais une fiche à faire passer
+    non_conformes = {f: CT.manques_du_contrat(fiches[f], R, J=J) for f in plan["conformes"]}
+    non_conformes = {f: m for f, m in non_conformes.items() if m}
+    # LES FICHES QUE LE SOIR SUIT (CONTRATS.ETATS_SUIVIS_PAR_LE_SOIR) : une conforme en LABO ne passe que la moulinette
+    du_soir = [f for f in conformes if (fiches[f].get("etat_vie") or "").strip().upper() in CT.ETATS_SUIVIS_PAR_LE_SOIR]
     # ③ LA MOULINETTE PAR L'ENCHAÎNEUR, COMME LA CHAÎNE OFFICIELLE (fiche conforme, puis fiche refusée)
     quand = __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Europe/Paris"))
     # « --cours-du-maitre » à ⓪ (A-1076, 27-11-2026) : 2024 et après seulement (A-952), le maître comme avant le lot L1
     etapes = (("⓪ PREPARER", ["preparer", "--cours-du-maitre"]), ("① DECLINER", ["decliner"]), ("② JOUER_LES_VERSIONS", ["jouer", "0", "1"]),
               ("② assembler", ["assembler"]), ("③ TRIER_LES_VARIANTES", ["trier"]))
-    for ident in (BEB_FICHE, BEB_REFUSEE):
+    for ident in conformes + refusees:
         # LE TABLEAU DE LA CONFORME POUR LES DEUX, lu sur la fiche CONFORME elle-même : S-BEB22 donne à PROP-BEB-X un
         # « sl » mal signé (« +2% ») ; lire ses seuils ici faisait lever `seuil_de_la_fiche` DANS l'épreuve, avant tout
         # JSON (mesuré le 21-11-2026, passage GitHub 44836965428 : « IMPOSSIBLE — code 1, pas de JSON »). Le refus doit
         # venir de ⓪ PREPARER, qui lit le registre, jamais de l'épreuve qui prépare le tableau.
-        lignes = tableau_valide(fiches[BEB_FICHE], J, quand)
+        # E1 : chaque conforme des centaines porte SON tableau ; chaque refusée, celui de PROP-BEB (même raison)
+        lignes = tableau_valide(fiches[ident if ident in conformes else BEB_FICHE], J, quand)
         for l in lignes:
             l["strategie"] = ident
         with open(os.path.join(R, "donnees", "combinatoires", "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (ident, ESSAI)),
@@ -3008,19 +3655,33 @@ def beb(R, racine, sabotage):
             w = csv.DictWriter(fh, fieldnames=list(lignes[0]), lineterminator="\n")
             w.writeheader()
             w.writerows(lignes)
-        bloque = None
+        # A-1258 ② : CHAQUE FICHE CONFORME EST DÉCLARÉE avec le figé de R, la grille étant celle de SON tableau, avant ⓪ —
+        # le chemin de la vraie stratégie (JOUER lit le figé que nomme la déclaration). Les fiches REFUSÉES ne le sont
+        # pas : le contrat les arrête à ⓪, avant tout ce que la déclaration commande, et plusieurs mutées (module de
+        # signal vide ou absent) sont indéclarables par construction (DECLARER_UNE_STRATEGIE.preparer_une_declaration)
+        if ident in conformes:
+            OUTIL.declarer_une_fiche_factice(R, ident, MOTIF_DES_DECLARATIONS, OUTIL.grille_du_tableau(lignes), case_de_r,
+                                             "%s..%s" % (dates[0], dates[rang_70 - 1]),
+                                             "%s..%s" % (dates[rang_70], dates[-1]))
+        bloque, suite = None, "NON JOUÉ"
         for nom, args in etapes:
             sous = nom if ident == BEB_FICHE else "%s · %s" % (nom, ident)
+            fiche_de[sous] = ident
             if bloque:
-                maillons.append([sous, "NON JOUÉ", "la chaîne ne se saute pas (A-919) : %s n'a pas tenu" % bloque])
+                maillons.append([sous, suite, ("non joué par construction : %s a rendu un résultat nommé" % bloque)
+                                 if suite == "ARRÊT MOTIVÉ" else
+                                 "la chaîne ne se saute pas (A-919) : %s n'a pas tenu" % bloque])
                 continue
-            if sabotage == "sans-" + nom.split(" ")[1] and ident == BEB_FICHE:
+            if vise_mot == nom.split(" ")[1] and ((vise == BEB_FICHE and ident == BEB_FICHE) or (
+                    vise == "victime" and ident == victime)):
                 maillons.append([sous, "NON JOUÉ", "SABOTAGE : maillon retiré"])
                 bloque = nom
                 continue
             code, texte, lus = lancer_garde(R, journal, racine, os.path.join(R, ENCH), R, ident, ESSAI, *args,
                                             delai=900)
             etat = noter(sous, code, texte, lus)
+            if nom == "② JOUER_LES_VERSIONS" and ident in plan["conformes"]:
+                etat = aucune_operation(sous, code, texte, etat)
             if sabotage == "tri-vide" and ident == BEB_FICHE and nom == "③ TRIER_LES_VARIANTES":   # S-BEB21 : le tri
                 tri = os.path.join(R, "CHAINE_%s_%s" % (ident, ESSAI), "e3", "TRI_%s_%s.csv" % (ident, ESSAI))
                 if os.path.isfile(tri):                                       # ne retient plus aucune version
@@ -3031,29 +3692,68 @@ def beb(R, racine, sabotage):
                     open(os.path.join(ch, x), "w").write(open(os.path.join(ch, x)).read().split("\n", 1)[0] + "\n")
             if etat != "JOUÉ":
                 bloque = nom
-                if ident == BEB_REFUSEE:
+                suite = "ARRÊT MOTIVÉ" if etat == "ARRÊT MOTIVÉ" else "NON JOUÉ"
+                if ident in refusees:
                     refus.append({"maillon": nom, "fiche": ident, "motif": " | ".join(
                         l.strip() for l in texte.splitlines() if "contrat" in l or "REFUS" in l or "tp" in l)[:300]})
-        if ident == BEB_FICHE:
+        if ident in conformes:
+            sous = "④ juge (ENCHAINER juger)" + ("" if ident == BEB_FICHE else " · " + ident)
+            fiche_de[sous] = ident
             if bloque:
-                maillons.append(["④ juge (ENCHAINER juger)", "NON JOUÉ",
+                maillons.append([sous, suite, ("non joué par construction : %s a rendu un résultat nommé" % bloque)
+                                 if suite == "ARRÊT MOTIVÉ" else
                                  "la chaîne ne se saute pas (A-919) : %s n'a pas tenu" % bloque])
+            elif vise_mot == sous.split(" ")[1] and ((vise == BEB_FICHE and ident == BEB_FICHE) or (
+                    vise == "victime" and ident == victime)):
+                maillons.append([sous, "NON JOUÉ", "SABOTAGE : maillon retiré"])
             else:
-                t = CT.fiches_du_registre(os.path.join(R, REG))
                 tri = os.path.join(R, "CHAINE_%s_%s" % (ident, ESSAI), "e3", "TRI_%s_%s.csv" % (ident, ESSAI))
                 _e, retenues = lire_csv(tri) if os.path.isfile(tri) else ([], [])
-                if not retenues:       # NON JOUÉ, donc ROUGE (BEB-PASSE, R-734) : un tri vide arrête la chaîne
-                    maillons.append(["④ juge (ENCHAINER juger)", "NON JOUÉ", "aucune version retenue par le tri"])
+                dit_tri = sorties.get("③ TRIER_LES_VARIANTES" + ("" if ident == BEB_FICHE else " · " + ident), "")
+                if not retenues and ident != BEB_FICHE and re.search(r"RETENUES : 0 ", dit_tri):
+                    # E1 : UN TRI VIDE EST UN RÉSULTAT (TRIER_LES_VARIANTES ⑤ : « même vide de versions retenues : c'est
+                    # un résultat ») — pour une fiche tirée au hasard, l'arrêt est MOTIVÉ par la ligne du tri, citée.
+                    # PROP-BEB, elle, doit atteindre le juge : son tri vide reste NON JOUÉ, donc rouge (S-BEB21).
+                    maillons.append([sous, "ARRÊT MOTIVÉ", next(l.strip() for l in dit_tri.splitlines()
+                                                                 if "RETENUES : 0 " in l)[:300]])
+                elif not retenues:     # NON JOUÉ, donc ROUGE (BEB-PASSE, R-734) : un tri vide arrête la chaîne
+                    # la ligne des barres de TRIER citée (superviseur R-759 REU10 §1-6 : `filtre_e42_vu` la confronte)
+                    barres_dites = [l.strip() for l in dit_tri.splitlines() if "ÉCARTÉES PAR BARRE" in l]
+                    maillons.append([sous, "NON JOUÉ", "aucune version retenue par le tri" + (
+                        " — " + barres_dites[0][:300] if barres_dites else "")])
                 else:
                     code, texte, lus = lancer_garde(R, journal, racine, os.path.join(R, ENCH), R, ident, ESSAI,
                                                     "juger", retenues[0]["id_version"], delai=900)
-                    noter("④ juge (ENCHAINER juger)", code, texte, lus)
-                del t
+                    if noter(sous, code, texte, lus) == "EN ÉCHEC" and plan.get("ecarts_a_part") and (
+                            ident in plan["conformes"]):
+                        e4 = os.path.join(R, "CHAINE_%s_%s" % (ident, ESSAI), "e4")
+                        dit_e4 = "\n".join(open(os.path.join(e4, x), encoding="utf-8", errors="replace").read()
+                                            for x in sorted(os.listdir(e4))) if os.path.isdir(e4) else ""
+                        if any(x in dit_e4 for x in SIGNATURES_E1_D6):     # E1-D6, reconnu après coup : nommé
+                            maillons[-1][1] = "ÉCART CONNU"
+                            maillons[-1][2] = "E1-D6 — " + next(l.strip() for l in dit_e4.splitlines() if any(
+                                x in l for x in SIGNATURES_E1_D6))[:240]
+    # LE TALENT DU TÉMOIN, MESURÉ ET EXIGÉ (superviseur R-759 REU10 §1-5, 05-12-2026)
+    talent_vu = talent_du_temoin(R, CT, n, prop, sorties.get("③ TRIER_LES_VARIANTES", ""))
     # ④ LE SOIR, BEB_SOIRS FOIS, EN LIGNE DE COMMANDE — dans un dépôt git jetable, comme au circuit
+    # LES MUTÉES DES CENTAINES QUITTENT LE REGISTRE APRÈS LEUR REFUS À ⓪ (une fiche refusée se corrige) : restées, une
+    # mutée à univers « ZZZ » fait sortir CONTROLER_LES_VALEURS en 1 chaque soir (« MNEMONIQUE INCONNU dans l univers
+    # de PROP-CX02 », passage GitHub 46790798361) — une alerte JUSTE. PROP-BEB-X reste : c'est le cas du soir d'avant E1.
+    if plan["refusees"]:
+        ch_reg = os.path.join(R, REG)
+        lignes_r = open(ch_reg, encoding="utf-8").read().split("\n")
+        open(ch_reg, "w", encoding="utf-8").write("\n".join(l for l in lignes_r if not any(
+            l.startswith(x + ",") for x in plan["refusees"])))
+    if sabotage == "cent-hors-du-soir" and victime:       # E1 : la victime repasse en LABO (la dernière ligne d'un
+        ajouter_au_registre(R, [dict(fiches[victime], etat_vie="LABO")])   # identifiant fait foi, n°83) : le soir
+        #                                                                   ne la suit plus, sans refus nommé
     if enregistrer_r(R, "avant le premier soir"):
         maillons.append(["git de R", "EN ÉCHEC", "git init / commit a échoué : le versement ne pourra pas relire HEAD"])
     mnemo_onglet = {"FABRIQUEE_%s" % c[-1]: c for c in CODES_FAB}
-    univers = [x.strip() for x in fiches[BEB_FICHE]["univers"].split(",")]
+    # E1 : le signal posé couvre l'univers de CHAQUE fiche conforme (l'union, dans l'ordre de CODES_FAB) ; le teneur
+    # l'attribue lui-même à chaque fiche par son univers (`attribuer_aux_strategies` de TENIR_LES_POSITIONS)
+    univers_de = {f: [x.strip() for x in fiches[f]["univers"].split(",") if x.strip()] for f in conformes}
+    univers = [c for c in CODES_FAB if any(c in u for u in univers_de.values())]
     etats_soir = {}
     for k, d in enumerate(soirs):
         with open(os.path.join(R, "donnees", "claude_cours_nouveaux.csv"), "w", encoding="utf-8", newline="") as fh:
@@ -3071,7 +3771,7 @@ def beb(R, racine, sabotage):
                ("signaux DETECTER_LES_SIGNAUX_GITHUB", [DET, R], (0,)),
                ("positions TENIR_LES_POSITIONS", [TENIR, R], (0,))]
         for nom, args, attendu in pas:
-            if sabotage == "sans-" + nom.split(" ")[0]:
+            if vise == BEB_FICHE and vise_mot == nom.split(" ")[0]:
                 etats_soir.setdefault(nom, []).append(("NON JOUÉ", "SABOTAGE : maillon retiré", ""))
                 if nom.startswith("versement"):
                     ajouter_au_maitre(R, CT, cours, d)
@@ -3106,10 +3806,11 @@ def beb(R, racine, sabotage):
     jt = os.path.join(R, "donnees", "claude_journal_trades.csv")
     _e, trades = lire_csv(jt) if os.path.isfile(jt) else ([], [])
     for sab, chemin in (("perdre-journal", jt), ("perdre-registre", os.path.join(R, REG))):
-        if sabotage == sab and os.path.isfile(chemin):       # la fiche perdue entre le teneur et la suite du soir
+        perdue = BEB_FICHE if sabotage == sab else victime if sabotage == "cent-" + sab else None   # E1 : cent-perdre-*
+        if perdue and os.path.isfile(chemin):       # la fiche perdue entre le teneur et la suite du soir
             lignes_s = open(chemin, encoding="utf-8").read().split("\n")
             open(chemin, "w", encoding="utf-8").write("\n".join(l for l in lignes_s if not l.startswith(
-                BEB_FICHE + ",") and ("," + BEB_FICHE + ",") not in l))
+                perdue + ",") and ("," + perdue + ",") not in l))
     for nom, liste in etats_soir.items():
         pire = next((e for e in liste if e[0] == "NON JOUÉ"), None) or next((e for e in liste if e[0] == "EN ÉCHEC"),
                                                                           None) or liste[-1]
@@ -3129,142 +3830,212 @@ def beb(R, racine, sabotage):
                                                   os.path.join(R, "gouvernance", "PILOTE.md")], (0,), {}),
            ("radar audit_ecosysteme", ["programmes/audit_ecosysteme.py", R], (0,), {})]
     for nom, args, attendu, exige in fin:
-        if sabotage == "sans-" + nom.split(" ")[0]:
+        if vise == BEB_FICHE and vise_mot == nom.split(" ")[0]:
             maillons.append([nom, "NON JOUÉ", "SABOTAGE : maillon retiré"])
             continue
         code, texte, lus = lancer_garde(R, journal, racine, *args)
         noter(nom, code, texte, lus, attendu, exige)
-    # ⑥ LES PROPRIÉTÉS
+    # ⑥ LES PROPRIÉTÉS — pour PROP-BEB comme avant, et (E1, A-923, A-1077) pour CHAQUE fiche conforme des centaines
     etat_de = {m[0]: m[1] for m in maillons}
-    miens = [t for t in trades if t.get("strategie") == BEB_FICHE and t.get("comptabilite") == CT.UN_JETON]
-    gain = sum(float(t["pnl_net_eur"]) for t in miens) if miens else None
-    # BEB-PASSE : la fiche apparaît dans la sortie de chaque maillon JOUÉ (nommée), et dans les fichiers qu'il écrit
-    fichiers_du_maillon = {
-        "⓪ PREPARER": os.path.join(R, "CHAINE_%s_%s" % (BEB_FICHE, ESSAI), "e0"),
-        "① DECLINER": os.path.join(R, "CHAINE_%s_%s" % (BEB_FICHE, ESSAI), "e1"),
-        # ② : les tranches et le résultat assemblé portent la fiche dans leur colonne « strategie » ; la sortie de
-        # l'enchaîneur ne la nomme pas (JOUER_LES_VERSIONS ne cite que « PROP-BEB-E01-0001 », une version)
-        "② JOUER_LES_VERSIONS": os.path.join(R, "CHAINE_%s_%s" % (BEB_FICHE, ESSAI), "e2", "tranche_0.csv"),
-        "② assembler": os.path.join(R, "CHAINE_%s_%s" % (BEB_FICHE, ESSAI), "e2", "RESULTATS_%s_%s.csv" % (
-            BEB_FICHE, ESSAI)),
-        # ④ : la sortie du juge, écrite par l'enchaîneur sous e4/ ; la version jugée y porte le nom de sa fiche
-        # (« === PROP-BEB-E01-0001 . factice PROP-BEB », mesuré le 20-11-2026)
-        "④ juge (ENCHAINER juger)": os.path.join(R, "CHAINE_%s_%s" % (BEB_FICHE, ESSAI), "e4"),
-        "pilote claude_FABRIQUER_LE_PILOTE": os.path.join(R, "gouvernance", "PILOTE.md"),
-        "radar audit_ecosysteme": None,
-        "cockpit PUBLIER_LE_SITE": os.path.join(R, "_site_travail"),
-        "mesure MESURER_LA_PERFORMANCE": os.path.join(R, "donnees", "historique_mesures.csv"),
-        "positions TENIR_LES_POSITIONS": os.path.join(R, POS),
-    }
+
+    def nom_pour(nom, f):
+        """Rend le nom du maillon `nom` (moulinette) pour la fiche f : tel quel pour PROP-BEB, suffixé « · f » sinon.
+        ① RÔLE — un seul endroit pour ce nom (R-708). ② CONTEXTE D'APPEL — les propriétés de `beb`. ③ ENTRÉE — un nom
+        de maillon, une fiche. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : texte. [rend: 1] ⑥ TRAITEMENT —
+        suffixer. ⑦ UNITÉ — —. ⑧ POURQUOI — la boucle de la moulinette nomme ainsi. ⑨ CE QUI CLOCHE — —. ⑩ EFFET —
+        aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+        return nom if f == BEB_FICHE else "%s · %s" % (nom, f)
+
+    def fichiers_du_maillon(nom, f):
+        """Rend le chemin (fichier ou dossier) que le maillon `nom` écrit pour la fiche f, ou None.
+        ① RÔLE — chercher la fiche dans ce qu'un maillon a écrit. ② CONTEXTE D'APPEL — BEB-PASSE, BEB-SILENCE,
+        BEB-GAIN. ③ ENTRÉE — le nom de base du maillon (sans « · fiche »), la fiche. ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur : chemin ou None. [rend: 1] ⑥ TRAITEMENT — la table d'avant E1, chaque CHAINE_ prise
+        au nom de la fiche f. ⑦ UNITÉ — —. ⑧ POURQUOI — les maillons de la moulinette écrivent sous CHAINE_<fiche>_<essai>.
+        ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+        ch = os.path.join(R, "CHAINE_%s_%s" % (f, ESSAI))
+        return {
+            "⓪ PREPARER": os.path.join(ch, "e0"),
+            "① DECLINER": os.path.join(ch, "e1"),
+            # ② : les tranches et le résultat assemblé portent la fiche dans leur colonne « strategie » ; la sortie de
+            # l'enchaîneur ne la nomme pas (JOUER_LES_VERSIONS ne cite que « PROP-BEB-E01-0001 », une version)
+            "② JOUER_LES_VERSIONS": os.path.join(ch, "e2", "tranche_0.csv"),
+            "② assembler": os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (f, ESSAI)),
+            "③ TRIER_LES_VARIANTES": None,
+            # ④ : la sortie du juge, écrite par l'enchaîneur sous e4/ ; la version jugée y porte le nom de sa fiche
+            # (« === PROP-BEB-E01-0001 . factice PROP-BEB », mesuré le 20-11-2026)
+            "④ juge (ENCHAINER juger)": os.path.join(ch, "e4"),
+            "pilote claude_FABRIQUER_LE_PILOTE": os.path.join(R, "gouvernance", "PILOTE.md"),
+            "radar audit_ecosysteme": None,
+            "cockpit PUBLIER_LE_SITE": os.path.join(R, "_site_travail"),
+            "mesure MESURER_LA_PERFORMANCE": os.path.join(R, "donnees", "historique_mesures.csv"),
+            "positions TENIR_LES_POSITIONS": os.path.join(R, POS),
+        }.get(nom)
+
+    lus_une_fois = {}
 
     def texte_de(chemin):
         """Rend le texte d'un fichier, ou de tous les fichiers d'un dossier, "" s'il n'existe pas.
         ① RÔLE — chercher la fiche dans ce qu'un maillon a écrit. ② CONTEXTE D'APPEL — `beb`. ③ ENTRÉE — un chemin ou
         None. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : texte. [rend: 1] ⑥ TRAITEMENT — lire, sans erreur
-        d'encodage. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main.
-        [sort: non]"""
+        d'encodage ; un chemin déjà lu est rendu de la mémoire (E1 : des centaines de fiches relisent les mêmes
+        fichiers du soir). ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — la mémoire suppose que rien n'écrit plus
+        sous R pendant les propriétés : c'est le cas (tous les maillons ont tourné). ⑩ EFFET — lit.
+        ⑪ TERMINAISON — rend la main. [sort: non]"""
         if not chemin:
             return ""
-        if os.path.isdir(chemin):
-            return "\n".join(texte_de(os.path.join(chemin, x)) for x in sorted(os.listdir(chemin)))
-        return open(chemin, encoding="utf-8", errors="replace").read() if os.path.isfile(chemin) else ""
-    # TOUT maillon de PROP-BEB compte, joué ou non (superviseur R-759 du 20-11-2026, D4 : le code s'aligne sur la
-    # phrase) : NON JOUÉ — sabotage, chaîne arrêtée, tri vide, garde — ou EN ÉCHEC rougit. Seuls les maillons de
-    # PROP-BEB-X (« · » dans le nom) sont ailleurs : BEB-REFUS les tient.
-    for nom, etat, motif in maillons:
-        if " · " in nom:
-            continue
+        if chemin not in lus_une_fois:
+            if os.path.isdir(chemin):
+                lus_une_fois[chemin] = "\n".join(texte_de(os.path.join(chemin, x)) for x in sorted(os.listdir(chemin)))
+            else:
+                lus_une_fois[chemin] = open(chemin, encoding="utf-8", errors="replace").read() if os.path.isfile(
+                    chemin) else ""
+        return lus_une_fois[chemin]
+
+    def porte(nom_complet, nom, f):
+        """Dit si le maillon nomme la fiche f dans sa sortie ou dans ce qu'il écrit pour elle. [rend: 1]
+        ① RÔLE — le témoin de passage d'une fiche. ② CONTEXTE D'APPEL — BEB-PASSE, BEB-SILENCE. ③ ENTRÉE — le nom
+        complet (clé de `sorties`), le nom de base, la fiche. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen.
+        ⑥ TRAITEMENT — `nommee`. ⑦ UNITÉ — —. ⑧ POURQUOI — A-923 : « chaque étape laisse sa preuve ». ⑨ CE QUI CLOCHE —
+        —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+        return nommee(sorties.get(nom_complet, ""), f) or nommee(texte_de(fichiers_du_maillon(nom, f)), f)
+
+    # LE RADAR NE NOMME QU'UNE FICHE QUI A DES OPÉRATIONS (audit_ecosysteme ③ : « l'univers déclaré correspond-il aux
+    # valeurs réellement jouées ? ») : une fiche sans trade — univers entier sorti de l'indice (FABF seule,
+    # passage 46802096403 : PROP-C048, C070, C102, C081, C147, C193) — n'y paraît pas, et c'est juste
+    # (le JOURNAL DES TRADES seulement : une position en attente, jamais entrée, ne le fait pas nommer — essai local 8,
+    # PROP-C070, univers FABF seule, achats refusés après la sortie de l'indice)
+    avec_operations = {x.get("strategie") for x in trades}
+    NOMME_SEULEMENT_AVEC_OPERATIONS = ("radar audit_ecosysteme",)
+    base_de = {}                     # {nom complet : (nom de base, fiche ou None pour un maillon commun)}
+    for m in maillons:
+        f = fiche_de.get(m[0])
+        base_de[m[0]] = (m[0].rsplit(" · ", 1)[0] if f and f != BEB_FICHE else m[0], f)
+    arrets_motives = [m for m in maillons if m[1] == "ARRÊT MOTIVÉ"]
+    # BEB-PASSE : CHAQUE fiche conforme passe chaque maillon de SA moulinette (un ARRÊT MOTIVÉ au juge, seulement pour
+    # une fiche des centaines : voir la boucle de la moulinette) et chaque maillon commun la nomme ; tout maillon non
+    # joué, en échec ou qui lève rougit. Les maillons des fiches refusées sont ailleurs : BEB-REFUS les tient.
+    for f, m in sorted(non_conformes.items()):
         n["BEB-PASSE"] += 1
+        prop["BEB-PASSE"].append("%s : le générateur a tiré une fiche que le contrat refuse (%s)" % (f, m[0][:150]))
+    for nom, etat, motif in maillons:
+        nb, f = base_de.get(nom, (nom, None))
+        if f in refusees:
+            continue
+        pour = [f] if f else du_soir
+        n["BEB-PASSE"] += len(pour)
+        if etat in ("ARRÊT MOTIVÉ", "ÉCART CONNU") and f and f != BEB_FICHE:
+            continue
         if etat != "JOUÉ":
             prop["BEB-PASSE"].append("%s : %s — %s" % (nom, etat, motif[:200]))
             continue
-        if nom in MAILLONS_SANS_FICHE:          # sa propriété propre le tient (MAILLONS_SANS_FICHE)
+        if nb in MAILLONS_SANS_FICHE:          # sa propriété propre le tient (MAILLONS_SANS_FICHE)
             continue
-        if nom not in MAILLONS_A_FICHE:
+        if nb not in MAILLONS_A_FICHE:
             prop["BEB-PASSE"].append("%s : maillon déclaré nulle part (MAILLONS_A_FICHE, MAILLONS_SANS_FICHE)" % nom)
             continue
-        if not (nommee(sorties.get(nom, ""), BEB_FICHE) or nommee(texte_de(fichiers_du_maillon.get(nom)), BEB_FICHE)):
-            prop["BEB-PASSE"].append("%s : %s absente de sa sortie et de ce qu'il écrit" % (nom, BEB_FICHE))
-    # BEB-REFUS : la fiche refusée l'est au maillon ⓪ PREPARER, sur la PHRASE EXACTE du contrat pour la case tp, et
-    # nulle part plus loin (superviseur R-759 du 20-11-2026 : jamais une sous-chaîne comme « tp », que « sortie » ou un
-    # Traceback contiendraient). La phrase attendue vient du contrat lui-même (CONTRATS.manques_du_contrat, R-708),
-    # préfixée comme PREPARER l'écrit (PREPARER_LES_VARIABLES… l.529 : « contrat de stratégie (A-923) — »), précédée
-    # de « · » ; elle doit être une ligne ENTIÈRE de la sortie de ⓪, et cette sortie ne porte aucun Traceback.
-    n["BEB-REFUS"] += 1
-    nom0x = "⓪ PREPARER · %s" % BEB_REFUSEE
-    e0x = etat_de.get(nom0x)
-    voulues = ["· contrat de stratégie (A-923) — " + m for m in CT.manques_du_contrat(fiches[BEB_REFUSEE], R, J=J)
-               if m.startswith("tp : ")]
-    lignes0x = [l.strip() for l in sorties.get(nom0x, "").splitlines()]
-    if e0x != "EN ÉCHEC" or not voulues or TRACEBACK in sorties.get(nom0x, "") or not any(
-            v in lignes0x for v in voulues):
-        prop["BEB-REFUS"].append("%s : ⓪ %s ; phrase(s) du contrat attendue(s) %s ; refus %s" % (
-            BEB_REFUSEE, e0x, voulues[:1] or "AUCUNE (le contrat ne refuse pas tp)", [r for r in refus][:1]))
-    if any(etat_de.get(x) == "JOUÉ" for x in etat_de if x.endswith(BEB_REFUSEE) and not x.startswith("⓪")):
-        prop["BEB-REFUS"].append("%s passe un maillon après son refus" % BEB_REFUSEE)
-    # BEB-SILENCE : entre deux maillons JOUÉS consécutifs, la fiche ne disparaît pas sans refus nommé
-    joues = [m[0] for m in maillons if m[1] == "JOUÉ" and " · " not in m[0] and m[0] in MAILLONS_A_FICHE]
-    for a, b in zip(joues, joues[1:]):
-        n["BEB-SILENCE"] += 1
-        if nommee(sorties.get(a, "") + texte_de(fichiers_du_maillon.get(a)), BEB_FICHE) and not (
-                nommee(sorties.get(b, "") + texte_de(fichiers_du_maillon.get(b)), BEB_FICHE)):
-            prop["BEB-SILENCE"].append("%s → %s : %s disparaît sans refus nommé" % (a, b, BEB_FICHE))
-        # LE NOM NE SUFFIT PAS (S-BEB6, mesuré le 21-11-2026) : un maillon qui recopie le journal des trades nomme
-        # encore la fiche après qu'elle a quitté le registre. Le maillon b la REÇOIT s'il l'a trouvée au registre
-        # qu'il lit ; l'avoir eue en a et plus en b, c'est la perdre en silence.
-        if au_registre.get(a) and not au_registre.get(b):
-            prop["BEB-SILENCE"].append("%s → %s : %s sort du registre des stratégies sans refus nommé" % (
-                a, b, BEB_FICHE))
-    # BEB-GAIN : des trades « un jeton » clôturés par le teneur ; la mesure, si elle a tourné, porte leur somme ; le
-    # cockpit affiche CHAQUE trade sur une ligne qui nomme la fiche, avec le gain écrit au journal (chiffres comparés
-    # après retrait des espaces et virgule lue comme point : « -2 697,00 € » ↔ « -2697.00 » ; rien n'est recalculé).
-    n["BEB-GAIN"] += 1
-    if gain is None:
-        prop["BEB-GAIN"].append("aucun trade un jeton clôturé de %s en %d soirs" % (BEB_FICHE, len(soirs)))
-    else:
+        for g in pour:
+            if nb in NOMME_SEULEMENT_AVEC_OPERATIONS and g not in avec_operations:
+                continue
+            if not porte(nom, nb, g):
+                prop["BEB-PASSE"].append("%s : %s absente de sa sortie et de ce qu'il écrit" % (nom, g))
+    # BEB-REFUS : chaque fiche refusée l'est au maillon ⓪ PREPARER, sur une PHRASE EXACTE du contrat (pour PROP-BEB-X,
+    # celle de la case tp, superviseur R-759 du 20-11-2026 : jamais une sous-chaîne comme « tp », que « sortie » ou un
+    # Traceback contiendraient), et nulle part plus loin. La phrase attendue vient du contrat lui-même
+    # (CONTRATS.manques_du_contrat, R-708), préfixée comme PREPARER l'écrit (PREPARER_LES_VARIABLES… : « contrat de
+    # stratégie (A-923) — »), précédée de « · » ; elle doit être une ligne ENTIÈRE de la sortie de ⓪, sans Traceback.
+    for fx in refusees:
+        n["BEB-REFUS"] += 1
+        nom0x = "⓪ PREPARER · %s" % fx
+        e0x = etat_de.get(nom0x)
+        voulues = ["· contrat de stratégie (A-923) — " + m for m in CT.manques_du_contrat(fiches[fx], R, J=J)
+                   if fx != BEB_REFUSEE or m.startswith("tp : ")]
+        lignes0x = [l.strip() for l in sorties.get(nom0x, "").splitlines()]
+        if e0x != "EN ÉCHEC" or not voulues or TRACEBACK in sorties.get(nom0x, "") or not any(
+                v in lignes0x for v in voulues):
+            prop["BEB-REFUS"].append("%s : ⓪ %s ; phrase(s) du contrat attendue(s) %s ; refus %s" % (
+                fx, e0x, voulues[:1] or "AUCUNE (le contrat ne refuse pas la fiche)",
+                [r for r in refus if r["fiche"] == fx][:1]))
+        if any(etat_de.get(x) == "JOUÉ" for x in etat_de if x.endswith(" · " + fx) and not x.startswith("⓪")):
+            prop["BEB-REFUS"].append("%s passe un maillon après son refus" % fx)
+    # BEB-SILENCE : pour CHAQUE fiche conforme, entre deux maillons JOUÉS consécutifs de SA chaîne (sa moulinette, puis
+    # les maillons communs), la fiche ne disparaît pas sans refus nommé
+    for f in conformes:
+        joues = [m[0] for m in maillons if m[1] == "JOUÉ" and base_de[m[0]][1] in ((f, None) if f in du_soir else (f,))
+                 and base_de[m[0]][0] in MAILLONS_A_FICHE and not (
+                     base_de[m[0]][0] in NOMME_SEULEMENT_AVEC_OPERATIONS and f not in avec_operations)]
+        for a, b in zip(joues, joues[1:]):
+            n["BEB-SILENCE"] += 1
+            if porte(a, base_de[a][0], f) and not porte(b, base_de[b][0], f):
+                prop["BEB-SILENCE"].append("%s → %s : %s disparaît sans refus nommé" % (a, b, f))
+            # LE NOM NE SUFFIT PAS (S-BEB6, mesuré le 21-11-2026) : un maillon qui recopie le journal des trades nomme
+            # encore la fiche après qu'elle a quitté le registre. Le maillon b la REÇOIT s'il l'a trouvée au registre
+            # qu'il lit ; l'avoir eue en a et plus en b, c'est la perdre en silence.
+            if au_registre.get((a, f)) and not au_registre.get((b, f)):
+                prop["BEB-SILENCE"].append("%s → %s : %s sort du registre des stratégies sans refus nommé" % (a, b, f))
+    # BEB-GAIN : PROP-BEB doit clôturer des trades « un jeton » ; pour CHAQUE fiche conforme qui en clôture, la mesure,
+    # si elle a tourné, porte leur somme, et le cockpit affiche CHAQUE trade sur une ligne qui nomme la fiche, avec le
+    # gain écrit au journal (chiffres comparés après retrait des espaces et virgule lue comme point : « -2 697,00 € »
+    # ↔ « -2697.00 » ; rien n'est recalculé).
+    page = texte_de(fichiers_du_maillon("cockpit PUBLIER_LE_SITE", BEB_FICHE))
+    rangs = []
+    for bout in page.split("<tr")[1:]:
+        t = re.sub(r"<[^>]*>", "|", bout)
+        rangs.append("".join(t.split()).replace(" ", "").replace(" ", "").replace(",", "."))
+    mes = texte_de(fichiers_du_maillon("mesure MESURER_LA_PERFORMANCE", BEB_FICHE)).splitlines()
+    gains = {}
+    for f in conformes:
+        miens_f = [t for t in trades if t.get("strategie") == f and t.get("comptabilite") == CT.UN_JETON]
+        if f == BEB_FICHE:
+            n["BEB-GAIN"] += 1
+            if not miens_f:
+                prop["BEB-GAIN"].append("aucun trade un jeton clôturé de %s en %d soirs" % (BEB_FICHE, len(soirs)))
+        if not miens_f:
+            continue
+        if f != BEB_FICHE:
+            n["BEB-GAIN"] += 1
+        gains[f] = sum(float(t["pnl_net_eur"]) for t in miens_f)
         if etat_de.get("mesure MESURER_LA_PERFORMANCE") == "JOUÉ":
-            mes = texte_de(fichiers_du_maillon["mesure MESURER_LA_PERFORMANCE"])
-            if not any(nommee(l, BEB_FICHE) and "%.2f" % gain in l for l in mes.splitlines()):
-                prop["BEB-GAIN"].append("mesure : somme %.2f € de %s introuvable" % (gain, BEB_FICHE))
-        page = texte_de(fichiers_du_maillon["cockpit PUBLIER_LE_SITE"])
-        rangs = []
-        for bout in page.split("<tr")[1:]:
-            t = __import__("re").sub(r"<[^>]*>", "|", bout)
-            rangs.append("".join(t.split()).replace("\u202f", "").replace("\u00a0", "").replace(",", "."))
-        for tr in miens:
-            voulu = "%s·unjeton" % BEB_FICHE
+            if not any(nommee(l, f) and "%.2f" % gains[f] in l for l in mes):
+                prop["BEB-GAIN"].append("mesure : somme %.2f € de %s introuvable" % (gains[f], f))
+        voulu = "%s·unjeton" % f
+        for tr in miens_f:
             if not any(voulu in r and tr["pnl_net_eur"] in r and tr["date_sortie"] in r for r in rangs):
                 prop["BEB-GAIN"].append("cockpit : le trade %s %s du %s (%s €) n'a pas de ligne « %s » avec ce gain" % (
-                    BEB_FICHE, tr["valeur"], tr["date_sortie"], tr["pnl_net_eur"], voulu))
-    # BEB-SIGNAL (A-952) : CHAQUE soir, le détecteur a joué (code 0, aucun Traceback), sa sortie nomme PROP-BEB parmi
-    # les fiches suivies et ne la met jamais à part ; un soir où il n'a pas joué ROUGIT (superviseur R-759 du
-    # 20-11-2026 : un plantage après « ÉTALONNAGE DÉSIGNÉ » passait vert) ; aucun soir → NON MESURÉE.
+                    f, tr["valeur"], tr["date_sortie"], tr["pnl_net_eur"], voulu))
+    # BEB-SIGNAL (A-952) : CHAQUE soir, le détecteur a joué (code 0, aucun Traceback), sa sortie nomme CHAQUE fiche
+    # conforme parmi les fiches suivies et n'en met aucune à part ; un soir où il n'a pas joué ROUGIT (superviseur
+    # R-759 du 20-11-2026 : un plantage après « ÉTALONNAGE DÉSIGNÉ » passait vert) ; aucun soir → NON MESURÉE.
     for e in etats_soir.get("signaux DETECTER_LES_SIGNAUX_GITHUB", []):
         n["BEB-SIGNAL"] += 1
         if e[0] != "JOUÉ" or TRACEBACK in e[2]:
             prop["BEB-SIGNAL"].append("détecteur %s : %s" % (e[0], e[1][:200]))
             continue
-        a_part = [l.strip() for l in e[2].splitlines() if nommee(l, BEB_FICHE) and "MISE À PART" in l]
-        if a_part or "ÉTALONNAGE DÉSIGNÉ" not in e[2] or not any(
-                nommee(l, BEB_FICHE) for l in e[2].splitlines() if "fiches suivies" in l):
-            prop["BEB-SIGNAL"].append(" | ".join(a_part)[:200] or "étalon non annoncé, ou %s non suivie" % BEB_FICHE)
+        suivies = " ".join(l for l in e[2].splitlines() if "fiches suivies" in l)
+        if "ÉTALONNAGE DÉSIGNÉ" not in e[2]:
+            prop["BEB-SIGNAL"].append("étalon non annoncé")
+        for f in du_soir:
+            a_part = [l.strip() for l in e[2].splitlines() if nommee(l, f) and "MISE À PART" in l]
+            if a_part or not nommee(suivies, f):
+                prop["BEB-SIGNAL"].append(" | ".join(a_part)[:200] or "%s non suivie par le détecteur" % f)
     # LE DÉTECTEUR ET LA FICHE CONFORME : ce qu'il en dit (mise à part, faute d'étalon pour son module) est un REFUS d'une
     # fiche conforme, rapporté tel quel (A-923 : la liste des maillons où une stratégie conforme est refusée)
     dit = sorted({l.strip() for l in sorties.get("signaux DETECTER_LES_SIGNAUX_GITHUB", "").splitlines()
                   if nommee(l, BEB_FICHE)})
     if dit:
         refus.append({"maillon": "signaux DETECTER_LES_SIGNAUX_GITHUB", "fiche": BEB_FICHE, "motif": " | ".join(dit)[:300]})
-    # BEB-COMPO : aucun ACHAT (date d'entrée écrite) de BEB_SORTIE après sa sortie de l'indice, ET le teneur a dit au
-    # moins une fois « ACHAT REFUSE » pour elle : sans ce refus nommé, la composition n'aurait pas été éprouvée.
+    # BEB-COMPO : aucun ACHAT (date d'entrée écrite) de BEB_SORTIE après sa sortie de l'indice, pour AUCUNE fiche
+    # conforme, ET le teneur a dit au moins une fois « ACHAT REFUSE » pour PROP-BEB : sans ce refus nommé, la composition
+    # n'aurait pas été éprouvée.
     n["BEB-COMPO"] += 1
     _e, pos = lire_csv(os.path.join(R, POS)) if os.path.isfile(os.path.join(R, POS)) else ([], [])
     onglet_sortie = "FABRIQUEE_%s" % BEB_SORTIE[-1]
-    apres = [x for x in pos + trades if x.get("strategie") == BEB_FICHE and
+    apres = [x for x in pos + trades if x.get("strategie") in conformes and
              mnemo_onglet.get((x.get("valeur") or "").strip().upper()) == BEB_SORTIE and
              (x.get("date_entree") or "").strip() > BEB_SORTIE_LE]
     if apres:
-        prop["BEB-COMPO"].append("%d position(s) ou trade(s) sur %s achetés après sa sortie de l'indice (%s)" % (
-            len(apres), BEB_SORTIE, BEB_SORTIE_LE))
+        prop["BEB-COMPO"].append("%d position(s) ou trade(s) sur %s achetés après sa sortie de l'indice (%s) : %s" % (
+            len(apres), BEB_SORTIE, BEB_SORTIE_LE, sorted({x.get("strategie") for x in apres})[:5]))
     refus_compo = [l.strip() for l in sorties.get("positions TENIR_LES_POSITIONS", "").splitlines()
                    if "ACHAT REFUSE %s %s" % (BEB_FICHE, onglet_sortie) in l]
     if not refus_compo:
@@ -3273,10 +4044,29 @@ def beb(R, racine, sabotage):
     else:
         refus.append({"maillon": "positions TENIR_LES_POSITIONS (composition)", "fiche": BEB_FICHE,
                       "motif": "%d refus, dont : %s" % (len(refus_compo), refus_compo[0][:240])})
+    # BEB-UNIVERS (E1) : CHAQUE position ou trade d'une fiche conforme porte une valeur de SON univers, et jamais plus
+    # d'une position « un jeton » ouverte à la fois par fiche (R-201 : un jeton par stratégie) — mesuré sur les
+    # positions ouvertes du dernier soir et sur les trades clos (entrée avant la sortie du précédent = chevauchement)
+    for f in conformes:
+        a_moi = [x for x in pos + trades if x.get("strategie") == f]
+        n["BEB-UNIVERS"] += len(a_moi)
+        hors = [x for x in a_moi if mnemo_onglet.get((x.get("valeur") or "").strip().upper()) not in univers_de[f]]
+        if hors:
+            prop["BEB-UNIVERS"].append("%s : %d position(s) ou trade(s) hors de son univers %s (%s)" % (
+                f, len(hors), univers_de[f], hors[0].get("valeur")))
+        jetons = sorted((x["date_entree"].strip(), (x.get("date_sortie") or "").strip() or "9999-99-99")
+                        for x in a_moi if x.get("comptabilite") == CT.UN_JETON and (x.get("date_entree") or "").strip())
+        for (e1, s1), (e2, _s2) in zip(jetons, jetons[1:]):
+            if e2 and e2 < s1:
+                prop["BEB-UNIVERS"].append("%s : deux positions un jeton en même temps (%s→%s puis %s)" % (
+                    f, e1, s1, e2))
+                break
     etats = {p: ["ROUGE" if prop[p] else ("VERT" if n[p] else "NON MESURÉE"),
                  "%d mesure(s) ; %s" % (n[p], apercu_des_defauts(prop[p]))] for p in PROPRIETES_BEB}
-    etats["BEB-GAIN"][1] += " · %d trade(s) de %s, gain un jeton %s €" % (len(miens), BEB_FICHE,
-                                                                          "—" if gain is None else "%.2f" % gain)
+    etats["BEB-GAIN"][1] += " · %d fiche(s) avec trades clos ; %s : gain un jeton %s €" % (
+        len(gains), BEB_FICHE, "—" if BEB_FICHE not in gains else "%.2f" % gains[BEB_FICHE])
+    etats["BEB-PASSE"][1] += " · %d fiche(s) conforme(s), %d arrêt(s) motivé(s) au juge (tri vide) · %s" % (
+        len(conformes), len(arrets_motives), talent_vu)
     print(json.dumps({"maillons": maillons, "proprietes": etats, "refus": refus}, ensure_ascii=False))
 
 
@@ -3307,7 +4097,7 @@ BLOCAGES_LEVES_PAR_A952 = (
      "s'il est absent) — la référence Google depuis 2000 ; la séance du soir est donc écrite au maître PAR L'ÉPREUVE"),
 )
 PROPRIETES_BEB = ("BEB-GARDE", "BEB-A945", "BEB-PASSE", "BEB-REFUS", "BEB-SILENCE", "BEB-GAIN", "BEB-COMPO",
-                  "BEB-SIGNAL", "BEB-VERSEMENT")
+                  "BEB-SIGNAL", "BEB-VERSEMENT", "BEB-UNIVERS")
 # LES MAILLONS QUI REÇOIVENT DES FICHES, écrits UNE fois, chacun avec sa raison : BEB-PASSE y exige la fiche nommée,
 # BEB-SILENCE ne regarde qu'entre eux. Un maillon qui n'est ni ici ni dans MAILLONS_SANS_FICHE ROUGIT BEB-PASSE : un
 # maillon ajouté plus tard ne peut pas échapper au contrôle en silence. Décision technique du Chat du 20-11-2026 (pas
@@ -3333,23 +4123,28 @@ MAILLONS_A_FICHE = {
 # BEB-PASSE / BEB-SILENCE le rougissaient par construction (mesuré le 20-11-2026 sur travail-a952-3).
 MAILLONS_SANS_FICHE = {"versement TENIR_L_HISTORIQUE": "BEB-VERSEMENT"}
 ENONCES.update({
+    "BEB-UNIVERS": "(E1) chaque position ou trade d'une fiche conforme porte une valeur de SON univers, et une fiche "
+                   "n'a jamais deux positions « un jeton » ouvertes en même temps",
     "BEB-GARDE": "la garde A-945 de chaque processus est calibrée (une lecture du dépôt réel refusée, une de R permise, "
                  "une lecture par un lien symbolique vers le dépôt refusée)",
     "BEB-A945": "aucun programme Python du circuit ne lit le dépôt réel, ni directement ni par un lien symbolique "
                 "(garde par chemin RÉSOLU) ; hors de programmes/, R ne partage aucun fichier avec le dépôt (contrôle "
                 "de `fabriquer_r`) — la garde ne voit pas un sous-processus non Python (git, cat)",
-    "BEB-PASSE": "la fiche conforme passe chaque maillon en ligne de commande, et chaque maillon à fiche la nomme "
+    "BEB-PASSE": "la fiche conforme (avec « --centaines », CHAQUE fiche conforme tirée) passe chaque maillon en "
+                 "ligne de commande, et chaque maillon à fiche la nomme ; une fiche tirée dont le tri ne retient "
+                 "aucune version s'arrête au juge sur la ligne du tri, citée (ARRÊT MOTIVÉ), jamais PROP-BEB ; "
                  "(le versement, sans fiche, est tenu par BEB-VERSEMENT) ; tout maillon non joué "
                  "(sabotage compris) ou en échec rougit, et un maillon qui lève (Traceback) est en échec",
     "BEB-REFUS": "la fiche non conforme est refusée au maillon ⓪ PREPARER sur la phrase EXACTE du contrat pour la "
-                 "case tp, et ne passe rien après",
+                 "case tp (avec « --centaines », chaque fiche mutée sur une phrase exacte du contrat), et ne passe "
+                 "rien après",
     "BEB-SILENCE": "aucune fiche conforme ne disparaît en silence entre deux maillons joués : ni de ce qu'ils "
                    "disent et écrivent, ni du registre des stratégies qu'ils lisent",
     "BEB-GAIN": "le teneur clôture des trades « un jeton » de la fiche ; le cockpit affiche chacun avec le gain écrit "
                 "au journal ; la mesure, si elle a tourné, porte leur somme",
     "BEB-COMPO": "aucune position n'entre sur une valeur après sa sortie de l'indice fabriqué (composition)",
     "BEB-SIGNAL": "chaque soir, le détecteur JOUE (code 0, aucun Traceback), calibre le module de PROP-BEB sur "
-                  "l'étalon désigné (A-952) et ne la met jamais à part",
+                  "l'étalon désigné (A-952), suit CHAQUE fiche conforme et n'en met jamais une à part",
     "BEB-VERSEMENT": "chaque soir, le versement sort en 0 sans Traceback ; la séance fabriquée du jour est au cours "
                      "maître de R pour TOUTES les valeurs, une fois ; aucune ligne antérieure n'a changé, disparu ni "
                      "doublé (empreinte du multiset avant et après) ; « --verifier » sort ensuite en 0 sans Traceback",
@@ -3391,7 +4186,122 @@ SABOTAGES_BEB = (
     # code 0, aucun Traceback, rien écrit. `etat_d_un_lancement` le range « JOUÉ » (son ⑨) ; BEB-SIGNAL doit rougir
     # sur l'étalon non annoncé. S-BEB16 et S-BEB17 couvrent le détecteur qui LÈVE ; celui-ci, celui qui se tait.
     ("S-BEB25 le détecteur sort en 0 sans rien faire (effondré en silence)", "BEB-SIGNAL", "detecteur-muet"),
+    # S-BEB26 (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑥) : LA GARDE E4-2 GARDÉE
+    # VISIBLE DANS LA CHAÎNE. ATTENDU — ③ TRIER EN ÉCHEC, « ARRÊT (E4-2) … n'est pas un nombre », et ④ juge NON JOUÉ
+    # (« la chaîne ne se saute pas », A-919) ; BEB-PASSE rougit. C'est la sortie réelle du passage GitHub 47461819801
+    # (R-732), où la largeur manquait à toutes les tranches. Le motif exact est confronté par `garde_e42_vue` en plus de
+    # la propriété. RÉUNION 10 (superviseur R-759 REU10 §2, « DE FOND ») : depuis que le vrai fichier des seuils porte
+    # « 0,50 » (654d26e63), « ne pas poser » ne retirait plus rien (sortie du passage 47487732262 : « garde E4-2 vue :
+    # NON — ③ [['JOUÉ', 'code 0']] ») : la ligne de R est désormais RÉÉCRITE à « EN ATTENTE » (ETAT_DE_LA_LARGEUR).
+    ("S-BEB26 largeur remise « EN ATTENTE » dans R : la garde E4-2 de ③ TRIER rend 1, ④ juge NON JOUÉ", "BEB-PASSE",
+     "largeur-en-attente"),
+    # S-BEB27 (superviseur R-759 REU10 §1-6, « mandat inversé — contre la cécité ») : un témoin qui bat nettement le
+    # hasard laisserait passer une chaîne qui N'APPLIQUE PAS le filtre large. La ligne de R réécrite à 0,004 < 1/199 :
+    # DÉL-D38 écarte toute version. ATTENDU — ③ TRIER de PROP-BEB code 0, RETENUES 0, toutes écartées à la barre
+    # « filtre large » ; ④ juge non lancé → BEB-PASSE rouge ; `filtre_e42_vu` confronte le motif.
+    ("S-BEB27 largeur trop étroite dans R (0,004) : ③ TRIER écarte tout au filtre large, ④ juge NON JOUÉ", "BEB-PASSE",
+     "largeur-etroite"),
 )
+# L'ÉTAT DE LA LARGEUR DANS R, par geste de sabotage (`poser_la_largeur_d_essai_dans`) ; tout autre passage : « poser »
+ETAT_DE_LA_LARGEUR = {"largeur-en-attente": "en-attente", "largeur-etroite": "largeur:0,004"}
+# LE MOTIF CHERCHÉ PAR `filtre_e42_vu`, CALIBRÉ (R-732) sur deux sorties RÉELLES de ③ TRIER, ligne « ÉCARTÉES PAR
+# BARRE » : la première, la chaîne de 621e71dbb (PROP-BEB « toujours », le cas du passage GitHub 47487732262 où les
+# deux versions étaient écartées par la largeur) rejouée en local avec le TRIER de la réunion 10, le 05-12-2026 — doit
+# être PRISE ; la seconde, PROP-BEB réparée (talent planté), sortie verte du même jour — doit ÊTRE LAISSÉE.
+MOTIF_DU_FILTRE_LARGE = re.compile(r"ÉCARTÉES PAR BARRE .*· filtre large (\d+) · somme (\d+) · écartées (\d+)")
+CALIBRAGE_DU_FILTRE_LARGE = (
+    ("ÉCARTÉES PAR BARRE (la première qui écarte, dans l'ordre du jugement) : non mesurable 0 · E4-3 (type de marché "
+     "perdant) 0 · gain (critère du tri) 0 · p70 < 1/N 0 · filtre large 2 · somme 2 · écartées 2", True),
+    ("ÉCARTÉES PAR BARRE (la première qui écarte, dans l'ordre du jugement) : non mesurable 0 · E4-3 (type de marché "
+     "perdant) 0 · gain (critère du tri) 0 · p70 < 1/N 0 · filtre large 0 · somme 0 · écartées 0", False),
+)
+
+
+def tout_au_filtre_large(texte):
+    """Dit si un texte porte la ligne « ÉCARTÉES PAR BARRE » de TRIER où AU MOINS une version, et TOUTES les écartées,
+    le sont à la barre du filtre large.
+    ① RÔLE — le motif de `filtre_e42_vu`, calibré. ② CONTEXTE D'APPEL — `filtre_e42_vu` ; son propre calibrage.
+    ③ ENTRÉE — un texte. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT — chercher
+    MOTIF_DU_FILTRE_LARGE ; vrai si filtre large = somme = écartées ≥ 1. ⑦ UNITÉ — versions. ⑧ POURQUOI — S-BEB27 doit
+    rougir PAR le filtre large, pas par une autre barre (superviseur R-759 REU10 §1-6). ⑨ CE QUI CLOCHE — le motif
+    dépend du libellé « filtre large » de TRIER (BARRE_FILTRE_LARGE) : un libellé changé y fait échouer le calibrage,
+    bruyamment. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    m = MOTIF_DU_FILTRE_LARGE.search(texte or "")
+    return bool(m) and int(m.group(1)) >= 1 and int(m.group(1)) == int(m.group(2)) == int(m.group(3))
+
+
+def filtre_e42_vu(maillons):
+    """Dit si les maillons d'un passage montrent le filtre large de TRIER appliqué à PROP-BEB (S-BEB27).
+    ① RÔLE — la confrontation de S-BEB27, comme `garde_e42_vue` pour S-BEB26 (superviseur R-759 REU10 §1-6).
+    ② CONTEXTE D'APPEL — `main_bout_en_bout`, sous S-BEB27. ③ ENTRÉE — la liste des maillons [nom, état, motif].
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : vrai/faux, le détail. [rend: 2] ⑥ TRAITEMENT — ① calibrer
+    `tout_au_filtre_large` sur CALIBRAGE_DU_FILTRE_LARGE (un cas pris, un cas laissé), sinon RuntimeError · ② ③ TRIER
+    de PROP-BEB JOUÉ (code 0) ; ④ juge de PROP-BEB NON JOUÉ, son motif portant la ligne du tri où toutes les écartées
+    le sont au filtre large. ⑦ UNITÉ — —. ⑧ POURQUOI — une propriété rouge ne dit pas POURQUOI : le tri peut se vider
+    par une autre barre. ⑨ CE QUI CLOCHE — le motif du juge est celui que `beb` y recopie de la sortie de TRIER ; une
+    p_hasard_70 FAUSSE écrite par JOUER (par exemple toujours 0) n'est PAS vue ici : c'est le rôle des épreuves E2
+    d'E4-2 (le calcul), la chaîne prouve le BRANCHEMENT. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main ou lève.
+    [sort: non]"""
+    for texte, attendu in CALIBRAGE_DU_FILTRE_LARGE:
+        if tout_au_filtre_large(texte) != attendu:
+            raise RuntimeError("motif du filtre large non calibré (%s attendu sur %r)" % (attendu, texte[-60:]))
+    tri = [m for m in maillons if m[0] == "③ TRIER_LES_VARIANTES"]
+    juge = [m for m in maillons if m[0] == "④ juge (ENCHAINER juger)"]
+    vu = (len(tri) == 1 and tri[0][1] == "JOUÉ" and len(juge) == 1 and juge[0][1] == "NON JOUÉ" and
+          tout_au_filtre_large(juge[0][2]))
+    return vu, "③ %s · ④ %s" % ([m[1:] for m in tri][:1], [m[1:] for m in juge][:1])
+
+
+def maillon_vise(geste):
+    """Décode un geste de sabotage qui RETIRE un maillon : « cent-sans-<mot> » (la victime des centaines) ou
+    « sans-<mot> » (PROP-BEB).
+    ① RÔLE — LA lecture d'un geste « sans- », partagée par celui qui EXÉCUTE le geste (`beb`) et celui qui JUGE sa
+    probance (`main_bout_en_bout`) — superviseur R-759 REU10 §3 (R-708 : deux lectures d'une même chose divergent).
+    ② CONTEXTE D'APPEL — `beb` (moulinette, juge, soirs, fin) ; `main_bout_en_bout` (probance). ③ ENTRÉE — le geste
+    (troisième champ de SABOTAGES_BEB / SABOTAGES_CENT), ou "". ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs :
+    la cible (« victime », BEB_FICHE, ou None si le geste ne retire rien) et le mot qui nomme le maillon (le second mot
+    d'un maillon de la moulinette, « PREPARER », « juge »… ; le premier d'un maillon du soir, « versement »…), "" si
+    None. [rend: 2] ⑥ TRAITEMENT — préfixe « cent-sans- » d'abord (il contient « sans- »), puis « sans- ».
+    ⑦ UNITÉ — —. ⑧ POURQUOI — avant, `beb` découpait le nom en ligne (`nom.split(" ")[1]`) et la probance des
+    sabotages du juge se jugeait par NUMÉRO (« S-CENT ≥ 6 », C5 de ROUGES_REU10 : S-CENT14 compté « du juge » alors
+    qu'il mordait) : une énumération. ⑨ CE QUI CLOCHE — « sans-garde » rend (BEB_FICHE, « garde ») : aucun maillon ne
+    porte ce mot, la probance retombe alors sur la règle de la propriété (voir `main_bout_en_bout`). ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    for prefixe, cible in (("cent-sans-", "victime"), ("sans-", BEB_FICHE)):
+        if (geste or "").startswith(prefixe):
+            return cible, geste[len(prefixe):]
+    return None, ""
+
+
+def fiche_et_mot(nom):
+    """Rend (fiche, mot) d'un nom de maillon : la fiche qu'il porte (None pour un maillon commun du soir ou de la fin)
+    et le mot que `maillon_vise` y lit.
+    ① RÔLE — l'autre bout de `maillon_vise` pour la probance. ② CONTEXTE D'APPEL — `main_bout_en_bout`. ③ ENTRÉE — le
+    nom (« ② JOUER_LES_VERSIONS · PROP-C000 », « ④ juge (ENCHAINER juger) », « versement TENIR_L_HISTORIQUE »).
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — un nom qui commence par un chiffre
+    cerclé (⓪ à ④) est de la moulinette : sa fiche suit « · », PROP-BEB sinon ; son mot est le second ; tout autre nom :
+    fiche None, premier mot. ⑦ UNITÉ — —. ⑧ POURQUOI — `beb` nomme ainsi ses maillons (« sous ») : même lecture.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    mots = nom.split(" ")
+    if mots[0] in ("⓪", "①", "②", "③", "④"):
+        return (nom.rsplit(" · ", 1)[1] if " · " in nom else BEB_FICHE), mots[1]
+    return None, mots[0]
+
+
+def garde_e42_vue(maillons):
+    """Dit si les maillons d'un passage montrent la garde E4-2 de TRIER telle qu'attendue sans largeur d'essai.
+    ① RÔLE — Le cas « sans largeur → TRIER rend 1 » de la chaîne (superviseur R-759 du 05-12-2026, condition ⑥).
+    ② CONTEXTE D'APPEL — `main_bout_en_bout`, sous S-BEB26. ③ ENTRÉE — la liste des maillons [nom, état, motif].
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : vrai/faux, le détail. [rend: 2] ⑥ TRAITEMENT — ③ TRIER de
+    PROP-BEB EN ÉCHEC avec « ARRÊT (E4-2) » et « n'est pas un nombre » dans son motif ; ④ juge de PROP-BEB NON JOUÉ.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — une propriété rouge ne dit pas POURQUOI : S-BEB26 doit rougir PAR la garde E4-2.
+    ⑨ CE QUI CLOCHE — le motif est celui que `noter` garde de la sortie (tronqué) : la ligne ARRÊT est la dernière de
+    TRIER. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    tri = [m for m in maillons if m[0] == "③ TRIER_LES_VARIANTES"]
+    juge = [m for m in maillons if m[0] == "④ juge (ENCHAINER juger)"]
+    vu = (len(tri) == 1 and tri[0][1] == "EN ÉCHEC" and "ARRÊT (E4-2)" in tri[0][2] and "n'est pas un nombre" in
+          tri[0][2] and len(juge) == 1 and juge[0][1] == "NON JOUÉ")
+    return vu, "③ %s · ④ %s" % ([m[1:] for m in tri][:1], [m[1:] for m in juge][:1])
 # LES GESTES SUR UN PROGRAMME : {geste: (programme, texte présent UNE fois — ou None : ajouté à la fin —, remplacement)}.
 # Fait par `saboter_un_programme`, dans R, jamais au dépôt.
 SABOTAGES_DE_PROGRAMME = {
@@ -3420,6 +4330,9 @@ SABOTAGES_DE_PROGRAMME = {
                           '    par_source = {}\n'),
     "detecteur-muet": (DET, 'if __name__ == "__main__":\n    main()\n',
                        'if __name__ == "__main__":\n    sys.exit(0)  # SABOTAGE S-BEB25 : effondré en silence\n'),
+    # S-CENT11 (E1) : le teneur attribue chaque signal à toute fiche, sans regarder son univers
+    "teneur-hors-univers": (TENIR, "            if code and code in univers and (nommees is None or sid in nommees):\n",
+                            "            if code and (nommees is None or sid in nommees):  # SABOTAGE S-CENT11\n"),
     "radar-sort-1": ("programmes/audit_ecosysteme.py", None,
                      "\nimport sys as _sabotage_s_beb19\n_sabotage_s_beb19.exit(1)\n"),
 }
@@ -3455,7 +4368,7 @@ def saboter_un_programme(racine, R, geste):
         raise RuntimeError("sabotage %s : %s partage encore le fichier du dépôt" % (geste, rel))
 
 
-def passage_bout_en_bout(racine, base, fiches, sabotage):
+def passage_bout_en_bout(racine, base, fiches, sabotage, plan=((), ())):
     """Un passage du mode « --bout-en-bout » : fabriquer R (avec les deux fiches de bout en bout), lancer « --beb » en
     processus neuf, effacer R ; rend (maillons, propriétés, refus).
     ① RÔLE — comme `passage_suite`. ② CONTEXTE D'APPEL — `main_bout_en_bout`. ③ ENTRÉE — racine, dossier de base, les
@@ -3463,9 +4376,15 @@ def passage_bout_en_bout(racine, base, fiches, sabotage):
     celles de `fabriquer_r`. ⑤ SORTIE — TROIS valeurs. [rend: 3] ⑥ TRAITEMENT — `fabriquer_r`, VOISINAGE.csv COPIÉ
     (réglage de ⓪, `copier_un_reglage`), contrôle statique `partages_avec_le_reel`, puis le geste du sabotage
     (SABOTAGES_DE_PROGRAMME, ou le lien de S-BEB20 posé APRÈS le contrôle), `lancer_json`. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : un processus neuf par passage. ⑨ CE QUI CLOCHE — —.
-    ⑩ EFFET — écrit puis efface R et la garde. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑩ EFFET — écrit puis efface R et la garde. ⑪ TERMINAISON — rend la main. [sort: non]
+    E1 : `plan` (conformes, refusées des centaines, identifiants) est écrit à côté de R pour `beb` ; vide sans
+    « --centaines ». Sous S-CENT10, la première fiche mutée redevient PROP-BEB sous son propre identifiant."""
     R = os.path.join(base, "R_beb_" + (sabotage or "base"))
     try:
+        if sabotage == "cent-refusee-conforme" and plan[1]:
+            ok = next(f for f in fiches if f["id"] == BEB_FICHE)
+            fiches = [dict(ok, id=f["id"], nom=f["nom"]) if f["id"] == plan[1][0] else f for f in fiches]
+        ecrire_le_plan_des_centaines(R, plan[0], plan[1], len(plan) > 2 and plan[2])
         if sabotage == "refusee-conforme":
             fiches = [dict(f, tp="+4%") if f["id"] == BEB_REFUSEE else f for f in fiches]
         if sabotage == "refusee-sur-sl":          # S-BEB22 : refusée, mais sur sl — BEB-REFUS exige la phrase de tp
@@ -3474,23 +4393,31 @@ def passage_bout_en_bout(racine, base, fiches, sabotage):
             # phrase attendue » rougissait). sl mal signé fait refuser ⓪ ; le geste de SABOTAGES_DE_PROGRAMME de même nom
             # retire, dans R seulement, la phrase de tp de ce que ⓪ écrit.
             fiches = [dict(f, sl="+2%") if f["id"] == BEB_REFUSEE else f for f in fiches]
-        fabriquer_r(racine, R, fiches, durs=sabotage != "liens-symboliques")
+        fabriquer_r(racine, R, fiches, durs=sabotage != "liens-symboliques",
+                    largeur_d_essai=ETAT_DE_LA_LARGEUR.get(sabotage, "poser"))
         shutil.rmtree(dossier_d_etalonnage_beb(R), ignore_errors=True)
         fabriquer_l_etalonnage(racine, dossier_d_etalonnage_beb(R))
         completer_r_pour_l_etalon(racine, R)
         # D3 : une copie, jamais un lien. TOUS les réglages de la moulinette, par PROPRIÉTÉ et non par liste : chaque
-        # fichier de donnees/combinatoires/ qui n'est pas propre à une stratégie (son nom ne finit pas par
-        # « _<identifiant>_E<nn>.csv »). Mesuré le 20-11-2026 : avec VOISINAGE.csv seul, ② JOUER_LES_VERSIONS
+        # fichier de donnees/combinatoires/ qui n'est pas propre à une stratégie (son nom ne porte pas « _E<nn> » suivi
+        # de « .csv » ou d'un « _ » : « _<identifiant>_E<nn>.csv », ou un témoin DATÉ « _<identifiant>_E<nn>_…_<date>.csv »
+        # de REFAIRE_LE_TEMOIN_DES_RESULTATS --dater, réunion 3 ce36a990a, que la garde A-945 refusait comme réglage :
+        # E1 et ProprietesBout, passage 47264611005 ; réunion 6, 04-12-2026 — les réglages copiés restent les trois
+        # d'avant : RECUL_MAXIMUM_DE_LA_FIN, SEUIL_DU_TRI_PROVISOIRE, VOISINAGE, VOISINAGE_DU_JUGE). Mesuré le 20-11-2026 : avec VOISINAGE.csv seul, ② JOUER_LES_VERSIONS
         # s'arrêtait sur « réglage introuvable : donnees/combinatoires/RECUL_MAXIMUM_DE_LA_FIN.csv », une fois
         # le calibrage du juge passé ; ③ TRIER_LES_VARIANTES lit de même SEUIL_DU_TRI_PROVISOIRE.csv.
         for x in sorted(os.listdir(os.path.join(racine, "donnees", "combinatoires"))):
-            if x.endswith(".csv") and not re.search(r"_E\d+\.csv$", x):
+            if x.endswith(".csv") and not re.search(r"_E\d+(?:\.csv$|_)", x):
                 copier_un_reglage(racine, R, "donnees/combinatoires/" + x)
         # emp.py, à la racine du dépôt : programmes/LIRE_LE_CODE.py l'importe depuis le dossier PARENT de programmes/
         # (« import emp as _emp »), et ② JOUER_LES_VERSIONS charge LIRE_LE_CODE. Mesuré le 20-11-2026 : sans lui,
         # « ModuleNotFoundError: No module named 'emp' ». COPIÉ (un lien dur hors de programmes/ serait un partage
         # avec le dépôt, D3), après la même preuve qu'aucune ligne n'a la forme d'un cours.
         copier_un_reglage(racine, R, "emp.py")
+        # A-1258 : les réglages des types de marché (fenêtre, seuils, pas), que DATER_LES_TYPES_DE_MARCHE lit pour figer
+        # les types de l'indice fabriqué de R (`beb`) — un RÉGLAGE copié, après la même preuve qu'aucune ligne n'est un
+        # cours ; sans lui, le figeage s'arrête (DATER ④)
+        copier_un_reglage(racine, R, "donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv")
         fautes = partages_avec_le_reel(racine, R)
         if fautes:
             raise RuntimeError("R partage avec le dépôt réel, hors de programmes/ (A-945, D3) : %s" % fautes[:5])
@@ -3502,17 +4429,22 @@ def passage_bout_en_bout(racine, base, fiches, sabotage):
             os.symlink(os.path.join(racine, "donnees", "BAREME_FRAIS.csv"), ch)
         for x in ("rapports", "gouvernance"):
             os.makedirs(os.path.join(R, x), exist_ok=True)
-        r = lancer_json(["--beb", R, racine] + ([sabotage] if sabotage else []), 3600)
+        # E1 : le délai grandit avec les centaines (mesuré le 02-12-2026 en local : le juge ④ prend 51,5 s par fiche ;
+        # 120 s par fiche en plus de l'heure de PROP-BEB laissent plus du double)
+        r = lancer_json(["--beb", R, racine] + ([sabotage] if sabotage else []), 3600 + 120 * (len(plan[0]) + len(
+            plan[1])))
     finally:
         shutil.rmtree(R, ignore_errors=True)
         shutil.rmtree(os.path.join(base, "garde_a945"), ignore_errors=True)
         shutil.rmtree(dossier_d_etalonnage_beb(R), ignore_errors=True)
+        if os.path.isfile(os.path.join(base, CENT_PLAN)):
+            os.remove(os.path.join(base, CENT_PLAN))
     if "impossible" in r:
         return [], {p: ["NON MESURÉE", "IMPOSSIBLE — %s" % r["impossible"]] for p in PROPRIETES_BEB}, []
     return r["maillons"], r["proprietes"], r["refus"]
 
 
-def main_bout_en_bout(racine, base, saboter, t0):
+def main_bout_en_bout(racine, base, saboter, t0, centaines=None, ecarts_a_part=False, harnais=False):
     """Le déroulé du mode « --bout-en-bout » : passage sans sabotage, tableau des maillons, propriétés, sabotages.
     ① RÔLE — ⑥ de `beb`, rassemblé. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — racine, dossier de base, drapeau des
     sabotages, instant du départ. ④ CONDITIONS D'ENTRÉE — celles de `fabriquer_r`. ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
@@ -3522,21 +4454,84 @@ def main_bout_en_bout(racine, base, saboter, t0):
     tient). Superviseur R-759 du 20-11-2026, D4 : le code s'aligne sur la phrase. ⑨ CE QUI CLOCHE — la collecte (réseau
     ABC), la publication au dépôt public, la météo, CONFRONTER_AUX_CONTRATS et DIRE_LES_PAS_TOMBES ne sont pas tentés
     par ce mode : ils ne figurent pas au tableau des maillons (relu par Cowork le 20-11-2026, consigné).
-    ⑩ EFFET — écrit sous `base`. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ⑩ EFFET — écrit sous `base`. ⑪ TERMINAISON — rend la main. [sort: non]
+    HARNAIS « VICTIME AU TRI VIDE » (`harnais` vrai, option « --harnais-victime-au-tri-vide », avec « --centaines » ;
+    superviseur R-759 REU10 §3-5) : la victime reçoit le signal « jamais » dans une COPIE du plan, et seuls S-CENT6 (④
+    juge retiré pour la victime) et S-CENT14 (détecteur retiré) sont joués. ATTENDU : S-CENT6 NON PROBANT (retirer un
+    juge qui n'était pas joué ne retire rien), S-CENT14 MORD (sa probance ne dépend pas du juge de la victime). Code 0
+    si les deux tiennent, 1 sinon — c'est l'épreuve de la probance par maillon, pas la chaîne.
+    LE HARNAIS EXIGE « --saboter » (M1, 05-12-2026 ; passage public 47505029572) : sans lui, aucun sabotage n'est
+    joué, S-CENT6 et S-CENT14 restent ABSENT/ABSENT et le harnais conclurait « NE TIENT PAS » après tout le passage —
+    un faux rouge qui ne dit pas sa cause. Refus immédiat, code 2 (R-734 : l'épreuve n'a pas pu tourner)."""
+    if harnais and not saboter:
+        print("ÉPREUVE IMPOSSIBLE (R-734) : le harnais exige --saboter")
+        return 2
     try:
         with open(os.path.join(racine, REG), encoding="utf-8-sig") as fh:
             entete = next(csv.reader([fh.readline()]))
         fiches = generer(dict.fromkeys(entete, ""), list(CODES_FAB), jours_ouvres(SUITE_DEBUT, SUITE_FIN)[-1])
         fiches = [f for f in fiches if f["id"] in ("PROP-Q2",)] + fiches_de_bout_en_bout(fiches)
+        plan, sabotages = ((), ()), SABOTAGES_BEB
+        if centaines:                                     # E1 : « --centaines=N [--tranche=k,T] »
+            n_c, (k, t), (ks, ts) = centaines
+            conf, mut = fiches_des_centaines(fiches[-2], n_c)
+            conf = [f for f in conf if rang_de_tirage(f) % t == k - 1]     # par le rang (03-12-2026, E1-D2) :
+            mut = [f for f in mut if rang_de_tirage(f) % t == k - 1]       # identique à [k - 1::t] sans trou
+            a_part = []
+            if ecarts_a_part:
+                sys.path.insert(0, os.path.join(racine, "programmes"))
+                try:
+                    import JUGE_DES_STRATEGIES as J
+                finally:
+                    sys.path.pop(0)
+                a_part = [(f["id"], ecart_connu(f, J)) for f in conf + mut if ecart_connu(f, J)]
+                conf = [f for f in conf if not ecart_connu(f, J)]
+                mut = [f for f in mut if not ecart_connu(f, J)]
+            if harnais and conf:                  # la victime au tri vide, dans une COPIE du plan (REU10 §3-5)
+                conf = [dict(conf[0], reglages_signal=json.dumps({"mode": "jamais"}))] + conf[1:]
+            fiches += conf + mut
+            plan = ([f["id"] for f in conf], [f["id"] for f in mut], ecarts_a_part)
+            sabotages = (SABOTAGES_BEB + SABOTAGES_CENT)[ks - 1::ts]
+            if harnais:                           # les deux sabotages que nomme le superviseur, par leur geste
+                sabotages = tuple(s for s in SABOTAGES_CENT if s[2] in ("cent-sans-juge", "sans-signaux"))
+            print("ÉPREUVE DES CENTAINES (E1 ; A-923, A-1077) — %d fiche(s) conforme(s) tirée(s) au total (graine %d), "
+                  "tranche %d/%d : %d conforme(s) %s … %s et %d mutée(s), en plus de %s et %s ; sabotages, part "
+                  "%d/%d" % (n_c, CENT_GRAINE, k, t, len(conf), conf[0]["id"] if conf else "—",
+                             conf[-1]["id"] if conf else "—", len(mut), BEB_FICHE, BEB_REFUSEE, ks, ts))
+            for code, quoi in ECARTS_CONNUS:
+                qui = [i for i, c in a_part if c == code]
+                if qui:
+                    print("  ÉCART CONNU %s, %d fiche(s) MISE(S) À PART (jamais vert) : %s — %s" % (
+                        code, len(qui), ", ".join(qui), quoi))
         print("ÉPREUVE DE BOUT EN BOUT (A-923, A-945) — %s et %s · dépôt FABRIQUÉ %s → %s · %d soirs en ligne de "
               "commande · rien d'avant 2024, garde A-945 dans chaque processus" % (BEB_FICHE, BEB_REFUSEE, SUITE_DEBUT,
                                                                                  SUITE_FIN, BEB_SOIRS))
         print(calibrer_le_controle_des_partages(racine, base))
-        maillons, final, refus = passage_bout_en_bout(racine, base, fiches, "")
+        maillons, final, refus = passage_bout_en_bout(racine, base, fiches, "", plan)
         rouge = False
+        etats_des_sabotages = {}                          # E1GH : le bilan de la tranche (`ecrire_le_bilan`)
+        def etat_d5(nom, etat):
+            """Dit si le maillon est la ② où E1-D5 a été reconnu (affiché ; ses suites ne le sont pas). [rend: 1]
+            ① RÔLE — l'affichage. ② CONTEXTE D'APPEL — la boucle d'affichage. ③ ENTRÉE — nom, état. ④ —. ⑤ UNE valeur :
+            booléen. ⑥ comparer. ⑦ —. ⑧ lisibilité. ⑨ —. ⑩ aucun. ⑪ rend la main. [sort: non]"""
+            return etat == "ÉCART CONNU" and (nom.startswith("② JOUER_LES_VERSIONS") or nom.startswith("④ juge"))
         print("\n— MAILLONS (mesurés) —")
         for nom, etat, motif in maillons:
+            if centaines and etat in ("JOUÉ", "ÉCART CONNU") and " · PROP-C" in nom and not etat_d5(nom, etat):
+                continue                     # E1 : les centaines JOUÉES sont comptées ci-dessous, pas listées
             print("  %-42s %-9s %s" % (nom, etat, motif[:400]))
+        if centaines:
+            print("  … maillons JOUÉS des fiches des centaines : %d" % sum(
+                1 for m in maillons if m[1] == "JOUÉ" and " · PROP-C" in m[0]))
+        # LE COMPTE ② (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑦ ②) : sous E4-2, p70
+        # < 1/N peut tout écarter sur cours fabriqués. Une tranche dont AUCUNE fiche n'atteint le juge ne peut rien
+        # prouver des sabotages du juge (S-CENT6 et suivants) : ROUGE « NON PROBANT » (R-734).
+        juges = [m for m in maillons if m[0].startswith("④ juge")]
+        retenant = [m for m in juges if m[1] not in ("ARRÊT MOTIVÉ", "NON JOUÉ")]
+        print("\nFICHES DONT LE TRI RETIENT ≥ 1 VERSION (le juge est lancé) : %d sur %d" % (len(retenant), len(juges)))
+        # LA LISTE « SABOTAGES DU JUGE » PAR NUMÉRO (S-CENT ≥ 6) EST SUPPRIMÉE (superviseur R-759 REU10 §3-4) : la
+        # probance d'un sabotage qui retire un maillon se juge, sabotage par sabotage, sur l'état de CE maillon pour
+        # la fiche visée, sans sabotage (`maillon_vise`, `fiche_et_mot`, ci-dessous)
         print("\n— TABLEAU PROPRIÉTÉ × VERDICT (sans sabotage) —")
         for p in PROPRIETES_BEB:
             e, det = final[p]
@@ -3547,36 +4542,336 @@ def main_bout_en_bout(racine, base, saboter, t0):
             print("  %s · %s · %s" % (r["maillon"], r["fiche"], r["motif"][:300]))
         if saboter:
             print("\n— SABOTAGES DE BOUT EN BOUT (chacun doit faire rougir SA propriété) —")
-            for sab in SABOTAGES_BEB:
+            for sab in sabotages:
                 # UNE MORSURE NE PROUVE RIEN SI LA PROPRIÉTÉ EST DÉJÀ ROUGE SANS SABOTAGE : elle rougirait de toute façon.
                 # Le sabotage est joué (son détail reste lisible) mais NON PROBANT, et rouge (R-734) — mesuré le
                 # 20-11-2026 : sans sabotage, ② et la mesure tombent, BEB-PASSE est rouge, et S-BEB15 « mordrait » sans
                 # rien prouver.
-                _m, f2, _r = passage_bout_en_bout(racine, base, fiches, sab[2])
+                # PREUVE QU'AUCUNE ÉCRITURE N'A FUI au vrai fichier des seuils sous un geste qui réécrit la largeur de
+                # R (superviseur R-759 REU10 §2-3) : son sha256 avant et après le passage, affichés ; différent → ROUGE
+                vrai_seuils = os.path.join(racine, SEUILS_EN_ATTENTE_R)
+                sha_avant = hashlib.sha256(open(vrai_seuils, "rb").read()).hexdigest() if sab[2] in \
+                    ETAT_DE_LA_LARGEUR else ""
+                _m, f2, _r = passage_bout_en_bout(racine, base, fiches, sab[2], plan)
+                if sha_avant:
+                    sha_apres = hashlib.sha256(open(vrai_seuils, "rb").read()).hexdigest()
+                    print("  %s sha256 du vrai fichier des seuils : avant %s · après %s — %s" % (
+                        sab[0].split(" ")[0], sha_avant, sha_apres, "INCHANGÉ" if sha_avant == sha_apres else
+                        "CHANGÉ : ROUGE (une écriture a fui au vrai dépôt)"))
+                    rouge = rouge or sha_avant != sha_apres
+                # LA PROBANCE (superviseur R-759 REU10 §3) : ① la propriété visée est VERTE sans sabotage (une morsure
+                # ne prouve rien sur une propriété déjà rouge) ; ② si le geste retire un maillon PORTÉ PAR UNE FICHE
+                # (`maillon_vise`), ce maillon était JOUÉ pour cette fiche sans sabotage — sinon retirer ne retire rien
+                # (la victime au tri vide : son juge n'était pas joué)
                 probant = final[sab[1]][0] == "VERT"
+                raison_np = "%s déjà %s sans sabotage" % (sab[1], final[sab[1]][0])
+                vise, mot = maillon_vise(sab[2])
+                fiche_visee = (plan[0][0] if plan[0] else None) if vise == "victime" else vise
+                vises = [m for m in maillons if vise and fiche_et_mot(m[0]) == (fiche_visee, mot)]
+                if probant and vise == "victime" and not vises:
+                    probant, raison_np = False, "aucun maillon « %s » de la victime %s sans sabotage" % (mot, fiche_visee)
+                elif probant and vises and any(m[1] != "JOUÉ" for m in vises):
+                    probant, raison_np = False, "le maillon visé n'était pas joué pour %s sans sabotage : %s" % (
+                        fiche_visee, [m[1] for m in vises])
                 mord = f2[sab[1]][0] == "ROUGE" and probant
+                if sab[2] == "largeur-en-attente":       # S-BEB26 : rougir PAR la garde E4-2 (condition ⑥)
+                    vu, det = garde_e42_vue(_m)
+                    print("  S-BEB26 garde E4-2 vue dans la chaîne : %s — %s" % ("OUI" if vu else "NON", det[:400]))
+                    mord = mord and vu
+                if sab[2] == "largeur-etroite":          # S-BEB27 : rougir PAR le filtre large (REU10 §1-6)
+                    vu, det = filtre_e42_vu(_m)
+                    print("  S-BEB27 filtre large vu dans la chaîne : %s — %s" % ("OUI" if vu else "NON", det[:400]))
+                    mord = mord and vu
+                etats_des_sabotages[sab[0]] = "MORD" if mord else (
+                    "NON PROBANT (%s)" % raison_np if not probant else
+                    "SURVIT (%s)" % f2[sab[1]][0])
                 print("  %s %s → %s ; %s : %s" % (
-                    "✅" if mord else "❌", sab[0], "MORD" if mord else (
-                        "NON PROBANT (%s déjà %s sans sabotage)" % (sab[1], final[sab[1]][0]) if not probant else
-                        "SURVIT (%s)" % f2[sab[1]][0]), sab[1], f2[sab[1]][1]))
+                    "✅" if mord else "❌", sab[0], etats_des_sabotages[sab[0]], sab[1], f2[sab[1]][1]))
                 rouge = rouge or not mord
         # R-734 : tout maillon NON JOUÉ ou EN ÉCHEC du passage sans sabotage rougit, sauf ceux de PROP-BEB-X après son
         # refus (« la chaîne ne se saute pas », A-919) — et aucun maillon du tout est l'épreuve qui n'a pas tourné.
-        par_construction = [m for m in maillons if m[0].endswith(" · " + BEB_REFUSEE) and m[1] == "NON JOUÉ"
-                            and m[2].startswith("la chaîne ne se saute pas")]
-        en_defaut = [m for m in maillons if m[1] != "JOUÉ" and m not in par_construction and not
-                     (m[0] == "⓪ PREPARER · " + BEB_REFUSEE and m[1] == "EN ÉCHEC")]
+        refusees = [BEB_REFUSEE] + list(plan[1])
+        par_construction = [m for m in maillons if any(m[0].endswith(" · " + x) for x in refusees) and
+                            m[1] == "NON JOUÉ" and m[2].startswith("la chaîne ne se saute pas")]
+        # E1 : un ARRÊT MOTIVÉ (tri vide d'une fiche tirée, ligne du tri citée) n'est pas en défaut ; il est compté
+        motives = [m for m in maillons if m[1] in ("ARRÊT MOTIVÉ", "ÉCART CONNU")]
+        if centaines:                         # E1-D6, reconnu par `beb` dans la sortie du juge : compté avec les mis à part
+            apres = [(m[0].rsplit(" · ", 1)[-1], m[2][:5]) for m in maillons if m[1] == "ÉCART CONNU" and
+                     m[2][:5] == "E1-D6"]
+            a_part += apres
+            for i, c in apres:
+                print("  ÉCART CONNU %s reconnu après coup : %s" % (c, i))
+        en_defaut = [m for m in maillons if m[1] != "JOUÉ" and m not in par_construction and m not in motives and not
+                     any(m[0] == "⓪ PREPARER · " + x and m[1] == "EN ÉCHEC" for x in refusees)]
         rouge = rouge or bool(en_defaut) or not maillons
         print("\nDURÉE : %.0f s" % (time.time() - t0))
         print("MAILLONS NON JOUÉS OU EN ÉCHEC : %d (R-734 : chacun rend le code 1) ; non joués PAR CONSTRUCTION (%s "
-              "après son refus) : %d" % (len(en_defaut), BEB_REFUSEE, len(par_construction)))
+              "après son refus) : %d ; ARRÊTS MOTIVÉS (tri vide ou aucune opération d'une fiche tirée, et leurs suites) : %d" % (
+                  len(en_defaut), ", ".join(refusees) if len(refusees) < 4 else "%d fiches refusées" % len(refusees),
+                  len(par_construction), len(motives)))
         for m in en_defaut:
             print("  ✗ %s — %s — %s" % (m[0], m[1], m[2][:300]))
-        print("VERDICT : %s" % ("TOUT TIENT" if not rouge else "NON CONFORME"))
-        return 1 if rouge else 0
+        code = 1 if rouge else 0
+        if harnais:                           # REU10 §3-5 : le verdict du harnais remplace celui de la chaîne
+            s6 = next((v for k, v in etats_des_sabotages.items() if k.startswith("S-CENT6 ")), "ABSENT")
+            s14 = next((v for k, v in etats_des_sabotages.items() if k.startswith("S-CENT14 ")), "ABSENT")
+            tient = s6.startswith("NON PROBANT") and s14 == "MORD"
+            print("HARNAIS VICTIME AU TRI VIDE : S-CENT6 → %s (attendu NON PROBANT) · S-CENT14 → %s (attendu MORD) — %s"
+                  % (s6, s14, "TIENT" if tient else "NE TIENT PAS"))
+            return 0 if tient else 1
+        if centaines and ecarts_a_part and a_part and not rouge:      # E1 : vert HORS écarts connus, jamais vert
+            print("VERDICT : TOUT TIENT HORS ÉCARTS CONNUS (%d fiche(s) mise(s) à part : %s) — code 3, jamais vert" % (
+                len(a_part), ", ".join(sorted({c for _i, c in a_part}))))
+            code = 3
+        else:
+            print("VERDICT : %s" % ("TOUT TIENT" if not rouge else "NON CONFORME"))
+        if centaines:                         # E1GH : la ligne que `rassembler` relit, une par tranche
+            ecrire_le_bilan(n_c, (k, t), (ks, ts), saboter, conf, mut, a_part, maillons, final,
+                            etats_des_sabotages, code)
+        return code
     except (OSError, LookupError, AssertionError, RuntimeError, ValueError) as e:
         print("ÉPREUVE IMPOSSIBLE (R-734) : %s: %s" % (type(e).__name__, e))
         return 2
+
+
+# ═══ LE BILAN D'UNE TRANCHE ET LA RÉUNION DES TRANCHES — lot E1GH du plan R505 (A-923, A-1077, A-1144) ══════════════
+# Jean-Luc, 02-12-2026 à 19h46 : « trouve le moyen d'optimiser, de paralléliser, d'utiliser GitHub comme tu veux, mais
+# on avance là et on livre ». E1 se joue en n tranches sur n places GitHub (`famille_des_centaines`) ; chaque tranche
+# écrit, en dernière ligne, son BILAN (« BILAN-E1 {json} ») ; `rassembler` relit les bilans de TOUTES les tranches et
+# rend le bilan d'E1 — le même que celui d'un passage d'un seul tenant (épreuve de la réunion, cas R1).
+MARQUE_DU_BILAN = "BILAN-E1 "
+NOTE_DE_CENTAINE = " · PROP-C"         # un maillon d'une fiche des centaines (conforme PROP-C…, mutée PROP-CX…)
+
+
+def ecrire_le_bilan(n_c, tranche, part, saboter, conf, mut, a_part, maillons, final, sabotages, code):
+    """Affiche le bilan de la tranche sur UNE ligne « BILAN-E1 {json} ».
+    ① RÔLE — donner à `rassembler` ce que la tranche a joué et ce qu'elle a mesuré, sous une forme qui se relit sans
+    interpréter le texte affiché au-dessus. ② CONTEXTE D'APPEL — `main_bout_en_bout`, à la fin, avec « --centaines ».
+    ③ ENTRÉE — le nombre de fiches tirées, (k, T) de la tranche, (k, T) de la part des sabotages, le drapeau
+    « --saboter », les fiches conformes et mutées JOUÉES (dictionnaires), les mises à part [(id, code)], les maillons
+    [(nom, état, motif)], les propriétés {p: [verdict, détail]}, les sabotages {nom: état}, le code de la tranche.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — un dictionnaire JSON, clés triées ; les
+    maillons en paires [nom, état] triées (le motif porte des durées et des chemins, qui changent d'un passage à
+    l'autre : il n'est pas comparé). ⑦ UNITÉ — —. ⑧ POURQUOI — R-728 : ce qui se mesure ne se recopie pas à la main ;
+    R-708 : le bilan sort du MÊME déroulé que le verdict affiché. ⑨ CE QUI CLOCHE — une tranche qui lève (code 2,
+    « ÉPREUVE IMPOSSIBLE ») n'écrit pas de bilan : `rassembler` la compte alors comme PERDUE, ce qui est voulu.
+    ⑩ EFFET — affiche une ligne. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    bilan = {"graine": CENT_GRAINE, "centaines": n_c, "tranche": list(tranche), "saboter": bool(saboter),
+             "part_des_sabotages": list(part), "conformes": [f["id"] for f in conf], "mutees": [f["id"] for f in mut],
+             "a_part": sorted({(i, c) for i, c in a_part}), "maillons": sorted([m[0], m[1]] for m in maillons),
+             "proprietes": {p: final[p][0] for p in PROPRIETES_BEB}, "sabotages": dict(sabotages), "code": code}
+    print(MARQUE_DU_BILAN + json.dumps(bilan, ensure_ascii=False, sort_keys=True))
+
+
+def lire_les_bilans(textes):
+    """Relit les lignes « BILAN-E1 {json} » de sorties de tranches.
+    ① RÔLE — l'autre bout d'`ecrire_le_bilan`. ② CONTEXTE D'APPEL — `rassembler_en_ligne_de_commande`, l'épreuve de la
+    réunion. ③ ENTRÉE — une liste de couples (nom de la sortie, texte). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX
+    valeurs : la liste des bilans [(nom, dictionnaire)], la liste des fautes de lecture (textes). [rend: 2]
+    ⑥ TRAITEMENT — chaque sortie doit porter UNE ligne du bilan, au JSON lisible : zéro (tranche qui a levé, sortie
+    tronquée) ou plusieurs (deux sorties collées) est une faute nommée. ⑦ UNITÉ — —. ⑧ POURQUOI — R-734 : une tranche
+    illisible n'est jamais comptée verte. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    bilans, fautes = [], []
+    for nom, texte in textes:
+        lignes = [l[len(MARQUE_DU_BILAN):] for l in texte.splitlines() if l.startswith(MARQUE_DU_BILAN)]
+        if len(lignes) != 1:
+            fautes.append("%s : %d ligne(s) « %s» (une attendue) — tranche PERDUE ou illisible" % (
+                nom, len(lignes), MARQUE_DU_BILAN))
+            continue
+        try:
+            b = json.loads(lignes[0])
+        except ValueError as e:
+            fautes.append("%s : bilan illisible (%s)" % (nom, e))
+            continue
+        if not isinstance(b, dict) or not {"graine", "centaines", "tranche", "saboter", "conformes", "mutees",
+                                            "a_part", "maillons", "proprietes", "sabotages", "code"} <= set(b):
+            fautes.append("%s : bilan incomplet" % nom)
+            continue
+        bilans.append((nom, b))
+    return bilans, fautes
+
+
+def rassembler(bilans, avec_sabotages=True):
+    """Réunit les bilans des tranches d'E1 en UN bilan, et dit ce qui manque ou compte deux fois.
+    ① RÔLE — le bilan d'E1 joué en tranches : chaque fiche des centaines UNE fois, chaque sabotage UNE fois, chaque
+    tranche UNE fois. ② CONTEXTE D'APPEL — `rassembler_en_ligne_de_commande` ; l'épreuve de la réunion (cas R1 à R3 et
+    ses sabotages). ③ ENTRÉE — la liste [(nom, bilan)] de `lire_les_bilans` ; `avec_sabotages` : faux pour réunir les
+    seules tranches de fiches (comparaison à un passage d'un seul tenant, sans « --saboter »). ④ CONDITIONS D'ENTRÉE —
+    —. ⑤ SORTIE — DEUX valeurs : le bilan réuni (dictionnaire : code, propriétés, maillons, a_part, conformes,
+    mutees, sabotages) et la liste des fautes. [rend: 2] ⑥ TRAITEMENT — tranches de fiches (sans « --saboter ») :
+    même graine et même nombre tiré ; les k vont de 1 à T, chacun une fois ; les fiches attendues sont celles du
+    générateur (`fiches_des_centaines`, R-708 : pas une seconde formule des identifiants) ; une fiche vue (jouée ou
+    mise à part) dans deux tranches, ou deux fois dans une tranche, est COMPTÉE DEUX FOIS ; une fiche attendue que nulle
+    tranche n'a vue est PERDUE ; une fiche inconnue est nommée. Maillons : ceux d'une fiche des centaines s'ajoutent ;
+    les maillons COMMUNS (PROP-BEB, PROP-BEB-X, soirs, cockpit, mesure, pilote, radar), joués dans chaque tranche,
+    doivent y avoir le même état — sinon faute. Propriétés : la pire (tout ce qui n'est pas VERT l'emporte). Tranches
+    de sabotages (« --saboter ») : les parts vont de 1 à T, chacune une fois ; chaque sabotage de SABOTAGES_BEB et
+    SABOTAGES_CENT apparaît une fois, et MORD. Code : 1 s'il y a une faute ou un code 1 ; sinon 3 si une tranche
+    rend 3 ; sinon 0. ⑦ UNITÉ — —. ⑧ POURQUOI — sans réunion contrôlée, une tranche perdue (place GitHub tombée,
+    sortie absente) ou un découpage faux (une fiche jouée deux fois, une autre jamais) laisserait un bilan vert qui
+    ne couvre pas « des centaines » (A-923). ⑨ CE QUI CLOCHE — les sorties d'une même famille doivent venir de la MÊME
+    pointe : la réunion ne le vérifie pas (le bilan ne porte pas la pointe ; le relais l'écrit dans RESULTAT.json).
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    fautes = []
+    fiches = [(n, b) for n, b in bilans if not b["saboter"]]
+    sabots = [(n, b) for n, b in bilans if b["saboter"]]
+    reuni = {"conformes": [], "mutees": [], "a_part": [], "maillons": [], "proprietes": {}, "sabotages": {}}
+    if not fiches:
+        fautes.append("aucune tranche de fiches")
+    graines = {b["graine"] for _n, b in bilans}
+    if len(graines) > 1:
+        fautes.append("graines différentes : %s" % sorted(graines))
+    tires = {b["centaines"] for _n, b in fiches}
+    if len(tires) > 1:
+        fautes.append("nombres de fiches tirées différents d'une tranche à l'autre : %s" % sorted(tires))
+    totaux = {b["tranche"][1] for _n, b in fiches}
+    if len(totaux) > 1:
+        fautes.append("tranches de fiches découpées différemment : %s" % sorted(totaux))
+    if fiches and len(tires) == 1 and len(totaux) == 1:
+        t = totaux.pop()
+        ks = collections.Counter(b["tranche"][0] for _n, b in fiches)
+        for k in range(1, t + 1):
+            if ks[k] != 1:
+                fautes.append("tranche de fiches %d/%d vue %d fois (une attendue)" % (k, t, ks[k]))
+        for k in sorted(set(ks) - set(range(1, t + 1))):
+            fautes.append("tranche de fiches %d/%d hors du découpage" % (k, t))
+        conf, mut = fiches_des_centaines({"etat_vie": "QA"}, tires.pop())
+        attendues = {f["id"] for f in conf} | {f["id"] for f in mut}
+        vues = collections.Counter()
+        for n, b in fiches:
+            ici = list(b["conformes"]) + list(b["mutees"]) + [i for i, _c in b["a_part"] if
+                                                               i not in b["conformes"] and i not in b["mutees"]]
+            for i, c in collections.Counter(ici).items():
+                if c > 1:
+                    fautes.append("%s : fiche %s COMPTÉE %d FOIS dans la même tranche" % (n, i, c))
+            vues.update(set(ici))
+        for i in sorted(vues):
+            if vues[i] > 1:
+                fautes.append("fiche %s COMPTÉE DEUX FOIS : vue dans %d tranches" % (i, vues[i]))
+            if i not in attendues:
+                fautes.append("fiche %s inconnue du générateur" % i)
+        perdues = sorted(attendues - set(vues))
+        if perdues:
+            fautes.append("%d fiche(s) PERDUE(S), vue(s) par aucune tranche : %s" % (
+                len(perdues), ", ".join(perdues[:12]) + (" …" if len(perdues) > 12 else "")))
+    communs = {}
+    for n, b in fiches:
+        reuni["conformes"] += b["conformes"]
+        reuni["mutees"] += b["mutees"]
+        reuni["a_part"] += [list(x) for x in b["a_part"]]
+        ici = collections.Counter()
+        for nom, etat in b["maillons"]:
+            if NOTE_DE_CENTAINE in nom:
+                reuni["maillons"].append([nom, etat])
+            else:
+                ici[(nom, etat)] += 1
+        communs[n] = ici
+        for p, v in b["proprietes"].items():
+            reuni["proprietes"].setdefault(p, set()).add(v)
+    formes = {tuple(sorted(c.items())) for c in communs.values()}
+    if len(formes) > 1:
+        fautes.append("maillons COMMUNS d'état différent d'une tranche à l'autre : %s" % "; ".join(
+            "%s → %s" % (n, sorted(set(c) - set.intersection(*[set(x) for x in communs.values()])))
+            for n, c in communs.items() if set(c) - set.intersection(*[set(x) for x in communs.values()])))
+    if communs:
+        un = next(iter(communs.values()))
+        for (nom, etat), c in un.items():
+            reuni["maillons"] += [[nom, etat]] * c
+    reuni["proprietes"] = {p: ("VERT" if v == {"VERT"} else " | ".join(sorted(v - {"VERT"})))
+                           for p, v in reuni["proprietes"].items()}
+    if avec_sabotages:
+        if not sabots:
+            fautes.append("aucune tranche de sabotages")
+        tot = {b["part_des_sabotages"][1] for _n, b in sabots}
+        if len(tot) > 1:
+            fautes.append("parts des sabotages découpées différemment : %s" % sorted(tot))
+        elif tot:
+            t = tot.pop()
+            ps = collections.Counter(b["part_des_sabotages"][0] for _n, b in sabots)
+            for k in range(1, t + 1):
+                if ps[k] != 1:
+                    fautes.append("part des sabotages %d/%d vue %d fois (une attendue)" % (k, t, ps[k]))
+        joues = collections.Counter()
+        for n, b in sabots:
+            for nom, etat in b["sabotages"].items():
+                joues[nom] += 1
+                reuni["sabotages"][nom] = etat
+        for nom in [x[0] for x in SABOTAGES_BEB + SABOTAGES_CENT]:
+            if joues[nom] != 1:
+                fautes.append("sabotage « %s » joué %d fois (une attendue)" % (nom, joues[nom]))
+        for nom in sorted(set(joues) - {x[0] for x in SABOTAGES_BEB + SABOTAGES_CENT}):
+            fautes.append("sabotage inconnu : %s" % nom)
+        for nom, etat in sorted(reuni["sabotages"].items()):
+            if etat != "MORD":
+                fautes.append("sabotage « %s » : %s" % (nom, etat))
+    codes = [b["code"] for _n, b in (bilans if avec_sabotages else fiches)]
+    reuni["code"] = 1 if fautes or 1 in codes or any(c not in (0, 3) for c in codes) else 3 if 3 in codes else 0
+    for cle in ("conformes", "mutees"):
+        reuni[cle] = sorted(reuni[cle])
+    reuni["a_part"] = sorted({tuple(x) for x in reuni["a_part"]})
+    reuni["a_part"] = [list(x) for x in reuni["a_part"]]
+    reuni["maillons"] = sorted(reuni["maillons"])
+    return reuni, fautes
+
+
+def bilan_comparable(b):
+    """Rend la part d'un bilan qu'un passage d'un seul tenant et la réunion de ses tranches doivent avoir ÉGALE.
+    ① RÔLE — la définition de « le même bilan ». ② CONTEXTE D'APPEL — l'épreuve de la réunion (cas R1). ③ ENTRÉE — un
+    bilan de tranche (« --tranche=1,1 ») ou réuni. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : dictionnaire
+    (code, propriétés, maillons, mises à part, conformes, mutées), listes triées. [rend: 1] ⑥ TRAITEMENT — copier en
+    triant. ⑦ UNITÉ — —. ⑧ POURQUOI — la tranche, la part des sabotages et le drapeau « saboter » diffèrent par
+    construction ; tout le reste doit être égal. ⑨ CE QUI CLOCHE — les détails des propriétés (comptes de mesures)
+    ne sont pas comparés : ils dépendent du nombre de fiches par passage. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la
+    main. [sort: non]"""
+    return {"code": b["code"], "proprietes": dict(b["proprietes"]), "maillons": sorted(list(m) for m in b["maillons"]),
+            "a_part": sorted(list(x) for x in b["a_part"]), "conformes": sorted(b["conformes"]),
+            "mutees": sorted(b["mutees"])}
+
+
+def rassembler_en_ligne_de_commande(argv):
+    """« --rassembler <SORTIE.txt> … [--sans-sabotages] » : lit les sorties, réunit, affiche le bilan d'E1, rend le code.
+    ① RÔLE — le rassembleur des tranches d'E1, pour le Chat après le passage GitHub. ② CONTEXTE D'APPEL — `__main__`.
+    ③ ENTRÉE — argv : les chemins des SORTIE.txt de TOUTES les tranches (un chemin absent compte comme une tranche
+    PERDUE) ; « --sans-sabotages » pour ne réunir que des tranches de fiches. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE —
+    UNE valeur, le code : 0 tout tient · 1 une faute de réunion, un code 1, ou un sabotage qui ne mord pas · 2 aucune
+    sortie donnée · 3 tout tient HORS écarts connus (jamais vert). [rend: 1] ⑥ TRAITEMENT — `lire_les_bilans`,
+    `rassembler`, affichage. ⑦ UNITÉ — —. ⑧ POURQUOI — R-734 : le bilan réuni ne peut pas être plus vert que sa pire
+    tranche. ⑨ CE QUI CLOCHE — voir `rassembler` ⑨. ⑩ EFFET — lit des fichiers, affiche. ⑪ TERMINAISON — rend la
+    main. [sort: non]"""
+    chemins = [a for a in argv if not a.startswith("--")]
+    if not chemins:
+        print("RASSEMBLER : aucune sortie donnée")
+        return 2
+    textes, fautes_lues = [], []
+    for c in chemins:
+        try:
+            with open(c, encoding="utf-8") as fh:
+                textes.append((c, fh.read()))
+        except OSError as e:
+            fautes_lues.append("%s : sortie absente ou illisible (%s) — tranche PERDUE" % (c, e))
+    bilans, fautes = lire_les_bilans(textes)
+    reuni, f2 = rassembler(bilans, "--sans-sabotages" not in argv)
+    fautes = fautes_lues + fautes + f2
+    if fautes:
+        reuni["code"] = 1
+    print("RÉUNION DES TRANCHES D'E1 — %d sortie(s), %d bilan(s) lu(s) : %d conforme(s) jouée(s), %d mutée(s), %d "
+          "mise(s) à part, %d sabotage(s)" % (len(chemins), len(bilans), len(reuni["conformes"]),
+                                              len(reuni["mutees"]), len(reuni["a_part"]), len(reuni["sabotages"])))
+    for p, v in sorted(reuni["proprietes"].items()):
+        print("  %-13s %s" % (p, v))
+    for i, c in reuni["a_part"]:
+        print("  ÉCART CONNU %s : %s" % (c, i))
+    pas_joues = [m for m in reuni["maillons"] if m[1] not in ("JOUÉ",)]
+    print("  maillons : %d, dont %d pas « JOUÉ » (refusées à ⓪ et leurs suites, arrêts motivés, écarts connus : le "
+          "détail est dans la sortie de chaque tranche)" % (len(reuni["maillons"]), len(pas_joues)))
+    for f in fautes:
+        print("  ✗ %s" % f)
+    print(MARQUE_DU_BILAN.replace("E1 ", "E1-REUNI ") + json.dumps(reuni, ensure_ascii=False, sort_keys=True))
+    print("VERDICT DE LA RÉUNION : %s — code %d" % (
+        {0: "TOUT TIENT", 3: "TOUT TIENT HORS ÉCARTS CONNUS (jamais vert)"}.get(reuni["code"], "NON CONFORME"),
+        reuni["code"]))
+    return reuni["code"]
 
 
 # ═══ LES COPIES ET LE DÉROULÉ ═════════════════════════════════════════════════════════════════════════════════════════
@@ -3805,6 +5100,17 @@ def main(argv):
     « base », puis un passage par sabotage ; afficher. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731, R-734. ⑨ CE QUI CLOCHE — —.
     ⑩ EFFET — dossier temporaire effacé. ⑪ TERMINAISON — rend la main. [sort: non]"""
     args = [a for a in argv[1:] if not a.startswith("--")]
+    tranche_de_famille = None
+    if "--famille-des-centaines" in argv and len(args) == 3 and args[1].isdigit() and args[2].isdigit():
+        tranche_de_famille = (int(args[1]), int(args[2]))         # E1 : « {k} {n} » de la table des épreuves longues
+        args = args[:1]
+        if tranche_de_famille[1] < 2 or tranche_de_famille[0] >= tranche_de_famille[1]:
+            print("FAMILLE DES CENTAINES : tranche %d sur %d impossible (k de 0 à n-1, n au moins 2)" % (
+                tranche_de_famille))
+            return 2
+        options = famille_des_centaines(tranche_de_famille[1])[tranche_de_famille[0]]
+        argv = list(argv) + list(options)
+        print("FAMILLE DES CENTAINES, tranche %d : %s" % (tranche_de_famille[0], " ".join(options)))
     if len(args) != 1 or not os.path.isdir(os.path.join(args[0], "programmes")):
         print(__doc__.split("① RÔLE")[0])
         return 2
@@ -3819,8 +5125,14 @@ def main(argv):
     if "--bout-en-bout" in argv:
         shutil.rmtree(base, ignore_errors=True)
         base = tempfile.mkdtemp(prefix="proprietes_beb_", dir=os.path.dirname(racine))   # même disque : liens durs
+        centaines = None
+        for a in argv:                                    # E1 : « --centaines=N [--tranche=k,T] [--part-des-sabotages=k,T] »
+            if a.startswith("--centaines="):
+                centaines = (int(a.split("=", 1)[1]), lire_la_part(argv, "--tranche="),
+                             lire_la_part(argv, "--part-des-sabotages="))
         try:
-            return main_bout_en_bout(racine, base, saboter, t0)
+            return main_bout_en_bout(racine, base, saboter, t0, centaines, "--ecarts-connus-a-part" in argv,
+                                     "--harnais-victime-au-tri-vide" in argv)
         finally:
             shutil.rmtree(base, ignore_errors=True)
     try:
@@ -3887,6 +5199,8 @@ def main(argv):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) >= 2 and sys.argv[1] == "--rassembler":             # E1GH : la réunion des tranches d'E1
+        sys.exit(rassembler_en_ligne_de_commande(sys.argv[2:]))
     if len(sys.argv) >= 4 and sys.argv[1] == "--couche":
         couche(sys.argv[2], sys.argv[3].split(","))
         sys.exit(0)

@@ -34,6 +34,10 @@ Puis elle appelle `juger_une_fiche(racine, fiche, cas)` — rien d'autre — et 
   doublés, gain et creux en un jeton, et en cas 2 surapprentissage et Sharpe dégonflé) : sans elles, la porte rend
   NON TRANCHÉE (MESURE MANQUANTE voisins), ce que V1 vérifie. ② La table de la loi du dépôt fabriqué est la table
   synthétique du lot B (rôles de Q-G2 et Q-G3 posés), pas celle du REGISTRE, où ils manquent.
+  ③ (lot essai-m1-porte, 03-12-2026) Le dépôt fabriqué porte SON indice FABRIQUÉ, SA frontière décidée (séance de rang
+  int(0,70 × séances), écrite dans sa copie de CONTRATS) et SES quatre types figés par DATER_LES_TYPES_DE_MARCHE.py
+  (fonctions de la répétition générale, importées) ; les déclarations nomment ce figé (A-1197), sauf ANCIEN-FORMAT,
+  restée au format chronologique pour V16. Aucune option ne joue un sous-ensemble de cas : Z0 joue tout.
 ⑩ EFFET — Crée puis efface des dossiers /tmp/J_porte_* ; lance git et python. Depuis la mission REGARD (12-11-2026),
   chaque dépôt fabriqué a son dépôt distant NU LOCAL (`.depot_nu`, jamais GitHub), où la porte pousse ses regards ; un
   sabotage est commité et poussé (la porte exige HEAD = la branche principale et un arbre propre).
@@ -74,6 +78,14 @@ FICHIERS_COPIES = ("emp.py", "donnees/CALENDRIER_EURONEXT.csv", "donnees/NATURE_
                    # eux, `table_des_seuils_en_attente` rend « ILLISIBLE » pour la PBO, le contrôle ⑧ du cas 2 est
                    # INCONNU quoi qu'il arrive, et S07 (le cas de l'appelant cru) SURVIVAIT (GitHub, 46167517547)
                    "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
+# LE DÉCOUPAGE FIGÉ DE L'ÉPREUVE (lot essai-m1-porte, 03-12-2026) : depuis A-1197 (décision de Jean-Luc du 03-12-2026 à
+# 08h25), la case « epoques » d'une déclaration NOMME le découpage figé en quatre types de marché — « TYPES DE MARCHÉ
+# FIGÉS : <chemin> @ <empreinte> » ; l'ancien format chronologique « début..fin ; … » est refusé NON JUGEABLE avant le
+# regard. Le dépôt fabriqué fige SES types, tirés d'un indice FABRIQUÉ (jamais l'indice réel), par les fonctions de la
+# répétition générale, importées et non recopiées (R-708 : deux implémentations d'une même chose divergent toujours).
+REPETITION = "REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py"
+FIGE_J = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_EPREUVE_J.csv"
+INDICE_REEL = "donnees/sources_indice/INDICE_CAC40.csv"
 DATE_REGISTRE = "2026-11-01T12:00:00+01:00"
 DATE_DECLARATIONS = "2026-11-02T12:00:00+01:00"
 DECLAREE_LE = "2026-11-02T10:00+01:00"
@@ -121,8 +133,8 @@ SABOTAGES = {
     "S13_k_vaut_un": (PORTE, 'entrees["k"] = k', 'entrees["k"] = 1', "V12"),
     # lot I1FIX2 (28-11-2026) — D2 : un instant ANCIEN passé à k_du_juge ne voit aucun jugement · D1 : la lecture du
     # dossier verdicts/ (que personne n'écrit) remise à la place du registre des essais → 0 autre jugée
-    "S18_instant_ancien_pour_k": (PORTE, 'KR.k_du_juge(racine, fiche_id, datetime.now(PARIS).isoformat(timespec="seconds"))',
-                                  'KR.k_du_juge(racine, fiche_id, "2000-01-01T00:00:00+01:00")', "V12"),
+    "S18_instant_ancien_pour_k": (PORTE, 'KR.k_du_juge(racine, fiche_id, datetime.now(PARIS).isoformat(timespec="seconds"), recu=nom)',
+                                  'KR.k_du_juge(racine, fiche_id, "2000-01-01T00:00:00+01:00", recu=nom)', "V12"),  # appel recalé au lot M1FUS6 (recu=)
     "S19_k_relit_verdicts_au_lieu_du_registre": (
         "programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py", "        entrees, defauts = TR.lire_le_registre(racine)\n",
         "        _rep = os.path.join(racine, \"verdicts\")\n        entrees, defauts = ({n: json.load(open(os.path.join("
@@ -139,6 +151,12 @@ SABOTAGES = {
     "S10_regard_non_preenregistre": (PORTE, "nom = TR.preenregistrer(racine, fiche_id, hypothese, declaration=decl)",
                                      'nom = "0000000000000000"', "V3"),
     "S11_annees_de_reglage_ignorees": (PORTE, "interdites = [reglage] + vues", "interdites = vues", "V6"),
+    # lot essai-m1-porte (03-12-2026) — E1 du superviseur R-759 et A-1197 : la porte qui NOTE le motif des types puis
+    # continue (regard inscrit, années jouées) au lieu de rendre NON JUGEABLE avant le regard (même geste que S11 de la
+    # répétition générale)
+    "S20_ancien_format_joue": (PORTE, '            raisons["epoques"] = motif_tm\n            return rendre(cas=None, '
+                               'k="INCONNU", declaration_manquants=["epoques"])\n',
+                               '            raisons["epoques"] = motif_tm\n', "V16"),
 }
 
 
@@ -188,23 +206,84 @@ def cours_fabriques(dates):
     return lignes, sorted(evenements.items())
 
 
-def fabriquer(source, dossier):
+def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     """Fabrique le dépôt à vérité connue dans `dossier` et rend ce que l'épreuve doit en savoir.
-    ① RÔLE — Construire la racine que la porte lira. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — la racine source, un
-    dossier vide. ④ CONDITIONS D'ENTRÉE — git. ⑤ SORTIE — UNE valeur : {fin_coupee}. [rend: 1]
-    ⑥ TRAITEMENT — copier programmes et fichiers de l'indice ; écrire la table de la loi, les cours, les signaux, le
-    registre des stratégies (modèle : la vraie ligne C5E10-QA-V1, R-732), les déclarations ; deux commits datés ; la
-    branche principale ; puis une déclaration écrite sur le disque seulement (V8). ⑦ UNITÉ — —. ⑧ POURQUOI — vérité
-    connue. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit sous `dossier`. ⑪ TERMINAISON — Rend la main ; git peut bloquer.
-    [sort: non]"""
+
+    ① RÔLE — Construire la racine que la porte lira.
+    ② CONTEXTE D'APPEL — `relancer` (Z0 et chaque sabotage), avec `figer_les_types=True` ; la répétition générale
+      (tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py, `chemin`, E0), SANS ce mot : elle pose
+      elle-même l'indice, la frontière et ses types après l'appel, et juge ses propres fiches.
+    ③ ENTRÉE — `source` : la racine d'un clone · `dossier` : un dossier vide · `figer_les_types` : True pour un dépôt
+      que la porte réparée peut juger (A-1197, JQ-4), False pour l'ancien dépôt (cases « epoques » chronologiques,
+      frontière et indice de la source) · `sabotage` : None, ou (fichier relatif à la racine, texte visé, remplacement),
+      une entrée de SABOTAGES.
+    ④ CONDITIONS D'ENTRÉE — git ; avec `figer_les_types`, la répétition générale sous `source`/tests ; le texte visé
+      d'un sabotage présent UNE fois dans la copie.
+    ⑤ SORTIE — UNE valeur : {fin_coupee, frontiere, fige, debut_examen}. [rend: 1]
+    ⑥ TRAITEMENT — copier programmes et fichiers ; appliquer le sabotage à la copie AVANT tout calcul d'empreinte ;
+      SIMULER une grille R-505 v2 entièrement branchée (`poser_la_grille` de la répétition générale, lot M1FUS8 : le
+      garde-fou A-1067 de la porte refuserait sinon tout verdict) ;
+      écrire la table de la loi, les cours, les signaux, le registre des
+      stratégies (modèle : la vraie ligne C5E10-QA-V1, R-732) ; avec `figer_les_types` : l'indice FABRIQUÉ sur les
+      cours fabriqués (`indice_fabrique` de la répétition ; l'indice réel n'est jamais copié), la frontière décidée DU
+      DÉPÔT FABRIQUÉ = la séance de rang int(0,70 × séances) écrite dans SA copie de CONTRATS (`poser_la_frontiere`),
+      les quatre types figés par `DATER_LES_TYPES_DE_MARCHE.py figer` ; un commit daté ; les déclarations, dont la case
+      « epoques » NOMME le figé (« TYPES DE MARCHÉ FIGÉS : <chemin> @ <empreinte> »), sauf ANCIEN-FORMAT, qui garde
+      l'ancien format chronologique (V16), et dont les années d'examen commencent à la PREMIÈRE SÉANCE TYPÉE du figé
+      (sans `figer_les_types` : DEBUT) ; un commit daté ; la branche principale ; puis une déclaration écrite sur le
+      disque seulement (V8).
+    ⑦ UNITÉ — Séances ; dates AAAA-MM-JJ.
+    ⑧ POURQUOI — Vérité connue. A-1197 : la porte refuse NON JUGEABLE, avant tout regard, une case « epoques » qui ne
+      nomme pas le découpage figé ; JQ-4 : la frontière d'un dépôt est la sienne (CONTRATS.FRONTIERE_70_30_DECIDEE).
+    ⑨ CE QUI CLOCHE — ① Sans `figer_les_types` (appel de la répétition générale), les déclarations J portent encore
+      l'ancien format : la porte réparée les refuserait ; la répétition ne les juge pas. ③ Les premières séances
+      fabriquées (la fenêtre de volatilité : le réglage `fenetre_de_volatilite`, 21 séances depuis le lot T — A-1215, A-1218, 03-12-2026) n'ont
+      pas de type (« INCONNU ») : une opération achetée ce jour-là rend le contrôle ⑦ INCONNU (« un jour sans type
+      n'est jamais rangé d'office », R-505 v2 étape 3) ; les années d'examen commencent donc après elles — l'examen
+      perd ces séances, les cas gardent leur sens. ② Les types sont figés sur les
+      cours de TOUTES les séances fabriquées (2024-01-02 → 2025-12-31), comme la répétition : la datation après coup voit
+      toute la période (⑨ ③ de DATER_LES_TYPES_DE_MARCHE).
+    ⑩ EFFET — Écrit sous `dossier` ; lance git et python.
+    ⑪ TERMINAISON — Rend la main ; git et le programme des types (borné à 900 s par `lancer`) peuvent bloquer ; lève
+      RuntimeError si le figeage échoue, LookupError si le texte visé d'un sabotage n'est pas présent une fois.
+      [sort: non]
+    """
     shutil.copytree(os.path.join(source, "programmes"), os.path.join(dossier, "programmes"),
                     ignore=shutil.ignore_patterns("__pycache__"))
     for f in FICHIERS_COPIES:
+        if figer_les_types and f == INDICE_REEL:
+            continue        # jamais l'indice réel : le dépôt fabriqué reçoit le sien plus bas
         os.makedirs(os.path.dirname(os.path.join(dossier, f)) or dossier, exist_ok=True)
         shutil.copy(os.path.join(source, f), os.path.join(dossier, f))
+    # LE SABOTAGE EST POSÉ AVANT LES DÉCLARATIONS (lot essai-m1-porte, 03-12-2026) : depuis A-1198, l'empreinte du juge
+    # déclarée couvre JUGER_UNE_FICHE, MODULE_JUGEMENT et JUGE_DES_STRATEGIES (CONTRATS.PROGRAMMES_DU_JUGE). Posé APRÈS
+    # (comme avant ce lot), un sabotage de la porte rendait CHAQUE fiche NON JUGEABLE « empreinte_code_juge » : le cas
+    # visé rougissait pour cette raison-là, et le sabotage « mordait » sans rien prouver (mesuré : S20 rendait
+    # « empreinte_code_juge : déclarée …, recalculée … »). Même geste que la répétition générale (SABOTAGES_DU_CODE).
+    if sabotage is not None:
+        f_s, avant_s, apres_s = sabotage
+        p_s = os.path.join(dossier, f_s)
+        texte_s = open(p_s, encoding="utf-8").read()
+        if texte_s.count(avant_s) != 1:
+            raise LookupError("sabotage : texte visé présent %d fois dans %s" % (texte_s.count(avant_s), f_s))
+        open(p_s, "w", encoding="utf-8").write(texte_s.replace(avant_s, apres_s))
+    # LA GRILLE SIMULÉE BRANCHÉE (lot M1FUS8, 03-12-2026) : depuis que la porte appelle le garde-fou A-1067
+    # (`JUGER_UNE_FICHE._refus_de_la_grille`), tout verdict est refusé tant que la grille réelle a des lignes décidées non
+    # branchées ; le dépôt fabriqué SIMULE une grille entièrement branchée pour que ses fiches passent le regard (la
+    # fonction et sa raison : `poser_la_grille` de la répétition générale, R-708). Le garde-fou réel est éprouvé par
+    # la répétition générale, étape E5G.
+    charger(os.path.join(source, "tests", REPETITION), "repetition_pour_j_grille").poser_la_grille(dossier, source, True)
     ref = [f for f in os.listdir(os.path.join(source, "donnees")) if f.startswith("REFERENTIEL_VALEURS")]
     for f in ref:
         shutil.copy(os.path.join(source, "donnees", f), os.path.join(dossier, "donnees", f))
+    # RÉUNION M1 (03-12-2026) : depuis le lot D (R-113, A-656) le juge lit donnees/TABLE_DES_DIVIDENDES.csv à chaque
+    # opération (`MODULE_POSITIONS.dividendes_de_la_position`) et s'arrête si elle manque. Les valeurs du dépôt sont
+    # FABRIQUÉES : elles ne détachent aucun dividende. La table posée ici porte l'EN-TÊTE réel (lu dans la source, une
+    # seule écriture du contrat) et AUCUNE ligne — jamais une donnée réelle de 2000-2023.
+    with open(os.path.join(source, "donnees", "TABLE_DES_DIVIDENDES.csv"), encoding="utf-8") as f_div:
+        entete_div = f_div.readline()
+    with open(os.path.join(dossier, "donnees", "TABLE_DES_DIVIDENDES.csv"), "w", encoding="utf-8") as f_div:
+        f_div.write(entete_div)
     sys.path.insert(0, os.path.join(source, "tests"))
     b = charger(os.path.join(source, "tests", "EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py"), "epreuve_b_table")
     os.makedirs(os.path.join(dossier, "gouvernance"))
@@ -218,6 +297,9 @@ def fabriquer(source, dossier):
         w.writerows(lignes)
     for nom, texte in (("SIGNAL_J_BON.py", SIGNAL_BON), ("SIGNAL_J_HASARD.py", SIGNAL_HASARD)):
         open(os.path.join(dossier, "programmes", nom), "w", encoding="utf-8").write(texte)
+    frontiere, case_figee, debut_examen = None, None, DEBUT
+    if figer_les_types:
+        frontiere, case_figee, debut_examen = figer_les_types_du_depot(source, dossier, dates)
     # LE REGISTRE DES STRATÉGIES : une VRAIE ligne (C5E10-QA-V1) comme modèle, R-732
     registre = charger(os.path.join(source, "programmes", "CONTRATS_DES_FICHIERS.py"),
                        "contrat_de_la_source_j").REGISTRE_DES_STRATEGIES  # le chemin du registre se lit au contrat (R-708 ; G1 de l'épreuve du registre des stratégies, enquête du 15-11-2026, C3)
@@ -233,7 +315,8 @@ def fabriquer(source, dossier):
                                     ("INCOMPLETE", "SIGNAL_J_BON.py", "baisse"),
                                     ("NON-ENGAGEE", "SIGNAL_J_BON.py", "baisse"),
                                     ("FIN-COUPEE", "SIGNAL_J_BON.py", "baisse"),
-                                    ("FILLE-A", "SIGNAL_J_BON.py", "baisse")):
+                                    ("FILLE-A", "SIGNAL_J_BON.py", "baisse"),
+                                    ("ANCIEN-FORMAT", "SIGNAL_J_BON.py", "baisse")):
         l = dict(modele)
         l.update(id=ident, nom="épreuve J " + ident, note="épreuve J", univers=univers, etat_vie="LABO",
                  periode="%s -> %s" % (DEBUT, FIN), module_signal="programmes/" + module, fonction_signal=fonction,
@@ -250,19 +333,24 @@ def fabriquer(source, dossier):
     # compte dix (k_prudent mesuré 10,46 → plafonné au nombre de versions), comme les dix lignes que comptait le
     # registre avant — la barre 0,05 ÷ k reste aussi stricte qu'avant. Aucun programme n'écrit encore ces séries pour
     # les vraies fiches (hors de ce lot) : ce fichier est la donnée d'épreuve, pas une donnée du circuit.
-    contrat_j = charger(os.path.join(source, "programmes", "CONTRATS_DES_FICHIERS.py"), "contrat_des_series_j")
+    # A-1294 (05-12-2026) : le chemin du contrat porte le RELEVÉ des morceaux ; chaque fiche reçoit sa chaîne d'épreuve
+    # CHAINE_<id>_J (un morceau : les mêmes lignes, tirées dans le même ordre), posée par l'outil unique
+    # tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py, qui appelle l'écrivain officiel du relevé
+    sys.path.insert(0, os.path.join(dossier, "programmes"))
+    import CONTRATS_DES_FICHIERS as contrat_j
+    import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR_j
+    import VERIFIER_LA_CHAINE as VC_j
+    outil_j = charger(os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils", "POSER_DES_SERIES_EN_MORCEAUX.py"),
+                      "poser_des_series_j")
     import random as _rnd
     for l in fiches:
-        f_s = os.path.join(dossier, contrat_j.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=l["id"]))
-        os.makedirs(os.path.dirname(f_s), exist_ok=True)
         g_s = _rnd.Random("series-" + l["id"])
-        with open(f_s, "w", encoding="utf-8", newline="") as f:
-            w = csv.writer(f)
-            w.writerow(contrat_j.SERIE_D_UNE_VERSION_ENVOYEE)
-            for n_v in range(10):
-                for d_s in dates[:300]:
-                    w.writerow(["%s-V%02d" % (l["id"], n_v), d_s,
-                                repr(round(g_s.gauss(0.0, 100.0), 2)) if g_s.random() < 0.3 else "0.0"])
+        lignes_s = []
+        for n_v in range(10):
+            for d_s in dates[:300]:
+                lignes_s.append(["%s-V%02d" % (l["id"], n_v), d_s,
+                                 round(g_s.gauss(0.0, 100.0), 2) if g_s.random() < 0.3 else 0.0])
+        outil_j.poser(dossier, VC_j.dossier(dossier, l["id"], "J"), [lignes_s], [l["id"]], KR_j, VC_j, contrat_j)
     git = lambda *a, date=None: subprocess.run(["git", "-C", dossier] + list(a), check=True, capture_output=True,
                                                env=dict(os.environ, GIT_AUTHOR_DATE=date or "",
                                                         GIT_COMMITTER_DATE=date or ""))
@@ -276,6 +364,12 @@ def fabriquer(source, dossier):
     subprocess.run(["git", "init", "-q", "--bare", nu], check=True, capture_output=True)
     git("remote", "add", "origin", nu)
     poser_le_depot_commun(dossier, nu)
+    # LA RACINE JETABLE (lot C9a, 05-12-2026 ; C9-20 du RELU de Cowork 949295b93, superviseur R-759 SUPERVISEUR_C9.md) :
+    # le FABRICANT déclare le dépôt qu'il vient de créer — ici, après `git init`, AVANT le premier commit (la
+    # déclaration refuse un dépôt qui porte déjà un commit : un vrai clone en porte toujours). La marque vit dans .git :
+    # ni le commit, ni la poussée au nu ne l'emportent. Le dépôt D de la répétition générale vient d'ici.
+    charger(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes",
+                         "BANC_DES_STRATEGIES_SIMULEES.py"), "banc_racine_jetable_j").declarer_une_racine_jetable(dossier)
     git("add", "-A")
     git("commit", "-q", "-m", "dépôt à vérité connue", date=DATE_REGISTRE)
     # LES DÉCLARATIONS
@@ -287,13 +381,16 @@ def fabriquer(source, dossier):
     base = {c: "épreuve J" for c in C.DECLARATION_DATEE}
     base.update(date_declaration=DECLAREE_LE, cas="1", periode_conception="2022-01-03..2023-12-29",
                 part_regardee="aucune", date_regle_univers="2026-11-01", lignee="aucune", parametres_libres="0",
-                annees_d_examen="%s..%s" % (DEBUT, FIN), regard_sans_decision="", reglages="{}", temoins="aucun",
-                epoques="%s..%s ; %s..%s" % (DEBUT, dates[len(dates) // 2 - 1], milieu, FIN))
+                annees_d_examen="%s..%s" % (debut_examen, FIN), regard_sans_decision="", reglages="{}", temoins="aucun",
+                epoques=case_figee or "%s..%s ; %s..%s" % (DEBUT, dates[len(dates) // 2 - 1], milieu, FIN))
+    # L'ANCIEN FORMAT CHRONOLOGIQUE (R-505 v1), gardé pour UNE fiche : la preuve d'A-1197 et d'E1 (V16)
+    ancien_format = "%s..%s ; %s..%s" % (DEBUT, dates[len(dates) // 2 - 1], milieu, FIN)
     # FIN-COUPEE : les années d'examen finissent le lendemain d'un événement réussi — l'achat y est, la vente non
     t_coupe = max(t for (t, _v), ok in evenements if ok and t < len(dates) - 30)
     fin_coupee = dates[t_coupe + 1]
     declarations = []
-    for ident in ("BONNE-A", "BONNE-B", "BONNE-C", "HASARD", "REGLAGE", "INCOMPLETE", "FIN-COUPEE", "FILLE-A"):
+    for ident in ("BONNE-A", "BONNE-B", "BONNE-C", "HASARD", "REGLAGE", "INCOMPLETE", "FIN-COUPEE", "FILLE-A",
+                  "ANCIEN-FORMAT"):
         d = dict(base, fiche_id=ident)
         juge, signal = empreintes["SIGNAL_J_HASARD.py" if ident == "HASARD" else "SIGNAL_J_BON.py"]
         d.update(empreinte_code_juge=juge, empreinte_code_signal=signal)
@@ -310,8 +407,10 @@ def fabriquer(source, dossier):
         if ident == "FILLE-A":
             d["lignee"] = "BONNE-A → FILLE-A"
         if ident == "FIN-COUPEE":
-            d.update(annees_d_examen="%s..%s" % (DEBUT, fin_coupee),
-                     epoques="%s..%s ; %s..%s" % (DEBUT, dates[len(dates) // 2 - 1], milieu, fin_coupee))
+            d.update(annees_d_examen="%s..%s" % (debut_examen, fin_coupee),
+                     epoques=case_figee or "%s..%s ; %s..%s" % (DEBUT, dates[len(dates) // 2 - 1], milieu, fin_coupee))
+        if ident == "ANCIEN-FORMAT":
+            d["epoques"] = ancien_format
         declarations.append(d)
     chemin = os.path.join(dossier, C.DECLARATIONS_DATEES)
     with open(chemin, "w", encoding="utf-8", newline="") as f:
@@ -328,7 +427,68 @@ def fabriquer(source, dossier):
                        empreinte_code_signal=empreintes["SIGNAL_J_BON.py"][1]), f, ensure_ascii=False)
     with open(os.path.join(dossier, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
         f.write("\n.ligne_non_engagee.json\n")
-    return {"fin_coupee": fin_coupee}
+    return {"fin_coupee": fin_coupee, "frontiere": frontiere, "fige": case_figee, "debut_examen": debut_examen}
+
+
+def figer_les_types_du_depot(source, dossier, dates):
+    """Donne au dépôt fabriqué SON indice, SA frontière décidée et SES quatre types figés ; rend la frontière et la case.
+
+    ① RÔLE — Rendre le dépôt fabriqué jugeable par la porte réparée (A-1197, A-1198, JQ-4), sans indice réel.
+    ② CONTEXTE D'APPEL — `fabriquer`, avec `figer_les_types`, une fois, après l'écriture des cours et avant le premier
+      commit (le figé et la copie de CONTRATS entrent dans le commit « dépôt à vérité connue »).
+    ③ ENTRÉE — `source` : la racine du clone (la répétition générale est lue sous `source`/tests) · `dossier` : le dépôt
+      fabriqué, cours écrits · `dates` : les séances fabriquées (`seances`).
+    ④ CONDITIONS D'ENTRÉE — donnees/cours_maitre.csv écrit ; le calendrier et donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv
+      copiés ; CONTRATS porte une seule ligne FRONTIERE_70_30_DECIDEE.
+    ⑤ SORTIE — TROIS valeurs : la frontière (AAAA-MM-JJ) ; la case « epoques » (texte « TYPES DE MARCHÉ FIGÉS :
+      <FIGE_J> @ <empreinte> », la marque lue au contrat) ; la première séance typée (AAAA-MM-JJ), celle qui suit la
+      dernière séance « INCONNU » du figé. [rend: 3]
+    ⑥ TRAITEMENT — Les fonctions de la répétition générale, importées (R-708) : ① `indice_fabrique` (moyenne des trois
+      clôtures fabriquées et une tendance fabriquée, dans donnees/sources_indice/INDICE_CAC40.csv du dépôt fabriqué) ·
+      ② `poser_la_frontiere` à la séance de rang int(0,70 × séances) (R-505 v2 : « la séance de rang int(0,70 ×
+      nombre) ») · ③ `lancer` DATER_LES_TYPES_DE_MARCHE.py figer jusqu'à la dernière séance, vers FIGE_J · ④ la fiche
+      du figé relue : elle doit couvrir exactement les séances fabriquées · ⑤ la première séance typée, lue au figé ;
+      aucune, ou après la frontière → RuntimeError.
+    ⑦ UNITÉ — Séances ; points d'indice.
+    ⑧ POURQUOI — Consigne du 03-12-2026 (lot essai-m1-porte) : « un découpage figé tiré d'un indice FABRIQUÉ », « sa
+      frontière doit être celle de la copie jetable » ; aucun indice réel.
+    ⑨ CE QUI CLOCHE — ① La frontière ne décide rien des fiches J (toutes déclarées en cas 1 ; V9 annonce le cas 2 sans
+      qu'il soit cru) : elle n'est confrontée par la porte qu'au cas 2 ; elle est posée pour que le dépôt fabriqué n'ait
+      jamais la frontière du dépôt réel (2018-10-15), hors de ses cours. ② Dépend de la forme des fonctions de la
+      répétition générale (noms, arguments) : un renommage là-bas fait tomber cette épreuve (AttributeError, rouge).
+    ⑩ EFFET — Écrit l'indice, la copie de CONTRATS, le figé et sa fiche sous `dossier` ; lance python.
+    ⑪ TERMINAISON — Rend la main ; le figeage est borné à 900 s ; lève RuntimeError s'il échoue ou si le figé n'a pas
+      de séance typée avant la frontière.
+      [sort: non]
+    """
+    RG = charger(os.path.join(source, "tests", REPETITION), "repetition_pour_j")
+    RG.indice_fabrique(dossier)
+    frontiere = dates[int(0.70 * len(dates))]
+    RG.poser_la_frontiere(dossier, frontiere, dates[-1])      # lot M1FUS8 : et SA fin des années d'examen (R4-2)
+    os.makedirs(os.path.dirname(os.path.join(dossier, FIGE_J)), exist_ok=True)
+    code, dit = RG.lancer(dossier, "programmes/DATER_LES_TYPES_DE_MARCHE.py", dossier, "figer", dates[-1],
+                          os.path.join(dossier, FIGE_J))
+    if code != 0:
+        raise RuntimeError("figeage des types du dépôt fabriqué : code %d : %s" % (code, dit[-400:]))
+    with open(os.path.join(dossier, FIGE_J + ".fige.json"), encoding="utf-8") as f:
+        fiche = json.load(f)
+    if (fiche["premiere_seance"], fiche["derniere_seance"], fiche["seances"]) != (dates[0], dates[-1], len(dates)):
+        raise RuntimeError("figé du dépôt fabriqué : %s, attendu %s → %s, %d séances" % (
+            {c: fiche[c] for c in ("premiere_seance", "derniere_seance", "seances")}, dates[0], dates[-1], len(dates)))
+    marque = charger(os.path.join(dossier, "programmes", "CONTRATS_DES_FICHIERS.py"),
+                     "contrat_de_la_marque_j").MARQUE_DES_TYPES_DE_MARCHE_FIGES
+    # LA PREMIÈRE SÉANCE TYPÉE : celle d'après la DERNIÈRE séance « INCONNU » du figé (les jours sans type sont la
+    # fenêtre de volatilité du début, lue dans le figé, jamais un nombre écrit ici)
+    with open(os.path.join(dossier, FIGE_J), encoding="utf-8") as f:
+        types = [(l["date"], l["type"]) for l in csv.DictReader(f)]
+    inconnus = [i for i, (_d, x) in enumerate(types) if x == "INCONNU"]
+    if inconnus and inconnus[-1] + 1 >= len(types):
+        raise RuntimeError("figé du dépôt fabriqué : aucune séance typée après la dernière « INCONNU »")
+    debut_examen = types[inconnus[-1] + 1][0] if inconnus else types[0][0]
+    if debut_examen >= frontiere:
+        raise RuntimeError("figé du dépôt fabriqué : première séance typée %s après la frontière %s" % (debut_examen,
+                                                                                                    frontiere))
+    return frontiere, "%s %s @ %s" % (marque, FIGE_J, fiche["empreinte_sortie"]), debut_examen
 
 
 def poser_le_depot_commun(dossier, adresse):
@@ -390,7 +550,7 @@ def pieces_a_venir(P):
 
 def cas(dossier):
     """Juge chaque fiche du dépôt fabriqué par la porte de SA copie, et confronte à la vérité.
-    ① RÔLE — Les cas V1 à V15. ② CONTEXTE D'APPEL — `main` en « --cas ». ③ ENTRÉE — le dépôt fabriqué.
+    ① RÔLE — Les cas V1 à V16. ② CONTEXTE D'APPEL — `main` en « --cas ». ③ ENTRÉE — le dépôt fabriqué.
     ④ CONDITIONS D'ENTRÉE — fabriqué par `fabriquer`. ⑤ SORTIE — UNE valeur : liste de (nom, vert, détail). [rend: 1]
     ⑥ TRAITEMENT — appeler `juger_une_fiche`, lire verdict, motif, premier contrôle bloquant, états, k lu. ⑦ UNITÉ — —.
     ⑧ POURQUOI — la vérité est connue d'avance. ⑨ CE QUI CLOCHE — l'ordre compte : V3 rejuge BONNE-A après V1.
@@ -455,9 +615,16 @@ def cas(dossier):
        "k %r · seuil %r" % ({c: kk.get(c) for c in ("k", "k_des_versions", "autres_strategies_jugees")},
                             r.get("seuil_de_preuve")))
     # V9 — BONNE-C, l'appelant dit cas 2, la déclaration dit 1 : jamais Validée
+    # RECALÉ (lot M1FUS7, S07 SURVIT sur GitHub, passages 46167517547 puis 47080205730) : depuis JQ-4 (la frontière
+    # confrontée AVANT le regard, au cas 2 seulement), un appelant CRU sur « cas 2 » est refusé par la frontière (BONNE-C,
+    # déclarée en cas 1, n'a pas d'années d'examen à la frontière décidée) : NON JUGEABLE, ⑧ INCONNU — les deux attentes
+    # tenaient sans que le cas soit lu à la déclaration. V9 exige donc AUSSI ce qu'il dit éprouver : la porte NOMME
+    # l'écart (raison « cas ») et le chemin du cas 2 n'a pas été pris (aucune raison « frontiere_70_30 »)
     r = juger("BONNE-C", "2")
+    raisons_v9 = (r.get("lu") or {}).get("raisons") or {}
     ok("V9 cas 2 annoncé, cas 1 déclaré : pas Validée, ⑧ INCONNU", r["verdict"] != VAL
-       and etats(r).get("surapprentissage") == "INCONNU", dit(r))
+       and etats(r).get("surapprentissage") == "INCONNU" and "cas" in raisons_v9
+       and "frontiere_70_30" not in raisons_v9, "%s · raisons %s" % (dit(r), sorted(raisons_v9)))
     # V10 — FIN-COUPEE : une vente après la fin des années d'examen
     r = juger("FIN-COUPEE")
     ok("V10 vente après la fin des années d'examen : NON TRANCHÉE (DONNÉES DE CHOIX) par ②", r["verdict"] == NT
@@ -495,17 +662,32 @@ def cas(dossier):
     raison_decl = str((r.get("controles", {}).get("declaration") or {}).get("raison"))
     ok("V7b la liste des champs en défaut est CELLE DE LA LECTURE (hypothese ET parametres_libres « deux »), "
        "jamais refabriquée par la porte", "hypothese" in raison_decl and "parametres_libres" in raison_decl, raison_decl)
+    # V16 — ANCIEN-FORMAT (lot essai-m1-porte, 03-12-2026) : la case « epoques » au format chronologique de R-505 v1
+    # (« début..fin ; début..fin ») est REFUSÉE NON JUGEABLE, motif « epoques », AVANT le regard (A-1197, décision de
+    # Jean-Luc du 03-12-2026 à 08h25 ; exigence E1 du superviseur R-759 : sinon le seul regard est dépensé pour un
+    # verdict qui ne peut être que « MESURE MANQUANTE epoques ») — aucun regard inscrit
+    avant = nb_essais()
+    r = juger("ANCIEN-FORMAT")
+    ok("V16 case « epoques » à l'ancien format chronologique : NON JUGEABLE (epoques) avant le regard, aucun regard",
+       r["verdict"] == NJ and r["motif"] == "epoques" and nb_essais() == avant and r.get("lu", {}).get("regard") is None
+       and str(((r.get("lu") or {}).get("raisons") or {}).get("epoques")).startswith(
+           "NON JUGEABLE — epoques : la case doit nommer le découpage figé"),
+       dit(r) + " · essais %d → %d" % (avant, nb_essais()))
     # V8 — NON-ENGAGEE : écrite sur le disque, absente de la branche. Depuis la mission REGARD, la porte exige un arbre
     # PROPRE : l'arbre sali rend tout INCONNU avant même de lire la déclaration (l'ancienne attente, NON JUGEABLE
     # « date_declaration », ne se voit plus par ce chemin : le disque n'est plus jugé).
     chemin_d = os.path.join(dossier, C.DECLARATIONS_DATEES)
-    texte_d = open(chemin_d, encoding="utf-8").read()
+    # RESTITUÉ À L'OCTET (lot essai-m1-porte, 03-12-2026) : relu en texte, le fichier perdait ses fins de ligne « \r\n »
+    # (écrites par csv) à la réécriture, et l'arbre restait SALI après V8 — V15 voyait « branche » pour cette raison-là
+    with open(chemin_d, "rb") as f:
+        texte_d = f.read()
     with open(chemin_d, "a", encoding="utf-8", newline="") as f:
         csv.DictWriter(f, fieldnames=C.DECLARATION_DATEE).writerow(
             json.load(open(os.path.join(dossier, ".ligne_non_engagee.json"), encoding="utf-8")))
     avant = nb_essais()
     r = juger("NON-ENGAGEE")
-    open(chemin_d, "w", encoding="utf-8").write(texte_d)
+    with open(chemin_d, "wb") as f:
+        f.write(texte_d)
     ok("V8 déclaration non commitée (arbre sali) : NON TRANCHÉE (MESURE MANQUANTE declaration), raison « branche », "
        "aucun regard", r["verdict"] == NT and r["motif"] == "MESURE MANQUANTE declaration" and nb_essais() == avant
        and "arbre de travail non propre" in str(((r.get("lu") or {}).get("raisons") or {}).get("branche")), dit(r))
@@ -531,24 +713,17 @@ def relancer(source, sab):
     """Fabrique un dépôt, y applique un sabotage, relance « --cas » et rend les cas.
     ① RÔLE — un processus et un dépôt par passage. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — source, sabotage ou
     « Z0 ». ④ CONDITIONS D'ENTRÉE — chaque texte visé présent une fois. ⑤ SORTIE — UNE valeur : liste de cas. [rend: 1]
-    ⑥ TRAITEMENT — fabriquer, saboter, relancer (600 s), effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules ont les mêmes
+    ⑥ TRAITEMENT — fabriquer (types figés, sabotage posé AVANT les déclarations : lot essai-m1-porte), relancer
+    (600 s), effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules ont les mêmes
     noms. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — dossiers /tmp/J_porte_*. ⑪ TERMINAISON — Rend la main ; lève LookupError.
     [sort: non]"""
     d = tempfile.mkdtemp(prefix="J_porte_%s_" % sab)
     try:
-        fabriquer(source, d)
-        if sab != "Z0":
-            f, a, b, _v = SABOTAGES[sab]
-            p = os.path.join(d, f)
-            t = open(p, encoding="utf-8").read()
-            if t.count(a) != 1:
-                raise LookupError("sabotage %s : texte visé présent %d fois" % (sab, t.count(a)))
-            open(p, "w", encoding="utf-8").write(t.replace(a, b))
-            # LE SABOTAGE EST COMMITÉ ET POUSSÉ (mission REGARD) : la porte exige HEAD = la branche principale et un arbre
-            # propre ; laissé sur le disque, il rendrait tout INCONNU et « mordrait » pour une autre raison.
-            for args in (["add", "-A"], ["commit", "-q", "-m", "sabotage " + sab], ["push", "-q", "origin", "main"],
-                         ["fetch", "-q", "origin"]):
-                subprocess.run(["git", "-C", d] + args, check=True, capture_output=True)
+        # LE SABOTAGE EST POSÉ PAR `fabriquer`, AVANT LES DÉCLARATIONS, puis commité et poussé avec le dépôt (lot
+        # essai-m1-porte, 03-12-2026 ; voir `fabriquer`) : la porte exige HEAD = la branche principale et un arbre
+        # propre (mission REGARD), et l'empreinte du juge déclarée couvre la porte (A-1198) — posé après, il rendait
+        # tout NON JUGEABLE et « mordait » pour une autre raison.
+        fabriquer(source, d, figer_les_types=True, sabotage=None if sab == "Z0" else SABOTAGES[sab][:3])
         try:
             r = subprocess.run([sys.executable, "-B", ICI, "--cas", d], capture_output=True, text=True, timeout=600,
                                cwd=d)

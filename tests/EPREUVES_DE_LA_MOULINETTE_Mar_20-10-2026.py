@@ -8,6 +8,8 @@ Quand l'appeler : à la main avant toute modification de la moulinette ; et chaq
 USAGE
     python3 tests/EPREUVES_DE_LA_MOULINETTE_Mar_20-10-2026.py <racine_du_depot>
     exemple : python3 tests/EPREUVES_DE_LA_MOULINETTE_Mar_20-10-2026.py .
+    python3 tests/EPREUVES_DE_LA_MOULINETTE_Mar_20-10-2026.py <racine> --saboter-la-correction : le cas « période
+    différente » rejoué sur le faux juge (correction M1 du 05-12-2026 retirée) ; code 0 seulement s'il rougit.
     Rien n'est écrit dans le dépôt : chaque cas travaille dans un dossier temporaire, effacé à la fin.
 
 ① RÔLE — Provoquer, un par un, les refus de PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES,
@@ -85,6 +87,8 @@ TROIS = ("%s-%s-0914" % (SID, ESSAI), "%s-%s-0001" % (SID, ESSAI), "%s-%s-0500" 
 
 RESULTATS = []
 DOSSIERS = []
+OPTION_DU_SABOTAGE_DE_LA_CORRECTION = "--saboter-la-correction"
+SABOTER_LA_CORRECTION = OPTION_DU_SABOTAGE_DE_LA_CORRECTION in sys.argv
 
 
 def noter(nom, ok, detail=""):
@@ -538,10 +542,14 @@ def cas_jouer_dehors(racine):
            sur_0500(horizon="300"), "pas assez de cours après la période")
     un_cas("JOUER, horizon de 5000 séances : la bande retirée mange toute la partie de réglage, refus",
            sur_0500(horizon="5000"), "aucune séance des 70 % ne reste avant la bande retirée")
-    d, f_out, _ = un_cas("JOUER, objectif écrit 1.5 au lieu d'une fraction : fusion fausse",
-                         sur_0500(tp="1.5"),
-                         ("fusion fausse pour %s-%s-0500" % (SID, ESSAI), "tp lu '1.5', version '1.5'"))
-    noter("JOUER, fusion fausse : le fichier provisoire est effacé", not os.path.exists(f_out + ".en_cours") and not os.path.exists(f_out))
+    # DEPUIS LE 02-12-2026 (A-1150, lot SORTIR) : « 1.5 » dans une combinatoire est une FRACTION légitime (+150 % pour
+    # l'objectif) ; la fusion l'écrit « 150.0% » (COMMUN.seuil_de_version_pour_la_fiche) et la « fusion fausse » d'avant
+    # n'est plus atteinte par une valeur de fiche. Le cas éprouve désormais le STOP de 150 % : impossible (critère A5),
+    # refusé par le contrat avant tout jeu, version et case nommées.
+    d, f_out, _ = un_cas("JOUER, stop écrit 1.5 (150 %) : le contrat refuse la version (A5)",
+                         sur_0500(sl="1.5"),
+                         ("ne suivent pas le contrat de stratégie", "%s-%s-0500 — sl" % (SID, ESSAI), "critère A5"))
+    noter("JOUER, version refusée : aucun fichier provisoire ni de résultats", not os.path.exists(f_out + ".en_cours") and not os.path.exists(f_out))
     # (20-11-2026, M5 du RELU e77edfacf) CHAQUE VERSION fusionnée passe le contrat de stratégie AVANT le calibrage et
     # avant tout jeu : un horizon 0 ou un code inconnu du référentiel y est refusé, la version et la case nommées.
     # Jusqu'au 20-11-2026, ces quatre cas atteignaient plus loin la fusion fausse (« horizon lu '0' »), « valeurs
@@ -563,10 +571,15 @@ def cas_jouer_dehors(racine):
     if c == 0 and os.path.exists(f_out):
         shutil.copyfile(f_out, f_trois)
     _col_r, _jouees = lire(f_trois) if os.path.exists(f_trois) else ([], [])
-    noter("JOUER, sans témoin : rien des 30 % — fin jouée avant la frontière, colonnes de la période = colonnes « _70 »",
-          len(_jouees) == 3 and all(l["periode_fin"] < l["frontiere_70_30"] and
-                                    (l["operations"], l["gain_net_euros"]) == (l["operations_70"], l["gain_net_euros_70"])
-                                    for l in _jouees), str([(l["periode_fin"], l["frontiere_70_30"]) for l in _jouees]))
+    # RECALÉ LE 04-12-2026 (réunion 5, R6-3 et R6-4 du RELU Cowork c2db2c4d5) : depuis le lot V (A-1068 (c)), les
+    # colonnes « _70 » portent le gain JUGÉ, glissement payé, et celles de la période le gain frais et taxe seuls (comparé
+    # au témoin) ; l'égalité des gains ne peut plus tenir. Ce qui prouve « rien des 30 % » reste : la fin jouée avant la
+    # frontière et le MÊME nombre d'opérations ; le gain jugé est PLUS BAS (le glissement se paie, il ne se reçoit pas).
+    noter("JOUER, sans témoin : rien des 30 % — fin jouée avant la frontière, mêmes opérations que les « _70 », gain "
+          "« _70 » plus bas (glissement payé)",
+          len(_jouees) == 3 and all(l["periode_fin"] < l["frontiere_70_30"] and l["operations"] == l["operations_70"]
+                                    and float(l["gain_net_euros_70"]) < float(l["gain_net_euros"])
+                                    for l in _jouees), str([(l["periode_fin"], l["frontiere_70_30"], l["operations"], l["operations_70"], l["gain_net_euros"], l["gain_net_euros_70"]) for l in _jouees]))
 
     def temoin_abime(d):
         """Écrit dans un dossier un témoin réel réduit, abîmé d'un euro.
@@ -639,12 +652,13 @@ def cas_jouer_dehors(racine):
           not os.path.exists(f_out) and not os.path.exists(f_out + ".en_cours"))
 
 
-def faux_juge(base, **reglages):
+def faux_juge(base, racine, **reglages):
     """Fabrique un faux juge des stratégies, pour atteindre les refus internes de JOUER_LES_VERSIONS.
 
     ① RÔLE — Remplacer le module `JUGE_DES_STRATEGIES` par un objet qui rend des situations choisies.
     ② CONTEXTE D'APPEL — `cas_jouer_dedans`.
-    ③ ENTRÉE — `base` : la racine que JOUER croira être le dépôt · `reglages` : `ailleurs` (vrai : le faux juge
+    ③ ENTRÉE — `base` : la racine que JOUER croira être le dépôt · `racine` : le dépôt éprouvé, dont le VRAI juge
+      prête ses fonctions de traduction de l'univers · `reglages` : `ailleurs` (vrai : le faux juge
       dit venir d'un autre dossier), `porte` (ok, manques, bornes) ou une fonction de la fiche, `inconnus`,
       `n` (nombre d'opérations), `registre` (chemin du registre à lire), `refus_lecture` (vrai : le lecteur
       refuse la lecture, comme le vrai juge quand des lignes sont mises à part, 27-10-2026).
@@ -653,11 +667,15 @@ def faux_juge(base, **reglages):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le module fabriqué.
       [rend: 1]
-    ⑥ TRAITEMENT — Créer un module, poser chaque fonction que JOUER appelle.
+    ⑥ TRAITEMENT — Créer un module, poser chaque fonction que JOUER appelle. La lecture de la case univers
+      (`est_la_composition_du_jour`) RENVOIE à la fonction du vrai juge de `racine`, jamais recopiée.
     ⑦ UNITÉ — Les opérations, la réussite en pourcents, le gain en euros, comme le vrai juge.
     ⑧ POURQUOI — Ces refus protègent contre un juge ou des données incohérents ; de vraies données
       cohérentes ne peuvent pas les produire. On éprouve donc la logique de JOUER, pas le juge.
-    ⑨ CE QUI CLOCHE — Le faux juge ne prouve pas que le vrai produit ces situations.
+    ⑨ CE QUI CLOCHE — Le faux juge ne prouve pas que le vrai produit ces situations. Une fonction du juge que JOUER
+      appelle sans que le faux juge la pose interrompt la famille (AttributeError) : mesuré le 02-12-2026 sur 403141ea4,
+      passage 46970904919. `valeurs_jouees`, `dans_l_indice` et `jeton_de_reglage` ne sont pas posés : aucun cas de la
+      famille ne les atteint (univers « TTE », jamais la composition du jour ; hors de la fenêtre du regard unique).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -689,6 +707,8 @@ def faux_juge(base, **reglages):
         frontiere_de_la_fiche=lambda fiche, seances, bornes: "2025-06-02",
         # (27-11-2026, A-1078) la dernière séance lue de la partie de réglage : fixe, la fin de la fiche
         fin_de_la_partie_de_reglage=lambda sea, horizon, frontiere: (bornes[1], 21),
+        # (04-12-2026, réunion 5) `partie_de_reglage` convertit au gain jugé (lot V) : les « op » du faux jeu, telles quelles
+        operations_au_gain_juge=lambda ops, exiger=True: ops,
         coupure_70_30=lambda ops, sea, horizon=None, frontiere=None: {
             "frontiere": frontiere, "embargo_seances": 21, "res_70": {"n": 1, "wr_exact": 100.0, "net": 10.0}}) \
         if nom == "jug" else (types.SimpleNamespace(       # (19-11-2026, I2) JOUER lit le CONTENU du barème par ce module
@@ -724,6 +744,11 @@ def faux_juge(base, **reglages):
     # tests/EPREUVES_UN_IDENTIFIANT_UNE_EMPREINTE_Sam_14-11-2026.py et par T1e de l'épreuve du tri
     J.lire_module_du_jour = lambda b: (lambda chemin, rang=None: None)
     J.empreinte_des_reglages = lambda ligne, lire_module: ("0" * 16, True)
+    # (02-12-2026, lot UNIVERS2, passage 46970904919) JOUER lit la case univers par le juge (`valeurs_de_l_univers`,
+    # le contrôle de la fin) : le faux juge RENVOIE à la fonction du vrai juge du dépôt éprouvé — deux implémentations
+    # d'une même chose divergent toujours (R-708). Le vrai juge n'est pas posé dans `sys.modules` : importé à part.
+    vrai = importer(racine, "programmes/JUGE_DES_STRATEGIES.py", "juge_vrai_pour_le_faux_juge")
+    J.est_la_composition_du_jour = vrai.est_la_composition_du_jour
     return J
 
 
@@ -755,7 +780,7 @@ def cas_jouer_dedans(racine):
     fiche = {"id": "F", "tp": "0.04", "sl": "0.025", "horizon": "20", "univers": "TTE"}
 
     def un_cas(nom, fragment, nb_fiches=1, ligne_juge="1 operations . 100.0 % de reussite . +10.00 EUR", leve=False,
-               derniere=None, **reglages):
+               derniere=None, code_attendu=1, **reglages):
         """Appelle `main` de JOUER_LES_VERSIONS dans ce processus, avec un faux juge, et juge le cas.
 
         ① RÔLE — Jouer un refus interne de JOUER_LES_VERSIONS.
@@ -770,8 +795,8 @@ def cas_jouer_dedans(racine):
           [rend: 0]
         ⑥ TRAITEMENT — ① fabriquer un dépôt factice, un registre, une combinatoire de deux versions · ② poser le
           faux juge dans `sys.modules`, les arguments dans `sys.argv`, un calibrage qui rend `ligne_juge` ·
-          ③ appeler `main` · ④ TOUT rétablir dans un `finally` · ⑤ exiger le code 1 ou l'erreur, le fragment, et
-          qu'aucun fichier ne reste.
+          ③ appeler `main` · ④ TOUT rétablir dans un `finally` · ⑤ exiger le code `code_attendu` (1 ; 4 pour le
+          résultat « aucune opération », 02-12-2026) ou l'erreur, le fragment, et qu'aucun fichier ne reste.
         ⑦ UNITÉ — —
         ⑧ POURQUOI — Ces refus ne s'atteignent pas avec de vraies données cohérentes.
         ⑨ CE QUI CLOCHE — Voir `faux_juge`, ⑨.
@@ -789,7 +814,7 @@ def cas_jouer_dedans(racine):
                        [fiche] * (nb_fiches - 1) + [dict(fiche, **(derniere or {}))])
         f_comb = ecrire(os.path.join(d, "COMBINATOIRE_F_E01.csv"), colonnes, deux)
         f_out = os.path.join(d, "RESULTATS.csv")
-        J = faux_juge(os.path.abspath(base), registre=f_reg, **reglages)
+        J = faux_juge(os.path.abspath(base), racine, registre=f_reg, **reglages)
         avant_mod, avant_argv, avant_cal = sys.modules.get("JUGE_DES_STRATEGIES"), sys.argv, jouer.calibrer_par_le_juge
         sys.modules["JUGE_DES_STRATEGIES"] = J
         sys.argv = ["JOUER_LES_VERSIONS.py", base, f_comb, f_out]
@@ -802,6 +827,20 @@ def cas_jouer_dedans(racine):
         import CONTRATS_DES_FICHIERS as _CT
         avant_contrat = _CT.manques_du_contrat
         _CT.manques_du_contrat = lambda *a, **k: []
+        # LES TYPES DE MARCHÉ ET LES MESURES PAR TYPE SONT NEUTRALISÉS (lot M, 03-12-2026) : la base factice n'a ni figé
+        # ni indice, et le faux `jouer` rend des opérations « op » sans dates. Ils sont éprouvés par
+        # tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py (M1, M2, M3, M7) ; ici, la logique de JOUER seule, comme le contrat.
+        avant_lot_m = (jouer.lire_les_types_de_marche, jouer.mesures_par_type, jouer.operations_au_dela_de_l_alerte)
+        # (04-12-2026, réunion 5, R6-4 du RELU Cowork c2db2c4d5) LA MÊME NEUTRALISATION pour ce que la réunion 2 (E4-3 :
+        # seuil lu dans la loi, types perdants) et le lot R3B (retirées par la purge) ont ajouté au jeu : le faux juge
+        # n'a ni loi ni opérations datées. Éprouvés par tests/EPREUVES_DE_LA_REUNION_2_E4_Jeu_03-12-2026.py et le lot R3B.
+        avant_reu2 = (jouer.seuil_du_type_perdant, jouer.types_perdants_70, jouer.retirees_par_la_purge_70)
+        jouer.seuil_du_type_perdant = lambda base, mj: 0.05
+        jouer.types_perdants_70 = lambda *a, **k: {}
+        jouer.retirees_par_la_purge_70 = lambda *a, **k: 0
+        jouer.lire_les_types_de_marche = lambda b, mj, case, seances: {"apres_coup": {}, "jour_meme": {}}
+        jouer.mesures_par_type = lambda *a, **k: {}
+        jouer.operations_au_dela_de_l_alerte = lambda *a, **k: 0
         tampon, code, erreur = io.StringIO(), None, ""
         try:
             with contextlib.redirect_stdout(tampon):
@@ -810,6 +849,8 @@ def cas_jouer_dedans(racine):
             erreur = str(e)
         finally:
             _CT.manques_du_contrat = avant_contrat
+            jouer.lire_les_types_de_marche, jouer.mesures_par_type, jouer.operations_au_dela_de_l_alerte = avant_lot_m
+            jouer.seuil_du_type_perdant, jouer.types_perdants_70, jouer.retirees_par_la_purge_70 = avant_reu2
             jouer.calibrer_par_le_juge = avant_cal
             sys.argv = avant_argv
             if avant_mod is None:
@@ -818,7 +859,7 @@ def cas_jouer_dedans(racine):
                 sys.modules["JUGE_DES_STRATEGIES"] = avant_mod
         texte = tampon.getvalue() + erreur
         reste = os.path.exists(f_out) or os.path.exists(f_out + ".en_cours")
-        ok = (bool(erreur) if leve else code == 1) and fragment in texte and not reste
+        ok = (bool(erreur) if leve else code == code_attendu) and fragment in texte and not reste
         noter(nom, ok, "code %s · erreur %r · fragment %s · fichier restant %s" % (code, erreur[:80], "vu" if fragment in texte else "ABSENT", reste))
 
     un_cas("JOUER (faux juge), juge importé d'ailleurs", "le juge importé n'est pas celui du dépôt", ailleurs=True)
@@ -841,19 +882,139 @@ def cas_jouer_dedans(racine):
     un_cas("JOUER (faux juge), cours qui ne couvrent pas la période déclarée : refus de couverture",
            "COUVERTURE DES COURS INSUFFISANTE : la fiche commence le 2000-01-03, les cours lus le 2024-01-02",
            porte=(True, [], ("2000-01-03", "2026-07-10")))
-    un_cas("JOUER (faux juge), le juge ne se calibre pas (aucune ligne de résultat)",
-           "le juge des stratégies ne se calibre pas", ligne_juge=None)
+    # DEPUIS LE 02-12-2026 (E1-D5, lot SORTIR) : un juge calibré sans ligne de résultat n'est plus « ne se calibre pas » ;
+    # si ce programme trouve des opérations, l'arrêt le dit (sans opération des deux côtés : résultat nommé, code 4).
+    un_cas("JOUER (faux juge), le juge n'affiche aucune ligne de résultat, ce programme joue des opérations",
+           "le juge des stratégies n'a affiché aucune ligne de résultat", ligne_juge=None)
+    # E1-D5 (02-12-2026) : le juge calibré sans ligne ET ce programme sans opération = un RÉSULTAT nommé, code 4.
+    un_cas("JOUER (faux juge), aucune opération des deux côtés : résultat nommé, code 4",
+           "RÉSULTAT : AUCUNE OPÉRATION", ligne_juge=None, n=0, code_attendu=4)
     un_cas("JOUER (faux juge), le juge seul dit autre chose", "ne rendent pas la même chose pour la fiche",
            ligne_juge="2 operations . 50.0 % de reussite . +5.00 EUR")
-    un_cas("JOUER (faux juge), période différente pour une version", "période différente pour F-E01-2", leve=True,
-           porte=lambda f: (True, [], ("2024-01-02", "2026-07-10") if f.get("tp") == "0.04" else ("2024-01-03", "2026-07-10")))
-    J = faux_juge("x")
+    # LE CAS « PÉRIODE DIFFÉRENTE » QUITTE LE FAUX JUGE (M1, 05-12-2026 ; superviseur R-759 du 05-12-2026 : « ARRÊTER ET
+    # SIMPLIFIER ») : depuis dda81d236 (E4-2, A-1301), JOUER appelle `MODULE_QUAND_JOUER.decoupage_par_defaut(base)` puis
+    # `mecanique_du_tirage(...)` sur le dépôt qu'il joue, et le dépôt vide du faux juge n'y répond pas. Le cas se joue
+    # désormais sur une COPIE ENTIÈRE du dépôt (`cas_periode_sur_copie`). Il n'est rejoué ici, tel qu'avant, que sous
+    # « --saboter-la-correction » : la correction retirée, il doit rougir.
+    if SABOTER_LA_CORRECTION:
+        un_cas(NOM_DU_CAS_RETIRE, "période différente pour F-E01-2", leve=True,
+               porte=lambda f: (True, [], ("2024-01-02", "2026-07-10") if f.get("tp") == "0.04" else ("2024-01-03", "2026-07-10")))
+    J = faux_juge("x", racine)
     e_h = jouer.controler_fusion(J, {"tp": "0.04", "sl": "0.025", "horizon": "20", "univers": "TTE"},
                                  {"tp": "0.04", "sl": "0.025", "horizon": "25", "univers": "TTE"})
     noter("JOUER.controler_fusion, horizon différent : un écart « horizon lu »", len(e_h) == 1 and e_h[0].startswith("horizon lu"), str(e_h))
     e_u = jouer.controler_fusion(J, {"tp": "0.04", "sl": "0.025", "horizon": "20", "univers": "TTE"},
                                  {"tp": "0.04", "sl": "0.025", "horizon": "20", "univers": "ENGI"})
     noter("JOUER.controler_fusion, univers différent : un écart « univers lu »", len(e_u) == 1 and e_u[0].startswith("univers lu"), str(e_u))
+
+
+# LA MARQUE DU DÉCALAGE DE PÉRIODE (`cas_periode_sur_copie`) : la version 0500 reçoit l'horizon de 100 séances, que
+# JOUER joue sans refus (cas « horizon de 100 séances » de `cas_jouer_dehors`, code 0) ; la porte 0 de la COPIE, et
+# d'elle seule, décale d'une séance le début rendu pour une fiche qui porte cet horizon.
+HORIZON_MARQUE = "100"
+TEXTE_DU_DECALAGE = '''
+
+# ═══ AJOUT DE L'ÉPREUVE DE LA MOULINETTE, DANS UNE COPIE JETABLE SEULEMENT (cas_periode_sur_copie, M1 du 05-12-2026) ═══
+_porte_0_de_l_epreuve = porte_0
+
+
+def porte_0(fiche):
+    ok, manques, bornes = _porte_0_de_l_epreuve(fiche)
+    if ok and bornes and str(fiche.get("horizon", "")).strip() == %r:
+        import datetime as _dt
+        bornes = ((_dt.date.fromisoformat(bornes[0]) + _dt.timedelta(days=1)).isoformat(), bornes[1])
+    return ok, manques, bornes
+''' % HORIZON_MARQUE
+NOM_DU_CAS_RETIRE = "JOUER (faux juge), période différente pour une version"
+
+
+def copie_entiere(racine):
+    """Fabrique une copie jetable ENTIÈRE du dépôt et rend son chemin.
+
+    ① RÔLE — Donner à `cas_periode_sur_copie` un vrai dépôt, où JOUER trouve tout ce qu'il lit.
+    ② CONTEXTE D'APPEL — `cas_periode_sur_copie`.
+    ③ ENTRÉE — `racine` : le dépôt éprouvé.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le chemin de la copie (dans un dossier de `dossier`, effacé à la fin).
+      [rend: 1]
+    ⑥ TRAITEMENT — `programmes/` COPIÉ (vrais fichiers : un seul y sera réécrit) ; tout le reste, hors .git, par
+      LIENS PHYSIQUES (aucune place), une copie si le lien est impossible (autre disque).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — W13 de l'épreuve de la vente réglable fait de même (liens physiques, `programmes/` copié).
+    ⑨ CE QUI CLOCHE — Un programme qui RÉÉCRIRAIT EN PLACE un fichier lié abîmerait le dépôt : JOUER n'écrit que son
+      fichier de résultats, dans un dossier temporaire.
+    ⑩ EFFET — Crée un dossier.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    def lier(src, dst):
+        try:
+            os.link(src, dst)
+        except OSError:
+            shutil.copy2(src, dst)
+    c = os.path.join(dossier(), "depot")
+    os.makedirs(c)
+    for x in sorted(os.listdir(racine)):
+        if x == ".git":
+            continue
+        src, dst = os.path.join(racine, x), os.path.join(c, x)
+        if x == "programmes":
+            shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+        elif os.path.isdir(src) and not os.path.islink(src):
+            shutil.copytree(src, dst, copy_function=lier, symlinks=True)
+        elif os.path.islink(src):
+            os.symlink(os.readlink(src), dst)
+        else:
+            lier(src, dst)
+    return c
+
+
+def cas_periode_sur_copie(racine):
+    """Le refus « période différente » de JOUER_LES_VERSIONS, sur une copie ENTIÈRE du dépôt et le VRAI juge.
+
+    ① RÔLE — Éprouver le contrôle de JOUER qui refuse une version dont la porte 0 rend d'autres bornes que la fiche.
+    ② CONTEXTE D'APPEL — `main`, après `cas_jouer_dedans`.
+    ③ ENTRÉE — `racine`.
+    ④ CONDITIONS D'ENTRÉE — La combinatoire réelle porte les trois versions de TROIS ; le juge de la racine définit
+      `porte_0(fiche)` une fois.
+    ⑤ SORTIE — Aucune valeur.
+      [rend: 0]
+    ⑥ TRAITEMENT — ① copie entière (`copie_entiere`) · ② dans SA copie de programmes/JUGE_DES_STRATEGIES.py, le
+      fichier RETIRÉ puis réécrit (jamais en place), ajouter TEXTE_DU_DECALAGE : la porte 0 vraie, enveloppée, décale
+      d'un jour le début rendu pour une fiche d'horizon HORIZON_MARQUE · ③ combinatoire réduite à trois vraies versions,
+      la 0500 portant cet horizon · ④ lancer JOUER dans la copie · ⑤ exiger un code non nul, « période différente pour
+      C5E10-OBS-V1-E01-0500 », et aucun fichier de résultats ni provisoire.
+    ⑦ UNITÉ — Dates AAAA-MM-JJ ; séances.
+    ⑧ POURQUOI — Superviseur R-759 du 05-12-2026 (« ARRÊTER ET SIMPLIFIER ») : le faux juge imitait JOUER fonction par
+      fonction, et chaque mesure ajoutée à JOUER (dda81d236 : découpage du tirage, mécanique du tirage) le cassait.
+      Ici, tout est vrai sauf UN défaut injecté, nommé, dans la copie.
+    ⑨ CE QUI CLOCHE — De vraies données cohérentes n'atteignent pas ce refus (les bornes viennent de la fiche, la
+      version ne porte que tp, sl, horizon, univers) : le défaut reste fabriqué, mais dans le vrai juge et le vrai
+      dépôt. Code attendu « non nul » : la sortie exacte (arrêt nommé ou erreur levée) n'est pas fixée par JOUER.
+    ⑩ EFFET — Écrit dans un dossier temporaire ; lance JOUER.
+    ⑪ TERMINAISON — Rend la main ; `lancer` borne la durée.
+      [sort: non]
+    """
+    c = copie_entiere(racine)
+    pj = os.path.join(c, "programmes", "JUGE_DES_STRATEGIES.py")
+    texte = open(pj, encoding="utf-8").read()
+    if texte.count("\ndef porte_0(fiche):") != 1:
+        noter("JOUER (copie entière), période différente pour une version", False,
+              "porte_0(fiche) définie %d fois dans le juge" % texte.count("\ndef porte_0(fiche):"))
+        return
+    os.remove(pj)                         # jamais réécrire en place
+    open(pj, "w", encoding="utf-8").write(texte + TEXTE_DU_DECALAGE)
+    d = dossier()
+    f = combinatoire_reduite(c, d, lambda L: [dict(l, horizon=HORIZON_MARQUE) if l["id_version"].endswith("-0500")
+                                              else l for l in L])
+    f_out = os.path.join(d, "RESULTATS.csv")
+    code, s = lancer(c, P_JOUER, ".", f, f_out)
+    fragment = "période différente pour %s-%s-0500" % (SID, ESSAI)
+    reste = os.path.exists(f_out) or os.path.exists(f_out + ".en_cours")
+    noter("JOUER (copie entière, vrai juge), période différente pour une version : refus nommé, rien d'écrit",
+          code not in (0, None) and fragment in s and not reste,
+          "code %s · fragment %s · fichier restant %s · %s" % (code, "vu" if fragment in s else "ABSENT", reste,
+                                                               s.strip()[-300:]))
 
 
 def cas_rejeu_complet(racine):
@@ -900,6 +1061,7 @@ def main(argv):
     ⑪ TERMINAISON — Sort lui-même.
       [sort: oui]
     """
+    argv = [a for a in argv if a != OPTION_DU_SABOTAGE_DE_LA_CORRECTION]
     if len(argv) != 2:
         print(__doc__)
         sys.exit(2)
@@ -908,18 +1070,35 @@ def main(argv):
     if manquants:
         print("ARRÊT : fichiers attendus absents : " + " · ".join(manquants))
         sys.exit(2)
+    # « --saboter-la-correction » (décision de Jean-Luc du 05-12-2026 à 12h34, réponse « 1 ») : la correction M1 retirée,
+    # le cas « période différente » se rejoue sur le faux juge, seul avec sa famille ; il doit ROUGIR.
+    familles = (cas_jouer_dedans,) if SABOTER_LA_CORRECTION else (
+        cas_preparer, cas_decliner, cas_epreuves_de_la_declinaison, cas_jouer_dehors, cas_jouer_dedans,
+        cas_periode_sur_copie, cas_rejeu_complet)
+    interruptions = {}
     try:
-        for famille in (cas_preparer, cas_decliner, cas_epreuves_de_la_declinaison, cas_jouer_dehors,
-                        cas_jouer_dedans, cas_rejeu_complet):
+        for famille in familles:
             try:
                 famille(racine)
             except Exception as e:
+                interruptions[famille.__name__] = "%s : %s" % (type(e).__name__, e)
                 noter("famille %s interrompue" % famille.__name__, False, "%s : %s" % (type(e).__name__, e))
     finally:
         for d in DOSSIERS:
             shutil.rmtree(d, ignore_errors=True)
     tombes = [n for n, ok in RESULTATS if not ok]
     print("CAS : %d / %d tenus" % (len(RESULTATS) - len(tombes), len(RESULTATS)))
+    if SABOTER_LA_CORRECTION:          # MORD si le cas retiré, rejoué sur le faux juge, tombe
+        # D13-1 (RELU de Cowork, 05-12-2026 13h48 ; décision de Jean-Luc du 05-12-2026 à 13h52, réponse « 1 ») : sur le
+        # faux juge, l'ancien cas n'atteint même plus « période différente » : sa famille s'interrompt AVANT, sur la
+        # lecture que dda81d236 a ajoutée à JOUER (donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv absent du dépôt vide). C'est
+        # exactement la panne que la correction supprime : elle MORD aussi, si et seulement si le cas n'a pas été tenu.
+        cas_tenu = any(n == NOM_DU_CAS_RETIRE and ok for n, ok in RESULTATS)
+        panne_d_origine = "REGLAGES_DES_TYPES_DE_MARCHE.csv" in interruptions.get("cas_jouer_dedans", "")
+        mord = NOM_DU_CAS_RETIRE in tombes or (panne_d_origine and not cas_tenu)
+        print("SABOTAGE DE LA CORRECTION : %s (cas « %s » : %s ; cas tombés : %s)" % (
+            "MORD" if mord else "NE MORD PAS", NOM_DU_CAS_RETIRE, "ÉCHEC" if mord else "tenu ou absent", tombes))
+        sys.exit(0 if mord else 1)
     if tombes:
         print("VERDICT : LA MOULINETTE NE TIENT PAS")
         sys.exit(1)

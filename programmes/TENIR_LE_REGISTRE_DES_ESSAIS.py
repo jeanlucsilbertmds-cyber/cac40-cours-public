@@ -88,6 +88,10 @@ import CONTRATS_DES_FICHIERS as C  # noqa: E402
 
 PARIS = ZoneInfo("Europe/Paris")
 DOSSIER = next(ch for ch, (contrat, _e, _l) in C.FICHIERS_A_VENIR.items() if contrat == "NATURES_DES_ENTREES_D_ESSAI")
+# LE DOSSIER DES VERDICTS (réunion 3, VERDICT-FICHIER ; lieu tranché par le lot R3A, tri Q9, DÉLÉGUÉ — À REVOIR PAR
+# JEAN-LUC) : sur la BRANCHE DES REGARDS, en ajout seul, à côté du registre ; nommé au contrat (FICHIERS_A_VENIR).
+DOSSIER_DES_VERDICTS = next(ch for ch, (contrat, _e, _l) in C.FICHIERS_A_VENIR.items() if contrat == "VERDICT")
+DOSSIERS_DE_LA_BRANCHE_DES_REGARDS = (DOSSIER, DOSSIER_DES_VERDICTS)
 # LES CASES QUE L'HYPOTHÈSE PORTE, telles que le contrat les énumère dans le commentaire de `hypothese`
 # (ENTREE_PREENREGISTREMENT) : sans l'une d'elles, deux calculs différents auraient la même empreinte. DEPUIS LE
 # 14-11-2026 (CARNET partie 1 ; superviseur R-759, §4.3) l'hypothèse CONTIENT l'empreinte des réglages
@@ -332,18 +336,21 @@ def _sommet_distant(racine):
     return sortie.decode().strip(), ""
 
 
-def _pousser_l_entree(racine, nom, octets):
-    """Ajoute `registre_essais/<nom>.json` à la branche des regards, par un commit poussé sans forçage.
+def _pousser_l_entree(racine, nom, octets, dossier=None):
+    """Ajoute `<dossier>/<nom>.json` à la branche des regards (le registre par défaut), par un commit poussé sans forçage.
 
     ① RÔLE — Rendre l'inscription visible de tout clone AVANT que l'appelant calcule.
     ② CONTEXTE D'APPEL — `_ecrire`, une fois par entrée.
-    ③ ENTRÉE — `racine` · `nom` : 16 caractères hexadécimaux · `octets` : le contenu de l'entrée.
-    ④ CONDITIONS D'ENTRÉE — Le dépôt distant joignable.
+    ③ ENTRÉE — `racine` · `nom` : 16 caractères hexadécimaux · `octets` : le contenu de l'entrée · `dossier` (réunion
+      3) : None (le registre, DOSSIER) ou un des DOSSIERS_DE_LA_BRANCHE_DES_REGARDS (`verdicts/` : `inscrire_un_verdict`).
+    ④ CONDITIONS D'ENTRÉE — Le dépôt distant joignable ; `dossier` admis (sinon ValueError, rien n'est poussé).
     ⑤ SORTIE — Aucune valeur : rend la main quand la poussée a réussi.
       [rend: rien]
     ⑥ TRAITEMENT — jusqu'à `poussees_des_regards` fois (lu au fichier des réglages, `_reglage`) : ① sommet distant (`_sommet_distant`), inconnu → tentative
       perdue · ② l'entrée y est déjà → FileExistsError · ③ objet de l'entrée (`hash-object -w`), sous-arbre du
-      dossier = celui du sommet plus l'entrée (`mktree`), arbre racine = ce seul dossier · ④ `commit-tree`, parent =
+      dossier = celui du sommet plus l'entrée (`mktree`), arbre racine = celui du sommet, ce dossier remplacé
+      (RÉUNION 3 : les AUTRES dossiers du sommet sont GARDÉS — avant, l'arbre racine ne portait que ce dossier, et un
+      `verdicts/` aurait été effacé au commit suivant du registre) · ④ `commit-tree`, parent =
       le sommet (aucun s'il n'y a pas de branche) · ⑤ `git push <distant> <commit>:<branche>` SANS forçage ; refusée
       (un autre a poussé entre-temps) → recommencer sur le nouveau sommet.
     ⑦ UNITÉ — Des tentatives.
@@ -353,14 +360,18 @@ def _pousser_l_entree(racine, nom, octets):
       s'applique pas. Le commit est fait par la plomberie de git, sans toucher l'index ni le disque de travail.
     ⑨ CE QUI CLOCHE — ① L'identité du commit est celle du registre (« registre des essais »), pas celle de l'agent :
       choix technique de la mission REGARD, sans incidence sur l'ordre (lu par l'histoire, jamais par les dates).
-      ② La branche des regards ne porte QUE le dossier du registre ; un fichier d'un autre dossier poussé par un tiers
-      serait perdu au commit suivant (non contrôlé).
+      ② (réunion 3) Les dossiers du sommet sont gardés tels quels ; un FICHIER posé à la racine de la branche par un
+      tiers l'est aussi (ls-tree du sommet entier), il n'est pas contrôlé.
     ⑩ EFFET — Écrit des objets git ; pousse ; met à jour la référence de suivi.
     ⑪ TERMINAISON — Rend la main ; lève FileExistsError ou RuntimeError ; git peut ne pas revenir.
       [sort: non]
     """
     distant, ref, _suivi = _depot_des_regards()
-    dossier = DOSSIER.rstrip("/")
+    if dossier is None:
+        dossier = DOSSIER
+    if dossier not in DOSSIERS_DE_LA_BRANCHE_DES_REGARDS:
+        raise ValueError("branche des regards : dossier %r non admis (%s)" % (dossier, DOSSIERS_DE_LA_BRANCHE_DES_REGARDS))
+    dossier = dossier.rstrip("/")
     git = git_de(racine)
     ligne, raison = _reglage(racine, "poussees_des_regards", ENTIER_POSITIF)
     if ligne is None:
@@ -372,8 +383,14 @@ def _pousser_l_entree(racine, nom, octets):
         if sommet is None:
             raisons.append(raison)
             continue
-        lignes = []
+        lignes, racine_du_sommet = [], []
         if sommet:
+            # RÉUNION 3 : l'arbre racine du sommet, pour GARDER les autres dossiers (registre ↔ verdicts)
+            code_r, sortie_r = git("ls-tree", sommet)
+            if code_r != 0:
+                raisons.append("ls-tree de la racine impossible au sommet %s" % sommet[:12])
+                continue
+            racine_du_sommet = [l for l in sortie_r.decode().splitlines() if l.partition("\t")[2] != dossier]
             code, sortie = git("ls-tree", sommet, dossier + "/")
             if code != 0:
                 raisons.append("ls-tree impossible au sommet %s" % sommet[:12])
@@ -389,7 +406,8 @@ def _pousser_l_entree(racine, nom, octets):
             continue
         lignes.append("100644 blob %s\t%s.json" % (blob.decode().strip(), nom))
         code, sous_arbre = git("mktree", entree="".join(l + "\n" for l in lignes).encode())
-        code2, arbre = git("mktree", entree=("040000 tree %s\t%s\n" % (sous_arbre.decode().strip(), dossier)).encode())
+        code2, arbre = git("mktree", entree="".join(l + "\n" for l in racine_du_sommet + [
+            "040000 tree %s\t%s" % (sous_arbre.decode().strip(), dossier)]).encode())
         if code != 0 or code2 != 0:
             raisons.append("mktree impossible")
             continue
@@ -409,6 +427,41 @@ def _pousser_l_entree(racine, nom, octets):
         raisons.append("poussée refusée (code %d) : %s" % (code, err.strip()[:160]))
     raise RuntimeError("registre des essais : entrée %s non inscrite après %d tentatives : %s"
                        % (nom, tentatives, " | ".join(raisons)))
+
+
+def inscrire_un_verdict(racine, verdict):
+    """Inscrit UN verdict, objet au contrat VERDICT, sur la branche des regards (`verdicts/<nom>.json`), en ajout seul ;
+    rend son nom.
+
+    ① RÔLE — L'écrivain du verdict (ligne VERDICT-FICHIER de la grille R-505 v2 ; R-505 ⑫ : « écrire le verdict dans un
+      fichier, avec sa date, le nom de sa règle, k, le seuil, l'empreinte du code du juge, et le premier contrôle qui
+      bloque » ; R-505 ③ : « un verdict ne se réécrit jamais : rejuger crée une nouvelle entrée, datée »).
+    ② CONTEXTE D'APPEL — Destiné à la porte du juge, après `JUGER_UNE_FICHE.composer_le_verdict` (l'appel par la porte
+      n'est PAS branché à la réunion 3) ; l'épreuve tests/EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py (U5).
+    ③ ENTRÉE — `racine` · `verdict` : un dictionnaire au contrat VERDICT.
+    ④ CONDITIONS D'ENTRÉE — Celles de `_pousser_l_entree`.
+    ⑤ SORTIE — UNE valeur : le nom (16 caractères hexadécimaux, empreinte des octets écrits).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `C.ecarts_d_une_entree(…, "VERDICT")` : un écart → ValueError, rien n'est poussé · ② JSON trié,
+      indenté, UTF-8 (comme `_ecrire`) · ③ `_pousser_l_entree` dans DOSSIER_DES_VERDICTS (une entrée existante →
+      FileExistsError : jamais réécrite).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Lieu tranché par le lot R3A (03-12-2026, tri Q9, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : la branche des
+      regards, ajout seul ; la porte exige un arbre de travail propre, rien n'y est écrit.
+    ⑨ CE QUI CLOCHE — ① Le dossier `verdicts/` n'est lu par personne pour k (COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE lit les
+      entrées RESULTAT du registre) : un verdict inscrit ne change aucun compte. ② L'ajout seul est, comme pour le
+      registre, une propriété de la lecture (⑨ ① de `_ecrire`).
+    ⑩ EFFET — Celui de `_pousser_l_entree`.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError, FileExistsError ou RuntimeError ; git peut ne pas revenir.
+      [sort: non]
+    """
+    ecarts = C.ecarts_d_une_entree("verdict à écrire", verdict, "VERDICT")
+    if ecarts:
+        raise ValueError("verdict hors contrat : " + " ; ".join(ecarts))
+    octets = (json.dumps(verdict, sort_keys=True, indent=1, ensure_ascii=False) + "\n").encode("utf-8")
+    nom = hashlib.sha256(octets).hexdigest()[:16]
+    _pousser_l_entree(racine, nom, octets, DOSSIER_DES_VERDICTS)
+    return nom
 
 
 def preenregistrer(racine, fiche_id, hypothese, famille="NON_DECLARE", mere="", octets=None, declaration=None,
@@ -1205,10 +1258,17 @@ def _perimetre_du_regard(racine, fiche_id, entrees):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : un ensemble de fiches canoniques, le mot « toutes », ou None ; et la raison.
       [rend: 2]
-    ⑥ TRAITEMENT — `portee_du_regard` ; « fiche » → {fiche} ; « lignee » → `lignee_de_la_fiche` ; « toutes » → « toutes ».
+    ⑥ TRAITEMENT — ① `portee_du_regard` ; illisible → None · ② « toutes » → « toutes » · ③ l'unité du regard
+      (`_unite_du_regard` : la fiche seule, ou — fiche marquée — sa mère et toutes les fiches de sa marque) ; inconnue
+      → None · ④ « fiche » → l'unité ; « lignee » → l'UNION des lignées (`lignee_de_la_fiche`) de chaque fiche de
+      l'unité, une lignée inconnue → None. (Lot M1FUS6 : avant, « fiche » → {fiche} et « lignee » → la lignée de la
+      fiche seule.)
     ⑦ UNITÉ — Des fiches.
-    ⑧ POURQUOI — Voir `portee_du_regard`.
-    ⑨ CE QUI CLOCHE — —
+    ⑧ POURQUOI — Voir `portee_du_regard` ; et ⑧ de `_unite_du_regard` : deux fiches de la même marque ont le même
+      périmètre QUELLE QUE SOIT la portée (bloquant B1 (a) du superviseur R-759 du 03-12-2026, attaques A6 et A1).
+    ⑨ CE QUI CLOCHE — Pour une fiche non marquée, rien ne change ; pour une fiche marquée sous la portée « fiche », le
+      périmètre n'est plus la fiche seule : c'est le côté strict, la portée « fiche » n'étant d'ailleurs pas le
+      réglage d'aujourd'hui (« lignee », à confirmer par Jean-Luc).
     ⑩ EFFET — Lit des fichiers.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -1216,14 +1276,261 @@ def _perimetre_du_regard(racine, fiche_id, entrees):
     ligne, raison = portee_du_regard(racine)
     if ligne is None:
         return None, raison
-    if ligne["valeur"] == "fiche":
-        return {fiche_id}, ""
     if ligne["valeur"] == "toutes":
         return "toutes", ""
-    famille, _liens, raison = lignee_de_la_fiche(racine, fiche_id, entrees)
-    if famille is None:
-        return None, "lignée inconnue : " + raison
-    return set(famille), ""
+    # L'UNITÉ DU REGARD (lot M1FUS6, bloquant B1 (a) du superviseur R-759 du 03-12-2026) : une fiche marquée se
+    # regarde avec sa mère et toutes les fiches de sa marque ; la portée s'applique ensuite à CHAQUE fiche de l'unité
+    unite, raison = _unite_du_regard(racine, fiche_id)
+    if unite is None:
+        return None, raison
+    if ligne["valeur"] == "fiche":
+        return set(unite), ""
+    perimetre = set()
+    for f in unite:
+        famille, _liens, raison = lignee_de_la_fiche(racine, f, entrees)
+        if famille is None:
+            return None, "lignée inconnue : " + raison
+        perimetre |= set(famille)
+    return perimetre, ""
+
+
+def _unite_du_regard(racine, fiche_id):
+    """Rend l'UNITÉ DU REGARD d'une fiche : elle seule, ou — fiche marquée — sa mère et toutes les fiches de sa marque.
+
+    ① RÔLE — Dire quelles fiches partagent FORCÉMENT le regard d'une fiche, avant toute portée : les versions d'une
+      même marque de moulinette (mère, essai) sont jugées ensemble (R-505 v2, étape 4 : « partent au juge TOUTES les
+      versions » ; étape 5 : « le juge les regarde UNE SEULE FOIS sur les 30 % »), et leur mère fixe leur déclaration.
+    ② CONTEXTE D'APPEL — `_perimetre_du_regard`, une fois par lecture du périmètre.
+    ③ ENTRÉE — `racine` · `fiche_id` : canonique (forme posée par `regards_sur_les_annees` et `premier_regard`).
+    ④ CONDITIONS D'ENTRÉE — Le registre des stratégies sous la racine.
+    ⑤ SORTIE — DEUX valeurs : la liste triée des fiches canoniques de l'unité (la fiche comprise), ou None ; la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① lire le registre des stratégies (illisible → None) · ② la marque de la fiche
+      (`VERIFIER_LA_CHAINE.marque_de`) ; mal formée → None · ②bis (lot M1FUS7, E-T8) LA MARQUE FIGÉE : si la racine est
+      un dépôt git, le commit J1PREP de la fiche (`commit_j1prep` ; histoire illisible → None) ; s'il existe, le
+      registre À CE COMMIT (`registre_et_declarations_au_commit`) donne sa marque figée ; figée et disque toutes deux
+      présentes et différentes → None ; sinon la marque est la figée, à défaut celle du disque · ②ter (lot M1FUS7, T5)
+      aucune marque → l'unité est la fiche + toutes les fiches du DISQUE dont la marque nomme cette fiche pour mère
+      (`CONTRATS.cle_d_identite`) — l'unité d'une mère contient ses versions, comme celle d'une version contient sa
+      mère · ③ la mère, ramenée à sa forme canonique (`identite_de_la_fiche`) ; inconnue → None · ④ toutes les fiches
+      dont la marque, ramenée par `norme`, est la même, au registre du disque ET au registre figé ; une marque mal
+      formée ailleurs → None · ⑤ l'unité = la mère + la fiche + ces fiches.
+    ⑦ UNITÉ — Des identifiants de fiches, canoniques.
+    ⑧ POURQUOI — PROPRIÉTÉ, ÉCRITE POUR NE DÉPENDRE D'AUCUNE VALEUR DE `portee_du_regard` (consigne du Chat par
+      délégation, A-1160, A-1184, 03-12-2026 à 10h25 : le réglage reste « À CONFIRMER PAR JEAN-LUC » et ne change
+      pas) : DEUX FICHES DE LA MÊME MARQUE ONT LA MÊME UNITÉ, donc le même périmètre quelle que soit la portée
+      (« fiche » : l'unité ; « lignee » : l'union des lignées de l'unité ; « toutes » : tout). Cas réel mesuré (attaque
+      A6 du superviseur, 03-12-2026) : la déclaration d'une version est la COPIE de celle de sa mère (A-1199), elle
+      porte la lignée de la mère et non le lien mère → version ; le reçu d'envoi a `mere` vide : la lignée de
+      RG-MERE-E01-0002 ne contenait pas RG-MERE-E01-0001, et un regard solitaire sur 0001 ne bloquait pas 0002 — les
+      mêmes 30 % de la même marque étaient regardés deux fois. Sonde A1 : une version ajoutée après le reçu d'envoi
+      voyait [] quand sa mère voyait le reçu.
+      LOT M1FUS7 — E-T8 (attaque T8 du superviseur R-759, mesurée sur aba082222) : la colonne « origine » de
+      RG-MERE-E01-0002 réécrite au disque en « copie manuelle » et commitée ; l'unité, lue au disque, ne contenait plus
+      0002 ni ne la contenait : les mêmes 30 % regardés deux fois. L'unité est désormais l'UNION du disque et du
+      registre figé au commit J1PREP : démarquer au disque ne la rétrécit jamais. T5 (non bloquant) : la mère ne
+      voyait pas le regard solitaire d'une version (mère jugée seule : regard_unique PASSE) — la relation « est dans
+      l'unité de » est désormais symétrique entre une mère et ses versions.
+    ⑨ CE QUI CLOCHE — ① Une marque AJOUTÉE au disque après J1PREP élargit l'unité (côté strict) ; une marque RETIRÉE
+      au disque ne la rétrécit pas, mais seulement pour une fiche qui a un commit J1PREP (`commit_j1prep`, ⑨ ①) : une
+      fiche marquée jamais posée par J1PREP et démarquée au disque sort de l'unité. ② Une marque mal formée sur une
+      fiche quelconque rend toute unité marquée inconnue (côté strict, comme `JUGER_UNE_FICHE._refus_de_l_envoi`) ;
+      pour l'unité d'une fiche NON marquée (②ter), une marque mal formée ailleurs est sautée : elle ne nomme aucune
+      mère lisible. ③ L'unité d'une mère (②ter) ne lit que les marques du DISQUE : une version démarquée au disque
+      n'y est plus — la porte la refuse avant tout regard (`JUGER_UNE_FICHE._se_juge_par_envoi`, lot M1FUS7), et le
+      reçu d'envoi porte l'identifiant de la mère. ④ Hors dépôt git (racine sans .git), aucune source figée n'existe :
+      l'unité se lit au disque seul. ⑤ Un appel git de plus (deux si la fiche a un commit J1PREP) par lecture.
+    ⑩ EFFET — Lit le registre des stratégies ; lance git en lecture ; écrit puis efface une copie temporaire.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    dossier = os.path.dirname(os.path.abspath(__file__))
+    if dossier not in sys.path:
+        sys.path.insert(0, dossier)
+    import VERIFIER_LA_CHAINE as VC
+    try:
+        fiches = C.lire_les_fiches(racine)
+    except (OSError, ValueError) as ex:
+        return None, "registre des stratégies illisible : %s" % ex
+    try:
+        marque = VC.marque_de(fiches.get(fiche_id) or {"id": fiche_id})
+    except VC.Impossible as ex:
+        return None, "unité du regard : %s" % ex
+    # ②bis LA MARQUE FIGÉE AU COMMIT J1PREP (lot M1FUS7, E-T8) : démarquer au disque ne change ni la marque ni l'unité
+    figees = {}
+    if lancer_git(racine, ["rev-parse", "--git-dir"])[0] == 0:
+        pose, raison = commit_j1prep(racine, fiche_id)
+        if pose is None:
+            return None, "unité du regard de %s : %s" % (fiche_id, raison)
+        if pose:
+            figees, _decls, raison = registre_et_declarations_au_commit(racine, pose)
+            if figees is None:
+                return None, "unité du regard de %s : %s" % (fiche_id, raison)
+            try:
+                m_fig = VC.marque_de(figees.get(fiche_id) or {"id": fiche_id})
+            except VC.Impossible as ex:
+                return None, "unité du regard : marque figée illisible : %s" % ex
+            if m_fig is not None:
+                if marque is not None and (VC.norme(marque[0]), VC.norme(marque[1])) != (VC.norme(m_fig[0]),
+                                                                                          VC.norme(m_fig[1])):
+                    return None, ("unité du regard de %s : marque du disque %r autre que la marque figée au commit "
+                                  "J1PREP %s %r" % (fiche_id, marque, pose[:12], m_fig))
+                marque = m_fig
+    if marque is None:
+        # ②ter LA MÈRE VOIT SES VERSIONS (lot M1FUS7, T5) : l'unité est symétrique entre une mère et ses versions
+        unite = {fiche_id}
+        for fid, f in fiches.items():
+            try:
+                m = VC.marque_de(f)
+            except VC.Impossible:
+                continue
+            if m is not None and C.cle_d_identite(m[0]) == C.cle_d_identite(fiche_id):
+                unite.add(fid)
+        return sorted(unite), ""
+    cible = (VC.norme(marque[0]), VC.norme(marque[1]))
+    mere, raison = C.identite_de_la_fiche(racine, marque[0], fiches)
+    if mere is None:
+        return None, "unité du regard de %s : mère %r inconnue : %s" % (fiche_id, marque[0], raison)
+    unite = {mere, fiche_id}
+    for source in (fiches, figees):       # le disque ET le registre figé au commit J1PREP (E-T8) : l'union
+        for fid, f in source.items():
+            try:
+                m = VC.marque_de(f)
+            except VC.Impossible as ex:
+                return None, "unité du regard : marque illisible au registre : %s" % ex
+            if m is not None and (VC.norme(m[0]), VC.norme(m[1])) == cible:
+                unite.add(fid)
+    return sorted(unite), ""
+
+
+def commit_j1prep(racine, fiche_id):
+    """Rend le commit J1PREP d'une fiche : le PREMIER commit de HEAD qui a AJOUTÉ le fichier de ses séries envoyées.
+
+    ① RÔLE — Dire, par une source FIGÉE (l'histoire git), si une fiche a été posée par J1PREP et à quel commit (lot
+      M1FUS7, exigence E-T8 du superviseur R-759 du 03-12-2026).
+    ② CONTEXTE D'APPEL — `_unite_du_regard` ; `JUGER_UNE_FICHE._marque_au_commit_j1prep` (porte d'une fiche et d'un
+      envoi) ; `JUGER_UNE_FICHE._series_fixees_au_commit_j1prep`.
+    ③ ENTRÉE — `racine` : un dépôt git · `fiche_id` : l'identifiant canonique (celui qui nomme le fichier des séries,
+      CONTRATS.SERIES_DES_VERSIONS_ENVOYEES, ex. « RG-MERE-E01-0002 »).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : le commit (40 hex), "" (aucun commit de HEAD n'a jamais ajouté ce fichier : la fiche n'a
+      jamais été posée par J1PREP) ou None (histoire illisible : dépôt superficiel, git en échec) ; et la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① dépôt superficiel ou illisible (`git rev-parse --is-shallow-repository`, le geste de
+      `histoire_lisible`) → None · ② HEAD sans aucun commit (dépôt neuf, épreuves du bloc 5A R9 : le registre des
+      essais vit sur sa propre branche) → "" : aucune histoire, donc aucun commit J1PREP · ③ `git log --format=%H
+      --diff-filter=A --reverse HEAD -- <séries>` ; échec → None ; vide → "" ; sinon le premier.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Attaque T8 du superviseur (mesurée sur aba082222) : la colonne « origine » de RG-MERE-E01-0002 réécrite
+      au registre du DISQUE (« copie manuelle »), puis commitée — la version jugée seule était acceptée et l'envoi
+      [0001] passait : les mêmes 30 % regardés deux fois. Un fichier ajouté reste ajouté dans l'histoire, même effacé
+      ensuite : effacer les séries ne fait pas oublier le commit J1PREP. ① (histoire lisible) : non bloquant T7, un
+      clone superficiel fait passer son commit racine pour celui qui a « ajouté » tout fichier.
+    ⑨ CE QUI CLOCHE — ① Une fiche MARQUÉE dont les séries n'ont jamais été commitées (une version que le tri n'a pas
+      retenue, si J1PREP la marquait) n'a pas de commit J1PREP : sa marque ne se lit qu'au disque. ② Une réécriture
+      forcée de l'histoire efface ce commit (voie de faussaire, hors J1, BACKLOG A-708).
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    git = git_de(racine)
+    code, sortie = git("rev-parse", "--is-shallow-repository")
+    if code != 0 or sortie.strip() != b"false":
+        return None, "histoire absente : dépôt superficiel ou illisible"
+    code, sortie = git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    if code != 0 or not sortie.strip():
+        return "", ""                 # HEAD sans aucun commit : aucune histoire, donc aucun commit J1PREP
+    rel = C.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche_id)
+    code, sortie = git("log", "--format=%H", "--diff-filter=A", "--reverse", "HEAD", "--", rel)
+    if code != 0:
+        return None, "histoire de %s illisible (git log, code %d)" % (rel, code)
+    commits = sortie.decode().split()
+    return (commits[0] if commits else ""), ""
+
+
+def registre_et_declarations_au_commit(racine, commit):
+    """Rend le registre des stratégies et les déclarations datées TELS QU'ILS ÉTAIENT à un commit.
+
+    ① RÔLE — LA lecture de la source figée de E-T8 et E-T9 (lot M1FUS7) : ce que le commit J1PREP a posé.
+    ② CONTEXTE D'APPEL — `_unite_du_regard` ; `JUGER_UNE_FICHE._marque_au_commit_j1prep`,
+      `JUGER_UNE_FICHE._declarations_retouchees`.
+    ③ ENTRÉE — `racine` : un dépôt git · `commit` : un commit (40 hex) de son histoire.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — TROIS valeurs : {identifiant : DERNIÈRE ligne} du registre au commit (`CONTRATS.lire_les_fiches`), la
+      liste des lignes de déclaration au commit (`CONTRATS.declarations_du_fichier`, identifiants canoniques — liste
+      vide si le fichier n'existait pas encore), et la raison ; (None, None, raison) si rien ne se lit.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① `git show <commit>:<registre>` et `<commit>:<déclarations>` écrits dans une copie temporaire (même
+      arborescence) · ② lus par les lecteurs du contrat, sur cette copie (R-708 : aucune seconde lecture du format).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — E-T8 : « la marque et l'unité se lisent à une source FIGÉE […] le registre des stratégies au commit
+      J1PREP » ; E-T9 : la ligne de déclaration lue par la porte se compare à celle posée au commit J1PREP. Les lecteurs
+      du contrat lisent sous une RACINE : la copie leur en donne une (le geste de
+      `DECLARER_UNE_STRATEGIE.declaration_engagee`).
+    ⑨ CE QUI CLOCHE — Les identifiants des déclarations sont ramenés par le registre DU COMMIT (pas celui du disque).
+    ⑩ EFFET — Lance git en lecture ; écrit puis efface une copie temporaire.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    import shutil
+    import tempfile
+    git = git_de(racine)
+    octets = {}
+    for rel in (C.REGISTRE_DES_STRATEGIES, C.DECLARATIONS_DATEES):
+        code, o = git("show", "%s:%s" % (commit, rel))
+        if code != 0 and rel == C.REGISTRE_DES_STRATEGIES:
+            return None, None, "registre des stratégies absent au commit %s" % commit[:12]
+        octets[rel] = o if code == 0 else None
+    copie = tempfile.mkdtemp(prefix="j1prep_fige_")
+    try:
+        for rel, o in octets.items():
+            if o is None:
+                continue
+            os.makedirs(os.path.join(copie, os.path.dirname(rel)), exist_ok=True)
+            with open(os.path.join(copie, rel), "wb") as f:
+                f.write(o)
+        try:
+            fiches = C.lire_les_fiches(copie)
+            decls = C.declarations_du_fichier(copie) if octets[C.DECLARATIONS_DATEES] is not None else []
+        except (OSError, ValueError) as ex:
+            return None, None, "registre ou déclarations illisibles au commit %s : %s" % (commit[:12], ex)
+    finally:
+        shutil.rmtree(copie, ignore_errors=True)
+    return fiches, decls, ""
+
+
+def versions_d_un_recu_d_envoi(entree):
+    """Rend la liste des versions qu'un préenregistrement d'ENVOI couvre, ou None si l'entrée n'est pas un reçu d'envoi.
+
+    ① RÔLE — LA lecture du reçu d'un envoi (contrat : `CONTRATS_DES_FICHIERS.FAMILLE_D_UN_ENVOI` et
+      `LIBELLE_D_UNE_VERSION_DE_L_ENVOI`), une fois pour tous ses lecteurs (R-708).
+    ② CONTEXTE D'APPEL — `_regards_dans` (un regard d'envoi compte pour chacune de ses versions) ;
+      `JUGE_DES_STRATEGIES._garde_du_regard_unique` (le reçu d'envoi ne vaut que pour ses versions) ;
+      `JUGER_UNE_FICHE.juger_un_envoi` (relecture du reçu qu'il vient d'écrire).
+    ③ ENTRÉE — `entree` : une entrée du registre des essais (dictionnaire).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : None (pas un reçu d'envoi : nature autre, ou famille autre que FAMILLE_D_UN_ENVOI), ou la
+      liste triée des identifiants de versions lus dans `octets` (vide si la famille dit « envoi » sans aucune version :
+      un tel reçu ne couvre RIEN).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① PREENREGISTREMENT et famille = FAMILLE_D_UN_ENVOI, sinon None · ② chaque clé de `octets` qui
+      commence par LIBELLE_D_UNE_VERSION_DE_L_ENVOI donne une version (le reste de la clé, tel qu'écrit) · ③ trier.
+    ⑦ UNITÉ — Des identifiants de fiches (écrits sous forme canonique par `JUGER_UNE_FICHE.juger_un_envoi`).
+    ⑧ POURQUOI — Lot M1FUS4 (décision du Chat par délégation, A-1160, A-1184, 03-12-2026 à 09h50) : un seul regard
+      préenregistré pour tout l'envoi, sans champ nouveau au contrat ENTREE_PREENREGISTREMENT — un champ de plus
+      rendait chaque entrée déjà écrite « hors contrat » (`_ecarts_de_cles` exige les clés exactes).
+    ⑨ CE QUI CLOCHE — ① La famille est un texte libre ailleurs (`--famille=` du juge) : un essai déclaré à la main
+      sous la famille FAMILLE_D_UN_ENVOI serait lu comme un reçu d'envoi ; sans clé de version, il ne couvre rien
+      (côté strict). ② Les identifiants ne sont pas ramenés ici à leur forme canonique : l'écrivain les écrit canoniques.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if entree.get("nature") != "PREENREGISTREMENT" or entree.get("famille") != C.FAMILLE_D_UN_ENVOI:
+        return None
+    octets = entree.get("octets") or {}
+    return sorted(c[len(C.LIBELLE_D_UNE_VERSION_DE_L_ENVOI):] for c in octets
+                  if str(c).startswith(C.LIBELLE_D_UNE_VERSION_DE_L_ENVOI))
 
 
 def _regards_dans(racine, entrees, examen, perimetre, sauf):
@@ -1236,12 +1543,16 @@ def _regards_dans(racine, entrees, examen, perimetre, sauf):
     ⑤ SORTIE — DEUX valeurs : la liste triée des noms, ou None ; et la raison.
       [rend: 2]
     ⑥ TRAITEMENT — ① lire `calibrage_compte_comme_regard` (illisible → None) · ② garder les PREENREGISTREMENT du
-      périmètre, hors `sauf`, et hors CALIBRAGE si le réglage dit « non » · ③ une période illisible → None · ④ garder
-      ceux qui chevauchent, bornes comprises.
+      périmètre, hors `sauf`, et hors CALIBRAGE si le réglage dit « non » ; un reçu d'ENVOI est du périmètre si sa
+      fiche (la mère) OU l'une de ses versions (`versions_d_un_recu_d_envoi`) en est (lot M1FUS4) · ③ une période
+      illisible → None · ④ garder ceux qui chevauchent, bornes comprises.
     ⑦ UNITÉ — Des entrées ; des jours.
     ⑧ POURQUOI — Une période illisible : on ne sait pas si l'essai a regardé (R-734). Les fiches sont comparées telles
-      quelles : elles sont déjà canoniques des deux côtés (forme posée à la lecture).
-    ⑨ CE QUI CLOCHE — —
+      quelles : elles sont déjà canoniques des deux côtés (forme posée à la lecture). Le reçu d'un envoi a regardé les
+      30 % de CHACUNE de ses versions : sans ②, un second jugement d'une version après l'envoi ne voyait aucun regard
+      (lot M1FUS4, décision du Chat par délégation du 03-12-2026 à 09h50 : « refuser tout second regard, sur l'envoi
+      comme sur l'une de ses versions »).
+    ⑨ CE QUI CLOCHE — Un reçu d'envoi compte aussi pour sa MÈRE (le côté strict : ses 30 % sont ceux de ses versions).
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]"""
@@ -1252,7 +1563,8 @@ def _regards_dans(racine, entrees, examen, perimetre, sauf):
     for nom, e in entrees.items():
         if e["nature"] != "PREENREGISTREMENT" or nom in sauf:
             continue
-        if perimetre != "toutes" and e["fiche_id"] not in perimetre:
+        if perimetre != "toutes" and e["fiche_id"] not in perimetre \
+                and not set(versions_d_un_recu_d_envoi(e) or ()) & set(perimetre):
             continue
         if e["genre_d_essai"] == "CALIBRAGE" and calib["valeur"] == "non":
             continue
@@ -1309,6 +1621,53 @@ def regards_sur_les_annees(racine, annees_d_examen, fiche_id, sauf=()):
     if perimetre is None:
         return None, raison
     return _regards_dans(racine, entrees, examen, perimetre, sauf)
+
+
+def regards_avant_la_regle_de_l_univers(racine, annees_d_examen, date_regle_univers):
+    """Rend les regards de N'IMPORTE QUELLE stratégie sur les années d'examen, inscrits le jour de la règle de l'univers
+    ou avant.
+
+    ① RÔLE — P-ANNEES-JAMAIS-VUES (A-1063, A-1231 ; lot R3A, 03-12-2026) : « une stratégie ne se prouve jamais sur les
+      années qui ont servi à […] CHOISIR SES ACTIONS ». Si des résultats sur les années d'examen ont été regardés avant
+      que la règle qui choisit les actions soit écrite, cette règle a pu en profiter.
+    ② CONTEXTE D'APPEL — `DECLARER_UNE_STRATEGIE.lire_la_declaration` (donc la porte du juge, AVANT tout regard) ;
+      l'épreuve tests/EPREUVES_DU_LOT_R3A_Jeu_03-12-2026.py (cas R5).
+    ③ ENTRÉE — `racine` · `annees_d_examen` : « début..fin » · `date_regle_univers` : « AAAA-MM-JJ » (case de la
+      déclaration).
+    ④ CONDITIONS D'ENTRÉE — Le registre des essais se lit (branche des regards) ; le fichier des réglages du registre.
+    ⑤ SORTIE — DEUX valeurs : la liste triée des noms d'entrées PREENREGISTREMENT, toutes fiches, dont la période
+      touche les années d'examen et dont la date (AAAA-MM-JJ de `horodatage_paris`) est ANTÉRIEURE OU ÉGALE à la date
+      de la règle (vide : aucun) ; ou None si l'on ne sait pas ; et la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① années d'examen et date de la règle lues (illisibles → None) · ② registre lu (abîmé → None) ·
+      ③ `_regards_dans` sur le périmètre « toutes » (la même lecture que le regard unique, R-708 ; le réglage du
+      calibrage s'applique) · ④ garder ceux datés au plus tard le jour de la règle.
+    ⑦ UNITÉ — Des entrées ; des jours (heure de Paris).
+    ⑧ POURQUOI — LECTURE LA PLUS STRICTE (tri des questions du 03-12-2026, Q4 ; A-1231 ; règle de Jean-Luc « la plus
+      stricte prime » ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) : les résultats de N'IMPORTE QUELLE stratégie, pas
+      seulement de sa lignée (celle-ci est déjà couverte par le regard unique). Le jour même compte comme « avant » :
+      une date sans heure ne dit pas l'ordre (sens strict).
+    ⑨ CE QUI CLOCHE — ① Seuls les regards INSCRITS au registre se voient : ceux d'avant le registre (rejeux de C5 sur
+      2000-2023, n°26) ne sont pas vus (A-226) ; ils sont dans `part_regardee`. ② La date de la règle est celle que la
+      déclaration écrit, jamais confrontée à l'histoire du dépôt.
+    ⑩ EFFET — Lit le registre et les réglages.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import re as _re
+    examen = _bornes(annees_d_examen)
+    if examen is None:
+        return None, "années d'examen illisibles : %r" % (annees_d_examen,)
+    regle = (date_regle_univers or "").strip()
+    if not _re.fullmatch(r"\d{4}-\d{2}-\d{2}", regle):
+        return None, "date de la règle de l'univers illisible : %r" % (date_regle_univers,)
+    entrees, defauts = lire_le_registre(racine)
+    if defauts:
+        return None, "registre des essais abîmé : " + defauts[0]
+    vus, raison = _regards_dans(racine, entrees, examen, "toutes", ())
+    if vus is None:
+        return None, raison
+    return sorted(n for n in vus if str(entrees[n].get("horodatage_paris") or "")[:10] <= regle), ""
 
 
 def premier_regard(racine, annees_d_examen, fiche_id):
@@ -1377,7 +1736,7 @@ def bilan_de_la_fiche(racine, fiche_id, annees_d_examen, date_declaration=None, 
     ② CONTEXTE D'APPEL — La porte d'entrée du juge ; l'épreuve de B2.
     ③ ENTRÉE — `racine` · `fiche_id` : sous n'importe quelle écriture que `identite_de_la_fiche` ramène ·
       `annees_d_examen` : « début..fin » · `date_declaration` : celle de la déclaration retenue
-      (AAAA-MM-JJTHH:MM+01:00), ou None · `temoins` : son champ `temoins` (« aucun » ou un entier), ou None · `sauf` :
+      (AAAA-MM-JJTHH:MM:SS+01:00 ; à la minute pour les lignes d'avant le 04-12-2026), ou None · `temoins` : son champ `temoins` (« aucun » ou un entier), ou None · `sauf` :
       des entrées à ne pas compter comme regards (le préenregistrement du jugement lui-même).
     ④ CONDITIONS D'ENTRÉE — Celles de `regards_sur_les_annees` ; pour k, un dépôt git entier (non superficiel).
     ⑤ SORTIE — UNE valeur : un dictionnaire aux clés CLES_DU_BILAN, dans cet ordre :

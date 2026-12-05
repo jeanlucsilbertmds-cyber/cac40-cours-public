@@ -37,25 +37,21 @@ SABOTAGES = {
     "S1_predicat_motif_seul": [("MODULE_JUGEMENT.py",
                                 '    return o.get("motif") == _commun().MOTIF_FIN_DES_DONNEES or not o.get("date_sortie")\n',
                                 '    return o.get("motif") == _commun().MOTIF_FIN_DES_DONNEES\n')],
-    "S2_mise_a_part_recopiee": [("MODULE_JUGEMENT.py", "        (a_part if est_non_terminee(o) else terminees).append(o)",
-                                 '        (a_part if o.get("motif") == "FIN_DES_DONNEES" else terminees).append(o)')],
+    # S2, S6 recalés le 02-12-2026 (lot A645, A-1154) sur le code d'après la décision ; même intention (la marque recopiée
+    # par le motif seul). S5 et S8 RETIRÉS le même jour : la purge ne lit plus la marque (une non terminée, vendue au
+    # dernier cours, est purgée par sa date ; épreuve JugeSansStop R5/J4), et `_operations_jugees` rend désormais TOUT
+    # par décision (A-1154) — rendre tout n'est plus un sabotage.
+    "S2_mise_a_part_recopiee": [("MODULE_JUGEMENT.py", "    a_part = [o for o in toutes if est_non_terminee(o)]",
+                                 '    a_part = [o for o in toutes if o.get("motif") == "FIN_DES_DONNEES"]')],
     "S3_w2d_copie_locale": [("MODULE_PARCOURS_A_UN_JETON.py", "    return MODULE_JUGEMENT.est_non_terminee(o)",
                              '    return o.get("motif") == COMMUN.MOTIF_FIN_DES_DONNEES')],
     "S4_w2d_sans_latent": [("MODULE_PARCOURS_A_UN_JETON.py",
                             '            "resultat_latent_non_terminees_eur": a_part["resultat_latent_eur"],',
                             '            "resultat_latent_non_terminees_eur": 0.0,')],
-    "S5_purge_recopiee": [("MODULE_JUGEMENT.py",
-                           "        purgees = [o for o in avant if est_non_terminee(o) or not o[\"date_sortie\"] < debut_bande]",
-                           "        purgees = [o for o in avant if o.get(\"motif\") == _commun().MOTIF_FIN_DES_DONNEES "
-                           "or not o.get(\"date_sortie\") or not o[\"date_sortie\"] < debut_bande]")],
-    "S6_resumer_motif_seul": [("JUGE_DES_STRATEGIES.py", "    ouvertes = [o for o in ops if _non_terminee(o)]\n"
-                               "    ops = [o for o in ops if not _non_terminee(o)]",
-                               "    ouvertes = [o for o in ops if o[\"motif\"] == MOTIF_FIN_DES_DONNEES]\n"
-                               "    ops = [o for o in ops if o[\"motif\"] != MOTIF_FIN_DES_DONNEES]")],
+    "S6_resumer_motif_seul": [("JUGE_DES_STRATEGIES.py", "    ouvertes = [o for o in ops if _non_terminee(o)]\n",
+                               "    ouvertes = [o for o in ops if o[\"motif\"] == MOTIF_FIN_DES_DONNEES]\n")],
     "S7_porte_jette_la_mise_a_part": [("JUGER_UNE_FICHE.py", "            jeu, _non_terminees = _operations_jugees(jeu)\n",
                                        "            _jeu_t, _non_terminees = _operations_jugees(jeu)\n")],
-    "S8_operations_jugees_rend_tout": [("JUGER_UNE_FICHE.py", "    return dict(jeu, ops=ops), a_part",
-                                        "    return dict(jeu), a_part")],
     "S9_affichage_sans_A1103": [("MODULE_JUGEMENT.py",
                                  'AFFICHAGE_EN_CAS_2 = ("gain_bat_zero", "observations_independantes")',
                                  'AFFICHAGE_EN_CAS_2 = ("gain_bat_zero",)')],
@@ -72,8 +68,8 @@ SABOTAGES = {
     "S14_k_du_registre": [("JUGER_UNE_FICHE.py", "        k = k_r if k_r is not None else \"INCONNU\"",
                            "        k = k_r if k_r is not None else (bilan[\"k\"] or {}).get(\"valeur\", \"INCONNU\")")],
     "S15_series_entete_non_confrontee": [("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
-                                          "            if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
-                                          "            if False:")],
+                                          "        if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
+                                          "        if False:")],   # indentation recalée (A-1294 : `_lire_les_lignes`)
     # S16 recalé le 28-11-2026 (lot I1FIX) : la case est désormais suivie de celles d'A-1118 (b) et de W2bFIX-1
     "S16_etalon_sans_signaux": [("MODULE_JUGEMENT.py", '                   "signaux_sans_type": sorted(set(signaux_sans_type)),\n',
                                  "")],
@@ -87,8 +83,9 @@ SABOTAGES = {
                                    "    n = max(1, int(inverse))\n    while 1.0 / n >= seuil:",
                                    "    n = int(inverse) + 1\n    while False:")],   # l'ancienne formule, W2a-N3 (cible recalée par I1FIX2, D6)
     # S20 recalé le 28-11-2026 (lot I1FIX2) : A-1128 a remplacé le saut par le remplacement ; même visée (R15)
-    "S20_tire_non_termine_compte": [("MODULE_JUGEMENT.py", "                    if op is not None and not est_non_terminee(op):\n",
-                                     "                    if True:\n")],
+    # S20 retourné le 02-12-2026 (lot A645, A-1154) : il REMET l'exclusion du tiré non terminé ; R15 et R17 rougissent
+    "S20_tire_non_termine_exclu": [("MODULE_JUGEMENT.py", "                    if op is not None:\n                        # A-1154",
+                                    "                    if op is not None and not est_non_terminee(op):\n                        # A-1154")],
     # lot I1FIX2 (28-11-2026) : A-1128 (R16, R17), D6 (R18), D1 (R19), D4 (R16) ; la lecture du registre par la porte
     # (D1 en intégration) et l'instant passé à k_du_juge (D2) se sabotent dans EPREUVES_J_PORTE_D_ENTREE (V12)
     "S21_saut_remis_au_lieu_du_remplacement": [("MODULE_JUGEMENT.py",
@@ -101,9 +98,12 @@ SABOTAGES = {
     "S24_non_termines_tus_par_le_controle": [("MODULE_CONTROLE_2_DU_HASARD.py",
                                               '            "achats_tires_non_termines": (rendu or {}).get("achats_tires_non_termines"),\n', "")],
     # lot I1FIX3 (29-11-2026) : I1-10 (R20 : S27, et S20 recalé), A-1133 (R21 : S29, S30), L5-2 (R22 : S31)
+    # S27 recalé le 02-12-2026 (lot A645) : même intention — un achat de dernière séance (None) sauté au lieu d'être remplacé
     "S27_achat_de_derniere_seance_saute": [("MODULE_JUGEMENT.py",
-                                            "                    if op is not None and not est_non_terminee(op):\n",
-                                            "                    if op is None or not est_non_terminee(op):\n")],
+                                            "                    if op is not None:\n                        # A-1154",
+                                            "                    if True:\n                        # A-1154"),
+                                           ("MODULE_JUGEMENT.py", "                        if est_non_terminee(op):\n                            non_termines_tires += 1\n                        break",
+                                            "                        if op is not None and est_non_terminee(op):\n                            non_termines_tires += 1\n                        break")],
     "S31_apres_coup_admis": [("MODULE_QUAND_JOUER.py", '    if not getattr(decoupage, "jour_meme", False):\n',
                               "    if False:\n")],
     "S32_forme_de_la_loi_non_lue": [("MODULE_JUGEMENT.py",
@@ -205,18 +205,19 @@ def cas(racine):
     essai("R1", r1)
 
     def r2():
+        # A-1154 (Jean-Luc, 02-12-2026 à 16h04, remplace A-1108) : les non terminées sont COMPTÉES, et relevées à part
         t, a = J.mettre_a_part_les_non_terminees([dict(o) for o in quatre])
-        ok("R2 mise à part : 2 à part, latent −700 €, 2 gardées", a["n"] == 2 and abs(a["resultat_latent_eur"] + 700) < 1e-9
-           and len(t) == 2, a)
+        ok("R2 relevé (A-1154) : 2 non terminées relevées, résultat −700 €, les 4 opérations gardées",
+           a["n"] == 2 and abs(a["resultat_latent_eur"] + 700) < 1e-9 and len(t) == 4, (a, len(t)))
     essai("R2", r2)
 
     def r3():
         ok("R3 W2d : _non_terminee rend ce que rend la règle unique",
            [P._non_terminee(o) for o in quatre] == [J.est_non_terminee(o) for o in quatre] == attendu)
         r = P._resumer({"pris": [dict(tp_ok, valeur="AI"), dict(fin, valeur="OR"), dict(sans_sortie, valeur="MC")]}, 1.0)
-        ok("R3b W2d _resumer : 2 non terminées, latent −700 €, gain 300 €",
+        ok("R3b W2d _resumer : 2 non terminées, résultat −700 €, gain −400 € (300 − 500 − 200, A-1154)",
            r["non_terminees"] == 2 and abs(r.get("resultat_latent_non_terminees_eur", 1) + 700) < 1e-9
-           and abs(r["gain_net_eur"] - 300) < 1e-9, {k: r.get(k) for k in ("non_terminees", "gain_net_eur",
+           and abs(r["gain_net_eur"] + 400) < 1e-9, {k: r.get(k) for k in ("non_terminees", "gain_net_eur",
                                                                              "resultat_latent_non_terminees_eur")})
     essai("R3", r3)
 
@@ -246,14 +247,26 @@ def cas(racine):
 
     def r5():
         r = JS.resumer([dict(tp_ok, valeur="AI"), dict(sans_sortie, valeur="MC")])
-        ok("R5 resumer du juge : la position sans sortie est à part (1, −200 €)",
-           r.get("fin_des_donnees") == {"n": 1, "net": -200.0} and r["n"] == 1, r.get("fin_des_donnees"))
+        ok("R5 resumer du juge : la position sans sortie est comptée (n = 2, total +100 €) et redite à part (1, −200 €)",
+           r.get("fin_des_donnees") == {"n": 1, "net": -200.0} and r["n"] == 2 and r["net"] == 100.0,
+           (r.get("fin_des_donnees"), r.get("n"), r.get("net")))
     essai("R5", r5)
 
     def r6():
-        jeu = {"ops": [dict(o) for o in quatre], "autre": 1}
+        # lot V (03-12-2026, A-1068 (c)) : une opération du juge porte toujours son gain glissement payé
+        jeu = {"ops": [dict(o, net_glissement_paye=o["net"] - 7.0) for o in quatre], "autre": 1}
         j2, a = JUF._operations_jugees(jeu)
-        ok("R6 porte : _operations_jugees ne garde que les terminées", len(j2["ops"]) == 2 and a["n"] == 2
+        sans = None
+        try:
+            JUF._operations_jugees({"ops": [dict(o) for o in quatre]})
+        except ValueError as e:
+            sans = str(e)
+        ok("R6c porte (lot V) : le gain jugé est glissement compris (net − 7 €) ; une opération sans glissement lève",
+           [o["net"] for o in j2["ops"]] == [o["net"] - 7.0 for o in quatre]
+           and [o["net_frais_et_taxe"] for o in j2["ops"]] == [o["net"] for o in quatre] and sans is not None,
+           ([o["net"] for o in j2["ops"]], sans))
+        ok("R6 porte : _operations_jugees garde les 4 opérations et relève les 2 non terminées (A-1154)",
+           len(j2["ops"]) == 4 and a["n"] == 2
            and len(jeu["ops"]) == 4 and j2["autre"] == 1, (len(j2["ops"]), a["n"]))
         src = open(os.path.join(prog, "JUGER_UNE_FICHE.py"), encoding="utf-8").read()
         f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "juger_une_fiche"][0]
@@ -342,12 +355,31 @@ def cas(racine):
                     shutil.copy(os.path.join(prog, nom), os.path.join(tmp, "programmes", nom))
             k, d, r = KR.k_du_juge(tmp, "FICTIVE-I1", None)
             ok("R12 sans séries : k None, raison dite", k is None and "absentes" in r, r[:90])
-            dossier = os.path.join(tmp, "donnees", "SERIES_DES_VERSIONS_ENVOYEES_AU_JUGE")
-            os.makedirs(dossier)
-            with open(os.path.join(dossier, "FICTIVE-I1.csv"), "w", encoding="utf-8") as f:
+            # A-1294 (05-12-2026) : le chemin du juge porte le RELEVÉ des morceaux ; le morceau est posé par l'outil
+            # unique (tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py, l'écrivain officiel), puis son en-tête est faussé
+            # et le relevé refait par le même écrivain — seul l'en-tête des SÉRIES est hors contrat (S15)
+            import importlib.util
+            import CONTRATS_DES_FICHIERS as CT
+            import VERIFIER_LA_CHAINE as VC
+            spec = importlib.util.spec_from_file_location(
+                "poser_i1", os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils",
+                                         "POSER_DES_SERIES_EN_MORCEAUX.py"))
+            outil = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(outil)
+            ch = VC.dossier(tmp, "FICTIVE", "E01")
+            outil.poser(tmp, ch, [[["V1", "2030-01-07", 1.0]]], ["FICTIVE-I1"], KR, VC, CT)
+            with open(os.path.join(ch, "e2", "tranche_0" + CT.SUFFIXE_DES_SERIES_A_COTE), "w", encoding="utf-8") as f:
+                f.write("version,date,gain\nV1,2030-01-07,1\n")
+            KR.ecrire_le_releve_des_morceaux(tmp, ch, ["FICTIVE-I1"])
+            k, d, r = KR.k_du_juge(tmp, "FICTIVE-I1", None)
+            ok("R12b en-tête des séries hors contrat : k None", k is None and "en-tête" in r and "relevé" not in r,
+               r[:90])
+            releve = os.path.join(tmp, CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id="FICTIVE-I1"))
+            with open(releve, "w", encoding="utf-8") as f:
                 f.write("version,date,gain\nV1,2030-01-07,1\n")
             k, d, r = KR.k_du_juge(tmp, "FICTIVE-I1", None)
-            ok("R12b en-tête hors contrat : k None", k is None and "en-tête" in r, r[:90])
+            ok("R12c relevé des morceaux hors contrat : k None", k is None and "relevé des morceaux : en-tête" in r,
+               r[:90])
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
     essai("R12", r12)
@@ -414,8 +446,9 @@ def cas(racine):
     essai("R14", r14)
 
     def r15():
-        # W2bFIX-1 : un achat TIRÉ encore ouvert au dernier jour (motif FIN_DES_DONNEES) ne compte pas dans la somme
-        # du tirage, il est compté à part. La valeur B rend toujours une position non terminée à −5 000 €.
+        # A-1154 (02-12-2026, remplace W2bFIX-1 et A-1128 pour les positions ouvertes) : un achat TIRÉ encore ouvert au
+        # dernier jour (motif FIN_DES_DONNEES) COMPTE dans la somme du tirage, au dernier cours, et il est compté à part.
+        # La valeur B rend toujours une position non terminée à −5 000 €.
         def entree(v, j):
             if v == "B":
                 return {"motif": FIN, "date_sortie": "2030-01-10", "net": -5000.0}
@@ -426,8 +459,8 @@ def cas(racine):
                for d in ("2030-01-07", "2030-01-08", "2030-01-09")]
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=30, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        ok("R15 W2bFIX-1 : aucun tirage ne compte une position non terminée (−5 000 €), elles sont comptées à part",
-           h.get("gains_des_tirages") and min(h["gains_des_tirages"]) >= 0 and h.get("achats_tires_non_termines", 0) > 0,
+        ok("R15 A-1154 : les tirages COMPTENT la position non terminée (−5 000 €), et la relèvent à part",
+           h.get("gains_des_tirages") and min(h["gains_des_tirages"]) < 0 and h.get("achats_tires_non_termines", 0) > 0,
            (h.get("gains_des_tirages", [None])[:1], h.get("achats_tires_non_termines")))
     essai("R15", r15)
 
@@ -470,11 +503,31 @@ def cas(racine):
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=61, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
         r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
-        ok("R17 A-1128 borne : plus aucun achat du type qui se termine → INCONNU « A-1128 », moyenne 1 face à 2",
-           r["etat"] == "INCONNU" and "A-1128" in r["raison"] and h.get("operations_sans_achat_termine") == 61
-           and r.get("operations_moyennes_par_tirage") == 1.0 and r.get("operations_de_la_version") == 2,
+        # A-1154 (02-12-2026) : l'achat ouvert est COMPTÉ au dernier cours ; la borne d'A-1128 ne s'atteint plus pour lui
+        ok("R17 A-1154 : un type dont tous les achats restent ouverts est joué quand même (comptés au dernier cours) → "
+           "contrôle conclu, moyenne 2 face à 2",
+           r["etat"] != "INCONNU" and h.get("operations_sans_achat_termine") == 0
+           and r.get("operations_moyennes_par_tirage") == 2.0 and r.get("operations_de_la_version") == 2,
            (r["etat"], r["raison"][:80], h.get("operations_sans_achat_termine"), r.get("operations_moyennes_par_tirage")))
     essai("R17", r17)
+
+    def r17b():
+        # A-1128, LA BORNE, toujours vivante pour un achat de DERNIÈRE séance (`entree` rend None, aucune séance pour le
+        # vendre) : un type dont tous les achats tombent ainsi → INCONNU « A-1128 » (lot A645 : depuis A-1154, une
+        # position ouverte est comptée, la borne ne se voit plus que par ce cas ; S22 doit faire rougir R17b)
+        def entree(v, j):
+            return None if j == 2 else {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
+        typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "BAISSE_AGITEE", "2030-01-09": "HAUSSE_CALME"}
+        cours, dec = etalon_2030(typ)
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": d, "date_sortie": "2030-01-10", "net": 50.0}
+               for d in ("2030-01-07", "2030-01-08")]
+        h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=61, graine=1,
+                            entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
+        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
+        ok("R17b A-1128 borne (achat de dernière séance) : plus aucun achat du type qui se vend → INCONNU « A-1128 »",
+           r["etat"] == "INCONNU" and "A-1128" in r["raison"] and h.get("operations_sans_achat_termine") == 61,
+           (r["etat"], r["raison"][:80], h.get("operations_sans_achat_termine")))
+    essai("R17b", r17b)
 
     def r18():
         # D6 : un seuil sous-normal (5e-324) passe la garde ]0, 1] mais 1 ÷ seuil n'est pas fini → ValueError (promis)

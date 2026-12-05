@@ -35,8 +35,9 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
     python3 -B programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py <racine> --calibrer-c5 [--raccourci] [--processus=N]
   (sans « --raccourci » : les 2 695 versions rejouées une à une, plus de 2 minutes, à jouer sur GitHub, code
   « EssaisRessemblance » de tests/LANCEMENT_DES_EPREUVES.json). DESTINÉ au juge (contrôle 1 de l'étape 5, le Sharpe
-  dégonflé avec N = k, programmes/MODULE_SHARPE_DEGONFLE.py) et à la mise en service (étape 6 ⑤) quand la courbe du
-  compte au jour le jour de chaque version existera (A-1071, lot W2b du plan R505) : AUCUN programme du circuit ne
+  dégonflé, programmes/MODULE_SHARPE_DEGONFLE.py — depuis A-1152 du 02-12-2026, N = le nombre de GROUPES formés par
+  `grouper_les_versions_semblables` — algorithme ONC des auteurs depuis le lot SHFIX —, et non plus k) et à la mise
+  en service (étape 6 ⑤) quand la courbe du compte au jour le jour de chaque version existera (A-1071, lot W2b du plan R505) : AUCUN programme du circuit ne
   l'appelle encore. Il exige numpy, que le circuit du soir n'installe pas.
 ③ ENTRÉE — Voir chaque fonction ; la ligne de commande ci-dessus.
 ④ CONDITIONS D'ENTRÉE — Python 3.9 et plus ; numpy (une matrice de corrélation de milliers de versions et sa
@@ -79,6 +80,7 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
     action le même jour
 """
 import hashlib
+import io
 import json
 import math
 import os
@@ -457,8 +459,8 @@ def mesurer_le_nombre_effectif(series, alpha, graine=GRAINE, tirages=TIRAGES, re
             "k_par_reechantillonnage": k_blocs, "k_prudent": max([k_plein] + k_blocs), "procedure": procedure}
 
 
-def strategies_deja_jugees(racine, avant, entrees=None):
-    """Compte les stratégies déjà RÉELLEMENT jugées, d'après le journal des jugements (le registre des essais).
+def strategies_deja_jugees(racine, avant, entrees=None, meme_envoi=None):
+    """Compte les stratégies déjà RÉELLEMENT jugées, d'après le journal des jugements (le registre des essais), hors du même envoi.
 
     ① RÔLE — La seconde moitié de k : « et les autres stratégies déjà RÉELLEMENT jugées ; pas les lignes du registre
       jamais jugées » (A-1082) ; « rejuger crée un nouveau verdict daté […] et il compte dans k » (loi, « À PRÉCISER »,
@@ -469,16 +471,21 @@ def strategies_deja_jugees(racine, avant, entrees=None):
     ② CONTEXTE D'APPEL — `compter_les_essais` ; les épreuves (avec `entrees`).
     ③ ENTRÉE — `racine` : la racine du dépôt · `avant` : l'instant du jugement, un TEXTE ISO avec fuseau,
       AAAA-MM-JJTHH:MM:SS+01:00 · `entrees` : les entrées du registre déjà lues ({nom : entrée}), ou None pour les lire
-      par `TENIR_LE_REGISTRE_DES_ESSAIS.lire_le_registre(racine)`.
+      par `TENIR_LE_REGISTRE_DES_ESSAIS.lire_le_registre(racine)` · `meme_envoi` (lot M1FUS3, 03-12-2026 ; RESTREINT
+      au lot M1FUS6) : None, ou le NOM du préenregistrement EN COURS (le reçu du regard qui se juge, 16 caractères ;
+      exemple de la répétition générale : le reçu de l'envoi [RG-MERE-E01-0001, RG-MERE-E01-0002]).
     ④ CONDITIONS D'ENTRÉE — Les entrées suivent les contrats ENTREE_PREENREGISTREMENT et ENTREE_RESULTAT ; un
       jugement est une entrée RESULTAT dont le `resultat` porte les clés de `CONTRATS_DES_FICHIERS.RESULTAT_D_UN_JUGEMENT`.
-    ⑤ SORTIE — DEUX valeurs : le nombre de jugements comptés, et la liste des (fiche_id, horodatage_paris) comptés.
+    ⑤ SORTIE — DEUX valeurs : le nombre de jugements comptés, et la liste des (fiche_id, horodatage_paris) comptés
+      (les jugements écartés comme « même envoi » n'y sont pas).
       [rend: 2]
     ⑥ TRAITEMENT — ① `avant` : texte ISO avec fuseau, sinon refus · ② lire le registre si `entrees` est None ; un
       défaut du registre → refus · ③ pour chaque entrée RESULTAT : `resultat` absent (échec du calcul) ou sans les clés
       d'un jugement (un calcul du juge sans verdict) → ignorée · ④ un verdict hors de MOTS_DU_VERDICT → refus ·
       ⑤ comptée si son `horodatage_paris` ≤ `avant` et si le verdict n'est pas « NON JUGEABLE » ; la fiche est lue au
-      préenregistrement qu'elle ferme.
+      préenregistrement qu'elle ferme · ⑥ `meme_envoi` donné : le jugement qui FERME ce préenregistrement (son champ
+      `preenregistrement` est ce nom) n'est pas compté — c'est le regard en cours, déjà dans k des versions ; TOUT
+      autre jugement compte, celui d'une sœur de la même marque sous un autre reçu compris (lot M1FUS6).
     ⑦ UNITÉ — Des jugements.
     ⑧ POURQUOI — « NON JUGEABLE » dit qu'il manquait un champ de la déclaration : rien n'a été jugé (contrôle ① de la
       version 1). Chaque jugement compte UN, même pour une stratégie à plusieurs versions : la loi compte « les autres
@@ -486,7 +493,18 @@ def strategies_deja_jugees(racine, avant, entrees=None):
       écrite avant ; deux jugements dans la même seconde ne doivent pas se manquer. Un registre abîmé refuse au lieu de
       rendre 0, comme `TENIR_LE_REGISTRE_DES_ESSAIS.nombre_d_essais` (R-734) : un jugement perdu sous-compterait k et
       élargirait la barre 0,05 ÷ k.
-    ⑨ CE QUI CLOCHE — ① Ces lectures (NON JUGEABLE exclu ; un jugement = 1 quelles que soient ses versions ; le jugement
+      LE MÊME ENVOI (⑥, défaut « 5a » de l'essai M1-FUSION2, 03-12-2026) : R-505 v2, étape 5, « le juge les regarde UNE
+      SEULE FOIS sur les 30 % » — toutes les versions envoyées par une même moulinette forment UN envoi, compté UNE fois
+      par k des versions (`compter_les_essais`, sur les séries de toutes ses versions). Sans ⑥, la version jugée en
+      premier devenait une « autre stratégie jugée » pour la suivante : k = 2 puis 3 dans la répétition générale, pour
+      le même envoi — k dépendait de l'ORDRE des jugements, et une même version comptait deux fois.
+      LA RESTRICTION (lot M1FUS6, bloquant B1 (c) du superviseur R-759 du 03-12-2026, décision du Chat par délégation,
+      A-1160, A-1184, 10h25 : « RESTREINDRE l'exclusion 5a au seul reçu de l'envoi en cours. Ne la retire pas ») :
+      depuis le lot M1FUS4, toutes les versions d'une marque se jugent sous UN reçu ; un jugement d'une sœur sous un
+      AUTRE reçu est un autre regard, et l'écarter retirait de k un jugement réel (attaque A6 : k 2, autres 0, après
+      un jugement solitaire de la sœur).
+    ⑨ CE QUI CLOCHE — ⓪ AUJOURD'HUI, ⑥ N'ÉCARTE RIEN : `JUGER_UNE_FICHE` compte k AVANT d'inscrire le résultat de son
+      reçu ; ⑥ garde seulement qu'un résultat du reçu en cours, s'il existait, ne se compte pas lui-même. ① Ces lectures (NON JUGEABLE exclu ; un jugement = 1 quelles que soient ses versions ; le jugement
       d'une même fiche, rejugée, compte aussi) sont des choix du lot, signalés dans la note : la loi ne les dit pas mot à
       mot. ② Le registre est lu au dépôt distant (`lire_le_registre`, un fetch) : un dépôt distant illisible rend k
       INCONNU (refus), jamais 0. ③ Le contrat ENTREE_ESSAI_COMMUNS disait de `horodatage_paris` « n'ordonne rien » : il
@@ -525,12 +543,15 @@ def strategies_deja_jugees(racine, avant, entrees=None):
             raise ValueError("jugement %s : horodatage sans fuseau %r" % (nom, e["horodatage_paris"]))
         if d <= limite and res["verdict"] != "NON JUGEABLE":
             fiche = (entrees.get(e.get("preenregistrement")) or {}).get("fiche_id", "")
+            # ⑥ LE REGARD EN COURS : déjà compté dans k des versions (R-505 v2, étape 5, « une seule fois »)
+            if meme_envoi is not None and e.get("preenregistrement") == meme_envoi:
+                continue
             comptes.append((fiche, e["horodatage_paris"]))
     return len(comptes), comptes
 
 
 def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, entrees_du_registre=None,
-                       **procedure):
+                       meme_envoi=None, **procedure):
     """Rend k, le nombre d'essais du juge, fixé AVANT le jugement : versions envoyées regroupées par ressemblance + autres.
 
     ① RÔLE — La valeur de k que le contrôle 1 de l'étape 5 (Sharpe dégonflé, N = k) et la barre 0,05 ÷ k emploient
@@ -539,14 +560,16 @@ def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, 
     ③ ENTRÉE — `series_des_versions_envoyees` : les gains quotidiens de CHAQUE version envoyée au juge, mesurés sur les
       70 % (expert, §4 point 3), une ligne par version · `racine` · `avant` : l'instant du jugement, texte ISO avec fuseau ·
       `table` : la table des seuils, ou None pour `lire_les_seuils(racine)` · `entrees_du_registre` : les entrées du
-      registre des essais déjà lues, ou None pour les lire (voir `strategies_deja_jugees`) · `procedure` : les réglages
+      registre des essais déjà lues, ou None pour les lire (voir `strategies_deja_jugees`) · `meme_envoi` : None, ou
+      le nom du préenregistrement en cours, passé à `strategies_deja_jugees` (lot M1FUS3, restreint au lot M1FUS6) · `procedure` : les réglages
       de `mesurer_le_nombre_effectif`, par défaut ceux de l'expert.
     ④ CONDITIONS D'ENTRÉE — Celles de `mesurer_le_nombre_effectif` et de `strategies_deja_jugees`.
     ⑤ SORTIE — UNE valeur : un dictionnaire — k (entier ≥ 1), k_des_versions (entier), autres_strategies_jugees
       (entier), verdicts_comptes, mesure (le rendu de `mesurer_le_nombre_effectif`), empreinte_des_series, avant.
       [rend: 1]
     ⑥ TRAITEMENT — ① alpha lu à la loi · ② mesure · ③ k_des_versions = ⌈k_prudent⌉, borné à n (une version ne vaut
-      jamais plus d'un essai) · ④ + les jugements déjà inscrits au registre des essais · ⑤ l'empreinte des séries.
+      jamais plus d'un essai) · ④ + les jugements déjà inscrits au registre des essais, hors du même envoi
+      (`meme_envoi`) · ⑤ l'empreinte des séries.
     ⑦ UNITÉ — Des essais.
     ⑧ POURQUOI — Arrondi vers le HAUT : la valeur la plus prudente (A-772) ; le Sharpe dégonflé exige un entier
       (programmes/MODULE_SHARPE_DEGONFLE.py). Borne à n : au-delà, c'est le bruit de simulation (⑨ ① de la mesure).
@@ -564,7 +587,7 @@ def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, 
     mesure = mesurer_le_nombre_effectif(series_des_versions_envoyees, alpha, **procedure)
     k_versions = min(int(math.ceil(mesure["k_prudent"] - 1e-9)), mesure["n_versions"])
     k_versions = max(k_versions, 1)
-    autres, comptes = strategies_deja_jugees(racine, avant, entrees_du_registre)
+    autres, comptes = strategies_deja_jugees(racine, avant, entrees_du_registre, meme_envoi=meme_envoi)
     return {"k": k_versions + autres, "k_des_versions": k_versions, "autres_strategies_jugees": autres,
             "verdicts_comptes": comptes, "mesure": mesure,
             "empreinte_des_series": empreinte_des_series(series_des_versions_envoyees), "avant": avant}
@@ -573,11 +596,12 @@ def compter_les_essais(series_des_versions_envoyees, racine, avant, table=None, 
 def lire_les_series_par_version(chemin, frontiere=None):
     """Lit un fichier de séries quotidiennes au format du contrat et rend {version : {date : gain}}, ou None et la raison.
 
-    ① RÔLE — LA lecture unique (R-708) du fichier SERIE_D_UNE_VERSION_ENVOYEE, qu'il soit au chemin du juge
-      (`lire_les_series_des_versions_envoyees`), à côté des résultats de la moulinette (`calibrer_sur_c5`) ou d'une
-      tranche (`JOUER_LES_VERSIONS.assembler`) — lot SERIESK, 28-11-2026.
-    ② CONTEXTE D'APPEL — `lire_les_series_des_versions_envoyees` ; `calibrer_sur_c5` ; `JOUER_LES_VERSIONS.assembler` ;
-      les épreuves.
+    ① RÔLE — LA lecture unique (R-708) d'un FICHIER au format SERIE_D_UNE_VERSION_ENVOYEE, à côté des résultats de la
+      moulinette (`calibrer_sur_c5`) ou d'une tranche (`JOUER_LES_VERSIONS.assembler`) — lot SERIESK, 28-11-2026. Le
+      chemin du juge porte, depuis A-1294 (05-12-2026), un relevé de morceaux lu par `lire_les_series_d_un_envoi` ; les
+      deux lecteurs partagent l'analyse, `_lire_les_lignes`.
+    ② CONTEXTE D'APPEL — `calibrer_sur_c5` ; `JOUER_LES_VERSIONS.assembler` ; les épreuves. (Le juge lit, depuis
+      A-1294, par `lire_les_series_d_un_envoi`, qui passe par la MÊME boucle, `_lire_les_lignes`.)
     ③ ENTRÉE — `chemin` : le fichier · `frontiere` : la frontière 70/30 (AAAA-MM-JJ) ou None.
     ④ CONDITIONS D'ENTRÉE — Le fichier, s'il existe, a l'en-tête du contrat ; dates AAAA-MM-JJ ; gains en euros, finis.
     ⑤ SORTIE — DEUX valeurs : ({id_version : {date : gain}} ; None si le fichier manque, est illisible, porte une date
@@ -595,32 +619,610 @@ def lire_les_series_par_version(chemin, frontiere=None):
     ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé.
       [sort: non]
     """
-    import csv
-    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
-    import CONTRATS_DES_FICHIERS as CT
     if not os.path.isfile(chemin):
         return None, ("séries des versions envoyées au juge absentes (%s) : k par ressemblance (A-1082) incalculable"
                       % chemin)
-    par_version = {}
     try:
         with open(chemin, encoding="utf-8", newline="") as f:
-            r = csv.DictReader(f)
-            if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):
-                return None, "en-tête %r, contrat %r" % (r.fieldnames, list(CT.SERIE_D_UNE_VERSION_ENVOYEE))
-            for ligne in r:
-                g = float(ligne["gain_eur"])
-                if not math.isfinite(g):
-                    return None, "gain non fini pour %s le %s" % (ligne["id_version"], ligne["date"])
-                if frontiere is not None and ligne["date"] >= frontiere:
-                    return None, ("%s le %s : séance à la frontière 70/30 (%s) ou après — k se mesure sur les 70 %% "
-                                  "seulement" % (ligne["id_version"], ligne["date"], frontiere))
-                d = par_version.setdefault(ligne["id_version"], {})
-                if ligne["date"] in d:
-                    return None, "date en double pour %s : %s" % (ligne["id_version"], ligne["date"])
-                d[ligne["date"]] = g
+            return _lire_les_lignes(f, frontiere)
+    except (OSError, ValueError, KeyError, TypeError) as ex:
+        return None, "séries illisibles : %s: %s" % (type(ex).__name__, ex)
+
+
+def _lire_les_lignes(texte, frontiere):
+    """Analyse un texte de séries quotidiennes au format du contrat ; rend {version : {date : gain}}, ou None et la raison.
+
+    ① RÔLE — LA boucle d'analyse des séries (R-708), extraite le 05-12-2026 (A-1294) de `lire_les_series_par_version`
+      pour que le fichier unique et le flux des morceaux passent par les MÊMES lignes de code : mêmes octets lus, mêmes
+      chiffres rendus.
+    ② CONTEXTE D'APPEL — `lire_les_series_par_version` (un fichier ouvert) ; `lire_les_series_d_un_envoi` (le flux des
+      morceaux, décodé par io.TextIOWrapper).
+    ③ ENTRÉE — `texte` : un itérable de lignes de texte, ouvert en utf-8 avec newline="" (exemple : le fichier
+      `e2/RESULTATS_IND-001-RETEST_E01_SERIES_QUOTIDIENNES.csv` ouvert, ou le flux de ses 18 morceaux) · `frontiere` :
+      la frontière 70/30 (AAAA-MM-JJ) ou None.
+    ④ CONDITIONS D'ENTRÉE — Celles de `lire_les_series_par_version`.
+    ⑤ SORTIE — DEUX valeurs : ({id_version : {date : gain}} ou None) et la raison (vide si tout est lu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① en-tête confronté au contrat · ② chaque ligne : gain fini, date avant la frontière si elle est
+      donnée, date non répétée pour la version · ③ une erreur de lecture (OSError, ValueError, KeyError, TypeError) →
+      (None, « séries illisibles : … »).
+    ⑦ UNITÉ — Euros par séance.
+    ⑧ POURQUOI — Voir `lire_les_series_par_version` ; l'extraction est la condition de l'égalité exigée par le
+      superviseur R-759 du 05-12-2026 (« le même analyseur lit les mêmes octets »).
+    ⑨ CE QUI CLOCHE — Un refus rend la main AVANT la fin du texte : l'appelant d'un flux doit le vider lui-même s'il veut
+      vérifier les empreintes (`lire_les_series_d_un_envoi` le fait).
+    ⑩ EFFET — Lit l'itérable.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un texte mal formé.
+      [sort: non]
+    """
+    import csv
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+    import CONTRATS_DES_FICHIERS as CT
+    par_version = {}
+    try:
+        r = csv.DictReader(texte)
+        if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):
+            return None, "en-tête %r, contrat %r" % (r.fieldnames, list(CT.SERIE_D_UNE_VERSION_ENVOYEE))
+        for ligne in r:
+            g = float(ligne["gain_eur"])
+            if not math.isfinite(g):
+                return None, "gain non fini pour %s le %s" % (ligne["id_version"], ligne["date"])
+            if frontiere is not None and ligne["date"] >= frontiere:
+                return None, ("%s le %s : séance à la frontière 70/30 (%s) ou après — k se mesure sur les 70 %% "
+                              "seulement" % (ligne["id_version"], ligne["date"], frontiere))
+            d = par_version.setdefault(ligne["id_version"], {})
+            if ligne["date"] in d:
+                return None, "date en double pour %s : %s" % (ligne["id_version"], ligne["date"])
+            d[ligne["date"]] = g
     except (OSError, ValueError, KeyError, TypeError) as ex:
         return None, "séries illisibles : %s: %s" % (type(ex).__name__, ex)
     return par_version, ""
+
+
+def morceaux_temoignes(ch):
+    """Rend les morceaux de séries qu'une chaîne TÉMOIGNE à son journal : [(k, fichier relatif à la chaîne)], ou None.
+
+    ① RÔLE — Dire, d'après le journal de la chaîne et lui seul, quels morceaux de séries existent et dans quel ordre
+      (A-1294 ; superviseur R-759 du 05-12-2026, §1 points 1, 5 ② et 6 « n ancré au journal »). Écrit UNE fois (R-708)
+      pour l'écrivain du relevé, PREPARER_J1PREP et la porte du juge.
+    ② CONTEXTE D'APPEL — `releve_des_morceaux` (donc `ecrire_le_releve_des_morceaux`) ; `PREPARER_J1PREP.preparer` ;
+      `JUGER_UNE_FICHE._morceaux_de_l_envoi` (④bis de `_refus_de_l_envoi`).
+    ③ ENTRÉE — `ch` : le dossier de la chaîne (exemple réel : `<racine>/CHAINE_IND-001-RETEST_E01`).
+    ④ CONDITIONS D'ENTRÉE — Le journal de la chaîne (`VERIFIER_LA_CHAINE.JOURNAL`) se lit.
+    ⑤ SORTIE — DEUX valeurs : la liste [(k, fichier)] dans l'ordre de k entier, k = 0 … n − 1, `fichier` en
+      séparateurs « / » (exemple : (0, « e2/tranche_0_SERIES_QUOTIDIENNES.csv »)) — ou None ; et la raison (vide si lue).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① les témoins du journal (`VERIFIER_LA_CHAINE.temoins`, la dernière ligne d'une étape fait foi) ·
+      ② chaque étape « 2-tranche-<k> » : k écrit en chiffres décimaux sans zéro de tête, sinon refus · ③ aucune →
+      refus · ④ les k doivent être EXACTEMENT 0 … n − 1, n = le nombre de témoins · ⑤ pour chaque k,
+      `CONTRATS_DES_FICHIERS.chemin_des_series_a_cote` du fichier témoigné.
+    ⑦ UNITÉ — Des morceaux.
+    ⑧ POURQUOI — Piège P-C du superviseur : une version sans ligne compte comme série PLATE ; un morceau oublié ferait
+      passer ses quelque 175 versions pour plates, sans alerte. Le nombre de morceaux se lit donc à ce que la chaîne
+      PROUVE (son journal), jamais à ce que dit le relevé seul.
+    ⑨ CE QUI CLOCHE — ① Le journal ne témoigne pas les SÉRIES, seulement les tranches (superviseur §4 5e) : le lien
+      « tranche k → ses séries » est le nom calculé, et les octets des séries sont fixés par le relevé. ② Une tranche
+      relancée a deux lignes au journal : la dernière fait foi (comme `temoins`).
+    ⑩ EFFET — Lit le journal.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas.
+      [sort: non]
+    """
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import CONTRATS_DES_FICHIERS as CT
+    import VERIFIER_LA_CHAINE as VC
+    try:
+        t = VC.temoins(ch)
+    except VC.Impossible as e:
+        return None, "journal de la chaîne illisible : %s" % e
+    pref = "2-tranche-"
+    par_k = {}
+    for etape, (fichier, _h) in t.items():
+        if not etape.startswith(pref):
+            continue
+        rang = etape[len(pref):]
+        if not (rang.isdigit() and rang.isascii() and str(int(rang)) == rang):
+            return None, "témoin %r au journal : le rang de la tranche n'est pas un entier écrit sans zéro de tête" % etape
+        par_k[int(rang)] = fichier
+    if not par_k:
+        return None, "aucune tranche témoignée « 2-tranche-<k> » au journal de %s" % os.path.basename(ch)
+    n = len(par_k)
+    if sorted(par_k) != list(range(n)):
+        return None, "tranches témoignées aux rangs %s : il faut exactement 0 à %d" % (sorted(par_k), n - 1)
+    return [(k, CT.chemin_des_series_a_cote(par_k[k]).replace(os.sep, "/")) for k in range(n)], ""
+
+
+class _FluxDesMorceaux(io.RawIOBase):
+    """Le flux « en-tête du morceau 0 + corps des morceaux dans l'ordre donné », haché au passage.
+
+    ① RÔLE — Faire lire n morceaux comme UN fichier (A-1294 ; superviseur §1 point 6 f) : l'analyseur reçoit exactement
+      les octets de l'assemblé, et chaque morceau ainsi que le flux entier sont hachés pendant la lecture.
+    ② CONTEXTE D'APPEL — `releve_des_morceaux` (pour calculer les empreintes) ; `lire_les_series_d_un_envoi` (pour lire
+      et vérifier), sous io.BufferedReader et io.TextIOWrapper.
+    ③ ENTRÉE — `chemins` : la liste [(k, chemin absolu du morceau)] DANS L'ORDRE DE LECTURE (l'appelant la trie par k
+      entier).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Un objet lisible (`readinto`), et après lecture : `sha_par_k` {k : sha256 hexadécimal du fichier
+      entier}, `reuni` (hashlib, le flux), `ecarts` (textes), `fini` (vrai quand tous les morceaux ont été lus).
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque morceau, dans l'ordre : ① ouvrir · ② lire sa première ligne ; pour le premier, elle est
+      l'en-tête de référence et passe dans le flux ; pour les suivants, elle doit être, octet pour octet, cet en-tête
+      (sinon un écart est noté) et elle est SAUTÉE · ③ le reste passe dans le flux par blocs d'un Mio · ④ le sha256 du
+      fichier entier (première ligne comprise) est noté par k ; le flux rendu est haché dans `reuni`.
+    ⑦ UNITÉ — Des octets.
+    ⑧ POURQUOI — Mesure du superviseur (IND-001-RETEST E01) : ce flux redonne l'assemblé à l'octet (sha256
+      identique) ; c'est ce qui rend la réparation DE FOND : le même analyseur lit les mêmes octets.
+    ⑨ CE QUI CLOCHE — Le flux ne JUGE rien : il note. Comparer les empreintes au relevé et exiger `fini` est le travail
+      de l'appelant, AVANT de rendre un résultat (`lire_les_series_d_un_envoi`).
+    ⑩ EFFET — Lit les fichiers.
+    ⑪ TERMINAISON — Chaque lecture rend la main ; la fin du dernier morceau rend 0 octet.
+      [sort: non]
+    """
+    BLOC = 1 << 20
+
+    def __init__(self, chemins):
+        """Prépare le flux.
+
+        ① RÔLE — Retenir l'ordre des morceaux et mettre à zéro les compteurs et les empreintes.
+        ② CONTEXTE D'APPEL — Les deux appelants de la classe : `releve_des_morceaux` et `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux en construction · `chemins` : la liste [(k, chemin absolu du morceau)], dans
+          l'ordre de lecture.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Initialiser l'objet io, puis les compteurs (rang du morceau, fichier ouvert, tampon, position),
+          l'en-tête, le hachage du flux `reuni`, `sha_par_k`, `ecarts` et `fini`.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Aucun morceau n'est ouvert ici : l'ouverture se fait à la lecture (`_remplir`), un à la fois.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun : ne lit aucun fichier.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        super().__init__()
+        self._chemins = list(chemins)
+        self._i = -1
+        self._f = None
+        self._h = None
+        self._tampon = b""
+        self._pos = 0
+        self.entete = None
+        self.reuni = hashlib.sha256()
+        self.sha_par_k = {}
+        self.ecarts = []
+        self.fini = False
+
+    def readable(self):
+        """Dit que le flux se lit.
+
+        ① RÔLE — Répondre « oui » à la question que io pose à tout flux brut avant de le lire.
+        ② CONTEXTE D'APPEL — `io.BufferedReader`, dans `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : True.
+          [rend: 1]
+        ⑥ TRAITEMENT — Rendre True.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — `io.RawIOBase` répond « non » par défaut, et `io.BufferedReader` refuse alors de lire.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        return True
+
+    def _remplir(self):
+        """Met le bloc suivant du flux dans le tampon ; rend faux à la fin du dernier morceau.
+
+        ① RÔLE — Avancer le flux d'un bloc.
+        ② CONTEXTE D'APPEL — `readinto` et `vider`.
+        ③ ENTRÉE — `self` : le flux, avec son morceau ouvert ou aucun.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : vrai si un bloc non vide est prêt dans le tampon, faux après le dernier morceau.
+          [rend: 1]
+        ⑥ TRAITEMENT — ① aucun morceau ouvert : ouvrir le suivant ; s'il n'y en a plus, noter `fini` et rendre faux ·
+          ② lire sa première ligne et la hacher dans l'empreinte du morceau ; pour le morceau 0, elle devient l'en-tête
+          et passe dans le flux ; pour les suivants, elle doit être cet en-tête (sinon un écart est noté) et elle est
+          sautée · ③ lire un bloc d'au plus un Mio, le hacher, le donner et rendre vrai · ④ morceau épuisé : le fermer,
+          noter son sha256 par k, et passer au suivant.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — Une lecture bornée en mémoire (un Mio) : les morceaux d'IND-001 font environ 195 Mo.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Ouvre, lit et ferme les morceaux ; hache.
+        ⑪ TERMINAISON — Rend la main ; lève OSError si un morceau ne s'ouvre pas.
+          [sort: non]
+        """
+        while True:
+            if self._f is None:
+                if self._i + 1 >= len(self._chemins):
+                    self.fini = True
+                    return False
+                self._i += 1
+                k, chemin = self._chemins[self._i]
+                self._f = open(chemin, "rb")
+                self._h = hashlib.sha256()
+                premiere = self._f.readline()
+                self._h.update(premiere)
+                if self._i == 0:
+                    self.entete = premiere
+                    bloc = premiere
+                else:
+                    if premiere != self.entete:
+                        self.ecarts.append("morceau %s : sa première ligne n'est pas l'en-tête du morceau 0" % k)
+                    bloc = b""
+                if bloc:
+                    self._donner(bloc)
+                    return True
+            bloc = self._f.read(self.BLOC)
+            if bloc:
+                self._h.update(bloc)
+                self._donner(bloc)
+                return True
+            self._f.close()
+            self._f = None
+            self.sha_par_k[self._chemins[self._i][0]] = self._h.hexdigest()
+
+    def _donner(self, bloc):
+        """Pose un bloc dans le tampon et le hache dans le flux.
+
+        ① RÔLE — Le seul endroit où le flux rendu est haché.
+        ② CONTEXTE D'APPEL — `_remplir`.
+        ③ ENTRÉE — `self` : le flux · `bloc` : des octets non vides.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Hacher le bloc dans `reuni`, puis le poser comme tampon, position remise à zéro.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — `reuni` doit être exactement ce que l'analyseur reçoit : un seul point de passage le garantit.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Hache ; remplace le tampon.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        self.reuni.update(bloc)
+        self._tampon, self._pos = bloc, 0
+
+    def readinto(self, b):
+        """Copie dans `b` les octets suivants du flux ; rend leur nombre (0 à la fin).
+
+        ① RÔLE — L'interface de lecture que io attend d'un flux brut.
+        ② CONTEXTE D'APPEL — `io.BufferedReader`, dans `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux · `b` : un tampon modifiable fourni par io.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : le nombre d'octets copiés, un entier ; 0 à la fin du dernier morceau.
+          [rend: 1]
+        ⑥ TRAITEMENT — ① tampon épuisé : `_remplir` ; faux → rendre 0 · ② copier au plus la taille de `b` · ③ avancer
+          la position.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — Rendre 0 seulement à la fin : io lit ce 0 comme la fin du fichier.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Écrit dans `b` ; lit les morceaux par `_remplir`.
+        ⑪ TERMINAISON — Rend la main ; lève OSError par `_remplir`.
+          [sort: non]
+        """
+        if self._pos >= len(self._tampon) and not self._remplir():
+            return 0
+        n = min(len(b), len(self._tampon) - self._pos)
+        b[:n] = self._tampon[self._pos:self._pos + n]
+        self._pos += n
+        return n
+
+    def vider(self):
+        """Lit jusqu'au bout ce qui reste, pour hacher chaque morceau en entier.
+
+        ① RÔLE — Finir les empreintes quand l'analyse s'est arrêtée avant la fin (refus), ou quand on veut seulement
+          hacher.
+        ② CONTEXTE D'APPEL — `releve_des_morceaux` et `lire_les_series_d_un_envoi`.
+        ③ ENTRÉE — `self` : le flux.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Jeter le reste du tampon, puis appeler `_remplir` jusqu'à ce qu'il rende faux, en jetant chaque
+          bloc.
+        ⑦ UNITÉ — Des octets.
+        ⑧ POURQUOI — Une raison d'empreinte prime sur une raison d'analyse : il faut donc toutes les empreintes, même
+          quand l'analyse a refusé tôt.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Lit et hache les morceaux restants.
+        ⑪ TERMINAISON — Rend la main ; lève OSError par `_remplir`.
+          [sort: non]
+        """
+        self._pos = len(self._tampon)
+        while self._remplir():
+            self._pos = len(self._tampon)
+
+    def close(self):
+        """Ferme le morceau ouvert, puis le flux.
+
+        ① RÔLE — Ne laisser aucun fichier ouvert.
+        ② CONTEXTE D'APPEL — `releve_des_morceaux` et `lire_les_series_d_un_envoi` (dans leur `finally`) ; io.
+        ③ ENTRÉE — `self` : le flux.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — Fermer le morceau ouvert s'il y en a un, puis fermer l'objet io.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Une lecture arrêtée en cours de morceau (refus de l'analyse) laisserait sinon un fichier ouvert.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Ferme un fichier.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        if self._f is not None:
+            self._f.close()
+            self._f = None
+        super().close()
+
+
+def releve_des_morceaux(racine, ch):
+    """Calcule, sans rien écrire, les lignes du relevé des morceaux d'une chaîne.
+
+    ① RÔLE — Mesurer les morceaux d'une chaîne (taille, sha256, sha256 du flux réuni) au format RELEVE_DES_MORCEAUX
+      (A-1294 ; superviseur §1 point 3).
+    ② CONTEXTE D'APPEL — `ecrire_le_releve_des_morceaux` ; `PREPARER_J1PREP.preparer` (ses gestes numérotés 3 et 4,
+      AVANT toute écriture, sur la chaîne de la copie de la moulinette).
+    ③ ENTRÉE — `racine` : la racine sous laquelle vit la chaîne · `ch` : le dossier de la chaîne (exemple :
+      `<racine>/CHAINE_IND-001-RETEST_E01`).
+    ④ CONDITIONS D'ENTRÉE — `ch` est sous `racine` ; ses morceaux témoignés existent.
+    ⑤ SORTIE — DEUX valeurs : la liste des lignes (dictionnaires aux clés RELEVE_DES_MORCEAUX, valeurs en texte, dans
+      l'ordre de k) ou None ; et la raison (vide si mesurée).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `morceaux_temoignes` · ② `chaine` = le chemin de `ch` relatif à `racine`, en « / », sans « .. » ·
+      ③ le flux `_FluxDesMorceaux` lu jusqu'au bout ; un écart d'en-tête → refus · ④ une ligne par morceau : n, k,
+      fichier, taille (os.path.getsize), sha256, sha256 du flux.
+    ⑦ UNITÉ — Octets.
+    ⑧ POURQUOI — Une seule fabrication des empreintes (R-708), lue par l'écrivain et par la garde de PREPARER.
+    ⑨ CE QUI CLOCHE — Lit les 195 Mo des morceaux d'IND-001 (une lecture, hachée).
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un morceau absent (la raison le dit).
+      [sort: non]
+    """
+    racine, ch = os.path.abspath(racine), os.path.abspath(ch)
+    morceaux, r = morceaux_temoignes(ch)
+    if morceaux is None:
+        return None, r
+    chaine = os.path.relpath(ch, racine).replace(os.sep, "/")
+    if chaine.startswith("..") or chaine == ".":
+        return None, "la chaîne %s n'est pas sous la racine %s" % (ch, racine)
+    flux = _FluxDesMorceaux([(k, os.path.join(ch, f)) for k, f in morceaux])
+    try:
+        flux.vider()
+        tailles = {k: os.path.getsize(os.path.join(ch, f)) for k, f in morceaux}
+    except OSError as e:
+        return None, "morceau illisible : %s" % e
+    finally:
+        flux.close()
+    if flux.ecarts:
+        return None, " ; ".join(flux.ecarts)
+    reuni = flux.reuni.hexdigest()
+    return [{"chaine": chaine, "n": str(len(morceaux)), "k": str(k), "fichier": f, "octets": str(tailles[k]),
+             "sha256": flux.sha_par_k[k], "sha256_reuni": reuni} for k, f in morceaux], ""
+
+
+def ecrire_le_releve_des_morceaux(racine, ch, fiche_ids):
+    """Écrit LE relevé des morceaux d'une chaîne au chemin SERIES_DES_VERSIONS_ENVOYEES de chaque version donnée.
+
+    ① RÔLE — L'écrivain UNIQUE du relevé (R-708 ; A-1294 ; superviseur §1 point 4).
+    ② CONTEXTE D'APPEL — `PREPARER_J1PREP.preparer` (geste ⑦, sur le dépôt où la chaîne vient d'être posée) ;
+      `ENCHAINER_LA_MOULINETTE.faire`, étape « juger » (sur la copie de la moulinette) ; l'outil d'épreuve
+      tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py.
+    ③ ENTRÉE — `racine` : la racine (le dépôt ou la copie) · `ch` : le dossier de la chaîne sous cette racine ·
+      `fiche_ids` : les identifiants des versions (exemple : [« IND-001-RETEST-E01-0007 »]).
+    ④ CONDITIONS D'ENTRÉE — Celles de `releve_des_morceaux`.
+    ⑤ SORTIE — UNE valeur : la liste des chemins écrits, relatifs à la racine, dans l'ordre de `fiche_ids`.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `releve_des_morceaux` ; refus → ValueError · ② les mêmes octets (en-tête RELEVE_DES_MORCEAUX,
+      lignes dans l'ordre de k, fin de ligne « \\n ») écrits sous chaque version, par un fichier provisoire renommé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le relevé reste au chemin de la version (piège P-A : `commit_j1prep` et la garde A4 repèrent le commit
+      J1PREP par lui) ; il porte le sha256 complet de chaque morceau (piège P-B) ; les séries ne sont plus copiées 131
+      fois (195 Mo chacune pour IND-001).
+    ⑨ CE QUI CLOCHE — Hache les morceaux une fois par appel, quel que soit le nombre de versions.
+    ⑩ EFFET — Écrit un fichier par version (et crée son dossier).
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (refus) ou OSError.
+      [sort: non]
+    """
+    import csv
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import CONTRATS_DES_FICHIERS as CT
+    lignes, r = releve_des_morceaux(racine, ch)
+    if lignes is None:
+        raise ValueError("relevé des morceaux impossible : %s" % r)
+    tampon = io.StringIO()
+    w = csv.DictWriter(tampon, fieldnames=CT.RELEVE_DES_MORCEAUX, lineterminator="\n")
+    w.writeheader()
+    w.writerows(lignes)
+    octets = tampon.getvalue().encode("utf-8")
+    ecrits = []
+    for fid in fiche_ids:
+        f = os.path.join(os.path.abspath(racine), CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fid))
+        os.makedirs(os.path.dirname(f), exist_ok=True)
+        with open(f + ".en_cours", "wb") as s:
+            s.write(octets)
+        os.replace(f + ".en_cours", f)
+        ecrits.append(os.path.relpath(f, os.path.abspath(racine)))
+    return ecrits
+
+
+def lire_le_releve_des_morceaux(racine, chemin_du_releve):
+    """Lit et contrôle un relevé des morceaux (structure, rien d'autre, tailles) ; rend son contenu ou None et la raison.
+
+    ① RÔLE — Le lecteur UNIQUE du relevé (R-708), parties a à e du superviseur R-759 du 05-12-2026 (§1 point 6).
+    ② CONTEXTE D'APPEL — `lire_les_series_d_un_envoi` ; `JUGER_UNE_FICHE._morceaux_de_l_envoi` (④bis de la porte).
+    ③ ENTRÉE — `racine` : la racine du dépôt · `chemin_du_releve` : le fichier (exemple :
+      `<racine>/donnees/SERIES_DES_VERSIONS_ENVOYEES_AU_JUGE/IND-001-RETEST-E01-0007.csv`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : {chaine, n, sha256_reuni, morceaux : [(k, fichier, octets, sha256)] dans l'ordre de k
+      ENTIER} ou None ; et la raison (vide si le relevé est conforme).
+      [rend: 2]
+    ⑥ TRAITEMENT — a) en-tête = RELEVE_DES_MORCEAUX, au moins une ligne, `chaine`, `n` et `sha256_reuni` identiques sur
+      toutes les lignes, entiers et empreintes bien formés · b) les k : aucun manquant, aucun hors de 0 … n − 1, aucun
+      en double · c) `chaine` et `fichier` sont des chemins relatifs normalisés, sans « .. », et les fichiers sont deux
+      à deux distincts · d) RIEN D'AUTRE : les fichiers de la chaîne dont le nom finit par SUFFIXE_DES_SERIES_A_COTE sont
+      EXACTEMENT les `fichier` du relevé · e) chaque morceau a la taille `octets`.
+    ⑦ UNITÉ — Octets, morceaux.
+    ⑧ POURQUOI — Piège P-C (un morceau manquant ferait des séries plates en silence) ; d) est une propriété et non une
+      énumération : elle refuse aussi l'assemblé s'il revenait sur main. Les tailles d'abord : échouer vite.
+    ⑨ CE QUI CLOCHE — ① Ne lit pas les octets des morceaux : les empreintes sont vérifiées par
+      `lire_les_series_d_un_envoi`. ② Ne sait pas si `n` est celui du journal : c'est la porte qui le confronte
+      (`JUGER_UNE_FICHE._morceaux_de_l_envoi`). ③ Dans la copie de la moulinette, l'assemblé est À CÔTÉ des morceaux :
+      d) y refuse (la porte du juge ne juge que main, où PREPARER_J1PREP ne le pose pas).
+    ⑩ EFFET — Lit le relevé ; liste le dossier de la chaîne.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas.
+      [sort: non]
+    """
+    import csv
+    import posixpath
+    import re
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import CONTRATS_DES_FICHIERS as CT
+    if not os.path.isfile(chemin_du_releve):
+        return None, ("séries des versions envoyées au juge absentes (%s) : k par ressemblance (A-1082) incalculable"
+                      % chemin_du_releve)
+    try:
+        with open(chemin_du_releve, encoding="utf-8", newline="") as f:
+            r = csv.DictReader(f)
+            if list(r.fieldnames or []) != list(CT.RELEVE_DES_MORCEAUX):
+                return None, "relevé des morceaux : en-tête %r, contrat %r" % (r.fieldnames, list(CT.RELEVE_DES_MORCEAUX))
+            lignes = list(r)
+    except (OSError, ValueError, csv.Error) as e:
+        return None, "relevé des morceaux illisible : %s: %s" % (type(e).__name__, e)
+    # a) LA STRUCTURE
+    if not lignes:
+        return None, "relevé des morceaux vide : aucun morceau"
+    for cle in ("chaine", "n", "sha256_reuni"):
+        if len({l[cle] for l in lignes}) != 1:
+            return None, "relevé des morceaux : `%s` n'est pas le même sur toutes les lignes" % cle
+    # 64 chiffres hexadécimaux minuscules, sans motif compilé : un motif de 64 caractères hexadécimaux est pris par le
+    # contrôle E8 du circuit public pour un motif de jeton (CircuitPublic, passage 47517477476, Z0 rouge ; décision de
+    # Jean-Luc du 05-12-2026 à 14h43) ; même réponse que l'ancien `re.compile(r"[0-9a-f]{64}\Z").match`.
+    def hexa_64(s):
+        return len(s) == 64 and all(c in "0123456789abcdef" for c in s)
+    # entier écrit sans zéro en tête, chiffres ASCII seulement, sans motif compilé (même raison que `hexa_64`) ; même
+    # réponse que l'ancien `re.compile(r"(0|[1-9][0-9]*)\Z").match`.
+    def entier_ascii(s):
+        return s != "" and all(c in "0123456789" for c in s) and (s == "0" or s[0] != "0")
+    for l in lignes:
+        if not (entier_ascii(l["n"] or "") and entier_ascii(l["k"] or "") and entier_ascii(l["octets"] or "")):
+            return None, "relevé des morceaux : n, k ou octets n'est pas un entier : %r" % dict(l)
+        if not (hexa_64(l["sha256"] or "") and hexa_64(l["sha256_reuni"] or "")):
+            return None, "relevé des morceaux : empreinte mal formée (64 caractères hexadécimaux) : %r" % dict(l)
+    n = int(lignes[0]["n"])
+    ks = [int(l["k"]) for l in lignes]
+    # b) LES RANGS : aucun manquant, aucun en trop, aucun en double
+    manquants = [k for k in range(n) if k not in ks]
+    if manquants:
+        return None, "relevé des morceaux : morceau(x) manquant(s) %s sur %d (une version absente serait comptée plate)" % (manquants, n)
+    en_trop = sorted(k for k in ks if not 0 <= k < n)
+    if en_trop:
+        return None, "relevé des morceaux : rang(s) %s hors de 0 à %d" % (en_trop, n - 1)
+    doubles = sorted({k for k in ks if ks.count(k) > 1})
+    if doubles:
+        return None, "relevé des morceaux : rang(s) en double %s" % doubles
+    # c) LES CHEMINS
+    chaine = lignes[0]["chaine"]
+    for p in [chaine] + [l["fichier"] for l in lignes]:
+        if (not p or p.startswith("/") or "\\" in p or posixpath.normpath(p) != p or ".." in p.split("/")
+                or p == "."):
+            return None, "relevé des morceaux : chemin %r refusé (relatif, normalisé, sans « .. »)" % p
+    fichiers = [l["fichier"] for l in lignes]
+    if len(set(fichiers)) != len(fichiers):
+        return None, "relevé des morceaux : un même fichier pour deux rangs"
+    ch = os.path.join(racine, *chaine.split("/"))
+    # d) RIEN D'AUTRE : les séries présentes dans la chaîne sont exactement celles du relevé
+    presents = {os.path.relpath(os.path.join(d, x), ch).replace(os.sep, "/")
+                for d, _s, xs in os.walk(ch) for x in xs if x.endswith(CT.SUFFIXE_DES_SERIES_A_COTE)}
+    if presents != set(fichiers):
+        return None, ("relevé des morceaux : la chaîne %s porte d'autres séries que le relevé (en plus %s, absentes %s)"
+                      % (chaine, sorted(presents - set(fichiers))[:3], sorted(set(fichiers) - presents)[:3]))
+    # e) LES TAILLES, d'abord : échouer vite
+    morceaux = sorted((int(l["k"]), l["fichier"], int(l["octets"]), l["sha256"]) for l in lignes)
+    for k, f, octets, _h in morceaux:
+        try:
+            taille = os.path.getsize(os.path.join(ch, *f.split("/")))
+        except OSError as e:
+            return None, "morceau %d illisible : %s" % (k, e)
+        if taille != octets:
+            return None, "morceau %d : %d octets, le relevé en annonce %d (tronqué ou changé)" % (k, taille, octets)
+    return {"chaine": chaine, "n": n, "sha256_reuni": lignes[0]["sha256_reuni"], "morceaux": morceaux}, ""
+
+
+def lire_les_series_d_un_envoi(racine, chemin_du_releve, frontiere=None):
+    """Lit les séries d'un envoi en morceaux, relevé vérifié ; rend la MÊME paire que `lire_les_series_par_version`.
+
+    ① RÔLE — Le lecteur des séries que le juge emploie depuis A-1294 (superviseur R-759 du 05-12-2026, §1 point 6 f) :
+      il rend exactement ce que `lire_les_series_par_version` rendait sur l'assemblé, et rien avant d'avoir vérifié
+      toutes les empreintes.
+    ② CONTEXTE D'APPEL — `lire_les_series_des_versions_envoyees` (k du juge, sans frontière) ;
+      `JUGER_UNE_FICHE._surapprentissage` (PBO) et `_donnees_du_sharpe_de_l_envoi` (groupes et N du Sharpe dégonflé),
+      avec la frontière.
+    ③ ENTRÉE — `racine` · `chemin_du_releve` : le relevé (chemin SERIES_DES_VERSIONS_ENVOYEES d'une version) ·
+      `frontiere` : AAAA-MM-JJ ou None.
+    ④ CONDITIONS D'ENTRÉE — Celles de `lire_le_releve_des_morceaux` et de `lire_les_series_par_version`.
+    ⑤ SORTIE — DEUX valeurs : ({id_version : {date : gain}} ou None) et la raison (vide si tout est lu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `lire_le_releve_des_morceaux` (a à e) · ② le flux des morceaux DANS L'ORDRE DE k ENTIER (et non
+      l'ordre alphabétique, où tranche_10 passe avant tranche_2), décodé comme l'ouverture d'un fichier (utf-8,
+      newline="") · ③ analysé par `_lire_les_lignes`, la boucle de `lire_les_series_par_version` · ④ le flux vidé
+      jusqu'au bout · ⑤ AUCUN résultat rendu avant : tout lu, aucun écart d'en-tête, le sha256 de chaque morceau égal
+      au relevé, le sha256 du flux égal à `sha256_reuni` · ⑥ une raison d'empreinte prime sur une raison d'analyse.
+    ⑦ UNITÉ — Euros par séance.
+    ⑧ POURQUOI — Couvre la lecture partielle, le fichier tronqué, le pointeur LFS, la retouche et l'ordre (superviseur,
+      §4 points 2 et 3). Le même analyseur lit les mêmes octets : aucun chiffre ne peut changer.
+    ⑨ CE QUI CLOCHE — ① Sans frontière (k du juge), la garantie des 70 % repose sur l'écrivain, comme avant. ② Hache
+      les morceaux à chaque lecture (trois fois par envoi : k, PBO, Sharpe dégonflé ; environ 195 Mo pour IND-001).
+    ⑩ EFFET — Lit le relevé et les morceaux.
+    ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé.
+      [sort: non]
+    """
+    releve, r = lire_le_releve_des_morceaux(racine, chemin_du_releve)
+    if releve is None:
+        return None, r
+    ch = os.path.join(racine, *releve["chaine"].split("/"))
+    ordre = releve["morceaux"]          # dans l'ordre de k ENTIER : trié UNE fois, par `lire_le_releve_des_morceaux`
+    flux = _FluxDesMorceaux([(k, os.path.join(ch, *f.split("/"))) for k, f, _o, _h in ordre])
+    try:
+        texte = io.TextIOWrapper(io.BufferedReader(flux, _FluxDesMorceaux.BLOC), encoding="utf-8", newline="")
+        par_version, raison = _lire_les_lignes(texte, frontiere)
+        flux.vider()
+    except OSError as e:
+        return None, "morceau illisible : %s" % e
+    finally:
+        flux.close()
+    verification = _empreintes_du_flux(flux, ordre, releve["sha256_reuni"])
+    if verification:
+        return None, verification
+    return par_version, raison
+
+
+def _empreintes_du_flux(flux, ordre, reuni):
+    """Dit si un flux lu a les empreintes du relevé ; rend la raison, vide si tout concorde.
+
+    ① RÔLE — La vérification qui précède tout résultat (superviseur §1 point 6 f).
+    ② CONTEXTE D'APPEL — `lire_les_series_d_un_envoi`, après la lecture.
+    ③ ENTRÉE — `flux` : le `_FluxDesMorceaux` lu · `ordre` : les morceaux du relevé [(k, fichier, octets, sha256)] ·
+      `reuni` : le sha256 du flux réuni attendu, en hexadécimal.
+    ④ CONDITIONS D'ENTRÉE — Le flux a été vidé.
+    ⑤ SORTIE — UNE valeur : la raison du refus, ou "" si tout concorde.
+      [rend: 1]
+    ⑥ TRAITEMENT — Dans cet ordre, la première faute trouvée est rendue : 1. tout n'a pas été lu · 2. un écart
+      d'en-tête · 3. le sha256 d'un morceau n'est pas celui du relevé · 4. le sha256 du flux n'est pas `reuni`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une retouche, une troncature compensée ou un autre ordre ne passent pas.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not flux.fini:
+        return "lecture des morceaux interrompue : tous n'ont pas été lus"
+    if flux.ecarts:
+        return "séries en morceaux : " + " ; ".join(flux.ecarts)
+    for k, f, _o, h in ordre:
+        if flux.sha_par_k.get(k) != h:
+            return "morceau %d (%s) CHANGÉ : son sha256 n'est pas celui du relevé" % (k, f)
+    if flux.reuni.hexdigest() != reuni:
+        return "séries en morceaux : le flux réuni n'a pas le sha256 du relevé (ordre ou contenu changé)"
+    return ""
 
 
 def lire_les_series_des_versions_envoyees(racine, fiche_id):
@@ -634,24 +1236,26 @@ def lire_les_series_des_versions_envoyees(racine, fiche_id):
     ⑤ SORTIE — DEUX valeurs : (la liste des séries, une par version, toutes de la même longueur ; None si le fichier
       manque ou est illisible) et la raison (texte vide si tout est lu).
       [rend: 2]
-    ⑥ TRAITEMENT — ① chemin du contrat · ② `lire_les_series_par_version` (absent ou illisible → (None, raison)) ·
+    ⑥ TRAITEMENT — ① chemin du contrat : depuis A-1294 (05-12-2026), le RELEVÉ DES MORCEAUX · ②
+      `lire_les_series_d_un_envoi` (relevé et morceaux vérifiés ; absent, illisible ou refusé → (None, raison)) ·
       ③ calendrier = l'union triée des dates · ④ chaque version alignée par `aligner_sur_le_calendrier` (0 les jours
       sans gain), dans l'ordre trié des identifiants.
     ⑦ UNITÉ — Euros par séance.
     ⑧ POURQUOI — A-1082 (Jean-Luc, 27-11-2026 à 16h46, « 1 ») : k compte les versions RÉELLEMENT envoyées au juge,
       regroupées par ressemblance de leurs gains quotidiens (A-772) ; ces gains doivent donc être lus, pas supposés.
     ⑨ CE QUI CLOCHE — ① DEPUIS LE LOT SERIESK (28-11-2026), la moulinette écrit ces séries
-      (`JOUER_LES_VERSIONS.series_des_versions`, à côté de ses résultats) et l'enchaîneur les pose à ce chemin à l'étape
-      juger ; une fiche jugée hors de la chaîne n'en a pas : k reste INCONNU. ② Les gains doivent être mesurés sur les
+      (`JOUER_LES_VERSIONS.series_des_versions`, à côté de chaque tranche) ; depuis A-1294, PREPARER_J1PREP et l'étape
+      juger de l'enchaîneur écrivent à ce chemin le relevé des morceaux (`ecrire_le_releve_des_morceaux`) ; une fiche
+      jugée hors de la chaîne n'en a pas : k reste INCONNU. ② Les gains doivent être mesurés sur les
       70 % (expert, §4 point 3) : sans la frontière, ce lecteur ne le vérifie pas (voir `lire_les_series_par_version`).
-    ⑩ EFFET — Lit un fichier.
+    ⑩ EFFET — Lit le relevé et les morceaux.
     ⑪ TERMINAISON — Rend la main ; ne lève pas sur un fichier mal formé (rend None et la raison).
       [sort: non]
     """
     sys.path.insert(0, os.path.join(racine, "programmes"))
     import CONTRATS_DES_FICHIERS as CT
     chemin = os.path.join(racine, CT.SERIES_DES_VERSIONS_ENVOYEES.format(fiche_id=fiche_id))
-    par_version, raison = lire_les_series_par_version(chemin)
+    par_version, raison = lire_les_series_d_un_envoi(racine, chemin)
     if par_version is None:
         return None, raison.replace(chemin, os.path.relpath(chemin, racine))
     if not par_version:
@@ -660,7 +1264,7 @@ def lire_les_series_des_versions_envoyees(racine, fiche_id):
     return [aligner_sur_le_calendrier(par_version[v], cal) for v in sorted(par_version)], ""
 
 
-def k_du_juge(racine, fiche_id, avant, table=None):
+def k_du_juge(racine, fiche_id, avant, table=None, recu=None):
     """Rend k, le nombre d'essais que le juge emploie, PAR `compter_les_essais` — la seule source de k du juge.
 
     ① RÔLE — Le point où le juge prend k (contrôle 1, Sharpe dégonflé N = k ; contrôle 2, barre 0,05 ÷ k) : réunion I1
@@ -669,17 +1273,23 @@ def k_du_juge(racine, fiche_id, avant, table=None):
     ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.juger_une_fiche`, une fois par jugement.
     ③ ENTRÉE — `racine` · `fiche_id` · `avant` : l'instant du jugement, un TEXTE ISO avec fuseau,
       AAAA-MM-JJTHH:MM:SS+01:00 (un objet datetime est refusé par `strategies_deja_jugees`, ValueError → k None ; lot
-      I1FIX2, défaut D5) · `table` : la table des seuils ou None.
+      I1FIX2, défaut D5) · `table` : la table des seuils ou None · `recu` : le nom du préenregistrement en cours (le
+      regard de la porte), ou None (lot M1FUS6).
     ④ CONDITIONS D'ENTRÉE — Celles de `lire_les_series_des_versions_envoyees` et de `compter_les_essais`.
     ⑤ SORTIE — TROIS valeurs : k (entier ≥ 1) ou None ; le dictionnaire de `compter_les_essais` ou None ; la raison.
       [rend: 3]
-    ⑥ TRAITEMENT — ① lire les séries · ② absentes → (None, None, raison) · ③ `compter_les_essais` ; une ValueError ou
-      une ImportError (numpy) → (None, None, raison).
+    ⑥ TRAITEMENT — ① lire les séries · ② absentes → (None, None, raison) · ③ `compter_les_essais` avec
+      `meme_envoi=recu` ; une ValueError ou une ImportError (numpy) → (None, None, raison). (Lot M1FUS6 : la lecture
+      de la marque de la fiche, ②bis du lot M1FUS3, est retirée avec la restriction de ⑥ de `strategies_deja_jugees` :
+      elle ne servait qu'à elle.)
     ⑦ UNITÉ — Des essais.
     ⑧ POURQUOI — A-1082 (Jean-Luc, 27-11-2026 à 16h46) : « le nombre qui divise la barre de 5 % (k) compte les versions
       de la stratégie réellement envoyées au juge […] ET les autres stratégies déjà réellement jugées ; PAS les lignes
       du registre jamais jugées ».
-    ⑨ CE QUI CLOCHE — Voir ⑨ ① de `lire_les_series_des_versions_envoyees` : sans écrivain des séries, k est None.
+      LE MÊME ENVOI (lot M1FUS3, défaut « 5a » ; restreint au reçu en cours au lot M1FUS6, B1 (c) du superviseur
+      R-759) : un envoi se juge sous UN reçu ; seul son propre jugement ne compte pas pour lui-même.
+    ⑨ CE QUI CLOCHE — ① Voir ⑨ ① de `lire_les_series_des_versions_envoyees` : sans écrivain des séries, k est None.
+      ② Voir ⑨ ⓪ de `strategies_deja_jugees`.
     ⑩ EFFET — Lit des fichiers.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -688,7 +1298,7 @@ def k_du_juge(racine, fiche_id, avant, table=None):
     if series is None:
         return None, None, r
     try:
-        d = compter_les_essais(series, racine, avant, table=table)
+        d = compter_les_essais(series, racine, avant, table=table, meme_envoi=recu)
     except (ValueError, ImportError) as ex:
         return None, None, "compter_les_essais : %s: %s" % (type(ex).__name__, ex)
     return d["k"], d, ""
@@ -831,6 +1441,434 @@ def se_ressemblent(gains_a, gains_b, jours_a, jours_b, table):
     chev = chevauchement(jours_a, jours_b)
     par = [c for c, oui in (("correlation", rho >= s_rho), ("chevauchement", chev >= s_chev)) if oui]
     return {"correlation": rho, "chevauchement": chev, "semblables": bool(par), "par": par}
+
+
+ONC_ESSAIS = 10      # répétitions de la boucle des K (« n_init »), chacune avec un départ au hasard différent
+ONC_GRAINE = 0       # graine fixe : le même jeu de versions rend toujours les mêmes groupes (rejouable)
+ONC_ITERATIONS = 300  # plafond des itérations de Lloyd d'un k-moyennes (il s'arrête avant, dès que rien ne bouge)
+# LE PLAFOND DU NOMBRE DE GROUPES (lot ONC, 02-12-2026, choix de méthode délégué A-1166, à tracer par le Chat A-1160) :
+# le plus grand K essayé par le k-moyennes de base d'ONC, à chaque étage. SEUL ENDROIT où il est écrit ; lu par
+# `grouper_les_versions_semblables` quand `plafond` vaut None. Les auteurs essaient K = 2 … N − 1 (« k = 2, …, N − 1 »,
+# section 8.1 ; annexe A.2 : `maxNumClusters=corr0.shape[1]-1`) : hors de portée au-delà de quelques centaines de
+# versions (le coût croît comme N⁴). 30 = le plus grand plafond mesuré sous 10 minutes à la taille de C5 (2 695
+# versions : 224 s, machine locale à 2 cœurs). FIDÈLE tant que le vrai nombre de groupes ne dépasse pas 30 (mesuré :
+# 3, 12 et 30 familles retrouvées exactement) ; AU-DELÀ, ONC NE PLAFONNE PAS PROPREMENT, IL S'EFFONDRE (mesuré :
+# 60 familles → 2 à 6 groupes) : N sous-estimé, verdict plus indulgent. C'est pourquoi le regroupement refait ONC à
+# la MOITIÉ de ce plafond et REFUSE (ValueError) si la partition change (`grouper_les_versions_semblables`, ④).
+# Voir echanges/A_RELIRE.md du lot ONC.
+ONC_PLAFOND_DES_GROUPES = 30
+
+
+def _distances_entre_lignes(X):
+    """Rend la matrice des distances euclidiennes entre les lignes de X.
+
+    ① RÔLE — La « distance des distances » de l'algorithme ONC, et la base des silhouettes.
+    ② CONTEXTE D'APPEL — `_silhouettes` (via `_onc_base` et `_onc`).
+    ③ ENTRÉE — `X` : tableau numpy n × p.
+    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis.
+    ⑤ SORTIE — UNE valeur : tableau n × n, diagonale nulle, symétrique, ≥ 0.
+      [rend: 1]
+    ⑥ TRAITEMENT — ‖a‖² + ‖b‖² − 2 a·b, ramené à 0 s'il est négatif (arrondi), racine ; diagonale mise à 0 ; symétrisé.
+      Depuis le lot ONC (02-12-2026), les mêmes opérations dans le même ordre sont faites EN PLACE : au plus deux
+      tableaux n × n vivants (10 000 versions : 800 Mo chacun) ; égalité au bit près avec l'ancienne écriture (E8c).
+    ⑦ UNITÉ — celle de X (une distance tirée des corrélations, sans unité).
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 : la classification porte sur une « distance of
+      distances » (distance euclidienne entre les lignes de la matrice des distances de corrélation).
+    ⑨ CE QUI CLOCHE — La forme développée perd des chiffres pour deux lignes très proches (racine d'un petit nombre) :
+      sans effet sur l'ordre des distances au point de changer un groupe, non mesuré au-delà des épreuves.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    sq = (X * X).sum(axis=1)
+    # lot ONC : mêmes opérations, dans le même ordre, faites EN PLACE (au plus deux tableaux n × n vivants au lieu de
+    # quatre ou cinq : 10 000 versions = 800 Mo par tableau) ; égalité au bit près éprouvée (E8)
+    g = X @ X.T
+    g *= 2.0
+    d2 = sq[:, None] + sq[None, :]
+    d2 -= g
+    del g
+    d2[d2 < 0] = 0.0
+    np.sqrt(d2, out=d2)
+    np.fill_diagonal(d2, 0.0)
+    d = d2 + d2.T
+    del d2
+    d /= 2.0
+    return d
+
+
+def _k_moyennes(X, K, rng):
+    """Rend les étiquettes d'un k-moyennes à K groupes sur les lignes de X, départ « k-means++ » tiré par `rng`.
+
+    ① RÔLE — La classification de base de l'algorithme ONC (une partition en K groupes).
+    ② CONTEXTE D'APPEL — `_onc_base`.
+    ③ ENTRÉE — `X` : tableau numpy n × p · `K` : nombre de groupes · `rng` : un `numpy.random.Generator`.
+    ④ CONDITIONS D'ENTRÉE — 2 ≤ K ≤ n − 1 ; nombres finis.
+    ⑤ SORTIE — UNE valeur : tableau numpy de n étiquettes entières de 0 à K − 1, chaque étiquette employée au moins
+      une fois.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① départ k-means++ : un premier centre tiré au hasard, chaque suivant tiré avec une probabilité
+      proportionnelle au carré de la distance au centre le plus proche (uniforme parmi les points restants si toutes
+      ces distances sont nulles) · ② Lloyd : chaque point au centre le plus proche (égalité → le plus petit numéro),
+      chaque centre à la moyenne de ses points ; un groupe vidé reçoit, parmi les points d'un groupe qui en compte
+      plusieurs, le plus éloigné de son centre (K ≤ n − 1 : un tel groupe existe toujours) ·
+      ③ arrêt dès que les étiquettes ne changent plus, au plus ONC_ITERATIONS tours. Lot ONC (02-12-2026) : mêmes
+      calculs, même ordre, mêmes tirages de `rng`, écrits sans boucle Python sur les points (masque des centres pris,
+      carrés en place, ‖x‖² calculé une fois, boucle des groupes vidés seulement s'il y en a, membres d'un groupe par
+      un tri stable) ; étiquettes identiques au bit près à l'ancienne écriture (E8b).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 : ONC part du k-moyennes et choisit K ; k-means++
+      (Arthur et Vassilvitskii, 2007) est le départ d'usage. Écrit ici en numpy pour ne dépendre d'aucune autre
+      bibliothèque (le circuit n'installe que numpy) et pour être rejouable avec une graine.
+    ⑨ CE QUI CLOCHE — ① Un k-moyennes trouve un optimum LOCAL : ONC compense en répétant les départs (ONC_ESSAIS).
+      ② Coût MESURÉ (lot ONC) : chaque tour lit le tableau n × p entier ; sur les lignes de D (p = n), un k-moyennes
+      coûte de l'ordre de (K + tours) × n² opérations — c'est la MÉTHODE (dimension = nombre de versions), pas
+      l'écriture.
+    ⑩ EFFET — Fait avancer `rng` ; alloue un tampon d'au plus 2 000 000 nombres (16 Mo) le temps du départ, rendu
+      ensuite par « tampon = None » (un « del » ferait lire à pyflakes un nom indéfini dans `carres`).
+    ⑪ TERMINAISON — Au plus ONC_ITERATIONS tours ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    n = X.shape[0]
+    centres = [int(rng.integers(n))]
+    pris = np.zeros(n, dtype=bool)          # lot ONC : un masque au lieu de « i not in centres » (O(n·K²) en Python)
+    pris[centres[0]] = True
+    # lot ONC : (X − X[c])² sommé par ligne, calculé en place par tranches de lignes (mêmes opérations, mêmes bits :
+    # chaque ligne est sommée seule, comme avant), sans allouer deux tableaux n × p par centre
+    tranche = max(1, min(n, 2_000_000 // max(1, X.shape[1])))
+    tampon = np.empty((tranche, X.shape[1]))
+
+    def carres(c):
+        """Rend, pour chaque ligne de X, le carré de sa distance à la ligne `c`.
+
+        ① RÔLE — Le poids du départ k-means++.
+        ② CONTEXTE D'APPEL — `_k_moyennes`, à chaque centre tiré.
+        ③ ENTRÉE — `c` : position d'une ligne de X.
+        ④ CONDITIONS D'ENTRÉE — 0 ≤ c < n.
+        ⑤ SORTIE — UNE valeur : tableau de n nombres ≥ 0.
+          [rend: 1]
+        ⑥ TRAITEMENT — Par tranches de lignes : différence, carré, somme de chaque ligne, dans le tampon.
+        ⑦ UNITÉ — Celle de X, au carré.
+        ⑧ POURQUOI — Mêmes bits que « ((X − X[c]) ** 2).sum(axis=1) » (chaque ligne sommée seule), sans deux tableaux
+          n × p par centre (E8b).
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Écrit dans le tampon.
+        ⑪ TERMINAISON — Boucle bornée ; rend la main.
+          [sort: non]
+        """
+        out = np.empty(n)
+        for a in range(0, n, tranche):
+            b = min(n, a + tranche)
+            t = tampon[: b - a]
+            np.subtract(X[a:b], X[c], out=t)
+            np.multiply(t, t, out=t)
+            out[a:b] = t.sum(axis=1)
+        return out
+    d2 = carres(centres[0])
+    while len(centres) < K:
+        restants = np.flatnonzero(~pris)    # mêmes positions, même ordre croissant que l'ancienne liste
+        poids = d2[restants]
+        s = poids.sum()
+        if s > 0:
+            c = int(restants[rng.choice(len(restants), p=poids / s)])
+        else:
+            c = int(restants[rng.integers(len(restants))])
+        centres.append(c)
+        pris[c] = True
+        d2 = np.minimum(d2, carres(c))
+    # réparation BaremeFrais (passage 46980210976, 02-12-2026) : le tampon est rendu par « = None » et non par « del » :
+    # un « del » d'un nom que lit `carres` fait lire à pyflakes (E12) un nom indéfini dans `carres` (faux positif à
+    # l'exécution : `carres` n'est plus appelée après) ; le tampon reste rendu dès la fin du départ, comme avant
+    tampon = None
+    C = X[centres].copy()
+    large = n * K * X.shape[1] > 4_000_000
+    xx = (X * X).sum(axis=1)[:, None] if large else None   # lot ONC : calculé une fois, identique à chaque tour
+    etiquettes = None
+    for _ in range(ONC_ITERATIONS):
+        dist = ((X[:, None, :] - C[None, :, :]) ** 2).sum(axis=2) if not large else (
+            xx + (C * C).sum(axis=1)[None, :] - 2.0 * (X @ C.T))
+        nouvelles = dist.argmin(axis=1)
+        if np.bincount(nouvelles, minlength=K).min() == 0:   # lot ONC : la boucle des groupes vidés, seulement s'il y en a
+            for k in range(K):
+                if not (nouvelles == k).any():
+                    tailles = np.bincount(nouvelles, minlength=K)
+                    candidats = np.where(tailles[nouvelles] > 1)[0]
+                    loin = int(candidats[dist[candidats, nouvelles[candidats]].argmax()])
+                    nouvelles[loin] = k
+        if etiquettes is not None and (nouvelles == etiquettes).all():
+            break
+        etiquettes = nouvelles
+        ordre = np.argsort(etiquettes, kind="stable")      # lot ONC : les membres de chaque groupe, en ordre croissant
+        bornes = np.concatenate(([0], np.cumsum(np.bincount(etiquettes, minlength=K))))
+        C = np.array([X[ordre[bornes[k]:bornes[k + 1]]].mean(axis=0) for k in range(K)])
+    return etiquettes
+
+
+def _silhouettes(Dx, etiquettes):
+    """Rend la silhouette de chaque point (Rousseeuw, 1987), sur une matrice de distances.
+
+    ① RÔLE — La mesure de qualité d'une partition dans ONC.
+    ② CONTEXTE D'APPEL — `_onc_base`, `_onc`.
+    ③ ENTRÉE — `Dx` : distances n × n · `etiquettes` : n étiquettes.
+    ④ CONDITIONS D'ENTRÉE — numpy ; au moins deux groupes.
+    ⑤ SORTIE — UNE valeur : tableau de n silhouettes entre −1 et 1.
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque point : a = distance moyenne aux AUTRES points de son groupe ; b = la plus petite
+      distance moyenne aux points d'un autre groupe ; s = (b − a) ÷ max(a, b), 0 si ce maximum est nul ; un point seul
+      dans son groupe vaut 0. Lot ONC (02-12-2026) : calcul par tableaux, chaque nombre étant le même quotient, le
+      même minimum et la même différence que dans l'ancienne boucle par point ; égalité au bit près (E8a).
+    ⑦ UNITÉ — sans unité.
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 : « we utilize the silhouette score introduced by
+      Rousseeuw [1987] » ; la convention 0 pour un point seul est celle de Rousseeuw.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError s'il y a moins de deux groupes (l'ancienne boucle levait la même,
+      par « min » d'une liste vide).
+      [sort: non]
+    """
+    import numpy as np
+    labs = np.asarray(etiquettes)
+    uniques, pos = np.unique(labs, return_inverse=True)   # lot ONC : `pos` sans « uniques.index » (O(n·K) en Python)
+    pos = pos.ravel()
+    n, K = len(labs), len(uniques)
+    if K < 2:
+        raise ValueError("silhouettes : au moins deux groupes exigés")
+    ordre = np.argsort(pos, kind="stable")                # membres de chaque groupe, en ordre croissant
+    bornes = np.concatenate(([0], np.cumsum(np.bincount(pos, minlength=K))))
+    sommes = np.stack([Dx[:, ordre[bornes[j]:bornes[j + 1]]].sum(axis=1) for j in range(K)], axis=1)
+    tailles = np.diff(bornes).astype(float)
+    # lot ONC : la boucle par point devient un calcul par tableau ; chaque nombre est le MÊME quotient, la même
+    # comparaison, la même différence que dans la boucle (épreuve E8 : au bit près)
+    ti = tailles[pos]
+    lignes = np.arange(n)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        a = sommes[lignes, pos] / (ti - 1.0)
+        moy = sommes / tailles[None, :]
+        moy[lignes, pos] = np.inf
+        b = moy.min(axis=1)
+        m = np.maximum(a, b)
+        s = np.where(m <= 0, 0.0, (b - a) / m)
+    s[ti <= 1] = 0.0
+    return s
+
+
+def _qualite(s):
+    """Rend la qualité d'un ensemble de silhouettes : moyenne ÷ écart-type (le « t » des silhouettes).
+
+    ① RÔLE — Le critère de choix d'ONC.
+    ② CONTEXTE D'APPEL — `_onc_base`, `_onc`.
+    ③ ENTRÉE — `s` : tableau de silhouettes.
+    ④ CONDITIONS D'ENTRÉE — au moins une valeur.
+    ⑤ SORTIE — UNE valeur : un nombre réel, ou ±inf si l'écart-type est nul et la moyenne non nulle, 0 si les deux
+      sont nuls.
+      [rend: 1]
+    ⑥ TRAITEMENT — moyenne ÷ écart-type (numpy, écart-type de population, comme la référence des auteurs).
+    ⑦ UNITÉ — sans unité.
+    ⑧ POURQUOI — López de Prado et Lewis (2019), annexe A.1 : la qualité est la moyenne des silhouettes divisée par
+      leur écart-type, « the t-value of the silhouette scores ».
+    ⑨ CE QUI CLOCHE — L'infini (silhouettes toutes égales et non nulles : groupes parfaitement séparés) est un choix
+      technique d'ici : il classe cette partition au-dessus de toute autre.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    m, e = float(np.mean(s)), float(np.std(s))
+    if e > 0:
+        return m / e
+    return 0.0 if m == 0 else (float("inf") if m > 0 else float("-inf"))
+
+
+def _onc_base(D, Dx, plafond, rng):
+    """Rend la meilleure partition de base d'ONC : k-moyennes répétés pour K de 2 à `plafond`, gardé au meilleur « t ».
+
+    ① RÔLE — Le premier étage d'ONC (« base clustering »).
+    ② CONTEXTE D'APPEL — `_onc`.
+    ③ ENTRÉE — `D` : distances de corrélation m × m, D = √((1 − R) ÷ 2) · `Dx` : distances entre les lignes de D
+      (`_distances_entre_lignes(D)`) · `plafond` : le plus grand K essayé · `rng` : générateur numpy.
+    ④ CONDITIONS D'ENTRÉE — m ≥ 3 ; 2 ≤ plafond ≤ m − 1 ; D et Dx calculés par `_onc` sur la même matrice R.
+    ⑤ SORTIE — DEUX valeurs : la liste des groupes (listes de positions 0..m−1) et le tableau des silhouettes.
+      [rend: 2]
+    ⑥ TRAITEMENT — pour chaque essai (ONC_ESSAIS) et chaque K de 2 à `plafond` : k-moyennes sur
+      les lignes de D, silhouettes sur la distance entre lignes de D, qualité ; on garde la meilleure qualité
+      (strictement meilleure : à égalité, la première trouvée).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 et annexe A.1 : deux boucles (K, puis les départs), « we
+      select the clustering with the highest q ».
+    ⑨ CE QUI CLOCHE — K = 1 n'est jamais essayé (la silhouette n'existe pas pour un seul groupe) : ONC rend toujours au
+      moins deux groupes. Coût : ONC_ESSAIS × (plafond − 1) k-moyennes sur une matrice m × m — MESURÉ au lot ONC
+      (02-12-2026, séries fictives, machine locale à 2 cœurs) : 2 695 versions, plafond 10 : 23 à 72 s ; 20 : 109 à
+      131 s ; 30 : 224 s. Sans plafond (m − 1), le coût croît comme m⁴ : 200 versions 25 à 34 s, 2 695 hors de portée.
+    ⑩ EFFET — Fait avancer `rng`.
+    ⑪ TERMINAISON — Boucles bornées ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    meilleur = None
+    for _ in range(ONC_ESSAIS):
+        for K in range(2, plafond + 1):
+            lab = _k_moyennes(D, K, rng)
+            s = _silhouettes(Dx, lab)
+            q = _qualite(s)
+            if meilleur is None or q > meilleur[0]:
+                meilleur = (q, lab, s)
+    _, lab, s = meilleur
+    groupes = [np.flatnonzero(lab == u).tolist() for u in np.unique(lab)]   # lot ONC : sans boucle Python O(m·K)
+    return groupes, s
+
+
+def _onc(R, plafond, rng):
+    """Rend les groupes d'ONC (positions 0..m−1) : la base, puis la reprise des groupes de qualité sous la moyenne.
+
+    ① RÔLE — L'algorithme ONC entier (« optimal number of clusters ») sur une matrice de corrélation.
+    ② CONTEXTE D'APPEL — `grouper_les_versions_semblables` ; lui-même, sur un sous-ensemble.
+    ③ ENTRÉE — `R` : corrélation m × m · `plafond` : le plus grand K, ou None (m − 1) · `rng` : générateur numpy.
+    ④ CONDITIONS D'ENTRÉE — numpy ; corrélations finies.
+    ⑤ SORTIE — UNE valeur : la liste des groupes, chacun une liste de positions.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① m ≤ 2 : chaque version seule (aucun K entre 2 et m − 1) · ② la base (`_onc_base`) · ③ qualité de
+      chaque groupe (moyenne ÷ écart-type de ses silhouettes) ; les groupes SOUS la moyenne de ces qualités sont à
+      reprendre ; moins de deux → la base est rendue · ④ sinon, ONC refait sur les seules versions de ces groupes ;
+      la partition neuve = groupes gardés + groupes refaits, silhouettes recalculées sur toutes les versions ; elle est
+      gardée si la moyenne de ses qualités de groupe DÉPASSE la moyenne des qualités des groupes repris, sinon la base.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — López de Prado et Lewis (2019), section 8.1 et annexe A.2 : « Those clusters with quality greater or
+      equal than average remain unchanged » ; les autres sont reclassés, et le résultat neuf n'est gardé que s'il
+      améliore la qualité.
+    ⑨ CE QUI CLOCHE — ① La comparaison de l'étape ④ (moyenne de la partition neuve contre moyenne des seuls groupes
+      repris) suit la référence des auteurs telle que comprise ici ; non confrontée à leur code ligne à ligne. ② m ≤ 2
+      → chaque version seule : convention d'ici (prudente : N le plus grand), ONC ne dit rien de ce cas.
+      ③ ÉCART À LA SOURCE relevé au lot ONC (02-12-2026), NON TRANCHÉ : la version SSRN de l'article (« This
+      version » du 01-11-2018, annexe A.2, page 16) écrit `if len(redoClusters)<=2:` — la base est rendue quand DEUX
+      groupes ou moins sont sous la moyenne ; ce code ne la rend qu'à UN ou moins (`len(reprendre) <= 1`). La même
+      version écrit `if newTstatMean<=meanRedoTstat:` (base gardée), conforme à l'étape ④. Non corrigé ici : le
+      changement modifierait les groupes ; à consigner au BACKLOG par le Chat. ④ Le plafond est appliqué à chaque
+      étage (min(plafond, m − 1)) ; la version SSRN passe `corrTmp.shape[1]-1` à l'étage imbriqué (sans plafond).
+    ⑩ EFFET — Fait avancer `rng`.
+    ⑪ TERMINAISON — Chaque appel imbriqué porte sur un sous-ensemble STRICT (des groupes sous la moyenne ne peuvent
+      pas être tous les groupes) : la récursion finit.
+      [sort: non]
+    """
+    import numpy as np
+    m = R.shape[0]
+    if m <= 2:
+        return [[i] for i in range(m)]
+    pl = m - 1 if plafond is None else max(2, min(plafond, m - 1))
+    D = np.sqrt(np.clip((1.0 - R) / 2.0, 0.0, None))
+    Dx = _distances_entre_lignes(D)                    # lot ONC : calculées une fois, servent aussi à l'étape ④
+    groupes, s = _onc_base(D, Dx, pl, rng)
+    qual = [_qualite(s[g]) for g in groupes]
+    moyenne = float(np.mean(qual))
+    reprendre = [j for j, q in enumerate(qual) if q < moyenne]
+    if len(reprendre) <= 1:
+        return groupes
+    pos = [i for j in reprendre for i in groupes[j]]
+    sous = _onc(R[np.ix_(pos, pos)], plafond, rng)
+    neufs = [groupes[j] for j in range(len(groupes)) if j not in reprendre] + [[pos[i] for i in g] for g in sous]
+    lab = np.zeros(m, dtype=int)
+    for j, g in enumerate(neufs):
+        lab[g] = j
+    s2 = _silhouettes(Dx, lab)
+    q_neuve = float(np.mean([_qualite(s2[g]) for g in neufs]))
+    q_reprise = float(np.mean([qual[j] for j in reprendre]))
+    return neufs if q_neuve > q_reprise else groupes
+
+
+def grouper_les_versions_semblables(indices, gains, plafond=None):
+    """Range des versions en groupes de versions semblables PAR L'ALGORITHME DES AUTEURS (ONC), sur leurs corrélations.
+
+    ① RÔLE — Former, à UN SEUL endroit (R-708), les groupes sur lesquels le Sharpe dégonflé mesure N (le nombre de
+      groupes) et V (la variance des Sharpe de groupe) : R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` (A-1137,
+      Jean-Luc 29-11-2026 12h43 ; A-1152, Jean-Luc 02-12-2026 13h43, « comme chez les auteurs » ; A-1156, 17h10).
+    ② CONTEXTE D'APPEL — Le juge, avant `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes` ; le banc des
+      stratégies simulées ; les épreuves.
+    ③ ENTRÉE — `indices` : les identifiants des versions envoyées au juge · `gains` : {identifiant : gains quotidiens
+      alignés sur un même calendrier, 70 %} · `plafond` : le plus grand nombre de groupes essayé par le k-moyennes de
+      base ; None (le juge) = ONC_PLAFOND_DES_GROUPES, lu à l'appel ; un entier ≥ nombre de versions − 1 = la
+      référence des auteurs sans plafond (épreuves et mesures seulement).
+    ④ CONDITIONS D'ENTRÉE — numpy ; identifiants distincts et comparables entre eux (tri) ; séries de même longueur
+      (au moins deux séances), nombres finis.
+    ⑤ SORTIE — UNE valeur : la liste des groupes, chaque groupe étant la liste triée de ses identifiants ; liste triée.
+      Chaque version envoyée est dans UN groupe et un seul.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① identifiants triés (le résultat ne dépend pas de l'ordre reçu) · ② une version dont toutes les
+      valeurs sont égales (aucune opération) n'a pas de corrélation : elle forme un groupe seule · ③ les autres : matrice des corrélations
+      de leurs gains (`numpy.corrcoef`), puis ONC (`_onc`) avec un générateur de graine ONC_GRAINE · ④ LE CONTRÔLE
+      DES DEUX PLAFONDS (lot ONC) : seulement quand `plafond` vaut None ET que le plafond tronque la méthode (plus de
+      ONC_PLAFOND_DES_GROUPES + 1 versions vivantes) : ONC refait au plafond ÷ 2 (arrondi en dessous), même graine ;
+      la partition doit être IDENTIQUE, sinon ValueError « plafond d'ONC insuffisant ».
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — LE DÉFAUT SH-1 (Cowork, RELU de travail-r505-SHARPE, d6de22555, et de travail-r505-B2, ed63253ba,
+      02-12-2026) : l'ancien regroupement réunissait les « composantes connexes » du graphe « se ressemblent »
+      (corrélation ≥ 0,5 OU chevauchement ≥ 0,5, A-791) ; si A ressemble à B et B à C, les trois faisaient un groupe
+      même si A et C diffèrent — sur le banc B2, 98 idées sur 236 avaient MOINS de groupes que de familles construites
+      pour différer, jamais plus. LES AUTEURS FORMENT LES GROUPES PAR ONC : López de Prado et Lewis, « Detection of
+      false investment strategies using unsupervised learning methods », Quantitative Finance 19(9), 2019,
+      p. 1555-1565 (SSRN 3167017), section 8.1 (« We denote this algorithm ONC, since it searches for the optimal
+      number of clusters within a correlation matrix ») et annexes A.1-A.2 ; leur section 10 : « ONC extracts from a
+      series of backtests the number of effectively uncorrelated trials ». CHOIX DE MÉTHODE tranché par le Chat par
+      délégation (A-1160) au lot SHFIX, 02-12-2026 : A-1152 et A-1156 ont choisi « la façon publiée » parce qu'elle se
+      défend et se vérifie ; un regroupement maison sans effet de chaîne (lien complet) aurait été plus simple, mais
+      ne serait pas publié. La ressemblance de la loi (A-791) reste celle de la mise en service ; elle ne forme plus
+      les groupes du Sharpe dégonflé.
+    ⑨ CE QUI CLOCHE — ① ONC rend toujours au moins DEUX groupes dès que deux versions ou plus ont une corrélation :
+      N = 1 n'arrive plus qu'avec une seule version envoyée (propriété de la méthode publiée, ⑨ de `_onc_base`).
+      ② LE PLAFOND (lot ONC, 02-12-2026) : sans plafond, ONC_ESSAIS × (m − 2) k-moyennes sur une matrice m × m, coût
+      en m⁴ (MESURÉ : 120 versions 16 s, 200 versions 25 à 34 s ; les 2 695 versions de C5 hors de portée). Le juge
+      passe donc par ONC_PLAFOND_DES_GROUPES (30 : 2 695 versions en 224 s, mesuré localement). Limite MESURÉE :
+      quand le vrai nombre de groupes dépasse le plafond, ONC s'effondre (N de 2 à 16 pour 60 ou 100 familles) —
+      N sous-estimé, donc verdict plus indulgent ; rien ne le détecte aujourd'hui (BACKLOG, à consigner par le Chat).
+      Avec plus de 31 versions, le résultat plafonné peut différer du résultat sans plafond même quand le plafond ne
+      mord pas : les tirages au hasard ne sont plus les mêmes (la boucle des K est plus courte). LE CONTRÔLE DES DEUX
+      PLAFONDS (④ du traitement) rend cet effondrement BRUYANT : MESURÉ sur 600 versions fictives (24 jeux à plus de 15
+      familles : 24 refus ; 8 jeux à 5 ou 12 familles : 8 acceptés, partitions exactes) ; il refuse aussi, par
+      prudence, des jeux de 16 à 30 groupes que le plafond 30 aurait bien rendus (4 sur 4 à 20 familles). Exiger le
+      même N seulement aurait accepté à tort 2 jeux sur 24 (100 familles : N = 2 aux deux plafonds). C'est une
+      PROPRIÉTÉ MESURÉE, pas une garantie. Coût : un passage de plus, au quart environ du principal. ③ C5 (étude de
+      l'expert du 14-11-2026, etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/rapports_du_11-11-2026/
+      EXPERT_ESSAIS_SEMBLABLES_Sam_14-11-2026.md) : 11 univers presque sans corrélation entre eux, « groupes dont la
+      corrélation moyenne interne ≥ 0.7 : 33 », nombre effectif de 140 à 170 : le contrôle refusera PROBABLEMENT C5
+      (THÉORIQUE — ONC n'a pas été joué sur les versions réelles). ③ Les tableaux des bancs B1 et B2 ont été mesurés avec
+      l'ancien regroupement : à rejouer. ④ Le chevauchement des jours en position (A-791) n'entre plus dans les
+      groupes : les auteurs ne regardent que les corrélations des rendements.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucles bornées (voir `_onc`) ; rend la main, ou lève ValueError (données, ou contrôle des deux
+      plafonds : l'appelant — le juge — doit alors rendre INCONNU, jamais un N).
+      [sort: non]
+    """
+    import numpy as np
+    ids = sorted(indices)
+    if len(set(ids)) != len(ids):
+        raise ValueError("identifiants de versions en double")
+    if not ids:
+        return []
+    X = np.array([[float(x) for x in gains[i]] for i in ids], dtype=float)
+    if X.ndim != 2 or X.shape[1] < 2 or not np.isfinite(X).all():
+        raise ValueError("gains : séries de même longueur (≥ 2 séances) et finies exigées")
+    constantes = [j for j in range(len(ids)) if not X[j].max() > X[j].min()]
+    vivantes = [j for j in range(len(ids)) if j not in constantes]
+    groupes = [[ids[j]] for j in constantes]
+    if vivantes:
+        R = np.corrcoef(X[vivantes]) if len(vivantes) > 1 else np.ones((1, 1))
+        R = np.clip(R, -1.0, 1.0)
+        rng = np.random.default_rng(ONC_GRAINE)
+        controle = plafond is None and len(vivantes) - 1 > ONC_PLAFOND_DES_GROUPES
+        plafond = ONC_PLAFOND_DES_GROUPES if plafond is None else plafond
+        trouves = _onc(R, plafond, rng)
+        if controle:
+            # lot ONC : LE CONTRÔLE DES DEUX PLAFONDS — le plafond tronque la méthode des auteurs (K jusqu'à m − 1) ;
+            # ONC refait à la moitié du plafond, même graine, doit rendre la MÊME partition, sinon le plafond est
+            # réputé mordre : refus bruyant (ValueError), jamais un N effondré rendu en silence
+            moitie = _onc(R, max(2, ONC_PLAFOND_DES_GROUPES // 2), np.random.default_rng(ONC_GRAINE))
+            if sorted(sorted(g) for g in moitie) != sorted(sorted(g) for g in trouves):
+                raise ValueError("plafond d'ONC insuffisant : %d groupes au plafond %d, %d à sa moitié — le vrai "
+                                 "nombre de groupes dépasse probablement la moitié du plafond : N non mesurable"
+                                 % (len(trouves), ONC_PLAFOND_DES_GROUPES, len(moitie)))
+        for g in trouves:
+            groupes.append([ids[vivantes[i]] for i in g])
+    return sorted(sorted(g) for g in groupes)
 
 
 def mettre_en_service(candidats, table):

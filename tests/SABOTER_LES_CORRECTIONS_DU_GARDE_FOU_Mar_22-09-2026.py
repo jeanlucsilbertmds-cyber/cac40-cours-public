@@ -107,8 +107,9 @@ SABOTAGES = [
     ("lire : os._exit ne se rattrape pas", "LIRE",
      '                return True            # os._exit : rien ne le rattrape\n',
      '                pass\n'),
+    # A-1262 (04-12-2026) : le défaut va à `_vers5` — les refus du périmètre, ou la dette ancienne hors de lui
     ("garde-fou : la marque manquante est refusée", "GARDE",
-     '                _faux.append(f"{_ou5} : fiche sans sa marque — relancer "\n'
+     '                _vers5.append(f"{_ou5} : fiche sans sa marque — relancer "\n'
      '                             f"programmes/MARQUER_LES_FICHES.py")\n',
      '                pass  # SABOTE\n'),
     ("garde-fou : la marque comparée au code", "GARDE",

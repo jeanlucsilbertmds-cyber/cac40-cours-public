@@ -25,8 +25,8 @@ est introuvable, un nom inconnu ou une donnée manquante (R-734).
   donnees/DECLARATIONS_DATEES.csv et donnees/cac40_strategies.csv ; git.
 ⑤ SORTIE — Le code de sortie dit en « CODE » ; une ligne par cas et par sabotage.
   [rend: 1]
-⑥ TRAITEMENT — ① pour Z0 puis chaque sabotage : copier les quatre programmes du code éprouvé dans un dossier
-  temporaire, appliquer le sabotage (un texte présent UNE fois) · ② relancer ce programme en « --cas » sur la copie ·
+⑥ TRAITEMENT — ① pour Z0 puis chaque sabotage : copier les programmes du code éprouvé (CODE) ET la fermeture de
+  leurs imports (`COPIER_POUR_LES_BOUCLES.deriver`) dans un dossier temporaire, appliquer le sabotage (un texte présent UNE fois) · ② relancer ce programme en « --cas » sur la copie ·
   ③ Z0 doit être vert ; un sabotage doit faire rougir au moins un cas.
 ⑦ UNITÉ — Des instants en heure de Paris avec décalage ; des champs.
 ⑧ POURQUOI — R-731 (sabotages), R-732 (cas tirés de vraies lignes : L1, et le registre et le module réels du faux
@@ -54,6 +54,7 @@ _git_sans_la_machine = importlib.util.module_from_spec(_sp_git)
 _sp_git.loader.exec_module(_git_sans_la_machine)
 _git_sans_la_machine.isoler_git_de_la_machine()
 DECL = "programmes/DECLARER_UNE_STRATEGIE.py"
+CONTRATS = "programmes/CONTRATS_DES_FICHIERS.py"   # réunion 3 : cible du sabotage S16
 CODE = (DECL, "programmes/CONTRATS_DES_FICHIERS.py", "programmes/TENIR_LE_REGISTRE_DES_ESSAIS.py", "programmes/COMMUN.py",
         "programmes/JUGE_DES_STRATEGIES.py")   # le juge : LA lecture des colonnes du signal (REGARD tour 3, T2-D2)
 FICHE = "IND-001-RETEST"                       # vraie fiche du registre, au vrai module de signal
@@ -81,6 +82,9 @@ SABOTAGES = {
                                         "                       raisons=[\"fichier : lecture impossible (%s)")],
     "S09_champ_calcule_saisi_accepte": [(DECL, "    if saisis:\n        raise ValueError",
                                          "    if False:\n        raise ValueError")],
+    # A-1257 : retour à la liste écrite de trois programmes — L5c doit rougir (le module importé ne se voit plus)
+    "S17_empreinte_sur_les_trois_racines_seules": [(DECL, "    for chemin in programmes_du_juge(racine):\n",
+                                                    "    for chemin in C.PROGRAMMES_DU_JUGE:\n")],
     "S10_empreinte_non_calculee": [(DECL, "empreinte_code_juge=juge, empreinte_code_signal=signal)",
                                     "empreinte_code_juge=saisie.get('empreinte_code_juge', ''), "
                                     "empreinte_code_signal=signal)")],
@@ -89,6 +93,9 @@ SABOTAGES = {
                                         "if False:")],
     "S13_jamais_non_jugeable": [(DECL, "etat=non_jugeable if champs else complete", "etat=complete")],
     "S14_engagee_remplacee_par_le_disque": [(DECL, "            ligne = engagee\n", "")],
+    # Réunion 3 (D1-R1) : la lecture prend la ligne d'une AUTRE fiche — L1b le voit dès que le fichier porte une ligne
+    "S16_ligne_d_une_autre_fiche_prise": [(CONTRATS, '        if ligne["fiche_id"] != canon:\n            continue\n',
+                                           "")],
     "S15_ecrivain_sans_la_forme": [(DECL, '    defauts += ["%s : %s" % (c, r) for c, r in par_champ.items() if c not in vides]\n', "")],
 }
 
@@ -170,7 +177,10 @@ def cas(copie, racine):
                 {c: ligne.get(c, "") for c in C.DECLARATION_DATEE})
 
     try:
-        for f in ("emp.py", "programmes/JUGE_DES_STRATEGIES.py", module, fiches["C5E10-QA-V1"]["module_signal"],
+        # A-1257 (décision de Jean-Luc du 04-12-2026 à 20h20) : l'empreinte du juge couvre la FERMETURE des imports des
+        # trois racines (`D.programmes_du_juge`) ; le dépôt fabriqué en porte donc chaque fichier, sinon l'empreinte
+        # n'y serait pas calculable (ImportIntrouvable).
+        for f in ("emp.py",) + tuple(D.programmes_du_juge(racine)) + (module, fiches["C5E10-QA-V1"]["module_signal"],
                   C.REGISTRE_DES_STRATEGIES, C.DECLARATIONS_DATEES, T.REGLAGES):
             # T.REGLAGES (mission REGARD, 12-11-2026) : depuis B2, la portée du regard est un réglage LU ; sans lui,
             # `premier_regard` rendait « réglages absents » et huit cas rougissaient déjà sur la pointe 689e0149.
@@ -214,9 +224,18 @@ def cas(copie, racine):
                 entete = next(csv.reader(f))
             ok("L1 vraie ligne : l'en-tête du fichier du dépôt est le contrat DECLARATION_DATEE",
                entete == C.DECLARATION_DATEE)
-            r = D.lire_la_declaration(d, FICHE, "2031-01-01T00:00:00+01:00")
-            ok("L1b le vrai fichier (en-tête seul) : NON_JUGEABLE, chaque champ exigé nommé, jamais []",
-               r["etat"] == "NON_JUGEABLE" and r["champs_en_defaut"] == C.champs_de_la_declaration_manquants(None)
+            # Réunion 3 (décision du Chat de 21h33, D1-R1, même principe qu'A-1174) : le vrai fichier PEUT porter des
+            # lignes (D1 d'IND-001-RETEST, 02-12-2026). L'hypothèse « en-tête seul » tombe ; la règle reste : une fiche
+            # du registre SANS ligne au fichier se lit NON_JUGEABLE, chaque champ exigé nommé, jamais []. La fiche
+            # éprouvée est la première du vrai registre qui n'a aucune ligne au vrai fichier.
+            with open(os.path.join(racine, C.DECLARATIONS_DATEES), encoding="utf-8-sig") as f:
+                declarees = {x["fiche_id"] for x in csv.DictReader(f)}
+            sans = next((i for i in C.lire_les_fiches(d) if i not in declarees), None)
+            r = D.lire_la_declaration(d, sans, "2031-01-01T00:00:00+01:00") if sans else None
+            ok("L1b le vrai fichier (%d ligne(s)) : une fiche du registre sans ligne (%s) se lit NON_JUGEABLE, chaque "
+               "champ exigé nommé, jamais []" % (len(declarees), sans),
+               r is not None and r["etat"] == "NON_JUGEABLE"
+               and r["champs_en_defaut"] == C.champs_de_la_declaration_manquants(None)
                and r["engagee"] is None and r["declaration"] is None, r)
             ok("L1c la lecture rend exactement les clés du contrat LECTURE_DE_LA_DECLARATION",
                list(r) == C.LECTURE_DE_LA_DECLARATION, list(r))
@@ -235,9 +254,11 @@ def cas(copie, racine):
             date = datetime.fromisoformat(ligne["date_declaration"])
             ok("P2 empreintes calculées par programme, égales à celles du code",
                ligne["empreinte_code_juge"] == juge and ligne["empreinte_code_signal"] == signal, ligne)
-            ok("P3 date calculée à l'horloge, heure de Paris avec décalage",
+            ok("P3 date calculée à l'horloge, heure de Paris avec décalage, À LA SECONDE (A-1288)",
                date.tzinfo is not None and abs(date - avant) < timedelta(minutes=2)
-               and date.utcoffset() == avant.utcoffset(), ligne["date_declaration"])
+               and date.utcoffset() == avant.utcoffset()
+               and re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d", ligne["date_declaration"]) is not None,
+               ligne["date_declaration"])
             try:
                 D.preparer_une_declaration(d, dict(saisie, parametres_libres="trois"))
                 ok("P4 forme fautive : refusée", False)
@@ -294,6 +315,22 @@ def cas(copie, racine):
                    r["champs_en_defaut"] == ["empreinte_code_juge"], r["raisons"])
             finally:
                 open(juge, "w", encoding="utf-8").write(src)
+            # L5c (A-1257) : un module que MODULE_JUGEMENT importe DANS UNE FONCTION (MODULE_SHARPE_DEGONFLE, relevé le
+            # 04-12-2026), modifié APRÈS la déclaration → NON_JUGEABLE « juge changé » ; avec la liste de trois, muet.
+            sharpe = os.path.join(d, "programmes/MODULE_SHARPE_DEGONFLE.py")
+            src_s = open(sharpe, encoding="utf-8").read()
+            try:
+                r = D.lire_la_declaration(d, FICHE, instant)
+                ok("L5c-avant la déclaration est COMPLETE avant toute modification", r["etat"] == "COMPLETE",
+                   r["raisons"])
+                open(sharpe, "w", encoding="utf-8").write(src_s + "\nX_B3_SHARPE = 1\n")
+                r = D.lire_la_declaration(d, FICHE, instant)
+                ok("L5c un module importé par MODULE_JUGEMENT changé après la déclaration : NON_JUGEABLE, "
+                   "empreinte_code_juge (A-1257)", r["etat"] == "NON_JUGEABLE"
+                   and r["champs_en_defaut"] == ["empreinte_code_juge"]
+                   and "le code a changé depuis la déclaration" in " ".join(r["raisons"]), r["raisons"])
+            finally:
+                open(sharpe, "w", encoding="utf-8").write(src_s)
             sig = os.path.join(d, module)
             src = open(sig, encoding="utf-8").read()
             try:
@@ -426,12 +463,22 @@ def jouer(racine, sabotage):
     """Joue les cas sur une copie du code, sabotée ou non.
     ① RÔLE — un tour. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — `racine`, `sabotage` (« Z0 » ou une clé de SABOTAGES).
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste des [nom, vert, détail]. [rend: 1] ⑥ TRAITEMENT —
-    copier CODE dans /tmp/B3_code_*, appliquer, relancer en « --cas », effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731.
+    copier CODE et la fermeture de ses imports dans /tmp/B3_code_*, appliquer, relancer en « --cas », effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731.
     ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit et efface un dossier. ⑪ TERMINAISON — Rend la main ; lève LookupError si
     une cible de sabotage n'est pas présente une fois. [sort: non]"""
     copie = tempfile.mkdtemp(prefix="B3_code_")
     try:
-        for f in CODE:
+        # LA FERMETURE DES IMPORTS DE CODE, JAMAIS UNE LISTE (05-12-2026) : les cinq programmes seuls ne suffisaient
+        # pas — JUGE_DES_STRATEGIES et TENIR_LE_REGISTRE_DES_ESSAIS importent VERIFIER_LA_CHAINE, absent de la copie,
+        # et L2, L5, L7, L12 rougissaient déjà sur la base 583ebab70 (« ModuleNotFoundError VERIFIER_LA_CHAINE »).
+        # La fermeture est calculée par `COPIER_POUR_LES_BOUCLES.deriver`, déjà écrite (R-708 : deux implémentations
+        # d'une même chose divergent toujours) ; un programme renommé ou un import ajouté entre sans que rien ne
+        # s'écrive ici. CODE reste la liste des RACINES éprouvées (et des cibles des sabotages), pas celle des copies.
+        _sp_cop = importlib.util.spec_from_file_location(
+            "COPIER_POUR_LES_BOUCLES", os.path.join(racine, "programmes", "COPIER_POUR_LES_BOUCLES.py"))
+        _cop = importlib.util.module_from_spec(_sp_cop)
+        _sp_cop.loader.exec_module(_cop)
+        for f in _cop.deriver(racine, list(CODE)):
             os.makedirs(os.path.dirname(os.path.join(copie, f)), exist_ok=True)
             shutil.copy(os.path.join(racine, f), os.path.join(copie, f))
         for f, avant, apres in SABOTAGES.get(sabotage, []):
@@ -471,9 +518,9 @@ def main(argv):
         return 2
     # le chemin du registre des stratégies se lit au contrat, jamais écrit ici (R-708 ; G1 de l'épreuve du registre
     # des stratégies, enquête du 15-11-2026, C3)
-    registre = charger(os.path.join(racine, "programmes/CONTRATS_DES_FICHIERS.py"),
-                       "CONTRATS_DES_FICHIERS").REGISTRE_DES_STRATEGIES
-    for f in CODE + ("emp.py", "programmes/JUGE_DES_STRATEGIES.py", "donnees/DECLARATIONS_DATEES.csv", registre):
+    _contrats = charger(os.path.join(racine, "programmes/CONTRATS_DES_FICHIERS.py"), "CONTRATS_DES_FICHIERS")
+    registre = _contrats.REGISTRE_DES_STRATEGIES
+    for f in CODE + ("emp.py",) + tuple(_contrats.PROGRAMMES_DU_JUGE) + ("donnees/DECLARATIONS_DATEES.csv", registre):
         if not os.path.exists(os.path.join(racine, f)):
             print("DONNÉE MANQUANTE : %s" % f)
             return 2

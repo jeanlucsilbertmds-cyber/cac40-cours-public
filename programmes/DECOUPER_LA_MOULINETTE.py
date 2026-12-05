@@ -12,11 +12,16 @@ programmes/ENCHAINER_LA_MOULINETTE.py, qui appelle JOUER) :
   ② PLANIFIER : à partir de CETTE mesure (lue dans la sortie du chronométrage, jamais tapée, R-728), dire en combien de
     tranches découper une fiche de V versions, combien de vagues sur P places, combien d'exécutions, et le temps.
   ③ TRANCHE (le bout « machine ») : dans une copie sans .git, faire ⓪ preparer, ① decliner et ② « jouer k N » par
-    l'enchaîneur, puis écrire sur la sortie UN bloc qui porte la tranche jouée, son empreinte et les témoins du journal.
+    l'enchaîneur, puis écrire sur la sortie UN bloc qui porte la tranche jouée, son empreinte, les témoins du journal
+    ET les SÉRIES QUOTIDIENNES de la tranche (lot SERIESTR, 02-12-2026 : le fichier
+    `CONTRATS.chemin_des_series_a_cote` que JOUER écrit à côté de la tranche depuis le lot SERIESK, compressé sans
+    perte et empreint ; sans elles, l'assemblage du centre refuse : « séries des versions envoyées au juge absentes »,
+    panne trouvée par l'agent M1PREP le 02-12-2026 à 16h03).
   ④ RASSEMBLER (le bout « centre ») : recevoir les blocs de plusieurs machines dans la chaîne locale, en refusant tout
     bloc qui n'est pas de CETTE chaîne (mêmes cours, mêmes réglages validés, même combinatoire, même découpage),
-    écrire chaque tranche et son témoin « 2-tranche-k », et dire les tranches qui manquent (la REPRISE). L'assemblage
-    reste celui de l'enchaîneur (« assembler »), qui refuse une tranche jouée sur d'autres cours (propriété de L1).
+    écrire chaque tranche, ses séries à côté d'elle, et son témoin « 2-tranche-k », et dire les tranches qui manquent
+    (la REPRISE). L'assemblage reste celui de l'enchaîneur (« assembler »), qui refuse une tranche jouée sur d'autres
+    cours (propriété de L1) et une tranche sans séries (lot SERIESK).
 
 USAGE
     python3 -B programmes/DECOUPER_LA_MOULINETTE.py chronometrer <copie>
@@ -43,7 +48,7 @@ USAGE
 ⑥ TRAITEMENT — Voir `main` et chaque mode.
 ⑦ UNITÉ — Secondes ; versions ; tranches ; places (machines de GitHub en même temps).
 ⑧ POURQUOI — Mesure de L1 (27-11-2026, machine du Chat) : une tranche d'une version sur 20 ans prend 75 s, dont
-  lecture 26 s et calibrage 40 s, payés à CHAQUE tranche ; sous le délai de 580 s de l'enchaîneur, 60 à 80 versions
+  lecture 26 s et calibrage 40 s, payés à CHAQUE tranche ; sous le délai de 580 s qu'avait alors l'enchaîneur, 60 à 80 versions
   par tranche ; IND-001-RETEST compte environ 21 000 versions (A-1076). La lecture et le calibrage ne se partagent
   PAS entre machines proprement (il faudrait transporter les cours lus, hors du lecteur unique A-577) : ils se paient
   une fois PAR TRANCHE, et la seule façon propre de les payer moins souvent est d'avoir MOINS de tranches, plus
@@ -59,14 +64,20 @@ USAGE
   version d'une autre famille (IND, 1 ou 39 valeurs) n'est pas mesuré. ④ « rassembler » ne compare pas le témoin
   « 0-proposition » (la proposition de ⓪ peut porter l'heure de sa fabrication) : la combinatoire de ①, qui en
   découle, est comparée. ⑤ Le bloc porte la tranche en texte dans la sortie de la machine : une tranche de plusieurs
-  mégaoctets alourdit SORTIE.txt d'autant.
+  mégaoctets alourdit SORTIE.txt d'autant ; les séries y voyagent compressées (gzip puis base64 : environ 46 Mo de
+  séries par tranche prévus pour IND-001-RETEST en 8 tranches, preuve M1PREP_LIVRE.md ; un fichier poussé sur GitHub
+  est refusé au-delà de 100 Mo). ⑥ Les séries ne sont PAS au journal de la chaîne (l'enchaîneur ne les témoigne
+  pas) : leur intégrité en transport tient à leur empreinte dans le bloc, et leur contenu est contrôlé par
+  l'assemblage (versions de la tranche, frontière 70/30, calendrier commun).
 ⑩ EFFET — « chronometrer » : comme PREPARER_LA_MOULINETTE_D_ESSAI --jouer (la copie). « tranche » : sous
-  <copie>/CHAINE_<S>_<E>/ (l'enchaîneur). « rassembler » : e2/tranche_<k>.csv et des lignes du journal de la chaîne
-  locale. « planifier » : aucun.
+  <copie>/CHAINE_<S>_<E>/ (l'enchaîneur). « rassembler » : e2/tranche_<k>.csv, e2/tranche_<k>_SERIES_QUOTIDIENNES.csv
+  et des lignes du journal de la chaîne locale. « planifier » : aucun.
 ⑪ TERMINAISON — Sort par sys.exit. Les programmes lancés sont bornés (voir chaque fonction).
 [sort: oui]
 """
+import base64
 import csv
+import gzip
 import hashlib
 import io
 import json
@@ -84,6 +95,7 @@ sys.path.insert(0, ICI)
 import ENCHAINER_LA_MOULINETTE as E  # noqa: E402  les étapes, leurs témoins et leurs exigences vivent là (R-708)
 import VERIFIER_LA_CHAINE as V  # noqa: E402  le journal et la garde vivent là (R-708)
 import PREPARER_LA_MOULINETTE_D_ESSAI as P  # noqa: E402  la fiche d'essai et sa commande vivent là (R-708)
+import CONTRATS_DES_FICHIERS as C  # noqa: E402  le nom du fichier des séries d'une tranche vit là (R-708)
 
 ESSAI_PROGRAMME = os.path.join("programmes", "PREPARER_LA_MOULINETTE_D_ESSAI.py")
 # LES MARQUES DE PHASE : textes écrits par JOUER_LES_VERSIONS.main (et, pour la fin, par PREPARER_LA_MOULINETTE_D_ESSAI),
@@ -97,6 +109,12 @@ MARQUES = (("contrat", "CONTRAT DE STRATÉGIE"), ("cours_lus", "COURS LUS"),
 DEBUT_DU_BLOC, FIN_DU_BLOC = "=== BLOC DE TRANCHE (DECOUPER_LA_MOULINETTE) ===", "=== FIN DU BLOC DE TRANCHE ==="
 # Les témoins de la chaîne qu'une machine et le centre doivent porter À L'IDENTIQUE (⑨ ④ : pas « 0-proposition »).
 TEMOINS_COMPARES = (E.TEMOIN_DES_COURS, "0-variables-validees", E.FAITE["decliner"])
+# LE DÉLAI D'UNE ÉTAPE de l'enchaîneur lancée par `enchainer` : toujours AU-DESSUS du délai que l'enchaîneur laisse à
+# JOUER (ENCHAINER_LA_MOULINETTE.DELAI_DE_JOUER, LU et non recopié, R-708), pour que ce soit l'enchaîneur qui coupe
+# d'abord et dise pourquoi (« CONTRÔLE IMPOSSIBLE (R-734) … délai … »). La marge, 320 s, est celle de l'ancien couple
+# (900 s ici pour 580 s à JOUER, jusqu'au 04-12-2026) : le démarrage de Python, la garde et l'écriture du témoin.
+# Jusqu'au 04-12-2026 au soir, ce délai était écrit 900 en clair : relevé de JOUER à 1 440 s, il aurait coupé avant lui.
+DELAI_D_UNE_ETAPE = E.DELAI_DE_JOUER + 320
 DELAI_DU_CHRONOMETRAGE = 1800   # secondes : 75 s mesurées par L1 sur la machine du Chat ; borne large, sous 30 min
 TEMOIN_DE_TRANCHE = "2-tranche-%d"   # la forme que l'enchaîneur écrit (`faire`, étape jouer) ; vérifiée en tête de main
 
@@ -151,12 +169,13 @@ def chronometrer(copie):
     ② CONTEXTE D'APPEL — `main`, mode « chronometrer » ; l'épreuve longue ChronoEssai sur GitHub.
     ③ ENTRÉE — `copie` : une copie du dépôt sans .git (PREPARER_LA_MOULINETTE_D_ESSAI le refuse sinon, code 2).
     ④ CONDITIONS D'ENTRÉE — celles de PREPARER_LA_MOULINETTE_D_ESSAI (registre, fichier des 20 ans).
-    ⑤ SORTIE — DEUX valeurs : le code de l'essai ; le dictionnaire des marques vues (première occurrence), en
+    ⑤ SORTIE — DEUX valeurs : le code de l'essai ; le dictionnaire des marques vues (`noter_les_marques`), en
       secondes depuis le lancement.
     [rend: 2]
     ⑥ TRAITEMENT — « PREPARER_LA_MOULINETTE_D_ESSAI.py <copie> --jouer » lancé avec PYTHONUNBUFFERED=1 (sinon la
       moulinette, sa fille, écrit par blocs et toutes les lignes arrivent à la fin) ; chaque ligne lue est affichée
-      précédée de « [+<s> s] » ; la première ligne qui commence par une marque de MARQUES date sa phase. Au-delà de
+      précédée de « [+<s> s] » ; chaque ligne passe par `noter_les_marques` (une phase n'est datée qu'après les phases
+      précédentes de MARQUES). Au-delà de
       DELAI_DU_CHRONOMETRAGE, le processus est tué et le code est 124.
     ⑦ UNITÉ — secondes (horloge monotone).
     ⑧ POURQUOI — A-965 et le mandat du lot W2f : MESURER sur GitHub, pas extrapoler ; la fiche d'essai est la seule
@@ -178,9 +197,7 @@ def chronometrer(copie):
         for ligne in p.stdout:
             t = time.monotonic() - t0
             print("[+%7.1f s] %s" % (t, ligne.rstrip("\n")), flush=True)
-            for nom, marque in MARQUES:
-                if nom not in vus and porte_la_marque(ligne, marque):
-                    vus[nom] = round(t, 1)
+            noter_les_marques(vus, ligne, round(t, 1))
             if t > DELAI_DU_CHRONOMETRAGE:
                 p.kill()
                 break
@@ -229,6 +246,37 @@ def couts(vus):
     return d["fixe"], d["par_version"], d
 
 
+def noter_les_marques(vus, texte, t):
+    """Date, dans `vus`, la phase dont la ligne `texte` porte la marque, si c'est la prochaine phase non encore datée.
+
+    ① RÔLE — LA règle qui date une phase, une fois pour les deux lecteurs d'une sortie chronométrée (R-708 : deux
+      implémentations d'une même chose divergent toujours).
+    ② CONTEXTE D'APPEL — `chronometrer` (chaque ligne lue de l'essai, sur la machine) ; `lire_un_chronometrage`
+      (chaque ligne relue d'une sortie, au centre).
+    ③ ENTRÉE — `vus` : {phase: secondes} déjà datées ; `texte` : une ligne de la sortie (exemple réel, passage GitHub
+      47004665087 : « ESSAI — NI RÉSULTAT NI SÉLECTION · PARTIE DE RÉGLAGE : signaux avant la frontière … ») ; `t` :
+      l'instant de la ligne.
+    ④ CONDITIONS D'ENTRÉE — `vus` ne porte que des phases de MARQUES (et « total »).
+    ⑤ SORTIE — aucune.
+    [rend: rien]
+    ⑥ TRAITEMENT — pour chaque marque de MARQUES, dans l'ordre : une phase non datée dont TOUTES les phases
+      précédentes de MARQUES sont datées, et que la ligne porte (`porte_la_marque`), reçoit `t`.
+    ⑦ UNITÉ — secondes.
+    ⑧ POURQUOI — la sortie de la réunion 3 (ChronoEssai, pointe 7b5897445) porte DEUX lignes « PARTIE DE RÉGLAGE », à
+      +10,1 s (la frontière, AVANT le calibrage) et à +23,3 s (le réglage, après « version identique ») ; « la première
+      ligne qui porte la marque » donnait fixe 10,1 s et 14,8 s par version au lieu de 23,3 s et 1,6 s, et « planifier »
+      83 tranches au lieu de 18 pour 3 150 versions (A-1194 ③, lot M1 du 03-12-2026).
+    ⑨ CE QUI CLOCHE — l'ordre de MARQUES est supposé être celui de la sortie : une sortie qui écrirait deux phases
+      dans un autre ordre laisserait la seconde non datée, et `couts` la dirait absente (refus, jamais un chiffre faux).
+    ⑩ EFFET — modifie `vus`.
+    ⑪ TERMINAISON — rend la main.
+    [sort: non]
+    """
+    for i, (nom, marque) in enumerate(MARQUES):
+        if nom not in vus and all(n in vus for n, _m in MARQUES[:i]) and porte_la_marque(texte, marque):
+            vus[nom] = t
+
+
 def lire_un_chronometrage(chemin):
     """Rend {phase: secondes} relu dans une sortie du mode « chronometrer » (par exemple SORTIE.txt de GitHub).
 
@@ -238,12 +286,17 @@ def lire_un_chronometrage(chemin):
     ④ CONDITIONS D'ENTRÉE — le fichier se lit en UTF-8.
     ⑤ SORTIE — UN dictionnaire.
     [rend: 1]
-    ⑥ TRAITEMENT — chaque ligne « [+<s> s] <texte> » : la première ligne dont le texte commence par une marque date
-      sa phase ; « total » = la ligne « CHRONO total= » écrite par `main`, sinon l'instant de la dernière ligne.
+    ⑥ TRAITEMENT — chaque ligne « [+<s> s] <texte> » passe par `noter_les_marques` : une phase est datée par la
+      première ligne qui porte sa marque APRÈS que toutes les marques précédentes de MARQUES ont été vues ;
+      « total » = la ligne « CHRONO total= » écrite par `main`, sinon l'instant de la dernière ligne.
     ⑦ UNITÉ — secondes.
-    ⑧ POURQUOI — R-728.
+    ⑧ POURQUOI — R-728. L'ordre : la sortie de la réunion 3 (passage GitHub 47004665087, ChronoEssai, pointe
+      7b5897445) porte DEUX lignes « PARTIE DE RÉGLAGE », à +10,1 s (la frontière, AVANT le calibrage) et à +23,3 s (le
+      réglage, après « version identique ») ; la première prise donnait fixe 10,1 s et par version 14,8 s, au lieu de
+      23,3 s et 1,6 s, et « planifier » 83 tranches au lieu de 18 (A-1194 ③, lot M1 du 03-12-2026).
     ⑨ CE QUI CLOCHE — sans la ligne CHRONO, le total est l'instant de la
-      dernière ligne (au plus la seconde d'avant la fin).
+      dernière ligne (au plus la seconde d'avant la fin). Une sortie où une marque manque ne date plus AUCUNE phase
+      suivante : `couts` les dit toutes absentes (refus, jamais un chiffre faux).
     ⑩ EFFET — lit.
     ⑪ TERMINAISON — rend la main.
     [sort: non]
@@ -255,9 +308,7 @@ def lire_un_chronometrage(chemin):
             if m:
                 t, texte = float(m.group(1)), m.group(2)
                 dernier = t
-                for nom, marque in MARQUES:
-                    if nom not in vus and porte_la_marque(texte, marque):
-                        vus[nom] = t
+                noter_les_marques(vus, texte, t)
             m2 = re.match(r"CHRONO total=([0-9.]+)", ligne)
             if m2:
                 vus["total"] = float(m2.group(1))
@@ -272,7 +323,7 @@ def planifier(versions, fixe, par_version, budget, places, surcout):
     ① RÔLE — Dire, avant de lancer, combien de tranches, de vagues, d'exécutions et de temps une fiche coûtera.
     ② CONTEXTE D'APPEL — `main`, mode planifier ; les épreuves.
     ③ ENTRÉE — `versions` (≥ 1) ; `fixe`, `par_version` : secondes mesurées (`couts`) ; `budget` : secondes qu'un
-      lancement de JOUER peut durer (580 sous l'enchaîneur ; jusqu'à 19 200 sous un job de GitHub) ; `places` (≥ 1) :
+      lancement de JOUER peut durer (E.DELAI_DE_JOUER sous l'enchaîneur ; jusqu'à 19 200 sous un job de GitHub) ; `places` (≥ 1) :
       machines en même temps ; `surcout` : secondes d'un job hors JOUER (démarrage, clone, copie, preparer, decliner,
       dépôt du résultat), mesurées sur un passage.
     ④ CONDITIONS D'ENTRÉE — par_version > 0 ; budget > fixe (sinon aucune version ne tient : ValueError).
@@ -308,22 +359,78 @@ def planifier(versions, fixe, par_version, budget, places, surcout):
             "part_du_fixe": round(n * (surcout + fixe) / machine, 3)}
 
 
-def bloc_de_tranche(ch, sid, essai, k, n):
+def emballer_les_series(octets):
+    """Rend le texte ASCII qui transporte, compressés sans perte, les octets d'un fichier de séries quotidiennes.
+
+    ① RÔLE — Faire tenir les séries d'une tranche dans la ligne JSON du bloc, sans perte et sans gonfler SORTIE.txt.
+    ② CONTEXTE D'APPEL — `bloc_de_tranche` (machine) ; les épreuves de tests/EPREUVES_DE_DECOUPER_LA_MOULINETTE_….py.
+    ③ ENTRÉE — `octets` : le contenu exact du fichier `…_SERIES_QUOTIDIENNES.csv` de la tranche (bytes).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un texte base64 (ASCII).
+    [rend: 1]
+    ⑥ TRAITEMENT — gzip niveau 9, date d'en-tête mise à 0 (mêmes octets → même texte, quelle que soit l'heure),
+      puis base64 standard.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le volume : environ 46 Mo de séries par tranche prévus pour IND-001-RETEST en 8 tranches (preuve
+      M1PREP_LIVRE.md du 02-12-2026), à transporter dans un SORTIE.txt poussé sur GitHub, qui refuse tout fichier de
+      plus de 100 Mo ; les séries sont du texte très répétitif (identifiant de version et date à chaque ligne), que
+      gzip réduit fortement (mesure en livraison). base64, parce que la ligne JSON doit rester du texte.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    return base64.b64encode(gzip.compress(octets, compresslevel=9, mtime=0)).decode("ascii")
+
+
+def deballer_les_series(texte):
+    """Rend les octets d'un fichier de séries transportés par `emballer_les_series` ; lève ValueError si illisibles.
+
+    ① RÔLE — L'inverse exact de `emballer_les_series`, au centre.
+    ② CONTEXTE D'APPEL — `lire_les_blocs` ; les épreuves.
+    ③ ENTRÉE — `texte` : le champ « series_gz_b64 » d'un bloc.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : les octets (bytes).
+    [rend: 1]
+    ⑥ TRAITEMENT — base64 strict (`validate=True` : un caractère étranger refuse), puis gzip ; toute erreur de l'un ou
+      de l'autre (texte coupé, corrompu) devient ValueError.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Un bloc tronqué ou abîmé est REFUSÉ par `rassembler`, jamais reçu à moitié (R-734).
+    ⑨ CE QUI CLOCHE — La taille décompressée n'est pas bornée : un bloc fabriqué exprès pour exploser à la
+      décompression épuiserait la mémoire du centre ; les blocs viennent des machines de ce dépôt.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+    [sort: non]
+    """
+    try:
+        return gzip.decompress(base64.b64decode(texte.encode("ascii"), validate=True))
+    except (ValueError, OSError, EOFError, UnicodeEncodeError) as e:   # binascii.Error est une ValueError
+        raise ValueError("séries illisibles (%s: %s)" % (type(e).__name__, e))
+
+
+def bloc_de_tranche(ch, sid, essai, k, n, series_exigees):
     """Rend le texte du bloc qui transporte la tranche k/N jouée dans la chaîne `ch` ; lève V.Impossible si elle manque.
 
-    ① RÔLE — Ce que la machine renvoie : la tranche, son empreinte, et les témoins qui disent de QUELLE chaîne elle est.
-    ② CONTEXTE D'APPEL — `faire_une_tranche`, après « jouer k N » réussi.
-    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `sid`, `essai`, `k`, `n`.
+    ① RÔLE — Ce que la machine renvoie : la tranche, son empreinte, les témoins qui disent de QUELLE chaîne elle est,
+      et les séries quotidiennes de la tranche (lot SERIESTR).
+    ② CONTEXTE D'APPEL — `faire_une_tranche` (séries exigées) et `faire_une_tranche_d_essai` (séries non exigées),
+      après le jeu réussi de la tranche.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `sid`, `essai`, `k`, `n` ; `series_exigees` : vrai si la tranche a été
+      jouée hors essai déclaré (JOUER écrit alors toujours ses séries à côté d'elle).
     ④ CONDITIONS D'ENTRÉE — le témoin « 2-tranche-k » est au journal.
     ⑤ SORTIE — UN texte : DEBUT_DU_BLOC, une ligne JSON, FIN_DU_BLOC.
     [rend: 1]
     ⑥ TRAITEMENT — le fichier de tranche lu en texte (`newline=""` : octets gardés) ; son empreinte doit être celle du
-      journal (sinon Impossible) ; JSON {strategie, essai, k, n, temoins: {étape: sha256} pour TEMOINS_COMPARES et la
-      tranche, tranche: le texte, sha256}.
+      journal (sinon Impossible) ; le fichier des séries à côté (`C.chemin_des_series_a_cote`) : présent → lu en
+      octets, champs « series_gz_b64 » (`emballer_les_series`) et « series_sha256 » (sha256 des octets) ; absent et
+      exigé → Impossible ; absent et non exigé → aucun champ de séries. JSON {strategie, essai, k, n, temoins:
+      {étape: sha256} pour TEMOINS_COMPARES et la tranche, tranche: le texte, sha256, [series_gz_b64, series_sha256]}.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — le circuit ne rapporte que la sortie (en-tête ⑨ ①) ; JSON pour que le texte (virgules,
-      guillemets, sauts de ligne) passe sans échappement à la main.
-    ⑨ CE QUI CLOCHE — en-tête ⑨ ⑤.
+      guillemets, sauts de ligne) passe sans échappement à la main. Les séries : sans elles l'assemblage du centre
+      refuse (panne M1PREP du 02-12-2026 à 16h03, « séries des versions envoyées au juge absentes ») ; une machine
+      qui ne les a pas alors qu'elle devrait les avoir s'arrête ICI, avant d'envoyer un bloc inutilisable.
+    ⑨ CE QUI CLOCHE — en-tête ⑨ ⑤ et ⑨ ⑥.
     ⑩ EFFET — lit.
     ⑪ TERMINAISON — rend la main, ou lève.
     [sort: non]
@@ -332,7 +439,8 @@ def bloc_de_tranche(ch, sid, essai, k, n):
     cle = TEMOIN_DE_TRANCHE % k
     if cle not in t:
         raise V.Impossible("la tranche %d n'a pas de témoin au journal de %s" % (k, ch))
-    with open(os.path.join(ch, t[cle][0]), encoding="utf-8", newline="") as fh:
+    f_tranche = os.path.join(ch, t[cle][0])
+    with open(f_tranche, encoding="utf-8", newline="") as fh:
         texte = fh.read()
     if empreinte(texte) != t[cle][1]:
         raise V.Impossible("la tranche %d ne porte pas l'empreinte de son témoin" % k)
@@ -340,6 +448,15 @@ def bloc_de_tranche(ch, sid, essai, k, n):
     temoins[cle] = t[cle][1]
     corps = {"strategie": sid, "essai": essai, "k": k, "n": n, "temoins": temoins, "tranche": texte,
              "sha256": empreinte(texte)}
+    f_series = C.chemin_des_series_a_cote(f_tranche)
+    if os.path.isfile(f_series):
+        with open(f_series, "rb") as fh:
+            octets = fh.read()
+        corps["series_gz_b64"] = emballer_les_series(octets)
+        corps["series_sha256"] = hashlib.sha256(octets).hexdigest()
+    elif series_exigees:
+        raise V.Impossible("la tranche %d n'a pas ses séries quotidiennes (%s) : JOUER les écrit hors essai déclaré "
+                           "(lot SERIESK) ; sans elles, l'assemblage du centre refuse — aucun bloc" % (k, f_series))
     return "%s\n%s\n%s" % (DEBUT_DU_BLOC, json.dumps(corps, ensure_ascii=True, sort_keys=True), FIN_DU_BLOC)
 
 
@@ -353,8 +470,8 @@ def enchainer(copie, sid, essai, *args):
     ⑤ SORTIE — UNE valeur : le code de l'enchaîneur (124 au délai).
     [rend: 1]
     ⑥ TRAITEMENT — « python3 -B <ce dossier>/ENCHAINER_LA_MOULINETTE.py <copie> <S> <E> <étape…> », sortie
-      affichée telle quelle. Délai : 900 s (les délais propres de l'enchaîneur — 580 s pour JOUER, 300 s sinon — sont
-      plus courts : c'est lui qui coupe d'abord).
+      affichée telle quelle. Délai : DELAI_D_UNE_ETAPE (au-dessus des délais propres de l'enchaîneur — DELAI_DE_JOUER
+      pour JOUER, 300 s sinon : c'est lui qui coupe d'abord).
     ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — R-708 : l'enchaîneur VOISIN de ce programme — celui que `E` importe, donc
       celui de la version jouée quand ce programme est lancé depuis la copie (sur GitHub : <copie>/programmes/).
@@ -365,9 +482,9 @@ def enchainer(copie, sid, essai, *args):
     """
     try:
         p = subprocess.run([sys.executable, "-B", os.path.join(ICI, "ENCHAINER_LA_MOULINETTE.py"),
-                            copie, sid, essai] + list(args), cwd=copie, capture_output=True, text=True, timeout=900)
+                            copie, sid, essai] + list(args), cwd=copie, capture_output=True, text=True, timeout=DELAI_D_UNE_ETAPE)
     except subprocess.TimeoutExpired:
-        print("ÉTAPE %s : délai de 900 s dépassé" % " ".join(args))
+        print("ÉTAPE %s : délai de %d s dépassé" % (" ".join(args), DELAI_D_UNE_ETAPE))
         return 124
     sys.stdout.write(p.stdout + p.stderr)
     return p.returncode
@@ -382,9 +499,11 @@ def faire_une_tranche(copie, sid, essai, k, n, maitre=False):
     ④ CONDITIONS D'ENTRÉE — la copie porte les réglages validés de la fiche ; aucune chaîne n'y est commencée, ou
       seulement ⓪ ① (reprise sur la même machine).
     ⑤ SORTIE — UNE valeur : 0 la tranche est jouée et son bloc écrit ; sinon le code de la première étape en échec.
+      Lève V.Impossible si la tranche jouée n'a pas ses séries quotidiennes (`bloc_de_tranche`) : `main` rend 2.
     [rend: 1]
     ⑥ TRAITEMENT — preparer (sauf si « 0-proposition » est déjà au journal), decliner (de même), « jouer k N »,
-      chacun par `enchainer` ; puis `bloc_de_tranche` affiché.
+      chacun par `enchainer` ; puis `bloc_de_tranche` affiché, séries EXIGÉES (la vraie chaîne joue hors essai
+      déclaré : JOUER écrit les séries à côté de la tranche, lot SERIESK).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — ⓪ ① sont rejoués sur chaque machine (quelques secondes) : la machine ne reçoit que la
       copie ; « rassembler » vérifie au centre que ⓪ ① y ont donné les mêmes octets.
@@ -406,7 +525,7 @@ def faire_une_tranche(copie, sid, essai, k, n, maitre=False):
         if code:
             print("TRANCHE %d/%d : l'étape %s a rendu %d — aucun bloc" % (k, n, etape[0], code))
             return code
-    print(bloc_de_tranche(V.dossier(copie, sid, essai), sid, essai, k, n))
+    print(bloc_de_tranche(V.dossier(copie, sid, essai), sid, essai, k, n, series_exigees=True))
     return 0
 
 
@@ -512,7 +631,8 @@ def faire_une_tranche_d_essai(copie, k, n):
       refus ; V.decoupage_mele ; e2/combinatoire_<k>.csv = l'en-tête et la ligne de JOUER.tranche(combinatoire, k, n) ;
       la commande P.commande_de_jeu (option d'essai lue au contrat, CONTRATS_DES_FICHIERS) vers e2/tranche_<k>.csv,
       sortie gardée dans e2/sortie_<k>.txt, bornée à DELAI_DU_CHRONOMETRAGE ; code 0 → témoin « 2-tranche-k » et
-      `bloc_de_tranche` affiché ; sinon les six dernières lignes de la sortie (les erreurs) et le code.
+      `bloc_de_tranche` affiché, séries NON exigées (l'essai déclaré n'en écrit pas : il ne va jamais au juge) ;
+      sinon les six dernières lignes de la sortie (les erreurs) et le code.
     ⑦ UNITÉ — Secondes (délai).
     ⑧ POURQUOI — Le transport s'éprouve sur la seule fiche qui joue les 20 ans sans regard (A-853, A-863). Le découpage
       est celui de JOUER (R-708), pour que `rassembler` et sa garde (`V.decoupage_mele`) le reconnaissent.
@@ -565,7 +685,7 @@ def faire_une_tranche_d_essai(copie, k, n):
         return p.returncode
     V.temoigner(ch, TEMOIN_DE_TRANCHE % k, rel)
     print("TRANCHE D'ESSAI %d/%d : jouée (sortie de la moulinette gardée dans la copie, non affichée)" % (k, n))
-    print(bloc_de_tranche(ch, P.IDENTIFIANT, P.ESSAI, k, n))
+    print(bloc_de_tranche(ch, P.IDENTIFIANT, P.ESSAI, k, n, series_exigees=False))
     return 0
 
 
@@ -604,13 +724,18 @@ def lire_les_blocs(chemins):
     ② CONTEXTE D'APPEL — `rassembler`.
     ③ ENTRÉE — `chemins` : des fichiers de sortie.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE liste de dictionnaires (le JSON du bloc, plus « source »).
+    ⑤ SORTIE — UNE liste de dictionnaires (le JSON du bloc, plus « source », et « series » : les octets des séries
+      quotidiennes, ou None si le bloc n'en porte pas ; le champ compressé est retiré, une fois lu).
     [rend: 1]
     ⑥ TRAITEMENT — entre chaque DEBUT_DU_BLOC et le FIN_DU_BLOC suivant, une ligne JSON ; champs exigés ; k et n
-      entiers, 0 ≤ k < n ; empreinte du texte = sha256 = témoin de la tranche. Un début sans fin → refus.
+      entiers, 0 ≤ k < n ; empreinte du texte = sha256 = témoin de la tranche. Un début sans fin → refus. Séries
+      (lot SERIESTR) : « series_gz_b64 » et « series_sha256 » vont ensemble (l'un sans l'autre → refus), sont des
+      textes, se décompressent (`deballer_les_series`) et leurs octets portent « series_sha256 » (sinon refus).
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — une sortie coupée au délai (code 124) peut porter un bloc tronqué.
-    ⑨ CE QUI CLOCHE — —
+    ⑧ POURQUOI — une sortie coupée au délai (code 124) peut porter un bloc tronqué ; des séries abîmées en route
+      fausseraient k (A-1082) sans que l'assemblage, qui ne contrôle que leur forme, le voie.
+    ⑨ CE QUI CLOCHE — Un bloc sans aucun champ de séries est accepté ici (la chaîne d'essai n'en a pas) : pour une
+      vraie chaîne, c'est l'assemblage qui le refuse, et `rassembler` l'annonce.
     ⑩ EFFET — lit.
     ⑪ TERMINAISON — rend la main, ou lève.
     [sort: non]
@@ -632,6 +757,18 @@ def lire_les_blocs(chemins):
                     raise ValueError("%s : tranche %r/%r hors découpage" % (chemin, b["k"], b["n"]))
                 if empreinte(b["tranche"]) != b["sha256"] or b["temoins"].get(TEMOIN_DE_TRANCHE % b["k"]) != b["sha256"]:
                     raise ValueError("%s : la tranche %d ne porte pas son empreinte" % (chemin, b["k"]))
+                b["series"] = None
+                if "series_gz_b64" in b or "series_sha256" in b:
+                    if not (isinstance(b.get("series_gz_b64"), str) and isinstance(b.get("series_sha256"), str)):
+                        raise ValueError("%s : séries de la tranche %d mal formées (les deux champs, en texte)"
+                                         % (chemin, b["k"]))
+                    try:
+                        octets = deballer_les_series(b.pop("series_gz_b64"))
+                    except ValueError as e:
+                        raise ValueError("%s : tranche %d : %s" % (chemin, b["k"], e))
+                    if hashlib.sha256(octets).hexdigest() != b["series_sha256"]:
+                        raise ValueError("%s : les séries de la tranche %d ne portent pas leur empreinte" % (chemin, b["k"]))
+                    b["series"] = octets
                 b["source"] = chemin
                 blocs.append(b)
                 i += 3
@@ -655,16 +792,26 @@ def rassembler(racine, sid, essai, n, chemins):
     ⑥ TRAITEMENT — TOUT est vérifié AVANT d'écrire : ① garde et découpage ; ② `lire_les_blocs` (un bloc illisible :
       refus, code 1) ; ③ chaque bloc : même
       stratégie, même essai, même n, et chaque témoin de TEMOINS_COMPARES égal à celui du journal local ; ④ deux blocs
-      d'un même k : refus s'ils diffèrent, un seul gardé s'ils sont identiques ; ⑤ un k déjà témoigné ici : ignoré
-      s'il a la même empreinte (une reprise qui renvoie tout), refus sinon. Puis, pour chaque k neuf, dans l'ordre :
-      e2/tranche_k.csv créé (jamais écrasé) aux octets du bloc, et `V.temoigner(ch, "2-tranche-k", …)`.
+      d'un même k : refus s'ils diffèrent (tranche OU séries), un seul gardé s'ils sont identiques ; ⑤ un k déjà
+      témoigné ici : ignoré s'il a la même empreinte (une reprise qui renvoie tout), refus sinon ; ⑥ (lot SERIESTR)
+      les séries : un fichier de séries déjà présent à côté de la tranche locale doit avoir les octets du bloc, sinon
+      refus. Puis, pour chaque k, dans l'ordre : les séries du bloc écrites à côté de la tranche si elles n'y sont
+      pas (fichier créé, jamais écrasé — y compris pour un k déjà reçu sans elles : la REPRISE complète ce qu'un
+      centre d'avant ce lot a reçu sans séries) ; pour un k neuf, e2/tranche_k.csv créé (jamais écrasé) aux octets
+      du bloc, puis `V.temoigner(ch, "2-tranche-k", …)`. Enfin les tranches reçues qui n'ont pas de séries sont
+      nommées (« SANS SÉRIES »).
     ⑦ UNITÉ — tranches.
     ⑧ POURQUOI — A-919 (une étape n'existe que par son témoin) ; A-1076 (une tranche jouée sur d'autres cours ne
       s'assemble pas : l'empreinte du témoin des cours est comparée ici, et l'assemblage de JOUER compare encore la
-      colonne cours_joues) ; reprise : une tranche tombée est simplement absente, et rejouée.
-    ⑨ CE QUI CLOCHE — en-tête ⑨ ④. Le témoin est écrit par CE programme (par la fonction de l'enchaîneur,
-      V.temoigner), pas par l'enchaîneur : l'enchaîneur ne sait pas recevoir une tranche jouée ailleurs.
-    ⑩ EFFET — écrit e2/tranche_<k>.csv et le journal.
+      colonne cours_joues) ; reprise : une tranche tombée est simplement absente, et rejouée. Les séries : sans
+      elles l'assemblage refuse (panne trouvée par l'agent M1PREP le 02-12-2026 à 16h03) ; elles sont écrites AVANT
+      la tranche et son témoin, pour qu'un arrêt entre les deux laisse une tranche absente (rejouée), jamais une
+      tranche témoignée sans séries.
+    ⑨ CE QUI CLOCHE — en-tête ⑨ ④ et ⑨ ⑥. Le témoin est écrit par CE programme (par la fonction de l'enchaîneur,
+      V.temoigner), pas par l'enchaîneur : l'enchaîneur ne sait pas recevoir une tranche jouée ailleurs. Une tranche
+      sans séries ne change pas le code rendu (la chaîne d'essai n'en a jamais) : elle est nommée, et l'assemblage la
+      refuse.
+    ⑩ EFFET — écrit e2/tranche_<k>.csv, e2/tranche_<k>_SERIES_QUOTIDIENNES.csv et le journal.
     ⑪ TERMINAISON — rend la main ; lève V.Impossible ou ValueError
       (convertis en 2 par `main`).
     [sort: non]
@@ -675,7 +822,29 @@ def rassembler(racine, sid, essai, n, chemins):
         print("REFUS — la chaîne locale ne peut pas recevoir de tranche :\n  %s" % "\n  ".join(m))
         return 1, []
     local = V.temoins(ch)
-    refus, neufs = [], {}
+    refus, recus = [], {}
+
+    def series_de(k):
+        """Rend le chemin, au centre, du fichier des séries de la tranche k (à côté de son fichier de tranche).
+
+        ① RÔLE — Nommer les séries d'une tranche du centre par LA fonction du contrat (R-708).
+        ② CONTEXTE D'APPEL — `rassembler`, pour chaque bloc et chaque tranche reçue.
+        ③ ENTRÉE — `k` : le numéro de tranche.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : un chemin absolu.
+        [rend: 1]
+        ⑥ TRAITEMENT — le fichier de tranche du journal local si k y est (`local`), sinon e2/tranche_<k>.csv (celui que
+          `rassembler` écrira) ; puis `C.chemin_des_series_a_cote`.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — l'assemblage lit les séries à côté du fichier de tranche témoigné : c'est là qu'elles doivent être.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+        [sort: non]
+        """
+        cle = TEMOIN_DE_TRANCHE % k
+        rel = local[cle][0] if cle in local else "e2/tranche_%d.csv" % k
+        return C.chemin_des_series_a_cote(os.path.join(ch, rel))
     try:
         blocs = lire_les_blocs(chemins)
     except ValueError as e:   # un bloc tronqué, mal formé ou qui ne porte pas son empreinte est REFUSÉ, pas « impossible »
@@ -693,21 +862,44 @@ def rassembler(racine, sid, essai, n, chemins):
         cle = TEMOIN_DE_TRANCHE % b["k"]
         if cle in local and local[cle][1] != b["sha256"]:
             refus.append("%s : la tranche %d est déjà reçue avec une autre empreinte" % (ou, b["k"]))
-        if b["k"] in neufs and neufs[b["k"]]["sha256"] != b["sha256"]:
+        if b["k"] in recus and (recus[b["k"]]["sha256"], recus[b["k"]]["series_sha256"]) != (
+                b["sha256"], b.get("series_sha256")):
             refus.append("%s : deux blocs différents pour la tranche %d" % (ou, b["k"]))
-        if cle not in local:
-            neufs.setdefault(b["k"], b)
+        b.setdefault("series_sha256", None)
+        recus.setdefault(b["k"], b)
+        # LES SÉRIES DÉJÀ PRÉSENTES AU CENTRE (lot SERIESTR) : jamais écrasées ; elles doivent être celles du bloc.
+        f_s = series_de(b["k"])
+        if b["series"] is not None and os.path.isfile(f_s):
+            with open(f_s, "rb") as fh:
+                if hashlib.sha256(fh.read()).hexdigest() != b["series_sha256"]:
+                    refus.append("%s : les séries de la tranche %d sont déjà au centre avec d'autres octets (%s)"
+                                 % (ou, b["k"], f_s))
     if refus:
         print("REFUS — rien n'est écrit :\n  %s" % "\n  ".join(refus))
         return 1, []
     os.makedirs(os.path.join(ch, "e2"), exist_ok=True)
-    for k in sorted(neufs):
+    for k in sorted(recus):
+        b, cle = recus[k], TEMOIN_DE_TRANCHE % k
+        f_s = series_de(k)
+        ajout = ""
+        if b["series"] is not None and not os.path.isfile(f_s):
+            with open(f_s, "xb") as fh:   # AVANT la tranche et son témoin (⑧)
+                fh.write(b["series"])
+            ajout = " · séries : %d octets" % len(b["series"])
+        if cle in local:
+            if ajout:
+                print("SÉRIES COMPLÉTÉES : tranche %d/%d déjà reçue (%s)%s" % (k, n, b["source"], ajout))
+            continue
         rel = "e2/tranche_%d.csv" % k
         with open(os.path.join(ch, rel), "x", encoding="utf-8", newline="") as fh:
-            fh.write(neufs[k]["tranche"])
-        V.temoigner(ch, TEMOIN_DE_TRANCHE % k, rel)
-        print("REÇUE : tranche %d/%d (%s)" % (k, n, neufs[k]["source"]))
+            fh.write(b["tranche"])
+        V.temoigner(ch, cle, rel)
+        print("REÇUE : tranche %d/%d (%s)%s" % (k, n, b["source"], ajout or " · SANS SÉRIES dans le bloc"))
     t = V.temoins(ch)
+    sans = [k for k in range(n) if TEMOIN_DE_TRANCHE % k in t and not os.path.isfile(series_de(k))]
+    if sans:
+        print("SANS SÉRIES QUOTIDIENNES : tranche(s) %s — l'assemblage les refusera (lot SERIESK) ; une chaîne d'essai "
+              "n'en a jamais" % " ".join(str(k) for k in sans))
     manquent = [k for k in range(n) if TEMOIN_DE_TRANCHE % k not in t]
     if manquent:
         print("À REJOUER : %s (sur %d)" % (" ".join(str(k) for k in manquent), n))

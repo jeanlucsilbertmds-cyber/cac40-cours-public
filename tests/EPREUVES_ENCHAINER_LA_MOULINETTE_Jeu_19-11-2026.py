@@ -42,6 +42,16 @@ de la porte doivent cesser de rougir, sinon ces épreuves ne prouvent rien.
 ⑩ EFFET — Écrit sous <travail> seulement.
 ⑪ TERMINAISON — Chaque programme lancé est borné à 600 s. [sort: oui — code]
 """
+
+# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
+# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
+# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
+# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
+# l'épreuve s'arrête au chargement (R-734).
+import os as _os_garde, re as _re_garde  # noqa: E402
+_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
+    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
+    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve de l'enchaîneur : copie jetable, période de la fiche dès 2024 (lot P, réunion 2)"
 import csv
 import hashlib
 import importlib.util
@@ -54,6 +64,8 @@ import time
 
 sys.dont_write_bytecode = True
 ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(ICI, "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402 — réunion 3, l'outil commun de l'enchaîneur
 _spec = importlib.util.spec_from_file_location("EPREUVE_C5", os.path.join(ICI, "EPREUVE_DE_LA_CHAINE_C5_SUR_COPIE_Jeu_19-11-2026.py"))
 E = importlib.util.module_from_spec(_spec)
 _argv, sys.argv = sys.argv, sys.argv[:1]
@@ -411,6 +423,92 @@ def jouer_les_sabotages(travail, attendre_rouge, lot):
 
 
 PHASES = ["avant", "passage", "sabotages", "sabotages2", "sabotages3", "contre", "contre2", "contre3", "bilan"]
+# LA LIGNE DE TRIER QUI COMPTE LES ÉCARTÉES PAR BARRE (programmes/TRIER_LES_VARIANTES.py, MARQUE_DES_BARRES) : lue par
+# son texte affiché, comme un lecteur humain la lit ; « somme » et « écartées » y sont écrits par TRIER
+MOTIF_DES_BARRES = r"ÉCARTÉES PAR BARRE .*· somme (\d+) · écartées (\d+)"
+MOTIF_DES_ESSAYEES = r"VERSIONS ESSAYÉES : (\d+) .*· RETENUES : (\d+) "
+
+
+def arret_motive_au_passage(travail):
+    """Rend la ligne d'ARRÊT MOTIVÉ écrite par la phase « passage » (tri vide accordé), ou "".
+    ①lire ②`main`, phases après « passage » ③le dossier de travail ④— ⑤UNE valeur, texte ⑥lire passage.json, clé
+    « arret_motive » ⑦— ⑧REU10 §7 : les phases qui jugent une version retenue n'ont rien à juger ⑨— ⑩lit ⑪rend.
+    [rend: 1] [sort: non]"""
+    f = os.path.join(travail, "passage.json")
+    if not os.path.exists(f):
+        return ""
+    return json.load(open(f, encoding="utf-8")).get("arret_motive", "")
+
+
+def retenues_recalculees(copie, ch):
+    """Recalcule, SANS TRIER, l'ensemble des versions qui passent les deux barres d'E4-2, sur le fichier assemblé.
+    ① RÔLE — la condition (b) du superviseur R-759 REU10 §7 : un tri vide n'est un ARRÊT MOTIVÉ que si un calcul
+    INDÉPENDANT donne le même ensemble retenu (vide = vide). ② CONTEXTE D'APPEL — `arret_motive_du_tri`.
+    ③ ENTRÉE — la copie, le dossier de la chaîne. ④ CONDITIONS D'ENTRÉE — e2/RESULTATS_<SID>_<ESSAI>.csv existe ; le
+    fichier des seuils en attente de la copie porte une ligne « hasard_filtre_large_70 ». ⑤ SORTIE — TROIS valeurs :
+    l'ensemble des id_version qui passent, N (versions essayées : empreintes de réglages distinctes), la largeur lue.
+    [rend: 3] ⑥ TRAITEMENT — ① N = nombre d'`empreinte_des_reglages` distinctes (l'id_version si la case est vide) ;
+    ② la largeur lue par le module csv dans donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv de la copie (virgule
+    décimale admise), sans passer par MODULE_CONTROLE_2_DU_HASARD ; ③ une version passe si p70 < 1/N (strict),
+    tirages_hasard_70 entier > 0 avec 1/tirages < largeur (DÉL-D38), et p_hasard_70 < largeur (strict) ; une case vide
+    ou illisible → écartée. ⑦ UNITÉ — probabilités. ⑧ POURQUOI — une seconde écriture VOLONTAIRE des deux barres, pour
+    confronter TRIER (une épreuve qui recopierait TRIER ne prouverait rien). ⑨ CE QUI CLOCHE — ① le gain (critère du
+    tri) et E4-3 ne sont pas recalculés : un tri vidé par ces barres-là donnerait un ensemble recalculé NON vide, donc
+    ROUGE — voulu, le cas « tri vide par E4-2 » est le seul accordé (REU10 §7) · ② les doublons d'empreinte ne sont pas
+    départagés (TRIER compte chaque empreinte une fois ; ici chaque ligne est jugée). ⑩ EFFET — lit deux fichiers.
+    ⑪ TERMINAISON — rend la main ; lève OSError ou StopIteration si un fichier ou la ligne manque. [sort: non]"""
+    lignes = list(csv.DictReader(open(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI)), encoding="utf-8")))
+    n = len({(l.get("empreinte_des_reglages") or "").strip() or l["id_version"] for l in lignes})
+    seuils = os.path.join(copie, "donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
+    ligne = next(r for r in csv.reader(l for l in open(seuils, encoding="utf-8") if not l.startswith("#"))
+                 if r and r[0] == "hasard_filtre_large_70")
+    largeur = float(ligne[1].replace(",", "."))
+
+    def passe(l):
+        try:
+            p70, ph, tir = float(l["p70"]), float(l["p_hasard_70"]), int(l["tirages_hasard_70"])
+        except (KeyError, TypeError, ValueError):
+            return False
+        return n > 0 and tir > 0 and p70 < 1.0 / n and 1.0 / tir < largeur and ph < largeur
+    return {l["id_version"] for l in lignes if passe(l)}, n, largeur
+
+
+def arret_motive_du_tri(copie, ch, tous, sortie_du_tri):
+    """Dit si un tri VIDE est un ARRÊT MOTIVÉ (vert) ou un défaut (rouge), par les trois conditions du superviseur.
+    ① RÔLE — l'attendu d'Enchainer sous E4-2 quand le tri ne retient rien (superviseur R-759 REU10 §7, « ARRÊTER ET
+    SIMPLIFIER » : exiger qu'une vraie stratégie passe une loi faite pour la rejeter n'est pas une épreuve).
+    ② CONTEXTE D'APPEL — `main`, phase « passage », tri vide. ③ ENTRÉE — la copie, le dossier de la chaîne, la liste des
+    versions déclinées, la sortie de l'étape « trier ». ④ CONDITIONS D'ENTRÉE — l'étape trier a rendu 0.
+    ⑤ SORTIE — DEUX valeurs : vrai si l'arrêt est motivé, les lignes à afficher. [rend: 2]
+    ⑥ TRAITEMENT — (a) la ligne « ÉCARTÉES PAR BARRE » de TRIER est là, et somme = écartées = versions essayées ;
+    (b) `retenues_recalculees` rend l'ensemble vide (le même que le tri) ; (c) l'étape « juger » est LANCÉE sur la
+    première version déclinée et refuse avec « n'est pas parmi les 0 retenues » (la porte, VERIFIER_LA_CHAINE), et la
+    ligne « RETENUES : 0 » du tri est citée — le même chemin qu'E1 (« ARRÊT MOTIVÉ … RETENUES : 0 »).
+    ⑦ UNITÉ — versions. ⑧ POURQUOI — avant la réunion 10, un tri vide rendait ROUGE « décision au Chat » (passage
+    GitHub 47487732262) ; le Chat l'a soumis au superviseur, qui l'a accordé à ces conditions. ⑨ CE QUI CLOCHE — un
+    TRIER qui écarterait TOUT à tort est invisible ici (l'ensemble recalculé est vide aussi) : couvert par Tri (T1z) et
+    par la chaîne fabriquée (PROP-BEB, talent planté) ; le juge sur données réelles est couvert par JugeLecteur et
+    VeriteJuge (A-1308). ⑩ EFFET — lance l'enchaîneur une fois (« juger »), qui refuse avant d'écrire.
+    ⑪ TERMINAISON — rend la main ; le lancement est borné à 600 s. [sort: non]"""
+    import re as _re
+    dit = []
+    m_b = next((m for m in (_re.search(MOTIF_DES_BARRES, l) for l in sortie_du_tri.splitlines()) if m), None)
+    m_e = next((m for m in (_re.search(MOTIF_DES_ESSAYEES, l) for l in sortie_du_tri.splitlines()) if m), None)
+    ligne_b = next((l.strip() for l in sortie_du_tri.splitlines() if "ÉCARTÉES PAR BARRE" in l), "ABSENTE")
+    ligne_r = next((l.strip() for l in sortie_du_tri.splitlines() if "RETENUES : 0 " in l), "")
+    a = bool(m_b and m_e) and int(m_b.group(1)) == int(m_b.group(2)) == int(m_e.group(1)) and m_e.group(2) == "0"
+    dit.append("(a) compte par barre : %s — %s" % ("OUI" if a else "NON", ligne_b[:300]))
+    recalc, n, largeur = retenues_recalculees(copie, ch)
+    b = recalc == set()
+    dit.append("(b) recalcul indépendant (p70 < 1/%d, p_hasard_70 < %s, 1/tirages < %s) : %d retenue(s) — %s"
+               % (n, largeur, largeur, len(recalc), "MÊME ENSEMBLE (vide)" if b else "DIFFÉRENT : %s" % sorted(recalc)[:5]))
+    c, o = ench(copie, "juger", tous[0])
+    refus = next((l.strip() for l in o.splitlines() if "n'est pas parmi les 0 retenues" in l), "")
+    c_ok = c != 0 and bool(refus) and bool(ligne_r)
+    dit.append("(c) juger %s : code %d — %s" % (tous[0], c, refus[:200] or o.strip().splitlines()[-1:]))
+    if c_ok:
+        dit.append("ARRÊT MOTIVÉ — aucune version retenue : %s" % ligne_r[:300])
+    return a and b and c_ok, dit
 
 
 def d_un_tenant(source):
@@ -444,6 +542,15 @@ def d_un_tenant(source):
 
 
 def main():
+    """Joue une phase de l'épreuve d'ENCHAINER (ou toutes, « d'un tenant »).
+    ① RÔLE — Le point d'entrée. ② CONTEXTE D'APPEL — La ligne de commande ; `d_un_tenant`, une fois par phase.
+    ③ ENTRÉE — sys.argv : « <source> » seule, ou « <source> <vrai> <travail> <phase> » (phases : PHASES).
+    ④ CONDITIONS D'ENTRÉE — Celles de l'en-tête. ⑤ SORTIE — UNE valeur : le code 0, 1 ou 2. [rend: 1]
+    ⑥ TRAITEMENT — Selon la phase : « avant » copie la source, la DÉCLARE JETABLE et y prend la largeur
+      (`largeur_pour_une_epreuve` ; lot C9a, 05-12-2026, docstring ajoutée à ce lot), les autres lancent l'enchaîneur.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — Voir l'en-tête. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Écrit sous <travail>.
+    ⑪ TERMINAISON — Rend la main ; chaque programme lancé est borné. [sort: non]
+    """
     if len(sys.argv) == 2 and not sys.argv[1].startswith("--"):
         return d_un_tenant(os.path.abspath(sys.argv[1]))
     if len(sys.argv) != 5:
@@ -458,6 +565,24 @@ def main():
         json.dump(av, open(os.path.join(travail, "avant.json"), "w"))
         E.RACINE = source
         shutil.copytree(source, copie, ignore=E.ignorer, symlinks=False)
+        # RÉUNION 3 (03-12-2026) : la VRAIE combinatoire de C5E10-OBS-V1 (E01, 08-10-2026) n'a pas la durée « aucune »
+        # que DECLINER exige depuis le lot M (A-1099) : dans la COPIE seulement, l'outil commun l'ajoute
+        OUTIL.tableau_avec_les_soeurs(os.path.join(copie, "donnees", "combinatoires", "VARIABLES_DE_DECLINAISON_%s_%s.csv"
+                                                   % (SID, ESSAI)), copie, parametres=("horizon",))
+        OUTIL.temoin_perime_a_part(copie, SID, ESSAI)
+        # LA LARGEUR D'ESSAI (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58, condition ⑤) :
+        # dans la COPIE seulement, par le seul écrivain d'essai (le banc de la source) ; sans elle, « trier » rendait 1
+        # (« EN ATTENTE DU BANC (A-1301) », passage GitHub 47461819801). La phase « bilan » compare les empreintes
+        # AVANT/APRÈS de la source et du vrai dépôt : elle doit rester verte — la preuve qu'aucune écriture n'a fui.
+        import importlib.util as _u
+        _sp = _u.spec_from_file_location("banc_largeur_enchainer", os.path.join(source, "programmes",
+                                                                                 "BANC_DES_STRATEGIES_SIMULEES.py"))
+        _B = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_B)
+        # LOT C9a (05-12-2026 ; C9-20, SC-1) : la copie est DÉCLARÉE jetable par son fabricant (ici), puis la largeur
+        # est prise par `largeur_pour_une_epreuve` — la vraie si la ligne est chiffrée, la largeur d'essai sinon.
+        print("RACINE JETABLE DÉCLARÉE : %s" % _B.declarer_une_racine_jetable(copie))
+        print("LARGEUR DE LA COPIE : %r" % _B.largeur_pour_une_epreuve(copie))
         print("EMPREINTES AVANT : %s\nCOPIE : %s · .git %s · prompts_taches %s" % (
             av, copie, os.path.lexists(os.path.join(copie, ".git")),
             os.path.lexists(os.path.join(copie, "prompts_taches"))))
@@ -466,10 +591,13 @@ def main():
         t0 = time.time()
         # « --cours-du-maitre » (A-1076, 27-11-2026) : la période de la fiche commence en 2024 ; la chaîne joue le maître,
         # comme avant le lot L1 (sans l'option, l'enchaîneur fixe les 20 ans).
+        sortie_du_tri = ""
         for e in [["declarer", DECLARATION_DE_FAMILLE], ["preparer", "--cours-du-maitre"], ["decliner"]] + \
                 [["jouer", str(k), str(NB)] for k in range(NB)] + [["assembler"], ["trier"]]:
             t = time.time()
             c, o = ench(copie, *e)
+            if e == ["trier"]:
+                sortie_du_tri = o
             print("%-12s code %d en %5.1f s" % (" ".join(e), c, time.time() - t))
             if c:
                 print(o)
@@ -479,6 +607,20 @@ def main():
                                                                           % (SID, ESSAI)), encoding="utf-8"))]
         debuts = {r["periode_debut"] for r in csv.DictReader(open(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv"
                                                                                % (SID, ESSAI)), encoding="utf-8"))}
+        if not tri:
+            # TRI VIDE = ARRÊT MOTIVÉ, VERT SEULEMENT SOUS TROIS CONDITIONS (superviseur R-759 REU10 §7, 05-12-2026,
+            # décision soumise par le Chat ; avant : ROUGE « décision au Chat », passage GitHub 47487732262) ; les
+            # phases de sabotages et de contre-épreuve, qui jugent une version retenue, sont alors NON JOUÉES PAR
+            # CONSTRUCTION, et le disent (`arret_motive_au_passage`)
+            ok, dit = arret_motive_du_tri(copie, ch, tous, sortie_du_tri)
+            for l in dit:
+                print(l)
+            print("%s : tri vide sous E4-2 pour les %d versions — %s" % (
+                "ARRÊT MOTIVÉ (VERT)" if ok else "ROUGE", len(tous),
+                "les trois conditions tiennent" if ok else "une condition ne tient pas"))
+            if ok:
+                json.dump({"arret_motive": dit[-1]}, open(os.path.join(travail, "passage.json"), "w"))
+            return 0 if ok else 1
         jugee = tri[0]["id_version"]
         hors = [i for i in tous if i not in {r["id_version"] for r in tri}][0]
         json.dump({"jugee": jugee, "hors_retenues": hors}, open(os.path.join(travail, "passage.json"), "w"))
@@ -494,6 +636,11 @@ def main():
         print("PASSAGE COMPLET : %.0f s · %d versions déclinées · %d retenues · période(s) jouée(s) dès %s"
               % (time.time() - t0, len(tous), len(tri), sorted(debuts)))
         return 0 if c == 0 and c2 == 0 and min(debuts) >= "2024-01-01" else 1
+    if phase not in ("avant", "passage", "bilan") and arret_motive_au_passage(travail):
+        print("PHASE %s NON JOUÉE PAR CONSTRUCTION : %s — aucune version retenue à juger ; la porte sur données réelles "
+              "reste couverte par JugeLecteur et VeriteJuge (A-1308), le tri par Tri (T1z)" % (
+                  phase, arret_motive_au_passage(travail)[:200]))
+        return 0
     if phase in ("sabotages", "sabotages2", "sabotages3"):
         return 0 if jouer_les_sabotages(travail, True, int(phase[-1]) if phase[-1].isdigit() else 1) else 1
     if phase == "contre3":

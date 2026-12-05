@@ -61,7 +61,9 @@
   2009-11-18, diviseur 1,02, effet 1,96 %). P9 compte à part les ancres démenties : un `dernier_cours` pris d'une
   barre que BARRES_BNAINS_FAUSSES.csv liste (AIR LIQUIDE 2014-05-30, 97,14, document AMF) n'est ni une ancre ni un
   écart. · P10 ne regarde que la couture : un facteur faux à l'intérieur de 2024-2026 ne s'y voit que s'il change
-  la couture. · P11 ne voit pas un aller-retour sous le seuil de variation (LAFARGE, −13 % les mêmes jours de
+  la couture. · P11 ne juge pas un aller-retour dont chaque jambe vaut au plus un pas de cotation (le pas lu dans les
+  clôtures de la valeur l'année même : Dexia, SORTIE41, 0,02 → 0,03 → 0,02 € en 2013, huit cas comptés à part) — une
+  barre fausse d'un seul centime sur un cours de quelques centimes lui échappe donc. · P11 ne voit pas un aller-retour sous le seuil de variation (LAFARGE, −13 % les mêmes jours de
   2006-2007, ne se voyait pas avant E2c), ni une barre fausse qui dure deux séances ou plus (ce n'est plus un
   aller-retour d'une séance), ni un doublon (deux séances à la même barre : un mouvement nul), ni un échange de journée
   (m-4 du relecteur E2c tour 1) — l'échange que l'indice prouve est gardé par P17 ; le doublon reste une mesure de
@@ -617,7 +619,9 @@ def verifier(e):
     ⑦ UNITÉ — Des lignes.
     ⑧ POURQUOI — —
     ⑨ CE QUI CLOCHE — P1 range une valeur d'aujourd'hui sous son mnémonique (deux écritures d'un même nom sont la
-      même clé) et une société sortie sous son texte.
+      même clé) et une société sortie sous son texte. P11 lit le pas de cotation au nombre de décimales ÉCRIT : une
+      clôture dont le zéro final a été ôté (« 0.03 » pour 0,030) le rend dix fois trop gros si toute l'année est ainsi
+      écrite — elle excuserait alors un aller-retour réel de dix pas (03-12-2026, consigné, non corrigé).
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -714,17 +718,30 @@ def verifier(e):
     r["P10"] = (not sauts_couture, f"couture du {debut}, tolérance {e['tolerance_p10']:.0%} · sauts : "
                                    f"{len(sauts_couture)} {sorted(sauts_couture)[:3]}")
     # P11 (E2c, jours douteux) : aucun aller-retour d'une séance au-delà du seuil lu, aucun trou déclaré écrit
-    allers = []
+    # Écart connu (03-12-2026, re-fige UNIVERS B1) : un aller-retour dont chaque jambe vaut au plus UN PAS DE COTATION
+    # n'est pas une barre fausse, c'est la résolution du cours — Dexia (SORTIE41) en 2013, 0,02 → 0,03 → 0,02 €, toutes
+    # ses clôtures de l'année écrites au centime. Le pas se LIT dans le témoin : 10 ** −(le plus grand nombre de
+    # décimales écrit dans les clôtures de la valeur cette année-là) ; rien n'est recopié. Ces cas sont comptés à part.
+    decimales = {}
+    for l in lignes:
+        k = (e["table"].get(e["norm"](l[0]), l[0]), l[1][:4])
+        decimales[k] = max(decimales.get(k, 0), len(l[5].partition(".")[2]))
+    allers, d_un_pas = [], []
     for v, s in series.items():
         s.sort()
         for (_, c0), (d1, c1), (_, c2) in zip(s, s[1:], s[2:]):
             if (abs(c1 / c0 - 1) > e["seuil"] and abs(c2 / c1 - 1) > e["seuil"]
                     and abs(c2 / c0 - 1) <= e["seuil"]):
-                allers.append(f"{v} {d1}")
+                pas = 10 ** -decimales[(v, d1[:4])]
+                if abs(c1 - c0) <= pas * (1 + 1e-6) and abs(c2 - c1) <= pas * (1 + 1e-6):
+                    d_un_pas.append(f"{v} {d1}")
+                else:
+                    allers.append(f"{v} {d1}")
     cles_ecrites = {(l[0], l[1]) for l in lignes}
     trous_ecrits = [f"{v} {d}" for v, d, *_ in m.get("trous_declares", []) if (v, d) in cles_ecrites]
     r["P11"] = (not allers and not trous_ecrits and "trous_declares" in m,
-                f"seuil lu {e['seuil']} · allers-retours : {len(allers)} {allers[:3]} · trous déclarés au manifeste : "
+                f"seuil lu {e['seuil']} · allers-retours : {len(allers)} {allers[:3]} · d'un seul pas de cotation, non "
+                f"jugés (écart connu) : {len(d_un_pas)} {d_un_pas[:3]} · trous déclarés au manifeste : "
                 f"{len(m.get('trous_declares', []))}, dont écrits au témoin : {len(trous_ecrits)} {trous_ecrits[:3]}")
     # P12 (E2c tour 2, B-1) : aucune journée datée d'un autre jour, jugée sans K, contre l'historique réparé
     echangees = journees_datees_d_un_autre_jour(lignes, e["repare"], e["fin_bnains"])
@@ -779,6 +796,42 @@ def verifier(e):
     return r
 
 
+def copier_le_depot(racine, cible):
+    """Pose dans `cible` la copie du dépôt que l'épreuve juge ; rend la façon dont elle a été faite.
+
+    ① RÔLE — Faire, à un seul endroit, la copie jetable sur laquelle `--saboter` joue tout : un clone du dernier
+      commit quand la racine est un dépôt git, l'arbre tel quel sinon.
+    ② CONTEXTE D'APPEL — `principal` (avec --saboter, une fois, depuis la racine donnée) et `chemin_complet` (S10,
+      S11, S16 à S18, depuis cette copie).
+    ③ ENTRÉE — `racine` : le dossier à copier · `cible` : un chemin qui n'existe pas encore, dans un dossier jetable.
+    ④ CONDITIONS D'ENTRÉE — `cible` n'existe pas ; son dossier parent existe.
+    ⑤ SORTIE — UNE valeur : « clone » (la racine porte un .git : `git clone -q --local`, comme avant le 03-12-2026)
+      ou « arbre » (la racine n'en porte pas : `shutil.copytree`, liens gardés tels quels).
+    ⑥ TRAITEMENT — Si `racine/.git` existe (dossier, ou fichier d'un worktree) : `git clone -q --local`, borné à
+      900 s, `check=True`. Sinon : `shutil.copytree(racine, cible, symlinks=True)`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le circuit de GitHub joue l'épreuve sur une copie de la pointe SANS .git (pas « Copie jouee, sans
+      .git… », SERIES_COPIE de programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py, `--exclude=./.git`) : le clone y rendait le
+      code 128, et l'épreuve le code 2 à chaque passage depuis le 28-11-2026 (46183485435 … 46987808709). Le clone ne
+      sert qu'à juger UN SEUL état, celui du commit, sans les changements non commités ; aucune propriété ni aucun
+      sabotage ne lit l'historique git. Dans le circuit, l'arbre copié EST la pointe jouée, vérifiée juste avant
+      (`rev-parse HEAD` = pointe demandée) : il n'a pas de changement non commité, sa copie juge le même état.
+    ⑨ CE QUI CLOCHE — Sans .git, rien ne distingue un arbre modifié à la main d'une pointe propre : la copie d'arbre
+      juge ce qui est posé, changements compris. Les fichiers ignorés par git (caches) sont copiés aussi.
+    ⑩ EFFET — Écrit `cible` ; un processus git lancé dans le premier cas.
+    ⑪ TERMINAISON — Rend la main ou lève (CalledProcessError, TimeoutExpired, OSError) ; le clone est borné à
+      900 secondes.
+      [sort: non]
+    """
+    import shutil
+    import subprocess
+    if os.path.exists(os.path.join(racine, ".git")):
+        subprocess.run(["git", "clone", "-q", "--local", racine, cible], check=True, capture_output=True, timeout=900)
+        return "clone"
+    shutil.copytree(racine, cible, symlinks=True)
+    return "arbre"
+
+
 def principal(argv):
     """Lit, vérifie, sabote ; rend le code de sortie.
 
@@ -789,7 +842,8 @@ def principal(argv):
     ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
       [rend: 1]
     ⑥ TRAITEMENT — Avec --saboter, d'abord une copie du dernier commit (`git clone --local`), où tout ce qui suit se
-      joue (15-11-2026 ; avant : le refus d'un arbre sale, m4) ; le corps est `juger`. Lectures (DIVISIONS_BNAINS vide ou des
+      joue (15-11-2026 ; avant : le refus d'un arbre sale, m4) — par `copier_le_depot` : sans .git, la copie de
+      l'arbre, dite à l'écran (03-12-2026, circuit de GitHub) ; le corps est `juger`. Lectures (DIVISIONS_BNAINS vide ou des
       opérations vides arrêtent, code 2) ; `verifier` sur le cas sain ;
       avec --saboter : S1 à S6 abîment une entrée et doivent faire tomber leur propriété, et elle seule, EN PLUS de
       celles qui tombent déjà ; S8 (en mémoire) inverse le facteur d'une opération jugée et doit faire tomber P8 seule
@@ -830,17 +884,18 @@ def principal(argv):
     # E2b tour 3, m4 ; M-3 de Cowork) : sur GitHub, le pas « poser le code public » efface tout .py hors des
     # dossiers gardés, l'arbre y est donc toujours « sale », et l'épreuve rendait 2 chaque nuit.
     import shutil
-    import subprocess
     import tempfile
     d = tempfile.mkdtemp(prefix="E2b_commit_")
     try:
         try:
-            subprocess.run(["git", "clone", "-q", "--local", racine, os.path.join(d, "copie")], check=True,
-                           capture_output=True, timeout=900)
+            facon = copier_le_depot(racine, os.path.join(d, "copie"))
         except Exception as x:   # noqa: BLE001 — R-734 : la copie n'a pas pu se faire, l'épreuve ne juge pas
             print(f"ARRÊT — la copie du dernier commit n'a pas pu se faire : {type(x).__name__} : {x}")
             return 2
-        print(f"COPIE DU DERNIER COMMIT : {os.path.join(d, 'copie')} (l'arbre de travail n'est pas jugé)")
+        if facon == "clone":
+            print(f"COPIE DU DERNIER COMMIT : {os.path.join(d, 'copie')} (l'arbre de travail n'est pas jugé)")
+        else:
+            print(f"racine sans .git : copie de l'arbre : {os.path.join(d, 'copie')} (l'arbre posé est jugé tel quel)")
         return juger(os.path.join(d, "copie"), argv)
     finally:
         shutil.rmtree(d, ignore_errors=True)
@@ -1292,11 +1347,13 @@ def chemin_complet(racine, temoin, avant, apres, coupure):
       `avant`, `apres` : le texte du programme à remplacer et son remplaçant · `coupure` : la fin déclarée au contrat du
       témoin éprouvé (E2c tour 3, 13-11-2026 : le gel neuf se fait à la MÊME coupure que le témoin qu'il remplace ; sans
       elle, la coupure suivait le maître, qui a gagné le 2026-11-12 à la fusion de main).
-    ④ CONDITIONS D'ENTRÉE — `racine` est un dépôt git ; `avant` se trouve une fois exactement dans le programme.
+    ④ CONDITIONS D'ENTRÉE — `avant` se trouve une fois exactement dans le programme. `racine` est un dépôt git ou,
+      depuis le 03-12-2026, un arbre sans .git (`copier_le_depot` le copie tel quel).
     ⑤ SORTIE — UNE valeur : la sortie de `--ecrire` quand il REFUSE le gel (code 1, ligne « REFUS ») ; sinon la sortie
       écran de cette épreuve lancée sur la copie (sans --saboter).
       [rend: 1]
-    ⑥ TRAITEMENT — ① `git clone --local` dans un dossier jetable · ② le programme saboté · ③ le témoin, son
+    ⑥ TRAITEMENT — ① `copier_le_depot` dans un dossier jetable (clone, ou arbre si la racine n'a pas de .git) · ② le
+      programme saboté · ③ le témoin, son
       manifeste, ses addenda et son entrée au contrat retirés · ④ `ASSEMBLER --ecrire --coupure=<coupure>` (un refus est rendu tel quel,
       tout autre code non nul lève) · ⑤ cette
       épreuve sur la copie · ⑥ la copie effacée.
@@ -1314,7 +1371,7 @@ def chemin_complet(racine, temoin, avant, apres, coupure):
     d = tempfile.mkdtemp(prefix="E2b_chemin_complet_")
     c = os.path.join(d, "copie")
     try:
-        subprocess.run(["git", "clone", "-q", "--local", racine, c], check=True, timeout=900)
+        copier_le_depot(racine, c)
         prog = os.path.join(c, "programmes", "ASSEMBLER_LES_VINGT_ANS.py")
         with open(prog, encoding="utf-8") as f:
             t = f.read()
