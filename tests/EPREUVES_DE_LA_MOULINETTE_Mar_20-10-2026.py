@@ -1075,11 +1075,13 @@ def main(argv):
     familles = (cas_jouer_dedans,) if SABOTER_LA_CORRECTION else (
         cas_preparer, cas_decliner, cas_epreuves_de_la_declinaison, cas_jouer_dehors, cas_jouer_dedans,
         cas_periode_sur_copie, cas_rejeu_complet)
+    interruptions = {}
     try:
         for famille in familles:
             try:
                 famille(racine)
             except Exception as e:
+                interruptions[famille.__name__] = "%s : %s" % (type(e).__name__, e)
                 noter("famille %s interrompue" % famille.__name__, False, "%s : %s" % (type(e).__name__, e))
     finally:
         for d in DOSSIERS:
@@ -1087,7 +1089,13 @@ def main(argv):
     tombes = [n for n, ok in RESULTATS if not ok]
     print("CAS : %d / %d tenus" % (len(RESULTATS) - len(tombes), len(RESULTATS)))
     if SABOTER_LA_CORRECTION:          # MORD si le cas retiré, rejoué sur le faux juge, tombe
-        mord = NOM_DU_CAS_RETIRE in tombes
+        # D13-1 (RELU de Cowork, 05-12-2026 13h48 ; décision de Jean-Luc du 05-12-2026 à 13h52, réponse « 1 ») : sur le
+        # faux juge, l'ancien cas n'atteint même plus « période différente » : sa famille s'interrompt AVANT, sur la
+        # lecture que dda81d236 a ajoutée à JOUER (donnees/REGLAGES_DES_TYPES_DE_MARCHE.csv absent du dépôt vide). C'est
+        # exactement la panne que la correction supprime : elle MORD aussi, si et seulement si le cas n'a pas été tenu.
+        cas_tenu = any(n == NOM_DU_CAS_RETIRE and ok for n, ok in RESULTATS)
+        panne_d_origine = "REGLAGES_DES_TYPES_DE_MARCHE.csv" in interruptions.get("cas_jouer_dedans", "")
+        mord = NOM_DU_CAS_RETIRE in tombes or (panne_d_origine and not cas_tenu)
         print("SABOTAGE DE LA CORRECTION : %s (cas « %s » : %s ; cas tombés : %s)" % (
             "MORD" if mord else "NE MORD PAS", NOM_DU_CAS_RETIRE, "ÉCHEC" if mord else "tenu ou absent", tombes))
         sys.exit(0 if mord else 1)

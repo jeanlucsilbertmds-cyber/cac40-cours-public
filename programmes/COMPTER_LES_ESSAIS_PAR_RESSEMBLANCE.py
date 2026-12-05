@@ -1092,12 +1092,19 @@ def lire_le_releve_des_morceaux(racine, chemin_du_releve):
     for cle in ("chaine", "n", "sha256_reuni"):
         if len({l[cle] for l in lignes}) != 1:
             return None, "relevé des morceaux : `%s` n'est pas le même sur toutes les lignes" % cle
-    hexa = re.compile(r"[0-9a-f]{64}\Z")
-    entier = re.compile(r"(0|[1-9][0-9]*)\Z")
+    # 64 chiffres hexadécimaux minuscules, sans motif compilé : un motif de 64 caractères hexadécimaux est pris par le
+    # contrôle E8 du circuit public pour un motif de jeton (CircuitPublic, passage 47517477476, Z0 rouge ; décision de
+    # Jean-Luc du 05-12-2026 à 14h43) ; même réponse que l'ancien `re.compile(r"[0-9a-f]{64}\Z").match`.
+    def hexa_64(s):
+        return len(s) == 64 and all(c in "0123456789abcdef" for c in s)
+    # entier écrit sans zéro en tête, chiffres ASCII seulement, sans motif compilé (même raison que `hexa_64`) ; même
+    # réponse que l'ancien `re.compile(r"(0|[1-9][0-9]*)\Z").match`.
+    def entier_ascii(s):
+        return s != "" and all(c in "0123456789" for c in s) and (s == "0" or s[0] != "0")
     for l in lignes:
-        if not (entier.match(l["n"] or "") and entier.match(l["k"] or "") and entier.match(l["octets"] or "")):
+        if not (entier_ascii(l["n"] or "") and entier_ascii(l["k"] or "") and entier_ascii(l["octets"] or "")):
             return None, "relevé des morceaux : n, k ou octets n'est pas un entier : %r" % dict(l)
-        if not (hexa.match(l["sha256"] or "") and hexa.match(l["sha256_reuni"] or "")):
+        if not (hexa_64(l["sha256"] or "") and hexa_64(l["sha256_reuni"] or "")):
             return None, "relevé des morceaux : empreinte mal formée (64 caractères hexadécimaux) : %r" % dict(l)
     n = int(lignes[0]["n"])
     ks = [int(l["k"]) for l in lignes]
