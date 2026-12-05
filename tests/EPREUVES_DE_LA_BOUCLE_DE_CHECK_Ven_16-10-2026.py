@@ -52,7 +52,13 @@
   fait sortir le programme en moins de 30 secondes · B57 une copie verrouillée « initializing » d'un programme arrêté
   est retirée et comptée · B58 dans le dossier temporaire, le dossier vide d'un programme arrêté est effacé, celui d'un
   programme vivant et celui de ce programme-ci sont gardés (relecture indépendante, tour 10) · B56 un cas dont le
-  montage échoue est déclaré « MONTAGE IMPOSSIBLE » (cassure N de Cowork, 17-10-2026). Avec --saboter : chaque garde du programme retirée, une à la fois, dans une copie.
+  montage échoue est déclaré « MONTAGE IMPOSSIBLE » (cassure N de Cowork, 17-10-2026) · E1 à E7bis (A-1242, 03-12-2026 :
+  une branche travail-* que archive/<même nom> porte au même commit est close) : E1 une archivée et une non archivée →
+  seule la non archivée est vue · E2 un commit sur la branche après son archivage → de nouveau vue · E3 deux non
+  archivées → « plusieurs », avec le compte des écartées · E4 toutes archivées → « aucune », avec le compte · E5 le
+  fetch du programme rapporte refs/heads/archive/* · E6 l'archive supprimée au distant → la branche réapparaît
+  (--prune) · E7 la lecture des archives échoue → rien d'écarté, la ligne le dit · E7bis la liste des branches
+  illisible → ERREUR. Avec --saboter : chaque garde du programme retirée, une à la fois, dans une copie.
 ⑦ UNITÉ — Des codes de sortie et des secondes (heures des commits fixées par GIT_COMMITTER_DATE).
 ⑧ POURQUOI — Décision de Jean-Luc du 16-10-2026 à 19h28 : la boucle de check devient un programme ; s'il se trompe, la
   boucle relit de trop ou s'arrête sans rien dire. Les cas B23 à B32 viennent de la relecture indépendante du même
@@ -183,6 +189,18 @@ SABOTAGES = {
     "S56_refus_du_systeme_vaut_mort": [("    except PermissionError:\n        return True\n",
                                         "    except PermissionError:\n        return False\n")],
     "S57_numeros_0_et_1_admis": [("int(m.group(1)) <= 1 or ", "")],
+    # branches archivées à l'identique sous archive/ (A-1242, décision de Jean-Luc du 03-12-2026 à 22h32 ; superviseur
+    # R-759 du même soir, verdict DE FOND sous conditions) : E1 à E7bis
+    "S64_archives_ignorees": [('        if archive is not None and archive == pointes.get("refs/remotes/origin/" + n):\n',
+                               '        if False:\n')],
+    "S65_archive_sans_le_commit": [(' and archive == pointes.get("refs/remotes/origin/" + n):\n', ':\n')],
+    "S66_compte_ecarte_tu": [('f" · {ecartees} branche(s) travail-* archivée(s)', 'f" · branche(s) travail-* archivée(s)')],
+    "S67_refspec_restreint": [('"+refs/heads/*:refs/remotes/origin/*", limite=180)',
+                               '"+refs/heads/travail-*:refs/remotes/origin/travail-*", limite=180)')],
+    "S68_ecarter_sur_erreur": [('        return noms, 0, f"lecture des archives impossible',
+                                '        return [], len(noms), f"lecture des archives impossible')],
+    "S69_liste_illisible_muette": [('    if versions is None:\n        return 2, "ERREUR · " + motif\n',
+                                    '    if False:\n        return 2, "ERREUR · " + motif\n')],
 }
 
 
@@ -1081,6 +1099,99 @@ def tour(module):
                 shutil.rmtree(d, ignore_errors=True)
         return n == 0 and restent == {"vivant": True, "mort": False, "moi": True}
     cas("B58", b58)
+
+    # E1 à E7bis — les branches travail-* archivées à l'identique sous archive/ sont closes et écartées (A-1242,
+    # décision de Jean-Luc du 03-12-2026 à 22h32 ; conditions du superviseur R-759 du même soir). Archiver = pousser
+    # la même pointe sous refs/heads/archive/<nom>.
+    def archiver(m, branche):
+        g(m.auteur, "push", "-q", "origin", f"{branche}:refs/heads/archive/{branche}")
+
+    def e1(m):          # archivée + non archivée → une seule version, la non archivée
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        archiver(m, "travail-a")
+        m.ecrire("travail-b", {"echanges/RELU.md": ACCEPTE}, T0 + 20)
+        r = regard(m)
+        depot = m.copie_du_programme
+        return (debut(r, 0, "ARRÊT · BOUCLE NON LANCÉE") and "travail-b" in r[1]
+                and B.versions_en_attente(depot) == (["travail-b"], 1, ""))
+    cas("E1", e1)
+
+    def e2(m):          # un commit sur travail-a après son archivage → de nouveau visible
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        archiver(m, "travail-a")
+        m.ecrire("travail-a", {"echanges/A_RELIRE.md": "reprise\n"}, T0 + 15)
+        m.ecrire("travail-b", {"echanges/RELU.md": ACCEPTE}, T0 + 20)
+        r = regard(m)
+        return (debut(r, 0, "ARRÊT · plusieurs versions") and "travail-a" in r[1] and "travail-b" in r[1]
+                and " 0 branche(s) travail-* archivée(s)" in r[1])
+    cas("E2", e2)
+
+    def e3(m):          # deux non archivées et une archivée → « plusieurs », avec le compte des écartées
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        m.ecrire("travail-b", {"echanges/RELU.md": ACCEPTE}, T0 + 20)
+        m.ecrire("travail-c", {"echanges/RELU.md": ACCEPTE}, T0 + 30)
+        archiver(m, "travail-c")
+        r = regard(m)
+        return (debut(r, 0, "ARRÊT · plusieurs versions") and "travail-a travail-b —" in r[1]
+                and "travail-c" not in r[1] and " 1 branche(s) travail-* archivée(s)" in r[1])
+    cas("E3", e3)
+
+    def e4(m):          # toutes archivées → « aucune », avec le compte
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        m.ecrire("travail-b", {"echanges/RELU.md": ACCEPTE}, T0 + 20)
+        archiver(m, "travail-a")
+        archiver(m, "travail-b")
+        r = regard(m)
+        return debut(r, 0, "ARRÊT · aucune version") and " 2 branche(s) travail-* archivée(s)" in r[1]
+    cas("E4", e4)
+
+    def e5(m):          # le fetch du programme rapporte les archives
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        archiver(m, "travail-a")
+        regard(m)
+        return g(m.copie_du_programme, "for-each-ref", "--format=%(refname)",
+                 "refs/remotes/origin/archive/") == "refs/remotes/origin/archive/travail-a"
+    cas("E5", e5)
+
+    def e6(m):          # l'archive supprimée au distant : avec --prune, la branche réapparaît
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        archiver(m, "travail-a")
+        m.ecrire("travail-b", {"echanges/RELU.md": ACCEPTE}, T0 + 20)
+        avant = regard(m)
+        g(m.auteur, "push", "-q", "origin", "--delete", "archive/travail-a")
+        apres = regard(m)
+        return (debut(avant, 0, "ARRÊT · BOUCLE NON LANCÉE") and debut(apres, 0, "ARRÊT · plusieurs versions")
+                and "travail-a" in apres[1])
+    cas("E6", e6)
+
+    def e7(m):          # la lecture des archives échoue → rien n'est écarté, et la ligne le dit (R-734)
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        archiver(m, "travail-a")
+        m.ecrire("travail-b", {"echanges/RELU.md": ACCEPTE}, T0 + 20)
+        depot = B.copie_du_programme(m.copie(), m.copie_du_programme)[0]
+        vrai_git = B.git
+        B.git = lambda dossier, *a, **k: ((1, "") if a[:1] == ("for-each-ref",) and "refs/remotes/origin/" in a
+                                          else vrai_git(dossier, *a, **k))
+        try:
+            r = B.un_regard(depot, "chat", T0 + 600)      # le fetch d'abord : la copie neuve n'a pas encore les branches
+            rendu = B.versions_en_attente(depot)
+        finally:
+            B.git = vrai_git
+        return (rendu[0] == ["travail-a", "travail-b"] and rendu[1] == 0 and "lecture des archives impossible" in rendu[2]
+                and debut(r, 0, "ARRÊT · plusieurs versions") and "lecture des archives impossible" in r[1])
+    cas("E7", e7)
+
+    def e7bis(m):       # la liste des branches travail-* illisible → ERREUR, jamais « aucune version »
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        depot = B.copie_du_programme(m.copie(), m.copie_du_programme)[0]
+        vrai_git = B.git
+        B.git = lambda dossier, *a, **k: (1, "") if a[:2] == ("branch", "-r") else vrai_git(dossier, *a, **k)
+        try:
+            r = B.un_regard(depot, "chat", T0 + 600)
+        finally:
+            B.git = vrai_git
+        return debut(r, 2, "ERREUR · la liste des branches travail-*")
+    cas("E7bis", e7bis)
 
     # B56 — un cas dont le montage échoue est déclaré « MONTAGE IMPOSSIBLE », avec un message sans chemin jetable,
     # jamais compté comme un cas faux ordinaire (cassure N de Cowork, 17-10-2026). Ce cas éprouve l'épreuve elle-même.

@@ -201,24 +201,60 @@ def memoire(depot, cote, ecrire=None):
 
 
 def versions_en_attente(depot):
-    """Rend les noms des versions en attente connues du distant, sans le préfixe « origin/ ».
+    """Rend les versions en attente connues du distant, sans le préfixe « origin/ », et le nombre de branches écartées.
 
-    ① RÔLE — Trouver où vit le travail relu, sans qu'on le nomme (règle de nom du 23-09-2026, A-448).
-    ② CONTEXTE D'APPEL — `un_regard`, après le fetch.
-    ③ ENTRÉE — `depot` : la copie du programme.
-    ④ CONDITIONS D'ENTRÉE — Un fetch avec --prune juste avant : sinon une branche supprimée au distant reste vue.
-    ⑤ SORTIE — UNE valeur : la liste triée des noms qui commencent par « travail- », par exemple ["travail-filet"].
-      [rend: 1]
-    ⑥ TRAITEMENT — git branch -r --list 'origin/travail-*'.
-    ⑦ UNITÉ — —
-    ⑧ POURQUOI — Il n'y en a jamais plus d'une à la fois : c'est ce qui permet de la trouver seul.
-    ⑨ CE QUI CLOCHE — Un échec de git rend une liste vide ; le fetch qui précède a déjà dit son échec.
+    ① RÔLE — Trouver où vit le travail relu, sans qu'on le nomme (règle de nom du 23-09-2026, A-448), en ignorant les
+      branches travail-* CLOSES : celles qu'une branche archive/<même nom> porte au MÊME commit. C'est la SEULE
+      implémentation de « version en attente » du dépôt (R-708, « deux implémentations d'une même chose divergent
+      toujours ») : tout programme qui cherche la version à relire l'appelle au lieu de recopier la condition.
+    ② CONTEXTE D'APPEL — `un_regard`, après le fetch ; les épreuves (E1 à E8).
+    ③ ENTRÉE — `depot` : un dépôt dont les références origin/* viennent d'un fetch de tout refs/heads/* (la copie du
+      programme) : les archives doivent être rapatriées comme les autres branches.
+    ④ CONDITIONS D'ENTRÉE — Un fetch avec --prune juste avant : sinon une branche, ou une archive, supprimée au distant
+      reste vue — et une archive supprimée continuerait de cacher sa branche. Le motif du fetch doit couvrir
+      refs/heads/archive/* (le « +refs/heads/*:refs/remotes/origin/* » de `un_regard` le couvre).
+    ⑤ SORTIE — TROIS valeurs : ① la liste triée des versions en attente, par exemple ["travail-r505-M1"] — ou None si la
+      liste des branches travail-* n'a pas pu être lue ; ② le nombre de branches travail-* écartées parce qu'archivées
+      à l'identique (0 si la lecture des archives a échoué) ; ③ le motif d'un échec de lecture, en une ligne, vide si
+      tout a été lu.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① git branch -r --list 'origin/travail-*' (le motif d'avant, inchangé) ; un échec → (None, 0,
+      motif) · ② git for-each-ref sur refs/remotes/origin/ : le commit de chaque référence distante ; un échec → toutes
+      les branches gardées, 0 écartée, et le motif le dit · ③ une branche travail-X est écartée si et seulement si
+      origin/archive/travail-X existe ET pointe le même commit que origin/travail-X.
+    ⑦ UNITÉ — Des branches.
+    ⑧ POURQUOI — Il n'y en a jamais plus d'une à la fois : c'est ce qui permet de la trouver seul. Mais A-448 (« supprimée
+      dès sa fusion ») n'a jamais été appliquée : le 03-12-2026, 204 branches travail-* au distant arrêtaient la boucle
+      sur « plusieurs » ; la session ne peut pas les supprimer (refus 403), et Jean-Luc a décidé le 03-12-2026 à 22h32
+      d'adapter la boucle plutôt que de supprimer (A-1242). L'archive au même commit est une pierre tombale explicite
+      qui se défait seule : un nouveau commit sur la branche, ou la suppression de l'archive, la rend de nouveau
+      visible (rapport du superviseur R-759 du 03-12-2026, verdict DE FOND). Ni la date (une branche qui attend
+      longtemps disparaîtrait sans trace) ni « fusionnée dans main » (79 sur 204 seulement, les fusions ne gardent pas
+      l'ancêtre) ne conviennent.
+    ⑨ CE QUI CLOCHE — Archiver, c'est déclarer clos : une branche en attente de relecture ne reçoit plus de commit, et
+      l'archiver par erreur la cache sans fin ; le programme ne peut pas le voir. Le nombre écarté se dit dans les
+      messages d'arrêt, pour que ce masquage se voie. · ETAT_DES_TRAVAUX.py, QUI_FAIT_QUOI.py et RELEVER_LE_PERIMETRE.py
+      listent encore origin/travail-* eux-mêmes, sans écarter les archives : ils ne cherchent pas LA version à relire
+      (rapport BOUCLE_ARCHIVES du 03-12-2026 ; à consigner au BACKLOG).
     ⑩ EFFET — —
-    ⑪ TERMINAISON — Rend la main.
+    ⑪ TERMINAISON — Rend la main ; deux appels à git, chacun borné par sa limite de temps.
       [sort: non]
     """
-    _, sortie = git(depot, "branch", "-r", "--list", "origin/travail-*")
-    return sorted(x.strip()[len("origin/"):] for x in sortie.split("\n") if x.strip().startswith("origin/travail-"))
+    code, sortie = git(depot, "branch", "-r", "--list", "origin/travail-*")
+    if code != 0:
+        return None, 0, f"la liste des branches travail-* n'a pas pu être lue (git, code {code})"
+    noms = sorted(x.strip()[len("origin/"):] for x in sortie.split("\n") if x.strip().startswith("origin/travail-"))
+    code, sortie = git(depot, "for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes/origin/")
+    if code != 0:
+        return noms, 0, f"lecture des archives impossible (git, code {code}) : aucune branche écartée"
+    pointes = dict(x.split(" ", 1) for x in sortie.split("\n") if " " in x)
+    gardees = []
+    for n in noms:
+        archive = pointes.get("refs/remotes/origin/archive/" + n)
+        if archive is not None and archive == pointes.get("refs/remotes/origin/" + n):
+            continue
+        gardees.append(n)
+    return gardees, len(noms) - len(gardees), ""
 
 
 def dernier_commit(depot, branche, fichier, base):
@@ -800,7 +836,10 @@ def un_regard(depot, cote, maintenant):
     ⑤ SORTIE — UNE valeur : None (rien à dire), ou un couple (code, ligne) : code 0 pour un événement, 2 pour une
       erreur ; la ligne commence par « TOUR À FAIRE », « NOTE REFUSÉE », « MA NOTE REFUSÉE », « ARRÊT » ou « ERREUR ».
       [rend: 1 ou 2]
-    ⑥ TRAITEMENT — ① git fetch --prune ; un échec rend une erreur · ② versions en attente : aucune ou plusieurs → arrêt ·
+    ⑥ TRAITEMENT — ① git fetch --prune ; un échec rend une erreur · ② versions en attente (`versions_en_attente` : les
+      branches travail-* archivées à l'identique sous archive/ sont écartées) : liste illisible → erreur ; aucune ou
+      plusieurs → arrêt, dont la ligne dit le nombre de branches écartées et, si la lecture des archives a échoué (rien
+      n'est alors écarté), son motif ·
       ③ les dernières notes des deux côtés écrites depuis que la version a quitté origin/main · ④ à qui le tour : à moi
       si la note de l'autre existe et que la mienne est absente, en est un ancêtre, ou — quand aucune n'est l'ancêtre de
       l'autre (une fusion) — est plus ancienne à l'horloge ; même commit, ou même heure sans ordre → arrêt « notes
@@ -819,7 +858,8 @@ def un_regard(depot, cote, maintenant):
     ⑨ CE QUI CLOCHE — Le silence se mesure à l'heure du commit de la note attendue. · Le verdict sur ma propre note est
       gardé par commit : si origin/main avance et change ce verdict, il n'est pas recalculé. · Un lancement à la main
       consomme les annonces comme la vraie surveillance : le texte de la boucle dit de ne pas en lancer pendant qu'une
-      surveillance tourne.
+      surveillance tourne. · La clé de mémoire de l'arrêt « aucune version » ne porte pas le nombre de branches
+      écartées : une archive ajoutée ou retirée sans autre changement ne fait pas redire l'arrêt.
     ⑩ EFFET — git fetch dans la copie du programme ; des copies jetables pendant les contrôles ; la mémoire écrite.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -855,13 +895,18 @@ def un_regard(depot, cote, maintenant):
     code, _ = git(depot, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*", limite=180)
     if code != 0:
         return 2, f"ERREUR · le fetch a échoué (code {code})"
-    versions = versions_en_attente(depot)
+    versions, ecartees, motif = versions_en_attente(depot)
+    if versions is None:
+        return 2, "ERREUR · " + motif
+    archivees = f" · {ecartees} branche(s) travail-* archivée(s) à l'identique sous archive/ écartée(s)" + (
+        " · " + motif if motif else "")
     if not versions:
         return annoncer("aucune version après " + (git(depot, "rev-parse", "origin/main")[1] or "?"),
-                        "ARRÊT · aucune version en attente travail-* : rien à relire (fusionnée, ou pas encore poussée)")
+                        "ARRÊT · aucune version en attente travail-* : rien à relire (fusionnée, ou pas encore poussée)"
+                        + archivees)
     if len(versions) > 1:
         return annoncer("plusieurs " + " ".join(versions), "ARRÊT · plusieurs versions en attente : "
-                        + " ".join(versions) + " — Jean-Luc tranche (A-448)")
+                        + " ".join(versions) + " — Jean-Luc tranche (A-448)" + archivees)
     branche = versions[0]
     base = git(depot, "merge-base", "origin/main", "origin/" + branche)[1] or None
     sien, son_heure = dernier_commit(depot, branche, sa_note, base)
