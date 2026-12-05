@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Moulinette,MoulCompo,Tri,Enchainer,Lanceur,ChaineC5,ContratNuit,A4,LotM,Bloc5A,PorteEntree,VeriteJuge,RepetitionGenerale,GrilleR505Sabot,VenteReglable,VenteReglableSabot,ContratSabot
+pointe=bd670507f163375a7a539bd630de4c2929b67e84
