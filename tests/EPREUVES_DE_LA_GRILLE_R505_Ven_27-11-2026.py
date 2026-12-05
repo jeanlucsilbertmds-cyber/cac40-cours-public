@@ -103,7 +103,31 @@ IDS_ATTENDUS = (["E2-%d" % i for i in range(1, 6)] + ["E3-S%d" % i for i in rang
 SEUILS_ATTENDUS = 36   # lot GRILLE (02-12-2026) : + sharpe_degonfle_ecart_des_essais (A-1137, loi 076375624)
 # G3 et G4 sabotent une ligne NON BRANCHÉE : sur une ligne BRANCHÉE, la règle L4-4 (l'épreuve nomme une de ses fonctions)
 # ajoute sa propre faute au cas « vrai » ; E5-6 est passé BRANCHÉ au lot GRILLE (28-11-2026), d'où E5-4.
-HOTE_G3_G4 = "E5-4"
+# LOT DES MANQUES DU JUGE (05-12-2026) : E5-4 est passé BRANCHÉ à son tour ; l'hôte est désormais choisi PAR PROPRIÉTÉ
+# dans la vraie grille (`hote_g3_g4`, lu dans `lignes`) : la première ligne DÉCIDÉ_NON_BRANCHÉ qui nomme une fonction et
+# une épreuve, de préférence d'une étape qui retient le verdict (ni 6 ni DIRECT) — même sens, plus de recalage à chaque
+# ligne branchée.
+def hote_g3_g4(lignes):
+    """Rend l'identifiant de la ligne hôte des cas G3 et G4.
+    ① RÔLE — choisir l'hôte par propriété (lot des manques du juge, 05-12-2026).
+    ② CONTEXTE D'APPEL — G3, G4.
+    ③ ENTRÉE — `lignes` : les lignes de la vraie grille.
+    ④ CONDITIONS D'ENTRÉE — une ligne DÉCIDÉ_NON_BRANCHÉ au moins nomme une fonction et une épreuve (sinon StopIteration,
+      rendue en rouge par `cas`).
+    ⑤ SORTIE — UNE valeur : l'identifiant.
+      [rend: 1]
+    ⑥ TRAITEMENT — trier les candidates : étape qui retient le verdict d'abord, puis l'ordre de la grille.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — l'hôte doit être NON BRANCHÉ (voir plus haut) ; un nom écrit en dur casse dès que la ligne passe BRANCHÉ.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    candidates = [l for l in lignes if l["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and l["fonction"] and l["epreuve"]]
+    return sorted(candidates, key=lambda l: l["etape"] in ("6", "DIRECT"))[0]["identifiant"]
+
+
 RETIRES_ATTENDUS = {"epoques_gagnantes_minimum", "voisins", "frais_doubles", "minimum_de_donnees"}
 
 SABOTAGES = [
@@ -296,6 +320,7 @@ def les_cas(racine, controleur, loi, backlog):
         vraie = os.path.join(racine, "donnees", "GRILLE_R505_V2.csv")
         col, lignes = lire_grille(vraie)
         par_id = {l["identifiant"]: l for l in lignes}
+        HOTE_G3_G4 = hote_g3_g4(lignes)     # lot des manques du juge : l'hôte par propriété (voir `hote_g3_g4`)
 
         def ctl(lgn, cols=None, loi_txt=None, rac=None):
             """Contrôle une copie de la grille et rend le rendu de `controler`.
@@ -603,7 +628,10 @@ def les_cas(racine, controleur, loi, backlog):
                                "--backlog", f_bk)
             # (lot M1FUS8) E5-1 est BRANCHÉE dans la vraie grille : la ligne de l'étape 5 attendue dans les motifs est
             # désormais lue dans la grille (la première DÉCIDÉ_NON_BRANCHÉ de l'étape 5) — une propriété, pas un nom
-            e5_nb = next(l["identifiant"] for l in lignes if l["etape"] == "5" and l["etat"] == "DÉCIDÉ_NON_BRANCHÉ")
+            # LOT DES MANQUES DU JUGE (05-12-2026) : plus aucune ligne de l'étape 5 n'est non branchée ; la ligne attendue
+            # est la première DÉCIDÉ_NON_BRANCHÉ d'une étape qui retient le verdict (ni 6 ni DIRECT) — même sens
+            e5_nb = next(l["identifiant"] for l in lignes if l["etape"] not in ("6", "DIRECT")
+                         and l["etat"] == "DÉCIDÉ_NON_BRANCHÉ")
             ok = ("critère décidé non branché : %s" % e5_nb in m1 and "critère décidé non branché : E6-2" in m1b
                   and "critère décidé non branché : E6-2" not in m1 and m2 == [] and m2b == [] and code0 == 0
                   and any("E5-1" in x and "BRANCHÉ sans épreuve" in x for x in m3) and len(m4) == 1

@@ -26,7 +26,8 @@ uniquement : des opérations fabriquées et seize lignes réelles du journal des
 ⑨ CE QUI CLOCHE — ① La porte n'est pas jouée de bout en bout ici (elle exige un dépôt git propre et pousse un regard) :
   la répétition générale le fait. P2b remplace la grille par un rendu fixe pour comparer « avec » et « sans ».
   ② Les lignes NON BRANCHÉES (AFF-6, AFF-7, le côté 70 % d'AFF-ORIGINE-DU-GAIN, AFF-RETIRES-PAR-LA-PURGE côté porte)
-  sont éprouvées sur leur ÉTAT NON_BRANCHE, pas sur une mesure.
+  sont éprouvées sur leur ÉTAT NON_BRANCHE, pas sur une mesure. (Lot des manques du juge, 05-12-2026 : le côté 70 %
+  d'AFF-ORIGINE-DU-GAIN est branché ; A12 l'éprouve absent, l'épreuve des manques du juge l'éprouve présent.)
 ⑩ EFFET — Écrit des copies dans des dossiers temporaires, supprimés à la fin.
 ⑪ TERMINAISON — Rend la main en quelques secondes par passage ; `--sabotage=tous` relance le programme une fois par
   sabotage (sous-processus borné à 120 s chacun).
@@ -282,8 +283,10 @@ def a11():
 @cas("A12")
 def a12():
     e, v, _c, r = AV.afficher_l_origine_du_gain(rendu_type(), mesures_type())
-    ok("A12 AFF-ORIGINE-DU-GAIN : jour, action, revente sur les 30 % ; côté 70 % NON BRANCHÉ et dit",
-       e == "NON_BRANCHE" and v["70"] is None and abs(v["30"]["jour"] - 1 / 41) < 1e-12
+    # LOT DES MANQUES DU JUGE (05-12-2026) : le côté 70 % est branché (relu du fichier de résultats de la moulinette) ;
+    # ABSENT des mesures, il rend INCONNU et le dit — l'état NON_BRANCHE ne s'emploie plus (épreuve M6 du lot)
+    ok("A12 AFF-ORIGINE-DU-GAIN : jour, action, revente sur les 30 % ; côté 70 % absent → INCONNU et dit",
+       e == "INCONNU" and v["70"] is None and abs(v["30"]["jour"] - 1 / 41) < 1e-12
        and abs(v["30"]["action"] - 11 / 41) < 1e-12 and abs(v["30"]["revente"] - 21 / 41) < 1e-12 and "70" in r,
        (e, v, r))
 
@@ -474,7 +477,8 @@ SABOTAGES = [
      '{"sortino": m.get("kelly"), "calmar": m.get("calmar")}', "A10"),
     ("S13_minimum_perdu", "AFFICHER_LE_VERDICT.py", 'n = d.get("minimum_a_782", c.get("seuil"))',
      'n = c.get("valeur")', "A11"),
-    ("S14_origine_sans_revente", "AFFICHER_LE_VERDICT.py", '("revente", "revente"))}', '("revente", "valeur"))}',
+    # lot des manques du juge (05-12-2026) : la boucle des trois modes de l'afficheur, recalée, même sens
+    ("S14_origine_sans_revente", "AFFICHER_LE_VERDICT.py", '("revente", "revente")):', '("revente", "valeur")):',
      "A12"),
     ("S15_deux_probas_echangees", "AFFICHER_LE_VERDICT.py",
      'g, s = _controle(rendu, "gain_bat_zero"), _controle(rendu, "surapprentissage")',
@@ -500,14 +504,17 @@ SABOTAGES = [
      '    if r["affichages"]:\n        r["verdict"] = "RÉFUTÉE"\n', "P3"),
     ("S22_etat_non_controle", "CONTRATS_DES_FICHIERS.py",
      'if isinstance(a, dict) and a.get("etat") not in ETATS_D_UN_AFFICHAGE:', "if False:", "P4"),
-    ("S23_revente_avec_objectif", "JUGER_UNE_FICHE.py",
-     'JS.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos,',
-     'JS.jouer_une_entree(v, cours[v], j, tp, sl, d, mod_pos,', "P5"),
+    # LOT DES MANQUES DU JUGE (05-12-2026) : la revente vit dans `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente`
+    # (écrite une fois pour la porte et la moulinette, R-708) ; S23 et S23b y sont recalés, même sens
+    ("S23_revente_avec_objectif", "MODULE_CONTROLE_2_DU_HASARD.py",
+     'juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu))',
+     'juge.jouer_une_entree(v, cours[v], j, 0.04, 0.025, d, mod_pos, lecture, None, recu))', "P5"),
     ("S24_revente_non_jouee", "JUGER_UNE_FICHE.py", 'MODES_DU_HASARD = ("meme_type", "valeur", "revente")',
      'MODES_DU_HASARD = ("meme_type", "valeur")', "P5"),
     # réunion 2 : la revente au hasard payée hors glissement alors que la stratégie le paie (A-1068 (c), R-708)
-    ("S23b_revente_hors_glissement", "JUGER_UNE_FICHE.py",
-     "            revendre=lambda v, j, d: J.operation_au_gain_juge(\n", "            revendre=lambda v, j, d: (\n", "P5"),
+    ("S23b_revente_hors_glissement", "MODULE_CONTROLE_2_DU_HASARD.py",
+     "        return J.operation_au_gain_juge(\n            juge.jouer_une_entree(v, cours[v], j, float(",
+     "        return (\n            juge.jouer_une_entree(v, cours[v], j, float(", "P5"),
 ]
 
 

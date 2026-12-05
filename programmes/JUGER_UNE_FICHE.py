@@ -64,7 +64,8 @@ import MODULE_QUAND_JOUER as QJ  # noqa: E402  le découpage du jour même (A-11
 import TENIR_LE_REGISTRE_DES_ESSAIS as TR  # noqa: E402
 import VERIFIER_LA_CHAINE as VC  # noqa: E402  le réglage « quand jouer » d'une version de moulinette (A-1163 ①)
 import AFFICHER_LE_VERDICT as AV  # noqa: E402  ce que le verdict affiche, sans décider (lot A, 03-12-2026)
-import COMMUN  # noqa: E402  STOP_AUCUN, importé par son NOM comme le fait MODULE_POSITIONS (revente au hasard)
+import COMMUN  # noqa: E402  STOP_AUCUN, importé par son NOM comme le fait MODULE_POSITIONS (revente au hasard ; depuis le
+#                lot des manques du juge, 05-12-2026, la revente vit dans MODULE_CONTROLE_2_DU_HASARD, qui l'importe de même)
 
 PARIS = ZoneInfo("Europe/Paris")
 # LE REGISTRE DES RÈGLES, où vit la table « LES SEUILS DE CETTE LOI » de R-505 (instructions du projet, §11 : nom fixe,
@@ -304,7 +305,8 @@ def _resultats_assembles_de_l_envoi(racine, fiche):
 
 
 def mesures_des_70_pour_l_affichage(racine, fiche):
-    """Rend ce que le verdict AFFICHE des 70 % de la version jugée : le nombre retiré par la purge, la carte des voisins.
+    """Rend ce que le verdict AFFICHE des 70 % de la version jugée : le nombre retiré par la purge, la carte des voisins,
+    l'origine du gain des 70 % et la taille d'effet des 70 % (avec la puissance visée).
 
     ① RÔLE — Lot R3B (03-12-2026) : AFF-RETIRES-PAR-LA-PURGE et AFF-7. Rien de ce qui est rendu ne décide : ces mesures
       ne vont QUE dans `etat["mesures_des_70"]`, lu par `AFFICHER_LE_VERDICT.mesures_de_la_porte` ; jamais dans les
@@ -314,32 +316,49 @@ def mesures_des_70_pour_l_affichage(racine, fiche):
     ③ ENTRÉE — `racine` : la racine, `fiche` : la fiche jugée (clé `id` = l'identifiant de la version pour une fiche de moulinette).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : {purge : {n_purgees, embargo_seances, n_ecartes} ou None, carte_des_voisins : la carte ou
-      None, raisons : {purge, carte_des_voisins} (vides si mesurées)}.
+      None, origine_du_gain_70 : {jour, action, revente} ou None, effet_des_70 : l'effet relu ou None,
+      puissance_visee : la puissance ou None, raisons : {purge, carte_des_voisins, origine_du_gain_70, effet_des_70,
+      puissance_visee} (vides si mesurées)}.
       [rend: 1]
-    ⑥ TRAITEMENT — ① les lignes assemblées (`_resultats_assembles_de_l_envoi`) ; absentes → deux raisons · ② la ligne de
-      la version : la colonne CONTRATS.COLONNE_DES_RETIREES_PAR_LA_PURGE_70 lue comme un entier ≥ 0 (absente ou vide →
-      raison) · ③ la carte : `AFFICHER_LE_VERDICT.carte_des_reglages_voisins(lignes, id, VOISINAGE.csv, réglages du
-      voisinage du juge)`, les deux fichiers lus par leurs lecteurs (`PREPARER….lire_tableau`,
-      `COMMUN.lire_reglages_du_voisinage_du_juge`) ; toute erreur → raison.
+    ⑥ TRAITEMENT — ① les lignes assemblées (`_resultats_assembles_de_l_envoi`) ; absentes → une raison par clé · ② la
+      ligne de la version : la colonne CONTRATS.COLONNE_DES_RETIREES_PAR_LA_PURGE_70 lue comme un entier ≥ 0 (absente ou
+      vide → raison) · ③ la carte : `AFFICHER_LE_VERDICT.carte_des_reglages_voisins(lignes, id, VOISINAGE.csv, réglages
+      du voisinage du juge)`, les deux fichiers lus par leurs lecteurs (`PREPARER….lire_tableau`,
+      `COMMUN.lire_reglages_du_voisinage_du_juge`) ; toute erreur → raison · ④ (lot des manques du juge, 05-12-2026)
+      l'origine du gain des 70 % par `CONTRATS.origine_du_gain_70_de_la_ligne`, l'effet des 70 % par
+      `CONTRATS.effet_70_de_la_ligne` (les lecteurs du contrat, que l'écrivain JOUER_LES_VERSIONS emploie aussi) ·
+      ⑤ la puissance visée par `MODULE_COURBE_DU_COMPTE.puissance_visee(racine)` (lue AVANT la ligne : elle ne dépend
+      pas de la version).
     ⑦ UNITÉ — Opérations ; euros.
     ⑧ POURQUOI — A-1106 (« leur nombre est affiché ») ; A-1066 (« la carte des voisins reste AFFICHÉE comme diagnostic,
-      sans seuil couperet ») ; ces chiffres naissent sur les 70 % (moulinette) : la porte ne joue que les 30 %.
+      sans seuil couperet ») ; A-1081 (le jour, l'action et la revente au hasard « joués DES DEUX CÔTÉS de la
+      coupure ») ; A-1103 (le nombre de séances nécessaire, mesuré sur le gain des 70 %, AFFICHÉ) ; ces chiffres
+      naissent sur les 70 % (moulinette) : la porte ne joue que les 30 %.
     ⑨ CE QUI CLOCHE — ① `n_ecartes` est rendu None : la moulinette ne joue jamais la bande (`partie_de_reglage` le
       refuse) ; seul `n_purgees` voyage. ② L'embargo est celui de la colonne `embargo_seances` de la même ligne.
-    ⑩ EFFET — Lit trois fichiers.
+    ⑩ EFFET — Lit quatre fichiers (le fichier des seuils de R-505 v2 en attente, pour la puissance).
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    rendu = {"purge": None, "carte_des_voisins": None, "raisons": {"purge": "", "carte_des_voisins": ""}}
+    import MODULE_COURBE_DU_COMPTE as CC
+    p_visee, r_p = CC.puissance_visee(racine)
+    rendu = {"purge": None, "carte_des_voisins": None, "origine_du_gain_70": None, "effet_des_70": None,
+             "puissance_visee": p_visee,
+             "raisons": {"purge": "", "carte_des_voisins": "", "origine_du_gain_70": "", "effet_des_70": "",
+                         "puissance_visee": r_p}}
     lignes, r = _resultats_assembles_de_l_envoi(racine, fiche)
     if lignes is None:
-        rendu["raisons"] = {"purge": r, "carte_des_voisins": r}
+        rendu["raisons"].update(purge=r, carte_des_voisins=r, origine_du_gain_70=r, effet_des_70=r)
         return rendu
     ligne = next((l for l in lignes if l.get("id_version") == fiche.get("id")), None)
     if ligne is None:
         r = "version %s absente des résultats assemblés de sa chaîne" % fiche.get("id")
-        rendu["raisons"] = {"purge": r, "carte_des_voisins": r}
+        rendu["raisons"].update(purge=r, carte_des_voisins=r, origine_du_gain_70=r, effet_des_70=r)
         return rendu
+    # LOT DES MANQUES DU JUGE (05-12-2026) : l'origine du gain et la taille d'effet des 70 %, relues par les lecteurs du
+    # contrat (l'écrivain, JOUER_LES_VERSIONS, emploie les écritures du même contrat)
+    rendu["origine_du_gain_70"], rendu["raisons"]["origine_du_gain_70"] = C.origine_du_gain_70_de_la_ligne(ligne)
+    rendu["effet_des_70"], rendu["raisons"]["effet_des_70"] = C.effet_70_de_la_ligne(ligne)
     texte = (ligne.get(C.COLONNE_DES_RETIREES_PAR_LA_PURGE_70) or "").strip()
     if texte.isdigit():
         rendu["purge"] = {"n_purgees": int(texte), "embargo_seances": ligne.get("embargo_seances"), "n_ecartes": None}
@@ -738,8 +757,9 @@ def _hasard(racine, jeu, s_hasard):
       contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas.
     ⑨ CE QUI CLOCHE — ① `JUGE_DES_STRATEGIES.juger` (l'ancien juge) joue encore « valeur » et « date » : deux listes
       (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode : long sur les vraies données (non mesuré ici).
-      ③ `revendre` appelle encore `jouer_une_entree` ici (objectif infini, stop « aucun », échéance d) : une autre
-      mécanique que l'achat-sortie de la version, hors du périmètre de `mecanique_du_tirage` (lot E4-2).
+      ③ `revendre` vient de `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente` (lot des manques du juge, 05-12-2026 :
+      écrite une fois pour la porte et la moulinette) : une autre mécanique que l'achat-sortie de la version (objectif
+      infini, stop « aucun », échéance d), hors du périmètre de `mecanique_du_tirage` (lot E4-2).
     ⑩ EFFET — Exécute le module de positions.
     ⑪ TERMINAISON — Rend la main ; le nombre de tirages est borné par le seuil.
       [sort: non]
@@ -760,10 +780,10 @@ def _hasard(racine, jeu, s_hasard):
             decoupage=decoupage if mode == "meme_type" else None,
             # LA REVENTE AU HASARD (lot A) : la MÊME mécanique (`jouer_une_entree`, R-708), sans objectif (une cible
             # infinie, qu'aucun prix n'atteint) ni stop (`COMMUN.STOP_AUCUN`), vendue à la d-ième séance du calendrier ;
-            # au MÊME gain jugé que la stratégie, glissement compris (réunion 2, lot A × lot V, A-1068 (c), R-708)
-            revendre=lambda v, j, d: J.operation_au_gain_juge(
-                JS.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None,
-                                    jeu["recu"])),
+            # au MÊME gain jugé que la stratégie, glissement compris (réunion 2, lot A × lot V, A-1068 (c), R-708).
+            # Lot des manques du juge (05-12-2026) : écrite UNE fois, `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente`,
+            # que la moulinette appelle aussi pour le côté 70 % du tableau « D'OÙ VIENT LE GAIN » (A-1081)
+            revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu["recu"]),
             seances=(lecture or {}).get("seances")))
     return rendus
 
