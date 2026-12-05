@@ -20,7 +20,14 @@ CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve 
   ligne de seuil, la liste des fichiers du juge, le banc (« aucun », forte dérive) et le programme de la règle ; et
   (P1 à P6, lot essai-largeur du 05-12-2026, superviseur R-759 du 05-12-2026 à 03h58, §3) l'écrivain de la largeur
   d'ESSAI `poser_une_largeur_d_essai` (refus par liens, dépôt commun, ligne ; valeur hors des candidates), le contrôle
-  `largeur_d_essai_presente` et l'absence de tout appel de l'écrivain dans programmes/ (analyse ast).
+  `largeur_d_essai_presente` et l'absence de tout appel de l'écrivain dans programmes/ (analyse ast) ; et (lot C9a, 05-12-2026 ;
+  RELU de Cowork 949295b93, superviseur R-759 SUPERVISEUR_C9.md) : E2d-E2f le nombre de tirages (C9-22), E3c-E3d la borne
+  frontière/embargo de la période des tirages (C9-24), M1 la règle d'achat de la mécanique du tirage avec une lecture de
+  composition (C9-23, mécanique aussi employée par le juge pour les 30 %), P7 les cas A, C, D, H de l'attaque de Cowork
+  et la déclaration jetable (C9-20), P8 la garde de TRIER (largeur d'essai hors racine jetable), P9
+  `largeur_pour_une_epreuve` (SC-1), E11 un essai qui ne rejoue pas les versions d'un autre essai de l'idée (C9-21,
+  option 2 d'A-1309). Toutes ces épreuves partent de l'état « EN ATTENTE » qu'elles ÉCRIVENT dans leur copie
+  (`_poser_la_valeur`) : elles restent justes après `--fixer-la-largeur` (SC-1).
 ② CONTEXTE D'APPEL — À la main (local, < 2 min) ; sur GitHub par tests/LANCEMENT_DES_EPREUVES.json.
 ③ ENTRÉE — La racine d'un dépôt ou d'une copie ; les options.
 ④ CONDITIONS D'ENTRÉE — Sous la racine : programmes/, donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv,
@@ -33,7 +40,8 @@ CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve 
 ⑧ POURQUOI — R-731 (boucle d'épreuves), R-732 (un cas réel : E4 rejoue le refus RÉEL du regard unique mesuré par le
   superviseur, M0), R-734 (un contrôle qui n'a pas pu tourner ne rend jamais 0).
 ⑨ CE QUI CLOCHE — ① E2 et E3 éprouvent `condition_e4_2_70` sur un monde fabriqué, pas JOUER entier sur les 20 ans
-  (long : GitHub, RG et lots). ② E8 joue deux idées réduites du banc (monde de 600 séances) : il éprouve la colonne
+  (long : GitHub, RG et lots). ①bis M1 éprouve la mécanique du tirage avec UNE lecture fabriquée (« composition »,
+  « passages ») : la lecture réelle du lecteur unique porte d'autres clés, non lues par `achat_admis`. ② E8 joue deux idées réduites du banc (monde de 600 séances) : il éprouve la colonne
   « aucun » et la forte dérive sur un petit monde, pas la valeur de la dérive retenue.
 ⑩ EFFET — Écrit et efface des dossiers temporaires.
 ⑪ TERMINAISON — Rend la main ; chaque sous-processus est borné à 300 s.
@@ -275,8 +283,32 @@ def e2(M, racine):
     ok("E2c l'épreuve discrimine : au seuil 1/16, p70 serait autre", a16 != attendu, "%s contre %s" % (a16, attendu))
     ok("E2 p70 = appel direct sur les 70 % au gain jugé, seuil 1/N", r[CT.COLONNE_P70] == attendu,
        "écrit %r, attendu %r ; %d opérations des 70 %%" % (r[CT.COLONNE_P70], attendu, len(o70)))
-    ok("E2b p_hasard_70 et 199 tirages écrits", r[CT.COLONNE_P_HASARD_70] != "" and
-       r[CT.COLONNE_TIRAGES_HASARD_70] == C.TIRAGES_DU_FILTRE_LARGE, "%r" % (r,))
+    ok("E2b p_hasard_70 écrit et une case de tirages entière", r[CT.COLONNE_P_HASARD_70] != "" and
+       isinstance(r[CT.COLONNE_TIRAGES_HASARD_70], int), "%r" % (r,))
+    # C9-22 (lot C9a, 05-12-2026 ; RELU de Cowork 949295b93) : l'ancien E2b comparait la case à la constante ELLE-MÊME
+    # (199 → 19 ne mordait pas, N3 ; la constante écrite au lieu du compte non plus, N5). Trois propriétés à la place :
+    # (d) la résolution 1/(1+T) est STRICTEMENT sous la plus petite largeur candidate du banc (1/20 = 0,05 n'est pas
+    # < 0,05 : 19 rougit ; 1/200 = 0,005 passe) ; (e) la valeur décidée, 199 (A-1305 ⑥ : « les 199 tirages et p70 < 1/N
+    # à un seul endroit »), confrontée à UN littéral de l'épreuve ; (f) la case écrite est le nombre de tirages
+    # EXPLOITÉS que rend `mesurer_le_hasard` (JOUER, `m["tirages"]`), jamais la constante.
+    T_, Lmin = C.TIRAGES_DU_FILTRE_LARGE, min(M["B"].LARGEURS_DU_FILTRE_LARGE)
+    ok("E2d résolution 1/(1+tirages) strictement sous la plus petite largeur candidate", 1.0 / (1 + T_) < Lmin,
+       "1/(1+%r) = %.6g contre %r" % (T_, 1.0 / (1 + T_), Lmin))
+    ok("E2e nombre de tirages = 199, la valeur décidée (A-1305 ⑥)", T_ == 199, "%r" % (T_,))
+    import types as _types
+    vu = {}
+
+    def _mesurer_150(o, rendu):
+        """①mesure injectée ②E2f ③opérations, rendu ④— ⑤un dictionnaire ⑥p = 0,1 sur 150 tirages exploités ⑦—
+        ⑧un compte différent de la constante ⑨— ⑩relève l'appel ⑪rend. [rend: 1] [sort: non]"""
+        vu["appel"] = True
+        return {"raison": "", "valeur": 0.1, "tirages": 150}
+    C150 = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
+                                  tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard, mesurer_le_hasard=_mesurer_150)
+    r150 = JV.condition_e4_2_70(J, C150, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],
+                                CT)
+    ok("E2f tirages écrits = tirages EXPLOITÉS rendus par la mesure (150 injectés), jamais la constante",
+       vu.get("appel") is True and r150[CT.COLONNE_TIRAGES_HASARD_70] == 150, "%r" % (r150,))
 
 
 def e3(M, racine):
@@ -314,6 +346,31 @@ def e3(M, racine):
     p = JV.periode_des_signaux_70(set(dates), w["fr"], max(21, h), per)
     ok("E3b achats tirés : signal dans la période, aucune séance après la dernière lue", not hors and p is not None
        and p[1] <= per[1], "hors %s ; période %r ; %r" % (hors[:3], p, r.get(CT.COLONNE_RAISON_E4_2_70)))
+    # C9-24 (lot C9a, 05-12-2026 ; RELU de Cowork 949295b93) : E3b place la fin jouée 60 séances AVANT la frontière, la
+    # borne frontière/embargo ne joue donc jamais (N1 « non bornée par la frontière » et N2 « embargo ignoré » ne
+    # mordaient pas). (c) appel DIRECT avec une période jouée qui DÉPASSE la frontière et un embargo de 3 : la fin
+    # attendue est la séance de rang i_f − 3 − 1, CALCULÉE ICI (i_f = première séance qui ne précède pas la frontière) ;
+    # (d) E3 refait sur les cours NON coupés, période jouée = toutes les séances : aucun signal tiré à un rang ≥ i_f − bande.
+    i_f2 = next(i for i, d in enumerate(dates) if d >= w["fr"])
+    pc = JV.periode_des_signaux_70(set(dates), w["fr"], 3, (dates[0], dates[-1]))
+    ok("E3c période des signaux : fin = séance de rang frontière − 3 − 1 quand la période jouée dépasse la frontière",
+       pc == (dates[0], dates[i_f2 - 3 - 1]), "rendu %r ; attendu %r" % (pc, (dates[0], dates[i_f2 - 3 - 1])))
+    bande = J.coupure_70_30(J.operations_au_gain_juge(ops), set(dates), horizon=h, frontiere=w["fr"],
+                            rendre_les_operations=True)["embargo_seances"]
+    rang = {d: i for i, d in enumerate(dates)}
+    tires = []
+    e_entier, a_entier = C.mecanique_du_tirage(w["JS"], cours, tp, sl, h, w["MP"], None, None, None, None, seances=dates)
+
+    def e_d(v, j):
+        """①achat instrumenté ②E3d ③v, j ④— ⑤opération ⑥relève le rang du signal ⑦— ⑧C9-24 ⑨— ⑩relève ⑪rend.
+        [rend: 1] [sort: non]"""
+        tires.append(rang[cours[v][j - 1]["date"]])
+        return e_entier(v, j)
+    rd = JV.condition_e4_2_70(J, C, ops, set(dates), h, w["fr"], (dates[0], dates[-1]), 16, cours, sorted(cours), e_d,
+                              a_entier, w["dec"], CT)
+    ok("E3d cours NON coupés, période jouée entière : aucun signal tiré à un rang ≥ frontière − bande (%s séances)" % bande,
+       tires and max(tires) < i_f2 - int(bande), "%d tirés ; rang max %s ; borne %d ; %r" % (
+           len(tires), max(tires) if tires else None, i_f2 - int(bande), rd.get(CT.COLONNE_RAISON_E4_2_70)))
 
 
 def e4(M, racine):
@@ -389,9 +446,9 @@ def e5(M, racine):
         tmp = tempfile.mkdtemp(prefix="e42_tri_")
         try:
             os.makedirs(os.path.join(tmp, "donnees"))
-            src = open(os.path.join(racine, CT.SEUILS_EN_ATTENTE_DU_REGISTRE), encoding="utf-8").read()
-            src = src.replace('hasard_filtre_large_70,"EN ATTENTE DU BANC (A-1301)"', 'hasard_filtre_large_70,"%s"' % seuils)
-            open(os.path.join(tmp, CT.SEUILS_EN_ATTENTE_DU_REGISTRE), "w", encoding="utf-8").write(src)
+            shutil.copy(os.path.join(racine, CT.SEUILS_EN_ATTENTE_DU_REGISTRE),
+                        os.path.join(tmp, CT.SEUILS_EN_ATTENTE_DU_REGISTRE))
+            _poser_la_valeur(os.path.join(tmp, CT.SEUILS_EN_ATTENTE_DU_REGISTRE), seuils)
             f_out = os.path.join(tmp, "TRI.csv")
             av = (T.lire_le_critere, T.lire_les_resultats, T.frontiere_attendue, sys.argv)
             T.lire_le_critere = lambda r: (cond, T.STATUT_PROVISOIRE, "épreuve")
@@ -420,8 +477,14 @@ def e6(M, racine):
     t = J.table_des_seuils_en_attente(racine)
     ill = [c for c, v in t.items() if v.get("valeur") == "ILLISIBLE"]
     ok("E6a aucune clé ILLISIBLE, la clé du filtre présente", not ill and "hasard_filtre_large_70" in t, str(ill))
-    ok("E6b PBO lisible (0,30), largeur refusée tant qu'elle attend",
-       J.seuil_de_la_loi(t, "surapprentissage_maximum")[0] == 0.3 and C.largeur_du_filtre_large(racine)[0] is None)
+    # SC-1 (lot C9a) : la vraie ligne attend (largeur refusée) OU porte une candidate écrite par --fixer-la-largeur
+    lu_v, _r = C.largeur_du_filtre_large(racine)
+    vraie = t.get("hasard_filtre_large_70", {}).get("valeur", "")
+    ok("E6b PBO lisible (0,30) ; largeur refusée tant qu'elle attend, sinon une candidate du banc",
+       J.seuil_de_la_loi(t, "surapprentissage_maximum")[0] == 0.3
+       and ((vraie.startswith("EN ATTENTE") and lu_v is None)
+            or (lu_v is not None and any(abs(lu_v - L) < 1e-12 for L in M["B"].LARGEURS_DU_FILTRE_LARGE))),
+       "%r %r" % (vraie[:40], lu_v))
 
 
 def e7(M, racine):
@@ -495,6 +558,7 @@ def e9(M, racine):
     try:
         shutil.copytree(os.path.join(racine, "programmes"), os.path.join(tmp, "programmes"))
         shutil.copytree(os.path.join(racine, "donnees"), os.path.join(tmp, "donnees"))
+        _poser_la_valeur(os.path.join(tmp, SEUILS_REL), VALEUR_EN_ATTENTE_REELLE)    # SC-1 : l'état écrit, lot C9a
         sortie = os.path.join(tmp, "SORTIE.txt")
         with open(sortie, "w", encoding="utf-8") as f:
             for n, d in enumerate(socle + [_idee(B, 0.2, "base", tous)]):
@@ -508,6 +572,55 @@ def e9(M, racine):
            c1 == 0 and lu == 0.5 and c2 == 1 and open(f_s, "rb").read() == apres, "codes %r %r, lu %r" % (c1, c2, lu))
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
+
+
+def m1(M, racine):
+    """M1 — LA MÉCANIQUE DU TIRAGE avec une lecture de COMPOSITION (C9-23, lot C9a, 05-12-2026 ; RELU de Cowork
+    949295b93 : toutes les épreuves jouaient `lecture=None`, où `achat_admis` rend toujours vrai — N4, la règle d'achat
+    neutralisée, ne mordait pas). La même mécanique sert au juge pour les 30 % (JUGER_UNE_FICHE) : c'est sa section.
+    ①éprouver ②main ③modules ④— ⑤aucune ⑥une lecture fabriquée sort trois valeurs de l'indice entre les rangs 300 et
+    599 ; (a) `admis` faux dehors, vrai dedans ; (b) aucun achat TIRÉ hors indice, et (d) sans la règle on en tirerait ;
+    (c) E10 refait avec cette lecture : mêmes tirages par la mécanique et par la règle du juge appelée directement
+    ⑦— ⑧R-708 : une seule règle d'achat ⑨la lecture est fabriquée (⑨ ①bis de l'en-tête) ⑩écrit ⑪rend. [rend: 0] [sort: non]"""
+    J, C = M["J"], M["C"]
+    w = _monde(M, racine)
+    JS, MP, dates, cours = w["JS"], w["MP"], w["dates"], w["monde"]["cours"]
+    vals = sorted(cours)
+    sortis = vals[:3]
+    passages = {v: ([(dates[0], dates[299]), (dates[600], None)] if v in sortis else [(dates[0], None)]) for v in vals}
+    lecture = {"composition": True, "passages": passages}
+    rang = {d: i for i, d in enumerate(dates)}
+    _e, adm = C.mecanique_du_tirage(JS, cours, 0.04, 0.03, 10, MP, lecture, None, None, None, seances=dates)
+    v0 = sortis[0]
+    j_hors = next(j for j, b in enumerate(cours[v0]) if 300 <= rang[b["date"]] <= 599)
+    j_dans = next(j for j, b in enumerate(cours[v0]) if rang[b["date"]] < 300 and j > 0)
+    ok("M1a admis : faux pour une valeur hors de l'indice ce jour-là, vrai dedans",
+       adm(v0, j_hors) is False and adm(v0, j_dans) is True and adm(vals[-1], j_hors) is True,
+       "%r %r %r" % (adm(v0, j_hors), adm(v0, j_dans), adm(vals[-1], j_hors)))
+    ops = [dict(J.operation_au_gain_juge(o)) for o in _ops_brutes(w, 0.04, 0.03, 10)][:60]
+    e0, _a0 = C.mecanique_du_tirage(JS, cours, 0.04, 0.03, 10, MP, None, None, None, None, seances=dates)
+
+    def tirage(regle):
+        """①tirer en relevant les achats ②M1 ③la règle d'achat ④— ⑤(rendu, achats hors indice) ⑥achat instrumenté
+        ⑦— ⑧C9-23 ⑨— ⑩— ⑪rend. [rend: 2] [sort: non]"""
+        hors = []
+
+        def e_i(v, j):
+            """①achat relevé ②tirage ③v, j ④— ⑤opération ⑥relève un achat hors indice ⑦— ⑧— ⑨— ⑩relève ⑪rend.
+            [rend: 1] [sort: non]"""
+            if not JS.dans_l_indice(passages[v], cours[v][j]["date"]):
+                hors.append((v, cours[v][j]["date"]))
+            return e0(v, j)
+        return C.tirer_le_jour_au_hasard(ops, cours, vals, e_i, regle, None, w["dec"], 40), hors
+    r_m, hors_m = tirage(adm)
+    _r_s, hors_s = tirage(lambda v, j: True)
+    ok("M1b aucun achat tiré hors de l'indice par la mécanique du tirage", r_m and not hors_m,
+       "%d hors indice %s" % (len(hors_m), hors_m[:3]))
+    ok("M1d l'épreuve discrimine : sans la règle d'achat, des achats hors indice seraient tirés", len(hors_s) > 0,
+       "%d" % len(hors_s))
+    r_d, _h = tirage(lambda v, j: JS.achat_admis(v, cours[v], j, lecture))
+    ok("M1c E10 avec lecture : mêmes tirages par la mécanique et par la règle du juge appelée directement", r_m == r_d,
+       "%d opérations" % len(ops))
 
 
 def e10(M, racine):
@@ -542,15 +655,42 @@ SEUILS_REL = os.path.join("donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.c
 REGLAGES_REL = os.path.join("donnees", "REGLAGES_DU_REGISTRE_DES_ESSAIS.csv")
 
 
-def _copie_jetable(racine, avec_reglages=False):
-    """Fabrique une racine jetable portant le VRAI fichier des seuils (copié, pas lié). ①fabriquer ②P1-P6 ③racine,
-    avec_reglages ④le vrai fichier existe ⑤le chemin ⑥mkdtemp, copier ⑦— ⑧R-732 : le vrai fichier, ligne « EN ATTENTE »
-    ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 1] [sort: non]"""
+VALEUR_EN_ATTENTE_REELLE = "EN ATTENTE DU BANC (A-1301)"
+
+
+def _poser_la_valeur(chemin, valeur):
+    """Écrit `valeur` dans la case « valeur » de la ligne de la largeur d'un fichier des seuils (source gardée).
+    ①fabriquer un état ②_copie_jetable, E5, E9, P6, P8, P9 ③chemin, valeur ④une ligne exactement ⑤aucune ⑥lecture csv,
+    réécriture de la seule ligne ⑦— ⑧SC-1 (lot C9a) : les épreuves partent d'un état ÉCRIT par elles (« EN ATTENTE » ou un
+    nombre), jamais du vrai fichier tel qu'il est — qui sera chiffré après `--fixer-la-largeur` ⑨— ⑩écrit le fichier
+    ⑪rend ou lève AssertionError. [rend: 0] [sort: non]"""
+    import csv
+    import io
+    lignes = open(chemin, encoding="utf-8", newline="").read().split("\n")
+    rangs = [i for i, l in enumerate(lignes) if l.startswith("hasard_filtre_large_70,")]
+    assert len(rangs) == 1, rangs
+    champs = next(csv.reader([lignes[rangs[0]]]))
+    champs[1] = valeur
+    f = io.StringIO()
+    csv.writer(f, lineterminator="").writerow(champs)
+    lignes[rangs[0]] = f.getvalue()
+    open(chemin, "w", encoding="utf-8", newline="").write("\n".join(lignes))
+
+
+def _copie_jetable(racine, avec_reglages=False, declarer=True):
+    """Fabrique une racine jetable portant le VRAI fichier des seuils (copié, pas lié), ligne de la largeur remise à
+    « EN ATTENTE DU BANC (A-1301) », et DÉCLARÉE jetable. ①fabriquer ②P1-P9 ③racine, avec_reglages, declarer ④le vrai
+    fichier existe ⑤le chemin ⑥mkdtemp, copier, `_poser_la_valeur`, `declarer_une_racine_jetable` (lot C9a) ⑦— ⑧R-732 :
+    le vrai fichier ; SC-1 : l'état « EN ATTENTE » écrit, pas supposé ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 1] [sort: non]"""
     d = tempfile.mkdtemp(prefix="largeur_essai_")
     os.makedirs(os.path.join(d, "donnees"))
     shutil.copy(os.path.join(racine, SEUILS_REL), os.path.join(d, SEUILS_REL))
+    _poser_la_valeur(os.path.join(d, SEUILS_REL), VALEUR_EN_ATTENTE_REELLE)
     if avec_reglages:
         shutil.copy(os.path.join(racine, REGLAGES_REL), os.path.join(d, REGLAGES_REL))
+    if declarer:
+        import BANC_DES_STRATEGIES_SIMULEES as B_
+        B_.declarer_une_racine_jetable(d)
     return d
 
 
@@ -580,7 +720,7 @@ def p1(M, racine):
     B, C2, J = M["B"], M["C"], M["J"]
     d = _copie_jetable(racine)
     try:
-        avant = J.table_des_seuils_en_attente(racine)["hasard_filtre_large_70"]["source"]
+        avant = J.table_des_seuils_en_attente(d)["hasard_filtre_large_70"]["source"]
         lu = B.poser_une_largeur_d_essai(d)
         ligne = J.table_des_seuils_en_attente(d)["hasard_filtre_large_70"]
         ok("P1 copie neuve sans .git : largeur relue = LARGEUR_D_ESSAI (%r), source « MARQUE — avant : <ancienne> »"
@@ -612,11 +752,13 @@ def p2(M, racine):
         h0 = _sha(f_cible)
         os.makedirs(os.path.join(d, "s", "donnees"))
         os.symlink(f_cible, os.path.join(d, "s", SEUILS_REL))
+        B.declarer_une_racine_jetable(os.path.join(d, "s"))
         r = _refuse(B, os.path.join(d, "s"))
         ok("P2 fichier des seuils LIEN SYMBOLIQUE : refus, cible intacte", r is not None and "LIEN SYMBOLIQUE" in r
            and _sha(f_cible) == h0, r)
         os.makedirs(os.path.join(d, "h", "donnees"))
         os.link(f_cible, os.path.join(d, "h", SEUILS_REL))
+        B.declarer_une_racine_jetable(os.path.join(d, "h"))
         r = _refuse(B, os.path.join(d, "h"))
         ok("P2b fichier des seuils LIEN DUR : refus, cible intacte", r is not None and "LIEN DUR" in r
            and _sha(f_cible) == h0, r)
@@ -625,6 +767,7 @@ def p2(M, racine):
         f_cible2 = os.path.join(cible2, SEUILS_REL)
         os.makedirs(os.path.join(d, "dl"))
         os.symlink(os.path.join(cible2, "donnees"), os.path.join(d, "dl", "donnees"))
+        B.declarer_une_racine_jetable(os.path.join(d, "dl"))
         r = _refuse(B, os.path.join(d, "dl"))
         ok("P2c dossier donnees/ LIÉ : refus (chemin réel hors de la racine), cible intacte", r is not None
            and "sort de la racine" in r and _sha(f_cible2) == h0, r)
@@ -657,14 +800,15 @@ def p3(M, racine):
         h0 = _sha(f)
         os.makedirs(os.path.join(d, "sous", "donnees"))
         shutil.copy(f, os.path.join(d, "sous", SEUILS_REL))
-        ok("P3 dépôt fabriqué", _git(d, "init", "-q") == 0 and _git(d, "remote", "add", distant, adresse) == 0
-           and TR._depot_commun(d)[0] is True, TR._depot_commun(d))
+        ok("P3 dépôt fabriqué, déclaré jetable APRÈS git init (lot C9a)", _git(d, "init", "-q") == 0
+           and _git(d, "remote", "add", distant, adresse) == 0 and TR._depot_commun(d)[0] is True
+           and bool(B.declarer_une_racine_jetable(d)) and B.racine_jetable(d)[0] is True, TR._depot_commun(d))
         r = _refuse(B, d)
         ok("P3a origine = le dépôt commun : refus, fichier intact", r is not None and "dépôt commun" in r
            and _sha(f) == h0, r)
         r = _refuse(B, os.path.join(d, "sous"))
-        ok("P3b racine SANS .git posée DANS ce dépôt : refus (rev-parse remonte)", r is not None
-           and "dépôt commun" in r, r)
+        ok("P3b racine SANS .git posée DANS ce dépôt : refus (rev-parse remonte : SOUS-DOSSIER, non jetable)",
+           r is not None and "SOUS-DOSSIER" in r, r)
         nu = tempfile.mkdtemp(prefix="largeur_essai_nu_")
         try:
             _git(d, "remote", "set-url", distant, nu)
@@ -684,6 +828,7 @@ def p3(M, racine):
                 "".join(lignes).rstrip("\n") + "\ndepot_des_regards,%s,épreuve,épreuve\n" % nu3)
             _git(d3, "init", "-q")
             _git(d3, "remote", "add", distant, nu3)
+            B.declarer_une_racine_jetable(d3)
             r = _refuse(B, d3)
             ok("P3e dépôt fabriqué comme la RG (réglages = son nu local, origine = ce nu ; _depot_commun %s) : accepté"
                % TR._depot_commun(d3)[0], r is None and TR._depot_commun(d3)[0] is True, r)
@@ -694,6 +839,7 @@ def p3(M, racine):
         d2 = _copie_jetable(racine)
         try:
             _git(d2, "init", "-q")
+            B.declarer_une_racine_jetable(d2)
             r = _refuse(B, d2)
             ok("P3d dépôt git SANS fichier des réglages lisible : refus (on ne sait pas)", r is not None
                and "ne se lit pas" in r, r)
@@ -741,26 +887,37 @@ def p4(M, racine):
 
 
 NOM_DE_L_ECRIVAIN_D_ESSAI = "poser_une_largeur_d_essai"
+# LES ENTRÉES D'ÉPREUVE (lot C9a, 05-12-2026) : l'écrivain d'essai, la fonction de SC-1 qui l'appelle, et la déclaration
+# jetable. Aucune n'est appelée par un programme de programmes/ ; dans le banc, elles ne s'appellent qu'entre elles.
+ENTREES_D_EPREUVE = (NOM_DE_L_ECRIVAIN_D_ESSAI, "largeur_pour_une_epreuve", "declarer_une_racine_jetable")
+FICHIER_DU_BANC = "BANC_DES_STRATEGIES_SIMULEES.py"
 
 
 def appels_de_l_ecrivain_d_essai(dossier_programmes):
-    """Rend chaque appel (ou référence) à l'écrivain d'essai dans les programmes, hors de sa définition.
-    ①relever ②P5 ③le dossier programmes/ ④— ⑤la liste [(fichier, ligne)] ⑥ast de chaque *.py : un nom, un attribut
-    ou un texte EXACTEMENT égal au nom de l'écrivain (getattr compris), hors du `def` lui-même ⑦— ⑧condition ③ : c'est
-    la seule voie d'une largeur d'essai vers une racine de production SANS .git (la moulinette, A-861) ⑨un appel
-    construit (texte assemblé) n'est pas vu ⑩lit ⑪rend. [rend: 1] [sort: non]"""
+    """Rend chaque appel (ou référence) à une entrée d'épreuve dans les programmes, hors des définitions de ces entrées.
+    ①relever ②P5 ③le dossier programmes/ ④— ⑤la liste [(fichier, ligne, nom)] ⑥ast de chaque *.py : un nom, un
+    attribut, un texte ou un alias EXACTEMENT égal à l'un des `ENTREES_D_EPREUVE` (getattr compris) ; dans le banc, une
+    référence située DANS le corps d'une de ces entrées est permise (`largeur_pour_une_epreuve` appelle l'écrivain) ⑦—
+    ⑧condition ③ du superviseur du 05-12-2026 à 03h58 : c'est la seule voie d'une largeur d'essai vers une racine de
+    production SANS .git (la moulinette, A-861) ; lot C9a : la déclaration jetable non plus ne sert qu'aux épreuves
+    ⑨un appel construit (texte assemblé) n'est pas vu ⑩lit ⑪rend. [rend: 1] [sort: non]"""
     import ast
     trouves = []
     for nom in sorted(os.listdir(dossier_programmes)):
         if not nom.endswith(".py"):
             continue
         arbre = ast.parse(open(os.path.join(dossier_programmes, nom), encoding="utf-8").read(), filename=nom)
+        permis = [(n.lineno, n.end_lineno) for n in ast.walk(arbre) if nom == FICHIER_DU_BANC
+                  and isinstance(n, ast.FunctionDef) and n.name in ENTREES_D_EPREUVE]
         for n in ast.walk(arbre):
-            if (isinstance(n, ast.Name) and n.id == NOM_DE_L_ECRIVAIN_D_ESSAI) \
-                    or (isinstance(n, ast.Attribute) and n.attr == NOM_DE_L_ECRIVAIN_D_ESSAI) \
-                    or (isinstance(n, ast.Constant) and n.value == NOM_DE_L_ECRIVAIN_D_ESSAI) \
-                    or (isinstance(n, ast.alias) and n.name == NOM_DE_L_ECRIVAIN_D_ESSAI):
-                trouves.append((nom, getattr(n, "lineno", 0)))
+            for cle in ENTREES_D_EPREUVE:
+                if (isinstance(n, ast.Name) and n.id == cle) \
+                        or (isinstance(n, ast.Attribute) and n.attr == cle) \
+                        or (isinstance(n, ast.Constant) and n.value == cle) \
+                        or (isinstance(n, ast.alias) and n.name == cle):
+                    ligne = getattr(n, "lineno", 0)
+                    if not any(a <= ligne <= b for a, b in permis):
+                        trouves.append((nom, ligne, cle))
     return trouves
 
 
@@ -774,11 +931,11 @@ def p5(M, racine):
     for nom in sorted(os.listdir(prog)):
         if nom.endswith(".py"):
             arbre = ast.parse(open(os.path.join(prog, nom), encoding="utf-8").read())
-            defs += [(nom, n.lineno) for n in ast.walk(arbre)
-                     if isinstance(n, ast.FunctionDef) and n.name == NOM_DE_L_ECRIVAIN_D_ESSAI]
+            defs += [(nom, n.name) for n in ast.walk(arbre)
+                     if isinstance(n, ast.FunctionDef) and n.name in ENTREES_D_EPREUVE]
     appels = appels_de_l_ecrivain_d_essai(prog)
-    ok("P5 aucun appel de « %s » dans programmes/ (ast) ; une seule définition, dans le banc"
-       % NOM_DE_L_ECRIVAIN_D_ESSAI, not appels and [n for n, _ in defs] == ["BANC_DES_STRATEGIES_SIMULEES.py"],
+    ok("P5 aucun appel de %s dans programmes/ hors du banc (ast) ; une seule définition de chacune, dans le banc"
+       % (ENTREES_D_EPREUVE,), not appels and sorted(defs) == sorted((FICHIER_DU_BANC, e) for e in ENTREES_D_EPREUVE),
        "appels %s · définitions %s" % (appels, defs))
 
 
@@ -788,14 +945,13 @@ def p6(M, racine):
     ⑦probabilité ⑧condition ④ : la fuite se voit deux fois ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
     B = M["B"]
     r0 = B.largeur_d_essai_presente(racine)
-    ok("P6 le vrai fichier des seuils (« EN ATTENTE ») : pas une largeur d'essai", r0[0] is False, r0)
+    ok("P6 le vrai fichier des seuils (« EN ATTENTE », ou chiffré par --fixer-la-largeur) : pas une largeur d'essai",
+       r0[0] is False, r0)
     texte_essai = ("%.2f" % B.LARGEUR_D_ESSAI).replace(".", ",")
     for v, attendu in (("0,50", False), (texte_essai, True)):
         d = _copie_jetable(racine)
         try:
-            t = open(os.path.join(d, SEUILS_REL), encoding="utf-8").read()
-            open(os.path.join(d, SEUILS_REL), "w", encoding="utf-8").write(
-                t.replace('hasard_filtre_large_70,"EN ATTENTE DU BANC (A-1301)"', 'hasard_filtre_large_70,"%s"' % v, 1))
+            _poser_la_valeur(os.path.join(d, SEUILS_REL), v)
             r = B.largeur_d_essai_presente(d)
             ok("P6 « %s » SANS marque : largeur d'essai = %s" % (v, attendu), r[0] is attendu
                and M["C"].largeur_du_filtre_large(d)[0] is not None, r)
@@ -803,8 +959,310 @@ def p6(M, racine):
             shutil.rmtree(d, ignore_errors=True)
 
 
+# ═══ P7 à P9, E11 — LOT C9a (05-12-2026 ; RELU de Cowork 949295b93, défauts C9-20, C9-21, SC-1 ; superviseur R-759
+# SUPERVISEUR_C9.md ; A-1309). ═══
+IDENTITE_GIT = ("-c", "user.name=epreuve-e42", "-c", "user.email=epreuve@invalid", "-c", "commit.gpgsign=false")
+
+
+def _sortie_git(d, *args):
+    """①git jetable, sortie ②P7 ③dossier, arguments ④— ⑤(code, sortie) ⑥comme `_git` ⑦— ⑧lire `status` ⑨— ⑩lance git
+    ⑪rend ; 60 s au plus. [rend: 2] [sort: non]"""
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    r = subprocess.run(["git", "-C", d] + list(args), capture_output=True, text=True, timeout=60, env=env)
+    return r.returncode, r.stdout
+
+
+def _vrai_depot_fabrique(racine, ou, fichiers_en_plus=None):
+    """Fabrique un dépôt git qui JOUE le vrai dépôt : les vrais seuils (ligne « EN ATTENTE »), les vrais réglages (qui
+    nomment l'adresse GitHub du dépôt commun), un commit. ①fabriquer ②P7 ③racine, dossier, {nom : texte} à engager en
+    plus ④git ⑤le chemin ⑥copier sans déclarer, init, add, commit ⑦— ⑧R-732 : les vrais fichiers ; un VRAI clone porte
+    toujours un commit ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 1] [sort: non]"""
+    os.makedirs(os.path.join(ou, "donnees"))
+    shutil.copy(os.path.join(racine, SEUILS_REL), os.path.join(ou, SEUILS_REL))
+    _poser_la_valeur(os.path.join(ou, SEUILS_REL), VALEUR_EN_ATTENTE_REELLE)
+    shutil.copy(os.path.join(racine, REGLAGES_REL), os.path.join(ou, REGLAGES_REL))
+    for nom, texte in (fichiers_en_plus or {}).items():
+        open(os.path.join(ou, nom), "w", encoding="utf-8").write(texte)
+    _git(ou, "init", "-q")
+    _git(ou, "add", "-A")
+    _git(ou, *(IDENTITE_GIT + ("commit", "-q", "-m", "vrai dépôt joué")))
+    return ou
+
+
+def p7(M, racine):
+    """P7 — C9-20 : les cas A, C, D, H de l'attaque de Cowork (attaques_s8/attaque_fuite.py, RELU 949295b93 : tous
+    ÉCRITS avant le lot C9a) sont REFUSÉS, fichier et arbre intacts ; P7b la déclaration refuse un vrai clone (il porte un
+    commit) et une copie posée dans un clone ; P7c une marque ENGAGÉE à la racine d'un dépôt (même au bon chemin) ne
+    vaut rien ; P7d une copie (cp -r) d'une racine jetable ne l'est pas ; P7e déclarer un sous-dossier ne marque pas le
+    dépôt. ①éprouver ②main ③M, racine ④git, les vrais réglages nomment une adresse « ://github.com/ » ⑤aucune ⑥fabriquer
+    le dépôt joué X, le cloner (origine locale ; « upstream » = l'adresse ; www.github.com), poser ⑦— ⑧C9-20 : « une
+    adresse ne dit pas jetable » ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
+    B = M["B"]
+    _C2, _J, TR = B._modules_de_l_ecrivain_d_essai()
+    adresse = TR._reglage(racine, "depot_des_regards", TR.ADRESSE)[0]["valeur"]
+    w = tempfile.mkdtemp(prefix="largeur_essai_fuite_")
+    try:
+        X = _vrai_depot_fabrique(racine, os.path.join(w, "X"))
+        A, Cc, D = os.path.join(w, "A"), os.path.join(w, "C"), os.path.join(w, "D")
+        www = adresse.replace("://github.com/", "://www.github.com/", 1)
+        ok("P7 fabrication : clones A (origine locale), C (« upstream » = l'adresse du dépôt commun), D (www.github.com)",
+           _git(w, "clone", "-q", X, A) == 0 and _git(w, "clone", "-q", "-o", "upstream", X, Cc) == 0
+           and _git(Cc, "remote", "set-url", "upstream", adresse) == 0 and _git(w, "clone", "-q", X, D) == 0
+           and _git(D, "remote", "set-url", "origin", www) == 0 and www != adresse, www != adresse)
+        H = os.path.join(A, "sous")
+        os.makedirs(os.path.join(H, "donnees"))
+        shutil.copy(os.path.join(A, SEUILS_REL), os.path.join(H, SEUILS_REL))
+        shutil.copy(os.path.join(A, REGLAGES_REL), os.path.join(H, REGLAGES_REL))
+        for nom, d in (("A clone, origine = chemin local", A), ("C clone, adresse GitHub sous « upstream »", Cc),
+                       ("D clone, origine www.github.com", D), ("H copie sans .git posée DANS le clone A", H)):
+            h0 = _sha(os.path.join(d, SEUILS_REL))
+            r = _refuse(B, d)
+            st = _sortie_git(d, "status", "--porcelain")[1]
+            ok("P7 cas %s : refus (non déclarée jetable), fichier intact, rien de modifié au clone" % nom,
+               r is not None and "NON DÉCLARÉE JETABLE" in r and _sha(os.path.join(d, SEUILS_REL)) == h0
+               and "M " not in st and " M" not in st, (r or "ÉCRIT")[:160] + " | status " + st[:80])
+        r = None
+        try:
+            B.declarer_une_racine_jetable(A)
+        except B.LargeurDEssaiRefusee as ex:
+            r = str(ex)
+        ok("P7b déclarer jetable un VRAI clone (il porte un commit) : refus, aucune marque", r is not None
+           and "porte déjà un commit" in r and B.racine_jetable(A)[0] is False, r)
+        r = None
+        try:
+            B.declarer_une_racine_jetable(H)
+        except B.LargeurDEssaiRefusee as ex:
+            r = str(ex)
+        ok("P7b déclarer jetable une copie posée DANS un clone : refus (sous-dossier)", r is not None
+           and "SOUS-DOSSIER" in r and B.racine_jetable(H)[0] is False, r)
+        # P7c : la marque ENGAGÉE à la racine d'un dépôt, au chemin même du clone : ignorée dans un dépôt git
+        K = os.path.join(w, "K")
+        X2 = _vrai_depot_fabrique(racine, os.path.join(w, "X2"),
+                                  {B.NOM_DE_LA_MARQUE_JETABLE: os.path.realpath(w) + os.sep + "K\n"})
+        _git(w, "clone", "-q", X2, K)
+        r = _refuse(B, K)
+        ok("P7c clone dont la marque est ENGAGÉE à sa racine, au bon chemin : non jetable, refus",
+           os.path.isfile(os.path.join(K, B.NOM_DE_LA_MARQUE_JETABLE)) and B.racine_jetable(K)[0] is False
+           and r is not None and "NON DÉCLARÉE JETABLE" in r, (B.racine_jetable(K), r))
+        # P7d : cp -r d'une racine jetable sans git → la marque nomme l'ancienne racine
+        J0 = _copie_jetable(racine)
+        J1 = os.path.join(w, "J1")
+        try:
+            shutil.copytree(J0, J1)
+            r = _refuse(B, J1)
+            ok("P7d copie (cp -r) d'une racine jetable : la marque nomme l'ancienne, refus", B.racine_jetable(J0)[0] is True
+               and B.racine_jetable(J1)[0] is False and r is not None and "NON DÉCLARÉE JETABLE" in r,
+               (B.racine_jetable(J1), r))
+        finally:
+            shutil.rmtree(J0, ignore_errors=True)
+        # P7e : un dépôt NEUF non déclaré ; déclarer son sous-dossier → refus, et le dépôt reste non jetable
+        G = os.path.join(w, "G")
+        os.makedirs(os.path.join(G, "sous"))
+        _git(G, "init", "-q")
+        r = None
+        try:
+            B.declarer_une_racine_jetable(os.path.join(G, "sous"))
+        except B.LargeurDEssaiRefusee as ex:
+            r = str(ex)
+        ok("P7e déclarer le sous-dossier d'un dépôt neuf : refus, le dépôt n'est PAS marqué", r is not None
+           and B.racine_jetable(G)[0] is False, (r, B.racine_jetable(G)))
+    finally:
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def _trier(M, d, lignes, cond=(("gain_net_euros_70", ">", 0.0),)):
+    """Lance `main` de TRIER sur la racine `d` (seuils et tableaux déjà écrits), lectures du critère, des résultats et
+    de la frontière remplacées comme en E5. ①lancer ②P8, P9, E11 ③modules, racine, lignes, critère ④`d` porte les seuils
+    ⑤(code, fichier écrit ?, sortie, lignes écrites) ⑥sys.argv, sortie capturée ⑦— ⑧le vrai `main`, ses gardes comprises
+    ⑨— ⑩écrit TRI.csv sous `d` ⑪rend. [rend: 4] [sort: non]"""
+    import contextlib
+    import csv
+    import io
+    T = M["T"]
+    f_out = os.path.join(d, "TRI.csv")
+    if os.path.exists(f_out):
+        os.remove(f_out)
+    av = (T.lire_le_critere, T.lire_les_resultats, T.frontiere_attendue, sys.argv)
+    T.lire_le_critere = lambda r: (list(cond), T.STATUT_PROVISOIRE, "épreuve")
+    T.lire_les_resultats = lambda f, c: lignes
+    T.frontiere_attendue = lambda r, l: "2019-01-02"
+    sys.argv = ["TRIER", d, f_out, os.path.join(d, "R.csv")]
+    tampon = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(tampon):
+            code = T.main()
+    finally:
+        T.lire_le_critere, T.lire_les_resultats, T.frontiere_attendue, sys.argv = av
+    ecrites = list(csv.DictReader(open(f_out, encoding="utf-8"))) if os.path.exists(f_out) else []
+    return code, os.path.exists(f_out), tampon.getvalue(), ecrites
+
+
+def p8(M, racine):
+    """P8 — la garde de TRIER (lot C9a ; C9-20, résiduel « tri le même jour qu'une fuite ») : une largeur d'ESSAI dans une
+    racine NON déclarée jetable → ARRÊT, rien d'écrit ; la même, posée dans une racine déclarée → tri ; une COPIE (cp -r)
+    de cette racine → ARRÊT ; une vraie largeur chiffrée sans marque, racine non déclarée → tri (la production).
+    ①éprouver ②main ③M, racine ④— ⑤aucune ⑥`_trier` ⑦— ⑧la marque dit à TRIER s'il tourne dans une copie ⑨— ⑩écrit sous
+    /tmp ⑪rend. [rend: 0] [sort: non]"""
+    B, CT = M["B"], M["CT"]
+    lignes = [_ligne_tri(CT, id_version="V%d" % i, empreinte_des_reglages="e%d" % i, versions_dans_l_essai="3")
+              for i in range(3)]
+    texte_essai = ("%.2f" % B.LARGEUR_D_ESSAI).replace(".", ",")
+    for nom, poser, declarer, attendu in (
+            ("largeur d'essai SANS marque, racine NON déclarée", texte_essai, False, (1, False)),
+            ("vraie largeur 0,50 sans marque, racine NON déclarée (la production)", "0,50", False, (0, True))):
+        d = _copie_jetable(racine, declarer=declarer)
+        try:
+            _poser_la_valeur(os.path.join(d, SEUILS_REL), poser)
+            code, ecrit, sortie, _l = _trier(M, d, lignes)
+            ok("P8 %s : code %d, %s" % (nom, attendu[0], "écrit" if attendu[1] else "rien d'écrit"),
+               (code, ecrit) == attendu and (code == 0 or "NON déclarée jetable" in sortie),
+               "%r %s" % ((code, ecrit), sortie.strip().splitlines()[-1:] if sortie.strip() else ""))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    d = _copie_jetable(racine)
+    w = tempfile.mkdtemp(prefix="largeur_essai_copie_")
+    try:
+        B.poser_une_largeur_d_essai(d)
+        code, ecrit, sortie, _l = _trier(M, d, lignes)
+        ok("P8 largeur d'essai POSÉE dans une racine déclarée : tri, code 0", (code, ecrit) == (0, True),
+           sortie.strip().splitlines()[-1:])
+        cp = os.path.join(w, "copie")
+        shutil.copytree(d, cp)
+        code, ecrit, sortie, _l = _trier(M, cp, lignes)
+        ok("P8 copie (cp -r) de cette racine : la marque nomme l'autre, ARRÊT, rien d'écrit",
+           (code, ecrit) == (1, False) and "NON déclarée jetable" in sortie, sortie.strip().splitlines()[-1:])
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+        shutil.rmtree(w, ignore_errors=True)
+
+
+def p9(M, racine):
+    """P9 — SC-1 : `largeur_pour_une_epreuve` rend la VRAIE largeur sans rien poser quand la ligne est chiffrée (après
+    `--fixer-la-largeur`), pose la largeur d'essai quand elle attend (et TRIER trie), refuse une seconde pose et une
+    racine non déclarée. ①éprouver ②main ③M, racine ④— ⑤aucune ⑥copies « 0,50 » (source sans marque) et « EN ATTENTE »
+    ⑦probabilité ⑧SC-1 du superviseur : les cinq appelants passent par elle ⑨— ⑩écrit sous /tmp ⑪rend.
+    [rend: 0] [sort: non]"""
+    B, CT = M["B"], M["CT"]
+
+    def appel(d):
+        """①appeler ②P9 ③racine ④— ⑤(valeur, refus) ⑥rattrape tout (une exception est un résultat ici) ⑦— ⑧— ⑨— ⑩peut
+        écrire ⑪rend. [rend: 2] [sort: non]"""
+        try:
+            return B.largeur_pour_une_epreuve(d), None
+        except Exception as ex:  # noqa: BLE001 — le refus attendu ET toute autre erreur sont des résultats
+            return None, "%s: %s" % (type(ex).__name__, ex)
+    d = _copie_jetable(racine)
+    try:
+        _poser_la_valeur(os.path.join(d, SEUILS_REL), "0,50")
+        h0 = _sha(os.path.join(d, SEUILS_REL))
+        v, r = appel(d)
+        ok("P9 ligne CHIFFRÉE (0,50, source sans marque) : rend 0,5, rien n'est posé", v == 0.5 and r is None
+           and _sha(os.path.join(d, SEUILS_REL)) == h0 and B.largeur_d_essai_presente(d)[0] is False, (v, r))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    d = _copie_jetable(racine)
+    try:
+        v, r = appel(d)
+        lignes = [_ligne_tri(CT, id_version="V%d" % i, empreinte_des_reglages="e%d" % i, versions_dans_l_essai="3")
+                  for i in range(3)]
+        code, ecrit, sortie, _l = _trier(M, d, lignes)
+        ok("P9 ligne « EN ATTENTE », racine déclarée : pose la largeur d'essai, TRIER trie", v == B.LARGEUR_D_ESSAI
+           and r is None and B.largeur_d_essai_presente(d)[0] is True and (code, ecrit) == (0, True),
+           (v, r, code, sortie.strip().splitlines()[-1:]))
+        v2, r2 = appel(d)
+        ok("P9 seconde demande sur la même copie : refus (double pose)", v2 is None and r2 is not None
+           and "DÉJÀ une largeur d'essai" in r2, r2)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    d = _copie_jetable(racine, declarer=False)
+    try:
+        v, r = appel(d)
+        ok("P9 ligne « EN ATTENTE », racine NON déclarée : refus", v is None and r is not None
+           and "NON DÉCLARÉE JETABLE" in r, r)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def _tableau(chemin, strategie, essai, tp, rangs=None):
+    """Écrit un tableau des variables de déclinaison (format de DECLINER) : objectif variable, stop, durée, univers fixes
+    d'une valeur. ①fabriquer ②E11 ③chemin, stratégie, essai, valeurs de tp (texte « 2;3;4 ») ④— ⑤aucune ⑥csv ⑦pourcents
+    ⑧les versions d'un essai = le produit des valeurs ⑨— ⑩écrit ⑪rend. [rend: 0] [sort: non]"""
+    import csv
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    with open(chemin, "w", encoding="utf-8", newline="") as f:
+        w_ = csv.writer(f, lineterminator="\n")
+        w_.writerow(["strategie", "essai", "parametre", "valeur_fiche", "valeurs_a_essayer", "unite", "jouable", "raison",
+                     "valide_par", "prepare_le"])
+        for p, vf, va in (("tp", tp.split(";")[0], tp), ("sl", "2", "2"), ("horizon", "5", "5"),
+                          ("univers", "TTE", "TTE")):
+            w_.writerow([strategie, essai, p, vf, va, "", "OUI", "épreuve", "Jean-Luc le 05-12-2026", "2026-12-05 05h00"])
+
+
+def e11(M, racine):
+    """E11 — C9-21, option 2 d'A-1309 (lot C9a) : un essai trié doit rejouer TOUTES les versions des autres essais
+    déclarés de la même stratégie, sinon TRIER s'arrête. Cas du RELU de Cowork : un 2e essai de 3 versions DIFFÉRENTES
+    d'une idée qui en a déjà 3 ; sa version à p70 = 0,20 passerait la barre 1/3 = 0,333 de son essai, elle échouerait
+    à 1/6 = 0,1667 → ARRÊT. ①éprouver ②main ③M, racine ④— ⑤aucune ⑥tableaux fabriqués au dossier des déclinaisons ;
+    `_trier` ; (g) le VRAI tableau d'IND-001-RETEST E01 (R-732) recopié sous E02, entier puis amputé ⑦versions ⑧A-781 :
+    N = versions ESSAYÉES de l'idée ⑨— ⑩écrit sous /tmp ⑪rend. [rend: 0] [sort: non]"""
+    T, CT = M["T"], M["CT"]
+    dos = lambda d: os.path.join(d, T.DOSSIER_DES_DECLINAISONS)  # noqa: E731
+    nom = lambda e: T.PREFIXE_DES_DECLINAISONS + "S_%s.csv" % e  # noqa: E731
+
+    def lignes_de(essai, n, p70s=None):
+        """①lignes de résultats ②E11 ③essai, nombre, p70 ④— ⑤liste ⑥_ligne_tri ⑦— ⑧— ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+        return [_ligne_tri(CT, id_version="S-%s-%04d" % (essai, i), essai=essai, empreinte_des_reglages="%s%d" % (essai, i),
+                           versions_dans_l_essai=str(n), p70=(p70s or {}).get(i, "0.001")) for i in range(n)]
+    cas = (("a", {"E01": "2;3;4", "E02": "2;3;4;5"}, "E02", 4, None, 0, "E02 rejoue les 3 versions d'E01 et en ajoute une : tri"),
+           ("b", {"E01": "2;3;4", "E02": "5;6;7"}, "E02", 3, {0: "0.20"}, 1,
+            "E02 de 3 versions DIFFÉRENTES (dont p70 = 0,20) d'une idée qui en a déjà 3 : ARRÊT, rien d'écrit"),
+           ("c", {"E01": "2;3;4", "E02": "2;3;4;5"}, "E01", 3, None, 1, "trier E01 seul quand E02 l'englobe : ARRÊT"),
+           ("d", {"E01": "2;3;4"}, "E03", 3, None, 1, "un essai trié SANS tableau, quand E01 est déclaré : ARRÊT"),
+           ("f", {"E01": "2;3;4"}, "E01", 3, None, 0, "un seul essai déclaré, le trié (IND-001-RETEST aujourd'hui) : tri"))
+    for code_cas, tableaux, trie, n, p70s, attendu, libelle in cas:
+        d = _copie_jetable(racine)
+        try:
+            _poser_la_valeur(os.path.join(d, SEUILS_REL), "0,50")
+            for e, tp in tableaux.items():
+                _tableau(os.path.join(dos(d), nom(e)), "S", e, tp)
+            code, ecrit, sortie, ecrites = _trier(M, d, lignes_de(trie, n, p70s))
+            ok("E11%s %s" % (code_cas, libelle), code == attendu and ecrit == (attendu == 0)
+               and (attendu == 0 or "ARRÊT (E4-2, A-781)" in sortie),
+               "code %d ; %s ; retenues %s" % (code, " | ".join(l for l in sortie.splitlines() if "ARRÊT" in l)[:220],
+                                              [l["id_version"] for l in ecrites]))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    # (g) le VRAI tableau d'IND-001-RETEST (sans stop, « aucune », quand jouer : la normalisation réelle)
+    vrai = os.path.join(racine, T.DOSSIER_DES_DECLINAISONS, T.PREFIXE_DES_DECLINAISONS + "IND-001-RETEST_E01.csv")
+    d = tempfile.mkdtemp(prefix="e42_e11_")
+    try:
+        import DECLINER_LES_STRATEGIES as DL
+        os.makedirs(dos(d))
+        brut = open(vrai, encoding="utf-8").read()
+        shutil.copy(vrai, os.path.join(dos(d), os.path.basename(vrai)))
+        n_vrai = len(DL.decliner(DL.lire_tableau(vrai))[1])
+        e02 = os.path.join(dos(d), T.PREFIXE_DES_DECLINAISONS + "IND-001-RETEST_E02.csv")
+        open(e02, "w", encoding="utf-8").write(brut.replace("IND-001-RETEST,E01,", "IND-001-RETEST,E02,"))
+        m_entier = T.essais_de_l_idee_non_rejoues(d, "IND-001-RETEST", ["E02"], n_vrai)
+        import csv as _csv
+        lig = list(_csv.DictReader(open(e02, encoding="utf-8")))
+        tp = next(l for l in lig if l["parametre"] == "tp")
+        tp["valeurs_a_essayer"] = ";".join(tp["valeurs_a_essayer"].split(";")[1:])
+        with open(e02, "w", encoding="utf-8", newline="") as f:
+            w_ = _csv.DictWriter(f, fieldnames=list(lig[0]), lineterminator="\n")
+            w_.writeheader()
+            w_.writerows(lig)
+        n_ampute = len(DL.decliner(DL.lire_tableau(e02))[1])
+        m_ampute = T.essais_de_l_idee_non_rejoues(d, "IND-001-RETEST", ["E02"], n_ampute)
+        ok("E11g VRAI tableau d'IND-001-RETEST E01 (%d versions) recopié sous E02 : rien n'arrête ; E02 sans son premier "
+           "objectif (%d versions) : ARRÊT" % (n_vrai, n_ampute), m_entier == [] and len(m_ampute) == 1
+           and "n'est pas rejoué" in m_ampute[0] and n_ampute < n_vrai, (m_entier, m_ampute[:1]))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 EPREUVES = {"E1": e1, "E2": e2, "E3": e3, "E4": e4, "E5": e5, "E6": e6, "E7": e7, "E8": e8, "E9": e9, "E10": e10,
-            "P1": p1, "P2": p2, "P3": p3, "P4": p4, "P5": p5, "P6": p6}
+            "M1": m1, "E11": e11, "P1": p1, "P2": p2, "P3": p3, "P4": p4, "P5": p5, "P6": p6, "P7": p7, "P8": p8, "P9": p9}
 
 # LES SABOTAGES (superviseur §5) : (épreuve, fichier, texte exact, remplacement, nom). Chacun doit faire rougir
 # son épreuve, sur une copie.
@@ -874,6 +1332,51 @@ SABOTAGES = [
     ("P5", "programmes/ENCHAINER_LA_MOULINETTE.py", '\nif __name__ == "__main__":',
      '\ndef _sabotage_p5(r):\n    import BANC_DES_STRATEGIES_SIMULEES as B_\n    B_.poser_une_largeur_d_essai(r)\n\n\n'
      'if __name__ == "__main__":', "un appel de l'écrivain d'essai ajouté dans ENCHAINER"),
+    # LOT C9a (05-12-2026 ; RELU de Cowork 949295b93 ; superviseur R-759 SUPERVISEUR_C9.md) — chacun doit mordre
+    ("E2", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", "TIRAGES_DU_FILTRE_LARGE = 199\n",
+     "TIRAGES_DU_FILTRE_LARGE = 19\n", "N3 (C9-22) 199 tirages → 19, résolution 1/20 = 0,05"),
+    ("E2", "programmes/JOUER_LES_VERSIONS.py", '            cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(m["tirages"])',
+     '            cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(mod_c2.TIRAGES_DU_FILTRE_LARGE)',
+     "N5 (C9-22) tirages écrits = la constante, pas le compte exploité"),
+    ("E3", "programmes/JOUER_LES_VERSIONS.py", "    fin = min(cal[i_der], periode_jouee[1])", "    fin = periode_jouee[1]",
+     "N1 (C9-24) période des signaux non bornée par la frontière 70/30"),
+    ("E3", "programmes/JOUER_LES_VERSIONS.py", "    i_der = i_f - int(embargo or 0) - 1", "    i_der = i_f - 1",
+     "N2 (C9-24) embargo ignoré dans la période des signaux"),
+    ("M1", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", "        return juge.achat_admis(v, cours[v], j, lecture)",
+     "        return True", "N4 (C9-23) règle d'achat neutralisée dans la mécanique du tirage"),
+    ("P7", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     '    if jetable is not True:\n        raise LargeurDEssaiRefusee("racine %s NON DÉCLARÉE JETABLE',
+     '    if False:\n        raise LargeurDEssaiRefusee("racine %s NON DÉCLARÉE JETABLE',
+     "(C9-20) déclaration ignorée par l'écrivain : cas A, C, D, H écrits"),
+    ("P7", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "        if code_h == 0:", "        if False:",
+     "(C9-20) un dépôt qui porte déjà un commit (vrai clone) se déclare jetable"),
+    ("P7", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     "        marque, attendu = os.path.join(dossier_git, NOM_DE_LA_MARQUE_JETABLE), sommet",
+     "        marque, attendu = os.path.join(racine, NOM_DE_LA_MARQUE_JETABLE), sommet",
+     "(C9-20) marque lue à la racine d'un dépôt git (engagée, elle voyagerait par clone)"),
+    ("P7", "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "    if lu != attendu:", "    if False:",
+     "(C9-20) chemin porté par la marque non confronté (une copie cp -r hériterait)"),
+    ("P7", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     '        if os.path.realpath(racine) != sommet:\n            raise LargeurDEssaiRefusee("%s est un SOUS-DOSSIER',
+     '        if False:\n            raise LargeurDEssaiRefusee("%s est un SOUS-DOSSIER',
+     "(C9-20) déclarer un sous-dossier marque le dépôt entier"),
+    ("P3", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     '        if os.path.realpath(racine) != sommet:\n            return False, "%s est un SOUS-DOSSIER',
+     '        if False:\n            return False, "%s est un SOUS-DOSSIER',
+     "(C9-20) un sous-dossier d'un dépôt déclaré passe pour jetable"),
+    ("P8", "programmes/TRIER_LES_VARIANTES.py", "        if essai_l is None or jetable is not True:", "        if False:",
+     "(C9-20) garde de TRIER ôtée : largeur d'essai triée hors racine jetable"),
+    ("P9", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     "    if lu is not None:\n        return lu\n    return poser_une_largeur_d_essai(racine)\n",
+     "    return poser_une_largeur_d_essai(racine)\n", "(SC-1) la fonction pose toujours, même sur une ligne chiffrée"),
+    ("P9", "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+     "        return lu\n    return poser_une_largeur_d_essai(racine)\n", "        return lu\n    return lu\n",
+     "(SC-1) la fonction ne pose jamais : TRIER s'arrête sur « EN ATTENTE »"),
+    ("E11", "programmes/TRIER_LES_VARIANTES.py", "    if non_rejoues:\n", "    if False:\n",
+     "(C9-21, option 2) garde « un essai rejoue les versions déjà essayées » ôtée : p70 = 0,20 retenue sous 1/3"),
+    ("P5", "programmes/ENCHAINER_LA_MOULINETTE.py", '\nif __name__ == "__main__":',
+     '\ndef _sabotage_p5b(r):\n    import BANC_DES_STRATEGIES_SIMULEES as B_\n    B_.declarer_une_racine_jetable(r)\n\n\n'
+     'if __name__ == "__main__":', "(C9a) une déclaration jetable ajoutée dans ENCHAINER"),
 ]
 
 

@@ -37,7 +37,10 @@ LE SENS EN TÊTE — Les cas, chacun pour une ligne de la grille (donnees/GRILLE
                        le jour de son début, la taxe prélevée sur l'achat de 100 000 € d'une valeur assujettie (VRAIE ligne
                        de VALEURS_TTF.csv) moins celle d'une valeur non assujettie = le TAUX ÉCRIT DANS LE TEXTE OFFICIEL
                        CITÉ par la ligne (« à 0,4 % ») × 100 000 € ; la veille, le taux de la ligne d'avant (0 avant le
-                       2012-08-01). Aucun taux ni aucune date n'est écrit ici.
+                       2012-08-01). ET (C9-43, 05-12-2026) la DATE de début est confrontée à la phrase de sa source
+                       (« à compter du 1er avril 2025 ») par la fonction `proprietes` (P1) de l'épreuve des dates,
+                       IMPORTÉE (R-708 : deux définitions d'une même chose divergent toujours). Aucun taux ni aucune date
+                       n'est écrit ici.
   D8  E5-TTF-TAUX      l'épreuve tests/EPREUVES_DES_DATES_DU_BAREME_Jeu_12-11-2026.py (P1, P2 et P3 : chaque taux cité
                        dans sa propre source), avec ses sabotages, rend 0.
 
@@ -65,8 +68,11 @@ LE SENS EN TÊTE — Les cas, chacun pour une ligne de la grille (donnees/GRILLE
   non couverte au lieu de la nommer. ② D5 suppose le golden et le tableau REFAITS par le lot D (sinon il tombe, à bon
   droit). ③ D6 ne prouve pas que les listes 2012-2023 sont COMPLÈTES : il prouve que le contrôle voit un trou ; les trous
   réels sont affichés (TechnipFMC 2017-2020 sans ligne, mesuré le 03-12-2026). ④ D7 prouve que le taux prélevé est le
-  taux cité ; que la citation soit exacte repose sur le relevé à la main du texte officiel. ⑤ Aucun cours de 2000-2023
-  n'est lu (maître 2024+, témoin 2024-2026).
+  taux cité, et que la date de début est celle que la source écrit ; que la citation (taux et date) soit exacte repose
+  sur le relevé à la main du texte officiel. ⑤ Aucun cours de 2000-2023 n'est lu (maître 2024+, témoin 2024-2026).
+  ⑥ (C9-43) D7 lit P1 dans tests/EPREUVES_DES_DATES_DU_BAREME_Jeu_12-11-2026.py, fichier qui n'est pas une fonction de
+  programmes/ : le prouveur des lignes, qui neutralise des fonctions de programmes/, ne peut pas retirer P1 ; une P1
+  affaiblie dans ce fichier affaiblit D7 en silence (D8, qui joue les sabotages de ce fichier, tomberait).
 ⑩ EFFET — Écrit et efface un dossier temporaire (sous /dev/shm s'il existe) ; lance des sous-processus.
 ⑪ TERMINAISON — Sort par sys.exit ; chaque sous-processus est borné à 300 s. Un de mes appels peut-il ne pas revenir ? Non.
   [sort: oui]
@@ -88,7 +94,8 @@ MP_, JS, CT, CL = ("programmes/MODULE_POSITIONS.py", "programmes/JUGE_DES_STRATE
 BAR, TTF = "donnees/BAREME_FRAIS.csv", "donnees/VALEURS_TTF.csv"
 DATES = "tests/EPREUVES_DES_DATES_DU_BAREME_Jeu_12-11-2026.py"
 
-# LES SABOTAGES : (nom, ce qu'il retire, fichier visé, texte d'origine, texte saboté, cas visés)
+# LES SABOTAGES : (nom, ce qu'il retire, fichier visé, texte d'origine, texte saboté, cas visés) ; texte d'origine et texte
+# saboté sont deux textes, ou deux tuples de textes remplacés dans l'ordre (`saboter_le_texte`, C9-43)
 SABOTAGES = [
     ("SD1", "R-113 retirée de `vendre` (aucun détachement appliqué)", MP_,
      '    _a_detacher = [x for x in (dividendes or []) if x["date"] > serie[j]["date"]]',
@@ -123,7 +130,36 @@ SABOTAGES = [
      '    return drapeau == "OUI"\n', '    return True\n', ("D7",)),
     ("SD13", "la propriété P3 (taux cité dans sa source) retirée de l'épreuve des dates", DATES,
      "        ok3 = taux in l[\"source\"]", "        ok3 = True", ("D8",)),
+    # C9-43 (RELU de Cowork du 05-12-2026, scénarios B1 et B3, recopiés) : une date de début déplacée AVEC la fin de la
+    # ligne d'avant (le barème reste sans trou ni chevauchement, le taux reste juste) ; seul D7 est visé : D7 SEUL doit
+    # tomber (D8 tomberait aussi, mais ne prouve pas la ligne pour le prouveur)
+    ("SD14", "B1 : début du 0,4 % déplacé du 2025-04-01 au 2025-05-01, fin du 0,3 % au 2025-04-30 (donnée)", BAR,
+     (",0.003,,,,2017-01-01,2025-03-31,", ",0.004,,,,2025-04-01,,"),
+     (",0.003,,,,2017-01-01,2025-04-30,", ",0.004,,,,2025-05-01,,"), ("D7",)),
+    ("SD15", "B3 : début du 0,3 % déplacé du 2017-01-01 au 2018-01-01, fin du 0,2 % au 2017-12-31 (donnée)", BAR,
+     (",0.003,,,,2017-01-01,2025-03-31,", ",0.002,,,,2012-08-01,2016-12-31,"),
+     (",0.003,,,,2018-01-01,2025-03-31,", ",0.002,,,,2012-08-01,2017-12-31,"), ("D7",)),
 ]
+
+
+def saboter_le_texte(texte, avant, apres):
+    """Applique un sabotage à un texte : un remplacement, ou plusieurs dans l'ordre.
+
+    ① RÔLE — Fausser le fichier visé d'un sabotage. ② CONTEXTE D'APPEL — `main`, une fois par sabotage.
+    ③ ENTRÉE — `texte` : le fichier visé · `avant`, `apres` : deux textes, ou deux tuples de même longueur (C9-43 : B1
+      et B3 déplacent une date de début ET la fin de la ligne d'avant, deux lignes non voisines du barème).
+    ④ CONDITIONS D'ENTRÉE — chaque `avant` figure une fois exactement dans `texte` (vérifié par `main` avant tout jeu).
+    ⑤ SORTIE — UNE valeur : le texte faussé. [rend: 1]
+    ⑥ TRAITEMENT — remplacer chaque `avant` par son `apres`, dans l'ordre.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — garder la table SABOTAGES lisible : une entrée, un sabotage, même s'il touche deux lignes.
+    ⑨ CE QUI CLOCHE — deux tuples de longueurs différentes lèvent ValueError (zip strict).
+    ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main ou lève. [sort: non]
+    """
+    if isinstance(avant, str):
+        return texte.replace(avant, apres)
+    for a, b in zip(avant, apres, strict=True):
+        texte = texte.replace(a, b)
+    return texte
 
 
 def _module(racine, rel, nom):
@@ -343,38 +379,65 @@ def _taux_cite(source):
 
 
 def d7(racine):
-    """E3-FRAIS-ET-TAXE et E5-TTF-TAUX — la taxe prélevée par `frais_ordre` est le taux cité, à la date du barème.
+    """E3-FRAIS-ET-TAXE et E5-TTF-TAUX — la taxe prélevée par `frais_ordre` est le taux cité, à la date que cite la source.
     ① RÔLE — fiche en tête, D7. ② CONTEXTE D'APPEL — `interne`. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — le
-    barème réel a des lignes de taxe datées ; VALEURS_TTF porte, l'année de chaque début, une valeur OUI et une NON.
-    ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — pour chaque ligne datée (par début croissant) : le jour du début
-    et la veille, taxe = frais_ordre(OUI) − frais_ordre(NON) sur 100 000 € ; attendu le jour du début : taux cité ×
-    100 000 ; la veille : taux cité de la ligne d'avant (0 pour la première). ⑦ UNITÉ — euros, au centime.
-    ⑧ POURQUOI — n°78, R-708, A-1078 ; A-635. ⑨ CE QUI CLOCHE — les valeurs OUI et NON sont les premières de la liste
-    de l'année (ordre du fichier). ⑩ EFFET — lit le barème et les listes. ⑪ TERMINAISON — Rend la main. [sort: non]
+    barème réel a des lignes de taxe datées ; VALEURS_TTF porte, l'année de chaque début, une valeur OUI et une NON ;
+    la racine porte tests/EPREUVES_DES_DATES_DU_BAREME_Jeu_12-11-2026.py (DATES).
+    ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — pour chaque ligne datée (par début croissant) : ① la DATE — la
+    fonction `proprietes` de DATES (P1 : « à compter du <début en lettres> » dans SA source ; P3 : son taux dans sa
+    source), importée et appelée sur CETTE ligne seule, ne doit rendre aucune faute ; ② le jour du début et la veille,
+    taxe = frais_ordre(OUI) − frais_ordre(NON) sur 100 000 € ; attendu le jour du début : taux cité × 100 000 ; la
+    veille : taux cité de la ligne d'avant (0 pour la première). ⑦ UNITÉ — euros, au centime ; dates AAAA-MM-JJ.
+    ⑧ POURQUOI — n°78, R-708, A-1078 ; A-635. C9-43 (RELU de Cowork du 05-12-2026, 949295b93 ; superviseur C9,
+    05h53, DE FOND ; A-1309) : sans ①, une date de début déplacée au barème avec la fin de la ligne d'avant (B1 :
+    2025-04-01 → 2025-05-01 ; B3 : 2017 → 2018) laissait D7 VERT et le prouveur rendait « PROUVÉE E5-TTF-TAUX », alors
+    que la loi dit « taux et dates … VÉRIFIÉS sur les textes officiels … jour exact compris ». La fonction est
+    IMPORTÉE de DATES, pas recopiée (R-708 : deux définitions d'une même chose divergent toujours). Une ligne seule
+    est passée : P2 (la suite des lignes) ne s'y applique pas, il reste à D8.
+    ⑨ CE QUI CLOCHE — les valeurs OUI et NON sont les premières de la liste de l'année (ordre du fichier) ; ① dépend
+    d'un fichier de tests/ (⑨ ⑥ de l'en-tête). ⑩ EFFET — lit le barème et les listes ; exécute le haut de DATES
+    (définitions, et `RACINE` lu dans sys.argv sans effet). ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     import datetime
     P = _module(racine, MP_, "MODULE_POSITIONS")
+    dates_du_bareme = _module(racine, DATES, "EPREUVES_DES_DATES_DU_BAREME")
     lignes = sorted((l for l in P._lire_un_tableau("BAREME_FRAIS.csv", "BAREME_FRAIS")
                      if l["nom_bareme"] == "REEL" and l["nature"] == "ttf" and l["instrument"] == "action" and l["debut"]),
                     key=lambda l: l["debut"])
     listes = P._lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF")
     def deux(annee):
+        """Une valeur assujettie et une non assujettie d'une année. ① RÔLE — les deux valeurs dont la différence de frais
+        est la taxe. ② CONTEXTE D'APPEL — `taxe`. ③ ENTRÉE — `annee` : « AAAA ». ④ CONDITIONS D'ENTRÉE — VALEURS_TTF
+        porte une ligne OUI (non radiée) et une NON cette année-là (sinon StopIteration). ⑤ SORTIE — DEUX valeurs : les
+        mnémoniques OUI et NON. [rend: 2] ⑥ TRAITEMENT — la première de chaque sorte, dans l'ordre du fichier.
+        ⑦ UNITÉ — —. ⑧ POURQUOI — de VRAIES lignes de la liste (R-732). ⑨ CE QUI CLOCHE — ⑨ de `d7`. ⑩ EFFET — —.
+        ⑪ TERMINAISON — Rend la main ou lève. [sort: non]"""
         oui = next(l["mnemonique"] for l in listes if l["annee"] == annee and l["assujettie"] == "OUI"
                    and not l["taxee_jusqu_au"])
         non = next(l["mnemonique"] for l in listes if l["annee"] == annee and l["assujettie"] == "NON")
         return oui, non
     def taxe(date):
+        """La taxe prélevée sur un achat de 100 000 € à une date. ① RÔLE — le chiffre que D7 confronte au taux cité.
+        ② CONTEXTE D'APPEL — la boucle de `d7`. ③ ENTRÉE — `date` : AAAA-MM-JJ. ④ CONDITIONS D'ENTRÉE — celles de
+        `deux`. ⑤ SORTIE — TROIS valeurs : la taxe au centime, la valeur OUI, la valeur NON. [rend: 3]
+        ⑥ TRAITEMENT — frais_ordre(OUI) − frais_ordre(NON), 1 000 titres à 100 €, barème REEL. ⑦ UNITÉ — euros.
+        ⑧ POURQUOI — la taxe seule, les frais de courtage s'annulant. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit le barème.
+        ⑪ TERMINAISON — Rend la main ou lève. [sort: non]"""
         oui, non = deux(date[:4])
         f = lambda v: P.frais_ordre(1000.0, 100.0, v, date, "achat", "REEL")
         return round(f(oui) - f(non), 2), oui, non
     det, ok, avant = [], bool(lignes), 0.0
     for l in lignes:
         cite = _taux_cite(l["source"])
+        fautes_de_date, _ = dates_du_bareme.proprietes([l])
         veille = (datetime.date.fromisoformat(l["debut"]) - datetime.timedelta(days=1)).isoformat()
         t_j, oui, non = taxe(l["debut"])
         t_v, _, _ = taxe(veille) if int(veille[:4]) >= 2012 else (0.0, "", "")
-        ok = ok and cite is not None and t_j == round(cite * 100000, 2) and t_v == round(avant * 100000, 2)
-        det.append("%s : cité %s, prélevé %s (%s/%s), veille %s" % (l["debut"], cite, t_j, oui, non, t_v))
+        ok = (ok and not fautes_de_date and cite is not None and t_j == round(cite * 100000, 2)
+              and t_v == round(avant * 100000, 2))
+        det.append("%s : date dans sa source %s, cité %s, prélevé %s (%s/%s), veille %s" % (
+            l["debut"], "oui" if not fautes_de_date else "NON (%s)" % " · ".join(fautes_de_date), cite, t_j, oui, non,
+            t_v))
         avant = cite or 0.0
     return ok, " · ".join(det)
 
@@ -507,10 +570,11 @@ def main(argv):
         return 2
     source = os.path.abspath(pos[0])
     for nom, quoi, cible, avant, apres, vises in SABOTAGES:
-        n = open(os.path.join(source, cible), encoding="utf-8").read().count(avant)
-        if n != 1:
-            print("❌ IMPOSSIBLE — ancre du sabotage %s trouvée %d fois dans %s" % (nom, n, cible))
-            return 2
+        for a in ((avant,) if isinstance(avant, str) else avant):
+            n = open(os.path.join(source, cible), encoding="utf-8").read().count(a)
+            if n != 1:
+                print("❌ IMPOSSIBLE — ancre du sabotage %s trouvée %d fois dans %s" % (nom, n, cible))
+                return 2
     travail = tempfile.mkdtemp(prefix="lot_d_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
     rouge = False
     try:
@@ -522,7 +586,7 @@ def main(argv):
         for nom, quoi, cible, avant, apres, vises in SABOTAGES:
             sab = os.path.join(travail, "racine_" + nom)
             texte = open(os.path.join(source, cible), encoding="utf-8", newline="").read()
-            _racine_de_liens(source, sab, cible, texte.replace(avant, apres))
+            _racine_de_liens(source, sab, cible, saboter_le_texte(texte, avant, apres))
             vus = jouer_les_cas(sab, os.path.join(travail, nom), list(vises))
             tombes = [n for n, ok, _ in vus if not ok]
             rouge |= not tombes

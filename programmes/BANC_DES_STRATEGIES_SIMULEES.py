@@ -75,7 +75,8 @@ résultats du banc avant de choisir »).
   B1 ; `grouper_les_semblables` n'est plus appelée (remplacée par le calcul unique) mais n'est pas retirée sans
   accord (R-751 ⑩) ; le tableau de B1 (`assembler`) écrit encore 1/16 en dur (défaut B1-4).
 ⑩ EFFET — Lit les fichiers de la racine nommés au ④ ; écrit sur la sortie standard. Deux écrivains seulement, hors du mode
-  « tranche » : `--fixer-la-largeur` (la vraie ligne) et `poser_une_largeur_d_essai` (une copie jetable, épreuves seules).
+  « tranche » : `--fixer-la-largeur` (la vraie ligne) et `poser_une_largeur_d_essai` (une copie jetable, épreuves seules) ;
+  `declarer_une_racine_jetable` (lot C9a) écrit la MARQUE d'une racine d'épreuve, jamais une ligne de seuil.
 ⑪ TERMINAISON — Chaque idée est bornée (nombre de versions, de tirages et de séances fixés) ; aucun appel réseau.
 """
 
@@ -1724,7 +1725,8 @@ def largeur_d_essai_presente(racine):
     ① RÔLE — Le contrôle « jamais une largeur d'essai au vrai dépôt » (superviseur R-759 du 05-12-2026, condition ④),
       écrit ICI, à côté de la marque (R-708).
     ② CONTEXTE D'APPEL — `programmes/audit_ecosysteme.py` chaque soir sur le vrai dépôt ($GITHUB_WORKSPACE) ;
-      `appliquer_la_regle_de_la_largeur` avant son refus « n'est pas EN ATTENTE » ; les épreuves P1 et P6.
+      `appliquer_la_regle_de_la_largeur` avant son refus « n'est pas EN ATTENTE » ; `largeur_pour_une_epreuve` et
+      TRIER_LES_VARIANTES (lot C9a) ; les épreuves P1, P6, P8 et P9.
     ③ ENTRÉE — `racine` : la racine d'un dépôt ou d'une copie.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : vrai (largeur d'essai), faux (pas une largeur d'essai) ou None (la table est illisible :
@@ -1737,11 +1739,12 @@ def largeur_d_essai_presente(racine):
     ⑦ UNITÉ — Une probabilité pour la valeur.
     ⑧ POURQUOI — Condition ④ du superviseur : une largeur d'essai qui fuit au vrai dépôt (poussée par erreur) doit se
       voir le soir même. C'est une PROPRIÉTÉ de la ligne (sa source, sa valeur), pas un compte : renommer un fichier ne
-      change pas son avis. Le contrôle ne peut pas vivre dans TRIER (la moulinette tourne sans .git, A-861 : il ne sait
-      pas s'il tourne dans une copie) ni dans un des 39 fichiers du juge (l'empreinte eed6b2a48f7be068 bougerait).
-    ⑨ CE QUI CLOCHE — ① Entre une fuite poussée et l'audit de 22h, un tri lancé le même jour n'est arrêté par rien : il
-      affiche seulement la source (TRIER, « SOURCE DE LA LARGEUR ») — résiduel déclaré par le superviseur, théorique
-      tant que la vraie ligne vaut « EN ATTENTE ». ② Une largeur d'essai qu'on aurait écrite à la main SANS marque et à
+      change pas son avis. Il ne vit dans aucun des 39 fichiers du juge (l'empreinte eed6b2a48f7be068 bougerait).
+      Depuis le lot C9a (05-12-2026), TRIER l'appelle AUSSI : une largeur d'essai hors d'une racine déclarée jetable
+      (`racine_jetable`) l'arrête — la marque lui dit s'il tourne dans une copie, ce qu'il ne savait pas avant (A-861).
+    ⑨ CE QUI CLOCHE — ① Le résiduel « une fuite poussée, puis un tri le même jour, avant l'audit de 22h » (déclaré par
+      le superviseur du 05-12-2026 à 03h58) est fermé par la garde de TRIER (lot C9a) ; l'audit reste le filet du soir.
+      ② Une largeur d'essai qu'on aurait écrite à la main SANS marque et à
       une valeur candidate n'est pas reconnue (geste délibéré, hors des épreuves ; le contrôle AST P5 garde l'écrivain).
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main ; aucun appel qui puisse ne pas revenir.
@@ -1766,7 +1769,7 @@ def largeur_d_essai_presente(racine):
     return False, texte
 
 
-def poser_une_largeur_d_essai(racine_jetable, valeur=LARGEUR_D_ESSAI):
+def poser_une_largeur_d_essai(racine_de_la_copie, valeur=LARGEUR_D_ESSAI):
     """Écrit une largeur d'ESSAI à la ligne « EN ATTENTE » des seuils d'une copie JETABLE, ou refuse sans rien écrire.
 
     ① RÔLE — Le SEUL écrivain d'essai de `hasard_filtre_large_70` (superviseur R-759 du 05-12-2026, conditions ① et
@@ -1776,8 +1779,12 @@ def poser_une_largeur_d_essai(racine_jetable, valeur=LARGEUR_D_ESSAI):
       d'ENCHAINER (phase « avant », sur la copie), celles du tri (`fausse_racine`), et P1 à P6 de
       tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py. AUCUN programme de programmes/ ne l'appelle : P5 le
       vérifie par analyse syntaxique (condition ③).
-    ③ ENTRÉE — `racine_jetable` : la racine d'une COPIE · `valeur` : la largeur, `LARGEUR_D_ESSAI` par défaut.
+    ③ ENTRÉE — `racine_de_la_copie` : la racine d'une COPIE (nom changé le 05-12-2026, lot C9a : « racine_jetable »
+      est désormais le nom de la fonction qui le vérifie) · `valeur` : la largeur, `LARGEUR_D_ESSAI` par défaut.
     ④ CONDITIONS D'ENTRÉE — Refus (LargeurDEssaiRefusee, RIEN d'écrit) si l'une manque :
+      ⓪ (lot C9a, 05-12-2026 ; défaut C9-20 du RELU de Cowork 949295b93, superviseur R-759 SUPERVISEUR_C9) la racine a
+        été DÉCLARÉE JETABLE par celui qui l'a fabriquée : `racine_jetable` rend vrai (marque dans le dossier .git,
+        ou fichier ignoré à la racine d'une copie sans git ; ni clonée, ni poussée, ni recopiée ailleurs) ;
       ① `valeur` est un nombre de ]0, 1[ qui n'est AUCUNE des candidates du banc (condition ②) ;
       ② le fichier des seuils n'est ni un lien symbolique, ni un lien dur (`st_nlink` > 1), et son chemin réel reste
         sous le chemin réel de la racine (condition ①-1 : écrire à travers un lien écrirait le vrai fichier) ;
@@ -1789,7 +1796,7 @@ def poser_une_largeur_d_essai(racine_jetable, valeur=LARGEUR_D_ESSAI):
       ④ la ligne `hasard_filtre_large_70` existe EXACTEMENT une fois et sa valeur COMMENCE par « EN ATTENTE ».
     ⑤ SORTIE — UNE valeur : la largeur relue (un nombre).
       [rend: 1]
-    ⑥ TRAITEMENT — ① contrôles ④ ① à ④ · ② remplacer la valeur (« 0,45 », virgule) et la source par
+    ⑥ TRAITEMENT — ① contrôles ④ ⓪ à ④ · ② remplacer la valeur (« 0,45 », virgule) et la source par
       `MARQUE_DE_LA_LARGEUR_D_ESSAI + " — avant : " + ancienne source` (rien ne se perd) · ③ écrire un fichier
       provisoire puis `os.replace` (casse tout lien résiduel) · ④ relire par
       `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large` ET exiger que la source lue commence par la marque ; écart →
@@ -1800,8 +1807,9 @@ def poser_une_largeur_d_essai(racine_jetable, valeur=LARGEUR_D_ESSAI):
       entière au vrai dépôt (A-1301, A-1305 ⑦) : la seule voie sans toucher au code de production est d'écrire la ligne
       dans la COPIE. Refus par PROPRIÉTÉS (condition ① du superviseur) : un critère unique laisserait passer les liens
       symboliques de `fausse_racine` (Tri) et les liens durs de `fabriquer_r` (E1, programmes/).
-    ⑨ CE QUI CLOCHE — ① Une racine de production SANS .git (la moulinette, A-861) n'est pas vue par ④ ③ : c'est le
-      contrôle P5 (aucun appel dans programmes/) qui la garde. ② Un dépôt dont le fichier des réglages nomme un AUTRE
+    ⑨ CE QUI CLOCHE — ① Une racine de production SANS .git (la moulinette, A-861) n'est pas vue par ④ ③ : depuis le
+      lot C9a, ④ ⓪ la refuse (aucune marque), et le contrôle P5 (aucun appel dans programmes/) la garde aussi. La garde
+      par adresse (④ ③) reste en SECOND FILET : une racine déclarée qui viserait le dépôt commun est encore refusée. ② Un dépôt dont le fichier des réglages nomme un AUTRE
       dépôt commun que la racine du banc est accepté quelle que soit son origine : c'est le geste des dépôts fabriqués
       (épreuve J, RG) ; dans un vrai clone il faudrait réécrire un fichier versionné (geste délibéré, vu par l'audit
       du soir s'il fuit). ÉCART au superviseur R-759 du 05-12-2026 (condition ①-2 : « `_depot_commun` rend vrai →
@@ -1821,7 +1829,15 @@ def poser_une_largeur_d_essai(racine_jetable, valeur=LARGEUR_D_ESSAI):
             or any(abs(float(valeur) - L) < 1e-12 for L in LARGEURS_DU_FILTRE_LARGE):
         raise LargeurDEssaiRefusee("valeur d'essai %r : un nombre de ]0, 1[ hors des candidates %r est exigé"
                                    % (valeur, LARGEURS_DU_FILTRE_LARGE))
-    racine = os.path.abspath(racine_jetable)
+    racine = os.path.abspath(racine_de_la_copie)
+    # ⓪ LA DÉCLARATION (lot C9a, 05-12-2026 ; C9-20 du RELU de Cowork 949295b93) : une ADRESSE ne dit pas « jetable »
+    # (cas A, C, D, H du RELU : clone à origine locale, distant « upstream », www.github.com, copie posée DANS un clone —
+    # tous écrits avant ce lot) ; seule la déclaration de celui qui a fabriqué la racine le dit.
+    jetable, texte_j = racine_jetable(racine)
+    if jetable is not True:
+        raise LargeurDEssaiRefusee("racine %s NON DÉCLARÉE JETABLE (%s) : seule une racine fabriquée par une épreuve et "
+                                   "déclarée par `declarer_une_racine_jetable` reçoit une largeur d'essai (C9-20)"
+                                   % (racine, texte_j))
     chemin = os.path.join(racine, CT.SEUILS_EN_ATTENTE_DU_REGISTRE)
     # ① LES LIENS (condition ①-1)
     if os.path.islink(chemin):
@@ -1896,6 +1912,232 @@ def poser_une_largeur_d_essai(racine_jetable, valeur=LARGEUR_D_ESSAI):
         raise LargeurDEssaiRefusee("relu %r (%s), marque %s au lieu de %s : l'ancien fichier est remis"
                                    % (lu, raison, present, texte_v))
     return lu
+
+
+NOM_DE_LA_MARQUE_JETABLE = "RACINE_JETABLE_D_EPREUVE"
+# LA RACINE JETABLE (lot C9a, 05-12-2026 ; défaut C9-20 du RELU de Cowork, commit 949295b93 ; superviseur R-759
+# SUPERVISEUR_C9.md, verdict DE FOND) : « seule une racine déclarée jetable par celui qui l'a fabriquée reçoit une largeur
+# d'essai, et la déclaration ne voyage ni par clone, ni par archive, ni par poussée ». La MARQUE est un fichier :
+#   · racine au sommet d'un dépôt git → `<dossier git>/RACINE_JETABLE_D_EPREUVE` (le dossier .git ne se clone, ne
+#     s'archive ni ne se pousse) ;
+#   · racine hors de tout dépôt git → `<racine>/RACINE_JETABLE_D_EPREUVE`, motif ajouté au .gitignore de la racine ;
+# et elle porte le CHEMIN RÉEL de la racine déclarée : recopiée ailleurs (cp -r, copytree), elle ne vaut plus.
+MOTIF_DE_LA_MARQUE_JETABLE = "/" + NOM_DE_LA_MARQUE_JETABLE
+
+
+def _lieu_git_de_la_racine(racine):
+    """Dit si une racine est dans un dépôt git, et où sont son sommet et son dossier git.
+
+    ① RÔLE — La seule lecture du LIEU git d'une racine pour la déclaration jetable (`declarer_une_racine_jetable`,
+      `racine_jetable`) : deux lectures divergeraient (R-708).
+    ② CONTEXTE D'APPEL — `declarer_une_racine_jetable`, `racine_jetable`.
+    ③ ENTRÉE — `racine` : un chemin absolu.
+    ④ CONDITIONS D'ENTRÉE — git installé.
+    ⑤ SORTIE — TROIS valeurs : l'état (« git », « hors git » ou « inconnu »), le couple (sommet réel, dossier git
+      absolu) pour « git » et None sinon, le texte de l'erreur de git (vide si aucune).
+      [rend: 3]
+    ⑥ TRAITEMENT — `git rev-parse --show-toplevel --absolute-git-dir` par `TENIR_LE_REGISTRE_DES_ESSAIS.lancer_git`
+      (environnement purgé de GIT_DIR et consorts) : code 0 → « git » ; « not a git repository » → « hors git » ;
+      toute autre erreur, ou git absent → « inconnu ».
+    ⑦ UNITÉ — Des chemins.
+    ⑧ POURQUOI — `rev-parse` REMONTE les dossiers : une copie sans .git posée DANS un clone est vue dans le clone (cas H
+      du RELU). Le dossier git d'un « worktree » est le sien (.git/worktrees/<nom>), propre à ce worktree.
+    ⑨ CE QUI CLOCHE — Un dépôt refusé par git (« dubious ownership ») rend « inconnu » : refus bruyant, voulu (R-734).
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? git (sans délai), en lecture locale.
+      [sort: non]
+    """
+    _C2, _J, TR = _modules_de_l_ecrivain_d_essai()
+    try:
+        code, sortie, err = TR.lancer_git(racine, ["rev-parse", "--show-toplevel", "--absolute-git-dir"])
+    except (OSError, RuntimeError) as ex:
+        return "inconnu", None, "%s: %s" % (type(ex).__name__, ex)
+    if code == 0:
+        lignes = sortie.decode("utf-8", "replace").splitlines()
+        if len(lignes) != 2:
+            return "inconnu", None, "rev-parse rend %r" % (lignes,)
+        return "git", (os.path.realpath(lignes[0]), lignes[1]), ""
+    if "not a git repository" in err:
+        return "hors git", None, err.strip()
+    return "inconnu", None, err.strip()[:200]
+
+
+def racine_jetable(racine):
+    """Dit si une racine a été DÉCLARÉE jetable par celui qui l'a fabriquée, et si cette déclaration vaut ICI.
+
+    ① RÔLE — La propriété que vérifient `poser_une_largeur_d_essai` (④ ⓪) et TRIER_LES_VARIANTES (une largeur d'ESSAI
+      hors d'une racine jetable → ARRÊT) : défaut C9-20 du RELU de Cowork (949295b93), réparation du superviseur R-759
+      (SUPERVISEUR_C9.md).
+    ② CONTEXTE D'APPEL — `poser_une_largeur_d_essai` ; `declarer_une_racine_jetable` (déjà déclarée ?) ;
+      programmes/TRIER_LES_VARIANTES.py `main` ; les épreuves P7 à P9 de tests/EPREUVES_DU_FILTRE_LARGE_E4_2.
+    ③ ENTRÉE — `racine` : la racine d'un dépôt ou d'une copie.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : vrai (déclarée, et la déclaration vaut ici), faux (non), ou None (on ne sait pas : git
+      a échoué) ; et le texte qui le dit.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `_lieu_git_de_la_racine` · ② « git » : vrai SEULEMENT si la racine EST le sommet du dépôt (chemins
+      réels égaux) et si `<dossier git>/RACINE_JETABLE_D_EPREUVE` est un fichier ordinaire (pas un lien) qui porte le
+      chemin réel de ce sommet ; une marque posée à la racine du dépôt (même suivie, même au bon chemin) n'est PAS lue
+      · ③ « hors git » : vrai SEULEMENT si `<racine>/RACINE_JETABLE_D_EPREUVE` est un fichier ordinaire qui porte le
+      chemin réel de la racine · ④ « inconnu » : None.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une ADRESSE ne dit pas « jetable » (cas A, C, D, H du RELU : origine locale, distant « upstream »,
+      www.github.com, copie posée dans un clone → largeur d'essai ÉCRITE dans un vrai clone, mesuré par Cowork) ; la
+      garde « fichier suivi par git » proposée par Cowork refusait aussi le dépôt D de la RG. La marque dans .git ne
+      se clone ni ne se pousse ; le chemin qu'elle porte la rend fausse si on la recopie ailleurs. Propriété, pas
+      énumération : renommer un fichier ne change pas l'avis de ce contrôle.
+    ⑨ CE QUI CLOCHE — ① Une copie faite AU MÊME CHEMIN qu'une racine jetable effacée hériterait de sa marque si on la
+      recopiait avec elle (geste délibéré). ② Un geste à la main (écrire la marque soi-même) n'est pas empêché : le
+      périmètre est l'erreur d'agent, pas le faussaire (limite J1, décidée par Jean-Luc le 12-11-2026 à 08h58, A-708).
+    ⑩ EFFET — Lance git en lecture ; lit un fichier.
+    ⑪ TERMINAISON — Rend la main ; git sans délai (lecture locale).
+      [sort: non]
+    """
+    racine = os.path.abspath(racine)
+    etat, lieu, err = _lieu_git_de_la_racine(racine)
+    if etat == "inconnu":
+        return None, "git ne dit pas si %s est dans un dépôt : %s" % (racine, err)
+    if etat == "git":
+        sommet, dossier_git = lieu
+        if os.path.realpath(racine) != sommet:
+            return False, "%s est un SOUS-DOSSIER du dépôt git %s (une copie posée dans un clone n'est pas jetable)" % (
+                racine, sommet)
+        marque, attendu = os.path.join(dossier_git, NOM_DE_LA_MARQUE_JETABLE), sommet
+    else:
+        marque, attendu = os.path.join(racine, NOM_DE_LA_MARQUE_JETABLE), os.path.realpath(racine)
+    if os.path.islink(marque) or not os.path.isfile(marque):
+        return False, "aucune marque %s (%s)" % (marque, "lien" if os.path.islink(marque) else "absente")
+    try:
+        lu = open(marque, encoding="utf-8").read().strip()
+    except (OSError, UnicodeDecodeError) as ex:
+        return None, "marque %s illisible : %s" % (marque, ex)
+    if lu != attendu:
+        return False, "la marque %s nomme %r, pas %r : elle a été recopiée d'ailleurs" % (marque, lu[:120], attendu)
+    return True, "déclarée jetable (%s)" % marque
+
+
+def declarer_une_racine_jetable(racine):
+    """Déclare JETABLE une racine que l'appelant vient de fabriquer : pose la marque qu'exige `racine_jetable`.
+
+    ① RÔLE — Le geste du FABRICANT d'une racine d'épreuve (C9-20, superviseur R-759 SUPERVISEUR_C9.md) : seule une
+      racine ainsi déclarée reçoit une largeur d'essai (`poser_une_largeur_d_essai`) et peut être triée avec elle
+      (TRIER_LES_VARIANTES).
+    ② CONTEXTE D'APPEL — Les fabricants des épreuves : `fabriquer` de tests/EPREUVES_J_PORTE_D_ENTREE (le dépôt D, aussi
+      celui de la RG), `fausse_racine` du Tri, la RG, la phase « avant » d'Enchainer, `fabriquer_r` des épreuves par
+      propriétés, `_copie_jetable` de tests/EPREUVES_DU_FILTRE_LARGE_E4_2. AUCUN programme de programmes/ (P5bis).
+    ③ ENTRÉE — `racine` : la racine fabriquée.
+    ④ CONDITIONS D'ENTRÉE — Refus (LargeurDEssaiRefusee, rien d'écrit) si : ① git ne dit pas où est la racine
+      (« inconnu », R-734) · ② la racine est dans un dépôt git sans en être le sommet (déclarer marquerait le dépôt
+      entier) · ③ la racine est le sommet d'un dépôt git qui porte DÉJÀ un commit (`rev-parse --verify HEAD` code 0) —
+      un vrai clone en porte toujours : on ne déclare jetable qu'un dépôt qu'on vient de créer · ④ un nom de la marque
+      existe déjà comme lien. Une racine DÉJÀ jetable (`racine_jetable` vrai) est acceptée telle quelle, rien n'est
+      réécrit (deux fabricants successifs, comme J puis la RG).
+    ⑤ SORTIE — UNE valeur : le chemin de la marque.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① déjà jetable → rendre la marque · ② « git » : écrire le chemin réel du sommet dans
+      `<dossier git>/RACINE_JETABLE_D_EPREUVE` · ③ « hors git » : écrire le chemin réel de la racine dans
+      `<racine>/RACINE_JETABLE_D_EPREUVE`, et ajouter `MOTIF_DE_LA_MARQUE_JETABLE` au .gitignore de la racine s'il n'y
+      est pas (fichier provisoire puis `os.replace` : un .gitignore qui serait un LIEN vers le vrai dépôt, comme dans
+      la fausse racine du Tri, est remplacé, jamais écrit à travers) · ④ relire par `racine_jetable` : faux → lever.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir `racine_jetable` ⑧. Le .gitignore : une copie sans git qui deviendrait un dépôt (`git add -A` des
+      épreuves par propriétés, `enregistrer_r`) n'engage pas la marque.
+    ⑨ CE QUI CLOCHE — ① Une copie sans git fabriquée par l'appelant et dont le .gitignore change d'octets : un contrôle
+      qui comparerait la copie au dépôt fichier par fichier le verrait (aucun relevé à ce jour). ② Une racine sans
+      git qui devient un dépôt PERD sa déclaration (la marque de la racine n'est plus lue) : redéclarer après `git init`.
+    ⑩ EFFET — Écrit UN fichier (la marque) et, hors git, réécrit le .gitignore de la racine ; lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ou lève LargeurDEssaiRefusee ; git sans délai (lecture locale).
+      [sort: non]
+    """
+    racine = os.path.abspath(racine)
+    etat, lieu, err = _lieu_git_de_la_racine(racine)
+    if racine_jetable(racine)[0] is True:
+        return os.path.join(lieu[1] if etat == "git" else racine, NOM_DE_LA_MARQUE_JETABLE)
+    if etat == "inconnu":
+        raise LargeurDEssaiRefusee("git ne dit pas si %s est dans un dépôt (%s) : on ne déclare rien (R-734)"
+                                   % (racine, err))
+
+    def ecrire(chemin, texte):
+        """Écrit un fichier d'un coup : provisoire, puis `os.replace`.
+        ① RÔLE — l'écriture de la marque et du .gitignore. ② CONTEXTE D'APPEL — `declarer_une_racine_jetable`.
+        ③ ENTRÉE — chemin, texte. ④ CONDITIONS D'ENTRÉE — le provisoire n'existe pas. ⑤ SORTIE — aucune. [rend: 0]
+        ⑥ TRAITEMENT — open « x », écrire, `os.replace`. ⑦ UNITÉ — —. ⑧ POURQUOI — `os.replace` remplace le NOM : un lien
+        est remplacé, jamais suivi. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit un fichier. ⑪ TERMINAISON — rend la main ou
+        lève OSError. [sort: non]"""
+        provisoire = chemin + ".declaration_en_cours"
+        with open(provisoire, "x", encoding="utf-8") as g:
+            g.write(texte)
+        os.replace(provisoire, chemin)
+
+    if etat == "git":
+        sommet, dossier_git = lieu
+        if os.path.realpath(racine) != sommet:
+            raise LargeurDEssaiRefusee("%s est un SOUS-DOSSIER du dépôt git %s : le déclarer jetable marquerait le "
+                                       "dépôt entier (cas H du RELU)" % (racine, sommet))
+        _C2, _J, TR = _modules_de_l_ecrivain_d_essai()
+        code_h, _s, _e = TR.lancer_git(racine, ["rev-parse", "--verify", "-q", "HEAD"])
+        if code_h == 0:
+            raise LargeurDEssaiRefusee("le dépôt git %s porte déjà un commit : on ne déclare jetable qu'un dépôt qu'on "
+                                       "vient de créer (un vrai clone en porte toujours, cas A, C, D du RELU)" % sommet)
+        marque = os.path.join(dossier_git, NOM_DE_LA_MARQUE_JETABLE)
+        if os.path.islink(marque):
+            raise LargeurDEssaiRefusee("la marque %s est un LIEN" % marque)
+        ecrire(marque, sommet + "\n")
+    else:
+        marque = os.path.join(racine, NOM_DE_LA_MARQUE_JETABLE)
+        if os.path.islink(marque):
+            raise LargeurDEssaiRefusee("la marque %s est un LIEN" % marque)
+        ecrire(marque, os.path.realpath(racine) + "\n")
+        ignore = os.path.join(racine, ".gitignore")
+        avant = open(ignore, encoding="utf-8").read() if os.path.isfile(ignore) else ""
+        if MOTIF_DE_LA_MARQUE_JETABLE not in avant.splitlines():
+            ecrire(ignore, avant + ("" if not avant or avant.endswith("\n") else "\n") + MOTIF_DE_LA_MARQUE_JETABLE + "\n")
+    vu, texte = racine_jetable(racine)
+    if vu is not True:
+        raise LargeurDEssaiRefusee("déclaration posée (%s) mais relue %s : %s" % (marque, vu, texte))
+    return marque
+
+
+def largeur_pour_une_epreuve(racine_de_la_copie):
+    """Rend la largeur du filtre large qu'une épreuve doit employer dans sa copie : la VRAIE si elle est chiffrée, sinon
+    la largeur d'ESSAI, posée par le seul écrivain d'essai.
+
+    ① RÔLE — Réparation de SC-1 (superviseur R-759 du 05-12-2026, SUPERVISEUR_C9.md, mesuré) : une fois la vraie ligne
+      chiffrée par `--fixer-la-largeur`, `poser_une_largeur_d_essai` refuse (« la valeur actuelle '0,50' n'est pas
+      « EN ATTENTE » ») et les cinq appelants (Tri, RG, Enchainer, ProprietesChaine, E4-2) tombaient rouges. Ils passent
+      tous par cette fonction, écrite à côté de l'écrivain (R-708).
+    ② CONTEXTE D'APPEL — `fausse_racine` du Tri, `fabriquer` de la RG, la phase « avant » d'Enchainer,
+      `poser_la_largeur_d_essai_dans` des épreuves par propriétés, P9 de tests/EPREUVES_DU_FILTRE_LARGE_E4_2.
+    ③ ENTRÉE — `racine_de_la_copie` : la racine d'une copie, DÉCLARÉE jetable si une largeur d'essai doit y être posée.
+    ④ CONDITIONS D'ENTRÉE — Lève LargeurDEssaiRefusee si : la ligne ne se lit pas (`largeur_d_essai_presente` None) ;
+      la ligne porte DÉJÀ une largeur d'essai (double pose : faute d'épreuve) ; la ligne n'est ni un nombre ni
+      « EN ATTENTE… » ; ou l'écrivain refuse (racine non déclarée, liens, dépôt commun…).
+    ⑤ SORTIE — UNE valeur : la largeur que TRIER lira dans cette copie (un nombre).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large` et `largeur_d_essai_presente` · ② un nombre
+      qui n'est PAS une largeur d'essai → le rendre, rien n'est posé · ③ une largeur d'essai déjà là → lever · ④ sinon
+      (la ligne n'est pas un nombre) → `poser_une_largeur_d_essai`, qui exige « EN ATTENTE » et la déclaration.
+    ⑦ UNITÉ — Une probabilité.
+    ⑧ POURQUOI — Les épreuves doivent jouer TRIER sur la largeur que la production lira : la vraie dès qu'elle existe,
+      une largeur d'essai marquée tant qu'elle attend (A-1301). Les attendus se calculent sur la largeur LUE, jamais
+      sur 0,45 en clair.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Peut réécrire UNE ligne du fichier des seuils de la copie (par l'écrivain d'essai) ; lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ou lève LargeurDEssaiRefusee.
+      [sort: non]
+    """
+    C2, _J, _TR = _modules_de_l_ecrivain_d_essai()
+    racine = os.path.abspath(racine_de_la_copie)
+    lu, raison = C2.largeur_du_filtre_large(racine)
+    present, texte = largeur_d_essai_presente(racine)
+    if present is None:
+        raise LargeurDEssaiRefusee("la ligne de la largeur ne se lit pas dans %s : %s" % (racine, texte))
+    if present is True:
+        raise LargeurDEssaiRefusee("%s porte DÉJÀ une largeur d'essai (%s) : une seconde pose est une faute d'épreuve"
+                                   % (racine, texte))
+    if lu is not None:
+        return lu
+    return poser_une_largeur_d_essai(racine)
 
 
 def appliquer_la_regle_de_la_largeur(racine, chemins, passage):

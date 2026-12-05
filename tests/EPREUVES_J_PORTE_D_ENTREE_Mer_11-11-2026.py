@@ -364,6 +364,12 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     subprocess.run(["git", "init", "-q", "--bare", nu], check=True, capture_output=True)
     git("remote", "add", "origin", nu)
     poser_le_depot_commun(dossier, nu)
+    # LA RACINE JETABLE (lot C9a, 05-12-2026 ; C9-20 du RELU de Cowork 949295b93, superviseur R-759 SUPERVISEUR_C9.md) :
+    # le FABRICANT déclare le dépôt qu'il vient de créer — ici, après `git init`, AVANT le premier commit (la
+    # déclaration refuse un dépôt qui porte déjà un commit : un vrai clone en porte toujours). La marque vit dans .git :
+    # ni le commit, ni la poussée au nu ne l'emportent. Le dépôt D de la répétition générale vient d'ici.
+    charger(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes",
+                         "BANC_DES_STRATEGIES_SIMULEES.py"), "banc_racine_jetable_j").declarer_une_racine_jetable(dossier)
     git("add", "-A")
     git("commit", "-q", "-m", "dépôt à vérité connue", date=DATE_REGISTRE)
     # LES DÉCLARATIONS

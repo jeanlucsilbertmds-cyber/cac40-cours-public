@@ -1286,8 +1286,7 @@ def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai=True):
                 # de cours, 0 en-tête de cours (le superviseur, §1).
                 SEUILS_EN_ATTENTE_R):
         copier_un_reglage(racine, R, rel)
-    if largeur_d_essai:
-        poser_la_largeur_d_essai_dans(racine, R)
+    poser_la_largeur_d_essai_dans(racine, R, poser=largeur_d_essai)
     sys.path.insert(0, os.path.join(R, "programmes"))
     try:
         import CONTRATS_DES_FICHIERS as CT
@@ -1331,21 +1330,27 @@ def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai=True):
 SEUILS_EN_ATTENTE_R = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
 
 
-def poser_la_largeur_d_essai_dans(racine, R):
-    """Pose la largeur d'ESSAI dans le fichier des seuils de R, par le SEUL écrivain d'essai, en processus neuf.
+def poser_la_largeur_d_essai_dans(racine, R, poser=True):
+    """Déclare R JETABLE et, avec `poser`, y prend la largeur (la vraie si chiffrée, sinon celle d'ESSAI), par le banc, en
+    processus neuf. LOT C9a (05-12-2026 ; C9-20 et SC-1, superviseur R-759 SUPERVISEUR_C9.md) : `declarer_une_racine_jetable`
+    (R n'a pas encore de .git : la marque est un fichier de R, ignoré par son .gitignore — `enregistrer_r` ne l'engage
+    pas), puis `largeur_pour_une_epreuve` ; `poser` faux (cas S-BEB26 « pose oubliée ») : la déclaration seule.
     ① RÔLE — Que ③ TRIER lise un nombre dans R (superviseur R-759 du 05-12-2026 à 03h58, conditions ① et ⑤), sans que
     la vraie ligne quitte « EN ATTENTE DU BANC (A-1301) ». ② CONTEXTE D'APPEL — `fabriquer_r`. ③ ENTRÉE — la racine
-    réelle (dont le banc est l'écrivain), R. ④ CONDITIONS D'ENTRÉE — le fichier des seuils de R est COPIÉ (un lien serait
+    réelle (dont le banc est l'écrivain), R, `poser`. ④ CONDITIONS D'ENTRÉE — le fichier des seuils de R est COPIÉ (un lien serait
     refusé par l'écrivain : voulu). ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — `python3 -B -c` : importer le banc de
-    programmes/ de la racine, `poser_une_largeur_d_essai(R)` ; code ≠ 0 → RuntimeError avec la sortie. ⑦ UNITÉ — —.
+    programmes/ de la racine, `declarer_une_racine_jetable(R)`, puis avec `poser` `largeur_pour_une_epreuve(R)` ; code
+    ≠ 0 → RuntimeError avec la sortie. ⑦ UNITÉ — —.
     ⑧ POURQUOI — Un processus NEUF : importer le banc ici chargerait MODULE_JUGEMENT et le contrat de la racine dans le
     processus de l'épreuve, avant les imports de R (R-708 : on appelle l'écrivain, on ne le recopie pas). ⑨ CE QUI
     CLOCHE — —. ⑩ EFFET — réécrit UNE ligne d'un fichier de R. ⑪ TERMINAISON — rend la main ou lève ; 120 s au plus.
     [sort: non]"""
     r = subprocess.run([sys.executable, "-B", "-c",
                         "import sys; sys.path.insert(0, sys.argv[1]); import BANC_DES_STRATEGIES_SIMULEES as B; "
-                        "print('LARGEUR D ESSAI POSÉE', B.poser_une_largeur_d_essai(sys.argv[2]))",
-                        os.path.join(racine, "programmes"), R], capture_output=True, text=True, timeout=120)
+                        "print('RACINE JETABLE', B.declarer_une_racine_jetable(sys.argv[2])); "
+                        "sys.argv[3] == 'oui' and print('LARGEUR DE R', B.largeur_pour_une_epreuve(sys.argv[2]))",
+                        os.path.join(racine, "programmes"), R, "oui" if poser else "non"], capture_output=True, text=True,
+                       timeout=120)
     if r.returncode != 0:
         raise RuntimeError("largeur d'essai refusée pour R : %s" % (r.stdout + r.stderr)[-600:])
 

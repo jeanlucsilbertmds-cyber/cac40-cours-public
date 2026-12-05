@@ -541,8 +541,13 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
     # chemins rouges à « E2 trier », les 45 sabotages NON ÉPROUVÉS). Le SEUL écrivain d'essai (le banc de la source)
     # la pose dans le dépôt JETABLE, ICI : avant S32 et avant E1, dont le commit « add -A » l'engage avec la mère dans
     # ce dépôt, poussé à son nu LOCAL seulement. Il refuse le vrai dépôt (liens, dépôt commun, ligne déjà chiffrée).
-    charger(os.path.join(source, "programmes", "BANC_DES_STRATEGIES_SIMULEES.py"),
-            "banc_largeur_rg").poser_une_largeur_d_essai(D)
+    # LOT C9a (05-12-2026 ; C9-20 et SC-1, superviseur R-759 SUPERVISEUR_C9.md) : D est déclaré JETABLE par son
+    # fabricant (`fabriquer` de l'épreuve J, juste après `git init`, avant tout commit) ; la RG le redemande (accepté
+    # tel quel : déjà jetable), puis prend la largeur par `largeur_pour_une_epreuve` — la VRAIE si la ligne est chiffrée,
+    # la largeur d'essai sinon.
+    _banc_rg = charger(os.path.join(source, "programmes", "BANC_DES_STRATEGIES_SIMULEES.py"), "banc_largeur_rg")
+    _banc_rg.declarer_une_racine_jetable(D)
+    _banc_rg.largeur_pour_une_epreuve(D)
     if sabotage == "S32_refutation_illisible_au_fichier":   # la ligne du fichier rendue illisible : RÉFUTÉE perdue
         f_s = os.path.join(D, "donnees", "SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv")
         texte_s = open(f_s, encoding="utf-8").read()

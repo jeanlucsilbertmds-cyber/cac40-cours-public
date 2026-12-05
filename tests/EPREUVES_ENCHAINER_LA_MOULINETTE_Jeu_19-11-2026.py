@@ -456,6 +456,15 @@ def d_un_tenant(source):
 
 
 def main():
+    """Joue une phase de l'épreuve d'ENCHAINER (ou toutes, « d'un tenant »).
+    ① RÔLE — Le point d'entrée. ② CONTEXTE D'APPEL — La ligne de commande ; `d_un_tenant`, une fois par phase.
+    ③ ENTRÉE — sys.argv : « <source> » seule, ou « <source> <vrai> <travail> <phase> » (phases : PHASES).
+    ④ CONDITIONS D'ENTRÉE — Celles de l'en-tête. ⑤ SORTIE — UNE valeur : le code 0, 1 ou 2. [rend: 1]
+    ⑥ TRAITEMENT — Selon la phase : « avant » copie la source, la DÉCLARE JETABLE et y prend la largeur
+      (`largeur_pour_une_epreuve` ; lot C9a, 05-12-2026, docstring ajoutée à ce lot), les autres lancent l'enchaîneur.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — Voir l'en-tête. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Écrit sous <travail>.
+    ⑪ TERMINAISON — Rend la main ; chaque programme lancé est borné. [sort: non]
+    """
     if len(sys.argv) == 2 and not sys.argv[1].startswith("--"):
         return d_un_tenant(os.path.abspath(sys.argv[1]))
     if len(sys.argv) != 5:
@@ -484,7 +493,10 @@ def main():
                                                                                  "BANC_DES_STRATEGIES_SIMULEES.py"))
         _B = _u.module_from_spec(_sp)
         _sp.loader.exec_module(_B)
-        print("LARGEUR D'ESSAI POSÉE DANS LA COPIE : %r" % _B.poser_une_largeur_d_essai(copie))
+        # LOT C9a (05-12-2026 ; C9-20, SC-1) : la copie est DÉCLARÉE jetable par son fabricant (ici), puis la largeur
+        # est prise par `largeur_pour_une_epreuve` — la vraie si la ligne est chiffrée, la largeur d'essai sinon.
+        print("RACINE JETABLE DÉCLARÉE : %s" % _B.declarer_une_racine_jetable(copie))
+        print("LARGEUR DE LA COPIE : %r" % _B.largeur_pour_une_epreuve(copie))
         print("EMPREINTES AVANT : %s\nCOPIE : %s · .git %s · prompts_taches %s" % (
             av, copie, os.path.lexists(os.path.join(copie, ".git")),
             os.path.lexists(os.path.join(copie, "prompts_taches"))))

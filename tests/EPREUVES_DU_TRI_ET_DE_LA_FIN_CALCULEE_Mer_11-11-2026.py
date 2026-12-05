@@ -417,12 +417,14 @@ def fausse_racine(registre_texte=None, provisoire=None, autres=None, largeur_d_e
     ③ ENTRÉE — `registre_texte` : le texte du REGISTRE des règles (un texte sans marque si None) · `provisoire` :
       (champs, lignes) du fichier du seuil, ou None pour l'ôter · `autres` : {chemin relatif : texte} à remplacer ·
       `largeur_d_essai` : vrai par défaut — le fichier des seuils en attente est ÉCRIT (copie du vrai, jamais un lien)
-      et la largeur d'essai y est posée par `poser_une_largeur_d_essai` du banc de la racine (lot essai-largeur,
-      05-12-2026) · `dans` : le dossier parent de la fausse racine (None : un `dossier()` sous /tmp).
+      et la largeur y est prise par `largeur_pour_une_epreuve` du banc de la racine — la vraie si elle est chiffrée, la
+      largeur d'essai sinon (lot essai-largeur, 05-12-2026 ; SC-1, lot C9a) · `dans` : le dossier parent de la fausse racine (None : un `dossier()` sous /tmp).
     ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : le chemin de la fausse racine. [rend: 1]
     ⑥ TRAITEMENT — ① chaque fichier remplacé est écrit ; ② chaque dossier de la racine (hors .git) est un vrai
       dossier ; les fichiers de `programmes/` sont COPIÉS (5,5 Mo) ; chaque autre fichier est un lien symbolique
-      vers celui de la racine ; ③ avec `largeur_d_essai`, poser la largeur d'essai (superviseur R-759 du 05-12-2026,
+      vers celui de la racine ; ③ déclarer la racine JETABLE (`declarer_une_racine_jetable`, lot C9a : sa marque et
+      son .gitignore sont des fichiers ÉCRITS, le lien du .gitignore est remplacé, jamais suivi) ; avec
+      `largeur_d_essai`, prendre la largeur par `largeur_pour_une_epreuve` (superviseur R-759 du 05-12-2026,
       condition ⑤ : « une aide commune, pas onze copies » ; sans elle, TRIER rend 1 « EN ATTENTE DU BANC », 15 cas
       rouges au passage GitHub 47461819801). Le fichier des seuils DOIT être écrit : un lien serait refusé par
       l'écrivain (condition ①-1), et c'est voulu.
@@ -467,8 +469,12 @@ def fausse_racine(registre_texte=None, provisoire=None, autres=None, largeur_d_e
             open(os.path.join(d, k), "w", encoding="utf-8").write(texte)
     if provisoire is not None:
         ecrire(os.path.join(d, "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv"), *provisoire)
+    # LA RACINE JETABLE (lot C9a, 05-12-2026 ; C9-20 du RELU de Cowork 949295b93) : le fabricant DÉCLARE ce qu'il
+    # fabrique, sinon l'écrivain d'essai refuse et TRIER s'arrête sur une largeur d'essai. LA LARGEUR (SC-1) : la VRAIE
+    # si la ligne est déjà chiffrée (après `--fixer-la-largeur`), la largeur d'essai sinon — `largeur_pour_une_epreuve`.
+    banc().declarer_une_racine_jetable(d)
     if largeur_d_essai:
-        banc().poser_une_largeur_d_essai(d)
+        banc().largeur_pour_une_epreuve(d)
     return d
 
 
@@ -478,7 +484,8 @@ _BANC, _RACINE_D_ESSAI = [], []
 
 def banc():
     """Charge, une fois, le banc des stratégies simulées de la racine (l'écrivain de la largeur d'essai).
-    ① RÔLE — Atteindre `poser_une_largeur_d_essai` et `LARGEUR_D_ESSAI` (R-708 : un seul écrivain, on l'importe).
+    ① RÔLE — Atteindre `declarer_une_racine_jetable`, `largeur_pour_une_epreuve` et `LARGEUR_D_ESSAI` (R-708 : un seul
+      écrivain, on l'importe).
     ② CONTEXTE D'APPEL — `fausse_racine`, ③bis de T1. ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — Le banc existe sous la racine.
     ⑤ SORTIE — UNE valeur : le module. [rend: 1] ⑥ TRAITEMENT — `spec_from_file_location`, nom privé, mis en cache.
     ⑦ UNITÉ — — ⑧ POURQUOI — Le banc de la RACINE, pas une copie sabotée d'un autre programme. ⑨ CE QUI CLOCHE — —
