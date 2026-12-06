@@ -38,9 +38,11 @@ du contrôle 1 (Sharpe dégonflé ; R-505 v2, « À PRÉCISER » ① : « rendem
 ③ ENTRÉE — Voir chaque fonction.
 ④ CONDITIONS D'ENTRÉE — Python 3.9 et plus, la bibliothèque livrée d'origine seule (pas de numpy : le circuit du soir
   ne l'installe pas, constat M2 du lot L3).
-⑤ SORTIE — Ne rend rien : pose sept fonctions et quelques constantes.
+⑤ SORTIE — Ne rend rien : pose dix fonctions et quelques constantes.
 ⑥ TRAITEMENT — Définir `seances_de_la_periode`, `clotures_des_cours`, `courbe_du_compte`, `sharpe_degonfle_de_la_courbe`,
-  `seances_necessaires`, `assez_de_donnees`, `puissance_visee`.
+  `seances_necessaires`, `assez_de_donnees`, `_etiqueter`, `effet_de_la_courbe`, `assez_de_donnees_de_l_effet`,
+  `puissance_visee` (les trois avant-dernières : lot des manques du juge, 05-12-2026 — l'effet mesuré par la
+  moulinette sur les 70 %, l'affichage fait à la porte avec la barre du contrôle 1).
 ⑦ UNITÉ — UN RENDEMENT est une FRACTION du capital engagé, par SÉANCE (0,004 = +0,4 %) ; un gain est en EUROS ; une
   durée est un nombre de SÉANCES du calendrier (R-112 : jamais des lignes de cours) ; le Sharpe est PAR SÉANCE, non
   annualisé (l'unité de MODULE_SHARPE_DEGONFLE) ; seuil et puissance sont des fractions.
@@ -370,7 +372,8 @@ def assez_de_donnees(courbe_de_l_effet, seances_disponibles, k, sharpes_des_essa
     ⑥ TRAITEMENT — ① courbe lissée → étiquette INCONNU · ② moments et SR0 par
       `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_d_une_serie` (la fonction de L3 : mêmes SR, γ3, γ4 et SR0 que le
       contrôle 1) · ③ `seances_necessaires` · ④ étiquette : infini → PAS ASSEZ ; disponibles ≥ nécessaires → ASSEZ ;
-      sinon PAS ASSEZ — affichée, elle ne décide rien.
+      sinon PAS ASSEZ — affichée, elle ne décide rien. ③ et ④ vivent dans `_etiqueter` depuis le lot des manques du
+      juge (05-12-2026), partagé avec `assez_de_donnees_de_l_effet`.
     ⑦ UNITÉ — Séances ; Sharpe par séance ; fractions.
     ⑧ POURQUOI — « Le plancher fixe de 30 est abandonné » (A-1071 : règle de manuel, « trop prudente dans certains cas
       et insuffisante dans d'autres, surtout pour des gains dissymétriques comme les nôtres », arXiv 2409.06413) : le
@@ -396,17 +399,51 @@ def assez_de_donnees(courbe_de_l_effet, seances_disponibles, k, sharpes_des_essa
         return rendu
     try:
         m = SD.sharpe_degonfle_d_une_serie(courbe_de_l_effet["rendements"], k, sharpes_des_essais)
-        rendu.update(sharpe_par_seance=m["sharpe"], sharpe_du_meilleur_hasard=m["sharpe_du_meilleur_hasard"],
-                     asymetrie=m["asymetrie"], aplatissement=m["aplatissement"])
-        brut = seances_necessaires(m["sharpe"], m["asymetrie"], m["aplatissement"], seuil, puissance,
-                                   m["sharpe_du_meilleur_hasard"])
+    except (ValueError, KeyError, TypeError) as e:
+        rendu["raison"] = "analyse de puissance non calculable : %s" % e
+        return rendu
+    # LOT DES MANQUES DU JUGE (05-12-2026) : la suite — séances nécessaires et étiquette — vit dans `_etiqueter`, à UN
+    # endroit, que `assez_de_donnees_de_l_effet` (la porte du juge) appelle aussi (R-708) ; texte déplacé tel quel
+    return _etiqueter(rendu, m["sharpe"], m["asymetrie"], m["aplatissement"], m["sharpe_du_meilleur_hasard"],
+                      seances_disponibles, seuil, puissance)
+
+
+def _etiqueter(rendu, sharpe, asymetrie, aplatissement, sharpe_du_meilleur_hasard, seances_disponibles, seuil,
+               puissance):
+    """Complète le rendu du contrôle 4 : séances nécessaires et étiquette d'AFFICHAGE (A-1103), à un seul endroit.
+
+    ① RÔLE — La fin commune de `assez_de_donnees` (effet lu sur une courbe) et de `assez_de_donnees_de_l_effet` (effet
+      déjà mesuré par la moulinette, barre lue au contrôle 1) : deux chemins d'entrée, un seul calcul (R-708 : deux
+      écritures d'une même chose divergent toujours).
+    ② CONTEXTE D'APPEL — `assez_de_donnees` et `assez_de_donnees_de_l_effet`, une fois chacun, en dernier geste.
+    ③ ENTRÉE — `rendu` : le dictionnaire de treize clés commencé par l'appelant (modifié ici) · `sharpe`, `asymetrie`,
+      `aplatissement` : l'effet (Sharpe PAR SÉANCE, γ3, γ4 brut) · `sharpe_du_meilleur_hasard` : SR0 ·
+      `seances_disponibles` : entier ≥ 0, déjà contrôlé par l'appelant · `seuil`, `puissance` : fractions.
+    ④ CONDITIONS D'ENTRÉE — —  (une entrée fautive devient la raison d'un INCONNU, par `seances_necessaires`).
+    ⑤ SORTIE — UNE valeur : `rendu`, complété.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① recopier l'effet et SR0 dans le rendu · ② `seances_necessaires` ; une erreur → INCONNU et sa
+      raison · ③ infini → PAS ASSEZ ; disponibles ≥ nécessaires (arrondi au-dessus) → ASSEZ ; sinon PAS ASSEZ, « TROP
+      PETIT ».
+    ⑦ UNITÉ — Séances ; Sharpe par séance ; fractions.
+    ⑧ POURQUOI — Le texte de la fin d'`assez_de_donnees` d'avant ce lot, déplacé tel quel (épreuves E3, E6, E9, E10,
+      E11 du lot W2b, rejouées sans changement).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Modifie `rendu`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    rendu.update(sharpe_par_seance=sharpe, sharpe_du_meilleur_hasard=sharpe_du_meilleur_hasard,
+                 asymetrie=asymetrie, aplatissement=aplatissement)
+    try:
+        brut = seances_necessaires(sharpe, asymetrie, aplatissement, seuil, puissance, sharpe_du_meilleur_hasard)
     except (ValueError, KeyError, TypeError) as e:
         rendu["raison"] = "analyse de puissance non calculable : %s" % e
         return rendu
     rendu["seances_necessaires_brut"] = brut
     if math.isinf(brut):
         rendu.update(constat=PAS_ASSEZ, raison="effet mesuré (Sharpe %.6g par séance) ≤ barre du hasard SR0 = %.6g : "
-                     "aucune longueur ne suffit" % (m["sharpe"], m["sharpe_du_meilleur_hasard"]))
+                     "aucune longueur ne suffit" % (sharpe, sharpe_du_meilleur_hasard))
         return rendu
     necessaires = int(math.ceil(brut - 1e-9))
     rendu["seances_necessaires"] = necessaires
@@ -416,6 +453,94 @@ def assez_de_donnees(courbe_de_l_effet, seances_disponibles, k, sharpes_des_essa
         rendu.update(constat=PAS_ASSEZ, raison="TROP PETIT : %d séances disponibles, %d nécessaires"
                      % (seances_disponibles, necessaires))
     return rendu
+
+
+def effet_de_la_courbe(courbe):
+    """Rend la TAILLE D'EFFET d'une courbe du compte — Sharpe par séance, asymétrie, aplatissement, séances — ou None.
+
+    ① RÔLE — A-1103 (Jean-Luc, 27-11-2026 à 21h38 : « on le fait sur les 70 % ») : mesurer, DANS LA MOULINETTE, la
+      taille d'effet de l'analyse de puissance sur la courbe du compte des 70 % de chaque version, pour que la porte du
+      juge, qui ne voit que les 30 %, puisse AFFICHER le nombre de séances nécessaire (E4-4, E5-4 de la grille).
+    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.effet_des_70`, une fois par version jouée ; les épreuves.
+    ③ ENTRÉE — `courbe` : le rendu de `courbe_du_compte`.
+    ④ CONDITIONS D'ENTRÉE — —  (toute entrée fautive rend None et la raison).
+    ⑤ SORTIE — DEUX valeurs : l'effet, un dictionnaire de cinq clés — `mode` (AU_COURS) et les quatre clés de
+      CONTRATS_DES_FICHIERS.COLONNES_DE_L_EFFET_70 (`sharpe_par_seance`, `asymetrie`, `aplatissement`, `n_seances`) —
+      ou None, et la raison (vide si mesuré).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① courbe lissée ou illisible → None · ② `MODULE_SHARPE_DEGONFLE.moments_des_rendements` (la fonction
+      de L3, la même que celle qui fait SR, γ3, γ4 dans `assez_de_donnees`, R-708) ; ValueError (moins de deux séances,
+      écart-type nul : aucune opération) → None et sa raison.
+    ⑦ UNITÉ — Sharpe par séance, non annualisé ; γ3, γ4 sans unité (γ4 brut, 3 pour la loi normale) ; séances.
+    ⑧ POURQUOI — Le fichier de résultats de la moulinette porte une ligne par version : une série de rendements par
+      version n'y tient pas ; le fichier des séries ne porte que les gains en EUROS des séances où la version tient une
+      position (contrat SERIE_D_UNE_VERSION_ENVOYEE), sans le nombre de positions ouvertes — le rendement sur le capital
+      engagé ne s'y reconstruit pas (constat de la grille, E4-4). L'analyse de puissance ne lit de la courbe que SR, γ3
+      et γ4 (`seances_necessaires`) : ces trois nombres suffisent, mesurés là où la courbe existe.
+    ⑨ CE QUI CLOCHE — ① Le point « courbe lissée » de l'en-tête : refusée. ② Les trois nombres sont écrits par la
+      moulinette en texte « %.17g » (le flottant relu à l'identique) : une autre écriture en perdrait des chiffres.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not isinstance(courbe, dict) or courbe.get("mode") != AU_COURS:
+        return None, "courbe %r : seule la courbe au cours se mesure (la courbe lissée gonfle le Sharpe)" % (
+            courbe.get("mode") if isinstance(courbe, dict) else courbe,)
+    try:
+        m = SD.moments_des_rendements(courbe["rendements"])
+    except (ValueError, KeyError, TypeError) as e:
+        return None, "taille d'effet non mesurable : %s" % e
+    return {"mode": AU_COURS, "sharpe_par_seance": m["sharpe"], "asymetrie": m["asymetrie"],
+            "aplatissement": m["aplatissement"], "n_seances": m["n_observations"]}, ""
+
+
+def assez_de_donnees_de_l_effet(effet, seances_disponibles, sharpe_du_meilleur_hasard, nombre_d_essais, seuil,
+                                puissance):
+    """Rend l'AFFICHAGE du contrôle 4 (« ASSEZ DE DONNÉES ») à partir d'un effet DÉJÀ MESURÉ sur les 70 % et de la barre
+    du contrôle 1 : le même rendu que `assez_de_donnees`, qui ne décide rien (A-1103).
+
+    ① RÔLE — E4-4 et E5-4 de la grille (« le nombre de données qu'il faudrait pour être jugée sur les 30 % […] est
+      AFFICHÉ » ; « ASSEZ DE DONNÉES — AFFICHÉ, NE BLOQUE PLUS », décision de Jean-Luc du 27-11-2026 à 22h04, A-1103) :
+      à la porte du juge, l'effet vient de la moulinette (les 70 %, `effet_de_la_courbe`), les séances disponibles et
+      la barre viennent du jugement des 30 %.
+    ② CONTEXTE D'APPEL — `AFFICHER_LE_VERDICT.afficher_assez_de_donnees`, une fois par verdict ; les épreuves.
+    ③ ENTRÉE — `effet` : le rendu d'`effet_de_la_courbe` (relu du fichier de résultats) · `seances_disponibles` : les
+      séances de la courbe des 30 % (entier ≥ 0) · `sharpe_du_meilleur_hasard` : SR0, LU au contrôle 1 de la version
+      (le Sharpe dégonflé par groupes : `sharpe_du_meilleur_hasard` de sa mesure) · `nombre_d_essais` : son N, recopié
+      tel quel · `seuil` : 0,05 ÷ k, le `seuil_de_preuve` du rendu de la grille · `puissance` : `puissance_visee`.
+    ④ CONDITIONS D'ENTRÉE — —  (toute entrée fautive rend INCONNU avec sa raison, jamais une exception, jamais ASSEZ).
+    ⑤ SORTIE — UNE valeur : le dictionnaire de treize clés d'`assez_de_donnees` (rôle AFFICHAGE).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① effet absent ou pas au cours → INCONNU · ② séances disponibles hors entier ≥ 0 → INCONNU ·
+      ③ SR0 non numérique ou non fini → INCONNU · ④ `_etiqueter` (la fin commune avec `assez_de_donnees`).
+    ⑦ UNITÉ — Séances ; Sharpe par séance ; fractions.
+    ⑧ POURQUOI — `assez_de_donnees` calcule SR0 à partir de k et d'une LISTE de Sharpe d'essais ; à la porte, la barre
+      du test qui décide est celle du contrôle 1, calculée par groupes (A-1137, A-1156) : la lire au contrôle 1 donne
+      « la puissance du test qui décide, pas d'un autre » (⑧ de l'en-tête), sans un second calcul de SR0.
+    ⑨ CE QUI CLOCHE — ① L'effet est mesuré par la moulinette sur la partie de réglage, la barre et les séances sur les
+      30 % : les deux viennent de deux programmes ; l'unité est la même (rendement sur le capital engagé, par séance,
+      `courbe_du_compte` des deux côtés). ② Point « autocorrélation » de l'en-tête du module.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    rendu = {"constat": INCONNU, "role": AFFICHAGE, "raison": "", "seances_necessaires": None, "seances_necessaires_brut": None,
+             "seances_disponibles": seances_disponibles, "sharpe_par_seance": None, "sharpe_du_meilleur_hasard": None,
+             "asymetrie": None, "aplatissement": None, "seuil": seuil, "puissance": puissance,
+             "nombre_d_essais": nombre_d_essais}
+    if not isinstance(effet, dict) or effet.get("mode") != AU_COURS:
+        rendu["raison"] = "effet des 70 %% %r : seule la courbe au cours se mesure" % (
+            effet.get("mode") if isinstance(effet, dict) else effet,)
+        return rendu
+    if isinstance(seances_disponibles, bool) or not isinstance(seances_disponibles, int) or seances_disponibles < 0:
+        rendu["raison"] = "séances disponibles %r : il faut un entier ≥ 0" % (seances_disponibles,)
+        return rendu
+    s0 = sharpe_du_meilleur_hasard
+    if isinstance(s0, bool) or not isinstance(s0, (int, float)) or not math.isfinite(s0):
+        rendu["raison"] = "barre du hasard SR0 %r : il faut un nombre fini (contrôle 1 mesuré)" % (s0,)
+        return rendu
+    return _etiqueter(rendu, effet.get("sharpe_par_seance"), effet.get("asymetrie"), effet.get("aplatissement"), s0,
+                      seances_disponibles, seuil, puissance)
 
 
 def puissance_visee(racine):

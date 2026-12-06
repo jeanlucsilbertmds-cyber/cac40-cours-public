@@ -272,6 +272,63 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
 MEMOIRE_DU_CONTEXTE = "contexte (cours, lecture, reçu)"
 
 
+def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None):
+    """Rend `revendre(v, j, d)`, la revente au hasard que joue le mode « revente » de `MODULE_JUGEMENT.etalon_hasard`.
+
+    ① RÔLE — Écrire UNE fois (R-708 : deux écritures d'une même chose divergent toujours) la vente de la REVENTE AU
+      HASARD (A-1081 ③, Jean-Luc, 27-11-2026 à 16h40 : « mêmes achats, revente à une durée tirée parmi les durées
+      réellement observées ») : avant le lot des manques du juge (05-12-2026), elle était écrite dans la porte seule
+      (`JUGER_UNE_FICHE._hasard`, une lambda) ; la moulinette en a besoin à son tour pour le côté 70 % du tableau
+      « D'OÙ VIENT LE GAIN », joué DES DEUX CÔTÉS de la coupure.
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._hasard` (les 30 %) ; `JOUER_LES_VERSIONS.origine_du_gain_70` (les 70 %,
+      cours COUPÉS) ; l'épreuve tests/EPREUVES_DES_MANQUES_DU_JUGE_Sam_05-12-2026.py (M5) et celle du lot A (P5).
+    ③ ENTRÉE — `juge` : le module JUGE_DES_STRATEGIES de l'appelant (il porte `jouer_une_entree` ; passé en paramètre
+      comme pour `mecanique_du_tirage`) · `cours` : {clé : séances} · `mod_pos` : le module des positions ·
+      `lecture` : la lecture du lecteur unique, ou None · `recu` : le reçu du jeu, ou None.
+    ④ CONDITIONS D'ENTRÉE — `v` est une clé de `cours` à l'appel de `revendre`.
+    ⑤ SORTIE — UNE valeur : la fonction `revendre(v, j, d)` → l'opération au GAIN JUGÉ
+      (`MODULE_JUGEMENT.operation_au_gain_juge`, glissement payé), ou None.
+      [rend: 1]
+    ⑥ TRAITEMENT — `juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None,
+      recu)` : un objectif infini (qu'aucun prix n'atteint), aucun stop, l'échéance de d séances, le barème des
+      verdicts (None) ; puis `operation_au_gain_juge`.
+    ⑦ UNITÉ — Euros pour 100 000 € par opération ; séances pour d.
+    ⑧ POURQUOI — Le texte de la lambda de la porte, déplacé tel quel : la MÊME mécanique que la stratégie, au MÊME gain
+      jugé (réunion 2, lot A × lot V, A-1068 (c)). `COMMUN` est importé PAR SON NOM, comme le fait MODULE_POSITIONS
+      (une autre copie du module ne porterait pas le même objet `STOP_AUCUN`).
+    ⑨ CE QUI CLOCHE — `juge.jouer_une_entree` est lu À L'APPEL de `revendre` (pas à la création) : un remplacement fait
+      entre les deux est vu — c'est ce que fait l'épreuve P5 du lot A.
+    ⑩ EFFET — `revendre` exécute le module des positions.
+    ⑪ TERMINAISON — Rend la main ; `revendre` rend la main (la mécanique du juge est bornée par l'échéance et les
+      séances).
+      [sort: non]
+    """
+    import COMMUN
+
+    def revendre(v, j, d):
+        """Rend la revente au hasard de l'achat (v, j) à la d-ième séance, au gain jugé, ou None.
+
+        ① RÔLE — Une revente de la revente au hasard.
+        ② CONTEXTE D'APPEL — `MODULE_JUGEMENT._etalon_revente`, une fois par (v, j, d) non encore en cache.
+        ③ ENTRÉE — `v` : clé de la valeur · `j` : rang de la séance d'achat · `d` : la durée tirée, en séances.
+        ④ CONDITIONS D'ENTRÉE — `v` est une clé de `cours`.
+        ⑤ SORTIE — UNE valeur : l'opération (dictionnaire, `net` = gain jugé) ou None.
+          [rend: 1]
+        ⑥ TRAITEMENT — ⑥ de `mecanique_de_la_revente`.
+        ⑦ UNITÉ — Euros.
+        ⑧ POURQUOI — ⑧ de `mecanique_de_la_revente`.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Exécute le module des positions.
+        ⑪ TERMINAISON — Rend la main, ou lève ce que lève `jouer_une_entree` (RegardNonInscrit sans reçu dans la
+          fenêtre du regard unique).
+          [sort: non]
+        """
+        return J.operation_au_gain_juge(
+            juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu))
+
+    return revendre
+
+
 def types_sans_operation(rendu):
     """Rend les types de marché où la version n'a aucune opération : rien à tirer, affiché.
 

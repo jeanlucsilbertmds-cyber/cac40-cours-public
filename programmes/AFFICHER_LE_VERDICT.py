@@ -30,11 +30,14 @@ décide : la fonction lit le rendu de la grille et ne le modifie jamais.
 ⑧ POURQUOI — Plan des 57 critères (PLAN_R505/preuves/PLAN_DES_57_CRITERES.md, « AFFICHAGE ET VERDICT ») : « AUCUN
   programme n'écrit un affichage. Un seul lot doit donc poser le contrat v2 […] et UNE fonction
   `afficher_le_verdict(rendu, mesures)` appelée par `JUGER_UNE_FICHE._rendre` ».
-⑨ CE QUI CLOCHE — ① Quatre affichages ne sont PAS branchés, et le disent (état NON_BRANCHE) : ⑥ l'achat-conservation
-  (la SOURCE de la série « CAC 40 dividendes réinvestis » sur 20 ans n'est pas décidée — question Q10), ⑦ les réglages
-  voisins (aucun mesureur : `CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE["voisins"]` vaut None), le côté 70 % du tableau
-  « D'où vient le gain » (lot M2) et le nombre retiré par la purge (il naît dans la moulinette, sur les 70 % ;
-  RESULTATS_DES_VERSIONS ne le porte pas — lot M). ② Le fichier du verdict (VERDICT-FICHIER) n'est PAS écrit ici :
+⑨ CE QUI CLOCHE — ① Écrit au lot A (03-12-2026) : « quatre affichages ne sont PAS branchés, et le disent (état
+  NON_BRANCHE) : ⑥ l'achat-conservation (la SOURCE de la série « CAC 40 dividendes réinvestis » sur 20 ans n'est pas
+  décidée — question Q10), ⑦ les réglages voisins (aucun mesureur : `CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE["voisins"]`
+  vaut None), le côté 70 % du tableau « D'où vient le gain » (lot M2) et le nombre retiré par la purge (il naît dans la
+  moulinette, sur les 70 % ; RESULTATS_DES_VERSIONS ne le porte pas — lot M) ». Depuis : la purge et les voisins sont
+  lus par le lot R3B, le côté 70 % du tableau et l'analyse de puissance (« assez de données », E4-4, E5-4) par le lot
+  des manques du juge (05-12-2026), tous depuis RESULTATS_DES_VERSIONS ; l'achat-conservation reste INCONNU (série
+  PX1GR absente). ② Le fichier du verdict (VERDICT-FICHIER) n'est PAS écrit ici :
   son emplacement n'est pas décidé (note du lot A). ③ Sortino et Calmar se calculent par
   `MESURER_LES_INDICATEURS.mesurer_les_indicateurs` chargé depuis le dossier de CE fichier (le code), comme la porte.
 ⑩ EFFET — Aucun fichier écrit ; lit le code voisin.
@@ -646,25 +649,97 @@ def afficher_les_operations_necessaires(rendu, mesures):
 
 def afficher_l_origine_du_gain(rendu, mesures):
     """Le tableau « D'OÙ VIENT LE GAIN » : le jour, l'action et la revente au hasard, des deux côtés de la coupure.
-    ① RÔLE — AFF-ORIGINE-DU-GAIN (A-1081) ·
+    ① RÔLE — AFF-ORIGINE-DU-GAIN (A-1081, Jean-Luc, 27-11-2026 à 16h40 : « joués DES DEUX CÔTÉS de la coupure ») ·
     ② `afficher_le_verdict` ·
-    ③ `rendu` (non lu) · `mesures` (`hasard`, `ops`) ·
+    ③ `rendu` (non lu) · `mesures` (clés « hasard » et « ops » : les 30 % ; « origine_du_gain_70 » et
+    « raisons_des_70 » : les 70 %, posées par `mesures_de_la_porte` depuis
+    `JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`) ·
     ④ — ·
     ⑤ QUATRE
-    valeurs : etat, {"30": {jour, action, revente}, "70": None}, None, raison
+    valeurs : etat, {"30": {jour, action, revente}, "70": {jour, action, revente} ou None}, None, raison
     [rend: 4] ·
-    ⑥ `_p_du_mode` pour
-    « meme_type », « valeur », « revente » ·
+    ⑥ côté 30 % : `_p_du_mode` pour
+    « meme_type », « valeur », « revente » ; côté 70 % : la mesure relue du fichier de résultats de la moulinette ;
+    les SIX p présents → MONTRE ; un seul manque → INCONNU, et la raison nomme chaque p manquant (côté 70 % : la
+    raison écrite par la moulinette ou par la porte) ·
     ⑦ p sans unité ·
-    ⑧ A-1081 ·
-    ⑨ LE CÔTÉ 70 % N'EST PAS BRANCHÉ (moulinette,
-    lot M2) : l'état est NON_BRANCHE même quand les 30 % sont montrés ·
+    ⑧ A-1081 ; lot des manques du juge (05-12-2026) : avant
+    lui, le côté 70 % n'existait nulle part et l'état était NON_BRANCHE ·
+    ⑨ le côté 70 % est tiré 199 fois (CHOIX TECHNIQUE du
+    lot, `JOUER_LES_VERSIONS.origine_du_gain_70` ⑧), le côté 30 % selon 0,05 ÷ k : deux résolutions ; le jour au
+    hasard des 70 % passe par les gardes de `mesurer_le_hasard`, celui des 30 % non (⑨ de
+    `CONTRATS.origine_du_gain_70_de_la_ligne`) ·
     ⑩ aucun ·
     ⑪ rend la main
     [sort: non]"""
-    trente = {nom: _p_du_mode(mesures, mode)[0] for nom, mode in (("jour", "meme_type"), ("action", "valeur"),
-                                                                  ("revente", "revente"))}
-    return NON_BRANCHE, {"30": trente, "70": None}, None, "côté 70 % non branché : il vient de la moulinette (lot M2)"
+    trente, raisons = {}, []
+    for nom, mode in (("jour", "meme_type"), ("action", "valeur"), ("revente", "revente")):
+        p, _n, r, _h = _p_du_mode(mesures, mode)
+        trente[nom] = p
+        if p is None:
+            raisons.append("30 %% %s : %s" % (nom, r))
+    soixante_dix = mesures.get("origine_du_gain_70")
+    r70 = (mesures.get("raisons_des_70") or {}).get("origine_du_gain_70") or ""
+    if not isinstance(soixante_dix, dict):
+        soixante_dix = None
+        raisons.append("70 %% : %s" % (r70 or "origine du gain des 70 % non reçue de la porte"))
+    else:
+        manque = [nom for nom in ("jour", "action", "revente") if soixante_dix.get(nom) is None]
+        if manque:
+            raisons.append("70 %% %s : %s" % (", ".join(manque), r70 or "non mesuré"))
+    valeur = {"30": trente, "70": soixante_dix}
+    if raisons:
+        return INCONNU, valeur, None, " ; ".join(raisons)
+    return MONTRE, valeur, None, ""
+
+
+def afficher_assez_de_donnees(rendu, mesures):
+    """« ASSEZ DE DONNÉES » : le nombre de séances qu'il faudrait pour voir sur les 30 % le gain mesuré sur les 70 %.
+    ① RÔLE — E5-4 et E4-4 (A-1071, A-1103 : « le nombre de séances qu'il faudrait pour voir le gain mesuré sur les
+    70 % […] est calculé et AFFICHÉ, pour information ; il ne décide plus ») ·
+    ② `afficher_le_verdict` ·
+    ③ `rendu`
+    (clé « seuil_de_preuve », 0,05 ÷ k) · `mesures` (clés « effet_des_70 », « puissance_visee », « raisons_des_70 » :
+    posées par `mesures_de_la_porte` ; « seances_des_30 » : les séances de la courbe du compte des 30 % ;
+    « mesures_externes » [« sharpe_degonfle »] : SR0 et N du contrôle 1) ·
+    ④ — ·
+    ⑤ QUATRE valeurs : etat, le nombre de séances
+    nécessaire (entier, ou None si aucune longueur ne suffit), confiance : le rendu entier de
+    `MODULE_COURBE_DU_COMPTE.assez_de_donnees_de_l_effet` (treize clés, rôle AFFICHAGE), raison
+    [rend: 4] ·
+    ⑥ ① un des
+    ingrédients absent (effet des 70 %, puissance, séances des 30 %, contrôle 1 non mesuré) → INCONNU, qui le nomme ·
+    ② `assez_de_donnees_de_l_effet(effet, séances des 30 %, SR0, N, seuil_de_preuve, puissance)` · ③ étiquette
+    INCONNU → INCONNU et sa raison ; sinon MONTRE, la raison de l'étiquette (« TROP PETIT … » ou vide) ·
+    ⑦ séances ·
+    ⑧ A-1103 : un affichage, jamais un contrôle — rien de ce rendu n'entre dans la grille (l'afficheur travaille sur
+    une copie, `afficher_le_verdict`) ·
+    ⑨ en cas 1 (fiche seule), le contrôle 1 ne se mesure pas : l'affichage est
+    INCONNU et le dit ·
+    ⑩ aucun ·
+    ⑪ rend la main
+    [sort: non]"""
+    import MODULE_COURBE_DU_COMPTE as CC
+    raisons_70 = mesures.get("raisons_des_70") or {}
+    effet, puissance = mesures.get("effet_des_70"), mesures.get("puissance_visee")
+    seances = mesures.get("seances_des_30")
+    sd = (mesures.get("mesures_externes") or {}).get("sharpe_degonfle")
+    manque = []
+    if not isinstance(effet, dict):
+        manque.append("effet des 70 %% : %s" % (raisons_70.get("effet_des_70") or "non reçu de la porte"))
+    if puissance is None:
+        manque.append("puissance visée : %s" % (raisons_70.get("puissance_visee") or "non lue"))
+    if seances is None:
+        manque.append("séances des 30 % : courbe du compte des 30 % absente")
+    if not isinstance(sd, dict) or sd.get("sharpe_du_meilleur_hasard") is None:
+        manque.append("barre du hasard SR0 : contrôle 1 (Sharpe dégonflé) non mesuré")
+    if manque:
+        return INCONNU, None, None, " ; ".join(manque)
+    a = CC.assez_de_donnees_de_l_effet(effet, seances, sd["sharpe_du_meilleur_hasard"], sd.get("nombre_d_essais"),
+                                       rendu.get("seuil_de_preuve"), puissance)
+    if a["constat"] == CC.INCONNU:
+        return INCONNU, None, a, a["raison"]
+    return MONTRE, a["seances_necessaires"], a, a["raison"]
 
 
 def afficher_les_deux_probabilites(rendu, mesures):
@@ -782,6 +857,8 @@ AFFICHEURS = {
     "sortino_et_calmar": ("AFF-10", afficher_sortino_et_calmar),
     "operations_necessaires": ("AFF-11", afficher_les_operations_necessaires),
     "origine_du_gain": ("AFF-ORIGINE-DU-GAIN", afficher_l_origine_du_gain),
+    # lot des manques du juge (05-12-2026) : E5-4, et E4-4 qui affiche le même nombre (A-1103)
+    "assez_de_donnees": ("E5-4", afficher_assez_de_donnees),
     "deux_probabilites": ("AFF-DEUX-PROBABILITES", afficher_les_deux_probabilites),
     "retires_par_la_purge": ("AFF-RETIRES-PAR-LA-PURGE", afficher_les_retires_par_la_purge),
     "jours_par_type": ("AFF-JOURS-PAR-TYPE", afficher_les_jours_par_type),
@@ -881,15 +958,18 @@ def mesures_de_la_porte(etat, entrees):
       entrées de la grille (`ops`, `hasard`, `mesures_externes` quand elles existent).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : {ops, hasard, mesures_externes, declaration, periode, k_du_registre, purge,
-      carte_des_voisins, raisons_des_70} ; une clé absente de l'état vaut None.
+      carte_des_voisins, origine_du_gain_70, effet_des_70, puissance_visee, seances_des_30, raisons_des_70} ; une clé
+      absente de l'état vaut None.
       [rend: 1]
     ⑥ TRAITEMENT — recopier les références ; la période = les deux bornes des années d'examen en texte AAAA-MM-JJ ;
-      `purge`, `carte_des_voisins` et `raisons_des_70` depuis `etat["mesures_des_70"]` (lot R3B : posé par
-      `JUGER_UNE_FICHE._avant_le_regard`, rendu de `mesures_des_70_pour_l_affichage`).
+      `purge`, `carte_des_voisins`, `origine_du_gain_70`, `effet_des_70`, `puissance_visee` et `raisons_des_70` depuis
+      `etat["mesures_des_70"]` (lot R3B, élargi au lot des manques du juge : posé par `JUGER_UNE_FICHE._avant_le_regard`,
+      rendu de `mesures_des_70_pour_l_affichage`) ; `seances_des_30` = `n_seances` de la courbe du compte des 30 %
+      (`entrees["courbe_du_compte"]`, posée par `JUGER_UNE_FICHE._apres_le_regard`).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — `_rendre` ne reçoit que l'état et les entrées : la lecture se fait ici, à un endroit.
     ⑨ CE QUI CLOCHE — Une sortie ANTICIPÉE de la porte (avant le dernier geste de `_avant_le_regard`) n'a pas
-      `mesures_des_70` : les deux affichages sont alors INCONNU, dits.
+      `mesures_des_70` : les affichages des 70 % sont alors INCONNU, dits.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -897,10 +977,15 @@ def mesures_de_la_porte(etat, entrees):
     bornes = etat.get("bornes")
     periode = (bornes[0].isoformat(), bornes[1].isoformat()) if bornes else None
     m70 = etat.get("mesures_des_70") or {}
+    courbe_30 = entrees.get("courbe_du_compte")
+    anticipee = "mesures des 70 % non lues par la porte (sortie anticipée)"
     return {"ops": entrees.get("ops"), "hasard": entrees.get("hasard"),
             "mesures_externes": entrees.get("mesures_externes"), "declaration": etat.get("decl"),
             "periode": periode, "k_du_registre": (etat.get("lu") or {}).get("k_du_registre"),
             "purge": m70.get("purge"), "carte_des_voisins": m70.get("carte_des_voisins"),
-            "raisons_des_70": m70.get("raisons") or {"purge": "mesures des 70 % non lues par la porte (sortie anticipée)",
-                                                      "carte_des_voisins": "mesures des 70 % non lues par la porte "
-                                                                           "(sortie anticipée)"}}
+            "origine_du_gain_70": m70.get("origine_du_gain_70"), "effet_des_70": m70.get("effet_des_70"),
+            "puissance_visee": m70.get("puissance_visee"),
+            "seances_des_30": courbe_30.get("n_seances") if isinstance(courbe_30, dict) else None,
+            "raisons_des_70": m70.get("raisons") or {c: anticipee for c in ("purge", "carte_des_voisins",
+                                                                            "origine_du_gain_70", "effet_des_70",
+                                                                            "puissance_visee")}}

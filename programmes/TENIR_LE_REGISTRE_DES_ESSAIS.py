@@ -436,8 +436,8 @@ def inscrire_un_verdict(racine, verdict):
     ① RÔLE — L'écrivain du verdict (ligne VERDICT-FICHIER de la grille R-505 v2 ; R-505 ⑫ : « écrire le verdict dans un
       fichier, avec sa date, le nom de sa règle, k, le seuil, l'empreinte du code du juge, et le premier contrôle qui
       bloque » ; R-505 ③ : « un verdict ne se réécrit jamais : rejuger crée une nouvelle entrée, datée »).
-    ② CONTEXTE D'APPEL — Destiné à la porte du juge, après `JUGER_UNE_FICHE.composer_le_verdict` (l'appel par la porte
-      n'est PAS branché à la réunion 3) ; l'épreuve tests/EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py (U5).
+    ② CONTEXTE D'APPEL — La porte du juge, `JUGER_UNE_FICHE._inscrire_le_verdict` (branché le 05-12-2026, A-1341),
+      après `AFFICHER_LE_VERDICT.composer_le_verdict` ; l'épreuve tests/EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py (U5).
     ③ ENTRÉE — `racine` · `verdict` : un dictionnaire au contrat VERDICT.
     ④ CONDITIONS D'ENTRÉE — Celles de `_pousser_l_entree`.
     ⑤ SORTIE — UNE valeur : le nom (16 caractères hexadécimaux, empreinte des octets écrits).

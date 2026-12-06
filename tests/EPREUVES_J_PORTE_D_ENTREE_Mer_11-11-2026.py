@@ -154,6 +154,8 @@ SABOTAGES = {
     # lot essai-m1-porte (03-12-2026) — E1 du superviseur R-759 et A-1197 : la porte qui NOTE le motif des types puis
     # continue (regard inscrit, années jouées) au lieu de rendre NON JUGEABLE avant le regard (même geste que S11 de la
     # répétition générale)
+    # A-1341 (05-12-2026) — VERDICT-FICHIER : la porte qui inscrit le résultat du regard mais n'écrit pas le verdict
+    "S21_verdict_non_ecrit": (PORTE, "    return _inscrire_le_verdict(racine, etat, rendu)\n", "    return rendu\n", "V17"),
     "S20_ancien_format_joue": (PORTE, '            raisons["epoques"] = motif_tm\n            return rendre(cas=None, '
                                'k="INCONNU", declaration_manquants=["epoques"])\n',
                                '            raisons["epoques"] = motif_tm\n', "V16"),
@@ -596,6 +598,26 @@ def cas(dossier):
     ok("V1 bonne, mesures sans auteur absentes : NON TRANCHÉE (MESURE MANQUANTE voisins), ①-⑦, ⑨ et C7/C8 PASSE",
        r["verdict"] == NT and r["motif"] == "MESURE MANQUANTE voisins" and all(e.get(m) == "PASSE" for m in mesures)
        and e.get("surapprentissage") == "SANS_OBJET", dit(r) + " · " + str(e))
+    # V17 — VERDICT-FICHIER (A-1341, 05-12-2026) : le jugement de V1 a ÉCRIT son verdict dans verdicts/ de la branche des
+    # regards, au nom rendu, pour CETTE fiche et CE regard, au contrat VERDICT ; une seconde fiche n'écrase rien
+    nom_v = (r.get("lu") or {}).get("verdict_inscrit")
+    try:
+        sommet, _rs = T._sommet_distant(dossier)
+        arbre = subprocess.run(["git", "-C", dossier, "ls-tree", "-r", "--name-only", sommet], capture_output=True,
+                               text=True).stdout.split()
+        chemin_v = "%s%s.json" % (T.DOSSIER_DES_VERDICTS, nom_v)
+        lu_v = json.loads(subprocess.run(["git", "-C", dossier, "show", "%s:%s" % (sommet, chemin_v)],
+                                         capture_output=True, text=True).stdout) if chemin_v in arbre else {}
+        ecarts_v = C.ecarts_d_une_entree("V17", lu_v, "VERDICT") if lu_v else ["absent"]
+        detail_v = "nom %s · présent %s · fiche %s · préenregistrement %s/%s · verdict %s · écarts %s" % (
+            nom_v, chemin_v in arbre, lu_v.get("fiche_id"), lu_v.get("preenregistrement"),
+            (r.get("lu") or {}).get("regard"), lu_v.get("verdict"), ecarts_v[:2])
+        vert_v = (bool(nom_v) and chemin_v in arbre and not ecarts_v and lu_v.get("fiche_id") == "BONNE-A"
+                  and lu_v.get("preenregistrement") == (r.get("lu") or {}).get("regard") and lu_v.get("verdict") == NT)
+    except Exception as ex:
+        vert_v, detail_v = False, "%s: %s" % (type(ex).__name__, ex)
+    ok("V17 le verdict de V1 est écrit dans verdicts/ de la branche des regards, au contrat VERDICT (VERDICT-FICHIER)",
+       vert_v, detail_v)
     # V2 — BONNE-B, mesures sans auteur SIMULÉES : Validée
     ancien = pieces_a_venir(P)
     r = juger("BONNE-B")

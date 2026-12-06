@@ -143,7 +143,11 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   de la ligne E4-2 de la grille, sur les opérations des 70 % au gain jugé (`condition_e4_2_70`) : p70 au seuil 1 ÷ N
   (N = versions de la combinatoire) et p_hasard_70, le jour au hasard du même type (199 tirages, la mécanique unique
   `MODULE_CONTROLE_2_DU_HASARD.mecanique_du_tirage` sur les cours COUPÉS, avec le reçu du jeu, une mémoire partagée
-  par réglage de sortie) ; aucune barre n'est appliquée ici : le tri les compare (`TRIER_LES_VARIANTES`).
+  par réglage de sortie) ; aucune barre n'est appliquée ici : le tri les compare (`TRIER_LES_VARIANTES`) · ⑬ (lot
+  des manques du juge, 05-12-2026 ; A-1347) pour chaque version, DEUX AFFICHAGES nés sur les 70 %, que le tri ne lit
+  jamais : l'action et la revente au hasard du tableau « D'OÙ VIENT LE GAIN » (`origine_du_gain_70`, A-1081 : joués
+  des deux côtés de la coupure ; le jour est p_hasard_70) et la taille d'effet de l'analyse de puissance
+  (`effet_des_70`, A-1103 : mesurée sur la courbe du compte des 70 %), relus par la porte du juge.
   OÙ VIT LA FIN CALCULÉE : dans la colonne `periode_fin` de chaque ligne du
   fichier de résultats (la fin réellement jouée) ; la fin écrite dans la fiche
   est recopiée à côté, colonne `fin_ecrite_dans_la_fiche`, et le fichier de
@@ -216,6 +220,7 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   la porte 0 : la fonction `porte_0` du juge, qui refuse une fiche incomplète.
 """
 import csv
+import math
 import os
 import subprocess
 import sys
@@ -1264,6 +1269,121 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
             cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(m["tirages"])
     cases[contrat.COLONNE_RAISON_E4_2_70] = " ; ".join(raisons)
     return cases
+
+
+def origine_du_gain_70(mod_jug, mod_c2, juge, ops, seances_de_la_fiche, horizon, frontiere, periode_jouee, cours_du_jeu,
+                       univers, reglages, mod_pos, entree, admis, lecture, recu, contrat):
+    """Rend les cinq cases du côté 70 % du tableau « D'OÙ VIENT LE GAIN » : l'action et la revente au hasard.
+
+    ① RÔLE — Ligne AFF-ORIGINE-DU-GAIN de la grille R-505 v2 : « le jour, l'action et la revente au hasard (A-1081),
+      joués DES DEUX CÔTÉS de la coupure » (décision de Jean-Luc du 27-11-2026 à 16h40, « c'est le 1 »). Le côté 30 %
+      est joué par la porte du juge ; le JOUR au hasard des 70 % est déjà mesuré par `condition_e4_2_70`
+      (p_hasard_70) ; cette fonction mesure les DEUX autres sur les mêmes opérations des 70 %. AFFICHÉ, ne décide rien :
+      le tri ne lit pas ces cases.
+    ② CONTEXTE D'APPEL — `main`, une fois par version jouée, après `condition_e4_2_70` ; l'épreuve
+      tests/EPREUVES_DES_MANQUES_DU_JUGE_Sam_05-12-2026.py (M4).
+    ③ ENTRÉE — comme `condition_e4_2_70` (`mod_jug`, `mod_c2`, `ops`, `seances_de_la_fiche`, `horizon`, `frontiere`,
+      `periode_jouee`, `cours_du_jeu` COUPÉS, `univers`, `entree`, `admis`, `contrat`) · `juge` : JUGE_DES_STRATEGIES
+      (sa `jouer_une_entree`, pour la revente) · `reglages` : (tp, sl) de la version, en FRACTIONS, passés à l'étalon
+      comme le fait la porte · `mod_pos` : le module des positions (la revente le joue) · `lecture` : la lecture du
+      lecteur unique (son calendrier `seances` compte les durées observées) · `recu` : le reçu du jeu.
+    ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye` (sinon ValueError d'`operations_au_gain_juge`).
+    ⑤ SORTIE — UNE valeur : le dictionnaire de `CONTRATS.cases_de_l_origine_du_gain_70` (cinq cases).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les opérations au GAIN JUGÉ coupées par `coupure_70_30` (`rendre_les_operations`), comme
+      `condition_e4_2_70` · ② aucune opération, ou aucune séance de signal avant la bande (`periode_des_signaux_70`) →
+      cases vides et la raison · ③ pour « valeur » puis « revente » : `mod_jug.etalon_hasard(ops70, cours_du_jeu,
+      univers, tp, sl, horizon, mod_pos, mode, TIRAGES_DU_FILTRE_LARGE, entree, admis, période des signaux ; revente :
+      `mod_c2.mecanique_de_la_revente` et le calendrier de la lecture)` puis `mod_jug.p_du_hasard(gain des 70 %, rendu)`
+      — la MÊME mécanique et la MÊME part des tirages battus que la porte (`JUGER_UNE_FICHE._hasard`,
+      `AFFICHER_LE_VERDICT._p_du_mode`), R-708.
+    ⑦ UNITÉ — p sans unité ; tirages ; gains en EUROS.
+    ⑧ POURQUOI — Le nombre de tirages est celui du jour au hasard des 70 % déjà écrit (199,
+      `MODULE_CONTROLE_2_DU_HASARD.TIRAGES_DU_FILTRE_LARGE`) : les trois p du côté 70 % ont la même résolution ;
+      CHOIX TECHNIQUE du lot, la loi ne fixe pas de nombre pour un affichage (la porte, elle, tire selon 0,05 ÷ k).
+    ⑨ CE QUI CLOCHE — ① Le coût : deux étalons de plus par version (≈ opérations des 70 % × 199 achats ou reventes,
+      mémoire de `entree` partagée pour « valeur », cache par (v, j, d) pour « revente ») ; NON MESURÉ sur les vraies
+      données ni sur une combinatoire entière — seulement à la main, le 05-12-2026, sur une version du monde fictif de
+      l'épreuve M4 (0,17 s pour les deux étalons). ② Un étalon qui ne tire rien (univers trop petit, aucune
+      durée observée) rend un p vide et sa raison. ③ Le jour au hasard des 70 % est lu par `mesurer_le_hasard` (gardes
+      d'A-1117, A-1118, A-1128), celui des 30 % par `p_du_hasard` seul : voir ⑨ de
+      `CONTRATS.origine_du_gain_70_de_la_ligne`.
+    ⑩ EFFET — Exécute le module des positions (achats et reventes imaginaires).
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError, RegardNonInscrit (sans reçu dans la fenêtre du regard unique).
+      [sort: non]
+    """
+    jugees = mod_jug.operations_au_gain_juge(ops)
+    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,
+                              rendre_les_operations=True)
+    ops70 = c.get("operations_70") or []
+    if not ops70:
+        return contrat.cases_de_l_origine_du_gain_70(None, None, None, None, "aucune opération sur les 70 %")
+    periode = periode_des_signaux_70(seances_de_la_fiche, frontiere, c.get("embargo_seances"), periode_jouee)
+    if periode is None:
+        return contrat.cases_de_l_origine_du_gain_70(None, None, None, None, "aucune séance de signal avant la bande")
+    net70 = math.fsum(o["net"] for o in ops70)
+    tp, sl = reglages
+    rendus = {}
+    for mode in ("valeur", "revente"):
+        sup = {} if mode == "valeur" else {
+            "revendre": mod_c2.mecanique_de_la_revente(juge, cours_du_jeu, mod_pos, lecture, recu),
+            "seances": (lecture or {}).get("seances")}
+        rendus[mode] = mod_jug.etalon_hasard(ops70, cours_du_jeu, univers, tp, sl, horizon, mod_pos, mode=mode,
+                                             n_tirages=mod_c2.TIRAGES_DU_FILTRE_LARGE, entree=entree, admis=admis,
+                                             periode=periode, **sup)
+    (p_a, n_a, r_a), (p_r, n_r, r_r) = (mod_jug.p_du_hasard(net70, rendus[m]) for m in ("valeur", "revente"))
+    raisons = ["%s : %s" % (nom, r[:160]) for nom, r in (("action", r_a), ("revente", r_r)) if r]
+    return contrat.cases_de_l_origine_du_gain_70(p_a, n_a if p_a is not None else None, p_r,
+                                                 n_r if p_r is not None else None, " ; ".join(raisons))
+
+
+def effet_des_70(mod_jug, mod_courbe, ops, seances_de_la_fiche, horizon, frontiere, debut, derniere, cours_du_jeu,
+                 contrat):
+    """Rend les cinq cases de la taille d'effet des 70 % : l'entrée de l'analyse de puissance affichée au verdict.
+
+    ① RÔLE — Lignes E4-4 et E5-4 de la grille R-505 v2 (« le nombre de données qu'il faudrait pour être jugée sur les
+      30 % (analyse de puissance, A-1071) est AFFICHÉ » ; A-1103, Jean-Luc, 27-11-2026 à 21h38 : « on le fait sur les
+      70 % », 22h04 : il ne bloque plus) : mesurer, là où la courbe des 70 % existe, le Sharpe par séance, l'asymétrie
+      et l'aplatissement de la courbe du compte au cours de la version. La porte du juge en fait le nombre de séances
+      nécessaire (`MODULE_COURBE_DU_COMPTE.assez_de_donnees_de_l_effet`), avec la barre du contrôle 1.
+    ② CONTEXTE D'APPEL — `main`, une fois par version jouée ; l'épreuve tests/EPREUVES_DES_MANQUES_DU_JUGE_Sam_05-12-2026.py
+      (M3).
+    ③ ENTRÉE — `mod_jug`, `ops`, `seances_de_la_fiche`, `horizon`, `frontiere` : comme `condition_e4_2_70` ·
+      `mod_courbe` : MODULE_COURBE_DU_COMPTE chargé · `debut` : le début de la période jouée · `derniere` : la
+      dernière séance de la partie de réglage (celle où les cours du jeu sont coupés) · `cours_du_jeu` : les cours
+      COUPÉS · `contrat` : CONTRATS_DES_FICHIERS.
+    ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye`, `valeur` et `pe`.
+    ⑤ SORTIE — UNE valeur : le dictionnaire de `CONTRATS.cases_de_l_effet_70` (cinq cases).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les opérations au GAIN JUGÉ coupées par `coupure_70_30` (les mêmes que `condition_e4_2_70`) ·
+      ② le calendrier : les séances de la fiche de `debut` à `derniere` comprises (zéro une séance sans position, comme
+      la courbe des 30 % de la porte, faite sur toutes les séances d'examen) · ③ `mod_courbe.courbe_du_compte(ops70,
+      calendrier, clôtures des cours du jeu)` · ④ `mod_courbe.effet_de_la_courbe` ; une erreur → cases vides et sa
+      raison.
+    ⑦ UNITÉ — Rendement : fraction du capital ENGAGÉ par séance ; Sharpe par séance ; séances.
+    ⑧ POURQUOI — Les mêmes opérations (gain jugé, glissement payé, A-1068 (c)) et la même fabrication de courbe que le
+      contrôle 1 des 30 % (`JUGER_UNE_FICHE._donnees_du_sharpe_de_l_envoi`) : l'effet mesuré sur les 70 % est dans
+      l'unité de la barre qui le juge sur les 30 % (R-708).
+    ⑨ CE QUI CLOCHE — ① La courbe des 70 % est faite sur les cours COUPÉS : une position encore ouverte à la dernière
+      séance de la partie de réglage est valorisée à son dernier cours (A-1154, par `courbe_du_compte`). ② Le point
+      « autocorrélation » de l'en-tête de MODULE_COURBE_DU_COMPTE.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError si `operations_au_gain_juge` refuse.
+      [sort: non]
+    """
+    jugees = mod_jug.operations_au_gain_juge(ops)
+    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,
+                              rendre_les_operations=True)
+    ops70 = c.get("operations_70") or []
+    if not ops70:
+        return contrat.cases_de_l_effet_70(None, "aucune opération sur les 70 %")
+    calendrier = sorted(d for d in seances_de_la_fiche if debut <= d <= derniere)
+    try:
+        courbe = mod_courbe.courbe_du_compte(ops70, calendrier, mod_courbe.clotures_des_cours(cours_du_jeu))
+    except (ValueError, KeyError, TypeError) as e:
+        return contrat.cases_de_l_effet_70(None, "courbe du compte des 70 %% impossible : %s" % str(e)[:160])
+    effet, raison = mod_courbe.effet_de_la_courbe(courbe)
+    return contrat.cases_de_l_effet_70(effet, raison)
 
 
 def operations_au_dela_de_l_alerte(mod_jug, ops, seances_de_la_fiche, horizon, frontiere, seuil):
@@ -2525,6 +2645,7 @@ def main():
     import MODULE_QUAND_JOUER as _QJ2
     decoupage_du_tirage = _QJ2.decoupage_par_defaut(base)
     memoire_du_tirage = {}
+    import MODULE_COURBE_DU_COMPTE as _MCC70   # la taille d'effet des 70 % (lot des manques du juge, 05-12-2026)
     provisoire_series = None
     cree = False  # on n'efface que ce qu'on a créé (relecture du 08-10-2026, N5)
     try:
@@ -2576,10 +2697,19 @@ def main():
                 _entree, _admis = _C2.mecanique_du_tirage(J, cours_du_jeu, J.seuil_de_la_fiche(fusion, "tp"),
                                                           J.seuil_de_la_fiche_ou_aucun(fusion, "sl"), _h_v, mod_pos, lecture,
                                                           recu_du_jeu, None, memoire_du_tirage)
+                _univers_v = J.valeurs_jouees(fusion, cours_du_jeu, mnemo, lecture)[0]
                 par_type.update(condition_e4_2_70(
                     mod_jug, _C2, ops_r, seances_fiche, _h_v, frontiere, periode_jouee, len(versions), cours_du_jeu,
-                    J.valeurs_jouees(fusion, cours_du_jeu, mnemo, lecture)[0], _entree, _admis, decoupage_du_tirage,
-                    contrat))
+                    _univers_v, _entree, _admis, decoupage_du_tirage, contrat))
+                # LOT DES MANQUES DU JUGE (05-12-2026) : deux AFFICHAGES nés sur les 70 %, jamais lus par le tri —
+                # l'action et la revente au hasard (AFF-ORIGINE-DU-GAIN, A-1081) et la taille d'effet de l'analyse de
+                # puissance (E4-4, E5-4, A-1103)
+                par_type.update(origine_du_gain_70(
+                    mod_jug, _C2, J, ops_r, seances_fiche, _h_v, frontiere, periode_jouee, cours_du_jeu, _univers_v,
+                    (J.seuil_de_la_fiche(fusion, "tp"), J.seuil_de_la_fiche_ou_aucun(fusion, "sl")), mod_pos, _entree,
+                    _admis, lecture, recu_du_jeu, contrat))
+                par_type.update(effet_des_70(mod_jug, _MCC70, ops_r, seances_fiche, _h_v, frontiere, periode_jouee[0],
+                                             derniere, cours_du_jeu, contrat))
                 if v is ident_v[0] and (r["n"], r.get("wr_exact"), r.get("net")) != (
                         ref_jouee["n"], ref_jouee.get("wr_exact"), ref_jouee.get("net")):
                     raise ValueError("la version %s, identique à la fiche, ne retrouve pas la fiche sur la période"

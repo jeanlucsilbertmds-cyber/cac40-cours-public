@@ -111,7 +111,10 @@ def verdict_etalon():
             "declaration": _c("PASSE"), "annees_d_examen": _c("BLOQUE", raison="2024-2026 a servi à régler"),
             "regard_unique": _c("PASSE"),
             "observations_independantes": _c("PASSE", detail={"n_operations": 89, "observations_independantes": 87,
-                                                                "taille_des_groupes": 1, "methode": "permutations"}),
+                                                                "taille_des_groupes": 1, "methode": "permutations",
+                                                                # 05-12-2026 : le minimum A-782, écrit dans les deux cas
+                                                                "minimum_a_782": 59, "raison_du_minimum": "",
+                                                                "au_dessus_du_minimum": True}),
             "gain_bat_zero": _c("INCONNU", raison="forme"), "bat_le_hasard": _c("INCONNU", raison="forme"),
             "types_ou_elle_joue": _c("INCONNU", raison="forme"),   # lot J : contrôle 3 du jour même
             "epoques": _c("PASSE", detail={"epoques": [epoque], "epoques_gagnantes": 1,
@@ -134,7 +137,8 @@ def verdict_etalon():
                         "pire_cas_en_argent", "achat_conservation_du_cac40", "reglages_voisins",
                         "gain_moyen_par_operation", "probabilite_de_gain", "types_de_marche_et_surapprentissage",
                         "sortino_et_calmar", "operations_necessaires", "origine_du_gain", "deux_probabilites",
-                        "retires_par_la_purge", "jours_par_type", "nombre_d_essais")},
+                        "retires_par_la_purge", "jours_par_type", "nombre_d_essais",
+                        "assez_de_donnees")},   # 05-12-2026 : affichage E4-4/E5-4 (A-1347)
         "empreinte_code_juge": "fedcba9876543210", "preenregistrement": "a45b3aef853ba396",
     }
 

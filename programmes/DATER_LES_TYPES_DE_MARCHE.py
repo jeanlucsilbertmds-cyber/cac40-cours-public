@@ -744,6 +744,70 @@ def seuil_d_agitation(vols, centile):
     return connues[min(len(connues) - 1, int(centile * len(connues)))]
 
 
+def lire_l_amorce(chemin, empreinte, dates_indice, prix_indice):
+    """Rend les séances de l'AMORCE (l'indice avant la première séance du dépôt) et leurs clôtures, raccord vérifié.
+
+    ① RÔLE — Donner au découpage des cours ANTÉRIEURS à donnees/sources_indice/INDICE_CAC40.csv, pour que les sommets
+      et les creux du début de la période puissent être datés (A-1346). L'amorce ne sert QU'À dater : aucune ligne
+      du découpage n'est rendue pour elle, et la volatilité ne la voit pas (`dater`).
+    ② CONTEXTE D'APPEL — `dater`, quand les réglages effectifs portent « amorce » (option `--amorce` de `figer`) ;
+      les épreuves.
+    ③ ENTRÉE — `chemin` : la réponse brute de Yahoo (JSON de query2.finance.yahoo.com/v8/finance/chart, telle que
+      relevée) · `empreinte` : le début (16 caractères au moins) de son sha256 · `dates_indice`, `prix_indice` : les
+      séances et clôtures lues par `lire_l_indice`.
+    ④ CONDITIONS D'ENTRÉE — Le JSON porte chart.result[0].timestamp et indicators.quote[0].close ; il recouvre au
+      moins une séance de l'indice (le raccord).
+    ⑤ SORTIE — DEUX valeurs : la liste des dates (texte, triées) STRICTEMENT avant la première séance de l'indice,
+      et la liste de leurs clôtures.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① empreinte du fichier comparée · ② date = horodatage en temps universel, clôture arrondie à deux
+      décimales (la lecture qui a écrit INDICE_CAC40.csv, voir ALLONGER_L_INDICE_CAC40.py) ; clôture vide (jour férié
+      de la Bourse de Paris) ignorée · ③ dates en double ou non croissantes : refus · ④ RACCORD : chaque séance
+      présente dans l'amorce ET dans l'indice doit porter la même clôture (écart ≤ 0,005 point), et il en faut au
+      moins une · ⑤ garder ce qui précède la première séance de l'indice.
+    ⑦ UNITÉ — Points d'indice.
+    ⑧ POURQUOI — Réserve R1 de l'expert (etudes/EXPERT_PAGAN_SOSSOUNOV_A1216_Jeu_03-12-2026, A-1216) : avec une
+      fenêtre de 8 mois, aucun retournement ne se date dans les 8 premiers mois ; l'indice du dépôt commençant au
+      2000-01-03, le sommet de 2000 n'était pas reconnu et l'époque 1 (2000-01-03 au 2003-03-31, 824 séances) restait
+      « non terminée ». Moyen ① de l'expert, retenu par Jean-Luc le 05-12-2026 à 20h15 (A-1346) : dater sur un
+      historique plus long, puis couper. Relevé mesuré le 05-12-2026 : 2 588 dates du 1990-03-01 au 2000-01-31,
+      111 clôtures vides (jours fériés), 21 séances communes avec l'indice, 0 écart.
+    ⑨ CE QUI CLOCHE — Les jours fériés sont reconnus par la clôture vide de Yahoo, pas par un calendrier de la Bourse
+      d'avant 2000 (le dépôt n'en a pas).
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ou lève ValueError.
+      [sort: non]
+    """
+    import datetime, json
+    if not empreinte or len(empreinte) < 16:
+        raise ValueError(f"amorce : empreinte « {empreinte} » trop courte (16 caractères au moins)")
+    with open(chemin, "rb") as f:
+        brut = f.read()
+    vraie = hashlib.sha256(brut).hexdigest()
+    if not vraie.startswith(empreinte):
+        raise ValueError(f"amorce {chemin} : empreinte {vraie[:16]} au lieu de {empreinte[:16]} : fichier changé")
+    r = json.loads(brut.decode("utf-8"))["chart"]["result"][0]
+    dates, prix = [], []
+    for t, c in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]):
+        if c is None:
+            continue
+        dates.append(datetime.datetime.fromtimestamp(t, datetime.timezone.utc).date().isoformat())
+        prix.append(round(c, 2))
+    if any(b <= a for a, b in zip(dates, dates[1:])):
+        raise ValueError(f"amorce {chemin} : dates en double ou non croissantes")
+    indice = dict(zip(dates_indice, prix_indice))
+    communes = [(d, p) for d, p in zip(dates, prix) if d in indice]
+    if not communes:
+        raise ValueError(f"amorce {chemin} : aucune séance commune avec l'indice : raccord non prouvé")
+    ecarts = [(d, p, indice[d]) for d, p in communes if abs(p - indice[d]) > 0.005]
+    if ecarts:
+        raise ValueError(f"amorce {chemin} : {len(ecarts)} séance(s) commune(s) en désaccord avec l'indice, "
+                         f"dont {ecarts[0]} : raccord refusé")
+    debut = dates_indice[0]
+    garde = [(d, p) for d, p in zip(dates, prix) if d < debut]
+    return [d for d, _ in garde], [p for _, p in garde]
+
+
 def dater(racine, surcharges=None, jusqu_au=None):
     """Rend, pour chaque séance, son sens, son époque, son agitation et son type.
 
@@ -773,31 +837,42 @@ def dater(racine, surcharges=None, jusqu_au=None):
     reglages = dict(lire_les_reglages(racine))
     reglages.update(surcharges or {})
     dates, prix, de_bnains = lire_l_indice(racine, jusqu_au)
-    pts, durees = dater_hausse_baisse(prix, dates, reglages)
+    # A-1346 : l'AMORCE (cours d'avant la première séance de l'indice) sert seulement à dater les retournements ;
+    # sans elle (cas par défaut), na = 0 et le découpage est celui d'avant le 05-12-2026, à l'identique
+    da, pa = ([], []) if not reglages.get("amorce") else lire_l_amorce(
+        os.path.join(racine, reglages["amorce"]), reglages.get("empreinte_amorce", ""), dates, prix)
+    na = len(da)
+    pts, durees = dater_hausse_baisse(pa + prix, da + dates, reglages)
     if len(pts) < 2:
         raise ValueError(f"{len(pts)} point(s) de retournement : découpage impossible")
-    vols = volatilites(prix, int(reglages["fenetre_de_volatilite"]))
-    seuil = seuil_d_agitation(vols, reglages["centile_d_agitation"])
-    bornes = [-1] + [i for i, _ in pts] + [len(prix) - 1]
+    # la volatilité et le seuil d'agitation ne voient QUE l'indice : l'amorce ne change aucun type de 2000 et après
+    vols = [None] * na + volatilites(prix, int(reglages["fenetre_de_volatilite"]))
+    seuil = seuil_d_agitation(vols[na:], reglages["centile_d_agitation"])
+    tout = pa + prix
+    bornes = [-1] + [i for i, _ in pts] + [len(tout) - 1]
     sens_apres = {SOMMET: BAISSE, CREUX: HAUSSE}
     sens_phases = [HAUSSE if pts[0][1] == SOMMET else BAISSE] + [sens_apres[s] for _, s in pts]
     lignes = []
+    premiere_epoque = None   # numéro de la première phase qui contient une séance de l'indice
     for e in range(len(bornes) - 1):
         terminee = 0 if e in (0, len(bornes) - 2) else 1
-        for i in range(bornes[e] + 1, bornes[e + 1] + 1):
+        for i in range(max(bornes[e] + 1, na), bornes[e + 1] + 1):
+            if premiere_epoque is None:
+                premiere_epoque = e
             v = vols[i]
             ag = INCONNUE if v is None else (AGITE if v > seuil else CALME)
             sens = sens_phases[e]
             typ = "INCONNU" if ag == INCONNUE else f"{sens}_{'AGITEE' if ag == AGITE else 'CALME'}"
-            lignes.append({"date": dates[i], "cloture": prix[i], "sens": sens, "epoque": e + 1,
+            lignes.append({"date": dates[i - na], "cloture": prix[i - na], "sens": sens, "epoque": e - premiere_epoque + 1,
                            "phase_terminee": terminee, "volatilite": "" if v is None else round(v, 6),
                            "agitation": ag, "type": typ})
     with open(os.path.join(racine, INDICE), "rb") as f:
         empreinte = hashlib.sha256(f.read()).hexdigest()[:16]
     contexte = {"reglages": reglages, "durees": durees, "seuil_d_agitation": seuil, "empreinte_indice": empreinte,
                 "empreinte_entree": empreinte_de_l_entree(dates, prix), "jusqu_au": jusqu_au,
-                "points": [(dates[i], s) for i, s in pts], "seances_bnains": de_bnains,
-                "en_attente": point_en_attente(prix, dates, pts, durees)}
+                "points": [((da + dates)[i], s) for i, s in pts], "seances_bnains": de_bnains,
+                "en_attente": point_en_attente(tout, da + dates, pts, durees),
+                "seances_d_amorce": na, "premiere_seance_d_amorce": da[0] if da else None}
     return lignes, contexte
 
 
@@ -917,7 +992,7 @@ def _sha(chemin):
         return hashlib.sha256(f.read()).hexdigest()[:16]
 
 
-def figer(racine, jusqu_au, chemin):
+def figer(racine, jusqu_au, chemin, amorce=None):
     """Date une période donnée et écrit le découpage FIGÉ, avec sa fiche d'empreintes.
 
     ① RÔLE — Fixer le découpage AVANT de regarder les résultats d'une stratégie (A-1063, A-1064 ⑤) : la période
@@ -926,6 +1001,9 @@ def figer(racine, jusqu_au, chemin):
     ③ ENTRÉE — `racine` : la racine du dépôt · `jusqu_au` : date AAAA-MM-JJ incluse, fin de la période datée ·
       `chemin` : le CSV à écrire (la fiche s'écrit à `chemin` + « .fige.json », la sensibilité à `chemin` +
       SUFFIXE_SENSIBILITE).
+      `amorce` : None (découpage sur l'indice seul), ou {« amorce » : chemin du relevé brut de Yahoo relatif à la
+      racine, « empreinte_amorce » : début de son sha256} : les retournements sont datés sur l'amorce et l'indice,
+      seules les séances de l'indice sont écrites, et la fiche le garde dans « reglages » (A-1346, `lire_l_amorce`).
     ④ CONDITIONS D'ENTRÉE — `jusqu_au` n'est pas après la dernière séance de l'indice ; ni le CSV, ni la fiche, ni la
       sensibilité n'existent déjà.
     ⑤ SORTIE — UNE valeur : la fiche (dictionnaire aux clés FIGEAGE_DES_TYPES_DE_MARCHE).
@@ -955,7 +1033,7 @@ def figer(racine, jusqu_au, chemin):
     tous, _, _ = lire_l_indice(racine)
     if jusqu_au > tous[-1]:
         raise ValueError(f"jusqu_au {jusqu_au} après la dernière séance de l'indice ({tous[-1]}) : rien n'est daté")
-    lignes, ctx = dater(racine, jusqu_au=jusqu_au)
+    lignes, ctx = dater(racine, amorce, jusqu_au=jusqu_au)
     with open(chemin, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(c.TYPES_DE_MARCHE))
         w.writeheader(); w.writerows(lignes)
@@ -969,7 +1047,7 @@ def figer(racine, jusqu_au, chemin):
     with open(fiche_chemin, "w", encoding="utf-8") as f:
         json.dump(fiche, f, ensure_ascii=False, indent=1)
     # la sensibilité s'écrit APRÈS le figé et sa fiche, qu'elle ne peut donc pas changer (jamais rechoisi, E2-3)
-    variantes = sensibilite(racine, jusqu_au, lignes)
+    variantes = sensibilite(racine, jusqu_au, lignes, amorce)
     with open(chemin + SUFFIXE_SENSIBILITE, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=list(c.SENSIBILITE_DES_TYPES_DE_MARCHE))
         w.writeheader(); w.writerows(variantes)
@@ -1013,7 +1091,7 @@ def lire_le_fige(chemin, racine=None):
     return lignes, fiche
 
 
-def sensibilite(racine, jusqu_au, reference):
+def sensibilite(racine, jusqu_au, reference, amorce=None):
     """Rend le découpage de la même période aux AUTRES seuils et fenêtres, pour l'afficher — jamais pour choisir.
 
     ① RÔLE — Ligne E2-3 de la grille : « seuils fixés par programme avec leur raison ; résultat affiché aux autres
@@ -1021,7 +1099,9 @@ def sensibilite(racine, jusqu_au, reference):
       de type par rapport au découpage retenu.
     ② CONTEXTE D'APPEL — `figer` (écrit le rendu à côté du figé, APRÈS lui) ; `main` l'affiche ; les épreuves.
     ③ ENTRÉE — `racine` : la racine du dépôt · `jusqu_au` : la fin de la période, AAAA-MM-JJ incluse, ou None ·
-      `reference` : le premier rendu de `dater(racine, jusqu_au=jusqu_au)` (le découpage retenu, au réglage du fichier).
+      `reference` : le premier rendu de `dater(racine, amorce, jusqu_au=jusqu_au)` (le découpage retenu, au réglage du
+      fichier) · `amorce` : None, ou {« amorce » : relevé brut, « empreinte_amorce » : empreinte} ajouté à chaque
+      variante, pour qu'elle soit datée comme la référence (A-1346).
     ④ CONDITIONS D'ENTRÉE — Celles de `dater`.
     ⑤ SORTIE — UNE valeur : la liste des variantes, dictionnaires au contrat SENSIBILITE_DES_TYPES_DE_MARCHE, dans
       cet ordre : Lunde et Timmermann à chaque seuil de CONTRATS.SEUILS_LT_AFFICHES (hausse et baisse au même seuil),
@@ -1055,7 +1135,7 @@ def sensibilite(racine, jusqu_au, reference):
         ligne = {"variante": nom, "parametre": param, "valeur": valeur, "seances_communes": "", "sens_changes": "",
                  "types_changes": "", "phases_terminees": "", "motif": "", "role": c.ROLE_DE_LA_SENSIBILITE}
         try:
-            autre, _ = dater(racine, surcharge, jusqu_au=jusqu_au)
+            autre, _ = dater(racine, dict(surcharge, **(amorce or {})), jusqu_au=jusqu_au)
         except ValueError as e:
             ligne["motif"] = f"impossible : {e}"
         else:
@@ -1318,7 +1398,13 @@ def main(argv):
                 w.writeheader(); w.writerows(lignes)
             print(f"écrit : {argv[3]}")
         if len(argv) > 4 and argv[2] == "figer":
-            fiche = figer(racine, argv[3], argv[4])
+            # A-1346 : « figer AAAA-MM-JJ chemin --amorce <JSON brut relatif à la racine> <empreinte sha256> »
+            amorce = None
+            if len(argv) > 5:
+                if len(argv) != 8 or argv[5] != "--amorce":
+                    raise ValueError("après « figer date chemin », seul « --amorce <fichier> <empreinte> » est admis")
+                amorce = {"amorce": argv[6], "empreinte_amorce": argv[7]}
+            fiche = figer(racine, argv[3], argv[4], amorce)
             print(f"figé : {argv[4]} · {fiche['seances']} séances du {fiche['premiere_seance']} au {fiche['derniere_seance']} · "
                   f"empreinte de l'entrée {fiche['empreinte_entree']} · du CSV {fiche['empreinte_sortie']}")
             relu, _ = lire_le_fige(argv[4])

@@ -2106,7 +2106,10 @@ ROLES_D_UN_CONTROLE = ("CONDITION", "AFFICHAGE")
 # peut les renommer par son fragment, et le second commit de C les aligne (rien n'est figé ici avant ce fragment).
 DETAILS_DES_CONTROLES = {
     # S_ep (n°106, n°107) : la mesure, la taille des groupes qui sert au tirage, la méthode et sa référence
-    "observations_independantes": ["n_operations", "observations_independantes", "taille_des_groupes", "methode"],
+    "observations_independantes": ["n_operations", "observations_independantes", "taille_des_groupes", "methode",
+                                   # le minimum calculé (A-782) et sa raison, écrits par le juge dans les deux cas
+                                   # depuis le 05-12-2026 (MODULE_JUGEMENT, contrôle ④) ; None quand il n'est pas calculé
+                                   "minimum_a_782", "raison_du_minimum", "au_dessus_du_minimum"],
     # S_per (n°58, n°80, n°79) : chaque époque déclarée, et le minimum calculé AVANT le regard
     "epoques": ["epoques", "epoques_gagnantes", "minimum_d_epoques_gagnantes",
                 # lot V (A-1232) : les opérations achetées dans une phase NON TERMINÉE, exclues du contrôle, affichées
@@ -2254,13 +2257,15 @@ VERSIONS_D_UN_CAS = ("1", "2")
 #   deux_probabilites (AFF-DEUX-PROBABILITES, A-1078) · retires_par_la_purge (AFF-RETIRES-PAR-LA-PURGE, A-1106) ·
 #   jours_par_type (AFF-JOURS-PAR-TYPE, A-1107) · nombre_d_essais (version 1, grille C-9 : N, le nombre d'essais du
 #   registre — GARDÉ, la loi v2 ne le retire pas ; directive ⑩ : rien ne se retire sans accord).
+#   assez_de_donnees (E5-4 et E4-4, A-1071, A-1103 : le nombre de séances qu'il faudrait pour voir sur les 30 % le
+#   gain mesuré sur les 70 %, AFFICHÉ — lot des manques du juge, 05-12-2026 ; jamais dans CONTROLES_DU_VERDICT).
 # VERSION 1 (05-11-2026) : temoin, avantage_du_moment, probabilite_de_gain, gain_moyen_par_operation,
 # operations_necessaires, nombre_d_essais — toutes GARDÉES sous le même nom ; la version 2 en ajoute douze.
 AFFICHAGES_DU_VERDICT = ("raison", "temoin", "avantage_du_moment", "revente_au_hasard", "taux_face_au_point_mort",
                          "pire_cas_en_argent", "achat_conservation_du_cac40", "reglages_voisins",
                          "gain_moyen_par_operation", "probabilite_de_gain", "types_de_marche_et_surapprentissage",
                          "sortino_et_calmar", "operations_necessaires", "origine_du_gain", "deux_probabilites",
-                         "retires_par_la_purge", "jours_par_type", "nombre_d_essais")
+                         "retires_par_la_purge", "jours_par_type", "nombre_d_essais", "assez_de_donnees")
 # UN AFFICHAGE : son état (une valeur de ETATS_D_UN_AFFICHAGE), sa valeur (un nombre, un texte, un objet, ou null), sa
 # confiance (fourchette, tirages… ou null) et sa raison (pourquoi INCONNU ou NON_BRANCHE ; la phrase montrée sinon).
 # « etat » est un AJOUT de la version 2 : un affichage absent doit se distinguer d'un affichage nul (« INCONNU » : la
@@ -4822,6 +4827,27 @@ COLONNE_P_HASARD_70 = "p_hasard_70"
 COLONNE_TIRAGES_HASARD_70 = "tirages_hasard_70"
 # raison_e4_2_70 : vide si les deux probabilités sont mesurées ; sinon ce qui les empêche (« p70 : … ; hasard : … »).
 COLONNE_RAISON_E4_2_70 = "raison_e4_2_70"
+# ═══ LOT DES MANQUES DU JUGE (05-12-2026 ; A-1347, décision de Jean-Luc du 05-12-2026 à 21h42) — DEUX AFFICHAGES NÉS
+# SUR LES 70 %, ÉCRITS PAR LA MOULINETTE, LUS PAR LA PORTE DU JUGE, JAMAIS PAR LE TRI (un affichage ne décide pas) ═══
+# AFF-ORIGINE-DU-GAIN (A-1081, Jean-Luc, 27-11-2026 à 16h40 : le jour, l'action et la revente au hasard, « joués DES DEUX
+# CÔTÉS de la coupure ») : sur les 70 %, le JOUR au hasard est déjà mesuré (p_hasard_70, E4-2, ci-dessus : relu, jamais
+# refait, R-708) ; l'ACTION au hasard le même jour (mode « valeur » de `MODULE_JUGEMENT.etalon_hasard`) et la REVENTE au
+# hasard (mode « revente ») sont écrites ici, avec le MÊME nombre de tirages que le jour (TIRAGES_DU_FILTRE_LARGE, 199)
+# — `JOUER_LES_VERSIONS.origine_du_gain_70`. p en texte « %.6g », tirages en entier ; vides si non mesurés, et la raison
+# le dit.
+COLONNE_P_ACTION_AU_HASARD_70 = "p_action_au_hasard_70"
+COLONNE_TIRAGES_ACTION_AU_HASARD_70 = "tirages_action_au_hasard_70"
+COLONNE_P_REVENTE_AU_HASARD_70 = "p_revente_au_hasard_70"
+COLONNE_TIRAGES_REVENTE_AU_HASARD_70 = "tirages_revente_au_hasard_70"
+COLONNE_RAISON_ORIGINE_DU_GAIN_70 = "raison_origine_du_gain_70"
+# E4-4 et E5-4 (A-1103, Jean-Luc, 27-11-2026 à 21h38 : « on le fait sur les 70 % » ; 22h04 : AFFICHÉ, ne bloque plus) :
+# la TAILLE D'EFFET de l'analyse de puissance, mesurée sur la courbe du compte au cours des 70 % de la version
+# (`MODULE_COURBE_DU_COMPTE.effet_de_la_courbe`, appelée par `JOUER_LES_VERSIONS.effet_des_70`). Clé de l'effet →
+# colonne ; Sharpe, asymétrie et aplatissement en texte « %.17g » (le flottant relu à l'identique), séances en entier ;
+# vides si non mesurés, et la raison le dit.
+COLONNES_DE_L_EFFET_70 = {"sharpe_par_seance": "sharpe_par_seance_70", "asymetrie": "asymetrie_70",
+                          "aplatissement": "aplatissement_70", "n_seances": "seances_de_la_courbe_70"}
+COLONNE_RAISON_EFFET_70 = "raison_effet_70"
 RESULTATS_DES_VERSIONS = [
     "id_version", "strategie", "essai", "versions_dans_l_essai", "tp", "sl", "horizon", "univers",
     "periode_debut", "periode_fin", "operations", "reussite_pourcents_exacte", "gain_net_euros", "bareme",
@@ -4873,7 +4899,12 @@ RESULTATS_DES_VERSIONS = [
     # constantes plus haut). Un fichier écrit avant le 05-12-2026 ne les porte pas : l'assemblage et le tri le refusent
     # (en-tête différent du contrat) — la moulinette se rejoue.
     COLONNE_P70, COLONNE_P_HASARD_70, COLONNE_TIRAGES_HASARD_70, COLONNE_RAISON_E4_2_70,
-] + [
+    # LOT DES MANQUES DU JUGE (05-12-2026) : l'origine du gain et la taille d'effet des 70 %, AFFICHÉES au verdict (voir
+    # leurs constantes plus haut). Un fichier écrit avant le 05-12-2026 au soir ne les porte pas : l'assemblage et le tri
+    # le refusent (en-tête différent du contrat) — la moulinette se rejoue, comme pour E4-2.
+    COLONNE_P_ACTION_AU_HASARD_70, COLONNE_TIRAGES_ACTION_AU_HASARD_70, COLONNE_P_REVENTE_AU_HASARD_70,
+    COLONNE_TIRAGES_REVENTE_AU_HASARD_70, COLONNE_RAISON_ORIGINE_DU_GAIN_70,
+] + list(COLONNES_DE_L_EFFET_70.values()) + [COLONNE_RAISON_EFFET_70] + [
     # E3-MESURES-PAR-TYPE (loi R-505 v2, étape 3 : « mesure pour chacune le gain, les opérations, le résultat par époque
     # et par type de marché » ; A-1220, Jean-Luc 03-12-2026 14h23 : ce qu'elle aurait fait ailleurs « gardé quelque part
     # […] pour d'autres analyses ») : pour CHAQUE découpage de DECOUPAGES_MESURES_PAR_TYPE et chaque type de
@@ -4885,6 +4916,144 @@ RESULTATS_DES_VERSIONS = [
     for type_ in TYPES_DE_MARCHE_ADMIS
     for mesure in MESURES_PAR_TYPE
 ]
+
+
+def cases_de_l_effet_70(effet, raison):
+    """Rend les cases de l'effet des 70 % d'une ligne de RESULTATS_DES_VERSIONS : l'ÉCRITURE, à un seul endroit.
+
+    ① RÔLE — Le contrat de l'effet des 70 % (COLONNES_DE_L_EFFET_70, COLONNE_RAISON_EFFET_70), côté écrivain (« ce qui
+      se partage se déclare » : l'écrivain et le lecteur se confrontent au contrat, instructions du projet §7).
+    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.effet_des_70`, une fois par version ; les épreuves.
+    ③ ENTRÉE — `effet` : le rendu d'`MODULE_COURBE_DU_COMPTE.effet_de_la_courbe` (dictionnaire) ou None · `raison` :
+      texte (vide si mesuré).
+    ④ CONDITIONS D'ENTRÉE — Un effet porte les clés de COLONNES_DE_L_EFFET_70 (sinon KeyError).
+    ⑤ SORTIE — UNE valeur : {colonne : texte}, les cinq colonnes.
+      [rend: 1]
+    ⑥ TRAITEMENT — effet None → cases vides et la raison (« non mesuré » si vide) ; sinon Sharpe, asymétrie,
+      aplatissement en « %.17g », séances en entier, raison vide.
+    ⑦ UNITÉ — Sharpe par séance ; sans unité ; séances.
+    ⑧ POURQUOI — « %.17g » relit le même flottant : l'affichage à la porte est le calcul de la moulinette.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève KeyError.
+      [sort: non]
+    """
+    if effet is None:
+        cases = {c: "" for c in COLONNES_DE_L_EFFET_70.values()}
+        cases[COLONNE_RAISON_EFFET_70] = raison or "non mesuré"
+        return cases
+    cases = {COLONNES_DE_L_EFFET_70[k]: "%.17g" % effet[k] for k in ("sharpe_par_seance", "asymetrie", "aplatissement")}
+    cases[COLONNES_DE_L_EFFET_70["n_seances"]] = int(effet["n_seances"])
+    cases[COLONNE_RAISON_EFFET_70] = ""
+    return cases
+
+
+def effet_70_de_la_ligne(ligne):
+    """Rend (effet, raison) relus d'une ligne de RESULTATS_DES_VERSIONS : la LECTURE de l'effet des 70 %.
+
+    ① RÔLE — Le contrat de l'effet des 70 %, côté lecteur (voir `cases_de_l_effet_70`).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`, une fois par verdict ; les épreuves.
+    ③ ENTRÉE — `ligne` : un dictionnaire {colonne : texte} lu du fichier de résultats assemblé.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : l'effet {mode : "au_cours", sharpe_par_seance, asymetrie, aplatissement, n_seances} ou
+      None, et la raison (vide si relu).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① une colonne absente → None, « fichier joué avant le lot des manques du juge » · ② la raison écrite
+      non vide → None et elle · ③ conversion (float, int) ; une erreur → None et sa raison.
+    ⑦ UNITÉ — Celles de `cases_de_l_effet_70`.
+    ⑧ POURQUOI — Le mode « au_cours » est le seul que la moulinette mesure (`effet_de_la_courbe` refuse la courbe
+      lissée) : il est rendu ici, texte de `MODULE_COURBE_DU_COMPTE.AU_COURS`, que l'épreuve M1 confronte.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    colonnes = list(COLONNES_DE_L_EFFET_70.values()) + [COLONNE_RAISON_EFFET_70]
+    if any(c not in ligne for c in colonnes):
+        return None, "colonnes de l'effet des 70 % absentes : fichier joué avant le lot des manques du juge (05-12-2026)"
+    if (ligne.get(COLONNE_RAISON_EFFET_70) or "").strip():
+        return None, "effet des 70 %% non mesuré par la moulinette : %s" % ligne[COLONNE_RAISON_EFFET_70].strip()
+    try:
+        effet = {"mode": "au_cours"}
+        for k, c in COLONNES_DE_L_EFFET_70.items():
+            effet[k] = int(ligne[c]) if k == "n_seances" else float(ligne[c])
+    except (TypeError, ValueError) as e:
+        return None, "effet des 70 %% illisible : %s" % e
+    return effet, ""
+
+
+def cases_de_l_origine_du_gain_70(p_action, tirages_action, p_revente, tirages_revente, raison):
+    """Rend les cases de l'origine du gain des 70 % (action et revente au hasard) : l'ÉCRITURE, à un seul endroit.
+
+    ① RÔLE — Le contrat AFF-ORIGINE-DU-GAIN côté 70 %, côté écrivain.
+    ② CONTEXTE D'APPEL — `JOUER_LES_VERSIONS.origine_du_gain_70`, une fois par version ; les épreuves.
+    ③ ENTRÉE — `p_action`, `p_revente` : deux p (nombre ou None) · `tirages_action`, `tirages_revente` : deux nombres
+      de tirages (entier ou None) · `raison` : texte.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {colonne : texte ou entier}, les cinq colonnes.
+      [rend: 1]
+    ⑥ TRAITEMENT — p en « %.6g » (la forme de p_hasard_70), tirages en entier ; None → vide.
+    ⑦ UNITÉ — p sans unité ; tirages.
+    ⑧ POURQUOI — La même forme que les cases d'E4-2 : les trois p du côté 70 % se lisent pareil.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return {COLONNE_P_ACTION_AU_HASARD_70: "" if p_action is None else "%.6g" % p_action,
+            COLONNE_TIRAGES_ACTION_AU_HASARD_70: "" if tirages_action is None else int(tirages_action),
+            COLONNE_P_REVENTE_AU_HASARD_70: "" if p_revente is None else "%.6g" % p_revente,
+            COLONNE_TIRAGES_REVENTE_AU_HASARD_70: "" if tirages_revente is None else int(tirages_revente),
+            COLONNE_RAISON_ORIGINE_DU_GAIN_70: raison or ""}
+
+
+def origine_du_gain_70_de_la_ligne(ligne):
+    """Rend ({jour, action, revente}, raison) relus d'une ligne de RESULTATS_DES_VERSIONS : le côté 70 % du tableau.
+
+    ① RÔLE — Le contrat AFF-ORIGINE-DU-GAIN côté 70 %, côté lecteur : le JOUR est p_hasard_70 (E4-2, relu), l'ACTION et
+      la REVENTE les deux colonnes du lot des manques du juge.
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.mesures_des_70_pour_l_affichage`, une fois par verdict ; les épreuves.
+    ③ ENTRÉE — `ligne` : {colonne : texte}.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : {jour, action, revente} (chacun un nombre ou None) ou None si les colonnes manquent, et
+      la raison (vide si les trois sont relus ; sinon les raisons écrites par la moulinette).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① colonnes absentes → None · ② chaque p : vide → None ; sinon float ; illisible → None et la raison ·
+      ③ raison = les raisons écrites non vides (E4-2 pour le jour, celle de l'origine pour les deux autres) quand un p
+      manque.
+    ⑦ UNITÉ — p sans unité.
+    ⑧ POURQUOI — Un p manquant se DIT (A-208 : un zéro se dit, il ne se tait pas).
+    ⑨ CE QUI CLOCHE — Le jour au hasard des 70 % passe par `MODULE_CONTROLE_2_DU_HASARD.mesurer_le_hasard` (exclusions
+      d'A-1117, gardes d'A-1118 et A-1128) ; celui des 30 % affiché par la porte, par `MODULE_JUGEMENT.p_du_hasard` sur
+      le rendu de l'étalon, sans ces gardes : deux lectures d'un même tirage, consignées (lot des manques du juge).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    sources = {"jour": COLONNE_P_HASARD_70, "action": COLONNE_P_ACTION_AU_HASARD_70,
+               "revente": COLONNE_P_REVENTE_AU_HASARD_70}
+    if any(c not in ligne for c in list(sources.values()) + [COLONNE_RAISON_ORIGINE_DU_GAIN_70]):
+        return None, ("colonnes de l'origine du gain des 70 % absentes : fichier joué avant le lot des manques du juge "
+                      "(05-12-2026)")
+    valeurs, raisons = {}, []
+    for nom, c in sources.items():
+        texte = (ligne.get(c) or "").strip()
+        try:
+            valeurs[nom] = float(texte) if texte else None
+        except ValueError:
+            valeurs[nom] = None
+            raisons.append("%s illisible (%r)" % (c, texte))
+    if valeurs["jour"] is None and (ligne.get(COLONNE_RAISON_E4_2_70) or "").strip():
+        raisons.append("jour : %s" % ligne[COLONNE_RAISON_E4_2_70].strip())
+    if (valeurs["action"] is None or valeurs["revente"] is None) and \
+            (ligne.get(COLONNE_RAISON_ORIGINE_DU_GAIN_70) or "").strip():
+        raisons.append(ligne[COLONNE_RAISON_ORIGINE_DU_GAIN_70].strip())
+    manque = [n for n, v in valeurs.items() if v is None]
+    if manque and not raisons:
+        raisons.append("non mesuré : %s" % ", ".join(manque))
+    return valeurs, " ; ".join(raisons) if manque else ""
+
+
 # LE SEUIL DE L'ALERTE SANS VENTE, en séances du calendrier (R-112) : la 20e séance du principe du 23-10-2026, écrite
 # dans la loi R-505 v2, étape 3, « LA SORTIE » ①. Écrit ICI une fois (R-708) ; lu par JOUER_LES_VERSIONS.
 SEANCES_DE_L_ALERTE_SANS_VENTE = 20
