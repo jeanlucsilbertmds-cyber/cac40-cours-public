@@ -5264,3 +5264,11 @@ if __name__ == "__main__":
             print("   !!", e)
         _sys.exit(1)
     print("  aucun ecart : chaque fichier porte exactement les champs de son contrat")
+
+# SÉRIE DE L'INDICE CAC 40 DIVIDENDES RÉINVESTIS (PX1GR), MENSUELLE — lue par AFFICHER_LE_VERDICT pour AFF-6 (A-1352,
+# A-783, A-315). Deux exports Investing de Jean-Luc du 06-12-2026 ; chaque ligne « AAAA-MM-01 » porte la CLÔTURE DU MOIS
+# (format français : « 15.436,40 ») ; les deux fichiers se recouvrent sur 2020 et y concordent. Écrit ici une fois (R-708).
+SERIES_PX1GR_MENSUELLES = (
+    "donnees/sources_indice/investing_PX1GR_mensuel_06-12-2026/PX1GR_mensuel_2000-01_2020-12.csv",
+    "donnees/sources_indice/investing_PX1GR_mensuel_06-12-2026/PX1GR_mensuel_2020-01_2026-12.csv",
+)

@@ -223,9 +223,21 @@ def a5():
 
 @cas("A6")
 def a6():
-    e, v, _c, r = AV.afficher_l_achat_conservation(rendu_type(), mesures_type())
-    ok("A6 AFF-6 INCONNU tant que la série PX1GR n'est pas au dépôt (lot R3B : source tranchée, A-210), jamais une "
-       "valeur inventée", e == "INCONNU" and v is None and "PX1GR absente" in r, (e, v, r))
+    # Attendu calculé à la main (06-12-2026), série PX1GR mensuelle du dépôt : achat clôture 2025-05 = 24 815,50,
+    # vente clôture 2025-12 = 26 323,56 ; 100 000 × 26 323,56 / 24 815,50 = 106 077,09 € ; frais 150,00 + 0,15 % ×
+    # 106 077,09 = 309,12 € ; gain 6 077,09 − 309,12 = 5 767,97 €. Stratégie : somme des 15 « net » d'OPS = 4 640 €.
+    serie = AV.lire_px1gr_mensuel(RACINE)  # les DONNÉES viennent toujours de la racine, même code saboté
+    e, v, _c, r = AV.afficher_l_achat_conservation(rendu_type(), mesures_type(), serie=serie, aujourd_hui="2026-12-06")
+    ok("A6 AFF-6 MONTRE l'achat-conservation de PX1GR sur la période, frais compris (5 767,97 €) à côté de la "
+       "stratégie (4 640 €)", e == "MONTRE" and v["gain_achat_conservation_eur"] == 5767.97
+       and v["gain_strategie_eur"] == 4640.0 and v["mois_achat"] == "2025-05", (e, v, r))
+    e, v, _c, r = AV.afficher_l_achat_conservation(rendu_type(), dict(mesures_type(), periode=("2026-06-01",
+                                                   "2026-12-04")), aujourd_hui="2026-12-06")
+    ok("A6b AFF-6 mois de fin non clos → INCONNU, jamais un chiffre", e == "INCONNU" and v is None and "pas clos" in r,
+       (e, r))
+    e, v, _c, r = AV.afficher_l_achat_conservation(rendu_type(), mesures_type(), serie={"2025-05": 1.0},
+                                                   aujourd_hui="2026-12-06")
+    ok("A6c AFF-6 mois absent de la série → INCONNU", e == "INCONNU" and v is None and "sans clôture" in r, (e, r))
 
 
 @cas("A7")
@@ -461,8 +473,8 @@ SABOTAGES = [
      'c = _controle(rendu, "borne_basse_du_gain")\n    if c.get("valeur") is None:', "A4"),
     ("S07_pire_cas_lu_ailleurs", "AFFICHER_LE_VERDICT.py", 'c = _controle(rendu, "borne_basse_du_gain")',
      'c = _controle(rendu, "gain_bat_zero")', "A5"),
-    ("S08_achat_conservation_invente", "AFFICHER_LE_VERDICT.py", 'return INCONNU, None, None, RAISON_SERIE_PX1GR_ABSENTE',
-     'return MONTRE, 0.0, None, RAISON_SERIE_PX1GR_ABSENTE', "A6"),
+    ("S08_achat_conservation_invente", "AFFICHER_LE_VERDICT.py", '    return MONTRE, comparaison, None, ""',
+     '    return MONTRE, dict(comparaison, gain_achat_conservation_eur=0.0), None, ""', "A6"),
     ("S09_voisins_carte_jetee", "AFFICHER_LE_VERDICT.py", '    return MONTRE, carte, None, ""',
      '    return MONTRE, None, None, ""', "A7"),
     ("S10_gain_moyen_faux", "AFFICHER_LE_VERDICT.py", 'moyenne = math.fsum(o["net"] for o in ops) / len(ops)',
