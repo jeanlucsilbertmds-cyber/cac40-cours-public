@@ -225,6 +225,15 @@ def cas(copie, racine):
         for f in (C.DECLARATIONS_DATEES, C.REGISTRE_DES_STRATEGIES):
             os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
             shutil.copy(os.path.join(racine, f), os.path.join(d, f))
+        # 06-12-2026 : la copie s'arrête à la DERNIÈRE LIGNE À LA MINUTE (incluse). Les vraies lignes écrites après elle
+        # par le programme sont datées à la seconde (redéclaration d'IND-001 du 06-12-2026 09h11, A-1350) ; l'épreuve
+        # éprouve le passage de la minute à la seconde et suppose que sa propre écriture suit la dernière ligne à la
+        # minute — garder les lignes à la seconde fausserait S2c, S5 et S8d sans rien dire du code.
+        texte = octets_reels.decode("utf-8-sig").splitlines(True)
+        coupe = 1 + lignes.index(derniere) + 1   # en-tête + lignes jusqu'à « derniere » incluse
+        if coupe < len(texte):
+            with open(os.path.join(d, C.DECLARATIONS_DATEES), "w", encoding="utf-8", newline="") as f:
+                f.write("".join(texte[:coupe]))
         etat = {}
 
         def s1_s2():
@@ -356,6 +365,10 @@ def cas(copie, racine):
                 for f in (C.DECLARATIONS_DATEES, C.REGISTRE_DES_STRATEGIES):
                     os.makedirs(os.path.dirname(os.path.join(d8, f)), exist_ok=True)
                     shutil.copy(os.path.join(racine, f), os.path.join(d8, f))
+                # le vrai fichier coupé à sa dernière ligne à la minute (06-12-2026, même raison que plus haut ;
+                # pas la copie `d`, où S1 a déjà écrit sa propre ligne)
+                with open(os.path.join(d8, C.DECLARATIONS_DATEES), "w", encoding="utf-8", newline="") as f:
+                    f.write("".join(octets_reels.decode("utf-8-sig").splitlines(True)[:1 + lignes.index(derniere) + 1]))
                 chemin = os.path.join(d8, C.REGISTRE_DES_STRATEGIES)
                 with open(chemin, encoding="utf-8-sig", newline="") as f:
                     texte = f.read()
