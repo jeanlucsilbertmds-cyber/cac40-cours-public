@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=GrilleR505Sabot
+pointe=7a1440c4b6a8aa8a781c9231c008477844ba338e
