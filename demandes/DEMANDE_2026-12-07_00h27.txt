@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Comptabilites,Confrontation,JeuRadar,RsiRebond,SoirFiche,TroisElements,CopieBoucles,ChronoEssai,MoulinetteEssai,File
+pointe=221b406f076a3d93ec86aedf1cb428758d5a069c
