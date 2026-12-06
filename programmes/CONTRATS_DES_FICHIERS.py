@@ -5064,9 +5064,16 @@ SEANCES_DE_L_ALERTE_SANS_VENTE = 20
 # fin de mois (A-1231, qui tranche R3 d'A-1222 ; A-1112), produit à 22h41 par DATER_LES_TYPES_DE_MARCHE.py `figer`,
 # essai-fige-1030 29dd8709c. L'ancien (arrêté au 2026-11-11, 14h35, @ ecd879fe303872f4) reste au dépôt (R-713) ; deux
 # séances changent de type (2013-07-05, 2014-10-17 : le seuil d'agitation, 80e centile de la période figée, bouge).
+# REPOINTÉ le 06-12-2026 (A-1346, décision de Jean-Luc du 05-12-2026 à 20h15 ; fait par le Chat sous la délégation du
+# 06-12-2026 à 00h19, A-1350) sur le figé DATÉ SUR L'INDICE DEPUIS 1990 (amorce, DATER_LES_TYPES_DE_MARCHE.lire_l_amorce)
+# puis coupé au 2000-01-03, même fin de mois (2026-10-30) et même fenêtre (21) que le précédent : l'époque 1 de
+# 2000-2003 (824 séances) n'est plus « non terminée » ; volatilité, agitation et dates identiques au précédent ; 169
+# séances de 2000 changent de sens (réserve R1 de l'expert, etudes/EXPERT_PAGAN_SOSSOUNOV_A1216_Jeu_03-12-2026). Le
+# précédent (22h41 du 03-12, @ 8afc09db5e39169d) reste au dépôt (R-713). Les déclarations datées sont refaites dans le
+# même lot (sabotage SR1c du lot R3A : un contrat repointé sans redéclarer doit être refusé).
 TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE = (
     "TYPES DE MARCHÉ FIGÉS : donnees/types_de_marche/"
-    "TYPES_DE_MARCHE_FIGES_FENETRE_21_2000-01-03_AU_2026-10-30_Jeu_03-12-2026_22h41.csv @ 8afc09db5e39169d")
+    "TYPES_DE_MARCHE_FIGES_FENETRE_21_AMORCE_1990_2000-01-03_AU_2026-10-30_Sam_05-12-2026_20h55.csv @ 72db4ed891d193ef")
 # LOT R3A (03-12-2026, Q-R2-1 = J-b du lot M ; A-1197, E2-5, A-1063, A-1064 ; DÉLÉGUÉ — À REVOIR PAR JEAN-LUC, A-1160 ③) :
 # l'option, sans valeur, que l'enchaîneur (ENCHAINER_LA_MOULINETTE, étape « jouer ») passe TOUJOURS à
 # JOUER_LES_VERSIONS. Avec elle, JOUER lit le figé que NOMME la case `epoques` de la DÉCLARATION DATÉE de la mère (la
