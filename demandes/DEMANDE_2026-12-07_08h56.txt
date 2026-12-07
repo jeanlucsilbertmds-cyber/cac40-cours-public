@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ProuverLesLignes,GrilleR505Sabot,RepetitionGenerale,VeriteJuge
+pointe=cf5980381d2cd7e7a1d2ef71c92d84f33da3e749
