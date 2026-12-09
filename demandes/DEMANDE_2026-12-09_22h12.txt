@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=GrilleR505SabotT0,GrilleR505SabotT1,GrilleR505SabotT2,GrilleR505SabotT3,GrilleR505SabotT4,GrilleR505SabotT5,ProuverLesLignes,RepetitionGenerale,A4,A4Sabot,PorteEntree,CircuitPublic
+pointe=992e57734ebc4a9967a9f99d6e9cacb89619c3c2
