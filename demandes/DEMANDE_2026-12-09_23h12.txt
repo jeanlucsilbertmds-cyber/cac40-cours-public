@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Certification,NuitDecoupee,DossierLancement,EssaiSansRegard,CircuitPublic
+pointe=b21184f2e024daa877567584f0c3a05c01b295fb
