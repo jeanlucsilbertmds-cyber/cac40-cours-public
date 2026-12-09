@@ -6,6 +6,18 @@ LE SENS EN TÊTE. « Ce programme garde GitHub alimenté tout seul : à chaque p
 attente travail-r505-* du dépôt privé, cherche les épreuves longues de sa table qui n'ont encore AUCUN résultat sur
 sa pointe, et les envoie au relais du dépôt public, jusqu'à remplir les places libres, la branche la plus récente
 d'abord. Il sert à ce que les épreuves partent sans conversation ni agent. »
+ÉLARGI LE 09-12-2026 (demande de Jean-Luc du 09-12-2026 à 16h08 : « utiliser au maximum les 18 places parallèles de
+GitHub ») : il prend AUSSI chaque version en attente travail-* dont la note echanges/A_RELIRE.md porte une section
+« ÉPREUVES LONGUES A JOUER SUR GITHUB » (lue par LIVRER.codes_a_jouer, importé et jamais recopié, R-708), et joue ce
+que cette section demande — épreuves simples ou tranches d'une famille — en plus de la table des travail-r505-*.
+Fait qui fonde l'élargissement : le 09-12-2026, travail-tranches-grille (GrilleR505SabotT0 … T5) et
+travail-essais-ressemblance échappaient au programme, et le Chat devait envoyer à la main.
+CE PROGRAMME EST UNE PIÈCE DU « RÉPARTITEUR DE TRAVAUX » : nom donné par Jean-Luc le 09-12-2026 (demande à 16h08, nom
+à 16h19) à l'ensemble qui répartit les travaux sur GitHub, sur Cowork et sur le Chat, pour utiliser au maximum les 18
+places parallèles de GitHub sans risque sur la qualité (jamais deux fois la même épreuve sur la même pointe, seul le
+code de main tourne avec le jeton). Sa part : remplir seul, toutes les 15 minutes, les places libres avec les épreuves
+longues que les versions en attente demandent. L'autre pièce de ce lot, CHOISIR_LES_PLACES du fabricant, dit sur
+quelles places chaque demande tourne.
 Demande de Jean-Luc du 28-11-2026 à 22h44 : « à chaque fois que je ne te redemande pas, tu fais retomber le
 traitement de GitHub […] change-le impérativement. » Faits qui fondent le programme : (1) jusqu'ici une épreuve longue
 ne partait que si un agent ou le Chat lançait programmes/ENVOYER_LES_EPREUVES_SUR_GITHUB.py ; (2) deux fois le
@@ -25,13 +37,28 @@ CE QUI CHANGE PAR RAPPORT À PUBLIER_LES_VERSIONS_EN_ATTENTE.py (qui reste tel q
     epreuves=) — d'où « jamais deux fois la même épreuve sur la même pointe », même pour un envoi fait à la main ;
   · autant de demandes par passage qu'il y a de places libres, et non une seule.
 
+LA NOTE POUSSÉE JUSTE APRÈS UN ENVOI (« la pointe demandée n'est pas la pointe actuelle ») — comportement, mesuré par
+les épreuves E3 et E21. Le pas « version » du circuit des épreuves refuse un passage dont la pointe demandée n'est plus
+la pointe du privé ; ce contrôle tourne au DÉPART du passage (job « preparer »), qui peut attendre sa place. Deux cas :
+  · la note arrive AVANT ce contrôle : le passage est refusé, aucun résultat ; la nouvelle pointe porte le même code
+    (seule echanges/ change, ETAT_DES_TRAVAUX.meme_code) ; dès qu'AUCUN passage long de la branche ne vit plus, elle
+    est envoyée au passage suivant (rien n'est perdu, une demande l'est) ;
+  · la note arrive APRÈS ce contrôle : le passage joue l'ancienne pointe et rendra ses résultats, qui vaudront pour la
+    nouvelle (même code). Avant le 09-12-2026, le programme renvoyait aussitôt la nouvelle pointe : la même épreuve
+    tournait deux fois sur le même code. Désormais, une demande déposée sur un ANCÊTRE de même code compte comme EN
+    VOL tant qu'un passage long de la branche vit (E.passages_github, champ branche) : rien ne repart avant la fin du
+    passage ; s'il a rendu ses résultats, rien ne repart jamais ; sinon (refusé), la nouvelle pointe part.
+  Ce que cela ne fait pas : une note poussée pendant que le passage attend encore sa place fait perdre ce passage (il
+  sera refusé) ; seul le Chat peut l'éviter, en poussant sa note AVANT l'envoi.
+
 ① RÔLE — Un passage : lire les pointes, les résultats, les demandes et les places ; choisir les envois ; publier et
   demander ; écrire un journal court au dépôt privé.
 ② CONTEXTE D'APPEL — Le circuit public circuits_publics_a_installer/alimenter_github.yml (toutes les 15 minutes ;
   NON INSTALLÉ : accord de Jean-Luc nécessaire), ou à la main :
     python3 -B programmes/ALIMENTER_GITHUB.py --prive=<clone privé COMPLET> --travail=<dossier>
         [--public=<propriétaire/nom>] [--depot-public=<adresse de clonage>] [--gh=<programme gh>]
-        [--fabricant-main=<chemin du fabricant de main>] [--motif=<regex des branches>] [--codes=A,B]
+        [--fabricant-main=<chemin du fabricant de main>] [--motif=<regex des branches dont la TABLE entière se
+        joue>] [--codes=A,B]
         [--seulement=<branche>[,<branche>…]] [--places=<n>] [--journal=<fichier détaillé>]
         [--journal-court=<fichier>] [--ranger] [--sans-fetch] [--a-blanc] [--commit-file-2=<commit>]
         [--heure=HH:MM[,HH:MM…]]   (heures de Paris lues successivement par les gardes du soir ; par défaut
@@ -41,8 +68,8 @@ CE QUI CHANGE PAR RAPPORT À PUBLIER_LES_VERSIONS_EN_ATTENTE.py (qui reste tel q
   fichier : au dépôt public, c'est le code de main).
 ④ CONDITIONS D'ENTRÉE — git sans invite ; les droits de lecture du privé et d'écriture du public donnés à git par
   l'environnement (dans le circuit : l'en-tête du secret JETON_DEPOTS, comme publication_automatique.yml) ; gh
-  authentifié en lecture des passages du public ; PUBLIER_LES_VERSIONS_EN_ATTENTE.py et ETAT_DES_TRAVAUX.py à côté
-  de ce fichier.
+  authentifié en lecture des passages du public ; PUBLIER_LES_VERSIONS_EN_ATTENTE.py, ETAT_DES_TRAVAUX.py, LIVRER.py et
+  CONTRATS_DES_FICHIERS.py (que LIVRER charge) à côté de ce fichier.
 ⑤ SORTIE — Le code de sortie : 0 rien de rouge · 1 au moins une branche en ÉCHEC · 2 IMPOSSIBLE (une source commune
   illisible : rien n'est envoyé, R-734) · 5 PLANTAGE. À l'écran (journal PUBLIC de GitHub) : une ligne de bilan et
   une ligne par branche déjà publique ; le détail va au fichier --journal ; le journal court (heure, pointe, épreuves
@@ -64,7 +91,13 @@ CE QUI CHANGE PAR RAPPORT À PUBLIER_LES_VERSIONS_EN_ATTENTE.py (qui reste tel q
   un passage dont une partie des jobs est finie compte encore n places (prudent : moins d'envois). (d) La
   « plus récemment poussée » est lue à la date du commit de pointe (git ne garde pas l'heure de poussée). (e) Une
   pointe qui change pendant le passage : la demande part avec l'ancienne, le circuit des épreuves la refuse, la
-  nouvelle est prise au passage suivant (aucun résultat n'est perdu, une demande l'est).
+  nouvelle est prise au passage suivant, une fois fini le passage long de la branche (« LA NOTE POUSSÉE JUSTE APRÈS
+  UN ENVOI » ci-dessus). (f) Une branche hors du motif de la table n'est examinée que si sa pointe a moins de
+  P.FRAICHEUR_S et que sa note demande au moins une épreuve : les autres ne sont pas écrites au journal court (elles
+  n'y étaient pas avant le 09-12-2026). (g) Un nom de la note que le relais ne connaît pas (ni épreuve simple ni
+  tranche de la table de la branche) ne part pas ; il est écrit au journal court (« HORS DU RELAIS »). (h) EN VOL
+  vaut pour TOUT passage long vivant de la branche, même lancé pour une autre demande : au pire, un envoi attend la
+  fin de ce passage (jamais un envoi en double).
 ⑩ EFFET — Sans --a-blanc : pousse au dépôt public (publication par le fabricant de main, puis une demande par
   branche) ; avec --ranger, pousse un commit sur alimenter/journal du privé. Crée et retire des dossiers sous
   --travail.
@@ -87,8 +120,8 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 def _charger(nom, fichier):
     """Importe un programme voisin de ce fichier.
 
-    ① RÔLE — Charger PUBLIER_LES_VERSIONS_EN_ATTENTE et ETAT_DES_TRAVAUX sans recopier une ligne (R-708).
-    ② CONTEXTE D'APPEL — Le haut de ce module, deux fois.
+    ① RÔLE — Charger PUBLIER_LES_VERSIONS_EN_ATTENTE, ETAT_DES_TRAVAUX et LIVRER sans recopier une ligne (R-708).
+    ② CONTEXTE D'APPEL — Le haut de ce module, deux fois ; `main` (le fabricant de main).
     ③ ENTRÉE — `nom` : le nom du module chargé · `fichier` : son chemin.
     ④ CONDITIONS D'ENTRÉE — Le fichier existe.
     ⑤ SORTIE — UNE valeur : le module.
@@ -109,9 +142,11 @@ def _charger(nom, fichier):
 
 P = _charger("publier_pour_alimenter", os.path.join(ICI, "PUBLIER_LES_VERSIONS_EN_ATTENTE.py"))
 E = P.charger_l_etat()
+L = _charger("livrer_pour_alimenter", os.path.join(ICI, "LIVRER.py"))   # codes_a_jouer et NOTE (R-708)
 
 OK, ROUGE, IMPOSSIBLE, PLANTAGE = P.OK, P.ROUGE, P.IMPOSSIBLE, P.PLANTAGE
-MOTIF_PAR_DEFAUT = r"^travail-r505-[A-Za-z0-9._-]+$"   # consigne du 28-11-2026 à 22h44 : les branches du plan R505
+MOTIF_PAR_DEFAUT = r"^travail-r505-[A-Za-z0-9._-]+$"   # consigne du 28-11-2026 à 22h44 : branches dont la TABLE se joue
+# Les autres travail-* (P.MOTIF_BRANCHE) jouent ce que leur note demande (demande de Jean-Luc du 09-12-2026 à 16h08).
 BRANCHE_DU_JOURNAL = "alimenter/journal"               # deux morceaux : jamais lue comme un résultat (*/<passage>/<code>)
 FICHIER_DU_JOURNAL = "JOURNAL_COURT.txt"
 LIGNES_GARDEES = 3000                                  # le journal court garde ses dernières lignes (≈ 10 jours)
@@ -391,20 +426,22 @@ def deja_joue(code, pointe, pointes_du_meme_code, resultats, demandes, simples):
     return code in demande or ("toutes" in demande and code in simples)
 
 
-def manquantes(prive, pointe, codes, resultats, demandes):
+def manquantes(prive, pointe, codes, resultats, demandes, simples=None, vivante=False):
     """Rend, dans l'ordre de la table, les codes sans résultat ni demande pour cette pointe, et ceux demandés sans
     résultat.
 
     ① RÔLE — La liste des envois possibles d'une branche.
     ② CONTEXTE D'APPEL — `main`, une fois par branche examinée.
-    ③ ENTRÉE — `prive` : le clone privé · `pointe` · `codes` : les codes de la table (ordre de la table) ·
-      `resultats`, `demandes` : comme `deja_joue`.
+    ③ ENTRÉE — `prive` : le clone privé · `pointe` · `codes` : les codes à jouer (table, puis note) ·
+      `resultats`, `demandes` : comme `deja_joue` · `simples` : les codes que « toutes » joue (None : `codes`) ·
+      `vivante` : vrai si un passage long de la branche est en file ou en cours.
     ④ CONDITIONS D'ENTRÉE — La pointe est un commit du clone.
     ⑤ SORTIE — DEUX valeurs : la liste des codes à envoyer · la liste des codes demandés pour cette pointe et encore
       sans résultat.
       [rend: 2]
     ⑥ TRAITEMENT — Les ancêtres de la pointe (« git rev-list ») qui ont des résultats et le même code
-      (ETAT_DES_TRAVAUX.meme_code) ; puis `deja_joue` pour chaque code.
+      (ETAT_DES_TRAVAUX.meme_code) ; si `vivante`, les demandes des ancêtres de même code s'ajoutent à celles de la
+      pointe (EN VOL : « LA NOTE POUSSÉE JUSTE APRÈS UN ENVOI », en-tête) ; puis `deja_joue` pour chaque code.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Seuls les ancêtres : un résultat d'une autre lignée ne dit rien de ce code-ci, et les comparer tous
       coûterait une différence git par pointe jouée (plus de 600 résultats le 28-11-2026).
@@ -415,7 +452,13 @@ def manquantes(prive, pointe, codes, resultats, demandes):
     """
     ancetres = set(E.git(prive, "rev-list", pointe).split())
     memes = [q for q in resultats if q in ancetres and E.meme_code(prive, q, pointe)]
-    simples = set(codes)
+    simples = set(codes if simples is None else simples)
+    vues = set(demandes.get(pointe, set()))
+    if vivante:   # 09-12-2026 : un passage de la branche vit encore, une demande d'un ancêtre de même code est en vol
+        for q in demandes:
+            if q != pointe and q in ancetres and E.meme_code(prive, q, pointe):
+                vues |= demandes[q]
+    demandes = {pointe: vues}
     a_envoyer = [c for c in codes if not deja_joue(c, pointe, memes, resultats, demandes, simples)]
     en_vol = [c for c in codes if c not in a_envoyer and not any(c in resultats.get(q, {}) for q in memes)]
     return a_envoyer, en_vol
@@ -455,15 +498,17 @@ def choisir(candidats, libres):
 
 
 def codes_de_la_branche(prive, pointe, fabricant_main, travail, branche, journal):
-    """Rend les codes d'épreuves longues que le relais publié pour cette branche connaîtra, ou None.
+    """Rend les codes d'épreuves longues que le relais publié pour cette branche connaîtra (simples, tranches), ou None.
 
     ① RÔLE — Lire « la liste » de la branche comme le relais la lira : par le fabricant de main, table de la branche.
     ② CONTEXTE D'APPEL — `main`, une fois par branche examinée.
     ③ ENTRÉE — `prive`, `pointe`, `fabricant_main`, `travail`, `branche`, `journal`.
     ④ CONDITIONS D'ENTRÉE — Celles de P.composer_le_fabricant.
-    ⑤ SORTIE — UNE valeur : la liste des codes simples (ordre de la table), ou None (table absente ou refusée).
-      [rend: 1]
-    ⑥ TRAITEMENT — P.composer_le_fabricant (table de la branche) puis P.codes_du_relais ; le dossier est retiré.
+    ⑤ SORTIE — UNE valeur (None : table absente ou refusée) ou DEUX (la liste des codes simples, ordre de la table ·
+      la liste des codes de tranche, 09-12-2026).
+      [rend: 1 ou 2]
+    ⑥ TRAITEMENT — P.composer_le_fabricant (table de la branche) puis P.codes_du_relais et P.tranches_du_relais ; le
+      dossier est retiré.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-708 : c'est la liste que P.publier_la_branche filtrera ; la lire autrement divergerait.
     ⑨ CE QUI CLOCHE — Le fabricant composé est chargé deux fois par branche envoyée (ici, puis à la publication).
@@ -475,9 +520,45 @@ def codes_de_la_branche(prive, pointe, fabricant_main, travail, branche, journal
     P.shutil.rmtree(dossier, ignore_errors=True)
     try:
         fabricant, posee = P.composer_le_fabricant(prive, pointe, fabricant_main, dossier, False, journal)
-        return P.codes_du_relais(fabricant, journal) if posee else None
+        simples = P.codes_du_relais(fabricant, journal) if posee else None
+        return None if simples is None else (simples, P.tranches_du_relais(fabricant, journal))
     finally:
         P.shutil.rmtree(dossier, ignore_errors=True)
+
+
+def codes_de_la_note(prive, pointe, forme_de_tranche, journal):
+    """Rend ce que la note de la branche demande de jouer sur GitHub.
+
+    ① RÔLE — Lire, à la pointe, la section « ÉPREUVES LONGUES A JOUER SUR GITHUB » de echanges/A_RELIRE.md.
+    ② CONTEXTE D'APPEL — `main`, une fois par branche fraîche hors du motif de la table, et pour celles du motif.
+    ③ ENTRÉE — `prive` : le clone privé · `pointe` · `forme_de_tranche` : FORME_D_UNE_TRANCHE du fabricant de main
+      (None s'il n'en a pas) · `journal`.
+    ④ CONDITIONS D'ENTRÉE — La pointe est un commit du clone.
+    ⑤ SORTIE — DEUX valeurs : la liste des codes (ordre de la note, sans doublon) · la liste des noms sans code.
+      [rend: 2]
+    ⑥ TRAITEMENT — « git show pointe:echanges/A_RELIRE.md » et « git show pointe:tests/LANCEMENT_DES_EPREUVES.json »
+      (absente ou illisible : table vide) ; puis L.codes_a_jouer(note, epreuves_longues, forme_de_tranche). Pas de
+      note : deux listes vides.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Demande de Jean-Luc du 09-12-2026 à 16h08 ; R-708 : la section se lit comme INSTALLER et LIVRER la
+      lisent, par leur fonction, jamais par une copie de leurs règles.
+    ⑨ CE QUI CLOCHE — Un élément sur deux lignes n'est lu que par sa première (⑨ de L.codes_a_jouer). La table lue
+      ici est celle de la branche ; le relais publié la relira par le fabricant de main (`codes_de_la_branche`) : un
+      nom admis ici et refusé là ne part pas (« HORS DU RELAIS »).
+    ⑩ EFFET — Lance git.
+    ⑪ TERMINAISON — Rend la main ; chaque git borné (P.lancer).
+      [sort: non]
+    """
+    code, note = P.lancer(["git", "-C", prive, "show", f"{pointe}:{L.NOTE}"], journal, tolere=True)
+    if code != 0:
+        return [], []
+    code, texte = P.lancer(["git", "-C", prive, "show", f"{pointe}:{P.TABLE}"], journal, tolere=True)
+    try:
+        table = (json.loads(texte).get("epreuves_longues") if code == 0 else None) or {}
+    except (ValueError, AttributeError):
+        table = {}
+    codes, sans, _ = L.codes_a_jouer(note, table if isinstance(table, dict) else {}, forme_de_tranche)
+    return codes, sans
 
 
 def ranger_le_journal(prive, lignes, journal, essais=3):
@@ -557,7 +638,8 @@ def main():
       --a-blanc), places occupées (E.passages_github, une liste par fiche longue), résultats (E.resultats_github), branches du motif et leurs
       pointes, demandes publiques ; une seule illisible → IMPOSSIBLE, rien n'est envoyé ; ② pour chaque branche :
       faits (P.relever_les_faits : base FILE-2, marque EN_COURS, code de main), fraîcheur (P.FRAICHEUR_S), codes de
-      la table, `manquantes` ; ③ `choisir` ; ④ pour chaque envoi : P.publier_la_branche ; ⑤ journal court.
+      la table (branches du motif) puis ceux de la note (`codes_de_la_note`, toute travail-* fraîche), réduits aux
+      codes que le relais connaît, `manquantes` (EN VOL si un passage long de la branche vit) ; ③ `choisir` ; ④ pour chaque envoi : P.publier_la_branche ; ⑤ journal court.
     ⑦ UNITÉ — Voir l'en-tête.
     ⑧ POURQUOI — Les sources communes d'abord, comme PUBLIER_LES_VERSIONS_EN_ATTENTE (N-46, N-89) : une panne
       commune ne se déguise jamais en échec d'une branche.
@@ -628,17 +710,26 @@ def main():
             P.lancer(["git", "-C", base, "push", "--dry-run", "-q", "origin",
                       "refs/remotes/origin/main:refs/heads/" + P.SONDE_D_ECRITURE], journal)
         try:
-            _, occupees = E.passages_github(a.gh, a.public, fiches_longues, par_fiche=True)
+            vivants, occupees = E.passages_github(a.gh, a.public, fiches_longues, par_fiche=True)
             resultats, _ = E.resultats_github(a.prive)
             refs = E.git(a.prive, "for-each-ref", "--format=%(refname:lstrip=3) %(objectname) %(committerdate:unix)",
                          "refs/remotes/origin/")
         except E.Impossible as e:
             raise P.Impossible(f"ETAT_DES_TRAVAUX : {e}")
-        branches = []
+        branches_vivantes = {v.get("branche") for v in vivants}
+        forme = getattr(fabricant, "FORME_D_UNE_TRANCHE", None)
+        maintenant = int(time.time())
+        branches, notes = [], {}
         for ligne in refs.splitlines():
             nom, pointe, date = ligne.split(" ")
-            if motif.match(nom) and P.MOTIF_BRANCHE.match(nom) and (not seulement or nom in seulement):
-                branches.append({"branche": nom, "pointe": pointe, "heure": int(date)})
+            if not P.MOTIF_BRANCHE.match(nom) or (seulement and nom not in seulement):
+                continue
+            if motif.match(nom):
+                branches.append({"branche": nom, "pointe": pointe, "heure": int(date), "table": True})
+            elif maintenant - int(date) <= P.FRAICHEUR_S:   # 09-12-2026 : toute travail-* fraîche dont la note demande
+                notes[nom] = codes_de_la_note(a.prive, pointe, forme, journal)
+                if notes[nom][0] or notes[nom][1]:
+                    branches.append({"branche": nom, "pointe": pointe, "heure": int(date), "table": False})
         if [b for b in seulement if b not in {x["branche"] for x in branches}]:
             raise P.Impossible("--seulement nomme une branche inconnue ou hors du motif")
         _, publiques = P.lancer(["git", "-C", base, "for-each-ref", "--format=%(refname:lstrip=3)",
@@ -646,12 +737,12 @@ def main():
         publiques = set(publiques.split())
         demandes = demandes_publiques(base, [b["branche"] for b in branches], journal)
         libres = plafond - occupees
-        maintenant = int(time.time())
         candidats, etats = [], {}
         for b in branches:
             branche, pointe = b["branche"], b["pointe"]
             try:
-                faits = P.relever_les_faits(a.prive, dict(b), a.fabricant_main, a.commit_file_2, journal)
+                faits = P.relever_les_faits(a.prive, {"branche": branche, "pointe": pointe, "heure": b["heure"]},
+                                            a.fabricant_main, a.commit_file_2, journal)
                 if not faits["base_file_2"]:
                     etats[branche] = (P.RIEN, "base sans FILE-2")
                 elif faits["en_cours"]:
@@ -661,14 +752,21 @@ def main():
                 elif not faits["code_de_main"]:
                     etats[branche] = (P.ATTEND_INSTALLATION, "fabricant ou module du jeton différent de main (A-543)")
                 else:
-                    codes = codes_de_la_branche(a.prive, pointe, a.fabricant_main, a.travail, branche, journal)
-                    if codes is None:
+                    connus = codes_de_la_branche(a.prive, pointe, a.fabricant_main, a.travail, branche, journal)
+                    if connus is None:
                         etats[branche] = (P.ATTEND_INSTALLATION, "table de la branche refusée par le fabricant de main")
                     else:
+                        simples, tranches = connus
+                        de_la_note, sans = notes.get(branche) or codes_de_la_note(a.prive, pointe, forme, journal)
+                        codes = list(simples) if b["table"] else []
+                        codes += [c for c in de_la_note if c not in codes and (c in simples or c in tranches)]
+                        hors = [c for c in de_la_note if c not in simples and c not in tranches] + list(sans)
                         if restreints:
                             codes = [c for c in codes if c in restreints]
-                        a_envoyer, en_vol = manquantes(a.prive, pointe, codes, resultats, demandes)
+                        a_envoyer, en_vol = manquantes(a.prive, pointe, codes, resultats, demandes, simples=simples,
+                                                       vivante=branche in branches_vivantes)
                         motif_vol = (" ; DEMANDÉES SANS RÉSULTAT : " + ",".join(en_vol)) if en_vol else ""
+                        motif_vol += (" ; HORS DU RELAIS : " + ",".join(hors)) if hors else ""
                         etats[branche] = (RIEN_A_JOUER, motif_vol.lstrip(" ;"))
                         if a_envoyer:
                             candidats.append(dict(b, codes=a_envoyer, en_vol=motif_vol))

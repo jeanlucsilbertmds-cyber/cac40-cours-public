@@ -10,7 +10,8 @@
 # des séries (tests/LANCEMENT_DES_EPREUVES.json) ; ③ pour un circuit long (séries, épreuves, examen), il CHOISIT LES
 # PLACES (étape FILE-2, 20-11-2026) : il compte les jobs prévus, lit la charge de chaque place du réservoir dans le
 # titre des passages en cours ou en attente des trois circuits (« … places <p>+<n> »), et prend la fenêtre de places
-# consécutives la moins chargée ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
+# consécutives la moins chargée, à charge égale celle dont la première place est la moins chargée (CHOISIR_LES_PLACES,
+# LE RÉPARTITEUR DE TRAVAUX, 09-12-2026) ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
 # sur leur place si elle est prise (« queue: max ») ; ses propres passages font file aussi (« queue: max » ci-dessous) ;
 # ④ « a_blanc=oui » : il écrit au journal ce qu'il aurait lancé et s'arrête ; sinon il lance le circuit des séries
 # sur CETTE branche, version = nom de la branche, pointe = la pointe demandée (obligatoire depuis travail-…, A-811),
@@ -229,7 +230,8 @@ jobs:
             # ETAPE FILE-2 : LES PLACES de cette demande, jamais un refus. Le nombre de jobs prevus ; la charge de chaque
             # place lue dans le titre des passages en cours ou en attente des trois circuits longs (un titre sans places,
             # passage lance a la main avant l'etape FILE-2, est ignore : charger toutes les places a la fois ne changerait
-            # pas le choix) ; la fenetre de places consecutives la moins chargee.
+            # pas le choix) ; la fenetre de places consecutives la moins chargee, a charge egale celle dont la premiere
+            # place (celle du job preparer) est la moins chargee (CHOISIR_LES_PLACES du fabricant, 09-12-2026).
             # Le reservoir est borne par les groupes de job, pas par ce choix : ce choix ne fait que repartir.
             if [ "$CIRCUIT" = "epreuve" ]; then
               if [ "$EPREUVES" = "toutes" ]; then NOMBRE=80; else IFS=, read -ra liste <<<"$EPREUVES"; NOMBRE=${#liste[@]}; fi
@@ -264,10 +266,12 @@ jobs:
             else
               w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1
               meilleure=""
+              tete_meilleure=""
               for (( p = 1; p <= M; p++ )); do
                 somme=0
                 for (( i = 0; i < w; i++ )); do somme=$(( somme + charge[(p - 1 + i) % M + 1] )); done
-                if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ]; then meilleure="$somme"; PREMIERE="$p"; fi
+                tete="${charge[p]}"
+                if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ] || { [ "$somme" -eq "$meilleure" ] && [ "$tete" -lt "$tete_meilleure" ]; }; then meilleure="$somme"; tete_meilleure="$tete"; PREMIERE="$p"; fi
               done
             fi
             echo "places $PREMIERE+$NOMBRE (jobs en cours ou en attente par place :$(for (( k = 1; k <= M; k++ )); do printf ' %s=%s' "$k" "${charge[k]}"; done)) ; un job attend sur sa place si elle est occupee"

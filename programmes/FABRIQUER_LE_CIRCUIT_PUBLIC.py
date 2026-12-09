@@ -2694,6 +2694,49 @@ def _relais_par_serie(modele):
                    for c, _, n, l in SERIES_DU_CIRCUIT)
 
 
+def CHOISIR_LES_PLACES():
+    """Rend les lignes de shell du relais qui choisissent la PREMIÈRE PLACE d'un passage long.
+
+    ① RÔLE — Une pièce du RÉPARTITEUR DE TRAVAUX. Ce nom est celui que Jean-Luc a donné le 09-12-2026, entre 16h08 et
+      16h19, à l'ensemble qui « répartit les travaux sur GitHub, sur Cowork et sur le Chat » ; son but : utiliser au
+      maximum les 18 places parallèles de GitHub (PLACES_LONGUES), sans risque sur la qualité des épreuves. Cette
+      pièce-ci dit, pour une demande déposée au relais, sur quelles places ses jobs tourneront : la fenêtre de
+      min(jobs, PLACES_LONGUES) places consécutives la MOINS CHARGÉE ; À CHARGE ÉGALE, celle dont la PREMIÈRE place
+      est la moins chargée ; à égalité encore, le plus petit numéro.
+    ② CONTEXTE D'APPEL — La construction du texte RELAIS (pas « relayer », branche séries et épreuves), une fois.
+    ③ ENTRÉE — — (dans le shell : NOMBRE, M = PLACES_LONGUES, le tableau charge[1..M] déjà rempli par le relais).
+    ④ CONDITIONS D'ENTRÉE — NOMBRE est un entier ; charge[k] est défini pour k = 1 … M.
+    ⑤ SORTIE — UNE valeur : des lignes de shell indentées de quatorze espaces, qui écrivent PREMIERE.
+      [rend: 1]
+    ⑥ TRAITEMENT — w = NOMBRE borné à [1, M] ; pour p = 1 … M : somme = charge des w places à partir de p (en tournant
+      après M), tete = charge[p] ; garde p si (somme, tete) est strictement plus petit que le meilleur couple vu.
+    ⑦ UNITÉ — Un numéro de place (1 … PLACES_LONGUES) ; une charge en jobs en cours ou en attente.
+    ⑧ POURQUOI — Mesure du 09-12-2026 à 16h05 : un passage de 47 tranches pour 18 places couvre tout le réservoir,
+      toutes les fenêtres ont la même somme, et l'ancien choix (somme seule, la première à égalité) prenait la place 1
+      même occupée ; le job « preparer », qui tourne sur la PREMIÈRE place du passage (groupe
+      `groupe_de_place("inputs.premiere_place")`), y attendait environ 30 minutes alors que 12 places étaient libres,
+      et toutes les tranches attendaient derrière lui. Le second critère ne change rien quand les sommes diffèrent
+      (aucun choix d'avant n'est déplacé hors de l'égalité).
+    ⑨ CE QUI CLOCHE — La charge vient des TITRES des passages (« places p+n ») : un passage dont une partie des jobs est
+      finie compte encore toutes ses places ; la première place choisie peut donc être en réalité libre ou prise
+      autrement que dit. Le premier critère reste la somme : une fenêtre moins chargée mais à première place prise
+      est préférée à une fenêtre plus chargée à première place libre (choix gardé, non mesuré).
+    ⑩ EFFET — Aucun (rend un texte).
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return """              w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1
+              meilleure=""
+              tete_meilleure=""
+              for (( p = 1; p <= M; p++ )); do
+                somme=0
+                for (( i = 0; i < w; i++ )); do somme=$(( somme + charge[(p - 1 + i) % M + 1] )); done
+                tete="${charge[p]}"
+                if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ] || { [ "$somme" -eq "$meilleure" ] && [ "$tete" -lt "$tete_meilleure" ]; }; then meilleure="$somme"; tete_meilleure="$tete"; PREMIERE="$p"; fi
+              done
+"""
+
+
 RELAIS = """# DEMANDE DE SERIE — LE RELAIS — FICHIER FABRIQUÉ, NE PAS ÉCRIRE À LA MAIN.
 # Fabriqué par programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py. Simulation uniquement.
 # À QUOI IL SERT. Lancer le circuit des séries longues (series_longues.yml), ou l'examen de certification
@@ -2706,7 +2749,8 @@ RELAIS = """# DEMANDE DE SERIE — LE RELAIS — FICHIER FABRIQUÉ, NE PAS ÉCRI
 # des séries (tests/LANCEMENT_DES_EPREUVES.json) ; ③ pour un circuit long (séries, épreuves, examen), il CHOISIT LES
 # PLACES (étape FILE-2, 20-11-2026) : il compte les jobs prévus, lit la charge de chaque place du réservoir dans le
 # titre des passages en cours ou en attente des trois circuits (« … places <p>+<n> »), et prend la fenêtre de places
-# consécutives la moins chargée ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
+# consécutives la moins chargée, à charge égale celle dont la première place est la moins chargée (CHOISIR_LES_PLACES,
+# LE RÉPARTITEUR DE TRAVAUX, 09-12-2026) ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
 # sur leur place si elle est prise (« queue: max ») ; ses propres passages font file aussi (« queue: max » ci-dessous) ;
 # ④ « a_blanc=oui » : il écrit au journal ce qu'il aurait lancé et s'arrête ; sinon il lance le circuit des séries
 # sur CETTE branche, version = nom de la branche, pointe = la pointe demandée (obligatoire depuis travail-…, A-811),
@@ -2857,7 +2901,8 @@ jobs:
             # ETAPE FILE-2 : LES PLACES de cette demande, jamais un refus. Le nombre de jobs prevus ; la charge de chaque
             # place lue dans le titre des passages en cours ou en attente des trois circuits longs (un titre sans places,
             # passage lance a la main avant l'etape FILE-2, est ignore : charger toutes les places a la fois ne changerait
-            # pas le choix) ; la fenetre de places consecutives la moins chargee.
+            # pas le choix) ; la fenetre de places consecutives la moins chargee, a charge egale celle dont la premiere
+            # place (celle du job preparer) est la moins chargee (CHOISIR_LES_PLACES du fabricant, 09-12-2026).
             # Le reservoir est borne par les groupes de job, pas par ce choix : ce choix ne fait que repartir.
             if [ "$CIRCUIT" = "epreuve" ]; then
               if [ "$EPREUVES" = \"""" + TOUTES + """\" ]; then NOMBRE=""" + str(len(EPREUVES_DU_CIRCUIT)) + """; else IFS=, read -ra liste <<<"$EPREUVES"; NOMBRE=${#liste[@]}; fi
@@ -2885,14 +2930,7 @@ jobs:
             if [ "$CIRCUIT" != "epreuve" ] && [ "$CIRCUIT" != "series" ]; then
               PREMIERE=1
             else
-              w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1
-              meilleure=""
-              for (( p = 1; p <= M; p++ )); do
-                somme=0
-                for (( i = 0; i < w; i++ )); do somme=$(( somme + charge[(p - 1 + i) % M + 1] )); done
-                if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ]; then meilleure="$somme"; PREMIERE="$p"; fi
-              done
-            fi
+""" + CHOISIR_LES_PLACES() + """            fi
             echo "places $PREMIERE+$NOMBRE (jobs en cours ou en attente par place :$(for (( k = 1; k <= M; k++ )); do printf ' %s=%s' "$k" "${charge[k]}"; done)) ; un job attend sur sa place si elle est occupee"
           fi
           echo "demande $fichier : circuit $CIRCUIT ($FICHIER) ; places ${PREMIERE:-aucune}+${NOMBRE:-0} ; version $BRANCHE ; pointe ${POINTE:-actuelle} ; serie $SERIE""" + _relais_par_serie(" ; parts_%(m)s $PARTS_%(M)s ; lot_%(m)s $LOT_%(M)s") + """ ; epreuves $EPREUVES ; a blanc $A_BLANC"
