@@ -1140,7 +1140,8 @@ SABOTAGES = {
             [ ! -s "$D/passages" ] || { echo "::error::DEMANDE REFUSEE : passage(s) en cours ou en attente"; exit 1; }
             M=""" + str(PLACES_LONGUES) + """''')],
     "S74_relais_toujours_premiere_place_1": [
-        (FABRICANT, '''if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ]; then''', '''if [ -z "$meilleure" ]; then''')],
+        (FABRICANT, '''if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ] || { [ "$somme" -eq "$meilleure" ] && [ "$tete" -lt "$tete_meilleure" ]; }; then''',
+         '''if [ -z "$meilleure" ]; then''')],
     "S75_relais_places_non_transmises_aux_series": [
         (FABRICANT, '''+ """ -f "premiere_place=$PREMIERE" -f "nombre_de_places=$NOMBRE" || { echo "::error::le circuit des series''',
          '''+ """ || { echo "::error::le circuit des series''')],
