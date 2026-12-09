@@ -152,6 +152,12 @@ if a[:2] == ["run", "list"]:
            and (opt("--event") is None or r["event"] == opt("--event"))]
     out = sorted(out, key=lambda r: r["createdAt"], reverse=True)
     print(json.dumps(out))
+elif a[:1] == ["api"] and "/actions/runs?status=" in a[1]:   # INSTALLER, depuis le 09-12-2026 (superviseur R-759)
+    depot, etat = a[1].split("/actions/runs?status=")[0][len("repos/"):], a[1].split("status=")[1].split("&")[0]
+    out = [{"id": r["databaseId"], "status": r["status"], "head_branch": r["headBranch"], "name": r["workflowName"],
+            "path": r.get("path", ".github/workflows/" + r["workflowName"])}
+           for r in s["runs"] if r["repo"] == depot and r["status"] == etat]
+    print(json.dumps({"total_count": len(out) + s.get("en_trop", 0), "workflow_runs": out}))
 elif a[:2] == ["run", "view"]:
     r = [r for r in s["runs"] if str(r["databaseId"]) == a[2] and r["repo"] == repo]
     if not r:
@@ -844,13 +850,23 @@ def cas_installer(progs, source):
       → 1 (N-30). RELU de Cowork sur ba1340283 (N-32) : I29 RELU commité par « Cowork » (la casse est ignorée) → 0,
       installé ; I30 « cowork2 » (suffixe) → 1 ; I31 « pas-cowork » (le nom se termine par « cowork ») → 1.
       RELU de Cowork sur 35f8fde7a (N-35) : I32 « co-work » (ponctuation interne) → 1, refusé par un cas et non par le seul texte (A0).
-    ⑦ UNITÉ — — ⑧ POURQUOI — Consigne du 20-11-2026, A-818 et réparation du soir (points A et D).
+      Décision de Jean-Luc du 09-12-2026 à 17h23 (A-818 assoupli) : I53 un passage d'épreuves longues en cours → 0,
+      installé, le passage nommé « (toléré) » ; I54 le même plus le circuit du soir → 3 ; I55 la certification en
+      attente (« queued ») → 3 ; I56 un circuit inconnu → 3 ; I57 le nom des épreuves longues au dépôt PRIVÉ (où la
+      table ne le connaît pas) → 3 ; I58 séries longues en attente et relais en cours → 0. Superviseur R-759 du
+      09-12-2026 (la BRANCHE, classement par FICHIER, états filtrés) : I59 épreuves longues sur main en attente
+      (« pending ») → 3 ; I60 relais sur main → 3 ; I61 épreuves longues sur travail-x (« requested ») → 0, toléré ; I62 un
+      passage annoncé de plus que rendu → 3 ; I63 circuit du soir
+      lancé sur travail-x → 3 (le classement compte, pas seulement la branche).
+    ⑦ UNITÉ — — ⑧ POURQUOI — Consigne du 20-11-2026, A-818 et réparation du soir (points A et D) ; décision de
+      Jean-Luc du 09-12-2026 à 17h23, « Alors c'est oui ».
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Mondes jetables.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     r = []
     vivant = {"databaseId": 7, "repo": "faux/prive", "workflowName": "Collecte ABC Bourse", "headBranch": "main",
+              "path": ".github/workflows/collecte_abc.yml",
               "headSha": "0", "event": "schedule", "status": "in_progress", "conclusion": "",
               "createdAt": "2026-11-20T09:00:00Z", "ticks": -10 ** 9}
 
@@ -915,6 +931,24 @@ def cas_installer(progs, source):
             ⑨ CE QUI CLOCHE — — ⑩ EFFET — Pousse, écrit. ⑪ TERMINAISON — Rend la main. [sort: non]"""
             preuves(m)
             m.scenario(runs=[dict(vivant, status=etat)])
+        return regler
+
+    def passages_nommes(*passages):
+        """Rend le réglage « preuves et des passages vivants nommés ». ① RÔLE — Régler I53 à I58 (décision de Jean-Luc
+        du 09-12-2026 à 17h23, A-818 assoupli ; superviseur R-759 : la branche). ② CONTEXTE D'APPEL — `cas`.
+        ③ ENTRÉE — `passages` : des quadruplets (dépôt du faux gh, fichier de la fiche, état, branche).
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : la fonction. [rend: 1] ⑥ TRAITEMENT — preuves ; un passage
+        par quadruplet, numéros 7, 8, …, « path » .github/workflows/<fichier>. ⑦ UNITÉ — —
+        ⑧ POURQUOI — Les fichiers et noms sont ceux des vraies fiches (public a40a317, 09-12-2026, R-732).
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — Pousse, écrit. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        def regler(m):
+            """Preuves, puis scénario. ① RÔLE — Réglage. ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — `m`.
+            ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien] ⑥ TRAITEMENT — —. ⑦ UNITÉ — — ⑧ POURQUOI — —
+            ⑨ CE QUI CLOCHE — — ⑩ EFFET — Pousse, écrit. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+            preuves(m)
+            m.scenario(runs=[dict(vivant, databaseId=7 + k, repo=depot, workflowName=fichier, status=etat,
+                                  path=".github/workflows/" + fichier, headBranch=branche)
+                             for k, (depot, fichier, etat, branche) in enumerate(passages)])
         return regler
 
     def preuves_et_plantage(m):
@@ -1096,6 +1130,26 @@ def cas_installer(progs, source):
         ("I51", 1, prouveur(True, BILAN_SANS_REFUS), {}),
         ("I52", 1, prouveur(1, BILAN_SANS_REFUS + "Traceback (most recent call last):\nValueError: reçu\n"), {}),
         ("I52b", 0, prouveur(1, BILAN_SANS_REFUS + "\n\n"), {}),
+        # Décision de Jean-Luc du 09-12-2026 à 17h23 (« Alors c'est oui ») : A-818 ne bloque plus que pour les circuits
+        # qui lisent ou poussent main (circuit du soir, certification…) et pour un circuit inconnu.
+        ("I53", 0, passages_nommes(("faux/public", "epreuves_longues.yml", "in_progress", "travail-autre")), {}),
+        ("I54", 3, passages_nommes(("faux/public", "epreuves_longues.yml", "in_progress", "travail-autre"),
+                                   ("faux/public", "circuit_du_soir.yml", "in_progress", "main")), {}),
+        ("I55", 3, passages_nommes(("faux/public", "certifier_la_version.yml", "queued", "main")), {}),
+        ("I56", 3, passages_nommes(("faux/public", "circuit_jamais_vu.yml", "in_progress", "travail-autre")), {}),
+        ("I57", 3, passages_nommes(("faux/prive", "epreuves_longues.yml", "in_progress", "travail-autre")), {}),
+        ("I58", 0, passages_nommes(("faux/public", "series_longues.yml", "queued", "travail-autre"),
+                                   ("faux/public", "demande_de_serie.yml", "waiting", "travail-x")), {}),
+        # Superviseur R-759 du 09-12-2026 : un circuit à pointe figée lancé sur MAIN bloque (il clonera main à son
+        # départ et comparera la pointe demandée à la pointe actuelle) ; seule une version « travail-… » est tolérée.
+        ("I59", 3, passages_nommes(("faux/public", "epreuves_longues.yml", "pending", "main")), {}),
+        ("I60", 3, passages_nommes(("faux/public", "demande_de_serie.yml", "in_progress", "main")), {}),
+        ("I61", 0, passages_nommes(("faux/public", "epreuves_longues.yml", "requested", "travail-x")), {}),
+        # Plus de passages annoncés que rendus (« total_count ») : la fenêtre est dépassée, rien n'est cru → 3.
+        ("I62", 3, lambda m: (preuves(m), m.scenario(en_trop=1)), {}),
+        # Un circuit qui lit ou pousse main bloque sur TOUTE branche, « travail-… » comprise (sinon la règle de la
+        # branche masquerait le classement : sabotage A818a).
+        ("I63", 3, passages_nommes(("faux/public", "circuit_du_soir.yml", "in_progress", "travail-x")), {}),
     )
     mondes = {"I14": {"liste": "- aucune"}, "I15": {"liste": "- aucune", "code_change": False},
               "I18": {"liste": "- aucune", "code_change": False},
@@ -1138,7 +1192,9 @@ def cas_installer(progs, source):
                       and public_apres == public_avant and "public à jour" in p.stdout)
             elif attendu == 0:   # décision du 21-11-2026 à 13h27 : 0 seulement si le public porte main
                 ok = (p.returncode == 0 and apres != avant and len(fusion) == 1 and len(installe) == 1
-                      and public_apres != public_avant and porte_main and "public à jour" in p.stdout)
+                      and public_apres != public_avant and porte_main and "public à jour" in p.stdout
+                      # I53, I58 : les passages tolérés sont NOMMÉS, pas tus (décision du 09-12-2026)
+                      and (nom not in ("I53", "I58", "I61") or "(toléré)" in p.stdout))
             elif attendu == 4 and nom == "I22":   # N-24 : publié, mais invérifiable → jamais 0
                 ok = (p.returncode == 4 and apres != avant and len(fusion) == 1 and public_apres != public_avant
                       and porte_main and "REPUBLIER --verifier a rendu 2" in p.stdout
@@ -1536,6 +1592,180 @@ def cas_des_tranches(progs, source):
     return sortie
 
 
+FICHES_FABRIQUEES = {}   # source → (fiches publiques fabriquées {nom: texte}, familles du fabricant, erreur) ; une fois
+
+
+def fiches_du_fabricant(source):
+    """Rend les fiches publiques que le fabricant de `source` écrit, et les fiches publiques qu'il recense.
+
+    ① RÔLE — Donner à la famille K le texte des circuits publics fabriqués et la liste des fiches publiques connues
+      du fabricant (FAMILLES_DES_CIRCUITS_PUBLICS, que le fabricant confronte au vrai dépôt public à chaque publication).
+    ② CONTEXTE D'APPEL — `cas_des_circuits`.
+    ③ ENTRÉE — `source` : la racine du dépôt (son fabricant VRAI, pas la copie sabotable).
+    ④ CONDITIONS D'ENTRÉE — Aucun réseau : le fabricant écrit dans un dossier vide (mesuré le 09-12-2026 : 14 s, code 0).
+    ⑤ SORTIE — TROIS valeurs : {fichier: texte} des fiches fabriquées ; la liste des fichiers de
+      FAMILLES_DES_CIRCUITS_PUBLICS ; l'erreur (vide si tout est lu).
+      [rend: 3]
+    ⑥ TRAITEMENT — « python3 -B FABRIQUER_LE_CIRCUIT_PUBLIC.py <source> <dossier vide> » ; lecture de
+      .github/workflows/*.yml du dossier ; un second Python lit FAMILLES_DES_CIRCUITS_PUBLICS. Gardé dans
+      FICHES_FABRIQUEES : chaque sabotage rejoue les cas sans refabriquer.
+    ⑦ UNITÉ — Secondes (bornes : 300 et 60).
+    ⑧ POURQUOI — Les fiches publiques fabriquées ne vivent qu'au dépôt public ; les fabriquer est le seul moyen de les
+      lire sans réseau (R-708 : aucune copie gardée au privé).
+    ⑨ CE QUI CLOCHE — Les fiches posées à la main au public (essai_archives_web.yml, telecharger_consensus_archive.yml)
+      ne sont connues que par leur NOM (FAMILLES_DES_CIRCUITS_PUBLICS), pas par leur texte : leur « name: » n'est pas
+      confronté à la table ici.
+    ⑩ EFFET — Crée et efface un dossier temporaire.
+    ⑪ TERMINAISON — Rend la main ; chaque lancement est borné.
+      [sort: non]
+    """
+    if source in FICHES_FABRIQUEES:
+        return FICHES_FABRIQUEES[source]
+    d = tempfile.mkdtemp(prefix="epreuve_livrer_fiches_")
+    fiches, familles, erreur = {}, [], ""
+    try:
+        fab = os.path.join(source, "programmes", "FABRIQUER_LE_CIRCUIT_PUBLIC.py")
+        p = subprocess.run([sys.executable, "-B", fab, source, d], capture_output=True, text=True, timeout=300)
+        w = os.path.join(d, ".github", "workflows")
+        if p.returncode != 0 or not os.path.isdir(w):
+            erreur = f"fabricant : code {p.returncode} {(p.stdout + p.stderr)[-200:]}"
+        else:
+            for f in sorted(os.listdir(w)):
+                with open(os.path.join(w, f), encoding="utf-8") as x:
+                    fiches[f] = x.read()
+        q = subprocess.run([sys.executable, "-B", "-c", "import sys, json; sys.path.insert(0, %r); "
+                            "import FABRIQUER_LE_CIRCUIT_PUBLIC as F; print(json.dumps(sorted(F.FAMILLES_DES_CIRCUITS_PUBLICS)))"
+                            % os.path.join(source, "programmes")], capture_output=True, text=True, timeout=60)
+        try:
+            familles = json.loads(q.stdout.strip().splitlines()[-1])
+        except (ValueError, IndexError):
+            erreur += f" ; familles illisibles : {(q.stdout + q.stderr)[-200:]}"
+    except (OSError, subprocess.TimeoutExpired) as x:
+        erreur += f" ; {type(x).__name__} : {x}"
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    FICHES_FABRIQUEES[source] = (fiches, familles, erreur.strip(" ;"))
+    return FICHES_FABRIQUEES[source]
+
+
+def nom_d_une_fiche(texte):
+    """Rend le « name: » de premier niveau d'une fiche, ou None. ① RÔLE — Confronter la table au nom que gh rendra.
+    ② CONTEXTE D'APPEL — `cas_des_circuits`. ③ ENTRÉE — `texte`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur.
+    [rend: 1] ⑥ TRAITEMENT — première ligne « name: », guillemets retirés. ⑦ UNITÉ — — ⑧ POURQUOI — gh rend ce nom
+    comme « workflowName », et INSTALLER cherche par lui. ⑨ CE QUI CLOCHE — Un nom continué sur deux lignes n'est pas
+    lu. ⑩ EFFET — — ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    for ligne in texte.splitlines():
+        if ligne.startswith("name:"):
+            return ligne.split(":", 1)[1].strip().strip("\"'")
+    return None
+
+
+# Les fiches de calibrage de la famille K : chacune porte UNE vraie ligne qui doit être vue (R-732), ou qui ne doit pas
+# l'être. (nom, texte, vrai si au moins un écart est attendu)
+FICHES_DE_CALIBRAGE = (
+    ("K3a poussée nue (circuit_du_soir.yml l.261)", "jobs:\n  a:\n    steps:\n      - run: |\n"
+     "          git push || { echo \"::error::poussee du maitre refusee\"; exit 1; }\n", True),
+    ("K3b main lue (certifier_la_version.yml l.316)", "jobs:\n  a:\n    steps:\n      - run: |\n"
+     "          git fetch -q origin main\n", True),
+    ("K3c clone sans branche (alimenter_github.yml l.61)", "jobs:\n  a:\n    steps:\n      - name: x\n"
+     "        run: git clone -q https://github.com/x/y \"$RUNNER_TEMP/prive\"\n", True),
+    ("K3d autre dépôt sans ref (essai_archives_web.yml l.18-20)", "jobs:\n  a:\n    steps:\n"
+     "      - uses: actions/checkout@v5\n      - uses: actions/checkout@v5\n        with:\n"
+     "          repository: x/y\n          path: prive\n      - run: echo\n", True),
+    ("K3e poussée sur sa branche (epreuves_longues.yml l.363)", "jobs:\n  a:\n    steps:\n      - run: |\n"
+     "            if git push -q origin \"HEAD:refs/heads/epreuves-longues/${GITHUB_RUN_ID}/${CODE}\"; then exit 0; fi\n",
+     False),
+    ("K3f « clone » dans un message (epreuves_longues.yml l.112)", "jobs:\n  a:\n    steps:\n      - run: |\n"
+     "          [ \"$(git -C \"$GITHUB_WORKSPACE\" -c core.hooksPath=/dev/null rev-parse HEAD)\" = \"$pointe\" ] || "
+     "{ echo \"::error::le clone du depot prive n'est pas la pointe de $VERSION\"; exit 1; }\n", False),
+    ("K3g autre dépôt à pointe figée (epreuves_longues.yml l.212-217)", "jobs:\n  a:\n    steps:\n"
+     "      - uses: actions/checkout@v5\n        with:\n          repository: x/y\n          fetch-depth: 0\n"
+     "          ref: ${{ needs.preparer.outputs.sha }}\n", False),
+)
+
+
+def cas_des_circuits(progs, source):
+    """La famille K : la table CONTRATS_DES_FICHIERS.CIRCUITS_ET_MAIN classe chaque fiche, dit le vrai nom, et ne
+    déclare non bloquant que ce que la fiche prouve ; rend la liste des (nom, vrai si passé, détail).
+
+    ① RÔLE — Le contrôle demandé avec la décision de Jean-Luc du 09-12-2026 à 17h23 (A-818 assoupli) : rougir si un
+      circuit apparaît sans être classé, ou si un circuit déclaré « n'empêche pas d'installer » lit ou pousse main.
+    ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : le dossier des programmes copiés (CONTRATS_DES_FICHIERS.py sabotable) · `source` : la racine.
+    ④ CONDITIONS D'ENTRÉE — Le fabricant de `source` tourne sans réseau (`fiches_du_fabricant`).
+    ⑤ SORTIE — UNE valeur : la liste, K1, K2, K3 (chacun absent s'il n'est pas choisi).
+      [rend: 1]
+    ⑥ TRAITEMENT — Les fiches recensées : (prive, f) pour .github/workflows/*.yml|yaml de `source` ; (public, f) pour
+      circuits_publics_a_installer/*.yml|yaml, les fiches fabriquées et FAMILLES_DES_CIRCUITS_PUBLICS.
+      K1 : chaque fiche recensée est dans la table, chaque entrée de la table est recensée, chaque entrée porte un
+      « bloque » booléen et une raison, et le « name: » de chaque fiche dont le texte est lu est le « nom » de son entrée.
+      K2 : chaque entrée « bloque: False » a un texte lu et `ecarts_d_un_circuit_a_pointe_figee` n'y trouve rien ; et
+      les deux circuits nommés par la décision (circuit_du_soir.yml, certifier_la_version.yml fabriqués) y portent au
+      moins un écart (un motif se calibre sur un cas qui doit échouer).
+      K3 : FICHES_DE_CALIBRAGE, chacune vue ou non vue comme attendu (une règle par fiche : chaque règle a ses dents).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 09-12-2026 à 17h23, « Alors c'est oui » : A-818 ne bloque plus que pour le
+      circuit du soir et la certification, plus pour les passages d'épreuves ; consigne du Chat : « un contrôle qui
+      rougit si un nouveau circuit apparaît sans y être classé ».
+    ⑨ CE QUI CLOCHE — Les deux fiches posées à la main au public ne sont recensées que par FAMILLES_DES_CIRCUITS_PUBLICS
+      (le fabricant refuse de publier si une fiche publique y manque) : une fiche ajoutée à la main au public ET à cette
+      table du fabricant sans l'être ici fait rougir K1 ; une fiche ajoutée à la main au public seulement n'est vue
+      qu'au moment de l'installation (inconnue → code 3).
+    ⑩ EFFET — Lance le fabricant une fois par processus (`fiches_du_fabricant`).
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not any(choisi(k) for k in ("K1", "K2", "K3")):
+        return []
+    spec = importlib.util.spec_from_file_location("contrats_k_" + str(abs(hash(progs))),
+                                                  os.path.join(progs, "CONTRATS_DES_FICHIERS.py"))
+    C = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(C)
+    table = C.CIRCUITS_ET_MAIN
+    fabriquees, familles, erreur = fiches_du_fabricant(source)
+    textes = {}
+    for depot, dossier in ((C.DEPOT_DES_CIRCUITS_PRIVE, os.path.join(source, ".github", "workflows")),
+                           (C.DEPOT_DES_CIRCUITS_PUBLIC, os.path.join(source, "circuits_publics_a_installer"))):
+        for f in sorted(os.listdir(dossier)) if os.path.isdir(dossier) else []:
+            if f.endswith((".yml", ".yaml")):
+                with open(os.path.join(dossier, f), encoding="utf-8") as x:
+                    textes[(depot, f)] = x.read()
+    for f, texte in fabriquees.items():
+        textes[(C.DEPOT_DES_CIRCUITS_PUBLIC, f)] = texte
+    recensees = set(textes) | {(C.DEPOT_DES_CIRCUITS_PUBLIC, f) for f in familles}
+    sortie = []
+    if choisi("K1"):
+        ecarts = [f"lecture : {erreur}"] if erreur or not fabriquees or not familles else []
+        ecarts += [f"{d}/{f} non classée" for d, f in sorted(recensees - set(table))]
+        ecarts += [f"{d}/{f} classée mais absente du dépôt, du fabricant et de circuits_publics_a_installer/"
+                   for d, f in sorted(set(table) - recensees)]
+        ecarts += [f"{d}/{f} sans « bloque » booléen ou sans raison" for (d, f), e in sorted(table.items())
+                   if not isinstance(e.get("bloque"), bool) or not str(e.get("raison", "")).strip()]
+        ecarts += [f"{d}/{f} : name « {nom_d_une_fiche(x)} », table « {table[(d, f)].get('nom')} »"
+                   for (d, f), x in sorted(textes.items()) if (d, f) in table and nom_d_une_fiche(x) != table[(d, f)].get("nom")]
+        sortie.append(("K1", not ecarts, f"K1 chaque fiche ({len(recensees)} recensées) est classée sous son vrai nom : "
+                                         + ("ok" if not ecarts else " ; ".join(ecarts[:6]))))
+    if choisi("K2"):
+        ecarts = []
+        for (d, f), e in sorted(table.items()):
+            if e.get("bloque") is False:
+                if (d, f) not in textes:
+                    ecarts.append(f"{d}/{f} déclarée non bloquante sans texte lisible")
+                else:
+                    ecarts += [f"{d}/{f} déclarée non bloquante : {x}" for x in C.ecarts_d_un_circuit_a_pointe_figee(textes[(d, f)])[:2]]
+        for f in ("circuit_du_soir.yml", "certifier_la_version.yml"):
+            if not C.ecarts_d_un_circuit_a_pointe_figee(fabriquees.get(f, "")):
+                ecarts.append(f"{f} : aucun écart vu (le contrôle ne voit pas ce que la décision nomme)")
+        sortie.append(("K2", not ecarts, "K2 les non bloquants ne touchent pas main, le soir et la certification si : "
+                                         + ("ok" if not ecarts else " ; ".join(ecarts[:6]))))
+    if choisi("K3"):
+        ecarts = [nom for nom, texte, attendu in FICHES_DE_CALIBRAGE
+                  if bool(C.ecarts_d_un_circuit_a_pointe_figee(texte)) != attendu]
+        sortie.append(("K3", not ecarts, f"K3 calibrage des {len(FICHES_DE_CALIBRAGE)} fiches : "
+                                         + ("ok" if not ecarts else "manqué : " + " ; ".join(ecarts))))
+    return sortie
+
+
 SABOTAGES = (
     ("S1 publication sautée", "LIVRER.py",
      "public, pub = publier_au_public(wt, branche)",
@@ -1599,7 +1829,7 @@ SABOTAGES = (
      '            if p.get("status") != "completed":\n                occupes.append',
      '            if p.get("status") == "in_progress":\n                occupes.append'),
     ("M2i passage « queued » ignoré (INSTALLER)", "INSTALLER.py",
-     '            if p.get("status") != "completed":', '            if p.get("status") == "in_progress":'),
+     'ETATS_VIVANTS = ("queued", ', 'ETATS_VIVANTS = ('),
     ("M3 deux passages départagés en silence", "LIVRER.py",
      "                if len(vus) > 1:\n", "                if False:\n"),
     ("M4 filtre createdAt retiré", "LIVRER.py",
@@ -1723,6 +1953,42 @@ SABOTAGES = (
      '        return PUBLIC_EN_RETARD, f"vérification impossible : {e.args[1]}"', '        return INSTALLE, ""'),
     ("N29b autre exception de la vérification rendue comme 0", "INSTALLER.py",
      '        return PUBLIC_EN_RETARD, f"{type(e).__name__} : {e}"', '        return INSTALLE, ""'),
+    # Décision de Jean-Luc du 09-12-2026 à 17h23 (A-818 assoupli) : chaque morceau, retiré, fait tomber un cas I ou K
+    ("A818a circuit connu toujours toléré", "INSTALLER.py",
+     '    if entree.get("bloque") is not False:\n        return True, entree.get("raison", "")',
+     '    if False:\n        return True, entree.get("raison", "")'),
+    ("A818b circuit inconnu toléré", "INSTALLER.py",
+     "    if entree is None:\n        return True,", "    if entree is None:\n        return False,"),
+    ("A818c dépôt du passage ignoré", "INSTALLER.py",
+     "    entree = C.CIRCUITS_ET_MAIN.get((depot, fichier)) if fichier",
+     "    entree = C.CIRCUITS_ET_MAIN.get((C.DEPOT_DES_CIRCUITS_PUBLIC, fichier)) if fichier"),
+    ("A818d ancienne règle : tout passage bloque", "INSTALLER.py",
+     "                (bloquants if bloque else toleres)", "                (bloquants if True else toleres)"),
+    ("A818m branche du passage ignorée (superviseur R-759)", "INSTALLER.py",
+     "    if not (isinstance(branche, str) and branche.startswith(PREFIXE_DES_VERSIONS_EN_ATTENTE)):",
+     "    if False:"),
+    ("A818n états en attente non interrogés (superviseur R-759)", "INSTALLER.py",
+     'ETATS_VIVANTS = ("queued", "in_progress", "waiting", "pending", "requested")', 'ETATS_VIVANTS = ("in_progress",)'),
+    ("A818o fenêtre dépassée crue complète", "INSTALLER.py",
+     'or lu["total_count"] > len(passages):', 'or False:'),
+    ("A818e table : circuit du soir déclaré non bloquant", "CONTRATS_DES_FICHIERS.py",
+     '"nom": "Circuit du soir", "bloque": True,', '"nom": "Circuit du soir", "bloque": False,'),
+    ("A818f table : une fiche retirée", "CONTRATS_DES_FICHIERS.py",
+     '    (DEPOT_DES_CIRCUITS_PRIVE, "comparer_google_abc.yml"): {', '    (DEPOT_DES_CIRCUITS_PRIVE, "comparer_google_abc_RETIREE"): {'),
+    ("A818g table : nom faux", "CONTRATS_DES_FICHIERS.py",
+     '"nom": "Series longues de sabotages",', '"nom": "Series longues",'),
+    ("A818p table : épreuves longues déclarées bloquantes", "CONTRATS_DES_FICHIERS.py",
+     '"nom": "Epreuves longues d\'un tenant", "bloque": False,', '"nom": "Epreuves longues d\'un tenant", "bloque": True,'),
+    ("A818h poussée nue non vue", "CONTRATS_DES_FICHIERS.py",
+     '            elif m.group(1) == "push" and ":refs/heads/" not in reste:', '            elif False:'),
+    ("A818i clone non vu", "CONTRATS_DES_FICHIERS.py",
+     '            if m.group(1) == "clone":', '            if False:'),
+    ("A818j main nommée non vue", "CONTRATS_DES_FICHIERS.py",
+     "        if MOTIF_DE_MAIN_NOMMEE.search(ligne):", "        if False:"),
+    ("A818k autre dépôt sans ref non vu", "CONTRATS_DES_FICHIERS.py",
+     "and not any(REF_D_UNE_POINTE_FIGEE.match(s) for s in pas):", "and False:"),
+    ("A818l commande git lue n'importe où (sur-détection)", "CONTRATS_DES_FICHIERS.py",
+     'r"\\bgit(?:\\s+(?:-[Cc]\\s+\\S+|-\\S+|\\"\\$\\{?\\w+(?:\\[@\\])?\\}?\\"))*\\s+([a-z-]+)\\b"', 'r"\\bgit\\b[^\\n]*?\\s(clone|push)\\b"'),
 )
 
 
@@ -1741,7 +2007,7 @@ def jouer(progs, source):
     avant = laisses()
     r = (cas_livrer(progs, source) + cas_installer(progs, source) + cas_republier(progs, source)
          + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
-         + cas_des_tranches(progs, source))
+         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source))
     restes = sorted(laisses() - avant)
     r.append(("R0", not restes, f"R0 aucun dossier laissé sous /tmp/livrer_ : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
     for d in restes:
