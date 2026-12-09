@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Pilotage,EtatTravaux,EtatTravauxSabot,Alimenter
+pointe=23e5ef366ffc55df99e2faae05c12dcd8fa5f6d3
