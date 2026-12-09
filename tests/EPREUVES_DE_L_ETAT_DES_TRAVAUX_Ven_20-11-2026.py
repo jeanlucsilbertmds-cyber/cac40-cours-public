@@ -329,8 +329,12 @@ def jouer(racine, dossier_programmes, tmp):
          and "code a changé" in par["travail-code-non-relu"]["action"], par["travail-code-non-relu"]["action"])
     voir("B1b RELU sans pointe relue → À RELIRE", par["travail-relu-sans-pointe"]["etat"] == "À RELIRE",
          par["travail-relu-sans-pointe"]["etat"])
-    voir("I1 codes en gras lus : File, Relais, Tri", par["travail-gras"]["codes"] == ["File", "Relais", "Tri"]
-         and par["travail-gras"]["etat"] == "À ÉPROUVER", (par["travail-gras"]["codes"], par["travail-gras"]["etat"]))
+    # Lot TRANCHES-GÉNÉRIQUES (09-12-2026) : la note se lit par la SEULE lecture, celle de LIVRER qu'INSTALLER applique
+    # (R-708). « - **File** » et « - **Relais, Tri** » ne s'y lisent pas : INSTALLER refuserait la note ; ETAT le dit
+    # désormais (ÉCRITURE, illisible) au lieu de ranger la branche À ÉPROUVER (ancien I1, qui divergeait d'INSTALLER).
+    voir("I1 codes en gras : illisibles pour INSTALLER, donc ÉCRITURE ici aussi",
+         par["travail-gras"]["etat"] == "ÉCRITURE" and "illisible" in par["travail-gras"]["action"],
+         (par["travail-gras"]["codes"], par["travail-gras"]["etat"], par["travail-gras"]["action"]))
     voir("I1b puce sans code connu → ÉCRITURE, section illisible",
          par["travail-puce-inconnue"]["etat"] == "ÉCRITURE" and "illisible" in par["travail-puce-inconnue"]["action"],
          par["travail-puce-inconnue"]["action"])
@@ -423,7 +427,18 @@ def jouer(racine, dossier_programmes, tmp):
 
     voir("C1 codes « - `Certification` » et « - Tri », pas « - (aucune …) »",
          E.codes_a_jouer("## À JOUER SUR GITHUB\n- `Certification`\n- Tri\n- (aucune : courte)\n# R-740\n- Pas\n",
-                         {"Certification", "Tri", "Pas"}) == (["Certification", "Tri"], ["- (aucune : courte)"]))
+                         {"Certification": {}, "Tri": {}, "Pas": {}}) == (["Certification", "Tri"], ["(aucune"]))
+    # Lot TRANCHES-GÉNÉRIQUES (09-12-2026) : familles de tranches, avec la VRAIE table de la racine éprouvée
+    table_vraie = json.load(open(os.path.join(racine, "tests", "LANCEMENT_DES_EPREUVES.json"),
+                                 encoding="utf-8"))["epreuves_longues"]
+    fam = next((c for c, e in table_vraie.items() if isinstance(e, dict) and e.get("tranches", 0) >= 2), None)
+    n_f = table_vraie[fam]["tranches"] if fam else 0
+    lu_seul = E.codes_a_jouer("## À JOUER SUR GITHUB\n- `%s`\n" % fam, table_vraie) if fam else None
+    voir("C9 famille nommée seule → ses N tranches (%s, N=%d)" % (fam, n_f),
+         bool(fam) and lu_seul == (["%sT%d" % (fam, k) for k in range(n_f)], []), lu_seul)
+    lu_partiel = E.codes_a_jouer("## À JOUER SUR GITHUB\n- `%sT0`\n" % fam, table_vraie) if fam else None
+    voir("C10 une tranche sur N → refus nommé « FAMILLE INCOMPLÈTE »",
+         bool(fam) and lu_partiel is not None and any("FAMILLE INCOMPLÈTE" in x for x in lu_partiel[1]), lu_partiel)
     # Lot INSTFIX (02-12-2026, décision de Jean-Luc de 11h40, A-1057, A-1136) : un seul juge, le même qu'INSTALLER.
     # « DÉPLOYABLE. … » et « · CLORE » étaient déployables ici et refusés par INSTALLER : ils sont refusés partout
     # (OUT1-6 du RELU de Cowork du 02-12-2026) ; ce cas remplace l'ancien C3 qui les disait déployables.
@@ -512,9 +527,13 @@ SABOTAGES = [
      'HORS_CODE = ("echanges/", "archives/")', 'HORS_CODE = ("echanges/RELU.md", "archives/")'),
     ("S6 (B1) la pointe relue n'est pas confrontée au code", "ETAT_DES_TRAVAUX.py",
      'elif not faits["relu_meme_code"]:', "elif False:"),
-    ("S7 (I1) seule la puce nue est lue", "ETAT_DES_TRAVAUX.py",
-     'trouves = [m for m in re.findall(r"[A-Za-z][A-Za-z0-9_]*", tete) if m in connus]',
-     "trouves = [tete.strip()] if tete.strip() in connus else []"),
+    # S7 (I1, lecture propre d'ETAT) n'a plus d'objet : la lecture est celle de LIVRER (lot TRANCHES-GÉNÉRIQUES,
+    # 09-12-2026). Ses remplaçants : le dépliage retiré, la section vide tue.
+    ("S7a (TRANCHES-GÉNÉRIQUES) dépliage des familles retiré dans ETAT", "ETAT_DES_TRAVAUX.py",
+     "    codes, sans, etat = livrer.codes_a_jouer(note, table, fab)",
+     "    codes, sans, etat = livrer.codes_a_jouer(note, table, dict(fab, deplier=None))"),
+    ("S7b (TRANCHES-GÉNÉRIQUES) section vide tue", "ETAT_DES_TRAVAUX.py",
+     '    if etat == "vide":\n        sans = sans', '    if False:\n        sans = sans'),
     ("S8 (I1) une section illisible passe en silence", "ETAT_DES_TRAVAUX.py",
      '    if faits["illisibles"]:', "    if False:"),
     ("S9 (I2) INSTALLÉE seulement si la pointe est le départ", "ETAT_DES_TRAVAUX.py",
@@ -577,7 +596,9 @@ def main():
             for nom, fichier, avant, apres in choisis:
                 copie = os.path.join(tmp, "sabot_%d" % len(os.listdir(tmp)))
                 os.makedirs(copie)
-                for x in ("ETAT_DES_TRAVAUX.py", "ALARME_DES_MACHINES_OISIVES.py"):
+                # la lecture des notes (LIVRER et son fabricant, lot TRANCHES-GÉNÉRIQUES) est chargée à côté d'ETAT
+                for x in ("ETAT_DES_TRAVAUX.py", "ALARME_DES_MACHINES_OISIVES.py", "LIVRER.py",
+                          "FABRIQUER_LE_CIRCUIT_PUBLIC.py", "FORME_D_UN_JETON.py", "CONTRATS_DES_FICHIERS.py"):
                     shutil.copy(os.path.join(racine, "programmes", x), copie)
                 texte = open(os.path.join(copie, fichier), encoding="utf-8").read()
                 if texte.count(avant) != 1:
