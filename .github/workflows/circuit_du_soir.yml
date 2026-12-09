@@ -40,6 +40,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - name: Installer numpy pour les programmes du soir
+        id: numpy_du_soir
+        shell: bash
+        continue-on-error: true
+        run: python3 -m pip install --quiet "numpy==2.2.6"
       - uses: actions/checkout@v5
         with:
           repository: jeanlucsilbertmds-cyber/Cac-40-signals-sur-git-hub-pour-Claude-
@@ -137,6 +142,11 @@ jobs:
         shell: bash
         continue-on-error: true
         run: python3 -m pip install --quiet cryptography
+      - name: Installer numpy pour les programmes du soir
+        id: numpy_du_soir
+        shell: bash
+        continue-on-error: true
+        run: python3 -m pip install --quiet "numpy==2.2.6"
       - uses: actions/checkout@v5
         with:
           repository: jeanlucsilbertmds-cyber/Cac-40-signals-sur-git-hub-pour-Claude-

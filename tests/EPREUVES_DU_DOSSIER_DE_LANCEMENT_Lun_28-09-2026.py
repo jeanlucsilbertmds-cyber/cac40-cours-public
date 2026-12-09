@@ -45,9 +45,12 @@ SABOTAGES = {
                                             "        for nom, source in {}.items():")],
     # le lanceur unique des cas oublie les arguments du montage — le défaut qui a rendu aveugle le sabotage du
     # programme du 16 au 17-10-2026 (superviseur, R-759) : les épreuves du garde-fou doivent rougir
+    # Réancré le 09-12-2026 (A-1349, cause 04 des rouges du certificat du 09-12 à 09h55 : « trouvée 0 fois ») : depuis
+    # A-1297 (f92257a48, 05-12-2026), le lanceur lit les arguments du montage dans `arguments` (plus « --base » d'épreuve)
+    # et lance sous `try`. Même geste saboté : la ligne de commande perd TOUS les arguments du montage.
     "S3_lanceur_sans_les_arguments_du_montage": [(EGF,
-        '    r = subprocess.run([sys.executable, garde, p] + list((montage or {}).get("arguments", [])),',
-        '    r = subprocess.run([sys.executable, garde, p],')],
+        '        r = subprocess.run([sys.executable, garde, p] + arguments,',
+        '        r = subprocess.run([sys.executable, garde, p],')],
     # le corps unique du sabotage du programme relance les cas sans leur montage : `jouer` ne passe pas par lui ;
     # c'est le témoin (la copie intacte) qui doit arrêter la mesure — « MESURE AVEUGLE », code 2 (superviseur,
     # R-759, 17-10-2026, 23h : prouve que le témoin a des dents)
