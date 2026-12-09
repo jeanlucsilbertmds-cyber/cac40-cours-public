@@ -41,11 +41,16 @@ SABOTAGES (« --saboter=<S> ») : chacun défait UNE réparation dans les progra
 DOIT rougir, sinon elle est une décoration et le code est 1. Liste : SABOTAGES, plus bas. « --saboter » seul (A-1356,
 décision de Jean-Luc du 09-12-2026 à 22h51) : TOUS les sabotages, l'un après l'autre (`jouer_tous_les_sabotages`),
 une ligne « <nom> mord » ou « <nom> NE MORD PAS » chacun ; rouge si un seul ne mord pas, ou si aucun n'est joué. La
-table QUAND_JOUER (A-1317) ne change pas. Durée attendue : environ 8 × 582 s.
+table QUAND_JOUER (A-1317) ne change pas. Durée attendue : environ 8 × 582 s. CE MODE NE TOURNE PAS LA NUIT (A-1362,
+décision du 09-12-2026 vers 23h20 : la coupure du certificateur, 4 500 s au plus, est sous le besoin de 8 × 583 s) :
+les 8 sabotages sont la famille de tranches « QuandJouerSab » de tests/LANCEMENT_DES_EPREUVES.json, une tranche par
+sabotage, lancée par « --saboter-rang <k> <n> » : la tranche k joue le k-ième sabotage de SABOTAGES (rang compté depuis
+0, dans l'ordre du dictionnaire), exige n = le nombre de sabotages, et écrit « <S> mord » ou « <S> NE MORD PAS ».
 
 ① RÔLE — Éprouver les réparations du lot JQUAND2.
 ② CONTEXTE D'APPEL — À la main : `python3 -B tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py <racine>
-  [--saboter=<S> | --saboter]` ; le certificateur de la nuit lance « --saboter ».
+  [--saboter=<S> | --saboter | --saboter-rang <k> <n>]` ; GitHub lance « --saboter-rang » (famille QuandJouerSab,
+  A-1362) ; le certificateur de la nuit ne lance PAS « --saboter » (la famille le déclare, A-1362).
 ③ ENTRÉE — `<racine>` : un clone ou worktree, jamais modifié ; `--saboter=<S>` : un nom de SABOTAGES.
 ④ CONDITIONS D'ENTRÉE — /dev/shm (ou le dossier temporaire) a la place d'une copie du dépôt ; git est installé.
 ⑤ SORTIE — UNE valeur, le code : 0 toutes vertes (sous --saboter : l'épreuve visée a rougi) · 1 une rouge (sous
@@ -371,6 +376,16 @@ def main(argv):
     opts = [a for a in argv[1:] if a.startswith("--")]
     if len(args) == 1 and opts == ["--saboter"]:
         return jouer_tous_les_sabotages(os.path.abspath(args[0]), list(SABOTAGES))
+    if opts == ["--saboter-rang"] and len(args) == 3:   # la tranche k sur n de la famille QuandJouerSab (A-1362)
+        if not (args[1].isdigit() and args[2].isdigit() and int(args[2]) == len(SABOTAGES)
+                and int(args[1]) < len(SABOTAGES)):
+            print("USAGE : --saboter-rang <k> <n>, n = %d (le nombre de sabotages), 0 <= k < n ; reçu %s %s"
+                  % (len(SABOTAGES), args[1], args[2]))
+            return 2
+        nom = list(SABOTAGES)[int(args[1])]
+        code = main([argv[0], args[0], "--saboter=" + nom])
+        print("%s %s : code %d" % (nom, "mord" if code == 0 else "NE MORD PAS", code))
+        return code
     sab = [a.split("=", 1)[1] for a in opts if a.startswith("--saboter=")]
     if len(args) != 1 or len(opts) != len(sab) or len(sab) > 1 or (sab and sab[0] not in SABOTAGES):
         print("USAGE : %s <racine> [--saboter=<%s>]" % (argv[0], "|".join(SABOTAGES)))

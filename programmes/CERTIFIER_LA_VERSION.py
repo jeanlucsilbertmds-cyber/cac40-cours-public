@@ -1129,6 +1129,50 @@ def accepte_saboter(texte, chemin):
                for n in ast.walk(arbre))
 
 
+# LES SABOTAGES JOUÉS HORS DE LA NUIT PAR UNE FAMILLE DE TRANCHES (A-1362, décision du coordinateur par délégation
+# A-1350, 09-12-2026 vers 23h20 ; A-1363, Jean-Luc, 09-12-2026 à 23h47, plafond de la table 85 → 86) : les 8 sabotages
+# de tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py demandent 8 × 583 s = 4 664 s, au-delà de la coupure de la
+# nuit (4 500 s au plus) : un rouge instable. Une famille de « epreuves_longues » qui porte
+# « remplace_le_saboter_de_la_nuit » : true les joue sur GitHub, une tranche par sabotage, et la nuit ne lance plus
+# « <épreuve> --saboter ». La propriété est DÉCLARÉE dans la table, jamais un nom écrit ici.
+REMPLACE_LE_SABOTER = "remplace_le_saboter_de_la_nuit"
+
+
+def saboter_hors_de_la_nuit(table):
+    """Rend les épreuves dont le lancement « --saboter » est remplacé par une famille de tranches GitHub.
+
+    ① RÔLE — Retirer de la nuit un « --saboter » qu'une famille de tranches joue ailleurs (A-1362).
+    ② CONTEXTE D'APPEL — `lister_les_epreuves`, une fois.
+    ③ ENTRÉE — `table` : tests/LANCEMENT_DES_EPREUVES.json lu.
+    ④ CONDITIONS D'ENTRÉE — « epreuves_longues » est facultative ; une entrée qui porte REMPLACE_LE_SABOTER le porte à
+      true, porte « tranches » (une famille) et un chemin de tests/ ; sinon ValueError (et `main` rend 2).
+    ⑤ SORTIE — UNE valeur : l'ensemble des chemins.
+      [rend: 1]
+    ⑥ TRAITEMENT — parcourir les entrées ; garder le chemin de chaque famille qui déclare REMPLACE_LE_SABOTER.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Commentaire de REMPLACE_LE_SABOTER.
+    ⑨ CE QUI CLOCHE — Que la famille joue VRAIMENT chaque sabotage n'est pas vérifié ici : c'est l'épreuve (son mode
+      par rang) et le circuit des épreuves longues qui le portent ; une famille déclarée mais jamais jouée laisse ces
+      sabotages sans juge, sans rien dire à la nuit.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    rendu = set()
+    entrees = table.get("epreuves_longues") or {}
+    if not isinstance(entrees, dict):
+        raise ValueError("« epreuves_longues » n'est pas une table code → épreuve")
+    for code, e in entrees.items():
+        if not isinstance(e, dict) or REMPLACE_LE_SABOTER not in e:
+            continue
+        chemin = e.get("chemin")
+        if e[REMPLACE_LE_SABOTER] is not True or "tranches" not in e or not str(chemin).startswith("tests/"):
+            raise ValueError(f"épreuve longue {code} : « {REMPLACE_LE_SABOTER} » exige la valeur true, une famille de "
+                             "tranches et une épreuve de tests/")
+        rendu.add(chemin)
+    return rendu
+
+
 def lister_les_epreuves(copie):
     """Rend la liste des épreuves à jouer, chacune avec son dossier et ses arguments, et les épreuves non déclarées.
 
@@ -1145,7 +1189,8 @@ def lister_les_epreuves(copie):
     ⑥ TRAITEMENT — ① chaque fichier `tests/*.py` qu'aucun autre fichier de `tests/` n'IMPORTE
       (un fichier importé par d'autres est un outil d'épreuve, comme `HORLOGE_D_EPREUVE.py`)
       se lance depuis la racine avec la racine en argument, puis une seconde fois avec
-      `--saboter` si son programme l'accepte (`accepte_saboter`, lecture de l'arbre, A-1356) — ou, si la table la déclare dans « morceaux_de_la_nuit », une fois PAR
+      `--saboter` si son programme l'accepte (`accepte_saboter`, lecture de l'arbre, A-1356) et qu'aucune famille de
+      tranches ne le remplace (`saboter_hors_de_la_nuit`, A-1362) — ou, si la table la déclare dans « morceaux_de_la_nuit », une fois PAR
       MORCEAU (`lancements_des_morceaux`, commentaire de MORCEAUX_DE_LA_NUIT) · ② les épreuves rangées dans `programmes/` se
       lancent comme la table `tests/LANCEMENT_DES_EPREUVES.json` les déclare · ③ un fichier de `programmes/` nommé
       `EPREUVES_*` ou `TESTS_*`, ou qui lit un mode d'épreuve sur sa ligne de commande, et
@@ -1166,6 +1211,7 @@ def lister_les_epreuves(copie):
     table = complete["epreuves"]
     declarees = {chemin: (e["dossier"], tuple(e["arguments"])) for chemin, e in table.items()}
     morceaux = morceaux_declares(complete)
+    ailleurs = saboter_hors_de_la_nuit(complete)
     tests = sorted(f for f in os.listdir(os.path.join(copie, "tests")) if f.endswith(".py"))
     textes = {f: open(os.path.join(copie, "tests", f), encoding="utf-8").read() for f in tests}
     importes = set()
@@ -1180,6 +1226,8 @@ def lister_les_epreuves(copie):
         if f[:-3] in importes:
             continue
         lancements.append(["tests/" + f, ".", ["{copie}"]])
+        if "tests/" + f in ailleurs:     # A-1362 : ses sabotages sont une famille de tranches GitHub
+            continue
         if accepte_saboter(textes[f], "tests/" + f) and "tests/" + f in morceaux:
             lancements += lancements_des_morceaux("tests/" + f, textes[f], morceaux["tests/" + f])
         elif accepte_saboter(textes[f], "tests/" + f):

@@ -2029,7 +2029,8 @@ except (OSError, ValueError) as _e:
 # 82 → 85 le 05-12-2026 (décision de Jean-Luc du 05-12-2026 à 12h34, réponse « 1 » : trois jumelles sabotées
 # VenteReglableSabot, ChaineC5Sabot, MoulinetteSabot ; la quatrième nommée, EnchainerSabot, n'est pas posée : la réparation
 # d'Enchainer n'est pas faite, il n'y a rien à saboter ; la table était pleine, et rien ne se retire sans accord).
-EPREUVES_AU_PLUS = 85
+# 85 → 86 le 09-12-2026 (A-1363, décision de Jean-Luc du 09-12-2026 à 23h47 : « Evidemment tu l'augmentes a chaque fois que necessaire » ; famille des 8 sabotages de QUAND_JOUER_PARTOUT, A-1362)
+EPREUVES_AU_PLUS = 86
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
