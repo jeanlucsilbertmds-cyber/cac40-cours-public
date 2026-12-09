@@ -80,7 +80,9 @@ LE LANCEMENT « --saboter » SE DÉDUIT DE L'ARBRE (A-1356, décision de Jean-Lu
 même par argparse, `add_argument("--saboter")` → 1 · S53 une épreuve où « --saboter » n'est qu'un argument de
 sous-processus (cas réel : LOT_D, ligne 451) ne reçoit aucun lancement (elle rendrait 2) → 0 · S54 le mode
 « --saboter » de QUAND_JOUER_PARTOUT (sa fonction `jouer_tous_les_sabotages`, lue dans le vrai fichier) : aucun
-sabotage joué → 1, tous mordent → 0, un ne mord pas → 1 ; et sa garde « aucun joué » retirée, aucun joué → 0.
+sabotage joué → 1, tous mordent → 0, un ne mord pas → 1 ; et sa garde « aucun joué » retirée, aucun joué → 0 ·
+S55 une épreuve qui définit sa propre fonction `run` et lit `run("--saboter" in sys.argv)` garde son lancement (elle y
+rend 3) → 1 (relecteur neuf du 09-12-2026 : sept fichiers de tests/ définissent run, call ou Popen).
 
 LES SABOTAGES (avec --saboter) : chaque correction du certificateur est retirée, une à la fois, dans une copie ; l'épreuve
 qui la surveille DOIT changer de résultat. Une épreuve qui reste verte quand on retire ce qu'elle teste n'est pas une
@@ -388,6 +390,7 @@ LIT_SABOTER_PAR_ARGPARSE = ("import argparse\np = argparse.ArgumentParser()\np.a
                             "sys.exit(3 if p.parse_args().saboter else 0)\n")
 SABOTER_EN_SOUS_PROCESSUS = ("import subprocess, sys\nif len(sys.argv) > 2:\n    sys.exit(2)\n"
                              "subprocess.run([sys.executable, '-c', 'pass', '--saboter'], check=True, timeout=60)\n")
+RUN_MAISON = ("import sys\n\n\ndef run(x):\n    return x\n\n\nif run('--saboter' in sys.argv):\n    sys.exit(3)\n")
 QUAND_JOUER = os.path.join(DEPOT, "tests", "EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py")
 
 
@@ -493,13 +496,13 @@ def cas(nom, cert, tmp):
         return (vrai == (1, 0, 1) and sabote[0] == 0,
                 f"aucun / tous mordent / un ne mord pas : {vrai} (attendu (1, 0, 1)) ; garde retirée, aucun : "
                 f"{sabote[0]} (attendu 0)")
-    if nom in ("S50", "S51", "S52", "S53"):
+    if nom in ("S50", "S51", "S52", "S53", "S55"):
         racine = fabriquer(tmp)
         ecrire(racine, "tests/EPREUVE_DU_LANCEMENT.py", {"S50": SEULEMENT_LA_CORRECTION, "S51": LIT_SABOTER,
                                                          "S52": LIT_SABOTER_PAR_ARGPARSE,
-                                                         "S53": SABOTER_EN_SOUS_PROCESSUS}[nom])
+                                                         "S53": SABOTER_EN_SOUS_PROCESSUS, "S55": RUN_MAISON}[nom])
         c = certifier(cert, racine, "--ecrire-la-reference")
-        attendu = {"S50": 0, "S51": 1, "S52": 1, "S53": 0}[nom]
+        attendu = {"S50": 0, "S51": 1, "S52": 1, "S53": 0, "S55": 1}[nom]
         return c == attendu, f"écriture de la référence (l'épreuve jouée) : {c} (attendu {attendu})"
     if nom in ("S44", "S45", "S46", "S47", "S48", "S49"):
         if nom == "S49":   # la copie sans .git oublie donnees/ : seule la vérification de l'empreinte peut le voir
@@ -725,7 +728,7 @@ def cas(nom, cert, tmp):
     return c == attendu, f"certification : {c} (attendu {attendu})"
 
 
-NOMS = ["Z0"] + [f"S{i}" for i in range(1, 55)]
+NOMS = ["Z0"] + [f"S{i}" for i in range(1, 56)]
 
 # Chaque correction du certificateur, retirée une à la fois : (nom, [(ancien, nouveau)], cas qui DOIT changer de résultat).
 SABOTAGES = [
@@ -826,6 +829,10 @@ SABOTAGES = [
      "S52"),
     ("les arguments de sous-processus non écartés", [("                ecartees |= {id(x) for x in ast.walk(a)}\n",
                                                        "                ecartees |= set()\n")], "S53"),
+    ("toute fonction nommée run prise pour subprocess",
+     [("        if isinstance(n, ast.Call) and de_subprocess(n.func):\n",
+       "        if isinstance(n, ast.Call) and getattr(n.func, \"attr\", getattr(n.func, \"id\", None)) in APPELS_DE_SOUS_PROGRAMME:\n")],
+     "S55"),
     ("le chemin relatif à un dossier ouvert résolu par le dossier courant",
      [("                if dir_fd is not None and not os.path.isabs(nom):\n", "                if False:\n")], "S41"),
 ]

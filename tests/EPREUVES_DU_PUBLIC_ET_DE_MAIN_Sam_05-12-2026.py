@@ -44,8 +44,10 @@ jamais au vert sans vérification, et qu'elles-mêmes rougissent quand on retire
   inattendu compté comme égal (vert par défaut) → E4 doit rougir.
   ⑤ sabotages de la RACINE DÉTACHÉE (A-1356), chacun sur une copie de CE fichier jouée dans un processus neuf, sur un
   clone détaché et propre de la racine (DERIVATIONS) : D1 dérivation retirée → IMPOSSIBLE (code 2) ; D2 clone sans
-  « -b » → E2 jamais verte (code non nul) ; D3 dérivation à HEAD~1 → IMPOSSIBLE (code 2) ; D4 (cas, pas un
-  sabotage du code) un fichier suivi modifié dans la racine détachée → IMPOSSIBLE (code 2) ; D5 S1 à S3 joués sur la
+  « -b » → le fabricant refuse : code 2 ET « aucune branche » (E2 n'est jamais verte) ; D3 dérivation à HEAD~1 → IMPOSSIBLE (code 2) ; D4 (cas, pas un
+  sabotage du code) un fichier suivi modifié dans la racine détachée → IMPOSSIBLE (code 2) ; D2z (contre-sabotage)
+  la même ancre que D2 remplacée par une division par zéro → le contrôle de D2 ne doit PAS y voir une morsure ;
+  D5 S1 à S3 joués sur la
   racine détachée → chacun mord encore (code 0). Le témoin D0 : la copie non sabotée sur la racine détachée → 0.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731 (tout code passe la boucle : épreuves avec sabotages) ; R-732 (un cas vient d'une vraie ligne :
@@ -90,7 +92,14 @@ DERIVATIONS = [
                                 "\"HEAD\"]).stdout.strip()\n            if branche == \"HEAD\":\n"
                                 "                raise Impossible(\"la racine n'est pas sur une branche nommée\")\n")],
      "detachee", 2, "IMPOSSIBLE"),
-    ("D2_clone_sans_b", [(ANCRE_DU_CLONE, '["git", "-C", clone, "checkout", "-q", sha]):\n')], "detachee", None, ""),
+    # D2 : le fabricant refuse un public d'une branche quand le privé n'en a pas (mesuré le 09-12-2026) ; exigés :
+    # code 2 ET « aucune branche » (relecteur neuf du 09-12-2026 : « tout code non nul » comptait n'importe quel
+    # plantage). D2z, le CONTRE-SABOTAGE : la même ancre remplacée par une division par zéro — un plantage — ne doit
+    # PAS compter comme une morsure de D2.
+    ("D2_clone_sans_b", [(ANCRE_DU_CLONE, '["git", "-C", clone, "checkout", "-q", sha]):\n')], "detachee", 2,
+     "aucune branche"),
+    ("D2z_division_par_zero", [(ANCRE_DU_CLONE, '["git", "-C", clone, "checkout", "-q", sha][1 // 0]):\n')],
+     "detachee", 2, "aucune branche"),
     ("D3_derivation_a_HEAD_1", [(ANCRE_DU_CLONE,
                                  '["git", "-C", clone, "checkout", "-q", "-b", BRANCHE_DE_L_EPREUVE, sha + "~1"]):\n')],
      "detachee", 2, "IMPOSSIBLE"),
@@ -303,7 +312,8 @@ def jouer_une_derivation(racine, base, nom, remplacements, etat, attendu, dit):
 
     ① RÔLE — Saboter la dérivation de `racine_nommee` contre sa propre correction (R-731).
     ② CONTEXTE D'APPEL — `main`, en mode « --saboter », une fois par entrée de DERIVATIONS.
-    ③ ENTRÉE — `racine` : la racine donnée à l'épreuve · `base` : dossier temporaire · `nom`, `remplacements`,
+    ③ ENTRÉE — `racine` : la racine donnée à l'épreuve · `base` : dossier temporaire · `nom` (« D2z… » : un
+      contre-sabotage, qui réussit quand le contrôle NE compte PAS la morsure), `remplacements`,
       `etat` (« detachee » ou « detachee_sale »), `attendu` (code attendu, ou None : tout code non nul), `dit` (texte
       que la sortie doit porter).
     ④ CONDITIONS D'ENTRÉE — La racine est un dépôt git dont HEAD a un parent (D3).
@@ -344,6 +354,10 @@ def jouer_une_derivation(racine, base, nom, remplacements, etat, attendu, dit):
     bon = (r.returncode != 0 if attendu is None else r.returncode == attendu) and dit in sortie
     if nom.startswith("D5"):
         bon = bon and sortie.count("MORD ") == 3
+    if nom.startswith("D2z"):    # le contre-sabotage : le contrôle de D2 ne doit pas compter ce plantage
+        print(f"{'VU   ' if not bon else 'AVEUGLE'} {nom} : code {r.returncode} · le contrôle de D2 "
+              f"{'refuse ce plantage' if not bon else 'COMPTE CE PLANTAGE COMME UNE MORSURE'}")
+        return 0 if not bon else 1
     marque = ("TÉMOIN VERT " if bon else "TÉMOIN ROUGE") if nom.startswith("D0") else ("MORD " if bon else "MUET ")
     print(f"{marque} {nom} : code {r.returncode} (attendu {attendu if attendu is not None else 'non nul'})"
           f" · {(sortie.splitlines() or [''])[-1][:200]}")
@@ -371,6 +385,11 @@ def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     racine = os.path.abspath(args[0] if args else ".")
     seulement = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--seulement=")), None)
+    connus = set(SABOTAGES) | {d[0].split("_")[0] for d in DERIVATIONS}
+    inconnus = [n for n in (seulement or []) if n not in connus]
+    if inconnus:   # un nom mal écrit ne jouerait rien et rendrait 0 (relecteur neuf du 09-12-2026)
+        print(f"ARRÊT — sabotage(s) inconnu(s) : {inconnus} (connus : {', '.join(sorted(connus))})")
+        sys.exit(2)
     base = tempfile.mkdtemp(prefix="epreuve_public_main_")
     racine_depart = racine
     try:

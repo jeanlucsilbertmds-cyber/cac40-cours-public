@@ -1065,27 +1065,64 @@ def accepte_saboter(texte, chemin):
     ③ ENTRÉE — `texte` : le texte du programme · `chemin` : son chemin, pour les messages d'erreur de syntaxe.
     ④ CONDITIONS D'ENTRÉE — Le texte est du Python lisible ; sinon SyntaxError remonte (et `main` rend 2).
     ⑤ SORTIE — UNE valeur : vrai si la constante EXACTE « --saboter » figure dans le programme hors des arguments
-      d'un appel nommé run, Popen, check_output, check_call ou call (APPELS_DE_SOUS_PROGRAMME) ; faux sinon.
+      d'un appel de subprocess nommé run, Popen, check_output, check_call ou call (APPELS_DE_SOUS_PROGRAMME) ; faux
+      sinon.
       [rend: 1]
-    ⑥ TRAITEMENT — parcourir l'arbre ; écarter toute constante qui vit dans les arguments (positionnels ou nommés)
-      d'un tel appel ; chercher une constante texte égale à « --saboter » parmi les autres. Les commentaires et les
+    ⑥ TRAITEMENT — relever les noms sous lesquels le programme importe subprocess (« import subprocess [as x] ») et
+      ceux qu'il en importe (« from subprocess import run [as y] ») ; un appel n'est un appel de sous-programme que
+      s'il se résout ainsi (« subprocess.run(…) », « x.run(…) », « run(…) » importé de subprocess) ; écarter toute
+      constante qui vit dans ses arguments (positionnels ou nommés) ; chercher une constante texte égale à
+      « --saboter » parmi les autres. Les commentaires et les
       textes explicatifs ne portent jamais la constante seule : ils ne comptent pas.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-1356 (commentaire de APPELS_DE_SOUS_PROGRAMME) : « --saboter-la-correction », « --saboter=<S> »
       ou un argument de sous-processus ne disent pas que l'épreuve lit « --saboter ». Mesuré le 09-12-2026 : seules
       LOT_D, MOULINETTE_Mar_20-10 et CHAINE_C5_MOULINETTE_SUR_COPIE perdent leur lancement.
-    ⑨ CE QUI CLOCHE — Une épreuve qui ne lirait « --saboter » que par `startswith("--saboter")` (ou par une
-      constante bâtie, « "--sab" + "oter" ») perdrait son lancement « --saboter » sans rien dire. Une liste
-      d'arguments rangée dans une variable AVANT d'être passée à run n'est pas écartée : sa constante compte.
-      Un appel d'un autre nom qui lance un sous-programme (os.system, une fonction maison) n'est pas écarté.
+    ⑨ CE QUI CLOCHE — `startswith("--saboter")` porte la constante exacte : l'épreuve GARDE son lancement
+      (cas réel : tests/EPREUVES_DE_LA_COURBE_DES_CALCULS_Dim_15-11-2026.py, ligne 610, qui accepte « --saboter » et
+      « --saboter=S1,S2 ») ; une épreuve qui, par startswith, n'accepterait que « --saboter=… » recevrait à tort un
+      lancement « --saboter ». Une constante bâtie (« "--sab" + "oter" ») n'est pas vue : lancement perdu sans rien
+      dire. Une liste d'arguments rangée dans une variable AVANT d'être passée à run n'est pas écartée : sa constante
+      compte. Un sous-programme lancé autrement (os.system, une fonction maison qui appelle subprocess, un alias
+      « r = subprocess.run ») n'est pas écarté. Une fonction maison de même nom (« def run(…) » : sept fichiers de
+      tests/ en définissent une, relevé du relecteur du 09-12-2026) n'écarte RIEN : seuls les appels résolus vers
+      subprocess écartent (cas S55 de tests/EPREUVES_DE_LA_CERTIFICATION).
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main, ou lève SyntaxError.
       [sort: non]
     """
     arbre = ast.parse(texte, filename=chemin)
+    modules, fonctions = set(), set()
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Import):
+            modules |= {a.asname or a.name for a in n.names if a.name == "subprocess"}
+        elif isinstance(n, ast.ImportFrom) and n.module == "subprocess" and not n.level:
+            fonctions |= {a.asname or a.name for a in n.names if a.name in APPELS_DE_SOUS_PROGRAMME}
+
+    def de_subprocess(f):
+        """Dit si la fonction appelée se résout vers un appel de subprocess.
+
+        ① RÔLE — Ne pas prendre une fonction maison de même nom pour subprocess.
+        ② CONTEXTE D'APPEL — `accepte_saboter`, une fois par appel de l'arbre.
+        ③ ENTRÉE — `f` : le nœud de la fonction appelée.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : vrai ou faux.
+          [rend: 1]
+        ⑥ TRAITEMENT — « <module>.<nom> » avec <module> importé comme subprocess, ou « <nom> » importé de subprocess.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Relecteur neuf du 09-12-2026 : sept fichiers de tests/ définissent run, call ou Popen.
+        ⑨ CE QUI CLOCHE — Un nom importé puis redéfini dans le fichier compte encore pour subprocess.
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+            return f.value.id in modules and f.attr in APPELS_DE_SOUS_PROGRAMME
+        return isinstance(f, ast.Name) and f.id in fonctions
+
     ecartees = set()
     for n in ast.walk(arbre):
-        if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", None)) in APPELS_DE_SOUS_PROGRAMME:
+        if isinstance(n, ast.Call) and de_subprocess(n.func):
             for a in list(n.args) + [k.value for k in n.keywords]:
                 ecartees |= {id(x) for x in ast.walk(a)}
     return any(isinstance(n, ast.Constant) and n.value == "--saboter" and id(n) not in ecartees

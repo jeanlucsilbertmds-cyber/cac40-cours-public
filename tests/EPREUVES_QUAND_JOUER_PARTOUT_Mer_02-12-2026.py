@@ -419,11 +419,13 @@ def main(argv):
         with open(os.path.join(depot, "_partout.py"), "w", encoding="utf-8") as fh:
             fh.write(UNITE)
         cu, ou = E1.lancer(depot, "_partout.py", depot, v_h, travail)
+        unitaire_en_panne = False
         try:
             for k, v in json.loads(ou.strip().splitlines()[-1]).items():
                 res[k] = tuple(v)
         except Exception:      # noqa: BLE001 — l'épreuve unitaire n'a pas pu tourner : dit, et rouge
             print(ou[-3000:])
+            unitaire_en_panne = True
             for k in ("P1a", "P1b", "P1c", "P2", "P2b", "P5u", "P6u"):
                 res.setdefault(k, (False, "épreuve unitaire en panne (code %d)" % cu))
         # P5 : marque mal formée sur la version HAUSSE_CALME, ajoutée au registre de la copie (dernière ligne fait foi)
@@ -461,9 +463,13 @@ def main(argv):
         if sab:
             vis = SABOTAGES[sab[0]][3]
             rougies = [k for k in vis if not res[k][0]]
-            print("SABOTAGE %s : visées %s, rougies %s — %s" % (sab[0], vis, rougies, "le sabotage est VU"
-                  if rougies == vis else "DÉCORATION : le sabotage n'est pas vu"))
-            return 0 if rougies == vis else 1
+            # relecteur neuf du 09-12-2026 : une épreuve unitaire EN PANNE met P1a…P6u en rouge ; ce rouge ne prouve
+            # pas que le sabotage est vu (S1, S1c, S2, S2b, S6 passaient pour « VU » sur une panne)
+            vu = rougies == vis and not unitaire_en_panne
+            print("SABOTAGE %s : visées %s, rougies %s — %s" % (sab[0], vis, rougies, "le sabotage est VU" if vu
+                  else "NE MORD PAS : l'épreuve unitaire est en panne" if unitaire_en_panne
+                  else "DÉCORATION : le sabotage n'est pas vu"))
+            return 0 if vu else 1
         return 0 if all(v[0] for v in res.values()) else 1
     except Exception as e:      # noqa: BLE001 — R-734 : une épreuve qui n'a pas pu tourner le dit
         print("ÉPREUVE IMPOSSIBLE : %s: %s" % (type(e).__name__, e))
