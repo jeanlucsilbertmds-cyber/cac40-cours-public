@@ -14,7 +14,8 @@ BACKLOG, « plus tard » non écrit par la loi, ligne BRANCHÉE sans épreuve, e
   sabotées de la grille et de la loi ; avec --saboter, le juger sur des copies sabotées de lui-même.
 ② CONTEXTE D'APPEL — À la main avant toute livraison qui touche la grille ou le contrôleur (R-731), et par la
   certification : python3 -B tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py [<racine>] [--loi SOURCE]
-  [--backlog SOURCE] [--loi-en-attente] [--saboter]. Avant l'installation de la loi au REGISTRE (étape I1), la loi se passe par --loi
+  [--backlog SOURCE] [--loi-en-attente] [--saboter [--tranche K N] [--montrer-la-tranche]] (la tranche : commentaire
+  de PREFIXE_DE_TRANCHE). Avant l'installation de la loi au REGISTRE (étape I1), la loi se passe par --loi
   (par exemple origin/travail-carte:etudes/R505_V2/R505_v2_corps.md, ou un fichier).
 ③ ENTRÉE — La racine (défaut : le parent de tests/) : programmes/CONTROLER_LA_GRILLE.py, programmes/
   CONTRATS_DES_FICHIERS.py, donnees/GRILLE_R505_V2.csv, la loi et le BACKLOG (mêmes défauts que le contrôleur :
@@ -200,6 +201,43 @@ SABOTAGES = [
      "                    if not (atteintes & voulus):",
      "                    if False:", {"G20", "G21"}),
 ]
+
+# LES TRANCHES (lot TRANCHES-GRILLE, 09-12-2026). Sur GitHub, « --saboter » d'un tenant dure environ 2 h 40 : chaque
+# sabotage rejoue TOUS les cas (un passage de `les_cas` : 245 s mesurées sur la machine du Chat le 09-12-2026), et il y
+# en a autant que de lignes de SABOTAGES, plus le témoin. « --tranche K N » ne joue que les sabotages de rang i tels
+# que i mod N = K (`sabotages_de_la_tranche`), APRÈS le témoin : chaque tranche rejoue le témoin, parce qu'un sabotage
+# ne prouve rien si les cas sont déjà rouges sans lui (`bon = vises <= rg` serait vrai d'office). La famille
+# « GrilleR505Sabot » de tests/LANCEMENT_DES_EPREUVES.json porte N (clé « tranches ») : N n'est écrit que là (R-708).
+# « --montrer-la-tranche » : imprime la ligne « TRANCHE K/N : … » et sort en 0 SANS rien jouer (ni loi, ni cas) —
+# l'épreuve de la répartition (tests/EPREUVES_DES_TRANCHES_DE_LA_GRILLE_Mer_09-12-2026.py) s'en sert.
+PREFIXE_DE_TRANCHE = "TRANCHE"
+
+
+def sabotages_de_la_tranche(sabotages, k, n):
+    """Rend les sabotages de la tranche k sur n : une liste, dans l'ordre de `sabotages`.
+
+    ① RÔLE — Répartir les sabotages entre n tranches jouées sur n machines, de façon DÉTERMINISTE et COMPLÈTE.
+    ② CONTEXTE D'APPEL — `main` (option « --tranche K N ») ; l'épreuve de la répartition.
+    ③ ENTRÉE — `sabotages` : la liste SABOTAGES (ou une autre liste) · `k` : rang de la tranche · `n` : nombre de
+      tranches.
+    ④ CONDITIONS D'ENTRÉE — k et n entiers, n ≥ 1, 0 ≤ k < n ; sinon ValueError.
+    ⑤ SORTIE — UNE valeur : la liste des éléments de rang i tels que i mod n = k.
+      [rend: 1]
+    ⑥ TRAITEMENT — Un filtre sur le rang.
+    ⑦ UNITÉ — k, n : des tranches ; i : un rang dans la liste.
+    ⑧ POURQUOI — Le reste de la division couvre chaque rang UNE fois pour k de 0 à n-1, et équilibre les tranches à
+      un sabotage près (29 sur 6 : cinq tranches de 5, une de 4). Un ajout en fin de SABOTAGES change de tranche les
+      suivants, jamais leur couverture.
+    ⑨ CE QUI CLOCHE — L'équilibre est en NOMBRE de sabotages, pas en secondes (un cas peut finir plus tôt sur une
+      copie sabotée).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève.
+      [sort: non]
+    """
+    if (not isinstance(k, int) or not isinstance(n, int) or isinstance(k, bool) or isinstance(n, bool)
+            or n < 1 or not 0 <= k < n):
+        raise ValueError("tranche %r/%r" % (k, n))
+    return [z for i, z in enumerate(sabotages) if i % n == k]
 
 
 def charger_un_programme(chemin):
@@ -1114,7 +1152,7 @@ def main():
 
     ① RÔLE — Le point d'entrée.
     ② CONTEXTE D'APPEL — La ligne de commande (② du programme).
-    ③ ENTRÉE — sys.argv : `<racine>`, `--loi`, `--backlog`, `--saboter`.
+    ③ ENTRÉE — sys.argv : `<racine>`, `--loi`, `--backlog`, `--saboter`, `--tranche K N`, `--montrer-la-tranche`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — Aucune valeur : le code de sortie (⑤ du programme).
       [rend: rien]
@@ -1142,6 +1180,34 @@ def main():
         sys.exit(2)
     if choisis and not CAS_CHOISIS:
         CAS_CHOISIS.update(*[z[3] for z in choisis])
+    # « --tranche K N » (lot TRANCHES-GRILLE, 09-12-2026) : avec --saboter seulement, jamais avec --saboter=Z ; tous
+    # les cas sont joués (le témoin, puis chaque sabotage de la tranche), sauf --cas= donné à la main
+    montrer = "--montrer-la-tranche" in args
+    args = [a for a in args if a != "--montrer-la-tranche"]
+    if "--tranche" in args:
+        i = args.index("--tranche")
+        try:
+            k_n = (int(args[i + 1]), int(args[i + 2]))
+            de_la_tranche = sabotages_de_la_tranche(SABOTAGES, *k_n)
+        except (IndexError, ValueError):
+            print("TRANCHE ILLISIBLE : « --tranche K N », 0 ≤ K < N")
+            sys.exit(2)
+        if un_seul or "--saboter" not in args:
+            print("TRANCHE REFUSÉE : « --tranche » va avec « --saboter », jamais avec « --saboter=Z »")
+            sys.exit(2)
+        del args[i:i + 3]
+        if not de_la_tranche:   # plus de tranches que de sabotages : rien à jouer, et le dire (R-734)
+            print("TRANCHE VIDE : %d tranches pour %d sabotages" % (k_n[1], len(SABOTAGES)))
+            sys.exit(2)
+        choisis = de_la_tranche
+        # la ligne dit ce que la boucle JOUERA (`choisis or SABOTAGES`), pas ce que la fonction a rendu
+        print("%s %d/%d : %s" % (PREFIXE_DE_TRANCHE, k_n[0], k_n[1],
+                                 ",".join(z[0].split()[0] for z in (choisis or SABOTAGES))))
+    elif montrer:
+        print("TRANCHE REFUSÉE : « --montrer-la-tranche » va avec « --tranche K N »")
+        sys.exit(2)
+    if montrer:
+        sys.exit(0)
     # « --loi-en-attente » (réunion M1, 03-12-2026) : la loi et le BACKLOG sont les copies datées que le contrat nomme
     # (CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1, BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1), lues sous la racine — le circuit
     # des épreuves longues n'admet que des mots de 40 caractères sans « / » (FABRIQUER_LE_CIRCUIT_PUBLIC.ARGUMENT_FIGE),
