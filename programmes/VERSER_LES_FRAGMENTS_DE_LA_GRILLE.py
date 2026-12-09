@@ -62,8 +62,12 @@ lots ARRÊTE tout au lieu d'être tranché en silence par l'ordre de versement.
   colonne `relecture_de_la_loi`, non vide, qui dit quelle relecture a été faite, par qui, quand ; alors seulement
   « loi=<64 hex> » est remplacé par `CONTROLER_LA_GRILLE.controler(...)['empreintes']['loi']` sur la loi et le
   BACKLOG nommés (②), et le constat s'allonge de « recalage loi= … (avant : …) ; relecture déclarée : … ». Sans
-  la colonne, « loi= » n'est jamais touché. La colonne vide, sur une autre ligne, sans loi nommée, ou un constat qui
-  ne porte pas exactement un « loi=<64 hex> » : ARRÊT.
+  la colonne, « loi= » n'est jamais touché, et le programme le DIT (« loi= non recalé : aucune relecture nommée »).
+  La colonne vide, sur une autre ligne, sans loi nommée, qui porte elle-même « loi= » ou « lignes= », ou un constat qui
+  ne porte pas exactement un « loi=<64 hex> » : ARRÊT. Quand la loi et le BACKLOG sont nommés, la grille est d'abord
+  écrite à côté (copie provisoire) et le contrôleur y est REJOUÉ (`fautes_d_empreinte`) : s'il dit encore « les lignes
+  de la grille ont changé », ou « la loi a changé » après un recalage, ARRÊT et rien n'est écrit (relecture neuve du
+  09-12-2026, défauts (1) et (2) : un recalage annoncé réussi pouvait être faux, un recalage absent passait en silence).
 ⑦ UNITÉ — Des lignes et des cases de la grille.
 ⑧ POURQUOI — Une copie à la main d'environ trente cases longues se trompe sans bruit ; et deux lots qui disent deux
   choses d'une même ligne posent une question à Jean-Luc, pas un choix à l'ordre du versement.
@@ -75,7 +79,8 @@ lots ARRÊTE tout au lieu d'être tranché en silence par l'ordre de versement.
   ne prouve pas qu'elle a été faite : le texte de la colonne repose sur la parole de celui qui l'écrit, et c'est au
   relecteur suivant d'en répondre. (3) Les colonnes d'un fragment qui ne sont pas dans la grille (sabotage,
   sortie_du_prouveur) sont ignorées et nommées au bilan.
-⑩ EFFET — Écrit donnees/GRILLE_R505_V2.csv (sauf --essai, sauf arrêt).
+⑩ EFFET — Écrit donnees/GRILLE_R505_V2.csv (sauf --essai, sauf arrêt), par une copie provisoire à côté
+  (« .verser_provisoire »), effacée dans tous les cas.
 ⑪ TERMINAISON — Sort du programme. Un de mes appels peut-il ne pas revenir ? Non : lectures de fichiers, et, pour ⓡ,
   `CONTROLER_LA_GRILLE.controler`, dont le seul appel externe (`git show`) est borné à 60 secondes.
 """
@@ -104,6 +109,9 @@ CASES_D_UNE_LIGNE_NOUVELLE = ("libelle", "role", "etape", "decisions", "phrase_d
 COLONNE_DE_LA_RELECTURE = "relecture_de_la_loi"
 COLONNES_DU_FRAGMENT_SEUL = (COLONNE_DES_RETRAITS, COLONNE_NOUVELLE, COLONNE_DE_LA_RELECTURE)
 MOTIF_LOI = re.compile(r"\bloi=([0-9a-f]{64})\b")
+# défaut (1) de la relecture neuve du 09-12-2026 : un texte de relecture qui porte « loi=… » ou « lignes=… » est refusé
+EMPREINTE_ECRITE = re.compile(r"\b(loi|lignes)=")
+FAUTE_LOI, FAUTE_LIGNES = "la loi a changé", "les lignes de la grille ont changé"
 SEPARATEURS = re.compile(r"\s*[,;·]\s*")
 
 
@@ -253,6 +261,28 @@ def recaler_la_loi(constat, neuve, relecture):
     return nouveau, avant
 
 
+def fautes_d_empreinte(racine, chemin_grille, source_loi, source_backlog):
+    """Rend les fautes d'empreinte que le contrôleur écrit sur une grille : (faute « loi= », faute « lignes= »).
+    ① RÔLE — Rejouer le contrôleur sur la grille ÉCRITE, avant qu'elle remplace la grille du dépôt (défaut (1) de la
+      relecture neuve du 09-12-2026 : VERSER annonçait un recalage réussi, le contrôleur disait ensuite « la loi a changé »).
+    ② CONTEXTE D'APPEL — `verser`, quand la loi et le BACKLOG relus sont nommés ; l'épreuve V4.
+    ③ ENTRÉE — `racine` ; `chemin_grille` : la grille à contrôler (la copie provisoire) ; `source_loi`, `source_backlog`.
+    ④ CONDITIONS D'ENTRÉE — celles de `CONTROLER_LA_GRILLE.controler` (sinon il lève : code 3 du programme).
+    ⑤ SORTIE — DEUX valeurs : la faute « la loi a changé » ou "", la faute « les lignes … ont changé » ou "".
+    [rend: 2]
+    ⑥ TRAITEMENT — `controler`, puis la première faute qui porte chacun des deux textes.
+    ⑦ UNITÉ — —.
+    ⑧ POURQUOI — le contrôleur lit la DERNIÈRE valeur « loi= » (dict(re.findall(...))) : seul lui dit si le recalage tient.
+    ⑨ CE QUI CLOCHE — reconnaît les fautes par leur texte (FAUTE_LOI, FAUTE_LIGNES) : un texte changé dans le contrôleur
+      les ferait passer pour absentes ; l'épreuve V4 le verrait (elle exige la faute sur une grille fausse).
+    ⑩ EFFET — lit des fichiers.
+    ⑪ TERMINAISON — rend la main ; `git show` du contrôleur borné à 60 s.
+    [sort: non]"""
+    G = _charger("CONTROLER_LA_GRILLE")
+    fautes = G.controler(racine, chemin_grille, source_loi, source_backlog)["fautes"]
+    return (next((f for f in fautes if FAUTE_LOI in f), ""), next((f for f in fautes if FAUTE_LIGNES in f), ""))
+
+
 def verser(racine, fragments, ecrire=True, dire=print, source_loi=None, source_backlog=None):
     """Verse les fragments ; rend le code de sortie.
     ① RÔLE — ① du programme.
@@ -266,7 +296,7 @@ def verser(racine, fragments, ecrire=True, dire=print, source_loi=None, source_b
     ⑦ UNITÉ — —.
     ⑧ POURQUOI — ⑧ du programme.
     ⑨ CE QUI CLOCHE — ⑨ du programme.
-    ⑩ EFFET — écrit la grille (si `ecrire` et rien d'arrêté).
+    ⑩ EFFET — écrit la grille (si `ecrire` et rien d'arrêté) ; une copie provisoire, toujours effacée.
     ⑪ TERMINAISON — rend la main ; lève si la grille, ou pour ⓡ la loi ou le BACKLOG, ne se lisent pas.
     [sort: non]"""
     C, G = _charger("CONTRATS_DES_FICHIERS"), _charger("CONTROLER_LA_GRILLE")
@@ -299,6 +329,11 @@ def verser(racine, fragments, ecrire=True, dire=print, source_loi=None, source_b
                     if not texte:
                         arrets.append("%s : %s — colonne %s vide : « loi= » ne se recale qu'avec la relecture "
                                       "NOMMÉE (fiche ⑧ du contrôleur)" % (nom, ident, COLONNE_DE_LA_RELECTURE))
+                        continue
+                    if EMPREINTE_ECRITE.search(texte):     # relecture neuve du 09-12-2026, défaut (1)
+                        arrets.append("%s : %s — la colonne %s porte « loi= » ou « lignes= » : le contrôleur lit la "
+                                      "DERNIÈRE valeur du constat, une empreinte écrite là le tromperait" % (
+                                          nom, ident, COLONNE_DE_LA_RELECTURE))
                         continue
                     if relecture is not None and relecture[1] != texte:
                         arrets.append("%s : %s — la relecture de la loi diffère de %s" % (nom, ident, relecture[0]))
@@ -416,13 +451,30 @@ def verser(racine, fragments, ecrire=True, dire=print, source_loi=None, source_b
         dire("EMPREINTE DE LA LOI (%s) : %s → %s (relecture déclarée par %s)" % (
             G.LIGNE_D_EMPREINTE, avant[:12], neuve[:12], relecture[0]) if avant != neuve else
              "EMPREINTE DE LA LOI (%s) : inchangée, %s — rien recopié" % (G.LIGNE_D_EMPREINTE, neuve[:12]))
-    dire("BILAN : %d ligne(s) changée(s) dont %d ajoutée(s) ; %d BRANCHÉE(S) dans la grille" % (
-        len(changees), len(nouvelles), sum(l["etat"] == "BRANCHÉ" for l in lignes)))
-    if ecrire:
-        with open(chemin, "w", encoding="utf-8", newline="") as f:
-            w = csv.DictWriter(f, fieldnames=col, delimiter=";", lineterminator="\n")
-            w.writeheader()
-            w.writerows(lignes)
+    else:                                                 # défaut (2) : jamais de passage en silence
+        dire("loi= non recalé : aucune relecture nommée")
+    provisoire = chemin + ".verser_provisoire"
+    with open(provisoire, "w", encoding="utf-8", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=col, delimiter=";", lineterminator="\n")
+        w.writeheader()
+        w.writerows(lignes)
+    try:
+        if source_loi and source_backlog:                 # défaut (1) : le contrôleur rejoué sur la grille écrite
+            f_loi, f_lignes = fautes_d_empreinte(racine, provisoire, source_loi, source_backlog)
+            if f_lignes or (neuve is not None and f_loi):
+                dire("ARRÊT : après écriture, le contrôleur dit encore : %s — rien n'est écrit" % " · ".join(
+                    x for x in (f_loi if neuve is not None else "", f_lignes) if x))
+                return 2
+            if f_loi:
+                dire("loi= non recalé : la loi lue a changé depuis le dernier recalage ; le contrôleur rougira jusqu'à "
+                     "une relecture nommée")
+        dire("BILAN : %d ligne(s) changée(s) dont %d ajoutée(s) ; %d BRANCHÉE(S) dans la grille" % (
+            len(changees), len(nouvelles), sum(l["etat"] == "BRANCHÉ" for l in lignes)))
+        if ecrire:
+            os.replace(provisoire, chemin)
+    finally:
+        if os.path.exists(provisoire):
+            os.remove(provisoire)
     return 0
 
 

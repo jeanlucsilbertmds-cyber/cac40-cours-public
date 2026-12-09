@@ -18,7 +18,8 @@ V1 : « loi= » ne se recale qu'avec une relecture NOMMÉE (colonne `relecture_d
 `CONTROLER_LA_GRILLE.controler(...)['empreintes']['loi']` ; sans la colonne, jamais. V2 : une ligne nouvelle se
 DÉCLARE (`nouvelle` = « oui »), complète, et jamais sur un identifiant existant. V3 : sur la VRAIE grille et la VRAIE
 copie de la loi (R-732), la ligne E5-K-CALIBRAGE-VERT est DÉCIDÉ_NON_BRANCHÉ, étape 5, sans faute, et la porte du
-verdict la nomme.
+verdict la nomme. V4 (relecture neuve du 09-12-2026, défaut (1)) : une relecture qui porte « loi=… » est refusée,
+et le contrôleur rejoué rapporte un « loi= » faux.
 ① RÔLE — Éprouver ces trois propriétés ; puis chaque sabotage doit faire rougir SON cas (R-731).
 ② CONTEXTE D'APPEL — À la main, avant toute livraison qui touche VERSER, la grille ou la copie de la loi ; le prouveur.
 ③ ENTRÉE — la racine d'un dépôt (copie ou arbre de travail ; rien n'y est écrit).
@@ -27,7 +28,8 @@ verdict la nomme.
 ⑤ SORTIE — Un code : 0 tout vert (et, avec --saboter, chaque sabotage mord) ; 1 sinon ; 2 usage.
 ⑥ TRAITEMENT — chaque cas dans un processus neuf ; V1 et V2 dans un dossier jetable qui porte les trois programmes,
   la vraie grille et les deux vraies copies ; un sabotage : une copie en vrais fichiers de programmes/, donnees/,
-  gouvernance/ et du dossier des copies de la loi, le texte remplacé (une occurrence exactement), le cas rejoué.
+  gouvernance/ et du dossier des copies de la loi, le texte remplacé (une occurrence exactement ;
+  plusieurs textes pour un sabotage CONJOINT), le cas rejoué.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731 (un sabotage qui ne mord pas : l'épreuve est une décoration), R-732 (V3 sur la vraie ligne),
   R-734 (un cas qui ne peut pas tourner est rouge).
@@ -137,6 +139,8 @@ def v1(racine):
         open(sans, "w", encoding="utf-8").write("identifiant;constat\nE5-K;BRANCHÉ — versement sans relecture (V1)\n")
         cf = V.verser(t, [sans], dire=d["f"].append, source_loi=loi, source_backlog=bkl)
         intact = V.MOTIF_LOI.findall(porte()) == ancienne and a_change()
+        # défaut (2) de la relecture neuve du 09-12-2026 : pas de passage en silence
+        trace = any(x.startswith("loi= non recalé : aucune relecture nommée") for x in d["f"])
         ce = V.verser(t, [_fragment(t, "RELU.csv", [{"identifiant": G.LIGNE_D_EMPREINTE,
                                                      "relecture_de_la_loi": RELECTURE}])], dire=d["e"].append,
                       source_loi=loi, source_backlog=bkl)
@@ -150,10 +154,10 @@ def v1(racine):
             leve = True
         ok = (avant_tout and len(ancienne) == 1 and cb == 2 and any("relecture_de_la_loi vide" in x for x in d["b"])
               and cc == 2 and any("hors de la ligne" in x for x in d["c"]) and cd == 2 and inchange
-              and cf == 0 and intact and ce == 0 and portee == [attendue] and not apres and dit and leve)
+              and cf == 0 and intact and trace and ce == 0 and portee == [attendue] and not apres and dit and leve)
         return ok, ("loi changée vue %s · vide : %s · ailleurs : %s · sans loi : %s · grille inchangée %s · sans colonne :"
-                    " code %s, loi= intacte %s · relu : code %s, loi= = controler %s, faute partie %s, constat dit %s ·"
-                    " recaler_la_loi refuse le vide %s" % (avant_tout, cb, cc, cd, inchange, cf, intact, ce,
+                    " code %s, loi= intacte %s, dit %s · relu : code %s, loi= = controler %s, faute partie %s, constat dit %s ·"
+                    " recaler_la_loi refuse le vide %s" % (avant_tout, cb, cc, cd, inchange, cf, intact, trace, ce,
                                                             portee == [attendue], not apres, dit, leve))
     finally:
         shutil.rmtree(t, ignore_errors=True)
@@ -199,6 +203,44 @@ def v2(racine):
         shutil.rmtree(t, ignore_errors=True)
 
 
+def v4(racine):
+    """V4 — défaut (1) de la relecture neuve du 09-12-2026 : (a) le cas mesuré par le relecteur, une relecture
+    « relu ; voir loi=000…0 », ARRÊTE (code 2) par le refus du texte (message « porte « loi= » »), grille inchangée ;
+    (b) `fautes_d_empreinte` rejoue le contrôleur et RAPPORTE la faute « la loi a changé » sur une grille dont « loi= »
+    est faux, et aucune après un recalage juste. [rend: 2] [sort: non]"""
+    t, C = _jetable(racine)
+    try:
+        V = _module(t, "VERSER_LES_FRAGMENTS_DE_LA_GRILLE")
+        G = _module(t, "CONTROLER_LA_GRILLE")
+        loi, bkl = (os.path.join(t, x) for x in (C.LOI_R505_V2_EN_ATTENTE_D_I1,
+                                                 C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1))
+        texte = open(loi, encoding="utf-8").read().split("\n")
+        rang = [i for i, x in enumerate(texte) if "**ÉTAPE 5 —" in x]
+        if len(rang) != 1:
+            return False, "titre de l'étape 5 trouvé %d fois dans la loi" % len(rang)
+        texte[rang[0]] += " Phrase ajoutée par l'épreuve V4."
+        open(loi, "w", encoding="utf-8").write("\n".join(texte))
+        grille = os.path.join(t, C.GRILLE_R505)
+        g0 = open(grille, "rb").read()
+        d = []
+        ca = V.verser(t, [_fragment(t, "PIEGE.csv", [{"identifiant": G.LIGNE_D_EMPREINTE,
+                                                      "relecture_de_la_loi": "relu ; voir loi=" + "0" * 64}])],
+                      dire=d.append, source_loi=loi, source_backlog=bkl)
+        inchange = open(grille, "rb").read() == g0
+        refus_du_texte = any("porte « loi= » ou « lignes= »" in x for x in d)
+        f_faux = V.fautes_d_empreinte(t, grille, loi, bkl)[0]
+        cb = V.verser(t, [_fragment(t, "RELU.csv", [{"identifiant": G.LIGNE_D_EMPREINTE,
+                                                     "relecture_de_la_loi": RELECTURE}])],
+                      dire=lambda x: None, source_loi=loi, source_backlog=bkl)
+        f_juste = V.fautes_d_empreinte(t, grille, loi, bkl)
+        ok = ca == 2 and inchange and refus_du_texte and bool(f_faux) and cb == 0 and f_juste == ("", "")
+        return ok, ("piège : code %s, grille inchangée %s, refus du texte %s · faute rapportée sur loi= faux %s · "
+                    "recalage juste : code %s, aucune faute %s" % (ca, inchange, refus_du_texte, bool(f_faux), cb,
+                                                                   f_juste == ("", "")))
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+
+
 def v3(racine):
     """V3 — VRAIE ligne (R-732) : E5-K-CALIBRAGE-VERT est dans la grille, DÉCIDÉ_NON_BRANCHÉ, étape 5, DÉCIDE ; le
     contrôleur, sur la vraie copie de la loi et du BACKLOG, n'écrit aucune faute qui la nomme et la range dans
@@ -223,7 +265,7 @@ def v3(racine):
         nommee[:1])
 
 
-CAS = (("V1", v1), ("V2", v2), ("V3", v3))
+CAS = (("V1", v1), ("V2", v2), ("V3", v3), ("V4", v4))
 # (nom, programme, texte exact, remplacement, cas visé) — chacun doit faire rougir SON cas
 SABOTAGES = (
     ("SV1_relecture_vide_admise", "VERSER_LES_FRAGMENTS_DE_LA_GRILLE.py",
@@ -240,6 +282,23 @@ SABOTAGES = (
      "                if not ident.strip() or vides:\n", "                if not ident.strip():\n", "V2"),
     ("SV2c_nouvelle_sur_existante", "VERSER_LES_FRAGMENTS_DE_LA_GRILLE.py",
      '            if nouv == "oui" and ident in par_id and', '            if False and', "V2"),
+    # relecture neuve du 09-12-2026 : (3) SV1 seul mord par le message ; les DEUX gardes retirées ensemble
+    ("SV1_SV1b_conjoint", "VERSER_LES_FRAGMENTS_DE_LA_GRILLE.py",
+     [("                    if not texte:\n", "                    if False:\n"),
+      ('        raise ValueError("relecture de la loi vide")\n', "        pass\n")], None, "V1"),
+    # (2) : le passage en silence
+    ("SV5_passage_silencieux", "VERSER_LES_FRAGMENTS_DE_LA_GRILLE.py",
+     '        dire("loi= non recalé : aucune relecture nommée")\n', "        pass\n", "V1"),
+    # (1) : le texte de relecture qui porte une empreinte ; le contrôleur non rejoué ; les deux ensemble
+    ("SV4_relecture_porte_une_empreinte", "VERSER_LES_FRAGMENTS_DE_LA_GRILLE.py",
+     "                    if EMPREINTE_ECRITE.search(texte):", "                    if False:", "V4"),
+    ("SV4b_controleur_non_rejoue", "VERSER_LES_FRAGMENTS_DE_LA_GRILLE.py",
+     '    return (next((f for f in fautes if FAUTE_LOI in f), ""), next((f for f in fautes if FAUTE_LIGNES in f), ""))',
+     '    return ("", "")', "V4"),
+    ("SV4c_les_deux_ensemble", "VERSER_LES_FRAGMENTS_DE_LA_GRILLE.py",
+     [("                    if EMPREINTE_ECRITE.search(texte):", "                    if False:"),
+      ('    return (next((f for f in fautes if FAUTE_LOI in f), ""), next((f for f in fautes if FAUTE_LIGNES in f), ""))',
+       '    return ("", "")')], None, "V4"),
     ("SV3_porte_aveugle", "CONTROLER_LA_GRILLE.py", "                du_verdict.append(ident)\n",
      "                pass\n", "V3"),
 )
@@ -292,11 +351,15 @@ def main(argv):
             shutil.copytree(os.path.join(racine, dossier_loi), os.path.join(sab, dossier_loi))
             f = os.path.join(sab, "programmes", prog)
             texte = open(f, encoding="utf-8").read()
-            if texte.count(avant) != 1:
-                print("NON APPLICABLE %s (%d occurrences)" % (nom, texte.count(avant)))
+            paires = avant if isinstance(avant, list) else [(avant, apres)]    # un sabotage conjoint : plusieurs
+            manque = [a for a, _b in paires if texte.count(a) != 1]
+            if manque:
+                print("NON APPLICABLE %s (%d remplacement(s) sans occurrence unique)" % (nom, len(manque)))
                 rouge = True
                 continue
-            open(f, "w", encoding="utf-8").write(texte.replace(avant, apres))
+            for a, b in paires:
+                texte = texte.replace(a, b)
+            open(f, "w", encoding="utf-8").write(texte)
             p = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--un-cas", vise, sab],
                                capture_output=True, text=True, timeout=600)
             mord = p.returncode == 1
