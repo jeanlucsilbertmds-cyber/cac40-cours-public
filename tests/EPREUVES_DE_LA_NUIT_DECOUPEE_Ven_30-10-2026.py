@@ -149,10 +149,10 @@ SABOTAGES = {
                                          "        return durees.get(cle, DUREE_MAX_EPREUVE)\n")],
     # B3-9 (relecture de Cowork du 09-11-2026, 4dcffa32) : `main` passe les durées relevées à la boucle de jeu, dans
     # les deux modes (N10) ; un « {} » à la place faisait revenir en silence la coupure au seul délai déclaré (B3-2).
-    "Si_entier_sans_les_durees": [(CERTIF, "                                             series, durees_relevees(racine, passage))\n",
-                                   "                                             series, {})\n")],
-    "Sj_tranche_sans_les_durees": [(CERTIF, "a_jouer, delais, series,\n                                         durees)\n",
-                                    "a_jouer, delais, series,\n                                         {})\n")],
+    "Si_entier_sans_les_durees": [(CERTIF, "                                             series, durees_relevees(racine, passage), copies)\n",
+                                   "                                             series, {}, copies)\n")],
+    "Sj_tranche_sans_les_durees": [(CERTIF, "a_jouer, delais, series,\n                                         durees, copies)\n",
+                                    "a_jouer, delais, series,\n                                         {}, copies)\n")],
     # 15-11-2026 (superviseur R-759 du 15-11-2026, etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/rapports_du_11-11-2026/
     # SUPERVISEUR_CERTIFICATION_Dim_15-11-2026.md, §5) — chacun doit faire tomber le cas que dit ATTENDU, pas un autre :
     # le nombre de tranches revenu à 6, la valeur d'avant : au nombre écrit, N5 est vert ; il doit rougir (sinon N5 est une
@@ -162,7 +162,7 @@ SABOTAGES = {
     "Sn_sortie_rouge_coupee_a_trois": [(CERTIF,
         "    return list(lignes) if code != 0 else list(lignes)[-LIGNES_D_UNE_EPREUVE_VERTE:]\n",
         "    return list(lignes)[-LIGNES_D_UNE_EPREUVE_VERTE:]\n")],
-    "So_jouer_coupe_a_trois": [(CERTIF, "          garder=None):\n", "          garder=3):\n")],
+    "So_jouer_coupe_a_trois": [(CERTIF, "          garder=None, env_en_plus=None):\n", "          garder=3, env_en_plus=None):\n")],
     "Sq_boucle_sans_la_regle_de_coupe": [(CERTIF, "lignes_gardees(code, lignes)])", "lignes])")],
     # réparation 1b-β : la certification sans « ref: » (propriété ⑦ du filet), puis sans le pas qui vérifie HEAD (⑦ bis)
     # 18-11-2026 (A-896) : depuis A-891 (installé le 18-11-2026 à 02h44), les pas de départ du job « certifier » sont

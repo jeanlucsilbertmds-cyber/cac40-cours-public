@@ -65,6 +65,15 @@ et CALCUL.py change après le relevé → 0 (avec la portée « lectures », S32
 DE GITHUB (15-11-2026, superviseur R-759 GHUB, 2.1 : sur une machine du dépôt public, ce qu'une épreuve écrirait dans
 le résumé s'affiche à tout visiteur) : le certificateur est lancé avec les six variables posées (GITHUB_ENV,
 GITHUB_PATH, GITHUB_OUTPUT, GITHUB_STATE, GITHUB_STEP_SUMMARY, BASH_ENV), l'épreuve rend 1 si elle en voit une → 0.
+LA COPIE SANS .git SUR DÉCLARATION (cause 01 a de l'inventaire des rouges du 09-12-2026 ; superviseur R-759 du
+09-12-2026, « DE FOND à quatre conditions ») ; le dépôt minuscule y est un dépôt git (`en_depot_git`) : S44 une épreuve
+qui déclare COPIE_DE_CERTIFICATION = "sans_git" rend 1 si sa racine porte .git → 0 · S45 RIEN NE CHANGE PAR DÉFAUT : une
+épreuve sans déclaration rend 1 si sa racine NE porte PAS .git → 0 · S46 une épreuve déclarée « sans_git » qui lit
+l'historique (« git log ») rend le code de git, et le certificateur tourne avec un TMPDIR rangé DANS un autre dépôt git
+(l'enveloppe) : sans plafond, git lirait l'historique de l'enveloppe, en silence → 1 · S47 une déclaration à valeur
+inconnue (« sans-git ») → 2 · S48 la même épreuve qu'en S46, le certificateur lancé avec GIT_DIR vers l'enveloppe : le
+plafond n'y peut rien, la vérification de la copie doit la refuser → 1 · S49 un certificateur saboté dont la copie sans
+.git oublie donnees/ : la vérification de l'empreinte de l'arbre doit la refuser → 1.
 
 LES SABOTAGES (avec --saboter) : chaque correction du certificateur est retirée, une à la fois, dans une copie ; l'épreuve
 qui la surveille DOIT changer de résultat. Une épreuve qui reste verte quand on retire ce qu'elle teste n'est pas une
@@ -334,6 +343,40 @@ AVEUGLE = [
 CREDULE = [("if rel not in reels or vus.get(f) != empreintes[rel]:", "if rel not in reels:")]
 
 
+def en_depot_git(dossier):
+    """Fait de `dossier` un dépôt git d'un commit, sans la configuration git de la machine, et le rend.
+
+    ① RÔLE — Donner aux cas S44 à S49 une racine qui porte .git, comme celle que certifie la nuit.
+    ② CONTEXTE D'APPEL — `cas`, pour S44 à S49 (la racine, et l'enveloppe de S46 et S48).
+    ③ ENTRÉE — `dossier` : un dossier existant.
+    ④ CONDITIONS D'ENTRÉE — git est installé.
+    ⑤ SORTIE — UNE valeur : `dossier`.
+      [rend: 1]
+    ⑥ TRAITEMENT — git init, add, commit, identité et configuration posées par l'environnement.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le dépôt minuscule n'est pas un dépôt git : sans .git, ces cas ne prouveraient rien.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Écrit `dossier`/.git.
+    ⑪ TERMINAISON — Rend la main, ou lève CalledProcessError ; chaque commande est bornée à 60 s.
+      [sort: non]
+    """
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="epreuve",
+               GIT_AUTHOR_EMAIL="epreuve@exemple.invalid", GIT_COMMITTER_NAME="epreuve",
+               GIT_COMMITTER_EMAIL="epreuve@exemple.invalid")
+    for c in (["init", "-q"], ["add", "-A"], ["commit", "-q", "--allow-empty", "-m", "epreuve"]):
+        subprocess.run(["git", "-C", dossier] + c, check=True, capture_output=True, timeout=60, env=env)
+    return dossier
+
+
+# S44 à S49 : les épreuves du dépôt minuscule qui regardent la copie qu'on leur donne
+SANS_GIT_EXIGE = ("import os, sys\nCOPIE_DE_CERTIFICATION = {valeur!r}\n"
+                  "sys.exit(1 if os.path.lexists(os.path.join(sys.argv[1], '.git')) else 0)\n")
+GIT_ATTENDU = "import os, sys\nsys.exit(0 if os.path.isdir(os.path.join(sys.argv[1], '.git')) else 1)\n"
+LIT_L_HISTORIQUE = ("import subprocess, sys\nCOPIE_DE_CERTIFICATION = 'sans_git'\n"
+                    "r = subprocess.run(['git', '-C', sys.argv[1], 'log', '-1'], capture_output=True, timeout=60)\n"
+                    "sys.exit(1 if r.returncode else 0)\n")
+
+
 def base(tmp, cert, appels=TOUS):
     """Fabrique le dépôt minuscule, y écrit la référence, et rend (racine, code de l'écriture).
 
@@ -392,6 +435,28 @@ def cas(nom, cert, tmp):
                '{"epreuves": {}, "delais": {"tests/EPREUVE_LENTE.py": {"secondes": 60}}}\n')
         c = certifier(cert, racine)
         return e == 0 and c == 0, f"référence {e}, épreuve de 8 s sous un délai déclaré de 60 s : {c} (attendu 0 puis 0)"
+    if nom in ("S44", "S45", "S46", "S47", "S48", "S49"):
+        if nom == "S49":   # la copie sans .git oublie donnees/ : seule la vérification de l'empreinte peut le voir
+            cert = saboter_le_certificateur(tmp, cert, [(
+                'return {n for n in noms if n == "__pycache__" or (',
+                'return {n for n in noms if n in ("__pycache__", "donnees") or (')])
+        racine = fabriquer(tmp)
+        texte = {"S45": GIT_ATTENDU, "S46": LIT_L_HISTORIQUE, "S48": LIT_L_HISTORIQUE,
+                 "S47": SANS_GIT_EXIGE.format(valeur="sans-git")}.get(nom, SANS_GIT_EXIGE.format(valeur="sans_git"))
+        ecrire(racine, "tests/EPREUVE_DE_LA_COPIE.py", texte)
+        en_depot_git(racine)
+        env = None
+        if nom in ("S46", "S48"):   # l'enveloppe : un AUTRE dépôt git, autour des dossiers jetables du certificateur
+            enveloppe = os.path.join(tmp, "enveloppe")
+            os.makedirs(os.path.join(enveloppe, "jetables"))
+            ecrire(enveloppe, "LISEZ.txt", "enveloppe\n")
+            en_depot_git(enveloppe)
+            env = dict(os.environ, TMPDIR=os.path.join(enveloppe, "jetables"))
+            if nom == "S48":
+                env["GIT_DIR"] = os.path.join(enveloppe, ".git")
+        c = certifier(cert, racine, "--ecrire-la-reference", env=env)
+        attendu = {"S44": 0, "S45": 0, "S46": 1, "S47": 2, "S48": 1, "S49": 1}[nom]
+        return c == attendu, f"écriture de la référence (l'épreuve jouée) : {c} (attendu {attendu})"
     if nom in ("S31", "S32", "S33", "S35", "S36", "S37", "S38", "S39", "S42"):
         racine, e = base(tmp, cert)
         lit = ("import os\nopen(os.path.join(sys.argv[1], 'donnees', 'choix.txt')).read()\n" if nom in ("S35", "S42")
@@ -594,7 +659,7 @@ def cas(nom, cert, tmp):
     return c == attendu, f"certification : {c} (attendu {attendu})"
 
 
-NOMS = ["Z0"] + [f"S{i}" for i in range(1, 44)]
+NOMS = ["Z0"] + [f"S{i}" for i in range(1, 50)]
 
 # Chaque correction du certificateur, retirée une à la fois : (nom, [(ancien, nouveau)], cas qui DOIT changer de résultat).
 SABOTAGES = [
@@ -672,6 +737,18 @@ SABOTAGES = [
     # 15-11-2026, superviseur R-759 GHUB 2.1 : le résumé public et les autres fichiers de commandes de GitHub
     ("fichiers de commandes de GitHub transmis aux épreuves",
      [("    for v in fichiers_de_commandes_de_github():\n        env.pop(v, None)\n", "")], "S43"),
+    # 09-12-2026, cause 01 a (superviseur R-759 du 09-12-2026) : la copie sans .git sur déclaration
+    ("la déclaration « sans_git » ignorée", [('if (copies or {}).get(chemin) == "sans_git":', "if False:")], "S44"),
+    ("la copie sans .git donnée à toutes les épreuves",
+     [('if (copies or {}).get(chemin) == "sans_git":', "if True:")], "S45"),
+    ("le plafond de git non posé à l'épreuve", [('env_en_plus={"GIT_CEILING_DIRECTORIES": a_part})', "env_en_plus={})")],
+     "S46"),
+    ("une valeur de déclaration inconnue acceptée",
+     [("isinstance(v.value, str) and v.value in COPIES_DECLARABLES)", "isinstance(v.value, str))")], "S47"),
+    ("l'historique joignable non vérifié", [("    if r.returncode == 0:\n        return copie, f\"l'historique reste",
+                                            "    if False:\n        return copie, f\"l'historique reste")], "S48"),
+    ("l'empreinte de l'arbre non vérifiée", [("        if empreinte_de_l_arbre(copie) != empreinte_racine:\n",
+                                              "        if False:\n")], "S49"),
     ("le chemin relatif à un dossier ouvert résolu par le dossier courant",
      [("                if dir_fd is not None and not os.path.isabs(nom):\n", "                if False:\n")], "S41"),
 ]
