@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Alimenter,AlimenterSabots,Relais
+pointe=1feda8da32f914177fe8992a88f69b23c6bffea2
