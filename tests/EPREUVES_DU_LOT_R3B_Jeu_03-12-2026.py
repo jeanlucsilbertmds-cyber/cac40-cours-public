@@ -325,8 +325,9 @@ SABOTAGES = [
      '    n = int(reglages_du_juge["pas_de_part_et_d_autre"])\n',
      '    n = int(reglages_du_juge["pas_de_part_et_d_autre"]) + 1\n', ["VO1"]),
     ("R7", "les groupes ne couvrent que les versions envoyées", "JUGER_UNE_FICHE.py",
-     "        groupes = KR.grouper_les_versions_semblables(list(jouees), gains, None)\n",
-     "        groupes = KR.grouper_les_versions_semblables(list(versions), gains, None)\n", ["SD1"]),
+     # ancre recalée au lot ONC-REPLI (09-12-2026) : le juge appelle `regrouper_en_disant_la_methode` (même sabotage)
+     "        groupes, methode, r_methode = KR.regrouper_en_disant_la_methode(list(jouees), gains, None)\n",
+     "        groupes, methode, r_methode = KR.regrouper_en_disant_la_methode(list(versions), gains, None)\n", ["SD1"]),
     ("R8", "N ne compte que les versions envoyées", "JUGER_UNE_FICHE.py",
      '    jouees = envoi.get("jouees") or envoi["versions"]\n', '    jouees = envoi["versions"]\n', ["SD1"]),
     ("R9", "les versions sans opération écartées", "JUGER_UNE_FICHE.py",

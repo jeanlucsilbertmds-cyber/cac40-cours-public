@@ -234,6 +234,10 @@ for v, r in rs.items():
       "pbo": ((r.get("controles") or {}).get("surapprentissage") or {}).get("valeur"),
       "dsr": ((r.get("controles") or {}).get("sharpe_degonfle") or {}).get("valeur"),
       "groupes": (((r.get("controles") or {}).get("sharpe_degonfle") or {}).get("detail") or {}).get("nombre_d_essais"),
+      "methode_du_nombre_d_essais": (((r.get("controles") or {}).get("sharpe_degonfle") or {}).get("detail") or {}).get(
+          "methode_du_nombre_d_essais"),
+      "raison_de_la_methode": (((r.get("controles") or {}).get("sharpe_degonfle") or {}).get("detail") or {}).get(
+          "raison_de_la_methode"),
       "k_autres": ((r.get("lu") or {}).get("k") or {}).get("autres_strategies_jugees")
       if isinstance((r.get("lu") or {}).get("k"), dict) else None,
       "raisons": (r.get("lu") or {}).get("raisons"), "regard": (r.get("lu") or {}).get("regard"),
@@ -1279,7 +1283,9 @@ def verdict_attendu(r, mots, attendu_fixe):
       k_autres, regard) · `mots` : CONTRATS.MOTS_DU_VERDICT · `attendu_fixe` : une valeur de VERDICTS_ATTENDUS.
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : l'état, le détail. [rend: 2]
     ⑥ TRAITEMENT — ① k est un entier · ② chaque contrôle de « passe » est PASSE · ③ verdict, motif et premier contrôle
-      bloquant égaux, mot pour mot, à l'attendu · ④ si l'attendu donne « seul_manque » : parmi les contrôles qui
+      bloquant égaux, mot pour mot, à l'attendu · ③bis (lot ONC-REPLI) si l'attendu donne « methode » : la méthode du
+      nombre d'essais lue au détail du contrôle 1 est celle-là, et sa raison contient le mot donné (ou est vide si le
+      mot est vide) · ④ si l'attendu donne « seul_manque » : parmi les contrôles qui
       DÉCIDENT (rôle « CONDITION » de CONTRATS.ROLES_D_UN_CONTROLE), le seul qui n'est ni PASSE ni SANS_OBJET est celui-là (« Validée à une mesure
       près »). Tout écart → ROUGE.
     ⑦ UNITÉ — —. ⑧ POURQUOI — A-1077 : « une stratégie témoin dont on connaît d'avance le résultat » ; A-1074 : le
@@ -1296,6 +1302,14 @@ def verdict_attendu(r, mots, attendu_fixe):
     pas_bloque = [c for c in attendu_fixe.get("bloque", ()) if e.get(c) != "BLOQUE"]
     if pas_bloque:
         return "ROUGE", "contrôles qui devaient BLOQUER : %s · %s" % ({c: e.get(c) for c in pas_bloque}, r.get("raisons"))
+    if attendu_fixe.get("methode"):
+        # lot ONC-REPLI : la méthode du nombre d'essais, au détail du contrôle 1, et un mot de sa raison ("" : vide)
+        m_att, mot_m = attendu_fixe["methode"]
+        r_m = r.get("raison_de_la_methode")
+        if r.get("methode_du_nombre_d_essais") != m_att or not isinstance(r_m, str) or (
+                mot_m not in r_m if mot_m else r_m != ""):
+            return "ROUGE", "méthode du nombre d'essais %r (raison %r), attendu %r avec « %s »" % (
+                r.get("methode_du_nombre_d_essais"), r_m, m_att, mot_m)
     if attendu_fixe.get("raison_contient"):
         cle_r, mot_r = attendu_fixe["raison_contient"]
         if mot_r not in str((r.get("raisons") or {}).get(cle_r, "")):
@@ -1876,15 +1890,15 @@ SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplace
                           ("JUGER_UNE_FICHE.py", "    if sorted(marquees) != sorted(versions):",
                            "    if False:")],
 }
-# L'ENVOI « PLAFOND » (A-1173, lot M1FUS4) : avec deux versions, le plafond d'ONC ne peut pas mordre (il faut plus de
-# 31 versions vivantes) ; l'effondrement d'ONC est donc SIMULÉ dans la copie jetable — le contrôle des deux plafonds est
-# rendu actif (plafond 0) et forcé à voir deux partitions différentes. Ce qui est éprouvé : la RÉACTION de la porte
-# (contrôle 1 INCONNU, la raison dit « plafond »), pas la détection d'ONC (éprouvée par ses propres épreuves).
+# L'ENVOI « PLAFOND » (A-1173, lot M1FUS4 ; REPRIS au lot ONC-REPLI, 09-12-2026) : avec deux versions, ONC ne peut pas
+# atteindre le plafond ; son ÉCHEC est donc SIMULÉ dans la copie jetable — l'appel d'ONC du regroupement lève. Avant le
+# lot ONC-REPLI, la porte rendait le contrôle 1 INCONNU (contrôle des deux plafonds, « plafond d'ONC insuffisant ») ;
+# depuis, la règle du repli s'applique (décision prise sous la délégation de Jean-Luc du 06-12-2026, avis d'expert du
+# 09-12-2026) : chaque version seule (Bonferroni), JAMAIS d'erreur, et la méthode « REPLI_BONFERRONI » avec sa raison
+# au détail du contrôle 1. Ce qui est éprouvé : la RÉACTION de la porte, pas la détection d'ONC (ses propres épreuves).
 SABOTAGES_DU_CODE["@PLAFOND"] = [
-    ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py", "ONC_PLAFOND_DES_GROUPES = 30\n", "ONC_PLAFOND_DES_GROUPES = 0\n"),
-    ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
-     "            if sorted(sorted(g) for g in moitie) != sorted(sorted(g) for g in trouves):",
-     "            if True:")]
+    ("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py", "            trouves = _onc(R, plafond, rng)\n",
+     "            raise FloatingPointError(\"échec d'ONC simulé (répétition générale, envoi PLAFOND)\")\n")]
 # LES VERDICTS FIXÉS D'AVANCE, UN PAR ENVOI (pour chacune de ses versions) — établis À LA MAIN le 03-12-2026 vers 09h40,
 # AVANT le premier lancement du lot M1FUS3, depuis les cours fabriqués (épreuve J, `cours_fabriques`) :
 # « BONNE » — un événement toutes les cinq séances, 17 sur 20 réussis (−3,5 % puis +3 × 2 %), partout : la version gagne
@@ -1916,6 +1930,11 @@ SABOTAGES_DU_CODE["@PLAFOND"] = [
 #   (MODULE_SHARPE_DEGONFLE, R-708, non réécrit) refuse. Le verdict fixé (RÉFUTÉE) ne dépend pas de ce contrôle.
 # « PLAFOND » (A-1173) : l'envoi « BONNE », l'effondrement d'ONC simulé (SABOTAGES_DU_CODE["@PLAFOND"]) : les groupes ne
 #   se forment pas → contrôle 1 INCONNU → NON TRANCHÉE, « MESURE MANQUANTE sharpe_degonfle », et c'est le SEUL manque.
+#   REFIXÉ AU LOT ONC-REPLI (09-12-2026, À LA MAIN AVANT le premier lancement) : ONC lève → repli, chaque version seule.
+#   CORRIGÉ APRÈS LE PREMIER LANCEMENT (09-12-2026), ET DIT : j'avais écrit « deux versions, les mêmes groupes ». Obtenu :
+#   l'envoi porte QUATRE versions jouées ; ONC en fait 2 groupes (« BONNE », mesuré), le repli 4. Le contrôle 1 reste
+#   PASSE (probabilité 0,99999999 pour deux versions, mesurée), le verdict VALIDÉE ; la méthode « REPLI_BONFERRONI »
+#   porte une raison qui nomme l'exception (FloatingPointError) ; « BONNE » porte « ONC » et une raison vide.
 # LOT M1FUS8 (03-12-2026, fixé À LA MAIN AVANT le premier lancement de ce lot, vers 11h50, heure de Paris lue par outil)
 # — LE GARDE-FOU DE LA GRILLE EST BRANCHÉ (A-1067, R4-1) : « BONNE » NE PEUT PLUS ÊTRE VALIDÉE tant qu'il reste des
 # lignes de l'état (b) de l'inventaire (/home/claude/PLAN_R505/preuves/M1FUS8_INVENTAIRE_GRILLE.md) : verdict NON
@@ -1939,14 +1958,17 @@ GRILLE_ATTENDUE = {
 VERDICTS_ATTENDUS = {
     "BONNE": {"verdict": 0, "motif": "", "bloquant": "",
               "passe": ("declaration", "annees_d_examen", "regard_unique", "bat_le_hasard", "epoques",
-                        "surapprentissage", "sharpe_degonfle", "kelly")},
+                        "surapprentissage", "sharpe_degonfle", "kelly"),
+              "methode": ("ONC", "")},
     "REFUSEE": {"verdict": 1, "motif": "", "bloquant": "gain_bat_zero",
                 "passe": ("declaration", "annees_d_examen", "regard_unique"),
                 "raison_contient": ("sharpe_degonfle", "variance des Sharpe des essais = 0.0")},
-    "PLAFOND": {"verdict": 2, "motif": "MESURE MANQUANTE sharpe_degonfle", "bloquant": "sharpe_degonfle",
+    # lot ONC-REPLI (09-12-2026) : l'échec d'ONC ne rend plus le contrôle 1 INCONNU (ancien attendu : verdict 2,
+    # « MESURE MANQUANTE sharpe_degonfle », raison « plafond ») ; il passe au repli Bonferroni, DIT au détail
+    "PLAFOND": {"verdict": 0, "motif": "", "bloquant": "",
                 "passe": ("declaration", "annees_d_examen", "regard_unique", "bat_le_hasard", "epoques",
-                          "surapprentissage", "kelly"),
-                "seul_manque": "sharpe_degonfle", "raison_contient": ("sharpe_degonfle", "plafond")},
+                          "surapprentissage", "sharpe_degonfle", "kelly"),
+                "methode": ("REPLI_BONFERRONI", "FloatingPointError")},
 }
 
 
@@ -2043,7 +2065,10 @@ def un_passage(source, sabotage, jusqu_a_e6=False):
 # ÉPREUVE EQ-RG (A-1294 ; superviseur R-759 du 05-12-2026, §2 point 4) : le verdict d'E6 sur le code de la BASE (avant
 # la réparation des séries en morceaux) et sur le code éprouvé doit être LE MÊME, sauf une liste FERMÉE de champs
 BASE_DE_LA_COMPARAISON = "8f7aeda0151618c2d7d5d32ca1aae47dc1b23819"   # pointe d'origin/essai-seconde
-CHAMPS_HORS_DE_LA_COMPARAISON = ("regard", "envoi.regard")   # le nom du reçu porte son horodatage
+CHAMPS_HORS_DE_LA_COMPARAISON = ("regard", "envoi.regard",   # le nom du reçu porte son horodatage
+                                 # lot ONC-REPLI (09-12-2026) : champs NEUFS du rendu réduit, absents du code de base
+                                 # par construction (la base ne dit pas la méthode) ; éprouvés par VERDICTS_ATTENDUS
+                                 "methode_du_nombre_d_essais", "raison_de_la_methode")
 import re as _re_eq  # noqa: E402
 _HORODATAGE = _re_eq.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}[:h]\d{2}(:\d{2})?([.]\d+)?([+-]\d{2}:?\d{2}|Z)?|\d{2}h\d{2}")
 

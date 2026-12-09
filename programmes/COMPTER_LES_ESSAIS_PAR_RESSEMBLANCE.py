@@ -36,7 +36,8 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
   (sans « --raccourci » : les 2 695 versions rejouées une à une, plus de 2 minutes, à jouer sur GitHub, code
   « EssaisRessemblance » de tests/LANCEMENT_DES_EPREUVES.json). DESTINÉ au juge (contrôle 1 de l'étape 5, le Sharpe
   dégonflé, programmes/MODULE_SHARPE_DEGONFLE.py — depuis A-1152 du 02-12-2026, N = le nombre de GROUPES formés par
-  `grouper_les_versions_semblables` — algorithme ONC des auteurs depuis le lot SHFIX —, et non plus k) et à la mise
+  `regrouper_en_disant_la_methode` — algorithme ONC des auteurs depuis le lot SHFIX, repli Bonferroni depuis le lot
+  ONC-REPLI —, et non plus k) et à la mise
   en service (étape 6 ⑤) quand la courbe du compte au jour le jour de chaque version existera (A-1071, lot W2b du plan R505) : AUCUN programme du circuit ne
   l'appelle encore. Il exige numpy, que le circuit du soir n'installe pas.
 ③ ENTRÉE — Voir chaque fonction ; la ligne de commande ci-dessus.
@@ -1448,14 +1449,17 @@ ONC_GRAINE = 0       # graine fixe : le même jeu de versions rend toujours les 
 ONC_ITERATIONS = 300  # plafond des itérations de Lloyd d'un k-moyennes (il s'arrête avant, dès que rien ne bouge)
 # LE PLAFOND DU NOMBRE DE GROUPES (lot ONC, 02-12-2026, choix de méthode délégué A-1166, à tracer par le Chat A-1160) :
 # le plus grand K essayé par le k-moyennes de base d'ONC, à chaque étage. SEUL ENDROIT où il est écrit ; lu par
-# `grouper_les_versions_semblables` quand `plafond` vaut None. Les auteurs essaient K = 2 … N − 1 (« k = 2, …, N − 1 »,
+# `regrouper_en_disant_la_methode` quand `plafond` vaut None. Les auteurs essaient K = 2 … N − 1 (« k = 2, …, N − 1 »,
 # section 8.1 ; annexe A.2 : `maxNumClusters=corr0.shape[1]-1`) : hors de portée au-delà de quelques centaines de
 # versions (le coût croît comme N⁴). 30 = le plus grand plafond mesuré sous 10 minutes à la taille de C5 (2 695
 # versions : 224 s, machine locale à 2 cœurs). FIDÈLE tant que le vrai nombre de groupes ne dépasse pas 30 (mesuré :
 # 3, 12 et 30 familles retrouvées exactement) ; AU-DELÀ, ONC NE PLAFONNE PAS PROPREMENT, IL S'EFFONDRE (mesuré :
-# 60 familles → 2 à 6 groupes) : N sous-estimé, verdict plus indulgent. C'est pourquoi le regroupement refait ONC à
-# la MOITIÉ de ce plafond et REFUSE (ValueError) si la partition change (`grouper_les_versions_semblables`, ④).
-# Voir echanges/A_RELIRE.md du lot ONC.
+# 60 familles → 2 à 6 groupes) : N sous-estimé, verdict plus indulgent. Le « contrôle des deux plafonds » (ONC refait
+# à la moitié, refus si la partition change) est RETIRÉ le 09-12-2026 (lot ONC-REPLI, délégation de Jean-Luc du
+# 06-12-2026, avis d'expert du 09-12-2026) : mesuré sur le banc 2 (240 idées fictives), il levait 26 fois dont 11 sur
+# des partitions justes, et laissait passer 14 effondrements sur 17. Depuis : N = groupes d'ONC au plafond ; si ONC lève
+# ou rend au moins ce plafond − 1 groupes, REPLI : chaque version vivante est son propre groupe (Bonferroni) —
+# `regrouper_en_disant_la_methode`, ⑥ ④.
 ONC_PLAFOND_DES_GROUPES = 30
 
 
@@ -1723,7 +1727,7 @@ def _onc(R, plafond, rng):
     """Rend les groupes d'ONC (positions 0..m−1) : la base, puis la reprise des groupes de qualité sous la moyenne.
 
     ① RÔLE — L'algorithme ONC entier (« optimal number of clusters ») sur une matrice de corrélation.
-    ② CONTEXTE D'APPEL — `grouper_les_versions_semblables` ; lui-même, sur un sous-ensemble.
+    ② CONTEXTE D'APPEL — `regrouper_en_disant_la_methode` ; lui-même, sur un sous-ensemble.
     ③ ENTRÉE — `R` : corrélation m × m · `plafond` : le plus grand K, ou None (m − 1) · `rng` : générateur numpy.
     ④ CONDITIONS D'ENTRÉE — numpy ; corrélations finies.
     ⑤ SORTIE — UNE valeur : la liste des groupes, chacun une liste de positions.
@@ -1777,28 +1781,64 @@ def _onc(R, plafond, rng):
 
 
 def grouper_les_versions_semblables(indices, gains, plafond=None):
-    """Range des versions en groupes de versions semblables PAR L'ALGORITHME DES AUTEURS (ONC), sur leurs corrélations.
+    """Rend les seuls groupes de `regrouper_en_disant_la_methode` (même entrée, même calcul), sans la méthode.
+
+    ① RÔLE — Garder la signature d'avant le lot ONC-REPLI (09-12-2026) pour les appelants qui n'ont besoin que des
+      groupes : le banc des stratégies simulées, les épreuves, les mesures.
+    ② CONTEXTE D'APPEL — `BANC_DES_STRATEGIES_SIMULEES` ; les épreuves. Le JUGE n'appelle PAS cette fonction : il appelle
+      `regrouper_en_disant_la_methode`, pour que la méthode retenue voyage avec N jusqu'au verdict.
+    ③ ENTRÉE — Celle de `regrouper_en_disant_la_methode`.
+    ④ CONDITIONS D'ENTRÉE — Celles de `regrouper_en_disant_la_methode`.
+    ⑤ SORTIE — UNE valeur : la liste des groupes (première valeur de `regrouper_en_disant_la_methode`).
+      [rend: 1]
+    ⑥ TRAITEMENT — appeler `regrouper_en_disant_la_methode`, garder sa première valeur.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une seule implémentation du regroupement (R-708 : deux écritures d'une même chose divergent
+      toujours) ; changer la signature aurait demandé de reprendre tous les appelants du banc et des épreuves.
+    ⑨ CE QUI CLOCHE — La méthode (ONC ou repli) est PERDUE ici : un appelant qui rapporte N doit appeler
+      `regrouper_en_disant_la_methode`. Le banc B2 l'appelle encore ainsi : ses tableaux ne disent pas quelles idées
+      sont passées au repli (à consigner au BACKLOG par le Chat).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Celle de `regrouper_en_disant_la_methode`.
+      [sort: non]
+    """
+    return regrouper_en_disant_la_methode(indices, gains, plafond)[0]
+
+
+# LES DEUX MÉTHODES DU NOMBRE D'ESSAIS du Sharpe dégonflé (lot ONC-REPLI, 09-12-2026) : la liste admise vit au contrat,
+# CONTRATS_DES_FICHIERS.METHODES_DU_NOMBRE_D_ESSAIS, lue par l'écrivain (ici) et par le lecteur (le juge).
+METHODE_ONC = "ONC"
+METHODE_REPLI = "REPLI_BONFERRONI"
+
+
+def regrouper_en_disant_la_methode(indices, gains, plafond=None):
+    """Range des versions en groupes de versions semblables PAR L'ALGORITHME DES AUTEURS (ONC), et dit la méthode retenue.
 
     ① RÔLE — Former, à UN SEUL endroit (R-708), les groupes sur lesquels le Sharpe dégonflé mesure N (le nombre de
       groupes) et V (la variance des Sharpe de groupe) : R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` (A-1137,
-      Jean-Luc 29-11-2026 12h43 ; A-1152, Jean-Luc 02-12-2026 13h43, « comme chez les auteurs » ; A-1156, 17h10).
-    ② CONTEXTE D'APPEL — Le juge, avant `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes` ; le banc des
-      stratégies simulées ; les épreuves.
-    ③ ENTRÉE — `indices` : les identifiants des versions envoyées au juge · `gains` : {identifiant : gains quotidiens
-      alignés sur un même calendrier, 70 %} · `plafond` : le plus grand nombre de groupes essayé par le k-moyennes de
-      base ; None (le juge) = ONC_PLAFOND_DES_GROUPES, lu à l'appel ; un entier ≥ nombre de versions − 1 = la
-      référence des auteurs sans plafond (épreuves et mesures seulement).
+      Jean-Luc 29-11-2026 12h43 ; A-1152, Jean-Luc 02-12-2026 13h43, « comme chez les auteurs » ; A-1156, 17h10) ; et
+      DIRE, sans jamais s'arrêter en erreur sur un échec d'ONC, si N vient d'ONC ou du repli prudent (lot ONC-REPLI).
+    ② CONTEXTE D'APPEL — Le juge (`JUGER_UNE_FICHE._donnees_du_sharpe_de_l_envoi`, plafond None), avant
+      `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes` ; `grouper_les_versions_semblables` (le banc, les
+      épreuves).
+    ③ ENTRÉE — `indices` : les identifiants des versions · `gains` : {identifiant : gains quotidiens alignés sur un même
+      calendrier, 70 %} · `plafond` : le plus grand nombre de groupes essayé par le k-moyennes de base ; None (le juge)
+      = ONC_PLAFOND_DES_GROUPES, lu à l'appel, AVEC la règle du repli ; un entier = ONC brut à ce plafond, SANS repli
+      (un entier ≥ nombre de versions − 1 = la référence des auteurs sans plafond : épreuves et mesures seulement).
     ④ CONDITIONS D'ENTRÉE — numpy ; identifiants distincts et comparables entre eux (tri) ; séries de même longueur
       (au moins deux séances), nombres finis.
-    ⑤ SORTIE — UNE valeur : la liste des groupes, chaque groupe étant la liste triée de ses identifiants ; liste triée.
-      Chaque version envoyée est dans UN groupe et un seul.
-      [rend: 1]
-    ⑥ TRAITEMENT — ① identifiants triés (le résultat ne dépend pas de l'ordre reçu) · ② une version dont toutes les
-      valeurs sont égales (aucune opération) n'a pas de corrélation : elle forme un groupe seule · ③ les autres : matrice des corrélations
-      de leurs gains (`numpy.corrcoef`), puis ONC (`_onc`) avec un générateur de graine ONC_GRAINE · ④ LE CONTRÔLE
-      DES DEUX PLAFONDS (lot ONC) : seulement quand `plafond` vaut None ET que le plafond tronque la méthode (plus de
-      ONC_PLAFOND_DES_GROUPES + 1 versions vivantes) : ONC refait au plafond ÷ 2 (arrondi en dessous), même graine ;
-      la partition doit être IDENTIQUE, sinon ValueError « plafond d'ONC insuffisant ».
+    ⑤ SORTIE — TROIS valeurs : la liste des groupes (chaque groupe la liste triée de ses identifiants ; liste triée ;
+      chaque version envoyée dans UN groupe et un seul) ; la méthode, METHODE_ONC ou METHODE_REPLI (les deux mots de
+      CONTRATS_DES_FICHIERS.METHODES_DU_NOMBRE_D_ESSAIS) ; la raison du repli (texte, vide pour ONC).
+      [rend: 3]
+    ⑥ TRAITEMENT — ① identifiants triés (le résultat ne dépend pas de l'ordre reçu) ; doublons ou séries illisibles →
+      ValueError (une donnée fausse n'est pas un échec d'ONC) · ② une version dont toutes les valeurs sont égales
+      (aucune opération) n'a pas de corrélation : elle forme un groupe seule · ③ les autres (« vivantes ») : matrice
+      des corrélations de leurs gains (`numpy.corrcoef`), puis ONC (`_onc`) avec un générateur de graine ONC_GRAINE ·
+      ④ LA RÈGLE DU REPLI (lot ONC-REPLI), seulement quand `plafond` vaut None : si ONC lève une exception (quelle
+      qu'elle soit), OU rend un nombre de groupes ≥ ONC_PLAFOND_DES_GROUPES − 1, chaque version vivante devient son
+      propre groupe (k = nombre de versions, Bonferroni) ; la méthode vaut alors METHODE_REPLI et la raison dit
+      laquelle des deux conditions a joué ; sinon METHODE_ONC et une raison vide. Aucun second passage d'ONC.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — LE DÉFAUT SH-1 (Cowork, RELU de travail-r505-SHARPE, d6de22555, et de travail-r505-B2, ed63253ba,
       02-12-2026) : l'ancien regroupement réunissait les « composantes connexes » du graphe « se ressemblent »
@@ -1810,32 +1850,40 @@ def grouper_les_versions_semblables(indices, gains, plafond=None):
       number of clusters within a correlation matrix ») et annexes A.1-A.2 ; leur section 10 : « ONC extracts from a
       series of backtests the number of effectively uncorrelated trials ». CHOIX DE MÉTHODE tranché par le Chat par
       délégation (A-1160) au lot SHFIX, 02-12-2026 : A-1152 et A-1156 ont choisi « la façon publiée » parce qu'elle se
-      défend et se vérifie ; un regroupement maison sans effet de chaîne (lien complet) aurait été plus simple, mais
-      ne serait pas publié. La ressemblance de la loi (A-791) reste celle de la mise en service ; elle ne forme plus
-      les groupes du Sharpe dégonflé.
+      défend et se vérifie. LA RÈGLE DU REPLI (lot ONC-REPLI, 09-12-2026, décision prise sous la délégation de
+      Jean-Luc du 06-12-2026, sur avis d'expert du 09-12-2026 et mesures) REMPLACE le contrôle des deux plafonds
+      (ONC refait à la moitié du plafond, ValueError « plafond d'ONC insuffisant » si la partition changeait) :
+      MESURÉ sur le banc 2 (240 idées fictives, /tmp/couloir_c/resultats.csv, hors dépôt), ce contrôle levait 26 fois
+      dont 11 sur des partitions justes, et laissait passer 14 partitions effondrées sur 17 ; l'expert : les fusions de
+      familles corrélées à ~0,65 ne sous-estiment pas le nombre d'essais INDÉPENDANTS que compte le Sharpe dégonflé ;
+      le nombre effectif par valeurs propres (Li et Ji, Nyholt), MESURÉ 3 à 14 fois au-dessus du vrai nombre de
+      familles, n'est PAS retenu (pas de max(N_ONC, N_eff)) ; aucun seuil de corrélation interne des groupes (il
+      rejetterait C5). Le repli est le côté sévère : N au plus grand, la barre du Sharpe dégonflé au plus haut.
     ⑨ CE QUI CLOCHE — ① ONC rend toujours au moins DEUX groupes dès que deux versions ou plus ont une corrélation :
       N = 1 n'arrive plus qu'avec une seule version envoyée (propriété de la méthode publiée, ⑨ de `_onc_base`).
       ② LE PLAFOND (lot ONC, 02-12-2026) : sans plafond, ONC_ESSAIS × (m − 2) k-moyennes sur une matrice m × m, coût
       en m⁴ (MESURÉ : 120 versions 16 s, 200 versions 25 à 34 s ; les 2 695 versions de C5 hors de portée). Le juge
       passe donc par ONC_PLAFOND_DES_GROUPES (30 : 2 695 versions en 224 s, mesuré localement). Limite MESURÉE :
-      quand le vrai nombre de groupes dépasse le plafond, ONC s'effondre (N de 2 à 16 pour 60 ou 100 familles) —
-      N sous-estimé, donc verdict plus indulgent ; rien ne le détecte aujourd'hui (BACKLOG, à consigner par le Chat).
-      Avec plus de 31 versions, le résultat plafonné peut différer du résultat sans plafond même quand le plafond ne
-      mord pas : les tirages au hasard ne sont plus les mêmes (la boucle des K est plus courte). LE CONTRÔLE DES DEUX
-      PLAFONDS (④ du traitement) rend cet effondrement BRUYANT : MESURÉ sur 600 versions fictives (24 jeux à plus de 15
-      familles : 24 refus ; 8 jeux à 5 ou 12 familles : 8 acceptés, partitions exactes) ; il refuse aussi, par
-      prudence, des jeux de 16 à 30 groupes que le plafond 30 aurait bien rendus (4 sur 4 à 20 familles). Exiger le
-      même N seulement aurait accepté à tort 2 jeux sur 24 (100 familles : N = 2 aux deux plafonds). C'est une
-      PROPRIÉTÉ MESURÉE, pas une garantie. Coût : un passage de plus, au quart environ du principal. ③ C5 (étude de
-      l'expert du 14-11-2026, etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/rapports_du_11-11-2026/
-      EXPERT_ESSAIS_SEMBLABLES_Sam_14-11-2026.md) : 11 univers presque sans corrélation entre eux, « groupes dont la
-      corrélation moyenne interne ≥ 0.7 : 33 », nombre effectif de 140 à 170 : le contrôle refusera PROBABLEMENT C5
-      (THÉORIQUE — ONC n'a pas été joué sur les versions réelles). ③ Les tableaux des bancs B1 et B2 ont été mesurés avec
-      l'ancien regroupement : à rejouer. ④ Le chevauchement des jours en position (A-791) n'entre plus dans les
-      groupes : les auteurs ne regardent que les corrélations des rendements.
+      quand le vrai nombre de groupes dépasse le plafond, ONC peut s'effondrer (N de 2 à 16 pour 60 ou 100 familles)
+      SANS atteindre le plafond − 1 : le repli ne le voit pas, N est alors sous-estimé et le verdict plus indulgent.
+      L'avis d'expert du 09-12-2026 juge ce cas sans effet pour des familles corrélées à ~0,65 (fusions de familles
+      qui ne sont pas des essais indépendants) ; pour des familles VRAIMENT indépendantes en nombre supérieur au
+      plafond, rien ne le détecte (à consigner au BACKLOG par le Chat). ③ Le repli sur ≥ plafond − 1 s'applique aussi
+      quand le plafond ne tronque pas la méthode (31 versions vivantes ou moins : ONC peut rendre jusqu'à m − 1
+      groupes) : alors chaque version seule, au lieu de m − 1 ou m − 2 groupes — prudent, écart d'un ou deux essais.
+      ④ Toute exception d'ONC déclenche le repli, y compris une faute de programmation : la raison porte son type et
+      son message, rendus visibles au verdict (jamais silencieux), mais une faute de code n'y est pas distinguée d'un
+      échec numérique. ⑤ C5 (étude de l'expert du 14-11-2026, etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/
+      rapports_du_11-11-2026/EXPERT_ESSAIS_SEMBLABLES_Sam_14-11-2026.md) : 11 univers presque sans corrélation entre
+      eux, « groupes dont la corrélation moyenne interne ≥ 0.7 : 33 » — si ONC y rend 29 groupes ou plus, le juge
+      passe au repli (N = nombre de versions vivantes, plusieurs milliers) (THÉORIQUE — ONC n'a pas été joué sur les
+      versions réelles). ⑥ Les tableaux des bancs B1 et B2 ont été mesurés avec l'ancien regroupement : à rejouer.
+      ⑦ Le chevauchement des jours en position (A-791) n'entre plus dans les groupes : les auteurs ne regardent que les
+      corrélations des rendements. ⑧ Le repli ne s'applique pas à un plafond donné explicitement : une exception d'ONC
+      y remonte telle quelle (les épreuves et les mesures veulent ONC brut).
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Boucles bornées (voir `_onc`) ; rend la main, ou lève ValueError (données, ou contrôle des deux
-      plafonds : l'appelant — le juge — doit alors rendre INCONNU, jamais un N).
+    ⑪ TERMINAISON — Boucles bornées (voir `_onc`) ; rend la main, ou lève ValueError pour des DONNÉES fausses
+      (doublons, séries de longueurs différentes ou non finies) — jamais pour un échec d'ONC quand `plafond` vaut None.
       [sort: non]
     """
     import numpy as np
@@ -1843,32 +1891,39 @@ def grouper_les_versions_semblables(indices, gains, plafond=None):
     if len(set(ids)) != len(ids):
         raise ValueError("identifiants de versions en double")
     if not ids:
-        return []
+        return [], METHODE_ONC, ""
     X = np.array([[float(x) for x in gains[i]] for i in ids], dtype=float)
     if X.ndim != 2 or X.shape[1] < 2 or not np.isfinite(X).all():
         raise ValueError("gains : séries de même longueur (≥ 2 séances) et finies exigées")
     constantes = [j for j in range(len(ids)) if not X[j].max() > X[j].min()]
     vivantes = [j for j in range(len(ids)) if j not in constantes]
     groupes = [[ids[j]] for j in constantes]
+    methode, raison = METHODE_ONC, ""
     if vivantes:
         R = np.corrcoef(X[vivantes]) if len(vivantes) > 1 else np.ones((1, 1))
         R = np.clip(R, -1.0, 1.0)
         rng = np.random.default_rng(ONC_GRAINE)
-        controle = plafond is None and len(vivantes) - 1 > ONC_PLAFOND_DES_GROUPES
+        repli_possible = plafond is None
         plafond = ONC_PLAFOND_DES_GROUPES if plafond is None else plafond
-        trouves = _onc(R, plafond, rng)
-        if controle:
-            # lot ONC : LE CONTRÔLE DES DEUX PLAFONDS — le plafond tronque la méthode des auteurs (K jusqu'à m − 1) ;
-            # ONC refait à la moitié du plafond, même graine, doit rendre la MÊME partition, sinon le plafond est
-            # réputé mordre : refus bruyant (ValueError), jamais un N effondré rendu en silence
-            moitie = _onc(R, max(2, ONC_PLAFOND_DES_GROUPES // 2), np.random.default_rng(ONC_GRAINE))
-            if sorted(sorted(g) for g in moitie) != sorted(sorted(g) for g in trouves):
-                raise ValueError("plafond d'ONC insuffisant : %d groupes au plafond %d, %d à sa moitié — le vrai "
-                                 "nombre de groupes dépasse probablement la moitié du plafond : N non mesurable"
-                                 % (len(trouves), ONC_PLAFOND_DES_GROUPES, len(moitie)))
+        # lot ONC-REPLI (09-12-2026) : LA RÈGLE DU REPLI (plafond None seulement) — un échec d'ONC ou un N au plafond − 1
+        # ne sont jamais rendus comme N d'ONC, ni en erreur : chaque version vivante est son propre groupe, et la raison
+        # le dit ; un plafond explicite laisse remonter l'exception (⑨ ⑧)
+        try:
+            trouves = _onc(R, plafond, rng)
+        except Exception as e:   # toute exception d'ONC : le repli, jamais un arrêt (⑨ ④)
+            if not repli_possible:
+                raise
+            trouves = None
+            raison = "ONC a échoué (%s: %s)" % (type(e).__name__, e)
+        if repli_possible and trouves is not None and len(trouves) >= plafond - 1:
+            raison = ("ONC rend %d groupes, au moins le plafond − 1 (%d − 1) : le vrai nombre de groupes peut dépasser "
+                      "le plafond" % (len(trouves), plafond))
+        if raison:
+            methode = METHODE_REPLI
+            trouves = [[i] for i in range(len(vivantes))]
         for g in trouves:
             groupes.append([ids[vivantes[i]] for i in g])
-    return sorted(sorted(g) for g in groupes)
+    return sorted(sorted(g) for g in groupes), methode, raison
 
 
 def mettre_en_service(candidats, table):
