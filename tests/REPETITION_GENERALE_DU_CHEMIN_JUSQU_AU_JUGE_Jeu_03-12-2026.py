@@ -1935,6 +1935,9 @@ SABOTAGES_DU_CODE["@PLAFOND"] = [
 #   l'envoi porte QUATRE versions jouées ; ONC en fait 2 groupes (« BONNE », mesuré), le repli 4. Le contrôle 1 reste
 #   PASSE (probabilité 0,99999999 pour deux versions, mesurée), le verdict VALIDÉE ; la méthode « REPLI_BONFERRONI »
 #   porte une raison qui nomme l'exception (FloatingPointError) ; « BONNE » porte « ONC » et une raison vide.
+#   REFIXÉ AU LOT ONC-ECLATE (09-12-2026, À LA MAIN AVANT le premier lancement, entre 20h20 et 20h44 — bornes lues par outil) : « BONNE » porte « ONC_ECLATE »
+#   et une raison qui contient « ONC rend 2 groupes » (les groupes d'ONC éclatés par les liens de Spearman ; N ≥ 2, le
+#   contrôle 1 reste PASSE : avec 4 groupes d'une version, la barre dégonflée reste très sous le Sharpe ≈ 0,4).
 # LOT M1FUS8 (03-12-2026, fixé À LA MAIN AVANT le premier lancement de ce lot, vers 11h50, heure de Paris lue par outil)
 # — LE GARDE-FOU DE LA GRILLE EST BRANCHÉ (A-1067, R4-1) : « BONNE » NE PEUT PLUS ÊTRE VALIDÉE tant qu'il reste des
 # lignes de l'état (b) de l'inventaire (/home/claude/PLAN_R505/preuves/M1FUS8_INVENTAIRE_GRILLE.md) : verdict NON
@@ -1959,7 +1962,10 @@ VERDICTS_ATTENDUS = {
     "BONNE": {"verdict": 0, "motif": "", "bloquant": "",
               "passe": ("declaration", "annees_d_examen", "regard_unique", "bat_le_hasard", "epoques",
                         "surapprentissage", "sharpe_degonfle", "kelly"),
-              "methode": ("ONC", "")},
+              # lot ONC-ECLATE (09-12-2026, fixé À LA MAIN AVANT le premier lancement, entre 20h20 et 20h44 Paris) : sans plafond, le
+              # juge éclate les groupes d'ONC ; ONC en fait 2 (mesuré au lot ONC-REPLI), la raison le dit ; ancien
+              # attendu : ("ONC", "")
+              "methode": ("ONC_ECLATE", "ONC rend 2 groupes")},
     "REFUSEE": {"verdict": 1, "motif": "", "bloquant": "gain_bat_zero",
                 "passe": ("declaration", "annees_d_examen", "regard_unique"),
                 "raison_contient": ("sharpe_degonfle", "variance des Sharpe des essais = 0.0")},

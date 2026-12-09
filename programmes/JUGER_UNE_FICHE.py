@@ -1765,8 +1765,8 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
       A-1294).
     ④ CONDITIONS D'ENTRÉE — numpy (ONC).
     ⑤ SORTIE — UNE valeur : {versions, jouees, plates, rendements_30 : {version : liste}, groupes : liste de listes
-      (sur les versions JOUÉES), methode_du_nombre_d_essais : « ONC » ou « REPLI_BONFERRONI »,
-      raison_de_la_methode : texte (vide pour ONC), raison : ""}, ou {versions, raison : la phrase} quand une donnée
+      (sur les versions JOUÉES), methode_du_nombre_d_essais : « ONC_ECLATE » ou « REPLI_BONFERRONI » (lot ONC-ECLATE,
+      09-12-2026 : plus jamais « ONC » seul au juge), raison_de_la_methode : texte non vide, raison : ""}, ou {versions, raison : la phrase} quand une donnée
       manque.
       [rend: 1]
     ⑥ TRAITEMENT — ① pour chaque version : son jeu existe ; clôtures {valeur : {date : clôture}} tirées de ses cours ;
@@ -1776,7 +1776,8 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
       et la complétion par des séries plates (`series_de_toutes_les_versions_jouees`) ; alignement sur l'union des
       dates (`aligner_sur_le_calendrier`) · ③ groupes par `regrouper_en_disant_la_methode(versions JOUÉES, gains,
       None)` (plafond ONC_PLAFOND_DES_GROUPES, lu là ; lot ONC-REPLI : un échec d'ONC ou un N au plafond − 1 rend le
-      repli Bonferroni, jamais une erreur) ; la méthode et sa raison sont rendues avec les groupes ; une ValueError
+      repli Bonferroni, jamais une erreur ; lot ONC-ECLATE : sinon les groupes d'ONC éclatés par les liens
+      significatifs, Spearman et chevauchement des jours actifs) ; la méthode et sa raison sont rendues avec les groupes ; une ValueError
       (données des séries fausses) devient la raison.
     ⑦ UNITÉ — Rendements : fraction du capital engagé par séance ; gains des 70 % : euros.
     ⑧ POURQUOI — Les groupes se forment UNE fois par envoi (ONC coûte jusqu'à 224 s à 2 695 versions, mesuré au lot
@@ -1824,7 +1825,7 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
     cal = sorted({d for v in jouees for d in par_version[v]})
     gains = {v: KR.aligner_sur_le_calendrier(par_version[v], cal) for v in jouees}
     try:
-        # lot ONC-REPLI (09-12-2026) : la MÉTHODE de N (ONC ou repli Bonferroni) et sa raison voyagent avec les groupes
+        # lots ONC-REPLI et ONC-ECLATE (09-12-2026) : la MÉTHODE de N (ONC éclaté ou repli Bonferroni) et sa raison voyagent avec les groupes
         groupes, methode, r_methode = KR.regrouper_en_disant_la_methode(list(jouees), gains, None)
     except ValueError as e:
         return {"versions": versions, "raison": "groupes des versions non formés (données des séries : le contrôle 1 "

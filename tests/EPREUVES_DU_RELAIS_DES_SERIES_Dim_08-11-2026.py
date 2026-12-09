@@ -673,7 +673,9 @@ def tour(racine):
             ⑤ SORTIE — UNE valeur : la première place (texte). [rend: 1]
             ⑥ TRAITEMENT — charge de chaque place : « … places p+n » charge n places à partir de p (en tournant, n borné à
               PLACES_LONGUES) ; un autre titre est ignoré ; la fenêtre de min(w, PLACES_LONGUES) places
-              consécutives de plus petite charge, la première en cas d'égalité.
+              consécutives de plus petite charge ; à charge égale, celle dont la PREMIÈRE place est la moins chargée
+              (CHOISIR_LES_PLACES du fabricant, pièce du RÉPARTITEUR DE TRAVAUX nommé par Jean-Luc le 09-12-2026) ;
+              à égalité encore, la première.
             ⑦ UNITÉ — Un numéro de place.
             ⑧ POURQUOI — Une seconde écriture, indépendante, du même choix : l'épreuve compare deux calculs.
             ⑨ CE QUI CLOCHE — —
@@ -688,7 +690,8 @@ def tour(racine):
                         charge[(int(m.group(1)) - 1 + i) % M + 1] += 1
             w = max(1, min(w, M))
             sommes = [sum(charge[(q - 1 + i) % M + 1] for i in range(w)) for q in range(1, M + 1)]
-            return str(sommes.index(min(sommes)) + 1)
+            couples = [(sommes[q - 1], charge[q]) for q in range(1, M + 1)]
+            return str(couples.index(min(couples)) + 1)
 
         def accepte(nom, premiere, nombre, c, o, appels):
             """Range parmi les cas faux une demande qui n'est pas lancée, une fois, sur les places attendues.
@@ -795,6 +798,16 @@ def tour(racine):
                 faux.append(f"{nom} : l'oracle rend {attendue}, la valeur écrite à la main {a_la_main}")
             accepte(nom, attendue, hl, *relayer("main", [(NOM, DHL)], en_cours=json.dumps(
                 {os.path.basename(F.CIRCUIT_SERIES): [passage(x) for x in titres]})))
+        # Q10 (09-12-2026, CHOISIR_LES_PLACES) : SITUATION RECONSTITUÉE de la mesure du 09-12-2026 à 16h05 — 6 places
+        # occupées (1 à 6), 12 libres, un passage de 47 jobs pour 18 places : toutes les fenêtres ont la même somme ;
+        # l'ancien choix rendait la place 1 (occupée), où le job « preparer » a attendu environ 30 minutes. Attendu : la
+        # première place LIBRE, 7 (valeur écrite à la main, confrontée à l'oracle).
+        attendue = attendu_premiere(["Epreuves longues d'un tenant places 1+6"], 47)
+        if attendue != "7":
+            faux.append(f"Q10 : l'oracle rend {attendue}, la valeur écrite à la main 7")
+        accepte("Q10 47 jobs pour 18 places, places 1 à 6 prises : la première place choisie est libre (7)", "7", "47",
+                *relayer("main", [(NOM, b"serie=HL\nparts_hl=47\n")], en_cours=json.dumps(
+                    {os.path.basename(F.CIRCUIT_SERIES): [passage("Epreuves longues d'un tenant places 1+6")]})))
         # Q8 : les titres sont lus dans les TROIS circuits (une demande d'épreuves voit la série en cours)
         if len(table.get("epreuves_longues") or {}) >= 1:
             code0 = list(table["epreuves_longues"])[0]
@@ -1127,7 +1140,8 @@ SABOTAGES = {
             [ ! -s "$D/passages" ] || { echo "::error::DEMANDE REFUSEE : passage(s) en cours ou en attente"; exit 1; }
             M=""" + str(PLACES_LONGUES) + """''')],
     "S74_relais_toujours_premiere_place_1": [
-        (FABRICANT, '''if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ]; then''', '''if [ -z "$meilleure" ]; then''')],
+        (FABRICANT, '''if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ] || { [ "$somme" -eq "$meilleure" ] && [ "$tete" -lt "$tete_meilleure" ]; }; then''',
+         '''if [ -z "$meilleure" ]; then''')],
     "S75_relais_places_non_transmises_aux_series": [
         (FABRICANT, '''+ """ -f "premiere_place=$PREMIERE" -f "nombre_de_places=$NOMBRE" || { echo "::error::le circuit des series''',
          '''+ """ || { echo "::error::le circuit des series''')],
@@ -1203,6 +1217,8 @@ SABOTAGES = {
     "S46_circuit_sans_permissions_admis_N9": [(FABRICANT, '        if not re.search(r"^permissions:", texte, re.M):   # N9',
                                                '        if False:   # N9')],
     "S47_casse_de_la_permission_non_vue_N11": [(FABRICANT, 'write\\b|\\bwrite-all\\b""", re.I)', 'write\\b|\\bwrite-all\\b""")')],
+    "S80_choix_sans_la_premiere_place_libre_09_12": [
+        (FABRICANT, ' || { [ "$somme" -eq "$meilleure" ] && [ "$tete" -lt "$tete_meilleure" ]; }', "")],
     "S37_relais_ne_compte_que_in_progress_C1_de_Cowork": [
         (FABRICANT, 'select(.status != "completed")', 'select(.status == "in_progress")')],
 }
@@ -1220,7 +1236,7 @@ def main():
     ⑩ EFFET — Fiche en tête. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     faux = tour(DEPOT)
-    print("Z0 programmes tels quels : " + ("T0, V0 à V5, V7, P01 à P28, P30, P31, P33, P34, P36, E0 à E8, X0 à X13, Q1 à Q9, G5, L1 à L3, F0 à F14, A0 à A14, R1 à R8, V6, P29, G1 à G4 conformes" if not faux else
+    print("Z0 programmes tels quels : " + ("T0, V0 à V5, V7, P01 à P28, P30, P31, P33, P34, P36, E0 à E8, X0 à X13, Q1 à Q10, G5, L1 à L3, F0 à F14, A0 à A14, R1 à R8, V6, P29, G1 à G4 conformes" if not faux else
                                             "FAUX " + " | ".join(faux)))
     code = 1 if faux else 0
     choix = [a.split("=", 1)[1].split(",") for a in sys.argv[1:] if a.startswith("--saboter=")]

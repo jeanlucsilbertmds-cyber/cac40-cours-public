@@ -48,7 +48,8 @@ ONC_PLAFOND_DES_GROUPES donné EXPLICITEMENT · ④bis `_donnees_du_sharpe_de_l_
 même des deux côtés) : sur ce matériau, le code de base (A) refuse (« plafond d'ONC insuffisant », contrôle des deux
 plafonds) ; depuis le lot ONC-REPLI (09-12-2026) ce contrôle est retiré et B rend des groupes : ④bis est donc HORS de
 l'égalité, et B y est confronté à ④ de B (méthode « ONC » : les mêmes groupes ; « REPLI_BONFERRONI » : chaque version
-seule, avec une raison). Deux vides égaux ne prouvent rien : ①, ②, ③ et ④ doivent être MESURÉS (k entier, PBO,
+seule, avec une raison ; « ONC_ECLATE », lot ONC-ECLATE du 09-12-2026 : chaque groupe inclus dans un groupe de ④, au
+moins autant de groupes, la raison donne le compte d'ONC). Deux vides égaux ne prouvent rien : ①, ②, ③ et ④ doivent être MESURÉS (k entier, PBO,
 groupes, une plate), sinon Z0 rougit.
 EXIGENCE : les octets JSON de A et de B sont ÉGAUX (①, ②, ③, ④) ; ④bis de B est mesuré et dit sa méthode.
 
@@ -638,14 +639,23 @@ def juger(octets_a, octets_b, rapide):
         # ④bis (lot ONC-REPLI, 09-12-2026) : la porte ne refuse plus ce matériau ; elle rend des groupes et DIT la
         # méthode — « ONC » : les groupes de ④ (même plafond, même graine, même premier passage) ; « REPLI_BONFERRONI » :
         # chaque version jouée seule, avec une raison. Jamais une raison de refus, jamais une méthode muette.
+        # LOT ONC-ECLATE (09-12-2026) : « ONC_ECLATE » — chaque groupe de B est INCLUS dans un groupe de ④ (ONC brut au
+        # plafond), il y en a au moins autant, et la raison donne le compte d'ONC sur les versions VIVANTES (« ONC rend
+        # <groupes de ④ moins les plates> groupes » : une version plate forme son groupe hors d'ONC).
         d4 = (b.get("hors_eq") or {}).get("4bis_donnees_du_sharpe_de_l_envoi") or {}
         g4b = b["eq"]["4_groupes_hors_30"].get("groupes") or []
         meth = d4.get("methode_du_nombre_d_essais")
         seuls = sorted([v] for g in g4b for v in g)
+        d4g = d4.get("groupes") or []
+        affine = (sorted(v for g in d4g for v in g) == sorted(v for g in g4b for v in g) and len(d4g) >= len(g4b)
+                  and all(any(set(g) <= set(h) for h in g4b) for g in d4g))
         bon4 = (not d4.get("raison") and bool(d4.get("groupes"))
                 and ((meth == "ONC" and d4.get("groupes") == g4b and d4.get("raison_de_la_methode") == "")
                      or (meth == "REPLI_BONFERRONI" and d4.get("groupes") == seuls
-                         and bool(d4.get("raison_de_la_methode")))))
+                         and bool(d4.get("raison_de_la_methode")))
+                     or (meth == "ONC_ECLATE" and affine
+                         and ("ONC rend %d groupes" % (len(g4b) - (b["eq"]["4_groupes_hors_30"].get("plates") or 0)))
+                         in str(d4.get("raison_de_la_methode")))))
         vert &= bon4
         lignes.append("  %s 4bis porte du juge (B) : groupes %d, méthode %s%s · raison %r" % (
             "VERT " if bon4 else "ROUGE", len(d4.get("groupes") or []), meth,

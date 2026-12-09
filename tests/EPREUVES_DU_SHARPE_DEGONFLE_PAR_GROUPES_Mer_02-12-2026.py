@@ -574,7 +574,10 @@ def e9(CE):
     (h) un cas NATUREL : 90 versions, 30 familles de 3 (graine 1, bruit 0,3) → ONC rend 30 groupes ≥ 29 → repli,
     90 groupes, la raison dit « 30 groupes » ; calibrage : au plafond explicite 30, ONC brut rend les 30 familles
     exactement ; (i) `grouper_les_versions_semblables` rend la première valeur de `regrouper_en_disant_la_methode` ;
-    (j) les deux mots de la méthode sont ceux du contrat (METHODES_DU_NOMBRE_D_ESSAIS) · ⑦ — · ⑧ mission du lot ONC,
+    (j) les trois mots de la méthode sont ceux du contrat (METHODES_DU_NOMBRE_D_ESSAIS). LOT ONC-ECLATE (09-12-2026) :
+    sans plafond donné, la méthode attendue en (a), (d) et (g) est « ONC_ECLATE » (les groupes d'ONC éclatés par les liens
+    de Spearman significatifs, jamais moins), sa raison donne le compte d'ONC ; (b) lit ce compte ; l'éclatement
+    lui-même est éprouvé par tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py · ⑦ — · ⑧ mission du lot ONC,
     points 4 et 5 ; lot ONC-REPLI ; R-731 · ⑨ (g) simule ONC : la borne est éprouvée sur la règle, pas sur un jeu où
     ONC rendrait 28 ou 29 groupes de lui-même · ⑩ remplace la constante, `_onc_base` ou `_onc` le temps d'un appel,
     remis même en cas d'erreur · ⑪ rend. [sort: non]"""
@@ -600,17 +603,20 @@ def e9(CE):
     finally:
         CE._onc_base = base
     p = CE.ONC_PLAFOND_DES_GROUPES
-    ok("E9a plafond de la constante (%r) : les 12 familles exactement, méthode ONC, raison vide ; la base reçoit "
-       "d'abord la constante" % p, gr == familles and meth == "ONC" and raison == "" and vus_none[:1] == [p],
+    ok("E9a plafond de la constante (%r) : les 12 familles exactement, méthode ONC_ECLATE (lot ONC-ECLATE), la raison "
+       "donne les deux comptes ; la base reçoit d'abord la constante" % p, gr == familles and meth == "ONC_ECLATE"
+       and "ONC rend 12 groupes" in raison and "éclatés en 12" in raison and vus_none[:1] == [p],
        (len(gr), meth, raison, vus_none[:6]))
     garde = CE.ONC_PLAFOND_DES_GROUPES
     try:
         CE.ONC_PLAFOND_DES_GROUPES = 10
-        bas_g, bas_m, _r = CE.regrouper_en_disant_la_methode(ids, gains)
+        bas_g, bas_m, bas_r = CE.regrouper_en_disant_la_methode(ids, gains)
     finally:
         CE.ONC_PLAFOND_DES_GROUPES = garde
-    ok("E9b calibrage : la constante abaissée à 10 fait mordre le plafond (les 12 familles ne sont plus rendues par "
-       "ONC : effondrement ou repli)", not (bas_g == familles and bas_m == "ONC"), (len(bas_g), bas_m))
+    # lot ONC-ECLATE : l'éclatement peut rendre les 12 familles même quand ONC s'effondre ; le calibrage se lit donc sur
+    # le compte d'ONC AVANT éclatement, écrit dans la raison (ou sur le repli)
+    ok("E9b calibrage : la constante abaissée à 10 fait mordre le plafond (ONC ne rend plus 12 groupes : effondrement "
+       "ou repli)", bas_m == "REPLI_BONFERRONI" or "ONC rend 12 groupes" not in bas_r, (len(bas_g), bas_m, bas_r[:90]))
     ok("E9c sans plafond donné, EXACTEMENT les appels de la base du plafond explicite (plus de passage à la moitié)",
        vus_none == vus_explicite and len(vus_none) >= 1, (vus_none[:8], vus_explicite[:8]))
     ids2, gains2, familles2 = _familles_fictives(np, 120, 20, 200, 1, 0.6)
@@ -620,7 +626,8 @@ def e9(CE):
     except Exception as x:   # l'ancienne règle levait ValueError ici : un ROUGE dit, jamais un arrêt
         g2, m2, r2, leve = [], None, "", "%s: %s" % (type(x).__name__, x)
     ok("E9d 120 versions, 20 familles (refusé par l'ancien contrôle des deux plafonds) : la partition d'ONC est rendue, "
-       "20 familles exactement, méthode ONC, sans erreur", not leve and g2 == familles2 and m2 == "ONC" and r2 == "",
+       "20 familles exactement, méthode ONC_ECLATE, sans erreur", not leve and g2 == familles2 and m2 == "ONC_ECLATE"
+       and "ONC rend 20 groupes" in r2,
        (leve[:120], len(g2), m2, r2[:80]))
     moitie = CE.grouper_les_versions_semblables(ids2, gains2, CE.ONC_PLAFOND_DES_GROUPES // 2)
     ok("E9e calibrage de E9d : au plafond 15 (l'ancienne moitié) la partition DIFFÈRE (le jeu est « instable »), au "
@@ -665,8 +672,11 @@ def e9(CE):
         g29, m29, r29 = CE.regrouper_en_disant_la_methode(ids, gains)
     finally:
         CE._onc = vrai_onc
-    ok("E9g borne : %d groupes (plafond − 2) → ONC, rendus tels quels" % (p - 2), m28 == "ONC" and len(g28) == p - 2
-       and r28 == "", (m28, len(g28), r28[:80]))
+    # lot ONC-ECLATE : sous la borne, les groupes d'ONC sont ÉCLATÉS (jamais moins) ; la partition simulée ici coupe
+    # chaque famille en morceaux sans lien entre eux : l'éclatement les sépare, d'où plus de 28 groupes
+    ok("E9g borne : %d groupes (plafond − 2) → pas de repli, ONC_ECLATE, au moins %d groupes, la raison dit « ONC rend %d "
+       "groupes »" % (p - 2, p - 2, p - 2), m28 == "ONC_ECLATE" and len(g28) >= p - 2
+       and ("ONC rend %d groupes" % (p - 2)) in r28, (m28, len(g28), r28[:80]))
     ok("E9g' borne : %d groupes (plafond − 1) → REPLI_BONFERRONI, 60 groupes d'une version" % (p - 1),
        m29 == "REPLI_BONFERRONI" and len(g29) == 60 and all(len(g) == 1 for g in g29) and "%d groupes" % (p - 1) in r29,
        (m29, len(g29), r29[:100]))
@@ -679,8 +689,9 @@ def e9(CE):
        CE.grouper_les_versions_semblables(ids3, gains3, 30) == familles3)
     ok("E9i `grouper_les_versions_semblables` = première valeur de `regrouper_en_disant_la_methode`",
        CE.grouper_les_versions_semblables(ids3, gains3) == g3 and CE.grouper_les_versions_semblables(ids, gains) == gr)
-    ok("E9j les deux mots de la méthode sont ceux du contrat", (CE.METHODE_ONC, CE.METHODE_REPLI)
-       == tuple(CT.METHODES_DU_NOMBRE_D_ESSAIS), CT.METHODES_DU_NOMBRE_D_ESSAIS)
+    ok("E9j les trois mots de la méthode sont ceux du contrat (lot ONC-ECLATE)",
+       (CE.METHODE_ONC, CE.METHODE_REPLI, CE.METHODE_ECLATE) == tuple(CT.METHODES_DU_NOMBRE_D_ESSAIS),
+       CT.METHODES_DU_NOMBRE_D_ESSAIS)
 
 
 def e10(racine, J):
@@ -690,7 +701,8 @@ def e10(racine, J):
     fictif (3 versions, 3 groupes, méthode REPLI_BONFERRONI) : la mesure porte la méthode et la raison ; (b) la grille
     (cas 2) garde la méthode et la raison dans le `detail` du contrôle 1, à côté de `nombre_d_essais` ; (c) une mesure
     SANS ces champs (ancien chemin, mesures fabriquées) reste décidée ; (d) méthode hors contrat, repli sans raison,
-    ONC avec raison, un champ sur deux → INCONNU, la raison dit l'écart · ⑦ fractions · ⑧ lot ONC-REPLI : « rien de
+    ONC avec raison, un champ sur deux, ONC_ECLATE sans raison (lot ONC-ECLATE) → INCONNU, la raison dit l'écart ;
+    ONC_ECLATE avec raison → gardée · ⑦ fractions · ⑧ lot ONC-REPLI : « rien de
     silencieux » · ⑨ le chemin réel `_donnees_du_sharpe_de_l_envoi` → envoi est éprouvé par
     tests/EPREUVES_DES_SERIES_EN_MORCEAUX_Sam_05-12-2026.py (④bis) et la répétition générale (envoi « PLAFOND ») ·
     ⑩ — · ⑪ rend. [sort: non]"""
@@ -722,11 +734,16 @@ def e10(racine, J):
     c = c1(dict(base_m, methode_du_nombre_d_essais="ONC", raison_de_la_methode=""))
     ok("E10b' méthode ONC, raison vide : gardée", c["etat"] == "PASSE"
        and (c.get("detail") or {}).get("methode_du_nombre_d_essais") == "ONC", c)
+    c = c1(dict(base_m, methode_du_nombre_d_essais="ONC_ECLATE", raison_de_la_methode="ONC rend 2 groupes ; éclatés en 2"))
+    ok("E10b'' méthode ONC_ECLATE avec ses deux comptes : gardée (lot ONC-ECLATE)", c["etat"] == "PASSE"
+       and (c.get("detail") or {}).get("methode_du_nombre_d_essais") == "ONC_ECLATE", c)
     c = c1(base_m)
     ok("E10c une mesure sans les champs facultatifs reste décidée (PASSE), sans méthode inventée", c["etat"] == "PASSE"
        and "methode_du_nombre_d_essais" not in (c.get("detail") or {}), c)
     for nom, mes, mot in (("méthode hors contrat", dict(rep, methode_du_nombre_d_essais="NEFF"), "HORS CONTRAT"),
                           ("repli sans raison", dict(rep, raison_de_la_methode="  "), "SANS raison"),
+                          ("éclatement sans raison", dict(rep, methode_du_nombre_d_essais="ONC_ECLATE",
+                                                          raison_de_la_methode=""), "SANS raison"),
                           ("ONC avec une raison", dict(rep, methode_du_nombre_d_essais="ONC"), "avec une raison"),
                           ("un champ sur deux", dict(base_m, methode_du_nombre_d_essais="ONC"), "en partie")):
         c = c1(mes)

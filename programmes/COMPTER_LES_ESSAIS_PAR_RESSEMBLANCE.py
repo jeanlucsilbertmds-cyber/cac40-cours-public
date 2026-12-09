@@ -37,7 +37,8 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
   « EssaisRessemblance » de tests/LANCEMENT_DES_EPREUVES.json). DESTINÉ au juge (contrôle 1 de l'étape 5, le Sharpe
   dégonflé, programmes/MODULE_SHARPE_DEGONFLE.py — depuis A-1152 du 02-12-2026, N = le nombre de GROUPES formés par
   `regrouper_en_disant_la_methode` — algorithme ONC des auteurs depuis le lot SHFIX, repli Bonferroni depuis le lot
-  ONC-REPLI —, et non plus k) et à la mise
+  ONC-REPLI, groupes d'ONC éclatés par les liens significatifs (Spearman et chevauchement des jours actifs) depuis le
+  lot ONC-ECLATE —, et non plus k) et à la mise
   en service (étape 6 ⑤) quand la courbe du compte au jour le jour de chaque version existera (A-1071, lot W2b du plan R505) : AUCUN programme du circuit ne
   l'appelle encore. Il exige numpy, que le circuit du soir n'installe pas.
 ③ ENTRÉE — Voir chaque fonction ; la ligne de commande ci-dessus.
@@ -1459,7 +1460,8 @@ ONC_ITERATIONS = 300  # plafond des itérations de Lloyd d'un k-moyennes (il s'a
 # 06-12-2026, avis d'expert du 09-12-2026) : mesuré sur le banc 2 (240 idées fictives), il levait 26 fois dont 11 sur
 # des partitions justes, et laissait passer 14 effondrements sur 17. Depuis : N = groupes d'ONC au plafond ; si ONC lève
 # ou rend au moins ce plafond − 1 groupes, REPLI : chaque version vivante est son propre groupe (Bonferroni) —
-# `regrouper_en_disant_la_methode`, ⑥ ④.
+# `regrouper_en_disant_la_methode`, ⑥ ④. L'effondrement SOUS le plafond (60 versions indépendantes → 2 groupes, défaut
+# ONC-2 du 09-12-2026) est traité par l'éclatement du lot ONC-ECLATE (`eclater_les_groupes`, ⑥ ⑤ du regroupement).
 ONC_PLAFOND_DES_GROUPES = 30
 
 
@@ -1780,6 +1782,271 @@ def _onc(R, plafond, rng):
     return neufs if q_neuve > q_reprise else groupes
 
 
+# LOT ONC-ECLATE (09-12-2026) : le risque global des liens entre versions n'est PLUS écrit ici (R-708, « deux écritures
+# d'une même chose divergent toujours ») : `regrouper_en_disant_la_methode` le lit à la loi par `risque_global`, sur la
+# racine du dépôt qui porte ce programme (réparation R-a, avis du superviseur R-759 du 09-12-2026 vers 21h).
+RACINE_DU_PROGRAMME = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def _rangs_moyens(X):
+    """Rend, ligne par ligne, les rangs de X, les ex aequo recevant la moyenne de leurs rangs.
+
+    ① RÔLE — Préparer la corrélation de SPEARMAN (corrélation de Pearson des rangs) de `liens_significatifs`.
+    ② CONTEXTE D'APPEL — `liens_significatifs`.
+    ③ ENTRÉE — `X` : tableau numpy m × T de nombres finis.
+    ④ CONDITIONS D'ENTRÉE — numpy ; T ≥ 1.
+    ⑤ SORTIE — UNE valeur : tableau m × T de rangs de 1 à T (flottants ; des ex aequo partagent leur rang moyen).
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque ligne : tri stable ; les valeurs égales forment un bloc ; chaque bloc reçoit la moyenne
+      de ses rangs (premier + dernier) ÷ 2.
+    ⑦ UNITÉ — Un rang, sans unité.
+    ⑧ POURQUOI — Les gains d'une version sont CREUX (C5 : médiane 91 % de jours sans opération, mesure du superviseur
+      du 09-12-2026) : tous les jours à zéro sont ex aequo ; le rang moyen est la convention de la corrélation de
+      Spearman avec ex aequo.
+    ⑨ CE QUI CLOCHE — Boucle Python sur les lignes : environ m tris de T valeurs (2 450 × 407 : de l'ordre de la
+      seconde, non mesuré à part).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucle bornée par m ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    m, T = X.shape
+    rangs = np.empty((m, T), dtype=float)
+    for i in range(m):
+        ordre = np.argsort(X[i], kind="mergesort")
+        trie = X[i][ordre]
+        debut_de_bloc = np.r_[True, trie[1:] != trie[:-1]]
+        bloc = np.cumsum(debut_de_bloc) - 1
+        premiers = np.flatnonzero(debut_de_bloc)
+        derniers = np.r_[premiers[1:], T] - 1
+        moyen = (premiers + derniers) / 2.0 + 1.0
+        rangs[i, ordre] = moyen[bloc]
+    return rangs
+
+
+def _liens_de_spearman(X, risque):
+    """Rend la matrice des liens de SPEARMAN : deux versions sont liées si leur corrélation de rangs est significativement > 0.
+
+    ① RÔLE — Le premier des deux tests d'un lien (lot ONC-ECLATE) : la corrélation de Spearman des gains, z de Fisher,
+      au risque global `risque` pour l'ensemble des paires (Bonferroni). `liens_significatifs` n'en garde que les liens
+      AUSSI significatifs par le chevauchement des jours actifs (réparation R-a).
+    ② CONTEXTE D'APPEL — `liens_significatifs` ; les épreuves tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py
+      (E6 : propriété « les liens R-a sont un sous-ensemble de ceux-ci », calibrages des bancs nuls).
+    ③ ENTRÉE — `X` : tableau numpy m × T des gains des versions vivantes (aucune ligne constante) · `risque` : le risque
+      global des liens, une probabilité dans ]0, 1[ (lue à la loi par l'appelant, jamais écrite ici).
+    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis ; aucune ligne constante (une ligne constante n'a pas de rang
+      variable : sa corrélation serait indéfinie, et la comparaison d'un NaN rend « pas de lien »).
+    ⑤ SORTIE — UNE valeur : tableau booléen m × m, symétrique, diagonale fausse.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① m < 2 ou T ≤ 3 → aucun lien (la statistique exige T − 3 > 0) · ② rangs moyens de chaque ligne
+      (`_rangs_moyens`), corrélation de Pearson des rangs = Spearman (`numpy.corrcoef`) · ③ z de Fisher :
+      atanh(ρs) × √(T − 3) (formule de la décision du 09-12-2026), ρs borné à ± (1 − 1e-12) · ④ seuil : le quantile
+      1 − risque ÷ P de la loi normale, P = m(m − 1) ÷ 2 paires (unilatéral : seule une ressemblance POSITIVE lie deux
+      essais) · ⑤ lien si z > seuil ; diagonale fausse.
+    ⑦ UNITÉ — Corrélation sans unité ; risque : probabilité.
+    ⑧ POURQUOI — DÉFAUT ONC-2 (RELU de Cowork, 09-12-2026 18h55) : sur 60 versions INDÉPENDANTES, ONC rend 2 groupes
+      (il n'essaie jamais K = 1 et coupe le bruit en deux paquets ; corrélation interne mesurée 0,008), et la meilleure
+      de 60 versions de pur hasard passait le Sharpe dégonflé (0,954 avec N = 2 contre 0,485 avec N = 60, mesure de
+      Cowork). Bailey et López de Prado (2014) comptent N ESSAIS INDÉPENDANTS : deux versions sans lien sont deux
+      essais. Le lien est un test CONTRE ZÉRO, de seuil CALCULÉ par le risque global et le nombre de paires — pas un
+      seuil de corrélation choisi. SPEARMAN ET NON PEARSON (condition du superviseur R-759 du 09-12-2026) : sur des
+      gains creux, le z de Fisher de Pearson est faux — mesure du superviseur sur un banc nul de 2 000 séries (9 % de
+      jours actifs, loi de Student à 3 degrés) : 2 881 faux liens au seuil Bonferroni avec Pearson pour 0,05 attendu,
+      2 avec Spearman. DEPUIS LA RÉPARATION R-a, le chevauchement retire aussi ces faux liens de Pearson sur des séries
+      creuses ; Spearman reste nécessaire sur des séries DENSES à queues épaisses, où le chevauchement est forcé et ne
+      filtre rien — MESURÉ au lot (09-12-2026, 400 séries nulles × 407 séances, Student 2,5 degrés, graines 1 / 2 / 3) :
+      Pearson 28 / 30 / 23 faux liens, Spearman 0 / 0 / 0 (épreuve E6.8).
+    ⑨ CE QUI CLOCHE — ① SEUL, CE TEST EST INDULGENT SUR DES SÉRIES TRÈS CREUSES : la loi du z de Fisher pour Spearman
+      est asymptotique et tombe quand presque tous les jours sont ex aequo à zéro. MESURÉ AU LOT (09-12-2026, avant
+      20h50) : 400 séries nulles de 407 séances (graine 7) : 586 faux liens à 1 % de jours actifs (N = 40 au lieu de
+      400), 115 à 2 % (N = 297), 27 à 3 % (N = 376), 4 à 5 % (N = 397), 1 à 9 %, pour 0,05 attendu ; C5 permuté (marges
+      réelles) : 17 à 18 faux liens (mesure de l'auteur du lot) ; dans C5, 415 versions sur 2 450 (17 %) ont au plus
+      20 jours actifs sur 407. C'est pourquoi `liens_significatifs` exige AUSSI le chevauchement (réparation R-a).
+      ② Deux matrices m × m de plus (rangs corrélés, z) : à 10 000 versions, environ 800 Mo chacune, non mesuré.
+      ③ La variance de Fieller, Hartley et Pearson (1957) pour le z de Spearman (diviser T − 3 par 1,06) n'est PAS
+      appliquée — MESURÉ au lot (banc nul ci-dessus, 1 / 2 / 3 % de jours actifs) : 549 / 103 / 21 faux liens au lieu
+      de 586 / 115 / 27, sans effet utile ; question CLOSE (décision du superviseur R-759 du 09-12-2026 vers 21h).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    m, T = X.shape
+    liens = np.zeros((m, m), dtype=bool)
+    if m < 2 or T <= 3:
+        return liens
+    with np.errstate(invalid="ignore", divide="ignore"):
+        rs = np.corrcoef(_rangs_moyens(X))
+    rs = np.clip(rs, -1.0 + 1e-12, 1.0 - 1e-12)
+    z = np.arctanh(rs) * np.sqrt(T - 3)
+    seuil = NormalDist().inv_cdf(1.0 - risque / (m * (m - 1) / 2.0))
+    liens = z > seuil
+    np.fill_diagonal(liens, False)
+    return liens
+
+
+def chevauchement_minimal(a, b, T, seuil):
+    """Rend M(a, b) : le plus petit nombre de jours actifs COMMUNS que le hasard n'atteint qu'avec une probabilité < seuil.
+
+    ① RÔLE — Le second test d'un lien (réparation R-a du lot ONC-ECLATE) : deux versions actives `a` et `b` jours sur
+      `T` séances, leurs jours actifs placés au hasard (jours permutés), ont un nombre de jours communs de loi
+      HYPERGÉOMÉTRIQUE ; M est le plus petit k tel que P(au moins k jours communs) < `seuil`.
+    ② CONTEXTE D'APPEL — `liens_significatifs` (une fois par couple distinct de nombres de jours actifs) ; l'épreuve E6
+      (confrontation à un calcul exact en fractions sur de petits cas).
+    ③ ENTRÉE — `a`, `b` : nombres de jours actifs (entiers de 0 à T) · `T` : nombre de séances (entier ≥ 1) ·
+      `seuil` : la probabilité à ne pas atteindre (dans ]0, 1[ ; `liens_significatifs` passe risque ÷ P).
+    ④ CONDITIONS D'ENTRÉE — 0 ≤ a ≤ T, 0 ≤ b ≤ T, entiers.
+    ⑤ SORTIE — UNE valeur : un entier. 0 quand le chevauchement est FORCÉ (le plus petit et le plus grand chevauchement
+      possibles sont égaux : il ne dit rien, le test ne s'applique pas) ; min(a, b) + 1 (inatteignable : aucun lien
+      possible) quand même le chevauchement total n'est pas assez rare ; sinon le M cherché.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① bornes du chevauchement : de max(0, a + b − T) à min(a, b) ; égales → 0 · ② logarithme de chaque
+      probabilité, log C(a, k) + log C(T − a, b − k) − log C(T, b) (`math.lgamma`, calcul exact, sans scipy) ·
+      ③ queues P(≥ k) cumulées depuis le haut en logarithmes (`numpy.logaddexp.accumulate`) · ④ le premier k dont la
+      queue est < seuil ; aucun → min(a, b) + 1.
+    ⑦ UNITÉ — Un nombre de séances.
+    ⑧ POURQUOI — Les faux liens de Spearman sur des séries très creuses (⑨ ① de `_liens_de_spearman`) viennent de
+      quelques jours actifs qui tombent ensemble par hasard ; le superviseur R-759 (09-12-2026 vers 21h, réparation
+      jugée DE FOND) exige que le chevauchement lui-même dépasse le hasard, au même risque Bonferroni. Calculé
+      EXACTEMENT par paire de nombres (a, b), pas par une approximation : le seuil est très petit (0,05 ÷ 3 000 025
+      paires pour C5, environ 1,7e-8). Le cas FORCÉ (une version active toutes les séances) rend 0 : la décision ne le
+      traite pas — sans cette exception, deux familles DENSES (aucun jour à zéro) ne seraient jamais liées (12 × 5
+      denses → 60 groupes au lieu de 12), alors que Spearman y est fiable ; écart à la décision DIT au A_RELIRE.
+    ⑨ CE QUI CLOCHE — ① Les permutations supposent les jours INTERCHANGEABLES ; des jours actifs groupés par régime de
+      marché gonflent le chevauchement réel : M reste alors côté INDULGENT par rapport au vrai, jamais en dessous
+      d'aujourd'hui (les liens retenus sont un sous-ensemble des liens de Spearman). ② Effet de seuil près du cas
+      forcé : une version active 404 jours sur 407 n'est presque jamais liée (il faudrait que ses 3 jours inactifs
+      coïncident), une active 407 jours l'est par Spearman seul — écart côté SÉVÈRE, non mesuré sur C5 (aucune version
+      de C5 n'est active plus de 77 % des séances, mesuré au témoin). ③ Logarithmes en flottants : un k dont la queue
+      est à quelques ulp du seuil peut basculer ; sans effet mesuré.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucle bornée par min(a, b) − max(0, a + b − T) + 1 ≤ T + 1 termes ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    bas, haut = max(0, a + b - T), min(a, b)
+    if bas == haut:
+        return 0
+    k = np.arange(bas, haut + 1)
+    lg = math.lgamma          # log C(n, j) = lg(n + 1) − lg(j + 1) − lg(n − j + 1)
+    total = lg(T + 1) - lg(b + 1) - lg(T - b + 1)
+    lp = np.array([(lg(a + 1) - lg(x + 1) - lg(a - x + 1)) + (lg(T - a + 1) - lg(b - x + 1) - lg(T - a - b + x + 1))
+                   - total for x in map(int, k)])
+    queue = np.logaddexp.accumulate(lp[::-1])[::-1]
+    sous = np.flatnonzero(queue < math.log(seuil))
+    return int(k[sous[0]]) if sous.size else haut + 1
+
+
+def liens_significatifs(X, risque):
+    """Rend la matrice des LIENS : Spearman significatif ET chevauchement des jours actifs significatif (réparation R-a).
+
+    ① RÔLE — Dire, pour chaque paire de versions vivantes, si leurs gains se ressemblent PLUS que le hasard ne le
+      ferait, au risque global `risque` pour l'ensemble des paires (Bonferroni) : la propriété d'ÉCLATEMENT des groupes
+      d'ONC (lot ONC-ECLATE). Un lien exige les DEUX : la corrélation de Spearman (`_liens_de_spearman`) et un nombre
+      de jours actifs communs au moins égal à M (`chevauchement_minimal`).
+    ② CONTEXTE D'APPEL — `regrouper_en_disant_la_methode` (plafond None) ; les épreuves
+      tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py.
+    ③ ENTRÉE — `X` : tableau numpy m × T des gains des versions vivantes (aucune ligne constante) · `risque` : le risque
+      global des liens, une probabilité dans ]0, 1[, OBLIGATOIRE (lue à la loi par l'appelant, `risque_global` ; ce
+      programme ne l'écrit nulle part, R-708).
+    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis ; aucune ligne constante. Un jour ACTIF est un jour de gain non nul.
+    ⑤ SORTIE — UNE valeur : tableau booléen m × m, symétrique, diagonale fausse ; toujours INCLUS dans celui de
+      `_liens_de_spearman` (aucun lien ajouté).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les liens de Spearman · ② m < 2 ou T ≤ 3 → ceux-ci (aucun) · ③ jours actifs de chaque version
+      (gains ≠ 0) et jours communs de chaque paire (produit matriciel des indicatrices) · ④ M pour chaque couple
+      distinct de nombres de jours actifs, au seuil risque ÷ P, P = m(m − 1) ÷ 2 (`chevauchement_minimal`) · ⑤ lien =
+      lien de Spearman ET jours communs ≥ M.
+    ⑦ UNITÉ — Jours : des séances ; risque : probabilité.
+    ⑧ POURQUOI — Réparation R-a, jugée DE FOND par le superviseur R-759 (09-12-2026 vers 21h), décision du Chat sous la
+      délégation de Jean-Luc du 06-12-2026 à 00h19 (« je te donne délégation sur les decisions qui seront données par
+      l'expert ») : Spearman seul crée des faux liens sur des séries très creuses (⑨ ① de `_liens_de_spearman` : 586 /
+      115 / 27 / 4 / 1 à 1 / 2 / 3 / 5 / 9 % de jours actifs, 17-18 sur C5 permuté), ce qui rendait le juge INDULGENT.
+      Le ET ne retire que des liens : le juge ne peut jamais devenir plus indulgent qu'avant. Mesures du superviseur :
+      0 faux lien partout ; 60 et 200 indépendantes à 1-9 % → N = m ; 12 × 5 ρ 0,65 à 9 / 3 / 2 % → 12 / 12 / 13 ;
+      C5 réel → 12 (24 s) ; C5 permuté → 0. Écartées par le superviseur : la permutation du maximum (100 s, aléatoire ;
+      gardée comme contre-épreuve éventuelle), R-c, le test du signe.
+    ⑨ CE QUI CLOCHE — ① Voir ⑨ ① de `chevauchement_minimal` : jours supposés interchangeables ; des jours actifs groupés
+      par régime de marché gonflent le chevauchement, et le test reste INDULGENT par rapport au vrai — jamais en dessous
+      d'aujourd'hui. ② Un jour actif dont le gain vaut exactement zéro (position tenue sans variation) compte comme
+      inactif. ③ FAMILLES CO-ACTIVES DE GAINS INDÉPENDANTS — défaut MESURÉ au lot (09-12-2026, après la réparation),
+      NON RÉPARÉ : des versions actives les MÊMES jours (un régime commun) mais aux gains indépendants passent le
+      chevauchement (il est réel), et le z de Fisher les lie à tort, parce que sur des séries creuses l'échantillon
+      utile est le nombre de jours communs, pas T. Générateur des épreuves, ρ = 0, graine 5 : 40 familles × 5 à 3 % de
+      jours actifs → 104 faux liens (sur 400 paires d'une même famille), 100 × 4 → 125 ; à 9 % : 35 et 51 ; à 20 % :
+      14 et 16 (Pearson : 86 / 134, 32 / 52, 8 / 13). C'est le cas ① poussé au bout : jamais en dessous d'aujourd'hui,
+      mais le juge y reste INDULGENT. Piste (à juger par le superviseur, non codée) : z calculé sur les seuls jours
+      communs, √(jours communs − 3) au lieu de √(T − 3). ④ Matrice m × m d'entiers de plus (jours communs) ; C5
+      (2 450 versions) : environ 5 s en tout, mesuré.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucle bornée par le nombre de couples distincts (au plus (T + 1)²) ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    base = _liens_de_spearman(X, risque)
+    m, T = X.shape
+    if m < 2 or T <= 3:
+        return base
+    seuil = risque / (m * (m - 1) / 2.0)
+    A = (X != 0).astype(np.float64)
+    communs = np.rint(A @ A.T).astype(np.int64)
+    valeurs, rang = np.unique(np.rint(A.sum(axis=1)).astype(np.int64), return_inverse=True)
+    table = np.zeros((len(valeurs), len(valeurs)), dtype=np.int64)
+    for p in range(len(valeurs)):
+        for q in range(p, len(valeurs)):
+            table[p, q] = table[q, p] = chevauchement_minimal(int(valeurs[p]), int(valeurs[q]), T, seuil)
+    M = table[rang][:, rang]
+    assez = communs >= M
+    liens = base & assez
+    np.fill_diagonal(liens, False)
+    return liens
+
+
+def eclater_les_groupes(groupes, liens):
+    """Rend les groupes d'ONC ÉCLATÉS : chaque groupe est remplacé par les composantes connexes de ses liens INTERNES.
+
+    ① RÔLE — Garantir la propriété du lot ONC-ECLATE : deux versions ne restent dans un même groupe que si une chaîne
+      de liens significatifs (`liens_significatifs`) les relie SANS SORTIR de leur groupe d'ONC.
+    ② CONTEXTE D'APPEL — `regrouper_en_disant_la_methode` (plafond None) ; les épreuves.
+    ③ ENTRÉE — `groupes` : liste de groupes, chacun une liste de positions 0..m−1, chaque position dans un groupe et un
+      seul · `liens` : tableau booléen m × m de `liens_significatifs`.
+    ④ CONDITIONS D'ENTRÉE — numpy ; les positions de `groupes` couvrent 0..m−1 exactement une fois.
+    ⑤ SORTIE — UNE valeur : la liste des groupes éclatés (listes de positions), au moins autant que `groupes`.
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque groupe : la sous-matrice de ses liens ; parcours en largeur depuis chaque position non
+      vue, en n'avançant que par des liens entre positions DU MÊME groupe ; chaque parcours est un groupe éclaté.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — PLANCHER N ≥ N d'ONC par construction : un groupe n'est jamais fusionné avec un autre, il ne peut que
+      se couper ; la correction ne peut donc que rendre le juge PLUS SÉVÈRE (N plus grand, barre du Sharpe dégonflé
+      plus haute), jamais plus indulgent. Le parcours limité au groupe évite le défaut SH-1 (des familles différentes
+      enchaînées de proche en proche à travers tout l'envoi) : la chaîne ne joue qu'à l'intérieur d'un groupe d'ONC.
+    ⑨ CE QUI CLOCHE — Dans un groupe, la chaîne joue encore (A lié à B, B à C : A et C ensemble même sans lien direct).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Chaque position est visitée une fois par groupe ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    eclates = []
+    for g in groupes:
+        g = list(g)
+        sous = liens[np.ix_(g, g)]
+        vu = np.zeros(len(g), dtype=bool)
+        for depart in range(len(g)):
+            if vu[depart]:
+                continue
+            front = np.zeros(len(g), dtype=bool)
+            front[depart] = True
+            vu[depart] = True
+            membres = [depart]
+            while front.any():
+                atteints = sous[front].any(axis=0) & ~vu
+                vu |= atteints
+                membres.extend(np.flatnonzero(atteints).tolist())
+                front = atteints
+            eclates.append(sorted(g[i] for i in membres))
+    return eclates
+
+
 def grouper_les_versions_semblables(indices, gains, plafond=None):
     """Rend les seuls groupes de `regrouper_en_disant_la_methode` (même entrée, même calcul), sans la méthode.
 
@@ -1787,7 +2054,9 @@ def grouper_les_versions_semblables(indices, gains, plafond=None):
       groupes : le banc des stratégies simulées, les épreuves, les mesures.
     ② CONTEXTE D'APPEL — `BANC_DES_STRATEGIES_SIMULEES` ; les épreuves. Le JUGE n'appelle PAS cette fonction : il appelle
       `regrouper_en_disant_la_methode`, pour que la méthode retenue voyage avec N jusqu'au verdict.
-    ③ ENTRÉE — Celle de `regrouper_en_disant_la_methode`.
+    ③ ENTRÉE — `indices` : les identifiants des versions · `gains` : {identifiant : série des gains} · `plafond` : None
+      (le plafond du juge, avec repli et éclatement) ou un plafond explicite (ONC brut) — comme
+      `regrouper_en_disant_la_methode`.
     ④ CONDITIONS D'ENTRÉE — Celles de `regrouper_en_disant_la_methode`.
     ⑤ SORTIE — UNE valeur : la liste des groupes (première valeur de `regrouper_en_disant_la_methode`).
       [rend: 1]
@@ -1795,7 +2064,7 @@ def grouper_les_versions_semblables(indices, gains, plafond=None):
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une seule implémentation du regroupement (R-708 : deux écritures d'une même chose divergent
       toujours) ; changer la signature aurait demandé de reprendre tous les appelants du banc et des épreuves.
-    ⑨ CE QUI CLOCHE — La méthode (ONC ou repli) est PERDUE ici : un appelant qui rapporte N doit appeler
+    ⑨ CE QUI CLOCHE — La méthode (ONC, éclatement ou repli) est PERDUE ici : un appelant qui rapporte N doit appeler
       `regrouper_en_disant_la_methode`. Le banc B2 l'appelle encore ainsi : ses tableaux ne disent pas quelles idées
       sont passées au repli (à consigner au BACKLOG par le Chat).
     ⑩ EFFET — Aucun.
@@ -1805,31 +2074,39 @@ def grouper_les_versions_semblables(indices, gains, plafond=None):
     return regrouper_en_disant_la_methode(indices, gains, plafond)[0]
 
 
-# LES DEUX MÉTHODES DU NOMBRE D'ESSAIS du Sharpe dégonflé (lot ONC-REPLI, 09-12-2026) : la liste admise vit au contrat,
-# CONTRATS_DES_FICHIERS.METHODES_DU_NOMBRE_D_ESSAIS, lue par l'écrivain (ici) et par le lecteur (le juge).
+# LES MÉTHODES DU NOMBRE D'ESSAIS du Sharpe dégonflé (lot ONC-REPLI, 09-12-2026 ; ONC_ECLATE au lot ONC-ECLATE du même
+# jour) : la liste admise vit au contrat, CONTRATS_DES_FICHIERS.METHODES_DU_NOMBRE_D_ESSAIS, lue par le lecteur (le juge) ;
+# l'écrivain (ici) écrit ses mots une seconde fois (défaut ONC-7, accepté d'office ; l'épreuve E9j les confronte).
 METHODE_ONC = "ONC"
 METHODE_REPLI = "REPLI_BONFERRONI"
+METHODE_ECLATE = "ONC_ECLATE"
 
 
-def regrouper_en_disant_la_methode(indices, gains, plafond=None):
+def regrouper_en_disant_la_methode(indices, gains, plafond=None, risque=None):
     """Range des versions en groupes de versions semblables PAR L'ALGORITHME DES AUTEURS (ONC), et dit la méthode retenue.
 
     ① RÔLE — Former, à UN SEUL endroit (R-708), les groupes sur lesquels le Sharpe dégonflé mesure N (le nombre de
       groupes) et V (la variance des Sharpe de groupe) : R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` (A-1137,
       Jean-Luc 29-11-2026 12h43 ; A-1152, Jean-Luc 02-12-2026 13h43, « comme chez les auteurs » ; A-1156, 17h10) ; et
-      DIRE, sans jamais s'arrêter en erreur sur un échec d'ONC, si N vient d'ONC ou du repli prudent (lot ONC-REPLI).
+      DIRE, sans jamais s'arrêter en erreur sur un échec d'ONC, si N vient d'ONC éclaté (lot ONC-ECLATE) ou du repli
+      prudent (lot ONC-REPLI).
     ② CONTEXTE D'APPEL — Le juge (`JUGER_UNE_FICHE._donnees_du_sharpe_de_l_envoi`, plafond None), avant
       `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes` ; `grouper_les_versions_semblables` (le banc, les
       épreuves).
     ③ ENTRÉE — `indices` : les identifiants des versions · `gains` : {identifiant : gains quotidiens alignés sur un même
       calendrier, 70 %} · `plafond` : le plus grand nombre de groupes essayé par le k-moyennes de base ; None (le juge)
       = ONC_PLAFOND_DES_GROUPES, lu à l'appel, AVEC la règle du repli ; un entier = ONC brut à ce plafond, SANS repli
-      (un entier ≥ nombre de versions − 1 = la référence des auteurs sans plafond : épreuves et mesures seulement).
+      (un entier ≥ nombre de versions − 1 = la référence des auteurs sans plafond : épreuves et mesures seulement) ·
+      `risque` : le risque global des liens de l'éclatement ; None (le juge, le banc) = lu à la loi par
+      `risque_global(lire_les_seuils(RACINE_DU_PROGRAMME))` au moment de l'éclatement (R-708 : jamais écrit ici) ; une
+      probabilité = imposée (épreuves).
     ④ CONDITIONS D'ENTRÉE — numpy ; identifiants distincts et comparables entre eux (tri) ; séries de même longueur
       (au moins deux séances), nombres finis.
     ⑤ SORTIE — TROIS valeurs : la liste des groupes (chaque groupe la liste triée de ses identifiants ; liste triée ;
-      chaque version envoyée dans UN groupe et un seul) ; la méthode, METHODE_ONC ou METHODE_REPLI (les deux mots de
-      CONTRATS_DES_FICHIERS.METHODES_DU_NOMBRE_D_ESSAIS) ; la raison du repli (texte, vide pour ONC).
+      chaque version envoyée dans UN groupe et un seul) ; la méthode, un des mots de
+      CONTRATS_DES_FICHIERS.METHODES_DU_NOMBRE_D_ESSAIS : METHODE_ECLATE ou METHODE_REPLI quand `plafond` vaut None
+      (le juge), METHODE_ONC pour un plafond explicite ou aucune version ; la raison (texte : vide pour METHODE_ONC ;
+      les deux comptes pour METHODE_ECLATE ; la condition qui a joué pour METHODE_REPLI).
       [rend: 3]
     ⑥ TRAITEMENT — ① identifiants triés (le résultat ne dépend pas de l'ordre reçu) ; doublons ou séries illisibles →
       ValueError (une donnée fausse n'est pas un échec d'ONC) · ② une version dont toutes les valeurs sont égales
@@ -1838,7 +2115,13 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None):
       ④ LA RÈGLE DU REPLI (lot ONC-REPLI), seulement quand `plafond` vaut None : si ONC lève une exception (quelle
       qu'elle soit), OU rend un nombre de groupes ≥ ONC_PLAFOND_DES_GROUPES − 1, chaque version vivante devient son
       propre groupe (k = nombre de versions, Bonferroni) ; la méthode vaut alors METHODE_REPLI et la raison dit
-      laquelle des deux conditions a joué ; sinon METHODE_ONC et une raison vide. Aucun second passage d'ONC.
+      laquelle des deux conditions a joué. Aucun second passage d'ONC · ⑤ L'ÉCLATEMENT (lot ONC-ECLATE), seulement
+      quand `plafond` vaut None et que le repli n'a pas joué : le risque lu à la loi si `risque` vaut None (illisible →
+      le repli, raison dite) ; liens significatifs entre versions vivantes, Spearman ET chevauchement des jours actifs
+      (`liens_significatifs`, réparation R-a), puis chaque groupe d'ONC remplacé par les composantes connexes de ses liens internes
+      (`eclater_les_groupes`) ; PLANCHER : si l'éclatement rendait moins de groupes qu'ONC (impossible par
+      construction), le repli joue, raison dite ; la méthode vaut METHODE_ECLATE et la raison donne les deux comptes ·
+      ⑥ un plafond explicite : ONC brut, METHODE_ONC, raison vide, ni repli ni éclatement.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — LE DÉFAUT SH-1 (Cowork, RELU de travail-r505-SHARPE, d6de22555, et de travail-r505-B2, ed63253ba,
       02-12-2026) : l'ancien regroupement réunissait les « composantes connexes » du graphe « se ressemblent »
@@ -1859,6 +2142,22 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None):
       le nombre effectif par valeurs propres (Li et Ji, Nyholt), MESURÉ 3 à 14 fois au-dessus du vrai nombre de
       familles, n'est PAS retenu (pas de max(N_ONC, N_eff)) ; aucun seuil de corrélation interne des groupes (il
       rejetterait C5). Le repli est le côté sévère : N au plus grand, la barre du Sharpe dégonflé au plus haut.
+      L'ÉCLATEMENT (lot ONC-ECLATE, 09-12-2026, défaut ONC-2 du RELU de Cowork de 18h55 ; avis du superviseur R-759
+      « DE FOND, à une condition : Spearman » ; décision du Chat sous la délégation de Jean-Luc du 06-12-2026 00h19,
+      la réparation ne pouvant que rendre le juge plus sévère) : ONC n'essaie jamais K = 1 et coupe des versions
+      INDÉPENDANTES en deux paquets (60 versions de bruit : 2 groupes, corrélation interne 0,008 ; MESURÉ) ; la
+      meilleure de 60 versions de pur hasard passait alors le Sharpe dégonflé (Cowork : 0,954 avec N = 2, 0,485 avec
+      N = 60). L'AVIS D'EXPERT DU 09-12 AU MATIN (« aucun seuil de corrélation interne ») EST AMENDÉ : il visait un
+      seuil de corrélation MOYENNE (0,7) qui aurait rejeté C5 ; l'éclatement teste un LIEN CONTRE ZÉRO, de seuil
+      implicite CALCULÉ (risque 0,05 ÷ nombre de paires), pas choisi. Mesures du superviseur (09-12-2026) : C5 réel
+      (2 450 versions × 407 séances, médiane 91 % de jours à zéro) → 12 groupes avec ONC et 12 après éclatement ;
+      banc nul de 2 000 séries creuses (9 % de jours actifs, Student à 3 degrés) : 2 faux liens avec Spearman, 2 881
+      avec Pearson, pour 0,05 attendu ; N (ONC → éclaté Spearman) : 60 indépendantes creuses 2 → 59, 200 → 200,
+      12 × 5 creuses ρ 0,65 : 2 → 15, 40 × 3 creuses ρ 0,65 : 2 → 53. REMESURÉ au lot ONC-ECLATE (09-12-2026, entre 20h20 et 20h44,
+      formule de la décision, générateur des épreuves tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py, graine 1) :
+      C5 réel 12 → 12 ; 60 indépendantes creuses : ONC 9 → 60 ; 200 : ONC 2 → 200 ; 12 × 5 denses ρ 0,65 : 12 → 12 ;
+      12 × 5 creuses : 2 → 12 ; 40 × 3 creuses : 2 → 41 (les écarts aux chiffres du superviseur viennent du tirage, le
+      sens est le même). K = 1 dans ONC rejeté (N = 1 serait plus indulgent encore).
     ⑨ CE QUI CLOCHE — ① ONC rend toujours au moins DEUX groupes dès que deux versions ou plus ont une corrélation :
       N = 1 n'arrive plus qu'avec une seule version envoyée (propriété de la méthode publiée, ⑨ de `_onc_base`).
       ② LE PLAFOND (lot ONC, 02-12-2026) : sans plafond, ONC_ESSAIS × (m − 2) k-moyennes sur une matrice m × m, coût
@@ -1880,8 +2179,24 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None):
       versions réelles). ⑥ Les tableaux des bancs B1 et B2 ont été mesurés avec l'ancien regroupement : à rejouer.
       ⑦ Le chevauchement des jours en position (A-791) n'entre plus dans les groupes : les auteurs ne regardent que les
       corrélations des rendements. ⑧ Le repli ne s'applique pas à un plafond donné explicitement : une exception d'ONC
-      y remonte telle quelle (les épreuves et les mesures veulent ONC brut).
-    ⑩ EFFET — Aucun.
+      y remonte telle quelle (les épreuves et les mesures veulent ONC brut). ⑨ L'éclatement peut dépasser le vrai nombre
+      de familles quand les liens d'une famille sont faibles (12 × 5 creuses ρ 0,65 → 15) : écart dans le sens SÉVÈRE.
+      Une famille corrélée NÉGATIVEMENT à elle-même n'existe pas ; deux versions de corrélation négative ne sont
+      jamais liées (test unilatéral). ⑩ Le seuil de ① (plafond − 1) se juge sur le compte d'ONC AVANT éclatement. ⑪ L'AVIS
+      D'EXPERT DU 09-12-2026 AU MATIN, « aucun seuil de corrélation interne », EST AMENDÉ par le lot ONC-ECLATE : il visait
+      un seuil de corrélation MOYENNE interne (0,7) qui aurait rejeté C5 ; l'éclatement ne fixe aucun seuil de
+      corrélation, il teste chaque LIEN CONTRE ZÉRO, seuil implicite calculé (risque global de la loi ÷ nombre de paires). SPEARMAN
+      ET NON PEARSON parce que les gains sont CREUX (C5 : médiane 91 % de jours à zéro) : sur un banc nul de 2 000
+      séries creuses (environ 2 millions de paires sans aucun lien), Pearson donne 2 881 faux liens, Spearman 2, pour
+      0,05 attendu (mesure du superviseur R-759 du 09-12-2026) ; Spearman SEUL reste très au-dessus de l'attendu sur
+      des séries très creuses (586 faux liens à 1 % de jours actifs, ⑨ ① de `_liens_de_spearman`) : d'où le
+      chevauchement des jours actifs exigé en plus (réparation R-a, superviseur R-759 du 09-12-2026 vers 21h ; 0 faux
+      lien mesuré à 1 / 2 / 3 / 5 / 9 %, ⑧ de `liens_significatifs`). Le risque des liens est le risque global de la loi,
+      lu au REGISTRE de la racine qui porte ce programme (RACINE_DU_PROGRAMME), pas à celle de l'appelant : pour le juge,
+      c'est le même dépôt. ⑫ L'exception du chevauchement FORCÉ (`chevauchement_minimal` rend 0 : une version active
+      toutes les séances) n'est pas dans la décision du superviseur : écart dit au A_RELIRE, à confirmer.
+    ⑩ EFFET — Avec `plafond` None et `risque` None, lit le REGISTRE et le fichier des seuils en attente
+      (`lire_les_seuils`), et ajoute programmes/ au chemin d'import ; sinon aucun.
     ⑪ TERMINAISON — Boucles bornées (voir `_onc`) ; rend la main, ou lève ValueError pour des DONNÉES fausses
       (doublons, séries de longueurs différentes ou non finies) — jamais pour un échec d'ONC quand `plafond` vaut None.
       [sort: non]
@@ -1918,9 +2233,30 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None):
         if repli_possible and trouves is not None and len(trouves) >= plafond - 1:
             raison = ("ONC rend %d groupes, au moins le plafond − 1 (%d − 1) : le vrai nombre de groupes peut dépasser "
                       "le plafond" % (len(trouves), plafond))
+        if repli_possible and not raison and risque is None:
+            # lot ONC-ECLATE, réparation R-a (09-12-2026) : le risque des liens se lit à la loi, une seule écriture (R-708) ;
+            # illisible → le repli, raison dite (jamais un arrêt, jamais un risque inventé)
+            try:
+                risque = risque_global(lire_les_seuils(RACINE_DU_PROGRAMME))
+            except Exception as e:
+                raison = "risque global des liens illisible à la loi (%s: %s)" % (type(e).__name__, e)
+        if repli_possible and not raison:
+            # lot ONC-ECLATE (09-12-2026) : chaque groupe d'ONC éclaté en composantes de liens significatifs (Spearman ET
+            # chevauchement des jours actifs, réparation R-a), jamais fusionné — plancher N ≥ N d'ONC
+            eclates = eclater_les_groupes(trouves, liens_significatifs(X[vivantes], risque))
+            if len(eclates) < len(trouves):
+                raison = ("éclatement : %d groupes, moins que les %d d'ONC (plancher violé)" % (len(eclates), len(trouves)))
+            else:
+                methode = METHODE_ECLATE
+                raison_eclate = ("ONC rend %d groupes ; éclatés en %d par les liens significatifs, Spearman et "
+                                 "chevauchement des jours actifs (risque %s lu à la loi ÷ %d paires)"
+                                 % (len(trouves), len(eclates), risque, len(vivantes) * (len(vivantes) - 1) // 2))
+                trouves = eclates
         if raison:
             methode = METHODE_REPLI
             trouves = [[i] for i in range(len(vivantes))]
+        elif methode == METHODE_ECLATE:
+            raison = raison_eclate
         for g in trouves:
             groupes.append([ids[vivantes[i]] for i in g])
     return sorted(sorted(g) for g in groupes), methode, raison

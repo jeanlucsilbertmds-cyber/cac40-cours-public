@@ -2022,6 +2022,63 @@ FORME_D_UNE_TRANCHE = "%sT%d"
 TRANCHES_AU_PLUS = 256                # la matrice d'un passage en porte 256 au plus (pas « Fabriquer la matrice »)
 
 
+def deplier_les_familles(codes, table):
+    """Rend la liste des codes à DEMANDER pour une note : chaque famille nommée seule remplacée par TOUTES ses
+    tranches ; lève ValueError « FAMILLE INCOMPLÈTE » si l'ensemble touche une famille sans toutes ses tranches.
+
+    ① RÔLE — Garantir, par une PROPRIÉTÉ, que ce qu'une note fait demander à GitHub et ce qu'INSTALLER exige de
+      preuves couvrent une famille de tranches EN ENTIER : « l'ensemble rendu, s'il touche une famille, contient
+      toutes ses tranches ». Sans elle, une note « LivrerSabotsT0 … LivrerSabotsT3 » (4 tranches sur 8) passait
+      LIVRER et INSTALLER, et la moitié des sabotages n'était jamais jouée (défaut MOYEN du relecteur neuf du
+      lot TRANCHES-GÉNÉRIQUES, 09-12-2026) ; une note qui nommait la famille seule (« LivrerSabots ») rendait un
+      code que GitHub ne connaît pas (il ne joue que les tranches). Demande de Jean-Luc du 09-12-2026 à 16h59 (« tu
+      vas le découper pour passer de 1h30 à 20 minutes… est-ce que tout est carré ? »).
+    ② CONTEXTE D'APPEL — LIVRER.codes_a_jouer, la SEULE lecture des notes (« À JOUER SUR GITHUB »), qu'appellent
+      LIVRER (étape ③), INSTALLER (`prouver_les_epreuves`) et ETAT_DES_TRAVAUX.codes_a_jouer (donc
+      PUBLIER_LES_VERSIONS_EN_ATTENTE). Jamais par ENVOYER_LES_EPREUVES_SUR_GITHUB ni TRANSPORTER_LA_MOULINETTE, qui
+      envoient VOLONTAIREMENT des vagues partielles d'une famille.
+    ③ ENTRÉE — `codes` : la liste des codes lus dans la note, dans l'ordre (exemple réel, note de origin/main au
+      09-12-2026 : ["ProuverLesLignes", "GrilleR505Sabot", "RepetitionGenerale", "VeriteJuge", "LivrerSabots"]) ·
+      `table` : le dict « epreuves_longues » de tests/LANCEMENT_DES_EPREUVES.json lu À LA MÊME POINTE que la note
+      (N vient de sa clé « tranches »).
+    ④ CONDITIONS D'ENTRÉE — Une famille est une entrée dont « tranches » est un entier (pas booléen) ≥ 1 ; les autres
+      entrées sont des épreuves simples.
+    ⑤ SORTIE — UNE valeur : une liste neuve, dans l'ordre de `codes`, chaque famille remplacée sur place par
+      FORME_D_UNE_TRANCHE % (famille, k) pour k = 0 … N-1, sans doublon.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① déplier chaque famille nommée seule · ② pour chaque famille de la table, compter ses tranches
+      présentes : si 0 < présentes < N, la nommer avec les tranches qui manquent · ③ une famille au moins incomplète
+      → ValueError qui les nomme toutes ; sinon rendre la liste.
+    ⑦ UNITÉ — Des codes ; N en tranches.
+    ⑧ POURQUOI — Une propriété et non une liste de familles : une famille ajoutée à la table est couverte d'office.
+      Le dépliage vit ICI, à côté de FORME_D_UNE_TRANCHE, parce que la forme d'un code de tranche n'est écrite
+      qu'une fois (R-708) ; LIVRER le reçoit par `constantes_du_fabricant` (« deplier »).
+    ⑨ CE QUI CLOCHE — Une famille de moulinette (MoulIND001, 47 tranches) nommée dans une note serait déposée EN BLOC
+      par LIVRER (47 codes d'une demande) : le plafond de 18 places (A-888) et la taille de la demande ne sont pas
+      éprouvés sur ce chemin. · Un code inconnu de la table n'est pas jugé ici (la lecture de la note le range
+      « sans code »).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    familles = {c: e["tranches"] for c, e in table.items() if isinstance(e, dict) and isinstance(e.get("tranches"), int)
+                and not isinstance(e.get("tranches"), bool) and e["tranches"] >= 1}
+    rendu = []
+    for c in codes:
+        for x in ([FORME_D_UNE_TRANCHE % (c, k) for k in range(familles[c])] if c in familles else [c]):
+            if x not in rendu:
+                rendu.append(x)
+    incompletes = []
+    for f, n in familles.items():
+        toutes = [FORME_D_UNE_TRANCHE % (f, k) for k in range(n)]
+        manquent = [t for t in toutes if t not in rendu]
+        if 0 < n - len(manquent) < n:
+            incompletes.append("%s : %d tranche(s) sur %d, manquent %s" % (f, n - len(manquent), n, ", ".join(manquent)))
+    if incompletes:
+        raise ValueError("FAMILLE INCOMPLÈTE — " + " ; ".join(incompletes))
+    return rendu
+
+
 def lire_la_table_des_epreuves(racine=None):
     """Rend (épreuves, familles) de la table des épreuves longues : deux listes, dans l'ordre de la table.
 
@@ -2694,6 +2751,49 @@ def _relais_par_serie(modele):
                    for c, _, n, l in SERIES_DU_CIRCUIT)
 
 
+def CHOISIR_LES_PLACES():
+    """Rend les lignes de shell du relais qui choisissent la PREMIÈRE PLACE d'un passage long.
+
+    ① RÔLE — Une pièce du RÉPARTITEUR DE TRAVAUX. Ce nom est celui que Jean-Luc a donné le 09-12-2026, entre 16h08 et
+      16h19, à l'ensemble qui « répartit les travaux sur GitHub, sur Cowork et sur le Chat » ; son but : utiliser au
+      maximum les 18 places parallèles de GitHub (PLACES_LONGUES), sans risque sur la qualité des épreuves. Cette
+      pièce-ci dit, pour une demande déposée au relais, sur quelles places ses jobs tourneront : la fenêtre de
+      min(jobs, PLACES_LONGUES) places consécutives la MOINS CHARGÉE ; À CHARGE ÉGALE, celle dont la PREMIÈRE place
+      est la moins chargée ; à égalité encore, le plus petit numéro.
+    ② CONTEXTE D'APPEL — La construction du texte RELAIS (pas « relayer », branche séries et épreuves), une fois.
+    ③ ENTRÉE — — (dans le shell : NOMBRE, M = PLACES_LONGUES, le tableau charge[1..M] déjà rempli par le relais).
+    ④ CONDITIONS D'ENTRÉE — NOMBRE est un entier ; charge[k] est défini pour k = 1 … M.
+    ⑤ SORTIE — UNE valeur : des lignes de shell indentées de quatorze espaces, qui écrivent PREMIERE.
+      [rend: 1]
+    ⑥ TRAITEMENT — w = NOMBRE borné à [1, M] ; pour p = 1 … M : somme = charge des w places à partir de p (en tournant
+      après M), tete = charge[p] ; garde p si (somme, tete) est strictement plus petit que le meilleur couple vu.
+    ⑦ UNITÉ — Un numéro de place (1 … PLACES_LONGUES) ; une charge en jobs en cours ou en attente.
+    ⑧ POURQUOI — Mesure du 09-12-2026 à 16h05 : un passage de 47 tranches pour 18 places couvre tout le réservoir,
+      toutes les fenêtres ont la même somme, et l'ancien choix (somme seule, la première à égalité) prenait la place 1
+      même occupée ; le job « preparer », qui tourne sur la PREMIÈRE place du passage (groupe
+      `groupe_de_place("inputs.premiere_place")`), y attendait environ 30 minutes alors que 12 places étaient libres,
+      et toutes les tranches attendaient derrière lui. Le second critère ne change rien quand les sommes diffèrent
+      (aucun choix d'avant n'est déplacé hors de l'égalité).
+    ⑨ CE QUI CLOCHE — La charge vient des TITRES des passages (« places p+n ») : un passage dont une partie des jobs est
+      finie compte encore toutes ses places ; la première place choisie peut donc être en réalité libre ou prise
+      autrement que dit. Le premier critère reste la somme : une fenêtre moins chargée mais à première place prise
+      est préférée à une fenêtre plus chargée à première place libre (choix gardé, non mesuré).
+    ⑩ EFFET — Aucun (rend un texte).
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return """              w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1
+              meilleure=""
+              tete_meilleure=""
+              for (( p = 1; p <= M; p++ )); do
+                somme=0
+                for (( i = 0; i < w; i++ )); do somme=$(( somme + charge[(p - 1 + i) % M + 1] )); done
+                tete="${charge[p]}"
+                if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ] || { [ "$somme" -eq "$meilleure" ] && [ "$tete" -lt "$tete_meilleure" ]; }; then meilleure="$somme"; tete_meilleure="$tete"; PREMIERE="$p"; fi
+              done
+"""
+
+
 RELAIS = """# DEMANDE DE SERIE — LE RELAIS — FICHIER FABRIQUÉ, NE PAS ÉCRIRE À LA MAIN.
 # Fabriqué par programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py. Simulation uniquement.
 # À QUOI IL SERT. Lancer le circuit des séries longues (series_longues.yml), ou l'examen de certification
@@ -2706,7 +2806,8 @@ RELAIS = """# DEMANDE DE SERIE — LE RELAIS — FICHIER FABRIQUÉ, NE PAS ÉCRI
 # des séries (tests/LANCEMENT_DES_EPREUVES.json) ; ③ pour un circuit long (séries, épreuves, examen), il CHOISIT LES
 # PLACES (étape FILE-2, 20-11-2026) : il compte les jobs prévus, lit la charge de chaque place du réservoir dans le
 # titre des passages en cours ou en attente des trois circuits (« … places <p>+<n> »), et prend la fenêtre de places
-# consécutives la moins chargée ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
+# consécutives la moins chargée, à charge égale celle dont la première place est la moins chargée (CHOISIR_LES_PLACES,
+# LE RÉPARTITEUR DE TRAVAUX, 09-12-2026) ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
 # sur leur place si elle est prise (« queue: max ») ; ses propres passages font file aussi (« queue: max » ci-dessous) ;
 # ④ « a_blanc=oui » : il écrit au journal ce qu'il aurait lancé et s'arrête ; sinon il lance le circuit des séries
 # sur CETTE branche, version = nom de la branche, pointe = la pointe demandée (obligatoire depuis travail-…, A-811),
@@ -2857,7 +2958,8 @@ jobs:
             # ETAPE FILE-2 : LES PLACES de cette demande, jamais un refus. Le nombre de jobs prevus ; la charge de chaque
             # place lue dans le titre des passages en cours ou en attente des trois circuits longs (un titre sans places,
             # passage lance a la main avant l'etape FILE-2, est ignore : charger toutes les places a la fois ne changerait
-            # pas le choix) ; la fenetre de places consecutives la moins chargee.
+            # pas le choix) ; la fenetre de places consecutives la moins chargee, a charge egale celle dont la premiere
+            # place (celle du job preparer) est la moins chargee (CHOISIR_LES_PLACES du fabricant, 09-12-2026).
             # Le reservoir est borne par les groupes de job, pas par ce choix : ce choix ne fait que repartir.
             if [ "$CIRCUIT" = "epreuve" ]; then
               if [ "$EPREUVES" = \"""" + TOUTES + """\" ]; then NOMBRE=""" + str(len(EPREUVES_DU_CIRCUIT)) + """; else IFS=, read -ra liste <<<"$EPREUVES"; NOMBRE=${#liste[@]}; fi
@@ -2885,14 +2987,7 @@ jobs:
             if [ "$CIRCUIT" != "epreuve" ] && [ "$CIRCUIT" != "series" ]; then
               PREMIERE=1
             else
-              w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1
-              meilleure=""
-              for (( p = 1; p <= M; p++ )); do
-                somme=0
-                for (( i = 0; i < w; i++ )); do somme=$(( somme + charge[(p - 1 + i) % M + 1] )); done
-                if [ -z "$meilleure" ] || [ "$somme" -lt "$meilleure" ]; then meilleure="$somme"; PREMIERE="$p"; fi
-              done
-            fi
+""" + CHOISIR_LES_PLACES() + """            fi
             echo "places $PREMIERE+$NOMBRE (jobs en cours ou en attente par place :$(for (( k = 1; k <= M; k++ )); do printf ' %s=%s' "$k" "${charge[k]}"; done)) ; un job attend sur sa place si elle est occupee"
           fi
           echo "demande $fichier : circuit $CIRCUIT ($FICHIER) ; places ${PREMIERE:-aucune}+${NOMBRE:-0} ; version $BRANCHE ; pointe ${POINTE:-actuelle} ; serie $SERIE""" + _relais_par_serie(" ; parts_%(m)s $PARTS_%(M)s ; lot_%(m)s $LOT_%(M)s") + """ ; epreuves $EPREUVES ; a blanc $A_BLANC"
