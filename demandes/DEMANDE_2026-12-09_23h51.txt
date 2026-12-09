@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Pilotage,ContratNuit,LivrerSabotsT0,LivrerSabotsT1,LivrerSabotsT2,LivrerSabotsT3,LivrerSabotsT4,LivrerSabotsT5,LivrerSabotsT6,LivrerSabotsT7,LivrerSabotsT8,LivrerSabotsT9,LivrerSabotsT10,LivrerSabotsT11
+pointe=a24baec46bbdf48067a087f6948d780c90b95127
