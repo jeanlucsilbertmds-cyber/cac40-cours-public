@@ -21,11 +21,13 @@ tel quel par le programme éprouvé.
 ⑤ SORTIE — Une ligne VERT/ROUGE par épreuve, puis un bilan. Code : 0 toutes vertes (ou, avec --sabotages, chaque
   sabotage a rougi au moins une épreuve) · 1 au moins une rouge (ou un sabotage resté vert) · 2 le montage n'a pas pu
   se faire (R-734 : un contrôle qui n'a pas tourné ne rend jamais 0).
-⑥ TRAITEMENT — Y1 (la garde de branche du circuit), `monter` puis les épreuves E1 à E18 et U1 à U3, dans l'ordre (chacune part de l'état laissé par la
+⑥ TRAITEMENT — Y1 (la garde de branche du circuit), `monter` puis les épreuves E1 à E22 et U1 à U3, dans l'ordre (chacune part de l'état laissé par la
   précédente, comme des passages successifs) ; `saboter` pour les sabotages.
 ⑦ UNITÉ — Places ; nombre de demandes.
 ⑧ POURQUOI — R-731 : épreuves à la main avec sabotages ; R-732 : U1 lit une VRAIE demande du dépôt public
-  (demandes/DEMANDE_2026-11-28_22h42.txt de travail-r505-I1FIX2, commit 822f5a8).
+  (demandes/DEMANDE_2026-11-28_22h42.txt de travail-r505-I1FIX2, commit 822f5a8) ; E19 et E21 lisent la VRAIE section
+  de la note de travail-tranches-grille (pointe 77dfad0e5 du 09-12-2026), branche que le programme ne voyait pas
+  avant l'élargissement du 09-12-2026 (demande de Jean-Luc à 16h08).
 ⑨ CE QUI CLOCHE — Le faux gh ne connaît que « run list », « workflow list » et « run view » ; le faux fabricant ne
   vérifie rien de ce que vérifie le vrai (refus de données, provenance), et il RETIRE demandes/ de l'arbre publié
   (le vrai les garde : 32 fichiers sur travail-r505-I1FIX2 le 28-11-2026) parce que les passages du banc tombent dans
@@ -48,7 +50,14 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 for _k, _v in (("GIT_AUTHOR_NAME", "banc"), ("GIT_AUTHOR_EMAIL", "banc@invalid"), ("GIT_COMMITTER_NAME", "banc"),
                ("GIT_COMMITTER_EMAIL", "banc@invalid")):
     os.environ.setdefault(_k, _v)
-TROIS = ("ALIMENTER_GITHUB.py", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py", "ETAT_DES_TRAVAUX.py")
+# les programmes copiés pour un sabotage : les trois d'origine, plus LIVRER (codes_a_jouer, 09-12-2026) et le module
+# qu'il charge
+TROIS = ("ALIMENTER_GITHUB.py", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py", "ETAT_DES_TRAVAUX.py", "LIVRER.py",
+         "CONTRATS_DES_FICHIERS.py")
+# R-732 : la section VRAIE de la note de travail-tranches-grille (pointe 77dfad0e5, 09-12-2026 15h57), copiée octet pour
+# octet ; sur cette branche, GrilleR505Sabot est une famille de 6 tranches (tests/LANCEMENT_DES_EPREUVES.json)
+VRAIE_NOTE_TRANCHES = ("## ÉPREUVES LONGUES A JOUER SUR GITHUB\n- GrilleR505SabotT0\n- GrilleR505SabotT1\n"
+                       "- GrilleR505SabotT2\n- GrilleR505SabotT3\n- GrilleR505SabotT4\n- GrilleR505SabotT5\n")
 VRAIE_DEMANDE = ("circuit=epreuve\n"
                  "epreuves=ChaineC5,Enchainer,Bloc5A,ContratNuit,ContratSabot,EnvoiEpreuves,JugeLecteur,Lanceur,"
                  "Moulinette,MoulinetteEssai,PorteEntree,ProprietesChaine,PublicationAuto,PublicationAutoSabot,Tri,"
@@ -62,12 +71,15 @@ CIRCUITS_DU_GROUPE_LONG = ("series_longues.yml", "epreuves_longues.yml", "certif
 CIRCUIT_PUBLIC = os.path.join(".github", "workflows", "circuit_du_soir.yml")
 CIRCUIT_CERTIFICATION = os.path.join(".github", "workflows", "certifier_la_version.yml")
 ERREUR_DE_LA_TABLE = None
+FORME_D_UNE_TRANCHE = "%sT%d"
 try:
     _t = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tests",
                                      "LANCEMENT_DES_EPREUVES.json")))
-    EPREUVES_DU_CIRCUIT = [(c, "x", []) for c in _t["epreuves_longues"]]
+    EPREUVES_DU_CIRCUIT = [(c, "x", []) for c, e in _t["epreuves_longues"].items() if not e.get("tranches")]
+    TRANCHES_DU_CIRCUIT = [(FORME_D_UNE_TRANCHE % (c, k), "x", [], c, k, e["tranches"])
+                           for c, e in _t["epreuves_longues"].items() if e.get("tranches") for k in range(e["tranches"])]
 except Exception as e:
-    EPREUVES_DU_CIRCUIT, ERREUR_DE_LA_TABLE = [], str(e)
+    EPREUVES_DU_CIRCUIT, TRANCHES_DU_CIRCUIT, ERREUR_DE_LA_TABLE = [], [], str(e)
 def main():
     prive, public = sys.argv[1], sys.argv[2]
     # les passages du banc tombent dans la même minute : le faux retire demandes/ de l'arbre (l'historique les garde)
@@ -104,7 +116,8 @@ elif a[:2] == ["run", "list"] and a[a.index("--workflow") + 1] != "epreuves_long
     print(json.dumps([]))
 elif a[:2] == ["run", "list"]:
     print(json.dumps([] if n == "0" else [{"databaseId": 1, "workflowName": "Epreuves longues", "status": "in_progress",
-                      "headBranch": "x", "createdAt": "", "displayTitle": "Epreuves longues d'un tenant places 1+" + n}]))
+                      "headBranch": os.environ.get("FAUX_GH_BRANCHE", "x"), "createdAt": "",
+                      "displayTitle": "Epreuves longues d'un tenant places 1+" + n}]))
 elif a[:2] == ["workflow", "list"]:
     print(json.dumps([{"name": "Epreuves longues", "path": ".github/workflows/epreuves_longues.yml"}]))
 else:
@@ -191,13 +204,14 @@ class Banc:
         os.makedirs(os.path.dirname(c), exist_ok=True)
         open(c, "w").write(texte)
 
-    def table(self, codes):
+    def table(self, codes, familles=None):
         """Écrit la table des épreuves longues avec ces codes. ① RÔLE — La « liste » d'une branche. ② CONTEXTE
         D'APPEL — le banc. ③ ENTRÉE — codes. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — — [rend: rien] ⑥ TRAITEMENT — JSON.
         ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit. ⑪ TERMINAISON — Rend la main. [sort: non]
         """
-        self.ecrire("tests/LANCEMENT_DES_EPREUVES.json",
-                    json.dumps({"epreuves_longues": {c: {"chemin": "x", "arguments": []} for c in codes}}))
+        t = {c: {"chemin": "x", "arguments": []} for c in codes}
+        t.update({c: {"chemin": "x", "arguments": [], "tranches": n} for c, n in (familles or {}).items()})
+        self.ecrire("tests/LANCEMENT_DES_EPREUVES.json", json.dumps({"epreuves_longues": t}))
 
     def branche(self, nom, depuis="main"):
         """Crée une branche locale. ① RÔLE — Une version en attente. ② CONTEXTE D'APPEL — les épreuves.
@@ -241,7 +255,7 @@ class Banc:
             git("push", "-q", os.path.join(self.t, "prive.git"), f"r:refs/heads/epreuves-longues/{self.n_resultat}/{c}",
                 dossier=r)
 
-    def passage(self, occupees="0", extra=(), heure="12:00", prioritaire=""):
+    def passage(self, occupees="0", extra=(), heure="12:00", prioritaire="", branche_vivante="x"):
         """Lance un passage du programme éprouvé ; rend (code de sortie, sortie).
 
         ① RÔLE — Un tour du cron. ② CONTEXTE D'APPEL — les épreuves. ③ ENTRÉE — places occupées dites par le faux gh,
@@ -249,7 +263,8 @@ class Banc:
         ALIMENTER_GITHUB.py avec --ranger. ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Pousse aux dépôts
         nus. ⑪ TERMINAISON — Borné à 300 s. [sort: non]
         """
-        env = dict(os.environ, FAUX_GH_OCCUPEES=occupees, FAUX_GH_PRIORITAIRE=prioritaire)
+        env = dict(os.environ, FAUX_GH_OCCUPEES=occupees, FAUX_GH_PRIORITAIRE=prioritaire,
+                   FAUX_GH_BRANCHE=branche_vivante)
         r = subprocess.run([sys.executable, "-B", os.path.join(self.programmes, "ALIMENTER_GITHUB.py"),
                             "--prive=" + self.prive, "--travail=" + os.path.join(self.t, "travail"),
                             "--public=essai/public", "--depot-public=" + os.path.join(self.t, "public.git"),
@@ -472,6 +487,44 @@ def epreuves(programmes, circuit=CIRCUIT):
         verdict("E18 l'heure est relue avant chaque publication : la 1re part à 12h00, la 2de s'arrête à 18h00 (A2)",
                 code5 == 0 and len(parties) == 1 and len(arretees) == 1 and parties[0] not in arretees[0],
                 f"parties {parties} ; arrêtées {[l[:40] for l in arretees]}")
+        # 09-12-2026 (demande de Jean-Luc à 16h08) : toute travail-* qui porte une note demandant des épreuves
+        b.branche("travail-tranches-grille")
+        b.table(["A", "B", "C"], {"GrilleR505Sabot": 6})
+        b.ecrire("echanges/A_RELIRE.md", "# note\n\n" + VRAIE_NOTE_TRANCHES + "\n## suite\n- `A` hors section\n")
+        pt = b.commit("travail-tranches-grille", "tranches")
+        b.branche("travail-sans-section")
+        b.ecrire("echanges/A_RELIRE.md", "# note sans section d'épreuves longues\n- `A`\n")
+        b.commit("travail-sans-section", "sans section")
+        code, sortie = b.passage(extra=("--places=40",))
+        dt = b.demandes("travail-tranches-grille")
+        verdict("E19 travail-* hors R505, VRAIE note de travail-tranches-grille → ses 6 tranches partent, et elles seules "
+                "(ni la table, ni « A » hors section)",
+                code == 0 and dt == [(pt, [f"GrilleR505SabotT{k}" for k in range(6)])], f"code {code} {dt} {sortie[-200:]}")
+        court = open(os.path.join(b.t, "court.txt")).read()
+        verdict("E20 travail-* dont la note ne demande rien → rien ne part, absente du journal court",
+                b.demandes("travail-sans-section") == [] and "travail-sans-section" not in court, "")
+        b.branche("travail-tranches-grille", "travail-tranches-grille")
+        b.ecrire("echanges/A_RELIRE.md", "# note\n\n" + VRAIE_NOTE_TRANCHES + "\n## suite (note relue)\n")
+        pt2 = b.commit("travail-tranches-grille", "note poussée après l'envoi")
+        code, sortie = b.passage(occupees="6", branche_vivante="travail-tranches-grille")
+        vivant = [x for x in b.demandes("travail-tranches-grille") if x[0] == pt2]
+        code2, sortie2 = b.passage(occupees="6", branche_vivante="autre")
+        fini = [x for x in b.demandes("travail-tranches-grille") if x[0] == pt2]
+        verdict("E21 note poussée juste après l'envoi : passage de la branche vivant → rien ne repart ; passage fini sans "
+                "résultat (refusé) → la nouvelle pointe part",
+                code == 0 and vivant == [] and code2 == 0 and fini == [(pt2, [f"GrilleR505SabotT{k}" for k in range(6)])],
+                f"{vivant} {fini}")
+        b.branche("travail-r505-note", "main")
+        b.table(["A", "B", "C"], {"Fam": 2})
+        b.ecrire("echanges/A_RELIRE.md", "## ÉPREUVES LONGUES A JOUER SUR GITHUB\n- `FamT1`\n- `B`\n- `Fam`\n- `Inconnue`\n")
+        pn = b.commit("travail-r505-note", "r505 avec note")
+        code, sortie = b.passage(extra=("--places=40",))
+        dn = b.demandes("travail-r505-note")
+        court = open(os.path.join(b.t, "court.txt")).read().split("travail-r505-note")[-1].splitlines()[0]
+        verdict("E22 travail-r505-* avec note → sa table (A,B,C) plus la tranche de la note ; une famille nommée seule (que le "
+                "relais ne joue pas) et un nom inconnu ne partent pas "
+                "ni ne prend de place, et est dit HORS DU RELAIS", code == 0 and dn == [(pn, ["A", "B", "C", "FamT1"])]
+                and "HORS DU RELAIS : Fam,Inconnue" in court and "A,B,C,FamT1 (4)" in court, f"{dn} {court}")
         avant = len(b.demandes("travail-r505-gros"))
         code, sortie = b.passage(occupees="panne")
         verdict("E12 gh illisible → IMPOSSIBLE (code 2), rien n'est envoyé",
@@ -508,6 +561,19 @@ SABOTAGES = (
      "prioritaires = (os.path.basename(fabricant.CIRCUIT_PUBLIC),)"),
     ("S13 l'heure n'est plus relue avant chaque publication", "ALIMENTER_GITHUB.py",
      "arret = arret or garde_du_soir(horloge, a.gh, a.public, prioritaires)", "arret = arret"),
+    ("S14 la note n'est plus lue (09-12-2026)", "ALIMENTER_GITHUB.py",
+     "codes, sans, _ = L.codes_a_jouer(note, table if isinstance(table, dict) else {}, forme_de_tranche)",
+     "codes, sans = [], []"),
+    ("S15 les tranches ne sont plus admises au relais publié", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py",
+     "connus = connus + tranches_du_relais(fabricant, journal)", "connus = connus"),
+    ("S16 un passage vivant de la branche n'est plus regardé", "ALIMENTER_GITHUB.py",
+     "vivante=branche in branches_vivantes)", "vivante=False)"),
+    ("S17 seules les travail-r505-* sont examinées", "ALIMENTER_GITHUB.py",
+     "elif maintenant - int(date) <= P.FRAICHEUR_S:", "elif False:"),
+    ("S18 la table entière se joue sur toute travail-*", "ALIMENTER_GITHUB.py",
+     "codes = list(simples) if b[\"table\"] else []", "codes = list(simples)"),
+    ("S19 un nom de la note hors du relais part quand même", "ALIMENTER_GITHUB.py",
+     "if c not in codes and (c in simples or c in tranches)]", "if c not in codes]"),
 )
 
 
