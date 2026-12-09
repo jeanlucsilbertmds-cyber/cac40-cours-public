@@ -12,9 +12,10 @@ doublon — et, avec --saboter, qu'elle rougit quand on sabote la répartition.
 ① RÔLE — Juger la répartition des sabotages de l'épreuve de la grille entre les tranches de la famille.
 ② CONTEXTE D'APPEL — À la main avant toute livraison qui touche la répartition ou la famille (R-731) :
   python3 -B tests/EPREUVES_DES_TRANCHES_DE_LA_GRILLE_Mer_09-12-2026.py [<racine>] [--saboter].
-③ ENTRÉE — La racine (défaut : le parent de tests/) : tests/LANCEMENT_DES_EPREUVES.json et
-  tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py.
-④ CONDITIONS D'ENTRÉE — Les deux fichiers se lisent ; sinon : FAUTE, code 1 (R-734).
+③ ENTRÉE — La racine (défaut : le parent de tests/) : tests/LANCEMENT_DES_EPREUVES.json,
+  tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py et programmes/DECOUPER_EN_TRANCHES.py (la découpe, que la grille
+  importe depuis le lot TRANCHES-GÉNÉRIQUES du 09-12-2026 ; les sabotages S1, S2 et S4 la visent).
+④ CONDITIONS D'ENTRÉE — Les trois fichiers se lisent ; sinon : FAUTE, code 1 (R-734).
 ⑤ SORTIE — Le code de sortie : 0 si chaque cas est vert et, avec --saboter, si chaque sabotage fait rougir ; 1 sinon ;
   2 si un sabotage ne s'applique plus.
   [rend: rien]
@@ -26,7 +27,7 @@ doublon — et, avec --saboter, qu'elle rougit quand on sabote la répartition.
   du programme, sans l'exécuter) · T3 la fonction `sabotages_de_la_tranche`, de N = 1 à len(SABOTAGES) + 2, couvre une liste fictive sans doublon et
   équilibre à un près · T4 une tranche hors bornes (k = N, k = -1, N = 0) lève ValueError dans la fonction, et
   le programme refuse k = N en code 2.
-  Avec --saboter : copier les deux fichiers dans un dossier jetable, y remplacer UNE fois le texte visé, rejouer les
+  Avec --saboter : copier les trois fichiers dans un dossier jetable, y remplacer UNE fois le texte visé, rejouer les
   cas, exiger que les cas visés rougissent.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731 : une épreuve qui reste verte quand on retire ce qu'elle garde est une décoration ; la répartition
@@ -49,14 +50,18 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 TABLE = "tests/LANCEMENT_DES_EPREUVES.json"
 GRILLE = "tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py"
 FAMILLE = "GrilleR505Sabot"
+# La découpe vit dans ce module depuis le lot TRANCHES-GÉNÉRIQUES (09-12-2026) : la grille le charge par son chemin, à
+# côté d'elle (ICI/../programmes) ; il est copié et sabotable comme les deux autres fichiers.
+DECOUPE = "programmes/DECOUPER_EN_TRANCHES.py"
 
 SABOTAGES = [
-    ("S1 une tranche oubliée", "    return [z for i, z in enumerate(sabotages) if i % n == k]",
-     "    return [z for i, z in enumerate(sabotages) if i % n == k and k != n - 1]", GRILLE, {"T2", "T3"}),
-    ("S2 un doublon", "    return [z for i, z in enumerate(sabotages) if i % n == k]",
-     "    return [z for i, z in enumerate(sabotages) if i % n == k or i == 0]", GRILLE, {"T2", "T3"}),
+    ("S1 une tranche oubliée", "    return [x for i, x in enumerate(elements) if i % n == k]",
+     "    return [x for i, x in enumerate(elements) if i % n == k and k != n - 1]", DECOUPE, {"T2", "T3"}),
+    ("S2 un doublon", "    return [x for i, x in enumerate(elements) if i % n == k]",
+     "    return [x for i, x in enumerate(elements) if i % n == k or i == 0]", DECOUPE, {"T2", "T3"}),
     ("S3 la tranche ignorée par main", "        choisis = de_la_tranche", "        pass", GRILLE, {"T2"}),
-    ("S4 bornes non gardées", "            or n < 1 or not 0 <= k < n):", "            or n < 1):", GRILLE, {"T4"}),
+    ("S4 bornes non gardées", "    if not (_entier(k) and _entier(n)) or n < 1 or not 0 <= k < n:",
+     "    if not (_entier(k) and _entier(n)) or n < 1:", DECOUPE, {"T4"}),
     ("S5 la famille redevient une épreuve d'un tenant", '"--tranche", "{k}", "{n}"], "tranches": 6,', '], ',
      TABLE, {"T1", "T2"}),
 ]
@@ -179,7 +184,7 @@ def main():
     saboter = "--saboter" in args
     pos = [a for a in args if a != "--saboter"]
     racine = os.path.abspath(pos[0] if pos else os.path.dirname(ICI))
-    for f in (TABLE, GRILLE):
+    for f in (TABLE, GRILLE, DECOUPE):
         if not os.path.isfile(os.path.join(racine, f)):
             print("FAUTE : %s ne se lit pas — rien n'est éprouvé" % f)
             sys.exit(1)
@@ -197,7 +202,8 @@ def main():
         d = tempfile.mkdtemp(prefix="sabotage_tranches_")
         try:
             os.makedirs(os.path.join(d, "tests"))
-            for f in (TABLE, GRILLE):
+            os.makedirs(os.path.join(d, "programmes"))
+            for f in (TABLE, GRILLE, DECOUPE):
                 shutil.copy(os.path.join(racine, f), os.path.join(d, f))
             cible = os.path.join(d, fichier)
             src = open(cible, encoding="utf-8").read()
