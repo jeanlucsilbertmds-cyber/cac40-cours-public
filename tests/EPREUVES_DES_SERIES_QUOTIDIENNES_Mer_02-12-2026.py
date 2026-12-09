@@ -42,7 +42,7 @@ est introuvable, si le nom est inconnu, ou si une donnée manque (R-734).
   COMBINATOIRE_C5E10-OBS-V1_E01.csv, les versions 0144, 0529, 2454, 0924, 0915 et une version FGR) ; R-734.
 ⑨ CE QUI CLOCHE — ① L'assemblage des tranches (`assembler`) et la pose des séries par l'enchaîneur (étape juger) ne sont
   PAS éprouvés ici : ils demandent la chaîne entière (épreuves longues Enchainer, ProprietesBout). ② Le calibrage complet
-  des 2 450 versions avec opérations (k plein 127,01 ± 5 % de REFK) est l'épreuve longue EssaisRessemblance. ③ Le
+  des 2 450 versions avec opérations (k plein de REFK, à la tolérance lue au fichier de références) est l'épreuve longue EssaisRessemblance. ③ Le
   calendrier du matériau va jusqu'à la dernière sortie des versions JOUÉES ICI, pas des 2 695 : les « 407 séances » de
   REFK se vérifient dans EssaisRessemblance.
 ⑩ EFFET — Écrit et efface des dossiers et fichiers temporaires ; n'écrit rien sous la racine.
@@ -86,6 +86,8 @@ SABOTAGES = {
                                              "if False:")],
     "S11_sortie_au_lendemain_dans_la_courbe": [("MODULE_COURBE_DU_COMPTE.py", "            if j == i1:\n",
                                                 "            if j == i1 + 1:\n")],
+    # (A-1260, 09-12-2026) la construction indépendante qui oublie le dividende (R-113) doit faire rougir T2a
+    "S12_dividende_oublie_dans_la_construction_independante": [(KR_, '        s[rang[o["date_sortie"]]] += o["dividende"]\n', "")],
 }
 
 

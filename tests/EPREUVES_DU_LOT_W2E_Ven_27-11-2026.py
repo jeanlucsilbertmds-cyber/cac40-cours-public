@@ -240,8 +240,10 @@ def g4():
 
 @cas("G5")
 def g5():
-    """G5 — BRANCHEMENT, sur de VRAIES séances : `jouer_une_entree` rend `net` comme avant (prix et frais) et
-    `net_glissement_paye` = `net` − le coût de `cout_du_glissement`, calculé à ce seul endroit. [rend: 1] [sort: non]"""
+    """G5 — BRANCHEMENT, sur de VRAIES séances : `jouer_une_entree` rend `net` = prix, frais ET dividende (R-113, lot D ;
+    relecture A-1260 du 09-12-2026 : sans le dividende, ce cas n'était vert que parce qu'aucune entrée tirée n'en touchait)
+    et `net_glissement_paye` = `net` − le coût de `cout_du_glissement`, calculé à ce seul endroit ; au moins UNE entrée
+    contrôlée touche un dividende (cherchée au besoin, par pas de 7 séances). [rend: 1] [sort: non]"""
     m = modules()
     J, P, G = m["J"], m["P"], m["G"]
     cours, _, _ = vingt_ans()
@@ -250,21 +252,29 @@ def g5():
         raise RuntimeError("jeton d'essai refusé : %s" % jeton)
     v = sorted(cours, key=lambda k: -len(cours[k]))[0]
     s = cours[v]
-    vues, faux, payes = 0, [], 0
-    for j in range(300, len(s) - 30, 499):
+    vues, faux, payes, avec_div = 0, [], 0, 0
+    pas_de_7 = iter(range(301, len(s) - 30, 7))
+    regulieres = list(range(300, len(s) - 30, 499))
+    while regulieres or not avec_div:
+        reguliere = bool(regulieres)   # les entrées d'avant (tous les 499 jours) ; sinon la recherche d'un dividende
+        j = regulieres.pop(0) if reguliere else next(pas_de_7, None)
+        if j is None:
+            break
         op = J.jouer_une_entree(v, s, j, 0.04, 0.025, 10, P, recu=jeton)
-        if op is None:
+        if op is None or (not reguliere and not op["dividende"]):
             continue
         vues += 1
+        avec_div += op["dividende"] > 0
         q = P.CAPITAL / op["pe"]
         g = G.cout_du_glissement(s, j, op)["glissement_eur"]
-        if not (abs(op["net"] - (q * (op["px"] - op["pe"]) - op["frais"])) < 1e-6
+        if not (abs(op["net"] - (q * (op["px"] - op["pe"]) - op["frais"] + op["dividende"])) < 1e-6
                 and abs(op["glissement"] - g) < 1e-9 and abs(op["net_glissement_paye"] - (op["net"] - g)) < 1e-9
                 and g >= 0):
             faux.append(s[j]["date"])
         payes += g > 0
-    return vues >= 5 and not faux and payes >= 1, "%s : %d entrées (%d paient), %d fausses %s" % (
-        v, vues, payes, len(faux), faux[:3])
+    return vues >= 5 and not faux and payes >= 1 and avec_div >= 1, (
+        "%s : %d entrées (%d paient, %d touchent un dividende), %d fausses %s" % (v, vues, payes, avec_div, len(faux),
+                                                                               faux[:3]))
 
 
 @cas("G6")
@@ -768,6 +778,9 @@ SABOTAGES = {
                        'MOTIFS_VENDUS_EN_SEANCE = ("TP", "SL", "SL_GAP", "TP_GAP", "HORIZON")', ["G4"]),
     "S_principal_cs": ("programmes/MODULE_GLISSEMENT.py", 'ESTIMATEUR_PRINCIPAL = "EDGE"',
                        'ESTIMATEUR_PRINCIPAL = "CS"', ["E3"]),
+    # (A-1260, relecture du 09-12-2026) un juge qui oublie le dividende dans `net` doit faire rougir G5
+    "S_dividende_hors_du_net": ("programmes/JUGE_DES_STRATEGIES.py", "    net = q * (px - pe) + _dividende - f_tot\n",
+                                "    net = q * (px - pe) - f_tot\n", ["G5"]),
     "S_glissement_non_retire": ("programmes/JUGE_DES_STRATEGIES.py",
                                 '"net_glissement_paye": net - _g["glissement_eur"],', '"net_glissement_paye": net,',
                                 ["G5"]),

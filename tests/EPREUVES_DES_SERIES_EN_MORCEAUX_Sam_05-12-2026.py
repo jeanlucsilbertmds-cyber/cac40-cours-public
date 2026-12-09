@@ -113,6 +113,7 @@ import pickle
 import shutil
 import subprocess
 import sys
+import re
 import tarfile
 import tempfile
 
@@ -271,6 +272,17 @@ def fabriquer(racine, travail, base):
         raise LookupError("commit de base %s absent de l'histoire : %s" % (base[:12], p.stderr.decode()[:200]))
     with tarfile.open(fileobj=io.BytesIO(p.stdout)) as t:
         t.extractall(racines["A"], filter="data") if hasattr(tarfile, "data_filter") else t.extractall(racines["A"])
+    # LE NOMBRE DE TIRAGES DU k, ALIGNÉ SUR B (09-12-2026, A-1260) : la décision du 09-12-2026 (avis d'expert demandé par
+    # Jean-Luc à 18h55 : ne pas desserrer la tolérance du calibrage, faire tirer l'outil 200 000 fois au lieu de 20 000)
+    # change k à dessein. Cette épreuve compare la LECTURE EN MORCEAUX à celle d'avant (BASE), pas le nombre de tirages :
+    # A reçoit la valeur de B, LUE dans le programme de B (R-708), à la seule ligne « TIRAGES = … ».
+    kr = "programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py"
+    valeur_b = re.findall(r"^TIRAGES = (\d+)$", open(os.path.join(racines["B"], kr), encoding="utf-8").read(), re.M)
+    texte_a = open(os.path.join(racines["A"], kr), encoding="utf-8").read()
+    if len(valeur_b) != 1 or len(re.findall(r"^TIRAGES = \d+$", texte_a, re.M)) != 1:
+        raise LookupError("TIRAGES introuvable une fois dans A ou dans B (%s)" % valeur_b)
+    with open(os.path.join(racines["A"], kr), "w", encoding="utf-8") as f:
+        f.write(re.sub(r"^TIRAGES = \d+$", "TIRAGES = " + valeur_b[0], texte_a, flags=re.M))
     # LA CHAÎNE DE B : résultats assemblés (les versions jouées), puis morceaux et relevé par l'outil
     ch_b = VC.dossier(racines["B"], SID, ESSAI)
     os.makedirs(os.path.join(ch_b, "e2"))

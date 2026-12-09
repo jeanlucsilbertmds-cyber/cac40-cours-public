@@ -99,6 +99,21 @@ SABOTAGES = {
     "S22_signe_laisse_a_lapack": [(P, "    V = V * np.where(V[np.argmax(np.abs(V), axis=0), np.arange(V.shape[1])] < 0, -1.0, 1.0)\n", "")],
     "S21_reference_retouchee_par_l_outil": [(P, '            ref = json.load(f)["references"]\n',
                                              '            ref = dict(json.load(f)["references"], seances=644)\n')],
+    # (09-12-2026, contrôle exact du k plein) chacun des deux jugements de `juger_le_k_plein` doit pouvoir rougir E12
+    "S24_tolerance_de_la_reference_ignoree": [(P, '    bon_ref = abs(k_plein - ref["k_plein"][0]) <= ref["k_plein"][1]\n',
+                                               "    bon_ref = True\n")],
+    # (09-12-2026, relecteur neuf du tour 2) la tolérance relative du témoin, 1e-4, se tient des DEUX côtés : élargie dix
+    # fois (S25), un écart de 2e-4 passerait (E12c) ; revenue à l'égalité stricte (S27), un écart d'arithmétique de 4e-7
+    # entre machines rougirait (E12g) ; la barre ignorée (S28), un écart de 2e-4 sur elle passerait (E12h)
+    "S25_tolerance_du_temoin_elargie": [(P, "TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN = 1e-4\n",
+                                         "TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN = 1e-3\n")],
+    "S27_egalite_stricte_revenue": [(P, '        bon_exact = (abs(k_plein - temoin["k_plein"]) <= tol * abs(temoin["k_plein"])\n',
+                                     '        bon_exact = (k_plein == temoin["k_plein"]\n')],
+    "S28_barre_du_temoin_ignoree": [(P, '                     and abs(barre_pleine - temoin["barre_pleine"]) <= tol * abs(temoin["barre_pleine"]))\n',
+                                     '                     and True)\n')],
+    "S26_reglage_du_temoin_ignore": [(P, '    elif temoin["graine"] != GRAINE or temoin["tirages"] != TIRAGES:\n', "    elif False:\n")],
+    # (A-1260, 09-12-2026) la série de l'expert qui oublie le dividende (R-113) doit faire rougir E1a (somme ≠ gain net)
+    "S23_dividende_oublie": [(P, '        s[rang[o["date_sortie"]]] += o["dividende"]\n', "")],
 }
 
 
@@ -299,8 +314,9 @@ def cas(prog, racine, materiau):
         ok("E0b les programmes de REFK n'importent pas l'outil", not imports and len(
             [n for n in os.listdir(dossier) if n.endswith(".py")]) >= 2, imports)
         faux = json.loads(json.dumps(d))
-        faux["references"]["sous_familles"]["TTE"] = 14.5
-        ok("E0c un chiffre changé sans sa source (TTE 12,21 → 14,5) est refusé", bool(confronter_les_references(racine, faux)))
+        faux["references"]["sous_familles"]["TTE"] = d["references"]["sous_familles"]["TTE"] + 2.5
+        ok("E0c un chiffre changé sans sa source (TTE %.2f → %.2f) est refusé" % (d["references"]["sous_familles"]["TTE"],
+           faux["references"]["sous_familles"]["TTE"]), bool(confronter_les_references(racine, faux)))
         lu = K.lire_les_references_du_calibrage(racine)
         ok("E0d l'outil lit CE fichier (mêmes références)", lu == d["references"], sorted(lu)[:3])
     essai("E0", e0)
@@ -532,6 +548,46 @@ def cas(prog, racine, materiau):
         finally:
             shutil.rmtree(vide, ignore_errors=True)
     essai("E11", e11)
+
+    # E12 — LES DEUX JUGEMENTS DU k PLEIN (09-12-2026, décision transmise par le coordinateur, avis d'expert demandé par
+    # Jean-Luc à 18h55 : ne pas desserrer la tolérance, tirer 200 000 fois, ET un contrôle à graine fixe) :
+    # `juger_le_k_plein` contre la référence indépendante (±5 %) et contre le témoin (tolérance relative 1e-4, relecteur
+    # neuf du tour 2 : l'égalité stricte rougirait entre machines, écarts d'arithmétique mesurés ≈ 4e-7)
+    def e12():
+        """Les deux jugements du k plein. ① RÔLE — éprouver `juger_le_k_plein` · ② CONTEXTE D'APPEL — `cas`, par `essai` ·
+        ③ ENTRÉE — — (lit le fichier de références REFK et le témoin du dépôt) · ④ CONDITIONS D'ENTRÉE — les deux
+        fichiers sous la racine · ⑤ SORTIE — aucune valeur ; huit cas verts ou rouges [rend: rien] · ⑥ TRAITEMENT —
+        E12a dans la référence et au témoin · E12b hors de la tolérance de la référence · E12c k à 2e-4 du témoin,
+        refusé · E12g k à 4e-7, accepté · E12h barre à 2e-4, refusée · E12d témoin d'un autre nombre de tirages ·
+        E12e témoin absent · E12f le vrai témoin · ⑦ UNITÉ — k : essais ; barre : z ; écarts : relatifs · ⑧ POURQUOI —
+        avis d'expert (Jean-Luc, 09-12-2026, 18h55) et relecteur neuf du tour 2 (tolérance 1e-4 : l'égalité stricte
+        rougirait entre machines) · ⑨ CE QUI CLOCHE — la barre de 3,25 est synthétique ; E12f seul lit la vraie ligne ·
+        ⑩ EFFET — aucun · ⑪ TERMINAISON — rend. [sort: non]"""
+        refs = json.load(open(os.path.join(racine, REFERENCES_REFK), encoding="utf-8"))["references"]
+        c, tolk = refs["k_plein"]
+        t = {"graine": K.GRAINE, "tirages": K.TIRAGES, "k_plein": c, "barre_pleine": 3.25}
+        ok("E12a k = témoin, dans la référence : les deux bons", K.juger_le_k_plein(c, 3.25, refs, t)[:2] == (True, True))
+        loin = c + 1.2 * tolk
+        ok("E12b k hors de la tolérance de la référence : refusé (cas qui doit échouer)",
+           K.juger_le_k_plein(loin, 3.25, refs, dict(t, k_plein=loin))[0] is False)
+        # E12c, E12g, E12h : 2e-4 = DEUX fois la tolérance relative du témoin (doit échouer) ; 4e-7 = l'écart
+        # d'arithmétique mesuré entre noyaux BLAS par le relecteur (doit passer). Ces deux nombres sont la
+        # SPÉCIFICATION écrite par le relecteur du 09-12-2026, pas une copie de la constante : la recopier ferait
+        # suivre l'épreuve à tout élargissement (S25 resterait muet).
+        ok("E12c k à 2e-4 (relatif) du témoin : écart > tolérance → refusé (cas qui doit échouer)",
+           K.juger_le_k_plein(c * (1 + 2e-4), 3.25, refs, t)[1] is False)
+        ok("E12g k à 4e-7 (relatif) du témoin, l'écart mesuré entre machines : accepté (cas qui doit passer)",
+           K.juger_le_k_plein(c * (1 + 4e-7), 3.25 * (1 - 4e-7), refs, t)[1] is True)
+        ok("E12h barre à 2e-4 (relatif) du témoin, k identique : refusé (cas qui doit échouer)",
+           K.juger_le_k_plein(c, 3.25 * (1 + 2e-4), refs, t)[1] is False)
+        ok("E12d témoin pris à un autre nombre de tirages : refusé", K.juger_le_k_plein(
+            c, 3.25, refs, dict(t, tirages=K.TIRAGES // 10))[1] is False)
+        ok("E12e témoin absent : refusé", K.juger_le_k_plein(c, 3.25, refs, None)[1] is False)
+        vrai = K.lire_le_temoin_du_k_plein(racine)
+        ok("E12f le témoin du dépôt existe, pris à la graine et aux tirages de l'outil, k dans la référence (vraie ligne)",
+           vrai is not None and vrai["graine"] == K.GRAINE and vrai["tirages"] == K.TIRAGES
+           and abs(vrai["k_plein"] - c) <= tolk, vrai and (vrai["tirages"], vrai["k_plein"]))
+    essai("E12", e12)
 
     print("ROUGES : %d" % len(rouges))
     return len(rouges)
