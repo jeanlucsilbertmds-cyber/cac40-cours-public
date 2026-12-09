@@ -58,7 +58,7 @@ EN_TETE_R = "ressource;capacite;palier_initial;pas;source;mesure\n"
 MUTATIONS = [
     ("coeur", "les dépendances sont ignorées",
      'and all(etats[d]["etat"] == "fait" for d in planning["etapes"][e]["deps"])]', ']'),
-    ("coeur", "la capacité est ignorée", 'elif attribuees[r] < ress[r]["libres"]:', 'elif True:'),
+    ("coeur", "la capacité est ignorée", 'elif attribuees[r] + planning["etapes"][e]["places"] <= ress[r]["libres"]:', 'elif True:'),
     ("coeur", "le chemin critique n'ordonne plus", 'pretes.sort(key=lambda e: (-reste[e], ordre.index(e)))', 'pass'),
     ("coeur", "ordre inversé pour départager", 'pretes.sort(key=lambda e: (-reste[e], ordre.index(e)))',
      'pretes.sort(key=lambda e: (-reste[e], -ordre.index(e)))'),
@@ -71,8 +71,8 @@ MUTATIONS = [
      'palier, raison = prev["palier"], (f"pleine'),
     ("coeur", "AIMD : le palier ne recule pas sur refus", 'palier, raison = prev["palier"] // 2, (',
      'palier, raison = prev["palier"], ('),
-    ("coeur", "AIMD : le palier repart toujours du palier initial", 'elif observees >= prev["palier"]:\n            palier, raison = prev["palier"] + l["pas"]',
-     'elif observees >= prev["palier"]:\n            palier, raison = l["palier_initial"] + l["pas"]'),
+    ("coeur", "AIMD : le palier repart toujours du palier initial", 'elif observees >= prev["palier"]:\n        palier, raison = prev["palier"] + l["pas"]',
+     'elif observees >= prev["palier"]:\n        palier, raison = l["palier_initial"] + l["pas"]'),
     ("coeur", "AIMD : refus déjà vus recomptés (cumul ignoré)", 'nouveaux = [t for t in refus if prev is not None and (avant is None or t > avant)]',
      'nouveaux = [t for t in refus if prev is not None]'),
     ("coeur", "refus illisibles pris pour zéro", 'refus_illisible, refus = True, []', 'refus_illisible, refus = False, []'),
@@ -93,8 +93,8 @@ MUTATIONS = [
     ("coeur", "--liberer sans effet", 'liberes[x] = memoire.pop(x)', 'liberes[x] = memoire[x]'),
     ("coeur", "--liberer inconnu accepté", 'if x not in memoire:\n            raise Arret', 'if False:\n            raise Arret'),
     ("coeur", "N-65 : AIMD monte sur l'annoncé", 'elif observees >= prev["palier"]:', 'elif prises >= prev["palier"]:'),
-    ("coeur", "observées sans l'occupation mesurée", 'max(mesuree, len(en_cours | annoncees)), max(mesuree, len(vues))',
-     'max(mesuree, len(en_cours | annoncees)), len(vues)'),
+    ("coeur", "observées sans l'occupation mesurée", 'max(mesuree, poids(en_cours | annoncees)), max(mesuree, poids(vues))',
+     'max(mesuree, poids(en_cours | annoncees)), poids(vues)'),
     ("coeur", "N-70 : palier initial au-dessus de la capacité accepté", 'if l["palier_initial"] > l["capacite"]:', 'if False:'),
     ("coeur", "N-70 : places libres malgré mesure impossible", '"libres": 0 if impossible else max(0, palier - prises),',
      '"libres": max(0, palier - prises),'),
@@ -139,16 +139,18 @@ MUTATIONS = [
      'vues = en_cours'),
     ("coeur", "N-84 C1 : échéance atteinte PILE = dépassée", 'if age > prevue:', 'if age >= prevue:'),
     # Regard « OPTIMISABLE ? » (constat du pilote à blanc du 09-12-2026 à 20h30) : chaque proposition a sa mutation
-    ("coeur", "REGARD : jamais MONTER", 'if p["file"] and v["palier"] < v["capacite"] and not v["recule"] and v["capacite_mesuree"] and pese:', 'if False:'),
-    ("coeur", "REGARD 2 : MONTER vers une capacité jamais mesurée", 'and not v["recule"] and v["capacite_mesuree"] and pese:', 'and not v["recule"] and pese:'),
-    ("coeur", "REGARD 2 : MONTER sans étape qui pèse au chemin critique", 'and not v["recule"] and v["capacite_mesuree"] and pese:', 'and not v["recule"] and v["capacite_mesuree"]:'),
+    ("coeur", "REGARD : jamais MONTER (tour 3 : jamais « LE MOTEUR MONTERA »)", 'if prochain > v["palier"]:', 'if False:'),
+    ("coeur", "REGARD 3 (à la place 54) : le regard a SA règle du palier (monte toujours d'un pas)",
+     'prochain, regle, _ = palier_suivant(v["capacite"], {"palier": v["palier"]}, planning["ressources"][r],',
+     'prochain, regle, _ = (lambda *a: (min(v["capacite"], v["palier"] + 1), "seconde règle", False))(v["capacite"], {"palier": v["palier"]}, planning["ressources"][r],'),
+    ("coeur", "REGARD 3 (à la place 55) : invariant occupé > capacité absent", 'if v["prises"] > v["capacite"] > 0:', 'if False:'),
     ("coeur", "REGARD 2 : capacité mesurée jamais notée", 'cap_mesuree = isinstance(mc, int) and not isinstance(mc, bool)\n', 'cap_mesuree = False\n'),
     ("coeur", "REGARD 2 : ARBITRER sans nommer les étapes", 'f"ARBITRER « {r} » : les étapes critiques d\'abord — {noms}"', 'f"ARBITRER « {r} » : les étapes critiques d\'abord"'),
     ("coeur", "REGARD 2 : ARBITRER les plus légères d'abord", 'key=lambda n: -reste[n])', 'key=lambda n: reste[n])'),
     ("coeur", "REGARD : MONTER malgré un refus nouveau", 'if p["file"] and v["recule"]:', 'if False:'),
-    ("coeur", "REGARD : recul jamais noté", '            recule = True\n', '            pass\n'),
-    ("coeur", "REGARD : jamais ARBITRER", '        if p["file"]:\n            noms = ', '        if False:\n            noms = '),
-    ("coeur", "REGARD : jamais EMPLOYER", 'if v["libres"] > p["lancer"]:', 'if False:'),
+    ("coeur", "REGARD : recul jamais noté", '        recule = True\n', '        pass\n'),
+    ("coeur", "REGARD : jamais ARBITRER", '        if p["file"]:\n            prochain, regle, _', '        if False:\n            prochain, regle, _'),
+    ("coeur", "REGARD : jamais EMPLOYER", 'if v["libres"] > p["places_lancees"]:', 'if False:'),
     ("coeur", "REGARD : CRITIQUE jamais marqué", '(" — CRITIQUE" if critique and reste[e] == critique else "")', '("")'),
     ("coeur", "REGARD : lançables les moins critiques d'abord", 'key=lambda x: -reste[x])', 'key=lambda x: reste[x])'),
     ("coeur", "REGARD : attente jamais vérifiée", 'if v["etat"] in ("attend", "pause") and all(', 'if False and all('),
@@ -216,7 +218,7 @@ MUTATIONS = [
     ("coeur", "le code 4 masque l'ALERTE", 'code = 3 if alerte else 4 if impossible else 0', 'code = 4 if impossible else 3 if alerte else 0'),
     ("coeur", "ALERTE d'un contrôle devenue OK", 'statut = {0: "OK", 3: "ALERTE"}', 'statut = {0: "OK", 3: "OK"}'),
     ("coeur", "paramètre absent ignoré", 'if manque:\n            a_lancer.append', 'if False:\n            a_lancer.append'),
-    ("coeur", "en-tête CSV non contrôlé", 'if tuple(c.strip() for c in (lecteur.fieldnames or ())) != tuple(colonnes):', 'if False:'),
+    ("coeur", "en-tête CSV non contrôlé", 'if tete not in permis:', 'if False:'),
     ("coeur", "durée négative acceptée", 'v < 0:\n        raise Arret', 'False:\n        raise Arret'),
     ("coeur", "état déclaré inconnu accepté", 'if tete not in DECLARABLES or', 'if False and tete not in DECLARABLES or'),
     ("coeur", "clé en double acceptée", 'if l["cle"] in params:\n            raise', 'if False:\n            raise'),
@@ -255,6 +257,13 @@ MUTATIONS = [
      'lambda f, b=b, base=base: E.git(\n                          depot, "log", "-1", "--format=%H", f"{base}..origin/{b}", "--", f).strip()),'),
     ("adaptateur", "D2 : pause déclarée l'emporte sur la marque EN_COURS", 'if marques:\n            obs[e] = {"etat": "en_cours"',
      'if marques and not l["etat"].startswith("pause"):\n            obs[e] = {"etat": "en_cours"'),
+    # Tour 3 (superviseur R-759 du 09-12-2026) : places par étape, règle du palier partagée
+    ("coeur", "TOUR 3 : places ignorées au lancement (une étape = une place)",
+     'elif attribuees[r] + planning["etapes"][e]["places"] <= ress[r]["libres"]:', 'elif attribuees[r] < ress[r]["libres"]:'),
+    ("coeur", "TOUR 3 : places ignorées à l'occupation (nombre d'étapes)",
+     'poids = lambda ens: sum((places or {}).get(e, 1) for e in ens)', 'poids = lambda ens: len(ens)'),
+    ("coeur", "TOUR 3 : départ réel non gardé (celui du passage seul)",
+     'vus = [x for x in ((a or {}).get("depart_reel"), depart_utilisable(', 'vus = [x for x in (None, depart_utilisable('),
 ]
 
 
@@ -1160,21 +1169,24 @@ def epreuves_du_regard(C, parler=True):
         ecrire(d, "ressources.csv", EN_TETE_R + ressources)
 
     try:
-        # (a) sous-employée → MONTER ; à la capacité → ARBITRER ; refus nouveau → ATTENDRE
+        # (a) tour 3 : LE regard dit ce que le MOTEUR fera (une seule règle du palier, `palier_suivant`)
         d = tempfile.mkdtemp(prefix="regard_a_")
         boulangerie(d, "".join(f"P{i};pétrir {i};;mitron;fours;1;fichier:P{i}.fait;\n" for i in range(1, 5)),
                     "fours;4;2;1;quatre fours (épreuve);\n", "fours.py")
         ecrire(d, "fours.py", FACTICE_FOURS)
-        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "capacite": 4, "refus": []}))
+        ecrire(d, "mesure.json", json.dumps({"occupees": 2, "capacite": 4, "refus": []}))
         r1 = passer(d, T0)
-        voir("REGARD (a) fours 2/4 (capacité 4 MESURÉE par l'adaptateur), sans refus, 2 étapes en file → MONTER le palier : 2 → 3",
-             prop(r1, "RESSOURCE", "fours").startswith("MONTER") and "2 → 3" in prop(r1, "RESSOURCE", "fours")
-             and len(r1["lancer"]) == 2 and all(x[3].startswith("MONTER") for x in rangs(r1, "LANÇABLE") if x[1] not in r1["lancer"]),
-             (r1["lancer"], r1.get("optimisable")))
-        voir("REGARD (a) le constat porte capacité, palier, occupé, libre : « capacité 4 · palier 2 · occupé 0 (observé 0) · libre 2 »",
-             rangs(r1, "RESSOURCE", "fours") and rangs(r1, "RESSOURCE", "fours")[0][2] == "capacité 4 · palier 2 · occupé 0 (observé 0) · libre 2",
-             rangs(r1, "RESSOURCE", "fours"))
-        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "refus": [(T0 + M).isoformat()]}))
+        pr1 = prop(r1, "RESSOURCE", "fours")
+        r2 = passer(d, T0 + M)
+        voir("REGARD (a) fours pleine d'occupants OBSERVÉS (2/2), sans refus, 4 en file → « LE MOTEUR MONTERA « fours » : "
+             "2 → 3 au prochain passage » ; au passage suivant le moteur a bien le palier 3 (le regard dit ce que fait le moteur)",
+             pr1 == "LE MOTEUR MONTERA « fours » : 2 → 3 au prochain passage" and r2["ressources"]["fours"]["palier"] == 3
+             and all(x[3] == pr1 for x in rangs(r1, "LANÇABLE")), (pr1, r2["ressources"]["fours"]["palier"]))
+        voir("REGARD (a) le constat porte capacité (mesurée), palier, occupé, libre : « capacité 4 (mesurée) · palier 2 · "
+             "occupé 2 (observé 2) · libre 0 »",
+             rangs(r1, "RESSOURCE", "fours") and rangs(r1, "RESSOURCE", "fours")[0][2]
+             == "capacité 4 (mesurée) · palier 2 · occupé 2 (observé 2) · libre 0", rangs(r1, "RESSOURCE", "fours"))
+        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "capacite": 4, "refus": [(T0 + M).isoformat()]}))
         r2 = passer(d, T0 + 2 * M)
         voir("REGARD (a) refus nouveau : palier ÷ 2, étapes en file → ATTENDRE (pas MONTER)",
              prop(r2, "RESSOURCE", "fours").startswith("ATTENDRE"), rangs(r2, "RESSOURCE"))
@@ -1184,7 +1196,7 @@ def epreuves_du_regard(C, parler=True):
         r3 = passer(d, T0)
         voir("REGARD (a) palier = capacité (2/2) et une étape en file → ARBITRER, pas MONTER",
              prop(r3, "RESSOURCE", "fours").startswith("ARBITRER"), rangs(r3, "RESSOURCE"))
-        # (a2) tour 2 du relecteur neuf : MONTER seulement vers une capacité MESURÉE, et pour une étape qui pèse
+        # (a2) lancements ANNONCÉS, pas observés : le moteur garde le palier, le regard le dit ; capacité décidée
         d = tempfile.mkdtemp(prefix="regard_a3_")
         boulangerie(d, "P1;pétrir 1;;mitron;fours;1;fichier:P1.fait;\nP2;pétrir 2;;mitron;fours;1.5;fichier:P2.fait;\n"
                        "P3;pétrir 3;;mitron;fours;2.5;fichier:P3.fait;\nP4;pétrir 4;;mitron;fours;3;fichier:P4.fait;\n"
@@ -1194,29 +1206,37 @@ def epreuves_du_regard(C, parler=True):
         ecrire(d, "mesure.json", json.dumps({"occupees": 0, "refus": []}))
         r = passer(d, T0)
         pr = rangs(r, "RESSOURCE", "fours")
-        voir("REGARD (a2) capacité 4 seulement DÉCLARÉE (« PROVISOIRE NON DÉCIDÉ »), palier 2, 3 en file → ARBITRER "
-             "« … d'abord — P2 (1.5 h), P1 (1 h), P5 (0.5 h) » (la plus lourde d'abord), raison « DÉCLARÉE, jamais "
-             "mesurée », pas MONTER",
+        voir("REGARD (a2) capacité 4 DÉCIDÉE (constat « décidée, non mesurée »), rien d'observé, 3 en file → ARBITRER "
+             "« … d'abord — P2 (1.5 h), P1 (1 h), P5 (0.5 h) », raison « le moteur garde ce palier »",
              pr and pr[0][3] == "ARBITRER « fours » : les étapes critiques d'abord — P2 (1.5 h), P1 (1 h), P5 (0.5 h)"
-             and "DÉCLARÉE, jamais mesurée" in pr[0][4] and r["lancer"] == ["P4", "P3"], (pr, r["lancer"]))
+             and "le moteur garde ce palier" in pr[0][4] and "(décidée, non mesurée)" in pr[0][2]
+             and r["lancer"] == ["P4", "P3"], (pr, r["lancer"]))
+        r = passer(d, T0 + M)
+        voir("REGARD (a2) au passage suivant, rien d'observé : le moteur a GARDÉ le palier 2, comme annoncé",
+             r["ressources"]["fours"]["palier"] == 2, r["ressources"]["fours"])
+        # (a3) tour 3 : invariant occupé > capacité → ENQUÊTER (cas réel : 52 jobs pour 18 places, 09-12-2026 21h45)
         d = tempfile.mkdtemp(prefix="regard_a4_")
-        boulangerie(d, "G;gros pain;;mitron;fours;3;fichier:G.fait;\nP1;note 1;;mitron;fours;0;fichier:P1.fait;\n"
-                       "P2;note 2;;mitron;fours;0;fichier:P2.fait;\nP3;note 3;;mitron;fours;2;fichier:P3.fait;\n",
-                    "fours;4;2;1;quatre fours (épreuve);\n", "fours.py")
+        boulangerie(d, "G;gros pain;;mitron;fours;3;fichier:G.fait;\n", "fours;18;10;4;réservoir (épreuve);\n", "fours.py")
         ecrire(d, "fours.py", FACTICE_FOURS)
-        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "capacite": 4, "refus": []}))
+        ecrire(d, "mesure.json", json.dumps({"occupees": 52, "capacite": 18, "refus": []}))
         r = passer(d, T0)
         pr = rangs(r, "RESSOURCE", "fours")
-        voir("REGARD (a2) capacité MESURÉE, mais les 2 étapes en file pèsent 0 h → ARBITRER « … — P1 (0 h), P2 (0 h) », "
-             "raison « aucune étape en file ne pèse », pas MONTER",
-             pr and pr[0][3] == "ARBITRER « fours » : les étapes critiques d'abord — P1 (0 h), P2 (0 h)"
-             and "aucune étape en file ne pèse" in pr[0][4] and r["lancer"] == ["G", "P3"], (pr, r["lancer"]))
-        ecrire(d, "etapes.csv", "etape;libelle;depend_de;executant;ressource;duree_h;preuve;etat\n"
-               "G;gros pain;;mitron;fours;3;fichier:G.fait;\nP1;note 1;;mitron;fours;0;fichier:P1.fait;\n"
-               "P2;note 2;;mitron;fours;1;fichier:P2.fait;\nP3;note 3;;mitron;fours;2;fichier:P3.fait;\n")
-        r = passer(d, T0 + M)
-        voir("REGARD (a2) même plan, P2 pèse 1 h : capacité mesurée ET une étape qui pèse → MONTER",
-             prop(r, "RESSOURCE", "fours").startswith("MONTER"), rangs(r, "RESSOURCE"))
+        voir("REGARD (a3) 52 jobs observés pour 18 places → « ENQUÊTER : « fours » occupée au-delà de sa capacité »",
+             pr and pr[0][3] == "ENQUÊTER : « fours » occupée au-delà de sa capacité" and "occupé 52 > capacité 18" in pr[0][4], pr)
+        # (a4) tour 3 : colonne « places » — une étape de 3 jobs prend 3 places
+        d = tempfile.mkdtemp(prefix="regard_a5_")
+        ecrire(d, "planning.csv", "cle;valeur\nnom;Boulangerie factice\ndelai_de_confirmation_min;240\n")
+        ecrire(d, "etapes.csv", "etape;libelle;depend_de;executant;ressource;duree_h;preuve;etat;places\n"
+               "A;grande fournée;;mitron;fours;2;fichier:A.fait;;3\nB;petite;;mitron;fours;1;fichier:B.fait;;\n"
+               "C;moyenne;;mitron;fours;1.5;fichier:C.fait;;2\n")
+        ecrire(d, "ressources.csv", EN_TETE_R + "fours;4;4;1;quatre fours (épreuve);\n")
+        r = passer(d, T0)
+        r2 = passer(d, T0 + M)
+        voir("PLACES A (3 places, 2 h) lancée, C (2 places, 1.5 h, plus critique que B) en file car 3 + 2 > 4, B (1) lancée ; au passage suivant « occupé 4 » "
+             "(somme des places, pas le nombre d'étapes)",
+             r["lancer"] == ["A", "B"] and "C" in r["en_file"] and r2["ressources"]["fours"]["prises"] == 4,
+             (r["lancer"], r["en_file"], r2["ressources"]["fours"]))
+
         # (b) étape critique prête → LANCER, « CRITIQUE » ; places libres sans étape prête → EMPLOYER ; attente → VÉRIFIER
         d = tempfile.mkdtemp(prefix="regard_b_")
         boulangerie(d, "A;levain;;mitron;equipe;2;fichier:A.fait;\nB;cuire;A;mitron;equipe;3;fichier:B.fait;\n"
@@ -1280,6 +1300,17 @@ def epreuves_du_regard(C, parler=True):
                  and ea and "départ 25-11-2026 21h00 (première vue par le pilote — départ réel IGNORÉ" in ea[0][2]
                  and os.path.exists(os.path.join(dd, C.NOM_ETAT)),
                  (dr, ea, r["code"]))
+        # (c2) tour 3 : départ réel STABLE — le plus ancien déjà vu est gardé, même si gh ne le rend plus
+        d = tempfile.mkdtemp(prefix="regard_c4_")
+        boulangerie(d, "A;cuire;;four;;4;phase:A;\n", "", "phases.py")
+        ecrire(d, "phases.py", FACTICE_PHASES)
+        ecrire(d, "obs.json", json.dumps({"A": {"etat": "en_cours", "detail": "x", "depuis": "2026-11-25T18:32:00+01:00"}}))
+        passer(d, T0)
+        ecrire(d, "obs.json", json.dumps({"A": {"etat": "en_cours", "detail": "y", "depuis": "2026-11-25T19:10:00+01:00"}}))
+        r = passer(d, T0 + M)
+        ea = rangs(r, "ÉCHÉANCE", "A")
+        voir("REGARD (c2) départ réel 18h32 vu, puis gh ne rend plus que 19h10 : le départ reste 18h32 (minimum gardé)",
+             ea and "départ 25-11-2026 18h32" in ea[0][2], ea)
         # (e) tour 2 : les étapes À VÉRIFIER bloquent le chemin critique → VÉRIFIER, la plus lourde d'abord
         d = tempfile.mkdtemp(prefix="regard_e_")
         boulangerie(d, "A;cuire;;four;;1;phase:A;\nB;vendre;A;vendeur;;4;phase:B;\nV;goûter;;mitron;;1;phase:V;\n"

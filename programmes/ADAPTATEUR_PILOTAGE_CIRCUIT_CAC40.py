@@ -14,7 +14,7 @@ Décision de Jean-Luc du 09-12-2026 à 19h42 : mettre le plan FAIRE_PASSER_TOUTE
 ① RÔLE — Fournir PREUVES_LUES, CONTROLES_DU_PASSAGE et observer(planning, racine, params) (contrat du cœur, son
   `observer` ④). Préfixes lus, en plus de « branche: » (délégué tel quel à programmes/ADAPTATEUR_PILOTAGE_CAC40.py) :
   « installee:<branche> » · « relu:<branche> » · « epreuves:<branche>|Code1,Code2 » · « backlog:<A-n ou texte> » ·
-  « contient:<branche cible>|<branche source> » · « apres_installation:<branche>|Code1,Code2 ». Une ressource dont la colonne « mesure » de ressources.csv dit
+  « contient:<branche cible>|<branche source> » · « apres_installation:<branche>[+<branche>…]|Code1,Code2 ». Une ressource dont la colonne « mesure » de ressources.csv dit
   « installation » est mesurée ici : capacité 0 (BLOQUÉE) tant que programmes/INSTALLER.py voit un passage qui
   interdit l'installation (A-818).
 ② CONTEXTE D'APPEL — Chargé par le cœur quand planning.csv porte « adaptateur;<chemin de ce fichier> » ; jamais
@@ -61,6 +61,7 @@ import importlib.util
 import os
 import re
 import sys
+from zoneinfo import ZoneInfo
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, ICI)
@@ -69,6 +70,7 @@ import ETAT_DES_TRAVAUX as E  # noqa: E402  (appelé, jamais recopié — R-708)
 PREUVES_LUES = ("branche:", "installee:", "relu:", "epreuves:", "backlog:", "contient:", "apres_installation:")
 CONTROLES_DU_PASSAGE = []
 ROLE_INSTALLATION = "installation"
+PARIS = ZoneInfo("Europe/Paris")
 MOTIF_INSTALLATION = re.compile(r"^Installation de (\S+) \(pointe relue ([0-9a-f]{7,40})")
 
 
@@ -299,14 +301,16 @@ def depart_reel(vivants, branche, finis=(), creations=None):
     ⑤ SORTIE — UNE valeur : l'heure ISO avec fuseau (« Z » écrit « +00:00 ») du plus ancien passage, parmi les
       vivants de la branche et les finis de la pointe, qui porte une heure lisible, ou None s'il n'y en a aucune.
       [rend: 1]
-    ⑥ TRAITEMENT — créations des vivants de la branche, puis des passages finis de la pointe lues dans `creations` ;
-      heures illisibles ou sans fuseau ignorées ; la plus ancienne.
+    ⑥ TRAITEMENT — créations des vivants de la branche, puis des passages finis de la pointe lues dans `creations`,
+      gardés seulement s'ils sont créés le même JOUR (Paris) qu'un passage vivant ; heures illisibles ou sans fuseau
+      ignorées ; la plus ancienne. Le pilote garde ensuite le minimum déjà vu (son `suivre`).
     ⑦ UNITÉ — heure ISO.
     ⑧ POURQUOI — constat du pilote à blanc du 09-12-2026 à 20h30 : un passage GitHub créé à 18h32 était compté depuis
       la première observation du pilote ; le cœur lit désormais la clé `depuis` de l'observation (son `echeancier`).
       Relecteur neuf du 09-12-2026 (tour 2) : pour une étape à passages SUCCESSIFS (LivrerSabots, puis Pilotage, puis
       ContratNuit), le plus ancien passage VIVANT est le dernier lancé ; l'étape a commencé avec le premier passage
-      de sa pointe, même fini.
+      de sa pointe, même fini. Superviseur R-759 (tour 2 jugé) : un passage fini d'un AUTRE JOUR sur la même pointe
+      (une épreuve d'hier, rejouée aujourd'hui) faisait remonter le départ à hier — il est écarté.
     ⑨ CE QUI CLOCHE — la création d'un passage précède son départ sur une machine (attente en file) : l'échéance vient
       plutôt tôt que tard (sens prudent). Un passage fini sorti des 100 derniers listés par gh n'a pas d'heure de
       création connue : il est ignoré, et le départ vient trop tard (sens imprudent, nommé). Les vivants sont pris
@@ -315,18 +319,36 @@ def depart_reel(vivants, branche, finis=(), creations=None):
     ⑪ TERMINAISON — revient toujours.
       [sort: non]
     """
-    textes = [v.get("cree") for v in vivants or [] if v.get("branche") == branche]
-    textes += [(creations or {}).get(str(n)) for n in finis]
-    heures = []
-    for t in textes:
-        if not isinstance(t, str):
-            continue
-        try:
-            h = datetime.datetime.fromisoformat(t.replace("Z", "+00:00"))
-        except ValueError:
-            continue
-        if h.tzinfo is not None:
-            heures.append(h)
+    def lire(textes):
+        """① RÔLE — Les heures lisibles, avec fuseau, d'une liste de textes ISO.
+        ② CONTEXTE D'APPEL — `depart_reel`, deux fois (vivants, finis).
+        ③ ENTRÉE — `textes` : liste de textes ISO (« Z » permis) ou de valeurs quelconques.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : la liste des datetime avec fuseau.
+          [rend: 1]
+        ⑥ TRAITEMENT — non-textes, textes illisibles et heures sans fuseau écartés.
+        ⑦ UNITÉ — heure.
+        ⑧ POURQUOI — même lecture pour les deux sources (R-708).
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — revient toujours.
+          [sort: non]
+        """
+        out = []
+        for t in textes:
+            if not isinstance(t, str):
+                continue
+            try:
+                h = datetime.datetime.fromisoformat(t.replace("Z", "+00:00"))
+            except ValueError:
+                continue
+            if h.tzinfo is not None:
+                out.append(h)
+        return out
+    vivantes = lire([v.get("cree") for v in vivants or [] if v.get("branche") == branche])
+    jours = {h.astimezone(PARIS).date() for h in vivantes}
+    finies = [h for h in lire([(creations or {}).get(str(n)) for n in finis]) if h.astimezone(PARIS).date() in jours]
+    heures = vivantes + finies
     return min(heures).isoformat() if heures else None
 
 
@@ -359,46 +381,103 @@ def commit_d_installation(depot, branche):
     return ""
 
 
-def observer_apres_installation(depot, argument, resultats):
-    """① RÔLE — Observer une étape « apres_installation:<branche>|Code1,Code2 » : chaque code joué sur GitHub sur le
-      commit de main qui a installé la branche (ou un commit de même code).
+def observer_apres_installation(depot, argument, resultats, vivants=None):
+    """① RÔLE — Observer une étape « apres_installation:<branche>[+<branche>…]|Code1,Code2 » : chaque code joué sur
+      GitHub sur un commit de main qui DESCEND de l'installation de chaque branche nommée.
     ② CONTEXTE D'APPEL — `observer`.
-    ③ ENTRÉE — `depot` ; `argument` ; `resultats` : première valeur de E.resultats_github.
-    ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : {etat, detail}. fait : tous les codes à 0 · a_verifier : un code non nul · a_faire :
-      branche pas installée, ou un code sans résultat.
+    ③ ENTRÉE — `depot` ; `argument` ; `resultats` : première valeur de E.resultats_github ; `vivants` : première
+      valeur de E.passages_github, ou None.
+    ④ CONDITIONS D'ENTRÉE — origin/main à jour.
+    ⑤ SORTIE — UNE valeur : {etat, detail, depuis?}. fait : tous les codes à 0 · a_verifier : un code non nul ·
+      en_cours : un code sans résultat et un passage vivant sur une branche dont la pointe descend des installations
+      et appartient à main (depuis = sa création la plus ancienne) · a_faire : une branche pas installée, ou un code
+      sans résultat et rien qui tourne.
       [rend: 1]
-    ⑥ TRAITEMENT — `commit_d_installation` ; pour chaque code, le résultat le plus récent parmi les pointes jouées
-      de même code que ce commit (E.meme_code : seuls echanges/ et archives/ diffèrent).
+    ⑥ TRAITEMENT — `commit_d_installation` de chaque branche ; une pointe jouée COMPTE si elle descend de chacun de
+      ces commits ET appartient à origin/main (`descend_du_lot`, git merge-base --is-ancestor) ; pour chaque code, le
+      résultat le plus récent parmi les pointes qui comptent.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — voir ⑧ de `commit_d_installation`. Même règle « même code » que le tableau des travaux (R-708).
-    ⑨ CE QUI CLOCHE — chaque pointe jouée qui porte un code demandé est comparée par un « git diff » : coût linéaire
-      en nombre de pointes jouées.
+    ⑧ POURQUOI — RG sur « le commit installé de main » (avis d'expert validé par Jean-Luc le 09-12-2026 à 20h00).
+      Superviseur R-759 du 09-12-2026 (tour 2 jugé, ARRÊTER ET SIMPLIFIER) : exiger le commit EXACT (même code)
+      demandait une RG par installation ; une RG sur un commit de main qui descend de TOUTES les installations du lot
+      les couvre toutes — UNE étape RG pour le lot. Cas réel : RG lancée sur 2f11ce211 (passage public 48402490807,
+      branche travail-rg-main), qui descend des quatre installations du soir.
+    ⑨ CE QUI CLOCHE — un passage vivant sur une telle branche est pris pour la RG sans savoir quels codes il joue
+      (gh ne les rend pas) : une autre épreuve sur la même pointe ferait voir l'étape « en cours ». Chaque pointe
+      jouée qui porte un code demandé coûte deux à cinq appels git (mémorisés par pointe).
     ⑩ EFFET — lance git.
-    ⑪ TERMINAISON — bornée ; lève ValueError sur un argument sans codes.
+    ⑪ TERMINAISON — bornée ; lève ValueError sur un argument sans branche ou sans codes.
       [sort: non]
     """
-    branche, _, liste = argument.partition("|")
-    branche = branche.strip()
+    tete, _, liste = argument.partition("|")
+    branches = [b.strip() for b in tete.split("+") if b.strip()]
     codes = [c.strip() for c in liste.split(",") if c.strip()]
-    if not branche or not codes:
-        raise ValueError(f"apres_installation: « {argument} » — attendu « branche|Code1,Code2 »")
-    sha = commit_d_installation(depot, branche)
-    if not sha:
-        return {"etat": "a_faire", "detail": f"{branche} pas encore installée"}
+    if not branches or not codes:
+        raise ValueError(f"apres_installation: « {argument} » — attendu « branche[+branche…]|Code1,Code2 »")
+    shas = {b: commit_d_installation(depot, b) for b in branches}
+    manquent = [b for b, x in shas.items() if not x]
+    if manquent:
+        return {"etat": "a_faire", "detail": f"{', '.join(manquent)} pas encore installée(s)"}
+    lot = ", ".join(f"{b} ({x[:9]})" for b, x in shas.items())
+    memo = {}
+
+    def compte(pointe):
+        """① RÔLE — Dire si une pointe compte pour le lot, en mémorisant la réponse par pointe.
+        ② CONTEXTE D'APPEL — `observer_apres_installation`, pour chaque pointe jouée et chaque passage vivant.
+        ③ ENTRÉE — `pointe` : commit ou référence ; lit `memo`, `depot` et `shas` de l'appelant.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : vrai ou faux.
+          [rend: 1]
+        ⑥ TRAITEMENT — `descend_du_lot` au premier appel pour cette pointe, puis la valeur gardée.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — une même pointe porte plusieurs codes : la filiation ne se calcule qu'une fois.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — remplit `memo` ; lance git au premier appel.
+        ⑪ TERMINAISON — bornée par ETAT_DES_TRAVAUX.DELAI_S par appel git.
+          [sort: non]
+        """
+        if pointe not in memo:
+            memo[pointe] = descend_du_lot(depot, pointe, shas.values())
+        return memo[pointe]
     vus = {}
     for pointe, par_code in resultats.items():
         for c in codes:
             r = par_code.get(c)
-            if r and (c not in vus or r["heure"] >= vus[c]["heure"]) and E.meme_code(depot, pointe, sha):
+            if r and (c not in vus or r["heure"] >= vus[c]["heure"]) and compte(pointe):
                 vus[c] = r
     rouges = {c: vus[c]["sortie"] for c in codes if c in vus and vus[c]["sortie"] != 0}
     manque = [c for c in codes if c not in vus]
     if rouges:
-        return {"etat": "a_verifier", "detail": f"installation de {branche} ({sha[:9]}) : ROUGE {rouges}"}
-    if manque:
-        return {"etat": "a_faire", "detail": f"installation de {branche} ({sha[:9]}) : sans résultat : {', '.join(manque)}"}
-    return {"etat": "fait", "detail": f"installation de {branche} ({sha[:9]}) : {len(codes)}/{len(codes)} codes à 0"}
+        return {"etat": "a_verifier", "detail": f"après {lot} : ROUGE {rouges}"}
+    if not manque:
+        return {"etat": "fait", "detail": f"après {lot} : {len(codes)}/{len(codes)} codes à 0"}
+    tournent = [v for v in vivants or [] if v.get("branche") and existe(depot, v["branche"])
+                and compte(f"origin/{v['branche']}")]
+    if tournent:
+        heures = sorted(v["cree"] for v in tournent if isinstance(v.get("cree"), str))
+        return {"etat": "en_cours", "depuis": heures[0].replace("Z", "+00:00") if heures else None,
+                "detail": f"après {lot} : passage(s) {[v['passage'] for v in tournent]} en cours sur une pointe qui "
+                          f"descend du lot ; sans résultat : {', '.join(manque)}"}
+    return {"etat": "a_faire", "detail": f"après {lot} : sans résultat : {', '.join(manque)}"}
+
+
+def descend_du_lot(depot, pointe, installations):
+    """① RÔLE — LA règle « une épreuve compte pour le lot » : la pointe jouée descend de chaque commit d'installation
+      du lot ET appartient à origin/main.
+    ② CONTEXTE D'APPEL — `observer_apres_installation`, une fois par pointe (mémorisé par l'appelant).
+    ③ ENTRÉE — `depot` ; `pointe` (commit ou référence) ; `installations` (commits d'installation).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — `ancetre(installation, pointe)` pour chacune, puis `ancetre(pointe, origin/main)`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — voir ⑧ de `observer_apres_installation` (filiation, et non même code sur le commit exact).
+    ⑨ CE QUI CLOCHE — une pointe de main postérieure qui aurait RETIRÉ une installation (revert) compte encore.
+    ⑩ EFFET — lance git.
+    ⑪ TERMINAISON — bornée par ETAT_DES_TRAVAUX.DELAI_S par appel.
+      [sort: non]
+    """
+    return all(ancetre(depot, x, pointe) for x in installations) and ancetre(depot, pointe, "origin/main")
 
 
 def observer_backlog(texte_du_backlog, motif):
@@ -533,7 +612,7 @@ def observer(planning, racine, params):
         elif prefixe == "epreuves":
             obs[e] = observer_epreuves(depot, arg, resultats, vivants, creations)
         elif prefixe == "apres_installation":
-            obs[e] = observer_apres_installation(depot, arg, resultats)
+            obs[e] = observer_apres_installation(depot, arg, resultats, vivants)
         elif prefixe == "contient":
             obs[e] = observer_contient(depot, arg)
         elif prefixe == "backlog":

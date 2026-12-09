@@ -49,22 +49,26 @@ SABOTAGES = [
     ("if q:\n        return {\"etat\": \"a_verifier\"", "if False:\n        return {\"etat\": \"a_verifier\""),
     ("if v and (E.est_deployable(v) or", "if v and (True or"),
     ("if rouges:\n        return {\"etat\": \"a_verifier\", \"detail\": f\"{branche} {f[", "if False:\n        return {\"etat\": \"a_verifier\", \"detail\": f\"{branche} {f["),
-    ("if not manque:\n        return {\"etat\": \"fait\"", "if len(manque) < 2:\n        return {\"etat\": \"fait\""),
+    ("if not manque:\n        return {\"etat\": \"fait\", \"detail\": f\"{branche}", "if len(manque) < 2:\n        return {\"etat\": \"fait\", \"detail\": f\"{branche}"),
     ("if relue:\n        return {\"etat\": \"fait\", \"detail\": f\"{branche} installée", "if False:\n        return {\"etat\": \"fait\", \"detail\": f\"{branche} installée"),
     ("if vivants and f[\"passages_vivants\"]:", "if False:"),
     ("\"depuis\": depart_reel(vivants, branche, [res[c][\"passage\"] for c in codes if c in res],", "\"depuis\": None and (0,"),
     ("depart_reel(vivants, branche, [res[c][\"passage\"] for c in codes if c in res],", "depart_reel(vivants, branche, [],"),
-    ("    textes += [(creations or {}).get(str(n)) for n in finis]\n", "    pass\n"),
+    ("finies = [h for h in lire([(creations or {}).get(str(n)) for n in finis]) if h.astimezone(PARIS).date() in jours]",
+     "finies = []"),
+    ("if h.astimezone(PARIS).date() in jours]", "]"),
     ("obs[e] = observer_epreuves(depot, arg, resultats, vivants, creations)", "obs[e] = observer_epreuves(depot, arg, resultats, vivants)"),
     ("return min(heures).isoformat() if heures else None", "return max(heures).isoformat() if heures else None"),
-    ("textes = [v.get(\"cree\") for v in vivants or [] if v.get(\"branche\") == branche]", "textes = [v.get(\"cree\") for v in vivants or []]"),
+    ("vivantes = lire([v.get(\"cree\") for v in vivants or [] if v.get(\"branche\") == branche])", "vivantes = lire([v.get(\"cree\") for v in vivants or []])"),
     ("ok = re.search(rf\"(?m)^\\|\\s*{re.escape(motif)}\\s*\\|\", texte_du_backlog) is not None",
      "ok = motif in texte_du_backlog"),
     ("ok = ancetre(depot, relue, f\"origin/{cible}\")", "ok = True"),
-    ("and E.meme_code(depot, pointe, sha):", ":"),
-    ("if rouges:\n        return {\"etat\": \"a_verifier\", \"detail\": f\"installation", "if False:\n        return {\"etat\": \"a_verifier\", \"detail\": f\"installation"),
-    ("if manque:\n        return {\"etat\": \"a_faire\", \"detail\": f\"installation", "if False:\n        return {\"etat\": \"a_faire\", \"detail\": f\"installation"),
-    ("    if not sha:\n        return {\"etat\": \"a_faire\"", "    if False:\n        return {\"etat\": \"a_faire\""),
+    ("and ancetre(depot, pointe, \"origin/main\")", ""),
+    ("return all(ancetre(depot, x, pointe) for x in installations)", "return True or all(ancetre(depot, x, pointe) for x in installations)"),
+    ("and compte(f\"origin/{v['branche']}\")]", "]"),
+    ("if rouges:\n        return {\"etat\": \"a_verifier\", \"detail\": f\"après", "if False:\n        return {\"etat\": \"a_verifier\", \"detail\": f\"après"),
+    ("if not manque:\n        return {\"etat\": \"fait\", \"detail\": f\"après", "if True:\n        return {\"etat\": \"fait\", \"detail\": f\"après"),
+    ("    if manquent:\n        return {\"etat\": \"a_faire\"", "    if False:\n        return {\"etat\": \"a_faire\""),
     ("bloquants = r[0] if isinstance(r, tuple) else r", "bloquants = r"),
     ("if bloquants:\n        return {\"occupees\": 0, \"capacite\": 0", "if False:\n        return {\"occupees\": 0, \"capacite\": 0"),
     ("return {\"occupees\": None, \"detail\": f\"INSTALLER.passages_en_cours illisible", "return {\"occupees\": 0, \"detail\": f\"INSTALLER.passages_en_cours illisible"),
@@ -216,6 +220,12 @@ def fabriquer(t):
     resultat("104", "RG", p["inst_ok"], 0)
     resultat("105", "RG", p["inst_sup"], 1)
     resultat("106", "RG", p["dep"], 0)
+    # Tour 3 (filiation) : RG2 verte sur la tête de main (descend de travail-ok ET de travail-sup), RG2 rouge sur la
+    # pointe de travail-dep (hors de main : ne compte pour personne) ; travail-rg-main pointe sur la tête de main
+    p["tete_main"] = g("rev-parse", "origin/main", cwd=w).strip()
+    resultat("107", "RG2", p["tete_main"], 0)
+    resultat("108", "RG2", p["dep"], 1)
+    g("push", "-q", "origin", f"{p['tete_main']}:refs/heads/travail-rg-main", cwd=w)
     # contient : travail-cible fusionne main (qui contient travail-ok installée) ; travail-cible2 part d'avant
     racine_main = g("rev-list", "--max-parents=0", "origin/main", cwd=w).strip()
     g("checkout", "-q", "-b", "travail-cible2", racine_main, cwd=w); g("push", "-q", "origin", "travail-cible2", cwd=w)
@@ -294,15 +304,35 @@ def epreuves(chemin_adaptateur, parler=True):
         voir("epreuves: passages successifs → depuis = création du plus ancien passage DE LA POINTE, fini compris "
              "(101 à 16h50 UTC), ni 102 ni 103",
              etat(o) == "en_cours" and o.get("depuis") == "2026-12-09T16:50:00+00:00", o)
+        crea_hier = dict(crea, **{"101": "2026-12-08T16:50:00Z"})
+        o = A.observer_epreuves(w, "travail-ep|CodeA,CodeB", res, viv, crea_hier)
+        voir("epreuves: le passage fini 101 créé la VEILLE (08-12) est écarté → depuis = vivant le plus ancien (17h32 UTC)",
+             etat(o) == "en_cours" and o.get("depuis") == "2026-12-09T17:32:00+00:00", o)
         try:
             A.observer_epreuves(w, "travail-ep|", res, [])
             voir("epreuves: sans codes → ValueError", False, "aucune erreur")
         except ValueError:
             voir("epreuves: sans codes → ValueError", True)
-        for arg, attendu in (("travail-ok|RG", "fait"), ("travail-ok|RG,CodeB", "a_faire"), ("travail-sup|RG", "a_verifier"),
-                             ("travail-dep|RG", "a_faire"), ("travail-ok-2|RG", "a_faire")):
+        for arg, attendu in (("travail-sup|RG", "a_verifier"), ("travail-ok+travail-sup|RG2", "fait"),
+                             ("travail-sup|RG2", "fait"), ("travail-ok+travail-dep|RG2", "a_faire"),
+                             ("travail-ok|RG2,CodeB", "a_faire"), ("travail-dep|RG", "a_faire"), ("travail-ok-2|RG", "a_faire")):
             o = A.observer_apres_installation(w, arg, res)
             voir(f"apres_installation:{arg} → {attendu}", etat(o) == attendu, o)
+        o = A.observer_apres_installation(w, "travail-ok+travail-dep|RG2", res)
+        voir("apres_installation : une branche du lot pas installée (travail-dep) → à faire, et le détail la nomme",
+             etat(o) == "a_faire" and "travail-dep pas encore installée" in o.get("detail", ""), o)
+        # Tour 3 : la RG du commit de travail-sup est ROUGE (105) — elle descend aussi de travail-ok, donc compte pour
+        # travail-ok (filiation) ; seule la RG du commit EXACT de travail-ok (104, verte) comptait au tour 2
+        o = A.observer_apres_installation(w, "travail-ok|RG", {k: v for k, v in res.items() if k != p["inst_ok"]})
+        voir("apres_installation par FILIATION : la RG rouge d'un commit de main qui descend de travail-ok compte → à vérifier",
+             etat(o) == "a_verifier", o)
+        viv = [{"branche": "travail-rg-main", "passage": 48402490807, "cree": "2026-12-09T21:30:00Z"},
+               {"branche": "travail-dep", "passage": 9, "cree": "2026-12-09T20:00:00Z"}]
+        o = A.observer_apres_installation(w, "travail-ok+travail-sup|RG3", res, viv)
+        voir("apres_installation : RG3 sans résultat, passage vivant sur travail-rg-main (tête de main) → en cours, "
+             "depuis 21h30 UTC ; travail-dep (hors de main) ignorée",
+             etat(o) == "en_cours" and o.get("depuis") == "2026-12-09T21:30:00+00:00" and "48402490807" in o["detail"]
+             and "[9" not in o["detail"], o)
         texte = E.git(w, "show", "origin/main:BACKLOG_DECISIONS.md")
         for motif, attendu in (("A-70", "fait"), ("A-7", "a_faire"), ("A-8", "a_faire"), ("A-9", "fait"),
                                ("SÉVÉRITÉ DU JUGE (DSR) TRANCHÉE", "fait"), ("AUTRE TEXTE", "a_faire")):

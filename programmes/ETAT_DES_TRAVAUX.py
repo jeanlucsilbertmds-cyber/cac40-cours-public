@@ -560,7 +560,7 @@ def passages_github(gh, public, fiches_longues, par_fiche=False, tous=None):
     ⑤ SORTIE — DEUX valeurs : la liste des passages vivants (dicts : passage, circuit, branche, statut, places, cree —
       l'heure de création ISO rendue par gh, createdAt, ou None ; ajoutée le 09-12-2026 pour le départ réel lu par le
       pilote) · le
-      nombre de places occupées (« épreuves en cours »).
+      nombre de JOBS demandés par les passages vivants (« épreuves en cours » ; voir ⑦).
       [rend: 2]
     ⑥ TRAITEMENT — « gh run list --limit 100 » (avec `par_fiche` : une fois par fiche longue, « --workflow ») ; vivant = statut autre que « completed » ; un passage vivant d'une
       FICHE LONGUE dont le titre FINIT par « places p+n » occupe n places (le nouveau relais les a réservées ; même
@@ -568,7 +568,12 @@ def passages_github(gh, public, fiches_longues, par_fiche=False, tous=None):
       vivant n'occupe aucune place ; un passage vivant d'une fiche
       longue sans ce titre (circuit d'avant FILE-2, ou lancé à la main) occupe ses jobs non finis
       (« gh run view --json jobs ») ; la fiche d'un passage se lit par « gh workflow list » (nom → chemin).
-    ⑦ UNITÉ — Des places (une place = une machine).
+    ⑦ UNITÉ — Des JOBS (corrigé le 09-12-2026, superviseur R-759 du tour 3 ; écrit « places » jusque-là) : le n
+      de « places p+n » est le nombre de jobs de la demande, que la matrice répartit sur les places du réservoir
+      MODULO PLACES_LONGUES (FABRIQUER_LE_CIRCUIT_PUBLIC.py, origin/main l.895 et l.2277 : la k-ième entrée prend la
+      place ((p − 1 + k) modulo PLACES_LONGUES) + 1) ; plusieurs jobs peuvent donc attendre la même place. Le second
+      résultat est une SOMME DE JOBS, qui peut dépasser le nombre de places (52 jobs pour 18 places le 09-12-2026 à
+      21h45) : c'est une file, pas une erreur de compte.
     ⑧ POURQUOI — Depuis l'étape FILE-2 (installée le 21-11-2026 à 01h36), le relais choisit les places de chaque
       demande et les écrit dans le titre ; trois passages tournaient ensemble à 01h41 (places 1+3, 4+3, 7+2).
     ⑨ CE QUI CLOCHE — Au-delà de 100 passages récents (de tous les circuits, ou de la fiche avec `par_fiche`), un
