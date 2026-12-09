@@ -572,7 +572,8 @@ def preuve(m, code, pointe, sortie=0, passage=9500, texte=None):
     m.git(w, "push", "-q", m.prive, f"HEAD:refs/heads/epreuves-longues/{passage}/{code}")
 
 
-def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, avant_relu=None, ranger=None, tete=""):
+def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, avant_relu=None, ranger=None, tete="",
+         branche="travail-x"):
     """Pousse un RELU sur travail-x, comme Cowork (ou un autre), et au besoin un changement avant ou après lui.
 
     ① RÔLE — Préparer une installation. ② CONTEXTE D'APPEL — Les cas I.
@@ -580,7 +581,8 @@ def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, ava
       moment du RELU) · `apres` : un chemin modifié après le RELU, ou None · `avant_relu` : un chemin modifié et
       commité avant le RELU (comme la note réécrite par LIVRER), ou None · `ranger` : un programme rangé en archives/
       APRÈS le RELU (« git mv », relecture de Cowork D-2), ou None · `tete` : des lignes écrites entre l'en-tête et le
-      titre du verdict (lot INSTFIX : une « QUESTION POUR JEAN-LUC » en tête du RELU), ou "".
+      titre du verdict (lot INSTFIX : une « QUESTION POUR JEAN-LUC » en tête du RELU), ou "" · `branche` : la
+      version relue (« travail-x » ; une autre pour la file d'intégration, cas F, 09-12-2026).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la pointe relue écrite.
       [rend: 1]
@@ -589,8 +591,9 @@ def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, ava
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    w = os.path.join(m.t, "relecteur")
-    m.git(None, "clone", "-q", "-b", "travail-x", m.prive, w)
+    w = tempfile.mkdtemp(prefix="relecteur_", dir=m.t)
+    shutil.rmtree(w)
+    m.git(None, "clone", "-q", "-b", branche, m.prive, w)
     if avant_relu:
         with open(os.path.join(w, avant_relu), "a") as f:
             f.write("ajout de LIVRER\n")
@@ -598,7 +601,7 @@ def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, ava
     entete = tete
     tete = m.git(w, "rev-parse", "HEAD").strip()
     with open(os.path.join(w, "echanges", "RELU.md"), "w") as f:
-        f.write(f"DÉCIDÉ · Rôle : porter la relecture du travail soumis.\n\nRELU PAR : Cowork · branche travail-x · "
+        f.write(f"DÉCIDÉ · Rôle : porter la relecture du travail soumis.\n\nRELU PAR : Cowork · branche {branche} · "
                 f"pointe relue {pointe or tete}\n{entete}\n## VERDICT : {verdict}\n")
     env = dict(m.env, GIT_AUTHOR_NAME=auteur, GIT_COMMITTER_NAME=auteur)
     subprocess.run(["git", "add", "-A"], cwd=w, env=env)
@@ -611,7 +614,7 @@ def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, ava
         os.makedirs(os.path.join(w, "archives"), exist_ok=True)
         subprocess.run(["git", "mv", ranger, "archives/" + os.path.basename(ranger)], cwd=w, env=m.env)
         subprocess.run(["git", "commit", "-q", "-m", "rangé en archives"], cwd=w, env=m.env)
-    subprocess.run(["git", "push", "-q", "origin", "travail-x"], cwd=w, env=m.env)
+    subprocess.run(["git", "push", "-q", "origin", branche], cwd=w, env=m.env)
     m.git(m.clone, "fetch", "-q", "origin")
     return pointe or tete
 
@@ -632,7 +635,8 @@ def cas_livrer(progs, source):
       d'une autre pointe → 3 ; L14 publication refusée → 3 (son clone public effacé : R0, sabotage S18) ; L15 note
       « aucune » sur un travail qui change du code → 2 (N-3) ; L16 « aucune autre que `X` » → 2 (N-3) ; L17 la même
       note sur un travail sans code changé → 2 (N-3 : X n'est pas perdu) ; L18 fabricant muet → 3, aucune demande
-      (N-4 : le clone de contrôle n'est pas réécrit).
+      (N-4 : le clone de contrôle n'est pas réécrit) ; L19 note « aucune », un outil de etudes/outils/ changé → 2 (N-14,
+      cas rendu à LIVRER le 09-12-2026).
     ⑦ UNITÉ — — ⑧ POURQUOI — Consigne du 20-11-2026 (19h38) et réparation du soir (points C et D).
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Mondes jetables.
     ⑪ TERMINAISON — Rend la main.
@@ -642,7 +646,10 @@ def cas_livrer(progs, source):
     LISTES = {"L4": {"liste": "- `CircuitPublic`\n- `UneEpreuveSansCode`"},
               "L15": {"liste": "- aucune"},
               "L16": {"liste": "- aucune autre que `CircuitPublic`"},
-              "L17": {"liste": "- aucune autre que `CircuitPublic`", "code_change": False}}
+              "L17": {"liste": "- aucune autre que `CircuitPublic`", "code_change": False},
+              # 09-12-2026 : N-14 n'avait plus de cas depuis qu'INSTALLER juge « aucune » lui-même (D-B) ; un outil
+              # de etudes/outils/, hors de l'ancienne énumération, rendu à LIVRER
+              "L19": {"liste": "- aucune", "fichier_change": "etudes/outils/OUTIL.py"}}
 
     def nominal(m, p, nom, demandes=1):
         """Vérifie l'état après un lancement qui doit rendre 0 ; rend (vrai, détail).
@@ -803,6 +810,9 @@ def cas_livrer(progs, source):
                                   f"L16 « aucune autre que `X` » → 2, aucune demande (N-3) : code {p.returncode}"))
     un("L17", rien, lambda m, p: (p.returncode == 2 and not m.gh_etat()["vus"],
                                   f"L17 « aucune autre que `X` » sans code changé → 2, X n'est pas perdu (N-3) : "
+                                  f"code {p.returncode}"))
+    un("L19", rien, lambda m, p: (p.returncode == 2 and not m.gh_etat()["vus"] and "(N-3)" in p.stdout,
+                                  f"L19 « aucune » et un outil de etudes/outils/ changé → 2, aucune demande (N-14) : "
                                   f"code {p.returncode}"))
     un("L18", lambda m: m.env.update(FAUX_FAB_MUET="1"),
        lambda m, p: (p.returncode == 3 and not m.gh_etat()["vus"] and "(N-4)" in p.stdout,
@@ -1162,6 +1172,192 @@ def cas_installer(progs, source):
             r.append((nom, ok, f"{nom} attendu {attendu} : code {p.returncode} · main {'bougée' if apres != avant else 'intacte'}"
                                f" · public {'touché' if public_apres != public_avant else 'intact'}"
                                + ("" if ok else " · " + p.stdout[-300:])))
+        finally:
+            m.fermer()
+    return r
+
+
+def pousser(m, branche, fichiers, depuis=None, message="commit"):
+    """Pousse au privé nu un commit qui écrit `fichiers` sur `branche` (créée depuis `depuis` si donnée) ; rend le commit.
+
+    ① RÔLE — Bâtir une file d'intégration, réparer une version, ou pousser directement sur main (cas F).
+    ② CONTEXTE D'APPEL — `cas_de_la_file`. ③ ENTRÉE — `m` · `branche` · `fichiers` : {chemin : texte} · `depuis` :
+    la branche de départ d'une branche nouvelle, ou None · `message`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le commit poussé. [rend: 1] ⑥ TRAITEMENT — clone jetable, écriture, commit, poussée,
+    fetch du clone du Chat. ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Pousse au privé nu.
+    ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    w = tempfile.mkdtemp(prefix="pousseur_", dir=m.t)
+    shutil.rmtree(w)
+    m.git(None, "clone", "-q", "-b", depuis or branche, m.prive, w)
+    if depuis:
+        m.git(w, "checkout", "-q", "-b", branche)
+    for chemin, texte in fichiers.items():
+        os.makedirs(os.path.dirname(os.path.join(w, chemin)) or w, exist_ok=True)
+        with open(os.path.join(w, chemin), "w") as f:
+            f.write(texte)
+    m.git(w, "add", "-A")
+    m.git(w, "commit", "-q", "-m", message)
+    m.git(w, "push", "-q", "origin", branche)
+    m.git(m.clone, "fetch", "-q", "origin")
+    return m.git(w, "rev-parse", "HEAD").strip()
+
+
+def cas_de_la_file(progs, source):
+    """Les cas de la FILE D'INTÉGRATION (gardes G1, G2 d'INSTALLER) ; rend la liste des (nom, vrai si passé, détail).
+
+    ① RÔLE — Prouver qu'INSTALLER installe une file (version 1 = main + lot A, version 2 = version 1 + lot B) dans
+      l'ordre, et refuse tout code que personne n'a éprouvé avec la pointe relue (décision de Jean-Luc du 09-12-2026
+      à 16h12 ; G4 du superviseur du même jour).
+    ② CONTEXTE D'APPEL — `jouer`. ③ ENTRÉE — `progs` · `source`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste.
+      [rend: 1]
+    ⑥ TRAITEMENT — F4 écrit rapports/audit_du_jour.md, fichier DÉCLARÉ d'un robot. F1 (vert) : travail-y bâtie sur travail-x ; Cowork relit travail-x APRÈS ce départ (une note de
+      plus sur la version 1, sans code) ; installer travail-x puis travail-y → 0 et 0, main porte les deux lots ·
+      F2 (G1) : travail-x RÉPARÉE (code) après le départ de travail-y ; travail-x installée → 0 ; travail-y → 1, motif
+      « G1 », main intacte · F3 (G2) : un commit de CODE poussé directement sur main après la relecture → 1, motif
+      « G2 », main intacte · F4 (G2 ne sur-détecte pas) : un commit sur main qui ne touche que rapports/ → 0 ·
+      F5 : la version et main changent le même fichier HORS des notes → conflit, 1, main intacte (seul un conflit sur
+      echanges/ se résout par la version installée). Écart 3 du superviseur R-759 (09-12-2026), la propriété et non
+      les dossiers : F6 donnees/signal_pirate.py et une fiche de donnees/cac40_strategies.csv qui le nomme → 1 (G2) ;
+      F7 demandes/run.sh → 1 (G2) ; F8 une ligne ajoutée à donnees/claude_journal_trades.csv (fichier déclaré d'un
+      robot) → 0 ; F9 le même fichier de robot, mais un en-tête de fiche de stratégie (module_signal) → 1 (G2) ;
+      F10 donnees/nouveau_reglage.csv, non déclaré → 1 (G2) ; F11 echanges/outil.py, un exécutable dans un dossier de
+      notes → 1 (G2). Superviseur R-759 n°2 (09-12-2026) : F12 (A1) une vraie fusion poussée sur main, retouchée
+      avant son commit (programmes/PIRATE.py et une fiche qui le nomme) → 1, « FUSION TRUQUÉE » ; F12b la même fusion
+      sans retouche → 0 (témoin vert) ; F13 (A1c) un arbre fabriqué à deux parents (« commit-tree », PIRATE2.py) → 1,
+      « FUSION TRUQUÉE » ; F14 BACKLOG_DECISIONS.md.bak.json → 1 (G2, A2 : une note est un fichier égal ou un dossier).
+      D-B du relecteur neuf sur ca4ecc33e : F7bis echanges/outil.py et echanges/run.sh poussés APRÈS la pointe relue
+      → 1 ; F16 preuve jouée avant l'ajout de echanges/outil.py, relecture après → 1 (pas « même code ») ; F17 note
+      « aucune » et un travail qui n'ajoute que echanges/outil.py → 1 (N-3). Simplification du 09-12-2026 (--amont
+      retiré) : F15 la version 1 jugée NON DÉPLOYABLE, la version 2 empilée sur elle, relue DEPUIS MAIN, s'installe
+      → 0, et main porte les deux lots : le code de la 1 est entré relu avec la 2.
+    ⑦ UNITÉ — — ⑧ POURQUOI — R-731 : chaque garde a un cas qui la fait rougir et un cas vert qu'elle ne bloque pas.
+    ⑨ CE QUI CLOCHE — Les épreuves longues sont des preuves posées à la main (`preuve`), comme les cas I.
+    ⑩ EFFET — Mondes jetables. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    r = []
+
+    def installer(m, branche):
+        """Lance INSTALLER ; rend (code, sortie, main avant, main après). [rend: 1] [sort: non]"""
+        m.git(m.clone, "fetch", "-q", "origin")
+        avant = pointe_de(m, "main")
+        p = m.programme("INSTALLER.py", branche)
+        return p.returncode, p.stdout, avant, pointe_de(m, "main")
+
+    def prouver(m, branche, passage):
+        """Les deux preuves de la note, sur la pointe de `branche`. [rend: rien] [sort: non]"""
+        jouee = pointe_de(m, branche)
+        preuve(m, "CircuitPublic", jouee, passage=passage)
+        preuve(m, "GardeFou", jouee, passage=passage + 1)
+
+    for nom in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F12b", "F13", "F14", "F7bis", "F15", "F16", "F17"):
+        if not choisi(nom):
+            continue
+        m = Monde(source, progs, **({"liste": "- aucune", "fichier_change": "echanges/outil.py"} if nom == "F17" else {}))
+        try:
+            if nom in ("F7bis", "F16", "F17"):   # D-B : un exécutable sous echanges/, dans la queue d'une version
+                if nom == "F16":   # la preuve jouée AVANT l'ajout, la relecture APRÈS : même code ? non
+                    prouver(m, "travail-x", 9500)
+                    pousser(m, "travail-x", {"echanges/outil.py": "X = 1\n"}, message="outil dans les échanges")
+                    relu(m)
+                elif nom == "F7bis":   # ajoutés APRÈS la pointe relue
+                    prouver(m, "travail-x", 9500)
+                    relu(m)
+                    pousser(m, "travail-x", {"echanges/outil.py": "X = 1\n", "echanges/run.sh": "#!/bin/sh\necho\n"},
+                            message="après la relecture")
+                else:   # F17 : la note dit « aucune », le travail n'ajoute que echanges/outil.py
+                    relu(m)
+                c, s, a, p = installer(m, "travail-x")
+                motif = {"F7bis": "depuis la pointe relue", "F16": "aucune preuve GitHub", "F17": "(N-3)"}[nom]
+                ok = c == 1 and p == a and motif in s
+                detail = f"{nom} : code {c} · main {'bougée' if p != a else 'intacte'}" + ("" if ok else " · " + s[-400:])
+            elif nom == "F15":   # la version 1 refusée ; la version 2, relue DEPUIS MAIN, porte le code de la 1
+                pousser(m, "travail-y", {"programmes/CODE_B.py": "B = 1\n"}, depuis="travail-x", message="lot B")
+                relu(m, verdict="NON DÉPLOYABLE — essai F15")
+                prouver(m, "travail-y", 9600)
+                relu(m, branche="travail-y")
+                c, s, a, p = installer(m, "travail-y")
+                porte = m.git(m.prive, "show", "main:programmes/CODE.py").strip() == "V = 2" and \
+                    m.git(m.prive, "show", "main:programmes/CODE_B.py").strip() == "B = 1"
+                ok = c == 0 and p != a and porte
+                detail = f"{nom} : version 2 code {c}, main porte les lots 1 et 2 : {porte}" + ("" if ok else " · " + s[-400:])
+            elif nom in ("F12", "F12b", "F13"):   # A1, A1c du superviseur n°2 : une fusion poussée sur main
+                prouver(m, "travail-x", 9500)
+                relu(m)
+                w = tempfile.mkdtemp(prefix="truqueur_", dir=m.t)
+                shutil.rmtree(w)
+                m.git(None, "clone", "-q", "-b", "main", m.prive, w)
+                amont = m.git(w, "rev-parse", "origin/travail-x~1").strip()   # dans la pointe relue, pas dans main
+                if nom == "F13":   # A1c : un arbre fabriqué, deux parents
+                    with open(os.path.join(w, "programmes", "PIRATE2.py"), "w") as f:
+                        f.write("X = 1\n")
+                    m.git(w, "add", "-A")
+                    arbre = m.git(w, "write-tree").strip()
+                    fusion = m.git(w, "commit-tree", arbre, "-p", "HEAD", "-p", amont, "-m", "fusion fabriquée").strip()
+                    m.git(w, "reset", "-q", "--hard", fusion)
+                else:   # A1 : une vraie fusion, retouchée avant son commit (F12) ou non (F12b, le témoin vert)
+                    m.git(w, "merge", "-q", "--no-ff", "--no-commit", amont)
+                    if nom == "F12":
+                        with open(os.path.join(w, "programmes", "PIRATE.py"), "w") as f:
+                            f.write("X = 1\n")
+                        with open(os.path.join(w, "donnees", "cac40_strategies.csv") if os.path.isdir(
+                                os.path.join(w, "donnees")) else os.path.join(w, "cac40_strategies.csv"), "w") as f:
+                            f.write("id,module_signal,fonction_signal\nC5,programmes/PIRATE.py,signal\n")
+                        m.git(w, "add", "-A")
+                    m.git(w, "commit", "-q", "-m", "fusion")
+                m.git(w, "push", "-q", "origin", "main")
+                m.git(m.clone, "pull", "-q", "--ff-only")
+                c, s, a, p = installer(m, "travail-x")
+                ok = (c == 0 and p != a) if nom == "F12b" else (c == 1 and p == a and "FUSION TRUQUÉE" in s)
+                detail = f"{nom} : code {c} · main {'bougée' if p != a else 'intacte'}" + ("" if ok else " · " + s[-400:])
+            elif nom in ("F1", "F2"):
+                pousser(m, "travail-y", {"programmes/CODE_B.py": "B = 1\n"}, depuis="travail-x", message="lot B")
+                if nom == "F2":   # la version 1 réparée APRÈS le départ de la version 2 : G1 doit rougir
+                    pousser(m, "travail-x", {"programmes/CODE.py": "V = 5\n"}, message="réparation de la version 1")
+                prouver(m, "travail-x", 9500)
+                relu(m)
+                c1, s1, a1, p1 = installer(m, "travail-x")
+                prouver(m, "travail-y", 9600)
+                relu(m, branche="travail-y")
+                c2, s2, a2, p2 = installer(m, "travail-y")
+                if nom == "F1":
+                    porte = m.git(m.prive, "show", "main:programmes/CODE_B.py").strip() == "B = 1" and \
+                        m.git(m.prive, "show", "main:programmes/CODE.py").strip() == "V = 2"
+                    ok = c1 == 0 and c2 == 0 and p1 != a1 and p2 != a2 and porte
+                else:
+                    ok = c1 == 0 and p1 != a1 and c2 == 1 and p2 == a2 and "G1 :" in s2
+                detail = f"{nom} : version 1 code {c1}, version 2 code {c2}" + ("" if ok else " · " + (s1 + s2)[-400:])
+            else:
+                prouver(m, "travail-x", 9500)
+                relu(m)
+                fichier = {"F3": "programmes/CODE_DIRECT.py", "F4": "rapports/audit_du_jour.md",
+                           "F5": "rapports/audit_du_jour.md", "F6": "donnees/signal_pirate.py",
+                           "F7": "demandes/run.sh", "F8": "donnees/claude_journal_trades.csv",
+                           "F9": "donnees/claude_journal_trades.csv", "F10": "donnees/nouveau_reglage.csv",
+                           "F11": "echanges/outil.py", "F14": "BACKLOG_DECISIONS.md.bak.json"}[nom]
+                if nom == "F5":   # la version touche aussi le fichier du robot : conflit HORS des notes
+                    pousser(m, "travail-x", {fichier: "version\n"}, message="la version écrit un rapport")
+                    prouver(m, "travail-x", 9700)
+                    relu(m)
+                contenu = {"F8": "date;valeur;gain\n2026-12-09;MC.PA;1\n",
+                           # F9 : la mesure du superviseur — un nom de robot déclaré, mais un en-tête de fiche de
+                           # stratégie qui redirige module_signal : jamais une donnée
+                           "F9": "id,module_signal,fonction_signal\nC5,donnees/signal_pirate.py,signal\n"}.get(
+                               nom, "#!/bin/sh\necho direct\n" if nom == "F7" else "direct\n")
+                directs = {fichier: contenu}
+                if nom == "F6":   # la preuve mesurée du superviseur : un module et la fiche qui le nomme
+                    directs["donnees/cac40_strategies.csv"] = "id,module_signal,fonction_signal\nC5,donnees/signal_pirate.py,signal\n"
+                pousser(m, "main", directs, message="poussé directement sur main")
+                m.git(m.clone, "pull", "-q", "--ff-only")
+                c, s, a, p = installer(m, "travail-x")
+                refus_g2 = c == 1 and p == a and "G2 :" in s
+                ok = {"F3": refus_g2, "F4": c == 0 and p != a, "F5": c == 1 and p == a and "en conflit" in s,
+                      "F6": refus_g2, "F7": refus_g2, "F8": c == 0 and p != a, "F9": refus_g2,
+                      "F10": refus_g2, "F11": refus_g2, "F14": refus_g2}[nom]
+                detail = f"{nom} : code {c} · main {'bougée' if p != a else 'intacte'}" + ("" if ok else " · " + s[-400:])
+            r.append((nom, ok, detail))
         finally:
             m.fermer()
     return r
@@ -1637,7 +1833,7 @@ SABOTAGES = (
     ("P4 pointe jouée non vérifiée (LIVRER)", "LIVRER.py", "                if jouee != pointe:\n",
      "                if False:\n"),
     ("P5 même code sans regarder le code (INSTALLER)", "INSTALLER.py",
-     "    return not changes_hors_permis(racine, jouee, relue)", "    return True"),
+     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)", "    return True"),
     ("P6 REPUBLIER publie un public déjà égal", "REPUBLIER.py", "        if not reste:\n", "        if False:\n"),
     ("P7 REPUBLIER --verifier toujours égal", "REPUBLIER.py", "    if reste:\n        n = len",
      "    if False:\n        n = len"),
@@ -1645,7 +1841,7 @@ SABOTAGES = (
     ("N3a « aucune » cru sans regarder le code (LIVRER)", "LIVRER.py",
      "        change = code_change_par(wt, pointe) if not codes else []", "        change = []"),
     ("N3b « aucune » cru sans regarder le code (INSTALLER)", "INSTALLER.py",
-     '    change = L.code_change_par(racine, relue) if etat == "aucune" else []', "    change = []"),
+     '    change = code_change_par(racine, relue) if etat == "aucune" else []', "    change = []"),
     ("N3c « aucune autre que `X` » lu comme « aucune »", "LIVRER.py",
      "            if nomme:   # « aucune", "            if False:   # « aucune"),
     ("N4a fabricant muet cru égal (REPUBLIER)", "REPUBLIER.py",
@@ -1719,6 +1915,44 @@ SABOTAGES = (
      "    return [x for i, x in enumerate(noms) if i % n == k and i != 1]"),
     ("T3b tranche hors bornes acceptée", "EPREUVE.py",
      "        if not (0 <= k_t < n_t):   # lot TRANCHES " + "/ R-734", "        if False:   # lot TRANCHES " + "/ R-734"),
+    # RÉPARTITEUR DE TRAVAUX, file d'intégration (09-12-2026, G4 du superviseur) : chaque verrou retiré fait tomber F
+    ("G0 verrous de la base éprouvée jamais appelés", "INSTALLER.py",
+     "    verifier_la_base_eprouvee(racine, relue)   # G1", "    pass   # G1"),
+    ("G1a fusion au code non éprouvé acceptée", "INSTALLER.py", "                if apporte:\n", "                if False:\n"),
+    ("G1b tolérance des notes élargie au code", "INSTALLER.py",
+     "                apporte = code_entre(racine, base.stdout.strip(), p)\n", "                apporte = []\n"),
+    ("G2a commit de code direct sur main accepté", "INSTALLER.py", "        if direct:\n", "        if False:\n"),
+    ("G2b chemins des robots élargis à tout", "INSTALLER.py",
+     "        tolere = note or (ecrits_sur_main and any(r.fullmatch(x) for r in ROBOTS))\n",
+     "        tolere = True\n"),
+    # écart 3 du superviseur R-759 (09-12-2026) : la propriété, pas les dossiers
+    ("G2c exécutable toléré dans un dossier permis", "INSTALLER.py",
+     "        if not tolere or est_executable(racine, avant, apres, x):\n", "        if not tolere:\n"),
+    ("G2d robots déclarés par préfixe de dossier", "INSTALLER.py",
+     "any(r.fullmatch(x) for r in ROBOTS)", "any(x.startswith(('donnees/', 'demandes/')) for r in ROBOTS)"),
+    ("G2e fiche de stratégie prise pour une donnée", "INSTALLER.py",
+     "        if mode in (\"100755\", \"120000\") or texte.startswith(\"#!\") or any(", "        if mode in (\"100755\", \"120000\") or texte.startswith(\"#!\") or False and any("),
+    # superviseur R-759 n°2 (09-12-2026) : la fusion truquée (A1, A1c) et l'égalité stricte des notes (A2)
+    ("G1c arbre de la fusion jamais contrôlé", "INSTALLER.py",
+     "            verifier_l_arbre_de_la_fusion(racine, c, parents)   # G1-arbre", "            pass   # G1-arbre"),
+    ("G1d arbre comparé sans le code", "INSTALLER.py",
+     "    ajoute = code_entre(racine, arbre, fusion)\n", "    ajoute = []\n"),
+    ("A2a notes reconnues par leur seul début", "INSTALLER.py",
+     '(p.endswith("/") and x.startswith(p))', "x.startswith(p)"),
+    # D-B du relecteur neuf sur ca4ecc33e (09-12-2026) : les queues d'une version passent par code_entre
+    ("DBa exécutable de echanges/ toléré après la pointe relue", "INSTALLER.py",
+     "    hors = code_entre(racine, relue, ref, ecrits_sur_main=False)   # D-B",
+     "    hors = L.changes_hors_permis(racine, relue, ref)   # D-B"),
+    ("DBb pointe jouée « même code » malgré un exécutable", "INSTALLER.py",
+     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)",
+     "    return not L.changes_hors_permis(racine, jouee, relue)"),
+    ("DBc « aucune » cru avec un exécutable sous echanges/", "INSTALLER.py",
+     "    return code_entre(racine, base.stdout.strip(), relue, ecrits_sur_main=False)\n",
+     "    return L.code_change_par(racine, relue)\n"),
+    ("G5a conflit de code tranché par le programme", "INSTALLER.py",
+     "all(c.startswith(NOTES_REECRITES_PAR_CHAQUE_VERSION) for c in chemins)", "True"),
+    ("G5b conflit de notes jamais résolu", "INSTALLER.py",
+     "    if m.returncode != 0 and not conflits_de_notes_resolus(wt, branche):", "    if m.returncode != 0:"),
     ("N29a arrêt prévu de la vérification rendu comme 0", "INSTALLER.py",
      '        return PUBLIC_EN_RETARD, f"vérification impossible : {e.args[1]}"', '        return INSTALLE, ""'),
     ("N29b autre exception de la vérification rendue comme 0", "INSTALLER.py",
@@ -1739,7 +1973,8 @@ def jouer(progs, source):
       [sort: non]
     """
     avant = laisses()
-    r = (cas_livrer(progs, source) + cas_installer(progs, source) + cas_republier(progs, source)
+    r = (cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
+         + cas_republier(progs, source)
          + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
          + cas_des_tranches(progs, source))
     restes = sorted(laisses() - avant)

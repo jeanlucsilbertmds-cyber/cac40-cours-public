@@ -1593,6 +1593,147 @@ def remplacer(chemin, texte):
     os.replace(chemin + ".tmp", chemin)
 
 
+MOTIF_D_UN_LOT = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def empiler_les_versions(lots, officielle="main", prefixe="travail-", change=None):
+    """EMPILER_LES_VERSIONS — la file d'intégration du RÉPARTITEUR DE TRAVAUX (répartir sur GitHub, sur Cowork et sur le
+    Chat) : à partir d'une liste ORDONNÉE de lots indépendants, rend la file à construire.
+
+    LE SENS EN TÊTE (texte autoportant : rien n'est à chercher ailleurs pour comprendre).
+    · QUI, QUAND — Demandé par Jean-Luc le 09-12-2026, de 16h08 à 16h19. Ses mots, à 16h12 : « Alors c'est oui, si
+      l'expert a bien vu qu'on ne prenait pas de risque, je ne veux absolument aucun risque sur la qualité délivrable.
+      Et 2, je veux que tu transformes ça en générique […] le truc le plus fiable, donc si tu peux même le coder, dans
+      l'outil qui fait la planification, avec explication autoportante, pour qu'on puisse la réutiliser par la suite
+      et qu'on ne recommence pas sans arrêt le même constat ». À 16h19, il nomme l'ensemble « le répartiteur de
+      travaux », « répartir sur GitHub, sur Cowork et sur le chat ».
+    · D'OÙ ÇA VIENT — Jusqu'au 09-12-2026, la règle A-448 (Jean-Luc, 23-09-2026) n'admettait qu'UNE version en
+      attente (branche travail-…) à la fois : chaque lot attendait que le précédent soit éprouvé, relu ET installé,
+      environ 1 h 30 par version. Or les exécutants ont de la place : GitHub, 18 places pour les circuits longs
+      (FABRIQUER_LE_CIRCUIT_PUBLIC.LARGEUR_DES_CIRCUITS_LONGS, décision A-888) ; Cowork, un relecteur par branche, en
+      parallèle. Le goulet n'est donc pas le travail, c'est l'INSTALLATION, qui reste sérielle : chaque version
+      s'installe sur le main laissé par la précédente.
+    · LA SOLUTION — Empiler : version 1 = main + lot 1 ; version 2 = version 1 + lot 2 ; … Chaque version porte TOUT
+      ce qui sera sur main quand elle s'installera : ses épreuves et sa relecture portent donc sur le code exact qui
+      sera installé, et toutes se font EN MÊME TEMPS. Puis on installe dans l'ordre, sans rien rejouer.
+    · CHAQUE VERSION EST RELUE DEPUIS MAIN — L'empilement sert à jouer les épreuves EN AVANCE, jamais à relire moins :
+      la relecture de la version k porte sur sa différence avec main, qui contient le code des lots 1 à k. Raison
+      (D-A du relecteur neuf sur ca4ecc33e, 09-12-2026, puis décision de simplifier du Chat, sur délégation de
+      Jean-Luc du 06-12-2026 à 00h19, après le verdict « rustine » du superviseur n°3 sur la réparation intermédiaire) :
+      relue depuis sa version amont (« --amont » de la boucle de check, retiré le même jour), la version 2 faisait
+      entrer sur main le code de la version 1 que personne n'avait relu, dès que la version 1 était refusée. Effet :
+      le code d'un lot amont est relu plusieurs fois, et deux verdicts peuvent différer ; le plus récent fait foi
+      pour le code qu'il couvre. Une suite possible, pour relire moins sans risque : la « base relue », écrite par la
+      boucle, reportée par Cowork dans son RELU, et vérifiée par INSTALLER comme ancêtre de origin/main (BACKLOG).
+    · POURQUOI SANS RISQUE — Seulement avec les verrous du superviseur (avis du 09-12-2026, vérifié dans le code),
+      codés dans programmes/INSTALLER.py, `verifier_la_base_eprouvee` (VERIFIER_LA_BASE_EPROUVEE) : G1 — chaque fusion
+      entrée sur main depuis la pointe relue apporte un code CONTENU dans la pointe relue (sinon, par exemple quand la
+      version 1 a été RÉPARÉE après le départ de la version 2, l'installation de la version 2 est REFUSÉE : elle doit
+      être rebâtie et rééprouvée) ; G2 — aucun commit de code poussé directement sur main entre deux installations
+      (seuls passent les notes et les fichiers DÉCLARÉS écrits par les robots,
+      CONTRATS_DES_FICHIERS.ECRITS_SUR_MAIN_PAR_LES_ROBOTS, et jamais un exécutable ni une fiche de stratégie, quel
+      que soit le dossier — superviseur R-759, écart 3 du 09-12-2026). Ensemble : rien n'entre
+      sur main qui n'ait été éprouvé AVEC le code relu. G3 — la boucle de check guette une version NOMMÉE
+      (programmes/BOUCLE_DE_CHECK.py --branche), une boucle par version. G4 — les épreuves avec sabotages
+      (tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py, cas F1 à F4).
+    · LES PIÈCES DU RÉPARTITEUR — (a) l'envoi automatique des épreuves longues (programmes/ALIMENTER_GITHUB.py) ; (b) le
+      choix d'une place libre pour chaque passage (le relais fabriqué par programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py :
+      « la fenêtre de places consécutives la moins chargée » ; la certification de la nuit prend la place 1
+      d'office) ; (c) cette fonction, qui dit quoi bâtir et dans quel ordre ; (d) les verrous de l'installeur (G1, G2) ;
+      (e) la boucle de check par version (G3).
+    · CE QUI RESTE À FAIRE (au 09-12-2026) — ALIMENTER_GITHUB ne nourrit que les branches « travail-r505-* »
+      (MOTIF_PAR_DEFAUT) : à élargir à toutes les versions en attente. LIVRER.py attend qu'AUCUN passage du groupe
+      long ne soit en cours ni en attente avant de déposer sa demande (`attendre_la_file`, appelée par
+      `deposer_et_suivre_le_relais`) : deux LIVRER lancés ensemble se mettent en rang, alors que le relais, lui,
+      répartit les places et ne refuse plus (étape FILE-2, 20-11-2026) ; retirer cette attente est une proposition, pas
+      une décision. INSTALLER.py rend 3 (« réessayer ») tant qu'un passage tourne ou attend (A-818) : les
+      installations de la file s'intercalent entre les passages. La règle A-448 reste écrite au registre et au mode
+      d'emploi des échanges : à remplacer par Jean-Luc.
+
+    ① RÔLE — Rendre, sans rien exécuter, le plan de la file : les versions à bâtir (branche, sur quoi, ce qu'elle
+      contient, la commande pour la créer, la boucle de check à lancer), les épreuves à lancer EN PARALLÈLE, l'ordre
+      d'installation, et ce qu'il faut rejouer quand un lot amont change.
+    ② CONTEXTE D'APPEL — À la main : « python3 -I programmes/PILOTER_UN_PLANNING.py --empiler=A,B,C [--change=B] »
+      (affiche le plan en JSON) ; tout programme qui l'importe ; tests/EPREUVES_DU_REPARTITEUR_DE_TRAVAUX_Mer_09-12-2026.py.
+    ③ ENTRÉE — `lots` : la liste ORDONNÉE des noms de lots (l'ordre d'installation voulu ; un nom qui commence déjà par
+      `prefixe` est pris comme nom de branche) · `officielle` : la branche officielle (« main ») · `prefixe` : celui
+      des versions en attente (« travail- ») · `change` : le lot dont le CODE a changé après la construction de la
+      file (None : aucun).
+    ④ CONDITIONS D'ENTRÉE — Au moins un lot ; noms uniques, faits de lettres, chiffres, « . », « _ », « - » ;
+      `change` est None ou l'un des lots. Sinon ValueError, avec la raison.
+    ⑤ SORTIE — UNE valeur : un dict { « versions » : liste de dicts (rang, lot, branche, amont — None pour la
+      première —, base, contient, creer, relire — la différence à relire, toujours depuis `officielle` —, boucle) · « epreuves_en_parallele » : les branches, toutes à éprouver et
+      relire en même temps · « ordre_d_installation » : les commandes INSTALLER, dans l'ordre · « a_rejouer » : liste
+      de dicts (branche, pourquoi, commandes), vide si `change` est None · « gardes » : les verrous qui rendent la
+      file sans risque, en clair }.
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour le rang k (à partir de 1) : branche = prefixe + lot ; base = la branche du rang k-1, ou
+      `officielle` au rang 1 ; contient = les lots 1 à k. `change` au rang c : la version c est rééprouvée et relue
+      (son code a changé) ; chaque version de rang > c est rebâtie sur la nouvelle version amont (« git rebase
+      --onto »), puis rééprouvée et relue — c'est exactement ce que G1 exigerait au moment d'installer.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir LE SENS EN TÊTE. Un programme refait le même plan à l'identique (R-754) ; un raisonnement refait
+      de mémoire se trompe de façon imprévisible.
+    ⑨ CE QUI CLOCHE — Les lots doivent être INDÉPENDANTS : un lot qui dépend d'un autre doit venir après lui dans la
+      liste, la fonction ne le vérifie pas. Un changement de NOTES seulement (echanges/, archives/, registre) sur une
+      version amont ne demande rien à rejouer (G1 le tolère) ; la fonction ne voit pas cette différence : `change` ne
+      se donne que pour un changement de code. Plus la file est longue, plus une réparation en tête coûte cher (tout
+      l'aval est rejoué) : mettre en tête les lots les plus sûrs. La « commande pour créer » suppose un clone dont le
+      distant s'appelle « origin ».
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; aucune boucle ouverte.
+      [sort: non]
+    """
+    if not isinstance(lots, (list, tuple)) or not lots:
+        raise ValueError("la file demande au moins un lot")
+    if not isinstance(officielle, str) or not MOTIF_D_UN_LOT.match(officielle):
+        raise ValueError(f"branche officielle invalide : {officielle!r}")
+    branches = []
+    for lot in lots:
+        if not isinstance(lot, str) or not MOTIF_D_UN_LOT.match(lot):
+            raise ValueError(f"nom de lot invalide : {lot!r} (lettres, chiffres, « . », « _ », « - »)")
+        branches.append(lot if lot.startswith(prefixe) else prefixe + lot)
+    if len(set(branches)) != len(branches):
+        raise ValueError("deux lots portent le même nom : " + ", ".join(sorted({b for b in branches if branches.count(b) > 1})))
+    if officielle in branches:
+        raise ValueError(f"un lot porte le nom de la branche officielle : {officielle}")
+    if change is not None and change not in lots:
+        raise ValueError(f"le lot changé {change!r} n'est pas dans la file")
+    versions = []
+    for k, (lot, branche) in enumerate(zip(lots, branches), start=1):
+        amont = branches[k - 2] if k > 1 else None
+        base = amont or officielle
+        versions.append({
+            "rang": k, "lot": lot, "branche": branche, "amont": amont, "base": base, "contient": list(lots[:k]),
+            "creer": f"git fetch -q origin && git switch -c {branche} origin/{base}",
+            "relire": f"git diff origin/{officielle}...origin/{branche}",
+            "boucle": f"python3 programmes/BOUCLE_DE_CHECK.py <clone> --cote chat --branche {branche}"})
+    a_rejouer = []
+    if change is not None:
+        c = lots.index(change)
+        a_rejouer.append({"branche": branches[c], "pourquoi": "son code a changé : épreuves longues et relecture à refaire",
+                          "commandes": [f"python3 -B programmes/LIVRER.py {branches[c]}"]})
+        for k in range(c + 1, len(lots)):
+            a_rejouer.append({
+                "branche": branches[k],
+                "pourquoi": f"bâtie sur l'ancienne {branches[k - 1]} : INSTALLER la refuserait (G1)",
+                "commandes": [f"git fetch -q origin && git rebase --onto origin/{branches[k - 1]} "
+                              f"<ancienne pointe de {branches[k - 1]}> {branches[k]}",
+                              f"git push --force-with-lease origin {branches[k]}",
+                              f"python3 -B programmes/LIVRER.py {branches[k]}"]})
+    return {"versions": versions,
+            "epreuves_en_parallele": list(branches),
+            "ordre_d_installation": [f"python3 -B programmes/INSTALLER.py {b}" for b in branches],
+            "a_rejouer": a_rejouer,
+            "gardes": ["G1 (INSTALLER.verifier_la_base_eprouvee) : une version bâtie sur une version amont dont le CODE a "
+                       "changé depuis est refusée à l'installation",
+                       "G2 (INSTALLER.verifier_la_base_eprouvee) : un commit de code poussé directement sur main depuis "
+                       "la pointe relue fait refuser l'installation",
+                       "G3 (BOUCLE_DE_CHECK.py --branche) : une boucle de check par version, en parallèle ; chaque "
+                       "version relue DEPUIS MAIN (le code des lots amont est relu avec elle)",
+                       "installation dans l'ordre de la file, une à la fois ; aucune n'est rejouée si rien n'a changé"]}
+
+
 def main(argv):
     """① RÔLE — Ligne de commande du programme de pilotage : lire les options, faire un passage, afficher.
     ② CONTEXTE D'APPEL — lancé par celui qui pilote (voir ② du module).
@@ -1600,7 +1741,8 @@ def main(argv):
     ④ CONDITIONS D'ENTRÉE — un seul argument sans « -- » : le dossier du planning ; --etat obligatoire.
     ⑤ SORTIE — UNE valeur : le code de sortie (0, 2, 3 ou 4).
       [rend: 1]
-    ⑥ TRAITEMENT — options, `passage`, affichage en lignes ou en JSON ; le JSON rend aussi les lancements non
+    ⑥ TRAITEMENT — « --empiler=… [--change=…] » seul : le plan de `empiler_les_versions` en JSON (0), ou ARRET (2) ;
+      sinon options, `passage`, affichage en lignes ou en JSON ; le JSON rend aussi les lancements non
       confirmés (`non_confirmees`), ceux signalés à ce passage (`a_verifier`) et les libérés (`liberes`).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — séparer la ligne de commande du passage, que les épreuves appellent. N-67 du RELU du 25-11-2026
@@ -1612,6 +1754,21 @@ def main(argv):
     """
     args = [a for a in argv[1:] if not a.startswith("--")]
     opts = [a for a in argv[1:] if a.startswith("--")]
+    empiler = [o for o in opts if o.startswith("--empiler=")]
+    if empiler:   # le RÉPARTITEUR DE TRAVAUX : la file d'intégration (09-12-2026), sans planning ni état
+        change = [o.split("=", 1)[1] for o in opts if o.startswith("--change=")]
+        autres = [o for o in opts if not o.startswith(("--empiler=", "--change="))]
+        if args or autres or len(empiler) != 1 or len(change) > 1:
+            print("USAGE : PILOTER_UN_PLANNING.py --empiler=LOT1,LOT2,… [--change=LOT]")
+            return 2
+        try:
+            plan = empiler_les_versions([x for x in empiler[0].split("=", 1)[1].split(",") if x],
+                                        change=change[0] if change else None)
+        except ValueError as e:
+            print(f"ARRET — {e}")
+            return 2
+        print(json.dumps(plan, ensure_ascii=False, indent=1))
+        return 0
     if len(args) != 1:
         print("USAGE : PILOTER_UN_PLANNING.py <dossier du planning> --etat=DOSSIER [--maintenant=AAAA-MM-JJTHH:MM]"
               " [--param=CLE=VALEUR ...] [--liberer=ETAPE ...] [--json] [--sans-ecrire]")

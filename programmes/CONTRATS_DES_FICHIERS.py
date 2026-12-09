@@ -2327,6 +2327,42 @@ REGISTRE_DES_TRAVAUX = "etudes/REGISTRE_DES_TRAVAUX/"
 TRAVAUX = ["etape", "branche", "executant", "identifiant", "lance_le", "fini_le", "resultat"]
 EXECUTANTS_DES_TRAVAUX = ("github", "cowork", "chat")
 
+# CE QUE LES ROBOTS ÉCRIVENT DIRECTEMENT SUR MAIN (RÉPARTITEUR DE TRAVAUX — répartir sur GitHub, sur Cowork et sur le
+# Chat —, décision de Jean-Luc du 09-12-2026 de 16h12 à 16h19 ; superviseur R-759 du même jour, écart 3 « ARRÊTER ET
+# SIMPLIFIER »). Lu par programmes/INSTALLER.py (`code_entre`, gardes G1 et G2) : un commit sur main entre la pointe
+# relue et l'installation n'est toléré que s'il ne touche que ces fichiers-là (ou des notes), et jamais un exécutable.
+# Une DÉCLARATION, fichier par fichier : chaque motif est une expression régulière sur le chemin ENTIER depuis la racine,
+# « [^/]* » ne franchit jamais un dossier ; à droite, l'écrivain. Relevé sur l'histoire réelle de main du 20-11 au
+# 09-12-2026 (« git log --first-parent --no-merges --name-only », auteurs autres que le Chat) : sous donnees/, huit
+# fichiers et JAMAIS cac40_strategies.csv. Un robot qui écrit un fichier nouveau sur main fera refuser les
+# installations jusqu'à ce qu'il soit déclaré ici : refus du bon côté.
+ECRITS_SUR_MAIN_PAR_LES_ROBOTS = (
+    (r"donnees/signaux_du_jour\.json", "collecte-abc"),
+    (r"donnees/historique_mesures\.csv", "collecte-abc"),
+    (r"donnees/claude_cours_nouveaux\.csv", "collecte-abc"),
+    (r"donnees/cours_maitre\.csv", "actions (TENIR_L_HISTORIQUE)"),
+    (r"donnees/meteo_du_marche\.csv", "collecte-abc"),
+    (r"donnees/indice_cac40_quotidien\.csv", "collecte-abc"),
+    (r"donnees/claude_positions_ouvertes\.csv", "collecte-abc"),
+    (r"donnees/claude_journal_trades\.csv", "collecte-abc"),
+    (r"gouvernance/PILOTE\.md", "collecte-abc"),
+    (r"rapports/AUDIT_ECOSYSTEME\.md", "collecte-abc"),
+    (r"rapports/audit_du_jour\.md", "collecte-abc"),
+    (r"rapports/meteo_du_marche\.md", "collecte-abc"),
+    (r"rapports/collecte_abc_\d{4}-\d\d-\d\d\.md", "collecte-abc"),
+    (r"rapports/CERTIFICAT_DE_LA_VERSION\.md", "certification-publique"),
+    (r"rapports/certificats_partiels/TRANCHE_\d+\.json", "certification-publique"),
+    (r"rapports/journal_du_circuit/circuit_\d+_\d+_[a-z0-9_]+\.log", "circuit-public, certification-publique"),
+    (r"rapports/durees_des_epreuves_en_secondes\.csv", "durees-publiees"),
+    (r"rapports/claude_batch_du_soir\.md", "Cowork, circuit du soir"),
+)
+# CE QUI COMPTE TOUJOURS COMME DU CODE, quel que soit le dossier (même décision, même avis) : un fichier dont
+# l'extension s'exécute ou se lit comme une suite d'ordres ; et un fichier en colonnes dont l'en-tête porte une case du
+# groupe du signal (GROUPE_DU_SIGNAL, plus bas) — une fiche de stratégie : le juge EXÉCUTE le module qu'elle nomme
+# (JUGE_DES_STRATEGIES.signal_de_la_fiche). Les autres marques (bit exécutable, « #! » en tête) sont lues par INSTALLER.
+EXTENSIONS_EXECUTABLES = (".py", ".pyw", ".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd", ".yml", ".yaml", ".js",
+                          ".mjs", ".rb", ".pl", ".r", ".ipynb", ".toml", ".cfg", ".ini")
+
 FICHIERS_A_VENIR = {
     "registre_essais/": ("NATURES_DES_ENTREES_D_ESSAI", "TENIR_LE_REGISTRE_DES_ESSAIS", "L4"),
     REGISTRE_DES_TRAVAUX: ("TRAVAUX", "LIVRER", "LIVRER"),
