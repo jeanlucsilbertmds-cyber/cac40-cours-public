@@ -239,14 +239,16 @@ def largeur_publiee(depot):
 
 
 def table_des_codes(depot, ref):
-    """Rend les codes d'épreuves longues que la table de la branche connaît.
+    """Rend la table des épreuves longues de la branche : le dict « epreuves_longues » (code → entrée).
 
-    ① RÔLE — Donner la liste fermée des codes qu'une note peut demander.
+    ① RÔLE — Donner la liste fermée des codes qu'une note peut demander, et pour chaque famille son N de tranches
+      (lot TRANCHES-GÉNÉRIQUES, 09-12-2026 : la lecture de la note déplie les familles avec la table de LA MÊME
+      pointe que la note).
     ② CONTEXTE D'APPEL — `faits_d_une_branche`.
     ③ ENTRÉE — `depot` : le clone · `ref` : la branche.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : l'ensemble des clés de « epreuves_longues » de tests/LANCEMENT_DES_EPREUVES.json sur la
-      branche ; vide si la table manque ou ne porte pas cette section.
+    ⑤ SORTIE — UNE valeur : le dict « epreuves_longues » de tests/LANCEMENT_DES_EPREUVES.json sur la branche ; vide
+      ({}) si la table manque ou ne porte pas cette section.
       [rend: 1]
     ⑥ TRAITEMENT — « git cat-file -e » puis « git show », lecture JSON.
     ⑦ UNITÉ — —
@@ -258,64 +260,95 @@ def table_des_codes(depot, ref):
       [sort: non]
     """
     if commande(["git", "-C", depot, "cat-file", "-e", f"{ref}:{TABLE_DES_EPREUVES}"], tolere=True) != 0:
-        return set()
+        return {}
     try:
         table = json.loads(git(depot, "show", f"{ref}:{TABLE_DES_EPREUVES}"))
     except ValueError:
-        return set()
+        return {}
     longues = table.get("epreuves_longues") if isinstance(table, dict) else None
-    return set(longues) if isinstance(longues, dict) else set()
+    return longues if isinstance(longues, dict) else {}
 
 
-def codes_a_jouer(note, connus):
-    """Relève les codes de la section « ## À JOUER SUR GITHUB » d'une note.
+_LECTURE = []   # (module LIVRER, constantes du fabricant), chargés une fois par `lecture_des_notes`
 
-    ① RÔLE — Dire quelles épreuves longues la note demande, et quelles lignes de la section ne se lisent pas.
-    ② CONTEXTE D'APPEL — `faits_d_une_branche` ; les épreuves.
-    ③ ENTRÉE — `note` : le texte de echanges/A_RELIRE.md · `connus` : les codes de la table de la branche.
-    ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : la liste des codes, dans l'ordre, sans doublon · la liste des lignes illisibles.
+
+def lecture_des_notes():
+    """Rend (LIVRER, constantes du fabricant) : la seule lecture des notes, chargée à côté de ce fichier.
+
+    ① RÔLE — Donner à `codes_a_jouer` la lecture de LIVRER (LIVRER.codes_a_jouer) et le fabricant qu'elle consulte
+      (forme des codes de tranche, dépliage des familles), sans recopier une ligne (R-708).
+    ② CONTEXTE D'APPEL — `codes_a_jouer`, une fois (le résultat est gardé dans _LECTURE).
+    ③ ENTRÉE — — (LIVRER.py et FABRIQUER_LE_CIRCUIT_PUBLIC.py à côté de ce fichier).
+    ④ CONDITIONS D'ENTRÉE — Les deux fichiers sont à côté de celui-ci et s'importent ; sinon Impossible (R-734 : une
+      note qu'on ne sait pas lire ne passe jamais pour « rien à jouer »).
+    ⑤ SORTIE — DEUX valeurs : le module LIVRER ; le dict de LIVRER.constantes_du_fabricant.
       [rend: 2]
-    ⑥ TRAITEMENT — Après la ligne « ## À JOUER SUR GITHUB », jusqu'à la prochaine ligne qui commence par « # » :
-      ① une puce (« - … ») : sa TÊTE est le texte avant le premier « — » ; chaque mot de la tête qui est un code
-      connu est retenu (gras, accents graves, virgules tolérés) ; une puce sans code connu dans sa tête est illisible ·
-      ② une ligne de texte hors puce est un commentaire, SAUF si la section n'a aucune puce : alors toute la section
-      est illisible dès qu'elle porte du texte.
+    ⑥ TRAITEMENT — importlib par le chemin ; LIVRER.constantes_du_fabricant avec le chemin du fabricant voisin.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Relevé du 20-11-2026 sur les notes réelles : « - VenteReglable », « - `Certification` »,
-      « - **File** — l'épreuve … », « - **ProprietesChaine, ProprietesSabot, …** — à rejouer », et des listes en
-      prose séparées par « · » (travail-a952). Un silence ne doit jamais passer pour « rien à jouer ».
-    ⑨ CE QUI CLOCHE — Une tête de puce qui cite un code pour dire qu'il ne faut PAS le jouer serait lue comme une
-      demande. Une liste en prose n'est pas lue : elle rend la section illisible.
-    ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main.
+    ⑧ POURQUOI — Lot TRANCHES-GÉNÉRIQUES (09-12-2026) : ETAT avait sa propre lecture des notes, qui divergeait de
+      celle de LIVRER qu'INSTALLER applique (superviseur R-759 du lot : note « LivrerSabotsT0, LivrerSabotsT1 » → LIVRER
+      2 codes, ETAT 0 code et 2 lignes illisibles ; et la note réelle de origin/main, titrée « ÉPREUVES LONGUES A JOUER
+      SUR GITHUB », n'était pas reconnue ici). Chargement paresseux : les épreuves qui posent ETAT_DES_TRAVAUX.py SEUL
+      dans un dossier et ne lisent aucune note n'en dépendent pas.
+    ⑨ CE QUI CLOCHE — REPLI SILENCIEUX : un fabricant voisin sans `deplier_les_familles` (d'avant le 09-12-2026) donne
+      « deplier » = None, et la lecture ne déplie ni n'exige alors les familles entières, sans le dire — ici comme
+      dans LIVRER et INSTALLER (même lecture). · Le fabricant voisin est celui de la version qui tourne, la table celle de la branche lue : une
+      branche dont le fabricant change FORME_D_UNE_TRANCHE serait lue avec l'ancienne forme (même réserve que LIVRER
+      et INSTALLER, qui lisent le fabricant de leur racine).
+    ⑩ EFFET — Exécute LIVRER et le fabricant comme modules (constantes, une lecture de CONTRATS_DES_FICHIERS).
+    ⑪ TERMINAISON — Rend la main ou lève Impossible.
       [sort: non]
     """
-    codes, illisibles, texte, puces, dedans = [], [], [], 0, False
-    for ligne in note.splitlines():
-        if ligne.strip().startswith("## À JOUER SUR GITHUB"):
-            dedans = True
-            continue
-        if not dedans:
-            continue
-        if ligne.startswith("#"):
-            break
-        if not ligne.strip():
-            continue
-        if ligne.lstrip().startswith("- "):
-            puces += 1
-            tete = ligne.lstrip()[2:].split(" — ")[0]
-            trouves = [m for m in re.findall(r"[A-Za-z][A-Za-z0-9_]*", tete) if m in connus]
-            if not trouves:
-                illisibles.append(ligne.strip()[:80])
-            for c in trouves:
-                if c not in codes:
-                    codes.append(c)
-        else:
-            texte.append(ligne.strip()[:80])
-    if texte and not puces:
-        illisibles += texte
-    return codes, illisibles
+    if not _LECTURE:
+        import importlib.util
+        ici = os.path.dirname(os.path.abspath(__file__))
+        try:
+            sp = importlib.util.spec_from_file_location("LIVRER_POUR_ETAT", os.path.join(ici, "LIVRER.py"))
+            livrer = importlib.util.module_from_spec(sp)
+            sp.loader.exec_module(livrer)
+            fab = livrer.constantes_du_fabricant(None, os.path.join(ici, "FABRIQUER_LE_CIRCUIT_PUBLIC.py"))
+        except Exception as e:   # une lecture absente n'est jamais « rien à jouer »
+            raise Impossible(f"lecture des notes (LIVRER.py et le fabricant à côté d'ETAT_DES_TRAVAUX) illisible : "
+                             f"{type(e).__name__} : {e}")
+        _LECTURE.append((livrer, fab))
+    livrer, fab = _LECTURE[0]
+    return livrer, fab
+
+
+def codes_a_jouer(note, table):
+    """Relève les codes de la section « À JOUER SUR GITHUB » d'une note, par la SEULE lecture, celle de LIVRER.
+
+    ① RÔLE — Dire quelles épreuves longues la note demande, et ce qui, dans la section, ne se lit pas — exactement
+      comme INSTALLER le jugera (il applique la même lecture).
+    ② CONTEXTE D'APPEL — `faits_d_une_branche` (donc INSTALLER, l'alarme, PUBLIER_LES_VERSIONS_EN_ATTENTE) ; les
+      épreuves.
+    ③ ENTRÉE — `note` : le texte de echanges/A_RELIRE.md · `table` : le dict « epreuves_longues » de la table de la
+      MÊME branche (`table_des_codes`).
+    ④ CONDITIONS D'ENTRÉE — `lecture_des_notes` se charge ; sinon Impossible.
+    ⑤ SORTIE — DEUX valeurs : la liste des codes à demander, dans l'ordre, sans doublon, familles dépliées en leurs
+      tranches · la liste de ce qui ne se lit pas : les noms sans code de LIVRER.codes_a_jouer (dont le refus
+      « FAMILLE INCOMPLÈTE — … »), et, pour une section vide (prose seule, ou rien), une phrase qui le dit.
+      [rend: 2]
+    ⑥ TRAITEMENT — LIVRER.codes_a_jouer(note, table, fabricant) ; « vide » → une ligne illisible ; « absente » et
+      « aucune » → aucun code et rien d'illisible (comme avant ce lot).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Lot TRANCHES-GÉNÉRIQUES (09-12-2026), R-708 : deux lectures d'une même note divergeaient (voir ⑧ de
+      `lecture_des_notes`). Une section vide fait refuser INSTALLER : elle est illisible ici aussi (une section en prose
+      seule l'était déjà ; une section sans aucune ligne rendait « rien »).
+    ⑨ CE QUI CLOCHE — Une note SANS la section rend « rien » ici (branche rangée À RELIRE, cas E3 de l'épreuve), alors
+      qu'INSTALLER la refuserait (« section absente ») : écart gardé tel quel, consigné. · La lecture de LIVRER ne lit
+      qu'un code par puce : « - **A, B** — … » (forme relevée le
+      20-11-2026), que l'ancienne lecture d'ici acceptait, est désormais illisible ici comme dans INSTALLER. · Réserve du
+      ⑨ de FABRIQUER_LE_CIRCUIT_PUBLIC.deplier_les_familles (famille de moulinette déposée en bloc).
+    ⑩ EFFET — Aucun (hors le premier chargement de la lecture).
+    ⑪ TERMINAISON — Rend la main ou lève Impossible.
+      [sort: non]
+    """
+    livrer, fab = lecture_des_notes()
+    codes, sans, etat = livrer.codes_a_jouer(note, table, fab)
+    if etat == "vide":
+        sans = sans + ["section « À JOUER SUR GITHUB » vide (ni code, ni « aucune »)"]
+    return codes, sans
 
 
 def lignes_hors_des_blocs(texte):
@@ -512,14 +545,17 @@ def resultats_github(depot):
     return par_pointe, sans_pointe
 
 
-def passages_github(gh, public, fiches_longues, par_fiche=False):
+def passages_github(gh, public, fiches_longues, par_fiche=False, tous=None):
     """Relève les passages GitHub vivants et les places qu'ils occupent.
 
     ① RÔLE — Dire ce qui tourne sur GitHub, et combien de places des circuits longs sont prises.
     ② CONTEXTE D'APPEL — `etat_des_travaux`, une fois.
     ③ ENTRÉE — `gh` : le programme gh · `public` : « propriétaire/nom » du dépôt public · `fiches_longues` : les noms
       de fichier des fiches longues, lus au journal du fabricant · `par_fiche` : vrai → une liste par fiche longue
-      (« --workflow <fiche> », 100 passages chacune) au lieu des 100 derniers passages de tous les circuits.
+      (« --workflow <fiche> », 100 passages chacune) au lieu des 100 derniers passages de tous les circuits · `tous`
+      (facultatif) : un dict que la fonction REMPLIT de {numéro du passage en texte : createdAt} pour CHAQUE
+      passage listé, fini ou vivant (ajouté le 09-12-2026, tour 2 : le départ réel d'une étape à passages
+      successifs est le plus ancien passage de sa pointe, même fini).
     ④ CONDITIONS D'ENTRÉE — gh authentifié.
     ⑤ SORTIE — DEUX valeurs : la liste des passages vivants (dicts : passage, circuit, branche, statut, places, cree —
       l'heure de création ISO rendue par gh, createdAt, ou None ; ajoutée le 09-12-2026 pour le départ réel lu par le
@@ -539,7 +575,7 @@ def passages_github(gh, public, fiches_longues, par_fiche=False):
       passage vivant plus ancien ne serait pas vu ; programmes/ALIMENTER_GITHUB.py passe `par_fiche` (96 passages par
       jour à lui seul, D4 de son relecteur). Un passage en
       file compte ses places comme prises : prudent pour l'alarme (moins de fils libres annoncés).
-    ⑩ EFFET — Lance gh.
+    ⑩ EFFET — Lance gh ; remplit `tous` s'il est donné (aucune autre écriture).
     ⑪ TERMINAISON — Rend la main ou lève Impossible.
       [sort: non]
     """
@@ -558,6 +594,8 @@ def passages_github(gh, public, fiches_longues, par_fiche=False):
     longs = {f.get("name") for f in fiches if os.path.basename(f.get("path", "")) in fiches_longues}
     vivants, occupees = [], 0
     for p in passages:
+        if tous is not None and p.get("databaseId") is not None:
+            tous[str(p["databaseId"])] = p.get("createdAt")
         if p.get("status") == "completed":
             continue
         m = MOTIF_PLACES.search(p.get("displayTitle") or "") if p.get("workflowName") in longs else None

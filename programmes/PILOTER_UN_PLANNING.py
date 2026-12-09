@@ -479,11 +479,14 @@ def observer(planning, dossier):
       [rend: 3]
     ⑥ TRAITEMENT — refuser toute preuve dont le préfixe n'est lu par personne (adaptateur intégré « fichier: » +
       PREUVES_LUES de l'adaptateur du projet) ; adaptateur intégré, puis celui du projet par-dessus ; exiger une
-      observation, d'un état observable, pour CHAQUE étape ; un `depuis` est converti en heure, illisible ou sans
-      fuseau → Arret.
+      observation, d'un état observable, pour CHAQUE étape ; un `depuis` est converti en heure ; illisible ou sans
+      fuseau → `depuis` vaut None et la raison est gardée sous `depuis_rejete` (jamais d'Arret : `depart_utilisable`
+      en fait une ligne ENQUÊTER du regard et le code 4).
     ⑦ UNITÉ — places.
     ⑧ POURQUOI — D5 de la relecture du 25-11-2026 : la preuve « aucune » de l'étape D n'était lue par personne, D
       restait « à lancer » pour toujours ; une preuve que personne ne lit est refusée (propriété, pas cas spécial).
+      Règle de Jean-Luc du 18-11-2026 : « l'absence de relevé ne doit JAMAIS arrêter ni ralentir le travail » — un
+      départ réel illisible est un relevé manquant, pas une raison d'arrêter (relecteur neuf du 09-12-2026, tour 2).
     ⑨ CE QUI CLOCHE — une exception de l'adaptateur devient Arret : rien n'est conclu, ce qui est voulu (R-734).
     ⑩ EFFET — ceux de l'adaptateur.
     ⑪ TERMINAISON — celle de l'adaptateur.
@@ -526,8 +529,8 @@ def observer(planning, dossier):
         if o.get("depuis") is not None:
             try:
                 o["depuis"] = heure(o["depuis"], f"départ réel de {e} (clé depuis)")
-            except ValueError as x:
-                raise Arret(f"l'adaptateur rend un départ réel illisible pour {e} : {x}")
+            except ValueError as x:   # règle du 18-11-2026 : un relevé manquant n'arrête jamais le travail
+                o["depuis"], o["depuis_rejete"] = None, f"illisible : {x}"
     for e in planning["etapes"]:
         if e not in obs:
             raise Arret(f"aucune observation pour {e} : son préfixe de preuve est déclaré lu, mais rien n'a été rendu")
@@ -539,7 +542,8 @@ def etats_finals(planning, obs):
     ② CONTEXTE D'APPEL — `passage`.
     ③ ENTRÉE — `planning` ; `obs` (observations, une par étape).
     ④ CONDITIONS D'ENTRÉE — chaque étape a une observation (garanti par `observer`).
-    ⑤ SORTIE — UNE valeur : {id: {etat, motif, ressource, action, detail, executant, contradiction}}.
+    ⑤ SORTIE — UNE valeur : {id: {etat, motif, ressource, action, detail, executant, contradiction, depuis (datetime ou
+      None), depuis_rejete (raison d'un départ réel illisible, ou "")}}.
       [rend: 1]
     ⑥ TRAITEMENT — observé en_cours, fait ou a_verifier (preuve présente sans verdict LIVRÉ, son détail devient le
       motif) → c'est l'état retenu, TOUJOURS ; si le déclaré dit autre chose
@@ -568,7 +572,8 @@ def etats_finals(planning, obs):
         etat, _, motif = brut.partition(":")
         out[e] = {"etat": etat, "motif": motif.strip(), "ressource": o.get("ressource") or l["ressource"],
                   "action": o.get("action") or l["libelle"], "detail": o.get("detail", ""),
-                  "executant": l["executant"], "contradiction": contradiction, "depuis": o.get("depuis")}
+                  "executant": l["executant"], "contradiction": contradiction, "depuis": o.get("depuis"),
+                  "depuis_rejete": o.get("depuis_rejete", "")}
     return out
 
 
@@ -672,8 +677,10 @@ def lire_l_etat_precedent(chemin, maintenant):
 
 
 def pas_futur(h, maintenant, quoi):
-    """① RÔLE — Refuser une heure lue dans l'état qui est dans le FUTUR.
-    ② CONTEXTE D'APPEL — `lire_l_etat_precedent`, pour chaque heure lue.
+    """① RÔLE — Refuser une heure qui est dans le FUTUR.
+    ② CONTEXTE D'APPEL — `lire_l_etat_precedent`, pour chaque heure lue dans l'état (son ValueError y devient Arret) ;
+      `forfait_du_planning`, pour l'heure de chaque relevé (forfait illisible, code 4) ; `depart_utilisable`, pour le
+      départ réel rendu par l'adaptateur (départ ignoré, ligne ENQUÊTER, code 4 — jamais Arret).
     ③ ENTRÉE — `h` et `maintenant` (datetime avec fuseau) ; `quoi` : ce que l'heure désigne, pour le message.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : `h` elle-même.
@@ -681,7 +688,8 @@ def pas_futur(h, maintenant, quoi):
     ⑥ TRAITEMENT — `h` plus d'une minute après `maintenant` → ValueError.
     ⑦ UNITÉ — minutes (tolérance : une, pour deux horloges presque d'accord).
     ⑧ POURQUOI — N-68 du RELU du 25-11-2026 (22h54) : une heure de lancement future gelait l'étape jusqu'à elle.
-    ⑨ CE QUI CLOCHE — une horloge qui RECULE de moins d'une minute passe ; qui recule davantage arrête le passage.
+    ⑨ CE QUI CLOCHE — une horloge qui RECULE de moins d'une minute passe ; qui recule davantage : c'est l'appelant qui
+      décide (arrêt pour l'état, mesure impossible pour un relevé).
     ⑩ EFFET — —
     ⑪ TERMINAISON — revient toujours, ou lève ValueError.
       [sort: non]
@@ -938,6 +946,37 @@ def duree_lisible(minutes):
     return f"{m} min"
 
 
+def depart_utilisable(e, etat, maintenant):
+    """① RÔLE — LA règle qui dit si le départ réel rendu par l'adaptateur pour une étape peut servir (R-708).
+    ② CONTEXTE D'APPEL — `echeancier` (départ d'une étape en cours) et `regard_d_optimisation` (ligne ENQUÊTER de
+      chaque départ réel rejeté), à chaque passage.
+    ③ ENTRÉE — `e` : l'identifiant de l'étape ; `etat` : son entrée de `etats_finals` (`depuis`, `depuis_rejete`) ;
+      `maintenant` (datetime avec fuseau).
+    ④ CONDITIONS D'ENTRÉE — `depuis` est None ou un datetime avec fuseau (`observer`).
+    ⑤ SORTIE — DEUX valeurs : le départ utilisable (datetime) ou None · la raison du rejet ("" s'il n'y en a pas).
+      [rend: 2]
+    ⑥ TRAITEMENT — rejet déjà noté par `observer` (illisible, sans fuseau) → (None, cette raison) ; départ plus d'une
+      minute après `maintenant` (`pas_futur`) → (None, « futur : … ») ; sinon (départ, "").
+    ⑦ UNITÉ — heure (datetime).
+    ⑧ POURQUOI — règle de Jean-Luc du 18-11-2026 : « l'absence de relevé ne doit JAMAIS arrêter ni ralentir le
+      travail ». Relecteur neuf du 09-12-2026 (tour 2, MOYEN-HAUT) : `--maintenant=2026-12-09T21:05` sur le vrai
+      planning rendait « ARRET — départ réel de <étape> … dans le futur », code 2, rien n'était écrit ni lancé.
+    ⑨ CE QUI CLOCHE — un départ réel faux mais plausible (dans le passé) n'est pas détectable ici.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — revient toujours.
+      [sort: non]
+    """
+    if etat.get("depuis_rejete"):
+        return None, etat["depuis_rejete"]
+    reel = etat.get("depuis")
+    if reel is None:
+        return None, ""
+    try:
+        return pas_futur(reel, maintenant, f"départ réel de {e} rendu par l'adaptateur"), ""
+    except ValueError as x:
+        return None, f"futur : {x}"
+
+
 def echeancier(planning, etats, vivants, suivi, maintenant):
     """① RÔLE — LE calcul de l'échéance de chaque étape qui tourne (lancée ou en cours), dépassée ou non, à cet endroit
       seulement (R-708) : `echeances` en tire les lignes ENQUÊTER, `regard_d_optimisation` le tableau.
@@ -946,23 +985,26 @@ def echeancier(planning, etats, vivants, suivi, maintenant):
       `etats` (dont `depuis`, le départ réel facultatif rendu par l'adaptateur) ; `vivants` (première valeur de
       `lancements_a_suivre`) ; `suivi` ({id: {observation, depuis, en_cours_depuis}} de ce passage) ; `maintenant`.
     ④ CONDITIONS D'ENTRÉE — chaque étape de `etats` a son suivi ; `depuis`, s'il est là, est un datetime avec fuseau
-      (contrôlé par `observer`).
+      (contrôlé par `observer`, qui le met à None et garde `depuis_rejete` s'il est illisible).
     ⑤ SORTIE — UNE valeur : liste ordonnée (ordre du planning) de dicts {etape, depart, origine, prevue, source, quoi,
       age, depassee} — une par étape lancée (vivante) ou en cours ; prevue 0 = durée « à mesurer », jamais dépassée.
       [rend: 1]
     ⑥ TRAITEMENT — lancement vivant : départ = heure du lancement (« annonce LANCER du pilote ») ; durée = durée
       attendue de la ressource du lancement, sinon duree_h. Étape en cours sans lancement : départ = `depuis` de
-      l'adaptateur (« départ réel lu par l'adaptateur ») s'il existe, sinon premier passage qui l'a vue en cours
-      (« première vue par le pilote ») ; durée = duree_h. Âge en minutes entières tronquées ; dépassée quand
+      l'adaptateur (« départ réel lu par l'adaptateur ») s'il est utilisable (`depart_utilisable`), sinon premier
+      passage qui l'a vue en cours (« première vue par le pilote », suivi de la raison du rejet s'il y en a un) ;
+      durée = duree_h. Âge en minutes entières tronquées ; dépassée quand
       l'âge > la durée et la durée > 0.
     ⑦ UNITÉ — minutes entières.
-    ⑧ POURQUOI — A-1021 (échéances) ; constat du pilote à blanc du 09-12-2026 à 20h30 : un passage GitHub créé à
+    ⑧ POURQUOI — A-1021 (échéances) ; constat du pilote à blanc du 09-12-2026 à 20h30 : un travail distant créé à
       18h32 était compté depuis la première observation du pilote, et l'échéance de chaque étape n'était affichée
       nulle part (seules les dépassées l'étaient).
     ⑨ CE QUI CLOCHE — un lancement vivant part de l'ANNONCE du pilote, même si l'adaptateur rend un départ réel plus
-      tardif : l'échéance peut venir un peu tôt (sens prudent). Un `depuis` dans le futur arrête le passage.
+      tardif : l'échéance peut venir un peu tôt (sens prudent). Un `depuis` inutilisable (illisible, futur) est
+      IGNORÉ : le départ revient à la première vue, plus tardive que le vrai départ (l'échéance vient trop tard) —
+      c'est pourquoi `regard_d_optimisation` en fait une ligne ENQUÊTER et le code 4.
     ⑩ EFFET — —
-    ⑪ TERMINAISON — revient toujours, ou lève Arret.
+    ⑪ TERMINAISON — revient toujours.
       [sort: non]
     """
     out = []
@@ -976,14 +1018,10 @@ def echeancier(planning, etats, vivants, suivi, maintenant):
             quoi = "en cours" if v["demarre"] else "lancée"
             origine = "annonce LANCER du pilote"
         elif etats[e]["etat"] == "en_cours":
-            reel = etats[e].get("depuis")
-            if reel is not None:
-                try:
-                    pas_futur(reel, maintenant, f"départ réel de {e} rendu par l'adaptateur")
-                except ValueError as x:
-                    raise Arret(str(x))
+            reel, rejet = depart_utilisable(e, etats[e], maintenant)
             depart = reel or suivi[e]["en_cours_depuis"]
-            origine = "départ réel lu par l'adaptateur" if reel else "première vue par le pilote"
+            origine = ("départ réel lu par l'adaptateur" if reel else "première vue par le pilote"
+                       + (" — départ réel IGNORÉ, " + rejet if rejet else ""))
             prevue, source, quoi = l["duree"] * 60, "duree_h de etapes.csv", "en cours"
         else:
             continue
@@ -1049,18 +1087,23 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
       `en_attente` (lancements non confirmés) ; `ech` (valeur de `echeancier`) ; `precedent` (état lu).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : la liste des lignes du tableau, chacune (regard, objet, constat, proposition, raison) ;
-      un booléen « une mesure du regard est impossible » (forfait.csv illisible).
+      un booléen « une mesure du regard est impossible » (forfait.csv illisible, ou un départ réel rejeté).
       [rend: 2]
     ⑥ TRAITEMENT — une règle par PROPRIÉTÉ, jamais par nom d'étape ou de ressource :
-      RESSOURCE — mesure impossible → ENQUÊTER ; capacité 0 → ATTENDRE LA LEVÉE ; demande en file et palier <
-      capacité sans refus nouveau → MONTER le palier d'un pas ; demande en file et palier qui vient de reculer sur
-      un refus → ATTENDRE ; autre demande en file (palier = capacité) → ARBITRER ;
-      places libres sans étape prête → EMPLOYER ; sinon RIEN.
+      RESSOURCE — la règle de `conseil_ressource` : mesure impossible → ENQUÊTER ; capacité 0 → ATTENDRE LA LEVÉE ;
+      demande en file, palier < capacité, sans refus nouveau, capacité MESURÉE et une étape en file qui pèse au
+      chemin critique → MONTER le palier d'un pas ; palier qui vient de reculer → ATTENDRE ; autre demande en file
+      → ARBITRER en nommant les étapes les plus lourdes ; places libres sans étape prête → EMPLOYER ; sinon RIEN.
       LANÇABLE — étape prête (dépendances faites, à faire, non lancée) : à lancer → LANCER ; en file → la
       proposition de sa ressource ; étape déclarée attend/pause dont les dépendances sont faites → VÉRIFIER L'ATTENTE.
       Poids = heures restantes du chemin critique depuis l'étape ; « CRITIQUE » quand il égale le plus long.
+      À VÉRIFIER — chaque étape non faite observée à vérifier (son motif : rouge, preuve à confirmer…) ou dont
+      l'observé contredit le déclaré → VÉRIFIER, avec son poids, la plus lourde d'abord.
+      DÉPART RÉEL — chaque départ réel rejeté par `depart_utilisable` (illisible, futur) → ENQUÊTER, mesure
+      impossible (code 4) ; le passage continue.
       ÉCHÉANCE — chaque ligne de `ech` : dépassée → ENQUÊTER ; durée 0 → MESURER ; sinon RIEN (marge affichée).
-      À MESURER — une ligne pour toutes les étapes non faites de durée 0 → MESURER.
+      À MESURER — chaque étape de durée 0 AU CHEMIN CRITIQUE → une ligne « MESURER en priorité » marquée CRITIQUE ;
+      puis une ligne pour toutes les étapes non faites de durée 0 → MESURER.
       FORFAIT — absent → NON RELEVÉ (RELEVER, jamais bloquant) ; illisible → RELEVER (mesure impossible) ; au-delà du
       seuil → RALENTIR ; sinon EMPLOYER (marge en points).
       MÉMOIRE — aucun état précédent → GARDER L'ÉTAT (les paliers repartent du palier initial).
@@ -1069,7 +1112,8 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
       régulièrement PAR LE PROGRAMME ; 15-11-2026, des regards exhaustifs MONTRÉS sous forme de tableau, dont le but
       est d'EMPLOYER les ressources et pas d'en faire l'état ; 05-12-2026, « que ferait un expert » à chaque décision.
       Constat du pilote à blanc du 09-12-2026 à 20h30 : aucune section ne rassemblait ces écarts, aucune proposition
-      n'était faite.
+      n'était faite. Relecteur neuf du 09-12-2026 (tour 2) : les étapes à vérifier bloquaient le chemin critique
+      (TGEN_EPR, D_EPR, D_COWORK) sans paraître au regard ; H_RELNEUF, de durée 0, était CRITIQUE sans le dire.
     ⑨ CE QUI CLOCHE — (a) les propositions sont des RECOMMANDATIONS écrites : rien n'est lancé ni modifié d'ici ;
       le cœur n'a aucun geste pour monter un palier en cours de route (seul palier_initial de ressources.csv, ou
       l'AIMD quand les places sont OBSERVÉES pleines). (b) « Monter d'un pas » ne sait pas si la capacité déclarée
@@ -1080,11 +1124,32 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
       [sort: non]
     """
     T = []
+    impossible_depart = False
     critique = max([h for e, h in reste.items() if etats[e]["etat"] != "fait"] or [0.0])
     pretes_par_r = {}
     for e in list(lancer) + list(en_file):
         r = etats[e]["ressource"]
-        pretes_par_r.setdefault(r, {"lancer": 0, "file": 0})["lancer" if e in lancer else "file"] += 1
+        p = pretes_par_r.setdefault(r, {"lancer": 0, "file": 0, "en_file": []})
+        p["lancer" if e in lancer else "file"] += 1
+        if e not in lancer:
+            p["en_file"].append(e)
+
+    def poids(e):
+        """① RÔLE — Le poids d'une étape au chemin critique, en texte, marqué « CRITIQUE » quand il égale le plus long.
+        ② CONTEXTE D'APPEL — chaque ligne du regard qui nomme une étape.
+        ③ ENTRÉE — `e` ; lit `reste` et `critique` de l'appelant.
+        ④ CONDITIONS D'ENTRÉE — `e` est une clé de `reste`.
+        ⑤ SORTIE — UNE valeur : le texte.
+          [rend: 1]
+        ⑥ TRAITEMENT — « N h restantes au chemin critique », suivi de « — CRITIQUE » si N = le plus long (non nul).
+        ⑦ UNITÉ — heures.
+        ⑧ POURQUOI — R-708 : une seule écriture du poids, lue par les lignes LANÇABLE, À VÉRIFIER et À MESURER.
+        ⑨ CE QUI CLOCHE — une étape de durée 0 a le poids de ce qui la suit : il ne compte pas sa propre durée.
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — revient toujours.
+          [sort: non]
+        """
+        return f"{reste[e]:g} h restantes au chemin critique" + (" — CRITIQUE" if critique and reste[e] == critique else "")
 
     def conseil_ressource(r):
         """① RÔLE — LA proposition pour une ressource (une seule règle, lue par les lignes RESSOURCE et LANÇABLE).
@@ -1094,12 +1159,20 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
         ⑤ SORTIE — DEUX valeurs : la proposition · sa raison.
           [rend: 2]
         ⑥ TRAITEMENT — dans cet ordre : mesure impossible → ENQUÊTER ; bloquée → ATTENDRE LA LEVÉE ; demande en file,
-          palier sous la capacité, pas de recul → MONTER d'un pas ; demande en file et recul → ATTENDRE ; demande en
-          file → ARBITRER ; places libres au-delà des lancements → EMPLOYER ; sinon RIEN.
-        ⑦ UNITÉ — places.
+          palier sous la capacité, pas de recul, capacité MESURÉE par l'adaptateur à ce passage ET une étape en file
+          qui pèse plus de 0 h au chemin critique → MONTER d'un pas ; demande en file et recul → ATTENDRE ; autre
+          demande en file → ARBITRER, en nommant les étapes en file de la plus lourde à la plus légère (trois au
+          plus), et la raison (capacité atteinte, capacité seulement déclarée, ou aucune étape qui pèse) ; places
+          libres au-delà des lancements → EMPLOYER ; places libres toutes prises par les lancements de ce passage →
+          RIEN, en le disant ; sinon RIEN, « employée à son palier ».
+        ⑦ UNITÉ — places ; heures (poids).
         ⑧ POURQUOI — R-708 : une règle, un endroit — la ligne RESSOURCE et la ligne LANÇABLE d'une étape en file
-          disent la même chose.
-        ⑨ CE QUI CLOCHE — —
+          disent la même chose. Relecteur neuf du 09-12-2026 (tour 2) : « MONTER agents 2 → 3 » sur le vrai plan,
+          alors que ressources.csv dit de la capacité des agents « 4 PROVISOIRE NON DÉCIDÉ » — monter vers une
+          capacité que personne n'a mesurée est un pari, et monter pour des étapes qui ne pèsent rien au chemin
+          critique n'avance pas la fin.
+        ⑨ CE QUI CLOCHE — une capacité DÉCIDÉE (par une personne) mais non mesurée compte comme non mesurée : le
+          regard dit alors ARBITRER ; c'est le sens prudent, à revoir si le propriétaire du planning le décide.
         ⑩ EFFET — —
         ⑪ TERMINAISON — revient toujours.
           [sort: non]
@@ -1111,7 +1184,9 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
                     "sans mesure, rien n'y est lancé : ses places sont perdues — " + (v["detail"] or "non mesurée"))
         if v["bloquee"]:
             return ("ATTENDRE LA LEVÉE du blocage de « " + r + " »", "capacité mesurée 0 — " + (v["detail"] or "—"))
-        if p["file"] and v["palier"] < v["capacite"] and not v["recule"]:
+        en_file_r = sorted(p.get("en_file", []), key=lambda n: -reste[n])
+        pese = [x for x in en_file_r if reste[x] > 0]
+        if p["file"] and v["palier"] < v["capacite"] and not v["recule"] and v["capacite_mesuree"] and pese:
             cible = min(v["capacite"], v["palier"] + planning["ressources"][r]["pas"])
             return (f"MONTER le palier de « {r} » : {v['palier']} → {cible}",
                     f"{p['file']} étape(s) prête(s) attendent une place, palier sous la capacité "
@@ -1121,11 +1196,21 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
                     f"{p['file']} étape(s) en file ; relancer sur une ressource qui refuse aggraverait l'encombrement "
                     f"— {v['raison']}")
         if p["file"]:
-            return (f"ARBITRER « {r} » : les étapes les plus critiques d'abord",
-                    f"{p['file']} étape(s) prête(s) en file, capacité atteinte ({v['palier']}/{v['capacite']})")
+            noms = ", ".join(f"{x} ({reste[x]:g} h)" for x in en_file_r[:3]) + (" …" if len(en_file_r) > 3 else "")
+            if v["palier"] >= v["capacite"]:
+                pourquoi = f"capacité atteinte ({v['palier']}/{v['capacite']})"
+            elif not v["capacite_mesuree"]:
+                pourquoi = (f"capacité {v['capacite']} DÉCLARÉE, jamais mesurée ({v['source'] or 'source absente'}) : "
+                            "monter serait un pari")
+            else:
+                pourquoi = "aucune étape en file ne pèse au chemin critique : monter n'avancerait pas la fin"
+            return (f"ARBITRER « {r} » : les étapes critiques d'abord — {noms}",
+                    f"{p['file']} étape(s) prête(s) en file, palier {v['palier']}/{v['capacite']} ; {pourquoi}")
         if v["libres"] > p["lancer"]:
             return (f"EMPLOYER « {r} » : {v['libres'] - p['lancer']} place(s) sans étape prête",
                     "le but est d'employer les ressources : avancer une étape qui peut s'y faire, ou le dire")
+        if p["lancer"]:   # tour 2 : « occupé 0 · libre 3 … employée à son palier » se contredisait
+            return ("RIEN", f"les {p['lancer']} lancement(s) proposé(s) à ce passage prennent ses {v['libres']} place(s) libre(s)")
         return ("RIEN", "employée à son palier")
 
     for r, v in ress.items():
@@ -1133,20 +1218,35 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
         T.append(("RESSOURCE", r, f"capacité {v['capacite']} · palier {v['palier']} · occupé {v['prises']} (observé "
                                   f"{v['observees']}) · libre {v['libres']}", prop, raison))
     for e in sorted(list(lancer) + list(en_file), key=lambda x: -reste[x]):
-        poids = f"{reste[e]:g} h restantes au chemin critique" + (" — CRITIQUE" if critique and reste[e] == critique else "")
         if e in lancer:
-            T.append(("LANÇABLE", e, f"prête, place libre · {poids}", "LANCER maintenant",
+            T.append(("LANÇABLE", e, f"prête, place libre · {poids(e)}", "LANCER maintenant",
                       "dépendances faites, une place libre : chaque passage sans lancer allonge la fin de "
                       + (f"{reste[e]:g} h" if reste[e] else "la durée à mesurer")))
         else:
             r = etats[e]["ressource"]
             prop, raison = conseil_ressource(r)
-            T.append(("LANÇABLE", e, f"en file de « {r} » · {poids}", prop, f"{en_file[e]} — {raison}"))
+            T.append(("LANÇABLE", e, f"en file de « {r} » · {poids(e)}", prop, f"{en_file[e]} — {raison}"))
     for e, v in etats.items():
         if v["etat"] in ("attend", "pause") and all(etats[d]["etat"] == "fait" for d in planning["etapes"][e]["deps"]):
             T.append(("LANÇABLE", e, f"déclarée « {v['etat']} » ({v['motif'] or '—'}), dépendances faites · "
                                      f"{reste[e]:g} h au chemin critique", "VÉRIFIER L'ATTENTE",
                       "lançable dès que l'attente est levée : une attente oubliée bloque la suite"))
+    douteuses = [e for e, v in etats.items() if v["etat"] != "fait" and (v["etat"] == "a_verifier" or v["contradiction"])]
+    for e in sorted(douteuses, key=lambda d: -reste[d]):
+        v = etats[e]
+        quoi = " ; ".join(x for x in ((v["motif"] or v["detail"]) if v["etat"] == "a_verifier" else "",
+                                      v["contradiction"]) if x)
+        T.append(("À VÉRIFIER", e, f"{quoi or v['etat']} · {poids(e)}", "VÉRIFIER : trancher ce constat",
+                  "une étape À VÉRIFIER ne se lance ni ne se clôt d'elle-même : tant qu'elle n'est pas tranchée, "
+                  + (f"{reste[e]:g} h de chemin critique attendent" if reste[e] else "ce qui en dépend attend")))
+    for e in etats:
+        _, rejet = depart_utilisable(e, etats[e], maintenant)
+        if rejet:
+            impossible_depart = True
+            T.append(("DÉPART RÉEL", e, f"départ réel rendu par l'adaptateur IGNORÉ — {rejet}",
+                      "ENQUÊTER : réparer le départ réel rendu par l'adaptateur",
+                      "règle du 18-11-2026 : un relevé manquant n'arrête jamais le travail — l'échéance repart de la "
+                      "première vue (trop tard), mesure impossible (code 4)"))
     for x in ech:
         e = x["etape"]
         constat = (f"{x['quoi']}, départ {x['depart'].astimezone(PARIS):%d-%m-%Y %Hh%M} ({x['origine']}) · âge "
@@ -1165,6 +1265,9 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
         else:
             T.append(("ÉCHÉANCE", e, constat, "RIEN", f"dans les temps, marge {duree_lisible(x['prevue'] - x['age'])}"))
     a_mesurer = [e for e, l in planning["etapes"].items() if l["duree"] <= 0 and etats[e]["etat"] != "fait"]
+    for e in [x for x in a_mesurer if critique and reste[x] == critique]:
+        T.append(("À MESURER", e, f"durée 0 · {poids(e)}", "MESURER en priorité : noter départ et fin",
+                  "étape AU CHEMIN CRITIQUE sans durée : la fin annoncée du plan est trop courte d'autant"))
     if a_mesurer:
         T.append(("À MESURER", f"{len(a_mesurer)} étape(s)", ", ".join(a_mesurer), "MESURER chacune à son passage",
                   "sans durée, ni échéance ni poids au chemin critique : la fin annoncée est trop courte"))
@@ -1190,7 +1293,7 @@ def regard_d_optimisation(planning, dossier, maintenant, etats, reste, ress, lan
     if not precedent:
         T.append(("MÉMOIRE", "état du pilote", "aucun état précédent lu", "GARDER L'ÉTAT : le même --etat à chaque passage",
                   "sans état, les paliers repartent du palier initial et les échéances de ce passage"))
-    return T, impossible
+    return T, impossible or impossible_depart
 
 
 def tableau_optimisable(T, maintenant):
@@ -1253,7 +1356,7 @@ def ressources_du_passage(planning, mes, etats, vivants, precedent):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : {ressource: {capacite, palier, prises, observees, libres, bloquee, mesure_impossible,
       refus_illisible, dernier_refus, raison, recule (vrai quand le palier vient de reculer sur un refus nouveau),
-      detail, source}}.
+      detail, source, capacite_mesuree (vrai quand l'adaptateur a rendu une capacité à ce passage)}}.
       [rend: 1]
     ⑥ TRAITEMENT — capacité = min(déclarée, mesurée si l'adaptateur en rend une) ; mesurée 0 → ressource BLOQUÉE
       (palier 0). Palier : premier passage → palier initial ; sinon, partant du palier précédent : nouveau refus
@@ -1279,7 +1382,8 @@ def ressources_du_passage(planning, mes, etats, vivants, precedent):
         m = mes.get(r, {})
         cap = l["capacite"]
         mc = m.get("capacite")
-        if isinstance(mc, int) and not isinstance(mc, bool):
+        cap_mesuree = isinstance(mc, int) and not isinstance(mc, bool)
+        if cap_mesuree:
             cap = min(cap, max(0, mc))
         prises, observees = places_prises(r, etats, vivants, m)
         prev = (precedent or {}).get("ressources", {}).get(r)
@@ -1324,7 +1428,7 @@ def ressources_du_passage(planning, mes, etats, vivants, precedent):
                      "libres": 0 if impossible else max(0, palier - prises),
                      "bloquee": cap <= 0, "mesure_impossible": impossible,
                      "refus_illisible": refus_illisible, "dernier_refus": dernier, "raison": raison, "recule": recule,
-                     "detail": m.get("detail", ""), "source": l["source"]}
+                     "detail": m.get("detail", ""), "source": l["source"], "capacite_mesuree": cap_mesuree}
     return sortie
 
 

@@ -26,7 +26,7 @@ Décision de Jean-Luc du 09-12-2026 à 19h42 : mettre le plan FAIRE_PASSER_TOUTE
   pilote le fait avant chaque passage, A-1016) ; ETAT_DES_TRAVAUX.py, ADAPTATEUR_PILOTAGE_CAC40.py,
   ADAPTATEUR_EXECUTION_CAC40.py et INSTALLER.py sont dans le même dossier que ce fichier.
 ⑤ SORTIE — DEUX valeurs (contrat du cœur) : {étape: {etat, detail, action?, depuis?}} (depuis : départ réel
-  d'épreuves en cours, création du plus ancien passage vivant — `depart_reel`) · {ressource: {occupees, capacite?,
+  d'épreuves en cours, création du plus ancien passage de la pointe, vivant ou fini — `depart_reel`) · {ressource: {occupees, capacite?,
   refus?, detail}} ; et la liste de module CONTROLES_DU_PASSAGE remplie (celle de l'adaptateur délégué).
 ⑥ TRAITEMENT — L'adaptateur délégué observe les étapes « branche: » et mesure les ressources machines, relais,
   relecture (sur une copie du planning privée des ressources « installation », qu'il refuserait) ; puis chaque
@@ -234,13 +234,14 @@ def observer_relu(depot, branche, X, I):
     return {"etat": "a_verifier", "detail": f"{branche} : RELU Cowork {sig[:9]} sur le code actuel, verdict « {v[:70] or 'aucun'} »"}
 
 
-def observer_epreuves(depot, argument, resultats, vivants):
+def observer_epreuves(depot, argument, resultats, vivants, creations=None):
     """① RÔLE — Observer une étape « epreuves:<branche>|Code1,Code2 » : chaque code a un résultat sur le CODE actuel.
     ② CONTEXTE D'APPEL — `observer`.
     ③ ENTRÉE — `depot` ; `argument` : « branche|Code1,Code2 » ; `resultats` : première valeur de
-      E.resultats_github ; `vivants` : première valeur de E.passages_github, ou None si illisible.
+      E.resultats_github ; `vivants` : première valeur de E.passages_github, ou None si illisible ; `creations` :
+      {numéro de passage en texte : createdAt}, rempli par E.passages_github (`tous`), passages finis compris.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : {etat, detail}. fait : tous les codes rendus 0 sur un commit de même code que la pointe,
+    ⑤ SORTIE — UNE valeur : {etat, detail, depuis?}. fait : tous les codes rendus 0 sur un commit de même code que la pointe,
       ou branche installée (étape dépassée) · a_verifier : un code rendu non nul · en_cours : un passage vivant sur
       la branche · a_faire : sinon (codes sans résultat, branche absente ; une branche sans code hors de main n'a
       aucun résultat lu par faits_d_une_branche, donc tous ses codes manquent).
@@ -278,7 +279,8 @@ def observer_epreuves(depot, argument, resultats, vivants):
     if not manque:
         return {"etat": "fait", "detail": f"{branche} {f['pointe'][:9]} : {len(codes)}/{len(codes)} codes à 0 sur le code actuel"}
     if vivants and f["passages_vivants"]:
-        return {"etat": "en_cours", "depuis": depart_reel(vivants, branche),
+        return {"etat": "en_cours", "depuis": depart_reel(vivants, branche, [res[c]["passage"] for c in codes if c in res],
+                                                          creations),
                 "detail": f"{branche} : passage(s) {f['passages_vivants']} en cours, "
                           f"{len(codes) - len(manque)}/{len(codes)} vert(s)"}
     lu = "" if vivants is not None else " (passages vivants illisibles)"
@@ -286,30 +288,41 @@ def observer_epreuves(depot, argument, resultats, vivants):
                                          f"vert(s), sans résultat : {', '.join(manque)}{lu}"}
 
 
-def depart_reel(vivants, branche):
-    """① RÔLE — Le départ RÉEL des épreuves d'une branche : l'heure de création du plus ancien de ses passages vivants.
+def depart_reel(vivants, branche, finis=(), creations=None):
+    """① RÔLE — Le départ RÉEL des épreuves d'une branche : l'heure de création du plus ancien passage DE SA POINTE,
+      vivant ou fini.
     ② CONTEXTE D'APPEL — `observer_epreuves`, quand la branche a un passage vivant.
-    ③ ENTRÉE — `vivants` (liste de ETAT_DES_TRAVAUX.passages_github, clé « cree » = createdAt de gh) ; `branche`.
+    ③ ENTRÉE — `vivants` (liste de ETAT_DES_TRAVAUX.passages_github, clé « cree » = createdAt de gh) ; `branche` ;
+      `finis` : numéros des passages dont un résultat compte pour la pointe (E.faits_d_une_branche, « même code ») ;
+      `creations` : {numéro en texte : createdAt} de tous les passages listés par gh (finis compris), ou None.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : l'heure ISO avec fuseau (« Z » écrit « +00:00 ») du plus ancien passage vivant de la
-      branche qui porte une heure lisible, ou None s'il n'y en a aucune.
+    ⑤ SORTIE — UNE valeur : l'heure ISO avec fuseau (« Z » écrit « +00:00 ») du plus ancien passage, parmi les
+      vivants de la branche et les finis de la pointe, qui porte une heure lisible, ou None s'il n'y en a aucune.
       [rend: 1]
-    ⑥ TRAITEMENT — filtre par branche ; heures illisibles ou sans fuseau ignorées ; la plus ancienne.
+    ⑥ TRAITEMENT — créations des vivants de la branche, puis des passages finis de la pointe lues dans `creations` ;
+      heures illisibles ou sans fuseau ignorées ; la plus ancienne.
     ⑦ UNITÉ — heure ISO.
     ⑧ POURQUOI — constat du pilote à blanc du 09-12-2026 à 20h30 : un passage GitHub créé à 18h32 était compté depuis
       la première observation du pilote ; le cœur lit désormais la clé `depuis` de l'observation (son `echeancier`).
+      Relecteur neuf du 09-12-2026 (tour 2) : pour une étape à passages SUCCESSIFS (LivrerSabots, puis Pilotage, puis
+      ContratNuit), le plus ancien passage VIVANT est le dernier lancé ; l'étape a commencé avec le premier passage
+      de sa pointe, même fini.
     ⑨ CE QUI CLOCHE — la création d'un passage précède son départ sur une machine (attente en file) : l'échéance vient
-      plutôt tôt que tard (sens prudent). Plusieurs passages vivants : le plus ancien fait foi.
+      plutôt tôt que tard (sens prudent). Un passage fini sorti des 100 derniers listés par gh n'a pas d'heure de
+      création connue : il est ignoré, et le départ vient trop tard (sens imprudent, nommé). Les vivants sont pris
+      par BRANCHE (gh ne rend pas leur commit ici) : un passage vivant d'une pointe plus ancienne compte.
     ⑩ EFFET — —
     ⑪ TERMINAISON — revient toujours.
       [sort: non]
     """
+    textes = [v.get("cree") for v in vivants or [] if v.get("branche") == branche]
+    textes += [(creations or {}).get(str(n)) for n in finis]
     heures = []
-    for v in vivants or []:
-        if v.get("branche") != branche or not isinstance(v.get("cree"), str):
+    for t in textes:
+        if not isinstance(t, str):
             continue
         try:
-            h = datetime.datetime.fromisoformat(v["cree"].replace("Z", "+00:00"))
+            h = datetime.datetime.fromisoformat(t.replace("Z", "+00:00"))
         except ValueError:
             continue
         if h.tzinfo is not None:
@@ -501,11 +514,12 @@ def observer(planning, racine, params):
         X = _charger("ADAPTATEUR_EXECUTION_CAC40.py", "adaptateur_execution_cac40")
         I = X._installer()
     resultats = vivants = None
+    creations = {}
     if any(l["preuve"].startswith(("epreuves:", "apres_installation:")) for l in etapes.values()):
         resultats, _ = E.resultats_github(depot)
         try:
             vivants, _ = E.passages_github(params.get("gh", "gh"), params.get("public", E.PUBLIC_PAR_DEFAUT),
-                                           E.largeur_publiee(depot)["fiches_longues"])
+                                           E.largeur_publiee(depot)["fiches_longues"], tous=creations)
         except E.Impossible:
             vivants = None
     backlog = None
@@ -517,7 +531,7 @@ def observer(planning, racine, params):
         elif prefixe == "relu":
             obs[e] = observer_relu(depot, arg, X, I)
         elif prefixe == "epreuves":
-            obs[e] = observer_epreuves(depot, arg, resultats, vivants)
+            obs[e] = observer_epreuves(depot, arg, resultats, vivants, creations)
         elif prefixe == "apres_installation":
             obs[e] = observer_apres_installation(depot, arg, resultats)
         elif prefixe == "contient":

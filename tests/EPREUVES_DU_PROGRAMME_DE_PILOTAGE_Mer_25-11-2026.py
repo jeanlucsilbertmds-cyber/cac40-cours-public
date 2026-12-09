@@ -139,10 +139,15 @@ MUTATIONS = [
      'vues = en_cours'),
     ("coeur", "N-84 C1 : échéance atteinte PILE = dépassée", 'if age > prevue:', 'if age >= prevue:'),
     # Regard « OPTIMISABLE ? » (constat du pilote à blanc du 09-12-2026 à 20h30) : chaque proposition a sa mutation
-    ("coeur", "REGARD : jamais MONTER", 'if p["file"] and v["palier"] < v["capacite"] and not v["recule"]:', 'if False:'),
+    ("coeur", "REGARD : jamais MONTER", 'if p["file"] and v["palier"] < v["capacite"] and not v["recule"] and v["capacite_mesuree"] and pese:', 'if False:'),
+    ("coeur", "REGARD 2 : MONTER vers une capacité jamais mesurée", 'and not v["recule"] and v["capacite_mesuree"] and pese:', 'and not v["recule"] and pese:'),
+    ("coeur", "REGARD 2 : MONTER sans étape qui pèse au chemin critique", 'and not v["recule"] and v["capacite_mesuree"] and pese:', 'and not v["recule"] and v["capacite_mesuree"]:'),
+    ("coeur", "REGARD 2 : capacité mesurée jamais notée", 'cap_mesuree = isinstance(mc, int) and not isinstance(mc, bool)\n', 'cap_mesuree = False\n'),
+    ("coeur", "REGARD 2 : ARBITRER sans nommer les étapes", 'f"ARBITRER « {r} » : les étapes critiques d\'abord — {noms}"', 'f"ARBITRER « {r} » : les étapes critiques d\'abord"'),
+    ("coeur", "REGARD 2 : ARBITRER les plus légères d'abord", 'key=lambda n: -reste[n])', 'key=lambda n: reste[n])'),
     ("coeur", "REGARD : MONTER malgré un refus nouveau", 'if p["file"] and v["recule"]:', 'if False:'),
     ("coeur", "REGARD : recul jamais noté", '            recule = True\n', '            pass\n'),
-    ("coeur", "REGARD : jamais ARBITRER", '        if p["file"]:\n            return (f"ARBITRER', '        if False:\n            return (f"ARBITRER'),
+    ("coeur", "REGARD : jamais ARBITRER", '        if p["file"]:\n            noms = ', '        if False:\n            noms = '),
     ("coeur", "REGARD : jamais EMPLOYER", 'if v["libres"] > p["lancer"]:', 'if False:'),
     ("coeur", "REGARD : CRITIQUE jamais marqué", '(" — CRITIQUE" if critique and reste[e] == critique else "")', '("")'),
     ("coeur", "REGARD : lançables les moins critiques d'abord", 'key=lambda x: -reste[x])', 'key=lambda x: reste[x])'),
@@ -151,13 +156,22 @@ MUTATIONS = [
     ("coeur", "REGARD : retard jamais ENQUÊTER au tableau", 'if x["depassee"]:\n            T.append', 'if False:\n            T.append'),
     ("coeur", "REGARD : échéance affichée = départ", 'fin = x["depart"] + datetime.timedelta(minutes=x["prevue"])', 'fin = x["depart"]'),
     ("coeur", "REGARD : départ réel ignoré par l'échéancier", 'depart = reel or suivi[e]["en_cours_depuis"]', 'depart = suivi[e]["en_cours_depuis"]'),
-    ("coeur", "REGARD : départ réel non transmis par etats_finals", '"contradiction": contradiction, "depuis": o.get("depuis")}',
-     '"contradiction": contradiction, "depuis": None}'),
+    ("coeur", "REGARD : départ réel non transmis par etats_finals", '"contradiction": contradiction, "depuis": o.get("depuis"),\n',
+     '"contradiction": contradiction, "depuis": None,\n'),
     ("coeur", "REGARD : départ réel illisible accepté (oublié)",
-     '            except ValueError as x:\n                raise Arret(f"l\'adaptateur rend un départ réel illisible pour {e} : {x}")',
-     '            except ValueError as x:\n                o["depuis"] = None'),
-    ("coeur", "REGARD : départ réel futur accepté", '                    pas_futur(reel, maintenant, f"départ réel de {e} rendu par l\'adaptateur")',
-     '                    pass'),
+     'o["depuis"], o["depuis_rejete"] = None, f"illisible : {x}"', 'o["depuis"] = None'),
+    ("coeur", "REGARD 2 : départ réel illisible ARRÊTE (forme du tour 1)",
+     'o["depuis"], o["depuis_rejete"] = None, f"illisible : {x}"', 'raise Arret(f"départ réel illisible pour {e} : {x}")'),
+    ("coeur", "REGARD : départ réel futur accepté", '        return None, f"futur : {x}"', '        return reel, ""'),
+    ("coeur", "REGARD 2 : départ réel futur ARRÊTE (forme du tour 1)", '        return None, f"futur : {x}"', '        raise Arret(str(x))'),
+    ("coeur", "REGARD 2 : départ réel rejeté sans code 4", 'return T, impossible or impossible_depart', 'return T, impossible'),
+    ("coeur", "REGARD 2 : départ réel rejeté sans ligne", 'T.append(("DÉPART RÉEL", e,', 'list().append(("DÉPART RÉEL", e,'),
+    ("coeur", "REGARD 2 : à vérifier jamais montré", 'for e in sorted(douteuses, key=lambda d: -reste[d]):', 'for e in []:'),
+    ("coeur", "REGARD 2 : à vérifier les plus légères d'abord", 'sorted(douteuses, key=lambda d: -reste[d])', 'sorted(douteuses, key=lambda d: reste[d])'),
+    ("coeur", "REGARD 2 : contradiction jamais à vérifier", '(v["etat"] == "a_verifier" or v["contradiction"])]', 'v["etat"] == "a_verifier"]'),
+    ("coeur", "REGARD 2 : ligne RESSOURCE qui se contredit (« employée » avec des places libres)",
+     '        if p["lancer"]:   # tour 2', '        if False:   # tour 2'),
+    ("coeur", "REGARD 2 : durée 0 critique jamais marquée", 'for e in [x for x in a_mesurer if critique and reste[x] == critique]:', 'for e in []:'),
     ("coeur", "REGARD : durée 0 sans MESURER", 'if x["prevue"] <= 0:\n            T.append(("ÉCHÉANCE"', 'if False:\n            T.append(("ÉCHÉANCE"'),
     ("coeur", "REGARD : pas de ligne À MESURER", 'if a_mesurer:\n        T.append', 'if False:\n        T.append'),
     ("coeur", "REGARD : forfait absent BLOQUANT", 'if f is None:\n        T.append', 'if f is None:\n        raise Arret("forfait absent")\n        T.append'),
@@ -1088,7 +1102,9 @@ def epreuves_du_regard(C, parler=True):
       étape critique prête → LANCER et « CRITIQUE », places libres sans étape prête → EMPLOYER, attente déclarée →
       VÉRIFIER L'ATTENTE, mémoire vide → GARDER L'ÉTAT ; (c) retard → ENQUÊTER, échéance affichée dans les temps,
       départ réel rendu par l'adaptateur (clé depuis), durée 0 → MESURER et ligne À MESURER, départ réel illisible
-      ou futur → ARRET ; (d) forfait absent → NON RELEVÉ, code 0, verdict rendu ; relevé sous le seuil → EMPLOYER ;
+      ou futur → IGNORÉ, ligne DÉPART RÉEL « ENQUÊTER », code 4, jamais ARRET (tour 2) ; (a2) MONTER seulement vers une
+      capacité MESURÉE et pour une étape qui pèse, sinon ARBITRER en nommant les plus lourdes ; (e) À VÉRIFIER ;
+      (f) durée 0 au chemin critique → À MESURER CRITIQUE ; (d) forfait absent → NON RELEVÉ, code 0, verdict rendu ; relevé sous le seuil → EMPLOYER ;
       au-delà → RALENTIR ; le plus RÉCENT fait foi ; illisible → RELEVER et code 4 ; place du tableau dans les lignes.
     ⑦ UNITÉ — heures de Paris imposées, places, minutes, points de pourcentage.
     ⑧ POURQUOI — R-731 : chaque proposition du regard a une épreuve, et chaque épreuve une mutation qui la fait rougir.
@@ -1149,9 +1165,9 @@ def epreuves_du_regard(C, parler=True):
         boulangerie(d, "".join(f"P{i};pétrir {i};;mitron;fours;1;fichier:P{i}.fait;\n" for i in range(1, 5)),
                     "fours;4;2;1;quatre fours (épreuve);\n", "fours.py")
         ecrire(d, "fours.py", FACTICE_FOURS)
-        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "refus": []}))
+        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "capacite": 4, "refus": []}))
         r1 = passer(d, T0)
-        voir("REGARD (a) fours 2/4, sans refus, 2 étapes en file → MONTER le palier : 2 → 3",
+        voir("REGARD (a) fours 2/4 (capacité 4 MESURÉE par l'adaptateur), sans refus, 2 étapes en file → MONTER le palier : 2 → 3",
              prop(r1, "RESSOURCE", "fours").startswith("MONTER") and "2 → 3" in prop(r1, "RESSOURCE", "fours")
              and len(r1["lancer"]) == 2 and all(x[3].startswith("MONTER") for x in rangs(r1, "LANÇABLE") if x[1] not in r1["lancer"]),
              (r1["lancer"], r1.get("optimisable")))
@@ -1168,6 +1184,39 @@ def epreuves_du_regard(C, parler=True):
         r3 = passer(d, T0)
         voir("REGARD (a) palier = capacité (2/2) et une étape en file → ARBITRER, pas MONTER",
              prop(r3, "RESSOURCE", "fours").startswith("ARBITRER"), rangs(r3, "RESSOURCE"))
+        # (a2) tour 2 du relecteur neuf : MONTER seulement vers une capacité MESURÉE, et pour une étape qui pèse
+        d = tempfile.mkdtemp(prefix="regard_a3_")
+        boulangerie(d, "P1;pétrir 1;;mitron;fours;1;fichier:P1.fait;\nP2;pétrir 2;;mitron;fours;1.5;fichier:P2.fait;\n"
+                       "P3;pétrir 3;;mitron;fours;2.5;fichier:P3.fait;\nP4;pétrir 4;;mitron;fours;3;fichier:P4.fait;\n"
+                       "P5;pétrir 5;;mitron;fours;0.5;fichier:P5.fait;\n",
+                    "fours;4;2;1;quatre fours PROVISOIRE NON DÉCIDÉ (épreuve);\n", "fours.py")
+        ecrire(d, "fours.py", FACTICE_FOURS)
+        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "refus": []}))
+        r = passer(d, T0)
+        pr = rangs(r, "RESSOURCE", "fours")
+        voir("REGARD (a2) capacité 4 seulement DÉCLARÉE (« PROVISOIRE NON DÉCIDÉ »), palier 2, 3 en file → ARBITRER "
+             "« … d'abord — P2 (1.5 h), P1 (1 h), P5 (0.5 h) » (la plus lourde d'abord), raison « DÉCLARÉE, jamais "
+             "mesurée », pas MONTER",
+             pr and pr[0][3] == "ARBITRER « fours » : les étapes critiques d'abord — P2 (1.5 h), P1 (1 h), P5 (0.5 h)"
+             and "DÉCLARÉE, jamais mesurée" in pr[0][4] and r["lancer"] == ["P4", "P3"], (pr, r["lancer"]))
+        d = tempfile.mkdtemp(prefix="regard_a4_")
+        boulangerie(d, "G;gros pain;;mitron;fours;3;fichier:G.fait;\nP1;note 1;;mitron;fours;0;fichier:P1.fait;\n"
+                       "P2;note 2;;mitron;fours;0;fichier:P2.fait;\nP3;note 3;;mitron;fours;2;fichier:P3.fait;\n",
+                    "fours;4;2;1;quatre fours (épreuve);\n", "fours.py")
+        ecrire(d, "fours.py", FACTICE_FOURS)
+        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "capacite": 4, "refus": []}))
+        r = passer(d, T0)
+        pr = rangs(r, "RESSOURCE", "fours")
+        voir("REGARD (a2) capacité MESURÉE, mais les 2 étapes en file pèsent 0 h → ARBITRER « … — P1 (0 h), P2 (0 h) », "
+             "raison « aucune étape en file ne pèse », pas MONTER",
+             pr and pr[0][3] == "ARBITRER « fours » : les étapes critiques d'abord — P1 (0 h), P2 (0 h)"
+             and "aucune étape en file ne pèse" in pr[0][4] and r["lancer"] == ["G", "P3"], (pr, r["lancer"]))
+        ecrire(d, "etapes.csv", "etape;libelle;depend_de;executant;ressource;duree_h;preuve;etat\n"
+               "G;gros pain;;mitron;fours;3;fichier:G.fait;\nP1;note 1;;mitron;fours;0;fichier:P1.fait;\n"
+               "P2;note 2;;mitron;fours;1;fichier:P2.fait;\nP3;note 3;;mitron;fours;2;fichier:P3.fait;\n")
+        r = passer(d, T0 + M)
+        voir("REGARD (a2) même plan, P2 pèse 1 h : capacité mesurée ET une étape qui pèse → MONTER",
+             prop(r, "RESSOURCE", "fours").startswith("MONTER"), rangs(r, "RESSOURCE"))
         # (b) étape critique prête → LANCER, « CRITIQUE » ; places libres sans étape prête → EMPLOYER ; attente → VÉRIFIER
         d = tempfile.mkdtemp(prefix="regard_b_")
         boulangerie(d, "A;levain;;mitron;equipe;2;fichier:A.fait;\nB;cuire;A;mitron;equipe;3;fichier:B.fait;\n"
@@ -1220,10 +1269,42 @@ def epreuves_du_regard(C, parler=True):
             ecrire(dd, "phases.py", FACTICE_PHASES)
             ecrire(dd, "obs.json", json.dumps({"A": {"etat": "en_cours", "detail": "x", "depuis": valeur}}))
             try:
-                passer(dd, T0)
-                voir(f"REGARD (c) départ réel {quoi} → ARRET", False, "aucun arrêt")
-            except C.Arret:
-                voir(f"REGARD (c) départ réel {quoi} → ARRET", True)
+                r = passer(dd, T0)
+            except C.Arret as x:
+                voir(f"REGARD (c) départ réel {quoi} → jamais ARRET (règle du 18-11-2026)", False, x)
+                continue
+            dr, ea = rangs(r, "DÉPART RÉEL", "A"), rangs(r, "ÉCHÉANCE", "A")
+            voir(f"REGARD (c) départ réel {quoi} → ignoré : ligne DÉPART RÉEL « ENQUÊTER », code 4, échéance depuis la "
+                 "première vue (21h00, « départ réel IGNORÉ »), verdict rendu",
+                 dr and dr[0][3].startswith("ENQUÊTER") and r["code"] == 4 and r["verdict"]
+                 and ea and "départ 25-11-2026 21h00 (première vue par le pilote — départ réel IGNORÉ" in ea[0][2]
+                 and os.path.exists(os.path.join(dd, C.NOM_ETAT)),
+                 (dr, ea, r["code"]))
+        # (e) tour 2 : les étapes À VÉRIFIER bloquent le chemin critique → VÉRIFIER, la plus lourde d'abord
+        d = tempfile.mkdtemp(prefix="regard_e_")
+        boulangerie(d, "A;cuire;;four;;1;phase:A;\nB;vendre;A;vendeur;;4;phase:B;\nV;goûter;;mitron;;1;phase:V;\n"
+                       "W;peser;;mitron;;1;phase:W;attend:balance en réparation\n", "", "phases.py")
+        ecrire(d, "phases.py", FACTICE_PHASES)
+        ecrire(d, "obs.json", json.dumps({"A": {"etat": "a_verifier", "detail": "preuve À CONFIRMER"},
+                                          "B": {"etat": "a_faire"}, "V": {"etat": "a_verifier", "detail": "ROUGE {'Gout': 1}"},
+                                          "W": {"etat": "en_cours", "detail": "pesée"}}))
+        r = passer(d, T0)
+        av = rangs(r, "À VÉRIFIER")
+        voir("REGARD (e) A à vérifier (« preuve À CONFIRMER ») bloque 5 h → VÉRIFIER, CRITIQUE, en tête ; V (1 h) ; "
+             "W observée en cours mais déclarée « attend » → VÉRIFIER (contradiction)",
+             [x[1] for x in av] == ["A", "V", "W"] and av[0][2] == "preuve À CONFIRMER · 5 h restantes au chemin critique — CRITIQUE"
+             and all(x[3].startswith("VÉRIFIER") for x in av) and "5 h de chemin critique attendent" in av[0][4]
+             and "l'observé l'emporte" in av[2][2], av)
+        # (f) tour 2 : une étape de durée 0 AU CHEMIN CRITIQUE → À MESURER marquée CRITIQUE
+        d = tempfile.mkdtemp(prefix="regard_f_")
+        boulangerie(d, "Z;relire;;mitron;;0;fichier:Z.fait;\nB;cuire;Z;mitron;;2;fichier:B.fait;\nC;balayer;;mitron;;1;fichier:C.fait;\n"
+                       "Y;ranger;;mitron;;0;fichier:Y.fait;\n", "")
+        r = passer(d, T0)
+        am = rangs(r, "À MESURER", "Z")
+        voir("REGARD (f) Z de durée 0 au chemin critique (2 h) → « MESURER en priorité », constat « … — CRITIQUE » ; "
+             "Y de durée 0 hors chemin critique : seulement dans la ligne commune",
+             am and am[0][3].startswith("MESURER en priorité") and am[0][2].endswith("2 h restantes au chemin critique — CRITIQUE")
+             and not rangs(r, "À MESURER", "Y") and any(x[2] == "Z, Y" for x in rangs(r, "À MESURER")), rangs(r, "À MESURER"))
         # (d) forfait : absent → NON RELEVÉ sans arrêt ; présent ; illisible → code 4
         d = tempfile.mkdtemp(prefix="regard_d_")
         boulangerie(d, "A;levain;;mitron;equipe;1;fichier:A.fait;\n", "equipe;1;1;1;un mitron (épreuve);\n")
@@ -1231,6 +1312,11 @@ def epreuves_du_regard(C, parler=True):
         voir("REGARD (d) forfait absent → « NON RELEVÉ », RELEVER, code 0, verdict rendu, A lancée",
              rangs(r, "FORFAIT") and rangs(r, "FORFAIT")[0][2] == "NON RELEVÉ" and rangs(r, "FORFAIT")[0][3].startswith("RELEVER")
              and r["code"] == 0 and r["verdict"] == "RESTER ÉVEILLÉ" and r["lancer"] == ["A"], (rangs(r, "FORFAIT"), r["code"]))
+        re_ = rangs(r, "RESSOURCE", "equipe")
+        voir("REGARD (d) équipe 1 place, libre 1, A lancée à ce passage → RIEN, raison « les 1 lancement(s) proposé(s) à ce "
+             "passage prennent ses 1 place(s) libre(s) » (jamais « employée à son palier » à côté de « occupé 0 · libre 1 »)",
+             re_ and re_[0][3] == "RIEN" and re_[0][4] == "les 1 lancement(s) proposé(s) à ce passage prennent ses 1 place(s) libre(s)",
+             re_)
         t = r["lignes"]
         i = next((k for k, x in enumerate(t) if x.startswith("OPTIMISABLE ?")), None)
         voir("REGARD (d) le tableau suit le titre du passage : « OPTIMISABLE ? », en-tête « | Regard | Objet | … », "

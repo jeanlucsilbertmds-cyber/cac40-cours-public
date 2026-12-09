@@ -2022,6 +2022,63 @@ FORME_D_UNE_TRANCHE = "%sT%d"
 TRANCHES_AU_PLUS = 256                # la matrice d'un passage en porte 256 au plus (pas « Fabriquer la matrice »)
 
 
+def deplier_les_familles(codes, table):
+    """Rend la liste des codes à DEMANDER pour une note : chaque famille nommée seule remplacée par TOUTES ses
+    tranches ; lève ValueError « FAMILLE INCOMPLÈTE » si l'ensemble touche une famille sans toutes ses tranches.
+
+    ① RÔLE — Garantir, par une PROPRIÉTÉ, que ce qu'une note fait demander à GitHub et ce qu'INSTALLER exige de
+      preuves couvrent une famille de tranches EN ENTIER : « l'ensemble rendu, s'il touche une famille, contient
+      toutes ses tranches ». Sans elle, une note « LivrerSabotsT0 … LivrerSabotsT3 » (4 tranches sur 8) passait
+      LIVRER et INSTALLER, et la moitié des sabotages n'était jamais jouée (défaut MOYEN du relecteur neuf du
+      lot TRANCHES-GÉNÉRIQUES, 09-12-2026) ; une note qui nommait la famille seule (« LivrerSabots ») rendait un
+      code que GitHub ne connaît pas (il ne joue que les tranches). Demande de Jean-Luc du 09-12-2026 à 16h59 (« tu
+      vas le découper pour passer de 1h30 à 20 minutes… est-ce que tout est carré ? »).
+    ② CONTEXTE D'APPEL — LIVRER.codes_a_jouer, la SEULE lecture des notes (« À JOUER SUR GITHUB »), qu'appellent
+      LIVRER (étape ③), INSTALLER (`prouver_les_epreuves`) et ETAT_DES_TRAVAUX.codes_a_jouer (donc
+      PUBLIER_LES_VERSIONS_EN_ATTENTE). Jamais par ENVOYER_LES_EPREUVES_SUR_GITHUB ni TRANSPORTER_LA_MOULINETTE, qui
+      envoient VOLONTAIREMENT des vagues partielles d'une famille.
+    ③ ENTRÉE — `codes` : la liste des codes lus dans la note, dans l'ordre (exemple réel, note de origin/main au
+      09-12-2026 : ["ProuverLesLignes", "GrilleR505Sabot", "RepetitionGenerale", "VeriteJuge", "LivrerSabots"]) ·
+      `table` : le dict « epreuves_longues » de tests/LANCEMENT_DES_EPREUVES.json lu À LA MÊME POINTE que la note
+      (N vient de sa clé « tranches »).
+    ④ CONDITIONS D'ENTRÉE — Une famille est une entrée dont « tranches » est un entier (pas booléen) ≥ 1 ; les autres
+      entrées sont des épreuves simples.
+    ⑤ SORTIE — UNE valeur : une liste neuve, dans l'ordre de `codes`, chaque famille remplacée sur place par
+      FORME_D_UNE_TRANCHE % (famille, k) pour k = 0 … N-1, sans doublon.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① déplier chaque famille nommée seule · ② pour chaque famille de la table, compter ses tranches
+      présentes : si 0 < présentes < N, la nommer avec les tranches qui manquent · ③ une famille au moins incomplète
+      → ValueError qui les nomme toutes ; sinon rendre la liste.
+    ⑦ UNITÉ — Des codes ; N en tranches.
+    ⑧ POURQUOI — Une propriété et non une liste de familles : une famille ajoutée à la table est couverte d'office.
+      Le dépliage vit ICI, à côté de FORME_D_UNE_TRANCHE, parce que la forme d'un code de tranche n'est écrite
+      qu'une fois (R-708) ; LIVRER le reçoit par `constantes_du_fabricant` (« deplier »).
+    ⑨ CE QUI CLOCHE — Une famille de moulinette (MoulIND001, 47 tranches) nommée dans une note serait déposée EN BLOC
+      par LIVRER (47 codes d'une demande) : le plafond de 18 places (A-888) et la taille de la demande ne sont pas
+      éprouvés sur ce chemin. · Un code inconnu de la table n'est pas jugé ici (la lecture de la note le range
+      « sans code »).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    familles = {c: e["tranches"] for c, e in table.items() if isinstance(e, dict) and isinstance(e.get("tranches"), int)
+                and not isinstance(e.get("tranches"), bool) and e["tranches"] >= 1}
+    rendu = []
+    for c in codes:
+        for x in ([FORME_D_UNE_TRANCHE % (c, k) for k in range(familles[c])] if c in familles else [c]):
+            if x not in rendu:
+                rendu.append(x)
+    incompletes = []
+    for f, n in familles.items():
+        toutes = [FORME_D_UNE_TRANCHE % (f, k) for k in range(n)]
+        manquent = [t for t in toutes if t not in rendu]
+        if 0 < n - len(manquent) < n:
+            incompletes.append("%s : %d tranche(s) sur %d, manquent %s" % (f, n - len(manquent), n, ", ".join(manquent)))
+    if incompletes:
+        raise ValueError("FAMILLE INCOMPLÈTE — " + " ; ".join(incompletes))
+    return rendu
+
+
 def lire_la_table_des_epreuves(racine=None):
     """Rend (épreuves, familles) de la table des épreuves longues : deux listes, dans l'ordre de la table.
 

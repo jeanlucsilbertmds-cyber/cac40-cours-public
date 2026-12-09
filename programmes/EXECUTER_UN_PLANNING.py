@@ -314,32 +314,35 @@ def echeance_du_lancement_passee(planning, lancement, maintenant):
       (`attendues` de la ressource de l'étape, sinon `duree_h` × 60) ; faux sinon, et faux pour une durée nulle ou
       une heure illisible.
       [rend: 1]
-    ⑥ TRAITEMENT — même calcul que `PILOTER_UN_PLANNING.echeances` (âge > prévue), sur l'heure du lancement du pilote.
-    ⑦ UNITÉ — minutes entières.
+    ⑥ TRAITEMENT — APPELLE la règle du pilote, `PILOTE.echeancier` (R-708) : le lancement lui est présenté comme un
+      lancement vivant démarré de l'étape (heure = heure_du_pilote, ressource = celle de l'étape) ; sa réponse
+      « depassee » est rendue telle quelle.
+    ⑦ UNITÉ — minutes entières (celles de `PILOTE.echeancier`).
     ⑧ POURQUOI — OUT2-1 (RELU Cowork du 02-12-2026, 17h05, BLOQUANT) : la marque reposée à chaque passage gardait
       l'étape DÉMARRÉE pour toujours ; le pilote ne la signalait jamais À VÉRIFIER, et --liberer était refusé (sur OUT1,
       le même cas se libérait). Passée l'échéance, la marque n'a plus de raison d'être : l'ENQUÊTER a sonné, la
       suite est le geste humain, que le pilote n'accepte qu'après À VÉRIFIER.
-    ⑨ CE QUI CLOCHE — seconde écriture de la règle de l'échéance (R-708) : celle du pilote ne s'appelle pas sur une
-      entrée de la mémoire de l'exécutant ; si la règle du pilote change, celle-ci doit suivre (épreuve L1-L3 de
-      tests/EPREUVES_DE_L_EXECUTANT.py, qui rougit si la marque reste au-delà de l'échéance). La ressource lue est
-      celle de l'ÉTAPE : la mémoire de l'exécutant ne garde pas celle de l'ORDRE de lancement, que le pilote prend
-      quand l'ordre en porte une ; sur un tel ordre, les deux échéances peuvent différer.
+    ⑨ CE QUI CLOCHE — jusqu'au 09-12-2026 (relecteur neuf, tour 2), c'était une seconde écriture de la règle ; elle
+      appelle désormais celle du pilote. La ressource présentée est celle de l'ÉTAPE : la mémoire de l'exécutant ne
+      garde pas celle de l'ORDRE de lancement, que le pilote prend quand l'ordre en porte une ; sur un tel ordre, les
+      deux échéances peuvent différer.
     ⑩ EFFET — —
     ⑪ TERMINAISON — revient toujours.
       [sort: non]
     """
-    l = planning["etapes"].get(lancement.get("etape"))
+    e = lancement.get("etape")
+    l = planning["etapes"].get(e)
     if not l:
         return False
     try:
         depart = datetime.datetime.fromisoformat(lancement["heure_du_pilote"])
     except (KeyError, TypeError, ValueError):
         return False
-    prevue = planning.get("attendues", {}).get(l.get("ressource"), (l["duree"] * 60, ""))[0]
-    if prevue <= 0:
+    if depart.tzinfo is None:
         return False
-    return int((maintenant - depart).total_seconds() // 60) > prevue
+    vu = PILOTE.echeancier({"etapes": {e: l}, "attendues": planning.get("attendues", {})}, {e: {"etat": "en_cours"}},
+                           {e: {"heure": depart, "ressource": l.get("ressource"), "demarre": True}}, {e: {}}, maintenant)
+    return bool(vu) and vu[0]["depassee"]
 
 
 MARQUE_DE_L_EXECUTANT = "marque posée par l'exécutant : "

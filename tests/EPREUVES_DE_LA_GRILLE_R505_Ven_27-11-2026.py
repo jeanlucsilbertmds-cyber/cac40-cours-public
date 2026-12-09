@@ -205,39 +205,51 @@ SABOTAGES = [
 # LES TRANCHES (lot TRANCHES-GRILLE, 09-12-2026). Sur GitHub, « --saboter » d'un tenant dure environ 2 h 40 : chaque
 # sabotage rejoue TOUS les cas (un passage de `les_cas` : 245 s mesurées sur la machine du Chat le 09-12-2026), et il y
 # en a autant que de lignes de SABOTAGES, plus le témoin. « --tranche K N » ne joue que les sabotages de rang i tels
-# que i mod N = K (`sabotages_de_la_tranche`), APRÈS le témoin : chaque tranche rejoue le témoin, parce qu'un sabotage
-# ne prouve rien si les cas sont déjà rouges sans lui (`bon = vises <= rg` serait vrai d'office). La famille
-# « GrilleR505Sabot » de tests/LANCEMENT_DES_EPREUVES.json porte N (clé « tranches ») : N n'est écrit que là (R-708).
+# que i mod N = K, APRÈS le témoin : chaque tranche rejoue le témoin, parce qu'un sabotage ne prouve rien si les cas
+# sont déjà rouges sans lui (`bon = vises <= rg` serait vrai d'office). La famille « GrilleR505Sabot » de
+# tests/LANCEMENT_DES_EPREUVES.json porte N (clé « tranches ») : N n'est écrit que là (R-708).
 # « --montrer-la-tranche » : imprime la ligne « TRANCHE K/N : … » et sort en 0 SANS rien jouer (ni loi, ni cas) —
-# l'épreuve de la répartition (tests/EPREUVES_DES_TRANCHES_DE_LA_GRILLE_Mer_09-12-2026.py) s'en sert.
-PREFIXE_DE_TRANCHE = "TRANCHE"
+# l'épreuve de la répartition (tests/EPREUVES_DES_TRANCHES_DE_LA_GRILLE_Mer_09-12-2026.py) et celle de la découpe
+# (tests/EPREUVES_DE_DECOUPER_EN_TRANCHES_Mer_09-12-2026.py) s'en servent.
+# LA DÉCOUPE N'EST PLUS ÉCRITE ICI (lot TRANCHES-GÉNÉRIQUES, 09-12-2026, demande de Jean-Luc à 16h59 : « tu vas le
+# découper pour passer de 1h30 à 20 minutes… est-ce que tout est carré ? ») : lecture de l'option, choix des sabotages
+# et refus d'une tranche illisible, hors bornes ou vide vivent dans programmes/DECOUPER_EN_TRANCHES.py, que l'épreuve
+# de LIVRER et INSTALLER importe aussi — deux implémentations d'une même chose divergent toujours (R-708). Le module
+# est chargé par son CHEMIN, à côté de cette épreuve (ICI/../programmes) : une copie sabotée de la racine porte sa
+# propre découpe.
 
 
-def sabotages_de_la_tranche(sabotages, k, n):
-    """Rend les sabotages de la tranche k sur n : une liste, dans l'ordre de `sabotages`.
+def charger_la_decoupe():
+    """Charge programmes/DECOUPER_EN_TRANCHES.py de la racine de CETTE épreuve, sous un nom neuf.
 
-    ① RÔLE — Répartir les sabotages entre n tranches jouées sur n machines, de façon DÉTERMINISTE et COMPLÈTE.
-    ② CONTEXTE D'APPEL — `main` (option « --tranche K N ») ; l'épreuve de la répartition.
-    ③ ENTRÉE — `sabotages` : la liste SABOTAGES (ou une autre liste) · `k` : rang de la tranche · `n` : nombre de
-      tranches.
-    ④ CONDITIONS D'ENTRÉE — k et n entiers, n ≥ 1, 0 ≤ k < n ; sinon ValueError.
-    ⑤ SORTIE — UNE valeur : la liste des éléments de rang i tels que i mod n = k.
+    ① RÔLE — Donner à l'épreuve la seule découpe en tranches du dépôt (R-708).
+    ② CONTEXTE D'APPEL — Le haut du module (DT, plus bas), une fois au chargement.
+    ③ ENTRÉE — — (le chemin se déduit de ICI).
+    ④ CONDITIONS D'ENTRÉE — ICI/../programmes/DECOUPER_EN_TRANCHES.py existe ; sinon FileNotFoundError au chargement
+      (l'épreuve ne démarre pas : rien n'est vert, R-734).
+    ⑤ SORTIE — UNE valeur : le module.
       [rend: 1]
-    ⑥ TRAITEMENT — Un filtre sur le rang.
-    ⑦ UNITÉ — k, n : des tranches ; i : un rang dans la liste.
-    ⑧ POURQUOI — Le reste de la division couvre chaque rang UNE fois pour k de 0 à n-1, et équilibre les tranches à
-      un sabotage près (29 sur 6 : cinq tranches de 5, une de 4). Un ajout en fin de SABOTAGES change de tranche les
-      suivants, jamais leur couverture.
-    ⑨ CE QUI CLOCHE — L'équilibre est en NOMBRE de sabotages, pas en secondes (un cas peut finir plus tôt sur une
-      copie sabotée).
-    ⑩ EFFET — —
+    ⑥ TRAITEMENT — importlib par le chemin, sans toucher sys.path.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Par le chemin et non par sys.path : l'épreuve des tranches de la grille copie cette épreuve et le
+      module dans un dossier jetable et les sabote ; c'est la copie sabotée qui doit être lue, pas celle du dépôt.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Exécute le haut du module (des définitions seulement).
     ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]
     """
-    if (not isinstance(k, int) or not isinstance(n, int) or isinstance(k, bool) or isinstance(n, bool)
-            or n < 1 or not 0 <= k < n):
-        raise ValueError("tranche %r/%r" % (k, n))
-    return [z for i, z in enumerate(sabotages) if i % n == k]
+    chemin = os.path.join(ICI, "..", "programmes", "DECOUPER_EN_TRANCHES.py")
+    sp = importlib.util.spec_from_file_location("DECOUPER_EN_TRANCHES_%d" % abs(hash(os.path.abspath(chemin))), chemin)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+DT = charger_la_decoupe()
+PREFIXE_DE_TRANCHE = DT.PREFIXE_DE_LIGNE
+# Le nom d'avant (lot TRANCHES-GRILLE) reste, pour l'épreuve des tranches de la grille qui l'appelle (cas T3, T4) :
+# c'est le MÊME objet que la fonction du module, pas une copie.
+sabotages_de_la_tranche = DT.elements_de_la_tranche
 
 
 def charger_un_programme(chemin):
@@ -1184,25 +1196,19 @@ def main():
     # les cas sont joués (le témoin, puis chaque sabotage de la tranche), sauf --cas= donné à la main
     montrer = "--montrer-la-tranche" in args
     args = [a for a in args if a != "--montrer-la-tranche"]
-    if "--tranche" in args:
-        i = args.index("--tranche")
-        try:
-            k_n = (int(args[i + 1]), int(args[i + 2]))
-            de_la_tranche = sabotages_de_la_tranche(SABOTAGES, *k_n)
-        except (IndexError, ValueError):
-            print("TRANCHE ILLISIBLE : « --tranche K N », 0 ≤ K < N")
-            sys.exit(2)
-        if un_seul or "--saboter" not in args:
+    try:
+        tranche, de_la_tranche, args_sans = DT.choisir_la_tranche(args, SABOTAGES)
+    except DT.TrancheRefusee as x:   # illisible, hors bornes ou vide : rien à jouer, et le dire (R-734)
+        print(str(x))
+        sys.exit(2)
+    if tranche:
+        if un_seul or "--saboter" not in args_sans:
             print("TRANCHE REFUSÉE : « --tranche » va avec « --saboter », jamais avec « --saboter=Z »")
             sys.exit(2)
-        del args[i:i + 3]
-        if not de_la_tranche:   # plus de tranches que de sabotages : rien à jouer, et le dire (R-734)
-            print("TRANCHE VIDE : %d tranches pour %d sabotages" % (k_n[1], len(SABOTAGES)))
-            sys.exit(2)
+        args = args_sans
         choisis = de_la_tranche
         # la ligne dit ce que la boucle JOUERA (`choisis or SABOTAGES`), pas ce que la fonction a rendu
-        print("%s %d/%d : %s" % (PREFIXE_DE_TRANCHE, k_n[0], k_n[1],
-                                 ",".join(z[0].split()[0] for z in (choisis or SABOTAGES))))
+        print(DT.ligne_de_la_tranche(tranche[0], tranche[1], [z[0].split()[0] for z in (choisis or SABOTAGES)]))
     elif montrer:
         print("TRANCHE REFUSÉE : « --montrer-la-tranche » va avec « --tranche K N »")
         sys.exit(2)

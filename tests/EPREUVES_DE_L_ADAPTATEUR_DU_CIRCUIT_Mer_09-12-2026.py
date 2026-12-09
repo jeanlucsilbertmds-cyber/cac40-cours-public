@@ -52,9 +52,12 @@ SABOTAGES = [
     ("if not manque:\n        return {\"etat\": \"fait\"", "if len(manque) < 2:\n        return {\"etat\": \"fait\""),
     ("if relue:\n        return {\"etat\": \"fait\", \"detail\": f\"{branche} installée", "if False:\n        return {\"etat\": \"fait\", \"detail\": f\"{branche} installée"),
     ("if vivants and f[\"passages_vivants\"]:", "if False:"),
-    ("\"depuis\": depart_reel(vivants, branche),", "\"depuis\": None,"),
+    ("\"depuis\": depart_reel(vivants, branche, [res[c][\"passage\"] for c in codes if c in res],", "\"depuis\": None and (0,"),
+    ("depart_reel(vivants, branche, [res[c][\"passage\"] for c in codes if c in res],", "depart_reel(vivants, branche, [],"),
+    ("    textes += [(creations or {}).get(str(n)) for n in finis]\n", "    pass\n"),
+    ("obs[e] = observer_epreuves(depot, arg, resultats, vivants, creations)", "obs[e] = observer_epreuves(depot, arg, resultats, vivants)"),
     ("return min(heures).isoformat() if heures else None", "return max(heures).isoformat() if heures else None"),
-    ("if v.get(\"branche\") != branche or not", "if not"),
+    ("textes = [v.get(\"cree\") for v in vivants or [] if v.get(\"branche\") == branche]", "textes = [v.get(\"cree\") for v in vivants or []]"),
     ("ok = re.search(rf\"(?m)^\\|\\s*{re.escape(motif)}\\s*\\|\", texte_du_backlog) is not None",
      "ok = motif in texte_du_backlog"),
     ("ok = ancetre(depot, relue, f\"origin/{cible}\")", "ok = True"),
@@ -282,6 +285,15 @@ def epreuves(chemin_adaptateur, parler=True):
         voir("epreuves: en cours → depuis = création du plus ancien passage vivant DE LA BRANCHE (17h32 UTC = 18h32 Paris)",
              etat(o) == "en_cours" and o.get("depuis") == "2026-12-09T17:32:00+00:00", o)
         voir("depart_reel : aucune heure lisible → None", A.depart_reel([{"branche": "b", "cree": None}], "b") is None)
+        # Tour 2 du relecteur neuf : étape à passages SUCCESSIFS — CodeA fini (passage 101, sur la pointe de travail-ep)
+        # puis CodeB vivant : le départ est la création du passage FINI de la pointe (16h50 UTC), pas du vivant (17h32) ;
+        # le passage 102 (CodeA sur une AUTRE branche, 15h00) et 103 (autre pointe, 14h00) ne comptent pas.
+        crea = {"101": "2026-12-09T16:50:00Z", "102": "2026-12-09T15:00:00Z", "103": "2026-12-09T14:00:00Z",
+                "9": "2026-12-09T17:32:00Z"}
+        o = A.observer_epreuves(w, "travail-ep|CodeA,CodeB", res, viv, crea)
+        voir("epreuves: passages successifs → depuis = création du plus ancien passage DE LA POINTE, fini compris "
+             "(101 à 16h50 UTC), ni 102 ni 103",
+             etat(o) == "en_cours" and o.get("depuis") == "2026-12-09T16:50:00+00:00", o)
         try:
             A.observer_epreuves(w, "travail-ep|", res, [])
             voir("epreuves: sans codes → ValueError", False, "aucune erreur")
@@ -338,6 +350,30 @@ def epreuves(chemin_adaptateur, parler=True):
              and r["lancer"] == ["SUITE"], (e, r["lancer"]))
         voir("cœur : installation mesurée par INSTALLER (gh absent → mesure impossible, code 4)",
              r["ressources"]["installation"]["mesure_impossible"] and r["code"] == 4, (r["ressources"]["installation"], r["code"]))
+        # Tour 2 : le câblage observer → passages_github(tous=…) → depart_reel, par un passage complet du cœur.
+        # gh est remplacé dans le module ETAT_DES_TRAVAUX déjà chargé (celui qu'importe l'adaptateur) : CodeA fini au
+        # passage 101 (créé 16h50 UTC), CodeB vivant au passage 9 (créé 17h32 UTC) → départ réel 16h50 UTC.
+        ED = sys.modules["ETAT_DES_TRAVAUX"]
+        vrais = (ED.passages_github, ED.largeur_publiee)
+
+        def faux_passages(gh, public, fiches, par_fiche=False, tous=None):
+            """① RÔLE — Faux gh. ② à ⑪ — rend un passage vivant de travail-ep ; remplit `tous` (fini 101 compris)."""
+            if tous is not None:
+                tous.update({"101": "2026-12-09T16:50:00Z", "9": "2026-12-09T17:32:00Z"})
+            return [{"passage": 9, "circuit": "x", "branche": "travail-ep", "statut": "in_progress", "places": 1,
+                     "cree": "2026-12-09T17:32:00Z"}], 1
+        try:
+            ED.passages_github, ED.largeur_publiee = faux_passages, (lambda depot: {"fiches_longues": []})
+            ecrire(pl, "etapes.csv", "etape;libelle;depend_de;executant;ressource;duree_h;preuve;etat\n"
+                   "EP2;e;;x;agents;1;epreuves:travail-ep|CodeA,CodeB;\n")
+            r = C.passage(pl, datetime.datetime(2026, 12, 9, 19, 45, tzinfo=ZoneInfo("Europe/Paris")),
+                          dossier_etat=os.path.join(t, "etat"), ecrire=False, controles=False)
+        finally:
+            ED.passages_github, ED.largeur_publiee = vrais
+        d2 = r["etats"]["EP2"].get("depuis")
+        voir("cœur + adaptateur : EP2 en cours, départ réel = passage FINI de la pointe (101, 16h50 UTC = 17h50 Paris)",
+             r["etats"]["EP2"]["etat"] == "en_cours" and d2 is not None
+             and d2.astimezone(ZoneInfo("Europe/Paris")).strftime("%H:%M") == "17:50", (r["etats"]["EP2"], d2))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return echecs
