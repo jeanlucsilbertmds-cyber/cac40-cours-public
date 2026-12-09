@@ -58,7 +58,7 @@ EN_TETE_R = "ressource;capacite;palier_initial;pas;source;mesure\n"
 MUTATIONS = [
     ("coeur", "les dépendances sont ignorées",
      'and all(etats[d]["etat"] == "fait" for d in planning["etapes"][e]["deps"])]', ']'),
-    ("coeur", "la capacité est ignorée", 'elif attribuees[r] + planning["etapes"][e]["places"] <= ress[r]["libres"]:', 'elif True:'),
+    ("coeur", "la capacité est ignorée", 'elif attribuees[r] < ress[r]["libres"]:   # tour 4', 'elif True:   # tour 4'),
     ("coeur", "le chemin critique n'ordonne plus", 'pretes.sort(key=lambda e: (-reste[e], ordre.index(e)))', 'pass'),
     ("coeur", "ordre inversé pour départager", 'pretes.sort(key=lambda e: (-reste[e], ordre.index(e)))',
      'pretes.sort(key=lambda e: (-reste[e], -ordre.index(e)))'),
@@ -93,8 +93,8 @@ MUTATIONS = [
     ("coeur", "--liberer sans effet", 'liberes[x] = memoire.pop(x)', 'liberes[x] = memoire[x]'),
     ("coeur", "--liberer inconnu accepté", 'if x not in memoire:\n            raise Arret', 'if False:\n            raise Arret'),
     ("coeur", "N-65 : AIMD monte sur l'annoncé", 'elif observees >= prev["palier"]:', 'elif prises >= prev["palier"]:'),
-    ("coeur", "observées sans l'occupation mesurée", 'max(mesuree, poids(en_cours | annoncees)), max(mesuree, poids(vues))',
-     'max(mesuree, poids(en_cours | annoncees)), poids(vues)'),
+    ("coeur", "observées sans l'occupation mesurée", 'max(mesuree, len(en_cours | annoncees)), max(mesuree, len(vues))',
+     'max(mesuree, len(en_cours | annoncees)), len(vues)'),
     ("coeur", "N-70 : palier initial au-dessus de la capacité accepté", 'if l["palier_initial"] > l["capacite"]:', 'if False:'),
     ("coeur", "N-70 : places libres malgré mesure impossible", '"libres": 0 if impossible else max(0, palier - prises),',
      '"libres": max(0, palier - prises),'),
@@ -147,10 +147,11 @@ MUTATIONS = [
     ("coeur", "REGARD 2 : capacité mesurée jamais notée", 'cap_mesuree = isinstance(mc, int) and not isinstance(mc, bool)\n', 'cap_mesuree = False\n'),
     ("coeur", "REGARD 2 : ARBITRER sans nommer les étapes", 'f"ARBITRER « {r} » : les étapes critiques d\'abord — {noms}"', 'f"ARBITRER « {r} » : les étapes critiques d\'abord"'),
     ("coeur", "REGARD 2 : ARBITRER les plus légères d'abord", 'key=lambda n: -reste[n])', 'key=lambda n: reste[n])'),
-    ("coeur", "REGARD : MONTER malgré un refus nouveau", 'if p["file"] and v["recule"]:', 'if False:'),
-    ("coeur", "REGARD : recul jamais noté", '        recule = True\n', '        pass\n'),
+    ("coeur", "REGARD : MONTER malgré un refus nouveau (tour 4 : le recul ignoré par palier_suivant)", '        recule = True\n        palier, raison = prev["palier"] // 2', '        recule = True\n        palier, raison = prev["palier"]'),
+    ("coeur", "REGARD (tour 4, à la place 60) : la projection du regard compte les places ANNONCÉES comme observées",
+     'v["observees"], v["prises"], [], False)', 'v["prises"], v["prises"], [], False)'),
     ("coeur", "REGARD : jamais ARBITRER", '        if p["file"]:\n            prochain, regle, _', '        if False:\n            prochain, regle, _'),
-    ("coeur", "REGARD : jamais EMPLOYER", 'if v["libres"] > p["places_lancees"]:', 'if False:'),
+    ("coeur", "REGARD : jamais EMPLOYER", 'if v["libres"] > p["lancer"]:', 'if False:'),
     ("coeur", "REGARD : CRITIQUE jamais marqué", '(" — CRITIQUE" if critique and reste[e] == critique else "")', '("")'),
     ("coeur", "REGARD : lançables les moins critiques d'abord", 'key=lambda x: -reste[x])', 'key=lambda x: reste[x])'),
     ("coeur", "REGARD : attente jamais vérifiée", 'if v["etat"] in ("attend", "pause") and all(', 'if False and all('),
@@ -258,12 +259,15 @@ MUTATIONS = [
     ("adaptateur", "D2 : pause déclarée l'emporte sur la marque EN_COURS", 'if marques:\n            obs[e] = {"etat": "en_cours"',
      'if marques and not l["etat"].startswith("pause"):\n            obs[e] = {"etat": "en_cours"'),
     # Tour 3 (superviseur R-759 du 09-12-2026) : places par étape, règle du palier partagée
-    ("coeur", "TOUR 3 : places ignorées au lancement (une étape = une place)",
-     'elif attribuees[r] + planning["etapes"][e]["places"] <= ress[r]["libres"]:', 'elif attribuees[r] < ress[r]["libres"]:'),
-    ("coeur", "TOUR 3 : places ignorées à l'occupation (nombre d'étapes)",
-     'poids = lambda ens: sum((places or {}).get(e, 1) for e in ens)', 'poids = lambda ens: len(ens)'),
+    ("coeur", "TOUR 4 (à la place 142) : places redevenues une barrière au lancement",
+     'elif attribuees[r] < ress[r]["libres"]:   # tour 4 : une place libre suffit, la ressource met en file\n            attribuees[r] += 1',
+     'elif attribuees[r] + planning["etapes"][e]["places"] <= ress[r]["libres"]:\n            attribuees[r] += planning["etapes"][e]["places"]'),
+    ("coeur", "TOUR 4 (à la place 143) : la proposition ne sort plus de palier_suivant après un recul",
+     '        if p["file"]:\n            prochain, regle, _', '        if p["file"] and v["recule"]:\n            return ("ATTENDRE", "seconde règle")\n        if p["file"]:\n            prochain, regle, _'),
     ("coeur", "TOUR 3 : départ réel non gardé (celui du passage seul)",
-     'vus = [x for x in ((a or {}).get("depart_reel"), depart_utilisable(', 'vus = [x for x in (None, depart_utilisable('),
+     'vus = [x for x in (garde, depart_utilisable(', 'vus = [x for x in (None, depart_utilisable('),
+    ("coeur", "TOUR 4 : passage du départ ignoré (le minimum survit au changement de passage)",
+     'if (a or {}).get("depart_passage") == passage else None', 'if True else None'),
 ]
 
 
@@ -1188,8 +1192,12 @@ def epreuves_du_regard(C, parler=True):
              == "capacité 4 (mesurée) · palier 2 · occupé 2 (observé 2) · libre 0", rangs(r1, "RESSOURCE", "fours"))
         ecrire(d, "mesure.json", json.dumps({"occupees": 0, "capacite": 4, "refus": [(T0 + M).isoformat()]}))
         r2 = passer(d, T0 + 2 * M)
-        voir("REGARD (a) refus nouveau : palier ÷ 2, étapes en file → ATTENDRE (pas MONTER)",
-             prop(r2, "RESSOURCE", "fours").startswith("ATTENDRE"), rangs(r2, "RESSOURCE"))
+        r3_ = passer(d, T0 + 3 * M)
+        voir("REGARD (a) refus nouveau : palier ÷ 2 (2 → 1), étapes en file → la proposition sort de palier_suivant "
+             "(tour 4 : plus de branche ATTENDRE à part) — « le moteur garde ce palier », et il le garde au passage suivant",
+             r2["ressources"]["fours"]["palier"] == 1 and prop(r2, "RESSOURCE", "fours").startswith("ARBITRER")
+             and "le moteur garde ce palier" in rangs(r2, "RESSOURCE", "fours")[0][4]
+             and r3_["ressources"]["fours"]["palier"] == 1, (rangs(r2, "RESSOURCE"), r3_["ressources"]["fours"]))
         d = tempfile.mkdtemp(prefix="regard_a2_")
         boulangerie(d, "".join(f"P{i};pétrir {i};;mitron;fours;1;fichier:P{i}.fait;\n" for i in range(1, 4)),
                     "fours;2;2;1;deux fours (épreuve);\n")
@@ -1232,9 +1240,9 @@ def epreuves_du_regard(C, parler=True):
         ecrire(d, "ressources.csv", EN_TETE_R + "fours;4;4;1;quatre fours (épreuve);\n")
         r = passer(d, T0)
         r2 = passer(d, T0 + M)
-        voir("PLACES A (3 places, 2 h) lancée, C (2 places, 1.5 h, plus critique que B) en file car 3 + 2 > 4, B (1) lancée ; au passage suivant « occupé 4 » "
-             "(somme des places, pas le nombre d'étapes)",
-             r["lancer"] == ["A", "B"] and "C" in r["en_file"] and r2["ressources"]["fours"]["prises"] == 4,
+        voir("PLACES (tour 4) la colonne « places » n'est qu'une INFORMATION : A (3), C (2), B (1) lancées sur 4 places "
+             "libres, une place chacune ; au passage suivant « occupé 3 » (une place par étape)",
+             r["lancer"] == ["A", "C", "B"] and not r["en_file"] and r2["ressources"]["fours"]["prises"] == 3,
              (r["lancer"], r["en_file"], r2["ressources"]["fours"]))
 
         # (b) étape critique prête → LANCER, « CRITIQUE » ; places libres sans étape prête → EMPLOYER ; attente → VÉRIFIER
@@ -1311,6 +1319,17 @@ def epreuves_du_regard(C, parler=True):
         ea = rangs(r, "ÉCHÉANCE", "A")
         voir("REGARD (c2) départ réel 18h32 vu, puis gh ne rend plus que 19h10 : le départ reste 18h32 (minimum gardé)",
              ea and "départ 25-11-2026 18h32" in ea[0][2], ea)
+        ecrire(d, "obs.json", json.dumps({"A": {"etat": "en_cours", "detail": "z", "depuis": "2026-11-25T19:40:00+01:00",
+                                                "passage_du_depart": "P2"}}))
+        r = passer(d, T0 + 2 * M)
+        ea = rangs(r, "ÉCHÉANCE", "A")
+        ecrire(d, "obs.json", json.dumps({"A": {"etat": "en_cours", "detail": "z", "depuis": "2026-11-25T19:50:00+01:00",
+                                                "passage_du_depart": "P2"}}))
+        r = passer(d, T0 + 3 * M)
+        eb = rangs(r, "ÉCHÉANCE", "A")
+        voir("REGARD (c2) tour 4 : le PASSAGE du départ change (P2) → l'échéance repart de ce passage (19h40), puis le "
+             "minimum de P2 est gardé (19h40, pas 19h50)",
+             ea and "départ 25-11-2026 19h40" in ea[0][2] and eb and "départ 25-11-2026 19h40" in eb[0][2], (ea, eb))
         # (e) tour 2 : les étapes À VÉRIFIER bloquent le chemin critique → VÉRIFIER, la plus lourde d'abord
         d = tempfile.mkdtemp(prefix="regard_e_")
         boulangerie(d, "A;cuire;;four;;1;phase:A;\nB;vendre;A;vendeur;;4;phase:B;\nV;goûter;;mitron;;1;phase:V;\n"
@@ -1723,7 +1742,9 @@ def une_mutation(k):
     ② CONTEXTE D'APPEL — `mutations`, par un sous-processus « --une-mutation=K » borné par DELAI_MUTATION_S.
     ③ ENTRÉE — `k` : l'indice dans MUTATIONS.
     ④ CONDITIONS D'ENTRÉE — le texte « avant » existe UNE fois dans le fichier visé.
-    ⑤ SORTIE — UNE valeur : 0 la suite reste verte (mutation SURVIVANTE) · 1 la suite rougit (TUÉE) · 2 texte introuvable.
+    ⑤ SORTIE — UNE valeur : 0 la suite reste verte (mutation SURVIVANTE) · 1 la suite rougit (TUÉE) · 2 texte
+      introuvable · 3 mutation INOPÉRANTE (une exception hors des épreuves : chargement, copie — affichée, comptée
+      survivante ; superviseur R-759, tour 4 : seul un échec des épreuves tue une mutation).
     ⑥ TRAITEMENT — copie dans un dossier temporaire (avec ETAT_DES_TRAVAUX.py pour l'adaptateur), remplacement,
       chargement, suite muette.
     ⑦ UNITÉ — —
@@ -1748,8 +1769,9 @@ def une_mutation(k):
             c = ecrire(t, f"m{k}.py", src.replace(avant, apres))
             m = charger(c, f"m{k}")
             n = epreuves_du_coeur(m, parler=False) if cible == "coeur" else epreuves_des_defauts(m, parler=False)
-    except Exception:
-        n = 1
+    except Exception as x:   # tour 4 : une exception n'est PAS un échec d'épreuve — mutation inopérante
+        print(f"MUTATION INOPÉRANTE {k} [{cible}] {nom} : {type(x).__name__} {str(x)[:200]}", file=sys.stderr)
+        return 3
     finally:
         shutil.rmtree(t, True)
     return 1 if n else 0
@@ -1762,7 +1784,7 @@ def mutations():
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : 0 toutes tuées, 1 une survivante, 2 un texte introuvable.
     ⑥ TRAITEMENT — un sous-processus par mutation (python3 -I ce fichier --une-mutation=K), délai DELAI_MUTATION_S ;
-      code 1 ou délai dépassé → TUÉE ; 0 → SURVIVANTE ; 2 → INTROUVABLE.
+      code 1 ou délai dépassé → TUÉE ; 0 → SURVIVANTE ; 3 → INOPÉRANTE, comptée survivante ; 2 → INTROUVABLE.
     ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — R-731.
     ⑨ CE QUI CLOCHE — une mutation qui pend est dite tuée : le comportement change, mais l'épreuve n'a pas conclu.
@@ -1775,13 +1797,14 @@ def mutations():
             p = subprocess.run([sys.executable, "-I", os.path.abspath(__file__), f"--une-mutation={k}"],
                                capture_output=True, text=True, timeout=DELAI_MUTATION_S)
             r = p.returncode
-            etiquette = {1: "TUÉE    ", 0: "SURVIVANTE", 2: "INTROUVABLE"}.get(r, f"ERREUR {r}")
+            etiquette = {1: "TUÉE    ", 0: "SURVIVANTE", 2: "INTROUVABLE",
+                         3: "INOPÉRANTE (comptée survivante) — " + p.stderr.strip()[-200:]}.get(r, f"ERREUR {r}")
         except subprocess.TimeoutExpired:
             r, etiquette = 1, "TUÉE (délai)"
         print(f"{etiquette} [{cible}] {nom}")
-        if r == 2 or r not in (0, 1):
+        if r == 2 or r not in (0, 1, 3):
             code = 2
-        elif r == 0 and code == 0:
+        elif r in (0, 3) and code == 0:
             code = 1
     return code
 

@@ -38,6 +38,12 @@ PROG = os.path.normpath(os.path.join(ICI, "..", "programmes"))
 NOM = "ADAPTATEUR_PILOTAGE_CIRCUIT_CAC40.py"
 ENV = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", GIT_AUTHOR_NAME="e",
            GIT_AUTHOR_EMAIL="e@e", GIT_COMMITTER_NAME="e", GIT_COMMITTER_EMAIL="e@e")
+JOBS_REELS_48402490807 = {"77": '{"jobs": [{"name": "jouer RG3", "status": "completed"}, {"name": "jouer Autre", "status": "queued"}]}',
+                          "48402490807": '{"jobs": [{"completedAt": "2026-12-09T20:57:15Z", "conclusion": "success", '
+                          '"databaseId": 148655718400, "name": "preparer", "startedAt": "2026-12-09T20:56:41Z", '
+                          '"status": "completed"}, {"completedAt": "0001-01-01T00:00:00Z", "conclusion": "", '
+                          '"databaseId": 148659461062, "name": "jouer RepetitionGenerale", '
+                          '"startedAt": "2026-12-09T20:57:18Z", "status": "in_progress"}]}'}
 # (texte de l'adaptateur, texte abîmé) : chaque sabotage doit faire rougir au moins une épreuve
 SABOTAGES = [
     ("if not ancetre(depot, relue, \"origin/main\"):", "if False:"),
@@ -72,6 +78,11 @@ SABOTAGES = [
     ("bloquants = r[0] if isinstance(r, tuple) else r", "bloquants = r"),
     ("if bloquants:\n        return {\"occupees\": 0, \"capacite\": 0", "if False:\n        return {\"occupees\": 0, \"capacite\": 0"),
     ("return {\"occupees\": None, \"detail\": f\"INSTALLER.passages_en_cours illisible", "return {\"occupees\": 0, \"detail\": f\"INSTALLER.passages_en_cours illisible"),
+    # Tour 4 : la mesure en jobs
+    ("en_cours = sum(j[\"en_cours\"] for j in jobs.values())", "en_cours = sum(v.get(\"places\") or 0 for v in vivants or [])"),
+    ("if set(manque) & jeu(v).get(\"codes_en_jeu\", set())),", "if True),"),
+    ("    if attente:\n        return {\"etat\": \"a_verifier\"", "    if False:\n        return {\"etat\": \"a_verifier\""),
+    ("\"codes_en_jeu\": {j[\"name\"][len(\"jouer \"):] for j in vivants if", "\"codes_en_jeu\": {j[\"name\"][len(\"jouer \"):] for j in js if"),
 ]
 
 
@@ -326,13 +337,42 @@ def epreuves(chemin_adaptateur, parler=True):
         o = A.observer_apres_installation(w, "travail-ok|RG", {k: v for k, v in res.items() if k != p["inst_ok"]})
         voir("apres_installation par FILIATION : la RG rouge d'un commit de main qui descend de travail-ok compte → à vérifier",
              etat(o) == "a_verifier", o)
-        viv = [{"branche": "travail-rg-main", "passage": 48402490807, "cree": "2026-12-09T21:30:00Z"},
-               {"branche": "travail-dep", "passage": 9, "cree": "2026-12-09T20:00:00Z"}]
-        o = A.observer_apres_installation(w, "travail-ok+travail-sup|RG3", res, viv)
-        voir("apres_installation : RG3 sans résultat, passage vivant sur travail-rg-main (tête de main) → en cours, "
-             "depuis 21h30 UTC ; travail-dep (hors de main) ignorée",
-             etat(o) == "en_cours" and o.get("depuis") == "2026-12-09T21:30:00+00:00" and "48402490807" in o["detail"]
-             and "[9" not in o["detail"], o)
+        viv = [{"branche": "travail-rg-main", "passage": 48402490807, "cree": "2026-12-09T21:30:00Z", "places": 1},
+               {"branche": "travail-dep", "passage": 9, "cree": "2026-12-09T20:00:00Z", "places": 1}]
+        # Tour 4 : la VRAIE réponse « gh run view 48402490807 --json jobs » du 09-12-2026 (R-732 ; « steps » retirés)
+        ghd = tempfile.mkdtemp(prefix="faux_gh_jobs_")
+        faux = os.path.join(ghd, "gh")
+        ecrire(ghd, "gh", "#!/usr/bin/env python3\nimport sys\nR = " + repr(JOBS_REELS_48402490807) + "\n"
+               "print(R.get(sys.argv[3], '{\"jobs\": []}'))\n")
+        os.chmod(faux, 0o755)
+        J = A.jobs_des_passages(faux, "x/y", viv)
+        voir("jobs_des_passages sur la vraie réponse de 48402490807 : 1 en cours, 0 en file, codes en jeu "
+             "{RepetitionGenerale} (« preparer » exclu) ; le passage 9 sans job → sans_job",
+             J["48402490807"] == {"en_cours": 1, "en_file": 0, "codes_en_jeu": {"RepetitionGenerale"}, "sans_job": False}
+             and J["9"]["sans_job"], J)
+        J77 = A.jobs_des_passages(faux, "x/y", [{"passage": 77, "places": 2}])
+        voir("jobs_des_passages : un job « jouer RG3 » FINI n'est plus en jeu ; « jouer Autre » en file l'est",
+             J77["77"] == {"en_cours": 0, "en_file": 1, "codes_en_jeu": {"Autre"}, "sans_job": False}, J77)
+        o = A.observer_apres_installation(w, "travail-ok+travail-sup|RepetitionGenerale", res, viv, J)
+        voir("apres_installation : RepetitionGenerale sans résultat, joué par 48402490807 sur travail-rg-main (tête de "
+             "main) → en cours, depuis 21h30 UTC, passage_du_depart 48402490807 ; travail-dep (hors de main) ignorée",
+             etat(o) == "en_cours" and o.get("depuis") == "2026-12-09T21:30:00+00:00"
+             and o.get("passage_du_depart") == "48402490807" and "travail-dep" not in o["detail"], o)
+        o = A.observer_apres_installation(w, "travail-ok+travail-sup|RG3", res, viv, J)
+        voir("apres_installation : la branche à la pointe de main joue un AUTRE code (RepetitionGenerale, pas RG3) → "
+             "elle ne compte pas : à faire", etat(o) == "a_faire", o)
+        Jp = {"48402490807": {"en_cours": 0, "en_file": 0, "codes_en_jeu": set(), "sans_job": True}}
+        o = A.observer_apres_installation(w, "travail-ok+travail-sup|RG3", res, viv, Jp)
+        voir("apres_installation : passage PENDING sans job sur une pointe qui compte → à vérifier, « passage en "
+             "attente, codes illisibles avant démarrage »",
+             etat(o) == "a_verifier" and "passage en attente, codes illisibles avant démarrage" in o["detail"], o)
+        m = A.mesurer_le_reservoir([{"passage": 1, "places": 40}, {"passage": 2, "places": 30}, {"passage": 3, "places": 5}],
+                                   {"1": {"en_cours": 9, "en_file": 6, "codes_en_jeu": set(), "sans_job": False},
+                                    "2": {"en_cours": 4, "en_file": 4, "codes_en_jeu": set(), "sans_job": False},
+                                    "3": {"en_cours": 0, "en_file": 0, "codes_en_jeu": set(), "sans_job": True}})
+        voir("mesurer_le_reservoir : titres 70 + 5 annoncés, jobs in_progress 13 → occupées 13 (jamais la somme des "
+             "titres), détail « en cours 13 · en file 10 + passages en attente 1 (5 annoncés) »",
+             m == {"occupees": 13, "detail": "en cours 13 · en file 10 + passages en attente 1 (5 annoncés)"}, m)
         texte = E.git(w, "show", "origin/main:BACKLOG_DECISIONS.md")
         for motif, attendu in (("A-70", "fait"), ("A-7", "a_faire"), ("A-8", "a_faire"), ("A-9", "fait"),
                                ("SÉVÉRITÉ DU JUGE (DSR) TRANCHÉE", "fait"), ("AUTRE TEXTE", "a_faire")):
@@ -390,7 +430,7 @@ def epreuves(chemin_adaptateur, parler=True):
             """① RÔLE — Faux gh. ② à ⑪ — rend un passage vivant de travail-ep ; remplit `tous` (fini 101 compris)."""
             if tous is not None:
                 tous.update({"101": "2026-12-09T16:50:00Z", "9": "2026-12-09T17:32:00Z"})
-            return [{"passage": 9, "circuit": "x", "branche": "travail-ep", "statut": "in_progress", "places": 1,
+            return [{"passage": 9, "circuit": "x", "branche": "travail-ep", "statut": "in_progress", "places": 0,
                      "cree": "2026-12-09T17:32:00Z"}], 1
         try:
             ED.passages_github, ED.largeur_publiee = faux_passages, (lambda depot: {"fiches_longues": []})

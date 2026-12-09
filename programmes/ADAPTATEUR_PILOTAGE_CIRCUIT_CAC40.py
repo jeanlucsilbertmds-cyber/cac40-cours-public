@@ -58,6 +58,7 @@ Décision de Jean-Luc du 09-12-2026 à 19h42 : mettre le plan FAIRE_PASSER_TOUTE
 """
 import datetime
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -381,17 +382,79 @@ def commit_d_installation(depot, branche):
     return ""
 
 
-def observer_apres_installation(depot, argument, resultats, vivants=None):
+def jobs_des_passages(gh, public, vivants_longs):
+    """① RÔLE — Lire les JOBS de chaque passage long vivant : combien tournent, combien attendent, quels codes.
+    ② CONTEXTE D'APPEL — `observer`, une fois par passage du pilote.
+    ③ ENTRÉE — `gh` ; `public` (« propriétaire/nom ») ; `vivants_longs` : passages vivants de E.passages_github qui
+      prennent des places (fiches longues).
+    ④ CONDITIONS D'ENTRÉE — gh authentifié.
+    ⑤ SORTIE — UNE valeur : {numéro du passage en texte : {en_cours, en_file, codes_en_jeu (ensemble), sans_job}}.
+      [rend: 1]
+    ⑥ TRAITEMENT — un « gh run view <id> --json jobs » par passage ; en_cours = jobs in_progress ; en_file = jobs
+      non finis et pas in_progress ; codes_en_jeu = X des jobs NON FINIS nommés « jouer X » (« preparer » exclu) ;
+      sans_job = aucun job rendu (passage en attente, pas encore démarré).
+    ⑦ UNITÉ — jobs.
+    ⑧ POURQUOI — superviseur R-759 du 09-12-2026 (tour 4, « simplifier la mesure seulement ») : la somme des n des
+      titres « places p+n » compte des jobs ANNONCÉS (70 à 22h38) ; 23 seulement étaient non finis, 13 tournaient.
+      Les codes en jeu disent aussi QUEL code un passage joue (relecteur neuf, tour 4 : une branche à la pointe de
+      main qui joue un autre code était prise pour la RG).
+    ⑨ CE QUI CLOCHE — un appel gh par passage long vivant.
+    ⑩ EFFET — lance gh.
+    ⑪ TERMINAISON — chaque appel borné par E.DELAI_S ; lève E.Impossible sur une réponse illisible.
+      [sort: non]
+    """
+    out = {}
+    for v in vivants_longs:
+        try:
+            vue = json.loads(E.commande([gh, "run", "view", str(v["passage"]), "-R", public, "--json", "jobs"]))
+        except ValueError:
+            raise E.Impossible(f"gh run view {v['passage']} : réponse qui n'est pas du JSON")
+        js = vue.get("jobs", [])
+        vivants = [j for j in js if j.get("status") != "completed"]
+        out[str(v["passage"])] = {
+            "en_cours": sum(1 for j in vivants if j.get("status") == "in_progress"),
+            "en_file": sum(1 for j in vivants if j.get("status") != "in_progress"),
+            "codes_en_jeu": {j["name"][len("jouer "):] for j in vivants if str(j.get("name", "")).startswith("jouer ")},
+            "sans_job": not js}
+    return out
+
+
+def mesurer_le_reservoir(vivants, jobs):
+    """① RÔLE — La mesure du réservoir des places longues, en JOBS qui tournent.
+    ② CONTEXTE D'APPEL — `observer`, pour la ressource dont la mesure est « machines ».
+    ③ ENTRÉE — `vivants` (E.passages_github, clé « places » = n du titre) ; `jobs` (`jobs_des_passages`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {occupees, detail} (la capacité, largeur publiée, reste celle de l'adaptateur délégué).
+      [rend: 1]
+    ⑥ TRAITEMENT — occupées = somme des jobs in_progress ; détail « en cours X · en file Y + passages en attente Z
+      (n annoncés) » (Z : passages sans job ; n : somme de leurs titres).
+    ⑦ UNITÉ — jobs.
+    ⑧ POURQUOI — voir ⑧ de `jobs_des_passages`. Le cœur garde l'invariant occupé > capacité → ENQUÊTER.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — revient toujours.
+      [sort: non]
+    """
+    en_cours = sum(j["en_cours"] for j in jobs.values())
+    en_file = sum(j["en_file"] for j in jobs.values())
+    attente = [v for v in vivants or [] if jobs.get(str(v["passage"]), {}).get("sans_job")]
+    annonces = sum(v.get("places") or 0 for v in attente)
+    return {"occupees": en_cours, "detail": f"en cours {en_cours} · en file {en_file} + passages en attente "
+                                            f"{len(attente)} ({annonces} annoncés)"}
+
+
+def observer_apres_installation(depot, argument, resultats, vivants=None, jobs=None):
     """① RÔLE — Observer une étape « apres_installation:<branche>[+<branche>…]|Code1,Code2 » : chaque code joué sur
       GitHub sur un commit de main qui DESCEND de l'installation de chaque branche nommée.
     ② CONTEXTE D'APPEL — `observer`.
     ③ ENTRÉE — `depot` ; `argument` ; `resultats` : première valeur de E.resultats_github ; `vivants` : première
-      valeur de E.passages_github, ou None.
+      valeur de E.passages_github, ou None ; `jobs` : valeur de `jobs_des_passages`, ou None.
     ④ CONDITIONS D'ENTRÉE — origin/main à jour.
-    ⑤ SORTIE — UNE valeur : {etat, detail, depuis?}. fait : tous les codes à 0 · a_verifier : un code non nul ·
-      en_cours : un code sans résultat et un passage vivant sur une branche dont la pointe descend des installations
-      et appartient à main (depuis = sa création la plus ancienne) · a_faire : une branche pas installée, ou un code
-      sans résultat et rien qui tourne.
+    ⑤ SORTIE — UNE valeur : {etat, detail, depuis?, passage_du_depart?}. fait : tous les codes à 0 · a_verifier : un
+      code non nul, ou un passage en attente SANS JOB sur une pointe qui compte (« passage en attente, codes
+      illisibles avant démarrage ») · en_cours : un passage vivant dont la pointe compte ET dont les codes en jeu
+      contiennent un code encore sans résultat (depuis = la création de CE passage, passage_du_depart = son numéro)
+      · a_faire : une branche pas installée, ou un code sans résultat et rien qui le joue.
       [rend: 1]
     ⑥ TRAITEMENT — `commit_d_installation` de chaque branche ; une pointe jouée COMPTE si elle descend de chacun de
       ces commits ET appartient à origin/main (`descend_du_lot`, git merge-base --is-ancestor) ; pour chaque code, le
@@ -402,8 +465,10 @@ def observer_apres_installation(depot, argument, resultats, vivants=None):
       demandait une RG par installation ; une RG sur un commit de main qui descend de TOUTES les installations du lot
       les couvre toutes — UNE étape RG pour le lot. Cas réel : RG lancée sur 2f11ce211 (passage public 48402490807,
       branche travail-rg-main), qui descend des quatre installations du soir.
-    ⑨ CE QUI CLOCHE — un passage vivant sur une telle branche est pris pour la RG sans savoir quels codes il joue
-      (gh ne les rend pas) : une autre épreuve sur la même pointe ferait voir l'étape « en cours ». Chaque pointe
+    ⑨ CE QUI CLOCHE — tour 4 : un passage ne compte que s'il JOUE un code encore sans résultat (`jobs_des_passages`,
+      relecteur neuf : une branche à la pointe de main qui jouait un autre code était prise pour la RG) ; tant qu'il
+      n'a pas démarré, ses codes sont illisibles → à vérifier. Une pointe de branche qui AVANCE pendant le passage
+      est lue au moment du pilote, pas à celui du passage, et un revert sur main n'est pas vu (tous deux au BACKLOG). Chaque pointe
       jouée qui porte un code demandé coûte deux à cinq appels git (mémorisés par pointe).
     ⑩ EFFET — lance git.
     ⑪ TERMINAISON — bornée ; lève ValueError sur un argument sans branche ou sans codes.
@@ -451,13 +516,21 @@ def observer_apres_installation(depot, argument, resultats, vivants=None):
         return {"etat": "a_verifier", "detail": f"après {lot} : ROUGE {rouges}"}
     if not manque:
         return {"etat": "fait", "detail": f"après {lot} : {len(codes)}/{len(codes)} codes à 0"}
-    tournent = [v for v in vivants or [] if v.get("branche") and existe(depot, v["branche"])
-                and compte(f"origin/{v['branche']}")]
+    sur_le_lot = [v for v in vivants or [] if v.get("branche") and existe(depot, v["branche"])
+                  and compte(f"origin/{v['branche']}")]
+    jeu = lambda v: (jobs or {}).get(str(v["passage"]), {})   # noqa: E731
+    tournent = sorted((v for v in sur_le_lot if set(manque) & jeu(v).get("codes_en_jeu", set())),
+                      key=lambda v: str(v.get("cree")))
     if tournent:
-        heures = sorted(v["cree"] for v in tournent if isinstance(v.get("cree"), str))
-        return {"etat": "en_cours", "depuis": heures[0].replace("Z", "+00:00") if heures else None,
-                "detail": f"après {lot} : passage(s) {[v['passage'] for v in tournent]} en cours sur une pointe qui "
-                          f"descend du lot ; sans résultat : {', '.join(manque)}"}
+        v = tournent[0]
+        return {"etat": "en_cours", "depuis": v["cree"].replace("Z", "+00:00") if isinstance(v.get("cree"), str) else None,
+                "passage_du_depart": str(v["passage"]),
+                "detail": f"après {lot} : passage {v['passage']} joue {sorted(set(manque) & jeu(v)['codes_en_jeu'])} "
+                          f"sur une pointe qui descend du lot ; sans résultat : {', '.join(manque)}"}
+    attente = [v for v in sur_le_lot if jeu(v).get("sans_job")]
+    if attente:
+        return {"etat": "a_verifier", "detail": f"après {lot} : passage en attente, codes illisibles avant démarrage "
+                                                f"({attente[0]['passage']}) ; sans résultat : " + ", ".join(manque)}
     return {"etat": "a_faire", "detail": f"après {lot} : sans résultat : {', '.join(manque)}"}
 
 
@@ -593,14 +666,21 @@ def observer(planning, racine, params):
         X = _charger("ADAPTATEUR_EXECUTION_CAC40.py", "adaptateur_execution_cac40")
         I = X._installer()
     resultats = vivants = None
-    creations = {}
-    if any(l["preuve"].startswith(("epreuves:", "apres_installation:")) for l in etapes.values()):
+    creations, jobs = {}, None
+    reservoir = [r for r, l in planning["ressources"].items() if l.get("mesure", "").split()[:1] == ["machines"]]
+    if reservoir or any(l["preuve"].startswith(("epreuves:", "apres_installation:")) for l in etapes.values()):
         resultats, _ = E.resultats_github(depot)
+        gh, public = params.get("gh", "gh"), params.get("public", E.PUBLIC_PAR_DEFAUT)
         try:
-            vivants, _ = E.passages_github(params.get("gh", "gh"), params.get("public", E.PUBLIC_PAR_DEFAUT),
-                                           E.largeur_publiee(depot)["fiches_longues"], tous=creations)
-        except E.Impossible:
-            vivants = None
+            vivants, _ = E.passages_github(gh, public, E.largeur_publiee(depot)["fiches_longues"], tous=creations)
+            jobs = jobs_des_passages(gh, public, [v for v in vivants if v.get("places")])
+        except E.Impossible as x:
+            vivants, jobs = None, None
+            for r in reservoir:
+                mes[r] = {"occupees": None, "detail": f"jobs des passages illisibles : {x}"}
+        for r in reservoir:
+            if jobs is not None:
+                mes[r] = dict(mes.get(r, {}), **mesurer_le_reservoir(vivants, jobs))
     backlog = None
     for e, l in etapes.items():
         prefixe, _, arg = l["preuve"].partition(":")
@@ -612,7 +692,7 @@ def observer(planning, racine, params):
         elif prefixe == "epreuves":
             obs[e] = observer_epreuves(depot, arg, resultats, vivants, creations)
         elif prefixe == "apres_installation":
-            obs[e] = observer_apres_installation(depot, arg, resultats, vivants)
+            obs[e] = observer_apres_installation(depot, arg, resultats, vivants, jobs)
         elif prefixe == "contient":
             obs[e] = observer_contient(depot, arg)
         elif prefixe == "backlog":
