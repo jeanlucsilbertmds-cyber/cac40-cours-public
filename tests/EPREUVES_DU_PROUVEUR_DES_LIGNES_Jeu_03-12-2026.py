@@ -575,6 +575,26 @@ def cas(prog, racine):
                                                                                   len(aff3)))
     essai("P15", p15)
 
+    def p16():
+        # 09-12-2026, G-10 du RELU de Cowork : une NON_ÉPROUVÉE faute de PROTOCOLE n'est pas une panne ; une
+        # NON_ÉPROUVÉE dont un cas n'a pas pu se jouer en est une ; ni une PROUVÉE ni une ligne sans fonction.
+        raison_protocole = P._protocole(racine, "ABSENT_P16.py:cas", C)
+        lignes = {
+            "L_PROTOCOLE": {"verdict": "NON_ÉPROUVÉE", "fonction": "M:f", "epreuve": "ABSENT_P16.py:cas",
+                            "cas": [{"epreuve": "ABSENT_P16.py:cas", "mord": None, "pourquoi": raison_protocole}]},
+            "L_PANNE": {"verdict": "NON_ÉPROUVÉE", "fonction": "M:f", "epreuve": "ABSENT_P16.py:cas",
+                        "cas": [{"epreuve": "ABSENT_P16.py:cas", "mord": None,
+                                 "pourquoi": "le cas n'a pas pu se jouer seul (code 2) : Traceback"}]},
+            "L_PROUVEE": {"verdict": "PROUVÉE", "fonction": "M:f", "epreuve": "ABSENT_P16.py:cas",
+                          "cas": [{"epreuve": "ABSENT_P16.py:cas", "mord": True, "pourquoi": ""}]},
+            "L_SANS_FONCTION": {"verdict": "NON_ÉPROUVÉE", "fonction": "", "epreuve": "ABSENT_P16.py:cas",
+                                "cas": [{"epreuve": "ABSENT_P16.py:cas", "mord": None, "pourquoi": "délai"}]}}
+        rendu = P.lignes_en_panne(racine, {"lignes": lignes}, C)
+        ok("P16 seule la NON_ÉPROUVÉE dont un cas n'a pas pu se jouer est EN PANNE (pas le protocole absent, pas la "
+           "PROUVÉE, pas la ligne sans fonction)", rendu == ["L_PANNE"], "rendu %s (protocole : %s)" % (rendu,
+                                                                                                    raison_protocole))
+    essai("P16", p16)
+
     shutil.rmtree(tmp, ignore_errors=True)
     print("ROUGES : %d %s" % (len(rouges), " ".join(rouges)))
     return len(rouges)
@@ -635,6 +655,11 @@ SABOTAGES = {
     "S19_absente_refusee": ("CONTROLER_LA_GRILLE.py",
                             '    except FileNotFoundError:\n        absent = ',
                             '    except FileNotFoundError:\n        commune = ', {"P0", "P15"}),
+    "S18_panne_confondue_avec_protocole": ("PROUVER_LES_LIGNES_BRANCHEES.py",
+                                           '        if any(c["mord"] is None and c["pourquoi"] != _protocole(',
+                                           '        if any(c["mord"] is None and True or _protocole(', {"P16"}),
+    "S19_panne_jamais_comptee": ("PROUVER_LES_LIGNES_BRANCHEES.py", '            pannes.append(ident)',
+                                 '            pass', {"P16"}),
     "S17_sortie_sans_sceau_admise": ("CONTROLER_LA_GRILLE.py", '    if recu.get("sceau", "") not in sortie:',
                                      "    if False:", {"P13"}),
 }
