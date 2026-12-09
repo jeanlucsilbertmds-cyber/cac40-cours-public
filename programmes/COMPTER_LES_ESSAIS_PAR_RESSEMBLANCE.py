@@ -33,7 +33,7 @@ version, est-ce une autre stratégie ? ») : « combien de chances le hasard a-t
 ② CONTEXTE D'APPEL — Au 27-11-2026 : les épreuves tests/EPREUVES_DE_LA_RESSEMBLANCE_Ven_27-11-2026.py, et la ligne de
   commande du calibrage :
     python3 -B programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py <racine> --calibrer-c5 [--raccourci] [--processus=N]
-      [--figer-le-temoin]   (09-12-2026 : écrit le témoin EXACT du k plein, CHEMIN_DU_TEMOIN_DU_K_PLEIN)
+      [--figer-le-temoin]   (09-12-2026 : écrit le témoin EXACT du k plein et du k prudent, CHEMIN_DU_TEMOIN_DU_K_PLEIN)
   (sans « --raccourci » : les 2 695 versions rejouées une à une, plus de 2 minutes, à jouer sur GitHub, code
   « EssaisRessemblance » de tests/LANCEMENT_DES_EPREUVES.json). DESTINÉ au juge (contrôle 1 de l'étape 5, le Sharpe
   dégonflé, programmes/MODULE_SHARPE_DEGONFLE.py — depuis A-1152 du 02-12-2026, N = le nombre de GROUPES formés par
@@ -96,9 +96,10 @@ from statistics import NormalDist
 GRAINE = 20261114
 # TIRAGES DU CALCUL PLEIN : 200 000 depuis le 09-12-2026 (décision transmise par le coordinateur, avis d'expert demandé
 # par Jean-Luc le 09-12-2026 à 18h55, « Que ferait un expert ? » : ne PAS desserrer la tolérance de ±5 %, tirer plus).
-# Mesure (etudes/R505_V2/preuves/REFK/mes_k_plein_200000.log, 2 450 versions de C5E10-OBS-V1, six graines) : à 20 000
-# tirages, le k plein varie de 9,92 % autour du centre, plus que la tolérance ; à 200 000, de 1,85 %. Les 20 000 de
-# l'expert ci-dessus restent l'histoire de sa procédure.
+# Mesure (2 450 versions de C5E10-OBS-V1, six graines) : à 20 000 tirages, le k plein varie autour du centre de PLUS que
+# la tolérance de la référence ; à 200 000, de moins — chiffres aux lignes « BRUIT À 20000 TIRAGES » et « BRUIT À 200000
+# TIRAGES » de etudes/R505_V2/preuves/REFK/mes_k_plein_200000.log (jamais recopiés ici, R-708). Les 20 000 de l'expert
+# ci-dessus restent l'histoire de sa procédure.
 TIRAGES = 200000
 TIRAGES_PAR_LOT = 2000
 REECHANTILLONNAGES = 10
@@ -173,44 +174,58 @@ def lire_les_references_du_calibrage(racine):
     return ref
 
 
-# LE TÉMOIN DU k PLEIN (non-régression, décision transmise par le coordinateur le 09-12-2026, avis d'expert demandé par
-# Jean-Luc à 18h55) : à graine et tirages fixés, l'outil doit rendre le k plein et la barre qu'il rendait quand le témoin
-# a été pris, à TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN près — en PLUS de la comparaison à la référence indépendante de
-# REFK (qui, elle, a une tolérance de ±5 %, 500 fois plus large).
+# LE TÉMOIN DU k PLEIN ET DU k PRUDENT (non-régression, décision transmise par le coordinateur le 09-12-2026, avis d'expert
+# demandé par Jean-Luc à 18h55 ; étendu au k prudent le 09-12-2026, relecteur neuf du tour 3, D1) : à graine et tirages
+# fixés, l'outil doit rendre ce qu'il rendait quand le témoin a été pris — le k plein, la barre, CHAQUE k rééchantillonné
+# et le k prudent, que le juge emploie (`compter_les_essais` : k des versions = ⌈k prudent⌉) — à
+# TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN près, en PLUS de la comparaison du k plein à la référence indépendante de REFK
+# (dont la tolérance, lue au fichier de références, est bien plus large). Le nom du fichier est gardé (« K_PLEIN ») : il
+# est lu par son chemin, et le renommer ne changerait rien au contrôle.
 CHEMIN_DU_TEMOIN_DU_K_PLEIN = "temoins/TEMOIN_K_PLEIN_DU_CALIBRAGE_C5E10-OBS-V1.json"
+# LES CLÉS DU TÉMOIN, à UN seul endroit (lues par `lire_le_temoin_du_k_plein`, écrites par `ecrire_le_temoin_du_k_plein`).
+# « procedure » : les réglages que la mesure a RÉELLEMENT employés (`mesurer_le_nombre_effectif`, champ « procedure ») —
+# un témoin pris avec d'autres blocs ou un autre nombre de rééchantillonnages ne vaut pas pour l'outil du jour.
+# « empreinte_des_donnees » : `empreinte_des_donnees_du_calibrage`, pour dire si un écart vient des DONNÉES ou du CODE.
+CLES_DU_TEMOIN = ("graine", "tirages", "k_plein", "barre_pleine", "k_par_reechantillonnage", "k_prudent", "procedure",
+                  "empreinte_des_donnees")
 # TOLÉRANCE RELATIVE DU TÉMOIN (09-12-2026, relecteur neuf du tour 2 ; correction évidente sous la règle de Jean-Luc du
 # 13-11-2026 : « Ne pas lui demander d'autorisation pour une correction évidente : une épreuve qui compare à un état
-# figé … on lui dit "j'ai fait ça, on est OK" »). Écrite ICI SEULEMENT (R-708) ; l'épreuve E12c l'éprouve.
+# figé … on lui dit "j'ai fait ça, on est OK" »). Écrite ICI SEULEMENT (R-708) ; l'épreuve E12 de la ressemblance la
+# lit et l'éprouve des deux côtés.
 # POURQUOI PAS L'ÉGALITÉ : elle est IMPOSSIBLE entre machines. Mesuré par le relecteur, même machine, même numpy 2.5.3,
-# seul le noyau BLAS change : Haswell/Zen/1 fil 123.93219114793135 ; SkylakeX 123.93214136144421 ; Prescott
-# 123.93218052698262 ; le témoin vaut 123.93219580288859 — écart relatif au témoin de 4,4e-7 au plus. GitHub installe
+# seul le noyau BLAS changeant : des k plein qui diffèrent du témoin à la septième décimale relative (valeurs dans la
+# note de livraison du 09-12-2026, « CINQUIÈME TEMPS », echanges/A_RELIRE.md au commit 4882abcf0). GitHub installe
 # numpy 2.2.6 sous Python 3.11 (certifier.yml, FABRIQUER_LE_CIRCUIT_PUBLIC.py) et change de processeur d'un passage à
 # l'autre : l'égalité y rougirait sans aucune régression.
-# POURQUOI 1e-4 : plus de 200 fois les écarts d'arithmétique mesurés ; au-dessus du saut d'un rang de quantile de la
-# barre (≈ 6e-5, ESTIMÉ, non mesuré) ; et 185 fois SOUS le bruit de tirage mesuré à 200 000 tirages (1,85 %,
-# etudes/R505_V2/preuves/REFK/mes_k_plein_200000.log ; 0,0185 ÷ 1e-4 = 185). CE N'EST PAS UN RELÂCHEMENT : le contrôle
-# de non-régression reste 185 fois plus fin que le bruit, et voit donc toute dérive de l'outil que la référence à ±5 %
-# laisserait passer ; l'égalité stricte, elle, ne pouvait pas tenir hors de la machine qui a pris le témoin.
+# CE QUE CETTE TOLÉRANCE VOIT, ET CE QU'ELLE LAISSE PASSER (corrigé le 09-12-2026, relecteur neuf du tour 3, D1 et D3) :
+# elle voit toute dérive de l'outil de PLUS de TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN, en relatif, sur l'une des valeurs
+# du témoin (k plein, barre, chaque k rééchantillonné, k prudent) — ainsi un lot de tirages perdu, ou le rééchantillonnage
+# retiré ou changé (blocs d'une autre longueur). Elle laisse passer une dérive PLUS PETITE : MESURÉ le 09-12-2026 sur les
+# séries de REFK (reglage.npz, 200 000 tirages, graine de l'expert), le quantile pris au rang voisin déplace le k plein de
+# 7,2e-5 (rang supérieur) à 7,6e-5 (d'un rang au suivant), sous la tolérance — un saut d'un rang du quantile n'est donc
+# PAS vu ; « un tirage perdu » non plus (3,7e-6). Ce n'est pas l'égalité : c'est le prix de la tenue entre machines.
 TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN = 1e-4
 
 
 def lire_le_temoin_du_k_plein(racine):
-    """Rend le témoin exact du k plein du calibrage, ou None s'il n'existe pas.
+    """Rend le témoin exact du k plein et du k prudent du calibrage, ou None s'il n'existe pas.
 
-    ① RÔLE — Lire à UN seul endroit le témoin de non-régression du k plein.
-    ② CONTEXTE D'APPEL — `calibrer_sur_c5`.
+    ① RÔLE — Lire à UN seul endroit le témoin de non-régression de la mesure du calibrage.
+    ② CONTEXTE D'APPEL — `calibrer_sur_c5` ; l'épreuve E12 de la ressemblance.
     ③ ENTRÉE — `racine` : la racine du dépôt.
-    ④ CONDITIONS D'ENTRÉE — Le fichier CHEMIN_DU_TEMOIN_DU_K_PLEIN, s'il existe, est un JSON avec « graine », « tirages »,
-      « k_plein », « barre_pleine » ; sinon ValueError.
+    ④ CONDITIONS D'ENTRÉE — Le fichier CHEMIN_DU_TEMOIN_DU_K_PLEIN, s'il existe, est un JSON qui porte toutes les clés de
+      CLES_DU_TEMOIN ; sinon ValueError, qui nomme les clés absentes (un témoin pris avant le 09-12-2026 au soir ne porte
+      que le k plein et la barre : il faut le refiger).
     ⑤ SORTIE — UNE valeur : le dictionnaire, ou None si le fichier n'existe pas.
       [rend: 1]
     ⑥ TRAITEMENT — lire, décoder, vérifier les clés.
-    ⑦ UNITÉ — Nombre d'essais (k plein) ; écart réduit z (barre) ; tirages.
+    ⑦ UNITÉ — Nombre d'essais (k) ; écart réduit z (barre) ; tirages ; empreintes sha256 en hexadécimal.
     ⑧ POURQUOI — Une référence à tolérance ne voit pas une dérive de l'outil plus petite que la tolérance ; le témoin à
-      graine fixe la voit, à TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN près (voir ce nom : l'égalité stricte était
-      impossible entre machines, mesures à l'appui).
-    ⑨ CE QUI CLOCHE — Les écarts d'arithmétique ont été mesurés entre noyaux BLAS sous numpy 2.5.3 seulement ; numpy 2.2.6
-      (GitHub) n'a pas été mesuré : s'il s'écartait de plus de 1e-4, refiger le témoin sur la machine de référence.
+      graine fixe la voit, à TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN près (voir ce nom : ce qu'elle voit, ce qu'elle laisse
+      passer, et pourquoi l'égalité stricte était impossible entre machines).
+    ⑨ CE QUI CLOCHE — Les écarts d'arithmétique entre machines ont été mesurés sur le k plein, entre noyaux BLAS sous numpy
+      2.5.3 seulement ; ni numpy 2.2.6 (GitHub) ni les k rééchantillonnés n'ont été mesurés entre machines : s'ils
+      s'écartaient de plus que TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN, refiger le témoin sur la machine de référence.
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main, ou lève ValueError.
       [sort: non]
@@ -222,11 +237,12 @@ def lire_le_temoin_du_k_plein(racine):
     try:
         with open(chemin, encoding="utf-8") as f:
             t = json.load(f)
-        manque = [c for c in ("graine", "tirages", "k_plein", "barre_pleine") if c not in t]
+        manque = [c for c in CLES_DU_TEMOIN if c not in t]
     except (OSError, ValueError, TypeError) as e:
         raise ValueError("témoin du k plein illisible (%s) : %s" % (type(e).__name__, chemin))
     if manque:
-        raise ValueError("témoin du k plein : clés absentes %s dans %s" % (manque, chemin))
+        raise ValueError("témoin du k plein : clés absentes %s dans %s — le refiger : --calibrer-c5 --figer-le-temoin "
+                         "sur une copie du dépôt" % (manque, chemin))
     return t
 
 
@@ -245,8 +261,10 @@ def juger_le_k_plein(k_plein, barre_pleine, ref, temoin):
     ⑥ TRAITEMENT — |k − référence| ≤ tolérance ; témoin absent → faux ; témoin d'une autre graine ou d'un autre nombre de
       tirages → faux ; sinon |k − témoin| ≤ tolérance relative × |témoin|, et de même pour la barre.
     ⑦ UNITÉ — Nombre d'essais ; écart réduit z ; la tolérance du témoin est une fraction (sans unité).
-    ⑧ POURQUOI — Voir CHEMIN_DU_TEMOIN_DU_K_PLEIN et TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN : ce n'est pas un relâchement,
-      le contrôle reste 185 fois plus fin que le bruit mesuré ; l'égalité stricte était impossible entre machines.
+    ⑧ POURQUOI — Voir CHEMIN_DU_TEMOIN_DU_K_PLEIN et TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN : le témoin voit toute
+      dérive de plus que cette tolérance, que la référence (bien plus large) laisserait passer ; il laisse passer une
+      dérive plus petite (mesures au commentaire de la tolérance) ; l'égalité stricte était impossible entre machines.
+      Le k prudent et les k rééchantillonnés sont jugés à part, par `juger_le_k_prudent`.
     ⑨ CE QUI CLOCHE — Voir `lire_le_temoin_du_k_plein` ⑨.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
@@ -271,20 +289,132 @@ def juger_le_k_plein(k_plein, barre_pleine, ref, temoin):
     return bon_ref, bon_exact, " ; ".join(raisons)
 
 
-def ecrire_le_temoin_du_k_plein(racine, k_plein, barre_pleine):
-    """Écrit le témoin exact du k plein (« --figer-le-temoin »), jamais à la main (R-728).
+def juger_le_k_prudent(mesure, temoin):
+    """Rend le jugement du k prudent et des k rééchantillonnés contre le témoin exact (relecteur neuf du tour 3, D1).
 
-    ① RÔLE — Figer ce que l'outil rend à graine et tirages fixés.
+    ① RÔLE — Juger la part de la mesure que le juge EMPLOIE (k prudent) et celle qui la fait (les k rééchantillonnés),
+      que le jugement du k plein ne voit pas.
+    ② CONTEXTE D'APPEL — `calibrer_sur_c5` ; l'épreuve E12 de la ressemblance.
+    ③ ENTRÉE — `mesure` : ce que `mesurer_le_nombre_effectif` vient de rendre (clés « procedure »,
+      « k_par_reechantillonnage », « k_prudent ») · `temoin` : `lire_le_temoin_du_k_plein` (ou None).
+    ④ CONDITIONS D'ENTRÉE — Les nombres de la mesure et du témoin sont des flottants.
+    ⑤ SORTIE — DEUX valeurs : bon (booléen) ; la raison (vide si bon).
+      [rend: 2]
+    ⑥ TRAITEMENT — témoin absent → faux · un réglage de la procédure (alpha, graine, tirages, rééchantillonnages,
+      longueur des blocs, tirages par rééchantillonnage) différent entre la mesure et le témoin → faux · un nombre de k
+      rééchantillonnés différent → faux · sinon chaque k rééchantillonné, dans l'ordre, et le k prudent, à
+      TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN près en relatif.
+    ⑦ UNITÉ — Nombre d'essais ; la tolérance est une fraction.
+    ⑧ POURQUOI — Le juge emploie le k PRUDENT (`compter_les_essais` : k des versions = ⌈k prudent⌉), et le seul contrôle
+      du calibrage sur lui, k prudent ≥ k plein, est vrai par construction (k prudent = le plus haut de k plein et des k
+      rééchantillonnés) : mesuré par le relecteur du tour 3, retirer le rééchantillonnage ou changer la longueur des blocs
+      passait le calibrage. Le k prudent seul ne suffit pas non plus : il vaut le k plein quand chaque k rééchantillonné
+      est plus bas (cas du 09-12-2026), et le retrait du rééchantillonnage ne le changerait pas ; d'où les k
+      rééchantillonnés un par un, et le nombre de rééchantillonnages.
+    ⑨ CE QUI CLOCHE — Voir `lire_le_temoin_du_k_plein` ⑨ (les k rééchantillonnés n'ont pas été mesurés entre machines).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if temoin is None:
+        return False, "témoin exact absent (%s)" % CHEMIN_DU_TEMOIN_DU_K_PLEIN
+    reglages = ("alpha", "graine", "tirages", "reechantillonnages", "longueur_des_blocs", "tirages_par_reechantillonnage")
+    autres = ["%s %r (témoin %r)" % (c, mesure["procedure"].get(c), temoin["procedure"].get(c)) for c in reglages
+              if mesure["procedure"].get(c) != temoin["procedure"].get(c)]
+    if autres:
+        return False, "réglages de la mesure différents de ceux du témoin : " + ", ".join(autres)
+    kb, tb = list(mesure["k_par_reechantillonnage"]), list(temoin["k_par_reechantillonnage"])
+    if len(kb) != len(tb):
+        return False, "%d k rééchantillonnés, le témoin en a %d" % (len(kb), len(tb))
+    tol = TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN
+    hors = ["n°%d : %r (témoin %r)" % (i + 1, k, t) for i, (k, t) in enumerate(zip(kb, tb)) if abs(k - t) > tol * abs(t)]
+    if abs(mesure["k_prudent"] - temoin["k_prudent"]) > tol * abs(temoin["k_prudent"]):
+        hors.append("k prudent %r (témoin %r)" % (mesure["k_prudent"], temoin["k_prudent"]))
+    if hors:
+        return False, "hors de la tolérance relative %g : %s" % (tol, " ; ".join(hors))
+    return True, ""
+
+
+def empreinte_des_donnees_du_calibrage(ids, seances, series, chemin_de_la_table):
+    """Rend l'empreinte des données d'entrée de la mesure du calibrage : séries de réglage, table des dividendes (D5).
+
+    ① RÔLE — Dire, quand le témoin n'est pas tenu, si les DONNÉES ont changé depuis qu'il a été pris, ou si c'est le CODE.
+    ② CONTEXTE D'APPEL — `calibrer_sur_c5` (écriture du témoin et message d'écart) ; l'épreuve E12 de la ressemblance.
+    ③ ENTRÉE — `ids` : les versions mesurées, dans l'ordre des lignes · `seances` : les dates des colonnes · `series` :
+      la matrice des gains quotidiens (une ligne par version) · `chemin_de_la_table` : le fichier de la table des
+      dividendes que la moulinette lit.
+    ④ CONDITIONS D'ENTRÉE — `series` a len(ids) lignes et len(seances) colonnes ; la table existe (sinon OSError).
+    ⑤ SORTIE — UNE valeur : {« series_de_reglage » : sha256, « table_des_dividendes » : sha256}, en hexadécimal.
+      [rend: 1]
+    ⑥ TRAITEMENT — séries : sha256 du texte « séances » puis, par version, son identifiant et chaque gain écrit au
+      millionième d'euro (« %.6f », zéro négatif écrit sans signe) · table : sha256 des octets du fichier.
+    ⑦ UNITÉ — Euros (séries) ; empreintes sans unité.
+    ⑧ POURQUOI — Relecteur neuf du tour 3 (D5) : le message du témoin ne disait pas si l'écart venait du code ou des
+      données. Le k ne dépend que des séries et du code : des séries identiques désignent le code. Le millionième d'euro
+      rend l'empreinte insensible à un bruit d'arithmétique très en dessous, sans cacher un dividende (des euros).
+    ⑨ CE QUI CLOCHE — La table entière est empreinte : une ligne ajoutée hors de la période de réglage la change sans
+      toucher aux séries ; le message le dit (`origine_de_l_ecart`), il ne conclut que sur les séries.
+    ⑩ EFFET — Lit la table.
+    ⑪ TERMINAISON — Rend la main ; lève OSError si la table manque.
+      [sort: non]
+    """
+    import hashlib
+    h = hashlib.sha256(("séances;" + ";".join(seances) + "\n").encode("utf-8"))
+    for vid, ligne in zip(ids, series):
+        texte = ";".join(("%.6f" % (float(x) + 0.0)).replace("-0.000000", "0.000000") for x in ligne)
+        h.update(("%s;%s\n" % (vid, texte)).encode("utf-8"))
+    with open(chemin_de_la_table, "rb") as f:
+        table = hashlib.sha256(f.read()).hexdigest()
+    return {"series_de_reglage": h.hexdigest(), "table_des_dividendes": table}
+
+
+def origine_de_l_ecart(temoin, empreinte):
+    """Rend la phrase qui dit d'où vient un écart au témoin : « DONNÉES CHANGÉES » ou « CODE » (D5).
+
+    ① RÔLE — Orienter celui qui lit un calibrage rouge : refiger (données voulues) ou chercher la régression (code).
+    ② CONTEXTE D'APPEL — `calibrer_sur_c5`, quand le témoin n'est pas tenu ; l'épreuve E12 de la ressemblance.
+    ③ ENTRÉE — `temoin` : `lire_le_temoin_du_k_plein` (ou None) · `empreinte` : `empreinte_des_donnees_du_calibrage`.
+    ④ CONDITIONS D'ENTRÉE — Le témoin porte « empreinte_des_donnees » (garanti par `lire_le_temoin_du_k_plein`).
+    ⑤ SORTIE — UNE valeur : la phrase (« » si le témoin est absent).
+      [rend: 1]
+    ⑥ TRAITEMENT — séries de réglage différentes → « DONNÉES CHANGÉES », en disant si la table des dividendes a changé
+      aussi ; séries identiques → « CODE », en disant si la table a changé sans effet sur les séries.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir `empreinte_des_donnees_du_calibrage` ⑧.
+    ⑨ CE QUI CLOCHE — « CODE » couvre aussi l'arithmétique d'une autre machine au-delà de la tolérance (voir
+      `lire_le_temoin_du_k_plein` ⑨).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if temoin is None:
+        return ""
+    avant = temoin["empreinte_des_donnees"]
+    table = avant.get("table_des_dividendes") != empreinte["table_des_dividendes"]
+    if avant.get("series_de_reglage") != empreinte["series_de_reglage"]:
+        return ("DONNÉES CHANGÉES : les séries de réglage ne sont plus celles du témoin (%s) — refiger le témoin si le "
+                "changement est voulu" % ("la table des dividendes a changé aussi" if table else
+                                          "même table des dividendes : cours, versions ou moulinette"))
+    return ("CODE : séries de réglage identiques à celles du témoin%s — l'écart vient du programme"
+            % (" (la table des dividendes a changé, sans effet sur ces séries)" if table else ""))
+
+
+def ecrire_le_temoin_du_k_plein(racine, mesure, empreinte):
+    """Écrit le témoin exact du k plein et du k prudent (« --figer-le-temoin »), jamais à la main (R-728).
+
+    ① RÔLE — Figer ce que l'outil rend à graine et tirages fixés, et l'empreinte des données mesurées.
     ② CONTEXTE D'APPEL — `calibrer_sur_c5` avec « --figer-le-temoin », seulement quand le k plein est bon contre la
       référence indépendante (on ne fige pas une valeur fausse).
-    ③ ENTRÉE — `racine` ; `k_plein`, `barre_pleine` : les flottants de l'outil.
+    ③ ENTRÉE — `racine` ; `mesure` : ce que `mesurer_le_nombre_effectif` vient de rendre ; `empreinte` :
+      `empreinte_des_donnees_du_calibrage` des séries mesurées.
     ④ CONDITIONS D'ENTRÉE — Le dossier de la racine est inscriptible ; le sous-dossier du témoin est créé s'il manque.
     ⑤ SORTIE — Aucune valeur.
       [rend: rien]
-    ⑥ TRAITEMENT — JSON : graine, tirages, k plein, barre (json écrit le flottant au bit près, repr), heure de Paris.
-    ⑦ UNITÉ — Nombre d'essais (k plein) ; écart réduit z (barre) ; tirages.
-    ⑧ POURQUOI — R-728 : le témoin se calcule, il ne s'écrit pas à la main ; une comparaison à 1e-4 près ne vaut que
-      contre une valeur écrite au bit près par le même calcul (sinon l'arrondi du fichier mange la tolérance).
+    ⑥ TRAITEMENT — JSON : les clés de CLES_DU_TEMOIN (graine et tirages lus dans la procédure de la mesure), le rôle,
+      l'heure de Paris ; json écrit chaque flottant au bit près (repr).
+    ⑦ UNITÉ — Nombre d'essais (k) ; écart réduit z (barre) ; tirages ; empreintes hexadécimales.
+    ⑧ POURQUOI — R-728 : le témoin se calcule, il ne s'écrit pas à la main ; une comparaison à
+      TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN près ne vaut que contre une valeur écrite au bit près par le même calcul.
     ⑨ CE QUI CLOCHE — Écrase le témoin en place : l'ancien se garde aux archives par celui qui refige.
     ⑩ EFFET — Écrit le fichier CHEMIN_DU_TEMOIN_DU_K_PLEIN sous la racine.
     ⑪ TERMINAISON — Rend la main.
@@ -294,17 +424,20 @@ def ecrire_le_temoin_du_k_plein(racine, k_plein, barre_pleine):
     from zoneinfo import ZoneInfo
     chemin = os.path.join(racine, CHEMIN_DU_TEMOIN_DU_K_PLEIN)
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    contenu = {"graine": mesure["procedure"]["graine"], "tirages": mesure["procedure"]["tirages"],
+               "k_plein": mesure["k_plein"], "barre_pleine": mesure["barre_pleine"],
+               "k_par_reechantillonnage": list(mesure["k_par_reechantillonnage"]), "k_prudent": mesure["k_prudent"],
+               "procedure": mesure["procedure"], "empreinte_des_donnees": empreinte}
     with open(chemin, "w", encoding="utf-8") as f:
-        json.dump({"role": "Témoin EXACT du k plein du calibrage de C5E10-OBS-V1 (2 450 versions avec opérations, partie "
-                           "de réglage), écrit par COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py --calibrer-c5 --figer-le-temoin. "
-                           "Le calibrage exige, à graine et tirages fixés, un écart relatif au plus égal à "
-                           "TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN (l'égalité stricte est impossible entre machines). "
-                           "Simulation uniquement.",
-                   "graine": GRAINE, "tirages": TIRAGES, "k_plein": k_plein, "barre_pleine": barre_pleine,
-                   "ecrit_le": datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d_%Hh%M")},
+        json.dump(dict({"role": "Témoin EXACT de la mesure du calibrage de C5E10-OBS-V1 (2 450 versions avec opérations, "
+                                "partie de réglage) — k plein, barre, chaque k rééchantillonné, k prudent, réglages de la "
+                                "procédure et empreinte des données mesurées — écrit par "
+                                "COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py --calibrer-c5 --figer-le-temoin. Le calibrage exige, "
+                                "aux mêmes réglages, un écart relatif au plus égal à TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN "
+                                "sur chaque valeur (l'égalité stricte est impossible entre machines). Simulation uniquement."},
+                       **contenu, ecrit_le=datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d_%Hh%M")),
                   f, ensure_ascii=False, indent=1)
         f.write("\n")
-
 
 
 def lire_les_seuils(racine):
@@ -2308,11 +2441,13 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2, figer_le_temoin=False):
       depuis le lot I1FIX2 (28-11-2026, A-1127), contre les chiffres de la PARTIE DE RÉGLAGE recalculés à part (REFK).
     ② CONTEXTE D'APPEL — `main` (« --calibrer-c5 ») ; l'épreuve longue « EssaisRessemblance » sur GitHub (plus de 2
       minutes : la moulinette joue les 2 695 versions).
-    ③ ENTRÉE — `racine` : une COPIE du dépôt · `figer_le_temoin` : écrire le témoin exact du k plein (09-12-2026) si la
-      référence indépendante est tenue · `raccourci`, `processus` : SANS EFFET depuis le lot SERIESK
+    ③ ENTRÉE — `racine` : une COPIE du dépôt · `figer_le_temoin` : écrire le témoin exact du k plein, des k
+      rééchantillonnés et du k prudent, avec l'empreinte des données (09-12-2026), si la référence indépendante est tenue · `raccourci`, `processus` : SANS EFFET depuis le lot SERIESK
       (28-11-2026) — les séries viennent de la moulinette, qui joue toujours toutes les versions, en un processus ;
       gardés pour les appels existants.
-    ④ CONDITIONS D'ENTRÉE — Celles de `_preparer_c5` ; programmes/JOUER_LES_VERSIONS.py sous la racine ; numpy.
+    ④ CONDITIONS D'ENTRÉE — Celles de `_preparer_c5` ; programmes/JOUER_LES_VERSIONS.py sous la racine ; numpy ; la
+      table des dividendes déclarée au contrat TABLE_DES_DIVIDENDES sous la racine ; le témoin exact, s'il existe, porte
+      toutes ses clés (sinon ValueError : le refiger).
     ⑤ SORTIE — DEUX valeurs : vrai si TOUT est reproduit, et la liste des lignes du compte rendu.
       [rend: 2]
     ⑥ TRAITEMENT — ① LA MOULINETTE (lot SERIESK, 28-11-2026) : JOUER_LES_VERSIONS lancé sur la combinatoire de C5
@@ -2324,7 +2459,9 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2, figer_le_temoin=False):
       ③ compter séances, versions avec et sans opération ·
       ④ statistiques des corrélations des paires (chiffres sans hasard, égaux à la précision publiée) · ⑤ k par
       `mesurer_le_nombre_effectif` au risque lu à la loi (k plein dans la tolérance du fichier de références, lue et
-      jamais écrite ici, R-708 ; k prudent ≥ k plein) · ⑥ k plein
+      jamais écrite ici, R-708 ; k prudent ≥ k plein) ; témoin exact : k plein et barre (`juger_le_k_plein`), k
+      rééchantillonnés et k prudent (`juger_le_k_prudent`), et, s'il n'est pas tenu, l'origine de l'écart, DONNÉES ou
+      CODE (`origine_de_l_ecart`) · ⑥ k plein
       des sous-familles (TTE, URW, DG, univers entier, tp seul) à ±5 %, à 200 000 tirages (bruit mesuré sous 5 %) · ⑦ ressemblance en un jeton (collège) :
       AFFICHÉE, non comparée.
     ⑦ UNITÉ — Euros pour les séries ; essais pour k.
@@ -2341,7 +2478,8 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2, figer_le_temoin=False):
       avec un même générateur ; l'outil reprend le même flux (un générateur pour toutes, dans l'ordre de REFK), mais un autre
       LAPACK (GitHub) peut signer autrement les vecteurs propres : la bande de ±5 % reste la règle.
     ⑩ EFFET — Lance la moulinette dans un processus ; écrit puis efface un dossier temporaire ; n'écrit rien sous la
-      racine (JOUER est lancé avec -B et écrit dans le dossier temporaire).
+      racine (JOUER est lancé avec -B et écrit dans le dossier temporaire), SAUF avec `figer_le_temoin` : le témoin
+      exact, CHEMIN_DU_TEMOIN_DU_K_PLEIN sous la racine. Lit la table des dividendes pour son empreinte.
     ⑪ TERMINAISON — Rend la main ; la moulinette est bornée à 3 000 s (TimeoutExpired remonte à `main`, code 2).
       [sort: non]
     """
@@ -2427,20 +2565,38 @@ def calibrer_sur_c5(racine, raccourci=True, processus=2, figer_le_temoin=False):
     t = time.time()
     m = mesurer_le_nombre_effectif(Xa, alpha)
     kb = m["k_par_reechantillonnage"]
+    # L'EMPREINTE DES DONNÉES MESURÉES (D5, 09-12-2026) : séries de réglage et table des dividendes que la moulinette a
+    # lue — son chemin vient du contrat (CONTRATS_DES_FICHIERS, contrat « TABLE_DES_DIVIDENDES »), jamais écrit ici
+    tables = sorted({c for d in (CT.CONTRATS_PAR_FICHIER, CT.FICHIERS_A_VENIR) for c, v in d.items()
+                     if v[0] == "TABLE_DES_DIVIDENDES"})
+    if len(tables) != 1:
+        raise ValueError("table des dividendes : %d fichier(s) déclaré(s) au contrat TABLE_DES_DIVIDENDES" % len(tables))
+    empreinte = empreinte_des_donnees_du_calibrage(ida, cal, Xa, os.path.join(racine, tables[0]))
     # DEUX JUGEMENTS DU k PLEIN (09-12-2026) : contre la référence indépendante de REFK, à sa tolérance ; contre le témoin
     # EXACT de l'outil, à graine et tirages fixés. « --figer-le-temoin » l'écrit, seulement si la référence est tenue.
+    # PLUS LE JUGEMENT DU k PRUDENT ET DES k RÉÉCHANTILLONNÉS contre le même témoin (D1, relecteur neuf du tour 3) : le
+    # juge emploie le k prudent, et « k prudent ≥ k plein » est vrai par construction.
     if figer_le_temoin and abs(m["k_plein"] - ref["k_plein"][0]) <= ref["k_plein"][1]:
-        ecrire_le_temoin_du_k_plein(racine, m["k_plein"], m["barre_pleine"])
-        lignes.append("TÉMOIN EXACT DU k PLEIN ÉCRIT : %s (k plein %r, barre %r)" % (CHEMIN_DU_TEMOIN_DU_K_PLEIN,
-                                                                                 m["k_plein"], m["barre_pleine"]))
-    bon_plein, bon_exact, raison_k = juger_le_k_plein(m["k_plein"], m["barre_pleine"], ref, lire_le_temoin_du_k_plein(racine))
-    # le rééchantillonnage n'a pas de référence (façon de calculer non écrite par l'expert) : seule la propriété de la
-    # valeur prudente est vérifiée — jamais sous le calcul plein
+        ecrire_le_temoin_du_k_plein(racine, m, empreinte)
+        lignes.append("TÉMOIN EXACT DU k PLEIN ET DU k PRUDENT ÉCRIT : %s (k plein %r, barre %r, k prudent %r)"
+                      % (CHEMIN_DU_TEMOIN_DU_K_PLEIN, m["k_plein"], m["barre_pleine"], m["k_prudent"]))
+    temoin_k = lire_le_temoin_du_k_plein(racine)
+    bon_plein, bon_exact, raison_k = juger_le_k_plein(m["k_plein"], m["barre_pleine"], ref, temoin_k)
+    bon_prudent_temoin, raison_prudent = juger_le_k_prudent(m, temoin_k)
+    # le rééchantillonnage n'a pas de référence (façon de calculer non écrite par l'expert) : la propriété de la valeur
+    # prudente (jamais sous le calcul plein) reste vérifiée, et le témoin ci-dessus en fige les valeurs
     bon_prudent = m["k_prudent"] >= m["k_plein"]
-    ok = ok and bon_plein and bon_exact and bon_prudent
+    ok = ok and bon_plein and bon_exact and bon_prudent and bon_prudent_temoin
     lignes.append("k plein CONTRE LE TÉMOIN (graine %d, %d tirages, tolérance relative %g) : %s%s"
                   % (GRAINE, TIRAGES, TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN, "TENU" if bon_exact else "ÉCART",
                      "" if bon_exact else " — " + raison_k))
+    lignes.append("k prudent et k rééchantillonnés CONTRE LE TÉMOIN (%d rééchantillonnages, blocs de %d, %d tirages "
+                  "chacun) : %s%s" % (m["procedure"]["reechantillonnages"], m["procedure"]["longueur_des_blocs"],
+                                     m["procedure"]["tirages_par_reechantillonnage"],
+                                     "TENU" if bon_prudent_temoin else "ÉCART",
+                                     "" if bon_prudent_temoin else " — " + raison_prudent))
+    if temoin_k is not None and not (bon_exact and bon_prudent_temoin):
+        lignes.append("ORIGINE DE L'ÉCART AU TÉMOIN : " + origine_de_l_ecart(temoin_k, empreinte))
     lignes.append("k : risque lu à la loi %.4g ; barre %.3f (référence %.3f) ; k plein %.2f (référence %.2f ± %.1f %%) %s ; "
                   "rééchantillonné de %.0f à %.0f, médiane %.0f (NON VÉRIFIÉ — façon de calculer non écrite par "
                   "l'expert) ; k prudent %.1f %s (%.0f s)"

@@ -102,9 +102,10 @@ SABOTAGES = {
     # (09-12-2026, contrôle exact du k plein) chacun des deux jugements de `juger_le_k_plein` doit pouvoir rougir E12
     "S24_tolerance_de_la_reference_ignoree": [(P, '    bon_ref = abs(k_plein - ref["k_plein"][0]) <= ref["k_plein"][1]\n',
                                                "    bon_ref = True\n")],
-    # (09-12-2026, relecteur neuf du tour 2) la tolérance relative du témoin, 1e-4, se tient des DEUX côtés : élargie dix
-    # fois (S25), un écart de 2e-4 passerait (E12c) ; revenue à l'égalité stricte (S27), un écart d'arithmétique de 4e-7
-    # entre machines rougirait (E12g) ; la barre ignorée (S28), un écart de 2e-4 sur elle passerait (E12h)
+    # (09-12-2026, relecteur neuf du tour 2 ; recalé au tour 3, D4) la tolérance relative du témoin se tient des DEUX
+    # côtés : élargie dix fois (S25), elle ne serait plus cent fois plus fine que la référence (E12i) ; revenue à
+    # l'égalité stricte (S27), un écart d'une demi-tolérance rougirait (E12g) ; la barre ignorée (S28), un écart de deux
+    # tolérances sur elle passerait (E12h)
     "S25_tolerance_du_temoin_elargie": [(P, "TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN = 1e-4\n",
                                          "TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN = 1e-3\n")],
     "S27_egalite_stricte_revenue": [(P, '        bon_exact = (abs(k_plein - temoin["k_plein"]) <= tol * abs(temoin["k_plein"])\n',
@@ -114,6 +115,23 @@ SABOTAGES = {
     "S26_reglage_du_temoin_ignore": [(P, '    elif temoin["graine"] != GRAINE or temoin["tirages"] != TIRAGES:\n', "    elif False:\n")],
     # (A-1260, 09-12-2026) la série de l'expert qui oublie le dividende (R-113) doit faire rougir E1a (somme ≠ gain net)
     "S23_dividende_oublie": [(P, '        s[rang[o["date_sortie"]]] += o["dividende"]\n', "")],
+    # (09-12-2026, relecteur neuf du tour 3, D1) le témoin du k prudent : sans rééchantillonnage (S29 : les k
+    # rééchantillonnés et leur nombre ignorés → E12l), blocs de 5 par défaut (S30 → E12r, réglages du témoin), réglages
+    # ignorés (S31 → E12m), k prudent ignoré (S32 → E12p), un k rééchantillonné ignoré (S33 → E12n)
+    "S29_k_reechantillonnes_ignores": [(P, '    if len(kb) != len(tb):\n', '    if False:\n'),
+                                       (P, '    hors = ["n°%d : %r (témoin %r)" % (i + 1, k, t) for i, (k, t) in enumerate(zip(kb, tb)) if abs(k - t) > tol * abs(t)]\n',
+                                        '    hors = []\n')],
+    "S30_blocs_de_5_par_defaut": [(P, "                               longueur_des_blocs=LONGUEUR_DES_BLOCS,\n",
+                                   "                               longueur_des_blocs=5,\n")],
+    "S31_reglages_du_temoin_ignores": [(P, "    if autres:\n        return False, \"réglages", "    if False:\n        return False, \"réglages")],
+    "S32_k_prudent_du_temoin_ignore": [(P, '    if abs(mesure["k_prudent"] - temoin["k_prudent"]) > tol * abs(temoin["k_prudent"]):\n',
+                                        '    if False:\n')],
+    "S33_un_k_reechantillonne_ignore": [(P, "for i, (k, t) in enumerate(zip(kb, tb)) if abs(k - t) > tol * abs(t)]",
+                                         "for i, (k, t) in enumerate(zip(kb[1:], tb[1:])) if abs(k - t) > tol * abs(t)]")],
+    # (09-12-2026, relecteur neuf du tour 3, D5) l'origine de l'écart : toujours « CODE » (S34 → E12s, un dividende retiré
+    # doit dire DONNÉES) ; l'empreinte qui ignore les séries (S35 → E12s)
+    "S34_origine_toujours_code": [(P, '    if avant.get("series_de_reglage") != empreinte["series_de_reglage"]:\n', "    if False:\n")],
+    "S35_empreinte_sans_les_series": [(P, '        h.update(("%s;%s\\n" % (vid, texte)).encode("utf-8"))\n', "        pass\n")],
 }
 
 
@@ -549,44 +567,114 @@ def cas(prog, racine, materiau):
             shutil.rmtree(vide, ignore_errors=True)
     essai("E11", e11)
 
-    # E12 — LES DEUX JUGEMENTS DU k PLEIN (09-12-2026, décision transmise par le coordinateur, avis d'expert demandé par
-    # Jean-Luc à 18h55 : ne pas desserrer la tolérance, tirer 200 000 fois, ET un contrôle à graine fixe) :
-    # `juger_le_k_plein` contre la référence indépendante (±5 %) et contre le témoin (tolérance relative 1e-4, relecteur
-    # neuf du tour 2 : l'égalité stricte rougirait entre machines, écarts d'arithmétique mesurés ≈ 4e-7)
+    # E12 — LES JUGEMENTS CONTRE LE TÉMOIN (09-12-2026, décision transmise par le coordinateur, avis d'expert demandé par
+    # Jean-Luc à 18h55 : ne pas desserrer la tolérance, tirer 200 000 fois, ET un contrôle à graine fixe ; étendu au k
+    # prudent, aux k rééchantillonnés et à l'origine de l'écart le même soir, relecteur neuf du tour 3, D1 et D5) :
+    # `juger_le_k_plein` contre la référence indépendante et contre le témoin, `juger_le_k_prudent`,
+    # `empreinte_des_donnees_du_calibrage` et `origine_de_l_ecart`. Les écarts éprouvés sont DÉRIVÉS de la tolérance lue
+    # dans l'outil (R-708, D4) : deux tolérances doivent échouer, une demi-tolérance passer. La tolérance elle-même est
+    # bornée par E12i : au moins CENT fois plus fine que celle de la référence (lue au fichier de REFK) — spécification
+    # de cette épreuve (un témoin qui ne serait pas plus fin de deux ordres de grandeur ne verrait guère plus que la
+    # référence), à confirmer par Jean-Luc ; la tolérance décidée le 09-12-2026 l'est cinq cents fois.
     def e12():
-        """Les deux jugements du k plein. ① RÔLE — éprouver `juger_le_k_plein` · ② CONTEXTE D'APPEL — `cas`, par `essai` ·
-        ③ ENTRÉE — — (lit le fichier de références REFK et le témoin du dépôt) · ④ CONDITIONS D'ENTRÉE — les deux
-        fichiers sous la racine · ⑤ SORTIE — aucune valeur ; huit cas verts ou rouges [rend: rien] · ⑥ TRAITEMENT —
-        E12a dans la référence et au témoin · E12b hors de la tolérance de la référence · E12c k à 2e-4 du témoin,
-        refusé · E12g k à 4e-7, accepté · E12h barre à 2e-4, refusée · E12d témoin d'un autre nombre de tirages ·
-        E12e témoin absent · E12f le vrai témoin · ⑦ UNITÉ — k : essais ; barre : z ; écarts : relatifs · ⑧ POURQUOI —
-        avis d'expert (Jean-Luc, 09-12-2026, 18h55) et relecteur neuf du tour 2 (tolérance 1e-4 : l'égalité stricte
-        rougirait entre machines) · ⑨ CE QUI CLOCHE — la barre de 3,25 est synthétique ; E12f seul lit la vraie ligne ·
-        ⑩ EFFET — aucun · ⑪ TERMINAISON — rend. [sort: non]"""
+        """Les jugements contre le témoin. ① RÔLE — éprouver `juger_le_k_plein`, `juger_le_k_prudent`,
+        `empreinte_des_donnees_du_calibrage`, `origine_de_l_ecart`, et le vrai témoin du dépôt · ② CONTEXTE D'APPEL —
+        `cas`, par `essai` · ③ ENTRÉE — — (lit le fichier de références REFK, le témoin et la table des dividendes du
+        dépôt) · ④ CONDITIONS D'ENTRÉE — ces trois fichiers sous la racine · ⑤ SORTIE — aucune valeur ; une ligne par cas
+        [rend: rien] · ⑥ TRAITEMENT — k plein : E12a dans la référence et au témoin · E12b hors de la référence · E12c k
+        à deux tolérances, refusé · E12g k à une demi-tolérance, accepté · E12h barre à deux tolérances, refusée · E12d
+        autre nombre de tirages · E12e témoin absent · E12i tolérance cent fois plus fine que la référence · k prudent :
+        E12k mesure = témoin, accepté · E12l sans rééchantillonnage, refusé · E12m blocs de 5, refusé · E12n un k
+        rééchantillonné à deux tolérances, refusé, et E12o à une demi-tolérance, accepté · E12p k prudent à deux
+        tolérances, refusé · origine : E12s un dividende retiré de la VRAIE table et sa série → « DONNÉES CHANGÉES »,
+        séries identiques → « CODE » · vrai témoin : E12f clés, graine, tirages, k dans la référence · E12r réglages du
+        témoin = ceux de l'outil par défaut · ⑦ UNITÉ — k : essais ; barre : z ; écarts : relatifs · ⑧ POURQUOI — avis
+        d'expert (Jean-Luc, 09-12-2026, 18h55) ; relecteurs neufs des tours 2 et 3 · ⑨ CE QUI CLOCHE — la barre de 3,25
+        et les k rééchantillonnés de E12k à E12p sont synthétiques ; E12f, E12r et E12s lisent de vraies lignes ; le
+        cent de E12i est une spécification de l'épreuve, pas une décision consignée · ⑩ EFFET — un dossier temporaire
+        (E12s), effacé · ⑪ TERMINAISON — rend. [sort: non]"""
         refs = json.load(open(os.path.join(racine, REFERENCES_REFK), encoding="utf-8"))["references"]
         c, tolk = refs["k_plein"]
+        tol = K.TOLERANCE_RELATIVE_DU_TEMOIN_DU_K_PLEIN
         t = {"graine": K.GRAINE, "tirages": K.TIRAGES, "k_plein": c, "barre_pleine": 3.25}
         ok("E12a k = témoin, dans la référence : les deux bons", K.juger_le_k_plein(c, 3.25, refs, t)[:2] == (True, True))
         loin = c + 1.2 * tolk
         ok("E12b k hors de la tolérance de la référence : refusé (cas qui doit échouer)",
            K.juger_le_k_plein(loin, 3.25, refs, dict(t, k_plein=loin))[0] is False)
-        # E12c, E12g, E12h : 2e-4 = DEUX fois la tolérance relative du témoin (doit échouer) ; 4e-7 = l'écart
-        # d'arithmétique mesuré entre noyaux BLAS par le relecteur (doit passer). Ces deux nombres sont la
-        # SPÉCIFICATION écrite par le relecteur du 09-12-2026, pas une copie de la constante : la recopier ferait
-        # suivre l'épreuve à tout élargissement (S25 resterait muet).
-        ok("E12c k à 2e-4 (relatif) du témoin : écart > tolérance → refusé (cas qui doit échouer)",
-           K.juger_le_k_plein(c * (1 + 2e-4), 3.25, refs, t)[1] is False)
-        ok("E12g k à 4e-7 (relatif) du témoin, l'écart mesuré entre machines : accepté (cas qui doit passer)",
-           K.juger_le_k_plein(c * (1 + 4e-7), 3.25 * (1 - 4e-7), refs, t)[1] is True)
-        ok("E12h barre à 2e-4 (relatif) du témoin, k identique : refusé (cas qui doit échouer)",
-           K.juger_le_k_plein(c, 3.25 * (1 + 2e-4), refs, t)[1] is False)
+        ok("E12c k à deux tolérances (relatives) du témoin : refusé (cas qui doit échouer)",
+           K.juger_le_k_plein(c * (1 + 2 * tol), 3.25, refs, t)[1] is False)
+        ok("E12g k à une demi-tolérance du témoin, barre à une demi-tolérance : accepté (cas qui doit passer)",
+           K.juger_le_k_plein(c * (1 + tol / 2), 3.25 * (1 - tol / 2), refs, t)[1] is True)
+        ok("E12h barre à deux tolérances du témoin, k identique : refusé (cas qui doit échouer)",
+           K.juger_le_k_plein(c, 3.25 * (1 + 2 * tol), refs, t)[1] is False)
         ok("E12d témoin pris à un autre nombre de tirages : refusé", K.juger_le_k_plein(
             c, 3.25, refs, dict(t, tirages=K.TIRAGES // 10))[1] is False)
         ok("E12e témoin absent : refusé", K.juger_le_k_plein(c, 3.25, refs, None)[1] is False)
+        ok("E12i tolérance du témoin au moins cent fois plus fine que celle de la référence (spécification de l'épreuve)",
+           0 < tol <= refs["tolerance_relative_du_k_simule"] / 100, "%g contre %g" % (tol, refs["tolerance_relative_du_k_simule"]))
+        # LE k PRUDENT (D1) : une mesure synthétique aux réglages de l'outil, et son témoin
+        proc = {"alpha": 0.05, "graine": K.GRAINE, "tirages": K.TIRAGES, "reechantillonnages": K.REECHANTILLONNAGES,
+                "longueur_des_blocs": K.LONGUEUR_DES_BLOCS, "tirages_par_reechantillonnage": K.TIRAGES_PAR_REECHANTILLONNAGE}
+        kb = [91.0 + i for i in range(K.REECHANTILLONNAGES)]
+        m = {"procedure": dict(proc), "k_par_reechantillonnage": list(kb), "k_prudent": c}
+        tp = {"procedure": dict(proc), "k_par_reechantillonnage": list(kb), "k_prudent": c}
+        ok("E12k k rééchantillonnés et k prudent = témoin : accepté", K.juger_le_k_prudent(m, tp)[0] is True)
+        ok("E12l sans rééchantillonnage (aucun k rééchantillonné, k prudent = k plein) : refusé (D1, doit échouer)",
+           K.juger_le_k_prudent(dict(m, k_par_reechantillonnage=[]), tp)[0] is False)
+        ok("E12m blocs de 5 au lieu de ceux du témoin : refusé (D1, doit échouer)",
+           K.juger_le_k_prudent(dict(m, procedure=dict(proc, longueur_des_blocs=5)), tp)[0] is False)
+        ok("E12n le premier k rééchantillonné à deux tolérances : refusé (doit échouer)",
+           K.juger_le_k_prudent(dict(m, k_par_reechantillonnage=[kb[0] * (1 + 2 * tol)] + kb[1:]), tp)[0] is False)
+        ok("E12o chaque k rééchantillonné à une demi-tolérance : accepté (doit passer)",
+           K.juger_le_k_prudent(dict(m, k_par_reechantillonnage=[k * (1 + tol / 2) for k in kb]), tp)[0] is True)
+        ok("E12p k prudent à deux tolérances, k rééchantillonnés identiques : refusé (doit échouer)",
+           K.juger_le_k_prudent(dict(m, k_prudent=c * (1 + 2 * tol)), tp)[0] is False)
+        ok("E12q témoin absent : refusé", K.juger_le_k_prudent(m, None)[0] is False)
+        # L'ORIGINE DE L'ÉCART (D5), sur la VRAIE table des dividendes : un dividende retiré de la table et de la série
+        # qui le portait → DONNÉES ; mêmes séries, table intacte → CODE
+        sys.path.insert(0, os.path.join(racine, "programmes"))
+        import CONTRATS_DES_FICHIERS as CT
+        tables_div = [c_ for d in (CT.CONTRATS_PAR_FICHIER, CT.FICHIERS_A_VENIR) for c_, v in d.items()
+                      if v[0] == "TABLE_DES_DIVIDENDES"]
+        # la première version TTE dont une opération touche un dividende, et la ligne de la table qui le porte (même
+        # valeur, détachement entre l'entrée et la sortie)
+        avec = [(v, o) for v in mat["tte"] for o in mat["ops"][v] if o["dividende"]]
+        vid, op = avec[0] if avec else (mat["tte"][0], None)
+        ids3 = [vid] + [v for v in mat["tte"] if v != vid][:2]
+        X = np.array([serie(v) for v in ids3])
+        tmp = tempfile.mkdtemp(prefix="E12s_")
+        try:
+            lignes = open(os.path.join(racine, tables_div[0]), encoding="utf-8").read().split("\n")
+            retirees = [l for l in lignes[1:] if op and l.split(",")[0] == op["valeur"]
+                        and op["date_entree"] < l.split(",")[3] <= op["date_sortie"]]
+            open(os.path.join(tmp, "t.csv"), "w", encoding="utf-8").write("\n".join(l for l in lignes if l not in retirees))
+            e0 = K.empreinte_des_donnees_du_calibrage(ids3, cal, X, os.path.join(racine, tables_div[0]))
+            X1 = X.copy()
+            if op:
+                X1[0, rang[op["date_sortie"]]] -= op["dividende"]
+            e1 = K.empreinte_des_donnees_du_calibrage(ids3, cal, X1, os.path.join(tmp, "t.csv"))
+            e2 = K.empreinte_des_donnees_du_calibrage(ids3, cal, X, os.path.join(tmp, "t.csv"))
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+        te = {"empreinte_des_donnees": e0}
+        ok("E12s un dividende retiré (vraie table, vraie série %s) → « DONNÉES CHANGÉES » ; mêmes données → « CODE » ; "
+           "table seule changée, mêmes séries → « CODE »" % vid,
+           len(tables_div) == 1 and len(retirees) == 1 and K.origine_de_l_ecart(te, e1).startswith("DONNÉES CHANGÉES")
+           and K.origine_de_l_ecart(te, e0).startswith("CODE") and K.origine_de_l_ecart(te, e2).startswith("CODE"),
+           "%s ; ligne retirée : %s" % (op and (op["valeur"], op["date_sortie"], op["dividende"]), retirees[:1]))
         vrai = K.lire_le_temoin_du_k_plein(racine)
         ok("E12f le témoin du dépôt existe, pris à la graine et aux tirages de l'outil, k dans la référence (vraie ligne)",
            vrai is not None and vrai["graine"] == K.GRAINE and vrai["tirages"] == K.TIRAGES
            and abs(vrai["k_plein"] - c) <= tolk, vrai and (vrai["tirages"], vrai["k_plein"]))
+        # E12r : les réglages du vrai témoin sont ceux que l'outil emploie PAR DÉFAUT — lus dans une vraie mesure, sur
+        # deux séries du matériau (peu de calcul : deux versions)
+        md = K.mesurer_le_nombre_effectif(np.array([serie(v) for v in mat["tte"][:2]]), K.risque_global(table))
+        cles = ("alpha", "graine", "tirages", "reechantillonnages", "longueur_des_blocs", "tirages_par_reechantillonnage")
+        ok("E12r réglages du témoin du dépôt = réglages par défaut de la mesure (vraie ligne)",
+           vrai is not None and all(vrai["procedure"].get(k) == md["procedure"][k] for k in cles)
+           and len(vrai["k_par_reechantillonnage"]) == md["procedure"]["reechantillonnages"],
+           vrai and {k: (vrai["procedure"].get(k), md["procedure"][k]) for k in cles
+                     if vrai["procedure"].get(k) != md["procedure"][k]})
     essai("E12", e12)
 
     print("ROUGES : %d" % len(rouges))
