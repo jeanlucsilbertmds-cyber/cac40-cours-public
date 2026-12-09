@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=DossierLancement,EssaiSansRegard,CircuitPublic
+pointe=e796c98213c29b79b6e6667d5a59d20f29607bec
