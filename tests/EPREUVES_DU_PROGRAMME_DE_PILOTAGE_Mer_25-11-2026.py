@@ -138,6 +138,41 @@ MUTATIONS = [
     ("coeur", "N-83 : un lancement démarré n'est pas une place observée", 'vues = en_cours | {e for e in annoncees if vivants[e]["demarre"]}',
      'vues = en_cours'),
     ("coeur", "N-84 C1 : échéance atteinte PILE = dépassée", 'if age > prevue:', 'if age >= prevue:'),
+    # Regard « OPTIMISABLE ? » (constat du pilote à blanc du 09-12-2026 à 20h30) : chaque proposition a sa mutation
+    ("coeur", "REGARD : jamais MONTER", 'if p["file"] and v["palier"] < v["capacite"] and not v["recule"]:', 'if False:'),
+    ("coeur", "REGARD : MONTER malgré un refus nouveau", 'if p["file"] and v["recule"]:', 'if False:'),
+    ("coeur", "REGARD : recul jamais noté", '            recule = True\n', '            pass\n'),
+    ("coeur", "REGARD : jamais ARBITRER", '        if p["file"]:\n            return (f"ARBITRER', '        if False:\n            return (f"ARBITRER'),
+    ("coeur", "REGARD : jamais EMPLOYER", 'if v["libres"] > p["lancer"]:', 'if False:'),
+    ("coeur", "REGARD : CRITIQUE jamais marqué", '(" — CRITIQUE" if critique and reste[e] == critique else "")', '("")'),
+    ("coeur", "REGARD : lançables les moins critiques d'abord", 'key=lambda x: -reste[x])', 'key=lambda x: reste[x])'),
+    ("coeur", "REGARD : attente jamais vérifiée", 'if v["etat"] in ("attend", "pause") and all(', 'if False and all('),
+    ("coeur", "REGARD : MÉMOIRE dite à chaque passage", 'if not precedent:\n        T.append(("MÉMOIRE"', 'if True:\n        T.append(("MÉMOIRE"'),
+    ("coeur", "REGARD : retard jamais ENQUÊTER au tableau", 'if x["depassee"]:\n            T.append', 'if False:\n            T.append'),
+    ("coeur", "REGARD : échéance affichée = départ", 'fin = x["depart"] + datetime.timedelta(minutes=x["prevue"])', 'fin = x["depart"]'),
+    ("coeur", "REGARD : départ réel ignoré par l'échéancier", 'depart = reel or suivi[e]["en_cours_depuis"]', 'depart = suivi[e]["en_cours_depuis"]'),
+    ("coeur", "REGARD : départ réel non transmis par etats_finals", '"contradiction": contradiction, "depuis": o.get("depuis")}',
+     '"contradiction": contradiction, "depuis": None}'),
+    ("coeur", "REGARD : départ réel illisible accepté (oublié)",
+     '            except ValueError as x:\n                raise Arret(f"l\'adaptateur rend un départ réel illisible pour {e} : {x}")',
+     '            except ValueError as x:\n                o["depuis"] = None'),
+    ("coeur", "REGARD : départ réel futur accepté", '                    pas_futur(reel, maintenant, f"départ réel de {e} rendu par l\'adaptateur")',
+     '                    pass'),
+    ("coeur", "REGARD : durée 0 sans MESURER", 'if x["prevue"] <= 0:\n            T.append(("ÉCHÉANCE"', 'if False:\n            T.append(("ÉCHÉANCE"'),
+    ("coeur", "REGARD : pas de ligne À MESURER", 'if a_mesurer:\n        T.append', 'if False:\n        T.append'),
+    ("coeur", "REGARD : forfait absent BLOQUANT", 'if f is None:\n        T.append', 'if f is None:\n        raise Arret("forfait absent")\n        T.append'),
+    ("coeur", "REGARD : forfait absent tu", 'T.append(("FORFAIT", "forfait", "NON RELEVÉ"', 'T.append(("FORFAIT", "forfait", "—"'),
+    ("coeur", "REGARD : le premier relevé écrit fait foi", 'return max(releves, key=lambda r: r["heure"]) if releves else None',
+     'return releves[0] if releves else None'),
+    ("coeur", "REGARD : le dernier relevé écrit fait foi", 'return max(releves, key=lambda r: r["heure"]) if releves else None',
+     'return releves[-1] if releves else None'),
+    ("coeur", "REGARD : forfait illisible sans code 4", 'impossible = True\n        T.append(("FORFAIT"', 'impossible = False\n        T.append(("FORFAIT"'),
+    ("coeur", "REGARD : regard impossible hors du code", ' or regard_impossible\n', '\n'),
+    ("coeur", "REGARD : jamais RALENTIR", 'if f["utilise"] >= f["seuil"]:', 'if False:'),
+    ("coeur", "REGARD : pourcentage au-delà de 100 accepté", 'if u > 100 or c > 100:', 'if False:'),
+    ("coeur", "REGARD : relevé du forfait futur accepté", 'pas_futur(h, maintenant, "relevé du forfait")', 'pass'),
+    ("coeur", "REGARD : tableau absent des lignes", 'L[1 + len(enqueter):1 + len(enqueter)] = tableau_optimisable(regard, maintenant)', 'pass'),
+    ("coeur", "REGARD : les lignes RIEN comptées comme propositions", 'n = sum(1 for x in T if x[3] != "RIEN")', 'n = len(T)'),
     ("coeur", "N-84 C4 : en_cours_depuis remis à chaque passage",
      '(a["en_cours_depuis"] if a and a["en_cours_depuis"] else maintenant)', 'maintenant'),
     ("coeur", "N-85 : comparaison en minutes non entières (autre unité que l'affichage)",
@@ -914,7 +949,7 @@ def epreuves_du_coeur(C, parler=True):
         echecs += 1
         if parler:
             print(f"ÉCHEC exception imprévue : {type(e).__name__} {e}")
-    return echecs + epreuves_du_tour_6(C, parler)
+    return echecs + epreuves_du_tour_6(C, parler) + epreuves_du_regard(C, parler)
 
 
 def epreuves_du_tour_6(C, parler=True):
@@ -1033,6 +1068,196 @@ def epreuves_du_tour_6(C, parler=True):
         echecs += 1
         if parler:
             print(f"ÉCHEC tour 6 : exception imprévue {type(e).__name__} {e}")
+    return echecs
+
+
+FACTICE_FOURS = ("import json, os\nPREUVES_LUES = ()\n"
+                 "def observer(planning, racine, params):\n"
+                 "    return {}, {'fours': json.load(open(os.path.join(racine, 'mesure.json')))}\n")
+
+
+def epreuves_du_regard(C, parler=True):
+    """① RÔLE — Les épreuves du regard « OPTIMISABLE ? » (constat du pilote à blanc du 09-12-2026 à 20h30), contre
+      le module `C` (l'original ou une copie abîmée).
+    ② CONTEXTE D'APPEL — `epreuves_du_coeur` (donc aussi chaque mutation du cœur).
+    ③ ENTRÉE — `C` (module) ; `parler`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le nombre d'échecs.
+    ⑥ TRAITEMENT — des plannings factices sans rapport avec le CAC 40 (une boulangerie) : (a) une ressource sous son
+      palier avec des étapes en file → MONTER ; palier à la capacité → ARBITRER ; refus nouveau → ATTENDRE ; (b) une
+      étape critique prête → LANCER et « CRITIQUE », places libres sans étape prête → EMPLOYER, attente déclarée →
+      VÉRIFIER L'ATTENTE, mémoire vide → GARDER L'ÉTAT ; (c) retard → ENQUÊTER, échéance affichée dans les temps,
+      départ réel rendu par l'adaptateur (clé depuis), durée 0 → MESURER et ligne À MESURER, départ réel illisible
+      ou futur → ARRET ; (d) forfait absent → NON RELEVÉ, code 0, verdict rendu ; relevé sous le seuil → EMPLOYER ;
+      au-delà → RALENTIR ; le plus RÉCENT fait foi ; illisible → RELEVER et code 4 ; place du tableau dans les lignes.
+    ⑦ UNITÉ — heures de Paris imposées, places, minutes, points de pourcentage.
+    ⑧ POURQUOI — R-731 : chaque proposition du regard a une épreuve, et chaque épreuve une mutation qui la fait rougir.
+    ⑨ CE QUI CLOCHE — les textes des propositions sont comparés par leur premier mot (MONTER, LANCER…) et par les
+      chiffres qu'ils portent, pas mot pour mot.
+    ⑩ EFFET — dossiers temporaires.
+    ⑪ TERMINAISON — revient.
+    """
+    echecs = 0
+
+    def voir(nom, ok, detail=""):
+        """① RÔLE — Compter et afficher une épreuve. ② CONTEXTE D'APPEL — chaque cas. ③ ENTRÉE — nom, ok, détail.
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — — ⑥ TRAITEMENT — incrémente `echecs` si faux. ⑦ UNITÉ — —
+        ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — affiche. ⑪ TERMINAISON — revient.
+        """
+        nonlocal echecs
+        echecs += not ok
+        if parler:
+            print(f"{'OK   ' if ok else 'ÉCHEC'} {nom}{'' if ok else ' — ' + str(detail)[:600]}")
+
+    def passer(d, t):
+        """① RÔLE — Un passage qui écrit, état dans le dossier. ② CONTEXTE D'APPEL — chaque cas. ③ ENTRÉE — dossier,
+        heure. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : celle de C.passage. ⑥ TRAITEMENT — appel.
+        ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — ceux de C.passage. ⑪ TERMINAISON — revient.
+        """
+        return C.passage(d, t, None, dossier_etat=d, ecrire=True, controles=False)
+
+    def rangs(r, regard, objet=None):
+        """① RÔLE — Les lignes du regard d'une rubrique (et d'un objet). ② CONTEXTE D'APPEL — chaque cas.
+        ③ ENTRÉE — r (valeur de passage), regard, objet. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : liste.
+        ⑥ TRAITEMENT — filtre. ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — une clé absente (copie d'avant le
+        regard) rend une liste vide, donc un échec. ⑩ EFFET — — ⑪ TERMINAISON — revient.
+        """
+        return [x for x in r.get("optimisable", []) if x[0] == regard and (objet is None or x[1] == objet)]
+
+    def prop(r, regard, objet):
+        """① RÔLE — La proposition d'une ligne unique du regard, ou « ABSENTE ». ② CONTEXTE D'APPEL — chaque cas.
+        ③ ENTRÉE — r, regard, objet. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : texte. ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — — ⑪ TERMINAISON — revient.
+        """
+        x = rangs(r, regard, objet)
+        return x[0][3] if len(x) == 1 else f"ABSENTE ou multiple : {x}"
+
+    def boulangerie(d, etapes, ressources, adaptateur="", extra=""):
+        """① RÔLE — Écrire un planning factice. ② CONTEXTE D'APPEL — chaque cas. ③ ENTRÉE — dossier, lignes d'étapes,
+        lignes de ressources, nom d'adaptateur, clés en plus. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — —
+        ⑥ TRAITEMENT — trois CSV. ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — écrit.
+        ⑪ TERMINAISON — revient.
+        """
+        ecrire(d, "planning.csv", "cle;valeur\nnom;Boulangerie factice\ndelai_de_confirmation_min;240\n"
+               + (f"adaptateur;{adaptateur}\n" if adaptateur else "") + extra)
+        ecrire(d, "etapes.csv", "etape;libelle;depend_de;executant;ressource;duree_h;preuve;etat\n" + etapes)
+        ecrire(d, "ressources.csv", EN_TETE_R + ressources)
+
+    try:
+        # (a) sous-employée → MONTER ; à la capacité → ARBITRER ; refus nouveau → ATTENDRE
+        d = tempfile.mkdtemp(prefix="regard_a_")
+        boulangerie(d, "".join(f"P{i};pétrir {i};;mitron;fours;1;fichier:P{i}.fait;\n" for i in range(1, 5)),
+                    "fours;4;2;1;quatre fours (épreuve);\n", "fours.py")
+        ecrire(d, "fours.py", FACTICE_FOURS)
+        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "refus": []}))
+        r1 = passer(d, T0)
+        voir("REGARD (a) fours 2/4, sans refus, 2 étapes en file → MONTER le palier : 2 → 3",
+             prop(r1, "RESSOURCE", "fours").startswith("MONTER") and "2 → 3" in prop(r1, "RESSOURCE", "fours")
+             and len(r1["lancer"]) == 2 and all(x[3].startswith("MONTER") for x in rangs(r1, "LANÇABLE") if x[1] not in r1["lancer"]),
+             (r1["lancer"], r1.get("optimisable")))
+        voir("REGARD (a) le constat porte capacité, palier, occupé, libre : « capacité 4 · palier 2 · occupé 0 (observé 0) · libre 2 »",
+             rangs(r1, "RESSOURCE", "fours") and rangs(r1, "RESSOURCE", "fours")[0][2] == "capacité 4 · palier 2 · occupé 0 (observé 0) · libre 2",
+             rangs(r1, "RESSOURCE", "fours"))
+        ecrire(d, "mesure.json", json.dumps({"occupees": 0, "refus": [(T0 + M).isoformat()]}))
+        r2 = passer(d, T0 + 2 * M)
+        voir("REGARD (a) refus nouveau : palier ÷ 2, étapes en file → ATTENDRE (pas MONTER)",
+             prop(r2, "RESSOURCE", "fours").startswith("ATTENDRE"), rangs(r2, "RESSOURCE"))
+        d = tempfile.mkdtemp(prefix="regard_a2_")
+        boulangerie(d, "".join(f"P{i};pétrir {i};;mitron;fours;1;fichier:P{i}.fait;\n" for i in range(1, 4)),
+                    "fours;2;2;1;deux fours (épreuve);\n")
+        r3 = passer(d, T0)
+        voir("REGARD (a) palier = capacité (2/2) et une étape en file → ARBITRER, pas MONTER",
+             prop(r3, "RESSOURCE", "fours").startswith("ARBITRER"), rangs(r3, "RESSOURCE"))
+        # (b) étape critique prête → LANCER, « CRITIQUE » ; places libres sans étape prête → EMPLOYER ; attente → VÉRIFIER
+        d = tempfile.mkdtemp(prefix="regard_b_")
+        boulangerie(d, "A;levain;;mitron;equipe;2;fichier:A.fait;\nB;cuire;A;mitron;equipe;3;fichier:B.fait;\n"
+                       "C;balayer;;mitron;equipe;1;fichier:C.fait;\nD;livrer;;livreur;;1;fichier:D.fait;attend:feu vert du patron\n",
+                    "equipe;3;3;1;trois mitrons (épreuve);\n")
+        r = passer(d, T0)
+        la = rangs(r, "LANÇABLE", "A")
+        lc = rangs(r, "LANÇABLE", "C")
+        voir("REGARD (b) A critique prête → LANCER, « 5 h restantes au chemin critique — CRITIQUE » ; C non critique",
+             la and la[0][3].startswith("LANCER") and la[0][2].endswith("5 h restantes au chemin critique — CRITIQUE")
+             and lc and "CRITIQUE" not in lc[0][2] and lc[0][3].startswith("LANCER"), (la, lc))
+        voir("REGARD (b) l'étape la plus critique vient en premier parmi les LANÇABLE",
+             [x[1] for x in rangs(r, "LANÇABLE")][:2] == ["A", "C"], rangs(r, "LANÇABLE"))
+        voir("REGARD (b) équipe 3 places, 2 lancées, rien d'autre de prêt → EMPLOYER « equipe » : 1 place(s)",
+             prop(r, "RESSOURCE", "equipe").startswith("EMPLOYER « equipe » : 1 place"), rangs(r, "RESSOURCE"))
+        voir("REGARD (b) D déclarée attend, sans dépendance → VÉRIFIER L'ATTENTE",
+             prop(r, "LANÇABLE", "D") == "VÉRIFIER L'ATTENTE", rangs(r, "LANÇABLE", "D"))
+        voir("REGARD (b) premier passage, aucun état → MÉMOIRE : GARDER L'ÉTAT ; au passage suivant, plus de ligne MÉMOIRE",
+             prop(r, "MÉMOIRE", "état du pilote").startswith("GARDER L'ÉTAT") and not rangs(passer(d, T0 + M), "MÉMOIRE"),
+             rangs(r, "MÉMOIRE"))
+        # (c) retard → ENQUÊTER ; échéance affichée ; départ réel ; durée 0 → MESURER
+        d = tempfile.mkdtemp(prefix="regard_c_")
+        boulangerie(d, "A;levain;;mitron;equipe;1;fichier:A.fait;\n", "equipe;1;1;1;un mitron (épreuve);\n")
+        passer(d, T0)
+        r30 = passer(d, T0 + 30 * M)
+        e30 = rangs(r30, "ÉCHÉANCE", "A")
+        voir("REGARD (c) à +30 min : échéance affichée « 25-11-2026 22h00 », RIEN, marge 30 min",
+             e30 and "échéance 25-11-2026 22h00" in e30[0][2] and e30[0][3] == "RIEN" and "marge 30 min" in e30[0][4], e30)
+        r61 = passer(d, T0 + 61 * M)
+        e61 = rangs(r61, "ÉCHÉANCE", "A")
+        voir("REGARD (c) à +61 min : RETARD 1 min → ENQUÊTER",
+             e61 and e61[0][3].startswith("ENQUÊTER") and "RETARD 1 min" in e61[0][2], e61)
+        d = tempfile.mkdtemp(prefix="regard_c2_")
+        boulangerie(d, "A;cuire;;four;;1;phase:A;\nZ;emballer;;mitron;;0;phase:Z;\n", "", "phases.py")
+        ecrire(d, "phases.py", FACTICE_PHASES)
+        reel = datetime.datetime(2026, 11, 25, 18, 32, tzinfo=P)
+        ecrire(d, "obs.json", json.dumps({"A": {"etat": "en_cours", "detail": "x", "depuis": reel.isoformat()},
+                                          "Z": {"etat": "en_cours", "detail": "y"}}))
+        r = passer(d, T0)
+        ea = rangs(r, "ÉCHÉANCE", "A")
+        voir("REGARD (c) départ réel 18h32 rendu par l'adaptateur : ENQUÊTER dès le premier passage (21h00, prévue 1 h)",
+             ea and "départ 25-11-2026 18h32 (départ réel lu par l'adaptateur)" in ea[0][2] and ea[0][3].startswith("ENQUÊTER")
+             and r.get("enqueter") == ["A"], (ea, r.get("enqueter")))
+        voir("REGARD (c) Z en cours de durée 0 → ÉCHÉANCE « MESURER » et ligne À MESURER qui la nomme",
+             prop(r, "ÉCHÉANCE", "Z").startswith("MESURER") and rangs(r, "À MESURER")
+             and rangs(r, "À MESURER")[0][2] == "Z", (rangs(r, "ÉCHÉANCE", "Z"), rangs(r, "À MESURER")))
+        for quoi, valeur in (("illisible", "hier soir"), ("sans fuseau", "2026-11-25T18:32"), ("futur", (T0 + 10 * M).isoformat())):
+            dd = tempfile.mkdtemp(prefix="regard_c3_")
+            boulangerie(dd, "A;cuire;;four;;1;phase:A;\n", "", "phases.py")
+            ecrire(dd, "phases.py", FACTICE_PHASES)
+            ecrire(dd, "obs.json", json.dumps({"A": {"etat": "en_cours", "detail": "x", "depuis": valeur}}))
+            try:
+                passer(dd, T0)
+                voir(f"REGARD (c) départ réel {quoi} → ARRET", False, "aucun arrêt")
+            except C.Arret:
+                voir(f"REGARD (c) départ réel {quoi} → ARRET", True)
+        # (d) forfait : absent → NON RELEVÉ sans arrêt ; présent ; illisible → code 4
+        d = tempfile.mkdtemp(prefix="regard_d_")
+        boulangerie(d, "A;levain;;mitron;equipe;1;fichier:A.fait;\n", "equipe;1;1;1;un mitron (épreuve);\n")
+        r = passer(d, T0)
+        voir("REGARD (d) forfait absent → « NON RELEVÉ », RELEVER, code 0, verdict rendu, A lancée",
+             rangs(r, "FORFAIT") and rangs(r, "FORFAIT")[0][2] == "NON RELEVÉ" and rangs(r, "FORFAIT")[0][3].startswith("RELEVER")
+             and r["code"] == 0 and r["verdict"] == "RESTER ÉVEILLÉ" and r["lancer"] == ["A"], (rangs(r, "FORFAIT"), r["code"]))
+        t = r["lignes"]
+        i = next((k for k, x in enumerate(t) if x.startswith("OPTIMISABLE ?")), None)
+        voir("REGARD (d) le tableau suit le titre du passage : « OPTIMISABLE ? », en-tête « | Regard | Objet | … », "
+             "3 propositions (LANCER, RELEVER, GARDER — la ligne RIEN de l'équipe ne compte pas)",
+             i == 1 and t[2].startswith("| Regard | Objet | Constat | Proposition") and t[1].endswith("— 3 proposition(s) d'action"),
+             t[:4])
+        ecrire(d, "forfait.csv", "heure;utilise_pct;seuil_cible_pct;source\n2026-11-25T18:00;95;80;ancien relevé\n"
+                                 "2026-11-25T20:00;70;80;relevé à la main\n2026-11-25T19:00;90;80;relevé du milieu\n")
+        r = passer(d, T0 + M)
+        f = rangs(r, "FORFAIT")
+        voir("REGARD (d) forfait 70 % sous le seuil 80 % (relevé le plus RÉCENT, ni le premier ni le dernier écrit) → EMPLOYER : marge de 10",
+             f and f[0][3] == "EMPLOYER : marge de 10 point(s)" and "relevé le 25-11-2026 20h00 (il y a 1 h 01)" in f[0][2]
+             and r["code"] == 0, f)
+        ecrire(d, "forfait.csv", "heure;utilise_pct;seuil_cible_pct;source\n2026-11-25T20:30;85;80;relevé à la main\n")
+        r = passer(d, T0 + 2 * M)
+        voir("REGARD (d) forfait 85 % au-delà du seuil 80 % → RALENTIR", prop(r, "FORFAIT", "forfait").startswith("RALENTIR"),
+             rangs(r, "FORFAIT"))
+        for k, (quoi, ligne) in enumerate((("non numérique", "2026-11-25T20:30;cent vingt;80"), ("au-delà de 100", "2026-11-25T20:30;120;80"),
+                                           ("daté dans le futur", "2026-11-26T09:00;50;80"))):
+            ecrire(d, "forfait.csv", f"heure;utilise_pct;seuil_cible_pct;source\n{ligne};relevé\n")
+            r = passer(d, T0 + (3 + k) * M)
+            voir(f"REGARD (d) forfait {quoi} → RELEVER, code 4 (mesure impossible), verdict rendu quand même",
+                 prop(r, "FORFAIT", "forfait").startswith("RELEVER") and r["code"] == 4 and r["verdict"], (rangs(r, "FORFAIT"), r["code"]))
+    except Exception as e:   # une copie abîmée qui plante compte comme rougie
+        echecs += 1
+        if parler:
+            print(f"ÉCHEC regard : exception imprévue {type(e).__name__} {e}")
     return echecs
 
 

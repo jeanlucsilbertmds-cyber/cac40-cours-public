@@ -521,7 +521,9 @@ def passages_github(gh, public, fiches_longues, par_fiche=False):
       de fichier des fiches longues, lus au journal du fabricant · `par_fiche` : vrai → une liste par fiche longue
       (« --workflow <fiche> », 100 passages chacune) au lieu des 100 derniers passages de tous les circuits.
     ④ CONDITIONS D'ENTRÉE — gh authentifié.
-    ⑤ SORTIE — DEUX valeurs : la liste des passages vivants (dicts : passage, circuit, branche, statut, places) · le
+    ⑤ SORTIE — DEUX valeurs : la liste des passages vivants (dicts : passage, circuit, branche, statut, places, cree —
+      l'heure de création ISO rendue par gh, createdAt, ou None ; ajoutée le 09-12-2026 pour le départ réel lu par le
+      pilote) · le
       nombre de places occupées (« épreuves en cours »).
       [rend: 2]
     ⑥ TRAITEMENT — « gh run list --limit 100 » (avec `par_fiche` : une fois par fiche longue, « --workflow ») ; vivant = statut autre que « completed » ; un passage vivant d'une
@@ -571,7 +573,7 @@ def passages_github(gh, public, fiches_longues, par_fiche=False):
             places = 0
         occupees += places
         vivants.append({"passage": p["databaseId"], "circuit": p.get("workflowName"), "branche": p.get("headBranch"),
-                        "statut": p.get("status"), "places": places})
+                        "statut": p.get("status"), "places": places, "cree": p.get("createdAt")})
     return vivants, occupees
 
 
