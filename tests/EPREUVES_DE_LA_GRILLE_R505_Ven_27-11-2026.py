@@ -14,7 +14,8 @@ BACKLOG, « plus tard » non écrit par la loi, ligne BRANCHÉE sans épreuve, e
   sabotées de la grille et de la loi ; avec --saboter, le juger sur des copies sabotées de lui-même.
 ② CONTEXTE D'APPEL — À la main avant toute livraison qui touche la grille ou le contrôleur (R-731), et par la
   certification : python3 -B tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py [<racine>] [--loi SOURCE]
-  [--backlog SOURCE] [--loi-en-attente] [--saboter]. Avant l'installation de la loi au REGISTRE (étape I1), la loi se passe par --loi
+  [--backlog SOURCE] [--loi-en-attente] [--saboter [--tranche K N] [--montrer-la-tranche]] (la tranche : commentaire
+  de PREFIXE_DE_TRANCHE). Avant l'installation de la loi au REGISTRE (étape I1), la loi se passe par --loi
   (par exemple origin/travail-carte:etudes/R505_V2/R505_v2_corps.md, ou un fichier).
 ③ ENTRÉE — La racine (défaut : le parent de tests/) : programmes/CONTROLER_LA_GRILLE.py, programmes/
   CONTRATS_DES_FICHIERS.py, donnees/GRILLE_R505_V2.csv, la loi et le BACKLOG (mêmes défauts que le contrôleur :
@@ -200,6 +201,55 @@ SABOTAGES = [
      "                    if not (atteintes & voulus):",
      "                    if False:", {"G20", "G21"}),
 ]
+
+# LES TRANCHES (lot TRANCHES-GRILLE, 09-12-2026). Sur GitHub, « --saboter » d'un tenant dure environ 2 h 40 : chaque
+# sabotage rejoue TOUS les cas (un passage de `les_cas` : 245 s mesurées sur la machine du Chat le 09-12-2026), et il y
+# en a autant que de lignes de SABOTAGES, plus le témoin. « --tranche K N » ne joue que les sabotages de rang i tels
+# que i mod N = K, APRÈS le témoin : chaque tranche rejoue le témoin, parce qu'un sabotage ne prouve rien si les cas
+# sont déjà rouges sans lui (`bon = vises <= rg` serait vrai d'office). La famille « GrilleR505Sabot » de
+# tests/LANCEMENT_DES_EPREUVES.json porte N (clé « tranches ») : N n'est écrit que là (R-708).
+# « --montrer-la-tranche » : imprime la ligne « TRANCHE K/N : … » et sort en 0 SANS rien jouer (ni loi, ni cas) —
+# l'épreuve de la répartition (tests/EPREUVES_DES_TRANCHES_DE_LA_GRILLE_Mer_09-12-2026.py) et celle de la découpe
+# (tests/EPREUVES_DE_DECOUPER_EN_TRANCHES_Mer_09-12-2026.py) s'en servent.
+# LA DÉCOUPE N'EST PLUS ÉCRITE ICI (lot TRANCHES-GÉNÉRIQUES, 09-12-2026, demande de Jean-Luc à 16h59 : « tu vas le
+# découper pour passer de 1h30 à 20 minutes… est-ce que tout est carré ? ») : lecture de l'option, choix des sabotages
+# et refus d'une tranche illisible, hors bornes ou vide vivent dans programmes/DECOUPER_EN_TRANCHES.py, que l'épreuve
+# de LIVRER et INSTALLER importe aussi — deux implémentations d'une même chose divergent toujours (R-708). Le module
+# est chargé par son CHEMIN, à côté de cette épreuve (ICI/../programmes) : une copie sabotée de la racine porte sa
+# propre découpe.
+
+
+def charger_la_decoupe():
+    """Charge programmes/DECOUPER_EN_TRANCHES.py de la racine de CETTE épreuve, sous un nom neuf.
+
+    ① RÔLE — Donner à l'épreuve la seule découpe en tranches du dépôt (R-708).
+    ② CONTEXTE D'APPEL — Le haut du module (DT, plus bas), une fois au chargement.
+    ③ ENTRÉE — — (le chemin se déduit de ICI).
+    ④ CONDITIONS D'ENTRÉE — ICI/../programmes/DECOUPER_EN_TRANCHES.py existe ; sinon FileNotFoundError au chargement
+      (l'épreuve ne démarre pas : rien n'est vert, R-734).
+    ⑤ SORTIE — UNE valeur : le module.
+      [rend: 1]
+    ⑥ TRAITEMENT — importlib par le chemin, sans toucher sys.path.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Par le chemin et non par sys.path : l'épreuve des tranches de la grille copie cette épreuve et le
+      module dans un dossier jetable et les sabote ; c'est la copie sabotée qui doit être lue, pas celle du dépôt.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Exécute le haut du module (des définitions seulement).
+    ⑪ TERMINAISON — Rend la main, ou lève.
+      [sort: non]
+    """
+    chemin = os.path.join(ICI, "..", "programmes", "DECOUPER_EN_TRANCHES.py")
+    sp = importlib.util.spec_from_file_location("DECOUPER_EN_TRANCHES_%d" % abs(hash(os.path.abspath(chemin))), chemin)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+DT = charger_la_decoupe()
+PREFIXE_DE_TRANCHE = DT.PREFIXE_DE_LIGNE
+# Le nom d'avant (lot TRANCHES-GRILLE) reste, pour l'épreuve des tranches de la grille qui l'appelle (cas T3, T4) :
+# c'est le MÊME objet que la fonction du module, pas une copie.
+sabotages_de_la_tranche = DT.elements_de_la_tranche
 
 
 def charger_un_programme(chemin):
@@ -1114,7 +1164,7 @@ def main():
 
     ① RÔLE — Le point d'entrée.
     ② CONTEXTE D'APPEL — La ligne de commande (② du programme).
-    ③ ENTRÉE — sys.argv : `<racine>`, `--loi`, `--backlog`, `--saboter`.
+    ③ ENTRÉE — sys.argv : `<racine>`, `--loi`, `--backlog`, `--saboter`, `--tranche K N`, `--montrer-la-tranche`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — Aucune valeur : le code de sortie (⑤ du programme).
       [rend: rien]
@@ -1142,6 +1192,28 @@ def main():
         sys.exit(2)
     if choisis and not CAS_CHOISIS:
         CAS_CHOISIS.update(*[z[3] for z in choisis])
+    # « --tranche K N » (lot TRANCHES-GRILLE, 09-12-2026) : avec --saboter seulement, jamais avec --saboter=Z ; tous
+    # les cas sont joués (le témoin, puis chaque sabotage de la tranche), sauf --cas= donné à la main
+    montrer = "--montrer-la-tranche" in args
+    args = [a for a in args if a != "--montrer-la-tranche"]
+    try:
+        tranche, de_la_tranche, args_sans = DT.choisir_la_tranche(args, SABOTAGES)
+    except DT.TrancheRefusee as x:   # illisible, hors bornes ou vide : rien à jouer, et le dire (R-734)
+        print(str(x))
+        sys.exit(2)
+    if tranche:
+        if un_seul or "--saboter" not in args_sans:
+            print("TRANCHE REFUSÉE : « --tranche » va avec « --saboter », jamais avec « --saboter=Z »")
+            sys.exit(2)
+        args = args_sans
+        choisis = de_la_tranche
+        # la ligne dit ce que la boucle JOUERA (`choisis or SABOTAGES`), pas ce que la fonction a rendu
+        print(DT.ligne_de_la_tranche(tranche[0], tranche[1], [z[0].split()[0] for z in (choisis or SABOTAGES)]))
+    elif montrer:
+        print("TRANCHE REFUSÉE : « --montrer-la-tranche » va avec « --tranche K N »")
+        sys.exit(2)
+    if montrer:
+        sys.exit(0)
     # « --loi-en-attente » (réunion M1, 03-12-2026) : la loi et le BACKLOG sont les copies datées que le contrat nomme
     # (CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1, BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1), lues sous la racine — le circuit
     # des épreuves longues n'admet que des mots de 40 caractères sans « / » (FABRIQUER_LE_CIRCUIT_PUBLIC.ARGUMENT_FIGE),

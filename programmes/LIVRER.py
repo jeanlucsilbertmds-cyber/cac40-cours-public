@@ -318,19 +318,24 @@ REGISTRE = charger(os.path.join(os.path.dirname(os.path.abspath(__file__)), "CON
                    "CONTRATS_DE_LIVRER").REGISTRE_DES_TRAVAUX
 
 
-def constantes_du_fabricant(racine):
-    """Rend les noms de circuits et motifs lus dans le fabricant de la racine.
+def constantes_du_fabricant(racine, chemin=None):
+    """Rend les noms de circuits et motifs lus dans le fabricant de la racine (ou du chemin donné).
 
     ① RÔLE — Les noms du relais, du circuit des épreuves, du groupe long, et le motif de version, d'un tenant.
-    ② CONTEXTE D'APPEL — `main` et INSTALLER.
-    ③ ENTRÉE — `racine` : la racine où lire programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py.
+    ② CONTEXTE D'APPEL — `main` et INSTALLER ; ETAT_DES_TRAVAUX (`lecture_des_notes`, avec `chemin` : le fabricant
+      posé à côté de lui, pour lire les notes comme LIVRER, R-708).
+    ③ ENTRÉE — `racine` : la racine où lire programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py · `chemin` : None, ou le
+      chemin du fabricant lui-même (alors `racine` n'est pas lue).
     ④ CONDITIONS D'ENTRÉE — Le fabricant s'importe.
     ⑤ SORTIE — UNE valeur : un dict (relais, epreuves, groupe_long, motif_version, nom_de_demande,
-      forme_de_tranche). « forme_de_tranche » vaut None pour un fabricant sans familles de tranches (d'avant le
-      27-11-2026, ou fabricant d'épreuve) : `codes_a_jouer` ne déplie alors aucune famille.
+      forme_de_tranche, deplier). « forme_de_tranche » vaut None pour un fabricant sans familles de tranches (d'avant
+      le 27-11-2026, ou fabricant d'épreuve) : `codes_a_jouer` ne reconnaît alors aucun code de tranche. « deplier »
+      (lot TRANCHES-GÉNÉRIQUES, 09-12-2026) : la fonction `deplier_les_familles` du fabricant, ou None pour un
+      fabricant d'avant elle : `codes_a_jouer` n'exige alors pas les familles entières.
       [rend: 1]
     ⑥ TRAITEMENT — `charger`, puis lecture de CIRCUIT_RELAIS, CIRCUIT_EPREUVES, CIRCUITS_DU_GROUPE_LONG,
-      MOTIF_DE_VERSION, NOM_DE_DEMANDE, FORME_D_UNE_TRANCHE (lot TRANCHES, A-1147, 02-12-2026).
+      MOTIF_DE_VERSION, NOM_DE_DEMANDE, FORME_D_UNE_TRANCHE (lot TRANCHES, A-1147, 02-12-2026),
+      deplier_les_familles (lot TRANCHES-GÉNÉRIQUES, 09-12-2026).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-708 : ces noms sont écrits une fois, dans le fabricant.
     ⑨ CE QUI CLOCHE — Un fabricant qui ne s'importe pas fait lever Arret(3).
@@ -339,10 +344,11 @@ def constantes_du_fabricant(racine):
       [sort: non]
     """
     try:
-        f = charger(os.path.join(racine, FABRICANT), "FABRICANT_POUR_LIVRER")
+        f = charger(chemin or os.path.join(racine, FABRICANT), "FABRICANT_POUR_LIVRER")
         return {"relais": os.path.basename(f.CIRCUIT_RELAIS), "epreuves": os.path.basename(f.CIRCUIT_EPREUVES),
                 "groupe_long": tuple(f.CIRCUITS_DU_GROUPE_LONG), "motif_version": f.MOTIF_DE_VERSION,
-                "nom_de_demande": f.NOM_DE_DEMANDE, "forme_de_tranche": getattr(f, "FORME_D_UNE_TRANCHE", None)}
+                "nom_de_demande": f.NOM_DE_DEMANDE, "forme_de_tranche": getattr(f, "FORME_D_UNE_TRANCHE", None),
+                "deplier": getattr(f, "deplier_les_familles", None)}
     except Exception as e:
         raise Arret(TOMBE, f"fabricant illisible : {type(e).__name__} : {e}")
 
@@ -949,15 +955,20 @@ def sans_accents(texte):
     return "".join(c for c in unicodedata.normalize("NFD", texte) if not unicodedata.combining(c)).upper()
 
 
-def codes_a_jouer(note, table, forme_de_tranche=None):
+def codes_a_jouer(note, table, fabricant=None):
     """Étape ③ : relève les épreuves de la section « à jouer sur GitHub » et les confronte à la table.
 
     ① RÔLE — Dire QUOI demander à GitHub, sans que le Chat le recopie de mémoire.
-    ② CONTEXTE D'APPEL — `main` ; INSTALLER.prouver_les_epreuves.
+    ② CONTEXTE D'APPEL — `main` ; INSTALLER.prouver_les_epreuves ; ETAT_DES_TRAVAUX.codes_a_jouer (donc
+      PUBLIER_LES_VERSIONS_EN_ATTENTE). C'est la SEULE lecture d'une note (lot TRANCHES-GÉNÉRIQUES, 09-12-2026 : ETAT
+      avait la sienne, qui divergeait — note « LivrerSabotsT0, LivrerSabotsT1 » : ici 2 codes, là 0 code et 2 lignes
+      illisibles, mesuré par le superviseur R-759 du lot ; R-708).
     ③ ENTRÉE — `note` : le texte de echanges/A_RELIRE.md · `table` : le dict epreuves_longues de
       tests/LANCEMENT_DES_EPREUVES.json (code → chemin, arguments, et « tranches » = N pour une famille) ·
-      `forme_de_tranche` : FORME_D_UNE_TRANCHE du fabricant (« %sT%d »), lue par `constantes_du_fabricant` (R-708 :
-      la forme d'un code de tranche n'est écrite qu'une fois, dans le fabricant) ; None → aucune famille dépliée.
+      `fabricant` : le dict de `constantes_du_fabricant` (ses clés « forme_de_tranche », FORME_D_UNE_TRANCHE du
+      fabricant, « %sT%d », et « deplier », sa fonction deplier_les_familles — R-708 : la forme d'un code de
+      tranche et le dépliage ne sont écrits qu'une fois, dans le fabricant) ; None → aucun code de tranche reconnu,
+      aucune famille dépliée.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — TROIS valeurs : la liste des codes (ordre de la note, sans doublon) ; la liste des noms sans code ;
       un état, « absente », « vide » (section sans élément), « aucune » ou « liste ».
@@ -968,13 +979,19 @@ def codes_a_jouer(note, table, forme_de_tranche=None):
       (« aucune autre que `X` ») : l'élément entier va aux noms sans code (N-3). Un nom est un code de la table, ou le chemin d'UNE
       seule entrée, ou (lot TRANCHES, 02-12-2026) le code d'une TRANCHE d'une famille, forme_de_tranche % (famille, k)
       pour k de 0 à N-1 (« BancT0 »… « BancT3 ») ; sinon il est sans code (un chemin porté par deux entrées est
-      ambigu, donc sans code).
+      ambigu, donc sans code). UNE PUCE = UN CODE (09-12-2026) : si la tête de la puce (avant « — ») nomme d'autres
+      codes connus que le premier, la puce entière va aux noms sans code, avec « une puce = un code ». Enfin (lot TRANCHES-GÉNÉRIQUES), les codes passent par « deplier » : une famille nommée
+      seule devient ses N tranches (N lu dans `table`, celle de la même pointe que la note) ; une note qui touche une
+      famille sans toutes ses tranches (« LivrerSabotsT0 » à « T3 » sur 8) met le refus nommé (« FAMILLE INCOMPLÈTE —
+      LivrerSabots : 4 tranche(s) sur 8, manquent … ») dans les noms sans code, ce qui fait refuser LIVRER (code 2)
+      et INSTALLER.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Consigne du 20-11-2026, étape ③ : « Un nom sans code fait sortir en code 2 ».
-    ⑨ CE QUI CLOCHE — Un élément sur deux lignes n'est lu que par sa première. Le code d'une FAMILLE nommé seul
-      (« Banc ») est rendu comme code, alors que GitHub ne joue que ses tranches : INSTALLER ne trouvera aucun
-      résultat à ce nom et refusera (consigné, non corrigé : lot réduit). Avant le 02-12-2026, un code de tranche
-      était « sans code » : INSTALLER refusait toute note qui en portait (mesuré sur la note de B1).
+    ⑨ CE QUI CLOCHE — Un élément sur deux lignes n'est lu que par sa première ; une puce qui nomme plusieurs codes
+      (« - **A, B** — … ») est refusée (« une puce = un code », ou nom sans code) : jamais lue à moitié. Avant le 09-12-2026, le code d'une FAMILLE nommé seul était
+      rendu tel quel (GitHub ne le connaît pas) ; depuis, il est déplié — avec la réserve du ⑨ de
+      `deplier_les_familles` : une famille de moulinette (MoulIND001, 47 tranches) serait déposée en bloc, plafond de
+      18 places non éprouvé sur ce chemin. Avant le 02-12-2026, un code de tranche était « sans code ».
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -991,6 +1008,8 @@ def codes_a_jouer(note, table, forme_de_tranche=None):
     par_chemin = {}
     for code, e in table.items():
         par_chemin.setdefault(e.get("chemin"), []).append(code)
+    forme_de_tranche = (fabricant or {}).get("forme_de_tranche")
+    deplier = (fabricant or {}).get("deplier")
     tranches = set()
     if forme_de_tranche:
         for code, e in table.items():
@@ -1019,10 +1038,23 @@ def codes_a_jouer(note, table, forme_de_tranche=None):
             continue
         code = nom if (nom in table or nom in tranches) else (par_chemin.get(nom, [None, None])[0]
                                          if len(par_chemin.get(nom, [])) == 1 else None)
+        # UNE PUCE = UN CODE (lot TRANCHES-GÉNÉRIQUES, D-B du relecteur, 09-12-2026) : une tête de puce (avant « — »)
+        # qui nomme d'autres codes connus que le premier n'en lirait qu'un, et le refus « FAMILLE INCOMPLÈTE » qui en
+        # sortirait tromperait (« - `MoulEssaiT0`, `MoulEssaiT1`, `MoulEssaiT2` » → « 1 tranche(s) sur 3 »)
+        autres = [m for m in re.findall(r"[A-Za-z][A-Za-z0-9_]*", texte.split(" — ")[0])
+                  if m != nom and (m in table or m in tranches)]
+        if code is not None and autres:
+            sans.append(f"« {texte[:60]} » : une puce = un code (la tête nomme aussi {', '.join(dict.fromkeys(autres))})")
+            continue
         if code is None:
             sans.append(nom)
         elif code not in codes:
             codes.append(code)
+    if deplier and codes:   # lot TRANCHES-GÉNÉRIQUES : familles entières, ou refus nommé
+        try:
+            codes = deplier(codes, table)
+        except ValueError as x:
+            sans.append(str(x))
     return codes, sans, ("liste" if codes or sans else "aucune" if aucune else "vide")
 
 
@@ -1543,7 +1575,7 @@ def main():
         with open(os.path.join(wt, TABLE), encoding="utf-8") as f:
             table = json.load(f).get("epreuves_longues", {})
         with open(os.path.join(wt, NOTE), encoding="utf-8") as f:
-            codes, sans, etat = codes_a_jouer(f.read(), table, k.get("forme_de_tranche"))
+            codes, sans, etat = codes_a_jouer(f.read(), table, k)
         if etat in ("absente", "vide"):
             raise Arret(NOMS, f"section « À JOUER SUR GITHUB » {etat} dans la note (une liste de codes, ou « aucune »)")
         if sans:

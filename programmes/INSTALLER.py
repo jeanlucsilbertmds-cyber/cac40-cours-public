@@ -5,7 +5,11 @@
 LE SENS EN TÊTE. Demande de Jean-Luc du 20-11-2026 à 19h38 (voir programmes/LIVRER.py) : installer une branche relue
 sur main par un PROGRAMME, jamais de mémoire. Règle A-818 (Jean-Luc, 15-11-2026 à 15h42 et 15h48) : « juste avant
 d'installer, on regarde si un traitement tourne ou attend son tour […] : s'il n'y en a aucun, on installe tout de
-suite ; s'il y en a un, on attend qu'il finisse, puis on revérifie ».
+suite ; s'il y en a un, on attend qu'il finisse, puis on revérifie ». Assouplie par la décision de Jean-Luc du
+09-12-2026 à 17h23, « Alors c'est oui » : A-818 ne bloque plus que pour le CIRCUIT DU SOIR et la CERTIFICATION (et
+tout circuit qui lit ou pousse main, ou inconnu), plus pour les passages d'épreuves — sur une version en attente
+« travail-… » seulement : un passage sur main bloque toujours (superviseur R-759 du 09-12-2026 ; `classer_un_passage`,
+table CONTRATS_DES_FICHIERS.CIRCUITS_ET_MAIN, classement par FICHIER de circuit).
 Réparation du 20-11-2026 au soir (relecteur neuf : « NON DÉPLOYABLE », parce qu'une exception levée APRÈS la poussée
 de main sortait en « refusé, rien installé » alors que main avait bougé ; superviseur R-759 : « RUSTINE, À REPRENDRE,
 AVEC SIMPLIFICATION ») : INSTALLER S'ARRÊTE À LA FUSION POUSSÉE. Il ne publie plus rien : programmes/REPUBLIER.py
@@ -33,14 +37,19 @@ de défense.
   d'ETAT_DES_TRAVAUX.est_deployable, question pour Jean-Luc dans le RELU, pointe
   relue hors de l'histoire ou dépassée par du code, base relue absente ou hors de main (R-767), main entrée depuis la pointe relue par du code non éprouvé avec
   elle (G1, G2 de `verifier_la_base_eprouvee`), preuve des épreuves absente, d'une autre pointe ou rouge, fusion
-  en conflit, poussée de main refusée) · 3 RÉESSAYER (un passage tourne ou attend, A-818 ; rien n'est écrit) ·
+  en conflit, poussée de main refusée) · 3 RÉESSAYER (un passage d'un circuit qui lit ou pousse main, ou d'un circuit
+  inconnu, tourne ou attend, A-818 assouplie le 09-12-2026 ; rien n'est écrit) ·
   5 PLANTAGE (exception imprévue : l'état de main est à relire, le programme ne sait pas s'il a poussé).
 ⑥ TRAITEMENT — ① RELU de la branche lu et jugé · ② preuve des épreuves longues (`prouver_les_epreuves`) · ③ aucun
-  passage en cours ni en attente au public ni au privé · ④ fusion --no-ff dans le worktree de main, entrée
+  passage en cours ni en attente au public ni au privé dont le circuit lit ou pousse main, ou est inconnu
+  (`passages_en_cours`, `classer_un_passage` ; décision de Jean-Luc du 09-12-2026 à 17h23 : un passage d'épreuves
+  sur une version « travail-… » n'empêche plus d'installer ; sur main, si) · ④ fusion --no-ff dans le worktree de main, entrée
   « installation » au registre dans le commit de fusion, poussée sans force · ⑤ republication enchaînée
   (`republier_apres_installation`) : REPUBLIER, puis REPUBLIER --verifier → code 0, ou 4.
 ⑦ UNITÉ — Heures de Paris (registre).
-⑧ POURQUOI — Voir le sens en tête. Installer et publier restent deux PROGRAMMES (chacun simple, chaque code juste),
+⑧ POURQUOI — Voir le sens en tête ; pour l'étape ③, décision de Jean-Luc du 09-12-2026 à 17h23, mot pour mot :
+  « Alors c'est oui » (A-818 ne bloque plus que pour le circuit du soir et la certification, plus pour les passages
+  d'épreuves ; texte complet au ⑧ de `classer_un_passage`). Installer et publier restent deux PROGRAMMES (chacun simple, chaque code juste),
   mais INSTALLER enchaîne le second (décision du 21-11-2026 à 13h27) : sans cela, le circuit du soir tombait au pas
   « Poser les programmes publics » jusqu'à ce que quelqu'un pense à lancer REPUBLIER (N-2 du RELU de Cowork).
 ⑨ CE QUI CLOCHE — Entre le regard ③ et la poussée, un passage peut démarrer (quelques secondes). Sur le code 4, le
@@ -68,6 +77,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import LIVRER as L
 # Le seul juge de la valeur d'un verdict et de la question à Jean-Luc (R-708 ; lot INSTFIX du 02-12-2026, A-1136).
 import ETAT_DES_TRAVAUX as E
+# La table des circuits qui bloquent une installation (A-818 assoupli le 09-12-2026), déclarée une fois (R-708).
+import CONTRATS_DES_FICHIERS as C
 
 RELU = "echanges/RELU.md"
 INSTALLE, REFUS, REESSAYER, PLANTAGE = 0, 1, 3, L.PLANTAGE
@@ -539,8 +550,9 @@ def prouver_les_epreuves(racine, relue):
       le travail ne change aucun code qui s'exécute (`LIVRER.code_change_par`, N-3) ; sinon refus.
       [rend: 1]
     ⑥ TRAITEMENT — La note et la table à la pointe relue donnent les codes (`LIVRER.codes_a_jouer`, R-708, avec la
-      forme des codes de tranche lue dans le fabricant de `racine` — lot TRANCHES 02-12-2026 : « BancT0 » est un code ; section
-      absente, vide ou nom sans code → refus). Pour chaque code : chaque branche
+      forme des codes de tranche et le dépliage des familles lus dans le fabricant de `racine` — lot TRANCHES 02-12-2026 :
+      « BancT0 » est un code ; lot TRANCHES-GÉNÉRIQUES 09-12-2026 : une famille nommée seule exige ses N tranches, une
+      famille incomplète est refusée ; section absente, vide ou nom sans code → refus). Pour chaque code : chaque branche
       origin/epreuves-longues/<passage>/<CODE> ; son RESULTAT.json ; on garde ceux dont « pointe_jouee » porte le même
       code que la pointe relue (`meme_code`) ; le passage le plus récent (numéro le plus grand) fait foi ; son
       « code_de_sortie » doit valoir 0 (sabotage M6 du relecteur), ou 1 quand `code_1_tolere` le prouve (décision de
@@ -558,8 +570,7 @@ def prouver_les_epreuves(racine, relue):
     if note.returncode != 0 or table.returncode != 0:
         raise L.Arret(REFUS, f"note ou table des épreuves illisible à la pointe relue {relue[:12]}")
     table_lue = json.loads(table.stdout).get("epreuves_longues", {})
-    codes, sans, etat = L.codes_a_jouer(note.stdout, table_lue,
-                                        L.constantes_du_fabricant(racine).get("forme_de_tranche"))
+    codes, sans, etat = L.codes_a_jouer(note.stdout, table_lue, L.constantes_du_fabricant(racine))
     if etat in ("absente", "vide") or sans:
         raise L.Arret(REFUS, f"la note relue ne dit pas quoi jouer (section {etat}, sans code : {', '.join(sans) or '—'})")
     change = code_change_par(racine, relue) if etat == "aucune" else []
@@ -643,31 +654,100 @@ def code_1_tolere(racine, entree, code, passage, res):
     return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None
 
 
-def passages_en_cours(racine):
-    """Étape ② (A-818) : rend la liste des passages en cours ou en attente, au public et au privé.
+# Les états d'un passage qui tourne ou attend son tour, tels que l'API de GitHub les filtre (« status= » de
+# /actions/runs) : interrogés un par un, pour qu'un passage ancien ne sorte jamais d'une fenêtre (superviseur R-759 du
+# 09-12-2026 : « --limit 100 » sans filtre laissait échapper un bloquant plus vieux que les 100 derniers passages).
+ETATS_VIVANTS = ("queued", "in_progress", "waiting", "pending", "requested")
+PREFIXE_DES_FICHES = ".github/workflows/"   # le « path » d'un passage rendu par l'API, devant le nom du fichier
+PREFIXE_DES_VERSIONS_EN_ATTENTE = "travail-"   # la seule forme de branche où un circuit à pointe figée est toléré
 
-    ① RÔLE — Voir si un traitement tourne ou attend son tour, circuit du soir compris.
+
+def classer_un_passage(depot, chemin, branche):
+    """Dit si un passage vivant empêche l'installation ; rend (bloque, raison).
+
+    ① RÔLE — Appliquer la décision de Jean-Luc du 09-12-2026 à 17h23 : seuls les circuits qui lisent ou poussent main
+      empêchent une installation ; un circuit inconnu l'empêche aussi ; un passage sur main l'empêche toujours.
+    ② CONTEXTE D'APPEL — `passages_en_cours`, une fois par passage vivant.
+    ③ ENTRÉE — `depot` : C.DEPOT_DES_CIRCUITS_PUBLIC ou C.DEPOT_DES_CIRCUITS_PRIVE · `chemin` : le « path » du passage
+      rendu par l'API (« .github/workflows/epreuves_longues.yml ») · `branche` : son « head_branch ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : vrai si le passage bloque ; la raison.
+      [rend: 2]
+    ⑥ TRAITEMENT — Le FICHIER est ce qui suit PREFIXE_DES_FICHES (autre forme, par exemple un circuit « dynamic/… » de
+      GitHub → inconnu). Entrée (depot, fichier) de C.CIRCUITS_ET_MAIN absente → (True, « circuit inconnu »). Entrée
+      dont « bloque » n'est pas exactement False → (True, raison de la table). Entrée tolérée mais branche qui ne
+      commence pas par PREFIXE_DES_VERSIONS_EN_ATTENTE (main comprise) → (True, « branche … »). Sinon (False, raison).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 09-12-2026 à 17h23, mot pour mot : « Alors c'est oui » — à la proposition du
+      Chat : la règle A-818 (INSTALLER n'installe que si aucun passage GitHub ne tourne ni n'attend — décision du
+      15-11-2026 à 15h42) ne bloque plus que pour le CIRCUIT DU SOIR et la CERTIFICATION, plus pour les passages
+      d'épreuves. Raison : à 17h06, l'installation de travail-tranches-grille (DÉPLOYABLE) a été refusée « ARRÊT
+      (code 3) — 3 passage(s) en cours » alors que ce n'étaient que des « Epreuves longues d'un tenant ». LA BRANCHE
+      (superviseur R-759 du 09-12-2026, « RUSTINE, À REPRENDRE ») : une épreuve ou une série sur la version main encore
+      en attente clone main à son départ (epreuves_longues.yml l.85, series_longues.yml l.158) et compare la pointe
+      demandée à la pointe actuelle (l.111) et le code public au privé (l.142) : une installation pendant l'attente la
+      fait tomber. Le relais accepte main (demande_de_serie.yml l.281, 290). Seule une version en attente « travail-… »
+      est donc tolérée. PAR FICHIER et non par nom : le nom d'un passage peut porter un titre ajouté (« Epreuves
+      longues d'un tenant places 8+3 », relevé le 09-12-2026), le fichier non. Un circuit inconnu bloque : un contrôle
+      qui ne sait pas ne rend jamais « rien ne tourne » (R-734).
+    ⑨ CE QUI CLOCHE — Le classement repose sur la table, vérifiée par l'épreuve K, pas sur la fiche lue au moment de
+      l'installation. Une branche « travail-… » d'un circuit toléré est crue pointe figée : c'est la fiche qui l'exige
+      (« pointe » obligatoire hors de main, epreuves_longues.yml l.105-106).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    fichier = chemin[len(PREFIXE_DES_FICHES):] if isinstance(chemin, str) and chemin.startswith(PREFIXE_DES_FICHES) else None
+    entree = C.CIRCUITS_ET_MAIN.get((depot, fichier)) if fichier and "/" not in fichier else None
+    if entree is None:
+        return True, f"circuit inconnu de CONTRATS_DES_FICHIERS.CIRCUITS_ET_MAIN ({chemin}), bloquant par prudence (R-734)"
+    if entree.get("bloque") is not False:
+        return True, entree.get("raison", "")
+    if not (isinstance(branche, str) and branche.startswith(PREFIXE_DES_VERSIONS_EN_ATTENTE)):
+        return True, f"circuit à pointe figée, mais sur la branche « {branche} » : seule une version « travail-… » est tolérée"
+    return False, entree.get("raison", "")
+
+
+def passages_en_cours(racine):
+    """Étape ③ (A-818, assouplie le 09-12-2026) : rend les passages vivants qui empêchent l'installation, et ceux qui
+    ne l'empêchent pas, au public et au privé.
+
+    ① RÔLE — Voir si un traitement qui lit ou pousse main tourne ou attend son tour, circuit du soir compris.
     ② CONTEXTE D'APPEL — `main`, juste avant la fusion.
     ③ ENTRÉE — `racine` : le clone privé (pour nommer le dépôt privé).
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : la liste des « dépôt circuit numéro état ».
-      [rend: 1]
-    ⑥ TRAITEMENT — « gh run list --repo <d> --limit 100 --json … » pour les deux dépôts, tous circuits ; état
-      différent de completed.
+    ⑤ SORTIE — DEUX valeurs : la liste des « dépôt fichier@branche numéro état » qui bloquent ; celle des passages
+      tolérés, au même format suivi de « (toléré) ».
+      [rend: 2]
+    ⑥ TRAITEMENT — Pour chaque dépôt et chaque état de ETATS_VIVANTS : « gh api repos/<d>/actions/runs?status=<état>
+      &per_page=100 » ; plus de passages annoncés (« total_count ») que rendus → Arret (fenêtre dépassée, rien n'est
+      cru) ; réponse sans « workflow_runs » en liste → Arret ; chaque passage classé par `classer_un_passage` (dépôt,
+      « path », « head_branch »).
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — A-818 : plus aucune heure interdite fixe, un regard juste avant chaque installation.
-    ⑨ CE QUI CLOCHE — Les 100 derniers passages de chaque dépôt seulement.
+    ⑧ POURQUOI — A-818 : plus aucune heure interdite fixe, un regard juste avant chaque installation ; décision de
+      Jean-Luc du 09-12-2026 à 17h23 (voir `classer_un_passage`). Filtrer par état : superviseur R-759 du 09-12-2026.
+    ⑨ CE QUI CLOCHE — Dix appels à gh (cinq états, deux dépôts). Une réponse de gh illisible lève Arret
+      (LIVRER.gh_json), que `main` rend en code 3.
     ⑩ EFFET — Lit GitHub.
     ⑪ TERMINAISON — Rend la main, ou lève Arret.
       [sort: non]
     """
-    vus = []
-    for depot in (L.repo_public(), L.repo_prive(racine)):
-        for p in L.gh_json("run", "list", "--repo", depot, "--limit", "100",
-                           "--json", "databaseId,status,workflowName") or []:
-            if p.get("status") != "completed":
-                vus.append(f"{depot} « {p.get('workflowName')} » {p.get('databaseId')} {p.get('status')}")
-    return vus
+    bloquants, toleres = [], []
+    for role, depot in ((C.DEPOT_DES_CIRCUITS_PUBLIC, L.repo_public()), (C.DEPOT_DES_CIRCUITS_PRIVE, L.repo_prive(racine))):
+        for etat in ETATS_VIVANTS:
+            lu = L.gh_json("api", f"repos/{depot}/actions/runs?status={etat}&per_page=100")
+            passages = lu.get("workflow_runs") if isinstance(lu, dict) else None
+            if not isinstance(passages, list):
+                raise L.Arret(REESSAYER, f"{depot} : passages « {etat} » illisibles")
+            if not isinstance(lu.get("total_count"), int) or lu["total_count"] > len(passages):
+                raise L.Arret(REESSAYER, f"{depot} : {lu.get('total_count')} passage(s) « {etat} » annoncé(s), "
+                                         f"{len(passages)} lu(s) : fenêtre dépassée, rien n'est cru")
+            for p in passages:
+                p = p if isinstance(p, dict) else {}
+                vu = f"{depot} {p.get('path')}@{p.get('head_branch')} {p.get('id')} {etat}"
+                bloque, _ = classer_un_passage(role, p.get("path"), p.get("head_branch"))
+                (bloquants if bloque else toleres).append(vu if bloque else vu + " (toléré)")
+    return bloquants, toleres
 
 
 def worktree_de_main(racine):
@@ -884,13 +964,14 @@ def main():
             L.dire("ÉTAPE 2 — preuve GitHub : " + (" · ".join(f"{c} passage {n} code 0" for c, n in prouves)
                                                    or "aucune épreuve longue déclarée à la pointe relue"))
             try:
-                occupes = passages_en_cours(racine)
+                occupes, toleres = passages_en_cours(racine)
             except L.Arret as e:
                 raise L.Arret(REESSAYER, "passages illisibles, rien n'est installé : " + e.args[1])
             if occupes:
                 raise L.Arret(REESSAYER, f"{len(occupes)} passage(s) en cours ou en attente (A-818) : "
                                          + " ; ".join(occupes[:3]))
-            L.dire("ÉTAPE 3 — aucun passage en cours ni en attente (A-818)")
+            L.dire("ÉTAPE 3 — aucun passage qui lit ou pousse main en cours ni en attente (A-818, assouplie le "
+                   "09-12-2026)" + ("" if not toleres else " ; tolérés : " + " ; ".join(toleres[:3])))
             wt, jetable = worktree_de_main(racine)
             fusion = fusionner(wt, branche, relue)
             code = INSTALLE

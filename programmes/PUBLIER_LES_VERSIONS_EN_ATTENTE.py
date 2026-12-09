@@ -124,6 +124,16 @@ LECTEUR_DE_LA_TABLE = ("import importlib.util, json, sys\n"
                        "if m.ERREUR_DE_LA_TABLE:\n"
                        "    sys.exit(3)\n"
                        "print(json.dumps([e[0] for e in m.EPREUVES_DU_CIRCUIT]))\n")
+# Les codes de TRANCHE que le relais du fabricant composé connaît aussi (il admet EPREUVES_DU_CIRCUIT ET
+# TRANCHES_DU_CIRCUIT, pas « Lire la demande » du relais) : même lecture, autre liste. Un fabricant sans tranches
+# (antérieur au lot TRANCHES du 02-12-2026) rend une liste vide.
+LECTEUR_DES_TRANCHES = ("import importlib.util, json, sys\n"
+                        "s = importlib.util.spec_from_file_location('fabricant_compose', sys.argv[1])\n"
+                        "m = importlib.util.module_from_spec(s)\n"
+                        "s.loader.exec_module(m)\n"
+                        "if m.ERREUR_DE_LA_TABLE:\n"
+                        "    sys.exit(3)\n"
+                        "print(json.dumps([t[0] for t in (getattr(m, 'TRANCHES_DU_CIRCUIT', None) or [])]))\n")
 PUBLIC_PAR_DEFAUT = "jeanlucsilbertmds-cyber/cac40-cours-public"
 MOTIF_BRANCHE = re.compile(r"^travail-[A-Za-z0-9._-]+$")
 # Le vocabulaire fixe : les seuls mots que l'écran PUBLIC porte sur une branche.
@@ -520,6 +530,40 @@ def codes_du_relais(fabricant_compose, journal):
     return codes
 
 
+def tranches_du_relais(fabricant_compose, journal):
+    """Rend les codes de tranche que le relais du fabricant composé admettra.
+
+    ① RÔLE — Compléter `codes_du_relais` : le relais admet aussi les tranches d'une famille (« GrilleR505SabotT0 »).
+    ② CONTEXTE D'APPEL — `publier_la_branche` (table de la branche admise) ; ALIMENTER_GITHUB.codes_de_la_branche.
+    ③ ENTRÉE — `fabricant_compose` : le chemin rendu par `composer_le_fabricant` · `journal`.
+    ④ CONDITIONS D'ENTRÉE — Le dossier composé est complet ; `codes_du_relais` a admis la table.
+    ⑤ SORTIE — UNE valeur : la liste des codes de tranche (vide si le fabricant n'en a pas, ou sur tout refus).
+      [rend: 1]
+    ⑥ TRAITEMENT — LECTEUR_DES_TRANCHES dans un Python isolé (« -I -B ») ; code 0 et une liste JSON de textes → la
+      liste ; tout autre cas → [] et une ligne au journal privé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Demande de Jean-Luc du 09-12-2026 à 16h08 (utiliser les 18 places) : la note de travail-tranches-grille
+      demande GrilleR505SabotT0 … T5 ; sans cette liste, `publier_la_branche` les retirait toutes (« aucun code demandé
+      n'est dans la table de la branche »), alors que le relais de main les accepte (liste EPREUVES_DU_CIRCUIT +
+      TRANCHES_DU_CIRCUIT de « Lire la demande »). Lue par le code de main, jamais recopiée (R-708).
+    ⑨ CE QUI CLOCHE — Les définitions du fabricant s'exécutent une fois de plus. Un refus ici rend [] : les tranches
+      ne partent pas (prudent), les épreuves simples partent quand même.
+    ⑩ EFFET — Lance un processus Python.
+    ⑪ TERMINAISON — Rend la main ; borné à DELAI_S.
+      [sort: non]
+    """
+    code, sortie = lancer([sys.executable, "-I", "-B", "-c", LECTEUR_DES_TRANCHES, fabricant_compose], journal,
+                          tolere=True)
+    try:
+        codes = json.loads(sortie) if code == 0 else None
+    except ValueError:
+        codes = None
+    if not isinstance(codes, list) or not all(isinstance(c, str) for c in codes):
+        journal.ecrire(f"tranches illisibles dans le fabricant composé (code du lecteur {code})")
+        return []
+    return codes
+
+
 def controler_le_fabricant_de_main(fabricant_main, travail, journal):
     """Vérifie, une fois par passage, que le fabricant de main se charge et admet la table de MAIN.
 
@@ -627,7 +671,7 @@ def publier_la_branche(prive, base_publique, travail, branche, pointe, codes, fa
       [rend: 2]
     ⑥ TRAITEMENT — ⓪ dossier composé (`composer_le_fabricant`, table de la branche) et `codes_du_relais` ; table
       refusée → filet : dossier composé avec la table de main ; codes demandés = codes manquants que le relais
-      connaîtra ; aucun → ATTEND_INSTALLATION, rien n'est lancé ni poussé · ① worktree privé, branche locale <branche> sur <pointe> (le fabricant exige que le privé soit SUR
+      connaîtra (épreuves simples, plus les tranches de `tranches_du_relais` hors filet, 09-12-2026) ; aucun → ATTEND_INSTALLATION, rien n'est lancé ni poussé · ① worktree privé, branche locale <branche> sur <pointe> (le fabricant exige que le privé soit SUR
       la branche) · ② clone public partagé (« --shared ») de la base, lien refs/remotes/origin/HEAD du clone
       retiré (« update-ref -d --no-deref »), puis fetch LOCAL depuis la base qui recopie ses branches distantes
       (refs/remotes/origin/* → refs/remotes/origin/*, sans refspec négative), puis l'adresse GitHub remise ; sur
@@ -676,6 +720,8 @@ def publier_la_branche(prive, base_publique, travail, branche, pointe, codes, fa
         fabricant, posee = composer_le_fabricant(prive, pointe, fabricant_main, compose, False, journal)
         connus = codes_du_relais(fabricant, journal) if posee else None
         filet = connus is None
+        if not filet:   # 09-12-2026 : le relais admet aussi les tranches (`tranches_du_relais`) ; pas en filet
+            connus = connus + tranches_du_relais(fabricant, journal)
         if filet:   # Q1 en filet : la table de la branche est refusée par le fabricant de main
             shutil.rmtree(compose, ignore_errors=True)
             fabricant, posee = composer_le_fabricant(prive, pointe, fabricant_main, compose, True, journal)
