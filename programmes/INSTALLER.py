@@ -31,7 +31,7 @@ de défense.
   rendent 0) · 4 INSTALLÉ, PUBLIC EN RETARD (main poussée, mais la republication ou son contrôle a échoué : la
   commande à lancer est affichée) · 1 REFUSÉ, rien installé (RELU absent, pas de Cowork, verdict non déployable au sens
   d'ETAT_DES_TRAVAUX.est_deployable, question pour Jean-Luc dans le RELU, pointe
-  relue hors de l'histoire ou dépassée par du code, main entrée depuis la pointe relue par du code non éprouvé avec
+  relue hors de l'histoire ou dépassée par du code, base relue absente ou hors de main (R-767), main entrée depuis la pointe relue par du code non éprouvé avec
   elle (G1, G2 de `verifier_la_base_eprouvee`), preuve des épreuves absente, d'une autre pointe ou rouge, fusion
   en conflit, poussée de main refusée) · 3 RÉESSAYER (un passage tourne ou attend, A-818 ; rien n'est écrit) ·
   5 PLANTAGE (exception imprévue : l'état de main est à relire, le programme ne sait pas s'il a poussé).
@@ -101,7 +101,8 @@ def juger_le_relu(racine, branche):
       refusé (« DÉPLOYABLE APRÈS CORRECTIONS », « NON DÉPLOYABLE », « DÉPLOYABLE ? »…) ; aucune ligne « QUESTION POUR
       JEAN-LUC » hors des blocs de code (ETAT_DES_TRAVAUX.question_pour_jean_luc) ; « pointe relue <sha> » se résout, est un
       ancêtre de la pointe (sabotage M5 du relecteur : une pointe hors de l'histoire), et seuls echanges/, archives/
-      et le registre des travaux ont changé depuis ; enfin `verifier_la_base_eprouvee` (G1, G2 de la file
+      et le registre des travaux ont changé depuis ; la « base relue » du RELU est sur main et sous la pointe relue
+      (`verifier_la_base_relue`, R-767, 09-12-2026) ; enfin `verifier_la_base_eprouvee` (G1, G2 de la file
       d'intégration, 09-12-2026) : rien n'est entré sur main depuis la pointe relue qui n'ait été éprouvé avec elle.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Consigne du 20-11-2026, étape ① ; l'auteur du commit est une PROPRIÉTÉ que le texte seul ne donne
@@ -141,6 +142,7 @@ def juger_le_relu(racine, branche):
         raise L.Arret(REFUS, f"pointe relue {m.group(1)} inconnue ou hors de l'histoire de {ref}")
     if L.git(racine, "merge-base", "--is-ancestor", ref, "origin/main").returncode == 0:
         raise L.Arret(REFUS, f"{ref} est déjà dans origin/main : rien à installer")
+    verifier_la_base_relue(racine, texte, relue)   # R-767 : la relecture partait-elle de main ?
     hors = code_entre(racine, relue, ref, ecrits_sur_main=False)   # D-B : jamais un exécutable, même sous echanges/
     if hors:
         raise L.Arret(REFUS, f"{len(hors)} fichier(s) changé(s) depuis la pointe relue {relue[:12]} : {', '.join(hors[:5])}")
@@ -334,6 +336,53 @@ def verifier_l_arbre_de_la_fusion(racine, fusion, parents):
         raise L.Arret(REFUS, f"G1 : FUSION TRUQUÉE — la fusion {fusion[:12]} sur main porte {len(ajoute)} fichier(s) "
                              f"qui comptent comme du code et que la fusion automatique de ses parents n'a pas "
                              f"({', '.join(ajoute[:3])}) : jamais éprouvé")
+
+
+def verifier_la_base_relue(racine, texte, relue, officielle="origin/main"):
+    """R-767 — la relecture de Cowork partait-elle d'un commit DÉJÀ sur main ? Lève Arret(1) sinon.
+
+    ① RÔLE — Rendre vérifiable par programme que la pointe relue a été relue DEPUIS main : la différence relue
+      (« git diff <base relue>..<pointe relue> ») contient alors tout ce que la version ajoute à main, code des
+      versions amont compris.
+    ② CONTEXTE D'APPEL — `juger_le_relu`, après la pointe relue, avant les gardes G1 et G2.
+    ③ ENTRÉE — `racine` : le clone privé (fetch fait) · `texte` : le RELU lu à la pointe de la branche · `relue` : la
+      pointe relue (40 caractères) · `officielle` : la référence de main (« origin/main »).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Rien ; lève Arret(REFUS) dans chacun des cas de ⑥.
+      [rend: rien]
+    ⑥ TRAITEMENT — Les lignes « base relue : <sha de 40 caractères> » du RELU (ETAT_DES_TRAVAUX.MOTIF_BASE_RELUE, le
+      seul motif) : aucune → refus ; plusieurs valeurs différentes → refus ; inconnue du clone → refus ; pas
+      ancêtre de `officielle` AU MOMENT D'INSTALLER → refus « version amont non installée ou relecture partielle » ;
+      pas ancêtre de la pointe relue → refus (la différence relue ne serait pas celle de la version).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — DÉCISION DE JEAN-LUC du 09-12-2026 à 19h06, ses mots : « Oui si l'expert le recommande, et que tu
+      inscrives cette règle au bon endroit en autoportant », sur la proposition du superviseur n°4 : le défaut D-A
+      (une version 2 empilée sur une version 1 refusée, relue depuis la version 1, faisait entrer sur main le code
+      de la version 1 jamais relu) n'était fermé que par une consigne, rien ne garantissait que Cowork relise depuis
+      main ; son RELU du 09-12-2026 à 15h54 citait « git diff b8d7e0d6..pointe ». Une base relue qui est un ancêtre
+      de main et de la pointe relue prouve, par l'histoire, que la différence relue couvre tout ce que la version
+      ajoute à main. Cas F18 à F21 de tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py.
+    ⑨ CE QUI CLOCHE — La ligne est DÉCLARÉE par Cowork : le programme vérifie qu'elle est cohérente avec l'histoire,
+      pas que Cowork a vraiment lu cette différence (filet, comme l'auteur « cowork » du commit). Une base plus
+      ancienne que nécessaire passe (la différence relue est alors plus large, jamais plus étroite).
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main, ou lève Arret.
+      [sort: non]
+    """
+    bases = sorted(set(E.MOTIF_BASE_RELUE.findall(texte)))
+    if not bases:
+        raise L.Arret(REFUS, "R-767 : le RELU ne porte pas de ligne « base relue : <sha de 40 caractères> » — la "
+                             "relecture ne dit pas depuis quel commit elle a lu")
+    if len(bases) > 1:
+        raise L.Arret(REFUS, f"R-767 : le RELU porte {len(bases)} bases relues différentes : {', '.join(b[:12] for b in bases)}")
+    base = bases[0]
+    if L.git(racine, "cat-file", "-e", base + "^{commit}").returncode != 0:
+        raise L.Arret(REFUS, f"R-767 : base relue {base[:12]} inconnue du clone")
+    if L.git(racine, "merge-base", "--is-ancestor", base, officielle).returncode != 0:
+        raise L.Arret(REFUS, f"R-767 : base relue {base[:12]} absente de {officielle} — version amont non installée "
+                             f"ou relecture partielle : relire depuis « git merge-base origin/main origin/<branche> »")
+    if L.git(racine, "merge-base", "--is-ancestor", base, relue).returncode != 0:
+        raise L.Arret(REFUS, f"R-767 : base relue {base[:12]} hors de l'histoire de la pointe relue {relue[:12]}")
 
 
 def verifier_la_base_eprouvee(racine, relue, officielle="origin/main"):

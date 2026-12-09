@@ -573,7 +573,7 @@ def preuve(m, code, pointe, sortie=0, passage=9500, texte=None):
 
 
 def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, avant_relu=None, ranger=None, tete="",
-         branche="travail-x"):
+         branche="travail-x", base=None):
     """Pousse un RELU sur travail-x, comme Cowork (ou un autre), et au besoin un changement avant ou après lui.
 
     ① RÔLE — Préparer une installation. ② CONTEXTE D'APPEL — Les cas I.
@@ -582,7 +582,9 @@ def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, ava
       commité avant le RELU (comme la note réécrite par LIVRER), ou None · `ranger` : un programme rangé en archives/
       APRÈS le RELU (« git mv », relecture de Cowork D-2), ou None · `tete` : des lignes écrites entre l'en-tête et le
       titre du verdict (lot INSTFIX : une « QUESTION POUR JEAN-LUC » en tête du RELU), ou "" · `branche` : la
-      version relue (« travail-x » ; une autre pour la file d'intégration, cas F, 09-12-2026).
+      version relue (« travail-x » ; une autre pour la file d'intégration, cas F, 09-12-2026) · `base` : la ligne
+      « base relue » (R-767) — None : « git merge-base origin/main HEAD » du relecteur, comme la consigne de Cowork ;
+      "" : aucune ligne ; un texte : écrit tel quel.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la pointe relue écrite.
       [rend: 1]
@@ -600,9 +602,12 @@ def relu(m, verdict="DÉPLOYABLE", auteur="cowork", pointe=None, apres=None, ava
         subprocess.run(["git", "commit", "-q", "-am", "note de LIVRER"], cwd=w, env=m.env)
     entete = tete
     tete = m.git(w, "rev-parse", "HEAD").strip()
+    if base is None:
+        base = m.git(w, "merge-base", "origin/main", "HEAD").strip()
+    ligne_base = f"base relue : {base}\n" if base else ""
     with open(os.path.join(w, "echanges", "RELU.md"), "w") as f:
         f.write(f"DÉCIDÉ · Rôle : porter la relecture du travail soumis.\n\nRELU PAR : Cowork · branche {branche} · "
-                f"pointe relue {pointe or tete}\n{entete}\n## VERDICT : {verdict}\n")
+                f"pointe relue {pointe or tete}\n{ligne_base}{entete}\n## VERDICT : {verdict}\n")
     env = dict(m.env, GIT_AUTHOR_NAME=auteur, GIT_COMMITTER_NAME=auteur)
     subprocess.run(["git", "add", "-A"], cwd=w, env=env)
     subprocess.run(["git", "commit", "-q", "-m", "RELU"], cwd=w, env=env)
@@ -1231,7 +1236,10 @@ def cas_de_la_file(progs, source):
       → 1 ; F16 preuve jouée avant l'ajout de echanges/outil.py, relecture après → 1 (pas « même code ») ; F17 note
       « aucune » et un travail qui n'ajoute que echanges/outil.py → 1 (N-3). Simplification du 09-12-2026 (--amont
       retiré) : F15 la version 1 jugée NON DÉPLOYABLE, la version 2 empilée sur elle, relue DEPUIS MAIN, s'installe
-      → 0, et main porte les deux lots : le code de la 1 est entré relu avec la 2.
+      → 0, et main porte les deux lots : le code de la 1 est entré relu avec la 2. R-767 (décision de Jean-Luc du
+      09-12-2026 à 19h06), la base relue du RELU : F18 absente → 1 ; F19 version 2 relue depuis la pointe de la
+      version 1 non installée (P2/P3 du relecteur neuf) → 1 ; F20 base = « git merge-base origin/main HEAD » → 0 ;
+      F21 base inconnue du clone → 1. F1 (version 1 installée, puis version 2 relue avec une base sur main) → 0.
     ⑦ UNITÉ — — ⑧ POURQUOI — R-731 : chaque garde a un cas qui la fait rougir et un cas vert qu'elle ne bloque pas.
     ⑨ CE QUI CLOCHE — Les épreuves longues sont des preuves posées à la main (`preuve`), comme les cas I.
     ⑩ EFFET — Mondes jetables. ⑪ TERMINAISON — Rend la main.
@@ -1252,12 +1260,31 @@ def cas_de_la_file(progs, source):
         preuve(m, "CircuitPublic", jouee, passage=passage)
         preuve(m, "GardeFou", jouee, passage=passage + 1)
 
-    for nom in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F12b", "F13", "F14", "F7bis", "F15", "F16", "F17"):
+    for nom in ("F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F12b", "F13", "F14", "F7bis", "F15", "F16", "F17",
+                "F18", "F19", "F20", "F21"):
         if not choisi(nom):
             continue
         m = Monde(source, progs, **({"liste": "- aucune", "fichier_change": "echanges/outil.py"} if nom == "F17" else {}))
         try:
-            if nom in ("F7bis", "F16", "F17"):   # D-B : un exécutable sous echanges/, dans la queue d'une version
+            if nom in ("F18", "F19", "F20", "F21"):   # R-767 : la base relue, écrite par Cowork dans son RELU
+                if nom == "F19":   # P2/P3 du relecteur neuf : version 2 relue DEPUIS la version 1, non installée
+                    pousser(m, "travail-y", {"programmes/CODE_B.py": "B = 1\n"}, depuis="travail-x", message="lot B")
+                    branche = "travail-y"
+                    base = m.git(m.prive, "merge-base", "travail-x", "travail-y").strip()
+                else:
+                    branche = "travail-x"
+                    base = {"F18": "", "F20": None, "F21": "0123456789abcdef0123456789abcdef01234567"}[nom]
+                prouver(m, branche, 9500)
+                relu(m, branche=branche, base=base)
+                c, s, a, p = installer(m, branche)
+                if nom == "F20":
+                    ok = c == 0 and p != a
+                else:
+                    ok = c == 1 and p == a and {"F18": "ne porte pas de ligne « base relue",
+                                                "F19": "version amont non installée",
+                                                "F21": "inconnue du clone"}[nom] in s
+                detail = f"{nom} : code {c} · main {'bougée' if p != a else 'intacte'}" + ("" if ok else " · " + s[-400:])
+            elif nom in ("F7bis", "F16", "F17"):   # D-B : un exécutable sous echanges/, dans la queue d'une version
                 if nom == "F16":   # la preuve jouée AVANT l'ajout, la relecture APRÈS : même code ? non
                     prouver(m, "travail-x", 9500)
                     pousser(m, "travail-x", {"echanges/outil.py": "X = 1\n"}, message="outil dans les échanges")
@@ -1949,6 +1976,12 @@ SABOTAGES = (
     ("DBc « aucune » cru avec un exécutable sous echanges/", "INSTALLER.py",
      "    return code_entre(racine, base.stdout.strip(), relue, ecrits_sur_main=False)\n",
      "    return L.code_change_par(racine, relue)\n"),
+    # R-767 (décision de Jean-Luc du 09-12-2026 à 19h06) : la base relue
+    ("BR0 base relue jamais contrôlée", "INSTALLER.py",
+     "    verifier_la_base_relue(racine, texte, relue)   # R-767", "    pass   # R-767"),
+    ("BR1 base relue non confrontée à main", "INSTALLER.py",
+     '    if L.git(racine, "merge-base", "--is-ancestor", base, officielle).returncode != 0:\n',
+     "    if False:\n"),
     ("G5a conflit de code tranché par le programme", "INSTALLER.py",
      "all(c.startswith(NOTES_REECRITES_PAR_CHAQUE_VERSION) for c in chemins)", "True"),
     ("G5b conflit de notes jamais résolu", "INSTALLER.py",

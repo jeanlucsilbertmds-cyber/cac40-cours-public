@@ -76,6 +76,12 @@ MOTIF_POINTE_RELUE = re.compile(r"(?i)pointe relue\W{0,12}([0-9a-f]{7,40})")
 # La seule valeur de verdict qui s'installe, avec ou sans la liste des défauts acceptés d'office (A-1057) ; lue par
 # `est_deployable`, le seul juge (R-708).
 MOTIF_DEPLOYABLE = re.compile(r"^DÉPLOYABLE(\s*\(\s*(?i:défauts acceptés)\s*:\s*(?i:règle) A-1057\s*[—–-]\s*[^()\s][^()]*\))?$")
+# La BASE RELUE (R-767, décision de Jean-Luc du 09-12-2026 à 19h06) : la ligne exacte « base relue : <sha de 40
+# caractères> » que Cowork écrit dans l'en-tête de chaque RELU — le commit DEPUIS lequel il a relu
+# (« git diff <base>..<pointe relue> », <base> = « git merge-base origin/main origin/<branche> »). Mise en forme
+# Markdown tolérée autour (puce, gras, code), le reste de la ligne non. Lue par INSTALLER.verifier_la_base_relue ;
+# écrite ici une seule fois, à côté des autres motifs du RELU (R-708).
+MOTIF_BASE_RELUE = re.compile(r"(?im)^[\s>*_`-]*base relue\s*:\s*[*_`]*([0-9a-f]{40})[*_`]*\s*$")
 # Une question laissée à Jean-Luc par le relecteur (A-1057 ①) ; lue par `question_pour_jean_luc`.
 MOTIF_QUESTION = re.compile(r"(?i)^[\s#*_-]*QUESTION POUR JEAN-LUC\b")
 # HORS DU CODE : ce que le relecteur et l'auteur écrivent sans changer le programme éprouvé (la note, le RELU, les

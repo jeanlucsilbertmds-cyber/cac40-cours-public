@@ -1623,8 +1623,11 @@ def empiler_les_versions(lots, officielle="main", prefixe="travail-", change=Non
       relue depuis sa version amont (« --amont » de la boucle de check, retiré le même jour), la version 2 faisait
       entrer sur main le code de la version 1 que personne n'avait relu, dès que la version 1 était refusée. Effet :
       le code d'un lot amont est relu plusieurs fois, et deux verdicts peuvent différer ; le plus récent fait foi
-      pour le code qu'il couvre. Une suite possible, pour relire moins sans risque : la « base relue », écrite par la
-      boucle, reportée par Cowork dans son RELU, et vérifiée par INSTALLER comme ancêtre de origin/main (BACKLOG).
+      pour le code qu'il couvre. FAIT le 09-12-2026 (R-767, décision de Jean-Luc à 19h06 : « Oui si l'expert le
+      recommande, et que tu inscrives cette règle au bon endroit en autoportant ») : Cowork écrit dans chaque RELU la
+      ligne « base relue : <sha> » (git merge-base origin/main origin/<branche>), et INSTALLER refuse une base absente
+      ou qui n'est pas sur main (`verifier_la_base_relue`) — la relecture depuis main se vérifie, elle ne se croit
+      plus. « --amont » reste retiré.
     · POURQUOI SANS RISQUE — Seulement avec les verrous du superviseur (avis du 09-12-2026, vérifié dans le code),
       codés dans programmes/INSTALLER.py, `verifier_la_base_eprouvee` (VERIFIER_LA_BASE_EPROUVEE) : G1 — chaque fusion
       entrée sur main depuis la pointe relue apporte un code CONTENU dans la pointe relue (sinon, par exemple quand la
@@ -1731,6 +1734,8 @@ def empiler_les_versions(lots, officielle="main", prefixe="travail-", change=Non
                        "la pointe relue fait refuser l'installation",
                        "G3 (BOUCLE_DE_CHECK.py --branche) : une boucle de check par version, en parallèle ; chaque "
                        "version relue DEPUIS MAIN (le code des lots amont est relu avec elle)",
+                       "R-767 (INSTALLER.verifier_la_base_relue) : le RELU porte « base relue : <sha> », un commit déjà "
+                       "sur main ; sinon l'installation est refusée",
                        "installation dans l'ordre de la file, une à la fois ; aucune n'est rejouée si rien n'a changé"]}
 
 
