@@ -240,6 +240,7 @@ def prouver_les_epreuves(racine, relue):
 
 
 CLE_DE_LA_TOLERANCE = "code_1_tolere_si_la_sortie_porte"   # clé d'une entrée de tests/LANCEMENT_DES_EPREUVES.json
+CLE_DU_PREFIXE = "code_1_tolere_ligne_jugee"   # le début de la ligne jugée ; seule la DERNIÈRE qui commence ainsi compte
 
 
 def code_1_tolere(racine, entree, code, passage, res):
@@ -253,8 +254,9 @@ def code_1_tolere(racine, entree, code, passage, res):
       `res` : le RESULTAT.json lu.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : vrai seulement si (a) le code de sortie vaut EXACTEMENT 1, (b) l'entrée déclare
-      CLE_DE_LA_TOLERANCE (un motif), (c) la SORTIE.txt du MÊME passage, lue à la source, porte une ligne qui
-      correspond à ce motif ; faux dans tout autre cas (code 2, 3, 4…, aucune clé, motif invalide, sortie illisible).
+      CLE_DE_LA_TOLERANCE (un motif) et CLE_DU_PREFIXE (le début de la ligne jugée), (c) dans la SORTIE.txt du MÊME
+      passage, lue à la source, la DERNIÈRE ligne NON VIDE commence par ce préfixe et correspond au motif (G-11 : un
+      BILAN recopié plus haut ne compte pas ; superviseur du 09-12-2026 : une trace imprimée après le BILAN refuse) ; faux dans tout autre cas (code 2, 3, 4…, aucune clé, motif invalide, sortie illisible).
       [rend: 1]
     ⑥ TRAITEMENT — Lit origin/epreuves-longues/<passage>/<code>:rapports/epreuves_longues/<passage>/<code>/SORTIE.txt ;
       cherche le motif ligne par ligne (re.search, ancré par le motif lui-même).
@@ -269,8 +271,8 @@ def code_1_tolere(racine, entree, code, passage, res):
       [sort: non]
     """
     import re
-    if res.get("code_de_sortie") != 1 or not isinstance(entree, dict):
-        return False
+    if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or not isinstance(entree, dict):
+        return False   # G-13 : « true » de JSON vaut 1 en Python, il ne doit pas passer pour un code 1
     motif = entree.get(CLE_DE_LA_TOLERANCE)
     if not isinstance(motif, str) or not motif:
         return False
@@ -281,7 +283,13 @@ def code_1_tolere(racine, entree, code, passage, res):
     lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
     if lu.returncode != 0:
         return False
-    return any(rx.search(ligne) for ligne in lu.stdout.splitlines())
+    prefixe = entree.get(CLE_DU_PREFIXE)
+    if not isinstance(prefixe, str) or not prefixe:
+        return False
+    non_vides = [ligne for ligne in lu.stdout.splitlines() if ligne.strip()]
+    # G-11 et superviseur du 09-12-2026 : seule la DERNIÈRE ligne non vide de la sortie est jugée ; elle doit commencer
+    # par le préfixe et correspondre au motif — une trace d'exception imprimée APRÈS un bon BILAN fait refuser.
+    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None
 
 
 def passages_en_cours(racine):
