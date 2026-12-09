@@ -770,6 +770,37 @@ def _paris():
         return dt.timezone.utc
 
 
+def lignes_en_panne(racine, recu, C):
+    """Les lignes NON ÉPROUVÉES parce qu'un de leurs cas n'a PAS PU se jouer — et non faute de protocole.
+
+    ① RÔLE — Défaut G-10 du RELU de Cowork du 09-12-2026 (03h52) : « NON ÉPROUVÉE » mêle deux choses, un cas qui ne
+      sait pas encore se jouer seul (protocole absent, état prévu, A-1348) et un cas qui ne PEUT PLUS se jouer (délai,
+      code autre que 0 et 1, neutralisation impossible). Le second cache une régression ; le bilan le compte à part.
+    ② CONTEXTE D'APPEL — `main`, pour la ligne BILAN, que lit INSTALLER.code_1_tolere (A-1353).
+    ③ ENTRÉE — `racine` · `recu` : le reçu rendu par `prouver` · `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des identifiants en panne.
+      [rend: 1]
+    ⑥ TRAITEMENT — une ligne NON_ÉPROUVÉE, avec fonction et épreuve, dont un cas a « mord » None pour une raison qui
+      n'est PAS celle que `_protocole` rend pour son épreuve (recalculée ici : elle ne dépend que des fichiers).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une propriété (la raison n'est pas un refus de protocole), pas une liste de messages de panne : une
+      panne d'une forme nouvelle est comptée d'office.
+    ⑨ CE QUI CLOCHE — Une ligne sans fonction ou sans épreuve n'est pas une panne (elle n'a jamais tourné).
+    ⑩ EFFET — Lit des fichiers d'épreuves.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    G = controleur()
+    pannes = []
+    for ident, e in recu["lignes"].items():
+        if e["verdict"] != "NON_ÉPROUVÉE" or not G._liste(e["fonction"]) or not G._liste(e["epreuve"]):
+            continue
+        if any(c["mord"] is None and c["pourquoi"] != _protocole(racine, c["epreuve"], C) for c in e["cas"]):
+            pannes.append(ident)
+    return pannes
+
+
 def main():
     """La ligne de commande.
     ① RÔLE — ② du programme.
@@ -817,14 +848,21 @@ def main():
         print("PROUVER_LES_LIGNES_BRANCHEES : LE PROUVEUR N'A PAS PU TOURNER (%s) : %s" % (type(ex).__name__, ex))
         sys.exit(3)
     v = [e["verdict"] for e in recu["lignes"].values()]
+    pannes = lignes_en_panne(racine, recu, C)
     print("DÉPÔT : %s identique avant et après le passage" % recu["depot"]["controle"])
-    print("BILAN : %d ligne(s) éprouvée(s) · %d PROUVÉE(S) · %d REFUSÉE(S) · %d NON ÉPROUVÉE(S) — portée %s"
-          % (len(v), v.count("PROUVÉE"), v.count("REFUSÉE"), v.count("NON_ÉPROUVÉE"),
-             recu["portee"] if recu["portee"] == "TOUTES" else ",".join(recu["portee"])))
+    if pannes:
+        print("EN PANNE : %s" % ", ".join(sorted(pannes)))
     if opts.get("imprimer"):
         print(C.MARQUES_DU_RECU_IMPRIME[0])
         print(json.dumps(recu, ensure_ascii=False, indent=1, sort_keys=True))
         print(C.MARQUES_DU_RECU_IMPRIME[1])
+    # Le BILAN est la DERNIÈRE ligne imprimée (superviseur du 09-12-2026) : une exception survenue après lui (reçu
+    # imprimé, marques) ne peut plus laisser un bon BILAN suivi d'une trace ; INSTALLER exige qu'il soit la dernière
+    # ligne non vide de la sortie.
+    print("BILAN : %d ligne(s) éprouvée(s) · %d PROUVÉE(S) · %d REFUSÉE(S) · %d NON ÉPROUVÉE(S) — portée %s · "
+          "%d EN PANNE" % (len(v), v.count("PROUVÉE"), v.count("REFUSÉE"), v.count("NON_ÉPROUVÉE"),
+                           recu["portee"] if recu["portee"] == "TOUTES" else ",".join(recu["portee"]), len(pannes)),
+          flush=True)
     sys.exit(0 if v and all(x == "PROUVÉE" for x in v) else 1)
 
 

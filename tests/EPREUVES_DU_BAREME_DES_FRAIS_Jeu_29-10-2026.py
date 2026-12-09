@@ -281,6 +281,12 @@ CHEMINS_EPROUVES = {"pnl_net", "jouer_une_entree", "_c5e10_sortie", "cloturer", 
 APPELS_DE_FRAIS = {"frais_aller_retour", "frais_ordre", "pnl_net", "cout_d_un_ordre"}
 # Les fonctions qui chiffrent des frais et qu'une AUTRE épreuve garde, nommée ici avec le cas qui rougirait.
 EPROUVES_AILLEURS = {
+    # 07-12-2026 (A-1352, AFF-6) : la comparaison à l'achat-conservation du CAC 40 dividendes réinvestis chiffre le
+    # courtage d'un achat et d'une vente par `cout_d_un_ordre` (instrument « etf »). Elle est gardée par le lot A des
+    # affichages, cas A6 : son attendu 5 767,97 € est calculé à la main AVEC 309,12 € de frais (150,00 + 0,15 % ×
+    # 106 077,09) ; tout changement du chiffrage des frais déplace ce montant et rougit A6.
+    ("AFFICHER_LE_VERDICT.py", "afficher_l_achat_conservation"): "tests/EPREUVES_DU_LOT_A_AFFICHAGES_Jeu_03-12-2026.py, "
+                                       "cas A6 (5 767,97 € dont 309,12 € de frais) et son sabotage S08",
     ("JOUER_LES_VERSIONS.py", "main"): "tests/EPREUVES_DE_LA_MOULINETTE_Mar_20-10-2026.py, cas « témoin étiqueté d'un "
                                        "autre barème » (la taxe payée de part et d'autre, C15) et ses sabotages C15",
     # 21-11-2026 : posée par le contrat de stratégie (38bec5772, A-923). Elle ne CHIFFRE aucun frais : elle demande à

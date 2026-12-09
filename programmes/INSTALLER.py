@@ -192,8 +192,8 @@ def prouver_les_epreuves(racine, relue):
       absente, vide ou nom sans code → refus). Pour chaque code : chaque branche
       origin/epreuves-longues/<passage>/<CODE> ; son RESULTAT.json ; on garde ceux dont « pointe_jouee » porte le même
       code que la pointe relue (`meme_code`) ; le passage le plus récent (numéro le plus grand) fait foi ; son
-      « code_de_sortie » doit valoir 0 (sabotage M6 du relecteur). Aucun résultat retenu → refus (M1 : une épreuve
-      absente n'est jamais verte).
+      « code_de_sortie » doit valoir 0 (sabotage M6 du relecteur), ou 1 quand `code_1_tolere` le prouve (décision de
+      Jean-Luc du 07-12-2026). Aucun résultat retenu → refus (M1 : une épreuve absente n'est jamais verte).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Consigne du 20-11-2026 au soir, point A : « La note écrite par le Chat ne fait JAMAIS foi ».
     ⑨ CE QUI CLOCHE — La LISTE des épreuves vient de la note à la pointe relue (relue par Cowork) ; seuls les
@@ -206,7 +206,8 @@ def prouver_les_epreuves(racine, relue):
     table = L.git(racine, "show", f"{relue}:{L.TABLE}")
     if note.returncode != 0 or table.returncode != 0:
         raise L.Arret(REFUS, f"note ou table des épreuves illisible à la pointe relue {relue[:12]}")
-    codes, sans, etat = L.codes_a_jouer(note.stdout, json.loads(table.stdout).get("epreuves_longues", {}),
+    table_lue = json.loads(table.stdout).get("epreuves_longues", {})
+    codes, sans, etat = L.codes_a_jouer(note.stdout, table_lue,
                                         L.constantes_du_fabricant(racine).get("forme_de_tranche"))
     if etat in ("absente", "vide") or sans:
         raise L.Arret(REFUS, f"la note relue ne dit pas quoi jouer (section {etat}, sans code : {', '.join(sans) or '—'})")
@@ -232,10 +233,63 @@ def prouver_les_epreuves(racine, relue):
             raise L.Arret(REFUS, f"aucune preuve GitHub pour {code} sur le code relu {relue[:12]} "
                                  f"(RESULTAT.json absent, ou d'une autre pointe)")
         passage, res = max(retenus, key=lambda x: x[0])
-        if res.get("code_de_sortie") != 0:
+        if res.get("code_de_sortie") != 0 and not code_1_tolere(racine, table_lue.get(code), code, passage, res):
             raise L.Arret(REFUS, f"{code} : code {res.get('code_de_sortie')} au passage {passage} (RESULTAT.json)")
         prouves.append((code, passage))
     return prouves
+
+
+CLE_DE_LA_TOLERANCE = "code_1_tolere_si_la_sortie_porte"   # clé d'une entrée de tests/LANCEMENT_DES_EPREUVES.json
+CLE_DU_PREFIXE = "code_1_tolere_ligne_jugee"   # le début de la ligne jugée ; seule la DERNIÈRE qui commence ainsi compte
+
+
+def code_1_tolere(racine, entree, code, passage, res):
+    """Une épreuve rendant le code 1 est-elle quand même PROUVÉE, parce que SA PROPRE SORTIE dit qu'elle n'a rien refusé ?
+
+    ① RÔLE — Décision de Jean-Luc du 07-12-2026 à 18h52 (« 2 ») : le prouveur des lignes de la grille rend 1 tant
+      qu'une ligne reste NON ÉPROUVÉE (A-1348), même quand il n'en REFUSE aucune ; ce 1 normal bloquait toute
+      installation. Retirer l'épreuve de la liste a été refusé (affaiblir une vérification) : la règle s'écrit ici.
+    ② CONTEXTE D'APPEL — `prouver_les_epreuves`, seulement quand le code de sortie n'est pas 0.
+    ③ ENTRÉE — `racine` · `entree` : l'entrée de la table À LA POINTE RELUE (dict ou None) · `code` · `passage` ·
+      `res` : le RESULTAT.json lu.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai seulement si (a) le code de sortie vaut EXACTEMENT 1, (b) l'entrée déclare
+      CLE_DE_LA_TOLERANCE (un motif) et CLE_DU_PREFIXE (le début de la ligne jugée), (c) dans la SORTIE.txt du MÊME
+      passage, lue à la source, la DERNIÈRE ligne NON VIDE commence par ce préfixe et correspond au motif (G-11 : un
+      BILAN recopié plus haut ne compte pas ; superviseur du 09-12-2026 : une trace imprimée après le BILAN refuse) ; faux dans tout autre cas (code 2, 3, 4…, aucune clé, motif invalide, sortie illisible).
+      [rend: 1]
+    ⑥ TRAITEMENT — Lit origin/epreuves-longues/<passage>/<code>:rapports/epreuves_longues/<passage>/<code>/SORTIE.txt ;
+      cherche le motif ligne par ligne (re.search, ancré par le motif lui-même).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une PROPRIÉTÉ déclarée par l'épreuve elle-même dans la table relue, jamais le nom d'une épreuve
+      écrit ici : renommer l'épreuve ne change pas la règle. La note du Chat ne fait toujours pas foi : le motif vient
+      de la table à la pointe relue, la sortie vient de GitHub.
+    ⑨ CE QUI CLOCHE — Le motif est déclaré par celui qui écrit la table : un motif trop large tolère trop. La table est
+      relue par Cowork comme tout le reste.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import re
+    if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or not isinstance(entree, dict):
+        return False   # G-13 : « true » de JSON vaut 1 en Python, il ne doit pas passer pour un code 1
+    motif = entree.get(CLE_DE_LA_TOLERANCE)
+    if not isinstance(motif, str) or not motif:
+        return False
+    try:
+        rx = re.compile(motif)
+    except re.error:
+        return False
+    lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
+    if lu.returncode != 0:
+        return False
+    prefixe = entree.get(CLE_DU_PREFIXE)
+    if not isinstance(prefixe, str) or not prefixe:
+        return False
+    non_vides = [ligne for ligne in lu.stdout.splitlines() if ligne.strip()]
+    # G-11 et superviseur du 09-12-2026 : seule la DERNIÈRE ligne non vide de la sortie est jugée ; elle doit commencer
+    # par le préfixe et correspondre au motif — une trace d'exception imprimée APRÈS un bon BILAN fait refuser.
+    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None
 
 
 def passages_en_cours(racine):

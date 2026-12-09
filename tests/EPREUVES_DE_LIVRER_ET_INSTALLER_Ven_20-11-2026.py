@@ -545,7 +545,7 @@ def pointe_de(m, ref="travail-x"):
     return m.git(m.prive, "rev-parse", ref).strip()
 
 
-def preuve(m, code, pointe, sortie=0, passage=9500):
+def preuve(m, code, pointe, sortie=0, passage=9500, texte=None):
     """Pousse au privé nu une branche de résultat epreuves-longues/<passage>/<code>, comme le circuit.
 
     ① RÔLE — Donner à INSTALLER une preuve GitHub sans GitHub. ② CONTEXTE D'APPEL — Les cas I.
@@ -564,6 +564,9 @@ def preuve(m, code, pointe, sortie=0, passage=9500):
     os.makedirs(base)
     with open(os.path.join(base, "RESULTAT.json"), "w") as f:
         json.dump({"code_epreuve": code, "code_de_sortie": sortie, "duree_secondes": 1, "pointe_jouee": pointe}, f)
+    if texte is not None:  # 09-12-2026 : la SORTIE.txt du passage, lue par INSTALLER.code_1_tolere
+        with open(os.path.join(base, "SORTIE.txt"), "w", encoding="utf-8") as f:
+            f.write(texte)
     m.git(w, "add", "-A")
     m.git(w, "commit", "-q", "-m", "resultat")
     m.git(w, "push", "-q", m.prive, f"HEAD:refs/heads/epreuves-longues/{passage}/{code}")
@@ -860,6 +863,22 @@ def cas_installer(progs, source):
         preuve(m, "CircuitPublic", jouee)
         preuve(m, "GardeFou", jouee, sortie=sortie_gf)
 
+    BILAN_SANS_REFUS = ("BILAN : 86 ligne(s) éprouvée(s) · 63 PROUVÉE(S) · 0 REFUSÉE(S) · 23 NON ÉPROUVÉE(S) — "
+                        "portée TOUTES · 0 EN PANNE\n")   # la VRAIE ligne du passage 47806104848 (R-732), plus le
+    # compte des pannes ajouté le 09-12-2026 (G-10 du RELU de Cowork)
+    BILAN_UN_REFUS = BILAN_SANS_REFUS.replace("63 PROUVÉE(S) · 0 REFUSÉE(S)", "62 PROUVÉE(S) · 1 REFUSÉE(S)")
+
+    def prouveur(sortie, texte):
+        """Preuve de CircuitPublic (0) et de ProuverLesLignes (`sortie`, `texte`). ① RÔLE — Régler I42 à I45 (décision
+        de Jean-Luc du 07-12-2026, « 2 »). ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — `sortie` · `texte`. ④ — ⑤ SORTIE —
+        UNE valeur : le réglage. [rend: 1] ⑥ TRAITEMENT — `preuve` deux fois. ⑦ — ⑧ — ⑨ — ⑩ — ⑪ TERMINAISON — Rend la
+        main. [sort: non]"""
+        def regler(m):
+            jouee = pointe_de(m)
+            preuve(m, "CircuitPublic", jouee)
+            preuve(m, "ProuverLesLignes", jouee, sortie=sortie, texte=texte)
+        return regler
+
     def hors_histoire(m):
         """Un commit de même arbre que travail-x, hors de son histoire, joué et relu. ① RÔLE — Régler I8.
         ② CONTEXTE D'APPEL — I8. ③ ENTRÉE — `m`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien]
@@ -1059,12 +1078,36 @@ def cas_installer(progs, source):
         ("I41", 1, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1)",
                              "tete": "QUESTION POUR JEAN-LUC : le lot allonge donnees/sources_indice/INDICE_CAC40.csv "
                                      "sans inscrire sa nouvelle empreinte\n"}),
+        # Décision de Jean-Luc du 07-12-2026 à 18h52 (« 2 ») : un code 1 n'est toléré que si l'entrée de la table
+        # le déclare ET que la SORTIE du même passage porte la ligne déclarée (INSTALLER.code_1_tolere).
+        ("I42", 0, prouveur(1, "début\n" + BILAN_SANS_REFUS), {}),
+        ("I43", 1, prouveur(1, BILAN_UN_REFUS), {}),
+        ("I44", 1, prouveur(2, BILAN_SANS_REFUS), {}),
+        ("I45", 1, lambda m: (preuve(m, "CircuitPublic", pointe_de(m)),
+                              preuve(m, "GardeFou", pointe_de(m), sortie=1, texte=BILAN_SANS_REFUS)), {}),
+        ("I46", 1, prouveur(1, None), {}),
+        # RELU de Cowork du 09-12-2026 sur 76c08ee37 : G-10, G-11, G-12, G-13.
+        ("I47", 1, prouveur(1, BILAN_SANS_REFUS.replace("portée TOUTES", "portée E5-BAREME,AFF-6")), {}),
+        ("I48", 1, prouveur(1, "déroulé recopié : " + BILAN_SANS_REFUS + BILAN_UN_REFUS), {}),
+        ("I48b", 1, prouveur(1, BILAN_SANS_REFUS + BILAN_UN_REFUS), {}),
+        ("I48c", 0, prouveur(1, BILAN_UN_REFUS + BILAN_SANS_REFUS), {}),
+        ("I49", 1, prouveur(1, BILAN_SANS_REFUS.replace("0 EN PANNE", "1 EN PANNE")), {}),
+        ("I50", 1, prouveur(1, BILAN_SANS_REFUS.replace("63 PROUVÉE(S)", "0 PROUVÉE(S)")), {}),
+        ("I51", 1, prouveur(True, BILAN_SANS_REFUS), {}),
+        ("I52", 1, prouveur(1, BILAN_SANS_REFUS + "Traceback (most recent call last):\nValueError: reçu\n"), {}),
+        ("I52b", 0, prouveur(1, BILAN_SANS_REFUS + "\n\n"), {}),
     )
     mondes = {"I14": {"liste": "- aucune"}, "I15": {"liste": "- aucune", "code_change": False},
               "I18": {"liste": "- aucune", "code_change": False},
               "I14b": {"liste": "- aucune", "fichier_change": "etudes/outils/OUTIL.py"},
               "I15b": {"liste": "- aucune", "fichier_change": "archives/\u00e9t\u00e9.md"},
-              "I20": {"fabricant_dans_main": True}}
+              "I20": {"fabricant_dans_main": True},
+              "I42": {"liste": "- `CircuitPublic`\n- `ProuverLesLignes`"},
+              "I43": {"liste": "- `CircuitPublic`\n- `ProuverLesLignes`"},
+              "I44": {"liste": "- `CircuitPublic`\n- `ProuverLesLignes`"},
+              "I46": {"liste": "- `CircuitPublic`\n- `ProuverLesLignes`"}}
+    for _n in ("I47", "I48", "I48b", "I48c", "I49", "I50", "I51", "I52", "I52b"):
+        mondes[_n] = {"liste": "- `CircuitPublic`\n- `ProuverLesLignes`"}
     for nom, attendu, regler, kw in cas:
         if not choisi(nom):
             continue
@@ -1565,7 +1608,24 @@ SABOTAGES = (
      '    if not relue or L.git(racine, "merge-base", "--is-ancestor", relue, ref).returncode != 0:',
      '    if not relue:'),
     ("M6 code non nul de RESULTAT.json ignoré", "INSTALLER.py",
-     '        if res.get("code_de_sortie") != 0:', '        if False:'),
+     '        if res.get("code_de_sortie") != 0 and not code_1_tolere(racine, table_lue.get(code), code, passage, res):',
+     '        if False:'),
+    # 09-12-2026, décision de Jean-Luc du 07-12-2026 (« 2 ») : la tolérance du code 1 et ses trois gardes.
+    ("TOL1 tout code non nul toléré", "INSTALLER.py",
+     '    if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or not isinstance(entree, dict):',
+     '    if not isinstance(entree, dict):'),
+    ("TOL2 la sortie n'est plus lue", "INSTALLER.py",
+     '    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None',
+     '    return True'),
+    ("TOL4 toute ligne du préfixe suffit (G-11)", "INSTALLER.py",
+     '    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None',
+     '    return any(rx.search(x) for x in non_vides)'),
+    ("TOL5 un vrai JSON passe pour 1 (G-13)", "INSTALLER.py",
+     '    if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or',
+     '    if res.get("code_de_sortie") != 1 or'),
+    ("TOL3 tolérance sans clé déclarée", "INSTALLER.py",
+     '    motif = entree.get(CLE_DE_LA_TOLERANCE)',
+     '    motif = entree.get(CLE_DE_LA_TOLERANCE) or "."; entree = dict(entree, **{CLE_DU_PREFIXE: "BILAN : "})'),
     ("P1 plantage lu comme refus (INSTALLER)", "INSTALLER.py",
      "un plantage n'est jamais lu comme un refus\n            code = PLANTAGE",
      "un plantage n'est jamais lu comme un refus\n            code = REFUS"),

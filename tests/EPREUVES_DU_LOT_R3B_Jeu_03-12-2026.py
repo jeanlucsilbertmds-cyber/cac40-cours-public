@@ -301,7 +301,7 @@ def cas_ac1(racine):
     [rend: 2] ⑥ appeler l'afficheur. ⑦ —. ⑧ A-210, A-315, A-1231. ⑨ —. ⑩ —. ⑪ rend la main. [sort: non]"""
     AV = module(racine, "AFFICHER_LE_VERDICT", "aff_ac1")
     e, v, c, r = AV.afficher_l_achat_conservation({}, {})
-    return e == "INCONNU" and v is None and c is None and "PX1GR absente" in r, "%s %s %s" % (e, v, r[:80])
+    return e == "INCONNU" and v is None and c is None and "absentes des mesures" in r, "%s %s %s" % (e, v, r[:80])
 
 
 CAS = [("SA1", cas_sa1), ("PU1", cas_pu1), ("VO1", cas_vo1), ("SD1", cas_sd1), ("AC1", cas_ac1)]
@@ -338,8 +338,8 @@ SABOTAGES = [
      "    couvertes = sum(len(g) for g in groupes) + sum(sans)\n", "    couvertes = sum(len(g) for g in groupes)\n",
      ["SD1"]),
     ("R11", "AFF-6 invente un chiffre", "AFFICHER_LE_VERDICT.py",
-     "    return INCONNU, None, None, RAISON_SERIE_PX1GR_ABSENTE\n",
-     "    return MONTRE, 0.0, None, RAISON_SERIE_PX1GR_ABSENTE\n", ["AC1"]),
+     "        return INCONNU, None, None, \"INCONNU — période ou opérations absentes des mesures\"\n",
+     "        return MONTRE, 0.0, None, \"\"\n", ["AC1"]),
 ]
 
 

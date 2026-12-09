@@ -313,31 +313,97 @@ def afficher_le_pire_cas_en_argent(rendu, mesures):
 # validée le 15-08-2026 : « PX1GR est la bonne référence » ; A-315 ; tri des questions du 03-12-2026, ligne 8, A-1231),
 # la SÉRIE n'est pas au dépôt (recherche du 03-12-2026 dans donnees/ et etudes/ : aucun fichier de données ne porte
 # « PX1GR », « CAC 40 GR » ni « dividendes réinvestis » ; donnees/sources_indice/INDICE_CAC40.csv est l'indice des COURS).
-RAISON_SERIE_PX1GR_ABSENTE = ("INCONNU — série PX1GR absente : la source est tranchée (CAC 40 GR d'Euronext, PX1GR ; "
-                              "A-210, A-315, A-1231), sa série 2000-2026 n'est pas au dépôt — à relever par Cowork "
-                              "(note du lot R3B) ; rien n'est inventé")
+
+def lire_px1gr_mensuel(racine=None):
+    """La série MENSUELLE de l'indice CAC 40 dividendes réinvestis (PX1GR), lue dans les fichiers du contrat.
+    ① RÔLE — fournir à AFF-6 les clôtures mensuelles de l'indice avec dividendes (A-1352) ·
+    ② `afficher_l_achat_conservation` ; l'épreuve du lot A des affichages ·
+    ③ `racine` : le dossier du dépôt (None : le parent de ce fichier) ·
+    ④ les fichiers de `C.SERIES_PX1GR_MENSUELLES`, exports Investing (en-tête « Date,Cours,… ») ·
+    ⑤ UNE valeur : {« AAAA-MM » : clôture du mois (float)} ; lève ValueError si deux fichiers disent deux valeurs pour
+    un même mois
+    [rend: 1] ·
+    ⑥ lire chaque ligne datée « AAAA-MM-01 », convertir « 15.436,40 » en 15436.40, confronter les mois en double ·
+    ⑦ points d'indice ·
+    ⑧ une série écrite à un seul endroit (R-708) ; un désaccord entre fichiers est une panne, jamais un choix ·
+    ⑨ la ligne du mois EN COURS n'est pas une clôture : c'est l'appelant qui l'écarte ·
+    ⑩ lit des fichiers ·
+    ⑪ rend la main ou lève
+    [sort: non]"""
+    import csv
+    racine = racine or os.path.dirname(ICI)
+    serie = {}
+    for rel in C.SERIES_PX1GR_MENSUELLES:
+        with open(os.path.join(racine, rel), encoding="utf-8-sig", newline="") as f:
+            for ligne in csv.reader(f):
+                if not ligne or len(ligne[0]) != 10 or not ligne[0][:4].isdigit():
+                    continue
+                mois, cours = ligne[0][:7], float(ligne[1].replace(".", "").replace(",", "."))
+                if mois in serie and serie[mois] != cours:
+                    raise ValueError("PX1GR : %s vaut %s et %s selon les fichiers" % (mois, serie[mois], cours))
+                serie[mois] = cours
+    return serie
 
 
-def afficher_l_achat_conservation(rendu, mesures):
-    """⑥ La comparaison à l'achat-conservation du CAC 40, dividendes réinvestis, frais compris — INCONNU, série absente.
-    ① RÔLE — AFF-6 (A-1088, A-783) ·
-    ② `afficher_le_verdict` ·
-    ③ — (`rendu` et `mesures` non lus) ·
+def _mois_precedent(mois):
+    """« AAAA-MM » → le mois d'avant. ⑤ UNE valeur, « AAAA-MM »."""
+    a, m = int(mois[:4]), int(mois[5:7])
+    return "%04d-%02d" % ((a - 1, 12) if m == 1 else (a, m - 1))
+
+
+def afficher_l_achat_conservation(rendu, mesures, serie=None, aujourd_hui=None):
+    """⑥ La comparaison à l'achat-conservation du CAC 40, dividendes réinvestis, frais compris — une INFORMATION.
+    ① RÔLE — AFF-6 (A-1088, A-783, A-1352) : ce qu'auraient rapporté 100 000 € placés dans l'indice avec dividendes
+    sur la même période que la stratégie, à côté de ce que la stratégie a rapporté ; rôle AFFICHE, ne décide jamais ·
+    ② `afficher_le_verdict` ; l'épreuve du lot A des affichages ·
+    ③ `rendu` non lu · `mesures` : « periode » (début, fin « AAAA-MM-JJ ») et « ops » (champ « net », euros) ·
+    `serie` : {mois : clôture} (None : `lire_px1gr_mensuel()`) · `aujourd_hui` : « AAAA-MM-JJ » (None : la date du jour) ·
     ④ — ·
-    ⑤ QUATRE valeurs : INCONNU, None, None,
-    RAISON_SERIE_PX1GR_ABSENTE
+    ⑤ QUATRE valeurs : MONTRE, {gain_strategie_eur, gain_achat_conservation_eur, indice_achat, mois_achat,
+    indice_vente, mois_vente, frais_eur, precision}, None, "" ; ou INCONNU, None, None, la raison
     [rend: 4] ·
-    ⑥ rendre INCONNU avec la raison ·
-    ⑦ — ·
-    ⑧ la source n'est plus une question
-    (A-210 décision 4 : « PX1GR est la bonne référence » ; A-315 : « l'officiel viendra ensuite » ; tri A-1231) ; c'est
-    la DONNÉE qui manque : un état clair, jamais un chiffre inventé ·
-    ⑨ la ligne AFF-6 de la grille reste NON BRANCHÉE
-    tant que la série n'est pas versée et lue ici ·
-    ⑩ aucun ·
+    ⑥ achat à la clôture du mois PRÉCÉDANT le début (le dernier cours connu avant d'entrer), vente à la clôture du
+    mois de la fin ; 100 000 € × (vente / achat − 1), moins le courtage d'un achat et d'une vente lus par
+    `MODULE_POSITIONS.cout_d_un_ordre` (instrument « etf », barème REEL) ; le gain de la stratégie est la somme des
+    « net » de ses opérations ·
+    ⑦ euros ; points d'indice ·
+    ⑧ point ⑥ de la loi R-505 v2 : « cette comparaison montre en plus l'argent qui dort entre deux trades, choix de
+    placement et non preuve » ; la série est mensuelle (A-1352) : les bornes tombent à la fin d'un mois, jamais au
+    jour exact — l'écart est déclaré dans « precision » ·
+    ⑨ approximation mensuelle des deux bornes, d'au plus un mois chacune ; un mois de fin non clos (le mois en cours)
+    rend INCONNU ·
+    ⑩ lit la série si elle n'est pas fournie ·
     ⑪ rend la main
     [sort: non]"""
-    return INCONNU, None, None, RAISON_SERIE_PX1GR_ABSENTE
+    import datetime
+    import MODULE_POSITIONS as MP
+    periode = (mesures or {}).get("periode")
+    ops = (mesures or {}).get("ops")
+    if not periode or not periode[0] or not periode[1] or ops is None:
+        return INCONNU, None, None, "INCONNU — période ou opérations absentes des mesures"
+    aujourd_hui = aujourd_hui or datetime.date.today().isoformat()
+    mois_achat, mois_vente = _mois_precedent(periode[0][:7]), periode[1][:7]
+    if mois_vente >= aujourd_hui[:7]:
+        return INCONNU, None, None, "INCONNU — le mois de fin %s n'est pas clos" % mois_vente
+    try:
+        serie = lire_px1gr_mensuel() if serie is None else serie
+    except (OSError, ValueError) as e:
+        return INCONNU, None, None, "INCONNU — série PX1GR illisible : %s" % e
+    if mois_achat not in serie or mois_vente not in serie:
+        return INCONNU, None, None, ("INCONNU — PX1GR sans clôture pour %s ou %s (série du %s au %s)"
+                                     % (mois_achat, mois_vente, min(serie), max(serie)))
+    achat, vente = serie[mois_achat], serie[mois_vente]
+    mise = 100000.0
+    fin_valeur = mise * vente / achat
+    frais = sum(MP.cout_d_un_ordre("PX1GR", d, sens, m, instrument="etf")["courtage"]
+                for d, sens, m in ((periode[0], "achat", mise), (periode[1], "vente", fin_valeur)))
+    comparaison = {"gain_strategie_eur": round(sum(float(o["net"]) for o in ops), 2),
+              "gain_achat_conservation_eur": round(fin_valeur - mise - frais, 2),
+              "indice_achat": achat, "mois_achat": mois_achat, "indice_vente": vente, "mois_vente": mois_vente,
+              "frais_eur": round(frais, 2),
+              "precision": "série mensuelle : achat à la clôture de %s, vente à la clôture de %s (période %s → %s)"
+                           % (mois_achat, mois_vente, periode[0], periode[1])}
+    return MONTRE, comparaison, None, ""
 
 
 def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
