@@ -5272,3 +5272,166 @@ SERIES_PX1GR_MENSUELLES = (
     "donnees/sources_indice/investing_PX1GR_mensuel_06-12-2026/PX1GR_mensuel_2000-01_2020-12.csv",
     "donnees/sources_indice/investing_PX1GR_mensuel_06-12-2026/PX1GR_mensuel_2020-01_2026-12.csv",
 )
+
+# LES CIRCUITS GITHUB ET LA BRANCHE main — QUI EMPÊCHE UNE INSTALLATION (règle A-818, assouplie le 09-12-2026).
+# Règle A-818 (Jean-Luc, 15-11-2026 à 15h42) : INSTALLER n'installait que si AUCUN passage GitHub ne tournait ni
+# n'attendait, au dépôt public comme au privé. Décision de Jean-Luc du 09-12-2026 à 17h23, « Alors c'est oui », à la
+# proposition du Chat : A-818 ne bloque plus que pour le CIRCUIT DU SOIR et la CERTIFICATION, plus pour les passages
+# d'épreuves. Raison : à 17h06, l'installation de travail-tranches-grille (DÉPLOYABLE) avait été refusée « ARRÊT (code 3)
+# — 3 passage(s) en cours » alors que ce n'étaient que des « Epreuves longues d'un tenant », dont chaque tâche joue une
+# pointe fixée d'avance : une installation ne change rien à ce qu'elles jouent.
+# LA PROPRIÉTÉ, en une phrase : un passage EMPÊCHE l'installation si son circuit LIT ou POUSSE main (au privé, ou au
+# public que REPUBLIER pousse juste après) ailleurs qu'à la pointe fixée à son départ ; il NE L'EMPÊCHE PAS si toutes
+# ses tâches travaillent sur une pointe figée et ne poussent que sur des branches autres que main.
+# ET SUR UNE VERSION EN ATTENTE SEULEMENT : un passage toléré ici bloque quand même s'il tourne sur main (ou toute branche
+# qui ne commence pas par « travail- ») — superviseur R-759 du 09-12-2026, voir INSTALLER.classer_un_passage.
+# POURQUOI UNE TABLE ET PAS LA SEULE LECTURE DE LA FICHE : ce qu'un programme Python lancé par une fiche fait de main ne
+# se lit pas dans la fiche. Le classement est donc DÉCLARÉ ici,
+# entrée par entrée, avec sa preuve ; et `ecarts_d_un_circuit_a_pointe_figee` VÉRIFIE sur le texte de la fiche chaque
+# entrée déclarée non bloquante (tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py, famille K, qui rougit aussi
+# si une fiche du dépôt, du fabricant ou de circuits_publics_a_installer/ n'est pas classée ici).
+# Clé : (dépôt, fichier de la fiche) ; dépôt « public » ou « prive » — INSTALLER cherche par le FICHIER (« path » du
+# passage rendu par l'API de GitHub). « nom » : le « name: » de la fiche, pour le lecteur (confronté par l'épreuve K1).
+# Un fichier absent d'ici BLOQUE (prudence, R-734). Relevé du Chat du 09-12-2026, preuves ligne par ligne sur le public à a40a317 et le privé à
+# 088932382 (numéros de ligne de ces versions-là).
+import re as _re   # module sans import en tête : comme les fonctions plus haut, sous le nom _re
+DEPOT_DES_CIRCUITS_PUBLIC, DEPOT_DES_CIRCUITS_PRIVE = "public", "prive"
+CIRCUITS_ET_MAIN = {
+    (DEPOT_DES_CIRCUITS_PUBLIC, "circuit_du_soir.yml"): {
+        "nom": "Circuit du soir", "bloque": True,
+        "raison": "nommé par la décision du 09-12-2026 ; le job « collecte » reclone le privé SANS ref (l.140-145, "
+                  "donc main au départ du job, pas du passage) et pousse sur main à plusieurs pas (l.210-391), dont "
+                  "un « git push » nu sans pull (l.261)"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "certifier_la_version.yml"): {
+        "nom": "Certifier la version", "bloque": True,
+        "raison": "nommé par la décision du 09-12-2026 ; « ref: main » (l.59), « git fetch -q origin main » puis "
+                  "lecture des certificats partiels à la pointe de main (l.316-317), « pull --rebase origin main » "
+                  "et poussée sur main (l.220, 339, 366)"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "epreuves_longues.yml"): {
+        "nom": "Epreuves longues d'un tenant", "bloque": False,
+        "raison": "le job « preparer » clone la version demandée une fois (ref: inputs.version, l.85) et fixe sa "
+                  "pointe (sha, l.184) ; « jouer » clone le privé à cette pointe (ref: needs.preparer.outputs.sha, "
+                  "l.217) et le vérifie (l.296) ; la seule poussée va sur epreuves-longues/<passage>/<code> (l.363)"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "series_longues.yml"): {
+        "nom": "Series longues de sabotages", "bloque": False,
+        "raison": "même forme que les épreuves longues : « preparer » fixe la pointe (ref: inputs.version l.158, sha "
+                  "l.302) ; « jouer » et « rassembler » clonent needs.preparer.outputs.sha (l.330, 494) et le vérifient "
+                  "(l.394, 592) ; poussées sur series-longues/<passage>/… seulement (l.463, 671), lecture des seules "
+                  "branches des parts (l.520)"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "demande_de_serie.yml"): {
+        "nom": "Demande de serie (relais)", "bloque": False,
+        "raison": "ne clone pas le privé et ne pousse rien : il lit le commit public qui l'a lancé (checkout l.42, "
+                  "fetch-depth 2) et appuie sur un bouton (gh workflow run, l.281-290) ; un circuit qu'il lance est "
+                  "classé pour lui-même quand il tourne (la certification lancée par une demande « examen » bloque)"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "alimenter_github.yml"): {
+        "nom": "Alimenter GitHub", "bloque": True,
+        "raison": "« git clone » du privé SANS branche (l.61 : main au moment du clone) ; ALIMENTER_GITHUB.py publie "
+                  "au public avec le fabricant de main et lit refs/remotes/origin/main (programme l.628-629) : une "
+                  "installation suivie de REPUBLIER change main sous ses pieds (prudence : il LIT main)"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "publication_automatique.yml"): {
+        "nom": "Publication automatique des versions en attente", "bloque": True,
+        "raison": "fiche de circuits_publics_a_installer/, NON INSTALLÉE au public le 09-12-2026 ; « git clone » du "
+                  "privé SANS branche (l.53 : main) pour publier les versions en attente (prudence : il LIT main)"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "essai_archives_web.yml"): {
+        "nom": "Essai archives du web", "bloque": True,
+        "raison": "posée à la main au public (absente du privé) ; checkout du privé sans ref (l.18-20 : main) puis "
+                  "« git pull -q --rebase && git push -q » (l.34) : pousse sur main"},
+    (DEPOT_DES_CIRCUITS_PUBLIC, "telecharger_consensus_archive.yml"): {
+        "nom": "Telecharger le consensus archive", "bloque": True,
+        "raison": "posée à la main au public (absente du privé) ; checkout du privé sans ref (l.24-26 : main) puis "
+                  "« git pull -q --rebase && git push -q » (l.43) : pousse sur main"},
+    (DEPOT_DES_CIRCUITS_PRIVE, "collecte_abc.yml"): {
+        "nom": "Collecte ABC Bourse", "bloque": True,
+        "raison": "modèle du circuit du soir : « git pull --rebase origin main && git push » (l.84, 243, 292, 438), "
+                  "« git push » nu (l.162)"},
+    (DEPOT_DES_CIRCUITS_PRIVE, "collecte_consensus.yml"): {
+        "nom": "Relevé du consensus EasyBourse", "bloque": True,
+        "raison": "« git pull --rebase origin main && git push » (l.51) : pousse sur main"},
+    (DEPOT_DES_CIRCUITS_PRIVE, "comparer_google_abc.yml"): {
+        "nom": "Comparer Google et ABC", "bloque": True,
+        "raison": "« git pull --rebase origin main && git push » (l.63) : pousse sur main"},
+    (DEPOT_DES_CIRCUITS_PRIVE, "rattrapage_du_matin.yml"): {
+        "nom": "Rattrapage du matin", "bloque": True,
+        "raison": "relance la collecte sur la branche par défaut (« gh workflow run collecte_abc.yml --ref "
+                  "default_branch », l.50) : il déclenche une poussée sur main"},
+    (DEPOT_DES_CIRCUITS_PRIVE, "certifier.yml"): {
+        "nom": "Certifier la version", "bloque": True,
+        "raison": "ne pousse pas (checkout du commit du passage, l.43 ; CERTIFIER_LA_VERSION.py sans git push) et ne "
+                  "tourne plus (quota du privé) ; classé BLOQUANT parce qu'il porte le nom de la certification que la "
+                  "décision du 09-12-2026 nomme (la règle la plus stricte prime)"},
+}
+
+# Les motifs de `ecarts_d_un_circuit_a_pointe_figee`, chacun avec la VRAIE ligne qui l'a calibré (R-732).
+# « ref: main » (certifier_la_version.yml l.59) ; « origin main », « origin/main », « refs/heads/main » (circuit_du_soir.yml
+# l.114, certifier_la_version.yml l.316) ; la branche par défaut (rattrapage_du_matin.yml l.50).
+MOTIF_DE_MAIN_NOMMEE = _re.compile(r"(?:\bref:\s*[\"']?main\b|\borigin[ /]main\b|refs/heads/main\b|"
+                                   r"--ref\s+[\"']?main\b|default_branch)")
+# Une COMMANDE git et sa sous-commande : « git », ses options (« -C <dossier> », « -c <clé=valeur> », « -q »…, un
+# tableau « "${A[@]}" »), puis le mot de la sous-commande. Calibré sur « git "${A[@]}" fetch » (series_longues.yml l.520)
+# et sur un cas qui doit ÉCHOUER : « le clone du depot prive » dans un message (epreuves_longues.yml l.112), qui n'est pas
+# une commande « clone ».
+MOTIF_D_UNE_COMMANDE_GIT = _re.compile(r"\bgit(?:\s+(?:-[Cc]\s+\S+|-\S+|\"\$\{?\w+(?:\[@\])?\}?\"))*\s+([a-z-]+)\b")
+# Où finit une commande dans une ligne de shell.
+FIN_D_UNE_COMMANDE = _re.compile(r"\s*(?:;|&&|\|\||\||\bthen\b|$)")
+REF_D_UNE_POINTE_FIGEE = _re.compile(r"^\s*ref:\s*\$\{\{\s*(?:needs\.[A-Za-z0-9_-]+\.outputs\.sha|inputs\.version)\s*\}\}\s*$")
+
+
+def ecarts_d_un_circuit_a_pointe_figee(texte):
+    """Rend ce qui, dans le texte d'une fiche de circuit, contredit « toutes ses tâches travaillent sur une pointe figée
+    et ne poussent pas sur main ».
+
+    ① RÔLE — Vérifier sur la fiche elle-même chaque circuit que CIRCUITS_ET_MAIN déclare non bloquant (décision de
+      Jean-Luc du 09-12-2026 à 17h23, A-818).
+    ② CONTEXTE D'APPEL — L'épreuve tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py (famille K), sur les fiches
+      du dépôt, de circuits_publics_a_installer/ et du fabricant.
+    ③ ENTRÉE — `texte` : le texte entier d'une fiche `.github/workflows/*.yml`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des écarts « l.<n> <motif> : <ligne> » ; vide si rien ne contredit.
+      [rend: 1]
+    ⑥ TRAITEMENT — Lignes de commentaire (« # » en tête) sautées. Chaque ligne passe les MOTIFS_DE_MAIN_DANS_UNE_FICHE.
+      Chaque pas « uses: actions/checkout » qui porte « repository: » (un AUTRE dépôt que celui du passage, cloné à la
+      branche par défaut s'il n'a pas de ref) doit porter une ligne « ref: » de la forme REF_D_UNE_POINTE_FIGEE ; le
+      pas s'étend jusqu'à la première ligne non vide dont le retrait n'est pas plus grand que celui de son tiret.
+    ⑦ UNITÉ — Numéros de ligne comptés à partir de 1.
+    ⑧ POURQUOI — Décision du 09-12-2026, mot pour mot : « Alors c'est oui » (A-818 ne bloque plus que pour le circuit
+      du soir et la certification, plus pour les passages d'épreuves) ; la raison vérifiée par le Chat : « chaque tâche
+      clone le privé à une pointe fixée (ref: needs.preparer.outputs.sha) […] une installation ne change rien à ce
+      qu'elle joue ». Une déclaration qui n'est pas vérifiée sur la fiche finirait par mentir.
+    ⑨ CE QUI CLOCHE — Lecture de texte, pas de YAML : une branche passée par une variable (« $BRANCHE » valant main)
+      ou ce que fait un programme Python lancé par la fiche n'est pas vu. « ref: ${{ inputs.version }} » est admis ici
+      parce qu'il fixe la pointe du job de préparation, mais il N'ADMET PAS main : une épreuve ou une série sur main
+      encore en attente clonerait le main d'après l'installation et tomberait (pointe demandée ≠ pointe actuelle,
+      epreuves_longues.yml l.111 ; code public ≠ privé, l.142 — superviseur R-759 du 09-12-2026). Ce cas est fermé par
+      la BRANCHE du passage : INSTALLER.classer_un_passage ne tolère un circuit à pointe figée que sur « travail-… ».
+      Un circuit déclaré BLOQUANT n'est pas vérifié ici : bloquer de trop n'est jamais dangereux.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    lignes = texte.splitlines()
+    ecarts = []
+    for i, ligne in enumerate(lignes, 1):
+        if ligne.lstrip().startswith("#"):
+            continue
+        if MOTIF_DE_MAIN_NOMMEE.search(ligne):
+            ecarts.append(f"l.{i} main nommée comme référence : {ligne.strip()[:120]}")
+        for m in MOTIF_D_UNE_COMMANDE_GIT.finditer(ligne):
+            reste = ligne[m.end():]
+            reste = reste[:FIN_D_UNE_COMMANDE.search(reste).start()]
+            if m.group(1) == "clone":
+                ecarts.append(f"l.{i} clone sans pointe (main au moment du clone) : {ligne.strip()[:120]}")
+            elif m.group(1) == "push" and ":refs/heads/" not in reste:
+                ecarts.append(f"l.{i} poussée sans destination « <commit>:refs/heads/<branche> » : {ligne.strip()[:120]}")
+    for i, ligne in enumerate(lignes):
+        m = _re.match(r"^(\s*)-\s+uses:\s*actions/checkout@", ligne)
+        if not m:
+            continue
+        tiret = len(m.group(1))
+        pas = []
+        for suite in lignes[i + 1:]:
+            if suite.strip() and len(suite) - len(suite.lstrip(" ")) <= tiret:
+                break
+            pas.append(suite)
+        if any(_re.match(r"^\s*repository:", s) for s in pas) and not any(REF_D_UNE_POINTE_FIGEE.match(s) for s in pas):
+            ecarts.append(f"l.{i + 1} clone d'un autre dépôt sans « ref: » de pointe figée : {ligne.strip()}")
+    return ecarts
