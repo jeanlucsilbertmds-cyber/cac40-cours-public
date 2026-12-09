@@ -74,6 +74,13 @@ l'historique (« git log ») rend le code de git, et le certificateur tourne ave
 inconnue (« sans-git ») → 2 · S48 la même épreuve qu'en S46, le certificateur lancé avec GIT_DIR vers l'enveloppe : le
 plafond n'y peut rien, la vérification de la copie doit la refuser → 1 · S49 un certificateur saboté dont la copie sans
 .git oublie donnees/ : la vérification de l'empreinte de l'arbre doit la refuser → 1.
+LE LANCEMENT « --saboter » SE DÉDUIT DE L'ARBRE (A-1356, décision de Jean-Luc du 09-12-2026 à 22h51) : S50 une
+épreuve qui ne connaît que « --saboter-la-correction » (et rend 2 sur tout autre argument) ne reçoit aucun lancement
+« --saboter » → 0 · S51 une épreuve qui lit `"--saboter" in sys.argv` garde son lancement (elle y rend 3) → 1 · S52 la
+même par argparse, `add_argument("--saboter")` → 1 · S53 une épreuve où « --saboter » n'est qu'un argument de
+sous-processus (cas réel : LOT_D, ligne 451) ne reçoit aucun lancement (elle rendrait 2) → 0 · S54 le mode
+« --saboter » de QUAND_JOUER_PARTOUT (sa fonction `jouer_tous_les_sabotages`, lue dans le vrai fichier) : aucun
+sabotage joué → 1, tous mordent → 0, un ne mord pas → 1 ; et sa garde « aucun joué » retirée, aucun joué → 0.
 
 LES SABOTAGES (avec --saboter) : chaque correction du certificateur est retirée, une à la fois, dans une copie ; l'épreuve
 qui la surveille DOIT changer de résultat. Une épreuve qui reste verte quand on retire ce qu'elle teste n'est pas une
@@ -372,6 +379,47 @@ def en_depot_git(dossier):
 SANS_GIT_EXIGE = ("import os, sys\nCOPIE_DE_CERTIFICATION = {valeur!r}\n"
                   "sys.exit(1 if os.path.lexists(os.path.join(sys.argv[1], '.git')) else 0)\n")
 GIT_ATTENDU = "import os, sys\nsys.exit(0 if os.path.isdir(os.path.join(sys.argv[1], '.git')) else 1)\n"
+# S50 à S53 : des épreuves factices qui lisent (ou non) « --saboter »
+SEULEMENT_LA_CORRECTION = ("import sys\nif len(sys.argv) > 2 and sys.argv[2] != '--saboter-la-correction':\n"
+                           "    print('USAGE')\n    sys.exit(2)\n")
+LIT_SABOTER = "import sys\nif '--saboter' in sys.argv:\n    sys.exit(3)\n"
+LIT_SABOTER_PAR_ARGPARSE = ("import argparse\np = argparse.ArgumentParser()\np.add_argument('racine')\n"
+                            "p.add_argument('--saboter', action='store_true')\nimport sys\n"
+                            "sys.exit(3 if p.parse_args().saboter else 0)\n")
+SABOTER_EN_SOUS_PROCESSUS = ("import subprocess, sys\nif len(sys.argv) > 2:\n    sys.exit(2)\n"
+                             "subprocess.run([sys.executable, '-c', 'pass', '--saboter'], check=True, timeout=60)\n")
+QUAND_JOUER = os.path.join(DEPOT, "tests", "EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py")
+
+
+def mode_saboter_de_quand_jouer(texte):
+    """Rend ce que la fonction `jouer_tous_les_sabotages` de `texte` dit sur trois jeux : (aucun, tous mordent, un non).
+
+    ① RÔLE — Éprouver le mode « --saboter » de QUAND_JOUER_PARTOUT sans jouer ses sabotages (8 × 582 s).
+    ② CONTEXTE D'APPEL — `cas`, S54.
+    ③ ENTRÉE — `texte` : le texte de l'épreuve QUAND_JOUER_PARTOUT (vrai, ou saboté par le cas).
+    ④ CONDITIONS D'ENTRÉE — Le texte définit `jouer_tous_les_sabotages(racine, noms, lancer_un=None)`.
+    ⑤ SORTIE — UNE valeur : le triplet des codes rendus.
+      [rend: 1]
+    ⑥ TRAITEMENT — la fonction seule est tirée de l'arbre et exécutée (sans les imports lourds de l'épreuve), avec un
+      `lancer_un` factice : code 0 = mord.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1356 : un mode « --saboter » qui ne joue rien doit être rouge.
+    ⑨ CE QUI CLOCHE — Le lancement réel des sous-processus n'est pas éprouvé ici.
+    ⑩ EFFET — Écrit à l'écran (les lignes de la fonction), capturées.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import ast as _ast, contextlib, io as _io
+    f = next(n for n in _ast.parse(texte).body if isinstance(n, _ast.FunctionDef)
+             and n.name == "jouer_tous_les_sabotages")
+    ns = {"os": os, "sys": sys}
+    exec(compile(_ast.Module(body=[f], type_ignores=[]), "quand_jouer", "exec"), ns)
+    with contextlib.redirect_stdout(_io.StringIO()):
+        return (ns["jouer_tous_les_sabotages"]("x", [], lambda n: (0, "")),
+                ns["jouer_tous_les_sabotages"]("x", ["A", "B"], lambda n: (0, "")),
+                ns["jouer_tous_les_sabotages"]("x", ["A", "B"], lambda n: (1 if n == "B" else 0, "")))
+
+
 LIT_L_HISTORIQUE = ("import subprocess, sys\nCOPIE_DE_CERTIFICATION = 'sans_git'\n"
                     "r = subprocess.run(['git', '-C', sys.argv[1], 'log', '-1'], capture_output=True, timeout=60)\n"
                     "sys.exit(1 if r.returncode else 0)\n")
@@ -435,6 +483,24 @@ def cas(nom, cert, tmp):
                '{"epreuves": {}, "delais": {"tests/EPREUVE_LENTE.py": {"secondes": 60}}}\n')
         c = certifier(cert, racine)
         return e == 0 and c == 0, f"référence {e}, épreuve de 8 s sous un délai déclaré de 60 s : {c} (attendu 0 puis 0)"
+    if nom == "S54":
+        texte = open(QUAND_JOUER, encoding="utf-8").read()
+        vrai = mode_saboter_de_quand_jouer(texte)
+        garde = "    return 0 if noms and mordent == len(noms) else 1\n"
+        if texte.count(garde) != 1:
+            raise ValueError("S54 : la garde « aucun joué » de QUAND_JOUER_PARTOUT est introuvable")
+        sabote = mode_saboter_de_quand_jouer(texte.replace(garde, "    return 0 if mordent == len(noms) else 1\n"))
+        return (vrai == (1, 0, 1) and sabote[0] == 0,
+                f"aucun / tous mordent / un ne mord pas : {vrai} (attendu (1, 0, 1)) ; garde retirée, aucun : "
+                f"{sabote[0]} (attendu 0)")
+    if nom in ("S50", "S51", "S52", "S53"):
+        racine = fabriquer(tmp)
+        ecrire(racine, "tests/EPREUVE_DU_LANCEMENT.py", {"S50": SEULEMENT_LA_CORRECTION, "S51": LIT_SABOTER,
+                                                         "S52": LIT_SABOTER_PAR_ARGPARSE,
+                                                         "S53": SABOTER_EN_SOUS_PROCESSUS}[nom])
+        c = certifier(cert, racine, "--ecrire-la-reference")
+        attendu = {"S50": 0, "S51": 1, "S52": 1, "S53": 0}[nom]
+        return c == attendu, f"écriture de la référence (l'épreuve jouée) : {c} (attendu {attendu})"
     if nom in ("S44", "S45", "S46", "S47", "S48", "S49"):
         if nom == "S49":   # la copie sans .git oublie donnees/ : seule la vérification de l'empreinte peut le voir
             cert = saboter_le_certificateur(tmp, cert, [(
@@ -659,7 +725,7 @@ def cas(nom, cert, tmp):
     return c == attendu, f"certification : {c} (attendu {attendu})"
 
 
-NOMS = ["Z0"] + [f"S{i}" for i in range(1, 50)]
+NOMS = ["Z0"] + [f"S{i}" for i in range(1, 55)]
 
 # Chaque correction du certificateur, retirée une à la fois : (nom, [(ancien, nouveau)], cas qui DOIT changer de résultat).
 SABOTAGES = [
@@ -749,6 +815,17 @@ SABOTAGES = [
                                             "    if False:\n        return copie, f\"l'historique reste")], "S48"),
     ("l'empreinte de l'arbre non vérifiée", [("        if empreinte_de_l_arbre(copie) != empreinte_racine:\n",
                                               "        if False:\n")], "S49"),
+    # 09-12-2026, A-1356 : le lancement « --saboter » se déduit de l'arbre
+    ("retour à la règle « sous-chaîne »", [('        elif accepte_saboter(textes[f], "tests/" + f):\n',
+                                           '        elif "--saboter" in textes[f]:\n')], "S50"),
+    ("« --saboter » jamais reconnu (sys.argv)", [("    return any(isinstance(n, ast.Constant) and n.value == \"--saboter\"",
+                                                  "    return False and any(isinstance(n, ast.Constant) and n.value == \"--saboter\"")],
+     "S51"),
+    ("« --saboter » jamais reconnu (argparse)", [("    return any(isinstance(n, ast.Constant) and n.value == \"--saboter\"",
+                                                  "    return False and any(isinstance(n, ast.Constant) and n.value == \"--saboter\"")],
+     "S52"),
+    ("les arguments de sous-processus non écartés", [("                ecartees |= {id(x) for x in ast.walk(a)}\n",
+                                                       "                ecartees |= set()\n")], "S53"),
     ("le chemin relatif à un dossier ouvert résolu par le dossier courant",
      [("                if dir_fd is not None and not os.path.isabs(nom):\n", "                if False:\n")], "S41"),
 ]

@@ -1049,6 +1049,49 @@ def lancements_des_morceaux(chemin, texte, nombre):
             for i in range(1, nombre + 1)]
 
 
+# LE LANCEMENT « --saboter » SE DÉDUIT DE L'ARBRE, PLUS DE LA SUITE DE LETTRES (A-1356, décision de Jean-Luc du
+# 09-12-2026 à 22h51, « Ok » à la petite réparation). Le certificat de main du 09-12-2026 à 09h55 portait quatre
+# lancements « --saboter » finis en code 2 en 0 s (CHAINE_C5_MOULINETTE_SUR_COPIE, MOULINETTE_Mar_20-10, LOT_D,
+# QUAND_JOUER_PARTOUT) : la suite « --saboter » n'y était que dans « --saboter-la-correction », « --saboter=<S> » ou
+# une liste passée à un sous-programme (LOT_D, ligne 451 : `subprocess.run([..., racine, "--saboter"], ...)`).
+APPELS_DE_SOUS_PROGRAMME = ("run", "Popen", "check_output", "check_call", "call")
+
+
+def accepte_saboter(texte, chemin):
+    """Dit si une épreuve lit « --saboter » sur sa propre ligne de commande, d'après l'arbre de son programme.
+
+    ① RÔLE — Décider si une épreuve de tests/ reçoit un lancement « --saboter ».
+    ② CONTEXTE D'APPEL — `lister_les_epreuves`, une fois par épreuve de tests/.
+    ③ ENTRÉE — `texte` : le texte du programme · `chemin` : son chemin, pour les messages d'erreur de syntaxe.
+    ④ CONDITIONS D'ENTRÉE — Le texte est du Python lisible ; sinon SyntaxError remonte (et `main` rend 2).
+    ⑤ SORTIE — UNE valeur : vrai si la constante EXACTE « --saboter » figure dans le programme hors des arguments
+      d'un appel nommé run, Popen, check_output, check_call ou call (APPELS_DE_SOUS_PROGRAMME) ; faux sinon.
+      [rend: 1]
+    ⑥ TRAITEMENT — parcourir l'arbre ; écarter toute constante qui vit dans les arguments (positionnels ou nommés)
+      d'un tel appel ; chercher une constante texte égale à « --saboter » parmi les autres. Les commentaires et les
+      textes explicatifs ne portent jamais la constante seule : ils ne comptent pas.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1356 (commentaire de APPELS_DE_SOUS_PROGRAMME) : « --saboter-la-correction », « --saboter=<S> »
+      ou un argument de sous-processus ne disent pas que l'épreuve lit « --saboter ». Mesuré le 09-12-2026 : seules
+      LOT_D, MOULINETTE_Mar_20-10 et CHAINE_C5_MOULINETTE_SUR_COPIE perdent leur lancement.
+    ⑨ CE QUI CLOCHE — Une épreuve qui ne lirait « --saboter » que par `startswith("--saboter")` (ou par une
+      constante bâtie, « "--sab" + "oter" ») perdrait son lancement « --saboter » sans rien dire. Une liste
+      d'arguments rangée dans une variable AVANT d'être passée à run n'est pas écartée : sa constante compte.
+      Un appel d'un autre nom qui lance un sous-programme (os.system, une fonction maison) n'est pas écarté.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève SyntaxError.
+      [sort: non]
+    """
+    arbre = ast.parse(texte, filename=chemin)
+    ecartees = set()
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Call) and getattr(n.func, "attr", getattr(n.func, "id", None)) in APPELS_DE_SOUS_PROGRAMME:
+            for a in list(n.args) + [k.value for k in n.keywords]:
+                ecartees |= {id(x) for x in ast.walk(a)}
+    return any(isinstance(n, ast.Constant) and n.value == "--saboter" and id(n) not in ecartees
+               for n in ast.walk(arbre))
+
+
 def lister_les_epreuves(copie):
     """Rend la liste des épreuves à jouer, chacune avec son dossier et ses arguments, et les épreuves non déclarées.
 
@@ -1065,7 +1108,7 @@ def lister_les_epreuves(copie):
     ⑥ TRAITEMENT — ① chaque fichier `tests/*.py` qu'aucun autre fichier de `tests/` n'IMPORTE
       (un fichier importé par d'autres est un outil d'épreuve, comme `HORLOGE_D_EPREUVE.py`)
       se lance depuis la racine avec la racine en argument, puis une seconde fois avec
-      `--saboter` si son texte l'accepte — ou, si la table la déclare dans « morceaux_de_la_nuit », une fois PAR
+      `--saboter` si son programme l'accepte (`accepte_saboter`, lecture de l'arbre, A-1356) — ou, si la table la déclare dans « morceaux_de_la_nuit », une fois PAR
       MORCEAU (`lancements_des_morceaux`, commentaire de MORCEAUX_DE_LA_NUIT) · ② les épreuves rangées dans `programmes/` se
       lancent comme la table `tests/LANCEMENT_DES_EPREUVES.json` les déclare · ③ un fichier de `programmes/` nommé
       `EPREUVES_*` ou `TESTS_*`, ou qui lit un mode d'épreuve sur sa ligne de commande, et
@@ -1100,9 +1143,9 @@ def lister_les_epreuves(copie):
         if f[:-3] in importes:
             continue
         lancements.append(["tests/" + f, ".", ["{copie}"]])
-        if "--saboter" in textes[f] and "tests/" + f in morceaux:
+        if accepte_saboter(textes[f], "tests/" + f) and "tests/" + f in morceaux:
             lancements += lancements_des_morceaux("tests/" + f, textes[f], morceaux["tests/" + f])
-        elif "--saboter" in textes[f]:
+        elif accepte_saboter(textes[f], "tests/" + f):
             lancements.append(["tests/" + f, ".", ["{copie}", "--saboter"]])
     for chemin, (dossier, arguments) in declarees.items():
         lancements.append([chemin, dossier, list(arguments)])

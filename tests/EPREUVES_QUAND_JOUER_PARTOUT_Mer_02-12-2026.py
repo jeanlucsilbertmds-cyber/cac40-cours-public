@@ -38,11 +38,14 @@ fichier maître, 2024 et après), et ajoute HAUSSE_CALME aux valeurs déclinées
       d'entrée du jugement rend INCONNU, raison « quand_jouer », sans rien préenregistrer (avant : le réglage falsifié
       était lu et entrait dans l'hypothèse du regard). Sabotage S6.
 SABOTAGES (« --saboter=<S> ») : chacun défait UNE réparation dans les programmes de la copie ; l'épreuve qu'il vise
-DOIT rougir, sinon elle est une décoration et le code est 1. Liste : SABOTAGES, plus bas.
+DOIT rougir, sinon elle est une décoration et le code est 1. Liste : SABOTAGES, plus bas. « --saboter » seul (A-1356,
+décision de Jean-Luc du 09-12-2026 à 22h51) : TOUS les sabotages, l'un après l'autre (`jouer_tous_les_sabotages`),
+une ligne « <nom> mord » ou « <nom> NE MORD PAS » chacun ; rouge si un seul ne mord pas, ou si aucun n'est joué. La
+table QUAND_JOUER (A-1317) ne change pas. Durée attendue : environ 8 × 582 s.
 
 ① RÔLE — Éprouver les réparations du lot JQUAND2.
 ② CONTEXTE D'APPEL — À la main : `python3 -B tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py <racine>
-  [--saboter=<S>]`.
+  [--saboter=<S> | --saboter]` ; le certificateur de la nuit lance « --saboter ».
 ③ ENTRÉE — `<racine>` : un clone ou worktree, jamais modifié ; `--saboter=<S>` : un nom de SABOTAGES.
 ④ CONDITIONS D'ENTRÉE — /dev/shm (ou le dossier temporaire) a la place d'une copie du dépôt ; git est installé.
 ⑤ SORTIE — UNE valeur, le code : 0 toutes vertes (sous --saboter : l'épreuve visée a rougi) · 1 une rouge (sous
@@ -325,6 +328,37 @@ def remplacer(chemin, avant, apres):
     return s
 
 
+def jouer_tous_les_sabotages(racine, noms, lancer_un=None):
+    """Joue chaque sabotage de `noms` dans un processus neuf (« --saboter=<S> ») et dit s'il mord.
+
+    ① RÔLE — Le mode « --saboter » (A-1356). ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — la racine, les noms des
+    sabotages, `lancer_un` (None : ce fichier lancé par subprocess ; une fonction (nom) → (code, sortie) pour une
+    épreuve). ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : 0 si chacun mord et qu'il y en a au moins un, 1
+    sinon. [rend: 1] ⑥ TRAITEMENT — un lancement par sabotage, l'un après l'autre ; code 0 = mord (la forme
+    « --saboter=<S> » rend 0 quand ses épreuves visées rougissent) ; une ligne par sabotage. ⑦ UNITÉ — secondes
+    (borne de 1 800 s par sabotage). ⑧ POURQUOI — A-1356 : le lancement « --saboter » de la nuit ne jouait rien (code
+    2, USAGE). ⑨ CE QUI CLOCHE — un sabotage coupé à la borne compte NE MORD PAS. ⑩ EFFET — lance des processus.
+    ⑪ TERMINAISON — bornée. [sort: non]
+    """
+    import subprocess
+    if lancer_un is None:
+        def lancer_un(nom):
+            try:
+                r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), racine, "--saboter=" + nom],
+                                   capture_output=True, text=True, timeout=1800)
+                return r.returncode, r.stdout + r.stderr
+            except subprocess.TimeoutExpired:
+                return 124, "coupé à 1 800 s"
+    mordent = 0
+    for nom in noms:
+        code, sortie = lancer_un(nom)
+        derniere = (sortie.strip().splitlines() or [""])[-1][:200]
+        print("%s %s : code %d · %s" % (nom, "mord" if code == 0 else "NE MORD PAS", code, derniere), flush=True)
+        mordent += code == 0
+    print("SABOTAGES : %d joué(s), %d mordent" % (len(noms), mordent))
+    return 0 if noms and mordent == len(noms) else 1
+
+
 def main(argv):
     """Rend le code de sortie.
 
@@ -335,6 +369,8 @@ def main(argv):
     """
     args = [a for a in argv[1:] if not a.startswith("--")]
     opts = [a for a in argv[1:] if a.startswith("--")]
+    if len(args) == 1 and opts == ["--saboter"]:
+        return jouer_tous_les_sabotages(os.path.abspath(args[0]), list(SABOTAGES))
     sab = [a.split("=", 1)[1] for a in opts if a.startswith("--saboter=")]
     if len(args) != 1 or len(opts) != len(sab) or len(sab) > 1 or (sab and sab[0] not in SABOTAGES):
         print("USAGE : %s <racine> [--saboter=<%s>]" % (argv[0], "|".join(SABOTAGES)))

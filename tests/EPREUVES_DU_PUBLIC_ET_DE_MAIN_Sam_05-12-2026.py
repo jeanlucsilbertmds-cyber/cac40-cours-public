@@ -12,8 +12,17 @@ jamais au vert sans vérification, et qu'elles-mêmes rougissent quand on retire
   la ligne « [20-Public] » de son rapport.
 ② CONTEXTE D'APPEL — À la main, avant toute livraison qui touche le maillon 20 du radar ou programmes/REPUBLIER.py :
   python3 -B tests/EPREUVES_DU_PUBLIC_ET_DE_MAIN_Sam_05-12-2026.py <racine du dépôt privé> [--saboter]
-③ ENTRÉE — La ligne de commande : la racine d'un dépôt privé (clone ou worktree, sur une branche nommée) ;
-  « --saboter » joue les sabotages au lieu des épreuves (les deux ensemble dépassent deux minutes, A-1268).
+③ ENTRÉE — La ligne de commande : la racine d'un dépôt privé (clone ou worktree, sur une branche nommée, OU détachée
+  et propre : voir RACINE DÉTACHÉE) ; « --saboter » joue les sabotages au lieu des épreuves (les deux ensemble
+  dépassent deux minutes, A-1268) ; « --seulement=S1,D2,… » restreint les sabotages joués.
+  RACINE DÉTACHÉE (A-1356, décision de Jean-Luc du 09-12-2026 à 22h51, « Ok » à la petite réparation) : la nuit,
+  la certification clone un commit précis, donc HEAD détaché, et l'épreuve s'arrêtait sur « la racine n'est pas sur
+  une branche nommée » (certificat du 09-12-2026 à 09h55, deux lancements). Sur une racine détachée, l'épreuve exige
+  une racine PROPRE (`git status --porcelain --untracked-files=no` vide), en fait un clone local au commit de HEAD
+  sur la branche BRANCHE_DE_L_EPREUVE (« version-de-l-epreuve », jamais « main » : le nom dit que c'est une copie de
+  l'épreuve), vérifie que le commit du clone est celui de la racine, et y fait tourner le fabricant ET le radar
+  (`racine_nommee`). Sinon : IMPOSSIBLE, code 2, avec sa raison, pour cette seule épreuve. L'épreuve n'exige que
+  l'ÉGALITÉ des noms de branche entre la racine et ses publics fabriqués : le nom lui-même est indifférent.
 ④ CONDITIONS D'ENTRÉE — La racine porte programmes/audit_ecosysteme.py, programmes/REPUBLIER.py,
   programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py et le fichier d'épreuve réel du cas A-1316
   (tests/EPREUVES_DE_LA_BOUCLE_DE_CHECK_Ven_16-10-2026.py) ; git est installé.
@@ -33,6 +42,11 @@ jamais au vert sans vérification, et qu'elles-mêmes rougissent quand on retire
   sur E1 et E4 (sinon code 2) :
   S1 l'appel du maillon retiré → E1 doit rougir ; S2 le code 1 compté comme égal → E1 doit rougir ; S3 un code
   inattendu compté comme égal (vert par défaut) → E4 doit rougir.
+  ⑤ sabotages de la RACINE DÉTACHÉE (A-1356), chacun sur une copie de CE fichier jouée dans un processus neuf, sur un
+  clone détaché et propre de la racine (DERIVATIONS) : D1 dérivation retirée → IMPOSSIBLE (code 2) ; D2 clone sans
+  « -b » → E2 jamais verte (code non nul) ; D3 dérivation à HEAD~1 → IMPOSSIBLE (code 2) ; D4 (cas, pas un
+  sabotage du code) un fichier suivi modifié dans la racine détachée → IMPOSSIBLE (code 2) ; D5 S1 à S3 joués sur la
+  racine détachée → chacun mord encore (code 0). Le témoin D0 : la copie non sabotée sur la racine détachée → 0.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731 (tout code passe la boucle : épreuves avec sabotages) ; R-732 (un cas vient d'une vraie ligne :
   le fichier d'épreuve réellement en retard au public le 05-12-2026, nommé par REPUBLIER --verifier dans A-1316).
@@ -64,6 +78,29 @@ SABOTAGES = {
     "S3": ("E4", "    if r.returncode == 0:\n", "    if r.returncode != 1:\n"),
 }
 IDENTITE = ["-c", "user.name=epreuve", "-c", "user.email=epreuve@local"]
+BRANCHE_DE_L_EPREUVE = "version-de-l-epreuve"     # A-1356 : jamais « main », le nom dit ce qu'est ce clone
+ANCRE_DE_LA_DERIVATION = "            racine, branche = racine_nommee(racine, base)\n"
+ANCRE_DU_CLONE = '["git", "-C", clone, "checkout", "-q", "-b", BRANCHE_DE_L_EPREUVE, sha]):\n'
+# Les sabotages de la racine détachée : (nom, remplacements dans ce fichier, état de la racine, code attendu de
+# l'épreuve sabotée, ce qu'elle doit dire). « attendu » None : tout code NON NUL mord.
+DERIVATIONS = [
+    ("D0_temoin", [], "detachee", 0, ""),
+    ("D1_derivation_retiree", [(ANCRE_DE_LA_DERIVATION,
+                                "            branche = lancer([\"git\", \"-C\", racine, \"rev-parse\", \"--abbrev-ref\", "
+                                "\"HEAD\"]).stdout.strip()\n            if branche == \"HEAD\":\n"
+                                "                raise Impossible(\"la racine n'est pas sur une branche nommée\")\n")],
+     "detachee", 2, "IMPOSSIBLE"),
+    ("D2_clone_sans_b", [(ANCRE_DU_CLONE, '["git", "-C", clone, "checkout", "-q", sha]):\n')], "detachee", None, ""),
+    ("D3_derivation_a_HEAD_1", [(ANCRE_DU_CLONE,
+                                 '["git", "-C", clone, "checkout", "-q", "-b", BRANCHE_DE_L_EPREUVE, sha + "~1"]):\n')],
+     "detachee", 2, "IMPOSSIBLE"),
+    ("D4_fichier_suivi_modifie", [], "detachee_sale", 2, "IMPOSSIBLE"),
+    ("D5_S1_a_S3_sur_racine_detachee", [], "detachee", 0, "MORD"),
+]
+
+
+class Impossible(Exception):
+    """L'épreuve ne peut pas tourner (R-734) : code 2, avec sa raison, pour cette seule épreuve (A-1356)."""
 
 
 def lancer(commande, dossier=None, borne=60, env=None):
@@ -86,13 +123,57 @@ def lancer(commande, dossier=None, borne=60, env=None):
     return subprocess.run(commande, cwd=dossier, capture_output=True, text=True, timeout=borne, env=env)
 
 
-def fabriquer_les_publics(racine, base):
+def racine_nommee(racine, base):
+    """Rend la racine sur laquelle l'épreuve tourne, et son nom de branche : la racine elle-même si elle est sur une
+    branche nommée ; sinon un clone local propre au même commit, sur BRANCHE_DE_L_EPREUVE.
+
+    ① RÔLE — Faire tourner l'épreuve sur une racine détachée (la nuit) sans rien inventer (A-1356).
+    ② CONTEXTE D'APPEL — `main`, une fois.
+    ③ ENTRÉE — `racine` : le dépôt privé · `base` : un dossier temporaire.
+    ④ CONDITIONS D'ENTRÉE — git est installé.
+    ⑤ SORTIE — DEUX valeurs : le chemin de la racine jouée, son nom de branche.
+      [rend: 2]
+    ⑥ TRAITEMENT — branche nommée : rien ne change. Détachée : ① `git status --porcelain --untracked-files=no` doit
+      être vide (un fichier suivi modifié n'entrerait pas dans le clone : l'épreuve jugerait une autre version) ;
+      ② « git clone --no-checkout » de la racine, puis checkout du commit de HEAD sur BRANCHE_DE_L_EPREUVE ; ③ le
+      commit du clone doit être celui de la racine. Tout refus lève Impossible, avec sa raison.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1356 (décision de Jean-Luc du 09-12-2026 à 22h51) ; voir l'en-tête, RACINE DÉTACHÉE.
+    ⑨ CE QUI CLOCHE — Les fichiers NON SUIVIS de la racine n'entrent pas dans le clone (ils sont permis par la
+      règle de propreté) : un fichier non suivi que le fabricant publierait manquerait au public fabriqué.
+    ⑩ EFFET — Écrit le clone sous `base`.
+    ⑪ TERMINAISON — Rend la main, ou lève Impossible ; chaque commande git est bornée (300 s).
+      [sort: non]
+    """
+    branche = lancer(["git", "-C", racine, "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
+    if branche and branche != "HEAD":
+        return racine, branche
+    etat = lancer(["git", "-C", racine, "status", "--porcelain", "--untracked-files=no"])
+    if etat.returncode != 0 or etat.stdout.strip():
+        raise Impossible("racine détachée et non propre (git status : code %d, %s)"
+                         % (etat.returncode, (etat.stdout + etat.stderr).strip()[:200] or "illisible"))
+    sha = lancer(["git", "-C", racine, "rev-parse", "HEAD"]).stdout.strip()
+    clone = os.path.join(base, "racine_nommee")
+    for c in (["git", "clone", "-q", "--no-checkout", racine, clone],
+              ["git", "-C", clone, "checkout", "-q", "-b", BRANCHE_DE_L_EPREUVE, sha]):
+        r = lancer(c, borne=300)
+        if r.returncode != 0:
+            raise Impossible("dérivation de la racine détachée refusée (%s) : %s"
+                             % (" ".join(c[:4]), (r.stdout + r.stderr).strip()[-200:]))
+    vu = lancer(["git", "-C", clone, "rev-parse", "HEAD"]).stdout.strip()
+    if not sha or vu != sha:
+        raise Impossible("le commit du clone (%s) n'est pas celui de la racine (%s)" % (vu[:12], sha[:12]))
+    return clone, BRANCHE_DE_L_EPREUVE
+
+
+def fabriquer_les_publics(racine, base, branche):
     """Fabrique les trois clones publics : égal, différent, autre branche ; rend leurs chemins.
 
     ① RÔLE — Donner au radar des clones publics connus sans réseau.
     ② CONTEXTE D'APPEL — `main`.
-    ③ ENTRÉE — `racine` : le dépôt privé · `base` : un dossier temporaire vide.
-    ④ CONDITIONS D'ENTRÉE — La racine est sur une branche nommée.
+    ③ ENTRÉE — `racine` : le dépôt privé joué (de `racine_nommee`) · `base` : un dossier temporaire vide ·
+      `branche` : le nom de branche rendu par `racine_nommee`.
+    ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le dictionnaire {« egal », « different », « branche »} → chemin.
       [rend: 1]
     ⑥ TRAITEMENT — git init sur la branche de la racine ; fabricant ; commit ; deux clones locaux, l'un avec le cas réel
@@ -105,9 +186,6 @@ def fabriquer_les_publics(racine, base):
     ⑪ TERMINAISON — Rend la main, ou lève RuntimeError si une étape refuse.
       [sort: non]
     """
-    branche = lancer(["git", "-C", racine, "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
-    if not branche or branche == "HEAD":
-        raise RuntimeError("la racine n'est pas sur une branche nommée")
     egal = os.path.join(base, "egal")
     os.makedirs(egal)
     for c in (["git", "init", "-q", "-b", branche, egal],
@@ -220,6 +298,58 @@ def copie_du_radar(racine, base, nom, texte):
     return copie
 
 
+def jouer_une_derivation(racine, base, nom, remplacements, etat, attendu, dit):
+    """Joue un sabotage de la racine détachée (DERIVATIONS) et rend 0 s'il mord, 1 s'il ne mord pas, 2 sans ancre.
+
+    ① RÔLE — Saboter la dérivation de `racine_nommee` contre sa propre correction (R-731).
+    ② CONTEXTE D'APPEL — `main`, en mode « --saboter », une fois par entrée de DERIVATIONS.
+    ③ ENTRÉE — `racine` : la racine donnée à l'épreuve · `base` : dossier temporaire · `nom`, `remplacements`,
+      `etat` (« detachee » ou « detachee_sale »), `attendu` (code attendu, ou None : tout code non nul), `dit` (texte
+      que la sortie doit porter).
+    ④ CONDITIONS D'ENTRÉE — La racine est un dépôt git dont HEAD a un parent (D3).
+    ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
+      [rend: 1]
+    ⑥ TRAITEMENT — un clone de la racine, détaché à son commit (sali pour D4 : une ligne ajoutée à CAS_REEL) ; une
+      copie de CE fichier, ancres remplacées, sous base/<nom>/tests/ ; lancée dans un processus neuf sur ce clone
+      (« --saboter --seulement=S1,S2,S3 » pour D5) ; comparée à `attendu` et `dit`.
+    ⑦ UNITÉ — secondes (borne de 1 200 s par lancement).
+    ⑧ POURQUOI — A-1356 : sabotages exigés de la réparation de la racine détachée.
+    ⑨ CE QUI CLOCHE — Le clone porte le dernier COMMIT de la racine, pas son arbre de travail.
+    ⑩ EFFET — Écrit sous `base` ; lance l'épreuve copiée.
+    ⑪ TERMINAISON — Rend la main ; bornée.
+      [sort: non]
+    """
+    texte = open(os.path.abspath(__file__), encoding="utf-8").read()
+    for ancre, remplacement in remplacements:
+        if texte.count(ancre) != 1:
+            print(f"ANCRE ABSENTE {nom} : le sabotage ne prouverait rien")
+            return 2
+        texte = texte.replace(ancre, remplacement)
+    ici = os.path.join(base, nom)
+    os.makedirs(os.path.join(ici, "tests"))
+    copie = os.path.join(ici, "tests", os.path.basename(__file__))
+    with open(copie, "w", encoding="utf-8") as f:
+        f.write(texte)
+    detachee = os.path.join(ici, "racine")
+    for c in (["git", "clone", "-q", racine, detachee], ["git", "-C", detachee, "checkout", "-q", "--detach", "HEAD"]):
+        if lancer(c, borne=300).returncode != 0:
+            print(f"IMPOSSIBLE {nom} : clone détaché refusé")
+            return 2
+    if etat == "detachee_sale":
+        with open(os.path.join(detachee, CAS_REEL), "a", encoding="utf-8") as f:
+            f.write("# fichier suivi modifié (sabotage D4, A-1356)\n")
+    options = ["--saboter", "--seulement=S1,S2,S3"] if nom.startswith("D5") else []
+    r = lancer([sys.executable, "-B", copie, detachee] + options, borne=1200)
+    sortie = (r.stdout + r.stderr).strip()
+    bon = (r.returncode != 0 if attendu is None else r.returncode == attendu) and dit in sortie
+    if nom.startswith("D5"):
+        bon = bon and sortie.count("MORD ") == 3
+    marque = ("TÉMOIN VERT " if bon else "TÉMOIN ROUGE") if nom.startswith("D0") else ("MORD " if bon else "MUET ")
+    print(f"{marque} {nom} : code {r.returncode} (attendu {attendu if attendu is not None else 'non nul'})"
+          f" · {(sortie.splitlines() or [''])[-1][:200]}")
+    return 0 if bon else 1
+
+
 def main():
     """Épreuves ou sabotages ; sort avec le code (voir l'en-tête, ⑤).
 
@@ -240,9 +370,16 @@ def main():
     """
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     racine = os.path.abspath(args[0] if args else ".")
+    seulement = next((a.split("=", 1)[1].split(",") for a in sys.argv if a.startswith("--seulement=")), None)
     base = tempfile.mkdtemp(prefix="epreuve_public_main_")
+    racine_depart = racine
     try:
-        publics = fabriquer_les_publics(racine, base)
+        try:
+            racine, branche = racine_nommee(racine, base)
+            publics = fabriquer_les_publics(racine, base, branche)
+        except (Impossible, RuntimeError) as e:
+            print(f"❌ IMPOSSIBLE (R-734, A-1356) — {e}")
+            sys.exit(2)
         vrai_radar = os.path.join(racine, RADAR)
         if "--saboter" not in sys.argv:
             res = epreuves(racine, vrai_radar, publics, ["E1", "E2", "E3", "E4"])
@@ -263,6 +400,8 @@ def main():
             sys.exit(2)
         code = 0
         for s, (visee, ancre, remplacement) in SABOTAGES.items():
+            if seulement is not None and s not in seulement:
+                continue
             if texte.count(ancre) != 1:
                 print(f"ANCRE ABSENTE {s} : le sabotage ne prouverait rien")
                 code = max(code, 2)
@@ -273,6 +412,9 @@ def main():
                   f"{' / '.join(lignes) or '(aucune ligne [20-Public])'}"[:400])
             if vert:
                 code = max(code, 1)
+        for nom, remplacements, etat, attendu, dit in DERIVATIONS:
+            if seulement is None or any(nom.startswith(x + "_") for x in seulement):
+                code = max(code, jouer_une_derivation(racine_depart, base, nom, remplacements, etat, attendu, dit))
         sys.exit(code)
     finally:
         shutil.rmtree(base, ignore_errors=True)

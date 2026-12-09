@@ -202,7 +202,7 @@ SABOTAGES = {
                                         'ARGUMENT_DES_SABOTAGES + ",".join(codes[i - 1::nombre][:-1])')],
     "Sz2_lecture_des_sabotages_amputee": [(CERTIF, '            return [k.value for k in n.value.keys if k.value != "Z0"]\n',
                                            '            return [k.value for k in n.value.keys if k.value != "Z0"][:-1]\n')],
-    "Sz3_sans_la_decoupe": [(CERTIF, '        if "--saboter" in textes[f] and "tests/" + f in morceaux:\n',
+    "Sz3_sans_la_decoupe": [(CERTIF, '        if accepte_saboter(textes[f], "tests/" + f) and "tests/" + f in morceaux:\n',
                              '        if False:\n')],
     "Sz4_morceau_manquant_non_vu": [(CERTIF, "        if len(n) == 1 and vus == {f\"{i}/{next(iter(n))}\" for i in range(1, int(next(iter(n))) + 1)}:\n",
                                      "        if True:\n")],
