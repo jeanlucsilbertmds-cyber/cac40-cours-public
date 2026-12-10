@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Banc2T0,Banc2T1,Banc2T2,Banc2T3,Bloc5A,RepetitionGenerale
+pointe=ae1249febaa6b18828203c1f2441d6da98ca02ed
