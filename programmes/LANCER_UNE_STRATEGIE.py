@@ -34,8 +34,10 @@ USAGE
     python3 -B programmes/LANCER_UNE_STRATEGIE.py <racine> <STRATÉGIE> <ESSAI> [--tranches=N]
         [--famille-deja-jouee-declaree=<qui, quand, mots de la décision>] [--cours-du-maitre] [--depot=<dépôt jugé>]
     L'EXAMEN FINAL (A-1375, 10-12-2026) : avec « --depot=<dépôt jugé> » (le dépôt git où J1PREP a posé la chaîne,
-    A-1200), le lanceur enchaîne ⑤ « verdict » juste après ④ — la porte du juge R-505 sur les 30 %, UNE fois ; sans
-    elle, il s'arrête après ④ et le dit (« ⑤ EXAMEN FINAL EN ATTENTE »).
+    A-1200), le lanceur enchaîne, juste après ④, J1PREP AUTOMATIQUE (A-1377 ③ : programmes/POSER_J1PREP_SUR_MAIN.py
+    pose la chaîne sur la branche principale de ce dépôt, sous ses contrôles, la commite et la pousse ; déjà posée → rien
+    n'est refait), puis ⑤ « verdict » — la porte du juge R-505 sur les 30 %, UNE fois ; sans elle, il s'arrête après
+    ④ et le dit (« ⑤ EXAMEN FINAL EN ATTENTE »).
     LES COURS (A-1076, 27-11-2026) : par défaut LES 20 ANS, que l'enchaîneur fixe à ⓪ et passe à ②, à l'assemblage et
     à ④ ; « --cours-du-maitre » : le fichier maître (épreuves sur 2024 et après, A-952), transmis à ⓪ seulement ; après
     ⓪, le journal de la chaîne fait foi et une option qui le contredit est refusée.
@@ -91,8 +93,10 @@ USAGE
   le circuit manque (proposition dans echanges/A_RELIRE.md) ; si la table du relais apprend « moulinette » sans que le
   lanceur soit branché, il s'arrête en code 2 plutôt que de jouer en local en silence. ③ L'avancement n'est pas publié
   (aucune écriture au dépôt public ici). ④ « Le soir » (le circuit du soir après ⑤) n'est pas enchaîné. ④bis ⑤ n'est
-  automatique que si le dépôt jugé est donné : J1PREP (A-1200 : commit, relecture Cowork, installation) n'est enchaîné
-  par aucun programme — question à Jean-Luc dans la note de livraison. ⑤ La mention de validation ne prouve qu'une ligne écrite (⑨ ① de
+  automatique que si le dépôt jugé est donné ; depuis A-1377 ③ (Jean-Luc, 10-12-2026 à 17h33), J1PREP est enchaîné
+  juste avant ⑤ par programmes/POSER_J1PREP_SUR_MAIN.py, qui le contrôle, le commite et le pousse sur la branche
+  principale du dépôt jugé — le dépôt doit donc être un clone avec le droit de pousser. Ni le lanceur ni le poseur ne
+  tournent encore sur GitHub (⑨ ① du poseur). ⑤ La mention de validation ne prouve qu'une ligne écrite (⑨ ① de
   VERIFIER_LA_CHAINE). ⑥ LA FAMILLE est lue comme « même CODE de module de signal » (empreinte du code sans ses
   textes, `V.famille_deja_jouee`, comparée à l'ensemble FIGÉ de CONTRATS.CODE_DES_FAMILLES_DEJA_JOUEES — décision de
   Jean-Luc du 25-11-2026 à 15h09) qu'une fiche de CONTRATS.FICHES_DEJA_VUES_SUR_LE_REGARD_UNIQUE : définition de
@@ -140,6 +144,15 @@ DELAI_DU_VERDICT = E.DELAI_DU_VERDICT + 40
 EN_ATTENTE_DE_L_EXAMEN = ("⑤ EXAMEN FINAL EN ATTENTE : aucun dépôt jugé donné (--depot=<dépôt>) — l'examen final se "
                           "lance sur le dépôt où J1PREP a posé la chaîne (A-1200), puis : relancer avec --depot=")
 MAITRE = E.OPTION_DU_MAITRE   # l'option vit dans l'enchaîneur, qui seul la lit (R-708)
+# J1PREP AUTOMATIQUE (A-1377 ③, décision de Jean-Luc du Jeu 10-12-2026 à 17h33 : « la préparation de l'examen (J1PREP)
+# devient AUTOMATIQUE : un programme la fait […] avec ses propres contrôles, Cowork relit ce programme UNE fois et non
+# chaque préparation ») : le poseur, lancé juste avant ⑤ quand le dépôt jugé est donné.
+POSEUR = os.path.join(ICI, "POSER_J1PREP_SUR_MAIN.py")
+# secondes : NON MESURÉ. J1PREP recopie la chaîne (environ 195 Mo de morceaux de séries pour IND-001-RETEST E01,
+# mesure du superviseur R-759 du 05-12-2026), en calcule les empreintes, puis pousse ; une demi-heure, choisie large :
+# une coupure avant la poussée ne laisse rien de poussé, et le poseur se relance (il refuse alors un arbre sale : le
+# dépôt est à remettre propre à la main — dit dans son refus).
+DELAI_DE_J1PREP = 1800
 
 
 def maintenant():
@@ -413,11 +426,14 @@ def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
     ⑥ TRAITEMENT — ① les versions du tri (`V.lire`), dans l'ordre · ② pour chacune sans témoin « 4-juger-<version> » :
       l'enchaîneur « juger » (sa garde, `V.motifs`, refait la garde de famille), code ≠ 0 ou témoin absent → ÉCHEC ·
       ③ sans `depot` : état TERMINÉ avec EN_ATTENTE_DE_L_EXAMEN (clé `examen_final`), affiché · ④ avec `depot` : si
-      le témoin E.TEMOIN_DU_VERDICT manque, l'enchaîneur « verdict <depot> » (borné par DELAI_DU_VERDICT), code ≠ 0
-      ou témoin absent → ÉCHEC ; puis état TERMINÉ, `examen_final` = « RENDU : <fichier> ».
+      le témoin E.TEMOIN_DU_VERDICT manque, D'ABORD J1PREP AUTOMATIQUE (POSEUR, borné par DELAI_DE_J1PREP ; code ≠ 0
+      → ÉCHEC, l'examen n'est pas lancé ; A-1377 ③), PUIS l'enchaîneur « verdict <depot> » (borné par
+      DELAI_DU_VERDICT), code ≠ 0 ou témoin absent → ÉCHEC ; puis état TERMINÉ, `examen_final` = « RENDU : <fichier> ».
     ⑦ UNITÉ — un nombre de versions.
     ⑧ POURQUOI — A-775 (méthode de Jean-Luc, en substance : « rejouer TOUTES les sélectionnées sur les 30 % ») ; A-777 et C12 ;
-      A-1375 (Jean-Luc, 10-12-2026 à 13h01) : l'examen final suit l'entraînement, par un seul chemin.
+      A-1375 (Jean-Luc, 10-12-2026 à 13h01) : l'examen final suit l'entraînement, par un seul chemin ; A-1377 ③
+      (Jean-Luc, 10-12-2026 à 17h33, « 1 ») : J1PREP devient automatique — sans lui, ⑤ ne suivait ④ qu'après un
+      commit, une relecture de Cowork et une installation faits à la main.
     ⑨ CE QUI CLOCHE — ⑨ ⑥ à ⑧ de l'en-tête.
     ⑩ EFFET — l'enchaîneur ajoute une fiche par version au registre de la racine ; à ⑤, la porte inscrit le regard et
       le verdict sur la branche des regards du dépôt jugé ; écrit l'état ; affiche.
@@ -450,6 +466,20 @@ def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
         print(EN_ATTENTE_DE_L_EXAMEN)
         return 0
     if E.TEMOIN_DU_VERDICT not in V.temoins(ch):
+        # J1PREP AUTOMATIQUE (A-1377 ③, décision de Jean-Luc du 10-12-2026 à 17h33) : la chaîne, les fiches marquées,
+        # les relevés des séries et les déclarations posés sur la branche principale du dépôt jugé, sous les contrôles
+        # du poseur, juste avant ⑤ ; déjà posés → le poseur ne refait rien et le dit
+        ecrire_l_etat(ch, etat, "EN COURS", "J1PREP automatique lancé (dépôt %s)" % depot)
+        debut, t0 = maintenant(), time.monotonic()
+        code = E.lancer(racine, ch, "lanceur/j1prep", POSEUR, racine, depot, sid, essai, delai=DELAI_DE_J1PREP)
+        etat["etapes"].append({"etape": "j1prep", "arguments": [depot], "code": code, "ou": "local", "debut": debut,
+                               "secondes": round(time.monotonic() - t0, 1)})
+        if code != 0:
+            m = "J1PREP automatique (A-1377 ③) : le poseur a rendu le code %d (sortie : lanceur/j1prep.txt) — " \
+                "l'examen final n'est pas lancé" % code
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print("ÉCHEC — " + m)
+            return 1
         ecrire_l_etat(ch, etat, "EN COURS", "étape verdict lancée (examen final, dépôt %s)" % depot)
         debut, t0 = maintenant(), time.monotonic()
         code = E.lancer(racine, ch, "lanceur/verdict", ENCHAINEUR, racine, sid, essai, "verdict", depot,

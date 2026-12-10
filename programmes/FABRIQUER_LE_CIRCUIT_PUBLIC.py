@@ -2042,7 +2042,20 @@ except (OSError, ValueError) as _e:
 # 89 → 90 le 10-12-2026 (A-1378, décision de Jean-Luc du 10-12-2026 à 17h36 : le test d'arrivée tourne automatiquement
 # sur GitHub à chaque envoi de travail-objectif) : « TestDArrivee », tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py ;
 # la table était pleine (89) ; même décision A-1363 (« Evidemment tu l'augmentes a chaque fois que necessaire »).
-EPREUVES_AU_PLUS = 90
+# Sur la branche travail-j1prep-auto, faite depuis 88 : « 88 → 89 le 10-12-2026 (A-1363, même décision) : J1prepAuto
+# (tests/EPREUVES_DE_J1PREP_AUTOMATIQUE_Jeu_10-12-2026.py, J1PREP automatique d'A-1377 ③, décision de Jean-Luc du
+# 10-12-2026 à 17h33 ; 12 cas, 12 sabotages) ».
+# 90 → 91 le 10-12-2026 à la fusion de travail-j1prep-auto dans travail-objectif (A-1378) : TestDArrivee (ci-dessus) et
+# J1prepAuto avaient chacun été ajoutés à une table de 89 et de 88 entrées ; réunies, la table compte 91 entrées
+# (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+# Sur la branche travail-cours-fins-de-series, faite depuis 86 : 86 → 88 le 10-12-2026 (A-1377 ①, sur la même décision
+# de Jean-Luc du 09-12-2026 à 23h47 : « Evidemment tu l'augmentes a chaque fois que necessaire ») : FinsDeSeries (tests/EPREUVES_DES_FINS_DE_SERIES_Jeu_10-12-2026.py --saboter) et
+# UniversVingtAns (tests/EPREUVES_DE_L_UNIVERS_DES_VINGT_ANS_Mer_02-12-2026.py --saboter, recalée le même jour) ; la table
+# était pleine, et rien ne se retire sans accord.
+# 91 → 93 le 10-12-2026 à la fusion de travail-cours-fins-de-series dans travail-objectif (A-1378) : FinsDeSeries et
+# UniversVingtAns (ci-dessus, ajoutées sur une table de 86) rejoignent les 91 entrées ; la table compte 93 entrées
+# (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+EPREUVES_AU_PLUS = 93
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

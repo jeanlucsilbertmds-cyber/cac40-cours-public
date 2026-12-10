@@ -74,9 +74,10 @@ USAGE
   la chaîne. ② La période jouée est celle de la fiche : aucun regard consommé. ③ Une chaîne commencée avant le
   27-11-2026 n'a pas de témoin des cours : jouer, assembler et juger la refusent (code 2), elle est à refaire.
   ④ L'enchaîneur ne vérifie pas que le fichier des 20 ans existe dans la racine : JOUER le refuse s'il manque.
-  ⑥ (A-1375) ⑤ ne suit ④ AUTOMATIQUEMENT que si l'appelant connaît le dépôt jugé : J1PREP (A-1200) passe par le
-  chemin habituel (commit, relecture Cowork, installation), qu'aucun programme n'enchaîne aujourd'hui — question à
-  Jean-Luc dans la note de livraison. DELAI_DU_VERDICT n'est pas mesuré.
+  ⑥ (A-1375) ⑤ ne suit ④ AUTOMATIQUEMENT que si l'appelant connaît le dépôt jugé ; depuis A-1377 ③ (décision de
+  Jean-Luc du 10-12-2026 à 17h33 : J1PREP devient automatique), le lanceur pose J1PREP sur ce dépôt par
+  programmes/POSER_J1PREP_SUR_MAIN.py juste avant ⑤ ; ni l'un ni l'autre ne tourne encore sur GitHub.
+  DELAI_DU_VERDICT n'est pas mesuré.
   ⑤ Le délai du juge (580 s, écrit à l'appel de l'étape juger) n'est pas DELAI_DE_JOUER : il n'a pas été mesuré
   le 04-12-2026 et reste l'ancien chiffre. Deux bornes AU-DESSUS de DELAI_DE_JOUER le lisent ici :
   DECOUPER_LA_MOULINETTE.DELAI_D_UNE_ETAPE et LANCER_UNE_STRATEGIE.DELAI.
@@ -282,7 +283,7 @@ def options_de_cours(ch):
     ② CONTEXTE D'APPEL — `faire`, aux étapes jouer, assembler et juger ; LANCER_UNE_STRATEGIE, à la reprise.
     ③ ENTRÉE — `ch` : le dossier de la chaîne.
     ④ CONDITIONS D'ENTRÉE — `V.motifs` a vérifié l'empreinte des témoins (le fichier des cours n'a pas changé).
-    ⑤ SORTIE — UNE liste : [« --cours=temoins/TEMOIN_VINGT_ANS_…_Mer_02-12-2026_18h50.csv »] pour les 20 ans, [] pour le maître.
+    ⑤ SORTIE — UNE liste : [« --cours=temoins/TEMOIN_VINGT_ANS_…_Jeu_10-12-2026_17h47.csv »] pour les 20 ans, [] pour le maître.
     [rend: 1]
     ⑥ TRAITEMENT — témoin cherché au journal ; contenu lu ; comparé aux deux seules valeurs permises.
     ⑦ UNITÉ — —
@@ -607,10 +608,10 @@ def faire_le_verdict(racine, sid, essai, ch, depot, porte):
       n'appelait la porte ; une stratégie traversait l'entraînement sans jamais passer l'examen. ENTRAÎNEMENT ET
       EXAMEN FINAL : la moulinette choisit les réglages sur les 70 % et ne rend PAS de verdict ; la porte juge sur les
       30 %, UNE fois (R-505 ③), et rend le verdict.
-    ⑨ CE QUI CLOCHE — ① Le dépôt jugé est DONNÉ par l'appelant : J1PREP passe aujourd'hui par le chemin habituel
-      (A-1200 : commit, relecture Cowork, installation sur la branche principale), qu'aucun programme n'enchaîne ; tant
-      qu'il n'est pas automatisé, ⑤ ne suit ④ qu'à la main ou par le lanceur muni de --depot= (question à Jean-Luc
-      dans la note). ② Le code jugé est celui du dépôt, pas celui de la copie. ③ DELAI_DU_VERDICT n'est pas mesuré.
+    ⑨ CE QUI CLOCHE — ① Le dépôt jugé est DONNÉ par l'appelant. Depuis A-1377 ③ (Jean-Luc, 10-12-2026 à 17h33),
+      J1PREP n'est plus fait à la main : le lanceur muni de --depot= le pose par programmes/POSER_J1PREP_SUR_MAIN.py
+      (ses contrôles, commit, poussée sur la branche principale) juste avant d'appeler cette étape ; appelée à la
+      main, l'étape suppose J1PREP déjà posé et le vérifie (`ecarts_de_la_chaine_du_depot`). ② Le code jugé est celui du dépôt, pas celui de la copie. ③ DELAI_DU_VERDICT n'est pas mesuré.
       ④ Le résumé JSON garde verdict, motif, premier contrôle bloquant, regard, refus, raisons ; le verdict complet est
       celui que la porte inscrit (verdicts/ de la branche des regards, A-1341).
     ⑩ EFFET — écrit sous `ch/e5/` et au journal de la chaîne ; la porte inscrit et pousse son regard et son verdict sur

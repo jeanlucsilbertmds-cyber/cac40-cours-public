@@ -1027,11 +1027,19 @@ FICHIERS_DE_COURS_AU_COURS_BRUT = (
     "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv",
     # 02-12-2026, lot UNIVERS (B1 d'A-829, A-780) : le même assemblage, même coupure, plus les barres N3 gardées des 19
     # sociétés sorties qui ont reçu une clé de lecture SORTIE<numéro> (délégation A-1160) ; au cours brut comme lui.
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
+    # 10-12-2026 (A-1377 ①) : passé en archives/ sous un nom qui dit pourquoi, DÉPLACÉ, même empreinte.
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv",
+    # 10-12-2026, FINS DE SÉRIES (A-1377 ①, décision de Jean-Luc du 10-12-2026 à 17h33) : le même assemblage, même
+    # coupure, plus la part ⑤ (Edenred 628 et Valeo 723 séances reconstruites de Yahoo, palier par palier) ; nouveau =
+    # ancien + 1 351 lignes, aucune ligne de l'ancien changée (mesuré par comparaison triée le 10-12-2026).
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv",
 )
 
 FICHIERS_DE_COURS_FIGES = {
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv": {
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv": {
+        "fin": "2026-11-11",
+        "sha256": "bb5ab8476720c238f3f33fb6202416fe873cddb5ff16c09101975c5e86500541"},
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv": {
         "fin": "2026-11-11",
         "sha256": "327cb3969ad9caf628e14f2a3338ee895ccc7aea2635011660e90aea5a957175"},
     "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv": {
@@ -1268,7 +1276,10 @@ OPTION_DE_LA_PARTIE_DE_REGLAGE = "--partie-de-reglage="
 FICHIERS_DE_COURS_QUI_PORTENT_LES_SOCIETES_SORTIES = (
     "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv",
     # 02-12-2026, lot UNIVERS (B1 d'A-829) : le témoin qui porte AUSSI les 19 sociétés à clé de lecture SORTIE<numéro>
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
+    # (en archives/ depuis le 10-12-2026, A-1377 ①)
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv",
+    # 10-12-2026, FINS DE SÉRIES (A-1377 ①) : le même, plus les fins de séries d'Edenred et de Valeo
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv",
 )
 
 # LES LIGNES D'UN FICHIER DE COURS ÉCARTÉES SUR DÉCISION — écrit À LA MAIN, une entrée par ligne écartée, sous le chemin
