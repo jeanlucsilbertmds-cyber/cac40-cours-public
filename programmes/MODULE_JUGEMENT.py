@@ -6251,13 +6251,17 @@ def _mesure(detail, cle):
     ② CONTEXTE D'APPEL — `grille_de_validation`, pour ⑧, ⑨, ⑩ et Q-G2.
     ③ ENTRÉE — `detail` : le dictionnaire de la mesure, ou None · `cle` : le contrôle.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : le dictionnaire des champs attendus (et d'eux seuls), ou None ; et la raison.
+    ⑤ SORTIE — DEUX valeurs : le dictionnaire des champs attendus (et d'eux seuls, plus les champs facultatifs du
+      contrat qui sont présents), ou None ; et la raison.
       [rend: 2]
     ⑥ TRAITEMENT — ① les champs attendus : `DETAILS_DES_CONTROLES[cle]` du contrat, sinon
       MESURES_PROPOSEES_HORS_CONTRAT · ② les champs absents, nommés par `CONTRATS_DES_FICHIERS._ecarts_de_cles`
       (le vérificateur du contrat, l.1826, réutilisé et non recopié : R-708) · ③ chaque champ : nombre fini non
       booléen ; `nombre_d_essais`, `n_voisins`, `n_voisins_gagnants` : entiers ≥ 0 (≥ 1 pour `nombre_d_essais`) ;
-      `pbo` et `sharpe_degonfle` : dans [0, 1].
+      `pbo` et `sharpe_degonfle` : dans [0, 1] · ④ (lot ONC-REPLI, 09-12-2026) les champs FACULTATIFS du contrat
+      (`CHAMPS_FACULTATIFS_DES_CONTROLES` : pour `sharpe_degonfle`, la méthode du nombre d'essais et sa raison) :
+      confrontés par `CONTRATS_DES_FICHIERS.ecarts_des_champs_facultatifs` (un écart → None et la raison), puis gardés
+      s'ils sont présents.
     ⑦ UNITÉ — Celle de chaque champ (euros pour `_eur`, probabilités, nombres).
     ⑧ POURQUOI — Relecteur du tour 2, N-A : un {"etat": "PASSE"} vide faisait valider des contrôles NON MESURÉS. Un
       champ en trop n'est pas une mesure manquante : seuls les champs attendus sont gardés.
@@ -6284,7 +6288,14 @@ def _mesure(detail, cle):
             return None, "%s : %s = %r n'est pas un nombre fini" % (cle, c, v)
         elif c in ("pbo", "sharpe_degonfle") and not 0.0 <= v <= 1.0:
             return None, "%s : %s = %r hors de [0, 1]" % (cle, c, v)
-    return {c: detail[c] for c in attendus}, ""
+    # lot ONC-REPLI (09-12-2026) : les champs FACULTATIFS du contrat (la méthode du nombre d'essais et sa raison) sont
+    # GARDÉS quand ils sont présents, après la règle unique du contrat ; une méthode hors contrat ou un repli sans raison
+    # rend la mesure refusée (INCONNU), jamais gardée en silence
+    ecarts = CT.ecarts_des_champs_facultatifs("mesure %s" % cle, cle, detail)
+    if ecarts:
+        return None, " ; ".join(ecarts)
+    gardes = list(attendus) + [c for c in (CT.CHAMPS_FACULTATIFS_DES_CONTROLES.get(cle) or {}) if c in detail]
+    return {c: detail[c] for c in gardes}, ""
 
 
 def _epoques_calculees(ops, epoques_declarees, types_des_seances, s_epoque, r_epoque, rejet_d_entree, s_preuve=None,
