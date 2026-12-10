@@ -70,6 +70,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import traceback
 
@@ -185,21 +186,31 @@ def lire_au_commit(racine, commit, chemin):
     ⑤ SORTIE — UNE valeur : None si le chemin n'est pas au commit ; sinon un couple (le mode git en texte, au plus
       les 4 096 premiers caractères), que l'appelant reçoit comme une valeur.
       [rend: 1 ou 2]
-    ⑥ TRAITEMENT — « git ls-tree » pour le mode ; « git show <commit>:<chemin> » pour le texte (octets illisibles
-      remplacés).
+    ⑥ TRAITEMENT — « git ls-tree » pour le mode (par LIVRER.git) ; « git show <commit>:<chemin> » lu en OCTETS, ici
+      même, puis décodé en UTF-8 avec les octets illisibles remplacés (« \ufffd ») : le début d'un binaire se lit, « #! »
+      en tête reste vu. Git absent ou trop long (600 s) : texte vide, comme un « git show » en échec.
     ⑦ UNITÉ — Caractères.
-    ⑧ POURQUOI — Un chemin supprimé n'est lisible qu'à l'autre bout : l'appelant essaie les deux.
-    ⑨ CE QUI CLOCHE — Un fichier énorme est lu en entier par git avant d'être coupé.
+    ⑧ POURQUOI — Un chemin supprimé n'est lisible qu'à l'autre bout : l'appelant essaie les deux. Lecture en octets :
+      le 10-12-2026 vers 06h22, « INSTALLER.py travail-rouges-faciles » est tombé en code 5 sur un UnicodeDecodeError —
+      `meme_code` (pointe jouée df6e94658, pointe relue 1ed38bb1b) lisait au commit
+      archives/BRANCHES_PUBLIQUES_SUPPRIMEES_CAR_ELLES_ANNULAIENT_LA_FILE_A-988_2026-11-25_13h25.bundle, un bundle git
+      binaire ; LIVRER.lancer décode en texte strict, et d'autres programmes en dépendent : il ne change pas (A-1355).
+    ⑨ CE QUI CLOCHE — Un fichier énorme est lu en entier par git avant d'être coupé. L'appel à git est écrit ici une
+      seconde fois, hors de LIVRER.git (qui ne rend que du texte strict).
     ⑩ EFFET — Lance git en lecture.
-    ⑪ TERMINAISON — Rend la main.
+    ⑪ TERMINAISON — Rend la main ; chaque appel à git est borné (600 s).
       [sort: non]
     """
     ls = L.git(racine, "ls-tree", "-z", commit, "--", chemin)
     if ls.returncode != 0 or not ls.stdout.strip("\0"):
         return None
     mode = ls.stdout.split(" ", 1)[0]
-    texte = L.git(racine, "show", f"{commit}:{chemin}")
-    return mode, (texte.stdout if texte.returncode == 0 else "")[:4096]
+    try:   # en octets : un binaire ne fait jamais tomber la garde (A-1355)
+        lu = subprocess.run(["git", "-C", racine, "show", f"{commit}:{chemin}"], capture_output=True, timeout=600)
+        octets = lu.stdout if lu.returncode == 0 else b""
+    except (OSError, subprocess.TimeoutExpired):
+        octets = b""
+    return mode, octets[:4 * 4096].decode("utf-8", errors="replace")[:4096]
 
 
 def est_executable(racine, avant, apres, chemin):

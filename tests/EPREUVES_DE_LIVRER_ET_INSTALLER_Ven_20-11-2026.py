@@ -1933,6 +1933,68 @@ def cas_des_tranches(progs, source):
 FICHES_FABRIQUEES = {}   # source → (fiches publiques fabriquées {nom: texte}, familles du fabricant, erreur) ; une fois
 
 
+def cas_des_binaires(progs, source):
+    """BIN1 : un fichier binaire, non UTF-8, changé entre deux commits ne fait jamais tomber la garde G1/G2 (A-1355).
+
+    ① RÔLE — Éprouver `INSTALLER.lire_au_commit` lu en octets : `code_entre` rend une liste au lieu de lever, et un
+      binaire hors des notes reste compté comme code (R-734 : le doute va au refus).
+    ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : le dossier des programmes copiés (sabotable) · `source` : —
+    ④ CONDITIONS D'ENTRÉE — git installé.
+    ⑤ SORTIE — UNE valeur : la liste des (nom, vrai si passé, détail), BIN1 (absent s'il n'est pas choisi).
+      [rend: 1]
+    ⑥ TRAITEMENT — Dans un sous-processus Python neuf dont le chemin d'import est `progs` : un dépôt git jetable, deux
+      commits ; entre eux changent archives/vieux.bundle (en-tête « # v2 git bundle » puis des octets illisibles,
+      comme le vrai bundle du 10-12-2026), echanges/outil.bin (« #! » puis des octets illisibles), et
+      donnees/image.bin est AJOUTÉ (octets illisibles). Attendu : `code_entre(…, ecrits_sur_main=False)` rend
+      exactement [donnees/image.bin, echanges/outil.bin] (le bundle, une note, est toléré ; le « #! » binaire est vu
+      par `est_executable`) ; `est_executable` vrai sur echanges/outil.bin, faux sur archives/vieux.bundle.
+    ⑦ UNITÉ — Secondes (délai de 60 s).
+    ⑧ POURQUOI — Le 10-12-2026 vers 06h22, INSTALLER est tombé en code 5 (UnicodeDecodeError) : `meme_code` (pointe
+      jouée df6e94658, pointe relue 1ed38bb1b) lisait au commit
+      archives/BRANCHES_PUBLIQUES_SUPPRIMEES_CAR_ELLES_ANNULAIENT_LA_FILE_A-988_2026-11-25_13h25.bundle. Sabotage
+      BINa (décodage strict) : le sous-processus lève, BIN1 tombe.
+    ⑨ CE QUI CLOCHE — Le vrai bundle n'est pas copié : ses octets fautifs sont imités (0xC3 suivi de 0x28).
+    ⑩ EFFET — Crée et efface un dossier temporaire. ⑪ TERMINAISON — Rend la main ; le lancement est borné (60 s).
+      [sort: non]
+    """
+    if not choisi("BIN1"):
+        return []
+    code = ("import sys, json, os, subprocess, tempfile, shutil; sys.path.insert(0, %r); sys.argv = ['x']\n"
+            "import INSTALLER as I\n"
+            "d = tempfile.mkdtemp(prefix='epreuve_binaires_')\n"
+            "def g(*a): return subprocess.run(['git', '-C', d, '-c', 'user.name=e', '-c', 'user.email=e@e'] + list(a),"
+            " capture_output=True, check=True).stdout.decode().strip()\n"
+            "def ecrire(c, o):\n"
+            "    os.makedirs(os.path.dirname(os.path.join(d, c)), exist_ok=True); open(os.path.join(d, c), 'wb').write(o)\n"
+            "try:\n"
+            "    g('init', '-q')\n"
+            "    ecrire('archives/vieux.bundle', b'# v2 git bundle\\n' + b'\\xc3\\x28\\xff' * 300)\n"
+            "    ecrire('echanges/outil.bin', b'#!' + b'\\xc3\\x28' * 50)\n"
+            "    g('add', '-A'); g('commit', '-q', '-m', 'un'); avant = g('rev-parse', 'HEAD')\n"
+            "    ecrire('archives/vieux.bundle', b'# v2 git bundle\\n' + b'\\xfe\\xc3\\x28' * 400)\n"
+            "    ecrire('echanges/outil.bin', b'#!' + b'\\xfe\\xc3\\x28' * 60)\n"
+            "    ecrire('donnees/image.bin', b'\\x89\\xc3\\x28\\xff' * 80)\n"
+            "    g('add', '-A'); g('commit', '-q', '-m', 'deux'); apres = g('rev-parse', 'HEAD')\n"
+            "    print(json.dumps([sorted(I.code_entre(d, avant, apres, ecrits_sur_main=False)),"
+            " I.est_executable(d, avant, apres, 'echanges/outil.bin'),"
+            " I.est_executable(d, avant, apres, 'archives/vieux.bundle')]))\n"
+            "finally:\n"
+            "    shutil.rmtree(d, ignore_errors=True)\n") % progs
+    attendu = [["donnees/image.bin", "echanges/outil.bin"], True, False]
+    try:
+        p = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=60, cwd=progs)
+        lu = json.loads(p.stdout.strip().splitlines()[-1])
+        detail = ""
+    except subprocess.TimeoutExpired:
+        lu, detail = None, "délai dépassé"
+    except (ValueError, IndexError):
+        lu, detail = None, f"sortie illisible (code {p.returncode}) : {(p.stdout + p.stderr)[-200:]}"
+    ok = lu == attendu
+    return [("BIN1", ok, f"BIN1 binaire non UTF-8 changé entre deux commits : code_entre rend {lu}"
+                         + ("" if ok else f" (attendu {attendu}) {detail}"))]
+
+
 def fiches_du_fabricant(source):
     """Rend les fiches publiques que le fabricant de `source` écrit, et les fiches publiques qu'il recense.
 
@@ -2336,6 +2398,9 @@ SABOTAGES = (
     ("DBb pointe jouée « même code » malgré un exécutable", "INSTALLER.py",
      "    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)",
      "    return not L.changes_hors_permis(racine, jouee, relue)"),
+    # A-1355 (10-12-2026) : un binaire lu au commit ne fait jamais tomber la garde ; décodage strict → BIN1 tombe
+    ("BINa binaire décodé en strict par lire_au_commit", "INSTALLER.py",
+     '.decode("utf-8", errors="replace")[:4096]', '.decode("utf-8")[:4096]'),
     ("DBc « aucune » cru avec un exécutable sous echanges/", "INSTALLER.py",
      "    return code_entre(racine, base.stdout.strip(), relue, ecrits_sur_main=False)\n",
      "    return L.code_change_par(racine, relue)\n"),
@@ -2408,7 +2473,7 @@ def jouer(progs, source):
     r = (cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
          + cas_republier(progs, source)
          + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
-         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source))
+         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source))
     restes = sorted(laisses() - avant)
     r.append(("R0", not restes, f"R0 aucun dossier laissé sous /tmp/livrer_ : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
     for d in restes:
