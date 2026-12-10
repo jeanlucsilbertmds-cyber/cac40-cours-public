@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=SoirSansLigne,VenteUnique,SoirFiche,ContratSabot,Bloc5A,RepetitionGenerale,PorteEntree
+pointe=f6ab0bbdd891ba3976c6a7441a895f0e0f89c0f5
