@@ -10,7 +10,9 @@
   « TOUR À FAIRE · travail-filet · a714f09 · la note de l'autre côté passe le garde-fou · 3 allers-retours sur 10 ».
 ② CONTEXTE D'APPEL — Lancé à la main par chacune des deux conversations, dans son outil de surveillance (Monitor), qui
   réveille la conversation à chaque ligne écrite :
-  python3 programmes/BOUCLE_DE_CHECK.py <clone> --cote chat|cowork
+  python3 programmes/BOUCLE_DE_CHECK.py <clone> --cote chat|cowork [--branche travail-B]
+  (« --branche » : file d'intégration du RÉPARTITEUR DE TRAVAUX, 09-12-2026 — une boucle par version, en parallèle ;
+  sans elle, la version en attente est cherchée seule et « plusieurs » arrête, A-448)
   et, à la fin de chaque tour, pour la ligne du journal :
   python3 programmes/BOUCLE_DE_CHECK.py <clone> --noter --cote chat|cowork --commit <commit> --texte "<texte>"
   Aucune tâche planifiée ne l'appelle. tests/EPREUVES_DE_LA_BOUCLE_DE_CHECK_Ven_16-10-2026.py l'éprouve.
@@ -115,14 +117,16 @@ def git(depot, *args, limite=120):
     return r.returncode, r.stdout.rstrip("\n")
 
 
-def copie_du_programme(clone, dossier=None):
+def copie_du_programme(clone, dossier=None, branche=None):
     """Rend la copie du dépôt propre au programme, la crée si elle n'existe pas, et y recopie l'accès du clone.
 
     ① RÔLE — Ne jamais travailler dans le clone guetté : il porte souvent du travail non commité, et ses propres
       « git fetch » entreraient en collision avec ceux du programme.
     ② CONTEXTE D'APPEL — `guetter`, une fois au départ ; les épreuves.
     ③ ENTRÉE — `clone` : le clone guetté · `dossier` : où mettre la copie (None : sous le dossier temporaire du système,
-      un nom tiré du chemin du clone, pour que deux clones n'aient jamais la même copie).
+      un nom tiré du chemin du clone, pour que deux clones n'aient jamais la même copie) · `branche` : la version
+      nommée par « --branche » (None : aucune) ; elle entre dans le nom par défaut, pour que deux boucles de la file
+      d'intégration guettent le même clone en parallèle sans se disputer le verrou de la copie.
     ④ CONDITIONS D'ENTRÉE — Le clone a un distant « origin ».
     ⑤ SORTIE — DEUX valeurs : le chemin de la copie, ou None, puis le motif d'échec en une ligne (vide si réussi).
       [rend: 2]
@@ -146,7 +150,8 @@ def copie_du_programme(clone, dossier=None):
     clone = os.path.abspath(clone)
     if dossier is None:
         dossier = os.path.join(tempfile.gettempdir(),
-                               "boucle_de_check_" + hashlib.sha1(clone.encode("utf-8")).hexdigest()[:12])
+                               "boucle_de_check_" + hashlib.sha1((clone + ("\0" + branche if branche else ""))
+                                                                 .encode("utf-8")).hexdigest()[:12])
     code, adresse = git(clone, "remote", "get-url", "origin")
     if code != 0 or not adresse:
         return None, "le clone n'a pas de distant « origin »"
@@ -825,13 +830,13 @@ def controler(depot, commit, fichier):
     return (code if code in (0, 2) else 1), motif
 
 
-def un_regard(depot, cote, maintenant):
+def un_regard(depot, cote, maintenant, branche=None):
     """Regarde une fois le dépôt et rend l'événement, ou None s'il n'y a rien à dire.
 
     ① RÔLE — Le cœur de la surveillance : un seul regard, sans attente, pour que les épreuves le jouent sans horloge.
     ② CONTEXTE D'APPEL — `guetter`, toutes les `intervalle` secondes ; les épreuves, directement.
     ③ ENTRÉE — `depot` : la copie du programme · `cote` : « chat » ou « cowork » · `maintenant` : l'heure en secondes
-      depuis 1970.
+      depuis 1970 · `branche` : la version à guetter, nommée (« --branche » ; None : la chercher seul, A-448).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : None (rien à dire), ou un couple (code, ligne) : code 0 pour un événement, 2 pour une
       erreur ; la ligne commence par « TOUR À FAIRE », « NOTE REFUSÉE », « MA NOTE REFUSÉE », « ARRÊT » ou « ERREUR ».
@@ -839,7 +844,11 @@ def un_regard(depot, cote, maintenant):
     ⑥ TRAITEMENT — ① git fetch --prune ; un échec rend une erreur · ② versions en attente (`versions_en_attente` : les
       branches travail-* archivées à l'identique sous archive/ sont écartées) : liste illisible → erreur ; aucune ou
       plusieurs → arrêt, dont la ligne dit le nombre de branches écartées et, si la lecture des archives a échoué (rien
-      n'est alors écarté), son motif ·
+      n'est alors écarté), son motif ; une version NOMMÉE (G3 du RÉPARTITEUR DE TRAVAUX, 09-12-2026) remplace cette
+      recherche : absente du distant → arrêt, sinon elle seule est guettée, quelles que soient les autres. Ses notes
+      se comptent depuis main, comme pour toute version : une version EMPILÉE sur une autre est relue DEPUIS MAIN
+      (« --amont » retiré le 09-12-2026, D-A du relecteur neuf sur ca4ecc33e : relue depuis son amont, elle faisait
+      entrer sur main le code de l'amont, jamais relu, si l'amont était refusée) ·
       ③ les dernières notes des deux côtés écrites depuis que la version a quitté origin/main · ④ à qui le tour : à moi
       si la note de l'autre existe et que la mienne est absente, en est un ancêtre, ou — quand aucune n'est l'ancêtre de
       l'autre (une fusion) — est plus ancienne à l'horloge ; même commit, ou même heure sans ordre → arrêt « notes
@@ -855,7 +864,11 @@ def un_regard(depot, cote, maintenant):
       second tour, point 3 — sans cela, un refus du garde-fou faisait échanger des refus aux deux côtés jusqu'au budget,
       sans que la note fautive soit jamais réparée. Les notes concurrentes : même relecture, point 1 — une fusion rendait
       la boucle muette des deux côtés, pour toujours.
-    ⑨ CE QUI CLOCHE — Le silence se mesure à l'heure du commit de la note attendue. · Le verdict sur ma propre note est
+    ⑨ CE QUI CLOCHE — Une version empilée hérite des notes de sa version amont (depuis main, elles sont dans sa
+      plage) : tant que la version 2 n'a pas sa propre note, la boucle lit celle de la version 1 comme la sienne
+      (cas E10bis) ; le Chat écrit donc la note de la version 2 dès sa création. Deux verdicts de Cowork (version 1,
+      version 2) peuvent alors porter sur le même code de la version 1 et différer : le plus récent fait foi pour
+      le code qu'il couvre. · Le silence se mesure à l'heure du commit de la note attendue. · Le verdict sur ma propre note est
       gardé par commit : si origin/main avance et change ce verdict, il n'est pas recalculé. · Un lancement à la main
       consomme les annonces comme la vraie surveillance : le texte de la boucle dit de ne pas en lancer pendant qu'une
       surveillance tourne. · La clé de mémoire de l'arrêt « aucune version » ne porte pas le nombre de branches
@@ -895,7 +908,14 @@ def un_regard(depot, cote, maintenant):
     code, _ = git(depot, "fetch", "-q", "--prune", "origin", "+refs/heads/*:refs/remotes/origin/*", limite=180)
     if code != 0:
         return 2, f"ERREUR · le fetch a échoué (code {code})"
-    versions, ecartees, motif = versions_en_attente(depot)
+    if branche:   # G3 : la version est nommée ; « plusieurs » n'arrête plus (file d'intégration, 09-12-2026)
+        versions, ecartees, motif = [branche], 0, ""
+        if git(depot, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branche}")[0] != 0:
+            return annoncer("nommée absente " + branche + " " + (git(depot, "rev-parse", "origin/main")[1] or "?"),
+                            f"ARRÊT · la version nommée {branche} n'existe pas au distant (installée et supprimée, "
+                            "ou pas encore poussée)")
+    else:
+        versions, ecartees, motif = versions_en_attente(depot)
     if versions is None:
         return 2, "ERREUR · " + motif
     archivees = f" · {ecartees} branche(s) travail-* archivée(s) à l'identique sous archive/ écartée(s)" + (
@@ -1003,13 +1023,14 @@ def _arret_propre(signum, cadre):
     raise SystemExit(2)
 
 
-def guetter(clone, cote, intervalle, dossier=None, regard=None):
+def guetter(clone, cote, intervalle, dossier=None, regard=None, branche=None):
     """Regarde le dépôt toutes les `intervalle` secondes jusqu'à un événement, et l'écrit.
 
     ① RÔLE — La surveillance elle-même, telle que l'outil Monitor la lance.
     ② CONTEXTE D'APPEL — `main`, sans « --noter » ; les épreuves.
     ③ ENTRÉE — `clone` : le clone guetté · `cote` · `intervalle` en secondes · `dossier` : la copie du programme (None :
-      par défaut) · `regard` : la fonction de regard (None : `un_regard` ; les épreuves en passent une autre).
+      par défaut) · `regard` : la fonction de regard (None : `un_regard` ; les épreuves en passent une autre) ·
+      `branche` : voir `un_regard` (G3).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le code de sortie (0 événement, 2 erreur) ; les lignes sont écrites au fil de l'eau.
       [rend: 1]
@@ -1027,7 +1048,7 @@ def guetter(clone, cote, intervalle, dossier=None, regard=None):
     """
     signal.signal(signal.SIGTERM, _arret_propre)
     nom, ma_note, sa_note = COTES[cote]
-    depot, motif = copie_du_programme(clone, dossier)
+    depot, motif = copie_du_programme(clone, dossier, branche)
     if depot is None:
         print(f"ERREUR · {motif}", flush=True)
         return 2
@@ -1037,7 +1058,7 @@ def guetter(clone, cote, intervalle, dossier=None, regard=None):
     except OSError:
         print(f"ERREUR · une surveillance tourne déjà sur la copie {depot}", flush=True)
         return 2
-    regard = regard or un_regard
+    regard = regard or (lambda d, c, t: un_regard(d, c, t, branche))
     print(f"GUETTE · {nom} · note attendue : {sa_note} · copie du programme : {depot}", flush=True)
     erreurs = 0
     while True:
@@ -1103,7 +1124,8 @@ def main():
     ④ CONDITIONS D'ENTRÉE — Le clone existe.
     ⑤ SORTIE — Aucune valeur rendue : sort par sys.exit (0 événement ou ligne écrite, 2 sinon).
       [rend: rien]
-    ⑥ TRAITEMENT — argparse ; « --noter » exige « --commit » et « --texte ».
+    ⑥ TRAITEMENT — argparse ; « --noter » exige « --commit » et « --texte » ; « --branche » (G3) doit nommer une
+      version travail-… (« --amont » n'existe plus depuis le 09-12-2026 : argparse le refuse, code 2).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un argument manquant est une erreur dite, jamais un comportement par défaut (R-734).
     ⑨ CE QUI CLOCHE — —
@@ -1119,7 +1141,12 @@ def main():
     p.add_argument("--noter", action="store_true")
     p.add_argument("--commit")
     p.add_argument("--texte")
+    p.add_argument("--branche", help="la version en attente à guetter (file d'intégration, G3 du 09-12-2026)")
     a = p.parse_args()
+    for v in (a.branche,):
+        if v is not None and not re.match(r"^travail-[A-Za-z0-9._-]+$", v):
+            print(f"ERREUR · « {v} » n'est pas une version en attente travail-…", flush=True)
+            sys.exit(2)
     if not os.path.isdir(a.clone):
         print(f"ERREUR · le clone {a.clone} n'existe pas", flush=True)
         sys.exit(2)
@@ -1129,7 +1156,7 @@ def main():
             sys.exit(2)
         print(noter(a.clone, a.cote, a.commit, a.texte), flush=True)
         sys.exit(0)
-    sys.exit(guetter(a.clone, a.cote, a.intervalle, a.copie))
+    sys.exit(guetter(a.clone, a.cote, a.intervalle, a.copie, branche=a.branche))
 
 
 if __name__ == "__main__":
