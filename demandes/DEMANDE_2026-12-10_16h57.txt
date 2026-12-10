@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ExamenFinal,PorteSansStop,PorteEntree,QuandJouerSabT0,QuandJouerSabT1,QuandJouerSabT2,QuandJouerSabT3,QuandJouerSabT4,QuandJouerSabT5,QuandJouerSabT6,QuandJouerSabT7,Lanceur,Enchainer,ProprietesChaine,ProprietesBout,RepetitionGenerale
+pointe=991edbc809adcfc2a9245d6d06adafc0b806119c
