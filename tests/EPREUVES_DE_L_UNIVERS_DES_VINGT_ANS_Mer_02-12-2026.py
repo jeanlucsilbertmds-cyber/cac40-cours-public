@@ -46,7 +46,11 @@ import tempfile
 FICHE = "IND-001-RETEST"
 REGARD = ("2000-01-03", "2023-12-29")
 ANCIEN = "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv"
-NOUVEAU = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv"
+# 10-12-2026, FINS DE SÉRIES (A-1377 ①) : le témoin de B1 (02-12) est passé en archives/ sous un nom qui dit pourquoi ;
+# U2 compare l'ancien du 13-11 à LUI (le versement de B1), et non plus au témoin vivant, qui porte en plus les fins de
+# séries d'Edenred et de Valeo (épreuve propre : tests/EPREUVES_DES_FINS_DE_SERIES_Jeu_10-12-2026.py).
+NOUVEAU = "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv"
+VIVANT = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv"   # lu par la moulinette
 N3 = "etudes/brouillons_chat/NUIT_DES_20_ANS_Mer_21-10-2026/N3_societes_sorties/BARRES_SOCIETES_SORTIES_PROPOSITION.csv.gz"
 IDENT = "donnees/sources_indice/IDENTITES_DES_SOCIETES.csv"
 CONTRAT = "programmes/CONTRATS_DES_FICHIERS.py"
@@ -64,7 +68,7 @@ SABOTAGES = {
     "T3": (CONTRAT, "2000-2023, univers composition du jour » ; aucune promotion avant B2 d'A-829\", 12872)",
            "2000-2023, univers composition du jour » ; aucune promotion avant B2 d'A-829\", 12871)",
            "le M figé est plus petit d'une séance que le manque mesuré"),
-    "T4": (PREPARER, "COURS_DES_VINGT_ANS = \"" + NOUVEAU + "\"", "COURS_DES_VINGT_ANS = \"" + ANCIEN + "\"",
+    "T4": (PREPARER, "COURS_DES_VINGT_ANS = \"" + VIVANT + "\"", "COURS_DES_VINGT_ANS = \"" + ANCIEN + "\"",
            "la moulinette relit l'ancien témoin"),
     "T5": (NOUVEAU, VRAIE_LIGNE + "\n", "",
            "une barre versée est retirée du nouveau témoin (empreinte et versement)"),
@@ -140,6 +144,8 @@ def preparer(racine, dossier, sabotage):
     # (jamais un lien : incident du lot M), seul de ce dossier, pour que U2 et U5 le relisent.
     os.makedirs(os.path.join(dossier, os.path.dirname(ANCIEN)), exist_ok=True)
     shutil.copyfile(os.path.join(racine, ANCIEN), os.path.join(dossier, ANCIEN))
+    # 10-12-2026 (A-1377 ①) : le témoin de B1 est passé à son tour en archives/ ; recopié de même, pour U2, T5 et T6.
+    shutil.copyfile(os.path.join(racine, NOUVEAU), os.path.join(dossier, NOUVEAU))
     if sabotage:
         rel, a, b, _ = SABOTAGES[sabotage]
         p = materialiser(dossier, rel)
@@ -301,7 +307,7 @@ def cas(dossier):
         ⑪ TERMINAISON — Rend la main ou lève ; aucun appel ne peut ne pas revenir.
           [sort: non]
         """
-        ancien, nouveau = set(lignes(ANCIEN)), set(lignes(P.COURS_DES_VINGT_ANS))
+        ancien, nouveau = set(lignes(ANCIEN)), set(lignes(NOUVEAU))   # 10-12-2026 : le témoin de B1, archivé
         ecartees = {e["ligne"] for e in C.LIGNES_ECARTEES_SUR_DECISION.get(ANCIEN, [])}
         perdues = ancien - nouveau
         entrees = nouveau - ancien

@@ -28,8 +28,12 @@ la porte le lit par `VERIFIER_LA_CHAINE.dossier`) :
   · la déclaration de chaque version : `C.DECLARATIONS_DATEES`, par `DECLARER_LES_VERSIONS` (T1, A-1199).
 
 ① RÔLE — `preparer` : poser dans un dépôt, depuis la copie de la moulinette, tout ce que le juge lira sur main.
-② CONTEXTE D'APPEL — À la main, après M1 rassemblé, assemblé et trié, dans un worktree de la branche de livraison ;
-  la répétition générale (tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py). Ligne de commande :
+② CONTEXTE D'APPEL — Depuis A-1377 ③ (décision de Jean-Luc du 10-12-2026 à 17h33 : « la préparation de l'examen
+  (J1PREP) devient AUTOMATIQUE : un programme la fait […] avec ses propres contrôles, Cowork relit ce programme UNE
+  fois et non chaque préparation ») : programmes/POSER_J1PREP_SUR_MAIN.py, après ④, qui contrôle ce que `preparer` a
+  écrit, le commite et le pousse sur la branche principale (le lanceur l'enchaîne avant ⑤) ; à la main, après M1
+  rassemblé, assemblé et trié, dans un worktree de la branche de livraison ; la répétition générale
+  (tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py). Ligne de commande :
   `python3 -B programmes/PREPARER_J1PREP.py <copie de la moulinette> <dépôt> <STRATÉGIE> <ESSAI> [<id_version> …]`.
 ③ ENTRÉE — Voir `preparer`.
 ④ CONDITIONS D'ENTRÉE — La chaîne de la copie a ses témoins ⓪ à ③ intacts (`VERIFIER_LA_CHAINE.motifs`, exigées 4) ;
