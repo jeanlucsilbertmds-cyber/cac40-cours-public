@@ -1924,10 +1924,24 @@ DECLARATION_DATEE = [
     "epoques",                # le découpage, fixé avant de regarder (R-505 ⑦) : « 2000-01-03..2007-12-31 ; 2008-… »
     "regle_de_departage",     # quand plusieurs valeurs signalent le même jour en un jeton (R-207bis, DÉL-D17)
     "source",                 # d'où vient chaque valeur de la ligne (R-728)
+    "repere_du_soir",         # LE REPÈRE DU CIRCUIT DU SOIR (A-1374, R-768), CALCULÉ à la déclaration par
+                              # `DECLARER_UNE_STRATEGIE.repere_du_soir` : JSON {"date", "reglages", "valeur"} ou
+                              # « AUCUN — <raison> » ; vide dans les lignes écrites avant le 10-12-2026
 ]
-# Le seul champ de la déclaration qui peut rester vide : l'exception n'existe que si Jean-Luc l'a déclarée. Tout autre
-# champ vide est un champ qui MANQUE : « aucune », « aucun » ou « 0 » s'écrivent (vide n'est pas « aucune »).
-CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision",)
+# LA CASE DU REPÈRE DU SOIR (10-12-2026) — décision de Jean-Luc du 10-12-2026 à 12h55 (BACKLOG A-1374, « 1 » à « où
+# ranger ce repère figé : 1. Dans la déclaration datée de la stratégie (recommandé) ») : le repère (l'étalon) du circuit
+# du soir d'une stratégie neuve est calculé UNE SEULE FOIS, à sa déclaration datée, sur le témoin du golden, et RANGÉ
+# DANS CETTE DÉCLARATION ; chaque soir il est LU tel quel et le module doit le retrouver ; jamais recalculé. Ce contrat
+# était gelé : la décision l'ouvre pour UNE case, ajoutée EN DERNIER. Raison mesurée par le superviseur R-759 du
+# 10-12-2026 : un repère recalculé chaque soir glisse en silence (2026-07-09 → 2026-07-08, calibrage resté vert). Règle
+# R-768 du registre. Les lignes et les états anciens du fichier (au commit d'un regard passé) portent l'en-tête SANS
+# cette case : la lecture (`declarations_du_fichier`) accepte cette forme, et y lit une case vide.
+DECLARATION_DATEE_AVANT_LE_REPERE = DECLARATION_DATEE[:-1]
+# Les champs de la déclaration qui peuvent rester vides : l'exception n'existe que si Jean-Luc l'a déclarée ; le repère
+# du soir manque aux lignes d'avant le 10-12-2026 (sans repère, le soir met la stratégie à part, A-1374 — il ne rend
+# pas une déclaration NON JUGEABLE). Tout autre champ vide est un champ qui MANQUE : « aucune », « aucun » ou « 0 »
+# s'écrivent (vide n'est pas « aucune »).
+CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision", "repere_du_soir")
 # LA RAISON « INCONNUE » EST UNE RAISON DÉCLARÉE (lot W2e-FIX, 27-11-2026). La loi R-505 v2 (étape 1) rend la case
 # OBLIGATOIRE et dit aussi : « une stratégie qui gagne vraiment sans explication connue n'est pas refusée » (décision de
 # Jean-Luc du 27-11-2026 à 18h06, « 1 », A-1090). Seule une case VIDE manque (un oubli) ; « inconnue », « aucune » ou
@@ -1941,7 +1955,8 @@ CAS_DE_LA_LOI = ("1", "2")
 # donne ; `DECLARER_UNE_STRATEGIE.lire_la_declaration` RECALCULE les deux empreintes au moment du regard et rend la
 # fiche NON JUGEABLE si elles diffèrent : le code jugé n'est plus la « règle figée » que la déclaration fixait (R-505 ①).
 # La date se calcule à l'horloge (heure de Paris) : écrite à la main, elle pourrait précéder un regard qu'elle suit.
-CHAMPS_CALCULES_DE_LA_DECLARATION = ("date_declaration", "empreinte_code_juge", "empreinte_code_signal")
+# Le repère du soir se calcule aussi (A-1374, 10-12-2026) : par `DECLARER_UNE_STRATEGIE.repere_du_soir`.
+CHAMPS_CALCULES_DE_LA_DECLARATION = ("date_declaration", "empreinte_code_juge", "empreinte_code_signal", "repere_du_soir")
 # LA LECTURE CONTRÔLÉE DE LA DÉCLARATION — ce que rend `DECLARER_UNE_STRATEGIE.lire_la_declaration`, la porte que le
 # juge (agent J du plan V7, `juger_une_fiche`) appelle au lieu de recevoir une liste de champs manquants de son
 # appelant. Raison (superviseur R-759 du 11-11-2026, 22h19, point 2) : la grille passait la déclaration sur
@@ -3772,16 +3787,20 @@ def declarations_du_fichier(racine):
     ② CONTEXTE D'APPEL — `declaration_de_la_fiche` ; `TENIR_LE_REGISTRE_DES_ESSAIS.lignee_de_la_fiche` et
       `bilan_de_la_fiche`.
     ③ ENTRÉE — `racine`.
-    ④ CONDITIONS D'ENTRÉE — Le fichier existe, en UTF-8, son en-tête est exactement DECLARATION_DATEE ; le registre des
-      stratégies existe.
+    ④ CONDITIONS D'ENTRÉE — Le fichier existe, en UTF-8, son en-tête est exactement DECLARATION_DATEE, ou la forme
+      d'avant le repère du soir (DECLARATION_DATEE_AVANT_LE_REPERE, A-1374) ; le registre des stratégies existe.
     ⑤ SORTIE — UNE valeur : la liste des lignes, des dictionnaires {champ : texte} (copies), `fiche_id` canonique.
       [rend: 1]
-    ⑥ TRAITEMENT — ① lire par `csv.DictReader` · ② refuser un en-tête hors contrat · ③ pour chaque ligne,
+    ⑥ TRAITEMENT — ① lire par `csv.DictReader` · ② refuser un en-tête hors contrat ; la forme d'avant le repère est
+      acceptée, sa case `repere_du_soir` lue vide (10-12-2026) · ③ pour chaque ligne,
       `identite_de_la_fiche` : un identifiant inconnu, vide ou ambigu LÈVE, en nommant la ligne.
     ⑦ UNITÉ — Des lignes du fichier.
     ⑧ POURQUOI — Superviseur R-759 du 11-11-2026, 23h32, point 4.2 : « chaque LECTURE de fichier rend des identifiants
       déjà canoniques » ; « une entrée dont l'identifiant est inconnu est un DÉFAUT du fichier », jamais ignorée (D5 du
       relecteur de B2). Avant, `declaration_de_la_fiche` comparait à l'octet (relecteur de B2, D1 et D6c).
+      LA FORME D'AVANT LE REPÈRE (décision de Jean-Luc du 10-12-2026 à 12h55, A-1374, qui ouvre le contrat pour UNE
+      case) : `declaration_engagee` et la porte du juge relisent le fichier tel qu'il était au commit d'un regard
+      passé, avant cette case ; le refuser rendrait illisible toute déclaration ancienne.
     ⑨ CE QUI CLOCHE — Le fichier est lu en entier à chaque appel (il est petit : une ligne par déclaration).
     ⑩ EFFET — Lit deux fichiers.
     ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError (fichier absent) ou ValueError (en-tête, identifiant).
@@ -3792,8 +3811,12 @@ def declarations_du_fichier(racine):
     with open(_os.path.join(racine, DECLARATIONS_DATEES), encoding="utf-8-sig", newline="") as f:
         lecteur = _csv.DictReader(f)
         lignes = [dict(l) for l in lecteur]
-        if lecteur.fieldnames != DECLARATION_DATEE:
+        if lecteur.fieldnames not in (DECLARATION_DATEE, DECLARATION_DATEE_AVANT_LE_REPERE):
             raise ValueError(f"{DECLARATIONS_DATEES} : en-tête hors contrat DECLARATION_DATEE ({lecteur.fieldnames})")
+    # LA FORME D'AVANT LE REPÈRE (A-1374) : la case manque, elle se lit vide — jamais inventée.
+    # Une ligne écrite sans la case (ligne sans repère, `ligne_csv_de_la_declaration`) se relit None : vide aussi.
+    for ligne in lignes:
+        ligne["repere_du_soir"] = ligne.get("repere_du_soir") or ""
     if not lignes:
         return []
     fiches = lire_les_fiches(racine)
