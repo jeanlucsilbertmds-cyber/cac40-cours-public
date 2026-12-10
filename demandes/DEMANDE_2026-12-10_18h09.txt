@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=TestDArrivee,SoirSansLigne,VenteUnique,SoirFiche,ContratSabot,Bloc5A,PorteEntree,RepetitionGenerale,ExamenFinal,PorteSansStop,QuandJouerSabT0,QuandJouerSabT1,QuandJouerSabT2,QuandJouerSabT3,QuandJouerSabT4,QuandJouerSabT5,QuandJouerSabT6,QuandJouerSabT7,Enchainer,Lanceur,ProprietesChaine
+pointe=486858c737b04a688148e92ec438319778c79908
