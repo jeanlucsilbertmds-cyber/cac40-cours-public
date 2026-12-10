@@ -2,16 +2,33 @@
 # -*- coding: utf-8 -*-
 """ENCHAINER_LA_MOULINETTE.py — Jeu 19-11-2026 (Paris). EN ESSAI · outil. Simulation uniquement : aucun ordre réel.
 
-LE SENS EN TÊTE. La moulinette (A-541) : ⓪ PREPARER propose des réglages, Jean-Luc les valide · ① DECLINER les croise
-en versions · ② JOUER rejoue chaque version (par tranches, puis assemblées, le tout DANS JOUER_LES_VERSIONS) ·
-③ TRIER écarte les versions sous le seuil · ④ le juge examine UNE version retenue. Ce programme ne fait QU'APPELER ces
-programmes dans l'ordre et écrire, après chaque étape réussie, son témoin au journal de la chaîne. La garde vit dans
-programmes/VERIFIER_LA_CHAINE.py, que le JUGE appelle lui-même (A-919 ; superviseur R-759 du 19-11-2026).
+LE SENS EN TÊTE. UNE STRATÉGIE PASSE DEUX ÉPREUVES, TOUJOURS DANS CET ORDRE, PAR UN SEUL CHEMIN.
+  L'ENTRAÎNEMENT — la moulinette (A-541), sur les 70 % les plus anciens des 20 ans : on y CHOISIT des réglages, rien
+  n'y est jugé. ⓪ PREPARER propose des réglages, Jean-Luc les valide, et LES COURS DE LA CHAÎNE sont fixés (A-1076) ·
+  ① DECLINER les croise en versions · ② JOUER rejoue chaque version (par tranches, puis assemblées, le tout DANS
+  JOUER_LES_VERSIONS) · ③ TRIER garde les versions au-dessus du seuil (les « RETENUES AU TRI », qui ne valident rien)
+  · ④ le juge de la chaîne (JUGE_DES_STRATEGIES) examine chaque version retenue — il ne rend pas le verdict de R-505.
+  L'EXAMEN FINAL — ⑤ VERDICT (A-1375, décision de Jean-Luc du Jeu 10-12-2026 à 13h01 : « 1 et explication partout ou
+  necessaire en autoportant total », réponse « 1 » à « Ajouter l'examen à la fin de l'entraînement (recommandé) : dès
+  que la moulinette a fini, le juge est lancé automatiquement, sur les mêmes cours. Toute stratégie suit ce chemin,
+  toujours le même ») : la porte du juge R-505 (programmes/JUGER_UNE_FICHE.py, `juger_un_envoi`) juge TOUTES les
+  versions retenues, ensemble, sur les 30 % jamais vus, UNE SEULE FOIS (le regard unique, R-505 ③ : « ne regarder
+  qu'une seule fois les années d'examen », Jean-Luc, 31-10-2026 à 19h46), avec les MÊMES COURS que l'entraînement
+  (témoin « 0-cours-de-la-chaine ») ; c'est elle qui rend le VERDICT. Hors de ce chemin, la porte REFUSE, nommé,
+  avant tout regard (JUGER_UNE_FICHE.REFUS_HORS_CHAINE).
+  Ce programme ne fait QU'APPELER ces programmes dans l'ordre et écrire, après chaque étape réussie, son témoin au
+  journal de la chaîne. La garde vit dans programmes/VERIFIER_LA_CHAINE.py, que le JUGE appelle lui-même (A-919 ;
+  superviseur R-759 du 19-11-2026) ; la garde propre à ⑤ vit ici (`motifs_du_verdict`).
+  POURQUOI ⑤ ICI : le 10-12-2026, aucun programme du circuit n'appelait la porte ; seules des épreuves le faisaient.
+  Une stratégie traversait l'entraînement sans jamais passer l'examen (A-1375, « le trou constaté »).
 
 USAGE
     python3 -B programmes/ENCHAINER_LA_MOULINETTE.py <racine> <STRATÉGIE> <ESSAI> <étape> [arguments]
     étapes dans l'ordre : preparer [--cours-du-maitre] · decliner · jouer <k> <N> (k = 0 … N-1) · assembler · trier ·
-    juger <id_version>
+    juger <id_version> (une fois par version retenue) · verdict <dépôt jugé>
+    verdict (A-1375) : l'EXAMEN FINAL, UNE fois par envoi ; <dépôt jugé> est le dépôt git, sur sa branche principale,
+    où J1PREP (programmes/PREPARER_J1PREP.py, A-1200) a posé la chaîne, les fiches marquées, les relevés des séries et
+    les déclarations des versions. Exemple : … /dev/shm/x/copie IND-001-RETEST E01 verdict /dev/shm/x/depot
     LES COURS DE LA CHAÎNE (A-1076, 27-11-2026) : fixés UNE fois, à preparer, et écrits au journal (témoin
     « 0-cours-de-la-chaine ») ; jouer, assembler et juger les reçoivent tous par « --cours= ». Par défaut, LES 20 ANS
     (PREPARER_LA_MOULINETTE_D_ESSAI.COURS_DES_VINGT_ANS, lu et non recopié) ; « --cours-du-maitre » (à preparer
@@ -20,8 +37,10 @@ USAGE
     à tout moment avant juger : declarer "<qui, quand, mots de la décision>" — la déclaration explicite qui permet de
     juger une famille déjà jouée sur 2000-2023 (A-777, C12 ; VERIFIER_LA_CHAINE.garde_de_famille)
 
-① RÔLE — Lancer les étapes de la moulinette dans l'ordre, sans en sauter, et en garder la trace.
-② CONTEXTE D'APPEL — À la main, une étape par appel (chacune sous 10 minutes). Aucune tâche automatique.
+① RÔLE — Lancer les étapes de la moulinette dans l'ordre, sans en sauter, puis l'examen final, et en garder la trace.
+② CONTEXTE D'APPEL — À la main, une étape par appel ; programmes/LANCER_UNE_STRATEGIE.py (le lanceur unique, A-965)
+  l'appelle étape après étape, ⑤ compris quand il connaît le dépôt jugé ; programmes/DECOUPER_LA_MOULINETTE.py.
+  Aucune tâche automatique.
 ③ ENTRÉE — `<racine>` : une COPIE du dépôt sans .git ; `<STRATÉGIE>` `<ESSAI>` : exemple réel C5E10-OBS-V1 E01 ;
   l'étape et ses arguments ; à preparer seulement, l'option « --cours-du-maitre ». Lus dans la racine : donnees/combinatoires/VARIABLES_DE_DECLINAISON_<STRATÉGIE>_<ESSAI>.csv
   (les réglages validés), VOISINAGE.csv, TEMOIN_RESULTATS_<STRATÉGIE>_<ESSAI>.csv s'il existe, le registre.
@@ -31,13 +50,19 @@ USAGE
   mention écrite, rien de plus. La version jugée est donnée par l'appelant : la règle du choix n'est pas décidée
   (A-775) ; une version absente du tri est refusée ; une version d'une famille déjà jouée sur 2000-2023 est refusée
   sans déclaration (`V.motifs`, garde de famille). « jouer k N » est refusé si une tranche déjà témoignée n'est pas
-  celle du découpage en N (`V.decoupage_mele`, L-3 du RELU Cowork du 25-11-2026).
+  celle du découpage en N (`V.decoupage_mele`, L-3 du RELU Cowork du 25-11-2026). « verdict » exige les témoins ⓪ à ③
+  et TOUS les fichiers témoignés intacts (`V.motifs`), le témoin ④ de CHAQUE version retenue, aucun verdict déjà
+  inscrit et aucune tentative restée ouverte (`motifs_du_verdict`) ; puis, dans le dépôt jugé, la même chaîne
+  (`ecarts_de_la_chaine_du_depot`).
 ⑤ SORTIE — UNE valeur, le code : 0 l'étape a tenu · 1 refus ou programme de la chaîne en échec · 2 un contrôle n'a
   pas pu tourner (R-734) · 4 (CONTRATS.CODE_RESULTAT_AUCUNE_OPERATION, depuis le 02-12-2026, E1-D5) à l'étape jouer :
-  la fiche ne produit aucune opération — un résultat nommé, pas une panne. Fichiers sous <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (journal, e0 … e4, sorties .txt).
+  la fiche ne produit aucune opération — un résultat nommé, pas une panne. Fichiers sous <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (journal, e0 … e5, sorties .txt).
+  À l'étape verdict : 0 un verdict est rendu sous un regard inscrit (témoin « 5-verdict » → e5/verdict_<n>.json) ;
+  1 refus, dont l'envoi refusé par la porte AVANT tout regard (témoin « 5-sans-regard-<n> », relance permise).
 ⑥ TRAITEMENT — garde · lancement du programme de l'étape · témoin si et seulement si le programme a rendu 0.
 ⑦ UNITÉ — secondes (délais ; DELAI_DE_JOUER : son calcul est écrit à côté de lui).
-⑧ POURQUOI — A-919 : le 19-11-2026, le juge a été lancé sans ① ② ③. Rien n'est recalculé ici (R-708). A-1076 (⛔,
+⑧ POURQUOI — A-919 : le 19-11-2026, le juge a été lancé sans ① ② ③. A-1375 : le 10-12-2026, aucun programme ne
+  lançait l'examen final. Rien n'est recalculé ici (R-708). A-1076 (⛔,
   27-11-2026) : le 26-11-2026, JOUER (l.~194-196), l'assemblage et le juge étaient lancés SANS « --cours= » et lisaient
   donc donnees/cours_maitre.csv (2024-01-02 → 2026-11-25) : IND-001-RETEST, déclarée 2000-2026, a été jouée sur 742
   séances. La loi R-505 version 2, étape 3 : « la moulinette joue toutes les versions […] sur les 70 % les plus anciens
@@ -49,15 +74,20 @@ USAGE
   la chaîne. ② La période jouée est celle de la fiche : aucun regard consommé. ③ Une chaîne commencée avant le
   27-11-2026 n'a pas de témoin des cours : jouer, assembler et juger la refusent (code 2), elle est à refaire.
   ④ L'enchaîneur ne vérifie pas que le fichier des 20 ans existe dans la racine : JOUER le refuse s'il manque.
+  ⑥ (A-1375) ⑤ ne suit ④ AUTOMATIQUEMENT que si l'appelant connaît le dépôt jugé : J1PREP (A-1200) passe par le
+  chemin habituel (commit, relecture Cowork, installation), qu'aucun programme n'enchaîne aujourd'hui — question à
+  Jean-Luc dans la note de livraison. DELAI_DU_VERDICT n'est pas mesuré.
   ⑤ Le délai du juge (580 s, écrit à l'appel de l'étape juger) n'est pas DELAI_DE_JOUER : il n'a pas été mesuré
   le 04-12-2026 et reste l'ancien chiffre. Deux bornes AU-DESSUS de DELAI_DE_JOUER le lisent ici :
   DECOUPER_LA_MOULINETTE.DELAI_D_UNE_ETAPE et LANCER_UNE_STRATEGIE.DELAI.
-⑩ EFFET — Écrit sous le dossier de la chaîne ; juger ajoute au plus une ligne au registre de la racine et, depuis le
+⑩ EFFET — Écrit sous le dossier de la chaîne ; verdict : la porte inscrit et pousse le regard et le verdict sur la
+  branche des regards du dépôt jugé ; juger ajoute au plus une ligne au registre de la racine et, depuis le
   28-11-2026 (lot SERIESK), écrit au chemin CONTRATS.SERIES_DES_VERSIONS_ENVOYEES de la version jugée — depuis A-1294
   (05-12-2026), le RELEVÉ des morceaux de séries de la chaîne (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.
   ecrire_le_releve_des_morceaux`), et non plus une copie de l'assemblé (écrase un relevé antérieur de la même version).
 ⑪ TERMINAISON — Chaque programme est borné (DELAI_DE_JOUER pour JOUER, son calcul écrit à côté de lui — 580 s
-  avant le 04-12-2026 au soir ; 580 s le juge ; 300 s les autres). [sort: oui — code]
+  avant le 04-12-2026 au soir ; 580 s le juge ; DELAI_DU_VERDICT l'examen final ; 300 s les autres).
+  [sort: oui — code]
 """
 import csv
 import io
@@ -74,9 +104,59 @@ import CONTRATS_DES_FICHIERS as C  # noqa: E402  le registre est nommé au contr
 import PREPARER_LA_MOULINETTE_D_ESSAI as P  # noqa: E402  le chemin des 20 ans y vit, une fois (R-708)
 
 REG = C.REGISTRE_DES_STRATEGIES
+# L'EXAMEN FINAL, ÉTAPE ⑤ « VERDICT » (A-1375, décision de Jean-Luc du Jeu 10-12-2026 à 13h01 : « 1 et explication
+# partout ou necessaire en autoportant total », réponse « 1 » à « Ajouter l'examen à la fin de l'entraînement
+# (recommandé) : dès que la moulinette a fini, le juge est lancé automatiquement, sur les mêmes cours. Toute stratégie
+# suit ce chemin, toujours le même »). Son témoin, écrit quand la porte du juge a rendu un verdict sous un regard
+# inscrit ; et la forme du témoin d'une TENTATIVE (écrit AVANT d'appeler la porte) et de sa clôture SANS REGARD (écrit
+# quand la porte a refusé l'envoi avant tout regard). Ces noms vivent ici, une fois (R-708).
+TEMOIN_DU_VERDICT = "5-verdict"
+TEMOIN_D_UNE_TENTATIVE = "5-tentative-%d"
+TEMOIN_SANS_REGARD = "5-sans-regard-%d"
 FAITE = {"preparer": "0-proposition", "decliner": "1-decliner", "assembler": "2-assembler", "trier": "3-trier"}
-EXIGEES = {"preparer": 0, "decliner": 2, "jouer": 3, "assembler": 3, "trier": 4, "juger": 5, "declarer": 0}
-NB_ARGS = {"jouer": 2, "juger": 1, "declarer": 1}
+EXIGEES = {"preparer": 0, "decliner": 2, "jouer": 3, "assembler": 3, "trier": 4, "juger": 5, "declarer": 0,
+           "verdict": 5}
+NB_ARGS = {"jouer": 2, "juger": 1, "declarer": 1, "verdict": 1}
+# LE CAS DE R-505 D'UNE VERSION DE MOULINETTE : « Cas 2 — on règle la stratégie sur les 20 ans (exemple : les versions
+# de C5 sorties de la moulinette) : les réglages se choisissent sur 70 % des années, le jugement se fait sur les 30 %
+# jamais regardées » (gouvernance/REGISTRE_REGLES.md, R-505 ; décision de Jean-Luc du 01-11-2026 à 00h12, n°61). La
+# porte ne CROIT ce cas que s'il est celui de la déclaration de la version (`JUGER_UNE_FICHE._avant_le_regard`, ③).
+CAS_DE_LA_MOULINETTE = "2"
+# LE DÉLAI DE L'EXAMEN FINAL — en secondes. NON MESURÉ : aucun envoi réel n'a encore été jugé de bout en bout (le test
+# d'arrivée, A-1372, s'arrête aujourd'hui à la cause 8, garde M). Choisi LARGE exprès : une coupure APRÈS l'inscription
+# du regard le dépense sans verdict (R-505 ③), et la tentative reste alors ouverte (relance refusée, voir
+# `motifs_du_verdict`). Trois heures : 7,5 fois DELAI_DE_JOUER, la plus longue tranche mesurée × 2,5 (calcul à côté
+# de lui). À remplacer par une mesure dès le premier envoi réel.
+DELAI_DU_VERDICT = 10800
+# LE PROGRAMME DE L'EXAMEN FINAL, lancé par `lancer` dans un processus à part, À LA RACINE DU DÉPÔT JUGÉ : il charge la
+# porte DE CE DÉPÔT (son chemin, relatif au dépôt, est le premier argument ; il est écrit UNE fois, dans la branche
+# « verdict » de `faire`) — le code jugé est celui du dépôt, jamais celui de la copie : deux modules du même nom ne se
+# mêlent pas dans un processus —, appelle `juger_un_envoi` une fois, et écrit un résumé JSON par version. Arguments :
+# porte, stratégie, essai, cas, versions (JSON), fichier de sortie. Code 0 : la porte a rendu ; toute exception sort
+# par une trace et un code non nul (aucune clôture n'est alors écrite).
+PROGRAMME_DU_VERDICT = r"""
+import json, os, sys
+sys.dont_write_bytecode = True
+porte, sid, essai, cas, versions, sortie = (sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4], json.loads(sys.argv[5]),
+                                            sys.argv[6])
+sys.path.insert(0, os.path.dirname(os.path.join(os.getcwd(), porte)))
+PORTE = __import__(os.path.splitext(os.path.basename(porte))[0])
+rendus = PORTE.juger_un_envoi(os.getcwd(), (sid, essai), versions, cas)
+resume = {}
+for v, r in rendus.items():
+    lu = r.get("lu") or {}
+    resume[v] = {"verdict": r.get("verdict"), "motif": r.get("motif"),
+                 "premier_controle_bloquant": r.get("premier_controle_bloquant"),
+                 "regard": (lu.get("envoi") or {}).get("regard"), "refus": (lu.get("envoi") or {}).get("refus"),
+                 "verdict_inscrit": lu.get("verdict_inscrit"), "raisons": lu.get("raisons")}
+regards = sorted({x["regard"] for x in resume.values() if x["regard"]})
+with open(sortie, "w", encoding="utf-8") as fh:
+    json.dump({"versions": versions, "regard": regards[0] if len(regards) == 1 else (regards or None),
+               "rendus": resume}, fh, ensure_ascii=False, indent=1, default=str)
+for v in versions:
+    x = resume.get(v) or {}
+    print("VERDICT %s : %s — %s (regard %s)" % (v, x.get("verdict"), x.get("motif"), x.get("regard")))
+"""
 # LES COURS DE LA CHAÎNE (A-1076) : le fichier des 20 ans, défini à UN endroit (PREPARER_LA_MOULINETTE_D_ESSAI) ; le mot
 # écrit au journal quand la chaîne joue le fichier maître (aucun « --cours= » : le défaut du juge et de JOUER).
 COURS_DES_VINGT_ANS = P.COURS_DES_VINGT_ANS
@@ -241,10 +321,12 @@ def lancer(racine, ch, nom, *args, delai=300):
     """Lance un programme de la racine ; rend son code de sortie.
 
     ① RÔLE — Lancer un programme de la chaîne par son chemin réel dans la racine, et garder sa sortie.
-    ② CONTEXTE D'APPEL — `faire`, une fois par étape (preparer, decliner, jouer, assembler, trier, juger).
-    ③ ENTRÉE — `racine` : la copie ; `ch` : le dossier de la chaîne ; `nom` : la sortie, relative à `ch`, sans .txt ;
-      `args` : le programme, relatif à la racine, et ses arguments ; `delai` : en secondes (300 ; DELAI_DE_JOUER pour
-      JOUER ; 580 pour le juge). Exemple réel : `lancer(racine, ch, "e3/sortie", "programmes/TRIER_LES_VARIANTES.py", …)`.
+    ② CONTEXTE D'APPEL — `faire`, une fois par étape (preparer, decliner, jouer, assembler, trier, juger) ;
+      `faire_le_verdict` (⑤, A-1375), une fois par tentative, avec le DÉPÔT JUGÉ pour racine et « -c » pour programme.
+    ③ ENTRÉE — `racine` : la copie (à ⑤ : le dépôt jugé) ; `ch` : le dossier de la chaîne ; `nom` : la sortie,
+      relative à `ch`, sans .txt ; `args` : le programme, relatif à la racine, et ses arguments (à ⑤ : « -c », le texte
+      PROGRAMME_DU_VERDICT et ses arguments) ; `delai` : en secondes (300 ; DELAI_DE_JOUER pour JOUER ; 580 pour le
+      juge ; DELAI_DU_VERDICT pour ⑤). Exemple réel : `lancer(racine, ch, "e3/sortie", "programmes/TRIER_LES_VARIANTES.py", …)`.
     ④ CONDITIONS D'ENTRÉE — le sous-dossier de `nom` existe sous `ch` (créé par `faire` avant l'appel).
     ⑤ SORTIE — UNE valeur : le code de sortie du programme lancé.
     [rend: 1]
@@ -317,26 +399,286 @@ def ajouter_la_fiche(racine, sid, essai, v):
         csv.writer(fh, lineterminator="\r\n" if octets.endswith(b"\r\n") else "\n").writerow(neuve)
 
 
+def versions_de_l_envoi(ch, t):
+    """Rend les versions que l'examen final juge : TOUTES celles que le tri ③ a retenues, dans l'ordre du tri.
+
+    ① RÔLE — Dire, à UN endroit, quelles versions partent à l'examen final (l'envoi).
+    ② CONTEXTE D'APPEL — `motifs_du_verdict` (la garde) et `faire_le_verdict` (l'appel de la porte), une fois chacun.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `t` : ses témoins (`V.temoins`). Exemple réel : la chaîne
+      CHAINE_IND-001-RETEST_E01, dont le tri ③ témoigné est e3/TRI_IND-001-RETEST_E01.csv.
+    ④ CONDITIONS D'ENTRÉE — le témoin « 3-trier » est au journal (exigé par la garde, `V.motifs` avec EXIGEES).
+    ⑤ SORTIE — UNE valeur : la liste des identifiants (colonne `id_version` du tri), telle qu'écrite, ordre du tri.
+      [rend: 1]
+    ⑥ TRAITEMENT — `V.lire` du fichier témoigné « 3-trier », colonne `id_version` exigée.
+    ⑦ UNITÉ — des versions.
+    ⑧ POURQUOI — UNE SEULE SOURCE (R-708 : deux implémentations d'une même chose divergent toujours) : le tri ③
+      témoigné. La règle « toutes les retenues » est celle de Jean-Luc : « rejouer TOUTES les sélectionnées sur les
+      30 % » (méthode du 14-11-2026 à 14h39, A-775) et R-505 v2, étape 4 : « partent au juge TOUTES les versions
+      bonnes sur les 70 % — leur nombre est le résultat des critères, jamais un chiffre fixé » ; c'est aussi ce que
+      la porte exige (`JUGER_UNE_FICHE._refus_de_l_envoi` ② : l'envoi porte TOUTES les versions de la marque) et ce
+      que le lanceur fait à ④ (`LANCER_UNE_STRATEGIE.juger_les_retenues`). Ce qui N'EST PAS décidé (A-775, EN COURS) :
+      les CRITÈRES du tri ③ eux-mêmes (TRIER_LES_VARIANTES) — question nommée dans la note de livraison.
+    ⑨ CE QUI CLOCHE — Le choix de la version que ④ examine reste donné par l'appelant de « juger » (⑨ ① de `faire`) :
+      la garde exige seulement que CHAQUE retenue ait son témoin ④.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main ; lève V.Impossible (fichier illisible).
+      [sort: non]
+    """
+    return [r["id_version"] for r in V.lire(os.path.join(ch, t[FAITE["trier"]][0]), ["id_version"])]
+
+
+def tentatives_du_verdict(t):
+    """Rend (tentatives, closes sans regard) : les numéros des tentatives d'examen final écrites au journal.
+
+    ① RÔLE — Lire au journal combien de fois l'examen final a été tenté, et lesquelles se sont closes SANS regard.
+    ② CONTEXTE D'APPEL — `motifs_du_verdict`, `faire_le_verdict`.
+    ③ ENTRÉE — `t` : les témoins de la chaîne (`V.temoins`). Exemple : {« 5-tentative-1 », « 5-sans-regard-1 »} → ([1], [1]).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste triée des numéros de tentative ; la liste triée des numéros clos sans regard.
+      [rend: 2]
+    ⑥ TRAITEMENT — chaque témoin de la forme TEMOIN_D_UNE_TENTATIVE (ou TEMOIN_SANS_REGARD) dont le numéro est écrit
+      en chiffres ASCII sans zéro de tête ; tout autre nom est ignoré.
+    ⑦ UNITÉ — des numéros de tentative.
+    ⑧ POURQUOI — Le regard unique est un acte grave (R-505 ③, décision de Jean-Luc du 31-10-2026 à 19h46 : « ne regarder
+      qu'une seule fois les années d'examen ») : une tentative est ÉCRITE AVANT d'appeler la porte, pour qu'une coupure
+      (délai, panne, machine éteinte) ne laisse jamais croire qu'aucun regard n'a eu lieu.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main.
+      [sort: non]
+    """
+    def numeros(forme):
+        """Rend les numéros des témoins d'une forme.
+
+        ① RÔLE — Lire, au journal, les numéros d'une forme de témoin.
+        ② CONTEXTE D'APPEL — `tentatives_du_verdict`, deux fois.
+        ③ ENTRÉE — `forme` : TEMOIN_D_UNE_TENTATIVE ou TEMOIN_SANS_REGARD (exemple : « 5-tentative-%d »).
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : la liste triée des entiers.
+          [rend: 1]
+        ⑥ TRAITEMENT — le préfixe avant « %d » ; les témoins qui le portent, suivis de chiffres ASCII sans zéro de tête.
+        ⑦ UNITÉ — des numéros de tentative.
+        ⑧ POURQUOI — une seule graphie par nombre (L-10 du RELU Cowork du 25-11-2026).
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
+        """
+        tete = forme.split("%d")[0]
+        return sorted(int(e[len(tete):]) for e in t if e.startswith(tete) and e[len(tete):].isascii()
+                      and e[len(tete):].isdigit() and e[len(tete):] == str(int(e[len(tete):])))
+    return numeros(TEMOIN_D_UNE_TENTATIVE), numeros(TEMOIN_SANS_REGARD)
+
+
+def motifs_du_verdict(ch, t):
+    """Rend les motifs de refus de l'étape ⑤ « verdict » (vide : l'examen final peut être lancé).
+
+    ① RÔLE — LA GARDE PROPRE À L'EXAMEN FINAL, en plus de celle de toute étape (`V.motifs` : les témoins de préparer à
+      trier présents, et TOUS les fichiers témoignés intacts, ceux de juger compris).
+    ② CONTEXTE D'APPEL — `main`, avant `faire`, quand l'étape est « verdict ».
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `t` : ses témoins.
+    ④ CONDITIONS D'ENTRÉE — `V.motifs` n'a rien rendu (le tri est témoigné et intact).
+    ⑤ SORTIE — UNE valeur : une liste de phrases.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① un verdict déjà inscrit (témoin TEMOIN_DU_VERDICT) → refus : l'envoi a déjà eu son regard unique ·
+      ② une tentative sans clôture (témoin « 5-tentative-n » sans « 5-sans-regard-n ») → refus : un regard a pu être
+      dépensé, Jean-Luc décide · ③ aucune version retenue au tri → refus : rien à examiner · ④ une version retenue sans
+      son témoin ④ « 4-juger-<version> » (comparé après `V.norme`) → refus, les versions nommées : l'examen final suit
+      l'entraînement entier.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1375 (Jean-Luc, 10-12-2026 à 13h01) : l'examen final suit l'étape ④ ; R-505 ③ (Jean-Luc, 31-10-2026
+      à 19h46 : « ne regarder qu'une seule fois les années d'examen ») : UNE fois par envoi ; A-919 (19-11-2026, le
+      juge lancé sans ① ② ③) : aucune étape ne se saute.
+    ⑨ CE QUI CLOCHE — ① La garde protège de l'ERREUR, pas d'un agent qui réécrirait le journal (même limite que
+      `V.motifs`, ⑨ ② de VERIFIER_LA_CHAINE). ② Une tentative close « sans regard » est rouverte sans décision : c'est
+      voulu, la porte n'a rien inscrit (elle l'a dit dans son rendu). ③ Une tentative tombée AVANT le regard par une
+      exception (pas par un refus rendu) reste ouverte : relance refusée, le côté strict.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main ; lève V.Impossible (tri illisible).
+      [sort: non]
+    """
+    m = []
+    if TEMOIN_DU_VERDICT in t:
+        m.append("l'examen final de cet envoi a déjà rendu son verdict (témoin %s → %s) : le regard unique est dépensé "
+                 "(R-505 ③, « ne regarder qu'une seule fois les années d'examen ») — une relance est refusée"
+                 % (TEMOIN_DU_VERDICT, t[TEMOIN_DU_VERDICT][0]))
+    tentees, closes = tentatives_du_verdict(t)
+    ouvertes = [n for n in tentees if n not in closes]
+    if ouvertes:
+        m.append("tentative(s) d'examen final %s sans verdict ni clôture « sans regard » au journal : la porte a pu "
+                 "inscrire le regard unique avant de tomber (délai, panne) — relance refusée, la décision revient à "
+                 "Jean-Luc (R-505 ③)" % ", ".join(TEMOIN_D_UNE_TENTATIVE % n for n in ouvertes))
+    retenues = versions_de_l_envoi(ch, t)
+    if not retenues:
+        m.append("aucune version retenue par le tri ③ (%s) : rien à envoyer à l'examen final" % t[FAITE["trier"]][0])
+    sans_quatre = [v for v in retenues if not any(V.norme(e) == V.norme("4-juger-%s" % v) for e in t)]
+    if sans_quatre:
+        m.append("l'examen final suit l'entraînement ENTIER (A-1375) : l'étape ④ n'a pas examiné %d version(s) retenue(s)"
+                 " — %s (lancer « juger <version> » pour chacune)" % (len(sans_quatre), ", ".join(sans_quatre)))
+    return m
+
+
+def ecarts_de_la_chaine_du_depot(ch, depot, sid, essai):
+    """Rend les écarts entre la chaîne de la copie (l'entraînement) et celle que le dépôt jugé porte (vide : la même).
+
+    ① RÔLE — Garantir que l'examen final juge la chaîne même qui a été entraînée, AVEC LES MÊMES COURS.
+    ② CONTEXTE D'APPEL — `faire_le_verdict`, avant d'écrire la tentative.
+    ③ ENTRÉE — `ch` : la chaîne de la copie ; `depot` : la racine du dépôt jugé (absolue) ; `sid`, `essai`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste de phrases.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① le dossier de la chaîne sous `depot` (`V.dossier`) et son journal ; absents → un écart · ② pour
+      chaque témoin de la copie dont l'étape est dans `V.ORDRE`, est TEMOIN_DES_COURS ou une tranche « 2-tranche-<k> » :
+      le même (fichier, empreinte sha256) au journal du dépôt, sinon un écart nommé · ③ le fichier des cours de la
+      chaîne du dépôt est à l'empreinte de son témoin (`V.sha`), sinon un écart.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1375 : « avec LES MÊMES COURS QUE LA MOULINETTE (témoin « 0-cours-de-la-chaine ») » ; A-1076 (le
+      26-11-2026, IND-001-RETEST, déclarée 2000-2026, jouée sur 742 séances du fichier maître) ; cause 7 du test
+      d'arrivée (A-1372, 10-12-2026 : la porte lisait un fichier commençant en 2024, 0 séance d'examen). La porte lit
+      les cours au journal de la chaîne DU DÉPÔT (`JUGER_UNE_FICHE._cours_de_la_porte`) : celui-ci doit être celui de
+      la copie. La chaîne arrive au dépôt par J1PREP (programmes/PREPARER_J1PREP.py, A-1200), qui la recopie sauf
+      l'assemblé des séries.
+    ⑨ CE QUI CLOCHE — ① Les témoins ④ (« 4-juger-… ») ne sont pas comparés : J1PREP peut avoir posé la chaîne avant ④.
+      ② « 2-assembler » est comparé par son empreinte seulement : J1PREP ne pose pas l'assemblé des séries, mais
+      le fichier de résultats assemblé (témoigné) est posé.
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main ; lève V.Impossible (journal illisible).
+      [sort: non]
+    """
+    chd = V.dossier(depot, sid, essai)
+    if not os.path.exists(os.path.join(chd, V.JOURNAL)):
+        return ["le dépôt jugé %s ne porte pas la chaîne %s (journal absent) : J1PREP ne l'y a pas posée (A-1200)"
+                % (depot, os.path.relpath(chd, depot))]
+    tc, td, e = V.temoins(ch), V.temoins(chd), []
+    for nom in sorted(tc):
+        if nom in V.ORDRE or nom == TEMOIN_DES_COURS or nom.startswith("2-tranche-"):
+            if td.get(nom) != tc[nom]:
+                e.append("témoin %s : copie %s, dépôt %s" % (nom, tc[nom][0] + " " + tc[nom][1][:12],
+                                                             (td[nom][0] + " " + td[nom][1][:12]) if nom in td
+                                                             else "ABSENT"))
+    if TEMOIN_DES_COURS in td and V.sha(os.path.join(chd, td[TEMOIN_DES_COURS][0])) != td[TEMOIN_DES_COURS][1]:
+        e.append("le fichier des cours de la chaîne du dépôt a changé depuis son témoin")
+    return e
+
+
+def faire_le_verdict(racine, sid, essai, ch, depot, porte):
+    """L'étape ⑤ « verdict » : appelle UNE fois la porte du juge sur l'envoi ; rend le code de l'étape.
+
+    ① RÔLE — L'EXAMEN FINAL (la porte R-505, programmes/JUGER_UNE_FICHE.py, `juger_un_envoi` : le regard UNIQUE sur les
+      30 % jamais vus) à la suite de l'ENTRAÎNEMENT (la moulinette, ⓪ à ④, sur les 70 % les plus anciens).
+    ② CONTEXTE D'APPEL — `faire`, à l'étape verdict, après `main` (garde `V.motifs` à EXIGEES["verdict"], puis
+      `motifs_du_verdict`) ; programmes/LANCER_UNE_STRATEGIE.py l'enchaîne après ④ quand il connaît le dépôt jugé.
+    ③ ENTRÉE — `racine` : la copie de l'entraînement ; `sid`, `essai` : exemple réel IND-001-RETEST, E01 ; `ch` : sa
+      chaîne ; `depot` : la racine du dépôt jugé — un dépôt git sur la branche principale, où J1PREP a posé la chaîne,
+      les fiches marquées, les relevés des séries et les déclarations des versions (A-1200) ; `porte` : le chemin de
+      la porte du juge, relatif au dépôt (« programmes/JUGER_UNE_FICHE.py », écrit dans la branche « verdict » de
+      `faire`, où la carte du circuit le lit — programmes/FABRIQUER_LA_CARTE_DU_CIRCUIT.py).
+    ④ CONDITIONS D'ENTRÉE — la garde a passé (témoins ⓪ à ④ intacts, aucun verdict, aucune tentative ouverte).
+    ⑤ SORTIE — UNE valeur : 0 un verdict est rendu sous un regard inscrit (témoin TEMOIN_DU_VERDICT) · 1 refus : dépôt
+      sans .git, chaîne du dépôt autre que celle de la copie, envoi refusé par la porte AVANT tout regard (tentative
+      close « sans regard », relance permise), ou porte tombée (tentative OUVERTE, relance refusée).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `depot` porte .git et `porte` sous lui, sinon refus · ② `ecarts_de_la_chaine_du_depot`, sinon refus · ③ la tentative
+      n (= la dernière + 1) écrite AVANT l'appel : `e5/tentative_<n>.txt` (versions, dépôt, cas, heure) et son témoin
+      TEMOIN_D_UNE_TENTATIVE · ④ PROGRAMME_DU_VERDICT par `lancer`, dans `depot`, borné par DELAI_DU_VERDICT, sortie
+      `e5/verdict_<n>.json` · ⑤ code 0 et un regard dans la sortie → témoin TEMOIN_DU_VERDICT sur ce fichier, 0 ·
+      ⑥ code 0 sans regard (l'envoi refusé avant le regard) → `e5/sans_regard_<n>.txt` et son témoin
+      TEMOIN_SANS_REGARD, 1 · ⑦ sinon (exception, sortie absente) → rien de plus : la tentative reste ouverte, 1.
+    ⑦ UNITÉ — secondes (le délai).
+    ⑧ POURQUOI — A-1375 (décision de Jean-Luc du Jeu 10-12-2026 à 13h01, « 1 et explication partout ou necessaire en
+      autoportant total ») : « dès que la moulinette a fini, le juge est lancé automatiquement, sur les mêmes cours.
+      Toute stratégie suit ce chemin, toujours le même ». LE TROU CONSTATÉ le même jour : aucun programme du circuit
+      n'appelait la porte ; une stratégie traversait l'entraînement sans jamais passer l'examen. ENTRAÎNEMENT ET
+      EXAMEN FINAL : la moulinette choisit les réglages sur les 70 % et ne rend PAS de verdict ; la porte juge sur les
+      30 %, UNE fois (R-505 ③), et rend le verdict.
+    ⑨ CE QUI CLOCHE — ① Le dépôt jugé est DONNÉ par l'appelant : J1PREP passe aujourd'hui par le chemin habituel
+      (A-1200 : commit, relecture Cowork, installation sur la branche principale), qu'aucun programme n'enchaîne ; tant
+      qu'il n'est pas automatisé, ⑤ ne suit ④ qu'à la main ou par le lanceur muni de --depot= (question à Jean-Luc
+      dans la note). ② Le code jugé est celui du dépôt, pas celui de la copie. ③ DELAI_DU_VERDICT n'est pas mesuré.
+      ④ Le résumé JSON garde verdict, motif, premier contrôle bloquant, regard, refus, raisons ; le verdict complet est
+      celui que la porte inscrit (verdicts/ de la branche des regards, A-1341).
+    ⑩ EFFET — écrit sous `ch/e5/` et au journal de la chaîne ; la porte inscrit et pousse son regard et son verdict sur
+      la branche des regards du dépôt jugé.
+    ⑪ TERMINAISON — rend la main ; lève V.Impossible au-delà de DELAI_DU_VERDICT (`lancer` tue le processus ; la
+      tentative reste ouverte) ; un appel de git ou du module de signal dans la porte peut ne pas revenir avant ce délai.
+      [sort: non]
+    """
+    import json
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    if not os.path.isdir(os.path.join(depot, ".git")):
+        print("REFUS ⑤ : le dépôt jugé %s n'est pas un dépôt git — la porte du juge exige la branche principale et un "
+              "arbre propre (JUGER_UNE_FICHE._head_est_la_branche) ; la chaîne y arrive par J1PREP (A-1200)" % depot)
+        return 1
+    if not os.path.isfile(os.path.join(depot, porte)):
+        print("REFUS ⑤ : la porte du juge %s est absente du dépôt jugé %s" % (porte, depot))
+        return 1
+    ecarts = ecarts_de_la_chaine_du_depot(ch, depot, sid, essai)
+    if ecarts:
+        print("REFUS ⑤ : le dépôt jugé ne porte pas la chaîne entraînée — l'examen final se fait sur les MÊMES cours et "
+              "la MÊME chaîne que l'entraînement (A-1375, A-1076) :\n  %s" % "\n  ".join(ecarts))
+        return 1
+    t = V.temoins(ch)
+    versions = versions_de_l_envoi(ch, t)
+    tentees, _closes = tentatives_du_verdict(t)
+    n = (tentees[-1] + 1) if tentees else 1
+    os.makedirs(os.path.join(ch, "e5"), exist_ok=True)
+    rel_t, rel_v = "e5/tentative_%d.txt" % n, "e5/verdict_%d.json" % n
+    with open(os.path.join(ch, rel_t), "w", encoding="utf-8") as fh:
+        fh.write("TENTATIVE %d D'EXAMEN FINAL (A-1375) — %s\ndépôt jugé : %s\ncas : %s\nversions : %s\n" % (
+            n, datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d %Hh%M:%S"), depot, CAS_DE_LA_MOULINETTE,
+            json.dumps(versions, ensure_ascii=False)))
+    V.temoigner(ch, TEMOIN_D_UNE_TENTATIVE % n, rel_t)
+    print("EXAMEN FINAL — tentative %d : %d version(s) envoyée(s) à la porte R-505, dépôt %s" % (n, len(versions), depot))
+    code = lancer(depot, ch, "e5/sortie_%d" % n, "-c", PROGRAMME_DU_VERDICT, porte, sid, essai, CAS_DE_LA_MOULINETTE,
+                  json.dumps(versions), os.path.join(ch, rel_v), delai=DELAI_DU_VERDICT)
+    sortie = None
+    if code == 0 and os.path.exists(os.path.join(ch, rel_v)):
+        with open(os.path.join(ch, rel_v), encoding="utf-8") as fh:
+            sortie = json.load(fh)
+    if sortie is None:
+        print("ÉCHEC ⑤ : la porte n'a rien rendu (code %d, sortie e5/sortie_%d.txt) — la tentative %d reste OUVERTE : "
+              "le regard unique a pu être inscrit ; relance refusée, la décision revient à Jean-Luc" % (code, n, n))
+        return 1
+    if not sortie.get("regard"):
+        refus = sorted({str((x or {}).get("refus") or "") for x in sortie.get("rendus", {}).values()} - {""})
+        with open(os.path.join(ch, "e5/sans_regard_%d.txt" % n), "w", encoding="utf-8") as fh:
+            fh.write("TENTATIVE %d CLOSE SANS REGARD : la porte a refusé l'envoi avant tout regard ; rien n'est inscrit"
+                     "\n%s\n" % (n, "\n".join(refus) or json.dumps(sortie.get("rendus"), ensure_ascii=False)[:2000]))
+        V.temoigner(ch, TEMOIN_SANS_REGARD % n, "e5/sans_regard_%d.txt" % n)
+        print("REFUS ⑤ AVANT TOUT REGARD (la porte n'a rien inscrit ; une relance est permise après réparation) :\n  %s"
+              % "\n  ".join(refus or ["voir %s" % rel_v]))
+        return 1
+    V.temoigner(ch, TEMOIN_DU_VERDICT, rel_v)
+    print("EXAMEN FINAL RENDU — regard %s ; verdicts : %s" % (sortie["regard"], rel_v))
+    return 0
+
+
 def faire(racine, sid, essai, etape, args, maitre=False):
     """Fait une étape de la chaîne ; rend son code.
 
     ① RÔLE — L'aiguillage : lancer le programme de l'étape, puis écrire son témoin s'il a rendu 0.
     ② CONTEXTE D'APPEL — `main`, une fois, après la garde.
-    ③ ENTRÉE — `racine`, `sid`, `essai` ; `etape` : preparer, decliner, jouer, assembler, trier, juger ou declarer ;
-      `args` : (k, N) pour jouer, (id_version,) pour juger, (texte,) pour declarer, vide sinon ; `maitre` : l'option
+    ③ ENTRÉE — `racine`, `sid`, `essai` ; `etape` : preparer, decliner, jouer, assembler, trier, juger, verdict ou
+      declarer ; `args` : (k, N) pour jouer, (id_version,) pour juger, (dépôt jugé,) pour verdict, (texte,) pour
+      declarer, vide sinon ; `maitre` : l'option
       « --cours-du-maitre » (preparer seulement).
     ④ CONDITIONS D'ENTRÉE — la garde de `main` (`V.motifs`) n'a rien rendu.
-    ⑤ SORTIE — UNE valeur : 0 l'étape a tenu, 1 le programme de l'étape a échoué ou la tranche est déjà jouée.
+    ⑤ SORTIE — UNE valeur : 0 l'étape a tenu, 1 le programme de l'étape a échoué ou la tranche est déjà jouée ; à
+      verdict, le code de `faire_le_verdict`.
       [rend: 1]
     ⑥ TRAITEMENT — selon l'étape : preparer (e0, le tableau validé recopié dans valide/, et LES COURS DE LA CHAÎNE
       fixés, `ecrire_les_cours`) · decliner (e1, et le témoin de résultats recopié s'il existe) · jouer (une tranche,
       e2, avec `options_de_cours`, puis la ligne « COURS LUS » affichée) · assembler (e2, avec `options_de_cours` :
       JOUER refuse une tranche jouée sur d'autres cours) · trier (e3) · juger (la fiche ajoutée au registre, MARQUÉE,
-      le relevé des morceaux de séries de la chaîne posé pour elle au chemin du contrat — lot SERIESK, A-1294 —, puis le juge sur cette fiche avec `options_de_cours`, e4) · declarer (`V.declarer_la_famille`, une
+      le relevé des morceaux de séries de la chaîne posé pour elle au chemin du contrat — lot SERIESK, A-1294 —, puis le juge sur cette fiche avec `options_de_cours`, e4) · verdict (`faire_le_verdict`, e5 : l'EXAMEN
+      FINAL, A-1375 ; il écrit lui-même ses témoins) · declarer (`V.declarer_la_famille`, une
       fois : une seconde déclaration ne change rien et le dit) ; le témoin au journal après un code 0.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-919 : une étape n'existe pour la suite que si son témoin est écrit, et il ne l'est qu'après réussite.
-    ⑨ CE QUI CLOCHE — ① la version jugée est donnée par l'appelant (A-775 non décidée) · ② l'étape juger se relance
+      A-1375 : l'examen final (⑤) est une étape de la chaîne, gardée comme les autres.
+    ⑨ CE QUI CLOCHE — ① la version jugée à ④ est donnée par l'appelant (A-775 non décidée) ; à ⑤, ce sont TOUTES les
+      retenues du tri (`versions_de_l_envoi`) · ② l'étape juger se relance
       tant que son témoin n'existe pas, et peut se relancer après : deux lignes « 4-juger-… » au journal, la dernière
       fait foi (M1 du relecteur du 19-11-2026, consigné).
     ⑩ EFFET — écrit sous le dossier de la chaîne ; juger ajoute au plus une ligne au registre de la copie.
@@ -405,6 +747,8 @@ def faire(racine, sid, essai, etape, args, maitre=False):
                   os.path.join(ch, "e3", "TRI_%s_%s.csv" % (sid, essai)), os.path.join(ch, t["2-assembler"][0])):
             return 1
         V.temoigner(ch, "3-trier", "e3/TRI_%s_%s.csv" % (sid, essai))
+    elif etape == "verdict":    # ⑤ L'EXAMEN FINAL (A-1375) : ses témoins sont écrits par `faire_le_verdict` lui-même
+        return faire_le_verdict(racine, sid, essai, ch, os.path.abspath(args[0]), "programmes/JUGER_UNE_FICHE.py")
     else:   # juger : la garde a déjà dit que la version est parmi les retenues ; le juge le revérifie lui-même
         ident = args[0]
         retenue = [r for r in V.lire(os.path.join(ch, t["3-trier"][0])) if V.norme(r["id_version"]) == V.norme(ident)]
@@ -446,9 +790,9 @@ def main(argv):
       de GitHub sans exception dite est refusée (`motif_hors_github`, code 1, rien n'est écrit ; lot P) · ③ garde :
       `V.motifs` exige les témoins des étapes précédentes (et, à juger, la garde de famille), une étape déjà faite est
       refusée, et « jouer k N » est refusé si les tranches déjà jouées sont d'un autre découpage (`V.decoupage_mele`)
-      · ④ `faire` · ⑤ les erreurs de fichier et de contrôle converties en code 2.
+      ; à verdict, `motifs_du_verdict` (④ fait pour chaque retenue, aucun verdict, aucune tentative ouverte) · ④ `faire` · ⑤ les erreurs de fichier et de contrôle converties en code 2.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — A-919 : la chaîne ⓪ ① ② ③ ④ ne se saute pas. L-10 du RELU Cowork du 25-11-2026 (14h20) : `k` était
+    ⑧ POURQUOI — A-919 : la chaîne ⓪ ① ② ③ ④ ne se saute pas ; A-1375 : ⑤ non plus, et une seule fois. L-10 du RELU Cowork du 25-11-2026 (14h20) : `k` était
       le TEXTE de l'argument ; « jouer 0 3 » puis « jouer 00 3 » écrivaient deux témoins (2-tranche-0, 2-tranche-00),
       la tranche 0 jouée deux fois, puis l'assemblage refusait et la chaîne était perdue (cas B2). Une seule graphie
       par nombre ferme ce chemin. L-7 du même RELU : « jouer 5 3 » passait le contrôle et ne tombait qu'au vrai JOUER
@@ -481,8 +825,11 @@ def main(argv):
             m.append("étape %s déjà faite : un essai ne se refait pas" % etape)
         if etape == "jouer" and not m:
             m += V.decoupage_mele(V.dossier(racine, sid, essai), int(args[1]))
+        if etape == "verdict" and not m:    # ⑤ : la garde propre à l'examen final (A-1375, R-505 ③)
+            m += motifs_du_verdict(V.dossier(racine, sid, essai), V.temoins(V.dossier(racine, sid, essai)))
         if m:
-            print("REFUS de l'étape %s — la chaîne ⓪ ① ② ③ ④ ne se saute pas (A-919) :\n  %s" % (etape, "\n  ".join(m)))
+            print("REFUS de l'étape %s — la chaîne ⓪ ① ② ③ ④ ⑤ ne se saute pas (A-919, A-1375) :\n  %s"
+                  % (etape, "\n  ".join(m)))
             return 1
         return faire(racine, sid, essai, etape, args, maitre=bool(maitre))
     except (V.Impossible, OSError, ValueError, KeyError, IndexError) as e:

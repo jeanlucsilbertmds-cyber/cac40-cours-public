@@ -15,9 +15,13 @@ elle-même, sous la racine qu'on lui donne.
 
 ① RÔLE — `juger_une_fiche` : rendre le verdict de R-505 d'UNE fiche, en lisant elle-même tout ce que la grille croit ;
   `juger_un_envoi` (lot M1FUS4, 03-12-2026) : rendre celui de CHAQUE version d'un envoi de moulinette, sous UN regard.
-② CONTEXTE D'APPEL — Au 11-11-2026 : l'épreuve `tests/EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py` seule, sur un
-  dépôt fabriqué à vérité connue. Destinée au juge des stratégies (agent A) et au laboratoire. Aucune ligne de
-  commande : un jugement est un REGARD (R-505 ③), il ne se lance pas par mégarde.
+② CONTEXTE D'APPEL — DEPUIS A-1375 (décision de Jean-Luc du 10-12-2026 à 13h01, « un seul chemin ») : `juger_un_envoi`
+  est appelé par l'étape ⑤ « verdict » de programmes/ENCHAINER_LA_MOULINETTE.py, UNE fois par envoi, après
+  l'entraînement ⓪ à ④ (l'EXAMEN FINAL suit l'ENTRAÎNEMENT) ; `juger_une_fiche` ne juge plus rien (hors chaîne :
+  REFUS_HORS_CHAINE ; marquée : « se juge par envoi »). Les épreuves sur dépôts fabriqués
+  (`tests/EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py`, la répétition générale). Aucune ligne de commande : un
+  jugement est un REGARD (R-505 ③), il ne se lance pas par mégarde ; l'étape « verdict » le lance dans un processus
+  à part, sous sa garde (témoins ⓪-④ intacts, une seule fois par envoi).
 ③ ENTRÉE — Voir `juger_une_fiche`.
 ④ CONDITIONS D'ENTRÉE — Les programmes voisins (`CONTRATS_DES_FICHIERS`, `MODULE_JUGEMENT`, `JUGE_DES_STRATEGIES`,
   `TENIR_LE_REGISTRE_DES_ESSAIS`, `DECLARER_UNE_STRATEGIE`, `CALENDRIER_DE_LA_BOURSE`) sont dans le même dossier que
@@ -656,54 +660,343 @@ def _seances_hors_examen(ops, decl, seances_d_examen, parts):
     return n, ""
 
 
-def _jouer_les_annees_d_examen(racine, fiche, bornes, recu):
-    """Rejoue la fiche sur ses années d'examen, avec les lecteurs mêmes du juge des stratégies.
+def _reglages_du_jeu(fiche):
+    """Lit, sans rien jouer, les réglages de la fiche que le jeu des années d'examen lira : porte 0, seuils, horizon.
 
-    ① RÔLE — Produire les opérations jugées, sans jamais les recevoir d'un appelant.
-    ② CONTEXTE D'APPEL — `juger_une_fiche`, une fois, après le préenregistrement du regard.
-    ③ ENTRÉE — `racine` · `fiche` : la fiche lue au registre · `bornes` : (début, fin) des années d'examen, en dates ·
-      `recu` : (racine, nom du préenregistrement poussé) — le reçu que `jouer` exige dans la fenêtre du regard unique.
-    ④ CONDITIONS D'ENTRÉE — Celles de `JUGE_DES_STRATEGIES.main` : cours maître, référentiel et module de positions
-      sous la racine.
-    ⑤ SORTIE — DEUX valeurs : un dictionnaire {ops, cours, lecture, mnemo, mod_pos, tp, sl, h, univ, periode, recu} ou
-      None, et la raison (vide si joué).
+    ① RÔLE — LA lecture des réglages du jeu de la porte, à UN endroit, faite AVANT le regard pour qu'une fiche
+      illisible soit refusée sans dépenser le regard unique ; le jeu reçoit ce qu'elle a lu (cause 7, 10-12-2026).
+    ② CONTEXTE D'APPEL — `_preparer_le_jeu`, une fois par fiche (une fois par version d'un envoi), avant le regard ;
+      l'épreuve P1 de la porte sans stop.
+    ③ ENTRÉE — `fiche` : la fiche lue au registre des stratégies (un dictionnaire de cases, `quand_jouer` d'une version
+      de moulinette déjà posé par `_avant_le_regard`).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : {tp, sl, h} ou None ; la raison du refus en texte (vide si lisible). Exemples réels :
+      C5E10-QA-V1 (`sl` « -2.5% ») → ({tp: 0,04, sl: 0,025, h: 20}, "") ; une version de moulinette à `sl`
+      « sans stop » (la sœur qu'impose PREPARER, A-1225 ; ARRIVEE-FACTICE-FIXE-E01-0003 du test d'arrivée du
+      10-12-2026) → ({…, sl: COMMUN.STOP_AUCUN, …}, "") ; `tp` « sans stop » → (None, « seuils illisibles : … »).
       [rend: 2]
-    ⑥ TRAITEMENT — ① `porte_0` (fiche incomplète → None) · ② cours par `lire_par_le_lecteur` sur `fichiers_de_cours`
-      (le maître, A-442) · ③ module de positions par `trouver` · ④ signal par `signal_de_la_fiche` · ⑤ `jouer` avec
-      la période des années d'examen · ⑥ une valeur demandée absente des cours → None (alerte d'identité) ·
-      ⑦ univers du hasard comme `juger` (valeurs de la fiche présentes dans les cours).
-    ⑦ UNITÉ — Seuils en fractions, horizon en séances, gains en euros.
-    ⑧ POURQUOI — R-708 : jouer comme le juge, par ses fonctions, sinon la porte et le juge divergent.
-    ⑨ CE QUI CLOCHE — ① La période passée à `jouer` filtre la date du SIGNAL ; l'achat (lendemain) et la vente peuvent
-      sortir des années d'examen : `_seances_hors_examen` les compte. ② Le calibrage du juge (`calibrer`) n'est pas
-      rejoué ici.
-    ⑩ EFFET — Lit des fichiers ; exécute le module de positions et le module de signal nommé par la fiche.
-    ⑪ TERMINAISON — Rend la main ; `jouer` et le signal exécutent du code tiers non borné.
+    ⑥ TRAITEMENT — ① `JS.porte_0` (fiche incomplète → None) · ② `tp` par `JS.seuil_de_la_fiche`, `sl` par
+      `JS.seuil_de_la_fiche_ou_aucun` (« sans stop » → STOP_AUCUN) ; une ValueError → None et son texte · ③ l'horizon
+      par `JS.lire_horizon_ou_aucune` ; illisible → None.
+    ⑦ UNITÉ — Seuils en FRACTIONS du prix d'entrée (ou STOP_AUCUN) ; horizon en séances (ou HORIZON_AUCUNE).
+    ⑧ POURQUOI — Cause 6 du test d'arrivée (A-1372, mesurée le 10-12-2026 vers 10h47) : le jeu lisait `sl` par la
+      lecture STRICTE (`seuil_de_la_fiche`), qui refuse « sans stop », alors que `porte_0` et `jouer` l'acceptent
+      (`seuil_de_la_fiche_ou_aucun`, A-541, décision de Jean-Luc du 19-10-2026 à 20h22) : « ValueError: sl illisible :
+      lu 'sans stop' », levée APRÈS l'inscription du regard unique — le regard était dépensé sans verdict. Deux
+      lectures d'une même chose divergent toujours (R-708) : la lecture est ici, une fois, et la porte la fait AVANT
+      le regard.
+    ⑨ CE QUI CLOCHE — ① Le reste de ce que lit le jeu (cours, positions, signal) est préparé par `_preparer_le_jeu` ;
+      `jouer`, le point mort et les mesureurs peuvent encore lever après le regard ; ce cas est dit en clair par
+      `_echec_apres_le_regard`. ② « sans stop » n'a pas de point mort : le contrôle face au point mort
+      est INCONNU pour une telle version (A-541 ④), comme dans `JUGE_DES_STRATEGIES.juger`.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     ok, manq, _b = (JS.porte_0(fiche) + (None,))[:3]
     if not ok:
         return None, "fiche refusée à la porte 0 : " + ", ".join(manq)
-    mnemo = JS.table_mnemoniques(JS.trouver(racine, "REFERENTIEL_VALEURS"))
-    f_cours = JS.fichiers_de_cours(racine)[0]
-    cours, lecture = JS.lire_par_le_lecteur(racine, os.path.relpath(f_cours, racine), mnemo)
-    f_pos = JS.trouver(racine, "MODULE_POSITIONS.py")
-    if not f_pos:
-        return None, "module de positions introuvable sous la racine"
-    mod_pos = JS.charger_module(f_pos, "pos_porte")
-    signal = JS.signal_de_la_fiche(racine, fiche)
+    try:
+        tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche_ou_aucun(fiche, "sl")
+    except ValueError as e:
+        return None, "seuils illisibles : %s" % e
+    h = JS.lire_horizon_ou_aucune(fiche.get("horizon"))
+    if h is None:
+        return None, "horizon illisible : lu %r" % (fiche.get("horizon"),)
+    return {"tp": tp, "sl": sl, "h": h}, ""
+
+
+# LE REFUS HORS CHAÎNE (A-1375, décision de Jean-Luc du Jeu 10-12-2026 à 13h01 : « 1 et explication partout ou
+# necessaire en autoportant total », réponse « 1 » à « Ajouter l'examen à la fin de l'entraînement (recommandé) : dès que
+# la moulinette a fini, le juge est lancé automatiquement, sur les mêmes cours. Toute stratégie suit ce chemin, toujours
+# le même » ; option écartée : « Laisser aussi juger une stratégie sans entraînement, directement. Cela fait deux chemins
+# à entretenir »). Une fiche sans chaîne de moulinette n'a ni entraînement ni cours fixés : la porte ne la juge pas, et
+# le dit, AVANT tout regard. Ce texte remplace la question ouverte de la cause 7 (A-1372, 10-12-2026 : « sur quel fichier
+# de cours la porte joue-t-elle une fiche qui n'a pas de chaîne ? ») : A-1375 l'a tranchée — sur aucun. Écrit UNE fois,
+# lu par `_cours_de_la_porte` et les épreuves (R-708 : deux implémentations d'une même chose divergent toujours).
+REFUS_HORS_CHAINE = (
+    "HORS CHAÎNE, REFUSÉE AVANT TOUT REGARD (A-1375, décision de Jean-Luc du 10-12-2026 à 13h01, « un seul chemin ») : "
+    "la fiche ne porte pas de marque de moulinette — toute stratégie passe d'abord par l'ENTRAÎNEMENT (la moulinette, "
+    "sur les 70 % les plus anciens, programmes/ENCHAINER_LA_MOULINETTE.py) puis par l'EXAMEN FINAL (cette porte, sur "
+    "les 30 % jamais vus, regard unique), lancé par l'étape « verdict » de la chaîne ; aucun regard n'est inscrit")
+
+
+# L'UNIVERS « LISTE DE NOMS » REFUSÉ PAR RÈGLE À L'EXAMEN FINAL (A-1376, décision de Jean-Luc du Jeu 10-12-2026 à
+# 13h42 : « Pas compris , pas le temps d'approfondir, mais je suis ta reco , note tout en autoportant partout ou
+# necessaire », réponse à « 1. Refuser à l'examen les listes de noms fixées aujourd'hui, et accepter les listes écrites
+# comme des règles (recommandé) · 2. Examiner quand même les listes de noms, avec un avertissement · 3. Attends »).
+# POURQUOI : le biais du survivant — une liste de noms choisie aujourd'hui retient des sociétés dont on sait déjà
+# qu'elles ont bien marché ; jouée sur le passé, elle « connaît les gagnants ». Le test honnête choisit, à chaque date,
+# parmi les actions réellement dans le CAC 40 ce jour-là (A-780, Jean-Luc 14-11-2026 16h29 : « Les actions réellement
+# dans le CAC 40 à chaque date ») : le mot CONTRATS.UNIVERS_COMPOSITION_DU_JOUR. Une liste écrite comme une RÈGLE
+# applicable au passé (« les 5 plus grosses à chaque date ») passerait aussi, mais le contrat des fiches n'en connaît
+# encore aucune (A-1376, RESTE OUVERT ②) : aujourd'hui, seul le mot passe. Le soir n'est pas concerné : une stratégie à
+# liste de noms y garde sa liste. Écrit UNE fois (R-708), lu par `_preparer_le_jeu` et les épreuves ; « %s » reçoit la
+# case univers telle qu'écrite.
+REFUS_UNIVERS_LISTE_DE_NOMS = (
+    "UNIVERS « %s » : LISTE DE NOMS, REFUSÉE PAR RÈGLE À L'EXAMEN FINAL, AVANT TOUT REGARD (A-1376, décision de "
+    "Jean-Luc du 10-12-2026 à 13h42) — une liste de sociétés fixée aujourd'hui, jouée sur le passé, connaît déjà les "
+    "gagnantes (biais du survivant) ; l'examen final ne juge que l'univers « COMPOSITION DU JOUR » (les actions "
+    "réellement dans le CAC 40 à chaque date, A-780) ; aucune décision au contrat ne lève ce refus ; aucun regard "
+    "n'est inscrit")
+
+
+class RegardSansVerdict(RuntimeError):
+    """Le jeu des années d'examen n'a rien rendu de jugeable APRÈS l'inscription du regard unique.
+
+    ① RÔLE — Faire passer par `_echec_apres_le_regard` (inscription de l'échec, ligne « REGARD UNIQUE DÉPENSÉ SANS
+      VERDICT ») un jeu qui rend None, ou zéro opération sur des années d'examen couvertes par les cours.
+    ② CONTEXTE D'APPEL — Levée par `_apres_le_regard` ; attrapée par le `except` des deux portes.
+    ③ ENTRÉE — Le texte de la cause.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — —
+      [rend: rien]
+    ⑥ TRAITEMENT — —
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Cause 7 du test d'arrivée (10-12-2026, A-1372 ; superviseur R-759, point 3 de son plan) : sur
+      IND-001-RETEST, aucune séance d'examen dans les cours lus, « aucune opération », puis « NON TRANCHÉE » au motif
+      « MESURE MANQUANTE », sans aucun message : le défaut d'A-1076 revenait en silence.
+    ⑨ CE QUI CLOCHE — Le regard reste dépensé : l'exception le dit, elle ne le rend pas.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — —
+      [sort: non]
+    """
+
+
+def _cours_de_la_porte(racine, fiche):
+    """Rend le fichier de cours sur lequel la porte joue les années d'examen d'une fiche : celui de SA chaîne.
+
+    ① RÔLE — Donner à la porte les cours que la chaîne de la version a fixés à l'étape preparer, gardés par leur témoin
+      — les mêmes que ceux des 70 % (`ENCHAINER_LA_MOULINETTE.options_de_cours`, lu, pas réécrit, R-708).
+    ② CONTEXTE D'APPEL — `_preparer_le_jeu`, une fois par fiche (une fois par version d'un envoi), avant le regard.
+    ③ ENTRÉE — `racine` : le dépôt jugé, qui porte la chaîne (posée par J1PREP) · `fiche` : la ligne du registre.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : le chemin du fichier de cours relatif à `racine`, ou None ; la raison du refus ("" si
+      rendu). Exemples : ARRIVEE-FACTICE-FIXE-E01-0003 (chaîne « 20 ans ») → (« temoins/TEMOIN_VINGT_ANS_…_18h50.csv »,
+      "") ; une chaîne fixée « --cours-du-maitre » → (« donnees/cours_maitre.csv », "") ; IND-001-RETEST, non marquée
+      → (None, REFUS_HORS_CHAINE).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `VERIFIER_LA_CHAINE.marque_de` : aucune marque → refus REFUS_HORS_CHAINE (A-1375) ; marque mal
+      formée → refus · ② le dossier de la chaîne (`VERIFIER_LA_CHAINE.dossier`), son journal (`temoins`) : le témoin
+      des cours (`ENCHAINER_LA_MOULINETTE.TEMOIN_DES_COURS`) absent, ou son fichier changé depuis le témoin
+      (`VERIFIER_LA_CHAINE.sha`) → refus · ③ `options_de_cours` : [] → le fichier maître
+      (`JUGE_DES_STRATEGIES.fichiers_de_cours`, son défaut, comme JOUER et le juge sans « --cours= ») ;
+      [« --cours=<chemin> »] → ce chemin · toute Exception → refus nommé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Cause 7 du test d'arrivée (A-1372, mesurée le 10-12-2026) : la porte jouait les années d'examen sur
+      `fichiers_de_cours(racine)[0]`, le maître (2024-01-02 → 2026-12-09), alors que la chaîne avait fixé les 20 ans
+      (A-1076) : IND-001-RETEST, examen 2018-10-15 → 2023-12-29, 0 séance d'examen lue au maître, 1 336 aux 20 ans.
+      Le superviseur R-759 (« DE FOND, MAIS INCOMPLET ») : un lecteur unique des cours pour la porte, aucun lecteur
+      neuf ; hors chaîne, ne pas choisir en silence. A-1375 (Jean-Luc, 10-12-2026 à 13h01, « 1 » : « Toute stratégie
+      suit ce chemin, toujours le même ») : hors chaîne, la porte REFUSE — l'examen final (les 30 %) ne se passe
+      qu'après l'entraînement (les 70 %), sur les mêmes cours (R-505 v2, étapes 3 à 5).
+    ⑨ CE QUI CLOCHE — ① Une fiche NON MARQUÉE est toujours refusée : `juger_une_fiche` ne juge plus aucune fiche
+      (une fiche marquée s'y refuse déjà, « se juge par envoi ») ; c'est la décision A-1375 (un seul chemin), plus
+      une question ouverte. Conséquence nommée dans la note de livraison : le cas 1 de R-505 (une stratégie figée,
+      jugée sans réglage, sur toutes ses années d'examen) n'a plus de chemin.
+      ② Le témoin est confronté au fichier, le journal à rien (même limite que `VERIFIER_LA_CHAINE.porte_du_juge`).
+    ⑩ EFFET — Lit le journal et le fichier des cours de la chaîne.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import ENCHAINER_LA_MOULINETTE as ENCH     # les cours de la chaîne vivent là (A-1076, R-708)
+    try:
+        quoi = VC.marque_de(fiche)
+        if quoi is None:
+            return None, REFUS_HORS_CHAINE
+        ch = VC.dossier(racine, *quoi)
+        t = VC.temoins(ch)
+        if ENCH.TEMOIN_DES_COURS in t:
+            fichier, attendu = t[ENCH.TEMOIN_DES_COURS]
+            vu = VC.sha(os.path.join(ch, fichier))
+            if vu != attendu:
+                return None, ("cours de la chaîne %s : le fichier %s a changé depuis son témoin (%s… attendu, %s… lu) "
+                              "— les cours des 70 %% ne sont plus connus" % (ch, fichier, attendu[:12], (vu or "absent")[:12]))
+        options = ENCH.options_de_cours(ch)     # lève Impossible sans témoin des cours (chaîne d'avant A-1076)
+    except Exception as e:  # noqa: BLE001 — fermé par défaut, AVANT le regard : rien n'est inscrit ni joué
+        return None, "cours de la chaîne illisibles (%s) : %s" % (type(e).__name__, e)
+    if not options:
+        return os.path.relpath(JS.fichiers_de_cours(racine)[0], racine), ""
+    return options[0].split("=", 1)[1], ""
+
+
+def _preparer_le_jeu(racine, fiche, bornes):
+    """Prépare, AVANT le regard, tout ce que le jeu des années d'examen lira ; rend None et la raison sinon.
+
+    ① RÔLE — Que rien de ce que lit le jeu ne puisse échouer APRÈS l'inscription du regard unique : réglages, fichier
+      de cours de la chaîne, univers (A-1376 : la composition du jour seule), couverture des années d'examen par ces
+      cours, module des positions, signal, découpage, identité des valeurs, garde M de la composition du jour. Après le
+      regard ne restent que `JUGE_DES_STRATEGIES.jouer` et les mesures.
+    ② CONTEXTE D'APPEL — `_avant_le_regard` (⑤octies), une fois par fiche (une fois par version d'un envoi), avant le
+      garde-fou de la grille ; les épreuves de la porte sans stop (P8, P9).
+    ③ ENTRÉE — `racine` : le dépôt jugé · `fiche` : la ligne du registre (`quand_jouer` d'une version déjà posé par
+      `_avant_le_regard`) · `bornes` : (début, fin) des années d'examen, en dates.
+    ④ CONDITIONS D'ENTRÉE — `bornes` non None.
+    ⑤ SORTIE — DEUX valeurs : {tp, sl, h, f_cours, cours, lecture, mnemo, mod_pos, signal, types_de_marche, univ,
+      periode, couverture : {premiere, derniere, seances_d_examen_lues}} ou None ; la raison ("" si prêt). Exemple
+      réel (mesuré le 10-12-2026) : IND-001-RETEST, examen 2018-10-15 → 2023-12-29 — sur le témoin des 20 ans,
+      1 336 séances d'examen lues ; sur le maître, None, « la fiche commence le 2018-10-15, les cours lus le
+      2024-01-02 — écart de plus d'un mois (A-1076) ».
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `_reglages_du_jeu` · ② `_cours_de_la_porte` · ②bis (A-1376) la case univers : une liste de noms →
+      None, REFUS_UNIVERS_LISTE_DE_NOMS (avant toute lecture de cours) ; le mot mêlé → None · ③ les cours par `lire_par_le_lecteur` (le lecteur
+      unique du juge), avec la table des mnémoniques · ④ la couverture des années d'examen par
+      `JOUER_LES_VERSIONS.couverture_des_cours` (le contrôle d'A-1076 ②, appelé, pas recopié) : un refus, ou aucune
+      séance d'examen lue → None · ⑤ le module des positions (`trouver`, `charger_module`), le signal
+      (`signal_de_la_fiche`), le découpage du jour même (`decoupage_pour_la_fiche`, A-1105) · ⑥ l'identité des valeurs
+      par `valeurs_jouees` (la traduction de `jouer`, R-708) : un mnémonique absent des cours → None · ⑦ (A-1376) la
+      garde M de la composition du jour, `JUGE_DES_STRATEGIES.garde_composition`, sur la période que `jouer` lui
+      donne (première séance jouée, au plus tôt le début de l'examen, → dernière séance jouée) : un refus → None,
+      « GARDE M AVANT LE REGARD (A-1376) : … » · toute Exception → None et sa raison.
+    ⑦ UNITÉ — Seuils en fractions, horizon en séances ; des dates AAAA-MM-JJ ; des séances.
+    ⑧ POURQUOI — Cause 7 du test d'arrivée (A-1372 ; superviseur R-759 du 10-12-2026, point 2) : le jeu lisait ses
+      cours APRÈS le regard, et sur le maître ; « aucune opération » puis « NON TRANCHÉE » sans message. La propriété :
+      tout ce qui peut échouer se vérifie avant le regard (cause 6 : les réglages, cause 7 : les cours, cause 8 : la
+      garde M). A-1376 (Jean-Luc, 10-12-2026 à 13h42, « je suis ta reco ») : une liste de noms fixée aujourd'hui connaît
+      déjà les gagnantes (biais du survivant) — refusée par RÈGLE, jamais par une ligne de code par stratégie
+      (CONTRATS.UNIVERS_BORNES_ACCEPTES_SUR_LE_REGARD_UNIQUE ne peut plus faire passer un verdict) ; la garde M de la
+      composition du jour tombait APRÈS le regard (cause 8 du test d'arrivée, A-1372) : elle passe AVANT, seuil inchangé.
+    ⑨ CE QUI CLOCHE — ① La garde M reste AUSSI dans `jouer`, après le regard, telle quelle : elle y refait la même
+      mesure sur les mêmes cours et ne peut plus refuser ce que ⑦ a laissé passer (même fonction, même période) ; elle
+      y garde l'exemption CONTRATS.UNIVERS_BORNES_ACCEPTES_SUR_LE_REGARD_UNIQUE, que plus aucune fiche à liste de noms
+      n'atteint par cette porte. ①bis Une liste écrite comme une RÈGLE applicable au passé n'existe pas au contrat :
+      elle est refusée comme une liste de noms (A-1376, RESTE OUVERT ②). ② Le nombre de séances n'est pas confronté au témoin figé
+      (`JOUER_LES_VERSIONS.seances_qui_different_du_temoin`) : seuls les deux bouts et la présence de séances
+      d'examen. ③ Les cours restent en mémoire, une copie par version d'un envoi, comme avant (ils l'étaient dans
+      `etat["jeu"]`). ④ Le module de signal est chargé avant le regard, dans la fenêtre des chargements comme avant.
+    ⑩ EFFET — Lit des fichiers ; charge le module des positions et le module de signal (leur code s'exécute).
+    ⑪ TERMINAISON — Rend la main ; le chargement d'un module tiers peut ne pas revenir.
+      [sort: non]
+    """
+    import JOUER_LES_VERSIONS as JV     # le contrôle de couverture d'A-1076 ② vit là (R-708)
+    reglages, r_reglages = _reglages_du_jeu(fiche)
+    if reglages is None:
+        return None, r_reglages
+    f_cours, r_cours = _cours_de_la_porte(racine, fiche)
+    if f_cours is None:
+        return None, r_cours
+    # A-1376 : une liste de noms est refusée PAR RÈGLE, avant de lire les cours ; la lecture du mot est celle du juge
+    # (`JUGE_DES_STRATEGIES.est_la_composition_du_jour`, R-708)
+    try:
+        composition = JS.est_la_composition_du_jour(fiche.get("univers") or "")
+    except (ValueError, AttributeError) as e:
+        return None, "univers illisible : %s" % e
+    if not composition:
+        return None, REFUS_UNIVERS_LISTE_DE_NOMS % (fiche.get("univers") or "").strip()
     periode = (bornes[0].isoformat(), bornes[1].isoformat())
+    try:
+        mnemo = JS.table_mnemoniques(JS.trouver(racine, "REFERENTIEL_VALEURS"))
+        cours, lecture = JS.lire_par_le_lecteur(racine, f_cours, mnemo)
+        seances = {b["date"] for serie in cours.values() for b in serie}
+        premiere, derniere, dedans, refus = JV.couverture_des_cours(seances, periode)
+        if refus or not dedans:
+            return None, ("COUVERTURE DES COURS INSUFFISANTE (A-1076) : %s ; %s lu de %s à %s, %d séance(s) "
+                          "d'examen %s → %s" % (refus or "aucune séance d'examen lue", f_cours, premiere, derniere,
+                                                dedans, periode[0], periode[1]))
+        f_pos = JS.trouver(racine, "MODULE_POSITIONS.py")
+        if not f_pos:
+            return None, "module de positions introuvable sous la racine"
+        mod_pos = JS.charger_module(f_pos, "pos_porte")
+        signal = JS.signal_de_la_fiche(racine, fiche)
+        types_de_marche = JS.decoupage_pour_la_fiche(racine, fiche)
+        univ, inconnus = JS.valeurs_jouees(fiche, cours, mnemo, lecture)   # la traduction de `jouer` (R-708)
+        # LA GARDE M DE LA COMPOSITION DU JOUR, AVANT LE REGARD (A-1376 ; cause 8 du test d'arrivée, A-1372 : dans
+        # `JUGE_DES_STRATEGIES.jouer`, elle tombait APRÈS l'inscription du regard). LA fonction du juge,
+        # `garde_composition` (R-708), sur la période que `jouer` lui donne : de la première séance jouée (au plus tôt
+        # le début des années d'examen) à la dernière ; son seuil (CONTRATS.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_
+        # UNIQUE) est INCHANGÉ — à décider par Jean-Luc (A-1376, RESTE OUVERT ①).
+        _debuts = [str(cours[v][0]["date"]) for v in univ if cours[v]]
+        _fins = [str(cours[v][-1]["date"]) for v in univ if cours[v]]
+        _refus_m = ""
+        if _debuts:
+            _l_m, _refus_m = JS.garde_composition(racine, fiche, (max(min(_debuts), periode[0]), max(_fins)), None,
+                                                  cours, mnemo, lecture)
+    except Exception as e:  # noqa: BLE001 — fermé par défaut, AVANT le regard : rien n'est inscrit ni joué
+        return None, "préparation du jeu impossible (%s) : %s" % (type(e).__name__, e)
+    if inconnus:
+        return None, "valeur(s) de la fiche absente(s) des cours %s : %s (identité des valeurs)" % (
+            f_cours, ", ".join(inconnus))
+    if _refus_m:
+        return None, "GARDE M AVANT LE REGARD (A-1376) : %s" % _refus_m.strip()
+    return dict(reglages, f_cours=f_cours, cours=cours, lecture=lecture, mnemo=mnemo, mod_pos=mod_pos, signal=signal,
+                types_de_marche=types_de_marche, univ=univ, periode=periode,
+                couverture={"premiere": premiere, "derniere": derniere, "seances_d_examen_lues": dedans}), ""
+
+
+def _echec_apres_le_regard(racine, nom, e):
+    """Inscrit l'échec d'un jugement tombé APRÈS l'inscription du regard unique, et le DIT en clair.
+
+    ① RÔLE — Qu'aucune erreur après le regard ne le dépense en silence : l'échec est inscrit au registre des essais
+      sous le nom du regard, une ligne « REGARD UNIQUE DÉPENSÉ SANS VERDICT » part sur la sortie d'erreur, et la même
+      phrase est attachée à l'exception (note), que l'appelant relève ensuite.
+    ② CONTEXTE D'APPEL — `_juger_une_fiche_dans_la_fenetre` et `_juger_un_envoi_dans_la_fenetre`, dans leur `except`
+      qui suit le préenregistrement, une fois ; l'appelant relève `e` juste après.
+    ③ ENTRÉE — `racine` : le dépôt · `nom` : le nom du préenregistrement (le regard) · `e` : l'exception attrapée.
+    ④ CONDITIONS D'ENTRÉE — Le regard `nom` est préenregistré (poussé) au registre des essais.
+    ⑤ SORTIE — Aucune valeur ; `e` reçoit une note.
+      [rend: rien]
+    ⑥ TRAITEMENT — ① `TR.inscrire_le_resultat(racine, nom, echec=…)` ; s'il lève une Exception, la trace le dit
+      (« ÉCHEC NON INSCRIT ») au lieu de masquer la cause première · ② écrire la ligne sur la sortie d'erreur ·
+      ③ `e.add_note` de la même ligne.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Test d'arrivée du 10-12-2026 (A-1372, cause 6) : « ValueError: sl illisible : lu 'sans stop' » après
+      le regard ; sur le vrai dépôt, le regard unique aurait été dépensé sans verdict, et la sortie ne nommait ni le
+      regard ni sa perte. A-226 (« même une expérience sans résultat est enregistrée ») : l'échec s'inscrit ; il doit
+      aussi se lire. Avant, une inscription qui levait remplaçait la cause première dans la sortie.
+    ⑨ CE QUI CLOCHE — ① Le regard reste dépensé : cette fonction le dit, elle ne le rend pas. ② Une interruption
+      (KeyboardInterrupt) pendant l'inscription n'est pas attrapée : elle remplace la cause, comme avant.
+    ⑩ EFFET — Pousse une entrée RESULTAT (échec) sur la branche des regards ; écrit une ligne sur la sortie d'erreur ;
+      ajoute une note à `e`.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (inscription).
+      [sort: non]
+    """
+    cause = "%s: %s" % (type(e).__name__, e)
+    try:
+        TR.inscrire_le_resultat(racine, nom, echec=cause)
+        trace = "échec inscrit au registre des essais sous ce regard"
+    except Exception as e2:     # la cause première ne doit pas disparaître derrière l'inscription
+        trace = "ÉCHEC NON INSCRIT (%s: %s) : le regard reste inscrit SANS résultat" % (type(e2).__name__, e2)
+    ligne = "REGARD UNIQUE DÉPENSÉ SANS VERDICT (cause : %s) — regard %s ; %s" % (cause[:400], nom, trace)
+    print(ligne, file=sys.stderr, flush=True)
+    e.add_note(ligne)
+
+
+def _jouer_les_annees_d_examen(fiche, prep, recu):
+    """Rejoue la fiche sur ses années d'examen, avec ce que `_preparer_le_jeu` a lu AVANT le regard.
+
+    ① RÔLE — Produire les opérations jugées, sans jamais les recevoir d'un appelant.
+    ② CONTEXTE D'APPEL — `_apres_le_regard`, une fois par fiche, après le préenregistrement du regard.
+    ③ ENTRÉE — `fiche` : la fiche lue au registre · `prep` : le rendu de `_preparer_le_jeu` (réglages, cours de la
+      chaîne, module des positions, signal, découpage, univers, période, couverture) · `recu` : (racine, nom du
+      préenregistrement poussé) — le reçu que `jouer` exige dans la fenêtre du regard unique.
+    ④ CONDITIONS D'ENTRÉE — `_preparer_le_jeu` a rendu `prep` (non None) pour cette fiche, avant le regard.
+    ⑤ SORTIE — DEUX valeurs : un dictionnaire {ops, cours, lecture, mnemo, mod_pos, tp, sl, h, univ, periode, recu,
+      seances_d_examen_lues} ou None, et la raison (vide si joué).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① `jouer` avec la période des années d'examen et le découpage préparés · ② une valeur demandée
+      absente des cours → None (alerte d'identité, déjà contrôlée avant le regard par `valeurs_jouees`).
+    ⑦ UNITÉ — Seuils en fractions, horizon en séances, gains en euros.
+    ⑧ POURQUOI — R-708 : jouer comme le juge, par ses fonctions, sinon la porte et le juge divergent. Cause 7 du test
+      d'arrivée (A-1372, 10-12-2026) : les cours se lisaient ICI, APRÈS le regard, et sur le maître ; depuis, tout ce
+      que lit le jeu est préparé avant le regard, sur les cours de la chaîne.
+    ⑨ CE QUI CLOCHE — ① La période passée à `jouer` filtre la date du SIGNAL ; l'achat (lendemain) et la vente peuvent
+      sortir des années d'examen : `_seances_hors_examen` les compte. ② Le calibrage du juge (`calibrer`) n'est pas
+      rejoué ici. ③ La garde M de `jouer` (reçu exigé) tombe encore après le regard (⑨ ① de `_preparer_le_jeu`).
+    ⑩ EFFET — Exécute le module de positions et le module de signal nommé par la fiche.
+    ⑪ TERMINAISON — Rend la main ; `jouer` et le signal exécutent du code tiers non borné.
+      [sort: non]
+    """
     # LE DÉCOUPAGE DU JOUR MÊME d'une fiche « quand jouer » (A-1105), comme `JUGE_DES_STRATEGIES.main` ; None pour
     # « toujours » (réunion I1 du 28-11-2026 : la porte ne le passait pas, une fiche « quand jouer » levait ValueError)
-    ops, inconnus = JS.jouer(fiche, cours, mnemo, signal, mod_pos, periode=periode, lecture=lecture, recu=recu,
-                             types_de_marche=JS.decoupage_pour_la_fiche(racine, fiche))
+    ops, inconnus = JS.jouer(fiche, prep["cours"], prep["mnemo"], prep["signal"], prep["mod_pos"],
+                             periode=prep["periode"], lecture=prep["lecture"], recu=recu,
+                             types_de_marche=prep["types_de_marche"])
     if inconnus:
         return None, "valeur(s) de la fiche absente(s) des cours : %s (identité des valeurs)" % ", ".join(inconnus)
-    tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche(fiche, "sl")
-    h = JS.lire_horizon_ou_aucune(fiche["horizon"])
-    univ = JS.valeurs_jouees(fiche, cours, mnemo, lecture)[0]   # la traduction de `jouer` (R-708, 02-12-2026)
-    return {"ops": ops, "cours": cours, "lecture": lecture, "mnemo": mnemo, "mod_pos": mod_pos, "tp": tp, "sl": sl,
-            "h": h, "univ": univ, "periode": periode, "recu": recu}, ""
+    return {"ops": ops, "cours": prep["cours"], "lecture": prep["lecture"], "mnemo": prep["mnemo"],
+            "mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"], "h": prep["h"], "univ": prep["univ"],
+            "periode": prep["periode"], "recu": recu,
+            "seances_d_examen_lues": prep["couverture"]["seances_d_examen_lues"]}, ""
 
 
 def _operations_jugees(jeu):
@@ -799,10 +1092,13 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
       décalage) · `etat` : le dictionnaire du jugement de cette fiche, clés `lu`, `raisons`, `table` (rempli ici).
     ④ CONDITIONS D'ENTRÉE — Celles de `juger_une_fiche`.
     ⑤ SORTIE — UNE valeur : None (le regard peut suivre ; `etat` porte alors `fiche`, `decl`, `bornes`,
-      `seances_d_examen`, `entrees`), ou le dictionnaire des entrées de la grille d'une sortie anticipée (aucun regard).
+      `seances_d_examen`, `entrees`, `prep`), ou le dictionnaire des entrées de la grille d'une sortie anticipée (aucun regard).
       [rend: 1]
     ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (①bis à ⑤ter), déplacé tel quel ; ⑤sexies (lot J) : `_ou_la_version_joue` ; puis ⑤quinquies, LE GARDE-FOU DE LA
-      GRILLE (`_refus_de_la_grille`, lot M1FUS8 : `etat["grille"]` posé, sortie anticipée) ; la fonction locale `rendre` y rend
+      GRILLE (`_refus_de_la_grille`, lot M1FUS8 : `etat["grille"]` posé, sortie anticipée), précédé de ⑤octies, tout
+      ce que lit le jeu préparé par `_preparer_le_jeu` (réglages, cours de la chaîne et leur couverture, positions,
+      signal, identité des valeurs ; un défaut → sortie anticipée, raison `preparation_du_jeu` ; sinon `etat["prep"]`
+      posé, cause 7 du 10-12-2026) ; la fonction locale `rendre` y rend
       les entrées au lieu d'appeler la grille ; les années d'examen illisibles (`bornes` None) sont une sortie anticipée.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un envoi n'inscrit son regard qu'après avoir vérifié TOUTES ses versions (décision du Chat par
@@ -952,6 +1248,18 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     # ENDROIT, le dernier geste avant le regard, pour la porte d'une fiche et celle d'un envoi : rien n'est inscrit ni
     # joué. Placé APRÈS les refus NON JUGEABLE (déclaration, frontière, types…) : ceux-là disent un défaut de la fiche,
     # qui reste vrai quand la grille sera branchée ; le garde-fou dit un défaut du CODE.
+    # ⑤octies CE QUE LIT LE JEU SE PRÉPARE AVANT LE REGARD (cause 6 du test d'arrivée du 10-12-2026, A-1372 : les
+    # réglages, `_reglages_du_jeu` ; cause 7, superviseur R-759 du même jour : ÉLARGI à tout ce que lit le jeu,
+    # `_preparer_le_jeu` — les cours de SA chaîne et leur couverture des années d'examen (A-1076), positions, signal,
+    # découpage, identité des valeurs). Un défaut → NON JUGEABLE, rien n'est inscrit ni joué ; avant, « sl illisible :
+    # lu 'sans stop' » (cause 6) et le maître lu à la place des 20 ans (cause 7 : 0 opération, « NON TRANCHÉE », sans
+    # message) tombaient APRÈS le regard. Le jeu reçoit `etat["prep"]` : il ne relit rien (R-708).
+    # Placé avant le garde-fou de la grille : c'est un défaut de la FICHE, il reste vrai quand la grille sera branchée.
+    prep, r_prep = _preparer_le_jeu(racine, fiche, bornes)
+    if prep is None:
+        raisons["preparation_du_jeu"] = r_prep
+        return rendre(cas=None, k="INCONNU", declaration_manquants=None)
+    etat["prep"] = prep
     motifs_g = _refus_de_la_grille(racine)
     if motifs_g:
         raisons["grille"] = " ; ".join(motifs_g)
@@ -1062,9 +1370,12 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
       · `etat` : le dictionnaire rempli par `_avant_le_regard`.
     ④ CONDITIONS D'ENTRÉE — `_avant_le_regard` a rendu None pour cette fiche.
     ⑤ SORTIE — Aucune valeur : `etat["entrees"]` est complété (k, regards, ops, mesures…) et `etat["jeu"]` reçoit le
-      jeu (opérations toutes comptées, A-1154), ou None si le jeu n'a pas pu se faire.
+      jeu (opérations toutes comptées, A-1154) ; un jeu qui n'a pas pu se faire lève `RegardSansVerdict`.
       [rend: rien]
-    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (④ bilan et k, ⑦ jeu, ⑧ mesures), déplacé tel quel, plus (lot V) la
+    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (④ bilan et k, ⑦ jeu, ⑧ mesures), déplacé tel quel ; le jeu reçoit
+      `etat["prep"]` (préparé avant le regard) ; un jeu None, ou zéro opération sur des séances d'examen couvertes,
+      lève `RegardSansVerdict` (filet de la cause 7, 10-12-2026) ; le point mort
+      n'est pas calculé pour une version « sans stop » (raison `point_mort`, A-541 ④, test d'arrivée du 10-12-2026) ; plus (lot V) la
       courbe du compte au cours des 30 % (`entrees["courbe_du_compte"]`, voie RÉFUTÉE de la grille, A-1071) ; les mesureurs
       d'un envoi (`CONTRATS_DES_FICHIERS.MESURES_D_UN_ENVOI`) sont appelés comme les autres, SANS `envoi` : ils rendent
       None et leur raison (l'envoi les reprend ensuite).
@@ -1075,11 +1386,12 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
       antérieurs de chacune de ses versions (c'est le regard en cours). Le même nom est passé à k (`recu=`, lot
       M1FUS6) : seul le jugement qui fermerait ce reçu est écarté de k.
     ⑩ EFFET — Celui du jeu (modules de positions, de signal, de statistiques exécutés) ; lectures, git en lecture.
-    ⑪ TERMINAISON — Rend la main, ou lève ce que lèvent le bilan, k et le jeu ; le module de signal peut ne pas revenir.
+    ⑪ TERMINAISON — Rend la main, ou lève ce que lèvent le bilan, k et le jeu, et `RegardSansVerdict` ; le module de
+      signal peut ne pas revenir.
       [sort: non]
     """
     lu, raisons, table = etat["lu"], etat["raisons"], etat["table"]
-    fiche, decl, bornes = etat["fiche"], etat["decl"], etat["bornes"]
+    fiche, decl = etat["fiche"], etat["decl"]
     seances_d_examen, entrees = etat["seances_d_examen"], etat["entrees"]
     etat["jeu"] = None
     # ④ LE BILAN DU REGISTRE DES ESSAIS (B2) : k du registre (affiché), regards de la LIGNÉE, parts déclarées
@@ -1109,9 +1421,17 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
     # ⑦ LE JEU. POINT DE BRANCHEMENT ② (règle figée, J2, en attente de Jean-Luc) : si la photographie est retenue,
     # c'est ICI que la trace de ce que le jeu lit (fichiers ouverts, colonnes de la fiche consultées) se prend,
     # puis se confronte à la photographie de la déclaration — NON JUGEABLE en nommant ce qui a changé.
-    jeu, r_jeu = _jouer_les_annees_d_examen(racine, fiche, bornes, (racine, nom))
+    # LE JEU REÇOIT CE QUE LA PORTE A PRÉPARÉ AVANT LE REGARD (`etat["prep"]`, cause 7 du test d'arrivée, A-1372)
+    jeu, r_jeu = _jouer_les_annees_d_examen(fiche, etat.get("prep"), (racine, nom))
+    # LE FILET APRÈS LE REGARD (superviseur R-759 du 10-12-2026, point 3) : un jeu qui ne rend rien, ou zéro opération
+    # sur des années d'examen que les cours couvrent, n'est pas un verdict — le regard est dépensé sans verdict, et la
+    # porte le DIT (`RegardSansVerdict` → `_echec_apres_le_regard`). Avant : « aucune opération », puis « NON TRANCHÉE »
+    # au motif « MESURE MANQUANTE », sans message (A-1076 qui revenait).
     if jeu is None:
-        raisons["jeu"] = r_jeu
+        raise RegardSansVerdict("le jeu des années d'examen n'a rien rendu après le regard : %s" % r_jeu)
+    if not jeu["ops"] and jeu.get("seances_d_examen_lues"):
+        raise RegardSansVerdict("aucune opération sur %d séance(s) d'examen couvertes par les cours lus (%s → %s)"
+                                % (jeu["seances_d_examen_lues"], jeu["periode"][0], jeu["periode"][1]))
     else:
         ops = jeu["ops"]
         entrees["ops"] = ops
@@ -1129,7 +1449,11 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
         # opérations CONVERTIES (gain jugé, glissement compris) — avant, `entrees["ops"]` gardait les brutes et le
         # mode souple de la grille portait la charge du chemin réel
         entrees["ops"] = ops
-        if ops:
+        # SANS STOP, PAS DE POINT MORT (A-541 ④, comme `JUGE_DES_STRATEGIES.juger`, lot A645) : le calcul n'est pas
+        # appelé (STOP_AUCUN refuse tout calcul) ; la grille rend le contrôle face au point mort INCONNU et le dit
+        if ops and jeu["sl"] is JS.STOP_AUCUN:
+            raisons["point_mort"] = JS.TEXTE_POINT_MORT_SANS_STOP
+        elif ops:
             entrees["point_mort_pct"] = J.point_mort_des_operations(jeu["tp"], jeu["sl"], ops, jeu["mod_pos"])
         s_hasard, r_s = J.seuil_de_la_loi(table, "seuil_du_hasard", k if isinstance(k, int) else None)
         # A-1133 (Jean-Luc, 28-11-2026 à 22h57 ; lot I1FIX3, I1-11) : au-delà du plafond, RIEN n'est tiré (un
@@ -1226,13 +1550,18 @@ def juger_une_fiche(racine, fiche_id, cas):
       déclaration n'est pas confronté (BACKLOG). ② La lignée se lit chez B2 (portée au fichier
       `donnees/REGLAGES_DU_REGISTRE_DES_ESSAIS.csv`) : la porte ne lui passe que la fiche, les années, la date, les
       témoins et son propre regard. ③ Un appel qui
-      lève APRÈS le préenregistrement laisse un regard inscrit avec son échec : c'est voulu (A-226). ④ LIMITE (e) DU
+      lève APRÈS le préenregistrement laisse un regard inscrit avec son échec : c'est voulu (A-226) ; depuis le
+      10-12-2026 (`_echec_apres_le_regard`), il le dit aussi en clair, « REGARD UNIQUE DÉPENSÉ SANS VERDICT ». ④ LIMITE (e) DU
       SUPERVISEUR J, ÉCRITE ET NON DÉFENDUE : un appelant du même processus qui réassigne `C.BRANCHE_PRINCIPALE`,
       remplace une fonction, mute `C.MESUREURS_DU_JUGE` ou calcule à la main passe outre (M4) — périmètre « erreur
       d'agent, pas faussaire » (J1, décidée par Jean-Luc le 12-11-2026 à 08h58, « 1 · Empêcher l'erreur (recommandé) », BACKLOG A-708). ⑤ Deux jugements
       simultanés du même périmètre se BLOQUENT l'un l'autre (chacun voit le regard de l'autre) : le côté strict.
       ⑥ La porte de la chaîne (`VERIFIER_LA_CHAINE.porte_du_juge`) n'est PAS appelée ici : le réglage d'une version de
       moulinette est lu dans une combinatoire que rien ne confronte à son témoin dans cette porte (BACKLOG).
+      ⑦ Cause 7 du test d'arrivée (10-12-2026) : les cours du jeu sont ceux de la chaîne (`_cours_de_la_porte`) ; une
+      fiche NON MARQUÉE est refusée avant le regard (REFUS_HORS_CHAINE, A-1375 : un seul chemin, l'entraînement puis
+      l'examen final), et une fiche marquée se juge par envoi : cette porte ne juge donc plus aucune fiche ; le seul
+      chemin est `juger_un_envoi`, appelé par l'étape « verdict » de programmes/ENCHAINER_LA_MOULINETTE.py.
     ⑩ EFFET — Inscrit et POUSSE deux entrées sur la branche des regards quand la déclaration permet de jouer (aucun
       fichier du disque) ; lance git ; exécute les modules de positions, de statistiques et de signal.
     ⑪ TERMINAISON — Rend la main, ou lève (LookupError, ValueError, et ce que lèvent les lecteurs du juge) ; git et le
@@ -1296,7 +1625,7 @@ def _juger_une_fiche_dans_la_fenetre(racine, fiche_id, cas, releve):
         rendu = _contre_verifier_les_chargements(racine, etat, releve, rendu,
                                                  [JS.declaration_du_signal(fiche or {})[0]])
     except BaseException as e:
-        TR.inscrire_le_resultat(racine, nom, echec="%s: %s" % (type(e).__name__, e))
+        _echec_apres_le_regard(racine, nom, e)     # inscrit ET dit en clair que le regard est dépensé sans verdict
         raise
     # ⑩ LE RÉSULTAT DU REGARD
     # LE JOURNAL DES JUGEMENTS : les clés viennent du contrat (RESULTAT_D_UN_JUGEMENT), que le compte de k relit (A-1082)
@@ -2049,9 +2378,11 @@ def juger_un_envoi(racine, marque, versions, cas):
 
     ① RÔLE — La porte d'un ENVOI : toutes les versions d'une même marque de moulinette (mère, essai), jugées en UN
       appel, pour que le Sharpe dégonflé (contrôle 1 de l'étape 5) prenne les 30 % de toutes (A-1156, banc B2).
-    ② CONTEXTE D'APPEL — La répétition générale (tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py,
-      E5ter et E6). Destinée au juge des stratégies pour toute version marquée. Aucune ligne de commande (un jugement
-      est un REGARD).
+    ② CONTEXTE D'APPEL — L'ÉTAPE ⑤ « VERDICT » DE LA CHAÎNE (programmes/ENCHAINER_LA_MOULINETTE.py, `faire_le_verdict`,
+      A-1375 du 10-12-2026) : l'EXAMEN FINAL, lancé une fois par envoi, juste après l'ENTRAÎNEMENT ⓪ à ④, dans un
+      processus à part dont la racine est le dépôt où J1PREP a posé la chaîne ; la répétition générale
+      (tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py, E5ter et E6) et les épreuves J. Aucune
+      ligne de commande (un jugement est un REGARD).
     ③ ENTRÉE — `racine` : un dépôt git complet · `marque` : (identifiant de la mère, essai), tels que la marque de
       moulinette les écrit · `versions` : les identifiants des versions envoyées · `cas` : « 1 » ou « 2 », cru
       seulement s'il est celui de la déclaration (comme `juger_une_fiche`).
@@ -2071,7 +2402,7 @@ def juger_un_envoi(racine, marque, versions, cas):
       le mesureur pour chaque version avec `envoi=` · ⑦ la grille pour chaque version · ⑧ UN résultat inscrit pour le
       reçu : les clés de RESULTAT_D_UN_JUGEMENT de la version au verdict le MOINS favorable parmi les versions jugées
       (`_verdict_de_tete`, lot M1FUS6, N3 du superviseur ; avant : le plus favorable), plus `par_version`, qui fait
-      foi ; une exception après le reçu inscrit l'échec et se relève.
+      foi ; une exception après le reçu inscrit l'échec, le dit en clair (`_echec_apres_le_regard`) et se relève.
     ⑦ UNITÉ — Celles de la grille.
     ⑧ POURQUOI — Décision du Chat par délégation (A-1160, A-1184), 03-12-2026 à 09h50, l'option 1, « car R-505 v2 le
       dit déjà » : étape 4, « partent au juge TOUTES les versions bonnes sur les 70 % » ; étape 5, « LE JUGE, UNE SEULE
@@ -2188,7 +2519,7 @@ def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
         signaux = [JS.declaration_du_signal(etats[v].get("fiche") or {})[0] for v in canons]
         rendus = {v: _contre_verifier_les_chargements(racine, etats[v], releve, rendus[v], signaux) for v in canons}
     except BaseException as e:
-        TR.inscrire_le_resultat(racine, nom, echec="%s: %s" % (type(e).__name__, e))
+        _echec_apres_le_regard(racine, nom, e)     # inscrit ET dit en clair que le regard est dépensé sans verdict
         raise
     tete = _verdict_de_tete(canons, rendus)
     resultat = {c: rendus[tete][c] for c in C.RESULTAT_D_UN_JUGEMENT}

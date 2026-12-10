@@ -1,0 +1,622 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""EPREUVES_DE_LA_PORTE_SANS_STOP — la porte R-505 lit « sans stop » et ne dépense plus le regard en silence.
+Écrit le Jeu 10-12-2026 (Paris). Simulation uniquement : aucun ordre réel, jamais. N'écrit que dans des dossiers
+temporaires ; ne joue aucune stratégie ; aucun cours n'est lu (le jeu et ses lecteurs sont REMPLACÉS dans le processus).
+
+USAGE
+    python3 -B tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py <racine> [--saboter]
+    python3 -B tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py --un-cas <CAS> <racine>
+Complété le Jeu 10-12-2026 vers 13h (cause 7 du même test d'arrivée) : P2 et P4 réécrits, P8 à P12 ajoutés.
+
+LE SENS EN TÊTE. Le test d'arrivée du 10-12-2026 (A-1372, décision de Jean-Luc du 10-12-2026 à 09h32) a trouvé sa
+cause 6 : la porte R-505 (`programmes/JUGER_UNE_FICHE.py`) lisait le stop d'une version par la lecture STRICTE
+(`JUGE_DES_STRATEGIES.seuil_de_la_fiche`), qui refuse le mot « sans stop » — alors que PREPARER impose une version
+sœur « sans stop » à chaque fiche (A-1225) et que `porte_0` et `jouer` l'acceptent (`seuil_de_la_fiche_ou_aucun`,
+A-541, décision de Jean-Luc du 19-10-2026 à 20h22). La sortie mesurée : « ValueError: sl illisible : lu 'sans stop' »,
+levée APRÈS l'inscription du regard unique : sur le vrai dépôt, le regard aurait été dépensé sans verdict.
+La réparation : ① une seule lecture des réglages du jeu (`_reglages_du_jeu`, R-708 : deux lectures d'une même chose
+divergent toujours), faite AVANT le regard, puis refaite à l'identique par le jeu ; ② sans stop, pas de point mort
+(A-541 ④, comme `juger`) ; ③ une erreur après le regard l'inscrit ET le dit en clair (`_echec_apres_le_regard`).
+CAUSE 7, mesurée sur la relance du même test : la porte jouait les années d'examen sur le fichier MAÎTRE (2024-01-02 →
+2026-12-09), alors que la chaîne avait fixé les 20 ans à l'étape preparer (A-1076) ; IND-001-RETEST, examen 2018-10-15
+→ 2023-12-29 : 0 séance d'examen lue, « aucune opération », « NON TRANCHÉE », sans message. Le superviseur R-759 du
+10-12-2026 (« DE FOND, MAIS INCOMPLET — PAS DE FUSION AVANT LA CAUSE 7 ») : ④ les cours de la porte sont ceux de SA
+chaîne, gardés par leur témoin (`_cours_de_la_porte`) ; hors chaîne, NON JUGEABLE (depuis A-1375, décision de
+Jean-Luc du 10-12-2026 à 13h01 : le REFUS « un seul chemin », REFUS_HORS_CHAINE, qui remplace la question) ; ⑤ tout ce
+que lit le jeu se prépare avant le regard (`_preparer_le_jeu` : réglages, cours, couverture des années d'examen,
+positions, signal, identité des valeurs) ; ⑥ après le regard, un jeu None ou zéro opération sur des années couvertes
+lève `RegardSansVerdict`, qui passe par `_echec_apres_le_regard`.
+
+LES CAS
+  P1 la lecture : la VRAIE ligne IND-001-RETEST du registre (R-732) → 0,04 / 0,025 / 20 ; la même avec `sl`
+     « sans stop » (la forme d'ARRIVEE-FACTICE-FIXE-E01-0003) → STOP_AUCUN ; `tp` « sans stop » → refus nommé.
+  P2 la préparation puis le jeu de la version « sans stop » rendent sl = STOP_AUCUN, sans lever (le jeu ne relit pas).
+  P3 après le regard, une version « sans stop » ne calcule pas de point mort (raison `point_mort`), sans lever.
+  P4 l'ORDRE : une fiche aux réglages illisibles est refusée AVANT le regard (aucun préenregistrement, raison
+     `preparation_du_jeu`, garde-fou de la grille non atteint) ; la version « sans stop » atteint le préenregistrement.
+  P5 une erreur après le regard (porte d'une fiche) : l'échec est inscrit sous le nom du regard, la ligne « REGARD
+     UNIQUE DÉPENSÉ SANS VERDICT » part sur la sortie d'erreur et sur l'exception, la cause première est relevée.
+  P6 la même, quand l'inscription de l'échec lève aussi : la cause première reste, la note dit « ÉCHEC NON INSCRIT ».
+  P7 la même que P5, par la porte d'un ENVOI (`juger_un_envoi`).
+  P8 les cours de la porte (`_cours_de_la_porte`, `_preparer_le_jeu`) : chaîne « 20 ans » → le témoin des 20 ans ;
+     chaîne « maître » et examen 2018-2023 → refus de couverture (A-1076) ; fiche non marquée → le refus hors chaîne
+     (REFUS_HORS_CHAINE, A-1375) ; fichier des cours changé depuis son témoin → refus. Lecteur des cours REMPLACÉ (dates seulement).
+  P9 la même chose sur les VRAIES données (R-732) : la vraie ligne IND-001-RETEST, marquée, examen 2018-10-15 →
+     2023-12-29 ; le vrai lecteur sur le vrai témoin des 20 ans → 1 336 séances d'examen ; sur le vrai maître → refus.
+  P10 l'ORDRE, cause 7 : la porte d'une version dont la chaîne a fixé le maître, examen 2018-2023, est refusée AVANT le
+     préenregistrement (raison `preparation_du_jeu`) ; la même chaîne fixée « 20 ans » atteint le préenregistrement.
+  P11 le filet : un jeu qui rend None après le regard → `RegardSansVerdict`, échec inscrit sous le regard, ligne en clair.
+  P12 le filet : zéro opération sur des séances d'examen couvertes → `RegardSansVerdict`, ligne en clair.
+  P13 A-1376 (décision de Jean-Luc du 10-12-2026 à 13h42, « je suis ta reco ») : une version dont l'univers est une
+     LISTE DE NOMS (« AC,AI ») est refusée PAR RÈGLE avant le préenregistrement (REFUS_UNIVERS_LISTE_DE_NOMS) ; la
+     garde M de la composition du jour (remplacée ici par un refus) refuse AVANT le préenregistrement (cause 8 du test
+     d'arrivée : elle tombait après) ; la même fiche en composition du jour, sans refus, atteint le préenregistrement.
+
+① RÔLE — Éprouver chaque geste de la réparation ; puis chaque sabotage doit faire rougir SON cas (R-731).
+② CONTEXTE D'APPEL — À la main ; sur GitHub comme toute épreuve de tests/.
+③ ENTRÉE — la racine d'un dépôt (copie ou arbre de travail ; rien n'y est écrit).
+④ CONDITIONS D'ENTRÉE — programmes/, donnees/cac40_strategies.csv (ligne IND-001-RETEST) et gouvernance/ sous la racine.
+⑤ SORTIE — Un code : 0 tout vert (et, avec --saboter, chaque sabotage mord) ; 1 sinon ; 2 usage ou cas non joué.
+⑥ TRAITEMENT — chaque cas dans un processus neuf ; avec --saboter : d'abord une COPIE TÉMOIN non sabotée où chaque
+  cas visé doit être vert, puis pour chaque sabotage une copie de programmes/, donnees/ et gouvernance/, le texte
+  remplacé (une occurrence exactement, sinon NON APPLICABLE et rouge), le cas rejoué dans un processus neuf.
+⑦ UNITÉ — Seuils en fractions.
+⑧ POURQUOI — A-1372 (cause 6 du test d'arrivée), R-731 (sabotages qui mordent), R-732 (une vraie ligne), R-734 (un
+  cas qui n'a pas pu tourner rend un code non nul).
+⑨ CE QUI CLOCHE — ① P2 à P8 et P10 à P12 REMPLACENT dans le processus ce qui lit des fichiers ou pousse au dépôt
+  (cours, module de signal, bilan, k, déclaration, préenregistrement, inscription) : ils prouvent l'ordre et la
+  lecture de la porte, pas la porte entière — c'est le test d'arrivée, passe DERRIÈRE, qui la joue (épreuve longue).
+  ② P4 et P10 lisent le registre des règles et le calendrier de la racine. ③ Les chaînes de P8 à P10 sont fabriquées
+  dans un dossier temporaire par les fonctions mêmes de l'enchaîneur (`ecrire_les_cours`, `temoigner`) ; la porte y
+  est dirigée en remplaçant `VERIFIER_LA_CHAINE.dossier`. ④ P9 lit environ 27 Mo (témoin des 20 ans), une quinzaine de
+  secondes ici ; il n'est visé par aucun sabotage (les copies de sabotage n'emportent ni le maître ni temoins/).
+⑩ EFFET — Écrit et efface des dossiers temporaires ; affiche.
+⑪ TERMINAISON — Rend la main ; chaque processus fils est borné à 120 s (P9 : 300 s). [sort: oui — code]
+"""
+import contextlib
+import csv
+import datetime as dt
+import io
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+SOURCE = "IND-001-RETEST"     # la vraie ligne d'où le test d'arrivée recopie ses fiches factices (R-732)
+# LES ANNÉES D'EXAMEN D'IND-001-RETEST mesurées par le Chat le 10-12-2026 (cause 7, A-1372) : 2018-10-15 → 2023-12-29
+EXAMEN_2018_2023 = (dt.date(2018, 10, 15), dt.date(2023, 12, 29))
+MARQUE = "MOULINETTE (A-919) %s E01" % SOURCE      # la marque d'une version (CONTRATS.MARQUE_DE_MOULINETTE, A-921)
+
+
+class _Arret(Exception):
+    """Arrêt voulu d'un cas, posé par un remplaçant. [rend: 0] [sort: non]"""
+
+
+def _module(racine, nom):
+    """Charge un programme de la racine. ①charger ②les cas ③racine, nom ④— ⑤le module ⑥sys.path ⑦— ⑧— ⑨— ⑩importe
+    ⑪rend. [rend: 1] [sort: non]"""
+    p = os.path.join(racine, "programmes")
+    if p not in sys.path:
+        sys.path.insert(0, p)
+    return __import__(nom)
+
+
+def _vraie_fiche(racine):
+    """La VRAIE ligne IND-001-RETEST du registre, telle quelle. ①R-732 ②les cas ③racine ④la ligne existe ⑤un dict
+    ⑥csv ⑦— ⑧— ⑨— ⑩lit ⑪rend ou lève LookupError. [rend: 1] [sort: non]"""
+    with open(os.path.join(racine, "donnees", "cac40_strategies.csv"), encoding="utf-8", newline="") as f:
+        for r in csv.DictReader(f):
+            if r.get("id") == SOURCE:
+                return r
+    raise LookupError("%s absente du registre" % SOURCE)
+
+
+@contextlib.contextmanager
+def _remplacer(*triplets):
+    """Remplace des attributs le temps d'un bloc, puis les remet. ①isoler ②les cas ③(objet, nom, valeur)…
+    ④— ⑤— ⑥setattr ⑦— ⑧— ⑨— ⑩restaure ⑪rend. [rend: 0] [sort: non]"""
+    gardes = [(o, n, getattr(o, n)) for o, n, _v in triplets]
+    try:
+        for o, n, v in triplets:
+            setattr(o, n, v)
+        yield
+    finally:
+        for o, n, v in gardes:
+            setattr(o, n, v)
+
+
+def p1(racine):
+    """P1 — la lecture des réglages. [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    f = _vraie_fiche(racine)
+    a, ra = JF._reglages_du_jeu(f)
+    b, rb = JF._reglages_du_jeu(dict(f, sl="sans stop"))
+    c, rc = JF._reglages_du_jeu(dict(f, tp="sans stop"))
+    ok = (a == {"tp": 0.04, "sl": 0.025, "h": 20} and b is not None and b["sl"] is JF.JS.STOP_AUCUN
+          and b["tp"] == 0.04 and c is None and "tp" in rc)
+    return ok, "réelle %r · sans stop %r %r · tp sans stop %r %r" % (a, b, rb, c, rc)
+
+
+def _chaine(maitre, abimer=False):
+    """Fabrique une chaîne dont les cours sont fixés, par les fonctions mêmes de l'enchaîneur. ①P2, P8 à P10 ②les cas
+    ③maitre : vrai → « --cours-du-maitre » ; abimer : réécrire le fichier des cours APRÈS son témoin ④— ⑤le dossier
+    ⑥`ecrire_les_cours` (fichier + témoin) ⑦— ⑧R-708 : aucune chaîne écrite à la main ⑨— ⑩écrit un dossier temporaire
+    ⑪rend. [rend: 1] [sort: non]"""
+    import ENCHAINER_LA_MOULINETTE as ENCH
+    ch = tempfile.mkdtemp(prefix="porte_c7_chaine_")
+    ENCH.ecrire_les_cours(ch, maitre)
+    if abimer:
+        with open(os.path.join(ch, ENCH.FICHIER_DES_COURS), "w", encoding="utf-8") as f:
+            f.write(ENCH.MOT_DU_MAITRE + "\n")
+    return ch
+
+
+def _jours_ouvres(debut, fin):
+    """Les jours du lundi au vendredi entre deux dates, en texte. [rend: 1] [sort: non]"""
+    d, r = debut, []
+    while d <= fin:
+        if d.weekday() < 5:
+            r.append(d.isoformat())
+        d += dt.timedelta(days=1)
+    return r
+
+
+def _lecteurs_remplaces(JF, ch):
+    """Les remplaçants des lecteurs de `_preparer_le_jeu` : la chaîne `ch`, et des cours dont seules les DATES
+    comptent — le témoin des 20 ans couvre 2000-01-03 → 2026-11-11, tout autre fichier 2024-01-02 → 2026-12-09 (les
+    bouts mesurés le 10-12-2026). ①P2, P4, P8, P10 ②les cas ③JF, ch ④— ⑤la liste des triplets ⑥— ⑦des dates ⑧—
+    ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    JS = JF.JS
+    lus = []
+
+    def lire(racine, fichier, mnemo, jusqu_au=None):
+        lus.append(fichier)
+        bouts = ((dt.date(2000, 1, 3), dt.date(2026, 11, 11)) if "VINGT_ANS" in fichier
+                 else (dt.date(2024, 1, 2), dt.date(2026, 12, 9)))
+        jours = _jours_ouvres(*bouts)
+        return {"AIRLIQUIDE": [{"date": d} for d in jours]}, {"seances": jours}
+    return lus, [(JF.VC, "dossier", lambda *a, **k: ch), (JS, "table_mnemoniques", lambda *a, **k: {}),
+                 (JS, "trouver", lambda *a, **k: "x"), (JS, "lire_par_le_lecteur", lire),
+                 (JS, "charger_module", lambda *a, **k: None), (JS, "signal_de_la_fiche", lambda *a, **k: None),
+                 (JS, "decoupage_pour_la_fiche", lambda *a, **k: None),
+                 (JS, "valeurs_jouees", lambda *a, **k: (["AIRLIQUIDE"], [])),
+                 # A-1376 (10-12-2026) : la garde M de la composition du jour se joue maintenant dans la préparation,
+                 # sur la lecture ; ces cours de DATES n'en ont pas — remplacée comme les autres lecteurs. P9 joue la
+                 # VRAIE garde sur les vraies données ; P13 éprouve son refus avant le regard.
+                 (JS, "garde_composition", lambda *a, **k: ("", ""))]
+
+
+def p2(racine):
+    """P2 — la préparation puis le jeu lisent « sans stop » ; le jeu ne relit rien. [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    JS = JF.JS
+    f = dict(_vraie_fiche(racine), sl="sans stop", id=SOURCE + "-E01-0003", origine=MARQUE)
+    ch = _chaine(maitre=False)
+    try:
+        _lus, rempl = _lecteurs_remplaces(JF, ch)
+        with _remplacer(*rempl, (JS, "jouer", lambda *a, **k: ([], []))):
+            prep, rp = JF._preparer_le_jeu(racine, f, EXAMEN_2018_2023)
+            jeu, r = JF._jouer_les_annees_d_examen(f, prep, None) if prep else (None, rp)
+    finally:
+        shutil.rmtree(ch, ignore_errors=True)
+    ok = jeu is not None and jeu["sl"] is JS.STOP_AUCUN and jeu["tp"] == 0.04 and jeu["h"] == 20
+    return ok, "jeu %s, raison %r" % (None if jeu is None else {k: jeu[k] for k in ("tp", "sl", "h")}, r)
+
+
+def p3(racine):
+    """P3 — après le regard, sans stop : pas de point mort, aucune levée. [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    op = {"net": 1000.0, "net_glissement_paye": 900.0, "date_signal": "2030-01-07", "date_entree": "2030-01-08",
+          "date_sortie": "2030-01-10", "valeur": "AI", "motif": "TP"}
+    jeu = {"ops": [op], "tp": 0.04, "sl": JF.JS.STOP_AUCUN, "h": 20, "mod_pos": None, "cours": {}}
+    etat = {"lu": {}, "raisons": {}, "table": {}, "fiche": {"id": "P3"}, "decl": {
+        "annees_d_examen": "2030-01-01..2030-12-31", "date_declaration": "2029-12-01T10:00:00+01:00",
+        "temoins": "aucun", "part_regardee": "aucune"}, "bornes": None, "seances_d_examen": [], "entrees": {}}
+    with _remplacer((JF.TR, "bilan_de_la_fiche", lambda *a, **k: {"raisons": {}, "k": 1, "regards": [],
+                                                                   "lignee": None, "parts_regardees_declarees": {}}),
+                    (JF.KR, "k_du_juge", lambda *a, **k: (1, {"k": 1}, "")),
+                    (JF, "_jouer_les_annees_d_examen", lambda *a, **k: (dict(jeu), "")),
+                    (JF, "_seances_hors_examen", lambda *a, **k: (0, "")),
+                    (JF, "_operations_jugees", lambda j: (j, {})),
+                    (JF.J, "seuil_de_la_loi", lambda *a, **k: (None, "seuil remplacé par l'épreuve")),
+                    (JF, "_mesureurs", lambda: ({}, {}))):
+        try:
+            JF._apres_le_regard(racine, "P3", "0123456789abcdef", etat)
+        except Exception as e:      # noqa: BLE001 — la levée EST le défaut éprouvé
+            return False, "a levé %s: %s" % (type(e).__name__, e)
+    r = etat["raisons"].get("point_mort", "")
+    ok = "sans stop" in r and "point_mort_pct" not in etat["entrees"] and etat["jeu"] is not None
+    return ok, "raison point_mort %r ; point_mort_pct %r" % (r[:80], etat["entrees"].get("point_mort_pct"))
+
+
+def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024-12-31", garde_m=None):
+    """Joue `_juger_une_fiche_dans_la_fenetre` jusqu'au préenregistrement, la déclaration et ses voisins remplacés.
+    ①P4, P10, P13 ②p4, p10, p13 ③racine, fiche ; maitre : la chaîne fixe le maître (sinon les 20 ans) ; examen : les
+    années d'examen déclarées ; garde_m : None, ou le remplaçant de la garde M (P13) ④— ⑤(préenregistré ?, raisons, grille appelée ?) ⑥chaîne fabriquée, remplacer, jouer ⑦—
+    ⑧— ⑨— ⑩écrit puis efface une chaîne temporaire ⑪rend. [rend: 3] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    C = JF.C
+    vu = {"pre": False, "grille": False}
+    decl = {"cas": "1", "annees_d_examen": examen, "epoques": "", "part_regardee": "aucune",
+            "bareme": "reel", "date_declaration": "2017-12-01T10:00:00+01:00", "temoins": "aucun"}
+    ch = _chaine(maitre)
+    _lus, lecteurs = _lecteurs_remplaces(JF, ch)
+    if garde_m is not None:     # P13 : la garde M qui refuse (le dernier remplaçant d'un même nom l'emporte)
+        lecteurs = [x for x in lecteurs if x[1] != "garde_composition"] + [(JF.JS, "garde_composition", garde_m)]
+
+    def pre(*a, **k):
+        vu["pre"] = True
+        raise _Arret()
+
+    def grille(*a, **k):
+        vu["grille"] = True
+        return []
+    with _remplacer((JF, "_head_est_la_branche", lambda *a, **k: (True, "")),
+                    (C, "lire_les_fiches", lambda *a, **k: {fiche["id"]: fiche}),
+                    (JF.VC, "quand_jouer_de_la_chaine", lambda *a, **k: None),
+                    (JF.D, "lire_la_declaration", lambda *a, **k: {
+                        "etat": C.ETATS_DE_LA_LECTURE_DE_LA_DECLARATION[0], "declaration": decl, "raisons": [],
+                        "champs_en_defaut": []}),
+                    (JF, "_declaration_de_version_refusee", lambda *a, **k: ([], "")),
+                    (JF.J, "lire_la_case_des_types_de_marche", lambda *a, **k: (None, "")),
+                    (JF.J, "seances_des_phases_non_terminees", lambda *a, **k: (None, "")),
+                    (JF, "_ou_la_version_joue", lambda *a, **k: (None, "remplacé par l'épreuve")),
+                    (JF, "mesures_des_70_pour_l_affichage", lambda *a, **k: {}),
+                    (JF, "_refus_de_la_grille", grille), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
+                    (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
+                    (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+                    (JF.TR, "preenregistrer", pre),
+                    (JF, "_rendre", lambda etat, entrees: {"raisons": dict(etat["raisons"])}), *lecteurs):
+        try:
+            rendu = JF._juger_une_fiche_dans_la_fenetre(racine, fiche["id"], "1", None)
+        except _Arret:
+            rendu = {"raisons": {}}
+        finally:
+            shutil.rmtree(ch, ignore_errors=True)
+    return vu["pre"], rendu["raisons"], vu["grille"]
+
+
+def p4(racine):
+    """P4 — l'ordre : réglages illisibles refusés AVANT le regard ; « sans stop » atteint le regard. [rend: 2]
+    [sort: non]"""
+    f = dict(_vraie_fiche(racine), origine=MARQUE)
+    pre_x, r_x, g_x = _porte_jusqu_au_regard(racine, dict(f, tp="sans stop", id="P4-ILLISIBLE"))
+    pre_s, r_s, g_s = _porte_jusqu_au_regard(racine, dict(f, sl="sans stop", id="P4-SANS-STOP"))
+    ok = (not pre_x and "tp illisible" in r_x.get("preparation_du_jeu", "") and not g_x) and (pre_s and g_s)
+    return ok, ("illisible : préenregistré %s, grille %s, raison %r · sans stop : préenregistré %s, grille %s, "
+                "raisons %r" % (pre_x, g_x, r_x.get("preparation_du_jeu", "")[:70], pre_s, g_s, str(r_s)[:120]))
+
+
+def _apres_le_regard_qui_leve(racine, nom, inscription_leve=False, envoi=False):
+    """Fait lever `_apres_le_regard` après le préenregistrement et relève ce que la porte en dit. ①P5-P7 ②p5-p7
+    ③racine, nom du regard (celui du cas), options ④— ⑤(exception, inscriptions, sortie d'erreur) ⑥remplacer, jouer
+    ⑦— ⑧— ⑨— ⑩— ⑪rend.
+    [rend: 3] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    inscrits, err = [], io.StringIO()
+
+    def avant(racine_, fid, cas, maintenant, etat):
+        etat.update(fiche={"id": fid}, decl={"annees_d_examen": "2024-01-02..2024-12-31", "bareme": "reel"},
+                    bornes=None, seances_d_examen=[], entrees={})
+        return None
+
+    def apres(*a, **k):
+        raise ValueError("sl illisible : lu 'sans stop'")
+
+    def inscrire(racine_, nom, resultat=None, echec=""):
+        if inscription_leve:
+            raise OSError("poussée refusée (remplacé par l'épreuve)")
+        inscrits.append((nom, echec))
+    rempl = [(JF, "_avant_le_regard", avant), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
+             (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.TR, "preenregistrer", lambda *a, **k: nom), (JF, "_apres_le_regard", apres),
+             (JF.TR, "inscrire_le_resultat", inscrire),
+             (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
+             (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons}))]
+    exc = None
+    with _remplacer(*rempl), contextlib.redirect_stderr(err):
+        try:
+            if envoi:
+                JF._juger_un_envoi_dans_la_fenetre(racine, ("MERE", "E01"), ["MERE-E01-0001"], "1", None)
+            else:
+                JF._juger_une_fiche_dans_la_fenetre(racine, "P5", "1", None)
+        except Exception as e:      # noqa: BLE001 — la levée est attendue, on la relève
+            exc = e
+    return exc, inscrits, err.getvalue()
+
+
+def _juger_l_echec(nom, exc, inscrits, err, attendu_inscrit=True, classe=ValueError, cause="sl illisible : lu 'sans stop'"):
+    """Le verdict commun de P5 à P7, P11 et P12. ①— ②p5-p7, p11, p12 ③le nom du regard du cas, ce que rend
+    `_apres_le_regard_qui_leve` ; la classe et le début de la cause attendus ④— ⑤(ok, détail) ⑥comparer ⑦— ⑧— ⑨—
+    ⑩— ⑪rend. [rend: 2] [sort: non]"""
+    notes = " ".join(getattr(exc, "__notes__", []) or [])
+    ok = (isinstance(exc, classe) and str(exc).startswith(cause)
+          and "REGARD UNIQUE DÉPENSÉ SANS VERDICT" in notes and ("regard %s ;" % nom) in notes
+          and "REGARD UNIQUE DÉPENSÉ SANS VERDICT" in err)
+    if attendu_inscrit:
+        ok = ok and len(inscrits) == 1 and inscrits[0][0] == nom and inscrits[0][1].startswith(
+            "%s: %s" % (classe.__name__, cause))
+    else:
+        ok = ok and "ÉCHEC NON INSCRIT" in notes
+    return ok, "levée %s %r · inscrits %r · note %r" % (type(exc).__name__, str(exc)[:60], inscrits, notes[:160])
+
+
+def p5(racine):
+    """P5 — erreur après le regard, porte d'une fiche. [rend: 2] [sort: non]"""
+    return _juger_l_echec("REGARD-EPREUVE-P5", *_apres_le_regard_qui_leve(racine, "REGARD-EPREUVE-P5"))
+
+
+def p6(racine):
+    """P6 — erreur après le regard ET inscription qui lève. [rend: 2] [sort: non]"""
+    return _juger_l_echec("REGARD-EPREUVE-P6", *_apres_le_regard_qui_leve(racine, "REGARD-EPREUVE-P6",
+                                                                          inscription_leve=True),
+                          attendu_inscrit=False)
+
+
+def p7(racine):
+    """P7 — erreur après le regard, porte d'un envoi. [rend: 2] [sort: non]"""
+    return _juger_l_echec("REGARD-EPREUVE-P7", *_apres_le_regard_qui_leve(racine, "REGARD-EPREUVE-P7", envoi=True))
+
+
+def p8(racine):
+    """P8 — les cours de la porte : ceux de SA chaîne, gardés par leur témoin ; hors chaîne, le refus (A-1375). [rend: 2]
+    [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    import ENCHAINER_LA_MOULINETTE as ENCH
+    f = dict(_vraie_fiche(racine), origine=MARQUE)
+    vus = {}
+    for cle, maitre, abimer, fiche in (("vingt", False, False, f), ("maitre", True, False, f),
+                                       ("hors", False, False, dict(f, origine="")), ("abime", False, True, f)):
+        ch = _chaine(maitre, abimer)
+        try:
+            _lus, rempl = _lecteurs_remplaces(JF, ch)
+            with _remplacer(*rempl):
+                vus[cle] = JF._preparer_le_jeu(racine, fiche, EXAMEN_2018_2023)
+        finally:
+            shutil.rmtree(ch, ignore_errors=True)
+    v, m, h, a = vus["vingt"], vus["maitre"], vus["hors"], vus["abime"]
+    ok = (v[0] is not None and v[0]["f_cours"] == ENCH.COURS_DES_VINGT_ANS
+          and v[0]["couverture"]["seances_d_examen_lues"] > 0
+          and m[0] is None and m[1].startswith("COUVERTURE DES COURS INSUFFISANTE") and "2024-01-02" in m[1]
+          and h[0] is None and h[1] == JF.REFUS_HORS_CHAINE
+          and a[0] is None and "a changé depuis son témoin" in a[1])
+    return ok, "20 ans %r · maître %r · hors chaîne %r · témoin abîmé %r" % (
+        None if v[0] is None else (v[0]["f_cours"][-40:], v[0]["couverture"]), m[1][:110], h[1][:60], a[1][:90])
+
+
+def p9(racine):
+    """P9 — les VRAIES données (R-732) : le vrai lecteur, le vrai témoin des 20 ans, le vrai maître. [rend: 2]
+    [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    f = dict(_vraie_fiche(racine), origine=MARQUE)
+    vus = {}
+    for cle, maitre in (("vingt", False), ("maitre", True)):
+        ch = _chaine(maitre)
+        try:
+            with _remplacer((JF.VC, "dossier", lambda *a, **k: ch)):
+                vus[cle] = JF._preparer_le_jeu(racine, f, EXAMEN_2018_2023)
+        finally:
+            shutil.rmtree(ch, ignore_errors=True)
+    v, m = vus["vingt"], vus["maitre"]
+    ok = (v[0] is not None and v[0]["couverture"]["seances_d_examen_lues"] == 1336
+          and m[0] is None and "la fiche commence le 2018-10-15, les cours lus le 2024-01-02" in m[1])
+    return ok, "20 ans %r %r · maître %r" % (None if v[0] is None else v[0]["couverture"], v[1][:100], m[1][:160])
+
+
+def p10(racine):
+    """P10 — l'ORDRE, cause 7 : chaîne fixée au maître et examen 2018-2023 → refus AVANT le préenregistrement.
+    [rend: 2] [sort: non]"""
+    f = dict(_vraie_fiche(racine), origine=MARQUE)
+    examen = "%s..%s" % (EXAMEN_2018_2023[0].isoformat(), EXAMEN_2018_2023[1].isoformat())
+    pre_m, r_m, g_m = _porte_jusqu_au_regard(racine, dict(f, id="P10-MAITRE"), maitre=True, examen=examen)
+    pre_v, r_v, g_v = _porte_jusqu_au_regard(racine, dict(f, id="P10-VINGT"), maitre=False, examen=examen)
+    ok = (not pre_m and not g_m and r_m.get("preparation_du_jeu", "").startswith("COUVERTURE DES COURS INSUFFISANTE")
+          and pre_v and g_v)
+    return ok, ("maître : préenregistré %s, grille %s, raison %r · 20 ans : préenregistré %s, grille %s, raisons %r"
+                % (pre_m, g_m, r_m.get("preparation_du_jeu", "")[:110], pre_v, g_v, str(r_v)[:120]))
+
+
+def _regard_puis_jeu(racine, nom, jeu):
+    """Joue la porte d'une fiche jusqu'au bout avec le VRAI `_apres_le_regard`, le jeu remplacé par `jeu`.
+    ①P11, P12 ②p11, p12 ③racine, nom du regard, (jeu, raison) que le jeu remplacé rend ④— ⑤(exception, inscrits,
+    sortie d'erreur) ⑥remplacer, jouer ⑦— ⑧— ⑨— ⑩— ⑪rend. [rend: 3] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    inscrits, err = [], io.StringIO()
+
+    def avant(racine_, fid, cas, maintenant, etat):
+        etat.update(fiche={"id": fid}, decl={"annees_d_examen": "2018-10-15..2023-12-29", "bareme": "reel",
+                                             "date_declaration": "2017-12-01T10:00:00+01:00", "temoins": "aucun",
+                                             "part_regardee": "aucune"},
+                    bornes=EXAMEN_2018_2023, seances_d_examen=[], entrees={}, prep={"remplace": True})
+        return None
+
+    def inscrire(racine_, nom_, resultat=None, echec=""):
+        inscrits.append((nom_, echec))
+    rempl = [(JF, "_avant_le_regard", avant), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
+             (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.TR, "preenregistrer", lambda *a, **k: nom), (JF.TR, "inscrire_le_resultat", inscrire),
+             (JF.TR, "bilan_de_la_fiche", lambda *a, **k: {"raisons": {}, "k": 1, "regards": [], "lignee": None,
+                                                           "parts_regardees_declarees": {}}),
+             (JF.KR, "k_du_juge", lambda *a, **k: (1, {"k": 1}, "")),
+             (JF, "_jouer_les_annees_d_examen", lambda *a, **k: jeu),
+             (JF, "_seances_hors_examen", lambda *a, **k: (0, "")), (JF, "_operations_jugees", lambda j: (j, {})),
+             (JF.J, "seuil_de_la_loi", lambda *a, **k: (None, "seuil remplacé par l'épreuve")),
+             (JF, "_mesureurs", lambda: ({}, {})),
+             (JF, "_rendre", lambda etat, entrees: {c: None for c in JF.C.RESULTAT_D_UN_JUGEMENT}),
+             (JF, "_contre_verifier_les_chargements", lambda racine_, etat, releve, rendu, mods: rendu),
+             (JF, "_inscrire_le_verdict", lambda racine_, etat, rendu: rendu)]
+    exc = None
+    with _remplacer(*rempl), contextlib.redirect_stderr(err):
+        try:
+            JF._juger_une_fiche_dans_la_fenetre(racine, nom, "1", None)
+        except Exception as e:      # noqa: BLE001 — la levée est attendue, on la relève
+            exc = e
+    return exc, inscrits, err.getvalue()
+
+
+def p11(racine):
+    """P11 — un jeu qui rend None après le regard : la ligne en clair, l'échec inscrit. [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    return _juger_l_echec("REGARD-EPREUVE-P11", *_regard_puis_jeu(racine, "REGARD-EPREUVE-P11",
+                                                                   (None, "raison remplacée par l'épreuve")),
+                          classe=JF.RegardSansVerdict, cause="le jeu des années d'examen n'a rien rendu")
+
+
+def p12(racine):
+    """P12 — zéro opération sur 1 336 séances d'examen couvertes : la ligne en clair, l'échec inscrit. [rend: 2]
+    [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    jeu = {"ops": [], "seances_d_examen_lues": 1336, "periode": ("2018-10-15", "2023-12-29"), "tp": 0.04,
+           "sl": 0.025, "h": 20, "mod_pos": None, "cours": {}}
+    return _juger_l_echec("REGARD-EPREUVE-P12", *_regard_puis_jeu(racine, "REGARD-EPREUVE-P12", (jeu, "")),
+                          classe=JF.RegardSansVerdict, cause="aucune opération sur 1336 séance(s) d'examen")
+
+
+def p13(racine):
+    """P13 — A-1376 : une liste de noms est refusée PAR RÈGLE avant le préenregistrement ; la garde M de la composition
+    du jour refuse AVANT le préenregistrement ; la composition du jour sans refus l'atteint. [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    f = dict(_vraie_fiche(racine), origine=MARQUE)
+    examen = "%s..%s" % (EXAMEN_2018_2023[0].isoformat(), EXAMEN_2018_2023[1].isoformat())
+    pre_l, r_l, g_l = _porte_jusqu_au_regard(racine, dict(f, id="P13-LISTE", univers="AC,AI"), examen=examen)
+    refus_m = "    REFUSEE (garde M, composition du jour, regard unique) : remplacé par l'épreuve P13"
+    pre_m, r_m, g_m = _porte_jusqu_au_regard(racine, dict(f, id="P13-GARDE"), examen=examen,
+                                             garde_m=lambda *a, **k: ("", refus_m))
+    pre_c, r_c, g_c = _porte_jusqu_au_regard(racine, dict(f, id="P13-COMPO"), examen=examen)
+    ok = (not pre_l and not g_l and r_l.get("preparation_du_jeu") == JF.REFUS_UNIVERS_LISTE_DE_NOMS % "AC,AI"
+          and not pre_m and not g_m
+          and r_m.get("preparation_du_jeu") == "GARDE M AVANT LE REGARD (A-1376) : " + refus_m.strip()
+          and pre_c and g_c)
+    return ok, ("liste : préenregistré %s, raison %r · garde M : préenregistré %s, raison %r · composition : "
+                "préenregistré %s" % (pre_l, r_l.get("preparation_du_jeu", "")[:70], pre_m,
+                                      r_m.get("preparation_du_jeu", "")[:60], pre_c))
+
+
+CAS = (("P1", p1), ("P2", p2), ("P3", p3), ("P4", p4), ("P5", p5), ("P6", p6), ("P7", p7), ("P8", p8),
+       ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13))
+LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai commun de 120 s
+
+J1 = "programmes/JUGER_UNE_FICHE.py"
+SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
+    ("S1_lecture_stricte_du_stop", J1,
+     '        tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche_ou_aucun(fiche, "sl")\n',
+     '        tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche(fiche, "sl")\n', "P1"),
+    ("S2_le_jeu_relit_strict", J1,
+     '"mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"],',
+     '"mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": JS.seuil_de_la_fiche(fiche, "sl"),', "P2"),
+    ("S3_point_mort_sans_stop", J1,
+     '        if ops and jeu["sl"] is JS.STOP_AUCUN:\n', '        if False:\n', "P3"),
+    ("S4_reglages_lus_apres_le_regard", J1,
+     '    if prep is None:\n        raisons["preparation_du_jeu"]',
+     '    if False:\n        raisons["preparation_du_jeu"]', "P4"),
+    ("S5_echec_tu", J1,
+     '    print(ligne, file=sys.stderr, flush=True)\n    e.add_note(ligne)\n', '    pass\n', "P5"),
+    ("S6_inscription_masque_la_cause", J1,
+     '    except Exception as e2:     # la cause première', '    except ZeroDivisionError as e2:     # la cause première',
+     "P6"),
+    ("S7_envoi_ancien_except", J1,
+     'signaux) for v in canons}\n    except BaseException as e:\n'
+     '        _echec_apres_le_regard(racine, nom, e)',
+     'signaux) for v in canons}\n    except BaseException as e:\n'
+     '        TR.inscrire_le_resultat(racine, nom, echec="%s: %s" % (type(e).__name__, e))', "P7"),
+    ("S8_porte_remise_sur_le_maitre", J1,
+     '    f_cours, r_cours = _cours_de_la_porte(racine, fiche)\n',
+     '    f_cours, r_cours = os.path.relpath(JS.fichiers_de_cours(racine)[0], racine), ""\n', "P8"),
+    ("S9_couverture_non_controlee", J1,
+     '        if refus or not dedans:\n', '        if False:\n', "P10"),
+    ("S10_temoin_des_cours_non_garde", J1,
+     '            if vu != attendu:\n', '            if False:\n', "P8"),
+    ("S11_hors_chaine_choisit_le_maitre", J1,
+     '            return None, REFUS_HORS_CHAINE\n',
+     '            return os.path.relpath(JS.fichiers_de_cours(racine)[0], racine), ""\n', "P8"),
+    ("S12_jeu_none_tu", J1,
+     '        raise RegardSansVerdict("le jeu des années d\'examen n\'a rien rendu après le regard : %s" % r_jeu)\n',
+     '        return raisons.update(jeu=r_jeu)\n', "P11"),
+    ("S13_zero_operation_tue", J1,
+     '    if not jeu["ops"] and jeu.get("seances_d_examen_lues"):\n', '    if False:\n', "P12"),
+    # A-1376 (10-12-2026) : la liste de noms admise à l'examen ; la garde M de la composition laissée après le regard
+    ("S14_liste_de_noms_admise", J1, '    if not composition:\n', '    if False:\n', "P13"),
+    ("S15_garde_m_apres_le_regard", J1, '    if _refus_m:\n', '    if False:\n', "P13"),
+)
+
+
+def main(argv):
+    """Verdict. ① RÔLE — cas, puis sabotages. ⑤ SORTIE — 0, 1 ou 2. [rend: 1] [sort: non]"""
+    if argv[1:2] == ["--un-cas"]:
+        if len(argv) != 4 or argv[2] not in dict(CAS):
+            print("UN CAS : cas inconnu ou arguments faux : %s" % argv[2:])
+            return 2
+        try:
+            ok, d = dict(CAS)[argv[2]](os.path.abspath(argv[3]))
+        except Exception as e:      # noqa: BLE001 — un cas qui lève est ROUGE, avec sa cause
+            ok, d = False, "a levé %s: %s" % (type(e).__name__, e)
+        print("%s %s : %s" % ("VERT " if ok else "ROUGE", argv[2], d[:500]))
+        return 0 if ok else 1
+    pos = [a for a in argv[1:] if not a.startswith("--")]
+    opts = [a for a in argv[1:] if a.startswith("--")]
+    if len(pos) != 1 or set(opts) - {"--saboter"} or not os.path.isdir(os.path.join(pos[0], "programmes")):
+        print(__doc__.split("LE SENS")[0])
+        return 2
+    racine = os.path.abspath(pos[0])
+    rouge = False
+    for nom, _f in CAS:
+        p = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--un-cas", nom, racine],
+                           capture_output=True, text=True, timeout=LONGS.get(nom, 120))
+        rouge |= p.returncode != 0
+        print(p.stdout.strip()[-600:] or ("ROUGE %s : aucune sortie — %s" % (nom, p.stderr.strip()[-300:])))
+    if rouge or "--saboter" not in opts:
+        print("VERDICT : %s" % ("ÉCHEC" if rouge else "tout est vert"))
+        return 1 if rouge else 0
+    travail = tempfile.mkdtemp(prefix="porte_sans_stop_sab_")
+
+    def copier(sab):
+        """La copie d'un sabotage : programmes/, donnees/ (le maître compris : `fichiers_de_cours` l'exige, A-442) et
+        gouvernance/. [rend: 0] [sort: non]"""
+        shutil.copytree(os.path.join(racine, "programmes"), os.path.join(sab, "programmes"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        for d in ("donnees", "gouvernance"):
+            shutil.copytree(os.path.join(racine, d), os.path.join(sab, d),
+                            ignore=shutil.ignore_patterns("sources_indice", "historique*", "types_de_marche",
+                                                          "cac40_ohlcv.csv"))
+    try:
+        # LA COPIE TÉMOIN, SANS SABOTAGE : chaque cas visé doit y être VERT, sinon un sabotage « mord » pour une autre
+        # raison que lui (premier jet du 10-12-2026 : le maître manquait à la copie, P8 et P10 y rougissaient seuls)
+        temoin = os.path.join(travail, "copie_temoin")
+        copier(temoin)
+        for vise in sorted({x[4] for x in SABOTAGES}):
+            p = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--un-cas", vise, temoin],
+                               capture_output=True, text=True, timeout=LONGS.get(vise, 120))
+            if p.returncode != 0:
+                rouge = True
+                print("COPIE TÉMOIN ROUGE %s : %s" % (vise, (p.stdout.strip() or p.stderr.strip())[-260:]))
+        shutil.rmtree(temoin, ignore_errors=True)
+        print("COPIE TÉMOIN : %s" % ("ROUGE — les sabotages ne prouvent rien" if rouge else "chaque cas visé est vert"))
+        for nom, prog, avant, apres, vise in SABOTAGES:
+            sab = os.path.join(travail, nom)
+            copier(sab)
+            f = os.path.join(sab, prog)
+            texte = open(f, encoding="utf-8").read()
+            if texte.count(avant) != 1:
+                print("NON APPLICABLE %s (%d occurrences)" % (nom, texte.count(avant)))
+                rouge = True
+                continue
+            open(f, "w", encoding="utf-8").write(texte.replace(avant, apres))
+            p = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--un-cas", vise, sab],
+                               capture_output=True, text=True, timeout=120)
+            mord = p.returncode == 1
+            rouge |= not mord
+            print("%s %-34s vise %s · %s" % ("MORD       " if mord else "NE MORD PAS", nom, vise,
+                                             p.stdout.strip()[-260:]))
+            shutil.rmtree(sab, ignore_errors=True)
+    finally:
+        shutil.rmtree(travail, ignore_errors=True)
+    print("VERDICT : %s" % ("ÉCHEC" if rouge else "tout est vert, chaque sabotage mord"))
+    return 1 if rouge else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
