@@ -1092,6 +1092,28 @@ CHIFFREMENT_DU_SOIR = """      - name: Installer le chiffrement de la page du co
         run: python3 -m pip install --quiet cryptography
 """
 
+# NUMPY DANS LES DEUX JOBS DU SOIR (A-1349, cause 12 de l'inventaire des rouges du certificat de main du 09-12-2026 à
+# 09h55, passage public 48234291751). tests/EPREUVES_DE_LA_VERSION_DE_PYTHON_Mar_17-11-2026.py (M2 : « ce qu'un pas
+# exécute doit être installé avant lui ») rougissait : « job faut_il_tourner pas 3 … exécute numpy … sans qu'un pas
+# plus tôt du job l'installe », et de même aux pas 4 à 30 du job collecte. Le chemin relevé, mesuré le 09-12-2026 par
+# la fonction `dependances` de programmes/COPIER_POUR_LES_BOUCLES.py : FAUT_IL_TOURNER → FAUT_IL_RATTRAPER →
+# CONTRATS_DES_FICHIERS → JUGER_UNE_FICHE → COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE et MODULE_SURAPPRENTISSAGE (et, par
+# VERIFIER_LA_CHAINE → ENCHAINER_LA_MOULINETTE → TRIER_LES_VARIANTES, BANC_DES_STRATEGIES_SIMULEES), qui importent numpy
+# DANS leurs fonctions. Le lien CONTRATS → JUGER_UNE_FICHE est arrivé le 05-12-2026 (0e4027c96, A-1347). Installer
+# numpy au soir rend le relevé vrai quel que soit le chemin ; retirer le lien serait l'autre réparation, hors de ce lot
+# (BACKLOG). Même version que la certification (INSTALLER_LA_MESURE) : le code est certifié avec elle. En bash et
+# AVANT la pose du code, pour la même raison que CHIFFREMENT_DU_SOIR ; continue-on-error : une installation tombée
+# n'empêche ni la décision ni la collecte (aucun pas du soir n'appelle aujourd'hui une fonction qui importe numpy :
+# l'en-tête de programmes/MODULE_SURAPPRENTISSAGE.py le dit) ; un appel futur rougirait alors en le disant.
+# EPINGLE_NUMPY : écrite ici une fois, lue par ce pas et par INSTALLER_LA_MESURE (R-708 : deux écritures d'une même
+# chose divergent toujours) ; l'épreuve E6 bis du circuit public la confronte à .github/workflows/certifier.yml.
+EPINGLE_NUMPY = '"numpy==2.2.6"'
+NUMPY_DU_SOIR = """      - name: Installer numpy pour les programmes du soir
+        id: numpy_du_soir
+        shell: bash
+        continue-on-error: true
+        run: python3 -m pip install --quiet """ + EPINGLE_NUMPY + "\n"
+
 # LES PAS DU DÉBUT, LES MÊMES POUR CHAQUE TRANCHE ET POUR LA TÂCHE FINALE : les deux clonages, la pose du code public
 # s'il est celui du dépôt privé, la vérification que ce circuit est celui que fabrique le dépôt privé, Python.
 DEPART_DE_LA_CERTIFICATION = """      - uses: actions/checkout@v5
@@ -1177,7 +1199,7 @@ LOGICIELS_DE_LA_CERTIFICATION = """      # Les logiciels que les programmes cher
 # manquait, d'où le rouge du certificat du 08-11-2026 à 22h57 (82c92ace). 2.2.6 : la dernière version pour Python 3.11.
 INSTALLER_LA_MESURE = """      - name: Installer la mesure et les dependances des programmes
         id: installer
-        run: python3 -m pip install --quiet "coverage==7.16.2" "numpy==2.2.6" "pyflakes==4.1.0" cryptography pyyaml
+        run: python3 -m pip install --quiet "coverage==7.16.2" """ + EPINGLE_NUMPY + """ "pyflakes==4.1.0" cryptography pyyaml
 """
 
 VERDICT_DE_LA_CERTIFICATION = """      - name: Rougir si la version n'est pas certifiee
@@ -2007,7 +2029,8 @@ except (OSError, ValueError) as _e:
 # 82 → 85 le 05-12-2026 (décision de Jean-Luc du 05-12-2026 à 12h34, réponse « 1 » : trois jumelles sabotées
 # VenteReglableSabot, ChaineC5Sabot, MoulinetteSabot ; la quatrième nommée, EnchainerSabot, n'est pas posée : la réparation
 # d'Enchainer n'est pas faite, il n'y a rien à saboter ; la table était pleine, et rien ne se retire sans accord).
-EPREUVES_AU_PLUS = 85
+# 85 → 86 le 09-12-2026 (A-1363, décision de Jean-Luc du 09-12-2026 à 23h47 : « Evidemment tu l'augmentes a chaque fois que necessaire » ; famille des 8 sabotages de QUAND_JOUER_PARTOUT, A-1362)
+EPREUVES_AU_PLUS = 86
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
@@ -5065,12 +5088,12 @@ def fabriquer_le_circuit(texte_prive):
     # E3), sur le corps privé, avant tout ajout du fabricant : JOB_CONDITION porte son propre « !cancelled() ».
     corps = proteger_les_pas(corps)
     corps = corps.replace(JOB_PRIVE, JOB_CONDITION, 1).replace(RATTRAPAGE_PRIVE, RATTRAPAGE_PUBLIC)
-    corps = CHECKOUT_PRIVE.sub(lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + CLONAGES, corps)
+    corps = CHECKOUT_PRIVE.sub(lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + NUMPY_DU_SOIR + CLONAGES, corps)
     corps = corps.replace("    runs-on: ubuntu-latest\n", "    runs-on: ubuntu-latest\n" + DEFAULTS, 1)
     corps = corps.replace("${{ secrets.TOKEN_PUBLIC }}", "${{ secrets.JETON_DEPOTS }}")
     lignes = [l for l in corps.split("\n") if not l.lstrip().startswith("#")]
     verifier_les_pas("\n".join(lignes))
-    texte = (ENTETE + DECISION_ENTETE + POSE_DE_PYTHON + CLONAGES + PUBLIC_A_JOUR + DECISION_PAS + JOURNAL
+    texte = (ENTETE + DECISION_ENTETE + POSE_DE_PYTHON + NUMPY_DU_SOIR + CLONAGES + PUBLIC_A_JOUR + DECISION_PAS + JOURNAL
              + ROUGIR_SI_LE_PUBLIC_EST_EN_RETARD
              + "\n".join(lignes).rstrip("\n") + "\n" + JOURNAL)
     for interdit in ("secrets.TOKEN_PUBLIC",):

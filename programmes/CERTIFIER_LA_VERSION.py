@@ -328,7 +328,8 @@ def copier(racine, dossier):
     ⑤ SORTIE — UNE valeur : le chemin de la copie (`<dossier>/depot`).
       [rend: 1]
     ⑥ TRAITEMENT — copie récursive, `.git` compris (des épreuves lisent l'historique),
-      caches Python exclus, liens gardés comme liens.
+      caches Python exclus, liens gardés comme liens. Une épreuve qui DÉCLARE vouloir une copie sans .git la reçoit
+      à part (`copier_sans_git`, commentaire de DECLARATION_DE_COPIE) ; celle-ci reste la copie de toutes les autres.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une épreuve qui écrirait dans la racine modifierait la version qu'on
       certifie.
@@ -340,6 +341,196 @@ def copier(racine, dossier):
     copie = os.path.join(dossier, "depot")
     shutil.copytree(racine, copie, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
     return copie
+
+
+# LA COPIE SANS .git, SUR DÉCLARATION DE L'ÉPREUVE (cause 01 a de l'inventaire des rouges du certificat de main du
+# 09-12-2026 à 09h55 ; superviseur R-759 du 09-12-2026 vers 21h50, « DE FOND à quatre conditions »). Huit épreuves
+# refusent de tourner sur une racine qui porte .git (« ❌ IMPOSSIBLE — …/depot porte .git : l'épreuve ne tourne que sur
+# une copie » ; « jeton d'essai refusé : … porte .git ») : la copie du certificateur garde .git, parce que d'autres
+# épreuves lisent l'historique (`copier`, ⑥). Les quatre conditions du superviseur, et où elles vivent :
+# ① le besoin est DÉCLARÉ dans le texte de l'épreuve, par la constante de premier niveau
+#    COPIE_DE_CERTIFICATION = "sans_git", lue par l'arbre syntaxique (`copie_declaree`), jamais devinée ;
+# ② le certificateur VÉRIFIE la copie fabriquée : pas de .git, l'historique injoignable, et l'empreinte de l'arbre hors
+#    .git égale à celle de la racine (`copier_sans_git`) ;
+# ③ RIEN NE CHANGE PAR DÉFAUT : une épreuve sans déclaration reçoit la copie commune, .git compris ;
+# ④ une déclaration « sans_git » posée sur une épreuve qui lit l'historique ROUGIT : la copie sans .git est jouée avec
+#    GIT_CEILING_DIRECTORIES posé sur son dossier, si bien que git ne remonte jamais vers un dépôt qui l'entourerait
+#    (un TMPDIR rangé dans un clone lui aurait fait lire l'historique d'un AUTRE dépôt, en silence) : toute commande git
+#    sur la copie échoue (« not a git repository »), et l'épreuve qui en dépend tombe.
+DECLARATION_DE_COPIE = "COPIE_DE_CERTIFICATION"
+COPIES_DECLARABLES = ("sans_git",)
+
+
+def copie_declaree(texte, chemin):
+    """Rend la copie qu'une épreuve déclare dans son texte : « sans_git », ou « » si elle n'en déclare aucune.
+
+    ① RÔLE — Lire, sans rien deviner, si une épreuve demande une copie du dépôt sans .git.
+    ② CONTEXTE D'APPEL — `copies_declarees`, une fois par épreuve lancée.
+    ③ ENTRÉE — `texte` : le texte du fichier de l'épreuve · `chemin` : son chemin, pour les messages.
+    ④ CONDITIONS D'ENTRÉE — Le texte est du Python lisible. Si DECLARATION_DE_COPIE est écrite, elle l'est UNE fois, au
+      premier niveau, « COPIE_DE_CERTIFICATION = "<valeur>" », la valeur étant un texte écrit tel quel et l'un de
+      COPIES_DECLARABLES ; sinon ValueError (et `main` rend 2, R-734).
+    ⑤ SORTIE — UNE valeur : la valeur déclarée, ou « » sans déclaration.
+      [rend: 1]
+    ⑥ TRAITEMENT — parcourir l'arbre syntaxique ; refuser toute écriture du nom ailleurs qu'en une affectation de
+      premier niveau d'un texte littéral, et toute valeur inconnue.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Condition ① du superviseur R-759 du 09-12-2026 (commentaire de DECLARATION_DE_COPIE). Une valeur
+      inconnue (une faute de frappe, « sans-git ») rougit au lieu de laisser la copie par défaut sans rien dire.
+    ⑨ CE QUI CLOCHE — Une déclaration écrite dans un fichier IMPORTÉ par l'épreuve n'est pas lue : seule compte celle
+      du fichier lancé.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    arbre = ast.parse(texte, filename=chemin)
+    premier = [n for n in arbre.body if isinstance(n, ast.Assign) and len(n.targets) == 1
+               and isinstance(n.targets[0], ast.Name) and n.targets[0].id == DECLARATION_DE_COPIE]
+    ecritures = [n for n in ast.walk(arbre) if isinstance(n, ast.Name) and n.id == DECLARATION_DE_COPIE
+                 and not isinstance(n.ctx, ast.Load)]
+    if not ecritures:
+        return ""
+    if len(ecritures) != 1 or len(premier) != 1:
+        raise ValueError(f"{chemin} : {DECLARATION_DE_COPIE} écrite {len(ecritures)} fois, dont {len(premier)} au "
+                         "premier niveau (une seule écriture, au premier niveau, attendue)")
+    v = premier[0].value
+    if not (isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value in COPIES_DECLARABLES):
+        raise ValueError(f"{chemin} : {DECLARATION_DE_COPIE} vaut {ast.unparse(v)} — valeurs admises : "
+                         f"{', '.join(COPIES_DECLARABLES)}")
+    return v.value
+
+
+def copies_declarees(copie, lancements, series):
+    """Rend {chemin de l'épreuve : copie déclarée} pour les épreuves lancées qui déclarent une copie à part.
+
+    ① RÔLE — Dire, avant de jouer, quelles épreuves reçoivent la copie sans .git.
+    ② CONTEXTE D'APPEL — `main`, une fois, après `options_de_lancement`.
+    ③ ENTRÉE — `copie` : la copie du dépôt · `lancements` : de `lister_les_epreuves` · `series` : de
+      `options_de_lancement`.
+    ④ CONDITIONS D'ENTRÉE — Chaque fichier lancé se lit. Une épreuve déclarée ne fait pas partie des séries jouées hors
+      de la nuit (leur relevé et leurs essais refaits supposent la copie commune) ; sinon ValueError (`main` rend 2).
+    ⑤ SORTIE — UNE valeur : le dictionnaire, vide si aucune épreuve ne déclare rien.
+      [rend: 1]
+    ⑥ TRAITEMENT — `copie_declaree` sur le texte de chaque fichier lancé, une fois par fichier.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Commentaire de DECLARATION_DE_COPIE.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    rendu = {}
+    for chemin in sorted({l[0] for l in lancements}):
+        valeur = copie_declaree(open(os.path.join(copie, chemin), encoding="utf-8").read(), chemin)
+        if valeur and chemin in series:
+            raise ValueError(f"{chemin} : déclare « {valeur} » et sa série est jouée hors de la nuit — non prévu")
+        if valeur:
+            rendu[chemin] = valeur
+    return rendu
+
+
+def empreinte_de_l_arbre(racine):
+    """Rend l'empreinte de tout l'arbre d'une racine, hors du .git de premier niveau et des caches Python.
+
+    ① RÔLE — Dire si deux arbres portent les mêmes fichiers, au même endroit, à l'octet.
+    ② CONTEXTE D'APPEL — `copier_sans_git`, pour la racine certifiée et pour la copie sans .git.
+    ③ ENTRÉE — `racine` : un dossier.
+    ④ CONDITIONS D'ENTRÉE — Le dossier se lit.
+    ⑤ SORTIE — UNE valeur : 64 caractères hexadécimaux.
+      [rend: 1]
+    ⑥ TRAITEMENT — parcours trié ; chaque entrée hachée avec son chemin relatif : un lien par sa cible (jamais
+      suivi), un fichier par son contenu, un dossier par son nom (un dossier vide compte).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Condition ② du superviseur R-759 du 09-12-2026 : la copie sans .git ne doit différer de la racine
+      QUE par .git ; une copie incomplète ferait juger une autre version que celle qu'on certifie.
+    ⑨ CE QUI CLOCHE — Les droits des fichiers (le bit d'exécution) ne comptent pas.
+    ⑩ EFFET — Lit tout l'arbre.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    h = hashlib.sha256()
+    for d, sous, fichiers in os.walk(racine):
+        sous[:] = sorted(x for x in sous if x != "__pycache__" and not (d == racine and x == ".git")
+                         and not os.path.islink(os.path.join(d, x)))
+        liens = sorted(x for x in os.listdir(d) if os.path.islink(os.path.join(d, x)))
+        for x in sous:
+            h.update(b"D\0" + os.path.relpath(os.path.join(d, x), racine).encode() + b"\n")
+        for x in liens:
+            h.update(b"L\0" + os.path.relpath(os.path.join(d, x), racine).encode() + b"\0"
+                     + os.readlink(os.path.join(d, x)).encode() + b"\n")
+        for x in sorted(f for f in fichiers if not os.path.islink(os.path.join(d, f))):
+            if d == racine and x == ".git":
+                continue    # un worktree porte « .git » en FICHIER : hors de l'arbre comparé, comme le dossier
+            a = os.path.join(d, x)
+            h.update(b"F\0" + os.path.relpath(a, racine).encode() + b"\0" + empreinte_fichier(a).encode() + b"\n")
+    return h.hexdigest()
+
+
+def copier_sans_git(racine, dossier, empreinte_racine):
+    """Fabrique une copie de la racine sans .git, la vérifie, et rend son chemin ou la raison de son refus.
+
+    ① RÔLE — Donner à une épreuve qui le déclare la copie sans .git qu'elle exige, sans lui donner autre chose.
+    ② CONTEXTE D'APPEL — `jouer_les_lancements`, une fois par lancement d'une épreuve déclarée « sans_git ».
+    ③ ENTRÉE — `racine` : le dépôt certifié · `dossier` : un dossier jetable qui n'existe pas encore ·
+      `empreinte_racine` : `empreinte_de_l_arbre(racine)`, prise une fois par l'appelant.
+    ④ CONDITIONS D'ENTRÉE — La racine est lisible ; git est installé.
+    ⑤ SORTIE — DEUX valeurs : le chemin de la copie (`<dossier>/depot`), et la raison du refus (« » si la copie est
+      conforme).
+      [rend: 2]
+    ⑥ TRAITEMENT — copie récursive de la racine sans son .git de premier niveau (dossier ou fichier), caches Python
+      exclus, liens gardés comme liens ; puis trois vérifications : ① aucun « .git » au premier niveau de la copie ;
+      ② l'empreinte de l'arbre de la copie est celle de la racine ; ③ « git rev-parse --git-dir » échoue dans la copie
+      sous GIT_CEILING_DIRECTORIES posé sur `dossier` (l'historique est injoignable).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Conditions ② et ④ du superviseur R-759 du 09-12-2026 (commentaire de DECLARATION_DE_COPIE). La copie
+      part de la RACINE et non de la copie commune : des épreuves écrivent dans la copie commune (`jouer`, ⑨).
+    ⑨ CE QUI CLOCHE — La copie pèse le poids du dépôt, une fois par lancement déclaré (deux lancements par épreuve au
+      plus) ; elle est effacée après chacun.
+    ⑩ EFFET — Écrit la copie ; lance git une fois.
+    ⑪ TERMINAISON — Rend la main ; git est borné à 60 s ; une copie impossible (place, fichier illisible) est un
+      refus rendu, pas une exception.
+      [sort: non]
+    """
+    copie = os.path.join(dossier, "depot")
+
+    def sauf_le_git(d, noms):
+        """Rend les noms à ne pas copier : les caches Python partout, et « .git » au seul premier niveau.
+
+        ① RÔLE — Le filtre de shutil.copytree.
+        ② CONTEXTE D'APPEL — shutil.copytree, une fois par dossier copié.
+        ③ ENTRÉE — `d` : le dossier copié · `noms` : ses entrées.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : l'ensemble des noms écartés.
+          [rend: 1]
+        ⑥ TRAITEMENT — comparer chaque nom à « __pycache__ », et à « .git » si `d` est la racine.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Un .git plus profond est un fichier du dépôt (une épreuve peut en porter un en donnée) : il est
+          copié, et l'empreinte de l'arbre le compte.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        return {n for n in noms if n == "__pycache__" or (os.path.abspath(d) == os.path.abspath(racine) and n == ".git")}
+
+    try:
+        shutil.copytree(racine, copie, symlinks=True, ignore=sauf_le_git)
+        if os.path.lexists(os.path.join(copie, ".git")):
+            return copie, "la copie porte encore .git"
+        if empreinte_de_l_arbre(copie) != empreinte_racine:
+            return copie, "l'arbre de la copie, hors .git, n'est pas celui de la racine"
+    except (OSError, shutil.Error) as e:   # une place qui manque, un fichier illisible : refus dit, la tranche continue
+        return copie, f"copie impossible ({type(e).__name__}: {str(e)[:200]})"
+    env = dict(os.environ, GIT_CEILING_DIRECTORIES=dossier)
+    env.update(SANS_LA_CONFIGURATION_GIT_DE_LA_MACHINE)
+    try:
+        r = subprocess.run(["git", "-C", copie, "rev-parse", "--git-dir"], capture_output=True, text=True, timeout=60,
+                           env=env)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return copie, f"git ne répond pas ({type(e).__name__}) : l'historique n'a pas pu être déclaré injoignable"
+    if r.returncode == 0:
+        return copie, f"l'historique reste joignable depuis la copie : {r.stdout.strip()}"
+    return copie, ""
 
 
 def armer_la_mesure(dossier):
@@ -858,6 +1049,130 @@ def lancements_des_morceaux(chemin, texte, nombre):
             for i in range(1, nombre + 1)]
 
 
+# LE LANCEMENT « --saboter » SE DÉDUIT DE L'ARBRE, PLUS DE LA SUITE DE LETTRES (A-1356, décision de Jean-Luc du
+# 09-12-2026 à 22h51, « Ok » à la petite réparation). Le certificat de main du 09-12-2026 à 09h55 portait quatre
+# lancements « --saboter » finis en code 2 en 0 s (CHAINE_C5_MOULINETTE_SUR_COPIE, MOULINETTE_Mar_20-10, LOT_D,
+# QUAND_JOUER_PARTOUT) : la suite « --saboter » n'y était que dans « --saboter-la-correction », « --saboter=<S> » ou
+# une liste passée à un sous-programme (LOT_D, ligne 451 : `subprocess.run([..., racine, "--saboter"], ...)`).
+APPELS_DE_SOUS_PROGRAMME = ("run", "Popen", "check_output", "check_call", "call")
+
+
+def accepte_saboter(texte, chemin):
+    """Dit si une épreuve lit « --saboter » sur sa propre ligne de commande, d'après l'arbre de son programme.
+
+    ① RÔLE — Décider si une épreuve de tests/ reçoit un lancement « --saboter ».
+    ② CONTEXTE D'APPEL — `lister_les_epreuves`, une fois par épreuve de tests/.
+    ③ ENTRÉE — `texte` : le texte du programme · `chemin` : son chemin, pour les messages d'erreur de syntaxe.
+    ④ CONDITIONS D'ENTRÉE — Le texte est du Python lisible ; sinon SyntaxError remonte (et `main` rend 2).
+    ⑤ SORTIE — UNE valeur : vrai si la constante EXACTE « --saboter » figure dans le programme hors des arguments
+      d'un appel de subprocess nommé run, Popen, check_output, check_call ou call (APPELS_DE_SOUS_PROGRAMME) ; faux
+      sinon.
+      [rend: 1]
+    ⑥ TRAITEMENT — relever les noms sous lesquels le programme importe subprocess (« import subprocess [as x] ») et
+      ceux qu'il en importe (« from subprocess import run [as y] ») ; un appel n'est un appel de sous-programme que
+      s'il se résout ainsi (« subprocess.run(…) », « x.run(…) », « run(…) » importé de subprocess) ; écarter toute
+      constante qui vit dans ses arguments (positionnels ou nommés) ; chercher une constante texte égale à
+      « --saboter » parmi les autres. Les commentaires et les
+      textes explicatifs ne portent jamais la constante seule : ils ne comptent pas.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1356 (commentaire de APPELS_DE_SOUS_PROGRAMME) : « --saboter-la-correction », « --saboter=<S> »
+      ou un argument de sous-processus ne disent pas que l'épreuve lit « --saboter ». Mesuré le 09-12-2026 : seules
+      LOT_D, MOULINETTE_Mar_20-10 et CHAINE_C5_MOULINETTE_SUR_COPIE perdent leur lancement.
+    ⑨ CE QUI CLOCHE — `startswith("--saboter")` porte la constante exacte : l'épreuve GARDE son lancement
+      (cas réel : tests/EPREUVES_DE_LA_COURBE_DES_CALCULS_Dim_15-11-2026.py, ligne 610, qui accepte « --saboter » et
+      « --saboter=S1,S2 ») ; une épreuve qui, par startswith, n'accepterait que « --saboter=… » recevrait à tort un
+      lancement « --saboter ». Une constante bâtie (« "--sab" + "oter" ») n'est pas vue : lancement perdu sans rien
+      dire. Une liste d'arguments rangée dans une variable AVANT d'être passée à run n'est pas écartée : sa constante
+      compte. Un sous-programme lancé autrement (os.system, une fonction maison qui appelle subprocess, un alias
+      « r = subprocess.run ») n'est pas écarté. Une fonction maison de même nom (« def run(…) » : sept fichiers de
+      tests/ en définissent une, relevé du relecteur du 09-12-2026) n'écarte RIEN : seuls les appels résolus vers
+      subprocess écartent (cas S55 de tests/EPREUVES_DE_LA_CERTIFICATION).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève SyntaxError.
+      [sort: non]
+    """
+    arbre = ast.parse(texte, filename=chemin)
+    modules, fonctions = set(), set()
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Import):
+            modules |= {a.asname or a.name for a in n.names if a.name == "subprocess"}
+        elif isinstance(n, ast.ImportFrom) and n.module == "subprocess" and not n.level:
+            fonctions |= {a.asname or a.name for a in n.names if a.name in APPELS_DE_SOUS_PROGRAMME}
+
+    def de_subprocess(f):
+        """Dit si la fonction appelée se résout vers un appel de subprocess.
+
+        ① RÔLE — Ne pas prendre une fonction maison de même nom pour subprocess.
+        ② CONTEXTE D'APPEL — `accepte_saboter`, une fois par appel de l'arbre.
+        ③ ENTRÉE — `f` : le nœud de la fonction appelée.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : vrai ou faux.
+          [rend: 1]
+        ⑥ TRAITEMENT — « <module>.<nom> » avec <module> importé comme subprocess, ou « <nom> » importé de subprocess.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Relecteur neuf du 09-12-2026 : sept fichiers de tests/ définissent run, call ou Popen.
+        ⑨ CE QUI CLOCHE — Un nom importé puis redéfini dans le fichier compte encore pour subprocess.
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name):
+            return f.value.id in modules and f.attr in APPELS_DE_SOUS_PROGRAMME
+        return isinstance(f, ast.Name) and f.id in fonctions
+
+    ecartees = set()
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Call) and de_subprocess(n.func):
+            for a in list(n.args) + [k.value for k in n.keywords]:
+                ecartees |= {id(x) for x in ast.walk(a)}
+    return any(isinstance(n, ast.Constant) and n.value == "--saboter" and id(n) not in ecartees
+               for n in ast.walk(arbre))
+
+
+# LES SABOTAGES JOUÉS HORS DE LA NUIT PAR UNE FAMILLE DE TRANCHES (A-1362, décision du coordinateur par délégation
+# A-1350, 09-12-2026 vers 23h20 ; A-1363, Jean-Luc, 09-12-2026 à 23h47, plafond de la table 85 → 86) : les 8 sabotages
+# de tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py demandent 8 × 583 s = 4 664 s, au-delà de la coupure de la
+# nuit (4 500 s au plus) : un rouge instable. Une famille de « epreuves_longues » qui porte
+# « remplace_le_saboter_de_la_nuit » : true les joue sur GitHub, une tranche par sabotage, et la nuit ne lance plus
+# « <épreuve> --saboter ». La propriété est DÉCLARÉE dans la table, jamais un nom écrit ici.
+REMPLACE_LE_SABOTER = "remplace_le_saboter_de_la_nuit"
+
+
+def saboter_hors_de_la_nuit(table):
+    """Rend les épreuves dont le lancement « --saboter » est remplacé par une famille de tranches GitHub.
+
+    ① RÔLE — Retirer de la nuit un « --saboter » qu'une famille de tranches joue ailleurs (A-1362).
+    ② CONTEXTE D'APPEL — `lister_les_epreuves`, une fois.
+    ③ ENTRÉE — `table` : tests/LANCEMENT_DES_EPREUVES.json lu.
+    ④ CONDITIONS D'ENTRÉE — « epreuves_longues » est facultative ; une entrée qui porte REMPLACE_LE_SABOTER le porte à
+      true, porte « tranches » (une famille) et un chemin de tests/ ; sinon ValueError (et `main` rend 2).
+    ⑤ SORTIE — UNE valeur : l'ensemble des chemins.
+      [rend: 1]
+    ⑥ TRAITEMENT — parcourir les entrées ; garder le chemin de chaque famille qui déclare REMPLACE_LE_SABOTER.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Commentaire de REMPLACE_LE_SABOTER.
+    ⑨ CE QUI CLOCHE — Que la famille joue VRAIMENT chaque sabotage n'est pas vérifié ici : c'est l'épreuve (son mode
+      par rang) et le circuit des épreuves longues qui le portent ; une famille déclarée mais jamais jouée laisse ces
+      sabotages sans juge, sans rien dire à la nuit.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    rendu = set()
+    entrees = table.get("epreuves_longues") or {}
+    if not isinstance(entrees, dict):
+        raise ValueError("« epreuves_longues » n'est pas une table code → épreuve")
+    for code, e in entrees.items():
+        if not isinstance(e, dict) or REMPLACE_LE_SABOTER not in e:
+            continue
+        chemin = e.get("chemin")
+        if e[REMPLACE_LE_SABOTER] is not True or "tranches" not in e or not str(chemin).startswith("tests/"):
+            raise ValueError(f"épreuve longue {code} : « {REMPLACE_LE_SABOTER} » exige la valeur true, une famille de "
+                             "tranches et une épreuve de tests/")
+        rendu.add(chemin)
+    return rendu
+
+
 def lister_les_epreuves(copie):
     """Rend la liste des épreuves à jouer, chacune avec son dossier et ses arguments, et les épreuves non déclarées.
 
@@ -874,7 +1189,8 @@ def lister_les_epreuves(copie):
     ⑥ TRAITEMENT — ① chaque fichier `tests/*.py` qu'aucun autre fichier de `tests/` n'IMPORTE
       (un fichier importé par d'autres est un outil d'épreuve, comme `HORLOGE_D_EPREUVE.py`)
       se lance depuis la racine avec la racine en argument, puis une seconde fois avec
-      `--saboter` si son texte l'accepte — ou, si la table la déclare dans « morceaux_de_la_nuit », une fois PAR
+      `--saboter` si son programme l'accepte (`accepte_saboter`, lecture de l'arbre, A-1356) et qu'aucune famille de
+      tranches ne le remplace (`saboter_hors_de_la_nuit`, A-1362) — ou, si la table la déclare dans « morceaux_de_la_nuit », une fois PAR
       MORCEAU (`lancements_des_morceaux`, commentaire de MORCEAUX_DE_LA_NUIT) · ② les épreuves rangées dans `programmes/` se
       lancent comme la table `tests/LANCEMENT_DES_EPREUVES.json` les déclare · ③ un fichier de `programmes/` nommé
       `EPREUVES_*` ou `TESTS_*`, ou qui lit un mode d'épreuve sur sa ligne de commande, et
@@ -895,6 +1211,7 @@ def lister_les_epreuves(copie):
     table = complete["epreuves"]
     declarees = {chemin: (e["dossier"], tuple(e["arguments"])) for chemin, e in table.items()}
     morceaux = morceaux_declares(complete)
+    ailleurs = saboter_hors_de_la_nuit(complete)
     tests = sorted(f for f in os.listdir(os.path.join(copie, "tests")) if f.endswith(".py"))
     textes = {f: open(os.path.join(copie, "tests", f), encoding="utf-8").read() for f in tests}
     importes = set()
@@ -909,9 +1226,11 @@ def lister_les_epreuves(copie):
         if f[:-3] in importes:
             continue
         lancements.append(["tests/" + f, ".", ["{copie}"]])
-        if "--saboter" in textes[f] and "tests/" + f in morceaux:
+        if "tests/" + f in ailleurs:     # A-1362 : ses sabotages sont une famille de tranches GitHub
+            continue
+        if accepte_saboter(textes[f], "tests/" + f) and "tests/" + f in morceaux:
             lancements += lancements_des_morceaux("tests/" + f, textes[f], morceaux["tests/" + f])
-        elif "--saboter" in textes[f]:
+        elif accepte_saboter(textes[f], "tests/" + f):
             lancements.append(["tests/" + f, ".", ["{copie}", "--saboter"]])
     for chemin, (dossier, arguments) in declarees.items():
         lancements.append([chemin, dossier, list(arguments)])
@@ -1670,7 +1989,7 @@ DELAI_DE_LECTURE_APRES_COUPURE = 30   # secondes
 
 
 def jouer(copie, py, reglages, manifestes, chemin, dossier, arguments, delai=DUREE_MAX_EPREUVE, lectures=None,
-          garder=None):
+          garder=None, env_en_plus=None):
     """Joue une épreuve sous la mesure et rend son code, sa durée et les lignes de sa sortie.
 
     ① RÔLE — Un lancement d'épreuve.
@@ -1682,7 +2001,9 @@ def jouer(copie, py, reglages, manifestes, chemin, dossier, arguments, delai=DUR
       `DUREE_MAX_EPREUVE` ; porté à 3 × la durée relevée si c'est plus, ce triple plafonné à
       3 × `DUREE_MAX_EPREUVE`) · `lectures` : un dossier où chaque processus note les fichiers
       qu'il ouvre en lecture, ou None · `garder` : le nombre de dernières lignes de sortie rendues (None, le défaut
-      depuis le 15-11-2026 : toutes ; la coupe d'une épreuve VERTE est faite par `lignes_gardees`).
+      depuis le 15-11-2026 : toutes ; la coupe d'une épreuve VERTE est faite par `lignes_gardees`) · `env_en_plus` :
+      des variables posées en plus pour cette épreuve (None : aucune ; la copie sans .git y met
+      GIT_CEILING_DIRECTORIES, `jouer_les_lancements`).
     ④ CONDITIONS D'ENTRÉE — La mesure est armée.
     ⑤ SORTIE — TROIS valeurs : le code de sortie (124 si l'épreuve a dépassé son délai), la
       durée en secondes, les lignes non vides de sa sortie (toutes, ou les `garder` dernières). Une épreuve coupée
@@ -1731,6 +2052,7 @@ def jouer(copie, py, reglages, manifestes, chemin, dossier, arguments, delai=DUR
         env.pop(v, None)
     if lectures:
         env["CERTIF_LECTURES"] = lectures
+    env.update(env_en_plus or {})
     args = [a.replace("{copie}", copie) for a in arguments]
     jetable = tempfile.mkdtemp(prefix="epreuve_jouee_")   # M-1 : son TMPDIR à elle, effacé quoi qu'il arrive
     env["TMPDIR"] = jetable
@@ -1980,14 +2302,16 @@ def coupure(cle, delais, durees):
     return delai
 
 
-def jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lancements, delais, series, durees):
+def jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lancements, delais, series, durees,
+                         copies=None):
     """Joue des lancements dans l'ordre donné, sous la mesure, et rend leurs résultats.
 
     ① RÔLE — La boucle des épreuves, la même pour la certification entière et pour une tranche de la nuit.
     ② CONTEXTE D'APPEL — `main`, une fois.
     ③ ENTRÉE — `copie` · `jetable` : le dossier jetable · `racine` : le dépôt certifié · `py`, `reglages`,
       `manifestes` : la mesure armée · `lancements` : ceux à jouer · `delais`, `series` : de `options_de_lancement` ·
-      `durees` : de `durees_relevees`, obligatoire (un appelant qui l'oublierait tombe, il ne coupe pas en silence).
+      `durees` : de `durees_relevees`, obligatoire (un appelant qui l'oublierait tombe, il ne coupe pas en silence) ·
+      `copies` : de `copies_declarees` (None : aucune épreuve ne déclare de copie à part).
     ④ CONDITIONS D'ENTRÉE — La mesure est armée et calibrée.
     ⑤ SORTIE — UNE valeur : la liste des [chemin, dossier, arguments, code, durée, lignes], dans l'ordre joué.
       [rend: 1]
@@ -1995,7 +2319,9 @@ def jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lance
       (`verifier_une_serie`), puis des essais refaits (`refaire_des_essais`) ; tout autre lancement est joué
       (`jouer`) ; chacun est coupé à `coupure` (délai déclaré, ou 3 × la durée relevée plafonné, s'il est plus grand) ;
       sa sortie est gardée par `lignes_gardees` (entière s'il est rouge, depuis le 15-11-2026) ; une ligne par
-      lancement à l'écran (`ligne_du_journal`).
+      lancement à l'écran (`ligne_du_journal`). Une épreuve déclarée « sans_git » (`copies`) est jouée, à chacun de
+      ses lancements, sur une copie neuve fabriquée et vérifiée par `copier_sans_git`, sous GIT_CEILING_DIRECTORIES,
+      puis effacée ; une copie refusée rend le lancement rouge, code 2, avec sa raison (R-734), sans le jouer.
     ⑦ UNITÉ — Des secondes.
     ⑧ POURQUOI — Une seule rédaction de la boucle (R-708) pour les deux modes.
     ⑨ CE QUI CLOCHE — La vérification d'une série lit ce que le lancement normal de la même épreuve a lu : il doit
@@ -2004,7 +2330,7 @@ def jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lance
     ⑪ TERMINAISON — Rend la main ; chaque épreuve est bornée par sa coupure (`coupure`).
       [sort: non]
     """
-    resultats, lus_par_epreuve = [], {}
+    resultats, lus_par_epreuve, empreinte_racine = [], {}, None
     for chemin, dossier, arguments in lancements:
         cle = cle_de(chemin, arguments)
         if chemin in series and "--saboter" in arguments:
@@ -2020,8 +2346,23 @@ def jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lance
             if chemin in series:
                 lectures = os.path.join(jetable, "lectures", os.path.basename(chemin))
                 os.makedirs(lectures, exist_ok=True)
-            code, duree, lignes = jouer(copie, py, reglages, manifestes, chemin, dossier, arguments,
-                                        coupure(cle, delais, durees), lectures)
+            if (copies or {}).get(chemin) == "sans_git":
+                if empreinte_racine is None:
+                    empreinte_racine = empreinte_de_l_arbre(racine)
+                a_part = tempfile.mkdtemp(prefix="sans_git_", dir=jetable)
+                try:
+                    copie_sg, refus = copier_sans_git(racine, a_part, empreinte_racine)
+                    if refus:
+                        code, duree, lignes = 2, 0, [f"❌ IMPOSSIBLE (R-734) — copie sans .git refusée : {refus}"]
+                    else:
+                        code, duree, lignes = jouer(copie_sg, py, reglages, manifestes, chemin, dossier, arguments,
+                                                    coupure(cle, delais, durees), lectures,
+                                                    env_en_plus={"GIT_CEILING_DIRECTORIES": a_part})
+                finally:
+                    shutil.rmtree(a_part, ignore_errors=True)
+            else:
+                code, duree, lignes = jouer(copie, py, reglages, manifestes, chemin, dossier, arguments,
+                                            coupure(cle, delais, durees), lectures)
             if lectures:
                 lus_par_epreuve[chemin] = fichiers_lus(lectures, copie, racine)
         resultats.append([chemin, dossier, arguments, code, duree, lignes_gardees(code, lignes)])
@@ -2349,17 +2690,18 @@ def main():
         try:
             lancements, non_declarees = lister_les_epreuves(copie)
             delais, series = options_de_lancement(copie)
+            copies = copies_declarees(copie, lancements, series)
         except (OSError, ValueError, KeyError, TypeError, SyntaxError) as e:
             # SyntaxError : une épreuve de tests/ qui ne se lit pas ; sans cette prise, le certificateur
             # tombait sur une trace et rendait 1, sans rapport (passe ② du 02-10-2026, cas S21).
             lancements, non_declarees = [], [f"épreuves illisibles ({type(e).__name__}: {e})"]
-            delais, series = {}, {}
+            delais, series, copies = {}, {}, {}
         if not calibree or non_declarees:
             raison = raison if not calibree else "épreuve(s) non déclarée(s) : " + ", ".join(non_declarees)
             return impossible(raison, "échouée" if not calibree else "réussie", non_declarees)
         if tranche is None:
             resultats = jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lancements, delais,
-                                             series, durees_relevees(racine, passage))
+                                             series, durees_relevees(racine, passage), copies)
             return conclure(racine, copie, horodatage, [(r[0], r[2], r[3], r[4], r[5]) for r in resultats],
                             lancements, lire_la_mesure(jetable, reglages, manifestes, copie), reference, empreinte,
                             ecrire, accord, non_declarees, [])
@@ -2367,7 +2709,7 @@ def main():
         tranches, charges = repartir(lancements, durees, delais, tranche[1])
         a_jouer = tranches[tranche[0] - 1]
         resultats = jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, a_jouer, delais, series,
-                                         durees)
+                                         durees, copies)
         partiel.update({"repartition": empreinte_de_la_repartition(tranches), "charges_prevues_secondes": charges,
                         "joues": a_jouer, "resultats": resultats,
                         "mesure": mesure_brute(jetable, reglages, manifestes, copie)})

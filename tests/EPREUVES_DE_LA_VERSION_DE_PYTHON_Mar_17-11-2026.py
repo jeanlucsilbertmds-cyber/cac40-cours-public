@@ -102,6 +102,9 @@ cryptography) : un `import yaml` neuf dans un programme du soir serait certifié
   CONSTANTE sabotée dans le fabricant, le circuit rendu l'égale donc) : SV30 `…3);" || true ";"`, SV31
   `…3);"||true${IFS}";"`, SV32 `…3)  # $(true)"` → V5, chacun pour le motif « n'est pas un seul » (MOTIF_DE_LA_PREUVE :
   une seule chaîne entre guillemets doubles, au contenu inerte pour bash, rien après).
+  A-1349 (09-12-2026, cause 12 des rouges : numpy, que trois programmes atteints par les pas du soir importent dans
+  leurs fonctions, n'était installé dans aucun des deux jobs du soir) : SV33 le pas NUMPY_DU_SOIR retiré du job de
+  décision → M2 au job faut_il_tourner ; SV34 retiré du job collecte → M2 au job collecte, chacun avec « numpy ».
   Le retrait de « command -v python3.13 » est un sabotage de l'épreuve du circuit public (E6), pas de celle-ci.
   Quand un sabotage déclare des textes attendus, ils doivent figurer dans la sortie de la copie : il mord alors
   POUR SA RAISON, pas seulement par le bon cas.
@@ -812,19 +815,19 @@ def tour(racine):
 # Chaque sabotage : la liste des (fichier, texte cible, remplacement), le cas qui DOIT rougir (sa raison), et
 # facultativement les textes qui doivent figurer dans la sortie de la copie (ce qui prouve la raison).
 SABOTAGES = {
-    "SV1_pose_retiree_du_circuit_du_soir": ([(FABRICANT, "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + CLONAGES",
-                                              "lambda m: CHIFFREMENT_DU_SOIR + CLONAGES")], "V2"),
+    "SV1_pose_retiree_du_circuit_du_soir": ([(FABRICANT, "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + NUMPY_DU_SOIR + CLONAGES",
+                                              "lambda m: CHIFFREMENT_DU_SOIR + NUMPY_DU_SOIR + CLONAGES")], "V2"),
     "SV2_constante_changee_cote_fabricant": ([(FABRICANT, 'VERSION_DE_PYTHON = "3.11"\n', 'VERSION_DE_PYTHON = "3.12"\n')],
                                              "P1"),
     "SV3_version_changee_cote_certification_privee": ([(CERTIFICATION_PRIVEE, 'python-version: "3.11"',
                                                         'python-version: "3.12"')], "P1"),
     "SV4_pose_en_dur_dans_le_depart": ([(FABRICANT, '""" + POSE_DE_PYTHON\n',
                                          '""" + POSE_DE_PYTHON.replace(VERSION_DE_PYTHON, "3.10")\n')], "V3"),
-    "SV6_pose_apres_les_clonages_au_soir": ([(FABRICANT, "DECISION_ENTETE + POSE_DE_PYTHON + CLONAGES",
-                                              "DECISION_ENTETE + CLONAGES + POSE_DE_PYTHON")], "V4"),
+    "SV6_pose_apres_les_clonages_au_soir": ([(FABRICANT, "DECISION_ENTETE + POSE_DE_PYTHON + NUMPY_DU_SOIR + CLONAGES",
+                                              "DECISION_ENTETE + NUMPY_DU_SOIR + CLONAGES + POSE_DE_PYTHON")], "V4"),
     "SV7_installation_du_chiffrement_retiree_du_soir": ([(FABRICANT,
-                                                          "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + CLONAGES",
-                                                          "lambda m: POSE_DE_PYTHON + CLONAGES")], "M2"),
+                                                          "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + NUMPY_DU_SOIR + CLONAGES",
+                                                          "lambda m: POSE_DE_PYTHON + NUMPY_DU_SOIR + CLONAGES")], "M2"),
     "SV8_import_yaml_ajoute_a_un_programme_du_soir": ([("programmes/TENIR_L_HISTORIQUE.py",
                                                         "import csv, math, os, sys\n",
                                                         "import csv, math, os, sys\nimport yaml\n")], "M2"),
@@ -849,14 +852,14 @@ SABOTAGES = {
                                           "        id: chiffrement\n        if: ${{ false }}\n        shell: bash\n")],
                                         "M2", ("cryptography", "« if: »")),
     # N3, « même job » : l'installation déplacée dans le job de décision (TS1 de l'épreuve sabotée la laisse verte).
-    "SV15_chiffrement_dans_un_autre_job": ([(FABRICANT, "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + CLONAGES",
-                                             "lambda m: POSE_DE_PYTHON + CLONAGES"),
-                                            (FABRICANT, "DECISION_ENTETE + POSE_DE_PYTHON + CLONAGES",
-                                             "DECISION_ENTETE + POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + CLONAGES")],
+    "SV15_chiffrement_dans_un_autre_job": ([(FABRICANT, "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + NUMPY_DU_SOIR + CLONAGES",
+                                             "lambda m: POSE_DE_PYTHON + NUMPY_DU_SOIR + CLONAGES"),
+                                            (FABRICANT, "DECISION_ENTETE + POSE_DE_PYTHON + NUMPY_DU_SOIR + CLONAGES",
+                                             "DECISION_ENTETE + POSE_DE_PYTHON + NUMPY_DU_SOIR + CHIFFREMENT_DU_SOIR + CLONAGES")],
                                            "M2", ("job collecte", "cryptography")),
     # N3, « plus tôt » : l'installation placée juste APRÈS le pas du cockpit (TS2 la laisse verte).
-    "SV16_chiffrement_apres_le_cockpit": ([(FABRICANT, "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + CLONAGES",
-                                            "lambda m: POSE_DE_PYTHON + CLONAGES"),
+    "SV16_chiffrement_apres_le_cockpit": ([(FABRICANT, "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + NUMPY_DU_SOIR + CLONAGES",
+                                            "lambda m: POSE_DE_PYTHON + NUMPY_DU_SOIR + CLONAGES"),
                                            (FABRICANT, '    corps = corps.replace("${{ secrets.TOKEN_PUBLIC }}", '
                                                        '"${{ secrets.JETON_DEPOTS }}")\n',
                                             '    corps = corps.replace("${{ secrets.TOKEN_PUBLIC }}", '
@@ -865,6 +868,14 @@ SABOTAGES = {
                                             'le cockpit en page web")) + 1\n'
                                             '    corps = corps[:_i] + CHIFFREMENT_DU_SOIR + corps[_i:]\n')],
                                           "M2", ("job collecte", "cryptography")),
+    # A-1349 (09-12-2026, cause 12 des rouges) : numpy retiré du job de décision → M2 sur faut_il_tourner ; retiré du
+    # job collecte → M2 sur collecte. Les deux prouvent que le pas NUMPY_DU_SOIR porte le vert de chaque job.
+    "SV33_numpy_retire_du_job_de_decision": ([(FABRICANT, "DECISION_ENTETE + POSE_DE_PYTHON + NUMPY_DU_SOIR + CLONAGES",
+                                               "DECISION_ENTETE + POSE_DE_PYTHON + CLONAGES")],
+                                             "M2", ("job faut_il_tourner", "numpy")),
+    "SV34_numpy_retire_du_job_collecte": ([(FABRICANT, "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + NUMPY_DU_SOIR + CLONAGES",
+                                            "lambda m: POSE_DE_PYTHON + CHIFFREMENT_DU_SOIR + CLONAGES")],
+                                          "M2", ("job collecte", "numpy")),
     # A-891 (17-11-2026) : les versions comparées de l'empreinte, admises SEULEMENT dans le job « certifier » de la
     # certification, SEULEMENT si elles viennent de VERSIONS_COMPAREES, la constante TOUJOURS en dernier ; la preuve à
     # l'exécution (C2 du superviseur R-759 du 17-11-2026) rend 0 sous la constante, autre chose sinon.

@@ -83,6 +83,11 @@ import subprocess
 import sys
 import tempfile
 
+# LA COPIE DE CERTIFICATION (cause 01 a, superviseur R-759 du 09-12-2026) : cette épreuve ne tourne que sur une copie
+# SANS .git ; elle le DÉCLARE ici, et programmes/CERTIFIER_LA_VERSION.py (`copie_declaree`) la joue sur une copie
+# sans .git, vérifiée. Sans cette ligne, elle recevait la copie commune et s'arrêtait (« porte .git »).
+COPIE_DE_CERTIFICATION = "sans_git"
+
 sys.dont_write_bytecode = True
 PARTIE = "EPREUVES_DE_LA_PARTIE_DE_REGLAGE_Ven_27-11-2026.py"
 BAREME = "EPREUVES_DU_BAREME_DES_FRAIS_Jeu_29-10-2026.py"

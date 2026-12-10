@@ -319,7 +319,7 @@
    "pourquoi": "Décision de Jean-Luc du 21-11-2026 à 13h34 (A-972, réponse « 1 » à la question N-10 : « Faire les deux tout de suite (18 morceaux et grosse épreuve découpée), puis étudier la relance sélective »). Le lancement entier « --saboter » a duré 7 663 s à la certification de nuit 44852703801 : plus que le tiers d'une tranche (6 600 s), et repartir range un lancement entier dans une seule tranche. Trois morceaux : environ 2 600 s chacun sur cette mesure, Z0 compris, soit 2,5 fois de marge sous le tiers pour la croissance de l'épreuve. Choix du Chat, non mesuré au-delà de cette nuit ; si un morceau dépasse le tiers, N5 de tests/EPREUVES_DE_LA_NUIT_DECOUPEE_Ven_30-10-2026.py rougit, et l'on augmente ce nombre ; si la référence porte déjà les morceaux, elle est alors réécrite, avec l'accord prévu pour elle, sinon comparer voit chaque ancien morceau comme une « épreuve disparue » et la certification rougit (m-3, relecture de Cowork du 21-11-2026)."
   }
  },
- "format_des_epreuves_longues": "code (lettres et chiffres, commence par une lettre, 20 au plus : le nom de l'épreuve dans une demande « circuit=epreuve ») → chemin (tests/<nom>.py ou programmes/<nom>.py), arguments (mots figés ; « {copie} » désigne la racine de la copie jouée), pourquoi (d'où vient l'épreuve, et sa durée mesurée quand on l'a). Ajouté le 15-11-2026 (étape GHUB ②, décisions de Jean-Luc A-809, A-811, A-816) : la table des épreuves longues d'un tenant que le circuit .github/workflows/epreuves_longues.yml du dépôt public joue sur GitHub, une machine par épreuve. Une demande ne porte que des codes : la commande est celle de CETTE table, dans la version éprouvée. Lu par epreuves_du_circuit (programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py), seul lecteur, et par tests/outils/jouer_une_epreuve_longue.py, qui l'appelle. Exclues : une épreuve qui nomme un programme interdit (INTERDITS de tests/outils/jouer_une_part.py), et le « --saboter » d'une série de « series_hors_de_la_nuit » (son circuit est series_longues.yml).",
+ "format_des_epreuves_longues": "code (lettres et chiffres, commence par une lettre, 20 au plus : le nom de l'épreuve dans une demande « circuit=epreuve ») → chemin (tests/<nom>.py ou programmes/<nom>.py), arguments (mots figés ; « {copie} » désigne la racine de la copie jouée), pourquoi (d'où vient l'épreuve, et sa durée mesurée quand on l'a). Ajouté le 15-11-2026 (étape GHUB ②, décisions de Jean-Luc A-809, A-811, A-816) : la table des épreuves longues d'un tenant que le circuit .github/workflows/epreuves_longues.yml du dépôt public joue sur GitHub, une machine par épreuve. Une demande ne porte que des codes : la commande est celle de CETTE table, dans la version éprouvée. Lu par epreuves_du_circuit (programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py), seul lecteur, et par tests/outils/jouer_une_epreuve_longue.py, qui l'appelle. Exclues : une épreuve qui nomme un programme interdit (INTERDITS de tests/outils/jouer_une_part.py), et le « --saboter » d'une série de « series_hors_de_la_nuit » (son circuit est series_longues.yml). Une famille peut porter « remplace_le_saboter_de_la_nuit » : true (A-1362, 09-12-2026) : elle joue sur GitHub, tranche par tranche, les sabotages de son épreuve de tests/, et la certification de la nuit (programmes/CERTIFIER_LA_VERSION.py, `saboter_hors_de_la_nuit`) ne lance plus « <épreuve> --saboter ».",
  "epreuves_longues": {
   "EssaisRessemblance": {
    "chemin": "programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
@@ -622,6 +622,18 @@
     "--saboter"
    ],
    "pourquoi": "étape FILE-2 (20-11-2026) : les quatre propriétés du réservoir de 18 places et de la protection fine qui remplace le refus global du relais (décisions de Jean-Luc A-884 ②, A-888 et du 20-11-2026 à 20h52), avec leurs cinq sabotages (SF1 refus global remis, SF2 groupe par branche retiré, SF3 essais de poussée retirés, SF4 21 tâches, SF5 boucle qui sort au premier refus) ; 3 s sur la machine du Chat avec --saboter (20-11-2026) ; à jouer sur GitHub pour la relecture de Cowork"
+  },
+  "QuandJouerSab": {
+   "chemin": "tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter-rang",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 8,
+   "remplace_le_saboter_de_la_nuit": true,
+   "pourquoi": "A-1362 (décision du coordinateur par délégation A-1350, 09-12-2026 vers 23h20) et A-1363 (Jean-Luc, 09-12-2026 à 23h47 : « Evidemment tu l'augmentes a chaque fois que necessaire », plafond 85 → 86) : FAMILLE de 8 tranches (QuandJouerSabT0 à QuandJouerSabT7), une par sabotage de tests/EPREUVES_QUAND_JOUER_PARTOUT_Mer_02-12-2026.py ; la tranche k joue le k-ième sabotage (« --saboter-rang k 8 ») et écrit « <S> mord » (code 0) ou « <S> NE MORD PAS ». Raison : la coupure du certificateur de la nuit vaut au plus 4 500 s pour un besoin de 8 × 583 s = 4 664 s (relecteur neuf du 09-12-2026) : un rouge instable. « remplace_le_saboter_de_la_nuit » : le certificateur ne lance plus « <épreuve> --saboter » la nuit, cette famille le remplace (programmes/CERTIFIER_LA_VERSION.py, `saboter_hors_de_la_nuit`)."
   },
   "LivrerSabots": {
    "chemin": "tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py",
