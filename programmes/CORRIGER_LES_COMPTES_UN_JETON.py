@@ -213,7 +213,9 @@ def rejouer_la_decision(racine, decision):
       du soir (`signaux_du_soir`) et vérifier que leur séance est celle de la décision · ③ prendre la fiche désignée
       par l'empreinte de la décision (`fiche_de_la_decision`, F3 d'A-924) et ses réglages (`reglages_des_fiches` du
       teneur), puis attribuer les signaux à cette seule stratégie (`attribuer_aux_strategies`, univers lu à cette
-      fiche) et refuser un CCI fautif
+      fiche par les lectures de la moulinette depuis le 10-12-2026 : `mnemoniques_de_l_univers`, ou
+      `est_la_composition_du_jour` puis `valeurs_jouees` pour la composition du jour) ; refuser un signal sans
+      mnémonique au référentiel (depuis le 10-12-2026 : il disparaissait en silence) et un CCI fautif
       (`mettre_a_part_les_cci_fautifs`) · ④ pour chaque séance depuis celle du signal : couper les cours à cette
       séance (rien du lendemain n'est visible), appeler `tenir` avec les signaux le soir du signal et aucun ensuite,
       la séance suivante, les réglages de la fiche, la lecture et le juge — comme `tenir_pour_de_vrai` · ⑤ s'arrêter quand plus aucune position
@@ -222,10 +224,14 @@ def rejouer_la_decision(racine, decision):
     ⑧ POURQUOI — R-708 : l'achat de remplacement se calcule par le chemin du soir, et non par une formule écrite ici ;
       même construction que `rejouer_les_signaux` de `programmes/MESURER_LES_INDICATEURS.py`, avec en plus la lecture
       et le juge que le soir passe à `tenir` (l'achat n'a lieu que dans le CAC 40 le jour de l'achat).
+      L'UNIVERS ET LE SIGNAL SANS MNÉMONIQUE (10-12-2026, superviseur R-759 sur A-1372) : l'univers était découpé ici à
+      la virgule — une troisième lecture de la case, qui ne connaissait pas « COMPOSITION DU JOUR » (R-708) ; et un
+      signal sans mnémonique (L'OREAL, SCHNEIDER_ELECTRIC… avant le complément de `table_nom_vers_mnemonique`) était
+      compté « sans mnémonique » puis oublié : le rejeu continuait sans lui, sans le dire.
     ⑨ CE QUI CLOCHE — Voir le ⑨ de l'en-tête (positions vides le soir du signal, filtre `fiche_suivie` absent).
     ⑩ EFFET — Lit des fichiers et lance `git show` ; `tenir` n'écrit rien.
     ⑪ TERMINAISON — Rend la main ; lève `CalculImpossible` (briques introuvables, signaux introuvables, séance
-      différente, aucune fiche à l'empreinte déclarée, fiche refusée par la lecture du soir, référentiel introuvable ou vide, CCI fautif, lecture des cours refusée) ; les autres
+      différente, aucune fiche à l'empreinte déclarée, fiche refusée par la lecture du soir, référentiel introuvable ou vide, univers illisible, signal sans mnémonique, CCI fautif, lecture des cours refusée) ; les autres
       exceptions de `tenir` remontent.
       [sort: non]
     """
@@ -249,14 +255,25 @@ def rejouer_la_decision(racine, decision):
     if fiche["id"] not in reglages:
         raise CalculImpossible("fiche %s (empreinte %s) refusée par la lecture du soir du juge"
                                % (fiche["id"], decision["empreinte_de_la_fiche"]))
-    univers = {m.strip().upper() for m in (fiche.get("univers") or "").split(",") if m.strip()}
     # la table nom → mnémonique : celle du circuit (`TENIR_LES_POSITIONS.table_nom_vers_mnemonique`, R-708), sur le
     # référentiel trouvé comme le lecteur du soir le trouve (relecture du 18-11-2026, D4)
     ref = juge.trouver(racine, "REFERENTIEL_VALEURS")
     mnemo = T.table_nom_vers_mnemonique(ref) if ref else {}
     if not mnemo:
         raise CalculImpossible("référentiel des valeurs introuvable ou vide (trouver « REFERENTIEL_VALEURS » : %r)" % ref)
+    # L'UNIVERS SE LIT PAR LES FONCTIONS DE LA MOULINETTE (10-12-2026, R-708) : composition du jour comprise.
+    try:
+        if juge.est_la_composition_du_jour(fiche.get("univers") or ""):
+            _cles = juge.valeurs_jouees(fiche, cours, juge.table_mnemoniques(ref), lecture)[0]
+            univers = {mnemo[k.strip().upper()] for k in _cles if mnemo.get(k.strip().upper())}
+        else:
+            univers = set(juge.mnemoniques_de_l_univers(fiche.get("univers") or ""))
+    except ValueError as e:
+        raise CalculImpossible("univers de la fiche %s illisible : %s" % (fiche["id"], e))
     traduits, _sans, _hors = T.attribuer_aux_strategies(sig.get("signaux") or [], [(fiche["id"], univers)], mnemo)
+    # UN SIGNAL SANS MNÉMONIQUE NE DISPARAÎT PLUS EN SILENCE (10-12-2026) : le soir s'arrête sur lui, le rejeu aussi.
+    if _sans:
+        raise CalculImpossible("signal(aux) du %s sans mnémonique au référentiel : %s" % (seance, ", ".join(_sans)))
     traduits, a_part = T.mettre_a_part_les_cci_fautifs(traduits)
     if a_part:
         raise CalculImpossible("signaux du %s mis à part (CCI fautif) : %r" % (seance, a_part))
