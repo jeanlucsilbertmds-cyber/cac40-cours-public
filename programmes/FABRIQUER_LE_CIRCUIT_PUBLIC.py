@@ -2066,7 +2066,11 @@ except (OSError, ValueError) as _e:
 # 95 → 96 le 10-12-2026 à la fusion de travail-portes-du-premier-verdict dans travail-objectif (A-1378) :
 # PortesPremierVerdict (ci-dessus, ajoutée sur une table de 90) rejoint les 95 entrées ; la table compte 96 entrées
 # (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
-EPREUVES_AU_PLUS = 96
+# Sur la branche travail-banc-tricheurs, faite depuis 86 : « 86 → 87 le 10-12-2026 (A-1379 ③, décision de Jean-Luc du 10-12-2026 à 17h50 : banc des tricheurs, famille « Tricheurs » de 24 tranches ; hausse permise par A-1363 : « Evidemment tu l'augmentes a chaque fois que necessaire ») ».
+# 96 → 97 le 10-12-2026 à la fusion de travail-banc-tricheurs dans travail-objectif (A-1378) : la famille « Tricheurs »
+# (ci-dessus, ajoutée sur une table de 86) rejoint les 96 entrées ; la table compte 97 entrées (compte relevé par
+# programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+EPREUVES_AU_PLUS = 97
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
