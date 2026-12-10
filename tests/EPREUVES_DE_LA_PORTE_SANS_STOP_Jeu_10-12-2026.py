@@ -48,6 +48,10 @@ LES CAS
      préenregistrement (raison `preparation_du_jeu`) ; la même chaîne fixée « 20 ans » atteint le préenregistrement.
   P11 le filet : un jeu qui rend None après le regard → `RegardSansVerdict`, échec inscrit sous le regard, ligne en clair.
   P12 le filet : zéro opération sur des séances d'examen couvertes → `RegardSansVerdict`, ligne en clair.
+  P14 (superviseur R-759 du 10-12-2026, point 2 (b)) : une exception à l'inscription du VERDICT, après le regard,
+     passe par le filet (échec inscrit, ligne en clair) — porte d'une fiche et porte d'un envoi.
+  P15 (point 2 (c)) : une exception de la porte d'un envoi AVANT tout préenregistrement porte la note
+     NOTE_AUCUN_REGARD_INSCRIT ; un préenregistrement qui tombe porte NOTE_REGARD_INCERTAIN.
   P13 A-1376 (décision de Jean-Luc du 10-12-2026 à 13h42, « je suis ta reco ») : une version dont l'univers est une
      LISTE DE NOMS (« AC,AI ») est refusée PAR RÈGLE avant le préenregistrement (REFUS_UNIVERS_LISTE_DE_NOMS) ; la
      garde M de la composition du jour (remplacée ici par un refus) refuse AVANT le préenregistrement (cause 8 du test
@@ -289,9 +293,10 @@ def p4(racine):
                 "raisons %r" % (pre_x, g_x, r_x.get("preparation_du_jeu", "")[:70], pre_s, g_s, str(r_s)[:120]))
 
 
-def _apres_le_regard_qui_leve(racine, nom, inscription_leve=False, envoi=False):
+def _apres_le_regard_qui_leve(racine, nom, inscription_leve=False, envoi=False, verdict_leve=False):
     """Fait lever `_apres_le_regard` après le préenregistrement et relève ce que la porte en dit. ①P5-P7 ②p5-p7
-    ③racine, nom du regard (celui du cas), options ④— ⑤(exception, inscriptions, sortie d'erreur) ⑥remplacer, jouer
+    ③racine, nom du regard (celui du cas), options (verdict_leve, P14 : le jeu passe, l'inscription du VERDICT lève)
+    ④— ⑤(exception, inscriptions, sortie d'erreur) ⑥remplacer, jouer
     ⑦— ⑧— ⑨— ⑩— ⑪rend.
     [rend: 3] [sort: non]"""
     JF = _module(racine, "JUGER_UNE_FICHE")
@@ -303,7 +308,11 @@ def _apres_le_regard_qui_leve(racine, nom, inscription_leve=False, envoi=False):
         return None
 
     def apres(*a, **k):
-        raise ValueError("sl illisible : lu 'sans stop'")
+        if not verdict_leve:
+            raise ValueError("sl illisible : lu 'sans stop'")
+
+    def verdict(*a, **k):
+        raise RuntimeError("inscription du verdict refusée (remplacé par l'épreuve)")
 
     def inscrire(racine_, nom, resultat=None, echec=""):
         if inscription_leve:
@@ -316,6 +325,13 @@ def _apres_le_regard_qui_leve(racine, nom, inscription_leve=False, envoi=False):
              (JF.TR, "inscrire_le_resultat", inscrire),
              (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
              (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons}))]
+    if verdict_leve:    # P14 : tout passe jusqu'à l'inscription du verdict, qui lève (superviseur R-759, point 2 (b))
+        rempl += [(JF, "_mesureurs", lambda: ({}, {})),
+                  (JF, "_rendre", lambda etat, entrees: dict({c: None for c in JF.C.RESULTAT_D_UN_JUGEMENT},
+                                                             verdict=JF.C.MOTS_DU_VERDICT[2])),
+                  (JF.JS, "declaration_du_signal", lambda *a, **k: ("s", "")),
+                  (JF, "_contre_verifier_les_chargements", lambda racine_, etat, releve, rendu, *m: rendu),
+                  (JF, "_inscrire_le_verdict", verdict)]
     exc = None
     with _remplacer(*rempl), contextlib.redirect_stderr(err):
         try:
@@ -496,8 +512,53 @@ def p13(racine):
                                       r_m.get("preparation_du_jeu", "")[:60], pre_c))
 
 
+def p14(racine):
+    """P14 — superviseur R-759 du 10-12-2026, point 2 (b) : une exception À L'INSCRIPTION DU VERDICT, après le regard,
+    passe par le filet (échec inscrit, ligne en clair), porte d'une fiche ET porte d'un envoi. [rend: 2] [sort: non]"""
+    oks, dits = [], []
+    for nom, envoi in (("REGARD-EPREUVE-P14F", False), ("REGARD-EPREUVE-P14E", True)):
+        exc, inscrits, err = _apres_le_regard_qui_leve(racine, nom, envoi=envoi, verdict_leve=True)
+        ok, d = _juger_l_echec(nom, exc, [x for x in inscrits if x[1]], err, classe=RuntimeError,
+                               cause="inscription du verdict refusée")
+        oks.append(ok)
+        dits.append(("envoi " if envoi else "fiche ") + d[:150])
+    return all(oks), " · ".join(dits)
+
+
+def p15(racine):
+    """P15 — point 2 (c) : la porte d'un envoi qui tombe AVANT tout préenregistrement porte la note
+    NOTE_AUCUN_REGARD_INSCRIT ; un préenregistrement qui tombe porte NOTE_REGARD_INCERTAIN, jamais « aucun regard ».
+    [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    vus = {}
+    try:
+        JF.juger_un_envoi(racine, ("MERE", "E01"), [], "2")
+    except ValueError as e:
+        vus["avant"] = list(getattr(e, "__notes__", None) or [])
+
+    def pre(*a, **k):
+        raise OSError("poussée coupée (remplacé par l'épreuve)")
+    rempl = [(JF, "_avant_le_regard", lambda racine_, fid, cas, m, etat: etat.update(
+                 fiche={"id": fid}, decl={"annees_d_examen": "2024-01-02..2024-12-31", "bareme": "reel"}) or None),
+             (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
+             (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons})),
+             (JF.TR, "preenregistrer", pre)]
+    with _remplacer(*rempl):
+        try:
+            JF.juger_un_envoi(racine, ("MERE", "E01"), ["MERE-E01-0001"], "2")
+        except OSError as e:
+            vus["pendant"] = list(getattr(e, "__notes__", None) or [])
+    ok = (vus.get("avant") == [JF.NOTE_AUCUN_REGARD_INSCRIT]
+          and vus.get("pendant") == [JF.NOTE_REGARD_INCERTAIN])
+    return ok, "avant le regard → notes %r · préenregistrement qui tombe → notes %r" % (
+        [n[:40] for n in vus.get("avant", ["(rien levé)"])], [n[:40] for n in vus.get("pendant", ["(rien levé)"])])
+
+
 CAS = (("P1", p1), ("P2", p2), ("P3", p3), ("P4", p4), ("P5", p5), ("P6", p6), ("P7", p7), ("P8", p8),
-       ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13))
+       ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13), ("P14", p14),
+       ("P15", p15))
 LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai commun de 120 s
 
 J1 = "programmes/JUGER_UNE_FICHE.py"
@@ -519,9 +580,10 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
      '    except Exception as e2:     # la cause première', '    except ZeroDivisionError as e2:     # la cause première',
      "P6"),
     ("S7_envoi_ancien_except", J1,
-     'signaux) for v in canons}\n    except BaseException as e:\n'
+     # recalé le 10-12-2026 : l'inscription des verdicts est entrée dans le filet (superviseur R-759, point 2 (b))
+     'rendus[v]) for v in canons}\n    except BaseException as e:\n'
      '        _echec_apres_le_regard(racine, nom, e)',
-     'signaux) for v in canons}\n    except BaseException as e:\n'
+     'rendus[v]) for v in canons}\n    except BaseException as e:\n'
      '        TR.inscrire_le_resultat(racine, nom, echec="%s: %s" % (type(e).__name__, e))', "P7"),
     ("S8_porte_remise_sur_le_maitre", J1,
      '    f_cours, r_cours = _cours_de_la_porte(racine, fiche)\n',
@@ -541,6 +603,18 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
     # A-1376 (10-12-2026) : la liste de noms admise à l'examen ; la garde M de la composition laissée après le regard
     ("S14_liste_de_noms_admise", J1, '    if not composition:\n', '    if False:\n', "P13"),
     ("S15_garde_m_apres_le_regard", J1, '    if _refus_m:\n', '    if False:\n', "P13"),
+    # superviseur R-759 du 10-12-2026 sur 4b7de7e17, point 2 : l'inscription remise hors du filet (b) ; la note d'issue
+    # retirée (c) ; le préenregistrement sans sa note d'incertitude (c)
+    ("S16_inscription_hors_du_filet", J1,
+     "        rendus = {v: _inscrire_le_verdict(racine, etats[v], rendus[v]) for v in canons}\n    except BaseException as e:\n"
+     "        _echec_apres_le_regard(racine, nom, e)     # inscrit ET dit en clair que le regard est dépensé sans verdict\n"
+     "        raise\n",
+     "    except BaseException as e:\n"
+     "        _echec_apres_le_regard(racine, nom, e)     # inscrit ET dit en clair que le regard est dépensé sans verdict\n"
+     "        raise\n    rendus = {v: _inscrire_le_verdict(racine, etats[v], rendus[v]) for v in canons}\n", "P14"),
+    ("S17_aucune_note_d_issue", J1, "            e.add_note(NOTE_AUCUN_REGARD_INSCRIT)\n", "            pass\n", "P15"),
+    ("S18_preenregistrement_sans_incertitude", J1, "        e.add_note(NOTE_REGARD_INCERTAIN)\n", "        pass\n",
+     "P15"),
 )
 
 

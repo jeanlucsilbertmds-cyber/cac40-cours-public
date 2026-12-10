@@ -20,11 +20,17 @@ jugé FABRIQUÉ (git, chaîne recopiée comme J1PREP la pose), que l'étape ⑤ 
   E3 une relance après le verdict inscrit est REFUSÉE, nommée (« le regard unique est dépensé »), porte non appelée ;
   E4 un dépôt dont la chaîne n'est pas celle de l'entraînement (fichier des cours changé) → refus, porte non appelée ;
   E5 une porte qui refuse l'envoi AVANT tout regard → tentative close « sans regard », relance PERMISE (2e appel) ;
-  E6 une porte qui tombe (exception) → tentative OUVERTE, relance REFUSÉE (le regard a pu être dépensé) ;
+  E6 une porte qui tombe APRÈS le regard (note LIGNE_REGARD_DEPENSE) → « REGARD UNIQUE DÉPENSÉ SANS VERDICT » dit,
+     tentative OUVERTE, relance REFUSÉE ;
   E7 HORS CHAÎNE, LA VRAIE PORTE REFUSE AVANT TOUT REGARD : `JUGER_UNE_FICHE._cours_de_la_porte` sur une fiche sans
      marque rend (None, REFUS_HORS_CHAINE) ; sur une fiche marquée dont la chaîne a fixé ses cours (les 20 ans, le
      défaut, A-1076), le chemin du témoin des 20 ans ;
   E8 un dépôt jugé qui n'est pas un dépôt git → refus, porte non appelée ;
+  E10 une porte qui tombe AVANT tout préenregistrement (note NOTE_AUCUN_REGARD_INSCRIT) → tentative close « sans
+     regard », relance permise (superviseur R-759 du 10-12-2026, point 2 (c)) ;
+  E11 le trou d'A-1375 signalé : `VERIFIER_LA_CHAINE.chaines_sans_examen_final` (lu par le radar du soir, maillon
+     « 10quinquies-Examen final » de programmes/audit_ecosysteme.py) liste une chaîne entraînée sans verdict ni regard
+     d'envoi au registre des essais ; un regard d'envoi au nom de la stratégie l'efface (superviseur R-759, point 3) ;
   E9 le lanceur (programmes/LANCER_UNE_STRATEGIE.py, `juger_les_retenues`) après ④ : sans dépôt jugé, l'attente de
      l'examen final est DITE (état et écran) et la porte n'est pas appelée ; avec --depot, il enchaîne ⑤ une fois.
 LA PORTE DU DÉPÔT JUGÉ EST UNE DOUBLURE (E1 à E6, E8) : un `juger_un_envoi` d'épreuve qui note chaque appel et répond
@@ -78,8 +84,12 @@ def juger_un_envoi(racine, marque, versions, cas):
     with open(os.path.join(racine, ".appels.jsonl"), "a", encoding="utf-8") as f:
         f.write(json.dumps({"racine": racine, "marque": list(marque), "versions": list(versions), "cas": cas}) + "\n")
     mode = open(os.path.join(racine, ".mode"), encoding="utf-8").read().strip()
-    if mode == "panne":
-        raise RuntimeError("REGARD UNIQUE DÉPENSÉ SANS VERDICT (doublure)")
+    if mode in ("panne", "avant"):
+        # les notes d'issue de la VRAIE porte (JUGER_UNE_FICHE.LIGNE_REGARD_DEPENSE, NOTE_AUCUN_REGARD_INSCRIT),
+        # recopiées à la fabrication depuis la porte de la copie
+        e = RuntimeError("panne de la doublure (%s)" % mode)
+        e.add_note(NOTE_DEPENSE if mode == "panne" else NOTE_AUCUN)
+        raise e
     regard = "REGARD-DOUBLURE" if mode == "regard" else None
     refus = "" if regard else "la version X est refusée avant le regard (doublure)"
     return {v: {"verdict": "NON TRANCHÉE" if regard else "NON JUGEABLE", "motif": "doublure",
@@ -103,6 +113,15 @@ SABOTAGES = {
     "S8_cas_un": (ENCH, 'CAS_DE_LA_MOULINETTE = "2"\n', 'CAS_DE_LA_MOULINETTE = "1"\n', "E2"),
     "S9_depot_sans_git_accepte": (ENCH, '    if not os.path.isdir(os.path.join(depot, ".git")):\n', "    if False:\n",
                                   "E8"),
+    # superviseur R-759 du 10-12-2026, point 2 : l'issue d'une exception mal lue (tout pris pour « aucun regard ») ;
+    # une exception avant le regard laissée sans clôture
+    "S11_toute_exception_sans_regard": (ENCH, '    issue = ("aucun regard" if PORTE.NOTE_AUCUN_REGARD_INSCRIT in notes else\n',
+                                        '    issue = ("aucun regard" if True else\n', "E6"),
+    "S12_exception_avant_regard_non_close": (ENCH, '    sys.exit(0 if issue == "aucun regard" else 3)\n',
+                                             '    sys.exit(3)\n', "E10"),
+    "S13_chaine_sans_examen_tue": ("programmes/VERIFIER_LA_CHAINE.py",
+                                   "        if \"3-trier\" in t and E.TEMOIN_DU_VERDICT not in t:\n",
+                                   "        if False:\n", "E11"),
     "S10_lanceur_n_enchaine_pas_cinq": ("programmes/LANCER_UNE_STRATEGIE.py",
                                         "    if E.TEMOIN_DU_VERDICT not in V.temoins(ch):\n", "    if False:\n", "E9"),
 }
@@ -172,7 +191,13 @@ def fabriquer(source, travail, sabotage):
     ecrire_csv(os.path.join(ch, rel), ["id_version"], [{"id_version": v} for v in RETENUES])
     V.temoigner(ch, "3-trier", rel)
     os.makedirs(os.path.join(depot, "programmes"))
-    open(os.path.join(depot, PORTE), "w", encoding="utf-8").write(DOUBLURE)
+    import JUGER_UNE_FICHE as JF       # les notes d'issue de la vraie porte, recopiées dans la doublure (R-708)
+    open(os.path.join(depot, PORTE), "w", encoding="utf-8").write(
+        DOUBLURE + "\nNOTE_DEPENSE = %r\nNOTE_AUCUN = %r\n" % (JF.LIGNE_REGARD_DEPENSE + " (doublure) — regard X",
+                                                            JF.NOTE_AUCUN_REGARD_INSCRIT)
+        # les trois constantes que l'étape ⑤ lit sur la porte du dépôt (PROGRAMME_DU_VERDICT)
+        + "LIGNE_REGARD_DEPENSE = %r\nNOTE_REGARD_INCERTAIN = %r\nNOTE_AUCUN_REGARD_INSCRIT = %r\n" % (
+            JF.LIGNE_REGARD_DEPENSE, JF.NOTE_REGARD_INCERTAIN, JF.NOTE_AUCUN_REGARD_INSCRIT))
     open(os.path.join(depot, ".mode"), "w", encoding="utf-8").write("regard\n")
     subprocess.run(["git", "init", "-q", depot], check=True, capture_output=True)
     return copie, depot
@@ -309,10 +334,28 @@ def cas(source, travail, sabotage):
     c1, o1 = verdict(copie, depot)
     mode(depot, "regard")
     c2, o2 = verdict(copie, depot)
-    res.append(("E6 porte tombée : tentative OUVERTE, relance refusée (le regard a pu être dépensé)",
-                c1 == 1 and "reste OUVERTE" in o1 and c2 == 1 and "sans verdict ni clôture" in o2
+    res.append(("E6 porte tombée APRÈS le regard : « REGARD UNIQUE DÉPENSÉ SANS VERDICT » dit, tentative OUVERTE, "
+                "relance refusée",
+                c1 == 1 and "REGARD UNIQUE DÉPENSÉ SANS VERDICT" in o1 and "reste OUVERTE" in o1 and c2 == 1
+                and "sans verdict ni clôture" in o2
                 and len(appels(depot)) == n0 + 1,
                 "1er code %d · 2e code %d (%s) · appels %d → %d" % (c1, c2, o2.strip()[-160:], n0, len(appels(depot)))))
+    # E10 — la porte tombe AVANT tout préenregistrement (note NOTE_AUCUN_REGARD_INSCRIT) : la tentative se clôt
+    # « sans regard » et la relance est PERMISE (superviseur R-759 du 10-12-2026, point 2 (c))
+    ESSAI = "E07"
+    neuve("E07")
+    juger_a_quatre(copie, RETENUES)
+    poser_la_chaine_au_depot(copie, depot)
+    mode(depot, "avant")
+    n0 = len(appels(depot))
+    c1, o1 = verdict(copie, depot)
+    t = V.temoins(V.dossier(copie, SID, ESSAI))
+    mode(depot, "regard")
+    c2, o2 = verdict(copie, depot)
+    res.append(("E10 porte tombée AVANT tout regard : tentative close « sans regard », relance permise",
+                c1 == 1 and "exception avant tout regard" in o1 and (E.TEMOIN_SANS_REGARD % 1) in t and c2 == 0
+                and len(appels(depot)) == n0 + 2,
+                "1er code %d (%s) · 2e code %d · appels %d → %d" % (c1, o1.strip()[-160:], c2, n0, len(appels(depot)))))
     # E8 — dépôt jugé qui n'est pas un dépôt git : refus, porte non appelée
     ESSAI = "E05"
     neuve("E05")
@@ -357,6 +400,20 @@ print(json.dumps({"c1": c1, "x1": e1.get("examen_final"), "a1": a1, "c2": c2, "x
     except Exception as e:      # noqa: BLE001
         vert, detail = False, "%s: %s · %s" % (type(e).__name__, e, (r.stderr or r.stdout)[-400:])
     res.append(("E9 le lanceur après ④ : sans dépôt, attente DITE ; avec --depot, ⑤ enchaîné une fois", vert, detail))
+    # E11 — LE TROU D'A-1375 NE REVIENT PAS EN SILENCE (superviseur R-759 du 10-12-2026, point 3) :
+    # `VERIFIER_LA_CHAINE.chaines_sans_examen_final` sur la copie — E01 (verdict rendu) n'est pas listée ; E02 (refusée
+    # en E4, aucun verdict) l'est ; un registre des essais qui porte un préenregistrement d'ENVOI au nom de la
+    # stratégie l'efface (le dépôt jugé : le regard y est inscrit) ; un autre nom ne l'efface pas.
+    import CONTRATS_DES_FICHIERS as C
+    l1, r1 = V.chaines_sans_examen_final(copie, ({}, C.FAMILLE_D_UN_ENVOI))
+    pre = {"x": {"nature": "PREENREGISTREMENT", "famille": C.FAMILLE_D_UN_ENVOI, "fiche_id": SID}}
+    autre = {"x": {"nature": "PREENREGISTREMENT", "famille": C.FAMILLE_D_UN_ENVOI, "fiche_id": "AUTRE"}}
+    l2, _r2 = V.chaines_sans_examen_final(copie, (pre, C.FAMILLE_D_UN_ENVOI))
+    l3, _r3 = V.chaines_sans_examen_final(copie, (autre, C.FAMILLE_D_UN_ENVOI))
+    ch01, ch02 = "CHAINE_%s_E01" % SID, "CHAINE_%s_E02" % SID
+    res.append(("E11 une chaîne entraînée sans examen final est SIGNALÉE (radar, A-1375) ; un regard d'envoi l'efface",
+                ch02 in l1 and ch01 not in l1 and not r1 and l2 == [] and ch02 in l3,
+                "sans registre %r · regard de l'envoi → %r · regard d'une autre → %r" % (l1, l2, l3)))
     ESSAI = "E01"
     # E7 — LA VRAIE PORTE DE LA COPIE : hors chaîne → refus nommé ; marquée avec ses cours → un chemin
     r = subprocess.run([sys.executable, "-B", "-c", r'''
@@ -419,7 +476,7 @@ def main(argv):
         print("  %s  %s%s" % ("VERT " if vert else "ROUGE", nom, "" if vert else "\n         " + str(detail)[:900]))
     rouges = [c for c in z0 if not c[1]]
     print("== Z0 : %d cas, %d rouge(s)" % (len(z0), len(rouges)))
-    code = 1 if rouges or len(z0) < 9 else 0
+    code = 1 if rouges or len(z0) < 11 else 0
     if "--saboter" in argv or choisis:
         for sab in (choisis or SABOTAGES):
             vise = SABOTAGES[sab][3]

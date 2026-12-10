@@ -133,7 +133,10 @@ DELAI_DU_VERDICT = 10800
 # « verdict » de `faire`) — le code jugé est celui du dépôt, jamais celui de la copie : deux modules du même nom ne se
 # mêlent pas dans un processus —, appelle `juger_un_envoi` une fois, et écrit un résumé JSON par version. Arguments :
 # porte, stratégie, essai, cas, versions (JSON), fichier de sortie. Code 0 : la porte a rendu ; toute exception sort
-# par une trace et un code non nul (aucune clôture n'est alors écrite).
+# par une trace et un code non nul (aucune clôture n'est alors écrite) — depuis le 10-12-2026 (superviseur R-759 sur
+# 4b7de7e17, point 2 (c)), une exception de la porte est d'abord lue par sa NOTE (JUGER_UNE_FICHE.LIGNE_REGARD_DEPENSE,
+# NOTE_REGARD_INCERTAIN, NOTE_AUCUN_REGARD_INSCRIT) et écrite dans la sortie avec son « issue » : code 0 si AUCUN regard
+# n'a été inscrit (la tentative se clôt « sans regard »), 3 sinon (elle reste ouverte).
 PROGRAMME_DU_VERDICT = r"""
 import json, os, sys
 sys.dont_write_bytecode = True
@@ -141,7 +144,17 @@ porte, sid, essai, cas, versions, sortie = (sys.argv[1], sys.argv[2], sys.argv[3
                                             sys.argv[6])
 sys.path.insert(0, os.path.dirname(os.path.join(os.getcwd(), porte)))
 PORTE = __import__(os.path.splitext(os.path.basename(porte))[0])
-rendus = PORTE.juger_un_envoi(os.getcwd(), (sid, essai), versions, cas)
+try:
+    rendus = PORTE.juger_un_envoi(os.getcwd(), (sid, essai), versions, cas)
+except BaseException as e:
+    notes = list(getattr(e, "__notes__", None) or [])
+    issue = ("aucun regard" if PORTE.NOTE_AUCUN_REGARD_INSCRIT in notes else
+             "regard dépensé" if any(n.startswith(PORTE.LIGNE_REGARD_DEPENSE) for n in notes) else "regard incertain")
+    with open(sortie, "w", encoding="utf-8") as fh:
+        json.dump({"versions": versions, "regard": None, "issue": issue, "exception": "%s: %s" % (type(e).__name__, e),
+                   "notes": notes, "rendus": {}}, fh, ensure_ascii=False, indent=1, default=str)
+    print("EXCEPTION DE LA PORTE (%s) : %s: %s" % (issue, type(e).__name__, e))
+    sys.exit(0 if issue == "aucun regard" else 3)
 resume = {}
 for v, r in rendus.items():
     lu = r.get("lu") or {}
@@ -582,8 +595,11 @@ def faire_le_verdict(racine, sid, essai, ch, depot, porte):
       n (= la dernière + 1) écrite AVANT l'appel : `e5/tentative_<n>.txt` (versions, dépôt, cas, heure) et son témoin
       TEMOIN_D_UNE_TENTATIVE · ④ PROGRAMME_DU_VERDICT par `lancer`, dans `depot`, borné par DELAI_DU_VERDICT, sortie
       `e5/verdict_<n>.json` · ⑤ code 0 et un regard dans la sortie → témoin TEMOIN_DU_VERDICT sur ce fichier, 0 ·
-      ⑥ code 0 sans regard (l'envoi refusé avant le regard) → `e5/sans_regard_<n>.txt` et son témoin
-      TEMOIN_SANS_REGARD, 1 · ⑦ sinon (exception, sortie absente) → rien de plus : la tentative reste ouverte, 1.
+      ⑥ code 0 sans regard (l'envoi refusé avant le regard, ou une exception de la porte tombée AVANT tout
+      préenregistrement, issue « aucun regard ») → `e5/sans_regard_<n>.txt` et son témoin TEMOIN_SANS_REGARD, 1 ·
+      ⑥bis code 3, issue « regard dépensé » ou « regard incertain » → la ligne « REGARD UNIQUE DÉPENSÉ SANS VERDICT »
+      (ou « PEUT-ÊTRE DÉPENSÉ ») affichée, tentative ouverte, 1 · ⑦ sinon (sortie absente, code et issue en désaccord)
+      → rien de plus : la tentative reste ouverte, 1.
     ⑦ UNITÉ — secondes (le délai).
     ⑧ POURQUOI — A-1375 (décision de Jean-Luc du Jeu 10-12-2026 à 13h01, « 1 et explication partout ou necessaire en
       autoportant total ») : « dès que la moulinette a fini, le juge est lancé automatiquement, sur les mêmes cours.
@@ -633,15 +649,22 @@ def faire_le_verdict(racine, sid, essai, ch, depot, porte):
     code = lancer(depot, ch, "e5/sortie_%d" % n, "-c", PROGRAMME_DU_VERDICT, porte, sid, essai, CAS_DE_LA_MOULINETTE,
                   json.dumps(versions), os.path.join(ch, rel_v), delai=DELAI_DU_VERDICT)
     sortie = None
-    if code == 0 and os.path.exists(os.path.join(ch, rel_v)):
+    if code in (0, 3) and os.path.exists(os.path.join(ch, rel_v)):
         with open(os.path.join(ch, rel_v), encoding="utf-8") as fh:
             sortie = json.load(fh)
-    if sortie is None:
+    if sortie is None or (code == 3) != (sortie.get("issue") in ("regard dépensé", "regard incertain")):
         print("ÉCHEC ⑤ : la porte n'a rien rendu (code %d, sortie e5/sortie_%d.txt) — la tentative %d reste OUVERTE : "
               "le regard unique a pu être inscrit ; relance refusée, la décision revient à Jean-Luc" % (code, n, n))
         return 1
+    if sortie.get("issue") in ("regard dépensé", "regard incertain"):
+        print("REGARD UNIQUE %s SANS VERDICT — tentative %d (%s ; %s) : la porte a inscrit l'échec quand elle l'a pu "
+              "(registre des essais du dépôt jugé) ; la tentative reste OUVERTE, relance refusée, la décision revient à "
+              "Jean-Luc (R-505 ③)" % ("DÉPENSÉ" if sortie["issue"] == "regard dépensé" else "PEUT-ÊTRE DÉPENSÉ", n,
+                                      sortie.get("exception"), " | ".join(sortie.get("notes") or [])[:600]))
+        return 1
     if not sortie.get("regard"):
         refus = sorted({str((x or {}).get("refus") or "") for x in sortie.get("rendus", {}).values()} - {""})
+        refus += ["exception avant tout regard : %s" % sortie["exception"]] if sortie.get("exception") else []
         with open(os.path.join(ch, "e5/sans_regard_%d.txt" % n), "w", encoding="utf-8") as fh:
             fh.write("TENTATIVE %d CLOSE SANS REGARD : la porte a refusé l'envoi avant tout regard ; rien n'est inscrit"
                      "\n%s\n" % (n, "\n".join(refus) or json.dumps(sortie.get("rendus"), ensure_ascii=False)[:2000]))

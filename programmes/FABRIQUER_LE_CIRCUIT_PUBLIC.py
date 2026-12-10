@@ -2030,7 +2030,10 @@ except (OSError, ValueError) as _e:
 # VenteReglableSabot, ChaineC5Sabot, MoulinetteSabot ; la quatrième nommée, EnchainerSabot, n'est pas posée : la réparation
 # d'Enchainer n'est pas faite, il n'y a rien à saboter ; la table était pleine, et rien ne se retire sans accord).
 # 85 → 86 le 09-12-2026 (A-1363, décision de Jean-Luc du 09-12-2026 à 23h47 : « Evidemment tu l'augmentes a chaque fois que necessaire » ; famille des 8 sabotages de QUAND_JOUER_PARTOUT, A-1362)
-EPREUVES_AU_PLUS = 86
+# 86 → 88 le 10-12-2026 (A-1363, même décision : « Evidemment tu l'augmentes a chaque fois que necessaire ») : ExamenFinal
+# (tests/EPREUVES_DE_L_EXAMEN_FINAL_Jeu_10-12-2026.py, l'étape ⑤ d'A-1375) et PorteSansStop
+# (tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py, causes 6 à 8 d'A-1372, A-1376) ; la table était pleine (86).
+EPREUVES_AU_PLUS = 88
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

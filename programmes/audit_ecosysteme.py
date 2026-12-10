@@ -3148,6 +3148,48 @@ def _maillon_de_la_largeur_d_essai():
 _maillon_de_la_largeur_d_essai()
 
 
+def _maillon_de_l_examen_final():
+    """Le maillon 10quinquies du radar : aucune stratégie entraînée sans examen final (A-1375).
+
+    ① RÔLE — Dire, chaque soir, si une chaîne de la moulinette a fini son entraînement (témoin « 3-trier ») sans que
+      l'examen final (étape ⑤ « verdict », la porte du juge R-505) ait laissé de trace.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10quater.
+    ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée ; `chemin_du_code` donne VERIFIER_LA_CHAINE.py.
+    ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
+    ⑤ SORTIE — Rien : rend None. Une ligne au rapport : ✅ ; ⚠️ « CHAÎNE ENTRAÎNÉE SANS EXAMEN FINAL » avec les chaînes
+      nommées ; ⚠️ « CONTRÔLE IMPOSSIBLE (R-734) » si le contrôle n'a pas pu conclure.
+      [rend: rien]
+    ⑥ TRAITEMENT — ① charger VERIFIER_LA_CHAINE de la racine auditée (son dossier mis en tête du chemin d'import, pour
+      ses voisins) · ② `chaines_sans_examen_final(PROJ)`, la seule définition (R-708) · ③ un constat, non critique.
+    ⑦ UNITÉ — des chaînes.
+    ⑧ POURQUOI — A-1375 (Jean-Luc, 10-12-2026 à 13h01, « un seul chemin ») ; superviseur R-759 du 10-12-2026 sur
+      4b7de7e17, point 3 : le trou d'A-1375 (l'entraînement sans examen) ne doit pas revenir en silence. Aucun
+      contrôle des chaînes n'existait au radar ni à l'audit (recherche du 10-12-2026 : ni « CHAINE_ » ni
+      « JOURNAL_DE_LA_CHAINE » dans programmes/audit_ecosysteme.py).
+    ⑨ CE QUI CLOCHE — ① Non critique : une chaîne posée par J1PREP attend légitimement son examen ; la décision revient
+      à Jean-Luc. ② Voir ⑨ de `chaines_sans_examen_final`.
+    ⑩ EFFET — Ajoute une ligne à `rapport` ; lit des fichiers ; peut lancer git en réseau.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite ; git peut ne pas revenir.
+      [sort: non]
+    """
+    try:
+        _ici = os.path.dirname(chemin_du_code("VERIFIER_LA_CHAINE.py"))
+        if _ici not in sys.path:
+            sys.path.insert(0, _ici)
+        import VERIFIER_LA_CHAINE as _VC
+        attente, raison = _VC.chaines_sans_examen_final(PROJ)
+    except Exception as e:
+        attente, raison = None, "%s : %s" % (type(e).__name__, e)
+    check("10quinquies-Examen final", attente == [] and not raison,
+          "Aucune chaîne entraînée sans examen final (A-1375)",
+          ("CONTRÔLE IMPOSSIBLE (R-734) — examen final des chaînes : %s" % str(raison)[:300]) if raison else
+          ("CHAÎNE ENTRAÎNÉE SANS EXAMEN FINAL (A-1375 : l'étape ⑤ « verdict » n'a laissé ni témoin ni regard) : %s"
+           % ", ".join(attente or [])[:400]))
+
+
+_maillon_de_l_examen_final()
+
+
 def _maillon_des_seuils_par_fiche(ouvertes):
     """Confronte l'objectif et le stop de chaque position ouverte aux seuils de SA fiche, au registre des stratégies.
 

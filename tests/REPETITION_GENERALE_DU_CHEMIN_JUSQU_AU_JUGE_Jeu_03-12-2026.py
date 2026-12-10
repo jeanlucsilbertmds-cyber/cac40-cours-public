@@ -621,8 +621,13 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
     with open(reg, encoding="utf-8", newline="") as f:
         lecteur = csv.DictReader(f)
         entete, lignes = lecteur.fieldnames, list(lecteur)
+    # LA MÈRE N'EST PAS UNE VERSION (10-12-2026, superviseur R-759 sur 4b7de7e17) : depuis A-1375, les fiches de
+    # l'épreuve J portent la MARQUE de moulinette de leur chaîne d'épreuve (« MOULINETTE (A-919) BONNE-A J ») ; recopiée
+    # telle quelle, elle faisait prendre RG-MERE pour une version de la chaîne CHAINE_BONNE-A_J, et la porte A-919 du
+    # juge la refusait (« chaîne pas faite ») : le calibrage de JOUER tombait à « E2 jouer ». La case de la marque est
+    # vidée ; tout le reste de BONNE-A est gardé (univers compris : la composition du jour, A-1376).
     mere = dict([l for l in lignes if l["id"] == "BONNE-A"][-1], id=SID, nom="répétition générale " + SID,
-                note="répétition générale A-1077 — FACTICE")
+                note="répétition générale A-1077 — FACTICE", **{C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE: ""})
     with open(reg, "a", encoding="utf-8", newline="") as f:
         csv.DictWriter(f, fieldnames=entete, lineterminator="\n").writerow(mere)
     # LA SAISIE DES FICHES FACTICES (A-1258, R-708) : l'outil commun pose cas 2, part regardée « aucune », règle
@@ -876,8 +881,12 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
         demarquer(f_reg, versions[-1])
         pousser(D, "T8", "T8 : la dernière version démarquée au registre après J1PREP")
         r_t8a = porte(D, versions[-1], "T8a")
-        exiger("T8a", r_t8a["verdict"] == C.MOTS_DU_VERDICT[3] and r_t8a["motif"] == "envoi" and r_t8a["regard"] is None
-               and "J1PREP" in str((r_t8a["raisons"] or {}).get("envoi")),
+        # DEPUIS A-1375 (10-12-2026, « un seul chemin ») : une version DÉMARQUÉE est une fiche hors chaîne ; la porte
+        # d'une fiche la refuse AVANT tout regard dès la préparation du jeu (JUGER_UNE_FICHE.REFUS_HORS_CHAINE), avant
+        # même la lecture de la marque figée au commit J1PREP (`_se_juge_par_envoi`, qui reste une seconde barrière).
+        # Avant : NON JUGEABLE motif « envoi », raison « J1PREP » (mesuré au superviseur R-759 du 10-12-2026 : rouge).
+        exiger("T8a", r_t8a["verdict"] != C.MOTS_DU_VERDICT[0] and r_t8a["regard"] is None
+               and (r_t8a["raisons"] or {}).get("preparation_du_jeu") == __import__("JUGER_UNE_FICHE").REFUS_HORS_CHAINE,
                "version démarquée jugée seule : %s" % {c: r_t8a.get(c) for c in ("verdict", "motif", "regard", "raisons")})
         r_t8b = porte_envoi(D, versions[:-1], "T8b")
         exiger("T8b", all(r_t8b[v]["verdict"] == C.MOTS_DU_VERDICT[3] and r_t8b[v]["regard"] is None
@@ -1706,7 +1715,10 @@ SABOTAGES = {
     "S22_fiche_marquee_jugee_seule": "E6bis",  # la porte d'une fiche accepte une fiche marquée
     "S23_series_non_fixees": "E5quater",  # les séries ne sont plus confrontées au commit J1PREP
     # LOT M1FUS7 (03-12-2026) : un sabotage par réparation (E-T8, E-T9, T5, T7 du superviseur R-759)
-    "S24_marque_figee_ignoree": "T8a",  # la porte d'une fiche ne lit plus la marque au commit J1PREP
+    # S24 RECIBLÉ le 10-12-2026 (A-1375) : la version démarquée est refusée HORS CHAÎNE avant la lecture de la marque
+    # figée ; le sabotage admet une fiche hors chaîne (le maître) — sans le refus, T8a rougit (raison « J1PREP » à la
+    # place). L'ancien geste (marque figée ignorée) ne pouvait plus mordre : le refus hors chaîne passe avant.
+    "S24_marque_figee_ignoree": "T8a",
     "S25_toutes_les_versions_au_disque": "T8b",  # l'envoi ne confronte plus les versions marquées à J1PREP
     "S26_declarations_non_fixees": "T9",  # les déclarations ne sont plus confrontées au commit J1PREP
     "S27_unite_asymetrique": "T5",      # la mère ne voit plus ses versions
@@ -1833,8 +1845,8 @@ SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplace
     "S15_garde_5b_retiree": ("JUGER_UNE_FICHE.py", "    if ecarts_v:\n        raisons[", "    if False:\n        raisons["),
     # LOT M1FUS7 — E-T8, E-T9, T5, T7
     "S24_marque_figee_ignoree": ("JUGER_UNE_FICHE.py",
-                                 "        pose, marque, r_fig = _marque_au_commit_j1prep(racine, fiche_id)\n",
-                                 "        pose, marque, r_fig = \"\", None, \"\"\n"),
+                                 "            return None, REFUS_HORS_CHAINE\n",
+                                 "            return os.path.relpath(JS.fichiers_de_cours(racine)[0], racine), \"\"\n"),
     "S25_toutes_les_versions_au_disque": ("JUGER_UNE_FICHE.py", "    if sorted(marquees_figees) != sorted(versions):",
                                           "    if False:"),
     "S26_declarations_non_fixees": ("JUGER_UNE_FICHE.py", "        if r_d:\n            return r_d, {}",

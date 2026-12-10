@@ -741,6 +741,17 @@ REFUS_UNIVERS_LISTE_DE_NOMS = (
     "n'est inscrit")
 
 
+# LES TROIS ISSUES D'UNE EXCEPTION DE LA PORTE D'UN ENVOI, DITES PAR UNE NOTE SUR L'EXCEPTION (superviseur R-759 du
+# 10-12-2026 sur 4b7de7e17, points 2 (a) et (c)) — écrites UNE fois, lues par l'étape ⑤ de la chaîne
+# (programmes/ENCHAINER_LA_MOULINETTE.py, PROGRAMME_DU_VERDICT) : ① le regard a été inscrit, puis le jugement est tombé
+# (`_echec_apres_le_regard`) ; ② le préenregistrement lui-même est tombé : on ne sait pas s'il a été poussé ; ③ rien
+# n'a été préenregistré.
+LIGNE_REGARD_DEPENSE = "REGARD UNIQUE DÉPENSÉ SANS VERDICT"
+NOTE_REGARD_INCERTAIN = ("REGARD INCERTAIN : le préenregistrement du regard unique est tombé ; il a pu être poussé — "
+                         "toute relance attend la décision de Jean-Luc")
+NOTE_AUCUN_REGARD_INSCRIT = "AUCUN REGARD INSCRIT : le jugement est tombé AVANT le préenregistrement du regard unique"
+
+
 class RegardSansVerdict(RuntimeError):
     """Le jeu des années d'examen n'a rien rendu de jugeable APRÈS l'inscription du regard unique.
 
@@ -956,7 +967,7 @@ def _echec_apres_le_regard(racine, nom, e):
         trace = "échec inscrit au registre des essais sous ce regard"
     except Exception as e2:     # la cause première ne doit pas disparaître derrière l'inscription
         trace = "ÉCHEC NON INSCRIT (%s: %s) : le regard reste inscrit SANS résultat" % (type(e2).__name__, e2)
-    ligne = "REGARD UNIQUE DÉPENSÉ SANS VERDICT (cause : %s) — regard %s ; %s" % (cause[:400], nom, trace)
+    ligne = "%s (cause : %s) — regard %s ; %s" % (LIGNE_REGARD_DEPENSE, cause[:400], nom, trace)
     print(ligne, file=sys.stderr, flush=True)
     e.add_note(ligne)
 
@@ -1624,13 +1635,14 @@ def _juger_une_fiche_dans_la_fenetre(racine, fiche_id, cas, releve):
         # réellement chargé au jugement hors de l'empreinte du juge → NON JUGEABLE, champ empreinte_code_juge
         rendu = _contre_verifier_les_chargements(racine, etat, releve, rendu,
                                                  [JS.declaration_du_signal(fiche or {})[0]])
+        # ⑩ LE RÉSULTAT DU REGARD — SOUS LE FILET depuis le 10-12-2026 (superviseur R-759 sur 4b7de7e17, point 2 (b) :
+        # une exception à l'inscription dépensait le regard sans inscrire d'échec)
+        # LE JOURNAL DES JUGEMENTS : les clés viennent du contrat (RESULTAT_D_UN_JUGEMENT), que le compte de k relit (A-1082)
+        TR.inscrire_le_resultat(racine, nom, resultat={c: rendu[c] for c in C.RESULTAT_D_UN_JUGEMENT})
+        return _inscrire_le_verdict(racine, etat, rendu)
     except BaseException as e:
         _echec_apres_le_regard(racine, nom, e)     # inscrit ET dit en clair que le regard est dépensé sans verdict
         raise
-    # ⑩ LE RÉSULTAT DU REGARD
-    # LE JOURNAL DES JUGEMENTS : les clés viennent du contrat (RESULTAT_D_UN_JUGEMENT), que le compte de k relit (A-1082)
-    TR.inscrire_le_resultat(racine, nom, resultat={c: rendu[c] for c in C.RESULTAT_D_UN_JUGEMENT})
-    return _inscrire_le_verdict(racine, etat, rendu)
 
 
 def _se_juge_par_envoi(racine, fiche_id, fiche):
@@ -2402,7 +2414,10 @@ def juger_un_envoi(racine, marque, versions, cas):
       le mesureur pour chaque version avec `envoi=` · ⑦ la grille pour chaque version · ⑧ UN résultat inscrit pour le
       reçu : les clés de RESULTAT_D_UN_JUGEMENT de la version au verdict le MOINS favorable parmi les versions jugées
       (`_verdict_de_tete`, lot M1FUS6, N3 du superviseur ; avant : le plus favorable), plus `par_version`, qui fait
-      foi ; une exception après le reçu inscrit l'échec, le dit en clair (`_echec_apres_le_regard`) et se relève.
+      foi ; une exception après le reçu — y compris au verdict de tête et aux deux inscriptions, sous le filet depuis le
+      10-12-2026 — inscrit l'échec, le dit en clair (`_echec_apres_le_regard`, note LIGNE_REGARD_DEPENSE) et se relève ·
+      ⑨ (10-12-2026, superviseur R-759, point 2 (c)) toute exception sortante porte une note qui dit son issue : regard
+      dépensé, NOTE_REGARD_INCERTAIN (le préenregistrement est tombé), ou NOTE_AUCUN_REGARD_INSCRIT (tombée avant).
     ⑦ UNITÉ — Celles de la grille.
     ⑧ POURQUOI — Décision du Chat par délégation (A-1160, A-1184), 03-12-2026 à 09h50, l'option 1, « car R-505 v2 le
       dit déjà » : étape 4, « partent au juge TOUTES les versions bonnes sur les 70 % » ; étape 5, « LE JUGE, UNE SEULE
@@ -2412,7 +2427,9 @@ def juger_un_envoi(racine, marque, versions, cas):
       Sharpe dégonflé serait pris sur un envoi amputé.
     ⑨ CE QUI CLOCHE — ① Le résultat inscrit porte UN verdict de tête pour l'envoi (le moins favorable jugé) : k le compte
       comme UN jugement (`strategies_deja_jugees` : « un jugement = 1 quelles que soient ses versions »), le détail
-      est dans `par_version`. ② Les versions sont jouées l'une après l'autre dans le même processus : le reçu est lu
+      est dans `par_version`. ①bis UNE version à zéro opération sur des années couvertes lève `RegardSansVerdict` :
+      l'envoi ENTIER perd son verdict (inscrit et dit en clair) — question ouverte à Jean-Luc (10-12-2026), non
+      tranchée ici. ② Les versions sont jouées l'une après l'autre dans le même processus : le reçu est lu
       une fois (`_RECUS_VERIFIES` de la garde). ③ L'empreinte d'hypothèse de l'envoi est une empreinte de plus (celle
       des empreintes des versions) : définie ici. ④ Une version jugée seule par `juger_une_fiche` après l'envoi voit le
       reçu d'envoi comme un regard antérieur (`TENIR_LE_REGISTRE_DES_ESSAIS._regards_dans`) : refus voulu.
@@ -2422,8 +2439,17 @@ def juger_un_envoi(racine, marque, versions, cas):
       module de signal peuvent ne pas revenir.
       [sort: non]
     """
-    with D.fenetre_des_chargements(racine) as releve:      # ce qui se charge au jugement est relevé (point ① (c))
-        return _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve)
+    try:
+        with D.fenetre_des_chargements(racine) as releve:      # ce qui se charge au jugement est relevé (point ① (c))
+            return _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve)
+    except BaseException as e:
+        # L'ISSUE D'UNE EXCEPTION, DITE PAR UNE NOTE (superviseur R-759 sur 4b7de7e17, point 2 (c)) : sans note de
+        # regard dépensé (`_echec_apres_le_regard`) ni de préenregistrement incertain, l'exception est tombée AVANT tout
+        # préenregistrement — l'étape ⑤ de la chaîne peut alors clore sa tentative « sans regard »
+        notes = getattr(e, "__notes__", None) or []
+        if not any(n.startswith((LIGNE_REGARD_DEPENSE, NOTE_REGARD_INCERTAIN)) for n in notes):
+            e.add_note(NOTE_AUCUN_REGARD_INSCRIT)
+        raise
 
 
 def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
@@ -2494,7 +2520,11 @@ def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
                                                           ).hexdigest()[:16],
                  "periode": decl0["annees_d_examen"], "bareme": decl0["bareme"]}
     octets = {C.LIBELLE_D_UNE_VERSION_DE_L_ENVOI + v: series[v] for v in canons}
-    nom = TR.preenregistrer(racine, mere, hypothese, famille=C.FAMILLE_D_UN_ENVOI, octets=octets, declaration=decl0)
+    try:
+        nom = TR.preenregistrer(racine, mere, hypothese, famille=C.FAMILLE_D_UN_ENVOI, octets=octets, declaration=decl0)
+    except BaseException as e:      # le préenregistrement a pu être poussé avant de tomber : on ne sait pas
+        e.add_note(NOTE_REGARD_INCERTAIN)
+        raise
     info["regard"] = nom
     try:
         for v in canons:
@@ -2518,12 +2548,15 @@ def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
         rendus = {v: _rendre(etats[v], etats[v]["entrees"]) for v in canons}
         signaux = [JS.declaration_du_signal(etats[v].get("fiche") or {})[0] for v in canons]
         rendus = {v: _contre_verifier_les_chargements(racine, etats[v], releve, rendus[v], signaux) for v in canons}
+        # LE RÉSULTAT DU REGARD — SOUS LE FILET depuis le 10-12-2026 (superviseur R-759 sur 4b7de7e17, point 2 (b) : le
+        # verdict de tête, l'inscription du résultat et celle des verdicts étaient hors du `try` ; une exception là
+        # dépensait le regard sans inscrire d'échec)
+        tete = _verdict_de_tete(canons, rendus)
+        resultat = {c: rendus[tete][c] for c in C.RESULTAT_D_UN_JUGEMENT}
+        resultat["par_version"] = {v: {c: rendus[v][c] for c in C.RESULTAT_D_UN_JUGEMENT} for v in canons}
+        TR.inscrire_le_resultat(racine, nom, resultat=resultat)
+        rendus = {v: _inscrire_le_verdict(racine, etats[v], rendus[v]) for v in canons}
     except BaseException as e:
         _echec_apres_le_regard(racine, nom, e)     # inscrit ET dit en clair que le regard est dépensé sans verdict
         raise
-    tete = _verdict_de_tete(canons, rendus)
-    resultat = {c: rendus[tete][c] for c in C.RESULTAT_D_UN_JUGEMENT}
-    resultat["par_version"] = {v: {c: rendus[v][c] for c in C.RESULTAT_D_UN_JUGEMENT} for v in canons}
-    TR.inscrire_le_resultat(racine, nom, resultat=resultat)
-    rendus = {v: _inscrire_le_verdict(racine, etats[v], rendus[v]) for v in canons}
     return {v_recu: rendus[v] for v, v_recu in zip(canons, versions)}
