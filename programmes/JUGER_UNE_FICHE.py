@@ -1704,11 +1704,12 @@ def _sharpe_degonfle(racine, fiche, ops, envoi=None):
       de l'envoi) · `envoi` : None, ou le rendu de `_donnees_du_sharpe_de_l_envoi` {versions, rendements_30, groupes,
       raison}.
     ④ CONDITIONS D'ENTRÉE — Celles de `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`.
-    ⑤ SORTIE — DEUX valeurs : la mesure (le rendu de `mesurer_le_sharpe_degonfle_par_groupes`, plus `groupes` et
-      `unite`), ou None ; et la raison (vide si mesurée).
+    ⑤ SORTIE — DEUX valeurs : la mesure (le rendu de `mesurer_le_sharpe_degonfle_par_groupes`, plus `groupes`,
+      `unite`, et — lot ONC-REPLI — `methode_du_nombre_d_essais` et `raison_de_la_methode` de l'envoi), ou None ; et
+      la raison (vide si mesurée).
       [rend: 2]
     ⑥ TRAITEMENT — ① sans envoi → None (« se mesure sur un envoi entier ») · ② l'envoi porte une raison (groupes non
-      formés : plafond d'ONC, séries manquantes ; courbe impossible) → None et cette raison · ③ la version absente des
+      formés : séries manquantes ou fausses ; courbe impossible) → None et cette raison · ③ la version absente des
       rendements de l'envoi → None · ④ `mesurer_le_sharpe_degonfle_par_groupes(rendements de la version, [[rendements
       de chaque version du groupe] pour chaque groupe], versions_envoyees = nombre de versions de l'envoi)`.
     ⑦ UNITÉ — Rendements : fraction du capital ENGAGÉ par séance (`MODULE_COURBE_DU_COMPTE.courbe_du_compte`, comme le
@@ -1746,7 +1747,10 @@ def _sharpe_degonfle(racine, fiche, ops, envoi=None):
         return None, r
     m.update(groupes=envoi["groupes"], unite="rendement ÷ capital engagé, par séance des 30 %",
              versions_jouees=len(jouees), versions_jugees_sur_les_30=len(envoi["versions"]),
-             versions_sans_operation_comptees_plates=envoi.get("plates"))
+             versions_sans_operation_comptees_plates=envoi.get("plates"),
+             # lot ONC-REPLI : la méthode de N, gardée au détail du contrôle (contrat CHAMPS_FACULTATIFS_DES_CONTROLES)
+             methode_du_nombre_d_essais=envoi["methode_du_nombre_d_essais"],
+             raison_de_la_methode=envoi["raison_de_la_methode"])
     return m, ""
 
 
@@ -1761,19 +1765,26 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
       A-1294).
     ④ CONDITIONS D'ENTRÉE — numpy (ONC).
     ⑤ SORTIE — UNE valeur : {versions, jouees, plates, rendements_30 : {version : liste}, groupes : liste de listes
-      (sur les versions JOUÉES), raison : ""}, ou {versions, raison : la phrase} quand une donnée manque.
+      (sur les versions JOUÉES), methode_du_nombre_d_essais : « ONC_ECLATE » ou « REPLI_BONFERRONI » (lot ONC-ECLATE,
+      09-12-2026 : plus jamais « ONC » seul au juge), raison_de_la_methode : texte non vide, raison : ""}, ou {versions, raison : la phrase} quand une donnée
+      manque.
       [rend: 1]
     ⑥ TRAITEMENT — ① pour chaque version : son jeu existe ; clôtures {valeur : {date : clôture}} tirées de ses cours ;
       `MODULE_COURBE_DU_COMPTE.courbe_du_compte(opérations, séances d'examen, clôtures)` → `rendements` · ② les séries
       des 70 % par `lire_les_series_d_un_envoi` (A-1294) AVEC la frontière de la première version ; DEPUIS A-1239 (lot R3B) :
       la liste de TOUTES les versions jouées (`_versions_jouees_de_l_envoi`), chaque version de l'envoi doit y être,
       et la complétion par des séries plates (`series_de_toutes_les_versions_jouees`) ; alignement sur l'union des
-      dates (`aligner_sur_le_calendrier`) · ③ groupes par `grouper_les_versions_semblables(versions JOUÉES, gains,
-      None)` (plafond ONC_PLAFOND_DES_GROUPES, lu là) — une ValueError (dont « plafond d'ONC insuffisant ») devient la
-      raison.
+      dates (`aligner_sur_le_calendrier`) · ③ groupes par `regrouper_en_disant_la_methode(versions JOUÉES, gains,
+      None)` (plafond ONC_PLAFOND_DES_GROUPES, lu là ; lot ONC-REPLI : un échec d'ONC ou un N au plafond − 1 rend le
+      repli Bonferroni, jamais une erreur ; lot ONC-ECLATE : sinon les groupes d'ONC éclatés par les liens
+      significatifs, Spearman et chevauchement des jours actifs et Kendall exact sur les jours communs, ou série
+      entière identique, mêmes jours de trade et mêmes gains au centime — lot ONC-KENDALL, A-1368, A-1369 et A-1373) ; la méthode et sa raison sont rendues avec les groupes ; une ValueError
+      (données des séries fausses) devient la raison.
     ⑦ UNITÉ — Rendements : fraction du capital engagé par séance ; gains des 70 % : euros.
     ⑧ POURQUOI — Les groupes se forment UNE fois par envoi (ONC coûte jusqu'à 224 s à 2 695 versions, mesuré au lot
-      ONC) ; A-1173 : au-delà du plafond, le contrôle 1 est INCONNU, jamais un N effondré.
+      ONC). A-1173 rendait le contrôle 1 INCONNU au-delà du plafond ; depuis le lot ONC-REPLI (09-12-2026, délégation
+      de Jean-Luc du 06-12-2026, avis d'expert du 09-12-2026) le regroupement ne refuse plus : il passe au repli
+      Bonferroni (N = nombre de versions), et le dit.
     ⑨ CE QUI CLOCHE — ① Une opération qui déborderait des séances d'examen (vente après leur fin) fait refuser la
       courbe (ValueError) : la mesure est alors INCONNUE pour tout l'envoi. ② Les clôtures sont celles des cours lus par
       le jeu de la version (le fichier maître), comme le jeu lui-même.
@@ -1815,12 +1826,13 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
     cal = sorted({d for v in jouees for d in par_version[v]})
     gains = {v: KR.aligner_sur_le_calendrier(par_version[v], cal) for v in jouees}
     try:
-        groupes = KR.grouper_les_versions_semblables(list(jouees), gains, None)
+        # lots ONC-REPLI et ONC-ECLATE (09-12-2026) : la MÉTHODE de N (ONC éclaté ou repli Bonferroni) et sa raison voyagent avec les groupes
+        groupes, methode, r_methode = KR.regrouper_en_disant_la_methode(list(jouees), gains, None)
     except ValueError as e:
-        return {"versions": versions, "raison": "groupes des versions non formés (A-1173 : le contrôle 1 est INCONNU) "
-                ": %s" % e}
+        return {"versions": versions, "raison": "groupes des versions non formés (données des séries : le contrôle 1 "
+                "est INCONNU) : %s" % e}
     return {"versions": versions, "jouees": list(jouees), "plates": plates, "rendements_30": r30, "groupes": groupes,
-            "raison": ""}
+            "methode_du_nombre_d_essais": methode, "raison_de_la_methode": r_methode, "raison": ""}
 
 
 def _refus_de_l_envoi(racine, marque, versions, etats):

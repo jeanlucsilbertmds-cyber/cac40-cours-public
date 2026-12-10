@@ -61,6 +61,11 @@ USAGE
 # l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
 # l'épreuve s'arrête au chargement (R-734).
 import os as _os_garde, re as _re_garde  # noqa: E402
+
+# LA COPIE DE CERTIFICATION (cause 01 a, superviseur R-759 du 09-12-2026) : cette épreuve ne tourne que sur une copie
+# SANS .git ; elle le DÉCLARE ici, et programmes/CERTIFIER_LA_VERSION.py (`copie_declaree`) la joue sur une copie
+# sans .git, vérifiée. Sans cette ligne, elle recevait la copie commune et s'arrêtait (« porte .git »).
+COPIE_DE_CERTIFICATION = "sans_git"
 _os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
     _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
     encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve des cours de la moulinette : copie jetable (lot P, réunion 2)"

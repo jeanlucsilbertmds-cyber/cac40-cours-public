@@ -41,7 +41,10 @@ etudes/R505_V2/preuves/B1/T0.txt à T3.txt), et que chaque sabotage les fait rou
   ONC) l'écriture accélérée d'ONC rend les mêmes nombres au bit près que celle du lot SHFIX (anciennes écritures
   recopiées comme témoins, empreintes de quatre cas fixes ; E8e, réparation BaremeFrais du 02-12-2026 : `carres` à
   plusieurs tranches dont une partielle) · E9 (lot ONC) le plafond est lu à un seul endroit
-  (ONC_PLAFOND_DES_GROUPES) et le contrôle des deux plafonds refuse un jeu où le plafond peut mordre.
+  (ONC_PLAFOND_DES_GROUPES) ; (lot ONC-REPLI, 09-12-2026) le contrôle des deux plafonds est RETIRÉ : un jeu
+  « instable » rend la partition d'ONC, ONC qui lève ou qui rend au moins plafond − 1 groupes passe au repli
+  Bonferroni (chaque version seule), jamais d'erreur, la méthode toujours dite · E10 (lot ONC-REPLI) la méthode et sa
+  raison montent jusqu'au détail du contrôle 1 de la grille ; une méthode fausse ou un repli muet → INCONNU.
 ⑦ UNITÉ — Rendements : fractions par séance ; Sharpe par séance ; probabilités : fractions.
 ⑧ POURQUOI — R-731 et R-740 : une épreuve par propriété, un cas réel (R-732), des sabotages qui doivent rougir.
 ⑨ CE QUI CLOCHE — ① MESURÉ : dans les 320 idées de B1, chaque idée forme UN SEUL groupe ; E2 n'éprouve donc que le
@@ -141,10 +144,26 @@ SABOTAGES = {
     "S19_seconde_tranche_a_zero": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
                                    "            out[a:b] = t.sum(axis=1)\n",
                                    "            out[a:b] = t.sum(axis=1) if a == 0 else 0.0\n", False),
-    "S16_controle_des_deux_plafonds_retire": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
-                                              "            if sorted(sorted(g) for g in moitie) != "
-                                              "sorted(sorted(g) for g in trouves):\n", "            if False:\n",
-                                              False),
+    # lot ONC-REPLI (09-12-2026) : l'ancien S16 (contrôle des deux plafonds retiré) n'a plus d'objet — le contrôle
+    # n'existe plus. Chaque garde de la règle du repli a son sabotage : le repli au plafond retiré, la borne déplacée
+    # d'un cran, l'exception d'ONC qui remonte, la méthode perdue en route (juge, grille), un repli sans raison accepté
+    "S16_repli_au_plafond_retire": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+                                    "        if repli_possible and trouves is not None and len(trouves) >= plafond - 1:\n",
+                                    "        if False:\n", False),
+    "S20_borne_du_repli_au_plafond": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+                                      "and len(trouves) >= plafond - 1:\n", "and len(trouves) >= plafond:\n", False),
+    "S21_exception_d_ONC_qui_remonte": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
+                                       "            if not repli_possible:\n                raise\n",
+                                       "            raise\n", False),
+    "S22_methode_non_transmise_au_juge": ("programmes/JUGER_UNE_FICHE.py",
+                                          "             methode_du_nombre_d_essais=envoi[\"methode_du_nombre_d_essais\"],\n",
+                                          "", False),
+    "S23_grille_perd_la_methode": ("programmes/MODULE_JUGEMENT.py",
+                                   "    gardes = list(attendus) + [c for c in (CT.CHAMPS_FACULTATIFS_DES_CONTROLES.get(cle) "
+                                   "or {}) if c in detail]\n", "    gardes = list(attendus)\n", False),
+    "S24_repli_sans_raison_accepte": ("programmes/CONTRATS_DES_FICHIERS.py",
+                                      "        if m == METHODES_DU_NOMBRE_D_ESSAIS[1] and not r.strip():\n",
+                                      "        if False:\n", False),
 }
 
 ROUGES = []
@@ -536,21 +555,34 @@ def e8(CE):
 
 
 def e9(CE):
-    """E9 — Le plafond d'ONC est lu à UN SEUL endroit (ONC_PLAFOND_DES_GROUPES) ; le contrôle des deux plafonds refuse.
-    ① RÔLE — éprouver le plafond du lot ONC · ② `suite_rapide` · ③ CE · ④ numpy · ⑤ aucune [rend: 0] ·
-    ⑥ (a) 60 versions fictives, 12 familles de 5 (graine 1) : sans plafond donné, les 12 familles EXACTEMENT, et un
-    témoin posé sur `_onc_base` (le temps de l'appel) relève le plafond qu'elle reçoit : le premier vaut la constante
-    (passage principal), un autre sa moitié (contrôle) ; (b) calibrage — la constante abaissée à 10 le temps d'un
-    appel : les 12 familles ne sont PLUS rendues (effondrement ou refus) : le cas distingue un plafond qui mord ;
-    (c) un plafond donné explicitement fait le passage principal seul (les mêmes appels de la base, dans le même
-    ordre, que le début du chemin sans plafond donné) et pas le contrôle ; (d) 120 versions, 20 familles :
-    le contrôle REFUSE (ValueError « plafond d'ONC insuffisant ») ; (e) calibrage de (d) — le même jeu au plafond
-    explicite 30 rend les 20 familles : le refus vient du contrôle, pas des données · ⑦ — · ⑧ mission du lot ONC,
-    points 4 et 5 ; R-731 ; un N effondré rendu en silence rendrait le juge plus indulgent · ⑨ (d) est un refus
-    PRUDENT dans la zone où le plafond 30 suffirait (20 familles) : le contrôle refuse dès que le vrai nombre de
-    groupes dépasse la moitié du plafond (mesuré, note du lot ONC) · ⑩ remplace la constante et `_onc_base` le temps
-    d'un appel, remis même en cas d'erreur · ⑪ rend. [sort: non]"""
+    """E9 — Le plafond d'ONC est lu à UN SEUL endroit (ONC_PLAFOND_DES_GROUPES) ; LA RÈGLE DU REPLI (lot ONC-REPLI).
+    ① RÔLE — éprouver le plafond du lot ONC et la règle du repli du lot ONC-REPLI (09-12-2026, délégation de Jean-Luc
+    du 06-12-2026, avis d'expert du 09-12-2026) : N = groupes d'ONC au plafond ; ONC qui lève, ou qui rend au moins
+    plafond − 1 groupes → chaque version vivante seule (Bonferroni) ; jamais d'erreur ; la méthode toujours dite ·
+    ② `suite_rapide` · ③ CE · ④ numpy · ⑤ aucune [rend: 0] ·
+    ⑥ (a) 60 versions fictives, 12 familles de 5 (graine 1) : sans plafond donné, les 12 familles EXACTEMENT, méthode
+    « ONC », raison vide ; un témoin posé sur `_onc_base` relève le plafond reçu : le premier vaut la constante ;
+    (b) calibrage — la constante abaissée à 10 le temps d'un appel : les 12 familles ne sont PLUS rendues par ONC
+    (effondrement ou repli) ; (c) un plafond donné explicitement fait EXACTEMENT les mêmes appels de la base que le
+    chemin sans plafond (plus de second passage à la moitié du plafond) ; (d) 120 versions, 20 familles — le jeu que
+    l'ancien contrôle des deux plafonds REFUSAIT : la partition d'ONC est rendue (20 familles), méthode « ONC », sans
+    erreur ; (e) calibrage de (d) : au plafond 15 (l'ancienne moitié) la partition DIFFÈRE — le jeu est bien
+    « instable » au sens de l'ancien contrôle ; (f) ONC qui lève (`_onc` remplacé le temps d'un appel par une fonction
+    qui lève RuntimeError) : 60 versions + 1 plate → 61 groupes d'une version, méthode « REPLI_BONFERRONI », la raison
+    nomme RuntimeError ; et au plafond EXPLICITE, l'exception remonte (⑨ ⑧ du regroupement) ; (g) la borne : `_onc`
+    remplacé par une partition de plafond − 2 groupes → rendue telle quelle (« ONC ») ; de plafond − 1 groupes → repli ;
+    (h) un cas NATUREL : 90 versions, 30 familles de 3 (graine 1, bruit 0,3) → ONC rend 30 groupes ≥ 29 → repli,
+    90 groupes, la raison dit « 30 groupes » ; calibrage : au plafond explicite 30, ONC brut rend les 30 familles
+    exactement ; (i) `grouper_les_versions_semblables` rend la première valeur de `regrouper_en_disant_la_methode` ;
+    (j) les trois mots de la méthode sont ceux du contrat (METHODES_DU_NOMBRE_D_ESSAIS). LOT ONC-ECLATE (09-12-2026) :
+    sans plafond donné, la méthode attendue en (a), (d) et (g) est « ONC_ECLATE » (les groupes d'ONC éclatés par les liens
+    de Spearman significatifs, jamais moins), sa raison donne le compte d'ONC ; (b) lit ce compte ; l'éclatement
+    lui-même est éprouvé par tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py · ⑦ — · ⑧ mission du lot ONC,
+    points 4 et 5 ; lot ONC-REPLI ; R-731 · ⑨ (g) simule ONC : la borne est éprouvée sur la règle, pas sur un jeu où
+    ONC rendrait 28 ou 29 groupes de lui-même · ⑩ remplace la constante, `_onc_base` ou `_onc` le temps d'un appel,
+    remis même en cas d'erreur · ⑪ rend. [sort: non]"""
     import numpy as np
+    import CONTRATS_DES_FICHIERS as CT
     ids, gains, familles = _familles_fictives(np, 60, 12, 200, 1, 0.6)
     vus = []
     base = CE._onc_base
@@ -563,39 +595,160 @@ def e9(CE):
         return base(D, Dx, plafond, rng)
     try:
         CE._onc_base = temoin
-        gr = CE.grouper_les_versions_semblables(ids, gains)
-        n_vus_none = len(vus)
+        gr, meth, raison = CE.regrouper_en_disant_la_methode(ids, gains)
+        vus_none = list(vus)
+        del vus[:]
         CE.grouper_les_versions_semblables(ids, gains, CE.ONC_PLAFOND_DES_GROUPES)
-        vus_explicite = vus[n_vus_none:]
+        vus_explicite = list(vus)
     finally:
         CE._onc_base = base
     p = CE.ONC_PLAFOND_DES_GROUPES
-    ok("E9a plafond de la constante (%r) : les 12 familles exactement ; la base reçoit d'abord la constante, puis sa "
-       "moitié (contrôle)" % p, gr == familles and vus[:1] == [p] and (p // 2) in vus[:n_vus_none],
-       (len(gr), vus[:6]))
+    ok("E9a plafond de la constante (%r) : les 12 familles exactement, méthode ONC_ECLATE (lot ONC-ECLATE), la raison "
+       "donne les deux comptes ; la base reçoit d'abord la constante" % p, gr == familles and meth == "ONC_ECLATE"
+       and "ONC rend 12 groupes" in raison and "éclatés en 12" in raison and vus_none[:1] == [p],
+       (len(gr), meth, raison, vus_none[:6]))
     garde = CE.ONC_PLAFOND_DES_GROUPES
     try:
         CE.ONC_PLAFOND_DES_GROUPES = 10
-        try:
-            bas = len(CE.grouper_les_versions_semblables(ids, gains))
-        except ValueError as x:
-            bas = "refus : %s" % str(x)[:60]
+        bas_g, bas_m, bas_r = CE.regrouper_en_disant_la_methode(ids, gains)
     finally:
         CE.ONC_PLAFOND_DES_GROUPES = garde
-    ok("E9b calibrage : la constante abaissée à 10 fait mordre le plafond (12 familles perdues, ou refus)",
-       bas != len(familles), bas)
-    ok("E9c un plafond donné explicitement : le passage principal seul (mêmes appels de la base), sans contrôle",
-       vus_explicite == vus[:len(vus_explicite)] and n_vus_none > len(vus_explicite), (vus_explicite, n_vus_none))
+    # lot ONC-ECLATE : l'éclatement peut rendre les 12 familles même quand ONC s'effondre ; le calibrage se lit donc sur
+    # le compte d'ONC AVANT éclatement, écrit dans la raison (ou sur le repli)
+    ok("E9b calibrage : la constante abaissée à 10 fait mordre le plafond (ONC ne rend plus 12 groupes : effondrement "
+       "ou repli)", bas_m == "REPLI_BONFERRONI" or "ONC rend 12 groupes" not in bas_r, (len(bas_g), bas_m, bas_r[:90]))
+    ok("E9c sans plafond donné, EXACTEMENT les appels de la base du plafond explicite (plus de passage à la moitié)",
+       vus_none == vus_explicite and len(vus_none) >= 1, (vus_none[:8], vus_explicite[:8]))
     ids2, gains2, familles2 = _familles_fictives(np, 120, 20, 200, 1, 0.6)
     try:
-        CE.grouper_les_versions_semblables(ids2, gains2)
-        refus = ""
-    except ValueError as x:
-        refus = str(x)
-    ok("E9d 120 versions, 20 familles : le contrôle des deux plafonds REFUSE", "plafond d'ONC insuffisant" in refus,
-       refus[:120])
-    ok("E9e calibrage de E9d : au plafond explicite 30 (sans contrôle), les 20 familles exactement",
-       CE.grouper_les_versions_semblables(ids2, gains2, 30) == familles2)
+        g2, m2, r2 = CE.regrouper_en_disant_la_methode(ids2, gains2)
+        leve = ""
+    except Exception as x:   # l'ancienne règle levait ValueError ici : un ROUGE dit, jamais un arrêt
+        g2, m2, r2, leve = [], None, "", "%s: %s" % (type(x).__name__, x)
+    ok("E9d 120 versions, 20 familles (refusé par l'ancien contrôle des deux plafonds) : la partition d'ONC est rendue, "
+       "20 familles exactement, méthode ONC_ECLATE, sans erreur", not leve and g2 == familles2 and m2 == "ONC_ECLATE"
+       and "ONC rend 20 groupes" in r2,
+       (leve[:120], len(g2), m2, r2[:80]))
+    moitie = CE.grouper_les_versions_semblables(ids2, gains2, CE.ONC_PLAFOND_DES_GROUPES // 2)
+    ok("E9e calibrage de E9d : au plafond 15 (l'ancienne moitié) la partition DIFFÈRE (le jeu est « instable »), au "
+       "plafond explicite 30 les 20 familles", moitie != familles2
+       and CE.grouper_les_versions_semblables(ids2, gains2, 30) == familles2, len(moitie))
+    # (f) ONC qui lève — une version plate en plus reste seule, comme les vivantes
+    gains_f = dict(gains, PLATE=[0.0] * 200)
+    vrai_onc = CE._onc
+
+    def onc_qui_leve(R, plafond, rng):
+        """ONC en échec simulé. ① RÔLE — lever · ② `e9` · ③ ceux de `_onc` · ④ — · ⑤ aucune [rend: 0] · ⑥ lever ·
+        ⑦ — · ⑧ éprouver le repli · ⑨ — · ⑩ — · ⑪ lève RuntimeError. [sort: oui — RuntimeError]"""
+        raise RuntimeError("échec simulé d'ONC")
+    try:
+        CE._onc = onc_qui_leve
+        try:
+            gf, mf, rf = CE.regrouper_en_disant_la_methode(list(gains_f), gains_f)
+            lf = ""
+        except Exception as x:
+            gf, mf, rf, lf = [], None, "", "%s: %s" % (type(x).__name__, x)
+        try:
+            CE.grouper_les_versions_semblables(ids, gains, 30)
+            remonte = ""
+        except RuntimeError as x:
+            remonte = str(x)
+    finally:
+        CE._onc = vrai_onc
+    ok("E9f ONC qui lève → REPLI_BONFERRONI : 61 groupes d'une version (60 vivantes + 1 plate), la raison nomme "
+       "l'exception, aucune erreur", not lf and mf == "REPLI_BONFERRONI" and "RuntimeError" in rf
+       and gf == sorted([v] for v in gains_f), (lf[:100], mf, rf[:100], len(gf)))
+    ok("E9f' au plafond EXPLICITE, l'exception d'ONC remonte (ONC brut, sans repli)", "échec simulé" in remonte, remonte)
+
+    # (g) la borne plafond − 1
+    def onc_a(n):
+        """Rend un ONC simulé qui rend n groupes. ① RÔLE — la borne · ② `e9` · ③ n · ④ — · ⑤ UNE valeur : la fonction
+        [rend: 1] · ⑥ répartir les positions en n groupes · ⑦ — · ⑧ — · ⑨ — · ⑩ — · ⑪ rend. [sort: non]"""
+        return lambda R, plafond, rng: [list(range(R.shape[0]))[j::n] for j in range(n)]
+    try:
+        CE._onc = onc_a(p - 2)
+        g28, m28, r28 = CE.regrouper_en_disant_la_methode(ids, gains)
+        CE._onc = onc_a(p - 1)
+        g29, m29, r29 = CE.regrouper_en_disant_la_methode(ids, gains)
+    finally:
+        CE._onc = vrai_onc
+    # lot ONC-ECLATE : sous la borne, les groupes d'ONC sont ÉCLATÉS (jamais moins) ; la partition simulée ici coupe
+    # chaque famille en morceaux sans lien entre eux : l'éclatement les sépare, d'où plus de 28 groupes
+    ok("E9g borne : %d groupes (plafond − 2) → pas de repli, ONC_ECLATE, au moins %d groupes, la raison dit « ONC rend %d "
+       "groupes »" % (p - 2, p - 2, p - 2), m28 == "ONC_ECLATE" and len(g28) >= p - 2
+       and ("ONC rend %d groupes" % (p - 2)) in r28, (m28, len(g28), r28[:80]))
+    ok("E9g' borne : %d groupes (plafond − 1) → REPLI_BONFERRONI, 60 groupes d'une version" % (p - 1),
+       m29 == "REPLI_BONFERRONI" and len(g29) == 60 and all(len(g) == 1 for g in g29) and "%d groupes" % (p - 1) in r29,
+       (m29, len(g29), r29[:100]))
+    # (h) un cas naturel au plafond
+    ids3, gains3, familles3 = _familles_fictives(np, 90, 30, 200, 1, 0.3)
+    g3, m3, r3 = CE.regrouper_en_disant_la_methode(ids3, gains3)
+    ok("E9h cas naturel : 90 versions, 30 familles → ONC rend 30 ≥ 29 → REPLI_BONFERRONI, 90 groupes d'une version",
+       m3 == "REPLI_BONFERRONI" and g3 == sorted([v] for v in ids3) and "30 groupes" in r3, (m3, len(g3), r3[:100]))
+    ok("E9h' calibrage : au plafond explicite 30, ONC brut rend les 30 familles exactement",
+       CE.grouper_les_versions_semblables(ids3, gains3, 30) == familles3)
+    ok("E9i `grouper_les_versions_semblables` = première valeur de `regrouper_en_disant_la_methode`",
+       CE.grouper_les_versions_semblables(ids3, gains3) == g3 and CE.grouper_les_versions_semblables(ids, gains) == gr)
+    ok("E9j les trois mots de la méthode sont ceux du contrat (lot ONC-ECLATE)",
+       (CE.METHODE_ONC, CE.METHODE_REPLI, CE.METHODE_ECLATE) == tuple(CT.METHODES_DU_NOMBRE_D_ESSAIS),
+       CT.METHODES_DU_NOMBRE_D_ESSAIS)
+
+
+def e10(racine, J):
+    """E10 — La méthode du nombre d'essais (lot ONC-REPLI) monte jusqu'au détail du contrôle 1 du juge, jamais muette.
+    ① RÔLE — prouver que « ONC » ou « REPLI_BONFERRONI » et sa raison sont visibles là où N est rapporté · ② `suite_rapide`
+    · ③ racine, J · ④ fichiers lisibles · ⑤ aucune [rend: 0] · ⑥ (a) `JUGER_UNE_FICHE._sharpe_degonfle` sur un envoi
+    fictif (3 versions, 3 groupes, méthode REPLI_BONFERRONI) : la mesure porte la méthode et la raison ; (b) la grille
+    (cas 2) garde la méthode et la raison dans le `detail` du contrôle 1, à côté de `nombre_d_essais` ; (c) une mesure
+    SANS ces champs (ancien chemin, mesures fabriquées) reste décidée ; (d) méthode hors contrat, repli sans raison,
+    ONC avec raison, un champ sur deux, ONC_ECLATE sans raison (lot ONC-ECLATE) → INCONNU, la raison dit l'écart ;
+    ONC_ECLATE avec raison → gardée · ⑦ fractions · ⑧ lot ONC-REPLI : « rien de
+    silencieux » · ⑨ le chemin réel `_donnees_du_sharpe_de_l_envoi` → envoi est éprouvé par
+    tests/EPREUVES_DES_SERIES_EN_MORCEAUX_Sam_05-12-2026.py (④bis) et la répétition générale (envoi « PLAFOND ») ·
+    ⑩ — · ⑪ rend. [sort: non]"""
+    import JUGER_UNE_FICHE as JF
+    serie = [0.01, -0.004, 0.006, 0.002, -0.001, 0.008, 0.003, -0.002, 0.005, 0.001] * 6
+    r30 = {"A": serie, "B": [x * 0.5 + 0.001 for x in serie], "C": [x * -0.3 + 0.002 for x in serie]}
+    envoi = {"versions": ["A", "B", "C"], "jouees": ["A", "B", "C"], "plates": 0, "rendements_30": r30,
+             "groupes": [["A"], ["B"], ["C"]], "methode_du_nombre_d_essais": "REPLI_BONFERRONI",
+             "raison_de_la_methode": "ONC a échoué (RuntimeError: simulé)", "raison": ""}
+    m, r = JF._sharpe_degonfle(racine, {"id": "A"}, [], envoi=envoi)
+    ok("E10a le mesureur du juge porte la méthode et sa raison", m is not None
+       and m.get("methode_du_nombre_d_essais") == "REPLI_BONFERRONI"
+       and m.get("raison_de_la_methode") == envoi["raison_de_la_methode"] and m.get("nombre_d_essais") == 3,
+       (r, {k: (m or {}).get(k) for k in ("methode_du_nombre_d_essais", "raison_de_la_methode", "nombre_d_essais")}))
+    t = table_du_juge(racine, J)
+    base_m = {"sharpe_degonfle": 0.97, "nombre_d_essais": 2, "versions_couvertes": 10}
+
+    def c1(mesure):
+        """Le contrôle 1 de la grille. ① RÔLE — lire · ② `e10` · ③ la mesure · ④ — · ⑤ UNE valeur [rend: 1] ·
+        ⑥ `J.grille_de_validation` cas 2, k = 10 · ⑦ — · ⑧ — · ⑨ — · ⑩ — · ⑪ rend. [sort: non]"""
+        return J.grille_de_validation(t, "2", 10, mesures_externes={"sharpe_degonfle": mesure})["controles"][
+            "sharpe_degonfle"]
+    rep = dict(base_m, methode_du_nombre_d_essais="REPLI_BONFERRONI", raison_de_la_methode="ONC rend 29 groupes")
+    c = c1(rep)
+    d = c.get("detail") or {}
+    ok("E10b la grille garde la méthode et la raison au détail du contrôle 1, à côté de nombre_d_essais",
+       c["etat"] == "PASSE" and d.get("methode_du_nombre_d_essais") == "REPLI_BONFERRONI"
+       and d.get("raison_de_la_methode") == "ONC rend 29 groupes" and d.get("nombre_d_essais") == 2, c)
+    c = c1(dict(base_m, methode_du_nombre_d_essais="ONC", raison_de_la_methode=""))
+    ok("E10b' méthode ONC, raison vide : gardée", c["etat"] == "PASSE"
+       and (c.get("detail") or {}).get("methode_du_nombre_d_essais") == "ONC", c)
+    c = c1(dict(base_m, methode_du_nombre_d_essais="ONC_ECLATE", raison_de_la_methode="ONC rend 2 groupes ; éclatés en 2"))
+    ok("E10b'' méthode ONC_ECLATE avec ses deux comptes : gardée (lot ONC-ECLATE)", c["etat"] == "PASSE"
+       and (c.get("detail") or {}).get("methode_du_nombre_d_essais") == "ONC_ECLATE", c)
+    c = c1(base_m)
+    ok("E10c une mesure sans les champs facultatifs reste décidée (PASSE), sans méthode inventée", c["etat"] == "PASSE"
+       and "methode_du_nombre_d_essais" not in (c.get("detail") or {}), c)
+    for nom, mes, mot in (("méthode hors contrat", dict(rep, methode_du_nombre_d_essais="NEFF"), "HORS CONTRAT"),
+                          ("repli sans raison", dict(rep, raison_de_la_methode="  "), "SANS raison"),
+                          ("éclatement sans raison", dict(rep, methode_du_nombre_d_essais="ONC_ECLATE",
+                                                          raison_de_la_methode=""), "SANS raison"),
+                          ("ONC avec une raison", dict(rep, methode_du_nombre_d_essais="ONC"), "avec une raison"),
+                          ("un champ sur deux", dict(base_m, methode_du_nombre_d_essais="ONC"), "en partie")):
+        c = c1(mes)
+        ok("E10d %s → INCONNU, la raison le dit" % nom, c["etat"] == "INCONNU" and mot in str(c.get("raison")),
+           (c["etat"], str(c.get("raison"))[:140]))
 
 # ── E3 : un cas réel, cours de donnees/cours_maitre.csv ────────────────────────────────────────────────────────────
 def e3(racine, SD, CE):
@@ -806,7 +959,7 @@ def suite_rapide(racine, avec_b1):
         SD, CE, J = modules(racine)
         etapes = [("E1", lambda: e1(SD, J)), ("E3", lambda: e3(racine, SD, CE)), ("E4-E5", lambda: e4_e5(racine, J)),
                   ("E6", lambda: e6(SD, J)), ("E7", lambda: e7(CE)), ("E8", lambda: e8(CE)),
-                  ("E9", lambda: e9(CE))]
+                  ("E9", lambda: e9(CE)), ("E10", lambda: e10(racine, J))]
         if avec_b1:
             etapes.append(("E2", lambda: e2(racine, [IDEE_LOCALE], SD, CE, J)))
         for nom, f in etapes:

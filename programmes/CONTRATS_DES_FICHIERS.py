@@ -2126,6 +2126,78 @@ DETAILS_DES_CONTROLES = {
     # nombre d'opérations EXCLUES parce que leur signal tombe un jour sans type mesuré le jour même (A-1117 appliqué)
     "types_ou_elle_joue": ["quand_jouer", "types_ou_elle_joue", "types", "operations_exclues_sans_type"],
 }
+# LES DEUX MÉTHODES DU NOMBRE D'ESSAIS du Sharpe dégonflé (lot ONC-REPLI, 09-12-2026 ; décision prise sous la délégation
+# de Jean-Luc du 06-12-2026, sur avis d'expert du 09-12-2026) : « ONC » — N est le nombre de groupes d'ONC au plafond ;
+# « REPLI_BONFERRONI » — ONC a levé une exception ou rendu au moins le plafond − 1 groupes, et chaque version vivante est
+# son propre groupe (N = nombre de versions) ; « ONC_ECLATE » (lot ONC-ECLATE, 09-12-2026, défaut ONC-2 du RELU de
+# Cowork de 18h55, avis du superviseur R-759, décision du Chat sous la même délégation) — les groupes d'ONC, chacun
+# éclaté en composantes connexes de ses liens significatifs — Spearman ET chevauchement des jours actifs (réparation R-a
+# du 09-12-2026) ET Kendall exact sur les jours communs, OU série entière identique — mêmes jours de trade, mêmes
+# gains au centime (lot ONC-KENDALL du 10-12-2026, BACKLOG A-1368, A-1369 et A-1373) —, au risque global de la loi ÷ nombre de paires —, jamais moins
+# de groupes qu'ONC ; c'est la méthode du JUGE quand le repli ne joue pas. « ONC » seul reste admis : un plafond
+# explicite (épreuves, mesures) le rend, et une mesure écrite avant le lot ONC-ECLATE le porte. ÉCRIVAIN :
+# `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.regrouper_en_disant_la_methode` (METHODE_ONC, METHODE_REPLI, METHODE_ECLATE) ;
+# LECTEURS : le juge — `MODULE_JUGEMENT._mesure` et `_ecarts_d_un_verdict`, par `ecarts_des_champs_facultatifs`.
+# Raison : « rien de silencieux » — un N venu du repli ou de l'éclatement ne doit jamais se lire comme un N d'ONC.
+METHODES_DU_NOMBRE_D_ESSAIS = ("ONC", "REPLI_BONFERRONI", "ONC_ECLATE")
+# LES CHAMPS FACULTATIFS DU DÉTAIL D'UN CONTRÔLE (lot ONC-REPLI) : {contrôle : {champ : valeurs admises, ou None pour
+# un texte quelconque}}. FACULTATIFS, et non ajoutés à DETAILS_DES_CONTROLES, parce que les mesures fabriquées par les
+# épreuves (bloc 5A, PBO, réunion 3…) et le mesureur N = k (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle`) ne les portent
+# pas : les rendre obligatoires rendrait ces mesures INCONNUES. RÈGLE : tous présents ou tous absents ; « ONC » sans
+# raison ; « REPLI_BONFERRONI » et « ONC_ECLATE » avec une raison non vide (pour l'éclatement : les deux comptes). Le juge réel (`JUGER_UNE_FICHE._sharpe_degonfle`) les porte
+# TOUJOURS (épreuve E10 de tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py).
+CHAMPS_FACULTATIFS_DES_CONTROLES = {
+    "sharpe_degonfle": {"methode_du_nombre_d_essais": METHODES_DU_NOMBRE_D_ESSAIS, "raison_de_la_methode": None},
+}
+
+
+def ecarts_des_champs_facultatifs(nom, cle, detail):
+    """Rend les écarts des champs FACULTATIFS du détail d'un contrôle à leur contrat ; liste vide si tout tient.
+
+    ① RÔLE — La règle UNIQUE (R-708) des champs de CHAMPS_FACULTATIFS_DES_CONTROLES, appliquée par le lecteur d'une
+      mesure (`MODULE_JUGEMENT._mesure`) ET par le vérificateur d'un verdict écrit (`_ecarts_d_un_verdict`).
+    ② CONTEXTE D'APPEL — Ces deux fonctions, une fois par contrôle.
+    ③ ENTRÉE — `nom` : le chemin de l'objet, pour la phrase · `cle` : le contrôle · `detail` : le dictionnaire du détail.
+    ④ CONDITIONS D'ENTRÉE — `detail` est un dictionnaire.
+    ⑤ SORTIE — UNE valeur : une liste de phrases, vide si tout tient (aussi quand le contrôle n'a pas de champ
+      facultatif, ou quand aucun n'est présent).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les champs facultatifs du contrôle ; aucun présent → [] · ② présents en partie → écart · ③ chaque
+      champ : un texte, et, si des valeurs sont admises, l'une d'elles · ④ pour `methode_du_nombre_d_essais` : « ONC »
+      exige une raison vide, « REPLI_BONFERRONI » et « ONC_ECLATE » une raison non vide.
+    ⑦ UNITÉ — Des noms de champs et des valeurs admises.
+    ⑧ POURQUOI — Lot ONC-REPLI (09-12-2026) : la méthode retenue pour N doit être visible là où N est rapporté, et un
+      repli sans raison serait un repli silencieux.
+    ⑨ CE QUI CLOCHE — Facultatifs : une mesure sans ces champs passe (voir le commentaire de
+      CHAMPS_FACULTATIFS_DES_CONTROLES) ; c'est une épreuve, pas ce contrat, qui exige que le juge réel les porte.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    champs = CHAMPS_FACULTATIFS_DES_CONTROLES.get(cle) or {}
+    presents = [c for c in champs if c in detail]
+    if not presents:
+        return []
+    if len(presents) != len(champs):
+        return [f"{nom} : champs facultatifs de {cle} présents en partie ({', '.join(presents)}) : tous ou aucun "
+                f"({', '.join(champs)})"]
+    ecarts = []
+    for c, admises in champs.items():
+        v = detail[c]
+        if not isinstance(v, str):
+            ecarts.append(f"{nom} : {c} = {v!r} n'est pas un texte")
+        elif admises is not None and v not in admises:
+            ecarts.append(f"{nom} : {c} « {v} » HORS CONTRAT {admises}")
+    m, r = detail.get("methode_du_nombre_d_essais"), detail.get("raison_de_la_methode")
+    if not ecarts and "methode_du_nombre_d_essais" in champs:
+        if m == METHODES_DU_NOMBRE_D_ESSAIS[0] and r:
+            ecarts.append(f"{nom} : méthode {m} avec une raison de repli ({r[:80]!r})")
+        if m == METHODES_DU_NOMBRE_D_ESSAIS[1] and not r.strip():
+            ecarts.append(f"{nom} : méthode {m} SANS raison : un repli silencieux")
+        if m == METHODES_DU_NOMBRE_D_ESSAIS[2] and not r.strip():
+            ecarts.append(f"{nom} : méthode {m} SANS raison : un éclatement sans ses deux comptes")
+    return ecarts
+
 # LES CONTRÔLES DONT LE DÉTAIL PORTE UNE LISTE DE LIGNES EPOQUE_DU_VERDICT, et sous quel champ (lot J : une
 # propriété du contrat, lue par `_ecarts_d_un_verdict`, plutôt qu'un nom de contrôle écrit dans le vérificateur)
 LIGNES_PAR_TYPE_DES_CONTROLES = {"epoques": "epoques", "types_ou_elle_joue": "types"}
@@ -2326,6 +2398,42 @@ DISTRIBUTIONS_DECIDEES = ["valeur", "date", "montant", "unite"] + list(COLONNES_
 REGISTRE_DES_TRAVAUX = "etudes/REGISTRE_DES_TRAVAUX/"
 TRAVAUX = ["etape", "branche", "executant", "identifiant", "lance_le", "fini_le", "resultat"]
 EXECUTANTS_DES_TRAVAUX = ("github", "cowork", "chat")
+
+# CE QUE LES ROBOTS ÉCRIVENT DIRECTEMENT SUR MAIN (RÉPARTITEUR DE TRAVAUX — répartir sur GitHub, sur Cowork et sur le
+# Chat —, décision de Jean-Luc du 09-12-2026 de 16h12 à 16h19 ; superviseur R-759 du même jour, écart 3 « ARRÊTER ET
+# SIMPLIFIER »). Lu par programmes/INSTALLER.py (`code_entre`, gardes G1 et G2) : un commit sur main entre la pointe
+# relue et l'installation n'est toléré que s'il ne touche que ces fichiers-là (ou des notes), et jamais un exécutable.
+# Une DÉCLARATION, fichier par fichier : chaque motif est une expression régulière sur le chemin ENTIER depuis la racine,
+# « [^/]* » ne franchit jamais un dossier ; à droite, l'écrivain. Relevé sur l'histoire réelle de main du 20-11 au
+# 09-12-2026 (« git log --first-parent --no-merges --name-only », auteurs autres que le Chat) : sous donnees/, huit
+# fichiers et JAMAIS cac40_strategies.csv. Un robot qui écrit un fichier nouveau sur main fera refuser les
+# installations jusqu'à ce qu'il soit déclaré ici : refus du bon côté.
+ECRITS_SUR_MAIN_PAR_LES_ROBOTS = (
+    (r"donnees/signaux_du_jour\.json", "collecte-abc"),
+    (r"donnees/historique_mesures\.csv", "collecte-abc"),
+    (r"donnees/claude_cours_nouveaux\.csv", "collecte-abc"),
+    (r"donnees/cours_maitre\.csv", "actions (TENIR_L_HISTORIQUE)"),
+    (r"donnees/meteo_du_marche\.csv", "collecte-abc"),
+    (r"donnees/indice_cac40_quotidien\.csv", "collecte-abc"),
+    (r"donnees/claude_positions_ouvertes\.csv", "collecte-abc"),
+    (r"donnees/claude_journal_trades\.csv", "collecte-abc"),
+    (r"gouvernance/PILOTE\.md", "collecte-abc"),
+    (r"rapports/AUDIT_ECOSYSTEME\.md", "collecte-abc"),
+    (r"rapports/audit_du_jour\.md", "collecte-abc"),
+    (r"rapports/meteo_du_marche\.md", "collecte-abc"),
+    (r"rapports/collecte_abc_\d{4}-\d\d-\d\d\.md", "collecte-abc"),
+    (r"rapports/CERTIFICAT_DE_LA_VERSION\.md", "certification-publique"),
+    (r"rapports/certificats_partiels/TRANCHE_\d+\.json", "certification-publique"),
+    (r"rapports/journal_du_circuit/circuit_\d+_\d+_[a-z0-9_]+\.log", "circuit-public, certification-publique"),
+    (r"rapports/durees_des_epreuves_en_secondes\.csv", "durees-publiees"),
+    (r"rapports/claude_batch_du_soir\.md", "Cowork, circuit du soir"),
+)
+# CE QUI COMPTE TOUJOURS COMME DU CODE, quel que soit le dossier (même décision, même avis) : un fichier dont
+# l'extension s'exécute ou se lit comme une suite d'ordres ; et un fichier en colonnes dont l'en-tête porte une case du
+# groupe du signal (GROUPE_DU_SIGNAL, plus bas) — une fiche de stratégie : le juge EXÉCUTE le module qu'elle nomme
+# (JUGE_DES_STRATEGIES.signal_de_la_fiche). Les autres marques (bit exécutable, « #! » en tête) sont lues par INSTALLER.
+EXTENSIONS_EXECUTABLES = (".py", ".pyw", ".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd", ".yml", ".yaml", ".js",
+                          ".mjs", ".rb", ".pl", ".r", ".ipynb", ".toml", ".cfg", ".ini")
 
 FICHIERS_A_VENIR = {
     "registre_essais/": ("NATURES_DES_ENTREES_D_ESSAI", "TENIR_LE_REGISTRE_DES_ESSAIS", "L4"),
@@ -3822,8 +3930,11 @@ MESUREURS_DU_JUGE = {
     "surapprentissage": "JUGER_UNE_FICHE._surapprentissage",
     # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes, V sur les groupes ; A-1156 :
     # le calcul publié CONFIRMÉ sur le banc B2) : le calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`,
-    # groupes par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`, ONC plafonné à 30, A-1166,
-    # A-1173). TOUJOURS SANS AUTEUR (lot M1FUS3, 03-12-2026) — ARRÊT SUR UNE QUESTION À JEAN-LUC : le calcul confirmé
+    # groupes par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.regrouper_en_disant_la_methode` depuis le 09-12-2026 : ONC
+    # plafonné à 30, A-1166 ; la garde « même partition au plafond et à sa moitié » d'A-1173 est RETIRÉE — mesurée sur
+    # le banc B2 (26 refus dont 11 sur des partitions justes, 14 effondrées sur 17 laissées passer) — et remplacée par
+    # le repli Bonferroni quand ONC lève ou atteint plafond − 1, la méthode étant rendue au verdict ; sinon, lot
+    # ONC-ECLATE du 09-12-2026, chaque groupe d'ONC éclaté par les liens significatifs, Spearman et chevauchement). TOUJOURS SANS AUTEUR (lot M1FUS3, 03-12-2026) — ARRÊT SUR UNE QUESTION À JEAN-LUC : le calcul confirmé
     # (banc B2, `BANC_DES_STRATEGIES_SIMULEES`, et ③ de `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes` : séries
     # « alignées sur les MÊMES séances » que la version jugée) prend le Sharpe de chaque groupe sur les 30 % de TOUTES
     # les versions envoyées ; la porte juge UNE fiche, sous UN reçu de regard, et la garde du regard unique
@@ -4277,7 +4388,8 @@ def _ecarts_d_un_verdict(nom, v):
       MOTIFS_DE_NON_TRANCHEE ; `cas` dans CAS_DE_LA_LOI · ② `k` : clés de K_DU_VERDICT, `compte` dans COMPTES_DE_K ·
       ③ `controles` : exactement les clés de CONTROLES_DU_VERDICT, chacune un objet CONTROLE_DU_VERDICT, `etat` et
       `role` dans leurs valeurs admises ; si l'état est PASSE ou BLOQUE et que le contrôle est dans
-      DETAILS_DES_CONTROLES, son `detail` porte exactement ces champs ; chaque ligne par type (champ nommé par
+      DETAILS_DES_CONTROLES, son `detail` porte exactement ces champs, plus ceux de CHAMPS_FACULTATIFS_DES_CONTROLES
+      qui sont présents (lot ONC-REPLI : tous ou aucun, `ecarts_des_champs_facultatifs`) ; chaque ligne par type (champ nommé par
       LIGNES_PAR_TYPE_DES_CONTROLES) porte EPOQUE_DU_VERDICT, et sa colonne « pertes plus fréquentes qu'ailleurs »
       tient (`ecarts_des_pertes_plus_frequentes`, A-1255) · ④ `affichages` : exactement AFFICHAGES_DU_VERDICT, chacun un objet AFFICHAGE_DU_VERDICT
       dont l'`etat` est dans ETATS_D_UN_AFFICHAGE (version 2, lot A du 03-12-2026).
@@ -4323,8 +4435,11 @@ def _ecarts_d_un_verdict(nom, v):
             ecarts.append(f"{ici} : role « {c.get('role')} » HORS CONTRAT ROLES_D_UN_CONTROLE")
         if c.get("etat") in ("PASSE", "BLOQUE") and cle in DETAILS_DES_CONTROLES:
             detail = c.get("detail") if isinstance(c.get("detail"), dict) else {}
+            # lot ONC-REPLI : les champs facultatifs présents s'ajoutent aux attendus, et suivent leur règle
+            facultatifs = [c for c in (CHAMPS_FACULTATIFS_DES_CONTROLES.get(cle) or {}) if c in detail]
             ecarts += _ecarts_de_cles(f"{ici}.detail", f"DETAILS_DES_CONTROLES[{cle}]", list(detail),
-                                      DETAILS_DES_CONTROLES[cle])
+                                      list(DETAILS_DES_CONTROLES[cle]) + facultatifs)
+            ecarts += ecarts_des_champs_facultatifs(f"{ici}.detail", cle, detail)
             champ_l = LIGNES_PAR_TYPE_DES_CONTROLES.get(cle)
             epoques = detail.get(champ_l) if champ_l else []
             for i, epoque in enumerate(epoques if isinstance(epoques, list) else [epoques]):

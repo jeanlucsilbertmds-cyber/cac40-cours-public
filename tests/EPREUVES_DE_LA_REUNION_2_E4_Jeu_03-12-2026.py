@@ -173,11 +173,23 @@ CAS = (("E41", e41), ("E43G", e43g), ("E43C", e43c), ("E43T", e43t), ("E43S", e4
 SABOTAGES = (
     ("SR1_tri_ignore_le_type_perdant", "TRIER_LES_VARIANTES.py", "    elif perdants > 0:\n        passe = False\n",
      "    elif False:\n        passe = False\n", "E43T"),
+    # SR2 réancré le 09-12-2026 (A-1349, cause 04 des rouges du certificat du 09-12 à 09h55 : « trouvée 0 fois ») : la
+    # réunion 3 (N19) a étendu la condition à « un compte est un entier ≥ 0 » ; même geste saboté : la case vide passe.
     ("SR2_tri_admet_la_case_vide", "TRIER_LES_VARIANTES.py",
-     "    if perdants is None:\n        passe, non_mesurable = False, True\n", "    if perdants is None:\n        pass\n",
+     "    if perdants is None or not texte_p.isdigit():\n        passe, non_mesurable = False, True\n",
+     "    if perdants is None or not texte_p.isdigit():\n        pass\n",
      "E43T"),
-    ("SR3_type_hors_glissement", "JOUER_LES_VERSIONS.py", "    jugees = mod_jug.operations_au_gain_juge(ops)\n",
-     "    jugees = ops\n", "E43G"),
+    # SR3 réancré le 09-12-2026 (A-1349, cause 04) : trois autres contrôles (`condition_e4_2_70`, `origine_du_gain_70`,
+    # `effet_des_70`) ouvrent par la même ligne ; l'ancre vise celle de `types_perdants_70`, suivie de son contrôle.
+    ("SR3_type_hors_glissement", "JOUER_LES_VERSIONS.py",
+     "    jugees = mod_jug.operations_au_gain_juge(ops)\n"
+     "    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,\n"
+     "                              rendre_les_operations=True)\n"
+     "    r = mod_jug.controle_ou_la_version_joue(",
+     "    jugees = ops\n"
+     "    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,\n"
+     "                              rendre_les_operations=True)\n"
+     "    r = mod_jug.controle_ou_la_version_joue(", "E43G"),
     ("SR4_aucun_controle_appele", "JOUER_LES_VERSIONS.py",
      '    return {contrat.COLONNE_DES_TYPES_PERDANTS_70: "" if r["etat"] == "INCONNU" else int(r["valeur"])}\n',
      "    return {contrat.COLONNE_DES_TYPES_PERDANTS_70: 0}\n", "E43G"),

@@ -46,6 +46,11 @@ import subprocess
 import sys
 import tempfile
 
+# LA COPIE DE CERTIFICATION (cause 01 a, superviseur R-759 du 09-12-2026) : cette épreuve ne tourne que sur une copie
+# SANS .git ; elle le DÉCLARE ici, et programmes/CERTIFIER_LA_VERSION.py (`copie_declaree`) la joue sur une copie
+# sans .git, vérifiée. Sans cette ligne, elle recevait la copie commune et s'arrêtait (« porte .git »).
+COPIE_DE_CERTIFICATION = "sans_git"
+
 sys.dont_write_bytecode = True
 SID, ESSAI = "C5E10-OBS-V1", "E01"
 TROIS = ("%s-%s-0914" % (SID, ESSAI), "%s-%s-0001" % (SID, ESSAI), "%s-%s-0500" % (SID, ESSAI))
