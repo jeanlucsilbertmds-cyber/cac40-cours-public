@@ -32,8 +32,8 @@ de la moulinette et ne perd plus en silence un signal sans mnémonique.
 ③ ENTRÉE — `<racine>` : un dépôt git complet (clone ou dossier de travail), jamais modifié : tout se joue sur une copie.
 ④ CONDITIONS D'ENTRÉE — La racine porte programmes/, donnees/ (registre avec IND-001-RETEST et C5E10-OBS-V1,
   déclaration datée d'IND-001-RETEST, référentiel, cours maître avec la séance du 2026-11-19), temoins/, emp.py,
-  tests/outils/ ; son histoire git porte le commit des signaux de la décision A-801 (K1 à K3) et le commit
-  ANCRE_DES_DECLARATIONS (D2).
+  tests/outils/, et les deux témoins figés TEMOIN_DECLARATIONS (D2) et TEMOIN_SIGNAUX_A801 (K1 à K3) ; AUCUNE histoire
+  git n'est lue (une copie jouée sur GitHub n'en a pas, passage 48555721947).
 ⑤ SORTIE — UNE valeur, le code de sortie : 0 si tous les cas passent (et, avec --saboter, si chaque sabotage fait
   rougir au moins un cas visé) ; 1 sinon ; 2 si l'usage est faux ou si la copie n'a pas pu se faire. [rend: 1]
 ⑥ TRAITEMENT — ① copier la racine sans .git, etudes/, archives/, prompts_taches/, preuves/ ; en faire un dépôt git
@@ -83,8 +83,18 @@ SEANCE_A_SIGNAUX = "2026-11-19"
 ENVELOPPE = "programmes/MODULE_SIGNAL_ENVELOPPE_DE_L_EPREUVE.py"
 REGLAGE_ENVELOPPE = "programmes/REGLAGE_DE_L_ENVELOPPE_DE_L_EPREUVE.py"
 DELAI = 600
-# LE COMMIT DE MAIN QUI PORTE LE FICHIER DES DÉCLARATIONS AVANT LA CASE DU REPÈRE (8d00d06a1, BACKLOG A-1374, 10-12-2026).
-ANCRE_DES_DECLARATIONS = "8d00d06a1"
+# LES TÉMOINS FIGÉS (10-12-2026) : une copie jouée sur GitHub n'a PAS l'histoire git (passage 48555721947, pointe
+# f6ab0bbdd : « git show … » → code 128 pour D2 et K1 à K3). Les octets attendus sont donc FIGÉS au dépôt, sous temoins/,
+# avec leur origine et leur sha256 ; l'épreuve refuse un témoin dont le sha256 a changé.
+# ① Le fichier des déclarations tel que main le portait au commit 8d00d06a1 (BACKLOG A-1374), AVANT la case du repère :
+#    `git show 8d00d06a1:donnees/DECLARATIONS_DATEES.csv`.
+TEMOIN_DECLARATIONS = "temoins/TEMOIN_DECLARATIONS_DATEES_AVANT_LE_REPERE_Jeu_10-12-2026.csv"
+SHA_TEMOIN_DECLARATIONS = "bc648da85304339e239ef7000af73a1863de85061a9a5a19746fb8992c060330"
+# ② Les signaux du soir de la décision A-801 (CONTRATS.CORRECTIONS_UN_JETON_DECIDEES[0], champ `signaux_du_soir`) :
+#    `git show 553c2fd26aaf9be3e12e3e3347a46a791fbd84d3:donnees/signaux_du_jour.json`.
+TEMOIN_SIGNAUX_A801 = "temoins/TEMOIN_SIGNAUX_DE_LA_DECISION_A-801_Jeu_10-12-2026.json"
+TRACE_DU_TEMOIN_A801 = "553c2fd26aaf9be3e12e3e3347a46a791fbd84d3:donnees/signaux_du_jour.json"
+SHA_TEMOIN_SIGNAUX_A801 = "0eb86aa5589c312e693375672f2e235d624c1e3622bb694b207beddcbb8db504"
 IGNORES = (".git", "etudes", "archives", "prompts_taches", "preuves", "__pycache__")
 
 # L'ENVELOPPE DU SUPERVISEUR R-759 (10-12-2026) : un module de signal qui CHARGE PAR CHEMIN le module RSI2 et lit un
@@ -162,6 +172,12 @@ SABOTAGES = {
     "S14 une ligne sans repère s'écrit sur le nouvel en-tête (les empreintes changent)": (
         DECL, "    champs = C.DECLARATION_DATEE if (ligne.get(\"repere_du_soir\") or \"\").strip() else "
               "C.DECLARATION_DATEE_AVANT_LE_REPERE\n", "    champs = C.DECLARATION_DATEE\n", ("D2",)),
+    "S15 le témoin des signaux de la décision est retouché": (
+        "temoins/TEMOIN_SIGNAUX_DE_LA_DECISION_A-801_Jeu_10-12-2026.json", '"seance": "2026-10-20"',
+        '"seance": "2026-10-21"', ("K3",)),
+    "S16 le témoin des déclarations est retouché": (
+        "temoins/TEMOIN_DECLARATIONS_DATEES_AVANT_LE_REPERE_Jeu_10-12-2026.csv", "fiche_id,date_declaration,",
+        "fiche_id,date_declaration ,", ("D2",)),
     "S13 le rejeu découpe l'univers sans la composition": (
         CORR, "        if juge.est_la_composition_du_jour(fiche.get(\"univers\") or \"\"):\n", "        if False:\n",
         ("K2",)),
@@ -630,20 +646,36 @@ def cas_D1(C):
     return ("LU %d True" % len(lignes)) in dit, (code, len(lignes), dit[-300:])
 
 
+def lire_un_temoin(C, chemin, sha):
+    """Rend les octets d'un témoin figé de la copie, après contrôle de son sha256 ; lève ValueError sinon.
+    ① RÔLE — remplacer `git show` (la copie GitHub n'a pas l'histoire). ② CONTEXTE D'APPEL — D2, `rejouer`.
+    ③ ENTRÉE — la copie, le chemin relatif, le sha256 attendu (64 hexadécimaux). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : des octets. [rend: 1] ⑥ TRAITEMENT — lire, hacher, comparer. ⑦ UNITÉ — octets.
+    ⑧ POURQUOI — passage GitHub 48555721947 : « git show » rendait 128 ; un témoin retouché ne doit pas passer en
+    silence. ⑨ CE QUI CLOCHE — le sha prouve l'identité au témoin figé le 10-12-2026, pas au commit : la correspondance
+    au commit a été mesurée une fois (commandes écrites au-dessus des constantes). ⑩ EFFET — lit un fichier.
+    ⑪ TERMINAISON — rend la main ; lève OSError ou ValueError. [sort: non]"""
+    import hashlib
+    with open(os.path.join(C.D, chemin), "rb") as f:
+        octets = f.read()
+    if hashlib.sha256(octets).hexdigest() != sha:
+        raise ValueError("témoin %s retouché : sha256 %s, figé %s" % (chemin, hashlib.sha256(octets).hexdigest(), sha))
+    return octets
+
+
 def cas_D2(C):
     """D2 — les empreintes des déclarations déjà écrites NE CHANGENT PAS : chaque ligne d'avant la case du repère se
     réécrit à l'octet comme avant (R-727 ; superviseur R-759 du 10-12-2026 sur 3be37c850).
     ① RÔLE — protéger l'empreinte de la déclaration (`empreinte_de_la_declaration`, sha256 de la ligne CSV). ② CONTEXTE
-    D'APPEL — `main`. ③ ENTRÉE — la copie. ④ CONDITIONS D'ENTRÉE — la racine porte le commit ANCRE_DES_DECLARATIONS.
-    ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — lire, à la racine, le fichier tel qu'il était au commit
-    ANCRE_DES_DECLARATIONS (avant la case) et écrire chaque ligne sur SON en-tête par `csv.DictWriter` (l'écriture d'alors,
-    écrite ici sans le programme) ; dans la copie, `ligne_csv_de_la_declaration` des mêmes lignes lues par
+    D'APPEL — `main`. ③ ENTRÉE — la copie. ④ CONDITIONS D'ENTRÉE — la copie porte TEMOIN_DECLARATIONS au sha256 figé.
+    ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — lire le témoin figé (le fichier tel que main le portait au commit
+    8d00d06a1, avant la case ; sha256 contrôlé) et écrire chaque ligne sur SON en-tête par `csv.DictWriter` (l'écriture
+    d'alors, écrite ici sans le programme) ; dans la copie, `ligne_csv_de_la_declaration` des mêmes lignes lues par
     `declarations_du_fichier` ; exiger les mêmes octets, ligne à ligne. ⑦ UNITÉ — octets. ⑧ POURQUOI — mesuré par le
     superviseur : avant la réparation, 770d988554b4c681 devenait 4eecfda9f2bbaa90. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit.
-    ⑪ TERMINAISON — bornée ; lève si git échoue. [sort: non]"""
+    ⑪ TERMINAISON — bornée ; lève si le témoin manque ou a changé. [sort: non]"""
     import io
-    vieux = subprocess.run(["git", "-C", C.racine, "show", ANCRE_DES_DECLARATIONS + ":donnees/DECLARATIONS_DATEES.csv"],
-                           capture_output=True, text=True, check=True, timeout=DELAI).stdout
+    vieux = lire_un_temoin(C, TEMOIN_DECLARATIONS, SHA_TEMOIN_DECLARATIONS).decode("utf-8")
     lecteur = csv.DictReader(io.StringIO(vieux))
     attendues = []
     for l in lecteur:
@@ -664,12 +696,12 @@ def rejouer(C, extra_signal=False, univers=None):
     """Rejoue la vraie décision A-801 dans la copie ; rend (code, sortie, valeur nommée par la décision).
     ① RÔLE — éprouver `rejouer_la_decision`. ② CONTEXTE D'APPEL — K1 à K3. ③ ENTRÉE — la copie ; `extra_signal` :
     ajouter un signal sur une valeur inconnue du référentiel ; `univers` : remplacer l'univers de la fiche de la
-    décision, ou None. ④ CONDITIONS D'ENTRÉE — la racine porte le commit des signaux de la décision. ⑤ SORTIE — TROIS
-    valeurs. [rend: 3] ⑥ TRAITEMENT — lire la décision au contrat de la copie ; `git show` de ses signaux à la RACINE
-    (la copie n'a pas d'histoire) ; un processus neuf dans la copie remplace `signaux_du_soir` (et, si demandé,
+    décision, ou None. ④ CONDITIONS D'ENTRÉE — la copie porte TEMOIN_SIGNAUX_A801 au sha256 figé. ⑤ SORTIE — TROIS
+    valeurs. [rend: 3] ⑥ TRAITEMENT — lire la décision au contrat de la copie ; exiger que sa trace soit celle du témoin
+    figé, puis lire ses signaux dans le témoin (`lire_un_temoin` : une copie GitHub n'a pas l'histoire git) ; un processus neuf dans la copie remplace `signaux_du_soir` (et, si demandé,
     `fiche_de_la_decision`), appelle `rejouer_la_decision` et écrit « TRADES n valeurs » ou « IMPOSSIBLE motif ».
     ⑦ UNITÉ — —. ⑧ POURQUOI — le vrai chemin du rejeu, sur une vraie décision (R-732). ⑨ CE QUI CLOCHE — deux fonctions
-    remplacées. ⑩ EFFET — écrit un fichier à côté de la copie. ⑪ TERMINAISON — bornée ; lève si git échoue.
+    remplacées. ⑩ EFFET — écrit un fichier à côté de la copie. ⑪ TERMINAISON — bornée ; lève si le témoin manque ou a changé.
     [sort: non]"""
     tete = ("import sys, json; sys.path.insert(0, 'programmes')\n"
             "import CONTRATS_DES_FICHIERS as C; import CORRIGER_LES_COMPTES_UN_JETON as K\n"
@@ -677,8 +709,9 @@ def rejouer(C, extra_signal=False, univers=None):
     _c, dit, _p = lancer(C.D, ["-c", tete + "print('TRACE ' + d['signaux_du_soir'] + ' ' + "
                                              "d['valeur_nommee_par_la_decision'])\n"])
     trace, nommee = [l for l in dit.splitlines() if l.startswith("TRACE ")][-1].split()[1:3]
-    sig = json.loads(subprocess.run(["git", "-C", C.racine, "show", trace], capture_output=True, text=True,
-                                    check=True, timeout=DELAI).stdout)
+    if trace != TRACE_DU_TEMOIN_A801:
+        raise ValueError("la décision nomme %s, le témoin figé est %s" % (trace, TRACE_DU_TEMOIN_A801))
+    sig = json.loads(lire_un_temoin(C, TEMOIN_SIGNAUX_A801, SHA_TEMOIN_SIGNAUX_A801).decode("utf-8"))
     if extra_signal:
         sig["signaux"] = list(sig["signaux"]) + [{"valeur": "VALEUR_INCONNUE_DE_L_EPREUVE",
                                                    "date_signal": sig["seance"], "cmf": 0.0, "cci": -150.0,
