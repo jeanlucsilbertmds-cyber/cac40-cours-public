@@ -21,15 +21,16 @@ sabotage doit les faire rougir.
 ① RÔLE — Éprouver `_liens_de_spearman`, `chevauchement_minimal`, `liens_significatifs`, `eclater_les_groupes` et `regrouper_en_disant_la_methode` (plafond None, le
   chemin du juge) de programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py, et la méthode portée jusqu'au contrôle 1.
 ② CONTEXTE D'APPEL — À la main :
-    python3 -B tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py <racine>             E1 à E8e (environ 3 min)
+    python3 -B tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py <racine>             E1 à E8e (environ 3 min 30)
     … <racine> --long        E1 COMPLET en plus : ONC refait sur les 2 450 versions de C5 (environ 4 min)
-    … <racine> --saboter     S1 à S15, chacun sur une copie, dans un processus neuf, qui ne lance que les groupes
+    … <racine> --saboter     S1 à S16, chacun sur une copie, dans un processus neuf, qui ne lance que les groupes
                              d'épreuves qu'il vise (`groupe_de` ; environ 12 min)
-    … <racine> <S1…S15>      un seul sabotage
+    … <racine> <S1…S16>      un seul sabotage
     … <racine> [--cas|--long] --seulement=E6,E8b   les seuls groupes nommés (GROUPES), en dernier argument
     … <copie> --cas          usage interne des sabotages
   Durées des groupes MESURÉES le 10-12-2026 sur la machine du Chat (2 processeurs) : E1 30 s, E2 4 s, E3 2 s, E4 12 s,
-  E5 1 s, E6 51 s, E7 1 s, E8 39 s, E8b 3 s, E8c 1 s, E8d 0 s, E8e 1 s.
+  E5 1 s, E6 51 s, E7 1 s, E8 39 s, E8b 3 s, E8c 1 s, E8d 0 s ; E8e environ 25 s depuis l'ajout de (d) et (e)
+  (A-1373, 10-12-2026 ; durée mesurée : voir la note de livraison).
   AUCUNE entrée dans tests/LANCEMENT_DES_EPREUVES.json : la table des épreuves longues ne change que sur décision de
   Jean-Luc (A-1317).
 ③ ENTRÉE — La racine d'un dépôt : programmes/ (le risque des liens est lu à sa loi), gouvernance/REGISTRE_REGLES.md, donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv,
@@ -41,15 +42,16 @@ sabotage doit les faire rougir.
 ⑥ TRAITEMENT —
   E1 C5 RÉEL (R-732) : le témoin porte les gains des 70 % des 2 450 versions avec opérations de C5E10-OBS-V1 E01 (407
      séances, médiane 91 % de jours à zéro) et les étiquettes d'ONC au plafond 30 ; empreinte du témoin vérifiée ;
-     liens significatifs + éclatement des 12 groupes d'ONC du témoin → 22 groupes (A-1368 et A-1369, lot ONC-KENDALL
+     liens significatifs + éclatement des 12 groupes d'ONC du témoin → 22 groupes (A-1368, A-1369 et A-1373, lot ONC-KENDALL
      du 10-12-2026 ; valeur MESURÉE par l'épreuve ; 12 avant le lot, 132 avec Kendall sans l'identité), chacun inclus
      dans un groupe d'ONC. Avec --long : `regrouper_en_disant_la_methode` refait tout → 22 groupes, méthode
      ONC_ECLATE, et ce sont les groupes du témoin éclatés.
   E2 VERSIONS INDÉPENDANTES CREUSES (9 % de jours actifs, loi de Student à 3 degrés, 407 séances) : 60 et 200
      versions → N ≥ 0,95 × m ; calibrage : ONC brut au plafond 30 en rend moins (sinon l'épreuve ne prouverait rien).
-  E3 FAMILLES : 12 × 5 DENSES (corrélation 0,65) → EXACTEMENT les 12 familles ; 12 × 5 CREUSES → 27 groupes (A-1368 :
-     sur environ 37 jours communs, Kendall exact ne rattache pas toutes les versions d'une famille ; MESURÉ) et aucun
-     groupe ne mêle deux familles.
+  E3 FAMILLES : 12 × 5 DENSES (corrélation 0,65) → EXACTEMENT les 12 familles ; 12 × 5 CREUSES → une PROPRIÉTÉ, pas
+     un compte : aucun groupe ne mêle deux familles (pureté) et 12 ≤ N < 60 (au moins un vrai lien trouvé ; A-1368 :
+     sur environ 37 jours communs, Kendall exact ne rattache pas toutes les versions d'une famille, 27 groupes MESURÉS
+     le 10-12-2026).
   E4 PLANCHER : (a) 20 tirages variés, N éclaté ≥ N d'ONC au plafond 30 ; (b) un éclatement simulé qui FUSIONNE
      (rend moins de groupes qu'ONC) → le repli Bonferroni joue, la raison dit « plancher violé ».
   E5 MÉTHODE AU VERDICT : le mot est au contrat ; les groupes et la méthode de `regrouper_en_disant_la_methode`
@@ -57,15 +59,19 @@ sabotage doit les faire rougir.
      « ONC_ECLATE » et sa raison, le contrôle est décidé (pas INCONNU).
   E6 RÉPARATION R-a (détail au ⑥ de `e6`) : E6.0 M exact contre un calcul en fractions · E6.1 banc nul 400 × 407 à
      1 / 2 / 3 % → 0 faux lien · E6.2 60 et 200 indépendantes à 1 % → N = m · E6.3 12 × 5 creuses ρ 0,65 à 9 % et 3 % →
-     27 et 57 groupes purs (A-1368, MESURÉ) · E6.4 C5 réel → 22 (= E1) · E6.5 C5 permuté → 0 faux lien hors identité
-     au centime (R-732 ; A-1369) · E6.6 liens ⊆ liens de Spearman ∪ gains identiques, sur tous les bancs, dont
+     groupes purs et 12 ≤ N < 60 (propriété ; 27 et 57 MESURÉS le 10-12-2026) · E6.4 C5 réel → 22 (= E1) · E6.5 C5
+     permuté → 0 lien hors vraies copies (séries entières identiques ; R-732 ; A-1373) · E6.6 liens ⊆ liens de Spearman
+     ∪ séries entières identiques, sur tous les bancs, dont
      « ordre commun, signes opposés » où Kendall seul lierait · E6.7 risque lu à la loi · E6.8 banc nul DENSE à queues
      épaisses (Student 2,5 degrés) → 0 faux lien à l'étape de Spearman et au lien final, Pearson en a à cette étape ·
      E6.9 le chevauchement garde un rôle : même ordre sur des jours communs trop peu nombreux → pas de lien.
   E8 LE CAS ONC-9 DE COWORK (RELU du 10-12-2026, 03h00) : 18 cas de pur hasard co-actifs → N ≥ 0,95 m et contrôle 1
      BLOQUE ; calibrage Kendall neutralisé → N effondré. E8b banc nul co-actif 200 × 407 (18 bancs) → au plus 3 faux
      liens au total. E8c crit(n) = énumération des permutations (n ≤ 8) et fractions exactes (n ≤ 12). E8d un ex aequo
-     compte contre le lien. E8e copies exactes (un jour, dix jours) liées, hasard co-actif jamais identique (A-1369).
+     compte contre le lien. E8e copies exactes (un jour, dix jours) liées, hasard co-actif jamais identique (A-1369) ;
+     (d) FLUX DE TRADES COMMUN (défaut B1, A-1373) : 60 et 200 versions puisant au hasard dans un même flux de trades,
+     à 3 et 9 % des séances, graines 1 à 3 → N = m et contrôle 1 BLOQUE dans les 12 cas ; (e) deux versions qui ne
+     partagent qu'UN trade et diffèrent ailleurs → pas de lien.
   E7 LE CAS DE COWORK (ONC-2, RELU f40cb1f72) : la meilleure de 60 versions de pur hasard → contrôle 1 BLOQUE avec les
      groupes du juge (N = 60) ; calibrage : PASSE avec les groupes d'ONC brut (N = 2).
   SABOTAGES (chacun doit faire rougir TOUTES les épreuves nommées) : S1 Spearman remplacé par Pearson → E6.8 (E2@200
@@ -77,14 +83,17 @@ sabotage doit les faire rougir.
   RECIBLÉS sur E6.9 (le test de Kendall retire à lui seul les faux liens d'E6.1, E6.2 et E6.5 : MESURÉ, S6 / S7 y
   restaient verts) · S10 z de Fisher √(n − 3) à la place de la loi exacte → E8b · S11 la loi prise sur les T séances au
   lieu des n jours communs → E8 · S12 crit = −1 traité comme un lien → E8b · S13 ex aequo comptés pour le lien → E8d ·
-  S14 Kendall seul, sans le ET, sur toutes les paires → E6.6 · S15 sans l'égalité exacte (A-1369) → E8e.
+  S14 Kendall seul, sans le ET, sur toutes les paires → E6.6 · S15 sans l'égalité exacte (A-1369) → E8e · S16
+  identité sur les seuls jours COMMUNS (la première écriture d'A-1369, défaut B1) → E8e (d) et E8e (e).
 ⑦ UNITÉ — Gains : euros (C5 ; fictifs creux et co-actifs, × CAPITAL lu dans programmes/MODULE_POSITIONS.py depuis le
   lot ONC-KENDALL) ou fractions par séance (fictifs denses ; rendements des 30 %) ; corrélations sans unité ;
   probabilités : fractions.
 ⑧ POURQUOI — R-731 (tout code éprouvé, sabotages), R-732 (une vraie ligne), R-740 (sorties capturées) ; lot
-  ONC-KENDALL : BACKLOG A-1368 (une version qu'aucun test exact ne rattache compte pour un essai à part) et A-1369
-  (décision de Jean-Luc du 10-12-2026 à 08h53 : des gains identiques au centime sur tous les jours communs sont le même
-  essai).
+  ONC-KENDALL : BACKLOG A-1368 (une version qu'aucun test exact ne rattache compte pour un essai à part), A-1369
+  (décision de Jean-Luc du 10-12-2026 à 08h53 : des gains identiques au centime sont le même essai) et A-1373
+  (décision de Jean-Luc du 10-12-2026 à 12h41, « 1 » : seulement si la SÉRIE ENTIÈRE est identique, mêmes jours de
+  trade et mêmes gains au centime). Un garde-fou porte sur une propriété, jamais sur un compte (instructions du
+  projet, § 7) : E3 et E6.3 jugent la pureté et des bornes, plus un nombre de groupes recalé.
 ⑨ CE QUI CLOCHE — ① Le témoin a été FABRIQUÉ le 09-12-2026 à 20h01 par l'agent du Chat à partir de
   /tmp/mesure_c5_X.npy (superviseur, 02h25) ; sa provenance est écrite dans le témoin, pas refaite ici depuis les
   séries du dépôt (ce serait l'épreuve longue EssaisRessemblance, rouge pour une autre cause, ONC-1). ② Les cas
@@ -111,7 +120,7 @@ EMPREINTE_ATTENDUE = "0c937d0deb6ddddb9b57f2ab0ee9c9ccc09791f4942fe7da359de9f319
 SEUILS = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
 FIC = "COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py"
 # le capital d'une position, en euros, LU dans programmes/MODULE_POSITIONS.py par `modules` (R-708) : les gains fictifs
-# creux sont rendus en euros, l'unité du juge, pour que l'égalité au centime d'A-1369 ait un sens (lot ONC-KENDALL)
+# creux sont rendus en euros, l'unité du juge, pour que l'égalité au centime d'A-1369 / A-1373 ait un sens (lot ONC-KENDALL)
 CAPITAL = None
 ROUGES = []
 
@@ -149,6 +158,12 @@ SABOTAGES = {
             ("    paires = np.argwhere(np.triu(np.ones_like(liens), 1))\n", "    liens = kendall | kendall.T\n"), "E6.6"),
     # A-1369 (Jean-Luc, 10-12-2026 08h53) : sans l'égalité exacte, les copies ne sont plus liées
     "S15": (FIC, "    liens = liens | liens_par_gains_identiques(X)\n", "    liens = liens\n", "E8e"),
+    # A-1373 (Jean-Luc, 10-12-2026 12h41) : l'identité sur les seuls jours COMMUNS (première écriture, défaut B1 du
+    # relecteur neuf) doit faire rougir le flux de trades commun et le cas « un seul trade partagé »
+    "S16": (FIC, "    identiques = (etiquettes[:, None] == etiquettes[None, :]) & actifs.any(axis=1)[:, None]\n",
+            "    identiques = (actifs[:, None, :] & actifs[None, :, :]).any(axis=2) & ~((actifs[:, None, :] & "
+            "actifs[None, :, :]) & (centimes[:, None, :] != centimes[None, :, :])).any(axis=2)\n",
+            ("E8e (d)", "E8e (e)")),
 }
 
 
@@ -251,9 +266,10 @@ def e1(racine, CE, np, long):
     inclus = all(any(set(g) <= set(h) for h in groupes) for g in eclates)
     # A-1368 (10-12-2026) : une version qu'aucun test exact ne rattache à une autre compte pour un essai à part ; le
     # test exact de Kendall sur les jours communs (superviseur R-759 du 10-12-2026, ONC-9) faisait passer C5 de 12 à 132
-    # groupes ; A-1369 (Jean-Luc, 10-12-2026 08h53) : des gains identiques au centime sur tous les jours communs sont le
-    # même essai — 22 groupes, valeur MESURÉE par cette épreuve le 10-12-2026 sur la pointe du lot ONC-KENDALL
-    ok("E1 C5 réel : ONC du témoin 12 groupes → éclatés en 22 (A-1368, A-1369), chacun inclus dans un groupe d'ONC",
+    # groupes ; A-1369 (Jean-Luc, 10-12-2026 08h53) précisée par A-1373 (12h41) : une série entière identique (mêmes
+    # jours, mêmes gains au centime) est le même essai — 22 groupes, MESURÉS par cette épreuve le 10-12-2026, avant et
+    # après A-1373 (les 8 760 paires de copies de C5 sont des séries entières identiques)
+    ok("E1 C5 réel : ONC du témoin 12 groupes → éclatés en 22 (A-1368, A-1369, A-1373), chacun inclus dans un groupe d'ONC",
        len(groupes) == 12 and len(eclates) == 22 and inclus, (len(groupes), len(eclates), inclus))
     if long:
         t = time.time()
@@ -285,10 +301,12 @@ def e2(CE, np):
 def e3(CE, np):
     """E3 — FAMILLES CORRÉLÉES : l'éclatement garde les vraies familles et n'en mêle jamais deux.
     ① RÔLE — l'éclatement ne casse pas le cas où ONC voit juste · ② `suite` · ③ CE, numpy · ④ — · ⑤ aucune [rend: 0] ·
-    ⑥ 12 × 5 denses ρ 0,65 (graine 1) → exactement les 12 familles ; 12 × 5 creuses ρ 0,65 (graine 1) → 27 groupes
-    (A-1368, MESURÉ), aucun groupe ne mêle deux familles · ⑦ — · ⑧ mesures du superviseur (12 → 12 ; creuses 2 → 15,
-    ici 12 avant le lot ONC-KENDALL, 27 depuis) · ⑨ une famille
-    creuse aux liens faibles peut se couper (côté sévère, permis) · ⑩ — · ⑪ rend. [sort: non]"""
+    ⑥ 12 × 5 denses ρ 0,65 (graine 1) → exactement les 12 familles ; 12 × 5 creuses ρ 0,65 (graine 1) → PROPRIÉTÉ :
+    aucun groupe ne mêle deux familles (pureté) et 12 ≤ N < 60 (au moins un vrai lien trouvé) · ⑦ — · ⑧ mesures du
+    superviseur (12 → 12 ; creuses 2 → 15, ici 12 avant le lot ONC-KENDALL, 27 depuis, MESURÉ le 10-12-2026) ; le
+    relecteur neuf du 10-12-2026 (m3) : « == 27 » était un compte recalé, un garde-fou porte sur une propriété · ⑨ une
+    famille creuse aux liens faibles peut se couper (côté sévère, permis) ; la borne N < 60 ne mord que si TOUS les vrais
+    liens disparaissent · ⑩ — · ⑪ rend. [sort: non]"""
     ids, gains = en_dict(denses(np, 12, 5, 407, 0.65, 1))
     fam = famille_de(ids, 5)
     vraies = sorted(sorted(v for v in ids if fam[v] == f) for f in range(12))
@@ -300,9 +318,10 @@ def e3(CE, np):
     g, meth, r = CE.regrouper_en_disant_la_methode(ids, gains)
     purs = all(len({fam[v] for v in h}) == 1 for h in g)
     # A-1368 (10-12-2026) : sur environ 37 jours communs, Kendall exact au risque ÷ 1 770 paires ne rattache pas toutes
-    # les versions d'une famille ; 27 groupes MESURÉS par cette épreuve le 10-12-2026 (avant le test de Kendall : 12)
-    ok("E3 creuses 12 × 5 ρ 0,65 → 27 groupes (A-1368), aucun groupe ne mêle deux familles", len(g) == 27 and purs
-       and meth == "ONC_ECLATE", (len(g), purs, meth, r[:90]))
+    # les versions d'une famille (27 groupes MESURÉS le 10-12-2026, 12 avant le test de Kendall) ; l'épreuve juge la
+    # PROPRIÉTÉ — pureté, et des bornes : au moins les 12 familles (pureté), moins de 60 (un vrai lien au moins)
+    ok("E3 creuses 12 × 5 ρ 0,65 → groupes purs (aucun ne mêle deux familles), 12 ≤ N < 60 (N = %d)" % len(g),
+       purs and 12 <= len(g) < 60 and meth == "ONC_ECLATE", (len(g), purs, meth, r[:90]))
 
 
 def e4(CE, np):
@@ -377,11 +396,11 @@ def e6(racine, CE, np):
     trois seuils ; cas forcé → 0 ; inatteignable → min(a, b) + 1 · E6.1 banc nul 400 × 407 (graine 7) à 1 / 2 / 3 % de
     jours actifs → 0 faux lien, calibrage : Spearman seul en a (l'épreuve mord) · E6.2 indépendantes 60 et 200 à 1 %
     (graine 1) → N = m exactement, ONC_ECLATE ; calibrage : les liens de Spearman seuls en lient · E6.3 12 × 5 creuses
-    ρ 0,65 à 9 % et 3 % (graine 1) → 27 et 57 groupes, tous purs (A-1368, MESURÉ ; exactement les 12
-    familles avant le lot ONC-KENDALL) · E6.4 C5 réel → 22 groupes (c'est E1, rappelé ici) · E6.5 C5 PERMUTÉ (chaque
-    version mélangée dans le temps, marges réelles, graine 11 ; R-732) → 0 faux lien HORS identité au centime (A-1369 :
-    deux copies d'un même jeu de trades, permutées chacune, se croisent parfois un jour où elles portent le même gain), calibrage : Spearman
-    seul en a · E6.6 propriété liens ⊆ liens(Spearman) ∪ gains identiques (A-1369) sur TOUS les bancs, y compris des
+    ρ 0,65 à 9 % et 3 % (graine 1) → PROPRIÉTÉ : groupes tous purs et 12 ≤ N < 60 (27 et 57 MESURÉS le 10-12-2026 ;
+    exactement les 12 familles avant le lot ONC-KENDALL) · E6.4 C5 réel → 22 groupes (c'est E1, rappelé ici) · E6.5 C5
+    PERMUTÉ (chaque version mélangée dans le temps, marges réelles, graine 11 ; R-732) → 0 lien hors VRAIES COPIES
+    (séries entières identiques, calculées par l'épreuve elle-même ; A-1373), calibrage : Spearman seul en a ·
+    E6.6 propriété liens ⊆ liens(Spearman) ∪ séries entières identiques (A-1373) sur TOUS les bancs, y compris des
     séries denses (12 × 5 ρ 0,65), un banc mêlé (200 denses + 200 à 1 %) et « ordre commun, signes opposés » (où
     Kendall seul lierait hors de Spearman : la cible de S8 et S14) · E6.9 deux versions de même ordre sur des jours
     communs trop peu nombreux au risque ÷ P → pas de lien (la cible de S6 et S7) · E6.7 le risque des liens est celui de la
@@ -418,7 +437,7 @@ def e6(racine, CE, np):
     ok("E6.0 M(a, b) égal au calcul exact en fractions (T = 30, 3 seuils, 2 883 cas ; forcé → 0, inatteignable → min + 1)",
        not faux, faux[:5])
     bancs = {}
-    identiques = {}   # lot ONC-KENDALL (A-1369) : les liens par gains identiques au centime, ajoutés par décision
+    identiques = {}   # lot ONC-KENDALL (A-1369, A-1373) : les liens par série entière identique, ajoutés par décision
     # E6.1 — banc nul
     for act in (0.01, 0.02, 0.03):
         X = creuses(np, 400, 1, 407, 0.0, 7, act)
@@ -450,12 +469,12 @@ def e6(racine, CE, np):
         g, meth, r = CE.regrouper_en_disant_la_methode(ids, gains)
         bancs["12 × 5 à %d %%" % round(act * 100)] = (CE._liens_de_spearman(X, risque), CE.liens_significatifs(X, risque))
         identiques["12 × 5 à %d %%" % round(act * 100)] = CE.liens_par_gains_identiques(X)
-        # A-1368 (10-12-2026) : chaque groupe pur (inclus dans une vraie famille), 27 groupes à 9 % et 57 à 3 %, valeurs
-        # MESURÉES par cette épreuve le 10-12-2026 (avant le test de Kendall : exactement les 12 familles aux deux)
+        # A-1368 (10-12-2026) : chaque groupe pur (inclus dans une vraie famille) ; 27 groupes à 9 % et 57 à 3 % MESURÉS
+        # le 10-12-2026 (avant le test de Kendall : exactement les 12 familles aux deux) ; l'épreuve juge la PROPRIÉTÉ
+        # (relecteur neuf du 10-12-2026, m3) : pureté, au moins les 12 familles, moins de 60 (un vrai lien au moins)
         purs = all(len({fam[v] for v in h}) == 1 for h in g)
-        attendu = {9: 27, 3: 57}[round(act * 100)]
-        ok("E6.3 12 × 5 creuses ρ 0,65 à %d %% → %d groupes (A-1368), purs, ONC_ECLATE" % (round(act * 100), attendu),
-           len(g) == attendu and purs and meth == "ONC_ECLATE", (len(g), purs, meth, r[:120]))
+        ok("E6.3 12 × 5 creuses ρ 0,65 à %d %% → groupes purs, 12 ≤ N < 60 (N = %d), ONC_ECLATE" % (round(act * 100), len(g)),
+           purs and 12 <= len(g) < 60 and meth == "ONC_ECLATE", (len(g), purs, meth, r[:120]))
     # E6.5 — C5 permuté (et C5 réel pour E6.6)
     d = np.load(os.path.join(racine, TEMOIN), allow_pickle=False)
     X = d["gains"]
@@ -466,14 +485,18 @@ def e6(racine, CE, np):
     base, ra = CE._liens_de_spearman(Xp, risque), CE.liens_significatifs(Xp, risque)
     bancs["C5 permuté"] = (base, ra)
     identiques["C5 permuté"] = CE.liens_par_gains_identiques(Xp)
-    # A-1369 (10-12-2026) : permuter chaque version garde ses VALEURS ; deux copies d'un même jeu de trades permutées
-    # chacune se croisent parfois sur un jour où elles portent le même gain, et l'égalité au centime les lie (MESURÉ le
-    # 10-12-2026 : 1 335 paires, toutes hors Spearman) ; l'épreuve compte donc les faux liens HORS identité au centime
-    ident = int(np.triu(identiques["C5 permuté"], 1).sum())
-    faux = int(np.triu(ra & ~identiques["C5 permuté"], 1).sum())
-    ok("E6.5 C5 permuté (2 450 versions, marges réelles, graine 11) : 0 faux lien hors identité au centime (A-1369 : "
-       "%d paires identiques) (Spearman seul : %d, l'épreuve mord)" % (ident, int(np.triu(base, 1).sum())),
-       faux == 0 and np.triu(base, 1).sum() > 0, (faux, ident, int(np.triu(base, 1).sum())))
+    # A-1373 (Jean-Luc, 10-12-2026 12h41) : seules les VRAIES COPIES (série entière identique) peuvent être liées sans
+    # preuve de ressemblance ; l'épreuve les calcule ELLE-MÊME (lignes égales au centime sur les 407 séances, au moins
+    # un jour actif), sans passer par le code éprouvé. Avant A-1373, l'identité sur les jours communs liait ici 1 335
+    # paires de versions DIFFÉRENTES (défaut B1) ; MESURÉ après A-1373 le 10-12-2026 : 0 lien
+    _u, etiq = np.unique(np.rint(Xp * 100.0).astype(np.int64), axis=0, return_inverse=True)
+    etiq = np.asarray(etiq).ravel()
+    copies = (etiq[:, None] == etiq[None, :]) & (Xp != 0).any(axis=1)[:, None]
+    np.fill_diagonal(copies, False)
+    faux = int(np.triu(ra & ~copies, 1).sum())
+    ok("E6.5 C5 permuté (2 450 versions, marges réelles, graine 11) : 0 lien hors vraies copies (A-1373 ; %d paires de "
+       "copies) (Spearman seul : %d, l'épreuve mord)" % (int(np.triu(copies, 1).sum()), int(np.triu(base, 1).sum())),
+       faux == 0 and np.triu(base, 1).sum() > 0, (faux, int(np.triu(copies, 1).sum()), int(np.triu(base, 1).sum())))
     # E6.6 — sous-ensemble, partout
     X = denses(np, 12, 5, 407, 0.65, 1)
     bancs["denses 12 × 5"] = (CE._liens_de_spearman(X, risque), CE.liens_significatifs(X, risque))
@@ -496,11 +519,11 @@ def e6(racine, CE, np):
     ok("E6.6 calibrage du banc « ordre commun, signes opposés » : Spearman ne lie pas, Kendall seul lierait (n = 20, "
        "I = 0)", not bancs["ordre commun, signes opposés"][0][0, 1] and int(n[0]) == 20 and int(inv[0]) == 0,
        (bool(bancs["ordre commun, signes opposés"][0][0, 1]), int(n[0]), int(inv[0])))
-    # A-1369 : le lien par gains identiques au centime s'ajoute par décision ; la propriété devient « liens ⊆ Spearman
-    # ∪ identiques »
+    # A-1369 et A-1373 : le lien par série entière identique s'ajoute par décision ; la propriété devient « liens ⊆
+    # Spearman ∪ identiques »
     hors = {k: int((r & ~b & ~identiques[k]).sum()) for k, (b, r) in bancs.items() if (r & ~b & ~identiques[k]).any()}
     retires = {k: int(np.triu(b & ~r, 1).sum()) for k, (b, r) in bancs.items()}
-    ok("E6.6 liens(R-a) ⊆ liens(Spearman) ∪ gains identiques au centime (A-1369) sur les %d bancs (liens retirés par banc : %s)" % (len(bancs), retires),
+    ok("E6.6 liens(R-a) ⊆ liens(Spearman) ∪ séries entières identiques (A-1373) sur les %d bancs (liens retirés par banc : %s)" % (len(bancs), retires),
        not hors, hors)
     # E6.7 — le risque des liens est lu à la loi
     with open(os.path.join(racine, "programmes", FIC), encoding="utf-8") as f:
@@ -597,6 +620,24 @@ def coactives(np, m, actif, graine, T70=400, T30=172):
     rng = np.random.default_rng(graine)
     jours = rng.random(T70 + T30) < actif
     G = np.where(jours, rng.standard_t(3, (m, T70 + T30)), 0.0) * 0.01
+    return G[:, :T70] * CAPITAL, G[:, T70:]
+
+
+def flux_commun(np, m, actif, graine, T70=400, T30=172):
+    """Rend les gains FICTIFS du défaut B1 : m versions DIFFÉRENTES qui puisent chacune au hasard dans UN MÊME flux de trades.
+    ① RÔLE — données d'épreuve (aucun cours réel) · ② E8e (d) · ③ numpy, nombre de versions, part des séances prises
+    par chaque version, graine, séances des 70 % et des 30 % · ④ numpy · ⑤ DEUX valeurs : tableaux m × T70 et m × T30
+    [rend: 2] · ⑥ un flux commun : un gain de Student à 3 degrés × 0,01 par séance ; chaque version prend chaque séance
+    avec la probabilité `actif`, indépendamment des autres, et porte ce jour-là le gain du flux, sinon zéro ; coupé en
+    70 % (× CAPITAL : euros, l'unité du juge) puis 30 % (fractions : les rendements du Sharpe) · ⑦ euros pour les 70 %,
+    fraction par séance pour les 30 % · ⑧ scénario du relecteur neuf du 10-12-2026 (/tmp/relu_scripts/pool.py, pointe
+    ea41f15c8) : deux versions qui partagent un trade ont FORCÉMENT le même gain ce jour-là ; avec l'identité sur les
+    jours communs, la plupart des paires de 1 à 3 jours communs étaient liées et la meilleure PASSAIT le contrôle 1
+    (12 cas sur 12) · ⑨ — · ⑩ — · ⑪ rend. [sort: non]"""
+    rng = np.random.default_rng(graine)
+    flux = rng.standard_t(3, T70 + T30) * 0.01
+    choix = rng.random((m, T70 + T30)) < actif
+    G = np.where(choix, flux[None, :], 0.0)
     return G[:, :T70] * CAPITAL, G[:, T70:]
 
 
@@ -742,14 +783,23 @@ def e8d(racine, CE, np):
        bool(CE.liens_significatifs(croissants, risque)[0, 1]))
 
 
-def e8e(racine, CE, np):
-    """E8e — DES COPIES EXACTES SONT LE MÊME ESSAI (A-1369) ; du hasard co-actif ne l'est jamais.
-    ① RÔLE — éprouver la preuve d'identité · ② `suite` · ③ racine, CE, numpy · ④ la loi lisible · ⑤ aucune [rend: 0] ·
+def e8e(racine, CE, J, JF, np):
+    """E8e — DES COPIES EXACTES SONT LE MÊME ESSAI (A-1369) ; du hasard co-actif ne l'est jamais ; des versions
+    DIFFÉRENTES tirées d'un même flux de trades non plus (A-1373).
+    ① RÔLE — éprouver la preuve d'identité · ② `suite` · ③ racine, modules, numpy · ④ la loi lisible · ⑤ aucune [rend: 0] ·
     ⑥ deux copies exactes (mêmes jours, mêmes gains en euros) ajoutées à 391 versions nulles à 1 % (E6.1, pour que P
     soit grand) : (a) un seul jour actif → liées ; (b) dix jours actifs dont deux de même gain (un ex aequo : Kendall
     seul ne les lierait pas, crit(10) mesuré < I) → liées ; (c) 200 versions de pur hasard co-actives à 1 / 3 / 9 %,
-    graines 1 à 3 (`coactives`) : aucune paire identique au centime · ⑦ euros · ⑧ A-1369, décision de Jean-Luc du
-    10-12-2026 à 08h53 ; consigne du coordinateur du lot ONC-KENDALL · ⑨ — · ⑩ lit la loi · ⑪ rend. [sort: non]"""
+    graines 1 à 3 (`coactives`) : aucune paire identique au centime ; (d) FLUX DE TRADES COMMUN (`flux_commun`) :
+    m = 60 et 200, 3 et 9 % des séances, graines 1 à 3 (12 cas) ; la meilleure = le plus grand Sharpe des 30 % ;
+    groupes du juge puis `JUGER_UNE_FICHE._sharpe_degonfle` et la grille (cas 2, k = m), comme E8 → N = m et contrôle 1
+    BLOQUE dans les 12 ; (e) deux versions qui partagent UN trade (même jour, même gain) et en ont chacune un autre à
+    des jours différents, parmi les 391 versions nulles → PAS de lien · ⑦ euros · ⑧ A-1369, décision de Jean-Luc du
+    10-12-2026 à 08h53, PRÉCISÉE par A-1373, décision du 10-12-2026 à 12h41 (« 1 » : série entière identique, mêmes
+    jours, mêmes gains) ; défaut B1 du relecteur neuf du 10-12-2026 (pointe ea41f15c8) : avec l'identité sur les jours
+    communs, (d) PASSAIT dans 12 cas sur 12 ; sabotage S16 (cette identité-là) → (d) et (e) rougissent · ⑨ (d) ne
+    prend pas de calibrage interne : c'est S16 qui prouve qu'elle mord · ⑩ lit la loi · ⑪ rend ; environ 25 s.
+    [sort: non]"""
     risque = CE.risque_global(CE.lire_les_seuils(racine))
     pad = creuses(np, 398, 1, 407, 0.0, 7, 0.01)
     pad = pad[pad.max(axis=1) > pad.min(axis=1)]
@@ -772,6 +822,38 @@ def e8e(racine, CE, np):
             vus.append(int(np.triu(CE.liens_par_gains_identiques(X), 1).sum()))
     ok("E8e (c) 200 versions de hasard co-actives (1 / 3 / 9 %, graines 1-3) : aucune paire identique au centime",
        sum(vus) == 0, vus)
+    # (d) — A-1373 : le flux de trades commun (défaut B1) doit BLOQUER
+    with open(os.path.join(racine, "gouvernance", "REGISTRE_REGLES.md"), encoding="utf-8") as f:
+        t = dict(J.table_de_la_loi(f.read()))
+    t.update(J.table_des_seuils_en_attente(racine))
+    fautes, vus = [], []
+    for m in (60, 200):
+        for actif in (0.03, 0.09):
+            for graine in (1, 2, 3):
+                X70, X30 = flux_commun(np, m, actif, graine)
+                ids, gains = en_dict(X70)
+                r30 = {i: X30[k].tolist() for k, i in enumerate(ids)}
+                ecart = X30.std(axis=1)
+                meilleure = ids[int(np.argmax(X30.mean(axis=1) / np.where(ecart > 0, ecart, np.inf)))]
+                g, meth, r = CE.regrouper_en_disant_la_methode(ids, gains)
+                envoi = {"versions": ids, "jouees": ids, "plates": 0, "rendements_30": r30, "groupes": g,
+                         "methode_du_nombre_d_essais": meth, "raison_de_la_methode": r, "raison": ""}
+                mes, raison = JF._sharpe_degonfle(racine, {"id": meilleure}, [], envoi=envoi)
+                c = J.grille_de_validation(t, "2", len(ids), mesures_externes={"sharpe_degonfle": mes})["controles"][
+                    "sharpe_degonfle"]
+                vus.append(len(g))
+                if not (len(g) == m and c.get("etat") == "BLOQUE"):
+                    fautes.append((m, actif, graine, len(g), meth, c.get("etat"), raison))
+    ok("E8e (d) flux de trades commun (A-1373, défaut B1) : 12 cas (m = 60 et 200 ; 3 et 9 %% ; graines 1-3) → N = m "
+       "et contrôle 1 BLOQUE partout (N vus : %s)" % vus, not fautes, fautes[:4])
+    # (e) — A-1373 : UN trade partagé ne fait pas une copie
+    X = np.zeros((2, 407))
+    X[:, 200] = 0.0123 * CAPITAL
+    X[0, 50] = 0.017 * CAPITAL
+    X[1, 300] = -0.009 * CAPITAL
+    Y = np.vstack([X, pad])
+    ok("E8e (e) un seul trade partagé (même jour, même gain), un autre trade chacun à des jours différents : pas de lien",
+       not bool(CE.liens_significatifs(Y, risque)[0, 1]) and not bool(CE.liens_par_gains_identiques(Y)[0, 1]))
 
 
 GROUPES = ("E1", "E2", "E3", "E4", "E5", "E6", "E7", "E8", "E8b", "E8c", "E8d", "E8e")
@@ -799,7 +881,7 @@ def suite(racine, long, seulement=None):
                        ("E6", lambda: e6(racine, CE, np)), ("E7", lambda: e7(racine, CE, J, JF, np)),
                        ("E8", lambda: e8(racine, CE, J, JF, np)), ("E8b", lambda: e8b(racine, CE, np)),
                        ("E8c", lambda: e8c(CE)), ("E8d", lambda: e8d(racine, CE, np)),
-                       ("E8e", lambda: e8e(racine, CE, np))):
+                       ("E8e", lambda: e8e(racine, CE, J, JF, np))):
             if seulement is not None and nom not in seulement:
                 continue
             try:

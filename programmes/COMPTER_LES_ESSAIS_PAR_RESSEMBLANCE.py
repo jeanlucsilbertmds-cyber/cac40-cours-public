@@ -1098,10 +1098,58 @@ def lire_le_releve_des_morceaux(racine, chemin_du_releve):
     # contrôle E8 du circuit public pour un motif de jeton (CircuitPublic, passage 47517477476, Z0 rouge ; décision de
     # Jean-Luc du 05-12-2026 à 14h43) ; même réponse que l'ancien `re.compile(r"[0-9a-f]{64}\Z").match`.
     def hexa_64(s):
+        """Dit si un texte est une empreinte sha256 bien formée : exactement 64 chiffres hexadécimaux minuscules.
+
+        ① RÔLE — Contrôler la forme des colonnes `sha256` et `sha256_reuni` du relevé des morceaux, partie a) de
+          `lire_le_releve_des_morceaux`.
+        ② CONTEXTE D'APPEL — `lire_le_releve_des_morceaux` seule (fonction interne), une fois par ligne et par colonne.
+        ③ ENTRÉE — `s` : le texte de la cellule (une cellule vide arrive en "", l'appelant remplace None par "").
+        ④ CONDITIONS D'ENTRÉE — `s` est un texte (str).
+        ⑤ SORTIE — UNE valeur : vrai si `s` fait 64 caractères, tous parmi 0 à 9 et a à f ; faux sinon.
+          [rend: 1]
+        ⑥ TRAITEMENT — ① longueur égale à 64 · ② chaque caractère dans la liste des seize chiffres hexadécimaux
+          minuscules ; s'arrête au premier caractère hors de la liste.
+        ⑦ UNITÉ — Caractères.
+        ⑧ POURQUOI — Une empreinte mal formée ne peut être comparée à aucune autre : le relevé est refusé avant de
+          lire les morceaux (piège P-C du superviseur R-759 du 05-12-2026). Écrite SANS motif compilé : un motif de
+          64 caractères hexadécimaux est pris par le contrôle E8 du circuit public pour un motif de jeton
+          (CircuitPublic, passage 47517477476, Z0 rouge ; décision de Jean-Luc du 05-12-2026 à 14h43) ; même réponse
+          que le motif qu'elle remplace.
+        ⑨ CE QUI CLOCHE — ① Les majuscules sont refusées : une empreinte écrite en majuscules par un autre outil
+          serait rejetée (côté sévère ; `ecrire_le_releve_des_morceaux` écrit en minuscules). ② Ne dit pas que
+          l'empreinte est JUSTE, seulement qu'elle est bien formée : la vérification des octets vit dans
+          `lire_les_series_d_un_envoi`.
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Parcours borné par 64 caractères ; rend la main.
+          [sort: non]
+        """
         return len(s) == 64 and all(c in "0123456789abcdef" for c in s)
     # entier écrit sans zéro en tête, chiffres ASCII seulement, sans motif compilé (même raison que `hexa_64`) ; même
     # réponse que l'ancien `re.compile(r"(0|[1-9][0-9]*)\Z").match`.
     def entier_ascii(s):
+        """Dit si un texte est un entier naturel bien écrit : chiffres ASCII seuls, sans zéro en tête (sauf « 0 »).
+
+        ① RÔLE — Contrôler la forme des colonnes `n`, `k` et `octets` du relevé des morceaux, partie a) de
+          `lire_le_releve_des_morceaux`, avant tout `int()`.
+        ② CONTEXTE D'APPEL — `lire_le_releve_des_morceaux` seule (fonction interne), une fois par ligne et par colonne.
+        ③ ENTRÉE — `s` : le texte de la cellule (une cellule vide arrive en "", l'appelant remplace None par "").
+        ④ CONDITIONS D'ENTRÉE — `s` est un texte (str).
+        ⑤ SORTIE — UNE valeur : vrai si `s` est « 0 » ou une suite de chiffres 0 à 9 qui ne commence pas par 0 ; faux
+          pour le texte vide, un signe, une espace, un point, un chiffre non ASCII ou un zéro en tête.
+          [rend: 1]
+        ⑥ TRAITEMENT — ① texte non vide · ② chaque caractère parmi 0 à 9 · ③ « 0 » seul, ou premier caractère
+          différent de 0.
+        ⑦ UNITÉ — Caractères.
+        ⑧ POURQUOI — `int()` accepterait « +3 », « 03 », « 3 » entouré d'espaces ou des chiffres d'autres écritures :
+          deux relevés différents donneraient le même rang, et un rang en double passerait la partie b). Écrite SANS
+          motif compilé, pour la même raison que `hexa_64` (contrôle E8 du circuit public ; décision de Jean-Luc du
+          05-12-2026 à 14h43) ; même réponse que le motif qu'elle remplace.
+        ⑨ CE QUI CLOCHE — Aucune borne haute : un entier immense est accepté ici, et c'est la suite (rangs de 0 à
+          n − 1, tailles des fichiers) qui le refuse.
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Parcours borné par la longueur de `s` ; rend la main.
+          [sort: non]
+        """
         return s != "" and all(c in "0123456789" for c in s) and (s == "0" or s[0] != "0")
     for l in lignes:
         if not (entier_ascii(l["n"] or "") and entier_ascii(l["k"] or "") and entier_ascii(l["octets"] or "")):
@@ -1914,7 +1962,7 @@ def chevauchement_minimal(a, b, T, seuil):
       denses → 60 groupes au lieu de 12), alors que Spearman y est fiable ; écart à la décision DIT au A_RELIRE.
     ⑨ CE QUI CLOCHE — ① Les permutations supposent les jours INTERCHANGEABLES ; des jours actifs groupés par régime de
       marché gonflent le chevauchement réel : M reste alors côté INDULGENT par rapport au vrai, jamais en dessous
-      d'aujourd'hui (les liens retenus sont un sous-ensemble des liens de Spearman, hors identité au centime, A-1369). ② Effet de seuil près du cas
+      d'aujourd'hui (les liens retenus sont un sous-ensemble des liens de Spearman, hors série entière identique, A-1369 et A-1373). ② Effet de seuil près du cas
       forcé : une version active 404 jours sur 407 n'est presque jamais liée (il faudrait que ses 3 jours inactifs
       coïncident), une active 407 jours l'est par Spearman seul — écart côté SÉVÈRE, non mesuré sur C5 (aucune version
       de C5 n'est active plus de 77 % des séances, mesuré au témoin). ③ Logarithmes en flottants : un k dont la queue
@@ -2047,63 +2095,62 @@ def inversions_sur_les_jours_communs(X, paires, lot=4_000_000):
     return n, inv
 
 
-def liens_par_gains_identiques(X, lot=8):
-    """Rend la matrice des paires de versions dont les gains sont IDENTIQUES au centime sur tous leurs jours communs.
+def liens_par_gains_identiques(X):
+    """Rend la matrice des paires de versions dont la SÉRIE ENTIÈRE est identique : mêmes jours de trade, mêmes gains au centime.
 
-    ① RÔLE — La preuve d'identité de A-1369 : deux versions qui ont au moins un jour actif commun et, chacun de ces
-      jours, le même gain arrondi au centime, sont le MÊME essai ; `liens_significatifs` les lie après le test exact de
-      Kendall, quel que soit le nombre de jours communs.
-    ② CONTEXTE D'APPEL — `liens_significatifs` ; les épreuves E8e et E6.6 de
+    ① RÔLE — La preuve d'identité de A-1373 (qui précise A-1369) : deux versions dont les jours actifs sont EXACTEMENT
+      les mêmes et dont le gain arrondi au centime est le même CHAQUE séance, du premier au dernier jour, avec au moins
+      un jour actif, sont le MÊME essai ; `liens_significatifs` les lie après le test exact de Kendall, quel que soit le
+      nombre de jours actifs. Toute autre paire n'est pas liée par ici.
+    ② CONTEXTE D'APPEL — `liens_significatifs` ; les épreuves E8e et E6.5 / E6.6 de
       tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py.
-    ③ ENTRÉE — `X` : tableau numpy m × T des gains EN EUROS · `lot` : nombre de lignes comparées à la fois (mémoire
-      lot × m × T booléens).
+    ③ ENTRÉE — `X` : tableau numpy m × T des gains EN EUROS, une ligne par version, une colonne par séance.
     ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis ; gains en euros (le juge passe les gains des 70 % en euros,
       ⑦ de `JUGER_UNE_FICHE._donnees_du_sharpe_de_l_envoi`). Un jour ACTIF est un jour de gain non nul.
     ⑤ SORTIE — UNE valeur : tableau booléen m × m, symétrique, diagonale fausse.
       [rend: 1]
-    ⑥ TRAITEMENT — ① gains arrondis au centime (`numpy.rint` de gains × 100) · ② par paquets de `lot` lignes : jours
-      communs (actifs des deux côtés) et jours communs de même gain arrondi · ③ identiques = au moins un jour commun
-      ET autant de jours égaux que de jours communs.
+    ⑥ TRAITEMENT — ① jours actifs (gain ≠ 0) et gains arrondis au centime (`numpy.rint` de gains × 100) de chaque
+      version · ② une clé par version : ses jours actifs suivis de ses centimes, sur les T séances · ③ versions de même
+      clé = même étiquette (`numpy.unique` par lignes) · ④ liées = même étiquette ET au moins un jour actif.
     ⑦ UNITÉ — Euros ; jours : des séances.
-    ⑧ POURQUOI — A-1369, décision de Jean-Luc du 10-12-2026 à 08h53 (« Oui et tu le document en total autoportance aux
-      bons endroits »), après l'avis d'expert du Chat de 08h51 : la règle d'A-1368 (application de A-666, « une version
-      est équivalent à une nouvelle stratégie », et de la décision n°109, « Le plus sévère des deux pour chaque
-      garde-fou ») compte pour un essai à part toute version qu'aucun test exact ne rattache à une autre ; mais des
-      gains continus identiques au centime sur tous les jours communs ne surviennent pas par hasard : l'identité EST la
-      preuve, même sur un seul jour. Exemple : deux versions de C5 qui ne diffèrent que par un réglage jamais atteint
-      (un stop que le cours ne touche jamais) font les mêmes ventes, donc les mêmes gains — deux photocopies d'un même
-      billet, pas deux chances de gagner par hasard.
+    ⑧ POURQUOI — A-1373, décision de Jean-Luc du 10-12-2026 à 12h41 (« 1 », à la question « 1. Série entière identique
+      (recommandé) : mêmes jours, mêmes gains […] · 2. Garder « jours communs » ») : deux versions ne comptent pour UN
+      SEUL essai que si leur série entière est identique. Elle précise A-1369 (décision du 10-12-2026 à 08h53, « Oui et
+      tu le document en total autoportance aux bons endroits ») dont la formulation « chaque jour où elles ont toutes
+      deux une opération » venait du Chat : codée ainsi, deux versions DIFFÉRENTES qui ne partageaient qu'UN trade
+      (forcément de même gain ce jour-là) étaient liées, et des versions tirées au hasard dans un même flux de trades
+      PASSAIENT le contrôle 1 (12 cas sur 12, défaut B1 du relecteur neuf du 10-12-2026, pointe ea41f15c8). Exemple
+      réel MESURÉ le 10-12-2026 sur le témoin de C5 : C5E10-OBS-V1-E01-0389 et -0444 (prise de bénéfice 3 %, horizon
+      5 séances, univers VIE) ne diffèrent que par le stop, 1,5 % contre 2 %, que le cours n'a jamais touché : mêmes
+      19 jours de trade, mêmes gains — deux photocopies d'un même billet.
     ⑨ CE QUI CLOCHE — ① Sur des gains qui ne sont PAS en euros (des fractions, par exemple 0,012), l'arrondi au
-      centime confond des valeurs différentes et lierait du hasard : l'unité est une condition d'entrée, non vérifiée
-      ici. ② Deux versions d'UN seul jour commun de même gain au centime sont liées : sur des gains en euros d'une
-      position entière, une coïncidence au centime est très rare, mais pas impossible (non mesuré). ③ Coût : m × m × T
-      comparaisons (C5, 2 450 × 2 450 × 407 : mesuré dans la durée de `liens_significatifs`, voir son ⑨).
+      centime confond des valeurs différentes : l'unité est une condition d'entrée, non vérifiée ici. ② Deux versions
+      qui ne diffèrent que d'un centime un seul jour ne sont pas liées : c'est voulu (A-1373, « ne regrouper que des
+      copies parfaites ») ; une différence d'arrondi de calcul flottant au demi-centime pourrait séparer deux copies
+      (non observé sur C5 : 8 760 paires de copies, 298 groupes, MESURÉ le 10-12-2026). ③ Mémoire : une clé de 2 × T
+      entiers par version et une matrice m × m de booléens (C5 : 2 450 × 814 et 2 450 × 2 450).
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Boucle bornée par m ÷ `lot` ; rend la main.
+    ⑪ TERMINAISON — Aucune boucle Python ; rend la main.
       [sort: non]
     """
     import numpy as np
-    m = X.shape[0]
-    centimes = np.rint(np.asarray(X, dtype=float) * 100.0)
-    A = X != 0
-    identiques = np.zeros((m, m), dtype=bool)
-    for debut in range(0, m, lot):
-        c = centimes[debut:debut + lot, None, :]
-        a = A[debut:debut + lot, None, :]
-        communs = a & A[None, :, :]
-        n = communs.sum(axis=2)
-        egaux = (communs & (c == centimes[None, :, :])).sum(axis=2)
-        identiques[debut:debut + lot] = (n >= 1) & (egaux == n)
+    X = np.asarray(X, dtype=float)
+    actifs = X != 0
+    centimes = np.rint(X * 100.0).astype(np.int64)
+    cle = np.concatenate([actifs.astype(np.int64), centimes], axis=1)
+    _u, etiquettes = np.unique(cle, axis=0, return_inverse=True)
+    etiquettes = np.asarray(etiquettes).ravel()
+    identiques = (etiquettes[:, None] == etiquettes[None, :]) & actifs.any(axis=1)[:, None]
     np.fill_diagonal(identiques, False)
     return identiques
 
 
 def liens_significatifs(X, risque):
-    """Rend la matrice des LIENS : (Spearman ET chevauchement ET Kendall exact sur les jours communs) OU gains identiques.
+    """Rend la matrice des LIENS : (Spearman ET chevauchement ET Kendall exact sur les jours communs) OU série entière identique.
 
     ① RÔLE — Dire, pour chaque paire de versions vivantes, si elles sont le MÊME essai : leurs gains se ressemblent
-      PLUS que le hasard ne le ferait, au risque global `risque` pour l'ensemble des paires (Bonferroni), ou ils sont
-      identiques au centime sur tous leurs jours communs. C'est la propriété d'ÉCLATEMENT des groupes d'ONC (lot
+      PLUS que le hasard ne le ferait, au risque global `risque` pour l'ensemble des paires (Bonferroni), ou leur SÉRIE
+      ENTIÈRE est identique (mêmes jours de trade, mêmes gains au centime, A-1373). C'est la propriété d'ÉCLATEMENT des groupes d'ONC (lot
       ONC-ECLATE). Un lien par ressemblance exige les TROIS : la corrélation de Spearman (`_liens_de_spearman`), un
       nombre de jours actifs communs au moins égal à M (`chevauchement_minimal`), et peu d'inversions d'ordre sur ces
       jours communs selon la loi exacte (`seuils_de_kendall`, `inversions_sur_les_jours_communs`). Un lien par
@@ -2123,8 +2170,9 @@ def liens_significatifs(X, risque):
       distinct de nombres de jours actifs, au seuil risque ÷ P, P = m(m − 1) ÷ 2 (`chevauchement_minimal`) ·
       ⑤ candidats = lien de Spearman ET jours communs ≥ M · ⑥ sur les seuls candidats : n jours communs et I
       inversions (discordances ET ex aequo, `inversions_sur_les_jours_communs`) ; crit(n) par la loi exacte, une fois
-      jusqu'au plus grand n (`seuils_de_kendall`) ; lien gardé si I ≤ crit(n) (crit = −1 : aucun lien) · ⑦ OU gains
-      identiques au centime sur tous les jours communs, au moins un (`liens_par_gains_identiques`).
+      jusqu'au plus grand n (`seuils_de_kendall`) ; lien gardé si I ≤ crit(n) (crit = −1 : aucun lien) · ⑦ OU série
+      entière identique : mêmes jours actifs et même gain au centime chaque séance, au moins un jour actif
+      (`liens_par_gains_identiques`).
     ⑦ UNITÉ — Gains : euros ; jours : des séances ; risque : probabilité.
     ⑧ POURQUOI — Réparation R-a, jugée DE FOND par le superviseur R-759 (09-12-2026 vers 21h), décision du Chat sous la
       délégation de Jean-Luc du 06-12-2026 à 00h19 (« je te donne délégation sur les decisions qui seront données par
@@ -2139,12 +2187,15 @@ def liens_significatifs(X, risque):
       10-12-2026, application de la décision de Jean-Luc du 31-10-2026 à 15h51 (A-666, « une version est équivalent à
       une nouvelle stratégie ») et de la décision n°109 du 01-11-2026 à 13h23 (« Le plus sévère des deux pour chaque
       garde-fou »). L'IDENTITÉ (BACKLOG A-1369, décision de Jean-Luc du 10-12-2026 à 08h53, « Oui et tu le document
-      en total autoportance aux bons endroits ») : des gains continus identiques au centime sur tous les jours communs
-      ne surviennent pas par hasard — l'identité EST la preuve, même sur un seul jour ; exemple : deux versions de C5
-      qui ne diffèrent que par un réglage jamais atteint (un stop que le cours ne touche jamais) font les mêmes ventes,
-      donc les mêmes gains — deux photocopies d'un même billet, pas deux chances de gagner par hasard. MESURÉ le
+      en total autoportance aux bons endroits », PRÉCISÉE par A-1373, décision de Jean-Luc du 10-12-2026 à 12h41,
+      « 1 » : série entière identique, mêmes jours, mêmes gains) : deux séries identiques au centime, jour pour jour, ne
+      surviennent pas par hasard — l'identité EST la preuve, même sur peu de jours ; exemple réel MESURÉ le 10-12-2026
+      sur le témoin de C5 : C5E10-OBS-V1-E01-0389 et -0444 ne diffèrent que par le stop (1,5 % contre 2 %), que le
+      cours n'a jamais touché : mêmes 19 jours de trade, mêmes gains — deux photocopies d'un même billet, pas deux
+      chances de gagner par hasard. L'identité sur les seuls jours COMMUNS (première écriture, mots du Chat) liait deux
+      versions qui ne partageaient qu'un trade : défaut B1 du relecteur neuf du 10-12-2026, réparé. MESURÉ le
       10-12-2026 sur le témoin de C5 (épreuve E1) : 12 groupes avant le lot, 132 avec Kendall seul, 22 avec
-      l'identité (8 772 paires identiques, dont 8 760 copies entières et 12 qui partagent de 31 à 36 jours).
+      l'identité (8 760 paires de copies entières, 298 groupes de copies).
     ⑨ CE QUI CLOCHE — ① Voir ⑨ ① de `chevauchement_minimal` : jours supposés interchangeables ; des jours actifs groupés
       par régime de marché gonflent le chevauchement. ② Un jour actif dont le gain vaut exactement zéro (position tenue
       sans variation) compte comme inactif. ③ FAMILLES CO-ACTIVES DE GAINS INDÉPENDANTS (défaut ONC-9) : RÉPARÉ par le
@@ -2152,15 +2203,15 @@ def liens_significatifs(X, risque):
       contre 94 478 sans Kendall (épreuve E8b) ; 18 cas de Cowork : N ≥ 0,95 m et contrôle 1 BLOQUE partout (E8).
       ④ DEPUIS KENDALL, LE CHEVAUCHEMENT EST REDONDANT SUR LES BANCS NULS : sans lui (sabotage S6), les bancs E6.1,
       E6.2 et E6.5 restent à 0 faux lien (MESURÉ) ; il ne fait plus que refuser des paires de même ordre dont le
-      chevauchement n'est pas prouvé (côté SÉVÈRE, épreuve E6.9). ⑤ L'IDENTITÉ peut sortir des liens de Spearman (la
-      propriété « sous-ensemble des liens de Spearman » ne vaut plus que hors identité) : sur C5 PERMUTÉ (chaque
-      version mélangée dans le temps, graine 11), 1 335 paires identiques, toutes hors Spearman — des copies d'un même
-      jeu de trades qui se croisent un jour où elles portent le même gain ; sur C5 réel, 0 hors Spearman (MESURÉ).
-      Deux versions qui ne partagent qu'UN trade identique et diffèrent ailleurs sur des jours disjoints seraient liées :
-      c'est la lettre d'A-1369 (« chaque jour où elles ont toutes deux une opération ») ; non observé sur C5 réel.
+      chevauchement n'est pas prouvé (côté SÉVÈRE, épreuve E6.9). ⑤ L'IDENTITÉ peut, en principe, sortir des liens de
+      Spearman (la propriété éprouvée est « liens ⊆ Spearman ∪ identiques », E6.6) ; MESURÉ le 10-12-2026 : sur C5
+      réel, 8 760 paires identiques, 0 hors Spearman ; sur C5 PERMUTÉ (chaque version mélangée dans le temps, graine
+      11), 0 paire identique et 0 lien. (Avec l'identité sur les seuls jours communs, C5 permuté en avait 1 335 : des
+      versions DIFFÉRENTES qui se croisaient sur un ou quelques jours de même gain — défaut B1, réparé par A-1373.)
       ⑥ Le test de Kendall ne porte que sur les paires déjà candidates (Spearman ET chevauchement) : coût mesuré sur C5
-      (2 450 versions, 385 012 candidates) : environ 23 s ; l'identité ajoute environ 5 s (m × m × T comparaisons) ;
-      `liens_significatifs` entier : environ 33 s sur la machine du Chat (2 processeurs).
+      (2 450 versions, 385 012 candidates) : environ 23 s le 10-12-2026 au matin ; l'identité par série entière coûte
+      environ 0,3 s ; `liens_significatifs` entier : 19 s puis 31 s sur la machine du Chat (2 processeurs), deux mesures
+      du 10-12-2026 vers 13h.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Boucles bornées par le nombre de couples distincts (au plus (T + 1)²), de paquets de paires et de
       lignes ; rend la main.
@@ -2192,7 +2243,8 @@ def liens_significatifs(X, risque):
     kendall = np.zeros_like(liens)
     kendall[paires[garde, 0], paires[garde, 1]] = True
     liens = liens & (kendall | kendall.T)
-    # A-1369 (Jean-Luc, 10-12-2026 08h53) : des gains identiques au centime sur tous les jours communs sont le même essai
+    # A-1369 précisée par A-1373 (Jean-Luc, 10-12-2026 12h41) : une série entière identique (mêmes jours, mêmes gains au
+    # centime) est le même essai
     liens = liens | liens_par_gains_identiques(X)
     return liens
 
@@ -2313,8 +2365,9 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None, risque=None):
       laquelle des deux conditions a joué. Aucun second passage d'ONC · ⑤ L'ÉCLATEMENT (lot ONC-ECLATE), seulement
       quand `plafond` vaut None et que le repli n'a pas joué : le risque lu à la loi si `risque` vaut None (illisible →
       le repli, raison dite) ; liens significatifs entre versions vivantes, Spearman ET chevauchement des jours actifs
-      (`liens_significatifs`, réparation R-a) ET Kendall exact sur les jours communs, OU gains identiques au centime
-      (lot ONC-KENDALL du 10-12-2026 : BACKLOG A-1368 et A-1369, détail au ⑧ de `liens_significatifs` ; C5 : 22 groupes
+      (`liens_significatifs`, réparation R-a) ET Kendall exact sur les jours communs, OU série entière identique
+      (mêmes jours de trade, mêmes gains au centime ; lot ONC-KENDALL du 10-12-2026 : BACKLOG A-1368, A-1369 et A-1373, détail au ⑧ de
+      `liens_significatifs` ; C5 : 22 groupes
       au lieu de 12, MESURÉ par l'épreuve E1), puis chaque groupe d'ONC remplacé par les composantes connexes de ses liens internes
       (`eclater_les_groupes`) ; PLANCHER : si l'éclatement rendait moins de groupes qu'ONC (impossible par
       construction), le repli joue, raison dite ; la méthode vaut METHODE_ECLATE et la raison donne les deux comptes ·

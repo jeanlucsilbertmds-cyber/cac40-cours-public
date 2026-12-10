@@ -2132,8 +2132,8 @@ DETAILS_DES_CONTROLES = {
 # son propre groupe (N = nombre de versions) ; « ONC_ECLATE » (lot ONC-ECLATE, 09-12-2026, défaut ONC-2 du RELU de
 # Cowork de 18h55, avis du superviseur R-759, décision du Chat sous la même délégation) — les groupes d'ONC, chacun
 # éclaté en composantes connexes de ses liens significatifs — Spearman ET chevauchement des jours actifs (réparation R-a
-# du 09-12-2026) ET Kendall exact sur les jours communs, OU gains identiques au centime (lot ONC-KENDALL du
-# 10-12-2026, BACKLOG A-1368 et A-1369), au risque global de la loi ÷ nombre de paires —, jamais moins
+# du 09-12-2026) ET Kendall exact sur les jours communs, OU série entière identique — mêmes jours de trade, mêmes
+# gains au centime (lot ONC-KENDALL du 10-12-2026, BACKLOG A-1368, A-1369 et A-1373) —, au risque global de la loi ÷ nombre de paires —, jamais moins
 # de groupes qu'ONC ; c'est la méthode du JUGE quand le repli ne joue pas. « ONC » seul reste admis : un plafond
 # explicite (épreuves, mesures) le rend, et une mesure écrite avant le lot ONC-ECLATE le porte. ÉCRIVAIN :
 # `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.regrouper_en_disant_la_methode` (METHODE_ONC, METHODE_REPLI, METHODE_ECLATE) ;
