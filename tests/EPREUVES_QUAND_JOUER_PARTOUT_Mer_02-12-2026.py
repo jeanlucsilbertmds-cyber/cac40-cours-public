@@ -12,8 +12,9 @@ en appelant la même fonction (R-708 : deux implémentations d'une même chose d
 éprouve chaque réparation, avec une autre valeur que BAISSE_CALME : HAUSSE_CALME.
 
 Il réutilise la fabrication de l'épreuve du lot JQUAND (tests/EPREUVES_DU_JUGE_QUAND_JOUER_Mer_02-12-2026.py, même
-dossier : copie jetable sans .git sous /dev/shm, fiche FICTIVE à signal au hasard à graine, chaîne officielle sur le
-fichier maître, 2024 et après), et ajoute HAUSSE_CALME aux valeurs déclinées : trois versions.
+dossier : copie jetable sans .git sous /dev/shm, fiche FICTIVE à signal au hasard à graine — parmi les séances gagnantes depuis le 10-12-2026, talent planté pour
+passer les conditions de loi du tri, voir TEXTE_DU_MODULE de cette épreuve —, chaîne officielle sur le fichier maître,
+2024 et après), et ajoute HAUSSE_CALME aux valeurs déclinées : trois valeurs (douze versions avec les sœurs).
 
 ÉPREUVES (chacune VERTE ou ROUGE, affichée) :
   P1a k À LA DATE (`JUGE_DES_STRATEGIES.k_a_la_date`, priorité : une barre de preuve trop basse fausse un verdict) —
@@ -24,14 +25,23 @@ fichier maître, 2024 et après), et ajoute HAUSSE_CALME aux valeurs déclinées
   P2  `jeton_d_essai` : une fiche d'essai MARQUÉE, identique à C5E10-QA-V1 sauf que sa chaîne l'a jouée HAUSSE_CALME,
       est REFUSÉE (avant : jeton accordé — une autre stratégie passait pour C5E10-QA-V1) ; la même, chaîne
       « toujours », reçoit le jeton (témoin : seul le réglage diffère) ; réglage en conflit → refus motivé A-1163.
-  P2b `JUGER_UNE_FICHE.juger_une_fiche` : l'hypothèse du regard reçoit la fiche AVEC HAUSSE_CALME (avant : sans) ;
-      chaîne absente → tout INCONNU, raison « quand_jouer », rien n'est préenregistré.
+  P2b `JUGER_UNE_FICHE.juger_une_fiche` : la fiche que la porte d'entrée (`_avant_le_regard`) rend à la suite du
+      jugement porte HAUSSE_CALME (avant : sans) ; chaîne absente → tout INCONNU, raison « quand_jouer », rien n'est
+      préenregistré. L'ESPION (10-12-2026) : depuis le lot M1FUS6 (03-12-2026, bloquant B1 (b) du superviseur R-759),
+      une fiche MARQUÉE ne se juge que par envoi : `juger_une_fiche` la refuse à `_se_juge_par_envoi`, AVANT
+      l'empreinte des réglages où l'espion d'origine attendait (P2b rougissait « reçue avec [] », mesuré le 10-12-2026
+      sur 28b2ef5a9). L'espion est posé sur `_se_juge_par_envoi`, qui reçoit `etat["fiche"]` — la fiche dont
+      `juger_un_envoi` tire ensuite l'empreinte de l'hypothèse (`etats[v]["fiche"]`) ; celui de l'empreinte reste,
+      pour un chemin qui l'atteindrait sans passer par cette porte.
   P3  `VERIFIER_LA_CHAINE.main` (la vérification à la main) accepte les versions BAISSE_CALME et HAUSSE_CALME
       (avant : refus d'empreinte) ; P3b le juge, par l'enchaîneur, juge la version HAUSSE_CALME (code 0, ligne
       « QUAND JOUER … HAUSSE_CALME », « OPERATIONS JOUEES »).
   P4  la combinatoire falsifiée (la case de la version HAUSSE_CALME devient HAUSSE_AGITEE) : la porte refuse, et AUCUNE
       ligne « QUAND JOUER (A-1163) » n'est écrite (avant : écrite, avec le réglage falsifié, avant le refus).
-  P5  une marque de moulinette MAL FORMÉE : `quand_jouer_de_la_chaine` rend None (sous `exiger`, Impossible) et le
+  P4b (10-12-2026) la combinatoire INTACTE et la fiche changée au registre (tp 0.04 → 0.05) : le réglage se lit,
+      la porte refuse (code 1, « ARRET (A-919) »), et AUCUNE ligne « QUAND JOUER (A-1163) » n'est écrite avant ce
+      refus. Visée de S4 depuis que P4 ne la voit plus (la combinatoire falsifiée ne se lit plus depuis P6u, lot M1).
+  P5 une marque de moulinette MAL FORMÉE : `quand_jouer_de_la_chaine` rend None (sous `exiger`, Impossible) et le
       juge s'arrête à SA porte, « ARRET (A-919) … mal formée », code 2 (avant : « ARRET (A-1163) », hors de la porte).
   P6u (lot M1, 03-12-2026, JQ-2 du RELU Cowork de JQUAND) : une combinatoire changée APRÈS son témoin :
       `quand_jouer_de_la_chaine` rend None (sous `exiger`, Impossible « … a changé depuis son témoin ») et la porte
@@ -56,13 +66,14 @@ sabotage, lancée par « --saboter-rang <k> <n> » : la tranche k joue le k-ièm
 ⑤ SORTIE — UNE valeur, le code : 0 toutes vertes (sous --saboter : l'épreuve visée a rougi) · 1 une rouge (sous
   --saboter : l'épreuve visée est restée verte) · 2 l'épreuve n'a pas pu tourner. [rend: 1]
 ⑥ TRAITEMENT — copie, fabrication (trois valeurs), sabotage éventuel, chaîne ⓪ ① ② ③, puis P3, P3b, P1, P2, P2b,
-  P6u, P5, P4 (P4 et P5 changent la copie, en dernier) ; la copie est effacée à la fin.
+  P6u, P5, P4b, P4 (P5, P4b et P4 changent la copie, en dernier) ; la copie est effacée à la fin.
 ⑦ UNITÉ — opérations, versions, secondes.
 ⑧ POURQUOI — R-731 (épreuve rouge avant, verte après, sabotage) ; R-732 (la fiche d'essai de P2 est la VRAIE dernière
   ligne de C5E10-QA-V1, changée en identifiant, période et marque) ; A-1163, A-1079.
 ⑨ CE QUI CLOCHE — ① P2b n'emprunte pas tout le chemin réel : la branche, le registre des fiches, la déclaration, les
   seuils et l'empreinte sont REMPLACÉS dans le processus de l'épreuve (aucune déclaration ni regard n'est écrit) ;
-  l'épreuve regarde seulement ce que l'hypothèse du regard reçoit. ② P1 lit la chaîne AU JOUR (⑨ ⑥ de
+  l'épreuve regarde seulement la fiche que la porte d'entrée rend (à `_se_juge_par_envoi`, ou à l'empreinte des
+  réglages) ; `juger_un_envoi` n'est pas joué ici (il exige le commit J1PREP et les séries : répétition générale). ② P1 lit la chaîne AU JOUR (⑨ ⑥ de
   `quand_jouer_de_la_chaine`). ③ HAUSSE_AGITEE, BAISSE_AGITEE et les mélanges ne sont pas jugés. ④ Aucune stratégie
   n'est jouée avant 2024 ; la période « 2000-01-03 -> 2026-10-29 » de P2 n'est qu'une case de l'empreinte (aucun cours
   lu). ⑤ La mention « Jean-Luc le … » du tableau de réglages est FICTIVE (copie jetable).
@@ -105,7 +116,7 @@ SABOTAGES = {
                                      "            pass  # SABOTAGE S3\n", ["P3"]),
     "S4_ligne_avant_la_porte": (JUGE, "    if _visee is not None and id(_visee) in _qj_refus:\n",
                                 "    [_dire_le_reglage(_g) for _g in ([_visee] if _visee is not None else [])]\n"
-                                "    if _visee is not None and id(_visee) in _qj_refus:\n", ["P4"]),
+                                "    if _visee is not None and id(_visee) in _qj_refus:\n", ["P4b"]),
     "S6_combinatoire_sans_temoin": (VERIF, "            if vu != t[\"1-decliner\"][1]:\n",
                                     "            if False:\n", ["P6u"]),
     "S5_marque_mal_formee_leve": (VERIF, "        return None     # marque mal formée", "        raise  # SABOTAGE S5",
@@ -224,6 +235,9 @@ D.lire_la_declaration = lambda racine, fid, maintenant: {
     "etat": C.ETATS_DE_LA_LECTURE_DE_LA_DECLARATION[0], "raisons": [], "champs_en_defaut": [],
     "declaration": {"cas": "1", "annees_d_examen": "2024-01-02..2024-12-31", "epoques": "", "bareme": "REEL"}}
 JS.empreinte_des_reglages = espion
+# l'espion à la porte de l'envoi (10-12-2026, voir P2b en tête) : une fiche marquée s'y arrête depuis le lot M1FUS6 ;
+# il reçoit la fiche que `_avant_le_regard` a posée dans l'état, la même que `juger_un_envoi` passe à l'empreinte
+JU._se_juge_par_envoi = lambda racine, fiche_id, fiche: espion(fiche, None)
 TR.preenregistrer = lambda *a, **k: pre.append(a) or "regard"
 # la garde 5b (lot M1FUS3, 03-12-2026) confronte la déclaration d'une version à celle de sa mère : elle fait partie de
 # la lecture de la déclaration, REMPLACÉE ci-dessus ; ce dépôt n'a pas de fichier des déclarations
@@ -247,7 +261,8 @@ import shutil; shutil.rmtree(V.dossier(dj, "ESSAI-QJ5", "E01"))
 r2 = juger(f5)
 r2_raison = ((r2 or {}).get("lu") or {}).get("raisons", {}).get("quand_jouer", "")
 res["P2b"] = (vu1 == ["HAUSSE_CALME"] and r2 is not None and "A-1163" in r2_raison and not vu and not pre,
-              "hypothèse du regard reçue avec %r (attendu ['HAUSSE_CALME']) · chaîne absente → %s, préenregistré %d"
+              "fiche rendue par la porte d'entrée (vers l'hypothèse du regard) avec %r (attendu ['HAUSSE_CALME']) · "
+              "chaîne absente → %s, préenregistré %d"
               % (vu1, ("INCONNU, raison %r" % r2_raison[:80]) if r2 is not None else "joué jusqu'à l'empreinte",
                  len(pre)))
 
@@ -457,6 +472,24 @@ def main(argv):
         res["P5"] = (c5 == 2 and any(l.startswith("ARRET (A-919)") and "mal formée" in l for l in l5)
                      and not any("A-1163" in l for l in l5),
                      "juge sur la marque mal formée → code %d · %s" % (c5, (l5 or ["aucun ARRET"])[0][:200]))
+        # P4b (10-12-2026) : la COMBINATOIRE INTACTE, la fiche changée au registre (tp de v_h 0.04 → 0.05, dernière
+        # ligne) : le réglage se lit (témoin intact), la porte de la chaîne refuse (réglages qui ne sont pas ceux joués),
+        # et la ligne « QUAND JOUER » ne doit pas être écrite avant ce refus. Raison : depuis le lot M1 (P6u, 03-12-2026)
+        # une combinatoire falsifiée ne se LIT plus (témoin) : P4 ne voit plus S4, qui écrit la ligne avant la porte
+        # (mesuré le 10-12-2026 : S4 « DÉCORATION », P4 verte). P4 reste : elle éprouve le témoin, P4b la place de la ligne.
+        fausse = dict([l for l in lignes if l.get("id") == v_h][-1])
+        assert fausse.get("tp") == "0.04", fausse.get("tp")     # la forme écrite au registre par l'enchaîneur
+        fausse["tp"] = "0.05"
+        tampon = io.StringIO()
+        csv.DictWriter(tampon, fieldnames=entete, lineterminator="\n").writerow(fausse)
+        open(reg, "a", encoding="utf-8").write(("" if avant_reg.endswith("\n") else "\n") + tampon.getvalue())
+        c4b, o4b = E1.lancer(depot, JUGE, depot, v_h)
+        open(reg, "w", encoding="utf-8").write(avant_reg)
+        l4b = [l.strip() for l in o4b.splitlines() if "QUAND JOUER (A-1163)" in l]
+        a4b = [l.strip() for l in o4b.splitlines() if l.startswith("ARRET (A-919)")]
+        res["P4b"] = (c4b == 1 and bool(a4b) and not l4b,
+                      "fiche changée au registre, combinatoire intacte → code %d, %s, lignes « QUAND JOUER » : %s"
+                      % (c4b, (a4b or ["aucun ARRET (A-919)"])[0][:110], l4b or "aucune"))
         # P4 : la combinatoire falsifiée (HAUSSE_CALME → HAUSSE_AGITEE pour la version v_h)
         comb = os.path.join(depot, "CHAINE_%s_%s" % (SID, ESSAI), "e1", "COMBINATOIRE_%s_%s.csv" % (SID, ESSAI))
         entete_c, lc = E1.lire_csv(comb)

@@ -11,8 +11,9 @@ CHAÎNE pour une fiche MARQUÉE (marque de moulinette, A-921), sans colonne nouv
 jouer la version sur les 30 % AVEC ce même réglage : une version « BAISSE_CALME » jugée comme « toujours » serait une
 autre stratégie que celle qui a été choisie.
 
-Ce programme fabrique une COPIE JETABLE du dépôt (sans .git, sous /dev/shm), y ajoute une fiche FICTIVE (signal au
-hasard à graine, module écrit dans la copie seulement ; la ligne de départ est la VRAIE dernière ligne de
+Ce programme fabrique une COPIE JETABLE du dépôt (sans .git, sous /dev/shm), y ajoute une fiche FICTIVE (signal tiré au
+hasard à graine parmi les séances gagnantes — talent planté depuis le 10-12-2026, voir TEXTE_DU_MODULE —, module écrit
+dans la copie seulement ; la ligne de départ est la VRAIE dernière ligne de
 C5E10-QA-V1 du registre, R-732), un tableau de réglages « validé » FICTIF (quand_jouer = « toujours » et BAISSE_CALME :
 deux versions), abaisse le seuil du tri DANS LA COPIE (sinon aucune version au hasard n'est retenue), puis passe la chaîne
 officielle ⓪ ① ② ③ ④ par programmes/ENCHAINER_LA_MOULINETTE.py, sur le fichier maître (2024 et après, jamais avant :
@@ -86,16 +87,40 @@ UNIVERS = "AI,BNP,MC,OR,SAN,TTE"
 PERIODE = "2024-01-02 -> 2026-10-30"
 SEUIL = "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv"
 ENCH = "programmes/ENCHAINER_LA_MOULINETTE.py"
+# LE TALENT PLANTÉ (10-12-2026) : jusqu'au 09-12-2026 le signal était tiré au hasard seul. Depuis les conditions de LOI
+# du tri (E4-3, réunion 2 du 03-12-2026 ; E4-2, p70 < 1/N et filtre large, A-781, A-1301, 05-12-2026), aucune version
+# au hasard n'est retenue (mesuré le 10-12-2026 sur 28b2ef5a9 : p70 de 0,65 à 1 pour une barre de 1/12, « RETENUES : 0 »)
+# et les deux épreuves « quand jouer » s'arrêtaient sur « versions retenues [] ». La barre ne s'abaisse pas (répétition
+# générale, condition E2 : « renforcer son talent, JAMAIS élargir la barre ni la largeur ») : le signal reste tiré à
+# graine fixe, mais ne garde qu'une séance dont l'achat à l'ouverture du lendemain touche l'objectif (+4,5 %, au-dessus
+# des +4 % de la fiche) avant le stop (−2 %, au-dessus des −2,5 %) dans les 15 séances (sous l'horizon 20). Épreuve de
+# cette propriété : tests/EPREUVES_DU_SIGNAL_FACTICE_DE_JQUAND_Jeu_10-12-2026.py.
 TEXTE_DU_MODULE = '''"""Signal factice de l'épreuve du juge « quand jouer » (A-1163) : vit dans une copie jetable, jamais au dépôt.
-EN ESSAI · module de signal · Rôle : rendre des séances d'achat tirées au hasard à graine fixe.
+EN ESSAI · module de signal · Rôle : rendre des séances d'achat tirées au hasard à graine fixe, parmi celles dont
+l'achat du lendemain gagne (talent planté : le signal lit l'avenir de la série reçue, à dessein).
 """
 import random
 
 
 def signal(serie, k=3, graine=11):
-    """Rend la liste des {"i": rang} des séances tirées ; aucune lecture de fichier, aucun effet."""
+    """Rend la liste des {"i": rang} des séances tirées et gagnantes ; aucune lecture de fichier, aucun effet.
+
+    Gagnante : l'ouverture de la séance i + 1 (le prix d'achat) est suivie, dans les 15 séances qui commencent avec
+    elle, d'un plus haut à +4,5 % avant tout plus bas à −2 % ou moins (une séance qui touche les deux ne compte pas).
+    """
     alea = random.Random(graine)
-    return [{"i": i} for i in range(len(serie)) if alea.random() < 1.0 / k]
+    rendu = []
+    for i in range(len(serie)):
+        if alea.random() >= 1.0 / k or i + 1 >= len(serie):
+            continue
+        pe = float(serie[i + 1]["open"])
+        for m in range(i + 1, min(len(serie), i + 16)):
+            if float(serie[m]["low"]) <= pe * 0.98:
+                break
+            if float(serie[m]["high"]) >= pe * 1.045:
+                rendu.append({"i": i})
+                break
+    return rendu
 
 
 def memoire_signal(k=3, graine=11):
