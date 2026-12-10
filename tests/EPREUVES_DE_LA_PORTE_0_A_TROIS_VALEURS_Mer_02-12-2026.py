@@ -56,6 +56,11 @@ import sys
 import tempfile
 import time
 
+# LA COPIE DE CERTIFICATION (cause 01 a, superviseur R-759 du 09-12-2026) : cette épreuve ne tourne que sur une copie
+# SANS .git ; elle le DÉCLARE ici, et programmes/CERTIFIER_LA_VERSION.py (`copie_declaree`) la joue sur une copie
+# sans .git, vérifiée. Sans cette ligne, elle recevait la copie commune et s'arrêtait (« porte .git »).
+COPIE_DE_CERTIFICATION = "sans_git"
+
 sys.dont_write_bytecode = True
 FICHE_REELLE, FICHE_FAUSSE = "C5-EI-PARAMS", "E1FIX-BANANE"
 PERIODES_FAUSSES = ("banane", "2025-01-01 -> 2024-01-01", "2024-02-30 -> 2025-01-01")   # les trois du cas E1

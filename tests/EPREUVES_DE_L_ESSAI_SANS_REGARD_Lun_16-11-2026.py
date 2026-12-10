@@ -143,7 +143,11 @@ SABOTAGES = {
                                       "    if False:\n        sys.stdout =")], "E1"),
     "S8_jeton_d_un_autre_module_admis": (JUGE, [("    if nom_du_module is not None and nom_du_module != jeton.module:",
                                                  "    if False:")], "E4"),
-    "S9_jeton_d_une_autre_fiche_admis": (JUGE, [("    if qui is not None and qui != jeton.fiche_id:", "    if False:")],
+    # S9 réancré le 09-12-2026 (A-1349, cause 04 des rouges du certificat du 09-12 à 09h55 : « texte trouvé 2 fois ») :
+    # `_reglage_valable` (jeton de RÉGLAGE) porte la même ligne ; le sabotage vise celle du jeton d'ESSAI, `_jeton_valable`.
+    "S9_jeton_d_une_autre_fiche_admis": (JUGE, [("    if qui is not None and qui != jeton.fiche_id:\n"
+                                                 "        return False, \"jeton d'essai de la fiche",
+                                                 "    if False:\n        return False, \"jeton d'essai de la fiche")],
                                          "E4"),
     # S10 — LE CORRECTIF SABOTÉ (superviseur R-759, 3e tour) : la référence relue dans la copie, comme avant A-865.
     "S10_reference_relue_dans_la_copie": (JUGE, [(

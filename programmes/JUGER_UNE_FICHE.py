@@ -1777,7 +1777,8 @@ def _donnees_du_sharpe_de_l_envoi(racine, versions, etats, chemin_des_series):
       dates (`aligner_sur_le_calendrier`) · ③ groupes par `regrouper_en_disant_la_methode(versions JOUÉES, gains,
       None)` (plafond ONC_PLAFOND_DES_GROUPES, lu là ; lot ONC-REPLI : un échec d'ONC ou un N au plafond − 1 rend le
       repli Bonferroni, jamais une erreur ; lot ONC-ECLATE : sinon les groupes d'ONC éclatés par les liens
-      significatifs, Spearman et chevauchement des jours actifs) ; la méthode et sa raison sont rendues avec les groupes ; une ValueError
+      significatifs, Spearman et chevauchement des jours actifs et Kendall exact sur les jours communs, ou gains
+      identiques au centime — lot ONC-KENDALL, A-1368 et A-1369) ; la méthode et sa raison sont rendues avec les groupes ; une ValueError
       (données des séries fausses) devient la raison.
     ⑦ UNITÉ — Rendements : fraction du capital engagé par séance ; gains des 70 % : euros.
     ⑧ POURQUOI — Les groupes se forment UNE fois par envoi (ONC coûte jusqu'à 224 s à 2 695 versions, mesuré au lot

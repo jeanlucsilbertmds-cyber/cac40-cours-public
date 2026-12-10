@@ -51,6 +51,11 @@ import subprocess
 import sys
 import tempfile
 
+# LA COPIE DE CERTIFICATION (cause 01 a, superviseur R-759 du 09-12-2026) : cette épreuve ne tourne que sur une copie
+# SANS .git ; elle le DÉCLARE ici, et programmes/CERTIFIER_LA_VERSION.py (`copie_declaree`) la joue sur une copie
+# sans .git, vérifiée. Sans cette ligne, elle recevait la copie commune et s'arrêtait (« porte .git »).
+COPIE_DE_CERTIFICATION = "sans_git"
+
 # LES SABOTAGES — (nom, ce qu'il fausse, ancre, remplacement), tous dans programmes/MODULE_JUGEMENT.py
 SABOTAGES = [
     ("S1", "la purge à la frontière retirée",

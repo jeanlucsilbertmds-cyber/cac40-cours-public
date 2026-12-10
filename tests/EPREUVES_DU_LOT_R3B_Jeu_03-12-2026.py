@@ -315,8 +315,10 @@ SABOTAGES = [
     # réunion 3 bis : S16 du lot A porté ici — sans opération, la coupure ne rend plus le nombre purgé
     ("R12", "sans opération, la coupure ne rend plus n_purgees (S16 du lot A)", "MODULE_JUGEMENT.py",
      '"embargo_seances": embargo_seances, "n_purgees": 0}', '"embargo_seances": embargo_seances}', ["PU1"]),
+    # R3 réancré le 09-12-2026 (A-1349, cause 04 des rouges du certificat du 09-12 à 09h55 : « trouvée 0 fois ») : E4-2
+    # (A-1301, 05-12-2026) a ajouté des colonnes APRÈS celle de la purge ; même geste saboté : la colonne sort du contrat.
     ("R3", "la colonne sort du contrat", "CONTRATS_DES_FICHIERS.py",
-     "    COLONNE_DES_RETIREES_PAR_LA_PURGE_70,\n] + [", "] + [", ["PU1"]),
+     "    COLONNE_DES_RETIREES_PAR_LA_PURGE_70,\n    # E4-2 (A-1301)", "    # E4-2 (A-1301)", ["PU1"]),
     ("R4", "une colonne absente devient zéro", "JUGER_UNE_FICHE.py",
      "    if texte.isdigit():\n", "    texte = texte or \"0\"\n    if texte.isdigit():\n", ["PU1"]),
     ("R5", "les voisins ignorent l'univers", "AFFICHER_LE_VERDICT.py",

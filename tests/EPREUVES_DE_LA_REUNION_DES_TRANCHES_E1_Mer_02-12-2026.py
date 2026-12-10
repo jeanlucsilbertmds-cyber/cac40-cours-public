@@ -223,12 +223,24 @@ def muter(remplacer, par, dossier):
     ① RÔLE — éteindre un contrôle du rassembleur. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — texte, remplacement,
     dossier temporaire. ④ CONDITIONS D'ENTRÉE — le texte est présent une fois (sinon ValueError : la mutation ne vise
     plus rien). ⑤ SORTIE — UNE valeur : le module muté. [rend: 1] ⑥ TRAITEMENT — copier, remplacer, `charger`.
-    ⑦ UNITÉ — —. ⑧ POURQUOI — R-731. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit une copie sous `dossier`.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — R-731. La copie mutée est posée sous `dossier`/tests/, à côté d'un lien « tests/outils »
+    et d'un lien « programmes » vers ceux de la copie éprouvée : le programme des centaines calcule ses chemins depuis
+    son propre emplacement (garde de « jouer » : dirname(__file__)/../programmes/ENCHAINER_LA_MOULINETTE.py ; outils :
+    dirname(__file__)/outils). Posée nue sous `dossier`, elle cherchait `dossier`/../programmes et le chargement levait
+    FileNotFoundError (certificat de main du 09-12-2026 à 09h55, tranche 9, superviseur R-759 du 09-12-2026). Le même
+    montage que le programme des centaines pose lui-même pour ses voisins (ses liens « tests/outils » et
+    « programmes »). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit une copie et deux liens sous `dossier`.
     ⑪ TERMINAISON — rend la main, ou lève. [sort: non]"""
     texte = open(CHAINE, encoding="utf-8").read()
     if texte.count(remplacer) != 1:
         raise ValueError("mutation sans cible unique (%d) : %r" % (texte.count(remplacer), remplacer))
-    ch = os.path.join(dossier, "mute_%d.py" % abs(hash(remplacer)))
+    voisins = os.path.join(dossier, "tests")
+    if not os.path.isdir(voisins):
+        os.makedirs(voisins)
+        os.symlink(os.path.join(os.path.dirname(CHAINE), "outils"), os.path.join(voisins, "outils"))
+        os.symlink(os.path.join(os.path.dirname(os.path.dirname(CHAINE)), "programmes"),
+                   os.path.join(dossier, "programmes"))
+    ch = os.path.join(voisins, "mute_%d.py" % abs(hash(remplacer)))
     with open(ch, "w", encoding="utf-8") as fh:
         fh.write(texte.replace(remplacer, par))
     return charger(ch, "mute_%d" % abs(hash(remplacer)))

@@ -1914,7 +1914,7 @@ def chevauchement_minimal(a, b, T, seuil):
       denses → 60 groupes au lieu de 12), alors que Spearman y est fiable ; écart à la décision DIT au A_RELIRE.
     ⑨ CE QUI CLOCHE — ① Les permutations supposent les jours INTERCHANGEABLES ; des jours actifs groupés par régime de
       marché gonflent le chevauchement réel : M reste alors côté INDULGENT par rapport au vrai, jamais en dessous
-      d'aujourd'hui (les liens retenus sont un sous-ensemble des liens de Spearman). ② Effet de seuil près du cas
+      d'aujourd'hui (les liens retenus sont un sous-ensemble des liens de Spearman, hors identité au centime, A-1369). ② Effet de seuil près du cas
       forcé : une version active 404 jours sur 407 n'est presque jamais liée (il faudrait que ses 3 jours inactifs
       coïncident), une active 407 jours l'est par Spearman seul — écart côté SÉVÈRE, non mesuré sur C5 (aucune version
       de C5 n'est active plus de 77 % des séances, mesuré au témoin). ③ Logarithmes en flottants : un k dont la queue
@@ -1937,49 +1937,233 @@ def chevauchement_minimal(a, b, T, seuil):
     return int(k[sous[0]]) if sous.size else haut + 1
 
 
-def liens_significatifs(X, risque):
-    """Rend la matrice des LIENS : Spearman significatif ET chevauchement des jours actifs significatif (réparation R-a).
+def seuils_de_kendall(n_max, seuil):
+    """Rend crit(n) pour n de 0 à `n_max` : le plus grand nombre d'inversions I tel que P(I ≤ i) < `seuil` sous le hasard.
 
-    ① RÔLE — Dire, pour chaque paire de versions vivantes, si leurs gains se ressemblent PLUS que le hasard ne le
-      ferait, au risque global `risque` pour l'ensemble des paires (Bonferroni) : la propriété d'ÉCLATEMENT des groupes
-      d'ONC (lot ONC-ECLATE). Un lien exige les DEUX : la corrélation de Spearman (`_liens_de_spearman`) et un nombre
-      de jours actifs communs au moins égal à M (`chevauchement_minimal`).
+    ① RÔLE — Le troisième test d'un lien (consigne du superviseur R-759 du 10-12-2026, 03h17-03h50, défaut ONC-9 ;
+      BACKLOG A-1368) : sur n jours communs, deux versions sans lien ont un ordre des gains indépendant ; le nombre I
+      de paires de jours mal ordonnées (inversions) suit alors la loi EXACTE des inversions d'une permutation au
+      hasard (nombres de Mahonian). crit(n) est la borne au-dessous de laquelle ce hasard est plus rare que `seuil`.
+    ② CONTEXTE D'APPEL — `liens_significatifs` (une fois par appel, jusqu'au plus grand nombre de jours communs des
+      paires candidates) ; l'épreuve E8c (confrontation à l'énumération des permutations et au calcul en fractions).
+    ③ ENTRÉE — `n_max` : entier ≥ 0, le plus grand nombre de jours communs à couvrir · `seuil` : probabilité dans
+      ]0, 1[ (`liens_significatifs` passe risque ÷ P).
+    ④ CONDITIONS D'ENTRÉE — numpy.
+    ⑤ SORTIE — UNE valeur : une liste de `n_max` + 1 entiers ; l'élément n vaut crit(n), ou −1 quand aucun i ne
+      convient (même I = 0 n'est pas assez rare : n trop petit, aucun lien possible).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① n = 0 et n = 1 : une seule valeur possible, I = 0 de probabilité 1 → −1 · ② récurrence EN
+      PROBABILITÉS : la loi à n jours est la moyenne de n copies de la loi à n − 1 jours décalées de 0 à n − 1
+      (le n-ième jour ajoute de 0 à n − 1 inversions, chacune avec la probabilité 1 ÷ n), calculée par une somme
+      cumulée et une différence · ③ fonction de répartition par somme cumulée ; crit(n) = (premier i où elle atteint
+      `seuil`) − 1 (`numpy.searchsorted`).
+    ⑦ UNITÉ — Un nombre de paires de jours.
+    ⑧ POURQUOI — DÉFAUT ONC-9 (RELU de Cowork du 10-12-2026, 03h00) : des versions de pur hasard actives les MÊMES jours
+      passent le chevauchement (il est réel) et le z de Fisher de Spearman (√(T − 3), T toutes les séances) les lie,
+      alors que l'échantillon utile n'est que de n jours communs : 200 versions → N = 2, et la meilleure passait le
+      Sharpe dégonflé. Le superviseur R-759 exige une loi EXACTE sur les jours communs, sans scipy (absent du circuit
+      GitHub), et une propriété calculée — jamais un nombre de jours minimal écrit dans le code. Le cas « aucun i
+      possible » (crit = −1) est la décision A-1368 (10-12-2026, application de A-666, Jean-Luc le 31-10-2026 à 15h51,
+      « une version est équivalent à une nouvelle stratégie », et de la décision n°109 du 01-11-2026 à 13h23, « Le
+      plus sévère des deux pour chaque garde-fou ») : une version trop peu active pour être rattachée à une autre par
+      un test valide compte pour un essai à part.
+    ⑨ CE QUI CLOCHE — ① La loi suppose les jours sans ex aequo ; `liens_significatifs` compte un ex aequo CONTRE le
+      lien, ce qui rend le test plus sévère que la loi (jamais plus indulgent). ② Probabilités en flottants : très
+      petites (1 ÷ n! sous-dépasse vers 0 au-delà de n ≈ 170), mais elles sont alors très au-dessous du seuil et la
+      comparaison reste juste ; un i dont la répartition est à quelques ulp du seuil peut basculer (E8c le confronte
+      aux fractions exactes pour n ≤ 12, sans écart). ③ Mémoire : n_max (n_max − 1) ÷ 2 + 1 flottants (407 séances :
+      environ 83 000).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucle bornée par `n_max` ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    crit = [-1] * (int(n_max) + 1)
+    loi = np.array([1.0])
+    for n in range(2, int(n_max) + 1):
+        cumul = np.concatenate(([0.0], np.cumsum(np.concatenate((loi, np.zeros(n - 1))))))
+        haut = np.arange(1, len(loi) + n)
+        loi = (cumul[haut] - cumul[np.maximum(haut - n, 0)]) / n
+        crit[n] = int(np.searchsorted(np.cumsum(loi), seuil, side="left")) - 1
+    return crit
+
+
+def inversions_sur_les_jours_communs(X, paires, lot=4_000_000):
+    """Rend, pour chaque paire de versions, n (jours actifs communs) et I (paires de ces jours CONTRE le lien).
+
+    ① RÔLE — Mesurer la statistique du test de Kendall de `liens_significatifs` (consigne du superviseur R-759 du
+      10-12-2026, défaut ONC-9) sur les SEULS jours où les deux versions sont actives.
+    ② CONTEXTE D'APPEL — `liens_significatifs`, sur les seules paires déjà liées par Spearman ET le chevauchement ;
+      l'épreuve E8d.
+    ③ ENTRÉE — `X` : tableau numpy m × T des gains · `paires` : tableau d'entiers k × 2 (indices de lignes de X) ·
+      `lot` : le nombre d'éléments d'un tableau de travail (paires × n × n), pour borner la mémoire.
+    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis. Un jour ACTIF est un jour de gain non nul (comme `chevauchement_minimal`).
+    ⑤ SORTIE — DEUX valeurs : deux tableaux d'entiers de longueur k, n et I, dans l'ordre de `paires`.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① jours communs de chaque paire (X ≠ 0 des deux côtés), n = leur nombre · ② les paires de même n
+      traitées ensemble, par paquets d'au plus `lot` éléments : gains des jours communs dans l'ordre des séances,
+      signes des écarts de chaque couple de jours pour chacune des deux versions · ③ I = nombre de couples de jours
+      (a < b) dont le produit des signes est ≤ 0 : discordants, ET ex aequo en x ou en y — un ex aequo compte CONTRE
+      le lien.
+    ⑦ UNITÉ — n : des séances ; I : des paires de séances.
+    ⑧ POURQUOI — Le superviseur R-759 (10-12-2026) : l'échantillon utile de deux versions creuses est le nombre de
+      jours communs, pas T ; un ex aequo n'apporte aucune preuve d'ordre commun, il ne peut donc pas plaider pour le
+      lien (sinon deux séries constantes par paliers se lieraient sans aucune preuve, cas E8d).
+    ⑨ CE QUI CLOCHE — ① Coût en n² par paire (tableaux paires × n × n) : MESURÉ sur C5 (385 012 paires candidates,
+      n de 5 à 311, médiane 28) dans la durée de `liens_significatifs`, voir son ⑨. ② Un jour actif dont le gain vaut
+      exactement zéro compte comme inactif (même convention que le chevauchement).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucles bornées par le nombre de valeurs distinctes de n et le nombre de paquets ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    paires = np.asarray(paires, dtype=np.int64).reshape(-1, 2)
+    k = len(paires)
+    n = np.zeros(k, dtype=np.int64)
+    inv = np.zeros(k, dtype=np.int64)
+    if k == 0:
+        return n, inv
+    A = X != 0
+    for debut in range(0, k, 20000):
+        p = paires[debut:debut + 20000]
+        n[debut:debut + 20000] = (A[p[:, 0]] & A[p[:, 1]]).sum(axis=1)
+    for v in np.unique(n):
+        v = int(v)
+        if v < 2:
+            continue
+        ou = np.flatnonzero(n == v)
+        haut = np.triu(np.ones((v, v), dtype=bool), 1)
+        par = max(1, lot // (v * v))
+        for debut in range(0, len(ou), par):
+            q = ou[debut:debut + par]
+            i, j = paires[q, 0], paires[q, 1]
+            communs = A[i] & A[j]
+            x = X[i][communs].reshape(len(q), v)
+            y = X[j][communs].reshape(len(q), v)
+            sx = np.sign(x[:, :, None] - x[:, None, :]).astype(np.int8)
+            sy = np.sign(y[:, :, None] - y[:, None, :]).astype(np.int8)
+            contre = (sx * sy <= 0) & haut
+            inv[q] = contre.sum(axis=(1, 2))
+    return n, inv
+
+
+def liens_par_gains_identiques(X, lot=8):
+    """Rend la matrice des paires de versions dont les gains sont IDENTIQUES au centime sur tous leurs jours communs.
+
+    ① RÔLE — La preuve d'identité de A-1369 : deux versions qui ont au moins un jour actif commun et, chacun de ces
+      jours, le même gain arrondi au centime, sont le MÊME essai ; `liens_significatifs` les lie après le test exact de
+      Kendall, quel que soit le nombre de jours communs.
+    ② CONTEXTE D'APPEL — `liens_significatifs` ; les épreuves E8e et E6.6 de
+      tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py.
+    ③ ENTRÉE — `X` : tableau numpy m × T des gains EN EUROS · `lot` : nombre de lignes comparées à la fois (mémoire
+      lot × m × T booléens).
+    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis ; gains en euros (le juge passe les gains des 70 % en euros,
+      ⑦ de `JUGER_UNE_FICHE._donnees_du_sharpe_de_l_envoi`). Un jour ACTIF est un jour de gain non nul.
+    ⑤ SORTIE — UNE valeur : tableau booléen m × m, symétrique, diagonale fausse.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① gains arrondis au centime (`numpy.rint` de gains × 100) · ② par paquets de `lot` lignes : jours
+      communs (actifs des deux côtés) et jours communs de même gain arrondi · ③ identiques = au moins un jour commun
+      ET autant de jours égaux que de jours communs.
+    ⑦ UNITÉ — Euros ; jours : des séances.
+    ⑧ POURQUOI — A-1369, décision de Jean-Luc du 10-12-2026 à 08h53 (« Oui et tu le document en total autoportance aux
+      bons endroits »), après l'avis d'expert du Chat de 08h51 : la règle d'A-1368 (application de A-666, « une version
+      est équivalent à une nouvelle stratégie », et de la décision n°109, « Le plus sévère des deux pour chaque
+      garde-fou ») compte pour un essai à part toute version qu'aucun test exact ne rattache à une autre ; mais des
+      gains continus identiques au centime sur tous les jours communs ne surviennent pas par hasard : l'identité EST la
+      preuve, même sur un seul jour. Exemple : deux versions de C5 qui ne diffèrent que par un réglage jamais atteint
+      (un stop que le cours ne touche jamais) font les mêmes ventes, donc les mêmes gains — deux photocopies d'un même
+      billet, pas deux chances de gagner par hasard.
+    ⑨ CE QUI CLOCHE — ① Sur des gains qui ne sont PAS en euros (des fractions, par exemple 0,012), l'arrondi au
+      centime confond des valeurs différentes et lierait du hasard : l'unité est une condition d'entrée, non vérifiée
+      ici. ② Deux versions d'UN seul jour commun de même gain au centime sont liées : sur des gains en euros d'une
+      position entière, une coïncidence au centime est très rare, mais pas impossible (non mesuré). ③ Coût : m × m × T
+      comparaisons (C5, 2 450 × 2 450 × 407 : mesuré dans la durée de `liens_significatifs`, voir son ⑨).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Boucle bornée par m ÷ `lot` ; rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    m = X.shape[0]
+    centimes = np.rint(np.asarray(X, dtype=float) * 100.0)
+    A = X != 0
+    identiques = np.zeros((m, m), dtype=bool)
+    for debut in range(0, m, lot):
+        c = centimes[debut:debut + lot, None, :]
+        a = A[debut:debut + lot, None, :]
+        communs = a & A[None, :, :]
+        n = communs.sum(axis=2)
+        egaux = (communs & (c == centimes[None, :, :])).sum(axis=2)
+        identiques[debut:debut + lot] = (n >= 1) & (egaux == n)
+    np.fill_diagonal(identiques, False)
+    return identiques
+
+
+def liens_significatifs(X, risque):
+    """Rend la matrice des LIENS : (Spearman ET chevauchement ET Kendall exact sur les jours communs) OU gains identiques.
+
+    ① RÔLE — Dire, pour chaque paire de versions vivantes, si elles sont le MÊME essai : leurs gains se ressemblent
+      PLUS que le hasard ne le ferait, au risque global `risque` pour l'ensemble des paires (Bonferroni), ou ils sont
+      identiques au centime sur tous leurs jours communs. C'est la propriété d'ÉCLATEMENT des groupes d'ONC (lot
+      ONC-ECLATE). Un lien par ressemblance exige les TROIS : la corrélation de Spearman (`_liens_de_spearman`), un
+      nombre de jours actifs communs au moins égal à M (`chevauchement_minimal`), et peu d'inversions d'ordre sur ces
+      jours communs selon la loi exacte (`seuils_de_kendall`, `inversions_sur_les_jours_communs`). Un lien par
+      identité vient de `liens_par_gains_identiques`.
     ② CONTEXTE D'APPEL — `regrouper_en_disant_la_methode` (plafond None) ; les épreuves
       tests/EPREUVES_DE_L_ECLATEMENT_ONC_Mer_09-12-2026.py.
-    ③ ENTRÉE — `X` : tableau numpy m × T des gains des versions vivantes (aucune ligne constante) · `risque` : le risque
-      global des liens, une probabilité dans ]0, 1[, OBLIGATOIRE (lue à la loi par l'appelant, `risque_global` ; ce
-      programme ne l'écrit nulle part, R-708).
-    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis ; aucune ligne constante. Un jour ACTIF est un jour de gain non nul.
-    ⑤ SORTIE — UNE valeur : tableau booléen m × m, symétrique, diagonale fausse ; toujours INCLUS dans celui de
-      `_liens_de_spearman` (aucun lien ajouté).
+    ③ ENTRÉE — `X` : tableau numpy m × T des gains des versions vivantes, EN EUROS (aucune ligne constante) ·
+      `risque` : le risque global des liens, une probabilité dans ]0, 1[, OBLIGATOIRE (lue à la loi par l'appelant,
+      `risque_global` ; ce programme ne l'écrit nulle part, R-708).
+    ④ CONDITIONS D'ENTRÉE — numpy ; nombres finis ; aucune ligne constante ; gains en euros (l'égalité au centime n'a
+      de sens qu'en euros, ⑨ ① de `liens_par_gains_identiques`). Un jour ACTIF est un jour de gain non nul.
+    ⑤ SORTIE — UNE valeur : tableau booléen m × m, symétrique, diagonale fausse ; INCLUS dans la réunion des liens de
+      `_liens_de_spearman` et de `liens_par_gains_identiques` (aucun autre lien ajouté).
       [rend: 1]
     ⑥ TRAITEMENT — ① les liens de Spearman · ② m < 2 ou T ≤ 3 → ceux-ci (aucun) · ③ jours actifs de chaque version
       (gains ≠ 0) et jours communs de chaque paire (produit matriciel des indicatrices) · ④ M pour chaque couple
-      distinct de nombres de jours actifs, au seuil risque ÷ P, P = m(m − 1) ÷ 2 (`chevauchement_minimal`) · ⑤ lien =
-      lien de Spearman ET jours communs ≥ M.
-    ⑦ UNITÉ — Jours : des séances ; risque : probabilité.
+      distinct de nombres de jours actifs, au seuil risque ÷ P, P = m(m − 1) ÷ 2 (`chevauchement_minimal`) ·
+      ⑤ candidats = lien de Spearman ET jours communs ≥ M · ⑥ sur les seuls candidats : n jours communs et I
+      inversions (discordances ET ex aequo, `inversions_sur_les_jours_communs`) ; crit(n) par la loi exacte, une fois
+      jusqu'au plus grand n (`seuils_de_kendall`) ; lien gardé si I ≤ crit(n) (crit = −1 : aucun lien) · ⑦ OU gains
+      identiques au centime sur tous les jours communs, au moins un (`liens_par_gains_identiques`).
+    ⑦ UNITÉ — Gains : euros ; jours : des séances ; risque : probabilité.
     ⑧ POURQUOI — Réparation R-a, jugée DE FOND par le superviseur R-759 (09-12-2026 vers 21h), décision du Chat sous la
       délégation de Jean-Luc du 06-12-2026 à 00h19 (« je te donne délégation sur les decisions qui seront données par
       l'expert ») : Spearman seul crée des faux liens sur des séries très creuses (⑨ ① de `_liens_de_spearman` : 586 /
       115 / 27 / 4 / 1 à 1 / 2 / 3 / 5 / 9 % de jours actifs, 17-18 sur C5 permuté), ce qui rendait le juge INDULGENT.
-      Le ET ne retire que des liens : le juge ne peut jamais devenir plus indulgent qu'avant. Mesures du superviseur :
-      0 faux lien partout ; 60 et 200 indépendantes à 1-9 % → N = m ; 12 × 5 ρ 0,65 à 9 / 3 / 2 % → 12 / 12 / 13 ;
-      C5 réel → 12 (24 s) ; C5 permuté → 0. Écartées par le superviseur : la permutation du maximum (100 s, aléatoire ;
-      gardée comme contre-épreuve éventuelle), R-c, le test du signe.
+      LE TEST DE KENDALL (lot ONC-KENDALL, consigne du superviseur R-759 du 10-12-2026, 03h17-03h50) répare le défaut
+      ONC-9 (RELU de Cowork du 10-12-2026 à 03h00) : des versions de pur hasard actives les MÊMES jours passaient le
+      chevauchement (il est réel) et le z de Fisher de Spearman, calculé comme si l'échantillon faisait T séances alors
+      qu'il n'en fait que n jours communs — 200 versions de hasard à 9 % → N = 2, la meilleure PASSAIT le Sharpe
+      dégonflé (11 cas sur 18). La loi exacte des inversions sur les jours communs ne lie plus que ce qui est prouvé ;
+      une version trop peu active pour qu'aucun test exact la rattache compte pour un essai à part : BACKLOG A-1368 du
+      10-12-2026, application de la décision de Jean-Luc du 31-10-2026 à 15h51 (A-666, « une version est équivalent à
+      une nouvelle stratégie ») et de la décision n°109 du 01-11-2026 à 13h23 (« Le plus sévère des deux pour chaque
+      garde-fou »). L'IDENTITÉ (BACKLOG A-1369, décision de Jean-Luc du 10-12-2026 à 08h53, « Oui et tu le document
+      en total autoportance aux bons endroits ») : des gains continus identiques au centime sur tous les jours communs
+      ne surviennent pas par hasard — l'identité EST la preuve, même sur un seul jour ; exemple : deux versions de C5
+      qui ne diffèrent que par un réglage jamais atteint (un stop que le cours ne touche jamais) font les mêmes ventes,
+      donc les mêmes gains — deux photocopies d'un même billet, pas deux chances de gagner par hasard. MESURÉ le
+      10-12-2026 sur le témoin de C5 (épreuve E1) : 12 groupes avant le lot, 132 avec Kendall seul, 22 avec
+      l'identité (8 772 paires identiques, dont 8 760 copies entières et 12 qui partagent de 31 à 36 jours).
     ⑨ CE QUI CLOCHE — ① Voir ⑨ ① de `chevauchement_minimal` : jours supposés interchangeables ; des jours actifs groupés
-      par régime de marché gonflent le chevauchement, et le test reste INDULGENT par rapport au vrai — jamais en dessous
-      d'aujourd'hui. ② Un jour actif dont le gain vaut exactement zéro (position tenue sans variation) compte comme
-      inactif. ③ FAMILLES CO-ACTIVES DE GAINS INDÉPENDANTS — défaut MESURÉ au lot (09-12-2026, après la réparation),
-      NON RÉPARÉ : des versions actives les MÊMES jours (un régime commun) mais aux gains indépendants passent le
-      chevauchement (il est réel), et le z de Fisher les lie à tort, parce que sur des séries creuses l'échantillon
-      utile est le nombre de jours communs, pas T. Générateur des épreuves, ρ = 0, graine 5 : 40 familles × 5 à 3 % de
-      jours actifs → 104 faux liens (sur 400 paires d'une même famille), 100 × 4 → 125 ; à 9 % : 35 et 51 ; à 20 % :
-      14 et 16 (Pearson : 86 / 134, 32 / 52, 8 / 13). C'est le cas ① poussé au bout : jamais en dessous d'aujourd'hui,
-      mais le juge y reste INDULGENT. Piste (à juger par le superviseur, non codée) : z calculé sur les seuls jours
-      communs, √(jours communs − 3) au lieu de √(T − 3). ④ Matrice m × m d'entiers de plus (jours communs) ; C5
-      (2 450 versions) : environ 5 s en tout, mesuré.
+      par régime de marché gonflent le chevauchement. ② Un jour actif dont le gain vaut exactement zéro (position tenue
+      sans variation) compte comme inactif. ③ FAMILLES CO-ACTIVES DE GAINS INDÉPENDANTS (défaut ONC-9) : RÉPARÉ par le
+      test de Kendall — banc nul co-actif 200 × 407 à 1 / 1,5 / 2 / 3 / 5 / 9 %, graines 1 à 3 : 2 faux liens au total
+      contre 94 478 sans Kendall (épreuve E8b) ; 18 cas de Cowork : N ≥ 0,95 m et contrôle 1 BLOQUE partout (E8).
+      ④ DEPUIS KENDALL, LE CHEVAUCHEMENT EST REDONDANT SUR LES BANCS NULS : sans lui (sabotage S6), les bancs E6.1,
+      E6.2 et E6.5 restent à 0 faux lien (MESURÉ) ; il ne fait plus que refuser des paires de même ordre dont le
+      chevauchement n'est pas prouvé (côté SÉVÈRE, épreuve E6.9). ⑤ L'IDENTITÉ peut sortir des liens de Spearman (la
+      propriété « sous-ensemble des liens de Spearman » ne vaut plus que hors identité) : sur C5 PERMUTÉ (chaque
+      version mélangée dans le temps, graine 11), 1 335 paires identiques, toutes hors Spearman — des copies d'un même
+      jeu de trades qui se croisent un jour où elles portent le même gain ; sur C5 réel, 0 hors Spearman (MESURÉ).
+      Deux versions qui ne partagent qu'UN trade identique et diffèrent ailleurs sur des jours disjoints seraient liées :
+      c'est la lettre d'A-1369 (« chaque jour où elles ont toutes deux une opération ») ; non observé sur C5 réel.
+      ⑥ Le test de Kendall ne porte que sur les paires déjà candidates (Spearman ET chevauchement) : coût mesuré sur C5
+      (2 450 versions, 385 012 candidates) : environ 23 s ; l'identité ajoute environ 5 s (m × m × T comparaisons) ;
+      `liens_significatifs` entier : environ 33 s sur la machine du Chat (2 processeurs).
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Boucle bornée par le nombre de couples distincts (au plus (T + 1)²) ; rend la main.
+    ⑪ TERMINAISON — Boucles bornées par le nombre de couples distincts (au plus (T + 1)²), de paquets de paires et de
+      lignes ; rend la main.
       [sort: non]
     """
     import numpy as np
@@ -1999,6 +2183,17 @@ def liens_significatifs(X, risque):
     assez = communs >= M
     liens = base & assez
     np.fill_diagonal(liens, False)
+    # consigne du superviseur R-759 du 10-12-2026 (défaut ONC-9 ; A-1368) : Kendall EXACT sur les seuls jours communs,
+    # calculé sur les seules paires déjà liées ; le ET garde « sous-ensemble des liens d'avant »
+    paires = np.argwhere(np.triu(liens, 1))
+    n, inversions = inversions_sur_les_jours_communs(X, paires)
+    crit = np.array(seuils_de_kendall(int(n.max()) if len(n) else 0, seuil), dtype=np.int64)
+    garde = inversions <= crit[n]
+    kendall = np.zeros_like(liens)
+    kendall[paires[garde, 0], paires[garde, 1]] = True
+    liens = liens & (kendall | kendall.T)
+    # A-1369 (Jean-Luc, 10-12-2026 08h53) : des gains identiques au centime sur tous les jours communs sont le même essai
+    liens = liens | liens_par_gains_identiques(X)
     return liens
 
 
@@ -2118,7 +2313,9 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None, risque=None):
       laquelle des deux conditions a joué. Aucun second passage d'ONC · ⑤ L'ÉCLATEMENT (lot ONC-ECLATE), seulement
       quand `plafond` vaut None et que le repli n'a pas joué : le risque lu à la loi si `risque` vaut None (illisible →
       le repli, raison dite) ; liens significatifs entre versions vivantes, Spearman ET chevauchement des jours actifs
-      (`liens_significatifs`, réparation R-a), puis chaque groupe d'ONC remplacé par les composantes connexes de ses liens internes
+      (`liens_significatifs`, réparation R-a) ET Kendall exact sur les jours communs, OU gains identiques au centime
+      (lot ONC-KENDALL du 10-12-2026 : BACKLOG A-1368 et A-1369, détail au ⑧ de `liens_significatifs` ; C5 : 22 groupes
+      au lieu de 12, MESURÉ par l'épreuve E1), puis chaque groupe d'ONC remplacé par les composantes connexes de ses liens internes
       (`eclater_les_groupes`) ; PLANCHER : si l'éclatement rendait moins de groupes qu'ONC (impossible par
       construction), le repli joue, raison dite ; la méthode vaut METHODE_ECLATE et la raison donne les deux comptes ·
       ⑥ un plafond explicite : ONC brut, METHODE_ONC, raison vide, ni repli ni éclatement.
@@ -2242,14 +2439,16 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None, risque=None):
                 raison = "risque global des liens illisible à la loi (%s: %s)" % (type(e).__name__, e)
         if repli_possible and not raison:
             # lot ONC-ECLATE (09-12-2026) : chaque groupe d'ONC éclaté en composantes de liens significatifs (Spearman ET
-            # chevauchement des jours actifs, réparation R-a), jamais fusionné — plancher N ≥ N d'ONC
+            # chevauchement des jours actifs, réparation R-a, ET Kendall exact sur les jours communs, lot ONC-KENDALL du
+            # 10-12-2026, A-1368), jamais fusionné — plancher N ≥ N d'ONC
             eclates = eclater_les_groupes(trouves, liens_significatifs(X[vivantes], risque))
             if len(eclates) < len(trouves):
                 raison = ("éclatement : %d groupes, moins que les %d d'ONC (plancher violé)" % (len(eclates), len(trouves)))
             else:
                 methode = METHODE_ECLATE
-                raison_eclate = ("ONC rend %d groupes ; éclatés en %d par les liens significatifs, Spearman et "
-                                 "chevauchement des jours actifs (risque %s lu à la loi ÷ %d paires)"
+                raison_eclate = ("ONC rend %d groupes ; éclatés en %d par les liens significatifs, Spearman, "
+                                 "chevauchement des jours actifs et Kendall exact sur les jours communs (risque %s lu à "
+                                 "la loi ÷ %d paires)"
                                  % (len(trouves), len(eclates), risque, len(vivantes) * (len(vivantes) - 1) // 2))
                 trouves = eclates
         if raison:

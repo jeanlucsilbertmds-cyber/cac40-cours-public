@@ -241,7 +241,9 @@ SABOTAGES = (
     ("SV1_refutation_par_operation", "        jours, _rc = rendements_de_la_courbe(courbe_du_compte)\n",
      "        jours, _rc = list(gains), \"\"\n", "V1"),
     ("SV1b_courbe_lissee_admise", '    if courbe.get("mode") != CC.AU_COURS:', "    if False:", "V1"),
-    ("SV2_gain_hors_glissement", "    ops = operations_au_gain_juge(ops, exiger=False)\n", "", "V2"),
+    # SV2 réancré le 09-12-2026 (A-1349, cause 04 des rouges du certificat du 09-12 à 09h55 : « trouvée 0 fois ») : la
+    # réunion 3 a rendu l'appel STRICT et l'a placé sous `try` ; même geste saboté : la conversion au gain jugé disparaît.
+    ("SV2_gain_hors_glissement", "        ops = operations_au_gain_juge(ops, exiger=True)\n", "        pass\n", "V2"),
     ("SV3_niveau_double", '    niveau, _rn = seuil_de_la_loi(table, "refutation_borne_haute")\n',
      '    niveau, _rn = seuil_de_la_loi(table, "refutation_borne_haute")\n    niveau = None if niveau is None else 2 * niveau\n',
      "V3"),

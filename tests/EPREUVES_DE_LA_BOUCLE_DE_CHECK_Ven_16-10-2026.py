@@ -127,7 +127,7 @@ SABOTAGES = {
     "S22_voisins_du_garde_fou_ignores": [("    return sorted(vus)\n", "    return [GARDE_FOU]\n")],
     "S23_copies_laissees": [("            nettoyer_les_copies(depot)\n", "")],
     "S24_erreurs_jamais_remises_a_zero": [("        else:\n            erreurs = 0\n", "        else:\n            pass\n")],
-    "S25_travail_dans_le_clone_guette": [("    depot, motif = copie_du_programme(clone, dossier)\n",
+    "S25_travail_dans_le_clone_guette": [("    depot, motif = copie_du_programme(clone, dossier, branche)\n",
                                           "    depot, motif = clone, \"\"\n")],
     # second tour de la relecture indépendante, 16-10-2026 vers 20h40
     "S26_fusion_sans_horloge": [("\n                                     or (not est_ancetre(depot, sien, mien) and son_heure > mon_heure))",
@@ -199,6 +199,14 @@ SABOTAGES = {
                                '"+refs/heads/travail-*:refs/remotes/origin/travail-*", limite=180)')],
     "S68_ecarter_sur_erreur": [('        return noms, 0, f"lecture des archives impossible',
                                 '        return [], len(noms), f"lecture des archives impossible')],
+    # G3 du RÉPARTITEUR DE TRAVAUX (file d'intégration, 09-12-2026) : E8 à E10bis
+    "S70_branche_nommee_ignoree": [("    if branche:   # G3", "    if False:   # G3")],
+    "S72_nommee_absente_acceptee": [('    if branche:   # G3 : la version est nommée ; « plusieurs » n\'arrête plus (file d\'intégration, 09-12-2026)\n'
+                                     '        versions, ecartees, motif = [branche], 0, ""\n'
+                                     '        if git(depot, "rev-parse", "-q", "--verify", f"refs/remotes/origin/{branche}")[0] != 0:\n',
+                                     '    if branche:   # G3 : la version est nommée ; « plusieurs » n\'arrête plus (file d\'intégration, 09-12-2026)\n'
+                                     '        versions, ecartees, motif = [branche], 0, ""\n'
+                                     '        if False:\n')],
     "S69_liste_illisible_muette": [('    if versions is None:\n        return 2, "ERREUR · " + motif\n',
                                     '    if False:\n        return 2, "ERREUR · " + motif\n')],
 }
@@ -1192,6 +1200,49 @@ def tour(module):
             B.git = vrai_git
         return debut(r, 2, "ERREUR · la liste des branches travail-*")
     cas("E7bis", e7bis)
+
+    # E8 à E10bis — G3 du RÉPARTITEUR DE TRAVAUX (répartir sur GitHub, sur Cowork et sur le Chat ; décision de
+    # Jean-Luc du 09-12-2026, 16h12-16h19) : une boucle par version en attente, la version NOMMÉE (« --branche »).
+    def nommee(m, branche, cote="chat"):
+        depot = B.copie_du_programme(m.copie(), m.copie_du_programme, branche)[0]
+        return B.un_regard(depot, cote, T0 + 600, branche)
+
+    def e8(m):          # deux versions en attente, l'une nommée → son tour, jamais « plusieurs »
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 3)
+        lancee(m)
+        m.ecrire("travail-x", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        r = nommee(m, "travail-x")
+        return debut(r, 0, "TOUR À FAIRE") and "travail-x" in r[1] and debut(regard(m), 0, "ARRÊT · plusieurs versions")
+    cas("E8", e8)
+
+    def e9(m):          # la version nommée n'existe pas au distant → ARRÊT, jamais un tour
+        lancee(m)
+        m.ecrire("travail-x", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        return debut(nommee(m, "travail-absente"), 0, "ARRÊT · la version nommée travail-absente")
+    cas("E9", e9)
+
+    def empiler(m):     # travail-a relue et lancée ; travail-b détachée APRÈS, sans note à elle
+        m.ecrire("travail-a", {"echanges/A_RELIRE.md": note_du_chat("ACCEPTE · a\n"), B.JOURNAL: journal(LANCE)}, T0 + 5)
+        m.ecrire("travail-a", {"echanges/RELU.md": ACCEPTE}, T0 + 10)
+        g(m.auteur, "checkout", "-q", "-b", "travail-b", "travail-a")
+        m.ecrire("travail-b", {"programmes/LOT_B.py": "B = 1\n"}, T0 + 20)
+
+    def e10(m):         # « --amont » retiré le 09-12-2026 (D-A) : la ligne de commande le refuse, code 2
+        r = subprocess.run([sys.executable, "-B", module, m.copie(), "--cote", "chat", "--branche", "travail-b",
+                            "--amont", "travail-a"], capture_output=True, text=True, timeout=60)
+        return r.returncode == 2
+    cas("E10", e10)
+
+    def e10bis(m):      # empilée, relue depuis main : la note héritée de la version 1 est lue comme la sienne (⑨)
+        empiler(m)
+        return debut(nommee(m, "travail-b"), 0, "TOUR À FAIRE")
+    cas("E10bis", e10bis)
+
+    def e10ter(m):      # la version 2 écrit sa propre note : c'est elle, et non celle de la version 1, qui compte
+        empiler(m)
+        m.ecrire("travail-b", {"echanges/A_RELIRE.md": note_du_chat("ACCEPTE · b\n")}, T0 + 30)
+        return nommee(m, "travail-b") is None
+    cas("E10ter", e10ter)
 
     # B56 — un cas dont le montage échoue est déclaré « MONTAGE IMPOSSIBLE », avec un message sans chemin jetable,
     # jamais compté comme un cas faux ordinaire (cassure N de Cowork, 17-10-2026). Ce cas éprouve l'épreuve elle-même.
