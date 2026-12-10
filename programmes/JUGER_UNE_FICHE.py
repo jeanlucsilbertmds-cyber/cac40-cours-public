@@ -66,6 +66,7 @@ import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR  # noqa: E402  k du juge, par r
 import MODULE_CONTROLE_2_DU_HASARD as C2  # noqa: E402  nombre de tirages du contrôle 2 (R-708)
 import MODULE_QUAND_JOUER as QJ  # noqa: E402  le découpage du jour même (A-1105)
 import TENIR_LE_REGISTRE_DES_ESSAIS as TR  # noqa: E402
+import PORTES_DU_PREMIER_VERDICT as PV  # noqa: E402  E5-K-CALIBRAGE-VERT et P-BANC, avant le premier verdict (A-1371 ①)
 import VERIFIER_LA_CHAINE as VC  # noqa: E402  le réglage « quand jouer » d'une version de moulinette (A-1163 ①)
 import AFFICHER_LE_VERDICT as AV  # noqa: E402  ce que le verdict affiche, sans décider (lot A, 03-12-2026)
 import COMMUN  # noqa: E402  STOP_AUCUN, importé par son NOM comme le fait MODULE_POSITIONS (revente au hasard ; depuis le
@@ -104,7 +105,8 @@ def _head_est_la_branche(racine):
       configuration gardée) : ⓪ `git fetch --quiet --no-tags <distant> refs/heads/<branche>:refs/remotes/<distant>/
       <branche>`, distant et branche lus dans `C.BRANCHE_PRINCIPALE`, refspec étroite SANS « + » ; échec → faux (on
       ferme, jamais on continue) · ① `git rev-parse HEAD` et `git rev-parse <branche principale>` : deux commits lisibles et ÉGAUX · ② `git status
-      --porcelain` : vide (ni fichier modifié, ni fichier non suivi hors de `.gitignore`). Tout échec → faux.
+      --porcelain` : vide (ni fichier modifié, ni fichier non suivi hors de `.gitignore`), par `_arbre_de_travail_propre`
+      (sorti d'ici le 10-12-2026, tel quel, pour la porte du premier verdict). Tout échec → faux.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le regard unique ne se dépense que si le disque jugé EST la branche principale DISTANTE au moment du
       regard : un poste en retard dépensait le regard sur une déclaration périmée (relecteur REGARD tour 3, T3-D1 ;
@@ -140,6 +142,32 @@ def _head_est_la_branche(racine):
     if shas[0] != shas[1]:
         return False, "HEAD (%s) n'est pas %s (%s) : seule la branche principale se juge" % (
             shas[0][:12], C.BRANCHE_PRINCIPALE, shas[1][:12])
+    return _arbre_de_travail_propre(racine)
+
+
+def _arbre_de_travail_propre(racine):
+    """Dit si l'arbre de travail de `racine` est propre : `git status --porcelain` répond et ne rend rien.
+
+    ① RÔLE — Le SEUL test « arbre propre » du juge (R-708 : deux implémentations d'une même chose divergent toujours),
+      sorti tel quel de `_head_est_la_branche` le 10-12-2026 pour que la porte du premier verdict le réutilise
+      (superviseur R-759 du 10-12-2026, défaut bloquant 2 : « un arbre de travail MODIFIÉ passe »).
+    ② CONTEXTE D'APPEL — `_head_est_la_branche`, en dernier ; `PORTES_DU_PREMIER_VERDICT._refus_du_code_juge`.
+    ③ ENTRÉE — `racine` : le dossier du dépôt.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : vrai ou faux, et la raison (vide si vrai).
+      [rend: 2]
+    ⑥ TRAITEMENT — `git status --porcelain` par le lanceur git unique (`TENIR_LE_REGISTRE_DES_ESSAIS.lancer_git`) :
+      code non nul → faux (« git status illisible ») ; une sortie non vide (fichier modifié, ajouté, supprimé, ou non
+      suivi hors de `.gitignore`) → faux (« arbre de travail non propre », les 160 premiers caractères) ; sinon vrai.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Ce qui est jugé doit être exactement un commit : un fichier modifié sur le disque n'est pas le code
+      que HEAD nomme (superviseur J du 12-11-2026, réponse 3c, D5).
+    ⑨ CE QUI CLOCHE — Un fichier ignoré par `.gitignore` n'est pas vu (voulu : `__pycache__` et les traces) ; un
+      `.gitignore` qui ignorerait un programme le laisserait modifié sans refus.
+    ⑩ EFFET — Lance git en lecture (git status peut rafraîchir l'index sur le disque, comme tout git status).
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (aucun délai posé, ⑨ de `lancer_git`), lecture locale.
+      [sort: non]
+    """
     code, sortie, err = TR.lancer_git(racine, ["status", "--porcelain"])
     if code != 0:
         return False, "git status illisible (code %d %s)" % (code, err.strip()[:120])
@@ -1338,12 +1366,17 @@ def _refus_de_la_grille(racine):
     ③ ENTRÉE — `racine` : la racine du dépôt jugé.
     ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient une raison (fermé par défaut).
     ⑤ SORTIE — UNE valeur : la liste des raisons (phrases « critère décidé non branché : <identifiant> », fautes de la
-      grille, ou « grille non contrôlée … ») ; [] = le verdict peut sortir.
+      grille, « premier verdict refusé : <identifiant> — … » des deux portes, ou « grille non contrôlée … ») ; [] = le
+      verdict peut sortir.
       [rend: 1]
     ⑥ TRAITEMENT — ① charger programmes/CONTROLER_LA_GRILLE.py par son chemin, à côté de ce programme · ② appeler
       `motifs_de_refus_du_verdict(racine, source_loi, source_backlog)` avec les deux chemins du contrat
       `LOI_R505_V2_EN_ATTENTE_D_I1` et `BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1` (None : le défaut du programme, le
-      REGISTRE et le BACKLOG de la racine) · ③ toute exception (chargement compris) devient une raison.
+      REGISTRE et le BACKLOG de la racine) · ③ y ajouter les raisons des deux portes du premier verdict réel
+      (`PORTES_DU_PREMIER_VERDICT.motifs_des_portes_du_premier_verdict` : E5-K-CALIBRAGE-VERT, le dernier calibrage de
+      k vert ; P-BANC, le constat daté du banc, des experts et de Cowork ; A-1371 ①, 10-12-2026) — ces deux lignes
+      de la grille sont BRANCHÉES sur ces fonctions, c'est ICI qu'elles refusent · ④ toute exception (chargement
+      compris) devient une raison.
     ⑦ UNITÉ — Des lignes de la grille.
     ⑧ POURQUOI — Défaut R4-1 du RELU Cowork du 03-12-2026 : la porte pouvait rendre « Validée » alors que 78 lignes de
       la grille étaient DÉCIDÉ_NON_BRANCHÉ ; le choix délégué de ne pas brancher ce garde-fou (A-1204) contredisait une
@@ -1369,8 +1402,9 @@ def _refus_de_la_grille(racine):
                                                             "CONTROLER_LA_GRILLE.py"))
         cg = importlib.util.module_from_spec(sp)
         sp.loader.exec_module(cg)
-        return list(cg.motifs_de_refus_du_verdict(racine, source_loi=C.LOI_R505_V2_EN_ATTENTE_D_I1,
-                                                  source_backlog=C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1))
+        motifs = list(cg.motifs_de_refus_du_verdict(racine, source_loi=C.LOI_R505_V2_EN_ATTENTE_D_I1,
+                                                    source_backlog=C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1))
+        return motifs + list(PV.motifs_des_portes_du_premier_verdict(racine))
     except Exception as e:  # noqa: BLE001 — fermé par défaut : une panne refuse, elle ne laisse jamais passer
         return ["grille non contrôlée (%s) : %s" % (type(e).__name__, e)]
 
@@ -2067,7 +2101,9 @@ def _sharpe_degonfle(racine, fiche, ops, envoi=None):
 
     ① RÔLE — Donner à la grille la mesure `sharpe_degonfle` du contrat (DETAILS_DES_CONTROLES), déclarée dans
       `CONTRATS_DES_FICHIERS.MESUREURS_DU_JUGE`, par le calcul CONFIRMÉ sur le banc B2 (A-1156) : N = le nombre de
-      groupes ONC des versions envoyées, V = la variance des Sharpe de groupe sur les 30 % (A-1152).
+      groupes ONC des versions jouées (A-1152, A-1239) ; V = 1/(T − 1), T = séances des 30 % de la version, la variance
+      du Sharpe sous le pur hasard (A-1385, Jean-Luc 10-12-2026 à 20h32 : elle remplace la variance des Sharpe de
+      groupe, qui n'existait pas avec moins de deux groupes envoyés et rendait le contrôle INCONNU).
     ② CONTEXTE D'APPEL — `juger_un_envoi`, une fois par version, avec `envoi` ; `_apres_le_regard` (une fiche seule,
       ou chaque version avant que l'envoi ne la reprenne), sans `envoi`.
     ③ ENTRÉE — `racine` (non lue) · `fiche` : la version jugée (clé `id`) · `ops` (non lues : les rendements viennent
@@ -2088,12 +2124,17 @@ def _sharpe_degonfle(racine, fiche, ops, envoi=None):
       SEUL APPEL toutes les versions d'un envoi, parce que R-505 v2 le dit (étape 4 : « partent au juge TOUTES les
       versions bonnes sur les 70 % » ; étape 5 : « LE JUGE, UNE SEULE FOIS, SUR LES 30 % » ; A-1199 : une déclaration
       par version). Le banc B2 (`BANC_DES_STRATEGIES_SIMULEES`, `pv["r30"]`, groupes ONC sur les gains des 70 %) a
-      fondé A-1156 : même calcul, même unité, une seule implémentation (R-708).
+      fondé A-1156 : même calcul, même unité, une seule implémentation (R-708). V = 1/(T − 1) : DÉCISION DE JEAN-LUC du
+      10-12-2026 à 20h32 (A-1385, « 1 et documente absolument en autoportant ») — mesurée sur les 1 à 3 groupes
+      envoyés, la variance des Sharpe de groupe n'existait pas avec moins de deux groupes définis (contrôle INCONNU,
+      stratégie NON TRANCHÉE) ; la valeur théorique du pur hasard (Lo 2002) la remplace (détail au ⑧ de
+      `MODULE_SHARPE_DEGONFLE.variance_des_sharpe_du_hasard`). Le calcul refuse, avec une raison qui nomme les
+      longueurs, des séries qui n'ont pas la longueur de la série jugée (point du superviseur R-759 d'A-1385).
     ⑨ CE QUI CLOCHE — ① DEPUIS A-1239 (lot R3B) : une version jouée sans aucune opération entre comme série PLATE ;
       `grouper_les_versions_semblables` range une série plate SEULE dans son groupe (aucune corrélation) : CHAQUE
       version sans opération ajoute UN groupe à N (côté sévère ; question au superviseur : les réunir en un groupe ?).
-      Une version jouée mais non envoyée n'a pas de série des 30 % : elle compte dans N et dans les versions couvertes,
-      pas dans V. ② Les groupes se forment sur les gains en EUROS des
+      Une version jouée mais non envoyée n'a pas de série des 30 % : elle compte dans N et dans les versions couvertes
+      (V ne dépend d'aucune série de groupe depuis A-1385). ② Les groupes se forment sur les gains en EUROS des
       70 % (le fichier des séries), comme le banc (`g70`) : la corrélation ne dépend pas de l'échelle.
     ⑩ EFFET — Aucun (charge MODULE_SHARPE_DEGONFLE au premier appel).
     ⑪ TERMINAISON — Rend la main.
@@ -2108,7 +2149,9 @@ def _sharpe_degonfle(racine, fiche, ops, envoi=None):
     if fiche.get("id") not in r30:
         return None, "version %s absente des rendements des 30 %% de l'envoi" % fiche.get("id")
     # A-1239 (lot R3B) : les groupes couvrent TOUTES les versions jouées ; seules les versions envoyées ont une série des
-    # 30 % ; les autres comptent dans leur groupe (N, versions couvertes), sans entrer dans le Sharpe du groupe (V).
+    # 30 % ; les autres comptent dans leur groupe (N, versions couvertes), sans série, donc hors du Sharpe du groupe,
+    # rendu pour information. V n'en dépend pas : depuis A-1385 (Jean-Luc, 10-12-2026 à 20h32), V = 1/(T − 1), T = les
+    # séances des 30 % de la version jugée, et chaque série reçue doit avoir cette longueur (refus nommé sinon).
     jouees = envoi.get("jouees") or envoi["versions"]
     m, r = J.mesurer_le_sharpe_degonfle_par_groupes(
         r30[fiche["id"]], [[r30[x] for x in g if x in r30] for g in envoi["groupes"]],

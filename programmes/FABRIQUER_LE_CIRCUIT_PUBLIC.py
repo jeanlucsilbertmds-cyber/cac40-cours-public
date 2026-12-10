@@ -2055,7 +2055,18 @@ except (OSError, ValueError) as _e:
 # 91 → 93 le 10-12-2026 à la fusion de travail-cours-fins-de-series dans travail-objectif (A-1378) : FinsDeSeries et
 # UniversVingtAns (ci-dessus, ajoutées sur une table de 86) rejoignent les 91 entrées ; la table compte 93 entrées
 # (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
-EPREUVES_AU_PLUS = 93
+# 93 → 95 le 10-12-2026 (A-1380 ②, décision de Jean-Luc du 10-12-2026 à 18h44 : la RÉPÉTITION À BLANC du juge à la
+# taille réelle d'IND-001, sur les seuls 70 %) : la famille « RepAB » (47 tranches, une entrée) et l'épreuve
+# « RepABSabot » (ses sabotages), tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py ; la table était pleine (93) ;
+# 95 entrées (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json) ; même décision A-1363.
+# Sur la branche travail-portes-du-premier-verdict, faite depuis 90 : « 90 → 91 le 10-12-2026 (A-1371 ①, branche
+# travail-portes-du-premier-verdict) : « PortesPremierVerdict », tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py
+# --saboter ; la table était pleine (90) ; même décision A-1363 (« Evidemment tu l'augmentes a chaque fois que
+# necessaire »). »
+# 95 → 96 le 10-12-2026 à la fusion de travail-portes-du-premier-verdict dans travail-objectif (A-1378) :
+# PortesPremierVerdict (ci-dessus, ajoutée sur une table de 90) rejoint les 95 entrées ; la table compte 96 entrées
+# (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+EPREUVES_AU_PLUS = 96
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

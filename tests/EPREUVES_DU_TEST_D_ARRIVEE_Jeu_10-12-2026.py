@@ -401,7 +401,8 @@ def poser_les_gestes_du_code(D, gestes):
     consigne 3). ② CONTEXTE D'APPEL — `fabriquer_le_depot`, avant le premier commit (donc avant les déclarations et
     leur empreinte du code jugé). ③ ENTRÉE — D, l'ensemble des gestes. ④ CONDITIONS D'ENTRÉE — chaque texte visé existe
     UNE fois, sinon NonJuge. ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — « grille » : `_refus_de_la_grille` de la copie
-    filtre les deux raisons qui nomment P-BANC et E5-K-CALIBRAGE-VERT ; « etalon » : l'étalon du module factice est
+    filtre les raisons (de la grille et, depuis le 10-12-2026, des portes du premier verdict) qui nomment P-BANC et
+    E5-K-CALIBRAGE-VERT ; « etalon » : l'étalon du module factice est
     ajouté à `ETALONS` de la copie du détecteur — la valeur et la date sont MESURÉES sur les cours de la copie par le
     module lui-même (premier signal de VINCI en 2025, réglages des fiches) ; « garde-m » : chaque fiche factice est
     inscrite aux deux tables de décision de la garde M du contrat de la copie (univers borné, composition du jour, M
@@ -427,15 +428,13 @@ def poser_les_gestes_du_code(D, gestes):
     if "grille" in gestes:
         f = os.path.join(D, "programmes", "JUGER_UNE_FICHE.py")
         t = open(f, encoding="utf-8").read()
-        avant = "        return list(cg.motifs_de_refus_du_verdict("
+        # 10-12-2026 (A-1371 ①) : les deux lignes sont BRANCHÉES sur programmes/PORTES_DU_PREMIER_VERDICT.py, que la
+        # porte appelle après la grille ; le geste filtre désormais les raisons de la grille ET des portes qui les nomment
+        avant = "        return motifs + list(PV.motifs_des_portes_du_premier_verdict(racine))\n"
         if t.count(avant) != 1:
             raise NonJuge("geste grille non applicable")
-        t = t.replace(avant, "        return [_r for _r in cg.motifs_de_refus_du_verdict(", 1)
-        avant2 = "source_backlog=C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1))"
-        if t.count(avant2) != 1:
-            raise NonJuge("geste grille non applicable (2)")
-        t = t.replace(avant2, "source_backlog=C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1) "
-                              "if 'P-BANC' not in _r and 'E5-K-CALIBRAGE-VERT' not in _r]", 1)
+        t = t.replace(avant, "        return [_r for _r in motifs + list(PV.motifs_des_portes_du_premier_verdict(racine)) "
+                              "if 'P-BANC' not in _r and 'E5-K-CALIBRAGE-VERT' not in _r]\n", 1)
         open(f, "w", encoding="utf-8").write(t)
     if "etalon" in gestes:
         ns = {}

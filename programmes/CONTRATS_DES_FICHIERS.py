@@ -2499,6 +2499,60 @@ ETAPES_DE_LA_GRILLE = ("PRINCIPE", "1", "2", "3", "4", "5", "6", "VERDICT", "AFF
 # prouveur reste une alarme : il refuse une ligne qu'il prouve mal construite, mais ne suffit jamais seul à l'ouvrir »),
 # la porte ne refuse que les lignes que le reçu dit REFUSÉES ; une ligne non éprouvée ou changée est AFFICHÉE pour Cowork.
 RECU_DES_LIGNES_BRANCHEES = "donnees/RECU_DES_LIGNES_BRANCHEES.json"
+# LES PORTES DU PREMIER VERDICT RÉEL (A-1371 ①, décision de Jean-Luc du 10-12-2026 à 09h19 : « Oui, évidemment, si
+# c'est l'objectif, vas-y. » ; branche travail-portes-du-premier-verdict, 10-12-2026). Deux lignes de la grille R-505 v2
+# disent une condition à remplir AVANT le premier verdict réel ; la porte du juge (`JUGER_UNE_FICHE._refus_de_la_grille`)
+# appelle `PORTES_DU_PREMIER_VERDICT.motifs_des_portes_du_premier_verdict`, qui les vérifie :
+# ① E5-K-CALIBRAGE-VERT (A-1349, Jean-Luc le 05-12-2026 à 23h47 ; A-1057, A-1082) : le dernier résultat GitHub de
+#   l'épreuve qui calibre le compte des essais k, sur l'histoire du code jugé, est vert. Son code dans la table
+#   tests/LANCEMENT_DES_EPREUVES.json :
+CODE_DU_CALIBRAGE_DE_K = "EssaisRessemblance"
+# ② P-BANC (A-1094, Jean-Luc le 27-11-2026 à 18h53 ; A-1093, A-1095 ; A-1379) : « la méthode entière passe le banc des
+#   stratégies simulées, puis les experts et Cowork ». La porte LIT un CONSTAT DATÉ, écrit par le Chat (jamais par un
+#   programme qui se l'accorderait) : un fichier JSON par constat, dans ce dossier, nommé
+#   CONSTAT_P_BANC_<AAAA-MM-JJ_HHhMM>.json (heure de Paris) ; le plus récent par son nom fait foi, l'ancien reste (R-713).
+DOSSIER_DES_CONSTATS_DU_BANC = "gouvernance/constats_p_banc"
+NOM_D_UN_CONSTAT_DU_BANC = r"CONSTAT_P_BANC_(\d{4}-\d{2}-\d{2}_\d{2}h\d{2})\.json"
+# Les clés d'un constat, toutes obligatoires : `forme` (FORME_DU_CONSTAT_DU_BANC) · `date` (la même que dans le nom) ·
+# `conditions` : {condition : entrée}, exactement CONDITIONS_DU_CONSTAT_DU_BANC. Une entrée porte
+# CLES_D_UNE_CONDITION_DU_BANC : `remplie` (vrai ou faux de JSON, rien d'autre) · `source` (où se lit la preuve : un
+# fichier du dépôt et son commit, un passage GitHub, un RELU de Cowork…) · `par` (qui l'atteste). Une condition n'est
+# REMPLIE que si `remplie` vaut vrai ET que `source` et `par` sont des textes non vides.
+# FORME v2 (10-12-2026, A-1381, décision de Jean-Luc à 19h05 : « passer le banc » veut dire que la borne HAUTE à 95 %
+# (Wilson, z = 1,96) du taux de stratégies sans talent validées vaut AU PLUS 5 %, mesurée sur le banc ordinaire ET sur
+# le banc des tricheurs, au réglage en service ; le vrai chiffre est toujours affiché). La condition « banc », quand
+# elle est dite remplie, porte EN PLUS la clé `bancs` : {banc : chiffres}, exactement BANCS_DU_CONSTAT_DU_BANC ; les
+# chiffres d'un banc portent CHIFFRES_D_UN_BANC : `n` (entier ≥ 1 : stratégies sans talent arrivées au juge) ·
+# `validees` (entier, 0 ≤ validees ≤ n : celles qu'elle a validées) · `borne_haute` (nombre, FRACTION : la borne haute
+# de Wilson écrite par le Chat, que la porte RECALCULE par `MODULE_JUGEMENT.bornes_de_wilson` et compare à
+# TOLERANCE_DE_LA_BORNE_ECRITE près) · `reglage` (texte non vide : le réglage lu, commit ou empreinte ; la porte ne
+# vérifie pas qu'il est « en service ») · `vraies_jugees` (entier ≥ 1 : VRAIES stratégies, à talent simulé, arrivées au
+# juge sur ce banc) · `vraies_reconnues` (entier, 0 ≤ vraies_reconnues ≤ vraies_jugees : celles qu'il a validées).
+# Ces deux derniers ajoutés le 10-12-2026 (superviseur R-759, point 2) pour A-1381 : « Le taux de VRAIES stratégies
+# reconnues est affiché SANS seuil : Jean-Luc le juge » — la porte EXIGE leur présence et leur forme, et les AFFICHE ;
+# elle ne les compare à AUCUN seuil. Tout chiffre lu doit être FINI (`math.isfinite`) : `json.load` accepte NaN et
+# Infinity (superviseur R-759, point 1). La forme reste « v2 » : aucun constat dont la condition « banc » est remplie
+# n'existait au 10-12-2026 (les deux constats déposés la disent NON remplie). Un constat v1 ne porte pas ces
+# chiffres : il est refusé (forme).
+FORME_DU_CONSTAT_DU_BANC = "CONSTAT_P_BANC v2"
+CLES_DU_CONSTAT_DU_BANC = ("forme", "date", "conditions")
+CONDITIONS_DU_CONSTAT_DU_BANC = ("banc", "experts", "cowork")
+CLES_D_UNE_CONDITION_DU_BANC = ("remplie", "source", "par")
+BANCS_DU_CONSTAT_DU_BANC = ("ordinaire", "tricheurs")
+CHIFFRES_D_UN_BANC = ("n", "validees", "borne_haute", "reglage", "vraies_jugees", "vraies_reconnues")
+# A-1381 : la borne haute à 95 % au plus 5 % — z = 1,96, seuil 0,05 (une FRACTION, pas 5 pourcents). En clair :
+# sur 100 stratégies sans talent, le juge en laisse passer 5 au plus, preuve à l'appui. Avec 0 validée sur n, la borne
+# vaut 3,84 ÷ (n + 3,84) : il faut n ≥ 73. Pourquoi 5 % et non 1 % (A-1381) : norme statistique pour juger une
+# méthode ; le juge n'est pas la seule protection (au banc B2, 8 idées sans talent sur 96 arrivent au juge) ; au
+# seuil 1 %, il faudrait 381 stratégies. Le vrai chiffre est toujours affiché. Règle : REGISTRE R-517 ⑤.
+Z_DU_BANC = 1.96
+SEUIL_DE_LA_BORNE_DU_BANC = 0.05
+# L'écart toléré entre la borne écrite au constat et la borne recalculée (FRACTION) : un arrondi à quatre décimales
+# (0,0385 pour 0,03848) passe, une borne d'un autre calcul ne passe pas.
+TOLERANCE_DE_LA_BORNE_ECRITE = 0.00005
+# Le début de chaque raison rendue par ces portes (« premier verdict refusé : <identifiant de la ligne> — <raison> ») :
+# les épreuves qui lisent les raisons de la porte les reconnaissent par lui.
+PREFIXE_DES_PORTES_DU_PREMIER_VERDICT = "premier verdict refusé : "
 # FORME v2 (lot M1FUS13, 03-12-2026, superviseur R-759 de fusion12, exigences E2 à E4 et « simplifier » §1.4) : le reçu
 # est LIÉ LIGNE PAR LIGNE, et non plus aux octets de toute la grille — retoucher le constat d'une ligne n'invalide plus
 # les autres. Les clés du reçu, toutes obligatoires. `forme` : FORME_DU_RECU · `fabrique_le` : date et heure de Paris ·
@@ -3962,7 +4016,8 @@ MESUREURS_DU_JUGE = {
     # ces séries, coupées à la frontière 70/30, et divise chaque gain par la mise d'un jeton (son ⑨ : l'unité diffère
     # de celle du banc B2 — question à Jean-Luc).
     "surapprentissage": "JUGER_UNE_FICHE._surapprentissage",
-    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes, V sur les groupes ; A-1156 :
+    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes ; A-1385 du 10-12-2026 :
+    # V = 1/(T − 1), la variance du Sharpe sous le pur hasard, et non plus V sur les groupes ; A-1156 :
     # le calcul publié CONFIRMÉ sur le banc B2) : le calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`,
     # groupes par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.regrouper_en_disant_la_methode` depuis le 09-12-2026 : ONC
     # plafonné à 30, A-1166 ; la garde « même partition au plafond et à sa moitié » d'A-1173 est RETIRÉE — mesurée sur
