@@ -3884,7 +3884,11 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       MODE « meme_type » (A-1072, A-1105, loi R-505 v2 étape 5 contrôle 2) : pour
       chaque opération réelle, l'action ET le jour sont tirés au hasard parmi les
       achats permis dont la date de signal est du MÊME type de marché, mesuré le
-      jour même, que la date de signal de l'opération réelle.
+      jour même, que la date de signal de l'opération réelle. DEPUIS A-1380 ③
+      (décision de Jean-Luc du 10-12-2026 à 18h44), PAR JOURNÉE D'ACHAT : les
+      opérations réelles de même date de signal forment une journée de m achats,
+      remplacée à chaque tirage par m actions DIFFÉRENTES achetées un MÊME jour
+      du même type qui en permet au moins m.
       CONTRAT DU LOT 0 (09-11-2026) — `horizon` est un entier > 0, None (non
       fourni), ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale). Ce dernier
       refuse tout calcul par une TypeError. ICI le corps ne lit PAS `horizon`
@@ -3933,7 +3937,13 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       réel est gardée et la valeur est tirée parmi les achats permis ce jour-là ;
       en mode « meme_type », l'action et le jour sont tirés parmi les achats permis
       dont la date de signal a le même type, mesuré le jour même, que celle de
-      l'opération réelle (refus d'un découpage absent ou fait après coup) ;
+      l'opération réelle (refus d'un découpage absent ou fait après coup) ; depuis
+      A-1380 ③, une JOURNÉE réelle à la fois : une journée d'un achat est tirée
+      exactement comme avant (mêmes appels au générateur), une journée de m ≥ 2
+      achats par `tirer_la_journee` (un achat tiré parmi ceux des jours qui en
+      gardent au moins m, puis m − 1 autres du même jour, sans remise ; un achat
+      sans lendemain fait retirer toute la journée) ; un type sans jour de m achats
+      qui se terminent compte m opérations à la borne d'A-1128 ;
       sinon, la valeur réelle est gardée et la date est tirée parmi ses achats
       permis dans la période · ⑤ le jouer par `entree`, la mécanique de la
       stratégie ; None = non joué, et compté ; en mode « meme_type », un achat
@@ -4006,6 +4016,18 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       `etalon_hasard` dans le corps de `_calibrage` le 19-09-2026 : absent. La
       vérification citée dans ce texte — le hasard rend 43 % là où le point mort
       est à 43,1 % — n'est rejouable par rien.
+      ⑥ A-1380 ③ (10-12-2026) : le tirage par journée a été calibré HORS du dépôt,
+      sur le monde fictif de l'économètre (deux régimes, 20 valeurs, 300 stratégies
+      sans talent par cas, 999 tirages) branché sur ce code : rejet au seuil 0,05 de
+      0,027 / 0,120 / 0,237 avant (1, 5, 10 achats par journée) et de 0,027 / 0,030
+      / 0,070 après. Ce calibrage n'est rejoué par aucune épreuve du dépôt (à porter
+      au banc, cas « achats groupés »). Le jour d'une journée de m ≥ 2 achats est
+      tiré au prorata de ses achats tirables, pas uniformément (question à
+      Jean-Luc). Deux journées différentes restent tirées indépendamment : la
+      dépendance entre journées CONSÉCUTIVES (positions qui se chevauchent) n'est
+      ni imitée ni mesurée. Une version qui achète deux fois la MÊME valeur le même
+      jour forme une journée qu'aucun jour ne porte si le jour n'a pas assez
+      d'achats : INCONNU par la borne d'A-1128.
     ⑩ EFFET — Aucun sur les données reçues : elle lit. Aucun fichier, aucun
       réseau, rien d'affiché. Elle EXÉCUTE `entree` une fois par opération et par
       tirage, et `admis` une fois par séance de l'univers dont la veille tombe dans la
@@ -4013,7 +4035,9 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       par valeur.
     ⑪ TERMINAISON — Rend toujours la main dans les cas que son appelant lui
       donne. La boucle de remplacement d'A-1128 finit toujours : chaque
-      tour garde un achat ou en retire un de la liste finie de son type. PEUT LEVER : ValueError sans `entree` ni `admis` ; et tout ce que lève
+      tour garde un achat ou en retire un de la liste finie de son type ; celle
+      d'A-1380 ③ (`tirer_la_journee`) aussi : chaque tour rend la journée ou retire
+      au moins un achat. PEUT LEVER : ValueError sans `entree` ni `admis` ; et tout ce que lève
       `entree` (le module des positions sans `vendre` ou `frais_aller_retour`) ; le
       juge des stratégies rattrape et affiche « HASARD non mesure ». Ses appels à
       `entree` et `admis` rendent la main : ils ne lisent que la série reçue.
@@ -4067,6 +4091,7 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
     # LES ACHATS QUE LA STRATÉGIE AURAIT PU FAIRE : une séance d'achat j permise (dans l'indice ce jour-là, quand la
     # lecture le demande), dont la veille — la séance du signal — tombe dans la période de la fiche, comme dans `jouer`.
     par_date, par_valeur, par_type = {}, {}, {}
+    jour_de = {}      # A-1380 ③ : (valeur, séance d'achat) → date du signal, pour retrouver la journée d'un achat tiré
     for v in dispo:
         s = cours[v]
         for j in range(1, len(s)):
@@ -4081,6 +4106,24 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                 t = types_du_jour.get(d_sig)
                 if t is not None and t != "INCONNU":
                     par_type.setdefault(t, []).append((v, j))
+                    jour_de[(v, j)] = d_sig
+    # A-1380 ③ (décision de Jean-Luc du 10-12-2026 à 18h44, « 1 », après la revue des experts neufs A-1094) : en mode
+    # « meme_type », le hasard se tire PAR JOURNÉE D'ACHAT, plus par opération. Les opérations de la version qui ont la
+    # MÊME date de signal forment une journée ; pour chaque journée de m achats, un tirage achète m actions DIFFÉRENTES
+    # un MÊME jour du même type. Raison mesurée par l'économètre (/tmp/eco3/sim_c2.py, 300 stratégies sans talent par
+    # cas) et reproduite sur ce code avant la réparation : avec 5 à 10 achats le même jour, le tirage indépendant par
+    # opération ne garde pas la dépendance des achats d'une même journée, et un seuil annoncé à 5 % rejetait 12 à 24 %.
+    # L'ordre des journées est celui de leur première opération ; une version dont chaque journée n'a qu'un achat tire
+    # EXACTEMENT comme avant (mêmes appels au générateur, mêmes listes) : les témoins d'avant restent valables.
+    journees = []
+    if types_du_jour is not None:
+        _rang = {}
+        for o in ops:
+            d = o["date_signal"]
+            if d not in _rang:
+                _rang[d] = len(journees)
+                journees.append({"date_signal": d, "taille": 0})
+            journees[_rang[d]]["taille"] += 1
     r = random.Random(graine)
     taux, gains, joues = [], [], []
     non_termines_tires = 0
@@ -4091,16 +4134,127 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
     # type n'a plus aucun achat qui se termine (la borne : le contrôle 2 rend alors INCONNU).
     restants = {}
     sans_achat_termine = 0
+    # A-1380 ③ : les achats reconnus non terminés (retirés des tirables), le nombre d'achats encore tirables par date de
+    # signal, et la liste, par (type, taille de journée), des achats tirables dont la journée en compte assez
+    retires = set()
+    tirables_du_jour = {d: len(c) for d, c in par_date.items()}
+    eligibles = {}
+
+    def retirer(achat, t_o):
+        """Retire un achat non terminé des achats tirables (A-1128), pour toutes les journées à venir.
+
+        ① RÔLE — Tenir à jour, en un seul endroit, ce qu'un achat reconnu non terminé retire du tirage par journée
+          (A-1380 ③).
+        ② CONTEXTE D'APPEL — `tirer_la_journee`, quand un achat tiré d'une journée de plus d'un achat ne se termine pas.
+        ③ ENTRÉE — `achat` : le couple (valeur, séance d'achat) · `t_o` : son type de marché.
+        ④ CONDITIONS D'ENTRÉE — `achat` est dans `par_type[t_o]` et pas encore retiré.
+        ⑤ SORTIE — Aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — ① le ranger dans `retires` · ② l'ôter de la liste `restants[t_o]` (copiée au premier retrait,
+          comme le fait la voie d'un achat par journée) · ③ décompter sa date · ④ vider la mémoire des listes éligibles.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Un achat qui ne se termine à aucun tirage ne doit plus être tiré (A-1128) ; sans ③ et ④, une
+          journée pourrait être retenue alors qu'elle n'a plus assez d'achats qui se terminent.
+        ⑨ CE QUI CLOCHE — `list.remove` parcourt la liste du type (rare : seuls les achats des dernières séances).
+        ⑩ EFFET — Modifie `retires`, `restants`, `tirables_du_jour`, `eligibles`.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        retires.add(achat)
+        if t_o not in restants:
+            restants[t_o] = list(par_type[t_o])
+        if achat in restants[t_o]:
+            restants[t_o].remove(achat)
+        tirables_du_jour[jour_de[achat]] -= 1
+        eligibles.clear()
+
+    def tirer_la_journee(t_o, m):
+        """Tire UNE journée au hasard du type `t_o` pour une journée de la version de m achats (m ≥ 2).
+
+        ① RÔLE — Le tirage par journée d'achat d'A-1380 ③ (décision de Jean-Luc du 10-12-2026 à 18h44) : un jour du
+          même type de marché, mesuré le jour même, et m actions DIFFÉRENTES achetées ce jour-là.
+        ② CONTEXTE D'APPEL — La boucle des tirages d'`etalon_hasard`, mode « meme_type », pour chaque journée de la
+          version de deux achats ou plus (une journée d'un achat garde la voie d'avant, à l'identique).
+        ③ ENTRÉE — `t_o` : le type de marché de la journée (un type de `par_type`, non vide) · `m` : le nombre d'achats
+          de la version ce jour-là.
+        ④ CONDITIONS D'ENTRÉE — `par_type[t_o]` non vide.
+        ⑤ SORTIE — UNE valeur : la liste des m opérations jouées (chacune rendue par `entree`), ou None si aucun jour
+          du type n'a plus m achats qui se terminent (la borne d'A-1128 : l'appelant compte m opérations).
+          [rend: 1]
+        ⑥ TRAITEMENT — ① la liste éligible : les achats tirables du type dont la date compte au moins m achats
+          tirables (mise en mémoire par (type, m)) ; vide → None · ② tirer UN achat au sort dans cette liste : son
+          jour est le jour tiré (un jour pèse donc le nombre de ses achats tirables, comme le tirage d'un achat par
+          journée d'avant) · ③ tirer sans remise m − 1 autres achats tirables de ce MÊME jour · ④ jouer les m achats
+          par `entree` ; un achat qui rend None (dernière séance : il ne se terminera jamais) est compté dans
+          `achats_tires_non_termines`, retiré (`retirer`), et TOUTE la journée est retirée au sort (rien de ce tour
+          n'entre dans la somme) — comme l'achat remplacé d'A-1128 · ⑤ rendre les m opérations.
+        ⑦ UNITÉ — Gains en euros (ceux d'`entree`).
+        ⑧ POURQUOI — Les achats d'une même journée partagent le même marché : les tirer indépendamment efface cette
+          dépendance et rend le contrôle 2 trop indulgent (mesure de l'économètre : 15 à 22 % de rejets pour un seuil
+          annoncé de 5 %, avec 5 à 10 achats le même jour).
+        ⑨ CE QUI CLOCHE — ① Le jour est tiré au prorata de ses achats tirables, pas uniformément : c'est ce qui garde
+          une journée d'un achat identique à l'ancien tirage ; sur l'indice, le nombre d'achats permis varie peu d'un
+          jour à l'autre (QUESTION POUR JEAN-LUC consignée avec la livraison A-1380 ③). ② Deux journées DIFFÉRENTES de
+          la version restent tirées indépendamment : des journées consécutives (positions qui se chevauchent) gardent
+          une dépendance que ce tirage n'imite pas — non mesuré. ③ Une journée tirée peut tomber sur le jour réel.
+        ⑩ EFFET — Exécute `entree` ; peut appeler `retirer`.
+        ⑪ TERMINAISON — Rend la main : chaque tour rend les m opérations ou retire au moins un achat d'une liste finie ;
+          ses appels à `entree` rendent la main.
+          [sort: non]
+        """
+        nonlocal non_termines_tires
+        while True:
+            liste = eligibles.get((t_o, m))
+            if liste is None:
+                liste = [a for a in restants.get(t_o, par_type[t_o]) if tirables_du_jour[jour_de[a]] >= m]
+                eligibles[(t_o, m)] = liste
+            if not liste:
+                return None
+            premier = liste[r.randrange(len(liste))]
+            reserve = [a for a in par_date[jour_de[premier]] if a != premier and a not in retires]
+            choisis = [premier]
+            for _ in range(m - 1):
+                i = r.randrange(len(reserve))
+                choisis.append(reserve[i])
+                reserve[i] = reserve[-1]
+                reserve.pop()
+            jouees, nonnes = [], []
+            for a in choisis:
+                op_a = entree(*a)
+                if op_a is None:
+                    nonnes.append(a)
+                else:
+                    jouees.append(op_a)
+            if not nonnes:
+                return jouees
+            for a in nonnes:
+                non_termines_tires += 1
+                retirer(a, t_o)
+
     for _ in range(n_tirages):
         g = n = 0
         somme = 0.0
-        for o in ops:
+        for o in (journees if mode == "meme_type" else ops):
             if mode == "meme_type":
                 # mode « meme_type » : l'ACTION et le JOUR sont tirés parmi les achats permis dont la date de signal
-                # a le même type de marché, mesuré le jour même, que le vrai signal (A-1072, A-1105)
+                # a le même type de marché, mesuré le jour même, que le vrai signal (A-1072, A-1105) ; depuis A-1380 ③,
+                # une JOURNÉE de la version à la fois (`o` est une journée : sa date de signal et sa taille)
                 t_o = types_du_jour.get(o["date_signal"])
                 cands = par_type.get(t_o, [])
                 if not cands:
+                    continue
+                if o["taille"] > 1:
+                    tirees = tirer_la_journee(t_o, o["taille"])
+                    if tirees is None:
+                        sans_achat_termine += o["taille"]   # la borne d'A-1128, une fois par opération de la journée
+                        continue
+                    for op in tirees:
+                        if est_non_terminee(op):
+                            non_termines_tires += 1      # A-1154 : comptée au dernier cours, comptée à part
+                        net = op["net"]
+                        n += 1
+                        g += 1 if net > 0 else 0
+                        somme += net
                     continue
                 # A-1128 : tirer, et retirer au sort tant que l'achat tiré ne se termine pas. Chaque tour se termine
                 # par un achat gardé (sortie de boucle) ou retire un achat de `restants` : la boucle finit toujours.
@@ -4133,6 +4287,10 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                     liste = restants[t_o]
                     liste[i] = liste[-1]
                     liste.pop()
+                    # A-1380 ③ : le même retrait vaut pour les journées de plusieurs achats (aucun appel au générateur)
+                    retires.add((v, j))
+                    tirables_du_jour[jour_de[(v, j)]] -= 1
+                    eligibles.clear()
                     op = None
                 if not restants.get(t_o, cands):
                     sans_achat_termine += 1      # la borne d'A-1128 : plus aucun achat du type qui se termine
