@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Certification,NuitDecoupee,DossierLancement,EssaiSansRegard,CircuitPublic,QuandJouerSabT0,QuandJouerSabT1,QuandJouerSabT2,QuandJouerSabT3,QuandJouerSabT4,QuandJouerSabT5,QuandJouerSabT6,QuandJouerSabT7
+pointe=edc6f80dc6b66e7faf913c2e92550a07b2d774a4
