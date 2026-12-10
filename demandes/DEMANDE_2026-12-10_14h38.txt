@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=PorteEntree,QuandJouerSabT0,QuandJouerSabT1,QuandJouerSabT2,QuandJouerSabT3,QuandJouerSabT4,QuandJouerSabT5,QuandJouerSabT6,QuandJouerSabT7,Lanceur,Enchainer,ProprietesChaine,ProprietesBout,RepetitionGenerale
+pointe=4b7de7e172f311fb590e354d919a86101f14bd72
