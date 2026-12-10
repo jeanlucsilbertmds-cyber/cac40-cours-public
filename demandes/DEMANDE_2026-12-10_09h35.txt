@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=EssaisRessemblance,BancT0,BancT1,BancT2,BancT3,Banc2T0,Banc2T1,Banc2T2,Banc2T3
+pointe=84f18d4e992ab6285ed5af28f90a385ffaf5fffd
