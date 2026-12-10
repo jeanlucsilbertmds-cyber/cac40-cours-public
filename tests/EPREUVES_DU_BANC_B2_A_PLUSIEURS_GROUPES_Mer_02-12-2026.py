@@ -127,11 +127,18 @@ def e4(B, idee, racine):
             j["n_auteurs"] = 1
     texte1, agit1 = B.assembler_b2([plat], racine)
     with open(os.path.join(racine, B.REFERENCE_DU_CALIBRAGE), encoding="utf-8") as f:
-        ref = json.load(f)["references"]
+        tout = json.load(f)
+    ref = tout["references"]
     attendu = "k plein %.2f ÷ %d versions" % (ref["k_plein"][0], ref["versions_avec_operations"])
+    # A-1260 (09-12-2026) : le « 127.01 » écrit ici en dur a rougi au refigeage AVEC les dividendes (la nouvelle valeur
+    # se lit à la référence, ref["k_plein"], jamais ici) ; la vraie ligne se vérifie à sa source capturée (R-732, R-708) :
+    # la ligne est dans son fichier et porte ce nombre
+    src = tout["sources"]["k_plein"]
+    with open(os.path.join(racine, src["fichier"]), encoding="utf-8") as f:
+        vraie = src["ligne"] in f.read().splitlines() and ("exact %.2f" % ref["k_plein"][0]) in src["ligne"]
     bon = ok("E4a verdict AGIT sur l'idée jouée", agit and "LE DÉGONFLAGE AGIT" in texte)
     bon &= ok("E4b verdict N'AGIT PAS quand N = 1 partout", (not agit1) and "N'AGIT PAS" in texte1)
-    bon &= ok("E4c référence réelle lue au fichier REFK (vraie ligne)", attendu in texte and "127.01" in attendu,
+    bon &= ok("E4c référence réelle lue au fichier REFK (vraie ligne)", attendu in texte and vraie,
               attendu)
     bon &= ok("E4d tableau à deux colonnes", "| Sharpe dégonflé (auteurs) | calcul A" in texte)
     return bon
