@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=PortesPremierVerdict,TricheursT0,TricheursT1,TricheursT2,TricheursT3,TricheursT4,TricheursT5,TricheursT6,TricheursT7,TricheursT8,TricheursT9,TricheursT10,TricheursT11,TricheursT12,TricheursT13,TricheursT14,TricheursT15,TricheursT16,TricheursT17,TricheursT18,TricheursT19,TricheursT20,TricheursT21,TricheursT22,TricheursT23
+pointe=39b3b68733479b29da9b23d77f293b4f73e666cf
