@@ -90,6 +90,13 @@ LISTES = {"tp": "4;5", "sl": "2.5", "horizon": "20", "quand_jouer": "toujours"}
 # stop », « aucune », « toujours » : A-1225, A-1099, A-1220 ①) et pose le figé du contrat en vrais fichiers (E2-1).
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
 import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402
+
+# Délai du fils « --cas » de Z0, en secondes. CALCUL (R-728) : 2 × 1531 s, la plus longue durée mesurée de
+# l'épreuve ENTIÈRE sur GitHub (passage 47592016899, code 0) ; les passages 47581314695 (06-12) et 48825861624
+# (11-12) sont tombés sur l'ancien délai de 1500 s (« délai dépassé », code 2) alors que l'épreuve passe en
+# 966 à 1531 s : le délai coupait au bord de la durée normale (rapport du 11-12-2026, 21h35).
+DELAI_DU_CAS_S = 2 * 1531
+
 NOMS_DES_CAS = ("C1", "C2", "C3", "C4", "C5", "C6")
 # C3 joue la moulinette en quatre tranches (deux versions chacune, comme la table d'avant les sœurs) : réunion 6.
 TRANCHES_DE_C3 = 4
@@ -237,15 +244,9 @@ def preparer(racine, dossier, sabotage):
         w = csv.DictWriter(s, fieldnames=list(v[0]))
         w.writeheader()
         w.writerows(v)
-    # ④ la fiche fictive acceptée sur le regard unique, DANS LA COPIE, au M figé de la décision d'IND-001-RETEST
-    sys.path.insert(0, os.path.join(racine, "programmes"))
-    import CONTRATS_DES_FICHIERS as C0
-    fige = C0.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE["IND-001-RETEST"][1]
-    a = "COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {\n"
-    motif = remplacer_une_fois(os.path.join(dossier, CONTRAT), a, a + '    "%s": ("ÉPREUVE — fiche fictive, copie '
-                               'jetable, lot UNIVERS2", %d),\n' % (FICTIVE, fige))
-    if motif:
-        return motif
+    # ④ (supprimé le 10-12-2026, A-1387) : la fiche fictive était inscrite, DANS LA COPIE, à la table des dérogations
+    # par fiche au M figé d'IND-001-RETEST. La table n'existe plus : la fiche fictive « composition du jour » passe par
+    # la règle commune d'A-1382 (son manque, sur le témoin en vigueur, est inclus dans le manque figé commun).
     if sabotage:
         rel, a, b = SABOTAGES[sabotage][:3]
         return remplacer_une_fois(materialiser(dossier, rel), a, b)
@@ -577,7 +578,7 @@ def passage(racine, sabotage):
             return None, motif
         try:
             p = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), "--cas", d, ",".join(voulus)],
-                               capture_output=True, text=True, timeout=1500)
+                               capture_output=True, text=True, timeout=DELAI_DU_CAS_S)
         except subprocess.TimeoutExpired:
             return None, "délai dépassé"
         sortie = [l for l in p.stdout.splitlines() if l.startswith(("VERT ", "ROUGE"))]
