@@ -14,7 +14,7 @@
 ③ ENTRÉE — argv[1] : la racine d'un dépôt (une COPIE : rien n'y est écrit, mais la règle du projet est de ne jamais éprouver
   sur le dépôt) · facultatif : `--saboter` (Z0 puis chaque sabotage) · `--cas=A,B` (ces cas seuls, sans sabotage).
 ④ CONDITIONS D'ENTRÉE — La racine porte programmes/, donnees/sources_indice/INDICE_CAC40.csv, donnees/REFERENTIEL_VALEURS*,
-  et le témoin des 20 ans (temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv, nommé par
+  et le témoin des 20 ans (temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv depuis le 10-12-2026, nommé par
   PREPARER_LA_MOULINETTE_D_ESSAI.COURS_DES_VINGT_ANS, lu par cette constante : R-708).
 ⑤ SORTIE — UN code de sortie : 0 si tous les cas sont verts (et, avec --saboter, si chaque sabotage fait rougir au moins un
   de ses cas) ; 1 sinon ; 2 si un cas n'a pas pu tourner (exception) ou un argument est inconnu (R-734). [rend: 1]

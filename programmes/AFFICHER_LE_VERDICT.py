@@ -975,8 +975,8 @@ def afficher_le_verdict(rendu, mesures):
 def composer_le_verdict(rendu, lu_par_la_porte):
     """Compose l'objet VERDICT (contrat CONTRATS.VERDICT) d'un jugement, à partir du rendu et de ce que la porte a lu.
 
-    ① RÔLE — Réunion 3 (VERDICT-FICHIER, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : la composition, PURE, des 14 champs du
-      contrat ; la porte du juge (`JUGER_UNE_FICHE.donnees_du_verdict`) lit les fichiers, cette fonction ne lit rien.
+    ① RÔLE — Réunion 3 (VERDICT-FICHIER, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : la composition, PURE, des 15 champs du
+      contrat (le quinzième, « lignes_de_la_composition », depuis A-1394, 11-12-2026) ; la porte du juge (`JUGER_UNE_FICHE.donnees_du_verdict`) lit les fichiers, cette fonction ne lit rien.
     ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.donnees_du_verdict`, une fois par verdict ; l'épreuve de la réunion 3 (U5).
     ③ ENTRÉE — `rendu` : le rendu de `JUGER_UNE_FICHE._rendre` (verdict, motif, premier_controle_bloquant,
       seuil_de_preuve, controles, affichages) · `lu_par_la_porte` : {regle, date_verdict, fiche_id, cas, declaration,
@@ -1010,7 +1010,10 @@ def composer_le_verdict(rendu, lu_par_la_porte):
                "declaration": lu_par_la_porte.get("declaration"), "verdict": rendu.get("verdict"),
                "motif": rendu.get("motif") or "", "premier_controle_bloquant": rendu.get("premier_controle_bloquant"),
                "k": k, "seuil_de_preuve": rendu.get("seuil_de_preuve"), "controles": rendu["controles"],
-               "affichages": rendu["affichages"], "empreinte_code_juge": lu_par_la_porte.get("empreinte_code_juge"),
+               "affichages": rendu["affichages"],
+               # A-1394 : la ligne de la garde M et celle du test du pire, portées par `_rendre` ; liste vide sinon
+               "lignes_de_la_composition": list(rendu.get("lignes_de_la_composition") or []),
+               "empreinte_code_juge": lu_par_la_porte.get("empreinte_code_juge"),
                "preenregistrement": lu_par_la_porte.get("preenregistrement")}
     return {c: valeurs[c] for c in C.VERDICT}
 

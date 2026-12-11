@@ -2333,8 +2333,10 @@ def regrouper_en_disant_la_methode(indices, gains, plafond=None, risque=None):
     """Range des versions en groupes de versions semblables PAR L'ALGORITHME DES AUTEURS (ONC), et dit la méthode retenue.
 
     ① RÔLE — Former, à UN SEUL endroit (R-708), les groupes sur lesquels le Sharpe dégonflé mesure N (le nombre de
-      groupes) et V (la variance des Sharpe de groupe) : R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` (A-1137,
-      Jean-Luc 29-11-2026 12h43 ; A-1152, Jean-Luc 02-12-2026 13h43, « comme chez les auteurs » ; A-1156, 17h10) ; et
+      groupes) : R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` (A-1137, Jean-Luc 29-11-2026 12h43 ; A-1152,
+      Jean-Luc 02-12-2026 13h43, « comme chez les auteurs » ; A-1156, 17h10). V ne vient plus de ces groupes depuis
+      A-1385 (Jean-Luc, 10-12-2026 à 20h32) : elle vaut 1/(T − 1), la variance du Sharpe sous le pur hasard (Lo
+      2002, `MODULE_SHARPE_DEGONFLE.variance_des_sharpe_du_hasard`) ; et
       DIRE, sans jamais s'arrêter en erreur sur un échec d'ONC, si N vient d'ONC éclaté (lot ONC-ECLATE) ou du repli
       prudent (lot ONC-REPLI).
     ② CONTEXTE D'APPEL — Le juge (`JUGER_UNE_FICHE._donnees_du_sharpe_de_l_envoi`, plafond None), avant

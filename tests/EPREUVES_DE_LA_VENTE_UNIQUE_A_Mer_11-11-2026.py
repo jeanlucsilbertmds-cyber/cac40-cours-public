@@ -113,8 +113,10 @@ SABOTAGES = {
     "S11_refus_du_juge_muet": [(BAN, '    if not porte[0]:\n        return None, None,', '    if False:\n        return None, None,')],
     # S18 (LC-1, RELU Cowork ab8fc49f) : le contrôle du référentiel retiré de `fiche_suivie` — la jonction V10c rougit.
     "S18_referentiel_non_controle": [(BAN, '    if inconnus:\n        return None, None,', '    if False:\n        return None, None,')],
-    # S19 : le teneur ne demande plus au juge (`fiche_suivie`) : il donne les signaux à toute fiche VIVANTE.
-    "S19_teneur_sans_la_garde": [(TEN, '            _refus = juge.fiche_suivie(base, ligne, _mnemo_du_juge)[2]', '            _refus = None')],
+    # S19 : le teneur ne demande plus au juge (`fiche_suivie`) : il donne les signaux à toute fiche VIVANTE. Cible recalée
+    # le 10-12-2026 (A-1372 cause 4 : le teneur passe les cours et la lecture au juge et garde les valeurs) ; même intention.
+    "S19_teneur_sans_la_garde": [(TEN, '            _sig_j, _valeurs_j, _refus = juge.fiche_suivie(base, ligne, _mnemo_du_juge, cours, lecture)',
+                                  '            _sig_j, _valeurs_j, _refus = None, [], None')],
     "S12_aucune_vivante_arrete_tout": [(TEN, "les positions deja ouvertes sont tenues.\")\n", "les positions deja ouvertes sont tenues.\")\n        return 1\n")],
     "S13_completer_sans_aucune": [(TEN, '        if h is HORIZON_AUCUNE:\n            if ancienne not in', '        if False:\n            if ancienne not in')],
     # 13-11-2026 — décision de Jean-Luc du 12-11-2026 à 09h18 (positions ouvertes à la fin des données mises à part).

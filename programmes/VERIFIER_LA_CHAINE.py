@@ -769,6 +769,70 @@ def quand_jouer_de_la_chaine(racine, fiche, exiger=False):
     return case
 
 
+def chaines_sans_examen_final(racine, registre=None):
+    """Rend les chaînes ENTRAÎNÉES de la racine dont l'examen final n'a laissé aucune trace, et la raison d'un doute.
+
+    ① RÔLE — Le contrôle qui empêche le trou d'A-1375 de revenir en silence : une stratégie dont l'entraînement est
+      fini (témoin « 3-trier ») sans examen final (étape ⑤ « verdict » de programmes/ENCHAINER_LA_MOULINETTE.py).
+    ② CONTEXTE D'APPEL — Le radar du soir (programmes/audit_ecosysteme.py, maillon « 10quinquies-Examen final »), sur
+      le vrai dépôt ; à la main sur une copie de la moulinette.
+    ③ ENTRÉE — `racine` : un dossier qui porte des chaînes `CHAINE_<STRATÉGIE>_<ESSAI>/` (une copie de la moulinette,
+      ou le dépôt où J1PREP les a posées) · `registre` : None (lu, au besoin, par
+      `TENIR_LE_REGISTRE_DES_ESSAIS.lire_le_registre`) ou ses deux valeurs déjà lues (épreuves).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la liste triée des dossiers de chaîne (relatifs à `racine`) entraînés sans trace
+      d'examen final ; la raison pour laquelle le contrôle n'a pas pu conclure ("" s'il a conclu). Exemple : une copie
+      où CHAINE_IND-001-RETEST_E01 porte « 3-trier » et aucun « 5-verdict » → (["CHAINE_IND-001-RETEST_E01"], "").
+      [rend: 2]
+    ⑥ TRAITEMENT — ① chaque dossier `CHAINE_*` qui porte un journal (`temoins`) dont « 3-trier » est témoigné ·
+      ② examinée si le journal porte le témoin du verdict (ENCHAINER_LA_MOULINETTE.TEMOIN_DU_VERDICT : la copie où ⑤ a
+      tourné) ; sinon ③ examinée si le registre des essais (branche des regards) porte un PRÉENREGISTREMENT d'envoi
+      (famille CONTRATS.FAMILLE_D_UN_ENVOI) au nom de la stratégie, lue dans le nom de son journal (le dépôt jugé :
+      la porte y inscrit son regard, la copie y écrit son témoin) — un regard dépensé sans verdict compte : il n'est
+      plus un trou, c'est une décision de Jean-Luc · ④ sinon, listée. Un registre illisible, quand une chaîne reste
+      à examiner → la raison, et la chaîne listée quand même.
+    ⑦ UNITÉ — des chaînes.
+    ⑧ POURQUOI — A-1375 (décision de Jean-Luc du 10-12-2026 à 13h01) : « dès que la moulinette a fini, le juge est
+      lancé automatiquement » ; le trou constaté ce jour-là — aucun programme n'appelait la porte, une stratégie
+      traversait l'entraînement sans examen — ne disait rien à personne. Superviseur R-759 du 10-12-2026 sur
+      4b7de7e17, point 3 : « une chaîne TERMINÉ sans témoin 5-verdict doit être SIGNALÉE ». Le témoin « 5-verdict »
+      vit dans la COPIE (le dépôt jugé doit rester propre pour la porte) : sur le vrai dépôt, la trace est le regard
+      inscrit ; les deux sont lues.
+    ⑨ CE QUI CLOCHE — ① Le nom de la stratégie est lu dans le nom du dossier (`CHAINE_<STRATÉGIE>_<ESSAI>`, coupé au
+      DERNIER « _ » : un essai sans « _ », comme E01) : un regard d'un AUTRE essai de la même stratégie efface l'alarme.
+      ② Une chaîne posée par J1PREP AVANT son examen est signalée jusqu'au regard : c'est voulu (l'attente se voit).
+      ③ Le registre se lit en réseau (fetch) : un soir sans réseau rend la raison, jamais un vert.
+    ⑩ EFFET — lit des fichiers ; lance git en réseau quand une chaîne attend.
+    ⑪ TERMINAISON — rend la main ; git peut ne pas revenir.
+      [sort: non]
+    """
+    import ENCHAINER_LA_MOULINETTE as E      # le témoin du verdict vit là (R-708) ; importé au besoin
+    attente = []
+    for nom in sorted(os.listdir(racine)):
+        ch = os.path.join(racine, nom)
+        if not (nom.startswith("CHAINE_") and os.path.isfile(os.path.join(ch, JOURNAL))):
+            continue
+        t = temoins(ch)
+        if "3-trier" in t and E.TEMOIN_DU_VERDICT not in t:
+            attente.append(nom)
+    if not attente:
+        return [], ""
+    if registre is None:
+        try:
+            import TENIR_LE_REGISTRE_DES_ESSAIS as TR
+            import CONTRATS_DES_FICHIERS as C
+            entrees, defauts = TR.lire_le_registre(racine)
+        except Exception as e:      # noqa: BLE001 — un contrôle qui n'a pas pu tourner le dit (R-734)
+            return attente, "registre des essais illisible : %s: %s" % (type(e).__name__, e)
+        if defauts and not entrees:
+            return attente, "registre des essais illisible : %s" % "; ".join(map(str, defauts))[:300]
+        registre = (entrees, C.FAMILLE_D_UN_ENVOI)
+    entrees, famille = registre
+    meres = {norme(e.get("fiche_id")) for e in entrees.values()
+             if e.get("nature") == "PREENREGISTREMENT" and e.get("famille") == famille}
+    return [n for n in attente if norme(n[len("CHAINE_"):].rsplit("_", 1)[0]) not in meres], ""
+
+
 def fiche_du_registre(racine, ident, fiches=None, absente_permise=False):
     """Rend LA fiche du registre de la racine dont l'identifiant vaut `ident` après `norme`.
 

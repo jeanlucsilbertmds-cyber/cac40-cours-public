@@ -7,9 +7,11 @@ LE SENS EN TÊTE — R-505 version 2, étape 5 (texte accepté par Jean-Luc le 2
 (« la stratégie gagne ») se CALCULE PAR LE SHARPE DÉGONFLÉ, un seul calcul (décision de Jean-Luc du 27-11-2026 à
 19h00, « OK pour le 1 », BACKLOG A-1095), au seuil 0,05 SANS division par k : le Sharpe dégonflé compte déjà les
 essais (A-1095, correction du 27-11-2026 à 21h19 ; le contrôle 2, jour au hasard, garde 0,05 ÷ k). DEPUIS LE
-02-12-2026 À 13h43 (A-1152, « Oui, prends la façon publiée ») : V se mesure sur les GROUPES de versions semblables et
-N = le NOMBRE DE GROUPES, comme chez les auteurs (`sharpe_degonfle_par_groupes`) ; « N = k » (A-1095, A-1137) est
-remplacé.
+02-12-2026 À 13h43 (A-1152, « Oui, prends la façon publiée ») : N = le NOMBRE DE GROUPES de versions semblables, comme
+chez les auteurs (`sharpe_degonfle_par_groupes`) ; « N = k » (A-1095, A-1137) est remplacé. DEPUIS LE 10-12-2026 À
+20h32 (A-1385, « 1 et documente absolument en autoportant ») : V, la variance des Sharpe essayés, n'est plus mesurée
+sur les groupes envoyés au juge ; elle vaut 1/(T − 1), la variance du Sharpe sous le pur hasard (Lo 2002), T = nombre
+de séances jugées (`variance_des_sharpe_du_hasard`).
 Ce module porte la formule, lue dans les articles et calibrée au chiffre près sur leurs résultats publiés ; il ne
 décide rien : la grille de `MODULE_JUGEMENT` compare.
 Sa sœur, la probabilité de surapprentissage (contrôle 5), vit dans `MODULE_SURAPPRENTISSAGE.py`, à part parce qu'elle
@@ -25,10 +27,11 @@ exige numpy et que ce module-ci est atteint par le circuit du soir, qui n'instal
   (`MODULE_JUGEMENT.probabilite_que_le_gain_soit_du_hasard`, gardé appelable). Aucune ligne de commande.
 ③ ENTRÉE — Voir chaque fonction.
 ④ CONDITIONS D'ENTRÉE — Python 3.9 et plus, la bibliothèque livrée d'origine seule (`math`, `statistics`).
-⑤ SORTIE — Ne rend rien : pose six fonctions et une constante.
+⑤ SORTIE — Ne rend rien : pose huit fonctions et une constante.
 ⑥ TRAITEMENT — Définir `moments_des_rendements`, `sharpe_attendu_du_meilleur_hasard`, `sharpe_degonfle`,
-  `sharpe_degonfle_d_une_serie`, `sharpe_d_un_groupe` et `sharpe_degonfle_par_groupes` (lot SHARPE, 02-12-2026 :
-  le calcul du contrôle 1 à la façon des auteurs, A-1152).
+  `sharpe_degonfle_d_une_serie`, `sharpe_d_un_groupe`, `variance_des_sharpe_du_hasard` (A-1385, 10-12-2026),
+  `raison_contre_les_longueurs_des_series` (A-1385, point du superviseur R-759 : T, qui fait V, est la longueur de
+  chaque série) et `sharpe_degonfle_par_groupes` (lot SHARPE, 02-12-2026 : le calcul du contrôle 1 à la façon des auteurs, A-1152).
 ⑦ UNITÉ — UN RENDEMENT est une FRACTION par séance (0,004 pour +0,4 % du compte sur une séance), la série demandée par
   A-1071 (« la courbe du compte au jour le jour », lot W2b, pas encore fabriquée au 27-11-2026). LE SHARPE de ce module
   est NON ANNUALISÉ : moyenne ÷ écart-type des rendements PAR SÉANCE ; c'est l'unité de la formule (les chiffres
@@ -50,8 +53,9 @@ exige numpy et que ce module-ci est atteint par le circuit du soir, qui n'instal
   mesure au banc (A-1094). La barre ne monte qu'UNE fois avec k, par le Sharpe du meilleur hasard SR0 : le seuil est
   0,05, comme l'article compare la probabilité à 0,95 (A-1095, correction du 27-11-2026 à 21h19 ; jusqu'au lot L3-FIX,
   le juge divisait encore 0,05 par k et comptait les essais deux fois).
-  ③ La variance des Sharpe des essais est celle de la liste reçue : ce que la liste contient (versions envoyées au
-  juge, regroupées par ressemblance, A-772 ; stratégies déjà jugées, A-1082) est choisi par l'appelant.
+  ③ Dans `sharpe_degonfle_d_une_serie`, la variance des Sharpe des essais est celle de la liste reçue, choisie par
+  l'appelant ; le contrôle 1 du juge (`sharpe_degonfle_par_groupes`) ne l'emploie plus depuis A-1385 : il prend la
+  variance théorique du hasard, 1/(T − 1).
 ⑩ EFFET — Aucun : ne lit ni n'écrit de fichier.
 ⑪ TERMINAISON — Le chargement rend la main ; aucune fonction ne lit le réseau ni n'attend.
 ⑫ DÉFINITIONS
@@ -244,10 +248,16 @@ def sharpe_degonfle_d_une_serie(rendements, n_essais, sharpes_des_essais):
 def sharpe_d_un_groupe(series_du_groupe):
     """Rend le Sharpe d'ENSEMBLE d'un groupe de versions semblables : le Sharpe de leur rendement agrégé en INVERSE DES VARIANCES.
 
-    ① RÔLE — Donner UN Sharpe par groupe de versions semblables, l'entrée de V dans le Sharpe dégonflé (R-505 v2,
-      ligne `sharpe_degonfle_ecart_des_essais` : « un Sharpe d'ensemble par groupe, puis la variance de ces Sharpe de
-      groupe », décision de Jean-Luc du 29-11-2026 à 12h43, A-1137 ; « comme chez les auteurs », A-1152 et A-1156).
-    ② CONTEXTE D'APPEL — `sharpe_degonfle_par_groupes` ; le banc des stratégies simulées (A-1094) ; les épreuves.
+    ① RÔLE — Donner UN Sharpe par groupe de versions semblables, À TITRE D'INFORMATION et de CONTRÔLE DES SÉRIES
+      REÇUES (longueurs égales dans le groupe, nombres finis). Il N'ENTRE PLUS dans V, la variance des Sharpe essayés
+      du Sharpe dégonflé : depuis la décision de Jean-Luc du 10-12-2026 à 20h32 (A-1385, voir ⑧), V = 1/(T − 1), la
+      valeur théorique du pur hasard, T = nombre de séances jugées (`variance_des_sharpe_du_hasard`). Avant A-1385, ce
+      Sharpe était l'entrée de V (R-505 v2, ligne `sharpe_degonfle_ecart_des_essais` : « un Sharpe d'ensemble par
+      groupe, puis la variance de ces Sharpe de groupe », décision de Jean-Luc du 29-11-2026 à 12h43, A-1137 ; « comme
+      chez les auteurs », A-1152 et A-1156) ; le corps de R-505 v2, figé par son empreinte, le dit encore et sera
+      recalé à son installation (R-518, RÈGLES TOUCHÉES).
+    ② CONTEXTE D'APPEL — `sharpe_degonfle_par_groupes` (une fois par groupe qui a au moins une série, son rendu va à la
+      clé `sharpes_des_groupes`) ; le banc des stratégies simulées (A-1094) ; les épreuves.
     ③ ENTRÉE — `series_du_groupe` : une liste de séries de rendements (une par version du groupe), toutes de même
       longueur, alignées sur les MÊMES séances, une FRACTION par séance.
     ④ CONDITIONS D'ENTRÉE — Au moins une série ; toutes de même longueur ; des nombres finis.
@@ -270,8 +280,17 @@ def sharpe_d_un_groupe(series_du_groupe):
       délégation (A-1160) au lot SHFIX, 02-12-2026, défaut SH-3 de Cowork (RELU de travail-r505-SHARPE, d6de22555) :
       remplace la moyenne SIMPLE des bancs B1 et B2. Pour une version seule, le poids vaut 1 exactement : la série
       agrégée est la série reçue, au bit près (reproduction de B1, où N = 1 n'emploie pas V).
-    ⑨ CE QUI CLOCHE — ① Un écart-type nul rend None, pas une erreur : l'appelant décide (ici, le groupe ne compte pas
-      dans V mais compte dans N, comme au banc — voir ⑨ de `sharpe_degonfle_par_groupes`). ② Une version d'écart-type
+      POURQUOI CE SHARPE NE FAIT PLUS V — DÉCISION DE JEAN-LUC du 10-12-2026 à 20h32, BACKLOG A-1385, ses mots : « 1 et
+      documente absolument en autoportant », après la question « Que ferait un expert ? » (20h29). Mesurée sur les 1 à
+      3 groupes envoyés au juge, la variance de ces Sharpe de groupe n'existait pas avec moins de deux groupes définis
+      (contrôle 1 INCONNU, stratégie NON TRANCHÉE quelle que soit sa qualité ; 12 des 26 versions sans talent jugées
+      au banc B2) et s'écrasait quand les versions envoyées se ressemblent (N = 30, corrélation 0,8 : 1,7 % de
+      fausses validations). V prend donc la valeur théorique du pur hasard, 1/(T − 1) (Lo, 2002 ; chiffres et limites
+      au ⑧ et au ⑨ de `variance_des_sharpe_du_hasard`). Ce Sharpe reste calculé : il refuse des séries mal formées
+      avant tout calcul, et il est rendu à l'appelant pour qu'un relecteur voie les groupes.
+    ⑨ CE QUI CLOCHE — ① Un écart-type nul rend None, pas une erreur : l'appelant décide (ici, le groupe compte dans N ;
+      depuis A-1385, V ne dépend d'aucun Sharpe de groupe, un None ne change donc rien au calcul — voir ⑨ de
+      `sharpe_degonfle_par_groupes`). ② Une version d'écart-type
       nul (aucune opération) reçoit le poids 0 : elle n'entre pas dans la série agrégée ; l'allocation de variance
       minimale exacte lui donnerait TOUT le poids (risque nul) et rendrait le Sharpe indéfini — choix technique, dit
       ici. ③ L'inverse des variances est l'APPROCHE des auteurs, pas l'allocation exacte : elle ignore les
@@ -309,14 +328,125 @@ def sharpe_d_un_groupe(series_du_groupe):
     return m / math.sqrt(v) if v > 0 else None
 
 
+def variance_des_sharpe_du_hasard(n_observations):
+    """Rend V = 1 ÷ (T − 1) : la variance du Sharpe par séance qu'une série de T séances SANS talent aurait par chance.
+
+    ① RÔLE — Donner au contrôle 1 du juge (`sharpe_degonfle_par_groupes`) la variance V des Sharpe essayés, « le niveau
+      de la chance », sans la mesurer sur les quelques groupes de versions envoyés (A-1385).
+    ② CONTEXTE D'APPEL — `sharpe_degonfle_par_groupes`, une fois par version jugée, quand il y a au moins deux groupes ;
+      les épreuves.
+    ③ ENTRÉE — `n_observations` : T, le nombre de séances jugées de la série (ses rendements quotidiens sur les 30 %).
+    ④ CONDITIONS D'ENTRÉE — T entier ≥ 2, non booléen.
+    ⑤ SORTIE — UNE valeur : V = 1 ÷ (T − 1), un flottant fini strictement positif.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① refuser un T qui n'est pas un entier ≥ 2 · ② rendre 1.0 ÷ (T − 1).
+    ⑦ UNITÉ — Variance d'un Sharpe PAR SÉANCE (l'unité de ce module, ⑦ en tête) ; T : nombre de séances.
+    ⑧ POURQUOI — DÉCISION DE JEAN-LUC du 10-12-2026 à 20h32, BACKLOG A-1385, ses mots : « 1 et documente absolument en
+      autoportant », après la question « Que ferait un expert ? » (20h29). CE QU'ELLE DIT : dans le contrôle 1 du juge
+      (le Sharpe dégonflé publié de Bailey et López de Prado, 2014, A-1156), la variance V des Sharpe essayés —
+      l'éparpillement dû à la seule chance — N'EST PLUS MESURÉE sur les 1 à 3 groupes de versions envoyées au juge :
+      elle prend la valeur théorique du pur hasard, V = 1/(T − 1), T = nombre de séances jugées (Lo, 2002, « The
+      Statistics of Sharpe Ratios », Financial Analysts Journal 58(4) : la variance du Sharpe estimé vaut
+      (1 + SR²/2)/(T − 1), qui se réduit à 1/(T − 1) sous l'hypothèse d'un Sharpe nul, celle du « sans talent »). La
+      formule, N (le nombre de groupes de versions semblables, compté sur toutes les versions jouées, A-1152 et A-1239)
+      et la barre 0,05 NE CHANGENT PAS. EN CLAIR (version donnée à Jean-Luc à 20h23) : pour savoir si une stratégie est
+      vraiment bonne, le juge doit savoir combien la chance seule peut faire gagner ; il calculait ce niveau sur 2 ou 3
+      essais seulement — trop peu : parfois il n'y arrivait pas et répondait « je ne sais pas » ; les mathématiciens
+      l'ont calculé une fois pour toutes ; on prend leur valeur. LE DÉFAUT CORRIGÉ (relevé par 3 des 4 experts neufs de
+      la revue A-1094 du 10-12-2026, reproduit par /tmp/c1_repro/repro.py) : ① avec moins de deux groupes ayant une
+      série des 30 %, le calcul levait « moins de deux Sharpe de groupe définis… V n'existe pas » → contrôle INCONNU →
+      stratégie NON TRANCHÉE quelle que soit sa qualité (cas fabriqué : Sharpe d'environ 2,3 par an, 3 groupes, une
+      famille envoyée → INCONNU ; au banc B2, 12 des 26 versions sans talent jugées étaient INCONNU pour cette raison) ;
+      ② quand les versions envoyées se ressemblent, la V mesurée s'écrase et la correction disparaît (N = 30,
+      corrélation 0,8 : 1,7 % de fausses validations avec la V mesurée, 0,0 % avec la V théorique). LES CHIFFRES DE
+      L'OPTION RETENUE (O2, simulation de 1 000 idées par cas, T = 1 336 séances des 30 %, rendements normaux, sans
+      frais) : 0 à 0,9 % de fausses validations dans tous les cas mesurés, jamais INCONNU ; un vrai talent (Sharpe 1,0
+      par an, une famille envoyée) est reconnu 42 % des fois à N = 3, 18 % à N = 10, 7 % à N = 30. POURQUOI O2 : on ne
+      mesure pas le hasard sur 2 ou 3 essais ; la valeur est publiée et d'usage courant ; elle penche vers la prudence.
+      LE PRIX : le juge est plus difficile à convaincre quand une stratégie a beaucoup de groupes de versions.
+    ⑨ CE QUI CLOCHE — ① L'article de 2014 n'a pas été lu dans son texte (payant) ; ses auteurs prennent V « sur tous les
+      essais, dans l'échantillon » : aucune source ne traite le cas du juge (choisir sur 70 %, juger sur 30 %), donc
+      aucune option n'est « l'article à la lettre » (limite écrite en A-1385). ② La valeur ignore la forme des gains
+      (asymétrie, aplatissement) et le talent réel des essais : c'est la variance SOUS L'HYPOTHÈSE NULLE, voulue.
+      ③ Les chiffres de la simulation supposent des rendements normaux, sans frais.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError. Aucun appel qui puisse ne pas revenir.
+      [sort: non]
+    """
+    if isinstance(n_observations, bool) or not isinstance(n_observations, int) or n_observations < 2:
+        raise ValueError("nombre d'observations T = %r : il faut un entier ≥ 2" % (n_observations,))
+    return 1.0 / (n_observations - 1)
+
+
+def raison_contre_les_longueurs_des_series(rendements, series_par_groupe):
+    """Rend la raison de refuser un calcul du contrôle 1 dont les séries de groupe n'ont pas la longueur de la série jugée, ou "".
+
+    ① RÔLE — Vérifier, AVANT le calcul de V, que T — le nombre de séances jugées, compté sur la série de la version
+      jugée — est aussi la longueur de CHAQUE série des groupes de versions semblables. Si une longueur diffère, le
+      calcul est refusé avec cette raison, qui nomme les longueurs ; jamais un contrôle « INCONNU » sans motif.
+    ② CONTEXTE D'APPEL — `sharpe_degonfle_par_groupes`, une fois par calcul, après le refus des groupes partiels et
+      avant tout Sharpe de groupe ; les épreuves (E11 de tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py).
+    ③ ENTRÉE — `rendements` : la série de la version jugée, une liste de nombres, un par séance des 30 % ·
+      `series_par_groupe` : la liste des groupes, chaque groupe étant la liste des séries de ses versions envoyées
+      (un groupe peut être vide : ses versions jouées n'ont pas de série, `membres_sans_serie`).
+    ④ CONDITIONS D'ENTRÉE — `rendements` et chaque série ont une longueur (`len`) ; sinon la raison le dit.
+    ⑤ SORTIE — UNE valeur : un texte, vide si toutes les longueurs sont égales à celle de la série jugée (ou s'il n'y a
+      aucune série de groupe), sinon la raison du refus, qui donne T, les longueurs trouvées et les numéros de groupe
+      (à partir de 1).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① T = len(rendements) ; une série sans longueur → raison · ② pour chaque groupe, numéroté à partir de
+      1, et chaque série du groupe : relever sa longueur si elle diffère de T · ③ rien de relevé → "" ; sinon la
+      raison.
+    ⑦ UNITÉ — Longueurs : nombres de séances.
+    ⑧ POURQUOI — DÉCISION DE JEAN-LUC du 10-12-2026 à 20h32, BACKLOG A-1385, ses mots : « 1 et documente absolument en
+      autoportant » : au contrôle 1 du juge, V = 1/(T − 1), T = nombre de séances jugées (Lo 2002 ; ⑧ de
+      `variance_des_sharpe_du_hasard`). T n'est donc plus une donnée parmi d'autres : il FAIT la barre. Le superviseur
+      R-759 qui a jugé A-1385 « DE FOND » (10-12-2026 au soir, rapporté par le Chat) a relevé que rien ne vérifiait
+      que la série jugée a la même longueur que les séries des groupes : si elles différaient, V serait calculée sur
+      un T, et N et les Sharpe de groupe porteraient sur d'autres séances — le Sharpe dégonflé suppose les mêmes
+      séances pour tous les essais (Bailey et López de Prado 2014). Exemple fabriqué (E11a) : série jugée de 12
+      séances, un groupe dont une série en a 11 → refus « la série jugée a T = 12 séance(s) ; groupe 2 : 11 ».
+      Une fonction NOMMÉE et séparée, pour qu'un sabotage qui la retire se voie (S27) et qu'un sabotage qui prend T
+      sur une série de groupe se voie aussi (S28, E11c).
+    ⑨ CE QUI CLOCHE — ① Seules les LONGUEURS sont comparées, pas les DATES : deux séries de même longueur sur des
+      séances décalées passent (aucune date ne voyage avec les séries ; l'appelant les aligne). ② Un groupe sans aucune
+      série (versions jouées non envoyées) n'est pas vérifiable : il passe, ce qui est voulu (V ne dépend d'aucune
+      série de groupe).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Aucun appel qui puisse ne pas revenir.
+      [sort: non]
+    """
+    try:
+        t = len(rendements)
+    except TypeError:
+        return "la série jugée n'a pas de longueur (%s) : T, le nombre de séances jugées, ne se compte pas" % (
+            type(rendements).__name__,)
+    ecarts = []
+    for i, groupe in enumerate(series_par_groupe, 1):
+        for s in groupe:
+            try:
+                n = len(s)
+            except TypeError:
+                return "groupe %d : une série sans longueur (%s)" % (i, type(s).__name__)
+            if n != t:
+                ecarts.append("groupe %d : %d" % (i, n))
+    if not ecarts:
+        return ""
+    return ("longueurs des séries différentes : la série jugée a T = %d séance(s) ; %s — V = 1/(T − 1) (A-1385), N et "
+            "les Sharpe de groupe doivent porter sur les MÊMES séances" % (t, " ; ".join(ecarts)))
+
+
 def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoyees, membres_sans_serie=None):
-    """Rend le Sharpe dégonflé d'une version À LA FAÇON DES AUTEURS : N = nombre de groupes, V = variance des Sharpe de groupe.
+    """Rend le Sharpe dégonflé d'une version : N = nombre de groupes de versions semblables, V = 1/(T − 1) (A-1385).
 
     ① RÔLE — LE calcul du contrôle 1 de l'étape 5 de R-505 v2, à UN SEUL endroit (R-708), pour le juge
       (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`) ET pour le banc des stratégies simulées. Décision de
-      Jean-Luc du 02-12-2026 à 13h43 (A-1152, « Oui, prends la façon publiée ») : « l'écart des Sharpe se mesure sur les
-      groupes de versions semblables ET le nombre d'essais N est le NOMBRE DE GROUPES » ; remplace « N = k » d'A-1137.
-    ② CONTEXTE D'APPEL — Le mesureur du juge ; le banc (variante « dsr_auteurs », qui l'importera) ; les épreuves.
+      Jean-Luc du 02-12-2026 à 13h43 (A-1152, « Oui, prends la façon publiée ») : « le nombre d'essais N est le NOMBRE
+      DE GROUPES » de versions semblables ; remplace « N = k » d'A-1137. DEPUIS A-1385 (Jean-Luc, 10-12-2026 à 20h32,
+      « 1 et documente absolument en autoportant ») : V, l'éparpillement des Sharpe dû à la seule chance, n'est plus
+      mesurée sur les groupes envoyés ; elle vaut 1/(T − 1), T = nombre de séances jugées (Lo 2002 ; voir ⑧ de
+      `variance_des_sharpe_du_hasard`). La moitié « V sur les groupes » d'A-1152 est remplacée ; sa moitié « N » reste.
+    ② CONTEXTE D'APPEL — Le mesureur du juge ; le banc B2 (son calcul « à la façon des auteurs », qui donne « n_auteurs » ; la colonne « dsr_auteurs », une copie d'A-1239, est retirée depuis A-1395) ; les épreuves.
     ③ ENTRÉE — `rendements` : la série de la version jugée, une FRACTION par séance, sur les séances d'examen ·
       `series_par_groupe` : la liste des groupes de versions semblables envoyées au juge, chaque groupe étant la liste
       des séries de ses versions, alignées sur les MÊMES séances que `rendements` (les groupes viennent de
@@ -327,23 +457,35 @@ def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoy
       de ses versions JOUÉES sans série sur les séances jugées (non envoyées) ; None = aucune. Elles comptent dans
       `versions_couvertes` ; `versions_envoyees` est alors le nombre de versions JOUÉES (le nom du paramètre est gardé
       pour les appelants existants).
-    ④ CONDITIONS D'ENTRÉE — Au moins un groupe ; les groupes couvrent EXACTEMENT `versions_envoyees` versions ; celles
-      de `sharpe_d_un_groupe` et de `sharpe_degonfle_d_une_serie`.
-    ⑤ SORTIE — UNE valeur : le dictionnaire de `sharpe_degonfle_d_une_serie` (dont `probabilite` et `nombre_d_essais`
-      = N = nombre de groupes), plus `nombre_de_groupes`, `sharpes_des_groupes` (un par groupe, None possible),
-      `versions_couvertes` (le nombre total de versions dans les groupes), `versions_envoyees` (reçu, égal à
-      `versions_couvertes`) et `methode`.
+    ④ CONDITIONS D'ENTRÉE — Au moins un groupe ; les groupes couvrent EXACTEMENT `versions_envoyees` versions ; chaque
+      série de groupe a la longueur de `rendements` (T) ; celles de `sharpe_d_un_groupe` et de
+      `sharpe_degonfle_d_une_serie`.
+    ⑤ SORTIE — UNE valeur : le dictionnaire de `sharpe_degonfle` (dont `probabilite` et `nombre_d_essais` = N = nombre
+      de groupes), plus les six clés de `moments_des_rendements`, `variance_des_sharpe` (V = 1/(T − 1), None si N = 1),
+      `nombre_de_groupes`, `sharpes_des_groupes` (un par groupe, None possible ; À TITRE D'INFORMATION, ils n'entrent
+      plus dans V depuis A-1385), `versions_couvertes` (le nombre total de versions dans les groupes),
+      `versions_envoyees` (reçu, égal à `versions_couvertes`) et `methode`.
       [rend: 1]
     ⑥ TRAITEMENT — ⓪ refuser si `versions_envoyees` n'est pas un entier ≥ 1, ou si le total des versions des groupes
-      en diffère (groupes partiels ou version comptée deux fois) · ① un Sharpe d'ensemble par groupe
-      (`sharpe_d_un_groupe`) · ② un seul groupe → N = 1, sans V (le
-      calcul devient le Sharpe probabiliste de seuil zéro, ⑧ de `sharpe_attendu_du_meilleur_hasard`) · ③ sinon, les
-      Sharpe de groupe non nuls (non None) ; moins de deux → refus ; sinon N = nombre de groupes, V = leur variance
-      (`sharpe_degonfle_d_une_serie`).
+      en diffère (groupes partiels ou version comptée deux fois) · ⓪bis refuser, avec la raison de
+      `raison_contre_les_longueurs_des_series`, si une série de groupe n'a pas la longueur de la série jugée (A-1385 :
+      T fait V ; point du superviseur R-759 du 10-12-2026) · ① un Sharpe d'ensemble par groupe
+      (`sharpe_d_un_groupe`), qui contrôle les séries reçues · ② un seul groupe → N = 1, sans V (le calcul devient le
+      Sharpe probabiliste de seuil zéro, ⑧ de `sharpe_attendu_du_meilleur_hasard`) · ③ sinon N = nombre de groupes,
+      V = `variance_des_sharpe_du_hasard(T)` = 1/(T − 1), T = le nombre de rendements de la série jugée ; AUCUNE
+      condition sur le nombre de Sharpe de groupe définis (le refus « moins de deux Sharpe de groupe définis… V n'existe
+      pas » a disparu PAR CONSTRUCTION, A-1385) ; `sharpe_degonfle` avec les moments de la série.
     ⑦ UNITÉ — Celles de `sharpe_degonfle`.
-    ⑧ POURQUOI — Bailey et López de Prado (2014) prennent N essais supposés indépendants et V la variance de leurs
-      Sharpe ; López de Prado (2018) obtient N et V du MÊME découpage en groupes. Le banc B1 (02-12-2026) a mesuré que le
-      mélange « V par groupes, N = k » rendait le contrôle INCONNU pour 1 433 versions sur 1 439 (A-1152).
+    ⑧ POURQUOI — Bailey et López de Prado (2014) prennent N essais supposés indépendants ; López de Prado (2018)
+      obtient N d'un découpage en groupes (A-1152). Le banc B1 (02-12-2026) a mesuré que le mélange « V par groupes,
+      N = k » rendait le contrôle INCONNU pour 1 433 versions sur 1 439 (A-1152). V = 1/(T − 1) : DÉCISION DE JEAN-LUC
+      du 10-12-2026 à 20h32 (A-1385, « 1 et documente absolument en autoportant ») — la variance des Sharpe mesurée sur
+      les 1 à 3 groupes envoyés n'existait pas avec moins de deux groupes définis (contrôle INCONNU, stratégie NON
+      TRANCHÉE quelle que soit sa qualité ; 12 des 26 versions sans talent jugées au banc B2) et s'écrasait quand les
+      versions envoyées se ressemblent (1,7 % de fausses validations à N = 30, corrélation 0,8) ; la valeur théorique
+      du pur hasard (Lo 2002) rend 0 à 0,9 % de fausses validations dans tous les cas simulés, jamais INCONNU, au prix
+      d'une reconnaissance plus difficile d'un vrai talent quand N est grand (Sharpe 1,0 par an : 42 % à N = 3, 18 % à
+      N = 10, 7 % à N = 30). Détail et limites : ⑧ et ⑨ de `variance_des_sharpe_du_hasard`.
       LE REFUS ⓪ (lot SHFIX, défaut SH-2 de Cowork, RELU de travail-r505-SHARPE du 02-12-2026 à 15h01) : la garde D2
       de la grille (« une correction qui couvre moins d'essais que de stratégies jugées corrige moins que promis »)
       confronte à k les `versions_couvertes` ; une liste PARTIELLE de groupes la passait dès qu'elle comptait au moins
@@ -351,8 +493,8 @@ def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoy
       envoyées. Le calcul exige donc que les groupes couvrent TOUTES les versions envoyées, ni plus ni moins : N et V
       se mesurent alors sur tout ce qui a été essayé, ce que suppose la formule (Bailey et López de Prado 2014 : N est
       le nombre d'essais de la recherche entière). Ce refus ne change ni N ni V d'un calcul complet.
-    ⑨ CE QUI CLOCHE — ① Un groupe dont le Sharpe d'ensemble est indéfini (écart-type nul) compte dans N mais pas dans V,
-      comme au banc B1 : reproduit tel quel, signalé dans la note de livraison (choix technique non tranché). ② MESURÉ
+    ⑨ CE QUI CLOCHE — ① Un groupe dont le Sharpe d'ensemble est indéfini (écart-type nul) compte dans N ; depuis
+      A-1385 V ne dépend d'aucun groupe, et ce cas ne rend plus le contrôle INCONNU. ② MESURÉ
       LE 02-12-2026 SUR LES RÉSULTATS DU BANC B1, AVEC L'ANCIEN REGROUPEMENT (composantes connexes) : chaque idée y
       forme UN SEUL groupe (toutes les largeurs du filtre, toutes les idées) ; la façon des auteurs y a donc toujours joué N = 1, c'est-à-dire SANS dégonflage — le
       Sharpe probabiliste de seuil zéro. Les comptes d'A-1152 (15 à 21 vraies idées sur 32) ne mesurent donc pas le
@@ -374,8 +516,9 @@ def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoy
     # LES MEMBRES SANS SÉRIE SUR LES SÉANCES JUGÉES (lot R3B, 03-12-2026 ; A-1239, Jean-Luc 21h15 : les groupes et N se
     # calculent sur TOUTES les versions jouées par la moulinette, sur les 70 %) : une version jouée mais non envoyée n'a
     # JAMAIS de série des 30 % (on ne regarde pas les 30 % d'une version qu'on ne juge pas) ; elle compte dans son
-    # groupe, donc dans N et dans les versions couvertes, sans entrer dans le Sharpe du groupe. Un groupe qui n'a AUCUN
-    # membre avec une série est un groupe sans Sharpe : il compte dans N, pas dans V (règle ⑨ ① déjà en place).
+    # groupe, donc dans N et dans les versions couvertes, sans entrer dans le Sharpe du groupe (rendu pour information).
+    # Un groupe qui n'a AUCUN membre avec une série est un groupe sans Sharpe : il compte dans N. V n'en dépend pas :
+    # depuis A-1385 (Jean-Luc, 10-12-2026 à 20h32), V = 1/(T − 1), T = séances de la série jugée (⑨ ①).
     sans = [0] * len(groupes) if membres_sans_serie is None else list(membres_sans_serie)
     if len(sans) != len(groupes) or any(isinstance(x, bool) or not isinstance(x, int) or x < 0 for x in sans):
         raise ValueError("membres sans série %r : un entier ≥ 0 par groupe" % (membres_sans_serie,))
@@ -387,18 +530,29 @@ def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoy
     if couvertes != versions_envoyees:
         raise ValueError("les groupes couvrent %d version(s), %d ont été envoyées au juge : groupes partiels ou version "
                          "comptée deux fois, N et V ne porteraient pas sur tous les essais" % (couvertes, versions_envoyees))
+    # A-1385, point du superviseur R-759 : T fait V = 1/(T − 1) ; la série jugée et chaque série de groupe ont la même
+    # longueur, sinon refus nommé (`raison_contre_les_longueurs_des_series`)
+    raison_longueurs = raison_contre_les_longueurs_des_series(rendements, groupes)
+    if raison_longueurs:
+        raise ValueError(raison_longueurs)
+    # Les Sharpe de groupe restent calculés : ils contrôlent les séries reçues (longueurs, nombres finis) et sont rendus
+    # à titre d'information ; depuis A-1385 ils N'ENTRENT PLUS dans V.
     sharpes = [sharpe_d_un_groupe(g) if g else None for g in groupes]
     ng = len(groupes)
     if ng == 1:
         r = sharpe_degonfle_d_une_serie(rendements, 1, [])
     else:
-        valides = [x for x in sharpes if x is not None]
-        if len(valides) < 2:
-            raise ValueError("moins de deux Sharpe de groupe définis sur %d groupes : V n'existe pas" % ng)
-        r = sharpe_degonfle_d_une_serie(rendements, ng, valides)
+        # A-1385 (Jean-Luc, 10-12-2026 à 20h32) : V = 1/(T − 1), la variance du Sharpe sous le pur hasard (Lo, 2002),
+        # T = le nombre de séances jugées ; aucune condition sur le nombre de Sharpe de groupe définis.
+        m = moments_des_rendements(rendements)
+        v = variance_des_sharpe_du_hasard(m["n_observations"])
+        r = sharpe_degonfle(m["sharpe"], ng, v, m["n_observations"], m["asymetrie"], m["aplatissement"])
+        r.update(m)
+        r["variance_des_sharpe"] = v
     r["nombre_de_groupes"] = ng
     r["sharpes_des_groupes"] = sharpes
     r["versions_couvertes"] = couvertes
     r["versions_envoyees"] = versions_envoyees
-    r["methode"] = "groupes : N = nombre de groupes, V = variance des Sharpe de groupe (A-1152)"
+    r["methode"] = ("groupes : N = nombre de groupes (A-1152), V = 1/(T − 1), la variance du Sharpe sous le pur hasard "
+                    "(Lo 2002, A-1385)")
     return r

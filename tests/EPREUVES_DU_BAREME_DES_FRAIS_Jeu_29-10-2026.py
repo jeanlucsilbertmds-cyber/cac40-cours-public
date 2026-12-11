@@ -277,7 +277,10 @@ def _env_horloge(H, dossier, heure):
 PIEGE_COURTAGE, PIEGE_TAXE_AVANT, PIEGE_TAXE_APRES, PIEGE_FRONTIERE = 0.0021, 0.0057, 0.0013, "2026-05-01"
 # Les fonctions qui chiffrent des frais et que E10 éprouve ; celles du module des frais lui-même ; les contrôles.
 # `sortie_position` retirée du module le 11-11-2026 (plan V7, bloc 4, n°351) : son cas est retiré d'ici le même jour.
-CHEMINS_EPROUVES = {"pnl_net", "jouer_une_entree", "_c5e10_sortie", "cloturer", "point_mort_en_fractions"}
+# 11-12-2026 (superviseur R-759 du test du pire, R-708) : le chiffrage de `jouer_une_entree` est déplacé, mot pour mot,
+# dans `chiffrer_la_vente`, que `jouer_une_entree` appelle (E10 l'éprouve donc par `jouer_une_entree`) et que le test
+# « en supposant le pire » appelle aussi : le nom éprouvé suit l'appel des frais.
+CHEMINS_EPROUVES = {"pnl_net", "chiffrer_la_vente", "_c5e10_sortie", "cloturer", "point_mort_en_fractions"}
 APPELS_DE_FRAIS = {"frais_aller_retour", "frais_ordre", "pnl_net", "cout_d_un_ordre"}
 # Les fonctions qui chiffrent des frais et qu'une AUTRE épreuve garde, nommée ici avec le cas qui rougirait.
 EPROUVES_AILLEURS = {
