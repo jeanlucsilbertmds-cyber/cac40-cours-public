@@ -805,7 +805,7 @@ def retirer_les_societes_absentes(copie, epargner=()):
     texte : une entrée dont un CHAMP, ôté de ses blancs, est égal à une écriture d'une société retirée est ôtée ;
     JSON : une clé égale à une écriture, ou un enregistrement (dictionnaire, liste) dont une valeur directe est égale à
     une écriture, est ôté · ③ un fichier dont le NOM, découpé aux signes non alphanumériques, contient une écriture
-    d'une seule pièce (« EL.PA.json » → EL) est retiré. ⑦ UNITÉ — entrées. ⑧ POURQUOI — voir
+    d'une seule pièce, égale à un MNÉMONIQUE retiré (« EL.PA.json » → EL), est retiré. ⑦ UNITÉ — entrées. ⑧ POURQUOI — voir
     `societes_absentes_du_monde_arrete` ⑧ ; le lecteur unique des cours (LIRE_LES_COURS.py, R-111) refuse une valeur de
     l'univers sans passage : on ajuste la jumelle, pas le lecteur (consigne du Chat du 11-12-2026). ⑨ CE QUI CLOCHE —
     une écriture courte (« EL », « ML ») égale par hasard au champ d'une autre donnée la fait retirer (sur-détection, le
@@ -860,7 +860,10 @@ def retirer_les_societes_absentes(copie, epargner=()):
             rel = os.path.relpath(p, copie).replace(os.sep, "/")
             if rel in epargner or os.path.islink(p) or est_du_code(p):
                 continue
-            if set(re.split(r"[^0-9A-Za-z]+", f)) & ecritures:
+            # le NOM d'un fichier n'est comparé qu'aux MNÉMONIQUES (« EL.PA.json ») : MESURÉ le 11-12-2026 sur GitHub
+            # (passage 48791703348), comparé aussi aux noms, il retirait donnees/CALENDRIER_EURONEXT.csv (le nom usuel
+            # de la société Euronext est « EURONEXT ») et la préparation tombait
+            if set(re.split(r"[^0-9A-Za-z]+", f)) & set(absentes):
                 os.remove(p)
                 faits[rel] = "fichier retiré"
                 continue
