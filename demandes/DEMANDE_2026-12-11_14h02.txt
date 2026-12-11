@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ShB1
+pointe=c5ecb43ac447b722a5abe42ce95c4dfb491346d3
