@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=PortesPremierVerdict,RepABSabot,RepABT0,ExamenFinal,JugeLecteur,PorteEntree,RepetitionGenerale
+pointe=210ea5f6ed8b6e2b178b8e923a9e1de34b3a30c6
