@@ -347,6 +347,11 @@ def separateur(texte):
     return max((",", ";", "\t", "|"), key=lambda s: (premiere.count(s), s == ","))
 
 
+# une entrée de texte qui ne porte aucune de ces suites de chiffres ne peut porter aucune valeur datée au sens de
+# `date_d_une_valeur` (AAAA-MM, ou au moins neuf chiffres d'un horodatage) : préfiltre de vitesse, même propriété
+CANDIDAT = re.compile(r"\d{4}-\d{2}|\d{9}")
+
+
 def lignes_du_texte(texte):
     """Rend la liste des ENTRÉES d'un texte : (texte brut de l'entrée, ses dates).
 
@@ -366,6 +371,12 @@ def lignes_du_texte(texte):
     for physique in texte.splitlines(keepends=True):
         en_cours += physique
         if en_cours.count('"') % 2:
+            continue
+        if not CANDIDAT.search(en_cours):
+            # aucune suite de chiffres qui puisse faire une date ou un horodatage : l'entrée n'est pas datée, inutile
+            # de la découper (mesuré le 11-12-2026 : la troncature d'une copie passait de 20 s à 295 s)
+            rendu.append((en_cours, [], None))
+            en_cours = ""
             continue
         try:
             champs = next(csv.reader([en_cours], delimiter=sep), [])
@@ -568,6 +579,42 @@ class ImpossibleATronquer(Exception):
     """Un fichier de la copie qui touche peut-être les années d'examen et qu'on ne sait pas juger (R-734)."""
 
 
+def colonnes_datees(entrees):
+    """Rend l'ensemble des rangs de colonne qui portent une valeur datée dans au moins une entrée d'un texte.
+
+    ① RÔLE — Reconnaître, par le contenu, les colonnes de dates d'un tableau (pour `debut_ouvert`). ② CONTEXTE D'APPEL
+    — `tronquer_un_fichier`. ③ ENTRÉE — les entrées de `lignes_du_texte`. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE
+    valeur : un ensemble d'entiers. [rend: 1] ⑥ TRAITEMENT — rang i retenu si un champ i d'une entrée est daté
+    (`date_d_une_valeur`). ⑦ UNITÉ — rangs. ⑧ POURQUOI — voir `debut_ouvert`. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return {i for _b, ds, champs in entrees if ds for i, c in enumerate(champs or []) if date_d_une_valeur(c)}
+
+
+def debut_ouvert(champs, datees):
+    """Dit si une entrée d'un tableau commence « depuis toujours » : une case VIDE d'une colonne de dates précède sa
+    première case datée.
+
+    ① RÔLE — Ne pas retirer entière une période ouverte au début qui finit dans les années d'examen. ② CONTEXTE
+    D'APPEL — `tronquer_un_fichier`, avant `a_retirer`. ③ ENTRÉE — les champs de l'entrée, les rangs des colonnes de
+    dates (`colonnes_datees`). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1]
+    ⑥ TRAITEMENT — premier rang daté de l'entrée j ; vrai si un rang i < j des colonnes de dates a un champ vide.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — MESURÉ le 11-12-2026 : la ligne de Dassault Systèmes dans
+    donnees/sources_indice/IDENTITES_DES_SOCIETES.csv (« 12,Dassault Systèmes,,2021-07-06,…,DSY,FR0000130650 » : début
+    vide = depuis toujours, fin le 2021-07-06) n'a qu'une date, ≥ coupure : `a_retirer` la retirait entière, la société
+    perdait son identité d'avant la coupure, et le lecteur des cours refusait « DSY sans aucun passage dans l'indice »
+    alors que son passage du 2000-12-21 au 2002-08-05 est bien antérieur. Une période s'écrit début puis fin : une case
+    de dates vide AVANT la première date est un début ouvert ; l'entrée est alors traitée comme à cheval (gardée, ses
+    dates des années d'examen vidées). Une case vide APRÈS (une société encore dans l'indice, « 2024-03-18, (vide) »)
+    n'ouvre rien : l'entrée reste entièrement postérieure et part.
+    ⑨ CE QUI CLOCHE — un tableau dont la colonne de fin précéderait celle de début serait mal lu ; le JSON n'a pas de
+    colonnes et n'en profite pas. Consigné au BACKLOG (A-1398).
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    rangs = [i for i, c in enumerate(champs or []) if date_d_une_valeur(c)]
+    if not rangs:
+        return False
+    return any(i < rangs[0] and i < len(champs) and not champs[i].strip() for i in datees)
+
+
 def tronquer_un_fichier(chemin, coupure, fin):
     """Retire d'un fichier de la copie, s'il a au moins une entrée datée dans [coupure, fin], toute entrée `a_retirer`,
     et vide toute valeur `a_vider` des entrées gardées ;
@@ -608,8 +655,9 @@ def tronquer_un_fichier(chemin, coupure, fin):
         if not any(coupure <= d <= fin for _b, ds, _c in entrees for d in ds):
             return 0
         sep, gardees, retirees = separateur(contenu), [], 0
+        datees = colonnes_datees(entrees)
         for brut, ds, champs in entrees:
-            if a_retirer(ds, coupure, fin):
+            if a_retirer(ds, coupure, fin) and not debut_ouvert(champs, datees):
                 retirees += 1
             elif any(a_vider(d, coupure, fin) for d in ds):
                 # une entrée antérieure qui porte une date des années d'examen : ces valeurs seules sont vidées, la ligne est
@@ -705,6 +753,155 @@ def operations_sans_facteur(copie, avant):
     if lu.returncode:
         raise Impossible("opérations sur titre illisibles dans la copie : %s" % lu.stderr[-400:])
     return json.loads(lu.stdout.strip().splitlines()[-1])
+
+
+def societes_absentes_du_monde_arrete(copie):
+    """Rend {mnémonique : écritures} des valeurs de l'univers qui n'ont AUCUN passage dans l'indice dans le monde arrêté.
+
+    ① RÔLE — Trouver, PAR LA PROPRIÉTÉ du lecteur unique des cours, les sociétés que le monde arrêté ne connaît pas
+    dans l'indice. ② CONTEXTE D'APPEL — `retirer_les_societes_absentes`, après la troncature. ③ ENTRÉE — la copie
+    tronquée. ④ CONDITIONS D'ENTRÉE — celles de `LIRE_LES_COURS.table_des_ecritures` et `lire_les_passages`.
+    ⑤ SORTIE — UNE valeur : dictionnaire {mnémonique : liste triée de ses écritures (mnémonique, nom_usuel,
+    onglet_google et ISIN du référentiel ; ISIN, nom coté et société des lignes d'IDENTITES_DES_SOCIETES qui portent ce
+    mnémonique)}. [rend: 1] ⑥ TRAITEMENT — dans un processus neuf, à la racine de la copie : la condition exacte de
+    `LIRE_LES_COURS.lire` (« valeur(s) de l'univers sans aucun passage dans l'indice » : motif hors univers vide et
+    aucun passage rendu par `lire_les_passages`, R-708), puis les écritures. ⑦ UNITÉ — sociétés. ⑧ POURQUOI — décision
+    du Chat du 11-12-2026 vers 14h20, APPLICATION de R-770 (Jean-Luc, 10-12-2026, 18h44, A-1380 ② : « une répétition à
+    blanc du juge ne lit jamais une séance des 30 % : elle joue un monde arrêté avant la frontière »), à confirmer par
+    Jean-Luc (A-1398, option (a)) : savoir qu'une société ENTRERA dans l'indice après la coupure est une information des
+    années d'examen ; une liste de mnémoniques écrite à la main oublierait la suivante. ⑨ CE QUI CLOCHE — une société
+    qui ÉTAIT dans l'indice avant la coupure sous un AUTRE mnémonique (renommée après la coupure : sa ligne d'identité
+    d'aujourd'hui commence après) n'a pas de passage sous le mnémonique de l'univers d'aujourd'hui et est retirée comme
+    les autres ; mesuré et nommé au verdict, consigné au BACKLOG (A-1398). ⑩ EFFET — lit. ⑪ TERMINAISON — bornée
+    (DELAIS « court »), ou lève Impossible. [sort: non]"""
+    lu = subprocess.run([sys.executable, "-B", "-c", (
+        "import sys, json, csv; sys.path.insert(0, 'programmes'); import LIRE_LES_COURS as L\n"
+        "t, h = L.table_des_ecritures('.'); p = L.lire_les_passages('.', [])\n"
+        "sans = sorted(m for m, motif in h.items() if not motif and not p.get(m))\n"
+        "ecr = {m: {m} for m in sans}\n"
+        "import os, glob\n"
+        "ref = max(glob.glob('donnees/REFERENTIEL_VALEURS*.csv'))\n"
+        "for r in csv.DictReader(open(ref, encoding='utf-8-sig')):\n"
+        "    m = r['mnemonique'].strip()\n"
+        "    if m in ecr: ecr[m] |= {r.get(c, '').strip() for c in ('nom_usuel', 'onglet_google', 'isin')}\n"
+        "for r in csv.DictReader(open('donnees/sources_indice/IDENTITES_DES_SOCIETES.csv', encoding='utf-8-sig')):\n"
+        "    m = r['mnemonique'].strip()\n"
+        "    if m in ecr: ecr[m] |= {r.get(c, '').strip() for c in ('isin', 'nom_cote', 'societe')}\n"
+        "print(json.dumps({m: sorted(x for x in v if x) for m, v in ecr.items()}, ensure_ascii=False))")],
+        cwd=copie, capture_output=True, text=True, timeout=DELAIS["court"])
+    if lu.returncode:
+        raise Impossible("sociétés de l'univers sans passage illisibles dans la copie : %s" % lu.stderr[-400:])
+    return json.loads(lu.stdout.strip().splitlines()[-1])
+
+
+def retirer_les_societes_absentes(copie, epargner=()):
+    """Retire du monde arrêté toute donnée des sociétés de l'univers sans passage dans l'indice avant la coupure ; rend
+    (sociétés retirées, {chemin relatif : entrées retirées ou « fichier retiré »}).
+
+    ① RÔLE — L'option (a) d'A-1398 : la société sort de l'univers de la jumelle ET de toutes les données de la copie.
+    ② CONTEXTE D'APPEL — `preparer_le_monde`, après la troncature, avant les figés. ③ ENTRÉE — la copie, `epargner`
+    (sabotages seulement). ④ CONDITIONS D'ENTRÉE — copie tronquée. ⑤ SORTIE — DEUX valeurs. [rend: 2]
+    ⑥ TRAITEMENT — ① `societes_absentes_du_monde_arrete` · ② dans tout fichier non-code de la copie (sauf CHAINE_*),
+    texte : une entrée dont un CHAMP, ôté de ses blancs, est égal à une écriture d'une société retirée est ôtée ;
+    JSON : une clé égale à une écriture, ou un enregistrement (dictionnaire, liste) dont une valeur directe est égale à
+    une écriture, est ôté · ③ un fichier dont le NOM, découpé aux signes non alphanumériques, contient une écriture
+    d'une seule pièce (« EL.PA.json » → EL) est retiré. ⑦ UNITÉ — entrées. ⑧ POURQUOI — voir
+    `societes_absentes_du_monde_arrete` ⑧ ; le lecteur unique des cours (LIRE_LES_COURS.py, R-111) refuse une valeur de
+    l'univers sans passage : on ajuste la jumelle, pas le lecteur (consigne du Chat du 11-12-2026). ⑨ CE QUI CLOCHE —
+    une écriture courte (« EL », « ML ») égale par hasard au champ d'une autre donnée la fait retirer (sur-détection, le
+    sens strict) ; une société citée seulement dans une phrase reste. ⑩ EFFET — réécrit ou retire des fichiers de la
+    copie. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    absentes = societes_absentes_du_monde_arrete(copie)
+    ecritures = {e for v in absentes.values() for e in v}
+    faits = {}
+    if not ecritures:
+        return absentes, faits
+
+    def touche(v):
+        """Vrai si une valeur scalaire est une écriture retirée. ① RÔLE — la propriété. ② CONTEXTE D'APPEL — la
+        fonction. ③ ENTRÉE — une valeur. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1]
+        ⑥ TRAITEMENT — texte ôté de ses blancs. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction. ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+        return isinstance(v, str) and v.strip() in ecritures
+
+    def nettoyer(x):
+        """Ôte du JSON les entrées d'une société retirée ; rend (valeur, nombre). ① RÔLE — ⑥ ② JSON. ② CONTEXTE
+        D'APPEL — la fonction, récursif. ③ ENTRÉE — une valeur JSON. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs.
+        [rend: 2] ⑥ TRAITEMENT — voir la fonction. ⑦ UNITÉ — entrées. ⑧ POURQUOI — voir la fonction. ⑨ CE QUI
+        CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — profondeur finie. [sort: non]"""
+        n = 0
+        if isinstance(x, dict):
+            neuf = {}
+            for k, v in x.items():
+                directes = v.values() if isinstance(v, dict) else (v if isinstance(v, list) else [])
+                if touche(k) or (isinstance(v, (dict, list)) and any(touche(e) for e in directes)):
+                    n += 1
+                    continue
+                neuf[k], m = nettoyer(v)
+                n += m
+            return neuf, n
+        if isinstance(x, list):
+            neuf = []
+            for e in x:
+                directes = e.values() if isinstance(e, dict) else (e if isinstance(e, list) else [])
+                if isinstance(e, (dict, list)) and any(touche(v) for v in directes):
+                    n += 1
+                    continue
+                v, m = nettoyer(e)
+                neuf.append(v)
+                n += m
+            return neuf, n
+        return x, 0
+
+    for d, sous, fichiers in os.walk(copie):
+        sous[:] = [x for x in sous if not x.startswith("CHAINE_") and x != ".git"]
+        for f in fichiers:
+            p = os.path.join(d, f)
+            rel = os.path.relpath(p, copie).replace(os.sep, "/")
+            if rel in epargner or os.path.islink(p) or est_du_code(p):
+                continue
+            if set(re.split(r"[^0-9A-Za-z]+", f)) & ecritures:
+                os.remove(p)
+                faits[rel] = "fichier retiré"
+                continue
+            try:
+                forme, contenu = lire_le_contenu(p)
+            except (ContenuInjugeable, OSError):
+                continue
+            if forme.startswith("texte"):
+                if not any(e in contenu for e in ecritures):
+                    continue
+                entrees = lignes_du_texte(contenu)
+                sep = separateur(contenu)
+                gardees, n = [], 0
+                for brut, _ds, champs in entrees:
+                    if champs is None:
+                        try:
+                            champs = next(csv.reader([brut], delimiter=sep), [])
+                        except csv.Error:
+                            champs = brut.split(sep)
+                    if any(touche(c) for c in champs):
+                        n += 1
+                    else:
+                        gardees.append(brut)
+                neuf = "".join(gardees)
+            elif forme.startswith("json"):
+                objets = contenu if forme.startswith("jsonl") else None
+                if objets is not None:
+                    gardes = [o for o in objets if not (isinstance(o, dict) and any(touche(v) for v in o.values()))]
+                    n = len(objets) - len(gardes)
+                    neuf = "".join(json.dumps(o, ensure_ascii=False) + "\n" for o in gardes)
+                else:
+                    nouveau, n = nettoyer(contenu)
+                    neuf = json.dumps(nouveau, ensure_ascii=False)
+            else:
+                continue
+            if n:
+                import gzip as _gz
+                octets = neuf.encode("utf-8")
+                open(p, "wb").write(_gz.compress(octets) if forme.endswith(".gz") else octets)
+                faits[rel] = n
+    return absentes, faits
 
 
 def sha256(chemin):
@@ -986,12 +1183,19 @@ def preparer_le_monde(copie, epargner=()):
         coupure = min(d for _v, d in sans)
     else:
         raise Impossible("la coupure recule encore après %d tours : %s" % (TOURS_DE_LA_COUPURE, reculs[-1:]))
+    # A-1398 option (a) (décision du Chat du 11-12-2026, application de R-770, à confirmer par Jean-Luc) : les sociétés
+    # de l'univers que le monde arrêté ne connaît pas dans l'indice sortent de l'univers et de toutes les données
+    absentes, retraits = retirer_les_societes_absentes(copie, epargner)
+    for rel, n in retraits.items():
+        avant = tronques.get(rel, 0)
+        tronques[rel] = n if isinstance(n, str) or isinstance(avant, str) else avant + n
     figes = redeclarer_les_figes(copie, tronques)
     case = refiger_les_types(copie, coupure)
     figes.append(refiger_le_manque(copie))
     fiche, tab = poser_la_fiche_jumelle(copie, coupure)
     pf = declarer_la_jumelle(copie, fiche, tab)
     r = {"frontiere": frontiere, "fin_examen": fin, "coupure": coupure, "reculs_de_la_coupure": reculs,
+         "societes_retirees": sorted(absentes), "fichiers_touches_par_le_retrait": len(retraits),
          "pseudo_frontiere": pf, "periode": fiche["periode"], "tronques": tronques, "figes": figes,
          "types_de_marche": case}
     json.dump(r, open(marque, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
@@ -1242,6 +1446,8 @@ def tranche(copie, k, n):
     copie = os.path.abspath(copie)
     t0 = time.time()
     r = preparer_le_monde(copie)
+    print("SOCIÉTÉS RETIRÉES DU MONDE ARRÊTÉ (A-1398 (a), aucun passage dans l'indice avant la coupure) : %d — %s"
+          % (len(r.get("societes_retirees", [])), ", ".join(r.get("societes_retirees", [])) or "aucune"), flush=True)
     print("MONDE ARRÊTÉ : frontière %s · pseudo-frontière %s · période de la jumelle %s · %d fichier(s) tronqué(s), "
           "%d ligne(s) retirée(s) · figés redéclarés : %s" % (r["frontiere"], r["pseudo_frontiere"], r["periode"],
                                                               len(r["tronques"]), sum(v for v in r["tronques"].values() if isinstance(v, int)),
