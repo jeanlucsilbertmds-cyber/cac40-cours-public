@@ -13,8 +13,13 @@ disparu par construction (E1f, E1i ; sabotages S2, S25, S26). Le calcul vit à U
 (`MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes`, groupes formés par
 `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`, mesureur du juge
 `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`). Ces épreuves prouvent qu'il est juste, qu'il REPRODUIT AU BIT
-PRÈS la variante « dsr_auteurs » du banc B1 (programmes/BANC_DES_STRATEGIES_SIMULEES.py, résultats
-etudes/R505_V2/preuves/B1/T0.txt à T3.txt), et que chaque sabotage les fait rougir.
+PRÈS le calcul « à la façon des auteurs » que fait le banc (programmes/BANC_DES_STRATEGIES_SIMULEES.py,
+`_jouer_une_idee` : N = nombre de groupes des versions envoyées, celui qui donne « n_auteurs »), et l'état publié par B1
+dans sa colonne historique « dsr_auteurs » (etudes/R505_V2/preuves/B1/T0.txt à T3.txt, écrits avant que la colonne
+devienne une copie d'A-1239), et que chaque sabotage les fait rougir. Depuis le 11-12-2026 (A-1395, décision de
+Jean-Luc à 13h00), le banc n'écrit plus de colonne « dsr_auteurs » : c'était une copie de « dsr_a1239 », et la sonde
+d'E2 la lisait — E2 comparait donc le calcul des auteurs à une copie du calcul A-1239. La sonde lit désormais le
+résultat du calcul des auteurs lui-même, avant que la variable soit réécrasée.
 
 ① RÔLE — Éprouver le calcul du contrôle 1 à la façon des auteurs.
 ② CONTEXTE D'APPEL — À la main ou par GitHub (code « ShB1 » de tests/LANCEMENT_DES_EPREUVES.json) :
@@ -33,7 +38,7 @@ etudes/R505_V2/preuves/B1/T0.txt à T3.txt), et que chaque sabotage les fait rou
   (donnée manquante, ancre de sabotage introuvable, option inconnue — R-734).
 ⑥ TRAITEMENT — E1 calcul sur un cas écrit à la main, confronté à un calcul indépendant (module statistics) · E2
   reproduction du banc : le banc est rejoué tel quel, avec deux SONDES posées en mémoire (jamais sur le disque) qui
-  relèvent ses groupes, ses séries et sa probabilité « dsr_auteurs » ; on refait groupes et probabilité par le calcul
+  relèvent ses groupes, ses séries et la probabilité de son calcul des auteurs (avant le réécrasement par A-1239) ; on refait groupes et probabilité par le calcul
   unique, et l'on exige l'égalité EXACTE avec le banc et l'état publié dans T*.txt · E3 cas réel (cours de
   donnees/cours_maitre.csv, 2025-2026, achat-conservation de cinq valeurs, l'une en deux versions) · E4 le seuil est
   LU dans le fichier des seuils (0,05 → PASSE, 0,01 → BLOQUE pour 1 − p = 0,03) · E5 la grille confronte à k les
@@ -82,9 +87,12 @@ SONDES = [
      '            _SONDE.append(("groupes", L, list(env), groupes, {i: list(par_version[i]["r30"]) for i in env},\n'
      '                           {i: list(gains70[i]) for i in env}, None))\n'),   # réunion 3 : le banc groupe par ONC,
     # sans jours en position (décision du Chat de 21h33) ; la place reste, jamais lue par E2
-    ('                j["dsr_auteurs"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]\n'
-     '                                                               else "BLOQUE")\n',
-     '                _SONDE.append(("dsr", L, i, None if m is None else m["sharpe_degonfle"], j["dsr_auteurs"]))\n'),
+    # A-1395 (11-12-2026) : la sonde est posée JUSTE APRÈS le calcul des auteurs (celui qui donne « n_auteurs »), avant
+    # que `m` soit réécrasé par le calcul A-1239. Avant, elle lisait la colonne « dsr_auteurs », qui était une COPIE de
+    # « dsr_a1239 » (m réécrasé) — colonne retirée ce jour ; l'état est calculé ici, au seuil du banc.
+    ('                j["n_auteurs"] = None if m is None else m["nombre_d_essais"]\n',
+     '                _SONDE.append(("dsr", L, i, None if m is None else m["sharpe_degonfle"], "INCONNU" if m is None else '
+     '("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"] else "BLOQUE")))\n'),
 ]
 
 # LES SABOTAGES : (fichier, texte exact, remplacement, rejouer E2 ?). Chacun doit faire rougir au moins un cas.
@@ -992,7 +1000,8 @@ def banc_sonde(racine):
 
 
 def e2(racine, idees, SD, CE, J):
-    """E2 — Le calcul unique reproduit AU BIT PRÈS la variante « dsr_auteurs » du banc, et l'état publié par B1.
+    """E2 — Le calcul unique reproduit AU BIT PRÈS le calcul des auteurs du banc (celui de « n_auteurs », lu par la
+    sonde avant que `m` soit réécrasé par A-1239 ; A-1395), et l'état publié par B1 (colonne historique de ses T*.txt).
     ① RÔLE — preuve de reproduction · ② `suite_rapide` (une idée) ; « --reproduire-b1 » (une tranche) · ③ racine, liste
     de graines, modules · ④ celles de `lire_b1` et `banc_sonde` · ⑤ aucune [rend: 0] · ⑥ pour chaque idée : rejouer
     le banc sondé ; pour chaque largeur, prendre LES GROUPES DU BANC (depuis la réunion 3, décision du Chat de 21h33 :
@@ -1007,7 +1016,9 @@ def e2(racine, idees, SD, CE, J):
     S = banc.lire_les_seuils_du_banc(racine, M)
     seuil = seuil_lu(racine, J)
     tous = banc.tranche_des_idees(320, 0, 1)
-    params = {g: (t, dr) for g, t, dr in tous}
+    # (graine, talent, dérive, case) depuis le lot E4-2 : l'ancien dépaquetage à trois valeurs faisait PLANTER E2
+    # (« too many values to unpack », mesuré le 11-12-2026 sur e40887012, avant A-1395) ; n_e42 = 0 : toutes « base »
+    params = {x[0]: (x[1], x[2]) for x in tous}
     for g in idees:
         if g not in ref or g not in params:
             raise FileNotFoundError("idée %r absente de B1 ou du banc" % g)
@@ -1044,7 +1055,7 @@ def e2(racine, idees, SD, CE, J):
             if sorted(sorted(x) for x in (pub_L.get("groupes") or [])) != sorted(sorted(x) for x in gr_banc):
                 perime.add(L)
                 continue
-            e_pub = pub_L.get("juge", {}).get(str(i), {}).get("dsr_auteurs")
+            e_pub = pub_L.get("juge", {}).get(str(i), {}).get("dsr_auteurs")   # colonne historique des fichiers B1
             if etat(p, seuil) != e_pub:
                 ecarts_pub.append((L, i, e_pub, etat(p, seuil)))
         ok("E2 idée %d : %d versions jugées ; groupes, probabilités (au bit) et états identiques au banc, et à B1 là où "

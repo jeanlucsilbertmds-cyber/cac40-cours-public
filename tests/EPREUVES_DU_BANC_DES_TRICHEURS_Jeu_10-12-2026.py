@@ -32,7 +32,9 @@ qu'elle ROUGISSE.
   « m mod 2 » (E4) · S5 validées jamais comptées (E6) · S6 code 0 sans tricheur (E6) · S7 marque non vérifiée (E6) ·
   S8 colonne recopiée à 0,1 (E8) · S9 largeur hors banc acceptée (E8) · S10 fin de tranche non exigée (E9) ·
   S11 famille non dépliée (E9) · S12 criblés non comptés (E9) · S13 code joué non comparé (E10) · S14 RESULTAT
-  contredit admis (E10) · S15 CODE JOUÉ non écrit (E5).
+  contredit admis (E10) · S15 CODE JOUÉ non écrit (E5) · S16 confrontation décorative remise (E11).
+  E11 (A-1395, 11-12-2026) la colonne « dsr_auteurs », copie de « dsr_a1239 », reste retirée : absente du banc B2,
+  de ses versions jugées et de l'assemblage.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731, R-732, R-734 ; A-1379 ③.
 ⑨ CE QUI CLOCHE — Les mondes de E1, E2, E5 sont RÉDUITS (comme les épreuves du banc B2) pour tenir en quelques
@@ -225,7 +227,7 @@ def e6(T, racine, M, S):
     f = copy.deepcopy(d)
     L = d["tricheur"]["en_service"]["colonne"]
     for j in f["par_largeur"][L]["juge"].values():
-        for k in ("dsr_a1239", "dsr_auteurs", "gain_zero", "hasard30", "types30", "kelly"):
+        for k in ("dsr_a1239", "gain_zero", "hasard30", "types30", "kelly"):
             j[k] = "PASSE"
     f["pbo"] = 0.0
     t_b, _ = T.assembler([f], cr)
@@ -354,7 +356,9 @@ def e10(T, racine):
     d) sans RESULTAT ni ligne → refus « code joué inconnu » ; e) « CODE JOUÉ B MODIFIÉ » → refus ; f) commit inconnu
     du dépôt → refus « inconnu du dépôt » ; g) `fichiers_du_jeu` de la vraie racine contient
     programmes/MODULE_SHARPE_DEGONFLE.py (où vit A-1385) et programmes/BANC_DES_STRATEGIES_SIMULEES.py ; h)
-    `code_joue` avec un git simulé : propre → le commit, arbre modifié → « MODIFIÉ », échec → « inconnu » · ⑦ — ·
+    `code_joue` avec un git simulé : propre → le commit, arbre modifié → « MODIFIÉ », échec → « inconnu » ; i) « CODE
+    JOUÉ inconnu » (ce qu'écrit une tranche jouée sur GitHub, mesuré au passage 48768383294) et RESULTAT B → aucun
+    refus : le commit se lit au RESULTAT · ⑦ — ·
     ⑧ R-732, R-734 · ⑨ aucun cas ne joue un vrai clone de GitHub · ⑩ dossiers temporaires · ⑪ rend. [sort: non]"""
     with open(os.path.join(racine, SORTIE_REELLE), encoding="utf-8") as f:
         vraies = f.read().splitlines(keepends=True)
@@ -392,6 +396,7 @@ def e10(T, racine):
         rd = T.controler_le_code_joue([sortie("d", None)], dep, F)
         re_ = T.controler_le_code_joue([sortie("e", None, "CODE JOUÉ %s MODIFIÉ" % b)], dep, F)
         rf = T.controler_le_code_joue([sortie("f", "0" * 40)], dep, F)
+        ri = T.controler_le_code_joue([sortie("i", b, "CODE JOUÉ inconnu")], dep, F)   # le cas mesuré sur GitHub
     finally:
         shutil.rmtree(d, ignore_errors=True)
     fj = T.fichiers_du_jeu(racine)
@@ -409,12 +414,40 @@ def e10(T, racine):
            "c": len(rc) == 1 and "son RESULTAT.json dit" in rc[0], "d": len(rd) == 1 and "code joué inconnu" in rd[0],
            "e": len(re_) == 1 and "code joué inconnu" in re_[0], "f": len(rf) == 1 and "inconnu du dépôt" in rf[0],
            "g": "programmes/MODULE_SHARPE_DEGONFLE.py" in fj and "programmes/BANC_DES_STRATEGIES_SIMULEES.py" in fj,
-           "h": h == (sha, sha + " MODIFIÉ", "inconnu")}
+           "h": h == (sha, sha + " MODIFIÉ", "inconnu"), "i": ri == []}
     return ok("E10 assemblage (PC-2) : ancien code refusé, même code accepté malgré une note, contradictions et "
               "inconnus refusés ; fichiers du jeu par propriété", all(oks.values()),
               "%s · a %s · b %s · fichiers du jeu %d" % (" ".join("%s %s" % (k, "ok" if v else "ROUGE")
                                                                   for k, v in oks.items()), [x[:90] for x in ra], rb,
                                                          len(fj)))
+
+
+def e11(T, racine, M, S):
+    """E11 — A-1395 (décision de Jean-Luc du 11-12-2026 à 13h00, « 1 ») : la colonne « dsr_auteurs », copie de
+    « dsr_a1239 », et sa confrontation décorative sont RETIRÉES, et le restent. Un contrôle affiché doit pouvoir
+    rougir ; une colonne recopiée d'une autre ne le peut pas. ① garde contre le retour d'une décoration · ② `main` ·
+    ③ module, racine, modules, seuils · ④ monde réduit ; la vraie ligne REELLE · ⑤ UNE valeur [rend: 1] · ⑥ a) le banc
+    B2 ne la compte plus (`CALCULS_DU_CONTROLE_1`) ; b) une idée jouée ICI par le banc B2 (monde réduit) n'écrit
+    « dsr_auteurs » dans AUCUNE version jugée, à aucune largeur, et il en juge au moins une — un banc qui remettrait la copie rougit ici ; c) la
+    sortie de l'assemblage, sur la vraie idée, porte la note de retrait et aucune confrontation « ≠ dsr_auteurs » ·
+    ⑦ — · ⑧ PC-3 du RELU PRÉPARATOIRE de Cowork ; R-731 · ⑨ b) prouve l'ABSENCE de la colonne, pas qu'aucune autre
+    colonne n'est une copie : une copie sous un autre nom ne se voit pas ici · ⑩ — · ⑪ rend. [sort: non]"""
+    a_ok = "dsr_auteurs" not in T.B.CALCULS_DU_CONTROLE_1
+    # une idée À TALENT (θ = 0,6, talent du banc B2) : mesuré le 11-12-2026, elle envoie 192 versions au juge dans le
+    # monde réduit (36 s) ; une idée sans talent n'en envoyait aucune, et le cas ne prouvait rien
+    r = T.B.jouer_une_idee(racine, M, S, T.GRAINE_TRICHEURS, 0.6, 0.06, banc="B2")
+    vus = [k for res in r["par_largeur"].values() for j in res["juge"].values() for k in j if k == "dsr_auteurs"]
+    jugees = sum(len(res["juge"]) for res in r["par_largeur"].values())
+    idees, _ = T.B.lire_les_idees([os.path.join(racine, REELLE)])
+    d = idees[0]
+    d["tricheur"] = {"marque": T.MARQUE, "crible_passe": 1, "envoyees_au_juge": {},
+                     "en_service": T.reglage_en_service(racine, M, S)}
+    texte = T.assembler([d], [{"graine": d["graine"], "derive": d["derive"], "passe": 1,
+                               "versions": len(d["versions"])}])[0]
+    c_ok = "RETIRÉE (A-1395" in texte and "≠ dsr_auteurs" not in texte
+    return ok("E11 colonne dsr_auteurs retirée (A-1395) : absente du banc B2, de ses versions jugées et de l'assemblage",
+              a_ok and jugees > 0 and not vus and c_ok, "a %s · b %d version(s) jugée(s), dsr_auteurs vue %d fois · c %s" % (
+                  a_ok, jugees, len(vus), c_ok))
 
 
 SABOTAGES = [
@@ -436,9 +469,12 @@ SABOTAGES = [
     ("S11 famille non dépliée", {"E9"}, ("            F.deplier_les_familles(", "            (lambda *a: None)(")),
     ("S12 criblés non comptés", {"E9"}, ("        if not n_cr == fc == prevus or n_id != fj:\n", "        if False:\n")),
     ("S13 code joué non comparé", {"E10"}, ("        elif d.stdout.strip():\n", "        elif False:\n")),
-    ("S14 RESULTAT contredit admis", {"E10"}, ("        if marques and pointe and marques[0] != pointe:\n",
+    ("S14 RESULTAT contredit admis", {"E10"}, ("        if ecrite and pointe and ecrite != pointe:\n",
                                                "        if False:\n")),
     ("S15 CODE JOUÉ non écrit", {"E5"}, ('    ecrire("CODE JOUÉ %s" % code_joue())', "    pass")),
+    # A-1395 : la confrontation décorative remise doit faire rougir E11
+    ("S16 confrontation décorative remise", {"E11"}, ("    lignes.append(NOTE_SUR_LA_COLONNE_RETIREE)\n",
+                                                      '    lignes.append("dsr_a1239 ≠ dsr_auteurs : 0")\n')),
 ]
 
 
@@ -449,7 +485,7 @@ def toutes(T, racine, M, S, seules=None):
     f = {"E1": lambda: e1(T, racine, M, S), "E2": lambda: e2(T, racine, M), "E3": lambda: e3(T), "E4": lambda: e4(T),
          "E5": lambda: e5(T, racine), "E6": lambda: e6(T, racine, M, S),
          "E7": lambda: e7(T, racine, M), "E8": lambda: e8(T, racine, M, S), "E9": lambda: e9(T, racine),
-         "E10": lambda: e10(T, racine)}
+         "E10": lambda: e10(T, racine), "E11": lambda: e11(T, racine, M, S)}
     out = {}
     for c, fn in f.items():
         if seules and c not in seules:

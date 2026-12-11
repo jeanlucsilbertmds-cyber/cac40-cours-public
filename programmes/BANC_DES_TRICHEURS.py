@@ -302,9 +302,12 @@ def code_joue(git=subprocess.run):
       (la variance 1/(T − 1) du contrôle 1), et rien ne le disait : leur assemblage passait. Le circuit écrit bien le
       commit joué dans RESULTAT.json, à côté de SORTIE.txt, mais une sortie recopiée seule le perd ; la sortie le
       porte donc elle-même.
-    ⑨ CE QUI CLOCHE — Le commit est celui du dossier de CE programme ; `B._charger` lit les modules de la racine
-      donnée, qui peut être une copie (GitHub : `{copie}`, copie du même commit). Une copie différente du commit ne se
-      voit pas ici ; elle se voit à l'assemblage si les fichiers du jeu de la pointe diffèrent du commit écrit.
+    ⑨ CE QUI CLOCHE — Le commit est celui du dossier de CE programme. SUR GITHUB, LE PROGRAMME TOURNE DEPUIS LA COPIE
+      (`{copie}`, sans .git) : la ligne y vaut « CODE JOUÉ inconnu » — MESURÉ au passage 48768383294 (tranche
+      TricheursT0, pointe 39b3b6873) ; l'assemblage prend alors le commit dans le RESULTAT.json que le circuit pose à
+      côté de SORTIE.txt (`controler_le_code_joue`). La ligne ne sert donc seule qu'aux tranches jouées à la main
+      depuis un clone. Une copie différente du commit ne se voit pas ici ; elle se voit à l'assemblage si les fichiers
+      du jeu de la pointe diffèrent du commit.
     ⑩ EFFET — Lance git deux fois (lecture seule).
     ⑪ TERMINAISON — Bornée : chaque git à 60 s ; un de mes appels peut-il ne pas revenir ? Non (délai).
       [sort: non]
@@ -481,8 +484,9 @@ def controler_le_code_joue(chemins, racine, fichiers, git=subprocess.run):
       sont identiques à ceux de la pointe.
       [rend: 1]
     ⑥ TRAITEMENT — Pour chaque sortie, le commit joué : la ligne « CODE JOUÉ <commit> » de la sortie (`code_joue`) ;
-      à défaut, « pointe_jouee » du RESULTAT.json posé à côté par le circuit (sorties d'avant le 11-12-2026) ; les
-      deux présents et différents → refus ; aucun, « inconnu » ou « MODIFIÉ » → refus. Puis, par commit joué :
+      à défaut — ligne absente (sorties d'avant le 11-12-2026) ou « CODE JOUÉ inconnu » (le cas de GitHub, ⑨ de
+      `code_joue`) —, « pointe_jouee » du RESULTAT.json posé à côté par le circuit ; les deux présents et différents
+      → refus ; aucun commit, ou « MODIFIÉ » → refus. Puis, par commit joué :
       inconnu du dépôt (`git cat-file -e`) → refus ; `git diff --name-only <commit> -- <fichiers>` (commit contre
       arbre de travail) non vide → refus qui nomme les fichiers qui diffèrent.
     ⑦ UNITÉ — —
@@ -512,10 +516,11 @@ def controler_le_code_joue(chemins, racine, fichiers, git=subprocess.run):
         if len(marques) > 1:
             refus.append("%s : %d lignes « CODE JOUÉ » (attendu 1)" % (ch, len(marques)))
             continue
-        marque = marques[0] if marques else pointe
-        if marques and pointe and marques[0] != pointe:
-            refus.append("%s : la sortie dit « CODE JOUÉ %s », son RESULTAT.json dit %s" % (ch, marques[0], pointe))
+        ecrite = marques[0] if marques and marques[0] != "inconnu" else None   # « inconnu » : voir ⑨ de `code_joue`
+        if ecrite and pointe and ecrite != pointe:
+            refus.append("%s : la sortie dit « CODE JOUÉ %s », son RESULTAT.json dit %s" % (ch, ecrite, pointe))
             continue
+        marque = ecrite or pointe
         if not marque or not re.fullmatch(r"[0-9a-f]{40}", str(marque)):
             refus.append("%s : code joué inconnu (%r) — ni ligne « CODE JOUÉ » propre, ni RESULTAT.json voisin : la "
                          "sortie ne peut pas être rattachée au code de la pointe" % (ch, marque))
@@ -572,6 +577,13 @@ def lire_les_cribles(chemins):
     return out
 
 
+# A-1395 (décision de Jean-Luc du 11-12-2026 à 13h00, mot exact « 1 ») : la colonne « dsr_auteurs » du banc B2 et la
+# confrontation « dsr_a1239 ≠ dsr_auteurs → code 1 » sont RETIRÉES. La colonne était une copie de « dsr_a1239 » (la
+# variable `m` réécrasée par le calcul A-1239 dans `_jouer_une_idee` du banc B2 ; défaut PC-3 du RELU PRÉPARATOIRE de
+# Cowork) ; la confrontation valait 0 par construction et ne pouvait jamais rougir. Un faux contrôle est pire qu'aucun.
+NOTE_SUR_LA_COLONNE_RETIREE = ("Colonne « dsr_auteurs » RETIRÉE (A-1395, Jean-Luc, 11-12-2026 13h00) : c'était une copie du "
+                               "calcul publié A-1239 ; aucune confrontation des deux n'est faite ici. La comparaison au "
+                               "Sharpe dégonflé des auteurs attend un seuil d'écart décidé par Jean-Luc.")
 CALCULS_COMPARES = (("calcul publié (Sharpe dégonflé, en vigueur A-1239)", "dsr_a1239"),
                     ("calcul A (gain > 0 à 0,05 ÷ k)", "gain_zero"))
 
@@ -589,24 +601,20 @@ def assembler(idees, cribles, echecs=0):
     ④ CONDITIONS D'ENTRÉE — Chaque idée porte la marque MARQUE, θ = 0, le banc B2 et « tricheur »/« en_service ».
     ⑤ SORTIE — DEUX valeurs : le texte ; le code (0 : mesure complète · 1 : échec relevé, aucune idée jouée, idée hors
       banc, réglages en service différents entre idées, ou AUCUN tricheur arrivé au réglage en service — une mesure
-      sans tricheur n'a pas tourné, R-734 — ou écart entre les deux colonnes du Sharpe dégonflé).
+      sans tricheur n'a pas tourné, R-734).
       [rend: 2]
     ⑥ TRAITEMENT — pour chaque réglage (en service, puis 0,1 avec la même PBO) : arrivés = idées dont au moins une
       version est envoyée à cette largeur ; validées = `B.decider(idée, None, largeur, calcul, PBO)` non vide (toute la
       grille : PBO, contrôle 1, jour au hasard 30 %, types, Kelly) ; contrôle 1 seul = au moins une version jugée où
-      le calcul dit PASSE ; par marché puis réunis ; fourchettes `B._wilson`. Les deux colonnes du Sharpe dégonflé
-      (« dsr_a1239 » en vigueur, « dsr_auteurs ») sont confrontées.
+      le calcul dit PASSE ; par marché puis réunis ; fourchettes `B._wilson` ; puis NOTE_SUR_LA_COLONNE_RETIREE.
     ⑦ UNITÉ — Comptes d'idées ; pour cent.
     ⑧ POURQUOI — A-1379 ③ ; consigne du Chat du 10-12-2026 à 18h22 (chiffres au réglage en service, et à 0,1 pour
       comparer).
     ⑨ CE QUI CLOCHE — La règle de lecture (fourchettes comparées) appartient à Jean-Luc : le tableau ne la tranche pas.
-      La confrontation « dsr_a1239 ≠ dsr_auteurs » (code 1 si écart) est une DÉCORATION, mesurée par Cowork le
-      11-12-2026 (PC-3) : au banc B2 (programmes/BANC_DES_STRATEGIES_SIMULEES.py, `_jouer_une_idee`), « dsr_auteurs »
-      est tiré de la variable `m` APRÈS qu'elle a été réécrasée par le calcul A-1239 — c'est une copie de « dsr_a1239 »,
-      l'écart vaut 0 par construction, et retirer « if ecart: code = 1 » laisse toutes les épreuves vertes. Défaut
-      d'avant la branche (présent à cb3d1407). Le contrôle n'est NI retiré NI réparé ici : retirer signale et attend
-      l'accord (R-751 ⑩), et réparer la colonne change les sorties du banc B2 et l'épreuve ShB1 qui la sonde ; la
-      question est posée à Jean-Luc (echanges/A_RELIRE.md, section PC-3), et la ligne affichée le dit.
+      La confrontation « dsr_a1239 ≠ dsr_auteurs » (code 1 si écart) a été RETIRÉE le 11-12-2026 (A-1395, décision
+      de Jean-Luc à 13h00) : « dsr_auteurs » était une copie de « dsr_a1239 », l'écart valait 0 par construction
+      (Cowork, PC-3 : retirer « if ecart: code = 1 » laissait toutes les épreuves vertes). L'épreuve E11 exige que la
+      colonne reste absente et que la sortie le dise.
       La sélection (crible) ne dépend pas de la largeur : les arrivés diffèrent d'une largeur à l'autre, les candidats
       non.
     ⑩ EFFET — Aucun.
@@ -647,18 +655,14 @@ def assembler(idees, cribles, echecs=0):
                 lignes.append("| %s | %d | %s | %s | %s |" % (nom_m, len(sel), nom_c, B._wilson(v, len(sel)),
                                                               B._wilson(c1, len(sel))))
         js = [j for d in arr for j in d["par_largeur"][L]["juge"].values()]
-        ecart = sum(1 for j in js if j.get("dsr_a1239") != j.get("dsr_auteurs"))
-        lignes.append("   versions jugées %d · publié PASSE %d · calcul A PASSE %d · dsr_a1239 ≠ dsr_auteurs : %d "
-                      "(dsr_auteurs est aujourd'hui une COPIE de dsr_a1239 : ce compte vaut 0 par construction, il ne "
-                      "prouve rien — PC-3, question à Jean-Luc)"
+        lignes.append("   versions jugées %d · publié PASSE %d · calcul A PASSE %d"
                       % (len(js), sum(1 for j in js if j.get("dsr_a1239") == "PASSE"),
-                         sum(1 for j in js if j.get("gain_zero") == "PASSE"), ecart))
+                         sum(1 for j in js if j.get("gain_zero") == "PASSE")))
         lignes.append("")
-        if ecart:
-            code = 1
         if L == reg["colonne"] and not arr:
             lignes.append("AUCUN TRICHEUR ARRIVÉ AU JUGE : la mesure n'a pas tourné (code 1).")
             code = 1
+    lignes.append(NOTE_SUR_LA_COLONNE_RETIREE)
     lignes.append("Règle de lecture (A-1379, fixée avant la mesure) : comparer les fourchettes de la colonne « grille "
                   "entière » au réglage en service ; c'est Jean-Luc qui tranche.")
     return "\n".join(lignes), code

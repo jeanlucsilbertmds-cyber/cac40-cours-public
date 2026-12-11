@@ -113,7 +113,14 @@ SANS_FILTRE = "aucun"
 COLONNES_DU_FILTRE_LARGE = tuple(str(L) for L in LARGEURS_DU_FILTRE_LARGE) + (SANS_FILTRE,)
 # Le nombre de tirages du jour au hasard des 70 % n'est plus écrit ici (lot E4-2, condition ⑥ ; R-708) : il vit dans
 # MODULE_CONTROLE_2_DU_HASARD.TIRAGES_DU_FILTRE_LARGE (199), lu au jeu, le MÊME que celui de la moulinette.
-CALCULS_DU_CONTROLE_1 = ("dsr_groupes", "dsr_toutes", "dsr_auteurs", "gain_zero", "dsr_a1239")
+CALCULS_DU_CONTROLE_1 = ("dsr_groupes", "dsr_toutes", "gain_zero", "dsr_a1239")
+# RETIRÉE le 11-12-2026 (A-1395, décision de Jean-Luc à 13h00, mot exact « 1 ») : la colonne « dsr_auteurs ». Elle
+# était tirée, dans `_jouer_une_idee`, de la variable `m` APRÈS que celle-ci avait été réécrasée par le calcul A-1239 :
+# une COPIE de « dsr_a1239 » (défaut PC-3 du RELU PRÉPARATOIRE de Cowork du 11-12-2026), et la confrontation
+# « dsr_a1239 ≠ dsr_auteurs » du banc des tricheurs valait 0 par construction. Avis retenu : un faux contrôle est pire
+# qu'aucun ; le calcul en vigueur (A-1239) reste ; une vraie comparaison au Sharpe dégonflé des auteurs (Bailey &
+# López de Prado 2014) demande un seuil d'écart décidé par Jean-Luc, plus tard (BACKLOG A-1395). « n_auteurs », le N
+# du calcul des auteurs (groupes des versions envoyées), reste écrit : il est vraiment calculé, et le tableau B2 le lit.
 # dsr_a1239 (lot E4-2) : le calcul EN VIGUEUR de la grille — groupes ONC et N sur TOUTES les versions jouées de l'idée
 # (A-1239, Jean-Luc 03-12-2026 à 21h15), V sur les seules versions envoyées, comme `JUGER_UNE_FICHE._sharpe_de_l_envoi`
 CALCUL_EN_VIGUEUR = "dsr_a1239"
@@ -139,8 +146,7 @@ DERIVE_FORTE = 0.12               # retenue par la mesure ci-dessous (la plus pe
 # A-1071).
 PART_DES_JOURS_DE_CHUTE = 0.05
 # dsr_groupes : la loi (A-1095 N = k ; A-1137 V sur les groupes) · dsr_toutes : V sur toutes les versions envoyées ·
-# dsr_auteurs : N = nombre de groupes ET V sur les groupes (le découpage unique des auteurs, López de Prado 2018 ; la
-# grille le rendrait INCONNU quand N < k, MODULE_JUGEMENT l. 4588) · gain_zero : calcul A, « gain > 0 à 0,05 ÷ k »
+# (dsr_auteurs : RETIRÉE le 11-12-2026, A-1395 — c'était une copie de dsr_a1239, voir CALCULS_DU_CONTROLE_1) · gain_zero : calcul A, « gain > 0 à 0,05 ÷ k »
 
 # LE BANC B2 (02-12-2026, Jean-Luc à 15h04 : « Pour choisir entre les deux, il faut que les deux étaient bien testés »).
 # Au banc B1, les 16 versions d'une idée forment TOUJOURS un seul groupe : N = 1, aucun dégonflage. Au banc B2, une idée
@@ -990,8 +996,6 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
                 j["n_a1239"] = None if m is None else m["nombre_d_essais"]
                 j["dsr_a1239"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
                                                              else "BLOQUE")
-                j["dsr_auteurs"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
-                                                               else "BLOQUE")
                 p = e5["p_gain30"]
                 j["gain_zero"] = "INCONNU" if p is None else ("PASSE" if p < s_gain else "BLOQUE")
                 c2 = C2.controle_2(pv["o30"], pv["rendu30"], "30", k=k, table=table_c2)
@@ -1269,9 +1273,10 @@ def _wilson(x, n, z=1.96):
 def assembler_b2(idees, racine=None):
     """Rend le TABLEAU DU BANC B2 (texte) et dit si le dégonflage a AGI ; deux valeurs.
 
-    ① RÔLE — Comparer, sur LES MÊMES idées à plusieurs groupes, le contrôle 1 par le Sharpe dégonflé des auteurs
-      (« dsr_auteurs » : N = nombre de groupes, calcul unique du lot SHARPE ; V = 1/(T − 1) depuis A-1385) et par
-      le calcul A (« gain_zero » : gain > 0 à 0,05 ÷ k), aux deux seuils de PBO ; montrer le calibrage (groupes par idée)
+    ① RÔLE — Comparer, sur LES MÊMES idées à plusieurs groupes, le contrôle 1 par le Sharpe dégonflé EN VIGUEUR
+      (« dsr_a1239 » : groupes ONC, N sur toutes les versions jouées, A-1239 ; V = 1/(T − 1) depuis A-1385 — depuis
+      le 11-12-2026, A-1395 : la colonne « dsr_auteurs », lue ici avant, était une copie de « dsr_a1239 » et a été
+      retirée ; le tableau le dit) et par le calcul A (« gain_zero » : gain > 0 à 0,05 ÷ k), aux deux seuils de PBO ; montrer le calibrage (groupes par idée)
       et vérifier que le dégonflage AGIT (N > 1 dans la majorité des idées où une version est jugée).
     ② CONTEXTE D'APPEL — `main` (« --assembler-b2 »), les épreuves.
     ③ ENTRÉE — `idees` : les rendus de `jouer_une_idee(..., banc="B2")` relus du JSON · `racine` : la racine où lire la
@@ -1338,7 +1343,7 @@ def assembler_b2(idees, racine=None):
     def tableau(sel, titre):
         """Le tableau à deux colonnes d'un ensemble d'idées.
 
-        ① RÔLE — Écrire le tableau Sharpe dégonflé des auteurs / calcul A.
+        ① RÔLE — Écrire le tableau Sharpe dégonflé en vigueur (A-1239) / calcul A (A-1395 : plus la copie « auteurs »).
         ② CONTEXTE D'APPEL — `assembler_b2`.
         ③ ENTRÉE — `sel` : les idées · `titre` : la ligne de titre.
         ④ CONDITIONS D'ENTRÉE — Celles de `assembler_b2`.
@@ -1352,26 +1357,32 @@ def assembler_b2(idees, racine=None):
         ⑪ TERMINAISON — Rend la main.
           [sort: non]
         """
-        out = [titre, "| PBO | talent | Sharpe dégonflé (auteurs) | calcul A (gain > 0 à 0,05 ÷ k) |", "|---|---|---|---|"]
+        out = [titre, "| PBO | talent | Sharpe dégonflé en vigueur (A-1239) | calcul A (gain > 0 à 0,05 ÷ k) |",
+               "|---|---|---|---|"]
         for nom_pbo, s_pbo in sorted(seuils_pbo.items(), key=lambda x: -x[1]):
             for t in talents:
                 st = [d for d in sel if d["talent"] == t]
                 quoi = "FAUSSES validées" if t == 0 else "vraies reconnues"
-                a = sum(1 for d in st if decider(d, None, L, "dsr_auteurs", s_pbo))
+                a = sum(1 for d in st if decider(d, None, L, "dsr_a1239", s_pbo))
                 b = sum(1 for d in st if decider(d, None, L, "gain_zero", s_pbo))
                 out.append("| %g | θ = %g (%s) | %s | %s |" % (s_pbo, t, quoi, _wilson(a, len(st)), _wilson(b, len(st))))
         return out
+    lignes += ["NOTE (A-1395, décision de Jean-Luc du 11-12-2026 à 13h00) : la colonne « Sharpe dégonflé des auteurs » "
+               "est RETIRÉE — elle était une copie du calcul A-1239 ; le Sharpe dégonflé affiché est le calcul en vigueur "
+               "(A-1239). La comparaison au calcul des auteurs (Bailey & López de Prado 2014) attend un seuil d'écart "
+               "décidé par Jean-Luc.", ""]
     lignes += tableau(idees, "3. LE TABLEAU — part des idées dont au moins une version est validée, deux marchés réunis")
     for dr in sorted({d["derive"] for d in idees}):
         lignes.append("")
         lignes += tableau([d for d in idees if d["derive"] == dr], "   marché à dérive %g par an" % dr)
     js = [j for d in idees for j in d["par_largeur"][L]["juge"].values()]
     lignes.append("")
-    lignes.append("4. VERSIONS JUGÉES : %d · Sharpe dégonflé passe %s · calcul A passe %s · A sans DSR %d · DSR sans A %d"
-                  % (len(js), _wilson(sum(1 for j in js if j["dsr_auteurs"] == "PASSE"), len(js)),
+    lignes.append("4. VERSIONS JUGÉES : %d · Sharpe dégonflé en vigueur (A-1239) passe %s · calcul A passe %s · A sans "
+                  "DSR %d · DSR sans A %d"
+                  % (len(js), _wilson(sum(1 for j in js if j.get("dsr_a1239") == "PASSE"), len(js)),
                      _wilson(sum(1 for j in js if j["gain_zero"] == "PASSE"), len(js)),
-                     sum(1 for j in js if j["gain_zero"] == "PASSE" and j["dsr_auteurs"] != "PASSE"),
-                     sum(1 for j in js if j["dsr_auteurs"] == "PASSE" and j["gain_zero"] != "PASSE")))
+                     sum(1 for j in js if j["gain_zero"] == "PASSE" and j.get("dsr_a1239") != "PASSE"),
+                     sum(1 for j in js if j.get("dsr_a1239") == "PASSE" and j["gain_zero"] != "PASSE")))
     return "\n".join(lignes), agit
 
 

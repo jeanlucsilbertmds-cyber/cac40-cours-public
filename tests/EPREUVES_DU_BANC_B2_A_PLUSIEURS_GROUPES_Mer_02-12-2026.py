@@ -133,7 +133,11 @@ def e4(B, idee, racine):
     bon &= ok("E4b verdict N'AGIT PAS quand N = 1 partout", (not agit1) and "N'AGIT PAS" in texte1)
     bon &= ok("E4c référence réelle lue au fichier REFK (vraie ligne)", attendu in texte and "127.01" in attendu,
               attendu)
-    bon &= ok("E4d tableau à deux colonnes", "| Sharpe dégonflé (auteurs) | calcul A" in texte)
+    # A-1395 (Jean-Luc, 11-12-2026 13h00, « 1 ») : la colonne « auteurs » était une copie d'A-1239 et est retirée ;
+    # le tableau affiche le calcul en vigueur et le DIT (note de retrait)
+    bon &= ok("E4d tableau à deux colonnes (calcul en vigueur A-1239 / calcul A) et note de retrait A-1395",
+              "| Sharpe dégonflé en vigueur (A-1239) | calcul A" in texte and "RETIRÉE" in texte
+              and "(auteurs)" not in texte)
     return bon
 
 
