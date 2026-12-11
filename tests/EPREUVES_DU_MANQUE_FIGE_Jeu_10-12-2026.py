@@ -81,6 +81,11 @@ SABOTAGES = {
            "la confrontation à l'ancien figé ne voit plus aucun ajout"),
     "SN": (FIGER, "        if not decision_ecrite(racine, decision):\n", "        if False:\n",
            "une décision nommée sans ligne au BACKLOG suffit à agrandir"),
+    # P-3 (fusion finale, 11-12-2026) : chaque condition sur le CONTENU de la ligne, retirée seule
+    "SP3A": (FIGER, "                       and (\"manque figé\" in ligne or \"R-519\" in ligne)",
+             "                       and True", "une décision de Jean-Luc sur un autre sujet suffit à agrandir (P-3)"),
+    "SP3B": (FIGER, "                       and re.search(r\"Jean-Luc[^|«»]{0,120}«[^»]+»\", ligne) is not None",
+             "                       and True", "une ligne sur le manque figé sans décision de Jean-Luc suffit (P-3)"),
     "SG": (JUGE, "                   \"fichier\": chemin, \"sha256\": empreinte,\n",
            "                   \"fichier\": chemin, \"sha256\": None,\n",
            "la lecture ne dit plus l'empreinte du fichier lu"),
@@ -442,7 +447,13 @@ def cas(dossier):
         a2 = F.ajouts_hors_de_l_ancien(dossier, plus)[1]
         bl = os.path.join(dossier, "BACKLOG_DECISIONS.md")
         if not os.path.exists(bl):
-            open(bl, "w", encoding="utf-8").write("| A-1382 | BACKLOG d'épreuve (copie de travail) |\n")
+            # P-3 (11-12-2026) : la ligne doit parler du manque figé ET porter une décision de Jean-Luc ; A-1393 en
+            # parle sans décision de Jean-Luc, A-1394 porte une décision de Jean-Luc sur un autre sujet : refusées
+            open(bl, "w", encoding="utf-8").write(
+                "| A-1382 | BACKLOG d'épreuve (copie de travail) : le manque figé agrandi (R-519), décision de Jean-Luc "
+                "du 10-12-2026 à 23h17, « 1 » |\n"
+                "| A-1393 | BACKLOG d'épreuve : le manque figé, proposé par le Chat, sans décision |\n"
+                "| A-1394 | BACKLOG d'épreuve : autre sujet, décision de Jean-Luc du 11-12-2026, « 1 » |\n")
         vrai_fabriquer = F.fabriquer
 
         def lancer(contenu, nom, *extra):
@@ -463,12 +474,16 @@ def cas(dossier):
         r2 = lancer(plus, "plus_avec_decision.json", "--decision", "A-1382")
         r3 = lancer(plus, "plus_decision_absente.json", "--decision", "A-999999")
         r4 = lancer(moins, "moins.json")
-        ok = (a0 == [] and a1 == [] and len(a2) == 1 and a2[0][2] == "1999-12-30"
+        r5 = lancer(plus, "plus_sans_le_mot.json", "--decision", "A-1394")       # P-3 : décision, mais pas du manque
+        r6 = lancer(plus, "plus_sans_jean_luc.json", "--decision", "A-1393")     # P-3 : le manque, sans décision
+        ok = (r5[0] == 2 and not r5[2] and r6[0] == 2 and not r6[2]
+              and a0 == [] and a1 == [] and len(a2) == 1 and a2[0][2] == "1999-12-30"
               and r1[0] == 1 and "REFUS" in r1[1] and not r1[2]
               and r2[0] == 0 and "SUR DÉCISION ÉCRITE A-1382" in r2[1] and r2[2]
               and r3[0] == 2 and not r3[2] and r4[0] == 0 and r4[2])
         return ok, "ajouts : réel %d, diminué %d, agrandi %d · codes : sans décision %s, A-1382 %s, A-999999 %s, " \
-                   "diminué %s · %s" % (len(a0), len(a1), len(a2), r1[0], r2[0], r3[0], r4[0], r1[1].strip()[:110])
+                   "diminué %s, A-1394 %s, A-1393 %s · %s" % (len(a0), len(a1), len(a2), r1[0], r2[0], r3[0], r4[0],
+                                                             r5[0], r6[0], r1[1].strip()[:110])
 
     for nom, f in (("F1 vraie ligne, identifiant neuf : manque inclus, accepté", f1),
                    ("F2 le figé du dépôt = la fabrication par la fonction de la garde", f2),

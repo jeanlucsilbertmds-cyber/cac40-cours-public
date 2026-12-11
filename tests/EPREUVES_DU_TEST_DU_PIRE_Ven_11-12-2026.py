@@ -129,16 +129,37 @@ SABOTAGES = {
     "X7": (JUGE, "            if o[\"net\"] < 0:\n                perdantes.append(o)",
            "            if False:\n                perdantes.append(o)",
            "le min est retiré : un achat impossible PERDANT est retiré, le total s'améliore"),
-    "X8": (JUGE, "        else:\n            out.append(o)\n    return out, {\"retirees\"",
-           "        else:\n            au_stop.append(o)\n            out.append(o)\n    return out, {\"retirees\"",
+    # X8 recalé à la fusion finale (11-12-2026) : le retour « non fait » de P-2 s'intercale avant le retour final
+    "X8": (JUGE, "        else:\n            out.append(o)\n    if sans_stop_detenues:",
+           "        else:\n            au_stop.append(o)\n            out.append(o)\n    if sans_stop_detenues:",
            "le compte « ramenée(s) au stop » compte une opération non changée"),
     "X9": (JUGE, "\"px\": v0[\"stop\"], \"motif\": \"SL\"", "\"px\": v0[\"pe\"] * (1.0 - sl), \"motif\": \"SL\"",
            "le prix du stop est recalculé à côté de `vendre` (sans l'arrondi n°311), R-708"),
     "X10": (JUGE, "            c.update(motif=MOTIF_DU_PIRE,", "            c.update(glissement=o.get(\"glissement\", 0.0), "
             "net_glissement_paye=o.get(\"net_glissement_paye\", c[\"net\"]), motif=MOTIF_DU_PIRE,",
             "le glissement et le gain glissement payé de l'opération réelle restent (champs faux)"),
+    # FUSION FINALE (11-12-2026), relu préparatoire 4 de Cowork : P-1, P-2, T-2 (= P-4), T-3
+    "Y1": (JUGE, "    return float(sum(o[_MJ.CLE_DU_GAIN_JUGE] for o in ops))", "    return float(sum(o[\"net\"] for o in ops))",
+           "P-1 : le pire juge sur le `net` et non sur le gain jugé de la porte (CLE_DU_GAIN_JUGE)"),
+    "Y2": (JUGE, "        if sans_stop:                               # P-2", "        if False:                               # P-2",
+           "P-2 : une position sans stop détenue quand le cours disparaît n'est plus « non faite »"),
+    "Y3": (JUGE, "    sans_stop = not isinstance(sl, float)\n",
+           "    sans_stop = not isinstance(sl, float)\n    if sans_stop:\n        return None, {\"retirees\": [], "
+           "\"perdantes_gardees\": [], \"au_stop\": [], \"absorptions_ou_sorties_le_dernier_jour\": [], \"motif\": \"NON DEFINI\"}\n",
+           "P-2 : la règle ② (jour sans cours, pas d'achat) est sautée pour une fiche sans stop (l'état d'avant)"),
+    "Y4": (JUGE, "            return ligne, True                     # P-2", "            return ligne, False                    # P-2",
+           "P-2 : le test « non fait » d'une fiche sans stop n'est plus compté en échec"),
+    "Y5": (JUGE, "    fin_recue = max((str(s_[-1][\"date\"]) for s_ in cours.values() if s_), default=\"\")",
+           "    fin_recue = \"9999\"", "T-2 : le calendrier n'est plus coupé à la dernière barre reçue (fin_recue = 9999)"),
+    "Y6": (JUGE, "    cal = sorted(d for d in (lecture or {}).get(\"seances\") or () if d <= fin_recue)",
+           "    cal = sorted(d for d in (lecture or {}).get(\"seances\") or ())",
+           "T-2 : le filtre d <= fin_recue est retiré"),
+    "Y7": (JUGE, "        if est_la_composition_du_jour(f[\"univers\"]) and ops:   # A-1388",
+           "        if False:   # A-1388", "T-3 : `main` n'appelle plus le test du pire (if False)"),
+    "Y8": (JUGE, "            _ligne_signal += \"\\n\" + test_du_pire_dans_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)",
+           "            pass", "T-3 : l'appel de test_du_pire_dans_main est retiré de `main`"),
 }
-NB_CAS = 22
+NB_CAS = 26
 
 
 def cas(d):
@@ -157,7 +178,8 @@ def cas(d):
 
     def op(sig, ent, sor, net, motif="HORIZON"):
         return {"valeur": "ALO", "date_signal": sig, "date_entree": ent, "date_sortie": sor, "pe": alo[ent]["open"],
-                "px": alo[sor]["close"], "net": net, "motif": motif, "frais": 0.0}
+                "px": alo[sor]["close"], "net": net, "motif": motif, "frais": 0.0,
+                "glissement": 0.0, "net_glissement_paye": net}   # P-1 : le gain jugé (glissement nul dans ce monde fabriqué)
 
     def un(nom, f):
         try:
@@ -372,7 +394,8 @@ def cas(d):
         vv = MP.vendre(serie, j, {"tp": 0.5, "sl": 0.4, "horizon": 20}, "vendre", seances=lec["seances"],
                        dividendes=div["detachements"])
         o = {"valeur": v, "date_signal": ds[j - 1], "date_entree": ds[j], "date_sortie": vv["date_sortie"],
-             "pe": serie[j]["open"], "px": vv["px"], "net": net, "motif": vv["motif"], "frais": 0.0}
+             "pe": serie[j]["open"], "px": vv["px"], "net": net, "motif": vv["motif"], "frais": 0.0,
+             "glissement": 0.0, "net_glissement_paye": net}   # P-1 : le gain jugé, glissement nul (fabriqué)
         return v, fin, vv, o
 
     def p17():   # A-1396, A-1400 : absorption → vente réelle au dernier cours ; l'ancienne règle → stop
@@ -392,14 +415,14 @@ def cas(d):
         v, fin, vv, o = sortie_reelle()
         l, e = J.test_du_pire_de_la_fiche(dict(fiche, tp="+50.0%", sl="-40.0%"), [o], cours, lec, MP, ("stop", ""))
         attendu = ("dont 1 position(s) absorbee(s) ou sortie(s) de l'indice le jour ou la serie s'arrete, vendue(s) au "
-                   "dernier cours (A-1396, A-1400) ; avec l'ancienne regle (stop) : total -40,240.00 EUR au lieu de "
+                   "dernier cours (A-1396, A-1400) ; avec l'ancienne regle (stop) : total -40,538.15 EUR au lieu de "
                    "+800.00 EUR, verdict CHANGE (verdict = signe du total : gagnante si > 0, perdante sinon, A-1388)")
         return (not e and l.endswith(attendu)), l.strip()[-260:]
 
     def p18b():   # A-1400 : le cas « inchange » — perdante (−800 €) des deux côtés (−40 240 € au stop)
         v, fin, vv, o = sortie_reelle(-800.0)
         l, e = J.test_du_pire_de_la_fiche(dict(fiche, tp="+50.0%", sl="-40.0%"), [o], cours, lec, MP, ("stop", ""))
-        attendu = ("avec l'ancienne regle (stop) : total -40,240.00 EUR au lieu de -800.00 EUR, verdict inchange "
+        attendu = ("avec l'ancienne regle (stop) : total -40,538.15 EUR au lieu de -800.00 EUR, verdict inchange "
                    "(verdict = signe du total : gagnante si > 0, perdante sinon, A-1388)")
         return (not e and l.endswith(attendu)), l.strip()[-200:]
 
@@ -410,9 +433,10 @@ def cas(d):
         os.remove(src)   # un lien vers le dépôt : remplacé par une copie altérée, jamais écrit dans le dépôt
         open(src, "w", encoding="utf-8").write(t.replace("pire_cours_manquant,stop,", "pire_cours_manquant,rien,"))
         mauvais = J.regle_du_pire(d)
+        # P-2 (11-12-2026) : sans stop et sans opération, le test se fait (liste vide), il n'est plus « NON DEFINI »
         sans = J.jouer_en_supposant_le_pire(dict(fiche, sl="sans stop"), [], cours, lec, MP, "stop")
-        return (bon == ("stop", "") and mauvais[0] is None and "non admise" in mauvais[1] and sans[0] is None
-                and "NON DEFINI" in sans[1]["motif"]), "lu %r · altéré %r · sans stop %r" % (bon, mauvais[1][:40], sans[1]["motif"][:30])
+        return (bon == ("stop", "") and mauvais[0] is None and "non admise" in mauvais[1] and sans[0] == []
+                and not sans[1].get("non_fait")), "lu %r · altéré %r · sans stop %r" % (bon, mauvais[1][:40], sans[0])
 
     def p7():   # le verdict change (gagnante → perdante) : la ligne le dit ; inchangé : la ligne le dit aussi
         o = op("2016-01-14", "2016-01-15", "2016-01-27", 100.0)
@@ -435,7 +459,8 @@ def cas(d):
 
         def fo(sig, ent, sor, net):
             return {"valeur": "ALO", "date_signal": sig, "date_entree": ent, "date_sortie": sor, "pe": 100.0,
-                    "px": 100.0, "net": net, "motif": "HORIZON", "frais": 0.0}
+                    "px": 100.0, "net": net, "motif": "HORIZON", "frais": 0.0, "glissement": 0.0,
+                    "net_glissement_paye": net}
         fab = [fo("2016-03-04", "2016-03-08", "2016-03-10", 1000.0), fo("2016-03-04", "2016-03-08", "2016-03-10", -700.0),
                fo("2016-03-01", "2016-03-02", "2016-03-10", 500.0), fo("2016-03-01", "2016-03-02", "2016-03-10", -9000.0),
                fo("2016-03-07", "2016-03-08", "2016-03-10", 200.0)]
@@ -457,7 +482,53 @@ def cas(d):
         ops_ = [op("2016-01-19", "2016-01-25", "2016-01-28", -2500.0), op("2016-01-25", "2016-01-26", "2016-01-28", 300.0)]
         r, dt = J.jouer_en_supposant_le_pire(fiche, ops_, cours, lec, MP, "stop")
         ligne = J.ligne_du_pire(ops_, r, dt)
-        return ("-2,200.00 EUR → -2,200.00 EUR . VERDICT INCHANGE (perdante)" in ligne), ligne.strip()[-110:]
+        return ("-2,200.00 EUR → -2,200.00 EUR (gain juge, glissement paye) . VERDICT INCHANGE (perdante)" in ligne), \
+            ligne.strip()[-130:]
+
+    # (P18 et P18b, fusion finale du 11-12-2026) le total au stop est celui du GAIN JUGÉ (P-1) : −40 538,15 € (le
+    # glissement de la vente au stop compris), et non plus le `net` −40 240 €.
+
+    def p19():   # P-1 (relu préparatoire 4) : le verdict du pire se lit sur le gain JUGÉ, jamais sur le `net`
+        o = dict(op("2016-01-25", "2016-01-26", "2016-01-28", 100.0), glissement=300.0, net_glissement_paye=-200.0)
+        r, dt = J.jouer_en_supposant_le_pire(fiche, [o], cours, lec, MP, "stop")
+        l = J.ligne_du_pire([o], r, dt)
+        return ("-200.00 EUR → -200.00 EUR (gain juge, glissement paye) . VERDICT INCHANGE (perdante)" in l), l.strip()[-100:]
+
+    def p20():   # P-2 : sans stop, la règle ② s'applique ; une position détenue quand le cours disparaît → NON FAIT, en échec
+        fs = dict(fiche, sl="sans stop")
+        g = op("2016-01-19", "2016-01-25", "2016-01-28", 300.0)      # achat le 2016-01-20, sans cours → retirée
+        r, dt = J.jouer_en_supposant_le_pire(fs, [g], cours, lec, MP, "stop")
+        h = op("2016-01-14", "2016-01-15", "2016-01-27", 999.0)      # détenue le 2016-01-20, sans cours → non fait
+        r2, dt2 = J.jouer_en_supposant_le_pire(fs, [h], cours, lec, MP, "stop")
+        l3, e3 = J.test_du_pire_de_la_fiche(fs, [h], cours, lec, MP, ("stop", ""))
+        return (r == [] and len(dt["retirees"]) == 1 and r2 is None and dt2.get("non_fait") is True
+                and e3 is True and "NON FAIT" in l3), "② : rendu %r, retirées %d · ① : %r non_fait %r · échec %r %s" % (
+                    r, len(dt["retirees"]), r2, dt2.get("non_fait"), e3, l3.strip()[:80])
+
+    def p21():   # T-2 (= P-4) : le calendrier est coupé à la dernière barre REÇUE ; les séances d'après ne manquent pas
+        jours = ["2016-03-%02d" % x for x in (1, 2, 3, 4, 7, 8, 9, 10, 11, 14, 15, 16, 17, 18)]
+        recus = jours[:10]                                           # cours reçus jusqu'au 2016-03-14 (partie coupée)
+        fc = {"ALO": [{"date": x, "open": 100.0, "high": 100.0, "low": 100.0, "close": 100.0, "volume": 1.0}
+                      for x in recus]}
+        o = {"valeur": "ALO", "date_signal": "2016-03-08", "date_entree": "2016-03-09", "date_sortie": "2016-03-14",
+             "pe": 100.0, "px": 100.0, "net": 0.0, "glissement": 0.0, "net_glissement_paye": 0.0,
+             "motif": J.MOTIF_FIN_DES_DONNEES, "frais": 0.0}
+        r, dt = J.jouer_en_supposant_le_pire(dict(fiche, horizon="20"), [o], fc, {"seances": jours}, MP, "stop")
+        return (r == [o] and not dt["au_stop"]), "rendu inchangé %r · au stop %d" % (r == [o], len(dt["au_stop"]))
+
+    def p22():   # T-3 : `main` appelle bien le test du pire pour une fiche « composition du jour » (lecture du code par
+        # programme : l'arbre syntaxique de `main` ; jouer `main` entier n'est pas fait ici, voir le ⑨ du fichier)
+        import ast
+        import inspect
+        import textwrap
+        arbre = ast.parse(textwrap.dedent(inspect.getsource(J.main)))
+        trouves = []
+        for n in ast.walk(arbre):
+            if isinstance(n, ast.If) and any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "test_du_pire_dans_main"
+                                             for b in n.body for c in ast.walk(b)):
+                appels = {getattr(c.func, "id", "") for c in ast.walk(n.test) if isinstance(c, ast.Call)}
+                trouves.append(("est_la_composition_du_jour" in appels and not isinstance(n.test, ast.Constant)))
+        return trouves == [True], "si de l'appel : %r" % trouves
 
     for nom, f in (("P1 détenue quand le cours disparaît : vendue au stop, première séance manquante", p1),
                    ("P2 achat un jour sans cours : retiré", p2), ("P3 rien ne manque : inchangée", p3),
@@ -476,10 +547,14 @@ def cas(d):
                    ("P10 PB-3 : règle non lue → NON FAIT, compté en échec", p10),
                    ("P13 PB-3 : règle illisible, main continue, fiche en échec", p13),
                    ("P11 PB-3 : une exception du test est dite, en échec, sans arrêter le juge", p11),
-                   ("P6 règle lue dans SEUILS, valeur non admise refusée ; sans stop : non défini", p6),
+                   ("P6 règle lue dans SEUILS, valeur non admise refusée ; sans stop sans opération : test fait (P-2)", p6),
                    ("P7 la ligne dit si le verdict change", p7),
                    ("P8 total du pire ≤ total réel (vraies barres, cas fabriqués, toutes les sous-listes)", p8),
-                   ("P9 cas ALO du superviseur : −2 200 € reste −2 200 €, verdict inchangé", p9)):
+                   ("P9 cas ALO du superviseur : −2 200 € reste −2 200 €, verdict inchangé", p9),
+                   ("P19 P-1 : net +100, gain jugé −200 → perdante (CLE_DU_GAIN_JUGE)", p19),
+                   ("P20 P-2 : sans stop, règle ② appliquée ; détenue quand le cours disparaît → NON FAIT, en échec", p20),
+                   ("P21 T-2 : séances après la dernière barre reçue jamais « manquantes » (coupe fin_recue)", p21),
+                   ("P22 T-3 : `main` appelle le test du pire sous « composition du jour »", p22)):
         un(nom, f)
 
 

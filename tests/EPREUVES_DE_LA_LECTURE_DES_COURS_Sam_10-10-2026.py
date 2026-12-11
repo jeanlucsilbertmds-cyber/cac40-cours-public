@@ -224,6 +224,15 @@ def depot_fige(donne):
             print(f"ARRÊT : témoin figé introuvable : {temoin}")
             sys.exit(2)
         shutil.copy(os.path.join(donne, temoin), os.path.join(copie, fichier))
+    # (fusion finale, 11-12-2026, rouges L14, L17, L26, L27 du passage 48825861624) la table des causes est figée elle
+    # aussi, à son état du commit b80398b où les témoins de FIGES ont été pris : l'en-tête seul. A-1386 ② y a transféré
+    # 32 séances des vingt ans (AIR le 2000-10-13…) que le maître figé ne porte pas : le lecteur les signalait
+    # « NATURES QUI NE PORTENT SUR AUCUN TROU » et rendait 1 là où ces cas attendent 0. Le monde de l'épreuve
+    # changeait, pas le code ; les cas qui éprouvent les natures (L11, L17, L41) écrivent la leur.
+    with open(os.path.join(copie, "donnees", "NATURE_DES_TROUS.csv"), encoding="utf-8") as f:
+        entete = f.readline()
+    with open(os.path.join(copie, "donnees", "NATURE_DES_TROUS.csv"), "w", encoding="utf-8") as f:
+        f.write(entete)
     return copie
 
 
