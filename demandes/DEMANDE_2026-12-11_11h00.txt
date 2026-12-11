@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=CopieBoucles
+pointe=e9dd70913df82705c2590583fa8b00fb9c83a170
