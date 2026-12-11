@@ -1092,13 +1092,68 @@ def decider(idee, S, largeur, calcul_1, seuil_pbo):
     return sorted(ok)
 
 
+COLONNES_DE_LA_GRILLE = ("hasard30", "types30", "kelly")   # les cases que `decider` exige en plus du contrôle 1
+DEBUT_D_UN_REFUS_DE_MESURE = "REFUS DU TABLEAU DE MESURE"
+
+
+def refus_des_colonnes_absentes(idees, calculs):
+    """Rend les raisons de REFUSER un tableau de mesure : une colonne de calcul absente d'une version jugée.
+
+    ① RÔLE — LE test unique (R-708) qui empêche un tableau de mesure de compter un calcul ABSENT comme « non PASSE ».
+      Appelé par `assembler` (banc B1), `assembler_b2` (banc B2) et `BANC_DES_TRICHEURS.assembler`.
+    ② CONTEXTE D'APPEL — En tête de ces trois assembleurs ; les épreuves (E11 du banc des tricheurs, E12 du banc B2).
+    ③ ENTRÉE — `idees` : les idées relues (`lire_les_idees`, qui pose « _sortie ») · `calculs` : les noms des colonnes
+      que le tableau LIT dans chaque version jugée (ex. ("dsr_a1239", "gain_zero", "hasard30", "types30", "kelly")).
+    ④ CONDITIONS D'ENTRÉE — Chaque idée a « par_largeur » {largeur : {« juge » : {rang : {colonne : état}}}}.
+    ⑤ SORTIE — UNE valeur : une liste de textes, vide = toutes les colonnes lues sont présentes partout ; sinon une
+      phrase par (colonne, sortie), qui nomme la colonne, la sortie (la tranche) et le nombre de versions touchées.
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque idée, chaque largeur, chaque version jugée, chaque colonne de `calculs` : clé absente →
+      comptée sous (colonne, « _sortie » de l'idée, ou « sortie inconnue »).
+    ⑦ UNITÉ — Comptes de versions jugées.
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026 sur 3ceeb6fc3 (« RUSTINE, À REPRENDRE », BLOQUANT selon A-1057) :
+      les preuves publiées etudes/R505_V2/preuves/B2/T0.txt à T3.txt n'ont AUCUNE colonne « dsr_a1239 » ; `decider`
+      la lisait par `.get`, absente = jamais PASSE (DÉL-D26), et le tableau B2 rendait « θ = 0 (FAUSSES validées)
+      0/94 (0 %) [0.0 ; 3.9] » — sous les 5 % d'A-1381 : la porte P-BANC se serait ouverte sur un calcul absent.
+      Décision du Chat, 11-12-2026 vers 14h15, règle la plus stricte, À CONFIRMER par Jean-Luc (BACKLOG A-1395) :
+      dans un tableau de MESURE, une colonne absente fait refuser l'assemblage ; DÉL-D26 (un INCONNU ne valide
+      jamais) reste vrai pour la grille du juge, où une case présente vaut INCONNU, pas pour un tableau de mesure.
+    ⑨ CE QUI CLOCHE — Une colonne PRÉSENTE mais d'un autre calcul (une copie sous un autre nom, le cas PC-3) ne se
+      voit pas ici ; une valeur présente hors de PASSE/BLOQUE/INCONNU n'est pas refusée ici.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    manques = {}
+    for d in idees:
+        for res in (d.get("par_largeur") or {}).values():
+            for j in (res.get("juge") or {}).values():
+                for c in calculs:
+                    if c not in j:
+                        k = (c, d.get("_sortie") or "sortie inconnue")
+                        manques[k] = manques.get(k, 0) + 1
+    return ["colonne « %s » absente de %d version(s) jugée(s) — sortie %s : un calcul absent ne compte pas « non "
+            "PASSE » dans un tableau de mesure (décision du Chat du 11-12-2026, à confirmer par Jean-Luc, A-1395)"
+            % (c, n, s) for (c, s), n in sorted(manques.items())]
+
+
+def texte_du_refus_de_mesure(refus):
+    """Rend le texte affiché à la place d'un tableau refusé. ① un seul texte pour les trois assembleurs (R-708) ·
+    ② `assembler`, `assembler_b2`, `BANC_DES_TRICHEURS.assembler` · ③ `refus` : rendu non vide de
+    `refus_des_colonnes_absentes` · ④ — · ⑤ UNE valeur : le texte, qui commence par DEBUT_D_UN_REFUS_DE_MESURE
+    [rend: 1] · ⑥ une ligne de tête, une ligne par raison · ⑦ — · ⑧ aucun chiffre d'un tableau refusé n'est rendu,
+    pour qu'il ne soit pas recopié · ⑨ — · ⑩ aucun · ⑪ rend. [sort: non]"""
+    return "\n".join(["%s — aucun tableau n'est rendu :" % DEBUT_D_UN_REFUS_DE_MESURE] + ["  · " + r for r in refus])
+
+
 def lire_les_idees(chemins):
     """Relit les lignes « IDEE {json} » de sorties du banc.
     ① RÔLE — Réunir les tranches jouées sur GitHub
     ② `assembler`
     ③ `chemins` : chemins de SORTIE.txt
     ④ fichiers lisibles
-    ⑤ une liste de dictionnaires, et le nombre de lignes « ÉCHEC » vues
+    ⑤ une liste de dictionnaires, et le nombre de lignes « ÉCHEC » vues ; chaque dictionnaire reçoit la clé
+      « _sortie » (le chemin lu), pour que `refus_des_colonnes_absentes` nomme la tranche
       [rend: 2]
     ⑥ lire, garder les lignes qui commencent par « IDEE », décoder
     ⑦ —
@@ -1118,6 +1173,7 @@ def lire_les_idees(chemins):
                     if cle in vus:
                         raise ValueError("idée en double : %r (%s)" % (cle, ch))
                     vus.add(cle)
+                    d["_sortie"] = ch   # pour nommer la tranche dans un refus (`refus_des_colonnes_absentes`)
                     idees.append(d)
                 elif l.startswith("ÉCHEC "):
                     echecs += 1
@@ -1147,6 +1203,10 @@ def assembler(idees, S=None):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
+    refus = refus_des_colonnes_absentes(idees, CALCULS_DU_CONTROLE_1 + COLONNES_DE_LA_GRILLE)   # R-708, A-1395
+    if refus:
+        return texte_du_refus_de_mesure(refus)
+
     def wilson(x, n, z=1.96):
         """Texte « p % (x/n) [bas ; haut] » avec la fourchette de Wilson à 95 %.
         ① —
@@ -1282,7 +1342,8 @@ def assembler_b2(idees, racine=None):
     ③ ENTRÉE — `idees` : les rendus de `jouer_une_idee(..., banc="B2")` relus du JSON · `racine` : la racine où lire la
       référence du calibrage (None : la racine du dépôt de ce programme).
     ④ CONDITIONS D'ENTRÉE — Chaque idée porte « calibrage », « pbo_seuils » et, par version jugée, « n_auteurs ».
-    ⑤ SORTIE — DEUX valeurs : le texte ; « agit » (booléen : plus de la moitié des idées jugées ont N > 1).
+    ⑤ SORTIE — DEUX valeurs : le texte ; « agit » (booléen : plus de la moitié des idées jugées ont N > 1). Une colonne
+      lue absente d'une version jugée (`refus_des_colonnes_absentes`, A-1395) : le texte de refus et « agit » faux.
       [rend: 2]
     ⑥ TRAITEMENT — ① calibrage : distribution des groupes (toutes versions actives), moyennes des rapports groupes ÷
       versions et k plein ÷ versions, confrontées au rapport réel lu dans REFERENCE_DU_CALIBRAGE (k plein ÷ versions
@@ -1302,6 +1363,9 @@ def assembler_b2(idees, racine=None):
     ⑪ TERMINAISON — Rend la main ; lève OSError / KeyError si la référence manque.
       [sort: non]
     """
+    refus = refus_des_colonnes_absentes(idees, ("dsr_a1239", "gain_zero") + COLONNES_DE_LA_GRILLE)   # R-708, A-1395
+    if refus:
+        return texte_du_refus_de_mesure(refus), False
     racine = racine or os.path.dirname(ICI)
     with open(os.path.join(racine, REFERENCE_DU_CALIBRAGE), encoding="utf-8") as f:
         ref = json.load(f)["references"]
@@ -2310,7 +2374,8 @@ def main(argv):
     ③ ENTRÉE — `argv` : « <racine> --tranche=i/n [--idees=m] [--banc=B1|B2] », ou « <racine> --tranche i n
       [--idees=m] [--banc=B1|B2] » (mots séparés : la forme qu'impose une famille de tranches de la table des épreuves
       longues, dont les arguments « {k} » et « {n} » sont des mots entiers), ou « --assembler f1 f2 … » (banc B1), ou
-      « --assembler-b2 f1 f2 … » (banc B2 : code 1 aussi si le dégonflage n'a PAS agi).
+      « --assembler-b2 f1 f2 … » (banc B2 : code 1 aussi si le dégonflage n'a PAS agi) ; pour les deux, code 1 si une colonne lue manque à une
+      version jugée (`refus_des_colonnes_absentes`, A-1395).
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête.
     ⑤ SORTIE — UNE valeur : le code de sortie (0, 1 ou 2, voir ⑤ de l'en-tête).
       [rend: 1]
@@ -2360,9 +2425,10 @@ def main(argv):
         if not idees:
             print("aucune idée lue")
             return 1
-        print(assembler(idees))
+        texte = assembler(idees)
+        print(texte)
         print("\nÉchecs relevés dans les sorties : %d" % echecs)
-        return 1 if echecs else 0
+        return 1 if (echecs or texte.startswith(DEBUT_D_UN_REFUS_DE_MESURE)) else 0
     argv = list(argv)
     if "--tranche" in argv:          # forme en mots séparés, celle d'une famille de tranches : --tranche {k} {n}
         r = argv.index("--tranche")

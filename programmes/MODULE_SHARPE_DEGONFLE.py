@@ -446,7 +446,7 @@ def sharpe_degonfle_par_groupes(rendements, series_par_groupe, *, versions_envoy
       « 1 et documente absolument en autoportant ») : V, l'éparpillement des Sharpe dû à la seule chance, n'est plus
       mesurée sur les groupes envoyés ; elle vaut 1/(T − 1), T = nombre de séances jugées (Lo 2002 ; voir ⑧ de
       `variance_des_sharpe_du_hasard`). La moitié « V sur les groupes » d'A-1152 est remplacée ; sa moitié « N » reste.
-    ② CONTEXTE D'APPEL — Le mesureur du juge ; le banc (variante « dsr_auteurs », qui l'importera) ; les épreuves.
+    ② CONTEXTE D'APPEL — Le mesureur du juge ; le banc B2 (son calcul « à la façon des auteurs », qui donne « n_auteurs » ; la colonne « dsr_auteurs », une copie d'A-1239, est retirée depuis A-1395) ; les épreuves.
     ③ ENTRÉE — `rendements` : la série de la version jugée, une FRACTION par séance, sur les séances d'examen ·
       `series_par_groupe` : la liste des groupes de versions semblables envoyées au juge, chaque groupe étant la liste
       des séries de ses versions, alignées sur les MÊMES séances que `rendements` (les groupes viennent de

@@ -22,7 +22,8 @@ vérifient une PROPRIÉTÉ chacune ; `--saboter` fausse ce que chacune teste et 
   un N > 1 · E4 l'assemblage : verdict « AGIT » sur l'idée réelle, « N'AGIT PAS » quand N vaut 1 partout ; la
   référence du calibrage est lue au fichier REFK (vraie ligne, R-732) · E5 la ligne de commande (banc inconnu → 2 ;
   assemblage d'une idée à N = 1 → 1). Sabotages : S1 « jours permis ignorés » (E2) · S2 « N forcé à 1 » dans
-  MODULE_SHARPE_DEGONFLE (E3) · S3 « verdict toujours AGIT » (E4) · S4 « référence écrite en dur » (E4).
+  MODULE_SHARPE_DEGONFLE (E3) · S3 « verdict toujours AGIT » (E4) · S4 « référence écrite en dur » (E4) · E6 (A-1395) les vraies preuves B2 T0 à T3, sans
+  « dsr_a1239 », font REFUSER l'assemblage (B2 et B1) · S5 « colonne absente comptée non PASSE » (E6).
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731 (épreuves avec sabotages), R-732 (un cas tiré d'un vrai fichier), R-734 (un contrôle qui n'a pas
   pu tourner ne rend pas 0).
@@ -161,6 +162,31 @@ def e5(racine, idee):
     return bon
 
 
+def e6(B, racine):
+    """E6 — A-1395 (décision du Chat du 11-12-2026 vers 14h15, à confirmer par Jean-Luc ; superviseur R-759) : un tableau
+    de MESURE refuse une colonne de calcul ABSENTE d'une version jugée, au lieu de la compter « non PASSE ».
+    ① garde contre un tableau ouvert sur un calcul absent · ② `toutes` · ③ module, racine · ④ les VRAIES preuves
+    publiées etudes/R505_V2/preuves/B2/T0.txt à T3.txt (R-732), qui n'ont aucune colonne « dsr_a1239 » · ⑤ UNE valeur
+    [rend: 1] · ⑥ a) `assembler_b2` sur les quatre preuves → texte de refus (DEBUT_D_UN_REFUS_DE_MESURE), « agit »
+    faux, la colonne « dsr_a1239 » et chacune des quatre tranches nommées, et AUCUN « 0/94 » (le tableau qui ouvrait
+    la porte, mesuré par le superviseur à 3ceeb6fc3) ; b) `assembler` (banc B1) sur les mêmes → refus aussi ; c) une
+    idée complète forgée (toutes les colonnes) n'est pas refusée par `refus_des_colonnes_absentes` · ⑦ — · ⑧ A-1057 :
+    sans ce refus, « θ = 0 (FAUSSES validées) 0/94 (0 %) [0.0 ; 3.9] » passait sous les 5 % d'A-1381 · ⑨ — · ⑩ lit
+    quatre fichiers · ⑪ rend. [sort: non]"""
+    chemins = [os.path.join(racine, "etudes", "R505_V2", "preuves", "B2", "T%d.txt" % k) for k in range(4)]
+    idees, _ = B.lire_les_idees(chemins)
+    texte, agit = B.assembler_b2(idees, racine)
+    a_ok = (texte.startswith(B.DEBUT_D_UN_REFUS_DE_MESURE) and not agit and "« dsr_a1239 »" in texte
+            and all("T%d.txt" % k in texte for k in range(4)) and "0/94" not in texte)
+    b_ok = B.assembler(idees).startswith(B.DEBUT_D_UN_REFUS_DE_MESURE)
+    complet = {"par_largeur": {"0.1": {"juge": {"0": {c: "PASSE" for c in B.CALCULS_DU_CONTROLE_1
+                                                       + B.COLONNES_DE_LA_GRILLE}}}}}
+    c_ok = B.refus_des_colonnes_absentes([complet], B.CALCULS_DU_CONTROLE_1 + B.COLONNES_DE_LA_GRILLE) == []
+    return ok("E6 vraies preuves B2 sans dsr_a1239 → assemblage REFUSÉ (B2 et B1), idée complète acceptée",
+              a_ok and b_ok and c_ok, "%d idées · a %s · b %s · c %s · %s" % (len(idees), a_ok, b_ok, c_ok,
+                                                                          texte.splitlines()[1][:120] if "\n" in texte else texte[:120]))
+
+
 def toutes(B, racine, M, S):
     """Joue E1 à E5. ① ensemble · ② `main`, `saboter` · ③ module, racine, modules, seuils · ④ — · ⑤ UNE valeur :
     {épreuve : verdict} [rend: 1] · ⑥ dans l'ordre · ⑦ — · ⑧ — · ⑨ — · ⑩ — · ⑪ rend. [sort: non]"""
@@ -168,6 +194,7 @@ def toutes(B, racine, M, S):
     v["E3"], idee = e3(B, racine, M, S)
     v["E4"] = e4(B, idee, racine)
     v["E5"] = e5(racine, idee)
+    v["E6"] = e6(B, racine)
     return v
 
 
@@ -178,6 +205,8 @@ SABOTAGES = {   # nom : (module visé, texte exact, remplacement, épreuve qui d
     "S3_verdict_toujours_AGIT": ("B", "    agit = bool(jugees) and plus * 2 > len(jugees)\n", "    agit = True\n", "E4"),
     "S4_reference_ecrite_en_dur": ("B", '    k_reel, v_reel = ref["k_plein"][0], ref["versions_avec_operations"]\n',
                                    "    k_reel, v_reel = 122.0, 2450\n", "E4"),
+    # A-1395 : remettre « absente = non PASSE » (ne plus compter une colonne manquante) doit faire rougir E6
+    "S5_colonne_absente_comptee_non_passe": ("B", "                    if c not in j:\n", "                    if False:\n", "E6"),
 }
 
 

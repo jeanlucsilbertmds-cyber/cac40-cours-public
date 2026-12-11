@@ -599,7 +599,8 @@ def assembler(idees, cribles, echecs=0):
     ③ ENTRÉE — `idees` : lignes « IDEE » relues (`B.lire_les_idees`) · `cribles` : lignes « CRIBLE » · `echecs` : nombre
       de lignes « ÉCHEC » vues.
     ④ CONDITIONS D'ENTRÉE — Chaque idée porte la marque MARQUE, θ = 0, le banc B2 et « tricheur »/« en_service ».
-    ⑤ SORTIE — DEUX valeurs : le texte ; le code (0 : mesure complète · 1 : échec relevé, aucune idée jouée, idée hors
+    ⑤ SORTIE — DEUX valeurs : le texte ; le code (0 : mesure complète · 1 : colonne de calcul absente d'une version
+      jugée (`B.refus_des_colonnes_absentes`, A-1395 : texte de refus, aucun tableau), échec relevé, aucune idée jouée, idée hors
       banc, réglages en service différents entre idées, ou AUCUN tricheur arrivé au réglage en service — une mesure
       sans tricheur n'a pas tourné, R-734).
       [rend: 2]
@@ -621,6 +622,9 @@ def assembler(idees, cribles, echecs=0):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
+    refus = B.refus_des_colonnes_absentes(idees, tuple(c for _n, c in CALCULS_COMPARES) + B.COLONNES_DE_LA_GRILLE)
+    if refus:   # R-708 : le test unique du banc B2 ; A-1395 : une colonne absente refuse, jamais « non PASSE »
+        return B.texte_du_refus_de_mesure(refus), 1
     code = 1 if echecs else 0
     lignes = ["BANC DES TRICHEURS (A-1379 ③) — simulation uniquement", ""]
     sel1 = "1. LA SÉLECTION — candidats criblés %d · passent le crible %d · joués en entier %d · échecs %d" % (
