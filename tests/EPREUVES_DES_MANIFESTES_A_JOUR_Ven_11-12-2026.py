@@ -22,7 +22,10 @@ Simulation uniquement, jamais d'ordre réel.
   défaut sur « trous » qui nomme SU · M4 `refus_des_manifestes` du garde-fou des livraisons, PAR SON COMPORTEMENT : rien
   sur M1, un refus « MANIFESTE PÉRIMÉ » sur M2, un refus « NON MESURÉS » sans le programme de contrôle. Sabotages : S1 la
   comparaison du contrôle neutralisée → M2 et M3 rougissent · S2 le refus d'un manifeste périmé retiré du garde-fou → M4
-  rougit.
+  rougit · M5 (PD-1 du relu préparatoire 2 de Cowork) `main` du garde-fou porte `refus.extend(refus_des_manifestes(…))`,
+  lu dans l'arbre syntaxique — S3 le retire · M6 (PD-2) le champ « doublons » changé seul → défaut sur « doublons » — S4
+  réduit la comparaison à « trous » · M7 un manifeste qui n'est pas du JSON → « manifeste illisible » — S5 le saute ·
+  M8 la ligne de commande rend 0, 1, 2 (à jour, périmé, sans ASSEMBLER) — S6 et S7 rendent 0.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — DÉCISION DE JEAN-LUC DU VEN 11-12-2026 À 10H38 (BACKLOG A-1390, règle R-118), « 1 + regle » : le
   manifeste du témoin des 20 ans, figé le 10-12-2026 à 17h47, est resté périmé après que la table des causes des
@@ -32,7 +35,9 @@ Simulation uniquement, jamais d'ordre réel.
   (R-731 : épreuves à la main avec sabotages ; R-732 : un cas au moins vient d'une VRAIE ligne, ici l'ancien manifeste
   réel et la vraie ligne SU de la table).
 ⑨ CE QUI CLOCHE — M4 joue la fonction du garde-fou, pas `main` entier (plus de dix minutes) : que `main` l'appelle
-  repose sur une ligne, `refus.extend(refus_des_manifestes(…))`. Les liens symboliques supposent un système qui les accepte (Linux de GitHub et de l'agent).
+  repose sur une ligne, `refus.extend(refus_des_manifestes(…))`, que M5 lit dans l'arbre syntaxique ; LIMITE
+  (superviseur R-759 du 11-12-2026, PD-1) : M5 voit l'appel où qu'il soit dans `main`, même dans une branche morte
+  (`if False:`) ; il prouve la présence de l'appel, pas qu'il s'exécute. Les liens symboliques supposent un système qui les accepte (Linux de GitHub et de l'agent).
 ⑩ EFFET — Écrit dans des dossiers temporaires, effacés à la fin.
 ⑪ TERMINAISON — Sort par sys.exit. Chaque monde est lu par le contrôle en quelques secondes ; aucun appel ne boucle.
   [sort: oui]
@@ -56,6 +61,18 @@ SABOTAGES = {
            "la comparaison du contrôle neutralisée"),
     "S2": (GARDE_FOU, "    if perimes:\n        return [", "    if False:\n        return [",
            ("M4",), "le refus d'un manifeste périmé retiré du garde-fou"),
+    # relu préparatoire 2 de Cowork (11-12-2026), PD-1 et PD-2 : chaque garantie a son cas et son sabotage
+    "S3": (GARDE_FOU, "    refus.extend(refus_des_manifestes(", "    (refus_des_manifestes(", ("M5",),
+           "l'appel du contrôle retiré de main du garde-fou (son rendu ne va plus dans refus)"),
+    "S4": (CONTROLE, "        champs = sorted(k for k in set(lu) | set(ecrit) if lu.get(k) != ecrit.get(k))",
+           "        champs = [\"trous\"] if lu.get(\"trous\") != ecrit.get(\"trous\") else []", ("M6",),
+           "la comparaison réduite au seul champ trous"),
+    "S5": (CONTROLE, "            defauts.append(\"%s : manifeste illisible (%s : %s)\" % (f_m, type(e).__name__, e))",
+           "            pass", ("M7",), "un manifeste illisible sauté en silence"),
+    "S6": (CONTROLE, "        sys.exit(1)", "        sys.exit(0)", ("M8",), "la ligne de commande rend 0 sur un manifeste périmé"),
+    "S7": (CONTROLE, "        print(\"CONTRÔLE IMPOSSIBLE (R-734) : %s : %s\" % (type(e).__name__, e))\n        sys.exit(2)",
+           "        print(\"CONTRÔLE IMPOSSIBLE (R-734) : %s : %s\" % (type(e).__name__, e))\n        sys.exit(0)", ("M8",),
+           "la ligne de commande rend 0 quand le contrôle ne peut pas tourner"),
 }
 
 
@@ -168,6 +185,37 @@ def cas(racine, sabotage=None):
                    and len(r_sans) == 1 and "NON MESURÉS" in r_sans[0],
                    "garde-fou : à jour %s · périmé %s · contrôle absent %s" % (
                        r_m1, [x[:60] for x in r_m2], [x[:60] for x in r_sans]))
+        # M5 (PD-1) : PROPRIÉTÉ LUE DANS L'ARBRE SYNTAXIQUE du garde-fou du monde — `main` contient un appel
+        # `refus.extend(refus_des_manifestes(…))` : le rendu du contrôle va dans les refus
+        import ast as _ast
+        arbre = _ast.parse(open(gf, encoding="utf-8").read())
+        fm = next(n for n in arbre.body if isinstance(n, _ast.FunctionDef) and n.name == "main")
+        appel = any(isinstance(n, _ast.Call) and isinstance(n.func, _ast.Attribute) and n.func.attr == "extend"
+                    and isinstance(n.func.value, _ast.Name) and n.func.value.id == "refus"
+                    and any(isinstance(a, _ast.Call) and getattr(a.func, "id", "") == "refus_des_manifestes"
+                            for a in n.args) for n in _ast.walk(fm))
+        r["M5"] = (appel, "main du garde-fou : refus.extend(refus_des_manifestes(…)) %s" % ("présent" if appel else "ABSENT"))
+        # M6 (PD-2, « tous les champs ») : le manifeste réel, champ « doublons » changé, rien d'autre
+        import json as _json
+        mf = _json.load(open(os.path.join(racine, MANIFESTE), encoding="utf-8"))
+        mf["lecture_par_le_lecteur_unique"]["doublons"] = mf["lecture_par_le_lecteur_unique"]["doublons"] + 1
+        d6 = monde(racine, {MANIFESTE: _json.dumps(mf, ensure_ascii=False).encode()}, sabotage)
+        faits.append(d6)
+        texte = " ".join(controle(d6)[0])
+        r["M6"] = ("['doublons']" in texte, texte[:160] or "aucun défaut")
+        # M7 (PD-2, manifeste illisible) : un manifeste qui n'est pas du JSON
+        d7 = monde(racine, {MANIFESTE: b"pas du json"}, sabotage)
+        faits.append(d7)
+        texte = " ".join(controle(d7)[0])
+        r["M7"] = ("manifeste illisible" in texte, texte[:160] or "aucun défaut")
+        # M8 (PD-2, codes de sortie, R-734) : la ligne de commande sur le monde à jour (0), le monde de M2 (1), un monde
+        # sans ASSEMBLER (2)
+        import subprocess as _sp
+        d8 = monde(racine, {"programmes/ASSEMBLER_LES_VINGT_ANS.py": b"raise ImportError('sans assembleur')\n"}, sabotage)
+        faits.append(d8)
+        codes = [_sp.run([sys.executable, "-B", os.path.join(x, CONTROLE), x], capture_output=True, text=True,
+                         timeout=600).returncode for x in (faits[0], faits[1], d8)]
+        r["M8"] = (codes == [0, 1, 2], "codes à jour / périmé / sans assembleur : %s (attendu [0, 1, 2])" % codes)
     finally:
         for d in faits:
             shutil.rmtree(d, ignore_errors=True)

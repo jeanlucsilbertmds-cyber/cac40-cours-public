@@ -47,7 +47,10 @@ Simulation uniquement, jamais d'ordre réel.
   n'est pas confronté : il n'est plus la référence de rien. TROU CONNU (superviseur R-759 du 11-12-2026) : un manifeste
   RETIRÉ ou RENOMMÉ fait sortir son témoin du contrôle, qui rend « aucun manifeste posé à côté … », code 0 ; exiger un
   manifeste pour chaque témoin écrit par ASSEMBLER demanderait de savoir quels témoins il a écrits, ce que le contrat ne
-  dit pas aujourd'hui (BACKLOG). Le contrôle dit QUE la mesure a changé, pas POURQUOI : la
+  dit pas aujourd'hui. Une TROISIÈME voie (PD-5 du relu préparatoire 2 de Cowork) : un témoin RETIRÉ du contrat
+  (FICHIERS_DE_COURS_FIGES), manifeste laissé en place, sort aussi du contrôle (code 0). PARADE qui existe : le cas M1
+  de tests/EPREUVES_DES_MANIFESTES_A_JOUR exige au moins un manifeste confronté ; il rougit sur ces voies tant qu'un
+  seul témoin a un manifeste (le cas au 11-12-2026 : un sur les cinq du contrat). À inscrire au BACKLOG. Le contrôle dit QUE la mesure a changé, pas POURQUOI : la
   raison (une décision voulue, ou un défaut) reste à établir par celui qui le lit, avant de remesurer.
 ⑩ EFFET — Lit des fichiers ; n'écrit rien.
 ⑪ TERMINAISON — Sort par sys.exit (0, 1 ou 2). Aucun de mes appels ne peut ne pas revenir.
@@ -136,8 +139,12 @@ def manifestes_perimes(racine):
     ⑧ POURQUOI — Voir ⑧ en tête du fichier : le manifeste du témoin des 20 ans est resté périmé une nuit, sans alerte,
       après A-1386 (32 séances « NON DÉCIDÉE » devenues DONNEE_PERDUE ou SUSPENSION). Un manifeste illisible est un
       défaut, jamais un manifeste sauté (R-734).
-    ⑨ CE QUI CLOCHE — Un témoin figé que le lecteur refuse (empreinte changée) lève l'erreur du lecteur : elle remonte
-      à l'appelant, qui la rend en code 2.
+    ⑨ CE QUI CLOCHE — Un témoin dont l'empreinte ne correspond plus au contrat : le lecteur ne lève pas, il rend
+      « fige_modifie » ; le défaut dit alors « TÉMOIN FIGÉ MODIFIÉ … NE RIEN REMESURER » (PD-4 du relu préparatoire 2 de
+      Cowork, 11-12-2026 : l'ancien texte de ce ⑨ disait « lève », et le remède imprimé envoyait vers `--remesurer`,
+      qui refuse ce cas). Seul `lecture_par_le_lecteur_unique` est confronté : l'empreinte du manifeste (« sha256 »),
+      « lignes » et « trous_des_societes_sorties » ne le sont pas (PD-7 ; `--remesurer` refuse un manifeste dont
+      l'empreinte ne colle pas au témoin, le défaut se verrait au remesurage suivant).
     ⑩ EFFET — Lit des fichiers.
     ⑪ TERMINAISON — Rend la main ou lève. Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
@@ -156,6 +163,13 @@ def manifestes_perimes(racine):
             defauts.append("%s : manifeste illisible (%s : %s)" % (f_m, type(e).__name__, e))
             continue
         lu = assembleur.mesurer_les_trous(racine, chemin)
+        if lu.get("fige_modifie"):
+            # PD-4 (relu préparatoire 2 de Cowork, 11-12-2026) : le TÉMOIN lui-même (ou son empreinte au contrat) a
+            # changé ; remesurer serait refusé par ASSEMBLER (« pas un témoin figé intact ») et masquerait la vraie cause
+            defauts.append("TÉMOIN FIGÉ MODIFIÉ (%s) — %s : empreinte lue %s, déclarée au contrat différente. CE QU'IL "
+                           "FAUT FAIRE : NE RIEN REMESURER ; établir qui a changé le témoin ou son empreinte, et pourquoi"
+                           % (REGLE, chemin, str(lu["fige_modifie"])[:16]))
+            continue
         champs = sorted(k for k in set(lu) | set(ecrit) if lu.get(k) != ecrit.get(k))
         if champs:
             defauts.append(

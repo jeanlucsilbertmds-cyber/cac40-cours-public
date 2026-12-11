@@ -33,6 +33,7 @@
   consommerait le regard unique).
 ⑩ EFFET — Écrit puis efface un dossier temporaire. ⑪ TERMINAISON — sys.exit ; chaque fils a 600 s.
 """
+import json
 import os
 import shutil
 import subprocess
@@ -70,6 +71,44 @@ SABOTAGES = {
             "    if JS.est_la_composition_du_jour(fiche.get(\"univers\", \"\")) and ops:\n        ligne_p, echec_p",
             "    if False:\n        ligne_p, echec_p",
             "l'examen final ne joue pas le test du pire"),
+    # 11-12-2026, superviseur R-759 sur PB-3 : l'ajout à la liste des fiches en échec retiré → P13 rougit
+    "X16": (JUGE, "    if echec and fiche[\"id\"] not in en_echec:   # PB-3", "    if False:   # PB-3",
+            "un test du pire qui n'a pas tourné ne compte plus la fiche en échec"),
+    # 11-12-2026, superviseur R-759 sur A-1394 (BLOQUANT) : chacun des trois défauts a son sabotage
+    "X17": (os.path.join("programmes", "AFFICHER_LE_VERDICT.py"),
+            "               \"lignes_de_la_composition\": list(rendu.get(\"lignes_de_la_composition\") or []),",
+            "               \"lignes_de_la_composition\": [],",
+            "la ligne du pire et celle de la garde M absentes du verdict inscrit"),
+    "X18": (os.path.join("programmes", "JUGER_UNE_FICHE.py"),
+            "MOTIF_PIRE_NON_FAIT = \"MESURE MANQUANTE pire (test en supposant le pire non fait, A-1394, A-1388, R-734)\"",
+            "MOTIF_PIRE_NON_FAIT = \"TEST EN SUPPOSANT LE PIRE NON FAIT (A-1394, A-1388, R-734)\"",
+            "le motif d'un pire non fait hors du contrat MOTIFS_DE_NON_TRANCHEE"),
+    "X19": (os.path.join("programmes", "JUGER_UNE_FICHE.py"),
+            "    if JS.est_la_composition_du_jour(fiche.get(\"univers\", \"\")) and regle_lue[0] is None:",
+            "    if False:", "une règle du pire illisible découverte après le regard"),
+    # 11-12-2026, A-1396 (Jean-Luc, 13h10) : la sortie d'indice vendue au dernier vrai cours
+    "X20": (JUGE, "                if sorties_au_dernier_cours and sortie_de_l_indice(", "                if False and sortie_de_l_indice(",
+            "une sortie d'indice traitée au stop"),
+    "X21": (JUGE, "    return any(s is not None and str(s) == str(date) for _e, s in", "    return True or any(s is not None and str(s) == str(date) for _e, s in",
+            "une vraie disparition (série coupée hors sortie d'indice) traitée au dernier cours"),
+    "X22": (JUGE, "                    sorties.append(o)\n                    out.append(o)",
+            "                    sorties.append(o)\n                    out.append(dict(o, net=o[\"net\"] - 1.0))",
+            "le prix du dernier cours recalculé (le gain de la sortie n'est plus le gain réel)"),
+    "X23": (JUGE, "                          len(det_p[\"sorties_d_indice\"]),", "                          len(det_p[\"sorties_d_indice\"]) + 1,",
+            "le compte N des sorties d'indice faux"),
+    # superviseur R-759 du 11-12-2026 sur ba5b6a4e3 : ses trois sabotages, et celui de la décision du Chat de 13h55
+    "S1sup": (os.path.join("programmes", "JUGER_UNE_FICHE.py"),
+              "    r[\"lignes_de_la_composition\"] = [x for x in (jeu.get(\"ligne_m\", \"\"), jeu.get(\"ligne_du_pire\", \"\")) if x]",
+              "    r[\"lignes_de_la_composition\"] = []", "_rendre ne porte plus les lignes"),
+    "S2sup": (os.path.join("programmes", "JUGER_UNE_FICHE.py"),
+              "    if jeu.get(\"echec_du_pire\") and r.get(\"verdict\") == C.MOTS_DU_VERDICT[0]:",
+              "    if False:", "_rendre ignore un pire non fait"),
+    "S3sup": (os.path.join("programmes", "JUGER_UNE_FICHE.py"),
+              "    _refus_p = refus_du_pire_avant_le_regard(fiche, _regle_du_pire)",
+              "    _refus_p = \"\"", "_preparer_le_jeu n'appelle plus le refus du pire"),
+    "X24": (os.path.join("programmes", "JUGER_UNE_FICHE.py"),
+            "    if jeu.get(\"echec_du_pire\") and r.get(\"verdict\") == C.MOTS_DU_VERDICT[0]:",
+            "    if jeu.get(\"echec_du_pire\"):", "une RÉFUTÉE devient NON TRANCHÉE quand le pire n'a pas tourné"),
     "X12": (JUGE, "    return v is None\n", "    return True\n",
             "une position vendue à son échéance le jour de la dernière barre est dite encore détenue"),
     "X6": (JUGE, "                \"VERDICT INCHANGE (%s)\" % va if va == vb", "                \"VERDICT INCHANGE (%s)\" % va if True",
@@ -87,7 +126,7 @@ SABOTAGES = {
             "net_glissement_paye=o.get(\"net_glissement_paye\", c[\"net\"]), motif=MOTIF_DU_PIRE,",
             "le glissement et le gain glissement payé de l'opération réelle restent (champs faux)"),
 }
-NB_CAS = 14
+NB_CAS = 21
 
 
 def cas(d):
@@ -194,7 +233,7 @@ def cas(d):
     def p11():   # PB-3 : une exception du test (date d'entrée absente de la série) est dite, en échec, sans sortir
         o = op("2016-01-14", "2016-01-15", "2016-01-27", 999.0)
         o = dict(o, date_entree="2016-01-20")          # le 2016-01-20 n'a pas de cours ALO (trou réel)
-        l, e = J.test_du_pire_de_la_fiche(fiche, [o], cours, lec, MP, ("stop", ""))
+        l, e = J.test_du_pire_de_la_fiche(dict(fiche, tp="+50.0%", sl="-40.0%"), [o], cours, lec, MP, ("stop", ""))
         return e is True and "EN ÉCHEC" in l, "échec %s · %s" % (e, l.strip()[:110])
 
     def p12():   # A-1394 : l'examen final (JUGER_UNE_FICHE._jouer_les_annees_d_examen) joue le test du pire ; `jouer` y
@@ -222,6 +261,124 @@ def cas(d):
         lp = (jeu or {}).get("ligne_du_pire", "")
         return ("TEST EN SUPPOSANT LE PIRE" in lp and "1 ramenee(s) au stop" in lp and jeu["echec_du_pire"] is False
                 and jeu["ligne_m"]), "raison %r · ligne %s" % (raison, lp.strip()[:140])
+
+    def p13():   # PB-3 (superviseur) : la règle ILLISIBLE (racine sans fichier des seuils) n'arrête pas `main`, la fiche
+        # est comptée en échec
+        o = op("2016-01-25", "2016-01-26", "2016-01-28", 123.0)
+        en_echec = []
+        l = J.test_du_pire_dans_main(os.path.join(d, "RACINE_SANS_SEUILS"), fiche, [o], cours, lec, MP, en_echec)
+        return en_echec == [fiche["id"]] and "NON FAIT" in l, "en échec %s · %s" % (en_echec, l.strip()[:110])
+
+    def verdict_inscrit(base_verdict, echec):
+        """Le VRAI chemin du verdict de l'examen final (superviseur R-759 du 11-12-2026) : `JUGER_UNE_FICHE._rendre`,
+        puis `donnees_du_verdict`, puis `TENIR_LE_REGISTRE_DES_ESSAIS.inscrire_un_verdict` dans le dépôt jetable de
+        l'épreuve de la réunion 3 (ses outils `_depot_jetable`, `_table`, `_ops`), et le JSON RELU sur la branche des
+        regards. `base_verdict` : None (le verdict de la grille tel quel) ou un mot posé par-dessus le rendu de la grille,
+        pour éprouver la règle de `_rendre` sur un verdict VALIDÉ ou RÉFUTÉ. Rend (rendu, objet relu ou texte d'erreur)."""
+        import importlib.util as _iu
+        import subprocess as _sp
+        import tempfile as _tf
+        import JUGER_UNE_FICHE as JF
+        import TENIR_LE_REGISTRE_DES_ESSAIS as TR
+        s = _iu.spec_from_file_location("reunion3_pour_le_pire", os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                                                             "EPREUVES_DE_LA_REUNION_3_Jeu_03-12-2026.py"))
+        R3 = _iu.module_from_spec(s)
+        s.loader.exec_module(R3)
+        etat = {"table": R3._table(d), "lu": {"fiche_id": "PIRE", "cas_declare": "1", "k": {"k": 7}}, "fiche": {},
+                "jeu": {"ligne_m": "    COMPOSITION DU JOUR (garde M) : ArcelorMittal écartée (A-410)",
+                        "ligne_du_pire": "    TEST EN SUPPOSANT LE PIRE (A-1388) : LE VERDICT CHANGE : gagnante → perdante",
+                        "echec_du_pire": echec}}
+        vraie = JF.J.grille_de_validation
+        if base_verdict is not None:
+            JF.J.grille_de_validation = lambda *a, **k: dict(vraie(*a, **k), verdict=base_verdict, motif="",
+                                                              premier_controle_bloquant="")
+        try:
+            r = JF._rendre(etat, {"cas": "1", "k": 7, "ops": R3._ops([900.0] * 20 + [-300.0] * 10),
+                                  "point_mort_pct": 40.0})
+        finally:
+            JF.J.grille_de_validation = vraie
+        v = JF.donnees_du_verdict(d, etat, r, "2030-02-01T20:00:00+01:00")
+        dep = _tf.mkdtemp(prefix="pire_verdict_")
+        try:
+            R3._depot_jetable(d, dep)
+            try:
+                n = TR.inscrire_un_verdict(dep, v)
+            except Exception as e:   # noqa: BLE001 — un verdict refusé à l'inscription : le regard serait dépensé
+                return r, "INSCRIPTION REFUSÉE %s : %s" % (type(e).__name__, e)
+            som, _r = TR._sommet_distant(dep)
+            txt = _sp.run(["git", "-C", dep, "show", "%s:%s%s.json" % (som, TR.DOSSIER_DES_VERDICTS, n)],
+                          capture_output=True, text=True).stdout
+            return r, json.loads(txt)
+        finally:
+            shutil.rmtree(dep, ignore_errors=True)
+
+    def p14():   # A-1394 : la ligne de la garde M et celle du pire arrivent dans le VERDICT INSCRIT, relu
+        r, v = verdict_inscrit(None, False)
+        ok = isinstance(v, dict) and v.get("lignes_de_la_composition") == [
+            "    COMPOSITION DU JOUR (garde M) : ArcelorMittal écartée (A-410)",
+            "    TEST EN SUPPOSANT LE PIRE (A-1388) : LE VERDICT CHANGE : gagnante → perdante"]
+        return ok, "relu : %s" % (v.get("lignes_de_la_composition") if isinstance(v, dict) else v)
+
+    def p15():   # A-1394 : pire non fait sur un verdict VALIDÉ → NON TRANCHÉE « MESURE MANQUANTE pire », INSCRIT (au contrat)
+        r, v = verdict_inscrit(C.MOTS_DU_VERDICT[0], True)
+        ok = isinstance(v, dict) and v["verdict"] == C.MOTS_DU_VERDICT[2] and v["motif"].startswith("MESURE MANQUANTE pire")
+        return ok, "relu : %s" % (((v["verdict"], v["motif"][:40]) if isinstance(v, dict) else v),)
+
+    def p15b():   # décision du Chat du 11-12-2026, 13h55, à confirmer par Jean-Luc : une RÉFUTÉE le reste
+        r, v = verdict_inscrit(C.MOTS_DU_VERDICT[1], True)
+        ok = isinstance(v, dict) and v["verdict"] == C.MOTS_DU_VERDICT[1]
+        return ok, "relu : %s" % (((v["verdict"], v["motif"][:40]) if isinstance(v, dict) else v),)
+
+    def p16():   # A-1394 : règle du pire illisible → `_preparer_le_jeu` refuse EN PREMIER, avant le regard
+        import JUGER_UNE_FICHE as JF
+        import tempfile as _tf
+        mini = _tf.mkdtemp(prefix="pire_seuils_")
+        try:
+            rel = C.SEUILS_EN_ATTENTE_DU_REGISTRE
+            os.makedirs(os.path.join(mini, os.path.dirname(rel)))
+            lignes = open(os.path.join(d, rel), encoding="utf-8").read().splitlines(True)
+            open(os.path.join(mini, rel), "w", encoding="utf-8").writelines(
+                [x for x in lignes if not x.startswith("pire_cours_manquant,")])
+            compo = dict(fiche, univers=C.UNIVERS_COMPOSITION_DU_JOUR)
+            import datetime as _dt
+            prep, raison = JF._preparer_le_jeu(mini, compo, (_dt.date(2018, 10, 15), _dt.date(2023, 12, 29)))
+        finally:
+            shutil.rmtree(mini, ignore_errors=True)
+        return prep is None and "RÈGLE DU PIRE ILLISIBLE AVANT LE REGARD" in raison, "rendu %s · %s" % (
+            prep is None, raison[:120])
+
+    def sortie_reelle():   # A-1396 : la VRAIE société sortie de l'indice dont la série s'arrête à sa sortie (SORTIE65,
+        # dernier passage du 2006-09-18 au 2007-08-31), achat 3 séances avant, vente réelle par `vendre` (horizon 20)
+        v = "SORTIE65"
+        serie = cours[v]
+        ds = [str(b["date"]) for b in serie]
+        fin = ds[-1]
+        j = len(ds) - 3
+        div = MP.dividendes_de_la_position(v, ds[j])
+        # seuils larges (+50 % / −40 %) : aucun seuil touché en trois séances, la position est DÉTENUE à la sortie
+        vv = MP.vendre(serie, j, {"tp": 0.5, "sl": 0.4, "horizon": 20}, "vendre", seances=lec["seances"],
+                       dividendes=div["detachements"])
+        o = {"valeur": v, "date_signal": ds[j - 1], "date_entree": ds[j], "date_sortie": vv["date_sortie"],
+             "pe": serie[j]["open"], "px": vv["px"], "net": 800.0, "motif": vv["motif"], "frais": 0.0}
+        return v, fin, vv, o
+
+    def p17():   # A-1396 : sortie d'indice → vente réelle au dernier cours ; l'ancienne règle → stop
+        v, fin, vv, o = sortie_reelle()
+        fl = dict(fiche, tp="+50.0%", sl="-40.0%")
+        r, dt = J.jouer_en_supposant_le_pire(fl, [o], cours, lec, MP, "stop")
+        r2, dt2 = J.jouer_en_supposant_le_pire(fl, [o], cours, lec, MP, "stop", sorties_au_dernier_cours=False)
+        return (vv["date_sortie"] == fin == "2007-08-31" and J.sortie_de_l_indice(v, fin, lec) and r == [o]
+                and len(dt["sorties_d_indice"]) == 1 and not dt["au_stop"] and r2[0]["motif"] == J.MOTIF_DU_PIRE
+                and len(dt2["au_stop"]) == 1), (
+                    "%s vendue %s le %s (dernière barre %s, sortie d'indice %s) → A-1396 : inchangée %s, sorties %d · "
+                    "ancienne règle : %s le %s" % (v, vv["motif"], vv["date_sortie"], fin, J.sortie_de_l_indice(v, fin, lec),
+                                                   r == [o], len(dt["sorties_d_indice"]), r2[0]["motif"], r2[0]["date_sortie"]))
+
+    def p18():   # A-1396 : la ligne dit N et le total avec l'ancienne règle (éléments pour détricoter)
+        v, fin, vv, o = sortie_reelle()
+        l, e = J.test_du_pire_de_la_fiche(dict(fiche, tp="+50.0%", sl="-40.0%"), [o], cours, lec, MP, ("stop", ""))
+        return (not e and "dont 1 position(s) sortie(s) d'indice vendue(s) au dernier cours (A-1396)" in l
+                and "avec l'ancienne regle (stop)" in l), l.strip()[-200:]
 
     def p6():   # la règle se lit dans SEUILS ; une valeur non admise est refusée, dite
         bon = J.regle_du_pire(d)
@@ -286,7 +443,14 @@ def cas(d):
                    ("P5b PB-1 : horizon chiffré, vraie mécanique, série coupée avant l'échéance : stop", p5b),
                    ("P5c échéance le jour de la dernière barre : vendue à l'échéance, pas au stop", p5c),
                    ("P12 A-1394 : l'examen final joue le test du pire", p12),
+                   ("P17 A-1396 : société sortie de l'indice → dernier vrai cours ; ancienne règle → stop", p17),
+                   ("P18 A-1396 : la ligne dit N et le total avec l'ancienne règle", p18),
+                   ("P14 A-1394 : la ligne arrive dans le verdict inscrit", p14),
+                   ("P15 A-1394 : pire non fait sur une VALIDÉE → NON TRANCHÉE, inscrite au contrat", p15),
+                   ("P15b décision du Chat (13h55) : pire non fait sur une RÉFUTÉE → reste RÉFUTÉE", p15b),
+                   ("P16 A-1394 : règle illisible refusée avant le regard", p16),
                    ("P10 PB-3 : règle non lue → NON FAIT, compté en échec", p10),
+                   ("P13 PB-3 : règle illisible, main continue, fiche en échec", p13),
                    ("P11 PB-3 : une exception du test est dite, en échec, sans arrêter le juge", p11),
                    ("P6 règle lue dans SEUILS, valeur non admise refusée ; sans stop : non défini", p6),
                    ("P7 la ligne dit si le verdict change", p7),
@@ -302,7 +466,7 @@ def passage(racine, sab):
     try:
         shutil.copytree(os.path.join(racine, "programmes"), os.path.join(d, "programmes"),
                         ignore=shutil.ignore_patterns("__pycache__"))
-        for x in ("donnees", "temoins"):
+        for x in ("donnees", "temoins", "gouvernance"):   # gouvernance : la table de la loi de `_rendre` (P14, P15)
             os.makedirs(os.path.join(d, x))
             for e in os.listdir(os.path.join(racine, x)):
                 os.symlink(os.path.join(racine, x, e), os.path.join(d, x, e))
@@ -342,8 +506,17 @@ def main():
     print("\n".join(z0))
     if any(l.startswith("ROUGE") for l in z0):
         code = 1
-    if "--saboter" in sys.argv:
+    # « --saboter » joue les 27 sabotages ; « --saboter=X17,X24 » ne joue que ceux nommés (pendant une itération :
+    # la preuve R-731 reste la sortie de « --saboter » entier). Un nom inconnu est refusé (code 2), jamais ignoré.
+    choix = [a[len("--saboter="):].split(",") for a in sys.argv if a.startswith("--saboter=")]
+    inconnus = [s for c in choix for s in c if s not in SABOTAGES]
+    if inconnus:
+        print("NON FAIT : sabotage(s) inconnu(s) " + ", ".join(inconnus))
+        sys.exit(2)
+    if "--saboter" in sys.argv or choix:
         for s in SABOTAGES:
+            if choix and s not in choix[0]:
+                continue
             l, motif = passage(racine, s)
             if l is None:
                 print("== %s IMPOSSIBLE : %s" % (s, motif))

@@ -192,7 +192,10 @@ def resultat_qui_fait_foi(racine, dans_l_histoire, git):
       le seuil 0,05 ÷ k (contrôle 2) : une porte ouverte à tort laisserait juger avec un k non prouvé. La règle de la
       porte (A-1371 ①, R-517 : « le calibrage de k est vert sur le code jugé ») reste la même ; seul l'ordre change.
       Fermé par défaut : entre deux branches, un rouge ferme.
-    ⑨ CE QUI CLOCHE — Un passage sur un ancêtre fait foi tant qu'aucun passage n'a été joué sur un commit plus proche :
+    ⑨ CE QUI CLOCHE — DEUX DÉFINITIONS DE « LE MÊME CODE » (R-708, déclaré à la demande du superviseur R-759 du
+      11-12-2026, non unifié, QUESTION POUR JEAN-LUC dans la note) : ici, un résultat vaut pour HEAD si son commit est
+      HEAD ou un ancêtre ; `INSTALLER.meme_code` exige en plus qu'entre les deux rien de ce qui compte comme du code n'ait
+      changé. · Un passage sur un ancêtre fait foi tant qu'aucun passage n'a été joué sur un commit plus proche :
       un code changé APRÈS ce passage n'oblige pas à rejouer (limite déjà déclarée par `refus_du_calibrage`, ⑨ (1)).
     ⑩ EFFET — Lance git en lecture (`merge-base --is-ancestor`, une fois par paire de commits distincts).
     ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
@@ -274,7 +277,7 @@ def refus_du_calibrage(racine, git=None):
                            % (code, passage, ", ".join(str(p) for p in plus_recents)))]
         sortie = res.get("code_de_sortie")
         if type(sortie) is not int or sortie != 0:
-            return [_refus(LIGNE_DU_CALIBRAGE, "dernier résultat de %s sur l'histoire du code jugé : passage %d, code "
+            return [_refus(LIGNE_DU_CALIBRAGE, "résultat qui fait foi de %s (le plus proche du code jugé) : passage %d, code "
                            "de sortie %r, commit %s — pas vert" % (code, passage, sortie, res["pointe_jouee"][:12]))]
         return []
     except Exception as ex:  # noqa: BLE001 — fermé par défaut : une panne refuse, jamais elle n'ouvre

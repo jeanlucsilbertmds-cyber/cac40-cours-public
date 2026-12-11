@@ -4844,6 +4844,34 @@ def regle_du_pire(racine):
     return v, ""
 
 
+def sortie_de_l_indice(valeur, date, lecture):
+    """Dit si une valeur SORT DU CAC 40 à une date : `date` est la dernière séance d'un de ses passages dans l'indice.
+
+    ① RÔLE — La preuve qu'une série s'arrête parce que la société quitte l'indice, et non parce qu'un cours manque.
+    ② CONTEXTE D'APPEL — `jouer_en_supposant_le_pire` (A-1396) ; l'épreuve tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py.
+    ③ ENTRÉE — `valeur` : la clé de lecture · `date` : AAAA-MM-JJ (la dernière barre de sa série) · `lecture` : le second
+      rendu de `lire_par_le_lecteur` (« passages » : clé → liste des (entrée, sortie ou None), la composition historique
+      d'A-780, lue dans donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv par le lecteur unique).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai si un passage de la valeur a pour dernière séance `date` (une sortie écrite, pas
+      None) ; faux sinon — dont aucune composition connue (dans le doute, le pire).
+      [rend: 1]
+    ⑥ TRAITEMENT — comparer `date` à la dernière séance de chaque passage.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1396 : voir le ⑧ de `jouer_en_supposant_le_pire` et la décision au BACKLOG (une sortie d'indice est
+      un événement réel et annoncé, l'action reste cotée ailleurs, son dernier cours est vrai ; A-1388 vise les cours
+      qui MANQUENT). Mesuré le 11-12-2026 sur le témoin des 20 ans : quatre valeurs ont une série qui s'arrête le
+      dernier jour d'un passage (SORTIE47 2000-12-08, SORTIE57 2000-07-07, TEC 2017-01-16, SORTIE65 2007-08-31).
+    ⑨ CE QUI CLOCHE — La table des passages ne dit pas si l'action reste COTÉE après sa sortie : une sortie par rachat
+      ou retrait de la cote (Technip, TEC, fusionnée avec FMC en janvier 2017) passe pour une sortie simple ; c'est une
+      limite écrite de la décision (« ce qui devrait faire rouvrir le sujet »).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    return any(s is not None and str(s) == str(date) for _e, s in ((lecture or {}).get("passages") or {}).get(valeur, []))
+
+
 def _encore_detenue(o, serie, d_s, tp, sl, h, lecture, mod_positions):
     """Dit si la position d'une opération était encore détenue quand la série de sa valeur s'arrête.
 
@@ -4873,7 +4901,10 @@ def _encore_detenue(o, serie, d_s, tp, sl, h, lecture, mod_positions):
       ce jour-là » de « série coupée avant l'échéance » ; `vendre` le sait (R-708 : la décision de vente vit à un seul
       endroit).
     ⑨ CE QUI CLOCHE — Une position dont l'échéance tombe exactement sur la dernière barre est vendue à l'échéance : elle
-      n'est pas ramenée au stop, même si la séance suivante manque (elle était déjà vendue).
+      n'est pas ramenée au stop, même si la séance suivante manque (elle était déjà vendue). · Le calendrier est celui de la lecture
+      (`lecture["seances"]`) ; `jouer_une_entree` accepte aussi un calendrier passé à part (`seances=`, celui de `jouer`,
+      `_cal`) : s'ils différaient, l'échéance serait comptée autrement ici (écart relevé par le superviseur R-759 du
+      11-12-2026, non mesuré ; aujourd'hui `jouer` passe le calendrier de la lecture).
     ⑩ EFFET — Lit la table des dividendes.
     ⑪ TERMINAISON — Rend la main ou lève (date d'entrée absente, erreur de `vendre`). Aucun de mes appels ne peut ne pas
       revenir.
@@ -4891,7 +4922,8 @@ def _encore_detenue(o, serie, d_s, tp, sl, h, lecture, mod_positions):
     return v is None
 
 
-def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle, bareme=None):
+def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle, bareme=None,
+                               sorties_au_dernier_cours=True):
     """Rejoue les opérations d'une fiche en supposant le PIRE pour chaque cours manquant (A-1388).
 
     ① RÔLE — Le test « en supposant le pire » d'A-1382 ③, tel que Jean-Luc l'a défini (A-1388) : ① une position
@@ -4934,6 +4966,13 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
       du glissement est recalculée de même. L'opération au stop ne remplace la réelle que si son gain net est PLUS
       PETIT ; sinon la réelle reste, inchangée, et n'est pas comptée « ramenée au stop » ;
       ③ sinon l'opération est gardée telle quelle.
+      SORTIE DU CAC 40 (A-1396, décision de Jean-Luc du Ven 11-12-2026 à 13h10, « Ok, prenons le vendre dernier cours
+      vrai connu … ») : avec `sorties_au_dernier_cours` (vrai par défaut), une position encore détenue quand la série
+      s'arrête PARCE QUE la société sort de l'indice ce jour-là (`sortie_de_l_indice` : sa dernière barre est la
+      dernière séance d'un passage dans l'indice) garde sa vente réelle au dernier vrai cours (rendue telle quelle,
+      comptée dans « sorties_d_indice ») ; faux : l'ancienne règle, vendue au stop — pour les éléments de comparaison
+      que `test_du_pire_de_la_fiche` écrit dans la ligne du verdict. Dans tout autre cas (cause inconnue, société encore
+      dans l'indice à sa dernière barre), le pire.
     ⑦ UNITÉ — Euros (100 000 € par opération, comme `jouer_une_entree`) ; séances du calendrier ; `sl` en fraction.
     ⑧ POURQUOI — A-1388 (Jean-Luc, 10-12-2026 à 23h26, « 1 mais documente en auto portant », après « Explique »,
       « Je n'ai rien compris. Dans quel cas on serait dans ce cas-là ? », « pourquoi on a besoin d'avoir les cours
@@ -4973,7 +5012,7 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
         raise ValueError("règle du pire « %s » non admise (A-1388 : « stop » seule)" % regle)
     sl = seuil_de_la_fiche_ou_aucun(fiche, "sl")
     if not isinstance(sl, float):
-        return None, {"retirees": [], "perdantes_gardees": [], "au_stop": [],
+        return None, {"retirees": [], "perdantes_gardees": [], "au_stop": [], "sorties_d_indice": [],
                       "motif": "NON DEFINI — fiche « sans stop » : aucune perte maximale prevue, le pire n'a pas de "
                                "sens (A-1388)"}
     tp = seuil_de_la_fiche_ou_aucun(fiche, "tp")
@@ -4983,7 +5022,7 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
     cal = sorted(d for d in (lecture or {}).get("seances") or () if d <= fin_recue)
     dates = {v: [str(b["date"]) for b in s_] for v, s_ in cours.items()}
     presentes = {v: set(d_) for v, d_ in dates.items()}
-    out, retirees, perdantes, au_stop = [], [], [], []
+    out, retirees, perdantes, au_stop, sorties = [], [], [], [], []
     for o in ops:
         d_v = presentes.get(o["valeur"], set())
         k = _b.bisect_right(cal, o["date_signal"])
@@ -5012,6 +5051,15 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
             k = _b.bisect_right(cal, o["date_sortie"])
             if k < len(cal) and cal[k] not in d_v and _encore_detenue(o, cours[o["valeur"]], dates[o["valeur"]],
                                                                      tp, sl, h, lecture, mod_positions):
+                # A-1396 (Jean-Luc, 11-12-2026 à 13h10) : la série s'arrête PARCE QUE la société SORT DU CAC 40 ce
+                # jour-là (sa dernière barre est la dernière séance d'un passage dans l'indice, `sortie_de_l_indice`) :
+                # ce n'est pas un cours qui manque ; la position garde sa vente réelle au DERNIER VRAI COURS (la clôture
+                # de la dernière barre, chiffrée par `jouer`). Tout autre cas — cause inconnue, société encore dans
+                # l'indice à sa dernière barre — garde le pire.
+                if sorties_au_dernier_cours and sortie_de_l_indice(o["valeur"], o["date_sortie"], lecture):
+                    sorties.append(o)
+                    out.append(o)
+                    continue
                 manque = cal[k]
         if manque is None:
             out.append(o)
@@ -5040,7 +5088,43 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
             out.append(n)
         else:
             out.append(o)
-    return out, {"retirees": retirees, "perdantes_gardees": perdantes, "au_stop": au_stop, "motif": ""}
+    return out, {"retirees": retirees, "perdantes_gardees": perdantes, "au_stop": au_stop, "motif": "",
+                 "sorties_d_indice": sorties}
+
+
+def test_du_pire_dans_main(base, fiche, ops, cours, lecture, mod_positions, en_echec):
+    """Le geste de `main` pour le test du pire : lire la règle, jouer le test, compter la fiche en échec s'il n'a pas
+    tourné ; rend la ligne du verdict.
+
+    ① RÔLE — Que ni la lecture de la règle ni le test n'arrêtent `main`, et qu'un test qui n'a pas tourné fasse sortir
+      le juge en code 1 (R-734).
+    ② CONTEXTE D'APPEL — `main`, pour une fiche « composition du jour » qui a des opérations ; l'épreuve
+      tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py (P13, sabotage X16).
+    ③ ENTRÉE — `base` : la racine (la règle se lit dans son fichier des seuils) · `fiche`, `ops`, `cours`, `lecture`,
+      `mod_positions` : ceux de `test_du_pire_de_la_fiche` · `en_echec` : la liste des fiches en échec de `main`.
+    ④ CONDITIONS D'ENTRÉE — `fiche` porte « id ».
+    ⑤ SORTIE — UNE valeur : la ligne du verdict ; `en_echec` reçoit l'identifiant de la fiche si le test n'a pas tourné.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `regle_du_pire(base)` DANS un try : une panne de lecture devient « règle illisible » · ②
+      `test_du_pire_de_la_fiche` · ③ en échec → l'identifiant ajouté une fois à `en_echec`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026 sur PB-3 du relu préparatoire de Cowork : `regle_du_pire(base)` était
+      appelée en argument, HORS de tout try, et une panne de lecture du fichier des seuils arrêtait encore `main`
+      entier ; l'ajout à `en_echec` vivait dans `main`, qu'aucune épreuve courte ne joue. Le test du pire est celui
+      d'A-1388 (Jean-Luc, 10-12-2026 à 23h26).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit le fichier des seuils ; complète `en_echec`.
+    ⑪ TERMINAISON — Rend la main ; aucune exception ne sort. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    try:
+        regle_lue = regle_du_pire(base)
+    except Exception as e:   # noqa: BLE001 — R-734 : la panne se dit, la fiche compte en échec
+        regle_lue = (None, "règle du pire illisible (%s : %s)" % (type(e).__name__, e))
+    ligne, echec = test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lue)
+    if echec and fiche["id"] not in en_echec:   # PB-3 : un test du pire qui n'a pas tourné rend 1 (R-734)
+        en_echec.append(fiche["id"])
+    return ligne
 
 
 def test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lue):
@@ -5077,7 +5161,18 @@ def test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lu
         return "    TEST EN SUPPOSANT LE PIRE (A-1388) : NON FAIT — " + motif, True
     try:
         ops_p, det_p = jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle)
-        return ligne_du_pire(ops, ops_p, det_p), False
+        ligne = ligne_du_pire(ops, ops_p, det_p)
+        # A-1396, ÉLÉMENTS POUR DÉTRICOTER (demande explicite de Jean-Luc) : la même fonction, sorties d'indice au stop
+        # (la règle d'avant), et les deux totaux côte à côte
+        if ops_p is not None and det_p.get("sorties_d_indice"):
+            ops_s, _det_s = jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
+                                                       sorties_au_dernier_cours=False)
+            a, b = resumer(ops_p)["net"], resumer(ops_s)["net"]
+            ligne += (" . dont %d position(s) sortie(s) d'indice vendue(s) au dernier cours (A-1396) ; avec l'ancienne "
+                      "regle (stop) : total {:+,.2f} EUR au lieu de {:+,.2f} EUR, verdict %s").format(b, a) % (
+                          len(det_p["sorties_d_indice"]),
+                          "inchange" if (a > 0) == (b > 0) else "CHANGE")
+        return ligne, False
     except Exception as e:   # noqa: BLE001 — R-734 : dit, compté en échec, les autres fiches continuent
         return "    TEST EN SUPPOSANT LE PIRE (A-1388) : EN ÉCHEC — %s : %s" % (type(e).__name__, e), True
 
@@ -7273,10 +7368,7 @@ def main():
         if _ligne_m:   # QE2 tour 2 : la garde M, dite après le résultat (la ligne du résultat garde sa place, M3)
             _ligne_signal += "\n" + _ligne_m
         if est_la_composition_du_jour(f["univers"]) and ops:   # A-1388 : le test « en supposant le pire », dit
-            _l_p, _echec_p = test_du_pire_de_la_fiche(f, ops, _cours_joues, lecture, mod_pos, regle_du_pire(base))
-            _ligne_signal += "\n" + _l_p
-            if _echec_p and f["id"] not in en_echec:   # PB-3 : un test du pire qui n'a pas tourné rend 1 (R-734)
-                en_echec.append(f["id"])
+            _ligne_signal += "\n" + test_du_pire_dans_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)
         if _trous_nx:   # QE2 : dit après le résultat, la ligne du résultat garde sa place (M3)
             _ligne_signal += ("\n    ATTENTION - TROUS NON EXPLIQUES DANS L'UNIVERS (nature non decidee, R-111 ⑤) : %d seance(s) "
                               "sur %d valeur(s) — %s" % (sum(x[1] for x in _trous_nx), len(_trous_nx),
