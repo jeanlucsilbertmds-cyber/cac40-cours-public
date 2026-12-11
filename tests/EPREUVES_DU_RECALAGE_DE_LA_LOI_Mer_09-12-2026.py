@@ -17,8 +17,9 @@ voyait pas. VERSER_LES_FRAGMENTS_DE_LA_GRILLE fait désormais les deux gestes ; 
 V1 : « loi= » ne se recale qu'avec une relecture NOMMÉE (colonne `relecture_de_la_loi`), et il vaut alors exactement
 `CONTROLER_LA_GRILLE.controler(...)['empreintes']['loi']` ; sans la colonne, jamais. V2 : une ligne nouvelle se
 DÉCLARE (`nouvelle` = « oui »), complète, et jamais sur un identifiant existant. V3 : sur la VRAIE grille et la VRAIE
-copie de la loi (R-732), la ligne E5-K-CALIBRAGE-VERT est DÉCIDÉ_NON_BRANCHÉ, étape 5, sans faute, et la porte du
-verdict la nomme. V4 (relecture neuve du 09-12-2026, défaut (1)) : une relecture qui porte « loi=… » est refusée,
+copie de la loi (R-732), la ligne E5-K-CALIBRAGE-VERT est étape 5, sans faute ; BRANCHÉE depuis le 10-12-2026
+(PORTES_DU_PREMIER_VERDICT), elle n'est plus dans les lignes non branchées ; remise DÉCIDÉ_NON_BRANCHÉ sur une copie de
+la grille, la porte du verdict la nomme. V4 (relecture neuve du 09-12-2026, défaut (1)) : une relecture qui porte « loi=… » est refusée,
 et le contrôleur rejoué rapporte un « loi= » faux.
 ① RÔLE — Éprouver ces trois propriétés ; puis chaque sabotage doit faire rougir SON cas (R-731).
 ② CONTEXTE D'APPEL — À la main, avant toute livraison qui touche VERSER, la grille ou la copie de la loi ; le prouveur.
@@ -242,27 +243,50 @@ def v4(racine):
 
 
 def v3(racine):
-    """V3 — VRAIE ligne (R-732) : E5-K-CALIBRAGE-VERT est dans la grille, DÉCIDÉ_NON_BRANCHÉ, étape 5, DÉCIDE ; le
-    contrôleur, sur la vraie copie de la loi et du BACKLOG, n'écrit aucune faute qui la nomme et la range dans
-    `non_branchees_du_verdict` ; `motifs_de_refus_du_verdict` la nomme : la porte reste fermée tant qu'elle n'est pas
-    branchée. [rend: 2] [sort: non]"""
+    """V3 — VRAIE ligne (R-732) : E5-K-CALIBRAGE-VERT est dans la grille, étape 5, DÉCIDE, sans faute qui la nomme.
+    Depuis le 10-12-2026 (A-1371 ①, branche travail-portes-du-premier-verdict) elle est BRANCHÉE sur
+    `PORTES_DU_PREMIER_VERDICT.refus_du_calibrage` : sur la vraie grille, elle n'est plus dans `non_branchees_du_verdict`
+    (c'est la porte du premier verdict qui refuse, par ce qu'elle lit). La propriété d'avant reste éprouvée sur une
+    COPIE de la grille où cette seule ligne est remise DÉCIDÉ_NON_BRANCHÉ (fonction et épreuve vidées) : le contrôleur
+    la range dans `non_branchees_du_verdict` et `motifs_de_refus_du_verdict` la nomme — sinon une ligne non branchée
+    ne retiendrait plus le verdict (sabotage SV3). [rend: 2] [sort: non]"""
     C = _module(racine, "CONTRATS_DES_FICHIERS")
     G = _module(racine, "CONTROLER_LA_GRILLE")
     loi, bkl = (os.path.join(racine, x) for x in (C.LOI_R505_V2_EN_ATTENTE_D_I1,
                                                   C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1))
-    ligne = [l for l in _grille(racine, C) if l["identifiant"] == NOUVELLE_LIGNE]
+    toutes = _grille(racine, C)
+    ligne = [l for l in toutes if l["identifiant"] == NOUVELLE_LIGNE]
     if len(ligne) != 1:
         return False, "%s : %d ligne(s) dans la grille" % (NOUVELLE_LIGNE, len(ligne))
     ligne = ligne[0]
     r = G.controler(racine, None, loi, bkl)
-    motifs = G.motifs_de_refus_du_verdict(racine, None, loi, bkl)
-    nommee = [m for m in motifs if NOUVELLE_LIGNE in m and "non branché" in m]
     fautes = [f for f in r["fautes"] if NOUVELLE_LIGNE in f]
-    ok = (ligne["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and ligne["etape"] == "5" and ligne["role"] == "DÉCIDE"
-          and not fautes and NOUVELLE_LIGNE in r["non_branchees_du_verdict"] and len(nommee) == 1)
-    return ok, "état %s, étape %s, rôle %s · fautes qui la nomment : %d · dans le verdict : %s · motif de la porte : %s" % (
-        ligne["etat"], ligne["etape"], ligne["role"], len(fautes), NOUVELLE_LIGNE in r["non_branchees_du_verdict"],
-        nommee[:1])
+    if ligne["etat"] == "BRANCHÉ":
+        reel = ligne["fonction"].strip() != "" and NOUVELLE_LIGNE not in r["non_branchees_du_verdict"]
+    else:
+        reel = (ligne["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and NOUVELLE_LIGNE in r["non_branchees_du_verdict"])
+    t = tempfile.mkdtemp(prefix="recalage_v3_")
+    try:
+        g = os.path.join(t, "grille_v3.csv")
+        with open(os.path.join(racine, C.GRILLE_R505), encoding="utf-8", newline="") as h:
+            entete = next(csv.reader(h, delimiter=";"))
+        with open(g, "w", encoding="utf-8", newline="") as h:
+            w = csv.DictWriter(h, fieldnames=entete, delimiter=";", lineterminator="\n")
+            w.writeheader()
+            for l in toutes:
+                w.writerow(dict(l, etat="DÉCIDÉ_NON_BRANCHÉ", fonction="", epreuve="")
+                           if l["identifiant"] == NOUVELLE_LIGNE else l)
+        r2 = G.controler(racine, g, loi, bkl)
+        motifs = G.motifs_de_refus_du_verdict(racine, g, loi, bkl)
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    nommee = [m for m in motifs if NOUVELLE_LIGNE in m and "non branché" in m]
+    ok = (ligne["etape"] == "5" and ligne["role"] == "DÉCIDE" and not fautes and reel
+          and NOUVELLE_LIGNE in r2["non_branchees_du_verdict"] and len(nommee) == 1)
+    return ok, ("vraie grille : état %s, étape %s, rôle %s, fonction %r · fautes qui la nomment : %d · dans le verdict : "
+                "%s · copie remise non branchée : dans le verdict %s, motif de la porte : %s") % (
+        ligne["etat"], ligne["etape"], ligne["role"], ligne["fonction"], len(fautes),
+        NOUVELLE_LIGNE in r["non_branchees_du_verdict"], NOUVELLE_LIGNE in r2["non_branchees_du_verdict"], nommee[:1])
 
 
 CAS = (("V1", v1), ("V2", v2), ("V3", v3), ("V4", v4))

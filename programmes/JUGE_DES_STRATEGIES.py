@@ -2819,33 +2819,49 @@ def mnemoniques_absents_du_referentiel(codes, mnemo):
     return [c for c in codes if c not in mnemo]
 
 
-def fiche_suivie(racine, fiche, mnemo):
+def fiche_suivie(racine, fiche, mnemo, cours=None, lecture=None):
     """Dit si le soir peut suivre une fiche : le signal et les valeurs qu'elle déclare, ou le motif de son refus.
 
     ① RÔLE — LE seul critère de la garde du soir (« une fiche que le juge refuse ne reçoit pas de signal »), pour le
       détecteur ET pour le teneur des positions.
     ② CONTEXTE D'APPEL — `programmes/DETECTER_LES_SIGNAUX_GITHUB.py`, `fiches_du_soir` (quelles fiches donnent leur
       signal et leur univers) ; `programmes/TENIR_LES_POSITIONS.py`, `tenir_pour_de_vrai` (quelles fiches reçoivent
-      les signaux du jour). Les deux l'appellent pour chaque fiche VIVANTE à univers non vide.
+      les signaux du jour). Les deux l'appellent pour chaque fiche VIVANTE à univers non vide, avec les cours et la
+      lecture du soir depuis le 10-12-2026.
     ③ ENTRÉE — `racine` : la racine du dépôt · `fiche` : la ligne du registre des stratégies (la dernière d'un
-      identifiant) · `mnemo` : la table du référentiel des valeurs, mnémonique → clé de valeur (`table_mnemoniques`).
+      identifiant) · `mnemo` : la table du référentiel des valeurs, mnémonique → clé de valeur (`table_mnemoniques`) ·
+      `cours`, `lecture` : les deux rendus de `lire_par_le_lecteur` sur les cours du soir, ou None (depuis le
+      10-12-2026 ; ils ne servent qu'à l'univers « composition du jour »).
     ④ CONDITIONS D'ENTRÉE — La fiche porte `univers`.
     ⑤ SORTIE — TROIS valeurs : le signal (`SignalNomme`), la liste des clés de valeurs de l'univers, None — si la
-      fiche est suivie ; sinon None, None, et le motif du refus (texte).
+      fiche est suivie ; sinon None, None, et le motif du refus (texte). Exemple mesuré le 10-12-2026 sur le cours
+      maître (séance du 2026-12-09) : une fiche à l'univers « COMPOSITION DU JOUR » rend les 39 clés que
+      `valeurs_jouees` rend à la moulinette (les 40 du CAC 40 moins ArcelorMittal, hors univers par décision A-410).
       [rend: 3]
     ⑥ TRAITEMENT — ① `porte_0` : refus avec ses motifs · ①bis `lecture_du_soir` (depuis le 12-11-2026) : refus avec
       son motif (« sans stop », « aucune » non accepté au soir) · ② `signal_de_la_fiche` : refus si elle lève ValueError ·
-      ③ chaque mnémonique de l'univers doit être au référentiel (`mnemoniques_absents_du_referentiel`), sinon la
-      fiche ENTIÈRE est refusée, mnémonique(s)
-      nommé(s).
+      ②bis (10-12-2026) l'univers « composition du jour » se reconnaît par `est_la_composition_du_jour` et se traduit
+      par `valeurs_jouees`, LES DEUX LECTURES DE LA MOULINETTE ET DU JUGE ; sans lecture qui dit la composition, ou
+      sans aucune valeur jouée, la fiche est refusée, motif dit · ③ sinon, chaque mnémonique de l'univers doit être au
+      référentiel (`mnemoniques_absents_du_referentiel`), sinon la fiche ENTIÈRE est refusée, mnémonique(s)
+      nommé(s) — inchangé.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le critère était écrit deux fois (détecteur de C, `refus_du_juge` du teneur de A) et divergeait :
       RELU Cowork ab8fc49f du 11-11-2026, LC-1 — avec un univers « TTE,ZZZ », le détecteur disait la fiche « PAS
       suivie » et le teneur lui ouvrait quand même des positions sur TOTALENERGIES (A-706 ④ non tenu). Deux
       implémentations d'une même chose divergent toujours (R-708). Elle vit DANS LE JUGE, pas au contrat : elle
       rejoue la porte et la lecture du signal du juge, et le contrat ne porte que des déclarations de champs.
+      LA COMPOSITION DU JOUR (10-12-2026, cause 4 du test d'arrivée, A-1372 ; méthode A-923, décision de Jean-Luc du
+      19-11-2026 à 19h09 : aucune ligne de code par stratégie) : le soir refusait « mnémonique(s) absent(s) du
+      référentiel : COMPOSITION DU JOUR », alors que la moulinette et le juge connaissent ce mot depuis le lot UNIVERS2
+      (02-12-2026). Le soir accepte maintenant tout univers que la moulinette accepte, PAR LE MÊME LECTEUR (R-708 :
+      deux écritures d'une même chose divergent toujours) ; la valeur n'est achetée que si elle est dans le CAC 40 le
+      jour du signal, ce que le détecteur contrôle déjà (`dans_l_indice`).
     ⑨ CE QUI CLOCHE — Une autre exception que ValueError, levée par le module de signal, n'est pas un refus : elle
-      remonte (une vraie panne, pas une fiche mal écrite), et arrête l'appelant.
+      remonte (une vraie panne, pas une fiche mal écrite), et arrête l'appelant. Un appelant qui ne passe pas la
+      lecture voit toute fiche « composition du jour » refusée (motif dit) : c'est le sens prudent. La garde M (données
+      manquantes de la composition, `garde_composition`) n'est pas rejouée au soir : elle juge une période, le soir
+      une séance.
     ⑩ EFFET — `signal_de_la_fiche` charge (exécute) le module de signal de la fiche.
     ⑪ TERMINAISON — Rend la main, ou lève ce que lève le module de signal (hors ValueError).
       [sort: non]
@@ -2863,6 +2879,19 @@ def fiche_suivie(racine, fiche, mnemo):
         sig = signal_de_la_fiche(racine, fiche)
     except ValueError as e:
         return None, None, str(e)
+    # L'UNIVERS « COMPOSITION DU JOUR » SE LIT COMME À LA MOULINETTE (10-12-2026, A-1372 cause 4 ; R-708) : le mot par
+    # `est_la_composition_du_jour`, les valeurs par `valeurs_jouees`. Un univers écrit garde le chemin d'avant.
+    try:
+        composition = est_la_composition_du_jour(fiche["univers"])
+        if composition:
+            valeurs = valeurs_jouees(fiche, cours if cours is not None else {}, mnemo, lecture)[0]
+    except ValueError as e:
+        return None, None, "univers : " + str(e)
+    if composition:
+        if not valeurs:
+            return None, None, ("univers « %s » : aucune valeur jouée dans les cours du soir"
+                                % fiche["univers"].strip())
+        return sig, valeurs, None
     codes = mnemoniques_de_l_univers(fiche["univers"])
     inconnus = mnemoniques_absents_du_referentiel(codes, mnemo)
     if inconnus:

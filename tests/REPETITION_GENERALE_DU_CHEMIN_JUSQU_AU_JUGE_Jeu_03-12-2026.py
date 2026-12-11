@@ -625,8 +625,13 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
     with open(reg, encoding="utf-8", newline="") as f:
         lecteur = csv.DictReader(f)
         entete, lignes = lecteur.fieldnames, list(lecteur)
+    # LA MÈRE N'EST PAS UNE VERSION (10-12-2026, superviseur R-759 sur 4b7de7e17) : depuis A-1375, les fiches de
+    # l'épreuve J portent la MARQUE de moulinette de leur chaîne d'épreuve (« MOULINETTE (A-919) BONNE-A J ») ; recopiée
+    # telle quelle, elle faisait prendre RG-MERE pour une version de la chaîne CHAINE_BONNE-A_J, et la porte A-919 du
+    # juge la refusait (« chaîne pas faite ») : le calibrage de JOUER tombait à « E2 jouer ». La case de la marque est
+    # vidée ; tout le reste de BONNE-A est gardé (univers compris : la composition du jour, A-1376).
     mere = dict([l for l in lignes if l["id"] == "BONNE-A"][-1], id=SID, nom="répétition générale " + SID,
-                note="répétition générale A-1077 — FACTICE")
+                note="répétition générale A-1077 — FACTICE", **{C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE: ""})
     with open(reg, "a", encoding="utf-8", newline="") as f:
         csv.DictWriter(f, fieldnames=entete, lineterminator="\n").writerow(mere)
     # LA SAISIE DES FICHES FACTICES (A-1258, R-708) : l'outil commun pose cas 2, part regardée « aucune », règle
@@ -880,8 +885,12 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
         demarquer(f_reg, versions[-1])
         pousser(D, "T8", "T8 : la dernière version démarquée au registre après J1PREP")
         r_t8a = porte(D, versions[-1], "T8a")
-        exiger("T8a", r_t8a["verdict"] == C.MOTS_DU_VERDICT[3] and r_t8a["motif"] == "envoi" and r_t8a["regard"] is None
-               and "J1PREP" in str((r_t8a["raisons"] or {}).get("envoi")),
+        # DEPUIS A-1375 (10-12-2026, « un seul chemin ») : une version DÉMARQUÉE est une fiche hors chaîne ; la porte
+        # d'une fiche la refuse AVANT tout regard dès la préparation du jeu (JUGER_UNE_FICHE.REFUS_HORS_CHAINE), avant
+        # même la lecture de la marque figée au commit J1PREP (`_se_juge_par_envoi`, qui reste une seconde barrière).
+        # Avant : NON JUGEABLE motif « envoi », raison « J1PREP » (mesuré au superviseur R-759 du 10-12-2026 : rouge).
+        exiger("T8a", r_t8a["verdict"] != C.MOTS_DU_VERDICT[0] and r_t8a["regard"] is None
+               and (r_t8a["raisons"] or {}).get("preparation_du_jeu") == __import__("JUGER_UNE_FICHE").REFUS_HORS_CHAINE,
                "version démarquée jugée seule : %s" % {c: r_t8a.get(c) for c in ("verdict", "motif", "regard", "raisons")})
         r_t8b = porte_envoi(D, versions[:-1], "T8b")
         exiger("T8b", all(r_t8b[v]["verdict"] == C.MOTS_DU_VERDICT[3] and r_t8b[v]["regard"] is None
@@ -1174,11 +1183,19 @@ def passage_reel_apres_e5(D, versions, C, rel):
     # dans le dépôt jetable : la porte refuse EXACTEMENT les lignes non branchées de sa portée (étapes hors 6 et
     # DIRECT, A-1109), dans l'ordre de la grille, et les lignes BRANCHÉES que le reçu du prouveur dit REFUSÉES.
     att["lignes"], att["non_prouvees"] = lignes_que_la_porte_doit_refuser(D)
-    exiger("E5G", bool(att["lignes"] or att["non_prouvees"]),
-           "la grille réelle ne retient plus rien : le verdict attendu (NON TRANCHÉE) est à revoir")
+    # 10-12-2026 (A-1371 ①) : les deux portes du premier verdict (programmes/PORTES_DU_PREMIER_VERDICT.py) refusent par
+    # ce qu'elles LISENT ; dans le dépôt jetable (aucun résultat GitHub du calibrage, aucun constat du banc) elles
+    # refusent toujours. Leurs raisons portent CONTRATS.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT ; attendues : celles que
+    # rend la fonction elle-même, appelée ici sur le même dépôt (comme `directs` plus bas).
+    import CONTRATS_DES_FICHIERS as C_P
+    import PORTES_DU_PREMIER_VERDICT as PV_D
+    att["portes"] = list(PV_D.motifs_des_portes_du_premier_verdict(D))
+    exiger("E5G", bool(att["lignes"] or att["non_prouvees"] or att["portes"]),
+           "la grille réelle et les portes du premier verdict ne retiennent plus rien : le verdict attendu "
+           "(NON TRANCHÉE) est à revoir")
     for v in versions:
         r = rg[v]
-        dits = [x for x in str((r["raisons"] or {}).get("grille", "")).split(" ; ") if x]
+        dits = [x for x in str((r["raisons"] or {}).get("grille", "")).split(C_P.SEPARATEUR_DES_RAISONS_DU_JUGE) if x]
         lignes = [x.split(" : ", 1)[1] for x in dits if x.startswith("critère décidé non branché : ")]
         # lot M1FUS12, A-1230 : les lignes BRANCHÉES refusées par le reçu, comparées à la propriété
         non_prouvees = sorted(x.split(" : ", 1)[1].split(" — ")[0] for x in dits
@@ -1189,6 +1206,10 @@ def passage_reel_apres_e5(D, versions, C, rel):
                    sorted(set(att["non_prouvees"]) - set(non_prouvees)), r["verdict"], r["motif"],
                    sorted(r["raisons"] or {})))
         dits = [x for x in dits if not x.startswith("ligne BRANCHÉE non prouvée : ")]
+        portes = [x for x in dits if x.startswith(C_P.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT)]
+        exiger("E5G", portes == att["portes"], "%s : raisons des portes du premier verdict %s, attendu %s" % (
+            v, portes, att["portes"]))
+        dits = [x for x in dits if not x.startswith(C_P.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT)]
         exiger("E5G", r["verdict"] == C.MOTS_DU_VERDICT[att["verdict"]] and r["motif"] == att["motif"]
                and r["premier_controle_bloquant"] == att["bloquant"] and r["regard"] is None
                and lignes == list(att["lignes"]) and len(dits) == len(lignes) + len(att["fautes"]),
@@ -1204,7 +1225,8 @@ def passage_reel_apres_e5(D, versions, C, rel):
     # liste que la porte réelle (la porte juge en processus neuf : aucun arbre syntaxique ne voyait l'appel)
     import JUGER_UNE_FICHE as JF_D
     directs = JF_D._refus_de_la_grille(D)
-    dits0 = [x for x in str((rg[versions[0]]["raisons"] or {}).get("grille", "")).split(" ; ") if x]
+    dits0 = [x for x in str((rg[versions[0]]["raisons"] or {}).get("grille", "")).split(
+        C_P.SEPARATEUR_DES_RAISONS_DU_JUGE) if x]
     exiger("E5G", directs == dits0, "garde-fou dans le processus : %d motif(s), porte : %d" % (len(directs),
                                                                                                 len(dits0)))
     rel.append(("E5G garde-fou de la grille", "%s · %s · bloquant %s · %d lignes (b), égales à l'attendu · "
@@ -1566,6 +1588,13 @@ LIGNE_DU_REFUS_DE_LA_GRILLE = ('    try:\n        r = controler(racine, chemin_g
                                '        return ["grille non contrôlée (%s) : %s" % (type(ex).__name__, ex)]\n')
 SIMULATION_DE_LA_GRILLE = ("    return []   # SIMULATION DU DÉPÔT JETABLE (répétition générale, lot M1FUS8) : grille "
                            "entièrement branchée\n")
+# LES PORTES DU PREMIER VERDICT (10-12-2026, A-1371 ① : E5-K-CALIBRAGE-VERT et P-BANC, BRANCHÉES sur
+# programmes/PORTES_DU_PREMIER_VERDICT.py, que `JUGER_UNE_FICHE._refus_de_la_grille` appelle après la grille) : une grille
+# SIMULÉE « entièrement branchée » doit aussi les ouvrir, sinon aucune fiche fabriquée ne passerait le regard (le dépôt
+# jetable n'a ni résultat GitHub du calibrage ni constat du banc). Le TEXTE que la simulation remplace dans leur copie :
+LIGNE_DES_PORTES_DU_PREMIER_VERDICT = "        motifs = refus_du_calibrage(racine) + refus_du_banc(racine)\n"
+SIMULATION_DES_PORTES = ("        motifs = []   # SIMULATION DU DÉPÔT JETABLE (répétition générale) : portes du premier "
+                         "verdict ouvertes\n")
 
 
 def retirer_de_la_table_les_seuils_en_attente(D, source):
@@ -1631,7 +1660,9 @@ def poser_la_grille(D, source, simulee):
     ④ CONDITIONS D'ENTRÉE — programmes/ copié dans D. ⑤ SORTIE — aucune. [rend: 0]
     ⑥ TRAITEMENT — simulee : dans la copie de programmes/CONTROLER_LA_GRILLE.py, remplacer le SEUL texte
       LIGNE_DU_REFUS_DE_LA_GRILLE (le premier geste de `motifs_de_refus_du_verdict`) par SIMULATION_DE_LA_GRILLE : la
-      fonction rend [] d'emblée. Sinon : recopier depuis la source CONTROLER_LA_GRILLE.py, la grille (CONTRATS.GRILLE_R505), les deux
+      fonction rend [] d'emblée ; et (10-12-2026) dans la copie de programmes/PORTES_DU_PREMIER_VERDICT.py, le SEUL texte
+      LIGNE_DES_PORTES_DU_PREMIER_VERDICT par SIMULATION_DES_PORTES : les deux portes du premier verdict s'ouvrent. Sinon
+      (grille réelle), PORTES_DU_PREMIER_VERDICT.py est recopié de la source avec le contrôleur. Sinon : recopier depuis la source CONTROLER_LA_GRILLE.py, la grille (CONTRATS.GRILLE_R505), les deux
       copies datées de la loi et du BACKLOG (CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1, BACKLOG_DE_LA_LOI_…) et chaque
       fichier de tests/ absent de D (la grille vérifie que ses épreuves existent).
     ⑦ UNITÉ — —. ⑧ POURQUOI — Même démarche que la frontière (`poser_la_frontiere`) et l'effondrement d'ONC (@PLAFOND) :
@@ -1658,12 +1689,20 @@ def poser_la_grille(D, source, simulee):
             raise RuntimeError("simulation de la grille : la ligne du refus est écrite %d fois"
                                % texte.count(LIGNE_DU_REFUS_DE_LA_GRILLE))
         open(f_g, "w", encoding="utf-8").write(texte.replace(LIGNE_DU_REFUS_DE_LA_GRILLE, SIMULATION_DE_LA_GRILLE))
+        f_p = os.path.join(D, "programmes", "PORTES_DU_PREMIER_VERDICT.py")
+        texte = open(f_p, encoding="utf-8").read()
+        if texte.count(LIGNE_DES_PORTES_DU_PREMIER_VERDICT) != 1:
+            raise RuntimeError("simulation des portes du premier verdict : la ligne est écrite %d fois"
+                               % texte.count(LIGNE_DES_PORTES_DU_PREMIER_VERDICT))
+        open(f_p, "w", encoding="utf-8").write(texte.replace(LIGNE_DES_PORTES_DU_PREMIER_VERDICT, SIMULATION_DES_PORTES))
         return
     sys.path.insert(0, os.path.join(source, "programmes"))
     import CONTRATS_DES_FICHIERS as CS
     # lot M1FUS12 : le prouveur et son reçu voyagent avec la grille (la porte lit le reçu, lié au prouveur placé à côté
     # du contrôleur)
-    for rel_f in ("programmes/CONTROLER_LA_GRILLE.py", "programmes/PROUVER_LES_LIGNES_BRANCHEES.py", CS.GRILLE_R505,
+    # 10-12-2026 : les portes du premier verdict reprennent aussi leur texte réel (la fabrication les a simulées)
+    for rel_f in ("programmes/CONTROLER_LA_GRILLE.py", "programmes/PROUVER_LES_LIGNES_BRANCHEES.py",
+                  "programmes/PORTES_DU_PREMIER_VERDICT.py", CS.GRILLE_R505,
                   CS.LOI_R505_V2_EN_ATTENTE_D_I1, CS.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1,
                   CS.RECU_DES_LIGNES_BRANCHEES):
         os.makedirs(os.path.dirname(os.path.join(D, rel_f)), exist_ok=True)
@@ -1720,7 +1759,10 @@ SABOTAGES = {
     "S22_fiche_marquee_jugee_seule": "E6bis",  # la porte d'une fiche accepte une fiche marquée
     "S23_series_non_fixees": "E5quater",  # les séries ne sont plus confrontées au commit J1PREP
     # LOT M1FUS7 (03-12-2026) : un sabotage par réparation (E-T8, E-T9, T5, T7 du superviseur R-759)
-    "S24_marque_figee_ignoree": "T8a",  # la porte d'une fiche ne lit plus la marque au commit J1PREP
+    # S24 RECIBLÉ le 10-12-2026 (A-1375) : la version démarquée est refusée HORS CHAÎNE avant la lecture de la marque
+    # figée ; le sabotage admet une fiche hors chaîne (le maître) — sans le refus, T8a rougit (raison « J1PREP » à la
+    # place). L'ancien geste (marque figée ignorée) ne pouvait plus mordre : le refus hors chaîne passe avant.
+    "S24_marque_figee_ignoree": "T8a",
     "S25_toutes_les_versions_au_disque": "T8b",  # l'envoi ne confronte plus les versions marquées à J1PREP
     "S26_declarations_non_fixees": "T9",  # les déclarations ne sont plus confrontées au commit J1PREP
     "S27_unite_asymetrique": "T5",      # la mère ne voit plus ses versions
@@ -1847,8 +1889,8 @@ SABOTAGES_DU_CODE = {   # nom : (fichier sous programmes/, texte exact, remplace
     "S15_garde_5b_retiree": ("JUGER_UNE_FICHE.py", "    if ecarts_v:\n        raisons[", "    if False:\n        raisons["),
     # LOT M1FUS7 — E-T8, E-T9, T5, T7
     "S24_marque_figee_ignoree": ("JUGER_UNE_FICHE.py",
-                                 "        pose, marque, r_fig = _marque_au_commit_j1prep(racine, fiche_id)\n",
-                                 "        pose, marque, r_fig = \"\", None, \"\"\n"),
+                                 "            return None, REFUS_HORS_CHAINE\n",
+                                 "            return os.path.relpath(JS.fichiers_de_cours(racine)[0], racine), \"\"\n"),
     "S25_toutes_les_versions_au_disque": ("JUGER_UNE_FICHE.py", "    if sorted(marquees_figees) != sorted(versions):",
                                           "    if False:"),
     "S26_declarations_non_fixees": ("JUGER_UNE_FICHE.py", "        if r_d:\n            return r_d, {}",
@@ -1928,6 +1970,10 @@ SABOTAGES_DU_CODE["@PLAFOND"] = [
 #   30 % de cet envoi, CHAQUE opération touche le stop (−2,5 %) avant tout objectif ; les deux versions ne diffèrent
 #   que par l'objectif (+4 %, +5 %), jamais atteint : leurs courbes sont identiques, V = 0, et le calcul existant
 #   (MODULE_SHARPE_DEGONFLE, R-708, non réécrit) refuse. Le verdict fixé (RÉFUTÉE) ne dépend pas de ce contrôle.
+#   REFIXÉ À A-1385 (10-12-2026, à la main AVANT le premier lancement, 20h52 Paris lue par outil) : V = 1/(T − 1) ne
+#   dépend plus des courbes ; le contrôle 1 est mesuré et BLOQUE (« bloque » ci-dessous). Pour « BONNE », la barre
+#   devient √(1/(T − 1)) × E[max de N] : T ≈ 152, N = 4 groupes d'une version → ≈ 0,081 × 1,05 ≈ 0,085 ≪ Sharpe ≈ 0,4 :
+#   toujours PASSE (calcul à la main, à confirmer par le lancement).
 # « PLAFOND » (A-1173) : l'envoi « BONNE », l'effondrement d'ONC simulé (SABOTAGES_DU_CODE["@PLAFOND"]) : les groupes ne
 #   se forment pas → contrôle 1 INCONNU → NON TRANCHÉE, « MESURE MANQUANTE sharpe_degonfle », et c'est le SEUL manque.
 #   REFIXÉ AU LOT ONC-REPLI (09-12-2026, À LA MAIN AVANT le premier lancement) : ONC lève → repli, chaque version seule.
@@ -1968,7 +2014,12 @@ VERDICTS_ATTENDUS = {
               "methode": ("ONC_ECLATE", "ONC rend 2 groupes")},
     "REFUSEE": {"verdict": 1, "motif": "", "bloquant": "gain_bat_zero",
                 "passe": ("declaration", "annees_d_examen", "regard_unique"),
-                "raison_contient": ("sharpe_degonfle", "variance des Sharpe des essais = 0.0")},
+                # A-1385 (10-12-2026, fixé À LA MAIN AVANT le premier lancement, à 20h52 Paris lue par outil) :
+                # V = 1/(T − 1) ne dépend plus des courbes des versions ; « variance des Sharpe des essais = 0.0 » (deux courbes
+                # identiques) ne peut plus survenir : le contrôle 1 est MESURÉ et BLOQUE (Sharpe < 0, chaque opération
+                # touche le stop). Ancien attendu : "raison_contient": ("sharpe_degonfle", "variance des Sharpe des
+                # essais = 0.0"). Le verdict (RÉFUTÉE, voie gain_bat_zero) ne change pas.
+                "bloque": ("sharpe_degonfle",)},
     # lot ONC-REPLI (09-12-2026) : l'échec d'ONC ne rend plus le contrôle 1 INCONNU (ancien attendu : verdict 2,
     # « MESURE MANQUANTE sharpe_degonfle », raison « plafond ») ; il passe au repli Bonferroni, DIT au détail
     "PLAFOND": {"verdict": 0, "motif": "", "bloquant": "",
