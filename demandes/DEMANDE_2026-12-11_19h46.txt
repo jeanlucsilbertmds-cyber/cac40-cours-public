@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Bloc5A,LectureCours
+pointe=a51c08e449c413488d886e7f6dc098bcfcba69a0
