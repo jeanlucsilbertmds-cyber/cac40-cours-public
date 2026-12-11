@@ -62,8 +62,10 @@ valeurs à chaque passage, et chacun doit la faire rougir.
   sur 1+3 · Q2 un titre sans places · Q3 3+4 et 1+18 · Q4 une fenêtre qui tourne (16+5) · Q5 la certification (1+15)
   · Q6 deux circuits · Q8 les titres des trois circuits · Q9 un titre « 08+3 » ignoré (D-2 de Cowork : « 08 » lu en
   octal arrêtait le compte) · Q5bis le titre de la certification porte ses places · Q7 les trois fiches longues sont
-  des fiches du réservoir. Le pas matrice des séries (V) doit écrire la place de chaque entrée. S19 remet le refus
-  global, S74, S75, S78, S79 faussent le choix ou sa transmission.
+  des fiches du réservoir · (10-12-2026, A-1380) Q11 la situation réelle de 19h09 (1+25 en cours, 24 jobs de plus →
+  place 8), Q12 une fenêtre de 20 jobs (place 2 prise → place 3), Q13 36 jobs, sommes égales (→ 7, la première place
+  libre). Le pas matrice des séries (V) doit écrire la place de chaque entrée. S19 remet le refus
+  global, S74, S75, S78, S79, S80, S81, S82 faussent le choix ou sa transmission.
   E (l'examen à la demande, décision de Jean-Luc du 08-11-2026 à 18h06) : E0 le circuit de certification a un bouton
   sans entrée obligatoire · E1 « circuit=examen » sur main → un seul « gh workflow run certifier_la_version.yml --ref
   main », sans réglage, compte des passages pris sur ce circuit · E2 à blanc → rien · E3 depuis une version en attente,
@@ -671,9 +673,10 @@ def tour(racine):
             ③ ENTRÉE — `titres` : les titres des passages non finis ; `w` : le nombre de jobs de la demande.
             ④ CONDITIONS D'ENTRÉE — —
             ⑤ SORTIE — UNE valeur : la première place (texte). [rend: 1]
-            ⑥ TRAITEMENT — charge de chaque place : « … places p+n » charge n places à partir de p (en tournant, n borné à
-              PLACES_LONGUES) ; un autre titre est ignoré ; la fenêtre de min(w, PLACES_LONGUES) places
-              consécutives de plus petite charge ; à charge égale, celle dont la PREMIÈRE place est la moins chargée
+            ⑥ TRAITEMENT — charge de chaque place : « … places p+n » charge n places à partir de p (en tournant, n NON
+              borné depuis le 10-12-2026 : au-delà de PLACES_LONGUES, une place porte deux jobs ou plus) ; un autre
+              titre est ignoré ; la fenêtre de w places consécutives (au moins 1, en tournant, w non borné) de plus
+              petite charge ; à charge égale, celle dont la PREMIÈRE place est la moins chargée
               (CHOISIR_LES_PLACES du fabricant, pièce du RÉPARTITEUR DE TRAVAUX nommé par Jean-Luc le 09-12-2026) ;
               à égalité encore, la première.
             ⑦ UNITÉ — Un numéro de place.
@@ -686,9 +689,9 @@ def tour(racine):
             for titre in titres:
                 m = re.search(r" places ([1-9][0-9]?)\+([1-9][0-9]{0,2})$", titre or "")
                 if m and 1 <= int(m.group(1)) <= M and int(m.group(2)) >= 1:
-                    for i in range(min(int(m.group(2)), M)):
+                    for i in range(int(m.group(2))):
                         charge[(int(m.group(1)) - 1 + i) % M + 1] += 1
-            w = max(1, min(w, M))
+            w = max(1, w)
             sommes = [sum(charge[(q - 1 + i) % M + 1] for i in range(w)) for q in range(1, M + 1)]
             couples = [(sommes[q - 1], charge[q]) for q in range(1, M + 1)]
             return str(couples.index(min(couples)) + 1)
@@ -808,6 +811,30 @@ def tour(racine):
         accepte("Q10 47 jobs pour 18 places, places 1 à 6 prises : la première place choisie est libre (7)", "7", "47",
                 *relayer("main", [(NOM, b"serie=HL\nparts_hl=47\n")], en_cours=json.dumps(
                     {os.path.basename(F.CIRCUIT_SERIES): [passage("Epreuves longues d'un tenant places 1+6")]})))
+        # Q11 (10-12-2026, A-888, SITUATION RÉELLE de 19h09) : le passage 48607466569 « places 1+25 » met deux jobs sur
+        # les places 1 à 7 ; la demande suivante, 24 jobs (48607574154), a pris la place 1 (titre borné à 18 : charge 1
+        # partout, fenêtres bornées à 18 toutes égales) et doublé encore les places 1 à 6. Attendu : la place 8
+        # (valeur écrite à la main, confrontée à l'oracle) — ses six jobs de trop tombent sur les places 8 à 13, à un
+        # job chacune. Mord si le titre est de nouveau borné à 18 (S81).
+        # Q12 (10-12-2026) : la fenêtre plus longue que le réservoir — une seule place chargée (la 2, titre « 2+1 »),
+        # 20 jobs : la place 1 (libre) mettrait ses deux jobs de trop sur les places 1 et 2 ; la place 3 les met sur 3
+        # et 4, libres. Attendu : 3. Mord si la fenêtre est de nouveau bornée à 18 (S82 : toutes les sommes égales,
+        # la première place libre, 1, gagne).
+        for nom_q, titre_q, w_q, main_q in (
+                ("Q11 25 jobs en cours (1+25), 24 de plus : place 8", "Epreuves longues d'un tenant places 1+25", 24, "8"),
+                ("Q12 20 jobs, place 2 chargée : place 3", "Epreuves longues d'un tenant places 2+1", 20, "3"),
+                # Q13 (10-12-2026) : le second critère (première place libre, S80) n'était éprouvé que par Q10 ; sans
+                # borne, les 47 jobs de Q10 ne donnent plus des sommes égales (47 = 2 × 18 + 11), et Q10 se décide par
+                # la somme. 36 jobs (deux tours exacts) sur un réservoir où 1+6 est pris : toutes les fenêtres valent
+                # 12 ; la première place libre, 7, doit gagner (S80 rend 1).
+                ("Q13 36 jobs, places 1 à 6 prises, sommes égales : place 7", "Epreuves longues d'un tenant places 1+6",
+                 36, "7")):
+            attendue = attendu_premiere([titre_q], w_q)
+            if attendue != main_q:
+                faux.append(f"{nom_q} : l'oracle rend {attendue}, la valeur écrite à la main {main_q}")
+            accepte(nom_q, main_q, str(w_q),
+                    *relayer("main", [(NOM, f"serie=HL\nparts_hl={w_q}\n".encode())], en_cours=json.dumps(
+                        {os.path.basename(F.CIRCUIT_EPREUVES): [passage(titre_q)]})))
         # Q8 : les titres sont lus dans les TROIS circuits (une demande d'épreuves voit la série en cours)
         if len(table.get("epreuves_longues") or {}) >= 1:
             code0 = list(table["epreuves_longues"])[0]
@@ -1217,6 +1244,12 @@ SABOTAGES = {
     "S46_circuit_sans_permissions_admis_N9": [(FABRICANT, '        if not re.search(r"^permissions:", texte, re.M):   # N9',
                                                '        if False:   # N9')],
     "S47_casse_de_la_permission_non_vue_N11": [(FABRICANT, 'write\\b|\\bwrite-all\\b""", re.I)', 'write\\b|\\bwrite-all\\b""")')],
+    # 10-12-2026 (A-888, mesure de 19h09) : les deux bornes retirées, remises une à une (cas Q11 et Q12)
+    "S81_relais_titre_borne_a_18_10_12": [
+        (FABRICANT, '''p="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"\n''',
+         '''p="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"; [ "$n" -le "$M" ] || n="$M"\n''')],
+    "S82_relais_fenetre_bornee_a_18_10_12": [
+        (FABRICANT, '''w="$NOMBRE"; [ "$w" -ge 1 ] || w=1''', '''w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1''')],
     "S80_choix_sans_la_premiere_place_libre_09_12": [
         (FABRICANT, ' || { [ "$somme" -eq "$meilleure" ] && [ "$tete" -lt "$tete_meilleure" ]; }', "")],
     "S37_relais_ne_compte_que_in_progress_C1_de_Cowork": [
@@ -1236,7 +1269,7 @@ def main():
     ⑩ EFFET — Fiche en tête. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     faux = tour(DEPOT)
-    print("Z0 programmes tels quels : " + ("T0, V0 à V5, V7, P01 à P28, P30, P31, P33, P34, P36, E0 à E8, X0 à X13, Q1 à Q10, G5, L1 à L3, F0 à F14, A0 à A14, R1 à R8, V6, P29, G1 à G4 conformes" if not faux else
+    print("Z0 programmes tels quels : " + ("T0, V0 à V5, V7, P01 à P28, P30, P31, P33, P34, P36, E0 à E8, X0 à X13, Q1 à Q13, G5, L1 à L3, F0 à F14, A0 à A14, R1 à R8, V6, P29, G1 à G4 conformes" if not faux else
                                             "FAUX " + " | ".join(faux)))
     code = 1 if faux else 0
     choix = [a.split("=", 1)[1].split(",") for a in sys.argv[1:] if a.startswith("--saboter=")]

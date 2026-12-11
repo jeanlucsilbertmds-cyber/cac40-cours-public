@@ -811,8 +811,8 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
       perdants · ⑧ pour chaque largeur : versions envoyées ; k = `CE.mesurer_le_nombre_effectif` (k prudent arrondi au
       dessus, borné par le nombre envoyé ; 1 si une seule) ; groupes ; contrôle 1 par les trois calculs ; contrôle 2
       (`C2.controle_2` « 30 ») ; types ; Kelly (`JF._kelly`) ; contrôle 1 EN VIGUEUR (A-1239) : groupes ONC formés
-      UNE fois sur les gains des 70 % de TOUTES les versions (série plate sans opération), N = toutes les versions, V
-      sur les envoyées (`J.mesurer_le_sharpe_degonfle_par_groupes`, `membres_sans_serie`).
+      UNE fois sur les gains des 70 % de TOUTES les versions (série plate sans opération), N = toutes les versions,
+      V = 1/(T − 1) depuis A-1385 (`J.mesurer_le_sharpe_degonfle_par_groupes`, `membres_sans_serie`).
     ⑦ UNITÉ — Euros, fractions.
     ⑧ POURQUOI — A-1094 ① : « faire passer toute la méthode sur le banc […] et mesurer, filtre par filtre puis tous
       ensemble, le taux de fausses stratégies validées et le taux de vraies reconnues ».
@@ -973,12 +973,13 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
                     m, r = J.mesurer_le_sharpe_degonfle(pv["r30"], k, [x for x in sh if x is not None])
                     j[nom] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
                                                          else "BLOQUE")
-                # LE calcul unique (lot SHARPE, A-1152) : N = nombre de groupes, V = variance des Sharpe de groupe
+                # LE calcul unique (lot SHARPE, A-1152) : N = nombre de groupes ; V = 1/(T − 1) depuis A-1385
                 m, r = J.mesurer_le_sharpe_degonfle_par_groupes(pv["r30"], [[par_version[x]["r30"] for x in g]
                                                                            for g in groupes],
                                                                 versions_envoyees=len(env))   # SH-2
                 j["n_auteurs"] = None if m is None else m["nombre_d_essais"]
-                # A-1239 : V sur les seules envoyées de chaque groupe, les autres membres comptés sans série
+                # A-1239 : N sur toutes les versions jouées, les membres non envoyés comptés sans série ; V = 1/(T − 1)
+                # (A-1385), qui ne dépend plus des séries des groupes
                 if groupes_tous is None:
                     m = None
                 else:
@@ -1150,21 +1151,19 @@ def assembler(idees, S=None):
         ④ —
         ⑤ un texte
           [rend: 1]
-        ⑥ formule de Wilson
+        ⑥ la fourchette de `MODULE_JUGEMENT.bornes_de_wilson` (la seule, R-708, depuis le 10-12-2026), rognée à
+          [0 ; 100] pour l'affichage
         ⑦ pourcents
         ⑧ fourchette honnête sur de petits effectifs
         ⑨ —
-        ⑩ —
+        ⑩ importe MODULE_JUGEMENT (`_modules_de_l_ecrivain_d_essai`)
         ⑪ rend.
           [sort: non]
         """
         if n == 0:
             return "—"
-        p = x / n
-        d = 1 + z * z / n
-        c = (p + z * z / (2 * n)) / d
-        m = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-        return "%5.1f %% (%d/%d) [%.1f ; %.1f]" % (100 * p, x, n, 100 * max(0, c - m), 100 * min(1, c + m))
+        bas, haut = _modules_de_l_ecrivain_d_essai()[1].bornes_de_wilson(x, n, z)
+        return "%5.1f %% (%d/%d) [%.1f ; %.1f]" % (100 * (x / n), x, n, 100 * max(0, bas), 100 * min(1, haut))
     seuils_pbo = (S["pbo"] if S else idees[0]["pbo_seuils"])
     lignes = ["TABLEAU DU BANC — %d idées fictives (16 versions chacune)" % len(idees), ""]
     cases = sorted({(d["derive"], d["talent"]) for d in idees})
@@ -1250,28 +1249,28 @@ def _wilson(x, n, z=1.96):
     ④ CONDITIONS D'ENTRÉE — 0 ≤ x ≤ n.
     ⑤ SORTIE — UNE valeur : un texte (« — » si n = 0).
       [rend: 1]
-    ⑥ TRAITEMENT — Fourchette de Wilson (1927).
+    ⑥ TRAITEMENT — Fourchette de Wilson (1927) par `MODULE_JUGEMENT.bornes_de_wilson`, la seule à deux bornes (R-708,
+      A-1381, 10-12-2026 : la porte du premier verdict recalcule la même borne haute) ; rognée à [0 ; 100] ici, pour
+      l'affichage seulement.
     ⑦ UNITÉ — Pour cent.
-    ⑧ POURQUOI — Dire l'incertitude d'un petit compte (0 sur 96 ne veut pas dire 0 %).
+    ⑧ POURQUOI — Dire l'incertitude d'un petit compte (0 sur 96 ne veut pas dire 0 %). Une seule formule : la borne
+      affichée par le banc est celle que la porte recalcule.
     ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — Aucun.
+    ⑩ EFFET — Importe MODULE_JUGEMENT (`_modules_de_l_ecrivain_d_essai`) à son premier appel.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     if n == 0:
         return "—"
-    p = x / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    m = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return "%d/%d (%.0f %%) [%.1f ; %.1f]" % (x, n, 100 * p, 100 * max(0, c - m), 100 * min(1, c + m))
+    bas, haut = _modules_de_l_ecrivain_d_essai()[1].bornes_de_wilson(x, n, z)
+    return "%d/%d (%.0f %%) [%.1f ; %.1f]" % (x, n, 100 * (x / n), 100 * max(0, bas), 100 * min(1, haut))
 
 
 def assembler_b2(idees, racine=None):
     """Rend le TABLEAU DU BANC B2 (texte) et dit si le dégonflage a AGI ; deux valeurs.
 
     ① RÔLE — Comparer, sur LES MÊMES idées à plusieurs groupes, le contrôle 1 par le Sharpe dégonflé des auteurs
-      (« dsr_auteurs » : N = nombre de groupes, V = variance des Sharpe de groupe, calcul unique du lot SHARPE) et par
+      (« dsr_auteurs » : N = nombre de groupes, calcul unique du lot SHARPE ; V = 1/(T − 1) depuis A-1385) et par
       le calcul A (« gain_zero » : gain > 0 à 0,05 ÷ k), aux deux seuils de PBO ; montrer le calibrage (groupes par idée)
       et vérifier que le dégonflage AGIT (N > 1 dans la majorité des idées où une version est jugée).
     ② CONTEXTE D'APPEL — `main` (« --assembler-b2 »), les épreuves.

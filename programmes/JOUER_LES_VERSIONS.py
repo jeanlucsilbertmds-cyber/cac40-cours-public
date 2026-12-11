@@ -314,7 +314,8 @@ def assembler(arguments):
     ③ ENTRÉE — `arguments` : la combinatoire, le fichier de sortie, puis les fichiers de tranche ; et, n'importe où,
       au plus une option `--cours=<fichier, relatif à la racine>` : le fichier de cours que les tranches DEVAIENT jouer
       (l'enchaîneur la passe depuis le 27-11-2026, lot L1, A-1076). Exemple réel :
-      `--cours=temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv`.
+      `--cours=temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv` (témoin vivant depuis le
+      10-12-2026, A-1377 ① ; celui du 02-12 est en archives/).
     ④ CONDITIONS D'ENTRÉE — la sortie n'existe pas.
     ⑤ SORTIE — UNE valeur : 0 écrit, 1 refus.
     [rend: 1]

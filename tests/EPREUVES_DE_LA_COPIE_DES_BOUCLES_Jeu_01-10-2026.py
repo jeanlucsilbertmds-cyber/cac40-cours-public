@@ -86,13 +86,27 @@ _A_LA_MAIN = ("COPIE_DES_BOUCLES = (\n" + "".join(f'    "programmes/{p}.py",\n' 
 _DERIVE = "    return deriver(depot, list(m.RACINES_DE_LA_COPIE_DES_BOUCLES))\n"
 _IMPORTS = "        if isinstance(n, ast.Import):\n"
 _CHAINES = "        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and id(n) not in seules:\n"
-_T2 = (MODP, "\nCAPITAL = 100_000.0\n", "\nimport FAUT_IL_RATTRAPER\nCAPITAL = 100_000.0\n")
-_T4 = (MODP, "    import sys\n", "    import sys\n    import FAUT_IL_RATTRAPER\n")
+# LE MODULE TÉMOIN EST FABRIQUÉ DANS CHAQUE COPIE (11-12-2026, couloir travail-mesure-objectif). Sens : les témoins T2,
+# T4, T5, T8 et les sabotages S2, S4, S5, S8, S9 ajoutent au module de positions une dépendance vers un programme que la
+# liste dérivée ne contient PAS ; ce programme doit donc être hors de la liste par construction, quelle que soit
+# l'évolution du dépôt. Jusqu'ici c'était programmes/FAUT_IL_RATTRAPER.py, un vrai programme ; depuis que
+# CONTRATS_DES_FICHIERS.py cite CERTIFIER_LA_VERSION.py, la dérivation l'atteint (mesuré le 11-12-2026 par
+# COPIER_POUR_LES_BOUCLES.dependances : FAUT_IL_RATTRAPER <- FAUT_IL_TOURNER <- FABRIQUER_LE_CIRCUIT_PUBLIC <-
+# CERTIFIER_LA_VERSION <- CONTRATS_DES_FICHIERS <- MODULE_C5_ETENDU_10, la liste passant de 46 à 66 fichiers entre la
+# pointe 221b406f0 et c719b6686), et S8, S9 ne mordaient plus (passage 48712844662 : « 6 vertes, 0 rouges »). Un module
+# écrit par l'épreuve dans sa copie jetable, et que rien du dépôt ne nomme, est hors de la liste par PROPRIÉTÉ ; il ne
+# fait rien à l'import. Il n'existe que dans la copie, jamais dans le dépôt.
+NOM_DU_TEMOIN = "TEMOIN_DE_DEPENDANCE_DES_BOUCLES"
+TEMOIN_FABRIQUE = "programmes/%s.py" % NOM_DU_TEMOIN
+TEXTE_DU_TEMOIN = ('"""Module témoin fabriqué par tests/EPREUVES_DE_LA_COPIE_DES_BOUCLES_Jeu_01-10-2026.py dans sa copie '
+                   'jetable : une dépendance que la liste dérivée ne contient pas. Ne fait rien."""\n')
+_T2 = (MODP, "\nCAPITAL = 100_000.0\n", "\nimport %s\nCAPITAL = 100_000.0\n" % NOM_DU_TEMOIN)
+_T4 = (MODP, "    import sys\n", "    import sys\n    import %s\n" % NOM_DU_TEMOIN)
 _T8 = (MODP, "    # LES DEUX SAUTS D'OUVERTURE D'ABORD",
-       "    for _n in ('FAUT_IL_RATTRAPER.py',):\n        pass\n    # LES DEUX SAUTS D'OUVERTURE D'ABORD")
+       "    for _n in ('%s.py',):\n        pass\n    # LES DEUX SAUTS D'OUVERTURE D'ABORD" % NOM_DU_TEMOIN)
 _AIDE = ("def _aide():\n    import importlib.util, os\n"
          "    sp = importlib.util.spec_from_file_location('a', os.path.join(os.path.dirname("
-         "os.path.abspath(__file__)), 'FAUT_IL_RATTRAPER.py'))\n"
+         "os.path.abspath(__file__)), '%s.py'))\n" % NOM_DU_TEMOIN +
          "    m = importlib.util.module_from_spec(sp); sp.loader.exec_module(m)\n\n\n")
 _T5 = [(MODP, "\ndef tester_seance(", "\n" + _AIDE + "def tester_seance("),
        (MODP, "    # LES DEUX SAUTS D'OUVERTURE D'ABORD", "    _aide()\n    # LES DEUX SAUTS D'OUVERTURE D'ABORD")]
@@ -122,7 +136,7 @@ SABOTAGES = {
                                         "    dossiers = (os.path.dirname(source),)\n")], {"E1", "E6"}),
     "S14_liste_remise_a_la_main": ([(CTR, "RACINES_DE_LA_COPIE_DES_BOUCLES = (\n", _A_LA_MAIN + "RACINES_DE_LA_COPIE_DES_BOUCLES = (\n"),
                                     (COP, _DERIVE, "    return list(m.COPIE_DES_BOUCLES)\n")], {"E1", "E6"}),
-    "S9_nom_compose_sur_objectif": ([(MODP, "\ndef tester_seance(", "\n" + _AIDE.replace("'FAUT_IL_RATTRAPER.py'", "_x + '_IL_RATTRAPER.py'").replace("def _aide():\n", "def _aide():\n    _x = 'FAUT'\n") + "def tester_seance("),
+    "S9_nom_compose_sur_objectif": ([(MODP, "\ndef tester_seance(", "\n" + _AIDE.replace("'%s.py'" % NOM_DU_TEMOIN, "_x + '%s.py'" % NOM_DU_TEMOIN[len("TEMOIN"):]).replace("def _aide():\n", "def _aide():\n    _x = 'TEMOIN'\n") + "def tester_seance("),
                                       (MODP, '    if bar["open"] >= tp:\n        return bar["open"], "TP_GAP"', '    if bar["open"] >= tp:\n        _aide()\n        return bar["open"], "TP_GAP"')],
                                      {"E4"}),
     "S6_calibrage_ecrit": ([(TEN, "\ndef main():\n", "\ndef main():\n    open(os.path.join(sys.argv[1], 'TRACE_DU_CALIBRAGE'), 'w').write('x')\n")],
@@ -399,6 +413,7 @@ def main():
         try:
             depot = os.path.join(tmp, "depot")
             shutil.copytree(DEPOT, depot, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+            open(os.path.join(depot, TEMOIN_FABRIQUE), "w", encoding="utf-8").write(TEXTE_DU_TEMOIN)
             for f, a, b in modifs:
                 t = open(os.path.join(depot, f), encoding="utf-8").read()
                 if t.count(a) != 1:
