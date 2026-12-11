@@ -56,15 +56,18 @@ SABOTAGES = {
            "M ne compte plus que les sociétés sans mnémonique (défaut D-1 de Cowork)"),
     "S4": (JUGE, "        cles = toutes & joues\n",
            "        cles = toutes & joues\n        if toutes & hors_decision:\n            continue\n",
-           "M ne compte plus ArcelorMittal (défaut D-2 de Cowork)"),
+           "ArcelorMittal n'est plus DITE « écartée (A-410) » (A-1383 ; avant le 10-12-2026 : défaut D-2 de Cowork)"),
     "S5": (JUGE, "        if not (lecture and lecture.get(\"composition\")) or \"hors_univers_par_decision\" not in lecture:\n",
            "        if False:\n",
            "la composition du jour est acceptée sans la lecture du lecteur unique"),
     "S6": (JUGE, "    if lecture is None or not lecture.get(\"composition\"):\n        return True\n",
            "    if True:\n        return True\n",
            "l'achat n'est plus limité aux valeurs dans l'indice ce jour-là"),
-    "S7": (JUGE, "if m_regard and (fige is None or m_regard > fige):", "if m_regard and (fige is None):",
-           "le M figé par la décision n'est plus comparé (un manque qui grandit passerait)"),
+    # S7 RECALÉ LE 10-12-2026 (A-1387 : la ligne propre d'IND-001-RETEST et sa comparaison de compte sont supprimées) :
+    # la PROPRIÉTÉ visée reste « un manque hors de ce qui est accepté passe » — le refus hors du figé commun est ôté.
+    "S7": (JUGE, "        return ligne, (\"    REFUSEE (garde M, composition du jour, regard unique) : %d seance(s)",
+           "        return ligne, \"\"\n        return ligne, (\"    REFUSEE (garde M, composition du jour, regard unique) : %d seance(s)",
+           "un manque hors du figé commun n'est plus refusé (un manque qui grandit passerait)"),
     "S8": (JUGE, "garde_composition(base, f, _per, jeton, _cours_joues, mnemo, lecture)",
            "garde_composition(base, f, _per, jeton)", "`main` ne passe plus les cours à la garde"),
     "S9": (JUGE, "        if s[\"sortie\"] is not True or s[\"mnemoniques\"] & univers:\n",
@@ -81,7 +84,8 @@ def preparer(racine, dossier, sabotage):
     ③ ENTRÉE — `racine` : le dépôt · `dossier` : un dossier vide · `sabotage` : un nom de SABOTAGES, ou None.
     ④ CONDITIONS D'ENTRÉE — racine/programmes existe.
     ⑤ SORTIE — UNE valeur : None, ou le motif d'échec (texte). [rend: 1]
-    ⑥ TRAITEMENT — copier programmes/ ; créer donnees/ et temoins/ et y lier chaque entrée ; recopier le registre des
+    ⑥ TRAITEMENT — copier programmes/ ; créer donnees/ et temoins/ et y lier chaque entrée ; lier les seuls témoins
+      des 20 ans d'archives/ (10-12-2026) ; recopier le registre des
       stratégies (C7 l'écrit) ; remplacer le texte visé s'il figure exactement une fois.
     ⑦ UNITÉ — — ⑧ POURQUOI — Ne jamais écrire dans le dépôt éprouvé ; `trouver` (os.walk) ne suit pas un dossier lié.
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit sous `dossier`. ⑪ TERMINAISON — Rend la main ou lève OSError.
@@ -97,6 +101,15 @@ def preparer(racine, dossier, sabotage):
                     shutil.copyfile(os.path.join(racine, d, e), os.path.join(dossier, d, e))
                 else:
                     os.symlink(os.path.join(racine, d, e), os.path.join(dossier, d, e))
+    # 10-12-2026 (A-1382) : le témoin que lit C1 (le premier de CONTRATS.FICHIERS_DE_COURS_QUI_PORTENT_LES_SOCIETES_
+    # SORTIES) est en archives/ depuis le lot M2 (03-12-2026) ; sans lui, C1 à C5, C7 et C8 rougissaient par
+    # FileNotFoundError, avant toute garde. Seuls les témoins des 20 ans archivés sont reliés, fichier par fichier :
+    # relier tout archives/ donnerait à `trouver` (os.walk) d'anciens REFERENTIEL_VALEURS ou registres.
+    if os.path.isdir(os.path.join(racine, "archives")):
+        os.makedirs(os.path.join(dossier, "archives"), exist_ok=True)
+        for e in os.listdir(os.path.join(racine, "archives")):
+            if e.startswith("TEMOIN_VINGT_ANS_"):
+                os.symlink(os.path.join(racine, "archives", e), os.path.join(dossier, "archives", e))
     if sabotage:
         f, a, b, _ = SABOTAGES[sabotage]
         p = os.path.join(dossier, f)
@@ -149,8 +162,10 @@ def compte_independant(dossier, univers_ecrit=None):
     ⑤ SORTIE — DEUX valeurs : M sur REGARD ; le total des séances × sociétés de la composition sur REGARD. [rend: 2]
     ⑥ TRAITEMENT — Tables lues par le module csv ; séances par le calendrier ; barres par `LIRE_LES_COURS.lire` BRUT
       (mnémonique → dates, sans la courbe ni la table des mnémoniques du juge). Composition du jour : une séance de
-      présence manque si aucun mnémonique de la société n'a de barre ce jour, ou si la société n'a que des mnémoniques
-      hors univers pour un autre motif qu'une sortie. Univers écrit : M = présence des sociétés sorties dont aucun
+      présence manque si aucun mnémonique de la société n'a de barre ce jour ; une société qui a un mnémonique hors
+      univers pour un autre motif qu'une sortie et aucun autre mnémonique avec une barre (ArcelorMittal : MT ; LOR et MTP
+      sans barre) est ÉCARTÉE du manque — depuis le 10-12-2026,
+      A-1383, décision de Jean-Luc de 19h17 : exclusion décidée (A-410), pas donnée manquante — mais reste au total. Univers écrit : M = présence des sociétés sorties dont aucun
       mnémonique n'est écrit.
     ⑦ UNITÉ — Des séances × sociétés. ⑧ POURQUOI — R-708 vaut pour le code livré, pas pour la preuve.
     ⑨ CE QUI CLOCHE — Le calendrier est celui du lecteur : une faute du calendrier serait commune aux deux comptes.
@@ -186,6 +201,11 @@ def compte_independant(dossier, univers_ecrit=None):
         total += len(jours)
         if univers_ecrit is None:
             jouables = s["mn"] - decision
+            # A-1383 (10-12-2026) : écartée par décision (A-410), hors du manque — la société a un mnémonique hors
+            # univers par décision (MT) et aucun autre qui ait une barre dans le témoin (LOR, MTP : aucune). Écrit
+            # sans le juge ; mesuré le 10-12-2026, ancien témoin, fenêtre 2000-2023 : 30 396 − 4 842 = 25 554.
+            if s["mn"] & decision and not any(barres.get(m) for m in jouables):
+                continue
             m_total += sum(1 for d in jours if not any(d in barres.get(m, ()) for m in jouables))
         elif not s["ouverte"] and not (s["mn"] & univers_ecrit):
             m_total += len(jours)
@@ -248,7 +268,7 @@ def cas(dossier):
         ligne, refus = J.garde_composition(dossier, compo, REGARD, None, cours, mnemo, lec)
         r = J.composition_sans_cours(dossier, cours, lec, mnemo, *REGARD)
         ok = (r[0] == att > 0 and r[3] == tot and r[1] == r[0] and "REFUSEE (garde M, composition du jour" in refus
-              and ("M = %d " % att) in ligne and "Dexia" in ligne and "ArcelorMittal" in ligne
+              and ("M = %d " % att) in ligne and "Dexia" in ligne and "ArcelorMittal écartée (A-410)" in ligne
               and ("%.2f %%" % (100.0 * att / tot)) in ligne)
         return ok, "garde M = %d sur %d (%.2f %%) · compte indépendant %d sur %d · refus %s" % (
             r[0], r[3], 100.0 * r[0] / r[3], att, tot, "dit" if refus else "ABSENT")
@@ -310,33 +330,41 @@ def cas(dossier):
             len(u), "absente" if "ARCELORMITTAL" not in u else "PRÉSENTE", dits, ecrit)
 
     def c4():
-        """C4 — la décision fige M : au-delà ou mal formée, refus
+        """C4 — aucune voie par fiche (A-1387) : sans figé commun, IND-001-RETEST est refusée, même « dérogée » en mémoire
 
-        ① RÔLE — C4 — la décision fige M : au-delà ou mal formée, refus
+        ① RÔLE — Prouver qu'aucune dérogation par fiche n'est lue : la table supprimée, remise en mémoire avec un M
+          immense pour IND-001-RETEST, ne change rien ; avec le figé commun, la vraie ligne est acceptée (« INCLUS »).
         ② CONTEXTE D'APPEL — `cas`, dans le processus fils.
         ③ ENTRÉE — —
         ④ CONDITIONS D'ENTRÉE — Celles de `cas`.
         ⑤ SORTIE — DEUX valeurs : vrai si conforme ; le détail. [rend: 2]
-        ⑥ TRAITEMENT — poser quatre formes de décision dans le contrat chargé, appeler la garde, retirer la décision.
-        ⑦ UNITÉ — Des séances × sociétés, des clés de valeurs.
-        ⑧ POURQUOI — B9 d'A-829 : une exemption fige M.
+        ⑥ TRAITEMENT — ① sur le témoin en vigueur, garde avec le figé déclaré : refus vide, « INCLUS » · ② déclaration retirée EN MÉMOIRE et
+          ancienne table remise EN MÉMOIRE ({IND-001-RETEST : (texte, 10**9)}) : refus « MANQUE FIGE NON DECLARE » ·
+          ③ rétablir.
+        ⑦ UNITÉ — Des séances × sociétés.
+        ⑧ POURQUOI — A-1387 (Jean-Luc, 10-12-2026 à 23h21, « 1 » à « On supprime l'exception, pour qu'IND-001 suive
+          la même règle que les autres ? ») : une règle avec une exception n'est plus une règle (R-708 : deux voies
+          d'acceptation divergent). Avant, C4 éprouvait les formes de la dérogation.
         ⑨ CE QUI CLOCHE — —
-        ⑩ EFFET — Modifie le contrat chargé en mémoire, puis le rétablit (la décision réelle d'IND-001-RETEST en est retirée pour la suite du processus).
+        ⑩ EFFET — Modifie le contrat chargé en mémoire, puis le rétablit.
         ⑪ TERMINAISON — Rend la main ou lève ; aucun appel ne peut ne pas revenir.
           [sort: non]
         """
-        cours, lec = lecture_temoin()
-        m = J.composition_sans_cours(dossier, cours, lec, mnemo, *REGARD)[1]
-        dits = []
-        for valeur in (("épreuve, pas une décision", m), ("épreuve, pas une décision", m - 1), ("", m), m):
-            C.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE[FICHE] = valeur
-            try:
-                dits.append(J.garde_composition(dossier, compo, REGARD, None, cours, mnemo, lec)[1])
-            finally:
-                C.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE.pop(FICHE, None)
-        ok = (dits[0] == "" and "au-dela du M fige" in dits[1] and "mal formee" in dits[2] and "mal formee" in dits[3])
-        return ok, "M figé = M : %s · M−1 : %s · décision vide : %s · sans texte : %s" % tuple(
-            "accepté" if not d else d.split(", ")[-1][:40] for d in dits)
+        # le témoin EN VIGUEUR (le dernier déclaré), celui du figé commun ; `lecture_temoin` lit le premier, exprès
+        cours, lec = J.lire_par_le_lecteur(dossier, C.FICHIERS_DE_COURS_QUI_PORTENT_LES_SOCIETES_SORTIES[-1], mnemo)
+        ligne, accepte = J.garde_composition(dossier, compo, REGARD, None, cours, mnemo, lec)
+        decl = C.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR
+        C.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = None
+        C.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {FICHE: ("épreuve, pas une décision", 10 ** 9)}
+        try:
+            refus = J.garde_composition(dossier, compo, REGARD, None, cours, mnemo, lec)[1]
+        finally:
+            C.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = decl
+            del C.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE
+        ok = (compo["id"] == FICHE and accepte == "" and "INCLUS dans le manque figé" in ligne
+              and "MANQUE FIGE NON DECLARE" in refus and "A-1387" in refus)
+        return ok, "figé déclaré : %s · sans figé, dérogation en mémoire : %r" % (
+            "accepté, INCLUS" if accepte == "" and "INCLUS" in ligne else repr(accepte[-60:]), refus[-90:])
 
     def c5():
         """C5 — les trous non expliqués se lisent sur les valeurs de la composition
@@ -423,11 +451,12 @@ def cas(dossier):
             w = csv.DictWriter(h, fieldnames=champs, lineterminator="\n")
             w.writeheader()
             w.writerows(lignes)
-        # REGARD UNIQUE (lot UNIVERS, 02-12-2026) : depuis qu'une décision fige M pour IND-001-RETEST, un sabotage de la
-        # garde (S7) laisserait le juge dépasser la garde M et n'être arrêté que par le registre des essais. La décision
-        # est donc RETIRÉE de la copie avant de lancer le juge : C7 éprouve l'arrêt « sans décision », jamais un jeu.
+        # REGARD UNIQUE (lot UNIVERS, 02-12-2026 ; recalé le 10-12-2026, A-1387) : le manque d'IND-001-RETEST est
+        # INCLUS dans le figé commun, la garde l'accepterait et le juge irait jusqu'au registre des essais. La
+        # DÉCLARATION du figé est donc RETIRÉE de la copie avant de lancer le juge : C7 éprouve l'arrêt à la garde M
+        # (« MANQUE FIGE NON DECLARE »), jamais un jeu. (Avant A-1387 : la ligne propre d'IND-001 était retirée.)
         with open(os.path.join(dossier, "programmes", "CONTRATS_DES_FICHIERS.py"), "a", encoding="utf-8") as h:
-            h.write("\nCOMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE.pop(%r, None)\n" % FICHE)
+            h.write("\nMANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = None\n")
         p = subprocess.run([sys.executable, "-I", "-B", os.path.join(dossier, JUGE), dossier, FICHE,
                             "--cours=" + temoin], capture_output=True, text=True, timeout=600)
         out = p.stdout + p.stderr
@@ -473,7 +502,7 @@ def cas(dossier):
     for nom, f in (("C1 la vraie ligne d'IND-001-RETEST, composition du jour : la garde dit M et sa part", c1),
                    ("C2 sans les cours, la garde refuse au lieu de deviner", c2),
                    ("C3 valeurs jouées : la lecture exigée, ArcelorMittal écartée, le mot seul", c3),
-                   ("C4 la décision fige M : au-delà ou mal formée, refus", c4),
+                   ("C4 aucune voie par fiche : sans figé commun, IND-001 refusée (A-1387)", c4),
                    ("C5 les trous non expliqués se lisent sur les valeurs de la composition", c5),
                    ("C6 vrai maître, signal fabriqué : aucun achat hors de l'indice", c6),
                    ("C7 le juge de bout en bout s'arrête à la garde M, avant tout jeu", c7),

@@ -126,8 +126,14 @@ SAB = {
     "S29 la ligne de la garde M non affichée": ("            _ligne_signal += \"\\n\" + _ligne_m\n", "            pass\n"),
     # M8 réparé le 03-12-2026 (passage 46987808709) : la fiche IND-001-RETEST porte « COMPOSITION DU JOUR » (A-780) ;
     # M8 éprouve désormais le refus de CETTE branche — S33 le retire, M8 doit rougir (le juge va jusqu'à RegardNonInscrit).
+    # S33 RECALÉ le 11-12-2026 (passage 48712844662 : « INAPPLICABLE — texte visé présent 0 fois dans le juge ») : depuis
+    # A-1382 et A-1387 (décisions de Jean-Luc du 10-12-2026 à 19h07 et 23h21 — une seule tolérance, le manque figé
+    # commun, et plus aucune dérogation par fiche), la garde M n'accepte un manque du regard unique que s'il est INCLUS
+    # dans le manque figé (`confronter_au_manque_fige` ne rend aucun écart) et refuse sinon. Le sabotage fait accepter
+    # quoi qu'il arrive — même intention qu'avant : la garde ne refuse plus ; M8 doit rougir.
     "S33 la garde M de la composition du jour ne refuse pas sur le regard unique": (
-        "        if m_regard and (fige is None or m_regard > fige):", "        if False:"),
+        "        if not hors_fige:\n            return ligne + \" — \" + dit_fige, \"\"",
+        "        if True:\n            return ligne + \" — \" + dit_fige, \"\""),
     "S24 une clé prise deux fois admise": ("        if v in cours:\n            raise ValueError(\"le lecteur unique rend deux",
                                            "        if False:\n            raise ValueError(\"le lecteur unique rend deux"),
 }
