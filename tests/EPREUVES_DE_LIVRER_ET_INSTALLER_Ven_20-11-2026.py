@@ -2191,6 +2191,10 @@ SABOTAGES = (
      "        if time.monotonic() >= fin:\n            raise Arret(TOMBE, f\"plafond atteint : {len(occ)}",
      "        if False:\n            raise Arret(TOMBE, f\"plafond atteint : {len(occ)}"),
     ("S10 installation pendant un passage (A-818)", "INSTALLER.py", "            if occupes:\n", "            if False:\n"),
+    # 11-12-2026 : un import de plus, à son chargement, d'un programme RÉEL du dépôt que la copie ne porte pas : le cas
+    # IMP doit rougir (le sabotage est posé APRÈS la copie, comme tous les autres)
+    ("IMPa un programme du dépôt importé au chargement, absent de la copie", "INSTALLER.py",
+     "import RESULTATS_DES_EPREUVES_LONGUES as RL", "import RESULTATS_DES_EPREUVES_LONGUES as RL\nimport PORTES_DU_PREMIER_VERDICT"),
     # Lot INSTFIX (02-12-2026) : le juge est ETAT_DES_TRAVAUX.est_deployable, appelé par INSTALLER ; S12 garde son sens
     ("S12 verdict lu au début seulement", "INSTALLER.py", "    if not E.est_deployable(valeur):",
      '    if not valeur.startswith("DÉPLOYABLE"):'),
@@ -2457,6 +2461,104 @@ SABOTAGES = (
 )
 
 
+def imports_au_chargement(chemin):
+    """Rend les noms des modules qu'un fichier Python importe À SON CHARGEMENT.
+
+    ① RÔLE — La seule lecture des imports de cette épreuve, pour la copie et pour le cas IMP (R-708).
+    ② CONTEXTE D'APPEL — `fermeture_au_chargement`, `cas_des_imports`.
+    ③ ENTRÉE — `chemin` : un fichier Python.
+    ④ CONDITIONS D'ENTRÉE — Le fichier s'analyse en Python, sinon SyntaxError.
+    ⑤ SORTIE — UNE valeur : l'ensemble des noms de tête (« X » pour « import X.Y » ou « from X import … »).
+      [rend: 1]
+    ⑥ TRAITEMENT — Les instructions du niveau du module, y compris celles placées sous un « if » ou un « try » de ce
+      niveau ; jamais celles d'une fonction ou d'une classe ; les imports relatifs sont ignorés.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — 11-12-2026 (couloir travail-mesure-objectif ; 10 tranches LivrerSabots ROUGES au passage
+      48712844662, cas T2 et BIN1 : « ModuleNotFoundError: No module named 'RESULTATS_DES_EPREUVES_LONGUES' ») : depuis
+      la branche des portes du premier verdict (A-1371 ①, commit ee46c19da), INSTALLER.py importe à son chargement
+      programmes/RESULTATS_DES_EPREUVES_LONGUES.py (la lecture unique des résultats de GitHub), et la copie de cette
+      épreuve, faite d'une liste écrite à la main (PROGRAMMES), ne le portait pas. Un import ajouté demain à un
+      programme copié casserait de même. La copie suit donc une PROPRIÉTÉ du code : ce que les programmes copiés
+      chargent. Le niveau du module seulement : c'est ce qui fait tomber le chargement ; suivre aussi les imports
+      des fonctions ajouterait 24 programmes à la copie (relevé le 11-12-2026), que les cas n'ont jamais eus et dont
+      l'effet sur eux n'est pas mesuré.
+    ⑨ CE QUI CLOCHE — Un import fait dans une fonction (chargement paresseux) n'est pas suivi : s'il manque, le cas
+      qui l'exécute tombe, nommé. Les chargements par chemin (importlib) ne sont pas suivis.
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ou lève. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import ast as _ast
+    noms = set()
+    for n in _ast.parse(open(chemin, encoding="utf-8").read()).body:
+        dedans = [n] if not isinstance(n, (_ast.If, _ast.Try)) else list(_ast.walk(n))
+        for x in dedans:
+            if isinstance(x, _ast.Import):
+                noms |= {a.name.split(".")[0] for a in x.names}
+            elif isinstance(x, _ast.ImportFrom) and x.module and not x.level:
+                noms.add(x.module.split(".")[0])
+    return noms
+
+
+def fermeture_au_chargement(source, racines):
+    """Rend les programmes à copier : les racines et, de proche en proche, chaque programme du dépôt qu'elles importent
+    à leur chargement.
+
+    ① RÔLE — Que la copie de l'épreuve se charge comme le dépôt. ② CONTEXTE D'APPEL — `copier_les_programmes`.
+    ③ ENTRÉE — `source` : la racine du dépôt · `racines` : des noms de fichiers de programmes/ (PROGRAMMES).
+    ④ CONDITIONS D'ENTRÉE — Chaque racine existe sous programmes/.
+    ⑤ SORTIE — UNE valeur : la liste triée des noms de fichiers (« X.py »).
+      [rend: 1]
+    ⑥ TRAITEMENT — Point fixe : pour chaque fichier atteint, `imports_au_chargement` ; un nom X dont
+      programmes/X.py existe dans la source est ajouté ; le reste (bibliothèque standard, modules installés) est laissé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir `imports_au_chargement` ⑧. Exemple mesuré le 11-12-2026 : les neuf racines plus
+      RESULTATS_DES_EPREUVES_LONGUES.py, importé par INSTALLER.py.
+    ⑨ CE QUI CLOCHE — `COPIER_POUR_LES_BOUCLES.deriver` et `DECLARER_UNE_STRATEGIE.programmes_du_juge` font d'autres
+      fermetures, avec d'autres règles (les noms « X.py » cités dans un texte, les chargements dynamiques) : trois
+      fermetures voisines, défaut R-708 déclaré, à réunir (BACKLOG).
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main : chaque fichier n'est lu qu'une fois et le dossier est fini.
+      [sort: non]
+    """
+    vus, a_lire = set(), list(racines)
+    while a_lire:
+        p = a_lire.pop()
+        if p in vus:
+            continue
+        vus.add(p)
+        for m in imports_au_chargement(os.path.join(source, "programmes", p)):
+            if os.path.isfile(os.path.join(source, "programmes", m + ".py")) and m + ".py" not in vus:
+                a_lire.append(m + ".py")
+    return sorted(vus)
+
+
+def cas_des_imports(progs, source):
+    """IMP — chaque programme de la copie trouve, dans la copie, chaque programme du dépôt qu'il importe à son chargement.
+
+    ① RÔLE — Éprouver la copie elle-même, avant les autres cas. ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : la copie · `source` : la racine du dépôt. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste d'un cas (nom, vrai, détail).
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque « .py » de la copie : `imports_au_chargement` ; un nom X dont programmes/X.py existe
+      dans la source et pas dans la copie est un manque.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir `imports_au_chargement` ⑧ : sans ce cas, une copie incomplète se voyait seulement par les cas
+      qui tombaient en chargeant le programme (T2, BIN1), sous un autre nom que la vraie cause. Le sabotage IMPa ajoute
+      à INSTALLER.py de la copie un import d'un programme réel absent de la copie : IMP doit rougir.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    manques = sorted("%s → %s.py" % (f, m) for f in os.listdir(progs) if f.endswith(".py")
+                     for m in imports_au_chargement(os.path.join(progs, f))
+                     if os.path.isfile(os.path.join(source, "programmes", m + ".py"))
+                     and not os.path.isfile(os.path.join(progs, m + ".py")))
+    return [("IMP", not manques, "IMP chaque programme de la copie trouve ce qu'il importe à son chargement : "
+             + ("manques %s" % manques[:4] if manques else "aucun manque"))]
+
+
 def jouer(progs, source):
     """Joue tous les cas ; rend la liste des (nom, vrai, détail).
 
@@ -2470,7 +2572,7 @@ def jouer(progs, source):
       [sort: non]
     """
     avant = laisses()
-    r = (cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
+    r = (cas_des_imports(progs, source) + cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
          + cas_republier(progs, source)
          + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
          + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source))
@@ -2505,13 +2607,14 @@ def copier_les_programmes(source, dossier, sabotage=None):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — Rien.
       [rend: rien]
-    ⑥ TRAITEMENT — Copie de PROGRAMMES et de l'épreuve (sous « EPREUVE.py ») ; le motif « avant » doit exister UNE fois, remplacé par « après ».
+    ⑥ TRAITEMENT — Copie de PROGRAMMES et de ce qu'ils importent à leur chargement (`fermeture_au_chargement`, 11-12-2026), et de l'épreuve (sous « EPREUVE.py ») ; le motif « avant » doit exister UNE fois, remplacé par « après ».
     ⑦ UNITÉ — — ⑧ POURQUOI — Un sabotage dont le motif manque ne mordrait sur rien : il est refusé.
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit des fichiers. ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]
     """
     os.makedirs(dossier, exist_ok=True)
-    for p in PROGRAMMES:
+    # 11-12-2026 : les racines PROGRAMMES et ce qu'elles importent à leur chargement (`fermeture_au_chargement`)
+    for p in fermeture_au_chargement(source, PROGRAMMES):
         shutil.copyfile(os.path.join(source, "programmes", p), os.path.join(dossier, p))
     # N-31 : l'épreuve elle-même, sabotable comme un programme (fichier « EPREUVE.py »), que le cas N31 relance
     shutil.copyfile(os.path.join(source, "tests", NOM_DE_L_EPREUVE), os.path.join(dossier, "EPREUVE.py"))

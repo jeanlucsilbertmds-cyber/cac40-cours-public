@@ -19,11 +19,13 @@ CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve 
 ④ CONDITIONS D'ENTRÉE — Sous la racine : programmes/ ; pour --cas-reel, donnees/cours_maitre.csv et l'indice.
 ⑤ SORTIE — Le code ; à l'écran une ligne par épreuve et par sabotage, un verdict.
   [rend: 1]
-⑥ TRAITEMENT — ① les épreuves sur un jeu fabriqué · ② chaque sabotage sur une copie temporaire de programmes/, dans un
+⑥ TRAITEMENT — ① les épreuves sur un jeu fabriqué, dont celles du tirage PAR JOURNÉE d'achat (Q1-Q8, A-1380 ③) · ② chaque sabotage sur une copie temporaire de programmes/, dans un
   sous-processus, qui doit rougir · ③ le cas réel si demandé.
 ⑦ UNITÉ — Gains en EUROS ; p et barres des probabilités.
 ⑧ POURQUOI — R-731, R-732 (un cas d'une vraie ligne), R-734.
-⑨ CE QUI CLOCHE — Le cas réel lit tout le fichier des cours (les prix de 2000-2023 sont lus, jamais une stratégie n'y
+⑨ CE QUI CLOCHE — Depuis A-1380 ③ (10-12-2026) les épreuves Q1-Q8 vérifient la FORME du tirage par journée ; sa
+  TAILLE (≈ 5 % au seuil 5 % pour une stratégie sans talent) n'est mesurée que par le calibrage de la livraison. Le
+  cas réel lit tout le fichier des cours (les prix de 2000-2023 sont lus, jamais une stratégie n'y
   est jouée) ; sa durée locale n'est pas garantie sous 2 minutes.
 ⑩ EFFET — Écrit et efface un dossier temporaire.
 ⑪ TERMINAISON — Rend la main ; chaque sous-processus est borné à 300 s.
@@ -121,9 +123,28 @@ def epreuves(racine):
     c = C.controle_2(gagnant, rN, "30", k=None, table=table)
     ok("P3d k absent → INCONNU", c["etat"] == "INCONNU", c["raison"])
     # P4 — filtre large des 70 % : sans largeur → INCONNU ; avec une largeur passée → PASSE / BLOQUE
+    # RECALÉE LE 10-12-2026 (A-1380 ③) : la largeur a été CHIFFRÉE au fichier des seuils le 05-12-2026 (A-1301, 0,50)
+    # et P4a rougissait depuis sur le vrai fichier (« non fixé » n'y est plus vrai). L'épreuve garde ses deux faces sans
+    # rien perdre : ① sur une COPIE des seuils PRIVÉE de la ligne du filtre large, la largeur est None et le contrôle
+    # INCONNU (ce que P4a vérifiait) ; ② sur le vrai fichier, la largeur rendue est CELLE DU FICHIER, relue par la table
+    # (jamais recopiée ici, R-708), dans ]0, 1[. Le sabotage S7 (largeur inventée dans le code) rougit par ①.
+    import CONTRATS_DES_FICHIERS as CT
+    copie_sans = tempfile.mkdtemp(prefix="w2a_sans_largeur_")
+    try:
+        cible = os.path.join(copie_sans, CT.SEUILS_EN_ATTENTE_DU_REGISTRE)
+        os.makedirs(os.path.dirname(cible))
+        lignes = open(os.path.join(racine, CT.SEUILS_EN_ATTENTE_DU_REGISTRE), encoding="utf-8").read().splitlines(True)
+        open(cible, "w", encoding="utf-8").write("".join(l for l in lignes
+                                                         if not l.startswith(C.CLE_DU_FILTRE_LARGE + ",")))
+        larg_sans, raison_sans = C.largeur_du_filtre_large(copie_sans)
+    finally:
+        shutil.rmtree(copie_sans, ignore_errors=True)
+    c = C.controle_2(gagnant, rN, "70", largeur=larg_sans, raison_largeur=raison_sans)
+    ok("P4a filtre large absent des seuils → INCONNU", larg_sans is None and c["etat"] == "INCONNU", c["raison"][:70])
     larg, raison = C.largeur_du_filtre_large(racine)
-    c = C.controle_2(gagnant, rN, "70", largeur=larg, raison_largeur=raison)
-    ok("P4a filtre large non fixé → INCONNU", larg is None and c["etat"] == "INCONNU", c["raison"][:70])
+    lu, _r = J.seuil_de_la_loi(J.table_des_seuils_en_attente(racine), C.CLE_DU_FILTRE_LARGE)
+    ok("P4a' filtre large du vrai fichier = la valeur de la table, dans ]0, 1[",
+       larg is not None and larg == lu and 0.0 < larg < 1.0, "%r (%s)" % (larg, raison[:60]))
     ok("P4b filtre large 0,5 : gagnante → PASSE", C.controle_2(gagnant, rN, "70", largeur=0.5)["etat"] == "PASSE")
     ok("P4c filtre large 0,5 : égale au hasard → BLOQUE",
        C.controle_2(ops, C.tirer_le_jour_au_hasard(ops, cours, ["A", "B"], entree, admis, None, dec, 30), "70",
@@ -155,6 +176,145 @@ def epreuves(racine):
     rv = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="valeur", n_tirages=5,
                          entree=entree, admis=admis)
     ok("P8 mode « valeur » inchangé (13 cases)", len(rv) == 13 and "operations_par_type" not in rv, str(len(rv)))
+    epreuves_par_journee(J, QJ, C)
+
+
+def jeu_des_journees(QJ):
+    """Le jeu fabriqué du tirage PAR JOURNÉE (A-1380 ③) : 6 valeurs, 40 séances, deux types par blocs de 10.
+
+    ① RÔLE — Un jeu à vérité connue pour le tirage par journée d'achat.
+    ② CONTEXTE D'APPEL — `epreuves_par_journee`.
+    ③ ENTRÉE — `QJ` : MODULE_QUAND_JOUER.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — CINQ valeurs : cours, dates, entree, découpage, la liste des achats joués (v, date du signal).
+      [rend: 5]
+    ⑥ TRAITEMENT — Le gain d'un achat ne dépend QUE de sa date de signal (rang du jour × 100 €, signe selon le type) ;
+      les valeurs E et F ne sont achetables que les jours de rang PAIR (règle d'achat `admis_du_jeu`) : un jour impair
+      n'a que 4 achats permis. La dernière séance (rang 39) rend None (achat sans lendemain).
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — Avec un gain qui ne dépend que du jour, le gain d'un tirage par journée de m achats est EXACTEMENT
+      m × (gain d'un jour) : le regroupement est lisible sur la somme.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — `entree` remplit la liste des achats joués.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import datetime
+    d0 = datetime.date(2024, 3, 1)
+    dates = [(d0 + datetime.timedelta(days=i)).isoformat() for i in range(40)]
+    types = {d: ("HAUSSE_CALME" if (i // 10) % 2 == 0 else "BAISSE_AGITEE") for i, d in enumerate(dates)}
+    cours = {v: [{"date": d} for d in dates] for v in "ABCDEF"}
+    joues = []
+
+    def entree(v, j):
+        """①un achat du jeu ②etalon_hasard ③valeur, séance d'achat ④— ⑤une opération ou None ⑥gain du jour du signal
+        ⑦euros ⑧vérité connue ⑨— ⑩note l'achat ⑪rend. [rend: 1] [sort: non]"""
+        if j >= len(dates) - 1:
+            return None
+        d_sig = dates[j - 1]
+        joues.append((v, d_sig))
+        signe = 1.0 if types[d_sig] == "HAUSSE_CALME" else -1.0
+        return {"net": signe * 100.0 * j, "motif": "OBJECTIF", "date_sortie": dates[j]}
+
+    dec = QJ.Decoupage("jour_meme_journees", types, jour_meme=True)
+    return cours, dates, entree, dec, joues
+
+
+def admis_du_jeu(v, j):
+    """①règle d'achat du jeu ②etalon_hasard ③valeur, séance ④— ⑤booléen ⑥E et F seulement les jours pairs ⑦—
+    ⑧des jours de tailles différentes ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    return v not in "EF" or (j - 1) % 2 == 0
+
+
+def epreuves_par_journee(J, QJ, C):
+    """Les épreuves du tirage PAR JOURNÉE d'achat (A-1380 ③, décision de Jean-Luc du 10-12-2026 à 18h44).
+
+    ① RÔLE — Prouver que chaque journée de m achats de la version est remplacée, à chaque tirage, par m actions
+      DIFFÉRENTES achetées un MÊME jour du même type, qui a au moins m achats permis, et qu'un achat sans lendemain
+      fait retirer toute la journée.
+    ② CONTEXTE D'APPEL — `epreuves`.
+    ③ ENTRÉE — Les trois modules.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Aucune valeur.
+      [rend: 0]
+    ⑥ TRAITEMENT — Q1 regroupement par journée · Q2 actions différentes · Q3 jour de taille suffisante · Q4 somme =
+      m × gain du jour · Q5 achat sans lendemain retiré, journée complète · Q6 nombre d'opérations jouées = celui de
+      la version.
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — R-731 : chaque propriété du tirage par journée a son épreuve et son sabotage.
+    ⑨ CE QUI CLOCHE — Les épreuves vérifient la FORME du tirage ; sa TAILLE (≈ 5 % au seuil 5 %) se mesure par le
+      calibrage de la livraison (monde de l'économètre branché sur ce code), pas ici.
+    ⑩ EFFET — Écrit à l'écran.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    cours, dates, entree, dec, joues = jeu_des_journees(QJ)
+    vals = sorted(cours)
+    # la version : une journée de 5 achats au jour 3 (HAUSSE_CALME), une de 3 au jour 14 (BAISSE_AGITEE), une de 1
+    ops = [{"valeur": v, "date_signal": dates[3], "net": 300.0} for v in "ABCDE"] + \
+          [{"valeur": v, "date_signal": dates[14], "net": -1500.0} for v in "ABC"] + \
+          [{"valeur": "A", "date_signal": dates[6], "net": 700.0}]
+    n_t = 60
+    del joues[:]
+    r = C.tirer_le_jour_au_hasard(ops, cours, vals, entree, admis_du_jeu, None, dec, n_t, graine=11)
+    # les achats joués, tirage par tirage, journée par journée : 5, puis 3, puis 1 (ordre de première opération)
+    par_tirage = [joues[i:i + len(ops)] for i in range(0, len(joues), len(ops))]
+    journees = [[t[:5], t[5:8], t[8:]] for t in par_tirage]
+    ok("Q1 chaque journée de la version est tirée UN SEUL jour", len(journees) == n_t and all(
+        len({d for _v, d in g}) == 1 for t in journees for g in t), "%d tirages" % len(journees))
+    ok("Q2 les actions d'une journée tirée sont différentes", all(
+        len({v for v, _d in g}) == len(g) for t in journees for g in t))
+    ok("Q2b la journée tirée est du type de la vraie journée", all(
+        dec.types[t[0][0][1]] == "HAUSSE_CALME" and dec.types[t[1][0][1]] == "BAISSE_AGITEE" for t in journees))
+    # Q3 — une journée de 5 achats ne tombe jamais un jour impair (seulement 4 achats permis ce jour-là)
+    ok("Q3 une journée de 5 ne tombe jamais un jour qui n'a que 4 achats permis",
+       all(dates.index(t[0][0][1]) % 2 == 0 for t in journees))
+    # Q4 — le gain d'un tirage est la somme, journée par journée, de m × gain du jour tiré
+    attendu = sorted(sum(len(g) * (1.0 if dec.types[g[0][1]] == "HAUSSE_CALME" else -1.0) * 100.0
+                         * (dates.index(g[0][1]) + 1) for g in t) for t in journees)
+    ok("Q4 gain d'un tirage = Σ m × gain du jour tiré", attendu == r["gains_des_tirages"])
+    # Q5 — le jour 38 (dernier signal : achat à la dernière séance, sans lendemain) n'est jamais gardé ; une journée de
+    # 3 du type BAISSE_AGITEE (jours 10-19 et 30-38) le rencontre, le retire et retire TOUTE la journée
+    ops5 = [{"valeur": v, "date_signal": dates[34], "net": -1.0} for v in "ABC"]
+    del joues[:]
+    r5 = C.tirer_le_jour_au_hasard(ops5, cours, vals, entree, admis_du_jeu, None, dec, 400, graine=5)
+    ok("Q5 achat sans lendemain retiré : jamais gardé, chaque tirage joue ses 3 achats",
+       r5.get("achats_tires_non_termines", 0) >= 1 and r5["jouees_par_tirage_min"] == 3
+       and r5["jouees_par_tirage_max"] == 3 and r5["n_tirages"] == 400,
+       "non terminés %r ; joués %r-%r" % (r5.get("achats_tires_non_termines"), r5.get("jouees_par_tirage_min"),
+                                         r5.get("jouees_par_tirage_max")))
+    # Q6 — chaque tirage joue autant d'opérations que la version, et la mesure du contrôle 2 aboutit
+    m = C.mesurer_le_hasard(ops, r)
+    ok("Q6 chaque tirage joue les 9 opérations ; p mesuré", r["jouees_par_tirage_min"] == len(ops)
+       == r["jouees_par_tirage_max"] and not m["raison"] and m["valeur"] is not None,
+       "%r %r" % (r.get("jouees_par_tirage_min"), m["raison"][:60]))
+    # Q7 — une journée plus grande que tout jour du type : aucun jour ne convient, la borne d'A-1128 le dit (INCONNU)
+    ops7 = [{"valeur": v, "date_signal": dates[3], "net": 1.0} for v in "ABCDEF"] + \
+           [{"valeur": "A", "date_signal": dates[4], "net": 1.0}]
+    r7 = C.tirer_le_jour_au_hasard(ops7, cours, vals, entree, admis_du_jeu, None, dec, 5, graine=3)
+    ok("Q7 journée de 6 : les jours pairs ont 6 achats permis → jouée, 7 opérations par tirage",
+       r7["jouees_par_tirage_min"] == 7 == r7["jouees_par_tirage_max"])
+    # 12 achats le même jour (aucun jour n'en a 12) et une journée d'un achat, qui garde le tirage exploitable
+    ops7b = [dict(o) for o in ops7[:6]] * 2 + [{"valeur": "A", "date_signal": dates[6], "net": 1.0}]
+    r7b = C.tirer_le_jour_au_hasard(ops7b, cours, vals, entree, admis_du_jeu, None, dec, 5, graine=3)
+    m7b = C.mesurer_le_hasard(ops7b, r7b)
+    # Q8 — un achat sans lendemain RETIRE aussi sa place à son jour : une journée de 6 achats n'a qu'un jour qui en
+    # garde 6 qui se terminent (le jour 12) ; les autres jours pairs de BAISSE_AGITEE perdent l'achat de A
+    def entree8(v, j):
+        """①achat du jeu Q8 ②etalon_hasard ③valeur, séance ④— ⑤opération ou None ⑥None pour A les jours pairs de
+        BAISSE_AGITEE sauf le 12 ⑦euros ⑧vérité connue ⑨— ⑩note ⑪rend. [rend: 1] [sort: non]"""
+        k = j - 1
+        if v == "A" and dec.types[dates[k]] == "BAISSE_AGITEE" and k % 2 == 0 and k != 12:
+            return None
+        return entree(v, j)
+    ops8 = [{"valeur": v, "date_signal": dates[14], "net": 1.0} for v in "ABCDEF"]
+    r8 = C.tirer_le_jour_au_hasard(ops8, cours, vals, entree8, admis_du_jeu, None, dec, 200, graine=8)
+    ok("Q8 un jour qui perd un achat sans lendemain n'est plus tiré pour 6 : chaque tirage = 6 × gain du jour 12",
+       r8.get("n_tirages") == 200 and set(r8["gains_des_tirages"]) == {6 * -100.0 * 13},
+       "%r %r" % (r8.get("n_tirages"), sorted(set(r8.get("gains_des_tirages", [])))[:4]))
+    ok("Q7b journée de 12 sans jour qui en ait 12 → borne d'A-1128, contrôle INCONNU",
+       r7b.get("operations_sans_achat_termine") == 60 and m7b["valeur"] is None and "A-1128" in m7b["raison"],
+       "%r %r" % (r7b.get("operations_sans_achat_termine"), m7b["raison"][:60]))
 
 
 SABOTAGES = [
@@ -166,7 +326,9 @@ SABOTAGES = [
      'cands = par_type.get(t_o, [])',   # cible recalée le 28-11-2026 (lot I1FIX2, A-1128) : le type est lu une fois
      'cands = [x for _c in par_type.values() for x in _c]'),
     ("S3 garde des tirages insuffisants retirée", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
-     'if 1.0 / n_t >= seuil:', 'if False:'),
+     # cible recalée le 10-12-2026 (A-1380 ③) : depuis la scission E4-2 (05-12-2026) la garde vit dans `juger_la_barre`
+     # et ce sabotage rougissait « motif introuvable » ; même garde, même effet attendu (P3a)
+     'if 1.0 / tirages >= seuil:', 'if False:'),
     ("S3b barre stricte sans ÷ k", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
      'J.seuil_de_la_loi(table, CLE_DU_SEUIL_STRICT, k)', '(0.05 if k else None, "")'),
     ("S4 types sans opération tus", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
@@ -177,6 +339,21 @@ SABOTAGES = [
      '(rendu.get("mode") is not None and rendu.get("mode") != "meme_type")', 'False'),
     ("S7 filtre large inventé dans le code", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
      'if not isinstance(table, dict) or CLE_DU_FILTRE_LARGE not in table:', 'if False:\n        pass\n    return 0.5, ""\n    if True:'),
+    # A-1380 ③ (10-12-2026) : le tirage PAR JOURNÉE d'achat
+    ("S8 retour au tirage par opération (journées éclatées)", "programmes/MODULE_JUGEMENT.py",
+     'for o in (journees if mode == "meme_type" else ops):',
+     'for o in ([{"date_signal": _o["date_signal"], "taille": 1} for _o in ops] if mode == "meme_type" else ops):'),
+    ("S9 les autres achats tirés un autre jour du type", "programmes/MODULE_JUGEMENT.py",
+     'reserve = [a for a in par_date[jour_de[premier]] if a != premier and a not in retires]',
+     'reserve = [a for a in restants.get(t_o, par_type[t_o]) if a != premier and a not in retires]'),
+    ("S10 tirage AVEC remise dans la journée", "programmes/MODULE_JUGEMENT.py",
+     '                reserve[i] = reserve[-1]\n                reserve.pop()\n', ''),
+    ("S11 jour trop petit accepté", "programmes/MODULE_JUGEMENT.py",
+     'if tirables_du_jour[jour_de[a]] >= m]', 'if tirables_du_jour[jour_de[a]] >= 1]'),
+    ("S12 achat sans lendemain sauté, journée incomplète gardée", "programmes/MODULE_JUGEMENT.py",
+     '            if not nonnes:\n                return jouees\n', '            return jouees\n'),
+    ("S13 retrait d'un achat sans lendemain non décompté de son jour", "programmes/MODULE_JUGEMENT.py",
+     '        tirables_du_jour[jour_de[achat]] -= 1\n', ''),
 ]
 
 
@@ -257,6 +434,16 @@ def cas_reel(racine):
     ok("R1 cas réel : le contrôle rend un état", c30["etat"] in ("PASSE", "BLOQUE", "INCONNU") and r.get("n_tirages") == n)
     ok("R2 cas réel : chaque opération a son type du jour même", r.get("operations_sans_type") == 0,
        str(r.get("operations_sans_type")))
+    # R3 (A-1380 ③, 10-12-2026) — sur les VRAIS cours, la fiche fictive achète ses trois valeurs le même jour : des
+    # journées de plusieurs achats existent, et chaque tirage par journée joue autant d'opérations que la version
+    tailles = {}
+    for o in ops:
+        tailles[o["date_signal"]] = tailles.get(o["date_signal"], 0) + 1
+    ok("R3 cas réel : journées de plusieurs achats, tirées par journée, chaque tirage joue toutes les opérations",
+       max(tailles.values()) >= 2 and r.get("jouees_par_tirage_min") == len(ops) == r.get("jouees_par_tirage_max"),
+       "journées : %d, dont %d de 2 achats ou plus ; joués par tirage %r-%r pour %d" % (
+           len(tailles), sum(1 for m in tailles.values() if m >= 2), r.get("jouees_par_tirage_min"),
+           r.get("jouees_par_tirage_max"), len(ops)))
 
 
 def main(argv):

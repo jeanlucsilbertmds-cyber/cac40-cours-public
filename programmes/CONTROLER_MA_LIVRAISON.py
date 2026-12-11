@@ -2263,6 +2263,30 @@ def main():
                      + " · ".join(_copies[:6])
                      + (f" … et {len(_copies)-6} autre(s)" if len(_copies) > 6 else ""))
 
+    # LE MANIFESTE D'UN TÉMOIN FIGÉ DIT CE QUE LE LECTEUR EN MESURE AUJOURD'HUI — R-118 (A-1390, décision de Jean-Luc
+    # du Ven 11-12-2026 à 10h38, « 1 + regle »). Sens : une livraison qui change ce que le lecteur unique des cours
+    # mesure sur un témoin figé (la nature des trous, le référentiel, les identités, le lecteur lui-même) part avec
+    # son manifeste remesuré, sinon elle est refusée ici, avant le dépôt. Raison : le 10-12-2026, la table des causes
+    # des séances sans cours a été remplie à 23h17 (A-1386 ②) après le gel du témoin des 20 ans à 17h47 ; le
+    # manifeste disait 32 séances « NON DÉCIDÉE » que le lecteur classait désormais ; ce garde-fou est passé vert
+    # après la fusion, et rien n'a rougi avant l'épreuve longue VingtAns (P5), une nuit plus tard. Le contrôle est
+    # programmes/CONTROLER_LES_MANIFESTES.py, appelé tel quel (R-708). Un contrôle qui ne peut pas tourner refuse
+    # (R-734).
+    _racm = os.path.dirname(os.path.dirname(os.path.abspath(chemin)))
+    try:
+        import importlib.util as _ium
+        _spec_m = _ium.spec_from_file_location(
+            "controler_les_manifestes_du_garde_fou", os.path.join(_racm, "programmes", "CONTROLER_LES_MANIFESTES.py"))
+        _mod_m = _ium.module_from_spec(_spec_m)
+        _spec_m.loader.exec_module(_mod_m)
+        _perimes, _errm = _mod_m.manifestes_perimes(_racm)[0], None
+    except Exception as _e:
+        _perimes, _errm = None, f"{type(_e).__name__} : {_e}"
+    if _errm:
+        refus.append(f"MANIFESTES DES TÉMOINS FIGÉS NON MESURÉS (R-734, R-118) — {_errm}")
+    elif _perimes:
+        refus.append(" · ".join(_perimes[:3]) + (f" … et {len(_perimes)-3} autre(s)" if len(_perimes) > 3 else ""))
+
     # ⑤ R-755 ② ET ③ — 30-09-2026 (A-494, décision de Jean-Luc du 29-09 à 09h36).
     # ② Tout programme dont le CODE diffère de la version officielle est vérifié par
     #   au moins une épreuve de tests/. ③ Quand la livraison modifie un programme, le
