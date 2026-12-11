@@ -233,6 +233,68 @@ def tronquer_un_csv(chemin, coupure, fin):
     return retirees
 
 
+def tronquer_un_json(chemin, coupure, fin):
+    """Retire d'un fichier JSON les enregistrements datés de [coupure, fin] ; rend le nombre retiré (0 : intact).
+
+    ① RÔLE — Arrêter le monde aussi dans les données JSON (PA-2). ② CONTEXTE D'APPEL — `tronquer_le_monde`, pour chaque
+    fichier qui n'est pas un CSV. ③ ENTRÉE — un chemin, la coupure, la fin des années d'examen. ④ CONDITIONS D'ENTRÉE —
+    —. ⑤ SORTIE — UNE valeur : un entier. [rend: 1] ⑥ TRAITEMENT — ① un fichier de moins de 50 Mo dont le premier signe
+    non blanc est « { » ou « [ », lu en JSON (sinon 0) · ② dans toute liste, à toute profondeur, un élément est un
+    ENREGISTREMENT DATÉ s'il est une liste dont le premier champ est une date AAAA-MM-JJ, ou un dictionnaire dont la
+    clé « date » en est une ; il est retiré si sa date tombe dans [coupure, fin] · ③ réécrit seulement si un
+    enregistrement a été retiré. ⑦ UNITÉ — enregistrements. ⑧ POURQUOI — PA-2 du relu préparatoire de Cowork
+    (11-12-2026) : la garde des lectures, jugeant désormais les fichiers par leur contenu, a vu la petite tranche
+    0/315 lire donnees/sources_yahoo/evenements.json avec 5 dates des années d'examen (divisions d'actions, par exemple
+    Dassault Systèmes le 2021-07-07) : une information des 30 % que la copie n'avait pas retirée, parce que
+    `tronquer_le_monde` ne tronquait que les CSV. La propriété (« un enregistrement daté dans la zone ») vaut pour
+    tout JSON, sans liste de fichiers. ⑨ CE QUI CLOCHE — Une date simple dans une liste (une liste de séances en
+    texte, comme le manque figé) n'est pas un enregistrement : elle n'est pas retirée (le manque figé, déclaré par son
+    empreinte, est refait à part par `refiger_le_manque`) ; la garde la verrait si elle était lue. Le fichier réécrit
+    perd sa mise en forme d'origine (copie jetable). ⑩ EFFET — réécrit le fichier de la copie. ⑪ TERMINAISON — rend la
+    main. [sort: non]"""
+    try:
+        if os.path.getsize(chemin) > 50 * 2 ** 20:
+            return 0
+        with open(chemin, "rb") as f:
+            tete = f.read(64).lstrip()
+        if not tete[:1] in (b"{", b"["):
+            return 0
+        donnee = json.load(open(chemin, encoding="utf-8"))
+    except (OSError, ValueError, UnicodeDecodeError):
+        return 0
+    retires = [0]
+
+    def date_de(x):
+        """La date d'un enregistrement, ou None. ① RÔLE — reconnaître un enregistrement daté. ② CONTEXTE D'APPEL —
+        `nettoyer`. ③ ENTRÉE — un élément de liste. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1]
+        ⑥ TRAITEMENT — premier champ d'une liste, ou clé « date ». ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction.
+        ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+        v = x[0] if isinstance(x, list) and x else (x.get("date") if isinstance(x, dict) else None)
+        return v[:10] if isinstance(v, str) and DATE.match(v[:10]) else None
+
+    def nettoyer(x):
+        """Parcourt et retire. ① RÔLE — la troncature. ② CONTEXTE D'APPEL — `tronquer_un_json`. ③ ENTRÉE — une valeur
+        JSON. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la valeur nettoyée. [rend: 1] ⑥ TRAITEMENT —
+        récursif. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — compte les retraits.
+        ⑪ TERMINAISON — profondeur finie du JSON. [sort: non]"""
+        if isinstance(x, dict):
+            return {k: nettoyer(v) for k, v in x.items()}
+        if isinstance(x, list):
+            garde = []
+            for e in x:
+                d = date_de(e)
+                if d is not None and coupure <= d <= fin:
+                    retires[0] += 1
+                    continue
+                garde.append(nettoyer(e))
+            return garde
+        return x
+    neuf = nettoyer(donnee)
+    if retires[0]:
+        json.dump(neuf, open(chemin, "w", encoding="utf-8"), ensure_ascii=False)
+    return retires[0]
+
+
 def tronquer_le_monde(copie, coupure, fin, epargner=()):
     """Tronque à la coupure tout CSV daté de la copie qui touche [coupure, fin] ; rend {chemin relatif : lignes
     retirées}.
@@ -249,13 +311,12 @@ def tronquer_le_monde(copie, coupure, fin, epargner=()):
     for d, sous, fichiers in os.walk(copie):
         sous[:] = [x for x in sous if not x.startswith("CHAINE_") and x != ".git"]
         for f in fichiers:
-            if not f.lower().endswith(".csv"):
-                continue
             p = os.path.join(d, f)
             rel = os.path.relpath(p, copie).replace(os.sep, "/")
             if rel in epargner or os.path.islink(p):
                 continue
-            n = tronquer_un_csv(p, coupure, fin)
+            # PA-2 (11-12-2026) : un fichier JSON daté est tronqué lui aussi, reconnu par son CONTENU (`tronquer_un_json`)
+            n = tronquer_un_csv(p, coupure, fin) if f.lower().endswith(".csv") else tronquer_un_json(p, coupure, fin)
             if n:
                 faits[rel] = n
     return faits
@@ -613,6 +674,93 @@ def lire_le_journal(journal):
     return rendu
 
 
+CODE_PYTHON = (".py", ".pyc", ".pyo", ".so", ".pth")
+
+
+def est_du_code(chemin):
+    """Dit si un chemin ouvert est du code Python (programme, module compilé, bibliothèque), jamais une donnée.
+
+    ① RÔLE — Écarter le code de la garde des lectures. ② CONTEXTE D'APPEL — `garde_des_lectures`. ③ ENTRÉE — un
+    chemin. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT — extension de code
+    (CODE_PYTHON), ou chemin sous un dossier « site-packages » / « dist-packages » / « __pycache__ ». ⑦ UNITÉ — —.
+    ⑧ POURQUOI — PA-2 (11-12-2026) : la garde juge désormais toute donnée lue, quel que soit son format ; le code ne
+    porte pas de séance. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    c = chemin.lower()
+    return c.endswith(CODE_PYTHON) or any(x in c for x in ("site-packages", "dist-packages", "__pycache__"))
+
+
+def dates_lues(chemin, debut, fin):
+    """Rend (dates dans [début, fin], plus grande date, forme) d'un fichier de données, QUEL QUE SOIT son format, ou None.
+
+    ① RÔLE — Le jugement par le CONTENU d'un fichier lu par la chaîne (PA-2).
+    ② CONTEXTE D'APPEL — `garde_des_lectures` ; l'épreuve des gardes (`epreuves`, S13 et S14).
+    ③ ENTRÉE — un chemin, le début et la fin de la zone comptée (AAAA-MM-JJ).
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : None (aucune date lisible : prose, binaire, CSV sans colonne date) ou un triplet (entier,
+      texte ou None, forme parmi « csv », « csv.gz », « json », « json.gz »). [rend: 1]
+    ⑥ TRAITEMENT — ① les octets ; décompressés s'ils commencent par la signature gzip (1f 8b), quelle que soit
+      l'extension · ② en CSV à colonne « date » : `dates_au_dela` (la même règle qu'avant, sur le texte décompressé) ·
+      ③ sinon en JSON : toute chaîne qui EST une date AAAA-MM-JJ (ou commence par elle suivie de « T » ou d'un blanc),
+      à toute profondeur, compte · ④ sinon None.
+    ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — PA-2 du relu préparatoire de Cowork (11-12-2026, IMPORTANT) : la garde ne retenait que les chemins
+      finissant par « .csv » ; des cours des années d'examen lus en JSON ou en .csv.gz la laissaient VERTE (prouvé par
+      Cowork sur des fichiers fabriqués ; le dépôt porte des cours bruts Yahoo en JSON sous
+      donnees/sources_francfort/bruts_yahoo_24-10-2026/). La répétition à blanc (A-1380 ②, R-770) ne doit lire AUCUNE
+      séance des 30 % : une lecture non vue « userait » le regard unique d'IND-001-RETEST sans le dire. Juger par le
+      contenu est une propriété : renommer un fichier ne change pas l'avis.
+    ⑨ CE QUI CLOCHE — Un texte libre (Markdown du REGISTRE, notes) n'est pas jugé : il porte des dates de décisions,
+      pas des séances, et le juger ferait rougir la règle elle-même. Un format binaire autre que gzip (numpy, pickle)
+      n'est pas jugé non plus. `tronquer_le_monde` ne tronque toujours que les CSV : un JSON ou un .csv.gz daté des
+      30 % et LU fait rougir la garde (alarme juste), sans être retiré de la copie.
+    ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    import gzip as _gz
+    import io as _io
+    try:
+        octets = open(chemin, "rb").read()
+    except OSError:
+        return None
+    comprime = octets[:2] == b"\x1f\x8b"
+    if comprime:
+        try:
+            octets = _gz.decompress(octets)
+        except (OSError, EOFError):
+            return None
+    try:
+        texte = octets.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+    try:
+        r = csv.reader(_io.StringIO(texte, newline=""))
+        i = colonne_date(next(r, None))
+        if i is not None:
+            n, mx = 0, None
+            for ligne in r:
+                d = ligne[i][:10] if len(ligne) > i else ""
+                if DATE.match(d):
+                    mx = d if mx is None or d > mx else mx
+                    n += debut <= d <= fin
+            return n, mx, "csv.gz" if comprime else "csv"
+    except csv.Error:
+        pass
+    try:
+        donnee = json.loads(texte)
+    except ValueError:
+        return None
+    n, mx, pile = 0, None, [donnee]
+    while pile:
+        x = pile.pop()
+        if isinstance(x, dict):
+            pile.extend(x.values())
+        elif isinstance(x, list):
+            pile.extend(x)
+        elif isinstance(x, str) and re.match(r"^\d{4}-\d{2}-\d{2}([T ]|$)", x):
+            d = x[:10]
+            mx = d if mx is None or d > mx else mx
+            n += debut <= d <= fin
+    return (n, mx, "json.gz" if comprime else "json") if mx is not None else None
+
+
 def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
     """Juge le journal : rend (état, lignes), état ∈ {"VERT", "ROUGE", "IMPOSSIBLE"}.
 
@@ -640,26 +788,35 @@ def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
                         (re.match(r"^-[A-Za-z]+$", a) and any(c in a[1:] for c in "IES"))]
             if aveugles:
                 rouges.append("processus Python lancé hors d'atteinte du crochet %s : %s" % (aveugles, e.get("a")[:6]))
-    vus = sorted({e["p"] for e in entrees if e.get("e") == "OUVRE" and str(e.get("p", "")).lower().endswith(".csv")})
-    dates, sans = 0, 0
+    # PA-2 (11-12-2026) : TOUT fichier de données ouvert est jugé PAR SON CONTENU (`dates_lues`), jamais par son
+    # extension ; seul le code (programmes Python, bibliothèques) est laissé
+    # une ouverture en ÉCRITURE seule (mode sans « r » ni « + », par exemple un fichier « .en_cours » renommé ensuite)
+    # n'est pas une lecture ; le mode est noté par le crochet (« m »)
+    vus = sorted({e["p"] for e in entrees if e.get("e") == "OUVRE" and not est_du_code(str(e.get("p", "")))
+                  and not (isinstance(e.get("m"), str) and "r" not in e["m"] and "+" not in e["m"])})
+    dates, sans, formes = 0, 0, {}
     for p in vus:
         reel = os.path.realpath(p)
-        if not (reel == copie or reel.startswith(copie + os.sep)):
+        dedans = reel == copie or reel.startswith(copie + os.sep)
+        if not dedans and not str(p).lower().endswith(".csv"):
+            continue        # hors de la copie, seul un CSV était jugé : les autres lectures du système restent hors
+        if not dedans:
             rouges.append("CSV lu HORS de la copie : %s" % p)
             continue
         if not os.path.isfile(reel):
-            rouges.append("CSV lu puis disparu (non jugeable) : %s" % os.path.relpath(reel, copie))
+            rouges.append("fichier lu puis disparu (non jugeable) : %s" % os.path.relpath(reel, copie))
             continue
-        m = dates_au_dela(reel, frontiere, fin)
+        m = dates_lues(reel, frontiere, fin)
         if m is None:
             sans += 1
             continue
         dates += 1
+        formes[m[2]] = formes.get(m[2], 0) + 1
         if m[0]:
-            rouges.append("CSV lu avec %d ligne(s) datée(s) dans les années d'examen %s..%s : %s"
-                          % (m[0], frontiere, fin, os.path.relpath(reel, copie)))
-    lignes = ["%d processus Python notés · %d CSV distincts lus (%d à colonne date, %d sans) · années d'examen %s..%s"
-              % (len(debuts), len(vus), dates, sans, frontiere, fin)]
+            rouges.append("fichier lu (%s) avec %d date(s) dans les années d'examen %s..%s : %s"
+                          % (m[2], m[0], frontiere, fin, os.path.relpath(reel, copie)))
+    lignes = ["%d processus Python notés · %d fichiers de données distincts lus (%d datés %s, %d sans date) · années "
+              "d'examen %s..%s" % (len(debuts), len(vus), dates, formes, sans, frontiere, fin)]
     return ("ROUGE" if rouges else "VERT"), lignes + rouges
 
 
@@ -1084,6 +1241,20 @@ def epreuves(racine):
                 csv.writer(h, lineterminator="\n").writerow(ligne)
             attendre(nom, juger([pose]), attendu, "ligne datée %s" % jour)
             os.remove(pose)
+        # S13, S14 (PA-2, 11-12-2026) : la même ligne datée de la frontière exacte, lue en JSON puis en CSV
+        # COMPRESSÉ sous un nom sans extension parlante → ROUGE ; témoin S13t : un JSON daté de la veille → VERT
+        import gzip as _gz
+        for nom, nom_f, octets, attendu in (
+                ("S13 une séance de la frontière lue en JSON", "SABOTAGE_COURS.json",
+                 json.dumps({"ALO": [{"date": f, "close": 1.0}]}).encode(), "ROUGE"),
+                ("S13t témoin : la même en JSON, à la dernière séance avant la frontière", "SABOTAGE_COURS.json",
+                 json.dumps({"ALO": [{"date": derniere[i_date][:10], "close": 1.0}]}).encode(), "VERT"),
+                ("S14 une séance de la frontière lue en CSV compressé (nom sans extension)", "SABOTAGE_COURS.donnees",
+                 _gz.compress(("date,close\n%s,1.0\n" % f).encode()), "ROUGE")):
+            pose = os.path.join(os.path.dirname(t_copie), nom_f)
+            open(pose, "wb").write(octets)
+            attendre(nom, juger([pose]), attendu)
+            os.remove(pose)
         # S11 : un fichier NON TRONQUÉ par la préparation (paramètre `epargner` de `tronquer_le_monde`, réservé aux
         # sabotages) sur un petit monde de deux vrais fichiers datés : la mesure de P2 doit le trouver, et lui seul ;
         # témoin sans `epargner` : elle ne trouve rien.
@@ -1100,6 +1271,21 @@ def epreuves(racine):
                              for d, _s, fs in os.walk(mini) for x in fs
                              if (dates_au_dela(os.path.join(d, x), f, fin) or (0,))[0])
             attendre(nom, trouves, attendu)
+            shutil.rmtree(mini, ignore_errors=True)
+        # S15 (PA-2, 11-12-2026) : le VRAI donnees/sources_yahoo/evenements.json (divisions datées, dont 5 dans les
+        # années d'examen, vues par la garde sur la tranche 0/315) — tronqué par `tronquer_le_monde`, plus aucune date
+        # de la zone ; épargné (sabotage), ses dates restent ; R-732 : une vraie donnée
+        for nom, epargne, attendu in (("S15t le vrai evenements.json tronqué : plus aucune date des années d'examen", (), 0),
+                                      ("S15 evenements.json épargné : ses dates des années d'examen restent",
+                                       ("donnees/sources_yahoo/evenements.json",), "plus de 0")):
+            mini = tempfile.mkdtemp(dir=base)
+            rel = "donnees/sources_yahoo/evenements.json"
+            os.makedirs(os.path.join(mini, os.path.dirname(rel)), exist_ok=True)
+            shutil.copyfile(os.path.join(racine, rel), os.path.join(mini, rel))
+            tronquer_le_monde(mini, cp, fin, epargne)
+            m = dates_lues(os.path.join(mini, rel), f, fin)
+            n = m[0] if m else 0
+            attendre(nom, n if attendu == 0 else ("plus de 0" if n > 0 else 0), attendu, "%d date(s) dans %s..%s" % (n, f, fin))
             shutil.rmtree(mini, ignore_errors=True)
     except Impossible as e:
         print("CONTRÔLE IMPOSSIBLE (R-734) : %s" % e)

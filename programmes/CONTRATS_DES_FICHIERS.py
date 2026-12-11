@@ -2094,6 +2094,11 @@ VERDICT = [
     "seuil_de_preuve",            # le nombre 0,05 ÷ k, calculé avec la valeur LUE dans la table de la loi
     "controles",                  # {clé de CONTROLES_DU_VERDICT : objet CONTROLE_DU_VERDICT}
     "affichages",                 # {clé de AFFICHAGES_DU_VERDICT : objet AFFICHAGE_DU_VERDICT} — ne décide jamais
+    "lignes_de_la_composition",   # A-1394 (Jean-Luc, 11-12-2026 à 12h20, « 1 avec documentation en autoportant total
+                                  # partout ou il faut ») : liste de textes, vide pour une fiche à univers écrit ; pour
+                                  # une fiche « composition du jour », la ligne de la garde M (avec « <société> écartée
+                                  # (A-410) », A-1383) et la ligne du test « en supposant le pire » (A-1388) — le verdict
+                                  # de l'examen final les porte comme celui du réglage ; ne décide jamais
     "empreinte_code_juge",        # l'empreinte du code du juge qui a rendu ce verdict
     "preenregistrement",          # le nom de l'entrée PREENREGISTREMENT du registre des essais qui a produit les chiffres
 ]
@@ -4550,6 +4555,9 @@ def _ecarts_d_un_verdict(nom, v):
         ecarts += _ecarts_de_cles(f"{nom}, k", "K_DU_VERDICT", list(k), K_DU_VERDICT)
         if k.get("compte") not in COMPTES_DE_K:
             ecarts.append(f"{nom}, k : compte « {k.get('compte')} » HORS CONTRAT COMPTES_DE_K")
+    lc = v.get("lignes_de_la_composition")
+    if not (isinstance(lc, list) and all(isinstance(x, str) for x in lc)):
+        ecarts.append(f"{nom} : lignes_de_la_composition n'est pas une liste de textes (A-1394)")
     controles = v.get("controles")
     if not isinstance(controles, dict):
         ecarts.append(f"{nom} : controles n'est pas un objet")

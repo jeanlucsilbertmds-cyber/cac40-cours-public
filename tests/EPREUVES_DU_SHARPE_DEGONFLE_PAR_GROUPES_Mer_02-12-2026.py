@@ -19,7 +19,7 @@ dans sa colonne historique « dsr_auteurs » (etudes/R505_V2/preuves/B1/T0.txt �
 devienne une copie d'A-1239), et que chaque sabotage les fait rougir. Depuis le 11-12-2026 (A-1395, décision de
 Jean-Luc à 13h00), le banc n'écrit plus de colonne « dsr_auteurs » : c'était une copie de « dsr_a1239 », et la sonde
 d'E2 la lisait — E2 comparait donc le calcul des auteurs à une copie du calcul A-1239. La sonde lit désormais le
-résultat du calcul des auteurs lui-même, avant que la variable soit réécrasée.
+résultat du calcul des auteurs lui-même, avant que la variable soit réécrasée — E12 le prouve (sabotage S29).
 
 ① RÔLE — Éprouver le calcul du contrôle 1 à la façon des auteurs.
 ② CONTEXTE D'APPEL — À la main ou par GitHub (code « ShB1 » de tests/LANCEMENT_DES_EPREUVES.json) :
@@ -55,7 +55,10 @@ résultat du calcul des auteurs lui-même, avant que la variable soit réécras�
   Bonferroni (chaque version seule), jamais d'erreur, la méthode toujours dite · E10 (lot ONC-REPLI) la méthode et sa
   raison montent jusqu'au détail du contrôle 1 de la grille ; une méthode fausse ou un repli muet → INCONNU · E11
   (A-1385, points du superviseur R-759 du 10-12-2026) T, qui fait V = 1/(T − 1), est la longueur de la série jugée :
-  une série de groupe d'une autre longueur → refus nommé (sabotage S27) ; T jamais pris sur une série de groupe (S28).
+  une série de groupe d'une autre longueur → refus nommé (sabotage S27) ; T jamais pris sur une série de groupe (S28) ·
+  E12 (défaut D2 du RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) la sonde relève le calcul des auteurs sur une idée B2
+  FABRIQUÉE où les deux N diffèrent (4 contre 3) ; sabotage S29 : la sonde remise après le réécrasement par A-1239,
+  qu'E2 ne voit pas (N égaux sur B1 → probabilités égales au bit depuis A-1385).
 ⑦ UNITÉ — Rendements : fractions par séance ; Sharpe par séance ; probabilités : fractions.
 ⑧ POURQUOI — R-731 et R-740 : une épreuve par propriété, un cas réel (R-732), des sabotages qui doivent rougir.
 ⑨ CE QUI CLOCHE — ① MESURÉ : dans les 320 idées de B1, chaque idée forme UN SEUL groupe ; E2 n'éprouve donc que le
@@ -78,6 +81,10 @@ import tempfile
 import types
 
 IDEE_LOCALE = 20550202        # l'idée de B1 la plus courte qui porte des PASSE et des BLOQUE (25 s au banc)
+# E12 (défaut D2 du RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : une idée du banc B2 dans un monde RÉDUIT, où le N des
+# auteurs et le N d'A-1239 DIFFÈRENT (mesuré le 11-12-2026 : 124 versions jugées, toutes à n_auteurs 4 / n_a1239 3,
+# 51 s) ; la même que IDEE_REDUITE de tests/EPREUVES_DU_BANC_B2_A_PLUSIEURS_GROUPES_Mer_02-12-2026.py
+IDEE_A_N_DIFFERENTS = (20261203, 0.6, 0.0)   # graine, talent, dérive
 B1 = "etudes/R505_V2/preuves/B1"
 SEUILS = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
 
@@ -140,6 +147,34 @@ SABOTAGES = {
     "S17_banc_hors_ONC": ("programmes/BANC_DES_STRATEGIES_SIMULEES.py",
                           "            groupes = CE.grouper_les_versions_semblables(env, gains70, None)   # ONC, plafond du juge\n",
                           "            groupes = [sorted(env)]\n", True),
+    # défaut D2 (RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : la ligne « n_auteurs », ancre de la sonde, remise APRÈS
+    # le réécrasement de `m` par le calcul A-1239 — la sonde relève alors la probabilité d'A-1239 (l'ancien défaut
+    # PC-3). E2 reste vert (N égaux sur B1, A-1385 : probabilités égales au bit) ; E12, à N différents, doit rougir.
+    "S29_sonde_apres_le_reecrasement_A1239": (
+        "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+        '                j["n_auteurs"] = None if m is None else m["nombre_d_essais"]\n'
+        '                # A-1239 : N sur toutes les versions jouées, les membres non envoyés comptés sans série ; V = 1/(T − 1)\n'
+        '                # (A-1385), qui ne dépend plus des séries des groupes\n'
+        '                if groupes_tous is None:\n'
+        '                    m = None\n'
+        '                else:\n'
+        '                    _e = set(env)\n'
+        '                    m, r = J.mesurer_le_sharpe_degonfle_par_groupes(\n'
+        '                        pv["r30"], [[par_version[x]["r30"] for x in g if x in _e] for g in groupes_tous],\n'
+        '                        versions_envoyees=N, membres_sans_serie=[sum(1 for x in g if x not in _e) for g in groupes_tous])\n'
+        '                j[N_DU_CALCUL[CALCUL_EN_VIGUEUR]] = None if m is None else m["nombre_d_essais"]   # « n_a1239 »\n',
+        '                # A-1239 : N sur toutes les versions jouées, les membres non envoyés comptés sans série ; V = 1/(T − 1)\n'
+        '                # (A-1385), qui ne dépend plus des séries des groupes\n'
+        '                if groupes_tous is None:\n'
+        '                    m = None\n'
+        '                else:\n'
+        '                    _e = set(env)\n'
+        '                    m, r = J.mesurer_le_sharpe_degonfle_par_groupes(\n'
+        '                        pv["r30"], [[par_version[x]["r30"] for x in g if x in _e] for g in groupes_tous],\n'
+        '                        versions_envoyees=N, membres_sans_serie=[sum(1 for x in g if x not in _e) for g in groupes_tous])\n'
+        '                j[N_DU_CALCUL[CALCUL_EN_VIGUEUR]] = None if m is None else m["nombre_d_essais"]   # « n_a1239 »\n'
+        '                j["n_auteurs"] = None if m is None else m["nombre_d_essais"]\n',
+        True),
     "S7_groupes_partiels_acceptes": ("programmes/MODULE_SHARPE_DEGONFLE.py", "    if couvertes != versions_envoyees:\n",
                                      "    if False:\n", False),
     # ancre recalée le 10-12-2026 (A-1385) : depuis le lot R3B (03-12-2026, d769f6afe) l'appel du mesureur porte
@@ -1067,8 +1102,48 @@ def e2(racine, idees, SD, CE, J):
         del r
 
 
+def e12(racine, J):
+    """E12 — Défaut D2 (RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : la sonde relève bien le calcul DES AUTEURS, et non
+    celui d'A-1239, sur une idée où les deux N DIFFÈRENT.
+    ① RÔLE — mordre le déplacement de la sonde, qu'E2 ne voit pas · ② `suite_rapide` (avec E2) · ③ racine, J ·
+    ④ celles de `banc_sonde` · ⑤ aucune [rend: 0] · ⑥ jouer IDEE_A_N_DIFFERENTS au banc B2 sondé, dans le monde réduit
+    des épreuves du banc B2 (mêmes réglages que leur `reduire`) ; compter les versions jugées où « n_auteurs » ≠
+    « n_a1239 » (il en faut au moins une, sinon le cas ne distingue rien et rougit) ; pour chaque version relevée par la
+    sonde, refaire la probabilité des auteurs par `J.mesurer_le_sharpe_degonfle_par_groupes` sur les groupes du banc et
+    exiger l'égalité EXACTE · ⑦ fractions · ⑧ depuis A-1385 (V = 1/(T − 1)), les probabilités des auteurs et d'A-1239
+    coïncident au bit quand les N sont égaux, ce qui est le cas de toutes les idées de B1 : E2 reste vert si la sonde lit
+    A-1239 (Cowork l'a mesuré : « VERT E2 idée 20550202 … conforme »). Ici N vaut 4 pour les auteurs et 3 pour A-1239 :
+    une sonde déplacée rend une autre probabilité · ⑨ l'idée est FABRIQUÉE (monde réduit), pas une idée publiée ;
+    environ 50 s · ⑩ imprime · ⑪ rend. [sort: non]"""
+    banc = banc_sonde(racine)
+    banc.N_SEANCES, banc.N_VALEURS_B2, banc.VALEURS_PAR_FAMILLE_B2, banc.SIGNAUX_PAR_VALEUR_B2 = 1400, 16, 4, 50
+    banc.FAMILLES_PAR_IDEE_B2 = (3,)
+    M = banc._charger(racine)
+    S = banc.lire_les_seuils_du_banc(racine, M)
+    g, t, dr = IDEE_A_N_DIFFERENTS
+    del banc._SONDE[:]
+    r = banc.jouer_une_idee(racine, M, S, g, t, dr, banc="B2")
+    jugees = [j for res in r["par_largeur"].values() for j in res["juge"].values()]
+    n_diff = sum(1 for j in jugees if j["n_auteurs"] != j["n_a1239"])
+    groupes_par_L = {x[1]: x for x in banc._SONDE if x[0] == "groupes"}
+    n, ecarts = 0, []
+    for x in banc._SONDE:
+        if x[0] != "dsr":
+            continue
+        _, L, i, p_banc, e_banc = x
+        _, _, env, gr_banc, r30, g70, j70 = groupes_par_L[L]
+        m, _r = J.mesurer_le_sharpe_degonfle_par_groupes(r30[i], [[r30[v] for v in grp] for grp in gr_banc],
+                                                         versions_envoyees=len(env))
+        n += 1
+        if (None if m is None else m["sharpe_degonfle"]) != p_banc:
+            ecarts.append((L, i, p_banc, None if m is None else m["sharpe_degonfle"]))
+    ok("E12 idée B2 %d à N différents : la sonde relève le calcul des auteurs, au bit (%d versions jugées, %d à "
+       "n_auteurs ≠ n_a1239, %d relevées)" % (g, len(jugees), n_diff, n),
+       n_diff > 0 and n == len(jugees) and not ecarts, {"ecarts": ecarts[:2], "nb": len(ecarts)})
+
+
 def suite_rapide(racine, avec_b1):
-    """E1, E3, E4, E5, et E2 sur l'idée locale si demandé.
+    """E1, E3 à E11, et E2 sur l'idée locale et E12 (idée B2 à N différents) si demandé.
     ① RÔLE — la suite · ② `main` · ③ racine, booléen · ④ — · ⑤ UNE valeur : le code (0, 1, 2) [rend: 1] ·
     ⑥ enchaîner ; une donnée manquante → 2 · ⑦ — · ⑧ R-734 · ⑨ — · ⑩ imprime · ⑪ rend. [sort: non]"""
     try:
@@ -1078,6 +1153,7 @@ def suite_rapide(racine, avec_b1):
                   ("E9", lambda: e9(CE)), ("E10", lambda: e10(racine, J)), ("E11", lambda: e11(SD, J))]
         if avec_b1:
             etapes.append(("E2", lambda: e2(racine, [IDEE_LOCALE], SD, CE, J)))
+            etapes.append(("E12", lambda: e12(racine, J)))   # défaut D2 : la sonde, à N différents
         for nom, f in etapes:
             try:
                 f()
@@ -1181,7 +1257,14 @@ def main(argv):
             # pas le contrôle 1, rien n'y est à reproduire
             # (graine, talent, dérive, case) depuis le lot E4-2 : le dépaquetage à trois valeurs rendait le code 2 en
             # 0 s sur GitHub (ShB1, passage 48785619870, 11-12-2026, « too many values to unpack (expected 3) »)
-            graines = [idee[0] for idee in banc.tranche_des_idees(320, k, n)
+            tranche = banc.tranche_des_idees(320, k, n)
+            # P3 (RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : une graine absente de B1 est une donnée manquante —
+            # code 2, « non jugé » (R-734), jamais une KeyError rendue en code 1 (« rouge »)
+            absentes = [idee[0] for idee in tranche if idee[0] not in ref]
+            if absentes:
+                raise FileNotFoundError("%d graine(s) de la tranche absente(s) de %s : %r" % (len(absentes), B1,
+                                                                                           absentes[:5]))
+            graines = [idee[0] for idee in tranche
                        if any(r["juge"] for r in ref[idee[0]]["par_largeur"].values())]
             print("REPRODUCTION DE B1 : tranche %d/%d, %d idée(s) jugée(s)" % (k, n, len(graines)), flush=True)
             e2(racine, graines, SD, CE, J)

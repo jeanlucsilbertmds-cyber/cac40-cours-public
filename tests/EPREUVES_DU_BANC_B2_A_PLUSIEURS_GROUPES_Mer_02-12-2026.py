@@ -23,7 +23,9 @@ vérifient une PROPRIÉTÉ chacune ; `--saboter` fausse ce que chacune teste et 
   référence du calibrage est lue au fichier REFK (vraie ligne, R-732) · E5 la ligne de commande (banc inconnu → 2 ;
   assemblage d'une idée à N = 1 → 1). Sabotages : S1 « jours permis ignorés » (E2) · S2 « N forcé à 1 » dans
   MODULE_SHARPE_DEGONFLE (E3) · S3 « verdict toujours AGIT » (E4) · S4 « référence écrite en dur » (E4) · E6 (A-1395) les vraies preuves B2 T0 à T3, sans
-  « dsr_a1239 », font REFUSER l'assemblage (B2 et B1) · S5 « colonne absente comptée non PASSE » (E6).
+  « dsr_a1239 », font REFUSER l'assemblage (B2 et B1) · S5 « colonne absente comptée non PASSE » (E6) · E7 (défaut
+  D3, 11-12-2026) le verdict lit le N du calcul affiché (« n_a1239 ») quand les deux N diffèrent · S6 « verdict calculé
+  sur n_auteurs » (E7).
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731 (épreuves avec sabotages), R-732 (un cas tiré d'un vrai fichier), R-734 (un contrôle qui n'a pas
   pu tourner ne rend pas 0).
@@ -125,7 +127,7 @@ def e4(B, idee, racine):
     plat = copy.deepcopy(idee)
     for res in plat["par_largeur"].values():
         for j in res["juge"].values():
-            j["n_auteurs"] = 1
+            j[B.N_DU_CALCUL[B.CALCUL_EN_VIGUEUR]] = 1   # le N du calcul affiché (défaut D3, 11-12-2026)
     texte1, agit1 = B.assembler_b2([plat], racine)
     with open(os.path.join(racine, B.REFERENCE_DU_CALIBRAGE), encoding="utf-8") as f:
         ref = json.load(f)["references"]
@@ -151,7 +153,7 @@ def e5(racine, idee):
     plat = copy.deepcopy(dict(idee, pbo_seuils={"registre": 0.30, "attente": 0.05}))
     for res in plat["par_largeur"].values():
         for j in res["juge"].values():
-            j["n_auteurs"] = 1
+            j["n_auteurs"] = j["n_a1239"] = 1   # les deux N à 1 : le verdict N'AGIT PAS quel que soit celui qu'il lit
     with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
         f.write("IDEE " + json.dumps(plat, ensure_ascii=False) + "\n")
     try:
@@ -187,14 +189,40 @@ def e6(B, racine):
                                                                           texte.splitlines()[1][:120] if "\n" in texte else texte[:120]))
 
 
+def e7(B, idee, racine):
+    """E7 — Défaut D3 (RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : le verdict « LE DÉGONFLAGE AGIT-IL ? » porte sur le
+    N du calcul AFFICHÉ (« n_a1239 », A-1239), pas sur celui des auteurs (« n_auteurs »).
+    ① verdict et colonne parlent du même calcul · ② `toutes` · ③ module, idée de E3, racine · ④ idée de E3 · ⑤ UNE
+    valeur [rend: 1] · ⑥ deux copies de l'idée où les deux N DIFFÈRENT : a) n_auteurs = 1, n_a1239 = 7 partout → AGIT ;
+    b) n_auteurs = 7, n_a1239 = 1 partout → N'AGIT PAS ; et la ligne 2 du tableau nomme « n_a1239 » · ⑦ — · ⑧ R-708 :
+    lu sur n_auteurs, le verdict certifiait une colonne qu'il ne mesurait pas ; depuis A-1385 les deux probabilités
+    coïncident quand les N sont égaux, seul un cas à N différents distingue les deux · ⑨ les N sont FORGÉS (7 et 1),
+    pas joués : l'épreuve vise la lecture, pas le calcul de N (E3) · ⑩ lit la référence · ⑪ rend. [sort: non]"""
+    base = dict(idee, pbo_seuils={"registre": 0.30, "attente": 0.05})
+    def forger(n_aut, n_vig):
+        """Copie de l'idée aux deux N forcés. ① forger · ② `e7` · ③ deux entiers · ④ — · ⑤ UNE valeur [rend: 1] ·
+        ⑥ copier, écrire · ⑦ — · ⑧ — · ⑨ — · ⑩ — · ⑪ rend. [sort: non]"""
+        d = copy.deepcopy(base)
+        for res in d["par_largeur"].values():
+            for j in res["juge"].values():
+                j["n_auteurs"], j["n_a1239"] = n_aut, n_vig
+        return d
+    ta, aa = B.assembler_b2([forger(1, 7)], racine)
+    tb, ab = B.assembler_b2([forger(7, 1)], racine)
+    return ok("E7 verdict sur le N du calcul affiché (n_a1239), pas sur n_auteurs, quand les deux N diffèrent",
+              aa and "LE DÉGONFLAGE AGIT" in ta and (not ab) and "N'AGIT PAS" in tb and "« n_a1239 »" in ta,
+              "n_auteurs 1 / n_a1239 7 → agit %s ; n_auteurs 7 / n_a1239 1 → agit %s" % (aa, ab))
+
+
 def toutes(B, racine, M, S):
-    """Joue E1 à E5. ① ensemble · ② `main`, `saboter` · ③ module, racine, modules, seuils · ④ — · ⑤ UNE valeur :
+    """Joue E1 à E7. ① ensemble · ② `main`, `saboter` · ③ module, racine, modules, seuils · ④ — · ⑤ UNE valeur :
     {épreuve : verdict} [rend: 1] · ⑥ dans l'ordre · ⑦ — · ⑧ — · ⑨ — · ⑩ — · ⑪ rend. [sort: non]"""
     v = {"E1": e1(B), "E2": e2(B)}
     v["E3"], idee = e3(B, racine, M, S)
     v["E4"] = e4(B, idee, racine)
     v["E5"] = e5(racine, idee)
     v["E6"] = e6(B, racine)
+    v["E7"] = e7(B, idee, racine)
     return v
 
 
@@ -207,6 +235,8 @@ SABOTAGES = {   # nom : (module visé, texte exact, remplacement, épreuve qui d
                                    "    k_reel, v_reel = 122.0, 2450\n", "E4"),
     # A-1395 : remettre « absente = non PASSE » (ne plus compter une colonne manquante) doit faire rougir E6
     "S5_colonne_absente_comptee_non_passe": ("B", "                    if c not in j:\n", "                    if False:\n", "E6"),
+    # défaut D3 (11-12-2026) : remettre le verdict sur le N des auteurs doit faire rougir E7
+    "S6_verdict_calcule_sur_n_auteurs": ("B", "    col_n = N_DU_CALCUL[col]\n", '    col_n = "n_auteurs"\n', "E7"),
 }
 
 

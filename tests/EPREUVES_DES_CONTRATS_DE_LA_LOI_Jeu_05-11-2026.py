@@ -139,6 +139,8 @@ def verdict_etalon():
                         "sortino_et_calmar", "operations_necessaires", "origine_du_gain", "deux_probabilites",
                         "retires_par_la_purge", "jours_par_type", "nombre_d_essais",
                         "assez_de_donnees")},   # 05-12-2026 : affichage E4-4/E5-4 (A-1347)
+        # A-1394 (11-12-2026) : la ligne de la garde M et celle du test du pire (vide pour un univers écrit)
+        "lignes_de_la_composition": [],
         "empreinte_code_juge": "fedcba9876543210", "preenregistrement": "a45b3aef853ba396",
     }
 

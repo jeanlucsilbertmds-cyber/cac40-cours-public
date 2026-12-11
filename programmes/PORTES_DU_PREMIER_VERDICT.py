@@ -165,6 +165,50 @@ def _refus_du_code_juge(racine):
     return None
 
 
+
+def resultat_qui_fait_foi(racine, dans_l_histoire, git):
+    """Désigne, parmi les résultats d'une épreuve joués sur l'histoire du code jugé, celui qui fait foi.
+
+    ① RÔLE — Que la porte E5-K-CALIBRAGE-VERT juge le calibrage sur le code le PLUS PROCHE du code jugé, et non sur
+      le passage lancé le plus tard.
+    ② CONTEXTE D'APPEL — `refus_du_calibrage`, une fois ; l'épreuve
+      tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py (C3, C11).
+    ③ ENTRÉE — `racine` · `dans_l_histoire` : la liste des (numéro de passage, RESULTAT.json lu) dont le commit joué
+      (« pointe_jouee ») est HEAD ou un ancêtre de HEAD · `git` : le lanceur git de l'appelant.
+    ④ CONDITIONS D'ENTRÉE — La liste n'est pas vide ; chaque résultat porte un commit de 40 caractères.
+    ⑤ SORTIE — UNE valeur : le couple (numéro du passage qui fait foi, son résultat), un élément de `dans_l_histoire`.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① garder les commits joués qui ne sont l'ancêtre d'aucun autre commit joué de la liste (les plus
+      proches de HEAD : un passage sur un descendant l'emporte sur un passage sur son ancêtre, quel que soit l'ordre de
+      lancement) · ② pour chacun, le passage au plus grand numéro (à commit égal, le plus récent fait foi) · ③ s'il en
+      reste plusieurs (deux branches fusionnées dans HEAD), un rouge l'emporte : le passage rouge au plus grand numéro,
+      sinon le passage au plus grand numéro.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — PA-1 du relu préparatoire de Cowork (11-12-2026, IMPORTANT) : la porte prenait le plus grand NUMÉRO de
+      passage parmi les commits de l'histoire ; le numéro dit QUAND le passage a été lancé, pas QUEL code il a joué.
+      Scénario prouvé par Cowork : calibrage ROUGE sur HEAD (passage 11), puis relancé VERT sur un commit plus ancien
+      (passage 12) → la porte prenait le 12 et s'ouvrait, alors que le code qui juge avait échoué. Or k (le nombre
+      effectif d'essais calibré par l'épreuve EssaisRessemblance) entre dans le Sharpe dégonflé (contrôle 1) et dans
+      le seuil 0,05 ÷ k (contrôle 2) : une porte ouverte à tort laisserait juger avec un k non prouvé. La règle de la
+      porte (A-1371 ①, R-517 : « le calibrage de k est vert sur le code jugé ») reste la même ; seul l'ordre change.
+      Fermé par défaut : entre deux branches, un rouge ferme.
+    ⑨ CE QUI CLOCHE — DEUX DÉFINITIONS DE « LE MÊME CODE » (R-708, déclaré à la demande du superviseur R-759 du
+      11-12-2026, non unifié, QUESTION POUR JEAN-LUC dans la note) : ici, un résultat vaut pour HEAD si son commit est
+      HEAD ou un ancêtre ; `INSTALLER.meme_code` exige en plus qu'entre les deux rien de ce qui compte comme du code n'ait
+      changé. · Un passage sur un ancêtre fait foi tant qu'aucun passage n'a été joué sur un commit plus proche :
+      un code changé APRÈS ce passage n'oblige pas à rejouer (limite déjà déclarée par `refus_du_calibrage`, ⑨ (1)).
+    ⑩ EFFET — Lance git en lecture (`merge-base --is-ancestor`, une fois par paire de commits distincts).
+    ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    pointes = sorted({res["pointe_jouee"] for _p, res in dans_l_histoire})
+    proches = [p for p in pointes if not any(q != p and git(racine, "merge-base", "--is-ancestor", p, q).returncode == 0
+                                             for q in pointes)]
+    derniers = [max((x for x in dans_l_histoire if x[1]["pointe_jouee"] == p), key=lambda x: x[0]) for p in proches]
+    rouges = [x for x in derniers if type(x[1].get("code_de_sortie")) is not int or x[1].get("code_de_sortie") != 0]
+    return max(rouges or derniers, key=lambda x: x[0])
+
+
 def refus_du_calibrage(racine, git=None):
     """Rend les raisons de refuser le premier verdict au titre d'E5-K-CALIBRAGE-VERT ; [] si le calibrage de k est vert.
 
@@ -225,7 +269,7 @@ def refus_du_calibrage(racine, git=None):
             return [_refus(LIGNE_DU_CALIBRAGE, "aucun résultat GitHub de %s dans l'histoire du code jugé (HEAD %s ; "
                            "%d passage(s) de ce code au dépôt, aucun sur cette histoire) : le calibrage de k n'est "
                            "pas prouvé vert" % (code, head[:12], len(passages)))]
-        passage, res = max(dans_l_histoire, key=lambda x: x[0])
+        passage, res = resultat_qui_fait_foi(racine, dans_l_histoire, git)
         plus_recents = [p for p in illisibles if p > passage]
         if plus_recents:
             return [_refus(LIGNE_DU_CALIBRAGE, "résultat(s) de %s plus récent(s) que le passage %d, illisible(s) ou "
@@ -233,7 +277,7 @@ def refus_du_calibrage(racine, git=None):
                            % (code, passage, ", ".join(str(p) for p in plus_recents)))]
         sortie = res.get("code_de_sortie")
         if type(sortie) is not int or sortie != 0:
-            return [_refus(LIGNE_DU_CALIBRAGE, "dernier résultat de %s sur l'histoire du code jugé : passage %d, code "
+            return [_refus(LIGNE_DU_CALIBRAGE, "résultat qui fait foi de %s (le plus proche du code jugé) : passage %d, code "
                            "de sortie %r, commit %s — pas vert" % (code, passage, sortie, res["pointe_jouee"][:12]))]
         return []
     except Exception as ex:  # noqa: BLE001 — fermé par défaut : une panne refuse, jamais elle n'ouvre

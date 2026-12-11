@@ -913,6 +913,15 @@ def _preparer_le_jeu(racine, fiche, bornes):
       [sort: non]
     """
     import JOUER_LES_VERSIONS as JV     # le contrôle de couverture d'A-1076 ② vit là (R-708)
+    # A-1394 (Jean-Luc, 11-12-2026 à 12h20) : la règle du test « en supposant le pire » se lit EN PREMIER, avant le
+    # regard ; illisible pour une fiche « composition du jour » → refus, aucun regard dépensé (superviseur R-759)
+    try:
+        _regle_du_pire = JS.regle_du_pire(racine)
+    except Exception as e:  # noqa: BLE001 — une lecture impossible est une règle illisible
+        _regle_du_pire = (None, "lecture impossible (%s : %s)" % (type(e).__name__, e))
+    _refus_p = refus_du_pire_avant_le_regard(fiche, _regle_du_pire)
+    if _refus_p:
+        return None, _refus_p
     reglages, r_reglages = _reglages_du_jeu(fiche)
     if reglages is None:
         return None, r_reglages
@@ -951,7 +960,7 @@ def _preparer_le_jeu(racine, fiche, bornes):
         # par fiche (A-1387, décision de Jean-Luc du 10-12-2026 à 23h21).
         _debuts = [str(cours[v][0]["date"]) for v in univ if cours[v]]
         _fins = [str(cours[v][-1]["date"]) for v in univ if cours[v]]
-        _refus_m = ""
+        _refus_m, _l_m = "", ""
         if _debuts:
             _l_m, _refus_m = JS.garde_composition(racine, fiche, (max(min(_debuts), periode[0]), max(_fins)), None,
                                                   cours, mnemo, lecture)
@@ -962,9 +971,38 @@ def _preparer_le_jeu(racine, fiche, bornes):
             f_cours, ", ".join(inconnus))
     if _refus_m:
         return None, "GARDE M AVANT LE REGARD (A-1376) : %s" % _refus_m.strip()
+    # A-1394, superviseur R-759 du 11-12-2026 : une fiche « composition du jour » dont la règle du pire ne se lit pas est
+    # refusée AVANT le regard — aucun regard unique dépensé pour un verdict qui ne pourrait pas porter son test du pire
     return dict(reglages, f_cours=f_cours, cours=cours, lecture=lecture, mnemo=mnemo, mod_pos=mod_pos, signal=signal,
-                types_de_marche=types_de_marche, univ=univ, periode=periode,
+                types_de_marche=types_de_marche, univ=univ, periode=periode, ligne_m=_l_m, regle_du_pire=_regle_du_pire,
                 couverture={"premiere": premiere, "derniere": derniere, "seances_d_examen_lues": dedans}), ""
+
+
+def refus_du_pire_avant_le_regard(fiche, regle_lue):
+    """Rend le refus, AVANT le regard, d'une fiche « composition du jour » dont la règle du pire ne se lit pas, ou "".
+
+    ① RÔLE — Ne jamais dépenser le regard unique pour un verdict qui ne pourrait pas porter son test du pire.
+    ② CONTEXTE D'APPEL — `_preparer_le_jeu`, avant le regard ; l'épreuve tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py
+      (P16, sabotage X19).
+    ③ ENTRÉE — `fiche` : la fiche · `regle_lue` : le rendu de `JUGE_DES_STRATEGIES.regle_du_pire` (règle ou None, motif).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte du refus, ou "" (fiche à univers écrit, ou règle lue).
+      [rend: 1]
+    ⑥ TRAITEMENT — composition du jour ET règle None → « RÈGLE DU PIRE ILLISIBLE AVANT LE REGARD … ».
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1394 (décision de Jean-Luc du Ven 11-12-2026 à 12h20, « 1 avec documentation en autoportant total
+      partout ou il faut ») : le verdict de l'examen final porte le test « en supposant le pire » (A-1388). Superviseur
+      R-759 du 11-12-2026 (BLOQUANT, défaut 3) : une règle illisible n'était découverte qu'APRÈS le regard ; le regard
+      unique (les 30 % ne se regardent qu'une fois) était dépensé pour un verdict NON TRANCHÉE. Le refus avant le regard
+      ne dépense rien ; on répare la règle et on rejuge.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    if JS.est_la_composition_du_jour(fiche.get("univers", "")) and regle_lue[0] is None:
+        return "RÈGLE DU PIRE ILLISIBLE AVANT LE REGARD (A-1394, A-1388) : %s" % regle_lue[1]
+    return ""
 
 
 def _echec_apres_le_regard(racine, nom, e):
@@ -1037,10 +1075,19 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
                              types_de_marche=prep["types_de_marche"])
     if inconnus:
         return None, "valeur(s) de la fiche absente(s) des cours : %s (identité des valeurs)" % ", ".join(inconnus)
+    # A-1394 (décision de Jean-Luc du Ven 11-12-2026 à 12h20, « 1 avec documentation en autoportant total partout ou
+    # il faut ») : à l'examen final aussi, le test « en supposant le pire » (A-1382 ③, défini par A-1388 : vente au
+    # stop dès la première séance sans cours, pas d'achat un jour sans cours, aucun cours inventé, jamais mieux que le
+    # réel) — par LA fonction du juge (R-708), `test_du_pire_de_la_fiche`, pour une fiche « composition du jour »
+    ligne_p, echec_p = "", False
+    if JS.est_la_composition_du_jour(fiche.get("univers", "")) and ops:
+        ligne_p, echec_p = JS.test_du_pire_de_la_fiche(fiche, ops, prep["cours"], prep["lecture"], prep["mod_pos"],
+                                                       prep.get("regle_du_pire") or (None, "règle non lue avant le regard"))
     return {"ops": ops, "cours": prep["cours"], "lecture": prep["lecture"], "mnemo": prep["mnemo"],
             "mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"], "h": prep["h"], "univ": prep["univ"],
             "periode": prep["periode"], "recu": recu,
-            "seances_d_examen_lues": prep["couverture"]["seances_d_examen_lues"]}, ""
+            "seances_d_examen_lues": prep["couverture"]["seances_d_examen_lues"],
+            "ligne_m": prep.get("ligne_m", ""), "ligne_du_pire": ligne_p, "echec_du_pire": echec_p}, ""
 
 
 def _operations_jugees(jeu):
@@ -1992,6 +2039,13 @@ def _contre_verifier_les_chargements(racine, etat, releve, rendu, modules_signal
     return _rendre(etat, dict(etat["entrees"], declaration_manquants=["empreinte_code_juge"]))
 
 
+# A-1394 : le motif d'un verdict dont le test « en supposant le pire » n'a pas pu tourner (R-734)
+# — écrit dans la forme « MESURE MANQUANTE <contrôle> » du contrat (CONTRATS.MOTIFS_DE_NON_TRANCHEE) : la première
+# version (« TEST EN SUPPOSANT LE PIRE NON FAIT … ») était HORS CONTRAT et faisait lever `inscrire_un_verdict` après le
+# regard (superviseur R-759 du 11-12-2026, BLOQUANT)
+MOTIF_PIRE_NON_FAIT = "MESURE MANQUANTE pire (test en supposant le pire non fait, A-1394, A-1388, R-734)"
+
+
 def _rendre(etat, entrees):
     """Appelle la grille gelée avec les entrées lues par la porte, et joint ce que la porte a lu.
 
@@ -2008,8 +2062,10 @@ def _rendre(etat, entrees):
       premier contrôle bloquant « observations_independantes » (A-1377 ②, décision de Jean-Luc du 10-12-2026 à
       17h33) ; si le garde-fou de la grille a refusé (`etat["grille"]`, posé par `_avant_le_regard`),
       remplacer verdict, motif et premier contrôle bloquant par NON TRANCHÉE, CONTRATS.MOTIF_DU_REFUS_DE_LA_GRILLE et
-      « grille » (lot M1FUS8) ; puis les affichages (`AFFICHER_LE_VERDICT.afficher_le_verdict`, sur une copie : ils
-      ne changent ni le verdict ni rien du rendu) ; joindre.
+      « grille » (lot M1FUS8) ; joindre les lignes de la garde M et du test du pire (clé « lignes_de_la_composition »,
+      A-1394), et NON TRANCHÉE (MOTIF_PIRE_NON_FAIT) si ce test n'a pas pu tourner ; puis les affichages
+      (`AFFICHER_LE_VERDICT.afficher_le_verdict`, sur une copie : ils ne changent ni le verdict ni rien du rendu) ;
+      joindre.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un seul endroit appelle la grille (c'était la fonction locale `rendre` de `juger_une_fiche` jusqu'au
       lot M1FUS4). A-1377 ② : une version sans opération ne fait plus tomber l'envoi (superviseur R-759 du
@@ -2029,6 +2085,16 @@ def _rendre(etat, entrees):
         # LE GARDE-FOU DE LA GRILLE A REFUSÉ (`_refus_de_la_grille`, lot M1FUS8) : quel que soit le rendu de la grille sur
         # des entrées sans regard, le verdict est NON TRANCHÉE avec le motif du contrat (mot PROVISOIRE)
         r.update(verdict=C.MOTS_DU_VERDICT[2], motif=C.MOTIF_DU_REFUS_DE_LA_GRILLE, premier_controle_bloquant="grille")
+    # A-1394 (décision de Jean-Luc du Ven 11-12-2026 à 12h20) : le verdict de l'examen final porte, comme celui du
+    # réglage, la ligne de la garde M (avec « <société> écartée (A-410) » d'A-1383 quand la composition en écarte une) et
+    # la ligne du test « en supposant le pire » ; un test du pire qui n'a pas pu tourner rend NON TRANCHÉE (R-734)
+    jeu = etat.get("jeu") or {}
+    r["lignes_de_la_composition"] = [x for x in (jeu.get("ligne_m", ""), jeu.get("ligne_du_pire", "")) if x]
+    # DÉCISION DU CHAT du 11-12-2026 à 13h55, À CONFIRMER PAR JEAN-LUC (règle la plus stricte) : seul un verdict
+    # VALIDÉ devient NON TRANCHÉE quand le test n'a pas tourné ; une stratégie RÉFUTÉE sur ses vraies opérations le reste
+    # (le pire ne peut que dégrader, il ne la sauverait pas), une NON TRANCHÉE garde son motif
+    if jeu.get("echec_du_pire") and r.get("verdict") == C.MOTS_DU_VERDICT[0]:
+        r.update(verdict=C.MOTS_DU_VERDICT[2], motif=MOTIF_PIRE_NON_FAIT, premier_controle_bloquant="pire")
     # CE QUE LE VERDICT AFFICHE, SANS DÉCIDER (lot A, 03-12-2026 ; R-505 v2 ; A-1214) : APRÈS le verdict, sur une COPIE
     # (`afficher_le_verdict` ne touche ni le rendu ni les mesures). À FUSIONNER APRÈS LE LOT J (même fichier).
     r["affichages"] = AV.afficher_le_verdict(r, AV.mesures_de_la_porte(etat, entrees))

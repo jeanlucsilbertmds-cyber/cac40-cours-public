@@ -693,7 +693,14 @@ def j1(racine):
     return ok, "%d raison(s) dont %d des portes : %s" % (len(r), len(portes), [x[:90] for x in portes][:4])
 
 
-CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10),
+def c11(racine):
+    """C11 — PA-1 de Cowork (11-12-2026) : 11 ROUGE sur HEAD, puis 12 VERT relancé sur l'ancêtre A → refus qui nomme 11
+    (le résultat le plus proche du code jugé fait foi, pas le dernier lancé). [rend: 2] [sort: non]"""
+    return _cas_calibrage(racine, lambda d, c: (_resultat(d, 11, _json(1, c["B"])), _resultat(d, 12, _json(0, c["A"]))),
+                          lambda r: len(r) == 1 and "passage 11" in r[0])
+
+
+CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10), ("C11", c11),
        ("B1", b1), ("B2", b2), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10), ("B11", b11),
        ("W1", w1), ("W2", w2), ("P1", p1),
        ("J1", j1))
@@ -703,7 +710,12 @@ SABOTAGES = (
     ("S1_code_non_lu", P, "        if type(sortie) is not int or sortie != 0:\n", "        if False:\n", "C1"),
     ("S2_hors_histoire_admis", P, '            elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:\n',
      "            elif True:\n", "C4"),
-    ("S3_le_plus_ancien", P, "        passage, res = max(dans_l_histoire,", "        passage, res = min(dans_l_histoire,", "C3"),
+    # S3 recalé le 11-12-2026 (PA-1 de Cowork) : la désignation vit dans `resultat_qui_fait_foi`
+    ("S3_le_plus_ancien", P, "    return max(rouges or derniers, key=lambda x: x[0])\n",
+     "    return min(dans_l_histoire, key=lambda x: x[0])\n", "C3"),
+    # PA-1 de Cowork : l'ancien choix par le seul numéro de passage revient → C11 rougit
+    ("S3b_numero_au_lieu_du_code", P, "        passage, res = resultat_qui_fait_foi(racine, dans_l_histoire, git)\n",
+     "        passage, res = max(dans_l_histoire, key=lambda x: x[0])\n", "C11"),
     ("S4_illisible_ignore", P, "        if plus_recents:\n", "        if False:\n", "C5"),
     ("S5_faux_vaut_zero", P, "        if type(sortie) is not int or sortie != 0:\n", "        if sortie != 0:\n", "C6"),
     ("S6_le_plus_ancien_constat", P, "        date, nom = dates[-1]\n", "        date, nom = dates[0]\n", "B3"),
