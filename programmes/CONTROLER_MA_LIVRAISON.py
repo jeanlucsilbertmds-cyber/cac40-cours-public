@@ -1621,6 +1621,47 @@ def gestes_non_declares(t, gestes, titre_exige):
     return titre.group(0).strip("# "), absents
 
 
+def refus_des_manifestes(racine):
+    """Rend les refus de R-118 pour un dépôt : manifestes de témoins figés périmés, ou contrôle impossible.
+
+    ① RÔLE — Le geste R-118 du garde-fou, écrit une fois et appelable seul (l'épreuve le joue par son comportement).
+    ② CONTEXTE D'APPEL — `main`, une fois par passage ; l'épreuve tests/EPREUVES_DES_MANIFESTES_A_JOUR_Ven_11-12-2026.py
+      (cas M4 et son sabotage S2).
+    ③ ENTRÉE — `racine` : le dossier du dépôt livré.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des refus (vide si chaque manifeste est à jour) ; au plus un texte.
+      [rend: 1]
+    ⑥ TRAITEMENT — charger programmes/CONTROLER_LES_MANIFESTES.py DE LA RACINE par son chemin, appeler
+      `manifestes_perimes` ; une exception (programme absent, lecteur en échec) → « MANIFESTES DES TÉMOINS FIGÉS NON
+      MESURÉS (R-734, R-118) » ; des défauts → un refus qui les réunit (trois montrés, puis le compte).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-118 (décision de Jean-Luc du Ven 11-12-2026 à 10h38, « 1 + regle », BACKLOG A-1390) : une livraison
+      qui change ce que le lecteur unique des cours mesure sur un témoin figé part avec son manifeste remesuré, sinon
+      elle est refusée ici, avant le dépôt. Le cas qui l'a fait naître : le témoin des 20 ans figé le 10-12-2026 à 17h47,
+      la table des causes des séances sans cours remplie à 23h17 (A-1386 ②), 32 séances « NON DÉCIDÉE » au manifeste
+      que le lecteur classait désormais ; ce garde-fou est passé vert après la fusion, et rien n'a rougi avant
+      l'épreuve longue VingtAns (P5) une nuit plus tard. Écrit en fonction le 11-12-2026 sur demande du superviseur
+      R-759 : le bloc en ligne de `main` ne s'éprouvait que par son texte (une épreuve « rustine »).
+    ⑨ CE QUI CLOCHE — Un témoin dont le manifeste a été retiré ou renommé n'est pas confronté (voir ⑨ de
+      CONTROLER_LES_MANIFESTES et R-118, « ce qui n'est pas encore vrai »).
+    ⑩ EFFET — Exécute le programme de contrôle ; lit des fichiers.
+    ⑪ TERMINAISON — Rend la main ; toute exception devient un refus. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    try:
+        import importlib.util as _ium
+        spec = _ium.spec_from_file_location(
+            "controler_les_manifestes_du_garde_fou", os.path.join(racine, "programmes", "CONTROLER_LES_MANIFESTES.py"))
+        mod = _ium.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        perimes = mod.manifestes_perimes(racine)[0]
+    except Exception as e:   # noqa: BLE001 — R-734 : un contrôle qui ne peut pas tourner refuse
+        return [f"MANIFESTES DES TÉMOINS FIGÉS NON MESURÉS (R-734, R-118) — {type(e).__name__} : {e}"]
+    if perimes:
+        return [" · ".join(perimes[:3]) + (f" … et {len(perimes)-3} autre(s)" if len(perimes) > 3 else "")]
+    return []
+
+
 def main():
     """Décide si la livraison part ou non, et pose l empreinte du texte accepté.
 
@@ -2262,6 +2303,17 @@ def main():
                      "git stash drop, git fetch --prune) et aucun fichier publié n a à changer : "
                      + " · ".join(_copies[:6])
                      + (f" … et {len(_copies)-6} autre(s)" if len(_copies) > 6 else ""))
+
+    # LE MANIFESTE D'UN TÉMOIN FIGÉ DIT CE QUE LE LECTEUR EN MESURE AUJOURD'HUI — R-118 (A-1390, décision de Jean-Luc
+    # du Ven 11-12-2026 à 10h38, « 1 + regle »). Sens : une livraison qui change ce que le lecteur unique des cours
+    # mesure sur un témoin figé (la nature des trous, le référentiel, les identités, le lecteur lui-même) part avec
+    # son manifeste remesuré, sinon elle est refusée ici, avant le dépôt. Raison : le 10-12-2026, la table des causes
+    # des séances sans cours a été remplie à 23h17 (A-1386 ②) après le gel du témoin des 20 ans à 17h47 ; le
+    # manifeste disait 32 séances « NON DÉCIDÉE » que le lecteur classait désormais ; ce garde-fou est passé vert
+    # après la fusion, et rien n'a rougi avant l'épreuve longue VingtAns (P5), une nuit plus tard. Le contrôle est
+    # programmes/CONTROLER_LES_MANIFESTES.py, appelé tel quel (R-708). Un contrôle qui ne peut pas tourner refuse
+    # (R-734).
+    refus.extend(refus_des_manifestes(os.path.dirname(os.path.dirname(os.path.abspath(chemin)))))
 
     # ⑤ R-755 ② ET ③ — 30-09-2026 (A-494, décision de Jean-Luc du 29-09 à 09h36).
     # ② Tout programme dont le CODE diffère de la version officielle est vérifié par

@@ -1253,18 +1253,25 @@ def ligne_csv_de_la_declaration(ligne):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : des octets UTF-8 finis par « \\n ».
       [rend: 1]
-    ⑥ TRAITEMENT — `csv.DictWriter` aux champs de DECLARATION_DATEE, fin de ligne « \\n ».
+    ⑥ TRAITEMENT — `csv.DictWriter` aux champs de DECLARATION_DATEE, fin de ligne « \\n » ; une ligne SANS repère du
+      soir (case absente ou vide) s'écrit sur les champs d'AVANT le repère (DECLARATION_DATEE_AVANT_LE_REPERE), sans la
+      case (10-12-2026).
     ⑦ UNITÉ — Des octets.
-    ⑧ POURQUOI — R-708 : une empreinte calculée sur une autre écriture que celle du fichier divergerait.
+    ⑧ POURQUOI — R-708 : une empreinte calculée sur une autre écriture que celle du fichier divergerait. L'ANCIENNE
+      ÉCRITURE POUR UNE LIGNE SANS REPÈRE (superviseur R-759 du 10-12-2026 sur 3be37c850 ; R-727, ce qui est décidé ne
+      s'écrase jamais) : la case `repere_du_soir` ajoutée au contrat (décision de Jean-Luc A-1374, 10-12-2026 12h55)
+      changeait l'empreinte des 7 déclarations déjà écrites (mesuré : 770d988554b4c681 devenu 4eecfda9f2bbaa90 pour la
+      première), alors que leur contenu n'a pas changé ; écrites sans la case, elles gardent leur empreinte d'origine.
     ⑨ CE QUI CLOCHE — Une ligne écrite à la main avec d'autres guillemets a une autre empreinte que sa réécriture ici :
       l'empreinte est celle du CONTENU des cases, pas des octets du fichier.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
+    champs = C.DECLARATION_DATEE if (ligne.get("repere_du_soir") or "").strip() else C.DECLARATION_DATEE_AVANT_LE_REPERE
     tampon = io.StringIO()
-    csv.DictWriter(tampon, fieldnames=C.DECLARATION_DATEE, lineterminator="\n").writerow(
-        {c: ligne.get(c, "") for c in C.DECLARATION_DATEE})
+    csv.DictWriter(tampon, fieldnames=champs, lineterminator="\n").writerow(
+        {c: ligne.get(c, "") for c in champs})
     return tampon.getvalue().encode("utf-8")
 
 
@@ -1330,7 +1337,8 @@ def ajouter_une_declaration(racine, ligne):
     if not relu.startswith(avant.rstrip(b"\n")):
         raise ValueError("relecture : les lignes déjà écrites ne sont plus un préfixe exact")
     lignes = list(csv.DictReader(io.StringIO(relu.decode("utf-8-sig"))))
-    if {c: lignes[-1][c] for c in C.DECLARATION_DATEE} != {c: ligne.get(c, "") for c in C.DECLARATION_DATEE}:
+    # `or ""` : une ligne sans repère est écrite sans sa case, que csv relit None (10-12-2026)
+    if {c: lignes[-1][c] or "" for c in C.DECLARATION_DATEE} != {c: ligne.get(c, "") or "" for c in C.DECLARATION_DATEE}:
         raise ValueError("relecture : la dernière ligne relue diffère de la ligne donnée")
     return len(lignes) + 1
 
@@ -1408,6 +1416,77 @@ def declaration_engagee(racine, fiche_id, annees_d_examen):
     return ligne, "sommet %s, %s" % (ancre[:12], "vu par le premier regard" if regard else "aucun regard inscrit")
 
 
+# LE REPÈRE DU SOIR (A-1374, décision de Jean-Luc du 10-12-2026 à 12h55) : son mot quand il ne se calcule pas. Une case
+# vide n'est pas « aucun » (contrat) : la raison s'écrit après ce mot.
+MOT_DU_REPERE_ABSENT = "AUCUN"
+
+
+def repere_du_soir(racine, fiche):
+    """Calcule LE REPÈRE DU SOIR d'une fiche, une seule fois, à sa déclaration datée : le texte de la case `repere_du_soir`.
+
+    ① RÔLE — Donner au calibrage du circuit du soir un signal CONNU du module de la fiche (une valeur, une date, les
+      réglages), calculé au moment où la déclaration fige le code, pour que le soir le LISE tel quel et exige que le
+      module le retrouve (règle R-768 du registre ; décision de Jean-Luc A-1374).
+    ② CONTEXTE D'APPEL — `preparer_une_declaration`, une fois par déclaration, juste après les empreintes ; les épreuves
+      (tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py, pour mesurer qu'un repère recalculé glisserait).
+    ③ ENTRÉE — `racine` : la racine du dépôt · `fiche` : la ligne du registre des stratégies (dernière ligne).
+    ④ CONDITIONS D'ENTRÉE — Aucune : tout ce qui manque (témoin, cours, module, signal) rend « AUCUN — <raison> ».
+    ⑤ SORTIE — UNE valeur : un texte. Soit le JSON {"date", "reglages", "valeur"} (clés triées), soit
+      « AUCUN — <raison> ». Exemple mesuré le 10-12-2026 : fiche au module RSI2 de Connors (2, 10, 200), univers
+      AI,DG,MC,OR,SU → {"date": "2026-07-09", "reglages": {"periode": 2, "seuil": 10, "tendance": 200}, "valeur":
+      "AIR_LIQUIDE"}.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① le signal de la fiche (`signal_de_la_fiche` du juge, ses réglages compris) · ② l'univers, par LA
+      lecture de la moulinette (`valeurs_jouees` du juge, sur le cours maître lu par `lire_par_le_lecteur` ; « COMPOSITION
+      DU JOUR » comprise) · ③ le témoin du golden (`trouver`, `charger_cours`) · ④ pour chaque valeur de l'univers, dans
+      l'ordre alphabétique, les signaux du module sur sa série du témoin · ⑤ le repère est le signal LE PLUS RÉCENT ; à
+      date égale, la première valeur ; aucun → « AUCUN — … ».
+    ⑦ UNITÉ — Une date AAAA-MM-JJ ; les réglages dans leurs unités.
+    ⑧ POURQUOI — Décision de Jean-Luc du 10-12-2026 à 12h55 (A-1374, « 1 » à « où ranger ce repère figé : 1. Dans la
+      déclaration datée de la stratégie (recommandé) ») : le repère est calculé UNE SEULE FOIS, à la déclaration datée,
+      sur le témoin du golden, et RANGÉ DANS CETTE DÉCLARATION ; chaque soir il est LU tel quel. Ses mots : « 1 Pour toutes ces décisions, n'oublie pas de les renseigner partout. Il faut les renseigner de façon
+      autoportante et complète. » Raison mesurée par le
+      superviseur R-759 du 10-12-2026 (verdict « RUSTINE, À REPRENDRE » sur travail-arrivee-soir 76fe5c5c2) : un repère
+      recalculé chaque soir glisse en silence — un module qui charge MODULE_SIGNAL_RSI2_CONNORS.py par chemin, seuil
+      modifié, repère passé du 2026-07-09 au 2026-07-08, calibrage resté vert. Le témoin (2024 et après, A-945) et le
+      code (empreinte de la même déclaration) sont figés : le repère l'est aussi.
+    ⑨ CE QUI CLOCHE — ① « Le plus récent » est le choix de ce programme, pas de Jean-Luc. ② Une exception du module ou
+      de la lecture devient « AUCUN — … » : la déclaration s'écrit quand même, et le soir met la stratégie à part. ③ Le
+      témoin finit au 2026-07-10. ④ L'univers se lit sur le cours maître du jour de la déclaration. ⑤ Une VERSION
+      déclinée d'une mère n'est pas déclarée ici : `DECLARER_LES_VERSIONS` recopie la ligne de la mère, repère compris ;
+      le soir rejoue donc le module avec les réglages de la mère — le calibrage PAR MODULE, avec les réglages de
+      l'étalon (A-925, comme C5 et RSI-REBOND) : il éprouve le code et la lecture des cours, pas les réglages propres
+      de la version (gardé sur avis du superviseur R-759 du 10-12-2026).
+    ⑩ EFFET — Lit le référentiel, le cours maître, le témoin ; charge et exécute le module de signal.
+    ⑪ TERMINAISON — Rend la main ; un appel du module peut ne pas revenir (code de module, non borné).
+      [sort: non]
+    """
+    try:
+        import JUGE_DES_STRATEGIES as JS
+        s = JS.signal_de_la_fiche(racine, fiche)
+        mnemo = JS.table_mnemoniques(JS.trouver(racine, "REFERENTIEL_VALEURS"))
+        cours, lecture = JS.lire_par_le_lecteur(racine, os.path.relpath(JS.fichiers_de_cours(racine)[0], racine),
+                                                mnemo)
+        univers = JS.valeurs_jouees(fiche, cours, mnemo, lecture)[0]
+        temoin = JS.trouver(racine, "TEMOIN_cac40_ohlcv_JEU_DU_GOLDEN")
+        if not temoin:
+            return "%s — témoin du golden introuvable" % MOT_DU_REPERE_ABSENT
+        series = JS.charger_cours(temoin)
+        meilleur = None
+        for v in sorted(univers):
+            serie = series.get(JS.cle_valeur(v), [])
+            for x in (s(serie) if serie else []):
+                jour = serie[x["i"]]["date"]
+                if meilleur is None or jour > meilleur[1]:
+                    meilleur = (v, jour)
+    except Exception as e:  # noqa: BLE001 — tout échec du calcul s'écrit dans la case, jamais en silence
+        return "%s — repère incalculable : %s : %s" % (MOT_DU_REPERE_ABSENT, type(e).__name__, str(e)[:200])
+    if meilleur is None:
+        return "%s — le module ne rend aucun signal sur le témoin du golden" % MOT_DU_REPERE_ABSENT
+    return json.dumps({"valeur": meilleur[0], "date": meilleur[1], "reglages": dict(s.reglages)}, sort_keys=True,
+                      ensure_ascii=False)
+
+
 def preparer_une_declaration(racine, saisie):
     """Rend la ligne complète d'une déclaration datée, ses champs calculés remplis par programme, prête pour
     `ajouter_une_declaration`.
@@ -1428,7 +1507,7 @@ def preparer_une_declaration(racine, saisie):
       [rend: 1]
     ⑥ TRAITEMENT — ① refuser une saisie qui remplit un champ calculé · ② trouver la fiche au registre
       (`CONTRATS_DES_FICHIERS.lire_les_fiches`, dernière ligne, n°83) et son `module_signal` · ③ calculer les deux
-      empreintes (`empreintes_du_code`) · ④ dater à l'horloge, heure de Paris, À LA SECONDE, avec le décalage, APRÈS
+      empreintes (`empreintes_du_code`) et, depuis le 10-12-2026, le repère du soir (`repere_du_soir`, A-1374) · ④ dater à l'horloge, heure de Paris, À LA SECONDE, avec le décalage, APRÈS
       les empreintes · ⑤ refuser la ligne si `defauts_d_une_declaration` y trouve un défaut · ⑥ ATTENDRE LA FIN DE
       LA SECONDE de la date, plus 0,01 s, calculée sur l'axe UTC, au plus 1,01 s, puis REFUSER si l'horloge ne l'a
       pas atteinte, avant de rendre la ligne (A-1289 : l'attente vit ici, dans le déclarant).
@@ -1436,7 +1515,10 @@ def preparer_une_declaration(racine, saisie):
     ⑧ POURQUOI — Une empreinte recopiée à la main peut être celle d'un autre état du code ; une date tapée peut
       précéder un regard qu'elle suit. Calculées ici, et recalculées à la lecture (`lire_la_declaration`), elles
       lient la déclaration au code réellement jugé (R-505 ① : la déclaration fixe « la règle figée (empreinte du code
-      du juge et du signal, réglages) »).
+      du juge et du signal, réglages) »). LE REPÈRE DU SOIR (décision de Jean-Luc du 10-12-2026 à 12h55, A-1374 ; R-768)
+      se calcule ICI, une seule fois, au même moment que l'empreinte du module : recalculé chaque soir, il glissait en
+      silence (superviseur R-759 du 10-12-2026 : repère passé du 2026-07-09 au 2026-07-08 par un fichier chargé par
+      chemin, calibrage resté vert).
     ⑨ CE QUI CLOCHE — ① `reglages` reste saisi : aucun texte ne dit quelles colonnes de la fiche forment « les
       réglages » (question laissée au Chat, note B3) ; rien ne le confronte donc à la fiche. ② `bareme` se saisit
       aussi : le contrat le dit « les lignes de donnees/BAREME_FRAIS.csv et l'année de donnees/VALEURS_TTF.csv
@@ -1451,10 +1533,11 @@ def preparer_une_declaration(racine, saisie):
       le fait : limite consignée, non réparée). L'attente se calcule en UTC (en heure murale, la bascule d'hiver
       demandait 3600 s : D1, 05-12-2026) ; si l'horloge recule, la ligne est REFUSÉE plutôt que rendue dans sa propre
       seconde. Coût : 0,5 s en moyenne, au plus 1,01 s par déclaration.
-    ⑩ EFFET — Lit le registre, `emp.py` et deux programmes ; lit l'horloge ; DORT au plus 1,01 s (⑥ ⑥).
+    ⑩ EFFET — Lit le registre, `emp.py` et deux programmes ; calcule le repère du soir (lit les cours et le témoin,
+      exécute le module de signal) ; lit l'horloge ; DORT au plus 1,01 s (⑥ ⑥).
     ⑪ TERMINAISON — Rend la main ; lève ValueError (champ calculé saisi, fiche absente ou sans module, défaut,
       horloge qui a reculé pendant l'attente) et FileNotFoundError (fichier manquant). Un de mes appels peut-il ne pas
-      revenir ? Non : l'attente est bornée à 1,01 s par un plafond explicite.
+      revenir ? L'attente est bornée à 1,01 s ; le module de signal, exécuté par `repere_du_soir`, n'est pas borné.
       [sort: non]
     """
     from zoneinfo import ZoneInfo
@@ -1469,10 +1552,13 @@ def preparer_une_declaration(racine, saisie):
     if not module:
         raise ValueError("déclaration refusée : la fiche %r ne nomme aucun module de signal" % saisie.get("fiche_id"))
     juge, signal = empreintes_du_code(racine, module)
+    # LE REPÈRE DU SOIR, CALCULÉ UNE SEULE FOIS, ICI (A-1374, R-768) : le soir le lit, il ne le recalcule jamais.
+    repere = repere_du_soir(racine, fiche)
     ligne = dict(saisie)
     instant = datetime.now(ZoneInfo("Europe/Paris"))
     ligne.update(date_declaration=instant.isoformat(timespec="seconds"),
                  empreinte_code_juge=juge, empreinte_code_signal=signal)
+    ligne["repere_du_soir"] = repere
     defauts = defauts_d_une_declaration(ligne)
     if defauts:
         raise ValueError("préparation refusée : " + " ; ".join(defauts))

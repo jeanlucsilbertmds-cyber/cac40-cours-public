@@ -577,9 +577,15 @@ def cas(racine):
         def entree(v, j):
             return None if v == "B" else {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
         typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "HAUSSE_CALME", "2030-01-09": "HAUSSE_CALME"}
-        cours, dec = etalon_2030(typ)
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-01-07", "date_sortie": "2030-01-10", "net": 8.0}
-               for _ in range(20)]
+        # RECALÉE LE 10-12-2026 (A-1380 ③, tirage par JOURNÉE d'achat) : les 20 opérations de la version tombaient le
+        # MÊME jour sur la MÊME valeur A — 20 achats d'un jour qui n'en permet que deux ; tirées par journée, aucun jour
+        # ne les porte et le contrôle est INCONNU (R20b). Le cas M3 de Cowork se garde à l'identique avec 20 JOURNÉES
+        # d'un achat : 20 dates de signal du type HAUSSE_CALME (hors des cours : seul le type de la date est lu pour
+        # tirer), le hasard tiré dans les trois jours des cours, B toujours à la dernière séance et REMPLACÉ.
+        typ20 = dict(typ, **{"2030-02-%02d" % i: "HAUSSE_CALME" for i in range(1, 21)})
+        cours, dec = etalon_2030(typ20)
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-02-%02d" % i, "date_sortie": "2030-02-25",
+                "net": 8.0} for i in range(1, 21)]
         n = C2.nombre_de_tirages(0.05 / 3)
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
@@ -589,6 +595,15 @@ def cas(racine):
            and h.get("n_tirages") == n and r.get("achats_tires_non_termines", 0) > 0,
            (r["etat"], r["raison"][:80], r.get("operations_moyennes_par_tirage"), h.get("n_tirages"),
             r.get("achats_tires_non_termines")))
+        # R20b (A-1380 ③) — l'ancien jeu : 20 achats le même jour quand chaque jour n'en permet que deux → aucun jour
+        # ne porte la journée ; le tirage ne joue rien, et le contrôle est INCONNU, jamais PASSE
+        ops_b = [dict(o, date_signal="2030-01-07") for o in ops]
+        cours_b, dec_b = etalon_2030(typ)
+        h_b = J.etalon_hasard(ops_b, cours_b, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n,
+                              graine=1, entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec_b)
+        r_b = C2.controle_2(ops_b, h_b, "30", k=3, table=TABLE_30)
+        ok("R20b A-1380 ③ : 20 achats d'un jour qui n'en permet que 2 → aucun tirage, contrôle INCONNU",
+           r_b["etat"] == "INCONNU" and h_b.get("n_tirages") == 0, (r_b["etat"], r_b["raison"][:80]))
     essai("R20", r20)
 
     def r21():

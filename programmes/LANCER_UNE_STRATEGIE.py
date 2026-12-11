@@ -2,7 +2,11 @@
 # -*- coding: utf-8 -*-
 """LANCER_UNE_STRATEGIE.py — Mer 25-11-2026 (Paris). EN ESSAI · outil. Simulation uniquement : aucun ordre réel.
 
-LE SENS EN TÊTE. Le LANCEUR UNIQUE (A-965, décision de Jean-Luc du 21-11-2026 à 14h43, plan V8, rail ③) : UNE commande
+LE SENS EN TÊTE. DEPUIS A-1375 (décision de Jean-Luc du Jeu 10-12-2026 à 13h01 : « 1 et explication partout ou
+necessaire en autoportant total ») : une stratégie passe l'ENTRAÎNEMENT (la moulinette ⓪ à ④, sur les 70 % les plus
+anciens, où l'on choisit des réglages sans rien juger), puis l'EXAMEN FINAL (⑤ « verdict » : la porte du juge R-505,
+programmes/JUGER_UNE_FICHE.py, sur les 30 % jamais vus, UNE fois, mêmes cours) — un seul chemin, toujours le même.
+Le LANCEUR UNIQUE (A-965, décision de Jean-Luc du 21-11-2026 à 14h43, plan V8, rail ③) : UNE commande
 prend une fiche de stratégie et un essai, et enchaîne les étapes de la moulinette (A-541) — ⓪ PREPARER · ① DECLINER ·
 ② JOUER (par tranches, puis assemblées, sur la partie de réglage, les 70 %) · ③ TRIER · ④ le JUGE (qui coupe lui-même
 la période de la fiche en 70/30 et juge sur les 30 % — lu dans le code du juge et de JOUER, non éprouvé ici) — en appelant, étape après étape, l'enchaîneur
@@ -28,13 +32,19 @@ le lanceur le LIT dans cette table, et joue alors les tranches EN LOCAL, l'une a
 
 USAGE
     python3 -B programmes/LANCER_UNE_STRATEGIE.py <racine> <STRATÉGIE> <ESSAI> [--tranches=N]
-        [--famille-deja-jouee-declaree=<qui, quand, mots de la décision>] [--cours-du-maitre]
+        [--famille-deja-jouee-declaree=<qui, quand, mots de la décision>] [--cours-du-maitre] [--depot=<dépôt jugé>]
+    L'EXAMEN FINAL (A-1375, 10-12-2026) : avec « --depot=<dépôt jugé> » (le dépôt git où J1PREP a posé la chaîne,
+    A-1200), le lanceur enchaîne, juste après ④, J1PREP AUTOMATIQUE (A-1377 ③ : programmes/POSER_J1PREP_SUR_MAIN.py
+    pose la chaîne sur la branche principale de ce dépôt, sous ses contrôles, la commite et la pousse ; déjà posée → rien
+    n'est refait), puis ⑤ « verdict » — la porte du juge R-505 sur les 30 %, UNE fois ; sans elle, il s'arrête après
+    ④ et le dit (« ⑤ EXAMEN FINAL EN ATTENTE »).
     LES COURS (A-1076, 27-11-2026) : par défaut LES 20 ANS, que l'enchaîneur fixe à ⓪ et passe à ②, à l'assemblage et
     à ④ ; « --cours-du-maitre » : le fichier maître (épreuves sur 2024 et après, A-952), transmis à ⓪ seulement ; après
     ⓪, le journal de la chaîne fait foi et une option qui le contredit est refusée.
     exemple : python3 -B programmes/LANCER_UNE_STRATEGIE.py /dev/shm/x/depot IND-001-RETEST E01 --tranches=5
 
-① RÔLE — Enchaîner ⓪ → ① → ② → ③ → ④ d'une stratégie sans intervention, et s'arrêter sur les décisions de Jean-Luc.
+① RÔLE — Enchaîner l'ENTRAÎNEMENT ⓪ → ① → ② → ③ → ④ d'une stratégie sans intervention, puis l'EXAMEN FINAL ⑤
+  (A-1375) quand le dépôt jugé est donné, et s'arrêter sur les décisions de Jean-Luc.
 ② CONTEXTE D'APPEL — À la main (le Chat, à la demande de Jean-Luc), autant de fois qu'il faut : chaque appel reprend
   où la chaîne s'est arrêtée. Aucune tâche automatique ne l'appelle. Éprouvé par
   tests/EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py.
@@ -44,12 +54,14 @@ USAGE
   LARGEUR_DES_CIRCUITS_LONGS, 18, A-888), lue et non recopiée, pour que le même découpage serve le jour où ② partira
   sur GitHub ; `--famille-deja-jouee-declaree=<texte non vide>` : la déclaration explicite qui lève le refus d'une famille
   déjà jouée sur 2000-2023 (écrite au journal de la chaîne par l'enchaîneur, et recopiée dans l'état ; le lanceur ne
-  la vérifie pas ; inutile et non écrite pour une famille neuve) ; `--cours-du-maitre` (voir l'usage). Lu : <racine>/donnees/combinatoires/VARIABLES_DE_DECLINAISON_<STRATÉGIE>_<ESSAI>.csv (les réglages
+  la vérifie pas ; inutile et non écrite pour une famille neuve) ; `--cours-du-maitre` (voir l'usage) ;
+  `--depot=<dépôt jugé>` (A-1375) : le dépôt git, sur sa branche principale, où J1PREP a posé la chaîne (A-1200). Lu : <racine>/donnees/combinatoires/VARIABLES_DE_DECLINAISON_<STRATÉGIE>_<ESSAI>.csv (les réglages
   validés), le journal de la chaîne (VERIFIER_LA_CHAINE), le fichier d'état d'un appel précédent.
 ④ CONDITIONS D'ENTRÉE — La racine existe et ne porte pas .git. Un appel qui reprend une chaîne garde le découpage
   des tranches déjà jouées, quel qu'en soit l'auteur (sinon des tranches de deux découpages se mêleraient : refus,
   lu dans le JOURNAL par `V.decoupage_mele`, jamais dans le fichier d'état — L-3 du RELU Cowork du 25-11-2026).
-⑤ SORTIE — UNE valeur, le code : 0 la chaîne est faite jusqu'à ④ (chaque version retenue jugée) · 1 une étape a
+⑤ SORTIE — UNE valeur, le code : 0 la chaîne est faite jusqu'à ④ (chaque version retenue jugée), et, sous
+  --depot=, jusqu'à ⑤ (le verdict de l'examen final rendu, témoin « 5-verdict ») · 1 une étape a
   échoué, ou refus (dont la famille déjà jouée sans déclaration) · 2 un contrôle n'a pas pu tourner, usage faux, racine
   avec .git (R-734) · 3 « ATTEND JEAN-LUC : validation des réglages (⓪) ». Fichiers : sous
   <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (ceux de l'enchaîneur), plus ETAT_DU_LANCEUR.json et lanceur/<étape>.txt.
@@ -59,14 +71,18 @@ USAGE
   les réglages validés, sinon arrêt code 3 · ⑤ pour chaque étape non témoignée, dans l'ordre : l'enchaîneur, puis son
   code, puis son témoin, l'état écrit après chacune · ⑥ après ⓪ : la validation relue sur la copie figée que DECLINER
   lira · ⑦ avant ② : où jouer (GitHub ou local, lu dans la table du relais) · ⑧ après ③ : ④ pour chaque version
-  retenue par ③, dans l'ordre du tri (l'enchaîneur refait la garde de famille à sa porte) · ⑨ LES COURS : avant ⓪,
+  retenue par ③, dans l'ordre du tri (l'enchaîneur refait la garde de famille à sa porte) · ⑧bis (A-1375) après ④ :
+  sous --depot=, l'enchaîneur « verdict <dépôt> » (l'examen final, une fois ; déjà rendu → rien n'est relancé) ; sans
+  lui, la ligne EN_ATTENTE_DE_L_EXAMEN, écrite à l'écran et dans l'état · ⑨ LES COURS : avant ⓪,
   `--cours-du-maitre` est passé à l'enchaîneur « preparer » ; après ⓪, les cours lus au journal
   (`E.options_de_cours`) sont affichés et une option `--cours-du-maitre` qui les contredit est refusée (code 1),
   dans les DEUX sens depuis le 27-11-2026 (V1-3) : sans l'option, une chaîne commencée sur le maître est refusée.
 ⑦ UNITÉ — secondes (délais, durées) ; heure de Paris (horodatages).
 ⑧ POURQUOI — A-1076 (⛔, 27-11-2026) : le 26-11-2026, le lanceur a joué IND-001-RETEST sur le fichier maître (2024-2026)
   au lieu des 20 ans, sans alerte ; les cours sont désormais fixés par l'enchaîneur (`--cours=` à toutes les étapes).
-  A-965 (Jean-Luc, 21-11-2026 14h43) : une commande au lieu de cinq étapes tapées à la main ; A-919 :
+  A-965 (Jean-Luc, 21-11-2026 14h43) : une commande au lieu de cinq étapes tapées à la main ; A-1375 (Jean-Luc,
+  10-12-2026 à 13h01, « 1 » : « dès que la moulinette a fini, le juge est lancé automatiquement, sur les mêmes cours.
+  Toute stratégie suit ce chemin, toujours le même ») : ⑤ suit ④ ; A-919 :
   l'ordre est gardé par l'enchaîneur et le juge, jamais sauté ; A-777 et C12 (ci-dessus) : ④ seulement sur une
   famille jamais jouée sur 2000-2023, sauf déclaration.
 ⑨ CE QUI CLOCHE — ① Trois noms sont recopiés de l'enchaîneur faute de constante qui les porte : le chemin du
@@ -76,7 +92,11 @@ USAGE
   une tranche que l'enchaîneur refusera (code 1, visible) — jamais en silence vers un vert. ② ② ne part pas sur GitHub :
   le circuit manque (proposition dans echanges/A_RELIRE.md) ; si la table du relais apprend « moulinette » sans que le
   lanceur soit branché, il s'arrête en code 2 plutôt que de jouer en local en silence. ③ L'avancement n'est pas publié
-  (aucune écriture au dépôt public ici). ④ « Le soir » (le circuit du soir après ④) n'est pas enchaîné. ⑤ La mention de validation ne prouve qu'une ligne écrite (⑨ ① de
+  (aucune écriture au dépôt public ici). ④ « Le soir » (le circuit du soir après ⑤) n'est pas enchaîné. ④bis ⑤ n'est
+  automatique que si le dépôt jugé est donné ; depuis A-1377 ③ (Jean-Luc, 10-12-2026 à 17h33), J1PREP est enchaîné
+  juste avant ⑤ par programmes/POSER_J1PREP_SUR_MAIN.py, qui le contrôle, le commite et le pousse sur la branche
+  principale du dépôt jugé — le dépôt doit donc être un clone avec le droit de pousser. Ni le lanceur ni le poseur ne
+  tournent encore sur GitHub (⑨ ① du poseur). ⑤ La mention de validation ne prouve qu'une ligne écrite (⑨ ① de
   VERIFIER_LA_CHAINE). ⑥ LA FAMILLE est lue comme « même CODE de module de signal » (empreinte du code sans ses
   textes, `V.famille_deja_jouee`, comparée à l'ensemble FIGÉ de CONTRATS.CODE_DES_FAMILLES_DEJA_JOUEES — décision de
   Jean-Luc du 25-11-2026 à 15h09) qu'une fiche de CONTRATS.FICHES_DEJA_VUES_SUR_LE_REGARD_UNIQUE : définition de
@@ -115,7 +135,24 @@ FIN = "TERMINÉ : ⓪ ① ② ③ ④ faits"
 ARRET_REGLAGES = "ATTEND JEAN-LUC : validation des réglages (⓪)"
 CODE_REGLAGES = 3
 DECLARER = "--famille-deja-jouee-declaree="
+# L'EXAMEN FINAL (A-1375, décision de Jean-Luc du 10-12-2026 à 13h01) : l'option qui donne au lanceur le DÉPÔT JUGÉ,
+# où J1PREP (A-1200) a posé la chaîne ; avec elle, le lanceur enchaîne ⑤ « verdict » juste après ④.
+DEPOT = "--depot="
+# secondes : au-dessus du délai que l'enchaîneur laisse à la porte (E.DELAI_DU_VERDICT, LU et non recopié, R-708), avec
+# la même marge de 40 s que `DELAI` : c'est l'enchaîneur qui doit couper d'abord.
+DELAI_DU_VERDICT = E.DELAI_DU_VERDICT + 40
+EN_ATTENTE_DE_L_EXAMEN = ("⑤ EXAMEN FINAL EN ATTENTE : aucun dépôt jugé donné (--depot=<dépôt>) — l'examen final se "
+                          "lance sur le dépôt où J1PREP a posé la chaîne (A-1200), puis : relancer avec --depot=")
 MAITRE = E.OPTION_DU_MAITRE   # l'option vit dans l'enchaîneur, qui seul la lit (R-708)
+# J1PREP AUTOMATIQUE (A-1377 ③, décision de Jean-Luc du Jeu 10-12-2026 à 17h33 : « la préparation de l'examen (J1PREP)
+# devient AUTOMATIQUE : un programme la fait […] avec ses propres contrôles, Cowork relit ce programme UNE fois et non
+# chaque préparation ») : le poseur, lancé juste avant ⑤ quand le dépôt jugé est donné.
+POSEUR = os.path.join(ICI, "POSER_J1PREP_SUR_MAIN.py")
+# secondes : NON MESURÉ. J1PREP recopie la chaîne (environ 195 Mo de morceaux de séries pour IND-001-RETEST E01,
+# mesure du superviseur R-759 du 05-12-2026), en calcule les empreintes, puis pousse ; une demi-heure, choisie large :
+# une coupure avant la poussée ne laisse rien de poussé, et le poseur se relance (il refuse alors un arbre sale : le
+# dépôt est à remettre propre à la main — dit dans son refus).
+DELAI_DE_J1PREP = 1800
 
 
 def maintenant():
@@ -250,13 +287,14 @@ def etapes_restantes(t, n):
     return [x for x in tout if x[2] not in t]
 
 
-def executer(racine, sid, essai, n, declaration=None, maitre=False):
+def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None):
     """Enchaîne les étapes restantes ; rend le code de sortie.
 
     ① RÔLE — Le cœur du lanceur.
     ② CONTEXTE D'APPEL — `main`, une fois.
     ③ ENTRÉE — `racine` (absolu, sans .git), `sid`, `essai`, `n` (tranches) ; `declaration` : le texte de
-      --famille-deja-jouee-declaree, ou None ; `maitre` : vrai sous `--cours-du-maitre`.
+      --famille-deja-jouee-declaree, ou None ; `maitre` : vrai sous `--cours-du-maitre` ; `depot` : le dépôt jugé
+      (absolu) donné par --depot=, ou None.
     ④ CONDITIONS D'ENTRÉE — `main` a vérifié les arguments et l'absence de .git.
     ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 3 (voir ⑤ de l'en-tête).
     [rend: 1]
@@ -371,26 +409,34 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False):
                 ecrire_l_etat(ch, etat, "ATTEND JEAN-LUC", ARRET_REGLAGES + " — copie figée : " + " · ".join(m))
                 print("%s — copie figée non validée :\n  %s" % (ARRET_REGLAGES, "\n  ".join(m)))
                 return CODE_REGLAGES
-    return juger_les_retenues(racine, sid, essai, ch, etat)
+    return juger_les_retenues(racine, sid, essai, ch, etat, depot)
 
 
-def juger_les_retenues(racine, sid, essai, ch, etat):
+def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
     """Le juge, par l'enchaîneur, pour chaque version retenue par le tri et non encore jugée ; rend le code.
 
-    ① RÔLE — Faire ④ sans choisir à la place de Jean-Luc : TOUTES les versions retenues.
+    ① RÔLE — Faire ④ sans choisir à la place de Jean-Luc : TOUTES les versions retenues ; puis ⑤, l'examen final.
     ② CONTEXTE D'APPEL — `executer`, quand le tri est témoigné.
-    ③ ENTRÉE — `racine` ; `sid` ; `essai` ; `ch` : le dossier de la chaîne ; `etat` : le dictionnaire d'état.
+    ③ ENTRÉE — `racine` ; `sid` ; `essai` ; `ch` : le dossier de la chaîne ; `etat` : le dictionnaire d'état ;
+      `depot` : le dépôt jugé (absolu), ou None.
     ④ CONDITIONS D'ENTRÉE — le témoin « 3-trier » est au journal ; la famille a été lue avant ⓪ par `executer`.
-    ⑤ SORTIE — UNE valeur : 0 toutes jugées · 1 refus (dont celui de la garde de famille de l'enchaîneur) ou juge en
-      échec.
+    ⑤ SORTIE — UNE valeur : 0 toutes jugées à ④ (et, sous `depot`, l'examen final rendu) · 1 refus (dont celui de la
+      garde de famille de l'enchaîneur, et ceux de l'étape verdict) ou juge en échec.
     [rend: 1]
     ⑥ TRAITEMENT — ① les versions du tri (`V.lire`), dans l'ordre · ② pour chacune sans témoin « 4-juger-<version> » :
       l'enchaîneur « juger » (sa garde, `V.motifs`, refait la garde de famille), code ≠ 0 ou témoin absent → ÉCHEC ·
-      ③ état TERMINÉ.
+      ③ sans `depot` : état TERMINÉ avec EN_ATTENTE_DE_L_EXAMEN (clé `examen_final`), affiché · ④ avec `depot` : si
+      le témoin E.TEMOIN_DU_VERDICT manque, D'ABORD J1PREP AUTOMATIQUE (POSEUR, borné par DELAI_DE_J1PREP ; code ≠ 0
+      → ÉCHEC, l'examen n'est pas lancé ; A-1377 ③), PUIS l'enchaîneur « verdict <depot> » (borné par
+      DELAI_DU_VERDICT), code ≠ 0 ou témoin absent → ÉCHEC ; puis état TERMINÉ, `examen_final` = « RENDU : <fichier> ».
     ⑦ UNITÉ — un nombre de versions.
-    ⑧ POURQUOI — A-775 (méthode de Jean-Luc, en substance : « rejouer TOUTES les sélectionnées sur les 30 % ») ; A-777 et C12.
+    ⑧ POURQUOI — A-775 (méthode de Jean-Luc, en substance : « rejouer TOUTES les sélectionnées sur les 30 % ») ; A-777 et C12 ;
+      A-1375 (Jean-Luc, 10-12-2026 à 13h01) : l'examen final suit l'entraînement, par un seul chemin ; A-1377 ③
+      (Jean-Luc, 10-12-2026 à 17h33, « 1 ») : J1PREP devient automatique — sans lui, ⑤ ne suivait ④ qu'après un
+      commit, une relecture de Cowork et une installation faits à la main.
     ⑨ CE QUI CLOCHE — ⑨ ⑥ à ⑧ de l'en-tête.
-    ⑩ EFFET — l'enchaîneur ajoute une fiche par version au registre de la racine ; écrit l'état ; affiche.
+    ⑩ EFFET — l'enchaîneur ajoute une fiche par version au registre de la racine ; à ⑤, la porte inscrit le regard et
+      le verdict sur la branche des regards du dépôt jugé ; écrit l'état ; affiche.
     ⑪ TERMINAISON — rend la main, ou lève V.Impossible ; chaque appel est borné par `E.lancer`.
     [sort: non]
     """
@@ -412,6 +458,42 @@ def juger_les_retenues(racine, sid, essai, ch, etat):
             print("ÉCHEC — " + message)
             return 1
     message = "%s — %d version(s) retenue(s) par ③, toutes jugées" % (FIN, len(retenues))
+    # ⑤ L'EXAMEN FINAL (A-1375) : juste après ④, sur le dépôt jugé ; sans dépôt, l'arrêt est DIT, jamais tu
+    if depot is None:
+        etat["examen_final"] = EN_ATTENTE_DE_L_EXAMEN
+        ecrire_l_etat(ch, etat, "TERMINÉ", message + " ; " + EN_ATTENTE_DE_L_EXAMEN)
+        print(message)
+        print(EN_ATTENTE_DE_L_EXAMEN)
+        return 0
+    if E.TEMOIN_DU_VERDICT not in V.temoins(ch):
+        # J1PREP AUTOMATIQUE (A-1377 ③, décision de Jean-Luc du 10-12-2026 à 17h33) : la chaîne, les fiches marquées,
+        # les relevés des séries et les déclarations posés sur la branche principale du dépôt jugé, sous les contrôles
+        # du poseur, juste avant ⑤ ; déjà posés → le poseur ne refait rien et le dit
+        ecrire_l_etat(ch, etat, "EN COURS", "J1PREP automatique lancé (dépôt %s)" % depot)
+        debut, t0 = maintenant(), time.monotonic()
+        code = E.lancer(racine, ch, "lanceur/j1prep", POSEUR, racine, depot, sid, essai, delai=DELAI_DE_J1PREP)
+        etat["etapes"].append({"etape": "j1prep", "arguments": [depot], "code": code, "ou": "local", "debut": debut,
+                               "secondes": round(time.monotonic() - t0, 1)})
+        if code != 0:
+            m = "J1PREP automatique (A-1377 ③) : le poseur a rendu le code %d (sortie : lanceur/j1prep.txt) — " \
+                "l'examen final n'est pas lancé" % code
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print("ÉCHEC — " + m)
+            return 1
+        ecrire_l_etat(ch, etat, "EN COURS", "étape verdict lancée (examen final, dépôt %s)" % depot)
+        debut, t0 = maintenant(), time.monotonic()
+        code = E.lancer(racine, ch, "lanceur/verdict", ENCHAINEUR, racine, sid, essai, "verdict", depot,
+                        delai=DELAI_DU_VERDICT)
+        etat["etapes"].append({"etape": "verdict", "arguments": [depot], "code": code, "ou": "local", "debut": debut,
+                               "secondes": round(time.monotonic() - t0, 1)})
+        if code != 0 or E.TEMOIN_DU_VERDICT not in V.temoins(ch):
+            m = "étape verdict (⑤, examen final) : l'enchaîneur a rendu le code %d%s (sortie : lanceur/verdict.txt)" % (
+                code, "" if code else " sans témoin %s" % E.TEMOIN_DU_VERDICT)
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print("ÉCHEC — " + m)
+            return 1
+    etat["examen_final"] = "RENDU : %s" % V.temoins(ch)[E.TEMOIN_DU_VERDICT][0]
+    message += " ; ⑤ examen final rendu (%s)" % V.temoins(ch)[E.TEMOIN_DU_VERDICT][0]
     ecrire_l_etat(ch, etat, "TERMINÉ", message)
     print(message)
     return 0
@@ -427,8 +509,8 @@ def main(argv):
     ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 3.
     [rend: 1]
     ⑥ TRAITEMENT — ① 3 arguments, au plus une fois « --tranches=N » (N de 1 à 99), au plus une fois
-      « --famille-deja-jouee-declaree=<texte non vide> » et au plus une fois « --cours-du-maitre », aucune autre
-      option, sinon usage et 2 · ② racine absente ou
+      « --famille-deja-jouee-declaree=<texte non vide> », au plus une fois « --cours-du-maitre » et au plus une fois
+      « --depot=<chemin non vide> », aucune autre option, sinon usage et 2 · ② racine absente ou
       portant .git → 2 · ③ `executer` · ④ V.Impossible, OSError, ValueError, KeyError, IndexError → 2.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-734 : un contrôle qui n'a pas pu tourner ne rend jamais 0 ; A-861 : jamais dans un dépôt.
@@ -441,10 +523,12 @@ def main(argv):
     tr = [a[len("--tranches="):] for a in argv[1:] if a.startswith("--tranches=")]
     dec = [a[len(DECLARER):].strip() for a in argv[1:] if a.startswith(DECLARER)]
     maitre = argv[1:].count(MAITRE)
-    autres = [a for a in argv[1:] if a.startswith("--") and not a.startswith(("--tranches=", DECLARER)) and a != MAITRE]
+    dep = [a[len(DEPOT):].strip() for a in argv[1:] if a.startswith(DEPOT)]
+    autres = [a for a in argv[1:] if a.startswith("--") and not a.startswith(("--tranches=", DECLARER, DEPOT))
+              and a != MAITRE]
     n = int(tr[0]) if len(tr) == 1 and tr[0].isdigit() else None
     if len(pos) != 3 or autres or len(tr) > 1 or len(dec) > 1 or (tr and not (n and 1 <= n <= 99)) or \
-            (dec and not dec[0]) or maitre > 1:
+            (dec and not dec[0]) or maitre > 1 or len(dep) > 1 or (dep and not dep[0]):
         print(__doc__.split("① RÔLE")[0])
         return 2
     racine, sid, essai = os.path.abspath(pos[0]), pos[1], pos[2]
@@ -455,7 +539,8 @@ def main(argv):
         if n is None:
             import FABRIQUER_LE_CIRCUIT_PUBLIC as F
             n = F.LARGEUR_DES_CIRCUITS_LONGS
-        return executer(racine, sid, essai, n, dec[0] if dec else None, maitre=bool(maitre))
+        return executer(racine, sid, essai, n, dec[0] if dec else None, maitre=bool(maitre),
+                        depot=os.path.abspath(dep[0]) if dep else None)
     except (V.Impossible, OSError, ValueError, KeyError, IndexError) as e:
         print("CONTRÔLE IMPOSSIBLE (R-734) : %s: %s" % (type(e).__name__, e))
         return 2

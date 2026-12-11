@@ -2030,7 +2030,47 @@ except (OSError, ValueError) as _e:
 # VenteReglableSabot, ChaineC5Sabot, MoulinetteSabot ; la quatrième nommée, EnchainerSabot, n'est pas posée : la réparation
 # d'Enchainer n'est pas faite, il n'y a rien à saboter ; la table était pleine, et rien ne se retire sans accord).
 # 85 → 86 le 09-12-2026 (A-1363, décision de Jean-Luc du 09-12-2026 à 23h47 : « Evidemment tu l'augmentes a chaque fois que necessaire » ; famille des 8 sabotages de QUAND_JOUER_PARTOUT, A-1362)
-EPREUVES_AU_PLUS = 86
+# 86 → 87 le 10-12-2026 (A-1372 causes 4 et 5 : « SoirSansLigne », tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py
+# --saboter ; la table était pleine ; augmentation couverte par A-1363, Jean-Luc le 09-12-2026 à 23h47 : « Evidemment tu
+# l'augmentes a chaque fois que necessaire »).
+# 86 → 88 le 10-12-2026 (A-1363, même décision : « Evidemment tu l'augmentes a chaque fois que necessaire ») : ExamenFinal
+# (tests/EPREUVES_DE_L_EXAMEN_FINAL_Jeu_10-12-2026.py, l'étape ⑤ d'A-1375) et PorteSansStop
+# (tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py, causes 6 à 8 d'A-1372, A-1376) ; la table était pleine (86).
+# 88 → 89 le 10-12-2026 à l'intégration dans travail-objectif (A-1378) : les deux augmentations ci-dessus (SoirSansLigne
+# d'une part, ExamenFinal et PorteSansStop d'autre part) avaient chacune été faites depuis 86 ; réunies, la table compte
+# 86 + 1 + 2 = 89 entrées ; même décision A-1363.
+# 89 → 90 le 10-12-2026 (A-1378, décision de Jean-Luc du 10-12-2026 à 17h36 : le test d'arrivée tourne automatiquement
+# sur GitHub à chaque envoi de travail-objectif) : « TestDArrivee », tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py ;
+# la table était pleine (89) ; même décision A-1363 (« Evidemment tu l'augmentes a chaque fois que necessaire »).
+# Sur la branche travail-j1prep-auto, faite depuis 88 : « 88 → 89 le 10-12-2026 (A-1363, même décision) : J1prepAuto
+# (tests/EPREUVES_DE_J1PREP_AUTOMATIQUE_Jeu_10-12-2026.py, J1PREP automatique d'A-1377 ③, décision de Jean-Luc du
+# 10-12-2026 à 17h33 ; 12 cas, 12 sabotages) ».
+# 90 → 91 le 10-12-2026 à la fusion de travail-j1prep-auto dans travail-objectif (A-1378) : TestDArrivee (ci-dessus) et
+# J1prepAuto avaient chacun été ajoutés à une table de 89 et de 88 entrées ; réunies, la table compte 91 entrées
+# (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+# Sur la branche travail-cours-fins-de-series, faite depuis 86 : 86 → 88 le 10-12-2026 (A-1377 ①, sur la même décision
+# de Jean-Luc du 09-12-2026 à 23h47 : « Evidemment tu l'augmentes a chaque fois que necessaire ») : FinsDeSeries (tests/EPREUVES_DES_FINS_DE_SERIES_Jeu_10-12-2026.py --saboter) et
+# UniversVingtAns (tests/EPREUVES_DE_L_UNIVERS_DES_VINGT_ANS_Mer_02-12-2026.py --saboter, recalée le même jour) ; la table
+# était pleine, et rien ne se retire sans accord.
+# 91 → 93 le 10-12-2026 à la fusion de travail-cours-fins-de-series dans travail-objectif (A-1378) : FinsDeSeries et
+# UniversVingtAns (ci-dessus, ajoutées sur une table de 86) rejoignent les 91 entrées ; la table compte 93 entrées
+# (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+# 93 → 95 le 10-12-2026 (A-1380 ②, décision de Jean-Luc du 10-12-2026 à 18h44 : la RÉPÉTITION À BLANC du juge à la
+# taille réelle d'IND-001, sur les seuls 70 %) : la famille « RepAB » (47 tranches, une entrée) et l'épreuve
+# « RepABSabot » (ses sabotages), tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py ; la table était pleine (93) ;
+# 95 entrées (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json) ; même décision A-1363.
+# Sur la branche travail-portes-du-premier-verdict, faite depuis 90 : « 90 → 91 le 10-12-2026 (A-1371 ①, branche
+# travail-portes-du-premier-verdict) : « PortesPremierVerdict », tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py
+# --saboter ; la table était pleine (90) ; même décision A-1363 (« Evidemment tu l'augmentes a chaque fois que
+# necessaire »). »
+# 95 → 96 le 10-12-2026 à la fusion de travail-portes-du-premier-verdict dans travail-objectif (A-1378) :
+# PortesPremierVerdict (ci-dessus, ajoutée sur une table de 90) rejoint les 95 entrées ; la table compte 96 entrées
+# (compte relevé par programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+# Sur la branche travail-banc-tricheurs, faite depuis 86 : « 86 → 87 le 10-12-2026 (A-1379 ③, décision de Jean-Luc du 10-12-2026 à 17h50 : banc des tricheurs, famille « Tricheurs » de 24 tranches ; hausse permise par A-1363 : « Evidemment tu l'augmentes a chaque fois que necessaire ») ».
+# 96 → 97 le 10-12-2026 à la fusion de travail-banc-tricheurs dans travail-objectif (A-1378) : la famille « Tricheurs »
+# (ci-dessus, ajoutée sur une table de 86) rejoint les 96 entrées ; la table compte 97 entrées (compte relevé par
+# programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
+EPREUVES_AU_PLUS = 97
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
@@ -2781,31 +2821,59 @@ def CHOISIR_LES_PLACES():
       16h19, à l'ensemble qui « répartit les travaux sur GitHub, sur Cowork et sur le Chat » ; son but : utiliser au
       maximum les 18 places parallèles de GitHub (PLACES_LONGUES), sans risque sur la qualité des épreuves. Cette
       pièce-ci dit, pour une demande déposée au relais, sur quelles places ses jobs tourneront : la fenêtre de
-      min(jobs, PLACES_LONGUES) places consécutives la MOINS CHARGÉE ; À CHARGE ÉGALE, celle dont la PREMIÈRE place
-      est la moins chargée ; à égalité encore, le plus petit numéro.
+      « jobs » places consécutives, EN TOURNANT après la dernière (un passage de plus de PLACES_LONGUES jobs met deux
+      jobs ou plus sur une même place, comme le pas matrice les y met), la MOINS CHARGÉE ; À CHARGE ÉGALE, celle dont
+      la PREMIÈRE place est la moins chargée ; à égalité encore, le plus petit numéro. Ce qui est minimisé : le
+      nombre de jobs déjà annoncés devant les jobs de cette demande, place par place.
     ② CONTEXTE D'APPEL — La construction du texte RELAIS (pas « relayer », branche séries et épreuves), une fois.
-    ③ ENTRÉE — — (dans le shell : NOMBRE, M = PLACES_LONGUES, le tableau charge[1..M] déjà rempli par le relais).
+    ③ ENTRÉE — — (dans le shell : NOMBRE, M = PLACES_LONGUES, le tableau charge[1..M] déjà rempli par le relais :
+      chaque titre « places p+n » y compte ses n jobs, en tournant, sans borne à M depuis le 10-12-2026).
     ④ CONDITIONS D'ENTRÉE — NOMBRE est un entier ; charge[k] est défini pour k = 1 … M.
     ⑤ SORTIE — UNE valeur : des lignes de shell indentées de quatorze espaces, qui écrivent PREMIERE.
       [rend: 1]
-    ⑥ TRAITEMENT — w = NOMBRE borné à [1, M] ; pour p = 1 … M : somme = charge des w places à partir de p (en tournant
-      après M), tete = charge[p] ; garde p si (somme, tete) est strictement plus petit que le meilleur couple vu.
+    ⑥ TRAITEMENT — w = NOMBRE, au moins 1 (sans borne haute depuis le 10-12-2026) ; pour p = 1 … M : somme = charge
+      des w places à partir de p (en tournant après M : une place revient autant de fois que la fenêtre la couvre),
+      tete = charge[p] ; garde p si (somme, tete) est strictement plus petit que le meilleur couple vu. Coût : M × w
+      additions (au plus 18 × 594 pour six séries de 99 parts).
     ⑦ UNITÉ — Un numéro de place (1 … PLACES_LONGUES) ; une charge en jobs en cours ou en attente.
     ⑧ POURQUOI — Mesure du 09-12-2026 à 16h05 : un passage de 47 tranches pour 18 places couvre tout le réservoir,
       toutes les fenêtres ont la même somme, et l'ancien choix (somme seule, la première à égalité) prenait la place 1
       même occupée ; le job « preparer », qui tourne sur la PREMIÈRE place du passage (groupe
       `groupe_de_place("inputs.premiere_place")`), y attendait environ 30 minutes alors que 12 places étaient libres,
       et toutes les tranches attendaient derrière lui. Le second critère ne change rien quand les sommes diffèrent
-      (aucun choix d'avant n'est déplacé hors de l'égalité).
+      (aucun choix d'avant n'est déplacé hors de l'égalité). LES DEUX BORNES RETIRÉES LE 10-12-2026 (demande de
+      Jean-Luc, « 18 calculs en parallèle au plus », A-888, et mesure de 19h09) : le passage 48607466569 (25 épreuves,
+      « places 1+25 ») mettait deux jobs sur les places 1 à 7, mais son titre, borné à M, n'en comptait qu'un par
+      place ; la demande suivante (48607574154, 24 épreuves) voyait donc une charge de 1 partout, toutes ses fenêtres
+      bornées à M égales, et prenait la place 1 : ses jobs 0 à 5 et 18 à 23 tombaient sur les places 1 à 6, déjà
+      doublées (quatre jobs par place), pendant que les places 8 à 18 n'en portaient que deux. Sans les bornes, la
+      même demande part à la place 8 (au plus trois jobs par place). C'est une RÉPARATION DE COMPTE (la charge lue
+      est enfin celle qui est posée), PAS UN GAIN DE TEMPS GARANTI : simulation de ces deux passages (relue à 19h39,
+      modèle calibré sur leurs 46 départs réels, écart au plus 0,15 min ; 11 durées encore inconnues), fin 59,0 min
+      au lieu de 70,0 si chaque durée inconnue vaut la médiane (12,3 min), mais 86,9 au lieu de 80,8 si les deux
+      jobs déjà longs (PorteEntree, RepetitionGenerale, places 7 et 8, en cours depuis 54 min) durent au moins ce
+      qu'ils ont duré : la place 8 choisie est justement derrière l'un d'eux. Le choix ne connaît pas les durées.
     ⑨ CE QUI CLOCHE — La charge vient des TITRES des passages (« places p+n ») : un passage dont une partie des jobs est
       finie compte encore toutes ses places ; la première place choisie peut donc être en réalité libre ou prise
       autrement que dit. Le premier critère reste la somme : une fenêtre moins chargée mais à première place prise
-      est préférée à une fenêtre plus chargée à première place libre (choix gardé, non mesuré).
+      est préférée à une fenêtre plus chargée à première place libre (choix gardé, non mesuré). LIMITE DE FOND
+      (mesure du 10-12-2026, 19h10) : la place d'un job est FIXÉE au dépôt de la demande ; quand plus de M jobs sont
+      annoncés, aucune fenêtre ne remplit les M places jusqu'au bout : un job court qui finit libère une place que
+      personne ne reprend, pendant que d'autres jobs attendent derrière un job long (19h10 : 9 places occupées sur
+      18, 14 jobs en attente, tous sur les places 1 à 8 ; 19h37 : 6 sur 18, 5 en attente sur les places 1, 6, 7 et
+      8). Un second mécanisme le renforce : « max-parallel » (18) d'un passage compte aussi ses jobs EN ATTENTE ; le
+      job numéro 18 et les suivants ne sont créés qu'à la fin d'un job du même passage, et vont alors sur LEUR place,
+      pas sur celle qui vient de se libérer (vu le 10-12-2026 : ProprietesChaine, place 7, créé à 18h45m46 à la fin
+      de QuandJouerSabT0, place 11). Ce choix-ci ne fait que répartir ; une file commune (place prise au DÉPART du
+      job) finirait en 49,4 à 56,2 min dans la même simulation, mais GitHub ne l'offre pas : elle demande soit un
+      relais qui attend des places libres (il occupe alors l'une des 2 places réservées par A-888), soit des jobs
+      qui se partagent la liste des épreuves (une machine joue plusieurs épreuves). C'est une question posée à
+      Jean-Luc, pas un réglage.
     ⑩ EFFET — Aucun (rend un texte).
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    return """              w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1
+    return """              w="$NOMBRE"; [ "$w" -ge 1 ] || w=1
               meilleure=""
               tete_meilleure=""
               for (( p = 1; p <= M; p++ )); do
@@ -2828,9 +2896,10 @@ RELAIS = """# DEMANDE DE SERIE — LE RELAIS — FICHIER FABRIQUÉ, NE PAS ÉCRI
 # est lu en ASCII strict, une clé par ligne, clés connues seulement, valeurs validées par des motifs tirés de la table
 # des séries (tests/LANCEMENT_DES_EPREUVES.json) ; ③ pour un circuit long (séries, épreuves, examen), il CHOISIT LES
 # PLACES (étape FILE-2, 20-11-2026) : il compte les jobs prévus, lit la charge de chaque place du réservoir dans le
-# titre des passages en cours ou en attente des trois circuits (« … places <p>+<n> »), et prend la fenêtre de places
-# consécutives la moins chargée, à charge égale celle dont la première place est la moins chargée (CHOISIR_LES_PLACES,
-# LE RÉPARTITEUR DE TRAVAUX, 09-12-2026) ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
+# titre des passages en cours ou en attente des trois circuits (« … places <p>+<n> » : n jobs posés en tournant, deux
+# par place ou plus au-delà de 18, tous comptés depuis le 10-12-2026), et prend la fenêtre de places consécutives,
+# longue d'autant de places que de jobs et en tournant elle aussi, la moins chargée, à charge égale celle dont la
+# première place est la moins chargée (CHOISIR_LES_PLACES, LE RÉPARTITEUR DE TRAVAUX, 09-12-2026) ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
 # sur leur place si elle est prise (« queue: max ») ; ses propres passages font file aussi (« queue: max » ci-dessous) ;
 # ④ « a_blanc=oui » : il écrit au journal ce qu'il aurait lancé et s'arrête ; sinon il lance le circuit des séries
 # sur CETTE branche, version = nom de la branche, pointe = la pointe demandée (obligatoire depuis travail-…, A-811),
@@ -2981,8 +3050,10 @@ jobs:
             # ETAPE FILE-2 : LES PLACES de cette demande, jamais un refus. Le nombre de jobs prevus ; la charge de chaque
             # place lue dans le titre des passages en cours ou en attente des trois circuits longs (un titre sans places,
             # passage lance a la main avant l'etape FILE-2, est ignore : charger toutes les places a la fois ne changerait
-            # pas le choix) ; la fenetre de places consecutives la moins chargee, a charge egale celle dont la premiere
-            # place (celle du job preparer) est la moins chargee (CHOISIR_LES_PLACES du fabricant, 09-12-2026).
+            # pas le choix) ; un passage de n jobs charge n places en tournant apres la derniere (au-dela de M, une
+            # place porte deux jobs ou plus : ils sont tous comptes, 10-12-2026) ; la fenetre des NOMBRE places, en
+            # tournant aussi, la moins chargee, a charge egale celle dont la premiere place (celle du job preparer)
+            # est la moins chargee (CHOISIR_LES_PLACES du fabricant, 09-12-2026 et 10-12-2026).
             # Le reservoir est borne par les groupes de job, pas par ce choix : ce choix ne fait que repartir.
             if [ "$CIRCUIT" = "epreuve" ]; then
               if [ "$EPREUVES" = \"""" + TOUTES + """\" ]; then NOMBRE=""" + str(len(EPREUVES_DU_CIRCUIT)) + """; else IFS=, read -ra liste <<<"$EPREUVES"; NOMBRE=${#liste[@]}; fi
@@ -3003,7 +3074,7 @@ jobs:
             for (( k = 1; k <= M; k++ )); do charge[k]=0; done
             while IFS= read -r t; do
               if [[ "$t" =~ \\ places\\ ([1-9][0-9]?)\\+([1-9][0-9]{0,2})$ ]] && [ "${BASH_REMATCH[1]}" -ge 1 ] && [ "${BASH_REMATCH[1]}" -le "$M" ] && [ "${BASH_REMATCH[2]}" -ge 1 ]; then
-                p="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"; [ "$n" -le "$M" ] || n="$M"
+                p="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"
                 for (( i = 0; i < n; i++ )); do k=$(( (p - 1 + i) % M + 1 )); charge[k]=$(( charge[k] + 1 )); done
               fi
             done < "$D/passages"

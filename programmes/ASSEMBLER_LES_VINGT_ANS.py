@@ -17,7 +17,9 @@
 ③ ENTRÉE — Sous la racine : l'historique long réparé (donnees/sources_yahoo/historique_long_repare.csv) et ce qu'il
   faut à RECONSTRUIRE_L_HISTORIQUE_LONG pour en calculer les facteurs ; l'extrait de Paris (bnains) ; le fichier maître
   donnees/cours_maitre.csv ; les barres de Paris des sociétés sorties (N3) ; les séances reconstruites depuis Yahoo
-  (A_VERSER.csv) et la liste qui relie leurs noms à leurs ISIN (LISTE.csv) ; la table des identités
+  (A_VERSER.csv) et la liste qui relie leurs noms à leurs ISIN (LISTE.csv) ; depuis le 10-12-2026 (A-1377 ①), les fins
+  de séries reconstruites de même (FINS_DE_SERIES et LISTE_FINS_DE_SERIES, fichier écrit par
+  programmes/COMBLER_LES_FINS_DE_SERIES.py) ; la table des identités
   donnees/sources_indice/IDENTITES_DES_SOCIETES.csv ; pour la règle des jours douteux (E2c), ce que le contrôle de
   l'historique long lit pour elle : l'indice CAC 40, Francfort, evenements.json, AJUSTEMENTS_DE_YAHOO.csv. Facultatifs :
   la date de coupure (par défaut la dernière date du fichier maître) ; l'option de A-748, SOURCE_RECOUPEE (fichier
@@ -42,7 +44,11 @@
   pas de ce fichier) ; 11-11-2026 à 22h26, « 1 » — une société sortie y est désignée par son mnémonique de la table des
   identités (règles I-2 à I-4) ; 12-11-2026 à 09h13, « 1 » — 2024-2026 est une COPIE FIGÉE ET DATÉE AVEC SON EMPREINTE,
   comme le témoin du golden, pour qu'un jugement refait plus tard donne le même résultat. Règle A8 de Jean-Luc : une
-  séance sans cours de Paris n'est jamais inventée ; elle est exclue des rejeux et son manque est écrit.
+  séance sans cours de Paris n'est jamais inventée ; elle est exclue des rejeux et son manque est écrit. 10-12-2026 à
+  17h33, « 1 » (A-1377 ①) — « les cours manquants des 8 sociétés sont complétés par la méthode du comblement déjà fait
+  (source écrite pour chaque cours) » : la part ⑤ verse les fins de séries reconstruites par la même méthode que la
+  part ④ (R-116) ; mesuré le 10-12-2026, le témoin re-figé = l'ancien + 1 351 lignes (Edenred 628, Valeo 723), et le
+  manque de la composition sur 2018-10-15 → 2023-12-29 passe de 3 657 à 3 408 séances × sociétés.
 ⑨ CE QUI CLOCHE — Le lecteur unique (programmes/LIRE_LES_COURS.py) ne connaît que les valeurs du référentiel : les
   lignes des sociétés sorties y sont « inconnues », et le juge refuse un fichier dont des lignes sont mises à part ;
   lui apprendre les sociétés sorties est un changement du lecteur du circuit du soir, hors de cette mission. · Les
@@ -87,6 +93,12 @@ N3 = os.path.join("etudes", "brouillons_chat", "NUIT_DES_20_ANS_Mer_21-10-2026",
                   "BARRES_SOCIETES_SORTIES_PROPOSITION.csv.gz")
 YAHOO_SORTIES = os.path.join("etudes", "VINGT_ANS_PAR_YAHOO_Dim_08-11-2026", "sorties", "A_VERSER.csv")
 LISTE_YAHOO = os.path.join("etudes", "VINGT_ANS_PAR_YAHOO_Dim_08-11-2026", "yahoo", "LISTE.csv")
+# PART ⑤ — LES FINS DE SÉRIES (A-1377 ①, décision de Jean-Luc du 10-12-2026 à 17h33 : « les cours manquants des 8
+# sociétés sont complétés par la méthode du comblement déjà fait (source écrite pour chaque cours) ») : la même
+# reconstruction que la part ④, relancée sur des réponses Yahoo du 10-12-2026, versée APRÈS elle (une clé déjà prise
+# reste à la part qui l'a écrite). Choisie par programmes/COMBLER_LES_FINS_DE_SERIES.py (preparer).
+FINS_DE_SERIES = os.path.join("etudes", "FINS_DE_SERIES_PAR_YAHOO_Jeu_10-12-2026", "sorties", "A_VERSER.csv")
+LISTE_FINS_DE_SERIES = os.path.join("etudes", "FINS_DE_SERIES_PAR_YAHOO_Jeu_10-12-2026", "yahoo", "LISTE.csv")
 IDENTITES = os.path.join("donnees", "sources_indice", "IDENTITES_DES_SOCIETES.csv")
 CONTRAT = os.path.join("programmes", "CONTRATS_DES_FICHIERS.py")
 TEMOINS = "temoins"
@@ -448,7 +460,9 @@ def assembler(racine, coupure=None, recoupee=SOURCE_RECOUPEE):
       remises au bon jour par `K.redater_les_journees`, quand `barre_de_paris_retenue` les prend ; refusées ET `discontinue` (seuil lu par `seuil_de_variation`), la
       ligne « oui » de `recoupee` si elle existe, sinon un TROU DÉCLARÉ au motif MOTIF_DISCONTINUE (la clé est fermée
       aux parts suivantes) ; refusées mais continues, la barre est gardée et comptée · ④ les lignes de A_VERSER, sous le mnémonique
-      de leur ISIN (LISTE.csv), copiées telles quelles, jusqu'à la coupure, hors des trous déclarés. Puis les refus :
+      de leur ISIN (LISTE.csv), copiées telles quelles, jusqu'à la coupure, hors des trous déclarés · ⑤ (10-12-2026,
+      A-1377 ①) les lignes de FINS_DE_SERIES, même règle, avec leur propre liste LISTE_FINS_DE_SERIES et leurs comptes
+      sous « ⑤ … ». Puis les refus :
       une clé écrite deux fois, une source vide, un mnémonique de société sortie qui est aussi une écriture d'une
       valeur d'aujourd'hui (le lecteur le rangerait sous elle), deux noms de l'historique long sous un même mnémonique.
     ⑦ UNITÉ — Euros par titre, titres ; des lignes.
@@ -459,7 +473,7 @@ def assembler(racine, coupure=None, recoupee=SOURCE_RECOUPEE):
       176,12 → 2024-01-02 144,55 google, fausse chute de −17,9 % ; 619 lignes google d'AIR LIQUIDE portent les
       attributions de 2024 et 2026) ; décisions des 31-10 et 11-11 sur les sociétés sorties ; A-748 (12-11-2026 à
       22h45) pour les trous déclarés ; la priorité de Paris sur Yahoo est celle de R-108 (le vrai cours d'abord).
-    ⑨ CE QUI CLOCHE — Voir le ⑨ du programme. · La priorité ① → ④ est un ordre posé ici, appliqué aux seules clés
+    ⑨ CE QUI CLOCHE — Voir le ⑨ du programme. · La priorité ① → ⑤ est un ordre posé ici, appliqué aux seules clés
       communes, et compté : il ne tranche qu'entre une barre de Paris et une reconstruction de Yahoo. · Le ramené au
       brut des lignes google suppose que Google a appliqué TOUTES les opérations connues de RECONSTRUIRE postérieures à
       la ligne : mesuré le 12-11-2026, la clôture google vaut celle de l'historique long (corrigé de toutes) à moins de
@@ -488,7 +502,6 @@ def assembler(racine, coupure=None, recoupee=SOURCE_RECOUPEE):
     recoupes, desactivees = lire_les_cours_recoupes(recoupee)
     seuil = seuil_de_variation()
     par_isin, ouverts = identites(lire_csv(IDENTITES))
-    nom_vers_isin = {r["valeur"]: r["isin"] for r in lire_csv(LISTE_YAHOO)}
     lc = _lecteur()
     table, _ = lc.table_des_ecritures(racine)
     ops_par_cle, refus = {}, []
@@ -506,7 +519,7 @@ def assembler(racine, coupure=None, recoupee=SOURCE_RECOUPEE):
         """Écrit une ligne sous sa clé, sauf si la clé est déjà prise.
 
         ① RÔLE — La règle « une clé (valeur, date) écrite une seule fois, par la première part qui l'écrit ».
-        ② CONTEXTE D'APPEL — `assembler`, pour chaque ligne de chaque part, dans l'ordre de priorité ① → ④.
+        ② CONTEXTE D'APPEL — `assembler`, pour chaque ligne de chaque part, dans l'ordre de priorité ① → ⑤.
         ③ ENTRÉE — `valeur`, `d` (AAAA-MM-JJ), `barre` (cinq textes), `source` (texte), `part` (le nom de la part).
         ④ CONDITIONS D'ENTRÉE — —
         ⑤ SORTIE — Rien.
@@ -600,21 +613,26 @@ def assembler(racine, coupure=None, recoupee=SOURCE_RECOUPEE):
         non_versees["option de remplacement : ligne retenue hors d'un trou déclaré"] += len(hors_trous)
     if desactivees:
         non_versees["option de remplacement : ligne non retenue (« non »)"] += desactivees
-    for r in lire_csv(YAHOO_SORTIES):                                   # ④ sociétés sorties, Yahoo ramené au brut
-        if r["date"] > coupure:
-            non_versees["④ A_VERSER : après la coupure"] += 1
-            continue
-        isin = nom_vers_isin.get(r["valeur"])
-        m, n = cle_d_une_societe_sortie(par_isin, ouverts, isin, r["date"]) if isin else (None, "nom sans ISIN")
-        if m is None:
-            non_versees["④ A_VERSER : " + n] += 1
-            continue
-        if (m, r["date"]) in fermees:   # A-748 : seule l'option retenue comble un trou déclaré
-            non_versees["④ A_VERSER : clé d'un trou déclaré (A-748)"] += 1
-            continue
-        numero_de[m] = n
-        poser(m, r["date"], tuple(r[c] for c in ("open", "high", "low", "close", "volume")), r["source"],
-              "④ A_VERSER sociétés sorties")
+    # ④ sociétés sorties, Yahoo ramené au brut ; ⑤ les fins de séries (A-1377 ①), même règle, après ④ (R-708 : une
+    # seule boucle pour les deux, chaque fichier avec SA liste nom → ISIN, ses comptes sous son propre nom de part)
+    for chemin, liste, part, prefixe in ((YAHOO_SORTIES, LISTE_YAHOO, "④ A_VERSER sociétés sorties", "④ A_VERSER"),
+                                         (FINS_DE_SERIES, LISTE_FINS_DE_SERIES, "⑤ A_VERSER fins de séries (A-1377)",
+                                          "⑤ FINS DE SÉRIES")):
+        nom_vers_isin = {r["valeur"]: r["isin"] for r in lire_csv(liste)}
+        for r in lire_csv(chemin):
+            if r["date"] > coupure:
+                non_versees[prefixe + " : après la coupure"] += 1
+                continue
+            isin = nom_vers_isin.get(r["valeur"])
+            m, n = cle_d_une_societe_sortie(par_isin, ouverts, isin, r["date"]) if isin else (None, "nom sans ISIN")
+            if m is None:
+                non_versees[prefixe + " : " + n] += 1
+                continue
+            if (m, r["date"]) in fermees:   # A-748 : seule l'option retenue comble un trou déclaré
+                non_versees[prefixe + " : clé d'un trou déclaré (A-748)"] += 1
+                continue
+            numero_de[m] = n
+            poser(m, r["date"], tuple(r[c] for c in ("open", "high", "low", "close", "volume")), r["source"], part)
 
     lignes = sorted((x for x, _ in sortie.values()), key=lambda x: (x[1], x[0]))
     # D4 du relecteur QE (14-11-2026) : une ligne ÉCARTÉE SUR DÉCISION (CONTRATS.LIGNES_ECARTEES_SUR_DECISION, quel que

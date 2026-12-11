@@ -9,9 +9,10 @@
 # est lu en ASCII strict, une clé par ligne, clés connues seulement, valeurs validées par des motifs tirés de la table
 # des séries (tests/LANCEMENT_DES_EPREUVES.json) ; ③ pour un circuit long (séries, épreuves, examen), il CHOISIT LES
 # PLACES (étape FILE-2, 20-11-2026) : il compte les jobs prévus, lit la charge de chaque place du réservoir dans le
-# titre des passages en cours ou en attente des trois circuits (« … places <p>+<n> »), et prend la fenêtre de places
-# consécutives la moins chargée, à charge égale celle dont la première place est la moins chargée (CHOISIR_LES_PLACES,
-# LE RÉPARTITEUR DE TRAVAUX, 09-12-2026) ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
+# titre des passages en cours ou en attente des trois circuits (« … places <p>+<n> » : n jobs posés en tournant, deux
+# par place ou plus au-delà de 18, tous comptés depuis le 10-12-2026), et prend la fenêtre de places consécutives,
+# longue d'autant de places que de jobs et en tournant elle aussi, la moins chargée, à charge égale celle dont la
+# première place est la moins chargée (CHOISIR_LES_PLACES, LE RÉPARTITEUR DE TRAVAUX, 09-12-2026) ; il ne refuse JAMAIS pour un passage en cours : la demande part, et ses jobs attendent
 # sur leur place si elle est prise (« queue: max ») ; ses propres passages font file aussi (« queue: max » ci-dessous) ;
 # ④ « a_blanc=oui » : il écrit au journal ce qu'il aurait lancé et s'arrête ; sinon il lance le circuit des séries
 # sur CETTE branche, version = nom de la branche, pointe = la pointe demandée (obligatoire depuis travail-…, A-811),
@@ -109,7 +110,7 @@ jobs:
               if [ "$valeur" != "toutes" ]; then
                 deja=" "
                 for c in ${valeur//,/ }; do
-                  [[ " EssaisRessemblance Pilotage CircuitSeries CircuitPublic Relais NuitDecoupee Certification VenteUnique MessageDuSoir VingtAns RegistreEssais Bloc5A DossierLancement RegistreStrategies CircuitLecteur JugeLecteur Tri Moulinette ArriveeSignaux LectureCours PorteEntree Comblement VeriteJuge SeanceAchat VenteReglable ContratSabot Comptabilites BaremeFrais LectureFiche GardeFou Confrontation JeuRadar RsiRebond SoirFiche TroisElements CopieBoucles ChronoEssai MoulinetteEssai File ContratNuit ChaineC5 Lanceur Enchainer SoirDecide NomsContrat Carte AncreC5 Calibrage EcartDeGain EtatTravaux EtatTravauxSabot ProprietesChaine ProprietesSabot ProprietesSuite ProprietesSuiteSabot ProprietesBout ProprietesBoutSabot EssaiSansRegard EnvoiEpreuves BlocagesRattach PublicationAuto PublicationAutoSabot Alimenter AlimenterSabots LargeurCircuits ShB1 MoulCompo RepetitionGenerale ProuverLesLignes LotM TemoinC5E10 A4 A4Sabot HarnaisTriVide TriNomInstable VenteReglableSabot ChaineC5Sabot MoulinetteSabot MoulEssaiT0 MoulEssaiT1 MoulEssaiT2 QuandJouerSabT0 QuandJouerSabT1 QuandJouerSabT2 QuandJouerSabT3 QuandJouerSabT4 QuandJouerSabT5 QuandJouerSabT6 QuandJouerSabT7 LivrerSabotsT0 LivrerSabotsT1 LivrerSabotsT2 LivrerSabotsT3 LivrerSabotsT4 LivrerSabotsT5 LivrerSabotsT6 LivrerSabotsT7 LivrerSabotsT8 LivrerSabotsT9 LivrerSabotsT10 LivrerSabotsT11 BancT0 BancT1 BancT2 BancT3 Banc2T0 Banc2T1 Banc2T2 Banc2T3 E1T0 E1T1 E1T2 E1T3 E1T4 E1T5 E1T6 E1T7 E1T8 E1T9 E1T10 E1T11 E1T12 E1T13 E1T14 E1T15 E1T16 E1T17 MoulIND001T0 MoulIND001T1 MoulIND001T2 MoulIND001T3 MoulIND001T4 MoulIND001T5 MoulIND001T6 MoulIND001T7 MoulIND001T8 MoulIND001T9 MoulIND001T10 MoulIND001T11 MoulIND001T12 MoulIND001T13 MoulIND001T14 MoulIND001T15 MoulIND001T16 MoulIND001T17 MoulIND001T18 MoulIND001T19 MoulIND001T20 MoulIND001T21 MoulIND001T22 MoulIND001T23 MoulIND001T24 MoulIND001T25 MoulIND001T26 MoulIND001T27 MoulIND001T28 MoulIND001T29 MoulIND001T30 MoulIND001T31 MoulIND001T32 MoulIND001T33 MoulIND001T34 MoulIND001T35 MoulIND001T36 MoulIND001T37 MoulIND001T38 MoulIND001T39 MoulIND001T40 MoulIND001T41 MoulIND001T42 MoulIND001T43 MoulIND001T44 MoulIND001T45 MoulIND001T46 GrilleR505SabotT0 GrilleR505SabotT1 GrilleR505SabotT2 GrilleR505SabotT3 GrilleR505SabotT4 GrilleR505SabotT5 " == *" $c "* ]] || { echo "::error::DEMANDE REFUSEE : epreuve inconnue : $c"; exit 1; }
+                  [[ " EssaisRessemblance Pilotage CircuitSeries CircuitPublic Relais NuitDecoupee Certification VenteUnique MessageDuSoir VingtAns RegistreEssais Bloc5A DossierLancement RegistreStrategies CircuitLecteur JugeLecteur Tri Moulinette ArriveeSignaux LectureCours PorteEntree Comblement FinsDeSeries UniversVingtAns VeriteJuge SeanceAchat VenteReglable ContratSabot Comptabilites BaremeFrais LectureFiche GardeFou Confrontation JeuRadar RsiRebond SoirFiche TroisElements CopieBoucles ChronoEssai MoulinetteEssai File ContratNuit ChaineC5 Lanceur Enchainer SoirDecide NomsContrat Carte AncreC5 Calibrage EcartDeGain EtatTravaux EtatTravauxSabot ProprietesChaine ProprietesSabot ProprietesSuite ProprietesSuiteSabot ProprietesBout ProprietesBoutSabot EssaiSansRegard EnvoiEpreuves BlocagesRattach PublicationAuto PublicationAutoSabot Alimenter AlimenterSabots LargeurCircuits ShB1 MoulCompo RepetitionGenerale ProuverLesLignes LotM TemoinC5E10 A4 A4Sabot HarnaisTriVide TriNomInstable VenteReglableSabot ChaineC5Sabot MoulinetteSabot SoirSansLigne ExamenFinal PorteSansStop TestDArrivee J1prepAuto RepABSabot PortesPremierVerdict MoulEssaiT0 MoulEssaiT1 MoulEssaiT2 QuandJouerSabT0 QuandJouerSabT1 QuandJouerSabT2 QuandJouerSabT3 QuandJouerSabT4 QuandJouerSabT5 QuandJouerSabT6 QuandJouerSabT7 LivrerSabotsT0 LivrerSabotsT1 LivrerSabotsT2 LivrerSabotsT3 LivrerSabotsT4 LivrerSabotsT5 LivrerSabotsT6 LivrerSabotsT7 LivrerSabotsT8 LivrerSabotsT9 LivrerSabotsT10 LivrerSabotsT11 BancT0 BancT1 BancT2 BancT3 Banc2T0 Banc2T1 Banc2T2 Banc2T3 TricheursT0 TricheursT1 TricheursT2 TricheursT3 TricheursT4 TricheursT5 TricheursT6 TricheursT7 TricheursT8 TricheursT9 TricheursT10 TricheursT11 TricheursT12 TricheursT13 TricheursT14 TricheursT15 TricheursT16 TricheursT17 TricheursT18 TricheursT19 TricheursT20 TricheursT21 TricheursT22 TricheursT23 E1T0 E1T1 E1T2 E1T3 E1T4 E1T5 E1T6 E1T7 E1T8 E1T9 E1T10 E1T11 E1T12 E1T13 E1T14 E1T15 E1T16 E1T17 MoulIND001T0 MoulIND001T1 MoulIND001T2 MoulIND001T3 MoulIND001T4 MoulIND001T5 MoulIND001T6 MoulIND001T7 MoulIND001T8 MoulIND001T9 MoulIND001T10 MoulIND001T11 MoulIND001T12 MoulIND001T13 MoulIND001T14 MoulIND001T15 MoulIND001T16 MoulIND001T17 MoulIND001T18 MoulIND001T19 MoulIND001T20 MoulIND001T21 MoulIND001T22 MoulIND001T23 MoulIND001T24 MoulIND001T25 MoulIND001T26 MoulIND001T27 MoulIND001T28 MoulIND001T29 MoulIND001T30 MoulIND001T31 MoulIND001T32 MoulIND001T33 MoulIND001T34 MoulIND001T35 MoulIND001T36 MoulIND001T37 MoulIND001T38 MoulIND001T39 MoulIND001T40 MoulIND001T41 MoulIND001T42 MoulIND001T43 MoulIND001T44 MoulIND001T45 MoulIND001T46 GrilleR505SabotT0 GrilleR505SabotT1 GrilleR505SabotT2 GrilleR505SabotT3 GrilleR505SabotT4 GrilleR505SabotT5 RepABT0 RepABT1 RepABT2 RepABT3 RepABT4 RepABT5 RepABT6 RepABT7 RepABT8 RepABT9 RepABT10 RepABT11 RepABT12 RepABT13 RepABT14 RepABT15 RepABT16 RepABT17 RepABT18 RepABT19 RepABT20 RepABT21 RepABT22 RepABT23 RepABT24 RepABT25 RepABT26 RepABT27 RepABT28 RepABT29 RepABT30 RepABT31 RepABT32 RepABT33 RepABT34 RepABT35 RepABT36 RepABT37 RepABT38 RepABT39 RepABT40 RepABT41 RepABT42 RepABT43 RepABT44 RepABT45 RepABT46 " == *" $c "* ]] || { echo "::error::DEMANDE REFUSEE : epreuve inconnue : $c"; exit 1; }
                   [[ "$deja" != *" $c "* ]] || { echo "::error::DEMANDE REFUSEE : epreuve demandee deux fois : $c"; exit 1; }
                   deja="$deja$c "
                 done
@@ -230,11 +231,13 @@ jobs:
             # ETAPE FILE-2 : LES PLACES de cette demande, jamais un refus. Le nombre de jobs prevus ; la charge de chaque
             # place lue dans le titre des passages en cours ou en attente des trois circuits longs (un titre sans places,
             # passage lance a la main avant l'etape FILE-2, est ignore : charger toutes les places a la fois ne changerait
-            # pas le choix) ; la fenetre de places consecutives la moins chargee, a charge egale celle dont la premiere
-            # place (celle du job preparer) est la moins chargee (CHOISIR_LES_PLACES du fabricant, 09-12-2026).
+            # pas le choix) ; un passage de n jobs charge n places en tournant apres la derniere (au-dela de M, une
+            # place porte deux jobs ou plus : ils sont tous comptes, 10-12-2026) ; la fenetre des NOMBRE places, en
+            # tournant aussi, la moins chargee, a charge egale celle dont la premiere place (celle du job preparer)
+            # est la moins chargee (CHOISIR_LES_PLACES du fabricant, 09-12-2026 et 10-12-2026).
             # Le reservoir est borne par les groupes de job, pas par ce choix : ce choix ne fait que repartir.
             if [ "$CIRCUIT" = "epreuve" ]; then
-              if [ "$EPREUVES" = "toutes" ]; then NOMBRE=78; else IFS=, read -ra liste <<<"$EPREUVES"; NOMBRE=${#liste[@]}; fi
+              if [ "$EPREUVES" = "toutes" ]; then NOMBRE=87; else IFS=, read -ra liste <<<"$EPREUVES"; NOMBRE=${#liste[@]}; fi
             elif [ "$CIRCUIT" = "series" ]; then
               NOMBRE=0
               if [ "$SERIE" = "toutes" ] || [ "$SERIE" = "Yahoo" ]; then NOMBRE=$(( NOMBRE + PARTS_YAHOO )); fi
@@ -257,14 +260,14 @@ jobs:
             for (( k = 1; k <= M; k++ )); do charge[k]=0; done
             while IFS= read -r t; do
               if [[ "$t" =~ \ places\ ([1-9][0-9]?)\+([1-9][0-9]{0,2})$ ]] && [ "${BASH_REMATCH[1]}" -ge 1 ] && [ "${BASH_REMATCH[1]}" -le "$M" ] && [ "${BASH_REMATCH[2]}" -ge 1 ]; then
-                p="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"; [ "$n" -le "$M" ] || n="$M"
+                p="${BASH_REMATCH[1]}"; n="${BASH_REMATCH[2]}"
                 for (( i = 0; i < n; i++ )); do k=$(( (p - 1 + i) % M + 1 )); charge[k]=$(( charge[k] + 1 )); done
               fi
             done < "$D/passages"
             if [ "$CIRCUIT" != "epreuve" ] && [ "$CIRCUIT" != "series" ]; then
               PREMIERE=1
             else
-              w="$NOMBRE"; [ "$w" -le "$M" ] || w="$M"; [ "$w" -ge 1 ] || w=1
+              w="$NOMBRE"; [ "$w" -ge 1 ] || w=1
               meilleure=""
               tete_meilleure=""
               for (( p = 1; p <= M; p++ )); do

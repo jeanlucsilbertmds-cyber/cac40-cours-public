@@ -1027,11 +1027,19 @@ FICHIERS_DE_COURS_AU_COURS_BRUT = (
     "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv",
     # 02-12-2026, lot UNIVERS (B1 d'A-829, A-780) : le même assemblage, même coupure, plus les barres N3 gardées des 19
     # sociétés sorties qui ont reçu une clé de lecture SORTIE<numéro> (délégation A-1160) ; au cours brut comme lui.
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
+    # 10-12-2026 (A-1377 ①) : passé en archives/ sous un nom qui dit pourquoi, DÉPLACÉ, même empreinte.
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv",
+    # 10-12-2026, FINS DE SÉRIES (A-1377 ①, décision de Jean-Luc du 10-12-2026 à 17h33) : le même assemblage, même
+    # coupure, plus la part ⑤ (Edenred 628 et Valeo 723 séances reconstruites de Yahoo, palier par palier) ; nouveau =
+    # ancien + 1 351 lignes, aucune ligne de l'ancien changée (mesuré par comparaison triée le 10-12-2026).
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv",
 )
 
 FICHIERS_DE_COURS_FIGES = {
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv": {
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv": {
+        "fin": "2026-11-11",
+        "sha256": "bb5ab8476720c238f3f33fb6202416fe873cddb5ff16c09101975c5e86500541"},
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv": {
         "fin": "2026-11-11",
         "sha256": "327cb3969ad9caf628e14f2a3338ee895ccc7aea2635011660e90aea5a957175"},
     "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv": {
@@ -1135,32 +1143,47 @@ UNIVERS_BORNES_ACCEPTES_SUR_LE_REGARD_UNIQUE = {}
 # (« pas une liste de codes du référentiel »).
 UNIVERS_COMPOSITION_DU_JOUR = "COMPOSITION DU JOUR"
 
-# LES FICHES « COMPOSITION DU JOUR » DONT LES DONNÉES MANQUANTES SONT ACCEPTÉES SUR LE REGARD UNIQUE — écrit À LA MAIN, sur
-# décision écrite de Jean-Luc seulement : {identifiant de la fiche : (« qui, quand, la réponse et la question »,
-# M maximal accepté)}. M est le nombre de séances × sociétés où la société était dans le CAC 40 (table des PASSAGES) sans
-# cours jouable dans le fichier jugé, compté dans la fenêtre du regard unique (`JUGE_DES_STRATEGIES.composition_sans_cours`).
-# Le juge refuse une telle fiche dès que M > 0 dans la fenêtre, sauf si elle est ici ET que M ne dépasse pas la valeur
-# figée : un manque qui grandit après la décision est refusé de nouveau (B9 d'A-829 : une exemption doit figer M). Une
-# entrée mal formée vaut refus. Vide au 02-12-2026 : aucune décision. Forme (exemple, pas une décision) :
-# {"IND-001-RETEST": ("Jean-Luc, JJ-MM-AAAA à HHhMM, « 1 » à « … »", 12872)}.
-# PREMIÈRE ENTRÉE — DÉCISION PAR DÉLÉGATION (02-12-2026 à 18h52, lot UNIVERS). Jean-Luc a délégué au Chat, par écrit,
-# le 02-12-2026 à 17h59 (A-1160, « 1 » à « Oui, délégation complète, bornée »), chaque CHOIX DE MÉTHODE jusqu'au premier
-# verdict d'IND-001-RETEST, à trancher selon la recommandation d'expert, marqué « DÉLÉGUÉ — À REVOIR PAR JEAN-LUC » ;
-# la mission UNIVERS cite ce cas : « seuil de données manquantes acceptable ». QUESTION : sur 2000-2023, avec le témoin
-# re-figé le 02-12-2026 à 18h50 (barres des 19 sociétés à clé SORTIE<numéro> versées, B1), M = 12 872 séances × sociétés
-# de la composition sans cours jouable sur 245 285 (5,25 %) : ArcelorMittal 4 842 (hors univers par la décision A-410
-# de Jean-Luc, société toujours cotée : pas un survivant manquant), Suez Lyonnaise des Eaux 2 183 et TechnipFMC 811
-# (aucune barre au dépôt, B2), 5 036 « pas de barre » (surtout les sorties après le 2017-02-28, fin des archives de
-# Paris au dépôt, B2). OPTIONS : ① refuser jusqu'à B2 (sources externes, durée inconnue) ; ② accepter en figeant M ;
-# ③ un seuil général en pour cent. CHOISI : ② — un expert accepte un manque MESURÉ, DIT société par société et FIGÉ
-# (s'il grandit, refus), et interdit d'en tirer une promotion tant que B2 n'est pas fait ; un seuil général (③)
-# laisserait passer en silence un manque qui change de nature. RESTE DIT : le manque résiduel touche des sociétés
-# sorties en baisse (Atos 217, Worldline 227 séances) : un résultat favorable d'une stratégie de rebond y est flatté.
-COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {
-    "IND-001-RETEST": ("DÉLÉGUÉ — À REVOIR PAR JEAN-LUC (A-1160) : le Chat, 02-12-2026 à 18h52, lot UNIVERS, option ② "
-                       "« accepter en figeant M » à « seuil de données manquantes acceptable pour IND-001-RETEST sur "
-                       "2000-2023, univers composition du jour » ; aucune promotion avant B2 d'A-829", 12872),
-}
+# LA DÉROGATION PAR FICHE DE LA GARDE M EST SUPPRIMÉE (A-1387, décision de Jean-Luc du 10-12-2026 à 23h21, « 1 » à
+# « On supprime l'exception, pour qu'IND-001 suive la même règle que les autres ? »). Jusque-là vivait ici
+# COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE, une table {fiche : (décision, M maximal)} lue par la garde M
+# APRÈS le manque figé : une seule entrée, IND-001-RETEST, M figé 12 872, posée le 02-12-2026 à 18h52 par le Chat
+# sur délégation (A-1160, A-1167, « DÉLÉGUÉ — À REVOIR PAR JEAN-LUC »). LE DÉFAUT (superviseur R-759 de la branche
+# travail-tolerance-des-cours, 10-12-2026 vers 20h50, « RUSTINE, À REPRENDRE ») : quand le figé commun refusait, cette
+# ligne acceptait encore sur un simple COMPTE, sans test d'inclusion ; ses 12 872 avaient été mesurés quand
+# ArcelorMittal comptait dans le manque ; après A-1383, le manque mesuré d'IND-001 vaut 7 169 sur 2000-01-03 →
+# 2023-12-29 : la marge passait de 861 à 5 703 séances (retirer 800, 4 000 ou 5 700 barres de TotalEnergies laissait
+# IND-001 ACCEPTÉE sans mention, alors qu'une fiche neuve était refusée). RAISON (« Que ferait un expert ? ») : une
+# règle avec une exception n'est plus une règle ; deux voies d'acceptation divergent (R-708). IND-001-RETEST suit
+# désormais la seule règle d'A-1382 : le manque figé ci-dessous. Aucune table ne la remplace : rien ne doit la relire.
+
+# LE MANQUE FIGÉ DE LA COMPOSITION DU JOUR (10-12-2026, A-1382 ①②, décision de Jean-Luc du 10-12-2026 à 19h07, « 1 » à
+# « Que faire pour les suivantes ? » — « une seule tolérance pour toutes les stratégies : le manque mesuré sur le
+# fichier des 20 ans, société par société, est accepté tel quel et figé ; s'il grandit, refus »). Sens : la garde M
+# (`JUGE_DES_STRATEGIES.confronter_au_manque_fige`) accepte le manque d'une fiche « composition du jour », QUELLE
+# QU'ELLE SOIT, s'il est INCLUS, séance × société, dans ce fichier ; elle refuse dès qu'une société ou une séance
+# manque hors de lui, ou qu'il vaut pour un autre témoin que le fichier lu (empreinte). Le fichier est FABRIQUÉ par
+# programmes/FIGER_LE_MANQUE_DE_LA_COMPOSITION.py (R-728), jamais écrit à la main ; son empreinte est déclarée ICI,
+# à la main, comme celle d'un témoin figé : un figé élargi sans que cette ligne change est refusé (MANQUE FIGE
+# MODIFIE). Il ne fait que diminuer à chaque comblement (envois ABC de Jean-Luc, A-1377 ①) : le refaire = relancer le
+# programme sur le nouveau témoin, déclarer ici le nouveau chemin et la nouvelle empreinte, passer l'ancien en
+# archives/ sous un nom qui dit pourquoi. ArcelorMittal N'Y EST PAS : A-1383 (décision de Jean-Luc du 10-12-2026 à
+# 19h17, « 1 » à « Que ferait un expert ? ») en fait une EXCLUSION DÉCIDÉE (A-410), pas une donnée manquante ; elle
+# sort du manque, et chaque verdict porte « ArcelorMittal écartée (A-410) » (biais non mesuré, dit au lecteur).
+MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = {
+    # fabriqué le 10-12-2026 à 19h25 sur le témoin des 20 ans du 10-12-2026 (17h47, sha256 bb5ab8476720c238…),
+    # ArcelorMittal écartée (A-1383) : 7 494 séances × sociétés, 42 sociétés, 2000-01-03 → 2026-11-11 ; empreinte
+    # imprimée par le programme
+    "chemin": "temoins/MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR_Jeu_10-12-2026_19h25.json",
+    "sha256": "ea2480743e418e4c4f024e10553d0a9af9ac5b898656e35a9c16690ff072d0fa"}
+# Les champs du figé (un JSON, lu par le juge, écrit par le programme) : « sert » (la décision), « fabrique_par » (le
+# programme), « horodatage » (Europe/Paris, AAAA-MM-JJ_HHhMM), « temoin » (chemin lu), « sha256_du_temoin »
+# (l'empreinte déclarée du témoin, FICHIERS_DE_COURS_FIGES), « periode » ([première, dernière] séance mesurée),
+# « total » (la somme des séances × sociétés manquantes), « societes » (une entrée par société à qui il manque au moins
+# une séance) ; et ceux d'une société : « cle » (numéro de la table des identités, ou « ISIN:<code> »), « societe »,
+# « motif » (celui de `manques_de_la_composition`), « seances » (la liste triée AAAA-MM-JJ).
+CHAMPS_DU_MANQUE_FIGE = ["sert", "fabrique_par", "horodatage", "temoin", "sha256_du_temoin", "periode", "total",
+                         "societes"]
+CHAMPS_D_UNE_SOCIETE_DU_MANQUE_FIGE = ["cle", "societe", "motif", "seances"]
 
 # LES FICHES DÉJÀ VUES SUR LE REGARD UNIQUE, DONT UN ESSAI PEUT RECOPIER LES RÉGLAGES — écrit À LA MAIN, sur décision écrite
 # de Jean-Luc seulement : {identifiant de la fiche : (« qui, quand, la réponse », EMPREINTE FIGÉE)}. Sens : la famille de
@@ -1268,7 +1291,10 @@ OPTION_DE_LA_PARTIE_DE_REGLAGE = "--partie-de-reglage="
 FICHIERS_DE_COURS_QUI_PORTENT_LES_SOCIETES_SORTIES = (
     "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv",
     # 02-12-2026, lot UNIVERS (B1 d'A-829) : le témoin qui porte AUSSI les 19 sociétés à clé de lecture SORTIE<numéro>
-    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv",
+    # (en archives/ depuis le 10-12-2026, A-1377 ①)
+    "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv",
+    # 10-12-2026, FINS DE SÉRIES (A-1377 ①) : le même, plus les fins de séries d'Edenred et de Valeo
+    "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv",
 )
 
 # LES LIGNES D'UN FICHIER DE COURS ÉCARTÉES SUR DÉCISION — écrit À LA MAIN, une entrée par ligne écartée, sous le chemin
@@ -1924,10 +1950,24 @@ DECLARATION_DATEE = [
     "epoques",                # le découpage, fixé avant de regarder (R-505 ⑦) : « 2000-01-03..2007-12-31 ; 2008-… »
     "regle_de_departage",     # quand plusieurs valeurs signalent le même jour en un jeton (R-207bis, DÉL-D17)
     "source",                 # d'où vient chaque valeur de la ligne (R-728)
+    "repere_du_soir",         # LE REPÈRE DU CIRCUIT DU SOIR (A-1374, R-768), CALCULÉ à la déclaration par
+                              # `DECLARER_UNE_STRATEGIE.repere_du_soir` : JSON {"date", "reglages", "valeur"} ou
+                              # « AUCUN — <raison> » ; vide dans les lignes écrites avant le 10-12-2026
 ]
-# Le seul champ de la déclaration qui peut rester vide : l'exception n'existe que si Jean-Luc l'a déclarée. Tout autre
-# champ vide est un champ qui MANQUE : « aucune », « aucun » ou « 0 » s'écrivent (vide n'est pas « aucune »).
-CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision",)
+# LA CASE DU REPÈRE DU SOIR (10-12-2026) — décision de Jean-Luc du 10-12-2026 à 12h55 (BACKLOG A-1374, « 1 » à « où
+# ranger ce repère figé : 1. Dans la déclaration datée de la stratégie (recommandé) ») : le repère (l'étalon) du circuit
+# du soir d'une stratégie neuve est calculé UNE SEULE FOIS, à sa déclaration datée, sur le témoin du golden, et RANGÉ
+# DANS CETTE DÉCLARATION ; chaque soir il est LU tel quel et le module doit le retrouver ; jamais recalculé. Ce contrat
+# était gelé : la décision l'ouvre pour UNE case, ajoutée EN DERNIER. Raison mesurée par le superviseur R-759 du
+# 10-12-2026 : un repère recalculé chaque soir glisse en silence (2026-07-09 → 2026-07-08, calibrage resté vert). Règle
+# R-768 du registre. Les lignes et les états anciens du fichier (au commit d'un regard passé) portent l'en-tête SANS
+# cette case : la lecture (`declarations_du_fichier`) accepte cette forme, et y lit une case vide.
+DECLARATION_DATEE_AVANT_LE_REPERE = DECLARATION_DATEE[:-1]
+# Les champs de la déclaration qui peuvent rester vides : l'exception n'existe que si Jean-Luc l'a déclarée ; le repère
+# du soir manque aux lignes d'avant le 10-12-2026 (sans repère, le soir met la stratégie à part, A-1374 — il ne rend
+# pas une déclaration NON JUGEABLE). Tout autre champ vide est un champ qui MANQUE : « aucune », « aucun » ou « 0 »
+# s'écrivent (vide n'est pas « aucune »).
+CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision", "repere_du_soir")
 # LA RAISON « INCONNUE » EST UNE RAISON DÉCLARÉE (lot W2e-FIX, 27-11-2026). La loi R-505 v2 (étape 1) rend la case
 # OBLIGATOIRE et dit aussi : « une stratégie qui gagne vraiment sans explication connue n'est pas refusée » (décision de
 # Jean-Luc du 27-11-2026 à 18h06, « 1 », A-1090). Seule une case VIDE manque (un oubli) ; « inconnue », « aucune » ou
@@ -1941,7 +1981,8 @@ CAS_DE_LA_LOI = ("1", "2")
 # donne ; `DECLARER_UNE_STRATEGIE.lire_la_declaration` RECALCULE les deux empreintes au moment du regard et rend la
 # fiche NON JUGEABLE si elles diffèrent : le code jugé n'est plus la « règle figée » que la déclaration fixait (R-505 ①).
 # La date se calcule à l'horloge (heure de Paris) : écrite à la main, elle pourrait précéder un regard qu'elle suit.
-CHAMPS_CALCULES_DE_LA_DECLARATION = ("date_declaration", "empreinte_code_juge", "empreinte_code_signal")
+# Le repère du soir se calcule aussi (A-1374, 10-12-2026) : par `DECLARER_UNE_STRATEGIE.repere_du_soir`.
+CHAMPS_CALCULES_DE_LA_DECLARATION = ("date_declaration", "empreinte_code_juge", "empreinte_code_signal", "repere_du_soir")
 # LA LECTURE CONTRÔLÉE DE LA DÉCLARATION — ce que rend `DECLARER_UNE_STRATEGIE.lire_la_declaration`, la porte que le
 # juge (agent J du plan V7, `juger_une_fiche`) appelle au lieu de recevoir une liste de champs manquants de son
 # appelant. Raison (superviseur R-759 du 11-11-2026, 22h19, point 2) : la grille passait la déclaration sur
@@ -2473,6 +2514,68 @@ ETAPES_DE_LA_GRILLE = ("PRINCIPE", "1", "2", "3", "4", "5", "6", "VERDICT", "AFF
 # prouveur reste une alarme : il refuse une ligne qu'il prouve mal construite, mais ne suffit jamais seul à l'ouvrir »),
 # la porte ne refuse que les lignes que le reçu dit REFUSÉES ; une ligne non éprouvée ou changée est AFFICHÉE pour Cowork.
 RECU_DES_LIGNES_BRANCHEES = "donnees/RECU_DES_LIGNES_BRANCHEES.json"
+# LES PORTES DU PREMIER VERDICT RÉEL (A-1371 ①, décision de Jean-Luc du 10-12-2026 à 09h19 : « Oui, évidemment, si
+# c'est l'objectif, vas-y. » ; branche travail-portes-du-premier-verdict, 10-12-2026). Deux lignes de la grille R-505 v2
+# disent une condition à remplir AVANT le premier verdict réel ; la porte du juge (`JUGER_UNE_FICHE._refus_de_la_grille`)
+# appelle `PORTES_DU_PREMIER_VERDICT.motifs_des_portes_du_premier_verdict`, qui les vérifie :
+# ① E5-K-CALIBRAGE-VERT (A-1349, Jean-Luc le 05-12-2026 à 23h47 ; A-1057, A-1082) : le dernier résultat GitHub de
+#   l'épreuve qui calibre le compte des essais k, sur l'histoire du code jugé, est vert. Son code dans la table
+#   tests/LANCEMENT_DES_EPREUVES.json :
+CODE_DU_CALIBRAGE_DE_K = "EssaisRessemblance"
+# ② P-BANC (A-1094, Jean-Luc le 27-11-2026 à 18h53 ; A-1093, A-1095 ; A-1379) : « la méthode entière passe le banc des
+#   stratégies simulées, puis les experts et Cowork ». La porte LIT un CONSTAT DATÉ, écrit par le Chat (jamais par un
+#   programme qui se l'accorderait) : un fichier JSON par constat, dans ce dossier, nommé
+#   CONSTAT_P_BANC_<AAAA-MM-JJ_HHhMM>.json (heure de Paris) ; le plus récent par son nom fait foi, l'ancien reste (R-713).
+DOSSIER_DES_CONSTATS_DU_BANC = "gouvernance/constats_p_banc"
+NOM_D_UN_CONSTAT_DU_BANC = r"CONSTAT_P_BANC_(\d{4}-\d{2}-\d{2}_\d{2}h\d{2})\.json"
+# Les clés d'un constat, toutes obligatoires : `forme` (FORME_DU_CONSTAT_DU_BANC) · `date` (la même que dans le nom) ·
+# `conditions` : {condition : entrée}, exactement CONDITIONS_DU_CONSTAT_DU_BANC. Une entrée porte
+# CLES_D_UNE_CONDITION_DU_BANC : `remplie` (vrai ou faux de JSON, rien d'autre) · `source` (où se lit la preuve : un
+# fichier du dépôt et son commit, un passage GitHub, un RELU de Cowork…) · `par` (qui l'atteste). Une condition n'est
+# REMPLIE que si `remplie` vaut vrai ET que `source` et `par` sont des textes non vides.
+# FORME v2 (10-12-2026, A-1381, décision de Jean-Luc à 19h05 : « passer le banc » veut dire que la borne HAUTE à 95 %
+# (Wilson, z = 1,96) du taux de stratégies sans talent validées vaut AU PLUS 5 %, mesurée sur le banc ordinaire ET sur
+# le banc des tricheurs, au réglage en service ; le vrai chiffre est toujours affiché). La condition « banc », quand
+# elle est dite remplie, porte EN PLUS la clé `bancs` : {banc : chiffres}, exactement BANCS_DU_CONSTAT_DU_BANC ; les
+# chiffres d'un banc portent CHIFFRES_D_UN_BANC : `n` (entier ≥ 1 : stratégies sans talent arrivées au juge) ·
+# `validees` (entier, 0 ≤ validees ≤ n : celles qu'elle a validées) · `borne_haute` (nombre, FRACTION : la borne haute
+# de Wilson écrite par le Chat, que la porte RECALCULE par `MODULE_JUGEMENT.bornes_de_wilson` et compare à
+# TOLERANCE_DE_LA_BORNE_ECRITE près) · `reglage` (texte non vide : le réglage lu, commit ou empreinte ; la porte ne
+# vérifie pas qu'il est « en service ») · `vraies_jugees` (entier ≥ 1 : VRAIES stratégies, à talent simulé, arrivées au
+# juge sur ce banc) · `vraies_reconnues` (entier, 0 ≤ vraies_reconnues ≤ vraies_jugees : celles qu'il a validées).
+# Ces deux derniers ajoutés le 10-12-2026 (superviseur R-759, point 2) pour A-1381 : « Le taux de VRAIES stratégies
+# reconnues est affiché SANS seuil : Jean-Luc le juge » — la porte EXIGE leur présence et leur forme, et les AFFICHE ;
+# elle ne les compare à AUCUN seuil. Tout chiffre lu doit être FINI (`math.isfinite`) : `json.load` accepte NaN et
+# Infinity (superviseur R-759, point 1). La forme reste « v2 » : aucun constat dont la condition « banc » est remplie
+# n'existait au 10-12-2026 (les deux constats déposés la disent NON remplie). Un constat v1 ne porte pas ces
+# chiffres : il est refusé (forme).
+FORME_DU_CONSTAT_DU_BANC = "CONSTAT_P_BANC v2"
+CLES_DU_CONSTAT_DU_BANC = ("forme", "date", "conditions")
+CONDITIONS_DU_CONSTAT_DU_BANC = ("banc", "experts", "cowork")
+CLES_D_UNE_CONDITION_DU_BANC = ("remplie", "source", "par")
+BANCS_DU_CONSTAT_DU_BANC = ("ordinaire", "tricheurs")
+CHIFFRES_D_UN_BANC = ("n", "validees", "borne_haute", "reglage", "vraies_jugees", "vraies_reconnues")
+# A-1381 : la borne haute à 95 % au plus 5 % — z = 1,96, seuil 0,05 (une FRACTION, pas 5 pourcents). En clair :
+# sur 100 stratégies sans talent, le juge en laisse passer 5 au plus, preuve à l'appui. Avec 0 validée sur n, la borne
+# vaut 3,84 ÷ (n + 3,84) : il faut n ≥ 73. Pourquoi 5 % et non 1 % (A-1381) : norme statistique pour juger une
+# méthode ; le juge n'est pas la seule protection (au banc B2, 8 idées sans talent sur 96 arrivent au juge) ; au
+# seuil 1 %, il faudrait 381 stratégies. Le vrai chiffre est toujours affiché. Règle : REGISTRE R-517 ⑤.
+Z_DU_BANC = 1.96
+SEUIL_DE_LA_BORNE_DU_BANC = 0.05
+# L'écart toléré entre la borne écrite au constat et la borne recalculée (FRACTION) : un arrondi à quatre décimales
+# (0,0385 pour 0,03848) passe, une borne d'un autre calcul ne passe pas.
+TOLERANCE_DE_LA_BORNE_ECRITE = 0.00005
+# Le début de chaque raison rendue par ces portes (« premier verdict refusé : <identifiant de la ligne> — <raison> ») :
+# les épreuves qui lisent les raisons de la porte les reconnaissent par lui.
+PREFIXE_DES_PORTES_DU_PREMIER_VERDICT = "premier verdict refusé : "
+# Le séparateur des raisons que le juge met bout à bout dans UNE case de ses raisons (« grille » : les lignes non
+# branchées, puis les raisons des portes du premier verdict) ; tout lecteur de cette case la découpe par lui. Une
+# raison qui le CONTIENT est coupée en deux à la lecture : le 11-12-2026, le refus d'E5-K-CALIBRAGE-VERT
+# (« … (HEAD 5bcd50181f4e ; 0 passage(s) de ce code au dépôt, … ») a fait rougir E5G de la répétition générale
+# (passage 48658236985). JUGER_UNE_FICHE._refus_de_la_grille le remplace donc par « · » UNE fois, dans CHAQUE raison
+# qu'il rend (grille, reçu, portes, exceptions) — et non plus chez un seul producteur (superviseur R-759 du
+# 11-12-2026, « RUSTINE, À REPRENDRE » sur aa443b42e).
+SEPARATEUR_DES_RAISONS_DU_JUGE = " ; "
 # FORME v2 (lot M1FUS13, 03-12-2026, superviseur R-759 de fusion12, exigences E2 à E4 et « simplifier » §1.4) : le reçu
 # est LIÉ LIGNE PAR LIGNE, et non plus aux octets de toute la grille — retoucher le constat d'une ligne n'invalide plus
 # les autres. Les clés du reçu, toutes obligatoires. `forme` : FORME_DU_RECU · `fabrique_le` : date et heure de Paris ·
@@ -3844,16 +3947,20 @@ def declarations_du_fichier(racine):
     ② CONTEXTE D'APPEL — `declaration_de_la_fiche` ; `TENIR_LE_REGISTRE_DES_ESSAIS.lignee_de_la_fiche` et
       `bilan_de_la_fiche`.
     ③ ENTRÉE — `racine`.
-    ④ CONDITIONS D'ENTRÉE — Le fichier existe, en UTF-8, son en-tête est exactement DECLARATION_DATEE ; le registre des
-      stratégies existe.
+    ④ CONDITIONS D'ENTRÉE — Le fichier existe, en UTF-8, son en-tête est exactement DECLARATION_DATEE, ou la forme
+      d'avant le repère du soir (DECLARATION_DATEE_AVANT_LE_REPERE, A-1374) ; le registre des stratégies existe.
     ⑤ SORTIE — UNE valeur : la liste des lignes, des dictionnaires {champ : texte} (copies), `fiche_id` canonique.
       [rend: 1]
-    ⑥ TRAITEMENT — ① lire par `csv.DictReader` · ② refuser un en-tête hors contrat · ③ pour chaque ligne,
+    ⑥ TRAITEMENT — ① lire par `csv.DictReader` · ② refuser un en-tête hors contrat ; la forme d'avant le repère est
+      acceptée, sa case `repere_du_soir` lue vide (10-12-2026) · ③ pour chaque ligne,
       `identite_de_la_fiche` : un identifiant inconnu, vide ou ambigu LÈVE, en nommant la ligne.
     ⑦ UNITÉ — Des lignes du fichier.
     ⑧ POURQUOI — Superviseur R-759 du 11-11-2026, 23h32, point 4.2 : « chaque LECTURE de fichier rend des identifiants
       déjà canoniques » ; « une entrée dont l'identifiant est inconnu est un DÉFAUT du fichier », jamais ignorée (D5 du
       relecteur de B2). Avant, `declaration_de_la_fiche` comparait à l'octet (relecteur de B2, D1 et D6c).
+      LA FORME D'AVANT LE REPÈRE (décision de Jean-Luc du 10-12-2026 à 12h55, A-1374, qui ouvre le contrat pour UNE
+      case) : `declaration_engagee` et la porte du juge relisent le fichier tel qu'il était au commit d'un regard
+      passé, avant cette case ; le refuser rendrait illisible toute déclaration ancienne.
     ⑨ CE QUI CLOCHE — Le fichier est lu en entier à chaque appel (il est petit : une ligne par déclaration).
     ⑩ EFFET — Lit deux fichiers.
     ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError (fichier absent) ou ValueError (en-tête, identifiant).
@@ -3864,8 +3971,12 @@ def declarations_du_fichier(racine):
     with open(_os.path.join(racine, DECLARATIONS_DATEES), encoding="utf-8-sig", newline="") as f:
         lecteur = _csv.DictReader(f)
         lignes = [dict(l) for l in lecteur]
-        if lecteur.fieldnames != DECLARATION_DATEE:
+        if lecteur.fieldnames not in (DECLARATION_DATEE, DECLARATION_DATEE_AVANT_LE_REPERE):
             raise ValueError(f"{DECLARATIONS_DATEES} : en-tête hors contrat DECLARATION_DATEE ({lecteur.fieldnames})")
+    # LA FORME D'AVANT LE REPÈRE (A-1374) : la case manque, elle se lit vide — jamais inventée.
+    # Une ligne écrite sans la case (ligne sans repère, `ligne_csv_de_la_declaration`) se relit None : vide aussi.
+    for ligne in lignes:
+        ligne["repere_du_soir"] = ligne.get("repere_du_soir") or ""
     if not lignes:
         return []
     fiches = lire_les_fiches(racine)
@@ -3928,7 +4039,8 @@ MESUREURS_DU_JUGE = {
     # ces séries, coupées à la frontière 70/30, et divise chaque gain par la mise d'un jeton (son ⑨ : l'unité diffère
     # de celle du banc B2 — question à Jean-Luc).
     "surapprentissage": "JUGER_UNE_FICHE._surapprentissage",
-    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes, V sur les groupes ; A-1156 :
+    # R-505 v2, étape 5, contrôle 1 (A-1095 ; A-1152 du 02-12-2026 : N = nombre de groupes ; A-1385 du 10-12-2026 :
+    # V = 1/(T − 1), la variance du Sharpe sous le pur hasard, et non plus V sur les groupes ; A-1156 :
     # le calcul publié CONFIRMÉ sur le banc B2) : le calcul existe (`MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`,
     # groupes par `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.regrouper_en_disant_la_methode` depuis le 09-12-2026 : ONC
     # plafonné à 30, A-1166 ; la garde « même partition au plafond et à sa moitié » d'A-1173 est RETIRÉE — mesurée sur
@@ -4073,6 +4185,12 @@ CLES_DES_SEUILS_EN_ATTENTE = ("surapprentissage_maximum", "ressemblance_correlat
                               "ressemblance_chevauchement_minimum", "sharpe_degonfle_risque_maximum",
                               "puissance_visee", "tirages_du_hasard_maximum", "refutation_borne_haute",
                               "hasard_filtre_large_70")
+# A-1388 (décision de Jean-Luc du 10-12-2026 à 23h26, « 1 mais documente en auto portant ») : la perte supposée quand le
+# cours d'une action détenue disparaît. Seule valeur admise : « stop » (vendue au STOP de la stratégie dès la première
+# séance manquante). Lue par JUGE_DES_STRATEGIES.regle_du_pire. Ajoutée À PART pour ne pas changer la ligne précédente.
+CLES_DES_SEUILS_EN_ATTENTE += ("pire_cours_manquant",)
+# LA SEULE VALEUR ADMISE DE « pire_cours_manquant » (A-1388) : toute autre valeur fait refuser le test du pire (dit).
+PIRE_COURS_MANQUANT_ADMIS = ("stop",)
 
 
 def declaration_de_la_fiche(racine, fiche_id, avant):
