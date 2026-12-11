@@ -6,7 +6,8 @@
   les seules barres N3 gardées des 19 sociétés sorties à clé de lecture SORTIE<numéro>, rien d'autre ; chaque clé est
   posée sur la bonne société de la table des identités ; la moulinette lit ce témoin, déclaré au contrat ; et la garde M
   du juge ACCEPTE l'univers « composition du jour » d'IND-001-RETEST sur 2000-2023 en DISANT le manque restant et sa
-  part — et seulement tant que ce manque ne dépasse pas le M figé par la décision. Chaque geste mord quand on le retire.
+  part — et seulement tant que ce manque est inclus dans le manque figé commun (A-1382 ; A-1387 : plus de dérogation
+  par fiche). Chaque geste mord quand on le retire.
 ② CONTEXTE D'APPEL — À la main, ou par le relecteur : `python3 -I -B tests/EPREUVES_DE_L_UNIVERS_DES_VINGT_ANS_Mer_02-12-2026.py
   <racine> [--saboter[=T1,T2,...]]`. Sans --saboter : Z0 seul. Avec : Z0, puis chaque sabotage, chacun dans une racine
   de travail et un processus neufs.
@@ -19,7 +20,7 @@
   l'épreuve n'a pas pu tourner (racine sans programmes, cible de sabotage introuvable, fils sans verdict) — R-734.
   [rend: rien]
 ⑥ TRAITEMENT — ① préparer la racine de travail ; ② appliquer le sabotage (un texte présent UNE fois, sinon code 2) ;
-  ③ jouer U1 à U7 dans un processus neuf (`--cas`) ; ④ relever les rouges ; ⑤ dire les cas que chaque sabotage mord.
+  ③ jouer U1 à U8 dans un processus neuf (`--cas`) ; ④ relever les rouges ; ⑤ dire les cas que chaque sabotage mord.
 ⑦ UNITÉ — Des lignes de cours, des séances × sociétés (garde M).
 ⑧ POURQUOI — R-731 (épreuves avec sabotages, clone neuf, vraies données) ; R-732 : U1 part d'une VRAIE ligne
   (Lagardère, société sortie 54, le 2000-01-03, lue dans le témoin ET dans les barres N3). A-780 (Jean-Luc, 14-11-2026
@@ -36,6 +37,7 @@
 import csv
 import gzip
 import hashlib
+import json
 import os
 import re
 import shutil
@@ -46,10 +48,15 @@ import tempfile
 FICHE = "IND-001-RETEST"
 REGARD = ("2000-01-03", "2023-12-29")
 ANCIEN = "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv"
-NOUVEAU = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50.csv"
+# 10-12-2026, FINS DE SÉRIES (A-1377 ①) : le témoin de B1 (02-12) est passé en archives/ sous un nom qui dit pourquoi ;
+# U2 compare l'ancien du 13-11 à LUI (le versement de B1), et non plus au témoin vivant, qui porte en plus les fins de
+# séries d'Edenred et de Valeo (épreuve propre : tests/EPREUVES_DES_FINS_DE_SERIES_Jeu_10-12-2026.py).
+NOUVEAU = "archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Mer_02-12-2026_18h50_REMPLACE_PAR_LE_TEMOIN_DU_10-12-2026_FINS_DE_SERIES.csv"
+VIVANT = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv"   # lu par la moulinette
 N3 = "etudes/brouillons_chat/NUIT_DES_20_ANS_Mer_21-10-2026/N3_societes_sorties/BARRES_SOCIETES_SORTIES_PROPOSITION.csv.gz"
 IDENT = "donnees/sources_indice/IDENTITES_DES_SOCIETES.csv"
 CONTRAT = "programmes/CONTRATS_DES_FICHIERS.py"
+JUGE = "programmes/JUGE_DES_STRATEGIES.py"
 PREPARER = "programmes/PREPARER_LA_MOULINETTE_D_ESSAI.py"
 # la VRAIE ligne de R-732, telle qu'écrite dans le nouveau témoin (Lagardère, société sortie 54)
 VRAIE_LIGNE = "SORTIE54,2000-01-03,53.0,55.0,52.85,53.5,233256,bnains archives (société sortie 54)"
@@ -58,22 +65,36 @@ SABOTAGES = {
     # nom : (fichier, texte visé, remplacement, ce que le sabotage retire)
     "T1": (IDENT, "Lagardère,SORTIE54,", "Lagardère,non trouvé,",
            "la clé de Lagardère est retirée de la table des identités (B1 défait pour une société)"),
-    "T2": (CONTRAT, "COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {\n    \"IND-001-RETEST\"",
-           "COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {\n    \"IND-001-RETEST-RETIREE\"",
-           "la décision qui fige M est retirée"),
-    "T3": (CONTRAT, "2000-2023, univers composition du jour » ; aucune promotion avant B2 d'A-829\", 12872)",
-           "2000-2023, univers composition du jour » ; aucune promotion avant B2 d'A-829\", 12871)",
-           "le M figé est plus petit d'une séance que le manque mesuré"),
-    "T4": (PREPARER, "COURS_DES_VINGT_ANS = \"" + NOUVEAU + "\"", "COURS_DES_VINGT_ANS = \"" + ANCIEN + "\"",
+    # T2 RECALÉ LE 10-12-2026 (A-1387, décision de Jean-Luc de 23h21 : la dérogation d'IND-001-RETEST est supprimée) :
+    # il retirait la ligne propre d'IND-001 ; la ligne n'existe plus. Il retire désormais la DÉCLARATION du manque
+    # figé commun au contrat : la garde ne peut plus rien accepter (mordu par U4).
+    "T2": (CONTRAT, "MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = {\n", "MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = None\n_X = {\n",
+           "la déclaration du manque figé commun est retirée du contrat"),
+    # T3 RECALÉ DEUX FOIS. Le 10-12-2026 (A-1382, épreuve longue 48607466569 : T3 ne mordait plus) : il écrivait 12871
+    # au lieu de 12872, un CHIFFRE, puis visait « le M figé de la ligne propre = manque mesuré − 1 ». Le 10-12-2026 à
+    # 23h21 (A-1387) la ligne propre est supprimée : T3 vise la PROPRIÉTÉ COMMUNE — le manque figé commun perd la
+    # DERNIÈRE séance de chaque société (T8 en ôte la première), il est donc plus petit que le manque mesuré, quel
+    # qu'il soit : la garde doit refuser (mordu par U4).
+    "T3": (JUGE, "    permis = {s[\"cle\"]: set(s[\"seances\"]) for s in fige[\"societes\"]}\n",
+           "    permis = {s[\"cle\"]: set(s[\"seances\"][:-1]) for s in fige[\"societes\"]}\n",
+           "le manque figé commun est plus petit (une séance de moins par société, la dernière) que le manque mesuré"),
+    "T4": (PREPARER, "COURS_DES_VINGT_ANS = \"" + VIVANT + "\"", "COURS_DES_VINGT_ANS = \"" + ANCIEN + "\"",
            "la moulinette relit l'ancien témoin"),
-    "T5": (NOUVEAU, VRAIE_LIGNE + "\n", "",
-           "une barre versée est retirée du nouveau témoin (empreinte et versement)"),
+    # T5 RECALÉ LE 10-12-2026 (même passage : T5 ne mordait plus) : il visait NOUVEAU, le témoin de B1, passé en
+    # archives/ le 10-12-2026 et lu par U2 seul, où la ligne retirée n'est qu'une entrée de moins. Recalé sur la
+    # PROPRIÉTÉ : le témoin QUE LIT LA MOULINETTE (VIVANT, celui de PREPARER.COURS_DES_VINGT_ANS, que T4 vise aussi).
+    "T5": (VIVANT, VRAIE_LIGNE + "\n", "",
+           "une barre versée est retirée du témoin que lit la moulinette (empreinte et versement)"),
     "T6": (NOUVEAU, VRAIE_LIGNE + "\n", VRAIE_LIGNE + "\nSORTIE54,2000-01-03,1,1,1,1,1,bnains archives (société sortie 41)\n",
            "une ligne étrangère entre au témoin sous une clé qui ne dit pas sa société"),
     "T7": (IDENT, "Dexia (Ex-Dexia Belgium),SORTIE41,", "Dexia (Ex-Dexia Belgium),SORTIE54,",
            "deux sociétés portent la même clé"),
+    # T8 (10-12-2026, A-1382) : le manque figé commun perd une séance par société — le manque mesuré le dépasse
+    "T8": (JUGE, "    permis = {s[\"cle\"]: set(s[\"seances\"]) for s in fige[\"societes\"]}\n",
+           "    permis = {s[\"cle\"]: set(s[\"seances\"][1:]) for s in fige[\"societes\"]}\n",
+           "le manque figé commun (A-1382) est plus petit que le manque mesuré"),
 }
-NOMS_DES_CAS = 7
+NOMS_DES_CAS = 8
 
 
 def materialiser(dossier, rel):
@@ -140,6 +161,8 @@ def preparer(racine, dossier, sabotage):
     # (jamais un lien : incident du lot M), seul de ce dossier, pour que U2 et U5 le relisent.
     os.makedirs(os.path.join(dossier, os.path.dirname(ANCIEN)), exist_ok=True)
     shutil.copyfile(os.path.join(racine, ANCIEN), os.path.join(dossier, ANCIEN))
+    # 10-12-2026 (A-1377 ①) : le témoin de B1 est passé à son tour en archives/ ; recopié de même, pour U2, T5 et T6.
+    shutil.copyfile(os.path.join(racine, NOUVEAU), os.path.join(dossier, NOUVEAU))
     if sabotage:
         rel, a, b, _ = SABOTAGES[sabotage]
         p = materialiser(dossier, rel)
@@ -151,14 +174,14 @@ def preparer(racine, dossier, sabotage):
 
 
 def cas(dossier):
-    """Joue les cas U1 à U7 dans ce processus ; imprime une ligne par cas.
+    """Joue les cas U1 à U8 dans ce processus ; imprime une ligne par cas.
 
     ① RÔLE — Le corps des épreuves.
     ② CONTEXTE D'APPEL — `main`, dans un processus fils (`--cas`).
     ③ ENTRÉE — `dossier` : la racine de travail.
     ④ CONDITIONS D'ENTRÉE — Celles du programme.
     ⑤ SORTIE — Rien ; imprime « VERT |ROUGE <cas> — <détail> ». [rend: rien]
-    ⑥ TRAITEMENT — Charger le juge, le contrat et la moulinette de `dossier` ; jouer U1 à U7, chacun protégé (une
+    ⑥ TRAITEMENT — Charger le juge, le contrat et la moulinette de `dossier` ; jouer U1 à U8, chacun protégé (une
       exception rougit le cas sans arrêter les autres).
     ⑦ UNITÉ — Des lignes, des séances × sociétés.
     ⑧ POURQUOI — Un processus neuf par passage : les modules ne se mélangent pas entre sabotages.
@@ -301,7 +324,7 @@ def cas(dossier):
         ⑪ TERMINAISON — Rend la main ou lève ; aucun appel ne peut ne pas revenir.
           [sort: non]
         """
-        ancien, nouveau = set(lignes(ANCIEN)), set(lignes(P.COURS_DES_VINGT_ANS))
+        ancien, nouveau = set(lignes(ANCIEN)), set(lignes(NOUVEAU))   # 10-12-2026 : le témoin de B1, archivé
         ecartees = {e["ligne"] for e in C.LIGNES_ECARTEES_SUR_DECISION.get(ANCIEN, [])}
         perdues = ancien - nouveau
         entrees = nouveau - ancien
@@ -354,7 +377,9 @@ def cas(dossier):
         ③ ENTRÉE — —
         ④ CONDITIONS D'ENTRÉE — Celles de `cas`.
         ⑤ SORTIE — DEUX valeurs : vrai si conforme ; le détail. [rend: 2]
-        ⑥ TRAITEMENT — M par `composition_sans_cours` ; refus par `garde_composition` ; M figé LU au contrat ; exiger refus vide et 0 < M ≤ figé.
+        ⑥ TRAITEMENT — M par `composition_sans_cours` ; refus par `garde_composition` ; taille du manque figé commun
+          dans la fenêtre, LUE dans le figé déclaré au contrat ; exiger refus vide, 0 < M ≤ figé, et « INCLUS dans le
+          manque figé » dans la ligne (A-1382 ; A-1387 : plus de ligne propre pour IND-001-RETEST).
         ⑦ UNITÉ — —
         ⑧ POURQUOI — Le but du lot (A-780) ; R-708 : le figé n'est jamais recopié ici.
         ⑨ CE QUI CLOCHE — —
@@ -363,11 +388,16 @@ def cas(dossier):
           [sort: non]
         """
         cours, lec = lecture(P.COURS_DES_VINGT_ANS)
-        fige = C.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE.get(FICHE, (None, None))[1]
+        decl = C.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR   # A-1387 : le seul seuil est le figé commun (lu, R-708)
+        fige = sum(1 for x in json.load(open(os.path.join(dossier, decl["chemin"]), encoding="utf-8"))["societes"]
+                   for d in x["seances"] if REGARD[0] <= d <= REGARD[1]) if decl else None
         r = J.composition_sans_cours(dossier, cours, lec, mnemo, *REGARD)
         ligne, refus = J.garde_composition(dossier, compo, REGARD, None, cours, mnemo, lec)
-        ok = refus == "" and fige is not None and 0 < r[1] <= fige and ("M = %d " % r[0]) in ligne
-        return ok, "nouveau témoin : M = %d dans la fenêtre, figé %s · refus %r" % (r[1], fige, refus[:120])
+        # A-1382 (10-12-2026) : l'acceptation vient du manque figé commun ; la ligne doit le dire (« INCLUS »)
+        ok = (refus == "" and fige is not None and 0 < r[1] <= fige and ("M = %d " % r[0]) in ligne
+              and "INCLUS dans le manque figé" in ligne)
+        return ok, "nouveau témoin : M = %d dans la fenêtre, figé %s · refus %r · inclus %s" % (
+            r[1], fige, refus[:120], "INCLUS dans le manque figé" in ligne)
 
     def u5():
         """U5 — sur l'ancien témoin, la garde refuse encore
@@ -377,7 +407,8 @@ def cas(dossier):
         ③ ENTRÉE — —
         ④ CONDITIONS D'ENTRÉE — Celles de `cas`.
         ⑤ SORTIE — DEUX valeurs : vrai si le refus est dit ; le détail. [rend: 2]
-        ⑥ TRAITEMENT — `garde_composition` sur la lecture de l'ancien témoin ; exiger « au-dela du M fige » ou « sans decision ».
+        ⑥ TRAITEMENT — `garde_composition` sur la lecture de l'ancien témoin ; exiger un refus « HORS DU MANQUE FIGE »
+          (le figé vaut pour un autre témoin : TEMOIN DIFFERENT).
         ⑦ UNITÉ — —
         ⑧ POURQUOI — D-U2 : un manque plus grand que le figé doit être refusé.
         ⑨ CE QUI CLOCHE — —
@@ -387,7 +418,7 @@ def cas(dossier):
         """
         cours, lec = lecture(ANCIEN)
         ligne, refus = J.garde_composition(dossier, compo, REGARD, None, cours, mnemo, lec)
-        return "au-dela du M fige" in refus or "sans decision" in refus, "ancien témoin : %r" % refus[:150]
+        return "HORS DU MANQUE FIGE" in refus and "TEMOIN DIFFERENT" in refus, "ancien témoin : %r" % refus[-150:]
 
     def u6():
         """U6 — le manque restant est dit société par société, avec sa part
@@ -397,7 +428,7 @@ def cas(dossier):
         ③ ENTRÉE — —
         ④ CONDITIONS D'ENTRÉE — Celles de `cas`.
         ⑤ SORTIE — DEUX valeurs : vrai si conforme ; le détail. [rend: 2]
-        ⑥ TRAITEMENT — détail de `composition_sans_cours` ; motifs de Suez Lyonnaise, TechnipFMC, ArcelorMittal ; part calculée présente dans la ligne de la garde ; Lagardère, Dexia, AGF plus « aucun mnémonique ».
+        ⑥ TRAITEMENT — détail de `composition_sans_cours` ; motifs de Suez Lyonnaise, TechnipFMC ; ArcelorMittal HORS du détail et dite « écartée (A-410) » dans la ligne (A-1383, 10-12-2026) ; part calculée présente dans la ligne de la garde ; Lagardère, Dexia, AGF plus « aucun mnémonique ».
         ⑦ UNITÉ — —
         ⑧ POURQUOI — Mission UNIVERS : une société sans données doit être DITE avec la part manquante.
         ⑨ CE QUI CLOCHE — —
@@ -411,10 +442,12 @@ def cas(dossier):
         dits = {x[1]: x[5] for x in r[5]}
         part = "%.2f %%" % (100.0 * r[0] / r[3])
         ok = (dits.get("Suez Lyonnaise des Eaux") == "aucun mnémonique" and dits.get("TechnipFMC") == "aucun mnémonique"
-              and dits.get("ArcelorMittal") == "hors univers par décision" and part in ligne
+              and "ArcelorMittal" not in dits and "ArcelorMittal écartée (A-410)" in ligne and part in ligne
               and "aucun mnémonique" not in {dits.get(x) for x in ("Lagardère", "Dexia (Ex-Dexia Belgium)", "AGF")})
-        return ok, "part %s · %d sociétés · Suez Lyonnaise %s · TechnipFMC %s · Lagardère %s" % (
-            part, r[2], dits.get("Suez Lyonnaise des Eaux"), dits.get("TechnipFMC"), dits.get("Lagardère", "complète"))
+        return ok, "part %s · %d sociétés · Suez Lyonnaise %s · TechnipFMC %s · Lagardère %s · ArcelorMittal %s" % (
+            part, r[2], dits.get("Suez Lyonnaise des Eaux"), dits.get("TechnipFMC"), dits.get("Lagardère", "complète"),
+            "écartée et dite" if "ArcelorMittal écartée (A-410)" in ligne and "ArcelorMittal" not in dits else
+            "MAL DITE")
 
     def u7():
         """U7 — la moulinette lit le nouveau témoin, déclaré au contrat avec son empreinte
@@ -440,13 +473,44 @@ def cas(dossier):
         return ok, "%s · empreinte %s" % (rel.split("/")[-1], "conforme" if C.FICHIERS_DE_COURS_FIGES.get(
             rel, {}).get("sha256") == sha else "DIFFÉRENTE")
 
+    def u8():
+        """U8 — sans le manque figé commun, IND-001-RETEST est REFUSÉE comme une fiche neuve (A-1387)
+
+        ① RÔLE — Prouver qu'aucune voie d'acceptation par fiche ne reste : sans figé commun, la vraie ligne
+          d'IND-001-RETEST et la même ligne sous un identifiant neuf reçoivent le même refus.
+        ② CONTEXTE D'APPEL — `cas`, dans le processus fils.
+        ③ ENTRÉE — —
+        ④ CONDITIONS D'ENTRÉE — Celles de `cas`.
+        ⑤ SORTIE — DEUX valeurs : vrai si conforme ; le détail. [rend: 2]
+        ⑥ TRAITEMENT — retirer EN MÉMOIRE la déclaration du manque figé commun ; garde sur IND-001-RETEST et sur la
+          même ligne sous un identifiant neuf ; exiger deux refus « MANQUE FIGE NON DECLARE » ; rétablir.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — A-1387 (Jean-Luc, 10-12-2026 à 23h21, « 1 » à « On supprime l'exception, pour qu'IND-001 suive la
+          même règle que les autres ? ») : avant, U8 prouvait l'inverse (la ligne propre acceptait encore).
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Change le contrat chargé en mémoire, puis le rétablit.
+        ⑪ TERMINAISON — Rend la main ou lève ; aucun appel ne peut ne pas revenir.
+          [sort: non]
+        """
+        cours, lec = lecture(P.COURS_DES_VINGT_ANS)
+        garde_fige = C.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR
+        C.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = None
+        try:
+            r_ind = J.garde_composition(dossier, compo, REGARD, None, cours, mnemo, lec)[1]
+            r_neuve = J.garde_composition(dossier, dict(compo, id=FICHE + "-NEUVE"), REGARD, None, cours, mnemo, lec)[1]
+        finally:
+            C.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR = garde_fige
+        ok = compo.get("id") == FICHE and all("MANQUE FIGE NON DECLARE" in r for r in (r_ind, r_neuve))
+        return ok, "IND-001-RETEST %r · neuve %r" % (r_ind[-90:], r_neuve[-90:])
+
     for nom, f in (("U1 une vraie ligne de Lagardère : témoin = barre N3 gardée", u1),
                    ("U2 le nouveau témoin = l'ancien + des lignes SORTIE<n> de leur société", u2),
                    ("U3 dix-neuf clés, chacune sur sa société sortie, sans collision", u3),
                    ("U4 la garde M accepte la composition du jour d'IND-001-RETEST, M dans le figé", u4),
                    ("U5 sur l'ancien témoin, la garde refuse encore", u5),
                    ("U6 le manque restant est DIT, société par société, avec sa part", u6),
-                   ("U7 la moulinette lit le nouveau témoin, déclaré et d'empreinte conforme", u7)):
+                   ("U7 la moulinette lit le nouveau témoin, déclaré et d'empreinte conforme", u7),
+                   ("U8 sans le figé commun, IND-001-RETEST est refusée comme une neuve (A-1387)", u8)):
         un(nom, f)
 
 

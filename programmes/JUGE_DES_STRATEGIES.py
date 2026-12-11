@@ -1650,7 +1650,11 @@ def lire_par_le_lecteur(base, fichier, mnemo, jusqu_au=None):
       (depuis le 14-11-2026, QE2 : clé → les trous dont la nature n'est pas écrite dans
       donnees/NATURE_DES_TROUS.csv, R-111 ⑤ — ni suspension, ni donnée perdue décidée), « hors_univers_par_decision »
       (depuis le 02-12-2026 : la liste triée des clés que le référentiel met hors univers pour un autre motif qu'une
-      sortie de l'indice — ArcelorMittal, A-410 ; lue par `valeurs_jouees`). Exemple
+      sortie de l'indice — ArcelorMittal, A-410 ; lue par `valeurs_jouees`), « fichier » et « sha256 » (depuis le
+      10-12-2026, A-1382 : le chemin lu, relatif à la racine, et l'empreinte déclarée d'un fichier figé — None pour un
+      fichier non figé ; lus par la garde M, `confronter_au_manque_fige`), « natures » (depuis le 10-12-2026, A-1386 ② :
+      {(mnémonique en majuscules, AAAA-MM-JJ) : nature} — la table unique donnees/NATURE_DES_TROUS.csv telle que le
+      lecteur l'a lue ; lue par `manques_de_la_composition`). Exemple
       mesuré le 29-10-2026 sur le maître : 722 séances, du 2024-01-02 au 2026-10-28.
       [rend: 2]
     ⑥ TRAITEMENT — ① lire par le lecteur unique ; pour un fichier déclaré au cours brut de Paris
@@ -1755,8 +1759,19 @@ def lire_par_le_lecteur(base, fichier, mnemo, jusqu_au=None):
     sorties_lues = set(c.get("sorties", ()))
     par_decision = sorted({mnemo.get(m.upper(), cle_valeur(m)) for m, motif in c["hors_univers"].items()
                            if motif and m not in sorties_lues})
+    # LE FICHIER LU ET SON EMPREINTE (10-12-2026, A-1382 ①) : la garde M confronte le manque au figé, mesuré sur UN
+    # témoin ; elle doit savoir lequel elle juge. L'empreinte n'est rendue que pour un fichier déclaré figé, que le
+    # lecteur a vérifié (un figé modifié est refusé plus haut) ; None pour tout autre fichier.
+    import CONTRATS_DES_FICHIERS as _CF
+    chemin = os.path.relpath(os.path.join(base, fichier), base).replace(os.sep, "/")
+    empreinte = _CF.FICHIERS_DE_COURS_FIGES[chemin]["sha256"] if c.get("fige") and chemin in _CF.FICHIERS_DE_COURS_FIGES \
+        else None
     return cours, {"passages": passages, "trous": trous, "composition": True, "seances": seances,
-                   "trous_non_decides": non_decides, "hors_univers_par_decision": par_decision}
+                   "trous_non_decides": non_decides, "hors_univers_par_decision": par_decision,
+                   "fichier": chemin, "sha256": empreinte,
+                   # A-1386 ② (10-12-2026) : la nature décidée de chaque trou, par MNÉMONIQUE en majuscules (la clé de
+                   # la table unique donnees/NATURE_DES_TROUS.csv, lue par le lecteur seul) ; lue par la garde M
+                   "natures": {(m.upper(), iso(d)): n for (m, d), (n, _) in c["natures"].items()}}
 
 
 def composition_hors_univers(base, fiche, debut, fin):
@@ -1883,10 +1898,9 @@ def composition_sans_cours(base, cours, lecture, mnemo, debut, fin):
       décision » ou « pas de barre ». Exemple mesuré le 02-12-2026, témoin des 20 ans, 2000-01-03 → 2023-12-29 :
       M = 30 396 sur 245 285 (12,39 %), 46 sociétés, dont Dexia 2 737 « aucun mnémonique ».
       [rend: 6]
-    ⑥ TRAITEMENT — ① les valeurs jouées (`valeurs_jouees`) et leurs dates de barre · ② pour chaque société de
-      `presence_des_societes` : ses clés jouées = ses mnémoniques traduits par `mnemo` (repli `cle_valeur`), gardés s'ils
-      sont joués · ③ une séance de présence manque si aucune de ses clés jouées n'a de barre ce jour-là · ④ les sommes,
-      sur la période et dans la fenêtre du regard unique (CONTRATS.fenetre_du_regard_unique).
+    ⑥ TRAITEMENT — Depuis le 10-12-2026 (A-1382), en deux appels, sans changement de calcul : ①
+      `manques_de_la_composition` (les séances manquantes, société par société) · ② `resumer_les_manques` (les sommes,
+      sur la période et dans la fenêtre du regard unique, CONTRATS.fenetre_du_regard_unique, et le détail).
     ⑦ UNITÉ — Des séances × sociétés.
     ⑧ POURQUOI — A-780 (décision de Jean-Luc du 14-11-2026 à 16h29) : la composition réelle à chaque date, sans biais du
       survivant. Le mot ne supprime pas le manque des données : la garde le mesure sur le fichier JUGÉ, par une propriété
@@ -1899,27 +1913,128 @@ def composition_sans_cours(base, cours, lecture, mnemo, debut, fin):
       appels ne peut ne pas revenir.
       [sort: non]
     """
+    return resumer_les_manques(manques_de_la_composition(base, cours, lecture, mnemo, debut, fin))
+
+
+# A-1386 ② (décision de Jean-Luc du 10-12-2026 à 23h17) : ce que la garde M dit d'une séance manquante dont aucune cause
+# n'est écrite dans la table unique donnees/NATURE_DES_TROUS.csv
+NON_CLASSE = "non classé"
+
+
+def manques_de_la_composition(base, cours, lecture, mnemo, debut, fin):
+    """Rend, société par société, les séances de présence dans le CAC 40 où le fichier jugé n'a aucune barre jouable.
+
+    ① RÔLE — Écrire UNE fois la mesure du manque de la composition du jour, séance par séance, pour la garde M
+      (`composition_sans_cours`, `garde_composition`) et pour le fichier figé du manque
+      (`programmes/FIGER_LE_MANQUE_DE_LA_COMPOSITION.py`, A-1382 ①).
+    ② CONTEXTE D'APPEL — `composition_sans_cours` et `garde_composition` (une fois par fiche gardée) ;
+      `programmes/FIGER_LE_MANQUE_DE_LA_COMPOSITION.py` (une fois par fabrication du figé).
+    ③ ENTRÉE — `base` : la racine · `cours` : les séries jouées (clé → séances), rendues par `lire_par_le_lecteur` ·
+      `lecture` : son second rendu · `mnemo` : la table des mnémoniques · `debut`, `fin` : AAAA-MM-JJ, bornes comprises.
+    ④ CONDITIONS D'ENTRÉE — Celles de `presence_des_societes` et de `valeurs_jouees` (lecture qui dit la composition).
+    ⑤ SORTIE — UNE valeur : {clé de la société (numéro, ou « ISIN:<code> ») : {« societe » : le nom, « motif » : « code
+      ISIN sans identité », « aucun mnémonique », « hors univers par décision », « pas de barre » ou None (rien ne
+      manque), « manque » : la liste triée des séances AAAA-MM-JJ sans barre jouable — VIDE pour une société écartée,
+      « jours » : la liste triée des séances de présence, « ecartee » : vrai pour une société hors univers PAR DÉCISION
+      (A-1383), « causes » : {séance manquante : sa nature écrite dans donnees/NATURE_DES_TROUS.csv (SUSPENSION,
+      DONNEE_PERDUE, INCONNUE), ou NON_CLASSE (« non classé »)} (A-1386 ②)}} ; une société sans aucune séance de
+      présence sur la période n'y figure pas. Exemple
+      mesuré le 10-12-2026 sur le témoin des 20 ans du 10-12-2026 (17h47), période 2000-01-03 → 2018-09-13 : Suez
+      Lyonnaise des Eaux, motif « aucun mnémonique », 2 183 séances manquantes, du 2000-01-03 au 2008-07-21 ;
+      ArcelorMittal « ecartee », 3 485 séances de présence, manque vide.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les valeurs jouées (`valeurs_jouees`) et leurs dates de barre · ② pour chaque société de
+      `presence_des_societes` : ses clés jouées = ses mnémoniques traduits par `mnemo` (repli `cle_valeur`), gardés s'ils
+      sont joués · ③ une séance de présence manque si aucune de ses clés jouées n'a de barre ce jour-là · ④ le motif ·
+      ⑤ une société dont les mnémoniques sont hors univers par décision et dont aucune clé n'est jouée est ÉCARTÉE :
+      son manque est vidé, elle reste dans le rendu (« ecartee » vrai) pour être dite · ⑥ pour chaque séance
+      manquante, sa cause : la nature écrite pour l'un des mnémoniques de la société ce jour-là (le premier dans
+      l'ordre alphabétique s'il y en a deux), sinon NON_CLASSE.
+    ⑦ UNITÉ — Des séances du calendrier.
+    ⑧ POURQUOI — R-708 (deux implémentations d'une même chose divergent toujours) : le figé du manque (A-1382 ①,
+      décision de Jean-Luc du 10-12-2026 à 19h07, « 1 » à « Que faire pour les suivantes ? ») doit être mesuré « par la
+      fonction de la garde » ; sans ce découpage, le programme du figé aurait recopié la boucle de
+      `composition_sans_cours`. Le corps est celui de `composition_sans_cours`, déplacé sans changement de calcul.
+      A-1383 (décision de Jean-Luc du 10-12-2026 à 19h17, « 1 » à « Que ferait un expert ? » sur ArcelorMittal) : une
+      société écartée volontairement par une règle écrite (ArcelorMittal, sortie de l'univers par Jean-Luc le
+      13-09-2026, A-410, tant que l'étude Amsterdam/Paris n'est pas faite) n'est pas une donnée absente par accident ;
+      la compter comme manquante faussait la mesure du manque (41 % de celui-ci sur 2000-01-03 → 2018-09-13 : 3 485
+      sur 8 534) et bloquait une fiche pour une raison déjà tranchée. Mesuré le 10-12-2026 sur le témoin des 20 ans du
+      10-12-2026 (17h47) : 8 534 → 5 049 sur la partie de réglage. Une PROPRIÉTÉ (« hors univers par décision et
+      aucune clé jouée ») et non un nom : une seconde exclusion décidée suivrait le même chemin.
+    ⑨ CE QUI CLOCHE — Ceux de `composition_sans_cours` : une barre présente compte comme jouable, même plate ou fausse ;
+      un mnémonique partagé par deux sociétés donne ses barres aux deux. · A-1383, LIMITE : écarter une société du
+      passé peut favoriser ou défavoriser un résultat ; le biais n'est pas mesuré — d'où la mention dans chaque
+      verdict (`garde_composition`). Les séances de présence d'une société écartée restent dans le TOTAL (la part se
+      calcule sur la composition entière, comme les chiffres d'A-1383 : 5 049 sur 190 969 = 2,64 %).
+    ⑩ EFFET — Lit des fichiers (par `presence_des_societes`).
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError (lecture sans composition) ou l'erreur de lecture. Aucun de mes
+      appels ne peut ne pas revenir.
+      [sort: non]
+    """
     import CONTRATS_DES_FICHIERS as _C
     joues = set(valeurs_jouees({"univers": _C.UNIVERS_COMPOSITION_DU_JOUR}, cours, mnemo, lecture)[0])
     dates = {v: {str(b["date"]) for b in cours.get(v, [])} for v in joues}
     hors_decision = set(lecture.get("hors_univers_par_decision") or ())
-    r_debut, r_fin = _C.fenetre_du_regard_unique()
-    m_total = m_regard = total = total_regard = 0
-    detail = []
+    natures = lecture.get("natures") or {}
+    out = {}
     for k, s in presence_des_societes(base, debut, fin).items():
         if not s["jours"]:
             continue
         toutes = {mnemo.get(m, cle_valeur(m)) for m in s["mnemoniques"]}
         cles = toutes & joues
         manque = sorted(d for d in s["jours"] if not any(d in dates[v] for v in cles))
+        # A-1383 (Jean-Luc, 10-12-2026 à 19h17) : une société hors univers PAR DÉCISION (ArcelorMittal, A-410) n'est
+        # pas une donnée manquante ; elle sort du manque et reste DITE (« ecartee »), avec ses séances de présence.
+        ecartee = bool(toutes & hors_decision and not cles)
+        motif = None
+        if manque:
+            motif = ("code ISIN sans identité" if s["sortie"] is None else "aucun mnémonique" if not s["mnemoniques"]
+                     else "hors univers par décision" if ecartee else "pas de barre")
+        # A-1386 ② (Jean-Luc, 10-12-2026 à 23h17) : la CAUSE de chaque séance manquante, lue dans la table unique
+        # (lecture["natures"], le lecteur seul lit le fichier, R-708), par un mnémonique de la société ; sinon NON_CLASSE
+        causes = {d: next((natures[(m, d)] for m in sorted(s["mnemoniques"]) if (m, d) in natures), NON_CLASSE)
+                  for d in ([] if ecartee else manque)}
+        out[k] = {"societe": s["societe"], "motif": motif, "manque": [] if ecartee else manque,
+                  "jours": sorted(s["jours"]), "ecartee": ecartee, "causes": causes}
+    return out
+
+
+def resumer_les_manques(manques):
+    """Rend les six valeurs de `composition_sans_cours` à partir du manque société par société.
+
+    ① RÔLE — Compter, sur la période et dans la fenêtre du regard unique, ce que `manques_de_la_composition` a relevé.
+    ② CONTEXTE D'APPEL — `composition_sans_cours` et `garde_composition`.
+    ③ ENTRÉE — `manques` : le rendu de `manques_de_la_composition`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — SIX valeurs, celles de `composition_sans_cours` (son ⑤).
+      [rend: 6]
+    ⑥ TRAITEMENT — Sommer les séances de présence et les séances manquantes, sur tout et dans la fenêtre
+      (CONTRATS.fenetre_du_regard_unique) ; une ligne de détail par société à qui il manque au moins une séance, triée
+      du plus grand manque au plus petit, puis par nom.
+    ⑦ UNITÉ — Des séances × sociétés.
+    ⑧ POURQUOI — R-708 : la garde a besoin des séances (A-1382) ET des six valeurs ; compter deux fois aurait divergé.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError si la fenêtre du regard unique a changé sans son empreinte.
+      [sort: non]
+    """
+    import CONTRATS_DES_FICHIERS as _C
+    r_debut, r_fin = _C.fenetre_du_regard_unique()
+    m_total = m_regard = total = total_regard = 0
+    detail = []
+    for k, s in manques.items():
+        manque = s["manque"]
         total += len(s["jours"])
         total_regard += sum(1 for d in s["jours"] if r_debut <= d <= r_fin)
         if manque:
-            motif = ("code ISIN sans identité" if s["sortie"] is None else "aucun mnémonique" if not s["mnemoniques"]
-                     else "hors univers par décision" if toutes & hors_decision and not cles else "pas de barre")
             m_total += len(manque)
             m_regard += sum(1 for d in manque if r_debut <= d <= r_fin)
-            detail.append((len(manque), s["societe"], k, manque[0], manque[-1], motif))
+            nb = {}
+            for c in (s.get("causes") or {}).values():
+                nb[c] = nb.get(c, 0) + 1
+            detail.append((len(manque), s["societe"], k, manque[0], manque[-1], s["motif"],
+                           ", ".join("%s %d" % kv for kv in sorted(nb.items()))))
     detail.sort(key=lambda x: (-x[0], x[1]))
     return m_total, m_regard, len(detail), total, total_regard, detail
 
@@ -2003,6 +2118,98 @@ def valeurs_jouees(fiche, cours, mnemo, lecture):
     return univers, inconnus
 
 
+def confronter_au_manque_fige(base, lecture, manques, fenetre):
+    """Dit si le manque mesuré d'une fiche « composition du jour » est INCLUS dans le manque figé du témoin lu.
+
+    ① RÔLE — La tolérance unique d'A-1382 ② : accepter le manque mesuré s'il est inclus, séance × société, dans le
+      fichier figé fabriqué par `programmes/FIGER_LE_MANQUE_DE_LA_COMPOSITION.py` ; refuser, avec un motif nommé,
+      dès qu'une société ou une séance manque hors du figé, ou que le figé ne vaut pas pour le fichier lu.
+    ② CONTEXTE D'APPEL — `garde_composition`, pour une fiche « composition du jour » dont le manque dans la fenêtre
+      du regard unique n'est pas nul.
+    ③ ENTRÉE — `base` : la racine · `lecture` : le second rendu de `lire_par_le_lecteur` (« sha256 » : l'empreinte du
+      fichier lu) · `manques` : le rendu de `manques_de_la_composition` · `fenetre` : (début, fin) AAAA-MM-JJ, la
+      fenêtre où l'inclusion se confronte (celle du regard unique).
+    ④ CONDITIONS D'ENTRÉE — CONTRATS.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR déclare le chemin du figé (relatif à
+      `base`) et l'empreinte sha256 de ses octets ; ses champs sont ceux de CONTRATS.CHAMPS_DU_MANQUE_FIGE et
+      CONTRATS.CHAMPS_D_UNE_SOCIETE_DU_MANQUE_FIGE. Sinon : refus nommé, jamais une exception.
+    ⑤ SORTIE — DEUX valeurs : le motif du refus (texte vide si le manque est inclus) ; le texte à ajouter à la ligne
+      de la garde quand il est inclus (vide sinon). Exemple : témoin des 20 ans du 10-12-2026, fenêtre de réglage
+      2000-01-03 → 2018-09-13, mesuré le 10-12-2026, ArcelorMittal écartée (A-1383) : ("", "INCLUS dans le
+      manque figé (A-1382) : 5049 seance(s) x societe(s) … ; test « en supposant le pire » : ligne … du verdict") ; une
+      séance de Suez retirée du figé : ("SEANCE HORS DU FIGE : Suez Lyonnaise des Eaux 1 (…)", "").
+      [rend: 2]
+    ⑥ TRAITEMENT — ① lire la déclaration du contrat · ② lire les octets du figé, comparer leur sha256 à celui déclaré
+      · ③ lire le JSON, exiger exactement ses champs · ④ exiger « sha256_du_temoin » = l'empreinte du fichier lu
+      (`lecture["sha256"]`, None pour un fichier non figé) · ⑤ pour chaque société qui manque dans `fenetre` :
+      absente du figé → SOCIETE HORS DU FIGE ; séances hors de celles du figé → SEANCE HORS DU FIGE · ⑥ tous les
+      écarts sont dits (les huit premiers nommés, puis le compte).
+    ⑦ UNITÉ — Des séances × sociétés.
+    ⑧ POURQUOI — A-1382 ①② (décision de Jean-Luc du 10-12-2026 à 19h07, « 1 » à « Que faire pour les
+      suivantes ? ») : le manque est mesuré société par société, figé par programme (R-728 : ce qui se calcule ne
+      s'écrit pas à la main), accepté tel quel pour TOUTES les stratégies (A-1376 : plus aucune ligne par stratégie) ;
+      s'il grandit, refus. Une inclusion et non un compte : un manque de même taille qui change de société changerait
+      de nature sans bruit (raison donnée dans A-1382 contre un plafond en pourcentage). L'empreinte du figé est au
+      contrat : un figé élargi à la main passerait sinon (B9 d'A-829 : une exemption doit figer M).
+      L'acceptation renvoie au test « en supposant le pire » d'A-1382 ③, défini par A-1388 (Jean-Luc, 10-12-2026 à
+      23h26) et fait APRÈS le jeu par `jouer_en_supposant_le_pire` (dans `main`) : la garde précède le jeu.
+    ⑨ CE QUI CLOCHE — L'inclusion se confronte par la clé de la société (numéro de la table des identités) : une
+      société renumérotée ressortirait HORS DU FIGE (refus, pas silence). · ArcelorMittal (A-410) n'est ni dans le
+      manque mesuré ni dans le figé : exclusion décidée (A-1383), dite par la ligne de la garde.
+    ⑩ EFFET — Lit le fichier figé.
+    ⑪ TERMINAISON — Rend la main ; aucune exception attendue (une lecture impossible devient un motif de refus).
+      Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import hashlib as _hl
+    import json as _js
+    import CONTRATS_DES_FICHIERS as _CF
+    decl = getattr(_CF, "MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR", None)
+    if not (isinstance(decl, dict) and decl.get("chemin") and decl.get("sha256")):
+        return "MANQUE FIGE NON DECLARE (CONTRATS.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR)", ""
+    try:
+        with open(os.path.join(base, decl["chemin"]), "rb") as f:
+            octets = f.read()
+    except OSError as e:
+        return "MANQUE FIGE ILLISIBLE : %s (%s)" % (decl["chemin"], e.__class__.__name__), ""
+    if _hl.sha256(octets).hexdigest() != decl["sha256"]:
+        return ("MANQUE FIGE MODIFIE : l'empreinte de %s n'est plus %s (refaire le figé par programme et le "
+                "déclarer)" % (decl["chemin"], decl["sha256"][:16])), ""
+    try:
+        fige = _js.loads(octets.decode("utf-8"))
+        champs_ok = (sorted(fige) == sorted(_CF.CHAMPS_DU_MANQUE_FIGE) and all(
+            sorted(s) == sorted(_CF.CHAMPS_D_UNE_SOCIETE_DU_MANQUE_FIGE) for s in fige["societes"]))
+    except (ValueError, TypeError, KeyError, AttributeError):
+        champs_ok = False
+    if not champs_ok:
+        return "MANQUE FIGE MAL FORME : %s ne porte pas les champs du contrat" % decl["chemin"], ""
+    lu = (lecture or {}).get("sha256")
+    if not lu or lu != fige["sha256_du_temoin"]:
+        return ("TEMOIN DIFFERENT : le figé vaut pour le témoin d'empreinte %s ; le fichier lu (%s) a %s"
+                % (fige["sha256_du_temoin"][:16], (lecture or {}).get("fichier"),
+                   "l'empreinte " + lu[:16] if lu else "aucune empreinte déclarée (fichier non figé)")), ""
+    permis = {s["cle"]: set(s["seances"]) for s in fige["societes"]}
+    ecarts = []
+    m = 0
+    for k, s in sorted(manques.items(), key=lambda x: x[1]["societe"]):
+        dans = [d for d in s["manque"] if fenetre[0] <= d <= fenetre[1]]
+        m += len(dans)
+        if not dans:
+            continue
+        if k not in permis:
+            ecarts.append("SOCIETE HORS DU FIGE : %s %d (%s..%s)" % (s["societe"], len(dans), dans[0], dans[-1]))
+            continue
+        hors = [d for d in dans if d not in permis[k]]
+        if hors:
+            ecarts.append("SEANCE HORS DU FIGE : %s %d (%s..%s)" % (s["societe"], len(hors), hors[0], hors[-1]))
+    if ecarts:
+        return " . ".join(ecarts[:8]) + (" . et %d autre(s)" % (len(ecarts) - 8) if len(ecarts) > 8 else ""), ""
+    # A-1382 ③, défini par A-1388 (Jean-Luc, 10-12-2026 à 23h26) : le test « en supposant le pire » se fait APRÈS le
+    # jeu (`jouer_en_supposant_le_pire`, dans `main`) ; la garde, qui précède le jeu, le dit
+    return "", ("INCLUS dans le manque figé (A-1382) : %d seance(s) x societe(s) de la fenetre, toutes dans %s "
+                "(témoin %s) ; test « en supposant le pire » : ligne TEST EN SUPPOSANT LE PIRE du verdict, apres le "
+                "jeu (A-1388)" % (m, decl["chemin"], fige["sha256_du_temoin"][:16]))
+
+
 def garde_composition(base, fiche, periode, jeton=None, cours=None, mnemo=None, lecture=None):
     """La garde M, en un seul endroit : la ligne BORNÉ, et le refus dans la fenêtre du regard unique.
 
@@ -2015,24 +2222,35 @@ def garde_composition(base, fiche, periode, jeton=None, cours=None, mnemo=None, 
       par le lecteur unique (`lire_par_le_lecteur`) — EXIGÉS pour une fiche « composition du jour » (02-12-2026),
       ignorés sinon.
     ④ CONDITIONS D'ENTRÉE — Celles de `composition_hors_univers`, ou de `composition_sans_cours` pour le mot.
-    ⑤ SORTIE — DEUX valeurs : la ligne « UNIVERS BORNE … » ou « COMPOSITION DU JOUR (garde M) … » (vide si M = 0) ; le
-      texte du refus (vide s'il n'y en a pas).
+    ⑤ SORTIE — DEUX valeurs : la ligne « UNIVERS BORNE … » ou « COMPOSITION DU JOUR (garde M) … » (vide si M = 0 et,
+      pour la composition du jour, aucune société écartée par décision ; sinon elle porte « <société> écartée
+      (A-410) », A-1383) ; le texte du refus (vide s'il n'y en a pas).
       [rend: 2]
     ⑥ TRAITEMENT — Univers écrit (comme avant) : ① M par `composition_hors_univers` sur la période · ② refus si M dans
       la fenêtre > 0 et que la fiche n'est pas dans CONTRATS.UNIVERS_BORNES_ACCEPTES_SUR_LE_REGARD_UNIQUE · ③ pas de
       refus pour un essai déclaré dont le jeton vaut pour cette fiche (`_jeton_valable`, A-863) ; la ligne BORNÉ est
       rendue quand même. Composition du jour (02-12-2026) : ① sans `cours`, `mnemo` ou `lecture` : refus, M ne se
       mesure pas · ② M, sa part et le détail par société par `composition_sans_cours` · ③ refus si M dans la fenêtre
-      > 0, sauf essai déclaré (jeton valable) ou décision écrite dans
-      CONTRATS.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE dont le M figé est ≥ M mesuré ; une entrée mal
-      formée y vaut refus.
+      > 0, sauf essai déclaré (jeton valable), sauf manque de la fenêtre INCLUS dans le manque figé du témoin lu
+      (`confronter_au_manque_fige`, A-1382, depuis le 10-12-2026 : la ligne dit alors « INCLUS ») ; AUCUNE autre voie
+      (A-1387, 10-12-2026 : la dérogation par fiche d'IND-001-RETEST est supprimée). Un refus nomme le motif du figé
+      (MANQUE FIGE …, TEMOIN DIFFERENT, SOCIETE HORS DU FIGE, SEANCE HORS DU FIGE).
     ⑦ UNITÉ — Des séances × sociétés ; la part en pour cent de la composition de la période (ou de la fenêtre).
     ⑧ POURQUOI — Superviseur R-759 du 14-11-2026 ② ; Q-1 de Cowork : la garde n'était que dans `main`, où la garde du
       regard refuse de toute façon ; la porte à reçu (`JUGER_UNE_FICHE`) jugeait sans elle. Composition du jour : A-780
       et la mission UNIVERS du 02-12-2026 — « pour une société sans données, la garde doit DIRE ce qui manque, avec la
-      part de séances × sociétés manquantes ; elle ne doit ni la taire ni l'inventer ».
+      part de séances × sociétés manquantes ; elle ne doit ni la taire ni l'inventer ». A-1382 (décision de Jean-Luc
+      du 10-12-2026 à 19h07, « 1 » à « Que faire pour les suivantes ? ») : une stratégie neuve était bloquée (test
+      d'arrivée, passage 48601158151 : « 9125 seance(s) x societe(s) … sans decision ecrite de Jean-Luc ») ; le manque
+      figé vaut pour toutes les fiches, et un manque qui grandit est refusé. A-1383 (décision de Jean-Luc du
+      10-12-2026 à 19h17) : ArcelorMittal, sortie de l'univers par décision (A-410), n'est pas une donnée manquante ;
+      elle sort du manque, et chaque verdict porte « ArcelorMittal écartée (A-410) » pour que tout lecteur sache que
+      le passé a été lu sans elle (biais non mesuré) et puisse remettre la décision en cause.
     ⑨ CE QUI CLOCHE — L'exemption d'un univers écrit est une clé d'identifiant : elle ne fige ni M, ni la période, ni
-      l'univers (Q-1 de Cowork ; au BACKLOG, A-829 : B9) ; celle de la composition du jour fige M, pas la période.
+      l'univers (Q-1 de Cowork ; au BACKLOG, A-829 : B9) ; la composition du jour n'a plus d'exemption par fiche (A-1387). ·
+      Le figé ne se confronte que dans la fenêtre du regard unique, où seule la garde refuse (hors de la fenêtre, M
+      n'a jamais refusé). · Le test « en supposant le pire » (A-1388) est fait par `main` après le jeu ; la porte à reçu
+      (`programmes/JUGER_UNE_FICHE.py`) ne l'appelle pas encore (BACKLOG).
     ⑩ EFFET — Lit des fichiers.
     ⑪ TERMINAISON — Rend la main ou lève l'erreur de lecture. Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
@@ -2044,29 +2262,38 @@ def garde_composition(base, fiche, periode, jeton=None, cours=None, mnemo=None, 
         if cours is None or mnemo is None or lecture is None:
             return "", ("    REFUSEE (garde M, composition du jour) : les cours, la table des mnemoniques et la lecture "
                         "du lecteur unique ne sont pas passes a la garde : le manque ne se mesure pas")
-        m_total, m_regard, n, total, total_regard, detail = composition_sans_cours(base, cours, lecture, mnemo, *periode)
+        manques = manques_de_la_composition(base, cours, lecture, mnemo, *periode)
+        m_total, m_regard, n, total, total_regard, detail = resumer_les_manques(manques)
         pc = lambda a, b: 100.0 * a / b if b else 0.0
         ligne = ("    COMPOSITION DU JOUR (garde M) : M = %d seances x societes de la composition historique (PASSAGES) "
                  "sans cours jouable sur %d (%.2f %%), %d societe(s), dont %d sur %d (%.2f %%) dans la fenetre du regard "
                  "unique — par societe : %s" % (
                      m_total, total, pc(m_total, total), n, m_regard, total_regard, pc(m_regard, total_regard),
-                     " . ".join("%s %d (%s, %s..%s)" % (x[1], x[0], x[5], x[3], x[4]) for x in detail))) \
+                     " . ".join("%s %d (%s, %s..%s ; causes : %s)" % (x[1], x[0], x[5], x[3], x[4], x[6])
+                                for x in detail))) \
             if m_total else ""
+        # A-1383 : CHAQUE verdict dit la société écartée par décision, sortie du manque, et ses séances de présence
+        ecartees = sorted((s["societe"], len(s["jours"])) for s in manques.values() if s.get("ecartee"))
+        if ecartees:
+            ligne = (ligne or "    COMPOSITION DU JOUR (garde M) : M = 0") + " · " + " · ".join(
+                "%s écartée (A-410) : %d seance(s) de presence hors du calcul du manque (A-1383, biais non mesure)"
+                % e for e in ecartees)
         essai_declare = _jeton_valable(jeton, fiche.get("id") or "")[0]   # A-863, comme pour un univers écrit
         if m_regard and essai_declare:
             return ligne, ""
-        acc = getattr(_CM, "COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE", {}).get(fiche.get("id") or "")
-        fige = acc[1] if (isinstance(acc, tuple) and len(acc) == 2 and isinstance(acc[0], str) and acc[0].strip()
-                          and isinstance(acc[1], int) and not isinstance(acc[1], bool)) else None
-        if m_regard and (fige is None or m_regard > fige):
-            return ligne, ("    REFUSEE (garde M, composition du jour, regard unique) : %d seance(s) x societe(s) de la "
-                           "composition sans cours dans la fenetre du regard unique (%.2f %% de %d), %s (CONTRATS."
-                           "COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE)" % (
-                               m_regard, pc(m_regard, total_regard), total_regard,
-                               "sans decision ecrite de Jean-Luc" if acc is None else
-                               "decision mal formee" if fige is None else
-                               "au-dela du M fige par la decision de Jean-Luc (%d)" % fige))
-        return ligne, ""
+        if not m_regard:
+            return ligne, ""
+        # A-1382 ② (décision de Jean-Luc du 10-12-2026 à 19h07) : UNE tolérance pour toutes les fiches — le manque
+        # mesuré dans la fenêtre doit être INCLUS dans le manque figé du témoin lu ; aucune ligne par fiche.
+        hors_fige, dit_fige = confronter_au_manque_fige(base, lecture, manques, _CM.fenetre_du_regard_unique())
+        if not hors_fige:
+            return ligne + " — " + dit_fige, ""
+        # A-1387 (décision de Jean-Luc du 10-12-2026 à 23h21) : PLUS AUCUNE voie d'acceptation par fiche ni par compte ;
+        # hors du figé commun, refus — pour IND-001-RETEST comme pour toute autre fiche
+        return ligne, ("    REFUSEE (garde M, composition du jour, regard unique) : %d seance(s) x societe(s) de la "
+                       "composition sans cours dans la fenetre du regard unique (%.2f %% de %d), HORS DU MANQUE "
+                       "FIGE (A-1382, regle commune, sans derogation par fiche : A-1387) : %s" % (
+                           m_regard, pc(m_regard, total_regard), total_regard, hors_fige))
     m_total, m_regard, n = composition_hors_univers(base, fiche, *periode)
     ligne = ("    UNIVERS BORNE (garde M) : M = %d seances x societes sorties de la composition historique (PASSAGES) "
              "absentes de l'univers de la fiche, %d societe(s), dont %d dans la fenetre du regard unique — le "
@@ -2819,33 +3046,49 @@ def mnemoniques_absents_du_referentiel(codes, mnemo):
     return [c for c in codes if c not in mnemo]
 
 
-def fiche_suivie(racine, fiche, mnemo):
+def fiche_suivie(racine, fiche, mnemo, cours=None, lecture=None):
     """Dit si le soir peut suivre une fiche : le signal et les valeurs qu'elle déclare, ou le motif de son refus.
 
     ① RÔLE — LE seul critère de la garde du soir (« une fiche que le juge refuse ne reçoit pas de signal »), pour le
       détecteur ET pour le teneur des positions.
     ② CONTEXTE D'APPEL — `programmes/DETECTER_LES_SIGNAUX_GITHUB.py`, `fiches_du_soir` (quelles fiches donnent leur
       signal et leur univers) ; `programmes/TENIR_LES_POSITIONS.py`, `tenir_pour_de_vrai` (quelles fiches reçoivent
-      les signaux du jour). Les deux l'appellent pour chaque fiche VIVANTE à univers non vide.
+      les signaux du jour). Les deux l'appellent pour chaque fiche VIVANTE à univers non vide, avec les cours et la
+      lecture du soir depuis le 10-12-2026.
     ③ ENTRÉE — `racine` : la racine du dépôt · `fiche` : la ligne du registre des stratégies (la dernière d'un
-      identifiant) · `mnemo` : la table du référentiel des valeurs, mnémonique → clé de valeur (`table_mnemoniques`).
+      identifiant) · `mnemo` : la table du référentiel des valeurs, mnémonique → clé de valeur (`table_mnemoniques`) ·
+      `cours`, `lecture` : les deux rendus de `lire_par_le_lecteur` sur les cours du soir, ou None (depuis le
+      10-12-2026 ; ils ne servent qu'à l'univers « composition du jour »).
     ④ CONDITIONS D'ENTRÉE — La fiche porte `univers`.
     ⑤ SORTIE — TROIS valeurs : le signal (`SignalNomme`), la liste des clés de valeurs de l'univers, None — si la
-      fiche est suivie ; sinon None, None, et le motif du refus (texte).
+      fiche est suivie ; sinon None, None, et le motif du refus (texte). Exemple mesuré le 10-12-2026 sur le cours
+      maître (séance du 2026-12-09) : une fiche à l'univers « COMPOSITION DU JOUR » rend les 39 clés que
+      `valeurs_jouees` rend à la moulinette (les 40 du CAC 40 moins ArcelorMittal, hors univers par décision A-410).
       [rend: 3]
     ⑥ TRAITEMENT — ① `porte_0` : refus avec ses motifs · ①bis `lecture_du_soir` (depuis le 12-11-2026) : refus avec
       son motif (« sans stop », « aucune » non accepté au soir) · ② `signal_de_la_fiche` : refus si elle lève ValueError ·
-      ③ chaque mnémonique de l'univers doit être au référentiel (`mnemoniques_absents_du_referentiel`), sinon la
-      fiche ENTIÈRE est refusée, mnémonique(s)
-      nommé(s).
+      ②bis (10-12-2026) l'univers « composition du jour » se reconnaît par `est_la_composition_du_jour` et se traduit
+      par `valeurs_jouees`, LES DEUX LECTURES DE LA MOULINETTE ET DU JUGE ; sans lecture qui dit la composition, ou
+      sans aucune valeur jouée, la fiche est refusée, motif dit · ③ sinon, chaque mnémonique de l'univers doit être au
+      référentiel (`mnemoniques_absents_du_referentiel`), sinon la fiche ENTIÈRE est refusée, mnémonique(s)
+      nommé(s) — inchangé.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le critère était écrit deux fois (détecteur de C, `refus_du_juge` du teneur de A) et divergeait :
       RELU Cowork ab8fc49f du 11-11-2026, LC-1 — avec un univers « TTE,ZZZ », le détecteur disait la fiche « PAS
       suivie » et le teneur lui ouvrait quand même des positions sur TOTALENERGIES (A-706 ④ non tenu). Deux
       implémentations d'une même chose divergent toujours (R-708). Elle vit DANS LE JUGE, pas au contrat : elle
       rejoue la porte et la lecture du signal du juge, et le contrat ne porte que des déclarations de champs.
+      LA COMPOSITION DU JOUR (10-12-2026, cause 4 du test d'arrivée, A-1372 ; méthode A-923, décision de Jean-Luc du
+      19-11-2026 à 19h09 : aucune ligne de code par stratégie) : le soir refusait « mnémonique(s) absent(s) du
+      référentiel : COMPOSITION DU JOUR », alors que la moulinette et le juge connaissent ce mot depuis le lot UNIVERS2
+      (02-12-2026). Le soir accepte maintenant tout univers que la moulinette accepte, PAR LE MÊME LECTEUR (R-708 :
+      deux écritures d'une même chose divergent toujours) ; la valeur n'est achetée que si elle est dans le CAC 40 le
+      jour du signal, ce que le détecteur contrôle déjà (`dans_l_indice`).
     ⑨ CE QUI CLOCHE — Une autre exception que ValueError, levée par le module de signal, n'est pas un refus : elle
-      remonte (une vraie panne, pas une fiche mal écrite), et arrête l'appelant.
+      remonte (une vraie panne, pas une fiche mal écrite), et arrête l'appelant. Un appelant qui ne passe pas la
+      lecture voit toute fiche « composition du jour » refusée (motif dit) : c'est le sens prudent. La garde M (données
+      manquantes de la composition, `garde_composition`) n'est pas rejouée au soir : elle juge une période, le soir
+      une séance.
     ⑩ EFFET — `signal_de_la_fiche` charge (exécute) le module de signal de la fiche.
     ⑪ TERMINAISON — Rend la main, ou lève ce que lève le module de signal (hors ValueError).
       [sort: non]
@@ -2863,6 +3106,19 @@ def fiche_suivie(racine, fiche, mnemo):
         sig = signal_de_la_fiche(racine, fiche)
     except ValueError as e:
         return None, None, str(e)
+    # L'UNIVERS « COMPOSITION DU JOUR » SE LIT COMME À LA MOULINETTE (10-12-2026, A-1372 cause 4 ; R-708) : le mot par
+    # `est_la_composition_du_jour`, les valeurs par `valeurs_jouees`. Un univers écrit garde le chemin d'avant.
+    try:
+        composition = est_la_composition_du_jour(fiche["univers"])
+        if composition:
+            valeurs = valeurs_jouees(fiche, cours if cours is not None else {}, mnemo, lecture)[0]
+    except ValueError as e:
+        return None, None, "univers : " + str(e)
+    if composition:
+        if not valeurs:
+            return None, None, ("univers « %s » : aucune valeur jouée dans les cours du soir"
+                                % fiche["univers"].strip())
+        return sig, valeurs, None
     codes = mnemoniques_de_l_univers(fiche["univers"])
     inconnus = mnemoniques_absents_du_referentiel(codes, mnemo)
     if inconnus:
@@ -4555,6 +4811,351 @@ def jouer(fiche, cours, mnemo, mod_signal, mod_positions, periode=None, lecture=
     return ops, inconnus
 
 
+# LE TEST « EN SUPPOSANT LE PIRE » (A-1382 ③, défini par A-1388) : le motif d'une opération ramenée au stop
+MOTIF_DU_PIRE = "PIRE_COURS_MANQUANT"
+
+
+def regle_du_pire(racine):
+    """Lit dans SEUILS la règle du test « en supposant le pire », et refuse toute valeur non décidée.
+
+    ① RÔLE — Donner au juge la règle du pire, lue comme une donnée (clé « pire_cours_manquant » du fichier des seuils
+      en attente du REGISTRE), jamais écrite dans le code.
+    ② CONTEXTE D'APPEL — `main`, une fois par fiche « composition du jour » jouée ; les épreuves.
+    ③ ENTRÉE — `racine` : la racine du dépôt.
+    ④ CONDITIONS D'ENTRÉE — CONTRATS.SEUILS_EN_ATTENTE_DU_REGISTRE lisible (`MODULE_JUGEMENT.table_des_seuils_en_attente`).
+    ⑤ SORTIE — DEUX valeurs : la règle (« stop ») ou None ; le motif d'impossibilité (texte vide si la règle est lue).
+      [rend: 2]
+    ⑥ TRAITEMENT — lire la table ; la valeur doit être dans CONTRATS.PIRE_COURS_MANQUANT_ADMIS.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1388 (décision de Jean-Luc du 10-12-2026 à 23h26, « 1 mais documente en auto portant ») : « le
+      paramètre est lu dans SEUILS ». Une valeur inconnue (une faute de frappe, une règle non décidée) ne doit pas
+      devenir un test silencieusement différent : elle est dite, et le test n'est pas fait.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ; aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import CONTRATS_DES_FICHIERS as _C
+    import MODULE_JUGEMENT as _MJ
+    v = _MJ.table_des_seuils_en_attente(racine).get("pire_cours_manquant", {}).get("valeur", "")
+    if v not in _C.PIRE_COURS_MANQUANT_ADMIS:
+        return None, ("règle du pire « %s » lue dans %s : non admise (admises : %s, A-1388)"
+                      % (v, _C.SEUILS_EN_ATTENTE_DU_REGISTRE, ", ".join(_C.PIRE_COURS_MANQUANT_ADMIS)))
+    return v, ""
+
+
+def _encore_detenue(o, serie, d_s, tp, sl, h, lecture, mod_positions):
+    """Dit si la position d'une opération était encore détenue quand la série de sa valeur s'arrête.
+
+    ① RÔLE — La question de ① d'A-1388 (« détenue au moment où ce cours disparaît »), posée à la seule décision de
+      vente du dépôt.
+    ② CONTEXTE D'APPEL — `jouer_en_supposant_le_pire`, pour une opération vendue à la dernière barre de sa série sans
+      seuil touché, quand la séance suivante du calendrier n'a pas de cours ; l'épreuve
+      tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py (P5b).
+    ③ ENTRÉE — `o` : l'opération · `serie`, `d_s` : la série de sa valeur et ses dates · `tp`, `sl`, `h` : les seuils
+      et l'horizon de la fiche (lus comme `jouer`) · `lecture` : le second rendu de `lire_par_le_lecteur` (« seances »,
+      le calendrier sur lequel `jouer` compte l'échéance) · `mod_positions` : le module des positions.
+    ④ CONDITIONS D'ENTRÉE — La date d'entrée est une séance de la série, sinon ValueError.
+    ⑤ SORTIE — UNE valeur : vrai si `MODULE_POSITIONS.vendre`, en mode « garder », rend None (la série s'arrête avant
+      que la position ne soit vendue) ; faux sinon (vendue à son échéance ou sur un seuil dans la série).
+      [rend: 1]
+    ⑥ TRAITEMENT — `vendre(serie, j, {tp, sl, horizon}, "garder", seances=…, dividendes=…)`, les mêmes arguments que
+      `jouer_une_entree` (calendrier de la lecture, dividendes de `dividendes_de_la_position`) sauf le mode de fin ;
+      l'horizon 0 passe par l'échéance datée du jour d'achat, comme `jouer_une_entree`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — PB-1 du relu préparatoire de Cowork (11-12-2026, BLOQUANT) : le test du pire ne cherchait la séance
+      manquante d'après la dernière barre que pour le motif FIN_DES_DONNEES, que `vendre` ne pose que pour une fiche
+      SANS horizon ; une fiche à horizon chiffré (C5 : 20 séances) encore détenue quand la série s'arrête est vendue à
+      la dernière clôture avec le motif HORIZON, et gardait son gain. Preuve de Cowork, vraies barres d'Alstom (ALO,
+      dernière barre le 2023-03-03), achat le 2023-02-28 : « pire : au_stop 0 | sortie 2023-03-03 motif HORIZON | net
+      identique au reel : True ». C'est le contraire de la règle d'A-1388 (Jean-Luc, 10-12-2026 à 23h26 : une position
+      détenue quand le cours disparaît est vendue au STOP). Le motif ne suffit pas à distinguer « vendue à l'échéance
+      ce jour-là » de « série coupée avant l'échéance » ; `vendre` le sait (R-708 : la décision de vente vit à un seul
+      endroit).
+    ⑨ CE QUI CLOCHE — Une position dont l'échéance tombe exactement sur la dernière barre est vendue à l'échéance : elle
+      n'est pas ramenée au stop, même si la séance suivante manque (elle était déjà vendue). · Le calendrier est celui de la lecture
+      (`lecture["seances"]`) ; `jouer_une_entree` accepte aussi un calendrier passé à part (`seances=`, celui de `jouer`,
+      `_cal`) : s'ils différaient, l'échéance serait comptée autrement ici (écart relevé par le superviseur R-759 du
+      11-12-2026, non mesuré ; aujourd'hui `jouer` passe le calendrier de la lecture).
+    ⑩ EFFET — Lit la table des dividendes.
+    ⑪ TERMINAISON — Rend la main ou lève (date d'entrée absente, erreur de `vendre`). Aucun de mes appels ne peut ne pas
+      revenir.
+      [sort: non]
+    """
+    import bisect as _b2
+    j = _b2.bisect_left(d_s, o["date_entree"])
+    if j >= len(d_s) or d_s[j] != o["date_entree"]:
+        raise ValueError("test du pire : la date d'entrée %s de %s n'est pas une séance de sa série"
+                         % (o["date_entree"], o["valeur"]))
+    duree = {"echeance": serie[j]["date"]} if (type(h) is int and h == 0) else {"horizon": h}
+    div = mod_positions.dividendes_de_la_position(o["valeur"], serie[j]["date"])
+    v = mod_positions.vendre(serie, j, dict({"tp": tp, "sl": sl}, **duree), "garder",
+                             seances=(lecture or {}).get("seances"), dividendes=div["detachements"])
+    return v is None
+
+
+def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle, bareme=None):
+    """Rejoue les opérations d'une fiche en supposant le PIRE pour chaque cours manquant (A-1388).
+
+    ① RÔLE — Le test « en supposant le pire » d'A-1382 ③, tel que Jean-Luc l'a défini (A-1388) : ① une position
+      DÉTENUE au moment où le cours de son action disparaît est vendue au STOP de la stratégie, dès la première séance
+      manquante ; ② un jour où l'action n'a pas de cours, elle ne peut pas être achetée ; ③ aucun cours n'est inventé.
+      Le tout sous le CRITÈRE d'A-1388 : le pire ne peut que dégrader le résultat, jamais l'améliorer.
+    ② CONTEXTE D'APPEL — `main`, après `jouer`, pour une fiche « composition du jour » ; les épreuves
+      (tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py).
+    ③ ENTRÉE — `fiche` (son `tp` et son `sl`, lus par `seuil_de_la_fiche_ou_aucun`) · `ops` : les opérations rendues
+      par `jouer` (ce test ne rejoue aucun signal, il reprend chaque opération jouée) · `cours` : les séries jouées ·
+      `lecture` : le second rendu de `lire_par_le_lecteur` (« seances », le calendrier officiel) · `mod_positions` :
+      le module des positions (`vendre`, `dividendes_de_la_position`, et par `chiffrer_la_vente` ses frais) ·
+      `regle` : la règle lue par `regle_du_pire` · `bareme` : celui de `jouer` (None : `bareme_des_verdicts`).
+    ④ CONDITIONS D'ENTRÉE — `regle` vaut « stop » ; chaque opération porte valeur, date_signal, date_entree,
+      date_sortie, pe, net, motif ; sa date d'entrée est une séance de la série de sa valeur ; `lecture["seances"]`
+      est le calendrier des séances du fichier lu.
+    ⑤ SORTIE — DEUX valeurs : la liste des opérations sous l'hypothèse du pire (None si le pire n'est pas défini :
+      fiche « sans stop ») ; un dictionnaire {« retirees » : les opérations GAGNANTES (ou nulles) dont la séance
+      d'achat n'avait pas de cours, retirées ; « perdantes_gardees » : les opérations PERDANTES dont la séance d'achat
+      n'avait pas de cours, gardées avec leur perte ; « au_stop » : les opérations RÉELLEMENT changées par la vente au
+      stop ; « motif » : texte, vide si le test est fait}.
+      [rend: 2]
+    ⑥ TRAITEMENT — Le calendrier est borné à la dernière date des cours REÇUS (une partie de réglage coupe les cours :
+      les séances d'après ne sont pas « manquantes »). Pour chaque opération :
+      ② la séance qui suit le signal dans le calendrier n'a pas de cours pour la valeur (`jouer` aurait acheté à la
+      barre suivante) → l'opération compte pour min(gain net, 0) : GAGNANTE, elle est retirée (elle ne gagne pas) ;
+      PERDANTE, elle est gardée telle quelle (elle garde sa perte) ;
+      ① sinon, la première séance du calendrier après l'achat, jusqu'à la vente comprise — et, pour une position
+      vendue à la dernière barre de sa série sans seuil touché et que `vendre` dit encore détenue quand la série
+      s'arrête (`_encore_detenue`, quel que soit le motif reçu : HORIZON pour une fiche à horizon chiffré,
+      FIN_DES_DONNEES sans horizon ; PB-1 de Cowork, 11-12-2026), la séance qui suit sa dernière barre — sans cours
+      pour la valeur : la vente au stop ce jour-là. Le STOP EN VIGUEUR vient de `MODULE_POSITIONS.vendre` (la seule
+      décision de vente, R-708), appelée sur les seules barres d'AVANT la séance manquante, échéance datée à la
+      dernière d'entre elles : elle rend le stop arrondi (n°311), baissé des dividendes détachés (R-113), et le
+      dividende par titre ; une vente qu'elle déciderait AVANT la séance manquante (un seuil touché) contredit
+      l'opération reçue → ValueError. Le chiffrage passe par `chiffrer_la_vente` (le même que `jouer_une_entree`) :
+      frais des deux ordres, dividende, et glissement d'une vente sur stop (motif « SL » pour `MODULE_GLISSEMENT`),
+      demi-fourchette estimée sur les seules barres d'avant la séance manquante ; la série passée au chiffrage est
+      celle d'avant la séance manquante plus une séance qui ne porte QUE sa date (aucun prix inventé) ; la sensibilité
+      du glissement est recalculée de même. L'opération au stop ne remplace la réelle que si son gain net est PLUS
+      PETIT ; sinon la réelle reste, inchangée, et n'est pas comptée « ramenée au stop » ;
+      ③ sinon l'opération est gardée telle quelle.
+    ⑦ UNITÉ — Euros (100 000 € par opération, comme `jouer_une_entree`) ; séances du calendrier ; `sl` en fraction.
+    ⑧ POURQUOI — A-1388 (Jean-Luc, 10-12-2026 à 23h26, « 1 mais documente en auto portant », après « Explique »,
+      « Je n'ai rien compris. Dans quel cas on serait dans ce cas-là ? », « pourquoi on a besoin d'avoir les cours
+      passés ? » et « comment sais-tu qu'il y aura des trous ? ») : on teste sur les sociétés réellement dans le CAC à
+      chaque date (A-780, contre le biais du survivant) ; certains cours manquent (7 494 séances × sociétés mesurées
+      le 10-12-2026) ; pour vérifier que ces trous n'embellissent pas le résultat, on suppose que chaque fois qu'un
+      cours manque, ça s'est mal passé. Exemple donné à Jean-Luc : une stratégie qui détient Peugeot quand son cours
+      disparaît de nos fichiers en 2017 est comptée perdante au stop. Le CRITÈRE, proposé par l'agent et repris dans
+      A-1388 : « le pire ne peut que dégrader le résultat, jamais l'améliorer, sans inventer de cours ». C'est lui qui
+      fixe les deux « plus petit » de ⑥ :
+      · la vente au stop ne remonte jamais une position déjà sortie plus bas (saut d'ouverture) ;
+      · l'achat impossible compte pour min(gain net, 0). DÉFAUT CHIFFRÉ qui l'a imposé (superviseur R-759 du
+        11-12-2026, mesuré sur de vraies barres d'Alstom du témoin des 20 ans) : la première version RETIRAIT toute
+        opération qu'on ne pouvait pas acheter ; deux opérations, l'une signalée le 2016-01-19 (séance d'achat du
+        2016-01-20 sans cours) perdante de −2 500 €, l'autre gagnante de +300 € : total réel −2 200 €, total « du
+        pire » +300 €, et la ligne disait « LE VERDICT CHANGE : perdante → gagnante » — le pire AMÉLIORAIT le
+        résultat. Retirer une perte embellit ; garder la perte et retirer le gain ne peut que dégrader. Depuis : −2 200 €
+        des deux côtés, « VERDICT INCHANGE (perdante) ». Conséquence : le TOTAL du pire est toujours inférieur ou égal
+        au total réel (épreuve P8).
+      Le stop passe par `vendre` et le chiffrage par `chiffrer_la_vente` parce que deux implémentations d'une même
+      chose divergent toujours (R-708) : la première version recalculait quantité, prix (sans l'arrondi n°311 ni la
+      baisse des dividendes) et frais, et laissait faux le glissement, le gain glissement payé et le dividende.
+    ⑨ CE QUI CLOCHE — Une fiche « sans stop » n'a pas de perte maximale prévue : le pire n'est pas défini, rendu None
+      et dit. · Le test ne mesure pas ce que la stratégie aurait gagné ou perdu sur les sociétés qu'elle n'a jamais pu
+      voir (limite écrite dans A-1388). · Le remplacement au stop compare le gain `net` (frais payés) : le gain
+      glissement payé de l'opération au stop peut, en théorie, dépasser celui de la réelle (glissement réel plus fort) ;
+      non mesuré. · Un dividende détaché LE JOUR de la séance manquante n'est pas compté (aucune barre ce jour-là).
+    ⑩ EFFET — Lit la table des dividendes (`dividendes_de_la_position`) ; les opérations reçues ne sont pas modifiées
+      (copies).
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (règle non admise ; date d'entrée absente de la série ; seuil
+      touché avant la séance manquante) ou l'erreur de `chiffrer_la_vente`. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import bisect as _b
+    import MODULE_GLISSEMENT
+    if regle != "stop":
+        raise ValueError("règle du pire « %s » non admise (A-1388 : « stop » seule)" % regle)
+    sl = seuil_de_la_fiche_ou_aucun(fiche, "sl")
+    if not isinstance(sl, float):
+        return None, {"retirees": [], "perdantes_gardees": [], "au_stop": [],
+                      "motif": "NON DEFINI — fiche « sans stop » : aucune perte maximale prevue, le pire n'a pas de "
+                               "sens (A-1388)"}
+    tp = seuil_de_la_fiche_ou_aucun(fiche, "tp")
+    h = lire_horizon_ou_aucune(fiche.get("horizon", ""))
+    bareme = bareme_des_verdicts(bareme, mod_positions)
+    fin_recue = max((str(s_[-1]["date"]) for s_ in cours.values() if s_), default="")
+    cal = sorted(d for d in (lecture or {}).get("seances") or () if d <= fin_recue)
+    dates = {v: [str(b["date"]) for b in s_] for v, s_ in cours.items()}
+    presentes = {v: set(d_) for v, d_ in dates.items()}
+    out, retirees, perdantes, au_stop = [], [], [], []
+    for o in ops:
+        d_v = presentes.get(o["valeur"], set())
+        k = _b.bisect_right(cal, o["date_signal"])
+        if k < len(cal) and cal[k] not in d_v:
+            # ② un jour sans cours, l'action ne peut pas être achetée : l'opération compte pour min(net, 0)
+            if o["net"] < 0:
+                perdantes.append(o)                 # perdante : elle garde sa perte
+                out.append(o)
+            else:
+                retirees.append(o)                  # gagnante : elle ne gagne pas
+            continue
+        manque = None
+        for d in cal[_b.bisect_right(cal, o["date_entree"]):]:
+            if d > o["date_sortie"]:
+                break
+            if d not in d_v:
+                manque = d                          # ① la première séance manquante pendant la détention
+                break
+        # ① ENCORE DÉTENUE QUAND LA SÉRIE S'ARRÊTE (11-12-2026, PB-1 du relu préparatoire de Cowork) : la vente a lieu à
+        # la DERNIÈRE barre de la série, sans seuil touché, et la séance suivante du calendrier n'a pas de cours ; c'est
+        # `vendre` lui-même, en mode « garder » (celui du soir), qui dit si la position était encore détenue (None) ou
+        # vendue à son échéance ce jour-là — jamais le motif seul : une fiche à horizon chiffré reçoit « HORIZON », pas
+        # FIN_DES_DONNEES, quand la série s'arrête avant l'échéance.
+        if manque is None and not str(o["motif"]).startswith(("SL", "TP")) and dates.get(o["valeur"]) \
+                and o["date_sortie"] == dates[o["valeur"]][-1]:
+            k = _b.bisect_right(cal, o["date_sortie"])
+            if k < len(cal) and cal[k] not in d_v and _encore_detenue(o, cours[o["valeur"]], dates[o["valeur"]],
+                                                                     tp, sl, h, lecture, mod_positions):
+                manque = cal[k]
+        if manque is None:
+            out.append(o)
+            continue
+        serie, d_s = cours[o["valeur"]], dates[o["valeur"]]
+        j = _b.bisect_left(d_s, o["date_entree"])
+        if j >= len(d_s) or d_s[j] != o["date_entree"]:
+            raise ValueError("test du pire : la date d'entrée %s de %s n'est pas une séance de sa série"
+                             % (o["date_entree"], o["valeur"]))
+        avant = serie[:_b.bisect_left(d_s, manque)]           # les seules barres d'avant la séance manquante
+        div = mod_positions.dividendes_de_la_position(o["valeur"], o["date_entree"])
+        v0 = mod_positions.vendre(avant, j, {"tp": tp, "sl": sl, "echeance": str(avant[-1]["date"])}, "vendre",
+                                  dividendes=div["detachements"])
+        if v0 is None or v0["motif"] != "HORIZON":
+            raise ValueError("test du pire : %s acheté le %s touche un seuil (%s) avant la séance manquante du %s, "
+                             "contre l'opération reçue" % (o["valeur"], o["date_entree"],
+                                                           v0 and v0["motif"], manque))
+        leger = avant + [{"date": manque}]                  # la séance manquante ne porte que sa date
+        vente = {"pe": v0["pe"], "px": v0["stop"], "motif": "SL", "date_sortie": manque, "dividende": v0["dividende"]}
+        c = chiffrer_la_vente(o["valeur"], leger, j, vente, div, mod_positions, bareme)
+        if c["net"] < o["net"]:                     # jamais mieux que le réel (critère d'A-1388)
+            c.update(motif=MOTIF_DU_PIRE,
+                     glissement_sensibilite=MODULE_GLISSEMENT.sensibilite_du_glissement(leger, j, vente))
+            n = dict(o, **c)
+            au_stop.append(n)
+            out.append(n)
+        else:
+            out.append(o)
+    return out, {"retirees": retirees, "perdantes_gardees": perdantes, "au_stop": au_stop, "motif": ""}
+
+
+def test_du_pire_dans_main(base, fiche, ops, cours, lecture, mod_positions, en_echec):
+    """Le geste de `main` pour le test du pire : lire la règle, jouer le test, compter la fiche en échec s'il n'a pas
+    tourné ; rend la ligne du verdict.
+
+    ① RÔLE — Que ni la lecture de la règle ni le test n'arrêtent `main`, et qu'un test qui n'a pas tourné fasse sortir
+      le juge en code 1 (R-734).
+    ② CONTEXTE D'APPEL — `main`, pour une fiche « composition du jour » qui a des opérations ; l'épreuve
+      tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py (P13, sabotage X16).
+    ③ ENTRÉE — `base` : la racine (la règle se lit dans son fichier des seuils) · `fiche`, `ops`, `cours`, `lecture`,
+      `mod_positions` : ceux de `test_du_pire_de_la_fiche` · `en_echec` : la liste des fiches en échec de `main`.
+    ④ CONDITIONS D'ENTRÉE — `fiche` porte « id ».
+    ⑤ SORTIE — UNE valeur : la ligne du verdict ; `en_echec` reçoit l'identifiant de la fiche si le test n'a pas tourné.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `regle_du_pire(base)` DANS un try : une panne de lecture devient « règle illisible » · ②
+      `test_du_pire_de_la_fiche` · ③ en échec → l'identifiant ajouté une fois à `en_echec`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026 sur PB-3 du relu préparatoire de Cowork : `regle_du_pire(base)` était
+      appelée en argument, HORS de tout try, et une panne de lecture du fichier des seuils arrêtait encore `main`
+      entier ; l'ajout à `en_echec` vivait dans `main`, qu'aucune épreuve courte ne joue. Le test du pire est celui
+      d'A-1388 (Jean-Luc, 10-12-2026 à 23h26).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit le fichier des seuils ; complète `en_echec`.
+    ⑪ TERMINAISON — Rend la main ; aucune exception ne sort. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    try:
+        regle_lue = regle_du_pire(base)
+    except Exception as e:   # noqa: BLE001 — R-734 : la panne se dit, la fiche compte en échec
+        regle_lue = (None, "règle du pire illisible (%s : %s)" % (type(e).__name__, e))
+    ligne, echec = test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lue)
+    if echec and fiche["id"] not in en_echec:   # PB-3 : un test du pire qui n'a pas tourné rend 1 (R-734)
+        en_echec.append(fiche["id"])
+    return ligne
+
+
+def test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lue):
+    """Joue le test « en supposant le pire » d'une fiche et rend sa ligne, et s'il n'a pas pu tourner.
+
+    ① RÔLE — Le geste de `main` pour le test du pire, écrit une fois et éprouvable seul.
+    ② CONTEXTE D'APPEL — `main`, pour une fiche « composition du jour » qui a des opérations ; l'épreuve
+      tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py (P10, P11).
+    ③ ENTRÉE — `fiche`, `ops`, `cours`, `lecture`, `mod_positions` : ceux de `jouer_en_supposant_le_pire` ·
+      `regle_lue` : le rendu de `regle_du_pire` (la règle, ou None, et son motif).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la ligne du verdict (texte, commençant par quatre espaces) ; vrai si le test n'a pas pu
+      tourner (règle non lue, ou exception), faux s'il a tourné (y compris « NON DEFINI » d'une fiche sans stop, qui
+      est une réponse et non une panne).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① règle None → « NON FAIT — <motif> », en échec · ② `jouer_en_supposant_le_pire` puis
+      `ligne_du_pire` · ③ toute exception de ② → « EN ÉCHEC — <type> : <message> », en échec, sans arrêter les autres
+      fiches.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — PB-3 du relu préparatoire de Cowork (11-12-2026) : quand la règle du pire ne se lisait pas dans
+      SEUILS, le juge écrivait « NON FAIT » mais sortait en code 0, contre R-734 (un contrôle qui n'a pas pu tourner
+      rend un code non nul) ; et `jouer_en_supposant_le_pire`, appelée hors du `try` de la fiche, arrêtait `main`
+      entier par une trace sur la première exception (« touche un seuil avant la séance manquante », « date d'entrée
+      absente »), si bien que toutes les fiches du lancement tombaient. Le test du pire est celui d'A-1388 (Jean-Luc,
+      10-12-2026 à 23h26) : une position détenue quand le cours disparaît est vendue au stop, un achat un jour sans
+      cours est impossible.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Ceux de `jouer_en_supposant_le_pire` (lecture de la table des dividendes).
+    ⑪ TERMINAISON — Rend la main ; aucune exception ne sort. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    regle, motif = regle_lue
+    if regle is None:
+        return "    TEST EN SUPPOSANT LE PIRE (A-1388) : NON FAIT — " + motif, True
+    try:
+        ops_p, det_p = jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle)
+        return ligne_du_pire(ops, ops_p, det_p), False
+    except Exception as e:   # noqa: BLE001 — R-734 : dit, compté en échec, les autres fiches continuent
+        return "    TEST EN SUPPOSANT LE PIRE (A-1388) : EN ÉCHEC — %s : %s" % (type(e).__name__, e), True
+
+
+def ligne_du_pire(ops, ops_pire, detail):
+    """Écrit la ligne du verdict qui dit le test « en supposant le pire », et si le verdict change.
+
+    ① RÔLE — SIGNALER dans le verdict ce que le pire change (A-1388).
+    ② CONTEXTE D'APPEL — `main` ; les épreuves.
+    ③ ENTRÉE — `ops` : les opérations jouées · `ops_pire`, `detail` : le rendu de `jouer_en_supposant_le_pire`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la ligne (texte). Exemple : « TEST EN SUPPOSANT LE PIRE (A-1388) : 62 operations →
+      61 (achat impossible un jour sans cours : 1 gagnante(s) retiree(s), 0 perdante(s) gardee(s) avec leur perte ;
+      1 ramenee(s) au stop) . +120 046.63 EUR → +118 200.00 EUR . VERDICT INCHANGE (gagnante) » (exemple de forme,
+      chiffres non mesurés).
+      [rend: 1]
+    ⑥ TRAITEMENT — `resumer` (le résumé du juge, R-708) sur les deux listes ; le verdict comparé est le SIGNE du gain
+      net total (gagnante si > 0, perdante sinon).
+    ⑦ UNITÉ — Euros ; opérations.
+    ⑧ POURQUOI — A-1388 : « le juge rejoue la stratégie sous cette hypothèse et SIGNALE dans le verdict si celui-ci
+      change ».
+    ⑨ CE QUI CLOCHE — Le verdict comparé est le signe du gain net, pas l'ensemble des contrôles de `juger` (hasard,
+      70/30, époques) : rejouer tout le jugement sur la liste du pire n'est pas fait (BACKLOG).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    if ops_pire is None:
+        return "    TEST EN SUPPOSANT LE PIRE (A-1388) : %s" % detail["motif"]
+    a, b = resumer(ops), resumer(ops_pire)
+    va, vb = ("gagnante" if a["net"] > 0 else "perdante"), ("gagnante" if b["net"] > 0 else "perdante")
+    return ("    TEST EN SUPPOSANT LE PIRE (A-1388) : %d operations → %d (achat impossible un jour sans cours : %d "
+            "gagnante(s) retiree(s), %d perdante(s) gardee(s) avec leur perte ; %d ramenee(s) au stop) . "
+            "{:+,.2f} EUR → {:+,.2f} EUR . %s" % (
+                a["n"], b["n"], len(detail["retirees"]), len(detail.get("perdantes_gardees", ())),
+                len(detail["au_stop"]),
+                "VERDICT INCHANGE (%s)" % va if va == vb else "LE VERDICT CHANGE : %s → %s" % (va, vb))
+            ).format(a["net"], b["net"])
+
+
 def achat_admis(v, serie, j, lecture):
     """Dit si la séance `j` de la série d'une valeur peut être une séance d'achat.
 
@@ -4609,6 +5210,68 @@ def calendrier_pour_la_vente(cours, lecture, mod_positions):
     if not callable(_cds):
         return None
     return _cds(cours, lecture if (lecture or {}).get("seances") is not None else None)
+
+
+def chiffrer_la_vente(v, serie, j, _vente, _div, mod_positions, bareme):
+    """Chiffre une opération dont la vente est décidée : quantité, frais des deux ordres, dividende, glissement, gain.
+
+    ① RÔLE — LE chiffrage d'une opération du juge, à UN SEUL endroit : `jouer_une_entree` (le juge, la moulinette,
+      l'étalon de hasard) et `jouer_en_supposant_le_pire` (la vente au stop d'une position dont le cours disparaît)
+      l'appellent.
+    ② CONTEXTE D'APPEL — `jouer_une_entree`, après `MODULE_POSITIONS.vendre` ; `jouer_en_supposant_le_pire`.
+    ③ ENTRÉE — `v` : la valeur · `serie` : sa série (au moins jusqu'à la séance de vente, que `cout_du_glissement`
+      cherche par sa date) · `j` : le rang de la séance d'achat · `_vente` : le rendu de `vendre` (`pe`, `px`, `motif`,
+      `date_sortie`, `dividende` en euros PAR TITRE) · `_div` : le rendu de `MODULE_POSITIONS.dividendes_de_la_position`
+      · `mod_positions` : le module des positions · `bareme` : le barème déjà choisi (`bareme_des_verdicts`).
+    ④ CONDITIONS D'ENTRÉE — `serie` porte une séance datée `_vente["date_sortie"]` après `j` ; `mod_positions` expose
+      `frais_aller_retour`.
+    ⑤ SORTIE — UNE valeur : le dictionnaire de l'opération (pe, px, motif, net, date_sortie, frais, date_entree,
+      glissement, net_glissement_paye, glissement_estime, dividende, dividendes_inconnus, dividendes_couverts).
+      [rend: 1]
+    ⑥ TRAITEMENT — Le bloc qui vivait à la fin de `jouer_une_entree`, déplacé sans changement le 11-12-2026.
+    ⑦ UNITÉ — Euros (100 000 € par opération) ; dates AAAA-MM-JJ.
+    ⑧ POURQUOI — Deux implémentations d'une même chose divergent toujours (R-708) : le test du pire recalculait la
+      quantité, le prix et les frais à sa façon, et laissait faux le glissement et le dividende de l'opération
+      (superviseur R-759 du 11-12-2026). Une seule écriture du chiffrage pour les deux.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit la table du glissement de `MODULE_GLISSEMENT` (calcul seul) ; n'écrit rien.
+    ⑪ TERMINAISON — Rend la main ; lève RuntimeError (module sans `frais_aller_retour`) ou ValueError (date de vente
+      absente de `serie`, `cout_du_glissement`). Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    pe, px, motif, d_sortie = _vente["pe"], _vente["px"], _vente["motif"], _vente["date_sortie"]
+    q = 100000.0 / pe
+    # le dividende en EUROS pour la position : quantité × somme des montants par titre détachés pendant la position
+    _dividende = q * _vente["dividende"]
+    _far = getattr(mod_positions, "frais_aller_retour", None)
+    if callable(_far):
+        # les DEUX ordres, chacun au jour où il est passé (A-550) : la taxe ne frappe que l'achat,
+        # et pas un achat revendu le jour même (BOFiP, BOI-TCA-FIN-10-10, § 60)
+        f_tot = _far(q, pe, px, v, serie[j]["date"], d_sortie, bareme)["total"]
+    else:
+        raise RuntimeError("MODULE_POSITIONS n'expose pas frais_aller_retour : "
+                           "le juge des stratégies ne recopie pas un taux de frais")
+    # LE GLISSEMENT MESURÉ (A-1068, décision de Jean-Luc du 27-11-2026 à 13h33 ; lots W2e et W2e-FIX) : la
+    # demi-fourchette estimée avec les seules séances d'AVANT chaque ordre, calculée à UN SEUL endroit
+    # (MODULE_GLISSEMENT, R-708) : estimateur principal EDGE (Ardia, Guidotti et Kroencke, 2024), l'achat à l'enchère
+    # d'ouverture ne paie rien (R-601), seules les ventes en séance paient ; la sensibilité (Corwin-Schultz, « les deux
+    # ordres paient ») est calculée par `jouer` pour les seules opérations jouées. `net` reste le gain frais et taxe payés, INCHANGÉ (les chiffres de référence
+    # figés ne bougent pas) ; `net_glissement_paye` est le gain frais, taxe ET glissement payés, en euros.
+    import MODULE_GLISSEMENT
+    _g = MODULE_GLISSEMENT.cout_du_glissement(serie, j, _vente)
+    net = q * (px - pe) + _dividende - f_tot
+    import bisect as _ft_bisect
+    return {"pe": pe, "px": px, "motif": motif, "net": net, "date_sortie": d_sortie,
+            "frais": f_tot, "date_entree": serie[j]["date"],
+            "glissement": _g["glissement_eur"], "net_glissement_paye": net - _g["glissement_eur"],
+            "glissement_estime": _g["estime"],
+            # R-113, lot D : ce qui est crédité, ce qui ne l'est pas, et si la table couvrait la position (fragment DIV :
+            # au-delà de la couverture, l'absence de ligne veut dire « on ne sait pas »)
+            "dividende": _dividende,
+            # sans boucle dans cette fonction (épreuve de la sortie réglable, E8 : la vente vit dans `vendre`) :
+            # les dates inconnues sont triées, on compte celles d'avant la sortie comprise
+            "dividendes_inconnus": _ft_bisect.bisect_right(_div["inconnus"], d_sortie),
+            "dividendes_couverts": bool(_div["couverte_jusqu_au"]) and d_sortie <= _div["couverte_jusqu_au"]}
 
 
 def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme=None, recu=None, seances=None):
@@ -4712,39 +5375,10 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     _vente = _vendre(serie, j, dict({"tp": tp, "sl": sl}, **_duree), "vendre")
     if _vente is None:
         return None
-    pe, px, motif, d_sortie = _vente["pe"], _vente["px"], _vente["motif"], _vente["date_sortie"]
-    q = 100000.0 / pe
-    # le dividende en EUROS pour la position : quantité × somme des montants par titre détachés pendant la position
-    _dividende = q * _vente["dividende"]
-    _far = getattr(mod_positions, "frais_aller_retour", None)
-    if callable(_far):
-        # les DEUX ordres, chacun au jour où il est passé (A-550) : la taxe ne frappe que l'achat,
-        # et pas un achat revendu le jour même (BOFiP, BOI-TCA-FIN-10-10, § 60)
-        f_tot = _far(q, pe, px, v, serie[j]["date"], d_sortie, bareme)["total"]
-    else:
-        raise RuntimeError("MODULE_POSITIONS n'expose pas frais_aller_retour : "
-                           "le juge des stratégies ne recopie pas un taux de frais")
-    # LE GLISSEMENT MESURÉ (A-1068, décision de Jean-Luc du 27-11-2026 à 13h33 ; lots W2e et W2e-FIX) : la
-    # demi-fourchette estimée avec les seules séances d'AVANT chaque ordre, calculée à UN SEUL endroit
-    # (MODULE_GLISSEMENT, R-708) : estimateur principal EDGE (Ardia, Guidotti et Kroencke, 2024), l'achat à l'enchère
-    # d'ouverture ne paie rien (R-601), seules les ventes en séance paient ; la sensibilité (Corwin-Schultz, « les deux
-    # ordres paient ») est calculée par `jouer` pour les seules opérations jouées. `net` reste le gain frais et taxe payés, INCHANGÉ (les chiffres de référence
-    # figés ne bougent pas) ; `net_glissement_paye` est le gain frais, taxe ET glissement payés, en euros.
-    import MODULE_GLISSEMENT
-    _g = MODULE_GLISSEMENT.cout_du_glissement(serie, j, _vente)
-    net = q * (px - pe) + _dividende - f_tot
-    import bisect as _ft_bisect
-    return {"pe": pe, "px": px, "motif": motif, "net": net, "date_sortie": d_sortie,
-            "frais": f_tot, "date_entree": serie[j]["date"],
-            "glissement": _g["glissement_eur"], "net_glissement_paye": net - _g["glissement_eur"],
-            "glissement_estime": _g["estime"],
-            # R-113, lot D : ce qui est crédité, ce qui ne l'est pas, et si la table couvrait la position (fragment DIV :
-            # au-delà de la couverture, l'absence de ligne veut dire « on ne sait pas »)
-            "dividende": _dividende,
-            # sans boucle dans cette fonction (épreuve de la sortie réglable, E8 : la vente vit dans `vendre`) :
-            # les dates inconnues sont triées, on compte celles d'avant la sortie comprise
-            "dividendes_inconnus": _ft_bisect.bisect_right(_div["inconnus"], d_sortie),
-            "dividendes_couverts": bool(_div["couverte_jusqu_au"]) and d_sortie <= _div["couverte_jusqu_au"]}
+    # LE CHIFFRAGE (quantité, frais, dividende, glissement, gain) VIT DANS `chiffrer_la_vente`, mot pour mot, pour que
+    # le test « en supposant le pire » chiffre sa vente au stop par la même écriture (R-708, superviseur R-759 du
+    # 11-12-2026).
+    return chiffrer_la_vente(v, serie, j, _vente, _div, mod_positions, bareme)
 
 
 # LE REFUS NOMMÉ D'UNE FICHE « AUCUNE » PAR `juger` (11-11-2026) EST RETIRÉ LE 02-12-2026 (lot A645, décision de
@@ -6676,6 +7310,8 @@ def main():
         # `filtres` reste un texte affiché ; chaque verdict écrit ce qui n'a pas été joué.
         if _ligne_m:   # QE2 tour 2 : la garde M, dite après le résultat (la ligne du résultat garde sa place, M3)
             _ligne_signal += "\n" + _ligne_m
+        if est_la_composition_du_jour(f["univers"]) and ops:   # A-1388 : le test « en supposant le pire », dit
+            _ligne_signal += "\n" + test_du_pire_dans_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)
         if _trous_nx:   # QE2 : dit après le résultat, la ligne du résultat garde sa place (M3)
             _ligne_signal += ("\n    ATTENTION - TROUS NON EXPLIQUES DANS L'UNIVERS (nature non decidee, R-111 ⑤) : %d seance(s) "
                               "sur %d valeur(s) — %s" % (sum(x[1] for x in _trous_nx), len(_trous_nx),
