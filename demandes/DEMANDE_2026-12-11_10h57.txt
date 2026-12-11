@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=LivrerSabotsT0,LivrerSabotsT1,LivrerSabotsT2,LivrerSabotsT3,LivrerSabotsT4,LivrerSabotsT5,LivrerSabotsT6,LivrerSabotsT7,LivrerSabotsT8,LivrerSabotsT9,LivrerSabotsT10,LivrerSabotsT11,VingtAns
+pointe=f6c82fb564f88fdfffc41be2955c474ed33eb369
