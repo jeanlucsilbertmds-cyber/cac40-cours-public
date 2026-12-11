@@ -827,8 +827,9 @@ def soir(S, valeur, d_sig, close):
     [rend: 0] ⑥ TRAITEMENT — ① contrat des fiches QA · ② détecteur : chaque fiche QA conforme doit être NOMMÉE (dans sa
     sortie ou dans donnees/signaux_du_jour.json) ; retenue si elle figure aux « fiches suivies » sans garde · ③ un
     signal posé sur `valeur` à `d_sig` (forme d'E8), teneur deux fois : chaque fiche nommée (« horizon lu au registre »
-    ou « FICHE … ») · ④ P4 sur les positions factices OUVERTES : valeur dans l'univers, objectif et stop = ceux de
-    `MODULE_POSITIONS.seuils_de_vente` aux seuils de `lecture_du_soir` de SA fiche, un jeton au plus.
+    ou « FICHE … ») · ④ P4 sur les ACHATS factices — positions OUVERTES et ventes du jour au journal des trades
+    (11-12-2026) : valeur dans l'univers, objectif et stop = ceux de `MODULE_POSITIONS.seuils_de_vente` aux seuils de
+    `lecture_du_soir` de SA fiche (pour une vente SL…/TP…, son prix de convention), un jeton au plus.
     ⑦ UNITÉ — euros. ⑧ POURQUOI — étude D ④ ; épreuve E8. ⑨ CE QUI CLOCHE — ⑨ ③ et ⑥ de l'en-tête. ⑩ EFFET — écrit
     sous S. ⑪ TERMINAISON — chaque lancement borné à 400 s. [sort: non]"""
     sys.path.insert(0, os.path.join(S, "programmes"))
@@ -837,7 +838,7 @@ def soir(S, valeur, d_sig, close):
     mod_pos = J.charger_module(J.trouver(S, "MODULE_POSITIONS.py"), "pos_du_soir_des_proprietes")
     fiches = {i: f for i, f in CT.fiches_du_registre(os.path.join(S, REG)).items() if i.startswith("PROP-Q")}
     qa = sorted(i for i, f in fiches.items() if not CT.manques_du_contrat(f, S, J=J))
-    sil, p1, p4, refus, n4 = [], [], [], [], 0
+    sil, p1, p4, refus, n4, n4v = [], [], [], [], 0, [0]
     code_d, texte_d = lancer(S, DET, ".")
     sig_txt = open(os.path.join(S, SIG), encoding="utf-8").read() if os.path.isfile(os.path.join(S, SIG)) else ""
     # LE DÉTECTEUR SORT EN 0 (superviseur R-759 du 20-11-2026, D2 ; mesuré sur GitHub, passage 44814017661,
@@ -874,6 +875,18 @@ def soir(S, valeur, d_sig, close):
             refus.append({"maillon": "⑥ teneur", "fiche": i, "motif": " | ".join(
                 l.strip() for l in texte_t.splitlines() if nommee(l, i))[:300]})
     _e, positions = lire_csv(os.path.join(S, POS)) if os.path.isfile(os.path.join(S, POS)) else ([], [])
+    # LES ACHATS VENDUS LE JOUR MÊME COMPTENT (11-12-2026, couloir travail-mesure-objectif). Sens : P4 juge ce que le
+    # soir ACHÈTE ; une position achetée à l'Open J+1 puis vendue dans la même séance (stop ou objectif touché) est un
+    # achat, rangé au journal des trades et non plus aux positions. LE DÉFAUT MESURÉ : le signal est posé à
+    # l'avant-dernière séance du VRAI cours maître ; la séance du 2026-12-10 versée le soir même (AIR_LIQUIDE ouverture
+    # 193,00, plus bas 186,62) touche le stop des deux fiches (−3 % : 187,21 ; −2 % : 189,14) : « 2 signal(aux) · 4
+    # cloture(s) · 4 position(s) ouverte(s) », aucune position OUVERTE, P4 ROUGE (passage 48695727904) alors que le
+    # soir avait bien acheté aux seuils de la fiche ; la veille (séance du 2026-12-09), rien ne touchait : P4 VERTE.
+    # L'épreuve dépendait du cours du dernier jour. Une vente du jour se juge par son prix de CONVENTION
+    # (`MODULE_POSITIONS.prix_de_convention`, R-602 : le stop ou l'objectif exacts pour un motif SL… ou TP…), comparé
+    # aux seuils de SA fiche par `seuils_de_vente` — le sabotage S-P4a (seuils de C5 forcés, −2,5 % : 188,18) y rougit.
+    _e, journal = (lire_csv(os.path.join(S, "donnees", "claude_journal_trades.csv"))
+                   if os.path.isfile(os.path.join(S, "donnees", "claude_journal_trades.csv")) else ([], []))
     refs = [n for n in os.listdir(os.path.join(S, "donnees")) if n.startswith("REFERENTIEL_VALEURS") and n.endswith(".csv")]
     _e, ref = lire_csv(os.path.join(S, "donnees", refs[0]))
     code_de = {(l.get("onglet_google") or "").strip().upper(): (l.get("mnemonique") or "").strip().upper() for l in ref}
@@ -884,12 +897,14 @@ def soir(S, valeur, d_sig, close):
         tp_f, sl_f, _h = J.lecture_du_soir(S, f)
         univ = {c.strip().upper() for c in f["univers"].split(",") if c.strip()}
         miennes = [p for p in positions if p.get("strategie") == i]
+        vendues = [v for v in journal if v.get("strategie") == i and (v.get("date_entree") or "") > d_sig]
         # UN SIGNAL POSÉ SUR SON UNIVERS DOIT OUVRIR UNE POSITION À SES SEUILS (sinon P4 ne mesurerait rien et
         # resterait verte : un teneur qui refuse de tourner n'achète pas « ce que la fiche permet »)
         if code_du_signal in univ:
             servies += 1
-            if not any((p.get("statut") or "").strip() == "OUVERTE" for p in miennes):
-                p4.append("%s : signal posé sur %s (son univers), aucune position OUVERTE ; teneur codes %d puis %d : %s"
+            if not vendues and not any((p.get("statut") or "").strip() == "OUVERTE" for p in miennes):
+                p4.append("%s : signal posé sur %s (son univers), aucun achat (ni position OUVERTE, ni vente du jour) ; "
+                          "teneur codes %d puis %d : %s"
                           % (i, valeur, code_t, code_t2, " | ".join(texte_t2.strip().splitlines()[-4:])[:300]))
         jeton = [p for p in miennes if p.get("comptabilite") == "un_jeton" and
                  (p.get("statut") or "").strip() in ("OUVERTE", "EN_ATTENTE_ENTREE")]
@@ -905,12 +920,24 @@ def soir(S, valeur, d_sig, close):
                 if abs(float(p["tp"]) - tp_a) > 1e-4 or abs(float(p["sl"]) - sl_a) > 1e-4:
                     p4.append("%s %s : objectif %s stop %s, attendus %s %s (fiche %g / %g)" % (
                         i, p.get("valeur"), p["tp"], p["sl"], tp_a, sl_a, tp_f, sl_f))
+        for v in vendues:
+            if code_de.get((v.get("valeur") or "").strip().upper()) not in univ:
+                p4.append("%s : vente du jour sur %s hors univers" % (i, v.get("valeur")))
+            n4 += 1
+            n4v[0] += 1
+            motif = (v.get("motif_sortie") or "").strip()
+            if motif.startswith(("SL", "TP")):
+                tp_a, sl_a = mod_pos.seuils_de_vente(float(v["prix_entree"]), tp_f, sl_f)
+                attendu = mod_pos.prix_de_convention(motif, float(v["prix_sortie"]), tp_a, sl_a)
+                if abs(float(v["prix_sortie_convention"]) - attendu) > 1e-4:
+                    p4.append("%s %s : vendue %s au prix de convention %s, attendu %s aux seuils de la fiche (%g / %g)"
+                              % (i, v.get("valeur"), motif, v["prix_sortie_convention"], attendu, tp_f, sl_f))
     rendu = {"proprietes": {
         "SIL": ["ROUGE" if sil else ("VERT" if qa else "NON MESURÉE"),
                 "%d fiche(s) QA conforme(s) : %s ; %s" % (len(qa), qa, " ; ".join(sil) or "toutes nommées")],
         "P4": ["ROUGE" if p4 else ("VERT" if n4 else "NON MESURÉE"),
-               "%d fiche(s) QA servie(s) par le signal, %d position(s) factice(s) OUVERTE(S) mesurée(s) ; %s" % (
-                   servies, n4, " ; ".join(p4[:3]) or "aucun défaut")],
+               "%d fiche(s) QA servie(s) par le signal, %d achat(s) factice(s) mesuré(s), dont %d vendu(s) le jour même "
+               "(journal des trades) ; %s" % (servies, n4, n4v[0], " ; ".join(p4[:3]) or "aucun défaut")],
         "P1": ["ROUGE" if p1 else "VERT", "détecteur %d, teneur %d puis %d ; %s" % (
             code_d, code_t, code_t2, " ; ".join(p1) or "aucun plantage")]},
         "refus": refus}

@@ -19,7 +19,7 @@
   l'épreuve n'a pas pu tourner (cible de sabotage introuvable, fils sans verdict) — R-734.
   [rend: rien]
 ⑥ TRAITEMENT — ① préparer la racine de travail (programmes/ copié, le reste relié entrée par entrée) ; ② appliquer le
-  sabotage (un texte présent UNE fois, sinon code 2) ; ③ jouer F1 à F8 dans un processus neuf ; ④ relever les rouges.
+  sabotage (un texte présent UNE fois, sinon code 2) ; ③ jouer F1 à F9 dans un processus neuf ; ④ relever les rouges.
 ⑦ UNITÉ — Des lignes de cours ; des séances × sociétés.
 ⑧ POURQUOI — R-731 (épreuves avec sabotages, vraies données) ; R-732 : F1 part d'une VRAIE ligne (Edenred, le
   2023-06-19, jour d'entrée dans l'indice, lue dans A_VERSER et dans le témoin). A-1377 ① (décision de Jean-Luc du
@@ -62,9 +62,10 @@ SABOTAGES = {
            "une ligne versée change de date"),
     "S6": (PROG, 'examen = {x[2]: x for x in detail_examen if x[5] != "hors univers par décision"}',
            "examen = {x[2]: x for x in detail_examen}", "les envois reprennent une société hors univers par décision"),
+    # S6 VISE F9 depuis le 11-12-2026 : sur les vraies mesures, la ligne ne vient plus (A-1383, voir F9 ⑧)
     "S7": (PROG, "DEUX_ANS = 730", "DEUX_ANS = 7300", "un envoi peut dépasser deux ans"),
 }
-NOMS_DES_CAS = 8
+NOMS_DES_CAS = 9
 
 
 def relier(racine, dossier, rel_a_saboter):
@@ -113,14 +114,14 @@ def relier(racine, dossier, rel_a_saboter):
 
 
 def cas(dossier):
-    """Joue F1 à F8 dans ce processus ; imprime une ligne par cas.
+    """Joue F1 à F9 dans ce processus ; imprime une ligne par cas.
 
     ① RÔLE — Le corps des épreuves.
     ② CONTEXTE D'APPEL — `main`, dans un processus fils (`--cas`).
     ③ ENTRÉE — `dossier` : la racine de travail.
     ④ CONDITIONS D'ENTRÉE — Celles du programme.
     ⑤ SORTIE — Rien ; imprime « VERT |ROUGE <cas> — <détail> ». [rend: rien]
-    ⑥ TRAITEMENT — Charger les programmes de `dossier` ; jouer F1 à F8, chacun protégé (une exception rougit le cas).
+    ⑥ TRAITEMENT — Charger les programmes de `dossier` ; jouer F1 à F9, chacun protégé (une exception rougit le cas).
     ⑦ UNITÉ — Lignes ; séances × sociétés.
     ⑧ POURQUOI — Un processus neuf par passage : les modules ne se mélangent pas entre sabotages.
     ⑨ CE QUI CLOCHE — —
@@ -356,6 +357,49 @@ def cas(dossier):
         longs = [x for x in envois if (dt.date.fromisoformat(x[3]) - dt.date.fromisoformat(x[2])).days + 1 > 730]
         return not longs and envois, "envois %d · plus de deux ans %d %s" % (len(envois), len(longs), longs[:1])
 
+    def f9():
+        """F9 — les envois écartent EUX-MÊMES une société hors univers par décision, même si la mesure la leur passait
+
+        ① RÔLE — Éprouver le filtre propre de `envois_abc` (⑥ ①), seul, sur la forme d'une vraie société écartée.
+        ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — la garde M rend au moins une société
+        « ecartee » (ArcelorMittal, A-410) ; sinon le cas rougit : il n'aurait plus d'objet, et cela se voit.
+        ⑤ SORTIE — DEUX valeurs. [rend: 2]
+        ⑥ TRAITEMENT — ① la société écartée, lue par `JUGE_DES_STRATEGIES.manques_de_la_composition` sur le témoin
+          vivant et les années d'examen (R-708, jamais un nom écrit ici) · ② sa ligne de détail écrite dans la forme
+          de `resumer_les_manques` — (séances, société, clé, première, dernière, « hors univers par décision ») —,
+          celle que la mesure rendait AVANT A-1383 · ③ ajoutée au détail des années d'examen et à celui de son année
+          de début · ④ `F.envois_abc` : aucun envoi pour sa clé.
+        ⑦ UNITÉ — —.
+        ⑧ POURQUOI — Depuis A-1383 (décision de Jean-Luc du 10-12-2026 à 19h17, « 1 » à « Que ferait un expert ? » :
+          ArcelorMittal est une EXCLUSION DÉCIDÉE, pas une donnée manquante), la garde M vide le manque d'une société
+          écartée (`manques_de_la_composition`, « ecartee ») et `resumer_les_manques` ne la met plus au détail : le
+          filtre `x[5] != "hors univers par décision"` de `envois_abc` ne voit plus jamais cette ligne sur les vraies
+          mesures. Mesuré au passage 48695727904 (FinsDeSeries) : « S6 … : 0 cas rouge(s) · sabotages sans effet :
+          ['S6'] » ; vert au passage 48658236985, avant la fusion d'A-1383. S6 était devenu une décoration (R-731 : une
+          épreuve qui reste verte quand on retire ce qu'elle teste n'est pas une preuve). Le filtre reste une seconde
+          défense, propre à la liste envoyée à Jean-Luc (annexe n°43) : F9 le juge seul, et S6 vise F9. Le retirer
+          serait une suppression, qui demande l'accord de Jean-Luc (R-751 ⑩) : non fait.
+        ⑨ CE QUI CLOCHE — La ligne est fabriquée dans la forme d'avant A-1383 à partir des VRAIES séances de la société
+          écartée : aucune mesure du circuit ne la produit plus aujourd'hui.
+        ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main ou lève.
+          [sort: non]
+        """
+        m = mesures()
+        J = F.module("JUGE_DES_STRATEGIES")
+        mnemo = J.table_mnemoniques(J.trouver(dossier, "REFERENTIEL_VALEURS"))
+        cours, lec = J.lire_par_le_lecteur(dossier, vivant, mnemo)
+        man = J.manques_de_la_composition(dossier, cours, lec, mnemo, m["debut"], m["fin"])
+        ecartees = sorted((k, s) for k, s in man.items() if s["ecartee"] and s["jours"])
+        if not ecartees:
+            return False, "aucune société écartée par la garde M : le cas n'a plus d'objet"
+        k, s = ecartees[0]
+        ligne = (len(s["jours"]), s["societe"], k, s["jours"][0], s["jours"][-1], "hors univers par décision", "")
+        annees = m["annees"] + [(int(ligne[3][:4]), [ligne])]
+        _, envois = F.envois_abc(annees, m["vivant"][5] + [ligne])
+        pris = [x for x in envois if x[1] == k]
+        return not pris, "société écartée %s (clé %s, %d séances de présence %s..%s) · envois pour elle %d" % (
+            s["societe"], k, ligne[0], ligne[3], ligne[4], len(pris))
+
     for nom, f in (("F1 une vraie ligne d'Edenred, sourcée, au témoin sous EDEN", f1),
                    ("F2 témoin vivant = ancien + A_VERSER, rien d'autre", f2),
                    ("F3 choisir retrouve A_VERSER à l'identique, sans refus", f3),
@@ -363,7 +407,8 @@ def cas(dossier):
                    ("F5 l'assemblage refait le témoin vivant", f5),
                    ("F6 le manque baisse exactement du versé", f6),
                    ("F7 un envoi ABC par société qui manque, aucune hors univers", f7),
-                   ("F8 aucun envoi de plus de deux ans", f8)):
+                   ("F8 aucun envoi de plus de deux ans", f8),
+                   ("F9 les envois écartent eux-mêmes une société hors univers par décision", f9)):
         un(nom, f)
 
 

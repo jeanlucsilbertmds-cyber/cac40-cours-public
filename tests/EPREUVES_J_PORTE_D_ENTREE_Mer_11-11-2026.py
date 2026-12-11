@@ -100,6 +100,19 @@ FICHIERS_COPIES = ("emp.py", "donnees/CALENDRIER_EURONEXT.csv", "donnees/NATURE_
 REPETITION = "REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py"
 FIGE_J = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_EPREUVE_J.csv"
 INDICE_REEL = "donnees/sources_indice/INDICE_CAC40.csv"
+# LA TABLE DES NATURES DES TROUS DU DÉPÔT FABRIQUÉ : SON EN-TÊTE RÉEL, AUCUNE LIGNE (11-12-2026, couloir
+# travail-mesure-objectif). Sens : un monde fabriqué ne porte aucune décision réelle DATÉE ; ses cours (2024-2025) n'ont
+# aucun trou, donc aucune nature à dire. Même geste, même raison que TABLE_DES_DIVIDENDES plus bas (« jamais une donnée
+# réelle de 2000-2023 ») et que le monde de l'épreuve par propriétés (EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE, « aucune
+# nature décidée »). LE DÉFAUT MESURÉ : jusqu'au 10-12-2026 la vraie table n'avait que son en-tête, et la copier ne
+# coûtait rien ; la fusion de travail-tolerance-des-cours (b6e9b75d5, A-1386 ② : « une seule table des causes », 32
+# séances transférées de donnees/CAUSES_DES_SEANCES_SANS_COURS.csv, la première AIR le 2000-10-13 DONNEE_PERDUE) l'a
+# remplie ; le lecteur unique exige que chaque nature tombe une séance DU CALENDRIER LU (LIRE_LES_COURS.lire, ⑤ du
+# traitement), et le calendrier du dépôt fabriqué est son indice FABRIQUÉ (2024-01-02 → 2025-12-31) : « ValueError:
+# nature des trous : AIR le 2000-10-13 est hors du calendrier », 10 cas sur 18 de PorteEntree et toutes les étapes E2 de
+# RepetitionGenerale ROUGES sur GitHub (passage 48695727904, pointe c3b9c44ad). Le lecteur a raison (« mieux vaut une
+# alerte qu'un faux », CALENDRIER_DE_LA_BOURSE ⑨) : c'est la copie qui mêlait une table réelle à un calendrier fabriqué.
+NATURES_DU_DEPOT = "donnees/NATURE_DES_TROUS.csv"
 # L'ESSAI DE LA CHAÎNE D'ÉPREUVE DE CHAQUE FICHE : CHAINE_<id>_J (déjà celle des séries en morceaux, A-1294) ; depuis
 # A-1375 (10-12-2026), la marque de moulinette de chaque fiche la nomme
 ESSAI_J = "J"
@@ -242,7 +255,8 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     ④ CONDITIONS D'ENTRÉE — git ; avec `figer_les_types`, la répétition générale sous `source`/tests ; le texte visé
       d'un sabotage présent UNE fois dans la copie.
     ⑤ SORTIE — UNE valeur : {fin_coupee, frontiere, fige, debut_examen}. [rend: 1]
-    ⑥ TRAITEMENT — copier programmes et fichiers ; appliquer le sabotage à la copie AVANT tout calcul d'empreinte ;
+    ⑥ TRAITEMENT — copier programmes et fichiers, la table des natures des trous réduite à son en-tête réel
+      (`NATURES_DU_DEPOT` : aucune décision réelle datée dans un monde fabriqué) ; appliquer le sabotage à la copie AVANT tout calcul d'empreinte ;
       SIMULER une grille R-505 v2 entièrement branchée (`poser_la_grille` de la répétition générale, lot M1FUS8 : le
       garde-fou A-1067 de la porte refuserait sinon tout verdict) ;
       écrire la table de la loi, les cours, les signaux, le registre des
@@ -276,6 +290,12 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
         if figer_les_types and f == INDICE_REEL:
             continue        # jamais l'indice réel : le dépôt fabriqué reçoit le sien plus bas
         os.makedirs(os.path.dirname(os.path.join(dossier, f)) or dossier, exist_ok=True)
+        if f == NATURES_DU_DEPOT:   # l'en-tête réel, aucune ligne réelle datée (voir NATURES_DU_DEPOT)
+            with open(os.path.join(source, f), encoding="utf-8") as f_n:
+                entete_n = f_n.readline()
+            with open(os.path.join(dossier, f), "w", encoding="utf-8") as f_n:
+                f_n.write(entete_n)
+            continue
         shutil.copy(os.path.join(source, f), os.path.join(dossier, f))
     # LA COMPOSITION FABRIQUÉE DE L'INDICE (A-1376, décision de Jean-Luc du 10-12-2026 à 13h42) : l'examen final refuse
     # par RÈGLE un univers « liste de noms » (biais du survivant) et ne juge que la « COMPOSITION DU JOUR » (les actions

@@ -376,37 +376,88 @@ def refiger_les_types(copie, coupure):
     return case
 
 
-def reprendre_l_acceptation_de_la_garde_m(copie):
-    """Écrit, dans le CONTRAT DE LA COPIE, pour la jumelle, l'acceptation de la garde M déjà écrite pour IND-001-RETEST ;
-    rend le texte écrit.
+# LE MANQUE FIGÉ DU MONDE ARRÊTÉ, écrit dans la copie seulement (`refiger_le_manque`)
+FIGE_DU_MANQUE = "temoins/MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR_REPETITION_A_BLANC.json"
 
-    ① RÔLE — Que la jumelle passe la garde M (composition du jour) comme sa mère. ② CONTEXTE D'APPEL —
-    `preparer_le_monde`. ③ ENTRÉE — la copie. ④ CONDITIONS D'ENTRÉE — le contrat de la copie porte une entrée pour
-    MODELE, et une seule ligne « COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = { ». ⑤ SORTIE — UNE valeur :
-    texte. [rend: 1] ⑥ TRAITEMENT — l'entrée de MODELE lue (processus neuf) ; la même, M figé INCHANGÉ, ajoutée sous SID,
-    son texte préfixé de ce qu'elle est. ⑦ UNITÉ — séances × sociétés. ⑧ POURQUOI — MESURÉ le 10-12-2026 : sans elle,
-    le calibrage de JOUER tombe (« REFUSEE (garde M…) : 4910 seance(s) x societe(s)… sans decision ecrite de
-    Jean-Luc ») ; la jumelle EST IND-001-RETEST sur une sous-période, et la garde exige M figé ≥ M mesuré
-    (JUGE_DES_STRATEGIES.garde_composition) : 4 910 mesuré pour 12 872 accepté. ⑨ CE QUI CLOCHE — c'est un geste de
-    l'épreuve, dans la copie jetable : il ne vaut décision de rien (la décision reprise reste « DÉLÉGUÉ — À REVOIR PAR
-    JEAN-LUC (A-1160) »). ⑩ EFFET — écrit le contrat de la copie. ⑪ TERMINAISON — bornée, ou lève Impossible.
-    [sort: non]"""
+
+def refiger_le_manque(copie):
+    """Refait, PAR LE PROGRAMME DU DÉPÔT, le manque figé de la composition du jour sur le témoin TRONQUÉ de la copie, et
+    le déclare au contrat de la copie ; rend le texte de la redéclaration.
+
+    ① RÔLE — Que la jumelle passe la garde M par la SEULE règle d'A-1382, comme toute fiche, dans le monde arrêté.
+    ② CONTEXTE D'APPEL — `preparer_le_monde`, après `redeclarer_les_figes` (le témoin tronqué doit déjà être déclaré
+    figé au contrat de la copie, sinon le programme refuse). ③ ENTRÉE — la copie.
+    ④ CONDITIONS D'ENTRÉE — CONTRATS.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR de la copie déclare un figé lisible, dont le
+    champ « temoin » nomme le témoin des 20 ans ; FIGE_DU_MANQUE n'existe pas encore dans la copie.
+    ⑤ SORTIE — UNE valeur : texte « manque figé : <ancien> → <nouveau> … ». [rend: 1]
+    ⑥ TRAITEMENT — ① la déclaration lue dans un processus neuf ; le témoin lu dans l'ancien figé (jamais recopié ici,
+    R-708) · ② `programmes/FIGER_LE_MANQUE_DE_LA_COMPOSITION.py <copie> <témoin> --sortie FIGE_DU_MANQUE`, code 0
+    exigé — le programme refuse lui-même un figé qui ne serait pas INCLUS dans l'ancien (code 1) · ③ dans le contrat de
+    la copie, le bloc exact « "chemin": …,\n    "sha256": …} » remplacé par le nouveau chemin et l'empreinte des
+    octets écrits, une seule occurrence exigée.
+    ⑦ UNITÉ — séances × sociétés.
+    ⑧ POURQUOI — A-1387 (décision de Jean-Luc du 10-12-2026 à 23h21, « 1 » à « On supprime l'exception, pour
+    qu'IND-001 suive la même règle que les autres ? ») a SUPPRIMÉ la table COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_
+    UNIQUE, que cette épreuve recopiait pour la jumelle (ancienne `reprendre_l_acceptation_de_la_garde_m`) : 20 tranches
+    sur 20 jouées rendaient « CONTRÔLE IMPOSSIBLE (R-734) : acceptation de la garde M de IND-001-RETEST illisible au
+    contrat de la copie » (passage 48695727904, RepABT0 à T9 et T18 à T27). La règle commune d'A-1382 (Jean-Luc,
+    10-12-2026 à 19h07) accepte un manque INCLUS dans le figé, s'il vaut pour LE TÉMOIN LU (`JUGE_DES_STRATEGIES.
+    confronter_au_manque_fige`, empreinte « sha256_du_temoin ») ; la copie tronque ce témoin, donc le figé réel, qui vaut
+    pour le témoin entier, y serait refusé « TEMOIN DIFFERENT », et il porte des séances des 30 % (jusqu'au
+    2026-11-11). Même geste que `redeclarer_les_figes` (les cours) et `refiger_les_types` (les types de marché) : le
+    monde arrêté reçoit SES figés, refaits par le programme du dépôt sur SES seules séances.
+    ⑨ CE QUI CLOCHE — Le nouveau figé n'a jamais vu les 30 % : il est un sous-ensemble du réel (le programme le vérifie)
+    ; une société dont le seul manque tombe dans les 30 % n'y figure pas, ce qui est exact pour le monde arrêté. C'est
+    un geste de l'épreuve dans la copie jetable : il ne vaut décision de rien.
+    ⑩ EFFET — écrit FIGE_DU_MANQUE et le contrat de la copie ; lance un processus Python.
+    ⑪ TERMINAISON — bornée par DELAIS["court"] ; rend la main, ou lève Impossible. [sort: non]"""
     lu = subprocess.run([sys.executable, "-B", "-c", (
         "import sys, json; sys.path.insert(0, 'programmes'); import CONTRATS_DES_FICHIERS as C\n"
-        "print(json.dumps(C.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE.get(%r)))") % MODELE],
+        "print(json.dumps(getattr(C, 'MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR', None)))")],
         cwd=copie, capture_output=True, text=True, timeout=DELAIS["court"])
-    entree = json.loads(lu.stdout.strip().splitlines()[-1]) if lu.returncode == 0 else None
-    if not entree:
-        raise Impossible("acceptation de la garde M de %s illisible au contrat de la copie" % MODELE)
+    decl = json.loads(lu.stdout.strip().splitlines()[-1]) if lu.returncode == 0 and lu.stdout.strip() else None
+    if not (isinstance(decl, dict) and decl.get("chemin") and decl.get("sha256")):
+        raise Impossible("manque figé non déclaré au contrat de la copie : %s" % (lu.stderr[-300:] or decl))
+    try:
+        temoin = json.load(open(os.path.join(copie, decl["chemin"]), encoding="utf-8"))["temoin"]
+    except (OSError, ValueError, KeyError) as e:
+        raise Impossible("manque figé %s illisible : %s" % (decl["chemin"], e))
+    r = subprocess.run([sys.executable, "-B", os.path.join("programmes", "FIGER_LE_MANQUE_DE_LA_COMPOSITION.py"),
+                        copie, temoin, "--sortie", FIGE_DU_MANQUE],
+                       cwd=copie, capture_output=True, text=True, timeout=DELAIS["court"])
+    if r.returncode != 0:
+        raise Impossible("manque figé du monde arrêté non refait (code %d) : %s"
+                         % (r.returncode, (r.stdout + r.stderr)[-400:]))
     f = os.path.join(copie, "programmes", "CONTRATS_DES_FICHIERS.py")
     texte = open(f, encoding="utf-8").read()
-    tete = "COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {\n"
-    if texte.count(tete) != 1:
-        raise Impossible("« %s » écrit %d fois au contrat de la copie" % (tete.strip(), texte.count(tete)))
-    mot = ("RÉPÉTITION À BLANC A-1380 ② (copie jetable seulement) : reprise de l'acceptation écrite pour %s, même M "
-           "figé — " % MODELE) + entree[0]
-    open(f, "w", encoding="utf-8").write(texte.replace(tete, tete + "    %r: (%r, %d),\n" % (SID, mot, entree[1])))
-    return "%s : M figé %d repris de %s" % (SID, entree[1], MODELE)
+    ancien = '"chemin": "%s",\n    "sha256": "%s"}' % (decl["chemin"], decl["sha256"])
+    if texte.count(ancien) != 1:
+        raise Impossible("manque figé : bloc « chemin, sha256 » trouvé %d fois au contrat" % texte.count(ancien))
+    nouveau_sha = sha256(os.path.join(copie, FIGE_DU_MANQUE))
+    open(f, "w", encoding="utf-8").write(texte.replace(
+        ancien, '"chemin": "%s",\n    "sha256": "%s"}' % (FIGE_DU_MANQUE, nouveau_sha)))
+    return "manque figé : %s → %s (sha256 %s)" % (decl["chemin"], FIGE_DU_MANQUE, nouveau_sha[:16])
+
+
+def defauts_du_manque_fige(copie, chemin_du_fige, frontiere):
+    """Rend les défauts d'un manque figé pour le monde arrêté de la copie (liste vide : il convient).
+
+    ① RÔLE — La propriété P5 des épreuves, écrite une fois. ② CONTEXTE D'APPEL — `epreuves` (P5 et son sabotage S12).
+    ③ ENTRÉE — la copie préparée, le chemin absolu d'un figé, la frontière AAAA-MM-JJ. ④ CONDITIONS D'ENTRÉE — le
+    figé est un JSON au contrat CHAMPS_DU_MANQUE_FIGE. ⑤ SORTIE — UNE valeur : liste de textes. [rend: 1]
+    ⑥ TRAITEMENT — ① « sha256_du_temoin » égal à l'empreinte du témoin de la copie qu'il nomme · ② aucune séance ≥
+    frontière. ⑦ UNITÉ — —. ⑧ POURQUOI — les deux conditions de `confronter_au_manque_fige` et du monde arrêté : un
+    figé qui ne vaut pas pour le témoin lu fait refuser la jumelle (TEMOIN DIFFERENT), un figé qui porte une séance des
+    30 % en fait entrer une information dans la copie. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit deux fichiers.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    fige = json.load(open(chemin_du_fige, encoding="utf-8"))
+    defauts = []
+    if fige["sha256_du_temoin"] != sha256(os.path.join(copie, fige["temoin"])):
+        defauts.append("témoin différent : %s" % fige["sha256_du_temoin"][:16])
+    apres = sorted(d for s in fige["societes"] for d in s["seances"] if d >= frontiere)
+    if apres:
+        defauts.append("%d séance(s) ≥ %s, dont %s" % (len(apres), frontiere, apres[0]))
+    return defauts
 
 
 def poser_la_fiche_jumelle(copie, frontiere):
@@ -490,8 +541,8 @@ def preparer_le_monde(copie, epargner=()):
     ① RÔLE — Tout ce qui précède le jeu. ② CONTEXTE D'APPEL — `tranche`, `mesurer`, les épreuves. ③ ENTRÉE — la
     copie, `epargner` (sabotages seulement). ④ CONDITIONS D'ENTRÉE — copie SANS .git. ⑤ SORTIE — UNE valeur :
     {frontiere, fin_examen, pseudo_frontiere, tronques, figes}. [rend: 1] ⑥ TRAITEMENT — dans l'ordre :
-    `lire_la_frontiere` · `tronquer_le_monde` · `redeclarer_les_figes` · `poser_la_fiche_jumelle` ·
-    `declarer_la_jumelle` · le résumé écrit dans <copie>/REPETITION_A_BLANC.json (relu par une préparation suivante :
+    `lire_la_frontiere` · `tronquer_le_monde` · `redeclarer_les_figes` · `refiger_les_types` · `refiger_le_manque`
+    · `poser_la_fiche_jumelle` · `declarer_la_jumelle` · le résumé écrit dans <copie>/REPETITION_A_BLANC.json (relu par une préparation suivante :
     une copie déjà préparée ne l'est pas deux fois). ⑦ UNITÉ — —. ⑧ POURQUOI — sens en tête. ⑨ CE QUI CLOCHE — —.
     ⑩ EFFET — modifie la copie. ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
     if os.path.lexists(os.path.join(copie, ".git")):
@@ -514,7 +565,7 @@ def preparer_le_monde(copie, epargner=()):
         raise Impossible("la coupure recule encore après %d tours : %s" % (TOURS_DE_LA_COUPURE, reculs[-1:]))
     figes = redeclarer_les_figes(copie, tronques)
     case = refiger_les_types(copie, coupure)
-    figes.append(reprendre_l_acceptation_de_la_garde_m(copie))
+    figes.append(refiger_le_manque(copie))
     fiche, tab = poser_la_fiche_jumelle(copie, coupure)
     pf = declarer_la_jumelle(copie, fiche, tab)
     r = {"frontiere": frontiere, "fin_examen": fin, "coupure": coupure, "reculs_de_la_coupure": reculs,
@@ -911,7 +962,9 @@ def epreuves(racine):
     d'examen · S10 une ligne injectée à la frontière EXACTE dans une copie du témoin tronqué, lue → ROUGE (témoin S10t :
     la même ligne à la dernière séance avant la frontière → VERT) · S11 un fichier ÉPARGNÉ par `tronquer_le_monde`
     (paramètre `epargner`) sur un petit monde de deux vrais fichiers → la mesure de P2 le trouve, lui seul (témoin
-    S11t : rien d'épargné, rien trouvé). ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : un jeu d'épreuves se sabote contre sa propre correction. ⑨ CE QUI
+    S11t : rien d'épargné, rien trouvé) · P5 le manque figé déclaré dans la copie vaut pour son témoin tronqué et ne
+    porte aucune séance des 30 % (`defauts_du_manque_fige`) · S12 le figé réel de main, non refait → P5 le refuse.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : un jeu d'épreuves se sabote contre sa propre correction. ⑨ CE QUI
     CLOCHE — le lecteur gardé de G1 et S1-S5 est un petit programme qui porte le NOM de LECTEUR_EXIGE (sinon la garde
     rend IMPOSSIBLE) ; JOUER lui-même est gardé dans « tranche ». ⑩ EFFET — dossier temporaire effacé.
     ⑪ TERMINAISON — rend la main. [sort: non]"""
@@ -953,6 +1006,13 @@ def epreuves(racine):
                  "%d → %d octets" % (len(a), len(b)))
         attendre("P4 plus aucune opération au facteur non mesurable avant la coupure",
                  operations_sans_facteur(copie, cp), [])
+        P5_args = (os.path.join(copie, FIGE_DU_MANQUE), f)
+        attendre("P5 le manque figé déclaré dans la copie vaut pour son témoin tronqué, aucune séance des 30 %",
+                 defauts_du_manque_fige(copie, *P5_args), [], " | ".join(x for x in r["figes"] if "manque" in x))
+        CF, = programmes_de(racine, "CONTRATS_DES_FICHIERS")     # le figé RÉEL, tel que main le déclare
+        reel = os.path.join(racine, CF.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR["chemin"])
+        attendre("S12 le figé RÉEL (non refait) déclaré dans le monde arrêté : P5 le refuse",
+                 bool(defauts_du_manque_fige(copie, reel, f)), True, os.path.basename(reel))
         lecteur = os.path.join(base, LECTEUR_EXIGE)
         open(lecteur, "w").write("import sys, subprocess\nfor p in sys.argv[1:]:\n"
                                  "    if p.startswith('-'): subprocess.run([sys.executable] + p.split(',') + "
