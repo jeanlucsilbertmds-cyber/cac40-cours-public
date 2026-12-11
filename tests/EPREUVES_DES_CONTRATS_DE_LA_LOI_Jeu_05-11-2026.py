@@ -412,7 +412,9 @@ def c10_lecture_de_la_declaration(copie, racine):
             else:
                 entete = next(csv.reader(open(os.path.join(copie, "donnees", "DECLARATIONS_DATEES.csv"),
                                               encoding="utf-8")))
-                ecrire_declarations(copie, [avant], entete=entete[:-1])
+                # deux colonnes retirées, et non une (10-12-2026, A-1374) : l'en-tête sans sa DERNIÈRE colonne est
+                # désormais la forme d'avant le repère du soir, que la lecture accepte ; deux de moins restent hors contrat
+                ecrire_declarations(copie, [avant], entete=entete[:-2])
                 m.declaration_de_la_fiche(copie, "C5E10-QA-V1", REGARD)
         except ValueError:
             leves.append(essai)
@@ -766,9 +768,10 @@ SABOTAGES = [
      '"rendement", "statut"]'),
     # les deux sabotages du module joués par le relecteur du lot C (D/lot_C_relecture/saboter.py, R6 et R7), gardés ici
     ("S26 (relecteur R6) le dossier des verdicts mal nommé", '    "verdicts/": ("VERDICT",', '    "verdict/": ("VERDICT",'),
+    # S27 : cible recalée le 10-12-2026 (A-1374 : le repère du soir est un champ facultatif de plus) ; même intention.
     ("S27 (relecteur R7) l'empreinte du code du signal devient facultative",
-     'CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision",)',
-     'CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision", "empreinte_code_signal")'),
+     'CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision", "repere_du_soir")',
+     'CHAMPS_FACULTATIFS_DE_LA_DECLARATION = ("regard_sans_decision", "repere_du_soir", "empreinte_code_signal")'),
 ]
 
 # LES SABOTAGES DE L'ÉTALON DES VERSIONS (temoins/ETALON_DES_VERSIONS.csv), même forme. Les cinq premiers sont ceux du

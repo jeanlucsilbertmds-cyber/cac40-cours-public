@@ -1694,16 +1694,26 @@ def table_nom_vers_mnemonique(chemin):
     ④ CONDITIONS D'ENTRÉE — Le fichier porte les colonnes `onglet_google` et `mnemonique`.
     ⑤ SORTIE — UNE valeur : un dictionnaire ; vide si le fichier n'existe pas (comme `_lire_csv`).
       [rend: 1]
-    ⑥ TRAITEMENT — Pour chaque ligne : `onglet_google` en majuscules → `mnemonique` en majuscules, lignes complètes
-      seules.
+    ⑥ TRAITEMENT — ① pour chaque ligne : `onglet_google` en majuscules → `mnemonique` en majuscules, lignes complètes
+      seules · ② (10-12-2026) si le fichier existe, COMPLÉTER, en ajout seul, par le MÊME fichier lu par le juge des
+      stratégies (`table_mnemoniques`, inversée : la clé des cours en majuscules → son mnémonique) ; un nom déjà présent
+      garde son mnémonique.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Sortie le 18-11-2026 de `tenir_pour_de_vrai`, où elle était écrite en ligne, parce que la correction
       des comptes un jeton (A-801) la recopiait (relecture du 18-11-2026, D4 ; superviseur R-759).
+      LE COMPLÉMENT (10-12-2026, trouvé par l'épreuve E3 de tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-
+      2026.py ; placé ICI sur l'avis du superviseur R-759 du 10-12-2026, pour que tous les appelants en profitent) : le
+      détecteur écrit la clé des cours (« L'OREAL »), la table était rangée sous `onglet_google` (« LOREAL ») ; huit
+      valeurs du CAC 40 n'y avaient pas de mnémonique (ARCELORMITTAL, CREDIT_AGRICOLE_SA, EUROFINS_SCIENTIFIC,
+      HERMES_INTL, L'OREAL, PUBLICIS_GROUPE, SCHNEIDER_ELECTRIC, STMICROELECTRONICS, mesuré le 10-12-2026) : un signal sur
+      l'une d'elles arrêtait le teneur pour toutes les stratégies (« SANS MNEMONIQUE », code 1). Aucun nom déjà connu
+      ne diffère entre les deux lectures (mesuré le même jour, 40 clés) : C5 ne change pas.
     ⑨ CE QUI CLOCHE — `tenir_pour_de_vrai` lui passe un nom de référentiel écrit en dur (v3), quand le lecteur du
       soir le trouve par `trouver(base, "REFERENTIEL_VALEURS")` : au premier référentiel v4, les deux divergeraient
       (non changé ici, BACKLOG).
-    ⑩ EFFET — Lit un fichier.
-    ⑪ TERMINAISON — Rend la main.
+    ⑩ EFFET — Lit un fichier (deux fois : ici, puis par le juge) ; charge le juge des stratégies posé à côté de ce
+      fichier, une fois par processus.
+    ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError si le juge manque à côté de ce fichier (fichier présent).
       [sort: non]
     """
     mnemo = {}
@@ -1712,6 +1722,10 @@ def table_nom_vers_mnemonique(chemin):
         code = (ligne.get("mnemonique") or "").strip().upper()
         if nom and code:
             mnemo[nom] = code
+    # LE COMPLÉMENT PAR LA LECTURE DU JUGE (10-12-2026, A-1372) : la clé des cours → son mnémonique, en ajout seul.
+    if os.path.isfile(chemin):
+        for _m_j, _k_j in sorted(_juge_d_a_cote().table_mnemoniques(chemin).items()):
+            mnemo.setdefault(str(_k_j).strip().upper(), str(_m_j).strip().upper())
     return mnemo
 
 
@@ -3228,7 +3242,10 @@ def tenir_pour_de_vrai(base):
     ⑥ TRAITEMENT — ① charger le module, le juge des stratégies, les réglages · ② **CALIBRER, et
       s arrêter si le trade connu ne tombe pas** · ③ lire l état de la veille, et les fiches du
       registre par `fiches_du_registre` du contrat, UNE fois, la dernière ligne d un identifiant
-      faisant foi (n°83, depuis le 05-11-2026 ; les univers et les horizons des vivantes en viennent) ;
+      faisant foi (n°83, depuis le 05-11-2026 ; les univers et les horizons des vivantes en viennent ; l'univers
+      « composition du jour », lui, vient de `fiche_suivie` du juge, à qui les cours et la lecture du soir sont passés
+      — le lecteur de la moulinette, depuis le 10-12-2026, A-1372 cause 4 ; les mnémoniques viennent de
+      `table_nom_vers_mnemonique`, complétée par la lecture du juge) ;
       les fiches suivies sont celles que `suivie_par_le_soir` du contrat désigne (`etat_vie`, depuis le
       18-11-2026, étape E8) ; une fiche que la garde du soir refuse, dont l'horizon est illisible, ou que le
       détecteur a mise à part (champ `fiches_mises_a_part` du fichier des signaux : module non calibré ou calcul
@@ -3363,6 +3380,10 @@ def tenir_pour_de_vrai(base):
     # entrée qui n'est pas un dictionnaire portant `fiche` est ignorée (le champ est FACULTATIF au contrat).
     _par_le_detecteur = {x["fiche"]: x.get("motif", "")
                          for x in (d.get("fiches_mises_a_part") or []) if isinstance(x, dict) and x.get("fiche")}
+    # La table nom → mnémonique est lue AVANT les fiches depuis le 10-12-2026 (même fichier, même lecture) : l'univers
+    # d'une fiche « composition du jour » s'y traduit en mnémoniques (A-1372, cause 4).
+    mnemo = table_nom_vers_mnemonique(os.path.join(base, "donnees",
+                                                   "REFERENTIEL_VALEURS_v3_Lun_17-08-2026_10h54.csv"))
     for ligne in _fiches:
         # LE SOIR SUIT LA STRATÉGIE DÉCIDÉE : `etat_vie` QA ou PRODUCTION, univers non vide (R-513 ① ; critère du
         # contrat, appelé aussi par le détecteur). Avant le 18-11-2026 : « VIVANTE » dans `statut`, une copie.
@@ -3373,7 +3394,9 @@ def tenir_pour_de_vrai(base):
             # Cowork ab8fc49f, LC-1) : `refus_du_juge`, qui ne rejouait que la porte et le signal, est retirée.
             if _mnemo_du_juge is None:
                 _mnemo_du_juge = juge.table_mnemoniques(juge.trouver(base, "REFERENTIEL_VALEURS"))
-            _refus = juge.fiche_suivie(base, ligne, _mnemo_du_juge)[2]
+            # LES COURS ET LA LECTURE DU SOIR PASSENT AU JUGE (10-12-2026, A-1372 cause 4) : l'univers « composition du
+            # jour » s'y lit par le lecteur de la moulinette (`valeurs_jouees`, R-708) ; sans eux, il était refusé.
+            _sig_j, _valeurs_j, _refus = juge.fiche_suivie(base, ligne, _mnemo_du_juge, cours, lecture)
             if _refus:
                 print(f"  ⛔ FICHE {ligne['id']} REFUSEE PAR LE JUGE — aucun signal ne lui est attribue : {_refus}")
                 _mises_a_part.append((ligne["id"], _refus))
@@ -3394,10 +3417,15 @@ def tenir_pour_de_vrai(base):
                 print(f"  ⛔ FICHE {ligne['id']} MISE A PART — aucun signal ne lui est attribue : {_motif_d}")
                 _mises_a_part.append((ligne["id"], _motif_d))
                 continue
+            if juge.est_la_composition_du_jour(ligne["univers"]):
+                # L'UNIVERS « COMPOSITION DU JOUR » : les valeurs que le juge a lues pour le soir (`fiche_suivie`, donc
+                # `valeurs_jouees`), traduites en mnémoniques ; une valeur sans mnémonique n'y entre pas (un signal
+                # sur elle serait « SANS MNEMONIQUE », plus bas, comme pour toute valeur inconnue du référentiel).
+                strategies.append((ligne["id"], {mnemo[v.strip().upper()] for v in _valeurs_j
+                                                 if mnemo.get(v.strip().upper())}))
+                continue
             strategies.append((ligne["id"], {m.strip().upper()
                                              for m in ligne["univers"].split(",") if m.strip()}))
-    mnemo = table_nom_vers_mnemonique(os.path.join(base, "donnees",
-                                                   "REFERENTIEL_VALEURS_v3_Lun_17-08-2026_10h54.csv"))
 
     # ═══ LE LECTEUR SE CONFRONTE AU CONTRAT, LUI AUSSI ═══
     # CC1 de Cowork, 13-09-2026 : j avais ecrit « chaque bout se confronte AU

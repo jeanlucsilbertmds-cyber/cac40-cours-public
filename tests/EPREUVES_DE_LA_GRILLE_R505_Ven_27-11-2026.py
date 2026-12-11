@@ -533,9 +533,15 @@ def les_cas(racine, controleur, loi, backlog):
             # (lot M1FUS8, 03-12-2026) P-GRILLE-REFUS est BRANCHÉE (la porte appelle le garde-fou) : elle n'est plus
             # « prête » mais branchée — ce que G1 exigeait avant (« prête ») était l'état d'avant l'appel
             p_refus = [l for l in lignes if l["identifiant"] == "P-GRILLE-REFUS"]
+            # 10-12-2026 (A-1371 ①) : le message attendu se lit dans la grille (propriété) — tant qu'une ligne non branchée
+            # retient le verdict (étape ni 6 ni DIRECT), « AUCUN VERDICT NE PEUT SORTIR » ; quand il n'en reste que de
+            # l'étape 6 et du direct (P-BANC et E5-K-CALIBRAGE-VERT BRANCHÉES sur les portes du premier verdict),
+            # « VERDICT PERMIS, AUCUNE MISE EN DIRECT »
+            retient = any(l["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and l["etape"] not in ("6", "DIRECT") for l in lignes)
+            message = "AUCUN VERDICT NE PEUT SORTIR" if retient else "VERDICT PERMIS, AUCUNE MISE EN DIRECT"
             ok = (not r["fautes"] and r["non_branchees"] == attendues and len(p_refus) == 1
                   and p_refus[0]["etat"] == "BRANCHÉ" and "P-GRILLE-REFUS" not in r["non_branchees"]
-                  and code == 1 and "AUCUN VERDICT NE PEUT SORTIR" in out)
+                  and code == 1 and message in out)
             return ok, "fautes=%d non_branchees=%d code=%d" % (len(r["fautes"]), len(r["non_branchees"]), code)
 
         def g2():
@@ -651,7 +657,17 @@ def les_cas(racine, controleur, loi, backlog):
               [sort: non]
             """
             g = os.path.join(tmp, "g6.csv")
-            ecrire_grille(g, col, lignes)
+            # 10-12-2026 (A-1371 ①) : s'il ne reste dans la vraie grille AUCUNE ligne non branchée qui retient le verdict
+            # (P-BANC et E5-K-CALIBRAGE-VERT BRANCHÉES sur les portes du premier verdict), la première ligne BRANCHÉE
+            # d'une étape qui retient le verdict est remise DÉCIDÉ_NON_BRANCHÉ dans cette copie : la porte doit la
+            # nommer (le sabotage Z4 doit continuer de mordre ici)
+            lignes_v = lignes
+            if not any(l["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and l["etape"] not in ("6", "DIRECT") for l in lignes):
+                remise = next(l["identifiant"] for l in lignes if l["etat"] == "BRANCHÉ"
+                              and l["etape"] not in ("6", "DIRECT"))
+                lignes_v = [dict(l, etat="DÉCIDÉ_NON_BRANCHÉ", fonction="", epreuve="")
+                            if l["identifiant"] == remise else l for l in lignes]
+            ecrire_grille(g, col, lignes_v)
             m1 = G.motifs_de_refus_du_verdict(racine, g, f_loi, f_bk)
             m1b = G.motifs_de_refus_de_la_mise_en_direct(racine, g, f_loi, f_bk)
             fic = os.path.join(tmp, "depot_fictif")
@@ -680,7 +696,8 @@ def les_cas(racine, controleur, loi, backlog):
             # désormais lue dans la grille (la première DÉCIDÉ_NON_BRANCHÉ de l'étape 5) — une propriété, pas un nom
             # LOT DES MANQUES DU JUGE (05-12-2026) : plus aucune ligne de l'étape 5 n'est non branchée ; la ligne attendue
             # est la première DÉCIDÉ_NON_BRANCHÉ d'une étape qui retient le verdict (ni 6 ni DIRECT) — même sens
-            e5_nb = next(l["identifiant"] for l in lignes if l["etape"] not in ("6", "DIRECT")
+            # 10-12-2026 : lue dans `lignes_v` (voir plus haut : une ligne remise non branchée s'il n'en restait aucune)
+            e5_nb = next(l["identifiant"] for l in lignes_v if l["etape"] not in ("6", "DIRECT")
                          and l["etat"] == "DÉCIDÉ_NON_BRANCHÉ")
             ok = ("critère décidé non branché : %s" % e5_nb in m1 and "critère décidé non branché : E6-2" in m1b
                   and "critère décidé non branché : E6-2" not in m1 and m2 == [] and m2b == [] and code0 == 0
@@ -1035,7 +1052,11 @@ def les_cas(racine, controleur, loi, backlog):
                 racine, g, f_loi, f_bk)
             ok = (res[0][0] == [] and any("E6-2" in x for x in res[0][1]) and res[1][0] == []
                   and any("DIR-1" in x for x in res[1][1]) and any("E5-3" in x for x in res[2][0])
-                  and any("E5-3" in x for x in res[2][1]) and v and len(d) > len(v))
+                  and any("E5-3" in x for x in res[2][1]) and len(d) > len(v))
+            # 10-12-2026 (A-1371 ①) : « and v » retiré — la vraie grille ne retient plus le verdict par une ligne non
+            # branchée : ses deux dernières (P-BANC, E5-K-CALIBRAGE-VERT) sont BRANCHÉES sur les portes du premier
+            # verdict (programmes/PORTES_DU_PREMIER_VERDICT.py), qui refusent hors de ce contrôleur ; la mise en direct,
+            # elle, reste retenue par plus de lignes que le verdict (len(d) > len(v))
             return ok, "E6-2 : %d/%d · DIR-1 : %d/%d · E5-3 : %d/%d · vraie : %d/%d (verdict/direct)" % (
                 len(res[0][0]), len(res[0][1]), len(res[1][0]), len(res[1][1]), len(res[2][0]), len(res[2][1]),
                 len(v), len(d))
@@ -1117,9 +1138,13 @@ def les_cas(racine, controleur, loi, backlog):
               ①, mais il se voit dans la case constat de LOI-EMPREINTE. ⑩ EFFET — Dossier jetable.
             ⑪ TERMINAISON — Rend la main. [sort: non]
             """
+            # 10-12-2026 (A-1371 ①) : s'il ne reste aucune ligne non branchée qui retient le verdict, l'attaque passe à la
+            # main celles qui restent (étape 6, direct) — même propriété : une ligne passée BRANCHÉ à la main rougit
+            vise_verdict = any(l["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and l["etape"] not in ("6", "DIRECT") for l in lignes)
             n1 = [dict(l, etat="BRANCHÉ", fonction="MODULE_JUGEMENT:grille_de_validation",
                        epreuve="EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py:G3")
-                  if l["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and l["etape"] not in ("6", "DIRECT") else dict(l) for l in lignes]
+                  if l["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and (l["etape"] not in ("6", "DIRECT") or not vise_verdict)
+                  else dict(l) for l in lignes]
             r_n1 = ctl(n1)
             g_n1 = os.path.join(tmp, "g21_n1.csv")
             ecrire_grille(g_n1, col, n1)
