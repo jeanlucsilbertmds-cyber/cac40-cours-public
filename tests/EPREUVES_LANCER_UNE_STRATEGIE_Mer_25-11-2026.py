@@ -628,8 +628,9 @@ SABOTAGES = [
     ("S3", "état jamais écrit", L,
      "    os.replace(tmp, os.path.join(ch, ETAT))",
      "    os.remove(tmp)"),
+    # S4 recalé le 10-12-2026 : depuis A-1375, le lanceur passe aussi le dépôt jugé (--depot=) à `juger_les_retenues`
     ("S4", "④ sauté", L,
-     "    return juger_les_retenues(racine, sid, essai, ch, etat)",
+     "    return juger_les_retenues(racine, sid, essai, ch, etat, depot)",
      "    return 0"),
     ("S5", "code de l'enchaîneur ignoré", L,
      "        if code != 0:\n            ecrire_l_etat(ch, etat, \"ÉCHEC\", \"étape", "        if False:\n            ecrire_l_etat(ch, etat, \"ÉCHEC\", \"étape"),

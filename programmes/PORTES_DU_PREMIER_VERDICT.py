@@ -1,0 +1,614 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""PORTES_DU_PREMIER_VERDICT — les deux conditions que la loi R-505 v2 pose AVANT le premier verdict réel du juge.
+Écrit le Jeu 10-12-2026 (Paris), branche travail-portes-du-premier-verdict (A-1371 ①). Simulation uniquement : aucun
+ordre réel, jamais.
+
+LE SENS EN TÊTE. Le juge refuse tout verdict tant qu'un critère décidé de la loi n'est pas branché (A-1067, Jean-Luc le
+27-11-2026 à 13h25 : « si on fait tout ça et qu'à la fin, le circuit ne fonctionne pas […] ça n'a pas de sens »). Le
+10-12-2026, il ne refusait plus que pour deux lignes de la grille donnees/GRILLE_R505_V2.csv, toutes deux de la forme
+« avant le premier verdict réel, telle chose est vraie » :
+  · E5-K-CALIBRAGE-VERT — « l'épreuve EssaisRessemblance (calibrage du compte des essais k) est verte » (A-1349, décision
+    de Jean-Luc du 05-12-2026 à 23h47 : « Oui et tu notes toutes les decisions en autoportant… » ; A-1057, A-1082). Le
+    nombre d'essais k entre dans la correction pour essais multiples du Sharpe dégonflé : un k mal calibré fausse tout
+    verdict. L'épreuve tourne sur GitHub (code CODE_DU_CALIBRAGE_DE_K du contrat) ; ce programme LIT son dernier
+    résultat, il ne la rejoue pas.
+  · P-BANC — « la méthode entière passe le banc des stratégies simulées, puis les experts et Cowork » (A-1094, décision
+    de Jean-Luc du 27-11-2026 à 18h53 : « tu appelles les experts qu'il faut, tu fais challenger comme tu l'as proposé
+    via Cowork […] pour s'assurer qu'on a bien un ensemble cohérent » ; A-1093, A-1095 ; banc « tricheurs » d'A-1379).
+    Ce que « passer » veut dire en chiffres n'est écrit dans aucune décision : ce programme ne le juge donc pas ; il LIT
+    un CONSTAT DATÉ (CONTRATS.DOSSIER_DES_CONSTATS_DU_BANC) où le Chat écrit, pour chacune des trois conditions (banc,
+    experts, Cowork), si elle est remplie, d'où vient la preuve et qui l'atteste. Tant qu'une condition manque, la porte
+    refuse en la nommant.
+Ces deux fonctions transforment deux lignes DÉCIDÉ_NON_BRANCHÉ (qui refusaient par leur seul état) en deux contrôles
+qui refusent par ce qu'ils lisent, et qui OUVRIRONT quand la condition sera vraie.
+
+① RÔLE — Rendre la liste des raisons de refuser le premier verdict réel au titre de ces deux lignes ; vide = ouvert.
+② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._refus_de_la_grille`, avant tout regard ; à la main :
+  `python3 -B programmes/PORTES_DU_PREMIER_VERDICT.py [--racine D]` ; l'épreuve
+  tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py.
+③ ENTRÉE — La racine d'un clone git du dépôt (défaut : le parent de programmes/).
+④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient une raison de refuser (R-734).
+⑤ SORTIE — Le programme : UN code de sortie. 0 = les deux portes sont ouvertes ; 1 = au moins une raison de refuser
+  (affichée) ; 3 = la ligne de commande est fausse.
+⑥ TRAITEMENT — Voir `refus_du_calibrage`, `refus_du_banc`, `motifs_des_portes_du_premier_verdict` ; les chiffres d'un
+  banc passent par UN seul test d'entrée, `_raison_contre_les_chiffres` (porte et affichage, R-708).
+⑦ UNITÉ — Numéros de passage GitHub ; dates AAAA-MM-JJ_HHhMM (heure de Paris).
+⑧ POURQUOI — Une décision notée n'est pas une décision exécutée (A-1067). Fermé par défaut : un résultat ou un
+  constat introuvable, illisible ou incomplet refuse, jamais il n'ouvre (R-734) — y compris un chiffre NaN ou infini,
+  que `json.load` accepte (superviseur R-759 du 10-12-2026, point 1).
+⑨ CE QUI CLOCHE — (1) « Dernier résultat » se lit ici « le passage le plus récent dont le commit joué est DANS
+  l'histoire du code jugé (ancêtre de HEAD ou HEAD lui-même) » : un code changé APRÈS ce passage n'oblige pas à rejouer
+  le calibrage. La lecture plus stricte (« même code », celle d'INSTALLER) est une QUESTION POUR JEAN-LUC (note
+  echanges/A_RELIRE.md du 10-12-2026). (2) Le constat du banc est écrit à la main par le Chat : ce programme vérifie sa
+  FORME et sa complétude, pas la vérité de la preuve citée — c'est la relecture de Cowork. (3) L'ordre « le banc, PUIS
+  les experts, PUIS Cowork » n'est pas vérifié : les trois sont exigées, dans n'importe quel ordre de remplissage.
+⑩ EFFET — Lit des fichiers ; lance git en lecture.
+⑪ TERMINAISON — `main` sort du programme ; les fonctions rendent la main. Un de mes appels peut-il ne pas revenir ?
+  git est lancé sans délai par le lanceur du juge (`TENIR_LE_REGISTRE_DES_ESSAIS.lancer_git`, ⑨ « aucun délai posé ») :
+  seulement des lectures locales, jamais le réseau.
+"""
+import json
+import math
+import os
+import re
+import sys
+import types
+from datetime import datetime
+from zoneinfo import ZoneInfo
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ICI)
+import CONTRATS_DES_FICHIERS as C  # noqa: E402
+import MODULE_JUGEMENT as MJ  # noqa: E402  la seule fourchette de Wilson numérique (`bornes_de_wilson`, R-708, A-1381)
+import RESULTATS_DES_EPREUVES_LONGUES as RL  # noqa: E402  la lecture unique des RESULTAT.json (R-708)
+import TENIR_LE_REGISTRE_DES_ESSAIS as TR  # noqa: E402  le lanceur git unique du juge (R-708)
+
+LIGNE_DU_CALIBRAGE = "E5-K-CALIBRAGE-VERT"   # l'identifiant de sa ligne dans la grille, pour nommer le refus
+LIGNE_DU_BANC = "P-BANC"
+PARIS = ZoneInfo("Europe/Paris")              # l'heure des noms de constats (⑦ du programme)
+FORMAT_DE_LA_DATE_D_UN_CONSTAT = "%Y-%m-%d_%Hh%M"   # la forme du groupe daté de CONTRATS.NOM_D_UN_CONSTAT_DU_BANC
+
+
+def _git_du_juge(racine, *arguments):
+    """Lance git dans `racine` par le lanceur unique du juge, et rend le résultat sous la forme qu'attend le lecteur.
+
+    ① RÔLE — Adapter `TENIR_LE_REGISTRE_DES_ESSAIS.lancer_git` (trois valeurs, octets) à la forme de `LIVRER.git`
+      (un objet `returncode`, `stdout` texte), que lit `RESULTATS_DES_EPREUVES_LONGUES.resultats_d_une_epreuve`.
+    ② CONTEXTE D'APPEL — `refus_du_calibrage`, comme git par défaut.
+    ③ ENTRÉE — `racine` : le clone · `arguments` : les arguments de git.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un objet portant `returncode` (entier), `stdout` (texte UTF-8, caractères fautifs
+      remplacés) et `stderr` (texte).
+      [rend: 1]
+    ⑥ TRAITEMENT — Appeler `lancer_git(racine, liste des arguments)` et emballer ses trois valeurs.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-708 : le juge n'a qu'un lanceur git (environnement purgé de ses variables de lieu) ; le lecteur des
+      résultats reçoit son git de l'appelant.
+    ⑨ CE QUI CLOCHE — Aucun délai posé (⑨ de `lancer_git`).
+    ⑩ EFFET — Lance git.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (aucun délai).
+      [sort: non]
+    """
+    code, sortie, erreur = TR.lancer_git(racine, list(arguments))
+    return types.SimpleNamespace(returncode=code, stdout=sortie.decode("utf-8", "replace"), stderr=erreur)
+
+
+def _refus(ligne, raison):
+    """Écrit une raison de refus sous la forme commune des deux portes.
+
+    ① RÔLE — Une seule forme pour toutes les raisons rendues ici.
+    ② CONTEXTE D'APPEL — `refus_du_calibrage`, `refus_du_banc`, `motifs_des_portes_du_premier_verdict`.
+    ③ ENTRÉE — `ligne` : l'identifiant de la ligne de la grille · `raison` : le texte.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : « <PREFIXE_DES_PORTES_DU_PREMIER_VERDICT><ligne> — <raison> ».
+      [rend: 1]
+    ⑥ TRAITEMENT — Assembler, sans retoucher `raison`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Les épreuves qui lisent les raisons de la porte reconnaissent ces refus par le préfixe du contrat, et
+      le test d'arrivée par l'identifiant de la ligne. Le séparateur des raisons du juge
+      (C.SEPARATEUR_DES_RAISONS_DU_JUGE, « ; » entouré d'espaces) n'est PAS neutralisé ici : du 11-12-2026 (commit
+      aa443b42e) au même jour, il l'était, chez ce seul producteur ; le superviseur R-759 a jugé cette réparation
+      « RUSTINE, À REPRENDRE » (les fautes de la grille et les messages d'exception le portent aussi). Il l'est
+      désormais UNE fois, sur toutes les raisons, par `JUGER_UNE_FICHE._refus_de_la_grille` (R-708).
+    ⑨ CE QUI CLOCHE — Une raison rendue ici peut contenir le séparateur : tout autre lecteur que la porte du juge
+      doit le savoir.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return "%s%s — %s" % (C.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT, ligne, raison)
+
+
+def _refus_du_code_juge(racine):
+    """Dit pourquoi le code de `racine` n'est PAS exactement le commit HEAD de son propre dépôt ; None s'il l'est.
+
+    ① RÔLE — Garantir que « le code jugé », dont `refus_du_calibrage` cherche le dernier calibrage dans l'histoire, est
+      bien le HEAD de la racine jugée et rien d'autre (superviseur R-759 du 10-12-2026, défauts BLOQUANTS 1 et 2).
+    ② CONTEXTE D'APPEL — `refus_du_calibrage`, juste après la lecture de HEAD ; l'épreuve des portes (C8, C9).
+    ③ ENTRÉE — `racine` : le dossier jugé.
+    ④ CONDITIONS D'ENTRÉE — HEAD s'y lit déjà (sinon `refus_du_calibrage` a refusé avant).
+    ⑤ SORTIE — UNE valeur : None (le code jugé EST HEAD) ou le texte de la raison de refuser.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `git rev-parse --show-toplevel` par le lanceur du juge (`TENIR_LE_REGISTRE_DES_ESSAIS.lancer_git`) :
+      code non nul, sortie vide, ou sommet (chemin résolu, `os.path.realpath`) DIFFÉRENT de la racine (chemin résolu)
+      → raison « pas le sommet » ; ② `JUGER_UNE_FICHE._arbre_de_travail_propre(racine)` — le seul test « arbre propre »
+      du juge, réutilisé (R-708) — faux → raison « arbre de travail », suivie de la sienne, ses sauts de ligne
+      remplacés par « · » (une raison tient sur une ligne) ; ③ sinon None.
+    ⑦ UNITÉ — Des chemins.
+    ⑧ POURQUOI — Défaut 1 : git REMONTE les dossiers ; une racine sans .git posée sous un autre dépôt faisait lire le
+      HEAD de ce parent (mesuré par le superviseur : /tmp/sup_pv/parent/sous, la porte citait le HEAD 8e4169368ec8 du
+      parent). Défaut 2 : seul HEAD était lu ; un fichier modifié et non commité était jugé sous un calibrage vert
+      obtenu par un autre code. Fermé par défaut (R-734).
+    ⑨ CE QUI CLOCHE — ① Le sommet se compare ici, par une lecture courte, et non par
+      `BANC_DES_STRATEGIES_SIMULEES._lieu_git_de_la_racine` qui le lit déjà : importer le banc le ferait entrer dans
+      la fermeture des imports du juge (l'empreinte du juge, A-1198 / A-1257) — deux lectures du même fait, à unifier
+      (proposition au BACKLOG, note du 10-12-2026). ② `JUGER_UNE_FICHE` est importé DANS la fonction : il importe ce
+      module à son chargement (import circulaire sinon) ; lancé à la main, ce programme charge donc le juge entier
+      (environ 0,2 s). ③ Ces deux contrôles passent par le lanceur du juge, jamais par le `git` injecté de
+      `refus_du_calibrage`. ④ Dans le juge, `_head_est_la_branche` a déjà exigé l'arbre propre : le second test est
+      redondant là, utile à la main et à toute autre racine.
+    ⑩ EFFET — Lance git en lecture (deux fois) ; importe JUGER_UNE_FICHE s'il ne l'est pas.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? git (aucun délai posé), lecture locale.
+      [sort: non]
+    """
+    code, sortie, err = TR.lancer_git(racine, ["rev-parse", "--show-toplevel"])
+    sommet = sortie.decode("utf-8", "replace").strip()
+    if code != 0 or not sommet or os.path.realpath(sommet) != os.path.realpath(racine):
+        return ("la racine jugée %s n'est pas le sommet de son dépôt git (sommet : %s ; git code %s%s) : HEAD et "
+                "l'histoire lus seraient ceux d'un AUTRE dépôt" % (os.path.realpath(racine), sommet or "illisible",
+                                                                   code, (" " + str(err).strip()[:120]).rstrip()))
+    import JUGER_UNE_FICHE as JF  # noqa: E402  ici : JUGER_UNE_FICHE importe ce module (⑨ ②)
+    propre, raison = JF._arbre_de_travail_propre(racine)
+    if not propre:
+        return "arbre de travail : %s — le code jugé n'est pas le commit HEAD" % raison.replace("\n", " · ")
+    return None
+
+
+def refus_du_calibrage(racine, git=None):
+    """Rend les raisons de refuser le premier verdict au titre d'E5-K-CALIBRAGE-VERT ; [] si le calibrage de k est vert.
+
+    ① RÔLE — Appliquer « avant le premier verdict réel, l'épreuve EssaisRessemblance (calibrage du compte des essais k)
+      est verte » (A-1349, A-1057, A-1082 ; ligne E5-K-CALIBRAGE-VERT de la grille R-505 v2).
+    ② CONTEXTE D'APPEL — `motifs_des_portes_du_premier_verdict` ; l'épreuve des portes (C1 à C6, sabotages).
+    ③ ENTRÉE — `racine` : le clone git jugé · `git` : None (le lanceur du juge, `_git_du_juge`) ou une fonction de même
+      forme (l'épreuve seule s'en sert).
+    ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient une raison.
+    ⑤ SORTIE — UNE valeur : une liste de phrases (au plus une) ; vide = le calibrage est vert.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① HEAD lisible (`git rev-parse --verify HEAD^{commit}`), sinon refus ; ①bis le code jugé EST ce
+      HEAD (`_refus_du_code_juge` : la racine est le sommet de son dépôt, l'arbre de travail est propre), sinon refus
+      (superviseur R-759 du 10-12-2026, défauts 1 et 2) ; ② clone superficiel
+      (`git rev-parse --is-shallow-repository` vaut « true ») → refus : l'histoire n'y est pas entière ; ③ lire chaque
+      passage du code CONTRATS.CODE_DU_CALIBRAGE_DE_K (`RESULTATS_DES_EPREUVES_LONGUES.resultats_d_une_epreuve`) ;
+      ④ garder ceux dont « pointe_jouee » (40 caractères hexadécimaux) est HEAD ou un ancêtre de HEAD (`git merge-base
+      --is-ancestor`) ; ⑤ aucun → refus ; ⑥ le plus récent (numéro de passage le plus grand) fait foi : un résultat plus
+      ancien vert ne rattrape pas un plus récent rouge (règle d'INSTALLER, ⑨ de `prouver_les_epreuves`) ; ⑦ un résultat
+      PLUS RÉCENT que lui dont le commit ne se lit pas (RESULTAT.json illisible, pointe absente ou mal formée) → refus :
+      il pourrait être le vrai dernier ; ⑧ « code_de_sortie » doit être l'ENTIER 0 (un « false » de JSON vaut 0 en
+      Python et ne doit pas passer pour vert), sinon refus qui nomme passage, code et commit.
+    ⑦ UNITÉ — Numéros de passage GitHub.
+    ⑧ POURQUOI — Fermé par défaut (R-734). Pourquoi l'histoire du code jugé et non n'importe quelle branche : un
+      calibrage vert sur une branche non fusionnée (mesuré le 10-12-2026 : les passages 48400512402 à 48588502945, verts,
+      ont joué travail-essai-banc et travail-refk-dividendes) ne dit rien du code qui juge.
+    ⑨ CE QUI CLOCHE — Voir ⑨ (1) du programme : la lecture « même code » n'est pas celle-ci (question à Jean-Luc). Les
+      branches de résultat non récupérées dans le clone ne sont pas vues : elles font refuser (« aucun résultat »),
+      jamais ouvrir. Le `git` injecté ne sert pas au ①bis (⑨ ③ de `_refus_du_code_juge`).
+    ⑩ EFFET — Lance git en lecture ; importe JUGER_UNE_FICHE (①bis).
+    ⑪ TERMINAISON — Rend la main. Un de mes appels peut-il ne pas revenir ? Seulement si git ne revient pas.
+      [sort: non]
+    """
+    git = git or _git_du_juge
+    code = C.CODE_DU_CALIBRAGE_DE_K
+    try:
+        h = git(racine, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+        head = h.stdout.strip()
+        if h.returncode != 0 or not re.fullmatch(r"[0-9a-f]{40}", head):
+            return [_refus(LIGNE_DU_CALIBRAGE, "HEAD illisible dans %s (git code %s) : rien ne dit quel code est jugé"
+                           % (racine, h.returncode))]
+        lieu = _refus_du_code_juge(racine)
+        if lieu is not None:
+            return [_refus(LIGNE_DU_CALIBRAGE, lieu)]
+        s = git(racine, "rev-parse", "--is-shallow-repository")
+        if s.returncode != 0 or s.stdout.strip() != "false":
+            return [_refus(LIGNE_DU_CALIBRAGE, "clone superficiel ou illisible (« %s ») : l'histoire du code jugé n'est "
+                           "pas entière, le dernier résultat de %s ne peut pas être désigné" % (s.stdout.strip(), code))]
+        passages = RL.resultats_d_une_epreuve(racine, code, git)
+        dans_l_histoire, illisibles = [], []
+        for passage, res in passages:
+            pointe = res.get("pointe_jouee") if isinstance(res, dict) else None
+            if not isinstance(pointe, str) or not re.fullmatch(r"[0-9a-f]{40}", pointe):
+                illisibles.append(passage)
+            elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:
+                dans_l_histoire.append((passage, res))
+        if not dans_l_histoire:
+            return [_refus(LIGNE_DU_CALIBRAGE, "aucun résultat GitHub de %s dans l'histoire du code jugé (HEAD %s ; "
+                           "%d passage(s) de ce code au dépôt, aucun sur cette histoire) : le calibrage de k n'est "
+                           "pas prouvé vert" % (code, head[:12], len(passages)))]
+        passage, res = max(dans_l_histoire, key=lambda x: x[0])
+        plus_recents = [p for p in illisibles if p > passage]
+        if plus_recents:
+            return [_refus(LIGNE_DU_CALIBRAGE, "résultat(s) de %s plus récent(s) que le passage %d, illisible(s) ou "
+                           "sans commit joué : %s — le dernier résultat ne peut pas être désigné"
+                           % (code, passage, ", ".join(str(p) for p in plus_recents)))]
+        sortie = res.get("code_de_sortie")
+        if type(sortie) is not int or sortie != 0:
+            return [_refus(LIGNE_DU_CALIBRAGE, "dernier résultat de %s sur l'histoire du code jugé : passage %d, code "
+                           "de sortie %r, commit %s — pas vert" % (code, passage, sortie, res["pointe_jouee"][:12]))]
+        return []
+    except Exception as ex:  # noqa: BLE001 — fermé par défaut : une panne refuse, jamais elle n'ouvre
+        return [_refus(LIGNE_DU_CALIBRAGE, "lecture impossible (%s) : %s" % (type(ex).__name__, ex))]
+
+
+def _fini(x):
+    """Dit si un nombre lu d'un constat est fini.
+
+    ① RÔLE — Le test de finitude des chiffres d'un banc, pour `_raison_contre_les_chiffres`.
+    ② CONTEXTE D'APPEL — `_raison_contre_les_chiffres`, pour chaque chiffre de type int ou float.
+    ③ ENTRÉE — `x` : un int ou un float lu par `json.load`.
+    ④ CONDITIONS D'ENTRÉE — `x` est un int ou un float (pas un booléen : l'appelant l'écarte).
+    ⑤ SORTIE — UNE valeur : vrai si `math.isfinite(x)`, faux pour NaN, ±Infinity, ou un entier trop grand pour un
+      float (`math.isfinite` lève alors OverflowError, mesuré le 10-12-2026 sur 10**400).
+      [rend: 1]
+    ⑥ TRAITEMENT — `math.isfinite`, OverflowError → faux.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur R-759 du 10-12-2026, point 1 : `json.load` accepte NaN et Infinity ; un entier géant ferait
+      lever la fourchette de Wilson, et l'exception deviendrait un refus sans nom.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    try:
+        return math.isfinite(x)
+    except OverflowError:
+        return False
+
+
+def _raison_contre_les_chiffres(ch):
+    """Dit pourquoi les chiffres d'UN banc ne se lisent pas ; None s'ils se lisent. Le SEUL test d'entrée des chiffres.
+
+    ① RÔLE — Le test d'entrée unique des chiffres d'un banc du constat P-BANC (R-708) : la porte
+      (`_refus_des_chiffres_du_banc`) et l'affichage (`chiffres_du_banc`) l'appellent tous les deux.
+    ② CONTEXTE D'APPEL — `_refus_des_chiffres_du_banc` (un refus nommé par banc) ; `chiffres_du_banc` (une ligne
+      « chiffres absents ou illisibles » qui donne la raison) ; l'épreuve des portes (B8, B9, B10, W2).
+    ③ ENTRÉE — `ch` : la valeur lue au constat pour un banc (n'importe quoi : None, un dictionnaire…).
+    ④ CONDITIONS D'ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : None (les six chiffres se lisent) ou le texte de la raison, sans préfixe ni nom de banc.
+      [rend: 1]
+    ⑥ TRAITEMENT — Dans l'ordre, la première raison trouvée : ① `ch` n'est pas un dictionnaire → « chiffres absents » ;
+      ② il manque une clé de CONTRATS.CHIFFRES_D_UN_BANC → « chiffre(s) manquant(s) » qui les nomme ; ③ un chiffre de
+      type int ou float non fini (`_fini` : NaN, ±Infinity, entier trop grand) → « chiffre(s) non fini(s) » qui les
+      nomme ; ④ `n` et `validees` : des ENTIERS (pas un booléen, pas 96.0), 1 ≤ n, 0 ≤ validees ≤ n ; ⑤
+      `vraies_jugees` et `vraies_reconnues` : des ENTIERS, 1 ≤ vraies_jugees, 0 ≤ vraies_reconnues ≤ vraies_jugees ;
+      ⑥ `borne_haute` un int ou un float (pas un booléen) et `reglage` un texte non vide ; sinon None.
+    ⑦ UNITÉ — `n`, `validees`, `vraies_jugees`, `vraies_reconnues` : des comptes de stratégies ; `borne_haute` : une
+      FRACTION.
+    ⑧ POURQUOI — Trois points du superviseur R-759 du 10-12-2026 (verdict « DE FOND »), à fermer sur place :
+      (point 1) `json.load` accepte NaN et Infinity, et `abs(haut − NaN) > tolérance` vaut faux : une borne écrite NaN
+      ouvrait la porte (mesuré le 10-12-2026, épreuve B9 a, avant réparation : « rendu : [] (ouvert) ») — chaque
+      chiffre lu doit être fini, sinon refus nommé ; (point 2) A-1381 — décision de Jean-Luc du Jeu 10-12-2026 à
+      19h05 (BACKLOG, branche principale), à la question du Chat posée de 19h04 à 19h05 (« explique… », « Que ferait
+      un expert ? », puis sa réponse « 1 ») ; le texte d'A-1381 : « Le taux de VRAIES stratégies reconnues est
+      affiché SANS seuil : Jean-Luc le juge. » Le constat v2 ne portait pas ces chiffres ; ils sont désormais exigés
+      (un chiffre manquant → refus nommé) et affichés, et AUCUN seuil ne porte sur eux ; vraies_jugees ≥ 1 parce
+      qu'un taux sur zéro stratégie ne peut pas s'afficher ; (point 3) R-708, « deux implémentations d'une même
+      chose divergent toujours » : `chiffres_du_banc` recopiait le test d'entrée de `_refus_des_chiffres_du_banc`
+      (seulement n et validees) ; avec une borne NaN, l'affichage montrait « 0/96 » quand la porte devait refuser
+      (épreuve W2 ①, rouge avant réparation).
+    ⑨ CE QUI CLOCHE — ① Les chiffres sont crus : le rapport du banc qui les a comptés n'est pas relu (⑨ ③ de
+      `_refus_des_chiffres_du_banc`). ② Une seule raison est rendue par banc, la première : un banc qui a deux défauts
+      n'en montre qu'un. ③ Le texte de `reglage` n'est pas confronté au réglage en service.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    if not isinstance(ch, dict):
+        return "chiffres absents (attendu un dictionnaire portant %s, lu %s)" % (list(C.CHIFFRES_D_UN_BANC),
+                                                                                  type(ch).__name__)
+    manquent = [k for k in C.CHIFFRES_D_UN_BANC if k not in ch]
+    if manquent:
+        return "chiffre(s) manquant(s) %s" % manquent
+    non_finis = [k for k in C.CHIFFRES_D_UN_BANC if type(ch[k]) in (int, float) and not _fini(ch[k])]
+    if non_finis:
+        return "chiffre(s) non fini(s) (NaN, infini ou trop grand) %s : %s" % (
+            non_finis, ", ".join("%s %r" % (k, ch[k]) for k in non_finis)[:200])
+    n, v = ch["n"], ch["validees"]
+    if not (type(n) is int and n >= 1 and type(v) is int and 0 <= v <= n):
+        return "n %r et validees %r doivent être des entiers, 1 ≤ n et 0 ≤ validees ≤ n" % (n, v)
+    j, r = ch["vraies_jugees"], ch["vraies_reconnues"]
+    if not (type(j) is int and j >= 1 and type(r) is int and 0 <= r <= j):
+        return ("vraies_jugees %r et vraies_reconnues %r doivent être des entiers, 1 ≤ vraies_jugees et "
+                "0 ≤ vraies_reconnues ≤ vraies_jugees (A-1381 : leur taux est toujours affiché)" % (j, r))
+    borne, reglage = ch["borne_haute"], ch["reglage"]
+    if type(borne) not in (int, float) or not (isinstance(reglage, str) and reglage.strip()):
+        return "borne_haute %r (un nombre attendu) ou reglage %r (un texte non vide attendu) manquant" % (borne, reglage)
+    return None
+
+
+def _refus_des_chiffres_du_banc(entree, nom):
+    """Rend les raisons de ne pas prendre la condition « banc » dite remplie : chiffres absents, faux, ou au-dessus du seuil.
+
+    ① RÔLE — Appliquer A-1381 (décision de Jean-Luc du 10-12-2026 à 19h05) : « passer le banc » veut dire que la borne
+      HAUTE à 95 % (Wilson, z = 1,96) du taux de stratégies sans talent validées vaut AU PLUS 5 %, sur le banc
+      ordinaire ET sur le banc des tricheurs ; la porte RECALCULE la borne au lieu de croire celle qui est écrite.
+    ② CONTEXTE D'APPEL — `refus_du_banc`, pour la condition « banc » seulement, quand elle est dite remplie avec source
+      et attestant ; l'épreuve des portes (B2, B8 et leurs sabotages).
+    ③ ENTRÉE — `entree` : l'entrée « banc » du constat (un dictionnaire) · `nom` : le nom du fichier du constat.
+    ④ CONDITIONS D'ENTRÉE — `entree` est un dictionnaire (vérifié par l'appelant).
+    ⑤ SORTIE — UNE valeur : une liste de phrases ; vide = les deux bancs passent.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `bancs` doit être un dictionnaire aux clés exactement CONTRATS.BANCS_DU_CONSTAT_DU_BANC, sinon UN
+      refus ; ② pour chaque banc, dans l'ordre du contrat : `_raison_contre_les_chiffres` — le SEUL test d'entrée,
+      partagé avec l'affichage (R-708) : les six chiffres de CHIFFRES_D_UN_BANC présents, tous FINIS, `n`,
+      `validees`, `vraies_jugees`, `vraies_reconnues` des ENTIERS bornés, `borne_haute` un nombre, `reglage` un
+      texte non vide — sa raison devient un refus qui nomme le banc ; ③ recalculer la borne haute par `MODULE_JUGEMENT.bornes_de_wilson(validees, n, Z_DU_BANC)` ;
+      ④ écart avec la borne écrite au-delà de TOLERANCE_DE_LA_BORNE_ECRITE → refus qui donne les deux ; ⑤ borne
+      recalculée au-dessus de SEUIL_DE_LA_BORNE_DU_BANC → refus qui donne le taux, la borne et le seuil.
+    ⑦ UNITÉ — `n`, `validees` : des comptes de stratégies ; bornes, seuil, tolérance : des FRACTIONS (0,05 = 5 %).
+    ⑧ POURQUOI — A-1381 (décision de Jean-Luc du 10-12-2026 à 19h05, BACKLOG de la branche principale) : « passer le banc »
+      veut dire que, sur 100 stratégies SANS talent arrivées au juge, il en laisse passer 5 AU PLUS, preuve à
+      l'appui — la borne HAUTE à 95 % (Wilson, z = 1,96) du taux de validées vaut au plus 0,05, sur le banc ordinaire
+      ET sur le banc des tricheurs, au réglage en service ; le vrai chiffre (taux et borne) est TOUJOURS affiché, et
+      le taux de vraies stratégies reconnues aussi, sans seuil (« Le taux de VRAIES stratégies reconnues est affiché
+      SANS seuil : Jean-Luc le juge », texte d'A-1381 ; Jean-Luc a répondu « 1 » à la question du Chat posée de
+      19h04 à 19h05, après « explique… » et « Que ferait un expert ? ») : ses deux comptes sont donc EXIGÉS ici
+      (refus nommé s'ils manquent), jamais comparés à un seuil — ajout du 10-12-2026, point 2 du superviseur R-759,
+      qui a relevé leur absence du constat v2. Avec 0 validée sur n, la borne vaut 3,84 ÷ (n + 3,84) :
+      il faut n ≥ 73 (0,0507 à 72). 5 % et non 1 % (A-1381, « Que ferait un expert ? ») : norme statistique pour
+      juger une méthode ; le juge n'est pas seule protection (au banc B2, 8 idées sans talent sur 96 arrivent au
+      juge) ; au seuil 1 %, il faudrait 381 stratégies.
+      Fermé par défaut (R-734) : un chiffre manquant ou non fini refuse (point 1 du même superviseur : une borne NaN,
+      que `json.load` accepte, passait l'écart `abs(haut − NaN) > tolérance`, faux). Recalculer plutôt que croire : une borne mal calculée
+      (ou une borne BASSE écrite à la place de la haute) ouvrirait la porte. Les deux bancs : A-1381 les exige
+      ensemble ; le banc des tricheurs (A-1379) est celui qui piège l'empilement des filtres. Règle : R-517 ⑤.
+    ⑨ CE QUI CLOCHE — ① « Au réglage en service » n'est pas vérifié : `reglage` est un texte, lu et affiché, jamais
+      comparé au réglage réel (la vérité de la preuve reste à la relecture de Cowork, ⑨ (2) du programme). ② Les
+      vraies stratégies reconnues sont exigées et affichées, mais ce que « vraie » veut dire (quel talent simulé,
+      combien) n'est pas défini par une décision : le Chat l'écrira au constat, Cowork le relira. ③ `n`, `validees`,
+      `vraies_jugees` et `vraies_reconnues` sont crus : la porte ne relit pas le rapport du banc qui les a comptés.
+    ⑩ EFFET — Aucun : elle lit le dictionnaire et calcule.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    bancs = entree.get("bancs")
+    if not isinstance(bancs, dict) or set(bancs) != set(C.BANCS_DU_CONSTAT_DU_BANC):
+        return [_refus(LIGNE_DU_BANC, "condition « banc » dite remplie au constat %s SANS les chiffres des bancs "
+                       "(clé « bancs » : attendu exactement %s, lu %s) : non prise"
+                       % (nom, list(C.BANCS_DU_CONSTAT_DU_BANC),
+                          sorted(bancs) if isinstance(bancs, dict) else type(bancs).__name__))]
+    refus = []
+    for b in C.BANCS_DU_CONSTAT_DU_BANC:
+        ch = bancs[b]
+        raison = _raison_contre_les_chiffres(ch)     # le seul test d'entrée (R-708)
+        if raison is not None:
+            refus.append(_refus(LIGNE_DU_BANC, "banc « %s » du constat %s : %s" % (b, nom, raison)))
+            continue
+        n, v, borne = ch["n"], ch["validees"], ch["borne_haute"]
+        haut = MJ.bornes_de_wilson(v, n, C.Z_DU_BANC)[1]
+        if abs(haut - borne) > C.TOLERANCE_DE_LA_BORNE_ECRITE:
+            refus.append(_refus(LIGNE_DU_BANC, "banc « %s » du constat %s : borne haute écrite %r, recalculée %.5f "
+                                "(Wilson, z = %s, %d validée(s) sur %d) : elles diffèrent" % (b, nom, borne, haut,
+                                                                                   C.Z_DU_BANC, v, n)))
+        if haut > C.SEUIL_DE_LA_BORNE_DU_BANC:
+            refus.append(_refus(LIGNE_DU_BANC, "banc « %s » du constat %s : %d validée(s) sans talent sur %d (taux "
+                                "%.4f), borne haute à 95 %% %.4f AU-DESSUS du seuil %s (A-1381) : le banc n'est pas "
+                                "passé" % (b, nom, v, n, v / n, haut, C.SEUIL_DE_LA_BORNE_DU_BANC)))
+    return refus
+
+
+def chiffres_du_banc(racine, dossier=None):
+    """Rend les lignes qui AFFICHENT les chiffres des bancs du dernier constat, qu'ils passent ou non.
+
+    ① RÔLE — A-1381 : « le vrai chiffre (le taux et sa borne) est toujours affiché », et le taux de vraies stratégies
+      reconnues aussi, sans seuil.
+    ② CONTEXTE D'APPEL — `main`, après les raisons de refuser ; l'épreuve (B8 h, B10 e et f, W2).
+    ③ ENTRÉE — `racine` : le dépôt · `dossier` : comme `refus_du_banc`.
+    ④ CONDITIONS D'ENTRÉE — Aucune : un constat illisible ou sans chiffres rend une ligne qui le dit.
+    ⑤ SORTIE — UNE valeur : une liste de lignes de texte (au moins une).
+      [rend: 1]
+    ⑥ TRAITEMENT — Le dernier constat par son nom (même tri que `refus_du_banc`) ; pour chaque banc, le test d'entrée
+      de la porte, `_raison_contre_les_chiffres` (R-708) : aucune raison → « banc <b> : v/n validée(s) sans talent,
+      taux, borne haute recalculée, seuil, réglage ; vraies stratégies reconnues r/j, taux (SANS seuil) » ; sinon
+      « chiffres absents ou illisibles — <la raison> ».
+    ⑦ UNITÉ — Taux et bornes affichés en pourcents (×100), deux décimales.
+    ⑧ POURQUOI — A-1381 (décision de Jean-Luc du 10-12-2026 à 19h05) : « Le VRAI chiffre mesuré (taux observé et sa
+      borne) est TOUJOURS AFFICHÉ, jamais seulement "passé / pas passé" ». Un refus seul cache le chiffre ; le taux
+      et sa borne se lisent même quand la porte s'ouvre (R-517 ⑤). Le même texte d'A-1381 : « Le taux de VRAIES
+      stratégies reconnues est affiché SANS seuil : Jean-Luc le juge » (ajouté ici le 10-12-2026, point 2 du
+      superviseur R-759). Le test d'entrée est celui de la porte (point 3, R-708) : avant, il était recopié ici, en
+      plus court (n et validees seulement), et une borne NaN s'affichait « 0/96 » quand la porte devait la refuser.
+    ⑨ CE QUI CLOCHE — Le tri et la lecture du dernier constat sont refaits ici, en plus court, au lieu d'être partagés
+      avec `refus_du_banc` (deux lectures du même fichier : à réunir — le test d'entrée des chiffres, lui, est
+      partagé depuis le 10-12-2026) ; ce tri-ci ne vérifie ni la date réelle ni le futur (②bis de `refus_du_banc`) :
+      il peut afficher un autre constat que celui qui fait foi ; une erreur d'affichage ne ferme rien (elle est dite,
+      la porte décide ailleurs).
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    try:
+        dossier = dossier or os.path.join(racine, C.DOSSIER_DES_CONSTATS_DU_BANC)
+        noms = sorted(n for n in (os.listdir(dossier) if os.path.isdir(dossier) else [])
+                      if re.fullmatch(C.NOM_D_UN_CONSTAT_DU_BANC, n))
+        if not noms:
+            return ["P-BANC — chiffres des bancs : aucun constat"]
+        with open(os.path.join(dossier, noms[-1]), encoding="utf-8") as f:
+            bancs = (json.load(f).get("conditions") or {}).get("banc", {}).get("bancs")
+        lignes = []
+        for b in C.BANCS_DU_CONSTAT_DU_BANC:
+            ch = bancs.get(b) if isinstance(bancs, dict) else None
+            raison = _raison_contre_les_chiffres(ch)     # le même test que la porte (R-708)
+            if raison is None:
+                n, v, j, r = ch["n"], ch["validees"], ch["vraies_jugees"], ch["vraies_reconnues"]
+                haut = MJ.bornes_de_wilson(v, n, C.Z_DU_BANC)[1]
+                lignes.append("P-BANC — banc « %s » (%s) : %d/%d validée(s) sans talent, taux %.2f %%, borne haute à "
+                              "95 %% %.2f %% (seuil %.2f %%), réglage %s ; vraies stratégies reconnues %d/%d, taux "
+                              "%.2f %% (SANS seuil : Jean-Luc juge, A-1381)"
+                              % (b, noms[-1], v, n, 100 * v / n, 100 * haut, 100 * C.SEUIL_DE_LA_BORNE_DU_BANC,
+                                 ch["reglage"], r, j, 100 * r / j))
+            else:
+                lignes.append("P-BANC — banc « %s » (%s) : chiffres absents ou illisibles — %s" % (b, noms[-1], raison))
+        return lignes
+    except Exception as ex:  # noqa: BLE001 — affichage seulement
+        return ["P-BANC — chiffres des bancs illisibles (%s) : %s" % (type(ex).__name__, ex)]
+
+
+def refus_du_banc(racine, dossier=None):
+    """Rend les raisons de refuser le premier verdict au titre de P-BANC ; [] si le constat daté dit les trois remplies.
+
+    ① RÔLE — Appliquer « avant le premier verdict réel : la méthode entière passe le banc des stratégies simulées, puis
+      les experts et Cowork » (A-1094, A-1093, A-1095 ; ligne P-BANC de la grille R-505 v2), en LISANT le constat que
+      le Chat écrit — jamais en jugeant le banc lui-même (ce que « passer » veut dire n'est pas décidé : question à
+      Jean-Luc, note echanges/A_RELIRE.md du 10-12-2026).
+    ② CONTEXTE D'APPEL — `motifs_des_portes_du_premier_verdict` ; l'épreuve des portes (B1 à B6, sabotages).
+    ③ ENTRÉE — `racine` : le dépôt · `dossier` : None (CONTRATS.DOSSIER_DES_CONSTATS_DU_BANC sous la racine) ou un
+      autre dossier (l'épreuve seule s'en sert).
+    ④ CONDITIONS D'ENTRÉE — Aucune : toute impossibilité devient une raison.
+    ⑤ SORTIE — UNE valeur : une liste de phrases ; vide = les trois conditions sont remplies au dernier constat.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lister le dossier ; garder les fichiers dont le nom répond EN ENTIER à
+      CONTRATS.NOM_D_UN_CONSTAT_DU_BANC ; aucun (ou dossier absent) → refus ; ② le plus récent par la date de son nom
+      fait foi (AAAA-MM-JJ_HHhMM se trie comme du texte) ; ②bis sa date doit être une vraie date-heure
+      (`datetime.strptime`, FORMAT_DE_LA_DATE_D_UN_CONSTAT : « 25h99 » ou un mois 13 → refus) et pas dans le FUTUR
+      par rapport à l'horloge de Paris (→ refus) — non-bloquant 4 du superviseur R-759 du 10-12-2026 ; ③ le lire en JSON : illisible, pas un dictionnaire, clés
+      différentes de CLES_DU_CONSTAT_DU_BANC, `forme` différente de FORME_DU_CONSTAT_DU_BANC, `date` différente de
+      celle du nom, `conditions` pas un dictionnaire aux clés exactement CONDITIONS_DU_CONSTAT_DU_BANC → UN refus qui
+      dit lequel ; ④ pour chaque condition, dans l'ordre du contrat : remplie seulement si l'entrée est un dictionnaire
+      qui porte CLES_D_UNE_CONDITION_DU_BANC, `remplie` est le booléen vrai (un « 1 » ou « "oui" » ne suffit pas),
+      `source` et `par` des textes non vides ; sinon une raison qui nomme la condition et ce qui manque ; ⑤ forme v2
+      (A-1381, 10-12-2026) : la condition « banc » ainsi remplie doit EN PLUS porter les chiffres des deux bancs, dont
+      la borne haute recalculée ne dépasse pas 0,05 (`_refus_des_chiffres_du_banc`) ; un constat v1 est refusé par
+      sa forme.
+    ⑦ UNITÉ — Dates AAAA-MM-JJ_HHhMM, heure de Paris.
+    ⑧ POURQUOI — Les trois conditions viennent des mots d'A-1094 (« le banc des stratégies simulées », « des experts
+      neufs », « puis par Cowork ») ; fermé par défaut (R-734) ; un constat ne se remplace pas, un plus récent
+      s'ajoute (R-713), et l'ancien reste lisible pour la relecture. ②bis : un nom daté dans le futur, ou d'une heure
+      impossible qui se trie après les vraies, gagnerait le tri pour toujours et masquerait tout constat réel.
+    ⑨ CE QUI CLOCHE — ⑨ (2) et (3) du programme : la vérité de la preuve citée et l'ordre des trois ne sont pas
+      vérifiés. Un fichier au nom presque juste (« constat_p_banc_… ») est ignoré, comme s'il n'existait pas. ②bis ne
+      contrôle que le constat qui fait foi : un nom impossible trié AVANT lui n'est pas vu (il ne fait pas foi). Une
+      horloge de la machine en avance ferait passer un constat futur.
+    ⑩ EFFET — Lit des fichiers ; lit l'horloge.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    try:
+        dossier = dossier or os.path.join(racine, C.DOSSIER_DES_CONSTATS_DU_BANC)
+        try:
+            noms = os.listdir(dossier)
+        except FileNotFoundError:
+            noms = []
+        dates = sorted((m.group(1), n) for n in noms for m in [re.fullmatch(C.NOM_D_UN_CONSTAT_DU_BANC, n)] if m)
+        if not dates:
+            return [_refus(LIGNE_DU_BANC, "aucun constat daté dans %s (nom attendu : %s) : le banc, les experts et "
+                           "Cowork ne sont pas attestés" % (C.DOSSIER_DES_CONSTATS_DU_BANC, C.NOM_D_UN_CONSTAT_DU_BANC))]
+        date, nom = dates[-1]
+        try:
+            quand = datetime.strptime(date, FORMAT_DE_LA_DATE_D_UN_CONSTAT).replace(tzinfo=PARIS)
+        except ValueError:
+            return [_refus(LIGNE_DU_BANC, "constat %s : date impossible dans son nom (%s) : il ne peut pas faire foi"
+                           % (nom, date))]
+        if quand > datetime.now(PARIS):
+            return [_refus(LIGNE_DU_BANC, "constat %s daté dans le futur (%s, heure de Paris ; il est %s) : il "
+                           "masquerait tout constat réel" % (nom, date,
+                                                            datetime.now(PARIS).strftime(FORMAT_DE_LA_DATE_D_UN_CONSTAT)))]
+        try:
+            with open(os.path.join(dossier, nom), encoding="utf-8") as f:
+                constat = json.load(f)
+        except (OSError, ValueError) as ex:
+            return [_refus(LIGNE_DU_BANC, "constat %s illisible (%s)" % (nom, type(ex).__name__))]
+        if not isinstance(constat, dict) or set(constat) != set(C.CLES_DU_CONSTAT_DU_BANC):
+            return [_refus(LIGNE_DU_BANC, "constat %s hors du contrat : clés %s, attendu %s" % (
+                nom, sorted(constat) if isinstance(constat, dict) else type(constat).__name__,
+                list(C.CLES_DU_CONSTAT_DU_BANC)))]
+        if constat["forme"] != C.FORME_DU_CONSTAT_DU_BANC or constat["date"] != date:
+            return [_refus(LIGNE_DU_BANC, "constat %s hors du contrat : forme %r (attendu %r), date %r (le nom dit %s)"
+                           % (nom, constat["forme"], C.FORME_DU_CONSTAT_DU_BANC, constat["date"], date))]
+        conditions = constat["conditions"]
+        if not isinstance(conditions, dict) or set(conditions) != set(C.CONDITIONS_DU_CONSTAT_DU_BANC):
+            return [_refus(LIGNE_DU_BANC, "constat %s : conditions %s, attendu exactement %s" % (
+                nom, sorted(conditions) if isinstance(conditions, dict) else type(conditions).__name__,
+                list(C.CONDITIONS_DU_CONSTAT_DU_BANC)))]
+        refus = []
+        for cond in C.CONDITIONS_DU_CONSTAT_DU_BANC:
+            e = conditions[cond]
+            if not isinstance(e, dict) or set(C.CLES_D_UNE_CONDITION_DU_BANC) - set(e):
+                refus.append(_refus(LIGNE_DU_BANC, "condition « %s » hors du contrat au constat %s (clés attendues : %s)"
+                                    % (cond, nom, list(C.CLES_D_UNE_CONDITION_DU_BANC))))
+            elif e["remplie"] is not True:
+                refus.append(_refus(LIGNE_DU_BANC, "condition « %s » NON REMPLIE au constat %s" % (cond, nom)))
+            elif not (isinstance(e["source"], str) and e["source"].strip()
+                      and isinstance(e["par"], str) and e["par"].strip()):
+                refus.append(_refus(LIGNE_DU_BANC, "condition « %s » dite remplie au constat %s SANS source ou sans "
+                                    "attestant : non prise" % (cond, nom)))
+            elif cond == "banc":
+                refus.extend(_refus_des_chiffres_du_banc(e, nom))
+        return refus
+    except Exception as ex:  # noqa: BLE001 — fermé par défaut
+        return [_refus(LIGNE_DU_BANC, "lecture impossible (%s) : %s" % (type(ex).__name__, ex))]
+
+
+def motifs_des_portes_du_premier_verdict(racine):
+    """Rend toutes les raisons de refuser le premier verdict réel au titre des deux portes ; [] si les deux sont ouvertes.
+
+    ① RÔLE — Le point d'appel unique des deux portes pour le juge.
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._refus_de_la_grille`, une fois par fiche (une fois par version d'un envoi),
+      avant tout regard ; `main`. La répétition générale (grille simulée) remplace la première ligne de son corps par
+      « return [] » dans son dépôt jetable (tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py,
+      `poser_la_grille`) : une grille simulée « entièrement branchée » ouvre aussi ces portes.
+    ③ ENTRÉE — `racine` : le clone jugé.
+    ④ CONDITIONS D'ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : la liste des raisons, celles du calibrage puis celles du banc.
+      [rend: 1]
+    ⑥ TRAITEMENT — `refus_du_calibrage(racine)` puis `refus_du_banc(racine)` ; une exception devient une raison.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Les deux portes sont vérifiées ENSEMBLE : la liste dit tout ce qui manque, pas seulement le premier.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Ceux des deux fonctions.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    try:
+        motifs = refus_du_calibrage(racine) + refus_du_banc(racine)
+    except Exception as ex:  # noqa: BLE001 — fermé par défaut
+        motifs = [_refus("PORTES", "non contrôlées (%s) : %s" % (type(ex).__name__, ex))]
+    return motifs
+
+
+def main():
+    """Affiche les raisons des deux portes et sort avec son code.
+
+    ① RÔLE — Rendre les portes visibles au Chat, à Cowork et au relecteur, sans lancer le juge.
+    ② CONTEXTE D'APPEL — La ligne de commande (② du programme).
+    ③ ENTRÉE — sys.argv : `--racine D` (facultatif).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Aucune valeur : le code 0, 1 ou 3 (⑤ du programme).
+      [rend: rien]
+    ⑥ TRAITEMENT — Lire l'option ; appeler `motifs_des_portes_du_premier_verdict` ; afficher une ligne par raison, puis
+      les chiffres des bancs (`chiffres_du_banc`, A-1381 : toujours affichés), puis le bilan ; sortir.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-734 : « fermé » (1) ne se confond pas avec une commande fausse (3).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Écrit à l'écran.
+    ⑪ TERMINAISON — Sort du programme, toujours.
+      [sort: oui]
+    """
+    args = sys.argv[1:]
+    racine = os.path.dirname(ICI)
+    if args[:1] == ["--racine"] and len(args) == 2:
+        racine = os.path.abspath(args[1])
+    elif args:
+        print("PORTES_DU_PREMIER_VERDICT : usage : [--racine D]")
+        sys.exit(3)
+    motifs = motifs_des_portes_du_premier_verdict(racine)
+    for m in motifs:
+        print(m)
+    for ligne in chiffres_du_banc(racine):      # A-1381 : le vrai chiffre est toujours affiché
+        print(ligne)
+    print("PORTES DU PREMIER VERDICT : %s" % ("OUVERTES" if not motifs else "%d raison(s) de refuser" % len(motifs)))
+    sys.exit(0 if not motifs else 1)
+
+
+if __name__ == "__main__":
+    main()
