@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ShB1,PortesPremierVerdict
+pointe=3ceeb6fc3fb7332543537f9ee74972a69e53606d
