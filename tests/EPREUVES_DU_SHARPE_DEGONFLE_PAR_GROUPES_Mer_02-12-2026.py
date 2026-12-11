@@ -1179,8 +1179,10 @@ def main(argv):
             ref = lire_b1(racine)
             # seules les idées où B1 a jugé au moins une version (134 sur 320 au 02-12-2026) : les autres n'appellent
             # pas le contrôle 1, rien n'y est à reproduire
-            graines = [g for g, _t, _d in banc.tranche_des_idees(320, k, n)
-                       if any(r["juge"] for r in ref[g]["par_largeur"].values())]
+            # (graine, talent, dérive, case) depuis le lot E4-2 : le dépaquetage à trois valeurs rendait le code 2 en
+            # 0 s sur GitHub (ShB1, passage 48785619870, 11-12-2026, « too many values to unpack (expected 3) »)
+            graines = [idee[0] for idee in banc.tranche_des_idees(320, k, n)
+                       if any(r["juge"] for r in ref[idee[0]]["par_largeur"].values())]
             print("REPRODUCTION DE B1 : tranche %d/%d, %d idée(s) jugée(s)" % (k, n, len(graines)), flush=True)
             e2(racine, graines, SD, CE, J)
         except (FileNotFoundError, OSError, ValueError) as x:
