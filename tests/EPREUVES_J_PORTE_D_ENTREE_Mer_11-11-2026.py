@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""ÉPREUVES DE J — LA PORTE D'ENTRÉE `juger_une_fiche`, de bout en bout, sur un dépôt à vérité connue.
+"""ÉPREUVES DE J — LA PORTE D'ENTRÉE DU JUGEMENT, de bout en bout, sur un dépôt à vérité connue.
 Simulation uniquement. Mercredi 11-11-2026.
 
 LE SENS EN TÊTE — Le superviseur R-759 du 11-11-2026 (lot B, point 3 ③) demande « UNE épreuve à vérité connue, de bout
@@ -15,7 +15,18 @@ lire doit rougir ». Cette épreuve FABRIQUE un dépôt git dans /tmp, où l'on 
   · une stratégie TIRÉE AU HASARD : des jours choisis par l'empreinte de la date, sans rapport avec les cours ;
   · des déclarations datées, commitées, et des fiches qui en manquent, en ont une incomplète, non commitée, dont les
     années d'examen recouvrent les années de réglage, ou dont une vente tombe après la fin des années d'examen.
-Puis elle appelle `juger_une_fiche(racine, fiche, cas)` — rien d'autre — et confronte chaque verdict à la vérité.
+Puis elle appelle la porte — rien d'autre — et confronte chaque verdict à la vérité.
+UN SEUL CHEMIN DEPUIS A-1375 (décision de Jean-Luc du Jeu 10-12-2026 à 13h01 : « 1 et explication partout ou
+necessaire en autoportant total », réponse « 1 » à « Ajouter l'examen à la fin de l'entraînement […]. Toute stratégie
+suit ce chemin, toujours le même ») : la porte REFUSE, avant tout regard, une fiche qui n'est pas passée par la
+moulinette (`JUGER_UNE_FICHE.REFUS_HORS_CHAINE`), et une fiche marquée ne se juge que par ENVOI. Chaque fiche J est donc
+une VERSION MARQUÉE de SA chaîne d'épreuve CHAINE_<id>_J (sa propre « mère » : l'envoi porte UNE version), munie de ce
+que la porte lit pour une version : sa combinatoire ① (réglage « quand jouer », « toujours »), le témoin des cours de la
+chaîne (le fichier maître FABRIQUÉ, fixé par `ENCHAINER_LA_MOULINETTE.ecrire_les_cours`), ses séries en morceaux ; les
+séries et les déclarations sont commitées ENSEMBLE (comme J1PREP, A-1200) ; la porte appelée est
+`juger_un_envoi(racine, (id, "J"), [id], cas)`. Les cas et leurs attentes sont inchangés ; V14 éprouve la signature de
+`juger_un_envoi` (S16 vise sa ligne `def`). Avant A-1375, 10 cas sur 18 rougissaient : chaque fiche, non marquée,
+recevait le refus des cours hors chaîne (cause 7 d'A-1372).
 
 ① RÔLE — Éprouver la porte et ses lectures (déclaration, k, calendrier, registre des essais, jeu), pas la grille
   (gelée, éprouvée par le lot B).
@@ -66,6 +77,9 @@ _sp_git.loader.exec_module(_git_sans_la_machine)
 _git_sans_la_machine.isoler_git_de_la_machine()
 PORTE = "programmes/JUGER_UNE_FICHE.py"
 VALEURS = (("AIRBUS", "AIR"), ("TOTALENERGIES", "TTE"), ("VINCI", "DG"))
+# leurs ISIN, lus dans donnees/sources_indice/IDENTITES_DES_SOCIETES.csv (Airbus NL0000235190, TotalEnergies
+# FR0000120271, Vinci FR0000125486) : la composition fabriquée de l'indice (A-1376, voir `fabriquer`)
+ISIN_DES_VALEURS = ("NL0000235190", "FR0000120271", "FR0000125486")
 DEBUT, FIN = "2024-01-02", "2025-12-31"
 FICHIERS_COPIES = ("emp.py", "donnees/CALENDRIER_EURONEXT.csv", "donnees/NATURE_DES_TROUS.csv",
                    "donnees/BAREME_FRAIS.csv", "donnees/VALEURS_TTF.csv", "donnees/sources_indice/INDICE_CAC40.csv",
@@ -86,6 +100,22 @@ FICHIERS_COPIES = ("emp.py", "donnees/CALENDRIER_EURONEXT.csv", "donnees/NATURE_
 REPETITION = "REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py"
 FIGE_J = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_EPREUVE_J.csv"
 INDICE_REEL = "donnees/sources_indice/INDICE_CAC40.csv"
+# LA TABLE DES NATURES DES TROUS DU DÉPÔT FABRIQUÉ : SON EN-TÊTE RÉEL, AUCUNE LIGNE (11-12-2026, couloir
+# travail-mesure-objectif). Sens : un monde fabriqué ne porte aucune décision réelle DATÉE ; ses cours (2024-2025) n'ont
+# aucun trou, donc aucune nature à dire. Même geste, même raison que TABLE_DES_DIVIDENDES plus bas (« jamais une donnée
+# réelle de 2000-2023 ») et que le monde de l'épreuve par propriétés (EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE, « aucune
+# nature décidée »). LE DÉFAUT MESURÉ : jusqu'au 10-12-2026 la vraie table n'avait que son en-tête, et la copier ne
+# coûtait rien ; la fusion de travail-tolerance-des-cours (b6e9b75d5, A-1386 ② : « une seule table des causes », 32
+# séances transférées de donnees/CAUSES_DES_SEANCES_SANS_COURS.csv, la première AIR le 2000-10-13 DONNEE_PERDUE) l'a
+# remplie ; le lecteur unique exige que chaque nature tombe une séance DU CALENDRIER LU (LIRE_LES_COURS.lire, ⑤ du
+# traitement), et le calendrier du dépôt fabriqué est son indice FABRIQUÉ (2024-01-02 → 2025-12-31) : « ValueError:
+# nature des trous : AIR le 2000-10-13 est hors du calendrier », 10 cas sur 18 de PorteEntree et toutes les étapes E2 de
+# RepetitionGenerale ROUGES sur GitHub (passage 48695727904, pointe c3b9c44ad). Le lecteur a raison (« mieux vaut une
+# alerte qu'un faux », CALENDRIER_DE_LA_BOURSE ⑨) : c'est la copie qui mêlait une table réelle à un calendrier fabriqué.
+NATURES_DU_DEPOT = "donnees/NATURE_DES_TROUS.csv"
+# L'ESSAI DE LA CHAÎNE D'ÉPREUVE DE CHAQUE FICHE : CHAINE_<id>_J (déjà celle des séries en morceaux, A-1294) ; depuis
+# A-1375 (10-12-2026), la marque de moulinette de chaque fiche la nomme
+ESSAI_J = "J"
 DATE_REGISTRE = "2026-11-01T12:00:00+01:00"
 DATE_DECLARATIONS = "2026-11-02T12:00:00+01:00"
 DECLAREE_LE = "2026-11-02T10:00+01:00"
@@ -139,8 +169,8 @@ SABOTAGES = {
         "programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py", "        entrees, defauts = TR.lire_le_registre(racine)\n",
         "        _rep = os.path.join(racine, \"verdicts\")\n        entrees, defauts = ({n: json.load(open(os.path.join("
         "_rep, n))) for n in os.listdir(_rep)} if os.path.isdir(_rep) else {}), []\n", "V12"),
-    "S16_branche_choisie_par_l_appelant": (PORTE, "def juger_une_fiche(racine, fiche_id, cas):",
-                                           "def juger_une_fiche(racine, fiche_id, cas, branche=None):",
+    "S16_branche_choisie_par_l_appelant": (PORTE, "def juger_un_envoi(racine, marque, versions, cas):",
+                                           "def juger_un_envoi(racine, marque, versions, cas, branche=None):",
                                            "V14"),
     "S17_disque_sans_la_branche_accepte": (PORTE, "    if not est:\n", "    if False:\n", "V15"),
     "S15_bilan_d_une_autre_fiche": (PORTE, "bilan = TR.bilan_de_la_fiche(racine, fiche_id,",
@@ -148,14 +178,17 @@ SABOTAGES = {
     "S14_la_porte_fabrique_la_liste_des_manquants": (
         PORTE, 'declaration_manquants=lecture["champs_en_defaut"])',
         'declaration_manquants=C.champs_de_la_declaration_manquants(lecture["declaration"]))', "V7b"),
-    "S10_regard_non_preenregistre": (PORTE, "nom = TR.preenregistrer(racine, fiche_id, hypothese, declaration=decl)",
-                                     'nom = "0000000000000000"', "V3"),
+    "S10_regard_non_preenregistre": (PORTE, "nom = TR.preenregistrer(racine, mere, hypothese, famille=C.FAMILLE_D_UN_ENVOI, "
+                                     "octets=octets, declaration=decl0)", 'nom = "0000000000000000"', "V3"),
     "S11_annees_de_reglage_ignorees": (PORTE, "interdites = [reglage] + vues", "interdites = vues", "V6"),
     # lot essai-m1-porte (03-12-2026) — E1 du superviseur R-759 et A-1197 : la porte qui NOTE le motif des types puis
     # continue (regard inscrit, années jouées) au lieu de rendre NON JUGEABLE avant le regard (même geste que S11 de la
     # répétition générale)
     # A-1341 (05-12-2026) — VERDICT-FICHIER : la porte qui inscrit le résultat du regard mais n'écrit pas le verdict
-    "S21_verdict_non_ecrit": (PORTE, "    return _inscrire_le_verdict(racine, etat, rendu)\n", "    return rendu\n", "V17"),
+    # S21 et S10 RECALÉS LE 10-12-2026 (A-1375) : la porte éprouvée est celle d'un ENVOI ; ils visent ses lignes (avant :
+    # celles de `juger_une_fiche`, que plus aucun cas n'emprunte — ils SURVIVAIENT, mesuré le 10-12-2026)
+    "S21_verdict_non_ecrit": (PORTE, "    rendus = {v: _inscrire_le_verdict(racine, etats[v], rendus[v]) for v in canons}\n",
+                              "    rendus = {v: rendus[v] for v in canons}\n", "V17"),
     "S20_ancien_format_joue": (PORTE, '            raisons["epoques"] = motif_tm\n            return rendre(cas=None, '
                                'k="INCONNU", declaration_manquants=["epoques"])\n',
                                '            raisons["epoques"] = motif_tm\n', "V16"),
@@ -222,7 +255,8 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     ④ CONDITIONS D'ENTRÉE — git ; avec `figer_les_types`, la répétition générale sous `source`/tests ; le texte visé
       d'un sabotage présent UNE fois dans la copie.
     ⑤ SORTIE — UNE valeur : {fin_coupee, frontiere, fige, debut_examen}. [rend: 1]
-    ⑥ TRAITEMENT — copier programmes et fichiers ; appliquer le sabotage à la copie AVANT tout calcul d'empreinte ;
+    ⑥ TRAITEMENT — copier programmes et fichiers, la table des natures des trous réduite à son en-tête réel
+      (`NATURES_DU_DEPOT` : aucune décision réelle datée dans un monde fabriqué) ; appliquer le sabotage à la copie AVANT tout calcul d'empreinte ;
       SIMULER une grille R-505 v2 entièrement branchée (`poser_la_grille` de la répétition générale, lot M1FUS8 : le
       garde-fou A-1067 de la porte refuserait sinon tout verdict) ;
       écrire la table de la loi, les cours, les signaux, le registre des
@@ -256,7 +290,39 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
         if figer_les_types and f == INDICE_REEL:
             continue        # jamais l'indice réel : le dépôt fabriqué reçoit le sien plus bas
         os.makedirs(os.path.dirname(os.path.join(dossier, f)) or dossier, exist_ok=True)
+        if f == NATURES_DU_DEPOT:   # l'en-tête réel, aucune ligne réelle datée (voir NATURES_DU_DEPOT)
+            with open(os.path.join(source, f), encoding="utf-8") as f_n:
+                entete_n = f_n.readline()
+            with open(os.path.join(dossier, f), "w", encoding="utf-8") as f_n:
+                f_n.write(entete_n)
+            continue
         shutil.copy(os.path.join(source, f), os.path.join(dossier, f))
+    # LA COMPOSITION FABRIQUÉE DE L'INDICE (A-1376, décision de Jean-Luc du 10-12-2026 à 13h42) : l'examen final refuse
+    # par RÈGLE un univers « liste de noms » (biais du survivant) et ne juge que la « COMPOSITION DU JOUR » (les actions
+    # réellement dans l'indice à chaque date, A-780). Les fiches J jouent donc la composition du jour, et le dépôt
+    # fabriqué porte SA table des passages : les trois sociétés FABRIQUÉES (AIRBUS, TOTALENERGIES, VINCI) dans l'indice
+    # de 2000 à aujourd'hui ; chaque AUTRE société du référentiel garde UN passage, fabriqué, de deux séances en janvier
+    # 2000 (le lecteur unique exige un passage pour chaque valeur du référentiel, LIRE_LES_COURS « sans aucun passage
+    # dans l'indice ») — hors des cours fabriqués (2024-2025). La vérité connue est inchangée (les mêmes trois valeurs
+    # jouées) et la garde M de la composition ne mesure aucun manque sur 2024-2025. ISIN et libellés : ceux de la vraie
+    # table ; seules les dates sont fabriquées.
+    passages = os.path.join(dossier, "donnees", "sources_indice", "PASSAGES_DANS_LE_CAC40.csv")
+    with open(passages, encoding="utf-8", newline="") as f_p:
+        lecteur_p = csv.DictReader(f_p)
+        champs_p = lecteur_p.fieldnames
+        une_par_isin = {}
+        for l_p in lecteur_p:
+            une_par_isin.setdefault(l_p["isin_bnains"], l_p)
+    if not all(i in une_par_isin for i in ISIN_DES_VALEURS):
+        raise RuntimeError("table des passages : ISIN des trois valeurs introuvables")
+    with open(passages, "w", encoding="utf-8", newline="") as f_p:
+        w_p = csv.DictWriter(f_p, fieldnames=champs_p, lineterminator="\n")
+        w_p.writeheader()
+        for isin, l_p in une_par_isin.items():
+            dedans = isin in ISIN_DES_VALEURS
+            w_p.writerow(dict(l_p, premiere_seance="2000-01-03", derniere_seance="" if dedans else "2000-01-04",
+                              preuve_entree="épreuve J : composition fabriquée",
+                              preuve_sortie="" if dedans else "épreuve J : composition fabriquée"))
     # LE SABOTAGE EST POSÉ AVANT LES DÉCLARATIONS (lot essai-m1-porte, 03-12-2026) : depuis A-1198, l'empreinte du juge
     # déclarée couvre JUGER_UNE_FICHE, MODULE_JUGEMENT et JUGE_DES_STRATEGIES (CONTRATS.PROGRAMMES_DU_JUGE). Posé APRÈS
     # (comme avant ce lot), un sabotage de la porte rendait CHAQUE fiche NON JUGEABLE « empreinte_code_juge » : le cas
@@ -303,13 +369,13 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     if figer_les_types:
         frontiere, case_figee, debut_examen = figer_les_types_du_depot(source, dossier, dates)
     # LE REGISTRE DES STRATÉGIES : une VRAIE ligne (C5E10-QA-V1) comme modèle, R-732
-    registre = charger(os.path.join(source, "programmes", "CONTRATS_DES_FICHIERS.py"),
-                       "contrat_de_la_source_j").REGISTRE_DES_STRATEGIES  # le chemin du registre se lit au contrat (R-708 ; G1 de l'épreuve du registre des stratégies, enquête du 15-11-2026, C3)
+    contrat_src = charger(os.path.join(source, "programmes", "CONTRATS_DES_FICHIERS.py"), "contrat_de_la_source_j")
+    registre = contrat_src.REGISTRE_DES_STRATEGIES
+    COLONNE_MARQUE, MARQUE = contrat_src.COLONNE_DE_LA_MARQUE_DE_MOULINETTE, contrat_src.MARQUE_DE_MOULINETTE  # le chemin du registre se lit au contrat (R-708 ; G1 de l'épreuve du registre des stratégies, enquête du 15-11-2026, C3)
     with open(os.path.join(source, registre), encoding="utf-8-sig", newline="") as f:
         lecteur = csv.DictReader(f)
         entete = lecteur.fieldnames
         modele = [l for l in lecteur if l["id"] == "C5E10-QA-V1"][-1]
-    univers = ",".join(m for _n, m in VALEURS)
     fiches = []
     for ident, module, fonction in (("BONNE-A", "SIGNAL_J_BON.py", "baisse"), ("BONNE-B", "SIGNAL_J_BON.py", "baisse"),
                                     ("BONNE-C", "SIGNAL_J_BON.py", "baisse"), ("HASARD", "SIGNAL_J_HASARD.py", "tirage"),
@@ -320,39 +386,19 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
                                     ("FILLE-A", "SIGNAL_J_BON.py", "baisse"),
                                     ("ANCIEN-FORMAT", "SIGNAL_J_BON.py", "baisse")):
         l = dict(modele)
-        l.update(id=ident, nom="épreuve J " + ident, note="épreuve J", univers=univers, etat_vie="LABO",
+        l.update(id=ident, nom="épreuve J " + ident, note="épreuve J", univers=contrat_src.UNIVERS_COMPOSITION_DU_JOUR,
+                 etat_vie="LABO",
                  periode="%s -> %s" % (DEBUT, FIN), module_signal="programmes/" + module, fonction_signal=fonction,
                  reglages_signal="", tp="+4.0%", sl="-2.5%", horizon="20")
+        # UN SEUL CHEMIN (A-1375, décision de Jean-Luc du 10-12-2026 à 13h01) : la porte ne juge qu'une version de
+        # moulinette, par envoi ; chaque fiche J porte donc la MARQUE de sa chaîne d'épreuve CHAINE_<id>_J (elle en est
+        # la propre « mère » : un envoi d'UNE version, sa déclaration est celle de la mère, identifiant inchangé)
+        l[COLONNE_MARQUE] = "%s %s %s" % (MARQUE, ident, ESSAI_J)
         fiches.append(l)
     with open(os.path.join(dossier, registre), "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=entete)
         w.writeheader()
         w.writerows(fiches)
-    # LES SÉRIES DES VERSIONS ENVOYÉES AU JUGE (28-11-2026, lot I1FIX ; C-5 du RELU de Cowork, I1-6) : depuis la réunion
-    # I1, k vient de `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge` SEUL (A-1082, k par ressemblance) ; sans ces séries,
-    # k est INCONNU et la porte ne tranche plus (V1, V2, V4, V12 rouges sur GitHub, passage 46154620266). Chaque fiche
-    # reçoit DIX versions FICTIVES indépendantes (gains tirés à graine fixe, 30 % des séances) : la ressemblance en
-    # compte dix (k_prudent mesuré 10,46 → plafonné au nombre de versions), comme les dix lignes que comptait le
-    # registre avant — la barre 0,05 ÷ k reste aussi stricte qu'avant. Aucun programme n'écrit encore ces séries pour
-    # les vraies fiches (hors de ce lot) : ce fichier est la donnée d'épreuve, pas une donnée du circuit.
-    # A-1294 (05-12-2026) : le chemin du contrat porte le RELEVÉ des morceaux ; chaque fiche reçoit sa chaîne d'épreuve
-    # CHAINE_<id>_J (un morceau : les mêmes lignes, tirées dans le même ordre), posée par l'outil unique
-    # tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py, qui appelle l'écrivain officiel du relevé
-    sys.path.insert(0, os.path.join(dossier, "programmes"))
-    import CONTRATS_DES_FICHIERS as contrat_j
-    import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR_j
-    import VERIFIER_LA_CHAINE as VC_j
-    outil_j = charger(os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils", "POSER_DES_SERIES_EN_MORCEAUX.py"),
-                      "poser_des_series_j")
-    import random as _rnd
-    for l in fiches:
-        g_s = _rnd.Random("series-" + l["id"])
-        lignes_s = []
-        for n_v in range(10):
-            for d_s in dates[:300]:
-                lignes_s.append(["%s-V%02d" % (l["id"], n_v), d_s,
-                                 round(g_s.gauss(0.0, 100.0), 2) if g_s.random() < 0.3 else 0.0])
-        outil_j.poser(dossier, VC_j.dossier(dossier, l["id"], "J"), [lignes_s], [l["id"]], KR_j, VC_j, contrat_j)
     git = lambda *a, date=None: subprocess.run(["git", "-C", dossier] + list(a), check=True, capture_output=True,
                                                env=dict(os.environ, GIT_AUTHOR_DATE=date or "",
                                                         GIT_COMMITTER_DATE=date or ""))
@@ -374,6 +420,47 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
                          "BANC_DES_STRATEGIES_SIMULEES.py"), "banc_racine_jetable_j").declarer_une_racine_jetable(dossier)
     git("add", "-A")
     git("commit", "-q", "-m", "dépôt à vérité connue", date=DATE_REGISTRE)
+    # LES SÉRIES DES VERSIONS ENVOYÉES AU JUGE (28-11-2026, lot I1FIX ; C-5 du RELU de Cowork, I1-6) : depuis la réunion
+    # I1, k vient de `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.k_du_juge` SEUL (A-1082, k par ressemblance) ; sans ces séries,
+    # k est INCONNU et la porte ne tranche plus (V1, V2, V4, V12 rouges sur GitHub, passage 46154620266). Chaque fiche
+    # reçoit DIX versions FICTIVES indépendantes (gains tirés à graine fixe, 30 % des séances) : la ressemblance en
+    # compte dix (k_prudent mesuré 10,46 → plafonné au nombre de versions), comme les dix lignes que comptait le
+    # registre avant — la barre 0,05 ÷ k reste aussi stricte qu'avant. Aucun programme n'écrit encore ces séries pour
+    # les vraies fiches (hors de ce lot) : ce fichier est la donnée d'épreuve, pas une donnée du circuit.
+    # J1PREP (A-1200) POSE LES SÉRIES ET LA DÉCLARATION D'UNE VERSION AU MÊME COMMIT, et la porte d'un envoi l'exige
+    # (`JUGER_UNE_FICHE._series_fixees_au_commit_j1prep`, `_declarations_retouchees`) : depuis A-1375 (10-12-2026,
+    # chaque fiche J est jugée par envoi), ce bloc est posé APRÈS le premier commit et part avec les déclarations.
+    # A-1294 (05-12-2026) : le chemin du contrat porte le RELEVÉ des morceaux ; chaque fiche reçoit sa chaîne d'épreuve
+    # CHAINE_<id>_J (un morceau : les mêmes lignes, tirées dans le même ordre), posée par l'outil unique
+    # tests/outils/POSER_DES_SERIES_EN_MORCEAUX.py, qui appelle l'écrivain officiel du relevé
+    sys.path.insert(0, os.path.join(dossier, "programmes"))
+    import CONTRATS_DES_FICHIERS as contrat_j
+    import COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE as KR_j
+    import VERIFIER_LA_CHAINE as VC_j
+    import ENCHAINER_LA_MOULINETTE as ENCH_j
+    outil_j = charger(os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils", "POSER_DES_SERIES_EN_MORCEAUX.py"),
+                      "poser_des_series_j")
+    import random as _rnd
+    for l in fiches:
+        g_s = _rnd.Random("series-" + l["id"])
+        lignes_s = []
+        for n_v in range(10):
+            for d_s in dates[:300]:
+                lignes_s.append(["%s-V%02d" % (l["id"], n_v), d_s,
+                                 round(g_s.gauss(0.0, 100.0), 2) if g_s.random() < 0.3 else 0.0])
+        ch_j = VC_j.dossier(dossier, l["id"], ESSAI_J)
+        outil_j.poser(dossier, ch_j, [lignes_s], [l["id"]], KR_j, VC_j, contrat_j)
+        # LA CHAÎNE D'ÉPREUVE COMPLÉTÉE (A-1375, 10-12-2026) : la porte lit, pour une version de moulinette, son réglage
+        # « quand jouer » dans la combinatoire ① témoignée (`VERIFIER_LA_CHAINE.quand_jouer_de_la_chaine`, exigé) et
+        # ses cours dans le témoin des cours de la chaîne (`JUGER_UNE_FICHE._cours_de_la_porte`) : une combinatoire
+        # d'UNE ligne (la fiche, « toujours ») et les cours fixés par LA fonction de l'enchaîneur (R-708), au fichier
+        # maître — les cours FABRIQUÉS de ce dépôt, comme avant (`JUGE_DES_STRATEGIES.fichiers_de_cours`)
+        rel_c = "e1/COMBINATOIRE_%s_%s.csv" % (l["id"], ESSAI_J)
+        os.makedirs(os.path.join(ch_j, "e1"), exist_ok=True)
+        with open(os.path.join(ch_j, rel_c), "w", encoding="utf-8", newline="") as f_c:
+            csv.writer(f_c, lineterminator="\n").writerows([["id_version", "quand_jouer"], [l["id"], ""]])
+        VC_j.temoigner(ch_j, "1-decliner", rel_c)
+        ENCH_j.ecrire_les_cours(ch_j, True)
     # LES DÉCLARATIONS
     sys.path.insert(0, os.path.join(dossier, "programmes"))
     import CONTRATS_DES_FICHIERS as C
@@ -537,13 +624,14 @@ def pieces_a_venir(P):
     simulees = types.ModuleType("MESURES_SIMULEES_DE_L_EPREUVE_J")
     sys.modules[simulees.__name__] = simulees
     fonctions = dict(
-        voisins=lambda r, f, ops: ({"n_voisins": 26, "n_voisins_gagnants": 26, "ecart_pct": 10}, ""),
-        frais_doubles=lambda r, f, ops: ({"gain_moyen_frais_doubles_eur": moy([o["net"] - o["frais"] for o in ops]),
-                                          "multiplicateur_des_frais": 2}, ""),
-        gain_un_jeton=lambda r, f, ops: ({"gain_un_jeton_eur": sum(o["net"] for o in ops)}, ""),
-        creux_un_jeton=lambda r, f, ops: ({"creux_un_jeton_eur": 0.0}, ""),
-        surapprentissage=lambda r, f, ops: ({"pbo": 0.1, "nombre_d_essais": 10 ** 6}, ""),
-        sharpe_degonfle=lambda r, f, ops: ({"sharpe_degonfle": 0.9999, "nombre_d_essais": 10 ** 6}, ""))
+        voisins=lambda r, f, ops, **_k: ({"n_voisins": 26, "n_voisins_gagnants": 26, "ecart_pct": 10}, ""),
+        frais_doubles=lambda r, f, ops, **_k: ({"gain_moyen_frais_doubles_eur": moy([o["net"] - o["frais"] for o in ops]),
+                                                "multiplicateur_des_frais": 2}, ""),
+        gain_un_jeton=lambda r, f, ops, **_k: ({"gain_un_jeton_eur": sum(o["net"] for o in ops)}, ""),
+        creux_un_jeton=lambda r, f, ops, **_k: ({"creux_un_jeton_eur": 0.0}, ""),
+        surapprentissage=lambda r, f, ops, **_k: ({"pbo": 0.1, "nombre_d_essais": 10 ** 6}, ""),
+        # « **_k » (A-1375, 10-12-2026) : la porte d'un ENVOI passe aussi `envoi=` aux mesures d'un envoi
+        sharpe_degonfle=lambda r, f, ops, **_k: ({"sharpe_degonfle": 0.9999, "nombre_d_essais": 10 ** 6}, ""))
     for cle, fn in fonctions.items():
         setattr(simulees, cle, fn)
         C.MESUREURS_DU_JUGE[cle] = "%s.%s" % (simulees.__name__, cle)
@@ -577,7 +665,9 @@ def cas(dossier):
         ⑥ TRAITEMENT — appeler. ⑦ UNITÉ — —. ⑧ POURQUOI — un cas qui lève est rouge, pas une épreuve qui tombe.
         ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui de la porte. ⑪ TERMINAISON — Rend la main. [sort: non]"""
         try:
-            return P.juger_une_fiche(dossier, fiche, c)
+            # UN SEUL CHEMIN (A-1375) : la fiche, version marquée de sa chaîne d'épreuve, est jugée par envoi — un
+            # envoi d'UNE version ; le rendu de la version est celui que `juger_une_fiche` rendait (grille + `lu`)
+            return P.juger_un_envoi(dossier, (fiche, ESSAI_J), [fiche], c)[fiche]
         except Exception as e:
             return {"erreur": "%s: %s" % (type(e).__name__, e), "verdict": None, "motif": "", "controles": {},
                     "premier_controle_bloquant": ""}
@@ -587,11 +677,13 @@ def cas(dossier):
                                           r.get("erreur") or r.get("lu", {}).get("raisons"))
     mesures = ("declaration", "annees_d_examen", "regard_unique", "observations_independantes", "gain_bat_zero",
                "bat_le_hasard", "epoques", "kelly", "taux_face_au_point_mort", "borne_basse_du_gain")
-    # V14 — la porte ne reçoit RIEN d'autre que la racine, la fiche et le cas : ni branche, ni instant du regard
+    # V14 — la porte ne reçoit RIEN d'autre que la racine, la marque, les versions et le cas : ni branche, ni instant
+    # du regard. Depuis A-1375 (10-12-2026), la porte éprouvée est celle d'un ENVOI, le seul chemin (avant : la
+    # signature de `juger_une_fiche`, (racine, fiche_id, cas))
     import inspect
-    noms = list(inspect.signature(P.juger_une_fiche).parameters)
-    ok("V14 signature de la porte = (racine, fiche_id, cas) : branche et instant fixés par la porte, jamais choisis",
-       noms == ["racine", "fiche_id", "cas"], str(noms))
+    noms = list(inspect.signature(P.juger_un_envoi).parameters)
+    ok("V14 signature de la porte = (racine, marque, versions, cas) : branche et instant fixés par la porte, jamais choisis",
+       noms == ["racine", "marque", "versions", "cas"], str(noms))
     # V1 — BONNE-A, mesures sans auteur ABSENTES : tout ce que la porte mesure passe ; le premier manque est nommé
     r = juger("BONNE-A")
     e = etats(r)

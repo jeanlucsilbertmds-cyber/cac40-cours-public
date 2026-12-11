@@ -237,15 +237,9 @@ def preparer(racine, dossier, sabotage):
         w = csv.DictWriter(s, fieldnames=list(v[0]))
         w.writeheader()
         w.writerows(v)
-    # ④ la fiche fictive acceptée sur le regard unique, DANS LA COPIE, au M figé de la décision d'IND-001-RETEST
-    sys.path.insert(0, os.path.join(racine, "programmes"))
-    import CONTRATS_DES_FICHIERS as C0
-    fige = C0.COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE["IND-001-RETEST"][1]
-    a = "COMPOSITIONS_DU_JOUR_ACCEPTEES_SUR_LE_REGARD_UNIQUE = {\n"
-    motif = remplacer_une_fois(os.path.join(dossier, CONTRAT), a, a + '    "%s": ("ÉPREUVE — fiche fictive, copie '
-                               'jetable, lot UNIVERS2", %d),\n' % (FICTIVE, fige))
-    if motif:
-        return motif
+    # ④ (supprimé le 10-12-2026, A-1387) : la fiche fictive était inscrite, DANS LA COPIE, à la table des dérogations
+    # par fiche au M figé d'IND-001-RETEST. La table n'existe plus : la fiche fictive « composition du jour » passe par
+    # la règle commune d'A-1382 (son manque, sur le témoin en vigueur, est inclus dans le manque figé commun).
     if sabotage:
         rel, a, b = SABOTAGES[sabotage][:3]
         return remplacer_une_fois(materialiser(dossier, rel), a, b)

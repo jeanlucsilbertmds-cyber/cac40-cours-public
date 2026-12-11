@@ -44,7 +44,9 @@ rapatriement rend, pour chaque épreuve, le code de sortie et la sortie capturé
   « Fabriquer la matrice », extrait du gabarit et joué par bash sur une version minuscule, rend la matrice des codes
   demandés, et refuse un code inconnu ; depuis l'étape FILE-2 (20-11-2026), chaque entrée porte sa place du réservoir,
   à partir de « premiere_place » en tournant après la dernière, 1 si la première place est vide ou hors du réservoir
-  (sabotage SE41 : les places ne sont plus écrites) ; G4 le pas « Jouer l epreuve », joué avec un faux « unshare » qui note sa ligne
+  (sabotage SE41 : les places ne sont plus écrites) ; depuis le 10-12-2026, vingt codes depuis la dernière place :
+  la matrice tourne encore au-delà de PLACES_LONGUES, car le relais compte deux jobs par place au-delà (sabotage
+  SE42 : au-delà de PLACES_LONGUES jobs, tout sur la première place) ; G4 le pas « Jouer l epreuve », joué avec un faux « unshare » qui note sa ligne
   de commande, lance le joueur, réseau coupé, avec la copie, le code et la sortie attendus ; G5 le pas « deposer »,
   joué par bash contre un dépôt privé nu local (l'adresse du privé écrite dans le pas remplacée par lui), pousse la
   sortie et le journal renommé sur epreuves-longues/<passage>/<code>.
@@ -818,6 +820,10 @@ def tour(racine, source_git=None, fragment_p3=None):
             shutil.copyfile(os.path.join(racine, f), os.path.join(v, f))
         essai = {"Mini": "tests/EPREUVE_MINI.py", "Ok": "tests/EPREUVE_OK.py", "Lente": "tests/EPREUVE_LENTE.py",
                  "Interdite": "tests/EPREUVE_INTERDITE.py", "Absente": "tests/EPREUVE_ABSENTE.py"}
+        # 10-12-2026 : vingt codes distincts pour le cas G3 « vingt codes » (la matrice refuse un double, J6), tous
+        # sur le fichier de « Ok » ; aucun autre cas ne les nomme.
+        VINGT = ["Place%02d" % k for k in range(1, 21)]
+        essai.update({c: essai["Ok"] for c in VINGT})
         table_essai = dict(table, epreuves_longues={c: {"chemin": ch, "arguments": ["{copie}", "--saboter"],
                                                         "pourquoi": "essai"} for c, ch in essai.items()})
         json.dump(table_essai, open(os.path.join(v, TABLE), "w", encoding="utf-8"), ensure_ascii=False)
@@ -842,6 +848,13 @@ def tour(racine, source_git=None, fragment_p3=None):
                     ("G3 deux codes, la dernière place puis la première", "Ok,Mini", ["Ok", "Mini"], str(M), [str(M), "1"]),
                     ("G3 première place hors du réservoir", "Ok,Mini", ["Ok", "Mini"], str(M + 1), ["1", "2"]),
                     ("G3 première place vide (bouton sans entrée)", "Ok,Mini", ["Ok", "Mini"], "", ["1", "2"]),
+                    # 10-12-2026 (travail-places-libres) : le relais compte désormais, pour un titre « places p+n »
+                    # avec n > PLACES_LONGUES, deux jobs ou plus par place EN TOURNANT ; ce compte n'est juste que si la
+                    # matrice tourne aussi au-delà de la dernière place. 20 codes depuis la place M : M, 1, 2, …, M, 1
+                    # (sabotage SE42 : au-delà de M jobs, tout sur la première place).
+                    ("G3 vingt codes depuis la dernière place : la matrice tourne au-delà de M",
+                     ",".join(VINGT), VINGT, str(M),
+                     [str((M - 1 + k) % M + 1) for k in range(20)]),
                     ("G3 code inconnu", "Nul", None, "1", None)):
                 rt = tempfile.mkdtemp(prefix="g3_", dir=d)
                 sortie = os.path.join(rt, "sortie")
@@ -1131,6 +1144,11 @@ SABOTAGES = {
     "SE41_places_non_ecrites": [(FABRICANT, """          echo "$n epreuve(s) : $(jq -r '[.[].code] | join(" ")' <<<"$matrice")"
 %(placer_matrice)s""", """          echo "$n epreuve(s) : $(jq -r '[.[].code] | join(" ")' <<<"$matrice")"
 """)],
+    # 10-12-2026 (travail-places-libres) : au-delà de PLACES_LONGUES jobs, la matrice ne tourne plus (tout sur la
+    # première place) : le compte du relais, qui suppose qu'elle tourne, serait faux. Mord sur le cas G3 à vingt codes.
+    "SE42_matrice_ne_tourne_plus_au_dela_de_M_10_12": [
+        (FABRICANT, "{place: (((($p - 1) + .key) % $m) + 1 | tostring)}",
+         "{place: ((if .key < $m then (($p - 1) + .key) % $m else $p - 1 end) + 1 | tostring)}")],
     "SE10_provenance_sans_empreintes": [(FABRICANT, 'hashlib.sha256(open(p, "rb").read()).hexdigest() in empreintes:',
                                          'False:')],
     "SE11_provenance_sans_les_dossiers": [(FABRICANT, '        elif rel in chemins or rel.split("/")[0] in dossiers:\n',

@@ -159,6 +159,11 @@ def chaine_fabriquee(racine, sid, essai, lignes_comb):
     with open(os.path.join(ch, V.JOURNAL), "w", encoding="utf-8", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
         w.writerow(V.CHAMPS); w.writerow(["1-decliner", rel, sha, "2026-12-02 20h00"])
+    # LES COURS DE LA CHAÎNE (10-12-2026, A-1375 et cause 7 d'A-1372) : la porte lit les cours que la chaîne a fixés,
+    # gardés par leur témoin ; une chaîne sans ce témoin est refusée AVANT tout regard. Fixés ici par LA fonction de
+    # l'enchaîneur (R-708), au défaut : les 20 ans (A-1076).
+    import ENCHAINER_LA_MOULINETTE as ENCH
+    ENCH.ecrire_les_cours(ch, False)
     return ch
 def git(d, *a):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -243,6 +248,17 @@ JS.empreinte_des_reglages = espion
 # l'espion à la porte de l'envoi (10-12-2026, voir P2b en tête) : une fiche marquée s'y arrête depuis le lot M1FUS6 ;
 # il reçoit la fiche que `_avant_le_regard` a posée dans l'état (l'empreinte de `juger_un_envoi` n'est pas mesurée)
 JU._se_juge_par_envoi = lambda racine, fiche_id, fiche: espion(fiche, None)
+# L'ESPION AUX COURS DE LA PORTE (10-12-2026, A-1375) : depuis la cause 7 (A-1372), `_avant_le_regard` prépare le jeu
+# (`_preparer_le_jeu`) AVANT `_se_juge_par_envoi`, et lit les cours de la chaîne (`_cours_de_la_porte`) avec la fiche
+# déjà munie de son réglage « quand jouer ». L'espion appelle la VRAIE lecture (la chaîne porte son témoin des cours,
+# `chaine_fabriquee`), garde ce qu'elle rend, puis arrête : P2b vérifie la fiche ET que les cours lus sont ceux que la
+# chaîne a fixés (les 20 ans) — ce dépôt n'a ni cours ni calendrier, la suite du jeu n'est pas éprouvée ici.
+_vrais_cours = JU._cours_de_la_porte
+cours_vus = []
+def espion_cours(racine, fiche):
+    cours_vus.append(_vrais_cours(racine, fiche))
+    espion(fiche, None)
+JU._cours_de_la_porte = espion_cours
 TR.preenregistrer = lambda *a, **k: pre.append(a) or "regard"
 # la garde 5b (lot M1FUS3, 03-12-2026) confronte la déclaration d'une version à celle de sa mère : elle fait partie de
 # la lecture de la déclaration, REMPLACÉE ci-dessus ; ce dépôt n'a pas de fichier des déclarations
@@ -257,19 +273,21 @@ def juger(f):
         return JU.juger_une_fiche(dj, f["id"], "1")
     except Arret:
         return None
-vu.clear(); pre.clear()
+vu.clear(); pre.clear(); cours_vus.clear()
 r1 = juger(essai(4, "HAUSSE_CALME"))
-vu1 = list(vu)
+vu1, cours1 = list(vu), list(cours_vus)
 vu.clear(); pre.clear()
 f5 = essai(5, "HAUSSE_CALME")
 import shutil; shutil.rmtree(V.dossier(dj, "ESSAI-QJ5", "E01"))
 r2 = juger(f5)
 r2_raison = ((r2 or {}).get("lu") or {}).get("raisons", {}).get("quand_jouer", "")
-res["P2b"] = (vu1 == ["HAUSSE_CALME"] and r2 is not None and "A-1163" in r2_raison and not vu and not pre,
-              "fiche rendue par la porte _avant_le_regard avec %r (attendu ['HAUSSE_CALME']) · "
+import ENCHAINER_LA_MOULINETTE as ENCH
+res["P2b"] = (vu1 == ["HAUSSE_CALME"] and cours1 == [(ENCH.COURS_DES_VINGT_ANS, "")] and r2 is not None
+              and "A-1163" in r2_raison and not vu and not pre,
+              "fiche rendue par la porte _avant_le_regard avec %r (attendu ['HAUSSE_CALME']), cours lus %r · "
               "chaîne absente → %s, préenregistré %d"
-              % (vu1, ("INCONNU, raison %r" % r2_raison[:80]) if r2 is not None else "joué jusqu'à l'empreinte",
-                 len(pre)))
+              % (vu1, [c[0] or c[1][:60] for c in cours1],
+                 ("INCONNU, raison %r" % r2_raison[:80]) if r2 is not None else "joué jusqu'à l'empreinte", len(pre)))
 
 # ---------- P6u : JQ-2 — une combinatoire changée après son témoin (lot M1, 03-12-2026) ----------
 f6 = essai(6, "HAUSSE_CALME")

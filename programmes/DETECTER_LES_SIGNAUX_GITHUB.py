@@ -87,7 +87,8 @@ LES ONZE ÉLÉMENTS — ce programme est une fonction comme les autres
   CONNU, et ne publie rien s'il ne le retrouve pas.
 ⑨ CE QUI CLOCHE — **Trois silences, aucun corrigé** — le ⑨ se consigne et ne se corrige pas (R-752) ;
   et, depuis le 10-11-2026, les limites de la garde écrites au ⑨ de `fiches_du_soir` :
-  · l étalon du calibrage est figé dans le programme — si sa séance disparaissait
+  · l étalon du calibrage de C5 et RSI REBOND est figé dans le programme (celui des autres modules est le repère
+    du soir figé dans leur déclaration datée, depuis le 10-12-2026, A-1374) — si sa séance disparaissait
     des cours, le message dirait « signal connu non retrouvé », **ce qui se lit
     comme un défaut du détecteur et non comme une donnée manquante** ;
   · `charger` empile un chemin de recherche sans vérifier s il y est déjà ;
@@ -142,8 +143,11 @@ PARIS = ZoneInfo("Europe/Paris")
 # (le chemin du module et le nom de sa fonction, sans les réglages : depuis le 19-11-2026, A-925, le calibrage se fait
 # PAR MODULE, et un module se calibre sur SES réglages d'étalon, écrits ici avec le signal connu). « nom » est
 # l'étiquette écrite dans la case `strategie` du fichier des signaux (C5 : « C5-ETENDU-10 », inchangée depuis le 11-09).
-# Un module dont la clé est absente de cette table ne se calibre pas : ses fiches sont MISES À PART et nommées, les
+# Un module dont la clé est absente de cette table est calibré sur le REPÈRE DU SOIR que la déclaration datée de chaque
+# fiche a figé (`reperes_de_la_declaration`, depuis le 10-12-2026 : décision de Jean-Luc A-1374, règle R-768 — calculé
+# une seule fois à la déclaration, jamais recalculé le soir) ; sans repère, ses fiches sont MISES À PART et nommées, les
 # autres tournent ; si AUCUN module ne se calibre, rien n'est publié (code 1).
+# Cette table garde la priorité : C5 et RSI REBOND gardent leur étalon écrit.
 #   C5 : dernier trade réel, reproduit au chiffre près par Cowork le 10-09 à 20h34 — CMF +0.0018, CCI -62.5.
 #   RSI REBOND : le signal donné en exemple réel au ⑤ de `signaux_rsi_rebond` (programmes/MODULE_SIGNAL_RSI_REBOND.py,
 #     écrit et mesuré le 11-11-2026 sur le cours maître, relu par un relecteur neuf le même jour) : VINCI, RSI(14)
@@ -427,17 +431,19 @@ class SuiviDuSoir:
         return self.signal(serie)
 
 
-def fiches_du_soir(racine, B, mnemo):
+def fiches_du_soir(racine, B, mnemo, cours=None, lecture=None):
     """Lit les fiches suivies le soir, applique la GARDE DU SOIR, et range les fiches retenues par signal déclaré.
 
     ① RÔLE — Lire dans les fiches le signal (`signal_de_la_fiche`, par `fiche_suivie` du juge) et l'univers
-      (`mnemoniques_de_l_univers`), et les ranger en GROUPES : un groupe par signal déclaré (module, fonction, réglages).
+      (`mnemoniques_de_l_univers`, ou `valeurs_jouees` pour l'univers « composition du jour » depuis le 10-12-2026,
+      A-1372 cause 4), et les ranger en GROUPES : un groupe par signal déclaré (module, fonction, réglages).
       ET LA GARDE : une fiche que la porte d'entrée du juge (`porte_0`) refuse, ou dont le signal est refusé (module
       introuvable, qui ne se charge pas, fonction absente…), n'est pas suivie ; son refus est dit, et elle est MISE À
       PART sans empêcher les autres.
     ② CONTEXTE D'APPEL — `charger`, une fois par exécution.
     ③ ENTRÉE — `racine` : le dépôt · `B` : le juge des stratégies · `mnemo` : la table mnémonique → nom de valeur du
-      juge (`table_mnemoniques`).
+      juge (`table_mnemoniques`) · `cours`, `lecture` : les deux rendus de `lire_par_le_lecteur` (depuis le 10-12-2026),
+      passés tels quels à `fiche_suivie` ; None par défaut (une fiche « composition du jour » est alors refusée).
     ④ CONDITIONS D'ENTRÉE — Le registre des stratégies existe sous la racine (`chemin_du_registre`).
     ⑤ SORTIE — UNE valeur : un `SuiviDuSoir`. Exemple réel au 19-11-2026 : fiches C5E10-OBS-V1 et C5E10-QA-V1
       retenues, UN groupe (signal `signaux_c5etendu10`), univers des dix valeurs de C5E10-OBS-V1 dans son ordre,
@@ -494,7 +500,7 @@ def fiches_du_soir(racine, B, mnemo):
         ident = f.get("id") or "(sans identifiant)"
         # LE CRITÈRE DE REFUS VIT DANS LE JUGE, UNE FOIS (`fiche_suivie`) : le teneur des positions l'appelle aussi
         # (RELU Cowork ab8fc49f, LC-1, 11-11-2026 : les deux écritures divergeaient sur le référentiel).
-        sig, valeurs, motif = B.fiche_suivie(racine, f, mnemo)
+        sig, valeurs, motif = B.fiche_suivie(racine, f, mnemo, cours, lecture)
         if motif:
             refusees.append((ident, motif))
             continue
@@ -601,7 +607,9 @@ def charger(racine):
         print(f"CODE 2 — LECTURE DES COURS REFUSÉE OU IMPOSSIBLE : {type(e).__name__} : {e}. RIEN N'EST PUBLIÉ.")
         sys.exit(2)
     # LE SIGNAL ET L'UNIVERS VIENNENT DES FICHES, ET LA GARDE DU SOIR LES FILTRE (plan V7, bloc 9a, 10-11-2026).
-    suivi = fiches_du_soir(racine, B, mnemo)
+    # Les cours et la lecture passent à la garde (10-12-2026, A-1372 cause 4) : l'univers « composition du jour » s'y
+    # lit par le lecteur de la moulinette.
+    suivi = fiches_du_soir(racine, B, mnemo, cours, lecture)
     # LES INDICATEURS DU DÉTAIL ET DU DÉPARTAGE (A-925, 19-11-2026) : CMF(14) et CCI(14) par un seul module, chargé par
     # la fonction du juge (`charger_module`, R-708) — ils ne dépendent plus du module de signal de la fiche.
     try:
@@ -915,21 +923,89 @@ def _lisible(x, forme):
     return "—" if x is None else format(x, forme)
 
 
-def calibrer_le_groupe(cours, lecture, B, groupe):
+def reperes_de_la_declaration(racine, groupe, instant):
+    """Rend les REPÈRES DU SOIR des fiches d'un groupe, LUS TELS QUELS dans leurs déclarations datées ; jamais calculés.
+
+    ① RÔLE — Donner au calibrage le signal connu d'un module absent de `ETALONS` : le repère que la déclaration datée de
+      chaque fiche a figé à son écriture (case `repere_du_soir`, calculée par `DECLARER_UNE_STRATEGIE.repere_du_soir`).
+    ② CONTEXTE D'APPEL — `calibrer_le_groupe`, pour un groupe dont la clé n'est pas dans `ETALONS`.
+    ③ ENTRÉE — `racine` : le dépôt · `groupe` : un `GroupeDuSoir` · `instant` : l'heure de Paris du calcul (`datetime`
+      avec fuseau) ; la déclaration lue est la dernière écrite avant lui (`declaration_de_la_fiche` du contrat).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : (la liste des repères, un par fiche du groupe, chacun {nom, valeur, date, reglages}, nom =
+      l'identifiant de la fiche ; None) ou (None, le motif). Exemple mesuré le 10-12-2026 (épreuve E1) : fiche au module
+      RSI2 de Connors, univers AI,DG,MC,OR,SU → [{"nom": "NEUVE-SOIR-FIXE", "valeur": "AIR_LIQUIDE", "date":
+      "2026-07-09", "reglages": {…}}].
+      [rend: 2]
+    ⑥ TRAITEMENT — pour chaque fiche du groupe : ① sa déclaration datée ; absente → refus · ② sa case `repere_du_soir` :
+      vide (déclaration d'avant le 10-12-2026) ou « AUCUN — … » → refus, la raison recopiée · ③ JSON illisible, ou sans
+      `valeur`, `date` (AAAA-MM-JJ) et `reglages` (dictionnaire) → refus.
+    ⑦ UNITÉ — Une date AAAA-MM-JJ.
+    ⑧ POURQUOI — Décision de Jean-Luc du 10-12-2026 à 12h55 (BACKLOG A-1374 ; règle R-768) : le repère d'une stratégie
+      neuve est calculé UNE SEULE FOIS, à sa déclaration datée, sur le témoin du golden, et RANGÉ DANS CETTE
+      DÉCLARATION ; chaque soir il est LU tel quel et le module doit le retrouver ; jamais recalculé le soir ; une
+      déclaration sans repère met la stratégie à part, nommée. Ses mots : « 1 Pour toutes ces décisions, n'oublie pas de les renseigner partout. Il faut les renseigner de façon
+      autoportante et complète. »
+      (réponse à la question du Chat de 12h44 : « où ranger ce repère figé : 1. Dans la déclaration datée de la stratégie
+      (recommandé) · 2. Dans la fiche de la stratégie · 3. Dans un journal à part · 4. Attends »). Raison mesurée par le superviseur R-759 du 10-12-2026
+      (verdict « RUSTINE, À REPRENDRE » sur la pointe 76fe5c5c2, qui recalculait le repère chaque soir) : un module qui
+      charge MODULE_SIGNAL_RSI2_CONNORS.py par chemin, seuil modifié → repère passé du 2026-07-09 au 2026-07-08,
+      calibrage resté vert. Cause 5 du test d'arrivée (A-1372) : `ETALONS`, écrit dans le code, ne connaît que C5 et
+      RSI REBOND ; aucune ligne de code ne s'ajoute plus par stratégie (A-923).
+    ⑨ CE QUI CLOCHE — ① Une fiche sans repère met à part TOUT son groupe (le calibrage est par groupe), motif nommant
+      la fiche. ② Un code de module changé depuis la déclaration qui retrouve encore son repère passe le soir (comme
+      pour C5) ; le juge, lui, refuse son verdict (`lire_la_declaration`, empreinte recalculée) : le repère n'est pas
+      lié à l'empreinte du module, limite identique à celle de C5. ③ Une version déclinée porte le repère de sa mère
+      (recopié par `DECLARER_LES_VERSIONS`), avec les réglages de la mère : calibrage par module, réglages de l'étalon
+      (A-925).
+    ⑩ EFFET — Lit le fichier des déclarations.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import re as _re
+    import CONTRATS_DES_FICHIERS as _C
+    reperes = []
+    for ident, _u in groupe.fiches:
+        try:
+            d = _C.declaration_de_la_fiche(racine, ident, instant.isoformat(timespec="seconds"))
+        except (OSError, ValueError, KeyError) as e:
+            return None, "déclarations datées illisibles pour la fiche %s (%s)" % (ident, e)
+        if d is None:
+            return None, "la fiche %s n'a aucune déclaration datée, donc aucun repère du soir (A-1374)" % ident
+        texte = (d.get("repere_du_soir") or "").strip()
+        if not texte or not texte.startswith("{"):
+            return None, ("la déclaration de la fiche %s ne porte pas de repère du soir (A-1374) : %s"
+                          % (ident, texte or "case vide, déclaration d'avant le 10-12-2026"))
+        try:
+            r = json.loads(texte)
+        except ValueError as e:
+            return None, "repère du soir illisible dans la déclaration de la fiche %s (%s)" % (ident, e)
+        if (not isinstance(r, dict) or not isinstance(r.get("reglages"), dict) or not r.get("valeur")
+                or not _re.fullmatch(r"\d{4}-\d{2}-\d{2}", str(r.get("date")))):
+            return None, "repère du soir mal formé dans la déclaration de la fiche %s : %s" % (ident, texte[:120])
+        reperes.append({"nom": ident, "valeur": r["valeur"], "date": r["date"], "reglages": r["reglages"]})
+    return reperes, None
+
+
+def calibrer_le_groupe(cours, lecture, B, groupe, racine=None, instant=None):
     """Calibre UN groupe : retrouve le signal connu de son module, avec les réglages de l'étalon.
 
     ① RÔLE — Le calibrage PAR MODULE (A-925, 19-11-2026) : avant de publier les signaux d'un groupe, reproduire le
       signal connu de son module ; un groupe qui ne se calibre pas est mis à part par l'appelant, sans arrêter les autres.
     ② CONTEXTE D'APPEL — `main`, une fois par groupe, avant la détection du jour.
-    ③ ENTRÉE — `cours`, `lecture` : le rendu de `charger` · `B` : le juge des stratégies · `groupe` : un `GroupeDuSoir`.
+    ③ ENTRÉE — `cours`, `lecture` : le rendu de `charger` · `B` : le juge des stratégies · `groupe` : un `GroupeDuSoir`
+      · `racine` : le dépôt, ou None (depuis le 10-12-2026) ; sans lui, les repères des déclarations ne sont pas lus
+      (le comportement d'avant) · `instant` : l'heure de Paris du calcul, maintenant par défaut.
     ④ CONDITIONS D'ENTRÉE — `groupe.signal` porte `fonction`, `module`, `chemin` (un `SignalNomme` du juge).
     ⑤ SORTIE — DEUX valeurs : (le dictionnaire du calibrage {valeur, date, cmf, cci, verdict « OK »}, None) s'il
-      réussit ; (None, le motif) sinon — « CALIBRAGE IMPOSSIBLE … » (aucun étalon pour la clé du module) ou
-      « CALIBRAGE EN ÉCHEC … » (signal connu non retrouvé). Exemple réel (cours maître du 19-11-2026) : groupe RSI
-      REBOND → VINCI 2025-04-08, `cmf` et `cci` à None (le module RSI n'en rend pas).
+      réussit ; (None, le motif) sinon — « CALIBRAGE IMPOSSIBLE … » (aucun étalon pour la clé du module, ni écrit ni
+      calculable ; la raison suit « — ») ou « CALIBRAGE EN ÉCHEC … » (signal connu non retrouvé). Exemple réel (cours
+      maître du 19-11-2026) : groupe RSI REBOND → VINCI 2025-04-08, `cmf` et `cci` à None (le module RSI n'en rend pas).
       Pose aussi `groupe.etalon` et `groupe.calibrage` quand il réussit.
       [rend: 2]
-    ⑥ TRAITEMENT — ① chercher l'étalon sous `cle_d_etalon` · ② construire, par la classe du juge (`SignalNomme`), le
+    ⑥ TRAITEMENT — ① chercher l'étalon sous `cle_d_etalon` dans `ETALONS` ; à défaut, et si `racine` est donnée, LIRE
+      les repères des déclarations datées des fiches (`reperes_de_la_declaration`) — JAMAIS les recalculer ; chaque
+      repère autre que le premier doit être retrouvé (sinon « CALIBRAGE EN ÉCHEC ») · ② pour le premier, construire, par la classe du juge (`SignalNomme`), le
       même signal que celui du groupe mais AVEC LES RÉGLAGES DE L'ÉTALON · ③ le jouer sur la valeur de l'étalon,
       bornée à sa date (`signaux_sur`, sans traverser un trou) · ④ exiger un signal à la date.
     ⑦ UNITÉ — Le CMF et le CCI sans unité ; une date AAAA-MM-JJ.
@@ -937,6 +1013,9 @@ def calibrer_le_groupe(cours, lecture, B, groupe):
       MODULE (son code et la lecture des cours), pas les réglages d'une fiche : il se fait avec les réglages sous
       lesquels le signal est connu. Jusqu'au 19-11-2026, il ne se faisait que pour le signal de la PREMIÈRE fiche, et
       un étalon rangé sous la déclaration complète interdisait tout autre module (inventaire du 19-11-2026, A-925).
+      Depuis le 10-12-2026 (A-1372 cause 5 ; décision de Jean-Luc A-1374 ; règle R-768), l'étalon d'un module absent
+      de `ETALONS` est le REPÈRE DU SOIR que la déclaration datée de chaque fiche a figé, lu tel quel : recalculé chaque
+      soir, il glissait en silence (superviseur R-759 du 10-12-2026 : 2026-07-09 → 2026-07-08, calibrage resté vert).
     ⑨ CE QUI CLOCHE — ① Une fiche du même module avec d'autres réglages passe le calibrage du module sans que SES
       réglages soient éprouvés sur un signal connu. ② Le calibrage d'un module qui ne rend ni CMF ni CCI (RSI) les écrit à None :
       le calibrage ne prouve alors que la date du signal connu, pas la valeur de l'indicateur.
@@ -947,6 +1026,20 @@ def calibrer_le_groupe(cours, lecture, B, groupe):
     """
     cle = cle_d_etalon(groupe.signal)
     etalon = ETALONS.get(cle)
+    if etalon is None and racine is not None:
+        reperes, pourquoi = reperes_de_la_declaration(racine, groupe, instant or datetime.now(PARIS))
+        if reperes is None:
+            return None, "CALIBRAGE IMPOSSIBLE : aucun signal connu pour le module %s — %s" % (cle, pourquoi)
+        # CHAQUE REPÈRE AUTRE QUE LE PREMIER DOIT AUSSI ÊTRE RETROUVÉ (une fiche, un repère, A-1374).
+        for autre in reperes[1:]:
+            s_a = B.SignalNomme(groupe.signal.fonction, autre["reglages"], "%s · repère de %s" % (cle, autre["nom"]),
+                                groupe.signal.module, groupe.signal.chemin)
+            serie_a, sig_a = signaux_sur(cours, lecture, B, s_a, autre["valeur"], autre["date"])
+            if not [x for x in sig_a if serie_a and serie_a[x["i"]]["date"] == autre["date"]]:
+                return None, ("CALIBRAGE EN ÉCHEC : le repère %s du %s de la fiche %s n'est pas retrouvé (module %s)"
+                              % (autre["valeur"], autre["date"], autre["nom"], cle))
+        etalon = reperes[0]
+        print(f"  repère du soir LU dans la déclaration datée — {cle} : {etalon['valeur']} {etalon['date']}")
     if etalon is None:
         return None, "CALIBRAGE IMPOSSIBLE : aucun signal connu pour le module %s" % cle
     s0 = groupe.signal
@@ -986,7 +1079,8 @@ def main():
     ⑥ TRAITEMENT — ① charger juge des stratégies, cours (par le lecteur unique) et fiches
       suivies (signal, univers, garde) ; SI LA GARDE DU SOIR A MORDU, publier la séance sans
       signal par `publier_la_garde`, qui ne revient pas (11-11-2026, A-706) · ② **CALIBRER CHAQUE GROUPE
-      (`calibrer_le_groupe`, étalon rangé par module dans `ETALONS`, depuis le 19-11-2026, A-925) : un groupe qui ne
+      (`calibrer_le_groupe`, étalon rangé par module dans `ETALONS`, depuis le 19-11-2026, A-925, ou repère du soir
+      lu tel quel dans la déclaration datée, depuis le 10-12-2026, A-1374) : un groupe qui ne
       se calibre pas est mis à part, ses fiches nommées ; s arrêter si AUCUN ne se calibre** · ③ trouver la dernière
       séance, tous univers confondus · ④ relever les signaux de cette séance, groupe par groupe
       (`signaux_de_la_seance` : chaque signal avec ses fiches, sans traverser un trou, refusés hors du CAC 40 ; un
@@ -1005,7 +1099,8 @@ def main():
       **Et le format déclaré dans `programmes/CONTRATS_DES_FICHIERS.py` tranche AVANT l écriture** : le 12-09-2026, ce programme
       écrivait « date » quand le pas suivant attendait « date_signal ».
       **Aucun des deux n avait tort — ils n avaient rien en commun.**
-    ⑨ CE QUI CLOCHE — **Les étalons du calibrage sont figés dans le programme.** Si la
+    ⑨ CE QUI CLOCHE — **Les étalons de C5 et RSI REBOND sont figés dans le programme** (ceux des autres modules sont les
+      repères figés dans leurs déclarations datées depuis le 10-12-2026, A-1374). Si la
       séance qu un étalon désigne disparaissait des cours, le calibrage de son module échouerait et
       ses fiches seraient mises à part (rien publié s il était le seul) — ce qui est le bon comportement, mais la cause
       afficherait « signal connu non retrouvé », **qui se lit comme un défaut du
@@ -1077,7 +1172,7 @@ def main():
     motifs_du_calibrage = []
     for g in list(mod.groupes):
         try:
-            calib, motif = calibrer_le_groupe(cours, lecture, B, g)
+            calib, motif = calibrer_le_groupe(cours, lecture, B, g, racine, maintenant)
         except Exception as e:
             calib, motif = None, "CALIBRAGE EN ÉCHEC : le signal du module lève : %s : %s" % (type(e).__name__, e)
         if calib is None:

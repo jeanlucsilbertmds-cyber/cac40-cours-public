@@ -4,13 +4,22 @@
 mesure des rendements passés ou fictifs, aucun ordre réel n'est jamais passé.
 
 LE SENS EN TÊTE — Décision de Jean-Luc du 02-12-2026 à 13h43 (BACKLOG A-1152, « Oui, prends la façon publiée ») : au
-contrôle 1 du juge (R-505 v2, étape 5), le Sharpe dégonflé de Bailey et López de Prado (2014) prend V = la variance des
-Sharpe d'ensemble des GROUPES de versions semblables, et N = le NOMBRE DE GROUPES. Le calcul vit à UN SEUL endroit
+contrôle 1 du juge (R-505 v2, étape 5), le Sharpe dégonflé de Bailey et López de Prado (2014) prend N = le NOMBRE DE
+GROUPES de versions semblables. DEPUIS LA DÉCISION DE JEAN-LUC DU 10-12-2026 À 20h32 (BACKLOG A-1385, « 1 et documente
+absolument en autoportant ») : V, la variance des Sharpe essayés (« le niveau de la chance »), n'est plus mesurée sur
+les groupes envoyés — elle vaut 1/(T − 1), la variance du Sharpe sous le pur hasard (Lo 2002), T = nombre de séances
+jugées ; le refus « moins de deux Sharpe de groupe définis… V n'existe pas », qui rendait le contrôle INCONNU, a
+disparu par construction (E1f, E1i ; sabotages S2, S25, S26). Le calcul vit à UN SEUL endroit
 (`MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes`, groupes formés par
 `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.grouper_les_versions_semblables`, mesureur du juge
 `MODULE_JUGEMENT.mesurer_le_sharpe_degonfle_par_groupes`). Ces épreuves prouvent qu'il est juste, qu'il REPRODUIT AU BIT
-PRÈS la variante « dsr_auteurs » du banc B1 (programmes/BANC_DES_STRATEGIES_SIMULEES.py, résultats
-etudes/R505_V2/preuves/B1/T0.txt à T3.txt), et que chaque sabotage les fait rougir.
+PRÈS le calcul « à la façon des auteurs » que fait le banc (programmes/BANC_DES_STRATEGIES_SIMULEES.py,
+`_jouer_une_idee` : N = nombre de groupes des versions envoyées, celui qui donne « n_auteurs »), et l'état publié par B1
+dans sa colonne historique « dsr_auteurs » (etudes/R505_V2/preuves/B1/T0.txt à T3.txt, écrits avant que la colonne
+devienne une copie d'A-1239), et que chaque sabotage les fait rougir. Depuis le 11-12-2026 (A-1395, décision de
+Jean-Luc à 13h00), le banc n'écrit plus de colonne « dsr_auteurs » : c'était une copie de « dsr_a1239 », et la sonde
+d'E2 la lisait — E2 comparait donc le calcul des auteurs à une copie du calcul A-1239. La sonde lit désormais le
+résultat du calcul des auteurs lui-même, avant que la variable soit réécrasée — E12 le prouve (sabotage S29).
 
 ① RÔLE — Éprouver le calcul du contrôle 1 à la façon des auteurs.
 ② CONTEXTE D'APPEL — À la main ou par GitHub (code « ShB1 » de tests/LANCEMENT_DES_EPREUVES.json) :
@@ -29,7 +38,7 @@ etudes/R505_V2/preuves/B1/T0.txt à T3.txt), et que chaque sabotage les fait rou
   (donnée manquante, ancre de sabotage introuvable, option inconnue — R-734).
 ⑥ TRAITEMENT — E1 calcul sur un cas écrit à la main, confronté à un calcul indépendant (module statistics) · E2
   reproduction du banc : le banc est rejoué tel quel, avec deux SONDES posées en mémoire (jamais sur le disque) qui
-  relèvent ses groupes, ses séries et sa probabilité « dsr_auteurs » ; on refait groupes et probabilité par le calcul
+  relèvent ses groupes, ses séries et la probabilité de son calcul des auteurs (avant le réécrasement par A-1239) ; on refait groupes et probabilité par le calcul
   unique, et l'on exige l'égalité EXACTE avec le banc et l'état publié dans T*.txt · E3 cas réel (cours de
   donnees/cours_maitre.csv, 2025-2026, achat-conservation de cinq valeurs, l'une en deux versions) · E4 le seuil est
   LU dans le fichier des seuils (0,05 → PASSE, 0,01 → BLOQUE pour 1 − p = 0,03) · E5 la grille confronte à k les
@@ -37,14 +46,19 @@ etudes/R505_V2/preuves/B1/T0.txt à T3.txt), et que chaque sabotage les fait rou
   versions envoyées au juge : groupes partiels ou version comptée deux fois → refus, INCONNU à la grille · E7 (lot
   SHFIX, défaut SH-1) les groupes sont formés par ONC, l'algorithme des auteurs : familles fictives retrouvées, une
   version « pont » ne les fusionne pas (l'ancien regroupement, refait dans l'épreuve, les fusionne : cas calibré) ·
-  E1c, E1h et E3b (lot SHFIX, défaut SH-3) : la série d'un groupe est agrégée en inverse des variances · E8 (lot
+  E1c, E1h et E3c (lot SHFIX, défaut SH-3) : la série d'un groupe est agrégée en inverse des variances · E8 (lot
   ONC) l'écriture accélérée d'ONC rend les mêmes nombres au bit près que celle du lot SHFIX (anciennes écritures
   recopiées comme témoins, empreintes de quatre cas fixes ; E8e, réparation BaremeFrais du 02-12-2026 : `carres` à
   plusieurs tranches dont une partielle) · E9 (lot ONC) le plafond est lu à un seul endroit
   (ONC_PLAFOND_DES_GROUPES) ; (lot ONC-REPLI, 09-12-2026) le contrôle des deux plafonds est RETIRÉ : un jeu
   « instable » rend la partition d'ONC, ONC qui lève ou qui rend au moins plafond − 1 groupes passe au repli
   Bonferroni (chaque version seule), jamais d'erreur, la méthode toujours dite · E10 (lot ONC-REPLI) la méthode et sa
-  raison montent jusqu'au détail du contrôle 1 de la grille ; une méthode fausse ou un repli muet → INCONNU.
+  raison montent jusqu'au détail du contrôle 1 de la grille ; une méthode fausse ou un repli muet → INCONNU · E11
+  (A-1385, points du superviseur R-759 du 10-12-2026) T, qui fait V = 1/(T − 1), est la longueur de la série jugée :
+  une série de groupe d'une autre longueur → refus nommé (sabotage S27) ; T jamais pris sur une série de groupe (S28) ·
+  E12 (défaut D2 du RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) la sonde relève le calcul des auteurs sur une idée B2
+  FABRIQUÉE où les deux N diffèrent (4 contre 3) ; sabotage S29 : la sonde remise après le réécrasement par A-1239,
+  qu'E2 ne voit pas (N égaux sur B1 → probabilités égales au bit depuis A-1385).
 ⑦ UNITÉ — Rendements : fractions par séance ; Sharpe par séance ; probabilités : fractions.
 ⑧ POURQUOI — R-731 et R-740 : une épreuve par propriété, un cas réel (R-732), des sabotages qui doivent rougir.
 ⑨ CE QUI CLOCHE — ① MESURÉ : dans les 320 idées de B1, chaque idée forme UN SEUL groupe ; E2 n'éprouve donc que le
@@ -67,6 +81,10 @@ import tempfile
 import types
 
 IDEE_LOCALE = 20550202        # l'idée de B1 la plus courte qui porte des PASSE et des BLOQUE (25 s au banc)
+# E12 (défaut D2 du RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : une idée du banc B2 dans un monde RÉDUIT, où le N des
+# auteurs et le N d'A-1239 DIFFÈRENT (mesuré le 11-12-2026 : 124 versions jugées, toutes à n_auteurs 4 / n_a1239 3,
+# 51 s) ; la même que IDEE_REDUITE de tests/EPREUVES_DU_BANC_B2_A_PLUSIEURS_GROUPES_Mer_02-12-2026.py
+IDEE_A_N_DIFFERENTS = (20261203, 0.6, 0.0)   # graine, talent, dérive
 B1 = "etudes/R505_V2/preuves/B1"
 SEUILS = "donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv"
 
@@ -76,18 +94,43 @@ SONDES = [
      '            _SONDE.append(("groupes", L, list(env), groupes, {i: list(par_version[i]["r30"]) for i in env},\n'
      '                           {i: list(gains70[i]) for i in env}, None))\n'),   # réunion 3 : le banc groupe par ONC,
     # sans jours en position (décision du Chat de 21h33) ; la place reste, jamais lue par E2
-    ('                j["dsr_auteurs"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]\n'
-     '                                                               else "BLOQUE")\n',
-     '                _SONDE.append(("dsr", L, i, None if m is None else m["sharpe_degonfle"], j["dsr_auteurs"]))\n'),
+    # A-1395 (11-12-2026) : la sonde est posée JUSTE APRÈS le calcul des auteurs (celui qui donne « n_auteurs »), avant
+    # que `m` soit réécrasé par le calcul A-1239. Avant, elle lisait la colonne « dsr_auteurs », qui était une COPIE de
+    # « dsr_a1239 » (m réécrasé) — colonne retirée ce jour ; l'état est calculé ici, au seuil du banc.
+    ('                j["n_auteurs"] = None if m is None else m["nombre_d_essais"]\n',
+     '                _SONDE.append(("dsr", L, i, None if m is None else m["sharpe_degonfle"], "INCONNU" if m is None else '
+     '("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"] else "BLOQUE")))\n'),
 ]
 
 # LES SABOTAGES : (fichier, texte exact, remplacement, rejouer E2 ?). Chacun doit faire rougir au moins un cas.
 SABOTAGES = {
     "S1_N_egal_k_remis": ("programmes/MODULE_SHARPE_DEGONFLE.py", "    ng = len(groupes)\n",
                           "    ng = sum(len(g) for g in groupes)\n", True),
-    "S2_V_sur_toutes_les_versions": ("programmes/MODULE_SHARPE_DEGONFLE.py",
-                                     "    sharpes = [sharpe_d_un_groupe(g) for g in groupes]\n",
-                                     "    sharpes = [sharpe_d_un_groupe([s]) for g in groupes for s in g]\n", False),
+    # A-1385 (10-12-2026) : l'ancien S2 (« V sur toutes les versions » au lieu des groupes) n'a plus d'objet — V ne se
+    # mesure plus sur aucune liste de Sharpe ; son ancre (« sharpes = [sharpe_d_un_groupe(g) for g in groupes] »)
+    # n'existait d'ailleurs plus depuis le lot R3B, ce qui faisait rendre 2 à « --saboter » (ANCRE MANQUANTE). Les trois
+    # gardes d'A-1385 ont chacune leur sabotage : V remesurée sur les groupes, V = 1/T au lieu de 1/(T − 1), le refus
+    # « moins de deux Sharpe » remis.
+    "S2_V_remesuree_sur_les_groupes": ("programmes/MODULE_SHARPE_DEGONFLE.py",
+                                       "        v = variance_des_sharpe_du_hasard(m[\"n_observations\"])\n",
+                                       "        v = (lambda s: sum((x - sum(s) / len(s)) ** 2 for x in s) / (len(s) - 1))("
+                                       "[x for x in sharpes if x is not None])\n", False),
+    "S25_V_sur_T_au_lieu_de_T_moins_1": ("programmes/MODULE_SHARPE_DEGONFLE.py",
+                                         "    return 1.0 / (n_observations - 1)\n", "    return 1.0 / n_observations\n",
+                                         False),
+    "S26_refus_moins_de_deux_remis": ("programmes/MODULE_SHARPE_DEGONFLE.py",
+                                      "        m = moments_des_rendements(rendements)\n",
+                                      "        if len([x for x in sharpes if x is not None]) < 2:\n"
+                                      "            raise ValueError(\"moins de deux Sharpe de groupe définis : V n'existe pas\")\n"
+                                      "        m = moments_des_rendements(rendements)\n", False),
+    # A-1385, points du superviseur R-759 du 10-12-2026 : la vérification des longueurs retirée (E11a, E11b rougissent),
+    # puis T pris sur une série de groupe au lieu de la série jugée (E11c rougit : sans série de groupe, pas de T)
+    "S27_longueurs_non_verifiees": ("programmes/MODULE_SHARPE_DEGONFLE.py",
+                                    "    if raison_longueurs:\n        raise ValueError(raison_longueurs)\n", "", False),
+    "S28_T_pris_sur_une_serie_de_groupe": ("programmes/MODULE_SHARPE_DEGONFLE.py",
+                                           "        v = variance_des_sharpe_du_hasard(m[\"n_observations\"])\n",
+                                           "        v = variance_des_sharpe_du_hasard(len(next(s for g in groupes for s in g)))\n",
+                                           False),
     "S3_tout_en_un_groupe": ("programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
                              "        trouves = _onc(R, plafond, rng)\n",
                              "        trouves = [list(range(len(vivantes)))]\n", False),
@@ -104,13 +147,43 @@ SABOTAGES = {
     "S17_banc_hors_ONC": ("programmes/BANC_DES_STRATEGIES_SIMULEES.py",
                           "            groupes = CE.grouper_les_versions_semblables(env, gains70, None)   # ONC, plafond du juge\n",
                           "            groupes = [sorted(env)]\n", True),
+    # défaut D2 (RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : la ligne « n_auteurs », ancre de la sonde, remise APRÈS
+    # le réécrasement de `m` par le calcul A-1239 — la sonde relève alors la probabilité d'A-1239 (l'ancien défaut
+    # PC-3). E2 reste vert (N égaux sur B1, A-1385 : probabilités égales au bit) ; E12, à N différents, doit rougir.
+    "S29_sonde_apres_le_reecrasement_A1239": (
+        "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+        '                j["n_auteurs"] = None if m is None else m["nombre_d_essais"]\n'
+        '                # A-1239 : N sur toutes les versions jouées, les membres non envoyés comptés sans série ; V = 1/(T − 1)\n'
+        '                # (A-1385), qui ne dépend plus des séries des groupes\n'
+        '                if groupes_tous is None:\n'
+        '                    m = None\n'
+        '                else:\n'
+        '                    _e = set(env)\n'
+        '                    m, r = J.mesurer_le_sharpe_degonfle_par_groupes(\n'
+        '                        pv["r30"], [[par_version[x]["r30"] for x in g if x in _e] for g in groupes_tous],\n'
+        '                        versions_envoyees=N, membres_sans_serie=[sum(1 for x in g if x not in _e) for g in groupes_tous])\n'
+        '                j[N_DU_CALCUL[CALCUL_EN_VIGUEUR]] = None if m is None else m["nombre_d_essais"]   # « n_a1239 »\n',
+        '                # A-1239 : N sur toutes les versions jouées, les membres non envoyés comptés sans série ; V = 1/(T − 1)\n'
+        '                # (A-1385), qui ne dépend plus des séries des groupes\n'
+        '                if groupes_tous is None:\n'
+        '                    m = None\n'
+        '                else:\n'
+        '                    _e = set(env)\n'
+        '                    m, r = J.mesurer_le_sharpe_degonfle_par_groupes(\n'
+        '                        pv["r30"], [[par_version[x]["r30"] for x in g if x in _e] for g in groupes_tous],\n'
+        '                        versions_envoyees=N, membres_sans_serie=[sum(1 for x in g if x not in _e) for g in groupes_tous])\n'
+        '                j[N_DU_CALCUL[CALCUL_EN_VIGUEUR]] = None if m is None else m["nombre_d_essais"]   # « n_a1239 »\n'
+        '                j["n_auteurs"] = None if m is None else m["nombre_d_essais"]\n',
+        True),
     "S7_groupes_partiels_acceptes": ("programmes/MODULE_SHARPE_DEGONFLE.py", "    if couvertes != versions_envoyees:\n",
                                      "    if False:\n", False),
+    # ancre recalée le 10-12-2026 (A-1385) : depuis le lot R3B (03-12-2026, d769f6afe) l'appel du mesureur porte
+    # « versions_envoyees=versions_envoyees, » suivi de membres_sans_serie ; l'ancienne ancre (« …)\n ») n'existait
+    # plus et « --saboter » s'arrêtait là (ANCRE MANQUANTE, code 2), sans jouer S9 à S24. Le sabotage est le même :
+    # le mesureur transmet le nombre de séries reçues au lieu du compte des versions envoyées.
     "S8_compte_non_transmis": ("programmes/MODULE_JUGEMENT.py",
-                               "                                                                     "
-                               "versions_envoyees=versions_envoyees)\n",
-                               "                                                                     "
-                               "versions_envoyees=sum(len(g) for g in series_par_groupe))\n", False),
+                               "versions_envoyees=versions_envoyees,\n",
+                               "versions_envoyees=sum(len(g) for g in series_par_groupe),\n", False),
     # lot SHFIX (défaut SH-1) : ONC privé du choix de K (K = 2 toujours). La « distance des distances » et la reprise
     # des groupes faibles n'ont PAS de sabotage qui morde (silhouette sur 1 − R au lieu de la distance des distances :
     # resté vert le 02-12-2026) : dit dans la note, passe ④.
@@ -222,9 +295,11 @@ def etat(p, seuil):
 def e1(SD, J):
     """E1 — Le calcul par groupes est juste sur un cas écrit à la main.
     ① RÔLE — exactitude · ② CONTEXTE D'APPEL — `suite_rapide` · ③ ENTRÉE — SD, J · ④ — · ⑤ SORTIE — aucune
-    [rend: 0] · ⑥ TRAITEMENT — cinq versions en trois groupes ; Sharpe de groupe et V refaits par `statistics` ; la
-    formule de `SD.sharpe_degonfle` (calibrée sur l'article par ailleurs) reçoit N = 3 et ce V · ⑦ — · ⑧ — R-731 ·
-    ⑨ — — · ⑩ — imprime · ⑪ — rend. [sort: non]"""
+    [rend: 0] · ⑥ TRAITEMENT — cinq versions en trois groupes ; Sharpe de groupe refaits par `statistics` ; la
+    formule de `SD.sharpe_degonfle` (calibrée sur l'article par ailleurs) reçoit N = 3 et V = 1/(T − 1) = 1/11, écrit
+    ici à la main (A-1385, Jean-Luc 10-12-2026 à 20h32 : V théorique du pur hasard, Lo 2002) ; E1d, E1f et E1i
+    éprouvent qu'aucune série de groupe n'entre dans V et que le refus « moins de deux Sharpe » a disparu ·
+    ⑦ — · ⑧ — R-731 · ⑨ — — · ⑩ — imprime · ⑪ — rend. [sort: non]"""
     a = [0.012, -0.004, 0.009, 0.001, -0.007, 0.015, 0.003, -0.002, 0.008, 0.004, -0.001, 0.006]
     b = [0.010, -0.002, 0.007, 0.002, -0.006, 0.012, 0.004, -0.003, 0.006, 0.005, 0.000, 0.004]
     c = [-0.003, 0.005, -0.001, 0.004, 0.002, -0.006, 0.001, 0.003, -0.002, 0.000, 0.005, -0.004]
@@ -250,31 +325,53 @@ def e1(SD, J):
         return statistics.mean(moy) / statistics.stdev(moy)
     shs = [sh_ref(g) for g in groupes]
     mo = SD.moments_des_rendements(a)
-    ref = SD.sharpe_degonfle(mo["sharpe"], 3, statistics.variance(shs), mo["n_observations"], mo["asymetrie"],
+    v_hasard = 1.0 / 11        # A-1385 : V = 1/(T − 1), T = 12 séances jugées (la série a), écrit à la main
+    ref = SD.sharpe_degonfle(mo["sharpe"], 3, v_hasard, mo["n_observations"], mo["asymetrie"],
                              mo["aplatissement"])["probabilite"]
     r = SD.sharpe_degonfle_par_groupes(a, groupes, versions_envoyees=5)
     ok("E1a N = nombre de groupes (3), versions couvertes = 5",
        r["nombre_d_essais"] == 3 and r["nombre_de_groupes"] == 3 and r["versions_couvertes"] == 5,
        (r["nombre_d_essais"], r["versions_couvertes"]))
-    ok("E1b probabilité = calcul indépendant (statistics), à 1e-12", abs(r["probabilite"] - ref) < 1e-12,
-       (r["probabilite"], ref))
+    ok("E1b probabilité = calcul indépendant (V = 1/11 écrit à la main, A-1385), à 1e-12, et V rendue = 1/11",
+       abs(r["probabilite"] - ref) < 1e-12 and r["variance_des_sharpe"] == v_hasard, (r["probabilite"], ref,
+                                                                                         r["variance_des_sharpe"]))
     ok("E1c Sharpe de chaque groupe = calcul indépendant, à 1e-12",
        all(abs(x - y) < 1e-12 for x, y in zip(r["sharpes_des_groupes"], shs)), (r["sharpes_des_groupes"], shs))
     ok("E1h le cas distingue l'inverse des variances de la moyenne simple (groupes [a, b] et [d, e])",
        abs(sh_ref(groupes[0]) - sh_simple(groupes[0])) > 1e-6 and abs(sh_ref(groupes[2]) - sh_simple(groupes[2])) > 1e-6,
        (sh_ref(groupes[0]), sh_simple(groupes[0])))
-    toutes = statistics.variance([sh_ref([s]) for g in groupes for s in g])
-    ref_toutes = SD.sharpe_degonfle(mo["sharpe"], 3, toutes, mo["n_observations"], mo["asymetrie"],
-                                    mo["aplatissement"])["probabilite"]
-    ok("E1d V sur les groupes ≠ V sur toutes les versions (le cas distingue les deux façons)",
-       abs(ref_toutes - ref) > 1e-6, (ref, ref_toutes))
+    # A-1385 : l'ancien E1d (« V sur les groupes ≠ V sur toutes les versions ») n'a plus d'objet. À sa place : le cas
+    # DISTINGUE la V théorique de la V mesurée sur les groupes (sinon E1b ne verrait pas une V remesurée, sabotage S2),
+    # et changer les séries des groupes, à N égal, ne change pas la probabilité (aucune série de groupe n'entre dans V).
+    mesuree = statistics.variance(shs)
+    ref_mesuree = SD.sharpe_degonfle(mo["sharpe"], 3, mesuree, mo["n_observations"], mo["asymetrie"],
+                                     mo["aplatissement"])["probabilite"]
+    autres = SD.sharpe_degonfle_par_groupes(a, [[c], [d, e], [b, [x * 3 for x in c]]], versions_envoyees=5)
+    ok("E1d V ne vient d'aucun groupe : le cas distingue V théorique et V mesurée, et d'autres groupes (N = 3) "
+       "rendent la même probabilité au bit", abs(ref_mesuree - ref) > 1e-6 and autres["probabilite"] == r["probabilite"],
+       (ref, ref_mesuree, autres["probabilite"]))
     un = SD.sharpe_degonfle_par_groupes(a, [[a, b, c, d, e]], versions_envoyees=5)
     ok("E1e un seul groupe → N = 1, identique au Sharpe probabiliste de seuil zéro (au bit près)",
        un["nombre_d_essais"] == 1 and un["probabilite"] == SD.sharpe_degonfle_d_une_serie(a, 1, [])["probabilite"],
        un["probabilite"])
+    # A-1385 : ce cas rendait « moins de deux Sharpe de groupe définis… V n'existe pas » → INCONNU ; il est mesuré.
     m, raison = J.mesurer_le_sharpe_degonfle_par_groupes(a, [[a], [[0.001] * 12]], versions_envoyees=2)
-    ok("E1f deux groupes dont un sans Sharpe (écart-type nul) → mesure None et raison, jamais un nombre",
-       m is None and "moins de deux Sharpe" in raison, raison)
+    ref2 = SD.sharpe_degonfle(mo["sharpe"], 2, v_hasard, mo["n_observations"], mo["asymetrie"],
+                              mo["aplatissement"])["probabilite"]
+    ok("E1f deux groupes dont un sans Sharpe (écart-type nul) → MESURÉ (A-1385 : le refus « moins de deux Sharpe » a "
+       "disparu), N = 2, V = 1/11", m is not None and raison == "" and m["nombre_d_essais"] == 2
+       and abs(m["sharpe_degonfle"] - ref2) < 1e-12 and m["variance_des_sharpe"] == v_hasard, (raison, ref2,
+                                                                                              (m or {}).get("sharpe_degonfle")))
+    # A-1385, le cas du défaut (/tmp/c1_repro/repro.py en petit) : UNE famille envoyée (2 versions dans le groupe 1),
+    # 3 groupes ONC sur toutes les versions jouées (N = 3), les groupes 2 et 3 sans aucune série des 30 % (versions
+    # jouées non envoyées) → un seul Sharpe de groupe défini ; avant : INCONNU quelle que soit la qualité
+    m, raison = J.mesurer_le_sharpe_degonfle_par_groupes(a, [[a, b], [], []], versions_envoyees=42,
+                                                        membres_sans_serie=[0, 20, 20])
+    ref3 = SD.sharpe_degonfle(mo["sharpe"], 3, v_hasard, mo["n_observations"], mo["asymetrie"],
+                              mo["aplatissement"])["probabilite"]
+    ok("E1i une seule famille envoyée, N = 3 (deux groupes sans série) → MESURÉ, N = 3, V = 1/11, jamais INCONNU",
+       m is not None and raison == "" and m["nombre_d_essais"] == 3 and m["versions_couvertes"] == 42
+       and abs(m["sharpe_degonfle"] - ref3) < 1e-12, (raison, ref3, (m or {}).get("sharpe_degonfle")))
     m, raison = J.mesurer_le_sharpe_degonfle_par_groupes(a, groupes, versions_envoyees=5)
     ok("E1g le mesureur du juge porte les champs du contrat (sharpe_degonfle, nombre_d_essais, versions_couvertes)",
        m is not None and m["sharpe_degonfle"] == r["probabilite"] and m["nombre_d_essais"] == 3
@@ -324,9 +421,9 @@ def e6(SD, J):
     ok("E6e compte booléen, nul ou non entier → refus", all(y is not None for y in x), x)
     g = [[a, b], [c, d], [e, f]]
     r = SD.sharpe_degonfle_par_groupes(a, g, versions_envoyees=6)
-    shs = [SD.sharpe_d_un_groupe(x) for x in g]
-    ref = SD.sharpe_degonfle_d_une_serie(a, 3, shs)["probabilite"]
-    ok("E6f groupes complets → probabilité identique au bit au calcul d'avant le lot (N = 3, V des 3 groupes), "
+    mo = SD.moments_des_rendements(a)
+    ref = SD.sharpe_degonfle(mo["sharpe"], 3, 1.0 / 11, 12, mo["asymetrie"], mo["aplatissement"])["probabilite"]
+    ok("E6f groupes complets → probabilité identique au bit au calcul direct (N = 3, V = 1/(T − 1) = 1/11, A-1385), "
        "versions envoyées recopiées", r["probabilite"] == ref and r["versions_envoyees"] == 6
        and r["versions_couvertes"] == 6, (r["probabilite"], ref))
     t = {"sharpe_degonfle_risque_maximum": {"valeur": "0,05", "sens": "", "source": "E6"}}
@@ -694,6 +791,53 @@ def e9(CE):
        CT.METHODES_DU_NOMBRE_D_ESSAIS)
 
 
+# ── E11 : la source de T (A-1385, points du superviseur R-759 du 10-12-2026) ───────────────────────────────────────
+def e11(SD, J):
+    """E11 — T, qui fait V = 1/(T − 1), est la longueur de la série JUGÉE, et chaque série de groupe a cette longueur.
+    ① RÔLE — éprouver `MODULE_SHARPE_DEGONFLE.raison_contre_les_longueurs_des_series` et la source de T ·
+    ② CONTEXTE D'APPEL — `suite_rapide` · ③ ENTRÉE — SD, J · ④ CONDITIONS D'ENTRÉE — — · ⑤ SORTIE — aucune
+    [rend: 0] · ⑥ TRAITEMENT — (a) série jugée de 12 séances, une série du groupe 2 de 11 → refus du calcul, la raison
+    nomme T = 12 et « groupe 2 : 11 » · (b) le même cas au mesureur du juge → mesure None et la raison des longueurs,
+    jamais un INCONNU muet · (c) deux groupes SANS aucune série (versions jouées non envoyées), N = 2 → V = 1/11 =
+    1/(T − 1), T pris sur la série jugée, probabilité identique au bit au calcul direct ; chaque cas qui plante est un
+    ROUGE dit · ⑦ UNITÉ — fractions par séance ; T en séances · ⑧ POURQUOI — A-1385 (décision de Jean-Luc du
+    10-12-2026 à 20h32 : V = 1/(T − 1)) ; le superviseur R-759 qui l'a jugée « DE FOND » a relevé qu'aucun sabotage ne
+    portait sur la source de T et que rien ne vérifiait les longueurs : (a) et (b) rougissent sans la vérification
+    (S27), (c) rougit quand T est pris sur une série de groupe (S28) · ⑨ CE QUI CLOCHE — (c) est un cas que le juge ne
+    produit pas (la version jugée est toujours dans un groupe avec sa série) : c'est le seul cas où la source de T se
+    voit de l'extérieur, puisque la vérification rend toutes les longueurs égales · ⑩ EFFET — imprime ·
+    ⑪ TERMINAISON — rend. [sort: non]"""
+    a = [0.012, -0.004, 0.009, 0.001, -0.007, 0.015, 0.003, -0.002, 0.008, 0.004, -0.001, 0.006]
+    b = [0.010, -0.002, 0.007, 0.002, -0.006, 0.012, 0.004, -0.003, 0.006, 0.005, 0.000, 0.004]
+    c11 = [-0.003, 0.005, -0.001, 0.004, 0.002, -0.006, 0.001, 0.003, -0.002, 0.000, 0.005]   # 11 séances
+    try:
+        x = None
+        try:
+            SD.sharpe_degonfle_par_groupes(a, [[a, b], [c11]], versions_envoyees=3)
+        except ValueError as err:
+            x = str(err)
+        ok("E11a série de groupe de 11 séances, série jugée de 12 → refus du calcul, la raison nomme T = 12 et "
+           "« groupe 2 : 11 »", x is not None and "T = 12" in x and "groupe 2 : 11" in x, x)
+    except Exception as err:   # un plantage est un ROUGE dit (R-734)
+        ok("E11a a planté", False, "%s: %s" % (type(err).__name__, err))
+    try:
+        m, raison = J.mesurer_le_sharpe_degonfle_par_groupes(a, [[a, b], [c11]], versions_envoyees=3)
+        ok("E11b le même cas au mesureur du juge → mesure None et la raison des longueurs (jamais un INCONNU muet)",
+           m is None and "longueurs des séries différentes" in raison and "T = 12" in raison, raison)
+    except Exception as err:
+        ok("E11b a planté", False, "%s: %s" % (type(err).__name__, err))
+    try:
+        mo = SD.moments_des_rendements(a)
+        ref = SD.sharpe_degonfle(mo["sharpe"], 2, 1.0 / 11, 12, mo["asymetrie"], mo["aplatissement"])["probabilite"]
+        r = SD.sharpe_degonfle_par_groupes(a, [[], []], versions_envoyees=5, membres_sans_serie=[3, 2])
+        ok("E11c aucune série de groupe, N = 2 → V = 1/11 (T pris sur la série jugée), probabilité identique au bit",
+           r["variance_des_sharpe"] == 1.0 / 11 and r["probabilite"] == ref and r["nombre_d_essais"] == 2,
+           (r["variance_des_sharpe"], r["probabilite"], ref))
+    except Exception as err:
+        ok("E11c a planté", False, "%s: %s" % (type(err).__name__, err))
+
+
+
 def e10(racine, J):
     """E10 — La méthode du nombre d'essais (lot ONC-REPLI) monte jusqu'au détail du contrôle 1 du juge, jamais muette.
     ① RÔLE — prouver que « ONC » ou « REPLI_BONFERRONI » et sa raison sont visibles là où N est rapporté · ② `suite_rapide`
@@ -785,11 +929,15 @@ def e3(racine, SD, CE):
         agr = [sum(wi * xi for wi, xi in zip(w, x)) for x in zip(*g)]
         shs.append(statistics.mean(agr) / statistics.stdev(agr))
     mo = SD.moments_des_rendements(versions["AIRBUS"])
-    ref = SD.sharpe_degonfle(mo["sharpe"], len(groupes), statistics.variance(shs), mo["n_observations"],
+    t = len(dates) - 1                      # séances jugées : un rendement par paire de dates communes
+    ref = SD.sharpe_degonfle(mo["sharpe"], len(groupes), 1.0 / (t - 1), t,
                              mo["asymetrie"], mo["aplatissement"])["probabilite"]
-    ok("E3b cas réel : probabilité d'AIRBUS = calcul indépendant à 1e-12 (N = %d, T = %d séances)"
-       % (len(groupes), len(dates) - 1), abs(r["probabilite"] - ref) < 1e-12 and r["nombre_d_essais"] == len(groupes),
+    ok("E3b cas réel : probabilité d'AIRBUS = calcul indépendant à 1e-12 (N = %d, T = %d séances, V = 1/(T − 1), "
+       "A-1385)" % (len(groupes), t), abs(r["probabilite"] - ref) < 1e-12 and r["nombre_d_essais"] == len(groupes),
        (r["probabilite"], ref))
+    ok("E3c cas réel : les Sharpe de groupe (agrégés en inverse des variances) sont rendus, à titre d'information, "
+       "= calcul indépendant à 1e-12", all(abs(x - y) < 1e-12 for x, y in zip(r["sharpes_des_groupes"], shs)),
+       (r["sharpes_des_groupes"], shs))
 
 
 # ── E4 et E5 : la grille du juge ───────────────────────────────────────────────────────────────────────────────────
@@ -887,7 +1035,8 @@ def banc_sonde(racine):
 
 
 def e2(racine, idees, SD, CE, J):
-    """E2 — Le calcul unique reproduit AU BIT PRÈS la variante « dsr_auteurs » du banc, et l'état publié par B1.
+    """E2 — Le calcul unique reproduit AU BIT PRÈS le calcul des auteurs du banc (celui de « n_auteurs », lu par la
+    sonde avant que `m` soit réécrasé par A-1239 ; A-1395), et l'état publié par B1 (colonne historique de ses T*.txt).
     ① RÔLE — preuve de reproduction · ② `suite_rapide` (une idée) ; « --reproduire-b1 » (une tranche) · ③ racine, liste
     de graines, modules · ④ celles de `lire_b1` et `banc_sonde` · ⑤ aucune [rend: 0] · ⑥ pour chaque idée : rejouer
     le banc sondé ; pour chaque largeur, prendre LES GROUPES DU BANC (depuis la réunion 3, décision du Chat de 21h33 :
@@ -902,7 +1051,9 @@ def e2(racine, idees, SD, CE, J):
     S = banc.lire_les_seuils_du_banc(racine, M)
     seuil = seuil_lu(racine, J)
     tous = banc.tranche_des_idees(320, 0, 1)
-    params = {g: (t, dr) for g, t, dr in tous}
+    # (graine, talent, dérive, case) depuis le lot E4-2 : l'ancien dépaquetage à trois valeurs faisait PLANTER E2
+    # (« too many values to unpack », mesuré le 11-12-2026 sur e40887012, avant A-1395) ; n_e42 = 0 : toutes « base »
+    params = {x[0]: (x[1], x[2]) for x in tous}
     for g in idees:
         if g not in ref or g not in params:
             raise FileNotFoundError("idée %r absente de B1 ou du banc" % g)
@@ -939,7 +1090,7 @@ def e2(racine, idees, SD, CE, J):
             if sorted(sorted(x) for x in (pub_L.get("groupes") or [])) != sorted(sorted(x) for x in gr_banc):
                 perime.add(L)
                 continue
-            e_pub = pub_L.get("juge", {}).get(str(i), {}).get("dsr_auteurs")
+            e_pub = pub_L.get("juge", {}).get(str(i), {}).get("dsr_auteurs")   # colonne historique des fichiers B1
             if etat(p, seuil) != e_pub:
                 ecarts_pub.append((L, i, e_pub, etat(p, seuil)))
         ok("E2 idée %d : %d versions jugées ; groupes, probabilités (au bit) et états identiques au banc, et à B1 là où "
@@ -951,17 +1102,58 @@ def e2(racine, idees, SD, CE, J):
         del r
 
 
+def e12(racine, J):
+    """E12 — Défaut D2 (RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : la sonde relève bien le calcul DES AUTEURS, et non
+    celui d'A-1239, sur une idée où les deux N DIFFÈRENT.
+    ① RÔLE — mordre le déplacement de la sonde, qu'E2 ne voit pas · ② `suite_rapide` (avec E2) · ③ racine, J ·
+    ④ celles de `banc_sonde` · ⑤ aucune [rend: 0] · ⑥ jouer IDEE_A_N_DIFFERENTS au banc B2 sondé, dans le monde réduit
+    des épreuves du banc B2 (mêmes réglages que leur `reduire`) ; compter les versions jugées où « n_auteurs » ≠
+    « n_a1239 » (il en faut au moins une, sinon le cas ne distingue rien et rougit) ; pour chaque version relevée par la
+    sonde, refaire la probabilité des auteurs par `J.mesurer_le_sharpe_degonfle_par_groupes` sur les groupes du banc et
+    exiger l'égalité EXACTE · ⑦ fractions · ⑧ depuis A-1385 (V = 1/(T − 1)), les probabilités des auteurs et d'A-1239
+    coïncident au bit quand les N sont égaux, ce qui est le cas de toutes les idées de B1 : E2 reste vert si la sonde lit
+    A-1239 (Cowork l'a mesuré : « VERT E2 idée 20550202 … conforme »). Ici N vaut 4 pour les auteurs et 3 pour A-1239 :
+    une sonde déplacée rend une autre probabilité · ⑨ l'idée est FABRIQUÉE (monde réduit), pas une idée publiée ;
+    environ 50 s · ⑩ imprime · ⑪ rend. [sort: non]"""
+    banc = banc_sonde(racine)
+    banc.N_SEANCES, banc.N_VALEURS_B2, banc.VALEURS_PAR_FAMILLE_B2, banc.SIGNAUX_PAR_VALEUR_B2 = 1400, 16, 4, 50
+    banc.FAMILLES_PAR_IDEE_B2 = (3,)
+    M = banc._charger(racine)
+    S = banc.lire_les_seuils_du_banc(racine, M)
+    g, t, dr = IDEE_A_N_DIFFERENTS
+    del banc._SONDE[:]
+    r = banc.jouer_une_idee(racine, M, S, g, t, dr, banc="B2")
+    jugees = [j for res in r["par_largeur"].values() for j in res["juge"].values()]
+    n_diff = sum(1 for j in jugees if j["n_auteurs"] != j["n_a1239"])
+    groupes_par_L = {x[1]: x for x in banc._SONDE if x[0] == "groupes"}
+    n, ecarts = 0, []
+    for x in banc._SONDE:
+        if x[0] != "dsr":
+            continue
+        _, L, i, p_banc, e_banc = x
+        _, _, env, gr_banc, r30, g70, j70 = groupes_par_L[L]
+        m, _r = J.mesurer_le_sharpe_degonfle_par_groupes(r30[i], [[r30[v] for v in grp] for grp in gr_banc],
+                                                         versions_envoyees=len(env))
+        n += 1
+        if (None if m is None else m["sharpe_degonfle"]) != p_banc:
+            ecarts.append((L, i, p_banc, None if m is None else m["sharpe_degonfle"]))
+    ok("E12 idée B2 %d à N différents : la sonde relève le calcul des auteurs, au bit (%d versions jugées, %d à "
+       "n_auteurs ≠ n_a1239, %d relevées)" % (g, len(jugees), n_diff, n),
+       n_diff > 0 and n == len(jugees) and not ecarts, {"ecarts": ecarts[:2], "nb": len(ecarts)})
+
+
 def suite_rapide(racine, avec_b1):
-    """E1, E3, E4, E5, et E2 sur l'idée locale si demandé.
+    """E1, E3 à E11, et E2 sur l'idée locale et E12 (idée B2 à N différents) si demandé.
     ① RÔLE — la suite · ② `main` · ③ racine, booléen · ④ — · ⑤ UNE valeur : le code (0, 1, 2) [rend: 1] ·
     ⑥ enchaîner ; une donnée manquante → 2 · ⑦ — · ⑧ R-734 · ⑨ — · ⑩ imprime · ⑪ rend. [sort: non]"""
     try:
         SD, CE, J = modules(racine)
         etapes = [("E1", lambda: e1(SD, J)), ("E3", lambda: e3(racine, SD, CE)), ("E4-E5", lambda: e4_e5(racine, J)),
                   ("E6", lambda: e6(SD, J)), ("E7", lambda: e7(CE)), ("E8", lambda: e8(CE)),
-                  ("E9", lambda: e9(CE)), ("E10", lambda: e10(racine, J))]
+                  ("E9", lambda: e9(CE)), ("E10", lambda: e10(racine, J)), ("E11", lambda: e11(SD, J))]
         if avec_b1:
             etapes.append(("E2", lambda: e2(racine, [IDEE_LOCALE], SD, CE, J)))
+            etapes.append(("E12", lambda: e12(racine, J)))   # défaut D2 : la sonde, à N différents
         for nom, f in etapes:
             try:
                 f()
@@ -1063,8 +1255,17 @@ def main(argv):
             ref = lire_b1(racine)
             # seules les idées où B1 a jugé au moins une version (134 sur 320 au 02-12-2026) : les autres n'appellent
             # pas le contrôle 1, rien n'y est à reproduire
-            graines = [g for g, _t, _d in banc.tranche_des_idees(320, k, n)
-                       if any(r["juge"] for r in ref[g]["par_largeur"].values())]
+            # (graine, talent, dérive, case) depuis le lot E4-2 : le dépaquetage à trois valeurs rendait le code 2 en
+            # 0 s sur GitHub (ShB1, passage 48785619870, 11-12-2026, « too many values to unpack (expected 3) »)
+            tranche = banc.tranche_des_idees(320, k, n)
+            # P3 (RELU PRÉPARATOIRE 3 de Cowork, 11-12-2026) : une graine absente de B1 est une donnée manquante —
+            # code 2, « non jugé » (R-734), jamais une KeyError rendue en code 1 (« rouge »)
+            absentes = [idee[0] for idee in tranche if idee[0] not in ref]
+            if absentes:
+                raise FileNotFoundError("%d graine(s) de la tranche absente(s) de %s : %r" % (len(absentes), B1,
+                                                                                           absentes[:5]))
+            graines = [idee[0] for idee in tranche
+                       if any(r["juge"] for r in ref[idee[0]]["par_largeur"].values())]
             print("REPRODUCTION DE B1 : tranche %d/%d, %d idée(s) jugée(s)" % (k, n, len(graines)), flush=True)
             e2(racine, graines, SD, CE, J)
         except (FileNotFoundError, OSError, ValueError) as x:

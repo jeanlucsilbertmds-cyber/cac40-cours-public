@@ -6,7 +6,9 @@
 contrôle 2 de la loi R-505 version 2 demande si la version CHOISIT mieux que le hasard : pour chaque vrai achat, des
 achats imaginaires — une action et un jour tirés au hasard parmi les jours du MÊME TYPE DE MARCHÉ, MESURÉ LE JOUR MÊME,
 mêmes sorties, mêmes frais — et l'on compte la part des tirages qui font aussi bien ou mieux (exemple de la loi :
-3 sur 1 000 → 0,3 %).
+3 sur 1 000 → 0,3 %). Depuis A-1380 ③ (Jean-Luc, 10-12-2026 à 18h44), le hasard se tire PAR JOURNÉE D'ACHAT : les
+vrais achats d'une même date de signal sont remplacés ensemble par autant d'actions différentes achetées un même jour
+du même type (le tirage vit dans `MODULE_JUGEMENT.etalon_hasard`).
 
 SUR QUELLES DÉCISIONS IL REPOSE (BACKLOG) :
 - A-1072 (Jean-Luc, 27-11-2026 à 13h50, « 1 ») : le hasard est tiré dans le MÊME TYPE DE MARCHÉ que chaque vrai achat
@@ -135,7 +137,8 @@ def plafond_des_tirages(table):
 def tirer_le_jour_au_hasard(ops, cours, univers, entree, admis, periode, decoupage, n_tirages, graine=None):
     """Tire, pour chaque vrai achat, des achats au hasard dans le même type de marché mesuré le jour même.
 
-    ① RÔLE — Fabriquer la distribution du hasard du contrôle 2 (A-1072, A-1105), par le tirage du juge.
+    ① RÔLE — Fabriquer la distribution du hasard du contrôle 2 (A-1072, A-1105), par le tirage du juge, PAR JOURNÉE
+      D'ACHAT depuis A-1380 ③ (10-12-2026).
     ② CONTEXTE D'APPEL — `controle_2` ; les épreuves du lot W2a. À venir : le juge (30 %) et la moulinette (70 %), au
       branchement (A-1067).
     ③ ENTRÉE — `ops` : les opérations réelles de la version (cases `date_signal`, `net`) · `cours`, `univers`,
@@ -422,9 +425,12 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
     ⑧ POURQUOI — R-708 : une seule mesure, lue par le juge (30 %), la moulinette et le banc (70 %).
     ⑨ CE QUI CLOCHE — ① La garde « aucune opération après l'exclusion » d'avant ce lot n'était jamais atteinte (la
       première garde « aucune opération » porte déjà sur les opérations GARDÉES) : elle est retirée, sans effet — le
-      témoin figé d'E1 le prouve (263 cas, mêmes sorties). ② Le tirage par opération indépendante est indulgent quand
-      les achats sont groupés dans le temps (expert E4-2, §① ; case « achats groupés » du banc) : consigné, non réparé
-      ici (R-752 ⑨).
+      témoin figé d'E1 le prouve (263 cas, mêmes sorties). ② RÉPARÉ LE 10-12-2026 (A-1380 ③) : le tirage par opération
+      indépendante était indulgent quand les achats sont groupés (économètre, /tmp/eco3/sim_c2.py : seuil 5 % → 15 à
+      22 % de rejets à tort ; reproduit sur ce code avant la réparation : 0,120 et 0,237 avec 5 et 10 achats par
+      journée) ; l'étalon tire désormais par JOURNÉE d'achat (après : 0,030 et 0,070). Reste : des journées
+      CONSÉCUTIVES de la version (positions qui se chevauchent) sont tirées indépendamment — non mesuré ; le calibrage
+      n'est pas rejoué au banc (le cas « achats groupés » n'existe qu'au B1).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
