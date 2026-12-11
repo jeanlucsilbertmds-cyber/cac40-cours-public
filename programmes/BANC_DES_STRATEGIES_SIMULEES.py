@@ -1155,11 +1155,21 @@ def refus_des_colonnes_absentes(idees, calculs):
 
 
 def texte_du_refus_de_mesure(refus):
-    """Rend le texte affiché à la place d'un tableau refusé. ① un seul texte pour les trois assembleurs (R-708) ·
-    ② `assembler`, `assembler_b2`, `BANC_DES_TRICHEURS.assembler` · ③ `refus` : rendu non vide de
-    `refus_des_colonnes_absentes` · ④ — · ⑤ UNE valeur : le texte, qui commence par DEBUT_D_UN_REFUS_DE_MESURE
-    [rend: 1] · ⑥ une ligne de tête, une ligne par raison · ⑦ — · ⑧ aucun chiffre d'un tableau refusé n'est rendu,
-    pour qu'il ne soit pas recopié · ⑨ — · ⑩ aucun · ⑪ rend. [sort: non]"""
+    """Rend le texte affiché à la place d'un tableau refusé.
+    ① RÔLE — Un seul texte pour les trois assembleurs (R-708).
+    ② CONTEXTE D'APPEL — `assembler`, `assembler_b2`, `BANC_DES_TRICHEURS.assembler`.
+    ③ ENTRÉE — `refus` : rendu non vide de `refus_des_colonnes_absentes`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte, qui commence par DEBUT_D_UN_REFUS_DE_MESURE.
+      [rend: 1]
+    ⑥ TRAITEMENT — Une ligne de tête, une ligne par raison.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Aucun chiffre d'un tableau refusé n'est rendu, pour qu'il ne soit pas recopié.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
     return "\n".join(["%s — aucun tableau n'est rendu :" % DEBUT_D_UN_REFUS_DE_MESURE] + ["  · " + r for r in refus])
 
 

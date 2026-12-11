@@ -90,6 +90,13 @@ LISTES = {"tp": "4;5", "sl": "2.5", "horizon": "20", "quand_jouer": "toujours"}
 # stop », « aucune », « toujours » : A-1225, A-1099, A-1220 ①) et pose le figé du contrat en vrais fichiers (E2-1).
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
 import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402
+
+# Délai du fils « --cas » de Z0, en secondes. CALCUL (R-728) : 2 × 1531 s, la plus longue durée mesurée de
+# l'épreuve ENTIÈRE sur GitHub (passage 47592016899, code 0) ; les passages 47581314695 (06-12) et 48825861624
+# (11-12) sont tombés sur l'ancien délai de 1500 s (« délai dépassé », code 2) alors que l'épreuve passe en
+# 966 à 1531 s : le délai coupait au bord de la durée normale (rapport du 11-12-2026, 21h35).
+DELAI_DU_CAS_S = 2 * 1531
+
 NOMS_DES_CAS = ("C1", "C2", "C3", "C4", "C5", "C6")
 # C3 joue la moulinette en quatre tranches (deux versions chacune, comme la table d'avant les sœurs) : réunion 6.
 TRANCHES_DE_C3 = 4
@@ -571,7 +578,7 @@ def passage(racine, sabotage):
             return None, motif
         try:
             p = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), "--cas", d, ",".join(voulus)],
-                               capture_output=True, text=True, timeout=1500)
+                               capture_output=True, text=True, timeout=DELAI_DU_CAS_S)
         except subprocess.TimeoutExpired:
             return None, "délai dépassé"
         sortie = [l for l in p.stdout.splitlines() if l.startswith(("VERT ", "ROUGE"))]

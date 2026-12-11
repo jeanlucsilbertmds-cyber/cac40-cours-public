@@ -156,12 +156,17 @@ def decision_ecrite(racine, numero):
     ② CONTEXTE D'APPEL — `main`, quand `--decision` est donné.
     ③ ENTRÉE — `racine` · `numero` : texte, « A-1234 ».
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : vrai si BACKLOG_DECISIONS.md porte une ligne qui commence par « | A-1234 | ».
+    ⑤ SORTIE — UNE valeur : vrai si BACKLOG_DECISIONS.md porte une ligne qui commence par « | A-1234 | », qui parle du
+      manque figé (« manque figé » ou « R-519 ») et qui porte une décision de Jean-Luc (« Jean-Luc », puis ses mots
+      entre guillemets « … » à moins de 120 caractères).
       [rend: 1]
-    ⑥ TRAITEMENT — Lire le BACKLOG ; chercher le début de ligne exact.
+    ⑥ TRAITEMENT — Lire le BACKLOG ; chercher le début de ligne exact ; confronter la ligne aux deux conditions.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Le BACKLOG est le lieu des décisions datées (hiérarchie documentaire, rang 3).
-    ⑨ CE QUI CLOCHE — Le contenu de la décision n'est pas lu : sa présence seule est vérifiée.
+    ⑧ POURQUOI — Le BACKLOG est le lieu des décisions datées (hiérarchie documentaire, rang 3). P-3 du relu
+      préparatoire 4 de Cowork (11-12-2026) : la seule présence de la ligne suffisait, si bien que A-1 ou A-1393, qui
+      parlent d'autre chose, autorisaient à agrandir le figé.
+    ⑨ CE QUI CLOCHE — La condition « décision de Jean-Luc » est une forme (son nom, puis des mots entre guillemets) :
+      une ligne qui la contrefait passerait ; le fond reste au relecteur.
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main ; faux si le BACKLOG est illisible.
       [sort: non]
@@ -171,7 +176,10 @@ def decision_ecrite(racine, numero):
         return False
     try:
         with open(os.path.join(racine, "BACKLOG_DECISIONS.md"), encoding="utf-8") as f:
-            return any(ligne.startswith("| %s |" % numero) for ligne in f)
+            return any(ligne.startswith("| %s |" % numero)
+                       and ("manque figé" in ligne or "R-519" in ligne)                  # P-3 : elle parle du manque figé
+                       and re.search(r"Jean-Luc[^|«»]{0,120}«[^»]+»", ligne) is not None   # et Jean-Luc y a décidé
+                       for ligne in f)
     except OSError:
         return False
 

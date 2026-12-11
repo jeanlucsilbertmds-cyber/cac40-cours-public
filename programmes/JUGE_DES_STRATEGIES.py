@@ -4952,8 +4952,9 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
     ④ CONDITIONS D'ENTRÉE — `regle` vaut « stop » ; chaque opération porte valeur, date_signal, date_entree,
       date_sortie, pe, net, motif ; sa date d'entrée est une séance de la série de sa valeur ; `lecture["seances"]`
       est le calendrier des séances du fichier lu.
-    ⑤ SORTIE — DEUX valeurs : la liste des opérations sous l'hypothèse du pire (None si le pire n'est pas défini :
-      fiche « sans stop ») ; un dictionnaire {« retirees » : les opérations GAGNANTES (ou nulles) dont la séance
+    ⑤ SORTIE — DEUX valeurs : la liste des opérations sous l'hypothèse du pire (None si le test n'a pas pu se faire :
+      fiche « sans stop » dont une position est DÉTENUE quand le cours disparaît, P-2 du 11-12-2026 ; le dictionnaire
+      porte alors « non_fait » vrai) ; un dictionnaire {« retirees » : les opérations GAGNANTES (ou nulles) dont la séance
       d'achat n'avait pas de cours, retirées ; « perdantes_gardees » : les opérations PERDANTES dont la séance d'achat
       n'avait pas de cours, gardées avec leur perte ; « au_stop » : les opérations RÉELLEMENT changées par la vente au
       stop ; « absorptions_ou_sorties_le_dernier_jour » : les opérations détenues dont la série s'arrête le dernier
@@ -5013,8 +5014,9 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
       Le stop passe par `vendre` et le chiffrage par `chiffrer_la_vente` parce que deux implémentations d'une même
       chose divergent toujours (R-708) : la première version recalculait quantité, prix (sans l'arrondi n°311 ni la
       baisse des dividendes) et frais, et laissait faux le glissement, le gain glissement payé et le dividende.
-    ⑨ CE QUI CLOCHE — Une fiche « sans stop » n'a pas de perte maximale prévue : le pire n'est pas défini, rendu None
-      et dit. · Le test ne mesure pas ce que la stratégie aurait gagné ou perdu sur les sociétés qu'elle n'a jamais pu
+    ⑨ CE QUI CLOCHE — Une fiche « sans stop » n'a pas de perte maximale prévue : la règle ② s'applique, mais une
+      position détenue quand le cours disparaît rend le test NON FAIT (None, « non_fait »), compté en échec — décision
+      du Chat du 11-12-2026 (P-2), à confirmer par Jean-Luc (A-1394). · Le test ne mesure pas ce que la stratégie aurait gagné ou perdu sur les sociétés qu'elle n'a jamais pu
       voir (limite écrite dans A-1388). · Le remplacement au stop compare le gain `net` (frais payés) : le gain
       glissement payé de l'opération au stop peut, en théorie, dépasser celui de la réelle (glissement réel plus fort) ;
       non mesuré. · Un dividende détaché LE JOUR de la séance manquante n'est pas compté (aucune barre ce jour-là).
@@ -5029,10 +5031,14 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
     if regle != "stop":
         raise ValueError("règle du pire « %s » non admise (A-1388 : « stop » seule)" % regle)
     sl = seuil_de_la_fiche_ou_aucun(fiche, "sl")
-    if not isinstance(sl, float):
-        return None, {"retirees": [], "perdantes_gardees": [], "au_stop": [], "absorptions_ou_sorties_le_dernier_jour": [],
-                      "motif": "NON DEFINI — fiche « sans stop » : aucune perte maximale prevue, le pire n'a pas de "
-                               "sens (A-1388)"}
+    # P-2 du relu préparatoire 4 de Cowork (11-12-2026). DÉCISION DU CHAT (règle la plus stricte, À CONFIRMER PAR
+    # JEAN-LUC, BACKLOG A-1394) : une fiche « sans stop » n'échappe plus au test. La règle ② (« jour sans cours, pas
+    # d'achat ») n'a pas besoin de stop : elle s'applique. La règle ① (vente au stop) n'a pas de prix : une position
+    # sans stop DÉTENUE quand le cours disparaît rend le test « NON FAIT » (None, « non_fait » vrai), que
+    # `test_du_pire_de_la_fiche` compte en échec → NON TRANCHÉE ; une RÉFUTÉE reste RÉFUTÉE (décision du Chat du
+    # 11-12-2026 à 13h55). Avant : « NON DEFINI », échec False, et la règle ② sautée.
+    sans_stop = not isinstance(sl, float)
+    sans_stop_detenues = []
     tp = seuil_de_la_fiche_ou_aucun(fiche, "tp")
     h = lire_horizon_ou_aucune(fiche.get("horizon", ""))
     bareme = bareme_des_verdicts(bareme, mod_positions)
@@ -5084,6 +5090,10 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
         if manque is None:
             out.append(o)
             continue
+        if sans_stop:                               # P-2 : détenue quand le cours disparaît, aucun stop pour la vendre
+            sans_stop_detenues.append(o)
+            out.append(o)
+            continue
         serie, d_s = cours[o["valeur"]], dates[o["valeur"]]
         j = _b.bisect_left(d_s, o["date_entree"])
         if j >= len(d_s) or d_s[j] != o["date_entree"]:
@@ -5108,6 +5118,14 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
             out.append(n)
         else:
             out.append(o)
+    if sans_stop_detenues:
+        return None, {"retirees": retirees, "perdantes_gardees": perdantes, "au_stop": [], "non_fait": True,
+                      "absorptions_ou_sorties_le_dernier_jour": absorptions,
+                      "motif": "NON FAIT — fiche « sans stop » : %d position(s) detenue(s) quand le cours disparait "
+                               "(premiere : %s achetee le %s), aucun stop pour la vendre ; verdict NON TRANCHE "
+                               "(A-1388 ; decision du Chat du 11-12-2026, a confirmer par Jean-Luc, A-1394)" % (
+                                   len(sans_stop_detenues), sans_stop_detenues[0]["valeur"],
+                                   sans_stop_detenues[0]["date_entree"])}
     return out, {"retirees": retirees, "perdantes_gardees": perdantes, "au_stop": au_stop, "motif": "",
                  "absorptions_ou_sorties_le_dernier_jour": absorptions}
 
@@ -5157,8 +5175,8 @@ def test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lu
       `regle_lue` : le rendu de `regle_du_pire` (la règle, ou None, et son motif).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : la ligne du verdict (texte, commençant par quatre espaces) ; vrai si le test n'a pas pu
-      tourner (règle non lue, ou exception), faux s'il a tourné (y compris « NON DEFINI » d'une fiche sans stop, qui
-      est une réponse et non une panne).
+      tourner (règle non lue, exception, ou fiche « sans stop » dont une position est détenue quand le cours
+      disparaît : « NON FAIT », P-2 du 11-12-2026, décision du Chat à confirmer par Jean-Luc), faux s'il a tourné.
       [rend: 2]
     ⑥ TRAITEMENT — ① règle None → « NON FAIT — <motif> », en échec · ② `jouer_en_supposant_le_pire` puis
       `ligne_du_pire` · ③ si des positions ont été gardées à leur dernier cours parce que leur série s'arrête le dernier
@@ -5188,13 +5206,15 @@ def test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lu
     try:
         ops_p, det_p = jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle)
         ligne = ligne_du_pire(ops, ops_p, det_p)
+        if ops_p is None and det_p.get("non_fait"):
+            return ligne, True                     # P-2 : sans stop, position détenue quand le cours disparaît
         # A-1396 et A-1400, ÉLÉMENTS POUR DÉTRICOTER (demande explicite de Jean-Luc) : la même fonction, les
         # absorptions (séries coupées le dernier jour d'un passage dans l'indice) remises au stop (la règle d'avant),
         # et les deux totaux côte à côte ; « verdict » y veut dire le SIGNE du total (convention d'A-1388)
         if ops_p is not None and det_p.get("absorptions_ou_sorties_le_dernier_jour"):
             ops_s, _det_s = jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
                                                        absorptions_au_dernier_cours=False)
-            a, b = resumer(ops_p)["net"], resumer(ops_s)["net"]
+            a, b = total_du_gain_juge(ops_p), total_du_gain_juge(ops_s)   # le gain jugé (P-1, R-708)
             ligne += (" . dont %d position(s) absorbee(s) ou sortie(s) de l'indice le jour ou la serie s'arrete, "
                       "vendue(s) au dernier cours (A-1396, A-1400) ; avec l'ancienne regle (stop) : total {:+,.2f} EUR "
                       "au lieu de {:+,.2f} EUR, verdict %s (verdict = signe du total : gagnante si > 0, perdante "
@@ -5218,8 +5238,9 @@ def ligne_du_pire(ops, ops_pire, detail):
       1 ramenee(s) au stop) . +120 046.63 EUR → +118 200.00 EUR . VERDICT INCHANGE (gagnante) » (exemple de forme,
       chiffres non mesurés).
       [rend: 1]
-    ⑥ TRAITEMENT — `resumer` (le résumé du juge, R-708) sur les deux listes ; le verdict comparé est le SIGNE du gain
-      net total (gagnante si > 0, perdante sinon).
+    ⑥ TRAITEMENT — `resumer` (le résumé du juge, R-708) sur les deux listes pour les comptes ; le verdict comparé est
+      le SIGNE du total du GAIN JUGÉ (`total_du_gain_juge`, clé MODULE_JUGEMENT.CLE_DU_GAIN_JUGE, P-1 du 11-12-2026 ;
+      gagnante si > 0, perdante sinon), et ce sont ces deux totaux qui s'affichent.
     ⑦ UNITÉ — Euros ; opérations.
     ⑧ POURQUOI — A-1388 : « le juge rejoue la stratégie sous cette hypothèse et SIGNALE dans le verdict si celui-ci
       change ».
@@ -5232,14 +5253,42 @@ def ligne_du_pire(ops, ops_pire, detail):
     if ops_pire is None:
         return "    TEST EN SUPPOSANT LE PIRE (A-1388) : %s" % detail["motif"]
     a, b = resumer(ops), resumer(ops_pire)
-    va, vb = ("gagnante" if a["net"] > 0 else "perdante"), ("gagnante" if b["net"] > 0 else "perdante")
+    # P-1 du relu préparatoire 4 de Cowork (11-12-2026) : le verdict comparé et les deux totaux affichés sont ceux du
+    # GAIN JUGÉ par la porte (MODULE_JUGEMENT.CLE_DU_GAIN_JUGE, le gain glissement payé), lus par `total_du_gain_juge`,
+    # jamais le `net` sans glissement : avant, net = +100 et gain jugé = −200 donnaient « VERDICT INCHANGE (gagnante) ».
+    ga, gb = total_du_gain_juge(ops), total_du_gain_juge(ops_pire)
+    va, vb = ("gagnante" if ga > 0 else "perdante"), ("gagnante" if gb > 0 else "perdante")
     return ("    TEST EN SUPPOSANT LE PIRE (A-1388) : %d operations → %d (achat impossible un jour sans cours : %d "
             "gagnante(s) retiree(s), %d perdante(s) gardee(s) avec leur perte ; %d ramenee(s) au stop) . "
-            "{:+,.2f} EUR → {:+,.2f} EUR . %s" % (
+            "{:+,.2f} EUR → {:+,.2f} EUR (gain juge, glissement paye) . %s" % (
                 a["n"], b["n"], len(detail["retirees"]), len(detail.get("perdantes_gardees", ())),
                 len(detail["au_stop"]),
                 "VERDICT INCHANGE (%s)" % va if va == vb else "LE VERDICT CHANGE : %s → %s" % (va, vb))
-            ).format(a["net"], b["net"])
+            ).format(ga, gb)
+
+
+def total_du_gain_juge(ops):
+    """Rend le total du gain que la porte juge, sur une liste d'opérations.
+
+    ① RÔLE — La seule lecture, pour le test du pire, du gain sur lequel la porte juge (R-708).
+    ② CONTEXTE D'APPEL — `ligne_du_pire` ; `test_du_pire_de_la_fiche` (la ligne des absorptions).
+    ③ ENTRÉE — `ops` : une liste d'opérations (dictionnaires du juge).
+    ④ CONDITIONS D'ENTRÉE — chaque opération porte la clé MODULE_JUGEMENT.CLE_DU_GAIN_JUGE (sinon KeyError).
+    ⑤ SORTIE — UNE valeur : la somme (float ; 0.0 pour une liste vide).
+      [rend: 1]
+    ⑥ TRAITEMENT — sommer la clé nommée par MODULE_JUGEMENT.CLE_DU_GAIN_JUGE.
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — P-1 du relu préparatoire 4 de Cowork (11-12-2026) : le test du pire jugeait sur le signe du `net`
+      (frais et taxe payés, SANS glissement) quand la porte juge sur `net_glissement_paye` ; deux lectures d'un même
+      gain divergent toujours (R-708). La clé est LUE au module de la porte, jamais recopiée.
+    ⑨ CE QUI CLOCHE — Le remplacement au stop de `jouer_en_supposant_le_pire` compare encore le `net` de deux
+      opérations (son ⑨) ; le test ne rejoue pas la grille (BACKLOG A-1394).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main, ou lève KeyError ; aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import MODULE_JUGEMENT as _MJ
+    return float(sum(o[_MJ.CLE_DU_GAIN_JUGE] for o in ops))
 
 
 def achat_admis(v, serie, j, lecture):

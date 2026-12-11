@@ -117,6 +117,14 @@ class Impossible(Exception):
 
 # ═══════════════════════════════ LE MONDE ARRÊTÉ À LA FRONTIÈRE ═══════════════════════════════
 
+# T-4 du relu préparatoire 4 de Cowork (11-12-2026) : le défaut connu d'A-1399 se dit DANS LA SORTIE, à chaque mode
+# qui rend un verdict ou des chiffres, et plus seulement au BACKLOG — sinon quiconque lit « TOUT TIENT » le croit.
+AVERTISSEMENT_A_1399 = (
+    "AVERTISSEMENT (A-1399) : garde verte à tort, des données des années d'examen restent (TABLE_DES_DIVIDENDES… : "
+    "`tronquer_un_csv` ne trouve pas sa colonne `date_detachement`, 276 dividendes entre la coupure 2018-05-14 et 2023 "
+    "mesurés par Cowork le 11-12-2026) ; ces chiffres ne servent pas à décider d'ouvrir les 30 %.")
+
+
 def programmes_de(racine, *noms):
     """Charge des programmes de programmes/ de la racine (et met ce dossier en tête du chemin d'import).
 
@@ -911,6 +919,7 @@ def tranche(copie, k, n):
     print("GARDE DES PRODUITS : %s — " % e2 + " · ".join(l2[:1]))
     for x in l2[1:]:
         print("  " + x)
+    print(AVERTISSEMENT_A_1399)
     if "ROUGE" in (e1, e2):
         return 1
     return 0 if code == 0 and e1 == e2 == "VERT" else 2
@@ -1091,6 +1100,7 @@ def mesurer(racine, n, sorties):
             print("GARDE DES %s : %s — %s" % (nom, e, " · ".join(l[:1])))
             for x in l[1:]:
                 print("  " + x)
+        print(AVERTISSEMENT_A_1399)
         if "ROUGE" in (e1, e2):
             return 1
         return 0 if code == 0 and e1 == e2 == "VERT" else 2
@@ -1293,6 +1303,7 @@ def epreuves(racine):
     finally:
         shutil.rmtree(base, ignore_errors=True)
     print("ÉPREUVES : %s" % ("TOUT TIENT, TOUT SABOTAGE MORD" if not echecs else "ÉCHECS : " + ", ".join(echecs)))
+    print(AVERTISSEMENT_A_1399)
     return 1 if echecs else 0
 
 

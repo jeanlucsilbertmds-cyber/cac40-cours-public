@@ -335,9 +335,9 @@ def attendu_de_la_table(racine):
     ③ ENTRÉE — `racine` : la racine du dépôt (celle de tests/LANCEMENT_DES_EPREUVES.json).
     ④ CONDITIONS D'ENTRÉE — La table porte UNE famille dont le chemin est programmes/BANC_DES_TRICHEURS.py, avec un
       argument « --candidats=<m> » ; sinon ValueError.
-    ⑤ SORTIE — UNE valeur : un triplet (code de la famille, n tranches, m candidats). Exemple réel :
+    ⑤ SORTIE — TROIS valeurs, rendues ensemble : le code de la famille, n tranches, m candidats. Exemple réel :
       (« Tricheurs », 24, 3600).
-      [rend: 1]
+      [rend: 3]
     ⑥ TRAITEMENT — `FABRIQUER_LE_CIRCUIT_PUBLIC.lire_la_table_des_epreuves(racine)[1]` (les familles : code, chemin,
       arguments, n) ; garder celles dont le chemin est celui de CE programme (une propriété : un renommage de la
       famille ne change rien) ; m tiré de « --candidats= ».

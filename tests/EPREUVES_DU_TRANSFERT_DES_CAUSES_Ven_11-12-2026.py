@@ -28,12 +28,16 @@ SABOTAGES = {
     "Y3": (PROG, "            if m is None:\n                erreurs.append(", "            if m is None:\n                continue\n                erreurs.append(",
            "un nom sans mnémonique est sauté en silence"),
     "Y4": (PROG, "            for d in jours:\n", "            for d in jours[:1]:\n", "une période ne donne plus que sa première séance"),
+    # T-1 (relu préparatoire 4 de Cowork, 11-12-2026) : « --ecrire » n'écrit plus que les ajouts → T5 doit rougir
+    "Y5": (PROG, "            w.writerows(sorted(par_cle.values(), key=lambda x: (x[\"mnemonique\"], x[\"date\"])))",
+           "            w.writerows(sorted(ajout, key=lambda x: (x[\"mnemonique\"], x[\"date\"])))",
+           "« --ecrire » sur une table déjà remplie n'écrit que les ajouts (efface le reste)"),
 }
 COPIES = ("NATURE_DES_TROUS.csv", "CAUSES_DES_SEANCES_SANS_COURS.csv")
 
 
 def cas(d):
-    """① T1-T4. ② `main` (fils). ③ `d`. ④ — ⑤ imprime VERT|ROUGE. [rend: rien] ⑥ appeler le programme.
+    """① T1-T5. ② `main` (fils). ③ `d`. ④ — ⑤ imprime VERT|ROUGE. [rend: rien] ⑥ appeler le programme.
     ⑦ — ⑧ — ⑨ — ⑩ réécrit les copies de `d`. ⑪ Rend la main."""
     def lancer(*a):
         p = subprocess.run([sys.executable, "-I", os.path.join(d, PROG), d] + list(a), capture_output=True, text=True,
@@ -68,6 +72,18 @@ def cas(d):
     c, o = lancer()
     dire("T4 nom sans mnémonique : code 2", c == 2 and "AXXA" in o, "code %d" % c)
     open(cau, "w", encoding="utf-8").write(garde_cau)
+    # T5 (T-1, 11-12-2026) : « --ecrire » sur une table DÉJÀ REMPLIE (les 32 séances du dépôt, plus une ligne décidée à
+    # la main qui ne vient pas de la table des causes) ne réécrit ni ne perd rien de déjà écrit : toutes les lignes
+    # d'avant sont là, octet pour octet, et rien ne s'ajoute (NATURE_DES_TROUS.csv est lue par la garde M)
+    main_ = "AI,2026-01-05,SUSPENSION,épreuve T5 : ligne décidée à la main,épreuve,2026-12-11"
+    open(nat, "w", encoding="utf-8").write(garde_nat + main_ + "\n")
+    avant = open(nat, encoding="utf-8").read().splitlines()
+    c, o = lancer("--ecrire")
+    apres = open(nat, encoding="utf-8").read().splitlines()
+    dire("T5 table déjà remplie, --ecrire : rien de déjà écrit n'est perdu ni réécrit, rien ajouté",
+         c == 0 and "à ajouter : 0" in o and sorted(apres) == sorted(avant) and main_ in apres,
+         "code %d, %d lignes avant, %d après" % (c, len(avant), len(apres)))
+    open(nat, "w", encoding="utf-8").write(garde_nat)
 
 
 def passage(racine, sab):
@@ -94,7 +110,7 @@ def passage(racine, sab):
         p = subprocess.run([sys.executable, "-I", "-B", os.path.abspath(__file__), d, "--cas"], capture_output=True,
                            text=True, timeout=600)
         l = [x for x in p.stdout.splitlines() if x.startswith(("VERT", "ROUGE"))]
-        return (l, None) if len(l) == 4 else (None, "fils sans ses 4 verdicts : " + p.stderr[-300:])
+        return (l, None) if len(l) == 5 else (None, "fils sans ses 5 verdicts : " + p.stderr[-300:])
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
