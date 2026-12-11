@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=CircuitLecteur,BaremeFrais
+pointe=c3b9c44ad67a96bc612f9b93a0f31610ada6ca77
