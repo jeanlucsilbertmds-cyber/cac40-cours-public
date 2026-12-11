@@ -1093,6 +1093,10 @@ def decider(idee, S, largeur, calcul_1, seuil_pbo):
 
 
 COLONNES_DE_LA_GRILLE = ("hasard30", "types30", "kelly")   # les cases que `decider` exige en plus du contrôle 1
+# Les autres cases d'une version jugée que les tableaux LISENT ou affichent (superviseur R-759 du 11-12-2026 :
+# `assembler_b2` lit « n_auteurs » ; retiré, l'assemblage n'était pas refusé et « agit » passait de vrai à faux). La
+# liste reste écrite À LA MAIN : la déduire de ce que chaque assembleur lit (propriété) est inscrit au BACKLOG, A-1395.
+COLONNES_LUES_EN_PLUS = ("n_auteurs", "n_a1239", "p_hasard30")
 DEBUT_D_UN_REFUS_DE_MESURE = "REFUS DU TABLEAU DE MESURE"
 
 
@@ -1203,7 +1207,8 @@ def assembler(idees, S=None):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    refus = refus_des_colonnes_absentes(idees, CALCULS_DU_CONTROLE_1 + COLONNES_DE_LA_GRILLE)   # R-708, A-1395
+    refus = refus_des_colonnes_absentes(idees, CALCULS_DU_CONTROLE_1 + COLONNES_DE_LA_GRILLE
+                                        + COLONNES_LUES_EN_PLUS)   # R-708, A-1395
     if refus:
         return texte_du_refus_de_mesure(refus)
 
@@ -1363,7 +1368,8 @@ def assembler_b2(idees, racine=None):
     ⑪ TERMINAISON — Rend la main ; lève OSError / KeyError si la référence manque.
       [sort: non]
     """
-    refus = refus_des_colonnes_absentes(idees, ("dsr_a1239", "gain_zero") + COLONNES_DE_LA_GRILLE)   # R-708, A-1395
+    refus = refus_des_colonnes_absentes(idees, ("dsr_a1239", "gain_zero") + COLONNES_DE_LA_GRILLE
+                                        + COLONNES_LUES_EN_PLUS)   # R-708, A-1395
     if refus:
         return texte_du_refus_de_mesure(refus), False
     racine = racine or os.path.dirname(ICI)
@@ -1608,7 +1614,10 @@ def compter_par_colonne(idees, seuil_pbo, calcul_1=None):
     ② CONTEXTE D'APPEL — `regle_de_la_largeur`, `rapport_par_largeur`, les épreuves (E9).
     ③ ENTRÉE — `idees` : rendus relus du JSON · `seuil_pbo` : la PBO maximale EN VIGUEUR · `calcul_1` : None
       (CALCUL_EN_VIGUEUR).
-    ④ CONDITIONS D'ENTRÉE — Chaque idée porte toutes les colonnes (sinon KeyError).
+    ④ CONDITIONS D'ENTRÉE — Chaque idée porte « par_largeur » à chaque colonne du filtre large, « derive » et « talent »
+      (sinon KeyError). Les cases d'une version jugée sont lues par `decider` avec `.get` : une case de calcul ABSENTE
+      n'y lève rien et compte « non PASSE » (superviseur R-759 du 11-12-2026) — ce comptage ne passe pas par
+      `refus_des_colonnes_absentes` ; voir BACKLOG A-1395 (deux gardes à rapprocher).
     ⑤ SORTIE — UNE valeur : {colonne : {« V », « F », « par_case » : {(case, dérive, talent) : compte}}}.
       [rend: 1]
     ⑥ TRAITEMENT — `decider(idée, None, colonne, calcul_1, seuil_pbo)` non vide → l'idée compte.

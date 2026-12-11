@@ -34,7 +34,8 @@ qu'elle ROUGISSE.
   S11 famille non dépliée (E9) · S12 criblés non comptés (E9) · S13 code joué non comparé (E10) · S14 RESULTAT
   contredit admis (E10) · S15 CODE JOUÉ non écrit (E5) · S16 confrontation décorative remise (E11).
   E11 (A-1395, 11-12-2026) la colonne « dsr_auteurs », copie de « dsr_a1239 », reste retirée : absente du banc B2,
-  de ses versions jugées et de l'assemblage.
+  de ses versions jugées et de l'assemblage. E12 (A-1395, superviseur R-759) la vraie tranche T10 privée de
+  « dsr_a1239 » fait REFUSER l'assemblage (code 1) ; sabotage SA1 (refus retiré).
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731, R-732, R-734 ; A-1379 ③.
 ⑨ CE QUI CLOCHE — Les mondes de E1, E2, E5 sont RÉDUITS (comme les épreuves du banc B2) pour tenir en quelques
@@ -55,7 +56,7 @@ RESULTATS = []
 REELLE = os.path.join("tests", "donnees_banc_tricheurs", "IDEE_B2_20486203.txt")
 # R-732 : une VRAIE tranche du banc des tricheurs et son RESULTAT.json, recopiés à l'octet le 11-12-2026 depuis la
 # branche origin/epreuves-longues/48680599922/TricheursT10 (passage GitHub 48680599922, commit joué 932a19b92) :
-# 150 candidats criblés, 6 joués en entier, code 0 ; la sortie ne porte pas encore de ligne « CODE JOUÉ ».
+# 150 candidats criblés, 4 joués en entier, code 0 ; la sortie ne porte pas encore de ligne « CODE JOUÉ ».
 SORTIE_REELLE = os.path.join("tests", "donnees_banc_tricheurs", "SORTIE_TricheursT10_48680599922.txt")
 RESULTAT_REEL = os.path.join("tests", "donnees_banc_tricheurs", "RESULTAT_TricheursT10_48680599922.json")
 
@@ -450,6 +451,34 @@ def e11(T, racine, M, S):
                   a_ok, jugees, len(vus), c_ok))
 
 
+def e12(T, racine):
+    """E12 — A-1395 (décision du Chat du 11-12-2026 vers 14h15, à confirmer par Jean-Luc ; superviseur R-759) : l'assemblage
+    du banc des tricheurs REFUSE une version jugée à qui manque une colonne qu'il lit, au lieu de la compter « non
+    PASSE ». ① garde du sous-comptage muet des tricheurs validés · ② `main` · ③ module, racine · ④ la VRAIE tranche
+    SORTIE_REELLE (passage 48680599922, 4 idées) · ⑤ UNE valeur [rend: 1] · ⑥ a) telle quelle : pas de refus (le texte
+    ne commence pas par `B.DEBUT_D_UN_REFUS_DE_MESURE`) ; b) « dsr_a1239 » retiré de chaque version jugée : texte de
+    refus qui nomme « dsr_a1239 » et la sortie SORTIE_TricheursT10_48680599922.txt, code 1, aucun tableau · ⑦ — ·
+    ⑧ sans ce refus, un calcul absent sous-compte les tricheurs validés sans un mot, et la porte P-BANC (A-1381) peut
+    s'ouvrir ; le sabotage SA1 du superviseur (refus retiré) laissait E1 à E11 vertes · ⑨ — · ⑩ — · ⑪ rend.
+    [sort: non]"""
+    ch = os.path.join(racine, SORTIE_REELLE)
+    idees, _ = T.B.lire_les_idees([ch])
+    cribles = T.lire_les_cribles([ch])
+    t_a, _c_a = T.assembler(copy.deepcopy(idees), cribles)
+    privees = copy.deepcopy(idees)
+    for d in privees:
+        for res in d["par_largeur"].values():
+            for j in res["juge"].values():
+                j.pop("dsr_a1239", None)
+    t_b, c_b = T.assembler(privees, cribles)
+    a_ok = not t_a.startswith(T.B.DEBUT_D_UN_REFUS_DE_MESURE)
+    b_ok = (t_b.startswith(T.B.DEBUT_D_UN_REFUS_DE_MESURE) and c_b == 1 and "« dsr_a1239 »" in t_b
+            and "SORTIE_TricheursT10_48680599922.txt" in t_b and "| réunis |" not in t_b)
+    return ok("E12 vraie tranche T10 sans dsr_a1239 → assemblage REFUSÉ, code 1 ; telle quelle → pas de refus",
+              a_ok and b_ok, "%d idées · a %s · b %s (code %d) · %s" % (len(idees), a_ok, b_ok, c_b,
+                                                                     t_b.splitlines()[1][:110] if "\n" in t_b else t_b[:110]))
+
+
 SABOTAGES = [
     ("S1 barre du crible à 1", {"E1", "E7"}, ("out.append(C2.juger_la_barre(p, None, 1.0 / N)[0])",
                                       "out.append(C2.juger_la_barre(p, None, 1.0)[0])")),
@@ -472,6 +501,9 @@ SABOTAGES = [
     ("S14 RESULTAT contredit admis", {"E10"}, ("        if ecrite and pointe and ecrite != pointe:\n",
                                                "        if False:\n")),
     ("S15 CODE JOUÉ non écrit", {"E5"}, ('    ecrire("CODE JOUÉ %s" % code_joue())', "    pass")),
+    # A-1395, superviseur R-759 (SA1) : le refus des colonnes absentes retiré doit faire rougir E12
+    ("SA1 refus des colonnes absentes retiré", {"E12"}, ("    if refus:   # R-708 : le test unique du banc B2",
+                                                         "    if False:   # R-708 : le test unique du banc B2")),
     # A-1395 : la confrontation décorative remise doit faire rougir E11
     ("S16 confrontation décorative remise", {"E11"}, ("    lignes.append(NOTE_SUR_LA_COLONNE_RETIREE)\n",
                                                       '    lignes.append("dsr_a1239 ≠ dsr_auteurs : 0")\n')),
@@ -485,7 +517,8 @@ def toutes(T, racine, M, S, seules=None):
     f = {"E1": lambda: e1(T, racine, M, S), "E2": lambda: e2(T, racine, M), "E3": lambda: e3(T), "E4": lambda: e4(T),
          "E5": lambda: e5(T, racine), "E6": lambda: e6(T, racine, M, S),
          "E7": lambda: e7(T, racine, M), "E8": lambda: e8(T, racine, M, S), "E9": lambda: e9(T, racine),
-         "E10": lambda: e10(T, racine), "E11": lambda: e11(T, racine, M, S)}
+         "E10": lambda: e10(T, racine), "E11": lambda: e11(T, racine, M, S),
+         "E12": lambda: e12(T, racine)}
     out = {}
     for c, fn in f.items():
         if seules and c not in seules:

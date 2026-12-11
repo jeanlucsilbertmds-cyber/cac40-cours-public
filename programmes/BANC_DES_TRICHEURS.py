@@ -622,7 +622,8 @@ def assembler(idees, cribles, echecs=0):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    refus = B.refus_des_colonnes_absentes(idees, tuple(c for _n, c in CALCULS_COMPARES) + B.COLONNES_DE_LA_GRILLE)
+    refus = B.refus_des_colonnes_absentes(idees, tuple(c for _n, c in CALCULS_COMPARES) + B.COLONNES_DE_LA_GRILLE
+                                          + B.COLONNES_LUES_EN_PLUS)
     if refus:   # R-708 : le test unique du banc B2 ; A-1395 : une colonne absente refuse, jamais « non PASSE »
         return B.texte_du_refus_de_mesure(refus), 1
     code = 1 if echecs else 0
