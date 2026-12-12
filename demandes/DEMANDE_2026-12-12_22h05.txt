@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ShB1T0,ShB1T1,ShB1T2,ShB1T3,ShB1T4,ShB1T5
+pointe=c6db27a35f53af859254d04c5904833bd1694f0e
