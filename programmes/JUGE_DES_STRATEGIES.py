@@ -4959,7 +4959,8 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
       n'avait pas de cours, gardées avec leur perte ; « au_stop » : les opérations RÉELLEMENT changées par la vente au
       stop ; « absorptions_ou_sorties_le_dernier_jour » : les opérations détenues dont la série s'arrête le dernier
       jour d'un passage dans l'indice (absorption), gardées à leur vente réelle (A-1396, A-1400) ; « motif » : texte,
-      vide si le test est fait}.
+      vide si le test est fait}. Aucune valeur si le gain jugé de la vente au stop ou de l'opération reçue n'est pas un
+      nombre fini : ValueError (Q6-1, voir ⑨ et ⑪), que `test_du_pire_de_la_fiche` rend « EN ÉCHEC », compté en échec.
       [rend: 2]
     ⑥ TRAITEMENT — Le calendrier est borné à la dernière date des cours REÇUS (une partie de réglage coupe les cours :
       les séances d'après ne sont pas « manquantes »). Pour chaque opération :
@@ -4979,7 +4980,8 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
       demi-fourchette estimée sur les seules barres d'avant la séance manquante ; la série passée au chiffrage est
       celle d'avant la séance manquante plus une séance qui ne porte QUE sa date (aucun prix inventé) ; la sensibilité
       du glissement est recalculée de même. L'opération au stop ne remplace la réelle que si son gain JUGÉ est
-      PLUS PETIT (P5-1, 12-12-2026) ; sinon la réelle reste, inchangée, et n'est pas comptée « ramenée au stop » ;
+      PLUS PETIT (P5-1, 12-12-2026) — et seulement entre deux gains jugés FINIS : un NaN ou un infini, d'un côté ou de
+      l'autre, lève ValueError (Q6-1, 12-12-2026) ; sinon la réelle reste, inchangée, et n'est pas comptée « ramenée au stop » ;
       ③ sinon l'opération est gardée telle quelle.
       INVARIANT (P5-1, 12-12-2026) : `refus_de_l_invariant_du_pire` sur la liste finale ; total du pire > total réel
       jugé, ou NaN → (None, détail « non_fait » vrai, motif qui donne les deux totaux) → NON TRANCHÉE.
@@ -5022,10 +5024,17 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
       voir (limite écrite dans A-1388). · Le remplacement au stop compare le gain `net` (frais payés) : le gain
       glissement payé de l'opération au stop peut, en théorie, dépasser celui de la réelle (glissement réel plus fort) ;
       non mesuré. · Un dividende détaché LE JOUR de la séance manquante n'est pas compté (aucune barre ce jour-là).
+      · Q6-1 du relu préparatoire 6 de Cowork (12-12-2026) : un gain jugé NaN de la vente au stop rendait `NaN < x`
+      faux, l'opération réelle était gardée sans le dire et l'invariant (qui ne lit que la liste finale) ne le voyait
+      pas — sortie de Cowork : « stop chiffre NaN, reel +999 … 0 ramenee(s) au stop … VERDICT INCHANGE (gagnante) ».
+      Depuis : ValueError, donc test « EN ÉCHEC », compté en échec, et une VALIDÉE devient NON TRANCHÉE
+      (`JUGER_UNE_FICHE._rendre`, « echec_du_pire »). La règle ② (achat impossible) compare encore `gain_juge_de(o) < 0`
+      sans garde : un gain réel NaN y est RETIRÉ, mais il reste dans le total réel, que l'invariant refuse (NaN).
     ⑩ EFFET — Lit la table des dividendes (`dividendes_de_la_position`) ; les opérations reçues ne sont pas modifiées
       (copies).
     ⑪ TERMINAISON — Rend la main ; lève ValueError (règle non admise ; date d'entrée absente de la série ; seuil
-      touché avant la séance manquante) ou l'erreur de `chiffrer_la_vente`. Aucun de mes appels ne peut ne pas revenir.
+      touché avant la séance manquante ; gain jugé au stop ou réel qui n'est pas un nombre fini, Q6-1) ou l'erreur de
+      `chiffrer_la_vente`. Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
     """
     import bisect as _b
@@ -5114,6 +5123,15 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
         leger = avant + [{"date": manque}]                  # la séance manquante ne porte que sa date
         vente = {"pe": v0["pe"], "px": v0["stop"], "motif": "SL", "date_sortie": manque, "dividende": v0["dividende"]}
         c = chiffrer_la_vente(o["valeur"], leger, j, vente, div, mod_positions, bareme)
+        # Q6-1 du relu préparatoire 6 de Cowork (12-12-2026) : un gain jugé illisible (NaN, infini) d'un côté ou de
+        # l'autre rendait la comparaison qui suit FAUSSE, et l'opération réelle était gardée SANS LE DIRE ; le NaN de la
+        # vente au stop n'entrait pas dans la liste finale, et l'invariant du pire ne le voyait pas. Propriété : la
+        # comparaison n'a lieu qu'entre deux nombres finis ; sinon le test du pire est refusé.
+        g_stop, g_reel = gain_juge_de(c), gain_juge_de(o)
+        if not (math.isfinite(g_stop) and math.isfinite(g_reel)):   # Q6-1
+            raise ValueError("test du pire : %s acheté le %s, gain jugé illisible (au stop %r, réel %r) : la vente au "
+                             "stop ne peut pas être comparée à l'opération reçue (Q6-1)"
+                             % (o["valeur"], o["date_entree"], g_stop, g_reel))
         if gain_juge_de(c) < gain_juge_de(o):       # jamais mieux que le réel (critère d'A-1388), au GAIN JUGÉ (P5-1)
             c.update(motif=MOTIF_DU_PIRE,
                      glissement_sensibilite=MODULE_GLISSEMENT.sensibilite_du_glissement(leger, j, vente))

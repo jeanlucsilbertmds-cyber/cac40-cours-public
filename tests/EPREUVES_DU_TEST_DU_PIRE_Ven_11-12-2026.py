@@ -185,8 +185,12 @@ SABOTAGES = {
             "P5-4 : NaN accepté (un total illisible passe pour un test fait)"),
     "NANB": (JUGE, "    except ValueError:\n        return float(\"nan\")\n", "    except ValueError:\n        return float(o[_MJ.CLE_DU_GAIN_JUGE])\n",
              "P5-4 : un gain illisible (True) est lu comme un nombre (+1 €)"),
+    # 12-12-2026, Q6-1 du relu préparatoire 6 de Cowork : la garde « gains jugés finis » retirée → P26 rougit
+    "QSTOPNAN1": (JUGE, "        if not (math.isfinite(g_stop) and math.isfinite(g_reel)):   # Q6-1\n",
+                  "        if False:   # Q6-1\n",
+                  "Q6-1 : un gain jugé NaN de la vente au stop garde l'opération réelle sans le dire"),
 }
-NB_CAS = 29
+NB_CAS = 30
 
 
 def cas(d):
@@ -605,6 +609,46 @@ def cas(d):
             res.append((r is None and dt.get("non_fait") is True and e is True and "NON FAIT" in l and "total" in l, l.strip()[:120]))
         return all(x[0] for x in res), " · ".join(x[1] for x in res)
 
+    def p26():   # Q6-1 (Cowork, 12-12-2026) : UNE SEULE opération dont la vente au stop a un gain jugé NaN, l'autre
+        # intacte → ValueError ; la ligne dit « EN ÉCHEC », le test compte en échec (vrai) ; l'examen final porte
+        # « echec_du_pire » vrai, que `JUGER_UNE_FICHE._rendre` change en NON TRANCHÉE pour une VALIDÉE (P15)
+        import JUGER_UNE_FICHE as JF
+        a_ = op("2016-01-14", "2016-01-15", "2016-01-27", 999.0)   # détenue au trou du 2016-01-20 : vendue au stop
+        b_ = op("2016-01-25", "2016-01-26", "2016-01-28", 123.0)   # rien ne manque
+        vrai_chiffrage = J.chiffrer_la_vente
+
+        def chiffrage_nan(*a, **k):   # le seul chiffrage du test du pire, au gain jugé illisible
+            c = vrai_chiffrage(*a, **k)
+            c["net_glissement_paye"] = float("nan")
+            return c
+        J.chiffrer_la_vente = chiffrage_nan
+        try:
+            try:
+                J.jouer_en_supposant_le_pire(fiche, [a_, b_], cours, lec, MP, "stop")
+                leve = "aucune exception"
+            except ValueError as e:
+                leve = str(e)
+            l, e = J.test_du_pire_de_la_fiche(fiche, [a_, b_], cours, lec, MP, ("stop", ""))
+            compo = dict(fiche, univers=C.UNIVERS_COMPOSITION_DU_JOUR)
+            prep = {"cours": cours, "mnemo": mnemo, "signal": None, "mod_pos": MP,
+                    "periode": ("2015-01-02", "2016-12-30"), "lecture": lec, "types_de_marche": None, "tp": 0.04,
+                    "sl": 0.025, "h": 20, "univ": ["ALO"], "couverture": {"seances_d_examen_lues": 1},
+                    "ligne_m": "    COMPOSITION DU JOUR (garde M) : épreuve",
+                    "regle_du_pire": ("stop", "")}   # la règle donnée lue : P6 altère SEUILS dans ce dossier avant P26
+            vrai_jouer = JF.JS.jouer
+            JF.JS.jouer = lambda *a, **k: ([a_, b_], [])
+            try:
+                jeu, _raison = JF._jouer_les_annees_d_examen(compo, prep, ("racine", "regard"))
+            finally:
+                JF.JS.jouer = vrai_jouer
+        finally:
+            J.chiffrer_la_vente = vrai_chiffrage
+        return (leve.startswith("test du pire :") and "Q6-1" in leve and e is True and "EN ÉCHEC" in l
+                and "Q6-1" in l and (jeu or {}).get("echec_du_pire") is True
+                and "Q6-1" in (jeu or {}).get("ligne_du_pire", "")), "levé : %s · ligne : %s · examen : échec %r %s" % (
+                    leve[:70], l.strip()[:90], (jeu or {}).get("echec_du_pire"),
+                    (jeu or {}).get("ligne_du_pire", "").strip()[-40:])
+
     for nom, f in (("P1 détenue quand le cours disparaît : vendue au stop, première séance manquante", p1),
                    ("P2 achat un jour sans cours : retiré", p2), ("P3 rien ne manque : inchangée", p3),
                    ("P4 le pire n'améliore jamais une opération", p4),
@@ -632,7 +676,8 @@ def cas(d):
                    ("P22 T-3/P5-3 : le test du pire joué pour une composition du jour, et `main` en garde la ligne", p22),
                    ("P23 P5-1 : cas ALO de Cowork (net +100, gain jugé −200, achat sans cours) : jamais −50 € → +150 €", p23),
                    ("P24 P5-1 : le remplacement au stop choisit sur le gain jugé, jamais sur le `net`", p24),
-                   ("P25 P5-4 : gain jugé NaN ou booléen → test NON FAIT, compté en échec (NON TRANCHÉE)", p25)):
+                   ("P25 P5-4 : gain jugé NaN ou booléen → test NON FAIT, compté en échec (NON TRANCHÉE)", p25),
+                   ("P26 Q6-1 : une seule vente au stop au gain jugé NaN → test refusé, en échec (NON TRANCHÉE)", p26)):
         un(nom, f)
 
 
