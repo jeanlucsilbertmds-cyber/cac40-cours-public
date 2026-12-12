@@ -19,7 +19,7 @@ Simulation uniquement, jamais d'ordre réel.
   2 si l'épreuve n'a pas pu tourner (racine sans programmes, sabotage introuvable, processus fils sans verdict) — R-734.
   [rend: rien]
 ⑥ TRAITEMENT — ① copier, relier ; ② appliquer le sabotage (un texte présent UNE fois, sinon code 2) ; ③ lancer les cas
-  F1 à F12 dans un processus neuf (`--cas`) ; ④ relever les rouges ; ⑤ dire, pour chaque sabotage, les cas qui mordent.
+  F1 à F13 dans un processus neuf (`--cas`) ; ④ relever les rouges ; ⑤ dire, pour chaque sabotage, les cas qui mordent.
 ⑦ UNITÉ — Des séances × sociétés.
 ⑧ POURQUOI — R-731 : tout code écrit passe des épreuves avec sabotages, sur de vraies données ; R-732 : un cas au moins
   vient d'une vraie ligne (F1 : la ligne d'IND-001-RETEST au registre, univers « composition du jour », sous un
@@ -81,11 +81,14 @@ SABOTAGES = {
            "la confrontation à l'ancien figé ne voit plus aucun ajout"),
     "SN": (FIGER, "        if not decision_ecrite(racine, decision):\n", "        if False:\n",
            "une décision nommée sans ligne au BACKLOG suffit à agrandir"),
-    # P-3 (fusion finale, 11-12-2026) : chaque condition sur le CONTENU de la ligne, retirée seule
-    "SP3A": (FIGER, "                       and (\"manque figé\" in ligne or \"R-519\" in ligne)",
-             "                       and True", "une décision de Jean-Luc sur un autre sujet suffit à agrandir (P-3)"),
-    "SP3B": (FIGER, "                       and re.search(r\"Jean-Luc[^|«»]{0,120}«[^»]+»\", ligne) is not None",
-             "                       and True", "une ligne sur le manque figé sans décision de Jean-Luc suffit (P-3)"),
+    # P5-2 (relu préparatoire 5, 12-12-2026) : la forme explicite en TÊTE de case, et non n'importe où ; l'ancienne
+    # condition lâche (P-3) remise
+    "SP3A": (FIGER, "                       and re.match(FORME_DE_LA_DECISION_D_AGRANDIR, ligne[len(debut):]) is not None   # P5-2",
+             "                       and re.search(FORME_DE_LA_DECISION_D_AGRANDIR, ligne) is not None   # P5-2",
+             "la forme de la décision cherchée n'importe où dans la ligne (P5-2)"),
+    "SP3B": (FIGER, "                       and re.match(FORME_DE_LA_DECISION_D_AGRANDIR, ligne[len(debut):]) is not None   # P5-2",
+             "                       and (\"manque figé\" in ligne or \"R-519\" in ligne) and re.search(r\"Jean-Luc[^|«»]{0,120}«[^»]+»\", ligne) is not None",
+             "l'ancienne condition lâche de P-3 (« R-519 » et « Jean-Luc « … » » n'importe où) : A-1394, A-1396, A-1400 acceptées (P5-2)"),
     "SG": (JUGE, "                   \"fichier\": chemin, \"sha256\": empreinte,\n",
            "                   \"fichier\": chemin, \"sha256\": None,\n",
            "la lecture ne dit plus l'empreinte du fichier lu"),
@@ -107,6 +110,9 @@ def preparer(racine, dossier, sabotage):
     """
     shutil.copytree(os.path.join(racine, "programmes"), os.path.join(dossier, "programmes"),
                     ignore=shutil.ignore_patterns("__pycache__"))
+    # F13 (P5-2, R-732) : le VRAI BACKLOG, relié sous une racine à part (F12 écrit son BACKLOG d'épreuve à la racine)
+    os.makedirs(os.path.join(dossier, "BACKLOG_REEL"))
+    os.symlink(os.path.join(racine, "BACKLOG_DECISIONS.md"), os.path.join(dossier, "BACKLOG_REEL", "BACKLOG_DECISIONS.md"))
     for d in ("donnees", "temoins", "gouvernance"):
         if os.path.isdir(os.path.join(racine, d)):
             os.makedirs(os.path.join(dossier, d))
@@ -147,7 +153,7 @@ def poser_un_fige(C, dossier, contenu, nom, empreinte=None):
 
 
 def cas(dossier):
-    """Joue les cas F1 à F12 dans ce processus ; imprime une ligne par cas.
+    """Joue les cas F1 à F13 dans ce processus ; imprime une ligne par cas.
 
     ① RÔLE — Le corps des épreuves. ② CONTEXTE D'APPEL — `main`, dans un processus fils (`--cas`).
     ③ ENTRÉE — `dossier` : la racine de travail. ④ CONDITIONS D'ENTRÉE — Celles du programme.
@@ -449,11 +455,16 @@ def cas(dossier):
         if not os.path.exists(bl):
             # P-3 (11-12-2026) : la ligne doit parler du manque figé ET porter une décision de Jean-Luc ; A-1393 en
             # parle sans décision de Jean-Luc, A-1394 porte une décision de Jean-Luc sur un autre sujet : refusées
+            # P5-2 (12-12-2026) : seule la forme FIGER.FORME_DE_LA_DECISION_D_AGRANDIR, en tête de la deuxième case,
+            # vaut décision ; A-1393 d'épreuve la cite AU MILIEU, A-1394 d'épreuve a l'ancienne forme lâche (R-519 et
+            # Jean-Luc « … »), A-1399 d'épreuve éprouve l'ancrage du numéro (« A-13 » ne la désigne pas)
             open(bl, "w", encoding="utf-8").write(
-                "| A-1382 | BACKLOG d'épreuve (copie de travail) : le manque figé agrandi (R-519), décision de Jean-Luc "
-                "du 10-12-2026 à 23h17, « 1 » |\n"
-                "| A-1393 | BACKLOG d'épreuve : le manque figé, proposé par le Chat, sans décision |\n"
-                "| A-1394 | BACKLOG d'épreuve : autre sujet, décision de Jean-Luc du 11-12-2026, « 1 » |\n")
+                "| A-1382 | **AGRANDIR LE MANQUE FIGÉ — DÉCISION DE JEAN-LUC DU 10-12-2026 À 23h17** : « 1 » — "
+                "BACKLOG d'épreuve (copie de travail) |\n"
+                "| A-1393 | BACKLOG d'épreuve : le manque figé, proposé par le Chat, citant **AGRANDIR LE MANQUE FIGÉ — "
+                "DÉCISION DE JEAN-LUC DU 10-12-2026 À 23h17** : « 1 » au milieu de la case |\n"
+                "| A-1394 | BACKLOG d'épreuve : le manque figé (R-519), décision de Jean-Luc du 11-12-2026, « 1 » |\n"
+                "| A-1399 | **AGRANDIR LE MANQUE FIGÉ — DÉCISION DE JEAN-LUC DU 10-12-2026 À 23h17** : « 1 » |\n")
         vrai_fabriquer = F.fabriquer
 
         def lancer(contenu, nom, *extra):
@@ -475,8 +486,9 @@ def cas(dossier):
         r3 = lancer(plus, "plus_decision_absente.json", "--decision", "A-999999")
         r4 = lancer(moins, "moins.json")
         r5 = lancer(plus, "plus_sans_le_mot.json", "--decision", "A-1394")       # P-3 : décision, mais pas du manque
-        r6 = lancer(plus, "plus_sans_jean_luc.json", "--decision", "A-1393")     # P-3 : le manque, sans décision
-        ok = (r5[0] == 2 and not r5[2] and r6[0] == 2 and not r6[2]
+        r6 = lancer(plus, "plus_sans_jean_luc.json", "--decision", "A-1393")     # P5-2 : la forme au milieu
+        r7 = lancer(plus, "plus_prefixe.json", "--decision", "A-13")             # P5-2 : préfixe d'A-1399
+        ok = (r5[0] == 2 and not r5[2] and r6[0] == 2 and not r6[2] and r7[0] == 2 and not r7[2]
               and a0 == [] and a1 == [] and len(a2) == 1 and a2[0][2] == "1999-12-30"
               and r1[0] == 1 and "REFUS" in r1[1] and not r1[2]
               and r2[0] == 0 and "SUR DÉCISION ÉCRITE A-1382" in r2[1] and r2[2]
@@ -484,6 +496,27 @@ def cas(dossier):
         return ok, "ajouts : réel %d, diminué %d, agrandi %d · codes : sans décision %s, A-1382 %s, A-999999 %s, " \
                    "diminué %s, A-1394 %s, A-1393 %s · %s" % (len(a0), len(a1), len(a2), r1[0], r2[0], r3[0], r4[0],
                                                              r5[0], r6[0], r1[1].strip()[:110])
+
+    def f13():
+        """F13 — P5-2 : sur le VRAI BACKLOG (R-732), aucune ligne ne vaut décision d'agrandir le figé.
+
+        ① RÔLE — F13. ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — dossier/BACKLOG_REEL relie le
+          vrai BACKLOG (`preparer`).
+        ⑤ SORTIE — DEUX valeurs. [rend: 2]
+        ⑥ TRAITEMENT — `decision_ecrite` sur chaque numéro du vrai BACKLOG ; A-1382, A-1394, A-1396, A-1400 nommés.
+        ⑦ UNITÉ — — ⑧ POURQUOI — P5-2 du relu préparatoire 5 de Cowork (12-12-2026) : l'ancienne condition acceptait
+          A-1394, A-1396 et A-1400. Au 12-12-2026, aucun agrandissement n'est décidé ; le jour où Jean-Luc en décide un
+          (ligne à la forme FORME_DE_LA_DECISION_D_AGRANDIR), ce cas le nommera, et l'attendu se met à jour avec elle.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main. [sort: non]
+        """
+        import re as _re
+        reel = os.path.join(dossier, "BACKLOG_REEL")
+        nums = sorted(set(_re.findall(r"^\| (A-[0-9]+) \|", open(os.path.join(reel, "BACKLOG_DECISIONS.md"),
+                                                                    encoding="utf-8").read(), _re.M)))
+        acceptes = [n for n in nums if F.decision_ecrite(reel, n)]
+        nommes = {n: F.decision_ecrite(reel, n) for n in ("A-1382", "A-1394", "A-1396", "A-1400")}
+        return (len(nums) > 1000 and acceptes == [] and not any(nommes.values())), \
+            "%d numéros du vrai BACKLOG ; acceptés %r ; %r" % (len(nums), acceptes[:5], nommes)
 
     for nom, f in (("F1 vraie ligne, identifiant neuf : manque inclus, accepté", f1),
                    ("F2 le figé du dépôt = la fabrication par la fonction de la garde", f2),
@@ -496,7 +529,8 @@ def cas(dossier):
                    ("F9 ArcelorMittal écartée (A-1383) : hors du manque, dite", f9),
                    ("F10 IND-001-RETEST vraie ligne : acceptée, refusée si son manque grandit (A-1387)", f10),
                    ("F11 la garde dit la cause de chaque manque, ou « non classé » (A-1386 ②)", f11),
-                   ("F12 figé refait plus grand que l'ancien : refusé, sauf décision écrite (A-1382 ②)", f12)):
+                   ("F12 figé refait plus grand que l'ancien : refusé, sauf décision écrite (A-1382 ②)", f12),
+                   ("F13 P5-2 : VRAI BACKLOG, aucune ligne ne vaut décision d'agrandir (A-1382, A-1394, A-1396, A-1400 refusées)", f13)):
         un(nom, f)
 
 
@@ -522,8 +556,8 @@ def passage(racine, sabotage):
         except subprocess.TimeoutExpired:
             return None, "processus fils au-delà de 900 s"
         lignes = [l for l in p.stdout.splitlines() if l.startswith(("VERT", "ROUGE"))]
-        if len(lignes) != 12:
-            return None, "processus fils sans les 12 verdicts (code %d) : %s" % (p.returncode, p.stderr[-400:])
+        if len(lignes) != 13:
+            return None, "processus fils sans les 13 verdicts (code %d) : %s" % (p.returncode, p.stderr[-400:])
         return lignes, None
     finally:
         shutil.rmtree(d, ignore_errors=True)
