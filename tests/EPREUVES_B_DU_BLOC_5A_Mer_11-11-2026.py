@@ -64,7 +64,9 @@ VOISINS = ("programmes/CONTRATS_DES_FICHIERS.py", "programmes/COMMUN.py", "progr
            # (lot V, 03-12-2026) la voie RÉFUTÉE lit le mode de la courbe à MODULE_COURBE_DU_COMPTE (A-1071), qui
            # importe MODULE_POSITIONS et MODULE_SHARPE_DEGONFLE
            "programmes/MODULE_COURBE_DU_COMPTE.py", "programmes/MODULE_POSITIONS.py",
-           "programmes/MODULE_SHARPE_DEGONFLE.py")
+           "programmes/MODULE_SHARPE_DEGONFLE.py",
+           # (fusion finale, 11-12-2026) G1b compose le verdict par la seule composition, AFFICHER_LE_VERDICT (R-708)
+           "programmes/AFFICHER_LE_VERDICT.py")
 
 # LES SABOTAGES : (fichier, texte présent UNE fois, remplacement). Chacun retire ce qu'un cas teste.
 SABOTAGES = {
@@ -273,6 +275,10 @@ SABOTAGES = {
     "Z21_N22_garde_des_ops_sans_gain_fini": [(GRILLE, '                      and all(isinstance(o, dict) and '
                                               '_nombre_fini(o.get("net")) for o in ops),',
                                               '                      and all(isinstance(o, dict) for o in ops),')],
+    # (fusion finale, 11-12-2026) G1b : la composition perd le quinzième champ du contrat (A-1394) → G1b doit rougir
+    "F01_composition_sans_les_lignes": [("programmes/AFFICHER_LE_VERDICT.py",
+                                         '"lignes_de_la_composition": list(rendu.get("lignes_de_la_composition") or []),',
+                                         "")],
 }
 
 
@@ -570,15 +576,17 @@ def cas(copie, racine):
         la liste des écarts. [rend: 1] ⑥ TRAITEMENT — remplir ce que le juge ajoutera, confronter. ⑦ UNITÉ — —.
         ⑧ POURQUOI — la grille rend la partie du verdict qui lui revient. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun.
         ⑪ TERMINAISON — Rend la main. [sort: non]"""
-        return C.ecarts_d_une_entree("verdict composé", dict(
-            regle="R-505 v1 du 04-11-2026", date_verdict="2030-12-31T20:00:00+01:00", fiche_id="SYN",
-            cas="1", declaration={"date_declaration": "x", "empreinte": "y"}, verdict=r["verdict"], motif=r["motif"],
-            premier_controle_bloquant=r["premier_controle_bloquant"],
-            k={c: 1 for c in C.K_DU_VERDICT} | {"compte": C.COMPTES_DE_K[0]}, seuil_de_preuve=r["seuil_de_preuve"],
-            controles=r["controles"],
-            affichages={a: {"etat": "INCONNU", "valeur": None, "confiance": None, "raison": ""}   # v2 (lot A)
-                        for a in C.AFFICHAGES_DU_VERDICT},
-            empreinte_code_juge="z", preenregistrement="p"), "VERDICT")
+        # Fusion finale (11-12-2026, réparation du rouge G1b du passage 48825861624) : la composition passe par
+        # `AFFICHER_LE_VERDICT.composer_le_verdict`, la SEULE composition du verdict (R-708 : deux implémentations
+        # d'une même chose divergent toujours). Avant, ce cas recopiait les champs à la main et a perdu le quinzième
+        # (« lignes_de_la_composition », A-1394) le jour où le contrat l'a gagné.
+        A = charger(os.path.join(copie, "programmes/AFFICHER_LE_VERDICT.py"), "AFFICHER_LE_VERDICT")
+        rendu = dict(r, affichages=r.get("affichages") or {
+            a: {"etat": "INCONNU", "valeur": None, "confiance": None, "raison": ""} for a in C.AFFICHAGES_DU_VERDICT})
+        lu = dict(regle="R-505 v1 du 04-11-2026", date_verdict="2030-12-31T20:00:00+01:00", fiche_id="SYN", cas="1",
+                  declaration={"date_declaration": "x", "empreinte": "y"}, k=1, empreinte_code_juge="z",
+                  preenregistrement="p")
+        return C.ecarts_d_une_entree("verdict composé", A.composer_le_verdict(rendu, lu), "VERDICT")
 
     def g1():
         r = g_base()

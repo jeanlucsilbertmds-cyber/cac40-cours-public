@@ -121,7 +121,7 @@ def e6_decider(B):
     """E6 — la combinaison : PBO au-dessus du seuil → rien ; un INCONNU ne valide pas ; tout PASSE → validée.
     ① ② ③ module ④ — ⑤ booléen ⑥ idées fabriquées ⑦ — ⑧ DÉL-D26 ; grille l. 4595-4612 ⑨ — ⑩ — ⑪ rend.
     [rend: 1] [sort: non]"""
-    tout = {"dsr_groupes": "PASSE", "dsr_toutes": "PASSE", "dsr_auteurs": "PASSE", "gain_zero": "PASSE",
+    tout = {"dsr_groupes": "PASSE", "dsr_toutes": "PASSE", "dsr_a1239": "PASSE", "gain_zero": "PASSE",
             "hasard30": "PASSE", "types30": "PASSE", "kelly": "PASSE"}
     idee = {"pbo": 0.05, "par_largeur": {"0.1": {"juge": {"3": dict(tout), "5": dict(tout, hasard30="INCONNU")}}}}
     a = B.decider(idee, None, "0.1", "dsr_groupes", 0.05)        # PBO égale au seuil : passe (comme la grille)
@@ -191,7 +191,7 @@ def e10_assemblage(B, idee):
     part attendue pour une combinaison calculée à part par `decider` ⑦ — ⑧ une tranche rejouée ne doit pas compter
     double ⑨ — ⑩ écrit puis efface deux fichiers temporaires ⑪ rend. [rend: 1] [sort: non]"""
     import tempfile
-    tout = {"dsr_groupes": "PASSE", "dsr_toutes": "PASSE", "dsr_auteurs": "PASSE", "gain_zero": "PASSE",
+    tout = {"dsr_groupes": "PASSE", "dsr_toutes": "PASSE", "dsr_a1239": "PASSE", "gain_zero": "PASSE",
             "hasard30": "PASSE", "types30": "PASSE", "kelly": "PASSE", "p_hasard30": 0.001}
     pl = json.loads(json.dumps(idee["par_largeur"]))
     pl["0.1"] = dict(pl["0.1"], juge={"0": tout})                 # une version validée de force : le compte doit être 1

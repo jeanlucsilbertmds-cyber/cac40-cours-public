@@ -85,8 +85,11 @@ RELU = "echanges/RELU.md"
 INSTALLE, REFUS, REESSAYER, PLANTAGE = 0, 1, 3, L.PLANTAGE
 PUBLIC_EN_RETARD = 4   # main installée, public non prouvé à jour (décision de Jean-Luc du 21-11-2026 à 13h27)
 REPUBLIER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "REPUBLIER.py")
-BRANCHES_DES_RESULTATS = "refs/remotes/origin/epreuves-longues/"   # le préfixe EPREUVES_BRANCHES du fabricant, au privé
-DOSSIER_DES_RESULTATS = "rapports/epreuves_longues"                 # où le circuit dépose RESULTAT.json sur ces branches
+# Le lecteur des résultats d'UNE épreuve longue, sorti d'ici le 10-12-2026 pour que la porte du premier verdict lise la
+# même chose (R-708, lot travail-portes-du-premier-verdict) ; ses deux constantes y sont écrites une fois.
+import RESULTATS_DES_EPREUVES_LONGUES as RL
+BRANCHES_DES_RESULTATS = RL.BRANCHES_DES_RESULTATS   # le préfixe EPREUVES_BRANCHES du fabricant, au privé
+DOSSIER_DES_RESULTATS = RL.DOSSIER_DES_RESULTATS     # où le circuit dépose RESULTAT.json sur ces branches
 
 
 # « Même code » : depuis le 09-12-2026 (relecteur neuf sur ca4ecc33e, D-B : LIVRER.changes_hors_permis tolère tout
@@ -564,7 +567,8 @@ def prouver_les_epreuves(racine, relue):
       forme des codes de tranche et le dépliage des familles lus dans le fabricant de `racine` — lot TRANCHES 02-12-2026 :
       « BancT0 » est un code ; lot TRANCHES-GÉNÉRIQUES 09-12-2026 : une famille nommée seule exige ses N tranches, une
       famille incomplète est refusée ; section absente, vide ou nom sans code → refus). Pour chaque code : chaque branche
-      origin/epreuves-longues/<passage>/<CODE> ; son RESULTAT.json ; on garde ceux dont « pointe_jouee » porte le même
+      origin/epreuves-longues/<passage>/<CODE> ; son RESULTAT.json (lus par `RESULTATS_DES_EPREUVES_LONGUES.resultats_d_une_
+      epreuve`, la lecture unique depuis le 10-12-2026) ; on garde ceux dont « pointe_jouee » porte le même
       code que la pointe relue (`meme_code`) ; le passage le plus récent (numéro le plus grand) fait foi ; son
       « code_de_sortie » doit valoir 0 (sabotage M6 du relecteur), ou 1 quand `code_1_tolere` le prouve (décision de
       Jean-Luc du 07-12-2026). Aucun résultat retenu → refus (M1 : une épreuve absente n'est jamais verte).
@@ -590,18 +594,9 @@ def prouver_les_epreuves(racine, relue):
                              "s'exécute : " + ", ".join(change[:5]) + " (N-3)")
     prouves = []
     for code in codes:
-        retenus = []
-        for ref in L.git(racine, "for-each-ref", "--format=%(refname)", BRANCHES_DES_RESULTATS).stdout.split():
-            morceaux = ref[len(BRANCHES_DES_RESULTATS):].split("/")
-            if len(morceaux) != 2 or morceaux[1] != code or not morceaux[0].isdigit():
-                continue
-            lu = L.git(racine, "show", f"{ref}:{DOSSIER_DES_RESULTATS}/{morceaux[0]}/{code}/RESULTAT.json")
-            try:
-                res = json.loads(lu.stdout) if lu.returncode == 0 else None
-            except ValueError:
-                res = None
-            if isinstance(res, dict) and meme_code(racine, res.get("pointe_jouee", ""), relue):
-                retenus.append((int(morceaux[0]), res))
+        # la lecture vit dans RESULTATS_DES_EPREUVES_LONGUES (R-708) ; `L.git` est lu à l'appel, comme avant
+        retenus = [(passage, res) for passage, res in RL.resultats_d_une_epreuve(racine, code, L.git)
+                   if isinstance(res, dict) and meme_code(racine, res.get("pointe_jouee", ""), relue)]
         if not retenus:
             raise L.Arret(REFUS, f"aucune preuve GitHub pour {code} sur le code relu {relue[:12]} "
                                  f"(RESULTAT.json absent, ou d'une autre pointe)")

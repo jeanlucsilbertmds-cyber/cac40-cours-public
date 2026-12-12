@@ -23,8 +23,11 @@ BANC B2 (lot B2, 02-12-2026 ; Jean-Luc à 15h04 : « Pour choisir entre les deux
 testés ») : au B1, les 16 versions d'une idée forment toujours UN groupe, et le Sharpe dégonflé des auteurs y joue N = 1,
 sans dégonfler. Le mode `--banc=B2` donne à chaque idée 2 à 6 FAMILLES qui diffèrent vraiment (univers, « quand
 jouer », horizons ; `familles_de_l_idee`), mesure les groupes sur toutes les versions (« calibrage », comparé au k réel
-du lot REFK) et le N réellement employé, et `--assembler-b2` rend le tableau à deux colonnes (Sharpe dégonflé des
-auteurs / calcul A) avec un VERDICT : le dégonflage a-t-il agi ? Le Sharpe dégonflé des auteurs et les groupes viennent
+du lot REFK) et le N réellement employé. `--assembler-b2` rend le tableau du banc B2 : le Sharpe dégonflé EN VIGUEUR
+(A-1239) contre le calcul A, et un VERDICT « le dégonflage a-t-il agi ? » calculé sur le N de ce même calcul affiché
+(`N_DU_CALCUL`, défaut D3 du 11-12-2026). Le tableau publié le 02-12-2026 opposait le Sharpe dégonflé des auteurs au
+calcul A ; depuis le lot E4-2 (05-12-2026) cette colonne des auteurs était devenue une copie d'A-1239, et A-1395
+(11-12-2026) l'a retirée. Le Sharpe dégonflé des auteurs (son N, « n_auteurs ») et les groupes viennent
 désormais du calcul UNIQUE du lot SHARPE (`J.mesurer_le_sharpe_degonfle_par_groupes`,
 `CE.grouper_les_versions_semblables`), aux deux bancs.
 Depuis la réunion 3 (02-12-2026, décision du Chat de 21h33, A-1160 : « le banc est un outil d'étude ; il suit le
@@ -113,10 +116,25 @@ SANS_FILTRE = "aucun"
 COLONNES_DU_FILTRE_LARGE = tuple(str(L) for L in LARGEURS_DU_FILTRE_LARGE) + (SANS_FILTRE,)
 # Le nombre de tirages du jour au hasard des 70 % n'est plus écrit ici (lot E4-2, condition ⑥ ; R-708) : il vit dans
 # MODULE_CONTROLE_2_DU_HASARD.TIRAGES_DU_FILTRE_LARGE (199), lu au jeu, le MÊME que celui de la moulinette.
-CALCULS_DU_CONTROLE_1 = ("dsr_groupes", "dsr_toutes", "dsr_auteurs", "gain_zero", "dsr_a1239")
+CALCULS_DU_CONTROLE_1 = ("dsr_groupes", "dsr_toutes", "gain_zero", "dsr_a1239")
+# RETIRÉE le 11-12-2026 (A-1395, décision de Jean-Luc à 13h00, mot exact « 1 ») : la colonne « dsr_auteurs ». Elle
+# était tirée, dans `_jouer_une_idee`, de la variable `m` APRÈS que celle-ci avait été réécrasée par le calcul A-1239 :
+# une COPIE de « dsr_a1239 » (défaut PC-3 du RELU PRÉPARATOIRE de Cowork du 11-12-2026), et la confrontation
+# « dsr_a1239 ≠ dsr_auteurs » du banc des tricheurs valait 0 par construction. Avis retenu : un faux contrôle est pire
+# qu'aucun ; le calcul en vigueur (A-1239) reste ; une vraie comparaison au Sharpe dégonflé des auteurs (Bailey &
+# López de Prado 2014) demande un seuil d'écart décidé par Jean-Luc, plus tard (BACKLOG A-1395). « n_auteurs », le N
+# du calcul des auteurs (groupes des versions envoyées), reste écrit : il est vraiment calculé (E2 de ShB1 le confronte
+# au calcul unique). Le verdict du tableau B2 ne le lit plus depuis le 11-12-2026 (défaut D3) : il lit « n_a1239 ».
 # dsr_a1239 (lot E4-2) : le calcul EN VIGUEUR de la grille — groupes ONC et N sur TOUTES les versions jouées de l'idée
 # (A-1239, Jean-Luc 03-12-2026 à 21h15), V sur les seules versions envoyées, comme `JUGER_UNE_FICHE._sharpe_de_l_envoi`
 CALCUL_EN_VIGUEUR = "dsr_a1239"
+# LE N DE CHAQUE CALCUL DU CONTRÔLE 1 QUI EN ÉCRIT UN (11-12-2026, défaut D3 du RELU PRÉPARATOIRE 3 de Cowork) : le
+# nom de la case où `_jouer_une_idee` écrit le N employé par ce calcul. Le verdict « LE DÉGONFLAGE AGIT-IL ? »
+# d'`assembler_b2` lit le N du calcul qu'il AFFICHE par cette table, jamais un nom écrit à part : il lisait
+# « n_auteurs » (le N du calcul des auteurs, groupes des seules versions envoyées) sous une colonne « dsr_a1239 »
+# (N sur toutes les versions jouées) — deux calculs, un seul verdict (R-708 : deux implémentations d'une même chose
+# divergent toujours).
+N_DU_CALCUL = {CALCUL_EN_VIGUEUR: "n_a1239"}
 MARQUE_A1239 = "A-1239"           # écrite dans chaque idée jouée par ce code ; la règle de la largeur l'exige
 
 # LES CASES D'E4-2 (lot E4-2, 05-12-2026 ; A-1301 : « Le banc reçoit les cases « sans talent, forte dérive » et
@@ -139,8 +157,7 @@ DERIVE_FORTE = 0.12               # retenue par la mesure ci-dessous (la plus pe
 # A-1071).
 PART_DES_JOURS_DE_CHUTE = 0.05
 # dsr_groupes : la loi (A-1095 N = k ; A-1137 V sur les groupes) · dsr_toutes : V sur toutes les versions envoyées ·
-# dsr_auteurs : N = nombre de groupes ET V sur les groupes (le découpage unique des auteurs, López de Prado 2018 ; la
-# grille le rendrait INCONNU quand N < k, MODULE_JUGEMENT l. 4588) · gain_zero : calcul A, « gain > 0 à 0,05 ÷ k »
+# (dsr_auteurs : RETIRÉE le 11-12-2026, A-1395 — c'était une copie de dsr_a1239, voir CALCULS_DU_CONTROLE_1) · gain_zero : calcul A, « gain > 0 à 0,05 ÷ k »
 
 # LE BANC B2 (02-12-2026, Jean-Luc à 15h04 : « Pour choisir entre les deux, il faut que les deux étaient bien testés »).
 # Au banc B1, les 16 versions d'une idée forment TOUJOURS un seul groupe : N = 1, aucun dégonflage. Au banc B2, une idée
@@ -811,8 +828,8 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
       perdants · ⑧ pour chaque largeur : versions envoyées ; k = `CE.mesurer_le_nombre_effectif` (k prudent arrondi au
       dessus, borné par le nombre envoyé ; 1 si une seule) ; groupes ; contrôle 1 par les trois calculs ; contrôle 2
       (`C2.controle_2` « 30 ») ; types ; Kelly (`JF._kelly`) ; contrôle 1 EN VIGUEUR (A-1239) : groupes ONC formés
-      UNE fois sur les gains des 70 % de TOUTES les versions (série plate sans opération), N = toutes les versions, V
-      sur les envoyées (`J.mesurer_le_sharpe_degonfle_par_groupes`, `membres_sans_serie`).
+      UNE fois sur les gains des 70 % de TOUTES les versions (série plate sans opération), N = toutes les versions,
+      V = 1/(T − 1) depuis A-1385 (`J.mesurer_le_sharpe_degonfle_par_groupes`, `membres_sans_serie`).
     ⑦ UNITÉ — Euros, fractions.
     ⑧ POURQUOI — A-1094 ① : « faire passer toute la méthode sur le banc […] et mesurer, filtre par filtre puis tous
       ensemble, le taux de fausses stratégies validées et le taux de vraies reconnues ».
@@ -973,12 +990,13 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
                     m, r = J.mesurer_le_sharpe_degonfle(pv["r30"], k, [x for x in sh if x is not None])
                     j[nom] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
                                                          else "BLOQUE")
-                # LE calcul unique (lot SHARPE, A-1152) : N = nombre de groupes, V = variance des Sharpe de groupe
+                # LE calcul unique (lot SHARPE, A-1152) : N = nombre de groupes ; V = 1/(T − 1) depuis A-1385
                 m, r = J.mesurer_le_sharpe_degonfle_par_groupes(pv["r30"], [[par_version[x]["r30"] for x in g]
                                                                            for g in groupes],
                                                                 versions_envoyees=len(env))   # SH-2
                 j["n_auteurs"] = None if m is None else m["nombre_d_essais"]
-                # A-1239 : V sur les seules envoyées de chaque groupe, les autres membres comptés sans série
+                # A-1239 : N sur toutes les versions jouées, les membres non envoyés comptés sans série ; V = 1/(T − 1)
+                # (A-1385), qui ne dépend plus des séries des groupes
                 if groupes_tous is None:
                     m = None
                 else:
@@ -986,11 +1004,9 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
                     m, r = J.mesurer_le_sharpe_degonfle_par_groupes(
                         pv["r30"], [[par_version[x]["r30"] for x in g if x in _e] for g in groupes_tous],
                         versions_envoyees=N, membres_sans_serie=[sum(1 for x in g if x not in _e) for g in groupes_tous])
-                j["n_a1239"] = None if m is None else m["nombre_d_essais"]
+                j[N_DU_CALCUL[CALCUL_EN_VIGUEUR]] = None if m is None else m["nombre_d_essais"]   # « n_a1239 »
                 j["dsr_a1239"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
                                                              else "BLOQUE")
-                j["dsr_auteurs"] = "INCONNU" if m is None else ("PASSE" if 1.0 - m["sharpe_degonfle"] < S["dsr_risque"]
-                                                               else "BLOQUE")
                 p = e5["p_gain30"]
                 j["gain_zero"] = "INCONNU" if p is None else ("PASSE" if p < s_gain else "BLOQUE")
                 c2 = C2.controle_2(pv["o30"], pv["rendu30"], "30", k=k, table=table_c2)
@@ -1087,13 +1103,84 @@ def decider(idee, S, largeur, calcul_1, seuil_pbo):
     return sorted(ok)
 
 
+COLONNES_DE_LA_GRILLE = ("hasard30", "types30", "kelly")   # les cases que `decider` exige en plus du contrôle 1
+# Les autres cases d'une version jugée que les tableaux LISENT ou affichent (superviseur R-759 du 11-12-2026 :
+# `assembler_b2` lit « n_auteurs » ; retiré, l'assemblage n'était pas refusé et « agit » passait de vrai à faux). La
+# liste reste écrite À LA MAIN : la déduire de ce que chaque assembleur lit (propriété) est inscrit au BACKLOG, A-1395.
+# Depuis le 11-12-2026 (défaut D3), `assembler_b2` lit « n_a1239 » et plus « n_auteurs » ; « n_auteurs » reste dans la
+# liste (règle la plus stricte : un refus de trop ne fausse aucun verdict) — son retrait attend la liste par propriété.
+COLONNES_LUES_EN_PLUS = ("n_auteurs", "n_a1239", "p_hasard30")
+DEBUT_D_UN_REFUS_DE_MESURE = "REFUS DU TABLEAU DE MESURE"
+
+
+def refus_des_colonnes_absentes(idees, calculs):
+    """Rend les raisons de REFUSER un tableau de mesure : une colonne de calcul absente d'une version jugée.
+
+    ① RÔLE — LE test unique (R-708) qui empêche un tableau de mesure de compter un calcul ABSENT comme « non PASSE ».
+      Appelé par `assembler` (banc B1), `assembler_b2` (banc B2) et `BANC_DES_TRICHEURS.assembler`.
+    ② CONTEXTE D'APPEL — En tête de ces trois assembleurs ; les épreuves (E11 du banc des tricheurs, E12 du banc B2).
+    ③ ENTRÉE — `idees` : les idées relues (`lire_les_idees`, qui pose « _sortie ») · `calculs` : les noms des colonnes
+      que le tableau LIT dans chaque version jugée (ex. ("dsr_a1239", "gain_zero", "hasard30", "types30", "kelly")).
+    ④ CONDITIONS D'ENTRÉE — Chaque idée a « par_largeur » {largeur : {« juge » : {rang : {colonne : état}}}}.
+    ⑤ SORTIE — UNE valeur : une liste de textes, vide = toutes les colonnes lues sont présentes partout ; sinon une
+      phrase par (colonne, sortie), qui nomme la colonne, la sortie (la tranche) et le nombre de versions touchées.
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque idée, chaque largeur, chaque version jugée, chaque colonne de `calculs` : clé absente →
+      comptée sous (colonne, « _sortie » de l'idée, ou « sortie inconnue »).
+    ⑦ UNITÉ — Comptes de versions jugées.
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026 sur 3ceeb6fc3 (« RUSTINE, À REPRENDRE », BLOQUANT selon A-1057) :
+      les preuves publiées etudes/R505_V2/preuves/B2/T0.txt à T3.txt n'ont AUCUNE colonne « dsr_a1239 » ; `decider`
+      la lisait par `.get`, absente = jamais PASSE (DÉL-D26), et le tableau B2 rendait « θ = 0 (FAUSSES validées)
+      0/94 (0 %) [0.0 ; 3.9] » — sous les 5 % d'A-1381 : la porte P-BANC se serait ouverte sur un calcul absent.
+      Décision du Chat, 11-12-2026 vers 14h15, règle la plus stricte, À CONFIRMER par Jean-Luc (BACKLOG A-1395) :
+      dans un tableau de MESURE, une colonne absente fait refuser l'assemblage ; DÉL-D26 (un INCONNU ne valide
+      jamais) reste vrai pour la grille du juge, où une case présente vaut INCONNU, pas pour un tableau de mesure.
+    ⑨ CE QUI CLOCHE — Une colonne PRÉSENTE mais d'un autre calcul (une copie sous un autre nom, le cas PC-3) ne se
+      voit pas ici ; une valeur présente hors de PASSE/BLOQUE/INCONNU n'est pas refusée ici.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    manques = {}
+    for d in idees:
+        for res in (d.get("par_largeur") or {}).values():
+            for j in (res.get("juge") or {}).values():
+                for c in calculs:
+                    if c not in j:
+                        k = (c, d.get("_sortie") or "sortie inconnue")
+                        manques[k] = manques.get(k, 0) + 1
+    return ["colonne « %s » absente de %d version(s) jugée(s) — sortie %s : un calcul absent ne compte pas « non "
+            "PASSE » dans un tableau de mesure (décision du Chat du 11-12-2026, à confirmer par Jean-Luc, A-1395)"
+            % (c, n, s) for (c, s), n in sorted(manques.items())]
+
+
+def texte_du_refus_de_mesure(refus):
+    """Rend le texte affiché à la place d'un tableau refusé.
+    ① RÔLE — Un seul texte pour les trois assembleurs (R-708).
+    ② CONTEXTE D'APPEL — `assembler`, `assembler_b2`, `BANC_DES_TRICHEURS.assembler`.
+    ③ ENTRÉE — `refus` : rendu non vide de `refus_des_colonnes_absentes`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte, qui commence par DEBUT_D_UN_REFUS_DE_MESURE.
+      [rend: 1]
+    ⑥ TRAITEMENT — Une ligne de tête, une ligne par raison.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Aucun chiffre d'un tableau refusé n'est rendu, pour qu'il ne soit pas recopié.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return "\n".join(["%s — aucun tableau n'est rendu :" % DEBUT_D_UN_REFUS_DE_MESURE] + ["  · " + r for r in refus])
+
+
 def lire_les_idees(chemins):
     """Relit les lignes « IDEE {json} » de sorties du banc.
     ① RÔLE — Réunir les tranches jouées sur GitHub
     ② `assembler`
     ③ `chemins` : chemins de SORTIE.txt
     ④ fichiers lisibles
-    ⑤ une liste de dictionnaires, et le nombre de lignes « ÉCHEC » vues
+    ⑤ une liste de dictionnaires, et le nombre de lignes « ÉCHEC » vues ; chaque dictionnaire reçoit la clé
+      « _sortie » (le chemin lu), pour que `refus_des_colonnes_absentes` nomme la tranche
       [rend: 2]
     ⑥ lire, garder les lignes qui commencent par « IDEE », décoder
     ⑦ —
@@ -1113,6 +1200,7 @@ def lire_les_idees(chemins):
                     if cle in vus:
                         raise ValueError("idée en double : %r (%s)" % (cle, ch))
                     vus.add(cle)
+                    d["_sortie"] = ch   # pour nommer la tranche dans un refus (`refus_des_colonnes_absentes`)
                     idees.append(d)
                 elif l.startswith("ÉCHEC "):
                     echecs += 1
@@ -1142,6 +1230,11 @@ def assembler(idees, S=None):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
+    refus = refus_des_colonnes_absentes(idees, CALCULS_DU_CONTROLE_1 + COLONNES_DE_LA_GRILLE
+                                        + COLONNES_LUES_EN_PLUS)   # R-708, A-1395
+    if refus:
+        return texte_du_refus_de_mesure(refus)
+
     def wilson(x, n, z=1.96):
         """Texte « p % (x/n) [bas ; haut] » avec la fourchette de Wilson à 95 %.
         ① —
@@ -1150,21 +1243,19 @@ def assembler(idees, S=None):
         ④ —
         ⑤ un texte
           [rend: 1]
-        ⑥ formule de Wilson
+        ⑥ la fourchette de `MODULE_JUGEMENT.bornes_de_wilson` (la seule, R-708, depuis le 10-12-2026), rognée à
+          [0 ; 100] pour l'affichage
         ⑦ pourcents
         ⑧ fourchette honnête sur de petits effectifs
         ⑨ —
-        ⑩ —
+        ⑩ importe MODULE_JUGEMENT (`_modules_de_l_ecrivain_d_essai`)
         ⑪ rend.
           [sort: non]
         """
         if n == 0:
             return "—"
-        p = x / n
-        d = 1 + z * z / n
-        c = (p + z * z / (2 * n)) / d
-        m = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-        return "%5.1f %% (%d/%d) [%.1f ; %.1f]" % (100 * p, x, n, 100 * max(0, c - m), 100 * min(1, c + m))
+        bas, haut = _modules_de_l_ecrivain_d_essai()[1].bornes_de_wilson(x, n, z)
+        return "%5.1f %% (%d/%d) [%.1f ; %.1f]" % (100 * (x / n), x, n, 100 * max(0, bas), 100 * min(1, haut))
     seuils_pbo = (S["pbo"] if S else idees[0]["pbo_seuils"])
     lignes = ["TABLEAU DU BANC — %d idées fictives (16 versions chacune)" % len(idees), ""]
     cases = sorted({(d["derive"], d["talent"]) for d in idees})
@@ -1250,40 +1341,44 @@ def _wilson(x, n, z=1.96):
     ④ CONDITIONS D'ENTRÉE — 0 ≤ x ≤ n.
     ⑤ SORTIE — UNE valeur : un texte (« — » si n = 0).
       [rend: 1]
-    ⑥ TRAITEMENT — Fourchette de Wilson (1927).
+    ⑥ TRAITEMENT — Fourchette de Wilson (1927) par `MODULE_JUGEMENT.bornes_de_wilson`, la seule à deux bornes (R-708,
+      A-1381, 10-12-2026 : la porte du premier verdict recalcule la même borne haute) ; rognée à [0 ; 100] ici, pour
+      l'affichage seulement.
     ⑦ UNITÉ — Pour cent.
-    ⑧ POURQUOI — Dire l'incertitude d'un petit compte (0 sur 96 ne veut pas dire 0 %).
+    ⑧ POURQUOI — Dire l'incertitude d'un petit compte (0 sur 96 ne veut pas dire 0 %). Une seule formule : la borne
+      affichée par le banc est celle que la porte recalcule.
     ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — Aucun.
+    ⑩ EFFET — Importe MODULE_JUGEMENT (`_modules_de_l_ecrivain_d_essai`) à son premier appel.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     if n == 0:
         return "—"
-    p = x / n
-    d = 1 + z * z / n
-    c = (p + z * z / (2 * n)) / d
-    m = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
-    return "%d/%d (%.0f %%) [%.1f ; %.1f]" % (x, n, 100 * p, 100 * max(0, c - m), 100 * min(1, c + m))
+    bas, haut = _modules_de_l_ecrivain_d_essai()[1].bornes_de_wilson(x, n, z)
+    return "%d/%d (%.0f %%) [%.1f ; %.1f]" % (x, n, 100 * (x / n), 100 * max(0, bas), 100 * min(1, haut))
 
 
 def assembler_b2(idees, racine=None):
     """Rend le TABLEAU DU BANC B2 (texte) et dit si le dégonflage a AGI ; deux valeurs.
 
-    ① RÔLE — Comparer, sur LES MÊMES idées à plusieurs groupes, le contrôle 1 par le Sharpe dégonflé des auteurs
-      (« dsr_auteurs » : N = nombre de groupes, V = variance des Sharpe de groupe, calcul unique du lot SHARPE) et par
-      le calcul A (« gain_zero » : gain > 0 à 0,05 ÷ k), aux deux seuils de PBO ; montrer le calibrage (groupes par idée)
+    ① RÔLE — Comparer, sur LES MÊMES idées à plusieurs groupes, le contrôle 1 par le Sharpe dégonflé EN VIGUEUR
+      (« dsr_a1239 » : groupes ONC, N sur toutes les versions jouées, A-1239 ; V = 1/(T − 1) depuis A-1385 — depuis
+      le 11-12-2026, A-1395 : la colonne « dsr_auteurs », lue ici avant, était une copie de « dsr_a1239 » et a été
+      retirée ; le tableau le dit) et par le calcul A (« gain_zero » : gain > 0 à 0,05 ÷ k), aux deux seuils de PBO ; montrer le calibrage (groupes par idée)
       et vérifier que le dégonflage AGIT (N > 1 dans la majorité des idées où une version est jugée).
     ② CONTEXTE D'APPEL — `main` (« --assembler-b2 »), les épreuves.
     ③ ENTRÉE — `idees` : les rendus de `jouer_une_idee(..., banc="B2")` relus du JSON · `racine` : la racine où lire la
       référence du calibrage (None : la racine du dépôt de ce programme).
-    ④ CONDITIONS D'ENTRÉE — Chaque idée porte « calibrage », « pbo_seuils » et, par version jugée, « n_auteurs ».
-    ⑤ SORTIE — DEUX valeurs : le texte ; « agit » (booléen : plus de la moitié des idées jugées ont N > 1).
+    ④ CONDITIONS D'ENTRÉE — Chaque idée porte « calibrage », « pbo_seuils » et, par version jugée, le N du calcul
+      affiché (`N_DU_CALCUL[CALCUL_EN_VIGUEUR]`, « n_a1239 »).
+    ⑤ SORTIE — DEUX valeurs : le texte ; « agit » (booléen : plus de la moitié des idées jugées ont N > 1). Une colonne
+      lue absente d'une version jugée (`refus_des_colonnes_absentes`, A-1395) : le texte de refus et « agit » faux.
       [rend: 2]
     ⑥ TRAITEMENT — ① calibrage : distribution des groupes (toutes versions actives), moyennes des rapports groupes ÷
       versions et k plein ÷ versions, confrontées au rapport réel lu dans REFERENCE_DU_CALIBRAGE (k plein ÷ versions
       avec opérations) · ② N employé : pour chaque idée où au moins une version est jugée à la largeur du tableau, le
-      plus grand « n_auteurs » ; distribution ; part des N > 1 · ③ le tableau à deux colonnes : part des idées dont au
+      plus grand N du calcul AFFICHÉ (`N_DU_CALCUL[CALCUL_EN_VIGUEUR]`, « n_a1239 » ; avant le 11-12-2026 :
+      « n_auteurs », défaut D3) ; distribution ; part des N > 1 · ③ le tableau à deux colonnes : part des idées dont au
       moins une version est validée (`decider`), par talent (θ = 0 : FAUSSES validées ; θ > 0 : VRAIES reconnues), les
       deux marchés réunis, avec la fourchette de Wilson ; puis le même tableau par marché · ④ désaccords version par
       version entre les deux calculs.
@@ -1298,6 +1393,12 @@ def assembler_b2(idees, racine=None):
     ⑪ TERMINAISON — Rend la main ; lève OSError / KeyError si la référence manque.
       [sort: non]
     """
+    col = CALCUL_EN_VIGUEUR            # la colonne affichée ET le calcul dont le verdict lit le N (défaut D3)
+    col_n = N_DU_CALCUL[col]
+    refus = refus_des_colonnes_absentes(idees, (col, "gain_zero") + COLONNES_DE_LA_GRILLE
+                                        + COLONNES_LUES_EN_PLUS)   # R-708, A-1395
+    if refus:
+        return texte_du_refus_de_mesure(refus), False
     racine = racine or os.path.dirname(ICI)
     with open(os.path.join(racine, REFERENCE_DU_CALIBRAGE), encoding="utf-8") as f:
         ref = json.load(f)["references"]
@@ -1322,14 +1423,15 @@ def assembler_b2(idees, racine=None):
                   % (k_reel, v_reel, k_reel / v_reel))
     lignes.append("")
     jugees = [d for d in idees if d["par_largeur"][L]["juge"]]
-    n_emp = [max((j.get("n_auteurs") or 0) for j in d["par_largeur"][L]["juge"].values()) for d in jugees]
+    n_emp = [max((j[col_n] or 0) for j in d["par_largeur"][L]["juge"].values()) for d in jugees]
     dn = {}
     for x in n_emp:
         dn[x] = dn.get(x, 0) + 1
     plus = sum(1 for x in n_emp if x > 1)
     agit = bool(jugees) and plus * 2 > len(jugees)
-    lignes.append("2. LE DÉGONFLAGE AGIT-IL ? N employé par le Sharpe dégonflé des auteurs (le plus grand de l'idée), sur "
-                  "les %d idées où au moins une version est jugée (largeur %s)" % (len(jugees), L))
+    lignes.append("2. LE DÉGONFLAGE AGIT-IL ? N employé par le Sharpe dégonflé en vigueur (A-1239, « %s » ; le plus "
+                  "grand de l'idée), sur les %d idées où au moins une version est jugée (largeur %s)"
+                  % (col_n, len(jugees), L))
     lignes.append("   N : nombre d'idées — " + ", ".join("%s : %d" % (n, dn[n]) for n in sorted(dn)))
     lignes.append("   N > 1 : %s" % _wilson(plus, len(jugees)))
     lignes.append("   VERDICT : " + ("LE DÉGONFLAGE AGIT (N > 1 dans la majorité des idées jugées)" if agit else
@@ -1339,7 +1441,7 @@ def assembler_b2(idees, racine=None):
     def tableau(sel, titre):
         """Le tableau à deux colonnes d'un ensemble d'idées.
 
-        ① RÔLE — Écrire le tableau Sharpe dégonflé des auteurs / calcul A.
+        ① RÔLE — Écrire le tableau Sharpe dégonflé en vigueur (A-1239) / calcul A (A-1395 : plus la copie « auteurs »).
         ② CONTEXTE D'APPEL — `assembler_b2`.
         ③ ENTRÉE — `sel` : les idées · `titre` : la ligne de titre.
         ④ CONDITIONS D'ENTRÉE — Celles de `assembler_b2`.
@@ -1353,26 +1455,32 @@ def assembler_b2(idees, racine=None):
         ⑪ TERMINAISON — Rend la main.
           [sort: non]
         """
-        out = [titre, "| PBO | talent | Sharpe dégonflé (auteurs) | calcul A (gain > 0 à 0,05 ÷ k) |", "|---|---|---|---|"]
+        out = [titre, "| PBO | talent | Sharpe dégonflé en vigueur (A-1239) | calcul A (gain > 0 à 0,05 ÷ k) |",
+               "|---|---|---|---|"]
         for nom_pbo, s_pbo in sorted(seuils_pbo.items(), key=lambda x: -x[1]):
             for t in talents:
                 st = [d for d in sel if d["talent"] == t]
                 quoi = "FAUSSES validées" if t == 0 else "vraies reconnues"
-                a = sum(1 for d in st if decider(d, None, L, "dsr_auteurs", s_pbo))
+                a = sum(1 for d in st if decider(d, None, L, col, s_pbo))
                 b = sum(1 for d in st if decider(d, None, L, "gain_zero", s_pbo))
                 out.append("| %g | θ = %g (%s) | %s | %s |" % (s_pbo, t, quoi, _wilson(a, len(st)), _wilson(b, len(st))))
         return out
+    lignes += ["NOTE (A-1395, décision de Jean-Luc du 11-12-2026 à 13h00) : la colonne « Sharpe dégonflé des auteurs » "
+               "est RETIRÉE — elle était une copie du calcul A-1239 ; le Sharpe dégonflé affiché est le calcul en vigueur "
+               "(A-1239). La comparaison au calcul des auteurs (Bailey & López de Prado 2014) attend un seuil d'écart "
+               "décidé par Jean-Luc.", ""]
     lignes += tableau(idees, "3. LE TABLEAU — part des idées dont au moins une version est validée, deux marchés réunis")
     for dr in sorted({d["derive"] for d in idees}):
         lignes.append("")
         lignes += tableau([d for d in idees if d["derive"] == dr], "   marché à dérive %g par an" % dr)
     js = [j for d in idees for j in d["par_largeur"][L]["juge"].values()]
     lignes.append("")
-    lignes.append("4. VERSIONS JUGÉES : %d · Sharpe dégonflé passe %s · calcul A passe %s · A sans DSR %d · DSR sans A %d"
-                  % (len(js), _wilson(sum(1 for j in js if j["dsr_auteurs"] == "PASSE"), len(js)),
+    lignes.append("4. VERSIONS JUGÉES : %d · Sharpe dégonflé en vigueur (A-1239) passe %s · calcul A passe %s · A sans "
+                  "DSR %d · DSR sans A %d"
+                  % (len(js), _wilson(sum(1 for j in js if j[col] == "PASSE"), len(js)),
                      _wilson(sum(1 for j in js if j["gain_zero"] == "PASSE"), len(js)),
-                     sum(1 for j in js if j["gain_zero"] == "PASSE" and j["dsr_auteurs"] != "PASSE"),
-                     sum(1 for j in js if j["dsr_auteurs"] == "PASSE" and j["gain_zero"] != "PASSE")))
+                     sum(1 for j in js if j["gain_zero"] == "PASSE" and j[col] != "PASSE"),
+                     sum(1 for j in js if j[col] == "PASSE" and j["gain_zero"] != "PASSE")))
     return "\n".join(lignes), agit
 
 
@@ -1534,7 +1642,10 @@ def compter_par_colonne(idees, seuil_pbo, calcul_1=None):
     ② CONTEXTE D'APPEL — `regle_de_la_largeur`, `rapport_par_largeur`, les épreuves (E9).
     ③ ENTRÉE — `idees` : rendus relus du JSON · `seuil_pbo` : la PBO maximale EN VIGUEUR · `calcul_1` : None
       (CALCUL_EN_VIGUEUR).
-    ④ CONDITIONS D'ENTRÉE — Chaque idée porte toutes les colonnes (sinon KeyError).
+    ④ CONDITIONS D'ENTRÉE — Chaque idée porte « par_largeur » à chaque colonne du filtre large, « derive » et « talent »
+      (sinon KeyError). Les cases d'une version jugée sont lues par `decider` avec `.get` : une case de calcul ABSENTE
+      n'y lève rien et compte « non PASSE » (superviseur R-759 du 11-12-2026) — ce comptage ne passe pas par
+      `refus_des_colonnes_absentes` ; voir BACKLOG A-1395 (deux gardes à rapprocher).
     ⑤ SORTIE — UNE valeur : {colonne : {« V », « F », « par_case » : {(case, dérive, talent) : compte}}}.
       [rend: 1]
     ⑥ TRAITEMENT — `decider(idée, None, colonne, calcul_1, seuil_pbo)` non vide → l'idée compte.
@@ -2300,7 +2411,8 @@ def main(argv):
     ③ ENTRÉE — `argv` : « <racine> --tranche=i/n [--idees=m] [--banc=B1|B2] », ou « <racine> --tranche i n
       [--idees=m] [--banc=B1|B2] » (mots séparés : la forme qu'impose une famille de tranches de la table des épreuves
       longues, dont les arguments « {k} » et « {n} » sont des mots entiers), ou « --assembler f1 f2 … » (banc B1), ou
-      « --assembler-b2 f1 f2 … » (banc B2 : code 1 aussi si le dégonflage n'a PAS agi).
+      « --assembler-b2 f1 f2 … » (banc B2 : code 1 aussi si le dégonflage n'a PAS agi) ; pour les deux, code 1 si une colonne lue manque à une
+      version jugée (`refus_des_colonnes_absentes`, A-1395).
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête.
     ⑤ SORTIE — UNE valeur : le code de sortie (0, 1 ou 2, voir ⑤ de l'en-tête).
       [rend: 1]
@@ -2350,9 +2462,10 @@ def main(argv):
         if not idees:
             print("aucune idée lue")
             return 1
-        print(assembler(idees))
+        texte = assembler(idees)
+        print(texte)
         print("\nÉchecs relevés dans les sorties : %d" % echecs)
-        return 1 if echecs else 0
+        return 1 if (echecs or texte.startswith(DEBUT_D_UN_REFUS_DE_MESURE)) else 0
     argv = list(argv)
     if "--tranche" in argv:          # forme en mots séparés, celle d'une famille de tranches : --tranche {k} {n}
         r = argv.index("--tranche")
