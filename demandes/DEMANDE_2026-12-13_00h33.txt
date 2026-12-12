@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=PortesPremierVerdict,RepetitionGenerale,TestDArrivee,LivrerSabotsT0,LivrerSabotsT1,LivrerSabotsT2,LivrerSabotsT3,LivrerSabotsT4,LivrerSabotsT5,LivrerSabotsT6,LivrerSabotsT7,LivrerSabotsT8,LivrerSabotsT9,LivrerSabotsT10,LivrerSabotsT11,EssaisRessemblance,Bloc5A,PorteEntree
+pointe=f0a10b979eeca73dd84dd01ea751de1590bb7d9d
