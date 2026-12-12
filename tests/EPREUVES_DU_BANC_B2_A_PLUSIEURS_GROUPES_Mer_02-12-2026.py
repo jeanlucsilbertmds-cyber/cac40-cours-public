@@ -130,11 +130,19 @@ def e4(B, idee, racine):
             j[B.N_DU_CALCUL[B.CALCUL_EN_VIGUEUR]] = 1   # le N du calcul affiché (défaut D3, 11-12-2026)
     texte1, agit1 = B.assembler_b2([plat], racine)
     with open(os.path.join(racine, B.REFERENCE_DU_CALIBRAGE), encoding="utf-8") as f:
-        ref = json.load(f)["references"]
+        _refk = json.load(f)
+    ref = _refk["references"]
     attendu = "k plein %.2f ÷ %d versions" % (ref["k_plein"][0], ref["versions_avec_operations"])
+    # T5-1 du relu préparatoire 5 de Cowork (12-12-2026) : la valeur n'est plus écrite en dur (127.01, périmée par la
+    # reprise REFK) ; « vraie ligne » = le k plein lu se retrouve dans la ligne du journal source que le JSON désigne,
+    # et cette ligne est bien dans ce journal (R-708 : un chiffre qui existe ailleurs ne se recopie pas)
+    _src = _refk["sources"]["k_plein"]
+    with open(os.path.join(racine, _src["fichier"]), encoding="utf-8") as f:
+        _vraie = _src["ligne"] in f.read().splitlines()
+    _k_dans_la_ligne = _vraie and ("%.2f" % ref["k_plein"][0]) in _src["ligne"]
     bon = ok("E4a verdict AGIT sur l'idée jouée", agit and "LE DÉGONFLAGE AGIT" in texte)
     bon &= ok("E4b verdict N'AGIT PAS quand N = 1 partout", (not agit1) and "N'AGIT PAS" in texte1)
-    bon &= ok("E4c référence réelle lue au fichier REFK (vraie ligne)", attendu in texte and "127.01" in attendu,
+    bon &= ok("E4c référence réelle lue au fichier REFK (vraie ligne)", attendu in texte and _k_dans_la_ligne,
               attendu)
     # A-1395 (Jean-Luc, 11-12-2026 13h00, « 1 ») : la colonne « auteurs » était une copie d'A-1239 et est retirée ;
     # le tableau affiche le calcul en vigueur et le DIT (note de retrait)

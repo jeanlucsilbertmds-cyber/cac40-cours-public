@@ -4964,7 +4964,7 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
     ⑥ TRAITEMENT — Le calendrier est borné à la dernière date des cours REÇUS (une partie de réglage coupe les cours :
       les séances d'après ne sont pas « manquantes »). Pour chaque opération :
       ② la séance qui suit le signal dans le calendrier n'a pas de cours pour la valeur (`jouer` aurait acheté à la
-      barre suivante) → l'opération compte pour min(gain net, 0) : GAGNANTE, elle est retirée (elle ne gagne pas) ;
+      barre suivante) → l'opération compte pour min(gain jugé, 0) (P5-1 : `gain_juge_de`) : GAGNANTE, elle est retirée (elle ne gagne pas) ;
       PERDANTE, elle est gardée telle quelle (elle garde sa perte) ;
       ① sinon, la première séance du calendrier après l'achat, jusqu'à la vente comprise — et, pour une position
       vendue à la dernière barre de sa série sans seuil touché et que `vendre` dit encore détenue quand la série
@@ -4978,9 +4978,11 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
       frais des deux ordres, dividende, et glissement d'une vente sur stop (motif « SL » pour `MODULE_GLISSEMENT`),
       demi-fourchette estimée sur les seules barres d'avant la séance manquante ; la série passée au chiffrage est
       celle d'avant la séance manquante plus une séance qui ne porte QUE sa date (aucun prix inventé) ; la sensibilité
-      du glissement est recalculée de même. L'opération au stop ne remplace la réelle que si son gain net est PLUS
-      PETIT ; sinon la réelle reste, inchangée, et n'est pas comptée « ramenée au stop » ;
+      du glissement est recalculée de même. L'opération au stop ne remplace la réelle que si son gain JUGÉ est
+      PLUS PETIT (P5-1, 12-12-2026) ; sinon la réelle reste, inchangée, et n'est pas comptée « ramenée au stop » ;
       ③ sinon l'opération est gardée telle quelle.
+      INVARIANT (P5-1, 12-12-2026) : `refus_de_l_invariant_du_pire` sur la liste finale ; total du pire > total réel
+      jugé, ou NaN → (None, détail « non_fait » vrai, motif qui donne les deux totaux) → NON TRANCHÉE.
       ABSORPTION, OU SORTIE DE L'INDICE LE JOUR OÙ LA SÉRIE S'ARRÊTE (A-1396, décision de Jean-Luc du Ven 11-12-2026
       à 13h10, « Ok, prenons le vendre dernier cours vrai connu … » ; corrigée par A-1400, 16h30, option 1) : avec
       `absorptions_au_dernier_cours` (vrai par défaut), une position encore détenue quand la série s'arrête le jour
@@ -5051,8 +5053,10 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
         d_v = presentes.get(o["valeur"], set())
         k = _b.bisect_right(cal, o["date_signal"])
         if k < len(cal) and cal[k] not in d_v:
-            # ② un jour sans cours, l'action ne peut pas être achetée : l'opération compte pour min(net, 0)
-            if o["net"] < 0:
+            # ② un jour sans cours, l'action ne peut pas être achetée : l'opération compte pour min(gain jugé, 0) ;
+            # P5-1 du relu préparatoire 5 de Cowork (12-12-2026) : le choix se fait sur le GAIN JUGÉ (`gain_juge_de`),
+            # jamais sur le `net` — net +100 et gain jugé −200 était retirée comme gagnante, et le pire AMÉLIORAIT
+            if gain_juge_de(o) < 0:
                 perdantes.append(o)                 # perdante : elle garde sa perte
                 out.append(o)
             else:
@@ -5110,7 +5114,7 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
         leger = avant + [{"date": manque}]                  # la séance manquante ne porte que sa date
         vente = {"pe": v0["pe"], "px": v0["stop"], "motif": "SL", "date_sortie": manque, "dividende": v0["dividende"]}
         c = chiffrer_la_vente(o["valeur"], leger, j, vente, div, mod_positions, bareme)
-        if c["net"] < o["net"]:                     # jamais mieux que le réel (critère d'A-1388)
+        if gain_juge_de(c) < gain_juge_de(o):       # jamais mieux que le réel (critère d'A-1388), au GAIN JUGÉ (P5-1)
             c.update(motif=MOTIF_DU_PIRE,
                      glissement_sensibilite=MODULE_GLISSEMENT.sensibilite_du_glissement(leger, j, vente))
             n = dict(o, **c)
@@ -5126,6 +5130,12 @@ def jouer_en_supposant_le_pire(fiche, ops, cours, lecture, mod_positions, regle,
                                "(A-1388 ; decision du Chat du 11-12-2026, a confirmer par Jean-Luc, A-1394)" % (
                                    len(sans_stop_detenues), sans_stop_detenues[0]["valeur"],
                                    sans_stop_detenues[0]["date_entree"])}
+    # P5-1 : LE PIRE NE PEUT QUE DÉGRADER (invariant d'A-1388), gardé dans le code et non par un cas : un total du pire
+    # supérieur au total réel jugé, ou un total illisible (NaN), rend le test « NON FAIT » → NON TRANCHÉE
+    refus = refus_de_l_invariant_du_pire(ops, out)
+    if refus:
+        return None, {"retirees": retirees, "perdantes_gardees": perdantes, "au_stop": au_stop, "non_fait": True,
+                      "absorptions_ou_sorties_le_dernier_jour": absorptions, "motif": refus}
     return out, {"retirees": retirees, "perdantes_gardees": perdantes, "au_stop": au_stop, "motif": "",
                  "absorptions_ou_sorties_le_dernier_jour": absorptions}
 
@@ -5163,6 +5173,36 @@ def test_du_pire_dans_main(base, fiche, ops, cours, lecture, mod_positions, en_e
     if echec and fiche["id"] not in en_echec:   # PB-3 : un test du pire qui n'a pas tourné rend 1 (R-734)
         en_echec.append(fiche["id"])
     return ligne
+
+
+def ligne_du_pire_pour_main(base, fiche, ops, cours, lecture, mod_positions, en_echec):
+    """Rend ce que `main` ajoute à la ligne du signal pour le test du pire : rien, ou un saut de ligne et sa ligne.
+
+    ① RÔLE — Toute la décision de `main` sur le test du pire (quelle fiche, quel geste), dans une fonction JOUÉE par
+      l'épreuve, au lieu d'une condition que seule la lecture du code voyait.
+    ② CONTEXTE D'APPEL — `main`, une fois par fiche jouée ; l'épreuve tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py
+      (P22, sabotages Y7, Y9 à Y12).
+    ③ ENTRÉE — `base` : la racine (la règle se lit dans son fichier des seuils) · `fiche` : la fiche jouée · `ops` :
+      ses opérations · `cours`, `lecture`, `mod_positions` : ceux de `test_du_pire_de_la_fiche` · `en_echec` : la liste
+      des fiches en échec de `main`.
+    ④ CONDITIONS D'ENTRÉE — `fiche` porte « univers » et « id ».
+    ⑤ SORTIE — UNE valeur : « » si la fiche n'est pas « composition du jour » ou n'a aucune opération ; sinon « \n »
+      suivi de la ligne de `test_du_pire_dans_main` ; `en_echec` reçoit l'identifiant si le test n'a pas tourné.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `est_la_composition_du_jour(fiche["univers"])` et des opérations, sinon « » · ②
+      `test_du_pire_dans_main`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — P5-3/T5-3 du relu préparatoire 5 de Cowork (12-12-2026) : la garde P22 lisait la FORME de `main` ;
+      « … and False », « not … », le résultat jeté et `en_echec` remplacé par [] restaient verts. La condition vit
+      désormais ici, jouée par l'épreuve ; `main` ne garde qu'une affectation, contrôlée par P22.
+    ⑨ CE QUI CLOCHE — `main` lui-même n'est pas joué par une épreuve courte (BACKLOG A-1413).
+    ⑩ EFFET — Ceux de `test_du_pire_dans_main`.
+    ⑪ TERMINAISON — Rend la main ; aucune exception ne sort. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    if est_la_composition_du_jour(fiche["univers"]) and ops:   # A-1388
+        return "\n" + test_du_pire_dans_main(base, fiche, ops, cours, lecture, mod_positions, en_echec)
+    return ""
 
 
 def test_du_pire_de_la_fiche(fiche, ops, cours, lecture, mod_positions, regle_lue):
@@ -5273,22 +5313,89 @@ def total_du_gain_juge(ops):
     ① RÔLE — La seule lecture, pour le test du pire, du gain sur lequel la porte juge (R-708).
     ② CONTEXTE D'APPEL — `ligne_du_pire` ; `test_du_pire_de_la_fiche` (la ligne des absorptions).
     ③ ENTRÉE — `ops` : une liste d'opérations (dictionnaires du juge).
-    ④ CONDITIONS D'ENTRÉE — chaque opération porte la clé MODULE_JUGEMENT.CLE_DU_GAIN_JUGE (sinon KeyError).
-    ⑤ SORTIE — UNE valeur : la somme (float ; 0.0 pour une liste vide).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la somme (float ; 0.0 pour une liste vide ; NaN si un gain est illisible, `gain_juge_de`).
       [rend: 1]
-    ⑥ TRAITEMENT — sommer la clé nommée par MODULE_JUGEMENT.CLE_DU_GAIN_JUGE.
+    ⑥ TRAITEMENT — sommer `gain_juge_de` de chaque opération (P5-4 : la lecture passe par la porte).
     ⑦ UNITÉ — Euros.
     ⑧ POURQUOI — P-1 du relu préparatoire 4 de Cowork (11-12-2026) : le test du pire jugeait sur le signe du `net`
       (frais et taxe payés, SANS glissement) quand la porte juge sur `net_glissement_paye` ; deux lectures d'un même
       gain divergent toujours (R-708). La clé est LUE au module de la porte, jamais recopiée.
-    ⑨ CE QUI CLOCHE — Le remplacement au stop de `jouer_en_supposant_le_pire` compare encore le `net` de deux
-      opérations (son ⑨) ; le test ne rejoue pas la grille (BACKLOG A-1394).
+    ⑨ CE QUI CLOCHE — Le test ne rejoue pas la grille (BACKLOG A-1394). (Le remplacement au stop compare le gain jugé
+      depuis P5-1, 12-12-2026.)
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main, ou lève KeyError ; aucun de mes appels ne peut ne pas revenir.
+    ⑪ TERMINAISON — Rend la main ; aucun de mes appels ne peut ne pas revenir.
       [sort: non]
     """
+    return float(sum(gain_juge_de(o) for o in ops))
+
+
+def gain_juge_de(o):
+    """Rend le gain jugé d'UNE opération, lu par la seule définition de la porte ; NaN s'il est illisible.
+
+    ① RÔLE — La seule lecture du gain jugé dans le test du pire (P5-4 du relu préparatoire 5 de Cowork, 12-12-2026).
+    ② CONTEXTE D'APPEL — `total_du_gain_juge` ; `jouer_en_supposant_le_pire` (règle ② et remplacement au stop).
+    ③ ENTRÉE — `o` : une opération du juge (dictionnaire), brute ou déjà au gain jugé.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le gain jugé (float) ; NaN si la case MODULE_JUGEMENT.CLE_DU_GAIN_JUGE manque, n'est pas un
+      nombre fini, est un booléen, ou si `o` n'est pas un dictionnaire.
+      [rend: 1]
+    ⑥ TRAITEMENT — `MODULE_JUGEMENT.operation_au_gain_juge(o, exiger=True)` (refuse case absente, NaN, infini,
+      booléen : ValueError → NaN), puis son `net` contrôlé encore (une opération déjà convertie est recopiée sans
+      contrôle par la porte).
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — P5-4 : `total_du_gain_juge` relisait la clé lui-même ; une valeur NaN donnait « +nan EUR → +nan EUR
+      … VERDICT INCHANGE », test compté comme fait, et True se lisait +1 €. Deux lectures d'un même gain divergent
+      toujours (R-708) : la lecture passe par la fonction de la porte. Le NaN rendu ici n'est jamais jugé :
+      `refus_de_l_invariant_du_pire` le voit dans le total et rend le test « NON FAIT » → NON TRANCHÉE.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import math
     import MODULE_JUGEMENT as _MJ
-    return float(sum(o[_MJ.CLE_DU_GAIN_JUGE] for o in ops))
+    if not isinstance(o, dict):
+        return float("nan")
+    try:
+        g = _MJ.operation_au_gain_juge(o, exiger=True)["net"]
+    except ValueError:
+        return float("nan")
+    if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g):
+        return float("nan")
+    return float(g)
+
+
+def refus_de_l_invariant_du_pire(ops, ops_pire):
+    """Dit si la liste du pire viole l'invariant d'A-1388 (« le pire ne peut que dégrader »), avec les deux totaux.
+
+    ① RÔLE — Garder dans le code la propriété du test du pire, pour toute la famille de P5-1, y compris les cas pas
+      encore trouvés.
+    ② CONTEXTE D'APPEL — `jouer_en_supposant_le_pire`, après le calcul du pire ; l'épreuve du pire (P23, P25).
+    ③ ENTRÉE — `ops` : les opérations réelles · `ops_pire` : la liste du pire.
+    ④ CONDITIONS D'ENTRÉE — deux listes d'opérations.
+    ⑤ SORTIE — UNE valeur : « » si l'invariant tient ; sinon le motif « NON FAIT — … » qui donne les deux totaux.
+      [rend: 1]
+    ⑥ TRAITEMENT — totaux par `total_du_gain_juge` ; NaN (ou infini) d'un côté → refus ; total du pire > total réel
+      (+ 1e-6 € d'arrondi) → refus.
+    ⑦ UNITÉ — Euros.
+    ⑧ POURQUOI — P5-1 du relu préparatoire 5 de Cowork (12-12-2026) : sur de vraies barres d'ALO, « -50.00 EUR →
+      +150.00 EUR … LE VERDICT CHANGE : perdante → gagnante » ; consigne du coordinateur du 12-12-2026 vers 00h10 :
+      réparer par une propriété dans le code. Un refus rend le test NON FAIT, compté en échec → NON TRANCHÉE.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import math
+    ta, tb = total_du_gain_juge(ops), total_du_gain_juge(ops_pire)
+    if not (math.isfinite(ta) and math.isfinite(tb)):
+        return ("NON FAIT — gain juge illisible (NaN) : total reel %s EUR, total du pire %s EUR ; verdict NON TRANCHE "
+                "(A-1388, P5-4)" % (ta, tb))
+    if tb > ta + 1e-6:
+        return ("NON FAIT — le pire AMELIORE le resultat : total reel {:+,.2f} EUR, total du pire {:+,.2f} EUR ; le "
+                "pire ne peut que degrader (invariant d'A-1388, P5-1) ; verdict NON TRANCHE").format(ta, tb)
+    return ""
 
 
 def achat_admis(v, serie, j, lecture):
@@ -7445,8 +7552,8 @@ def main():
         # `filtres` reste un texte affiché ; chaque verdict écrit ce qui n'a pas été joué.
         if _ligne_m:   # QE2 tour 2 : la garde M, dite après le résultat (la ligne du résultat garde sa place, M3)
             _ligne_signal += "\n" + _ligne_m
-        if est_la_composition_du_jour(f["univers"]) and ops:   # A-1388 : le test « en supposant le pire », dit
-            _ligne_signal += "\n" + test_du_pire_dans_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)
+        # A-1388 : le test « en supposant le pire », dit ; la condition vit dans `ligne_du_pire_pour_main` (P5-3)
+        _ligne_signal += ligne_du_pire_pour_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)
         if _trous_nx:   # QE2 : dit après le résultat, la ligne du résultat garde sa place (M3)
             _ligne_signal += ("\n    ATTENTION - TROUS NON EXPLIQUES DANS L'UNIVERS (nature non decidee, R-111 ⑤) : %d seance(s) "
                               "sur %d valeur(s) — %s" % (sum(x[1] for x in _trous_nx), len(_trous_nx),

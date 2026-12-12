@@ -149,24 +149,35 @@ def ajouts_hors_de_l_ancien(racine, fige):
     return decl["chemin"], ajouts
 
 
-def decision_ecrite(racine, numero):
-    """Dit si la décision `numero` (A-NNNN) a sa ligne au BACKLOG de la racine.
+# P5-2 du relu préparatoire 5 de Cowork (12-12-2026) : LA SEULE FORME d'une décision d'agrandir le figé, écrite UNE fois
+# (R-708). Elle doit OUVRIR la deuxième case de la ligne du BACKLOG ; « R-519 » ou « Jean-Luc « … » » cherchés n'importe
+# où dans une ligne de plusieurs milliers de caractères acceptaient A-1394, A-1396 et A-1400 (qui ne décident rien sur
+# le figé) et refusaient A-1382.
+FORME_DE_LA_DECISION_D_AGRANDIR = (r"\*\*AGRANDIR LE MANQUE FIGÉ — DÉCISION DE JEAN-LUC DU [0-9]{2}-[0-9]{2}-[0-9]{4} À "
+                                   r"[0-9]{2}h[0-9]{2}\*\* : «[^»]+»")
 
-    ① RÔLE — Vérifier qu'un agrandissement du figé s'appuie sur une décision ÉCRITE, pas sur un mot passé en option.
+
+def decision_ecrite(racine, numero):
+    """Dit si la décision `numero` (A-NNNN) est, au BACKLOG de la racine, une décision écrite d'agrandir le figé.
+
+    ① RÔLE — Vérifier qu'un agrandissement du figé s'appuie sur une décision ÉCRITE de Jean-Luc qui porte sur LUI, pas
+      sur un mot passé en option ni sur une ligne qui parle d'autre chose.
     ② CONTEXTE D'APPEL — `main`, quand `--decision` est donné.
     ③ ENTRÉE — `racine` · `numero` : texte, « A-1234 ».
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : vrai si BACKLOG_DECISIONS.md porte une ligne qui commence par « | A-1234 | », qui parle du
-      manque figé (« manque figé » ou « R-519 ») et qui porte une décision de Jean-Luc (« Jean-Luc », puis ses mots
-      entre guillemets « … » à moins de 120 caractères).
+    ⑤ SORTIE — UNE valeur : vrai si BACKLOG_DECISIONS.md porte une ligne qui commence par « | A-1234 | » (le numéro
+      entier, ancré) et dont la case suivante COMMENCE par la forme FORME_DE_LA_DECISION_D_AGRANDIR, exemple :
+      « **AGRANDIR LE MANQUE FIGÉ — DÉCISION DE JEAN-LUC DU 12-12-2026 À 09h15** : « oui, agrandis » ».
       [rend: 1]
-    ⑥ TRAITEMENT — Lire le BACKLOG ; chercher le début de ligne exact ; confronter la ligne aux deux conditions.
+    ⑥ TRAITEMENT — Lire le BACKLOG ; chercher la ligne du numéro exact ; confronter le début de sa deuxième case à la
+      forme.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Le BACKLOG est le lieu des décisions datées (hiérarchie documentaire, rang 3). P-3 du relu
-      préparatoire 4 de Cowork (11-12-2026) : la seule présence de la ligne suffisait, si bien que A-1 ou A-1393, qui
-      parlent d'autre chose, autorisaient à agrandir le figé.
-    ⑨ CE QUI CLOCHE — La condition « décision de Jean-Luc » est une forme (son nom, puis des mots entre guillemets) :
-      une ligne qui la contrefait passerait ; le fond reste au relecteur.
+    ⑧ POURQUOI — A-1382 ② (Jean-Luc, 10-12-2026 à 19h07) : le manque « ne fait que diminuer » ; l'agrandir demande sa
+      décision écrite. P-3 du relu préparatoire 4 (la seule présence de la ligne suffisait : A-1, A-1393) puis P5-2 du
+      relu préparatoire 5 de Cowork (12-12-2026 : sur le vrai BACKLOG, A-1394, A-1396 et A-1400 acceptées, aucune ne
+      décidant d'agrandir) : la forme est explicite, unique, et en tête de la case. Au 12-12-2026, AUCUNE ligne du vrai
+      BACKLOG ne la porte : aucun agrandissement n'a été décidé (A-1382 fonde la règle, elle ne décide pas d'agrandir).
+    ⑨ CE QUI CLOCHE — La forme reste une forme : une ligne qui la contrefait passerait ; le fond reste au relecteur.
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main ; faux si le BACKLOG est illisible.
       [sort: non]
@@ -174,11 +185,11 @@ def decision_ecrite(racine, numero):
     import re
     if not re.fullmatch(r"A-[0-9]+", numero or ""):
         return False
+    debut = "| %s | " % numero
     try:
         with open(os.path.join(racine, "BACKLOG_DECISIONS.md"), encoding="utf-8") as f:
-            return any(ligne.startswith("| %s |" % numero)
-                       and ("manque figé" in ligne or "R-519" in ligne)                  # P-3 : elle parle du manque figé
-                       and re.search(r"Jean-Luc[^|«»]{0,120}«[^»]+»", ligne) is not None   # et Jean-Luc y a décidé
+            return any(ligne.startswith(debut)
+                       and re.match(FORME_DE_LA_DECISION_D_AGRANDIR, ligne[len(debut):]) is not None   # P5-2
                        for ligne in f)
     except OSError:
         return False

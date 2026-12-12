@@ -42,7 +42,7 @@ import tempfile
 
 JUGE = os.path.join("programmes", "JUGE_DES_STRATEGIES.py")
 SABOTAGES = {
-    "X1": (JUGE, "        if c[\"net\"] < o[\"net\"]:", "        if True:",
+    "X1": (JUGE, "        if gain_juge_de(c) < gain_juge_de(o):", "        if True:",
            "le pire peut AMÉLIORER une opération (le stop remplace un réel plus mauvais)"),
     "X2": (JUGE, "            if d not in d_v:\n                manque = d", "            if False:\n                manque = d",
            "une position est GARDÉE après un cours manquant"),
@@ -126,7 +126,7 @@ SABOTAGES = {
     "X6": (JUGE, "                \"VERDICT INCHANGE (%s)\" % va if va == vb", "                \"VERDICT INCHANGE (%s)\" % va if True",
            "un verdict qui change n'est plus signalé"),
     # 11-12-2026, superviseur R-759 : le défaut bloquant et ce qui l'accompagne
-    "X7": (JUGE, "            if o[\"net\"] < 0:\n                perdantes.append(o)",
+    "X7": (JUGE, "            if gain_juge_de(o) < 0:\n                perdantes.append(o)",
            "            if False:\n                perdantes.append(o)",
            "le min est retiré : un achat impossible PERDANT est retiré, le total s'améliore"),
     # X8 recalé à la fusion finale (11-12-2026) : le retour « non fait » de P-2 s'intercale avant le retour final
@@ -139,7 +139,7 @@ SABOTAGES = {
             "net_glissement_paye=o.get(\"net_glissement_paye\", c[\"net\"]), motif=MOTIF_DU_PIRE,",
             "le glissement et le gain glissement payé de l'opération réelle restent (champs faux)"),
     # FUSION FINALE (11-12-2026), relu préparatoire 4 de Cowork : P-1, P-2, T-2 (= P-4), T-3
-    "Y1": (JUGE, "    return float(sum(o[_MJ.CLE_DU_GAIN_JUGE] for o in ops))", "    return float(sum(o[\"net\"] for o in ops))",
+    "Y1": (JUGE, "    return float(sum(gain_juge_de(o) for o in ops))", "    return float(sum(o[\"net\"] for o in ops))",
            "P-1 : le pire juge sur le `net` et non sur le gain jugé de la porte (CLE_DU_GAIN_JUGE)"),
     "Y2": (JUGE, "        if sans_stop:                               # P-2", "        if False:                               # P-2",
            "P-2 : une position sans stop détenue quand le cours disparaît n'est plus « non faite »"),
@@ -154,12 +154,39 @@ SABOTAGES = {
     "Y6": (JUGE, "    cal = sorted(d for d in (lecture or {}).get(\"seances\") or () if d <= fin_recue)",
            "    cal = sorted(d for d in (lecture or {}).get(\"seances\") or ())",
            "T-2 : le filtre d <= fin_recue est retiré"),
-    "Y7": (JUGE, "        if est_la_composition_du_jour(f[\"univers\"]) and ops:   # A-1388",
-           "        if False:   # A-1388", "T-3 : `main` n'appelle plus le test du pire (if False)"),
-    "Y8": (JUGE, "            _ligne_signal += \"\\n\" + test_du_pire_dans_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)",
-           "            pass", "T-3 : l'appel de test_du_pire_dans_main est retiré de `main`"),
+    "Y7": (JUGE, "    if est_la_composition_du_jour(fiche[\"univers\"]) and ops:   # A-1388",
+           "    if False:   # A-1388", "T-3 : le test du pire n'est plus joué pour une composition du jour (if False)"),
+    "Y8": (JUGE, "        _ligne_signal += ligne_du_pire_pour_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)",
+           "        pass", "T-3 : l'appel du test du pire est retiré de `main`"),
+    # RELU PRÉPARATOIRE 5 DE COWORK (12-12-2026) : P5-3/T5-3, ses quatre sabotages qui ne mordaient pas (Y9 à Y12)
+    "Y9": (JUGE, "    if est_la_composition_du_jour(fiche[\"univers\"]) and ops:   # A-1388",
+           "    if est_la_composition_du_jour(fiche[\"univers\"]) and ops and False:   # A-1388",
+           "P5-3 : « … and False » ajouté à la condition"),
+    "Y10": (JUGE, "    if est_la_composition_du_jour(fiche[\"univers\"]) and ops:   # A-1388",
+            "    if not est_la_composition_du_jour(fiche[\"univers\"]) and ops:   # A-1388",
+            "P5-3 : la condition inversée (not est_la_composition_du_jour)"),
+    "Y11": (JUGE, "        _ligne_signal += ligne_du_pire_pour_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)",
+            "        ligne_du_pire_pour_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)",
+            "P5-3 : l'appel gardé dans `main`, son résultat jeté"),
+    "Y12": (JUGE, "        _ligne_signal += ligne_du_pire_pour_main(base, f, ops, _cours_joues, lecture, mod_pos, en_echec)",
+            "        _ligne_signal += ligne_du_pire_pour_main(base, f, ops, _cours_joues, lecture, mod_pos, [])",
+            "P5-3 : `en_echec` remplacé par [] dans `main`"),
+    # P5-1 : Z1 et Z2 de Cowork (reconstitués sur leur description : le choix redevient le `net`), et l'invariant
+    "Z1": (JUGE, "            if gain_juge_de(o) < 0:\n                perdantes.append(o)",
+           "            if o[\"net\"] < 0:\n                perdantes.append(o)",
+           "P5-1 : la règle ② choisit sur le `net` (cas ALO de Cowork : −50 € → +150 €)"),
+    "Z2": (JUGE, "        if gain_juge_de(c) < gain_juge_de(o):", "        if c[\"net\"] < o[\"net\"]:",
+           "P5-1 : le remplacement au stop choisit sur le `net`"),
+    "INV": (JUGE, "    if tb > ta + 1e-6:\n", "    if False:\n",
+            "P5-1 : invariant retiré (un pire qui améliore est accepté)"),
+    "INVA": (JUGE, "    refus = refus_de_l_invariant_du_pire(ops, out)\n", "    refus = \"\"\n",
+             "P5-1 : l'invariant n'est plus appelé par le test du pire"),
+    "NAN": (JUGE, "    if not (math.isfinite(ta) and math.isfinite(tb)):\n", "    if False:\n",
+            "P5-4 : NaN accepté (un total illisible passe pour un test fait)"),
+    "NANB": (JUGE, "    except ValueError:\n        return float(\"nan\")\n", "    except ValueError:\n        return float(o[_MJ.CLE_DU_GAIN_JUGE])\n",
+             "P5-4 : un gain illisible (True) est lu comme un nombre (+1 €)"),
 }
-NB_CAS = 26
+NB_CAS = 29
 
 
 def cas(d):
@@ -516,19 +543,67 @@ def cas(d):
         r, dt = J.jouer_en_supposant_le_pire(dict(fiche, horizon="20"), [o], fc, {"seances": jours}, MP, "stop")
         return (r == [o] and not dt["au_stop"]), "rendu inchangé %r · au stop %d" % (r == [o], len(dt["au_stop"]))
 
-    def p22():   # T-3 : `main` appelle bien le test du pire pour une fiche « composition du jour » (lecture du code par
-        # programme : l'arbre syntaxique de `main` ; jouer `main` entier n'est pas fait ici, voir le ⑨ du fichier)
+    def p22():   # T-3, P5-3 (relu préparatoire 5) : la décision est JOUÉE (`ligne_du_pire_pour_main`), et `main` ne garde
+        # qu'une affectation, dans le même bloc que la ligne du signal (lecture de l'arbre syntaxique de `main`)
         import ast
         import inspect
         import textwrap
+        o = op("2016-01-25", "2016-01-26", "2016-01-28", 123.0)
+        compo = dict(fiche, univers=C.UNIVERS_COMPOSITION_DU_JOUR)
+        e1 = []
+        l1 = J.ligne_du_pire_pour_main(d, compo, [o], cours, lec, MP, e1)
+        e2 = []
+        l2 = J.ligne_du_pire_pour_main(d, dict(fiche, univers="CAC40 FIXE"), [o], cours, lec, MP, e2)
+        l3 = J.ligne_du_pire_pour_main(d, compo, [], cours, lec, MP, [])
+        e4 = []
+        l4 = J.ligne_du_pire_pour_main(os.path.join(d, "RACINE_SANS_SEUILS"), compo, [o], cours, lec, MP, e4)
+        # P6 a remplacé la règle de SEUILS par une valeur non admise dans cette racine de travail : le test est alors
+        # « NON FAIT » et la fiche passe en échec ; l'attendu suit l'état réel de la règle, lu par la fonction du juge
+        e1_att = [fiche["id"]] if J.regle_du_pire(d)[0] is None else []
+        joue = (l1.startswith("\n    TEST EN SUPPOSANT LE PIRE (A-1388) : ") and e1 == e1_att and l2 == "" and l3 == ""
+                and "NON FAIT" in l4 and e4 == [fiche["id"]])
         arbre = ast.parse(textwrap.dedent(inspect.getsource(J.main)))
-        trouves = []
+        bon = []
         for n in ast.walk(arbre):
-            if isinstance(n, ast.If) and any(isinstance(c, ast.Call) and getattr(c.func, "id", "") == "test_du_pire_dans_main"
-                                             for b in n.body for c in ast.walk(b)):
-                appels = {getattr(c.func, "id", "") for c in ast.walk(n.test) if isinstance(c, ast.Call)}
-                trouves.append(("est_la_composition_du_jour" in appels and not isinstance(n.test, ast.Constant)))
-        return trouves == [True], "si de l'appel : %r" % trouves
+            for champ in ("body", "orelse", "finalbody"):
+                bloc = getattr(n, champ, None)
+                if not isinstance(bloc, list):
+                    continue
+                a_signal = any(isinstance(s, ast.Assign) and any(getattr(x, "id", "") == "_ligne_signal" for x in s.targets)
+                               for s in bloc)
+                for s in bloc:
+                    if (isinstance(s, ast.AugAssign) and getattr(s.target, "id", "") == "_ligne_signal"
+                            and isinstance(s.value, ast.Call) and getattr(s.value.func, "id", "") == "ligne_du_pire_pour_main"):
+                        bon.append(a_signal and getattr(s.value.args[-1], "id", "") == "en_echec")
+        appels = [c for c in ast.walk(arbre) if isinstance(c, ast.Call) and getattr(c.func, "id", "") in (
+            "ligne_du_pire_pour_main", "test_du_pire_dans_main")]
+        return (joue and bon == [True] and len(appels) == 1), "joué %r (compo %r, autre %r, sans op %r, en échec %r) · main %r, appels %d" % (
+            joue, l1.strip()[:50], l2, l3, e4, bon, len(appels))
+
+    def p23():   # P5-1, cas ALO de Cowork : net +100 et gain jugé −200, achat le 2016-01-20 sans cours ; +150 € ailleurs
+        a_ = dict(op("2016-01-19", "2016-01-25", "2016-01-28", 100.0), glissement=300.0, net_glissement_paye=-200.0)
+        b_ = op("2016-01-25", "2016-01-26", "2016-01-28", 150.0)
+        r, dt = J.jouer_en_supposant_le_pire(fiche, [a_, b_], cours, lec, MP, "stop")
+        ligne = J.ligne_du_pire([a_, b_], r, dt)
+        refus = J.refus_de_l_invariant_du_pire([a_, b_], [b_])   # la liste que le choix sur le `net` rendait
+        return (r is not None and "-50.00 EUR → -50.00 EUR (gain juge, glissement paye) . VERDICT INCHANGE (perdante)" in ligne
+                and refus.startswith("NON FAIT") and "-50.00 EUR" in refus and "+150.00 EUR" in refus), \
+            "%s · invariant sur −50 → +150 : %s" % (ligne.strip()[-90:], refus[:110])
+
+    def p24():   # P5-1 : net +999 mais gain jugé −60 000 € ; la vente au stop (gain jugé ≈ −2 600 €) n'est PAS meilleure
+        o = dict(op("2016-01-14", "2016-01-15", "2016-01-27", 999.0), glissement=60999.0, net_glissement_paye=-60000.0)
+        r, dt = J.jouer_en_supposant_le_pire(fiche, [o], cours, lec, MP, "stop")
+        return (r == [o] and not dt["au_stop"]), "rendu inchangé %r · au stop %s · %s" % (
+            r == [o], dt.get("au_stop") and len(dt["au_stop"]), dt.get("motif", "")[:120])
+
+    def p25():   # P5-4 : un gain jugé NaN, ou True, rend le test NON FAIT (les deux totaux dits), compté en échec
+        res = []
+        for v_ in (float("nan"), True):
+            o = dict(op("2016-01-25", "2016-01-26", "2016-01-28", 123.0), net_glissement_paye=v_)
+            r, dt = J.jouer_en_supposant_le_pire(fiche, [o], cours, lec, MP, "stop")
+            l, e = J.test_du_pire_de_la_fiche(fiche, [o], cours, lec, MP, ("stop", ""))
+            res.append((r is None and dt.get("non_fait") is True and e is True and "NON FAIT" in l and "total" in l, l.strip()[:120]))
+        return all(x[0] for x in res), " · ".join(x[1] for x in res)
 
     for nom, f in (("P1 détenue quand le cours disparaît : vendue au stop, première séance manquante", p1),
                    ("P2 achat un jour sans cours : retiré", p2), ("P3 rien ne manque : inchangée", p3),
@@ -554,7 +629,10 @@ def cas(d):
                    ("P19 P-1 : net +100, gain jugé −200 → perdante (CLE_DU_GAIN_JUGE)", p19),
                    ("P20 P-2 : sans stop, règle ② appliquée ; détenue quand le cours disparaît → NON FAIT, en échec", p20),
                    ("P21 T-2 : séances après la dernière barre reçue jamais « manquantes » (coupe fin_recue)", p21),
-                   ("P22 T-3 : `main` appelle le test du pire sous « composition du jour »", p22)):
+                   ("P22 T-3/P5-3 : le test du pire joué pour une composition du jour, et `main` en garde la ligne", p22),
+                   ("P23 P5-1 : cas ALO de Cowork (net +100, gain jugé −200, achat sans cours) : jamais −50 € → +150 €", p23),
+                   ("P24 P5-1 : le remplacement au stop choisit sur le gain jugé, jamais sur le `net`", p24),
+                   ("P25 P5-4 : gain jugé NaN ou booléen → test NON FAIT, compté en échec (NON TRANCHÉE)", p25)):
         un(nom, f)
 
 
@@ -605,7 +683,7 @@ def main():
     print("\n".join(z0))
     if any(l.startswith("ROUGE") for l in z0):
         code = 1
-    # « --saboter » joue tous les sabotages (30 au 11-12-2026, A-1400) ; « --saboter=X17,X24 » ne joue que ceux nommés (pendant une itération :
+    # « --saboter » joue tous les sabotages (48 au 12-12-2026, relu préparatoire 5) ; « --saboter=X17,X24 » ne joue que ceux nommés (pendant une itération :
     # la preuve R-731 reste la sortie de « --saboter » entier). Un nom inconnu est refusé (code 2), jamais ignoré.
     choix = [a[len("--saboter="):].split(",") for a in sys.argv if a.startswith("--saboter=")]
     inconnus = [s for c in choix for s in c if s not in SABOTAGES]
