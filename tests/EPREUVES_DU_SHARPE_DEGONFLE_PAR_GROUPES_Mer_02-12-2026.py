@@ -28,7 +28,10 @@ résultat du calcul des auteurs lui-même, avant que la variable soit réécras�
     … <racine> --saboter            chaque sabotage, sur une copie (environ 2 min)
     … <racine> <NOM_DU_SABOTAGE>    un seul sabotage
     … <racine> --reproduire-b1 [--tranche <k> <n>]   E2 sur les idées de B1 où au moins une version est jugée
-        (134 sur 320 ; environ 1 h 30 sur GitHub, code « ShB1 » de tests/LANCEMENT_DES_EPREUVES.json)
+        (134 sur 320). D'un tenant : coupée à 19 136 s au passage GitHub 48911004157 (90 idées sur 134, environ 212 s
+        par idée ; « environ 1 h 30 », écrit ici jusqu'au 12-12-2026, était faux). Sur GitHub : famille « ShB1 » de
+        tests/LANCEMENT_DES_EPREUVES.json, 6 tranches ShB1T0 à ShB1T5 (A-1378, action A3, Jean-Luc 12-12-2026 13h42),
+        environ 3 200 à 5 900 s chacune ; répartition éprouvée par tests/EPREUVES_DES_TRANCHES_DE_SHB1_Sam_12-12-2026.py
     … <copie> --cas [--avec-b1]     usage interne des sabotages
 ③ ENTRÉE — La racine d'un dépôt : programmes/, gouvernance/REGISTRE_REGLES.md, donnees/cours_maitre.csv,
   donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv, etudes/R505_V2/preuves/B1/T0.txt à T3.txt.
