@@ -45,6 +45,9 @@ LES MAILLONS, DANS L'ORDRE (noms de la sortie entre crochets) :
     python3 -B tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py <racine> --sabotage=<NOM>   (calibrage, R-731)
     python3 -B tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py <racine> --maillons=entree,juge,soir
     python3 -B tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py <racine> --sans-derriere | --seulement-derriere
+    python3 -B tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py <racine> --cas-hors-perimetre [--sabotage=fixe-comptee]
+      (cas court, quelques secondes, sans copie ni circuit : le tri « compté / hors périmètre » sur les vraies lignes
+      du passage 48910915769)
   <racine> : un clone de main (programmes, données, tests) ; JAMAIS modifié — tout se joue sous un dossier temporaire.
 ③ ENTRÉE — La ligne de commande. `--sabotage=` : un nom de SABOTAGES (gestes posés dans le dépôt jetable AVANT la
   déclaration, jamais au dépôt) ; `--maillons=` : sous-ensemble de entree, moulinette, juge, soir (l'entrée est toujours
@@ -55,7 +58,9 @@ LES MAILLONS, DANS L'ORDRE (noms de la sortie entre crochets) :
   2 « NON JUGÉ » : le test lui-même n'a pas pu tourner (R-734 ; usage faux, copie impossible, exception du test), ou
   aucun manque mais une preuve absente (maillon trop long, maillons partiels, aucun verdict, refus d'A-1376 non vu).
   Affiche une ligne par manque, « MANQUE <maillon> : <ce qui refuse, mot pour mot> — <fichier:fonction ou ligne> »,
-  puis les maillons NON ATTEINTS (une dépendance est tombée) et NON JOUÉS (réseau, décision), puis le verdict.
+  puis, pour une fiche à liste de noms (A-1468), « <fiche> : HORS PÉRIMÈTRE — liste de noms, … » et ses manques non comptés
+  « HORS PÉRIMÈTRE (non compté) : MANQUE … », puis les maillons NON ATTEINTS (une dépendance est tombée) et NON
+  JOUÉS (réseau, décision), puis le verdict.
   Sous --sabotage, le verdict est suivi de « SABOTAGE <nom> : MORD » ou « NE MORD PAS » (et le code est 0 si le
   sabotage mord, 1 sinon). [rend: 1]
 ⑥ TRAITEMENT — `main` : ① copie de main (git archive) dans un dépôt jetable D, avec un dépôt nu local pour « origin »
@@ -81,12 +86,24 @@ LES MAILLONS, DANS L'ORDRE (noms de la sortie entre crochets) :
   « preparation_du_jeu » est exactement `JUGER_UNE_FICHE.REFUS_UNIVERS_LISTE_DE_NOMS` (lu dans la porte, R-708) ; un
   verdict, ou un refus pour une AUTRE raison, est un MANQUE ; un refus jamais vu (porte non atteinte) interdit ARRIVÉ
   (NON JUGÉ). Sabotage qui doit mordre : « liste-de-noms-acceptee » (la copie de la porte accepte la liste de noms).
-  NON RECALÉ, QUESTION POUR JEAN-LUC : le refus de FIXE à la MOULINETTE (garde M du juge, `JUGE_DES_STRATEGIES.
-  garde_composition`, appelée au calibrage de JOUER : « REFUSEE (garde M, regard unique) : 53516 seance(s) x societe(s)
-  sortie(s) invisibles a l'univers… sans decision ecrite de Jean-Luc (CONTRATS.UNIVERS_BORNES_ACCEPTES_SUR_LE_REGARD_
-  UNIQUE) », passage GitHub 48658236985) ne vient PAS de la règle d'A-1376 (qui porte sur l'examen final) mais de la
-  garde M du superviseur R-759 du 14-11-2026 ② ; il reste compté comme MANQUE tant que Jean-Luc n'a pas dit ce qu'une
-  liste de noms doit faire à l'entraînement.
+  LA FICHE À LISTE DE NOMS EST HORS PÉRIMÈTRE DU CIRCUIT, POUR LE MOMENT (A-1468, décision de Jean-Luc du Sam
+  12-12-2026 à 18h58, puis « 1 » à 18h59). Ses mots : « En fait, c'est un cas particulier. Qui est en train de prendre
+  l'ensemble de l'énergie qui représente peut-être 0,1% de l'ensemble et qui prend 100% des ressources. Donc ce que tu
+  vas faire, c'est que ce cas particulier, on le traitera dans un second temps, car ce n'est pas du tout le cas
+  passant. Donc tu le mets en backlog, tu le mets en auto-portant total, qu'on puisse comprendre les tenants, les
+  aboutissants, et du coup, cela veut dire que aujourd'hui, le circuit ne sera pas prêt […] le circuit aujourd'hui ne
+  sera pas pour le moment traité ce type de liste d'actions ». CE QUI ÉTAIT EN CAUSE : le refus de FIXE à la
+  MOULINETTE (garde M du juge, `JUGE_DES_STRATEGIES.garde_composition`, appelée au calibrage de JOUER : « REFUSEE
+  (garde M, regard unique) : 53516 seance(s) x societe(s) sortie(s) invisibles a l'univers… », passage GitHub
+  48910915769) ne vient PAS de la règle d'A-1376 (qui porte sur l'examen final) mais de la garde M du superviseur R-759
+  du 14-11-2026 ② : les 37 sociétés sorties du CAC 40 entre 2000-01-03 et 2018-09-13 qu'une liste de 5 noms ne voit
+  jamais (biais du survivant). CE QUE LE TEST EN FAIT : un manque d'une fiche à liste de noms (maillon « <x> · <fiche> »)
+  est affiché « HORS PÉRIMÈTRE (non compté) » et sort du compte — dans la passe 1 (garde M) comme dans la passe
+  DERRIÈRE (« REFUS ④ : le juge a échoué ») ; la fiche est la même PROPRIÉTÉ que `listes_de_noms`, jamais un nom écrit.
+  RESTENT COMPTÉS : les manques sans fiche (grille du juge : P-BANC, E5-K ; programmes du soir), ceux des fiches
+  « composition du jour », et le contrôle de la règle d'A-1376 à la porte (un juge qui ACCEPTERAIT la liste de noms
+  serait un défaut du circuit, pas de la fiche : sabotage « liste-de-noms-acceptee »). Sabotage qui doit mordre :
+  « fixe-comptee » (la fiche à liste de noms est comptée à nouveau). Cas court : --cas-hors-perimetre.
 ⑨ CE QUI CLOCHE — ① La validation des réglages de ⓪ (« Jean-Luc le JJ-MM-AAAA ») et la promotion en QA sont ÉCRITES
   PAR L'ÉPREUVE dans le dépôt jetable : ce sont les deux gestes de décision que le circuit attend de Jean-Luc ; ils ne
   valent décision de rien. ② La collecte ABC, la publication au dépôt public et la météo (réseau) ne sont pas jouées :
@@ -123,6 +140,9 @@ PARIS = zoneinfo.ZoneInfo("Europe/Paris")
 # fixe de mnémoniques. Une seule fiche cachait des manques : mesuré le 10-12-2026 à 09h43, la fiche « COMPOSITION DU
 # JOUR » était refusée par la garde du soir AVANT le calibrage du détecteur, qui n'était donc jamais éprouvé.
 FICHES = {"ARRIVEE-FACTICE-COMPO": "COMPOSITION DU JOUR", "ARRIVEE-FACTICE-FIXE": "AI,DG,MC,OR,SU"}
+# LA MARQUE D'UNE FICHE À LISTE DE NOMS (A-1468, décision de Jean-Luc du 12-12-2026 à 18h58-18h59 : « ce cas
+# particulier, on le traitera dans un second temps ») : ses manques sont affichés, jamais comptés (en-tête, ⑧)
+HORS_PERIMETRE = "HORS PÉRIMÈTRE — liste de noms, décision de Jean-Luc du 12-12-2026, A-1468"
 ESSAI = "E01"
 MODELE = "IND-001-RETEST"                 # la VRAIE ligne du registre qui sert de modèle à la fiche (R-732)
 MODULE = "programmes/MODULE_SIGNAL_FACTICE_DU_TEST_D_ARRIVEE.py"
@@ -199,6 +219,12 @@ SABOTAGES = {
     # fiche n'est plus refusée par la règle d'A-1376.
     "liste-de-noms-acceptee": {"sens": "apparait", "gestes": ("garde-m", "liste-acceptee"), "listes_seules": True,
                                "motif": r"^MANQUE juge · \S+ : porte R-505, \S+ : ATTENDUE REFUSÉE PAR LA RÈGLE D'A-1376"},
+    # DIRECT (A-1468) : la fiche à liste de noms n'est plus mise hors périmètre (`fiches_hors_perimetre` rend vide) →
+    # son refus à la moulinette (garde M) redevient un MANQUE compté ; le test doit le voir. Aucun geste sur le code :
+    # le sabotage porte sur le TRI du test lui-même. Le contrôle de la porte (« porte R-505 ») est exclu du motif : il
+    # est compté dans tous les cas. Joué aussi en cas court : --cas-hors-perimetre --sabotage=fixe-comptee.
+    "fixe-comptee": {"sens": "apparait", "compter_les_listes": True, "listes_seules": True,
+                     "motif": r"^MANQUE \S+ · ARRIVEE-FACTICE-FIXE : (?!porte R-505)"},
 }
 
 
@@ -226,17 +252,27 @@ class Releve:
         # et celles dont ce refus a été VU avec le bon message (`maillon_juge`) ; `afficher` exige le second pour
         # chacune des premières avant de dire ARRIVÉ
         self.attendues_refusees, self.refus_a1376_vus = set(), set()
+        # A-1468 : les fiches HORS PÉRIMÈTRE (listes de noms, `fiches_hors_perimetre`) et leurs manques NON COMPTÉS
+        self.hors_perimetre, self.manques_hors_perimetre = set(), []
 
-    def manque(self, maillon, quoi, ou):
-        """Ajoute un manque. ① RÔLE — la ligne « MANQUE ». ② CONTEXTE D'APPEL — les maillons. ③ ENTRÉE — le maillon
-        (entrée, moulinette, juge, soir), ce qui refuse (mot pour mot), le lieu. ④ CONDITIONS D'ENTRÉE — —.
-        ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — blancs réduits, 300 signes au plus. ⑦ UNITÉ — —. ⑧ POURQUOI —
-        A-1372. ⑨ CE QUI CLOCHE — un texte plus long est coupé (⑨ ③ de l'en-tête). ⑩ EFFET — ajoute.
+    def manque(self, maillon, quoi, ou, regle=False):
+        """Ajoute un manque, compté — ou non compté si sa fiche est hors périmètre (A-1468).
+        ① RÔLE — la ligne « MANQUE ». ② CONTEXTE D'APPEL — les maillons. ③ ENTRÉE — le maillon
+        (entrée, moulinette, juge, soir, éventuellement suivi de « · <fiche> »), ce qui refuse (mot pour mot), le lieu ;
+        `regle` vrai pour le contrôle d'une règle du circuit (la porte d'A-1376), compté même pour une fiche hors
+        périmètre. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune. [rend: 0] ⑥ TRAITEMENT — blancs réduits, 300 signes
+        au plus ; la fiche lue après « · » dans le maillon ; si elle est dans `hors_perimetre` et que `regle` est faux,
+        la ligne va dans `manques_hors_perimetre`, sinon dans `manques`. ⑦ UNITÉ — —. ⑧ POURQUOI — A-1372 ; A-1468 :
+        décision de Jean-Luc du 12-12-2026 à 18h58-18h59, la liste de noms est traitée « dans un second temps ».
+        ⑨ CE QUI CLOCHE — un texte plus long est coupé (⑨ ③ de l'en-tête) ; un manque SANS fiche dans son maillon
+        (grille, programme du soir) reste compté même s'il ne tombe qu'à cause d'une liste de noms. ⑩ EFFET — ajoute.
         ⑪ TERMINAISON — rend la main. [sort: non]"""
         quoi = re.sub(r"\s+", " ", str(quoi)).strip()[:300]
         ligne = "MANQUE %s : %s — %s" % (maillon, quoi, ou)
-        if ligne not in self.manques:
-            self.manques.append(ligne)
+        fiche = maillon.split(" · ", 1)[1].strip() if " · " in maillon else ""
+        liste = self.manques_hors_perimetre if (fiche in self.hors_perimetre and not regle) else self.manques
+        if ligne not in liste:
+            liste.append(ligne)
 
 
 def maintenant():
@@ -579,6 +615,24 @@ def listes_de_noms(D):
     return {sid for sid, u in FICHES.items() if u.strip().casefold() != m.group(1).strip().casefold()}
 
 
+def fiches_hors_perimetre(listes, sabotage):
+    """Rend les fiches dont les manques ne sont PAS comptés : les fiches à liste de noms (A-1468).
+    ① RÔLE — le seul endroit qui décide ce qui sort du compte. ② CONTEXTE D'APPEL — `un_passage` et
+    `cas_du_hors_perimetre`. ③ ENTRÉE — l'ensemble des fiches à liste de noms (`listes_de_noms`), le sabotage ("" sans).
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un ensemble d'identifiants. [rend: 1] ⑥ TRAITEMENT — une
+    copie de `listes` ; vide sous un sabotage marqué « compter_les_listes » (« fixe-comptee »). ⑦ UNITÉ — —.
+    ⑧ POURQUOI — décision de Jean-Luc du Sam 12-12-2026 à 18h58, puis « 1 » à 18h59 (A-1468), ses mots : « ce cas
+    particulier, on le traitera dans un second temps, car ce n'est pas du tout le cas passant […] le circuit aujourd'hui
+    ne sera pas pour le moment traité ce type de liste d'actions ». Une liste de noms (ex. « AI,DG,MC,OR,SU ») ne voit
+    pas les 37 sociétés sorties du CAC 40 : la garde M du juge la refuse à la moulinette (53 516 séances × sociétés
+    invisibles, 2000-01-03 → 2018-09-13), et rien n'a encore été décidé pour ce cas. Une PROPRIÉTÉ (l'univers n'est pas
+    la composition du jour), jamais un nom de fiche. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    if sabotage and SABOTAGES[sabotage].get("compter_les_listes"):
+        return set()
+    return set(listes)
+
+
 def tableau(D, fiche):
     """Rend le tableau des réglages VALIDÉS de la fiche (une valeur par réglage, plus les sœurs exigées).
     ① RÔLE — ce que ⓪ recopie et ① décline. ② CONTEXTE D'APPEL — `maillon_moulinette` et la déclaration. ③ ENTRÉE —
@@ -841,7 +895,7 @@ def maillon_juge(D, W, sid, versions, R, sorties):
                          r["version"], FICHES[sid], r["verdict"], r["motif"],
                          (" ; raisons : " + json.dumps(raisons, ensure_ascii=False, default=str)) if raisons else
                          (" ; message de la règle illisible dans la porte" if not modele else "")),
-                     "programmes/JUGER_UNE_FICHE.py:_preparer_le_jeu")
+                     "programmes/JUGER_UNE_FICHE.py:_preparer_le_jeu", regle=True)
             continue
         if verdict_rendu(C.MOTS_DU_VERDICT, C.MOTIFS_DE_NON_TRANCHEE, r):
             R.verdicts.append(r["version"])
@@ -967,9 +1021,11 @@ def afficher(R, sabotage, derriere=None):
     """Affiche le relevé et rend le code. ① RÔLE — la sortie décidée (A-1372, consigne 3). ② CONTEXTE D'APPEL —
     `main`. ③ ENTRÉE — le relevé de la passe 1, le sabotage, le relevé de la passe « DERRIÈRE » (ou None).
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le code (0, 1 ou 2). [rend: 1] ⑥ TRAITEMENT — manques de la
-    passe 1 ; puis ceux de la passe DERRIÈRE qui n'y sont pas, marqués « (derrière : <gestes>) » et COMPTÉS ; non
+    passe 1 ; puis ceux de la passe DERRIÈRE qui n'y sont pas, marqués « (derrière : <gestes>) » et COMPTÉS ; les
+    fiches HORS PÉRIMÈTRE et leurs manques des deux passes, affichés NON COMPTÉS (A-1468) ; non
     atteints, non joués, notes, maillons trop longs ici ; verdict (un maillon trop long sans aucun manque : NON JUGÉ,
-    code 2 — jamais ARRIVÉ) ; sous sabotage, la morsure jugée sur le motif de SABOTAGES (passe 1 seule).
+    code 2 — jamais ARRIVÉ) ; sous sabotage, la morsure jugée sur le motif de SABOTAGES (passe 1 seule ; un motif
+    qui doit disparaître est cherché aussi parmi les manques hors périmètre).
     ⑦ UNITÉ — —. ⑧ POURQUOI — un manque caché derrière un autre est un manque : le compter évite qu'il soit
     « découvert en route » (A-1372). ⑨ CE QUI CLOCHE — deux passes, deux dépôts : un manque dont le TEXTE change
     entre les passes (un nombre, une heure) est compté deux fois. ⑩ EFFET — écrit sur la sortie.
@@ -982,6 +1038,15 @@ def afficher(R, sabotage, derriere=None):
                 lignes.append(l.replace(" : ", " %s: " % marque, 1))
     for l in lignes:
         print(l)
+    # A-1468 : les fiches à liste de noms, HORS PÉRIMÈTRE — dites, et leurs manques affichés SANS être comptés
+    for sid in sorted(R.hors_perimetre | (set() if derriere is None else derriere.hors_perimetre)):
+        print("%s : %s" % (sid, HORS_PERIMETRE))
+    hors = list(R.manques_hors_perimetre)
+    if derriere is not None:
+        hors += [l.replace(" : ", " %s: " % marque, 1) for l in derriere.manques_hors_perimetre
+                 if l not in R.manques_hors_perimetre]
+    for l in hors:
+        print("HORS PÉRIMÈTRE (non compté) : " + l)
     for l in R.non_atteints:
         print("NON ATTEINT : " + l)
     if derriere is not None:
@@ -1027,7 +1092,10 @@ def afficher(R, sabotage, derriere=None):
         code = 0
     if sabotage:
         s = SABOTAGES[sabotage]
-        vu = any(re.search(s["motif"], l) for l in R.manques)
+        # A-1468 : un manque qui doit DISPARAÎTRE est cherché aussi parmi les manques hors périmètre — sinon la seule
+        # mise hors périmètre de la fiche à liste de noms le ferait « disparaître » sans que le geste y soit pour rien
+        vu = any(re.search(s["motif"], l) for l in R.manques + (
+            R.manques_hors_perimetre if s["sens"] == "disparait" else []))
         # un manque « disparu » ne prouve rien si le maillon qui le dit n'a pas tourné : le maillon visé doit être
         # joué, et chaque fiche doit être entrée (sinon l'absence est triviale, et le sabotage NE MORD PAS)
         joue = s["sens"] == "apparait" or (s["maillon"] in R.maillons and not any(
@@ -1037,6 +1105,97 @@ def afficher(R, sabotage, derriere=None):
                                                              "apparaître" if s["sens"] == "apparait" else "disparaître"))
         code = 0 if mord else 1
     return code
+
+
+# LE CAS COURT DU HORS PÉRIMÈTRE (A-1468) — les VRAIES lignes du passage GitHub 48910915769 (R-732 : un cas vient d'une
+# vraie ligne ; sortie rapports/epreuves_longues/48910915769/TestDArrivee/SORTIE.txt, branche epreuves-longues du même
+# numéro), découpées en (maillon, ce qui refuse, lieu) comme `Releve.manque` les reçoit. Ce passage disait « PAS ARRIVÉ
+# — 6 manque(s) » ; deux venaient de la seule fiche à liste de noms.
+_CAUSE_GARDE_M = ("jouer, code 1 : ARRÊT : le juge des stratégies ne se calibre pas — CAUSE DITE PAR LE JUGE : REFUSEE "
+                  "(garde M, regard unique) : 53516 seance(s) x societe(s) sortie(s) invisibles a l'univers dans la "
+                  "fenetre du regard unique, sans decision ecrite de Jean-Luc (CONTRATS.UNIVERS_BORNES_ACCEPTES_SUR_LE_REG")
+_GRILLE = "programmes/JUGER_UNE_FICHE.py:_refus_de_la_grille → programmes/CONTROLER_LA_GRILLE.py"
+_JUGE_SANS_FICHE = [
+    ("juge", "refus de tout verdict (A-1067) : premier verdict refusé : E5-K-CALIBRAGE-VERT — aucun résultat GitHub de "
+             "EssaisRessemblance dans l'histoire du code jugé (HEAD f476cffe5a30 · 0 passage(s) de ce code au dépôt, aucun "
+             "sur cette histoire) : le calibrage de k n'est pas prouvé vert", _GRILLE)] + [
+    ("juge", "refus de tout verdict (A-1067) : premier verdict refusé : P-BANC — condition « %s » NON REMPLIE au constat "
+             "CONSTAT_P_BANC_2026-12-10_19h13.json" % c, _GRILLE) for c in ("banc", "experts", "cowork")]
+CAS_DU_PASSAGE_48910915769 = {
+    "passe_1": [("moulinette · ARRIVEE-FACTICE-FIXE", _CAUSE_GARDE_M, "programmes/ENCHAINER_LA_MOULINETTE.py jouer")]
+               + _JUGE_SANS_FICHE,
+    "derriere": [("juge · ARRIVEE-FACTICE-FIXE", "juger ARRIVEE-FACTICE-FIXE-E01-0003 (enchaîneur → JUGE_DES_STRATEGIES), "
+                  "code 1 : REFUS ④ : le juge a échoué — aucun témoin ④ n'est écrit", "programmes/JUGE_DES_STRATEGIES.py")]
+                + _JUGE_SANS_FICHE,
+}
+
+
+def cas_du_hors_perimetre(racine, sabotage):
+    """Le cas court d'A-1468 : le tri « compté / hors périmètre » sur les vraies lignes d'un passage ; rend le code.
+    ① RÔLE — éprouver en quelques secondes ce que l'épreuve longue ne montre qu'après ≈ 3 000 s sur GitHub.
+    ② CONTEXTE D'APPEL — `main`, option --cas-hors-perimetre (seul sabotage admis : « fixe-comptee »).
+    ③ ENTRÉE — la racine (son contrat dit le mot de la composition du jour, `listes_de_noms`), le sabotage ("" sans).
+    ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py lisible sous la racine (lu, jamais écrit).
+    ⑤ SORTIE — UNE valeur : le code — sans sabotage, 0 si chaque attente tient, 1 sinon ; sous « fixe-comptee », 0 si
+    le sabotage MORD (une attente au moins tombe), 1 sinon. [rend: 1]
+    ⑥ TRAITEMENT — ① les fiches hors périmètre par `fiches_hors_perimetre(listes_de_noms(racine), sabotage)` · ② deux
+    relevés remplis par `Releve.manque` avec les lignes de CAS_DU_PASSAGE_48910915769 · ③ `afficher` capturé ·
+    ④ attentes : « VERDICT : PAS ARRIVÉ — 4 manque(s) » (6 − 2 : la garde M et le « REFUS ④ » de la liste de noms
+    sortent ; E5-K et les trois P-BANC restent), 2 lignes « HORS PÉRIMÈTRE (non compté) », la fiche marquée
+    « ARRIVEE-FACTICE-FIXE : HORS PÉRIMÈTRE — liste de noms, … A-1468 » · ⑤ un second relevé : le contrôle de la règle d'A-1376 à la
+    porte (`regle=True`) et un manque d'une fiche « composition du jour » RESTENT comptés, un manque du soir de la
+    liste de noms sort · ⑥ le sabotage inverse « inverse-garde-m », jugé par `afficher` sur la passe 1 sans son geste,
+    doit dire NE MORD PAS : la garde M mise hors périmètre n'a pas « disparu ».
+    ⑦ UNITÉ — lignes. ⑧ POURQUOI — R-731 (un sabotage qui mord) ; A-1468. ⑨ CE QUI CLOCHE — le cas éprouve le TRI, pas
+    le circuit : que la garde M refuse encore la liste de noms se voit dans l'épreuve longue seule. ⑩ EFFET — écrit
+    sur la sortie. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    import contextlib
+    import io
+    hors = fiches_hors_perimetre(listes_de_noms(racine), sabotage)
+    passes = {}
+    for nom, lignes in CAS_DU_PASSAGE_48910915769.items():
+        passes[nom] = Releve()
+        passes[nom].hors_perimetre = set(hors)
+        for maillon, quoi, ou in lignes:
+            passes[nom].manque(maillon, quoi, ou)
+    tampon = io.StringIO()
+    with contextlib.redirect_stdout(tampon):
+        afficher(passes["passe_1"], "", passes["derriere"])
+    sortie = tampon.getvalue()
+    print(sortie, end="")
+    second = Releve()
+    second.hors_perimetre = set(hors)
+    second.manque("juge · ARRIVEE-FACTICE-FIXE", "porte R-505, ARRIVEE-FACTICE-FIXE-E01-0001 : ATTENDUE REFUSÉE PAR LA "
+                  "RÈGLE D'A-1376 (cas court)", "programmes/JUGER_UNE_FICHE.py:_preparer_le_jeu", regle=True)
+    second.manque("moulinette · ARRIVEE-FACTICE-COMPO", "jouer, code 1 : (cas court)", ENCH + " jouer")
+    second.manque("soir · ARRIVEE-FACTICE-FIXE", "détecteur, fiche mise à part : (cas court)",
+                  "programmes/DETECTER_LES_SIGNAUX_GITHUB.py")
+    # ⑥ un sabotage INVERSE (« inverse-garde-m ») ne doit pas croire « disparu » un manque seulement mis hors périmètre
+    troisieme = Releve()
+    troisieme.hors_perimetre = set(hors)
+    for maillon, quoi, ou in CAS_DU_PASSAGE_48910915769["passe_1"]:
+        troisieme.manque(maillon, quoi, ou)
+    tampon3 = io.StringIO()
+    with contextlib.redirect_stdout(tampon3):
+        afficher(troisieme, "inverse-garde-m")
+    attentes = (
+        ("4 manques comptés sur 6", "VERDICT : PAS ARRIVÉ — 4 manque(s)\n" in sortie),
+        ("2 manques non comptés", sortie.count("HORS PÉRIMÈTRE (non compté) : MANQUE ") == 2),
+        ("la fiche marquée", ("ARRIVEE-FACTICE-FIXE : %s\n" % HORS_PERIMETRE) in sortie),
+        ("garde M non comptée", not any("garde M" in l for l in passes["passe_1"].manques)),
+        ("règle d'A-1376 comptée, COMPO comptée, soir de la liste non compté",
+         len(second.manques) == 2 and len(second.manques_hors_perimetre) == 1),
+        ("sabotage inverse non trompé par le hors périmètre",
+         "SABOTAGE inverse-garde-m : NE MORD PAS" in tampon3.getvalue()),
+    )
+    tombees = [n for n, ok in attentes if not ok]
+    for n, ok in attentes:
+        print("CAS HORS PÉRIMÈTRE · %s : %s" % (n, "TIENT" if ok else "TOMBE"))
+    if sabotage:
+        print("SABOTAGE %s : %s (une attente au moins doit tomber)" % (sabotage, "MORD" if tombees else "NE MORD PAS"))
+        return 0 if tombees else 1
+    print("CAS HORS PÉRIMÈTRE : %s" % ("VERT" if not tombees else "ROUGE — " + " · ".join(tombees)))
+    return 0 if not tombees else 1
 
 
 def un_passage(source, base, gestes, sabotage, maillons):
@@ -1055,6 +1214,7 @@ def un_passage(source, base, gestes, sabotage, maillons):
     D = fabriquer_le_depot(source, base, gestes)
     fiches = poser_les_fiches(D, sabotage)
     R.attendues_refusees = listes_de_noms(D)
+    R.hors_perimetre = fiches_hors_perimetre(R.attendues_refusees, sabotage)        # A-1468
     if sabotage and SABOTAGES[sabotage].get("listes_seules"):
         # le sabotage ne vise que la porte des fiches à liste de noms : les autres restent au registre, non jouées
         fiches = {sid: f for sid, f in fiches.items() if sid in R.attendues_refusees}
@@ -1096,12 +1256,22 @@ def main(argv):
     opts = [a for a in argv[1:] if a.startswith("--")]
     sabotage = next((a.split("=", 1)[1] for a in opts if a.startswith("--sabotage=")), "")
     maillons = next((a.split("=", 1)[1].split(",") for a in opts if a.startswith("--maillons=")), list(MAILLONS))
-    connues = {"--garder", "--sans-derriere", "--seulement-derriere"} | {a for a in opts if a.startswith(("--sabotage=", "--maillons="))}
+    connues = {"--garder", "--sans-derriere", "--seulement-derriere", "--cas-hors-perimetre"} | {
+        a for a in opts if a.startswith(("--sabotage=", "--maillons="))}
+    cas = "--cas-hors-perimetre" in opts
     if (len(pos) != 1 or set(opts) - connues or (sabotage and sabotage not in SABOTAGES)
+            or (cas and sabotage not in ("", "fixe-comptee"))
             or set(maillons) - set(MAILLONS) or not os.path.isdir(os.path.join(pos[0], "programmes"))):
         print("NON JUGÉ — usage : %s <racine> [--sabotage=%s] [--maillons=%s] [--sans-derriere | --seulement-derriere] [--garder]"
-              % (os.path.basename(ICI), "|".join(SABOTAGES), ",".join(MAILLONS)))
+              " · ou : %s <racine> --cas-hors-perimetre [--sabotage=fixe-comptee]"
+              % (os.path.basename(ICI), "|".join(SABOTAGES), ",".join(MAILLONS), os.path.basename(ICI)))
         return 2
+    if cas:                     # A-1468 : le cas court, sans copie ni circuit
+        try:
+            return cas_du_hors_perimetre(os.path.abspath(pos[0]), sabotage)
+        except NonJuge as e:
+            print("NON JUGÉ — le cas n'a pas pu tourner : %s" % e)
+            return 2
     source = os.path.abspath(pos[0])
     racine_tmp = tempfile.mkdtemp(prefix="test_d_arrivee_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
     t0 = time.time()
