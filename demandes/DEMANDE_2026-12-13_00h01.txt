@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=BancT0,BancT1,BancT2,BancT3
+pointe=3c5d3f2977610b757e3a2d9d010f63c142897552
