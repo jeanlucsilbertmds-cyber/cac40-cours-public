@@ -693,6 +693,81 @@ def dates_au_dela(chemin, debut, fin="9999-12-31"):
             sum(1 for _p, q in entrees if q and max(q) >= debut))
 
 
+# PA2-1 (RELU de Cowork du 11-12-2026) — décision de Jean-Luc du 13-12-2026 à 01h18, « 1 » : la garde NOMME chaque
+# tableau toléré par la règle des intervalles qu'elle a vu lire, et ROUGIT si l'un d'eux n'est pas une table de
+# composition. LA définition d'une MESURE, écrite une fois (R-708) : un nombre à décimales.
+MESURE = re.compile(r"^\s*[-+]?\d+[.,]\d+\s*$")
+
+
+def est_une_mesure(v):
+    """Dit si une valeur scalaire est une MESURE (un nombre à décimales : un prix, un gain, un taux, un seuil).
+
+    ① RÔLE — LA propriété qui distingue une table de composition d'un tableau de résultats. ② CONTEXTE D'APPEL —
+    `intervalles_mesures`. ③ ENTRÉE — une valeur (texte d'un champ CSV ou scalaire JSON). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT — un flottant JSON est une mesure ; un texte l'est s'il
+    s'écrit chiffres, point ou virgule, chiffres, et n'est pas une date (`date_d_une_valeur`) ; un entier (numéro,
+    nombre de séances) ne l'est pas. Exemples réels : « 0.02 », « 43.692308 », « -138375.20 »
+    (RESULTATS_IND-001-RETEST_E01.csv) → oui ; « 2018-10-15 », « 9800 », « ACCOR » → non. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — une table de composition dit QUI et QUAND, jamais COMBIEN. MESURÉ le 13-12-2026 sur tout le dépôt :
+    les 37 tableaux CSV à intervalles (hors .git) dont une borne est ≥ 2018-10-15 se partagent sans exception — tables de passages,
+    d'identités, de causes de trous, manifestes : 0 entrée tolérée avec une mesure ; tableaux de résultats et sorties
+    d'études : TOUTES leurs entrées tolérées en portent (9 800 sur 9 800 pour RESULTATS_IND-001-RETEST_E01.csv).
+    ⑨ CE QUI CLOCHE — une table de composition qui porterait un prix (DROITS_BNAINS.csv a une colonne
+    « cloture_premiere_seance ») serait ROUGE si l'une de ses bornes tombait après la frontière : c'est le sens strict
+    voulu, un prix n'est pas une composition. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if isinstance(v, bool):
+        return False
+    if isinstance(v, float):
+        return True
+    return isinstance(v, str) and bool(MESURE.match(v)) and not date_d_une_valeur(v)
+
+
+def intervalles_mesures(chemin, debut):
+    """Rend (entrées à intervalle dont une borne est ≥ `debut`, celles d'entre elles qui portent une MESURE).
+
+    ① RÔLE — Juger la NATURE d'un tableau toléré (PA2-1). ② CONTEXTE D'APPEL — `garde_des_lectures`, les épreuves.
+    ③ ENTRÉE — un chemin, la frontière (AAAA-MM-JJ). ④ CONDITIONS D'ENTRÉE — le fichier est jugeable. ⑤ SORTIE — DEUX
+    valeurs : deux entiers. [rend: 2] ⑥ TRAITEMENT — texte : `lignes_du_texte` (le même découpage que la troncature,
+    R-708), une entrée à borne ≥ début compte, et compte comme mesurée si un de ses champs `est_une_mesure` ; json et
+    jsonl : chaque dictionnaire à bornes (`rangs_des_bornes` de ses clés, comme `dates_directes`) dont une borne est
+    ≥ début, mesuré si une de ses valeurs scalaires `est_une_mesure`. ⑦ UNITÉ — entrées. ⑧ POURQUOI — décision de
+    Jean-Luc du 13-12-2026 à 01h18 : sans ce jugement, 9 800 lignes de résultats d'IND-001 sur 2000-2026 passaient pour
+    des intervalles tolérés, et un passage vert ne prouvait rien. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit.
+    ⑪ TERMINAISON — profondeur JSON finie ; lève ContenuInjugeable / OSError. [sort: non]"""
+    forme, contenu = lire_le_contenu(chemin)
+    t = n = 0
+    if forme.startswith("texte"):
+        for _brut, _p, champs, q in lignes_du_texte(contenu):
+            if q and max(q) >= debut:
+                t += 1
+                n += any(est_une_mesure(c) for c in champs or [])
+        return t, n
+    pile = list(contenu) if forme.startswith("jsonl") else [contenu]
+    while pile:
+        x = pile.pop()
+        if isinstance(x, dict):
+            _p, q = dates_directes(x)
+            if q and max(q) >= debut:
+                t += 1
+                n += any(est_une_mesure(v) for v in x.values() if not isinstance(v, (dict, list)))
+            pile.extend(v for v in x.values() if isinstance(v, (dict, list)))
+        elif isinstance(x, list):
+            pile.extend(v for v in x if isinstance(v, (dict, list)))
+    return t, n
+
+
+def est_une_table_de_composition(chemin, debut):
+    """Dit si un tableau toléré par la règle des intervalles est une TABLE DE COMPOSITION (passages dans l'indice,
+    identités, causes de trous, droits) : aucune de ses entrées tolérées ne porte de mesure.
+
+    ① RÔLE — LE critère, écrit une fois (R-708). ② CONTEXTE D'APPEL — `garde_des_lectures`. ③ ENTRÉE — chemin,
+    frontière. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT —
+    `intervalles_mesures`, second compte nul. ⑦ UNITÉ — —. ⑧ POURQUOI — `est_une_mesure` ⑧ ; propriété du CONTENU :
+    renommer le fichier ne change pas l'avis. ⑨ CE QUI CLOCHE — `est_une_mesure` ⑨. ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main, ou lève. [sort: non]"""
+    return intervalles_mesures(chemin, debut)[1] == 0
+
+
 class ImpossibleATronquer(Exception):
     """Un fichier de la copie qui touche peut-être les années d'examen et qu'on ne sait pas juger (R-734)."""
 
@@ -1257,7 +1332,8 @@ def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
     injugeable (`ContenuInjugeable` : binaire, trop gros) → ROUGE ; une entrée datée dans [frontière, fin]
     (`dates_lues`, la propriété de la troncature : une entrée à une date ≥ frontière) → ROUGE ; les entrées à
     INTERVALLE dont une borne est ≥ frontière sont tolérées et DÉCLARÉES, fichier par fichier, sur une ligne qui
-    commence par « INTERVALLES TOLÉRÉS » (A-1414) · ④ sinon VERT, avec les comptes (PA-2 bis, 11-12-2026).
+    commence par « INTERVALLES TOLÉRÉS » (A-1414), avec leur nature ; un tableau toléré qui n'est pas une table de
+    composition (`est_une_table_de_composition`) → ROUGE (PA2-1, Jean-Luc, 13-12-2026, 01h18) · ④ sinon VERT, avec les comptes (PA-2 bis, 11-12-2026).
     ⑦ UNITÉ — fichiers. ⑧ POURQUOI — sens en tête. ⑨ CE QUI CLOCHE — en-tête ⑨ ④ ; un CSV ouvert puis effacé n'est
     plus jugeable : il est compté ROUGE (« disparu »). ⑩ EFFET — lit les CSV notés. ⑪ TERMINAISON — rend la main.
     [sort: non]"""
@@ -1307,12 +1383,20 @@ def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
         dates += 1
         formes[m[2]] = formes.get(m[2], 0) + 1
         if m[3]:
-            tolere[os.path.relpath(reel, copie)] = m[3]
+            # PA2-1 (décision de Jean-Luc du 13-12-2026 à 01h18, « 1 ») : le tableau toléré est NOMMÉ avec sa nature,
+            # et ROUGE s'il n'est pas une table de composition
+            rel = os.path.relpath(reel, copie)
+            compo = est_une_table_de_composition(reel, frontiere)
+            tolere[rel] = "%d (%s)" % (m[3], "table de composition" if compo else "PAS une table de composition")
+            if not compo:
+                rouges.append("tableau à intervalles lu qui n'est PAS une table de composition (%d entrée(s) tolérée(s) "
+                              "portent une mesure ; décision de Jean-Luc du 13-12-2026, PA2-1) : %s"
+                              % (intervalles_mesures(reel, frontiere)[1], rel))
         if m[0]:
             rouges.append("fichier lu (%s) avec %d %s %s..%s : %s"
                           % (m[2], m[0], FUITE, frontiere, fin, os.path.relpath(reel, copie)))
-    lignes_t = ["INTERVALLES TOLÉRÉS (A-1414, R-770 : composition et noms futurs connus du monde arrêté) : %s"
-                % (" · ".join("%s %d" % x for x in sorted(tolere.items())) or "aucun")]
+    lignes_t = ["INTERVALLES TOLÉRÉS (A-1414, R-770 : composition et noms futurs connus du monde arrêté) — tableaux "
+                "réellement lus : %s" % (" · ".join("%s %s" % x for x in sorted(tolere.items())) or "aucun")]
     lignes = ["%d processus Python notés · %d fichiers non-code distincts lus (%d datés %s, %d sans date, %d de "
               "l'installation de Python ou du système) · années d'examen %s..%s"
               % (len(debuts), len(vus), dates, formes, sans, systeme, frontiere, fin)]
@@ -1659,6 +1743,8 @@ def epreuves(racine):
     JSON, S20s sabotage : colonnes de bornes renommées → deux lignes partent, S20b entrée JSON du 2024-06-10 retirée,
     S20c ligne antérieure des dividendes gardée, S20d un intervalle qui porte aussi une date ponctuelle de la frontière
     part, S20e une entrée antérieure qui porte une date des années d'examen part · S21 garde VERTE sur le vrai fichier des passages, intervalles déclarés, S21s ROUGE avec une date ponctuelle
+    · S23 (PA2-1, Jean-Luc, 13-12-2026, 01h18) table de composition lue nommée et VERTE, S23r tableau de résultats à
+    intervalles lu (vraies lignes d'IND-001) ROUGE, S23s règle de nature retirée → VERT (S23r mord)
     · S22 l'avertissement A-1399 suit l'état de la garde · P6 le manque figé refait a la même empreinte sans
     « horodatage », P6s une séance retirée la change.
     ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : un jeu d'épreuves se sabote contre sa propre correction. ⑨ CE QUI
@@ -1849,6 +1935,33 @@ def epreuves(racine):
         attendre("S22 avertissement A-1399 : FUITE sur la garde rouge, limite seule sur la garde verte",
                  ("FUITE" in avertissement_a_1399(e21s, l21s), "FUITE" in avertissement_a_1399(e21, l21),
                   "limite déclarée" in avertissement_a_1399(e21, l21)), (True, False, True))
+        # S23 (PA2-1, décision de Jean-Luc du 13-12-2026 à 01h18, « 1 ») : la garde NOMME chaque tableau toléré lu avec
+        # sa nature, et ROUGIT sur un tableau de résultats à intervalles. R-732 : de VRAIES lignes de
+        # etudes/IND-001-RETEST/moulinette_a_blanc_2024-2026/RESULTATS_IND-001-RETEST_E01.csv (lu à la racine : la
+        # copie n'a pas etudes/), bornes 2000-01-03..2026-10-05, aucune date ponctuelle
+        attendre("S23 table de composition lue (vrai fichier des passages) : VERTE, NOMMÉE comme table de composition",
+                 (e21, "PASSAGES_DANS_LE_CAC40.csv 20 (table de composition)" in decl21), ("VERT", True))
+        with open(os.path.join(racine, "etudes", "IND-001-RETEST", "moulinette_a_blanc_2024-2026",
+                               "RESULTATS_IND-001-RETEST_E01.csv"), encoding="utf-8", newline="") as h:
+            vrais_res = [l for _i, l in zip(range(4), csv.reader(h))]
+        pose = os.path.join(copie, "donnees", "SABOTAGE_RESULTATS_A_INTERVALLES.csv")
+        ecrire_csv(pose, vrais_res[0], vrais_res[1:])
+        e23r, l23r = juger([pose], tout=True)
+        attendre("S23r tableau de RÉSULTATS à intervalles lu (vraies lignes d'IND-001) : ROUGE, nommé « PAS une table "
+                 "de composition »", (e23r, any("PAS une table de composition" in x and
+                                              "SABOTAGE_RESULTATS_A_INTERVALLES.csv" in x for x in l23r)),
+                 ("ROUGE", True))
+        # S23s : la règle RETIRÉE (tout tableau toléré déclaré table de composition) → le cas rouge de S23r redevient
+        # VERT : l'épreuve S23r MORDRAIT
+        regle = globals()["est_une_table_de_composition"]
+        globals()["est_une_table_de_composition"] = lambda *_a: True
+        try:
+            e23s = juger([pose])
+        finally:
+            globals()["est_une_table_de_composition"] = regle
+        attendre("S23s sabotage : règle de nature retirée → le tableau de résultats passe VERT (S23r mord)",
+                 e23s, "VERT")
+        os.remove(pose)
         r = preparer_le_monde(copie)
         f, fin, cp, pf = r["frontiere"], r["fin_examen"], r["coupure"], r["pseudo_frontiere"]
         attendre("P1 frontière lue, coupure ≤ frontière, pseudo-frontière avant la coupure",
