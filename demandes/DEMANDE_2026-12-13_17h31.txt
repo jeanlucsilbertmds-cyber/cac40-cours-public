@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=VingtAns,RegistreEssais,RegistreStrategies
+pointe=7a4a661331c1d0e9a5717e1a607ccbddfb693f59
