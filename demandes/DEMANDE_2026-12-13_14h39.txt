@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=MotifDecaleT0,MotifDecaleT1,MotifDecaleT2,MotifDecaleT3,MotifDecaleT4,MotifDecaleT5,MotifDecaleT6,MotifDecaleT7,MotifDecaleT8,MotifDecaleT9
+pointe=701f428ec1b9083cbbd44b952d05380d16a65e16
