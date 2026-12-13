@@ -310,9 +310,11 @@ def e2(M, racine):
 
     def _mesurer_150(o, rendu):
         """①mesure injectée ②E2f ③opérations, rendu ④— ⑤un dictionnaire ⑥p = 0,1 sur 150 tirages exploités ⑦—
-        ⑧un compte différent de la constante ⑨— ⑩relève l'appel ⑪rend. [rend: 1] [sort: non]"""
+        ⑧un compte différent de la constante ; depuis M-2 (décision de Jean-Luc du 13-12-2026 à 18h05), la case
+        `placements_log10` que rend toujours la vraie mesure (sans elle, JOUER n'écrit plus le hasard) ⑨— ⑩relève
+        l'appel ⑪rend. [rend: 1] [sort: non]"""
         vu["appel"] = True
-        return {"raison": "", "valeur": 0.1, "tirages": 150}
+        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {"placements_log10": 3.0}}
     C150 = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
                                   tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard, mesurer_le_hasard=_mesurer_150)
     r150 = JV.condition_e4_2_70(J, C150, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],

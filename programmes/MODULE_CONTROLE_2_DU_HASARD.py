@@ -611,13 +611,20 @@ def ecrire_les_placements(log10_placements):
     return ("10^%.1f" % log10_placements).replace(".", ",")
 
 
+# Marge de la comparaison des placements, en logarithme décimal (défaut M-1, voir `juger_les_placements` ⑥ ②) :
+# absorbe l'erreur d'arrondi de la somme des logarithmes, jamais un vrai manque d'un placement.
+MARGE_DES_PLACEMENTS_LOG10 = 1e-9
+
+
 def juger_les_placements(log10_placements, seuil):
     """Dit si la version a assez de placements distincts pour que p PUISSE passer sous la barre ; sinon INCONNU.
 
     ① RÔLE — La règle « combinaisons » du contrôle 2 (A-1471, décision de Jean-Luc du 13-12-2026 à 14h24, « 1 », après
       « Que ferait un expert après analyse approfondie ? ») : INCONNU si le nombre TOTAL de placements distincts de la
       version est inférieur à 1 ÷ (la barre réellement appliquée) ; au-dessus, le jugement se fait normalement.
-    ② CONTEXTE D'APPEL — `controle_2`, après la mesure et avant `juger_la_barre` ; les épreuves (E6).
+    ② CONTEXTE D'APPEL — `controle_2`, après la mesure et avant `juger_la_barre` ; `TRIER_LES_VARIANTES.
+      passe_le_critere` (le tri des 70 %, défaut M-2, décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis
+      d'expert) ; les épreuves (E6, E7).
     ③ ENTRÉE — `log10_placements` : la case `placements_log10` du rendu d'`etalon_hasard` (logarithme décimal du
       produit, sur les grappes de la version, du nombre de départs de chacune), ou None · `seuil` : la barre appliquée
       (0,05 ÷ k sur les 30 %, k lu par le juge et passé à `controle_2` ; la largeur du filtre large sur les 70 %).
@@ -626,7 +633,13 @@ def juger_les_placements(log10_placements, seuil):
       affiché « placements N, barre des placements 1 ÷ seuil ».
       [rend: 3]
     ⑥ TRAITEMENT — ① log10_placements None (rendu qui ne vient pas du motif décalé) → None, rien à juger ici ·
-      ② comparer en LOGARITHME : log10(placements) < log10(1 ÷ seuil) → INCONNU (égalité : jugé).
+      ② comparer en LOGARITHME, avec une MARGE de 1e-9 : log10(placements) < log10(1 ÷ seuil) − 1e-9 → INCONNU
+      (égalité : jugé). Pourquoi la marge (défaut M-1 relevé par Cowork le 13-12-2026, RELU f001408cb) : la somme des
+      logarithmes des départs n'est pas exacte ; avec k = 6 et une grappe de 120 départs (120 = 1 ÷ (0,05 ÷ 6)
+      exactement), log10(120) = 2,0791812460476247 et −log10(0,05 ÷ 6) = 2,079181246047625 : sans marge, l'égalité
+      tombait du côté INCONNU (9 % des décompositions d'un produit égal à 20 × k, k de 1 à 200). La marge ne peut
+      pas avaler un vrai manque : le nombre entier juste sous la barre, 20 × k − 1, en est à 1 ÷ (20 × k × ln 10)
+      en logarithme, soit plus de 1e-9 tant que k reste sous dix millions.
     ⑦ UNITÉ — Nombres de placements ; seuil : une probabilité.
     ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 14h24. Dans un test par permutation, la plus petite p-valeur
       possible vaut environ 1 ÷ (nombre de placements distincts) : en dessous de la barre, un « BLOQUE » serait un
@@ -635,8 +648,9 @@ def juger_les_placements(log10_placements, seuil):
       matin). Calcul en logarithme : le produit déborde les nombres flottants au-delà de 10^308.
     ⑨ CE QUI CLOCHE — ① Les permutations d'actions ne sont pas comptées : la règle est prudente (INCONNU plus tôt).
       ② Un rendu sans la case passe sans jugement des placements (rendus fabriqués des épreuves d'avant A-1471).
-      ③ La moulinette juge p70 par `juger_la_barre` sans passer par `controle_2` : la règle ne s'y applique pas
-      encore (BACKLOG A-1471).
+      ③ (réparé le 13-12-2026, M-2) le tri des 70 % appelle cette fonction ; les BANCS (BANC_DES_STRATEGIES_SIMULEES,
+      BANC_DES_TRICHEURS) jugent encore leur hasard des 70 % par `juger_la_barre` seule — la décision du 13-12-2026 à
+      18h05 ne vise que le tri : consigné au BACKLOG.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -646,7 +660,7 @@ def juger_les_placements(log10_placements, seuil):
     barre_log10 = -math.log10(seuil)
     texte = "placements %s, barre des placements %s (1 ÷ %.3g)" % (ecrire_les_placements(log10_placements),
                                                                    ecrire_les_placements(barre_log10), seuil)
-    if log10_placements < barre_log10:
+    if log10_placements < barre_log10 - MARGE_DES_PLACEMENTS_LOG10:
         return ("INCONNU", "trop peu de placements distincts du hasard : %s — la plus petite p possible ne peut pas "
                 "passer sous la barre (A-1471, Jean-Luc 13-12-2026 à 14h24)" % texte, texte)
     return None, "", texte

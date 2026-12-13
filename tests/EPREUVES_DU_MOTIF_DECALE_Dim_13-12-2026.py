@@ -23,16 +23,26 @@ Ces épreuves sont celles que l'expert a exigées :
   E5 — grappe trop longue pour être décalée → INCONNU, jamais « réussi ». Sabotage : grappes coupées → doit rougir.
   E6 — la règle des placements (décision de Jean-Luc du 13-12-2026 à 14h24, « 1 ») : INCONNU si le nombre TOTAL de
        placements distincts (produit des départs des grappes) est < 1 ÷ (0,05 ÷ k). Cas juste sous la barre →
-       INCONNU ; juste au-dessus → jugé ; cas RÉEL de 10 grappes à 2 départs (1 024 placements, k = 50) → jugé.
-       Sabotages : minimum par grappe remis → E6c change d'avis ; 0,05 au lieu de 0,05 ÷ k → E6a change d'avis.
+       INCONNU ; juste au-dessus → jugé ; cas RÉEL de 10 grappes à 2 départs (1 024 placements, k = 50) → jugé ;
+       E6d EXACTEMENT sur la barre (k = 6, 120 placements, en une grappe ou en 2 × 60) → jugé, 119 → INCONNU.
+       Sabotages : minimum par grappe remis → E6c change d'avis ; 0,05 au lieu de 0,05 ÷ k → E6a change d'avis ;
+       marge retirée, posée du mauvais côté ou trop large → E6d change d'avis.
+  E7 — la même règle au TRI des 70 % (défaut M-2 de Cowork, RELU f001408cb ; décision de Jean-Luc du 13-12-2026 à
+       18h05, « 1 », après l'avis d'expert : « le tri des 70 % applique la même règle des placements que le juge ») :
+       `TRIER_LES_VARIANTES.passe_le_critere`, avec la largeur RÉELLE du fichier des seuils. E7a grappe unique
+       (1 placement) au hasard battu à p = 0,001 → non mesurable, « non retenue faute de preuve » ; E7b deux grappes à
+       2 départs (4 placements) → passe ; E7c exactement sur la barre (1 ÷ largeur placements) → passe ; E7d la colonne
+       est au contrat, dans les chiffres comparés des doublons, et JOUER l'écrit. Sabotages : l'appel du tri retiré →
+       E7a change d'avis ; JOUER ne l'écrit plus → E7d change d'avis.
 « L'ancien tirage » est imité par le sabotage 1 : chaque grappe réduite à sa journée, actions permutées — même loi que
 la voie par journée d'A-1380 ③ (pas les mêmes appels au générateur).
 
 ① RÔLE — Prouver, de façon rejouable au dépôt, que le motif décalé tient son seuil, voit le talent, et que chaque
   épreuve mord quand on retire ce qu'elle teste.
 ② CONTEXTE D'APPEL — À la main, et la nuit : `python3 -B tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py <racine>`
-  (E2, E5 et E6 seulement, moins d'une minute) ; sur GitHub, les épreuves longues `MotifE1MJ1` … `MotifE4` de
-  tests/LANCEMENT_DES_EPREUVES.json : famille `MotifDecale` de 10 tranches, `<racine> --longue --tranche <k> 10`
+  (E2, E5, E6 et E7 seulement, moins d'une minute) ; sur GitHub, les épreuves longues `MotifDecaleT0` …
+  `MotifDecaleT9` de tests/LANCEMENT_DES_EPREUVES.json : famille `MotifDecale` de 10 tranches,
+  `<racine> --longue --tranche <k> 10`
   (T0-T7 : E1, un cas chacune ; T8 : E3 ; T9 : E4 ; 1 000 stratégies par cas, 999 tirages).
 ③ ENTRÉE — `<racine>` : la racine du dépôt · `--longue` (1 000 stratégies, 999 tirages ; sinon 300 et 199) ·
   `--sans-sabotage` · `--saboter` (accepté, sans effet : les sabotages sont joués par défaut) · `--seule=E1` (une
@@ -57,6 +67,7 @@ la voie par journée d'A-1380 ③ (pas les mêmes appels au générateur).
 """
 
 import csv
+import math
 import os
 import sys
 import time
@@ -75,7 +86,7 @@ def principal(argv):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
       [rend: 1]
-    ⑥ TRAITEMENT — lire la ligne de commande ; importer les modules de <racine>/programmes ; jouer E1 à E5.
+    ⑥ TRAITEMENT — lire la ligne de commande ; importer les modules de <racine>/programmes ; jouer E1 à E7.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir l'en-tête.
     ⑨ CE QUI CLOCHE — —
@@ -120,13 +131,13 @@ def principal(argv):
         print("cas inconnu : %s (connus : %s)" % (un_cas, ", ".join(BT.CAS_EN_GRAPPES)))
         return 2
     N, B = (1000, 999) if longue else (300, 199)
-    # Sans --seule ni --longue (la nuit) : seulement les épreuves de quelques secondes, E2, E5 et E6 ; les épreuves
+    # Sans --seule ni --longue (la nuit) : seulement les épreuves de quelques secondes, E2, E5, E6, E7 ; les épreuves
     # statistiques (E1, E3, E4) se jouent sur GitHub (consigne de Jean-Luc du 13-12-2026 à 13h01 : « tout ce qui peut
     # passer doit y passer »), une par épreuve longue de tests/LANCEMENT_DES_EPREUVES.json.
     rapides = seule is None and not longue
 
     def a_jouer(e):
-        return (e in ("E2", "E5", "E6")) if rapides else (seule is None or seule == e)
+        return (e in ("E2", "E5", "E6", "E7")) if rapides else (seule is None or seule == e)
     rouges = []
 
     def dire(ok, texte):
@@ -321,11 +332,59 @@ def principal(argv):
                      ligne[:20], m_r.get("placements_affiches"), m_r["etat"], m_r["raison"][:60]))
         except Exception as e:      # R-734
             dire(False, "E6c cas réel n'a pas pu tourner : %r" % (e,))
+        # E6d — EXACTEMENT sur la barre (défaut M-1 de Cowork, RELU f001408cb du 13-12-2026) : k = 6, barre 0,05 ÷ 6,
+        # 120 placements = 1 ÷ barre → JUGÉ (la règle dit « égalité : jugé »), que les 120 viennent d'une grappe ou de
+        # deux (2 × 60, somme de logarithmes) ; 119 placements → INCONNU. Sans marge, 120 rendait INCONNU.
+        s6 = 0.05 / 6
+        e_120 = C2.juger_les_placements(math.log10(120), s6)[0]
+        e_2x60 = C2.juger_les_placements(math.log10(2) + math.log10(60), s6)[0]
+        e_119 = C2.juger_les_placements(math.log10(119), s6)[0]
+        dire(e_120 is None and e_2x60 is None and e_119 == "INCONNU",
+             "E6d EXACTEMENT sur la barre (k=6, barre 120) : 120 → %s · 2×60 → %s · 119 → %s (attendu jugé, jugé, "
+             "INCONNU)" % (e_120 or "jugé", e_2x60 or "jugé", e_119 or "jugé"))
         if saboter:
             for nom, fichier, avant, apres, cas_attendu in SABOTAGES_E6:
                 code, rouges_s = _saboter_une_copie(racine, fichier, avant, apres)
                 dire(code == 1 and any(cas_attendu in r for r in rouges_s),
                      "E6 SABOTAGE (%s) MORD : code %s, %s" % (nom, code, (rouges_s or ["aucun rouge"])[0][:90]))
+    # ───────────── E7 — la même règle des placements au TRI des 70 % (M-2 ; Jean-Luc, 13-12-2026 à 18h05)
+    if a_jouer("E7"):
+        print("== E7 — règle des placements au tri des 70 % : INCONNU = non retenue faute de preuve", flush=True)
+        import CONTRATS_DES_FICHIERS as CT
+        import TRIER_LES_VARIANTES as T
+        import JOUER_LES_VERSIONS as JV
+        import inspect
+        largeur, raison_l = C2.largeur_du_filtre_large(racine)     # R-732 : la VRAIE largeur du fichier des seuils
+        if largeur is None:
+            dire(False, "E7 n'a pas pu tourner : largeur du filtre large illisible (%s)" % raison_l)    # R-734
+        else:
+            b = {"N": 100, "largeur": float(largeur)}
+
+            def pc(log10_pl):
+                l = {c: "" for c in CT.RESULTATS_DES_VERSIONS}
+                l.update({"horizon": "10", "operations_70": "40", "gain_net_euros_70": "500.00",
+                          CT.COLONNE_DES_TYPES_PERDANTS_70: "0", CT.COLONNE_P70: "0.001",
+                          CT.COLONNE_P_HASARD_70: "0.001", CT.COLONNE_TIRAGES_HASARD_70: "999",
+                          CT.COLONNE_PLACEMENTS_HASARD_70: "%.17g" % log10_pl})
+                return T.passe_le_critere(l, [("gain_net_euros_70", ">", 0.0)], b)
+            r_a = pc(0.0)
+            dire(r_a == (False, True, T.RAISON_PLACEMENTS_70),
+                 "E7a grappe unique (1 placement), hasard battu à p = 0,001, largeur %s → %r" % (largeur, r_a[:2]))
+            r_b = pc(2 * math.log10(2))
+            dire(r_b == (True, False, ""), "E7b deux grappes à 2 départs (4 placements) → %r" % (r_b[:2],))
+            r_c = pc(-math.log10(b["largeur"]))
+            dire(r_c == (True, False, ""), "E7c exactement sur la barre (%s placements) → %r" % (
+                C2.ecrire_les_placements(-math.log10(b["largeur"])), r_c[:2]))
+            src = inspect.getsource(JV.condition_e4_2_70)
+            dire(CT.COLONNE_PLACEMENTS_HASARD_70 in CT.RESULTATS_DES_VERSIONS
+                 and CT.COLONNE_PLACEMENTS_HASARD_70 in T.CHIFFRES_D_UNE_VERSION
+                 and 'cases[contrat.COLONNE_PLACEMENTS_HASARD_70] = "%.17g" % placements' in src,
+                 "E7d colonne au contrat, dans les chiffres des doublons, écrite par JOUER")
+        if saboter:
+            for nom, fichier, avant, apres, cas_attendu in SABOTAGES_E7:
+                code, rouges_s = _saboter_une_copie(racine, fichier, avant, apres, seule="E7")
+                dire(code == 1 and any(cas_attendu in r for r in rouges_s),
+                     "E7 SABOTAGE (%s) MORD : code %s, %s" % (nom, code, (rouges_s or ["aucun rouge"])[0][:90]))
     print("durée totale : %.0f s" % (time.time() - t0))
     print("VERDICT : %s (%d rouge(s))" % ("VERT" if not rouges else "ROUGE", len(rouges)))
     return 0 if not rouges else 1
@@ -478,16 +537,35 @@ SABOTAGES_E6 = [
     ("barre 0,05 au lieu de 0,05 ÷ k", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
      'etat_pl, r_pl, texte_pl = juger_les_placements(mesure["cases"].get("placements_log10"), seuil)',
      'etat_pl, r_pl, texte_pl = juger_les_placements(mesure["cases"].get("placements_log10"), 0.05)', "E6a"),
+    ("marge de l'égalité retirée (défaut M-1)", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
+     "if log10_placements < barre_log10 - MARGE_DES_PLACEMENTS_LOG10:",
+     "if log10_placements < barre_log10:", "E6d"),
+    ("marge posée du mauvais côté (« − » devient « + »)", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
+     "if log10_placements < barre_log10 - MARGE_DES_PLACEMENTS_LOG10:",
+     "if log10_placements < barre_log10 + MARGE_DES_PLACEMENTS_LOG10:", "E6d"),
+    ("marge trop large, qui avale un vrai manque (1e-9 devient 1e-2)", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
+     "MARGE_DES_PLACEMENTS_LOG10 = 1e-9", "MARGE_DES_PLACEMENTS_LOG10 = 1e-2", "E6d"),
+]
+
+# LES SABOTAGES D'E7 (M-2) — même mécanique que ceux d'E6
+SABOTAGES_E7 = [
+    ("règle des placements retirée du tri", "programmes/TRIER_LES_VARIANTES.py",
+     "    if etat_h != \"INCONNU\" and _C2.juger_les_placements(",
+     "    if False and _C2.juger_les_placements(", "E7a"),
+    ("JOUER n'écrit plus les placements", "programmes/JOUER_LES_VERSIONS.py",
+     '            cases[contrat.COLONNE_PLACEMENTS_HASARD_70] = "%.17g" % placements\n', "", "E7d"),
 ]
 
 
-def _saboter_une_copie(racine, fichier, avant, apres):
-    """Copie programmes/, applique UN remplacement, relance E6 sur la copie ; rend (code, lignes ROUGE).
+def _saboter_une_copie(racine, fichier, avant, apres, seule="E6"):
+    """Copie programmes/, applique UN remplacement, relance l'épreuve `seule` sur la copie ; rend (code, lignes ROUGE).
 
-    ① RÔLE — Les sabotages d'E6. ② CONTEXTE D'APPEL — `principal`, E6. ③ ENTRÉE — racine, fichier, texte avant, après.
+    ① RÔLE — Les sabotages d'E6 et d'E7. ② CONTEXTE D'APPEL — `principal`, E6, E7. ③ ENTRÉE — racine, fichier, texte
+    avant, après, l'épreuve à relancer (« E6 » par défaut).
     ④ CONDITIONS D'ENTRÉE — le texte « avant » figure UNE fois. ⑤ SORTIE — DEUX valeurs : le code de la relance (2 si
     le texte est introuvable) et les lignes ROUGE. [rend: 2] ⑥ TRAITEMENT — copie temporaire, lien vers donnees/,
-    remplacement, `--seule=E6 --sans-sabotage`. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : une épreuve qui reste verte quand
+    remplacement, `--seule=<épreuve> --sans-sabotage`.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : une épreuve qui reste verte quand
     on retire ce qu'elle teste est une décoration. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit et efface un dossier
     temporaire. ⑪ TERMINAISON — sous-processus borné à 600 s. [sort: non]
     """
@@ -504,7 +582,8 @@ def _saboter_une_copie(racine, fichier, avant, apres):
         if t.count(avant) != 1:
             return 2, ["ROUGE motif introuvable (%d)" % t.count(avant)]
         open(p, "w", encoding="utf-8").write(t.replace(avant, apres))
-        q = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), tmp, "--seule=E6", "--sans-sabotage"],
+        q = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), tmp, "--seule=" + seule,
+                            "--sans-sabotage"],
                            capture_output=True, text=True, timeout=600)
         return q.returncode, [l for l in q.stdout.splitlines() if l.startswith("ROUGE")]
     finally:

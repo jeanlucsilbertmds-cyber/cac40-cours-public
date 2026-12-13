@@ -5109,6 +5109,13 @@ COLONNE_P_HASARD_70 = "p_hasard_70"
 # tirages_hasard_70 : le nombre de tirages exploités qui a donné p_hasard_70 (une DONNÉE, pas une constante : le tri
 #   vérifie DÉL-D38, « 1 ÷ tirages passe sous la barre ») ; vide si non mesurée.
 COLONNE_TIRAGES_HASARD_70 = "tirages_hasard_70"
+# placements_log10_hasard_70 (défaut M-2 de Cowork, RELU f001408cb ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 »,
+#   après l'avis d'expert : « le TRI des 70 % applique la MÊME règle des placements que le juge ») : le logarithme
+#   décimal du nombre total de placements distincts du jour au hasard des 70 % (case `placements_log10` du rendu de
+#   `MODULE_JUGEMENT.etalon_hasard`, produit des départs des grappes), écrit « %.17g » pour être relu à l'identique ;
+#   le tri le passe à `MODULE_CONTROLE_2_DU_HASARD.juger_les_placements` avec la largeur du filtre large. Vide si
+#   p_hasard_70 est vide.
+COLONNE_PLACEMENTS_HASARD_70 = "placements_log10_hasard_70"
 # raison_e4_2_70 : vide si les deux probabilités sont mesurées ; sinon ce qui les empêche (« p70 : … ; hasard : … »).
 COLONNE_RAISON_E4_2_70 = "raison_e4_2_70"
 # ═══ LOT DES MANQUES DU JUGE (05-12-2026 ; A-1347, décision de Jean-Luc du 05-12-2026 à 21h42) — DEUX AFFICHAGES NÉS
@@ -5183,6 +5190,10 @@ RESULTATS_DES_VERSIONS = [
     # constantes plus haut). Un fichier écrit avant le 05-12-2026 ne les porte pas : l'assemblage et le tri le refusent
     # (en-tête différent du contrat) — la moulinette se rejoue.
     COLONNE_P70, COLONNE_P_HASARD_70, COLONNE_TIRAGES_HASARD_70, COLONNE_RAISON_E4_2_70,
+    # M-2 (décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert) : les placements du hasard
+    # des 70 %. Un fichier écrit avant le 13-12-2026 ne la porte pas : l'assemblage et le tri le refusent (en-tête
+    # différent du contrat) — la moulinette se rejoue, comme pour E4-2.
+    COLONNE_PLACEMENTS_HASARD_70,
     # LOT DES MANQUES DU JUGE (05-12-2026) : l'origine du gain et la taille d'effet des 70 %, AFFICHÉES au verdict (voir
     # leurs constantes plus haut). Un fichier écrit avant le 05-12-2026 au soir ne les porte pas : l'assemblage et le tri
     # le refusent (en-tête différent du contrat) — la moulinette se rejoue, comme pour E4-2.
