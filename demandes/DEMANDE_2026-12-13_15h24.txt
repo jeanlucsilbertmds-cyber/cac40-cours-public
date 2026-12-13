@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=TestDArrivee,RepetitionGenerale,EssaisRessemblance
+pointe=bd8ec5d1864c2e17b6468e76802e2bb99f5d1757
