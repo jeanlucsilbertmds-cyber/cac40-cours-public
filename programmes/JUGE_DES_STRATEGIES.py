@@ -6538,7 +6538,8 @@ def module_des_positions_du_calibrage(f_pos, etalonnage, mod_pos):
       son nom, au lieu de recevoir le module, lirait la racine : aucune dans `calibrer` au 13-12-2026 (le calibrage passe
       avec l'étalon, mesuré).
     ⑩ EFFET — Charge un module (exécute son code de chargement) ; n'écrit rien.
-    ⑪ TERMINAISON — Rend la main ; lève ce que `charger_module` lève. Aucun appel ne peut ne pas revenir. [sort: non]
+    ⑪ TERMINAISON — Rend la main ; lève ce que `charger_module` lève. Aucun appel ne peut ne pas revenir.
+      [sort: non]
     """
     if etalonnage is None:
         return mod_pos, ""
