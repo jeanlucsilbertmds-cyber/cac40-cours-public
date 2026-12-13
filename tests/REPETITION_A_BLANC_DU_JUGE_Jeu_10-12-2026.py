@@ -440,35 +440,40 @@ def lignes_du_texte(texte):
     ligne n'est pas un en-tête n'a pas de bornes : tout y est ponctuel (le sens strict).
     ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
     sep = separateur(texte)
-    rendu, en_cours, bornes = [], "", None
+    rendu, en_cours, bornes, sortes = [], "", None, []
 
     def ranger(brut, champs):
         """Range une entrée. ① RÔLE — ⑥ ④ ⑤ de la fonction. ② CONTEXTE D'APPEL — `lignes_du_texte`. ③ ENTRÉE — le
         texte brut, les champs. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune valeur. [rend: 0] ⑥ TRAITEMENT — voir la
         fonction. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — ajoute à `rendu`.
         ⑪ TERMINAISON — rend la main. [sort: non]"""
-        p, q = [], []
+        p, q, r = [], [], []
         for i, c in enumerate(champs):
-            d = date_d_une_valeur(c)
+            sorte = sortes[i] if i < len(sortes) else None
+            d = date_d_un_champ(sorte, c)
             if d:
-                (q if i in bornes else p).append(d)
-        rendu.append((brut, p, champs, q))
+                (q if i in (bornes or ()) else r if sorte == "releve" else p).append(d)
+        rendu.append((brut, dates_du_fait(p, r), champs, q))
 
     for physique in texte.splitlines(keepends=True):
         en_cours += physique
         if en_cours.count('"') % 2:
             continue
-        if bornes is None and en_cours.strip():
+        if bornes is None and en_cours.strip() and not en_cours.lstrip().lstrip("\ufeff").startswith("#"):
+            # A-1470 : une ligne de commentaire « # … » avant l'en-tête n'est pas l'en-tête (VALEURS_TTF.csv,
+            # BAREME_FRAIS.csv commencent par « # DÉCIDÉ · Rôle : … ») ; elle est rangée comme une entrée ordinaire
             # l'en-tête : toujours découpé, il dit quelles colonnes sont des bornes d'intervalle
             try:
                 champs = next(csv.reader([en_cours], delimiter=sep), [])
             except csv.Error:
                 champs = en_cours.split(sep)
             bornes = rangs_des_bornes([c.strip().lstrip("﻿") for c in champs])
+            # A-1470 : la sorte de date de chaque colonne (relevé, année), lue sur le même en-tête
+            sortes = [sorte_de_date(c.strip().lstrip("﻿")) for c in champs]
             ranger(en_cours, champs)
             en_cours = ""
             continue
-        if not CANDIDAT.search(en_cours):
+        if "annee" not in sortes and not CANDIDAT.search(en_cours):   # une année seule n'est pas un CANDIDAT (A-1470)
             # aucune suite de chiffres qui puisse faire une date ou un horodatage : l'entrée n'est pas datée, inutile
             # de la découper (mesuré le 11-12-2026 : la troncature d'une copie passait de 20 s à 295 s)
             rendu.append((en_cours, [], None, []))
@@ -486,6 +491,79 @@ def lignes_du_texte(texte):
     return rendu
 
 
+# A-1470 (13-12-2026, constat de RepAB : « achats dont les frais ne se chiffrent pas … ACCOR en 2012 ») — LA DATE DU
+# FAIT ET LA DATE DU RELEVÉ, écrites UNE fois (R-708 : deux implémentations d'une même chose divergent toujours). Une
+# colonne de RELEVÉ dit quand la ligne a été ÉCRITE (donnees/VALEURS_TTF.csv : « releve_le » 2026-10-08 sur les 58
+# lignes de 2012) : elle ne date pas le fait. Une colonne d'ANNÉE porte le fait (« annee » 2012) : une année seule y
+# compte pour son 1er janvier.
+MOTS_DE_RELEVE = ("releve",)
+MOTS_D_ANNEE = ("annee",)
+ANNEE_SEULE = re.compile(r"^(\d{4})$")
+
+
+def sorte_de_date(nom):
+    """Rend « releve », « annee » ou None pour un nom de colonne (ou une clé JSON).
+
+    ① RÔLE — Reconnaître une colonne de RELEVÉ (moment d'écriture de la ligne) ou d'ANNÉE (fait daté par l'année).
+    ② CONTEXTE D'APPEL — `lignes_du_texte` (en-tête CSV), `dates_directes` (clés JSON). ③ ENTRÉE — un nom.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — comme `sorte_de_borne` : nom sans
+    accents, en minuscules, coupé en mots ; un mot de MOTS_DE_RELEVE → « releve » ; un mot de MOTS_D_ANNEE → « annee ».
+    Exemples réels : « releve_le » (VALEURS_TTF.csv, BAREME_FRAIS.csv), « releve_paris » (temoins/TEMOIN_consensus_*)
+    → « releve » ; « annee » (VALEURS_TTF.csv) → « annee » ; « annees_d_examen », « n_relevements » → None (mot entier).
+    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1470 : la classe d'une date est une propriété de son tableau, jamais du nom du fichier.
+    ⑨ CE QUI CLOCHE — renommer une COLONNE change la classe (même limite que `sorte_de_borne`, A-1414) ; une colonne
+    de FAIT nommée « releve… » serait lue comme un relevé. Consigné au BACKLOG (A-1470). ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    mots = re.split(r"[^a-z0-9]+", sans_accents(nom))
+    if any(m in MOTS_DE_RELEVE for m in mots):
+        return "releve"
+    if any(m in MOTS_D_ANNEE for m in mots):
+        return "annee"
+    return None
+
+
+def date_d_un_champ(sorte, v):
+    """Rend la date d'une valeur selon la sorte de sa colonne : `date_d_une_valeur`, ou, dans une colonne d'ANNÉE, une
+    année seule AAAA (1900-2100) → « AAAA-01-01 ».
+
+    ① RÔLE — Lire le fait d'une colonne d'année. ② CONTEXTE D'APPEL — `lignes_du_texte`, `dates_directes`.
+    ③ ENTRÉE — la sorte (`sorte_de_date`), la valeur. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : date ou None.
+    [rend: 1] ⑥ TRAITEMENT — voir le rôle. Exemple réel : (« annee », « 2012 ») → « 2012-01-01 ». ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — sans elle, une ligne de VALEURS_TTF.csv n'a pas de date de fait : ignorer son relevé la laisserait
+    SANS date, et les lignes 2019-2023 (des années d'examen) passeraient le monde arrêté (mandat inversé, A-1470).
+    Le 1er janvier : la liste des valeurs taxées de l'année N est publiée en décembre N-1 (liste_reference
+    BOI-ANNX-000467-20231220 pour 2024) ; la ligne 2018 sert aux achats de 2018 avant la coupure (2018-05-14).
+    ⑨ CE QUI CLOCHE — pour une mesure ANNUELLE (un cumul de l'année), le 1er janvier sous-détecte l'année de la
+    coupure : choix à confirmer par Jean-Luc (BACKLOG A-1470). ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    if sorte == "annee" and isinstance(v, (str, int)) and not isinstance(v, bool):
+        m = ANNEE_SEULE.match(str(v).strip().strip('"'))
+        if m and 1900 <= int(m.group(1)) <= 2100:
+            return "%s-01-01" % m.group(1)
+    return date_d_une_valeur(v)
+
+
+def dates_du_fait(faits, releves):
+    """Rend les dates PONCTUELLES d'une entrée, que juge `a_retirer` : ses faits, plus ceux de ses relevés qui ne
+    précèdent pas son premier fait ; ses relevés seuls si elle n'a aucun fait.
+
+    ① RÔLE — LA règle « un relevé ne date pas le fait » (A-1470), UNE pour la troncature ET la garde (R-708).
+    ② CONTEXTE D'APPEL — `lignes_du_texte`, `dates_directes`. ③ ENTRÉE — deux listes de dates AAAA-MM-JJ.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : une liste de dates. [rend: 1]
+    ⑥ TRAITEMENT — aucun fait → les relevés (le sens strict d'avant A-1470) ; sinon les faits et les relevés ≥ le
+    premier fait. Ainsi la PREMIÈRE date d'`a_retirer` est toujours un fait, et un relevé dans [coupure, fin] compte
+    toujours (il ne précède pas un fait antérieur à la coupure). Exemples réels : VALEURS_TTF.csv 2012 → [2012-01-01,
+    2026-10-08] : gardée ; 2019 → [2019-01-01, 2026-10-08] : retirée.
+    ⑦ UNITÉ — dates. ⑧ POURQUOI — RepAB du 13-12-2026 (passage 49046569490) : les 58 lignes 2012 de VALEURS_TTF.csv
+    partaient toutes, leur relevé du 2026-10-08 étant pris pour la première date ; la composition du jour tombait.
+    Mandat inversé : un relevé ANCIEN ne cache pas un fait des années d'examen (le fait reste et la retire).
+    ⑨ CE QUI CLOCHE — `sorte_de_date` ⑨. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if not faits:
+        return list(releves)
+    premier = min(faits)
+    return list(faits) + [r for r in releves if r >= premier]
+
+
 def dates_directes(v):
     """Rend (dates ponctuelles, dates des bornes) des valeurs SCALAIRES portées directement par une valeur JSON.
 
@@ -499,19 +577,19 @@ def dates_directes(v):
     if isinstance(v, dict):
         cles = list(v.keys())
         b = rangs_des_bornes(cles)
-        paires = [(i in b, v[k]) for i, k in enumerate(cles)]
+        paires = [(i in b, sorte_de_date(k) if isinstance(k, str) else None, v[k]) for i, k in enumerate(cles)]
     elif isinstance(v, list):
-        paires = [(False, e) for e in v]
+        paires = [(False, None, e) for e in v]
     else:
-        paires = [(False, v)]
-    p, q = [], []
-    for borne, e in paires:
+        paires = [(False, None, v)]
+    p, q, r = [], [], []
+    for borne, sorte, e in paires:
         if isinstance(e, (dict, list)):
             continue
-        d = date_d_une_valeur(e)
+        d = date_d_un_champ(sorte, e)
         if d:
-            (q if borne else p).append(d)
-    return p, q
+            (q if borne else r if sorte == "releve" else p).append(d)
+    return dates_du_fait(p, r), q
 
 
 def entrees_d_un_json(x, racine=True):
@@ -1962,6 +2040,73 @@ def epreuves(racine):
         attendre("S23s sabotage : règle de nature retirée → le tableau de résultats passe VERT (S23r mord)",
                  e23s, "VERT")
         os.remove(pose)
+        # S24 (A-1470, 13-12-2026) : un RELEVÉ ne date pas le fait. R-732 : le VRAI donnees/VALEURS_TTF.csv (lignes
+        # « annee » 2012-2026, toutes « releve_le » 2026-10-08) ; RepAB du 13-12-2026 tombait sur « ACCOR en 2012 »
+        # parce que ses 58 lignes 2012 partaient. Attendu : 2012 et 2018 gardées (58 chacune), 2019 retirées.
+        def ttf_par_annee(chemin):
+            """Compte les lignes d'un CSV des valeurs taxées par année. ① RÔLE — mesurer S24. ② CONTEXTE D'APPEL —
+            `epreuves`. ③ ENTRÉE — chemin. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — TROIS valeurs : 2012, 2018, 2019.
+            [rend: 3] ⑥ TRAITEMENT — première colonne. ⑦ UNITÉ — lignes. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —.
+            ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+            with open(chemin, encoding="utf-8") as h:
+                annees = [l.split(",", 1)[0] for l in h]
+            return annees.count("2012"), annees.count("2018"), annees.count("2019")
+
+        vrai_ttf = os.path.join(racine, "donnees", "VALEURS_TTF.csv")
+        q24 = os.path.join(base, "s24.csv")
+        shutil.copyfile(vrai_ttf, q24)
+        n24 = tronquer_un_fichier(q24, cp, fin)
+        attendre("S24 VALEURS_TTF.csv réel : lignes 2012 et 2018 GARDÉES malgré leur relevé de 2026, 2019 retirées",
+                 ttf_par_annee(q24), (58, 58, 0), "%d ligne(s) retirée(s) ; avant : %s" % (n24, ttf_par_annee(vrai_ttf)))
+        # S24g : la GARDE lit la table tronquée (relevés 2026-10-08 compris) : VERTE
+        pose = os.path.join(copie, "donnees", "SABOTAGE_TTF_TRONQUEE.csv")
+        shutil.copyfile(q24, pose)
+        attendre("S24g garde sur la table TTF tronquée : VERTE", juger([pose]), "VERT")
+        # S24r (mandat inversé) : une vraie ligne 2012 dont le FAIT est porté en 2019 (années d'examen) et le relevé
+        # reculé au 2001-01-02 : un relevé ancien ne la sauve pas — retirée, et la garde qui la lit ROUGIT
+        with open(vrai_ttf, encoding="utf-8", newline="") as h:
+            l_ttf = [l for l in csv.reader(h) if l and not l[0].startswith("#")]
+        e_ttf, l12 = l_ttf[0], next(l for l in l_ttf if l[0] == "2012")
+        i_rel = e_ttf.index("releve_le")
+        faux = list(l12)
+        faux[0], faux[i_rel] = "2019", "2001-01-02"
+        ecrire_csv(q24, e_ttf, [l12, faux])
+        attendre("S24r fait de 2019 avec un relevé ANCIEN (2001-01-02) : retiré, la ligne 2012 gardée",
+                 tronquer_un_fichier(q24, cp, fin), 1)
+        ecrire_csv(pose, e_ttf, [faux])
+        attendre("S24r garde : la même ligne lue → ROUGE", juger([pose]), "ROUGE")
+        os.remove(pose)
+        # S24t : un fait d'APRÈS l'examen (2024) sous un relevé ANCIEN (2001-01-02) : retiré — le relevé ne recule pas
+        # la première date (`dates_du_fait`) ; sans cette règle, la première date serait 2001 et la ligne resterait
+        faux24 = list(l12)
+        faux24[0], faux24[i_rel] = "2024", "2001-01-02"
+        # (la vraie ligne 2019 est jointe : un fichier qui ne touche pas [coupure, fin] reste intact, `retraits_d_un_fichier`)
+        l19 = next(l for l in l_ttf if l[0] == "2019")
+        ecrire_csv(q24, e_ttf, [l12, l19, faux24])
+        attendre("S24t fait de 2024 avec un relevé ANCIEN : retiré avec la vraie ligne 2019, la ligne 2012 gardée",
+                 tronquer_un_fichier(q24, cp, fin), 2)
+        # S24s : les deux moitiés de la réparation RETIRÉES, chacune à son tour → le cas qu'elle tient change d'avis.
+        # ① l'année non lue (une colonne « annee » n'a plus de date, l'état d'avant A-1470) : le relevé de 2026 redevient
+        # la seule date, les lignes 2012 et 2018 repartent (S24 MORDRAIT) ; ② le relevé compté comme un fait : le faux
+        # relevé ancien de S24t redevient la première date, la ligne de 2024 reste (S24t MORDRAIT)
+        regle = globals()["date_d_un_champ"]
+        globals()["date_d_un_champ"] = lambda _sorte, v: date_d_une_valeur(v)
+        try:
+            shutil.copyfile(vrai_ttf, q24)
+            tronquer_un_fichier(q24, cp, fin)
+            s24s = ttf_par_annee(q24)
+        finally:
+            globals()["date_d_un_champ"] = regle
+        attendre("S24s① sabotage : année non lue → les lignes 2012 et 2018 partent (S24 mord)", s24s, (0, 0, 0))
+        regle = globals()["dates_du_fait"]
+        globals()["dates_du_fait"] = lambda faits, releves: list(faits) + list(releves)
+        try:
+            ecrire_csv(q24, e_ttf, [l12, l19, faux24])
+            s24s2 = tronquer_un_fichier(q24, cp, fin)
+        finally:
+            globals()["dates_du_fait"] = regle
+        attendre("S24s② sabotage : relevé compté comme un fait → la ligne de 2024 sous relevé ancien RESTE (S24t mord)",
+                 s24s2, 1)
         r = preparer_le_monde(copie)
         f, fin, cp, pf = r["frontiere"], r["fin_examen"], r["coupure"], r["pseudo_frontiere"]
         attendre("P1 frontière lue, coupure ≤ frontière, pseudo-frontière avant la coupure",

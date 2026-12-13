@@ -526,25 +526,28 @@ def codes_de_la_branche(prive, pointe, fabricant_main, travail, branche, journal
         P.shutil.rmtree(dossier, ignore_errors=True)
 
 
-def codes_de_la_note(prive, pointe, forme_de_tranche, journal):
+def codes_de_la_note(prive, pointe, fabricant, journal):
     """Rend ce que la note de la branche demande de jouer sur GitHub.
 
     ① RÔLE — Lire, à la pointe, la section « ÉPREUVES LONGUES A JOUER SUR GITHUB » de echanges/A_RELIRE.md.
     ② CONTEXTE D'APPEL — `main`, une fois par branche fraîche hors du motif de la table, et pour celles du motif.
-    ③ ENTRÉE — `prive` : le clone privé · `pointe` · `forme_de_tranche` : FORME_D_UNE_TRANCHE du fabricant de main
-      (None s'il n'en a pas) · `journal`.
+    ③ ENTRÉE — `prive` : le clone privé · `pointe` · `fabricant` : le dictionnaire des constantes du fabricant de
+      main, tel que L.constantes_du_fabricant le rend (clés lues par L.codes_a_jouer : forme_de_tranche, deplier)
+      · `journal`.
     ④ CONDITIONS D'ENTRÉE — La pointe est un commit du clone.
     ⑤ SORTIE — DEUX valeurs : la liste des codes (ordre de la note, sans doublon) · la liste des noms sans code.
       [rend: 2]
     ⑥ TRAITEMENT — « git show pointe:echanges/A_RELIRE.md » et « git show pointe:tests/LANCEMENT_DES_EPREUVES.json »
-      (absente ou illisible : table vide) ; puis L.codes_a_jouer(note, epreuves_longues, forme_de_tranche). Pas de
+      (absente ou illisible : table vide) ; puis L.codes_a_jouer(note, epreuves_longues, fabricant). Pas de
       note : deux listes vides.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Demande de Jean-Luc du 09-12-2026 à 16h08 ; R-708 : la section se lit comme INSTALLER et LIVRER la
       lisent, par leur fonction, jamais par une copie de leurs règles.
     ⑨ CE QUI CLOCHE — Un élément sur deux lignes n'est lu que par sa première (⑨ de L.codes_a_jouer). La table lue
       ici est celle de la branche ; le relais publié la relira par le fabricant de main (`codes_de_la_branche`) : un
-      nom admis ici et refusé là ne part pas (« HORS DU RELAIS »).
+      nom admis ici et refusé là ne part pas (« HORS DU RELAIS »). · Le dictionnaire `fabricant` est bâti par `main` avec les
+      deux clés de L.constantes_du_fabricant recopiées (forme_de_tranche, deplier) : si LIVRER en ajoute une, `main`
+      ne la donnera pas (12-12-2026, à verser au BACKLOG).
     ⑩ EFFET — Lance git.
     ⑪ TERMINAISON — Rend la main ; chaque git borné (P.lancer).
       [sort: non]
@@ -557,7 +560,7 @@ def codes_de_la_note(prive, pointe, forme_de_tranche, journal):
         table = (json.loads(texte).get("epreuves_longues") if code == 0 else None) or {}
     except (ValueError, AttributeError):
         table = {}
-    codes, sans, _ = L.codes_a_jouer(note, table if isinstance(table, dict) else {}, forme_de_tranche)
+    codes, sans, _ = L.codes_a_jouer(note, table if isinstance(table, dict) else {}, fabricant)
     return codes, sans
 
 
@@ -717,7 +720,14 @@ def main():
         except E.Impossible as e:
             raise P.Impossible(f"ETAT_DES_TRAVAUX : {e}")
         branches_vivantes = {v.get("branche") for v in vivants}
-        forme = getattr(fabricant, "FORME_D_UNE_TRANCHE", None)
+        # 12-12-2026 : codes_a_jouer attend depuis le 09-12-2026 (lot TRANCHES-GÉNÉRIQUES, commit 4bd72a8ad) le
+        # dictionnaire du fabricant et non plus sa seule forme de tranche ; lui passer la forme (un texte) faisait
+        # tomber chaque passage en PLANTAGE depuis le 10-12-2026 à 06h54 (« 'str' object has no attribute 'get' »).
+        # Les deux clés sont celles que rend L.constantes_du_fabricant ; ce dictionnaire est bâti du fabricant déjà
+        # chargé, car constantes_du_fabricant exige aussi les noms de circuits, que le faux fabricant de l'épreuve
+        # n'a pas (écart R-708 consigné au ⑨ de codes_de_la_note).
+        constantes = {"forme_de_tranche": getattr(fabricant, "FORME_D_UNE_TRANCHE", None),
+                      "deplier": getattr(fabricant, "deplier_les_familles", None)}
         maintenant = int(time.time())
         branches, notes = [], {}
         for ligne in refs.splitlines():
@@ -727,7 +737,7 @@ def main():
             if motif.match(nom):
                 branches.append({"branche": nom, "pointe": pointe, "heure": int(date), "table": True})
             elif maintenant - int(date) <= P.FRAICHEUR_S:   # 09-12-2026 : toute travail-* fraîche dont la note demande
-                notes[nom] = codes_de_la_note(a.prive, pointe, forme, journal)
+                notes[nom] = codes_de_la_note(a.prive, pointe, constantes, journal)
                 if notes[nom][0] or notes[nom][1]:
                     branches.append({"branche": nom, "pointe": pointe, "heure": int(date), "table": False})
         if [b for b in seulement if b not in {x["branche"] for x in branches}]:
@@ -757,7 +767,7 @@ def main():
                         etats[branche] = (P.ATTEND_INSTALLATION, "table de la branche refusée par le fabricant de main")
                     else:
                         simples, tranches = connus
-                        de_la_note, sans = notes.get(branche) or codes_de_la_note(a.prive, pointe, forme, journal)
+                        de_la_note, sans = notes.get(branche) or codes_de_la_note(a.prive, pointe, constantes, journal)
                         codes = list(simples) if b["table"] else []
                         codes += [c for c in de_la_note if c not in codes and (c in simples or c in tranches)]
                         hors = [c for c in de_la_note if c not in simples and c not in tranches] + list(sans)
