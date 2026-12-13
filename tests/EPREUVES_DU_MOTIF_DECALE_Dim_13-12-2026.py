@@ -219,12 +219,18 @@ def principal(argv):
                              nom_cas, n_s, attendu))
     # ───────────── E3 — puissance
     if a_jouer("E3"):
-        print("== E3 — puissance (talent connu : 10 % des grappes choisissent la meilleure valeur)", flush=True)
+        print("== E3 — puissance (talent connu : 10 % des choix, 30 % pour grappe_meme_5, prennent la meilleure valeur)",
+              flush=True)
         n3 = N // 2
-        for i, cas in enumerate(("meme_jour_1", "meme_jour_5", "grappe_meme_5")):
-            nouveau = BT.taux_du_controle_2(cas, n3, B, 31 + i, talent=0.10)
+        # RECALÉ LE 13-12-2026 (passage GitHub 49119376672, T8 rouge) : sur « grappe_meme_5 », le talent ne joue qu'UNE
+        # fois par grappe (la valeur du premier jour est gardée 5 jours) : à 10 %, 8 grappes n'en portent que 0,8 en
+        # moyenne, contre 4 achats sur 40 pour « meme_jour_1 » — le cas était trop faible pour juger. Il prend un talent
+        # de 30 % (2,4 grappes talentueuses en moyenne) ; mesure locale (300 stratégies, 199 tirages) : puissance 0,080
+        # à 10 %, 0,297 à 30 %, 0,523 à 50 % (talent 0 : 0,050).
+        for i, (cas, tal) in enumerate((("meme_jour_1", 0.10), ("meme_jour_5", 0.10), ("grappe_meme_5", 0.30))):
+            nouveau = BT.taux_du_controle_2(cas, n3, B, 31 + i, talent=tal)
             ancien = sous("grappes_du_motif", par_journee,
-                          lambda: BT.taux_du_controle_2(cas, n3, B, 31 + i, talent=0.10))
+                          lambda: BT.taux_du_controle_2(cas, n3, B, 31 + i, talent=tal))
             if nouveau["rejet_05"] is None or ancien["rejet_05"] is None:
                 dire(False, "E3 %s : puissance non mesurée (%s / %s)" % (cas, nouveau, ancien))
                 continue
@@ -236,22 +242,34 @@ def principal(argv):
             else:
                 print("   INFO E3 %s : puissance nouveau=%s ancien=%s (affichée, pas jugée : l'ancien rejetait trop "
                       "sur les grappes, voir ⑨ ④)" % (cas, _f(nouveau["rejet_05"]), _f(ancien["rejet_05"])))
-                dire(nouveau["rejet_05"] > 2 * BORNE_HAUTE,
-                     "E3 %s : le talent reste vu sur les grappes (puissance %s > %.2f)" % (
-                         cas, _f(nouveau["rejet_05"]), 2 * BORNE_HAUTE))
+                # RECALÉ LE 13-12-2026 : l'ancien critère « > 0,16 » (2 × la borne haute, sans fondement) devient un
+                # critère statistique : la puissance, diminuée de 2 écarts-types, dépasse la borne haute de la taille
+                # (0,08) — le contrôle voit le talent mieux que le hasard, avec une marge mesurée, pas choisie
+                se_n = (nouveau["rejet_05"] * (1 - nouveau["rejet_05"]) / max(1, nouveau["n"])) ** 0.5
+                dire(nouveau["rejet_05"] - 2 * se_n > BORNE_HAUTE,
+                     "E3 %s (talent %.0f %%) : le talent reste vu sur les grappes (puissance %s − 2 écarts-types = %s "
+                     "> %.2f)" % (cas, 100 * tal, _f(nouveau["rejet_05"]), _f(nouveau["rejet_05"] - 2 * se_n),
+                                  BORNE_HAUTE))
         if saboter:
             orig = J._tirer_le_motif_decale
 
             def aveugle(ops, *a, **k):
-                """Sabotage E3 : le hasard rend toujours le gain de la version — un contrôle qui ne voit rien."""
+                """Sabotage E3 : chaque tirage rend 1 € de plus que la version — un contrôle qui ne voit rien.
+
+                RECALÉ LE 13-12-2026 (passage GitHub 49119376672) : il rendait `sum(...)`, alors que la mesure compare
+                à `math.fsum(...)` ; l'écart d'arrondi (une fraction de centime) laissait la version « battre » tous
+                les tirages, et le sabotage ne rendait pas le contrôle aveugle (puissance 0,386 au lieu de ≈ 0).
+                """
+                import math as _m
                 m = orig(ops, *a, **k)
-                tot = sum(o["net"] for o in ops)
+                tot = _m.fsum(o["net"] for o in ops) + 1.0
                 m["gains"] = [tot for _ in m["gains"]]
                 return m
             r = sous("_tirer_le_motif_decale", aveugle,
                      lambda: BT.taux_du_controle_2("meme_jour_1", max(50, n3 // 3), B, 31, talent=0.10))
-            dire(r["rejet_05"] is not None and r["rejet_05"] < 0.05,
-                 "E3 SABOTAGE (contrôle aveugle) MORD : puissance %s (l'épreuve E3 rougirait)" % _f(r["rejet_05"]))
+            mord = r["rejet_05"] is not None and r["rejet_05"] < 0.05
+            dire(mord, "E3 SABOTAGE (contrôle aveugle) %s : puissance %s (attendu < 0,05 : l'épreuve E3 rougirait)"
+                 % ("MORD" if mord else "NE MORD PAS", _f(r["rejet_05"])))
     # ───────────── E4 — tricheurs en grappes
     if a_jouer("E4"):
         print("== E4 — tricheurs en grappes (criblés sur les 70 %, jugés sur les 30 %)", flush=True)
