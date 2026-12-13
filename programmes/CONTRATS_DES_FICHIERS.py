@@ -1121,6 +1121,35 @@ def dossier_d_etalonnage(racine):
                                     % (VARIABLE_D_ETALONNAGE, chemin))
     return chemin
 
+# L'ÉTALONNAGE RÉSERVÉ AU SEUL CALIBRAGE DU JUGE (décision de Jean-Luc du 13-12-2026 à 13h22, « 1 » après « Que ferait
+# un expert ? », BACKLOG A-1472). CE QUE CELA DIT : quand cette variable d'environnement est posée pour le jeu des
+# versions (programmes/JOUER_LES_VERSIONS.py), sa fonction `calibrer_par_le_juge` la transmet au SEUL juge qu'elle lance,
+# sous le nom VARIABLE_D_ETALONNAGE ci-dessus ; aucun autre processus ne la reçoit sous ce nom. Absente : rien ne change.
+# POURQUOI : MESURÉ le 13-12-2026 dans la répétition à blanc (monde arrêté au 2018-05-14) : le calibrage du juge
+# échoue, d'abord « FraisNonChiffrables : donnees/VALEURS_TTF.csv ne porte aucune liste pour 2024 », puis, ce fichier
+# rendu, « sorties : 97/100 identiques » (dividendes 2024-2026 retirés de donnees/TABLE_DES_DIVIDENDES.csv) ; avec ces
+# deux fichiers d'origine : « OK, l'instrument est calibre ». Ces fichiers ne se remettent PAS dans le monde arrêté :
+# toute la chaîne les lit. Ils vivent dans un dossier à part, que seul le calibrage lit.
+VARIABLE_D_ETALONNAGE_DU_CALIBRAGE = "ETALONNAGE_DU_CALIBRAGE_PAR_LE_JUGE"
+# LES FICHIERS QUE LE CALIBRAGE DU JUGE LIT, chemins relatifs à la racine, motifs de `glob` (un seul fichier par motif).
+# ÉTABLIE PAR LA MESURE, pas par lecture du code : journal du crochet d'audit (tests/outils/GARDE_DES_LECTURES_
+# sitecustomize.py) du juge lancé sur C5-ETENDU-10 avec VARIABLE_D_ETALONNAGE posée, 13-12-2026 : il ouvre le golden,
+# son témoin, le tableau des 100 trades et le référentiel (déjà lus dans l'étalon, A-952), et, par le module des
+# positions, le barème des frais, la liste des valeurs taxées et la table des dividendes (lus SOUS LA RACINE avant le
+# 13-12-2026 ; depuis, dans l'étalon quand il les porte : MODULE_POSITIONS.DOSSIER_DES_DONNEES_DU_CALIBRAGE).
+# Lue par tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py pour bâtir le dossier ; un motif qui ne répond pas, ou
+# répond deux fois, arrête la préparation. Si le calibrage lit un jour un fichier de plus, il échoue dans la répétition
+# en le disant (« ARRÊT : le juge des stratégies ne se calibre pas ») : la liste se complète alors ICI.
+FICHIERS_DE_L_ETALONNAGE_DU_JUGE = (
+    "gouvernance/golden_tests_*.json",
+    "temoins/TEMOIN_cac40_ohlcv_JEU_DU_GOLDEN_*.csv",
+    "donnees/TABLEAU_100_TRADES_C5E10_*.csv",
+    "donnees/REFERENTIEL_VALEURS_*.csv",
+    "donnees/BAREME_FRAIS.csv",
+    "donnees/VALEURS_TTF.csv",
+    "donnees/TABLE_DES_DIVIDENDES.csv",
+)
+
 # LES FICHES DONT L'UNIVERS BORNÉ EST ACCEPTÉ SUR LE REGARD UNIQUE — écrit À LA MAIN, sur décision écrite de Jean-Luc
 # seulement : {identifiant de la fiche : « qui, quand, la réponse et la question »}. Le juge refuse une fiche dont l'univers
 # ne voit pas des sociétés sorties de la composition historique dans la fenêtre du regard unique (garde M, superviseur
