@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=EssaisRessemblance,TestDArrivee,RepetitionGenerale,PortesPremierVerdict,Calibrage,VingtAns,Tri,Moulinette,CircuitPublic,ExamenFinal,VeriteJuge,JugeLecteur,ChaineC5,ProuverLesLignes,LotM,TemoinC5E10,A4,PorteSansStop
+pointe=409bb691243a63243ab9abddb7b16d84de9eb2cc
