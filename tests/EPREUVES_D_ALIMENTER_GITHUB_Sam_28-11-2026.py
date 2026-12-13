@@ -562,7 +562,7 @@ SABOTAGES = (
     ("S13 l'heure n'est plus relue avant chaque publication", "ALIMENTER_GITHUB.py",
      "arret = arret or garde_du_soir(horloge, a.gh, a.public, prioritaires)", "arret = arret"),
     ("S14 la note n'est plus lue (09-12-2026)", "ALIMENTER_GITHUB.py",
-     "codes, sans, _ = L.codes_a_jouer(note, table if isinstance(table, dict) else {}, forme_de_tranche)",
+     "codes, sans, _ = L.codes_a_jouer(note, table if isinstance(table, dict) else {}, fabricant)",
      "codes, sans = [], []"),
     ("S15 les tranches ne sont plus admises au relais publié", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py",
      "connus = connus + tranches_du_relais(fabricant, journal)", "connus = connus"),
