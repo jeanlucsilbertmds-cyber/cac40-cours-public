@@ -13,8 +13,9 @@ E5-K-CALIBRAGE-VERT (« avant le premier verdict réel, l'épreuve EssaisRessemb
 (« la méthode entière passe le banc des stratégies simulées, puis les experts et Cowork », A-1094). Elles sont branchées
 sur programmes/PORTES_DU_PREMIER_VERDICT.py, que la porte du juge appelle (`JUGER_UNE_FICHE._refus_de_la_grille`).
 Cette épreuve prouve que chaque porte REFUSE ce qu'elle doit refuser et OUVRE quand la condition est vraie.
-CAS DU CALIBRAGE (dépôts git fabriqués : un commit A, HEAD = B enfant de A, un commit Z hors de l'histoire de HEAD, et
-des branches de résultat refs/remotes/origin/epreuves-longues/<passage>/<CODE> comme celles du circuit) :
+CAS DU CALIBRAGE (dépôts git fabriqués : un commit A, HEAD = B enfant de A qui n'ajoute qu'une note sous echanges/ —
+A et B portent donc le MÊME CODE au sens d'`INSTALLER.meme_code` (A-1433, 12-12-2026) —, un commit Z hors de l'histoire
+de HEAD, et des branches de résultat refs/remotes/origin/epreuves-longues/<passage>/<CODE> comme celles du circuit) :
   C1 — VRAIES LIGNES (R-732) : les RESULTAT.json réels des passages 48339874441 (code 1, « CALIBRAGE : NON REPRODUIT »,
        09-12-2026) et 48506130776 (code 0, « CALIBRAGE : REPRODUIT », travail-essai-banc, 10-12-2026), recopiés à
        l'octet sauf leur « pointe_jouee », placée l'un sur A, l'autre sur Z : la situation mesurée sur main le
@@ -28,6 +29,9 @@ des branches de résultat refs/remotes/origin/epreuves-longues/<passage>/<CODE> 
        remonterait au parent → refus « pas le sommet » ; le sommet du même dépôt, lui, est vert.
   C9 — (défaut 2) calibrage vert, mais un fichier suivi modifié, ou un fichier non suivi ajouté → refus « arbre de
        travail » ; le même dépôt propre est vert.
+  C12 — (A-1433, R8-2 du RELU de Cowork du 12-12-2026 à 11h15) vert sur B, puis un commit qui change du CODE (f.txt)
+       devient HEAD → refus « aucun résultat … joué sur le même code », qui compte 1 passage sur un ancêtre périmé.
+  C13 — (A-1433) vert sur B, puis un commit qui ne change QUE echanges/ devient HEAD → [] (le même code).
 CAS DU BANC (dossiers de constats fabriqués) :
   B1 — VRAI DOSSIER (R-732) : gouvernance/constats_p_banc de la racine ; le nombre de refus égale celui d'une lecture
        indépendante du dernier constat (conditions non remplies) — vrai aujourd'hui (3) comme demain.
@@ -59,7 +63,10 @@ CAS DE LA PORTE : P1 — les deux ouvertes ensemble (constat COMMITÉ : l'arbre 
   un texte remplacé (une occurrence exactement), le cas visé rejoué.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731, R-732, R-734.
-⑨ CE QUI CLOCHE — 25 cas, 35 sabotages (B11, S34 et S35 ajoutés le 11-12-2026 pour PC-4 ; S28 à S32 recalés) (S27 à S32 ajoutés le 10-12-2026 au soir, points 1 à 3 du superviseur R-759 ;
+⑨ CE QUI CLOCHE — 28 cas, 39 sabotages, comptés par len(CAS) et len(SABOTAGES) le 12-12-2026 (C12, C13, S36 à S38
+  ajoutés pour A-1433 ; le dépôt fabriqué recalé : B n'ajoute plus qu'une note sous echanges/, sans quoi les résultats
+  posés sur A ne vaudraient plus pour B ; P1 recalé : le calibrage est posé après le commit du constat). Avant le
+  12-12-2026 : 26 cas et 36 sabotages par len(), alors que ce texte disait « 25 cas, 35 sabotages » (B11, S34 et S35 ajoutés le 11-12-2026 pour PC-4 ; S28 à S32 recalés) (S27 à S32 ajoutés le 10-12-2026 au soir, points 1 à 3 du superviseur R-759 ;
   C10 et S33 le 11-12-2026 : séparateur des raisons du juge, E5G rouge au passage 48658236985 ; recalés le même jour
   sur l'assemblage réel, `JUGER_UNE_FICHE._refus_de_la_grille`, après le superviseur R-759).
   Un entier géant (10**400) n'est pas éprouvé par un cas (seulement mesuré à la main sur `math.isfinite`) ; le
@@ -128,14 +135,25 @@ def _depot():
     d = tempfile.mkdtemp(prefix="portes_pv_")
     _git(d, "init", "-q", "-b", "main")
     c = {}
-    for nom in ("A", "B"):
-        open(os.path.join(d, "f.txt"), "w").write(nom)
-        _git(d, "add", "f.txt")
-        _git(d, "commit", "-q", "-m", nom)
-        c[nom] = _git(d, "rev-parse", "HEAD")
+    open(os.path.join(d, "f.txt"), "w").write("A")
+    _git(d, "add", "f.txt")
+    _git(d, "commit", "-q", "-m", "A")
+    c["A"] = _git(d, "rev-parse", "HEAD")
+    _commit_note(d, "B")                     # B = A + une note sous echanges/ : le même code (A-1433)
+    c["B"] = _git(d, "rev-parse", "HEAD")
     arbre = _git(d, "rev-parse", "HEAD^{tree}")
     c["Z"] = _git(d, "commit-tree", arbre, "-m", "Z hors histoire")       # sans parent : jamais ancêtre de HEAD
     return d, c
+
+
+def _commit_note(d, nom):
+    """Commite une note echanges/<nom>.md (rien qui s'exécute). ①commiter ②`_depot`, C13 ③dépôt, nom ④dépôt git
+    ⑤aucune ⑥écrire, add, commit ⑦— ⑧ce que `INSTALLER.meme_code` tolère entre deux commits ⑨— ⑩écrit et commite
+    ⑪rend. [rend: 0] [sort: non]"""
+    os.makedirs(os.path.join(d, "echanges"), exist_ok=True)
+    open(os.path.join(d, "echanges", nom + ".md"), "w").write("note " + nom)
+    _git(d, "add", "echanges")
+    _git(d, "commit", "-q", "-m", nom)
 
 
 def _resultat(d, passage, texte, pointe=None, code=CODE):
@@ -668,10 +686,12 @@ def p1(racine):
     pv = _pv(racine)
     d, c = _depot()
     try:
-        _resultat(d, 10, _json(0, c["B"]))
         _constat(os.path.join(d, "gouvernance", "constats_p_banc"), "2026-12-10_18h00")
         _git(d, "add", "gouvernance")                  # commité : un constat non suivi salirait l'arbre (C9)
         _git(d, "commit", "-q", "-m", "constat")
+        # le calibrage est joué APRÈS le constat : gouvernance/ n'est pas tolérée par `INSTALLER.meme_code` (A-1433,
+        # 12-12-2026), un calibrage joué avant le constat ne vaudrait plus pour HEAD
+        _resultat(d, 10, _json(0, _git(d, "rev-parse", "HEAD")))
         r = pv.motifs_des_portes_du_premier_verdict(d)
         return r == [], "rendu : %s" % (r or "[] (ouvertes)")
     finally:
@@ -700,7 +720,27 @@ def c11(racine):
                           lambda r: len(r) == 1 and "passage 11" in r[0])
 
 
-CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10), ("C11", c11),
+def c12(racine):
+    """C12 — A-1433 : vert (passage 10) sur B, puis un commit qui change f.txt (du code au sens d'`INSTALLER.meme_code`)
+    devient HEAD → refus « aucun résultat … joué sur le même code », 1 passage sur un ancêtre périmé. Avant la
+    réparation, la porte s'ouvrait : B est un ancêtre de HEAD. [rend: 2] [sort: non]"""
+    def poser(d, c):
+        _resultat(d, 10, _json(0, c["B"]))
+        open(os.path.join(d, "f.txt"), "w").write("le calcul de k a changé")
+        _git(d, "commit", "-q", "-am", "code changé")
+    return _cas_calibrage(racine, poser, lambda r: len(r) == 1 and "E5-K-CALIBRAGE-VERT" in r[0]
+                          and "aucun résultat" in r[0] and "même code" in r[0] and "dont 1 sur un ancêtre" in r[0])
+
+
+def c13(racine):
+    """C13 — A-1433 : vert (passage 10) sur B, puis un commit qui ne change QUE echanges/ devient HEAD → [] : le
+    résultat joué sur l'ancêtre vaut (même code). Garde contre une réparation trop stricte (égalité exacte des commits).
+    [rend: 2] [sort: non]"""
+    return _cas_calibrage(racine, lambda d, c: (_resultat(d, 10, _json(0, c["B"])), _commit_note(d, "C")),
+                          lambda r: r == [])
+
+
+CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
        ("B1", b1), ("B2", b2), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10), ("B11", b11),
        ("W1", w1), ("W2", w2), ("P1", p1),
        ("J1", j1))
@@ -708,8 +748,17 @@ P = "PORTES_DU_PREMIER_VERDICT.py"
 # (nom, programme, texte exact, remplacement, cas visé) — chacun doit faire rougir SON cas
 SABOTAGES = (
     ("S1_code_non_lu", P, "        if type(sortie) is not int or sortie != 0:\n", "        if False:\n", "C1"),
-    ("S2_hors_histoire_admis", P, '            elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:\n',
-     "            elif True:\n", "C4"),
+    ("S2_hors_histoire_admis", P, "            elif INS.meme_code(racine, pointe, head):",
+     "            elif True:", "C4"),
+    # A-1433 (12-12-2026) : l'ancienne propriété (« un ancêtre suffit ») revient à la place de meme_code → C12 rougit
+    ("S36_ancetre_admis_sans_meme_code", P, "            elif INS.meme_code(racine, pointe, head):",
+     '            elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:', "C12"),
+    # A-1433 : `meme_code` remplacé par l'égalité exacte des commits → C13 rougit (la tolérance d'echanges/ est éprouvée)
+    ("S37_egalite_stricte", P, "            elif INS.meme_code(racine, pointe, head):",
+     "            elif pointe == head:", "C13"),
+    # A-1433 : la tolérance retirée DANS INSTALLER (la définition unique) → C13 rougit : la porte lit bien celle-là
+    ("S38_meme_code_d_installer_strict", "INSTALLER.py",
+     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)\n", "    return False\n", "C13"),
     # S3 recalé le 11-12-2026 (PA-1 de Cowork) : la désignation vit dans `resultat_qui_fait_foi`
     ("S3_le_plus_ancien", P, "    return max(rouges or derniers, key=lambda x: x[0])\n",
      "    return min(dans_l_histoire, key=lambda x: x[0])\n", "C3"),
