@@ -3857,13 +3857,10 @@ def borne_basse_gain(ops, n_tirages=2000, graine=GRAINE):
 # la grappe compte à la borne d'A-1128 et le contrôle rend INCONNU, jamais « réussi ». 1 000 : choisi, pas mesuré
 # optimal ; sur le banc du 13-12-2026 (actions toutes permises), le premier essai réussit presque toujours.
 ESSAIS_DU_MOTIF = 1000
-# Le nombre minimal de jours de DÉPART possibles (même type de marché que le premier jour, grappe entière — sorties
-# réelles comprises — dans les données) pour qu'une grappe soit tirée. En dessous, la grappe est « trop longue » : le
-# hasard ne peut que la reposer où elle est, et le contrôle rend INCONNU, jamais « réussi » (A-1471 ⑤). 2 = « au
-# moins un départ AUTRE que le sien » (le vrai premier jour est toujours un départ possible). CHOIX DU CHAT du
-# 13-12-2026, soumis à Jean-Luc : 20 (= 1 ÷ 0,05, assez de départs pour que le moment seul puisse descendre sous
-# 0,05) a été essayé et rendait INCONNUS les petits jeux fabriqués des épreuves d'avant (40 séances).
-DEPARTS_MINIMUM_DU_MOTIF = 2
+# (13-12-2026, 14h24) PLUS DE MINIMUM DE DÉPARTS PAR GRAPPE : décision de Jean-Luc (« 1 ») — la règle est calculée
+# sur les COMBINAISONS, au contrôle 2 (`MODULE_CONTROLE_2_DU_HASARD.juger_les_placements`) : le nombre TOTAL de
+# placements distincts de la version (produit, sur ses grappes, du nombre de départs de chacune) doit atteindre
+# 1 ÷ (la barre réellement appliquée). Une grappe qui n'a que son propre départ compte pour 1 dans ce produit.
 
 
 def grappes_du_motif(intervalles):
@@ -3951,8 +3948,10 @@ def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour,
       `types_du_jour` : date → type de marché MESURÉ LE JOUR MÊME (`MODULE_QUAND_JOUER.Decoupage.types`, la définition
       existante, R-708) · `entree` : la mécanique de la stratégie · `n_tirages` : entier ≥ 1 · `graine` : entier.
     ④ CONDITIONS D'ENTRÉE — `dispo` non vide ; `ops` non vide.
-    ⑤ SORTIE — UNE valeur : un dictionnaire de neuf cases — `taux` (liste, %), `gains` (liste, euros), `joues`
+    ⑤ SORTIE — UNE valeur : un dictionnaire de dix cases — `taux` (liste, %), `gains` (liste, euros), `joues`
       (liste, opérations jouées par tirage exploité), `non_termines` (achats tirés non terminés, comptés à part),
+      `placements_log10` (logarithme décimal du nombre total de placements distincts : Σ log10(départs) des grappes
+      tirées ; décision de Jean-Luc du 13-12-2026 à 14h24) ·
       `sans_achat_termine` (opérations, cumulées sur les tirages, dont la grappe n'a pas pu être placée : la borne
       d'A-1128), `sans_depart` (opérations des grappes qui n'ont AUCUN départ possible : trop longues, ou plus
       d'actions distinctes que l'univers), `grappes` (nombre de grappes tirées), `etendue_max` (la plus longue
@@ -3964,8 +3963,10 @@ def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour,
       ③ intervalle de chaque opération : du rang du signal au rang de sa sortie réelle (sortie absente → dernière
       séance) · ④ grappes par `grappes_du_motif`, étiquettes par `etiquettes_du_motif` · ⑤ pour chaque grappe, les
       DÉPARTS possibles : les dates de signal permises dont le type, mesuré le jour même, est celui du PREMIER jour de
-      la grappe, et assez tôt pour que toute la grappe tienne dans le calendrier ; moins de DEPARTS_MINIMUM_DU_MOTIF
-      (2) départs, ou plus d'actions distinctes que l'univers → `sans_depart` (« grappe trop longue ») ·
+      la grappe, et assez tôt pour que toute la grappe tienne dans le calendrier (le vrai premier jour en est
+      toujours un) ; aucun départ, ou plus d'actions distinctes que l'univers → `sans_depart` ; le logarithme décimal
+      du nombre de départs s'ajoute à `placements_log10` (le PRODUIT des départs, calculé en logarithme pour ne jamais
+      déborder : 300 grappes de 1 000 départs font 10^900, hors des nombres flottants) ·
       ⑥ à chaque tirage et pour chaque grappe : tirer un départ, tirer sans remise autant d'actions que d'étiquettes
       (`random.sample`), placer chaque opération au même décalage avec l'action de son étiquette ; un achat non
       permis ce jour-là → nouvel essai ; un achat qui ne se termine jamais (`entree` rend None : dernière séance) →
@@ -3993,16 +3994,16 @@ def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour,
       au prorata). ④ Retirer un départ dont un achat ne se termine pas le retire pour TOUTES les actions : prudent,
       il n'arrive qu'aux dernières séances. ⑤ Le motif tiré peut retomber sur le vrai motif. ⑥ Les grappes
       d'opérations exclues (jour sans type) ne relient pas les grappes voisines : elles sont retirées avant.
-      ⑦ « Trop longue » ne peut pas vouloir dire « aucun départ » : le vrai premier jour est toujours un départ
-      possible. Le seuil DEPARTS_MINIMUM_DU_MOTIF = 2 (un autre départ que le sien) est un CHOIX DU CHAT, à trancher
-      par Jean-Luc (20 = 1 ÷ 0,05 est l'autre choix) ; avec peu de départs, le hasard reste presque le vrai moment et
-      le contrôle ne juge plus guère que le choix des actions.
+      ⑦ Le nombre de placements ne compte que les DÉPARTS (pas les permutations d'actions) : il sous-estime la
+      variété du hasard, donc il rend INCONNU plus tôt qu'il ne faudrait — l'erreur est du côté prudent. Il est compté
+      AVANT les retraits des départs sans lendemain (qui en ôtent quelques-uns aux dernières séances).
     ⑩ EFFET — Exécute `entree` (le module des positions) ; aucun fichier, aucun réseau.
     ⑪ TERMINAISON — Rend la main : au plus n_tirages × grappes × ESSAIS_DU_MOTIF essais, chacun fini ; ses appels
       à `entree` rendent la main.
       [sort: non]
     """
     import bisect as _bisect
+    import math
     cal = sorted({sc["date"] for v in dispo for sc in cours[v]})
     rang = {d: i for i, d in enumerate(cal)}
     dernier = len(cal) - 1
@@ -4036,6 +4037,7 @@ def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour,
     for t in rangs_du_type:
         rangs_du_type[t].sort()
     grappes, departs, sans_depart, etendue_max = [], {}, 0, 0
+    log10_placements = 0.0
     for g in grappes_du_motif(intervalles):
         p_premier = intervalles[g[0]][0]
         t0 = types_du_jour.get(gardees[g[0]]["date_signal"])
@@ -4051,9 +4053,11 @@ def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour,
         cle = (t0, etendue)
         if cle not in departs:
             departs[cle] = [p for p in rangs_du_type.get(t0, []) if p + etendue - 1 <= dernier]
-        if len(departs[cle]) < DEPARTS_MINIMUM_DU_MOTIF or k > len(dispo):
+        if not departs[cle] or k > len(dispo):
             sans_depart += len(g)
             continue
+        # A-1471, décision de Jean-Luc du 13-12-2026 à 14h24 : le PRODUIT des départs, en logarithme décimal
+        log10_placements += math.log10(len(departs[cle]))
         grappes.append({"cle": cle, "decalages": decalages, "etiquettes": etiquettes, "k": k, "n": len(g)})
     r = random.Random(graine)
     taux, gains, joues = [], [], []
@@ -4102,6 +4106,7 @@ def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour,
             joues.append(n)
     return {"taux": taux, "gains": gains, "joues": joues, "non_termines": non_termines,
             "sans_achat_termine": sans_achat_termine, "sans_depart": sans_depart, "grappes": len(grappes),
+            "placements_log10": log10_placements,
             "etendue_max": etendue_max, "essais_max": ESSAIS_DU_MOTIF}
 
 
@@ -4240,7 +4245,8 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       (le nombre moyen d'opérations jouées par un tirage, à comparer à la version) ;
       depuis A-1471 (13-12-2026), vingt-six : `operations_sans_depart` (opérations
       des grappes sans départ possible : `controle_2` rend INCONNU),
-      `grappes_du_motif` et `etendue_max_du_motif` (séances). Les modes « valeur » et « date » gardent leurs treize cases.
+      `grappes_du_motif` et `etendue_max_du_motif` (séances) ; vingt-sept depuis la règle des placements
+      (Jean-Luc, 13-12-2026 à 14h24) : `placements_log10`. Les modes « valeur » et « date » gardent leurs treize cases.
       [rend: 1]
     ⑥ TRAITEMENT (depuis le 28-10-2026) — ① refuser sans `entree` ni `admis` ·
       ② dresser les achats que la stratégie aurait pu faire : une séance d'achat
@@ -4496,6 +4502,8 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                    # A-1471 : les opérations des grappes qui n'ont AUCUN départ possible (trop longues) ; `controle_2`
                    # rend INCONNU si ce nombre n'est pas nul — jamais « réussi »
                    "operations_sans_depart": motif["sans_depart"],
+                   # A-1471 (Jean-Luc, 13-12-2026 à 14h24) : le nombre de placements distincts, en logarithme décimal
+                   "placements_log10": motif["placements_log10"],
                    "grappes_du_motif": motif["grappes"],
                    "etendue_max_du_motif": motif["etendue_max"],
                    # A-1128, À MESURER : le nombre moyen d'opérations jouées par un tirage, que `controle_2` affiche à
@@ -6310,6 +6318,8 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                                                    "operations_moyennes_par_tirage":
                                                        r2["operations_moyennes_par_tirage"],
                                                    "types_sans_operation": r2["types_sans_operation"],
+                                                   # A-1471 (Jean-Luc, 13-12-2026 à 14h24) : placements et barre
+                                                   "placements_du_hasard": r2.get("placements_affiches"),
                                                    "affiches": affiches})
     # ⑦ À ⑩ ET Q-G2 : DES MESURES, JAMAIS UN ÉTAT (simplification 1 du superviseur) — la grille calcule l'état
     s_epoque, r_epoque = seuil_de_la_loi(table, "epoque_perdante")

@@ -21,13 +21,17 @@ Ces épreuves sont celles que l'expert a exigées :
   E4 — tricheurs en grappes (BANC_DES_TRICHEURS.taux_du_controle_2, criblés sur les 70 %, jugés sur les 30 %) :
        ≤ 0,08 ; contre-épreuve : l'ancien tirage en laisse passer plus de 5 %.
   E5 — grappe trop longue pour être décalée → INCONNU, jamais « réussi ». Sabotage : grappes coupées → doit rougir.
+  E6 — la règle des placements (décision de Jean-Luc du 13-12-2026 à 14h24, « 1 ») : INCONNU si le nombre TOTAL de
+       placements distincts (produit des départs des grappes) est < 1 ÷ (0,05 ÷ k). Cas juste sous la barre →
+       INCONNU ; juste au-dessus → jugé ; cas RÉEL de 10 grappes à 2 départs (1 024 placements, k = 50) → jugé.
+       Sabotages : minimum par grappe remis → E6c change d'avis ; 0,05 au lieu de 0,05 ÷ k → E6a change d'avis.
 « L'ancien tirage » est imité par le sabotage 1 : chaque grappe réduite à sa journée, actions permutées — même loi que
 la voie par journée d'A-1380 ③ (pas les mêmes appels au générateur).
 
 ① RÔLE — Prouver, de façon rejouable au dépôt, que le motif décalé tient son seuil, voit le talent, et que chaque
   épreuve mord quand on retire ce qu'elle teste.
 ② CONTEXTE D'APPEL — À la main, et la nuit : `python3 -B tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py <racine>`
-  (E2 et E5 seulement, quelques secondes) ; sur GitHub, les épreuves longues `MotifE1MJ1` … `MotifE4` de
+  (E2, E5 et E6 seulement, moins d'une minute) ; sur GitHub, les épreuves longues `MotifE1MJ1` … `MotifE4` de
   tests/LANCEMENT_DES_EPREUVES.json : famille `MotifDecale` de 10 tranches, `<racine> --longue --tranche <k> 10`
   (T0-T7 : E1, un cas chacune ; T8 : E3 ; T9 : E4 ; 1 000 stratégies par cas, 999 tirages).
 ③ ENTRÉE — `<racine>` : la racine du dépôt · `--longue` (1 000 stratégies, 999 tirages ; sinon 300 et 199) ·
@@ -116,13 +120,13 @@ def principal(argv):
         print("cas inconnu : %s (connus : %s)" % (un_cas, ", ".join(BT.CAS_EN_GRAPPES)))
         return 2
     N, B = (1000, 999) if longue else (300, 199)
-    # Sans --seule ni --longue (la nuit) : seulement les épreuves de quelques secondes, E2 et E5 ; les épreuves
+    # Sans --seule ni --longue (la nuit) : seulement les épreuves de quelques secondes, E2, E5 et E6 ; les épreuves
     # statistiques (E1, E3, E4) se jouent sur GitHub (consigne de Jean-Luc du 13-12-2026 à 13h01 : « tout ce qui peut
     # passer doit y passer »), une par épreuve longue de tests/LANCEMENT_DES_EPREUVES.json.
     rapides = seule is None and not longue
 
     def a_jouer(e):
-        return (e in ("E2", "E5")) if rapides else (seule is None or seule == e)
+        return (e in ("E2", "E5", "E6")) if rapides else (seule is None or seule == e)
     rouges = []
 
     def dire(ok, texte):
@@ -263,16 +267,47 @@ def principal(argv):
                      cas, _f(ancien["rejet_05"])))
     # ───────────── E5 — grappe trop longue → INCONNU
     if a_jouer("E5"):
+        # RECALÉ LE 13-12-2026 à 14h24 (règle des placements de Jean-Luc) : la grappe qui couvre tout le calendrier n'a
+        # qu'un départ, le sien : 1 placement, sous la barre 1 ÷ (0,05 ÷ 1) = 20 → INCONNU par `juger_les_placements`
         print("== E5 — grappe trop longue → INCONNU", flush=True)
         ops, cours, entree, dec = _chaine_sur_tout_le_calendrier(BT)
-        m = _mesure(J, C2, ops, cours, entree, dec)
-        dire(m["valeur"] is None and "A-1471" in m["raison"],
-             "E5 grappe de %s séances : p=%s raison=%r" % (m["cases"].get("etendue_max_du_motif"), m["valeur"],
-                                                          m["raison"][:110]))
+        m = _juger(J, C2, racine, ops, cours, entree, dec, k=1)
+        dire(m["etat"] == "INCONNU" and "placements" in m["raison"],
+             "E5 grappe de %s séances : état %s, %s" % (m.get("etendue_max_du_motif"), m["etat"], m["raison"][:120]))
         if saboter:
-            m2 = sous("grappes_du_motif", chaque_operation_seule, lambda: _mesure(J, C2, ops, cours, entree, dec))
-            dire(m2["valeur"] is not None,
-                 "E5 SABOTAGE (grappes coupées) MORD : p=%s — l'épreuve E5 rougirait" % (m2["valeur"],))
+            m2 = sous("grappes_du_motif", chaque_operation_seule,
+                      lambda: _juger(J, C2, racine, ops, cours, entree, dec, k=1))
+            dire(m2["etat"] != "INCONNU",
+                 "E5 SABOTAGE (grappes coupées) MORD : état %s — l'épreuve E5 rougirait" % (m2["etat"],))
+    # ───────────── E6 — la règle des placements (décision de Jean-Luc du 13-12-2026 à 14h24)
+    if a_jouer("E6"):
+        print("== E6 — règle des placements : INCONNU si placements < 1 ÷ (0,05 ÷ k)", flush=True)
+        ops, cours, entree, dec = _chaine_partielle(BT)
+        d = _juger(J, C2, racine, ops, cours, entree, dec, k=1, n_tirages=5)
+        n_pl = int(round(10 ** d["placements_log10"]))
+        k_dessous, k_dessus = n_pl // 20 + 1, n_pl // 20
+        m_bas = _juger(J, C2, racine, ops, cours, entree, dec, k=k_dessous)
+        dire(m_bas["etat"] == "INCONNU" and "placements" in m_bas["raison"],
+             "E6a juste SOUS la barre : %d placements, k=%d (barre %d) → %s" % (n_pl, k_dessous, 20 * k_dessous,
+                                                                              m_bas["etat"]))
+        m_haut = _juger(J, C2, racine, ops, cours, entree, dec, k=k_dessus)
+        dire(m_haut["etat"] in ("PASSE", "BLOQUE"),
+             "E6b juste AU-DESSUS de la barre : %d placements, k=%d (barre %d) → %s %s" % (
+                 n_pl, k_dessus, 20 * k_dessus, m_haut["etat"], m_haut["raison"][:80]))
+        try:
+            cr, ligne = _cours_reels(racine, ["ACCOR", "AIRBUS", "AIR LIQUIDE"], 220)
+            ops_r, dec_r = _dix_grappes_a_deux_departs(cr)
+            m_r = _juger(J, C2, racine, ops_r, cr, _entree_reelle(cr), dec_r, k=50)
+            dire(m_r["etat"] in ("PASSE", "BLOQUE") and abs(m_r["placements_log10"] - 10 * 0.30103) < 1e-6,
+                 "E6c cas RÉEL (%s…) : 10 grappes à 2 départs = %s placements ≥ barre 1 000 (k=50) → %s %s" % (
+                     ligne[:20], m_r.get("placements_affiches"), m_r["etat"], m_r["raison"][:60]))
+        except Exception as e:      # R-734
+            dire(False, "E6c cas réel n'a pas pu tourner : %r" % (e,))
+        if saboter:
+            for nom, fichier, avant, apres, cas_attendu in SABOTAGES_E6:
+                code, rouges_s = _saboter_une_copie(racine, fichier, avant, apres)
+                dire(code == 1 and any(cas_attendu in r for r in rouges_s),
+                     "E6 SABOTAGE (%s) MORD : code %s, %s" % (nom, code, (rouges_s or ["aucun rouge"])[0][:90]))
     print("durée totale : %.0f s" % (time.time() - t0))
     print("VERDICT : %s (%d rouge(s))" % ("VERT" if not rouges else "ROUGE", len(rouges)))
     return 0 if not rouges else 1
@@ -415,6 +450,110 @@ def _chaine_sur_tout_le_calendrier(BT):
     dec = _types.SimpleNamespace(jour_meme=True, nom="fictif",
                                  types={dates[i]: ("CALME" if reg[i] == 0 else "AGITE") for i in range(T)})
     return ops, cours, entree, dec
+
+
+# LES SABOTAGES D'E6 — chacun change le code sur une COPIE de programmes/ ; l'épreuve relancée doit rougir sur le cas dit
+SABOTAGES_E6 = [
+    ("minimum de 20 départs PAR GRAPPE remis", "programmes/MODULE_JUGEMENT.py",
+     "        if not departs[cle] or k > len(dispo):\n",
+     "        if len(departs[cle]) < 20 or k > len(dispo):\n", "E6c"),
+    ("barre 0,05 au lieu de 0,05 ÷ k", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
+     'etat_pl, r_pl, texte_pl = juger_les_placements(mesure["cases"].get("placements_log10"), seuil)',
+     'etat_pl, r_pl, texte_pl = juger_les_placements(mesure["cases"].get("placements_log10"), 0.05)', "E6a"),
+]
+
+
+def _saboter_une_copie(racine, fichier, avant, apres):
+    """Copie programmes/, applique UN remplacement, relance E6 sur la copie ; rend (code, lignes ROUGE).
+
+    ① RÔLE — Les sabotages d'E6. ② CONTEXTE D'APPEL — `principal`, E6. ③ ENTRÉE — racine, fichier, texte avant, après.
+    ④ CONDITIONS D'ENTRÉE — le texte « avant » figure UNE fois. ⑤ SORTIE — DEUX valeurs : le code de la relance (2 si
+    le texte est introuvable) et les lignes ROUGE. [rend: 2] ⑥ TRAITEMENT — copie temporaire, lien vers donnees/,
+    remplacement, `--seule=E6 --sans-sabotage`. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : une épreuve qui reste verte quand
+    on retire ce qu'elle teste est une décoration. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit et efface un dossier
+    temporaire. ⑪ TERMINAISON — sous-processus borné à 600 s. [sort: non]
+    """
+    import shutil
+    import subprocess
+    import tempfile
+    tmp = tempfile.mkdtemp(prefix="motif_e6_")
+    try:
+        shutil.copytree(os.path.join(racine, "programmes"), os.path.join(tmp, "programmes"),
+                        ignore=shutil.ignore_patterns("__pycache__"))
+        os.symlink(os.path.join(racine, "donnees"), os.path.join(tmp, "donnees"))
+        p = os.path.join(tmp, fichier)
+        t = open(p, encoding="utf-8").read()
+        if t.count(avant) != 1:
+            return 2, ["ROUGE motif introuvable (%d)" % t.count(avant)]
+        open(p, "w", encoding="utf-8").write(t.replace(avant, apres))
+        q = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), tmp, "--seule=E6", "--sans-sabotage"],
+                           capture_output=True, text=True, timeout=600)
+        return q.returncode, [l for l in q.stdout.splitlines() if l.startswith("ROUGE")]
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+def _juger(J, C2, racine, ops, cours, entree, dec, k, n_tirages=None):
+    """Juge la version par le VRAI chemin du juge sur les 30 % : `etalon_hasard` (meme_type) puis `controle_2`.
+
+    ① RÔLE — E5, E6. ② CONTEXTE D'APPEL — `principal`. ③ ENTRÉE — modules, racine, ops, cours, entree, découpage, k
+    (le nombre d'essais), n_tirages (None : `nombre_de_tirages(0,05 ÷ k)`, le minimum qu'exige la barre).
+    ④ CONDITIONS D'ENTRÉE — le fichier des seuils de la racine porte le plafond d'A-1133. ⑤ SORTIE — UNE valeur : la
+    sortie de `controle_2`, plus `placements_log10` et `etendue_max_du_motif` du rendu. [rend: 1] ⑥ TRAITEMENT — table
+    de la loi « 0,05 ÷ k » + plafond lu au vrai fichier (R-732, comme les épreuves du contrôle 2). ⑦ UNITÉ — —.
+    ⑧ POURQUOI — R-708 : la barre vient de `seuil_de_la_loi`, jamais recopiée ici. ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — Calcul. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    plaf = {c: v for c, v in J.table_des_seuils_en_attente(racine).items() if c == "tirages_du_hasard_maximum"}
+    table = dict({"seuil_du_hasard": {"valeur": "0,05 ÷ k"}}, **plaf)
+    n = n_tirages or C2.nombre_de_tirages(0.05 / k)
+    r = J.etalon_hasard(ops, cours, list(cours), None, None, None, None, mode="meme_type", n_tirages=n, graine=9,
+                        entree=entree, admis=lambda v, j: True, decoupage=dec)
+    c = C2.controle_2(ops, r, "30", k=k, table=table)
+    c["placements_log10"] = r.get("placements_log10")
+    c["etendue_max_du_motif"] = r.get("etendue_max_du_motif")
+    return c
+
+
+def _chaine_partielle(BT):
+    """Une version qui achète V00 tous les 3 jours sur 1 000 séances du monde fictif : une grappe, quelques centaines
+    de départs — de quoi placer la barre juste au-dessus ou juste au-dessous.
+
+    ① RÔLE — E6a, E6b. ② CONTEXTE D'APPEL — `principal`. ③ ENTRÉE — BT. ④ CONDITIONS D'ENTRÉE — numpy.
+    ⑤ SORTIE — QUATRE valeurs : ops, cours, entree, découpage. [rend: 4] ⑥ TRAITEMENT — comme
+    `_chaine_sur_tout_le_calendrier`, signaux des séances 0 à 999. ⑦ UNITÉ — Séances. ⑧ POURQUOI — Décision de
+    Jean-Luc du 13-12-2026 à 14h24 : « un cas juste sous la barre → INCONNU ; un cas juste au-dessus → jugé ».
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    ops, cours, entree, dec = _chaine_sur_tout_le_calendrier(BT)
+    return [o for o in ops if o["date_signal"] < "D01000"], cours, entree, dec
+
+
+def _dix_grappes_a_deux_departs(cours):
+    """Sur des séances RÉELLES : 10 grappes d'un achat, chacune d'un type rare qui n'a que 2 jours (le sien et un autre).
+
+    ① RÔLE — E6c, le cas « plusieurs grappes à 2 départs, produit grand » demandé par Jean-Luc le 13-12-2026 à 14h24.
+    ② CONTEXTE D'APPEL — `principal`. ③ ENTRÉE — `cours` de `_cours_reels`. ④ CONDITIONS D'ENTRÉE — 220 séances.
+    ⑤ SORTIE — DEUX valeurs : les 10 opérations (gain net calculé sur les cours réels par `_entree_reelle`) et un
+    découpage du jour même fictif. [rend: 2] ⑥ TRAITEMENT — achat i d'ACCOR au signal 10 + 20 i, vendu 10 séances
+    plus tard (la mécanique d'E2) ; type « RARE_i » ce jour-là et 10 séances plus tard ; « AUTRE » partout ailleurs.
+    ⑦ UNITÉ — Euros. ⑧ POURQUOI — 2^10 = 1 024 placements, au-dessus de la barre 1 000 (k = 50) : compté par grappe
+    (2 départs chacune), le cas paraîtrait injugeable ; compté en combinaisons, il est jugé. ⑨ CE QUI CLOCHE — les
+    types sont fictifs, seuls les cours et les dates sont réels. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    s = cours["ACCOR"]
+    types = {x["date"]: "AUTRE" for x in s}
+    entree = _entree_reelle(cours)
+    ops = []
+    for i in range(10):
+        r = 10 + 20 * i
+        types[s[r]["date"]] = types[s[r + 10]["date"]] = "RARE_%d" % i
+        o = entree("ACCOR", r + 1)
+        o.update({"valeur": "ACCOR", "date_signal": s[r]["date"]})
+        ops.append(o)
+    return ops, _types.SimpleNamespace(jour_meme=True, nom="fictif", types=types)
+
 
 
 def _mesure(J, C2, ops, cours, entree, dec):
