@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=LivrerSabotsT11,EssaisRessemblance,Bloc5A,PorteEntree
+pointe=88ebdf48a9b2f1119fc49d1c37f9913526eff991
