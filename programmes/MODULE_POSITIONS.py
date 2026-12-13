@@ -140,6 +140,13 @@ BAREME_PAR_DEFAUT = "REEL"
 BAREME_DES_VERDICTS = "REEL"
 
 _CACHE = {}
+# LE DOSSIER DES DONNÉES DU CALIBRAGE (décision de Jean-Luc du 13-12-2026 à 13h22, BACKLOG A-1472). None : ce module lit
+# ses tableaux (barème des frais, valeurs taxées, dividendes) là où il les a toujours lus (`_chemin_des_donnees`), À
+# L'OCTET. Un chemin : il les lit D'ABORD dans ce dossier, quand il y sont. SEUL le juge des stratégies le pose, et
+# seulement sur une INSTANCE À PART de ce module, chargée pour son calibrage quand un dossier d'étalonnage est désigné
+# (VARIABLE_D_ETALONNAGE, A-952) : l'instance qui juge les fiches ne le porte jamais. Mesuré le 13-12-2026 : sans lui,
+# le calibrage lisait ces tableaux dans le monde arrêté de la répétition à blanc et échouait (FraisNonChiffrables 2024).
+DOSSIER_DES_DONNEES_DU_CALIBRAGE = None
 
 
 class FraisNonChiffrables(LookupError):
@@ -208,21 +215,31 @@ def _chemin_des_donnees(nom_du_fichier):
     ① RÔLE — Dire où lire le barème et la liste des valeurs taxées, sans que l'appelant
       ait à le savoir.
     ② CONTEXTE D'APPEL — `_lire_un_tableau`, à la première lecture de chaque fichier.
-    ③ ENTRÉE — `nom_du_fichier` : son nom seul (« BAREME_FRAIS.csv »).
-    ④ CONDITIONS D'ENTRÉE — Le fichier est dans `donnees/` à côté du dossier de ce
+    ③ ENTRÉE — `nom_du_fichier` : son nom seul (« BAREME_FRAIS.csv ») ; la variable du module
+      `DOSSIER_DES_DONNEES_DU_CALIBRAGE` (None, sauf dans l'instance du calibrage du juge, A-1472).
+    ④ CONDITIONS D'ENTRÉE — Le fichier est dans `DOSSIER_DES_DONNEES_DU_CALIBRAGE` quand elle est posée et
+      qu'il y est, sinon dans `donnees/` à côté du dossier de ce
       programme (le dépôt, ses copies), ou dans le même dossier que ce programme (la
       copie à plat de `programmes/COPIER_POUR_LES_BOUCLES.py`, où chaque fichier de la
       liste qu'il dérive des racines RACINES_DE_LA_COPIE_DES_BOUCLES est posé sous son seul
       nom).
     ⑤ SORTIE — UNE valeur : le chemin absolu trouvé.
       [rend: 1]
-    ⑥ TRAITEMENT — essayer `../donnees/<nom>` depuis le dossier de ce fichier, puis
+    ⑥ TRAITEMENT — ⓪ si `DOSSIER_DES_DONNEES_DU_CALIBRAGE` est posée, essayer d'abord
+      `<ce dossier>/<nom>` · ① essayer `../donnees/<nom>` depuis le dossier de ce fichier, puis
       `<nom>` dans ce dossier ; rendre le premier qui existe.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Les copies du dépôt (épreuves, certification, dépôt public) gardent
-      l'arborescence ; la copie à plat des boucles Cowork ne la garde pas.
+      l'arborescence ; la copie à plat des boucles Cowork ne la garde pas. Le ⓪ : décision de
+      Jean-Luc du 13-12-2026 à 13h22 (« 1 » après « Que ferait un expert ? », A-1472) — un
+      DOSSIER D'ÉTALONNAGE non tronqué, réservé au seul calibrage du juge. Cas mesuré le
+      13-12-2026 : dans la répétition à blanc (monde arrêté au 2018-05-14), le calibrage lisait
+      ici VALEURS_TTF.csv et TABLE_DES_DIVIDENDES.csv tronqués : « FraisNonChiffrables … aucune
+      liste pour 2024 », puis 97/100 sorties ; avec ces deux fichiers d'origine : calibré.
     ⑨ CE QUI CLOCHE — Deux emplacements possibles : si les deux existent avec des
-      contenus différents, le premier gagne sans rien dire.
+      contenus différents, le premier gagne sans rien dire. Le ⓪ retombe sur la racine
+      quand le dossier désigné n'a pas le fichier (un étalon A-952 qui ne porte que le
+      golden reste valable) : le juge, qui pose la variable, annonce lesquels y sont.
     ⑩ EFFET — Regarde le disque ; n'écrit rien.
     ⑪ TERMINAISON — Rend la main ; lève `FileNotFoundError` en nommant les deux
       chemins essayés.
@@ -231,6 +248,8 @@ def _chemin_des_donnees(nom_du_fichier):
     import os
     ici = os.path.dirname(os.path.abspath(__file__))
     essais = [os.path.join(os.path.dirname(ici), "donnees", nom_du_fichier), os.path.join(ici, nom_du_fichier)]
+    if DOSSIER_DES_DONNEES_DU_CALIBRAGE is not None:   # A-1472 : l'instance du calibrage du juge seulement
+        essais.insert(0, os.path.join(DOSSIER_DES_DONNEES_DU_CALIBRAGE, nom_du_fichier))
     for c in essais:
         if os.path.isfile(c):
             return c

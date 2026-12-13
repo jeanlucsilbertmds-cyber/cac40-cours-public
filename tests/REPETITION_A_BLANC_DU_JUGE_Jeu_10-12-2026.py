@@ -19,6 +19,13 @@ années d'examen. Aucune valeur n'est jamais vidée. Un binaire, qu'on ne sait p
 validé de 3 150 versions) déclare la période 2000-01-03 → veille de la frontière. La VRAIE moulinette la découpe
 elle-même en un PSEUDO-APPRENTISSAGE (70 % des 70 %) et un PSEUDO-EXAMEN (le reste), et le juge s'exerce à sa vraie
 taille sans qu'aucune séance des 30 % réels existe sur la machine jouée.
+L'ÉTALONNAGE DU CALIBRAGE (A-1472, décision de Jean-Luc du 13-12-2026 à 13h22, « 1 » après « Que ferait un expert ? ») :
+le juge se calibre en rejouant C5-ETENDU-10 sur le jeu du golden (2024-2026). Le passage GitHub RepABT0 de 03h50 le
+13-12-2026 a échoué là (« CALIBRAGE PAR LE JUGE SEUL : ÉCHEC ») : le monde arrêté avait perdu les listes 2024 de
+VALEURS_TTF.csv et les dividendes 2024-2026 (mesuré : FraisNonChiffrables 2024, puis 97/100 sorties). Avant toute
+troncature, les fichiers que lit le calibrage (CONTRATS.FICHIERS_DE_L_ETALONNAGE_DU_JUGE) sont copiés ENTIERS dans un
+dossier À CÔTÉ de la copie ; seul le juge lancé par `calibrer_par_le_juge` reçoit sa désignation, et la garde rougit si
+un autre processus le lit.
 LA PREUVE : un crochet d'audit (tests/outils/GARDE_DES_LECTURES_sitecustomize.py) note tout fichier ouvert par chaque
 processus Python de la chaîne ; la GARDE DES LECTURES rougit si un fichier lu porte une entrée à une date que la
 troncature aurait retirée (même fonction), si un fichier lu est injugeable, si une donnée est lue hors de la copie, ou si un processus Python est lancé hors d'atteinte du crochet (-I, -E, -S) ; elle rend CONTRÔLE
@@ -1254,17 +1261,21 @@ def preparer_le_monde(copie, epargner=()):
     ① RÔLE — Tout ce qui précède le jeu. ② CONTEXTE D'APPEL — `tranche`, `mesurer`, les épreuves. ③ ENTRÉE — la
     copie, `epargner` (sabotages seulement). ④ CONDITIONS D'ENTRÉE — copie SANS .git. ⑤ SORTIE — UNE valeur :
     {frontiere, fin_examen, pseudo_frontiere, tronques, figes}. [rend: 1] ⑥ TRAITEMENT — dans l'ordre :
-    `lire_la_frontiere` · `tronquer_le_monde` (l'ancien manque figé déclaré épargné : il est la borne du nouveau) ·
+    `lire_la_frontiere` · `poser_l_etalonnage` (A-1472 : le dossier d'étalonnage du calibrage, copié de la copie
+    ENTIÈRE, avant toute troncature) · `tronquer_le_monde` (l'ancien manque figé déclaré épargné : il est la borne du nouveau) ·
     `redeclarer_les_figes` · `refiger_les_types` · `refiger_le_manque`, puis l'ancien manque figé RETIRÉ de la copie
     · `poser_la_fiche_jumelle` · `declarer_la_jumelle` · le résumé écrit dans <copie>/REPETITION_A_BLANC.json (relu par une préparation suivante :
-    une copie déjà préparée ne l'est pas deux fois). ⑦ UNITÉ — —. ⑧ POURQUOI — sens en tête. ⑨ CE QUI CLOCHE — —.
-    ⑩ EFFET — modifie la copie. ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
+    une copie déjà préparée ne l'est pas deux fois). ⑦ UNITÉ — —. ⑧ POURQUOI — sens en tête ; l'étalonnage :
+    `poser_l_etalonnage` ⑧ (décision de Jean-Luc du 13-12-2026 à 13h22, A-1472). ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — modifie la copie ; écrit le dossier d'étalonnage À CÔTÉ d'elle (`dossier_de_l_etalonnage`). ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
     if os.path.lexists(os.path.join(copie, ".git")):
         raise Impossible("%s porte .git : la répétition ne prépare qu'une copie jetable" % copie)
     marque = os.path.join(copie, MARQUE_DE_LA_PREPARATION)
     if os.path.isfile(marque):
         return json.load(open(marque, encoding="utf-8"))
     frontiere, fin = lire_la_frontiere(copie)
+    # A-1472 : AVANT toute troncature, les fichiers que lit le calibrage du juge, copiés ENTIERS à côté de la copie
+    etalonnage = poser_l_etalonnage(copie)
     # l'ANCIEN manque figé déclaré est la borne du nouveau (A-1382 ② : le programme refuse un ancien dont l'empreinte a
     # changé) : il n'est pas tronqué, il est RETIRÉ de la copie dès que le nouveau est fait (il porte des séances des
     # 30 % ; mesuré le 11-12-2026 : tronqué, il faisait refuser « ancien figé … modifié », CONTRÔLE IMPOSSIBLE)
@@ -1293,20 +1304,141 @@ def preparer_le_monde(copie, epargner=()):
     pf = declarer_la_jumelle(copie, fiche, tab)
     r = {"frontiere": frontiere, "fin_examen": fin, "coupure": coupure, "reculs_de_la_coupure": reculs,
          "pseudo_frontiere": pf, "periode": fiche["periode"], "tronques": tronques, "figes": figes,
-         "types_de_marche": case}
+         "types_de_marche": case,
+         "etalonnage_du_calibrage": {"dossier": dossier_de_l_etalonnage(copie), "fichiers": etalonnage}}
     json.dump(r, open(marque, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     return r
 
 
+# ═══════════════════════════════ L'ÉTALONNAGE DU CALIBRAGE (A-1472) ═══════════════════════════════
+
+# Le dossier d'étalonnage réservé au calibrage du juge est posé À CÔTÉ de la copie (jamais dedans : la troncature, la
+# mesure P2 et le `trouver` du juge parcourent la copie entière, et un second exemplaire d'un fichier y serait « un nom
+# qui répond deux fois ») ; son chemin est celui de la copie suivi de ce suffixe, écrit une fois.
+SUFFIXE_DE_L_ETALONNAGE = ".ETALONNAGE_DU_CALIBRAGE"
+
+
+def dossier_de_l_etalonnage(copie):
+    """Rend le chemin absolu du dossier d'étalonnage du calibrage d'une copie.
+
+    ① RÔLE — Une seule définition de l'endroit (R-708 : deux implémentations d'une même chose divergent toujours) : la
+      préparation l'écrit, le lancement gardé le désigne, la garde des lectures le reconnaît.
+    ② CONTEXTE D'APPEL — `poser_l_etalonnage`, `lancer_garde`, `garde_des_lectures`, les épreuves.
+    ③ ENTRÉE — la copie (chemin).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le chemin réel de la copie suivi de SUFFIXE_DE_L_ETALONNAGE (exemple :
+      /dev/shm/rab_epreuves_x/copie.ETALONNAGE_DU_CALIBRAGE). [rend: 1]
+    ⑥ TRAITEMENT — `os.path.realpath` puis le suffixe.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 13h22 (« 1 » après « Que ferait un expert ? », A-1472) : un
+      DOSSIER D'ÉTALONNAGE non tronqué, réservé au seul calibrage du juge. À côté de la copie et non dedans : voir le
+      commentaire de SUFFIXE_DE_L_ETALONNAGE.
+    ⑨ CE QUI CLOCHE — le dossier parent de la copie doit être inscriptible (vrai pour /tmp, /dev/shm et l'espace de
+      travail de GitHub ; non mesuré ailleurs).
+    ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return os.path.realpath(copie) + SUFFIXE_DE_L_ETALONNAGE
+
+
+def poser_l_etalonnage(copie):
+    """Copie, AVANT la troncature, les fichiers que lit le calibrage du juge dans le dossier d'étalonnage ; rend la liste
+    de leurs chemins relatifs.
+
+    ① RÔLE — Que le calibrage du juge lise, dans le monde arrêté, les fichiers ENTIERS qui l'ont fait juste (golden, son
+      témoin, tableau des 100 trades, référentiel, barème des frais, valeurs taxées, dividendes), sans les remettre dans
+      la copie que lit toute la chaîne.
+    ② CONTEXTE D'APPEL — `preparer_le_monde`, une fois, avant `tronquer_le_monde` ; les épreuves (E1, E4).
+    ③ ENTRÉE — la copie, encore entière.
+    ④ CONDITIONS D'ENTRÉE — la copie n'est pas encore tronquée (sinon on copierait le monde arrêté) ; chaque motif de
+      CONTRATS_DES_FICHIERS.FICHIERS_DE_L_ETALONNAGE_DU_JUGE (lu DANS LA COPIE) y répond par un fichier et un seul.
+    ⑤ SORTIE — UNE valeur : la liste des chemins relatifs copiés (sept au 13-12-2026). [rend: 1]
+    ⑥ TRAITEMENT — ① charger le contrat de la copie dans un processus neuf · ② effacer un dossier d'étalonnage ancien ·
+      ③ pour chaque motif : `glob` dans la copie ; zéro ou plusieurs fichiers → Impossible ; sinon copie à l'octet sous
+      le même chemin relatif dans `dossier_de_l_etalonnage(copie)`.
+    ⑦ UNITÉ — fichiers.
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 13h22 (A-1472), « avec explication autoportante totale ». Cas
+      fondateur : passage GitHub RepABT0 de 03h50 le 13-12-2026 (travail-pa2-v2, pointe 996f13862) — les 47 tranches
+      s'arrêtent sur « CALIBRAGE PAR LE JUGE SEUL : ÉCHEC ». Mesuré le même jour dans une copie arrêtée au 2018-05-14 :
+      le témoin du golden y est ENTIER (empreinte e472c09da5679ec3) ; ce sont donnees/VALEURS_TTF.csv (« FraisNonChiffrables
+      … aucune liste pour 2024 ») puis donnees/TABLE_DES_DIVIDENDES.csv (97/100 sorties) qui, tronqués avec leurs
+      années 2024-2026, empêchent le calibrage ; ces deux fichiers d'origine rendus : « OK, l'instrument est calibre ».
+      La liste vient du CONTRAT (une définition, R-708), établie par le journal du crochet d'audit. Ces séances et ces
+      lignes servent à vérifier que l'instrument calcule juste sur le jeu du golden (2024-2026) ; sauter le calibrage
+      rendrait la répétition sans valeur (instrument non vérifié).
+    ⑨ CE QUI CLOCHE — Le dossier porte, NON TRONQUÉES, les lignes des années d'examen de VALEURS_TTF.csv et de
+      TABLE_DES_DIVIDENDES.csv (c'est la décision : un dossier non tronqué). Ce qui protège les 30 % : seul le processus
+      du calibrage les lit (`garde_des_lectures`, ROUGE sinon), et le calibrage ne joue que C5-ETENDU-10 sur le jeu du
+      golden ; le jugement de la fiche, dans le même processus, lit le monde arrêté (instance à part du module des
+      positions, `JUGE_DES_STRATEGIES.module_des_positions_du_calibrage`).
+    ⑩ EFFET — écrit le dossier d'étalonnage (à côté de la copie).
+    ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
+    import glob as _glob
+    lu = subprocess.run([sys.executable, "-B", "-c", (
+        "import sys, json; sys.path.insert(0, 'programmes'); import CONTRATS_DES_FICHIERS as C\n"
+        "print(json.dumps(list(C.FICHIERS_DE_L_ETALONNAGE_DU_JUGE)))")],
+        cwd=copie, capture_output=True, text=True, timeout=DELAIS["court"])
+    if lu.returncode:
+        raise Impossible("contrat de la copie illisible (FICHIERS_DE_L_ETALONNAGE_DU_JUGE) : %s" % lu.stderr[-300:])
+    motifs = json.loads(lu.stdout.strip().splitlines()[-1])
+    d = dossier_de_l_etalonnage(copie)
+    shutil.rmtree(d, ignore_errors=True)
+    copies = []
+    for motif in motifs:
+        trouves = sorted(_glob.glob(os.path.join(copie, motif)))
+        if len(trouves) != 1:
+            raise Impossible("étalonnage du calibrage : le motif %s répond %d fois dans la copie (un seul attendu)"
+                             % (motif, len(trouves)))
+        rel = os.path.relpath(trouves[0], copie).replace(os.sep, "/")
+        os.makedirs(os.path.join(d, os.path.dirname(rel)), exist_ok=True)
+        shutil.copyfile(trouves[0], os.path.join(d, rel))
+        copies.append(rel)
+    return copies
+
+
+def processus_du_calibrage(entrees, exige=LECTEUR_EXIGE):
+    """Rend l'ensemble des pid des processus lancés par le jeu des versions, c'est-à-dire du juge de son calibrage.
+
+    ① RÔLE — Reconnaître, dans le journal du crochet, le SEUL processus autorisé à lire le dossier d'étalonnage.
+    ② CONTEXTE D'APPEL — `garde_des_lectures`.
+    ③ ENTRÉE — les entrées du journal (`lire_le_journal`), `exige` : le programme du jeu des versions (LECTEUR_EXIGE).
+    ④ CONDITIONS D'ENTRÉE — le crochet a noté DEBUT (pid, argv, orig) et LANCE (pid du lanceur, arguments).
+    ⑤ SORTIE — UNE valeur : un ensemble d'entiers (vide si aucun). [rend: 1]
+    ⑥ TRAITEMENT — ① les pid des processus dont la commande nomme `exige` · ② les commandes qu'ils ont LANCÉES
+      (lignes LANCE de ces pid) · ③ les processus dont la ligne DEBUT porte l'une de ces commandes (« orig », la ligne
+      de commande réelle de Python, comparée sans son premier élément, l'exécutable).
+    ⑦ UNITÉ — pid.
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 13h22 (A-1472) : le dossier est réservé au SEUL calibrage. La
+      PROPRIÉTÉ de l'appel, et non un nom de fichier : JOUER_LES_VERSIONS ne lance qu'UN processus, le juge de
+      `calibrer_par_le_juge` (un seul `subprocess.run` dans programmes/JOUER_LES_VERSIONS.py, relevé le 13-12-2026) ;
+      c'est aussi le seul à qui il transmet la variable d'étalonnage (CONTRATS.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE).
+    ⑨ CE QUI CLOCHE — ① Si JOUER lance un jour un second processus, il serait reconnu lui aussi comme calibrage :
+      limite consignée au BACKLOG (A-1472). ② Un petit-enfant du juge n'est pas reconnu (il serait ROUGE
+      s'il lisait le dossier : la règle la plus stricte).
+    ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    jeu = {e.get("pid") for e in entrees if e.get("e") == "DEBUT" and exige in " ".join(e.get("argv") or [])}
+    lancees = [tuple(e.get("a") or [])[1:] for e in entrees if e.get("e") == "LANCE" and e.get("pid") in jeu]
+    return {e.get("pid") for e in entrees if e.get("e") == "DEBUT" and e.get("pid") not in jeu
+            and tuple(e.get("orig") or [])[1:] in lancees and tuple(e.get("orig") or [])[1:]}
+
+
 # ═══════════════════════════════ LES GARDES ═══════════════════════════════
 
-def environnement_garde(journal):
-    """Rend l'environnement d'un lancement gardé : le crochet en tête de PYTHONPATH, le journal nommé.
+def environnement_garde(journal, etalonnage=None, variables=None):
+    """Rend l'environnement d'un lancement gardé : le crochet en tête de PYTHONPATH, le journal nommé, et le dossier
+    d'étalonnage du calibrage désigné s'il est donné.
 
-    ① RÔLE — Poser le crochet sous le nom « sitecustomize ». ② CONTEXTE D'APPEL — `lancer_garde`. ③ ENTRÉE — le
-    chemin du journal. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1] ⑥ TRAITEMENT —
-    un dossier temporaire à côté du journal, le crochet y est copié sous « sitecustomize.py ». ⑦ UNITÉ — —.
-    ⑧ POURQUOI — `site` importe le premier sitecustomize de sys.path. ⑨ CE QUI CLOCHE — en-tête du crochet ⑨.
+    ① RÔLE — Poser le crochet sous le nom « sitecustomize » ; désigner l'étalon du calibrage (A-1472).
+    ② CONTEXTE D'APPEL — `lancer_garde`. ③ ENTRÉE — le chemin du journal ; `etalonnage` : le dossier d'étalonnage du
+    calibrage, ou None ; `variables` : le couple (VARIABLE_D_ETALONNAGE, VARIABLE_D_ETALONNAGE_DU_CALIBRAGE) lu dans le
+    contrat de la copie (`variables_d_etalonnage`), exigé avec `etalonnage`. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1] ⑥ TRAITEMENT —
+    un dossier temporaire à côté du journal, le crochet y est copié sous « sitecustomize.py » ; avec `etalonnage`, la
+    variable CONTRATS.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE (« ETALONNAGE_DU_CALIBRAGE_PAR_LE_JUGE ») le désigne, et
+    CONTRATS.VARIABLE_D_ETALONNAGE (« ETALONNAGE_DU_DEPOT ») est ÔTÉE de l'environnement. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — `site` importe le premier sitecustomize de sys.path. L'étalon : décision de Jean-Luc du 13-12-2026 à
+    13h22 (A-1472) — un dossier réservé au SEUL calibrage ; la variable posée ici n'est lue que par
+    `JOUER_LES_VERSIONS.calibrer_par_le_juge`, qui la transmet sous le nom ETALONNAGE_DU_DEPOT au seul juge qu'il lance
+    (poser ETALONNAGE_DU_DEPOT pour toute la chaîne l'aurait donnée à tout programme qui la lit). ⑨ CE QUI CLOCHE — en-tête du crochet ⑨.
     ⑩ EFFET — écrit un dossier. ⑪ TERMINAISON — rend la main. [sort: non]"""
     d = os.path.join(os.path.dirname(journal), "crochet")
     os.makedirs(d, exist_ok=True)
@@ -1314,7 +1446,30 @@ def environnement_garde(journal):
     env = dict(os.environ)
     env["PYTHONPATH"] = d + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env[VARIABLE_DU_JOURNAL] = journal
+    if etalonnage is not None:
+        var_depot, var_calibrage = variables
+        env.pop(var_depot, None)
+        env[var_calibrage] = etalonnage
     return env
+
+
+def variables_d_etalonnage(copie):
+    """Rend (VARIABLE_D_ETALONNAGE, VARIABLE_D_ETALONNAGE_DU_CALIBRAGE) lus dans le contrat de la copie.
+
+    ① RÔLE — Les noms des deux variables d'environnement de l'étalonnage, jamais recopiés (R-708 : deux écritures
+      d'une même chose divergent toujours). ② CONTEXTE D'APPEL — `lancer_garde`, quand la copie a un dossier
+      d'étalonnage. ③ ENTRÉE — la copie. ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py de la copie se
+      charge. ⑤ SORTIE — DEUX valeurs : deux textes (« ETALONNAGE_DU_DEPOT », « ETALONNAGE_DU_CALIBRAGE_PAR_LE_JUGE »
+      au 13-12-2026). [rend: 2] ⑥ TRAITEMENT — chargement du fichier par son chemin, sous un nom à part (aucun conflit
+      avec un contrat d'une autre racine déjà importé). ⑦ UNITÉ — —. ⑧ POURQUOI — décision de Jean-Luc du 13-12-2026 à
+      13h22 (A-1472) : `environnement_garde` ⑧. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — exécute le contrat (des définitions).
+    ⑪ TERMINAISON — rend la main, ou lève ce que le chargement lève. [sort: non]"""
+    import importlib.util as _iu
+    sp = _iu.spec_from_file_location("_contrat_de_l_etalonnage",
+                                     os.path.join(copie, "programmes", "CONTRATS_DES_FICHIERS.py"))
+    m = _iu.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m.VARIABLE_D_ETALONNAGE, m.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE
 
 
 def lire_le_journal(journal):
@@ -1396,12 +1551,13 @@ def dates_lues(chemin, debut, fin):
     return m[0], m[1], lire_le_contenu(chemin)[0], m[2]
 
 
-def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
+def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE, reserver_l_etalonnage=True):
     """Juge le journal : rend (état, lignes), état ∈ {"VERT", "ROUGE", "IMPOSSIBLE"}.
 
     ① RÔLE — LA preuve qu'aucune séance des années d'examen n'a été lue. ② CONTEXTE D'APPEL — `tranche`, `mesurer`,
     les épreuves. ③ ENTRÉE — les entrées du journal, la copie, la frontière, la fin des années d'examen, `exige` : le
-    programme dont une ligne DEBUT est exigée (LECTEUR_EXIGE par défaut ; les mesures exigent ce programme-ci).
+    programme dont une ligne DEBUT est exigée (LECTEUR_EXIGE par défaut ; les mesures exigent ce programme-ci),
+    `reserver_l_etalonnage` : vrai toujours, faux SEULEMENT pour le sabotage E3s (la restriction au calibrage retirée).
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : l'état et les lignes d'explication. [rend: 2]
     ⑥ TRAITEMENT — ① aucune ligne DEBUT d'un processus dont la commande nomme LECTEUR_EXIGE → IMPOSSIBLE (le crochet
     n'a pas tourné là où les cours se lisent) · ② une ligne LANCE d'un Python avec un drapeau de DRAPEAUX_AVEUGLES →
@@ -1411,9 +1567,17 @@ def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
     (`dates_lues`, la propriété de la troncature : une entrée à une date ≥ frontière) → ROUGE ; les entrées à
     INTERVALLE dont une borne est ≥ frontière sont tolérées et DÉCLARÉES, fichier par fichier, sur une ligne qui
     commence par « INTERVALLES TOLÉRÉS » (A-1414), avec leur nature ; un tableau toléré qui n'est pas une table de
-    composition (`est_une_table_de_composition`) → ROUGE (PA2-1, Jean-Luc, 13-12-2026, 01h18) · ④ sinon VERT, avec les comptes (PA-2 bis, 11-12-2026).
-    ⑦ UNITÉ — fichiers. ⑧ POURQUOI — sens en tête. ⑨ CE QUI CLOCHE — en-tête ⑨ ④ ; un CSV ouvert puis effacé n'est
-    plus jugeable : il est compté ROUGE (« disparu »). ⑩ EFFET — lit les CSV notés. ⑪ TERMINAISON — rend la main.
+    composition (`est_une_table_de_composition`) → ROUGE (PA2-1, Jean-Luc, 13-12-2026, 01h18) · ③bis (A-1472) un fichier
+    lu sous le DOSSIER D'ÉTALONNAGE du calibrage (`dossier_de_l_etalonnage`) : lu par un processus du calibrage
+    (`processus_du_calibrage`) → toléré et NOMMÉ sur une ligne qui commence par « ÉTALONNAGE DU CALIBRAGE » ; lu par
+    tout autre processus → ROUGE ; il n'est pas jugé par ses dates (il est, par décision, non tronqué) · ④ sinon VERT,
+    avec les comptes (PA-2 bis, 11-12-2026).
+    ⑦ UNITÉ — fichiers. ⑧ POURQUOI — sens en tête. Le ③bis : décision de Jean-Luc du 13-12-2026 à 13h22 (« 1 » après
+    « Que ferait un expert ? », A-1472) — un dossier d'étalonnage non tronqué, RÉSERVÉ au seul calibrage du juge ;
+    « lecture de ce dossier par un autre processus que le calibrage → ROUGE ; lecture par le calibrage → nommée ». Cas
+    fondateur : passage GitHub RepABT0 de 03h50 le 13-12-2026, calibrage en échec (VALEURS_TTF.csv et
+    TABLE_DES_DIVIDENDES.csv tronqués de leurs années 2024-2026). ⑨ CE QUI CLOCHE — en-tête ⑨ ④ ; un CSV ouvert puis
+    effacé n'est plus jugeable : il est compté ROUGE (« disparu ») ; `processus_du_calibrage` ⑨. ⑩ EFFET — lit les CSV notés. ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     copie = os.path.realpath(copie)
     debuts = [e for e in entrees if e.get("e") == "DEBUT"]
@@ -1431,11 +1595,30 @@ def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
     # extension ; seul le code (programmes Python, bibliothèques) est laissé
     # une ouverture en ÉCRITURE seule (mode sans « r » ni « + », par exemple un fichier « .en_cours » renommé ensuite)
     # n'est pas une lecture ; le mode est noté par le crochet (« m »)
-    vus = sorted({e["p"] for e in entrees if e.get("e") == "OUVRE" and not est_du_code(str(e.get("p", "")))
-                  and not (isinstance(e.get("m"), str) and "r" not in e["m"] and "+" not in e["m"])})
+    lecteurs = {}
+    for e in entrees:
+        if (e.get("e") == "OUVRE" and not est_du_code(str(e.get("p", "")))
+                and not (isinstance(e.get("m"), str) and "r" not in e["m"] and "+" not in e["m"])):
+            lecteurs.setdefault(e["p"], set()).add(e.get("pid"))
+    vus = sorted(lecteurs)
     dates, sans, formes, systeme, tolere = 0, 0, {}, 0, {}
+    # A-1472 (décision de Jean-Luc du 13-12-2026 à 13h22) : le dossier d'étalonnage du calibrage, réservé au juge que
+    # lance le jeu des versions ; lu par lui : nommé ; lu par un autre : ROUGE
+    etal = dossier_de_l_etalonnage(copie)
+    calibrage = processus_du_calibrage(entrees, exige)
+    lus_par_le_calibrage = []
     for p in vus:
         reel = os.path.realpath(p)
+        if reel.startswith(etal + os.sep):
+            autres = lecteurs[p] - calibrage
+            if autres and reserver_l_etalonnage:
+                argv = {a for e in entrees if e.get("e") == "DEBUT" and e.get("pid") in autres
+                        for a in [" ".join((e.get("argv") or [])[:2])]}
+                rouges.append("dossier d'étalonnage du calibrage lu par un AUTRE processus que le calibrage (A-1472) : "
+                              "%s, par %s" % (os.path.relpath(reel, etal), " | ".join(sorted(argv)) or autres))
+            else:
+                lus_par_le_calibrage.append(os.path.relpath(reel, etal))
+            continue
         dedans = reel == copie or reel.startswith(copie + os.sep)
         # PA-2 bis (11-12-2026, défaut 3) : hors de la copie, TOUTE lecture qui n'est ni du code ni de l'installation
         # de Python ou du système (`est_du_systeme`) est ROUGE, quel que soit son nom (« .csv », « .parquet »,
@@ -1475,6 +1658,8 @@ def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
                           % (m[2], m[0], FUITE, frontiere, fin, os.path.relpath(reel, copie)))
     lignes_t = ["INTERVALLES TOLÉRÉS (A-1414, R-770 : composition et noms futurs connus du monde arrêté) — tableaux "
                 "réellement lus : %s" % (" · ".join("%s %s" % x for x in sorted(tolere.items())) or "aucun")]
+    lignes_t.append("ÉTALONNAGE DU CALIBRAGE (A-1472) — fichiers du dossier réservé lus par le calibrage seul : %s"
+                    % (" · ".join(sorted(lus_par_le_calibrage)) or "aucun"))
     lignes = ["%d processus Python notés · %d fichiers non-code distincts lus (%d datés %s, %d sans date, %d de "
               "l'installation de Python ou du système) · années d'examen %s..%s"
               % (len(debuts), len(vus), dates, formes, sans, systeme, frontiere, fin)]
@@ -1527,11 +1712,13 @@ def lancer_garde(copie, journal, args, delai):
     ① RÔLE — Le seul lancement gardé. ② CONTEXTE D'APPEL — `tranche`, `mesurer`. ③ ENTRÉE — la copie (dossier de
     lancement), le journal, les arguments après « python3 -B », le délai. ④ CONDITIONS D'ENTRÉE — —.
     ⑤ SORTIE — DEUX valeurs : le code (124 au délai) et la sortie entière. [rend: 2] ⑥ TRAITEMENT — subprocess.run
-    avec `environnement_garde`. ⑦ UNITÉ — secondes. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui du
-    programme. ⑪ TERMINAISON — bornée. [sort: non]"""
+    avec `environnement_garde` ; le dossier d'étalonnage de la copie (`dossier_de_l_etalonnage`) y est désigné s'il
+    existe (A-1472). ⑦ UNITÉ — secondes. ⑧ POURQUOI — l'étalon : `environnement_garde` ⑧ (décision de Jean-Luc du
+    13-12-2026 à 13h22). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui du programme. ⑪ TERMINAISON — bornée. [sort: non]"""
+    etal = dossier_de_l_etalonnage(copie) if os.path.isdir(dossier_de_l_etalonnage(copie)) else None
     try:
         p = subprocess.run([sys.executable, "-B"] + list(args), cwd=copie, capture_output=True, text=True,
-                           timeout=delai, env=environnement_garde(journal))
+                           timeout=delai, env=environnement_garde(journal, etal, etal and variables_d_etalonnage(copie)))
     except subprocess.TimeoutExpired as e:
         return 124, "%s%s\nDÉLAI DE %d s DÉPASSÉ" % (e.stdout or "", e.stderr or "", delai)
     return p.returncode, p.stdout + p.stderr
@@ -1824,7 +2011,11 @@ def epreuves(racine):
     · S23 (PA2-1, Jean-Luc, 13-12-2026, 01h18) table de composition lue nommée et VERTE, S23r tableau de résultats à
     intervalles lu (vraies lignes d'IND-001) ROUGE, S23s règle de nature retirée → VERT (S23r mord)
     · S22 l'avertissement A-1399 suit l'état de la garde · P6 le manque figé refait a la même empreinte sans
-    « horodatage », P6s une séance retirée la change.
+    « horodatage », P6s une séance retirée la change. A-1472 (décision de Jean-Luc du 13-12-2026 à 13h22, l'étalonnage
+    réservé au seul calibrage) : E1 le dossier d'étalonnage porte les fichiers du contrat à l'octet, une vraie ligne 2024
+    de VALEURS_TTF.csv y est et n'est plus dans la copie · E2 (a) le VRAI `calibrer_par_le_juge` passe dans le monde
+    arrêté, aucune lecture de l'étalon rouge, l'étalon NOMMÉ (les autres rouges de la garde affichés) · E3 (b) l'étalon lu par un autre processus → ROUGE, E3s (c) restriction
+    retirée → VERT (E3 mord) · E4 (d) étalon tronqué → le calibrage échoue (E2 mord).
     ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : un jeu d'épreuves se sabote contre sa propre correction. ⑨ CE QUI
     CLOCHE — le lecteur gardé de G1 et S1-S5 est un petit programme qui porte le NOM de LECTEUR_EXIGE (sinon la garde
     rend IMPOSSIBLE) ; JOUER lui-même est gardé dans « tranche ». ⑩ EFFET — dossier temporaire effacé.
@@ -1858,7 +2049,7 @@ def epreuves(racine):
                                  "['-c', 'open(%r).read()' % sys.argv[1]])\n"
                                  "    else: open(p, encoding='utf-8').read()\n")
 
-        def juger(fichiers, env=True, drapeaux=(), tout=False):
+        def juger(fichiers, env=True, drapeaux=(), tout=False, **garde):
             """Lance le lecteur gardé et juge. ① RÔLE — un jeu court gardé. ② CONTEXTE D'APPEL — `epreuves`.
             ③ ENTRÉE — fichiers lus, garde posée ou non, drapeaux d'un enfant, `tout` : rendre aussi les lignes.
             ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : l'état, ou le couple (état, lignes) si `tout`. [rend: 1] ⑥ TRAITEMENT — `lancer_garde` ou lancement nu ;
@@ -1870,7 +2061,7 @@ def epreuves(racine):
                 lancer_garde(copie, j, args, DELAIS["court"])
             else:
                 subprocess.run([sys.executable, "-B"] + args, cwd=copie, capture_output=True, timeout=60)
-            g = garde_des_lectures(lire_le_journal(j), copie, f, fin)
+            g = garde_des_lectures(lire_le_journal(j), copie, f, fin, **garde)
             return g if tout else g[0]
 
         # ═══ PA-2 bis (superviseur R-759 du 11-12-2026, « RUSTINE, À REPRENDRE ») : les cinq sabotages demandés ═══
@@ -2173,6 +2364,88 @@ def epreuves(racine):
         t_copie = os.path.join(copie, P.COURS_DES_VINGT_ANS)
         decl = os.path.join(copie, "donnees", "DECLARATIONS_DATEES.csv")
         attendre("G1 lecture gardée du témoin tronqué et des déclarations", juger([t_copie, decl]), "VERT")
+        # ═══ A-1472 (décision de Jean-Luc du 13-12-2026 à 13h22) : L'ÉTALONNAGE RÉSERVÉ AU SEUL CALIBRAGE ═══
+        # E1 le dossier porte les fichiers du contrat, ENTIERS : R-732, une vraie ligne 2024 de donnees/VALEURS_TTF.csv
+        # y est, et n'est plus dans la copie arrêtée (c'est la cause de l'échec du passage de 03h50)
+        etal = dossier_de_l_etalonnage(copie)
+        ttf = "donnees/VALEURS_TTF.csv"
+        l_2024 = next(l for l in open(os.path.join(racine, ttf), encoding="utf-8") if l.startswith("2024,"))
+        attendre("E1 étalonnage : fichiers du contrat copiés entiers, vraie ligne TTF 2024 dans l'étalon et hors de la copie",
+                 (all(open(os.path.join(etal, x), "rb").read() == open(os.path.join(racine, x), "rb").read()
+                      for x in r["etalonnage_du_calibrage"]["fichiers"]),
+                  l_2024 in open(os.path.join(etal, ttf), encoding="utf-8").read(),
+                  l_2024 in open(os.path.join(copie, ttf), encoding="utf-8").read()),
+                 (True, True, False), " · ".join(r["etalonnage_du_calibrage"]["fichiers"]))
+        # E2 (a) le VRAI calibrage (JOUER_LES_VERSIONS.calibrer_par_le_juge, le vrai juge) passe dans le monde arrêté,
+        # sous la garde, l'étalon désigné par `lancer_garde` ; garde VERTE et l'étalon NOMMÉ ; le lanceur porte le nom
+        # du jeu des versions (LECTEUR_EXIGE) pour que la garde reconnaisse son enfant comme le calibrage
+        d_cal = tempfile.mkdtemp(dir=base)
+        pilote = os.path.join(d_cal, LECTEUR_EXIGE)
+        open(pilote, "w").write(
+            "import importlib.util, os, sys\n"
+            "sys.path.insert(0, os.path.join(os.getcwd(), 'programmes'))\n"
+            "sp = importlib.util.spec_from_file_location('J_reel', os.path.join('programmes', %r))\n"
+            "J = importlib.util.module_from_spec(sp); sp.loader.exec_module(J)\n"
+            "_run = J.subprocess.run\n"
+            "def _tee(*a, **k):\n"
+            "    p = _run(*a, **k)\n"
+            "    print('\\n'.join(l for l in (p.stdout + p.stderr).splitlines() if 'calibr' in l or 'ARRET' in l "
+            "or 'Error' in l or 'REFUS' in l))\n"
+            "    return p\n"
+            "J.subprocess.run = _tee\n"
+            "ok, ligne = J.calibrer_par_le_juge(os.getcwd(), sys.argv[1], sys.argv[2], partie=(sys.argv[3], sys.argv[3]))\n"
+            "print('CALIBRAGE PAR LE JUGE SEUL :', 'OK' if ok else 'ECHEC', ligne)\n" % LECTEUR_EXIGE)
+
+        def calibrer_sous_garde():
+            """Lance le vrai calibrage de JOUER sous la garde ; rend (calibré ?, état de la garde, lignes, sortie).
+            ① RÔLE — E2 et E4. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — copie préparée.
+            ⑤ SORTIE — QUATRE valeurs. [rend: 4] ⑥ TRAITEMENT — `lancer_garde` du pilote (fiche jumelle, témoin des
+            vingt ans de la copie, partie de réglage close à la pseudo-frontière), `garde_des_lectures`. ⑦ UNITÉ — —.
+            ⑧ POURQUOI — A-1472 : prouver sur le VRAI juge que l'étalon rend le calibrage, et que la garde le voit.
+            ⑨ CE QUI CLOCHE — la partie de réglage est choisie par l'épreuve, pas calculée par JOUER : le 31 décembre
+            de la deuxième année avant la pseudo-frontière (2010-12-31 pour 2012-11-02), sous la bande que le juge
+            refuse (MESURÉ le 13-12-2026 : « 2012-11-02,2012-11-02 » → « PARTIE DE RÉGLAGE REFUSÉE … s'arrête au
+            2012-10-03 », code 1 ; « 2010-12-31,2010-12-31 » → code 0) ; le calibrage n'en dépend pas (il rejoue
+            C5-ETENDU-10 sur le jeu du golden). Le pilote affiche les lignes du juge qui parlent du calibrage.
+            ⑩ EFFET — lance le juge (qui n'écrit rien). ⑪ TERMINAISON — bornée (DELAIS « court »). [sort: non]"""
+            j = os.path.join(tempfile.mkdtemp(dir=base), "journal.jsonl")
+            code, dit = lancer_garde(copie, j, [pilote, SID, P.COURS_DES_VINGT_ANS, "%d-12-31" % (int(pf[:4]) - 2)],
+                                     DELAIS["court"])
+            e, l = garde_des_lectures(lire_le_journal(j), copie, f, fin)
+            return "CALIBRAGE PAR LE JUGE SEUL : OK" in dit, e, l, dit
+
+        ok_cal, e_cal, l_cal, dit_cal = calibrer_sous_garde()
+        nomme = next((x for x in l_cal if x.startswith("ÉTALONNAGE DU CALIBRAGE")), "")
+        # les lignes ROUGES de la garde (après le compte et les deux lignes de déclaration) ; celles qui touchent le
+        # dossier d'étalonnage doivent être ZÉRO. Une autre cause rouge (MESURÉE le 13-12-2026 : donnees/BAREME_FRAIS.csv
+        # du monde arrêté, lu par le jugement de la fiche, « PAS une table de composition », règle PA2-1 d'A-1469 — déjà
+        # rouge au passage RepABT0 de 03h50) n'est pas l'objet d'E2 : elle est AFFICHÉE, jamais cachée
+        rouges_cal = [x for x in l_cal[3:]]
+        attendre("E2 (a) le vrai calibrage passe dans le monde arrêté ; aucune lecture de l'étalon ROUGE ; VALEURS_TTF "
+                 "et dividendes de l'étalon NOMMÉS",
+                 (ok_cal, [x for x in rouges_cal if "étalonnage" in x],
+                  "VALEURS_TTF.csv" in nomme and "TABLE_DES_DIVIDENDES.csv" in nomme),
+                 (True, [], True), "garde %s ; autres rouges : %s | %s | JUGE : %s"
+                 % (e_cal, " ; ".join(rouges_cal) or "aucun", nomme,
+                    " / ".join(x.strip() for x in dit_cal.splitlines() if x.strip())[-500:]))
+        # E3 (b) un AUTRE processus (le jeu des versions lui-même, pas son enfant) lit le dossier → ROUGE ;
+        # E3s (c) sabotage : la restriction au calibrage retirée → la même lecture passe VERTE (E3 mord)
+        lu_ailleurs = os.path.join(etal, ttf)
+        attendre("E3 (b) le dossier d'étalonnage lu par un autre processus que le calibrage : ROUGE",
+                 juger([lu_ailleurs]), "ROUGE")
+        attendre("E3s (c) sabotage : restriction au calibrage retirée → la même lecture passe VERTE (E3 mord)",
+                 juger([lu_ailleurs], reserver_l_etalonnage=False), "VERT")
+        # E4 (d) sabotage : l'étalon TRONQUÉ comme le monde arrêté → le calibrage échoue (E2 mord) ; l'étalon est remis
+        sauve = etal + ".SAUVE"
+        shutil.copytree(etal, sauve)
+        try:
+            tronquer_le_monde(etal, cp, fin)
+            ok_s, _e, _l, dit_s = calibrer_sous_garde()
+        finally:
+            shutil.rmtree(etal, ignore_errors=True)
+            os.rename(sauve, etal)
+        attendre("E4 (d) sabotage : étalon tronqué → le calibrage échoue (E2 mord)", ok_s, False,
+                 " / ".join(x.strip() for x in dit_s.splitlines() if x.strip())[-500:])
         attendre("S1 lecture du vrai témoin (hors de la copie)", juger([os.path.join(racine, P.COURS_DES_VINGT_ANS)]),
                  "ROUGE")
         for nom, rel in (("S2 indice tel qu'au dépôt, posé dans la copie et lu", "donnees/sources_indice/INDICE_CAC40.csv"),
