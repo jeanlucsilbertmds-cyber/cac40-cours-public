@@ -1794,6 +1794,8 @@ def calibrer_par_le_juge(base, ident, cours=None, essai=False, partie=None):
       lues privées de la marque · `partie` : (dernière séance lue, fin des achats) de la partie de réglage, passées au
       juge par CONTRATS.OPTION_DE_LA_PARTIE_DE_REGLAGE (27-11-2026, A-1078) : le juge coupe les cours, joue la fiche
       jusqu'à la fin donnée et NE JUGE PAS ; None : l'appel d'avant (plus aucun appelant de ce fichier).
+      L'environnement : la variable CONTRATS.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE (« ETALONNAGE_DU_CALIBRAGE_PAR_LE_JUGE »,
+      A-1472), si elle est posée, désigne un dossier d'étalonnage réservé au calibrage.
     ④ CONDITIONS D'ENTRÉE — Le juge est dans `programmes/` sous la racine.
     ⑤ SORTIE — DEUX valeurs : vrai si le juge est calibré et rend 0 ; la ligne de
       résultat qu'il affiche pour la fiche, ou None.
@@ -1802,12 +1804,21 @@ def calibrer_par_le_juge(base, ident, cours=None, essai=False, partie=None):
       la ligne qu'il affiche soit jouée sur les mêmes cours que ce programme · ② exiger le code 0, la
       phrase « calibrage sur le TEMOIN du golden » et la phrase « OK, l'instrument
       est calibre » · ③ relever la ligne
-      « N operations . X % de reussite . G EUR ».
+      « N operations . X % de reussite . G EUR ». L'environnement du juge : celui de ce programme, sauf que
+      VARIABLE_D_ETALONNAGE_DU_CALIBRAGE, si elle est posée, y devient CONTRATS.VARIABLE_D_ETALONNAGE
+      (« ETALONNAGE_DU_DEPOT », A-952), que le juge lit pour son seul calibrage ; absente, l'environnement est
+      transmis tel quel, à l'octet comme avant le 13-12-2026.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le calibrage du juge compare au tableau des 100 opérations de
       référence, sur le témoin du golden. Le refaire ici serait une seconde
       écriture (R-708). Le témoin est exigé : sans lui, le juge ne compare plus
-      que le nombre d'opérations et se dit quand même calibré (défaut N2).
+      que le nombre d'opérations et se dit quand même calibré (défaut N2). La transmission de l'étalonnage :
+      décision de Jean-Luc du 13-12-2026 à 13h22 (« 1 » après « Que ferait un expert ? », A-1472) — un DOSSIER
+      D'ÉTALONNAGE non tronqué, réservé au seul calibrage du juge. Cas mesuré : passage GitHub RepABT0 de 03h50 le
+      13-12-2026 (pointe 996f13862) : les 47 tranches de la répétition à blanc s'arrêtent sur « CALIBRAGE PAR LE
+      JUGE SEUL : ÉCHEC », car le monde arrêté au 2018-05-14 a perdu les listes 2024 de VALEURS_TTF.csv
+      (« FraisNonChiffrables ») et les dividendes 2024-2026 (97/100 sorties). Poser ETALONNAGE_DU_DEPOT pour toute la
+      chaîne l'aurait donné à tout programme qui la lit ; ici, seul ce processus-là la reçoit.
     ⑨ CE QUI CLOCHE — Ce calibrage ne porte que sur les réglages de la fiche ; les
       autres réglages sont protégés par le témoin de résultats (voir `main`).
       Dépend du texte affiché par le juge : s'il change sa phrase,
@@ -1826,7 +1837,12 @@ def calibrer_par_le_juge(base, ident, cours=None, essai=False, partie=None):
     if partie is not None:   # la partie de réglage seule (A-1078) : rien de la bande ni des 30 % n'est lu ni affiché
         import CONTRATS_DES_FICHIERS as _CP
         commande.append("%s%s,%s" % (_CP.OPTION_DE_LA_PARTIE_DE_REGLAGE, partie[0], partie[1]))
-    p = subprocess.run(commande, capture_output=True, text=True)
+    import CONTRATS_DES_FICHIERS as _CEt
+    env = None   # sans la variable du calibrage : l'environnement transmis tel quel, le comportement d'avant
+    if _CEt.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE in os.environ:   # A-1472 : l'étalon réservé au seul calibrage
+        env = dict(os.environ)
+        env[_CEt.VARIABLE_D_ETALONNAGE] = env.pop(_CEt.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE)
+    p = subprocess.run(commande, capture_output=True, text=True, env=env)
     sortie = p.stdout + p.stderr
     if essai:   # la marque de chaque ligne du juge (A-863) ôtée pour lire sa ligne de résultat comme d'habitude
         sortie = "".join(l[len(_CE.STATUT_D_ESSAI + " · "):] if l.startswith(_CE.STATUT_D_ESSAI + " · ") else l

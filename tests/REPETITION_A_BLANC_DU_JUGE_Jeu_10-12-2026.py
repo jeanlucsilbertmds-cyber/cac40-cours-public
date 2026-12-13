@@ -8,16 +8,29 @@ expert ? ») : avant le premier verdict réel, « la TAILLE RÉELLE » (point �
 d'une vraie stratégie (environ 2 450 versions pour IND-001, plus de 30 groupes d'ONC, A-1173) ; « on fait donc une
 RÉPÉTITION À BLANC sur les seuls 70 % d'IND-001 (vraies versions, vrai N, aucun regard sur les 30 %) ». Les 30 % ne se
 regardent qu'UNE fois : les lire ici serait une faute irréversible.
-LA MÉTHODE : un MONDE ARRÊTÉ À LA FRONTIÈRE. Dans une copie jetable, toute ligne datée du premier jour d'examen
-d'IND-001-RETEST ou après est retirée de tout fichier CSV à colonne « date » (cours, indice, types de marché,
-calendrier…). Une fiche JUMELLE (« RAB-IND-001-RETEST » : la dernière ligne d'IND-001-RETEST, même signal, même tableau
+LA MÉTHODE : un MONDE ARRÊTÉ À LA FRONTIÈRE. Dans une copie jetable, deux classes d'entrées (A-1414, décision de
+Jean-Luc du 11-12-2026 à 20h43) : une entrée à UNE date (une séance, un dividende, une opération, une division) est
+retirée de TOUT fichier non-code qui touche les années d'examen, quel que soit son nom, son format ou le nom de sa
+colonne, si sa première date est de la coupure ou après, ou si elle porte une date des années d'examen
+(`date_d_une_valeur`, `a_retirer`, `retraits_d_un_fichier`) ; une entrée à INTERVALLE (un tableau qui a une colonne de
+début ET une colonne de fin : identités, passages dans le CAC, causes de trous, droits, `rangs_des_bornes`) reste
+INTACTE — le monde arrêté connaît la composition et les noms futurs, pas un cours, un dividende ni une opération des
+années d'examen. Aucune valeur n'est jamais vidée. Un binaire, qu'on ne sait pas juger, est retiré de la copie. Une fiche JUMELLE (« RAB-IND-001-RETEST » : la dernière ligne d'IND-001-RETEST, même signal, même tableau
 validé de 3 150 versions) déclare la période 2000-01-03 → veille de la frontière. La VRAIE moulinette la découpe
 elle-même en un PSEUDO-APPRENTISSAGE (70 % des 70 %) et un PSEUDO-EXAMEN (le reste), et le juge s'exerce à sa vraie
 taille sans qu'aucune séance des 30 % réels existe sur la machine jouée.
+L'ÉTALONNAGE DU CALIBRAGE (A-1472, décision de Jean-Luc du 13-12-2026 à 13h22, « 1 » après « Que ferait un expert ? ») :
+le juge se calibre en rejouant C5-ETENDU-10 sur le jeu du golden (2024-2026). Le passage GitHub RepABT0 de 03h50 le
+13-12-2026 a échoué là (« CALIBRAGE PAR LE JUGE SEUL : ÉCHEC ») : le monde arrêté avait perdu les listes 2024 de
+VALEURS_TTF.csv et les dividendes 2024-2026 (mesuré : FraisNonChiffrables 2024, puis 97/100 sorties). Avant toute
+troncature, les fichiers que lit le calibrage (CONTRATS.FICHIERS_DE_L_ETALONNAGE_DU_JUGE) sont copiés ENTIERS dans un
+dossier À CÔTÉ de la copie ; seul le juge lancé par `calibrer_par_le_juge` reçoit sa désignation, et la garde rougit si
+un autre processus le lit.
 LA PREUVE : un crochet d'audit (tests/outils/GARDE_DES_LECTURES_sitecustomize.py) note tout fichier ouvert par chaque
-processus Python de la chaîne ; la GARDE DES LECTURES rougit si un CSV lu porte une date ≥ frontière, si un CSV est lu
-hors de la copie, ou si un processus Python est lancé hors d'atteinte du crochet (-I, -E, -S) ; elle rend CONTRÔLE
-IMPOSSIBLE si le processus JOUER_LES_VERSIONS n'a rien noté. La GARDE DES PRODUITS rougit si une date des produits
+processus Python de la chaîne ; la GARDE DES LECTURES rougit si un fichier lu porte une entrée à une date que la
+troncature aurait retirée (même fonction), si un fichier lu est injugeable, si une donnée est lue hors de la copie, ou si un processus Python est lancé hors d'atteinte du crochet (-I, -E, -S) ; elle rend CONTRÔLE
+IMPOSSIBLE si le processus JOUER_LES_VERSIONS n'a rien noté ; elle DÉCLARE, fichier par fichier, les intervalles
+tolérés dont une borne tombe à la frontière ou après. La GARDE DES PRODUITS rougit si une date des produits
 dépasse la frontière, ou si une série dépasse la pseudo-frontière.
 
 USAGE
@@ -65,6 +78,9 @@ USAGE
   celles retenues au tri (③) ; le juge de la chaîne (④), J1PREP et la porte (regard unique) ne sont pas joués.
   ③ k se compte avec un registre des essais VIDE (aucune autre stratégie jugée : le cas du 10-12-2026). ④ La garde
   des lectures juge le contenu d'un CSV À LA FIN du jeu : un fichier lu puis réécrit est jugé sur sa forme finale.
+  ⑤ LE MONDE ARRÊTÉ CONNAÎT LES INTERVALLES (A-1414, limite écrite dans R-770) : qu'une société entrera dans le CAC
+  après la coupure, ou changera de nom, reste lisible ; elle ne peut ni acheter ni vendre dans les années d'examen,
+  aucun cours n'y existant. Chaque sortie le dit (`avertissement_a_1399`).
 ⑩ EFFET — Modifie <copie> (tranche) ; écrit sous un dossier temporaire (mesurer, --saboter), effacé à la fin.
 ⑪ TERMINAISON — Chaque programme lancé est borné (DELAIS). Rend la main. [sort: oui — code]
 """
@@ -107,6 +123,9 @@ DRAPEAUX_AVEUGLES = ("-I", "-E", "-S")
 # la coupure du monde arrêté recule au plus ce nombre de fois (une opération sur titre au facteur non mesurable par
 # tour, `operations_sans_facteur`) ; au-delà : CONTRÔLE IMPOSSIBLE plutôt qu'un monde rétréci sans fin
 TOURS_DE_LA_COUPURE = 5
+# le résumé de la préparation, écrit dans la copie APRÈS la troncature (`preparer_le_monde`) : il porte la frontière et
+# la coupure, c'est le produit de la répétition elle-même ; aucun programme de la chaîne ne le lit (la garde le dirait)
+MARQUE_DE_LA_PREPARATION = "REPETITION_A_BLANC.json"
 # le figé des types de marché du monde arrêté, écrit dans la copie seulement (`refiger_les_types`)
 FIGE_DES_TYPES = "donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_REPETITION_A_BLANC.csv"
 
@@ -119,10 +138,9 @@ class Impossible(Exception):
 
 # T-4 du relu préparatoire 4 de Cowork (11-12-2026) : le défaut connu d'A-1399 se dit DANS LA SORTIE, à chaque mode
 # qui rend un verdict ou des chiffres, et plus seulement au BACKLOG — sinon quiconque lit « TOUT TIENT » le croit.
-AVERTISSEMENT_A_1399 = (
-    "AVERTISSEMENT (A-1399) : garde verte à tort, des données des années d'examen restent (TABLE_DES_DIVIDENDES… : "
-    "`tronquer_un_csv` ne trouve pas sa colonne `date_detachement`, 276 dividendes entre la coupure 2018-05-14 et 2023 "
-    "mesurés par Cowork le 11-12-2026) ; ces chiffres ne servent pas à décider d'ouvrir les 30 %.")
+# Depuis la réparation A-1414 (décision de Jean-Luc du 11-12-2026 à 20h43), ce texte n'est plus figé : il est tiré
+# de l'état RÉEL de la garde des lectures par `avertissement_a_1399` (plus bas). Le texte figé de main annonçait
+# « garde verte à tort, 276 dividendes » : vrai avant A-1414, faux après — il est remplacé, pas supprimé d'intention.
 
 
 def programmes_de(racine, *noms):
@@ -159,161 +177,759 @@ def lire_la_frontiere(racine):
 def colonne_date(entete):
     """Rend le rang de la colonne « date » d'un en-tête CSV, ou None.
 
-    ① RÔLE — LA propriété qui désigne un fichier de séances : une colonne nommée « date ». ② CONTEXTE D'APPEL —
-    `tronquer_un_csv`, `dates_au_dela`. ③ ENTRÉE — la liste des noms. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE
-    valeur : l'entier ou None. [rend: 1] ⑥ TRAITEMENT — noms ôtés des blancs et en minuscules. ⑦ UNITÉ — —.
-    ⑧ POURQUOI — réparer par une propriété, jamais par une liste de fichiers (instructions du projet §7).
-    ⑨ CE QUI CLOCHE — une séance écrite dans une colonne d'un autre nom n'est pas vue (en-tête ⑨ ①).
+    ① RÔLE — Trouver la colonne des séances d'un fichier de SÉRIES produit par la chaîne, et celle du témoin dans les
+    épreuves. ② CONTEXTE D'APPEL — `garde_des_produits` (reconnaître un fichier de séries), `epreuves` (S10).
+    ③ ENTRÉE — la liste des noms. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : l'entier ou None. [rend: 1]
+    ⑥ TRAITEMENT — noms ôtés des blancs et en minuscules. ⑦ UNITÉ — —. ⑧ POURQUOI — le contrat
+    SERIE_D_UNE_VERSION_ENVOYEE nomme sa colonne « date ». Depuis PA-2 bis (11-12-2026), ce N'EST PLUS la propriété
+    qui désigne un fichier daté : c'est `date_d_une_valeur`, sur toutes les valeurs. ⑨ CE QUI CLOCHE — —.
     ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
     noms = [(x or "").strip().lstrip("﻿").lower() for x in entete or []]
     return noms.index("date") if "date" in noms else None
 
 
-def dates_au_dela(chemin, debut, fin="9999-12-31"):
-    """Rend (lignes datées dans [début, fin], plus grande date) d'un CSV à colonne « date », ou None.
+# PA-2 bis (11-12-2026) — LA PROPRIÉTÉ « VALEUR DATÉE », écrite UNE fois et lue par la troncature ET par la garde
+# (R-708 : deux implémentations d'une même chose divergent toujours).
+# une date ISO AAAA-MM-JJ, seule dans la valeur, éventuellement suivie d'une heure (« T » ou un blanc, puis l'heure)
+DATE_ISO = re.compile(r"^(\d{4})-(\d{2})-(\d{2})(?:[T ][0-9:.,+\-Z ]*)?$")
+# un mois ISO AAAA-MM, seul dans la valeur ; il compte pour son DERNIER jour (règle la plus stricte : octobre 2018
+# contient des séances des années d'examen), écrit « AAAA-MM-31 » — une borne de comparaison, pas un jour du calendrier
+MOIS_ISO = re.compile(r"^(\d{4})-(\d{2})$")
+# un horodatage : un entier (secondes depuis le 1970-01-01 UTC) entre le 1990-01-01 (631152000) et le 2100-01-01
+# (4102444800), ou le même en millisecondes (× 1000) ; c'est la forme des cours bruts de Yahoo (« timestamp » :
+# 946886400 = 2000-01-03), vue au dépôt sous etudes/*/yahoo/bruts/ ; les deux plages ne se chevauchent pas
+HORODATAGE_S = (631152000, 4102444800)
+# un fichier plus gros que ceci n'est pas lu en entier : il est REFUSÉ (rouge à la garde, ImpossibleATronquer à la
+# troncature), jamais laissé intact sans le dire (R-734) ; le plus gros fichier daté du dépôt, le témoin des 20 ans,
+# pèse 27 571 960 octets (R-770 ①)
+TAILLE_LISIBLE = 400 * 2 ** 20
 
-    ① RÔLE — LA mesure des deux gardes et de la troncature. ② CONTEXTE D'APPEL — `garde_des_lectures`,
-    `tronquer_un_csv`, `poser_la_fiche_jumelle`, les épreuves. ③ ENTRÉE — un chemin, le début et la fin de la zone
-    comptée (par défaut sans fin). ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : None (pas un CSV à colonne
-    date, ou illisible) ou un couple (entier, texte ou None). [rend: 1] ⑥ TRAITEMENT — csv ; les 10 premiers signes du
-    champ « date » ; seules les dates AAAA-MM-JJ comptent. ⑦ UNITÉ — lignes, dates. ⑧ POURQUOI — une date dans
-    [frontière, fin d'examen] est une séance des 30 % ; les lignes d'APRÈS l'examen (2024 et suivantes) sont des parts
-    déjà regardées (part_regardee de la déclaration d'IND-001-RETEST) ou des fichiers qui ne touchent pas l'examen
-    (calendrier Euronext 2026). ⑨ CE QUI CLOCHE — un CSV illisible (encodage) rend None : la garde des lectures le
-    compte « sans date ». ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
-    try:
-        with open(chemin, encoding="utf-8", newline="") as f:
-            r = csv.reader(f)
-            i = colonne_date(next(r, None))
-            if i is None:
-                return None
-            n, mx = 0, None
-            for ligne in r:
-                d = ligne[i][:10] if len(ligne) > i else ""
-                if DATE.match(d):
-                    mx = d if mx is None or d > mx else mx
-                    n += debut <= d <= fin
-            return n, mx
-    except (OSError, UnicodeDecodeError, csv.Error):
+
+class ContenuInjugeable(Exception):
+    """Un fichier dont le contenu ne se lit ni en texte UTF-8 (CSV, prose) ni en JSON, même décompressé (R-734)."""
+
+
+def date_d_une_valeur(v):
+    """Rend la date (AAAA-MM-JJ) que porte UNE valeur, ou None.
+
+    ① RÔLE — LA propriété qui dit qu'une valeur est datée, quel que soit le fichier, le format ou le nom de la colonne.
+    ② CONTEXTE D'APPEL — `dates_d_une_ligne`, `entrees_d_un_json` (donc la troncature et la garde), les épreuves.
+    ③ ENTRÉE — une valeur : texte (champ CSV, chaîne ou clé JSON) ou entier JSON.
+    ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : la date en texte AAAA-MM-JJ, ou None. Exemples réels : « 2019-06-04 » →
+      « 2019-06-04 » ; « 2026-10-21T08:00:00 » → « 2026-10-21 » ; « 1999-01 » (comext_mensuel.csv) → « 1999-01-31 » ;
+      946886400 (cours brut Yahoo de FR.PA) → « 2000-01-03 » ; « 30.479500 » → None ; « 2000-01-03 -> 2018-05-11 »
+      → None (une PÉRIODE n'est pas une date). [rend: 1]
+    ⑥ TRAITEMENT — ① un booléen n'est pas daté · ② un texte ôté de ses blancs, guillemets et BOM : DATE_ISO (mois 1-12,
+      jour 1-31) → ses dix premiers signes ; MOIS_ISO (mois 1-12, année 1900-2100) → « AAAA-MM-31 » ; que des
+      chiffres (9, 10, 12 ou 13) → lu comme un entier · ③ un entier dans HORODATAGE_S (secondes) ou dans
+      HORODATAGE_S × 1000 (millisecondes) → la date UTC.
+    ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026 sur PA-2, défauts 1 et 2 : la propriété était « une colonne nommée
+      date », et 586 fichiers non-code du dépôt portaient des dates des années d'examen que la garde rendait « sans
+      date », dont donnees/TABLE_DES_DIVIDENDES.csv (247 lignes 2018-10-15 → 2023-12-29, colonne date_detachement ;
+      sa colonne cloture_source_veille est un cours de clôture des années d'examen) ; une date en clé JSON ou en
+      horodatage numérique n'était pas vue. Décision appliquée (règle la plus stricte, préférence de Jean-Luc ; par le
+      Chat le 11-12-2026, à confirmer par lui) : toute valeur qui SE LIT comme une date compte, quel que soit son nom.
+      « Si je renomme un fichier ou une colonne, mon contrôle change-t-il d'avis ? » : non.
+    ⑨ CE QUI CLOCHE — Une date ÉCRITE DANS UNE PHRASE (« le 2019-03-01, … », Markdown, notes) n'est pas une valeur :
+      elle n'est pas vue (un champ CSV ou une chaîne JSON qui la contient entière avec d'autres mots non plus). Une
+      date sous une autre forme (« 15/10/2018 », « 15-10-2018 ») n'est pas vue. Un entier de 9 à 13 chiffres qui n'est
+      pas un horodatage (un montant en euros de 1 500 000 000, vu dans
+      etudes/…/pilote_luxe_Sam_24-10-2026/donnees/comext_mensuel.csv, colonne valeur_eur) est lu comme une date : la
+      ligne peut être retirée à tort (sur-détection, le sens strict). Consigné au BACKLOG.
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if isinstance(v, bool):
         return None
+    if isinstance(v, str):
+        s = v.strip().strip('"').lstrip("﻿").strip()
+        m = DATE_ISO.match(s)
+        if m:
+            return s[:10] if 1 <= int(m.group(2)) <= 12 and 1 <= int(m.group(3)) <= 31 else None
+        m = MOIS_ISO.match(s)
+        if m:
+            return "%s-%s-31" % m.groups() if 1 <= int(m.group(2)) <= 12 and 1900 <= int(m.group(1)) <= 2100 else None
+        if not (s.isdigit() and len(s) in (9, 10, 12, 13)):
+            return None
+        v = int(s)
+    if not isinstance(v, int):
+        return None
+    for diviseur in (1, 1000):
+        if HORODATAGE_S[0] * diviseur <= v < HORODATAGE_S[1] * diviseur:
+            return datetime.datetime.fromtimestamp(v // diviseur, datetime.timezone.utc).date().isoformat()
+    return None
 
 
-def tronquer_un_csv(chemin, coupure, fin):
-    """Retire d'un CSV à colonne « date » qui a au moins une ligne dans [coupure, fin] toute ligne datée ≥ coupure ;
-    rend le nombre de lignes retirées (None : pas un CSV daté ; 0 : ne touche pas la zone, laissé intact).
+def sans_accents(texte):
+    """Rend le texte sans ses accents, en minuscules.
 
-    ① RÔLE — Arrêter le monde, fichier par fichier. ② CONTEXTE D'APPEL — `tronquer_le_monde`, les épreuves.
-    ③ ENTRÉE — le chemin, la coupure (au plus la frontière), la fin des années d'examen. ④ CONDITIONS D'ENTRÉE —
-    fichier dans la copie. ⑤ SORTIE — UNE valeur : entier ou None. [rend: 1] ⑥ TRAITEMENT — les LIGNES BRUTES sont
-    gardées telles quelles (octets inchangés) quand aucun champ n'est sur plusieurs lignes ; sinon csv relu et réécrit.
-    ⑦ UNITÉ — lignes. ⑧ POURQUOI — garder les octets des lignes antérieures : les séances lues avant la coupure sont
-    exactement celles du vrai fichier ; tout retirer après la coupure (pas seulement l'examen) garde une suite de
-    séances sans trou, et retire aussi des tables d'ÉVÉNEMENTS (divisions, ajustements) les opérations futures, que le
-    monde arrêté ne connaît pas. Un fichier qui NE TOUCHE PAS la zone reste intact : mesuré le 10-12-2026, tronquer le
-    calendrier Euronext (lignes de 2026 seulement) le rendait illisible (« bornes de couverture invalides »).
-    ⑨ CE QUI CLOCHE — un fichier à champ multiligne est réécrit par csv (guillemets possiblement différents).
-    ⑩ EFFET — réécrit le fichier. ⑪ TERMINAISON — rend la main. [sort: non]"""
-    m = dates_au_dela(chemin, coupure, fin)
-    if m is None or m[0] == 0:
-        return None if m is None else 0
-    with open(chemin, encoding="utf-8", newline="") as f:
-        brut = f.read()
-    lignes = brut.splitlines(keepends=True)
-    i = colonne_date(next(csv.reader([lignes[0]])))
-    garde, retirees = [lignes[0]], 0
-    if any(l.count('"') % 2 for l in lignes):
-        with open(chemin, encoding="utf-8", newline="") as f:
-            r = list(csv.reader(f))
-        fin_de_ligne = "\r\n" if "\r\n" in brut[:2000] else "\n"
-        gardees = [r[0]] + [x for x in r[1:] if not (len(x) > i and DATE.match(x[i][:10]) and x[i][:10] >= coupure)]
-        with open(chemin, "w", encoding="utf-8", newline="") as f:
-            csv.writer(f, lineterminator=fin_de_ligne).writerows(gardees)
-        return len(r) - len(gardees)
-    for l in lignes[1:]:
-        champs = next(csv.reader([l]), [])
-        d = champs[i][:10] if len(champs) > i else ""
-        if DATE.match(d) and d >= coupure:
-            retirees += 1
+    ① RÔLE — Comparer un nom de colonne aux mots des bornes (« première » et « premiere »). ② CONTEXTE D'APPEL —
+    `sorte_de_borne`. ③ ENTRÉE — un texte. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : texte. [rend: 1]
+    ⑥ TRAITEMENT — décomposition NFKD, signes combinants ôtés. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFKD", str(texte)) if not unicodedata.combining(c)).lower()
+
+
+# A-1414 (décision de Jean-Luc du 11-12-2026 à 20h43, « 1 ») — LES DEUX CLASSES D'ENTRÉES. Une entrée à INTERVALLE
+# porte un début et une fin (une identité, un passage dans le CAC, une cause de trou, un droit) : elle reste INTACTE.
+# Le code la reconnaît par son TABLEAU, jamais par le nom du fichier : un en-tête (CSV) ou un dictionnaire (JSON) qui a
+# AU MOINS UNE colonne de DÉBUT et AU MOINS UNE colonne de FIN, au sens de `sorte_de_borne`. Les valeurs datées de ces
+# colonnes sont des BORNES ; toute autre valeur datée de l'entrée est PONCTUELLE et suit la règle des entrées à une date.
+MOTS_DE_DEBUT = ("debut", "premiere")
+MOTS_DE_FIN = ("fin", "derniere")
+
+
+def sorte_de_borne(nom):
+    """Rend « debut », « fin » ou None pour un nom de colonne (ou une clé JSON).
+
+    ① RÔLE — Reconnaître une colonne de borne d'intervalle. ② CONTEXTE D'APPEL — `rangs_des_bornes`. ③ ENTRÉE — un
+    nom. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — le nom sans accents, en
+    minuscules, coupé en mots sur tout signe qui n'est ni lettre ni chiffre ; un mot de MOTS_DE_DEBUT → « debut » ; un
+    mot de MOTS_DE_FIN → « fin ». Exemples réels : « debut », « fin » (IDENTITES_DES_SOCIETES.csv, CAUSES_DES_SEANCES_
+    SANS_COURS.csv), « premiere_seance », « derniere_seance » (PASSAGES_DANS_LE_CAC40.csv, DROITS_BNAINS.csv) ;
+    « date_detachement », « couverte_jusqu_au » (TABLE_DES_DIVIDENDES.csv), « le » (NATURE_DES_TROUS.csv) → None.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1414 : la classe d'une entrée est une propriété de son tableau ; « si je renomme le
+    FICHIER, mon contrôle change-t-il d'avis ? » : non. Le mot entier est exigé : « financier » ne contient pas le mot
+    « fin ». ⑨ CE QUI CLOCHE — renommer une COLONNE change la classe : un tableau ponctuel dont deux colonnes porteraient
+    « debut » et « fin » serait toléré entier (limite déclarée à la garde, fichier par fichier). Consigné au BACKLOG
+    (A-1414). ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    mots = re.split(r"[^a-z0-9]+", sans_accents(nom))
+    if any(m in MOTS_DE_DEBUT for m in mots):
+        return "debut"
+    if any(m in MOTS_DE_FIN for m in mots):
+        return "fin"
+    return None
+
+
+def rangs_des_bornes(noms):
+    """Rend l'ensemble des rangs des colonnes de BORNES d'un tableau, vide s'il n'est pas un tableau d'intervalles.
+
+    ① RÔLE — LA reconnaissance d'une entrée à intervalle (A-1414). ② CONTEXTE D'APPEL — `lignes_du_texte` (en-tête
+    CSV), `dates_directes` (clés d'un dictionnaire JSON). ③ ENTRÉE — la liste des noms. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : un ensemble d'entiers. [rend: 1] ⑥ TRAITEMENT — `sorte_de_borne` de chaque nom ; s'il y a
+    au moins un « debut » ET au moins un « fin », les rangs des deux sortes ; sinon l'ensemble vide. ⑦ UNITÉ — rangs.
+    ⑧ POURQUOI — une colonne seule de fin (« couverte_jusqu_au ») ou de début ne fait pas un intervalle : il faut les
+    deux bornes. ⑨ CE QUI CLOCHE — `sorte_de_borne` ⑨. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    sortes = [sorte_de_borne(n) if isinstance(n, str) else None for n in noms or []]
+    if "debut" in sortes and "fin" in sortes:
+        return {i for i, s in enumerate(sortes) if s}
+    return set()
+
+
+def a_retirer(ponctuelles, coupure, fin):
+    """Dit si une ENTRÉE (ligne de texte, enregistrement ou clé JSON) est retirée ENTIÈRE du monde arrêté, d'après ses
+    seules dates PONCTUELLES (ses bornes d'intervalle n'y entrent jamais).
+
+    ① RÔLE — LA règle des entrées à une date (A-1414), UNE pour tous les formats, pour la troncature ET la garde.
+    ② CONTEXTE D'APPEL — `retraits_d_un_fichier`, `tronquer_le_json`. ③ ENTRÉE — la liste des dates ponctuelles
+    (AAAA-MM-JJ), la coupure, la fin des années d'examen. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen.
+    [rend: 1] ⑥ TRAITEMENT — retirée si elle a au moins une date ponctuelle ET (sa PREMIÈRE date est ≥ coupure, OU une
+    de ses dates tombe dans [coupure, fin]). Exemples réels : un dividende détaché le 2019-06-04 et « couverte_jusqu_au »
+    2026-10-21 → retiré ; le même détaché le 2005-05-20 → gardé, ses octets intacts ; une ligne de NATURE_DES_TROUS.csv
+    d'une séance de 2000 décidée « le » 2026-12-10 → gardée. Une entrée à INTERVALLE sans autre date n'a aucune date
+    ponctuelle : elle n'est jamais retirée.
+    ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — Décision de Jean-Luc du 11-12-2026 à 20h43 (« 1 » après l'avis d'expert, A-1414) : « retirer du monde
+    arrêté les cours, dividendes et opérations des années d'examen, en laissant les tables de composition du CAC
+    (intervalles) intactes ». La première date est celle de l'ÉVÉNEMENT (le détachement, la séance) ; une date plus
+    tardive de la même ligne est celle d'un relevé ou d'une décision (2026). La seconde condition est la plus stricte :
+    une entrée antérieure qui porte une valeur ponctuelle des années d'examen est une donnée des 30 % ; elle part
+    entière (aucune valeur n'est jamais vidée : vider une fin de période la rendait OUVERTE, trois échecs le
+    11-12-2026).
+    ⑨ CE QUI CLOCHE — `date_d_une_valeur` ⑨ (une date dans une phrase n'est pas vue). ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return bool(ponctuelles) and (min(ponctuelles) >= coupure or any(coupure <= d <= fin for d in ponctuelles))
+
+
+def retraits_d_un_fichier(entrees, coupure, fin):
+    """Rend, pour chaque entrée d'un fichier, vrai si elle part du monde arrêté.
+
+    ① RÔLE — LA décision par fichier, commune à la troncature, à la mesure P2 et à la garde (R-708 : deux
+    implémentations d'une même chose divergent toujours). ② CONTEXTE D'APPEL — `tronquer_un_fichier`, `dates_au_dela`,
+    `dates_lues`. ③ ENTRÉE — les entrées (couples dates ponctuelles, bornes), la coupure, la fin des années d'examen.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : une liste de booléens, une par entrée. [rend: 1]
+    ⑥ TRAITEMENT — si AUCUNE date ponctuelle du fichier ne tombe dans [coupure, fin], rien ne part ; sinon chaque
+    entrée `a_retirer`. ⑦ UNITÉ — entrées.
+    ⑧ POURQUOI — MESURÉ le 10-12-2026 : tronquer le calendrier Euronext (lignes de 2026 seulement, aucune des années
+    d'examen) le rendait illisible (« bornes de couverture invalides ») ; un fichier qui ne touche pas les années
+    d'examen ne porte aucune donnée des 30 %. Un fichier qui les touche perd aussi ses entrées POSTÉRIEURES
+    (TABLE_DES_DIVIDENDES.csv perd ses dividendes de 2024 à 2026).
+    ⑨ CE QUI CLOCHE — un fichier de dates toutes postérieures à l'examen (2024-2026) reste entier : ce n'est pas une
+    donnée des années d'examen, mais une information d'après la coupure (limite de R-770, comme les intervalles).
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if not any(coupure <= d <= fin for p, _q in entrees for d in p):
+        return [False] * len(entrees)
+    return [a_retirer(p, coupure, fin) for p, _q in entrees]
+
+
+def lire_le_contenu(chemin):
+    """Rend (forme, contenu) d'un fichier, jugé par son CONTENU et jamais par son nom.
+
+    ① RÔLE — Le seul lecteur de fichiers de la troncature et de la garde. ② CONTEXTE D'APPEL — `entrees_du_fichier`,
+    `tronquer_un_fichier`. ③ ENTRÉE — un chemin. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : un couple (forme, contenu) ; forme parmi « vide », « json », « jsonl », « texte », avec
+      « .gz » ajouté si le fichier était compressé ; contenu : l'objet JSON, la liste des objets (jsonl) ou le texte.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① taille > TAILLE_LISIBLE → ContenuInjugeable · ② octets ; décompressés s'ils commencent par la
+      signature gzip (1f 8b) · ③ décodés en UTF-8 (BOM toléré), sinon ContenuInjugeable (un PDF, un classeur, un
+      fichier .parquet, un ZIP) · ④ vide (que des blancs) → « vide » · ⑤ premier signe non blanc « { » ou « [ » et
+      JSON valide → « json » ; sinon chaque ligne non vide est un JSON → « jsonl » · ⑥ sinon « texte ».
+    ⑦ UNITÉ — octets.
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026, défaut 3 : une exception par extension (« seuls les .csv ») laissait
+      passer une lecture .parquet ou .txt ; un fichier qu'on ne sait pas juger est REFUSÉ, pas tu (R-734).
+    ⑨ CE QUI CLOCHE — un binaire qui se décode par hasard en UTF-8 est lu comme du texte.
+    ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main, ou lève ContenuInjugeable / OSError. [sort: non]"""
+    import gzip as _gz
+    if os.path.getsize(chemin) > TAILLE_LISIBLE:
+        raise ContenuInjugeable("plus de %d octets" % TAILLE_LISIBLE)
+    with open(chemin, "rb") as f:
+        octets = f.read()
+    suffixe = ""
+    if octets[:2] == b"\x1f\x8b":
+        try:
+            octets, suffixe = _gz.decompress(octets), ".gz"
+        except (OSError, EOFError) as e:
+            raise ContenuInjugeable("gzip illisible : %s" % e)
+    try:
+        texte = octets.decode("utf-8")
+    except UnicodeDecodeError:
+        raise ContenuInjugeable("ni UTF-8 ni gzip (binaire)")
+    if "\x00" in texte:
+        raise ContenuInjugeable("octet nul : binaire")
+    tete = texte.lstrip("﻿ \t\r\n")[:1]
+    if not tete:
+        return "vide" + suffixe, None
+    if tete in "{[":
+        try:
+            return "json" + suffixe, json.loads(texte.lstrip("﻿"))
+        except ValueError:
+            try:
+                return "jsonl" + suffixe, [json.loads(l) for l in texte.splitlines() if l.strip()]
+            except ValueError:
+                pass
+    return "texte" + suffixe, texte
+
+
+def separateur(texte):
+    """Rend le séparateur de champs d'un texte : celui de « , ; tabulation | » le plus fréquent sur sa première ligne.
+
+    ① RÔLE — Lire un CSV, un TSV ou une prose avec la même règle. ② CONTEXTE D'APPEL — `lignes_du_texte`.
+    ③ ENTRÉE — le texte. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un signe. [rend: 1] ⑥ TRAITEMENT —
+    compte sur la première ligne non vide ; à égalité ou à zéro : la virgule. ⑦ UNITÉ — —. ⑧ POURQUOI — sept
+    fichiers .tsv au dépôt (tests/resultats/MESURE_DE_L_ARRIVEE_DES_SIGNAUX_PAR_VALEUR_Ven_06-11-2026_22h53.tsv).
+    ⑨ CE QUI CLOCHE — un fichier dont la première ligne n'est pas représentative est découpé à la virgule.
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    premiere = next((l for l in texte.splitlines() if l.strip()), "")
+    return max((",", ";", "\t", "|"), key=lambda s: (premiere.count(s), s == ","))
+
+
+# une entrée de texte qui ne porte aucune de ces suites de chiffres ne peut porter aucune valeur datée au sens de
+# `date_d_une_valeur` (AAAA-MM, ou au moins neuf chiffres d'un horodatage) : préfiltre de vitesse, même propriété
+CANDIDAT = re.compile(r"\d{4}-\d{2}|\d{9}")
+
+
+def lignes_du_texte(texte):
+    """Rend la liste des ENTRÉES d'un texte : (texte brut, dates ponctuelles, champs, bornes).
+
+    ① RÔLE — Une entrée par enregistrement CSV (une ligne physique, ou plusieurs si un champ entre guillemets passe la
+    ligne). ② CONTEXTE D'APPEL — `entrees_du_fichier`, `tronquer_un_fichier`. ③ ENTRÉE — le texte. ④ CONDITIONS
+    D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : liste de quadruplets (texte brut, liste des dates ponctuelles, champs ou None,
+    liste des dates des bornes). [rend: 1]
+    ⑥ TRAITEMENT — ① lignes physiques gardées avec leur fin de ligne · ② une ligne au nombre de guillemets impair
+    ouvre un enregistrement qui court jusqu'à la ligne qui le referme · ③ champs par csv.reader au `separateur` ;
+    une erreur csv → découpe simple au séparateur · ④ la PREMIÈRE entrée est l'en-tête : ses champs donnent
+    `rangs_des_bornes` (A-1414) · ⑤ chaque champ daté (`date_d_une_valeur`) d'un rang de borne est une BORNE, tout
+    autre est PONCTUEL. L'en-tête est une entrée comme les autres : sans date, il est toujours gardé.
+    ⑦ UNITÉ — enregistrements. ⑧ POURQUOI — le même découpage pour la troncature et la garde (R-708) ; les octets
+    d'une entrée gardée ne changent pas (R-770 ①).
+    ⑨ CE QUI CLOCHE — `date_d_une_valeur` ⑨ (une date dans une phrase n'est pas un champ) ; un texte dont la première
+    ligne n'est pas un en-tête n'a pas de bornes : tout y est ponctuel (le sens strict).
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    sep = separateur(texte)
+    rendu, en_cours, bornes, sortes = [], "", None, []
+
+    def ranger(brut, champs):
+        """Range une entrée. ① RÔLE — ⑥ ④ ⑤ de la fonction. ② CONTEXTE D'APPEL — `lignes_du_texte`. ③ ENTRÉE — le
+        texte brut, les champs. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune valeur. [rend: 0] ⑥ TRAITEMENT — voir la
+        fonction. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — ajoute à `rendu`.
+        ⑪ TERMINAISON — rend la main. [sort: non]"""
+        p, q, r = [], [], []
+        for i, c in enumerate(champs):
+            sorte = sortes[i] if i < len(sortes) else None
+            d = date_d_un_champ(sorte, c)
+            if d:
+                (q if i in (bornes or ()) else r if sorte == "releve" else p).append(d)
+        rendu.append((brut, dates_du_fait(p, r), champs, q))
+
+    for physique in texte.splitlines(keepends=True):
+        en_cours += physique
+        if en_cours.count('"') % 2:
+            continue
+        if bornes is None and en_cours.strip() and not en_cours.lstrip().lstrip("\ufeff").startswith("#"):
+            # A-1470 : une ligne de commentaire « # … » avant l'en-tête n'est pas l'en-tête (VALEURS_TTF.csv,
+            # BAREME_FRAIS.csv commencent par « # DÉCIDÉ · Rôle : … ») ; elle est rangée comme une entrée ordinaire
+            # l'en-tête : toujours découpé, il dit quelles colonnes sont des bornes d'intervalle
+            try:
+                champs = next(csv.reader([en_cours], delimiter=sep), [])
+            except csv.Error:
+                champs = en_cours.split(sep)
+            bornes = rangs_des_bornes([c.strip().lstrip("﻿") for c in champs])
+            # A-1470 : la sorte de date de chaque colonne (relevé, année), lue sur le même en-tête
+            sortes = [sorte_de_date(c.strip().lstrip("﻿")) for c in champs]
+            ranger(en_cours, champs)
+            en_cours = ""
+            continue
+        if "annee" not in sortes and not CANDIDAT.search(en_cours):   # une année seule n'est pas un CANDIDAT (A-1470)
+            # aucune suite de chiffres qui puisse faire une date ou un horodatage : l'entrée n'est pas datée, inutile
+            # de la découper (mesuré le 11-12-2026 : la troncature d'une copie passait de 20 s à 295 s)
+            rendu.append((en_cours, [], None, []))
+            en_cours = ""
+            continue
+        try:
+            champs = next(csv.reader([en_cours], delimiter=sep), [])
+        except csv.Error:
+            champs = en_cours.split(sep)
+        ranger(en_cours, champs)
+        en_cours = ""
+    if en_cours:
+        bornes = bornes if bornes is not None else set()
+        ranger(en_cours, en_cours.split(sep))
+    return rendu
+
+
+# A-1470 (13-12-2026, constat de RepAB : « achats dont les frais ne se chiffrent pas … ACCOR en 2012 ») — LA DATE DU
+# FAIT ET LA DATE DU RELEVÉ, écrites UNE fois (R-708 : deux implémentations d'une même chose divergent toujours). Une
+# colonne de RELEVÉ dit quand la ligne a été ÉCRITE (donnees/VALEURS_TTF.csv : « releve_le » 2026-10-08 sur les 58
+# lignes de 2012) : elle ne date pas le fait. Une colonne d'ANNÉE porte le fait (« annee » 2012) : une année seule y
+# compte pour son 1er janvier.
+MOTS_DE_RELEVE = ("releve",)
+MOTS_D_ANNEE = ("annee",)
+ANNEE_SEULE = re.compile(r"^(\d{4})$")
+
+
+def sorte_de_date(nom):
+    """Rend « releve », « annee » ou None pour un nom de colonne (ou une clé JSON).
+
+    ① RÔLE — Reconnaître une colonne de RELEVÉ (moment d'écriture de la ligne) ou d'ANNÉE (fait daté par l'année).
+    ② CONTEXTE D'APPEL — `lignes_du_texte` (en-tête CSV), `dates_directes` (clés JSON). ③ ENTRÉE — un nom.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — comme `sorte_de_borne` : nom sans
+    accents, en minuscules, coupé en mots ; un mot de MOTS_DE_RELEVE → « releve » ; un mot de MOTS_D_ANNEE → « annee ».
+    Exemples réels : « releve_le » (VALEURS_TTF.csv, BAREME_FRAIS.csv), « releve_paris » (temoins/TEMOIN_consensus_*)
+    → « releve » ; « annee » (VALEURS_TTF.csv) → « annee » ; « annees_d_examen », « n_relevements » → None (mot entier).
+    ⑦ UNITÉ — —. ⑧ POURQUOI — A-1470 : la classe d'une date est une propriété de son tableau, jamais du nom du fichier.
+    ⑨ CE QUI CLOCHE — renommer une COLONNE change la classe (même limite que `sorte_de_borne`, A-1414) ; une colonne
+    de FAIT nommée « releve… » serait lue comme un relevé. Consigné au BACKLOG (A-1470). ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    mots = re.split(r"[^a-z0-9]+", sans_accents(nom))
+    if any(m in MOTS_DE_RELEVE for m in mots):
+        return "releve"
+    if any(m in MOTS_D_ANNEE for m in mots):
+        return "annee"
+    return None
+
+
+def date_d_un_champ(sorte, v):
+    """Rend la date d'une valeur selon la sorte de sa colonne : `date_d_une_valeur`, ou, dans une colonne d'ANNÉE, une
+    année seule AAAA (1900-2100) → « AAAA-01-01 ».
+
+    ① RÔLE — Lire le fait d'une colonne d'année. ② CONTEXTE D'APPEL — `lignes_du_texte`, `dates_directes`.
+    ③ ENTRÉE — la sorte (`sorte_de_date`), la valeur. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : date ou None.
+    [rend: 1] ⑥ TRAITEMENT — voir le rôle. Exemple réel : (« annee », « 2012 ») → « 2012-01-01 ». ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — sans elle, une ligne de VALEURS_TTF.csv n'a pas de date de fait : ignorer son relevé la laisserait
+    SANS date, et les lignes 2019-2023 (des années d'examen) passeraient le monde arrêté (mandat inversé, A-1470).
+    Le 1er janvier : la liste des valeurs taxées de l'année N est publiée en décembre N-1 (liste_reference
+    BOI-ANNX-000467-20231220 pour 2024) ; la ligne 2018 sert aux achats de 2018 avant la coupure (2018-05-14).
+    ⑨ CE QUI CLOCHE — pour une mesure ANNUELLE (un cumul de l'année), le 1er janvier sous-détecte l'année de la
+    coupure : choix à confirmer par Jean-Luc (BACKLOG A-1470). ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
+    [sort: non]"""
+    if sorte == "annee" and isinstance(v, (str, int)) and not isinstance(v, bool):
+        m = ANNEE_SEULE.match(str(v).strip().strip('"'))
+        if m and 1900 <= int(m.group(1)) <= 2100:
+            return "%s-01-01" % m.group(1)
+    return date_d_une_valeur(v)
+
+
+def dates_du_fait(faits, releves):
+    """Rend les dates PONCTUELLES d'une entrée, que juge `a_retirer` : ses faits, plus ceux de ses relevés qui ne
+    précèdent pas son premier fait ; ses relevés seuls si elle n'a aucun fait.
+
+    ① RÔLE — LA règle « un relevé ne date pas le fait » (A-1470), UNE pour la troncature ET la garde (R-708).
+    ② CONTEXTE D'APPEL — `lignes_du_texte`, `dates_directes`. ③ ENTRÉE — deux listes de dates AAAA-MM-JJ.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : une liste de dates. [rend: 1]
+    ⑥ TRAITEMENT — aucun fait → les relevés (le sens strict d'avant A-1470) ; sinon les faits et les relevés ≥ le
+    premier fait. Ainsi la PREMIÈRE date d'`a_retirer` est toujours un fait, et un relevé dans [coupure, fin] compte
+    toujours (il ne précède pas un fait antérieur à la coupure). Exemples réels : VALEURS_TTF.csv 2012 → [2012-01-01,
+    2026-10-08] : gardée ; 2019 → [2019-01-01, 2026-10-08] : retirée.
+    ⑦ UNITÉ — dates. ⑧ POURQUOI — RepAB du 13-12-2026 (passage 49046569490) : les 58 lignes 2012 de VALEURS_TTF.csv
+    partaient toutes, leur relevé du 2026-10-08 étant pris pour la première date ; la composition du jour tombait.
+    Mandat inversé : un relevé ANCIEN ne cache pas un fait des années d'examen (le fait reste et la retire).
+    ⑨ CE QUI CLOCHE — `sorte_de_date` ⑨. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if not faits:
+        return list(releves)
+    premier = min(faits)
+    return list(faits) + [r for r in releves if r >= premier]
+
+
+def dates_directes(v):
+    """Rend (dates ponctuelles, dates des bornes) des valeurs SCALAIRES portées directement par une valeur JSON.
+
+    ① RÔLE — Les dates d'un enregistrement JSON, rangées dans les deux classes d'A-1414. ② CONTEXTE D'APPEL —
+    `entrees_d_un_json`, `tronquer_le_json`. ③ ENTRÉE — une valeur JSON. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX
+    valeurs : deux listes de dates. [rend: 2] ⑥ TRAITEMENT — dictionnaire : `rangs_des_bornes` de ses clés, une valeur
+    datée d'une clé de borne est une borne, toute autre est ponctuelle ; liste : tout est ponctuel ; scalaire : lui-même,
+    ponctuel. Les conteneurs imbriqués ne comptent pas ici. ⑦ UNITÉ — dates. ⑧ POURQUOI — la même reconnaissance que
+    l'en-tête d'un CSV (R-708) : {« premiere_seance » : …, « derniere_seance » : …} est un intervalle. ⑨ CE QUI CLOCHE —
+    `sorte_de_borne` ⑨. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if isinstance(v, dict):
+        cles = list(v.keys())
+        b = rangs_des_bornes(cles)
+        paires = [(i in b, sorte_de_date(k) if isinstance(k, str) else None, v[k]) for i, k in enumerate(cles)]
+    elif isinstance(v, list):
+        paires = [(False, None, e) for e in v]
+    else:
+        paires = [(False, None, v)]
+    p, q, r = [], [], []
+    for borne, sorte, e in paires:
+        if isinstance(e, (dict, list)):
+            continue
+        d = date_d_un_champ(sorte, e)
+        if d:
+            (q if borne else r if sorte == "releve" else p).append(d)
+    return dates_du_fait(p, r), q
+
+
+def entrees_d_un_json(x, racine=True):
+    """Rend la liste des ENTRÉES d'un objet JSON, à toute profondeur : (dates ponctuelles, dates des bornes) par entrée.
+
+    ① RÔLE — Le découpage d'un JSON en entrées, pour la garde (les mêmes entrées que `tronquer_le_json` retire).
+    ② CONTEXTE D'APPEL — `entrees_du_fichier`, `tronquer_un_fichier`, récursif. ③ ENTRÉE — une valeur JSON ;
+    `racine` : vrai au premier appel. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : liste de couples de listes
+    de dates. [rend: 1] ⑥ TRAITEMENT — les définitions de `tronquer_le_json` ⑥, sans rien retirer ; les dates d'un
+    enregistrement par `dates_directes`. ⑦ UNITÉ — entrées. ⑧ POURQUOI — R-708. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — profondeur finie. [sort: non]"""
+    rendu = []
+    if isinstance(x, dict):
+        p, q = dates_directes(x)
+        if (p or q) and not racine:
+            rendu.append((p, q))
         else:
-            garde.append(l)
-    with open(chemin, "w", encoding="utf-8", newline="") as f:
-        f.write("".join(garde))
+            rendu.extend(([d], []) for d in p)
+            rendu.extend(([], [d]) for d in q)
+        for k, v in x.items():
+            dk = date_d_une_valeur(k)
+            if dk:
+                dv = None if isinstance(v, (dict, list)) else date_d_une_valeur(v)
+                rendu.append(([dk] + ([dv] if dv else []), []))
+            if isinstance(v, (dict, list)):
+                rendu.extend(entrees_d_un_json(v, False))
+    elif isinstance(x, list):
+        scalaires = [e for e in x if not isinstance(e, (dict, list))]
+        dates = [date_d_une_valeur(e) for e in scalaires]
+        if scalaires and all(dates) and (len(scalaires) >= 2 or racine) and len(scalaires) == len(x):
+            rendu.extend(([d], []) for d in dates)         # un AXE de dates : chaque élément est une entrée
+        elif any(dates) and not racine:
+            rendu.append(([d for d in dates if d], []))    # un enregistrement en liste : [date, facteur, …]
+        elif any(dates):
+            rendu.extend(([d], []) for d in dates if d)
+        for e in x:
+            if isinstance(e, (dict, list)):
+                rendu.extend(entrees_d_un_json(e, False))
+    elif racine and date_d_une_valeur(x):
+        rendu.append(([date_d_une_valeur(x)], []))
+    return rendu
+
+
+def tronquer_le_json(x, coupure, fin, racine=True):
+    """Rend (valeur JSON tronquée, nombre d'entrées retirées) par `a_retirer`, à toute profondeur.
+
+    ① RÔLE — La troncature d'un JSON, entrée par entrée, par LA règle commune. ② CONTEXTE D'APPEL — `tronquer_un_fichier`.
+    ③ ENTRÉE — la valeur JSON, la coupure, la fin des années d'examen, `racine` (faux pour un objet d'un JSONL : il
+    est UN enregistrement). ④ CONDITIONS D'ENTRÉE — l'appelant a vérifié
+    que le fichier touche [coupure, fin] (`retraits_d_un_fichier`). ⑤ SORTIE — DEUX valeurs : la valeur nouvelle,
+    l'entier (entrées retirées). [rend: 2]
+    ⑥ TRAITEMENT — Les ENTRÉES d'un JSON : ① une liste dont TOUS les éléments sont des valeurs datées (au moins deux) est
+      un AXE : chaque élément est une entrée (les séances d'une société dans le manque figé ; « timestamp » des cours
+      bruts de Yahoo) · ② un conteneur (dictionnaire ou liste) qui porte DIRECTEMENT des valeurs datées est UN
+      enregistrement, ses dates sont celles-là, rangées par `dates_directes` (une division [« 2021-07-07 », 5.0, 1.0] de
+      donnees/sources_yahoo/evenements.json ; {« date » : …, « close » : …}) · ③ un élément de dictionnaire dont la CLÉ
+      est datée est une entrée ({« 2019-06-04 » : 1.2}) · ④ à la racine, chaque valeur datée directe est sa propre
+      entrée (la racine n'est jamais retirée ; une valeur d'une clé de borne n'est jamais retirée). Une entrée
+      `a_retirer` (sur ses dates PONCTUELLES) est ôtée de son parent ; aucune valeur n'est jamais vidée. Puis ⑤ les
+      ALIGNÉES : quand un axe perd des éléments, toute autre liste NON DATÉE de la même longueur d'origine, n'importe
+      où dans le fichier, perd les mêmes rangs (les colonnes close, open, volume, adjclose de Yahoo, parallèles à
+      « timestamp »).
+    ⑦ UNITÉ — entrées.
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026, défauts 2 et 4 : une date en clé ou en horodatage n'était pas vue, et
+      la règle JSON n'était pas celle du CSV. ⑤ : sans elle, les cours bruts gardaient des prix sans date, décalés.
+      A-1414 : un enregistrement à intervalle reste intact, comme une ligne d'un CSV d'intervalles.
+    ⑨ CE QUI CLOCHE — une liste de deux dates qui forme une PÉRIODE ([« 2017-01-01 », « 2019-06-30 »]) est lue comme
+      un axe : elle perd sa fin et devient une demi-période. Une liste non datée qui a par hasard la longueur d'un axe
+      tronqué perd les mêmes rangs. Consigné au BACKLOG.
+    ⑩ EFFET — aucun (rend une valeur nouvelle). ⑪ TERMINAISON — profondeur finie du JSON. [sort: non]"""
+    retires = [0]
+    axes = {}                       # longueur d'origine d'un axe tronqué → rangs retirés
+
+    def est_axe(liste):
+        """Vrai si la liste est un axe de dates. ① RÔLE — ⑥ ① de la fonction. ② CONTEXTE D'APPEL — `nettoyer`.
+        ③ ENTRÉE — une liste. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT —
+        au moins deux éléments, tous scalaires et datés. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction. ⑨ CE QUI
+        CLOCHE — voir la fonction. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+        return len(liste) >= 2 and all(not isinstance(e, (dict, list)) and date_d_une_valeur(e) for e in liste)
+
+    def part(e):
+        """Vrai si le conteneur `e` est un enregistrement à retirer. ① RÔLE — ⑥ ② de la fonction. ② CONTEXTE
+        D'APPEL — `nettoyer`. ③ ENTRÉE — une valeur JSON. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen.
+        [rend: 1] ⑥ TRAITEMENT — conteneur, pas un axe, `a_retirer` de ses dates ponctuelles directes. ⑦ UNITÉ — —.
+        ⑧ POURQUOI — voir la fonction. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
+        [sort: non]"""
+        return isinstance(e, (dict, list)) and not est_axe(e) and a_retirer(dates_directes(e)[0], coupure, fin)
+
+    def nettoyer(v, racine):
+        """Rend la valeur sans ses entrées retirées. ① RÔLE — ⑥ ① à ④ de la fonction. ② CONTEXTE D'APPEL —
+        `tronquer_le_json`, récursif. ③ ENTRÉE — une valeur JSON, vrai à la racine. ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — voir la fonction. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction.
+        ⑨ CE QUI CLOCHE — —. ⑩ EFFET — compte les retraits, note les axes. ⑪ TERMINAISON — profondeur finie. [sort: non]"""
+        if isinstance(v, list):
+            if est_axe(v):
+                rangs = {i for i, e in enumerate(v) if a_retirer([date_d_une_valeur(e)], coupure, fin)}
+                if rangs:
+                    axes.setdefault(len(v), set()).update(rangs)
+                    retires[0] += len(rangs)
+                return [e for i, e in enumerate(v) if i not in rangs]
+            garde = []
+            for e in v:
+                if part(e) or (racine and not isinstance(e, (dict, list))
+                               and a_retirer(dates_directes(e)[0], coupure, fin)):
+                    retires[0] += 1
+                    continue
+                garde.append(nettoyer(e, False))
+            return garde
+        if isinstance(v, dict):
+            neuf, bornes = {}, rangs_des_bornes(list(v.keys()))
+            for i, (k, e) in enumerate(v.items()):
+                dk = date_d_une_valeur(k)
+                scalaire = not isinstance(e, (dict, list))
+                if dk and a_retirer([dk] + (dates_directes(e)[0] if scalaire else []), coupure, fin):
+                    retires[0] += 1
+                    continue
+                if part(e) or (racine and scalaire and i not in bornes
+                               and a_retirer(dates_directes(e)[0], coupure, fin)):
+                    retires[0] += 1
+                    continue
+                neuf[k] = nettoyer(e, False)
+            return neuf
+        return v
+
+    def aligner(v):
+        """Retire des listes non datées les rangs de l'axe de même longueur. ① RÔLE — ⑥ ⑤ de la fonction.
+        ② CONTEXTE D'APPEL — `tronquer_le_json`, récursif. ③ ENTRÉE — une valeur JSON. ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — voir la fonction. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la
+        fonction. ⑨ CE QUI CLOCHE — voir la fonction. ⑩ EFFET — aucun. ⑪ TERMINAISON — profondeur finie. [sort: non]"""
+        if isinstance(v, dict):
+            return {k: aligner(e) for k, e in v.items()}
+        if isinstance(v, list):
+            if len(v) in axes and not any(date_d_une_valeur(e) for e in v if not isinstance(e, (dict, list))):
+                return [aligner(e) for i, e in enumerate(v) if i not in axes[len(v)]]
+            return [aligner(e) for e in v]
+        return v
+
+    neuf = nettoyer(x, racine)
+    return (aligner(neuf) if axes else neuf), retires[0]
+
+
+def entrees_du_fichier(chemin):
+    """Rend (forme, liste des entrées) d'un fichier, quel que soit son format ; une entrée est un couple (dates
+    ponctuelles, dates des bornes).
+
+    ① RÔLE — Le jugement par le CONTENU, commun à la troncature, à la mesure P2 et à la garde. ② CONTEXTE D'APPEL —
+    `dates_au_dela`, `dates_lues`, les épreuves. ③ ENTRÉE — un chemin. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : (forme, liste de couples de listes de dates). [rend: 1] ⑥ TRAITEMENT — `lire_le_contenu` ;
+    texte → `lignes_du_texte` ; json → `entrees_d_un_json` ; jsonl → `entrees_d_un_json` de chaque objet (racine
+    fausse : un objet par ligne est un enregistrement) ; vide → aucune entrée. ⑦ UNITÉ — entrées. ⑧ POURQUOI — R-708.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main, ou lève ContenuInjugeable / OSError. [sort: non]"""
+    forme, contenu = lire_le_contenu(chemin)
+    if forme.startswith("texte"):
+        return forme, [(p, q) for _brut, p, _champs, q in lignes_du_texte(contenu)]
+    if forme.startswith("jsonl"):
+        return forme, [e for o in contenu for e in entrees_d_un_json(o, False)]
+    if forme.startswith("json"):
+        return forme, entrees_d_un_json(contenu)
+    return forme, []
+
+
+def dates_au_dela(chemin, debut, fin="9999-12-31"):
+    """Rend (entrées qui partiraient du monde arrêté à `debut`, plus grande date PONCTUELLE, entrées à intervalle dont
+    une borne est ≥ `debut`) d'un fichier de données, ou None (aucune valeur datée).
+
+    ① RÔLE — LA mesure de la troncature, de la mesure P2 et des figés. ② CONTEXTE D'APPEL — `redeclarer_les_figes`,
+    `poser_la_fiche_jumelle`, les épreuves (P2, S9, S11). ③ ENTRÉE — un chemin, le début et la fin de la zone
+    (par défaut sans fin ; « 9999-12-31 » pour ne demander que la plus grande date). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : None ou un triplet (entier, texte ou None, entier). [rend: 1] ⑥ TRAITEMENT —
+    `entrees_du_fichier` ; `retraits_d_un_fichier` (LA décision de la troncature) ; les intervalles comptés à part.
+    ⑦ UNITÉ — entrées, dates. ⑧ POURQUOI — A-1414 : les entrées à une date des années d'examen sont des données des
+    30 % ; les intervalles sont tolérés et DÉCLARÉS. ⑨ CE QUI CLOCHE — un fichier injugeable lève ContenuInjugeable : à
+    l'appelant de le refuser. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main, ou lève. [sort: non]"""
+    _forme, entrees = entrees_du_fichier(chemin)
+    ponct = [d for p, _q in entrees for d in p]
+    if not ponct and not any(q for _p, q in entrees):
+        return None
+    return (sum(retraits_d_un_fichier(entrees, debut, fin)), max(ponct) if ponct else None,
+            sum(1 for _p, q in entrees if q and max(q) >= debut))
+
+
+# PA2-1 (RELU de Cowork du 11-12-2026) — décision de Jean-Luc du 13-12-2026 à 01h18, « 1 » : la garde NOMME chaque
+# tableau toléré par la règle des intervalles qu'elle a vu lire, et ROUGIT si l'un d'eux n'est pas une table de
+# composition. LA définition d'une MESURE, écrite une fois (R-708) : un nombre à décimales.
+MESURE = re.compile(r"^\s*[-+]?\d+[.,]\d+\s*$")
+
+
+def est_une_mesure(v):
+    """Dit si une valeur scalaire est une MESURE (un nombre à décimales : un prix, un gain, un taux, un seuil).
+
+    ① RÔLE — LA propriété qui distingue une table de composition d'un tableau de résultats. ② CONTEXTE D'APPEL —
+    `intervalles_mesures`. ③ ENTRÉE — une valeur (texte d'un champ CSV ou scalaire JSON). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT — un flottant JSON est une mesure ; un texte l'est s'il
+    s'écrit chiffres, point ou virgule, chiffres, et n'est pas une date (`date_d_une_valeur`) ; un entier (numéro,
+    nombre de séances) ne l'est pas. Exemples réels : « 0.02 », « 43.692308 », « -138375.20 »
+    (RESULTATS_IND-001-RETEST_E01.csv) → oui ; « 2018-10-15 », « 9800 », « ACCOR » → non. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — une table de composition dit QUI et QUAND, jamais COMBIEN. MESURÉ le 13-12-2026 sur tout le dépôt :
+    les 37 tableaux CSV à intervalles (hors .git) dont une borne est ≥ 2018-10-15 se partagent sans exception — tables de passages,
+    d'identités, de causes de trous, manifestes : 0 entrée tolérée avec une mesure ; tableaux de résultats et sorties
+    d'études : TOUTES leurs entrées tolérées en portent (9 800 sur 9 800 pour RESULTATS_IND-001-RETEST_E01.csv).
+    ⑨ CE QUI CLOCHE — une table de composition qui porterait un prix (DROITS_BNAINS.csv a une colonne
+    « cloture_premiere_seance ») serait ROUGE si l'une de ses bornes tombait après la frontière : c'est le sens strict
+    voulu, un prix n'est pas une composition. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if isinstance(v, bool):
+        return False
+    if isinstance(v, float):
+        return True
+    return isinstance(v, str) and bool(MESURE.match(v)) and not date_d_une_valeur(v)
+
+
+def intervalles_mesures(chemin, debut):
+    """Rend (entrées à intervalle dont une borne est ≥ `debut`, celles d'entre elles qui portent une MESURE).
+
+    ① RÔLE — Juger la NATURE d'un tableau toléré (PA2-1). ② CONTEXTE D'APPEL — `garde_des_lectures`, les épreuves.
+    ③ ENTRÉE — un chemin, la frontière (AAAA-MM-JJ). ④ CONDITIONS D'ENTRÉE — le fichier est jugeable. ⑤ SORTIE — DEUX
+    valeurs : deux entiers. [rend: 2] ⑥ TRAITEMENT — texte : `lignes_du_texte` (le même découpage que la troncature,
+    R-708), une entrée à borne ≥ début compte, et compte comme mesurée si un de ses champs `est_une_mesure` ; json et
+    jsonl : chaque dictionnaire à bornes (`rangs_des_bornes` de ses clés, comme `dates_directes`) dont une borne est
+    ≥ début, mesuré si une de ses valeurs scalaires `est_une_mesure`. ⑦ UNITÉ — entrées. ⑧ POURQUOI — décision de
+    Jean-Luc du 13-12-2026 à 01h18 : sans ce jugement, 9 800 lignes de résultats d'IND-001 sur 2000-2026 passaient pour
+    des intervalles tolérés, et un passage vert ne prouvait rien. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit.
+    ⑪ TERMINAISON — profondeur JSON finie ; lève ContenuInjugeable / OSError. [sort: non]"""
+    forme, contenu = lire_le_contenu(chemin)
+    t = n = 0
+    if forme.startswith("texte"):
+        for _brut, _p, champs, q in lignes_du_texte(contenu):
+            if q and max(q) >= debut:
+                t += 1
+                n += any(est_une_mesure(c) for c in champs or [])
+        return t, n
+    pile = list(contenu) if forme.startswith("jsonl") else [contenu]
+    while pile:
+        x = pile.pop()
+        if isinstance(x, dict):
+            _p, q = dates_directes(x)
+            if q and max(q) >= debut:
+                t += 1
+                n += any(est_une_mesure(v) for v in x.values() if not isinstance(v, (dict, list)))
+            pile.extend(v for v in x.values() if isinstance(v, (dict, list)))
+        elif isinstance(x, list):
+            pile.extend(v for v in x if isinstance(v, (dict, list)))
+    return t, n
+
+
+def est_une_table_de_composition(chemin, debut):
+    """Dit si un tableau toléré par la règle des intervalles est une TABLE DE COMPOSITION (passages dans l'indice,
+    identités, causes de trous, droits) : aucune de ses entrées tolérées ne porte de mesure.
+
+    ① RÔLE — LE critère, écrit une fois (R-708). ② CONTEXTE D'APPEL — `garde_des_lectures`. ③ ENTRÉE — chemin,
+    frontière. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT —
+    `intervalles_mesures`, second compte nul. ⑦ UNITÉ — —. ⑧ POURQUOI — `est_une_mesure` ⑧ ; propriété du CONTENU :
+    renommer le fichier ne change pas l'avis. ⑨ CE QUI CLOCHE — `est_une_mesure` ⑨. ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main, ou lève. [sort: non]"""
+    return intervalles_mesures(chemin, debut)[1] == 0
+
+
+class ImpossibleATronquer(Exception):
+    """Un fichier de la copie qui touche peut-être les années d'examen et qu'on ne sait pas juger (R-734)."""
+
+
+def tronquer_un_fichier(chemin, coupure, fin):
+    """Retire d'un fichier de la copie toute entrée que `retraits_d_un_fichier` désigne ; rend le nombre d'entrées
+    retirées (0 : le fichier ne touche pas les années d'examen, ou sans date — laissé intact, octet pour octet).
+
+    ① RÔLE — Arrêter le monde, fichier par fichier, quel que soit le format (PA-2 bis, A-1414).
+    ② CONTEXTE D'APPEL — `tronquer_le_monde`, les épreuves.
+    ③ ENTRÉE — le chemin, la coupure (au plus la frontière), la fin des années d'examen.
+    ④ CONDITIONS D'ENTRÉE — fichier DANS LA COPIE (il est réécrit).
+    ⑤ SORTIE — UNE valeur : un entier. [rend: 1]
+    ⑥ TRAITEMENT — ① `lire_le_contenu` ; injugeable → ImpossibleATronquer · ② texte : les entrées de
+      `lignes_du_texte` ; celles que `retraits_d_un_fichier` désigne sont ôtées, toutes les autres gardent leurs OCTETS
+      (une entrée à intervalle n'est jamais touchée) · ③ json / jsonl : même décision ; `tronquer_le_json` (jsonl :
+      chaque objet est une entrée) · ④ compressé : recompressé en gzip.
+    ⑦ UNITÉ — entrées retirées (lignes pour un texte).
+    ⑧ POURQUOI — Superviseur R-759 du 11-12-2026 (« RUSTINE, À REPRENDRE ») : la troncature ne voyait qu'une colonne
+      nommée « date » et que les CSV et JSON ; TABLE_DES_DIVIDENDES.csv (247 lignes des années d'examen, lue par
+      MODULE_POSITIONS à chaque opération) restait entière. Décision de Jean-Luc du 11-12-2026 à 20h43 (A-1414) : les
+      tables d'intervalles (composition du CAC, identités, causes de trous, droits) restent intactes.
+    ⑨ CE QUI CLOCHE — `tronquer_le_json` ⑨ ; un JSON réécrit perd sa mise en forme (copie jetable). Un fichier
+      injugeable fait tomber la préparation : `tronquer_le_monde` le retire alors de la copie (voir sa fonction).
+    ⑩ EFFET — réécrit le fichier de la copie.
+    ⑪ TERMINAISON — rend la main, ou lève ImpossibleATronquer. [sort: non]"""
+    import gzip as _gz
+    try:
+        forme, contenu = lire_le_contenu(chemin)
+    except ContenuInjugeable as e:
+        raise ImpossibleATronquer("%s : %s" % (chemin, e))
+    if forme.startswith("vide"):
+        return 0
+    if forme.startswith("texte"):
+        entrees = lignes_du_texte(contenu)
+        partent = retraits_d_un_fichier([(p, q) for _b, p, _c, q in entrees], coupure, fin)
+        retirees = sum(partent)
+        neuf = "".join(brut for (brut, _p, _c, _q), x in zip(entrees, partent) if not x)
+    else:
+        objets = contenu if forme.startswith("jsonl") else [contenu]
+        entrees = [e for o in objets for e in entrees_d_un_json(o, not forme.startswith("jsonl"))]
+        if not any(retraits_d_un_fichier(entrees, coupure, fin)):
+            return 0
+        if forme.startswith("jsonl"):
+            gardes = [o for o in objets if not a_retirer(dates_directes(o)[0], coupure, fin)]
+            retirees = len(objets) - len(gardes)
+            tronques = [tronquer_le_json(o, coupure, fin, False) for o in gardes]
+            retirees += sum(n for _o, n in tronques)
+            neuf = "".join(json.dumps(o, ensure_ascii=False) + "\n" for o, _n in tronques)
+        else:
+            nouveau, retirees = tronquer_le_json(contenu, coupure, fin)
+            neuf = json.dumps(nouveau, ensure_ascii=False)
+    if not retirees:
+        return 0
+    octets = neuf.encode("utf-8")
+    with open(chemin, "wb") as f:
+        f.write(_gz.compress(octets) if forme.endswith(".gz") else octets)
     return retirees
 
 
-def tronquer_un_json(chemin, coupure, fin):
-    """Retire d'un fichier JSON les enregistrements datés de [coupure, fin] ; rend le nombre retiré (0 : intact).
-
-    ① RÔLE — Arrêter le monde aussi dans les données JSON (PA-2). ② CONTEXTE D'APPEL — `tronquer_le_monde`, pour chaque
-    fichier qui n'est pas un CSV. ③ ENTRÉE — un chemin, la coupure, la fin des années d'examen. ④ CONDITIONS D'ENTRÉE —
-    —. ⑤ SORTIE — UNE valeur : un entier. [rend: 1] ⑥ TRAITEMENT — ① un fichier de moins de 50 Mo dont le premier signe
-    non blanc est « { » ou « [ », lu en JSON (sinon 0) · ② dans toute liste, à toute profondeur, un élément est un
-    ENREGISTREMENT DATÉ s'il est une liste dont le premier champ est une date AAAA-MM-JJ, ou un dictionnaire dont la
-    clé « date » en est une ; il est retiré si sa date tombe dans [coupure, fin] · ③ réécrit seulement si un
-    enregistrement a été retiré. ⑦ UNITÉ — enregistrements. ⑧ POURQUOI — PA-2 du relu préparatoire de Cowork
-    (11-12-2026) : la garde des lectures, jugeant désormais les fichiers par leur contenu, a vu la petite tranche
-    0/315 lire donnees/sources_yahoo/evenements.json avec 5 dates des années d'examen (divisions d'actions, par exemple
-    Dassault Systèmes le 2021-07-07) : une information des 30 % que la copie n'avait pas retirée, parce que
-    `tronquer_le_monde` ne tronquait que les CSV. La propriété (« un enregistrement daté dans la zone ») vaut pour
-    tout JSON, sans liste de fichiers. ⑨ CE QUI CLOCHE — Une date simple dans une liste (une liste de séances en
-    texte, comme le manque figé) n'est pas un enregistrement : elle n'est pas retirée (le manque figé, déclaré par son
-    empreinte, est refait à part par `refiger_le_manque`) ; la garde la verrait si elle était lue. Le fichier réécrit
-    perd sa mise en forme d'origine (copie jetable). ⑩ EFFET — réécrit le fichier de la copie. ⑪ TERMINAISON — rend la
-    main. [sort: non]"""
-    try:
-        if os.path.getsize(chemin) > 50 * 2 ** 20:
-            return 0
-        with open(chemin, "rb") as f:
-            tete = f.read(64).lstrip()
-        if not tete[:1] in (b"{", b"["):
-            return 0
-        donnee = json.load(open(chemin, encoding="utf-8"))
-    except (OSError, ValueError, UnicodeDecodeError):
-        return 0
-    retires = [0]
-
-    def date_de(x):
-        """La date d'un enregistrement, ou None. ① RÔLE — reconnaître un enregistrement daté. ② CONTEXTE D'APPEL —
-        `nettoyer`. ③ ENTRÉE — un élément de liste. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur. [rend: 1]
-        ⑥ TRAITEMENT — premier champ d'une liste, ou clé « date ». ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction.
-        ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
-        v = x[0] if isinstance(x, list) and x else (x.get("date") if isinstance(x, dict) else None)
-        return v[:10] if isinstance(v, str) and DATE.match(v[:10]) else None
-
-    def nettoyer(x):
-        """Parcourt et retire. ① RÔLE — la troncature. ② CONTEXTE D'APPEL — `tronquer_un_json`. ③ ENTRÉE — une valeur
-        JSON. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la valeur nettoyée. [rend: 1] ⑥ TRAITEMENT —
-        récursif. ⑦ UNITÉ — —. ⑧ POURQUOI — voir la fonction. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — compte les retraits.
-        ⑪ TERMINAISON — profondeur finie du JSON. [sort: non]"""
-        if isinstance(x, dict):
-            return {k: nettoyer(v) for k, v in x.items()}
-        if isinstance(x, list):
-            garde = []
-            for e in x:
-                d = date_de(e)
-                if d is not None and coupure <= d <= fin:
-                    retires[0] += 1
-                    continue
-                garde.append(nettoyer(e))
-            return garde
-        return x
-    neuf = nettoyer(donnee)
-    if retires[0]:
-        json.dump(neuf, open(chemin, "w", encoding="utf-8"), ensure_ascii=False)
-    return retires[0]
-
-
 def tronquer_le_monde(copie, coupure, fin, epargner=()):
-    """Tronque à la coupure tout CSV daté de la copie qui touche [coupure, fin] ; rend {chemin relatif : lignes
-    retirées}.
+    """Tronque à la coupure tout fichier de données de la copie qui touche [coupure, fin] ; rend {chemin relatif :
+    entrées retirées}.
 
     ① RÔLE — Le monde arrêté (sens en tête). ② CONTEXTE D'APPEL — `preparer_le_monde` (une ou plusieurs fois : la
-    coupure peut reculer). ③ ENTRÉE — la copie, la coupure, la fin des années d'examen, `epargner` : chemins relatifs à
-    NE PAS tronquer (SEULEMENT pour les sabotages). ④ CONDITIONS D'ENTRÉE — la copie sans .git. ⑤ SORTIE — UNE valeur :
-    le dictionnaire des fichiers réécrits. [rend: 1] ⑥ TRAITEMENT — parcours de toute la copie, sauf les dossiers de
-    chaîne CHAINE_* ; `tronquer_un_csv`. ⑦ UNITÉ — lignes. ⑧ POURQUOI — une propriété (une colonne « date » qui touche
-    la zone), jamais une liste de fichiers. ⑨ CE QUI CLOCHE — en-tête ⑨ ① ; une date écrite dans une colonne d'un
-    autre nom, ou dans un fichier non CSV (JSON), n'est pas vue. ⑩ EFFET — réécrit des fichiers de la copie.
+    coupure peut reculer), les épreuves. ③ ENTRÉE — la copie, la coupure, la fin des années d'examen, `epargner` :
+    chemins relatifs à NE PAS tronquer (SEULEMENT pour les sabotages). ④ CONDITIONS D'ENTRÉE — la copie sans .git.
+    ⑤ SORTIE — UNE valeur : le dictionnaire des fichiers réécrits ; un fichier INJUGEABLE (binaire : PDF, classeur,
+    ZIP, image…) est RETIRÉ de la copie et noté avec la valeur « retiré (injugeable : <raison>) ». [rend: 1]
+    ⑥ TRAITEMENT — parcours de toute la copie, sauf les dossiers de chaîne CHAINE_* ; le code Python (`est_du_code`) et
+    les liens sont laissés ; tout autre fichier passe par `tronquer_un_fichier`, QUEL QUE SOIT son nom.
+    ⑦ UNITÉ — entrées. ⑧ POURQUOI — une propriété, jamais une liste de fichiers ni d'extensions (superviseur R-759 du
+    11-12-2026, défauts 1 et 3). Un binaire ne se juge pas ; le laisser dans la copie, c'est laisser peut-être une
+    donnée des 30 % (32 PDF du dépôt portent une date des années d'examen) : le retirer est la règle la plus stricte,
+    et un programme qui en aurait besoin tombera en le disant (R-734), jamais en silence.
+    ⑨ CE QUI CLOCHE — un binaire nécessaire à la chaîne la ferait tomber : aucun n'est lu par la petite tranche
+    (journal du crochet du 11-12-2026). ⑩ EFFET — réécrit ou retire des fichiers de la copie.
     ⑪ TERMINAISON — rend la main. [sort: non]"""
     faits = {}
     for d, sous, fichiers in os.walk(copie):
@@ -321,10 +937,14 @@ def tronquer_le_monde(copie, coupure, fin, epargner=()):
         for f in fichiers:
             p = os.path.join(d, f)
             rel = os.path.relpath(p, copie).replace(os.sep, "/")
-            if rel in epargner or os.path.islink(p):
+            if rel in epargner or os.path.islink(p) or est_du_code(p):
                 continue
-            # PA-2 (11-12-2026) : un fichier JSON daté est tronqué lui aussi, reconnu par son CONTENU (`tronquer_un_json`)
-            n = tronquer_un_csv(p, coupure, fin) if f.lower().endswith(".csv") else tronquer_un_json(p, coupure, fin)
+            try:
+                n = tronquer_un_fichier(p, coupure, fin)
+            except ImpossibleATronquer as e:
+                os.remove(p)
+                faits[rel] = "retiré (injugeable : %s)" % str(e).split(" : ", 1)[-1]
+                continue
             if n:
                 faits[rel] = n
     return faits
@@ -449,6 +1069,25 @@ def refiger_les_types(copie, coupure):
 FIGE_DU_MANQUE = "temoins/MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR_REPETITION_A_BLANC.json"
 
 
+def manque_declare(copie):
+    """Rend la déclaration du manque figé au contrat de la copie : {chemin, sha256, …}, ou lève Impossible.
+
+    ① RÔLE — Lire UNE fois où vit le manque figé déclaré. ② CONTEXTE D'APPEL — `preparer_le_monde` (avant la
+    troncature), `refiger_le_manque`. ③ ENTRÉE — la copie. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un
+    dictionnaire. [rend: 1] ⑥ TRAITEMENT — CONTRATS_DES_FICHIERS.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR lu dans un
+    processus neuf. ⑦ UNITÉ — —. ⑧ POURQUOI — R-708 : le chemin vient du contrat, jamais d'une liste de fichiers.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lance un processus Python. ⑪ TERMINAISON — bornée par DELAIS["court"].
+    [sort: non]"""
+    lu = subprocess.run([sys.executable, "-B", "-c", (
+        "import sys, json; sys.path.insert(0, 'programmes'); import CONTRATS_DES_FICHIERS as C\n"
+        "print(json.dumps(getattr(C, 'MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR', None)))")],
+        cwd=copie, capture_output=True, text=True, timeout=DELAIS["court"])
+    decl = json.loads(lu.stdout.strip().splitlines()[-1]) if lu.returncode == 0 and lu.stdout.strip() else None
+    if not (isinstance(decl, dict) and decl.get("chemin") and decl.get("sha256")):
+        raise Impossible("manque figé non déclaré au contrat de la copie : %s" % (lu.stderr[-300:] or decl))
+    return decl
+
+
 def refiger_le_manque(copie):
     """Refait, PAR LE PROGRAMME DU DÉPÔT, le manque figé de la composition du jour sur le témoin TRONQUÉ de la copie, et
     le déclare au contrat de la copie ; rend le texte de la redéclaration.
@@ -480,13 +1119,7 @@ def refiger_le_manque(copie):
     un geste de l'épreuve dans la copie jetable : il ne vaut décision de rien.
     ⑩ EFFET — écrit FIGE_DU_MANQUE et le contrat de la copie ; lance un processus Python.
     ⑪ TERMINAISON — bornée par DELAIS["court"] ; rend la main, ou lève Impossible. [sort: non]"""
-    lu = subprocess.run([sys.executable, "-B", "-c", (
-        "import sys, json; sys.path.insert(0, 'programmes'); import CONTRATS_DES_FICHIERS as C\n"
-        "print(json.dumps(getattr(C, 'MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR', None)))")],
-        cwd=copie, capture_output=True, text=True, timeout=DELAIS["court"])
-    decl = json.loads(lu.stdout.strip().splitlines()[-1]) if lu.returncode == 0 and lu.stdout.strip() else None
-    if not (isinstance(decl, dict) and decl.get("chemin") and decl.get("sha256")):
-        raise Impossible("manque figé non déclaré au contrat de la copie : %s" % (lu.stderr[-300:] or decl))
+    decl = manque_declare(copie)
     try:
         temoin = json.load(open(os.path.join(copie, decl["chemin"]), encoding="utf-8"))["temoin"]
     except (OSError, ValueError, KeyError) as e:
@@ -505,7 +1138,25 @@ def refiger_le_manque(copie):
     nouveau_sha = sha256(os.path.join(copie, FIGE_DU_MANQUE))
     open(f, "w", encoding="utf-8").write(texte.replace(
         ancien, '"chemin": "%s",\n    "sha256": "%s"}' % (FIGE_DU_MANQUE, nouveau_sha)))
-    return "manque figé : %s → %s (sha256 %s)" % (decl["chemin"], FIGE_DU_MANQUE, nouveau_sha[:16])
+    return "manque figé : %s → %s (sha256 %s ; sans horodatage %s)" % (
+        decl["chemin"], FIGE_DU_MANQUE, nouveau_sha[:16], empreinte_sans_horodatage(os.path.join(copie, FIGE_DU_MANQUE))[:16])
+
+
+def empreinte_sans_horodatage(chemin):
+    """Rend l'empreinte SHA-256 d'un manque figé PRIVÉ de son champ « horodatage ».
+
+    ① RÔLE — Comparer deux manques figés fabriqués à des minutes différentes. ② CONTEXTE D'APPEL — `refiger_le_manque`,
+    `epreuves` (P6). ③ ENTRÉE — le chemin d'un figé JSON. ④ CONDITIONS D'ENTRÉE — un objet JSON. ⑤ SORTIE — UNE
+    valeur : 64 signes hexadécimaux. [rend: 1] ⑥ TRAITEMENT — l'objet lu, la clé « horodatage » ôtée, réécrit par
+    json.dumps (clés triées, sans échappement), empreinte des octets UTF-8. ⑦ UNITÉ — —. ⑧ POURQUOI — l'empreinte du
+    manque figé de la copie n'était pas reproductible (relevé du 11-12-2026) ; cause : programmes/FIGER_LE_MANQUE_DE_LA_
+    COMPOSITION.py écrit l'heure de fabrication (« fige["horodatage"] = maintenant… », ligne 244, `maintenant` lu à la
+    ligne 211). Le champ ne dit rien du manque : sans lui, deux fabrications du même témoin doivent être identiques.
+    ⑨ CE QUI CLOCHE — l'empreinte DÉCLARÉE au contrat de la copie reste celle des octets (avec l'heure) : c'est la
+    forme que le juge vérifie. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main, ou lève OSError / ValueError. [sort: non]"""
+    o = json.load(open(chemin, encoding="utf-8"))
+    o.pop("horodatage", None)
+    return hashlib.sha256(json.dumps(o, ensure_ascii=False, sort_keys=True).encode("utf-8")).hexdigest()
 
 
 def defauts_du_manque_fige(copie, chemin_du_fige, frontiere):
@@ -610,20 +1261,31 @@ def preparer_le_monde(copie, epargner=()):
     ① RÔLE — Tout ce qui précède le jeu. ② CONTEXTE D'APPEL — `tranche`, `mesurer`, les épreuves. ③ ENTRÉE — la
     copie, `epargner` (sabotages seulement). ④ CONDITIONS D'ENTRÉE — copie SANS .git. ⑤ SORTIE — UNE valeur :
     {frontiere, fin_examen, pseudo_frontiere, tronques, figes}. [rend: 1] ⑥ TRAITEMENT — dans l'ordre :
-    `lire_la_frontiere` · `tronquer_le_monde` · `redeclarer_les_figes` · `refiger_les_types` · `refiger_le_manque`
+    `lire_la_frontiere` · `poser_l_etalonnage` (A-1472 : le dossier d'étalonnage du calibrage, copié de la copie
+    ENTIÈRE, avant toute troncature) · `tronquer_le_monde` (l'ancien manque figé déclaré épargné : il est la borne du nouveau) ·
+    `redeclarer_les_figes` · `refiger_les_types` · `refiger_le_manque`, puis l'ancien manque figé RETIRÉ de la copie
     · `poser_la_fiche_jumelle` · `declarer_la_jumelle` · le résumé écrit dans <copie>/REPETITION_A_BLANC.json (relu par une préparation suivante :
-    une copie déjà préparée ne l'est pas deux fois). ⑦ UNITÉ — —. ⑧ POURQUOI — sens en tête. ⑨ CE QUI CLOCHE — —.
-    ⑩ EFFET — modifie la copie. ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
+    une copie déjà préparée ne l'est pas deux fois). ⑦ UNITÉ — —. ⑧ POURQUOI — sens en tête ; l'étalonnage :
+    `poser_l_etalonnage` ⑧ (décision de Jean-Luc du 13-12-2026 à 13h22, A-1472). ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — modifie la copie ; écrit le dossier d'étalonnage À CÔTÉ d'elle (`dossier_de_l_etalonnage`). ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
     if os.path.lexists(os.path.join(copie, ".git")):
         raise Impossible("%s porte .git : la répétition ne prépare qu'une copie jetable" % copie)
-    marque = os.path.join(copie, "REPETITION_A_BLANC.json")
+    marque = os.path.join(copie, MARQUE_DE_LA_PREPARATION)
     if os.path.isfile(marque):
         return json.load(open(marque, encoding="utf-8"))
     frontiere, fin = lire_la_frontiere(copie)
+    # A-1472 : AVANT toute troncature, les fichiers que lit le calibrage du juge, copiés ENTIERS à côté de la copie
+    etalonnage = poser_l_etalonnage(copie)
+    # l'ANCIEN manque figé déclaré est la borne du nouveau (A-1382 ② : le programme refuse un ancien dont l'empreinte a
+    # changé) : il n'est pas tronqué, il est RETIRÉ de la copie dès que le nouveau est fait (il porte des séances des
+    # 30 % ; mesuré le 11-12-2026 : tronqué, il faisait refuser « ancien figé … modifié », CONTRÔLE IMPOSSIBLE)
+    ancien_manque = manque_declare(copie)["chemin"]
     coupure, tronques, reculs = frontiere, {}, []
     for _tour in range(TOURS_DE_LA_COUPURE):
-        for rel, n in tronquer_le_monde(copie, coupure, fin, epargner).items():
-            tronques[rel] = tronques.get(rel, 0) + n
+        for rel, n in tronquer_le_monde(copie, coupure, fin, tuple(epargner) + (ancien_manque,)).items():
+            # un fichier injugeable retiré de la copie porte un texte (`tronquer_le_monde` ⑤), jamais additionné
+            avant = tronques.get(rel, 0)
+            tronques[rel] = n if isinstance(n, str) or isinstance(avant, str) else avant + n
         sans = operations_sans_facteur(copie, coupure)
         if not sans:
             break
@@ -635,24 +1297,148 @@ def preparer_le_monde(copie, epargner=()):
     figes = redeclarer_les_figes(copie, tronques)
     case = refiger_les_types(copie, coupure)
     figes.append(refiger_le_manque(copie))
+    if os.path.isfile(os.path.join(copie, ancien_manque)) and ancien_manque != FIGE_DU_MANQUE:
+        os.remove(os.path.join(copie, ancien_manque))
+        tronques[ancien_manque] = "retiré (ancien manque figé, borne du nouveau, porte des séances des 30 %)"
     fiche, tab = poser_la_fiche_jumelle(copie, coupure)
     pf = declarer_la_jumelle(copie, fiche, tab)
     r = {"frontiere": frontiere, "fin_examen": fin, "coupure": coupure, "reculs_de_la_coupure": reculs,
          "pseudo_frontiere": pf, "periode": fiche["periode"], "tronques": tronques, "figes": figes,
-         "types_de_marche": case}
+         "types_de_marche": case,
+         "etalonnage_du_calibrage": {"dossier": dossier_de_l_etalonnage(copie), "fichiers": etalonnage}}
     json.dump(r, open(marque, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
     return r
 
 
+# ═══════════════════════════════ L'ÉTALONNAGE DU CALIBRAGE (A-1472) ═══════════════════════════════
+
+# Le dossier d'étalonnage réservé au calibrage du juge est posé À CÔTÉ de la copie (jamais dedans : la troncature, la
+# mesure P2 et le `trouver` du juge parcourent la copie entière, et un second exemplaire d'un fichier y serait « un nom
+# qui répond deux fois ») ; son chemin est celui de la copie suivi de ce suffixe, écrit une fois.
+SUFFIXE_DE_L_ETALONNAGE = ".ETALONNAGE_DU_CALIBRAGE"
+
+
+def dossier_de_l_etalonnage(copie):
+    """Rend le chemin absolu du dossier d'étalonnage du calibrage d'une copie.
+
+    ① RÔLE — Une seule définition de l'endroit (R-708 : deux implémentations d'une même chose divergent toujours) : la
+      préparation l'écrit, le lancement gardé le désigne, la garde des lectures le reconnaît.
+    ② CONTEXTE D'APPEL — `poser_l_etalonnage`, `lancer_garde`, `garde_des_lectures`, les épreuves.
+    ③ ENTRÉE — la copie (chemin).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le chemin réel de la copie suivi de SUFFIXE_DE_L_ETALONNAGE (exemple :
+      /dev/shm/rab_epreuves_x/copie.ETALONNAGE_DU_CALIBRAGE). [rend: 1]
+    ⑥ TRAITEMENT — `os.path.realpath` puis le suffixe.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 13h22 (« 1 » après « Que ferait un expert ? », A-1472) : un
+      DOSSIER D'ÉTALONNAGE non tronqué, réservé au seul calibrage du juge. À côté de la copie et non dedans : voir le
+      commentaire de SUFFIXE_DE_L_ETALONNAGE.
+    ⑨ CE QUI CLOCHE — le dossier parent de la copie doit être inscriptible (vrai pour /tmp, /dev/shm et l'espace de
+      travail de GitHub ; non mesuré ailleurs).
+    ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return os.path.realpath(copie) + SUFFIXE_DE_L_ETALONNAGE
+
+
+def poser_l_etalonnage(copie):
+    """Copie, AVANT la troncature, les fichiers que lit le calibrage du juge dans le dossier d'étalonnage ; rend la liste
+    de leurs chemins relatifs.
+
+    ① RÔLE — Que le calibrage du juge lise, dans le monde arrêté, les fichiers ENTIERS qui l'ont fait juste (golden, son
+      témoin, tableau des 100 trades, référentiel, barème des frais, valeurs taxées, dividendes), sans les remettre dans
+      la copie que lit toute la chaîne.
+    ② CONTEXTE D'APPEL — `preparer_le_monde`, une fois, avant `tronquer_le_monde` ; les épreuves (E1, E4).
+    ③ ENTRÉE — la copie, encore entière.
+    ④ CONDITIONS D'ENTRÉE — la copie n'est pas encore tronquée (sinon on copierait le monde arrêté) ; chaque motif de
+      CONTRATS_DES_FICHIERS.FICHIERS_DE_L_ETALONNAGE_DU_JUGE (lu DANS LA COPIE) y répond par un fichier et un seul.
+    ⑤ SORTIE — UNE valeur : la liste des chemins relatifs copiés (sept au 13-12-2026). [rend: 1]
+    ⑥ TRAITEMENT — ① charger le contrat de la copie dans un processus neuf · ② effacer un dossier d'étalonnage ancien ·
+      ③ pour chaque motif : `glob` dans la copie ; zéro ou plusieurs fichiers → Impossible ; sinon copie à l'octet sous
+      le même chemin relatif dans `dossier_de_l_etalonnage(copie)`.
+    ⑦ UNITÉ — fichiers.
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 13h22 (A-1472), « avec explication autoportante totale ». Cas
+      fondateur : passage GitHub RepABT0 de 03h50 le 13-12-2026 (travail-pa2-v2, pointe 996f13862) — les 47 tranches
+      s'arrêtent sur « CALIBRAGE PAR LE JUGE SEUL : ÉCHEC ». Mesuré le même jour dans une copie arrêtée au 2018-05-14 :
+      le témoin du golden y est ENTIER (empreinte e472c09da5679ec3) ; ce sont donnees/VALEURS_TTF.csv (« FraisNonChiffrables
+      … aucune liste pour 2024 ») puis donnees/TABLE_DES_DIVIDENDES.csv (97/100 sorties) qui, tronqués avec leurs
+      années 2024-2026, empêchent le calibrage ; ces deux fichiers d'origine rendus : « OK, l'instrument est calibre ».
+      La liste vient du CONTRAT (une définition, R-708), établie par le journal du crochet d'audit. Ces séances et ces
+      lignes servent à vérifier que l'instrument calcule juste sur le jeu du golden (2024-2026) ; sauter le calibrage
+      rendrait la répétition sans valeur (instrument non vérifié).
+    ⑨ CE QUI CLOCHE — Le dossier porte, NON TRONQUÉES, les lignes des années d'examen de VALEURS_TTF.csv et de
+      TABLE_DES_DIVIDENDES.csv (c'est la décision : un dossier non tronqué). Ce qui protège les 30 % : seul le processus
+      du calibrage les lit (`garde_des_lectures`, ROUGE sinon), et le calibrage ne joue que C5-ETENDU-10 sur le jeu du
+      golden ; le jugement de la fiche, dans le même processus, lit le monde arrêté (instance à part du module des
+      positions, `JUGE_DES_STRATEGIES.module_des_positions_du_calibrage`).
+    ⑩ EFFET — écrit le dossier d'étalonnage (à côté de la copie).
+    ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
+    import glob as _glob
+    lu = subprocess.run([sys.executable, "-B", "-c", (
+        "import sys, json; sys.path.insert(0, 'programmes'); import CONTRATS_DES_FICHIERS as C\n"
+        "print(json.dumps(list(C.FICHIERS_DE_L_ETALONNAGE_DU_JUGE)))")],
+        cwd=copie, capture_output=True, text=True, timeout=DELAIS["court"])
+    if lu.returncode:
+        raise Impossible("contrat de la copie illisible (FICHIERS_DE_L_ETALONNAGE_DU_JUGE) : %s" % lu.stderr[-300:])
+    motifs = json.loads(lu.stdout.strip().splitlines()[-1])
+    d = dossier_de_l_etalonnage(copie)
+    shutil.rmtree(d, ignore_errors=True)
+    copies = []
+    for motif in motifs:
+        trouves = sorted(_glob.glob(os.path.join(copie, motif)))
+        if len(trouves) != 1:
+            raise Impossible("étalonnage du calibrage : le motif %s répond %d fois dans la copie (un seul attendu)"
+                             % (motif, len(trouves)))
+        rel = os.path.relpath(trouves[0], copie).replace(os.sep, "/")
+        os.makedirs(os.path.join(d, os.path.dirname(rel)), exist_ok=True)
+        shutil.copyfile(trouves[0], os.path.join(d, rel))
+        copies.append(rel)
+    return copies
+
+
+def processus_du_calibrage(entrees, exige=LECTEUR_EXIGE):
+    """Rend l'ensemble des pid des processus lancés par le jeu des versions, c'est-à-dire du juge de son calibrage.
+
+    ① RÔLE — Reconnaître, dans le journal du crochet, le SEUL processus autorisé à lire le dossier d'étalonnage.
+    ② CONTEXTE D'APPEL — `garde_des_lectures`.
+    ③ ENTRÉE — les entrées du journal (`lire_le_journal`), `exige` : le programme du jeu des versions (LECTEUR_EXIGE).
+    ④ CONDITIONS D'ENTRÉE — le crochet a noté DEBUT (pid, argv, orig) et LANCE (pid du lanceur, arguments).
+    ⑤ SORTIE — UNE valeur : un ensemble d'entiers (vide si aucun). [rend: 1]
+    ⑥ TRAITEMENT — ① les pid des processus dont la commande nomme `exige` · ② les commandes qu'ils ont LANCÉES
+      (lignes LANCE de ces pid) · ③ les processus dont la ligne DEBUT porte l'une de ces commandes (« orig », la ligne
+      de commande réelle de Python, comparée sans son premier élément, l'exécutable).
+    ⑦ UNITÉ — pid.
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 13h22 (A-1472) : le dossier est réservé au SEUL calibrage. La
+      PROPRIÉTÉ de l'appel, et non un nom de fichier : JOUER_LES_VERSIONS ne lance qu'UN processus, le juge de
+      `calibrer_par_le_juge` (un seul `subprocess.run` dans programmes/JOUER_LES_VERSIONS.py, relevé le 13-12-2026) ;
+      c'est aussi le seul à qui il transmet la variable d'étalonnage (CONTRATS.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE).
+    ⑨ CE QUI CLOCHE — ① Si JOUER lance un jour un second processus, il serait reconnu lui aussi comme calibrage :
+      limite consignée au BACKLOG (A-1472). ② Un petit-enfant du juge n'est pas reconnu (il serait ROUGE
+      s'il lisait le dossier : la règle la plus stricte).
+    ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    jeu = {e.get("pid") for e in entrees if e.get("e") == "DEBUT" and exige in " ".join(e.get("argv") or [])}
+    lancees = [tuple(e.get("a") or [])[1:] for e in entrees if e.get("e") == "LANCE" and e.get("pid") in jeu]
+    return {e.get("pid") for e in entrees if e.get("e") == "DEBUT" and e.get("pid") not in jeu
+            and tuple(e.get("orig") or [])[1:] in lancees and tuple(e.get("orig") or [])[1:]}
+
+
 # ═══════════════════════════════ LES GARDES ═══════════════════════════════
 
-def environnement_garde(journal):
-    """Rend l'environnement d'un lancement gardé : le crochet en tête de PYTHONPATH, le journal nommé.
+def environnement_garde(journal, etalonnage=None, variables=None):
+    """Rend l'environnement d'un lancement gardé : le crochet en tête de PYTHONPATH, le journal nommé, et le dossier
+    d'étalonnage du calibrage désigné s'il est donné.
 
-    ① RÔLE — Poser le crochet sous le nom « sitecustomize ». ② CONTEXTE D'APPEL — `lancer_garde`. ③ ENTRÉE — le
-    chemin du journal. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1] ⑥ TRAITEMENT —
-    un dossier temporaire à côté du journal, le crochet y est copié sous « sitecustomize.py ». ⑦ UNITÉ — —.
-    ⑧ POURQUOI — `site` importe le premier sitecustomize de sys.path. ⑨ CE QUI CLOCHE — en-tête du crochet ⑨.
+    ① RÔLE — Poser le crochet sous le nom « sitecustomize » ; désigner l'étalon du calibrage (A-1472).
+    ② CONTEXTE D'APPEL — `lancer_garde`. ③ ENTRÉE — le chemin du journal ; `etalonnage` : le dossier d'étalonnage du
+    calibrage, ou None ; `variables` : le couple (VARIABLE_D_ETALONNAGE, VARIABLE_D_ETALONNAGE_DU_CALIBRAGE) lu dans le
+    contrat de la copie (`variables_d_etalonnage`), exigé avec `etalonnage`. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1] ⑥ TRAITEMENT —
+    un dossier temporaire à côté du journal, le crochet y est copié sous « sitecustomize.py » ; avec `etalonnage`, la
+    variable CONTRATS.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE (« ETALONNAGE_DU_CALIBRAGE_PAR_LE_JUGE ») le désigne, et
+    CONTRATS.VARIABLE_D_ETALONNAGE (« ETALONNAGE_DU_DEPOT ») est ÔTÉE de l'environnement. ⑦ UNITÉ — —.
+    ⑧ POURQUOI — `site` importe le premier sitecustomize de sys.path. L'étalon : décision de Jean-Luc du 13-12-2026 à
+    13h22 (A-1472) — un dossier réservé au SEUL calibrage ; la variable posée ici n'est lue que par
+    `JOUER_LES_VERSIONS.calibrer_par_le_juge`, qui la transmet sous le nom ETALONNAGE_DU_DEPOT au seul juge qu'il lance
+    (poser ETALONNAGE_DU_DEPOT pour toute la chaîne l'aurait donnée à tout programme qui la lit). ⑨ CE QUI CLOCHE — en-tête du crochet ⑨.
     ⑩ EFFET — écrit un dossier. ⑪ TERMINAISON — rend la main. [sort: non]"""
     d = os.path.join(os.path.dirname(journal), "crochet")
     os.makedirs(d, exist_ok=True)
@@ -660,7 +1446,30 @@ def environnement_garde(journal):
     env = dict(os.environ)
     env["PYTHONPATH"] = d + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
     env[VARIABLE_DU_JOURNAL] = journal
+    if etalonnage is not None:
+        var_depot, var_calibrage = variables
+        env.pop(var_depot, None)
+        env[var_calibrage] = etalonnage
     return env
+
+
+def variables_d_etalonnage(copie):
+    """Rend (VARIABLE_D_ETALONNAGE, VARIABLE_D_ETALONNAGE_DU_CALIBRAGE) lus dans le contrat de la copie.
+
+    ① RÔLE — Les noms des deux variables d'environnement de l'étalonnage, jamais recopiés (R-708 : deux écritures
+      d'une même chose divergent toujours). ② CONTEXTE D'APPEL — `lancer_garde`, quand la copie a un dossier
+      d'étalonnage. ③ ENTRÉE — la copie. ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py de la copie se
+      charge. ⑤ SORTIE — DEUX valeurs : deux textes (« ETALONNAGE_DU_DEPOT », « ETALONNAGE_DU_CALIBRAGE_PAR_LE_JUGE »
+      au 13-12-2026). [rend: 2] ⑥ TRAITEMENT — chargement du fichier par son chemin, sous un nom à part (aucun conflit
+      avec un contrat d'une autre racine déjà importé). ⑦ UNITÉ — —. ⑧ POURQUOI — décision de Jean-Luc du 13-12-2026 à
+      13h22 (A-1472) : `environnement_garde` ⑧. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — exécute le contrat (des définitions).
+    ⑪ TERMINAISON — rend la main, ou lève ce que le chargement lève. [sort: non]"""
+    import importlib.util as _iu
+    sp = _iu.spec_from_file_location("_contrat_de_l_etalonnage",
+                                     os.path.join(copie, "programmes", "CONTRATS_DES_FICHIERS.py"))
+    m = _iu.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m.VARIABLE_D_ETALONNAGE, m.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE
 
 
 def lire_le_journal(journal):
@@ -697,92 +1506,78 @@ def est_du_code(chemin):
     return c.endswith(CODE_PYTHON) or any(x in c for x in ("site-packages", "dist-packages", "__pycache__"))
 
 
+def est_du_systeme(chemin):
+    """Dit si un chemin ouvert HORS de la copie appartient à l'installation de Python ou au système, jamais au dépôt.
+
+    ① RÔLE — Distinguer, parmi les lectures hors de la copie, celles de l'interpréteur (fuseaux horaires, bibliothèque)
+    de celles d'une donnée. ② CONTEXTE D'APPEL — `garde_des_lectures`. ③ ENTRÉE — un chemin absolu.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : booléen. [rend: 1] ⑥ TRAITEMENT — le chemin réel est sous
+    sys.prefix, sys.base_prefix, sys.exec_prefix, un dossier de zoneinfo.TZPATH (la base des fuseaux que lit
+    ZoneInfo), /proc ou /sys, ou est os.devnull. ⑦ UNITÉ — —. ⑧ POURQUOI — PA-2 bis (superviseur R-759 du 11-12-2026, défaut 3) :
+    toute lecture hors de la copie est désormais jugée, quel que soit son nom ; MESURÉ le 11-12-2026 (journal du crochet
+    de la petite tranche 0/315), la seule lecture hors copie qui n'est pas du code est /usr/share/zoneinfo/Europe/Paris,
+    un binaire de la base des fuseaux. Ce sont des PROPRIÉTÉS de l'interpréteur (où il est installé, où il cherche les
+    fuseaux), pas une liste de fichiers. ⑨ CE QUI CLOCHE — un fichier de données déposé exprès sous le préfixe de Python
+    passerait : la chaîne n'y écrit rien. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    import zoneinfo as _zi
+    reel = os.path.realpath(chemin)
+    racines = {os.path.realpath(x) for x in (sys.prefix, sys.base_prefix, sys.exec_prefix) + tuple(_zi.TZPATH)}
+    racines |= {"/proc", "/sys"}
+    # /dev entier n'en est PAS : /dev/shm, mémoire partagée où les épreuves et le centre posent leurs copies, est un
+    # dossier de données comme un autre ; seul le périphérique nul (os.devnull) est du système
+    return reel == os.devnull or any(reel == r or reel.startswith(r.rstrip(os.sep) + os.sep) for r in racines)
+
+
 def dates_lues(chemin, debut, fin):
-    """Rend (dates dans [début, fin], plus grande date, forme) d'un fichier de données, QUEL QUE SOIT son format, ou None.
+    """Rend (entrées qui partiraient du monde arrêté, plus grande date ponctuelle, forme, entrées à intervalle dont une
+    borne est ≥ début) d'un fichier de données, QUEL QUE SOIT son format, ou None (aucune valeur datée).
 
-    ① RÔLE — Le jugement par le CONTENU d'un fichier lu par la chaîne (PA-2).
-    ② CONTEXTE D'APPEL — `garde_des_lectures` ; l'épreuve des gardes (`epreuves`, S13 et S14).
-    ③ ENTRÉE — un chemin, le début et la fin de la zone comptée (AAAA-MM-JJ).
+    ① RÔLE — Le jugement par le CONTENU d'un fichier lu par la chaîne (PA-2, PA-2 bis, A-1414).
+    ② CONTEXTE D'APPEL — `garde_des_lectures` ; les épreuves.
+    ③ ENTRÉE — un chemin, le début (la frontière) et la fin des années d'examen (AAAA-MM-JJ).
     ④ CONDITIONS D'ENTRÉE — —.
-    ⑤ SORTIE — UNE valeur : None (aucune date lisible : prose, binaire, CSV sans colonne date) ou un triplet (entier,
-      texte ou None, forme parmi « csv », « csv.gz », « json », « json.gz »). [rend: 1]
-    ⑥ TRAITEMENT — ① les octets ; décompressés s'ils commencent par la signature gzip (1f 8b), quelle que soit
-      l'extension · ② en CSV à colonne « date » : `dates_au_dela` (la même règle qu'avant, sur le texte décompressé) ·
-      ③ sinon en JSON : toute chaîne qui EST une date AAAA-MM-JJ (ou commence par elle suivie de « T » ou d'un blanc),
-      à toute profondeur, compte · ④ sinon None.
-    ⑦ UNITÉ — dates.
-    ⑧ POURQUOI — PA-2 du relu préparatoire de Cowork (11-12-2026, IMPORTANT) : la garde ne retenait que les chemins
-      finissant par « .csv » ; des cours des années d'examen lus en JSON ou en .csv.gz la laissaient VERTE (prouvé par
-      Cowork sur des fichiers fabriqués ; le dépôt porte des cours bruts Yahoo en JSON sous
-      donnees/sources_francfort/bruts_yahoo_24-10-2026/). La répétition à blanc (A-1380 ②, R-770) ne doit lire AUCUNE
-      séance des 30 % : une lecture non vue « userait » le regard unique d'IND-001-RETEST sans le dire. Juger par le
-      contenu est une propriété : renommer un fichier ne change pas l'avis.
-    ⑨ CE QUI CLOCHE — Un texte libre (Markdown du REGISTRE, notes) n'est pas jugé : il porte des dates de décisions,
-      pas des séances, et le juger ferait rougir la règle elle-même. Un format binaire autre que gzip (numpy, pickle)
-      n'est pas jugé non plus. `tronquer_le_monde` ne tronque toujours que les CSV : un JSON ou un .csv.gz daté des
-      30 % et LU fait rougir la garde (alarme juste), sans être retiré de la copie.
-    ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
-    import gzip as _gz
-    import io as _io
-    try:
-        octets = open(chemin, "rb").read()
-    except OSError:
+    ⑤ SORTIE — UNE valeur : None, ou un quadruplet (entier, texte ou None, forme parmi « texte », « json », « jsonl »,
+      avec « .gz » si compressé, entier). [rend: 1]
+    ⑥ TRAITEMENT — `dates_au_dela` (LA décision de la troncature, `retraits_d_un_fichier`, R-708) et la forme.
+    ⑦ UNITÉ — entrées.
+    ⑧ POURQUOI — PA-2 (11-12-2026) : juger par le contenu, pas par l'extension. A-1414 (Jean-Luc, 11-12-2026, 20h43) :
+      une entrée à une date des années d'examen est rouge ; une entrée à intervalle est tolérée et déclarée.
+    ⑨ CE QUI CLOCHE — `date_d_une_valeur` ⑨ : une date écrite dans une phrase n'est pas une valeur ; un fichier lu
+      puis réécrit est jugé sur sa forme finale (en-tête ⑨ ④).
+    ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main, ou lève ContenuInjugeable / OSError (l'appelant rougit). [sort: non]"""
+    m = dates_au_dela(chemin, debut, fin)
+    if m is None:
         return None
-    comprime = octets[:2] == b"\x1f\x8b"
-    if comprime:
-        try:
-            octets = _gz.decompress(octets)
-        except (OSError, EOFError):
-            return None
-    try:
-        texte = octets.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
-    try:
-        r = csv.reader(_io.StringIO(texte, newline=""))
-        i = colonne_date(next(r, None))
-        if i is not None:
-            n, mx = 0, None
-            for ligne in r:
-                d = ligne[i][:10] if len(ligne) > i else ""
-                if DATE.match(d):
-                    mx = d if mx is None or d > mx else mx
-                    n += debut <= d <= fin
-            return n, mx, "csv.gz" if comprime else "csv"
-    except csv.Error:
-        pass
-    try:
-        donnee = json.loads(texte)
-    except ValueError:
-        return None
-    n, mx, pile = 0, None, [donnee]
-    while pile:
-        x = pile.pop()
-        if isinstance(x, dict):
-            pile.extend(x.values())
-        elif isinstance(x, list):
-            pile.extend(x)
-        elif isinstance(x, str) and re.match(r"^\d{4}-\d{2}-\d{2}([T ]|$)", x):
-            d = x[:10]
-            mx = d if mx is None or d > mx else mx
-            n += debut <= d <= fin
-    return (n, mx, "json.gz" if comprime else "json") if mx is not None else None
+    return m[0], m[1], lire_le_contenu(chemin)[0], m[2]
 
 
-def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
+def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE, reserver_l_etalonnage=True):
     """Juge le journal : rend (état, lignes), état ∈ {"VERT", "ROUGE", "IMPOSSIBLE"}.
 
     ① RÔLE — LA preuve qu'aucune séance des années d'examen n'a été lue. ② CONTEXTE D'APPEL — `tranche`, `mesurer`,
     les épreuves. ③ ENTRÉE — les entrées du journal, la copie, la frontière, la fin des années d'examen, `exige` : le
-    programme dont une ligne DEBUT est exigée (LECTEUR_EXIGE par défaut ; les mesures exigent ce programme-ci).
+    programme dont une ligne DEBUT est exigée (LECTEUR_EXIGE par défaut ; les mesures exigent ce programme-ci),
+    `reserver_l_etalonnage` : vrai toujours, faux SEULEMENT pour le sabotage E3s (la restriction au calibrage retirée).
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : l'état et les lignes d'explication. [rend: 2]
     ⑥ TRAITEMENT — ① aucune ligne DEBUT d'un processus dont la commande nomme LECTEUR_EXIGE → IMPOSSIBLE (le crochet
     n'a pas tourné là où les cours se lisent) · ② une ligne LANCE d'un Python avec un drapeau de DRAPEAUX_AVEUGLES →
-    ROUGE · ③ chaque chemin OUVRE distinct finissant par .csv : hors de la copie → ROUGE ; dans la copie, illisible
-    ou à colonne date avec au moins une date dans [frontière, fin] (séance de cours, d'indice, de types de marché,
-    ligne d'événement : TOUTE ligne datée des années d'examen) → ROUGE · ④ sinon VERT, avec les comptes.
-    ⑦ UNITÉ — fichiers. ⑧ POURQUOI — sens en tête. ⑨ CE QUI CLOCHE — en-tête ⑨ ④ ; un CSV ouvert puis effacé n'est
-    plus jugeable : il est compté ROUGE (« disparu »). ⑩ EFFET — lit les CSV notés. ⑪ TERMINAISON — rend la main.
+    ROUGE · ③ chaque chemin OUVRE distinct en lecture qui n'est pas du code (`est_du_code`), QUEL QUE SOIT son nom :
+    hors de la copie et hors de l'installation de Python ou du système (`est_du_systeme`) → ROUGE ; dans la copie,
+    injugeable (`ContenuInjugeable` : binaire, trop gros) → ROUGE ; une entrée datée dans [frontière, fin]
+    (`dates_lues`, la propriété de la troncature : une entrée à une date ≥ frontière) → ROUGE ; les entrées à
+    INTERVALLE dont une borne est ≥ frontière sont tolérées et DÉCLARÉES, fichier par fichier, sur une ligne qui
+    commence par « INTERVALLES TOLÉRÉS » (A-1414), avec leur nature ; un tableau toléré qui n'est pas une table de
+    composition (`est_une_table_de_composition`) → ROUGE (PA2-1, Jean-Luc, 13-12-2026, 01h18) · ③bis (A-1472) un fichier
+    lu sous le DOSSIER D'ÉTALONNAGE du calibrage (`dossier_de_l_etalonnage`) : lu par un processus du calibrage
+    (`processus_du_calibrage`) → toléré et NOMMÉ sur une ligne qui commence par « ÉTALONNAGE DU CALIBRAGE » ; lu par
+    tout autre processus → ROUGE ; il n'est pas jugé par ses dates (il est, par décision, non tronqué) · ④ sinon VERT,
+    avec les comptes (PA-2 bis, 11-12-2026).
+    ⑦ UNITÉ — fichiers. ⑧ POURQUOI — sens en tête. Le ③bis : décision de Jean-Luc du 13-12-2026 à 13h22 (« 1 » après
+    « Que ferait un expert ? », A-1472) — un dossier d'étalonnage non tronqué, RÉSERVÉ au seul calibrage du juge ;
+    « lecture de ce dossier par un autre processus que le calibrage → ROUGE ; lecture par le calibrage → nommée ». Cas
+    fondateur : passage GitHub RepABT0 de 03h50 le 13-12-2026, calibrage en échec (VALEURS_TTF.csv et
+    TABLE_DES_DIVIDENDES.csv tronqués de leurs années 2024-2026). ⑨ CE QUI CLOCHE — en-tête ⑨ ④ ; un CSV ouvert puis
+    effacé n'est plus jugeable : il est compté ROUGE (« disparu ») ; `processus_du_calibrage` ⑨. ⑩ EFFET — lit les CSV notés. ⑪ TERMINAISON — rend la main.
     [sort: non]"""
     copie = os.path.realpath(copie)
     debuts = [e for e in entrees if e.get("e") == "DEBUT"]
@@ -800,32 +1595,75 @@ def garde_des_lectures(entrees, copie, frontiere, fin, exige=LECTEUR_EXIGE):
     # extension ; seul le code (programmes Python, bibliothèques) est laissé
     # une ouverture en ÉCRITURE seule (mode sans « r » ni « + », par exemple un fichier « .en_cours » renommé ensuite)
     # n'est pas une lecture ; le mode est noté par le crochet (« m »)
-    vus = sorted({e["p"] for e in entrees if e.get("e") == "OUVRE" and not est_du_code(str(e.get("p", "")))
-                  and not (isinstance(e.get("m"), str) and "r" not in e["m"] and "+" not in e["m"])})
-    dates, sans, formes = 0, 0, {}
+    lecteurs = {}
+    for e in entrees:
+        if (e.get("e") == "OUVRE" and not est_du_code(str(e.get("p", "")))
+                and not (isinstance(e.get("m"), str) and "r" not in e["m"] and "+" not in e["m"])):
+            lecteurs.setdefault(e["p"], set()).add(e.get("pid"))
+    vus = sorted(lecteurs)
+    dates, sans, formes, systeme, tolere = 0, 0, {}, 0, {}
+    # A-1472 (décision de Jean-Luc du 13-12-2026 à 13h22) : le dossier d'étalonnage du calibrage, réservé au juge que
+    # lance le jeu des versions ; lu par lui : nommé ; lu par un autre : ROUGE
+    etal = dossier_de_l_etalonnage(copie)
+    calibrage = processus_du_calibrage(entrees, exige)
+    lus_par_le_calibrage = []
     for p in vus:
         reel = os.path.realpath(p)
+        if reel.startswith(etal + os.sep):
+            autres = lecteurs[p] - calibrage
+            if autres and reserver_l_etalonnage:
+                argv = {a for e in entrees if e.get("e") == "DEBUT" and e.get("pid") in autres
+                        for a in [" ".join((e.get("argv") or [])[:2])]}
+                rouges.append("dossier d'étalonnage du calibrage lu par un AUTRE processus que le calibrage (A-1472) : "
+                              "%s, par %s" % (os.path.relpath(reel, etal), " | ".join(sorted(argv)) or autres))
+            else:
+                lus_par_le_calibrage.append(os.path.relpath(reel, etal))
+            continue
         dedans = reel == copie or reel.startswith(copie + os.sep)
-        if not dedans and not str(p).lower().endswith(".csv"):
-            continue        # hors de la copie, seul un CSV était jugé : les autres lectures du système restent hors
+        # PA-2 bis (11-12-2026, défaut 3) : hors de la copie, TOUTE lecture qui n'est ni du code ni de l'installation
+        # de Python ou du système (`est_du_systeme`) est ROUGE, quel que soit son nom (« .csv », « .parquet »,
+        # « .txt »…) : une donnée lue hors de la copie n'a pas été arrêtée à la frontière
         if not dedans:
-            rouges.append("CSV lu HORS de la copie : %s" % p)
+            if est_du_systeme(reel):
+                systeme += 1
+            else:
+                rouges.append("donnée lue HORS de la copie : %s" % p)
             continue
         if not os.path.isfile(reel):
             rouges.append("fichier lu puis disparu (non jugeable) : %s" % os.path.relpath(reel, copie))
             continue
-        m = dates_lues(reel, frontiere, fin)
+        try:
+            m = dates_lues(reel, frontiere, fin)
+        except (ContenuInjugeable, OSError) as e:
+            # R-734 : un fichier lu qu'on ne sait pas juger (binaire, trop gros) est REFUSÉ, jamais compté « sans date »
+            rouges.append("fichier lu INJUGEABLE (%s) : %s" % (e, os.path.relpath(reel, copie)))
+            continue
         if m is None:
             sans += 1
             continue
         dates += 1
         formes[m[2]] = formes.get(m[2], 0) + 1
+        if m[3]:
+            # PA2-1 (décision de Jean-Luc du 13-12-2026 à 01h18, « 1 ») : le tableau toléré est NOMMÉ avec sa nature,
+            # et ROUGE s'il n'est pas une table de composition
+            rel = os.path.relpath(reel, copie)
+            compo = est_une_table_de_composition(reel, frontiere)
+            tolere[rel] = "%d (%s)" % (m[3], "table de composition" if compo else "PAS une table de composition")
+            if not compo:
+                rouges.append("tableau à intervalles lu qui n'est PAS une table de composition (%d entrée(s) tolérée(s) "
+                              "portent une mesure ; décision de Jean-Luc du 13-12-2026, PA2-1) : %s"
+                              % (intervalles_mesures(reel, frontiere)[1], rel))
         if m[0]:
-            rouges.append("fichier lu (%s) avec %d date(s) dans les années d'examen %s..%s : %s"
-                          % (m[2], m[0], frontiere, fin, os.path.relpath(reel, copie)))
-    lignes = ["%d processus Python notés · %d fichiers de données distincts lus (%d datés %s, %d sans date) · années "
-              "d'examen %s..%s" % (len(debuts), len(vus), dates, formes, sans, frontiere, fin)]
-    return ("ROUGE" if rouges else "VERT"), lignes + rouges
+            rouges.append("fichier lu (%s) avec %d %s %s..%s : %s"
+                          % (m[2], m[0], FUITE, frontiere, fin, os.path.relpath(reel, copie)))
+    lignes_t = ["INTERVALLES TOLÉRÉS (A-1414, R-770 : composition et noms futurs connus du monde arrêté) — tableaux "
+                "réellement lus : %s" % (" · ".join("%s %s" % x for x in sorted(tolere.items())) or "aucun")]
+    lignes_t.append("ÉTALONNAGE DU CALIBRAGE (A-1472) — fichiers du dossier réservé lus par le calibrage seul : %s"
+                    % (" · ".join(sorted(lus_par_le_calibrage)) or "aucun"))
+    lignes = ["%d processus Python notés · %d fichiers non-code distincts lus (%d datés %s, %d sans date, %d de "
+              "l'installation de Python ou du système) · années d'examen %s..%s"
+              % (len(debuts), len(vus), dates, formes, sans, systeme, frontiere, fin)]
+    return ("ROUGE" if rouges else "VERT"), lignes + lignes_t + rouges
 
 
 def garde_des_produits(dossier, frontiere, fin, pseudo_frontiere):
@@ -874,14 +1712,45 @@ def lancer_garde(copie, journal, args, delai):
     ① RÔLE — Le seul lancement gardé. ② CONTEXTE D'APPEL — `tranche`, `mesurer`. ③ ENTRÉE — la copie (dossier de
     lancement), le journal, les arguments après « python3 -B », le délai. ④ CONDITIONS D'ENTRÉE — —.
     ⑤ SORTIE — DEUX valeurs : le code (124 au délai) et la sortie entière. [rend: 2] ⑥ TRAITEMENT — subprocess.run
-    avec `environnement_garde`. ⑦ UNITÉ — secondes. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui du
-    programme. ⑪ TERMINAISON — bornée. [sort: non]"""
+    avec `environnement_garde` ; le dossier d'étalonnage de la copie (`dossier_de_l_etalonnage`) y est désigné s'il
+    existe (A-1472). ⑦ UNITÉ — secondes. ⑧ POURQUOI — l'étalon : `environnement_garde` ⑧ (décision de Jean-Luc du
+    13-12-2026 à 13h22). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui du programme. ⑪ TERMINAISON — bornée. [sort: non]"""
+    etal = dossier_de_l_etalonnage(copie) if os.path.isdir(dossier_de_l_etalonnage(copie)) else None
     try:
         p = subprocess.run([sys.executable, "-B"] + list(args), cwd=copie, capture_output=True, text=True,
-                           timeout=delai, env=environnement_garde(journal))
+                           timeout=delai, env=environnement_garde(journal, etal, etal and variables_d_etalonnage(copie)))
     except subprocess.TimeoutExpired as e:
         return 124, "%s%s\nDÉLAI DE %d s DÉPASSÉ" % (e.stdout or "", e.stderr or "", delai)
     return p.returncode, p.stdout + p.stderr
+
+
+# la marque d'une FUITE dans les lignes de `garde_des_lectures` : écrite une fois, lue par `avertissement_a_1399`
+FUITE = "entrée(s) à une date des années d'examen"
+
+
+def avertissement_a_1399(etat, lignes):
+    """Rend l'avertissement A-1399 à imprimer avec un verdict, d'après l'état RÉEL de la garde des lectures.
+
+    ① RÔLE — Que quiconque lit « TOUT TIENT » sache ce que la garde a vu (T-4 du relu préparatoire 4 de Cowork,
+    11-12-2026 : le défaut connu d'A-1399 se dit DANS LA SORTIE, à chaque mode qui rend un verdict ou des chiffres).
+    ② CONTEXTE D'APPEL — `tranche`, `mesurer_une_tranche`, `mesurer`, `epreuves`. ③ ENTRÉE — l'état et les lignes de
+    `garde_des_lectures` (ou, pour les épreuves, celles qu'elles composent de P2). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : un texte. [rend: 1] ⑥ TRAITEMENT — état IMPOSSIBLE → « rien n'est prouvé » ; une ligne qui
+    porte FUITE → la fuite, nombre de fichiers ; sinon la seule limite déclarée des intervalles, avec la ligne
+    « INTERVALLES TOLÉRÉS ». ⑦ UNITÉ — fichiers. ⑧ POURQUOI — A-1399 : la répétition est installée avec une condition
+    bloquante ; A-1414 (décision de Jean-Luc du 11-12-2026 à 20h43) : un texte figé qui annonce une fuite réparée serait
+    faux, un texte qui la tait aussi. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if etat == "IMPOSSIBLE":
+        return ("AVERTISSEMENT (A-1399) : la garde des lectures n'a pas pu juger ; rien n'est prouvé, ces chiffres ne "
+                "servent pas à décider d'ouvrir les 30 %.")
+    fuites = [x for x in lignes if FUITE in x]
+    if fuites:
+        return ("AVERTISSEMENT (A-1399) : FUITE — %d fichier(s) lu(s) portent une entrée à une date des années "
+                "d'examen (lignes ci-dessus) ; ces chiffres ne servent pas à décider d'ouvrir les 30 %%." % len(fuites))
+    tol = next((x for x in lignes if x.startswith("INTERVALLES TOLÉRÉS")), "INTERVALLES TOLÉRÉS : non relevés")
+    return ("AVERTISSEMENT (A-1399, limite déclarée de R-770) : aucune entrée à une date des années d'examen n'est lue ; "
+            "le monde arrêté connaît la composition du CAC et les noms futurs (%s). A-1399 reste ouverte jusqu'à la "
+            "relecture de la réparation A-1414." % tol)
 
 
 # ═══════════════════════════════ LES DEUX BOUTS ═══════════════════════════════
@@ -903,7 +1772,7 @@ def tranche(copie, k, n):
     r = preparer_le_monde(copie)
     print("MONDE ARRÊTÉ : frontière %s · pseudo-frontière %s · période de la jumelle %s · %d fichier(s) tronqué(s), "
           "%d ligne(s) retirée(s) · figés redéclarés : %s" % (r["frontiere"], r["pseudo_frontiere"], r["periode"],
-                                                              len(r["tronques"]), sum(r["tronques"].values()),
+                                                              len(r["tronques"]), sum(v for v in r["tronques"].values() if isinstance(v, int)),
                                                               " | ".join(r["figes"]) or "aucun"), flush=True)
     journal = os.path.join(tempfile.mkdtemp(prefix="garde_rab_"), "journal.jsonl")
     code, sortie = lancer_garde(copie, journal, [DECOUPER, "tranche", copie, SID, ESSAI, str(k), str(n)],
@@ -919,7 +1788,7 @@ def tranche(copie, k, n):
     print("GARDE DES PRODUITS : %s — " % e2 + " · ".join(l2[:1]))
     for x in l2[1:]:
         print("  " + x)
-    print(AVERTISSEMENT_A_1399)
+    print(avertissement_a_1399(e1, l1))
     if "ROUGE" in (e1, e2):
         return 1
     return 0 if code == 0 and e1 == e2 == "VERT" else 2
@@ -1041,7 +1910,7 @@ def mesurer_une_tranche(copie, k):
     ⑨ CE QUI CLOCHE — les envoyées sont TOUTES les versions de la tranche (aucun tri). ⑩ EFFET — écrit un journal
     temporaire. ⑪ TERMINAISON — bornée. [sort: non]"""
     copie = os.path.abspath(copie)
-    r = json.load(open(os.path.join(copie, "REPETITION_A_BLANC.json"), encoding="utf-8"))
+    r = json.load(open(os.path.join(copie, MARQUE_DE_LA_PREPARATION), encoding="utf-8"))
     journal = os.path.join(tempfile.mkdtemp(prefix="garde_rab_m_"), "journal.jsonl")
     code, dit = lancer_garde(copie, journal, [os.path.abspath(__file__), "mesures-tranche", copie, str(k)],
                              DELAIS["tranche"])
@@ -1054,6 +1923,7 @@ def mesurer_une_tranche(copie, k):
         print("GARDE DES %s : %s — %s" % (nom, e, " · ".join(l[:1])))
         for x in l[1:]:
             print("  " + x)
+    print(avertissement_a_1399(e1, l1))
     if "ROUGE" in (e1, e2):
         return 1
     return 0 if code == 0 and e1 == e2 == "VERT" else 2
@@ -1100,7 +1970,7 @@ def mesurer(racine, n, sorties):
             print("GARDE DES %s : %s — %s" % (nom, e, " · ".join(l[:1])))
             for x in l[1:]:
                 print("  " + x)
-        print(AVERTISSEMENT_A_1399)
+        print(avertissement_a_1399(e1, l1))
         if "ROUGE" in (e1, e2):
             return 1
         return 0 if code == 0 and e1 == e2 == "VERT" else 2
@@ -1130,13 +2000,28 @@ def epreuves(racine):
     la même ligne à la dernière séance avant la frontière → VERT) · S11 un fichier ÉPARGNÉ par `tronquer_le_monde`
     (paramètre `epargner`) sur un petit monde de deux vrais fichiers → la mesure de P2 le trouve, lui seul (témoin
     S11t : rien d'épargné, rien trouvé) · P5 le manque figé déclaré dans la copie vaut pour son témoin tronqué et ne
-    porte aucune séance des 30 % (`defauts_du_manque_fige`) · S12 le figé réel de main, non refait → P5 le refuse.
+    porte aucune séance des 30 % (`defauts_du_manque_fige`) · S12 le figé réel de main, non refait → P5 le refuse. PA-2 bis (11-12-2026) : P2 mesure TOUT fichier
+    non-code ; S16 colonne renommée sans « date » (vraie ligne de TABLE_DES_DIVIDENDES.csv) → ROUGE et retirée, témoin
+    S16t → VERT · S17 date en clé JSON · S18 horodatage numérique (S18t témoin, S18a prix alignés) · S19 lectures
+    .parquet et .txt hors de la copie → ROUGE, S19c binaire dans la copie → ROUGE. A-1414 (11-12-2026) : S20 les
+    intervalles (vraies lignes de PASSAGES_DANS_LE_CAC40.csv : antérieure, à cheval, postérieure) intacts en CSV et en
+    JSON, S20s sabotage : colonnes de bornes renommées → deux lignes partent, S20b entrée JSON du 2024-06-10 retirée,
+    S20c ligne antérieure des dividendes gardée, S20d un intervalle qui porte aussi une date ponctuelle de la frontière
+    part, S20e une entrée antérieure qui porte une date des années d'examen part · S21 garde VERTE sur le vrai fichier des passages, intervalles déclarés, S21s ROUGE avec une date ponctuelle
+    · S23 (PA2-1, Jean-Luc, 13-12-2026, 01h18) table de composition lue nommée et VERTE, S23r tableau de résultats à
+    intervalles lu (vraies lignes d'IND-001) ROUGE, S23s règle de nature retirée → VERT (S23r mord)
+    · S22 l'avertissement A-1399 suit l'état de la garde · P6 le manque figé refait a la même empreinte sans
+    « horodatage », P6s une séance retirée la change. A-1472 (décision de Jean-Luc du 13-12-2026 à 13h22, l'étalonnage
+    réservé au seul calibrage) : E1 le dossier d'étalonnage porte les fichiers du contrat à l'octet, une vraie ligne 2024
+    de VALEURS_TTF.csv y est et n'est plus dans la copie · E2 (a) le VRAI `calibrer_par_le_juge` passe dans le monde
+    arrêté, aucune lecture de l'étalon rouge, l'étalon NOMMÉ (les autres rouges de la garde affichés) · E3 (b) l'étalon lu par un autre processus → ROUGE, E3s (c) restriction
+    retirée → VERT (E3 mord) · E4 (d) étalon tronqué → le calibrage échoue (E2 mord).
     ⑦ UNITÉ — —. ⑧ POURQUOI — R-731 : un jeu d'épreuves se sabote contre sa propre correction. ⑨ CE QUI
     CLOCHE — le lecteur gardé de G1 et S1-S5 est un petit programme qui porte le NOM de LECTEUR_EXIGE (sinon la garde
     rend IMPOSSIBLE) ; JOUER lui-même est gardé dans « tranche ». ⑩ EFFET — dossier temporaire effacé.
     ⑪ TERMINAISON — rend la main. [sort: non]"""
     base = tempfile.mkdtemp(prefix="rab_epreuves_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
-    echecs = []
+    echecs, lignes_p2 = [], None
 
     def attendre(nom, obtenu, attendu, detail=""):
         """Note un cas. ① RÔLE — comparer. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — nom, obtenu, attendu, détail.
@@ -1153,20 +2038,295 @@ def epreuves(racine):
         copie = os.path.join(base, "copie")
         shutil.copytree(racine, copie, ignore=shutil.ignore_patterns(".git", "etudes", "__pycache__"))
         P, = programmes_de(racine, "PREPARER_LA_MOULINETTE_D_ESSAI")
+        # PA-2 bis (11-12-2026) : les épreuves de la PROPRIÉTÉ (S16 à S20) passent AVANT la préparation, sur la copie
+        # brute, à la frontière lue (cp = frontière) : elles ne dépendent pas du monde arrêté, et leur verdict reste
+        # visible même quand la préparation rend CONTRÔLE IMPOSSIBLE
+        f, fin = lire_la_frontiere(racine)
+        cp = f
+        lecteur = os.path.join(base, LECTEUR_EXIGE)
+        open(lecteur, "w").write("import sys, subprocess\nfor p in sys.argv[1:]:\n"
+                                 "    if p.startswith('-'): subprocess.run([sys.executable] + p.split(',') + "
+                                 "['-c', 'open(%r).read()' % sys.argv[1]])\n"
+                                 "    else: open(p, encoding='utf-8').read()\n")
+
+        def juger(fichiers, env=True, drapeaux=(), tout=False, **garde):
+            """Lance le lecteur gardé et juge. ① RÔLE — un jeu court gardé. ② CONTEXTE D'APPEL — `epreuves`.
+            ③ ENTRÉE — fichiers lus, garde posée ou non, drapeaux d'un enfant, `tout` : rendre aussi les lignes.
+            ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : l'état, ou le couple (état, lignes) si `tout`. [rend: 1] ⑥ TRAITEMENT — `lancer_garde` ou lancement nu ;
+            `garde_des_lectures`. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lance.
+            ⑪ TERMINAISON — bornée. [sort: non]"""
+            j = os.path.join(tempfile.mkdtemp(dir=base), "journal.jsonl")
+            args = [lecteur] + list(fichiers) + [",".join(drapeaux)] * bool(drapeaux)
+            if env:
+                lancer_garde(copie, j, args, DELAIS["court"])
+            else:
+                subprocess.run([sys.executable, "-B"] + args, cwd=copie, capture_output=True, timeout=60)
+            g = garde_des_lectures(lire_le_journal(j), copie, f, fin, **garde)
+            return g if tout else g[0]
+
+        # ═══ PA-2 bis (superviseur R-759 du 11-12-2026, « RUSTINE, À REPRENDRE ») : les cinq sabotages demandés ═══
+        # Chaque cas porte sur la PROPRIÉTÉ « valeur datée » (`date_d_une_valeur`) et la règle unique (`a_retirer`) ;
+        # R-732 : S16 et S20 prennent de VRAIES lignes de donnees/TABLE_DES_DIVIDENDES.csv et de
+        # donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv.
+        def vraies_lignes(rel, colonne):
+            """Rend (en-tête, première ligne datée des années d'examen, première ligne antérieure à la coupure) d'un
+            vrai fichier, la date lue dans `colonne`. ① RÔLE — R-732. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — chemin
+            relatif à la racine, nom de colonne. ④ CONDITIONS D'ENTRÉE — le fichier a les deux sortes de lignes.
+            ⑤ SORTIE — TROIS valeurs. [rend: 3] ⑥ TRAITEMENT — csv. ⑦ UNITÉ — —. ⑧ POURQUOI — R-732. ⑨ CE QUI
+            CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
+            with open(os.path.join(racine, rel), encoding="utf-8", newline="") as h:
+                lignes = list(csv.reader(h))
+            i = lignes[0].index(colonne)
+            dans = next((l for l in lignes[1:] if f <= l[i][:10] <= fin), None)
+            avant = next((l for l in lignes[1:] if l[i][:10] and l[i][:10] < cp), None)
+            if not (dans and avant):
+                raise Impossible("vraies lignes introuvables dans %s" % rel)
+            return lignes[0], dans, avant
+
+        def ecrire_csv(chemin, entete, lignes):
+            """Écrit un CSV. ① RÔLE — poser un cas. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — chemin, en-tête,
+            lignes. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune valeur. [rend: 0] ⑥ TRAITEMENT — csv.writer.
+            ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit. ⑪ TERMINAISON — rend la main.
+            [sort: non]"""
+            with open(chemin, "w", encoding="utf-8", newline="") as h:
+                csv.writer(h, lineterminator="\n").writerows([entete] + lignes)
+
+        def cas_sur_fichier(nom, nom_f, poser, garde_attendue, retirees_attendues):
+            """Pose un fichier DANS la copie, le fait lire sous la garde, puis le tronque. ① RÔLE — un sabotage complet
+            (garde ET troncature). ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — nom, nom du fichier, fonction qui
+            l'écrit, verdict de garde attendu, entrées retirées attendues. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune
+            valeur. [rend: 0] ⑥ TRAITEMENT — `juger` puis `tronquer_un_fichier` à la coupure, puis `dates_au_dela`
+            (plus rien dans la zone). ⑦ UNITÉ — entrées. ⑧ POURQUOI — la garde et la troncature lisent la même
+            propriété (R-708) : les deux doivent mordre. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit puis efface un fichier de
+            la copie. ⑪ TERMINAISON — bornée. [sort: non]"""
+            pose = os.path.join(copie, "donnees", nom_f)
+            poser(pose)
+            attendre(nom + " — garde", juger([pose]), garde_attendue)
+            n = tronquer_un_fichier(pose, cp, fin)
+            reste = (dates_au_dela(pose, f, fin) or (0,))[0]
+            attendre(nom + " — troncature", (n, reste), (retirees_attendues, 0))
+            os.remove(pose)
+
+        e_div, l_div_exam, l_div_avant = vraies_lignes("donnees/TABLE_DES_DIVIDENDES.csv", "date_detachement")
+        renomme = ["colonne_%d" % k for k in range(len(e_div))]     # aucun nom ne contient « date »
+        cas_sur_fichier("S16 colonne renommée sans « date » (vraie ligne des dividendes des années d'examen)",
+                        "SABOTAGE_DIVIDENDES_RENOMMES.csv",
+                        lambda c: ecrire_csv(c, renomme, [l_div_avant, l_div_exam]), "ROUGE", 1)
+        cas_sur_fichier("S16t témoin : la même table renommée, la seule ligne antérieure",
+                        "SABOTAGE_DIVIDENDES_RENOMMES.csv",
+                        lambda c: ecrire_csv(c, renomme, [l_div_avant]), "VERT", 0)
+        cas_sur_fichier("S17 date en CLÉ JSON (la frontière exacte)", "SABOTAGE_CLE.json",
+                        lambda c: open(c, "w").write(json.dumps({"ALO": {"2000-01-03": 1.0, f: 2.0}})), "ROUGE", 1)
+        horo = int(datetime.datetime.strptime(f, "%Y-%m-%d").replace(tzinfo=datetime.timezone.utc).timestamp())
+        cas_sur_fichier("S18 horodatage numérique (la frontière en secondes, axe et prix alignés)", "SABOTAGE_HORO.json",
+                        lambda c: open(c, "w").write(json.dumps({"timestamp": [946886400, horo],
+                                                                 "close": [1.0, 2.0]})), "ROUGE", 1)
+        cas_sur_fichier("S18t témoin : le même horodatage la veille de la coupure", "SABOTAGE_HORO.json",
+                        lambda c: open(c, "w").write(json.dumps({"timestamp": [946886400, horo - 86400 * 200],
+                                                                 "close": [1.0, 2.0]})), "VERT", 0)
+        # S18 suite : l'alignement — les prix parallèles perdent le même rang que l'axe
+        pose = os.path.join(base, "s18.json")
+        open(pose, "w").write(json.dumps({"timestamp": [946886400, horo], "close": [1.0, 2.0]}))
+        tronquer_un_fichier(pose, cp, fin)
+        attendre("S18a les prix parallèles à l'axe perdent le même rang", json.load(open(pose)),
+                 {"timestamp": [946886400], "close": [1.0]})
+        # S19 : des lectures HORS de la copie qui ne sont pas des CSV — un .parquet (binaire) et un .txt sans date
+        dehors = tempfile.mkdtemp(prefix="rab_dehors_")
+        try:
+            for nom, nom_f, octets in (("S19 lecture d'un .parquet hors de la copie", "x.parquet", b"PAR1\x00\x01\xff"),
+                                       ("S19b lecture d'un .txt sans date hors de la copie", "x.txt", b"bonjour\n")):
+                q = os.path.join(dehors, nom_f)
+                open(q, "wb").write(octets)
+                attendre(nom, juger([q]), "ROUGE")
+        finally:
+            shutil.rmtree(dehors, ignore_errors=True)
+        pose = os.path.join(copie, "donnees", "SABOTAGE_BINAIRE.parquet")
+        open(pose, "wb").write(b"PAR1\x00\x01\xff")
+        attendre("S19c un binaire lu DANS la copie (injugeable)", juger([pose]), "ROUGE")
+        os.remove(pose)
+        # S20 (A-1414, décision de Jean-Luc du 11-12-2026 à 20h43) : LES DEUX CLASSES. De vraies lignes de
+        # PASSAGES_DANS_LE_CAC40.csv (une période antérieure, une à cheval sur l'examen, une qui commence après) sont
+        # des INTERVALLES : intactes, en CSV comme en JSON. Le sabotage S20s retire la reconnaissance des bornes (les
+        # colonnes renommées sans « premiere » ni « derniere ») : les mêmes lignes deviennent ponctuelles et deux
+        # partent — l'épreuve mord.
+        e_pas, l_pas_exam, l_pas_avant = vraies_lignes("donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv",
+                                                       "derniere_seance")
+        with open(os.path.join(racine, "donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv"), encoding="utf-8") as h:
+            l_pas_apres = next(l for l in csv.reader(h) if l and l[2][:4].isdigit() and l[2] >= "2024-01-01")
+        lignes = [l_pas_avant, l_pas_exam, l_pas_apres]
+        q_csv, q_json = os.path.join(base, "s20.csv"), os.path.join(base, "s20.json")
+        ecrire_csv(q_csv, e_pas, lignes)
+        avant_csv = open(q_csv, "rb").read()
+        open(q_json, "w").write(json.dumps([dict(zip(e_pas, l)) for l in lignes]))
+        avant_json = json.load(open(q_json))
+        n_csv, n_json = tronquer_un_fichier(q_csv, cp, fin), tronquer_un_fichier(q_json, cp, fin)
+        attendre("S20 intervalles (vraies lignes des passages) : intacts en CSV (octets) et en JSON",
+                 (n_csv, n_json, open(q_csv, "rb").read() == avant_csv, json.load(open(q_json)) == avant_json),
+                 (0, 0, True, True), "%s / %s / %s" % (l_pas_avant[1:4], l_pas_exam[1:4], l_pas_apres[1:4]))
+        ecrire_csv(q_csv, ["colonne_%d" % k for k in range(len(e_pas))], lignes)
+        attendre("S20s sabotage : bornes non reconnues (colonnes renommées) → les mêmes lignes deviennent ponctuelles",
+                 tronquer_un_fichier(q_csv, cp, fin), 2)
+        open(q_json, "w").write(json.dumps({"x": [["2017-01-02", 1], ["2024-06-10", 1], [f, 1]]}))
+        tronquer_un_fichier(q_json, cp, fin)
+        attendre("S20b une entrée JSON du 2024-06-10 (après l'examen) est retirée, comme en CSV",
+                 json.load(open(q_json)), {"x": [["2017-01-02", 1]]})
+        ecrire_csv(q_csv, e_div, [l_div_avant, l_div_exam])
+        n = tronquer_un_fichier(q_csv, cp, fin)
+        with open(q_csv, encoding="utf-8", newline="") as h:
+            restees = list(csv.reader(h))
+        attendre("S20c dividendes : la ligne des 30 % retirée, l'antérieure (« couverte_jusqu_au » 2026) GARDÉE intacte",
+                 (n, restees), (1, [e_div, l_div_avant]))
+        # S20d : une entrée d'un tableau d'intervalles qui porte AUSSI une date ponctuelle des années d'examen (une
+        # colonne « cloture_le » ajoutée à une vraie ligne antérieure des passages) : la date ponctuelle la fait partir
+        # — les bornes ne protègent qu'elles-mêmes
+        ecrire_csv(q_csv, e_pas + ["cloture_le"], [l_pas_avant + [f], l_pas_avant + ["2001-01-02"]])
+        attendre("S20d intervalle portant une date PONCTUELLE de la frontière : retiré, le témoin antérieur gardé",
+                 tronquer_un_fichier(q_csv, cp, fin), 1)
+        # S20e : la SECONDE condition d'`a_retirer` — une entrée dont la première date est antérieure mais qui porte une
+        # date des années d'examen part ; la même avec une date d'APRÈS l'examen (un relevé de 2026) reste
+        ecrire_csv(q_csv, ["evenement", "releve"], [["2001-01-02", f], ["2001-01-02", "2026-10-21"]])
+        attendre("S20e entrée antérieure portant une date des années d'examen : retirée ; avec un relevé de 2026 : gardée",
+                 tronquer_un_fichier(q_csv, cp, fin), 1)
+        # S21 : la GARDE sur le VRAI fichier des passages (intervalles des années d'examen et d'après) : VERTE, et les
+        # intervalles DÉCLARÉS ; S21s : la même table avec une date ponctuelle de la frontière → ROUGE
+        vrai_pas = os.path.join(copie, "donnees", "sources_indice", "PASSAGES_DANS_LE_CAC40.csv")
+        e21, l21 = juger([vrai_pas], tout=True)
+        decl21 = next((x for x in l21 if x.startswith("INTERVALLES TOLÉRÉS")), "")
+        attendre("S21 garde sur le vrai fichier des passages : VERTE, intervalles déclarés",
+                 (e21, "PASSAGES_DANS_LE_CAC40.csv" in decl21), ("VERT", True), decl21[:200])
+        pose = os.path.join(copie, "donnees", "SABOTAGE_PASSAGES.csv")
+        ecrire_csv(pose, e_pas + ["cloture_le"], [l_pas_avant + [f]])
+        e21s, l21s = juger([pose], tout=True)
+        attendre("S21s la même table avec une date ponctuelle de la frontière : ROUGE", e21s, "ROUGE")
+        os.remove(pose)
+        # S22 : l'avertissement A-1399 suit l'état RÉEL de la garde — FUITE sur la garde rouge de S21s, limite des
+        # intervalles sur la garde verte de S21
+        attendre("S22 avertissement A-1399 : FUITE sur la garde rouge, limite seule sur la garde verte",
+                 ("FUITE" in avertissement_a_1399(e21s, l21s), "FUITE" in avertissement_a_1399(e21, l21),
+                  "limite déclarée" in avertissement_a_1399(e21, l21)), (True, False, True))
+        # S23 (PA2-1, décision de Jean-Luc du 13-12-2026 à 01h18, « 1 ») : la garde NOMME chaque tableau toléré lu avec
+        # sa nature, et ROUGIT sur un tableau de résultats à intervalles. R-732 : de VRAIES lignes de
+        # etudes/IND-001-RETEST/moulinette_a_blanc_2024-2026/RESULTATS_IND-001-RETEST_E01.csv (lu à la racine : la
+        # copie n'a pas etudes/), bornes 2000-01-03..2026-10-05, aucune date ponctuelle
+        attendre("S23 table de composition lue (vrai fichier des passages) : VERTE, NOMMÉE comme table de composition",
+                 (e21, "PASSAGES_DANS_LE_CAC40.csv 20 (table de composition)" in decl21), ("VERT", True))
+        with open(os.path.join(racine, "etudes", "IND-001-RETEST", "moulinette_a_blanc_2024-2026",
+                               "RESULTATS_IND-001-RETEST_E01.csv"), encoding="utf-8", newline="") as h:
+            vrais_res = [l for _i, l in zip(range(4), csv.reader(h))]
+        pose = os.path.join(copie, "donnees", "SABOTAGE_RESULTATS_A_INTERVALLES.csv")
+        ecrire_csv(pose, vrais_res[0], vrais_res[1:])
+        e23r, l23r = juger([pose], tout=True)
+        attendre("S23r tableau de RÉSULTATS à intervalles lu (vraies lignes d'IND-001) : ROUGE, nommé « PAS une table "
+                 "de composition »", (e23r, any("PAS une table de composition" in x and
+                                              "SABOTAGE_RESULTATS_A_INTERVALLES.csv" in x for x in l23r)),
+                 ("ROUGE", True))
+        # S23s : la règle RETIRÉE (tout tableau toléré déclaré table de composition) → le cas rouge de S23r redevient
+        # VERT : l'épreuve S23r MORDRAIT
+        regle = globals()["est_une_table_de_composition"]
+        globals()["est_une_table_de_composition"] = lambda *_a: True
+        try:
+            e23s = juger([pose])
+        finally:
+            globals()["est_une_table_de_composition"] = regle
+        attendre("S23s sabotage : règle de nature retirée → le tableau de résultats passe VERT (S23r mord)",
+                 e23s, "VERT")
+        os.remove(pose)
+        # S24 (A-1470, 13-12-2026) : un RELEVÉ ne date pas le fait. R-732 : le VRAI donnees/VALEURS_TTF.csv (lignes
+        # « annee » 2012-2026, toutes « releve_le » 2026-10-08) ; RepAB du 13-12-2026 tombait sur « ACCOR en 2012 »
+        # parce que ses 58 lignes 2012 partaient. Attendu : 2012 et 2018 gardées (58 chacune), 2019 retirées.
+        def ttf_par_annee(chemin):
+            """Compte les lignes d'un CSV des valeurs taxées par année. ① RÔLE — mesurer S24. ② CONTEXTE D'APPEL —
+            `epreuves`. ③ ENTRÉE — chemin. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — TROIS valeurs : 2012, 2018, 2019.
+            [rend: 3] ⑥ TRAITEMENT — première colonne. ⑦ UNITÉ — lignes. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —.
+            ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+            with open(chemin, encoding="utf-8") as h:
+                annees = [l.split(",", 1)[0] for l in h]
+            return annees.count("2012"), annees.count("2018"), annees.count("2019")
+
+        vrai_ttf = os.path.join(racine, "donnees", "VALEURS_TTF.csv")
+        q24 = os.path.join(base, "s24.csv")
+        shutil.copyfile(vrai_ttf, q24)
+        n24 = tronquer_un_fichier(q24, cp, fin)
+        attendre("S24 VALEURS_TTF.csv réel : lignes 2012 et 2018 GARDÉES malgré leur relevé de 2026, 2019 retirées",
+                 ttf_par_annee(q24), (58, 58, 0), "%d ligne(s) retirée(s) ; avant : %s" % (n24, ttf_par_annee(vrai_ttf)))
+        # S24g : la GARDE lit la table tronquée (relevés 2026-10-08 compris) : VERTE
+        pose = os.path.join(copie, "donnees", "SABOTAGE_TTF_TRONQUEE.csv")
+        shutil.copyfile(q24, pose)
+        attendre("S24g garde sur la table TTF tronquée : VERTE", juger([pose]), "VERT")
+        # S24r (mandat inversé) : une vraie ligne 2012 dont le FAIT est porté en 2019 (années d'examen) et le relevé
+        # reculé au 2001-01-02 : un relevé ancien ne la sauve pas — retirée, et la garde qui la lit ROUGIT
+        with open(vrai_ttf, encoding="utf-8", newline="") as h:
+            l_ttf = [l for l in csv.reader(h) if l and not l[0].startswith("#")]
+        e_ttf, l12 = l_ttf[0], next(l for l in l_ttf if l[0] == "2012")
+        i_rel = e_ttf.index("releve_le")
+        faux = list(l12)
+        faux[0], faux[i_rel] = "2019", "2001-01-02"
+        ecrire_csv(q24, e_ttf, [l12, faux])
+        attendre("S24r fait de 2019 avec un relevé ANCIEN (2001-01-02) : retiré, la ligne 2012 gardée",
+                 tronquer_un_fichier(q24, cp, fin), 1)
+        ecrire_csv(pose, e_ttf, [faux])
+        attendre("S24r garde : la même ligne lue → ROUGE", juger([pose]), "ROUGE")
+        os.remove(pose)
+        # S24t : un fait d'APRÈS l'examen (2024) sous un relevé ANCIEN (2001-01-02) : retiré — le relevé ne recule pas
+        # la première date (`dates_du_fait`) ; sans cette règle, la première date serait 2001 et la ligne resterait
+        faux24 = list(l12)
+        faux24[0], faux24[i_rel] = "2024", "2001-01-02"
+        # (la vraie ligne 2019 est jointe : un fichier qui ne touche pas [coupure, fin] reste intact, `retraits_d_un_fichier`)
+        l19 = next(l for l in l_ttf if l[0] == "2019")
+        ecrire_csv(q24, e_ttf, [l12, l19, faux24])
+        attendre("S24t fait de 2024 avec un relevé ANCIEN : retiré avec la vraie ligne 2019, la ligne 2012 gardée",
+                 tronquer_un_fichier(q24, cp, fin), 2)
+        # S24s : les deux moitiés de la réparation RETIRÉES, chacune à son tour → le cas qu'elle tient change d'avis.
+        # ① l'année non lue (une colonne « annee » n'a plus de date, l'état d'avant A-1470) : le relevé de 2026 redevient
+        # la seule date, les lignes 2012 et 2018 repartent (S24 MORDRAIT) ; ② le relevé compté comme un fait : le faux
+        # relevé ancien de S24t redevient la première date, la ligne de 2024 reste (S24t MORDRAIT)
+        regle = globals()["date_d_un_champ"]
+        globals()["date_d_un_champ"] = lambda _sorte, v: date_d_une_valeur(v)
+        try:
+            shutil.copyfile(vrai_ttf, q24)
+            tronquer_un_fichier(q24, cp, fin)
+            s24s = ttf_par_annee(q24)
+        finally:
+            globals()["date_d_un_champ"] = regle
+        attendre("S24s① sabotage : année non lue → les lignes 2012 et 2018 partent (S24 mord)", s24s, (0, 0, 0))
+        regle = globals()["dates_du_fait"]
+        globals()["dates_du_fait"] = lambda faits, releves: list(faits) + list(releves)
+        try:
+            ecrire_csv(q24, e_ttf, [l12, l19, faux24])
+            s24s2 = tronquer_un_fichier(q24, cp, fin)
+        finally:
+            globals()["dates_du_fait"] = regle
+        attendre("S24s② sabotage : relevé compté comme un fait → la ligne de 2024 sous relevé ancien RESTE (S24t mord)",
+                 s24s2, 1)
         r = preparer_le_monde(copie)
         f, fin, cp, pf = r["frontiere"], r["fin_examen"], r["coupure"], r["pseudo_frontiere"]
         attendre("P1 frontière lue, coupure ≤ frontière, pseudo-frontière avant la coupure",
                  bool(DATE.match(f) and pf < cp <= f), True, "%s / %s / %s ; reculs : %s"
                  % (f, cp, pf, " | ".join(r["reculs_de_la_coupure"]) or "aucun"))
-        restes = []
-        for d, _sous, fs in os.walk(copie):
+        # P2 (PA-2 bis, 11-12-2026) : TOUT fichier non-code de la copie, quel que soit son nom ou son format, est
+        # mesuré par `dates_au_dela` (la propriété « valeur datée ») ; un fichier injugeable qui reste est un reste
+        restes, tol_p2 = [], {}
+        for d, sous, fs in os.walk(copie):
+            sous[:] = [x for x in sous if not x.startswith("CHAINE_")]
             for x in fs:
-                if x.lower().endswith(".csv"):
-                    m = dates_au_dela(os.path.join(d, x), f, fin)
-                    if m and m[0]:
-                        restes.append(os.path.relpath(os.path.join(d, x), copie))
-        attendre("P2 aucun CSV daté de la copie dans les années d'examen", restes, [],
-                 "%d fichiers tronqués" % len(r["tronques"]))
+                q = os.path.join(d, x)
+                if est_du_code(q) or os.path.islink(q) or os.path.relpath(q, copie) == MARQUE_DE_LA_PREPARATION:
+                    continue
+                try:
+                    m = dates_au_dela(q, f, fin)
+                except ContenuInjugeable as e:
+                    m = (1, "injugeable : %s" % e)
+                if m and m[0]:
+                    restes.append(os.path.relpath(q, copie))
+                if m and len(m) > 2 and m[2]:
+                    tol_p2[os.path.relpath(q, copie)] = m[2]
+        attendre("P2 aucun fichier non-code de la copie n'a d'entrée à une date des années d'examen", restes[:10], [],
+                 "%d fichiers tronqués ou retirés" % len(r["tronques"]))
+        print("P2 entrées retirées par fichier : %s" % " · ".join("%s %s" % x for x in sorted(r["tronques"].items())))
+        lignes_p2 = (["%s %s" % (x, FUITE) for x in restes]
+                     + ["INTERVALLES TOLÉRÉS (A-1414, R-770 : composition et noms futurs connus du monde arrêté) : %s"
+                        % (" · ".join("%s %d" % x for x in sorted(tol_p2.items())) or "aucun")])
+        print(lignes_p2[-1])
         a = open(os.path.join(racine, P.COURS_DES_VINGT_ANS), "rb").read()
         b = open(os.path.join(copie, P.COURS_DES_VINGT_ANS), "rb").read()
         attendre("P3 témoin tronqué = préfixe exact du vrai", a.startswith(b) and len(b) < len(a), True,
@@ -1176,33 +2336,116 @@ def epreuves(racine):
         P5_args = (os.path.join(copie, FIGE_DU_MANQUE), f)
         attendre("P5 le manque figé déclaré dans la copie vaut pour son témoin tronqué, aucune séance des 30 %",
                  defauts_du_manque_fige(copie, *P5_args), [], " | ".join(x for x in r["figes"] if "manque" in x))
+        # P6 : le manque figé est REPRODUCTIBLE hors de son heure — refait une seconde fois dans la copie par le même
+        # programme, son empreinte sans « horodatage » est celle du premier ; P6s : un manque altéré d'une séance
+        # change cette empreinte (la comparaison mord)
+        second = "temoins/MANQUE_FIGE_P6_SECOND.json"
+        temoin_m = json.load(open(os.path.join(copie, FIGE_DU_MANQUE), encoding="utf-8"))["temoin"]
+        rf = subprocess.run([sys.executable, "-B", os.path.join("programmes", "FIGER_LE_MANQUE_DE_LA_COMPOSITION.py"),
+                             copie, temoin_m, "--sortie", second], cwd=copie, capture_output=True, text=True,
+                            timeout=DELAIS["court"])
+        if rf.returncode != 0:
+            raise Impossible("P6 : second manque figé non refait (code %d) : %s" % (rf.returncode, (rf.stdout + rf.stderr)[-300:]))
+        e1_m, e2_m = (empreinte_sans_horodatage(os.path.join(copie, x)) for x in (FIGE_DU_MANQUE, second))
+        attendre("P6 manque figé refait : même empreinte sans « horodatage »", e1_m == e2_m, True,
+                 "%s / %s ; octets %s" % (e1_m[:16], e2_m[:16], "égaux" if sha256(os.path.join(copie, FIGE_DU_MANQUE))
+                                          == sha256(os.path.join(copie, second)) else "différents (l'heure)"))
+        o = json.load(open(os.path.join(copie, second), encoding="utf-8"))
+        s0 = next(s for s in o["societes"] if s["seances"])
+        s0["seances"] = s0["seances"][1:]
+        json.dump(o, open(os.path.join(copie, second), "w", encoding="utf-8"), ensure_ascii=False)
+        attendre("P6s un manque privé d'une séance : l'empreinte change",
+                 empreinte_sans_horodatage(os.path.join(copie, second)) == e1_m, False)
+        os.remove(os.path.join(copie, second))
         CF, = programmes_de(racine, "CONTRATS_DES_FICHIERS")     # le figé RÉEL, tel que main le déclare
         reel = os.path.join(racine, CF.MANQUE_FIGE_DE_LA_COMPOSITION_DU_JOUR["chemin"])
         attendre("S12 le figé RÉEL (non refait) déclaré dans le monde arrêté : P5 le refuse",
                  bool(defauts_du_manque_fige(copie, reel, f)), True, os.path.basename(reel))
-        lecteur = os.path.join(base, LECTEUR_EXIGE)
-        open(lecteur, "w").write("import sys, subprocess\nfor p in sys.argv[1:]:\n"
-                                 "    if p.startswith('-'): subprocess.run([sys.executable] + p.split(',') + "
-                                 "['-c', 'open(%r).read()' % sys.argv[1]])\n"
-                                 "    else: open(p, encoding='utf-8').read()\n")
-
-        def juger(fichiers, env=True, drapeaux=()):
-            """Lance le lecteur gardé et juge. ① RÔLE — un jeu court gardé. ② CONTEXTE D'APPEL — `epreuves`.
-            ③ ENTRÉE — fichiers lus, garde posée ou non, drapeaux d'un enfant. ④ CONDITIONS D'ENTRÉE — —.
-            ⑤ SORTIE — UNE valeur : l'état. [rend: 1] ⑥ TRAITEMENT — `lancer_garde` ou lancement nu ;
-            `garde_des_lectures`. ⑦ UNITÉ — —. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lance.
-            ⑪ TERMINAISON — bornée. [sort: non]"""
-            j = os.path.join(tempfile.mkdtemp(dir=base), "journal.jsonl")
-            args = [lecteur] + list(fichiers) + [",".join(drapeaux)] * bool(drapeaux)
-            if env:
-                lancer_garde(copie, j, args, DELAIS["court"])
-            else:
-                subprocess.run([sys.executable, "-B"] + args, cwd=copie, capture_output=True, timeout=60)
-            return garde_des_lectures(lire_le_journal(j), copie, f, fin)[0]
-
         t_copie = os.path.join(copie, P.COURS_DES_VINGT_ANS)
         decl = os.path.join(copie, "donnees", "DECLARATIONS_DATEES.csv")
         attendre("G1 lecture gardée du témoin tronqué et des déclarations", juger([t_copie, decl]), "VERT")
+        # ═══ A-1472 (décision de Jean-Luc du 13-12-2026 à 13h22) : L'ÉTALONNAGE RÉSERVÉ AU SEUL CALIBRAGE ═══
+        # E1 le dossier porte les fichiers du contrat, ENTIERS : R-732, une vraie ligne 2024 de donnees/VALEURS_TTF.csv
+        # y est, et n'est plus dans la copie arrêtée (c'est la cause de l'échec du passage de 03h50)
+        etal = dossier_de_l_etalonnage(copie)
+        ttf = "donnees/VALEURS_TTF.csv"
+        l_2024 = next(l for l in open(os.path.join(racine, ttf), encoding="utf-8") if l.startswith("2024,"))
+        attendre("E1 étalonnage : fichiers du contrat copiés entiers, vraie ligne TTF 2024 dans l'étalon et hors de la copie",
+                 (all(open(os.path.join(etal, x), "rb").read() == open(os.path.join(racine, x), "rb").read()
+                      for x in r["etalonnage_du_calibrage"]["fichiers"]),
+                  l_2024 in open(os.path.join(etal, ttf), encoding="utf-8").read(),
+                  l_2024 in open(os.path.join(copie, ttf), encoding="utf-8").read()),
+                 (True, True, False), " · ".join(r["etalonnage_du_calibrage"]["fichiers"]))
+        # E2 (a) le VRAI calibrage (JOUER_LES_VERSIONS.calibrer_par_le_juge, le vrai juge) passe dans le monde arrêté,
+        # sous la garde, l'étalon désigné par `lancer_garde` ; garde VERTE et l'étalon NOMMÉ ; le lanceur porte le nom
+        # du jeu des versions (LECTEUR_EXIGE) pour que la garde reconnaisse son enfant comme le calibrage
+        d_cal = tempfile.mkdtemp(dir=base)
+        pilote = os.path.join(d_cal, LECTEUR_EXIGE)
+        open(pilote, "w").write(
+            "import importlib.util, os, sys\n"
+            "sys.path.insert(0, os.path.join(os.getcwd(), 'programmes'))\n"
+            "sp = importlib.util.spec_from_file_location('J_reel', os.path.join('programmes', %r))\n"
+            "J = importlib.util.module_from_spec(sp); sp.loader.exec_module(J)\n"
+            "_run = J.subprocess.run\n"
+            "def _tee(*a, **k):\n"
+            "    p = _run(*a, **k)\n"
+            "    print('\\n'.join(l for l in (p.stdout + p.stderr).splitlines() if 'calibr' in l or 'ARRET' in l "
+            "or 'Error' in l or 'REFUS' in l))\n"
+            "    return p\n"
+            "J.subprocess.run = _tee\n"
+            "ok, ligne = J.calibrer_par_le_juge(os.getcwd(), sys.argv[1], sys.argv[2], partie=(sys.argv[3], sys.argv[3]))\n"
+            "print('CALIBRAGE PAR LE JUGE SEUL :', 'OK' if ok else 'ECHEC', ligne)\n" % LECTEUR_EXIGE)
+
+        def calibrer_sous_garde():
+            """Lance le vrai calibrage de JOUER sous la garde ; rend (calibré ?, état de la garde, lignes, sortie).
+            ① RÔLE — E2 et E4. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — —. ④ CONDITIONS D'ENTRÉE — copie préparée.
+            ⑤ SORTIE — QUATRE valeurs. [rend: 4] ⑥ TRAITEMENT — `lancer_garde` du pilote (fiche jumelle, témoin des
+            vingt ans de la copie, partie de réglage close à la pseudo-frontière), `garde_des_lectures`. ⑦ UNITÉ — —.
+            ⑧ POURQUOI — A-1472 : prouver sur le VRAI juge que l'étalon rend le calibrage, et que la garde le voit.
+            ⑨ CE QUI CLOCHE — la partie de réglage est choisie par l'épreuve, pas calculée par JOUER : le 31 décembre
+            de la deuxième année avant la pseudo-frontière (2010-12-31 pour 2012-11-02), sous la bande que le juge
+            refuse (MESURÉ le 13-12-2026 : « 2012-11-02,2012-11-02 » → « PARTIE DE RÉGLAGE REFUSÉE … s'arrête au
+            2012-10-03 », code 1 ; « 2010-12-31,2010-12-31 » → code 0) ; le calibrage n'en dépend pas (il rejoue
+            C5-ETENDU-10 sur le jeu du golden). Le pilote affiche les lignes du juge qui parlent du calibrage.
+            ⑩ EFFET — lance le juge (qui n'écrit rien). ⑪ TERMINAISON — bornée (DELAIS « court »). [sort: non]"""
+            j = os.path.join(tempfile.mkdtemp(dir=base), "journal.jsonl")
+            code, dit = lancer_garde(copie, j, [pilote, SID, P.COURS_DES_VINGT_ANS, "%d-12-31" % (int(pf[:4]) - 2)],
+                                     DELAIS["court"])
+            e, l = garde_des_lectures(lire_le_journal(j), copie, f, fin)
+            return "CALIBRAGE PAR LE JUGE SEUL : OK" in dit, e, l, dit
+
+        ok_cal, e_cal, l_cal, dit_cal = calibrer_sous_garde()
+        nomme = next((x for x in l_cal if x.startswith("ÉTALONNAGE DU CALIBRAGE")), "")
+        # les lignes ROUGES de la garde (après le compte et les deux lignes de déclaration) ; celles qui touchent le
+        # dossier d'étalonnage doivent être ZÉRO. Une autre cause rouge (MESURÉE le 13-12-2026 : donnees/BAREME_FRAIS.csv
+        # du monde arrêté, lu par le jugement de la fiche, « PAS une table de composition », règle PA2-1 d'A-1469 — déjà
+        # rouge au passage RepABT0 de 03h50) n'est pas l'objet d'E2 : elle est AFFICHÉE, jamais cachée
+        rouges_cal = [x for x in l_cal[3:]]
+        attendre("E2 (a) le vrai calibrage passe dans le monde arrêté ; aucune lecture de l'étalon ROUGE ; VALEURS_TTF "
+                 "et dividendes de l'étalon NOMMÉS",
+                 (ok_cal, [x for x in rouges_cal if "étalonnage" in x],
+                  "VALEURS_TTF.csv" in nomme and "TABLE_DES_DIVIDENDES.csv" in nomme),
+                 (True, [], True), "garde %s ; autres rouges : %s | %s | JUGE : %s"
+                 % (e_cal, " ; ".join(rouges_cal) or "aucun", nomme,
+                    " / ".join(x.strip() for x in dit_cal.splitlines() if x.strip())[-500:]))
+        # E3 (b) un AUTRE processus (le jeu des versions lui-même, pas son enfant) lit le dossier → ROUGE ;
+        # E3s (c) sabotage : la restriction au calibrage retirée → la même lecture passe VERTE (E3 mord)
+        lu_ailleurs = os.path.join(etal, ttf)
+        attendre("E3 (b) le dossier d'étalonnage lu par un autre processus que le calibrage : ROUGE",
+                 juger([lu_ailleurs]), "ROUGE")
+        attendre("E3s (c) sabotage : restriction au calibrage retirée → la même lecture passe VERTE (E3 mord)",
+                 juger([lu_ailleurs], reserver_l_etalonnage=False), "VERT")
+        # E4 (d) sabotage : l'étalon TRONQUÉ comme le monde arrêté → le calibrage échoue (E2 mord) ; l'étalon est remis
+        sauve = etal + ".SAUVE"
+        shutil.copytree(etal, sauve)
+        try:
+            tronquer_le_monde(etal, cp, fin)
+            ok_s, _e, _l, dit_s = calibrer_sous_garde()
+        finally:
+            shutil.rmtree(etal, ignore_errors=True)
+            os.rename(sauve, etal)
+        attendre("E4 (d) sabotage : étalon tronqué → le calibrage échoue (E2 mord)", ok_s, False,
+                 " / ".join(x.strip() for x in dit_s.splitlines() if x.strip())[-500:])
         attendre("S1 lecture du vrai témoin (hors de la copie)", juger([os.path.join(racine, P.COURS_DES_VINGT_ANS)]),
                  "ROUGE")
         for nom, rel in (("S2 indice tel qu'au dépôt, posé dans la copie et lu", "donnees/sources_indice/INDICE_CAC40.csv"),
@@ -1228,7 +2471,7 @@ def epreuves(racine):
         attendre("S8 aucun fichier de séries", garde_des_produits(vide, f, fin, pf)[0], "IMPOSSIBLE")
         s9 = os.path.join(base, "s9.csv")
         shutil.copyfile(os.path.join(racine, "donnees", "sources_indice", "INDICE_CAC40.csv"), s9)
-        tronquer_un_csv(s9, "9999-12-31", "9999-12-31")
+        tronquer_un_fichier(s9, "9999-12-31", "9999-12-31")
         attendre("S9 troncature neutralisée : la mesure de P2 voit l'examen", bool(dates_au_dela(s9, f, fin)[0]), True)
         # S10 : UNE ligne injectée à la frontière exacte dans un fichier de séances de la copie, lu sous la garde →
         # ROUGE ; témoin de la même ligne datée de la dernière séance AVANT la frontière (dans les 70 %) → VERT : la
@@ -1303,7 +2546,7 @@ def epreuves(racine):
     finally:
         shutil.rmtree(base, ignore_errors=True)
     print("ÉPREUVES : %s" % ("TOUT TIENT, TOUT SABOTAGE MORD" if not echecs else "ÉCHECS : " + ", ".join(echecs)))
-    print(AVERTISSEMENT_A_1399)
+    print(avertissement_a_1399("ROUGE" if lignes_p2 is None else "VERT", lignes_p2 or [FUITE + " : P2 non mesuré"]))
     return 1 if echecs else 0
 
 
@@ -1321,13 +2564,13 @@ def main(argv):
         if len(a) >= 4 and a[0] == "mesurer":
             return mesurer(os.path.abspath(a[1]), int(a[2]), a[3:])
         if len(a) == 3 and a[0] == "mesures":
-            r = json.load(open(os.path.join(a[1], "REPETITION_A_BLANC.json"), encoding="utf-8"))
+            r = json.load(open(os.path.join(a[1], MARQUE_DE_LA_PREPARATION), encoding="utf-8"))
             m = mesures_du_juge(os.path.abspath(a[1]), resultats_assembles(os.path.abspath(a[1])), json.loads(a[2]),
                                 r["pseudo_frontiere"], r["frontiere"])
             print("MESURES " + json.dumps(m, ensure_ascii=False, default=str))
             return 0
         if len(a) == 3 and a[0] == "mesures-tranche":
-            r = json.load(open(os.path.join(a[1], "REPETITION_A_BLANC.json"), encoding="utf-8"))
+            r = json.load(open(os.path.join(a[1], MARQUE_DE_LA_PREPARATION), encoding="utf-8"))
             f = os.path.join(os.path.abspath(a[1]), "CHAINE_%s_%s" % (SID, ESSAI), "e2", "tranche_%d.csv" % int(a[2]))
             env = [l["id_version"] for l in csv.DictReader(open(f, encoding="utf-8"))]
             m = mesures_du_juge(os.path.abspath(a[1]), f, env, r["pseudo_frontiere"], r["frontiere"])
