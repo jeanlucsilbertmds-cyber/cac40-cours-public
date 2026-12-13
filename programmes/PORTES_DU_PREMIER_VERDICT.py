@@ -37,10 +37,13 @@ qui refusent par ce qu'ils lisent, et qui OUVRIRONT quand la condition sera vrai
 ⑧ POURQUOI — Une décision notée n'est pas une décision exécutée (A-1067). Fermé par défaut : un résultat ou un
   constat introuvable, illisible ou incomplet refuse, jamais il n'ouvre (R-734) — y compris un chiffre NaN ou infini,
   que `json.load` accepte (superviseur R-759 du 10-12-2026, point 1).
-⑨ CE QUI CLOCHE — (1) « Dernier résultat » se lit ici « le passage le plus récent dont le commit joué est DANS
-  l'histoire du code jugé (ancêtre de HEAD ou HEAD lui-même) » : un code changé APRÈS ce passage n'oblige pas à rejouer
-  le calibrage. La lecture plus stricte (« même code », celle d'INSTALLER) est une QUESTION POUR JEAN-LUC (note
-  echanges/A_RELIRE.md du 10-12-2026). (2) Le constat du banc est écrit à la main par le Chat : ce programme vérifie sa
+⑨ CE QUI CLOCHE — (1) « Dernier résultat » se lit ici « parmi les passages joués sur le MÊME CODE que le code jugé
+  (`INSTALLER.meme_code` : HEAD lui-même, ou un ancêtre dont seuls echanges/, archives/ et le registre des travaux ont
+  changé depuis, sans exécutable), celui du commit le plus proche de HEAD ». Depuis le 12-12-2026 (A-1433, décision de
+  Jean-Luc à 13h46 : « installe maintenant et répare juste après ») : avant, un ancêtre suffisait, même si du code
+  avait changé depuis (R8-2 du RELU de Cowork du 12-12-2026 à 11h15). Conséquence : tout autre changement — un
+  programme, BACKLOG_DECISIONS.md, une donnée écrite sur main par un robot — referme la porte jusqu'à ce que
+  l'épreuve soit rejouée sur le nouveau code. (2) Le constat du banc est écrit à la main par le Chat : ce programme vérifie sa
   FORME et sa complétude, pas la vérité de la preuve citée — c'est la relecture de Cowork. (3) L'ordre « le banc, PUIS
   les experts, PUIS Cowork » n'est pas vérifié : les trois sont exigées, dans n'importe quel ordre de remplissage.
 ⑩ EFFET — Lit des fichiers ; lance git en lecture.
@@ -63,6 +66,11 @@ import CONTRATS_DES_FICHIERS as C  # noqa: E402
 import MODULE_JUGEMENT as MJ  # noqa: E402  la seule fourchette de Wilson numérique (`bornes_de_wilson`, R-708, A-1381)
 import RESULTATS_DES_EPREUVES_LONGUES as RL  # noqa: E402  la lecture unique des RESULTAT.json (R-708)
 import TENIR_LE_REGISTRE_DES_ESSAIS as TR  # noqa: E402  le lanceur git unique du juge (R-708)
+# La seule définition de « le même code » (`meme_code`), celle de l'installation (R-708 ; A-1433, R8-2 du RELU de Cowork du
+# 12-12-2026 à 11h15). Aucun cycle : INSTALLER n'importe ni ce module ni le juge. Effet mesuré le 12-12-2026 : la
+# fermeture des imports du juge (`DECLARER_UNE_STRATEGIE.programmes_du_juge`, l'empreinte A-1257) passe de 42 à 47
+# fichiers (INSTALLER, LIVRER, ETAT_DES_TRAVAUX, FABRIQUER_LE_CIRCUIT_PUBLIC, FORME_D_UN_JETON).
+import INSTALLER as INS  # noqa: E402
 
 LIGNE_DU_CALIBRAGE = "E5-K-CALIBRAGE-VERT"   # l'identifiant de sa ligne dans la grille, pour nommer le refus
 LIGNE_DU_BANC = "P-BANC"
@@ -192,11 +200,10 @@ def resultat_qui_fait_foi(racine, dans_l_histoire, git):
       le seuil 0,05 ÷ k (contrôle 2) : une porte ouverte à tort laisserait juger avec un k non prouvé. La règle de la
       porte (A-1371 ①, R-517 : « le calibrage de k est vert sur le code jugé ») reste la même ; seul l'ordre change.
       Fermé par défaut : entre deux branches, un rouge ferme.
-    ⑨ CE QUI CLOCHE — DEUX DÉFINITIONS DE « LE MÊME CODE » (R-708, déclaré à la demande du superviseur R-759 du
-      11-12-2026, non unifié, QUESTION POUR JEAN-LUC dans la note) : ici, un résultat vaut pour HEAD si son commit est
-      HEAD ou un ancêtre ; `INSTALLER.meme_code` exige en plus qu'entre les deux rien de ce qui compte comme du code n'ait
-      changé. · Un passage sur un ancêtre fait foi tant qu'aucun passage n'a été joué sur un commit plus proche :
-      un code changé APRÈS ce passage n'oblige pas à rejouer (limite déjà déclarée par `refus_du_calibrage`, ⑨ (1)).
+    ⑨ CE QUI CLOCHE — La liste reçue ne porte plus que des passages joués sur le même code que HEAD
+      (`INSTALLER.meme_code`, appliqué par `refus_du_calibrage` depuis le 12-12-2026, A-1433) : les deux définitions de
+      « le même code » déclarées le 11-12-2026 par le superviseur R-759 n'en font plus qu'une (R-708). Cette fonction
+      ne revérifie pas cette condition : appelée avec une autre liste, elle choisirait parmi des ancêtres quelconques.
     ⑩ EFFET — Lance git en lecture (`merge-base --is-ancestor`, une fois par paire de commits distincts).
     ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
@@ -225,8 +232,10 @@ def refus_du_calibrage(racine, git=None):
       (superviseur R-759 du 10-12-2026, défauts 1 et 2) ; ② clone superficiel
       (`git rev-parse --is-shallow-repository` vaut « true ») → refus : l'histoire n'y est pas entière ; ③ lire chaque
       passage du code CONTRATS.CODE_DU_CALIBRAGE_DE_K (`RESULTATS_DES_EPREUVES_LONGUES.resultats_d_une_epreuve`) ;
-      ④ garder ceux dont « pointe_jouee » (40 caractères hexadécimaux) est HEAD ou un ancêtre de HEAD (`git merge-base
-      --is-ancestor`) ; ⑤ aucun → refus ; ⑥ le plus récent (numéro de passage le plus grand) fait foi : un résultat plus
+      ④ garder ceux dont « pointe_jouee » (40 caractères hexadécimaux) porte le MÊME CODE que HEAD
+      (`INSTALLER.meme_code` : égalité, ou ancêtre dont seuls echanges/, archives/ et le registre des travaux ont changé
+      depuis, sans exécutable ; A-1433) ; ⑤ aucun → refus, qui compte les passages joués sur un ancêtre dont le code a
+      changé depuis (`git merge-base --is-ancestor`) ; ⑥ le plus récent (numéro de passage le plus grand) fait foi : un résultat plus
       ancien vert ne rattrape pas un plus récent rouge (règle d'INSTALLER, ⑨ de `prouver_les_epreuves`) ; ⑦ un résultat
       PLUS RÉCENT que lui dont le commit ne se lit pas (RESULTAT.json illisible, pointe absente ou mal formée) → refus :
       il pourrait être le vrai dernier ; ⑧ « code_de_sortie » doit être l'ENTIER 0 (un « false » de JSON vaut 0 en
@@ -235,9 +244,12 @@ def refus_du_calibrage(racine, git=None):
     ⑧ POURQUOI — Fermé par défaut (R-734). Pourquoi l'histoire du code jugé et non n'importe quelle branche : un
       calibrage vert sur une branche non fusionnée (mesuré le 10-12-2026 : les passages 48400512402 à 48588502945, verts,
       ont joué travail-essai-banc et travail-refk-dividendes) ne dit rien du code qui juge.
-    ⑨ CE QUI CLOCHE — Voir ⑨ (1) du programme : la lecture « même code » n'est pas celle-ci (question à Jean-Luc). Les
+    ⑨ CE QUI CLOCHE — Voir ⑨ (1) du programme : tout changement de code referme la porte. Les
       branches de résultat non récupérées dans le clone ne sont pas vues : elles font refuser (« aucun résultat »),
-      jamais ouvrir. Le `git` injecté ne sert pas au ①bis (⑨ ③ de `_refus_du_code_juge`).
+      jamais ouvrir. Le `git` injecté ne sert ni au ①bis (⑨ ③ de `_refus_du_code_juge`) ni au ④ :
+      `INSTALLER.meme_code` lance git par `LIVRER.git`, et non par le lanceur du juge (`TENIR_LE_REGISTRE_DES_ESSAIS.
+      lancer_git`, environnement purgé de ses variables de lieu) ; le ①bis a déjà vérifié, par ce lanceur, que la
+      racine est le sommet de son dépôt. Une panne de `meme_code` (`LIVRER.Arret` : différence illisible) refuse.
     ⑩ EFFET — Lance git en lecture ; importe JUGER_UNE_FICHE (①bis).
     ⑪ TERMINAISON — Rend la main. Un de mes appels peut-il ne pas revenir ? Seulement si git ne revient pas.
       [sort: non]
@@ -258,17 +270,20 @@ def refus_du_calibrage(racine, git=None):
             return [_refus(LIGNE_DU_CALIBRAGE, "clone superficiel ou illisible (« %s ») : l'histoire du code jugé n'est "
                            "pas entière, le dernier résultat de %s ne peut pas être désigné" % (s.stdout.strip(), code))]
         passages = RL.resultats_d_une_epreuve(racine, code, git)
-        dans_l_histoire, illisibles = [], []
+        dans_l_histoire, illisibles, perimes = [], [], []
         for passage, res in passages:
             pointe = res.get("pointe_jouee") if isinstance(res, dict) else None
             if not isinstance(pointe, str) or not re.fullmatch(r"[0-9a-f]{40}", pointe):
                 illisibles.append(passage)
-            elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:
+            elif INS.meme_code(racine, pointe, head):      # la seule définition de « le même code » (A-1433, R-708)
                 dans_l_histoire.append((passage, res))
+            elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:
+                perimes.append(passage)
         if not dans_l_histoire:
-            return [_refus(LIGNE_DU_CALIBRAGE, "aucun résultat GitHub de %s dans l'histoire du code jugé (HEAD %s ; "
-                           "%d passage(s) de ce code au dépôt, aucun sur cette histoire) : le calibrage de k n'est "
-                           "pas prouvé vert" % (code, head[:12], len(passages)))]
+            return [_refus(LIGNE_DU_CALIBRAGE, "aucun résultat GitHub de %s joué sur le même code que le code jugé "
+                           "(HEAD %s ; %d passage(s) de ce code au dépôt, dont %d sur un ancêtre dont le code a changé "
+                           "depuis : l'épreuve est à rejouer) : le calibrage de k n'est pas prouvé vert"
+                           % (code, head[:12], len(passages), len(perimes)))]
         passage, res = resultat_qui_fait_foi(racine, dans_l_histoire, git)
         plus_recents = [p for p in illisibles if p > passage]
         if plus_recents:
