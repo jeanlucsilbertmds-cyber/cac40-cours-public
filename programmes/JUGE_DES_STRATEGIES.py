@@ -6505,6 +6505,55 @@ SIGNAL_DU_CALIBRAGE = {"module_signal": "programmes/MODULE_C5_ETENDU_10_Sam_11-0
                        "fonction_signal": "signaux_c5etendu10", "reglages_signal": ""}
 
 
+def module_des_positions_du_calibrage(f_pos, etalonnage, mod_pos):
+    """Rend le module des positions que le CALIBRAGE emploie, et la ligne qui l'annonce.
+
+    ① RÔLE — Que le calibrage lise le barème des frais, la liste des valeurs taxées et la table des dividendes dans le
+      dossier d'étalonnage désigné quand il les porte, sans que le jugement des fiches les y lise jamais.
+    ② CONTEXTE D'APPEL — `main`, une fois, juste avant `calibrer`.
+    ③ ENTRÉE — `f_pos` : le chemin de programmes/MODULE_POSITIONS.py · `etalonnage` : le dossier d'étalonnage désigné
+      (`CONTRATS_DES_FICHIERS.dossier_d_etalonnage`), ou None · `mod_pos` : le module déjà chargé pour les fiches.
+    ④ CONDITIONS D'ENTRÉE — `f_pos` se charge (`charger_module`).
+    ⑤ SORTIE — DEUX valeurs : le module (`mod_pos` lui-même si `etalonnage` est None ou ne porte aucun tableau du
+      module ; sinon une INSTANCE À PART) et la ligne d'annonce (texte vide si rien ne change).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① sans étalon : (`mod_pos`, "") · ② lister les fichiers de `<étalon>/donnees` · ③ aucun : (`mod_pos`,
+      une ligne qui dit que les tableaux se lisent sous la racine) · ④ sinon : charger une SECONDE instance de
+      MODULE_POSITIONS sous un autre nom (son propre `_CACHE`), y poser `DOSSIER_DES_DONNEES_DU_CALIBRAGE` =
+      `<étalon>/donnees`, et annoncer le dossier et ses fichiers.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 13h22 (« 1 » après « Que ferait un expert ? », BACKLOG A-1472) :
+      un DOSSIER D'ÉTALONNAGE non tronqué, réservé au seul calibrage du juge, « avec explication autoportante totale ».
+      Cause MESURÉE le 13-12-2026 : passage GitHub RepABT0 de 03h50 (branche travail-pa2-v2, pointe 996f13862), les 47
+      tranches de la répétition à blanc s'arrêtent sur « CALIBRAGE PAR LE JUGE SEUL : ÉCHEC ». Rejoué dans une copie
+      arrêtée au 2018-05-14 : le juge lève « FraisNonChiffrables : donnees/VALEURS_TTF.csv ne porte aucune liste pour
+      2024 » ; ce fichier rendu, « sorties : 97/100 identiques » (dividendes 2024-2026 retirés) ; les deux rendus :
+      « OK, l'instrument est calibre ». Et, mesuré par le crochet d'audit le même jour, avec l'étalon désigné le module
+      lisait encore ces tableaux SOUS LA RACINE : l'étalon A-952 ne couvrait que le golden, son témoin, le tableau des
+      100 trades et le référentiel. Une instance à part, et non la même : le jugement des fiches doit continuer à lire
+      le monde de la racine (dans la répétition, le monde arrêté).
+    ⑨ CE QUI CLOCHE — ① Un tableau absent de l'étalon se lit sous la racine (repli voulu pour les étalons A-952 qui ne
+      portent que le golden) : l'annonce nomme ceux qui y sont, le reste se déduit. ② Les deux instances ne partagent pas
+      leur `_CACHE` : chaque tableau est lu une fois de plus. ③ Une fonction du juge qui importerait MODULE_POSITIONS par
+      son nom, au lieu de recevoir le module, lirait la racine : aucune dans `calibrer` au 13-12-2026 (le calibrage passe
+      avec l'étalon, mesuré).
+    ⑩ EFFET — Charge un module (exécute son code de chargement) ; n'écrit rien.
+    ⑪ TERMINAISON — Rend la main ; lève ce que `charger_module` lève. Aucun appel ne peut ne pas revenir.
+      [sort: non]
+    """
+    if etalonnage is None:
+        return mod_pos, ""
+    d = os.path.join(etalonnage, "donnees")
+    portes = sorted(f for f in os.listdir(d) if os.path.isfile(os.path.join(d, f))) if os.path.isdir(d) else []
+    if not portes:
+        return mod_pos, ("  tableaux du module des positions du calibrage : sous la racine (l'etalon %s n'a pas de "
+                         "donnees/)" % etalonnage)
+    instance = charger_module(f_pos, "pos_du_calibrage")
+    instance.DOSSIER_DES_DONNEES_DU_CALIBRAGE = d
+    return instance, ("  tableaux du module des positions du calibrage (A-1472) : lus d'abord dans %s, qui porte : %s"
+                      % (d, ", ".join(portes)))
+
+
 def calibrer(cours, mnemo, base, mod_positions, golden, f_cours=None, table=None):
     """Calibre l'INSTRUMENT, pas la strategie : une strategie neuve n'a aucun
     chiffre de reference. LE NET N'EST PAS EXIGE — le golden a ete produit avec
@@ -7446,7 +7495,11 @@ def main():
         # le référentiel du calibrage : celui de la racine, sauf si l'étalon désigné porte le sien (A-952)
         _f_ref_cal = trouver(_etalonnage, "REFERENTIEL_VALEURS") if _etalonnage is not None else None
         _mnemo_cal = table_mnemoniques(_f_ref_cal) if _f_ref_cal else mnemo
-        ok, lignes = calibrer(_cours_cal, _mnemo_cal, base, mod_pos, golden, _f_cal, _f_tab)
+        # les tableaux du module des positions du calibrage : ceux de l'étalon désigné quand il les porte (A-1472)
+        _mod_pos_cal, _annonce_pos = module_des_positions_du_calibrage(f_pos, _etalonnage, mod_pos)
+        if _annonce_pos:
+            print(_annonce_pos)
+        ok, lignes = calibrer(_cours_cal, _mnemo_cal, base, _mod_pos_cal, golden, _f_cal, _f_tab)
         print("CALIBRAGE DE L'INSTRUMENT (9bis) - rejoue C5-ETENDU-10 :")
         for l in lignes:
             print(l)
