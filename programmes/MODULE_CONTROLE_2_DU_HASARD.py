@@ -8,7 +8,11 @@ achats imaginaires — une action et un jour tirés au hasard parmi les jours du
 mêmes sorties, mêmes frais — et l'on compte la part des tirages qui font aussi bien ou mieux (exemple de la loi :
 3 sur 1 000 → 0,3 %). Depuis A-1380 ③ (Jean-Luc, 10-12-2026 à 18h44), le hasard se tire PAR JOURNÉE D'ACHAT : les
 vrais achats d'une même date de signal sont remplacés ensemble par autant d'actions différentes achetées un même jour
-du même type (le tirage vit dans `MODULE_JUGEMENT.etalon_hasard`).
+du même type (le tirage vit dans `MODULE_JUGEMENT.etalon_hasard`). Depuis A-1471 (Jean-Luc, 13-12-2026 à 12h51, « 1 »),
+il se tire par MOTIF DÉCALÉ : les vrais achats dont les détentions se chevauchent ou se touchent (une GRAPPE) sont
+déplacés ENSEMBLE, en gardant leurs écarts de jours, vers un départ du type de marché de leur PREMIER jour, et chaque
+action distincte de la grappe est remplacée par une action tirée sans remise. Raison : tirés jour par jour, des achats
+de plusieurs jours de suite faisaient valider à tort 14,5 % à 22,5 % des stratégies sans talent au seuil de 5 %.
 
 SUR QUELLES DÉCISIONS IL REPOSE (BACKLOG) :
 - A-1072 (Jean-Luc, 27-11-2026 à 13h50, « 1 ») : le hasard est tiré dans le MÊME TYPE DE MARCHÉ que chaque vrai achat
@@ -137,11 +141,14 @@ def plafond_des_tirages(table):
 def tirer_le_jour_au_hasard(ops, cours, univers, entree, admis, periode, decoupage, n_tirages, graine=None):
     """Tire, pour chaque vrai achat, des achats au hasard dans le même type de marché mesuré le jour même.
 
-    ① RÔLE — Fabriquer la distribution du hasard du contrôle 2 (A-1072, A-1105), par le tirage du juge, PAR JOURNÉE
-      D'ACHAT depuis A-1380 ③ (10-12-2026).
+    ① RÔLE — Fabriquer la distribution du hasard du contrôle 2 (A-1072, A-1105), par le tirage du juge : PAR MOTIF
+      DÉCALÉ depuis A-1471 (13-12-2026 ; avant : par journée d'achat, A-1380 ③ du 10-12-2026). Chaque grappe de la
+      version (achats dont les détentions réelles se chevauchent) est décalée en bloc vers un départ du type de marché
+      de son premier jour, ses actions permutées (fiche de `MODULE_JUGEMENT._tirer_le_motif_decale`).
     ② CONTEXTE D'APPEL — `controle_2` ; les épreuves du lot W2a. À venir : le juge (30 %) et la moulinette (70 %), au
       branchement (A-1067).
-    ③ ENTRÉE — `ops` : les opérations réelles de la version (cases `date_signal`, `net`) · `cours`, `univers`,
+    ③ ENTRÉE — `ops` : les opérations réelles de la version (cases `date_signal`, `net`, et depuis A-1471
+      `date_sortie` et `valeur`, qui forment les grappes) · `cours`, `univers`,
       `entree`, `admis`, `periode` : comme pour `MODULE_JUGEMENT.etalon_hasard` (la mécanique et la règle d'achat du
       juge, `JUGE_DES_STRATEGIES.jouer_une_entree` et `achat_admis`) · `decoupage` : un `MODULE_QUAND_JOUER.Decoupage`
       du jour même, en pratique `QJ.decoupage_par_defaut(racine)` · `n_tirages` : un entier ≥ 1 · `graine` : None pour
@@ -419,7 +426,9 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
       aucune opération ne reste ; le rendu n'est pas tiré dans le même type (mode autre que « meme_type ») ; il ne dit
       pas ses signaux sans type ; il ne dit pas ses signaux absents du découpage ; une opération tombe un jour absent
       (A-1118 (b), Jean-Luc 28-11-2026 à 15h48) ; il ne dit pas la borne d'A-1128 ; la borne n'est pas nulle (A-1128,
-      Jean-Luc 28-11-2026 à 19h30) ; une opération typée n'a rien à tirer dans son type (DÉL-D26) · ④ sinon p par
+      Jean-Luc 28-11-2026 à 19h30) ; `operations_sans_depart` n'est pas nul (A-1471,
+      Jean-Luc 13-12-2026 à 12h51 : une grappe trop longue pour être décalée rend INCONNU, jamais « réussi ») ; une
+      opération typée n'a rien à tirer dans son type (DÉL-D26) · ④ sinon p par
       `MODULE_JUGEMENT.p_du_hasard` sur le gain net des opérations GARDÉES.
     ⑦ UNITÉ — p : une probabilité ; gains en EUROS.
     ⑧ POURQUOI — R-708 : une seule mesure, lue par le juge (30 %), la moulinette et le banc (70 %).
@@ -428,9 +437,14 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
       témoin figé d'E1 le prouve (263 cas, mêmes sorties). ② RÉPARÉ LE 10-12-2026 (A-1380 ③) : le tirage par opération
       indépendante était indulgent quand les achats sont groupés (économètre, /tmp/eco3/sim_c2.py : seuil 5 % → 15 à
       22 % de rejets à tort ; reproduit sur ce code avant la réparation : 0,120 et 0,237 avec 5 et 10 achats par
-      journée) ; l'étalon tire désormais par JOURNÉE d'achat (après : 0,030 et 0,070). Reste : des journées
-      CONSÉCUTIVES de la version (positions qui se chevauchent) sont tirées indépendamment — non mesuré ; le calibrage
-      n'est pas rejoué au banc (le cas « achats groupés » n'existe qu'au B1).
+      journée) ; l'étalon tire désormais par JOURNÉE d'achat (après : 0,030 et 0,070). ③ RÉPARÉ LE 13-12-2026
+      (A-1471) : les journées CONSÉCUTIVES restaient tirées indépendamment (économètre neuf du 13-12-2026 : 14,5 % à
+      22,5 % de rejets à tort au seuil de 5 %) ; l'étalon tire désormais par MOTIF DÉCALÉ
+      (`MODULE_JUGEMENT._tirer_le_motif_decale`), calibré au dépôt par tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py
+      (E1). Le type de marché n'est plus respecté que pour le PREMIER jour de chaque grappe (choix de Jean-Luc).
+      ④ Un rendu SANS la case `operations_sans_depart` passe la garde d'A-1471 (les rendus fabriqués à la main des
+      épreuves d'avant) : `etalon_hasard` la rend toujours en mode « meme_type », mais un appelant qui fabriquerait
+      son propre rendu y échapperait.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -461,6 +475,9 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
              # A-1128 (décision de Jean-Luc du 28-11-2026 à 19h30) : la borne, et la mesure demandée — le nombre moyen
              # d'opérations d'un tirage à côté de celui de la version (opérations gardées, après l'exclusion d'A-1117)
              "operations_sans_achat_termine": (rendu or {}).get("operations_sans_achat_termine"),
+             # A-1471 (Jean-Luc, 13-12-2026 à 12h51) : les opérations des grappes sans départ possible (trop longues)
+             "operations_sans_depart": (rendu or {}).get("operations_sans_depart"),
+             "etendue_max_du_motif": (rendu or {}).get("etendue_max_du_motif"),
              "operations_de_la_version": len(ops or []),
              "operations_moyennes_par_tirage": (rendu or {}).get("operations_moyennes_par_tirage"),
              "tirages": (rendu or {}).get("n_tirages", 0)}
@@ -490,6 +507,11 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
         return fin("aucune opération")
     if not isinstance(rendu, dict) or (rendu.get("mode") is not None and rendu.get("mode") != "meme_type"):
         return fin("le hasard reçu n'est pas tiré dans le même type de marché (mode %r)" % ((rendu or {}).get("mode"),))
+    if rendu.get("operations_sans_depart") and rendu.get("signaux_sans_type") is None:
+        # A-1471 : aucune grappe tirable (toutes trop longues) — l'étalon rend la cause sans les autres cases
+        return fin("%d opération(s) dans une grappe trop longue pour être décalée vers un départ du même type de "
+                   "marché (A-1471) : la plus longue grappe dure %s séances" % (rendu["operations_sans_depart"],
+                                                                         rendu.get("etendue_max_du_motif")))
     if exclues is None:
         return fin("le rendu du hasard ne dit pas quels signaux sont sans type (`signaux_sans_type`) : l'exclusion "
                    "d'A-1117 ne peut pas se faire")
@@ -505,6 +527,14 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
     if rendu["operations_sans_achat_termine"]:
         return fin("%d opération(s) tirée(s) dans un type de marché qui n'a plus aucun achat qui se termine avant la fin "
                    "des données (A-1128)" % rendu["operations_sans_achat_termine"])
+    # A-1471 (décision de Jean-Luc du 13-12-2026 à 12h51, « 1 ») : une grappe de la version (achats dont les détentions
+    # se chevauchent) trop longue pour être décalée vers un départ du même type rend le contrôle INCONNU — jamais
+    # « réussi ». Un rendu qui ne dit pas ce nombre (rendus fabriqués à la main par les épreuves d'avant A-1471) passe
+    # cette garde : `etalon_hasard` le rend toujours en mode « meme_type » (⑨ ④ de la fiche)
+    if rendu.get("operations_sans_depart"):
+        return fin("%d opération(s) dans une grappe trop longue pour être décalée vers un départ du même type de "
+                   "marché (A-1471) : la plus longue grappe dure %s séances" % (rendu["operations_sans_depart"],
+                                                                         rendu.get("etendue_max_du_motif")))
     if rendu.get("operations_sans_achat_tirable"):
         return fin("%d opération(s) d'un type de marché sans achat tirable dans ce type (DÉL-D26)"
                    % rendu["operations_sans_achat_tirable"])

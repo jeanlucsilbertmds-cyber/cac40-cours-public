@@ -673,6 +673,231 @@ def assembler(idees, cribles, echecs=0):
     return "\n".join(lignes), code
 
 
+# ─────────────────────────────────────────────────────────────────────
+# LES TRICHEURS EN GRAPPES — le contrôle 2 éprouvé sur des achats de plusieurs jours de suite (A-1471, 13-12-2026)
+# ─────────────────────────────────────────────────────────────────────
+# LE SENS : les tricheurs d'A-1379 tirent leurs signaux INDÉPENDAMMENT ; ils ne fabriquent donc jamais des achats de
+# plusieurs jours de suite, le cas où le contrôle 2 fuyait (économètre neuf du 13-12-2026 : « 0 sur 176 ne dit rien de
+# ce cas »). Cette section, demandée par Jean-Luc le 13-12-2026 à 12h51 (« 1 », épreuve E4 de l'expert), joue des
+# stratégies SANS talent qui achètent EN GRAPPES dans un marché FICTIF à deux types (calme, agité), les passe au VRAI
+# contrôle 2 (`MODULE_JUGEMENT.etalon_hasard` mode « meme_type » puis `MODULE_CONTROLE_2_DU_HASARD.mesurer_le_hasard`)
+# et compte la part rejetée à tort au seuil 0,05. Le monde est celui de l'économètre et du superviseur R-759 du
+# 13-12-2026 (/tmp/SUPERVISEUR_C2/sim_superviseur.py, recopié dans ses chiffres : 2 types, 20 valeurs, horizon 10
+# séances, frais 0,45 %). SIMULATION UNIQUEMENT : aucun cours réel, aucun ordre.
+T_DU_MONDE_EN_GRAPPES = 1336        # séances du monde fictif (celles de l'économètre)
+VALEURS_DU_MONDE_EN_GRAPPES = 20
+HORIZON_DU_MONDE_EN_GRAPPES = 10    # séances ; la sortie se fait à l'horizon, sauf au stop dans `cas_du_stop`
+FRAIS_DU_MONDE_EN_GRAPPES = 0.0045  # fraction ; ceux de l'économètre
+ACHATS_PAR_STRATEGIE = 40
+CAS_EN_GRAPPES = ("meme_jour_1", "meme_jour_5", "meme_jour_10", "grappe_indep_5", "grappe_indep_10",
+                  "grappe_meme_5", "grappe_meme_10", "chaine_3")
+
+
+def monde_en_grappes(rng):
+    """Fabrique UN marché fictif à deux types de marché (calme, agité), 20 valeurs.
+
+    ① RÔLE — Le monde où le contrôle 2 est calibré (A-1471, épreuves E1, E3, E4).
+    ② CONTEXTE D'APPEL — `taux_du_controle_2`.
+    ③ ENTRÉE — `rng` : un `numpy.random.Generator`.
+    ④ CONDITIONS D'ENTRÉE — numpy présent.
+    ⑤ SORTIE — DEUX valeurs : les types (tableau d'entiers 0 calme / 1 agité, un par séance) et les log-cours cumulés
+      (T + 1 lignes × 20 valeurs).
+      [rend: 2]
+    ⑥ TRAITEMENT — chaîne de Markov des types (calme → agité 1 %, agité → calme 4 % par séance) ; rendement du marché
+      gaussien par type (calme : +0,03 % ± 0,8 % ; agité : −0,09 % ± 2,0 %) ; plus un bruit propre de ± 1,2 % par valeur.
+    ⑦ UNITÉ — Rendements en fractions par séance.
+    ⑧ POURQUOI — Le même monde que l'économètre et le superviseur du 13-12-2026 : leurs chiffres restent comparables.
+    ⑨ CE QUI CLOCHE — Gaussien, sans queues épaisses (rappel de l'économètre).
+    ⑩ EFFET — Avance `rng`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    T, S = T_DU_MONDE_EN_GRAPPES, VALEURS_DU_MONDE_EN_GRAPPES
+    reg = np.zeros(T, int)
+    r = 0
+    for t in range(T):
+        if r == 0 and rng.random() < 0.01:
+            r = 1
+        elif r == 1 and rng.random() < 0.04:
+            r = 0
+        reg[t] = r
+    mm = np.where(reg == 0, rng.normal(0.0003, 0.008, T), rng.normal(-0.0009, 0.020, T))
+    ret = mm[:, None] + rng.normal(0, 0.012, (T, S))
+    return reg, np.vstack([np.zeros(S), np.cumsum(np.log1p(ret), axis=0)])
+
+
+def motif_en_grappes(cas, rng, debut, fin, gain=None, talent=0.0):
+    """Rend les achats (séance du signal, valeur) d'UNE stratégie du cas `cas`, signaux dans [debut, fin).
+
+    ① RÔLE — Fabriquer les formes d'achats où le contrôle 2 doit tenir son seuil (A-1471, E1).
+    ② CONTEXTE D'APPEL — `taux_du_controle_2`.
+    ③ ENTRÉE — `cas` : un nom de CAS_EN_GRAPPES · `rng` · `debut`, `fin` : rangs de séance · `gain` : la matrice
+      (séance du signal × valeur) des gains nets d'un achat, lue seulement si `talent` > 0 · `talent` : la part des
+      grappes où la stratégie choisit la meilleure valeur (elle LIT l'avenir : c'est la stratégie à talent CONNU d'E3).
+    ④ CONDITIONS D'ENTRÉE — `fin − debut` assez grand pour 40 achats.
+    ⑤ SORTIE — UNE valeur : la liste de 40 couples (séance du signal, indice de valeur).
+      [rend: 1]
+    ⑥ TRAITEMENT — meme_jour_m : 40 ÷ m jours tirés sans remise (comme l'économètre : deux jours proches forment
+      alors une grappe, ce qui est le cas réel), m valeurs différentes par jour ·
+      grappe_indep_L : 40 ÷ L grappes de L jours consécutifs, une valeur tirée chaque jour · grappe_meme_L : la MÊME
+      valeur les L jours · chaine_G : 40 achats, un tous les G jours (une seule longue grappe).
+    ⑦ UNITÉ — Séances.
+    ⑧ POURQUOI — Les cinq cas du superviseur R-759 du 13-12-2026 et les trois de l'économètre (même jour 1, 5, 10).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Avance `rng`.
+    ⑪ TERMINAISON — La boucle de tirage des débuts s'arrête dès que les grappes sont séparées ; très probable à
+      chaque tour sur 1 336 séances (40 achats) ; bornée à 10 000 tours, puis ValueError.
+      [sort: non]
+    """
+    import numpy as np
+    H = HORIZON_DU_MONDE_EN_GRAPPES
+    S = VALEURS_DU_MONDE_EN_GRAPPES
+
+    def choisir(j, exclus=()):
+        """Choisit UNE valeur pour un achat au signal j : au hasard, ou la meilleure (talent) avec la probabilité `talent`.
+
+        ① RÔLE — Le choix de la valeur d'un achat.
+        ② CONTEXTE D'APPEL — `motif_en_grappes`.
+        ③ ENTRÉE — `j` : séance du signal · `exclus` : valeurs déjà prises ce jour-là.
+        ④ CONDITIONS D'ENTRÉE — au moins une valeur libre.
+        ⑤ SORTIE — UNE valeur : l'indice de la valeur.
+          [rend: 1]
+        ⑥ TRAITEMENT — tirage ; avec talent, tri par gain futur.
+        ⑦ UNITÉ — —.
+        ⑧ POURQUOI — E3 a besoin d'une stratégie à talent CONNU.
+        ⑨ CE QUI CLOCHE — le talent lit l'avenir (voulu).
+        ⑩ EFFET — Avance `rng`.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        if talent and rng.random() < talent:
+            ordre = [s for s in np.argsort(-gain[j]) if s not in exclus]
+            return int(ordre[0])
+        libres = [s for s in range(S) if s not in exclus]
+        return int(libres[rng.integers(len(libres))])
+    if cas.startswith("chaine"):
+        G = int(cas.split("_")[1])
+        d0 = int(rng.integers(debut, fin - ACHATS_PAR_STRATEGIE * G))
+        return [(d0 + i * G, choisir(d0 + i * G)) for i in range(ACHATS_PAR_STRATEGIE)]
+    if cas.startswith("meme_jour"):
+        m, L = int(cas.split("_")[2]), 1
+    else:
+        m, L = 1, int(cas.split("_")[2])
+    n_g = ACHATS_PAR_STRATEGIE // (m * L)
+    for _ in range(10000):
+        deb = np.sort(rng.choice(np.arange(debut, fin - L - H), n_g, replace=False))
+        if n_g == 1 or cas.startswith("meme_jour") or np.all(np.diff(deb) > L + H):
+            break
+    else:
+        raise ValueError("motif_en_grappes : pas de grappes séparées trouvées (%s)" % cas)
+    achats = []
+    for d in deb:
+        d = int(d)
+        s0 = choisir(d)
+        for i in range(L):
+            pris = []
+            for _k in range(m):
+                s = s0 if (cas.startswith("grappe_meme") or (i == 0 and _k == 0)) else choisir(d + i, pris)
+                pris.append(s)
+                achats.append((d + i, s))
+    return achats
+
+
+def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode_jugee=None, crible=False):
+    """Rend la part des stratégies du cas `cas` que le VRAI contrôle 2 rejette (p < 0,05), et le détail.
+
+    ① RÔLE — LE banc de calibrage du contrôle 2 (A-1471) : E1 (taille du test : sans talent, la part doit rester près
+      de 0,05), E3 (puissance : avec talent, elle doit monter), E4 (tricheurs en grappes : criblés sur les 70 %,
+      jugés sur les 30 %).
+    ② CONTEXTE D'APPEL — tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py ; à la main.
+    ③ ENTRÉE — `cas` (CAS_EN_GRAPPES) · `n_strategies` : entier ≥ 1 · `n_tirages` : tirages du hasard par stratégie ·
+      `graine` · `talent` : voir `motif_en_grappes` · `periode_jugee` : None (tout le monde) ou la fraction finale
+      jugée (0,3 : les 30 %) · `crible` : vrai → seules les stratégies dont le gain sur la partie NON jugée (les
+      70 %) est positif sont jugées, comme les tricheurs d'A-1379 (« l'idée sans talent qui a eu de la chance »).
+    ④ CONDITIONS D'ENTRÉE — Les modules du dépôt importables depuis programmes/.
+    ⑤ SORTIE — UNE valeur : {cas, n (stratégies jugées avec un p), rejet_05, rejet_01, inconnus (raisons comptées)}.
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque stratégie : un monde neuf ; ses achats (`motif_en_grappes`) ; chaque achat joué par la
+      mécanique fictive `entree` (achat à la séance j, sortie à j + horizon, date de sortie RÉELLE, frais) ; le hasard
+      par `etalon_hasard` en mode « meme_type », avec un découpage du jour même fictif ; p par `mesurer_le_hasard` (le
+      VRAI chemin, gardes comprises) ; compter p < 0,05 et p < 0,01.
+    ⑦ UNITÉ — Parts (fractions) ; gains en euros pour 100 000 €.
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 12h51 (« 1 ») : le calibrage du contrôle 2 doit être REJOUABLE
+      au dépôt et ROUGIR si une part sort de [0,03 ; 0,08] (l'économètre : « n'est rejoué par aucune épreuve du dépôt »).
+    ⑨ CE QUI CLOCHE — ① Monde gaussien. ② L'écart-type de Monte-Carlo vaut √(0,05 × 0,95 ÷ n) : 0,011 pour n = 400 ;
+      avec peu de stratégies la borne [0,03 ; 0,08] peut rougir par hasard (graine fixe : le résultat est rejouable
+      à l'identique). ③ Le seuil réel 0,05 ÷ k (queue) n'est pas mesuré ici.
+    ⑩ EFFET — Aucun fichier ; calcul.
+    ⑪ TERMINAISON — Bornée par n_strategies × n_tirages × achats ; aucun réseau.
+      [sort: non]
+    """
+    import types as _types
+    import numpy as np
+    import MODULE_JUGEMENT as J
+    import MODULE_CONTROLE_2_DU_HASARD as C2
+    rng = np.random.default_rng(graine)
+    T, S, H = T_DU_MONDE_EN_GRAPPES, VALEURS_DU_MONDE_EN_GRAPPES, HORIZON_DU_MONDE_EN_GRAPPES
+    dates = ["D%05d" % i for i in range(T + 1)]
+    noms = ["V%02d" % s for s in range(S)]
+    cours = {v: [{"date": dates[i]} for i in range(T + 1)] for v in noms}
+    coupe = int(T * (1 - periode_jugee)) if periode_jugee else 0
+    periode = (dates[coupe], dates[T]) if periode_jugee else None
+    rej05 = rej01 = n = 0
+    inconnus = {}
+    for k in range(n_strategies):
+        reg, cum = monde_en_grappes(rng)
+        nb = T - H
+        gain = np.expm1(cum[1 + H:1 + H + nb] - cum[1:1 + nb]) - FRAIS_DU_MONDE_EN_GRAPPES  # signal d → achat d+1
+
+        def entree(v, j, cum=cum):
+            """Joue UN achat fictif : achat à la séance j, sortie à j + horizon, frais du monde.
+
+            ① RÔLE — La mécanique d'achat-sortie du monde fictif.
+            ② CONTEXTE D'APPEL — `taux_du_controle_2` (les vrais achats) et `etalon_hasard` (les achats tirés).
+            ③ ENTRÉE — `v` : « Vnn » · `j` : séance d'achat · `cum` : les log-cours cumulés du monde (lié à la création).
+            ④ CONDITIONS D'ENTRÉE — —.
+            ⑤ SORTIE — UNE valeur : {net, date_sortie, motif} ou None si j + horizon dépasse le monde.
+              [rend: 1]
+            ⑥ TRAITEMENT — rendement log cumulé, frais retranchés.
+            ⑦ UNITÉ — euros pour 100 000 €.
+            ⑧ POURQUOI — Date de sortie RÉELLE : la grappe se lit sur les détentions (A-1471).
+            ⑨ CE QUI CLOCHE — sortie toujours à l'horizon (pas de stop).
+            ⑩ EFFET — Aucun.
+            ⑪ TERMINAISON — Rend la main.
+              [sort: non]
+            """
+            if j + H > T:
+                return None
+            s = int(v[1:])
+            g = float(np.expm1(cum[j + H, s] - cum[j, s]) - FRAIS_DU_MONDE_EN_GRAPPES)
+            return {"net": 100000 * g, "date_sortie": dates[j + H], "motif": "HORIZON"}
+        dec = _types.SimpleNamespace(jour_meme=True, nom="fictif",
+                                     types={dates[i]: ("CALME" if reg[i] == 0 else "AGITE") for i in range(T)})
+        if crible:
+            avant = motif_en_grappes(cas, rng, 0, coupe - H - 2, gain, talent)
+            if sum(gain[d, s] for d, s in avant) <= 0:
+                continue
+        achats = motif_en_grappes(cas, rng, coupe, nb - 1, gain, talent)
+        ops = []
+        for d, s in achats:
+            o = entree(noms[s], d + 1)
+            o.update({"date_signal": dates[d], "valeur": noms[s]})
+            ops.append(o)
+        rendu = J.etalon_hasard(ops, cours, noms, None, None, None, None, mode="meme_type", n_tirages=n_tirages,
+                                graine=1000 + k, entree=entree, admis=lambda v, j: True, periode=periode,
+                                decoupage=dec)
+        m = C2.mesurer_le_hasard(ops, rendu)
+        if m["valeur"] is None:
+            inconnus[m["raison"][:60]] = inconnus.get(m["raison"][:60], 0) + 1
+            continue
+        n += 1
+        rej05 += m["valeur"] < 0.05
+        rej01 += m["valeur"] < 0.01
+    return {"cas": cas, "n": n, "rejet_05": rej05 / n if n else None, "rejet_01": rej01 / n if n else None,
+            "inconnus": inconnus}
+
+
 def main(argv):
     """Joue une tranche, ou assemble des sorties.
 
