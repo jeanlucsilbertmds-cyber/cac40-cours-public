@@ -2070,7 +2070,10 @@ except (OSError, ValueError) as _e:
 # 96 → 97 le 10-12-2026 à la fusion de travail-banc-tricheurs dans travail-objectif (A-1378) : la famille « Tricheurs »
 # (ci-dessus, ajoutée sur une table de 86) rejoint les 96 entrées ; la table compte 97 entrées (compte relevé par
 # programme dans tests/LANCEMENT_DES_EPREUVES.json, « epreuves_longues ») ; même décision A-1363.
-EPREUVES_AU_PLUS = 97
+# 97 → 98 le 13-12-2026 (A-1471, décision de Jean-Luc du 13-12-2026 à 12h51 : contrôle 2 par motif décalé ; consigne
+# de 13h01 : les épreuves longues sur GitHub) : la famille « MotifDecale » (10 tranches),
+# tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py ; la table était pleine (97) ; même décision A-1363.
+EPREUVES_AU_PLUS = 98
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

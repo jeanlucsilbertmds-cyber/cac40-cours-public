@@ -126,6 +126,12 @@ RAISON_CASE_VIDE = "case lue par le critère vide"
 # E4-2 (lot essai-e42, 05-12-2026 ; A-1301 ; superviseur R-759 du 05-12-2026, §3.2) : les raisons propres des deux moitiés
 RAISON_P70 = "p70 non mesurée (case vide ou hors de [0, 1])"
 RAISON_HASARD_70 = "jour au hasard des 70 % non mesuré (case vide, tirages illisibles ou trop peu nombreux : DÉL-D38)"
+# M-2 (défaut de Cowork, RELU f001408cb ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert) : la
+# règle des placements du juge, appliquée au tri. INCONNU au tri veut dire « non retenue faute de preuve » — pas
+# « rejetée » : la version n'a pas assez de placements distincts pour que sa p puisse passer sous la largeur ; elle n'a
+# rien prouvé, ni dans un sens ni dans l'autre.
+RAISON_PLACEMENTS_70 = ("non retenue faute de preuve : trop peu de placements distincts du jour au hasard des 70 %"
+                        " pour que p puisse passer sous la largeur (règle des placements du juge, A-1471)")
 # LES BARRES DU TRI, DANS L'ORDRE OÙ `passe_le_critere` LES JUGE (superviseur R-759 REU10 §7, 05-12-2026 : « TRIER
 # affiche au bilan le compte des écartées PAR BARRE — un programme le dit, pas une supposition »). Chaque version
 # écartée est comptée UNE fois, à la PREMIÈRE barre qui l'écarte (ne passe pas, ou ne se mesure pas) : la somme des
@@ -459,7 +465,8 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
     ④ CONDITIONS D'ENTRÉE — La ligne a passé `lire_les_resultats` ; `barres` bien formé, sinon ValueError.
     ⑤ SORTIE — TROIS valeurs : vrai si TOUTES les conditions sont passées ; vrai si la version est « non
       mesurable » (elle ne passe pas) ; la RAISON, en texte (RAISON_AUCUNE, RAISON_ZERO, RAISON_CASE_VIDE, RAISON_P70,
-      RAISON_HASARD_70, plusieurs jointes par « ; » dans cet ordre), vide quand la version est mesurable.
+      RAISON_HASARD_70 ou RAISON_PLACEMENTS_70, plusieurs jointes par « ; » dans cet ordre), vide quand la version
+      est mesurable.
       [rend: 3]
     ⑥ TRAITEMENT — ⓪ durée « aucune » (lue par `COMMUN.lire_horizon_ou_aucune`) dont la partie de réglage est VIDE (ligne
       d'avant le 28-11-2026 : depuis A-1106 elle est jouée et chiffrée, et se trie comme les autres) → non mesurable,
@@ -472,7 +479,12 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
       ①ter (lot E4-2, ligne E4-2 de la grille, A-1301) : p70 (case vide ou hors de [0, 1] → non mesurable, RAISON_P70)
       jugée par `MODULE_CONTROLE_2_DU_HASARD.juger_la_barre(p70, None, 1 ÷ N)` ; p_hasard_70 et tirages_hasard_70
       (vides, illisibles, ou 1 ÷ tirages ≥ largeur → non mesurable, RAISON_HASARD_70) jugées par
-      `juger_la_barre(p_hasard_70, tirages, largeur)` ; BLOQUE → ne passe pas ·
+      `juger_la_barre(p_hasard_70, tirages, largeur)` ; BLOQUE → ne passe pas ; mesuré, il passe AUSSI la règle des
+      placements du juge, `MODULE_CONTROLE_2_DU_HASARD.juger_les_placements(placements_log10_hasard_70, largeur)`
+      (défaut M-2 ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert : une seule règle, à un
+      seul endroit, appelée par le juge et par le tri) : INCONNU → non mesurable, RAISON_PLACEMENTS_70 (« non retenue
+      faute de preuve ») à la place de RAISON_HASARD_70 ; case vide → la fonction ne juge pas, comme au juge (JOUER
+      n'écrit jamais p_hasard_70 sans elle) ·
       ② pour chaque condition : lire la case ; vide → non mesurable, ne passe pas ; sinon comparer.
     ⑦ UNITÉ — Celle de chaque colonne ; p70, p_hasard_70 et la largeur sont des probabilités.
     ⑧ POURQUOI — « Toutes » plutôt qu'« une » : chaque condition est une exigence ; ce choix est soumis à
@@ -538,7 +550,12 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
     etat_h = "INCONNU"
     if p_h is not None and 0.0 <= p_h <= 1.0 and t_h.isdigit():
         etat_h = _C2.juger_la_barre(p_h, int(t_h), barres["largeur"])[0]
-    if etat_h == "INCONNU":
+    # M-2 : la MÊME règle des placements que le juge, par la MÊME fonction (R-708) ; INCONNU = faute de preuve
+    if etat_h != "INCONNU" and _C2.juger_les_placements(nombre(ligne.get(_C.COLONNE_PLACEMENTS_HASARD_70)),
+                                                        barres["largeur"])[0] == "INCONNU":
+        passe, non_mesurable = False, True
+        raisons.append(RAISON_PLACEMENTS_70)
+    elif etat_h == "INCONNU":
         passe, non_mesurable = False, True
         raisons.append(RAISON_HASARD_70)
     elif etat_h != "PASSE":
@@ -576,8 +593,9 @@ CHIFFRES_D_UNE_VERSION = ("operations", "reussite_pourcents_exacte", "gain_net_e
                           "operations_a_part_fin_des_donnees", "gain_net_euros_a_part_fin_des_donnees",
                           # E4-2 (lot essai-e42, 05-12-2026 ; superviseur R-759, §3.2) : les noms vivent au contrat
                           # (COLONNE_P70, COLONNE_P_HASARD_70, COLONNE_TIRAGES_HASARD_70) ; recopiés ici en texte parce
-                          # que ce tuple se lit avant l'import du contrat de la racine — l'épreuve E5 les confronte
-                          "p70", "p_hasard_70", "tirages_hasard_70")
+                          # que ce tuple se lit avant l'import du contrat de la racine — l'épreuve E5 les confronte ;
+                          # M-2 (13-12-2026) : COLONNE_PLACEMENTS_HASARD_70, confrontée par l'épreuve E7 du motif
+                          "p70", "p_hasard_70", "tirages_hasard_70", "placements_log10_hasard_70")
 
 
 def frontiere_attendue(racine, ligne):

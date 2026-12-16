@@ -48,6 +48,7 @@ CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve 
   [sort: oui]
 """
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -55,7 +56,10 @@ import sys
 import tempfile
 
 ECHECS = []
-TEMOIN_E1 = os.path.join("tests", "temoins", "TEMOIN_CONTROLE_2_AVANT_LA_SCISSION_E4_2.json")
+# Le témoin d'E1 a été REFIGÉ le 13-12-2026 (A-1471) : le motif décalé change le tirage, donc les sorties de
+# `controle_2` (voulu : ⑨ de `cas_du_controle_2`, « si l'étalon changeait, le témoin le dirait aussi »). L'ancien témoin
+# (figé avant la scission E4-2 du 05-12-2026) est gardé dans archives/ sous un nom qui dit pourquoi il est tombé.
+TEMOIN_E1 = os.path.join("tests", "temoins", "TEMOIN_CONTROLE_2_MOTIF_DECALE_A1471_13-12-2026.json")
 
 
 def ok(nom, cond, detail=""):
@@ -127,8 +131,13 @@ def cas_du_controle_2(M, racine):
     J, QJ, C = M["J"], M["QJ"], M["C"]
     cours, dates, entree, dec, types = jeu_fabrique(QJ)
     admis = lambda v, j: True  # noqa: E731
-    ops = [{"valeur": "A", "date_signal": dates[i], "net": 1000.0} for i in (2, 3, 4, 5)] + \
-          [{"valeur": "B", "date_signal": dates[i], "net": -1000.0} for i in (12, 13)]
+    # RECALÉ LE 13-12-2026 (A-1471, motif décalé ; règle des placements de Jean-Luc à 14h24) : chaque opération porte
+    # sa sortie RÉELLE (la séance qui suit) et est ISOLÉE (dates 0, 2, 4, 6 et 12, 14 ; avant : 2 à 5 et 12, 13, sans
+    # sortie). Sans sortie, le motif lit l'opération ouverte jusqu'à la fin, soude tout en une grappe d'un seul départ,
+    # et 83 des 263 cas tombaient sur « trop peu de placements » : le témoin ne couvrait plus les autres gardes
+    # (DÉL-D38 en particulier). Isolées, les opérations gardent leurs types et leur gain, et chaque garde est couverte.
+    ops = [{"valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 1000.0} for i in (0, 2, 4, 6)] \
+        + [{"valeur": "B", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": -1000.0} for i in (12, 14)]
     gagnant = [dict(o, net=5000.0) for o in ops]
     moyen = [dict(o, net=o["net"] + 9.0) for o in ops]
     plaf = {c: v for c, v in J.table_des_seuils_en_attente(racine).items() if c == "tirages_du_hasard_maximum"}
@@ -207,8 +216,10 @@ def ecrire_le_temoin(racine, chemin):
     [rend: 0] [sort: non]"""
     cas = cas_du_controle_2(_modules(racine), racine)
     with open(chemin, "x", encoding="utf-8") as f:
-        json.dump({"role": "sorties de MODULE_CONTROLE_2_DU_HASARD.controle_2 AVANT la scission d'E4-2, sur le jeu "
-                           "figé de cas_du_controle_2 (tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py)",
+        json.dump({"role": "sorties de MODULE_CONTROLE_2_DU_HASARD.controle_2 sur le jeu figé de cas_du_controle_2 "
+                           "(tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py), figées sur le code du MOTIF "
+                           "DÉCALÉ et de la règle des placements (A-1471, décisions de Jean-Luc du 13-12-2026 à 12h51 "
+                           "et 14h24) ; le témoin d'avant (avant la scission E4-2) est dans archives/",
                    "cas": cas}, f, ensure_ascii=False, indent=0, sort_keys=True)
     print("TÉMOIN ÉCRIT : %s · %d cas" % (chemin, len(cas)))
 
@@ -257,7 +268,7 @@ def e1(M, racine):
     cas = json.loads(json.dumps(cas_du_controle_2(M, racine)))
     tem = json.load(open(os.path.join(racine, TEMOIN_E1), encoding="utf-8"))["cas"]
     diff = [a[0] for a, b in zip(cas, tem) if a != b]
-    ok("E1a controle_2 : sorties identiques au témoin d'avant la scission", len(cas) == len(tem) and not diff,
+    ok("E1a controle_2 : sorties identiques au témoin figé (motif décalé, A-1471)", len(cas) == len(tem) and not diff,
        "%d cas, %d différence(s) %s" % (len(cas), len(diff), diff[:3]))
     ok("E1b juger_la_barre : p égale à la barre → BLOQUE ; juste dessous → PASSE ; barre absente → INCONNU",
        C.juger_la_barre(0.05, None, 0.05)[0] == "BLOQUE" and C.juger_la_barre(0.0499, None, 0.05)[0] == "PASSE"
@@ -300,15 +311,38 @@ def e2(M, racine):
 
     def _mesurer_150(o, rendu):
         """①mesure injectée ②E2f ③opérations, rendu ④— ⑤un dictionnaire ⑥p = 0,1 sur 150 tirages exploités ⑦—
-        ⑧un compte différent de la constante ⑨— ⑩relève l'appel ⑪rend. [rend: 1] [sort: non]"""
+        ⑧un compte différent de la constante ; depuis M-2 (décision de Jean-Luc du 13-12-2026 à 18h05), la case
+        `placements_log10` que rend toujours la vraie mesure (sans elle, JOUER n'écrit plus le hasard) ⑨— ⑩relève
+        l'appel ⑪rend. [rend: 1] [sort: non]"""
         vu["appel"] = True
-        return {"raison": "", "valeur": 0.1, "tirages": 150}
+        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {"placements_log10": L120}}
+    L120 = math.log10(120)     # M-6 (RELU Cowork 643f7175d) : une valeur connue, non ronde, relue à l'identique
     C150 = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
                                   tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard, mesurer_le_hasard=_mesurer_150)
     r150 = JV.condition_e4_2_70(J, C150, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],
                                 CT)
     ok("E2f tirages écrits = tirages EXPLOITÉS rendus par la mesure (150 injectés), jamais la constante",
        vu.get("appel") is True and r150[CT.COLONNE_TIRAGES_HASARD_70] == 150, "%r" % (r150,))
+    # M-6 (défaut relevé par Cowork, RELU 643f7175d du 14-12-2026) : la garde de l'écrivain et la case lue étaient sans
+    # épreuve. E2g : la colonne des placements vaut « %.17g » de la case `placements_log10` rendue par la mesure, relue à
+    # l'identique (JOUER qui lirait une autre case → vide, rouge). E2h : une mesure SANS cette case → les trois cases du
+    # hasard restent VIDES et la raison le dit (JOUER qui écrirait le hasard sans placements → rouge).
+    ok("E2g placements écrits = « %.17g » de la case rendue, relus à l'identique",
+       r150[CT.COLONNE_PLACEMENTS_HASARD_70] == "%.17g" % L120
+       and float(r150[CT.COLONNE_PLACEMENTS_HASARD_70]) == L120, "%r" % (r150,))
+
+    def _mesurer_sans_placements(o, rendu):
+        """①mesure injectée ②E2h ③opérations, rendu ④— ⑤un dictionnaire ⑥p = 0,1 sur 150 tirages, SANS la case
+        `placements_log10` ⑦— ⑧M-6 : éprouver la garde de JOUER ⑨— ⑩aucun ⑪rend. [rend: 1] [sort: non]"""
+        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {}}
+    CSP = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
+                                 tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard,
+                                 mesurer_le_hasard=_mesurer_sans_placements)
+    rsp = JV.condition_e4_2_70(J, CSP, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],
+                               CT)
+    ok("E2h mesure sans placements → p_hasard_70, tirages et placements VIDES, raison dite",
+       rsp[CT.COLONNE_P_HASARD_70] == "" and rsp[CT.COLONNE_TIRAGES_HASARD_70] == ""
+       and rsp[CT.COLONNE_PLACEMENTS_HASARD_70] == "" and "placements" in rsp[CT.COLONNE_RAISON_E4_2_70], "%r" % (rsp,))
 
 
 def e3(M, racine):
