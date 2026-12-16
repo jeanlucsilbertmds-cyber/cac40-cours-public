@@ -2264,6 +2264,12 @@ SABOTAGES = (
     ("TOL3 tolérance sans clé déclarée", "INSTALLER.py",
      '    motif = entree.get(CLE_DE_LA_TOLERANCE)',
      '    motif = entree.get(CLE_DE_LA_TOLERANCE) or "."; entree = dict(entree, **{CLE_DU_PREFIXE: "BILAN : "})'),
+    # 16-12-2026, A-1485 (décision de Jean-Luc du 16-12-2026 à 20h09) : la tolérance du placebo, étroite.
+    ("TOLP1 lignes ROUGE ou IMPOSSIBLE ignorées", "INSTALLER.py",
+     '        if rx_refus is None or any(rx_refus.search(ligne) for ligne in non_vides):',
+     '        if False:'),
+    ("TOLP2 tranche sans l'entrée de sa famille", "INSTALLER.py",
+     '                rendu[forme % (famille, k)] = e', '                pass'),
     ("P1 plantage lu comme refus (INSTALLER)", "INSTALLER.py",
      "un plantage n'est jamais lu comme un refus\n            code = PLANTAGE",
      "un plantage n'est jamais lu comme un refus\n            code = REFUS"),
@@ -2561,6 +2567,64 @@ def cas_des_imports(progs, source):
              + ("manques %s" % manques[:4] if manques else "aucun manque"))]
 
 
+def cas_de_la_tolerance_du_placebo(progs, source):
+    """TP1, TP2, TP3 : la tolérance du code 1 du placebo (A-1485) — rend la liste des (nom, vrai si passé, détail).
+
+    ① RÔLE — Éprouver la décision de Jean-Luc du 16-12-2026 à 20h09 (A-1485) : INSTALLER accepte le code 1 du placebo
+      quand il SIGNALE un cas hors de la bande de Bradley, jamais quand il est ROUGE ou IMPOSSIBLE (une panne).
+    ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : la copie des programmes (sabotable) · `source` : la racine (la vraie table
+      tests/LANCEMENT_DES_EPREUVES.json, le vrai fabricant, la vraie sortie tests/donnees_placebo/).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste, un élément par cas choisi.
+      [rend: 1]
+    ⑥ TRAITEMENT — Dans un sous-processus qui importe INSTALLER de `progs` : TP1 `entrees_des_tranches` sur la vraie table
+      et le vrai fabricant → « PlaceboT2 » reçoit l'entrée « Placebo » ; TP2 `sortie_toleree` sur la VRAIE sortie de
+      PlaceboT2 au passage GitHub 49846880691 (R-732, recopiée à l'octet par git show le 16-12-2026 :
+      tests/donnees_placebo/SORTIE_PlaceboT2_49846880691.txt, dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas
+      signalé(s) : meme_jour_10) … ») → tolérée ; TP3 la même sortie avec ① une ligne « ROUGE » glissée au milieu,
+      ② une ligne « IMPOSSIBLE » glissée, ③ le verdict remplacé par « VERDICT : ROUGE (1 : sabotage grappe_meme_5) »,
+      ④ le verdict VERT (pas de HORS BANDE) → chacune REFUSÉE.
+    ⑦ UNITÉ — Secondes (délai de 60 s).
+    ⑧ POURQUOI — A-1485 : une exception étroite ; le sabotage qui retire le refus des lignes ROUGE/IMPOSSIBLE (TOLP1)
+      ou la lecture des tranches (TOLP2) doit faire tomber TP3 ou TP1.
+    ⑨ CE QUI CLOCHE — L'appel de `entrees_des_tranches` dans `prouver_les_epreuves` n'est pas éprouvé par un monde
+      complet ; TP3 ② et ③ tiennent aussi par la seule ligne finale.
+    ⑩ EFFET — Un sous-processus, aucune écriture. ⑪ TERMINAISON — Rend la main ; l'appel est borné (60 s).
+      [sort: non]
+    """
+    noms = [c for c in ("TP1", "TP2", "TP3") if choisi(c)]
+    if not noms:
+        return []
+    code = ("import sys, json; sys.path.insert(0, %r); sys.argv = ['x']\n"
+            "import INSTALLER as I, LIVRER as L\n"
+            "t = json.load(open(%r, encoding='utf-8'))['epreuves_longues']\n"
+            "tr = I.entrees_des_tranches(t, L.constantes_du_fabricant(%r))\n"
+            "e = tr.get('PlaceboT2')\n"
+            "vrai = open(%r, encoding='utf-8').read()\n"
+            "milieu = vrai.index('VERT      SABOTAGE DE LA BARRE')\n"
+            "dernier = [x for x in vrai.splitlines() if x.strip()][-1]\n"
+            "faux = [vrai[:milieu] + 'ROUGE     ÉPREUVE DE LA BARRE B1 : tombe\\n' + vrai[milieu:],\n"
+            "        vrai[:milieu] + 'IMPOSSIBLE SABOTAGE DU LECTEUR non joué\\n' + vrai[milieu:],\n"
+            "        vrai.replace(dernier, 'VERDICT : ROUGE (1 : sabotage grappe_meme_5)'),\n"
+            "        vrai.replace(dernier, 'VERDICT : VERT (chaque cas dans la bande de Bradley aux deux seuils)')]\n"
+            "print(json.dumps([e is not None and e is t.get('Placebo') and len([k for k in tr if k.startswith('Placebo')]) == t['Placebo']['tranches'],\n"
+            "                  isinstance(e, dict) and I.sortie_toleree(e, vrai),\n"
+            "                  [isinstance(e, dict) and I.sortie_toleree(e, f) for f in faux]]))\n"
+            % (progs, os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json"), source,
+               os.path.join(source, "tests", "donnees_placebo", "SORTIE_PlaceboT2_49846880691.txt")))
+    try:
+        p = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=60, cwd=progs)
+        q1, q2, q3 = json.loads(p.stdout.strip().splitlines()[-1])
+    except (subprocess.TimeoutExpired, ValueError, IndexError) as x:   # R-734 : non joué n'est jamais vert
+        return [(c, False, f"{c} non joué : {type(x).__name__}") for c in noms]
+    r = {"TP1": (q1 is True, f"TP1 « PlaceboT2 » reçoit l'entrée de sa famille « Placebo » : {q1}"),
+         "TP2": (q2 is True, f"TP2 la vraie sortie HORS BANDE de PlaceboT2 (49846880691) est tolérée : {q2}"),
+         "TP3": (q3 == [False] * 4, "TP3 ligne ROUGE, ligne IMPOSSIBLE, verdict ROUGE, verdict VERT → refusées : "
+                                   f"tolérées {q3}")}
+    return [(c,) + r[c] for c in noms]
+
+
 def jouer(progs, source):
     """Joue tous les cas ; rend la liste des (nom, vrai, détail).
 
@@ -2577,7 +2641,8 @@ def jouer(progs, source):
     r = (cas_des_imports(progs, source) + cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
          + cas_republier(progs, source)
          + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
-         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source))
+         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source)
+         + cas_de_la_tolerance_du_placebo(progs, source))
     restes = sorted(laisses() - avant)
     r.append(("R0", not restes, f"R0 aucun dossier laissé sous /tmp/livrer_ : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
     for d in restes:

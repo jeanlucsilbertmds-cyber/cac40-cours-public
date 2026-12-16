@@ -586,6 +586,9 @@ def prouver_les_epreuves(racine, relue):
         raise L.Arret(REFUS, f"note ou table des épreuves illisible à la pointe relue {relue[:12]}")
     table_lue = json.loads(table.stdout).get("epreuves_longues", {})
     codes, sans, etat = L.codes_a_jouer(note.stdout, table_lue, L.constantes_du_fabricant(racine))
+    # A-1485 (décision de Jean-Luc du 16-12-2026 à 20h09) : le code d'une TRANCHE (« PlaceboT2 ») lit l'entrée de SA
+    # famille (« Placebo ») dans la table, pour que la tolérance déclarée par la famille vaille pour ses tranches.
+    table_lue = dict(entrees_des_tranches(table_lue, L.constantes_du_fabricant(racine)), **table_lue)
     if etat in ("absente", "vide") or sans:
         raise L.Arret(REFUS, f"la note relue ne dit pas quoi jouer (section {etat}, sans code : {', '.join(sans) or '—'})")
     change = code_change_par(racine, relue) if etat == "aucune" else []
@@ -609,6 +612,44 @@ def prouver_les_epreuves(racine, relue):
 
 CLE_DE_LA_TOLERANCE = "code_1_tolere_si_la_sortie_porte"   # clé d'une entrée de tests/LANCEMENT_DES_EPREUVES.json
 CLE_DU_PREFIXE = "code_1_tolere_ligne_jugee"   # le début de la ligne jugée ; seule la DERNIÈRE qui commence ainsi compte
+# A-1485 (16-12-2026) : un motif FACULTATIF ; si l'entrée le déclare, UNE SEULE ligne de la sortie qui y correspond
+# (n'importe où) fait refuser la tolérance — pour le placebo, toute ligne « ROUGE » ou « IMPOSSIBLE ».
+CLE_DU_REFUS = "code_1_refuse_si_une_ligne_porte"
+
+
+def entrees_des_tranches(table, fabricant):
+    """Rend, pour chaque code de TRANCHE d'une famille de la table, l'entrée de sa famille.
+
+    ① RÔLE — Faire valoir pour « PlaceboT0 » … « PlaceboT9 » ce que déclare l'entrée « Placebo » de
+      tests/LANCEMENT_DES_EPREUVES.json, en particulier la tolérance du code 1 (A-1485).
+    ② CONTEXTE D'APPEL — `prouver_les_epreuves`, avant de juger les codes de sortie ; l'épreuve d'INSTALLER (TP1 à TP3).
+    ③ ENTRÉE — `table` : les entrées des épreuves longues (code → dict) · `fabricant` : le dict de
+      `LIVRER.constantes_du_fabricant` (sa clé « forme_de_tranche », par exemple « %sT%d »), ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un dict code de tranche → entrée de la famille ; vide si le fabricant n'a pas de forme de
+      tranche. Exemple : {"Placebo": {…, "tranches": 10}} avec « %sT%d » → {"PlaceboT0": {…}, …, "PlaceboT9": {…}}.
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque entrée dict dont « tranches » est un entier ≥ 1 : forme % (famille, k), k de 0 à n − 1.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Avant le 16-12-2026, `table_lue.get("PlaceboT2")` rendait None : aucune tolérance ne pouvait valoir
+      pour une tranche. La forme des codes de tranche est lue au fabricant, jamais réécrite ici (R-708 : « deux
+      implémentations d'une même chose divergent toujours »), comme le fait `LIVRER.codes_a_jouer`.
+    ⑨ CE QUI CLOCHE — L'appel dans `prouver_les_epreuves` n'est pas éprouvé par un monde complet (seule la fonction
+      l'est, TP1) ; une entrée réelle de même nom qu'une tranche garde la priorité (l'appelant la remet par-dessus).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    forme = (fabricant or {}).get("forme_de_tranche")
+    if not forme:
+        return {}
+    rendu = {}
+    for famille, e in table.items():
+        n = e.get("tranches") if isinstance(e, dict) else None
+        if type(n) is int and n >= 1:
+            for k in range(n):
+                rendu[forme % (famille, k)] = e
+    return rendu
 
 
 def code_1_tolere(racine, entree, code, passage, res):
@@ -627,7 +668,9 @@ def code_1_tolere(racine, entree, code, passage, res):
       BILAN recopié plus haut ne compte pas ; superviseur du 09-12-2026 : une trace imprimée après le BILAN refuse) ; faux dans tout autre cas (code 2, 3, 4…, aucune clé, motif invalide, sortie illisible).
       [rend: 1]
     ⑥ TRAITEMENT — Lit origin/epreuves-longues/<passage>/<code>:rapports/epreuves_longues/<passage>/<code>/SORTIE.txt ;
-      cherche le motif ligne par ligne (re.search, ancré par le motif lui-même).
+      le texte est jugé par `sortie_toleree` (16-12-2026, A-1485 : séparée pour être éprouvée sur de vraies sorties ;
+      elle juge la dernière ligne non vide par le motif et le préfixe, et refuse si l'entrée déclare CLE_DU_REFUS et
+      qu'une ligne y correspond).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une PROPRIÉTÉ déclarée par l'épreuve elle-même dans la table relue, jamais le nom d'une épreuve
       écrit ici : renommer l'épreuve ne change pas la règle. La note du Chat ne fait toujours pas foi : le motif vient
@@ -638,9 +681,42 @@ def code_1_tolere(racine, entree, code, passage, res):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    import re
     if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or not isinstance(entree, dict):
         return False   # G-13 : « true » de JSON vaut 1 en Python, il ne doit pas passer pour un code 1
+    lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
+    if lu.returncode != 0:
+        return False
+    return sortie_toleree(entree, lu.stdout)
+
+
+def sortie_toleree(entree, texte):
+    """Dit si la SORTIE d'une épreuve qui a rendu le code 1 prouve que ce code 1 n'est pas une panne.
+
+    ① RÔLE — Le jugement du texte de `code_1_tolere`, séparé de la lecture git pour être éprouvé sur de vraies
+      sorties (A-1485, 16-12-2026).
+    ② CONTEXTE D'APPEL — `code_1_tolere`, une fois la SORTIE.txt lue ; l'épreuve d'INSTALLER (TP2, TP3).
+    ③ ENTRÉE — `entree` : l'entrée de la table (dict) · `texte` : la sortie complète de l'épreuve.
+    ④ CONDITIONS D'ENTRÉE — `entree` est un dict (vérifié par l'appelant).
+    ⑤ SORTIE — UNE valeur : vrai seulement si l'entrée déclare CLE_DE_LA_TOLERANCE (motif valide) et CLE_DU_PREFIXE,
+      que la DERNIÈRE ligne non vide commence par le préfixe et correspond au motif, et — si l'entrée déclare
+      CLE_DU_REFUS — qu'AUCUNE ligne ne correspond à ce motif de refus (un motif de refus invalide refuse).
+      [rend: 1]
+    ⑥ TRAITEMENT — re.compile des motifs ; lignes non vides ; jugement ci-dessus. Exemple réel (PlaceboT2, passage
+      GitHub 49846880691) : dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas signalé(s) : meme_jour_10) —
+      conclusion aux experts, puis à Jean-Luc (A-1482) », aucune ligne « ROUGE » ni « IMPOSSIBLE » → vrai.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 07-12-2026 (A-1353) pour la ligne jugée ; A-1485 (décision de Jean-Luc du
+      16-12-2026 à 20h09 : « Que ferais un expert? Il ferait cette exception? Si c'est le cas, fais-la ») pour le
+      motif de refus : le placebo rend 1 quand un cas sort de la bande de Bradley — un SIGNAL pour les experts, pas une
+      panne — mais aussi quand il est ROUGE (un sabotage ne mord pas : panne) ; la tolérance doit voir la différence
+      même si la ligne finale était un jour trompeuse.
+    ⑨ CE QUI CLOCHE — Le motif est déclaré par celui qui écrit la table : un motif trop large tolère trop (la table est
+      relue par Cowork).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    import re
     motif = entree.get(CLE_DE_LA_TOLERANCE)
     if not isinstance(motif, str) or not motif:
         return False
@@ -648,13 +724,18 @@ def code_1_tolere(racine, entree, code, passage, res):
         rx = re.compile(motif)
     except re.error:
         return False
-    lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
-    if lu.returncode != 0:
-        return False
     prefixe = entree.get(CLE_DU_PREFIXE)
     if not isinstance(prefixe, str) or not prefixe:
         return False
-    non_vides = [ligne for ligne in lu.stdout.splitlines() if ligne.strip()]
+    non_vides = [ligne for ligne in texte.splitlines() if ligne.strip()]
+    refus = entree.get(CLE_DU_REFUS)
+    if refus is not None:
+        try:
+            rx_refus = re.compile(refus) if isinstance(refus, str) and refus else None
+        except re.error:
+            rx_refus = None
+        if rx_refus is None or any(rx_refus.search(ligne) for ligne in non_vides):
+            return False
     # G-11 et superviseur du 09-12-2026 : seule la DERNIÈRE ligne non vide de la sortie est jugée ; elle doit commencer
     # par le préfixe et correspondre au motif — une trace d'exception imprimée APRÈS un bon BILAN fait refuser.
     return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None

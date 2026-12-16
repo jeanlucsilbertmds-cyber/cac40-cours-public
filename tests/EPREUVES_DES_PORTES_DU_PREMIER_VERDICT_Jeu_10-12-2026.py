@@ -48,6 +48,22 @@ CAS DU BANC (dossiers de constats fabriqués) :
   B11 — (PC-4, 11-12-2026) le banc des tricheurs ne joue aucune vraie stratégie : ses VRAIS chiffres (assemblage
        48680599922, 0 validée sur 176, sans chiffre de vraies) ouvrent la porte ; un chiffre de vraies inventé, ou
        même nul, y est refusé ; l'ordinaire reste tenu de les porter ; l'affichage dit « sans objet ».
+  B12 — (A-1477, décision de Jean-Luc du Mer 16-12-2026 à 12h25) chaque banc déclare son DÉNOMINATEUR, celui du contrat
+       (ordinaire : toutes les idées sans talent essayées ; tricheurs : les seules arrivées au juge) — absent ou
+       contraire → refus ; le banc ordinaire porte ses chiffres PAR DÉRIVE, qui recomposent le total — absents,
+       illisibles ou faux → refus ; VRAIES LIGNES (R-732) : le vrai B1 du passage 49736591481 (1/192, borne 0,0289)
+       avec le vrai banc des tricheurs → OUVERT ; le même B1 compté sur les 28 versions envoyées → refusé ;
+       l'affichage dit le dénominateur et « dérive 0.12 : 1/32, borne [0.6 ; 15.7] % ».
+  B13 — (A-1481, décision de Jean-Luc du Mer 16-12-2026 à 13h53, « 1 » ; défaut PB-1 de Cowork) le « banc ordinaire »
+       est DEUX bancs, « B1 » et « B2 », exigés ENSEMBLE : B1 passe et B2 échoue, B2 passe et B1 échoue, l'un des deux
+       absent, l'ancienne clé « ordinaire », B2 sans dérives, sans vraies ou compté sur les arrivées → refus ; le vrai
+       B1 avec B2 0/96 et le vrai banc des tricheurs → OUVERT ; l'affichage a une ligne par banc et dit leur provenance ;
+       GARDE (16-12-2026) : le vrai B1 recopié sous « B2 », même au réglage réécrit ou à la borne retouchée dans la
+       tolérance (0.02891 au lieu de 0.0289, défaut PB-7 de Cowork) → refus « IDENTIQUES » ; la même copie à la
+       dérive « 0 » coupée en « 0 » et « 0.0 » (sonde du superviseur R-759) → refus « même dérive écrite deux fois »
+       au test d'entrée ; B1 et B2 qui diffèrent d'un seul compte (une vraie reconnue, ou le détail par dérive) →
+       OUVERT.
+       Depuis A-1481, dans les cas B8 à B12 et W2, le banc nommé « B1 » tient le rôle que tenait « ordinaire ».
   W1 — (R-708) une seule fourchette de Wilson numérique, `MODULE_JUGEMENT.bornes_de_wilson`, que le banc appelle.
   W2 — (point 3, R-708) un seul test d'entrée des chiffres, `_raison_contre_les_chiffres`, que la porte ET
        l'affichage appellent : ils s'accordent sur une borne NaN, et une sonde mise à sa place se lit dans les deux.
@@ -63,15 +79,26 @@ CAS DE LA PORTE : P1 — les deux ouvertes ensemble (constat COMMITÉ : l'arbre 
   un texte remplacé (une occurrence exactement), le cas visé rejoué.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731, R-732, R-734.
-⑨ CE QUI CLOCHE — 28 cas, 39 sabotages, comptés par len(CAS) et len(SABOTAGES) le 12-12-2026 (C12, C13, S36 à S38
+⑨ CE QUI CLOCHE — 30 cas, 58 sabotages, comptés par len(CAS) et len(SABOTAGES) le 16-12-2026 après la reprise à la
+  racine demandée par le superviseur R-759 (B13 k4, k5, m et S55 à S57 ajoutés ; S54 recalé sur la liste des comptes
+  du contrat, CONTRATS.COMPTES_COMPARES_ENTRE_BANCS). Avant : 30 cas, 55 sabotages après la réparation
+  PB-7 (B13 k3 et S54 ajoutés : la garde des bancs identiques ne compare que les comptes, jamais la borne écrite).
+  Avant : 30 cas, 54 sabotages le 16-12-2026 après la garde des
+  bancs identiques (B13 k, k2, l et S53 ajoutés ; B2 par défaut à 29/40 vraies reconnues pour différer de B1).
+  Avant : 30 cas, 53 sabotages le 16-12-2026 après A-1481 (B13 et
+  S45 à S52 ajoutés ; B8 h, B10 e et f, B11 e et W2 attendent trois lignes d'affichage, une par banc). Avant : 29 cas,
+  45 sabotages le 16-12-2026 (B12, S39 à S44 ajoutés pour A-1477 ; B8 h, B10 e et f, B11 e lisent l'affichage sans la ligne « PAR TYPE DE MARCHÉ »). Avant : 28 cas, 39
+  sabotages le 12-12-2026 (C12, C13, S36 à S38
   ajoutés pour A-1433 ; le dépôt fabriqué recalé : B n'ajoute plus qu'une note sous echanges/, sans quoi les résultats
   posés sur A ne vaudraient plus pour B ; P1 recalé : le calibrage est posé après le commit du constat). Avant le
   12-12-2026 : 26 cas et 36 sabotages par len(), alors que ce texte disait « 25 cas, 35 sabotages » (B11, S34 et S35 ajoutés le 11-12-2026 pour PC-4 ; S28 à S32 recalés) (S27 à S32 ajoutés le 10-12-2026 au soir, points 1 à 3 du superviseur R-759 ;
   C10 et S33 le 11-12-2026 : séparateur des raisons du juge, E5G rouge au passage 48658236985 ; recalés le même jour
   sur l'assemblage réel, `JUGER_UNE_FICHE._refus_de_la_grille`, après le superviseur R-759).
   Un entier géant (10**400) n'est pas éprouvé par un cas (seulement mesuré à la main sur `math.isfinite`) ; le
-  constat RÉEL n'a pas encore la condition « banc » remplie : aucune vraie ligne (R-732) ne porte les six chiffres de
-  l'ordinaire ; pour les tricheurs, B11 lit le vrai assemblage 48680599922. Le clone superficiel n'est pas éprouvé (aucun cas ne fabrique de clone « --depth ») ; J1 ne prouve
+  constat RÉEL n'a pas encore la condition « banc » remplie ; depuis le 16-12-2026, B12 lit le vrai assemblage B1
+  (tests/donnees_banc_b1/ASSEMBLAGE_B1_49736591481.txt, recopié de l'assemblage du Chat, pas relu contre GitHub par
+  cette épreuve) pour l'ordinaire ; pour les tricheurs, B11 et B12 lisent le vrai assemblage 48680599922. Le nombre
+  d'idées ARRIVÉES au juge n'est pas dans l'assemblage B1 : B12 i prend les VERSIONS envoyées (28), un majorant. Le clone superficiel n'est pas éprouvé (aucun cas ne fabrique de clone « --depth ») ; J1 ne prouve
   que l'appel, pas l'ordre des raisons ; aucun cas ne joue un vrai passage GitHub (les branches sont fabriquées).
 ⑩ EFFET — Écrit et efface des dossiers temporaires ; affiche.
 ⑪ TERMINAISON — Rend la main ; chaque processus fils est borné à 900 s, chaque git à 60 s.
@@ -338,16 +365,37 @@ def c10(racine):
         shutil.rmtree(t, ignore_errors=True)
 
 
+def _derives(n, validees):
+    """Des chiffres par dérive qui recomposent le total (A-1477 ①) : deux dérives « 0 » et « 0.12 », toutes les validées
+    dans « 0 » ; un seul morceau si n < 2 ; une entrée quelconque si n ou validees ne sont pas des entiers (la porte
+    refuse alors le total AVANT de lire le détail). ①écrire ②`_chiffres` ③n, validees ④— ⑤le dictionnaire ⑥— ⑦comptes
+    ⑧— ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    if not (type(n) is int and type(validees) is int and n >= 1):
+        return {"0": {"n": 1, "validees": 0}}
+    if n < 2:
+        return {"0": {"n": n, "validees": validees}}
+    return {"0": {"n": n - n // 2, "validees": validees}, "0.12": {"n": n // 2, "validees": 0}}
+
+
 def _chiffres(n=96, validees=0, borne_haute=0.0385, reglage="reglage@abc", retire=(), vraies_jugees=40,
-             vraies_reconnues=30, vraies=True):
+             vraies_reconnues=30, vraies=True, denominateur="auto", par_derive="auto"):
     """Les chiffres d'un banc (forme v2, A-1381). Défaut : 0 sur 96, borne écrite 0,0385 (recalculée 0,03848, à
     l'arrondi près) ; 30 vraies stratégies reconnues sur 40 jugées (superviseur R-759 du 10-12-2026, point 2) ;
     `vraies` faux → AUCUN chiffre de vraies stratégies, la forme du banc des tricheurs (PC-4, 11-12-2026).
-    ①écrire ②cas B ③chiffres, `retire` (les clés à retirer), `vraies` ④— ⑤le dictionnaire ⑥— ⑦borne en FRACTION
-    ⑧— ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
-    d = {"n": n, "validees": validees, "borne_haute": borne_haute, "reglage": reglage}
+    A-1477 (16-12-2026) : `denominateur` « auto » → celui du contrat pour le banc que `vraies` désigne (vrai : B1 ou
+    B2 — depuis A-1481 —, « toutes_les_idees_sans_talent » ; faux : les tricheurs, « arrivees_au_juge ») ; `par_derive`
+    « auto » → `_derives(n, validees)` pour B1 et B2 seulement, None → absent.
+    ①écrire ②cas B ③chiffres, `retire` (les clés à retirer), `vraies`, `denominateur`, `par_derive` ④— ⑤le dictionnaire
+    ⑥— ⑦borne en FRACTION ⑧— ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    if denominateur == "auto":
+        denominateur = "toutes_les_idees_sans_talent" if vraies else "arrivees_au_juge"
+    d = {"n": n, "validees": validees, "borne_haute": borne_haute, "reglage": reglage, "denominateur": denominateur}
     if vraies:
         d.update(vraies_jugees=vraies_jugees, vraies_reconnues=vraies_reconnues)
+    if par_derive == "auto":
+        par_derive = _derives(n, validees) if vraies else None
+    if par_derive is not None:
+        d["par_derive"] = par_derive
     for k in retire:
         d.pop(k)
     return d
@@ -356,7 +404,9 @@ def _chiffres(n=96, validees=0, borne_haute=0.0385, reglage="reglage@abc", retir
 def _banc_rempli(**bancs):
     """L'entrée « banc » remplie, avec les chiffres donnés par banc (les autres par défaut). ①écrire ②B8 ③bancs
     ④— ⑤le dictionnaire ⑥— ⑦— ⑧— ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
-    b = {"ordinaire": _chiffres(), "tricheurs": _chiffres(vraies=False)}   # PC-4 : les tricheurs n'en jouent aucune
+    # PC-4 ; A-1481 : B1 ET B2 — B2 diffère de B1 d'une vraie reconnue (29/40) : la garde du 16-12-2026 refuse deux
+    # bancs aux chiffres identiques, et les cas qui ne la visent pas ne doivent pas la déclencher.
+    b = {"B1": _chiffres(), "B2": _chiffres(vraies_reconnues=29), "tricheurs": _chiffres(vraies=False)}
     b.update(bancs)
     return {"remplie": True, "source": "rapport banc@abc", "par": "Chat", "bancs": b}
 
@@ -368,7 +418,8 @@ def _constat(dossier, date, remplies=("banc", "experts", "cowork"), forme=None, 
     cond = {k: {"remplie": k in remplies, "source": "rapport %s@abc" % k if k in remplies else "",
                 "par": "Chat" if k in remplies else ""} for k in ("banc", "experts", "cowork")}
     if "banc" in remplies:          # forme v2 (A-1381) : 0 validée sur 96, borne haute 0,0385 (Wilson, z = 1,96)
-        cond["banc"]["bancs"] = {"ordinaire": _chiffres(), "tricheurs": _chiffres(vraies=False)}   # PC-4
+        cond["banc"]["bancs"] = {"B1": _chiffres(), "B2": _chiffres(vraies_reconnues=29),   # A-1481 ; B2 ≠ B1 : garde
+                                 "tricheurs": _chiffres(vraies=False)}                      # des bancs identiques
     cond.update(remplace)
     f = os.path.join(dossier, "CONSTAT_P_BANC_%s.json" % date)
     json.dump({"forme": forme or "CONSTAT_P_BANC v2", "date": date_dedans or date, "conditions": cond},
@@ -482,24 +533,24 @@ def b8(racine):
                   lambda r: len(r) == 1 and "« tricheurs »" in r[0] and "AU-DESSUS du seuil" in r[0])),
         ("b", cas(_banc_rempli(tricheurs=_chiffres(retire=("n",), vraies=False)),
                   lambda r: len(r) == 1 and "« tricheurs »" in r[0] and "manquant" in r[0] and "'n'" in r[0])),
-        ("c", cas(_banc_rempli(ordinaire=_chiffres(borne_haute=0.01)),
-                  lambda r: len(r) == 1 and "« ordinaire »" in r[0] and "diffèrent" in r[0])),
-        ("d", cas(_banc_rempli(ordinaire=_chiffres(n=96.0), tricheurs=_chiffres(validees=False, vraies=False)),
+        ("c", cas(_banc_rempli(B1=_chiffres(borne_haute=0.01)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "diffèrent" in r[0])),
+        ("d", cas(_banc_rempli(B1=_chiffres(n=96.0), tricheurs=_chiffres(validees=False, vraies=False)),
                   lambda r: len(r) == 2 and all("entiers" in x for x in r))),
         ("e", cas({"remplie": True, "source": "s", "par": "Chat", "bancs": {"ordinaire": _chiffres()}},
                   lambda r: len(r) == 1 and "SANS les chiffres" in r[0])),
-        ("f", cas(_banc_rempli(ordinaire=_chiffres(76, 0, 0.0481), tricheurs=_chiffres(76, 0, 0.0481, vraies=False)),
+        ("f", cas(_banc_rempli(B1=_chiffres(76, 0, 0.0481), tricheurs=_chiffres(76, 0, 0.0481, vraies=False)),
                   lambda r: r == [])),
-        ("g", cas(_banc_rempli(ordinaire=_chiffres(72, 0, 0.0507)),
-                  lambda r: len(r) == 1 and "« ordinaire »" in r[0] and "AU-DESSUS du seuil" in r[0])),
+        ("g", cas(_banc_rempli(B1=_chiffres(72, 0, 0.0507)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "AU-DESSUS du seuil" in r[0])),
     ]
     pv = _pv(racine)
     t = tempfile.mkdtemp(prefix="portes_banc_aff_")
     try:
         _constat(t, "2026-12-10_18h00")
-        aff = pv.chiffres_du_banc(racine, t)
-        ok_h = len(aff) == 2 and all("0/96" in x and "taux 0.00 %" in x and "borne haute à 95 % 3.85 %" in x
-                                     for x in aff)
+        aff = [x for x in pv.chiffres_du_banc(racine, t) if "PAR TYPE DE MARCHÉ" not in x]   # A-1477 : ligne à part
+        ok_h = len(aff) == 3 and all("0/96" in x and "taux 0.00 %" in x and "borne haute à 95 % 3.85 %" in x
+                                     for x in aff)      # A-1481 : une ligne par banc, B1, B2, tricheurs
     finally:
         shutil.rmtree(t, ignore_errors=True)
     res.append(("h", (ok_h, "affichage : %s" % aff)))
@@ -509,14 +560,14 @@ def b8(racine):
 
 def b9(racine):
     """B9 — superviseur R-759 du 10-12-2026, point 1 : `json.load` accepte NaN et Infinity, et `abs(haut − NaN) >
-    tolérance` vaut faux : une borne écrite NaN ouvrait la porte. a : borne de l'ordinaire NaN → UN refus « ordinaire »
+    tolérance` vaut faux : une borne écrite NaN ouvrait la porte. a : borne de l'ordinaire NaN → UN refus « B1 »
     qui dit « non fini » et nomme borne_haute ; b : borne des tricheurs −Infinity → UN refus « tricheurs » « non
     fini » (et non « diffèrent ») ; c : n des tricheurs NaN → UN refus « non fini » qui nomme n. [rend: 2] [sort: non]"""
     def cas(bancs, attendu):
         return _cas_banc(racine, lambda d: _constat(d, "2026-12-10_18h00", banc=bancs), attendu)
     res = [
-        ("a", cas(_banc_rempli(ordinaire=_chiffres(borne_haute=float("nan"))),
-                  lambda r: len(r) == 1 and "« ordinaire »" in r[0] and "non fini" in r[0] and "borne_haute" in r[0])),
+        ("a", cas(_banc_rempli(B1=_chiffres(borne_haute=float("nan"))),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "non fini" in r[0] and "borne_haute" in r[0])),
         ("b", cas(_banc_rempli(tricheurs=_chiffres(borne_haute=float("-inf"), vraies=False)),
                   lambda r: len(r) == 1 and "« tricheurs »" in r[0] and "non fini" in r[0] and "diffèrent" not in r[0])),
         ("c", cas(_banc_rempli(tricheurs=_chiffres(n=float("nan"), vraies=False)),
@@ -538,23 +589,23 @@ def b10(racine):
     def cas(bancs, attendu):
         return _cas_banc(racine, lambda d: _constat(d, "2026-12-10_18h00", banc=bancs), attendu)
     res = [
-        ("a", cas(_banc_rempli(ordinaire=_chiffres(retire=("vraies_jugees",))),
-                  lambda r: len(r) == 1 and "« ordinaire »" in r[0] and "manquant" in r[0] and "vraies_jugees" in r[0])),
-        ("b", cas(_banc_rempli(ordinaire=_chiffres(vraies_reconnues=41)),
-                  lambda r: len(r) == 1 and "« ordinaire »" in r[0] and "vraies_reconnues" in r[0])),
-        ("c", cas(_banc_rempli(ordinaire=_chiffres(vraies_jugees=40.0)),
-                  lambda r: len(r) == 1 and "« ordinaire »" in r[0] and "vraies_jugees" in r[0])),
-        ("d", cas(_banc_rempli(ordinaire=_chiffres(vraies_reconnues=0)), lambda r: r == [])),
-        ("d2", cas(_banc_rempli(ordinaire=_chiffres(vraies_reconnues=40)), lambda r: r == [])),
+        ("a", cas(_banc_rempli(B1=_chiffres(retire=("vraies_jugees",))),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "manquant" in r[0] and "vraies_jugees" in r[0])),
+        ("b", cas(_banc_rempli(B1=_chiffres(vraies_reconnues=41)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "vraies_reconnues" in r[0])),
+        ("c", cas(_banc_rempli(B1=_chiffres(vraies_jugees=40.0)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "vraies_jugees" in r[0])),
+        ("d", cas(_banc_rempli(B1=_chiffres(vraies_reconnues=0)), lambda r: r == [])),
+        ("d2", cas(_banc_rempli(B1=_chiffres(vraies_reconnues=40)), lambda r: r == [])),
     ]
     pv = _pv(racine)
     for k, vr, txt in (("e", 30, "75.00 %"), ("f", 0, "0.00 %")):
         t = tempfile.mkdtemp(prefix="portes_banc_vraies_")
         try:
-            _constat(t, "2026-12-10_18h00", banc=_banc_rempli(ordinaire=_chiffres(vraies_reconnues=vr)))
-            aff = pv.chiffres_du_banc(racine, t)
-            ok = (len(aff) == 2 and "vraies stratégies reconnues %d/40" % vr in aff[0] and txt in aff[0]
-                  and "sans objet" in aff[1])
+            _constat(t, "2026-12-10_18h00", banc=_banc_rempli(B1=_chiffres(vraies_reconnues=vr)))
+            aff = [x for x in pv.chiffres_du_banc(racine, t) if "PAR TYPE DE MARCHÉ" not in x]   # A-1477
+            ok = (len(aff) == 3 and "vraies stratégies reconnues %d/40" % vr in aff[0] and txt in aff[0]
+                  and "sans objet" in aff[2])      # A-1481 : aff[0] B1, aff[1] B2, aff[2] tricheurs
         finally:
             shutil.rmtree(t, ignore_errors=True)
         res.append((k, (ok, "affichage : %s" % aff)))
@@ -582,8 +633,11 @@ def _chiffres_du_vrai_banc_des_tricheurs():
     m = re.search(r"\| réunis \| (\d+) \| calcul publié[^|]*\| (\d+)/(\d+) ", section)
     n, v = int(m.group(1)), int(m.group(2))
     haut = sys.modules["MODULE_JUGEMENT"].bornes_de_wilson(v, n, 1.96)[1]
+    # « denominateur » : le banc des tricheurs compte les idées ARRIVÉES AU JUGE (son en-tête : « tricheurs ARRIVÉS AU
+    # JUGE : 176 ») — c'est ce que le contrat exige de lui depuis A-1477 ; le mot est écrit par celui qui fait le constat.
     return {"n": n, "validees": v, "borne_haute": round(haut, 4),
-            "reglage": "passage GitHub 48680599922, code 932a19b92, filtre large 0.5, PBO 0.3"}
+            "reglage": "passage GitHub 48680599922, code 932a19b92, filtre large 0.5, PBO 0.3",
+            "denominateur": "arrivees_au_juge"}
 
 
 def b11(racine):
@@ -607,19 +661,221 @@ def b11(racine):
                   lambda r: len(r) == 1 and "« tricheurs »" in r[0] and "n'en joue aucune" in r[0])),
         ("c", cas(_banc_rempli(tricheurs=dict(vrai, vraies_jugees=None)),
                   lambda r: len(r) == 1 and "« tricheurs »" in r[0] and "n'en joue aucune" in r[0])),
-        ("d", cas(_banc_rempli(ordinaire=_chiffres(vraies=False)),
-                  lambda r: len(r) == 1 and "« ordinaire »" in r[0] and "manquant" in r[0])),
+        ("d", cas(_banc_rempli(B1=_chiffres(vraies=False)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "manquant" in r[0])),
     ]
     t = tempfile.mkdtemp(prefix="portes_banc_tricheurs_")
     try:
         _constat(t, "2026-12-10_18h00", banc=_banc_rempli(tricheurs=dict(vrai)))
-        aff = pv.chiffres_du_banc(racine, t)
-        ok_e = len(aff) == 2 and "« tricheurs »" in aff[1] and "0/176" in aff[1] and "sans objet" in aff[1]
+        aff = [x for x in pv.chiffres_du_banc(racine, t) if "PAR TYPE DE MARCHÉ" not in x]   # A-1477
+        ok_e = len(aff) == 3 and "« tricheurs »" in aff[2] and "0/176" in aff[2] and "sans objet" in aff[2]   # A-1481
     finally:
         shutil.rmtree(t, ignore_errors=True)
     res.append(("e", (ok_e, "affichage : %s" % aff)))
     return all(v for _, (v, _d) in res), "vrai banc %s · " % vrai + " · ".join(
         "%s %s %s" % (k, "ok" if v else "ROUGE", d[:200]) for k, (v, d) in res)
+
+
+# R-732 : l'assemblage RÉEL du banc B1 (tableau du banc des stratégies simulées), passage GitHub 49736591481 (pointe
+# 5bd0f9cdc, tranches BancT0 à BancT3), assemblé par le Chat le 16-12-2026 vers 12h15 et recopié ici à l'octet le même
+# jour ; c'est sur ces chiffres que Jean-Luc a décidé A-1477 (12h25). Lu à côté de cette épreuve, comme celui des
+# tricheurs, pour que les copies des sabotages le lisent aussi.
+ASSEMBLAGE_REEL_DU_B1 = os.path.join(ICI, "donnees_banc_b1", "ASSEMBLAGE_B1_49736591481.txt")
+
+
+def _chiffres_du_vrai_banc_ordinaire():
+    """Les chiffres du banc ordinaire tirés du VRAI assemblage B1, AU RÉGLAGE EN SERVICE (largeur 0.5, contrôle 1
+    dsr_groupes, PBO ≤ 0,3, bloc « (registre) »), idées SANS talent (θ 0), comptées sur TOUTES les idées sans talent
+    essayées (A-1477). ① donner une vraie ligne à B12 (R-732) ② B12 ③ — ④ ASSEMBLAGE_REEL_DU_B1 existe ⑤ DEUX valeurs :
+    les chiffres de l'ordinaire (n, validees, borne_haute, reglage, denominateur, par_derive, vraies_jugees,
+    vraies_reconnues) et le nombre de VERSIONS envoyées au juge au filtre 0,5 par les idées sans talent (au plus autant
+    d'idées arrivées) ; exemple réel : 1/192, par dérive 0/80 · 0/80 · 1/32, envoyées 2 + 5 + 21 = 28 ⑥ section 1,
+    bloc « largeur 0.5 · contrôle 1 dsr_groupes · PBO ≤ 0.3  (registre) », lignes « dérive D, θ T : … (v/n) » ;
+    section 2, sous chaque « dérive D, θ 0 — », la ligne « largeur 0.5 : N envoyées » ; les vraies = les θ > 0 ⑦ borne
+    en FRACTION ⑧ A-1477 : la porte doit s'ouvrir sur ce que le banc écrit vraiment, compté comme décidé ⑨ relu par
+    motif : un changement de forme fait tomber le cas (rouge), jamais passer ⑩ lit ⑪ rend. [rend: 2] [sort: non]"""
+    with open(ASSEMBLAGE_REEL_DU_B1, encoding="utf-8") as f:
+        texte = f.read()
+    bloc = texte.split("largeur 0.5  · contrôle 1 dsr_groupes · PBO ≤ 0.3  (registre) :")[1].split("  largeur")[0]
+    par_derive, vraies_j, vraies_r = {}, 0, 0
+    for d, t, v, n in re.findall(r"dérive ([\d.]+), θ ([\d.]+) :\s+[\d.]+ % \((\d+)/(\d+)\)", bloc):
+        if float(t) == 0:
+            par_derive[d] = {"n": int(n), "validees": int(v)}
+        else:
+            vraies_j += int(n)
+            vraies_r += int(v)
+    n = sum(e["n"] for e in par_derive.values())
+    v = sum(e["validees"] for e in par_derive.values())
+    haut = sys.modules["MODULE_JUGEMENT"].bornes_de_wilson(v, n, 1.96)[1]
+    section2 = texte.split("2. FILTRE PAR FILTRE")[1]
+    envoyees = 0
+    for d in par_derive:
+        morceau = section2.split("dérive %s, θ 0 —" % d)[1].split("\n  dérive ")[0]
+        envoyees += int(re.search(r"largeur 0\.5 : (\d+) envoyées", morceau).group(1))
+    return ({"n": n, "validees": v, "borne_haute": round(haut, 4),
+             "reglage": "passage GitHub 49736591481, pointe 5bd0f9cdc, filtre large 0.5, contrôle 1 dsr_groupes, PBO 0.3",
+             "denominateur": "toutes_les_idees_sans_talent", "par_derive": par_derive,
+             "vraies_jugees": vraies_j, "vraies_reconnues": vraies_r}, envoyees)
+
+
+def b12(racine):
+    """B12 — A-1477 (décision de Jean-Luc du Mer 16-12-2026 à 12h25, « 1 ») : chaque banc DÉCLARE son dénominateur, qui
+    doit être celui du contrat (ordinaire : toutes les idées sans talent essayées ; tricheurs : les seules arrivées au
+    juge), et le banc ordinaire porte ses chiffres PAR DÉRIVE, qui recomposent le total.
+    a : ordinaire sans « denominateur » → UN refus « manquant » qui le nomme ; b : ordinaire compté sur les arrivées
+    → UN refus « contraire au contrat » ; c : tricheurs comptés sur toutes les idées → UN refus « contraire au contrat » ;
+    d : ordinaire sans « par_derive » → UN refus « manquant » qui le nomme ; e : dérives qui ne recomposent pas le total
+    → « ne recompose pas » ; f : clé de dérive « forte » → « illisible » ; g : une dérive à validees booléen → refus ;
+    h : VRAIE LIGNE (R-732) — le vrai B1 (1/192, borne 0,0289) et le vrai banc des tricheurs (0/176) → OUVERT ;
+    i : le même B1 compté sur les seules arrivées (1 sur 28 versions envoyées, borne 0,1771, dénominateur
+    « arrivees_au_juge ») → refusé (dénominateur contraire) — l'effet de la décision ; j : l'affichage du vrai B1 dit
+    « TOUTES les idées sans talent » et « dérive 0.12 : 1/32, borne [0.6 ; 15.7] % ». [rend: 2] [sort: non]"""
+    pv = _pv(racine)
+    vrai_o, envoyees = _chiffres_du_vrai_banc_ordinaire()
+    vrai_t = _chiffres_du_vrai_banc_des_tricheurs()
+    deux = {"0": {"n": 48, "validees": 0}, "0.12": {"n": 48, "validees": 0}}
+
+    def cas(bancs, attendu):
+        return _cas_banc(racine, lambda d: _constat(d, "2026-12-10_18h00", banc=bancs), attendu)
+    sur_arrivees = dict(vrai_o, n=envoyees, borne_haute=round(sys.modules["MODULE_JUGEMENT"].bornes_de_wilson(
+        vrai_o["validees"], envoyees, 1.96)[1], 4), denominateur="arrivees_au_juge")
+    res = [
+        ("a", cas(_banc_rempli(B1=_chiffres(retire=("denominateur",))),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "manquant" in r[0] and "denominateur" in r[0])),
+        ("b", cas(_banc_rempli(B1=_chiffres(denominateur="arrivees_au_juge")),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "contraire au contrat" in r[0])),
+        ("c", cas(_banc_rempli(tricheurs=_chiffres(vraies=False, denominateur="toutes_les_idees_sans_talent")),
+                  lambda r: len(r) == 1 and "« tricheurs »" in r[0] and "contraire au contrat" in r[0])),
+        ("d", cas(_banc_rempli(B1=_chiffres(par_derive=None)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "manquant" in r[0] and "par_derive" in r[0])),
+        ("e", cas(_banc_rempli(B1=_chiffres(par_derive={"0": {"n": 48, "validees": 0},
+                                                               "0.12": {"n": 47, "validees": 0}})),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "ne recompose pas" in r[0])),
+        ("f", cas(_banc_rempli(B1=_chiffres(par_derive={"0": {"n": 48, "validees": 0},
+                                                               "forte": {"n": 48, "validees": 0}})),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "illisible" in r[0])),
+        ("g", cas(_banc_rempli(B1=_chiffres(par_derive=dict(deux, **{"0.12": {"n": 48, "validees": False}}))),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "0.12" in r[0])),
+        ("h", cas(_banc_rempli(B1=dict(vrai_o), tricheurs=dict(vrai_t)), lambda r: r == [])),
+        ("i", cas(_banc_rempli(B1=sur_arrivees, tricheurs=dict(vrai_t)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "contraire au contrat" in r[0])),
+    ]
+    t = tempfile.mkdtemp(prefix="portes_banc_denom_")
+    try:
+        _constat(t, "2026-12-10_18h00", banc=_banc_rempli(B1=dict(vrai_o), tricheurs=dict(vrai_t)))
+        aff = pv.chiffres_du_banc(racine, t)
+        ok_j = (any("« B1 »" in x and "1/192" in x and "TOUTES les idées sans talent" in x for x in aff)
+                and any("PAR TYPE DE MARCHÉ" in x and "dérive 0.12 : 1/32, borne [0.6 ; 15.7] %" in x for x in aff)
+                and any("« tricheurs »" in x and "ARRIVÉES AU JUGE" in x for x in aff))
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    res.append(("j", (ok_j, "affichage : %s" % [x[:220] for x in aff])))
+    return all(v for _, (v, _d) in res), "vrai B1 %s/%s, envoyées %d · " % (
+        vrai_o["validees"], vrai_o["n"], envoyees) + " · ".join(
+        "%s %s %s" % (k, "ok" if v else "ROUGE", d[:200]) for k, (v, d) in res)
+
+
+def b13(racine):
+    """B13 — A-1481 (décision de Jean-Luc du Mer 16-12-2026 à 13h53, « 1 » à « Je retiens « les deux bancs doivent
+    passer » ? » ; défaut PB-1 du RELU de Cowork 2855b563 : rien ne disait si le banc « ordinaire » était B1 ou B2, et
+    celui qui écrit le constat pouvait prendre le plus favorable) : les DEUX bancs de stratégies simulées, B1 et B2,
+    sont exigés ENSEMBLE, chacun avec ses chiffres de vraies, son dénominateur « toutes les idées sans talent » et ses
+    chiffres par dérive. a : B1 passe (VRAI B1, 1/192), B2 échoue (0/72, borne 0,0507) → UN refus « B2 » « AU-DESSUS » ;
+    b : B2 passe, B1 échoue (0/72) → UN refus « B1 » ; c : B1 absent → UN refus « SANS les chiffres » ; d : B2 absent →
+    de même ; e : l'ancienne clé « ordinaire » seule à la place de B1 et B2 → de même ; f : B2 sans « par_derive » →
+    UN refus « B2 » « manquant » ; g : B2 sans AUCUN chiffre de vraies → UN refus « B2 » « manquant » ; h : B2 compté
+    sur les arrivées au juge → UN refus « B2 » « contraire au contrat » ; i : vrai B1 (1/192), B2 aux chiffres du jour
+    réassemblés par Cowork (0/96, borne 0,0385 ; détail par dérive FABRIQUÉ, Cowork ne l'a pas donné) et vrai banc des
+    tricheurs → OUVERT ; j : l'affichage a une ligne pour chacun des trois bancs, et dit la provenance de B1
+    (« --assembler sur les sorties du banc B1 ») et de B2 (« --assembler sur les sorties du banc B2 », et jamais
+    « --assembler-b2 », figé à la largeur 0.1 — correction du 16-12-2026) ; GARDE DES BANCS IDENTIQUES (16-12-2026, défaut trouvé à la
+    relecture à mandat inversé d'A-1481 : le vrai B1 recopié sous « B2 » ouvrait la porte, sortie True) : k : le vrai
+    B1 recopié tel quel sous « B2 » → UN refus « IDENTIQUES » qui nomme B1 et B2 ; k2 : la même copie au réglage
+    réécrit (un texte) → refusée de même ; k3 (défaut PB-7 du RELU de Cowork 6f407f898, réparé le 16-12-2026) : la
+    même copie avec la borne ÉCRITE retouchée, 0.02891 au lieu de 0.0289 — écart 0,00001, sous la tolérance de la
+    borne écrite, donc acceptée par le contrôle de l'écart — → refusée de même : la garde ne compare que les COMPTES ;
+    k4 (sonde du superviseur R-759 du 16-12-2026, PB-4 de Cowork) : la même copie avec la dérive « 0 » (80/0) coupée en
+    « 0 » : 40/0 et « 0.0 » : 40/0 → UN refus « B2 » « même dérive écrite deux fois », au TEST D'ENTRÉE (pas
+    « IDENTIQUES ») ; k5 : un B2 distinct dont le détail porte « 0.06 » et « 0.060 » → refusé de même ; m : le vrai B1
+    et un B2 qui ne diffère que par le détail par dérive (80/80 redécoupé en 79/81) → OUVERT (rougit si le détail
+    sort de CONTRATS.COMPTES_COMPARES_ENTRE_BANCS) ;
+    l : B1 et B2 qui ne diffèrent que d'une vraie stratégie reconnue (30/40
+    contre 29/40) → OUVERT — le cas qui doit échouer à la garde, pour qu'elle ne sur-détecte pas (rougit si
+    vraies_reconnues sort de la liste du contrat). [rend: 2]
+    [sort: non]"""
+    pv = _pv(racine)
+    vrai_o, _envoyees = _chiffres_du_vrai_banc_ordinaire()
+    vrai_t = _chiffres_du_vrai_banc_des_tricheurs()
+    echoue = _chiffres(72, 0, 0.0507)
+
+    def cas(bancs, attendu):
+        return _cas_banc(racine, lambda d: _constat(d, "2026-12-10_18h00", banc=bancs), attendu)
+
+    def sans(*cles):
+        b = _banc_rempli(B1=dict(vrai_o), tricheurs=dict(vrai_t))
+        for k in cles:
+            b["bancs"].pop(k)
+        return b
+    ancienne = sans("B1", "B2")
+    ancienne["bancs"]["ordinaire"] = dict(vrai_o)
+    b2_sans_vraies = _chiffres(vraies=False, denominateur="toutes_les_idees_sans_talent", par_derive=_derives(96, 0))
+    # k4 : la sonde du superviseur R-759 (16-12-2026) — le vrai B1 recopié sous « B2 », la dérive « 0 » (80/0) coupée
+    # en « 0 » : 40/0 et « 0.0 » : 40/0, aucun compte total changé
+    coupee = dict(vrai_o, par_derive=dict(vrai_o["par_derive"]))
+    entier = coupee["par_derive"].pop("0")
+    coupee["par_derive"]["0"] = {"n": entier["n"] // 2, "validees": 0}
+    coupee["par_derive"]["0.0"] = {"n": entier["n"] - entier["n"] // 2, "validees": entier["validees"]}
+    # m : le vrai B1 et un B2 qui ne diffère QUE par le détail par dérive (80/80 → 79/81) → la garde ne doit pas
+    # refuser (le cas qui rougit si le détail par dérive sort de la liste des comptes du contrat)
+    redecoupe = dict(vrai_o, par_derive={"0": {"n": 79, "validees": 0}, "0.06": {"n": 81, "validees": 0},
+                                         "0.12": dict(vrai_o["par_derive"]["0.12"])})
+    res = [
+        ("a", cas(_banc_rempli(B1=dict(vrai_o), B2=echoue, tricheurs=dict(vrai_t)),
+                  lambda r: len(r) == 1 and "« B2 »" in r[0] and "AU-DESSUS du seuil" in r[0])),
+        ("b", cas(_banc_rempli(B1=echoue, tricheurs=dict(vrai_t)),
+                  lambda r: len(r) == 1 and "« B1 »" in r[0] and "AU-DESSUS du seuil" in r[0])),
+        ("c", cas(sans("B1"), lambda r: len(r) == 1 and "SANS les chiffres" in r[0])),
+        ("d", cas(sans("B2"), lambda r: len(r) == 1 and "SANS les chiffres" in r[0])),
+        ("e", cas(ancienne, lambda r: len(r) == 1 and "SANS les chiffres" in r[0])),
+        ("f", cas(_banc_rempli(B1=dict(vrai_o), B2=_chiffres(par_derive=None), tricheurs=dict(vrai_t)),
+                  lambda r: len(r) == 1 and "« B2 »" in r[0] and "manquant" in r[0] and "par_derive" in r[0])),
+        ("g", cas(_banc_rempli(B1=dict(vrai_o), B2=b2_sans_vraies, tricheurs=dict(vrai_t)),
+                  lambda r: len(r) == 1 and "« B2 »" in r[0] and "manquant" in r[0] and "vraies_jugees" in r[0])),
+        ("h", cas(_banc_rempli(B1=dict(vrai_o), B2=_chiffres(denominateur="arrivees_au_juge"), tricheurs=dict(vrai_t)),
+                  lambda r: len(r) == 1 and "« B2 »" in r[0] and "contraire au contrat" in r[0])),
+        ("i", cas(_banc_rempli(B1=dict(vrai_o), B2=_chiffres(96, 0, 0.0385), tricheurs=dict(vrai_t)),
+                  lambda r: r == [])),
+        ("k", cas(_banc_rempli(B1=dict(vrai_o), B2=dict(vrai_o), tricheurs=dict(vrai_t)),
+                  lambda r: len(r) == 1 and "« B1 » et « B2 »" in r[0] and "IDENTIQUES" in r[0])),
+        ("k2", cas(_banc_rempli(B1=dict(vrai_o), B2=dict(vrai_o, reglage="banc B2, réglage réécrit"),
+                                tricheurs=dict(vrai_t)),
+                   lambda r: len(r) == 1 and "« B1 » et « B2 »" in r[0] and "IDENTIQUES" in r[0])),
+        ("k3", cas(_banc_rempli(B1=dict(vrai_o), B2=dict(vrai_o, borne_haute=0.02891), tricheurs=dict(vrai_t)),
+                   lambda r: len(r) == 1 and "« B1 » et « B2 »" in r[0] and "IDENTIQUES" in r[0])),
+        ("k4", cas(_banc_rempli(B1=dict(vrai_o), B2=coupee, tricheurs=dict(vrai_t)),
+                   lambda r: len(r) == 1 and "« B2 »" in r[0] and "même dérive écrite deux fois" in r[0]
+                   and "IDENTIQUES" not in r[0])),
+        ("k5", cas(_banc_rempli(B1=dict(vrai_o), B2=_chiffres(vraies_reconnues=29, par_derive={
+            "0.06": {"n": 48, "validees": 0}, "0.060": {"n": 48, "validees": 0}}), tricheurs=dict(vrai_t)),
+                   lambda r: len(r) == 1 and "« B2 »" in r[0] and "même dérive écrite deux fois" in r[0])),
+        ("m", cas(_banc_rempli(B1=dict(vrai_o), B2=redecoupe, tricheurs=dict(vrai_t)), lambda r: r == [])),
+        ("l", cas(_banc_rempli(B1=_chiffres(), B2=_chiffres(vraies_reconnues=29), tricheurs=dict(vrai_t)),
+                  lambda r: r == [])),
+    ]
+    t = tempfile.mkdtemp(prefix="portes_banc_deux_")
+    try:
+        _constat(t, "2026-12-10_18h00", banc=_banc_rempli(B1=dict(vrai_o), tricheurs=dict(vrai_t)))
+        aff = [x for x in pv.chiffres_du_banc(racine, t) if "PAR TYPE DE MARCHÉ" not in x]
+        ok_j = (len(aff) == 3 and "« B1 »" in aff[0] and "1/192" in aff[0]
+                and "--assembler sur les sorties du banc B1" in aff[0]
+                and "« B2 »" in aff[1] and "0/96" in aff[1]
+                and "--assembler sur les sorties du banc B2" in aff[1] and "--assembler-b2" not in aff[1]
+                and "« tricheurs »" in aff[2] and "0/176" in aff[2])
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
+    res.append(("j", (ok_j, "affichage : %s" % [x[:160] for x in aff])))
+    return all(v for _, (v, _d) in res), " · ".join("%s %s %s" % (k, "ok" if v else "ROUGE", d[:200])
+                                                  for k, (v, d) in res)
 
 
 def w2(racine):
@@ -632,11 +888,12 @@ def w2(racine):
     pv = _pv(racine)
     t = tempfile.mkdtemp(prefix="portes_banc_w2_")
     try:
-        _constat(t, "2026-12-10_18h00", banc=_banc_rempli(ordinaire=_chiffres(borne_haute=float("nan"))))
+        _constat(t, "2026-12-10_18h00", banc=_banc_rempli(B1=_chiffres(borne_haute=float("nan"))))
         porte = pv.refus_du_banc(racine, t)
-        aff = pv.chiffres_du_banc(racine, t)
-        ok1 = (len(porte) == 1 and "« ordinaire »" in porte[0] and len(aff) == 2
-               and "illisibles" in aff[0] and "0/96" not in aff[0] and "« tricheurs »" in aff[1] and "0/96" in aff[1])
+        aff = [x for x in pv.chiffres_du_banc(racine, t) if "PAR TYPE DE MARCHÉ" not in x]   # A-1481 : B2 en a une
+        ok1 = (len(porte) == 1 and "« B1 »" in porte[0] and len(aff) == 3      # A-1481 : B1, B2, tricheurs
+               and "illisibles" in aff[0] and "0/96" not in aff[0] and "« B2 »" in aff[1] and "0/96" in aff[1]
+               and "« tricheurs »" in aff[2] and "0/96" in aff[2])
         garde = getattr(pv, "_raison_contre_les_chiffres", None)
         pv._raison_contre_les_chiffres = lambda ch, banc: "SONDE W2"
         try:
@@ -644,8 +901,8 @@ def w2(racine):
             aff2 = pv.chiffres_du_banc(racine, t)
         finally:
             pv._raison_contre_les_chiffres = garde
-        ok2 = (garde is not None and len(porte2) == 2 and all("SONDE W2" in x for x in porte2)
-               and len(aff2) == 2 and all("SONDE W2" in x for x in aff2))
+        ok2 = (garde is not None and len(porte2) == 3 and all("SONDE W2" in x for x in porte2)
+               and len(aff2) == 3 and all("SONDE W2" in x for x in aff2))
     finally:
         shutil.rmtree(t, ignore_errors=True)
     return ok1 and ok2, "accord : porte %s · affichage %s · sonde : porte %s · affichage %s" % (
@@ -741,7 +998,7 @@ def c13(racine):
 
 
 CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
-       ("B1", b1), ("B2", b2), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10), ("B11", b11),
+       ("B1", b1), ("B2", b2), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10), ("B11", b11), ("B12", b12), ("B13", b13),
        ("W1", w1), ("W2", w2), ("P1", p1),
        ("J1", j1))
 P = "PORTES_DU_PREMIER_VERDICT.py"
@@ -813,7 +1070,7 @@ SABOTAGES = (
     ("S28_vraies_non_exigees", P,
      "    if joue_des_vraies and not (type(j) is int and j >= 1 and type(r) is int and 0 <= r <= j):\n",
      "    if False:\n", "B10"),
-    ("S29_contrat_sans_vraies", "CONTRATS_DES_FICHIERS.py", 'BANCS_QUI_JOUENT_DES_VRAIES = ("ordinaire",)\n',
+    ("S29_contrat_sans_vraies", "CONTRATS_DES_FICHIERS.py", 'BANCS_QUI_JOUENT_DES_VRAIES = ("B1", "B2")\n',
      "BANCS_QUI_JOUENT_DES_VRAIES = ()\n", "B10"),
     ("S30_vraies_non_affichees", P, "% (r, j, 100 * r / j))\n", "% (0, 0, 0.0))\n", "B10"),
     ("S31_affichage_recopie_le_test", P,
@@ -833,6 +1090,62 @@ SABOTAGES = (
     ("S34_vraies_inventees_admises", P, "    if en_trop:\n", "    if False:\n", "B11"),
     ("S35_vraies_exigees_partout", P, "    joue_des_vraies = banc in C.BANCS_QUI_JOUENT_DES_VRAIES\n",
      "    joue_des_vraies = True\n", "B11"),
+    # 16-12-2026, A-1477 (le dénominateur de chaque banc, les chiffres par dérive) : chaque garde, retirée, fait rougir B12
+    ("S39_denominateur_non_lu", P,
+     '    if attendu_den is None or ch["denominateur"] != attendu_den:\n', "    if False:\n", "B12"),
+    ("S40_contrat_un_seul_denominateur", "CONTRATS_DES_FICHIERS.py",
+     'DENOMINATEUR_DU_BANC = {"B1": "toutes_les_idees_sans_talent", "B2": "toutes_les_idees_sans_talent",\n',
+     'DENOMINATEUR_DU_BANC = {"B1": "arrivees_au_juge", "B2": "toutes_les_idees_sans_talent",\n', "B12"),
+    ("S41_derives_non_exigees", P,
+     "    if banc in C.BANCS_CHIFFRES_PAR_DERIVE:        # A-1477 ① : les chiffres par type de marché, exigés\n",
+     "    if False:\n", "B12"),
+    ("S42_somme_non_verifiee", P, "    if somme_n != n or somme_v != validees:\n", "    if False:\n", "B12"),
+    ("S43_derives_non_affichees", P,
+     "                if C.CHIFFRE_PAR_DERIVE in ch:             # A-1477 ① : par type de marché, SANS seuil\n",
+     "                if False:\n", "B12"),
+    ("S44_denominateur_hors_contrat", "CONTRATS_DES_FICHIERS.py",
+     'CHIFFRES_D_UN_BANC = ("n", "validees", "borne_haute", "reglage", "denominateur")\n',
+     'CHIFFRES_D_UN_BANC = ("n", "validees", "borne_haute", "reglage")\n', "B12"),
+    # 16-12-2026, A-1481 (B1 ET B2 exigés ensemble, PB-1 de Cowork) : retirer l'exigence d'un des deux, au contrat ou
+    # dans la porte, doit faire rougir B13
+    ("S45_contrat_sans_B2", "CONTRATS_DES_FICHIERS.py", 'BANCS_DU_CONSTAT_DU_BANC = ("B1", "B2", "tricheurs")\n',
+     'BANCS_DU_CONSTAT_DU_BANC = ("B1", "tricheurs")\n', "B13"),
+    ("S46_contrat_sans_B1", "CONTRATS_DES_FICHIERS.py", 'BANCS_DU_CONSTAT_DU_BANC = ("B1", "B2", "tricheurs")\n',
+     'BANCS_DU_CONSTAT_DU_BANC = ("B2", "tricheurs")\n', "B13"),
+    ("S47_porte_saute_B2", P, "    for b in C.BANCS_DU_CONSTAT_DU_BANC:\n        ch = bancs[b]\n",
+     '    for b in [x for x in C.BANCS_DU_CONSTAT_DU_BANC if x != "B2"]:\n        ch = bancs[b]\n', "B13"),
+    ("S48_porte_saute_B1", P, "    for b in C.BANCS_DU_CONSTAT_DU_BANC:\n        ch = bancs[b]\n",
+     '    for b in [x for x in C.BANCS_DU_CONSTAT_DU_BANC if x != "B1"]:\n        ch = bancs[b]\n', "B13"),
+    ("S49_un_seul_banc_suffit", P,
+     "    if not isinstance(bancs, dict) or set(bancs) != set(C.BANCS_DU_CONSTAT_DU_BANC):\n",
+     "    if not isinstance(bancs, dict) or not set(bancs) & {\"B1\", \"B2\"}:\n", "B13"),
+    ("S50_B2_sans_derives", "CONTRATS_DES_FICHIERS.py", 'BANCS_CHIFFRES_PAR_DERIVE = ("B1", "B2")\n',
+     'BANCS_CHIFFRES_PAR_DERIVE = ("B1",)\n', "B13"),
+    ("S51_B2_sans_vraies", "CONTRATS_DES_FICHIERS.py", 'BANCS_QUI_JOUENT_DES_VRAIES = ("B1", "B2")\n',
+     'BANCS_QUI_JOUENT_DES_VRAIES = ("B1",)\n', "B13"),
+    ("S52_B2_sur_les_arrivees", "CONTRATS_DES_FICHIERS.py",
+     '                        "tricheurs": "arrivees_au_juge"}\n',
+     '                        "tricheurs": "arrivees_au_juge", "B2": "arrivees_au_juge"}\n', "B13"),
+    # 16-12-2026, garde des bancs identiques (relecture à mandat inversé d'A-1481) : la retirer doit faire rougir
+    # B13 k et k2 (le vrai B1 recopié sous « B2 » ouvrirait la porte)
+    ("S53_bancs_identiques_admis", P, "            if comptes[a] == comptes[b]:\n",
+     "            if False:\n", "B13"),
+    # 16-12-2026, réparation PB-7 (RELU de Cowork 6f407f898) : remettre la borne écrite (et tout chiffre qui n'est pas
+    # du texte) dans la comparaison doit faire rougir B13 k3 (la copie de B1 à la borne retouchée 0.02891 passerait)
+    # (recalé le 16-12-2026 sur la liste du contrat : y ajouter la borne écrite)
+    ("S54_borne_dans_la_garde", "CONTRATS_DES_FICHIERS.py",
+     'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "vraies_jugees", "vraies_reconnues", CHIFFRE_PAR_DERIVE)\n',
+     'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "borne_haute", "vraies_jugees", "vraies_reconnues", '
+     'CHIFFRE_PAR_DERIVE)\n', "B13"),
+    # 16-12-2026, superviseur R-759 sur PB-7 (« RUSTINE, À REPRENDRE ») : retirer le refus des clés de dérive de même
+    # valeur doit faire rougir B13 k4 et k5 ; retirer un compte de la liste du contrat doit faire rougir B13 l ou m
+    ("S55_derive_doublee_admise", P, "        if valeur in deja_lues:\n", "        if False:\n", "B13"),
+    ("S56_contrat_sans_vraies_reconnues", "CONTRATS_DES_FICHIERS.py",
+     'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "vraies_jugees", "vraies_reconnues", CHIFFRE_PAR_DERIVE)\n',
+     'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "vraies_jugees", CHIFFRE_PAR_DERIVE)\n', "B13"),
+    ("S57_contrat_sans_detail_par_derive", "CONTRATS_DES_FICHIERS.py",
+     'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "vraies_jugees", "vraies_reconnues", CHIFFRE_PAR_DERIVE)\n',
+     'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "vraies_jugees", "vraies_reconnues")\n', "B13"),
 )
 
 
