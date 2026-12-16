@@ -113,6 +113,10 @@ DECOUPER = os.path.join("programmes", "DECOUPER_LA_MOULINETTE.py")
 ENCH = os.path.join("programmes", "ENCHAINER_LA_MOULINETTE.py")
 # le programme dont le journal DOIT porter la ligne DEBUT : le jeu des versions, celui qui lit les cours
 LECTEUR_EXIGE = "JOUER_LES_VERSIONS.py"
+# A-1486 (passe 3 des experts du 16-12-2026) : le programme dont la garde des lectures exige la ligne DEBUT quand elle
+# garde LES MESURES (`mesurer`, `mesurer_une_tranche`) : ce programme-ci, lancé en mode interne « mesures » ou
+# « mesures-tranche » ; les mesures ne lancent pas le jeu des versions en mode tranche. Écrit UNE fois (R-708).
+EXIGE_PAR_LES_MESURES = os.path.basename(__file__)
 # DÉLAIS (secondes) : la tranche est bornée au-dessus du délai de l'enchaîneur (DECOUPER le borne déjà) ; 300 s les
 # étapes courtes (préparer, décliner, rassembler, trier, comme l'enchaîneur)
 DELAIS = {"tranche": 19000, "court": 900}
@@ -2019,6 +2023,9 @@ def resultats_assembles(copie):
     return os.path.join(e2, c[0])
 
 
+SANS_ENVOYEE = "sans objet : 0 version envoyée"
+
+
 def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
     """Les mesures du juge à cette taille, par ses vraies fonctions ; rend le dictionnaire des chiffres.
 
@@ -2032,7 +2039,9 @@ def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
     `JUGER_UNE_FICHE.series_de_toutes_les_versions_jouees` · ④ alignement `KR.aligner_sur_le_calendrier` ·
     ⑤ `KR.regrouper_en_disant_la_methode` → groupes, méthode, raison · ⑥ k : `KR.compter_les_essais(séries des
     envoyées, …, entrees_du_registre=[])` · ⑦ barres : chaque clé de `J.table_de_la_loi_et_des_seuils_en_attente`
-    par `J.seuil_de_la_loi(table, clé, k)` · ⑧ contrôle 1 : sa part structurelle (`controle_1`). ⑦ UNITÉ — voir chaque
+    par `J.seuil_de_la_loi(table, clé, k)` ; sans envoyée (A-1486, AFFICHAGE seulement) : « k_affiche » et les barres
+    qui dépendent de k disent SANS_ENVOYEE, « k_du_registre » dit la case « k » de R-505 (nombre, ou pourquoi elle n'en
+    est pas un) · ⑧ contrôle 1 : sa part structurelle (`controle_1`). ⑦ UNITÉ — voir chaque
     clé. ⑧ POURQUOI — R-708 : `_donnees_du_sharpe_de_l_envoi` et `_sharpe_degonfle` exigent un dépôt jugé (J1PREP, regard) ;
     on appelle les fonctions qu'elles appellent, dans le même ordre. ⑨ CE QUI CLOCHE — en-tête ⑨ ② ③ ; le pseudo-examen
     n'est pas joué (⑧ de `controle_1`). ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main ; ONC borné (A-1173). [sort: non]"""
@@ -2065,9 +2074,17 @@ def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
     else:
         m["k"] = None
     table = J.table_de_la_loi_et_des_seuils_en_attente(copie)
+    # A-1486 (AFFICHAGE SEULEMENT, aucun calcul changé) : sans version envoyée, k n'a pas d'objet — on le dit, au lieu
+    # de « k inconnu (None) » ; et on montre ce que porte la case « k » du registre (R-505), nombre ou non
+    if not envoyees:
+        m["k_affiche"] = SANS_ENVOYEE
+    k_reg, r_reg = J.seuil_de_la_loi(table, "k", None) if table else (None, "table de R-505 illisible")
+    m["k_du_registre"] = k_reg if k_reg is not None else "pas un nombre — " + r_reg[:160]
     m["barres"] = {}
     for cle in sorted(table or {}):
         v, raison = J.seuil_de_la_loi(table, cle, m["k"])
+        if v is None and not envoyees and raison.startswith("k inconnu"):
+            raison = "%s (%s)" % (SANS_ENVOYEE, raison[raison.find("«"):] if "«" in raison else raison)
         m["barres"][cle] = v if v is not None else "— " + raison[:120]
     m["controle_1"] = controle_1(envoyees, groupes, {v: not any(gains[v]) for v in jouees})
     # B3 (expert neuf « surapprentissage », 16-12-2026) : la PBO, le seul contrôle calculé ENTIÈREMENT sur les 70 %,
@@ -2084,7 +2101,119 @@ def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
                                                                          "lignes_utilisees", "logit_median")}
     else:
         m["pbo"], m["pbo_raison"], m["pbo_detail"] = None, "moins de deux versions jouées ou aucune séance", {}
+    # A-1486, exigence (c)3 du statisticien (passe 3, 16-12-2026) : sans version envoyée, une PSEUDO-ENVOYÉE passe les
+    # mêmes fonctions du juge — jamais écrite au registre, à une fiche ni à aucun fichier
+    if not envoyees and jouees:
+        lignes = {l["id_version"]: l for l in csv.DictReader(open(resultats, encoding="utf-8"))}
+        m["pseudo_envoyee"] = juger_la_pseudo_envoyee(copie, jouees, gains, groupes, cal, lignes[jouees[0]], table)
     return m
+
+
+MARQUE_PSEUDO = "PSEUDO-ENVOYÉE (répétition à blanc, A-1486)"
+
+
+def juger_la_pseudo_envoyee(copie, jouees, gains, groupes, cal, ligne, table):
+    """Fait passer à UNE version non envoyée les fonctions du juge d'une vraie envoyée ; rend le dictionnaire des chiffres.
+
+    ① RÔLE — Exigence (c)3 du statisticien (passe 3 des experts du 16-12-2026, reprise par le praticien ; décidée par
+    le Chat sous la délégation de Jean-Luc du 16-12-2026 à 07h22 et son accord « 1 » de 22h53) : la répétition à
+    taille réelle s'est arrêtée au tri (0 envoyée, passage 49881915644) ; k, la barre 0,05 ÷ k, les contrôles 1 et 2
+    n'avaient jamais tourné à cette taille. ② CONTEXTE D'APPEL — `mesures_du_juge`, quand 0 version est envoyée ;
+    l'épreuve PE2 de `epreuves`. ③ ENTRÉE — la copie, les versions jouées DANS L'ORDRE du résultat assemblé, leurs
+    gains alignés (euros par séance des 70 %), les groupes déjà calculés, le calendrier, la ligne du résultat assemblé
+    de la pseudo-envoyée, la table de R-505. ④ CONDITIONS D'ENTRÉE — au moins une version jouée. ⑤ SORTIE — UNE
+    valeur : dictionnaire {marque, identifiant, choix, k, k_des_versions, barre_0_05_sur_k, controle_1, controle_2,
+    sharpe_exige, refus} ; « refus » liste chaque fonction qui a refusé, avec sa raison telle quelle. [rend: 1]
+    ⑥ TRAITEMENT — ① le CHOIX : TRIER_LES_VARIANTES ne CLASSE PAS (il filtre et écrit les retenues dans l'ordre de
+    lecture du résultat assemblé, la première de chaque empreinte de réglages) : la pseudo-envoyée est donc la PREMIÈRE
+    version de cet ordre — la première ligne, jamais un doublon — et non « la meilleure » ; ② k :
+    `KR.compter_les_essais([sa série], …, entrees_du_registre=[])`, l'appel de `mesures_du_juge` pour une vraie envoyée ;
+    ③ barre : `J.seuil_de_la_loi(table, "seuil_du_hasard", k)` ; ④ contrôle 1 : `J.mesurer_le_sharpe_degonfle_par_groupes`
+    (sa série en fraction de la mise, les groupes déjà calculés, versions couvertes = toutes les jouées), puis le
+    verdict par `J.grille_de_validation(table, "2", k, mesures_externes=…)`, case « sharpe_degonfle » ; ⑤ contrôle 2 :
+    sur SES tirages des 70 % (colonnes du contrat), placements par `C2.juger_les_placements(…, barre)`, puis
+    `C2.juger_la_barre(p, tirages, barre)` ; tirages exigés `C2.nombre_de_tirages(barre)`, plafond
+    `C2.plafond_des_tirages(table)` ; ⑥ Sharpe exigé à N groupes : `SD.sharpe_attendu_du_meilleur_hasard(N,
+    SD.variance_des_sharpe_du_hasard(T))`, par séance, puis annualisé par √(séances par an MESURÉES sur le calendrier).
+    ⑦ UNITÉ — k : essais ; barre, p : probabilités ; Sharpe : par séance et par an. ⑧ POURQUOI — R-708 : chaque calcul
+    est la fonction du juge, rien n'est recopié. ⑨ CE QUI CLOCHE — les séances d'examen (30 %) ne sont PAS jouées (la
+    garde du regard unique le refuse, ⑧ de `controle_1`) : le contrôle 1 tourne sur la série des 70 % de la
+    pseudo-envoyée, et le contrôle 2 sur ses tirages des 70 %, jugés à la barre des 30 % (0,05 ÷ k) ; T est donc le
+    nombre de séances des 70 %. Ce sont des chiffres de L'INSTRUMENT à taille réelle, pas une preuve sur l'examen.
+    ⑩ EFFET — aucun : rien n'est écrit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    C, KR, J, C2, SD, POS = programmes_de(copie, "CONTRATS_DES_FICHIERS", "COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE",
+                                          "MODULE_JUGEMENT", "MODULE_CONTROLE_2_DU_HASARD", "MODULE_SHARPE_DEGONFLE",
+                                          "MODULE_POSITIONS")
+    v = jouees[0]
+    p = {"marque": MARQUE_PSEUDO, "identifiant": v, "refus": [],
+         "choix": "première version dans l'ordre de lecture du tri (TRIER_LES_VARIANTES ne classe pas : il filtre)"}
+
+    def refus(nom, raison):
+        p["refus"].append("%s : %s" % (nom, raison))
+        return "REFUS — " + str(raison)[:300]
+    try:
+        d = KR.compter_les_essais([gains[v]], copie, datetime.datetime.now(PARIS).isoformat(timespec="seconds"),
+                                  entrees_du_registre=[])
+        p["k"], p["k_des_versions"] = d["k"], d["k_des_versions"]
+    except (ValueError, ArithmeticError, KeyError) as e:
+        p["k"] = refus("compter_les_essais", "%s: %s" % (type(e).__name__, e))
+    k = p["k"] if isinstance(p["k"], int) else None
+    barre, r_b = J.seuil_de_la_loi(table, "seuil_du_hasard", k) if table else (None, "table de R-505 illisible")
+    p["barre_0_05_sur_k"] = barre if barre is not None else refus("seuil_de_la_loi seuil_du_hasard", r_b)
+    # CONTRÔLE 1
+    mise = float(POS.CAPITAL)
+    frac = {x: [g / mise for g in gains[x]] for x in jouees}
+    mesure, r1 = J.mesurer_le_sharpe_degonfle_par_groupes(frac[v], [[frac[x] for x in g] for g in groupes],
+                                                          versions_envoyees=len(jouees))
+    c1 = {"N_groupes": len(groupes), "T_seances": len(cal), "rendements": "série des 70 % (30 % non joués)"}
+    if mesure is None:
+        c1.update(verdict="INCONNU", inconnu=True, raison=refus("mesurer_le_sharpe_degonfle_par_groupes", r1))
+    else:
+        rendu = J.grille_de_validation(table, "2", k, mesures_externes={"sharpe_degonfle": mesure})
+        case = (rendu.get("controles") or {}).get("sharpe_degonfle") or {}
+        c1.update(verdict=case.get("etat"), inconnu=case.get("etat") == "INCONNU", sharpe_degonfle=mesure["probabilite"],
+                  risque_1_moins_dsr=1.0 - mesure["probabilite"], seuil=case.get("seuil"),
+                  versions_couvertes=mesure.get("versions_couvertes"), raison=case.get("raison", ""))
+        if not case:
+            c1["raison"] = refus("grille_de_validation", "case « sharpe_degonfle » absente du rendu : %s"
+                                 % sorted(rendu)[:10])
+    p["controle_1"] = c1
+    # CONTRÔLE 2 (ses tirages des 70 %, jugés à la barre des 30 %)
+    def nombre(x):
+        try:
+            return float(x) if str(x).strip() != "" else None
+        except ValueError:
+            return None
+    p2, t2, pl2 = (nombre(ligne.get(C.COLONNE_P_HASARD_70)), nombre(ligne.get(C.COLONNE_TIRAGES_HASARD_70)),
+                   nombre(ligne.get(C.COLONNE_PLACEMENTS_HASARD_70)))
+    t2 = int(t2) if t2 is not None and t2 == int(t2) else t2
+    c2 = {"p": p2, "tirages": t2, "placements_log10": pl2, "source": "tirages des 70 % (30 % non joués)"}
+    try:
+        c2["tirages_exiges"] = C2.nombre_de_tirages(barre) if barre is not None else None
+    except ValueError as e:
+        c2["tirages_exiges"] = refus("nombre_de_tirages", e)
+    c2["plafond"], r_pf = C2.plafond_des_tirages(table)
+    if c2["plafond"] is None:
+        refus("plafond_des_tirages", r_pf)
+    e_pl = C2.juger_les_placements(pl2, barre) if barre is not None else None
+    c2["placements"] = e_pl
+    etat, r2 = C2.juger_la_barre(p2, t2, barre)
+    if isinstance(e_pl, (tuple, list)) and e_pl and e_pl[0] == "INCONNU":
+        etat, r2 = e_pl[0], e_pl[1] if len(e_pl) > 1 else ""
+    c2.update(verdict=etat, inconnu=etat == "INCONNU", raison=r2,
+              assez_de_tirages=(isinstance(t2, int) and barre is not None and 1.0 / t2 < barre))
+    p["controle_2"] = c2
+    # SHARPE EXIGÉ À N GROUPES
+    try:
+        n, t = len(groupes), len(cal)
+        sr0 = SD.sharpe_attendu_du_meilleur_hasard(n, SD.variance_des_sharpe_du_hasard(t) if n >= 2 else None)
+        ans = (datetime.date.fromisoformat(cal[-1]) - datetime.date.fromisoformat(cal[0])).days / 365.25
+        q = t / ans if ans > 0 else None
+        p["sharpe_exige"] = {"N": n, "T": t, "par_seance": sr0, "seances_par_an_mesurees": q,
+                             "annualise": sr0 * q ** 0.5 if q else None}
+    except (ValueError, ArithmeticError, TypeError) as e:
+        p["sharpe_exige"] = refus("sharpe_attendu_du_meilleur_hasard", "%s: %s" % (type(e).__name__, e))
+    return p
 
 
 def controle_1(envoyees, groupes, plates_par_version):
@@ -2122,6 +2251,67 @@ def controle_1(envoyees, groupes, plates_par_version):
             "envoyees_a_serie_plate": sum(1 for v in envoyees if plates_par_version.get(v))}
 
 
+def garde_des_lectures_des_mesures(entrees, copie, frontiere, fin):
+    """La garde des lectures telle que l'appellent LES MESURES ; rend (état, lignes).
+
+    ① RÔLE — Un seul appel de la garde pour `mesurer` et `mesurer_une_tranche` (A-1486). ② CONTEXTE D'APPEL —
+    `mesurer`, `mesurer_une_tranche`, l'épreuve M1 de `epreuves`. ③ ENTRÉE — comme `garde_des_lectures`.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : l'état et les lignes. [rend: 2] ⑥ TRAITEMENT —
+    `garde_des_lectures(…, exige=EXIGE_PAR_LES_MESURES)`. ⑦ UNITÉ — —. ⑧ POURQUOI — passe 3 des experts du
+    16-12-2026 (surapprentissage, confirmé par le praticien) : `mesurer` appelait la garde SANS `exige=`, donc exigeait
+    JOUER_LES_VERSIONS.py, qui ne tourne pas en mode tranche au centre → « GARDE DES LECTURES : IMPOSSIBLE », code 2
+    (passage public 49881915644) ; `mesurer_une_tranche` passait déjà ce programme-ci. Deux appels écrits deux fois
+    divergent (R-708) : ils passent par ici. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — celui de `garde_des_lectures` (lit).
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return garde_des_lectures(entrees, copie, frontiere, fin, exige=EXIGE_PAR_LES_MESURES)
+
+
+def processus_notes(entrees):
+    """Rend les lignes qui nomment les processus notés par le crochet (ligne DEBUT), avec leur argv.
+
+    ① RÔLE — AFFICHAGE (A-1486, passe 3 de l'économètre, 16-12-2026, (5)) : dire QUELS processus la garde a vus.
+    ② CONTEXTE D'APPEL — `mesurer`, `mesurer_une_tranche`. ③ ENTRÉE — les entrées du journal. ④ CONDITIONS
+    D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : liste de textes. [rend: 1] ⑥ TRAITEMENT — une ligne par DEBUT : pid et
+    argv (chaque chemin réduit à son nom de fichier ; 300 caractères au plus). ⑦ UNITÉ — —. ⑧ POURQUOI — le passage
+    49881915644 disait « 8 processus notés » sans les nommer : savoir si JOUER --assembler a laissé une ligne DEBUT.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return ["  processus noté pid %s : %s" % (e.get("pid"), " ".join(os.path.basename(str(x)) if os.sep in str(x)
+                                                                    else str(x) for x in (e.get("argv") or []))[:300])
+            for e in entrees if e.get("e") == "DEBUT"]
+
+
+def lignes_utiles_de_la_chaine(copie, mesurees):
+    """Rend les lignes de la chaîne que la mesure du centre doit montrer : le bilan du tri et le calibrage du juge.
+
+    ① RÔLE — AFFICHAGE (A-1486, passe 3 de l'économètre, 16-12-2026, (3) et (4)). ② CONTEXTE D'APPEL — `mesurer`.
+    ③ ENTRÉE — la copie, les sorties des tranches reçues. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : liste de
+    textes. [rend: 1] ⑥ TRAITEMENT — ① la sortie entière de TRIER_LES_VARIANTES (e3/sortie.txt, écrite par
+    l'enchaîneur) : critère, conditions de loi, ÉCARTÉES PAR BARRE (la première barre qui écarte, compte par barre) ;
+    ② les lignes « CALIBRAGE PAR LE JUGE SEUL » des sorties des tranches (le calibrage se fait dans les tranches, pas
+    dans JOUER --assembler) et de e2/sortie_assembler.txt, comptées par texte, la première de chaque texte affichée ;
+    aucune → dit. ⑦ UNITÉ — —. ⑧ POURQUOI — savoir si « 0 envoyée » vient d'un vrai rejet ou d'une barre non chiffrée,
+    et si l'instrument était calibré. ⑨ CE QUI CLOCHE — lecture du code au 16-12-2026, NON MESURÉE : le tri ne lit de la
+    table de R-505 que « hasard_filtre_large_70 » et « tirages_du_hasard_maximum », deux nombres ; les cases non
+    chiffrées n'y entrent pas. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    ch = os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI))
+    rendu = []
+    tri = os.path.join(ch, "e3", "sortie.txt")
+    rendu.append("SORTIE DU TRI (%s) :" % ("e3/sortie.txt" if os.path.isfile(tri) else "e3/sortie.txt ABSENTE"))
+    if os.path.isfile(tri):
+        rendu += ["  " + l.rstrip() for l in open(tri, encoding="utf-8", errors="replace") if l.strip()][:40]
+    vues = {}
+    for f in list(mesurees) + [os.path.join(ch, "e2", "sortie_assembler.txt")]:
+        if os.path.isfile(f):
+            for l in open(f, encoding="utf-8", errors="replace"):
+                if "CALIBRAGE PAR LE JUGE" in l or "instrument est calibre" in l:
+                    vues.setdefault(l.strip(), []).append(os.path.basename(f))
+    if not vues:
+        rendu.append("CALIBRAGE DU JUGE : aucune ligne de calibrage dans les %d sorties lues" % (len(mesurees) + 1))
+    for l, fs in sorted(vues.items()):
+        rendu.append("CALIBRAGE DU JUGE : « %s » — %d sortie(s), dont %s" % (l[:200], len(fs), fs[0]))
+    return rendu
+
+
 def mesurer_une_tranche(copie, k):
     """Les mesures du juge sur UNE tranche jouée, sous la garde ; rend le code.
 
@@ -2129,7 +2319,8 @@ def mesurer_une_tranche(copie, k):
     `main`. ③ ENTRÉE — la copie où la tranche k a été jouée, k. ④ CONDITIONS D'ENTRÉE — REPETITION_A_BLANC.json et
     e2/tranche_<k>.csv dans la copie. ⑤ SORTIE — UNE valeur : 0, 1 (garde rouge), 2 (impossible). [rend: 1]
     ⑥ TRAITEMENT — ce programme en mode interne « mesures-tranche » par `lancer_garde` ; les deux gardes, la garde des
-    lectures exigeant la ligne DEBUT de ce programme-ci (les mesures ne lancent pas JOUER). ⑦ UNITÉ — —. ⑧ POURQUOI —
+    lectures exigeant la ligne DEBUT de ce programme-ci (`garde_des_lectures_des_mesures`, A-1486 ; les mesures ne
+    lancent pas JOUER) ; les argv des processus notés (`processus_notes`). ⑦ UNITÉ — —. ⑧ POURQUOI —
     la machine locale n'a que 2 processeurs (consigne du 10-12-2026) : la taille réelle se mesure sur GitHub.
     ⑨ CE QUI CLOCHE — les envoyées sont TOUTES les versions de la tranche (aucun tri). ⑩ EFFET — écrit un journal
     temporaire. ⑪ TERMINAISON — bornée. [sort: non]"""
@@ -2139,8 +2330,8 @@ def mesurer_une_tranche(copie, k):
     code, dit = lancer_garde(copie, journal, [os.path.abspath(__file__), "mesures-tranche", copie, str(k)],
                              DELAIS["tranche"])
     print(dit[-8000:], flush=True)
-    e1, l1 = garde_des_lectures(lire_le_journal(journal), copie, r["frontiere"], r["fin_examen"],
-                                exige=os.path.basename(__file__))
+    notes = lire_le_journal(journal)
+    e1, l1 = garde_des_lectures_des_mesures(notes, copie, r["frontiere"], r["fin_examen"])
     e2, l2 = garde_des_produits(os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI)), r["frontiere"], r["fin_examen"],
                                 r["pseudo_frontiere"])
     for nom, e, l in (("LECTURES", e1, l1), ("PRODUITS", e2, l2)):
@@ -2148,6 +2339,7 @@ def mesurer_une_tranche(copie, k):
         for x in l[1:]:
             print("  " + x)
     print(avertissement_a_1399(e1, l1))
+    print("\n".join(processus_notes(notes)))
     if "ROUGE" in (e1, e2):
         return 1
     return 0 if code == 0 and e1 == e2 == "VERT" else 2
@@ -2164,8 +2356,12 @@ def mesurer(racine, n, sorties):
     enchaîneur « assembler » puis « trier » (« assembler » oublié dans la première écriture, trouvé à la relecture du
     10-12-2026 : « trier » exige le témoin 2-assembler, ENCHAINER_LA_MOULINETTE.EXIGEES), puis ce programme en mode interne « mesures » (les fonctions du juge dans un processus
     gardé) ; les deux gardes ; le JSON des mesures imprimé. ⑦ UNITÉ — —. ⑧ POURQUOI — R-708 (l'assemblage et le tri de
-    la chaîne). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit sous un dossier temporaire, effacé. ⑪ TERMINAISON — bornée.
-    [sort: non]"""
+    la chaîne). A-1486 (passe 3 des experts du 16-12-2026) : la garde des lectures exige CE programme-ci
+    (`garde_des_lectures_des_mesures`, la même que `mesurer_une_tranche`) ; avant, elle exigeait JOUER_LES_VERSIONS.py
+    et rendait IMPOSSIBLE (passage 49881915644) ; AFFICHAGES ajoutés, aucun calcul changé : la sortie du tri (compte
+    par barre), les lignes du calibrage (`lignes_utiles_de_la_chaine`), les argv des processus notés
+    (`processus_notes`). ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit sous un dossier temporaire, effacé.
+    ⑪ TERMINAISON — bornée. [sort: non]"""
     base = tempfile.mkdtemp(prefix="rab_mesure_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
     try:
         copie = os.path.join(base, "copie")
@@ -2184,10 +2380,12 @@ def mesurer(racine, n, sorties):
                 return 2
         tri = os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI), "e3", "TRI_%s_%s.csv" % (SID, ESSAI))
         envoyees = [l["id_version"] for l in csv.DictReader(open(tri, encoding="utf-8"))]
+        print("\n".join(lignes_utiles_de_la_chaine(copie, sorties)), flush=True)
         code, dit = lancer_garde(copie, journal, [os.path.abspath(__file__), "mesures", copie, json.dumps(envoyees)],
                                  DELAIS["tranche"])
         print(dit[-6000:], flush=True)
-        e1, l1 = garde_des_lectures(lire_le_journal(journal), copie, r["frontiere"], r["fin_examen"])
+        notes = lire_le_journal(journal)
+        e1, l1 = garde_des_lectures_des_mesures(notes, copie, r["frontiere"], r["fin_examen"])
         e2, l2 = garde_des_produits(os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI)), r["frontiere"],
                                     r["fin_examen"], r["pseudo_frontiere"])
         for nom, e, l in (("LECTURES", e1, l1), ("PRODUITS", e2, l2)):
@@ -2195,6 +2393,7 @@ def mesurer(racine, n, sorties):
             for x in l[1:]:
                 print("  " + x)
         print(avertissement_a_1399(e1, l1))
+        print("\n".join(processus_notes(notes)))
         if "ROUGE" in (e1, e2):
             return 1
         return 0 if code == 0 and e1 == e2 == "VERT" else 2
@@ -2276,6 +2475,111 @@ def epreuves(racine):
                                  "    if p.startswith('-'): subprocess.run([sys.executable] + p.split(',') + "
                                  "['-c', 'open(%r).read()' % sys.argv[1]])\n"
                                  "    else: open(p, encoding='utf-8').read()\n")
+        # M1, M2 (A-1486, passe 3 des experts du 16-12-2026) : la garde des MESURES exige CE programme-ci. M1 : un
+        # journal dont le seul processus noté est ce programme en mode « mesures » (le cas réel du centre, passage
+        # 49881915644 : JOUER n'y tourne pas en mode tranche) → pas IMPOSSIBLE. M1s (sabotage) : le même code SANS
+        # « exige= » (copie de ce fichier sous le même nom, l'argument retiré) → IMPOSSIBLE. M2 : `mesurer` et
+        # `mesurer_une_tranche` appellent la garde par `garde_des_lectures_des_mesures`, jamais directement ; M2s : la
+        # copie où `mesurer` appelle de nouveau `garde_des_lectures` en direct → M2 le voit.
+        import ast as _ast
+        import importlib.util as _iu2
+        notes_m = [{"e": "DEBUT", "pid": 1, "argv": [sys.executable, os.path.abspath(__file__), "mesures", copie, "[]"]}]
+
+        def garde_m(module):
+            """M1. ① RÔLE — l'état de la garde des mesures d'un module. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — un
+            module. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : l'état. [rend: 1] ⑥ TRAITEMENT — sur `notes_m`.
+            ⑦ UNITÉ — —. ⑧ POURQUOI — A-1486. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main.
+            [sort: non]"""
+            return module.garde_des_lectures_des_mesures(notes_m, copie, f, fin)[0]
+
+        def appels_directs(source):
+            """M2. ① RÔLE — les fonctions de mesure qui appellent `garde_des_lectures` en direct. ② CONTEXTE D'APPEL —
+            `epreuves`. ③ ENTRÉE — un texte source. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste triée
+            des fonctions fautives, plus celles qui n'appellent pas la garde partagée. [rend: 1] ⑥ TRAITEMENT — arbre
+            syntaxique. ⑦ UNITÉ — —. ⑧ POURQUOI — A-1486. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la
+            main. [sort: non]"""
+            fautes = []
+            for n in _ast.parse(source).body:
+                if isinstance(n, _ast.FunctionDef) and n.name in ("mesurer", "mesurer_une_tranche"):
+                    noms = [c.func.id for c in _ast.walk(n) if isinstance(c, _ast.Call) and isinstance(c.func, _ast.Name)]
+                    if "garde_des_lectures" in noms or "garde_des_lectures_des_mesures" not in noms:
+                        fautes.append(n.name)
+            return sorted(fautes)
+
+        source_m = open(os.path.abspath(__file__), encoding="utf-8").read()
+        attendre("M1 la garde des mesures exige ce programme-ci (seul processus noté : « mesures »)",
+                 garde_m(sys.modules[__name__]), "VERT")
+        sabot = source_m.replace(", exige=EXIGE_PAR_LES_MESURES)", ")")
+        dos_s = tempfile.mkdtemp(dir=base)
+        f_s = os.path.join(dos_s, os.path.basename(__file__))
+        open(f_s, "w", encoding="utf-8").write(sabot)
+        sp_s = _iu2.spec_from_file_location("_rab_sabot_m1", f_s)
+        mod_s = _iu2.module_from_spec(sp_s)
+        sp_s.loader.exec_module(mod_s)
+        attendre("M1s sabotage : « exige= » retiré de la garde des mesures", (sabot != source_m, garde_m(mod_s)),
+                 (True, "IMPOSSIBLE"))
+        attendre("M2 `mesurer` et `mesurer_une_tranche` passent par la garde partagée", appels_directs(source_m), [])
+        i_m = source_m.index("\ndef mesurer(racine")
+        sabot2 = source_m[:i_m] + source_m[i_m:].replace("garde_des_lectures_des_mesures(notes,",
+                                                         "garde_des_lectures(notes,", 1)
+        attendre("M2s sabotage : `mesurer` rappelle la garde en direct", appels_directs(sabot2), ["mesurer"])
+        # PE1, PE2, PE3 (A-1486, exigence (c)3 du statisticien, passe 3 du 16-12-2026) : 0 envoyée → une PSEUDO-ENVOYÉE
+        # passe les fonctions du juge. PE1 : `mesures_du_juge` l'appelle sous « 0 envoyée » ; PE1s : la copie sans cet
+        # appel → PE1 rougit. PE2 : sur un petit monde (4 versions, 2 groupes, 80 séances), ses champs sont présents et
+        # chiffrés. PE3 : rien n'est écrit dans la copie (inventaire avant/après) ; PE3s : un fichier posé → vu.
+
+        def appel_de_la_pseudo(source):
+            """PE1. ① RÔLE — `mesures_du_juge` appelle-t-elle `juger_la_pseudo_envoyee` sous « not envoyees » ?
+            ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — un texte source. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE
+            valeur : booléen. [rend: 1] ⑥ TRAITEMENT — arbre syntaxique : un `if` dont le test contient « not
+            envoyees » et le corps l'appel. ⑦ UNITÉ — —. ⑧ POURQUOI — A-1486. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —.
+            ⑪ TERMINAISON — rend la main. [sort: non]"""
+            for n in _ast.parse(source).body:
+                if isinstance(n, _ast.FunctionDef) and n.name == "mesures_du_juge":
+                    for i in _ast.walk(n):
+                        if isinstance(i, _ast.If) and "not envoyees" in _ast.unparse(i.test) and any(
+                                isinstance(c, _ast.Call) and isinstance(c.func, _ast.Name)
+                                and c.func.id == "juger_la_pseudo_envoyee" for b in i.body for c in _ast.walk(b)):
+                            return True
+            return False
+        attendre("PE1 0 envoyée → `mesures_du_juge` fait juger une pseudo-envoyée", appel_de_la_pseudo(source_m), True)
+        sabot3 = source_m.replace('        m["pseudo_envoyee"] = juger_la_pseudo_envoyee(', '        (', 1)
+        attendre("PE1s sabotage : la pseudo-envoyée supprimée de `mesures_du_juge`",
+                 (sabot3 != source_m, appel_de_la_pseudo(sabot3)), (True, False))
+
+        def inventaire(dossier):
+            """PE3. ① RÔLE — l'inventaire (chemin, taille, date de modification) d'un dossier. ② CONTEXTE D'APPEL —
+            `epreuves`. ③ ENTRÉE — un dossier. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : dictionnaire.
+            [rend: 1] ⑥ TRAITEMENT — os.walk. ⑦ UNITÉ — octets, nanosecondes. ⑧ POURQUOI — A-1486 : la pseudo-envoyée
+            n'est écrite nulle part. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+            vu = {}
+            for r_, _d, fs in os.walk(dossier):
+                for x in fs:
+                    st = os.stat(os.path.join(r_, x))
+                    vu[os.path.join(r_, x)] = (st.st_size, st.st_mtime_ns)
+            return vu
+        ids_p = ["PSEUDO_EPREUVE_A1486_%d" % i for i in range(4)]
+        cal_p = ["2013-%02d-%02d" % (1 + i // 20, 1 + i % 20) for i in range(80)]
+        gains_p = {x: [float(((i * (3 + j)) % 11 - 4.5) * 90.0) for i in range(80)] for j, x in enumerate(ids_p)}
+        ligne_p = {"id_version": ids_p[0], "p_hasard_70": "0.0004", "tirages_hasard_70": "20000",
+                   "placements_log10_hasard_70": "6"}
+        _jp = programmes_de(copie, "MODULE_JUGEMENT")[0]
+        avant_p = inventaire(copie)
+        pe = juger_la_pseudo_envoyee(copie, ids_p, gains_p, [ids_p[:2], ids_p[2:]], cal_p, ligne_p,
+                                     _jp.table_de_la_loi_et_des_seuils_en_attente(copie))
+        print("    pseudo-envoyée du petit monde : " + json.dumps(pe, ensure_ascii=False, default=str)[:1500])
+        c1p, c2p, sp = pe.get("controle_1") or {}, pe.get("controle_2") or {}, pe.get("sharpe_exige") or {}
+        attendre("PE2 la pseudo-envoyée est jugée, ses champs présents et chiffrés",
+                 (pe.get("marque"), pe.get("identifiant"), isinstance(pe.get("k"), int),
+                  isinstance(pe.get("barre_0_05_sur_k"), float), c1p.get("verdict") in ("PASSE", "BLOQUE", "INCONNU"),
+                  isinstance(c1p.get("inconnu"), bool), c1p.get("N_groupes"), c2p.get("tirages"),
+                  c2p.get("verdict") in ("PASSE", "BLOQUE", "INCONNU"), isinstance(sp.get("annualise"), float),
+                  pe.get("refus")),
+                 (MARQUE_PSEUDO, ids_p[0], True, True, True, True, 2, 20000, True, True, []))
+        attendre("PE3 la pseudo-envoyée n'est écrite nulle part dans la copie", inventaire(copie) == avant_p, True)
+        open(os.path.join(copie, "PE3s_%s.txt" % ids_p[0]), "w").write(ids_p[0])
+        attendre("PE3s sabotage : un fichier posé dans la copie → P3 le voit", inventaire(copie) == avant_p, False)
+        os.remove(os.path.join(copie, "PE3s_%s.txt" % ids_p[0]))
 
         def juger(fichiers, env=True, drapeaux=(), tout=False, **garde):
             """Lance le lecteur gardé et juge. ① RÔLE — un jeu court gardé. ② CONTEXTE D'APPEL — `epreuves`.
@@ -2852,7 +3156,11 @@ def main(argv):
             m = mesures_du_juge(os.path.abspath(a[1]), resultats_assembles(os.path.abspath(a[1])), json.loads(a[2]),
                                 r["pseudo_frontiere"], r["frontiere"])
             print("MESURES " + json.dumps(m, ensure_ascii=False, default=str))
-            return 0
+            # A-1486 (R-734) : une fonction du juge qui a refusé sur la pseudo-envoyée rend le code non nul
+            refus = (m.get("pseudo_envoyee") or {}).get("refus") or []
+            for x in refus:
+                print("%s — FONCTION DU JUGE EN REFUS : %s" % (MARQUE_PSEUDO, x))
+            return 2 if refus else 0
         if len(a) == 3 and a[0] == "mesures-tranche":
             r = json.load(open(os.path.join(a[1], MARQUE_DE_LA_PREPARATION), encoding="utf-8"))
             f = os.path.join(os.path.abspath(a[1]), "CHAINE_%s_%s" % (SID, ESSAI), "e2", "tranche_%d.csv" % int(a[2]))
