@@ -540,6 +540,9 @@ EXEMPTIONS_DU_GARDE_FOU_DES_FRAIS = {
     # chiffre TÉMOIN de C5-EI au 26-04-2026 (mémo ETAT_REFLEXION du 27-04-2026) : les frais que son backtest
     # avait supposés, recopiés tels quels pour que le juge à huit critères retrouve 7 sur 8 — pas un tarif
     ("JUGER_SUR_8_CRITERES", "TEMOIN", "frais_pct"),
+    # les frais du monde FICTIF en grappes de l'économètre (A-1380 ③), qui sert au banc des tricheurs et aux épreuves
+    # du motif décalé : aucune opération réelle ne les paie — pas un tarif (défaut M-5 de Cowork, RELU 643f7175d)
+    ("BANC_DES_TRICHEURS", "MONDE_EN_GRAPPES", "frais"),
 }
 
 # LE JOUR OÙ LE BARÈME RÉEL ENTRE EN SERVICE (A-550, superviseur R-759, C4, 29-10-2026). Tout
@@ -2572,7 +2575,10 @@ NOM_D_UN_CONSTAT_DU_BANC = r"CONSTAT_P_BANC_(\d{4}-\d{2}-\d{2}_\d{2}h\d{2})\.jso
 # le banc des tricheurs, au réglage en service ; le vrai chiffre est toujours affiché). La condition « banc », quand
 # elle est dite remplie, porte EN PLUS la clé `bancs` : {banc : chiffres}, exactement BANCS_DU_CONSTAT_DU_BANC ; les
 # chiffres d'un banc portent CHIFFRES_D_UN_BANC (et, pour un banc qui joue des vraies stratégies, CHIFFRES_DES_VRAIES :
-# voir « CE QUE MESURE CHAQUE BANC » plus bas) : `n` (entier ≥ 1 : stratégies sans talent arrivées au juge) ·
+# voir « CE QUE MESURE CHAQUE BANC » plus bas) : `n` (entier ≥ 1 : idées sans talent COMPTÉES selon le dénominateur
+# de CE banc, DENOMINATEUR_DU_BANC plus bas — depuis A-1477 du 16-12-2026, TOUTES les idées sans talent essayées pour
+# le banc ordinaire, les seules ARRIVÉES AU JUGE pour le banc des tricheurs ; avant A-1477 : « arrivées au juge »
+# pour les deux) · `denominateur` (texte, EXACTEMENT la valeur de DENOMINATEUR_DU_BANC pour ce banc, A-1477) ·
 # `validees` (entier, 0 ≤ validees ≤ n : celles qu'elle a validées) · `borne_haute` (nombre, FRACTION : la borne haute
 # de Wilson écrite par le Chat, que la porte RECALCULE par `MODULE_JUGEMENT.bornes_de_wilson` et compare à
 # TOLERANCE_DE_LA_BORNE_ECRITE près) · `reglage` (texte non vide : le réglage lu, commit ou empreinte ; la porte ne
@@ -2601,13 +2607,57 @@ CLES_D_UNE_CONDITION_DU_BANC = ("remplie", "source", "par")
 # recopié. Le banc ordinaire (banc B2, programmes/BANC_DES_STRATEGIES_SIMULEES.py) joue des idées à talent simulé.
 BANCS_DU_CONSTAT_DU_BANC = ("ordinaire", "tricheurs")
 BANCS_QUI_JOUENT_DES_VRAIES = ("ordinaire",)
-CHIFFRES_D_UN_BANC = ("n", "validees", "borne_haute", "reglage")
+CHIFFRES_D_UN_BANC = ("n", "validees", "borne_haute", "reglage", "denominateur")
 CHIFFRES_DES_VRAIES = ("vraies_jugees", "vraies_reconnues")
+# LE DÉNOMINATEUR DE CHAQUE BANC — SUR QUOI SE COMPTE LE TAUX DE FAUSSES VALIDATIONS (A-1477, REGISTRE R-517 ⑤).
+# Qui, quand, quels mots : décision de Jean-Luc du Mer 16-12-2026 à 12h25, réponse « 1 » à la question du Chat « Pour
+# le banc ordinaire, quel dénominateur retenir ? », après la recommandation d'expert ; ses mots exigés : « tu mets
+# absolument une explication autoportante et complète […] au bons endroits ».
+# Ce qui est décidé : le taux de fausses validations du banc ORDINAIRE se calcule sur TOUTES les idées SANS talent
+# essayées — les filtres des 70 % PUIS le juge, c'est-à-dire le circuit entier — et non plus sur les seules idées
+# arrivées au juge ; le banc des TRICHEURS reste calculé sur les idées ARRIVÉES AU JUGE, parce qu'il est fabriqué
+# pour atteindre le juge : c'est le juge seul qu'il teste. Deux conditions de Jean-Luc : ① les chiffres du banc
+# ordinaire s'affichent PAR TYPE DE MARCHÉ (la dérive annuelle du monde simulé : 0, 0,06, 0,12…), en particulier le
+# monde à forte tendance ; ② les tricheurs restent sur les arrivées.
+# D'où ça vient : objection B3 de l'expert neuf statisticien (rapport du 16-12-2026) : « Au banc ordinaire B2, 8 idées
+# sans talent seulement sont arrivées au juge. Avec 0 validée sur 8, la borne vaut 0,32 : la condition est
+# inatteignable. Avec 0 sur 96 idées, elle vaut 0,038. » Le principe était déjà écrit dans A-1381 (R-517 ⑤) : « le
+# juge n'est pas la seule protection » — ce que les filtres des 70 % arrêtent protège aussi.
+# Exemple réel (banc B1, passage GitHub 49736591481, pointe 5bd0f9cdc, réglage en service : filtre large 0,5, contrôle
+# 1 dsr_groupes, PBO ≤ 0,3) : idées sans talent validées, dérive 0 : 0/80 · dérive 0,06 : 0/80 · dérive 0,12 : 1/32 ;
+# en tout 1/192, borne haute de Wilson 0,0289 (sous 0,05) ; versions envoyées au juge 2 + 5 + 21 = 28, donc au plus 28
+# idées arrivées : 1/28, borne 0,177 (au-dessus). Monde à forte tendance (0,12) : 1/32, borne [0,6 % ; 15,7 %].
+# Limite : ce choix a été fait APRÈS avoir vu ces chiffres (la bonne pratique est de le fixer avant).
+# Comment le remettre en cause : changer UNE valeur ci-dessous (la porte refusera tout constat écrit avec l'ancienne) ;
+# simplifier : un seul dénominateur pour les deux bancs ; automatiser : faire écrire le constat par le banc lui-même.
+# La porte (`PORTES_DU_PREMIER_VERDICT._raison_contre_les_chiffres`) REFUSE un banc dont le chiffre `denominateur`
+# manque ou diffère de cette table : un constat compté sur l'autre dénominateur ne peut pas ouvrir la porte.
+DENOMINATEUR_DU_BANC = {"ordinaire": "toutes_les_idees_sans_talent", "tricheurs": "arrivees_au_juge"}
+# Le sens en clair de chaque dénominateur, affiché par `PORTES_DU_PREMIER_VERDICT.chiffres_du_banc`.
+SENS_DES_DENOMINATEURS = {
+    "toutes_les_idees_sans_talent": "sur TOUTES les idées sans talent essayées (filtres des 70 % puis juge : le "
+                                    "circuit entier)",
+    "arrivees_au_juge": "sur les seules idées sans talent ARRIVÉES AU JUGE (le juge seul)",
+}
+# LES CHIFFRES PAR TYPE DE MARCHÉ (condition ① d'A-1477) : un banc de BANCS_CHIFFRES_PAR_DERIVE porte EN PLUS le
+# chiffre CHIFFRE_PAR_DERIVE : {dérive annuelle en texte (« 0 », « 0.06 », « 0.12 ») : {"n": entier ≥ 1, "validees":
+# entier, 0 ≤ validees ≤ n}}, au moins une dérive ; la SOMME des n égale le `n` du banc et la somme des validées son
+# `validees` (le détail recompose le total, sinon l'un des deux est faux). Les chiffres par dérive sont AFFICHÉS avec
+# leur borne haute de Wilson, SANS seuil : le seuil 0,05 porte sur le total (A-1381) ; Jean-Luc juge le détail, en
+# particulier le monde à forte tendance (1/32, borne 15,7 % dans l'exemple réel ci-dessus). Un autre banc PEUT porter
+# ce chiffre (il est alors vérifié de la même façon) mais n'y est pas tenu : la condition ① d'A-1477 vise le banc
+# ordinaire. Le banc des tricheurs découpe pourtant déjà ses arrivées par dérive (assemblage réel 48680599922 :
+# dérive 0 : 0/36, dérive 0,06 : 0/140, réunis 0/176) ; l'exiger de lui aussi serait un simple ajout à ce tuple.
+BANCS_CHIFFRES_PAR_DERIVE = ("ordinaire",)
+CHIFFRE_PAR_DERIVE = "par_derive"
 # A-1381 : la borne haute à 95 % au plus 5 % — z = 1,96, seuil 0,05 (une FRACTION, pas 5 pourcents). En clair :
 # sur 100 stratégies sans talent, le juge en laisse passer 5 au plus, preuve à l'appui. Avec 0 validée sur n, la borne
 # vaut 3,84 ÷ (n + 3,84) : il faut n ≥ 73. Pourquoi 5 % et non 1 % (A-1381) : norme statistique pour juger une
 # méthode ; le juge n'est pas la seule protection (au banc B2, 8 idées sans talent sur 96 arrivent au juge) ; au
 # seuil 1 %, il faudrait 381 stratégies. Le vrai chiffre est toujours affiché. Règle : REGISTRE R-517 ⑤.
+# Depuis A-1477 (16-12-2026), « n » se compte selon DENOMINATEUR_DU_BANC : pour le banc ordinaire, TOUTES les idées
+# sans talent essayées (c'est la phrase ci-dessus, « 8 sur 96 arrivent au juge », qui rendait le seuil inatteignable
+# sur les seules arrivées : 0 sur 8 donne une borne de 0,32).
 Z_DU_BANC = 1.96
 SEUIL_DE_LA_BORNE_DU_BANC = 0.05
 # L'écart toléré entre la borne écrite au constat et la borne recalculée (FRACTION) : un arrondi à quatre décimales
@@ -5109,6 +5159,13 @@ COLONNE_P_HASARD_70 = "p_hasard_70"
 # tirages_hasard_70 : le nombre de tirages exploités qui a donné p_hasard_70 (une DONNÉE, pas une constante : le tri
 #   vérifie DÉL-D38, « 1 ÷ tirages passe sous la barre ») ; vide si non mesurée.
 COLONNE_TIRAGES_HASARD_70 = "tirages_hasard_70"
+# placements_log10_hasard_70 (défaut M-2 de Cowork, RELU f001408cb ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 »,
+#   après l'avis d'expert : « le TRI des 70 % applique la MÊME règle des placements que le juge ») : le logarithme
+#   décimal du nombre total de placements distincts du jour au hasard des 70 % (case `placements_log10` du rendu de
+#   `MODULE_JUGEMENT.etalon_hasard`, produit des départs des grappes), écrit « %.17g » pour être relu à l'identique ;
+#   le tri le passe à `MODULE_CONTROLE_2_DU_HASARD.juger_les_placements` avec la largeur du filtre large. Vide si
+#   p_hasard_70 est vide.
+COLONNE_PLACEMENTS_HASARD_70 = "placements_log10_hasard_70"
 # raison_e4_2_70 : vide si les deux probabilités sont mesurées ; sinon ce qui les empêche (« p70 : … ; hasard : … »).
 COLONNE_RAISON_E4_2_70 = "raison_e4_2_70"
 # ═══ LOT DES MANQUES DU JUGE (05-12-2026 ; A-1347, décision de Jean-Luc du 05-12-2026 à 21h42) — DEUX AFFICHAGES NÉS
@@ -5183,6 +5240,10 @@ RESULTATS_DES_VERSIONS = [
     # constantes plus haut). Un fichier écrit avant le 05-12-2026 ne les porte pas : l'assemblage et le tri le refusent
     # (en-tête différent du contrat) — la moulinette se rejoue.
     COLONNE_P70, COLONNE_P_HASARD_70, COLONNE_TIRAGES_HASARD_70, COLONNE_RAISON_E4_2_70,
+    # M-2 (décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert) : les placements du hasard
+    # des 70 %. Un fichier écrit avant le 13-12-2026 ne la porte pas : l'assemblage et le tri le refusent (en-tête
+    # différent du contrat) — la moulinette se rejoue, comme pour E4-2.
+    COLONNE_PLACEMENTS_HASARD_70,
     # LOT DES MANQUES DU JUGE (05-12-2026) : l'origine du gain et la taille d'effet des 70 %, AFFICHÉES au verdict (voir
     # leurs constantes plus haut). Un fichier écrit avant le 05-12-2026 au soir ne les porte pas : l'assemblage et le tri
     # le refusent (en-tête différent du contrat) — la moulinette se rejoue, comme pour E4-2.

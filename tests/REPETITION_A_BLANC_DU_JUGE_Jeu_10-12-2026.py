@@ -2022,7 +2022,7 @@ def resultats_assembles(copie):
 def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
     """Les mesures du juge à cette taille, par ses vraies fonctions ; rend le dictionnaire des chiffres.
 
-    ① RÔLE — Ce que rend le juge : N, méthode, groupes, k, barres, contrôle 1. ② CONTEXTE D'APPEL — `main`, modes
+    ① RÔLE — Ce que rend le juge : N, méthode, groupes, k, barres, contrôle 1, et la PBO (B3, 16-12-2026). ② CONTEXTE D'APPEL — `main`, modes
     internes « mesures » (lancé par `mesurer`, sous la garde : le résultat assemblé, les envoyées du tri) et
     « mesures-tranche » (la petite tranche locale : le fichier d'UNE tranche, ses versions toutes prises pour
     envoyées). ③ ENTRÉE — la copie, le fichier de résultats, les versions envoyées, la pseudo-frontière, la frontière.
@@ -2070,6 +2070,20 @@ def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
         v, raison = J.seuil_de_la_loi(table, cle, m["k"])
         m["barres"][cle] = v if v is not None else "— " + raison[:120]
     m["controle_1"] = controle_1(envoyees, groupes, {v: not any(gains[v]) for v in jouees})
+    # B3 (expert neuf « surapprentissage », 16-12-2026) : la PBO, le seul contrôle calculé ENTIÈREMENT sur les 70 %,
+    # mesurée à cette taille par la fonction du juge (`MODULE_SURAPPRENTISSAGE.mesurer_le_surapprentissage`, appelée
+    # comme `JUGER_UNE_FICHE._surapprentissage` : toutes les versions jouées, gain ÷ la mise d'un jeton par séance).
+    SU, POS = programmes_de(copie, "MODULE_SURAPPRENTISSAGE", "MODULE_POSITIONS")
+    mise = float(POS.CAPITAL)
+    if len(jouees) >= 2 and cal:
+        matrice = [[gains[v][i] / mise for v in sorted(jouees)] for i in range(len(cal))]
+        mp, rp = SU.mesurer_le_surapprentissage(matrice)
+        m["pbo"] = (None if mp is None else mp.get("pbo"))
+        m["pbo_raison"] = rp if mp is None else ""
+        m["pbo_detail"] = {} if mp is None else {c: mp.get(c) for c in ("n_combinaisons", "n_blocs", "n_versions",
+                                                                         "lignes_utilisees", "logit_median")}
+    else:
+        m["pbo"], m["pbo_raison"], m["pbo_detail"] = None, "moins de deux versions jouées ou aucune séance", {}
     return m
 
 
@@ -2081,9 +2095,9 @@ def controle_1(envoyees, groupes, plates_par_version):
     {version : vrai si sa série d'apprentissage est plate}. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur :
     {N, groupes_avec_une_envoyee, verdict, raison}. [rend: 1] ⑥ TRAITEMENT — la règle de
     `MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes` (lue, pas recopiée en calcul) : N = 1 → jamais INCONNU pour
-    cette raison ; N ≥ 2 et moins de DEUX groupes contenant une version envoyée → V n'existe pas : « INCONNU CERTAIN » ;
-    sinon « DÉPEND DES SÉANCES D'EXAMEN » (INCONNU seulement si moins de deux de ces groupes ont un Sharpe défini, ce
-    qui ne se sait qu'après le jeu). ⑦ UNITÉ — groupes. ⑧ POURQUOI — A-1380 ④ (décision de Jean-Luc du 10-12-2026 à
+    cette raison ; depuis A-1385 (V = 1/(T − 1), indépendante des groupes), N ≥ 2 ne rend plus INCONNU non plus :
+    « PAS INCONNU PAR LES GROUPES » dans tous les cas (défaut B1 relevé le 16-12-2026 : l'ancienne règle rendait
+    « INCONNU CERTAIN » quand moins de deux groupes contenaient une version envoyée). ⑦ UNITÉ — groupes. ⑧ POURQUOI — A-1380 ④ (décision de Jean-Luc du 10-12-2026 à
     18h44) : « le CONTRÔLE 1 rend INCONNU quand une seule famille de versions est envoyée au juge » — V se calcule sur
     les seules versions envoyées, N sur toutes les versions jouées. MESURÉ le 10-12-2026 : rejouer les envoyées sur le
     pseudo-examen est REFUSÉ par le juge lui-même (JUGE_DES_STRATEGIES._garde_du_regard_unique : « séances jouées de
@@ -2095,14 +2109,15 @@ def controle_1(envoyees, groupes, plates_par_version):
     ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
     env = set(envoyees)
     touches = [g for g in groupes if env & set(g)]
+    # B1 (expert neuf « surapprentissage », 16-12-2026) : depuis A-1385 (Jean-Luc, 10-12-2026 à 20h32), V vaut
+    # 1/(T − 1) et ne dépend d'AUCUN groupe (`MODULE_SHARPE_DEGONFLE.variance_des_sharpe_du_hasard`) : le cas
+    # « moins de deux groupes avec une version envoyée » ne rend plus le contrôle 1 INCONNU. L'ancienne règle
+    # (« INCONNU CERTAIN ») rendait ici une case fausse.
     if len(groupes) <= 1:
         verdict, raison = "PAS INCONNU PAR LES GROUPES", "N = %d : le calcul se passe de V" % len(groupes)
-    elif len(touches) < 2:
-        verdict, raison = "INCONNU CERTAIN", ("N = %d groupes, mais %d seul(s) contien(nen)t une version envoyée : V "
-                                              "n'existe pas (A-1380 ④)" % (len(groupes), len(touches)))
     else:
-        verdict, raison = "DÉPEND DES SÉANCES D'EXAMEN", ("%d groupes contiennent une version envoyée sur N = %d"
-                                                           % (len(touches), len(groupes)))
+        verdict, raison = "PAS INCONNU PAR LES GROUPES", ("N = %d groupes, %d avec une version envoyée ; V = 1/(T − 1) "
+                                                          "(A-1385) ne dépend d'aucun groupe" % (len(groupes), len(touches)))
     return {"N": len(groupes), "groupes_avec_une_envoyee": len(touches), "verdict": verdict, "raison": raison,
             "envoyees_a_serie_plate": sum(1 for v in envoyees if plates_par_version.get(v))}
 
