@@ -209,7 +209,19 @@ ETAPE_DE_CALCUL = "jouer"
 # d'écriture − le démarrage). LIMITE : 13 tranches sur 17 ont été coupées, leur vraie durée n'est pas connue — les
 # vertes sont les plus rapides ; l'écart mesuré entre machines (431 → 576 s, × 1,34) laisse la marge de 2,5 large,
 # mais une tranche qui dépasserait 1 440 s tomberait de la même façon (code 2, « délai … dépassé »).
-DELAI_DE_JOUER = 1440
+# RELEVÉ LE 16-12-2026 À 6 000 s (A-1478, décision de Jean-Luc du 16-12-2026 à 13h45, « 1 » : « relever le délai à la
+# durée mesurée » ; la même règle de 2,5 × la plus longue tranche tenue). POURQUOI : depuis le contrôle 2 par MOTIF
+# DÉCALÉ (A-1471, 13-12-2026), JOUER est plus lent — la répétition à blanc à taille réelle (A-1380 ②, IND-001-RETEST,
+# 3 150 versions, 47 tranches) a vu 13 tranches sur 17 coupées à 1 440 s (passage public 49783400356, pointe
+# f4724c3ca, sortie de RepABT0 : « délai de 1440 s dépassé »). MESURE : la même répétition rejouée avec un délai
+# provisoire de 4 000 s (branche travail-mesure-delai-epreuves, jamais installée, passage 49796629166) : 18 tranches
+# finies, toutes code 0, durées TOTALES de 1 257 à 2 398 s (RepABT3) — préparer et décliner compris, donc une borne
+# par au-dessus de JOUER. CALCUL : 2,5 × 2 398 s = 5 995 s, arrondi à 6 000 s. PLAFOND : une tranche reste ≤ 300 +
+# 300 + 6 000 + 320 = 6 920 s, très sous les 19 122 s que le joueur des épreuves longues laisse à une tranche
+# (« delai_secondes » de RepABT0 du 16-12-2026). LIMITE : 29 tranches sur 47 n'étaient pas finies quand le délai a été
+# écrit ; la répétition rejouée avec ce délai dira si l'une d'elles dépasse (code 2, « délai … dépassé », jamais un
+# silence). L'accélération du tirage (tirer parmi les actions achetables) est l'étude A-1479.
+DELAI_DE_JOUER = 6000
 
 
 def motif_hors_github(etape, environ):
