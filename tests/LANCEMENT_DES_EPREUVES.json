@@ -75,42 +75,150 @@
  },
  "format_des_options": "delais : « chemin et arguments sans {copie}, séparés par une espace » → secondes (1 à 21 600) et pourquoi ; series_hors_de_la_nuit : chemin de l'épreuve → releve (motif du relevé, un seul fichier doit y répondre), essais_refaits_chaque_nuit (0 à 50), pourquoi, et portee_du_releve, facultative : ce dont le changement fait rejouer la série — « lectures » (chaque fichier que l'épreuve a lu, la règle d'origine, prise quand la clé manque), « epreuve » (le seul code de l'épreuve, décision de Jean-Luc n°71 du 01-11-2026, lue au mot) ou « code_execute » (l'épreuve et chaque programme qu'elle exécute, sans les données ; choix D43 du Chat du 05-11-2026, à confirmer par Jean-Luc) ; les valeurs vivent dans programmes/SERIES_DE_SABOTAGES.py (PORTEES). Lu par options_de_lancement (programmes/CERTIFIER_LA_VERSION.py), ajouté le 16-10-2026. ; serie_du_circuit, facultative (ajoutée le 08-11-2026, décision de Jean-Luc n°309 du 07-11-2026) : la série jouée par le circuit public des séries et son relais (programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py, SERIES et RELAIS, en tirent tout) — code (lettres et chiffres, commence par une lettre : le nom de la série sur le bouton et dans une demande), machines et lot (1 à 99 : les valeurs par défaut), pourquoi. ; morceaux_de_la_nuit (ajoutée le 21-11-2026, A-972) : chemin d'une épreuve de tests/ → morceaux (2 à 50) et pourquoi : la certification de nuit joue ses sabotages en autant de lancements « --saboter --morceau=i/N --seulement=<codes> », rangés chacun dans sa tranche ; jamais pour une série de series_hors_de_la_nuit. Lu par morceaux_declares (programmes/CERTIFIER_LA_VERSION.py).",
  "delais": {
-  "tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py": {"secondes": 300, "pourquoi": "A-1471 (13-12-2026) : sans option, seulement E2, E5, E6 et E7 (structure et règle des placements, quelques secondes) ; les épreuves statistiques sont les épreuves longues de la famille MotifDecale (MotifDecaleT0 … MotifDecaleT9). Règle (relecteur E1 du 12-11-2026, M-2) : mesure 0,4 s × 4 × 1,25 = 2 s → plancher 300 s."},
-  "tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py --saboter": {"secondes": 300, "pourquoi": "Même épreuve : « --saboter » est accepté sans effet (les sabotages d'E2 et E5 sont joués par défaut). Même mesure, plancher 300 s."},
-  "tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau (A-1371 ①, portes du premier verdict, 10-12-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 20,3 s pour les 15 cas (machine de l'agent, 10-12-2026, nice -n 10) ; 16,0 s pour les 18 cas après les réparations du superviseur R-759 du 10-12-2026 (C8, C9, B7). Calcul sur la plus longue : 20,3 × 4 × 1,25 = 101,5 s → plancher 300 s."},
-  "tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau (lot E4-2, A-1301, A-1305, 05-12-2026), jamais joué une nuit : épreuves E1 à E10 et leurs 14 sabotages (le lancement sans option les joue tous). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 19,2 s (machine du lot E4-2, 05-12-2026). Calcul : 19,2 × 4 × 1,25 = 96 s → plancher 300 s."},
-  "tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py --saboter": {"secondes": 300, "pourquoi": "Même épreuve : l'option est ignorée, les 14 sabotages sont joués par défaut. Même mesure (19,2 s), même calcul : 96 s → plancher 300 s."},
-  "tests/EPREUVES_DU_BANC_DES_STRATEGIES_SIMULEES_Mer_02-12-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau (étape B1 du plan R505, A-1094, 02-12-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 23 s (le banc, 02-12-2026 vers 02h35, machine de l'agent B1). Calcul : 23 × 4 × 1,25 = 115 s → plancher 300 s."},
-  "tests/EPREUVES_DU_BANC_DES_STRATEGIES_SIMULEES_Mer_02-12-2026.py --saboter": {"secondes": 600, "pourquoi": "Même épreuve, ses dix sabotages S1 à S10. Même règle. Mesure sans couverture : 62 s (02-12-2026 vers 02h35). Calcul : 62 × 4 × 1,25 = 310 s → 600 s."},
-  "tests/EPREUVES_DES_MUTANTS_DU_CONTROLE_DES_TRADES_Jeu_26-11-2026.py": {"secondes": 300, "pourquoi": "Épreuve COURTE nouvelle (N-44 de Cowork, 25-11-2026 à 23h53 : « faire de MUTATIONS_DE_DEFAUTS.py une épreuve COURTE déclarée dans tests/LANCEMENT_DES_EPREUVES.json » ; superviseur R-759 du 26-11-2026 à 00h02 : « le mutateur devient une épreuve COURTE déclarée »), A-923 étape B, tour 3 du pilote V8 : le mutateur de l'arbre de defauts_d_un_trade et ses témoins fabriqués depuis MODULE_POSITIONS.vendre. Comme toute épreuve de tests/, la certification la trouve seule ; cette ligne lui donne son délai. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 20 s (le pilote V8, 26-11-2026, deux cœurs). Calcul : 20 × 4 × 1,25 = 100 s → plancher 300 s."},
-  "tests/EPREUVES_DES_MUTANTS_DU_CONTROLE_DES_TRADES_Jeu_26-11-2026.py --saboter": {"secondes": 300, "pourquoi": "Même épreuve, ses dix sabotages S-M1a à S-M4 (dictionnaire SABOTAGES), chacun sur une copie ; seul S-M2 rejoue les mutants. Même règle. Mesure sans couverture : 39 s (le pilote V8, 26-11-2026). Calcul : 39 × 4 × 1,25 = 195 s → plancher 300 s."},
-  "tests/EPREUVES_DU_TRANSPORT_DE_LA_MOULINETTE_Ven_27-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau (lot TRANSPORT du plan R505, A-965, 27-11-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 37 s pour les 10 cas et les 9 sabotages (machine du Chat, 27-11-2026). Calcul : 37 × 4 × 1,25 = 185 s → 300 s."},
-  "tests/EPREUVES_DE_DECOUPER_LA_MOULINETTE_Ven_27-11-2026.py": {"secondes": 600, "pourquoi": "Lancement nouveau (lot W2f du plan R505, A-965, 27-11-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 105 s pour les 16 cas et les 9 sabotages (machine du Chat, 27-11-2026). Calcul : 105 × 4 × 1,25 = 525 s → 600 s."},
-  "tests/EPREUVES_DES_DUREES_PUBLIEES_Sam_21-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau (A-968, décision de Jean-Luc du 21-11-2026 à 15h34), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 3 s pour Z0 et ses dix sabotages ensemble (le Chat, 21-11-2026). Calcul : 3 × 4 × 1,25 = 15 s → plancher 300 s."},
-  "tests/EPREUVES_DES_DUREES_PUBLIEES_Sam_21-11-2026.py --saboter": {"secondes": 300, "pourquoi": "Lancement nouveau (A-968, décision de Jean-Luc du 21-11-2026 à 15h34), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 20 s pour Z0 et tous ses sabotages, dépôts git joués compris (le Chat, 22-11-2026, I-5). Calcul : 20 × 4 × 1,25 = 25 × 4 = 100 s → plancher 300 s."},
-  "tests/EPREUVES_D_VERITE_CONNUE_DU_JUGE_Mar_10-11-2026.py --saboter": {"secondes": 5400, "pourquoi": "12 sabotages (S1 à S11 de D, S12 de l'agent A) ; 618 s mesurées le 11-11-2026 sans couverture, sur la machine du Chat ; la mesure de couverture ralentit jusqu'à quatre fois : au-delà du délai par défaut de 1 500 s"},
-  "tests/EPREUVES_C_LE_SOIR_LIT_LA_FICHE_Mar_10-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (lot commun du 11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée ; RELU Cowork ab8fc49f, LC-2). 7 s mesurées par Cowork le 11-11-2026 (RELU ab8fc49f), sans couverture ; plancher de 300 s."},
-  "tests/EPREUVES_C_LE_SOIR_LIT_LA_FICHE_Mar_10-11-2026.py --saboter": {"secondes": 1200, "pourquoi": "Lancement nouveau du plan V7 (lot commun du 11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée ; RELU Cowork ab8fc49f, LC-2). 152 s mesurées par Cowork le 11-11-2026 (RELU ab8fc49f), 242 s par l'agent A le même jour après LC-1 (sabotages S1 et S5 sur le juge), sans couverture ; la mesure de couverture ralentit jusqu'à quatre fois (968 s) : 1 200 s."},
-  "tests/EPREUVES_DE_LA_VENTE_UNIQUE_A_Mer_11-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (lot commun du 11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée ; RELU Cowork ab8fc49f, LC-2). 3 s mesurées par l'agent A le 11-11-2026 (avec la jonction V10c), sans couverture ; plancher de 300 s."},
-  "tests/EPREUVES_DE_LA_VENTE_UNIQUE_A_Mer_11-11-2026.py --saboter": {"secondes": 900, "pourquoi": "Lancement du plan V7 (lot commun du 11-11-2026 ; E1F phase 2 le 13-11-2026 : 22 épreuves, 28 sabotages). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture : 65 s (agent A, 11-11-2026) ; 147 s (E1F phase 1, 13-11-2026) ; 134 s (E1F phase 2, 13-11-2026, nice -n 10). Calcul : 147 × 4 × 1,25 = 735 s → 900 s."},
-  "tests/EPREUVES_DE_LA_COURBE_DES_CALCULS_Dim_15-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (étape LU ③, courbe des calculs branchée sur le juge, 15-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture : 8 s (tour 1) ; 23 s (tour 2, onze cas) ; 48 s (tour 4, treize cas, Chat, 15-11-2026, nice -n 10). Calcul : 48 × 4 × 1,25 = 240 s → 300 s."},
-  "tests/EPREUVES_DE_LA_COURBE_DES_CALCULS_Dim_15-11-2026.py --saboter": {"secondes": 3600, "pourquoi": "Lancement nouveau du plan V7 (étape LU ③, 15-11-2026) ; tour 4 : Z0, C0 et 19 sabotages (S1 à S14, X1 à X4, SX1b). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture : 92 s et 101 s (tour 1, Chat) ; 172 s (relecteur LU2 tour 1, sous charge) ; 376 s (tour 2, clone neuf 252ed92) ; 696 s (tour 4, clone neuf 0d5c7ac, Chat, nice -n 10). Calcul : 696 × 4 × 1,25 = 3 480 s → 3 600 s."},
-  "tests/EPREUVES_DE_LA_VENTE_REGLABLE_Mer_11-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau de la mission VENTE du plan V7 (11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches. 12 s mesurées le 11-11-2026 sans couverture ; plancher de 300 s."},
-  "tests/EPREUVES_DE_LA_VENTE_REGLABLE_Mer_11-11-2026.py --saboter": {"secondes": 1500, "pourquoi": "Lancement nouveau de la mission VENTE du plan V7 (11-11-2026, tour 2 le 12-11-2026) : 22 passages (Z0 et 21 sabotages) ; 285 s mesurées le 11-11-2026 pour 17 passages, sans couverture ; au prorata et quatre fois : environ 1 480 s, arrondi à 1 500 s."},
-  "tests/EPREUVES_DU_JUGE_SANS_STOP_ET_SANS_DELAI_Mer_02-12-2026.py": {"secondes": 300, "pourquoi": "Lot A645 (02-12-2026) : 9 s mesurées le 02-12-2026 pour Z0, sans couverture ; plancher de 300 s."},
-  "tests/EPREUVES_DU_JUGE_SANS_STOP_ET_SANS_DELAI_Mer_02-12-2026.py --saboter": {"secondes": 600, "pourquoi": "Lot A645 (02-12-2026) : 9 passages (Z0 et 8 sabotages), 78 s mesurées le 02-12-2026 sans couverture ; quatre fois avec la couverture, arrondi à 600 s."},
-  "tests/EPREUVES_B2_DU_REGISTRE_DES_ESSAIS_Mer_11-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 7 s (Chat 18h08) ; 11 s (agent de B3). Calcul : 11 × 4 × 1,25 = 55 s → 300 s."},
-  "tests/EPREUVES_B2_DU_REGISTRE_DES_ESSAIS_Mer_11-11-2026.py --saboter": {"secondes": 2400, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 478 s (agent de B3) ; 470,9 s (relecteur E1, 2 cœurs en parallèle). Calcul : 478 × 4 × 1,25 = 2390 s → 2400 s."},
-  "tests/EPREUVES_B3_DECLARATION_Mer_11-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 3 s (Chat 18h08) ; 3 s (agent de B3). Calcul : 3 × 4 × 1,25 = 15 s → 300 s."},
-  "tests/EPREUVES_B3_DECLARATION_Mer_11-11-2026.py --saboter": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 45,6 s (agent de B3) ; 44,5 s (relecteur E1, 2 cœurs en parallèle). Calcul : 45,6 × 4 × 1,25 = 228 s → 300 s."},
-  "tests/EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 16 s (Chat 18h08) ; 17 s (agent de B3). Calcul : 17 × 4 × 1,25 = 85 s → 300 s."},
-  "tests/EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py --saboter": {"secondes": 6300, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 1204 s (agent de B3). Calcul : 1204 × 4 × 1,25 = 6020 s → 6300 s."},
-  "tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau (lot SHARPE du plan R505, A-1152, 02-12-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 35 s (machine du Chat, 02-12-2026 vers 14h40). Calcul : 35 × 4 × 1,25 = 175 s → 300 s."},
-  "tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py --saboter": {"secondes": 600, "pourquoi": "Même épreuve, ses six sabotages S1 à S6. Même règle. Mesure sans couverture : 76 s (02-12-2026 vers 14h45). Calcul : 76 × 4 × 1,25 = 380 s → 600 s."},
-  "tests/EPREUVES_DU_REGARD_UNIQUE_Jeu_12-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 49 s (Chat 18h08) ; 53 s (agent de B3). Calcul : 53 × 4 × 1,25 = 265 s → 300 s."},
-  "tests/EPREUVES_DU_REGARD_UNIQUE_Jeu_12-11-2026.py --saboter": {"secondes": 900, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 134 s (agent de B3) ; 150,9 s (relecteur E1, 2 cœurs en parallèle). Calcul : 150,9 × 4 × 1,25 = 754,5 s → 900 s."},
-  "tests/EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py": {"secondes": 300, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 38 s (Chat 18h08) ; 40 s (agent de B3). Calcul : 40 × 4 × 1,25 = 200 s → 300 s."},
-  "tests/EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py --saboter": {"secondes": 3600, "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 647 s (agent de B3) ; 668,9 s (relecteur E1, 2 cœurs en parallèle). Calcul : 668,9 × 4 × 1,25 = 3344,5 s → 3600 s."},
+  "tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py": {
+   "secondes": 300,
+   "pourquoi": "A-1471 (13-12-2026) : sans option, seulement E2, E5, E6 et E7 (structure et règle des placements, quelques secondes) ; les épreuves statistiques sont les épreuves longues de la famille MotifDecale (MotifDecaleT0 … MotifDecaleT9). Règle (relecteur E1 du 12-11-2026, M-2) : mesure 0,4 s × 4 × 1,25 = 2 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py --saboter": {
+   "secondes": 300,
+   "pourquoi": "Même épreuve : « --saboter » est accepté sans effet (les sabotages d'E2 et E5 sont joués par défaut). Même mesure, plancher 300 s."
+  },
+  "tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau (A-1371 ①, portes du premier verdict, 10-12-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 20,3 s pour les 15 cas (machine de l'agent, 10-12-2026, nice -n 10) ; 16,0 s pour les 18 cas après les réparations du superviseur R-759 du 10-12-2026 (C8, C9, B7). Calcul sur la plus longue : 20,3 × 4 × 1,25 = 101,5 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau (lot E4-2, A-1301, A-1305, 05-12-2026), jamais joué une nuit : épreuves E1 à E10 et leurs 14 sabotages (le lancement sans option les joue tous). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 19,2 s (machine du lot E4-2, 05-12-2026). Calcul : 19,2 × 4 × 1,25 = 96 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py --saboter": {
+   "secondes": 300,
+   "pourquoi": "Même épreuve : l'option est ignorée, les 14 sabotages sont joués par défaut. Même mesure (19,2 s), même calcul : 96 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DU_BANC_DES_STRATEGIES_SIMULEES_Mer_02-12-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau (étape B1 du plan R505, A-1094, 02-12-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 23 s (le banc, 02-12-2026 vers 02h35, machine de l'agent B1). Calcul : 23 × 4 × 1,25 = 115 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DU_BANC_DES_STRATEGIES_SIMULEES_Mer_02-12-2026.py --saboter": {
+   "secondes": 600,
+   "pourquoi": "Même épreuve, ses dix sabotages S1 à S10. Même règle. Mesure sans couverture : 62 s (02-12-2026 vers 02h35). Calcul : 62 × 4 × 1,25 = 310 s → 600 s."
+  },
+  "tests/EPREUVES_DES_MUTANTS_DU_CONTROLE_DES_TRADES_Jeu_26-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Épreuve COURTE nouvelle (N-44 de Cowork, 25-11-2026 à 23h53 : « faire de MUTATIONS_DE_DEFAUTS.py une épreuve COURTE déclarée dans tests/LANCEMENT_DES_EPREUVES.json » ; superviseur R-759 du 26-11-2026 à 00h02 : « le mutateur devient une épreuve COURTE déclarée »), A-923 étape B, tour 3 du pilote V8 : le mutateur de l'arbre de defauts_d_un_trade et ses témoins fabriqués depuis MODULE_POSITIONS.vendre. Comme toute épreuve de tests/, la certification la trouve seule ; cette ligne lui donne son délai. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 20 s (le pilote V8, 26-11-2026, deux cœurs). Calcul : 20 × 4 × 1,25 = 100 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DES_MUTANTS_DU_CONTROLE_DES_TRADES_Jeu_26-11-2026.py --saboter": {
+   "secondes": 300,
+   "pourquoi": "Même épreuve, ses dix sabotages S-M1a à S-M4 (dictionnaire SABOTAGES), chacun sur une copie ; seul S-M2 rejoue les mutants. Même règle. Mesure sans couverture : 39 s (le pilote V8, 26-11-2026). Calcul : 39 × 4 × 1,25 = 195 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DU_TRANSPORT_DE_LA_MOULINETTE_Ven_27-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau (lot TRANSPORT du plan R505, A-965, 27-11-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 37 s pour les 10 cas et les 9 sabotages (machine du Chat, 27-11-2026). Calcul : 37 × 4 × 1,25 = 185 s → 300 s."
+  },
+  "tests/EPREUVES_DE_DECOUPER_LA_MOULINETTE_Ven_27-11-2026.py": {
+   "secondes": 600,
+   "pourquoi": "Lancement nouveau (lot W2f du plan R505, A-965, 27-11-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 105 s pour les 16 cas et les 9 sabotages (machine du Chat, 27-11-2026). Calcul : 105 × 4 × 1,25 = 525 s → 600 s."
+  },
+  "tests/EPREUVES_DES_DUREES_PUBLIEES_Sam_21-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau (A-968, décision de Jean-Luc du 21-11-2026 à 15h34), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 3 s pour Z0 et ses dix sabotages ensemble (le Chat, 21-11-2026). Calcul : 3 × 4 × 1,25 = 15 s → plancher 300 s."
+  },
+  "tests/EPREUVES_DES_DUREES_PUBLIEES_Sam_21-11-2026.py --saboter": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau (A-968, décision de Jean-Luc du 21-11-2026 à 15h34), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 20 s pour Z0 et tous ses sabotages, dépôts git joués compris (le Chat, 22-11-2026, I-5). Calcul : 20 × 4 × 1,25 = 25 × 4 = 100 s → plancher 300 s."
+  },
+  "tests/EPREUVES_D_VERITE_CONNUE_DU_JUGE_Mar_10-11-2026.py --saboter": {
+   "secondes": 5400,
+   "pourquoi": "12 sabotages (S1 à S11 de D, S12 de l'agent A) ; 618 s mesurées le 11-11-2026 sans couverture, sur la machine du Chat ; la mesure de couverture ralentit jusqu'à quatre fois : au-delà du délai par défaut de 1 500 s"
+  },
+  "tests/EPREUVES_C_LE_SOIR_LIT_LA_FICHE_Mar_10-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (lot commun du 11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée ; RELU Cowork ab8fc49f, LC-2). 7 s mesurées par Cowork le 11-11-2026 (RELU ab8fc49f), sans couverture ; plancher de 300 s."
+  },
+  "tests/EPREUVES_C_LE_SOIR_LIT_LA_FICHE_Mar_10-11-2026.py --saboter": {
+   "secondes": 1200,
+   "pourquoi": "Lancement nouveau du plan V7 (lot commun du 11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée ; RELU Cowork ab8fc49f, LC-2). 152 s mesurées par Cowork le 11-11-2026 (RELU ab8fc49f), 242 s par l'agent A le même jour après LC-1 (sabotages S1 et S5 sur le juge), sans couverture ; la mesure de couverture ralentit jusqu'à quatre fois (968 s) : 1 200 s."
+  },
+  "tests/EPREUVES_DE_LA_VENTE_UNIQUE_A_Mer_11-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (lot commun du 11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée ; RELU Cowork ab8fc49f, LC-2). 3 s mesurées par l'agent A le 11-11-2026 (avec la jonction V10c), sans couverture ; plancher de 300 s."
+  },
+  "tests/EPREUVES_DE_LA_VENTE_UNIQUE_A_Mer_11-11-2026.py --saboter": {
+   "secondes": 900,
+   "pourquoi": "Lancement du plan V7 (lot commun du 11-11-2026 ; E1F phase 2 le 13-11-2026 : 22 épreuves, 28 sabotages). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture : 65 s (agent A, 11-11-2026) ; 147 s (E1F phase 1, 13-11-2026) ; 134 s (E1F phase 2, 13-11-2026, nice -n 10). Calcul : 147 × 4 × 1,25 = 735 s → 900 s."
+  },
+  "tests/EPREUVES_DE_LA_COURBE_DES_CALCULS_Dim_15-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (étape LU ③, courbe des calculs branchée sur le juge, 15-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture : 8 s (tour 1) ; 23 s (tour 2, onze cas) ; 48 s (tour 4, treize cas, Chat, 15-11-2026, nice -n 10). Calcul : 48 × 4 × 1,25 = 240 s → 300 s."
+  },
+  "tests/EPREUVES_DE_LA_COURBE_DES_CALCULS_Dim_15-11-2026.py --saboter": {
+   "secondes": 3600,
+   "pourquoi": "Lancement nouveau du plan V7 (étape LU ③, 15-11-2026) ; tour 4 : Z0, C0 et 19 sabotages (S1 à S14, X1 à X4, SX1b). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture : 92 s et 101 s (tour 1, Chat) ; 172 s (relecteur LU2 tour 1, sous charge) ; 376 s (tour 2, clone neuf 252ed92) ; 696 s (tour 4, clone neuf 0d5c7ac, Chat, nice -n 10). Calcul : 696 × 4 × 1,25 = 3 480 s → 3 600 s."
+  },
+  "tests/EPREUVES_DE_LA_VENTE_REGLABLE_Mer_11-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau de la mission VENTE du plan V7 (11-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches. 12 s mesurées le 11-11-2026 sans couverture ; plancher de 300 s."
+  },
+  "tests/EPREUVES_DE_LA_VENTE_REGLABLE_Mer_11-11-2026.py --saboter": {
+   "secondes": 1500,
+   "pourquoi": "Lancement nouveau de la mission VENTE du plan V7 (11-11-2026, tour 2 le 12-11-2026) : 22 passages (Z0 et 21 sabotages) ; 285 s mesurées le 11-11-2026 pour 17 passages, sans couverture ; au prorata et quatre fois : environ 1 480 s, arrondi à 1 500 s."
+  },
+  "tests/EPREUVES_DU_JUGE_SANS_STOP_ET_SANS_DELAI_Mer_02-12-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lot A645 (02-12-2026) : 9 s mesurées le 02-12-2026 pour Z0, sans couverture ; plancher de 300 s."
+  },
+  "tests/EPREUVES_DU_JUGE_SANS_STOP_ET_SANS_DELAI_Mer_02-12-2026.py --saboter": {
+   "secondes": 600,
+   "pourquoi": "Lot A645 (02-12-2026) : 9 passages (Z0 et 8 sabotages), 78 s mesurées le 02-12-2026 sans couverture ; quatre fois avec la couverture, arrondi à 600 s."
+  },
+  "tests/EPREUVES_B2_DU_REGISTRE_DES_ESSAIS_Mer_11-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 7 s (Chat 18h08) ; 11 s (agent de B3). Calcul : 11 × 4 × 1,25 = 55 s → 300 s."
+  },
+  "tests/EPREUVES_B2_DU_REGISTRE_DES_ESSAIS_Mer_11-11-2026.py --saboter": {
+   "secondes": 2400,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 478 s (agent de B3) ; 470,9 s (relecteur E1, 2 cœurs en parallèle). Calcul : 478 × 4 × 1,25 = 2390 s → 2400 s."
+  },
+  "tests/EPREUVES_B3_DECLARATION_Mer_11-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 3 s (Chat 18h08) ; 3 s (agent de B3). Calcul : 3 × 4 × 1,25 = 15 s → 300 s."
+  },
+  "tests/EPREUVES_B3_DECLARATION_Mer_11-11-2026.py --saboter": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 45,6 s (agent de B3) ; 44,5 s (relecteur E1, 2 cœurs en parallèle). Calcul : 45,6 × 4 × 1,25 = 228 s → 300 s."
+  },
+  "tests/EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 16 s (Chat 18h08) ; 17 s (agent de B3). Calcul : 17 × 4 × 1,25 = 85 s → 300 s."
+  },
+  "tests/EPREUVES_B_DU_BLOC_5A_Mer_11-11-2026.py --saboter": {
+   "secondes": 6300,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 1204 s (agent de B3). Calcul : 1204 × 4 × 1,25 = 6020 s → 6300 s."
+  },
+  "tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau (lot SHARPE du plan R505, A-1152, 02-12-2026), jamais joué une nuit. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 35 s (machine du Chat, 02-12-2026 vers 14h40). Calcul : 35 × 4 × 1,25 = 175 s → 300 s."
+  },
+  "tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py --saboter": {
+   "secondes": 600,
+   "pourquoi": "Même épreuve, ses six sabotages S1 à S6. Même règle. Mesure sans couverture : 76 s (02-12-2026 vers 14h45). Calcul : 76 × 4 × 1,25 = 380 s → 600 s."
+  },
+  "tests/EPREUVES_DU_REGARD_UNIQUE_Jeu_12-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 49 s (Chat 18h08) ; 53 s (agent de B3). Calcul : 53 × 4 × 1,25 = 265 s → 300 s."
+  },
+  "tests/EPREUVES_DU_REGARD_UNIQUE_Jeu_12-11-2026.py --saboter": {
+   "secondes": 900,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 134 s (agent de B3) ; 150,9 s (relecteur E1, 2 cœurs en parallèle). Calcul : 150,9 × 4 × 1,25 = 754,5 s → 900 s."
+  },
+  "tests/EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py": {
+   "secondes": 300,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 38 s (Chat 18h08) ; 40 s (agent de B3). Calcul : 40 × 4 × 1,25 = 200 s → 300 s."
+  },
+  "tests/EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py --saboter": {
+   "secondes": 3600,
+   "pourquoi": "Lancement nouveau du plan V7 (épreuves du juge E1 : lot B coupé et regard unique, 11 et 12-11-2026), jamais joué une nuit : sans durée déclarée il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Règle (relecteur E1 du 12-11-2026, M-2 ; la première nuit coupe AU délai déclaré, un dépassement serait un rouge 124) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesures sans couverture, 12-11-2026 : 647 s (agent de B3) ; 668,9 s (relecteur E1, 2 cœurs en parallèle). Calcul : 668,9 × 4 × 1,25 = 3344,5 s → 3600 s."
+  },
   "tests/EPREUVES_DE_LA_LECTURE_DES_COURS_Sam_10-10-2026.py --saboter": {
    "secondes": 10800,
    "pourquoi": "92 sabotages, 62 minutes mesurées SANS la mesure de couverture sur la machine du Chat le 16-10-2026 (tous mordent) ; la mesure ralentit jusqu'à quatre fois (relecture du 16-10-2026 : 32 s sans, 129 s avec, sur l'épreuve du détecteur) ; arrêtée à 1 500 s au certificat du 16-10-2026 (f5aac6b). Trois heures, le passage entier étant porté à 330 minutes."
@@ -203,8 +311,14 @@
    "secondes": 300,
    "pourquoi": "Lancement nouveau de l'étape GHUB ② (15-11-2026), jamais joué une nuit : sans durée relevée, il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Durée mesurée sur la machine du Chat (2 cœurs, sans couverture) le 15-11-2026 : 58 s ; délai = 4 fois cette durée (la mesure de couverture ralentit jusqu'à quatre fois, relecture du 16-10-2026), arrondi à la minute supérieure, 300 s au moins — même règle que les lancements nouveaux du bloc 3. Dès qu'une nuit l'a joué, sa durée relevée remplace ce délai dans la répartition."
   },
-  "tests/EPREUVES_DE_L_EMPREINTE_STABLE_Mar_17-11-2026.py": {"secondes": 600, "pourquoi": "Épreuve de l'empreinte stable (emp-v2, A-872), sans durée déclarée jusqu'ici (elle aurait compté pour 1 500 s) ; depuis E1 du superviseur R-759 du 17-11-2026 elle joue la propriété de MUTATION sur les 202 fichiers et le contrôle de composition sous trois versions de Python. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 88 s (17-11-2026, machine du Chat, 2 cœurs partagés, 3.11/3.12/3.13 ; environ 19 s de mutation et 6 s de composition par version). Calcul : 88 × 4 × 1,25 = 440 s → 600 s."},
-  "tests/EPREUVES_DE_L_EMPREINTE_STABLE_Mar_17-11-2026.py --saboter": {"secondes": 2400, "pourquoi": "Épreuve de l'empreinte stable avec ses 15 sabotages (S1 à S15), chacun sous un seul Python, la mutation arrêtée au premier champ aveugle (E1 du superviseur R-759 du 17-11-2026, point 3) ; sans durée déclarée jusqu'ici. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 433 s (17-11-2026, machine du Chat, 2 cœurs partagés). Calcul : 433 × 4 × 1,25 = 2 165 s → 2 400 s."},
+  "tests/EPREUVES_DE_L_EMPREINTE_STABLE_Mar_17-11-2026.py": {
+   "secondes": 600,
+   "pourquoi": "Épreuve de l'empreinte stable (emp-v2, A-872), sans durée déclarée jusqu'ici (elle aurait compté pour 1 500 s) ; depuis E1 du superviseur R-759 du 17-11-2026 elle joue la propriété de MUTATION sur les 202 fichiers et le contrôle de composition sous trois versions de Python. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 88 s (17-11-2026, machine du Chat, 2 cœurs partagés, 3.11/3.12/3.13 ; environ 19 s de mutation et 6 s de composition par version). Calcul : 88 × 4 × 1,25 = 440 s → 600 s."
+  },
+  "tests/EPREUVES_DE_L_EMPREINTE_STABLE_Mar_17-11-2026.py --saboter": {
+   "secondes": 2400,
+   "pourquoi": "Épreuve de l'empreinte stable avec ses 15 sabotages (S1 à S15), chacun sous un seul Python, la mutation arrêtée au premier champ aveugle (E1 du superviseur R-759 du 17-11-2026, point 3) ; sans durée déclarée jusqu'ici. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 433 s (17-11-2026, machine du Chat, 2 cœurs partagés). Calcul : 433 × 4 × 1,25 = 2 165 s → 2 400 s."
+  },
   "tests/EPREUVES_DE_LA_VERSION_DE_PYTHON_Mar_17-11-2026.py": {
    "secondes": 300,
    "pourquoi": "Lancement nouveau de la décision A-874 de Jean-Luc (17-11-2026, version de Python des circuits), jamais joué une nuit : sans durée relevée, il compterait pour 1 500 s dans la répartition des tranches (N5 de l'épreuve de la nuit découpée). Durée mesurée sur la machine du Chat (2 cœurs, sans couverture) le 17-11-2026 : moins d'une seconde, puis 7 s après la propriété ④ (relecteur neuf du 17-11-2026, D1 et D2 : relevé des modules qu'exécute le soir) ; délai = 4 fois cette durée (la mesure de couverture ralentit jusqu'à quatre fois, relecture du 16-10-2026), arrondi à la minute supérieure, 300 s au moins — même règle que les lancements nouveaux du bloc 3. Dès qu'une nuit l'a joué, sa durée relevée remplace ce délai dans la répartition."
@@ -241,12 +355,30 @@
    "secondes": 5400,
    "pourquoi": "Lancement de la nuit rendu possible le 21-11-2026 (travail-nuit) : l'épreuve rendait 2 chaque nuit (passage 44852703801), lancée avec la seule copie ; elle fabrique désormais son dossier de travail. Toutes les étapes d'un tenant, la moulinette en 5 tranches (une tranche : 94 s sur la machine du Chat le 21-11-2026, dans l'épreuve de l'enchaîneur, même chaîne) ; d'un tenant, non mesuré. Même ordre de grandeur que l'épreuve de l'enchaîneur : 5 400 s. Dès qu'une nuit l'a joué, sa durée relevée remplace ce délai dans la répartition."
   },
-  "tests/EPREUVE_DE_L_ANCRE_DE_C5_Sam_21-11-2026.py": {"secondes": 60, "pourquoi": "Épreuve courte de l'ancre de C5 (A-957, décision de Jean-Luc du 21-11-2026 à 00h49) : E-ancre seule, qui rougit si le code du module C5 change sans que la valeur figée suive. Durée mesurée le 21-11-2026 sur la machine du Chat, sans mesure de couverture : 1 s. Calcul : 1 × 2,2 (couverture) × 4 (machine) × 1,25, arrondi au-dessus à 60 s."},
-  "tests/EPREUVE_DE_L_ANCRE_DE_C5_Sam_21-11-2026.py --saboter": {"secondes": 120, "pourquoi": "Épreuve courte de l'ancre de C5 (A-957, décision de Jean-Luc du 21-11-2026 à 00h49) : E-ancre seule, qui rougit si le code du module C5 change sans que la valeur figée suive. Durée mesurée le 21-11-2026 sur la machine du Chat, sans mesure de couverture : 3 s (S1, S2, S3). Calcul : 3 × 2,2 × 4 × 1,25 = 33 s, arrondi au-dessus à 120 s."},
-  "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py": {"secondes": 1500, "pourquoi": "Épreuve A4 (A-1291, décision de Jean-Luc du 05-12-2026 vers 00h10 ; superviseur R-759 du 05-12-2026 à 00h32), réparée le 05-12-2026 (C9-40 et C9-42 du RELU de Cowork 949295b93 ; superviseur R-759 du 05-12-2026 à 05h53, DE FOND ; A-1309) : trois avenirs cachés (BAS, HAUT, PLAT), chaque jour de la période de la loi (dates_eprouvees : 4 860 jours sur les 6 valeurs), le gain comparé le jour de la sortie. Jeu complet JAMAIS lancé en local (A-1268). Mesures de la machine du Chat le 05-12-2026, sans mesure de couverture (preuves/C9B_outils/chrono.py, échantillons de 20 et 40) : préparation et référence 10,4 s ; vente complète 2,2 s (2 523 contrôles) ; achat 0,200 s par jeu ((27,1 − 15,1) / (120 − 60)) et 3,1 s fixes, soit 3,1 + 1 482 × 0,200 = 299,5 s ; période 0,0275 s par jour ((6,3 − 3,0) / (240 − 120)), soit 4 860 × 0,0275 = 133,7 s (VEOLIA seule, jeu complet : 16,3 s pour 823 jours, 0,0198 s par jour : la plus grande est prise) ; référence rejouée 2,4 s. Total : 10,4 + 2,2 + 299,5 + 133,7 + 2,4 = 448,2 s. Calcul : 448,2 × 2,2 (mesure de couverture) = 986 s, + 25 % = 1 233 s, arrondi au multiple de 300 s supérieur : 1 500 s (avec le rapport mesuré C5 seul 799,6 / 349,5 = 2,29 : 1 283 s, même arrondi). Repère : l'ancienne A4 (deux avenirs, sans période) a duré 166 s sur GitHub (passage 47461819801, RELU de Cowork) pour environ 213 s estimées ici de la même façon, rapport 0,78 : la nouvelle durerait environ 350 s sur GitHub (THÉORIQUE)."},
-  "tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py": {"secondes": 600, "pourquoi": "Lancement nouveau (A-1372 causes 4 et 5, A-1374, 10-12-2026), jamais joué une nuit : quatorze cas E0-E3, G1-G6, D1, K1-K3 sur une copie du dépôt, 151 s mesurées sur la machine du Chat (2 processeurs) le 10-12-2026. Calcul : 151 × 2,2 × 1,25 = 415 s, arrondi au multiple de 300 s supérieur : 600 s."},
-  "tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py --saboter": {"secondes": 1200, "pourquoi": "Mêmes quatorze cas puis treize sabotages S1 à S13, chacun ne rejouant que ses cas visés : 358 s mesurées sur la machine du Chat le 10-12-2026. Calcul : 358 × 2,2 × 1,25 = 985 s, arrondi au multiple de 300 s supérieur : 1 200 s."},
-  "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py --saboter": {"secondes": 4200, "pourquoi": "Même épreuve A4 avec ses seize sabotages (M1 à M9, V1, V2 ; N1, N1b, N3, N3b, N7 des réparations C9-40 et C9-42 du 05-12-2026), chacun arrêté au premier écart. Jamais lancé en entier en local (A-1268) ; sur l'échantillon de 20, quinze mordent en moins de 40 s chacun ; N7 ne mord que par un jour de la période (VEOLIA 2011-07-28, mesuré sur VEOLIA seule en 3,9 s), donc il paie la vente et l'achat entiers avant de mordre. Calcul : A4 448,2 s (calcul écrit au délai de A4) + 15 × 35 s (estimation du superviseur R-759 du 05-12-2026 à 00h32 par sabotage qui mord tôt) + N7 : 10,4 + 2,2 + 299,5 + 133,7 = 445,8 s, soit 448,2 + 525 + 445,8 = 1 419 s ; × 2,2 = 3 122 s, + 25 % = 3 902 s, arrondi au multiple de 300 s supérieur : 4 200 s ; avec 2,29 : 1 419 × 2,29 × 1,25 = 4 062 s, même arrondi. Au-dessus des 1 500 s par défaut (DUREE_MAX_EPREUVE de programmes/CERTIFIER_LA_VERSION.py)."}
+  "tests/EPREUVE_DE_L_ANCRE_DE_C5_Sam_21-11-2026.py": {
+   "secondes": 60,
+   "pourquoi": "Épreuve courte de l'ancre de C5 (A-957, décision de Jean-Luc du 21-11-2026 à 00h49) : E-ancre seule, qui rougit si le code du module C5 change sans que la valeur figée suive. Durée mesurée le 21-11-2026 sur la machine du Chat, sans mesure de couverture : 1 s. Calcul : 1 × 2,2 (couverture) × 4 (machine) × 1,25, arrondi au-dessus à 60 s."
+  },
+  "tests/EPREUVE_DE_L_ANCRE_DE_C5_Sam_21-11-2026.py --saboter": {
+   "secondes": 120,
+   "pourquoi": "Épreuve courte de l'ancre de C5 (A-957, décision de Jean-Luc du 21-11-2026 à 00h49) : E-ancre seule, qui rougit si le code du module C5 change sans que la valeur figée suive. Durée mesurée le 21-11-2026 sur la machine du Chat, sans mesure de couverture : 3 s (S1, S2, S3). Calcul : 3 × 2,2 × 4 × 1,25 = 33 s, arrondi au-dessus à 120 s."
+  },
+  "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py": {
+   "secondes": 1500,
+   "pourquoi": "Épreuve A4 (A-1291, décision de Jean-Luc du 05-12-2026 vers 00h10 ; superviseur R-759 du 05-12-2026 à 00h32), réparée le 05-12-2026 (C9-40 et C9-42 du RELU de Cowork 949295b93 ; superviseur R-759 du 05-12-2026 à 05h53, DE FOND ; A-1309) : trois avenirs cachés (BAS, HAUT, PLAT), chaque jour de la période de la loi (dates_eprouvees : 4 860 jours sur les 6 valeurs), le gain comparé le jour de la sortie. Jeu complet JAMAIS lancé en local (A-1268). Mesures de la machine du Chat le 05-12-2026, sans mesure de couverture (preuves/C9B_outils/chrono.py, échantillons de 20 et 40) : préparation et référence 10,4 s ; vente complète 2,2 s (2 523 contrôles) ; achat 0,200 s par jeu ((27,1 − 15,1) / (120 − 60)) et 3,1 s fixes, soit 3,1 + 1 482 × 0,200 = 299,5 s ; période 0,0275 s par jour ((6,3 − 3,0) / (240 − 120)), soit 4 860 × 0,0275 = 133,7 s (VEOLIA seule, jeu complet : 16,3 s pour 823 jours, 0,0198 s par jour : la plus grande est prise) ; référence rejouée 2,4 s. Total : 10,4 + 2,2 + 299,5 + 133,7 + 2,4 = 448,2 s. Calcul : 448,2 × 2,2 (mesure de couverture) = 986 s, + 25 % = 1 233 s, arrondi au multiple de 300 s supérieur : 1 500 s (avec le rapport mesuré C5 seul 799,6 / 349,5 = 2,29 : 1 283 s, même arrondi). Repère : l'ancienne A4 (deux avenirs, sans période) a duré 166 s sur GitHub (passage 47461819801, RELU de Cowork) pour environ 213 s estimées ici de la même façon, rapport 0,78 : la nouvelle durerait environ 350 s sur GitHub (THÉORIQUE)."
+  },
+  "tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py": {
+   "secondes": 600,
+   "pourquoi": "Lancement nouveau (A-1372 causes 4 et 5, A-1374, 10-12-2026), jamais joué une nuit : quatorze cas E0-E3, G1-G6, D1, K1-K3 sur une copie du dépôt, 151 s mesurées sur la machine du Chat (2 processeurs) le 10-12-2026. Calcul : 151 × 2,2 × 1,25 = 415 s, arrondi au multiple de 300 s supérieur : 600 s."
+  },
+  "tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py --saboter": {
+   "secondes": 1200,
+   "pourquoi": "Mêmes quatorze cas puis treize sabotages S1 à S13, chacun ne rejouant que ses cas visés : 358 s mesurées sur la machine du Chat le 10-12-2026. Calcul : 358 × 2,2 × 1,25 = 985 s, arrondi au multiple de 300 s supérieur : 1 200 s."
+  },
+  "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py --saboter": {
+   "secondes": 4200,
+   "pourquoi": "Même épreuve A4 avec ses seize sabotages (M1 à M9, V1, V2 ; N1, N1b, N3, N3b, N7 des réparations C9-40 et C9-42 du 05-12-2026), chacun arrêté au premier écart. Jamais lancé en entier en local (A-1268) ; sur l'échantillon de 20, quinze mordent en moins de 40 s chacun ; N7 ne mord que par un jour de la période (VEOLIA 2011-07-28, mesuré sur VEOLIA seule en 3,9 s), donc il paie la vente et l'achat entiers avant de mordre. Calcul : A4 448,2 s (calcul écrit au délai de A4) + 15 × 35 s (estimation du superviseur R-759 du 05-12-2026 à 00h32 par sabotage qui mord tôt) + N7 : 10,4 + 2,2 + 299,5 + 133,7 = 445,8 s, soit 448,2 + 525 + 445,8 = 1 419 s ; × 2,2 = 3 122 s, + 25 % = 3 902 s, arrondi au multiple de 300 s supérieur : 4 200 s ; avec 2,29 : 1 419 × 2,29 × 1,25 = 4 062 s, même arrondi. Au-dessus des 1 500 s par défaut (DUREE_MAX_EPREUVE de programmes/CERTIFIER_LA_VERSION.py)."
+  }
  },
  "series_hors_de_la_nuit": {
   "tests/EPREUVES_DU_COURS_PROPRE_DE_YAHOO_Jeu_22-10-2026.py": {
@@ -326,7 +458,18 @@
  },
  "format_des_epreuves_longues": "code (lettres et chiffres, commence par une lettre, 20 au plus : le nom de l'épreuve dans une demande « circuit=epreuve ») → chemin (tests/<nom>.py ou programmes/<nom>.py), arguments (mots figés ; « {copie} » désigne la racine de la copie jouée), pourquoi (d'où vient l'épreuve, et sa durée mesurée quand on l'a). Ajouté le 15-11-2026 (étape GHUB ②, décisions de Jean-Luc A-809, A-811, A-816) : la table des épreuves longues d'un tenant que le circuit .github/workflows/epreuves_longues.yml du dépôt public joue sur GitHub, une machine par épreuve. Une demande ne porte que des codes : la commande est celle de CETTE table, dans la version éprouvée. Lu par epreuves_du_circuit (programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py), seul lecteur, et par tests/outils/jouer_une_epreuve_longue.py, qui l'appelle. Exclues : une épreuve qui nomme un programme interdit (INTERDITS de tests/outils/jouer_une_part.py), et le « --saboter » d'une série de « series_hors_de_la_nuit » (son circuit est series_longues.yml). Une famille peut porter « remplace_le_saboter_de_la_nuit » : true (A-1362, 09-12-2026) : elle joue sur GitHub, tranche par tranche, les sabotages de son épreuve de tests/, et la certification de la nuit (programmes/CERTIFIER_LA_VERSION.py, `saboter_hors_de_la_nuit`) ne lance plus « <épreuve> --saboter ».",
  "epreuves_longues": {
-  "MotifDecale": {"chemin": "tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py", "arguments": ["{copie}", "--longue", "--tranche", "{k}", "{n}"], "tranches": 10, "pourquoi": "A-1471 (décision de Jean-Luc du 13-12-2026 à 12h51, « 1 » : réparer le contrôle 2 par le MOTIF DÉCALÉ ; consigne du 13-12-2026 à 13h01 : « tout ce qui peut passer doit y passer », sur GitHub). FAMILLE de 10 tranches (MotifDecaleT0 … T9), 1 000 stratégies et 999 tirages : T0 à T7 = E1, un cas chacune (meme_jour_1, meme_jour_5, meme_jour_10, grappe_indep_5, grappe_indep_10 + sabotage 1, grappe_meme_5 + sabotage 2, grappe_meme_10 + sabotages 1 et 2, chaine_3), ROUGE si la part rejetée à tort au seuil 0,05 sort de [0,03 ; 0,08], sabotage 1 attendu ≥ 0,14, sabotage 2 > 0,08 ; T8 = E3 puissance (talent connu, nouveau contre ancien tirage, + sabotage « contrôle aveugle ») ; T9 = E4 tricheurs en grappes (≤ 0,08 ; contre-épreuve ancien > 0,05). Durées MESURÉES sur GitHub, passage 49130585251 du 13-12-2026, relevées par Cowork (RELU f001408cb, défaut M-3) : 123 à 744 s par tranche."},
+  "MotifDecale": {
+   "chemin": "tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--longue",
+    "--tranche",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 10,
+   "pourquoi": "A-1471 (décision de Jean-Luc du 13-12-2026 à 12h51, « 1 » : réparer le contrôle 2 par le MOTIF DÉCALÉ ; consigne du 13-12-2026 à 13h01 : « tout ce qui peut passer doit y passer », sur GitHub). FAMILLE de 10 tranches (MotifDecaleT0 … T9), 1 000 stratégies et 999 tirages : T0 à T7 = E1, un cas chacune (meme_jour_1, meme_jour_5, meme_jour_10, grappe_indep_5, grappe_indep_10 + sabotage 1, grappe_meme_5 + sabotage 2, grappe_meme_10 + sabotages 1 et 2, chaine_3), ROUGE si la part rejetée à tort au seuil 0,05 sort de [0,03 ; 0,08], sabotage 1 attendu ≥ 0,14, sabotage 2 > 0,08 ; T8 = E3 puissance (talent connu, nouveau contre ancien tirage, + sabotage « contrôle aveugle ») ; T9 = E4 tricheurs en grappes (≤ 0,08 ; contre-épreuve ancien > 0,05). Durées MESURÉES sur GitHub, passage 49130585251 du 13-12-2026, relevées par Cowork (RELU f001408cb, défaut M-3) : 123 à 744 s par tranche."
+  },
   "EssaisRessemblance": {
    "chemin": "programmes/COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
    "arguments": [
@@ -627,8 +770,25 @@
    ],
    "pourquoi": "variante « --saboter » d'une des 8 épreuves rouges non relancée, nommée « à jouer chez Cowork » dans la note echanges/A_RELIRE.md de travail-r207bis (81ffa756)"
   },
-  "ChronoEssai": {"chemin": "programmes/DECOUPER_LA_MOULINETTE.py", "arguments": ["chronometrer", "{copie}"], "pourquoi": "lot W2f du plan R505 (A-965, 27-11-2026) : MESURER sur GitHub le coût d'une tranche de la moulinette sur les 20 ans — la fiche d'essai ESSAI-C5-2000-2026 (A-853, A-861, A-863) jouée par PREPARER_LA_MOULINETTE_D_ESSAI --jouer, chaque ligne datée, puis le coût des phases (lecture, calibrage, un jeu, fixe, par version) ; 69,5 s mesurées sur la machine du Chat le 27-11-2026"},
-  "MoulEssai": {"chemin": "programmes/DECOUPER_LA_MOULINETTE.py", "arguments": ["tranche-essai", "{copie}", "{k}", "{n}"], "tranches": 3, "pourquoi": "lot TRANSPORT du plan R505 (A-965, 27-11-2026) : FAMILLE de 3 tranches (MoulEssaiT0, MoulEssaiT1, MoulEssaiT2) qui éprouve le TRANSPORT de la moulinette sur GitHub — chaque tranche joue sur sa machine la fiche d'essai ESSAI-C5-2000-2026 (A-853, A-861, A-863 : famille C5 déjà jouée, aucun regard consommé) dans une chaîne d'essai, et écrit son bloc de tranche dans SORTIE.txt ; le centre les reçoit par programmes/TRANSPORTER_LA_MOULINETTE.py recevoir (DECOUPER_LA_MOULINETTE.rassembler). Découpage ARTIFICIEL : l'essai n'a qu'une version (A-863 refuse --tranche=), chaque tranche la rejoue entière. Environ 100 s par job sur GitHub (ChronoEssai, passage 46061063608 : 36 s de jeu)"},
+  "ChronoEssai": {
+   "chemin": "programmes/DECOUPER_LA_MOULINETTE.py",
+   "arguments": [
+    "chronometrer",
+    "{copie}"
+   ],
+   "pourquoi": "lot W2f du plan R505 (A-965, 27-11-2026) : MESURER sur GitHub le coût d'une tranche de la moulinette sur les 20 ans — la fiche d'essai ESSAI-C5-2000-2026 (A-853, A-861, A-863) jouée par PREPARER_LA_MOULINETTE_D_ESSAI --jouer, chaque ligne datée, puis le coût des phases (lecture, calibrage, un jeu, fixe, par version) ; 69,5 s mesurées sur la machine du Chat le 27-11-2026"
+  },
+  "MoulEssai": {
+   "chemin": "programmes/DECOUPER_LA_MOULINETTE.py",
+   "arguments": [
+    "tranche-essai",
+    "{copie}",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 3,
+   "pourquoi": "lot TRANSPORT du plan R505 (A-965, 27-11-2026) : FAMILLE de 3 tranches (MoulEssaiT0, MoulEssaiT1, MoulEssaiT2) qui éprouve le TRANSPORT de la moulinette sur GitHub — chaque tranche joue sur sa machine la fiche d'essai ESSAI-C5-2000-2026 (A-853, A-861, A-863 : famille C5 déjà jouée, aucun regard consommé) dans une chaîne d'essai, et écrit son bloc de tranche dans SORTIE.txt ; le centre les reçoit par programmes/TRANSPORTER_LA_MOULINETTE.py recevoir (DECOUPER_LA_MOULINETTE.rassembler). Découpage ARTIFICIEL : l'essai n'a qu'une version (A-863 refuse --tranche=), chaque tranche la rejoue entière. Environ 100 s par job sur GitHub (ChronoEssai, passage 46061063608 : 36 s de jeu)"
+  },
   "MoulinetteEssai": {
    "chemin": "programmes/PREPARER_LA_MOULINETTE_D_ESSAI.py",
    "arguments": [
@@ -667,7 +827,11 @@
     "{n}"
    ],
    "tranches": 12,
-   "dimensionnement": {"budget_secondes": 900, "mise_en_route_secondes": 36, "passage_des_cas_secondes": 73.3},
+   "dimensionnement": {
+    "budget_secondes": 900,
+    "mise_en_route_secondes": 36,
+    "passage_des_cas_secondes": 73.3
+   },
    "pourquoi": "demande de Jean-Luc du 20-11-2026 à 19h38 et ajout de 19h40 (LIVRER, INSTALLER, QUI_FAIT_QUOI, REPUBLIER) : les cas sans sabotage puis chaque sabotage (tableau SABOTAGES de l'épreuve), sans réseau, sur des dépôts git jetables. Leur nombre se lit dans l'épreuve, et la durée dans « duree_secondes » du dernier RESULTAT.json (branches epreuves-longues/<passage>/LivrerSabots), jamais ici (R-728) ; repère au 21-11-2026 : 1285 s au passage 44840105836 et 1656 s au passage 44848403184, sur 43 cas et 36 sabotages, avant les cas et sabotages des défauts N-3 à N-11 (non mesurés) — FAMILLE DE TRANCHES (lot TRANCHES-GÉNÉRIQUES, 09-12-2026 ; demande de Jean-Luc du 09-12-2026 à 16h59 : « tu vas le découper pour passer de 1h30 à 20 minutes… est-ce que tout est carré ? » ; codes LivrerSabotsT0 à LivrerSabotsT(N-1)). La découpe est programmes/DECOUPER_EN_TRANCHES.py, la même que GrilleR505Sabot (R-708) : chaque tranche joue les cas propres puis les sabotages de rang i tels que i mod N = k. N SE CALCULE, IL NE SE RECOPIE PAS (R-728) : chaque sabotage rejoue tous les cas, une tranche dure donc mise_en_route + (1 + ⌈S ÷ N⌉) × passage_des_cas, S = nombre de lignes de SABOTAGES de l'épreuve, lu dans l'épreuve ; N est le plus petit entier tel que cette durée ne dépasse pas budget, soit N = ⌈S ÷ (⌊(budget − mise_en_route) ÷ passage_des_cas⌋ − 1)⌉ ; les trois valeurs sont dans « dimensionnement », et tests/EPREUVES_DE_DECOUPER_EN_TRANCHES_Mer_09-12-2026.py (cas D4) recompte S et rougit si « tranches » ne tient plus le budget. MESURES DATÉES : passage_des_cas = duree_secondes ÷ (S + 1) des RESULTAT.json, 4772 ÷ 78 = 61,2 s (passage 48229873929, 09-12-2026) et 5573 ÷ 76 = 73,3 s (passage 48203500969, 09-12-2026), le plus lent retenu ; mise_en_route 36 s (journal du passage 48229873929, de « poser_le_code » à « jouer_l_epreuve ») ; budget 900 s, « environ 15 min par tranche » (consigne du Chat du 09-12-2026). Places : N tranches sur les 18 du réservoir (A-888), la tâche « preparer » finie avant ; à jouer dans le même passage que les 6 tranches de GrilleR505Sabot, N + 6 doit rester sous 18 pour une seule vague. Effet de bord : comme toute famille, LivrerSabots sort de « toutes » (une demande « toutes » ne la joue plus). NON GARANTI : l'équilibre est en NOMBRE de sabotages, pas en secondes ; passage_des_cas est une moyenne. Local (machine du Chat, 09-12-2026) : un passage propre 347 s — une tranche n'a jamais été rejouée en entier localement. Union des tranches = tous les sabotages, sans doublon : tests/EPREUVES_DE_DECOUPER_EN_TRANCHES_Mer_09-12-2026.py (D3). Une note peut nommer la famille seule (lot TRANCHES-GÉNÉRIQUES, 09-12-2026) : LIVRER.codes_a_jouer, la seule lecture des notes, la déplie en ses N tranches par FABRIQUER_LE_CIRCUIT_PUBLIC.deplier_les_familles, et refuse une note qui n'en nomme qu'une partie (« FAMILLE INCOMPLÈTE ») — mais l'installeur de main d'avant ce lot ne déplie pas : y nommer les tranches une par une — 09-12-2026, fusion de main dans travail-file-integration : S passe à 117 (sabotages de main et de la branche réunis), 9 tranches donnaient 36 + (1 + ⌈117 ÷ 9⌉) × 73,3 = 1062 s > 900 s (D4 rouge) ; N = 12 donne 36 + (1 + 10) × 73,3 = 842 s. 12 + 6 = 18 places : la vague unique avec GrilleR505Sabot touche la limite du réservoir — à vérifier au premier passage."
   },
   "ContratNuit": {
@@ -816,7 +980,7 @@
     "{copie}"
    ],
    "pourquoi": "superviseur R-759 du 25-11-2026 (travail-lanceur, après le RELU Cowork de 15h57) : régression de l'option « --essai-sans-regard » (A-863, A-865 à A-867) après la fermeture de L-11, qui change programmes/CONTRATS_DES_FICHIERS.py et la garde de famille de programmes/VERIFIER_LA_CHAINE.py ; les cas E-ancre, E1 à E11, A1 à A6-bis, sans « --saboter » (ses sabotages visent l'option d'essai, que cette livraison ne change pas) ; lit le témoin des vingt ans et passe par le juge complet ; durée non mesurée : elle se lira dans RESULTAT.json (duree_secondes) du premier passage"
-    },
+  },
   "EnvoiEpreuves": {
    "chemin": "tests/EPREUVES_ENVOYER_LES_EPREUVES_SUR_GITHUB_Jeu_26-11-2026.py",
    "arguments": [
@@ -848,9 +1012,28 @@
    ],
    "pourquoi": "variante « --saboter » de PublicationAuto : chaque sabotage de l'épreuve doit faire rougir sa propriété (R-731). Jouée jusqu'ici par tranches sur la machine du Chat (note de la branche, tour 6) ; durée entière NON MESURÉE ici, d'où GitHub"
   },
-  "Alimenter": {"chemin": "tests/EPREUVES_D_ALIMENTER_GITHUB_Sam_28-11-2026.py", "arguments": ["{copie}"], "pourquoi": "lot ALIMENTER du plan R505 (A-1132, A-1134 ; décision de Jean-Luc du 29-11-2026 à 13h53, « 1 » : produire les preuves demandées par le RELU de Cowork) : les 22 épreuves de programmes/ALIMENTER_GITHUB.py (8 s sur la machine du Chat le 29-11-2026) ; les 13 sabotages se jouent par AlimenterSabots"},
-  "AlimenterSabots": {"chemin": "tests/EPREUVES_D_ALIMENTER_GITHUB_Sam_28-11-2026.py", "arguments": ["{copie}", "--sabotages"], "pourquoi": "même décision : les 13 sabotages (environ 2 min sur la machine du Chat le 29-11-2026)"},
-  "LargeurCircuits": {"chemin": "tests/EPREUVES_DE_LA_LARGEUR_DES_CIRCUITS_Mar_17-11-2026.py", "arguments": ["{copie}"], "pourquoi": "même décision : la largeur des circuits publics avec la famille « peut attendre » de alimenter_github.yml (2 s sur la machine du Chat le 29-11-2026)"},
+  "Alimenter": {
+   "chemin": "tests/EPREUVES_D_ALIMENTER_GITHUB_Sam_28-11-2026.py",
+   "arguments": [
+    "{copie}"
+   ],
+   "pourquoi": "lot ALIMENTER du plan R505 (A-1132, A-1134 ; décision de Jean-Luc du 29-11-2026 à 13h53, « 1 » : produire les preuves demandées par le RELU de Cowork) : les 22 épreuves de programmes/ALIMENTER_GITHUB.py (8 s sur la machine du Chat le 29-11-2026) ; les 13 sabotages se jouent par AlimenterSabots"
+  },
+  "AlimenterSabots": {
+   "chemin": "tests/EPREUVES_D_ALIMENTER_GITHUB_Sam_28-11-2026.py",
+   "arguments": [
+    "{copie}",
+    "--sabotages"
+   ],
+   "pourquoi": "même décision : les 13 sabotages (environ 2 min sur la machine du Chat le 29-11-2026)"
+  },
+  "LargeurCircuits": {
+   "chemin": "tests/EPREUVES_DE_LA_LARGEUR_DES_CIRCUITS_Mar_17-11-2026.py",
+   "arguments": [
+    "{copie}"
+   ],
+   "pourquoi": "même décision : la largeur des circuits publics avec la famille « peut attendre » de alimenter_github.yml (2 s sur la machine du Chat le 29-11-2026)"
+  },
   "Banc": {
    "chemin": "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
    "arguments": [
@@ -864,31 +1047,308 @@
    "tranches": 4,
    "pourquoi": "étape B1 du plan R505 (02-12-2026) : banc des stratégies SIMULÉES (A-1094 ; comparaisons d'A-1095, A-1093, A-1137, A-1081 ; rendez-vous A-1126), famille de 4 tranches (BancT0 à BancT3) de 80 idées fictives chacune sur 320 (16 versions par idée, marché fictif, aucun cours réel) ; durée locale mesurée : 42 à 90 s par idée (02-12-2026), soit environ 1 h à 2 h par tranche ; la sortie (lignes « IDEE {json} ») s'assemble par « BANC_DES_STRATEGIES_SIMULEES.py --assembler » en tableau pour le rendez-vous RDV2 ; LOT E4-2 (05-12-2026, A-1301, A-1305, superviseur R-759 §3.4) : « --idees-e42=96 » ajoute 96 idées des cases d'E4-2 (32 « sans talent, forte dérive » à 0,12 par an, 64 « achats groupés » : θ = 0 et 0,20, dérive 0 et 0,06 ; graines GRAINE_E4_2, les 320 idées de base inchangées), soit 24 de plus par tranche ; chaque idée porte la colonne « aucun » et le contrôle 1 en vigueur (A-1239) ; les sorties servent à « --fixer-la-largeur » (local). Durée calculée : 104 idées × 90 s (la plus longue mesure locale par idée) = 9 360 s = 156 min par tranche au plus, sous DUREE_D_UNE_EPREUVE_LONGUE (330 min) ; aucune entrée ajoutée : la table reste à 78 (EPREUVES_AU_PLUS)"
   },
-  "ShB1": {"chemin": "tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py", "arguments": ["{copie}", "--reproduire-b1", "--tranche", "{k}", "{n}"], "tranches": 6, "pourquoi": "lot SHARPE du plan R505 (A-1152, Jean-Luc 02-12-2026 13h43 : Sharpe dégonflé à la façon des auteurs, N = nombre de groupes) : reproduction AU BIT PRÈS, par le calcul unique (MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes), du calcul « à la façon des auteurs » que fait le banc (celui de « n_auteurs », sondé avant que le calcul A-1239 le réécrase ; A-1395, 11-12-2026), et de l'état publié par B1 dans sa colonne historique, sur les 134 idées de B1 où au moins une version est jugée. FAMILLE DE 6 TRANCHES (ShB1T0 à ShB1T5 ; A-1378, action A3, décision de Jean-Luc du 12-12-2026 à 13h42 : « OK pour la voix 2 ») : la tranche k joue les idées de rang m tel que m mod 6 = k (BANC_DES_STRATEGIES_SIMULEES.tranche_des_idees, option « --reproduire-b1 --tranche k n » de l'épreuve), soit 20, 24, 23, 19, 22 et 26 idées jugées. POURQUOI DÉCOUPER — durée MESURÉE : d'un tenant, coupée au passage GitHub 48911004157 après 19 136 s (code 124) avec 90 idées sur 134 vérifiées, toutes vertes, soit environ 212 s par idée ; les 90 premières idées avaient coûté 3 799 s au banc B1 du 02-12-2026 (somme des « duree_s » de etudes/R505_V2/preuves/B1/T*.txt), d'où un facteur 19 136 / 3 799 = 5,04 ; les 134 idées d'un tenant : 5 570 s × 5,04 ≈ 28 060 s, au-delà des 6 h d'une tâche GitHub (DUREE_D_UNE_EPREUVE_LONGUE, 330 min = 19 800 s). L'ancienne durée attendue (5 570 s, la seule durée du banc B1) ne comptait ni le regroupement par ONC (réunion 3, 02-12-2026), ni les ajouts au banc depuis. Durée estimée par tranche (durées B1 de ses idées × 5,04) : 4 956, 3 941, 5 907, 3 244, 5 678 et 4 331 s ; la plus longue, ShB1T2, environ 5 900 s (98 min), sous les 330 min. Union des 6 tranches = les 134 idées, sans doublon : tests/EPREUVES_DES_TRANCHES_DE_SHB1_Sam_12-12-2026.py"},
-  "Banc2": {"chemin": "programmes/BANC_DES_STRATEGIES_SIMULEES.py", "arguments": ["{copie}", "--tranche", "{k}", "{n}", "--idees=240", "--banc=B2"], "tranches": 4, "pourquoi": "lot B2 du plan R505 (02-12-2026, Jean-Luc à 15h04 : « Pour choisir entre les deux, il faut que les deux étaient bien testés ») : banc des stratégies SIMULÉES à PLUSIEURS groupes par idée (2 à 6 familles qui diffèrent vraiment, 16 versions par famille, marché fictif de 40 valeurs, aucun cours réel), pour comparer le Sharpe dégonflé des auteurs (N = nombre de groupes) et le calcul A (A-1095, A-1152, A-1094) ; 4 tranches (Banc2T0 à Banc2T3) de 60 idées sur 240 ; durée locale mesurée : 90 à 116 s pour une idée de 64 à 96 versions (02-12-2026, deux calculs en parallèle), soit environ 1 h 30 à 2 h par tranche"},
-  "Tricheurs": {"chemin": "programmes/BANC_DES_TRICHEURS.py", "arguments": ["{copie}", "--tranche", "{k}", "{n}", "--candidats=3600"], "tranches": 24, "pourquoi": "A-1379 ③ (Jean-Luc, 10-12-2026 17h50, « 1 ») : banc des TRICHEURS, idées SANS talent (θ = 0) du monde B2 qui ARRIVENT au juge, pour mesurer combien le Sharpe dégonflé publié et le calcul A en valident à la PBO du REGISTRE ; levier : sélection sur les seuls 70 % (crible p70 < 1/N, `p70_des_versions_b2`, ni jour au hasard ni 30 %), puis jeu entier du banc B2 des seuls candidats qui passent, confronté au crible à chaque idée ; 3 600 candidats en 24 tranches de 150 (dérives 0 et 0,06 alternées dans chaque tranche) ; durée estimée (crible 4,9 à 8,5 s en local sur 4 candidats le 10-12-2026, idée B2 sans talent arrivée au juge 44 à 158 s sur GitHub au passage 48552888854, taux d'arrivée 8 sur 96 ce jour-là) : 150 × 8,5 s + 13 × 158 s ≈ 3 330 s, soit environ 56 min par tranche, sous DUREE_D_UNE_EPREUVE_LONGUE (330 min) ; les sorties s'assemblent à la main par « BANC_DES_TRICHEURS.py --assembler » ; une entrée de plus : EPREUVES_AU_PLUS 86 → 87 (A-1363)"},
-  "E1": {"chemin": "tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py", "arguments": ["{copie}", "--famille-des-centaines", "{k}", "{n}"], "tranches": 18, "pourquoi": "étape E1 du plan R505 (A-923, A-1077, A-1144 ; Jean-Luc, 02-12-2026 à 19h46 : « trouve le moyen d'optimiser, de paralléliser, d'utiliser GitHub comme tu veux, mais on avance là et on livre ») : FAMILLE de 18 tranches (E1T0 à E1T17, A-888 : 18 places) de l'épreuve par propriétés de toute la chaîne sur des centaines de stratégies FACTICES (« --famille-des-centaines {k} {n} » : `famille_des_centaines(18)` du programme) — E1T0 à E1T8 jouent chacune la k-ième part des 210 fiches conformes tirées et des mutées, E1T9 à E1T17 chacune la k-ième part des 42 sabotages ; durée estimée par tranche 8 à 10 min (mesuré sur GitHub au passage 46802096403 : environ 70 s plus 15 à 18 s par fiche, 80 s par passage de sabotage) ; le bilan d'E1 se fait par « --rassembler » sur les 18 SORTIE.txt, qui exige chaque fiche et chaque sabotage UNE fois (épreuve tests/EPREUVES_DE_LA_REUNION_DES_TRANCHES_E1_Mer_02-12-2026.py)"},
-  "MoulCompo": {"chemin": "tests/EPREUVES_DE_LA_MOULINETTE_SUR_LA_COMPOSITION_DU_JOUR_Mer_02-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "réunion 3 du plan R505 (décision du Chat du 02-12-2026 à 21h33, A-1160 : la seule entrée ajoutée, la plus importante pour le passage d'IND-001) : la moulinette joue l'univers « COMPOSITION DU JOUR » (lot UNIVERS2, A-780, A-1167) — six cas Z0 et leurs sabotages, chacun dans une racine et un processus neufs ; environ 8 min en local avec ses sabotages (mesure d'UNIVERS2), donc sur GitHub (A-835, A-992)"},
-  "MoulIND001": {"chemin": "programmes/DECOUPER_LA_MOULINETTE.py", "arguments": ["tranche", "{copie}", "IND-001-RETEST", "E01", "{k}", "{n}"], "tranches": 47, "pourquoi": "étape M1 du plan R505 (A-1155, A-1161, A-1163, A-1171) : moulinette d'IND-001-RETEST sur les 70 % des 20 ans (frontière 2018-10-15), FAMILLE de 47 tranches (MoulIND001T0 à MoulIND001T46 ; 47 tranches de 68 versions sur les 3 150, 3 vagues sur les 18 places d'A-888) ; DÉCOUPAGE 47 (réunion 10, superviseur R-759 REU10 §6, 05-12-2026) : au passage GitHub 47487732262 (18 tranches de 175 versions), T1 et T2 vertes en 1 409 s et 1 238 s, 10 tranches sur 13 coupées à 1 441 s (délai de JOUER 1 440 s) ; coût par version d'une tranche verte < (1 440 − 23,4) / 175 = 8,09 s, d'une coupée > 8,09 s (23,4 s : partie fixe mesurée par DECOUPER_LA_MOULINETTE chronometrer) ; planifier(3150, 23.4, 8.09, 576, 18, 67) → 68 versions par tranche, 47 tranches, 3 vagues, 1 922 s au mur, 29 732 s machine (budget 576 s = délai ÷ 2,5, règle du SUPERVISEUR_E4_2 §3.6) ; une tranche de 68 ne tombe que si son coût dépasse (1 440 − 23,4) / 68 = 20,8 s par version, 2,57 fois la borne ; attendre d'autres tranches de 18 ne change rien (le maximum des vertes est toujours sous la borne des coupées). NON GARANTI : 10 coupées sur 13 disent que le coût moyen dépasse 8,09 s, sans dire de combien, et JOUER_LES_VERSIONS.tranche découpe en blocs CONTIGUS (la plus lourde peut dépasser la moyenne). RÈGLE DE REPLI ÉCRITE D'AVANCE : si au moins une des 47 tranches est coupée, son coût dépasse 20,8 s par version et le plan suivant se fait sur 20,8 s, soit 122 tranches (26 versions par tranche, 7 vagues, environ 74 min au mur) — ou une épreuve de chronométrage de la vraie fiche sur GitHub ; le délai de 1 440 s ne se touche pas sans décision de Jean-Luc. Les blocs du découpage 18 ne se réutilisent pas (rassembler refuse un autre découpage) : la famille se joue SEULE dans son passage ; chaque tranche fait preparer, decliner puis « jouer k N » par l'enchaîneur (JOUER borné par ENCHAINER_LA_MOULINETTE.DELAI_DE_JOUER) et écrit un BLOC DE TRANCHE dans SORTIE.txt ; le centre les reçoit par « DECOUPER_LA_MOULINETTE.py rassembler » ; aucun regard sur les 30 %"},
-  "RepetitionGenerale": {"chemin": "tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "répétition générale d'A-1077 (A-923, A-1201, 03-12-2026) : une stratégie témoin FACTICE, de résultat connu d'avance, parcourt tout le chemin — déclaration de la mère, moulinette (déclinaison, jeu, tri), déclarations des versions (T1, A-1199), J1PREP sur main d'un dépôt jetable (A-1200), juger_une_fiche avec le regard unique — puis la frontière autre (E7) et le figé changé (E8) refusés avant tout regard, puis 14 sabotages, un au moins par étape ; cours, indice et types de marché fabriqués 2024-2025, jamais 2000-2023 ni l'indice réel ; verdict fixé d'avance (essai-m1-fusion2, 03-12-2026)"},
-  "ProuverLesLignes": {"chemin": "programmes/PROUVER_LES_LIGNES_BRANCHEES.py", "arguments": ["--racine", "{copie}", "--imprimer-le-recu"], "pourquoi": "réunion M1 du plan R505 (03-12-2026 ; A-1229, A-1230 ; M1FUS13_POUR_SUPERVISEUR.md §7, A-1120 : pas de nouveau circuit) : le prouveur des lignes BRANCHÉES de la grille R-505 v2 sur TOUTES les lignes ; il imprime son reçu entre CONTRATS.MARQUES_DU_RECU_IMPRIME, que « --extraire-le-recu <SORTIE.txt> » réécrit au dépôt privé après rapatriement. Depuis A-1230 le prouveur est une ALARME (la porte refuse ses REFUSÉES, il ne suffit jamais seul à ouvrir). Code de sortie 1 attendu tant qu'une ligne n'est pas PROUVÉE (2 REFUSÉES connues : E3-GLISSEMENT, E3-QUAND-JOUER). 2 min 24 s sur la machine du Chat (03-12-2026, 56 lignes, 4 jeux en parallèle).", "code_1_tolere_si_la_sortie_porte": "^BILAN : \\d+ ligne\\(s\\) éprouvée\\(s\\) · \\d*[1-9]\\d* PROUVÉE\\(S\\) · 0 REFUSÉE\\(S\\) · \\d+ NON ÉPROUVÉE\\(S\\) — portée TOUTES · 0 EN PANNE$", "pourquoi_de_la_tolerance": "décision de Jean-Luc du 07-12-2026 à 18h52 (« 2 ») : le code 1 de ce prouveur mêle REFUSÉE et NON ÉPROUVÉE ; tant que des lignes restent NON ÉPROUVÉES (A-1348) il rend 1 même sans rien refuser ; INSTALLER (code_1_tolere) l'accepte SEULEMENT si sa SORTIE.txt porte un BILAN « 0 REFUSÉE(S) » sur la portée TOUTES. RELU de Cowork du 09-12-2026 : G-10 → le bilan doit dire « 0 EN PANNE » (aucun cas qui n'a pas pu se jouer) et au moins une PROUVÉE ; G-11 → seule la DERNIÈRE ligne commençant par « BILAN : » est jugée.", "code_1_tolere_ligne_jugee": "BILAN : "},
-  "GrilleR505Sabot": {"chemin": "tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py", "arguments": ["{copie}", "--loi-en-attente", "--saboter", "--tranche", "{k}", "{n}"], "tranches": 6, "pourquoi": "réunion M1 du plan R505 (03-12-2026 ; E1 du superviseur R-759 de fusion13 : « --saboter complet sur GitHub ») : les cas de la grille puis ses 29 sabotages du contrôleur, loi et BACKLOG = copies datées EN_ATTENTE_D_I1 que nomme le contrat (option --loi-en-attente ; avant l'installation I1). Environ 10 min sur la machine du Chat (non joué en entier localement ; un par un : 5 à 50 s chacun). — FAMILLE DE 6 TRANCHES (lot TRANCHES-GRILLE, 09-12-2026 ; GrilleR505SabotT0 à GrilleR505SabotT5) : d'un tenant, environ 2 h 40 sur GitHub (mesure rapportée par le Chat), parce que chaque sabotage rejoue tous les cas ; un passage des cas (le témoin) mesuré à 245 s sur la machine du Chat le 09-12-2026, soit 30 passages × 245 s = 7 350 s d'un tenant en local. Chaque tranche joue le témoin puis les sabotages de rang i tels que i mod 6 = k (programmes/DECOUPER_EN_TRANCHES.py, la seule découpe du dépôt depuis le lot TRANCHES-GÉNÉRIQUES du 09-12-2026 ; sabotages_de_la_tranche de l'épreuve en est le même objet) : 29 sabotages → 5,5,5,5,5,4, soit 6 passages au plus, 6 × 245 = 1 470 s en local, environ 6 × 320 = 1 920 s (32 min) sur GitHub (320 s = 2 h 40 ÷ 30 passages, estimé). Union des tranches = tous les sabotages, sans doublon : tests/EPREUVES_DES_TRANCHES_DE_LA_GRILLE_Mer_09-12-2026.py. Une note peut nommer la famille seule (lot TRANCHES-GÉNÉRIQUES, 09-12-2026) : LIVRER.codes_a_jouer, la seule lecture des notes, la déplie en ses N tranches par FABRIQUER_LE_CIRCUIT_PUBLIC.deplier_les_familles, et refuse une note qui n'en nomme qu'une partie (« FAMILLE INCOMPLÈTE »)"},
-  "LotM": {"chemin": "tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py", "arguments": ["{copie}", "--long"], "pourquoi": "lot M du plan R505 (03-12-2026, A-1220, A-1222, A-1225, A-1099, A-1221) : cas M1 à M8 et 18 sabotages, dont M7 (le vrai JOUER, fiche d'essai ESSAI-C5-2000-2026 sur les 20 ans, A-853) et M8 (témoin refait sur 3 versions de C5E10-OBS-V1, 2024-2025) ; environ 2 min 30 mesurées en local (les cas courts 3 s, M7 23 s, M8 16 s, chaque sabotage long autant)"},
-  "TemoinC5E10": {"chemin": "programmes/REFAIRE_LE_TEMOIN_DES_RESULTATS.py", "arguments": ["{copie}", "COMBINATOIRE_C5E10-OBS-V1_E01.csv", "--dater"], "pourquoi": "réunion 3 (A-1235, A-1239 ; R-713) : « --dater » écrit aussi le témoin refait sous un nom DATÉ, à côté de l'ancien, et l'imprime — l'ancien n'est jamais remplacé ; plus de 2 minutes en local (coupé à 120 s, mesuré le 03-12-2026). A-1221 (lot D) : le témoin des résultats de la moulinette de C5E10-OBS-V1 est à refaire avec les dividendes ; à jouer sur la branche qui porte les lots D ET M ; les 2 695 versions rejouées SANS témoin à côté sur le fichier de cours de l'ancien témoin, le fichier refait imprimé entre « === DÉBUT DU TÉMOIN REFAIT === » et « === FIN DU TÉMOIN REFAIT === » avec le compte des versions qui changent ; environ 3 à 4 min (mesure locale du 03-12-2026 : 20 s + 0,06 s par version) ; RIEN n'est remplacé : le nouveau témoin se fige sur décision de Jean-Luc"},
-  "A4": {"chemin": "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py", "arguments": ["{copie}"], "pourquoi": "A4 (A-1291, décision de Jean-Luc du 05-12-2026 vers 00h10 ; superviseur R-759 du 05-12-2026 à 00h32, DE FOND, corrections C1 à C4) : la ligne E3-SIGNAL-SANS-AVENIR de la grille R-505 v2 — à chaque jour de signal des 20 ans (fiche d'essai ESSAI-C5-2000-2026 en mémoire, 6 valeurs, 494 jours), trois avenirs fabriqués (BAS, HAUT, PLAT), le même achat ; à chaque jour tenu, la même vente, gain compris le jour de la sortie ; à chaque jour de la période de la loi (dates_eprouvees, 4 860 jours), la même décision du signal (réparations C9-40 et C9-42 du 05-12-2026, A-1309). Jamais jouée en entier en local (A-1268) ; durée déclarée au délai de « tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py » (1 500 s, calcul écrit là)."},
-  "A4Sabot": {"chemin": "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "A4 puis ses seize sabotages (M1 à M9, V1, V2 ; N1, N1b, N3, N3b, N7 du 05-12-2026), arrêt au premier écart ; même décision ; durée déclarée au délai de « tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py --saboter » (4 200 s, calcul écrit là)."},
-  "HarnaisTriVide": {"chemin": "tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py", "arguments": ["{copie}", "--bout-en-bout", "--centaines=1", "--harnais-victime-au-tri-vide", "--saboter"], "pourquoi": "A-1317 (décision de Jean-Luc du 05-12-2026 à 09h57, réponse « 1 » : la table passe de 80 à 82 pour les deux contrôles de la réunion 10, essai-reu10 51f7be77d) ; harnais « victime au tri vide » du superviseur R-759 de la réunion 10 (§3-5) : la victime (la seule fiche conforme tirée, « --centaines=1 ») reçoit le signal « jamais » dans une COPIE du plan, et seuls S-CENT6 (juge retiré pour la victime) et S-CENT14 (détecteur retiré) sont joués ; ATTENDU S-CENT6 NON PROBANT et S-CENT14 MORD, code 0 si les deux tiennent, 1 sinon — un sabotage qui vise une stratégie dont le tri est vide doit être déclaré « NON PROBANT ». Jamais joué en entier en local (A-1268, plus de 2 minutes). Durée : mesure du passage sans harnais de la même victime (« --bout-en-bout --centaines=1 », PROP-C000) 57 s sur la machine de l'agent de la réunion 10 (preuves REU10_REPARE §1) ; le harnais joue ce passage puis deux sabotages de même longueur, soit 3 × 57 = 171 s (≈ 3 min, estimation de la même note) ; règle du relecteur E1 du 12-11-2026 (M-2) : × 4, + 25 % = 855 s, arrondi au multiple de 300 s supérieur : 900 s déclarées."},
-  "TriNomInstable": {"chemin": "tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py", "arguments": ["{copie}", "--epreuve-du-nom-instable"], "pourquoi": "A-1317 (décision de Jean-Luc du 05-12-2026 à 09h57, réponse « 1 » : la table passe de 80 à 82 pour les deux contrôles de la réunion 10, essai-reu10 51f7be77d) ; épreuve du nom instable (réunion 10 du plan R505, §4) : les cas de J10 sans sabotage, puis le harnais S22 (les valeurs de J10 remises dans son nom) doit rendre le verdict « NOM INSTABLE » — les noms des cas du Tri doivent rester stables d'un passage à l'autre. Durée mesurée le 05-12-2026 sur une copie neuve de 4a9798e16 (git archive), machine de l'agent : 65,2 s, code 0, « ÉPREUVE DU NOM INSTABLE : TENUE » ; règle du relecteur E1 du 12-11-2026 (M-2) : 65,2 × 4 × 1,25 = 326 s, arrondi au multiple de 300 s supérieur : 600 s déclarées."},
-  "VenteReglableSabot": {"chemin": "tests/EPREUVES_DE_LA_VENTE_REGLABLE_Mer_11-11-2026.py", "arguments": ["{copie}", "--saboter", "--saboter-la-correction"], "pourquoi": "décision de Jean-Luc du 05-12-2026 à 12h34, réponse 1 : sabotages des quatre réparations prouvés sur GitHub dans le même passage ; jumelle de VenteReglable (lot M1) : sous « --saboter-la-correction » (qui l'emporte sur « --saboter »), Z0 seul, W13 rejoue la vraie C5E10-OBS-V1 au lieu de l'idée fabriquée W13-VENTE-REGLABLE ; ATTENDU : W13 seule rouge, par la garde C9a de TRIER (« on ne peut pas vérifier qu'il rejoue leurs versions »), ligne « SABOTAGE DE LA CORRECTION : MORD », code 0 ; 1 sinon. Durée : Z0 mesuré 9,7 s en local le 05-12-2026 (machine de l'agent M1)."},
-  "ChaineC5Sabot": {"chemin": "tests/CHAINE_C5_MOULINETTE_SUR_COPIE_Jeu_19-11-2026.py", "arguments": ["{copie}", "--saboter-la-correction"], "pourquoi": "décision de Jean-Luc du 05-12-2026 à 12h34, réponse 1 : sabotages des quatre réparations prouvés sur GitHub dans le même passage ; jumelle de ChaineC5 (lot M1, point ①) : d'un tenant, l'ancien geste du tri vide (code 0, puis ④ sans version choisie) ; ATTENDU, si le tri est vide : ni le code 3 de l'arrêt motivé ni le bilan, ligne « SABOTAGE DE LA CORRECTION : MORD », code 0 ; « NON PROBANT », code 1, si le tri retient une version. Durée non mesurée (la chaîne d'un tenant, ~10 min jusqu'au tri)."},
-  "MoulinetteSabot": {"chemin": "tests/EPREUVES_DE_LA_MOULINETTE_Mar_20-10-2026.py", "arguments": ["{copie}", "--saboter-la-correction"], "pourquoi": "décision de Jean-Luc du 05-12-2026 à 12h34, réponse 1 : sabotages des quatre réparations prouvés sur GitHub dans le même passage ; jumelle de Moulinette (lot M1) : la famille cas_jouer_dedans seule, avec l'ancien cas « période différente pour une version » sur le faux juge (cassé par dda81d236, E4-2) ; ATTENDU : ce cas en ÉCHEC, ligne « SABOTAGE DE LA CORRECTION : MORD », code 0 ; 1 sinon. Durée non mesurée (une famille par import, sans rejeu complet)."},
-  "SoirSansLigne": {"chemin": "tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "A-1372 causes 4 et 5, A-1374 (10-12-2026) : le soir suit une stratégie neuve sans ligne de code ajoutée pour elle (univers « COMPOSITION DU JOUR », repère du soir calculé une fois à la déclaration datée et lu tel quel) et la garde tient, le repère ne glisse pas ; ATTENDU : quinze « OK », seize « MORD », « VERDICT : TOUT TIENT », code 0 ; 1 sinon. Aucune histoire git lue : D2 et K1-K3 lisent deux témoins figés sous temoins/ (passage 48555721947 rouge sur « git show »). 144 s mesurées sur une copie SANS .git, machine du Chat."},
-  "ExamenFinal": {"chemin": "tests/EPREUVES_DE_L_EXAMEN_FINAL_Jeu_10-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "A-1375 (décision de Jean-Luc du 10-12-2026 à 13h01 : l'examen final suit l'entraînement) et superviseur R-759 du 10-12-2026 sur 4b7de7e17 (points 2 et 3) : l'étape ⑤ « verdict » de l'enchaîneur — après ④ seulement, une seule fois, issue d'une exception de la porte, chaîne entraînée sans examen signalée au radar ; 11 cas, 13 sabotages ; environ 1 min sur la machine de l'agent le 10-12-2026"},
-  "PorteSansStop": {"chemin": "tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "causes 6, 7 et 8 du test d'arrivée (A-1372), A-1375 et A-1376 (10-12-2026) : la porte R-505 prépare avant le regard tout ce que lit le jeu (réglages « sans stop », cours de la chaîne, univers composition du jour, garde M), filet après le regard et notes d'issue ; 15 cas, 18 sabotages ; environ 1 min sur la machine de l'agent le 10-12-2026 (P9 lit 27 Mo de cours)"},
-  "TestDArrivee": {"chemin": "tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py", "arguments": ["{copie}"], "pourquoi": "LE TEST D'ARRIVÉE (A-1372, décision de Jean-Luc du 10-12-2026 à 09h32) joué AUTOMATIQUEMENT sur GitHub à chaque envoi de la branche d'intégration travail-objectif (A-1378, décision de Jean-Luc du 10-12-2026 à 17h36 : « 1 » à « je mets en place les points 1 et 2 ? ») : une stratégie factice neuve, déclarée par sa seule fiche, de l'entrée au verdict du juge puis au soir, sans code ajouté pour elle ; sa sortie est LA liste des manques. Passes 1 et DERRIÈRE, deux fiches (COMPO et FIXE) ; environ 50 min sur la machine du Chat (2 processeurs chargés, 10-12-2026, 1 743 s pour la passe 1 seule), dont JOUER de la fiche COMPO ≈ 1 340 s : une seule machine suffit (DUREE_D_UNE_EPREUVE_LONGUE du fabricant, 330 min), aucune tranche. Code 0 ARRIVÉ · 1 PAS ARRIVÉ (une INFORMATION : la liste des manques, tolérée par INSTALLER.code_1_tolere ci-dessous) · 2 NON JUGÉ (une PANNE du test, jamais tolérée).", "code_1_tolere_si_la_sortie_porte": "^VERDICT : PAS ARRIVÉ — [1-9]\\d* manque\\(s\\)$", "pourquoi_de_la_tolerance": "A-1378 (Jean-Luc, 10-12-2026 17h36) : le test reste honnête — « PAS ARRIVÉ » tant qu'il y a des manques — mais ce verdict est une INFORMATION, pas une panne : il ne doit pas bloquer l'installation des autres travaux. Seule la DERNIÈRE ligne non vide de la sortie est jugée (INSTALLER.code_1_tolere) : elle doit être exactement le verdict PAS ARRIVÉ avec au moins un manque ; un NON JUGÉ (code 2), une coupure au délai (124) ou une trace après le verdict refusent.", "code_1_tolere_ligne_jugee": "VERDICT : "},
-  "J1prepAuto": {"chemin": "tests/EPREUVES_DE_J1PREP_AUTOMATIQUE_Jeu_10-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "A-1377 ③ (décision de Jean-Luc du 10-12-2026 à 17h33 : J1PREP devient automatique, un programme le fait avec ses propres contrôles, Cowork relit ce programme une fois) : programmes/POSER_J1PREP_SUR_MAIN.py — chemin normal posé et poussé, relance sans effet, une seule fois par envoi, écriture hors de J1PREP, registre changé, fiche étrangère, cours changés, relevé absent, ④ inachevé, dépôt en avance, poussée refusée, et le lanceur qui enchaîne J1PREP puis ⑤ ; 12 cas, 12 sabotages ; environ 8 s pour Z0 sur la machine de l'agent le 10-12-2026"},
-  "RepAB": {"chemin": "tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py", "arguments": ["tranche", "{copie}", "{k}", "{n}"], "tranches": 47, "pourquoi": "A-1380 ② (décision de Jean-Luc du 10-12-2026 à 18h44, réponse « 1 » à « Que ferait un expert ? ») : RÉPÉTITION À BLANC du juge à la TAILLE RÉELLE d'IND-001-RETEST (3 150 versions, 7 tp × 15 sl × 6 horizons × 5 « quand jouer ») SANS LIRE UNE SÉANCE DES 30 % : chaque tranche arrête le monde de sa copie avant la frontière lue dans la déclaration (2018-10-15 ; coupure reculée au 2018-05-14 par programme, facteur KERING non mesurable au-delà), y pose la fiche JUMELLE RAB-IND-001-RETEST (même signal, même tableau validé) et joue sa tranche par DECOUPER_LA_MOULINETTE.py tranche sous la GARDE DES LECTURES (crochet d'audit dans chaque processus Python) ; la sortie porte le bloc de tranche et les deux gardes ; le centre les reçoit par « REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py mesurer <racine> 47 <SORTIE.txt>… ». FAMILLE de 47 tranches (RepABT0 à RepABT46), le découpage de MoulIND001 (68 versions au plus par tranche, sous le délai de JOUER de 1 440 s si une version coûte moins de 20,8 s) ; MESURÉ sur la machine de l'agent (2 processeurs) le 10-12-2026 : 1 version en 138 s, 10 versions en 265 s, soit environ 14 s par version et 124 s fixes, donc environ 68 × 14 + 124 ≈ 1 076 s pour une tranche de 68 (non mesuré sur GitHub) ; reprise du 10-12-2026 à 19h42, même machine, par ce programme et sous la garde : tranche 0/315 (10 versions) en 258 s préparation comprise, gardes VERTES, et son bloc REÇU par un centre préparé dans une autre copie (« mesurer … 315 », rassembler code 3 : seules les 314 autres manquent). Les 30 % de la jumelle sont dans les 70 % réels : son pseudo-apprentissage finit au 2012-11-02 (frontière que JOUER calcule lui-même)."},
-  "RepABSabot": {"chemin": "tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "A-1380 ② : épreuves de la répétition à blanc — monde arrêté (P1 à P4, mesurés sur toute la copie), garde des lectures et garde des produits, avec 11 sabotages qui doivent mordre (vrai témoin lu hors de la copie, indice et table d'événements non tronqués posés dans la copie, crochet absent, enfant « python -I », série à la pseudo-frontière, date d'examen dans un produit, aucune série, troncature neutralisée, ligne injectée à la frontière exacte, fichier épargné par la troncature) et leurs témoins (la même ligne à la veille de la frontière : VERT ; rien d'épargné : rien trouvé) ; 59 s et 110 s mesurées sur la machine de l'agent (2 processeurs) le 10-12-2026"},
-  "PortesPremierVerdict": {"chemin": "tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py", "arguments": ["{copie}", "--saboter"], "pourquoi": "A-1371 ① (décision de Jean-Luc du 10-12-2026 à 09h19 : « Oui, évidemment, si c'est l'objectif, vas-y. ») : les deux portes du premier verdict réel, E5-K-CALIBRAGE-VERT (dernier résultat GitHub d'EssaisRessemblance vert sur l'histoire du code jugé, A-1349) et P-BANC (constat daté du banc, des experts et de Cowork, A-1094), branchées sur programmes/PORTES_DU_PREMIER_VERDICT.py et appelées par la porte du juge ; 24 cas (C1 à C10, B1 à B10, W1, W2, P1, J1), 33 sabotages (C10 et S33 ajoutés le 11-12-2026 : aucune raison des portes ne contient le séparateur des raisons du juge, E5G de la répétition générale rouge au passage 48658236985 ; B9, B10, W2 et S27 à S32 ajoutés le 10-12-2026 au soir : points 1 à 3 du superviseur R-759 — borne NaN ou infinie refusée, vraies stratégies jugées et reconnues exigées et affichées sans seuil (A-1381), un seul test d'entrée des chiffres partagé par la porte et l'affichage ; C8, C9, B7 et S14 à S18 ajoutés le 10-12-2026 : réparations du superviseur R-759, racine sous un autre dépôt, arbre modifié, constat futur ou d'heure impossible ; B8, W1 et S19 à S26 le même soir : A-1381, seuil du banc, borne haute de Wilson à 95 % au plus 0,05 sur les bancs ordinaire et tricheurs, une seule fourchette de Wilson numérique) ; avec --saboter, 3 min 39 s mesurées le 10-12-2026 au soir, machine chargée ; sans sabotage, 20 s mesurées sur la machine de l'agent le 10-12-2026 ; avec --saboter, rejouée en entier par l'agent depuis un clone neuf de 7e4e1a244 le 10-12-2026 au soir : 20 cas verts, 26 sabotages qui mordent, 1 min 20 s"}
+  "ShB1": {
+   "chemin": "tests/EPREUVES_DU_SHARPE_DEGONFLE_PAR_GROUPES_Mer_02-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--reproduire-b1",
+    "--tranche",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 6,
+   "pourquoi": "lot SHARPE du plan R505 (A-1152, Jean-Luc 02-12-2026 13h43 : Sharpe dégonflé à la façon des auteurs, N = nombre de groupes) : reproduction AU BIT PRÈS, par le calcul unique (MODULE_SHARPE_DEGONFLE.sharpe_degonfle_par_groupes), du calcul « à la façon des auteurs » que fait le banc (celui de « n_auteurs », sondé avant que le calcul A-1239 le réécrase ; A-1395, 11-12-2026), et de l'état publié par B1 dans sa colonne historique, sur les 134 idées de B1 où au moins une version est jugée. FAMILLE DE 6 TRANCHES (ShB1T0 à ShB1T5 ; A-1378, action A3, décision de Jean-Luc du 12-12-2026 à 13h42 : « OK pour la voix 2 ») : la tranche k joue les idées de rang m tel que m mod 6 = k (BANC_DES_STRATEGIES_SIMULEES.tranche_des_idees, option « --reproduire-b1 --tranche k n » de l'épreuve), soit 20, 24, 23, 19, 22 et 26 idées jugées. POURQUOI DÉCOUPER — durée MESURÉE : d'un tenant, coupée au passage GitHub 48911004157 après 19 136 s (code 124) avec 90 idées sur 134 vérifiées, toutes vertes, soit environ 212 s par idée ; les 90 premières idées avaient coûté 3 799 s au banc B1 du 02-12-2026 (somme des « duree_s » de etudes/R505_V2/preuves/B1/T*.txt), d'où un facteur 19 136 / 3 799 = 5,04 ; les 134 idées d'un tenant : 5 570 s × 5,04 ≈ 28 060 s, au-delà des 6 h d'une tâche GitHub (DUREE_D_UNE_EPREUVE_LONGUE, 330 min = 19 800 s). L'ancienne durée attendue (5 570 s, la seule durée du banc B1) ne comptait ni le regroupement par ONC (réunion 3, 02-12-2026), ni les ajouts au banc depuis. Durée estimée par tranche (durées B1 de ses idées × 5,04) : 4 956, 3 941, 5 907, 3 244, 5 678 et 4 331 s ; la plus longue, ShB1T2, environ 5 900 s (98 min), sous les 330 min. Union des 6 tranches = les 134 idées, sans doublon : tests/EPREUVES_DES_TRANCHES_DE_SHB1_Sam_12-12-2026.py"
+  },
+  "Banc2": {
+   "chemin": "programmes/BANC_DES_STRATEGIES_SIMULEES.py",
+   "arguments": [
+    "{copie}",
+    "--tranche",
+    "{k}",
+    "{n}",
+    "--idees=240",
+    "--banc=B2"
+   ],
+   "tranches": 4,
+   "pourquoi": "lot B2 du plan R505 (02-12-2026, Jean-Luc à 15h04 : « Pour choisir entre les deux, il faut que les deux étaient bien testés ») : banc des stratégies SIMULÉES à PLUSIEURS groupes par idée (2 à 6 familles qui diffèrent vraiment, 16 versions par famille, marché fictif de 40 valeurs, aucun cours réel), pour comparer le Sharpe dégonflé des auteurs (N = nombre de groupes) et le calcul A (A-1095, A-1152, A-1094) ; 4 tranches (Banc2T0 à Banc2T3) de 60 idées sur 240 ; durée locale mesurée : 90 à 116 s pour une idée de 64 à 96 versions (02-12-2026, deux calculs en parallèle), soit environ 1 h 30 à 2 h par tranche"
+  },
+  "Tricheurs": {
+   "chemin": "programmes/BANC_DES_TRICHEURS.py",
+   "arguments": [
+    "{copie}",
+    "--tranche",
+    "{k}",
+    "{n}",
+    "--candidats=3600"
+   ],
+   "tranches": 24,
+   "pourquoi": "A-1379 ③ (Jean-Luc, 10-12-2026 17h50, « 1 ») : banc des TRICHEURS, idées SANS talent (θ = 0) du monde B2 qui ARRIVENT au juge, pour mesurer combien le Sharpe dégonflé publié et le calcul A en valident à la PBO du REGISTRE ; levier : sélection sur les seuls 70 % (crible p70 < 1/N, `p70_des_versions_b2`, ni jour au hasard ni 30 %), puis jeu entier du banc B2 des seuls candidats qui passent, confronté au crible à chaque idée ; 3 600 candidats en 24 tranches de 150 (dérives 0 et 0,06 alternées dans chaque tranche) ; durée estimée (crible 4,9 à 8,5 s en local sur 4 candidats le 10-12-2026, idée B2 sans talent arrivée au juge 44 à 158 s sur GitHub au passage 48552888854, taux d'arrivée 8 sur 96 ce jour-là) : 150 × 8,5 s + 13 × 158 s ≈ 3 330 s, soit environ 56 min par tranche, sous DUREE_D_UNE_EPREUVE_LONGUE (330 min) ; les sorties s'assemblent à la main par « BANC_DES_TRICHEURS.py --assembler » ; une entrée de plus : EPREUVES_AU_PLUS 86 → 87 (A-1363)"
+  },
+  "E1": {
+   "chemin": "tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py",
+   "arguments": [
+    "{copie}",
+    "--famille-des-centaines",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 18,
+   "pourquoi": "étape E1 du plan R505 (A-923, A-1077, A-1144 ; Jean-Luc, 02-12-2026 à 19h46 : « trouve le moyen d'optimiser, de paralléliser, d'utiliser GitHub comme tu veux, mais on avance là et on livre ») : FAMILLE de 18 tranches (E1T0 à E1T17, A-888 : 18 places) de l'épreuve par propriétés de toute la chaîne sur des centaines de stratégies FACTICES (« --famille-des-centaines {k} {n} » : `famille_des_centaines(18)` du programme) — E1T0 à E1T8 jouent chacune la k-ième part des 210 fiches conformes tirées et des mutées, E1T9 à E1T17 chacune la k-ième part des 42 sabotages ; durée estimée par tranche 8 à 10 min (mesuré sur GitHub au passage 46802096403 : environ 70 s plus 15 à 18 s par fiche, 80 s par passage de sabotage) ; le bilan d'E1 se fait par « --rassembler » sur les 18 SORTIE.txt, qui exige chaque fiche et chaque sabotage UNE fois (épreuve tests/EPREUVES_DE_LA_REUNION_DES_TRANCHES_E1_Mer_02-12-2026.py)"
+  },
+  "MoulCompo": {
+   "chemin": "tests/EPREUVES_DE_LA_MOULINETTE_SUR_LA_COMPOSITION_DU_JOUR_Mer_02-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "réunion 3 du plan R505 (décision du Chat du 02-12-2026 à 21h33, A-1160 : la seule entrée ajoutée, la plus importante pour le passage d'IND-001) : la moulinette joue l'univers « COMPOSITION DU JOUR » (lot UNIVERS2, A-780, A-1167) — six cas Z0 et leurs sabotages, chacun dans une racine et un processus neufs ; environ 8 min en local avec ses sabotages (mesure d'UNIVERS2), donc sur GitHub (A-835, A-992)"
+  },
+  "MoulIND001": {
+   "chemin": "programmes/DECOUPER_LA_MOULINETTE.py",
+   "arguments": [
+    "tranche",
+    "{copie}",
+    "IND-001-RETEST",
+    "E01",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 47,
+   "pourquoi": "étape M1 du plan R505 (A-1155, A-1161, A-1163, A-1171) : moulinette d'IND-001-RETEST sur les 70 % des 20 ans (frontière 2018-10-15), FAMILLE de 47 tranches (MoulIND001T0 à MoulIND001T46 ; 47 tranches de 68 versions sur les 3 150, 3 vagues sur les 18 places d'A-888) ; DÉCOUPAGE 47 (réunion 10, superviseur R-759 REU10 §6, 05-12-2026) : au passage GitHub 47487732262 (18 tranches de 175 versions), T1 et T2 vertes en 1 409 s et 1 238 s, 10 tranches sur 13 coupées à 1 441 s (délai de JOUER 1 440 s) ; coût par version d'une tranche verte < (1 440 − 23,4) / 175 = 8,09 s, d'une coupée > 8,09 s (23,4 s : partie fixe mesurée par DECOUPER_LA_MOULINETTE chronometrer) ; planifier(3150, 23.4, 8.09, 576, 18, 67) → 68 versions par tranche, 47 tranches, 3 vagues, 1 922 s au mur, 29 732 s machine (budget 576 s = délai ÷ 2,5, règle du SUPERVISEUR_E4_2 §3.6) ; une tranche de 68 ne tombe que si son coût dépasse (1 440 − 23,4) / 68 = 20,8 s par version, 2,57 fois la borne ; attendre d'autres tranches de 18 ne change rien (le maximum des vertes est toujours sous la borne des coupées). NON GARANTI : 10 coupées sur 13 disent que le coût moyen dépasse 8,09 s, sans dire de combien, et JOUER_LES_VERSIONS.tranche découpe en blocs CONTIGUS (la plus lourde peut dépasser la moyenne). RÈGLE DE REPLI ÉCRITE D'AVANCE : si au moins une des 47 tranches est coupée, son coût dépasse 20,8 s par version et le plan suivant se fait sur 20,8 s, soit 122 tranches (26 versions par tranche, 7 vagues, environ 74 min au mur) — ou une épreuve de chronométrage de la vraie fiche sur GitHub ; le délai de 1 440 s ne se touche pas sans décision de Jean-Luc. Les blocs du découpage 18 ne se réutilisent pas (rassembler refuse un autre découpage) : la famille se joue SEULE dans son passage ; chaque tranche fait preparer, decliner puis « jouer k N » par l'enchaîneur (JOUER borné par ENCHAINER_LA_MOULINETTE.DELAI_DE_JOUER) et écrit un BLOC DE TRANCHE dans SORTIE.txt ; le centre les reçoit par « DECOUPER_LA_MOULINETTE.py rassembler » ; aucun regard sur les 30 %"
+  },
+  "RepetitionGenerale": {
+   "chemin": "tests/REPETITION_GENERALE_DU_CHEMIN_JUSQU_AU_JUGE_Jeu_03-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "répétition générale d'A-1077 (A-923, A-1201, 03-12-2026) : une stratégie témoin FACTICE, de résultat connu d'avance, parcourt tout le chemin — déclaration de la mère, moulinette (déclinaison, jeu, tri), déclarations des versions (T1, A-1199), J1PREP sur main d'un dépôt jetable (A-1200), juger_une_fiche avec le regard unique — puis la frontière autre (E7) et le figé changé (E8) refusés avant tout regard, puis 14 sabotages, un au moins par étape ; cours, indice et types de marché fabriqués 2024-2025, jamais 2000-2023 ni l'indice réel ; verdict fixé d'avance (essai-m1-fusion2, 03-12-2026)"
+  },
+  "ProuverLesLignes": {
+   "chemin": "programmes/PROUVER_LES_LIGNES_BRANCHEES.py",
+   "arguments": [
+    "--racine",
+    "{copie}",
+    "--imprimer-le-recu"
+   ],
+   "pourquoi": "réunion M1 du plan R505 (03-12-2026 ; A-1229, A-1230 ; M1FUS13_POUR_SUPERVISEUR.md §7, A-1120 : pas de nouveau circuit) : le prouveur des lignes BRANCHÉES de la grille R-505 v2 sur TOUTES les lignes ; il imprime son reçu entre CONTRATS.MARQUES_DU_RECU_IMPRIME, que « --extraire-le-recu <SORTIE.txt> » réécrit au dépôt privé après rapatriement. Depuis A-1230 le prouveur est une ALARME (la porte refuse ses REFUSÉES, il ne suffit jamais seul à ouvrir). Code de sortie 1 attendu tant qu'une ligne n'est pas PROUVÉE (2 REFUSÉES connues : E3-GLISSEMENT, E3-QUAND-JOUER). 2 min 24 s sur la machine du Chat (03-12-2026, 56 lignes, 4 jeux en parallèle).",
+   "code_1_tolere_si_la_sortie_porte": "^BILAN : \\d+ ligne\\(s\\) éprouvée\\(s\\) · \\d*[1-9]\\d* PROUVÉE\\(S\\) · 0 REFUSÉE\\(S\\) · \\d+ NON ÉPROUVÉE\\(S\\) — portée TOUTES · 0 EN PANNE$",
+   "pourquoi_de_la_tolerance": "décision de Jean-Luc du 07-12-2026 à 18h52 (« 2 ») : le code 1 de ce prouveur mêle REFUSÉE et NON ÉPROUVÉE ; tant que des lignes restent NON ÉPROUVÉES (A-1348) il rend 1 même sans rien refuser ; INSTALLER (code_1_tolere) l'accepte SEULEMENT si sa SORTIE.txt porte un BILAN « 0 REFUSÉE(S) » sur la portée TOUTES. RELU de Cowork du 09-12-2026 : G-10 → le bilan doit dire « 0 EN PANNE » (aucun cas qui n'a pas pu se jouer) et au moins une PROUVÉE ; G-11 → seule la DERNIÈRE ligne commençant par « BILAN : » est jugée.",
+   "code_1_tolere_ligne_jugee": "BILAN : "
+  },
+  "GrilleR505Sabot": {
+   "chemin": "tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py",
+   "arguments": [
+    "{copie}",
+    "--loi-en-attente",
+    "--saboter",
+    "--tranche",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 6,
+   "pourquoi": "réunion M1 du plan R505 (03-12-2026 ; E1 du superviseur R-759 de fusion13 : « --saboter complet sur GitHub ») : les cas de la grille puis ses 29 sabotages du contrôleur, loi et BACKLOG = copies datées EN_ATTENTE_D_I1 que nomme le contrat (option --loi-en-attente ; avant l'installation I1). Environ 10 min sur la machine du Chat (non joué en entier localement ; un par un : 5 à 50 s chacun). — FAMILLE DE 6 TRANCHES (lot TRANCHES-GRILLE, 09-12-2026 ; GrilleR505SabotT0 à GrilleR505SabotT5) : d'un tenant, environ 2 h 40 sur GitHub (mesure rapportée par le Chat), parce que chaque sabotage rejoue tous les cas ; un passage des cas (le témoin) mesuré à 245 s sur la machine du Chat le 09-12-2026, soit 30 passages × 245 s = 7 350 s d'un tenant en local. Chaque tranche joue le témoin puis les sabotages de rang i tels que i mod 6 = k (programmes/DECOUPER_EN_TRANCHES.py, la seule découpe du dépôt depuis le lot TRANCHES-GÉNÉRIQUES du 09-12-2026 ; sabotages_de_la_tranche de l'épreuve en est le même objet) : 29 sabotages → 5,5,5,5,5,4, soit 6 passages au plus, 6 × 245 = 1 470 s en local, environ 6 × 320 = 1 920 s (32 min) sur GitHub (320 s = 2 h 40 ÷ 30 passages, estimé). Union des tranches = tous les sabotages, sans doublon : tests/EPREUVES_DES_TRANCHES_DE_LA_GRILLE_Mer_09-12-2026.py. Une note peut nommer la famille seule (lot TRANCHES-GÉNÉRIQUES, 09-12-2026) : LIVRER.codes_a_jouer, la seule lecture des notes, la déplie en ses N tranches par FABRIQUER_LE_CIRCUIT_PUBLIC.deplier_les_familles, et refuse une note qui n'en nomme qu'une partie (« FAMILLE INCOMPLÈTE »)"
+  },
+  "LotM": {
+   "chemin": "tests/EPREUVES_DU_LOT_M_Jeu_03-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--long"
+   ],
+   "pourquoi": "lot M du plan R505 (03-12-2026, A-1220, A-1222, A-1225, A-1099, A-1221) : cas M1 à M8 et 18 sabotages, dont M7 (le vrai JOUER, fiche d'essai ESSAI-C5-2000-2026 sur les 20 ans, A-853) et M8 (témoin refait sur 3 versions de C5E10-OBS-V1, 2024-2025) ; environ 2 min 30 mesurées en local (les cas courts 3 s, M7 23 s, M8 16 s, chaque sabotage long autant)"
+  },
+  "TemoinC5E10": {
+   "chemin": "programmes/REFAIRE_LE_TEMOIN_DES_RESULTATS.py",
+   "arguments": [
+    "{copie}",
+    "COMBINATOIRE_C5E10-OBS-V1_E01.csv",
+    "--dater"
+   ],
+   "pourquoi": "réunion 3 (A-1235, A-1239 ; R-713) : « --dater » écrit aussi le témoin refait sous un nom DATÉ, à côté de l'ancien, et l'imprime — l'ancien n'est jamais remplacé ; plus de 2 minutes en local (coupé à 120 s, mesuré le 03-12-2026). A-1221 (lot D) : le témoin des résultats de la moulinette de C5E10-OBS-V1 est à refaire avec les dividendes ; à jouer sur la branche qui porte les lots D ET M ; les 2 695 versions rejouées SANS témoin à côté sur le fichier de cours de l'ancien témoin, le fichier refait imprimé entre « === DÉBUT DU TÉMOIN REFAIT === » et « === FIN DU TÉMOIN REFAIT === » avec le compte des versions qui changent ; environ 3 à 4 min (mesure locale du 03-12-2026 : 20 s + 0,06 s par version) ; RIEN n'est remplacé : le nouveau témoin se fige sur décision de Jean-Luc"
+  },
+  "A4": {
+   "chemin": "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py",
+   "arguments": [
+    "{copie}"
+   ],
+   "pourquoi": "A4 (A-1291, décision de Jean-Luc du 05-12-2026 vers 00h10 ; superviseur R-759 du 05-12-2026 à 00h32, DE FOND, corrections C1 à C4) : la ligne E3-SIGNAL-SANS-AVENIR de la grille R-505 v2 — à chaque jour de signal des 20 ans (fiche d'essai ESSAI-C5-2000-2026 en mémoire, 6 valeurs, 494 jours), trois avenirs fabriqués (BAS, HAUT, PLAT), le même achat ; à chaque jour tenu, la même vente, gain compris le jour de la sortie ; à chaque jour de la période de la loi (dates_eprouvees, 4 860 jours), la même décision du signal (réparations C9-40 et C9-42 du 05-12-2026, A-1309). Jamais jouée en entier en local (A-1268) ; durée déclarée au délai de « tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py » (1 500 s, calcul écrit là)."
+  },
+  "A4Sabot": {
+   "chemin": "tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "A4 puis ses seize sabotages (M1 à M9, V1, V2 ; N1, N1b, N3, N3b, N7 du 05-12-2026), arrêt au premier écart ; même décision ; durée déclarée au délai de « tests/EPREUVES_DE_L_AVENIR_CACHE_Sam_05-12-2026.py --saboter » (4 200 s, calcul écrit là)."
+  },
+  "HarnaisTriVide": {
+   "chemin": "tests/EPREUVES_PAR_PROPRIETES_DE_LA_CHAINE_Ven_20-11-2026.py",
+   "arguments": [
+    "{copie}",
+    "--bout-en-bout",
+    "--centaines=1",
+    "--harnais-victime-au-tri-vide",
+    "--saboter"
+   ],
+   "pourquoi": "A-1317 (décision de Jean-Luc du 05-12-2026 à 09h57, réponse « 1 » : la table passe de 80 à 82 pour les deux contrôles de la réunion 10, essai-reu10 51f7be77d) ; harnais « victime au tri vide » du superviseur R-759 de la réunion 10 (§3-5) : la victime (la seule fiche conforme tirée, « --centaines=1 ») reçoit le signal « jamais » dans une COPIE du plan, et seuls S-CENT6 (juge retiré pour la victime) et S-CENT14 (détecteur retiré) sont joués ; ATTENDU S-CENT6 NON PROBANT et S-CENT14 MORD, code 0 si les deux tiennent, 1 sinon — un sabotage qui vise une stratégie dont le tri est vide doit être déclaré « NON PROBANT ». Jamais joué en entier en local (A-1268, plus de 2 minutes). Durée : mesure du passage sans harnais de la même victime (« --bout-en-bout --centaines=1 », PROP-C000) 57 s sur la machine de l'agent de la réunion 10 (preuves REU10_REPARE §1) ; le harnais joue ce passage puis deux sabotages de même longueur, soit 3 × 57 = 171 s (≈ 3 min, estimation de la même note) ; règle du relecteur E1 du 12-11-2026 (M-2) : × 4, + 25 % = 855 s, arrondi au multiple de 300 s supérieur : 900 s déclarées."
+  },
+  "TriNomInstable": {
+   "chemin": "tests/EPREUVES_DU_TRI_ET_DE_LA_FIN_CALCULEE_Mer_11-11-2026.py",
+   "arguments": [
+    "{copie}",
+    "--epreuve-du-nom-instable"
+   ],
+   "pourquoi": "A-1317 (décision de Jean-Luc du 05-12-2026 à 09h57, réponse « 1 » : la table passe de 80 à 82 pour les deux contrôles de la réunion 10, essai-reu10 51f7be77d) ; épreuve du nom instable (réunion 10 du plan R505, §4) : les cas de J10 sans sabotage, puis le harnais S22 (les valeurs de J10 remises dans son nom) doit rendre le verdict « NOM INSTABLE » — les noms des cas du Tri doivent rester stables d'un passage à l'autre. Durée mesurée le 05-12-2026 sur une copie neuve de 4a9798e16 (git archive), machine de l'agent : 65,2 s, code 0, « ÉPREUVE DU NOM INSTABLE : TENUE » ; règle du relecteur E1 du 12-11-2026 (M-2) : 65,2 × 4 × 1,25 = 326 s, arrondi au multiple de 300 s supérieur : 600 s déclarées."
+  },
+  "VenteReglableSabot": {
+   "chemin": "tests/EPREUVES_DE_LA_VENTE_REGLABLE_Mer_11-11-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter",
+    "--saboter-la-correction"
+   ],
+   "pourquoi": "décision de Jean-Luc du 05-12-2026 à 12h34, réponse 1 : sabotages des quatre réparations prouvés sur GitHub dans le même passage ; jumelle de VenteReglable (lot M1) : sous « --saboter-la-correction » (qui l'emporte sur « --saboter »), Z0 seul, W13 rejoue la vraie C5E10-OBS-V1 au lieu de l'idée fabriquée W13-VENTE-REGLABLE ; ATTENDU : W13 seule rouge, par la garde C9a de TRIER (« on ne peut pas vérifier qu'il rejoue leurs versions »), ligne « SABOTAGE DE LA CORRECTION : MORD », code 0 ; 1 sinon. Durée : Z0 mesuré 9,7 s en local le 05-12-2026 (machine de l'agent M1)."
+  },
+  "ChaineC5Sabot": {
+   "chemin": "tests/CHAINE_C5_MOULINETTE_SUR_COPIE_Jeu_19-11-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter-la-correction"
+   ],
+   "pourquoi": "décision de Jean-Luc du 05-12-2026 à 12h34, réponse 1 : sabotages des quatre réparations prouvés sur GitHub dans le même passage ; jumelle de ChaineC5 (lot M1, point ①) : d'un tenant, l'ancien geste du tri vide (code 0, puis ④ sans version choisie) ; ATTENDU, si le tri est vide : ni le code 3 de l'arrêt motivé ni le bilan, ligne « SABOTAGE DE LA CORRECTION : MORD », code 0 ; « NON PROBANT », code 1, si le tri retient une version. Durée non mesurée (la chaîne d'un tenant, ~10 min jusqu'au tri)."
+  },
+  "MoulinetteSabot": {
+   "chemin": "tests/EPREUVES_DE_LA_MOULINETTE_Mar_20-10-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter-la-correction"
+   ],
+   "pourquoi": "décision de Jean-Luc du 05-12-2026 à 12h34, réponse 1 : sabotages des quatre réparations prouvés sur GitHub dans le même passage ; jumelle de Moulinette (lot M1) : la famille cas_jouer_dedans seule, avec l'ancien cas « période différente pour une version » sur le faux juge (cassé par dda81d236, E4-2) ; ATTENDU : ce cas en ÉCHEC, ligne « SABOTAGE DE LA CORRECTION : MORD », code 0 ; 1 sinon. Durée non mesurée (une famille par import, sans rejeu complet)."
+  },
+  "SoirSansLigne": {
+   "chemin": "tests/EPREUVES_DU_SOIR_SANS_LIGNE_PAR_STRATEGIE_Jeu_10-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "A-1372 causes 4 et 5, A-1374 (10-12-2026) : le soir suit une stratégie neuve sans ligne de code ajoutée pour elle (univers « COMPOSITION DU JOUR », repère du soir calculé une fois à la déclaration datée et lu tel quel) et la garde tient, le repère ne glisse pas ; ATTENDU : quinze « OK », seize « MORD », « VERDICT : TOUT TIENT », code 0 ; 1 sinon. Aucune histoire git lue : D2 et K1-K3 lisent deux témoins figés sous temoins/ (passage 48555721947 rouge sur « git show »). 144 s mesurées sur une copie SANS .git, machine du Chat."
+  },
+  "ExamenFinal": {
+   "chemin": "tests/EPREUVES_DE_L_EXAMEN_FINAL_Jeu_10-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "A-1375 (décision de Jean-Luc du 10-12-2026 à 13h01 : l'examen final suit l'entraînement) et superviseur R-759 du 10-12-2026 sur 4b7de7e17 (points 2 et 3) : l'étape ⑤ « verdict » de l'enchaîneur — après ④ seulement, une seule fois, issue d'une exception de la porte, chaîne entraînée sans examen signalée au radar ; 11 cas, 13 sabotages ; environ 1 min sur la machine de l'agent le 10-12-2026"
+  },
+  "PorteSansStop": {
+   "chemin": "tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "causes 6, 7 et 8 du test d'arrivée (A-1372), A-1375 et A-1376 (10-12-2026) : la porte R-505 prépare avant le regard tout ce que lit le jeu (réglages « sans stop », cours de la chaîne, univers composition du jour, garde M), filet après le regard et notes d'issue ; 15 cas, 18 sabotages ; environ 1 min sur la machine de l'agent le 10-12-2026 (P9 lit 27 Mo de cours)"
+  },
+  "TestDArrivee": {
+   "chemin": "tests/EPREUVES_DU_TEST_D_ARRIVEE_Jeu_10-12-2026.py",
+   "arguments": [
+    "{copie}"
+   ],
+   "pourquoi": "LE TEST D'ARRIVÉE (A-1372, décision de Jean-Luc du 10-12-2026 à 09h32) joué AUTOMATIQUEMENT sur GitHub à chaque envoi de la branche d'intégration travail-objectif (A-1378, décision de Jean-Luc du 10-12-2026 à 17h36 : « 1 » à « je mets en place les points 1 et 2 ? ») : une stratégie factice neuve, déclarée par sa seule fiche, de l'entrée au verdict du juge puis au soir, sans code ajouté pour elle ; sa sortie est LA liste des manques. Passes 1 et DERRIÈRE, deux fiches (COMPO et FIXE) ; environ 50 min sur la machine du Chat (2 processeurs chargés, 10-12-2026, 1 743 s pour la passe 1 seule), dont JOUER de la fiche COMPO ≈ 1 340 s : une seule machine suffit (DUREE_D_UNE_EPREUVE_LONGUE du fabricant, 330 min), aucune tranche. Code 0 ARRIVÉ · 1 PAS ARRIVÉ (une INFORMATION : la liste des manques, tolérée par INSTALLER.code_1_tolere ci-dessous) · 2 NON JUGÉ (une PANNE du test, jamais tolérée).",
+   "code_1_tolere_si_la_sortie_porte": "^VERDICT : PAS ARRIVÉ — [1-9]\\d* manque\\(s\\)$",
+   "pourquoi_de_la_tolerance": "A-1378 (Jean-Luc, 10-12-2026 17h36) : le test reste honnête — « PAS ARRIVÉ » tant qu'il y a des manques — mais ce verdict est une INFORMATION, pas une panne : il ne doit pas bloquer l'installation des autres travaux. Seule la DERNIÈRE ligne non vide de la sortie est jugée (INSTALLER.code_1_tolere) : elle doit être exactement le verdict PAS ARRIVÉ avec au moins un manque ; un NON JUGÉ (code 2), une coupure au délai (124) ou une trace après le verdict refusent.",
+   "code_1_tolere_ligne_jugee": "VERDICT : "
+  },
+  "J1prepAuto": {
+   "chemin": "tests/EPREUVES_DE_J1PREP_AUTOMATIQUE_Jeu_10-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "A-1377 ③ (décision de Jean-Luc du 10-12-2026 à 17h33 : J1PREP devient automatique, un programme le fait avec ses propres contrôles, Cowork relit ce programme une fois) : programmes/POSER_J1PREP_SUR_MAIN.py — chemin normal posé et poussé, relance sans effet, une seule fois par envoi, écriture hors de J1PREP, registre changé, fiche étrangère, cours changés, relevé absent, ④ inachevé, dépôt en avance, poussée refusée, et le lanceur qui enchaîne J1PREP puis ⑤ ; 12 cas, 12 sabotages ; environ 8 s pour Z0 sur la machine de l'agent le 10-12-2026"
+  },
+  "RepAB": {
+   "chemin": "tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py",
+   "arguments": [
+    "tranche",
+    "{copie}",
+    "{k}",
+    "{n}"
+   ],
+   "tranches": 47,
+   "pourquoi": "A-1380 ② (décision de Jean-Luc du 10-12-2026 à 18h44, réponse « 1 » à « Que ferait un expert ? ») : RÉPÉTITION À BLANC du juge à la TAILLE RÉELLE d'IND-001-RETEST (3 150 versions, 7 tp × 15 sl × 6 horizons × 5 « quand jouer ») SANS LIRE UNE SÉANCE DES 30 % : chaque tranche arrête le monde de sa copie avant la frontière lue dans la déclaration (2018-10-15 ; coupure reculée au 2018-05-14 par programme, facteur KERING non mesurable au-delà), y pose la fiche JUMELLE RAB-IND-001-RETEST (même signal, même tableau validé) et joue sa tranche par DECOUPER_LA_MOULINETTE.py tranche sous la GARDE DES LECTURES (crochet d'audit dans chaque processus Python) ; la sortie porte le bloc de tranche et les deux gardes ; le centre les reçoit par « REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py mesurer <racine> 47 <SORTIE.txt>… ». FAMILLE de 47 tranches (RepABT0 à RepABT46), le découpage de MoulIND001 (68 versions au plus par tranche, sous le délai de JOUER de 1 440 s si une version coûte moins de 20,8 s) ; MESURÉ sur la machine de l'agent (2 processeurs) le 10-12-2026 : 1 version en 138 s, 10 versions en 265 s, soit environ 14 s par version et 124 s fixes, donc environ 68 × 14 + 124 ≈ 1 076 s pour une tranche de 68 (non mesuré sur GitHub) ; reprise du 10-12-2026 à 19h42, même machine, par ce programme et sous la garde : tranche 0/315 (10 versions) en 258 s préparation comprise, gardes VERTES, et son bloc REÇU par un centre préparé dans une autre copie (« mesurer … 315 », rassembler code 3 : seules les 314 autres manquent). Les 30 % de la jumelle sont dans les 70 % réels : son pseudo-apprentissage finit au 2012-11-02 (frontière que JOUER calcule lui-même)."
+  },
+  "RepABSabot": {
+   "chemin": "tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "A-1380 ② : épreuves de la répétition à blanc — monde arrêté (P1 à P4, mesurés sur toute la copie), garde des lectures et garde des produits, avec 11 sabotages qui doivent mordre (vrai témoin lu hors de la copie, indice et table d'événements non tronqués posés dans la copie, crochet absent, enfant « python -I », série à la pseudo-frontière, date d'examen dans un produit, aucune série, troncature neutralisée, ligne injectée à la frontière exacte, fichier épargné par la troncature) et leurs témoins (la même ligne à la veille de la frontière : VERT ; rien d'épargné : rien trouvé) ; 59 s et 110 s mesurées sur la machine de l'agent (2 processeurs) le 10-12-2026"
+  },
+  "PortesPremierVerdict": {
+   "chemin": "tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "A-1371 ① (décision de Jean-Luc du 10-12-2026 à 09h19 : « Oui, évidemment, si c'est l'objectif, vas-y. ») : les deux portes du premier verdict réel, E5-K-CALIBRAGE-VERT (dernier résultat GitHub d'EssaisRessemblance vert sur l'histoire du code jugé, A-1349) et P-BANC (constat daté du banc, des experts et de Cowork, A-1094), branchées sur programmes/PORTES_DU_PREMIER_VERDICT.py et appelées par la porte du juge ; 24 cas (C1 à C10, B1 à B10, W1, W2, P1, J1), 33 sabotages (C10 et S33 ajoutés le 11-12-2026 : aucune raison des portes ne contient le séparateur des raisons du juge, E5G de la répétition générale rouge au passage 48658236985 ; B9, B10, W2 et S27 à S32 ajoutés le 10-12-2026 au soir : points 1 à 3 du superviseur R-759 — borne NaN ou infinie refusée, vraies stratégies jugées et reconnues exigées et affichées sans seuil (A-1381), un seul test d'entrée des chiffres partagé par la porte et l'affichage ; C8, C9, B7 et S14 à S18 ajoutés le 10-12-2026 : réparations du superviseur R-759, racine sous un autre dépôt, arbre modifié, constat futur ou d'heure impossible ; B8, W1 et S19 à S26 le même soir : A-1381, seuil du banc, borne haute de Wilson à 95 % au plus 0,05 sur les bancs ordinaire et tricheurs, une seule fourchette de Wilson numérique) ; avec --saboter, 3 min 39 s mesurées le 10-12-2026 au soir, machine chargée ; sans sabotage, 20 s mesurées sur la machine de l'agent le 10-12-2026 ; avec --saboter, rejouée en entier par l'agent depuis un clone neuf de 7e4e1a244 le 10-12-2026 au soir : 20 cas verts, 26 sabotages qui mordent, 1 min 20 s"
+  },
+  "RepABMesure": {
+   "chemin": "tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py",
+   "arguments": [
+    "mesurer",
+    "{copie}",
+    "47",
+    "RepABT0.txt",
+    "RepABT1.txt",
+    "RepABT2.txt",
+    "RepABT3.txt",
+    "RepABT4.txt",
+    "RepABT5.txt",
+    "RepABT6.txt",
+    "RepABT7.txt",
+    "RepABT8.txt",
+    "RepABT9.txt",
+    "RepABT10.txt",
+    "RepABT11.txt",
+    "RepABT12.txt",
+    "RepABT13.txt",
+    "RepABT14.txt",
+    "RepABT15.txt",
+    "RepABT16.txt",
+    "RepABT17.txt",
+    "RepABT18.txt",
+    "RepABT19.txt",
+    "RepABT20.txt",
+    "RepABT21.txt",
+    "RepABT22.txt",
+    "RepABT23.txt",
+    "RepABT24.txt",
+    "RepABT25.txt",
+    "RepABT26.txt",
+    "RepABT27.txt",
+    "RepABT28.txt",
+    "RepABT29.txt",
+    "RepABT30.txt",
+    "RepABT31.txt",
+    "RepABT32.txt",
+    "RepABT33.txt",
+    "RepABT34.txt",
+    "RepABT35.txt",
+    "RepABT36.txt",
+    "RepABT37.txt",
+    "RepABT38.txt",
+    "RepABT39.txt",
+    "RepABT40.txt",
+    "RepABT41.txt",
+    "RepABT42.txt",
+    "RepABT43.txt",
+    "RepABT44.txt",
+    "RepABT45.txt",
+    "RepABT46.txt"
+   ],
+   "pourquoi": "MESURE SEULEMENT (16-12-2026, accord « 1 » de Jean-Luc à 22h53) : la mesure au centre de la répétition à blanc (A-1380 ②) relancée avec la garde des lectures corrigée et la pseudo-envoyée (A-1486), sur les 47 sorties du passage 49805421637 ; sorties copiées à la racine et dans tests/ (les arguments n'admettent pas de « / ») ; branche jamais installée."
+  }
  }
 }
