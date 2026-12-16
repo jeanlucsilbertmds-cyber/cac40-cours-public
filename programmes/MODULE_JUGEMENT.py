@@ -819,8 +819,11 @@ def bornes_de_wilson(x, n, z=1.96):
     ⑦ UNITÉ — x et n : des comptes ; les bornes : des FRACTIONS (0,038 = 3,8 %), jamais des pourcents.
     ⑧ POURQUOI — Un taux nu ne dit rien sur un petit compte : 0 sans talent validée sur 96 ne veut pas dire 0 %, la
       borne haute vaut 3,85 %. A-1381 (décision de Jean-Luc du 10-12-2026 à 19h05, BACKLOG de la branche principale) : « passer le banc »
-      veut dire que, sur 100 stratégies SANS talent arrivées au juge, il en laisse passer 5 AU PLUS, preuve à
-      l'appui — la borne HAUTE à 95 % (Wilson, z = 1,96) du taux de validées vaut au plus 0,05, sur le banc ordinaire
+      veut dire que, sur 100 stratégies SANS talent, il en laisse passer 5 AU PLUS, preuve à l'appui — comptées,
+      depuis A-1477 (décision de Jean-Luc du Mer 16-12-2026 à 12h25), sur TOUTES les idées sans talent essayées
+      (filtres des 70 % + juge) au banc ordinaire et sur les seules idées ARRIVÉES AU JUGE au banc des tricheurs
+      (CONTRATS.DENOMINATEUR_DU_BANC, REGISTRE R-517 ⑤) — la borne HAUTE à 95 % (Wilson, z = 1,96) du taux de validées vaut au plus 0,05, sur le banc ordinaire
+      (depuis A-1481, décision de Jean-Luc du 16-12-2026 à 13h53 : les DEUX bancs B1 et B2, exigés ensemble)
       ET sur le banc des tricheurs, au réglage en service ; le vrai chiffre (taux et borne) est TOUJOURS affiché, et
       le taux de vraies stratégies reconnues aussi, sans seuil. Avec 0 validée sur n, la borne vaut 3,84 ÷ (n + 3,84) :
       il faut n ≥ 73 (0,0507 à 72). 5 % et non 1 % (A-1381, « Que ferait un expert ? ») : norme statistique pour
