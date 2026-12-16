@@ -84,14 +84,22 @@ SABOTAGES = {
                                    "    n = int(inverse) + 1\n    while False:")],   # l'ancienne formule, W2a-N3 (cible recalée par I1FIX2, D6)
     # S20 recalé le 28-11-2026 (lot I1FIX2) : A-1128 a remplacé le saut par le remplacement ; même visée (R15)
     # S20 retourné le 02-12-2026 (lot A645, A-1154) : il REMET l'exclusion du tiré non terminé ; R15 et R17 rougissent
-    "S20_tire_non_termine_exclu": [("MODULE_JUGEMENT.py", "                    if op is not None:\n                        # A-1154",
-                                    "                    if op is not None and not est_non_terminee(op):\n                        # A-1154")],
+    # S20 recalé le 13-12-2026 (A-1471) sur le texte du MOTIF DÉCALÉ : même intention (le tiré non terminé exclu de la
+    # somme au lieu d'être compté au dernier cours) ; R15 et R17 rougissent
+    "S20_tire_non_termine_exclu": [("MODULE_JUGEMENT.py",
+                                    "                if est_non_terminee(op):\n"
+                                    "                    non_termines += 1             # A-1154 : gardée au dernier cours, comptée à part\n",
+                                    "                if est_non_terminee(op):\n"
+                                    "                    non_termines += 1             # A-1154 : gardée au dernier cours, comptée à part\n"
+                                    "                    continue\n")],
     # lot I1FIX2 (28-11-2026) : A-1128 (R16, R17), D6 (R18), D1 (R19), D4 (R16) ; la lecture du registre par la porte
     # (D1 en intégration) et l'instant passé à k_du_juge (D2) se sabotent dans EPREUVES_J_PORTE_D_ENTREE (V12)
+    # S21 recalé le 13-12-2026 (A-1471) : même intention — l'achat sans lendemain est SAUTÉ (la grappe est gardée
+    # sans lui) au lieu d'être remplacé par un autre départ ; R20 rougit (moins de 20 opérations par tirage)
     "S21_saut_remis_au_lieu_du_remplacement": [("MODULE_JUGEMENT.py",
-                                                "                    non_termines_tires += 1\n                    if t_o not in restants:\n",
-                                                "                    non_termines_tires += 1\n                    op = None\n                    break\n"
-                                                "                    if t_o not in restants:\n")],
+                                                "                    if not nonnes:\n                        tirees = jouees\n",
+                                                "                    if True:\n"
+                                                "                        tirees = [x for x in jouees if x is not None]\n")],
     "S22_borne_d_A1128_non_verifiee": [("MODULE_CONTROLE_2_DU_HASARD.py", '    if rendu["operations_sans_achat_termine"]:\n',
                                         "    if False:\n")],
     "S23_seuil_sous_normal_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", "    if not math.isfinite(inverse):\n", "    if False:\n")],
@@ -99,11 +107,11 @@ SABOTAGES = {
                                               '            "achats_tires_non_termines": (rendu or {}).get("achats_tires_non_termines"),\n', "")],
     # lot I1FIX3 (29-11-2026) : I1-10 (R20 : S27, et S20 recalé), A-1133 (R21 : S29, S30), L5-2 (R22 : S31)
     # S27 recalé le 02-12-2026 (lot A645) : même intention — un achat de dernière séance (None) sauté au lieu d'être remplacé
+    # S27 recalé le 13-12-2026 (A-1471) : même intention — un achat de dernière séance fait abandonner la grappe pour
+    # ce tirage au lieu de la replacer ; R20 rougit (la borne compte ses opérations, contrôle INCONNU au lieu de BLOQUE)
     "S27_achat_de_derniere_seance_saute": [("MODULE_JUGEMENT.py",
-                                            "                    if op is not None:\n                        # A-1154",
-                                            "                    if True:\n                        # A-1154"),
-                                           ("MODULE_JUGEMENT.py", "                        if est_non_terminee(op):\n                            non_termines_tires += 1\n                        break",
-                                            "                        if op is not None and est_non_terminee(op):\n                            non_termines_tires += 1\n                        break")],
+                                            "                    non_termines += nonnes\n",
+                                            "                    non_termines += nonnes\n                    break\n")],
     "S31_apres_coup_admis": [("MODULE_QUAND_JOUER.py", '    if not getattr(decoupage, "jour_meme", False):\n',
                               "    if False:\n")],
     "S32_forme_de_la_loi_non_lue": [("MODULE_JUGEMENT.py",
@@ -400,12 +408,44 @@ def cas(racine):
         cours = {v: [{"date": d} for d in dates] for v in "AB"}
         return cours, D()
 
+    def monde_2030(n, type_du_rang, valeurs="AB"):
+        """Fabrique un monde FICTIF de n séances de 2030 pour le MOTIF DÉCALÉ (A-1471, 13-12-2026).
+
+        ① RÔLE — Donner aux cas R13b, R15, R16, R17, R17b et R20 la place que le motif décalé exige : depuis la règle
+          des placements (décision de Jean-Luc du 13-12-2026 à 14h24), le contrôle 2 rend INCONNU si le nombre TOTAL de
+          placements distincts (produit des départs des grappes) est inférieur à 1 ÷ la barre (5 pour la barre 0,2 ;
+          60 pour 0,05 ÷ 3) ; le monde de quatre séances d'`etalon_2030` n'offre qu'un ou deux départs.
+        ② CONTEXTE D'APPEL — R13b, R15, R16, R17, R17b, R20, R20b.
+        ③ ENTRÉE — `n` : nombre de séances · `type_du_rang` : fonction rang → type de marché · `valeurs` : les valeurs.
+        ④ CONDITIONS D'ENTRÉE — n ≥ 4.
+        ⑤ SORTIE — TROIS valeurs : les dates (AAAA-MM-JJ, une par jour depuis le 2030-01-07), les cours et le découpage
+          « du jour même ».
+          [rend: 3]
+        ⑥ TRAITEMENT — construire.
+        ⑦ UNITÉ — Dates ISO.
+        ⑧ POURQUOI — Recalage d'A-1471 : chaque cas garde la MÊME propriété qu'avant ; seul le monde s'élargit.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        import datetime as _dt
+        dates = [(_dt.date(2030, 1, 7) + _dt.timedelta(days=i)).isoformat() for i in range(n)]
+
+        class D:
+            jour_meme, nom = True, "essai_motif"
+        D.types = {d: type_du_rang(i) for i, d in enumerate(dates)}
+        return dates, {v: [{"date": d} for d in dates] for v in valeurs}, D()
+
     def r13():
         # A-1118 (Jean-Luc, 28-11-2026 à 15h48, « 1 ») — le cas M1 de Cowork : la version fictive gagne 50 € un jour
         # typé et perd 90 000 € un jour ABSENT du découpage (−89 950 € au total) : le contrôle 2 doit être INCONNU.
         sortie = {"motif": "OBJECTIF", "date_sortie": "2030-01-10"}
         entree = lambda v, j: dict(sortie, net=10.0)  # noqa: E731
-        ops = [dict(sortie, valeur="A", date_signal="2030-01-07", net=50.0),
+        # RECALÉ LE 13-12-2026 (A-1471) : l'opération gagnante est vendue le 2030-01-08 (avant : le 2030-01-10, dernière
+        # séance) ; sous le motif décalé, une grappe qui court jusqu'à la dernière séance n'a qu'un départ (le sien) et
+        # rendait R13b INCONNU « A-1471 » au lieu d'éprouver A-1118 (a). Même propriété, même gain (50 € contre 10 €).
+        ops = [dict(sortie, valeur="A", date_signal="2030-01-07", net=50.0, date_sortie="2030-01-08"),
                dict(sortie, valeur="A", date_signal="2030-01-09", net=-90000.0)]
         typ_b = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "HAUSSE_CALME"}            # 2030-01-09 ABSENT
         cours, dec = etalon_2030(typ_b)
@@ -417,8 +457,9 @@ def cas(racine):
            and h.get("signaux_absents_du_decoupage") == ["2030-01-09"] and h.get("signaux_sans_type") == [],
            (r["etat"], r["operations_absentes_du_decoupage"], r["raison"][:80], math.fsum(o["net"] for o in ops)))
         # (a) le même jour TYPÉ « INCONNU » (première année des données) : exclu et affiché, le contrôle conclut
-        typ_a = dict(typ_b, **{"2030-01-09": "INCONNU"})
-        cours, dec = etalon_2030(typ_a)
+        # RECALÉ LE 13-12-2026 (A-1471, règle des placements de Jean-Luc à 14h24) : monde de 20 séances (avant : 4) —
+        # la barre 0,2 exige au moins 1 ÷ 0,2 = 5 placements distincts ; le monde de 4 séances n'en offrait que 2
+        _d, cours, dec = monde_2030(20, lambda i: "INCONNU" if i == 2 else "HAUSSE_CALME")
         h2 = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=20, graine=1,
                              entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
         r2 = C2.controle_2(ops, h2, "70", largeur=0.2)
@@ -453,8 +494,9 @@ def cas(racine):
             if v == "B":
                 return {"motif": FIN, "date_sortie": "2030-01-10", "net": -5000.0}
             return {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
-        typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "HAUSSE_CALME", "2030-01-09": "HAUSSE_CALME"}
-        cours, dec = etalon_2030(typ)
+        # RECALÉ LE 13-12-2026 (A-1471) : monde de 20 séances (avant : 4) ; les trois achats de la version (07, 08, 09,
+        # vendus le 10) forment UNE grappe de 4 séances que le motif décale en bloc vers 17 départs possibles
+        dates, cours, dec = monde_2030(20, lambda i: "HAUSSE_CALME")
         ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": d, "date_sortie": "2030-01-10", "net": 10.0}
                for d in ("2030-01-07", "2030-01-08", "2030-01-09")]
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=30, graine=1,
@@ -473,8 +515,9 @@ def cas(racine):
             if v == "B":
                 return {"motif": FIN, "date_sortie": "2030-01-10", "net": -5000.0}
             return {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
-        typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "HAUSSE_CALME", "2030-01-09": "HAUSSE_CALME"}
-        cours, dec = etalon_2030(typ)
+        # RECALÉ LE 13-12-2026 (A-1471) : monde de 80 séances (avant : 4, où la grappe 07 → 10 n'avait qu'un départ) ;
+        # la barre 0,05 ÷ 3 exige au moins 60 placements distincts (règle de Jean-Luc du 13-12-2026 à 14h24) : 77 ici
+        dates, cours, dec = monde_2030(80, lambda i: "HAUSSE_CALME")
         ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-01-07", "date_sortie": "2030-01-10", "net": 50.0}]
         n = C2.nombre_de_tirages(0.05 / 3)
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n, graine=1,
@@ -492,14 +535,20 @@ def cas(racine):
     def r17():
         # A-1128, LA BORNE : un type de marché dont TOUS les achats restent ouverts (BAISSE_AGITEE, le 2030-01-08) n'a
         # plus d'achat qui se termine → INCONNU, et la raison le dit ; la moyenne par tirage (1) est affichée face à 2
+        # RECALÉ LE 13-12-2026 (A-1471) : sous le motif décalé, seul le PREMIER jour d'une grappe choisit le type ; pour
+        # garder la propriété (« un type dont TOUS les achats restent ouverts est joué quand même »), l'achat du type
+        # BAISSE_AGITEE est une grappe à lui seul : monde de 20 séances, BAISSE_AGITEE aux rangs 1 et 3 (deux départs,
+        # le minimum d'A-1471), dont tous les achats restent ouverts ; la version achète au rang 1 (BAISSE_AGITEE, vendu
+        # au rang 2) et au rang 7 (HAUSSE_CALME, vendu au rang 8) — avant : 07 et 08 vendus le 10, une seule grappe.
+        # 40 séances : 2 × 37 = 74 placements, au-dessus des 60 qu'exige la barre 0,05 ÷ 3 (règle de 14h24)
+        dates, cours, dec = monde_2030(40, lambda i: "BAISSE_AGITEE" if i in (1, 3) else "HAUSSE_CALME")
+
         def entree(v, j):
-            if j == 2:
-                return {"motif": FIN, "date_sortie": "2030-01-10", "net": -5000.0}
-            return {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
-        typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "BAISSE_AGITEE", "2030-01-09": "HAUSSE_CALME"}
-        cours, dec = etalon_2030(typ)
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": d, "date_sortie": "2030-01-10", "net": 50.0}
-               for d in ("2030-01-07", "2030-01-08")]
+            if j - 1 in (1, 3):
+                return {"motif": FIN, "date_sortie": dates[-1], "net": -5000.0}
+            return {"motif": "OBJECTIF", "date_sortie": dates[j], "net": 10.0}
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 50.0}
+               for i in (1, 7)]
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=61, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
         r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
@@ -515,12 +564,15 @@ def cas(racine):
         # A-1128, LA BORNE, toujours vivante pour un achat de DERNIÈRE séance (`entree` rend None, aucune séance pour le
         # vendre) : un type dont tous les achats tombent ainsi → INCONNU « A-1128 » (lot A645 : depuis A-1154, une
         # position ouverte est comptée, la borne ne se voit plus que par ce cas ; S22 doit faire rougir R17b)
+        # RECALÉ LE 13-12-2026 (A-1471), même monde que R17 : tous les achats du type BAISSE_AGITEE (rangs 1 et 3) sont
+        # sans lendemain (`entree` rend None) ; le motif retire chaque départ qui y mène, puis la grappe n'a plus de
+        # départ : la borne d'A-1128 compte 1 opération par tirage → 61, contrôle INCONNU « A-1128 »
+        dates, cours, dec = monde_2030(20, lambda i: "BAISSE_AGITEE" if i in (1, 3) else "HAUSSE_CALME")
+
         def entree(v, j):
-            return None if j == 2 else {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
-        typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "BAISSE_AGITEE", "2030-01-09": "HAUSSE_CALME"}
-        cours, dec = etalon_2030(typ)
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": d, "date_sortie": "2030-01-10", "net": 50.0}
-               for d in ("2030-01-07", "2030-01-08")]
+            return None if j - 1 in (1, 3) else {"motif": "OBJECTIF", "date_sortie": dates[j], "net": 10.0}
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 50.0}
+               for i in (1, 7)]
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=61, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
         r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
@@ -574,18 +626,25 @@ def cas(racine):
         # (`entree` rend None, comme MODULE_POSITIONS.vendre sans séance après l'achat) ; A rend +10 €. La version
         # fictive fait 20 opérations à +8 € : PIRE que tout achat tiré qui se termine. Avant : B sauté, le hasard jouait
         # ~10 opérations contre 20, et la version PASSAIT. Attendu : B remplacé, 20 opérations par tirage → BLOQUE.
+        # RECALÉ LE 13-12-2026 (A-1471) : sous le motif décalé, un achat sans lendemain fait RETIRER son DÉPART pour
+        # toutes les actions ; une valeur B « toujours sans lendemain » retirerait peu à peu tous les départs (cas qui
+        # n'existe pas : `MODULE_POSITIONS.vendre` ne rend rien seulement pour un achat à la DERNIÈRE séance). Le cas M3
+        # de Cowork se garde donc tel qu'il arrive : monde de 60 séances, la version achète A 20 fois, un jour sur deux
+        # (rangs 0, 2 … 38, chaque achat vendu le lendemain : 20 grappes d'un jour), à +8 € ; tout achat tiré rend
+        # +10 €, sauf à la dernière séance (None), qui doit être REMPLACÉ, jamais sauté → 20 opérations par tirage,
+        # BLOQUE. Avant : 20 dates de février hors des cours, B toujours None.
+        dates, cours, dec = monde_2030(60, lambda i: "HAUSSE_CALME")
+
         def entree(v, j):
-            return None if v == "B" else {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
+            return None if j >= len(dates) - 1 else {"motif": "OBJECTIF", "date_sortie": dates[j + 1], "net": 10.0}
         typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "HAUSSE_CALME", "2030-01-09": "HAUSSE_CALME"}
         # RECALÉE LE 10-12-2026 (A-1380 ③, tirage par JOURNÉE d'achat) : les 20 opérations de la version tombaient le
         # MÊME jour sur la MÊME valeur A — 20 achats d'un jour qui n'en permet que deux ; tirées par journée, aucun jour
         # ne les porte et le contrôle est INCONNU (R20b). Le cas M3 de Cowork se garde à l'identique avec 20 JOURNÉES
         # d'un achat : 20 dates de signal du type HAUSSE_CALME (hors des cours : seul le type de la date est lu pour
         # tirer), le hasard tiré dans les trois jours des cours, B toujours à la dernière séance et REMPLACÉ.
-        typ20 = dict(typ, **{"2030-02-%02d" % i: "HAUSSE_CALME" for i in range(1, 21)})
-        cours, dec = etalon_2030(typ20)
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-02-%02d" % i, "date_sortie": "2030-02-25",
-                "net": 8.0} for i in range(1, 21)]
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 8.0}
+               for i in range(0, 40, 2)]
         n = C2.nombre_de_tirages(0.05 / 3)
         h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n, graine=1,
                             entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
@@ -595,15 +654,18 @@ def cas(racine):
            and h.get("n_tirages") == n and r.get("achats_tires_non_termines", 0) > 0,
            (r["etat"], r["raison"][:80], r.get("operations_moyennes_par_tirage"), h.get("n_tirages"),
             r.get("achats_tires_non_termines")))
-        # R20b (A-1380 ③) — l'ancien jeu : 20 achats le même jour quand chaque jour n'en permet que deux → aucun jour
-        # ne porte la journée ; le tirage ne joue rien, et le contrôle est INCONNU, jamais PASSE
-        ops_b = [dict(o, date_signal="2030-01-07") for o in ops]
-        cours_b, dec_b = etalon_2030(typ)
+        # R20b (A-1380 ③, RECALÉ LE 13-12-2026, A-1471) — une journée qu'AUCUN jour ne porte → aucun tirage, contrôle
+        # INCONNU, jamais PASSE. Avant : 20 achats de la MÊME valeur le même jour ; sous le motif décalé, la même valeur
+        # plusieurs fois se reproduit (même action tirée) et ce jeu devient jouable. La journée impossible est
+        # désormais 3 valeurs DISTINCTES (A, B, C) quand l'univers n'en a que 2 : aucune permutation ne la place.
+        ops_b = [dict(ops[0], valeur=v) for v in "ABC"]
+        cours_b = dict(cours, C=cours["A"])
         h_b = J.etalon_hasard(ops_b, cours_b, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n,
-                              graine=1, entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec_b)
+                              graine=1, entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
         r_b = C2.controle_2(ops_b, h_b, "30", k=3, table=TABLE_30)
-        ok("R20b A-1380 ③ : 20 achats d'un jour qui n'en permet que 2 → aucun tirage, contrôle INCONNU",
-           r_b["etat"] == "INCONNU" and h_b.get("n_tirages") == 0, (r_b["etat"], r_b["raison"][:80]))
+        ok("R20b A-1471 : une journée de 3 valeurs distinctes dans un univers de 2 → aucun tirage, contrôle INCONNU",
+           r_b["etat"] == "INCONNU" and h_b.get("n_tirages") == 0 and "A-1471" in r_b["raison"],
+           (r_b["etat"], r_b["raison"][:80]))
     essai("R20", r20)
 
     def r21():

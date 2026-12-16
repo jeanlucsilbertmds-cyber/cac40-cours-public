@@ -8,7 +8,11 @@ achats imaginaires — une action et un jour tirés au hasard parmi les jours du
 mêmes sorties, mêmes frais — et l'on compte la part des tirages qui font aussi bien ou mieux (exemple de la loi :
 3 sur 1 000 → 0,3 %). Depuis A-1380 ③ (Jean-Luc, 10-12-2026 à 18h44), le hasard se tire PAR JOURNÉE D'ACHAT : les
 vrais achats d'une même date de signal sont remplacés ensemble par autant d'actions différentes achetées un même jour
-du même type (le tirage vit dans `MODULE_JUGEMENT.etalon_hasard`).
+du même type (le tirage vit dans `MODULE_JUGEMENT.etalon_hasard`). Depuis A-1471 (Jean-Luc, 13-12-2026 à 12h51, « 1 »),
+il se tire par MOTIF DÉCALÉ : les vrais achats dont les détentions se chevauchent ou se touchent (une GRAPPE) sont
+déplacés ENSEMBLE, en gardant leurs écarts de jours, vers un départ du type de marché de leur PREMIER jour, et chaque
+action distincte de la grappe est remplacée par une action tirée sans remise. Raison : tirés jour par jour, des achats
+de plusieurs jours de suite faisaient valider à tort 14,5 % à 22,5 % des stratégies sans talent au seuil de 5 %.
 
 SUR QUELLES DÉCISIONS IL REPOSE (BACKLOG) :
 - A-1072 (Jean-Luc, 27-11-2026 à 13h50, « 1 ») : le hasard est tiré dans le MÊME TYPE DE MARCHÉ que chaque vrai achat
@@ -137,11 +141,14 @@ def plafond_des_tirages(table):
 def tirer_le_jour_au_hasard(ops, cours, univers, entree, admis, periode, decoupage, n_tirages, graine=None):
     """Tire, pour chaque vrai achat, des achats au hasard dans le même type de marché mesuré le jour même.
 
-    ① RÔLE — Fabriquer la distribution du hasard du contrôle 2 (A-1072, A-1105), par le tirage du juge, PAR JOURNÉE
-      D'ACHAT depuis A-1380 ③ (10-12-2026).
+    ① RÔLE — Fabriquer la distribution du hasard du contrôle 2 (A-1072, A-1105), par le tirage du juge : PAR MOTIF
+      DÉCALÉ depuis A-1471 (13-12-2026 ; avant : par journée d'achat, A-1380 ③ du 10-12-2026). Chaque grappe de la
+      version (achats dont les détentions réelles se chevauchent) est décalée en bloc vers un départ du type de marché
+      de son premier jour, ses actions permutées (fiche de `MODULE_JUGEMENT._tirer_le_motif_decale`).
     ② CONTEXTE D'APPEL — `controle_2` ; les épreuves du lot W2a. À venir : le juge (30 %) et la moulinette (70 %), au
       branchement (A-1067).
-    ③ ENTRÉE — `ops` : les opérations réelles de la version (cases `date_signal`, `net`) · `cours`, `univers`,
+    ③ ENTRÉE — `ops` : les opérations réelles de la version (cases `date_signal`, `net`, et depuis A-1471
+      `date_sortie` et `valeur`, qui forment les grappes) · `cours`, `univers`,
       `entree`, `admis`, `periode` : comme pour `MODULE_JUGEMENT.etalon_hasard` (la mécanique et la règle d'achat du
       juge, `JUGE_DES_STRATEGIES.jouer_une_entree` et `achat_admis`) · `decoupage` : un `MODULE_QUAND_JOUER.Decoupage`
       du jour même, en pratique `QJ.decoupage_par_defaut(racine)` · `n_tirages` : un entier ≥ 1 · `graine` : None pour
@@ -412,14 +419,17 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
     ⑤ SORTIE — UNE valeur : {valeur : p ou None ; tirages : le nombre de tirages exploités par `p_du_hasard` ou None ;
       raison : vide si p est mesuré, sinon la garde qui l'empêche ; cases : les cases affichées par `controle_2` (les
       types sans opération, les opérations exclues sans type (A-1117), absentes du découpage (A-1118 (b)), les achats
-      tirés non terminés, la borne d'A-1128, les opérations comparées, la moyenne par tirage, les tirages du rendu)}.
+      tirés non terminés, la borne d'A-1128, les opérations comparées, la moyenne par tirage, les tirages du rendu ;
+      depuis A-1471 : les opérations sans départ, l'étendue de la plus longue grappe, `placements_log10`)}.
       [rend: 1]
     ⑥ TRAITEMENT — ① compter les opérations un jour ABSENT du découpage (A-1118 (b)), AVANT l'exclusion · ② exclure les
       opérations un jour SANS TYPE (A-1117, A-1118 (a)), compter les exclues · ③ dans cet ordre, rendre une raison si :
       aucune opération ne reste ; le rendu n'est pas tiré dans le même type (mode autre que « meme_type ») ; il ne dit
       pas ses signaux sans type ; il ne dit pas ses signaux absents du découpage ; une opération tombe un jour absent
       (A-1118 (b), Jean-Luc 28-11-2026 à 15h48) ; il ne dit pas la borne d'A-1128 ; la borne n'est pas nulle (A-1128,
-      Jean-Luc 28-11-2026 à 19h30) ; une opération typée n'a rien à tirer dans son type (DÉL-D26) · ④ sinon p par
+      Jean-Luc 28-11-2026 à 19h30) ; `operations_sans_depart` n'est pas nul (A-1471,
+      Jean-Luc 13-12-2026 à 12h51 : une grappe trop longue pour être décalée rend INCONNU, jamais « réussi ») ; une
+      opération typée n'a rien à tirer dans son type (DÉL-D26) · ④ sinon p par
       `MODULE_JUGEMENT.p_du_hasard` sur le gain net des opérations GARDÉES.
     ⑦ UNITÉ — p : une probabilité ; gains en EUROS.
     ⑧ POURQUOI — R-708 : une seule mesure, lue par le juge (30 %), la moulinette et le banc (70 %).
@@ -428,9 +438,14 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
       témoin figé d'E1 le prouve (263 cas, mêmes sorties). ② RÉPARÉ LE 10-12-2026 (A-1380 ③) : le tirage par opération
       indépendante était indulgent quand les achats sont groupés (économètre, /tmp/eco3/sim_c2.py : seuil 5 % → 15 à
       22 % de rejets à tort ; reproduit sur ce code avant la réparation : 0,120 et 0,237 avec 5 et 10 achats par
-      journée) ; l'étalon tire désormais par JOURNÉE d'achat (après : 0,030 et 0,070). Reste : des journées
-      CONSÉCUTIVES de la version (positions qui se chevauchent) sont tirées indépendamment — non mesuré ; le calibrage
-      n'est pas rejoué au banc (le cas « achats groupés » n'existe qu'au B1).
+      journée) ; l'étalon tire désormais par JOURNÉE d'achat (après : 0,030 et 0,070). ③ RÉPARÉ LE 13-12-2026
+      (A-1471) : les journées CONSÉCUTIVES restaient tirées indépendamment (économètre neuf du 13-12-2026 : 14,5 % à
+      22,5 % de rejets à tort au seuil de 5 %) ; l'étalon tire désormais par MOTIF DÉCALÉ
+      (`MODULE_JUGEMENT._tirer_le_motif_decale`), calibré au dépôt par tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py
+      (E1). Le type de marché n'est plus respecté que pour le PREMIER jour de chaque grappe (choix de Jean-Luc).
+      ④ Un rendu SANS la case `operations_sans_depart` passe la garde d'A-1471 (les rendus fabriqués à la main des
+      épreuves d'avant) : `etalon_hasard` la rend toujours en mode « meme_type », mais un appelant qui fabriquerait
+      son propre rendu y échapperait.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -461,6 +476,11 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
              # A-1128 (décision de Jean-Luc du 28-11-2026 à 19h30) : la borne, et la mesure demandée — le nombre moyen
              # d'opérations d'un tirage à côté de celui de la version (opérations gardées, après l'exclusion d'A-1117)
              "operations_sans_achat_termine": (rendu or {}).get("operations_sans_achat_termine"),
+             # A-1471 (Jean-Luc, 13-12-2026 à 12h51) : les opérations des grappes sans départ possible (trop longues)
+             "operations_sans_depart": (rendu or {}).get("operations_sans_depart"),
+             "etendue_max_du_motif": (rendu or {}).get("etendue_max_du_motif"),
+             # A-1471 (Jean-Luc, 13-12-2026 à 14h24) : le nombre de placements distincts, en logarithme décimal
+             "placements_log10": (rendu or {}).get("placements_log10"),
              "operations_de_la_version": len(ops or []),
              "operations_moyennes_par_tirage": (rendu or {}).get("operations_moyennes_par_tirage"),
              "tirages": (rendu or {}).get("n_tirages", 0)}
@@ -490,6 +510,12 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
         return fin("aucune opération")
     if not isinstance(rendu, dict) or (rendu.get("mode") is not None and rendu.get("mode") != "meme_type"):
         return fin("le hasard reçu n'est pas tiré dans le même type de marché (mode %r)" % ((rendu or {}).get("mode"),))
+    if rendu.get("operations_sans_depart") and rendu.get("signaux_sans_type") is None:
+        # A-1471 : aucune grappe tirable (toutes trop longues) — l'étalon rend la cause sans les autres cases
+        return fin("%d opération(s) dans une grappe sans départ possible — trop longue pour être décalée vers un "
+                   "départ du même type de marché, ou plus d'actions distinctes que l'univers (A-1471) : la plus "
+                   "longue grappe dure %s séances" % (rendu["operations_sans_depart"],
+                                                                         rendu.get("etendue_max_du_motif")))
     if exclues is None:
         return fin("le rendu du hasard ne dit pas quels signaux sont sans type (`signaux_sans_type`) : l'exclusion "
                    "d'A-1117 ne peut pas se faire")
@@ -505,6 +531,15 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
     if rendu["operations_sans_achat_termine"]:
         return fin("%d opération(s) tirée(s) dans un type de marché qui n'a plus aucun achat qui se termine avant la fin "
                    "des données (A-1128)" % rendu["operations_sans_achat_termine"])
+    # A-1471 (décision de Jean-Luc du 13-12-2026 à 12h51, « 1 ») : une grappe de la version (achats dont les détentions
+    # se chevauchent) trop longue pour être décalée vers un départ du même type rend le contrôle INCONNU — jamais
+    # « réussi ». Un rendu qui ne dit pas ce nombre (rendus fabriqués à la main par les épreuves d'avant A-1471) passe
+    # cette garde : `etalon_hasard` le rend toujours en mode « meme_type » (⑨ ④ de la fiche)
+    if rendu.get("operations_sans_depart"):
+        return fin("%d opération(s) dans une grappe sans départ possible — trop longue pour être décalée vers un "
+                   "départ du même type de marché, ou plus d'actions distinctes que l'univers (A-1471) : la plus "
+                   "longue grappe dure %s séances" % (rendu["operations_sans_depart"],
+                                                                         rendu.get("etendue_max_du_motif")))
     if rendu.get("operations_sans_achat_tirable"):
         return fin("%d opération(s) d'un type de marché sans achat tirable dans ce type (DÉL-D26)"
                    % rendu["operations_sans_achat_tirable"])
@@ -551,6 +586,86 @@ def juger_la_barre(p, tirages, seuil):
     return ("PASSE" if p < seuil else "BLOQUE"), ""
 
 
+def ecrire_les_placements(log10_placements):
+    """Écrit un nombre de placements lisiblement : en entier jusqu'au million, en puissance de 10 au-delà.
+
+    ① RÔLE — L'affichage du nombre de placements distincts du hasard (A-1471, décision de Jean-Luc du 13-12-2026 à
+      14h24 : « le verdict affiche le nombre de placements, en puissance de 10 s'il est grand, et la barre »).
+    ② CONTEXTE D'APPEL — `juger_les_placements`, `controle_2`.
+    ③ ENTRÉE — `log10_placements` : le logarithme décimal du nombre de placements, ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un texte (« 1 024 », « 10^37,2 », ou « inconnu »).
+      [rend: 1]
+    ⑥ TRAITEMENT — < 6 : arrondi de 10^x en entier, espaces des milliers ; sinon « 10^x » à une décimale.
+    ⑦ UNITÉ — Un nombre de placements.
+    ⑧ POURQUOI — Le produit des départs dépasse vite tout nombre écrit en clair (20 grappes de 100 départs : 10^40).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if log10_placements is None:
+        return "inconnu"
+    if log10_placements < 6:
+        return "{:,}".format(int(round(10 ** log10_placements))).replace(",", " ")
+    return ("10^%.1f" % log10_placements).replace(".", ",")
+
+
+# Marge de la comparaison des placements, en logarithme décimal (défaut M-1, voir `juger_les_placements` ⑥ ②) :
+# absorbe l'erreur d'arrondi de la somme des logarithmes, jamais un vrai manque d'un placement.
+MARGE_DES_PLACEMENTS_LOG10 = 1e-9
+
+
+def juger_les_placements(log10_placements, seuil):
+    """Dit si la version a assez de placements distincts pour que p PUISSE passer sous la barre ; sinon INCONNU.
+
+    ① RÔLE — La règle « combinaisons » du contrôle 2 (A-1471, décision de Jean-Luc du 13-12-2026 à 14h24, « 1 », après
+      « Que ferait un expert après analyse approfondie ? ») : INCONNU si le nombre TOTAL de placements distincts de la
+      version est inférieur à 1 ÷ (la barre réellement appliquée) ; au-dessus, le jugement se fait normalement.
+    ② CONTEXTE D'APPEL — `controle_2`, après la mesure et avant `juger_la_barre` ; `TRIER_LES_VARIANTES.
+      passe_le_critere` (le tri des 70 %, défaut M-2, décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis
+      d'expert) ; les épreuves (E6, E7).
+    ③ ENTRÉE — `log10_placements` : la case `placements_log10` du rendu d'`etalon_hasard` (logarithme décimal du
+      produit, sur les grappes de la version, du nombre de départs de chacune), ou None · `seuil` : la barre appliquée
+      (0,05 ÷ k sur les 30 %, k lu par le juge et passé à `controle_2` ; la largeur du filtre large sur les 70 %).
+    ④ CONDITIONS D'ENTRÉE — `seuil` > 0.
+    ⑤ SORTIE — TROIS valeurs : None (assez de placements) ou « INCONNU » ; la raison (vide si None) ; le texte
+      affiché « placements N, barre des placements 1 ÷ seuil ».
+      [rend: 3]
+    ⑥ TRAITEMENT — ① log10_placements None (rendu qui ne vient pas du motif décalé) → None, rien à juger ici ·
+      ② comparer en LOGARITHME, avec une MARGE de 1e-9 : log10(placements) < log10(1 ÷ seuil) − 1e-9 → INCONNU
+      (égalité : jugé). Pourquoi la marge (défaut M-1 relevé par Cowork le 13-12-2026, RELU f001408cb) : la somme des
+      logarithmes des départs n'est pas exacte ; avec k = 6 et une grappe de 120 départs (120 = 1 ÷ (0,05 ÷ 6)
+      exactement), log10(120) = 2,0791812460476247 et −log10(0,05 ÷ 6) = 2,079181246047625 : sans marge, l'égalité
+      tombait du côté INCONNU (9 % des décompositions d'un produit égal à 20 × k, k de 1 à 200). La marge ne peut
+      pas avaler un vrai manque : le nombre entier juste sous la barre, 20 × k − 1, en est à 1 ÷ (20 × k × ln 10)
+      en logarithme, soit plus de 1e-9 tant que k reste sous dix millions.
+    ⑦ UNITÉ — Nombres de placements ; seuil : une probabilité.
+    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 14h24. Dans un test par permutation, la plus petite p-valeur
+      possible vaut environ 1 ÷ (nombre de placements distincts) : en dessous de la barre, un « BLOQUE » serait un
+      artefact arithmétique, pas une mesure. Compter par grappe ne mesure pas la bonne chose : 10 grappes à 2 départs
+      font 2^10 = 1 024 placements. Elle remplace le minimum de 2 départs par grappe (choix du Chat du 13-12-2026,
+      matin). Calcul en logarithme : le produit déborde les nombres flottants au-delà de 10^308.
+    ⑨ CE QUI CLOCHE — ① Les permutations d'actions ne sont pas comptées : la règle est prudente (INCONNU plus tôt).
+      ② Un rendu sans la case passe sans jugement des placements (rendus fabriqués des épreuves d'avant A-1471).
+      ③ (réparé le 13-12-2026, M-2) le tri des 70 % appelle cette fonction ; les BANCS (BANC_DES_STRATEGIES_SIMULEES,
+      BANC_DES_TRICHEURS) jugent encore leur hasard des 70 % par `juger_la_barre` seule — la décision du 13-12-2026 à
+      18h05 ne vise que le tri : consigné au BACKLOG.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if log10_placements is None or seuil is None or seuil <= 0:
+        return None, "", ""
+    barre_log10 = -math.log10(seuil)
+    texte = "placements %s, barre des placements %s (1 ÷ %.3g)" % (ecrire_les_placements(log10_placements),
+                                                                   ecrire_les_placements(barre_log10), seuil)
+    if log10_placements < barre_log10 - MARGE_DES_PLACEMENTS_LOG10:
+        return ("INCONNU", "trop peu de placements distincts du hasard : %s — la plus petite p possible ne peut pas "
+                "passer sous la barre (A-1471, Jean-Luc 13-12-2026 à 14h24)" % texte, texte)
+    return None, "", texte
+
+
 def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeur=""):
     """Rend l'état du contrôle 2 « mieux que le hasard » sur les 70 % (filtre large) ou les 30 % (preuve stricte).
 
@@ -581,7 +696,9 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
       · ② la table passée (toujours sur les 30 %) : le plafond d'A-1133
       (`plafond_des_tirages`) ; illisible, ou la barre exige plus de tirages que lui → INCONNU (lot I1FIX3) ·
       ③ `mesurer_le_hasard(ops, rendu)` : ses gardes (A-1117, A-1118 (a)(b), mode, A-1128, DÉL-D26) → INCONNU avec sa
-      raison · ④ `juger_la_barre(p, tirages, barre)` : DÉL-D38, puis PASSE si p < barre, sinon BLOQUE.
+      raison · ③bis `juger_les_placements` (A-1471, Jean-Luc 13-12-2026 à 14h24) : moins de placements distincts que
+      1 ÷ barre → INCONNU ; le texte des placements et de la barre est rendu dans `placements_affiches` ·
+      ④ `juger_la_barre(p, tirages, barre)` : DÉL-D38, puis PASSE si p < barre, sinon BLOQUE.
     ⑦ UNITÉ — p et barres sont des probabilités ; gains en EUROS.
     ⑧ POURQUOI — Deux barres (A-1081) : sur les 70 %, une barre stricte éliminerait de vraies bonnes versions avant le
       juge ; sur les 30 %, la preuve stricte est la seule qui décide. 0,05 ÷ k sur les 30 % (A-1070, A-1095 corrigée).
@@ -642,5 +759,11 @@ def controle_2(ops, rendu, part, k=None, table=None, largeur=None, raison_largeu
     mesure = mesurer_le_hasard(ops, rendu)
     if mesure["raison"]:
         return fin("INCONNU", mesure["raison"], seuil=seuil)
+    # A-1471 (décision de Jean-Luc du 13-12-2026 à 14h24) : assez de placements distincts pour que p PUISSE passer
+    # sous la barre réellement appliquée, sinon INCONNU — un BLOQUE y serait un artefact arithmétique
+    etat_pl, r_pl, texte_pl = juger_les_placements(mesure["cases"].get("placements_log10"), seuil)
+    mesure["cases"]["placements_affiches"] = texte_pl
+    if etat_pl:
+        return fin(etat_pl, r_pl, valeur=mesure["valeur"], seuil=seuil)
     etat, r_b = juger_la_barre(mesure["valeur"], mesure["tirages"], seuil)
     return fin(etat, r_b, valeur=mesure["valeur"], seuil=seuil)
