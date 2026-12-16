@@ -1212,9 +1212,9 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
       même (`MODULE_QUAND_JOUER.decoupage_par_defaut`) · `contrat` : CONTRATS_DES_FICHIERS.
     ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye` (sinon ValueError d'`operations_au_gain_juge`) ;
       n_versions ≥ 1.
-    ⑤ SORTIE — UNE valeur : un dictionnaire de quatre cases (noms au contrat : COLONNE_P70, COLONNE_P_HASARD_70,
-      COLONNE_TIRAGES_HASARD_70, COLONNE_RAISON_E4_2_70) ; p en texte « %.6g », tirages en entier ; une case vide = non
-      mesurée, et la raison le dit.
+    ⑤ SORTIE — UNE valeur : un dictionnaire de cinq cases (noms au contrat : COLONNE_P70, COLONNE_P_HASARD_70,
+      COLONNE_TIRAGES_HASARD_70, COLONNE_PLACEMENTS_HASARD_70, COLONNE_RAISON_E4_2_70) ; p en texte « %.6g », tirages
+      en entier, placements en logarithme décimal « %.17g » ; une case vide = non mesurée, et la raison le dit.
       [rend: 1]
     ⑥ TRAITEMENT — ① les opérations au GAIN JUGÉ (glissement payé, A-1068 (c)) coupées par `coupure_70_30`
       (`rendre_les_operations`) : EXACTEMENT celles de `types_perdants_70` et de `gain_net_euros_70` — la somme de
@@ -1222,8 +1222,11 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
       `probabilite_que_le_gain_soit_du_hasard(ops70, 1 ÷ N)` — le seuil fixe le nombre de tirages, jamais la
       comparaison (ValueError : moins de 2 opérations, de 5 blocs, incertitude nulle → case vide et raison) ·
       ③ période des signaux des 70 % (`periode_des_signaux_70`) · ④ `tirer_le_jour_au_hasard(ops70, cours_du_jeu,
-      univers, entree, admis, période, decoupage, TIRAGES_DU_FILTRE_LARGE)` puis `mesurer_le_hasard` : p_hasard_70 et
-      les tirages exploités, ou la raison.
+      univers, entree, admis, période, decoupage, TIRAGES_DU_FILTRE_LARGE)` puis `mesurer_le_hasard` : p_hasard_70,
+      les tirages exploités et le nombre de placements distincts (`placements_log10`, défaut M-2 de Cowork ; décision de
+      Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert : le tri applique la même règle des placements que le
+      juge), ou la raison ; un rendu sans `placements_log10` laisse les trois cases vides (la version sera non mesurable
+      au tri) plutôt que d'écrire un hasard que le tri ne pourrait pas juger.
     ⑦ UNITÉ — Probabilités ; tirages ; gains en EUROS.
     ⑧ POURQUOI — A-781 (Jean-Luc, 14-11-2026 à 16h52) : p70 < 1/N, N = nombre de versions essayées ; A-1081 (Jean-Luc,
       27-11-2026 à 16h40) : le filtre large sur les 70 % ; A-1301 : la largeur se fixe APRÈS la moulinette sans la
@@ -1248,7 +1251,7 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
                          "n'est écrit" % (sum(o["net"] for o in ops70), net_resume))
     raisons = []
     cases = {contrat.COLONNE_P70: "", contrat.COLONNE_P_HASARD_70: "", contrat.COLONNE_TIRAGES_HASARD_70: "",
-             contrat.COLONNE_RAISON_E4_2_70: ""}
+             contrat.COLONNE_PLACEMENTS_HASARD_70: "", contrat.COLONNE_RAISON_E4_2_70: ""}
     try:
         p70 = mod_jug.probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / n_versions)
         cases[contrat.COLONNE_P70] = "%.6g" % p70
@@ -1263,11 +1266,17 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
         rendu = mod_c2.tirer_le_jour_au_hasard(ops70, cours_du_jeu, univers, entree, admis, periode, decoupage,
                                                mod_c2.TIRAGES_DU_FILTRE_LARGE)
         m = mod_c2.mesurer_le_hasard(ops70, rendu)
+        placements = (m.get("cases") or {}).get("placements_log10")
         if m["raison"]:
             raisons.append("hasard : %s" % m["raison"][:160])
+        elif placements is None:
+            # M-2 : le tri juge les placements comme le juge ; sans eux, rien n'est écrit (non mesurable au tri)
+            raisons.append("hasard : le rendu ne dit pas le nombre de placements distincts (`placements_log10`) : la "
+                           "règle des placements ne peut pas être appliquée au tri")
         else:
             cases[contrat.COLONNE_P_HASARD_70] = "%.6g" % m["valeur"]
             cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(m["tirages"])
+            cases[contrat.COLONNE_PLACEMENTS_HASARD_70] = "%.17g" % placements
     cases[contrat.COLONNE_RAISON_E4_2_70] = " ; ".join(raisons)
     return cases
 
