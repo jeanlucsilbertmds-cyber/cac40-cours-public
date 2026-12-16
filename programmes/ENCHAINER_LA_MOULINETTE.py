@@ -209,7 +209,7 @@ ETAPE_DE_CALCUL = "jouer"
 # d'écriture − le démarrage). LIMITE : 13 tranches sur 17 ont été coupées, leur vraie durée n'est pas connue — les
 # vertes sont les plus rapides ; l'écart mesuré entre machines (431 → 576 s, × 1,34) laisse la marge de 2,5 large,
 # mais une tranche qui dépasserait 1 440 s tomberait de la même façon (code 2, « délai … dépassé »).
-DELAI_DE_JOUER = 1440
+DELAI_DE_JOUER = 4000  # MESURE SEULEMENT (16-12-2026, plan de secours, délégation de Jean-Luc du 16-12 à 07h22) : vraie durée de JOUER avec le motif décalé ; jamais installé
 
 
 def motif_hors_github(etape, environ):
