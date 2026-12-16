@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=LivrerSabotsT0,LivrerSabotsT1,LivrerSabotsT2,LivrerSabotsT3,LivrerSabotsT4,LivrerSabotsT5,LivrerSabotsT6,LivrerSabotsT7,LivrerSabotsT8,LivrerSabotsT9,LivrerSabotsT10,LivrerSabotsT11,PortesPremierVerdict,PlaceboT0,PlaceboT1,PlaceboT2,PlaceboT3,PlaceboT4,PlaceboT5,PlaceboT6,PlaceboT7,PlaceboT8,PlaceboT9
+pointe=f595e4bf50391731da76dd2c2b947ef428f26c42
