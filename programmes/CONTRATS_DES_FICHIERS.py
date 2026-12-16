@@ -540,6 +540,9 @@ EXEMPTIONS_DU_GARDE_FOU_DES_FRAIS = {
     # chiffre TÉMOIN de C5-EI au 26-04-2026 (mémo ETAT_REFLEXION du 27-04-2026) : les frais que son backtest
     # avait supposés, recopiés tels quels pour que le juge à huit critères retrouve 7 sur 8 — pas un tarif
     ("JUGER_SUR_8_CRITERES", "TEMOIN", "frais_pct"),
+    # les frais du monde FICTIF en grappes de l'économètre (A-1380 ③), qui sert au banc des tricheurs et aux épreuves
+    # du motif décalé : aucune opération réelle ne les paie — pas un tarif (défaut M-5 de Cowork, RELU 643f7175d)
+    ("BANC_DES_TRICHEURS", "MONDE_EN_GRAPPES", "frais"),
 }
 
 # LE JOUR OÙ LE BARÈME RÉEL ENTRE EN SERVICE (A-550, superviseur R-759, C4, 29-10-2026). Tout

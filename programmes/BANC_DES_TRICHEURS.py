@@ -687,7 +687,10 @@ def assembler(idees, cribles, echecs=0):
 T_DU_MONDE_EN_GRAPPES = 1336        # séances du monde fictif (celles de l'économètre)
 VALEURS_DU_MONDE_EN_GRAPPES = 20
 HORIZON_DU_MONDE_EN_GRAPPES = 10    # séances ; la sortie se fait à l'horizon, sauf au stop dans `cas_du_stop`
-FRAIS_DU_MONDE_EN_GRAPPES = 0.0045  # fraction ; ceux de l'économètre
+# Le monde FICTIF en grappes de l'économètre (A-1380 ③) : ses frais, en fraction, ne sont PAS un tarif — ils
+# n'entrent dans aucune opération réelle. Rangés dans un dictionnaire déclaré à l'exemption du garde-fou des frais
+# (CONTRATS_DES_FICHIERS.EXEMPTIONS_DU_GARDE_FOU_DES_FRAIS) : défaut M-5 de Cowork, RELU 643f7175d du 14-12-2026.
+MONDE_EN_GRAPPES = {"frais": 0.0045}
 ACHATS_PAR_STRATEGIE = 40
 CAS_EN_GRAPPES = ("meme_jour_1", "meme_jour_5", "meme_jour_10", "grappe_indep_5", "grappe_indep_10",
                   "grappe_meme_5", "grappe_meme_10", "chaine_3")
@@ -848,7 +851,7 @@ def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode
     for k in range(n_strategies):
         reg, cum = monde_en_grappes(rng)
         nb = T - H
-        gain = np.expm1(cum[1 + H:1 + H + nb] - cum[1:1 + nb]) - FRAIS_DU_MONDE_EN_GRAPPES  # signal d → achat d+1
+        gain = np.expm1(cum[1 + H:1 + H + nb] - cum[1:1 + nb]) - MONDE_EN_GRAPPES["frais"]  # signal d → achat d+1
 
         def entree(v, j, cum=cum):
             """Joue UN achat fictif : achat à la séance j, sortie à j + horizon, frais du monde.
@@ -870,7 +873,7 @@ def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode
             if j + H > T:
                 return None
             s = int(v[1:])
-            g = float(np.expm1(cum[j + H, s] - cum[j, s]) - FRAIS_DU_MONDE_EN_GRAPPES)
+            g = float(np.expm1(cum[j + H, s] - cum[j, s]) - MONDE_EN_GRAPPES["frais"])
             return {"net": 100000 * g, "date_sortie": dates[j + H], "motif": "HORIZON"}
         dec = _types.SimpleNamespace(jour_meme=True, nom="fictif",
                                      types={dates[i]: ("CALME" if reg[i] == 0 else "AGITE") for i in range(T)})

@@ -48,6 +48,7 @@ CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve 
   [sort: oui]
 """
 import json
+import math
 import os
 import shutil
 import subprocess
@@ -314,13 +315,34 @@ def e2(M, racine):
         `placements_log10` que rend toujours la vraie mesure (sans elle, JOUER n'écrit plus le hasard) ⑨— ⑩relève
         l'appel ⑪rend. [rend: 1] [sort: non]"""
         vu["appel"] = True
-        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {"placements_log10": 3.0}}
+        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {"placements_log10": L120}}
+    L120 = math.log10(120)     # M-6 (RELU Cowork 643f7175d) : une valeur connue, non ronde, relue à l'identique
     C150 = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
                                   tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard, mesurer_le_hasard=_mesurer_150)
     r150 = JV.condition_e4_2_70(J, C150, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],
                                 CT)
     ok("E2f tirages écrits = tirages EXPLOITÉS rendus par la mesure (150 injectés), jamais la constante",
        vu.get("appel") is True and r150[CT.COLONNE_TIRAGES_HASARD_70] == 150, "%r" % (r150,))
+    # M-6 (défaut relevé par Cowork, RELU 643f7175d du 14-12-2026) : la garde de l'écrivain et la case lue étaient sans
+    # épreuve. E2g : la colonne des placements vaut « %.17g » de la case `placements_log10` rendue par la mesure, relue à
+    # l'identique (JOUER qui lirait une autre case → vide, rouge). E2h : une mesure SANS cette case → les trois cases du
+    # hasard restent VIDES et la raison le dit (JOUER qui écrirait le hasard sans placements → rouge).
+    ok("E2g placements écrits = « %.17g » de la case rendue, relus à l'identique",
+       r150[CT.COLONNE_PLACEMENTS_HASARD_70] == "%.17g" % L120
+       and float(r150[CT.COLONNE_PLACEMENTS_HASARD_70]) == L120, "%r" % (r150,))
+
+    def _mesurer_sans_placements(o, rendu):
+        """①mesure injectée ②E2h ③opérations, rendu ④— ⑤un dictionnaire ⑥p = 0,1 sur 150 tirages, SANS la case
+        `placements_log10` ⑦— ⑧M-6 : éprouver la garde de JOUER ⑨— ⑩aucun ⑪rend. [rend: 1] [sort: non]"""
+        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {}}
+    CSP = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
+                                 tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard,
+                                 mesurer_le_hasard=_mesurer_sans_placements)
+    rsp = JV.condition_e4_2_70(J, CSP, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],
+                               CT)
+    ok("E2h mesure sans placements → p_hasard_70, tirages et placements VIDES, raison dite",
+       rsp[CT.COLONNE_P_HASARD_70] == "" and rsp[CT.COLONNE_TIRAGES_HASARD_70] == ""
+       and rsp[CT.COLONNE_PLACEMENTS_HASARD_70] == "" and "placements" in rsp[CT.COLONNE_RAISON_E4_2_70], "%r" % (rsp,))
 
 
 def e3(M, racine):
