@@ -1130,7 +1130,8 @@ def _hasard(racine, jeu, s_hasard):
     ④ CONDITIONS D'ENTRÉE — `s_hasard` dans ]0, 1].
     ⑤ SORTIE — UNE valeur : la liste des rendus, un par mode de MODES_DU_HASARD.
       [rend: 1]
-    ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.nombre_de_tirages(seuil)` (la seule formule, R-708) ·
+    ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.compter_les_tirages_avec_marge(seuil)` (la seule formule,
+      R-708 ; depuis le 17-12-2026, marge du Praticien : 1 ÷ (tirages + 1) ≤ seuil ÷ 2, le double du minimum) ·
       ② le découpage du jour même, `MODULE_QUAND_JOUER.decoupage_par_defaut(racine)` (A-1105) · ③ pour chaque mode,
       `etalon_hasard` avec l'achat et l'admission du juge rendus par `MODULE_CONTROLE_2_DU_HASARD.mecanique_du_tirage`
       (`jouer_une_entree` au gain jugé, `achat_admis` ; depuis le lot E4-2 du 05-12-2026, la seule écriture, sans
@@ -1138,9 +1139,11 @@ def _hasard(racine, jeu, s_hasard):
       `revendre` (la même mécanique sans objectif ni stop, échéance d séances) et le calendrier de la lecture.
     ⑦ UNITÉ — Des tirages ; des euros.
     ⑧ POURQUOI — R-505 ⑥ : « Il faut assez de tirages pour que 1 ÷ (nombre de tirages) passe sous le seuil, sinon le
-      contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas.
+      contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas. La marge (expert
+      Praticien, revue du 16-12-2026) : la plus petite p atteignable vaut au plus la moitié du seuil.
     ⑨ CE QUI CLOCHE — ① `JUGE_DES_STRATEGIES.juger` (l'ancien juge) joue encore « valeur » et « date » : deux listes
-      (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode : long sur les vraies données (non mesuré ici).
+      (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode sans marge, 2 759 avec : long sur les vraies
+      données (durée mesurée au lot de la marge, echanges/A_RELIRE.md du 17-12-2026).
       ③ `revendre` vient de `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente` (lot des manques du juge, 05-12-2026 :
       écrite une fois pour la porte et la moulinette) : une autre mécanique que l'achat-sortie de la version (objectif
       infini, stop « aucun », échéance d), hors du périmètre de `mecanique_du_tirage` (lot E4-2).
@@ -1148,7 +1151,8 @@ def _hasard(racine, jeu, s_hasard):
     ⑪ TERMINAISON — Rend la main ; le nombre de tirages est borné par le seuil.
       [sort: non]
     """
-    n = C2.nombre_de_tirages(s_hasard)
+    # LA MARGE DU PRATICIEN (accord de Jean-Luc du 17-12-2026 à <heure> — À REMPLIR) : 1 ÷ (tirages + 1) ≤ seuil ÷ 2
+    n = C2.compter_les_tirages_avec_marge(s_hasard)
     cours, lecture, mod_pos = jeu["cours"], jeu["lecture"], jeu["mod_pos"]
     tp, sl, h = jeu["tp"], jeu["sl"], jeu["h"]
     decoupage = QJ.decoupage_par_defaut(racine)
@@ -1617,9 +1621,11 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
         # calcul qui ne finirait pas) ; le contrôle 2 rend alors INCONNU et le dit (`controle_2` confronte le même
         # plafond, lu au même endroit)
         plafond, r_pl = C2.plafond_des_tirages(table)
-        if s_hasard is not None and plafond is not None and C2.nombre_de_tirages(s_hasard) > plafond:
-            raisons["hasard"] = ("la barre %.3g exige %d tirages, au-delà du plafond de %d (A-1133) : rien n'est "
-                                 "tiré" % (s_hasard, C2.nombre_de_tirages(s_hasard), plafond))
+        # la MÊME fonction que `_hasard` (R-708) : le plafond se confronte au nombre réellement tiré, marge comprise
+        if s_hasard is not None and plafond is not None and C2.compter_les_tirages_avec_marge(s_hasard) > plafond:
+            raisons["hasard"] = ("la barre %.3g exige %d tirages (marge du Praticien comprise), au-delà du plafond de "
+                                 "%d (A-1133) : rien n'est tiré"
+                                 % (s_hasard, C2.compter_les_tirages_avec_marge(s_hasard), plafond))
         elif s_hasard is not None and plafond is None:
             raisons["hasard"] = r_pl
         elif s_hasard is not None and ops:
