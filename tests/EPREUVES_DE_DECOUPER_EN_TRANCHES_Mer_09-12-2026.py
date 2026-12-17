@@ -75,10 +75,14 @@ SABOTAGES = [
     ("SD tranche vide jouée", MODULE, "    if not choisis:\n        raise TrancheRefusee",
      "    if False:\n        raise TrancheRefusee", {"D2", "D3"}),
     ("SE option en double acceptée", MODULE, "    if arguments.count(OPTION) > 1:", "    if False:", {"D2"}),
-    ("SF LivrerSabots redevient d'un tenant", TABLE, '"--saboter",\n    "--tranche",\n    "{k}",\n    "{n}"\n   ],\n   "tranches": 9,',
-     '"--saboter"\n   ],', {"D3"}),
-    ("SI LivrerSabots sous-dimensionnée", TABLE, '   "tranches": 9,\n   "dimensionnement"',
-     '   "tranches": 7,\n   "dimensionnement"', {"D4"}),
+    # SF et SI visent le texte SANS le nombre de tranches (17-12-2026, SC-9) : écrits avec « "tranches": 9 », ils
+    # avaient perdu leur ancre quand N est passé à 12 (09-12-2026) et la série --saboter sortait en 2 sans rien éprouver.
+    # SF : la clé « tranches » est renommée, l'option --tranche retirée ; SI : « tranches » vaut 1, l'ancienne valeur
+    # part sous une clé que personne ne lit. Ni l'un ni l'autre ne dépend de la valeur de N.
+    ("SF LivrerSabots redevient d'un tenant", TABLE, '"--saboter",\n    "--tranche",\n    "{k}",\n    "{n}"\n   ],\n   "tranches": ',
+     '"--saboter"\n   ],\n   "tranches_retirees_par_sf": ', {"D3"}),
+    ("SI LivrerSabots sous-dimensionnée", TABLE, '"--saboter",\n    "--tranche",\n    "{k}",\n    "{n}"\n   ],\n   "tranches": ',
+     '"--saboter",\n    "--tranche",\n    "{k}",\n    "{n}"\n   ],\n   "tranches": 1, "tranches_avant_si": ', {"D4"}),
     ("SG LIVRER montre autre chose que la tranche", "tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py",
      "    choisis = de_la_tranche if tranche else", "    choisis = noms_sabotages if tranche else", {"D3"}),
     ("SH la grille montre autre chose que la tranche", "tests/EPREUVES_DE_LA_GRILLE_R505_Ven_27-11-2026.py",

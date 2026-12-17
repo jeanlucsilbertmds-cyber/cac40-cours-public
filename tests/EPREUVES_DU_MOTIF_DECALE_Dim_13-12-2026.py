@@ -532,8 +532,8 @@ def _chaine_sur_tout_le_calendrier(BT):
 # LES SABOTAGES D'E6 — chacun change le code sur une COPIE de programmes/ ; l'épreuve relancée doit rougir sur le cas dit
 SABOTAGES_E6 = [
     ("minimum de 20 départs PAR GRAPPE remis", "programmes/MODULE_JUGEMENT.py",
-     "        if not departs[cle] or k > len(dispo):\n",
-     "        if len(departs[cle]) < 20 or k > len(dispo):\n", "E6c"),
+     "        if not departs[cle]:\n",
+     "        if len(departs[cle]) < 20:\n", "E6c"),
     ("barre 0,05 au lieu de 0,05 ÷ k", "programmes/MODULE_CONTROLE_2_DU_HASARD.py",
      'etat_pl, r_pl, texte_pl = juger_les_placements(mesure["cases"].get("placements_log10"), seuil)',
      'etat_pl, r_pl, texte_pl = juger_les_placements(mesure["cases"].get("placements_log10"), 0.05)', "E6a"),

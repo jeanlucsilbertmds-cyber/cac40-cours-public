@@ -484,7 +484,12 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
       (défaut M-2 ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert : une seule règle, à un
       seul endroit, appelée par le juge et par le tri) : INCONNU → non mesurable, RAISON_PLACEMENTS_70 (« non retenue
       faute de preuve ») à la place de RAISON_HASARD_70 ; case vide → la fonction ne juge pas, comme au juge (JOUER
-      n'écrit jamais p_hasard_70 sans elle) ·
+      n'écrit jamais p_hasard_70 sans elle) · UNE p70 NON MESURÉE (RAISON_P70) note la barre BARRE_NON_MESURABLE,
+      jamais « p70 < 1/N », qu'elle n'a pas affrontée (condition 4 de l'économètre, passe 5 des experts du 17-12-2026,
+      A-1518 : 21 p70 vides comptées sous « p70 < 1/N » au passage 50092219395) ; si une barre précédente l'a déjà
+      écartée, celle-là reste · LE JOUR AU HASARD NON MESURÉ (RAISON_HASARD_70, RAISON_PLACEMENTS_70) reste compté
+      sous « filtre large » : l'épreuve S-BEB27 des propriétés de la chaîne (largeur 0,004, DÉL-D38) attend
+      « toutes écartées au filtre large » ; le changer est une décision à part (A-1518, ⑨) ·
       ② pour chaque condition : lire la case ; vide → non mesurable, ne passe pas ; sinon comparer.
     ⑦ UNITÉ — Celle de chaque colonne ; p70, p_hasard_70 et la largeur sont des probabilités.
     ⑧ POURQUOI — « Toutes » plutôt qu'« une » : chaque condition est une exigence ; ce choix est soumis à
@@ -541,6 +546,10 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
     if p70 is None or not 0.0 <= p70 <= 1.0:
         passe, non_mesurable = False, True
         raisons.append(RAISON_P70)
+        # CONDITION 4 DE L'ÉCONOMÈTRE (passe 5 des experts, 17-12-2026 ; A-1518) : une p70 non mesurée n'a jamais affronté
+        # la barre 1/N ; elle se compte sous « non mesurable », pas sous « p70 < 1/N » (21 versions sur 168 mal rangées
+        # au passage 50092219395). Sans effet sur l'issue : elle ne passe pas, comme avant.
+        _premiere_barre(barre, BARRE_NON_MESURABLE)
     elif _C2.juger_la_barre(p70, None, 1.0 / barres["N"])[0] != "PASSE":
         passe = False
     if not passe:

@@ -971,11 +971,85 @@ def _preparer_le_jeu(racine, fiche, bornes):
             f_cours, ", ".join(inconnus))
     if _refus_m:
         return None, "GARDE M AVANT LE REGARD (A-1376) : %s" % _refus_m.strip()
+    # LES FRAIS DE CHAQUE ACHAT POSSIBLE, AVANT LE REGARD (A-1504 ⑦ ; superviseur R-759 du 17-12-2026, TM-1 « RUSTINE,
+    # À REPRENDRE ») : la stratégie et le hasard achètent la séance qui SUIT un signal de la période — le dernier signal
+    # (2023-12-29) achète le 2024-01-02, hors de l'examen. Un achat que les frais ne chiffrent pas se voit ICI : NON
+    # JUGEABLE, regard intact ; avant, il levait APRÈS le regard (regard dépensé pour rien).
+    try:
+        r_frais = frais_du_jeu_avant_le_regard(cours, univ, lecture, periode, mod_pos)
+    except Exception as e:  # noqa: BLE001 — fermé par défaut, AVANT le regard (R-734) : rien n'est inscrit ni joué
+        r_frais = MOTIF_FRAIS_AVANT_LE_REGARD % ("contrôle impossible (R-734) : %s: %s" % (type(e).__name__, e))
+    if r_frais:
+        return None, r_frais
     # A-1394, superviseur R-759 du 11-12-2026 : une fiche « composition du jour » dont la règle du pire ne se lit pas est
     # refusée AVANT le regard — aucun regard unique dépensé pour un verdict qui ne pourrait pas porter son test du pire
     return dict(reglages, f_cours=f_cours, cours=cours, lecture=lecture, mnemo=mnemo, mod_pos=mod_pos, signal=signal,
                 types_de_marche=types_de_marche, univ=univ, periode=periode, ligne_m=_l_m, regle_du_pire=_regle_du_pire,
                 couverture={"premiere": premiere, "derniere": derniere, "seances_d_examen_lues": dedans}), ""
+
+
+MOTIF_FRAIS_AVANT_LE_REGARD = ("FRAIS NON CHIFFRABLES AVANT LE REGARD (A-1504 ⑦, A-550) : %s — aucun frais n'est "
+                               "inventé ; la liste se relève à la source (A-550). Le regard n'est pas consommé.")
+
+
+def frais_du_jeu_avant_le_regard(cours, univ, lecture, periode, mod_pos):
+    """Rend "" si chaque achat possible du jeu se chiffre, sinon le refus qui nomme chaque valeur et chaque année.
+
+    ① RÔLE — Voir AVANT le regard unique un achat que les frais ne chiffrent pas (donnees/VALEURS_TTF.csv sans ligne
+      pour la valeur cette année-là), pour la stratégie ET pour le hasard, au lieu de le découvrir au jeu, regard dépensé.
+    ② CONTEXTE D'APPEL — `_preparer_le_jeu`, une fois par fiche (une fois par version d'un envoi), après la garde M ;
+      l'épreuve tests/EPREUVES_DES_FRAIS_AVANT_LE_REGARD_Jeu_17-12-2026.py.
+    ③ ENTRÉE — `cours` : {clé : séances} du lecteur unique · `univ` : les clés jouées (`valeurs_jouees`) · `lecture` :
+      le second rendu de `lire_par_le_lecteur`, ou None · `periode` : (début, fin) des années d'examen, AAAA-MM-JJ ·
+      `mod_pos` : le module des positions chargé.
+    ④ CONDITIONS D'ENTRÉE — `periode` non None.
+    ⑤ SORTIE — UNE valeur : "" si tout se chiffre ; sinon MOTIF_FRAIS_AVANT_LE_REGARD rempli, « EDEN en 2024 ; … ».
+      Exemple réel (donnees/VALEURS_TTF.csv du dépôt, 17-12-2026) : 18 valeurs présentes en 2023 n'ont aucune ligne en
+      2024 (ALO ALU ATO EDEN EDF FR GTO LG LI NOKIA SOLB SW TEC TEP UG VIV VK WLN) ; une version dont l'univers en
+      contient une le 2023-12-29 rend « EDEN en 2024 ».
+      [rend: 1]
+    ⑥ TRAITEMENT — ① pour chaque valeur de `univ` présente dans `cours`, chaque séance d'achat j dont la veille (la
+      séance du signal) tombe dans `periode` et que `JUGE_DES_STRATEGIES.achat_admis` permet — LA règle d'achat de
+      `jouer` et du hasard (`MODULE_JUGEMENT.etalon_hasard`, R-708) ; ② garder la première séance de chaque mois, et
+      TOUTE séance d'achat après la fin de la période (la première séance qui suit la fin) ; ③ la boucle du contrat,
+      `CONTRATS_DES_FICHIERS.frais_non_chiffrables`, sous le barème des verdicts (`JUGE_DES_STRATEGIES.bareme_des_verdicts`,
+      comme JOUER_LES_VERSIONS) ; ④ un manque → le refus ; ContratImpossible (frais illisibles : le contrôle n'a pas
+      tourné, R-734) → le refus aussi, qui le dit.
+    ⑦ UNITÉ — Des dates AAAA-MM-JJ ; des années.
+    ⑧ POURQUOI — Superviseur R-759 du 17-12-2026 sur TM-1 : « on ne dépense pas un regard irréversible sur un manque
+      qu'on peut voir avant ». Reprise appliquée par délégation de Jean-Luc (16-12-2026 07h22 : « Tu as délégation pour
+      terminer tout les traitements selon les avis de l'expert », rappelée le 17-12-2026 07h22). La boucle existe déjà
+      (R-708 : deux écritures d'une même chose divergent toujours) : elle est appelée, pas réécrite.
+    ⑨ CE QUI CLOCHE — ① Une séance par mois : les listes de la taxe sont annuelles ; un barème qui changerait en cours de
+      mois n'est vu qu'à sa première séance du mois (mais un barème illisible lève quel que soit le jour). ② La boucle
+      du contrat compte « deux lignes ou plus » (VALEURS_TTF corrompu) comme un manque : refus ici aussi, regard intact,
+      mais nommé « manque » (BACKLOG A-1504 ⑦). ③ Les grappes décalées du mode « meme_type » achètent des séances
+      d'achat de la même règle : couvertes ; une autre règle d'achat ajoutée au hasard ne le serait pas.
+    ⑩ EFFET — Lit le barème et VALEURS_TTF par le module des positions ; n'écrit rien.
+    ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    a_chiffrer = []
+    for v in sorted(x for x in univ if x in cours):
+        s, mois, apres = cours[v], {}, []
+        for j in range(1, len(s)):
+            d_sig, d_ach = str(s[j - 1]["date"]), str(s[j]["date"])
+            if not (periode[0] <= d_sig <= periode[1]) or not JS.achat_admis(v, s, j, lecture):
+                continue
+            if d_ach > periode[1]:
+                apres.append(d_ach)
+            else:
+                mois.setdefault(d_ach[:7], d_ach)
+        dates = sorted(set(mois.values()) | set(apres))
+        if dates:
+            a_chiffrer.append((v, [v], dates))
+    try:
+        manque = C.frais_non_chiffrables(mod_pos, JS.bareme_des_verdicts(None, mod_pos), a_chiffrer)
+    except C.ContratImpossible as e:
+        return MOTIF_FRAIS_AVANT_LE_REGARD % ("contrôle impossible (R-734) : %s" % e)
+    if not manque:
+        return ""
+    return MOTIF_FRAIS_AVANT_LE_REGARD % " ; ".join("%s en %s" % (v, ", ".join(a)) for v, a in manque)
 
 
 def refus_du_pire_avant_le_regard(fiche, regle_lue):
@@ -1130,7 +1204,8 @@ def _hasard(racine, jeu, s_hasard):
     ④ CONDITIONS D'ENTRÉE — `s_hasard` dans ]0, 1].
     ⑤ SORTIE — UNE valeur : la liste des rendus, un par mode de MODES_DU_HASARD.
       [rend: 1]
-    ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.nombre_de_tirages(seuil)` (la seule formule, R-708) ·
+    ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.compter_les_tirages_avec_marge(seuil)` (la seule formule,
+      R-708 ; depuis le 17-12-2026, marge du Praticien : 1 ÷ (tirages + 1) ≤ seuil ÷ 2, le double du minimum) ·
       ② le découpage du jour même, `MODULE_QUAND_JOUER.decoupage_par_defaut(racine)` (A-1105) · ③ pour chaque mode,
       `etalon_hasard` avec l'achat et l'admission du juge rendus par `MODULE_CONTROLE_2_DU_HASARD.mecanique_du_tirage`
       (`jouer_une_entree` au gain jugé, `achat_admis` ; depuis le lot E4-2 du 05-12-2026, la seule écriture, sans
@@ -1138,9 +1213,11 @@ def _hasard(racine, jeu, s_hasard):
       `revendre` (la même mécanique sans objectif ni stop, échéance d séances) et le calendrier de la lecture.
     ⑦ UNITÉ — Des tirages ; des euros.
     ⑧ POURQUOI — R-505 ⑥ : « Il faut assez de tirages pour que 1 ÷ (nombre de tirages) passe sous le seuil, sinon le
-      contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas.
+      contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas. La marge (expert
+      Praticien, revue du 16-12-2026) : la plus petite p atteignable vaut au plus la moitié du seuil.
     ⑨ CE QUI CLOCHE — ① `JUGE_DES_STRATEGIES.juger` (l'ancien juge) joue encore « valeur » et « date » : deux listes
-      (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode : long sur les vraies données (non mesuré ici).
+      (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode sans marge, 2 759 avec : long sur les vraies
+      données (durée mesurée au lot de la marge, echanges/A_RELIRE.md du 17-12-2026).
       ③ `revendre` vient de `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente` (lot des manques du juge, 05-12-2026 :
       écrite une fois pour la porte et la moulinette) : une autre mécanique que l'achat-sortie de la version (objectif
       infini, stop « aucun », échéance d), hors du périmètre de `mecanique_du_tirage` (lot E4-2).
@@ -1148,7 +1225,10 @@ def _hasard(racine, jeu, s_hasard):
     ⑪ TERMINAISON — Rend la main ; le nombre de tirages est borné par le seuil.
       [sort: non]
     """
-    n = C2.nombre_de_tirages(s_hasard)
+    # LA MARGE DU PRATICIEN (décidé par délégation de Jean-Luc (16-12-2026 07h22, rappelée le 17-12-2026 07h22) :
+    # « Tu as délégation pour terminer tout les traitements selon les avis de l'expert… » ; « Tu avais délégation
+    # pour faire ce que préconise l'expert, pourquoi tu as bloqué ? ») : 1 ÷ (tirages + 1) ≤ seuil ÷ 2
+    n = C2.compter_les_tirages_avec_marge(s_hasard)
     cours, lecture, mod_pos = jeu["cours"], jeu["lecture"], jeu["mod_pos"]
     tp, sl, h = jeu["tp"], jeu["sl"], jeu["h"]
     decoupage = QJ.decoupage_par_defaut(racine)
@@ -1170,6 +1250,52 @@ def _hasard(racine, jeu, s_hasard):
             revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu["recu"]),
             seances=(lecture or {}).get("seances")))
     return rendus
+
+
+def _hasard_ou_sa_raison(racine, jeu, s_hasard):
+    """Joue `_hasard` ; si un achat TIRÉ ne se chiffre pas (FraisNonChiffrables), rend la raison d'un contrôle INCONNU.
+
+    ① RÔLE — Faire d'un achat imaginaire que les frais ne savent pas chiffrer un contrôle 2 INCONNU, dit, au lieu d'une
+      exception qui dépense le regard sans verdict ; jamais un frais inventé.
+    ② CONTEXTE D'APPEL — `_apres_le_regard`, une fois par fiche, à la place de l'appel direct de `_hasard` ;
+      l'épreuve tests/EPREUVES_DE_LA_MARGE_DES_TIRAGES_Jeu_17-12-2026.py (M6).
+    ③ ENTRÉE — `racine` : le dépôt · `jeu` : le rendu de `_operations_jugees` (porte `mod_pos`, le module des positions
+      chargé) · `s_hasard` : le seuil du hasard lu à la table, sans unité.
+    ④ CONDITIONS D'ENTRÉE — `s_hasard` dans ]0, 1].
+    ⑤ SORTIE — DEUX valeurs : (la liste des rendus de `_hasard`, "") ; ou (None, la raison « INCONNU — … » qui cite le
+      message des frais). Exemple réel (montage de mesure d'A-1504, IND-001-RETEST, k = 21, 839 tirages) : « INCONNU —
+      un achat tiré au hasard ne se chiffre pas : donnees/VALEURS_TTF.csv : 0 ligne(s) pour 'EDEN' en 2024 … ».
+      [rend: 2]
+    ⑥ TRAITEMENT — ① appeler `_hasard` · ② une LookupError qui EST la `FraisNonChiffrables` du module des positions du
+      jeu (`jeu["mod_pos"].FraisNonChiffrables`, la classe réellement levée) → (None, raison) · ③ toute autre exception
+      (une autre LookupError comprise) remonte telle quelle.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1504 ⑥ (révélé par la mesure du 17-12-2026) : avec la marge, un tirage de plus atteint un achat
+      d'EDEN en 2024, absent de donnees/VALEURS_TTF.csv ; tranché par délégation de Jean-Luc (16-12-2026 07h22,
+      rappelée le 17-12-2026 07h22 : « Tu avais délégation pour faire ce que préconise l'expert, pourquoi tu as
+      bloqué ? ») en appliquant la règle DÉJÀ écrite dans ce juge : un contrôle 2 qui ne peut pas se mesurer est
+      INCONNU et le dit (A-1133, le plafond ; R-734 : jamais réussi), et un frais ne s'invente pas (A-550 : la liste
+      se relève à la source, jamais ici).
+    ⑨ CE QUI CLOCHE — ① FILET SEULEMENT depuis le 17-12-2026 (superviseur R-759, TM-1 « RUSTINE, À REPRENDRE ») : le
+      manque connu d'avance est vu AVANT le regard par `frais_du_jeu_avant_le_regard` (NON JUGEABLE, regard intact) ;
+      ce filet ne joue plus que pour un achat tiré hors de cette règle d'achat. S'il joue, le regard est dépensé et le
+      verdict inscrit porte ce contrôle INCONNU, sa raison en tête de la case `bat_le_hasard` (`_rendre`). ② Les
+      opérations de la STRATÉGIE ne passent pas ici ; leurs achats sont couverts par le même contrôle avant le regard.
+      ③ Le côté 70 % (`JOUER_LES_VERSIONS.condition_e4_2_70`) et le banc ne passent pas ici. ④ La liste EDEN 2024-2025
+      reste à relever (A-550) : tant qu'elle manque, toute version dont le hasard tire EDEN en 2024 a un contrôle 2
+      INCONNU.
+    ⑩ EFFET — Celui de `_hasard`.
+    ⑪ TERMINAISON — Rend la main, ou relève ce que `_hasard` lève hors FraisNonChiffrables.
+      [sort: non]
+    """
+    try:
+        return _hasard(racine, jeu, s_hasard), ""
+    except LookupError as e:
+        frais = getattr(jeu.get("mod_pos"), "FraisNonChiffrables", None)
+        if not (isinstance(frais, type) and isinstance(e, frais)):
+            raise
+        return None, ("INCONNU — un achat tiré au hasard ne se chiffre pas : %s (A-1504 ⑥ : aucun frais inventé ; "
+                      "la liste se relève à la source, A-550)" % (e,))
 
 
 def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
@@ -1617,13 +1743,21 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
         # calcul qui ne finirait pas) ; le contrôle 2 rend alors INCONNU et le dit (`controle_2` confronte le même
         # plafond, lu au même endroit)
         plafond, r_pl = C2.plafond_des_tirages(table)
-        if s_hasard is not None and plafond is not None and C2.nombre_de_tirages(s_hasard) > plafond:
-            raisons["hasard"] = ("la barre %.3g exige %d tirages, au-delà du plafond de %d (A-1133) : rien n'est "
-                                 "tiré" % (s_hasard, C2.nombre_de_tirages(s_hasard), plafond))
+        # la MÊME fonction que `_hasard` (R-708) : le plafond se confronte au nombre réellement tiré, marge comprise
+        if s_hasard is not None and plafond is not None and C2.compter_les_tirages_avec_marge(s_hasard) > plafond:
+            raisons["hasard"] = ("la barre %.3g exige %d tirages (marge du Praticien comprise), au-delà du plafond de "
+                                 "%d (A-1133) : rien n'est tiré"
+                                 % (s_hasard, C2.compter_les_tirages_avec_marge(s_hasard), plafond))
         elif s_hasard is not None and plafond is None:
             raisons["hasard"] = r_pl
         elif s_hasard is not None and ops:
-            entrees["hasard"] = _hasard(racine, jeu, s_hasard)
+            # UN ACHAT TIRÉ QUE LES FRAIS NE CHIFFRENT PAS → contrôle 2 INCONNU, dit (A-1504 ⑥, même règle que le
+            # plafond ci-dessus : un contrôle qui n'a pas pu se mesurer n'est jamais réussi, R-734) ; aucun frais inventé
+            rendus, r_frais = _hasard_ou_sa_raison(racine, jeu, s_hasard)
+            if rendus is None:
+                raisons["hasard"] = r_frais
+            else:
+                entrees["hasard"] = rendus
         else:
             raisons["hasard"] = r_s or "aucune opération"
         externes = {}
@@ -2057,7 +2191,9 @@ def _rendre(etat, entrees):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le rendu de la grille, avec les clés `affichages` (lot A) et `lu`.
       [rend: 1]
-    ⑥ TRAITEMENT — appeler ; si la version a été jouée sans AUCUNE opération sur des années couvertes
+    ⑥ TRAITEMENT — appeler ; si la porte a dit une raison du hasard (`etat["raisons"]["hasard"]`) et que le contrôle
+      `bat_le_hasard` est INCONNU, mettre cette raison en tête de sa case (superviseur R-759 du 17-12-2026, TM-1) ;
+      si la version a été jouée sans AUCUNE opération sur des années couvertes
       (`etat["aucune_operation"]`, posé par `_apres_le_regard`), verdict NON TRANCHÉE, motif MOTIF_AUCUNE_OPERATION,
       premier contrôle bloquant « observations_independantes » (A-1377 ②, décision de Jean-Luc du 10-12-2026 à
       17h33) ; si le garde-fou de la grille a refusé (`etat["grille"]`, posé par `_avant_le_regard`),
@@ -2076,6 +2212,14 @@ def _rendre(etat, entrees):
       [sort: non]
     """
     r = J.grille_de_validation(etat["table"], **entrees)
+    # LA RAISON DU HASARD DITE PAR LA PORTE SURVIT JUSQU'AU VERDICT INSCRIT (superviseur R-759 du 17-12-2026, TM-1,
+    # question 2) : la grille gelée ne lit que les rejets de son garde d'entrée ; un contrôle 2 INCONNU dont la PORTE
+    # sait la cause (achat tiré non chiffrable, A-1504 ⑥ ; plafond des tirages, A-1133) écrivait « étalon de hasard non
+    # reçu ». La case `bat_le_hasard` porte désormais la raison de la porte en tête ; l'état du contrôle n'est pas touché.
+    _r_h = (etat.get("raisons") or {}).get("hasard")
+    _c_h = (r.get("controles") or {}).get("bat_le_hasard")
+    if _r_h and isinstance(_c_h, dict) and _c_h.get("etat") == "INCONNU" and _r_h not in str(_c_h.get("raison") or ""):
+        _c_h["raison"] = C.SEPARATEUR_DES_RAISONS_DU_JUGE.join(x for x in (_r_h, _c_h.get("raison")) if x)
     if etat.get("aucune_operation"):
         # A-1377 ② : la version jouée sans AUCUNE opération sur des années couvertes — NON TRANCHÉE, motif nommé, quel
         # que soit le rendu de la grille sur des entrées vides (posé par `_apres_le_regard`)
