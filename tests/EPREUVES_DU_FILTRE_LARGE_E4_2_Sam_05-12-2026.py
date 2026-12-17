@@ -267,6 +267,24 @@ def e1(M, racine):
     C = M["C"]
     cas = json.loads(json.dumps(cas_du_controle_2(M, racine)))
     tem = json.load(open(os.path.join(racine, TEMOIN_E1), encoding="utf-8"))["cas"]
+    # (17-12-2026, superviseur R-759 A2) la case des grappes non placées faute d'actions permises est NOUVELLE dans
+    # les sorties de `controle_2` : le témoin figé ne la porte pas. Elle est retirée avant la comparaison (le témoin
+    # n'est pas refait) et vérifiée à part : 0 ou absente partout (tout est permis dans ce jeu), sinon ROUGE.
+    import CONTRATS_DES_FICHIERS as _CT
+    nouvelles = []
+
+    def _sans_la_case(x):
+        if isinstance(x, dict):
+            if _CT.CASE_SANS_ACTIONS_PERMISES in x:
+                nouvelles.append(x[_CT.CASE_SANS_ACTIONS_PERMISES])
+            return {c: _sans_la_case(v) for c, v in x.items() if c != _CT.CASE_SANS_ACTIONS_PERMISES}
+        if isinstance(x, list):
+            return [_sans_la_case(v) for v in x]
+        return x
+    cas = _sans_la_case(cas)
+    ok("E1a-bis la case nouvelle (%s) vaut 0 ou rien dans les %d cas" % (_CT.CASE_SANS_ACTIONS_PERMISES, len(cas)),
+       nouvelles and all(v in (0, None) for v in nouvelles), "%d valeurs : %r" % (len(nouvelles), sorted(
+           set(map(repr, nouvelles)))))
     diff = [a[0] for a, b in zip(cas, tem) if a != b]
     ok("E1a controle_2 : sorties identiques au témoin figé (motif décalé, A-1471)", len(cas) == len(tem) and not diff,
        "%d cas, %d différence(s) %s" % (len(cas), len(diff), diff[:3]))
