@@ -5119,6 +5119,17 @@ COLONNE_TIRAGES_HASARD_70 = "tirages_hasard_70"
 #   le tri le passe à `MODULE_CONTROLE_2_DU_HASARD.juger_les_placements` avec la largeur du filtre large. Vide si
 #   p_hasard_70 est vide.
 COLONNE_PLACEMENTS_HASARD_70 = "placements_log10_hasard_70"
+# LA CASE DES GRAPPES NON PLACÉES FAUTE D'ACTIONS PERMISES (superviseur R-759 du 17-12-2026, amendement A2 ; délégation
+#   de Jean-Luc du 16-12-2026 à 07h22, « Tu as délégation pour terminer tout les traitements selon les avis de
+#   l'expert ») : une case du rendu de `MODULE_JUGEMENT.etalon_hasard` en mode « meme_type » — le nombre d'opérations,
+#   cumulé sur les tirages, dont la grappe n'a pas pu être placée en ESSAIS_DU_MOTIF essais faute d'actions permises
+#   aux jours de ses étiquettes. Un entier ≥ 0. ÉCRIVAIN : `MODULE_JUGEMENT.etalon_hasard`. LECTEUR :
+#   `MODULE_CONTROLE_2_DU_HASARD.mesurer_le_hasard`, qui rend INCONNU si elle n'est pas nulle (jamais une grappe
+#   retirée en silence : sans elle, le hasard serait calculé sans les grappes les plus chargées — les achats massifs,
+#   souvent des rebonds — un biais de sélection impossible à signer) et l'AFFICHE dans ses cases. Avant le
+#   17-12-2026, ces grappes tombaient dans `operations_sans_achat_termine` (la borne d'A-1128, la fin des données),
+#   au message trompeur.
+CASE_SANS_ACTIONS_PERMISES = "operations_sans_actions_permises"
 # raison_e4_2_70 : vide si les deux probabilités sont mesurées ; sinon ce qui les empêche (« p70 : … ; hasard : … »).
 COLONNE_RAISON_E4_2_70 = "raison_e4_2_70"
 # ═══ LOT DES MANQUES DU JUGE (05-12-2026 ; A-1347, décision de Jean-Luc du 05-12-2026 à 21h42) — DEUX AFFICHAGES NÉS

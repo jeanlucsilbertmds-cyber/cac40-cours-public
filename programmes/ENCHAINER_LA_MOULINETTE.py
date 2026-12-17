@@ -358,7 +358,8 @@ def lancer(racine, ch, nom, *args, delai=300):
     [rend: 1]
     ⑥ TRAITEMENT — ① environnement nettoyé des variables GITHUB_* et DEPOT_*, puis DEPOT_CAC40 pointé sur la racine et
       GITHUB_OUTPUT dans le dossier de la chaîne · ② `python3 -B`, dans la racine, sous le délai · ③ sortie et erreurs
-      écrites dans `<ch>/<nom>.txt` · ④ les six dernières lignes affichées.
+      écrites dans `<ch>/<nom>.txt` · ④ les six dernières lignes affichées, plus toute ligne de calibrage
+      (`lignes_a_montrer`, A-1506).
     ⑦ UNITÉ — secondes (le délai).
     ⑧ POURQUOI — un programme lancé depuis la copie lit la copie, jamais le dépôt (relecteur du 19-11-2026, I4 : sans
       ce nettoyage, DEPOT_CAC40 hérité aurait fait lire le vrai dépôt).
@@ -378,8 +379,48 @@ def lancer(racine, ch, nom, *args, delai=300):
     with open(os.path.join(ch, nom + ".txt"), "w", encoding="utf-8") as fh:
         fh.write(p.stdout + p.stderr)
     print("%s → code %d\n%s" % (args[0], p.returncode,
-                                "\n".join("  " + l for l in (p.stdout + p.stderr).splitlines()[-6:])))
+                                "\n".join("  " + l for l in lignes_a_montrer(p.stdout + p.stderr))))
     return p.returncode
+
+
+# Le début des lignes que l'enchaîneur montre TOUJOURS, où qu'elles soient dans la sortie d'une étape (A-1506).
+# Écrit une fois (R-708) ; lu par `lignes_a_montrer` et par les épreuves de la répétition à blanc (EN1).
+DEBUT_DES_LIGNES_TOUJOURS_MONTREES = "CALIBRAGE"
+
+
+def lignes_a_montrer(texte, fin=6):
+    """Rend les lignes de la sortie d'une étape que l'enchaîneur affiche : les `fin` dernières, plus toute ligne de
+    calibrage, dans l'ordre de la sortie, sans doublon.
+
+    ① RÔLE — Que la ligne « CALIBRAGE PAR LE JUGE SEUL : OK/ÉCHEC » de JOUER_LES_VERSIONS (imprimée tôt, avant le jeu des
+      versions) reste visible dans la sortie de l'enchaîneur, donc dans la sortie d'une tranche de la répétition à blanc.
+    ② CONTEXTE D'APPEL — `lancer`, une fois par étape ; les épreuves EN1/EN1s de
+      tests/REPETITION_A_BLANC_DU_JUGE_Jeu_10-12-2026.py.
+    ③ ENTRÉE — `texte` : la sortie entière du programme lancé (sortie et erreurs) ; `fin` : le nombre de dernières lignes
+      gardées (6, la valeur d'avant). Exemple réel : la sortie de JOUER d'IND-001-RETEST (48 lignes,
+      etudes/IND-001-RETEST/moulinette_a_blanc_2024-2026/SORTIE_DE_JOUER_LES_VERSIONS.txt), ligne 1 « CALIBRAGE PAR
+      LE JUGE SEUL : OK ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des lignes, sans le retour à la ligne.
+    [rend: 1]
+    ⑥ TRAITEMENT — rangs gardés = les `fin` derniers ∪ ceux des lignes qui commencent par
+      DEBUT_DES_LIGNES_TOUJOURS_MONTREES (une PROPRIÉTÉ du texte, jamais un numéro de ligne) ; rendus dans l'ordre.
+    ⑦ UNITÉ — lignes.
+    ⑧ POURQUOI — A-1506 (décision par délégation de Jean-Luc du 16-12-2026 à 07h22 : « Tu as délégation pour terminer
+      tout les traitements selon les avis de l'expert… Il faut terminer tres vite maintenant », rappelée le 17-12-2026
+      à 07h22 : « Tu avais délégation pour faire ce que préconise l'expert, pourquoi tu as bloqué ? ») : la mesure du
+      passage 49920226543 disait « CALIBRAGE DU JUGE : aucune ligne de calibrage dans les 48 sorties lues » parce que
+      seules les 6 dernières lignes de JOUER étaient gardées ; l'Économètre exige la ligne RÉELLEMENT imprimée, pas
+      une déduction (plan STRICT).
+    ⑨ CE QUI CLOCHE — une ligne indentée (« ␣␣CALIBRAGE… ») n'est pas prise : JOUER imprime la sienne en colonne 1.
+    ⑩ EFFET — aucun.
+    ⑪ TERMINAISON — rend la main ; aucun appel ne peut ne pas revenir.
+    [sort: non]
+    """
+    lignes = texte.splitlines()
+    garder = set(range(max(0, len(lignes) - fin), len(lignes)))
+    garder |= {i for i, l in enumerate(lignes) if l.startswith(DEBUT_DES_LIGNES_TOUJOURS_MONTREES)}
+    return [lignes[i] for i in sorted(garder)]
 
 
 def ajouter_la_fiche(racine, sid, essai, v):
