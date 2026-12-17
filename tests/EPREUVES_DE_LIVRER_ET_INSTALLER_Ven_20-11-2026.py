@@ -927,6 +927,9 @@ def cas_installer(progs, source):
       → 1 (N-30). RELU de Cowork sur ba1340283 (N-32) : I29 RELU commité par « Cowork » (la casse est ignorée) → 0,
       installé ; I30 « cowork2 » (suffixe) → 1 ; I31 « pas-cowork » (le nom se termine par « cowork ») → 1.
       RELU de Cowork sur 35f8fde7a (N-35) : I32 « co-work » (ponctuation interne) → 1, refusé par un cas et non par le seul texte (A0).
+      17-12-2026 (délégation de Jean-Luc, liste fermée LIVRER.NOMS_DE_COWORK) : I29b « Cowork (tâche planifiée) » (vraie
+      ligne, auteur de bac3512e9) → 0, installé ; I29c « cowork-pirate » → 1 ; I29d « Cowork bis » → 1 ; I29e « Cowork
+      (relecteur) » (nom réel du journal, jamais DÉPLOYABLE) → 1 ; I29f « Cowork (tâche planifiée) bis » → 1.
       Décision de Jean-Luc du 09-12-2026 à 17h23 (A-818 assoupli) : I53 un passage d'épreuves longues en cours → 0,
       installé, le passage nommé « (toléré) » ; I54 le même plus le circuit du soir → 3 ; I55 la certification en
       attente (« queued ») → 3 ; I56 un circuit inconnu → 3 ; I57 le nom des épreuves longues au dépôt PRIVÉ (où la
@@ -1177,6 +1180,14 @@ def cas_installer(progs, source):
         ("I31", 1, preuves, {"auteur": "pas-cowork"}),
         # N-35 (RELU de Cowork sur 35f8fde7a) : une règle plus large (ponctuation ignorée) est refusée par un CAS
         ("I32", 1, preuves, {"auteur": "co-work"}),
+        # 17-12-2026 (délégation de Jean-Luc du 16-12-2026 07h22, rappelée le 17-12-2026 07h22 ; avis de l'expert :
+        # corriger la règle, pas la signature) : la liste FERMÉE LIVRER.NOMS_DE_COWORK. VRAIE LIGNE (R-732) : l'auteur
+        # du commit bac3512e9 (RELU DÉPLOYABLE de travail-backlog-nuit), tel que git l'écrit
+        ("I29b", 0, preuves, {"auteur": "Cowork (tâche planifiée)"}),
+        ("I29c", 1, preuves, {"auteur": "cowork-pirate"}),
+        ("I29d", 1, preuves, {"auteur": "Cowork bis"}),
+        ("I29e", 1, preuves, {"auteur": "Cowork (relecteur)"}),
+        ("I29f", 1, preuves, {"auteur": "Cowork (tâche planifiée) bis"}),
         # Lot INSTFIX (02-12-2026, décision de Jean-Luc de 11h40 « Corriger INSTALLER », A-1057, A-1136) : les VRAIES
         # lignes de verdict des RELU de Cowork (git show origin/<branche>:echanges/RELU.md), R-732.
         ("I33", 0, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1, E8-2, E8-3, E8-4, E8-5)"}),
@@ -2319,22 +2330,28 @@ SABOTAGES = (
     ("N15 chemins non ASCII entre guillemets", "LIVRER.py",
      '"--name-only", "-z", avant, apres)', '"--name-only", "-c", avant, apres)'),
     ("D5q auteur de Cowork lu comme sous-chaîne (LIVRER.est_cowork, N-26)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return "cowork" in auteur.strip().lower()'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return any(n in auteur.strip().casefold() for n in NOMS_DE_COWORK)'),
     # N-24 du RELU de Cowork sur 13988dfbd (21-11-2026) : un --verifier « invérifiable » (2) accepté comme égal
     ("N24 --verifier invérifiable accepté (INSTALLER)", "INSTALLER.py", "        if v.returncode != 0:\n",
      "        if v.returncode == 1:\n"),
     # N-30 du RELU de Cowork sur 6f2775bf3 (22-11-2026) : un auteur qui commence par « cowork » n'est pas Cowork
     ("N30 auteur de Cowork lu comme préfixe (LIVRER.est_cowork)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().startswith("cowork")'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return auteur.strip().casefold().startswith("cowork")'),
     # N-32 du RELU de Cowork sur ba1340283 (22-11-2026) : la casse et la fin du nom ne sont plus sans dents
     ("N32a casse non ignorée (LIVRER.est_cowork, I29)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip() == "cowork"'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return unicodedata.normalize("NFC", auteur).strip() in NOMS_DE_COWORK'),
     ("N32b auteur de Cowork lu comme fin de nom (LIVRER.est_cowork, I31)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().endswith("cowork")'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return auteur.strip().casefold().endswith("cowork")'),
     # N-31 du même RELU : un nom inconnu dans --saboter= ou --cas= rendait « TOUT PASSE » sans rien jouer (R-734)
     # N-35 du RELU de Cowork sur 35f8fde7a : une règle d'auteur plus large (ponctuation ignorée) doit faire tomber un cas
+    # 17-12-2026 : le nom des tâches planifiées retiré de la liste fermée → I29b doit tomber
+    ("SIG1 nom des tâches planifiées retiré (LIVRER.NOMS_DE_COWORK, I29b)", "LIVRER.py",
+     'NOMS_DE_COWORK = frozenset({"cowork", "cowork (tâche planifiée)"})', 'NOMS_DE_COWORK = frozenset({"cowork"})'),
+    ("SIG2 un motif « commence par cowork ( » ajouté à la liste (I29f)", "LIVRER.py",
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK',
+     '    return (lambda a: a in NOMS_DE_COWORK or a.startswith("cowork ("))(unicodedata.normalize("NFC", auteur).strip().casefold())'),
     ("N35 auteur de Cowork lu sans ponctuation (LIVRER.est_cowork, I32)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().replace("-", "") == "cowork"'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return unicodedata.normalize("NFC", auteur).strip().casefold().replace("-", "") in NOMS_DE_COWORK'),
     # N-34 du même RELU : une OPTION inconnue ou un argument en trop rendait « TOUT PASSE » sans rien jouer
     ("N34 option inconnue acceptée (N34)", "EPREUVE.py",
      "    if inconnues_o or en_trop:   # N-34 " + "/ R-734", "    if False:   # N-34 " + "/ R-734"),
