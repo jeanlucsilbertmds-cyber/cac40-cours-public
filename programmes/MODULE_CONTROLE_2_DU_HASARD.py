@@ -70,7 +70,8 @@ def nombre_de_tirages(seuil):
 
     ① RÔLE — Dire combien de tirages il faut pour que le contrôle puisse conclure (loi R-505 v2, étape 5 : « 1 ÷
       (nombre de tirages) passe sous 0,05 ÷ k », sinon INCONNU, DÉL-D38).
-    ② CONTEXTE D'APPEL — `tirer_le_jour_au_hasard`, quand l'appelant ne fixe pas le nombre ; les épreuves du lot W2a.
+    ② CONTEXTE D'APPEL — `tirer_le_jour_au_hasard`, quand l'appelant ne fixe pas le nombre ; `controle_2` (le plafond) ;
+      `compter_les_tirages_avec_marge` (son plancher, lot de la marge du 17-12-2026) ; le banc ; les épreuves du lot W2a.
     ③ ENTRÉE — `seuil` : un nombre dans ]0, 1].
     ④ CONDITIONS D'ENTRÉE — Un seuil hors de ]0, 1], non fini, ou si petit que 1 ÷ seuil n'est pas fini (seuil
       sous-normal, 5e-324), lève ValueError (lot I1FIX2, D6 : avant, OverflowError).
@@ -104,6 +105,53 @@ def nombre_de_tirages(seuil):
     while 1.0 / n >= seuil:   # W2a-N3 : la même inégalité que `controle_2` (DÉL-D38), en flottants
         n += 1
     return n
+
+
+# LA MARGE DU PRATICIEN (décidé par délégation de Jean-Luc (16-12-2026 07h22, rappelée le 17-12-2026 07h22) :
+# « Tu as délégation pour terminer tout les traitements selon les avis de l'expert… » ; « Tu avais délégation pour
+# faire ce que préconise l'expert, pourquoi tu as bloqué ? ») : la plus petite p atteignable doit
+# valoir au plus la MOITIÉ de la barre. Écrite ICI une fois (R-708), lue par le juge (`JUGER_UNE_FICHE`).
+DIVISEUR_DE_LA_MARGE = 2
+
+
+def compter_les_tirages_avec_marge(seuil):
+    """Rend le nombre de tirages du juge : assez pour que la plus petite p atteignable vaille au plus la moitié du seuil.
+
+    ① RÔLE — Dire combien de tirages le juge fait au contrôle 2, pour que 1 ÷ (tirages + 1) ≤ seuil ÷ 2 (exigence de
+      l'expert Praticien, revue des experts du 16-12-2026, passe 2 ligne 39 et maintenue en passe 3 : « nombre de tirages
+      + 1 ≥ k ÷ 0,05 × 2 » ; décidé par délégation de Jean-Luc (16-12-2026 07h22, rappelée le 17-12-2026 07h22),
+      BACKLOG A-1504).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._hasard` (le nombre tiré) et `JUGER_UNE_FICHE._apres_le_regard` (la porte du
+      plafond d'A-1133, AVANT de tirer) ; les épreuves du lot.
+    ③ ENTRÉE — `seuil` : la barre du contrôle 2 (0,05 ÷ k sur les 30 %), un nombre dans ]0, 1].
+    ④ CONDITIONS D'ENTRÉE — Les mêmes que `nombre_de_tirages` : un seuil hors de ]0, 1], non fini ou sous-normal lève
+      ValueError (levée par `nombre_de_tirages`, appelée d'abord).
+    ⑤ SORTIE — UNE valeur : un entier ≥ 2.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `nombre_de_tirages(seuil)`, le minimum de DÉL-D38 (1 ÷ n < seuil) : la marge ne descend jamais
+      sous lui · ② partir de la partie entière de 2 ÷ seuil moins 1, puis tant que 1 ÷ (n + 1) > seuil ÷ 2 en nombres
+      flottants, n + 1 (la même inégalité que la propriété, comme W2a-N3 pour `nombre_de_tirages`) · ③ rendre le plus
+      grand des deux. Exemple : k = 21, seuil 0,05 ÷ 21 ≈ 0,00238 : minimum 421, avec marge 839 (1 ÷ 840 ≈ 0,00119 ≤
+      0,00119).
+    ⑦ UNITÉ — Des tirages.
+    ⑧ POURQUOI — p = (1 + tirages au moins aussi bons) ÷ (1 + tirages) (`MODULE_JUGEMENT.p_du_hasard`) : avec le seul
+      minimum, la plus petite p possible est collée sous la barre, et un tirage chanceux de plus suffit à faire basculer
+      une version réellement meilleure que le hasard en BLOQUE ; le Praticien exige que la barre soit atteignable avec
+      du jeu, pas sur le fil.
+    ⑨ CE QUI CLOCHE — ① `controle_2` et `juger_la_barre` exigent encore le seul minimum (DÉL-D38) : un rendu tiré sans
+      marge y reste jugé ; le banc (`BANC_DES_STRATEGIES_SIMULEES`, `n30`) tire encore le minimum (BACKLOG, ligne du
+      lot). ② Le contrôle 2 du juge tire environ deux fois plus : durée mesurée à la livraison (echanges/A_RELIRE.md).
+      ③ Le plafond d'A-1133 (1 000 000) est atteint dès k > 25 000 au lieu de k > 50 000.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; la boucle s'arrête car seuil > 0 (en pratique un tour au plus).
+      [sort: non]
+    """
+    minimum = nombre_de_tirages(seuil)
+    demi = seuil / DIVISEUR_DE_LA_MARGE
+    n = max(1, int(DIVISEUR_DE_LA_MARGE / seuil) - 1)
+    while 1.0 / (n + 1) > demi:   # la propriété elle-même : 1 ÷ (n + 1) ≤ seuil ÷ 2
+        n += 1
+    return max(minimum, n)
 
 
 def plafond_des_tirages(table):
