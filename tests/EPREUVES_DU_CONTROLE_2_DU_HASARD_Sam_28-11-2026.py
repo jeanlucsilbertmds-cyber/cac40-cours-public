@@ -302,6 +302,20 @@ def epreuves_par_journee(J, QJ, C):
     # Q3 — une journée de 5 achats ne tombe jamais un jour impair (seulement 4 achats permis ce jour-là)
     ok("Q3 une journée de 5 ne tombe jamais un jour qui n'a que 4 achats permis",
        all(dates.index(t[0][0][1]) % 2 == 0 for t in journees))
+    # Q3c (17-12-2026, superviseur R-759 A1) — depuis que la pioche se fait parmi les valeurs permises à AU MOINS UN
+    # jour de la grappe, Q3 tient aussi par « trop peu de valeurs → essai raté » et ne voit plus un achat NON PERMIS
+    # le jour de SON étiquette (sabotage S11). Une grappe de deux jours : E au signal 4 (pair : E permise), A au signal
+    # 5 (impair) ; la réunion contient E et F, qui ne sont pas permises le jour impair : chaque tirage accepté doit
+    # acheter ses deux actions aux deux jours CONSÉCUTIFS du départ, chacune permise ce jour-là.
+    ops3c = [{"valeur": "E", "date_signal": dates[4], "date_sortie": dates[5], "net": 10.0},
+             {"valeur": "A", "date_signal": dates[5], "date_sortie": dates[6], "net": 10.0}]
+    del joues[:]
+    C.tirer_le_jour_au_hasard(ops3c, cours, vals, entree, admis_du_jeu, None, dec, 60, graine=5)
+    paires = [joues[i:i + 2] for i in range(0, len(joues), 2)]
+    ok("Q3c chaque achat d'une grappe tirée est permis le jour de SON étiquette (A1 du 17-12-2026)",
+       len(paires) == 60 and all(len(t) == 2 and dates.index(t[1][1]) == dates.index(t[0][1]) + 1
+                                 and all(admis_du_jeu(v, dates.index(d) + 1) for v, d in t) for t in paires),
+       "%d tirages ; premiers : %r" % (len(paires), paires[:3]))
     # Q4 — le gain d'un tirage est la somme, journée par journée, de m × gain du jour tiré
     attendu = sorted(sum(len(g) * (1.0 if dec.types[g[0][1]] == "HAUSSE_CALME" else -1.0) * 100.0
                          * (dates.index(g[0][1]) + 1) for g in t) for t in journees)
@@ -355,9 +369,15 @@ def epreuves_par_journee(J, QJ, C):
        and r8.get("achats_tires_non_termines", 99) <= 14,
        "%r %r non terminés %r" % (r8.get("n_tirages"), sorted(set(r8.get("gains_des_tirages", [])))[:4],
                                   r8.get("achats_tires_non_termines")))
-    ok("Q7b journée de 7 valeurs distinctes dans un univers de 6 → aucun départ (A-1471), contrôle INCONNU",
-       r7b.get("operations_sans_depart") == 7 and m7b["valeur"] is None and "A-1471" in m7b["raison"],
-       "%r %r" % (r7b.get("operations_sans_depart"), m7b["raison"][:60]))
+    # (17-12-2026) superviseur R-759, amendement A1 : la garde « plus d'actions distinctes que l'univers » de
+    # `sans_depart` est retirée ; le cas tombe dans le compteur des grappes non placées faute d'actions permises
+    # (amendement A2), qui rend lui aussi INCONNU — 7 opérations × 5 tirages = 35
+    ok("Q7b journée de 7 valeurs distinctes dans un univers de 6 → grappe non placée faute d'actions permises, "
+       "contrôle INCONNU",
+       r7b.get("operations_sans_depart") == 0 and r7b.get("operations_sans_actions_permises", 0) > 0
+       and m7b["valeur"] is None and "faute d'actions permises" in m7b["raison"],
+       "%r %r %r" % (r7b.get("operations_sans_depart"), r7b.get("operations_sans_actions_permises"),
+                     m7b["raison"][:60]))
 
 
 SABOTAGES = [
@@ -391,7 +411,8 @@ SABOTAGES = [
      'j = permis.get((actions[e], cal[p + dec]))',
      'j = permis.get((actions[e], cal[liste[r.randrange(len(liste))] + dec]))'),
     ("S10 tirage AVEC remise dans la journée", "programmes/MODULE_JUGEMENT.py",
-     'actions = r.sample(dispo, gr["k"])', 'actions = [r.choice(dispo) for _ in range(gr["k"])]'),
+     # (17-12-2026, superviseur R-759 A1) la pioche se fait dans `population` (les valeurs permises au départ)
+     'actions = r.sample(population, gr["k"])', 'actions = [r.choice(population) for _ in range(gr["k"])]'),
     ("S11 jour trop petit accepté", "programmes/MODULE_JUGEMENT.py",
      '                    if j is None:\n                        break\n',
      '                    if j is None:\n                        j = 1\n'),
