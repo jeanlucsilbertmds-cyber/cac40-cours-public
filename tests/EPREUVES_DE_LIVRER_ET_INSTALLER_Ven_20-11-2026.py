@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 # Les cas choisis par « --cas=I13,L15 » (vide : tous) ; essais courts d'un défaut sans rejouer les 43 cas (21-11-2026).
 CHOISIS = set()
@@ -927,6 +928,10 @@ def cas_installer(progs, source):
       → 1 (N-30). RELU de Cowork sur ba1340283 (N-32) : I29 RELU commité par « Cowork » (la casse est ignorée) → 0,
       installé ; I30 « cowork2 » (suffixe) → 1 ; I31 « pas-cowork » (le nom se termine par « cowork ») → 1.
       RELU de Cowork sur 35f8fde7a (N-35) : I32 « co-work » (ponctuation interne) → 1, refusé par un cas et non par le seul texte (A0).
+      17-12-2026 (délégation de Jean-Luc, liste fermée LIVRER.NOMS_DE_COWORK) : I29b « Cowork (tâche planifiée) » (vraie
+      ligne, auteur de bac3512e9) → 0, installé ; I29c « cowork-pirate » → 1 ; I29d « Cowork bis » → 1 ; I29e « Cowork
+      (relecteur) » (nom réel du journal, jamais DÉPLOYABLE) → 1 ; I29f « Cowork (tâche planifiée) bis » → 1 ;
+      I29g « Cowork (tâche planifiée) » en NFD → 0, installé (superviseur R-759, 17-12-2026).
       Décision de Jean-Luc du 09-12-2026 à 17h23 (A-818 assoupli) : I53 un passage d'épreuves longues en cours → 0,
       installé, le passage nommé « (toléré) » ; I54 le même plus le circuit du soir → 3 ; I55 la certification en
       attente (« queued ») → 3 ; I56 un circuit inconnu → 3 ; I57 le nom des épreuves longues au dépôt PRIVÉ (où la
@@ -1177,6 +1182,17 @@ def cas_installer(progs, source):
         ("I31", 1, preuves, {"auteur": "pas-cowork"}),
         # N-35 (RELU de Cowork sur 35f8fde7a) : une règle plus large (ponctuation ignorée) est refusée par un CAS
         ("I32", 1, preuves, {"auteur": "co-work"}),
+        # 17-12-2026 (délégation de Jean-Luc du 16-12-2026 07h22, rappelée le 17-12-2026 07h22 ; avis de l'expert :
+        # corriger la règle, pas la signature) : la liste FERMÉE LIVRER.NOMS_DE_COWORK. VRAIE LIGNE (R-732) : l'auteur
+        # du commit bac3512e9 (RELU DÉPLOYABLE de travail-backlog-nuit), tel que git l'écrit
+        ("I29b", 0, preuves, {"auteur": "Cowork (tâche planifiée)"}),
+        ("I29c", 1, preuves, {"auteur": "cowork-pirate"}),
+        ("I29d", 1, preuves, {"auteur": "Cowork bis"}),
+        ("I29e", 1, preuves, {"auteur": "Cowork (relecteur)"}),
+        ("I29f", 1, preuves, {"auteur": "Cowork (tâche planifiée) bis"}),
+        # Superviseur R-759 (17-12-2026, §5) : le même nom en NFD (accents décomposés) ; aucun cas ne mordait sur la
+        # mise en forme NFC de LIVRER.est_cowork
+        ("I29g", 0, preuves, {"auteur": unicodedata.normalize("NFD", "Cowork (tâche planifiée)")}),
         # Lot INSTFIX (02-12-2026, décision de Jean-Luc de 11h40 « Corriger INSTALLER », A-1057, A-1136) : les VRAIES
         # lignes de verdict des RELU de Cowork (git show origin/<branche>:echanges/RELU.md), R-732.
         ("I33", 0, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1, E8-2, E8-3, E8-4, E8-5)"}),
@@ -1620,8 +1636,10 @@ def cas_qui_fait_quoi(progs, source):
       Q3 registre « en cours » pour un passage fini → INCOHÉRENT ; Q4 Cowork lancé avant la fin de GitHub ;
       Q5 « noter » écrit et pousse une entrée lue ensuite ; Q6 une entrée d'exécutant hors contrat (« Cowork ») →
       ILLISIBLE, code 2 (D-6) ; Q8 relecture « finie » au registre, seul commit depuis par « Claude (pas cowork) » →
-      INCOHÉRENT, code 1 (D-5 : le nom d'auteur est comparé EN ENTIER). Le registre est écrit en fichiers JSON, un
-      par entrée.
+      INCOHÉRENT, code 1 (D-5 : le nom d'auteur est comparé EN ENTIER) ; Q9 relecture « finie », commit depuis par
+      « Cowork (tâche planifiée) <noreply@anthropic.com> » (auteur et courriel réels de bac3512e9) → « Cowork a
+      écrit », code 0 (SC-1 du superviseur R-759, 17-12-2026 : aucun pré-filtre « --author=cowork »). Le registre
+      est écrit en fichiers JSON, un par entrée.
     ⑦ UNITÉ — — ⑧ POURQUOI — Ajout du 20-11-2026 à 19h40, point 3 : le cas « doublon non vu ».
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Mondes jetables.
     ⑪ TERMINAISON — Rend la main.
@@ -1645,7 +1663,11 @@ def cas_qui_fait_quoi(progs, source):
             ("Q6", [gh_fini, ("relecture", "travail-x", "Cowork", "abc123", "2026-11-20 10:10:00", "", "EN COURS")],
              2, "exécutant 'Cowork'"),
             ("Q8", [gh_fini, ("relecture", "travail-x", "cowork", "abc123", "2026-11-20 10:40:00",
-                              "2026-11-20 10:50:00", "RELU")], 1, "INCOHÉRENT relecture")):
+                              "2026-11-20 10:50:00", "RELU")], 1, "INCOHÉRENT relecture"),
+            # SC-1 (superviseur R-759, 17-12-2026) : VRAIE LIGNE (R-732), l'auteur et le courriel de bac3512e9 et
+            # a2ab5a98f, que « git log --author=cowork » ne voyait pas
+            ("Q9", [gh_fini, ("relecture", "travail-x", "cowork", "abc123", "2026-11-20 10:40:00",
+                              "2026-11-20 10:50:00", "RELU")], 0, "Cowork a écrit")):
         if not choisi(nom):
             continue
         m = Monde(source, progs)
@@ -1659,9 +1681,11 @@ def cas_qui_fait_quoi(progs, source):
                 with open(os.path.join(w, "etudes", "REGISTRE_DES_TRAVAUX", nom_f), "w") as f:
                     json.dump(dict(zip(cles, l)), f)
             m.git(w, "add", "-A")
-            auteur = "Claude (pas cowork)" if nom == "Q8" else "Claude"   # D-5 : le motif « cowork » y répond
+            auteur = {"Q8": "Claude (pas cowork)", "Q9": "Cowork (tâche planifiée)"}.get(nom, "Claude")   # D-5, SC-1
+            courriel = "noreply@anthropic.com" if nom == "Q9" else m.env["GIT_AUTHOR_EMAIL"]   # SC-1 : bac3512e9
             subprocess.run(["git", "commit", "-q", "-m", "registre"], cwd=w,
-                           env=dict(m.env, GIT_AUTHOR_NAME=auteur, GIT_COMMITTER_NAME=auteur))
+                           env=dict(m.env, GIT_AUTHOR_NAME=auteur, GIT_COMMITTER_NAME=auteur,
+                                    GIT_AUTHOR_EMAIL=courriel, GIT_COMMITTER_EMAIL=courriel))
             m.git(w, "push", "-q", "origin", "travail-x")
             p = m.programme("QUI_FAIT_QUOI.py")
             ok = p.returncode == attendu and mot in p.stdout
@@ -2319,22 +2343,28 @@ SABOTAGES = (
     ("N15 chemins non ASCII entre guillemets", "LIVRER.py",
      '"--name-only", "-z", avant, apres)', '"--name-only", "-c", avant, apres)'),
     ("D5q auteur de Cowork lu comme sous-chaîne (LIVRER.est_cowork, N-26)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return "cowork" in auteur.strip().lower()'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return any(n in auteur.strip().casefold() for n in NOMS_DE_COWORK)'),
     # N-24 du RELU de Cowork sur 13988dfbd (21-11-2026) : un --verifier « invérifiable » (2) accepté comme égal
     ("N24 --verifier invérifiable accepté (INSTALLER)", "INSTALLER.py", "        if v.returncode != 0:\n",
      "        if v.returncode == 1:\n"),
     # N-30 du RELU de Cowork sur 6f2775bf3 (22-11-2026) : un auteur qui commence par « cowork » n'est pas Cowork
     ("N30 auteur de Cowork lu comme préfixe (LIVRER.est_cowork)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().startswith("cowork")'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return auteur.strip().casefold().startswith("cowork")'),
     # N-32 du RELU de Cowork sur ba1340283 (22-11-2026) : la casse et la fin du nom ne sont plus sans dents
     ("N32a casse non ignorée (LIVRER.est_cowork, I29)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip() == "cowork"'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return unicodedata.normalize("NFC", auteur).strip() in NOMS_DE_COWORK'),
     ("N32b auteur de Cowork lu comme fin de nom (LIVRER.est_cowork, I31)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().endswith("cowork")'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return auteur.strip().casefold().endswith("cowork")'),
     # N-31 du même RELU : un nom inconnu dans --saboter= ou --cas= rendait « TOUT PASSE » sans rien jouer (R-734)
     # N-35 du RELU de Cowork sur 35f8fde7a : une règle d'auteur plus large (ponctuation ignorée) doit faire tomber un cas
+    # 17-12-2026 : le nom des tâches planifiées retiré de la liste fermée → I29b doit tomber
+    ("SIG1 nom des tâches planifiées retiré (LIVRER.NOMS_DE_COWORK, I29b)", "LIVRER.py",
+     'NOMS_DE_COWORK = frozenset({"cowork", "cowork (tâche planifiée)"})', 'NOMS_DE_COWORK = frozenset({"cowork"})'),
+    ("SIG2 un motif « commence par cowork ( » ajouté à la liste (I29f)", "LIVRER.py",
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK',
+     '    return (lambda a: a in NOMS_DE_COWORK or a.startswith("cowork ("))(unicodedata.normalize("NFC", auteur).strip().casefold())'),
     ("N35 auteur de Cowork lu sans ponctuation (LIVRER.est_cowork, I32)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().replace("-", "") == "cowork"'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return unicodedata.normalize("NFC", auteur).strip().casefold().replace("-", "") in NOMS_DE_COWORK'),
     # N-34 du même RELU : une OPTION inconnue ou un argument en trop rendait « TOUT PASSE » sans rien jouer
     ("N34 option inconnue acceptée (N34)", "EPREUVE.py",
      "    if inconnues_o or en_trop:   # N-34 " + "/ R-734", "    if False:   # N-34 " + "/ R-734"),
@@ -2458,6 +2488,14 @@ SABOTAGES = (
      "and not any(REF_D_UNE_POINTE_FIGEE.match(s) for s in pas):", "and False:"),
     ("A818l commande git lue n'importe où (sur-détection)", "CONTRATS_DES_FICHIERS.py",
      'r"\\bgit(?:\\s+(?:-[Cc]\\s+\\S+|-\\S+|\\"\\$\\{?\\w+(?:\\[@\\])?\\}?\\"))*\\s+([a-z-]+)\\b"', 'r"\\bgit\\b[^\\n]*?\\s(clone|push)\\b"'),
+    # Superviseur R-759 (17-12-2026) : SC-1, le pré-filtre « --author=cowork » remis → Q9 doit tomber ; §5, la mise
+    # en forme NFC retirée → I29g doit tomber. En FIN de liste : le rang des autres sabotages ne bouge pas.
+    ("SC1 pré-filtre --author=cowork remis (QUI_FAIT_QUOI, Q9)", "QUI_FAIT_QUOI.py",
+     '        log = L.git(racine, "log", "--format=%H %ci\\t%an", f"refs/remotes/origin/{d[\'branche\']}")',
+     '        log = L.git(racine, "log", "--author=cowork", "--format=%H %ci\\t%an", f"refs/remotes/origin/{d[\'branche\']}")'),
+    ("SIG3 mise en forme NFC retirée (LIVRER.est_cowork, I29g)", "LIVRER.py",
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK',
+     '    return auteur.strip().casefold() in NOMS_DE_COWORK'),
 )
 
 
