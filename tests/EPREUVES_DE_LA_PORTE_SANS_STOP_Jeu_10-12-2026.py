@@ -43,7 +43,10 @@ LES CAS
      chaîne « maître » et examen 2018-2023 → refus de couverture (A-1076) ; fiche non marquée → le refus hors chaîne
      (REFUS_HORS_CHAINE, A-1375) ; fichier des cours changé depuis son témoin → refus. Lecteur des cours REMPLACÉ (dates seulement).
   P9 la même chose sur les VRAIES données (R-732) : la vraie ligne IND-001-RETEST, marquée, examen 2018-10-15 →
-     2023-12-29 ; le vrai lecteur sur le vrai témoin des 20 ans → 1 336 séances d'examen ; sur le vrai maître → refus.
+     2023-12-29 ; le vrai lecteur sur le vrai témoin des 20 ans → 1 336 séances d'examen (contrôle des frais remplacé)
+     puis, avec le VRAI contrôle des frais (A-1504 ⑦), le même jeu : depuis le relevé BOFiP du 17-12-2026 (A-550), plus
+     aucun blocage avant le regard ; les lignes EDEN et TEP 2024 retirées EN MÉMOIRE, le refus mesuré avant ce relevé
+     revient, « EDEN en 2024 ; TEP en 2024 » (achats du 2024-01-02 sur le signal du 2023-12-29) ; sur le vrai maître → refus.
   P10 l'ORDRE, cause 7 : la porte d'une version dont la chaîne a fixé le maître, examen 2018-2023, est refusée AVANT le
      préenregistrement (raison `preparation_du_jeu`) ; la même chaîne fixée « 20 ans » atteint le préenregistrement.
   P11 le filet : un jeu qui rend None après le regard → `RegardSansVerdict`, échec inscrit sous le regard, ligne en clair.
@@ -60,6 +63,10 @@ LES CAS
      LISTE DE NOMS (« AC,AI ») est refusée PAR RÈGLE avant le préenregistrement (REFUS_UNIVERS_LISTE_DE_NOMS) ; la
      garde M de la composition du jour (remplacée ici par un refus) refuse AVANT le préenregistrement (cause 8 du test
      d'arrivée : elle tombait après) ; la même fiche en composition du jour, sans refus, atteint le préenregistrement.
+  P17 A-1504 ⑦ (superviseur R-759 du 17-12-2026 sur TM-1, « RUSTINE, À REPRENDRE ») : un achat possible dont les
+     frais ne se chiffrent pas (`frais_du_jeu_avant_le_regard` qui refuse) est refusé AVANT le préenregistrement :
+     raison `preparation_du_jeu`, regard intact ; sabotage S20 (contrôle retiré → préenregistré). P9 joue le VRAI
+     contrôle sur les vraies données (EDEN, TEP en 2024 : chiffrées depuis le 17-12-2026, absence sabotée en mémoire).
 
 ① RÔLE — Éprouver chaque geste de la réparation ; puis chaque sabotage doit faire rougir SON cas (R-731).
 ② CONTEXTE D'APPEL — À la main ; sur GitHub comme toute épreuve de tests/.
@@ -193,7 +200,11 @@ def _lecteurs_remplaces(JF, ch):
                  # A-1376 (10-12-2026) : la garde M de la composition du jour se joue maintenant dans la préparation,
                  # sur la lecture ; ces cours de DATES n'en ont pas — remplacée comme les autres lecteurs. P9 joue la
                  # VRAIE garde sur les vraies données ; P13 éprouve son refus avant le regard.
-                 (JS, "garde_composition", lambda *a, **k: ("", ""))]
+                 (JS, "garde_composition", lambda *a, **k: ("", "")),
+                 # A-1504 ⑦ (17-12-2026) : les frais de chaque achat possible se chiffrent dans la préparation ; ces
+                 # cours de DATES n'ont ni module des positions ni valeurs réelles — remplacé comme les autres lecteurs.
+                 # tests/EPREUVES_DES_FRAIS_AVANT_LE_REGARD_Jeu_17-12-2026.py éprouve le vrai, sabotages compris.
+                 (JF, "frais_du_jeu_avant_le_regard", lambda *a, **k: "")]
 
 
 def p2(racine):
@@ -239,7 +250,7 @@ def p3(racine):
     return ok, "raison point_mort %r ; point_mort_pct %r" % (r[:80], etat["entrees"].get("point_mort_pct"))
 
 
-def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024-12-31", garde_m=None):
+def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024-12-31", garde_m=None, frais=None):
     """Joue `_juger_une_fiche_dans_la_fenetre` jusqu'au préenregistrement, la déclaration et ses voisins remplacés.
     ①P4, P10, P13 ②p4, p10, p13 ③racine, fiche ; maitre : la chaîne fixe le maître (sinon les 20 ans) ; examen : les
     années d'examen déclarées ; garde_m : None, ou le remplaçant de la garde M (P13) ④— ⑤(préenregistré ?, raisons, grille appelée ?) ⑥chaîne fabriquée, remplacer, jouer ⑦—
@@ -253,6 +264,9 @@ def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024
     _lus, lecteurs = _lecteurs_remplaces(JF, ch)
     if garde_m is not None:     # P13 : la garde M qui refuse (le dernier remplaçant d'un même nom l'emporte)
         lecteurs = [x for x in lecteurs if x[1] != "garde_composition"] + [(JF.JS, "garde_composition", garde_m)]
+    if frais is not None:       # P17 : le contrôle des frais qui refuse (A-1504 ⑦)
+        lecteurs = [x for x in lecteurs if x[1] != "frais_du_jeu_avant_le_regard"] + [
+            (JF, "frais_du_jeu_avant_le_regard", frais)]
 
     def pre(*a, **k):
         vu["pre"] = True
@@ -413,17 +427,40 @@ def p9(racine):
     JF = _module(racine, "JUGER_UNE_FICHE")
     f = dict(_vraie_fiche(racine), origine=MARQUE)
     vus = {}
-    for cle, maitre in (("vingt", False), ("maitre", True)):
+    sans_frais = (JF, "frais_du_jeu_avant_le_regard", lambda *a, **k: "")
+    vrai_controle = JF.frais_du_jeu_avant_le_regard
+    cle_ttf = ("tableau", "VALEURS_TTF.csv")
+
+    def absence_sabotee(cours, univ, lecture, periode, mod_pos):
+        # le VRAI contrôle, sur le vrai tableau privé EN MÉMOIRE de ses lignes EDEN et TEP 2024 (le fichier n'est pas
+        # touché) : l'état d'avant le relevé BOFiP du 17-12-2026 (A-550) doit faire revenir le refus mesuré ce jour-là
+        lignes = list(mod_pos._lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF"))
+        mod_pos._CACHE[cle_ttf] = [r for r in lignes if not (r["annee"] == "2024" and r["mnemonique"] in ("EDEN", "TEP"))]
+        try:
+            return vrai_controle(cours, univ, lecture, periode, mod_pos)
+        finally:
+            mod_pos._CACHE[cle_ttf] = lignes
+    for cle, maitre, frais in (("vingt", False, sans_frais), ("vingt_frais", False, None),
+                               ("vingt_sabote", False, (JF, "frais_du_jeu_avant_le_regard", absence_sabotee)),
+                               ("maitre", True, sans_frais)):
         ch = _chaine(maitre)
         try:
-            with _remplacer((JF.VC, "dossier", lambda *a, **k: ch)):
+            with _remplacer((JF.VC, "dossier", lambda *a, **k: ch), *(() if frais is None else (frais,))):
                 vus[cle] = JF._preparer_le_jeu(racine, f, EXAMEN_2018_2023)
         finally:
             shutil.rmtree(ch, ignore_errors=True)
-    v, m = vus["vingt"], vus["maitre"]
+    v, vf, vs, m = vus["vingt"], vus["vingt_frais"], vus["vingt_sabote"], vus["maitre"]
+    # A-1504 ⑦ / A-550 : le VRAI contrôle des frais sur les vraies données. Avant le relevé BOFiP du 17-12-2026, il
+    # refusait « EDEN en 2024 ; TEP en 2024 » ; depuis, IND-001-RETEST n'est plus bloqué avant le regard (même jeu que
+    # sans contrôle). Les lignes EDEN et TEP 2024 retirées en mémoire, le même refus revient.
+    attendu_s = JF.MOTIF_FRAIS_AVANT_LE_REGARD % "EDEN en 2024 ; TEP en 2024"
     ok = (v[0] is not None and v[0]["couverture"]["seances_d_examen_lues"] == 1336
+          and vf[0] is not None and vf[1] == "" and vf[0]["couverture"] == v[0]["couverture"]
+          and vs[0] is None and vs[1] == attendu_s
           and m[0] is None and "la fiche commence le 2018-10-15, les cours lus le 2024-01-02" in m[1])
-    return ok, "20 ans %r %r · maître %r" % (None if v[0] is None else v[0]["couverture"], v[1][:100], m[1][:160])
+    return ok, "20 ans %r %r · frais réels %r %r · absence sabotée %r · maître %r" % (
+        None if v[0] is None else v[0]["couverture"], v[1][:100], vf[0] is not None, vf[1][:110], vs[1][:110],
+        m[1][:160])
 
 
 def p10(racine):
@@ -594,6 +631,21 @@ def p13(racine):
                                       r_m.get("preparation_du_jeu", "")[:60], pre_c))
 
 
+def p17(racine):
+    """P17 — A-1504 ⑦ : un achat possible non chiffrable est refusé AVANT le préenregistrement (regard intact) ; sans
+    refus, la même fiche l'atteint. [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    f = dict(_vraie_fiche(racine), origine=MARQUE)
+    examen = "%s..%s" % (EXAMEN_2018_2023[0].isoformat(), EXAMEN_2018_2023[1].isoformat())
+    refus = JF.MOTIF_FRAIS_AVANT_LE_REGARD % "EDEN en 2024"
+    pre_f, r_f, g_f = _porte_jusqu_au_regard(racine, dict(f, id="P17-FRAIS"), examen=examen,
+                                             frais=lambda *a, **k: refus)
+    pre_c, r_c, g_c = _porte_jusqu_au_regard(racine, dict(f, id="P17-CHIFFRE"), examen=examen)
+    ok = not pre_f and not g_f and r_f.get("preparation_du_jeu") == refus and pre_c and g_c
+    return ok, "frais non chiffrables : préenregistré %s, raison %r · chiffrables : préenregistré %s" % (
+        pre_f, r_f.get("preparation_du_jeu", "")[:70], pre_c)
+
+
 def p14(racine):
     """P14 — superviseur R-759 du 10-12-2026, point 2 (b) : une exception À L'INSCRIPTION DU VERDICT, après le regard,
     passe par le filet (échec inscrit, ligne en clair), porte d'une fiche ET porte d'un envoi. [rend: 2] [sort: non]"""
@@ -640,7 +692,7 @@ def p15(racine):
 
 CAS = (("P1", p1), ("P2", p2), ("P3", p3), ("P4", p4), ("P5", p5), ("P6", p6), ("P7", p7), ("P8", p8),
        ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13), ("P14", p14),
-       ("P15", p15), ("P16", p16))
+       ("P15", p15), ("P16", p16), ("P17", p17))
 LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai commun de 120 s
 
 J1 = "programmes/JUGER_UNE_FICHE.py"
@@ -689,6 +741,10 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
     # A-1376 (10-12-2026) : la liste de noms admise à l'examen ; la garde M de la composition laissée après le regard
     ("S14_liste_de_noms_admise", J1, '    if not composition:\n', '    if False:\n', "P13"),
     ("S15_garde_m_apres_le_regard", J1, '    if _refus_m:\n', '    if False:\n', "P13"),
+    # A-1504 ⑦ (17-12-2026) : le contrôle des frais retiré d'avant le regard → le regard est consommé (P17). P9 (vraies
+    # données) n'est pas visé : la copie des sabotages n'emporte pas donnees/sources_indice/ (mesuré le 17-12-2026)
+    ("S20_frais_apres_le_regard", J1, '    if r_frais:\n        return None, r_frais\n',
+     '    if False:\n        return None, r_frais\n', "P17"),
     # superviseur R-759 du 10-12-2026 sur 4b7de7e17, point 2 : l'inscription remise hors du filet (b) ; la note d'issue
     # retirée (c) ; le préenregistrement sans sa note d'incertitude (c)
     ("S16_inscription_hors_du_filet", J1,

@@ -145,14 +145,19 @@ def confirmer(racine, d, memo):
     ⑤ SORTIE — DEUX valeurs : ce que la source dit ; le défaut (texte) ou « ».
       [rend: 2]
     ⑥ TRAITEMENT — github : « gh run view <n> --json status,conclusion » ; fini au registre et vivant chez GitHub,
-      ou l'inverse → défaut. cowork : dernier commit d'auteur « cowork » sur origin/<branche> ; fini au registre
+      ou l'inverse → défaut. cowork : dernier commit sur origin/<branche> dont l'auteur est de Cowork AU SENS DE
+      LIVRER.est_cowork, SEUL juge (SC-1, 17-12-2026 : aucun pré-filtre git) ; fini au registre
       sans commit de Cowork depuis le lancement → défaut ; en cours avec un commit depuis → « a écrit ». chat :
       publication/republication → la branche publique existe (ls-remote) ; installation → l'identifiant est dans
       l'histoire d'origin/main ; note → la branche privée existe.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Ajout du Chat du 20-11-2026 à 19h40 : « interroge les sources VIVANTES pour confirmer chaque
       ligne ».
-    ⑨ CE QUI CLOCHE — Une réponse illisible de gh est un défaut (R-734), pas un silence.
+    ⑨ CE QUI CLOCHE — Une réponse illisible de gh est un défaut (R-734), pas un silence. Sans pré-filtre, le
+      journal ENTIER de la branche est lu (6 143 lignes sur travail-signature-cowork le 17-12-2026) : 0,129 s
+      contre 0,084 s avec « --author=cowork » (médianes de 5 mesures, machine du Chat), par ligne « cowork » du
+      registre. La liste fermée LIVRER.NOMS_DE_COWORK refuse tout nom nouveau de Cowork (douze en trois mois) :
+      un tel commit est lu « aucun commit de Cowork » (BACKLOG A-1512 : fixer la signature à la source).
     ⑩ EFFET — Lit GitHub et git.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -178,7 +183,10 @@ def confirmer(racine, d, memo):
     if d["executant"] == "cowork":
         # D-5 : « --author » est un motif (« Claude (pas cowork) » y répond) ; seul le nom EXACT compte, comme pour
         # INSTALLER.juger_le_relu ; la règle est écrite une fois, LIVRER.est_cowork (N-26, R-708).
-        log = L.git(racine, "log", "--author=cowork", "--format=%H %ci\t%an", f"refs/remotes/origin/{d['branche']}")
+        # SC-1 (superviseur R-759, 17-12-2026) : AUCUN pré-filtre git. « --author=cowork » était une seconde écriture
+        # de la règle (sensible à la casse, lue sur « nom <courriel> ») : il ratait les commits « Cowork (tâche
+        # planifiée) <noreply@anthropic.com> », dont bac3512e9 et a2ab5a98f, la pointe de travail-backlog-nuit.
+        log = L.git(racine, "log", "--format=%H %ci\t%an", f"refs/remotes/origin/{d['branche']}")
         exacts = [l.split("\t", 1)[0] for l in log.stdout.splitlines()
                   if "\t" in l and L.est_cowork(l.split("\t", 1)[1])]
         morceaux = (exacts[0] if exacts else "").split(" ", 1)
