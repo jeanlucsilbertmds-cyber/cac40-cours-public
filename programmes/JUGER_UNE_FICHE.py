@@ -1130,7 +1130,8 @@ def _hasard(racine, jeu, s_hasard):
     ④ CONDITIONS D'ENTRÉE — `s_hasard` dans ]0, 1].
     ⑤ SORTIE — UNE valeur : la liste des rendus, un par mode de MODES_DU_HASARD.
       [rend: 1]
-    ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.nombre_de_tirages(seuil)` (la seule formule, R-708) ·
+    ⑥ TRAITEMENT — ① tirages = `MODULE_CONTROLE_2_DU_HASARD.compter_les_tirages_avec_marge(seuil)` (la seule formule,
+      R-708 ; depuis le 17-12-2026, marge du Praticien : 1 ÷ (tirages + 1) ≤ seuil ÷ 2, le double du minimum) ·
       ② le découpage du jour même, `MODULE_QUAND_JOUER.decoupage_par_defaut(racine)` (A-1105) · ③ pour chaque mode,
       `etalon_hasard` avec l'achat et l'admission du juge rendus par `MODULE_CONTROLE_2_DU_HASARD.mecanique_du_tirage`
       (`jouer_une_entree` au gain jugé, `achat_admis` ; depuis le lot E4-2 du 05-12-2026, la seule écriture, sans
@@ -1138,9 +1139,11 @@ def _hasard(racine, jeu, s_hasard):
       `revendre` (la même mécanique sans objectif ni stop, échéance d séances) et le calendrier de la lecture.
     ⑦ UNITÉ — Des tirages ; des euros.
     ⑧ POURQUOI — R-505 ⑥ : « Il faut assez de tirages pour que 1 ÷ (nombre de tirages) passe sous le seuil, sinon le
-      contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas.
+      contrôle est INCONNU » (DÉL-D38) : le nombre se CALCULE depuis le seuil, il ne s'écrit pas. La marge (expert
+      Praticien, revue du 16-12-2026) : la plus petite p atteignable vaut au plus la moitié du seuil.
     ⑨ CE QUI CLOCHE — ① `JUGE_DES_STRATEGIES.juger` (l'ancien juge) joue encore « valeur » et « date » : deux listes
-      (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode : long sur les vraies données (non mesuré ici).
+      (BACKLOG). ② Pour k = 69, 0,05 ÷ 69 donne 1 381 tirages par mode sans marge, 2 759 avec : long sur les vraies
+      données (durée mesurée au lot de la marge, echanges/A_RELIRE.md du 17-12-2026).
       ③ `revendre` vient de `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente` (lot des manques du juge, 05-12-2026 :
       écrite une fois pour la porte et la moulinette) : une autre mécanique que l'achat-sortie de la version (objectif
       infini, stop « aucun », échéance d), hors du périmètre de `mecanique_du_tirage` (lot E4-2).
@@ -1148,7 +1151,10 @@ def _hasard(racine, jeu, s_hasard):
     ⑪ TERMINAISON — Rend la main ; le nombre de tirages est borné par le seuil.
       [sort: non]
     """
-    n = C2.nombre_de_tirages(s_hasard)
+    # LA MARGE DU PRATICIEN (décidé par délégation de Jean-Luc (16-12-2026 07h22, rappelée le 17-12-2026 07h22) :
+    # « Tu as délégation pour terminer tout les traitements selon les avis de l'expert… » ; « Tu avais délégation
+    # pour faire ce que préconise l'expert, pourquoi tu as bloqué ? ») : 1 ÷ (tirages + 1) ≤ seuil ÷ 2
+    n = C2.compter_les_tirages_avec_marge(s_hasard)
     cours, lecture, mod_pos = jeu["cours"], jeu["lecture"], jeu["mod_pos"]
     tp, sl, h = jeu["tp"], jeu["sl"], jeu["h"]
     decoupage = QJ.decoupage_par_defaut(racine)
@@ -1170,6 +1176,50 @@ def _hasard(racine, jeu, s_hasard):
             revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu["recu"]),
             seances=(lecture or {}).get("seances")))
     return rendus
+
+
+def _hasard_ou_sa_raison(racine, jeu, s_hasard):
+    """Joue `_hasard` ; si un achat TIRÉ ne se chiffre pas (FraisNonChiffrables), rend la raison d'un contrôle INCONNU.
+
+    ① RÔLE — Faire d'un achat imaginaire que les frais ne savent pas chiffrer un contrôle 2 INCONNU, dit, au lieu d'une
+      exception qui dépense le regard sans verdict ; jamais un frais inventé.
+    ② CONTEXTE D'APPEL — `_apres_le_regard`, une fois par fiche, à la place de l'appel direct de `_hasard` ;
+      l'épreuve tests/EPREUVES_DE_LA_MARGE_DES_TIRAGES_Jeu_17-12-2026.py (M6).
+    ③ ENTRÉE — `racine` : le dépôt · `jeu` : le rendu de `_operations_jugees` (porte `mod_pos`, le module des positions
+      chargé) · `s_hasard` : le seuil du hasard lu à la table, sans unité.
+    ④ CONDITIONS D'ENTRÉE — `s_hasard` dans ]0, 1].
+    ⑤ SORTIE — DEUX valeurs : (la liste des rendus de `_hasard`, "") ; ou (None, la raison « INCONNU — … » qui cite le
+      message des frais). Exemple réel (montage de mesure d'A-1504, IND-001-RETEST, k = 21, 839 tirages) : « INCONNU —
+      un achat tiré au hasard ne se chiffre pas : donnees/VALEURS_TTF.csv : 0 ligne(s) pour 'EDEN' en 2024 … ».
+      [rend: 2]
+    ⑥ TRAITEMENT — ① appeler `_hasard` · ② une LookupError qui EST la `FraisNonChiffrables` du module des positions du
+      jeu (`jeu["mod_pos"].FraisNonChiffrables`, la classe réellement levée) → (None, raison) · ③ toute autre exception
+      (une autre LookupError comprise) remonte telle quelle.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1504 ⑥ (révélé par la mesure du 17-12-2026) : avec la marge, un tirage de plus atteint un achat
+      d'EDEN en 2024, absent de donnees/VALEURS_TTF.csv ; tranché par délégation de Jean-Luc (16-12-2026 07h22,
+      rappelée le 17-12-2026 07h22 : « Tu avais délégation pour faire ce que préconise l'expert, pourquoi tu as
+      bloqué ? ») en appliquant la règle DÉJÀ écrite dans ce juge : un contrôle 2 qui ne peut pas se mesurer est
+      INCONNU et le dit (A-1133, le plafond ; R-734 : jamais réussi), et un frais ne s'invente pas (A-550 : la liste
+      se relève à la source, jamais ici).
+    ⑨ CE QUI CLOCHE — ① Le regard est dépensé quand même (il l'était déjà par l'exception) ; le verdict est inscrit,
+      avec ce contrôle INCONNU. ② Les opérations de la STRATÉGIE elle-même ne passent pas ici : une valeur non
+      chiffrable y lève toujours au jeu (fiche en échec, CONTRATS_DES_FICHIERS, `manques_du_contrat` ⑨ ⑫) — inchangé.
+      ③ Le côté 70 % (`JOUER_LES_VERSIONS.condition_e4_2_70`) et le banc ne passent pas ici. ④ La liste EDEN 2024-2025
+      reste à relever (A-550) : tant qu'elle manque, toute version dont le hasard tire EDEN en 2024 a un contrôle 2
+      INCONNU.
+    ⑩ EFFET — Celui de `_hasard`.
+    ⑪ TERMINAISON — Rend la main, ou relève ce que `_hasard` lève hors FraisNonChiffrables.
+      [sort: non]
+    """
+    try:
+        return _hasard(racine, jeu, s_hasard), ""
+    except LookupError as e:
+        frais = getattr(jeu.get("mod_pos"), "FraisNonChiffrables", None)
+        if not (isinstance(frais, type) and isinstance(e, frais)):
+            raise
+        return None, ("INCONNU — un achat tiré au hasard ne se chiffre pas : %s (A-1504 ⑥ : aucun frais inventé ; "
+                      "la liste se relève à la source, A-550)" % (e,))
 
 
 def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
@@ -1617,13 +1667,21 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
         # calcul qui ne finirait pas) ; le contrôle 2 rend alors INCONNU et le dit (`controle_2` confronte le même
         # plafond, lu au même endroit)
         plafond, r_pl = C2.plafond_des_tirages(table)
-        if s_hasard is not None and plafond is not None and C2.nombre_de_tirages(s_hasard) > plafond:
-            raisons["hasard"] = ("la barre %.3g exige %d tirages, au-delà du plafond de %d (A-1133) : rien n'est "
-                                 "tiré" % (s_hasard, C2.nombre_de_tirages(s_hasard), plafond))
+        # la MÊME fonction que `_hasard` (R-708) : le plafond se confronte au nombre réellement tiré, marge comprise
+        if s_hasard is not None and plafond is not None and C2.compter_les_tirages_avec_marge(s_hasard) > plafond:
+            raisons["hasard"] = ("la barre %.3g exige %d tirages (marge du Praticien comprise), au-delà du plafond de "
+                                 "%d (A-1133) : rien n'est tiré"
+                                 % (s_hasard, C2.compter_les_tirages_avec_marge(s_hasard), plafond))
         elif s_hasard is not None and plafond is None:
             raisons["hasard"] = r_pl
         elif s_hasard is not None and ops:
-            entrees["hasard"] = _hasard(racine, jeu, s_hasard)
+            # UN ACHAT TIRÉ QUE LES FRAIS NE CHIFFRENT PAS → contrôle 2 INCONNU, dit (A-1504 ⑥, même règle que le
+            # plafond ci-dessus : un contrôle qui n'a pas pu se mesurer n'est jamais réussi, R-734) ; aucun frais inventé
+            rendus, r_frais = _hasard_ou_sa_raison(racine, jeu, s_hasard)
+            if rendus is None:
+                raisons["hasard"] = r_frais
+            else:
+                entrees["hasard"] = rendus
         else:
             raisons["hasard"] = r_s or "aucune opération"
         externes = {}
