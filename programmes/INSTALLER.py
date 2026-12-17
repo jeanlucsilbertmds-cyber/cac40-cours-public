@@ -586,6 +586,9 @@ def prouver_les_epreuves(racine, relue):
         raise L.Arret(REFUS, f"note ou table des épreuves illisible à la pointe relue {relue[:12]}")
     table_lue = json.loads(table.stdout).get("epreuves_longues", {})
     codes, sans, etat = L.codes_a_jouer(note.stdout, table_lue, L.constantes_du_fabricant(racine))
+    # A-1485 (décision de Jean-Luc du 16-12-2026 à 20h09) : le code d'une TRANCHE (« PlaceboT2 ») lit l'entrée de SA
+    # famille (« Placebo ») dans la table, pour que la tolérance déclarée par la famille vaille pour ses tranches.
+    table_lue = dict(entrees_des_tranches(table_lue, L.constantes_du_fabricant(racine)), **table_lue)
     if etat in ("absente", "vide") or sans:
         raise L.Arret(REFUS, f"la note relue ne dit pas quoi jouer (section {etat}, sans code : {', '.join(sans) or '—'})")
     change = code_change_par(racine, relue) if etat == "aucune" else []
@@ -609,6 +612,50 @@ def prouver_les_epreuves(racine, relue):
 
 CLE_DE_LA_TOLERANCE = "code_1_tolere_si_la_sortie_porte"   # clé d'une entrée de tests/LANCEMENT_DES_EPREUVES.json
 CLE_DU_PREFIXE = "code_1_tolere_ligne_jugee"   # le début de la ligne jugée ; seule la DERNIÈRE qui commence ainsi compte
+# A-1485 (16-12-2026) : un motif FACULTATIF ; si l'entrée le déclare, UNE SEULE ligne de la sortie qui y correspond
+# (n'importe où) fait refuser la tolérance — pour le placebo, toute ligne « ROUGE » ou « IMPOSSIBLE ».
+CLE_DU_REFUS = "code_1_refuse_si_une_ligne_porte"
+# A-1485 borné (superviseur R-759 du 17-12-2026, « ARRÊTER ET SIMPLIFIER ») : la liste FACULTATIVE des LIGNES « HORS
+# BANDE » examinées par les experts, chacune {"tranche": code de tranche, "empreinte": 16 premiers caractères
+# hexadécimaux du sha256 de la ligne exacte, en UTF-8} ; si l'entrée la déclare, chaque ligne HORS BANDE de la sortie
+# doit y figurer POUR SA TRANCHE, à l'octet — toute autre ligne revient aux experts puis à Jean-Luc (A-1482 ④).
+CLE_DES_LIGNES_EXAMINEES = "code_1_tolere_lignes_examinees_par_les_experts"
+LONGUEUR_D_EMPREINTE = 16   # caractères hexadécimaux du sha256 retenus, la méthode du superviseur du 17-12-2026
+
+
+def entrees_des_tranches(table, fabricant):
+    """Rend, pour chaque code de TRANCHE d'une famille de la table, l'entrée de sa famille.
+
+    ① RÔLE — Faire valoir pour « PlaceboT0 » … « PlaceboT9 » ce que déclare l'entrée « Placebo » de
+      tests/LANCEMENT_DES_EPREUVES.json, en particulier la tolérance du code 1 (A-1485).
+    ② CONTEXTE D'APPEL — `prouver_les_epreuves`, avant de juger les codes de sortie ; l'épreuve d'INSTALLER (TP1 à TP3).
+    ③ ENTRÉE — `table` : les entrées des épreuves longues (code → dict) · `fabricant` : le dict de
+      `LIVRER.constantes_du_fabricant` (sa clé « forme_de_tranche », par exemple « %sT%d »), ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un dict code de tranche → entrée de la famille ; vide si le fabricant n'a pas de forme de
+      tranche. Exemple : {"Placebo": {…, "tranches": 10}} avec « %sT%d » → {"PlaceboT0": {…}, …, "PlaceboT9": {…}}.
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque entrée dict dont « tranches » est un entier ≥ 1 : forme % (famille, k), k de 0 à n − 1.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Avant le 16-12-2026, `table_lue.get("PlaceboT2")` rendait None : aucune tolérance ne pouvait valoir
+      pour une tranche. La forme des codes de tranche est lue au fabricant, jamais réécrite ici (R-708 : « deux
+      implémentations d'une même chose divergent toujours »), comme le fait `LIVRER.codes_a_jouer`.
+    ⑨ CE QUI CLOCHE — L'appel dans `prouver_les_epreuves` n'est pas éprouvé par un monde complet (seule la fonction
+      l'est, TP1) ; une entrée réelle de même nom qu'une tranche garde la priorité (l'appelant la remet par-dessus).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    forme = (fabricant or {}).get("forme_de_tranche")
+    if not forme:
+        return {}
+    rendu = {}
+    for famille, e in table.items():
+        n = e.get("tranches") if isinstance(e, dict) else None
+        if type(n) is int and n >= 1:
+            for k in range(n):
+                rendu[forme % (famille, k)] = e
+    return rendu
 
 
 def code_1_tolere(racine, entree, code, passage, res):
@@ -627,7 +674,9 @@ def code_1_tolere(racine, entree, code, passage, res):
       BILAN recopié plus haut ne compte pas ; superviseur du 09-12-2026 : une trace imprimée après le BILAN refuse) ; faux dans tout autre cas (code 2, 3, 4…, aucune clé, motif invalide, sortie illisible).
       [rend: 1]
     ⑥ TRAITEMENT — Lit origin/epreuves-longues/<passage>/<code>:rapports/epreuves_longues/<passage>/<code>/SORTIE.txt ;
-      cherche le motif ligne par ligne (re.search, ancré par le motif lui-même).
+      le texte est jugé par `sortie_toleree` (16-12-2026, A-1485 : séparée pour être éprouvée sur de vraies sorties ;
+      elle juge la dernière ligne non vide par le motif et le préfixe, et refuse si l'entrée déclare CLE_DU_REFUS et
+      qu'une ligne y correspond).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une PROPRIÉTÉ déclarée par l'épreuve elle-même dans la table relue, jamais le nom d'une épreuve
       écrit ici : renommer l'épreuve ne change pas la règle. La note du Chat ne fait toujours pas foi : le motif vient
@@ -638,9 +687,52 @@ def code_1_tolere(racine, entree, code, passage, res):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    import re
     if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or not isinstance(entree, dict):
         return False   # G-13 : « true » de JSON vaut 1 en Python, il ne doit pas passer pour un code 1
+    lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
+    if lu.returncode != 0:
+        return False
+    return sortie_toleree(entree, lu.stdout, code)
+
+
+def sortie_toleree(entree, texte, tranche=None):
+    """Dit si la SORTIE d'une épreuve qui a rendu le code 1 prouve que ce code 1 n'est pas une panne.
+
+    ① RÔLE — Le jugement du texte de `code_1_tolere`, séparé de la lecture git pour être éprouvé sur de vraies
+      sorties (A-1485, 16-12-2026).
+    ② CONTEXTE D'APPEL — `code_1_tolere`, une fois la SORTIE.txt lue ; l'épreuve d'INSTALLER (TP2, TP3).
+    ③ ENTRÉE — `entree` : l'entrée de la table (dict) · `texte` : la sortie complète de l'épreuve · `tranche` : le code
+      de l'épreuve jouée (« PlaceboT2 »), nécessaire seulement si l'entrée déclare CLE_DES_LIGNES_EXAMINEES (None → la
+      tolérance bornée refuse, R-734).
+    ④ CONDITIONS D'ENTRÉE — `entree` est un dict (vérifié par l'appelant).
+    ⑤ SORTIE — UNE valeur : vrai seulement si l'entrée déclare CLE_DE_LA_TOLERANCE (motif valide) et CLE_DU_PREFIXE,
+      que la DERNIÈRE ligne non vide commence par le préfixe et correspond au motif, et — si l'entrée déclare
+      CLE_DU_REFUS — qu'AUCUNE ligne ne correspond à ce motif de refus (un motif de refus invalide refuse).
+      [rend: 1]
+    ⑥ TRAITEMENT — re.compile des motifs ; lignes non vides ; jugement ci-dessus. Exemple réel (PlaceboT2, passage
+      GitHub 49846880691) : dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas signalé(s) : meme_jour_10) —
+      conclusion aux experts, puis à Jean-Luc (A-1482) », aucune ligne « ROUGE » ni « IMPOSSIBLE » → vrai.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 07-12-2026 (A-1353) pour la ligne jugée ; A-1485 (décision de Jean-Luc du
+      16-12-2026 à 20h09 : « Que ferais un expert? Il ferait cette exception? Si c'est le cas, fais-la ») pour le
+      motif de refus : le placebo rend 1 quand un cas sort de la bande de Bradley — un SIGNAL pour les experts, pas une
+      panne — mais aussi quand il est ROUGE (un sabotage ne mord pas : panne) ; la tolérance doit voir la différence
+      même si la ligne finale était un jour trompeuse.
+      BORNÉ AUX CAS EXAMINÉS (16-12-2026, superviseur R-759 tour 7 : « DE FOND pour le mécanisme, réserve de
+      périmètre » — la tolérance acceptait aussi « HORS BANDE ↑ … rejet@0,05=0.4000 … AU-DESSUS », un contrôle 2 qui
+      rejetterait à tort 40 %, alors que les experts n'ont examiné que QUATRE cas, et A-1482 ④ exige « conclusion aux
+      experts puis à Jean-Luc ») : si l'entrée déclare CLE_DES_LIGNES_EXAMINEES, `_cas_hors_bande_examines` doit rendre
+      vrai — l'installeur n'accepte que les LIGNES déjà jugées par les experts, à l'octet et pour leur tranche
+      (superviseur R-759 du 17-12-2026, « ARRÊTER ET SIMPLIFIER ») ; toute autre ligne hors bande revient aux experts
+      puis à Jean-Luc.
+    ⑨ CE QUI CLOCHE — Le motif et la liste des lignes examinées sont déclarés par celui qui écrit la table : un motif
+      trop large tolère trop, et RETIRER la liste de la table retire la borne (la table est relue par Cowork ;
+      l'épreuve TP1 exige que la vraie entrée « Placebo » la porte).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    import re
     motif = entree.get(CLE_DE_LA_TOLERANCE)
     if not isinstance(motif, str) or not motif:
         return False
@@ -648,16 +740,103 @@ def code_1_tolere(racine, entree, code, passage, res):
         rx = re.compile(motif)
     except re.error:
         return False
-    lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
-    if lu.returncode != 0:
-        return False
     prefixe = entree.get(CLE_DU_PREFIXE)
     if not isinstance(prefixe, str) or not prefixe:
         return False
-    non_vides = [ligne for ligne in lu.stdout.splitlines() if ligne.strip()]
+    non_vides = [ligne for ligne in texte.splitlines() if ligne.strip()]
+    refus = entree.get(CLE_DU_REFUS)
+    if refus is not None:
+        try:
+            rx_refus = re.compile(refus) if isinstance(refus, str) and refus else None
+        except re.error:
+            rx_refus = None
+        if rx_refus is None or any(rx_refus.search(ligne) for ligne in non_vides):
+            return False
     # G-11 et superviseur du 09-12-2026 : seule la DERNIÈRE ligne non vide de la sortie est jugée ; elle doit commencer
     # par le préfixe et correspondre au motif — une trace d'exception imprimée APRÈS un bon BILAN fait refuser.
-    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None
+    if not (bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None):
+        return False
+    if CLE_DES_LIGNES_EXAMINEES in entree:
+        return _cas_hors_bande_examines(entree.get(CLE_DES_LIGNES_EXAMINEES), non_vides, tranche)
+    return True
+
+
+def _cas_hors_bande_examines(examinees, non_vides, tranche):
+    """Dit si CHAQUE ligne « HORS BANDE » d'une sortie du placebo est, à l'octet, une ligne examinée par les experts
+    pour cette tranche, et si le verdict nomme exactement leurs cas.
+
+    ① RÔLE — Borner la tolérance d'A-1485 aux sorties que les experts ont réellement lues (superviseur R-759 du
+      17-12-2026 : « ARRÊTER ET SIMPLIFIER »).
+    ② CONTEXTE D'APPEL — `sortie_toleree`, quand l'entrée déclare CLE_DES_LIGNES_EXAMINEES ; l'épreuve d'INSTALLER
+      (TP4).
+    ③ ENTRÉE — `examinees` : la liste lue à la table, des dicts {"tranche": code (« PlaceboT2 »), "empreinte" : chaîne
+      de LONGUEUR_D_EMPREINTE caractères hexadécimaux minuscules} · `non_vides` : les lignes non vides de la sortie,
+      la dernière étant le verdict · `tranche` : le code de l'épreuve jouée.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai seulement si ① la liste est bien formée et `tranche` est une chaîne non vide (sinon
+      faux, R-734) ; ② la sortie porte au moins une ligne qui commence par « HORS BANDE » ; ③ chaque telle ligne a son
+      empreinte (sha256 de la ligne exacte en UTF-8, sans fin de ligne, LONGUEUR_D_EMPREINTE premiers
+      caractères hexadécimaux) dans la liste AVEC
+      CETTE tranche, et n'apparaît qu'une fois dans la sortie ; ④ les cas nommés au verdict (« (N cas signalé(s) : a, b) ») sont EXACTEMENT les cas de ces
+      lignes (le mot qui suit la flèche), au nombre de N. Faux sinon.
+      [rend: 1]
+    ⑥ TRAITEMENT — Empreinte de chaque ligne HORS BANDE, comparée à l'ensemble des (tranche, empreinte) de la table ;
+      puis lecture du verdict. Exemples réels (passages GitHub 49846880691, 49891190069 et 49926676604, lignes
+      identiques à l'octet) : PlaceboT2, « HORS BANDE ↓meme_jour_10 … » d'empreinte cf399167977ff514 → vrai ; la même
+      ligne avec UN caractère changé (« x005=2 » → « x005=3 ») → faux ; la même ligne présentée par PlaceboT5 → faux
+      (la table la lie à PlaceboT2) ; une seconde ligne HORS BANDE dans la sortie → faux.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1482 ④ (décision de Jean-Luc du 16-12-2026 à 14h08) : un cas hors bande va aux experts PUIS à
+      Jean-Luc ; A-1485 (décision de Jean-Luc du 16-12-2026 à 20h09) a toléré le code 1 parce que les experts avaient
+      examiné les quatre sorties hors bande du passage 49846880691. Le placebo est DÉTERMINISTE (graine fixe
+      [20261216, somme des codes des caractères du cas, k]) : ce que les experts ont vu est une liste de lignes connues
+      à l'octet. Le superviseur R-759 du 17-12-2026 a jugé « ARRÊTER ET SIMPLIFIER » l'analyseur qui redéduisait du
+      texte n, INCONNU, comptes bruts, plafond et plancher : chaque contrôle ajouté fabriquait le défaut suivant
+      (PB-34 : le plafond n'avait plus de dents). L'égalité à l'octet est la lecture la plus stricte de la même
+      décision ; elle n'en élargit rien. Les empreintes vivent à la table, une fois (R-708 : « deux implémentations
+      d'une même chose divergent toujours »).
+    ⑨ CE QUI CLOCHE — ① Toute modification légitime du contrôle 2, de l'affichage du placebo, des cours du témoin ou
+      de la version de numpy change les lignes → refus → retour aux experts (refus sûr, coût assumé par le
+      superviseur). ② L'empreinte est tronquée à 64 bits : une collision fabriquée exprès n'est pas exclue, une
+      collision fortuite l'est en pratique. ③ Le cas nommé au verdict se lit par le mot qui suit la flèche : la ligne
+      étant fixée à l'octet, cette lecture ne porte que sur les quatre lignes connues.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    import hashlib
+    import re
+    if not isinstance(examinees, list) or not examinees or not isinstance(tranche, str) or not tranche:
+        return False
+    connues = set()
+    for e in examinees:
+        if not isinstance(e, dict):
+            return False
+        t, emp = e.get("tranche"), e.get("empreinte")
+        if not (isinstance(t, str) and t and isinstance(emp, str)
+                and re.fullmatch("[0-9a-f]{%d}" % LONGUEUR_D_EMPREINTE, emp)):
+            return False
+        connues.add((t, emp))
+    signales, vues = [], set()
+    for ligne in non_vides[:-1]:
+        if not ligne.startswith("HORS BANDE"):
+            continue
+        emp = hashlib.sha256(ligne.encode("utf-8")).hexdigest()[:LONGUEUR_D_EMPREINTE]
+        if (tranche, emp) not in connues:
+            return False                         # ligne jamais lue par les experts pour cette tranche → aux experts
+        if emp in vues:
+            return False                         # la même ligne deux fois : une sortie que personne n'a lue
+        vues.add(emp)
+        m = re.match(r"HORS BANDE [↑↓](\S+)", ligne)
+        if m is None:
+            return False
+        signales.append(m.group(1))
+    m = re.search(r"\((\d+) cas signalé\(s\) : ([^()]+)\)", non_vides[-1])
+    if m is None:
+        return False
+    au_verdict = [c.strip() for c in m.group(2).split(",")]
+    return (bool(signales) and int(m.group(1)) == len(au_verdict) == len(signales)
+            and sorted(au_verdict) == sorted(signales))
 
 
 # Les états d'un passage qui tourne ou attend son tour, tels que l'API de GitHub les filtre (« status= » de

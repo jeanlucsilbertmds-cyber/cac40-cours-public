@@ -207,7 +207,7 @@ def ne_compte_pas(E, I, depot, ref, sig, relu):
     ⑤ SORTIE — UNE valeur : la raison, ou "" si le RELU compte.
       [rend: 1]
     ⑥ TRAITEMENT — dans l'ordre : RELU absent ; ligne « RELU PAR : Cowork » absente (I.MOTIF_RELU_PAR_COWORK) ; auteur
-      git du commit du RELU autre que « cowork » (I.L.est_cowork) ; pointe relue illisible (E.pointe_relue) ; pointe
+      git du commit du RELU hors de la liste fermée des noms de Cowork (I.L.est_cowork, LIVRER.NOMS_DE_COWORK) ; pointe relue illisible (E.pointe_relue) ; pointe
       relue hors de l'histoire de la branche ; code changé depuis la pointe relue (E.meme_code : seuls echanges/ et
       archives/ ne comptent pas).
     ⑦ UNITÉ — —
