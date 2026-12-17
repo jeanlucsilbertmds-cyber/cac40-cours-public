@@ -49,6 +49,7 @@ if _ICI not in sys.path:
 
 import MODULE_JUGEMENT as J          # noqa: E402  le tirage du juge et la part des tirages battus (R-708)
 import MODULE_QUAND_JOUER as QJ      # noqa: E402  le découpage du jour même (lot W2e-FIX, A-1105)
+import CONTRATS_DES_FICHIERS as CT  # noqa: E402  le nom de la case des grappes non placées (superviseur 17-12-2026, A2)
 
 CLE_DU_SEUIL_STRICT = "seuil_du_hasard"            # la ligne de la table de la loi : « 0,05 ÷ k »
 CLE_DU_FILTRE_LARGE = "hasard_filtre_large_70"     # la ligne attendue dans les seuils en attente ; ABSENTE à ce jour
@@ -70,7 +71,8 @@ def nombre_de_tirages(seuil):
 
     ① RÔLE — Dire combien de tirages il faut pour que le contrôle puisse conclure (loi R-505 v2, étape 5 : « 1 ÷
       (nombre de tirages) passe sous 0,05 ÷ k », sinon INCONNU, DÉL-D38).
-    ② CONTEXTE D'APPEL — `tirer_le_jour_au_hasard`, quand l'appelant ne fixe pas le nombre ; les épreuves du lot W2a.
+    ② CONTEXTE D'APPEL — `tirer_le_jour_au_hasard`, quand l'appelant ne fixe pas le nombre ; `controle_2` (le plafond) ;
+      `compter_les_tirages_avec_marge` (son plancher, lot de la marge du 17-12-2026) ; le banc ; les épreuves du lot W2a.
     ③ ENTRÉE — `seuil` : un nombre dans ]0, 1].
     ④ CONDITIONS D'ENTRÉE — Un seuil hors de ]0, 1], non fini, ou si petit que 1 ÷ seuil n'est pas fini (seuil
       sous-normal, 5e-324), lève ValueError (lot I1FIX2, D6 : avant, OverflowError).
@@ -104,6 +106,53 @@ def nombre_de_tirages(seuil):
     while 1.0 / n >= seuil:   # W2a-N3 : la même inégalité que `controle_2` (DÉL-D38), en flottants
         n += 1
     return n
+
+
+# LA MARGE DU PRATICIEN (décidé par délégation de Jean-Luc (16-12-2026 07h22, rappelée le 17-12-2026 07h22) :
+# « Tu as délégation pour terminer tout les traitements selon les avis de l'expert… » ; « Tu avais délégation pour
+# faire ce que préconise l'expert, pourquoi tu as bloqué ? ») : la plus petite p atteignable doit
+# valoir au plus la MOITIÉ de la barre. Écrite ICI une fois (R-708), lue par le juge (`JUGER_UNE_FICHE`).
+DIVISEUR_DE_LA_MARGE = 2
+
+
+def compter_les_tirages_avec_marge(seuil):
+    """Rend le nombre de tirages du juge : assez pour que la plus petite p atteignable vaille au plus la moitié du seuil.
+
+    ① RÔLE — Dire combien de tirages le juge fait au contrôle 2, pour que 1 ÷ (tirages + 1) ≤ seuil ÷ 2 (exigence de
+      l'expert Praticien, revue des experts du 16-12-2026, passe 2 ligne 39 et maintenue en passe 3 : « nombre de tirages
+      + 1 ≥ k ÷ 0,05 × 2 » ; décidé par délégation de Jean-Luc (16-12-2026 07h22, rappelée le 17-12-2026 07h22),
+      BACKLOG A-1504).
+    ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE._hasard` (le nombre tiré) et `JUGER_UNE_FICHE._apres_le_regard` (la porte du
+      plafond d'A-1133, AVANT de tirer) ; les épreuves du lot.
+    ③ ENTRÉE — `seuil` : la barre du contrôle 2 (0,05 ÷ k sur les 30 %), un nombre dans ]0, 1].
+    ④ CONDITIONS D'ENTRÉE — Les mêmes que `nombre_de_tirages` : un seuil hors de ]0, 1], non fini ou sous-normal lève
+      ValueError (levée par `nombre_de_tirages`, appelée d'abord).
+    ⑤ SORTIE — UNE valeur : un entier ≥ 2.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `nombre_de_tirages(seuil)`, le minimum de DÉL-D38 (1 ÷ n < seuil) : la marge ne descend jamais
+      sous lui · ② partir de la partie entière de 2 ÷ seuil moins 1, puis tant que 1 ÷ (n + 1) > seuil ÷ 2 en nombres
+      flottants, n + 1 (la même inégalité que la propriété, comme W2a-N3 pour `nombre_de_tirages`) · ③ rendre le plus
+      grand des deux. Exemple : k = 21, seuil 0,05 ÷ 21 ≈ 0,00238 : minimum 421, avec marge 839 (1 ÷ 840 ≈ 0,00119 ≤
+      0,00119).
+    ⑦ UNITÉ — Des tirages.
+    ⑧ POURQUOI — p = (1 + tirages au moins aussi bons) ÷ (1 + tirages) (`MODULE_JUGEMENT.p_du_hasard`) : avec le seul
+      minimum, la plus petite p possible est collée sous la barre, et un tirage chanceux de plus suffit à faire basculer
+      une version réellement meilleure que le hasard en BLOQUE ; le Praticien exige que la barre soit atteignable avec
+      du jeu, pas sur le fil.
+    ⑨ CE QUI CLOCHE — ① `controle_2` et `juger_la_barre` exigent encore le seul minimum (DÉL-D38) : un rendu tiré sans
+      marge y reste jugé ; le banc (`BANC_DES_STRATEGIES_SIMULEES`, `n30`) tire encore le minimum (BACKLOG, ligne du
+      lot). ② Le contrôle 2 du juge tire environ deux fois plus : durée mesurée à la livraison (echanges/A_RELIRE.md).
+      ③ Le plafond d'A-1133 (1 000 000) est atteint dès k > 25 000 au lieu de k > 50 000.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; la boucle s'arrête car seuil > 0 (en pratique un tour au plus).
+      [sort: non]
+    """
+    minimum = nombre_de_tirages(seuil)
+    demi = seuil / DIVISEUR_DE_LA_MARGE
+    n = max(1, int(DIVISEUR_DE_LA_MARGE / seuil) - 1)
+    while 1.0 / (n + 1) > demi:   # la propriété elle-même : 1 ÷ (n + 1) ≤ seuil ÷ 2
+        n += 1
+    return max(minimum, n)
 
 
 def plafond_des_tirages(table):
@@ -420,7 +469,8 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
       raison : vide si p est mesuré, sinon la garde qui l'empêche ; cases : les cases affichées par `controle_2` (les
       types sans opération, les opérations exclues sans type (A-1117), absentes du découpage (A-1118 (b)), les achats
       tirés non terminés, la borne d'A-1128, les opérations comparées, la moyenne par tirage, les tirages du rendu ;
-      depuis A-1471 : les opérations sans départ, l'étendue de la plus longue grappe, `placements_log10`)}.
+      depuis A-1471 : les opérations sans départ, l'étendue de la plus longue grappe, `placements_log10` ; depuis le
+      17-12-2026 : CT.CASE_SANS_ACTIONS_PERMISES)}.
       [rend: 1]
     ⑥ TRAITEMENT — ① compter les opérations un jour ABSENT du découpage (A-1118 (b)), AVANT l'exclusion · ② exclure les
       opérations un jour SANS TYPE (A-1117, A-1118 (a)), compter les exclues · ③ dans cet ordre, rendre une raison si :
@@ -428,7 +478,9 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
       pas ses signaux sans type ; il ne dit pas ses signaux absents du découpage ; une opération tombe un jour absent
       (A-1118 (b), Jean-Luc 28-11-2026 à 15h48) ; il ne dit pas la borne d'A-1128 ; la borne n'est pas nulle (A-1128,
       Jean-Luc 28-11-2026 à 19h30) ; `operations_sans_depart` n'est pas nul (A-1471,
-      Jean-Luc 13-12-2026 à 12h51 : une grappe trop longue pour être décalée rend INCONNU, jamais « réussi ») ; une
+      Jean-Luc 13-12-2026 à 12h51 : une grappe trop longue pour être décalée rend INCONNU, jamais « réussi ») ;
+      la case CT.CASE_SANS_ACTIONS_PERMISES n'est pas nulle (superviseur R-759 du 17-12-2026, A2 : une grappe non
+      placée faute d'actions permises, jamais retirée en silence) ; une
       opération typée n'a rien à tirer dans son type (DÉL-D26) · ④ sinon p par
       `MODULE_JUGEMENT.p_du_hasard` sur le gain net des opérations GARDÉES.
     ⑦ UNITÉ — p : une probabilité ; gains en EUROS.
@@ -445,7 +497,7 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
       (E1). Le type de marché n'est plus respecté que pour le PREMIER jour de chaque grappe (choix de Jean-Luc).
       ④ Un rendu SANS la case `operations_sans_depart` passe la garde d'A-1471 (les rendus fabriqués à la main des
       épreuves d'avant) : `etalon_hasard` la rend toujours en mode « meme_type », mais un appelant qui fabriquerait
-      son propre rendu y échapperait.
+      son propre rendu y échapperait. ⑤ De même pour CT.CASE_SANS_ACTIONS_PERMISES (17-12-2026).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -476,6 +528,8 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
              # A-1128 (décision de Jean-Luc du 28-11-2026 à 19h30) : la borne, et la mesure demandée — le nombre moyen
              # d'opérations d'un tirage à côté de celui de la version (opérations gardées, après l'exclusion d'A-1117)
              "operations_sans_achat_termine": (rendu or {}).get("operations_sans_achat_termine"),
+             # superviseur R-759 du 17-12-2026, A2 : les grappes non placées faute d'actions permises, AFFICHÉES
+             CT.CASE_SANS_ACTIONS_PERMISES: (rendu or {}).get(CT.CASE_SANS_ACTIONS_PERMISES),
              # A-1471 (Jean-Luc, 13-12-2026 à 12h51) : les opérations des grappes sans départ possible (trop longues)
              "operations_sans_depart": (rendu or {}).get("operations_sans_depart"),
              "etendue_max_du_motif": (rendu or {}).get("etendue_max_du_motif"),
@@ -531,6 +585,13 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
     if rendu["operations_sans_achat_termine"]:
         return fin("%d opération(s) tirée(s) dans un type de marché qui n'a plus aucun achat qui se termine avant la fin "
                    "des données (A-1128)" % rendu["operations_sans_achat_termine"])
+    # superviseur R-759 du 17-12-2026, A2 (délégation de Jean-Luc du 16-12-2026 à 07h22) : une grappe non placée faute
+    # d'actions permises rend INCONNU — jamais retirée en silence. Un rendu qui ne dit pas ce nombre (rendus fabriqués
+    # à la main des épreuves d'avant) passe cette garde, comme celle d'A-1471 (⑨ ⑤) : `etalon_hasard` la rend toujours
+    if rendu.get(CT.CASE_SANS_ACTIONS_PERMISES):
+        return fin("%d opération(s) dans une grappe non placée faute d'actions permises : en %d essais, aucun tirage "
+                   "d'actions toutes permises (dans l'indice) aux jours de leurs étiquettes (motif décalé d'A-1471 ; "
+                   "superviseur R-759 du 17-12-2026, A2)" % (rendu[CT.CASE_SANS_ACTIONS_PERMISES], J.ESSAIS_DU_MOTIF))
     # A-1471 (décision de Jean-Luc du 13-12-2026 à 12h51, « 1 ») : une grappe de la version (achats dont les détentions
     # se chevauchent) trop longue pour être décalée vers un départ du même type rend le contrôle INCONNU — jamais
     # « réussi ». Un rendu qui ne dit pas ce nombre (rendus fabriqués à la main par les épreuves d'avant A-1471) passe

@@ -40,6 +40,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import unicodedata
 
 # Les cas choisis par « --cas=I13,L15 » (vide : tous) ; essais courts d'un défaut sans rejouer les 43 cas (21-11-2026).
 CHOISIS = set()
@@ -927,6 +928,10 @@ def cas_installer(progs, source):
       → 1 (N-30). RELU de Cowork sur ba1340283 (N-32) : I29 RELU commité par « Cowork » (la casse est ignorée) → 0,
       installé ; I30 « cowork2 » (suffixe) → 1 ; I31 « pas-cowork » (le nom se termine par « cowork ») → 1.
       RELU de Cowork sur 35f8fde7a (N-35) : I32 « co-work » (ponctuation interne) → 1, refusé par un cas et non par le seul texte (A0).
+      17-12-2026 (délégation de Jean-Luc, liste fermée LIVRER.NOMS_DE_COWORK) : I29b « Cowork (tâche planifiée) » (vraie
+      ligne, auteur de bac3512e9) → 0, installé ; I29c « cowork-pirate » → 1 ; I29d « Cowork bis » → 1 ; I29e « Cowork
+      (relecteur) » (nom réel du journal, jamais DÉPLOYABLE) → 1 ; I29f « Cowork (tâche planifiée) bis » → 1 ;
+      I29g « Cowork (tâche planifiée) » en NFD → 0, installé (superviseur R-759, 17-12-2026).
       Décision de Jean-Luc du 09-12-2026 à 17h23 (A-818 assoupli) : I53 un passage d'épreuves longues en cours → 0,
       installé, le passage nommé « (toléré) » ; I54 le même plus le circuit du soir → 3 ; I55 la certification en
       attente (« queued ») → 3 ; I56 un circuit inconnu → 3 ; I57 le nom des épreuves longues au dépôt PRIVÉ (où la
@@ -1177,6 +1182,17 @@ def cas_installer(progs, source):
         ("I31", 1, preuves, {"auteur": "pas-cowork"}),
         # N-35 (RELU de Cowork sur 35f8fde7a) : une règle plus large (ponctuation ignorée) est refusée par un CAS
         ("I32", 1, preuves, {"auteur": "co-work"}),
+        # 17-12-2026 (délégation de Jean-Luc du 16-12-2026 07h22, rappelée le 17-12-2026 07h22 ; avis de l'expert :
+        # corriger la règle, pas la signature) : la liste FERMÉE LIVRER.NOMS_DE_COWORK. VRAIE LIGNE (R-732) : l'auteur
+        # du commit bac3512e9 (RELU DÉPLOYABLE de travail-backlog-nuit), tel que git l'écrit
+        ("I29b", 0, preuves, {"auteur": "Cowork (tâche planifiée)"}),
+        ("I29c", 1, preuves, {"auteur": "cowork-pirate"}),
+        ("I29d", 1, preuves, {"auteur": "Cowork bis"}),
+        ("I29e", 1, preuves, {"auteur": "Cowork (relecteur)"}),
+        ("I29f", 1, preuves, {"auteur": "Cowork (tâche planifiée) bis"}),
+        # Superviseur R-759 (17-12-2026, §5) : le même nom en NFD (accents décomposés) ; aucun cas ne mordait sur la
+        # mise en forme NFC de LIVRER.est_cowork
+        ("I29g", 0, preuves, {"auteur": unicodedata.normalize("NFD", "Cowork (tâche planifiée)")}),
         # Lot INSTFIX (02-12-2026, décision de Jean-Luc de 11h40 « Corriger INSTALLER », A-1057, A-1136) : les VRAIES
         # lignes de verdict des RELU de Cowork (git show origin/<branche>:echanges/RELU.md), R-732.
         ("I33", 0, preuves, {"verdict": "DÉPLOYABLE (défauts acceptés : règle A-1057 — E8-1, E8-2, E8-3, E8-4, E8-5)"}),
@@ -1620,8 +1636,10 @@ def cas_qui_fait_quoi(progs, source):
       Q3 registre « en cours » pour un passage fini → INCOHÉRENT ; Q4 Cowork lancé avant la fin de GitHub ;
       Q5 « noter » écrit et pousse une entrée lue ensuite ; Q6 une entrée d'exécutant hors contrat (« Cowork ») →
       ILLISIBLE, code 2 (D-6) ; Q8 relecture « finie » au registre, seul commit depuis par « Claude (pas cowork) » →
-      INCOHÉRENT, code 1 (D-5 : le nom d'auteur est comparé EN ENTIER). Le registre est écrit en fichiers JSON, un
-      par entrée.
+      INCOHÉRENT, code 1 (D-5 : le nom d'auteur est comparé EN ENTIER) ; Q9 relecture « finie », commit depuis par
+      « Cowork (tâche planifiée) <noreply@anthropic.com> » (auteur et courriel réels de bac3512e9) → « Cowork a
+      écrit », code 0 (SC-1 du superviseur R-759, 17-12-2026 : aucun pré-filtre « --author=cowork »). Le registre
+      est écrit en fichiers JSON, un par entrée.
     ⑦ UNITÉ — — ⑧ POURQUOI — Ajout du 20-11-2026 à 19h40, point 3 : le cas « doublon non vu ».
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Mondes jetables.
     ⑪ TERMINAISON — Rend la main.
@@ -1645,7 +1663,11 @@ def cas_qui_fait_quoi(progs, source):
             ("Q6", [gh_fini, ("relecture", "travail-x", "Cowork", "abc123", "2026-11-20 10:10:00", "", "EN COURS")],
              2, "exécutant 'Cowork'"),
             ("Q8", [gh_fini, ("relecture", "travail-x", "cowork", "abc123", "2026-11-20 10:40:00",
-                              "2026-11-20 10:50:00", "RELU")], 1, "INCOHÉRENT relecture")):
+                              "2026-11-20 10:50:00", "RELU")], 1, "INCOHÉRENT relecture"),
+            # SC-1 (superviseur R-759, 17-12-2026) : VRAIE LIGNE (R-732), l'auteur et le courriel de bac3512e9 et
+            # a2ab5a98f, que « git log --author=cowork » ne voyait pas
+            ("Q9", [gh_fini, ("relecture", "travail-x", "cowork", "abc123", "2026-11-20 10:40:00",
+                              "2026-11-20 10:50:00", "RELU")], 0, "Cowork a écrit")):
         if not choisi(nom):
             continue
         m = Monde(source, progs)
@@ -1659,9 +1681,11 @@ def cas_qui_fait_quoi(progs, source):
                 with open(os.path.join(w, "etudes", "REGISTRE_DES_TRAVAUX", nom_f), "w") as f:
                     json.dump(dict(zip(cles, l)), f)
             m.git(w, "add", "-A")
-            auteur = "Claude (pas cowork)" if nom == "Q8" else "Claude"   # D-5 : le motif « cowork » y répond
+            auteur = {"Q8": "Claude (pas cowork)", "Q9": "Cowork (tâche planifiée)"}.get(nom, "Claude")   # D-5, SC-1
+            courriel = "noreply@anthropic.com" if nom == "Q9" else m.env["GIT_AUTHOR_EMAIL"]   # SC-1 : bac3512e9
             subprocess.run(["git", "commit", "-q", "-m", "registre"], cwd=w,
-                           env=dict(m.env, GIT_AUTHOR_NAME=auteur, GIT_COMMITTER_NAME=auteur))
+                           env=dict(m.env, GIT_AUTHOR_NAME=auteur, GIT_COMMITTER_NAME=auteur,
+                                    GIT_AUTHOR_EMAIL=courriel, GIT_COMMITTER_EMAIL=courriel))
             m.git(w, "push", "-q", "origin", "travail-x")
             p = m.programme("QUI_FAIT_QUOI.py")
             ok = p.returncode == attendu and mot in p.stdout
@@ -2253,17 +2277,38 @@ SABOTAGES = (
      '    if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or not isinstance(entree, dict):',
      '    if not isinstance(entree, dict):'),
     ("TOL2 la sortie n'est plus lue", "INSTALLER.py",
-     '    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None',
-     '    return True'),
+     '    if not (bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None):',
+     '    if False:'),
     ("TOL4 toute ligne du préfixe suffit (G-11)", "INSTALLER.py",
-     '    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None',
-     '    return any(rx.search(x) for x in non_vides)'),
+     '    if not (bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None):',
+     '    if not any(rx.search(x) for x in non_vides):'),
     ("TOL5 un vrai JSON passe pour 1 (G-13)", "INSTALLER.py",
      '    if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or',
      '    if res.get("code_de_sortie") != 1 or'),
     ("TOL3 tolérance sans clé déclarée", "INSTALLER.py",
      '    motif = entree.get(CLE_DE_LA_TOLERANCE)',
      '    motif = entree.get(CLE_DE_LA_TOLERANCE) or "."; entree = dict(entree, **{CLE_DU_PREFIXE: "BILAN : "})'),
+    # 16-12-2026, A-1485 (décision de Jean-Luc du 16-12-2026 à 20h09) : la tolérance du placebo, étroite.
+    ("TOLP1 lignes ROUGE ou IMPOSSIBLE ignorées", "INSTALLER.py",
+     '        if rx_refus is None or any(rx_refus.search(ligne) for ligne in non_vides):',
+     '        if False:'),
+    ("TOLP2 tranche sans l'entrée de sa famille", "INSTALLER.py",
+     '                rendu[forme % (famille, k)] = e', '                pass'),
+    # 16-12-2026, superviseur R-759 tour 7 (réserve de périmètre sur A-1485) : retirer la borne des lignes examinées
+    # par les experts doit faire rougir TP4 (la sonde « rejet@0,05=0.4000 AU-DESSUS » et le cas non examiné passeraient)
+    ("TOLP3 liste des lignes examinées ignorée", "INSTALLER.py",
+     '    if CLE_DES_LIGNES_EXAMINEES in entree:', '    if False:'),
+    # 17-12-2026, superviseur R-759 (« ARRÊTER ET SIMPLIFIER ») : la tolérance par empreinte exacte des quatre lignes
+    # examinées remplace l'analyseur du texte (TOLP4 à TOLP6 du plancher, du n et des comptes bruts, retirés avec lui) ;
+    # chacun de ces sabotages doit rougir TP4.
+    ("TOLP4 comparaison d'empreinte neutralisée", "INSTALLER.py",
+     '        if (tranche, emp) not in connues:', '        if False:'),
+    ("TOLP5 tranche de la ligne ignorée", "INSTALLER.py",
+     '        if (tranche, emp) not in connues:', '        if emp not in {x for _, x in connues}:'),
+    ("TOLP6 même ligne deux fois tolérée", "INSTALLER.py",
+     '        if emp in vues:', '        if False:'),
+    ("TOLP7 cas du verdict non confrontés aux lignes", "INSTALLER.py",
+     '            and sorted(au_verdict) == sorted(signales))', '            or True)'),
     ("P1 plantage lu comme refus (INSTALLER)", "INSTALLER.py",
      "un plantage n'est jamais lu comme un refus\n            code = PLANTAGE",
      "un plantage n'est jamais lu comme un refus\n            code = REFUS"),
@@ -2319,22 +2364,28 @@ SABOTAGES = (
     ("N15 chemins non ASCII entre guillemets", "LIVRER.py",
      '"--name-only", "-z", avant, apres)', '"--name-only", "-c", avant, apres)'),
     ("D5q auteur de Cowork lu comme sous-chaîne (LIVRER.est_cowork, N-26)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return "cowork" in auteur.strip().lower()'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return any(n in auteur.strip().casefold() for n in NOMS_DE_COWORK)'),
     # N-24 du RELU de Cowork sur 13988dfbd (21-11-2026) : un --verifier « invérifiable » (2) accepté comme égal
     ("N24 --verifier invérifiable accepté (INSTALLER)", "INSTALLER.py", "        if v.returncode != 0:\n",
      "        if v.returncode == 1:\n"),
     # N-30 du RELU de Cowork sur 6f2775bf3 (22-11-2026) : un auteur qui commence par « cowork » n'est pas Cowork
     ("N30 auteur de Cowork lu comme préfixe (LIVRER.est_cowork)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().startswith("cowork")'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return auteur.strip().casefold().startswith("cowork")'),
     # N-32 du RELU de Cowork sur ba1340283 (22-11-2026) : la casse et la fin du nom ne sont plus sans dents
     ("N32a casse non ignorée (LIVRER.est_cowork, I29)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip() == "cowork"'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return unicodedata.normalize("NFC", auteur).strip() in NOMS_DE_COWORK'),
     ("N32b auteur de Cowork lu comme fin de nom (LIVRER.est_cowork, I31)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().endswith("cowork")'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return auteur.strip().casefold().endswith("cowork")'),
     # N-31 du même RELU : un nom inconnu dans --saboter= ou --cas= rendait « TOUT PASSE » sans rien jouer (R-734)
     # N-35 du RELU de Cowork sur 35f8fde7a : une règle d'auteur plus large (ponctuation ignorée) doit faire tomber un cas
+    # 17-12-2026 : le nom des tâches planifiées retiré de la liste fermée → I29b doit tomber
+    ("SIG1 nom des tâches planifiées retiré (LIVRER.NOMS_DE_COWORK, I29b)", "LIVRER.py",
+     'NOMS_DE_COWORK = frozenset({"cowork", "cowork (tâche planifiée)"})', 'NOMS_DE_COWORK = frozenset({"cowork"})'),
+    ("SIG2 un motif « commence par cowork ( » ajouté à la liste (I29f)", "LIVRER.py",
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK',
+     '    return (lambda a: a in NOMS_DE_COWORK or a.startswith("cowork ("))(unicodedata.normalize("NFC", auteur).strip().casefold())'),
     ("N35 auteur de Cowork lu sans ponctuation (LIVRER.est_cowork, I32)", "LIVRER.py",
-     '    return auteur.strip().lower() == "cowork"', '    return auteur.strip().lower().replace("-", "") == "cowork"'),
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK', '    return unicodedata.normalize("NFC", auteur).strip().casefold().replace("-", "") in NOMS_DE_COWORK'),
     # N-34 du même RELU : une OPTION inconnue ou un argument en trop rendait « TOUT PASSE » sans rien jouer
     ("N34 option inconnue acceptée (N34)", "EPREUVE.py",
      "    if inconnues_o or en_trop:   # N-34 " + "/ R-734", "    if False:   # N-34 " + "/ R-734"),
@@ -2458,6 +2509,14 @@ SABOTAGES = (
      "and not any(REF_D_UNE_POINTE_FIGEE.match(s) for s in pas):", "and False:"),
     ("A818l commande git lue n'importe où (sur-détection)", "CONTRATS_DES_FICHIERS.py",
      'r"\\bgit(?:\\s+(?:-[Cc]\\s+\\S+|-\\S+|\\"\\$\\{?\\w+(?:\\[@\\])?\\}?\\"))*\\s+([a-z-]+)\\b"', 'r"\\bgit\\b[^\\n]*?\\s(clone|push)\\b"'),
+    # Superviseur R-759 (17-12-2026) : SC-1, le pré-filtre « --author=cowork » remis → Q9 doit tomber ; §5, la mise
+    # en forme NFC retirée → I29g doit tomber. En FIN de liste : le rang des autres sabotages ne bouge pas.
+    ("SC1 pré-filtre --author=cowork remis (QUI_FAIT_QUOI, Q9)", "QUI_FAIT_QUOI.py",
+     '        log = L.git(racine, "log", "--format=%H %ci\\t%an", f"refs/remotes/origin/{d[\'branche\']}")',
+     '        log = L.git(racine, "log", "--author=cowork", "--format=%H %ci\\t%an", f"refs/remotes/origin/{d[\'branche\']}")'),
+    ("SIG3 mise en forme NFC retirée (LIVRER.est_cowork, I29g)", "LIVRER.py",
+     '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK',
+     '    return auteur.strip().casefold() in NOMS_DE_COWORK'),
 )
 
 
@@ -2561,6 +2620,121 @@ def cas_des_imports(progs, source):
              + ("manques %s" % manques[:4] if manques else "aucun manque"))]
 
 
+def cas_de_la_tolerance_du_placebo(progs, source):
+    """TP1 à TP4 : la tolérance du code 1 du placebo (A-1485) — rend la liste des (nom, vrai si passé, détail).
+
+    ① RÔLE — Éprouver la décision de Jean-Luc du 16-12-2026 à 20h09 (A-1485) : INSTALLER accepte le code 1 du placebo
+      quand il SIGNALE un cas hors de la bande de Bradley, jamais quand il est ROUGE ou IMPOSSIBLE (une panne).
+    ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : la copie des programmes (sabotable) · `source` : la racine (la vraie table
+      tests/LANCEMENT_DES_EPREUVES.json, le vrai fabricant, la vraie sortie tests/donnees_placebo/).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste, un élément par cas choisi.
+      [rend: 1]
+    ⑥ TRAITEMENT — Dans un sous-processus qui importe INSTALLER de `progs` : TP1 `entrees_des_tranches` sur la vraie table
+      et le vrai fabricant → « PlaceboT2 » reçoit l'entrée « Placebo » ; TP2 `sortie_toleree` sur la VRAIE sortie de
+      PlaceboT2 au passage GitHub 49846880691 (R-732, recopiée à l'octet par git show le 16-12-2026 :
+      tests/donnees_placebo/SORTIE_PlaceboT2_49846880691.txt, dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas
+      signalé(s) : meme_jour_10) … ») → tolérée ; TP3 la même sortie avec ① une ligne « ROUGE » glissée au milieu,
+      ② une ligne « IMPOSSIBLE » glissée, ③ le verdict remplacé par « VERDICT : ROUGE (1 : sabotage grappe_meme_5) »,
+      ④ le verdict VERT (pas de HORS BANDE) → chacune REFUSÉE ; TP1 exige aussi que la vraie entrée « Placebo » porte
+      la liste des cas examinés par les experts (INSTALLER.CLE_DES_CAS_EXAMINES). TP4 (superviseur R-759, tour 7,
+      16-12-2026 : la tolérance est bornée aux cas examinés) : les VRAIES sorties PlaceboT2, T5, T6, T8 du passage
+      49846880691 (recopiées par git show le 16-12-2026 sous tests/donnees_placebo/) → toutes tolérées ; refusées :
+      ① la sonde du superviseur — T8 avec « rejet@0,05=0.4000 … AU-DESSUS » —, ② T8 à 0.0100 au seuil 0,005 (au-delà
+      du plafond observé 0,009), ③ un cas hors bande non examiné (T2, « meme_jour_10 » renommé « meme_jour_1 » dans
+      la ligne et au verdict), ④ une trace d'exception avant le verdict, ⑤ le verdict seul sans sa ligne de mesure,
+      ⑥ une ligne « ÉCHEC … NE MORD PAS » sans « ROUGE » ; et (17-12-2026, PB-22 et PB-24 du RELU Cowork 200d78877,
+      chacun ne touchant qu'UN contrôle, sur la vraie ligne de T2) ⑦ « rejet@0,005=0.0000 … x005=0 » (sous le plancher
+      0,002), ⑧ « INCONNU@0,005=1000 » (sonde A' de Cowork, taux inchangé), ⑨ « n=999 » (part 2 ÷ 999 sous 5e-5 du
+      taux affiché), ⑩ « INCONNU=5 », ⑪ « x005=3 » (comptes bruts en désaccord avec 0.0020). TP1 exige aussi la clé
+      INSTALLER.CLE_DU_N_EXAMINE sur la vraie entrée « Placebo » (retirée le 17-12-2026). Depuis le 17-12-2026
+      (superviseur R-759, « ARRÊTER ET SIMPLIFIER » : tolérance par EMPREINTE EXACTE des quatre lignes examinées,
+      liée à leur tranche — `sortie_toleree` reçoit la tranche jouée), TP1 exige INSTALLER.CLE_DES_LIGNES_EXAMINEES ;
+      chaque vraie sortie est jugée avec SA tranche ; TP4 refuse aussi ⑫ la ligne de T2 avec un octet ajouté (une
+      espace finale), ⑬ la vraie sortie de T2 jugée en tranche PlaceboT5, ⑭ celle de T5 en PlaceboT2, ⑮ une tranche
+      absente (None), ⑯ une 5e ligne HORS BANDE (celle de T5 glissée dans T2, verdict à 2 cas), ⑰ la ligne de T2
+      deux fois (verdict à 2 cas), ⑱ le verdict de T2 nommant grappe_meme_5, ⑲ la vraie T2 jugée avec une table
+      privée de l'empreinte de T2 (et la vraie T5 y reste tolérée : l'épreuve ne casse pas la table entière).
+    ⑦ UNITÉ — Secondes (délai de 60 s).
+    ⑧ POURQUOI — A-1485 : une exception étroite ; le sabotage qui retire le refus des lignes ROUGE/IMPOSSIBLE (TOLP1)
+      ou la lecture des tranches (TOLP2) doit faire tomber TP3 ou TP1 ; celui qui ignore la liste des lignes
+      examinées (TOLP3), neutralise la comparaison d'empreinte (TOLP4), ignore la tranche (TOLP5), tolère la même
+      ligne deux fois (TOLP6) ou ne confronte plus le verdict aux lignes (TOLP7) doit faire tomber TP4.
+    ⑨ CE QUI CLOCHE — L'appel de `entrees_des_tranches` dans `prouver_les_epreuves` n'est pas éprouvé par un monde
+      complet ; TP3 ② et ③ tiennent aussi par la seule ligne finale.
+    ⑩ EFFET — Un sous-processus, aucune écriture. ⑪ TERMINAISON — Rend la main ; l'appel est borné (60 s).
+      [sort: non]
+    """
+    noms = [c for c in ("TP1", "TP2", "TP3", "TP4") if choisi(c)]
+    if not noms:
+        return []
+    code = ("import sys, json; sys.path.insert(0, %r); sys.argv = ['x']\n"
+            "import INSTALLER as I, LIVRER as L\n"
+            "t = json.load(open(%r, encoding='utf-8'))['epreuves_longues']\n"
+            "tr = I.entrees_des_tranches(t, L.constantes_du_fabricant(%r))\n"
+            "e = tr.get('PlaceboT2')\n"
+            "vrai = open(%r, encoding='utf-8').read()\n"
+            "milieu = vrai.index('VERT      SABOTAGE DE LA BARRE')\n"
+            "dernier = [x for x in vrai.splitlines() if x.strip()][-1]\n"
+            "faux = [vrai[:milieu] + 'ROUGE     ÉPREUVE DE LA BARRE B1 : tombe\\n' + vrai[milieu:],\n"
+            "        vrai[:milieu] + 'IMPOSSIBLE SABOTAGE DU LECTEUR non joué\\n' + vrai[milieu:],\n"
+            "        vrai.replace(dernier, 'VERDICT : ROUGE (1 : sabotage grappe_meme_5)'),\n"
+            "        vrai.replace(dernier, 'VERDICT : VERT (chaque cas dans la bande de Bradley aux deux seuils)')]\n"
+            "d = %r\n"
+            "vraies = [open(d + '/SORTIE_Placebo%%s_49846880691.txt' %% c, encoding='utf-8').read() for c in ('T2', 'T5', 'T6', 'T8')]\n"
+            "t8 = vraies[3]\n"
+            "verdict2 = [x for x in vrai.splitlines() if x.strip()][-1]\n"
+            "ligne2 = [x for x in vrai.splitlines() if x.startswith('HORS BANDE')][0]\n"
+            "faux4 = [t8.replace('rejet@0,05=0.0570 bande [0.0250 ; 0.0750] DANS', 'rejet@0,05=0.4000 bande [0.0250 ; 0.0750] AU-DESSUS'),\n"
+            "         t8.replace('rejet@0,005=0.0090', 'rejet@0,005=0.0100'),\n"
+            "         vrai.replace('meme_jour_10', 'meme_jour_1'),\n"
+            "         vrai.replace(verdict2, 'Traceback (most recent call last):\\n  ValueError: x\\n' + verdict2),\n"
+            "         vrai.replace(ligne2 + '\\n', ''),\n"
+            "         vrai[:milieu] + 'ÉCHEC     SABOTAGE DE LA BARRE (borne haute retirée) NE MORD PAS\\n' + vrai[milieu:],\n"
+            "         vrai.replace(ligne2, ligne2.replace('rejet@0,005=0.0020', 'rejet@0,005=0.0000').replace('x005=2', 'x005=0')),\n"
+            "         vrai.replace(ligne2, ligne2.replace('INCONNU@0,005=0', 'INCONNU@0,005=1000')),\n"
+            "         vrai.replace(ligne2, ligne2.replace(' n=1000 ', ' n=999 ')),\n"
+            "         vrai.replace(ligne2, ligne2.replace(' INCONNU=0 ', ' INCONNU=5 ')),\n"
+            "         vrai.replace(ligne2, ligne2.replace('x005=2', 'x005=3')),\n"
+            "         vrai.replace(ligne2, ligne2 + ' ')]\n"
+            "assert all(f != vrai for f in faux4[6:])\n"
+            "faux4 = [(f, 'PlaceboT8' if i < 2 else 'PlaceboT2') for i, f in enumerate(faux4)]\n"
+            "ligne5 = [x for x in vraies[1].splitlines() if x.startswith('HORS BANDE')][0]\n"
+            "sans_t2 = dict(e, **{I.CLE_DES_LIGNES_EXAMINEES: [x for x in e[I.CLE_DES_LIGNES_EXAMINEES] if x.get('tranche') != 'PlaceboT2']})\n"
+            "faux4 += [(vrai, 'PlaceboT5'), (vraies[1], 'PlaceboT2'), (vrai, None),\n"
+            "          (vrai.replace(ligne2, ligne2 + '\\n' + ligne5).replace(verdict2, verdict2.replace('(1 cas signalé(s) : meme_jour_10)', '(2 cas signalé(s) : meme_jour_10, grappe_meme_5)')), 'PlaceboT2'),\n"
+            "          (vrai.replace(ligne2, ligne2 + '\\n' + ligne2).replace(verdict2, verdict2.replace('(1 cas signalé(s) : meme_jour_10)', '(2 cas signalé(s) : meme_jour_10, meme_jour_10)')), 'PlaceboT2'),\n"
+            "          (vrai.replace(verdict2, verdict2.replace('meme_jour_10', 'grappe_meme_5')), 'PlaceboT2')]\n"
+            "assert I.sortie_toleree(sans_t2, vraies[1], 'PlaceboT5') is True\n"
+            "faux4_sans = I.sortie_toleree(sans_t2, vrai, 'PlaceboT2')\n"
+            "print(json.dumps([e is not None and e is t.get('Placebo') and len([k for k in tr if k.startswith('Placebo')]) == t['Placebo']['tranches']\n"
+            "                  and isinstance(t['Placebo'].get(I.CLE_DES_LIGNES_EXAMINEES), list) and len(t['Placebo'][I.CLE_DES_LIGNES_EXAMINEES]) > 0,\n"
+            "                  isinstance(e, dict) and I.sortie_toleree(e, vrai, 'PlaceboT2'),\n"
+            "                  [isinstance(e, dict) and I.sortie_toleree(e, f, 'PlaceboT2') for f in faux],\n"
+            "                  [isinstance(e, dict) and I.sortie_toleree(e, f, 'PlaceboT%%s' %% c) for f, c in zip(vraies, ('2', '5', '6', '8'))],\n"
+            "                  [isinstance(e, dict) and I.sortie_toleree(e, f, tr_) for f, tr_ in faux4] + [faux4_sans]]))\n"
+            % (progs, os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json"), source,
+               os.path.join(source, "tests", "donnees_placebo", "SORTIE_PlaceboT2_49846880691.txt"),
+               os.path.join(source, "tests", "donnees_placebo")))
+    try:
+        p = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=60, cwd=progs)
+        q1, q2, q3, q4v, q4f = json.loads(p.stdout.strip().splitlines()[-1])
+    except (subprocess.TimeoutExpired, ValueError, IndexError) as x:   # R-734 : non joué n'est jamais vert
+        return [(c, False, f"{c} non joué : {type(x).__name__}") for c in noms]
+    r = {"TP1": (q1 is True, f"TP1 « PlaceboT2 » reçoit l'entrée de sa famille « Placebo » : {q1}"),
+         "TP2": (q2 is True, f"TP2 la vraie sortie HORS BANDE de PlaceboT2 (49846880691) est tolérée : {q2}"),
+         "TP3": (q3 == [False] * 4, "TP3 ligne ROUGE, ligne IMPOSSIBLE, verdict ROUGE, verdict VERT → refusées : "
+                                   f"tolérées {q3}"),
+         "TP4": (q4v == [True] * 4 and q4f == [False] * 19,
+                 f"TP4 vraies T2/T5/T6/T8 tolérées {q4v} ; sonde 0.4000 AU-DESSUS, T8 à 0.0100, cas non examiné, "
+                 f"Traceback, verdict seul, « NE MORD PAS », ↓ à 0.0000, INCONNU@0,005=1000, n=999, INCONNU=5, "
+                 f"x005=3, un octet ajouté, ligne T2 en tranche T5, ligne T5 en tranche T2, tranche absente, 5e ligne "
+                 f"HORS BANDE (celle de T5), ligne T2 deux fois, verdict au cas changé, empreinte T2 retirée de la "
+                 f"table → refusées : tolérées {q4f}")}
+    return [(c,) + r[c] for c in noms]
+
+
 def jouer(progs, source):
     """Joue tous les cas ; rend la liste des (nom, vrai, détail).
 
@@ -2577,7 +2751,8 @@ def jouer(progs, source):
     r = (cas_des_imports(progs, source) + cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
          + cas_republier(progs, source)
          + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
-         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source))
+         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source)
+         + cas_de_la_tolerance_du_placebo(progs, source))
     restes = sorted(laisses() - avant)
     r.append(("R0", not restes, f"R0 aucun dossier laissé sous /tmp/livrer_ : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
     for d in restes:

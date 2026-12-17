@@ -754,27 +754,47 @@ def fabricant_de(prive):
     return os.environ.get("LIVRER_FABRICANT", os.path.join(prive, FABRICANT))
 
 
+# LES NOMS D'AUTEUR GIT DE COWORK — une liste FERMÉE de noms ENTIERS, déclarée ICI une fois (R-708), lue par `est_cowork`.
+# « cowork » : le relecteur lancé à la main ; « cowork (tâche planifiée) » : les tâches planifiées de Cowork, qui
+# commitent sous ce nom (preuve : commit bac3512e9 de origin/travail-backlog-nuit, RELU DÉPLOYABLE du 17-12-2026 à
+# 00h36, refusé par INSTALLER vers 00h41 : « le dernier commit du RELU n'est pas de Cowork (auteur : Cowork (tâche
+# planifiée)) »). Ajouté le 17-12-2026, décidé par délégation de Jean-Luc (16-12-2026 07h22 : « Tu as délégation pour
+# terminer tout les traitements selon les avis de l'expert… Il faut terminer tres vite maintenant » ; rappelée le
+# 17-12-2026 07h22 : « Tu avais délégation pour faire ce que préconise l'expert, pourquoi tu as bloqué ? ») ; avis de
+# l'expert : corriger la règle, pas la signature. JAMAIS un motif (« commence par cowork ») : n'importe qui se dirait
+# Cowork. Écrits en minuscules, forme Unicode NFC. Autres noms relevés au journal du RELU et NON admis (aucun RELU
+# DÉPLOYABLE ne les porte) : « Cowork (relecteur) » (889eb423d, NON DÉPLOYABLE) et « Cowork relecteur » (b3f43a1b7,
+# 99cb419cd, sans verdict DÉPLOYABLE).
+NOMS_DE_COWORK = frozenset({"cowork", "cowork (tâche planifiée)"})
+
+
 def est_cowork(auteur):
-    """Rend vrai si un nom d'auteur git est EXACTEMENT « cowork » (casse et blancs aux bords ignorés).
+    """Rend vrai si un nom d'auteur git est EXACTEMENT l'un des NOMS_DE_COWORK (casse et blancs aux bords ignorés).
 
     ① RÔLE — La seule écriture de la règle « ce commit est-il de Cowork ? ».
     ② CONTEXTE D'APPEL — INSTALLER (`juger_le_relu`, auteur du dernier commit du RELU) ; QUI_FAIT_QUOI (commits de
-      Cowork depuis le lancement d'une relecture).
+      Cowork depuis le lancement d'une relecture) ; ADAPTATEUR_EXECUTION_CAC40 (`ne_compte_pas`).
     ③ ENTRÉE — `auteur` : un nom d'auteur git (%an), éventuellement vide.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : vrai ou faux.
+    ⑤ SORTIE — UNE valeur : vrai ou faux. Exemples : « Cowork » → vrai ; « Cowork (tâche planifiée) » (bac3512e9) →
+      vrai ; « cowork-pirate », « Cowork bis », « coworker », « Cowork (relecteur) » → faux.
       [rend: 1]
-    ⑥ TRAITEMENT — strip, lower, égalité avec « cowork ».
+    ⑥ TRAITEMENT — mettre en forme Unicode NFC, ôter les blancs aux bords, minuscules (`casefold`) ; appartenance à
+      NOMS_DE_COWORK (égalité avec un nom entier, jamais un préfixe ni une sous-chaîne).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — N-26 du RELU de Cowork sur 13988dfbd : la règle était écrite deux fois (INSTALLER et QUI_FAIT_QUOI) ;
       deux implémentations d'une même chose divergent toujours (R-708). D-5 : « --author=cowork » de git est un
-      motif, « Claude (pas cowork) » y répond ; seul le nom entier compte.
-    ⑨ CE QUI CLOCHE — L'auteur git se déclare : n'importe qui peut écrire « cowork » ; filet contre l'oubli, pas preuve.
+      motif, « Claude (pas cowork) » y répond ; seul le nom entier compte. 17-12-2026 : les tâches planifiées de
+      Cowork signent « Cowork (tâche planifiée) » ; leur RELU DÉPLOYABLE (bac3512e9) était refusé — la liste fermée
+      l'admet sans ouvrir de motif (voir NOMS_DE_COWORK). NFC : un même nom écrit avec « a » + accent combinant
+      (NFD) n'est pas un autre auteur.
+    ⑨ CE QUI CLOCHE — L'auteur git se déclare : n'importe qui peut écrire « cowork » ou « Cowork (tâche planifiée) » ;
+      filet contre l'oubli, pas preuve. Un nouveau nom de Cowork est refusé tant qu'il n'est pas ajouté à la liste.
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    return auteur.strip().lower() == "cowork"
+    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK
 
 
 # LA DATE FIGÉE DES FICHIERS AVANT UNE FABRICATION À BLANC (N-4 du RELU de Cowork sur 0f18a8d2a, 21-11-2026) : une

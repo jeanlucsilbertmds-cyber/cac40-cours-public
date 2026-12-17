@@ -153,8 +153,10 @@ SABOTAGES = {
                                              "declaration_manquants=[])", "V5"),
     # S06 recalé le 28-11-2026 (lot I1FIX) : la porte ne calcule plus le nombre de tirages, elle appelle
     # `MODULE_CONTROLE_2_DU_HASARD.nombre_de_tirages` (réunion I1, R-708) ; même visée : deux tirages de moins
-    "S06_trop_peu_de_tirages": ("programmes/MODULE_CONTROLE_2_DU_HASARD.py", "    return n\n",
-                                "    return n - 2\n", "V2"),
+    # S06 recalé le 17-12-2026 (marge du Praticien) : le juge appelle `compter_les_tirages_avec_marge`, qui ne descend
+    # jamais sous `nombre_de_tirages` ; même visée : le juge tire deux tirages de MOINS que le minimum de DÉL-D38
+    "S06_trop_peu_de_tirages": ("programmes/MODULE_CONTROLE_2_DU_HASARD.py", "    return max(minimum, n)\n",
+                                "    return minimum - 2\n", "V2"),
     "S07_cas_de_l_appelant_cru": (PORTE, 'cas_retenu = lu["cas_declare"] if str(cas).strip() == lu["cas_declare"] else None',
                                   "cas_retenu = str(cas).strip()", "V9"),
     "S08_vente_non_comptee": (PORTE, 'for cle in ("date_entree", "date_sortie"):', 'for cle in ("date_entree",):', "V10"),
