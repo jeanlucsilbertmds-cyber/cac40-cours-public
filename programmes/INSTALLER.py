@@ -586,6 +586,9 @@ def prouver_les_epreuves(racine, relue):
         raise L.Arret(REFUS, f"note ou table des épreuves illisible à la pointe relue {relue[:12]}")
     table_lue = json.loads(table.stdout).get("epreuves_longues", {})
     codes, sans, etat = L.codes_a_jouer(note.stdout, table_lue, L.constantes_du_fabricant(racine))
+    # A-1485 (décision de Jean-Luc du 16-12-2026 à 20h09) : le code d'une TRANCHE (« PlaceboT2 ») lit l'entrée de SA
+    # famille (« Placebo ») dans la table, pour que la tolérance déclarée par la famille vaille pour ses tranches.
+    table_lue = dict(entrees_des_tranches(table_lue, L.constantes_du_fabricant(racine)), **table_lue)
     if etat in ("absente", "vide") or sans:
         raise L.Arret(REFUS, f"la note relue ne dit pas quoi jouer (section {etat}, sans code : {', '.join(sans) or '—'})")
     change = code_change_par(racine, relue) if etat == "aucune" else []
@@ -609,6 +612,51 @@ def prouver_les_epreuves(racine, relue):
 
 CLE_DE_LA_TOLERANCE = "code_1_tolere_si_la_sortie_porte"   # clé d'une entrée de tests/LANCEMENT_DES_EPREUVES.json
 CLE_DU_PREFIXE = "code_1_tolere_ligne_jugee"   # le début de la ligne jugée ; seule la DERNIÈRE qui commence ainsi compte
+# A-1485 (16-12-2026) : un motif FACULTATIF ; si l'entrée le déclare, UNE SEULE ligne de la sortie qui y correspond
+# (n'importe où) fait refuser la tolérance — pour le placebo, toute ligne « ROUGE » ou « IMPOSSIBLE ».
+CLE_DU_REFUS = "code_1_refuse_si_une_ligne_porte"
+# A-1485 borné (16-12-2026, superviseur R-759 tour 7, réserve de périmètre) : la liste FACULTATIVE des cas hors bande
+# déjà examinés par les experts ; si l'entrée la déclare, chaque cas signalé hors bande dans la sortie doit y figurer
+# avec le même sens et le même seuil (et sous le plafond, s'il est déclaré) — tout autre cas revient aux experts.
+CLE_DES_CAS_EXAMINES = "code_1_tolere_cas_examines_par_les_experts"
+# PB-24 (RELU Cowork 200d78877, 17-12-2026) : le nombre de stratégies mesurées avec lequel les experts ont examiné les cas
+# (1 000) ; OBLIGATOIRE dès que l'entrée déclare CLE_DES_CAS_EXAMINES — une ligne HORS BANDE d'un autre n est refusée.
+CLE_DU_N_EXAMINE = "code_1_tolere_n_examine_par_les_experts"
+
+
+def entrees_des_tranches(table, fabricant):
+    """Rend, pour chaque code de TRANCHE d'une famille de la table, l'entrée de sa famille.
+
+    ① RÔLE — Faire valoir pour « PlaceboT0 » … « PlaceboT9 » ce que déclare l'entrée « Placebo » de
+      tests/LANCEMENT_DES_EPREUVES.json, en particulier la tolérance du code 1 (A-1485).
+    ② CONTEXTE D'APPEL — `prouver_les_epreuves`, avant de juger les codes de sortie ; l'épreuve d'INSTALLER (TP1 à TP3).
+    ③ ENTRÉE — `table` : les entrées des épreuves longues (code → dict) · `fabricant` : le dict de
+      `LIVRER.constantes_du_fabricant` (sa clé « forme_de_tranche », par exemple « %sT%d »), ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un dict code de tranche → entrée de la famille ; vide si le fabricant n'a pas de forme de
+      tranche. Exemple : {"Placebo": {…, "tranches": 10}} avec « %sT%d » → {"PlaceboT0": {…}, …, "PlaceboT9": {…}}.
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour chaque entrée dict dont « tranches » est un entier ≥ 1 : forme % (famille, k), k de 0 à n − 1.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Avant le 16-12-2026, `table_lue.get("PlaceboT2")` rendait None : aucune tolérance ne pouvait valoir
+      pour une tranche. La forme des codes de tranche est lue au fabricant, jamais réécrite ici (R-708 : « deux
+      implémentations d'une même chose divergent toujours »), comme le fait `LIVRER.codes_a_jouer`.
+    ⑨ CE QUI CLOCHE — L'appel dans `prouver_les_epreuves` n'est pas éprouvé par un monde complet (seule la fonction
+      l'est, TP1) ; une entrée réelle de même nom qu'une tranche garde la priorité (l'appelant la remet par-dessus).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    forme = (fabricant or {}).get("forme_de_tranche")
+    if not forme:
+        return {}
+    rendu = {}
+    for famille, e in table.items():
+        n = e.get("tranches") if isinstance(e, dict) else None
+        if type(n) is int and n >= 1:
+            for k in range(n):
+                rendu[forme % (famille, k)] = e
+    return rendu
 
 
 def code_1_tolere(racine, entree, code, passage, res):
@@ -627,7 +675,9 @@ def code_1_tolere(racine, entree, code, passage, res):
       BILAN recopié plus haut ne compte pas ; superviseur du 09-12-2026 : une trace imprimée après le BILAN refuse) ; faux dans tout autre cas (code 2, 3, 4…, aucune clé, motif invalide, sortie illisible).
       [rend: 1]
     ⑥ TRAITEMENT — Lit origin/epreuves-longues/<passage>/<code>:rapports/epreuves_longues/<passage>/<code>/SORTIE.txt ;
-      cherche le motif ligne par ligne (re.search, ancré par le motif lui-même).
+      le texte est jugé par `sortie_toleree` (16-12-2026, A-1485 : séparée pour être éprouvée sur de vraies sorties ;
+      elle juge la dernière ligne non vide par le motif et le préfixe, et refuse si l'entrée déclare CLE_DU_REFUS et
+      qu'une ligne y correspond).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une PROPRIÉTÉ déclarée par l'épreuve elle-même dans la table relue, jamais le nom d'une épreuve
       écrit ici : renommer l'épreuve ne change pas la règle. La note du Chat ne fait toujours pas foi : le motif vient
@@ -638,9 +688,49 @@ def code_1_tolere(racine, entree, code, passage, res):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    import re
     if type(res.get("code_de_sortie")) is not int or res.get("code_de_sortie") != 1 or not isinstance(entree, dict):
         return False   # G-13 : « true » de JSON vaut 1 en Python, il ne doit pas passer pour un code 1
+    lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
+    if lu.returncode != 0:
+        return False
+    return sortie_toleree(entree, lu.stdout)
+
+
+def sortie_toleree(entree, texte):
+    """Dit si la SORTIE d'une épreuve qui a rendu le code 1 prouve que ce code 1 n'est pas une panne.
+
+    ① RÔLE — Le jugement du texte de `code_1_tolere`, séparé de la lecture git pour être éprouvé sur de vraies
+      sorties (A-1485, 16-12-2026).
+    ② CONTEXTE D'APPEL — `code_1_tolere`, une fois la SORTIE.txt lue ; l'épreuve d'INSTALLER (TP2, TP3).
+    ③ ENTRÉE — `entree` : l'entrée de la table (dict) · `texte` : la sortie complète de l'épreuve.
+    ④ CONDITIONS D'ENTRÉE — `entree` est un dict (vérifié par l'appelant).
+    ⑤ SORTIE — UNE valeur : vrai seulement si l'entrée déclare CLE_DE_LA_TOLERANCE (motif valide) et CLE_DU_PREFIXE,
+      que la DERNIÈRE ligne non vide commence par le préfixe et correspond au motif, et — si l'entrée déclare
+      CLE_DU_REFUS — qu'AUCUNE ligne ne correspond à ce motif de refus (un motif de refus invalide refuse).
+      [rend: 1]
+    ⑥ TRAITEMENT — re.compile des motifs ; lignes non vides ; jugement ci-dessus. Exemple réel (PlaceboT2, passage
+      GitHub 49846880691) : dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas signalé(s) : meme_jour_10) —
+      conclusion aux experts, puis à Jean-Luc (A-1482) », aucune ligne « ROUGE » ni « IMPOSSIBLE » → vrai.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 07-12-2026 (A-1353) pour la ligne jugée ; A-1485 (décision de Jean-Luc du
+      16-12-2026 à 20h09 : « Que ferais un expert? Il ferait cette exception? Si c'est le cas, fais-la ») pour le
+      motif de refus : le placebo rend 1 quand un cas sort de la bande de Bradley — un SIGNAL pour les experts, pas une
+      panne — mais aussi quand il est ROUGE (un sabotage ne mord pas : panne) ; la tolérance doit voir la différence
+      même si la ligne finale était un jour trompeuse.
+      BORNÉ AUX CAS EXAMINÉS (16-12-2026, superviseur R-759 tour 7 : « DE FOND pour le mécanisme, réserve de
+      périmètre » — la tolérance acceptait aussi « HORS BANDE ↑ … rejet@0,05=0.4000 … AU-DESSUS », un contrôle 2 qui
+      rejetterait à tort 40 %, alors que les experts n'ont examiné que QUATRE cas, et A-1482 ④ exige « conclusion aux
+      experts puis à Jean-Luc ») : si l'entrée déclare CLE_DES_CAS_EXAMINES, `_cas_hors_bande_examines` doit rendre
+      vrai — l'installeur n'accepte que les cas déjà jugés par les experts ; tout nouveau cas hors bande, ou un cas
+      connu plus loin que le plafond observé, revient aux experts puis à Jean-Luc.
+    ⑨ CE QUI CLOCHE — Le motif et la liste des cas examinés sont déclarés par celui qui écrit la table : un motif trop
+      large tolère trop, et RETIRER la liste de la table retire la borne (la table est relue par Cowork ; l'épreuve
+      TP1 exige que la vraie entrée « Placebo » la porte).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    import re
     motif = entree.get(CLE_DE_LA_TOLERANCE)
     if not isinstance(motif, str) or not motif:
         return False
@@ -648,16 +738,138 @@ def code_1_tolere(racine, entree, code, passage, res):
         rx = re.compile(motif)
     except re.error:
         return False
-    lu = L.git(racine, "show", f"{BRANCHES_DES_RESULTATS}{passage}/{code}:{DOSSIER_DES_RESULTATS}/{passage}/{code}/SORTIE.txt")
-    if lu.returncode != 0:
-        return False
     prefixe = entree.get(CLE_DU_PREFIXE)
     if not isinstance(prefixe, str) or not prefixe:
         return False
-    non_vides = [ligne for ligne in lu.stdout.splitlines() if ligne.strip()]
+    non_vides = [ligne for ligne in texte.splitlines() if ligne.strip()]
+    refus = entree.get(CLE_DU_REFUS)
+    if refus is not None:
+        try:
+            rx_refus = re.compile(refus) if isinstance(refus, str) and refus else None
+        except re.error:
+            rx_refus = None
+        if rx_refus is None or any(rx_refus.search(ligne) for ligne in non_vides):
+            return False
     # G-11 et superviseur du 09-12-2026 : seule la DERNIÈRE ligne non vide de la sortie est jugée ; elle doit commencer
     # par le préfixe et correspondre au motif — une trace d'exception imprimée APRÈS un bon BILAN fait refuser.
-    return bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None
+    if not (bool(non_vides) and non_vides[-1].startswith(prefixe) and rx.search(non_vides[-1]) is not None):
+        return False
+    if CLE_DES_CAS_EXAMINES in entree:
+        return _cas_hors_bande_examines(entree.get(CLE_DES_CAS_EXAMINES), non_vides, entree.get(CLE_DU_N_EXAMINE))
+    return True
+
+
+def _cas_hors_bande_examines(examines, non_vides, n_examine=None):
+    """Dit si CHAQUE cas signalé hors bande dans une sortie du placebo figure parmi les cas examinés par les experts.
+
+    ① RÔLE — Borner la tolérance d'A-1485 aux cas déjà jugés par les experts (superviseur R-759, tour 7, 16-12-2026).
+    ② CONTEXTE D'APPEL — `sortie_toleree`, quand l'entrée déclare CLE_DES_CAS_EXAMINES ; l'épreuve d'INSTALLER (TP4).
+    ③ ENTRÉE — `examines` : la liste lue à la table, des dicts {"cas", "sens" (« ↑ » ou « ↓ »), "seuil" (« 0,05 » ou
+      « 0,005 », tel qu'écrit dans la sortie), "plafond" (nombre, OBLIGATOIRE pour « ↑ »), "plancher" (nombre,
+      OBLIGATOIRE pour « ↓ », PB-22)} · `non_vides` : les lignes non vides de la sortie, la dernière étant le verdict ·
+      `n_examine` : CLE_DU_N_EXAMINE lu à la table, le nombre de stratégies mesurées des cas examinés (entier ≥ 1,
+      OBLIGATOIRE, PB-24 ; None ou autre → faux).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai seulement si ① la liste est bien formée (sinon faux, R-734) ; ② chaque ligne qui
+      commence par « HORS BANDE » se lit « HORS BANDE <↑|↓><cas> … rejet@<seuil>=<taux> bande […] <DANS|AU-DESSUS|
+      AU-DESSOUS> … » et porte au moins une part hors de sa bande ; ③ chaque part hors bande (AU-DESSUS → « ↑ »,
+      AU-DESSOUS → « ↓ ») a une entrée de même cas, même sens, même seuil, et une part ≤ plafond (↑) ou ≥ plancher (↓),
+      la part étant recalculée sur les comptes bruts (« brut x05=… x005=… ») ÷ n et devant concorder avec le taux
+      affiché à 5e-5 près ; ②bis la ligne porte « n=<n_examine> », « INCONNU=0 » et « INCONNU@0,005=0 » (PB-24 : les
+      experts n'ont examiné que ces lignes-là) ;
+      ④ la flèche de la ligne est « ↑ » si et seulement si une part est AU-DESSUS ; ⑤ les cas nommés au verdict
+      (« (N cas signalé(s) : a, b) ») sont EXACTEMENT les cas des lignes HORS BANDE, au nombre de N. Faux sinon.
+      [rend: 1]
+    ⑥ TRAITEMENT — Expressions régulières sur les lignes. Exemples réels (passage GitHub 49846880691) : PlaceboT8,
+      « HORS BANDE ↑concentre_200_meme_jour_1 … rejet@0,05=0.0570 … DANS … | rejet@0,005=0.0090 bande [0.0025 ;
+      0.0075] AU-DESSUS … » avec l'entrée {"cas": "concentre_200_meme_jour_1", "sens": "↑", "seuil": "0,005",
+      "plafond": 0.009} → vrai ; la sonde du superviseur « rejet@0,05=0.4000 … AU-DESSUS » → faux (seuil 0,05 non
+      examiné) ; PlaceboT2, « HORS BANDE ↓meme_jour_10 … rejet@0,005=0.0020 … AU-DESSOUS … n=1000 · INCONNU=0 ·
+      INCONNU@0,005=0 · brut x05=55 x005=2 » avec {"plancher": 0.002} et n_examine=1000 → vrai ; la sonde A' de Cowork
+      (INCONNU@0,005=1000, rejet@0,005=0.0000) → faux (INCONNU non nul, et sous le plancher).
+    ⑦ UNITÉ — Taux : fraction de stratégies sans talent rejetées à tort (0,009 = 0,9 %).
+    ⑧ POURQUOI — A-1482 ④ (décision de Jean-Luc du 16-12-2026 à 14h08) : un cas hors bande va aux experts PUIS à
+      Jean-Luc ; A-1485 (décision de Jean-Luc du 16-12-2026 à 20h09) a toléré le code 1 parce que les experts avaient
+      examiné les quatre cas hors bande du 16-12-2026 vers 16h00. Tolérer un cas qu'ils n'ont pas vu contournerait
+      A-1482 ④. Le plafond du cas ↑ (0,009 au seuil 0,005, la valeur observée) : un taux supérieur n'a pas été jugé.
+      Le plancher du sens ↓ (PB-22, délégation de Jean-Luc du 16-12-2026 à 07h22, rappelée le 17-12-2026 à 07h22 :
+      option 2 du RELU 200d78877) : un contrôle trop prudent ne valide pas à tort, mais une part à 0 peut être une
+      régression qui rend tout INCONNU ou ne rejette plus rien ; les experts n'ont jugé que 0,002, 0,001 et 0,001
+      (« des comptes de 1 ou 2 : bruit de Monte-Carlo », PASSE2_ECONOMETRE) — plus bas n'a pas été jugé. Les valeurs
+      vivent à la table, une fois (R-708 : « deux implémentations d'une même chose divergent toujours »).
+    ⑨ CE QUI CLOCHE — ① Un même cas, même sens et même seuil, mais pour une autre stratégie de calcul (autre passage,
+      autre tirage) passe sous le plafond : la liste dit QUELS cas ont été jugés, pas sur quel passage. ② Le cas
+      n'est pas lié à sa tranche (PB-27) ; les contrôles du sens de la flèche et de la concordance des cas au verdict
+      n'ont pas de sabotage (PB-26) — tous deux acceptés d'office par Cowork. ③ La forme des lignes est celle du placebo du 16-12-2026 : si le placebo change son
+      affichage, une sortie saine sera refusée (refus sûr, R-734).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    import re
+    if not isinstance(examines, list) or not examines:
+        return False
+    connus = {}
+    for e in examines:
+        if not isinstance(e, dict):
+            return False
+        cas, sens, seuil, plafond = e.get("cas"), e.get("sens"), e.get("seuil"), e.get("plafond")
+        if not (isinstance(cas, str) and cas and sens in ("↑", "↓") and isinstance(seuil, str) and seuil):
+            return False
+        if plafond is not None and (type(plafond) not in (int, float) or not 0 <= plafond <= 1):
+            return False
+        plancher = e.get("plancher")
+        if plancher is not None and (type(plancher) not in (int, float) or not 0 <= plancher <= 1):
+            return False
+        if sens == "↑" and plafond is None:
+            return False                         # un cas ↑ sans plafond tolérerait n'importe quel taux
+        if sens == "↓" and plancher is None:
+            return False                         # PB-22 : un cas ↓ sans plancher tolérerait une part à 0
+        connus[(cas, sens, seuil)] = (plafond, plancher)
+    if type(n_examine) is not int or n_examine < 1:
+        return False                             # PB-24 : sans le n examiné, rien ne dit que la ligne a été jugée
+    rx_ligne = re.compile(r"^HORS BANDE ([↑↓])(\S+)\s")
+    rx_part = re.compile(r"rejet@([0-9][0-9,]*)=([0-9]+(?:\.[0-9]+)?) bande \[[^\]]*\] (DANS|AU-DESSUS|AU-DESSOUS)\b")
+    # PB-24 : la forme écrite par `_juger_un_cas` du placebo (« · n=1000 · INCONNU=0 · INCONNU@0,005=0 · brut x05=55
+    # x005=2 ») ; « INCONNU=0 » est suivi de « · » (un INCONNU non nul ajoute son détail entre les deux)
+    rx_comptes = re.compile(r" · n=(\d+) · INCONNU=(\d+)\b.* · INCONNU@0,005=(\d+) · brut x05=(\d+) x005=(\d+)\b")
+    signales = []
+    for ligne in non_vides[:-1]:
+        if not ligne.startswith("HORS BANDE"):
+            continue
+        m = rx_ligne.match(ligne)
+        if m is None:
+            return False
+        fleche, cas = m.group(1), m.group(2)
+        c = rx_comptes.search(ligne)
+        if c is None:
+            return False                         # PB-24 : comptes illisibles → non jugé (R-734)
+        n, inconnu, inconnu_005, x05, x005 = (int(v) for v in c.groups())
+        if n != n_examine or inconnu != 0 or inconnu_005 != 0:
+            return False                         # PB-24 : les experts n'ont examiné que n=1000 sans INCONNU
+        bruts = {"0,05": x05, "0,005": x005}
+        hors = [(seuil, float(taux), "↑" if pos == "AU-DESSUS" else "↓")
+                for seuil, taux, pos in rx_part.findall(ligne) if pos != "DANS"]
+        if not hors or (fleche == "↑") != any(s == "↑" for _, _, s in hors):
+            return False
+        for seuil, taux, sens in hors:
+            if (cas, sens, seuil) not in connus or seuil not in bruts:
+                return False                     # cas, sens ou seuil jamais examinés par les experts
+            part = bruts[seuil] / n              # la part exacte, pas le taux arrondi à 4 décimales (PB-24)
+            if abs(part - taux) > 5e-5:
+                return False                     # taux affiché et comptes bruts en désaccord
+            plafond, plancher = connus[(cas, sens, seuil)]
+            if plafond is not None and part > plafond + 1e-12:
+                return False
+            if plancher is not None and part < plancher - 1e-12:
+                return False                     # PB-22 : plus bas que la part examinée → aux experts
+        signales.append(cas)
+    m = re.search(r"\((\d+) cas signalé\(s\) : ([^()]+)\)", non_vides[-1])
+    if m is None:
+        return False
+    au_verdict = [c.strip() for c in m.group(2).split(",")]
+    return (bool(signales) and int(m.group(1)) == len(au_verdict) == len(signales)
+            and sorted(au_verdict) == sorted(signales))
 
 
 # Les états d'un passage qui tourne ou attend son tour, tels que l'API de GitHub les filtre (« status= » de

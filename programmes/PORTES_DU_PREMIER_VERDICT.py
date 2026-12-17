@@ -341,12 +341,16 @@ def _raison_contre_les_chiffres(ch, banc):
       dans CONTRATS.BANCS_QUI_JOUENT_DES_VRAIES. Dans l'ordre, la première raison trouvée : ① `ch` n'est pas un
       dictionnaire → « chiffres absents » ; ② il manque un chiffre attendu → « chiffre(s) manquant(s) » qui les nomme ;
       ②bis un banc qui ne joue AUCUNE vraie stratégie porte un chiffre de CHIFFRES_DES_VRAIES (même nul) → « chiffre(s)
-      de vraies stratégies sur un banc qui n'en joue aucune » qui les nomme ; ③ un chiffre attendu de
+      de vraies stratégies sur un banc qui n'en joue aucune » qui les nomme ; ②ter (A-1477, 16-12-2026) `denominateur`
+      différent de CONTRATS.DENOMINATEUR_DU_BANC[banc] (ou banc absent de cette table) → « dénominateur … contraire au
+      contrat » ; ③ un chiffre attendu de
       type int ou float non fini (`_fini` : NaN, ±Infinity, entier trop grand) → « chiffre(s) non fini(s) » qui les
       nomme ; ④ `n` et `validees` : des ENTIERS (pas un booléen, pas 96.0), 1 ≤ n, 0 ≤ validees ≤ n ; ⑤ pour un banc
       qui joue des vraies stratégies seulement : `vraies_jugees` et `vraies_reconnues` des ENTIERS, 1 ≤ vraies_jugees,
       0 ≤ vraies_reconnues ≤ vraies_jugees ; ⑥ `borne_haute` un int ou un float (pas un booléen) et `reglage` un
-      texte non vide ; sinon None. Exemple réel (assemblage du banc des tricheurs, passage GitHub 48680599922, code
+      texte non vide ; ⑦ (A-1477 ①) `par_derive` — EXIGÉ (dans les attendus, donc « manquant » s'il n'y est pas) pour
+      un banc de CONTRATS.BANCS_CHIFFRES_PAR_DERIVE, vérifié s'il est présent ailleurs — par
+      `_raison_contre_les_derives` (forme, et le détail recompose le total) ; sinon None. Exemple réel (assemblage du banc des tricheurs, passage GitHub 48680599922, code
       932a19b92) : {« n » : 176, « validees » : 0, « borne_haute » : 0.0214, « reglage » : …} pour « tricheurs » → None.
     ⑦ UNITÉ — `n`, `validees`, `vraies_jugees`, `vraies_reconnues` : des comptes de stratégies ; `borne_haute` : une
       FRACTION.
@@ -366,16 +370,32 @@ def _raison_contre_les_chiffres(ch, banc):
       stratégie et n'écrit pas `vraies_jugees` ; les exiger de lui fermait la porte pour toujours, ou obligeait à
       inventer le chiffre ou à le recopier du banc ordinaire (R-708, R-728). Ce que chaque banc mesure est déclaré
       au contrat (BANCS_QUI_JOUENT_DES_VRAIES) ; un chiffre de vraies stratégies sur un banc qui n'en joue aucune est
-      refusé, parce qu'il ne peut être qu'inventé ou recopié.
+      refusé, parce qu'il ne peut être qu'inventé ou recopié. (point 5, A-1477 — décision de Jean-Luc du Mer
+      16-12-2026 à 12h25, « 1 », après l'objection B3 de l'expert neuf statisticien : « Au banc ordinaire B2, 8 idées
+      sans talent seulement sont arrivées au juge. Avec 0 validée sur 8, la borne vaut 0,32 : la condition est
+      inatteignable ») Le taux du banc ordinaire se compte sur TOUTES les idées sans talent essayées (filtres des
+      70 % + juge), celui des tricheurs sur les seules arrivées au juge : le constat DÉCLARE son dénominateur, et la
+      porte refuse celui qui ne suit pas le contrat — sans ce champ, un même « n » pouvait se lire des deux façons et
+      rien ne disait laquelle ; le banc ordinaire porte aussi ses chiffres par dérive (le monde à forte tendance
+      surtout : 1/32, borne haute 15,7 %, au banc B1 du passage GitHub 49736591481). (point 6, A-1481 — décision de
+      Jean-Luc du Mer 16-12-2026 à 13h53, « 1 » à la question « Je retiens « les deux bancs doivent passer » ? »,
+      après le défaut PB-1 du RELU de Cowork 2855b563) Le « banc ordinaire » est DEUX bancs nommés, « B1 » et « B2 » :
+      rien ne disait lequel des deux donnait ses chiffres, et celui qui écrit le constat pouvait prendre le plus
+      favorable ; les deux sont désormais exigés, chacun avec ses chiffres de vraies stratégies, son dénominateur
+      « toutes les idées sans talent » et ses chiffres par dérive — ce test n'a pas changé : il lit ces listes au
+      contrat (BANCS_QUI_JOUENT_DES_VRAIES, DENOMINATEUR_DU_BANC, BANCS_CHIFFRES_PAR_DERIVE).
     ⑨ CE QUI CLOCHE — ① Les chiffres sont crus : le rapport du banc qui les a comptés n'est pas relu (⑨ ③ de
       `_refus_des_chiffres_du_banc`). ② Une seule raison est rendue par banc, la première : un banc qui a deux défauts
-      n'en montre qu'un. ③ Le texte de `reglage` n'est pas confronté au réglage en service.
+      n'en montre qu'un. ③ Le texte de `reglage` n'est pas confronté au réglage en service. ④ Le dénominateur déclaré
+      est cru : la porte vérifie le MOT, pas que `n` compte vraiment ce que le mot dit (la source et Cowork en répondent).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
       [sort: non]
     """
     joue_des_vraies = banc in C.BANCS_QUI_JOUENT_DES_VRAIES
     attendus = tuple(C.CHIFFRES_D_UN_BANC) + (tuple(C.CHIFFRES_DES_VRAIES) if joue_des_vraies else ())
+    if banc in C.BANCS_CHIFFRES_PAR_DERIVE:        # A-1477 ① : les chiffres par type de marché, exigés
+        attendus += (C.CHIFFRE_PAR_DERIVE,)
     if not isinstance(ch, dict):
         return "chiffres absents (attendu un dictionnaire portant %s, lu %s)" % (list(attendus), type(ch).__name__)
     manquent = [k for k in attendus if k not in ch]
@@ -386,6 +406,11 @@ def _raison_contre_les_chiffres(ch, banc):
         return ("chiffre(s) de vraies stratégies %s sur un banc qui n'en joue aucune (il ne joue que des stratégies "
                 "sans talent) : un tel chiffre ne peut être qu'inventé ou recopié d'un autre banc (R-708, R-728)"
                 % en_trop)
+    attendu_den = C.DENOMINATEUR_DU_BANC.get(banc)
+    if attendu_den is None or ch["denominateur"] != attendu_den:
+        return ("dénominateur %r contraire au contrat : attendu %r pour le banc « %s » "
+                "(CONTRATS.DENOMINATEUR_DU_BANC, A-1477 du 16-12-2026) — un taux compté sur un autre dénominateur "
+                "ne se compare pas au seuil" % (ch["denominateur"], attendu_den, banc))
     non_finis = [k for k in attendus if type(ch[k]) in (int, float) and not _fini(ch[k])]
     if non_finis:
         return "chiffre(s) non fini(s) (NaN, infini ou trop grand) %s : %s" % (
@@ -400,6 +425,107 @@ def _raison_contre_les_chiffres(ch, banc):
     borne, reglage = ch["borne_haute"], ch["reglage"]
     if type(borne) not in (int, float) or not (isinstance(reglage, str) and reglage.strip()):
         return "borne_haute %r (un nombre attendu) ou reglage %r (un texte non vide attendu) manquant" % (borne, reglage)
+    if C.CHIFFRE_PAR_DERIVE in ch:                 # exigé (attendus) pour B1 et B2, vérifié partout où il est
+        raison = _raison_contre_les_derives(ch[C.CHIFFRE_PAR_DERIVE], n, v)
+        if raison is not None:
+            return raison
+    return None
+
+
+def _cle_de_derive(cle):
+    """Lit une clé de dérive annuelle (« 0.06 ») ; None si elle ne se lit pas comme un nombre fini.
+
+    ① RÔLE — Lire la dérive annuelle, écrite en texte, d'une entrée du chiffre `par_derive` d'un banc (A-1477 ①).
+    ② CONTEXTE D'APPEL — `_raison_contre_les_derives` (le test) et `chiffres_du_banc` (le tri de l'affichage).
+    ③ ENTRÉE — `cle` : une clé du dictionnaire `par_derive` lu au constat (un texte en JSON).
+    ④ CONDITIONS D'ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : la dérive en nombre (float), ou None si `cle` n'est pas un texte lisible comme un nombre fini.
+      [rend: 1]
+    ⑥ TRAITEMENT — `float(cle)` sur un texte seulement ; NaN et ±infini → None. Exemple : « 0.12 » → 0.12 ; « forte » → None.
+    ⑦ UNITÉ — une dérive ANNUELLE en FRACTION (0,12 = 12 % par an de hausse moyenne du monde simulé).
+    ⑧ POURQUOI — Les clés JSON sont toujours des textes ; un texte illisible ne dirait pas de quel marché il s'agit.
+    ⑨ CE QUI CLOCHE — Deux textes d'une même valeur (« 0.1 », « 0.10 », « 0 » et « 0.0 ») se lisent comme le même
+      nombre : ce n'est pas elle qui les refuse, c'est `_raison_contre_les_derives` qui compare les valeurs lues
+      (fermé le 16-12-2026, PB-4 de Cowork et trou du superviseur R-759 sur PB-7).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    if not isinstance(cle, str):
+        return None
+    try:
+        x = float(cle)
+    except ValueError:
+        return None
+    return x if math.isfinite(x) else None
+
+
+def _raison_contre_les_derives(par_derive, n, validees):
+    """Dit pourquoi les chiffres par type de marché d'un banc ne se lisent pas ; None s'ils se lisent et recomposent le total.
+
+    ① RÔLE — Le test d'entrée du chiffre `par_derive` (A-1477 ①, décision de Jean-Luc du Mer 16-12-2026 à 12h25 : « le
+      verdict et le constat affichent les chiffres PAR TYPE DE MARCHÉ (dérive), en particulier le monde à forte
+      tendance »), appelé par le SEUL test d'entrée des chiffres, `_raison_contre_les_chiffres` (R-708).
+    ② CONTEXTE D'APPEL — `_raison_contre_les_chiffres`, quand le banc porte `par_derive` (exigé des bancs B1 et B2
+      depuis A-1481, CONTRATS.BANCS_CHIFFRES_PAR_DERIVE) ; l'épreuve des portes (B12).
+    ③ ENTRÉE — `par_derive` : la valeur lue (n'importe quoi) · `n`, `validees` : les deux entiers du total du banc, déjà
+      vérifiés (1 ≤ n, 0 ≤ validees ≤ n).
+    ④ CONDITIONS D'ENTRÉE — `n` et `validees` sont des entiers vérifiés par l'appelant.
+    ⑤ SORTIE — UNE valeur : None, ou le texte de la raison (sans préfixe ni nom de banc).
+      [rend: 1]
+    ⑥ TRAITEMENT — Dans l'ordre, la première raison : ① pas un dictionnaire non vide → « par_derive absent ou vide » ;
+      ② une clé illisible comme dérive (`_cle_de_derive`) → la nomme ; ②bis (16-12-2026) une clé de même VALEUR
+      qu'une clé déjà lue (« 0 » et « 0.0 », « 0.06 » et « 0.060 ») → « même dérive écrite deux fois », qui nomme les
+      deux clés ; ③ une entrée qui n'est pas {"n": entier ≥ 1,
+      "validees": entier, 0 ≤ validees ≤ n} (booléens et flottants refusés) → la nomme ; ④ somme des n ≠ n du banc, ou
+      somme des validées ≠ validees du banc → donne les deux sommes. Exemple réel (banc B1, passage GitHub 49736591481,
+      réglage en service) : {"0": {"n": 80, "validees": 0}, "0.06": {"n": 80, "validees": 0}, "0.12": {"n": 32,
+      "validees": 1}} avec n 192 et validees 1 → None ; la même avec la dérive 0 coupée en {"0": 40/0, "0.0": 40/0}
+      (la sonde du superviseur R-759, 16-12-2026) → « même dérive écrite deux fois ».
+    ⑦ UNITÉ — des comptes d'idées sans talent ; les clés : des dérives annuelles en fraction.
+    ⑧ POURQUOI — A-1477 : le total sur toutes les idées sans talent (192 dans l'exemple) peut cacher un monde où le
+      circuit se trompe plus souvent (forte tendance : 1/32, borne haute 15,7 %) ; Jean-Luc l'a exigé à l'affichage. La
+      somme est vérifiée parce qu'un détail qui ne recompose pas le total dit que l'un des deux est faux. Le refus des
+      clés de même valeur (②bis, 16-12-2026) : une dérive est UN type de marché ; l'écrire deux fois coupe un même
+      marché en deux lignes, ce que rien ne mesure. Mesuré le 16-12-2026 avant la réparation : la sonde du
+      superviseur R-759 (verdict « RUSTINE, À REPRENDRE » sur la réparation PB-7, commit 7bd2e3c6) recopiait le vrai B1
+      sous « B2 » en coupant la dérive « 0 » (80/0) en « 0 » : 40/0 et « 0.0 » : 40/0, sans changer aucun compte
+      total, et la porte s'ouvrait (« derive scindee meme valeur (['0', '0.0', '0.06', '0.12']) -> OUVERT ») ; Cowork
+      avait relevé la même faiblesse (PB-4). Fermer ici, au SEUL test d'entrée (R-708 : « deux implémentations d'une
+      même chose divergent toujours »), ferme les deux d'un geste : la porte et l'affichage lisent ce test.
+    ⑨ CE QUI CLOCHE — ① Aucun seuil sur une dérive (voulu : A-1477 demande l'AFFICHAGE). ② Les chiffres sont crus : le
+      rapport du banc n'est pas relu (comme le total). ③ La liste des dérives attendues n'est pas imposée : un constat
+      qui regroupe deux dérives en une seule passe, tant que la somme tient ; et un détail REDÉCOUPÉ entre dérives
+      distinctes (80/80 devenu 79/81) passe aussi : seule la provenance du banc le dirait (A-1484).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    if not isinstance(par_derive, dict) or not par_derive:
+        return ("chiffre %r absent ou vide (A-1477 : les chiffres par type de marché, {dérive : {n, validees}}, "
+                "sont exigés ; lu %s)" % (C.CHIFFRE_PAR_DERIVE, type(par_derive).__name__))
+    somme_n = somme_v = 0
+    deja_lues = {}                                 # valeur de la dérive → la clé qui l'a écrite la première
+    for cle, e in par_derive.items():
+        valeur = _cle_de_derive(cle)
+        if valeur is None:
+            return "%s : clé %r illisible comme dérive annuelle (attendu un nombre en texte, ex. « 0.06 »)" % (
+                C.CHIFFRE_PAR_DERIVE, cle)
+        if valeur in deja_lues:
+            return ("%s : même dérive écrite deux fois — les clés %r et %r valent toutes les deux %r : une dérive est "
+                    "UN type de marché et s'écrit UNE fois ; la couper en deux clés ne mesure rien (PB-4 de Cowork, "
+                    "trou du superviseur R-759 du 16-12-2026)" % (C.CHIFFRE_PAR_DERIVE, deja_lues[valeur], cle, valeur))
+        deja_lues[valeur] = cle
+        dn = e.get("n") if isinstance(e, dict) else None
+        dv = e.get("validees") if isinstance(e, dict) else None
+        if not (type(dn) is int and dn >= 1 and type(dv) is int and 0 <= dv <= dn):
+            return ("%s, dérive %s : %r — attendu {\"n\": entier ≥ 1, \"validees\": entier, 0 ≤ validees ≤ n}"
+                    % (C.CHIFFRE_PAR_DERIVE, cle, e))
+        somme_n += dn
+        somme_v += dv
+    if somme_n != n or somme_v != validees:
+        return ("%s ne recompose pas le total : somme des dérives %d/%d, total du banc %d/%d (validées/n)"
+                % (C.CHIFFRE_PAR_DERIVE, somme_v, somme_n, validees, n))
     return None
 
 
@@ -407,26 +533,44 @@ def _refus_des_chiffres_du_banc(entree, nom):
     """Rend les raisons de ne pas prendre la condition « banc » dite remplie : chiffres absents, faux, ou au-dessus du seuil.
 
     ① RÔLE — Appliquer A-1381 (décision de Jean-Luc du 10-12-2026 à 19h05) : « passer le banc » veut dire que la borne
-      HAUTE à 95 % (Wilson, z = 1,96) du taux de stratégies sans talent validées vaut AU PLUS 5 %, sur le banc
-      ordinaire ET sur le banc des tricheurs ; la porte RECALCULE la borne au lieu de croire celle qui est écrite.
+      HAUTE à 95 % (Wilson, z = 1,96) du taux de stratégies sans talent validées vaut AU PLUS 5 %, sur CHAQUE banc
+      de CONTRATS.BANCS_DU_CONSTAT_DU_BANC — depuis A-1481 (décision de Jean-Luc du 16-12-2026 à 13h53) : B1, B2 ET
+      le banc des tricheurs, tous exigés ; la porte RECALCULE la borne au lieu de croire celle qui est écrite.
     ② CONTEXTE D'APPEL — `refus_du_banc`, pour la condition « banc » seulement, quand elle est dite remplie avec source
-      et attestant ; l'épreuve des portes (B2, B8 et leurs sabotages).
+      et attestant ; l'épreuve des portes (B2, B8, B13 et leurs sabotages ; B13 k, k2, k3 et l pour la garde des
+      bancs identiques, sabotages S53 et S54 ; B13 k4, k5 et m, sabotages S55 à S57, depuis la reprise à la racine
+      du 16-12-2026 : dérive coupée en deux clés de même valeur, liste des comptes au contrat).
     ③ ENTRÉE — `entree` : l'entrée « banc » du constat (un dictionnaire) · `nom` : le nom du fichier du constat.
     ④ CONDITIONS D'ENTRÉE — `entree` est un dictionnaire (vérifié par l'appelant).
-    ⑤ SORTIE — UNE valeur : une liste de phrases ; vide = les deux bancs passent.
+    ⑤ SORTIE — UNE valeur : une liste de phrases ; vide = tous les bancs du contrat passent (B1, B2, tricheurs) et
+      aucun des bancs qui jouent des vraies stratégies n'est la copie d'un autre.
       [rend: 1]
     ⑥ TRAITEMENT — ① `bancs` doit être un dictionnaire aux clés exactement CONTRATS.BANCS_DU_CONSTAT_DU_BANC, sinon UN
       refus ; ② pour chaque banc, dans l'ordre du contrat : `_raison_contre_les_chiffres` — le SEUL test d'entrée,
       partagé avec l'affichage (R-708) : les chiffres attendus de CE banc présents (CHIFFRES_D_UN_BANC, plus
       CHIFFRES_DES_VRAIES pour un banc de BANCS_QUI_JOUENT_DES_VRAIES ; aucun chiffre de vraies sur un autre banc),
       tous FINIS, `n`, `validees` (et les vraies, quand elles sont attendues) des ENTIERS bornés, `borne_haute` un
-      nombre, `reglage` un texte non vide — sa raison devient un refus qui nomme le banc ; ③ recalculer la borne haute par `MODULE_JUGEMENT.bornes_de_wilson(validees, n, Z_DU_BANC)` ;
+      nombre, `reglage` un texte non vide, `denominateur` celui du contrat (A-1477), `par_derive` lisible et qui
+      recompose le total (exigé de B1 et B2, A-1477 ① et A-1481) — sa raison devient un refus qui nomme le banc ; ③ recalculer la borne haute par `MODULE_JUGEMENT.bornes_de_wilson(validees, n, Z_DU_BANC)` ;
       ④ écart avec la borne écrite au-delà de TOLERANCE_DE_LA_BORNE_ECRITE → refus qui donne les deux ; ⑤ borne
-      recalculée au-dessus de SEUIL_DE_LA_BORNE_DU_BANC → refus qui donne le taux, la borne et le seuil.
+      recalculée au-dessus de SEUIL_DE_LA_BORNE_DU_BANC → refus qui donne le taux, la borne et le seuil ; ⑥ (garde du
+      16-12-2026) les bancs de CONTRATS.BANCS_QUI_JOUENT_DES_VRAIES dont les chiffres se lisent sont comparés DEUX À
+      DEUX sur leurs seuls COMPTES, ceux que déclare UNE fois CONTRATS.COMPTES_COMPARES_ENTRE_BANCS (16-12-2026,
+      point ③ du superviseur R-759 ; aujourd'hui `n`, `validees`, `vraies_jugees`, `vraies_reconnues` et
+      CHIFFRE_PAR_DERIVE), CHIFFRE_PAR_DERIVE lu comme des NOMBRES (liste triée de (dérive lue par `_cle_de_derive`,
+      n, validées) : « 0.06 » et « 0.060 » sont la même dérive — et deux clés de même valeur dans un banc sont
+      refusées avant, au test d'entrée ; une clé ajoutée dans une entrée ne compte pas) ; JAMAIS `borne_haute` (réparation PB-7 du
+      16-12-2026 : elle se recalcule depuis n et validées, deux bancs aux mêmes comptes ont la même borne
+      recalculée), ni `reglage` ni `denominateur` (des textes) : tous égaux → UN refus qui nomme les deux bancs et
+      les comptes comparés. Exemple : le vrai B1 (1/192, borne 0,0289, par dérive 0/80 · 0/80 · 1/32) recopié sous
+      la clé « B2 » → refusé, même avec la borne écrite 0.02891 (PB-7) ; vrai B1 1/192 et B2 0/96 → ouvert.
     ⑦ UNITÉ — `n`, `validees` : des comptes de stratégies ; bornes, seuil, tolérance : des FRACTIONS (0,05 = 5 %).
     ⑧ POURQUOI — A-1381 (décision de Jean-Luc du 10-12-2026 à 19h05, BACKLOG de la branche principale) : « passer le banc »
-      veut dire que, sur 100 stratégies SANS talent arrivées au juge, il en laisse passer 5 AU PLUS, preuve à
-      l'appui — la borne HAUTE à 95 % (Wilson, z = 1,96) du taux de validées vaut au plus 0,05, sur le banc ordinaire
+      veut dire que, sur 100 stratégies SANS talent, il en laisse passer 5 AU PLUS, preuve à l'appui — comptées,
+      depuis A-1477 (décision de Jean-Luc du Mer 16-12-2026 à 12h25), sur TOUTES les idées sans talent essayées
+      (filtres des 70 % + juge) pour le banc ordinaire et sur les seules idées ARRIVÉES AU JUGE pour le banc des
+      tricheurs (CONTRATS.DENOMINATEUR_DU_BANC ; avant A-1477 : « arrivées au juge » pour les deux, ce qui rendait le
+      seuil inatteignable au banc ordinaire, 8 arrivées sur 96 au banc B2) — la borne HAUTE à 95 % (Wilson, z = 1,96) du taux de validées vaut au plus 0,05, sur le banc ordinaire
       ET sur le banc des tricheurs, au réglage en service ; le vrai chiffre (taux et borne) est TOUJOURS affiché, et
       le taux de vraies stratégies reconnues aussi, sans seuil (« Le taux de VRAIES stratégies reconnues est affiché
       SANS seuil : Jean-Luc le juge », texte d'A-1381 ; Jean-Luc a répondu « 1 » à la question du Chat posée de
@@ -437,16 +581,47 @@ def _refus_des_chiffres_du_banc(entree, nom):
       CHAQUE BANC »). Avec 0 validée sur n, la borne vaut 3,84 ÷ (n + 3,84) :
       il faut n ≥ 73 (0,0507 à 72). 5 % et non 1 % (A-1381, « Que ferait un expert ? ») : norme statistique pour
       juger une méthode ; le juge n'est pas seule protection (au banc B2, 8 idées sans talent sur 96 arrivent au
-      juge) ; au seuil 1 %, il faudrait 381 stratégies.
+      juge) ; au seuil 1 %, il faudrait 381 stratégies. A-1481 (décision de Jean-Luc du Mer 16-12-2026 à 13h53,
+      « 1 » à « Je retiens « les deux bancs doivent passer » ? ») : le « banc ordinaire » est devenu B1 ET B2, exigés
+      ensemble (défaut PB-1 de Cowork : rien ne disait lequel des deux fournissait les chiffres, celui qui écrit le
+      constat pouvait choisir le plus favorable ; la règle la plus stricte prime). Exemple du jour : B1 1/192, borne
+      2,89 % ; B2 0/96, borne 3,8 % (passage GitHub 49736591481) — les deux passent.
+      (Précision du 16-12-2026 : ce chiffre B1 est celui du contrôle 1 « dsr_groupes » ; au calcul EN VIGUEUR
+      « dsr_a1239 » (A-1239, décision de Jean-Luc du 03-12-2026 à 21h15), même passage, filtre large 0,5, PBO ≤ 0,3,
+      B1 donne 0/192, borne haute 1,96 % — c'est le chiffre du constat ; B2 au même réglage : 0/96, borne 3,85 %.)
+      GARDE DES BANCS IDENTIQUES
+      (traitement ⑥, ajoutée le 16-12-2026 après la relecture à mandat inversé d'A-1481) : recopier les chiffres du
+      vrai B1 sous la clé « B2 » ouvrait la porte (mesuré le 16-12-2026, avant la garde : sortie True) ; la raison
+      même d'A-1481 est qu'un constat ne choisisse ni ne fabrique ses bancs — la garde en est l'application. Par
+      PROPRIÉTÉ (tous les bancs du contrat deux à deux, aucun nom épelé), pour qu'un troisième banc ajouté au contrat
+      soit couvert sans toucher à la porte. LES COMPTES SEULS (réparation PB-7, 16-12-2026, RELU de Cowork
+      6f407f898) : la première garde comparait aussi la borne ÉCRITE à la main ; le vrai B1 recopié sous « B2 » avec
+      sa borne écrite 0.02891 au lieu de 0.0289 — écart 0,00001, sous TOLERANCE_DE_LA_BORNE_ECRITE (0,00005) —
+      ouvrait la porte. Une borne n'est pas une mesure : elle se déduit des comptes, et la retoucher ne fabrique
+      aucune mesure nouvelle. LA LISTE AU CONTRAT (16-12-2026, superviseur R-759, verdict « RUSTINE, À REPRENDRE » sur
+      la réparation PB-7) : la garde choisissait ses comptes par leur TYPE (`type(...) is int`), une propriété de
+      l'écriture et non du sens ; la liste est désormais déclarée une fois au contrat, qu'on lit et qu'on éprouve.
       Fermé par défaut (R-734) : un chiffre manquant ou non fini refuse (point 1 du même superviseur : une borne NaN,
       que `json.load` accepte, passait l'écart `abs(haut − NaN) > tolérance`, faux). Recalculer plutôt que croire : une borne mal calculée
       (ou une borne BASSE écrite à la place de la haute) ouvrirait la porte. Les deux bancs : A-1381 les exige
       ensemble ; le banc des tricheurs (A-1379) est celui qui piège l'empilement des filtres. Règle : R-517 ⑤.
     ⑨ CE QUI CLOCHE — ① « Au réglage en service » n'est pas vérifié : `reglage` est un texte, lu et affiché, jamais
       comparé au réglage réel (la vérité de la preuve reste à la relecture de Cowork, ⑨ (2) du programme). ② Les
-      vraies stratégies reconnues sont exigées et affichées (banc ordinaire seulement), mais ce que « vraie » veut dire (quel talent simulé,
+      vraies stratégies reconnues sont exigées et affichées (bancs B1 et B2 seulement), mais ce que « vraie » veut dire (quel talent simulé,
       combien) n'est pas défini par une décision : le Chat l'écrira au constat, Cowork le relira. ③ `n`, `validees`,
       `vraies_jugees` et `vraies_reconnues` sont crus : la porte ne relit pas le rapport du banc qui les a comptés.
+      ④ La garde des bancs identiques n'attrape que la copie aux COMPTES EXACTS (borne, réglage, dénominateur et
+      écriture des clés de dérive libres depuis PB-7 ; une dérive coupée en deux clés de même valeur est refusée au
+      test d'entrée depuis le 16-12-2026) : une copie dont UN compte est retouché (une vraie stratégie reconnue de
+      moins — mesuré par la sonde du superviseur R-759 : « vraies_reconnues -1 -> OUVERT » — ou 80/80 redécoupé en
+      79/81 entre deux dérives distinctes) passe encore. Depuis la correction (a) du superviseur R-759 (tour 7,
+      16-12-2026, verdict « RUSTINE, À REPRENDRE ») le détail par dérive se compare SANS ses clés (liste triée des
+      couples (n, validées)) : renommer une clé (« 0 » → « 1e-300 ») ou permuter les comptes de deux dérives ne
+      trompe plus la garde. LA GARDE EST DÉSORMAIS UN FILET CONTRE LA COPIE PARESSEUSE, ELLE N'EST PLUS RÉPARÉE CAS
+      PAR CAS (A-1481) : une égalité de chiffres autodéclarés ne prouvera jamais rien, chaque tour fermait UNE
+      écriture de la copie et la suivante passait. La vraie preuve serait la PROVENANCE de chaque banc (un lien
+      vers le rapport de son passage, relu par la porte) : question ouverte à Jean-Luc (A-1484). Deux vraies mesures aux comptes tous égaux seraient refusées à tort : improbable (n, validées, vraies
+      et détail par dérive tous égaux), et le refus le dit en clair.
     ⑩ EFFET — Aucun : elle lit le dictionnaire et calcule.
     ⑪ TERMINAISON — Rend la main ; un de mes appels peut-il ne pas revenir ? Non.
       [sort: non]
@@ -474,6 +649,38 @@ def _refus_des_chiffres_du_banc(entree, nom):
             refus.append(_refus(LIGNE_DU_BANC, "banc « %s » du constat %s : %d validée(s) sans talent sur %d (taux "
                                 "%.4f), borne haute à 95 %% %.4f AU-DESSUS du seuil %s (A-1381) : le banc n'est pas "
                                 "passé" % (b, nom, v, n, v / n, haut, C.SEUIL_DE_LA_BORNE_DU_BANC)))
+    # Traitement ⑥ — deux bancs qui jouent des vraies stratégies ne portent jamais les mêmes comptes (garde du
+    # 16-12-2026, application d'A-1481 : un constat ne fabrique pas un banc en recopiant l'autre). Par propriété : tous
+    # les bancs du contrat comparés deux à deux, sur leurs seuls COMPTES — les chiffres du contrat que le test d'entrée
+    # exige ENTIERS (n, validées, vraies jugées, vraies reconnues) et le détail par dérive lu comme des NOMBRES
+    # (dérive → (n, validées)). Jamais la borne écrite (défaut PB-7, RELU 6f407f898 : 0.02891 au lieu de 0.0289,
+    # dans la tolérance, faisait passer la copie — elle se recalcule depuis les comptes), ni le réglage ni le
+    # dénominateur (des textes qui se réécrivent sans rien mesurer) ; aucun nom de banc épelé ici.
+    # Les comptes comparés sont déclarés UNE fois au contrat (CONTRATS.COMPTES_COMPARES_ENTRE_BANCS, 16-12-2026, point
+    # ③ du superviseur R-759) ; le détail par dérive se compare SANS SES CLÉS, en liste triée des couples
+    # (n, validées) : correction (a) du superviseur R-759 (tour 7, 16-12-2026, « RUSTINE, À REPRENDRE ») — l'étiquette
+    # de dérive est libre (« 0.12 » réécrite « 0.13 », « 0 » réécrite « 1e-300 », comptes de deux dérives permutés :
+    # la copie ouvrait la porte), la garde ne s'en sert plus pour identifier. FILET contre la copie paresseuse, plus
+    # réparé cas par cas (A-1481) ; la preuve est la provenance (A-1484, à décider par Jean-Luc).
+    lisibles = [b for b in C.BANCS_QUI_JOUENT_DES_VRAIES if _raison_contre_les_chiffres(bancs.get(b), b) is None]
+    comptes = {}
+    for b in lisibles:
+        comptes[b] = {}
+        for k in C.COMPTES_COMPARES_ENTRE_BANCS:
+            if k not in bancs[b]:
+                continue
+            if k == C.CHIFFRE_PAR_DERIVE:
+                comptes[b][k] = sorted((e["n"], e["validees"]) for e in bancs[b][k].values())   # SANS les clés
+            else:
+                comptes[b][k] = bancs[b][k]
+    for i, a in enumerate(lisibles):
+        for b in lisibles[i + 1:]:
+            if comptes[a] == comptes[b]:
+                refus.append(_refus(LIGNE_DU_BANC, "bancs « %s » et « %s » du constat %s : chiffres IDENTIQUES %s — "
+                                    "deux mesures distinctes ne donnent pas les mêmes comptes ; l'un est recopié de "
+                                    "l'autre, et A-1481 (décision de Jean-Luc du 16-12-2026 à 13h53) exige que les "
+                                    "DEUX bancs passent, chacun par SA mesure : non pris"
+                                    % (a, b, nom, sorted(comptes[a]))))
     return refus
 
 
@@ -490,8 +697,14 @@ def chiffres_du_banc(racine, dossier=None):
     ⑥ TRAITEMENT — Le dernier constat par son nom (même tri que `refus_du_banc`) ; pour chaque banc, le test d'entrée
       de la porte, `_raison_contre_les_chiffres` (R-708) : aucune raison → « banc <b> : v/n validée(s) sans talent,
       taux, borne haute recalculée, seuil, réglage ; vraies stratégies reconnues r/j, taux (SANS seuil) » pour un
-      banc qui joue des vraies stratégies, « vraies stratégies : sans objet » pour un autre (PC-4, 11-12-2026) ; sinon
-      « chiffres absents ou illisibles — <la raison> ».
+      banc qui joue des vraies stratégies, « vraies stratégies : sans objet » pour un autre (PC-4, 11-12-2026) — la
+      ligne dit aussi le DÉNOMINATEUR en clair (CONTRATS.SENS_DES_DENOMINATEURS, A-1477) ; puis, si le banc porte
+      `par_derive`, UNE ligne de plus « PAR TYPE DE MARCHÉ » : chaque dérive, v/n et sa fourchette de Wilson à 95 %
+      rognée à [0 ; 100] %, SANS seuil (A-1477 ①). Exemple réel (banc B1, passage 49736591481) : « dérive 0.12 : 1/32,
+      borne [0.6 ; 15.7] % » ; sinon « chiffres absents ou illisibles — <la raison> ». Depuis A-1481 (16-12-2026),
+      UNE ligne par banc de CONTRATS.BANCS_DU_CONSTAT_DU_BANC (B1, B2, tricheurs), qui dit aussi D'OÙ viennent les
+      chiffres de ce banc (CONTRATS.PROVENANCE_DES_BANCS : programme et mode d'assemblage), pour qu'on voie que B1 et
+      B2 sont deux mesures distinctes.
     ⑦ UNITÉ — Taux et bornes affichés en pourcents (×100), deux décimales.
     ⑧ POURQUOI — A-1381 (décision de Jean-Luc du 10-12-2026 à 19h05) : « Le VRAI chiffre mesuré (taux observé et sa
       borne) est TOUJOURS AFFICHÉ, jamais seulement "passé / pas passé" ». Un refus seul cache le chiffre ; le taux
@@ -499,7 +712,14 @@ def chiffres_du_banc(racine, dossier=None):
       stratégies reconnues est affiché SANS seuil : Jean-Luc le juge » (ajouté ici le 10-12-2026, point 2 du
       superviseur R-759). Le test d'entrée est celui de la porte (point 3, R-708) : avant, il était recopié ici, en
       plus court (n et validees seulement), et une borne NaN s'affichait « 0/96 » quand la porte devait la refuser.
-    ⑨ CE QUI CLOCHE — Le tri et la lecture du dernier constat sont refaits ici, en plus court, au lieu d'être partagés
+      A-1477 (décision de Jean-Luc du Mer 16-12-2026 à 12h25) : « le verdict et le constat affichent les chiffres PAR
+      TYPE DE MARCHÉ (dérive), en particulier le monde à forte tendance » ; et le dénominateur est dit, parce qu'un
+      taux ne se lit pas sans savoir sur quoi il est compté (toutes les idées sans talent, ou les seules arrivées).
+      A-1481 (décision de Jean-Luc du Mer 16-12-2026 à 13h53) : B1 et B2 sont exigés ensemble ; l'affichage dit de
+      quel programme vient chacun, sinon deux lignes aux chiffres voisins ne se distinguent pas.
+    ⑨ CE QUI CLOCHE — La provenance affichée vient du contrat, pas du constat : elle dit d'où les chiffres DEVRAIENT
+      venir, elle ne prouve pas qu'ils en viennent (la source et Cowork en répondent). Le verdict du JUGE (`JUGER_UNE_FICHE`) n'appelle pas cet affichage : seul `main` de ce programme
+      l'imprime (A-1477 dit « le verdict et le constat affichent » — à brancher, BACKLOG A-1477). Le tri et la lecture du dernier constat sont refaits ici, en plus court, au lieu d'être partagés
       avec `refus_du_banc` (deux lectures du même fichier : à réunir — le test d'entrée des chiffres, lui, est
       partagé depuis le 10-12-2026) ; ce tri-ci ne vérifie ni la date réelle ni le futur (②bis de `refus_du_banc`) :
       il peut afficher un autre constat que celui qui fait foi ; une erreur d'affichage ne ferme rien (elle est dite,
@@ -530,10 +750,21 @@ def chiffres_du_banc(racine, dossier=None):
                 else:
                     vraies = ("vraies stratégies : sans objet, ce banc ne joue que des stratégies sans talent "
                               "(CONTRATS.BANCS_QUI_JOUENT_DES_VRAIES)")
-                lignes.append("P-BANC — banc « %s » (%s) : %d/%d validée(s) sans talent, taux %.2f %%, borne haute à "
-                              "95 %% %.2f %% (seuil %.2f %%), réglage %s ; %s"
-                              % (b, noms[-1], v, n, 100 * v / n, 100 * haut, 100 * C.SEUIL_DE_LA_BORNE_DU_BANC,
+                den = C.SENS_DES_DENOMINATEURS.get(ch["denominateur"], ch["denominateur"])
+                lignes.append("P-BANC — banc « %s » (%s ; chiffres de %s) : %d/%d validée(s) sans talent, %s (A-1477), "
+                              "taux %.2f %%, borne haute à 95 %% %.2f %% (seuil %.2f %%), réglage %s ; %s"
+                              % (b, noms[-1], C.PROVENANCE_DES_BANCS.get(b, "provenance non déclarée au contrat"),
+                                 v, n, den, 100 * v / n, 100 * haut, 100 * C.SEUIL_DE_LA_BORNE_DU_BANC,
                                  ch["reglage"], vraies))
+                if C.CHIFFRE_PAR_DERIVE in ch:             # A-1477 ① : par type de marché, SANS seuil
+                    det = []
+                    for cle in sorted(ch[C.CHIFFRE_PAR_DERIVE], key=_cle_de_derive):
+                        e = ch[C.CHIFFRE_PAR_DERIVE][cle]
+                        bas_d, haut_d = MJ.bornes_de_wilson(e["validees"], e["n"], C.Z_DU_BANC)
+                        det.append("dérive %s : %d/%d, borne [%.1f ; %.1f] %%" % (
+                            cle, e["validees"], e["n"], max(0.0, 100 * bas_d), min(100.0, 100 * haut_d)))
+                    lignes.append("P-BANC — banc « %s », PAR TYPE DE MARCHÉ (dérive annuelle ; affiché SANS seuil, "
+                                  "Jean-Luc juge, A-1477) : %s" % (b, " · ".join(det)))
             else:
                 lignes.append("P-BANC — banc « %s » (%s) : chiffres absents ou illisibles — %s" % (b, noms[-1], raison))
         return lignes
