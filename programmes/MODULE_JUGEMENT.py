@@ -6671,8 +6671,8 @@ def pbo_sans_objet_au_centime(detail):
     if (isinstance(rep, bool) or not isinstance(rep, int) or rep != 1 or isinstance(n, bool) or not isinstance(n, int)
             or n < 2):
         return ""
-    return ("Contrôle de surapprentissage sans objet : les %d réglages font exactement les mêmes opérations, au "
-            "centime près, et comptent pour un seul (décision de Jean-Luc du 18-12-2026, 20h21)" % n)
+    return ("Contrôle de surapprentissage sans objet : les %d réglages ont la même série de gains quotidiens, au "
+            "centime près, sur les années de réglage (70 %%), et comptent pour un seul (décision de Jean-Luc du 18-12-2026, 20h21)" % n)
 
 
 def verdict_par_inclusion(controles, ordre, cas):

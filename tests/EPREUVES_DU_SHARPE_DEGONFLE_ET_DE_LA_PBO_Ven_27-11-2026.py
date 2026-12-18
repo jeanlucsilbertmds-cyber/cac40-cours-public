@@ -649,8 +649,8 @@ def cas(prog, racine):
            and ma.get("nombre_d_essais") == 4 and not ra, (ma, ra))
         ga = J.grille_de_validation(table, "2", 4, mesures_externes={"surapprentissage": ma or {}})
         ca = ga["controles"]["surapprentissage"]
-        phrase = ("Contrôle de surapprentissage sans objet : les 4 réglages font exactement les mêmes opérations, au "
-                  "centime près, et comptent pour un seul (décision de Jean-Luc du 18-12-2026, 20h21)")
+        phrase = ("Contrôle de surapprentissage sans objet : les 4 réglages ont la même série de gains quotidiens, au "
+                  "centime près, sur les années de réglage (70 %), et comptent pour un seul (décision de Jean-Luc du 18-12-2026, 20h21)")
         ok("E12a2 grille cas 2 : SANS_OBJET en AFFICHAGE, la phrase autoportante dans la raison",
            ca["etat"] == "SANS_OBJET" and ca["role"] == "AFFICHAGE" and ca["raison"] == phrase, ca)
         ok("E12a3 le verdict par inclusion ne s'arrête pas à la PBO sans objet (ne bloque pas, pas MANQUANTE)",

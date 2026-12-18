@@ -953,10 +953,17 @@ def p21(racine):
         leve = "aucune levée"
     except ValueError as e:
         leve = "ValueError : %s" % e
-    ok = (jeu.get("soldees_a_la_fin_de_l_examen") == 1 and len(phrase) == 1
-          and phrase[0].startswith("POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) encore ouverte(s)")
-          and "(2024-12-31)" in phrase[0] and "frais compris" in phrase[0]
-          and "ne sont pas jouées" in phrase[0] and leve.startswith("ValueError") and "annees_d_examen" in leve)
+    # petit défaut 8 du superviseur R-759 du 18-12-2026 (22h55) : la phrase est comparée EN ENTIER, à un texte écrit
+    # ICI, indépendamment de `TEXTE_DES_POSITIONS_SOLDEES` (un ajout trompeur glissé dans la constante — sabotage S29 —
+    # resterait vert si l'attendu était fabriqué par la même constante). Des morceaux laissaient passer un ajout.
+    attendue = ("POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) encore ouverte(s) à la dernière séance des "
+                "années d'examen (2024-12-31) a/ont été vendue(s) à la clôture de cette séance, frais compris, et "
+                "comptée(s) dans toutes les mesures comme une vente ordinaire ; les séances d'après ne sont pas jouées "
+                "(leurs cours sont lus pour vérifier la couverture, puis écartés avant le jeu). Décision de Jean-Luc du "
+                "18-12-2026 à 19h07 (« 1 ») : « Vendre au dernier cours de la période, frais compris, et l'écrire dans "
+                "le verdict ».")
+    ok = (jeu.get("soldees_a_la_fin_de_l_examen") == 1 and phrase == [attendue]
+          and leve.startswith("ValueError") and "annees_d_examen" in leve)
     return ok, "jeu : soldées %r · verdict : %s · sans années d'examen : %s" % (
         jeu.get("soldees_a_la_fin_de_l_examen"), " | ".join(x[:90] for x in phrase) or "AUCUNE PHRASE", leve[:90])
 
@@ -1044,6 +1051,10 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
     ("S25_phrases_retirees_du_verdict", J1,
      '    r["lignes_de_la_fin_de_l_examen"] = lignes_de_la_fin_de_l_examen(jeu)\n',
      '    r["lignes_de_la_fin_de_l_examen"] = []\n', "P21"),
+    # petit défaut 8 du superviseur R-759 du 18-12-2026 : un ajout trompeur glissé dans la phrase du verdict → P21 rougit
+    ("S29_ajout_trompeur_dans_la_phrase", J1,
+     "frais compris, et comptée(s) dans toutes les \"\n",
+     "frais compris (aucune séance d'après n'est regardée), et comptée(s) dans toutes les \"\n", "P21"),
     ("S26_annees_d_examen_absentes_tues", J1,
      "    if not prep.get(\"annees_d_examen\"):\n        # D2 du superviseur",
      "    if not prep.get(\"annees_d_examen\"):\n        return None\n        # D2 du superviseur", "P21"),

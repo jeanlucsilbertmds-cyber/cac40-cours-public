@@ -992,10 +992,50 @@ def j1(racine):
     # passe par LA même fonction (premier jet du 18-12-2026 : « HEAD … ; 0 passage(s) » contre « HEAD … · 0 »)
     attendu = [jf.raison_sans_le_separateur(x) for x in brut]
     portes = [x for x in r if x.startswith(C.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT)]
-    ok = portes == attendu and all(x.startswith(C.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT) for x in attendu) \
-        and (bool(portes) or not attendu)
+    ok = portes == attendu and all(x.startswith(C.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT) for x in attendu)
     return ok, "%d raison(s) dont %d des portes, attendu %d (calibrage + banc) : %s" % (
         len(r), len(portes), len(attendu), [x[:90] for x in portes][:4] or "attendu []")
+
+
+def j2(racine):
+    """J2 — la même propriété que J1 (raisons des portes du juge = `refus_du_calibrage + refus_du_banc`, dans cet
+    ordre, au préfixe du contrat), jouée sur une RACINE FABRIQUÉE où LES DEUX portes refusent : une copie des
+    programmes, de la gouvernance, de la loi en attente, de la grille et de son reçu, HORS DÉPÔT GIT (le calibrage
+    refuse : « HEAD illisible ») et SANS LE DOSSIER DES CONSTATS (le banc refuse : « aucun constat daté »).
+    POURQUOI (superviseur R-759 du 18-12-2026, 22h55, « RUSTINE, À REPRENDRE » sur J1) : sur la vraie racine, seule
+    E5-K refuse ; une fonction des portes qui OUBLIE `refus_du_banc` (sabotage S59) ou un juge qui ne garde que la
+    PREMIÈRE raison des portes (sabotage S60) laissaient J1 vert, en silence. Ici l'attendu compte 2 raisons, une
+    par porte, et l'épreuve exige les deux identifiants. ①rôle ci-dessus ②cas J2 ③racine (la vraie, ou la copie
+    sabotée) ④copie possible ⑤DEUX valeurs ⑥copier, retirer, lancer ⑦— ⑧ci-dessus ⑨la raison du calibrage est
+    celle d'un dossier sans git, pas d'un calibrage rouge (les cas C le couvrent) ⑩dossier temporaire, effacé
+    ⑪rend. [rend: 2] [sort: non]"""
+    d = tempfile.mkdtemp(prefix="portes_pv_j2_")
+    try:
+        for rel in ("programmes", "gouvernance", "etudes/R505_V2/EN_ATTENTE_D_I1"):
+            if os.path.isdir(os.path.join(racine, rel)):
+                shutil.copytree(os.path.join(racine, rel), os.path.join(d, rel),
+                                ignore=shutil.ignore_patterns("__pycache__"))
+        for rel in ("donnees/GRILLE_R505_V2.csv", "donnees/RECU_DES_LIGNES_BRANCHEES.json"):
+            if os.path.exists(os.path.join(racine, rel)):
+                os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+                shutil.copyfile(os.path.join(racine, rel), os.path.join(d, rel))
+        pv = _pv(d)
+        import CONTRATS_DES_FICHIERS as C
+        shutil.rmtree(os.path.join(d, C.DOSSIER_DES_CONSTATS_DU_BANC), ignore_errors=True)
+        brut = pv.refus_du_calibrage(d) + pv.refus_du_banc(d)
+        spec = importlib.util.spec_from_file_location("JUGER_UNE_FICHE", os.path.join(d, "programmes", "JUGER_UNE_FICHE.py"))
+        jf = importlib.util.module_from_spec(spec)
+        sys.modules["JUGER_UNE_FICHE"] = jf
+        spec.loader.exec_module(jf)
+        r = jf._refus_de_la_grille(d)
+        attendu = [jf.raison_sans_le_separateur(x) for x in brut]
+        portes = [x for x in r if x.startswith(C.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT)]
+        ok = (portes == attendu and len(attendu) == 2 and "E5-K-CALIBRAGE-VERT" in attendu[0]
+              and "P-BANC" in attendu[1])
+        return ok, "racine fabriquée : %d raison(s) dont %d des portes, attendu %d : %s" % (
+            len(r), len(portes), len(attendu), [x[:70] for x in portes][:4] or "AUCUNE")
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
 
 def c11(racine):
     """C11 — PA-1 de Cowork (11-12-2026) : 11 ROUGE sur HEAD, puis 12 VERT relancé sur l'ancêtre A → refus qui nomme 11
@@ -1027,7 +1067,7 @@ def c13(racine):
 CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
        ("B1", b1), ("B2", b2), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10), ("B11", b11), ("B12", b12), ("B13", b13),
        ("W1", w1), ("W2", w2), ("P1", p1),
-       ("J1", j1))
+       ("J1", j1), ("J2", j2))
 P = "PORTES_DU_PREMIER_VERDICT.py"
 # (nom, programme, texte exact, remplacement, cas visé) — chacun doit faire rougir SON cas
 SABOTAGES = (
@@ -1065,6 +1105,13 @@ SABOTAGES = (
      "        if len(morceaux) != 2 or not morceaux[0].isdigit():\n", "C2"),
     ("S13_portes_ouvertes", P, "        motifs = refus_du_calibrage(racine) + refus_du_banc(racine)\n",
      "        motifs = []\n", "J1"),
+    # superviseur R-759 du 18-12-2026 (22h55), J1 « RUSTINE, À REPRENDRE » : l'oubli du banc et la liste tronquée
+    # laissaient J1 vert ; J2 (les deux portes refusent) doit rougir
+    ("S59_portes_sans_le_banc", P, "        motifs = refus_du_calibrage(racine) + refus_du_banc(racine)\n",
+     "        motifs = refus_du_calibrage(racine)\n", "J2"),
+    ("S60_juge_garde_la_premiere_raison", "JUGER_UNE_FICHE.py",
+     "        motifs += list(PV.motifs_des_portes_du_premier_verdict(racine))\n",
+     "        motifs += list(PV.motifs_des_portes_du_premier_verdict(racine))[:1]\n", "J2"),
     # superviseur R-759 du 10-12-2026 : chaque réparation, retirée, doit faire rougir son cas
     ("S14_sommet_non_compare", P,
      "    if code != 0 or not sommet or os.path.realpath(sommet) != os.path.realpath(racine):\n", "    if False:\n", "C8"),
@@ -1222,7 +1269,7 @@ def main(argv):
             sab = os.path.join(travail, nom)
             shutil.copytree(os.path.join(racine, "programmes"), os.path.join(sab, "programmes"),
                             ignore=shutil.ignore_patterns("__pycache__"))
-            if vise in ("B1", "J1", "C10"):     # ces cas lisent aussi la grille, son reçu, la loi en attente et les constats
+            if vise in ("B1", "J1", "J2", "C10"):     # ces cas lisent aussi la grille, son reçu, la loi en attente et les constats
                 for rel in ("gouvernance", "etudes/R505_V2/EN_ATTENTE_D_I1", "tests"):
                     shutil.copytree(os.path.join(racine, rel), os.path.join(sab, rel),
                                     ignore=shutil.ignore_patterns("__pycache__"))
