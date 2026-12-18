@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=TestDArrivee,ArriveeTrT0,ArriveeTrT1,ArriveeTrT2,ArriveeTrT3,ArriveeTrT4,ArriveeTrT5,ArriveeTrT6,ArriveeTrT7,ArriveeTrT8,ArriveeTrT9,ArriveeTrT10
+pointe=674b03a83a96018685eebc99042f24c18dbb5eec
