@@ -152,13 +152,17 @@ ESSAI = "E01"
 # LES CANDIDATS TÉMOINS POSITIFS (avis d'expert du 18-12-2026 §1.6, décision de Jean-Luc du 18-12-2026 à 13h14 : « 1 ») :
 # une fiche « composition du jour » dont le signal lit l'avenir. Joués sur GitHub par --temoin=<nom>, avec
 # --maillons=entree,moulinette --sans-derriere, pour MESURER lequel le tri retient ; le retenu devient la fiche témoin.
+# Le 3e élément est la PROPRIÉTÉ du signal : « lit l'avenir ». Une fiche dont le signal lit l'avenir n'est pas jouée au
+# soir (option 1 de Jean-Luc du 18-12-2026 à 14h05 : « Oui, option 1 ») : le soir recalibre chaque module sur une série
+# coupée au jour du repère, et un signal qui lit le lendemain ne signale jamais la dernière séance (superviseur R-759 du
+# 18-12-2026, D1 : 0 repère retrouvé sur 20). Le témoin prouve le VERDICT ; le soir est prouvé par les autres fiches.
 TEMOINS = {
-    "objectif": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 20}),   # TP/SL/horizon du modèle
-    "fort": ("signaux_oracle_objectif", {"hausse": 0.08, "baisse": 0.01, "horizon": 10}),
-    "large": ("signaux_oracle_objectif", {"hausse": 0.06, "baisse": 0.04, "horizon": 20}),
-    "court": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 5}),
-    "tresfort": ("signaux_oracle_objectif", {"hausse": 0.12, "baisse": 0.01, "horizon": 20}),
-    "doux": ("signaux_oracle_objectif", {"hausse": 0.03, "baisse": 0.03, "horizon": 20}),
+    "objectif": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 20}, "lit l\'avenir"),   # TP/SL/horizon du modèle
+    "fort": ("signaux_oracle_objectif", {"hausse": 0.08, "baisse": 0.01, "horizon": 10}, "lit l\'avenir"),
+    "large": ("signaux_oracle_objectif", {"hausse": 0.06, "baisse": 0.04, "horizon": 20}, "lit l\'avenir"),
+    "court": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 5}, "lit l\'avenir"),
+    "tresfort": ("signaux_oracle_objectif", {"hausse": 0.12, "baisse": 0.01, "horizon": 20}, "lit l\'avenir"),
+    "doux": ("signaux_oracle_objectif", {"hausse": 0.03, "baisse": 0.03, "horizon": 20}, "lit l\'avenir"),
 }
 MODELE = "IND-001-RETEST"                 # la VRAIE ligne du registre qui sert de modèle à la fiche (R-732)
 MODULE = "programmes/MODULE_SIGNAL_FACTICE_DU_TEST_D_ARRIVEE.py"
@@ -257,7 +261,7 @@ SABOTAGES = {
     # DIRECT (avis d'expert du 18-12-2026 §2.2) : le calibrage joué dans la copie est posé ROUGE → E5-K doit APPARAÎTRE
     "calibrage-rouge": {"sens": "apparait", "motif": r"^MANQUE juge.*E5-K-CALIBRAGE-VERT"},
     # DIRECT : le calibrage n'est pas rejoué après le commit J1PREP (il reste sur la pointe voisine) → E5-K doit APPARAÎTRE
-    "pointe-voisine": {"sens": "apparait", "motif": r"^MANQUE juge.*E5-K-CALIBRAGE-VERT"},
+    "pointe-voisine": {"sens": "apparait", "motif": r"^MANQUE juge · \S+ : porte R-505.*E5-K-CALIBRAGE-VERT"},
     # DIRECT : la fiche perd son objectif → le contrat la refuse à l'entrée ; le test doit le dire (MANQUE entrée)
     "fiche-sans-objectif": {"sens": "apparait", "motif": r"^MANQUE entrée · \S+ : contrat"},
     # DIRECT : le module ne se déclare plus module de signal → refus nommé à l'entrée
@@ -583,7 +587,9 @@ def poser_les_gestes_du_code(D, gestes):
         if t.count(avant) != 1:
             raise NonJuge("geste etalon non applicable")
         faites = set()
-        for sid in FICHES:                       # un étalon par fonction de signal (le témoin a la sienne)
+        for sid in FICHES:                       # un étalon par fonction de signal jouée au soir
+            if lit_l_avenir(sid):
+                continue
             fonction, reglages = fonction_de_la_fiche(sid)
             if fonction in faites:
                 continue
@@ -614,9 +620,19 @@ def fonction_de_la_fiche(sid):
     valeur : le couple. [rend: 1] ⑥ TRAITEMENT — préfixe. ⑦ UNITÉ — —. ⑧ POURQUOI — avis d'expert du 18-12-2026.
     ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
     if sid.startswith("ARRIVEE-TEMOIN-"):
-        f, r = TEMOINS[sid[len("ARRIVEE-TEMOIN-"):].lower()]
+        f, r = TEMOINS[sid[len("ARRIVEE-TEMOIN-"):].lower()][:2]
         return f, dict(r)
     return FONCTION, dict(REGLAGES)
+
+
+def lit_l_avenir(sid):
+    """Rend vrai si le signal de la fiche est déclaré « lit l'avenir » dans TEMOINS. ① RÔLE — la propriété qui écarte
+    une fiche du soir. ② CONTEXTE D'APPEL — `un_passage`, le geste « etalon ». ③ ENTRÉE — l'identifiant.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un booléen. [rend: 1] ⑥ TRAITEMENT — la fonction de la fiche
+    cherchée parmi les signaux déclarés « lit l'avenir ». ⑦ UNITÉ — —. ⑧ POURQUOI — option 1 de Jean-Luc du 18-12-2026
+    à 14h05. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    f = fonction_de_la_fiche(sid)[0]
+    return any(t[0] == f and len(t) > 2 and t[2] == "lit l'avenir" for t in TEMOINS.values())
 
 
 def poser_les_fiches(D, sabotage):
@@ -933,6 +949,13 @@ def assurer_le_calibrage(D, base, R, sorties, sabotage=""):
         sys.path.pop(0)
     deja = CALIBRES.get(D)
     if deja and (sabotage == "pointe-voisine" or INS.meme_code(D, deja, head)):
+        return
+    _c, avant_st = git(D, "status", "--porcelain")
+    if avant_st.strip():
+        # L'ARBRE EST DÉJÀ SALE (une fiche refusée à l'entrée laisse le registre modifié, sans commit) : la porte le
+        # refusera elle-même (« arbre de travail non propre »), comme au vrai circuit ; calibrer n'a pas de sens ici.
+        # Mesuré au passage GitHub 50296443036, tranches T4 et T5 (sabotages d'entrée) : NON JUGÉ à tort sans ce test.
+        R.notes.append("calibrage non joué : arbre de la copie déjà modifié (%s)" % avant_st.strip()[:120])
         return
     PASSAGE_FICTIF[0] += 1
     n, nom = PASSAGE_FICTIF[0], C.CODE_DU_CALIBRAGE_DE_K
@@ -1410,8 +1433,18 @@ def un_passage(source, base, gestes, sabotage, maillons):
                 maillon_juge(D, W, sid, versions.get(sid) or [], R, sorties)
     else:
         R.non_joues.append("juge (option --maillons)")
-    if "soir" in maillons and entrees:
-        maillon_soir(D, base, entrees, R, sorties)
+    au_soir = {sid: f for sid, f in entrees.items() if not lit_l_avenir(sid)}
+    for sid in sorted(set(entrees) - set(au_soir)):
+        R.non_joues.append("soir de %s : son signal lit l'avenir (témoin du verdict, option 1 de Jean-Luc du "
+                           "18-12-2026 à 14h05) ; le soir est prouvé par les autres fiches" % sid)
+    if "soir" in maillons and au_soir:
+        maillon_soir(D, base, au_soir, R, sorties)
+    elif "soir" in maillons:
+        # AUCUNE FICHE JOUABLE AU SOIR (superviseur R-759 du 18-12-2026 à 14h20, E1 BLOQUANT) : le soir n'est PAS prouvé
+        # → retiré des maillons joués, pour que `afficher` ne puisse jamais dire ARRIVÉ sans soir
+        if "soir" in R.maillons:
+            R.maillons.remove("soir")
+        R.non_joues.append("soir : aucune fiche jouable au soir — le soir n'est pas prouvé par ce passage")
     elif "soir" not in maillons:
         R.non_joues.append("soir (option --maillons)")
     return R
@@ -1455,7 +1488,7 @@ def main(argv):
         return 2
     if temoin:                  # un candidat témoin positif SEUL (avis d'expert du 18-12-2026) : FICHES, FONCTION, REGLAGES
         global FICHES, FONCTION, REGLAGES
-        FONCTION, REGLAGES = TEMOINS[temoin][0], dict(TEMOINS[temoin][1])
+        FONCTION, REGLAGES = TEMOINS[temoin][0], dict(TEMOINS[temoin][1])  # (3e élément : la propriété du signal)
         FICHES = {"ARRIVEE-TEMOIN-" + temoin.upper(): "COMPOSITION DU JOUR"}
         dire("CANDIDAT TÉMOIN %s : %s %s" % (temoin, FONCTION, json.dumps(REGLAGES)))
     if cas:                     # A-1468 : le cas court, sans copie ni circuit
