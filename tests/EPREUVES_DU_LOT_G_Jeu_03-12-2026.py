@@ -113,7 +113,7 @@ SABOTAGES = [
      '    return o.get("motif") == _commun().MOTIF_FIN_DES_DONNEES or not o.get("date_sortie")',
      '    return not o.get("date_sortie")', ("G3",)),
     ("SG4", "cours non coupés à la partie de réglage", JV_,
-     '    cours_du_jeu = {v: [b for b in s_ if b["date"] <= derniere] for v, s_ in cours.items()}',
+     '    cours_du_jeu = cours_coupes_a(cours, derniere)',   # 18-12-2026 : la coupure sortie en fonction (R-708)
      "    cours_du_jeu = cours", ("G4",)),
     ("SG4b", "garde-fou des opérations hors des 70 % retiré", JV_,
      '    if c.get("n_30") or c.get("n_ecartes"):', "    if False:", ("G4",)),

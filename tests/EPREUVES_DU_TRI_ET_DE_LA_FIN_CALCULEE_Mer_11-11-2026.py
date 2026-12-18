@@ -127,7 +127,7 @@ SABOTAGES = {
     # achats laisse à chaque position l'horizon le plus long avant la dernière séance lue, donc aucune opération ne
     # touche une séance après la coupe, coupée ou non ; la coupe est une défense en profondeur que seul un regard SUR
     # CE QUI EST REMIS AU JEU peut prouver : J9b (sonde sur `jouer`).
-    "S11": (P_JOUER, '    cours_du_jeu = {v: [b for b in s_ if b["date"] <= derniere] for v, s_ in cours.items()}',
+    "S11": (P_JOUER, '    cours_du_jeu = cours_coupes_a(cours, derniere)',   # 18-12-2026 : la coupure sortie en fonction (R-708)
             "    cours_du_jeu = cours", ["J9b"],
             "les cours ne sont plus coupés : la bande et les 30 % sont lus"),
     "S12": (P_TRI, "        if col not in contrat.COLONNES_DU_TRI:", "        if col not in contrat.RESULTATS_DES_VERSIONS:",

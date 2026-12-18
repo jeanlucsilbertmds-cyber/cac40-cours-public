@@ -864,7 +864,7 @@ def _cours_de_la_porte(racine, fiche):
     return options[0].split("=", 1)[1], ""
 
 
-def _preparer_le_jeu(racine, fiche, bornes):
+def _preparer_le_jeu(racine, fiche, bornes, delai_de_l_envoi=None):
     """Prépare, AVANT le regard, tout ce que le jeu des années d'examen lira ; rend None et la raison sinon.
 
     ① RÔLE — Que rien de ce que lit le jeu ne puisse échouer APRÈS l'inscription du regard unique : réglages, fichier
@@ -874,8 +874,10 @@ def _preparer_le_jeu(racine, fiche, bornes):
     ② CONTEXTE D'APPEL — `_avant_le_regard` (⑤octies), une fois par fiche (une fois par version d'un envoi), avant le
       garde-fou de la grille ; les épreuves de la porte sans stop (P8, P9).
     ③ ENTRÉE — `racine` : le dépôt jugé · `fiche` : la ligne du registre (`quand_jouer` d'une version déjà posé par
-      `_avant_le_regard`) · `bornes` : (début, fin) des années d'examen, en dates.
-    ④ CONDITIONS D'ENTRÉE — `bornes` non None.
+      `_avant_le_regard`) · `bornes` : (début, fin) des années d'examen, en dates · `delai_de_l_envoi` : le délai
+      chiffré le plus long des versions de l'envoi, en séances (`JOUER_LES_VERSIONS.delai_le_plus_long`, posé par
+      `_juger_un_envoi_dans_la_fenetre`), ou None hors envoi (la fiche seule : son propre délai).
+    ④ CONDITIONS D'ENTRÉE — `bornes` non None ; `delai_de_l_envoi` None ou un entier positif ou nul.
     ⑤ SORTIE — DEUX valeurs : {tp, sl, h, f_cours, cours, lecture, mnemo, mod_pos, signal, types_de_marche, univ,
       periode (la période des SIGNAUX : fin des achats reculée, `fin_des_achats_reculee`), annees_d_examen,
       recul_des_achats, couverture : {premiere, derniere, seances_d_examen_lues}} ou None ; la raison ("" si prêt). Exemple
@@ -887,8 +889,11 @@ def _preparer_le_jeu(racine, fiche, bornes):
       None, REFUS_UNIVERS_LISTE_DE_NOMS (avant toute lecture de cours) ; le mot mêlé → None · ③ les cours par `lire_par_le_lecteur` (le lecteur
       unique du juge), avec la table des mnémoniques · ④ la couverture des années d'examen par
       `JOUER_LES_VERSIONS.couverture_des_cours` (le contrôle d'A-1076 ②, appelé, pas recopié) : un refus, ou aucune
-      séance d'examen lue → None · ④bis la fin des achats reculée (`fin_des_achats_reculee`, A-1100 appliquée à la
-      porte, décision de Jean-Luc du 18-12-2026 à 16h30) : un refus → None · ⑤ le module des positions (`trouver`, `charger_module`), le signal
+      séance d'examen lue → None · ④ter les cours COUPÉS à la fin des années d'examen
+      (`JOUER_LES_VERSIONS.cours_coupes_a`, décision de Jean-Luc du 18-12-2026 à 19h07 : une position encore ouverte
+      ce jour-là est vendue à sa clôture, frais compris) · ④bis la fin des achats reculée (`fin_des_achats_reculee`, A-1100 appliquée à la
+      porte, décision de Jean-Luc du 18-12-2026 à 16h30), du délai le plus long de l'ENVOI + 1 pour toutes ses versions
+      (le plus long de `delai_de_l_envoi` et du délai de la fiche ; hors envoi, celui de la fiche) : un refus → None · ⑤ le module des positions (`trouver`, `charger_module`), le signal
       (`signal_de_la_fiche`), le découpage du jour même (`decoupage_pour_la_fiche`, A-1105) · ⑥ l'identité des valeurs
       par `valeurs_jouees` (la traduction de `jouer`, R-708) : un mnémonique absent des cours → None · ⑦ (A-1376) la
       garde M de la composition du jour, `JUGE_DES_STRATEGIES.garde_composition`, sur la période que `jouer` lui
@@ -910,6 +915,9 @@ def _preparer_le_jeu(racine, fiche, bornes):
       (`JOUER_LES_VERSIONS.seances_qui_different_du_temoin`) : seuls les deux bouts et la présence de séances
       d'examen. ③ Les cours restent en mémoire, une copie par version d'un envoi, comme avant (ils l'étaient dans
       `etat["jeu"]`). ④ Le module de signal est chargé avant le regard, dans la fenêtre des chargements comme avant.
+      ⑤ Les cours rendus (`cours`) sont COUPÉS à la fin des années d'examen : tout ce qui les lit après (le jeu, le
+      test du pire, le hasard, la courbe du compte) ne voit plus aucune séance d'après ; la couverture
+      (`couverture`) reste celle des cours lus en entier.
     ⑩ EFFET — Lit des fichiers ; charge le module des positions et le module de signal (leur code s'exécute).
     ⑪ TERMINAISON — Rend la main ; le chargement d'un module tiers peut ne pas revenir.
       [sort: non]
@@ -948,6 +956,18 @@ def _preparer_le_jeu(racine, fiche, bornes):
             return None, ("COUVERTURE DES COURS INSUFFISANTE (A-1076) : %s ; %s lu de %s à %s, %d séance(s) "
                           "d'examen %s → %s" % (refus or "aucune séance d'examen lue", f_cours, premiere, derniere,
                                                 dedans, periode[0], periode[1]))
+        # LES COURS S'ARRÊTENT À LA FIN DES ANNÉES D'EXAMEN. Décision de Jean-Luc du 18-12-2026 à 19h07, mot pour
+        # mot : « Ok, fais le 1, mais tu mets tout les explications en autoportant partout où c'est nécessaire. » — le
+        # « 1 » répondait à : « La stratégie détient encore une action quand la période de test se termine. 1. Vendre
+        # au dernier cours de la période, frais compris, et l'écrire dans le verdict. » Le geste existait déjà : sur
+        # des cours qui s'arrêtent, `jouer` vend une position encore ouverte à la DERNIÈRE CLÔTURE CONNUE, frais des
+        # deux ordres payés (`MODULE_POSITIONS.vendre`, mode « vendre » ; A-1154, décision de Jean-Luc du 02-12-2026 à
+        # 16h04 : comptée au dernier cours dans toutes les mesures). Couper les cours ici, AVANT le regard et avant la
+        # garde M, fait que la garde M de la préparation et celle de `jouer` voient les MÊMES cours, et qu'aucune vente
+        # ne tombe après la fin de l'examen (avant : SANOFI acheté le 2023-12-29, vendu le 2024-01-04, NON TRANCHÉE
+        # (DONNÉES DE CHOIX), et le Sharpe dégonflé INCONNU pour tout l'envoi). La coupure est celle de la moulinette,
+        # `JOUER_LES_VERSIONS.cours_coupes_a`, appelée et non recopiée (R-708 : deux implémentations divergent).
+        cours = JV.cours_coupes_a(cours, periode[1])
         f_pos = JS.trouver(racine, "MODULE_POSITIONS.py")
         if not f_pos:
             return None, "module de positions introuvable sous la racine"
@@ -961,7 +981,13 @@ def _preparer_le_jeu(racine, fiche, bornes):
         # comptait la vente et toute version tenant une position ce jour-là devenait NON TRANCHÉE (DONNÉES DE CHOIX).
         # Les années d'examen déclarées, leur calendrier et la garde `_seances_hors_examen` NE CHANGENT PAS : seule la
         # période des signaux passée à `jouer` (et au hasard) se termine plus tôt.
-        periode_jouee, r_recul = fin_des_achats_reculee(cours, univ, periode, reglages["h"])
+        # LE DÉLAI EST CELUI DE L'ENVOI, PAS CELUI DE LA VERSION (décision de Jean-Luc du 18-12-2026 à 16h30, « 1 » :
+        # « délai + 1 », même règle qu'A-1100, où la moulinette prend le délai le plus long de TOUTES ses versions) :
+        # une version « aucune » d'un envoi à 20 recule aussi de 21 séances, pas d'une (mesure de l'expert du
+        # 18-12-2026 : SANOFI acheté le 2023-12-29, vendu le 2024-01-04 → NON TRANCHÉE (DONNÉES DE CHOIX)). Jamais
+        # moins que le délai de la fiche elle-même ; hors envoi (None), le délai de la fiche.
+        delai = reglages["h"] if delai_de_l_envoi is None else JV.delai_le_plus_long([reglages["h"], delai_de_l_envoi])
+        periode_jouee, r_recul = fin_des_achats_reculee(cours, univ, periode, delai)
         # LA GARDE M DE LA COMPOSITION DU JOUR, AVANT LE REGARD (A-1376 ; cause 8 du test d'arrivée, A-1372 : dans
         # `JUGE_DES_STRATEGIES.jouer`, elle tombait APRÈS l'inscription du regard). LA fonction du juge,
         # `garde_composition` (R-708), sur la période que `jouer` lui donne : de la première séance jouée (au plus tôt
@@ -1006,18 +1032,20 @@ def fin_des_achats_reculee(cours, univ, periode, h):
     ① RÔLE — Qu'aucun achat de la porte ne puisse donner une vente après la fin des années d'examen (décision de
       Jean-Luc du 18-12-2026 à 16h30, « 1 » : « la porte recule la fin des achats avant la fin des années d'examen »).
     ② CONTEXTE D'APPEL — `_preparer_le_jeu`, une fois par fiche (une fois par version d'un envoi), AVANT le regard ;
-      l'épreuve P18 de tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py (sabotage S21).
+      les épreuves P18 (sabotage S21) et P19 (sabotage S22) de tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py.
     ③ ENTRÉE — `cours` : {valeur : [barres {date, …}]} lus par le lecteur unique · `univ` : les valeurs jouées ·
-      `periode` : (début, fin) des années d'examen, AAAA-MM-JJ · `h` : l'horizon de la fiche, en séances, ou
-      COMMUN.HORIZON_AUCUNE.
+      `periode` : (début, fin) des années d'examen, AAAA-MM-JJ · `h` : le délai à reculer, en séances, ou
+      COMMUN.HORIZON_AUCUNE — dans un envoi, le délai le plus long de l'ENVOI (`_preparer_le_jeu`, décision de
+      Jean-Luc du 18-12-2026 à 16h30) ; hors envoi, l'horizon de la fiche.
     ④ CONDITIONS D'ENTRÉE — Les cours couvrent les années d'examen (contrôle d'A-1076 ② déjà passé).
     ⑤ SORTIE — DEUX valeurs : (début, fin des achats) en AAAA-MM-JJ, ou None ; et le texte du recul (ou du refus).
       Exemple réel (mesuré le 18-12-2026, ARRIVEE-TEMOIN-FORT-E01-0001, examen 2018-10-15 → 2023-12-29, horizon 20,
-      cours du témoin des 20 ans) → (("2018-10-15", "2023-11-28"), « fin des achats 2023-11-28, 21 séance(s) avant
-      la fin des années d'examen 2023-12-29 … ») ; joué : 2 890 opérations, dernière vente le 2023-12-06, 0 séance
+      cours du témoin des 20 ans) → (("2018-10-15", "2023-11-28"), « FIN DES ACHATS RECULÉE : la stratégie n'a acheté
+      que sur les signaux jusqu'au 2023-11-28, 21 séance(s) avant la fin des années d'examen (2023-12-29) … ») ; joué : 2 890 opérations, dernière vente le 2023-12-06, 0 séance
       hors examen (avant : 2 936 opérations, n°1979 2023-12-29 → 2024-01-04, NON TRANCHÉE).
       [rend: 2]
-    ⑥ TRAITEMENT — ① le délai chiffré : `h`, ou 0 pour « aucune » (comme le `h_max` de JOUER_LES_VERSIONS) · ② pour
+    ⑥ TRAITEMENT — ① le délai chiffré par `JOUER_LES_VERSIONS.delai_le_plus_long` : `h`, ou 0 pour « aucune » (le
+      `h_max` de la moulinette, appelé, pas recopié) · ② pour
       chaque valeur jouée, ses dates de séance jusqu'à la fin des années d'examen ; seules les valeurs qui ont un cours
       à la dernière de ces séances comptent (comme `dates_fin` de JOUER_LES_VERSIONS : une valeur sortie de la cote
       tôt ne ramène pas la fin de toutes) · ③ la fin des achats par `JOUER_LES_VERSIONS.fin_utilisable` (le besoin
@@ -1029,10 +1057,14 @@ def fin_des_achats_reculee(cours, univ, periode, h):
       2024-01-04), `_seances_hors_examen` la comptait (« La VENTE compte »), et un oracle à 100 % de réussite
       recevait NON TRANCHÉE (DONNÉES DE CHOIX). La même règle qu'A-1100 pour la moulinette (« le recul est calculé =
       le délai le plus long de la liste des versions + 1 (la séance d'achat) », Jean-Luc, 27-11-2026 à 19h29) : les
-      trois fonctions sont APPELÉES, pas recopiées (R-708 : deux implémentations d'une même chose divergent toujours).
-    ⑨ CE QUI CLOCHE — ① Une version « sans délai » (horizon « aucune ») ne recule que d'une séance : ses positions
-      encore ouvertes à la fin des années d'examen peuvent toujours sortir après ; la garde `_seances_hors_examen`
-      les compte toujours (non éprouvé sur une vraie fiche « aucune »). ② Une valeur jouée avec un trou dans ses
+      quatre fonctions sont APPELÉES, pas recopiées (R-708 : deux implémentations d'une même chose divergent toujours).
+      Le délai reçu est celui de l'envoi (décision de Jean-Luc du 18-12-2026 à 16h30, « 1 », « délai + 1 », même
+      règle qu'A-1100) : toutes les versions d'un envoi reculent de la même façon, comme dans la moulinette.
+    ⑨ CE QUI CLOCHE — ① Une version « sans délai » (horizon « aucune ») recule du délai le plus long de l'envoi + 1 ;
+      seule dans son envoi (ou hors envoi), d'une séance. Ses positions encore ouvertes au-delà de ce recul ne
+      sortent plus après la fin des années d'examen : depuis la décision de Jean-Luc du 18-12-2026 à 19h07, les cours
+      s'y arrêtent (`_preparer_le_jeu`) et elles sont vendues à la clôture de la dernière séance, frais compris, et
+      comptées dans le verdict (`positions_soldees_a_la_fin_de_l_examen`). ② Une valeur jouée avec un trou dans ses
       cours compte ses séances, pas celles du calendrier : sa vente peut tomber plus tard ; la garde la bloque alors.
       ③ La composition du jour n'est pas filtrée par `dans_l_indice` comme dans JOUER_LES_VERSIONS : toute valeur
       cotée à la dernière séance d'examen compte (plus de valeurs, jamais une fin plus tardive).
@@ -1041,7 +1073,7 @@ def fin_des_achats_reculee(cours, univ, periode, h):
       [sort: non]
     """
     import JOUER_LES_VERSIONS as JV     # A-1100 vit là : `fin_utilisable`, `recul_en_seances`, `recul_maximum` (R-708)
-    h_max = 0 if h is COMMUN.HORIZON_AUCUNE else int(h)
+    h_max = JV.delai_le_plus_long([h])     # 0 pour « aucune », comme le `h_max` de la moulinette (R-708)
     dates = {v: sorted({str(b["date"]) for b in cours.get(v) or [] if str(b["date"]) <= periode[1]}) for v in univ}
     dates = {v: ds for v, ds in dates.items() if ds}
     if not dates:
@@ -1056,9 +1088,118 @@ def fin_des_achats_reculee(cours, univ, periode, h):
     if recul > recul_max:
         return None, ("FIN DES ACHATS DE LA PORTE REFUSÉE : elle recule de %d séances (au plus %d, %s), ramenée au %s "
                       "par %s" % (recul, recul_max, JV.DECISION_DU_RECUL, fin, limite))
-    return (periode[0], fin), ("fin des achats %s, %d séance(s) avant la fin des années d'examen %s (au plus %d : "
-                               "délai %d + 1, A-1100 ; décision de Jean-Luc du 18-12-2026 à 16h30)"
-                               % (fin, recul, periode[1], recul_max, h_max))
+    return (periode[0], fin), (TEXTE_DU_RECUL_DES_ACHATS % (fin, recul, periode[1], h_max, recul_max))
+
+
+# LA PHRASE DU RECUL, ÉCRITE UNE FOIS (le verdict la porte telle quelle, `lignes_de_la_fin_de_l_examen`). Elle dit ce qui
+# a été fait, pourquoi, et qui l'a décidé, sans rien supposer connu ; « %s » : la fin des achats, le nombre de séances
+# de recul, la fin des années d'examen, le délai le plus long des versions jugées ensemble, le recul permis.
+TEXTE_DU_RECUL_DES_ACHATS = (
+    "FIN DES ACHATS RECULÉE : la stratégie n'a acheté que sur les signaux jusqu'au %s, %d séance(s) avant la fin des "
+    "années d'examen (%s), pour que chaque achat ait le temps d'être revendu avant la fin de l'examen. Le recul vaut "
+    "le délai le plus long des versions jugées ensemble plus la séance d'achat (délai %d + 1, au plus %d séances) : "
+    "décision de Jean-Luc du 18-12-2026 à 16h30 (« 1 »), la même règle que la moulinette (A-1100, Jean-Luc, "
+    "27-11-2026 à 19h29 : « le délai le plus long de la liste des versions + 1 »).")
+
+# LA PHRASE DES POSITIONS SOLDÉES À LA FIN DE L'EXAMEN, ÉCRITE UNE FOIS ; « %s » : le nombre de positions, la fin des
+# années d'examen.
+TEXTE_DES_POSITIONS_SOLDEES = (
+    "POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : %d position(s) encore ouverte(s) à la dernière séance des années "
+    "d'examen (%s) a/ont été vendue(s) à la clôture de cette séance, frais compris, et comptée(s) dans toutes les "
+    "mesures comme une vente ordinaire ; aucune séance d'après n'est regardée. Décision de Jean-Luc du 18-12-2026 à "
+    "19h07 (« 1 ») : « Vendre au dernier cours de la période, frais compris, et l'écrire dans le verdict ».")
+
+
+def positions_soldees_a_la_fin_de_l_examen(ops, prep):
+    """Rend les opérations d'un jeu de la porte qui étaient ENCORE OUVERTES à la dernière séance des années d'examen,
+    et que `jouer` a donc vendues à la clôture de cette séance.
+
+    ① RÔLE — Compter, pour le verdict, les positions soldées par la fin des années d'examen (décision de Jean-Luc du
+      18-12-2026 à 19h07 : « vendre au dernier cours de la période, frais compris, et l'écrire dans le verdict »).
+    ② CONTEXTE D'APPEL — `_jouer_les_annees_d_examen`, une fois par fiche, juste après `jouer` ; l'épreuve P20 de
+      tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py (sabotage S23).
+    ③ ENTRÉE — `ops` : les opérations rendues par `jouer` (cases valeur, date_entree, date_sortie, motif) · `prep` :
+      le rendu de `_preparer_le_jeu` (cours COUPÉS à la fin des années d'examen, `annees_d_examen`, tp, sl, h,
+      lecture, mod_pos).
+    ④ CONDITIONS D'ENTRÉE — Chaque date d'entrée est une séance de la série de sa valeur (sinon ValueError de
+      `JUGE_DES_STRATEGIES._encore_detenue`).
+    ⑤ SORTIE — UNE valeur : la liste de ces opérations (mêmes objets, ordre gardé), vide s'il n'y en a aucune ; None
+      si `prep` ne porte pas les années d'examen (une préparation fabriquée par une épreuve) : le verdict ne dit
+      alors aucun nombre plutôt qu'un 0 faux. Exemple (épreuve P20, 18-12-2026) : une version « aucune » achetée le 2024-12-18 sur des cours qui ne touchent
+      jamais l'objectif, examen jusqu'au 2024-12-31 → 1 opération, vendue le 2024-12-31 à la clôture, motif
+      FIN_DES_DONNEES.
+      [rend: 1]
+    ⑥ TRAITEMENT — Une opération compte si : ① elle est vendue le jour de la DERNIÈRE séance des années d'examen
+      présente dans les cours, et ce jour est la dernière barre de sa série ; ② elle n'est pas sortie sur un seuil
+      (motif ni « SL » ni « TP ») ; ③ la seule décision de vente du dépôt, `MODULE_POSITIONS.vendre` en mode
+      « garder », dit qu'elle était encore détenue (`JUGE_DES_STRATEGIES._encore_detenue`, appelée, pas recopiée) —
+      ce qui distingue une vente à l'échéance ce jour-là d'une vente forcée par la fin des cours (le motif seul ne
+      le dit pas : une version à délai chiffré forcée porte « HORIZON », une version « aucune » « FIN_DES_DONNEES »).
+    ⑦ UNITÉ — Des opérations.
+    ⑧ POURQUOI — Décision de Jean-Luc du 18-12-2026 à 19h07, mot pour mot : « Ok, fais le 1, mais tu mets tout les
+      explications en autoportant partout où c'est nécessaire. » ; le « 1 » : « La stratégie détient encore une
+      action quand la période de test se termine. 1. Vendre au dernier cours de la période, frais compris, et
+      l'écrire dans le verdict. » La vente elle-même est faite par `jouer` sur les cours coupés (`_preparer_le_jeu`) ;
+      cette fonction ne fait que COMPTER, pour que le verdict le dise.
+    ⑨ CE QUI CLOCHE — ① Appelle une fonction privée du juge (`_encore_detenue`) : la seule qui sache poser la
+      question à `vendre` ; un renommage chez le juge la casserait ici. ② Une valeur sans cours le dernier jour
+      d'examen (trou, suspension) n'est pas comptée ici : sa position s'arrête à sa dernière barre d'avant, et c'est
+      le test du pire (A-1388) qui la traite. ③ Rien n'est compté si les cours ne vont pas jusqu'au dernier jour
+      d'examen (la couverture l'a vérifié avant le regard).
+    ⑩ EFFET — Lit la table des dividendes (par `_encore_detenue`).
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError (date d'entrée absente de sa série) et ce que lève `vendre`.
+      Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    if not prep.get("annees_d_examen"):
+        return None                 # sans années d'examen connues, rien ne se compte : jamais un 0 affirmé
+    cours, fin_examen = prep["cours"], prep["annees_d_examen"][1]
+    derniere = max((str(s_[-1]["date"]) for s_ in cours.values() if s_), default="")
+    if not derniere or derniere > fin_examen:
+        return []
+    soldees = []
+    for o in ops or []:
+        serie = cours.get(o["valeur"]) or []
+        if (o.get("date_sortie") != derniere or not serie or str(serie[-1]["date"]) != derniere
+                or str(o.get("motif")).startswith(("SL", "TP"))):
+            continue
+        dates = [str(b["date"]) for b in serie]
+        if JS._encore_detenue(o, serie, dates, prep["tp"], prep["sl"], prep["h"], prep["lecture"], prep["mod_pos"]):
+            soldees.append(o)
+    return soldees
+
+
+def lignes_de_la_fin_de_l_examen(jeu):
+    """Rend les phrases que le verdict porte sur la fin des années d'examen : le recul de la fin des achats, et le
+    nombre de positions soldées au dernier cours.
+
+    ① RÔLE — Que le verdict DISE, en phrases complètes, les deux gestes de la porte sur la fin de l'examen (défaut
+      B1 du superviseur R-759 du 18-12-2026 à 17h03 : le recul n'était ni dans le jeu ni dans le verdict ; décision
+      de Jean-Luc du 18-12-2026 à 19h07 : « l'écrire dans le verdict »).
+    ② CONTEXTE D'APPEL — `_rendre`, une fois par fiche ; l'épreuve P20.
+    ③ ENTRÉE — `jeu` : le rendu de `_jouer_les_annees_d_examen` (cases `recul_des_achats`, `annees_d_examen`,
+      `soldees_a_la_fin_de_l_examen`), ou un dictionnaire vide (aucun jeu).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste de 0 à 2 textes (vide sans jeu ; la phrase du recul si elle est connue ; la
+      phrase des positions soldées si leur nombre est connu, même à 0).
+      [rend: 1]
+    ⑥ TRAITEMENT — Recopier la phrase du recul (TEXTE_DU_RECUL_DES_ACHATS, remplie par `fin_des_achats_reculee`) ;
+      remplir TEXTE_DES_POSITIONS_SOLDEES avec le nombre et la fin des années d'examen.
+    ⑦ UNITÉ — Un nombre de positions ; des dates.
+    ⑧ POURQUOI — Voir ①. Le nombre est dit même à zéro : « aucune position soldée » est une information, et son
+      absence ferait croire que la question n'a pas été posée.
+    ⑨ CE QUI CLOCHE — Les phrases n'apparaissent que si le jeu a eu lieu (après le regard) : une sortie anticipée
+      n'en porte aucune.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    lignes = []
+    if jeu.get("recul_des_achats"):
+        lignes.append(jeu["recul_des_achats"])
+    if jeu.get("soldees_a_la_fin_de_l_examen") is not None and jeu.get("annees_d_examen"):
+        lignes.append(TEXTE_DES_POSITIONS_SOLDEES % (jeu["soldees_a_la_fin_de_l_examen"], jeu["annees_d_examen"][1]))
+    return lignes
 
 
 MOTIF_FRAIS_AVANT_LE_REGARD = ("FRAIS NON CHIFFRABLES AVANT LE REGARD (A-1504 ⑦, A-550) : %s — aucun frais n'est "
@@ -1200,18 +1341,25 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
       préenregistrement poussé) — le reçu que `jouer` exige dans la fenêtre du regard unique.
     ④ CONDITIONS D'ENTRÉE — `_preparer_le_jeu` a rendu `prep` (non None) pour cette fiche, avant le regard.
     ⑤ SORTIE — DEUX valeurs : un dictionnaire {ops, cours, lecture, mnemo, mod_pos, tp, sl, h, univ, periode, recu,
-      seances_d_examen_lues} ou None, et la raison (vide si joué).
+      seances_d_examen_lues, ligne_m, ligne_du_pire, echec_du_pire, annees_d_examen, recul_des_achats (la phrase du
+      recul), soldees_a_la_fin_de_l_examen (le NOMBRE de positions vendues à la clôture de la dernière séance
+      d'examen, None s'il ne se compte pas)} ou None, et la raison (vide si joué).
       [rend: 2]
-    ⑥ TRAITEMENT — ① `jouer` avec la période des années d'examen et le découpage préparés · ② une valeur demandée
-      absente des cours → None (alerte d'identité, déjà contrôlée avant le regard par `valeurs_jouees`).
+    ⑥ TRAITEMENT — ① `jouer` avec la période des années d'examen et le découpage préparés, sur les cours COUPÉS à la
+      fin des années d'examen (une position encore ouverte y est vendue à la clôture de la dernière séance, frais
+      compris) · ② une valeur demandée absente des cours → None (alerte d'identité, déjà contrôlée avant le regard
+      par `valeurs_jouees`) · ③ le test du pire (fiche « composition du jour ») · ④ le compte des positions soldées
+      à la fin de l'examen (`positions_soldees_a_la_fin_de_l_examen`).
     ⑦ UNITÉ — Seuils en fractions, horizon en séances, gains en euros.
-    ⑧ POURQUOI — R-708 : jouer comme le juge, par ses fonctions, sinon la porte et le juge divergent. Cause 7 du test
+    ⑧ POURQUOI — Le compte des positions soldées : décision de Jean-Luc du 18-12-2026 à 19h07 (« 1 » : « Vendre au
+      dernier cours de la période, frais compris, et l'écrire dans le verdict »).
+      R-708 : jouer comme le juge, par ses fonctions, sinon la porte et le juge divergent. Cause 7 du test
       d'arrivée (A-1372, 10-12-2026) : les cours se lisaient ICI, APRÈS le regard, et sur le maître ; depuis, tout ce
       que lit le jeu est préparé avant le regard, sur les cours de la chaîne.
     ⑨ CE QUI CLOCHE — ① La période passée à `jouer` filtre la date du SIGNAL ; depuis le 18-12-2026 (décision de
-      Jean-Luc à 16h30, A-1100) elle finit à la fin des achats reculée (`fin_des_achats_reculee`) : un achat et sa
-      vente à l'horizon restent dans les années d'examen ; si l'un en sortait quand même (cours à trous, « sans
-      délai »), `_seances_hors_examen` le compte toujours. ② Le calibrage du juge (`calibrer`) n'est pas
+      Jean-Luc à 16h30, A-1100) elle finit à la fin des achats reculée (`fin_des_achats_reculee`), du délai le plus
+      long de l'envoi + 1 ; et depuis 19h07 les cours s'arrêtent à la fin des années d'examen : aucune vente ne peut
+      tomber après ; `_seances_hors_examen` reste en garde. ② Le calibrage du juge (`calibrer`) n'est pas
       rejoué ici. ③ La garde M de `jouer` (reçu exigé) tombe encore après le regard (⑨ ① de `_preparer_le_jeu`).
     ⑩ EFFET — Exécute le module de positions et le module de signal nommé par la fiche.
     ⑪ TERMINAISON — Rend la main ; `jouer` et le signal exécutent du code tiers non borné.
@@ -1232,11 +1380,18 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
     if JS.est_la_composition_du_jour(fiche.get("univers", "")) and ops:
         ligne_p, echec_p = JS.test_du_pire_de_la_fiche(fiche, ops, prep["cours"], prep["lecture"], prep["mod_pos"],
                                                        prep.get("regle_du_pire") or (None, "règle non lue avant le regard"))
+    # LES POSITIONS SOLDÉES À LA FIN DE L'EXAMEN, COMPTÉES POUR LE VERDICT (décision de Jean-Luc du 18-12-2026 à
+    # 19h07, « 1 » : « Vendre au dernier cours de la période, frais compris, et l'écrire dans le verdict ») : `jouer`
+    # les a vendues à la clôture de la dernière séance, parce que les cours s'y arrêtent (`_preparer_le_jeu`) ; ici on
+    # les COMPTE, avec le recul de la fin des achats (défaut B1 du superviseur du 18-12-2026), pour `_rendre`
+    soldees = positions_soldees_a_la_fin_de_l_examen(ops, prep)
     return {"ops": ops, "cours": prep["cours"], "lecture": prep["lecture"], "mnemo": prep["mnemo"],
             "mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"], "h": prep["h"], "univ": prep["univ"],
             "periode": prep["periode"], "recu": recu,
             "seances_d_examen_lues": prep["couverture"]["seances_d_examen_lues"],
-            "ligne_m": prep.get("ligne_m", ""), "ligne_du_pire": ligne_p, "echec_du_pire": echec_p}, ""
+            "ligne_m": prep.get("ligne_m", ""), "ligne_du_pire": ligne_p, "echec_du_pire": echec_p,
+            "annees_d_examen": prep.get("annees_d_examen"), "recul_des_achats": prep.get("recul_des_achats", ""),
+            "soldees_a_la_fin_de_l_examen": None if soldees is None else len(soldees)}, ""
 
 
 def _operations_jugees(jeu):
@@ -1381,7 +1536,8 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
       (R-708 ; lot M1FUS4, 03-12-2026).
     ② CONTEXTE D'APPEL — `juger_une_fiche`, une fois ; `juger_un_envoi`, une fois par version, toutes AVANT le regard.
     ③ ENTRÉE — `racine` · `fiche_id` · `cas` : voir `juger_une_fiche` · `maintenant` : l'instant de la porte (ISO avec
-      décalage) · `etat` : le dictionnaire du jugement de cette fiche, clés `lu`, `raisons`, `table` (rempli ici).
+      décalage) · `etat` : le dictionnaire du jugement de cette fiche, clés `lu`, `raisons`, `table` (rempli ici), et
+      `delai_de_l_envoi` dans un envoi (le délai le plus long de ses versions, passé à `_preparer_le_jeu`).
     ④ CONDITIONS D'ENTRÉE — Celles de `juger_une_fiche`.
     ⑤ SORTIE — UNE valeur : None (le regard peut suivre ; `etat` porte alors `fiche`, `decl`, `bornes`,
       `seances_d_examen`, `entrees`, `prep`), ou le dictionnaire des entrées de la grille d'une sortie anticipée (aucun regard).
@@ -1547,7 +1703,7 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     # lu 'sans stop' » (cause 6) et le maître lu à la place des 20 ans (cause 7 : 0 opération, « NON TRANCHÉE », sans
     # message) tombaient APRÈS le regard. Le jeu reçoit `etat["prep"]` : il ne relit rien (R-708).
     # Placé avant le garde-fou de la grille : c'est un défaut de la FICHE, il reste vrai quand la grille sera branchée.
-    prep, r_prep = _preparer_le_jeu(racine, fiche, bornes)
+    prep, r_prep = _preparer_le_jeu(racine, fiche, bornes, etat.get("delai_de_l_envoi"))
     if prep is None:
         raisons["preparation_du_jeu"] = r_prep
         return rendre(cas=None, k="INCONNU", declaration_manquants=None)
@@ -2274,7 +2430,10 @@ def _rendre(etat, entrees):
       17h33) ; si le garde-fou de la grille a refusé (`etat["grille"]`, posé par `_avant_le_regard`),
       remplacer verdict, motif et premier contrôle bloquant par NON TRANCHÉE, CONTRATS.MOTIF_DU_REFUS_DE_LA_GRILLE et
       « grille » (lot M1FUS8) ; joindre les lignes de la garde M et du test du pire (clé « lignes_de_la_composition »,
-      A-1394), et NON TRANCHÉE (MOTIF_PIRE_NON_FAIT) si ce test n'a pas pu tourner ; puis les affichages
+      A-1394), et NON TRANCHÉE (MOTIF_PIRE_NON_FAIT) si ce test n'a pas pu tourner ; joindre les phrases de la fin
+      des années d'examen (clé « lignes_de_la_fin_de_l_examen », `lignes_de_la_fin_de_l_examen` : le recul de la fin
+      des achats, décision de Jean-Luc du 18-12-2026 à 16h30 ; les positions vendues à la clôture de la dernière
+      séance d'examen, décision du même jour à 19h07) ; puis les affichages
       (`AFFICHER_LE_VERDICT.afficher_le_verdict`, sur une copie : ils ne changent ni le verdict ni rien du rendu) ;
       joindre.
     ⑦ UNITÉ — —
@@ -2309,6 +2468,10 @@ def _rendre(etat, entrees):
     # la ligne du test « en supposant le pire » ; un test du pire qui n'a pas pu tourner rend NON TRANCHÉE (R-734)
     jeu = etat.get("jeu") or {}
     r["lignes_de_la_composition"] = [x for x in (jeu.get("ligne_m", ""), jeu.get("ligne_du_pire", "")) if x]
+    # LA FIN DES ANNÉES D'EXAMEN DITE DANS LE VERDICT : le recul de la fin des achats (défaut B1 du superviseur R-759
+    # du 18-12-2026 à 17h03 ; décision de Jean-Luc du 18-12-2026 à 16h30) et le nombre de positions vendues à la
+    # clôture de la dernière séance d'examen (décision de Jean-Luc du 18-12-2026 à 19h07 : « l'écrire dans le verdict »)
+    r["lignes_de_la_fin_de_l_examen"] = lignes_de_la_fin_de_l_examen(jeu)
     # DÉCISION DU CHAT du 11-12-2026 à 13h55, À CONFIRMER PAR JEAN-LUC (règle la plus stricte) : seul un verdict
     # VALIDÉ devient NON TRANCHÉE quand le test n'a pas tourné ; une stratégie RÉFUTÉE sur ses vraies opérations le reste
     # (le pire ne peut que dégrader, il ne la sauverait pas), une NON TRANCHÉE garde son motif
@@ -2817,7 +2980,10 @@ def juger_un_envoi(racine, marque, versions, cas):
     ⑤ SORTIE — UNE valeur : {version : le rendu de la grille avec `lu`}, une entrée par version reçue (clé : l'identifiant
       tel que reçu). Chaque `lu` porte `envoi` : {marque, versions, regard, refus}.
       [rend: 1]
-    ⑥ TRAITEMENT — ① `_avant_le_regard` pour CHAQUE version (aucun regard) · ② `_refus_de_l_envoi` (marque, toutes
+    ⑥ TRAITEMENT — ⓪ le délai le plus long de l'envoi (`JOUER_LES_VERSIONS.delai_le_plus_long` sur l'horizon de
+      chaque version au registre), posé dans l'état de chaque version : la fin des achats de TOUTES recule de ce délai
+      + 1 (décision de Jean-Luc du 18-12-2026 à 16h30, A-1100) · ① `_avant_le_regard` pour CHAQUE version (aucun
+      regard) · ② `_refus_de_l_envoi` (marque, toutes
       les versions, séries posées et égales) · ③ UN refus, d'une version ou de l'envoi → l'ENVOI ENTIER est rendu
       sans regard : la version refusée garde son rendu, chaque autre est NON JUGEABLE au motif « envoi » (raison
       `envoi`), RIEN n'est inscrit ni joué · ④ UN préenregistrement : `fiche_id` = la mère, famille
@@ -2838,7 +3004,10 @@ def juger_un_envoi(racine, marque, versions, cas):
       FOIS, SUR LES 30 % » ; A-1199, une déclaration par version. Une version sans déclaration rend l'envoi ENTIER
       NON JUGEABLE avant le regard : juger les autres dépenserait le regard unique de l'envoi sans la version
       manquante, qui ne pourrait plus jamais être jugée avec ses sœurs (son regard serait un second regard) et le
-      Sharpe dégonflé serait pris sur un envoi amputé.
+      Sharpe dégonflé serait pris sur un envoi amputé. Le délai de l'envoi (⓪) : décision de Jean-Luc du 18-12-2026 à
+      16h30 (« 1 ») ; avant, chaque version reculait de SON délai, une version « aucune » d'une seule séance, et sa
+      vente tombait hors examen (mesure de l'expert du 18-12-2026 : SANOFI acheté le 2023-12-29, vendu le 2024-01-04,
+      NON TRANCHÉE (DONNÉES DE CHOIX), et le Sharpe dégonflé INCONNU pour tout l'envoi).
     ⑨ CE QUI CLOCHE — ① Le résultat inscrit porte UN verdict de tête pour l'envoi (le moins favorable jugé) : k le compte
       comme UN jugement (`strategies_deja_jugees` : « un jugement = 1 quelles que soient ses versions »), le détail
       est dans `par_version`. ①bis UNE version à zéro opération sur des années couvertes reçoit « NON TRANCHÉE »,
@@ -2846,7 +3015,11 @@ def juger_un_envoi(racine, marque, versions, cas):
       10-12-2026 à 17h33) ; seul un jeu qui ne rend RIEN fait tomber l'envoi (échec inscrit, dit en clair). ② Les versions sont jouées l'une après l'autre dans le même processus : le reçu est lu
       une fois (`_RECUS_VERIFIES` de la garde). ③ L'empreinte d'hypothèse de l'envoi est une empreinte de plus (celle
       des empreintes des versions) : définie ici. ④ Une version jugée seule par `juger_une_fiche` après l'envoi voit le
-      reçu d'envoi comme un regard antérieur (`TENIR_LE_REGISTRE_DES_ESSAIS._regards_dans`) : refus voulu.
+      reçu d'envoi comme un regard antérieur (`TENIR_LE_REGISTRE_DES_ESSAIS._regards_dans`) : refus voulu. ⑤ Une version
+      « aucune » encore en position au-delà du délai le plus long de l'envoi + 1 est vendue à la clôture de la
+      dernière séance d'examen, frais compris, et le verdict le dit (décision de Jean-Luc du 18-12-2026 à 19h07,
+      `_preparer_le_jeu` et `positions_soldees_a_la_fin_de_l_examen`) : elle ne bloque plus le Sharpe dégonflé de
+      l'envoi. ⑥ Le registre des stratégies est lu une fois de plus (⓪), avant les lectures par version.
     ⑩ EFFET — Inscrit et POUSSE deux entrées sur la branche des regards quand l'envoi est jugeable ; lance git ;
       exécute les modules de positions, de statistiques et de signal.
     ⑪ TERMINAISON — Rend la main, ou lève (ValueError, LookupError, et ce que lèvent les lecteurs du juge) ; git et le
@@ -2901,9 +3074,18 @@ def _juger_un_envoi_dans_la_fenetre(racine, marque, versions, cas, releve):
     maintenant = _maintenant()
     etats, anticipees = {}, {}
     info = {"marque": list(marque), "versions": canons, "regard": None, "refus": ""}
+    # LE DÉLAI LE PLUS LONG DE L'ENVOI (décision de Jean-Luc du 18-12-2026 à 16h30, « 1 » : la fin des achats recule de
+    # « délai + 1 » séances, même règle qu'A-1100) : la moulinette prend le délai le plus long de TOUTES ses versions ;
+    # la porte fait de même, par LA fonction de la moulinette (R-708). Une version absente du registre ou d'horizon
+    # illisible n'y compte pas : `_avant_le_regard` la refuse ensuite (LookupError, réglages illisibles).
+    import JOUER_LES_VERSIONS as JV
+    _fiches = C.lire_les_fiches(racine)
+    delai_de_l_envoi = JV.delai_le_plus_long(
+        [JS.lire_horizon_ou_aucune((_fiches.get(v) or {}).get("horizon")) for v in canons])
     for v in canons:
         etats[v] = {"lu": {"fiche_id": v, "cas_declare": None, "declaration": None, "k": None, "regard": None,
-                           "raisons": {}, "envoi": info}, "raisons": None, "table": {}}
+                           "raisons": {}, "envoi": info}, "raisons": None, "table": {},
+                    "delai_de_l_envoi": delai_de_l_envoi}
         etats[v]["raisons"] = etats[v]["lu"]["raisons"]
         a = _avant_le_regard(racine, v, cas, maintenant, etats[v])
         if a is not None:
