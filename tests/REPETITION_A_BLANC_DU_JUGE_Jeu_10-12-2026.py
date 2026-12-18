@@ -2041,7 +2041,8 @@ def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
     envoyées, …, entrees_du_registre=[])` · ⑦ barres : chaque clé de `J.table_de_la_loi_et_des_seuils_en_attente`
     par `J.seuil_de_la_loi(table, clé, k)` ; sans envoyée (A-1486, AFFICHAGE seulement) : « k_affiche » et les barres
     qui dépendent de k disent SANS_ENVOYEE, « k_du_registre » dit la case « k » de R-505 (nombre, ou pourquoi elle n'en
-    est pas un) · ⑧ contrôle 1 : sa part structurelle (`controle_1`). ⑦ UNITÉ — voir chaque
+    est pas un) · ⑧ contrôle 1 : sa part structurelle (`controle_1`) · ⑨ (A-1518) « tri_possible » : `mesurables_au_tri` sur les
+    lignes du fichier de résultats, largeur lue par `MODULE_CONTROLE_2_DU_HASARD.largeur_du_filtre_large`. ⑦ UNITÉ — voir chaque
     clé. ⑧ POURQUOI — R-708 : `_donnees_du_sharpe_de_l_envoi` et `_sharpe_degonfle` exigent un dépôt jugé (J1PREP, regard) ;
     on appelle les fonctions qu'elles appellent, dans le même ordre. ⑨ CE QUI CLOCHE — en-tête ⑨ ② ③ ; le pseudo-examen
     n'est pas joué (⑧ de `controle_1`). ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main ; ONC borné (A-1173). [sort: non]"""
@@ -2106,7 +2107,125 @@ def mesures_du_juge(copie, resultats, envoyees, pf, frontiere):
     if not envoyees and jouees:
         lignes = {l["id_version"]: l for l in csv.DictReader(open(resultats, encoding="utf-8"))}
         m["pseudo_envoyee"] = juger_la_pseudo_envoyee(copie, jouees, gains, groupes, cal, lignes, table)
+    # A-1518 (condition 6 du praticien, passe 5 du 17-12-2026) : le compte du tri de la ligne POSSIBLE / EXCLU D'AVANCE
+    C2m, = programmes_de(copie, "MODULE_CONTROLE_2_DU_HASARD")
+    larg, _ = C2m.largeur_du_filtre_large(copie)
+    m["tri_possible"] = mesurables_au_tri(copie, list(csv.DictReader(open(resultats, encoding="utf-8"))),
+                                          float(larg) if larg is not None else None)
     return m
+
+
+# ─── LA LIGNE « POSSIBLE / EXCLU D'AVANCE » (condition 6 du praticien, passe 5 des experts du 17-12-2026 ; A-1518) ───
+# Les deux seuils du praticien, écrits à l'avance (PASSE2_PRATICIEN.md, 16-12-2026, points 6 et 7) : « il faut nombre de
+# tirages + 1 ≥ k ÷ 0,05 × 2 » et « Le Sharpe dégonflé exigé doit être affiché, en unité annuelle […], et valoir ≤ 1,5 ».
+# Ils vivent ICI, une fois (R-708) ; /tmp/confronter_seuils.py (hors dépôt) portait la même définition (seuils 23, 32, 33).
+MARQUE_POSSIBLE = "POSSIBLE / EXCLU D'AVANCE"
+FACTEUR_DES_TIRAGES_PRATICIEN = 2          # « tirages + 1 ≥ k ÷ 0,05 × 2 » (point 6)
+BARRE_DU_POINT_6 = 0.05                    # le 0,05 de « k ÷ 0,05 »
+SHARPE_EXIGE_MAXIMUM_PAR_AN = 1.5          # « ≤ 1,5 » (point 7), Sharpe dégonflé exigé annualisé
+POSSIBLE, EXCLU, INCONNU_PE = "POSSIBLE", "EXCLU D'AVANCE", "INCONNU"
+
+
+def mesurables_au_tri(racine, lignes, largeur):
+    """Compte, au niveau du TRI, les versions mesurables aux deux critères d'E4-2 et la plus petite p70 atteignable.
+
+    ① RÔLE — La moitié « tri » de la ligne POSSIBLE / EXCLU D'AVANCE. ② CONTEXTE D'APPEL — `mesures_du_juge` (les
+    versions jouées) ; echanges/preuves_constat_2026-12-17/PRODUIRE_LA_LIGNE_POSSIBLE_EXCLU.py (les 3 150 versions des
+    blocs de tranche d'une mesure déjà faite) ; l'épreuve X de `epreuves`. ③ ENTRÉE — la racine (ses programmes), les
+    lignes de résultats (dictionnaires du contrat), la largeur du filtre large (probabilité dans ]0, 1[, ou None).
+    ④ CONDITIONS D'ENTRÉE — au moins une ligne. ⑤ SORTIE — UNE valeur : dictionnaire {« N », « mesurables_aux_deux »,
+    « tirages_p70 », « p70_min_atteignable », « barre_1_sur_N », « raison »}. [rend: 1] ⑥ TRAITEMENT — N = nombre de
+    lignes ; une ligne est mesurable aux deux critères si le VRAI `TRIER_LES_VARIANTES.passe_le_critere` (R-708), appelé
+    avec le critère du tri VIDÉ et la case des types perdants mise à « 0 » (ces barres-là ne sont pas des critères d'E4-2),
+    ne la déclare pas non mesurable ; la plus petite p70 atteignable est 1 ÷ (M + 1), M = le nombre de tirages que
+    `MODULE_JUGEMENT.probabilite_que_le_gain_soit_du_hasard` tire au seuil 1 ÷ N (le plus grand de TIRAGES_MINIMUM et
+    de l'arrondi supérieur de DEPASSEMENTS_POUR_CONCLURE × N) ; M > TIRAGES_MAXIMUM → None (le juge refuse).
+    ⑦ UNITÉ — versions ; probabilités ; tirages. ⑧ POURQUOI — Praticien, passe 4 (17-12-2026) : la ligne doit être
+    calculée « au niveau du TRI comme au niveau du juge » — « Une ligne qui ne regarderait que les points 6 et 7 dirait
+    « possible » à tort ». ⑨ CE QUI CLOCHE — ① la formule de M est RECOPIÉE de MODULE_JUGEMENT l. 2751 (comme
+    CALIBRER_LE_HASARD_DES_GAINS le fait déjà) : ses constantes sont lues, pas la formule — dette R-708 consignée à
+    A-1518 ; ② N = lignes reçues, doublons non retirés (le tri, lui, compte les versions uniques ; à la mesure
+    50092219395 les deux font 3 150) ; ③ largeur None → aucune ligne n'est mesurable (le tri s'arrêterait).
+    ⑩ EFFET — lit. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    import math as _m
+    T, MJ = programmes_de(racine, "TRIER_LES_VARIANTES", "MODULE_JUGEMENT")
+    import CONTRATS_DES_FICHIERS as _CT
+    n = len(lignes)
+    d = {"N": n, "mesurables_aux_deux": 0, "tirages_p70": None, "p70_min_atteignable": None,
+         "barre_1_sur_N": (1.0 / n) if n else None, "raison": ""}
+    if not n:
+        d["raison"] = "aucune version"
+        return d
+    if not isinstance(largeur, float) or not 0.0 < largeur < 1.0:
+        d["raison"] = "largeur du filtre large illisible (%r) : aucune version mesurable" % (largeur,)
+    else:
+        b = {"N": n, "largeur": largeur}
+        for l in lignes:
+            _, nm, _ = T.passe_le_critere(dict(l, **{_CT.COLONNE_DES_TYPES_PERDANTS_70: "0"}), [], b)
+            d["mesurables_aux_deux"] += not nm
+    tirages = max(MJ.TIRAGES_MINIMUM, _m.ceil(MJ.DEPASSEMENTS_POUR_CONCLURE * n))
+    d["tirages_p70"] = tirages
+    if tirages <= MJ.TIRAGES_MAXIMUM:
+        d["p70_min_atteignable"] = 1.0 / (tirages + 1)
+    else:
+        d["raison"] = (d["raison"] + " ; " if d["raison"] else "") + "M %d > TIRAGES_MAXIMUM : p70 refusée" % tirages
+    return d
+
+
+def ligne_possible_ou_exclu(m):
+    """Rend (état, texte) de la ligne « POSSIBLE / EXCLU D'AVANCE » à partir du dictionnaire MESURES.
+
+    ① RÔLE — Dire, avant de regarder une seule p, si les barres laissaient une chance à une version (praticien, passe 3,
+    point 2 : « une ligne « possible / exclu d'avance » pour le seuil 8 »). ② CONTEXTE D'APPEL — `main`, mode
+    « mesures », juste après la ligne MESURES ; le programme de preuve du constat (mesure 50092219395) ; l'épreuve X.
+    ③ ENTRÉE — `m` : le dictionnaire MESURES (`mesures_du_juge`), avec ou sans « tri_possible ». ④ CONDITIONS
+    D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : l'état d'ensemble (POSSIBLE, EXCLU D'AVANCE, INCONNU) et la ligne.
+    [rend: 2] ⑥ TRAITEMENT — TRI : POSSIBLE si au moins une version est mesurable aux deux critères ET la plus petite p70
+    atteignable est strictement sous 1/N ; EXCLU si l'un des deux manque ; INCONNU sans « tri_possible ». JUGE : k = celui
+    des envoyées s'il est un nombre, sinon celui de la pseudo-envoyée (comme /tmp/confronter_seuils.py) ; point 6 :
+    tirages exigés du contrôle 2 + 1 ≥ k ÷ 0,05 × 2 ; point 7 : Sharpe exigé annualisé ≤ 1,5 ; POSSIBLE si les deux
+    tiennent, EXCLU si l'un ne tient pas, INCONNU si une grandeur manque. ENSEMBLE : POSSIBLE seulement si TRI et JUGE le
+    sont ; EXCLU si l'un est EXCLU ; sinon INCONNU. ⑦ UNITÉ — probabilités ; tirages ; Sharpe par an. ⑧ POURQUOI —
+    Praticien, passe 5 : « La mesure imprime la ligne « possible / exclu d'avance », au niveau du tri (versions mesurables
+    aux deux critères, plus petite p70 atteignable comparée à 1/N) et au niveau du juge (points 6 et 7) ». Un INCONNU
+    n'est jamais POSSIBLE (R-734). ⑨ CE QUI CLOCHE — ① le juge n'a de chiffres qu'avec une envoyée ou une pseudo-envoyée ;
+    ② le Sharpe exigé est la barre SANS marge de confiance (remarque ① du praticien, passe 5). ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — rend la main. [sort: non]"""
+    def nombre(x):
+        return isinstance(x, (int, float)) and not isinstance(x, bool) and x == x and abs(x) != float("inf")
+    tp = m.get("tri_possible") if isinstance(m.get("tri_possible"), dict) else None
+    if tp is None:
+        e_t, t_t = INCONNU_PE, "compte du tri absent des mesures"
+    else:
+        pmin, barre, n_m = tp.get("p70_min_atteignable"), tp.get("barre_1_sur_N"), tp.get("mesurables_aux_deux")
+        ok_p = nombre(pmin) and nombre(barre) and pmin < barre
+        e_t = POSSIBLE if (nombre(n_m) and n_m >= 1 and ok_p) else EXCLU
+        t_t = "%s version(s) sur %s mesurables aux deux critères (p70 et jour au hasard des 70 %%) · plus petite p70 " \
+              "atteignable %s%s1/N = %s" % (n_m, tp.get("N"), "%.3g" % pmin if nombre(pmin) else "aucune",
+                                            (" < " if ok_p else " ≥ ") if nombre(pmin) else " — ",
+                                             "%.6g" % barre if nombre(barre) else "?")
+        if tp.get("raison"):
+            t_t += " (%s)" % tp["raison"]
+    p = m.get("pseudo_envoyee") if isinstance(m.get("pseudo_envoyee"), dict) else {}
+    k = m.get("k") if nombre(m.get("k")) else p.get("k")
+    c2 = p.get("controle_2") if isinstance(p.get("controle_2"), dict) else {}
+    s = p.get("sharpe_exige") if isinstance(p.get("sharpe_exige"), dict) else {}
+    te, sa = c2.get("tirages_exiges"), s.get("annualise")
+    if not (nombre(k) and nombre(te) and nombre(sa)):
+        e_j, t_j = INCONNU_PE, "k %r, tirages exigés %r, Sharpe exigé annualisé %r : grandeur absente" % (k, te, sa)
+    else:
+        exige = k / BARRE_DU_POINT_6 * FACTEUR_DES_TIRAGES_PRATICIEN
+        p6, p7 = te + 1 >= exige, sa <= SHARPE_EXIGE_MAXIMUM_PAR_AN
+        e_j = POSSIBLE if (p6 and p7) else EXCLU
+        t_j = "point 6 : tirages exigés + 1 = %s %s k ÷ 0,05 × 2 = %.1f (k %s) · point 7 : Sharpe exigé %.3f / an %s %s" % (
+            te + 1, "≥" if p6 else "<", exige, k, sa, "≤" if p7 else ">", SHARPE_EXIGE_MAXIMUM_PAR_AN)
+    if POSSIBLE == e_t == e_j:
+        e = POSSIBLE
+    elif EXCLU in (e_t, e_j):
+        e = EXCLU
+    else:
+        e = INCONNU_PE
+    return e, "%s : %s — TRI : %s — %s · JUGE : %s — %s" % (MARQUE_POSSIBLE, e, e_t, t_t, e_j, t_j)
 
 
 MARQUE_PSEUDO = "PSEUDO-ENVOYÉE (répétition à blanc, A-1486)"
@@ -2553,7 +2672,9 @@ def epreuves(racine):
 
     ① RÔLE — R-731 : chaque garde rougit quand on retire ce qu'elle garde. ② CONTEXTE D'APPEL — `main`, « --saboter ».
     ③ ENTRÉE — la racine (jamais écrite). ④ CONDITIONS D'ENTRÉE — environ 0,5 Go libre. ⑤ SORTIE — UNE valeur : 0
-    tout tient et tout sabotage mord · 1 sinon · 2 impossible. [rend: 1] ⑥ TRAITEMENT — une copie préparée
+    tout tient et tout sabotage mord · 1 sinon · 2 impossible. [rend: 1] ⑥ TRAITEMENT — X1 à X4 (A-1518, la ligne
+    POSSIBLE / EXCLU D'AVANCE : la vraie pseudo-envoyée de 50092219395, cinq témoins par les données, `mesurables_au_tri`,
+    trois sabotages du code), avant la copie ; une copie préparée
     (`preparer_le_monde`) ; P1 frontière lue, coupure ≤ frontière, pseudo-frontière avant la coupure ; P2 aucun CSV daté
     de la copie n'a de ligne dans les années d'examen (MESURÉ sur toute la copie, pas supposé) ; P3 le témoin des 20 ans
     de la copie est un PRÉFIXE EXACT, à l'octet, de celui de la racine ; P4 plus aucune opération au facteur non
@@ -2607,6 +2728,62 @@ def epreuves(racine):
             echecs.append(nom)
 
     try:
+        # X (A-1518, condition 6 du praticien, passe 5 du 17-12-2026) : la ligne POSSIBLE / EXCLU D'AVANCE. X1 la
+        # pseudo-envoyée RÉELLE de la mesure 50092219395 (k 1, tirages exigés 39, Sharpe exigé 0,595 / an, recopiés de
+        # /tmp/mesure3/SORTIE.txt) et le compte du tri de cette mesure (2 470 mesurables sur 3 150) → POSSIBLE ;
+        # X2 témoins par les données : Sharpe 1,6 → EXCLU · tirages exigés 38 → EXCLU · 0 mesurable → EXCLU · compte du
+        # tri absent → INCONNU, jamais POSSIBLE ; X3 `mesurables_au_tri` sur deux lignes fabriquées (l'une p70 vide) → 1 ;
+        # X4 SABOTAGES DU CODE (copie de ce fichier, une comparaison inversée, chargée à part) : chacun doit changer X1.
+        vraie = {"k": None, "pseudo_envoyee": {"k": 1, "controle_2": {"tirages_exiges": 39},
+                                               "sharpe_exige": {"annualise": 0.5954514555290888}},
+                 "tri_possible": {"N": 3150, "mesurables_aux_deux": 2470, "tirages_p70": 126000,
+                                  "p70_min_atteignable": 1.0 / 126001, "barre_1_sur_N": 1.0 / 3150, "raison": ""}}
+        attendre("X1 pseudo-envoyée réelle de 50092219395 → POSSIBLE", ligne_possible_ou_exclu(vraie)[0], POSSIBLE)
+        import copy as _copy
+
+        def variante(chemin, valeur):
+            """①une variante ②X2 ③chemin de clés, valeur ④— ⑤dictionnaire ⑥copie profonde ⑦— ⑧— ⑨— ⑩— ⑪rend.
+            [rend: 1] [sort: non]"""
+            v = _copy.deepcopy(vraie)
+            d = v
+            for c in chemin[:-1]:
+                d = d[c]
+            if valeur is KeyError:
+                del d[chemin[-1]]
+            else:
+                d[chemin[-1]] = valeur
+            return v
+        for nom, ch, val, att in (("X2a Sharpe exigé 1,6 / an", ("pseudo_envoyee", "sharpe_exige", "annualise"), 1.6, EXCLU),
+                                  ("X2b tirages exigés 38", ("pseudo_envoyee", "controle_2", "tirages_exiges"), 38, EXCLU),
+                                  ("X2c 0 version mesurable au tri", ("tri_possible", "mesurables_aux_deux"), 0, EXCLU),
+                                  ("X2d p70 atteignable = 1/N", ("tri_possible", "p70_min_atteignable"), 1.0 / 3150, EXCLU),
+                                  ("X2e compte du tri absent", ("tri_possible",), KeyError, INCONNU_PE)):
+            attendre(nom, ligne_possible_ou_exclu(variante(ch, val))[0], att)
+        T_x, CT_x = programmes_de(racine, "TRIER_LES_VARIANTES", "CONTRATS_DES_FICHIERS")
+        l_x = {c: "" for c in CT_x.RESULTATS_DES_VERSIONS}
+        l_x.update({"horizon": "10", "operations_70": "40", "gain_net_euros_70": "500.00", CT_x.COLONNE_P70: "0.5",
+                    CT_x.COLONNE_P_HASARD_70: "0.1", CT_x.COLONNE_TIRAGES_HASARD_70: "199"})
+        d_x = mesurables_au_tri(racine, [l_x, dict(l_x, **{CT_x.COLONNE_P70: ""})], 0.5)
+        attendre("X3 deux lignes, l'une à p70 vide → 1 mesurable, M 1 999", (d_x["mesurables_aux_deux"], d_x["tirages_p70"]),
+                 (1, 1999))
+        import importlib.util as _iux
+        src_x = open(os.path.abspath(__file__), encoding="utf-8").read()
+        for nom, avant, apres in (
+                ("X4a point 6 inversé", "p6, p7 = te + 1 >= exige,", "p6, p7 = te + 1 < exige,"),
+                ("X4b point 7 inversé", "sa <= SHARPE_EXIGE_MAXIMUM_PAR_AN\n", "sa > SHARPE_EXIGE_MAXIMUM_PAR_AN\n"),
+                ("X4c tri sans le compte des mesurables", "(nombre(n_m) and n_m >= 1 and ok_p)", "(nombre(n_m) and n_m < 1 and ok_p)")):
+            # le texte vit DANS `ligne_possible_ou_exclu` (avant `epreuves`, qui le recopie dans ce tuple) : la première
+            # occurrence est la sienne, et elle doit précéder `def epreuves(`
+            i_x = src_x.find(avant)
+            if not 0 <= i_x < src_x.find("\ndef epreuves("):
+                attendre(nom + " (sabotage posé dans la fonction)", i_x >= 0, True)
+                continue
+            f_x = os.path.join(base, "sabotage_x.py")
+            open(f_x, "w", encoding="utf-8").write(src_x.replace(avant, apres, 1))
+            sp = _iux.spec_from_file_location("sabotage_x", f_x)
+            mx = _iux.module_from_spec(sp)
+            sp.loader.exec_module(mx)
+            attendre(nom + " → X1 change", mx.ligne_possible_ou_exclu(vraie)[0] != POSSIBLE, True)
         copie = os.path.join(base, "copie")
         shutil.copytree(racine, copie, ignore=shutil.ignore_patterns(".git", "etudes", "__pycache__"))
         P, = programmes_de(racine, "PREPARER_LA_MOULINETTE_D_ESSAI")
@@ -3466,6 +3643,7 @@ def main(argv):
             m = mesures_du_juge(os.path.abspath(a[1]), resultats_assembles(os.path.abspath(a[1])), json.loads(a[2]),
                                 a[3], a[4])
             print("MESURES " + json.dumps(m, ensure_ascii=False, default=str))
+            print(ligne_possible_ou_exclu(m)[1])      # A-1518 : condition 6 du praticien
             # A-1486 (R-734) : une fonction du juge qui a refusé sur la pseudo-envoyée rend le code non nul
             refus = (m.get("pseudo_envoyee") or {}).get("refus") or []
             for x in refus:

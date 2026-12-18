@@ -22,15 +22,36 @@ LES ÉPREUVES, dans l'ordre :
   EC-SILENCE (secondes) — un monde où, sauf un jour, trop peu de valeurs sont permises pour une grappe de 15
     étiquettes : le compteur doit être non nul ET `mesurer_le_hasard` doit rendre INCONNU avec la raison dite. Rougit
     si la grappe est retirée en silence (sabotage iii) ou si la garde du contrôle 2 est supprimée (sabotage iv).
+  EC-MEMOIRE (secondes) — VRAIE LIGNE (R-732, la même : ACCOR entre au CAC 40 le 18-03-2024). La population est gardée
+    en mémoire par couple (départ, jours de la grappe). Quatre grappes réelles (cours de donnees/cours_maitre.csv) se
+    partagent les mêmes départs (signaux du 13, du 14 et du 15-03-2024 seulement) : A achète AIR LIQUIDE seule
+    (jours (0,)) ; B achète AIR LIQUIDE puis ACCOR la séance suivante (jours (0, 1)) ; C achète AIR LIQUIDE puis ACCOR
+    deux séances plus tard (jours (0, 2)) — C a le même k (2), le même nombre de jours (2) et la même taille (2) que B,
+    seuls ses JOURS diffèrent (reprise du superviseur R-759 du 17-12-2026, geste 2 : sans elle, aucune donnée ne
+    distingue « jours » de « k », de « len(jours) » ou de « n »). Règle d'achat fictive hors ACCOR : AIR LIQUIDE permise
+    aux signaux du 13 et du 14-03 ; ACCOR permise quand la séance d'achat est dans l'indice (vraie ligne : signal du
+    15-03, achat le 18-03). Populations : B au 14-03 [AIR LIQUIDE, ACCOR] mais C au 14-03 [AIR LIQUIDE] ; C au 13-03
+    [AIR LIQUIDE, ACCOR] mais B au 13-03 [AIR LIQUIDE]. PROPRIÉTÉ PAR ORACLE (geste 1 du superviseur) : à CHAQUE pioche
+    (`random.Random.sample`, observé), le départ p et les jours de la grappe piochée sont relevés dans le cadre
+    d'appel, et la population piochée doit être EXACTEMENT `actions_permises_au_depart(dispo, permis, cal, p, jours)`
+    recalculée à neuf depuis les données de l'épreuve. LIMITE (superviseur R-759 du 17-12-2026, CR-2) : l'oracle ne
+    voit qu'une clé fausse qui confond deux grappes PRÉSENTES dans les données, et seulement si la grappe à la plus
+    grande population est tirée la première ; d'où la grappe D, jours (0, 1, 2), tirée AVANT C : C et D finissent le
+    même jour, et au 14-03 D a [AIR LIQUIDE, ACCOR] quand C a [AIR LIQUIDE]. S'y ajoutent : au moins une pioche par
+    grappe, les quatre grappes placées, et une garde que les données discriminent encore (B/C et C/D diffèrent au
+    même départ). Les sabotages vi à ix doivent rougir PAR L'ORACLE SEUL (« sans_actions_permises=0 » et un écart
+    non nul), sinon l'oracle pourrait redevenir une décoration sans que rien ne le dise. Rougit si la clé se réduit au départ seul (sabotage v, IN-2 / MP-1 de Cowork, 17-12-2026), ou
+    devient (départ, k), (départ, nombre de jours) ou (départ, taille) (sabotages vi, vii, viii : les trois clés
+    fausses que le superviseur a trouvées vertes le 17-12-2026), ou (départ, dernier jour) (sabotage ix, CR-2).
   E1-COMPOSITION (minutes ; avec --seule=E1C) — la TAILLE du test au seuil 0,05 dans le monde à composition, formes en
     jetons illimités jusqu'à k = 15 : la part rejetée doit tomber dans [BORNE_BASSE ; BORNE_HAUTE], les bornes d'E1
     (tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py), sans aucun INCONNU.
-LES QUATRE SABOTAGES se jouent par remplacement de texte sur une COPIE de programmes/ (jamais sur le dépôt), chacun
+LES NEUF SABOTAGES se jouent par remplacement de texte sur une COPIE de programmes/ (jamais sur le dépôt), chacun
 relance l'épreuve qu'il vise et doit la faire rougir (code de sortie non nul, ligne ROUGE nommée).
 
 ① RÔLE — Prouver la réparation A1/A2 et que chaque propriété réparée est tenue par une épreuve qui rougit sans elle.
 ② CONTEXTE D'APPEL — à la main ; la nuit (sans option : les épreuves rapides et les sabotages) ; E1-COMPOSITION à part.
-③ ENTRÉE — `<racine>` du dépôt · `--seule=EC-PLACEMENT|EC-ATTEIGNABLE|EC-SILENCE|E1C` · `--sans-sabotage` ·
+③ ENTRÉE — `<racine>` du dépôt · `--seule=EC-PLACEMENT|EC-ATTEIGNABLE|EC-SILENCE|EC-MEMOIRE|E1C` · `--sans-sabotage` ·
   `--tranche <k> 5` (E1C sur la forme FORMES[k] ; prévu pour une famille « MotifPermis » de
   tests/LANCEMENT_DES_EPREUVES.json, NON INSCRITE le 17-12-2026 : la table est pleine, 98 épreuves longues au plus,
   `FABRIQUER_LE_CIRCUIT_PUBLIC.EPREUVES_AU_PLUS`) ·
@@ -42,8 +63,8 @@ relance l'épreuve qu'il vise et doit la faire rougir (code de sortie non nul, l
 ⑦ UNITÉ — Parts (fractions) ; euros pour 100 000 €.
 ⑧ POURQUOI — Superviseur R-759 du 17-12-2026, A3 ; R-731 (épreuves avec sabotages) ; R-732 (une vraie ligne) ;
   R-734 (un contrôle qui n'a pas pu tourner rend un code non nul).
-⑨ CE QUI CLOCHE — ① Monde gaussien, composition FICTIVE (35 valeurs fixes, 38 qui entrent et sortent par blocs) : seule
-  EC-ATTEIGNABLE porte une vraie ligne. ② E1-COMPOSITION à 300 stratégies : écart-type ≈ 0,013 autour de 0,05.
+⑨ CE QUI CLOCHE — ① Monde gaussien, composition FICTIVE (35 valeurs fixes, 38 qui entrent et sortent par blocs) : seules
+  EC-ATTEIGNABLE et EC-MEMOIRE portent une vraie ligne. ② E1-COMPOSITION à 300 stratégies : écart-type ≈ 0,013 autour de 0,05.
 ⑩ EFFET — Écrit sur la sortie standard ; crée et supprime des copies temporaires de programmes/.
 ⑪ TERMINAISON — Bornée ; aucun réseau ; les sous-processus des sabotages sont bornés à 600 s.
   [sort: non]
@@ -196,7 +217,7 @@ def principal(argv):
     opts = [a for a in argv if a.startswith("--")]
     if len(pos) != 1 or any(o not in ("--sans-sabotage", "--longue") and not o.startswith(("--seule=", "--cas="))
                             for o in opts):
-        print("usage : <racine> [--seule=EC-PLACEMENT|EC-ATTEIGNABLE|EC-SILENCE|E1C] [--sans-sabotage] [--longue] "
+        print("usage : <racine> [--seule=EC-PLACEMENT|EC-ATTEIGNABLE|EC-SILENCE|EC-MEMOIRE|E1C] [--sans-sabotage] [--longue] "
               "[--cas=<forme>]")
         return 2
     racine = os.path.abspath(pos[0])
@@ -295,6 +316,103 @@ def principal(argv):
         dire((r.get(case) or 0) > 0 and m["valeur"] is None and "faute d'actions permises" in m["raison"]
              and m["cases"].get(case) == r.get(case),
              "EC-SILENCE : %s=%s, mesure=%s, raison=%r" % (case, r.get(case), m["valeur"], m["raison"][:90]))
+    # ───────────── EC-MEMOIRE (vraie ligne, R-732 ; IN-2 / MP-1 de Cowork, 17-12-2026)
+    if a_jouer("EC-MEMOIRE"):
+        print("== EC-MEMOIRE — quatre grappes au même départ, jours différents : chacune sa population (oracle)",
+              flush=True)
+        debut = None
+        with open(os.path.join(racine, "donnees", "sources_indice", "PASSAGES_DANS_LE_CAC40.csv"), encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row["libelle_bnains"] == "ACCOR" and row["premiere_seance"] == "2024-03-18":
+                    debut = row["premiere_seance"]
+        if debut is None:
+            print("ROUGE EC-MEMOIRE : la vraie ligne ACCOR 2024-03-18 est absente du fichier des passages")
+            return 2
+        cours = {"AIR LIQUIDE": [], "ACCOR": []}
+        with open(os.path.join(racine, "donnees", "cours_maitre.csv"), encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                if row["valeur"] in cours and "2024-02-01" <= row["date"] <= "2024-04-30":
+                    cours[row["valeur"]].append({"date": row["date"]})
+        for v in cours:
+            cours[v].sort(key=lambda s: s["date"])
+        if [s["date"] for s in cours["ACCOR"]] != [s["date"] for s in cours["AIR LIQUIDE"]]:
+            print("ROUGE EC-MEMOIRE : calendriers ACCOR et AIR LIQUIDE différents sur la fenêtre")
+            return 2
+        cal = [s["date"] for s in cours["ACCOR"]]
+        rg = {d: i for i, d in enumerate(cal)}
+
+        def entree(v, j):
+            """Achat à la séance j, sortie 3 séances plus tard ; net fictif. [rend: 1] [sort: non]"""
+            if j + 3 >= len(cal):
+                return None
+            return {"net": 100.0, "date_sortie": cal[j + 3], "motif": "HORIZON"}
+        # achats permis (la règle d'achat, fictive hors ACCOR) : signaux du 13, du 14 et du 15-03 seulement (les trois
+        # départs) ; AIR LIQUIDE aux signaux du 13 et du 14-03 ; ACCOR seulement quand la séance d'achat est dans
+        # l'indice (vraie ligne : à partir du 18-03-2024, donc au signal du 15-03). Populations (départ → valeurs) :
+        # A : 13 [AL] · 14 [AL] · 15 [ACCOR] ; B (0,1) : 13 [AL] · 14 [AL, ACCOR] · 15 [ACCOR] ;
+        # C (0,2) : 13 [AL, ACCOR] · 14 [AL] · 15 [ACCOR] — B n'est plaçable qu'au 14, C qu'au 13
+        par_date = {}
+        for d in ("2024-03-13", "2024-03-14", "2024-03-15"):
+            for v in ("AIR LIQUIDE", "ACCOR"):
+                j = rg[d] + 1
+                if (v == "AIR LIQUIDE" and d in ("2024-03-13", "2024-03-14")) or (v == "ACCOR" and cal[j] >= debut):
+                    par_date.setdefault(d, []).append((v, j))
+        ops = []
+        # D est tirée AVANT C (superviseur R-759 du 17-12-2026, CR-2) : quand D passe après C, la clé fausse
+        # (p, jours[-1]) sert à D la population de C sans qu'elle diffère — l'écart ne se verrait pas
+        for v, d in (("AIR LIQUIDE", "2024-02-05"),                                 # grappe A, jours (0,)
+                     ("AIR LIQUIDE", "2024-02-12"), ("AIR LIQUIDE", "2024-02-13"),
+                     ("ACCOR", "2024-02-14"),                                      # grappe D, jours (0, 1, 2)
+                     ("AIR LIQUIDE", "2024-03-04"), ("ACCOR", "2024-03-06"),       # grappe C, jours (0, 2)
+                     ("AIR LIQUIDE", "2024-04-02"), ("ACCOR", "2024-04-03")):      # grappe B, jours (0, 1)
+            o = entree(v, rg[d] + 1)
+            o.update({"date_signal": d, "valeur": v})
+            ops.append(o)
+        types_du_jour = {d: "CALME" for d in cal}
+        par_type = {"CALME": [a for d in sorted(par_date) for a in par_date[d]]}
+        # l'ORACLE, bâti depuis les données de l'épreuve et non lu dans le module : `dispo` = l'ordre des cours passés,
+        # `permis` = (valeur, date de signal) → séance d'achat, comme le bâtit `_tirer_le_motif_decale`
+        dispo_o = list(cours)
+        permis_o = {(v, d): j for d, achats in par_date.items() for v, j in achats}
+        vues, ecarts, hors_cadre = {}, [], []
+
+        class Relevant(J.random.Random):
+            """Le générateur du tirage : à chaque pioche, relève (jours, population) et la confronte à l'oracle.
+
+            Le départ `p` et la grappe `gr` sont lus dans le cadre de l'appelant (`_tirer_le_motif_decale`) : ce sont
+            les arguments que la population DEVRAIT refléter, quelle que soit la clé de mémoire. [rend: 1] [sort: non]
+            """
+            def sample(self, population, k, **kw):
+                cadre = sys._getframe(1)
+                if cadre.f_code.co_name != "_tirer_le_motif_decale" or "p" not in cadre.f_locals \
+                        or "gr" not in cadre.f_locals:
+                    hors_cadre.append(cadre.f_code.co_name)
+                else:
+                    p, jours = cadre.f_locals["p"], cadre.f_locals["gr"]["jours"]
+                    attendu = J.actions_permises_au_depart(dispo_o, permis_o, cal, p, jours)
+                    vues.setdefault(jours, set()).add(tuple(population))
+                    if list(population) != attendu:
+                        ecarts.append((cal[p], jours, list(population), attendu))
+                return super().sample(population, k, **kw)
+        vrai_random = J.random
+        J.random = _types.SimpleNamespace(Random=Relevant)
+        try:
+            r = J._tirer_le_motif_decale(ops, cours, list(cours), par_date, par_type, types_du_jour, entree, 49, 9)
+        finally:
+            J.random = vrai_random
+        # garde des données : B et C doivent différer au même départ, sinon l'épreuve ne distinguerait plus les clés
+        # (paires B/C et C/D : C et D finissent le même jour au même départ, ce qui démasque la clé (p, jours[-1]))
+        pop = lambda d, j: J.actions_permises_au_depart(dispo_o, permis_o, cal, rg[d], j)
+        discrimine = (any(pop(d, (0, 1)) != pop(d, (0, 2)) for d in par_date)
+                      and any(pop(d, (0, 2)) != pop(d, (0, 1, 2)) for d in par_date))
+        pioches = {j: len(vues.get(j, ())) for j in ((0,), (0, 1), (0, 2), (0, 1, 2))}
+        dire(r["grappes"] == 4 and r["sans_actions_permises"] == 0 and not ecarts and not hors_cadre and discrimine
+             and all(pioches.values()),
+             "EC-MEMOIRE : grappes=%s sans_actions_permises=%s écarts à l'oracle=%d%s hors_cadre=%s discrimine=%s "
+             "populations piochées par jours=%s" % (
+                 r["grappes"], r["sans_actions_permises"], len(ecarts),
+                 (" (premier : départ %s jours %s piochée %s attendue %s)" % ecarts[0]) if ecarts else "",
+                 hors_cadre[:3], discrimine, {j: sorted(vues.get(j, ())) for j in pioches}))
     # ───────────── E1-COMPOSITION (long)
     if a_jouer("E1C"):
         sys.path.insert(0, os.path.join(racine, "tests"))
@@ -323,16 +441,24 @@ def principal(argv):
             dire(part is not None and E1.BORNE_BASSE <= part <= E1.BORNE_HAUTE and not inconnus,
                  "E1C %-15s rejet@0,05=%s n=%d inconnus=%s" % (forme, "—" if part is None else "%.3f" % part, n,
                                                                inconnus))
-    # ───────────── LES QUATRE SABOTAGES (sur une copie)
+    # ───────────── LES NEUF SABOTAGES (sur une copie)
     if saboter:
         print("== SABOTAGES — chacun doit faire rougir l'épreuve qu'il vise", flush=True)
         for nom, fichier, avant, apres, visee in SABOTAGES:
             code, rouges_s = _saboter_une_copie(racine, fichier, avant, apres, visee)
-            dire(code == 1 and rouges_s, "SABOTAGE %s MORD sur %s : code %s, %s" % (
-                nom, visee, code, (rouges_s or ["aucun rouge"])[0][:100]))
+            # (vi)-(ix) doivent rougir PAR L'ORACLE SEUL (superviseur R-759 du 17-12-2026, CS-1) : sinon l'oracle
+            # redeviendrait une décoration sans que rien ne le dise
+            ligne = (rouges_s or [""])[0]
+            par_l_oracle = (nom.split()[0] not in ORACLE_SEUL
+                            or ("sans_actions_permises=0 " in ligne and "écarts à l'oracle=0 " not in ligne
+                                and "écarts à l'oracle=" in ligne))
+            dire(code == 1 and rouges_s and par_l_oracle, "SABOTAGE %s MORD sur %s%s : code %s, %s" % (
+                nom, visee, " (par l'oracle seul)" if nom.split()[0] in ORACLE_SEUL else "", code,
+                (rouges_s or ["aucun rouge"])[0][:100]))
     return 1 if rouges else 0
 
 
+ORACLE_SEUL = ("(vi)", "(vii)", "(viii)", "(ix)")   # sabotages qui ne doivent rougir que par l'écart à l'oracle
 SABOTAGES = [
     ("(i) retour à tout l'univers", "MODULE_JUGEMENT.py",
      'deja_u[cle_u] = actions_permises_au_depart(dispo, permis, cal, p, gr["jours"])',
@@ -344,6 +470,19 @@ SABOTAGES = [
      'sans_actions_permises += gr["n"]', "pass", "EC-SILENCE"),
     ("(iv) garde du contrôle 2 supprimée", "MODULE_CONTROLE_2_DU_HASARD.py",
      "if rendu.get(CT.CASE_SANS_ACTIONS_PERMISES):", "if False:", "EC-SILENCE"),
+    ("(v) mémoire de la population par départ seul (IN-2)", "MODULE_JUGEMENT.py",
+     'cle_u = (p, gr["jours"])', "cle_u = p", "EC-MEMOIRE"),
+    # (vi)-(viii) : les trois clés fausses trouvées VERTES par le superviseur R-759 du 17-12-2026 (rapport
+    # echanges/RAPPORT_SUPERVISEUR_CONSTAT_2026-12-17.md) — chacune doit faire rougir EC-MEMOIRE
+    ("(vi) mémoire par (départ, k)", "MODULE_JUGEMENT.py",
+     'cle_u = (p, gr["jours"])', 'cle_u = (p, gr["k"])', "EC-MEMOIRE"),
+    ("(vii) mémoire par (départ, nombre de jours)", "MODULE_JUGEMENT.py",
+     'cle_u = (p, gr["jours"])', 'cle_u = (p, len(gr["jours"]))', "EC-MEMOIRE"),
+    ("(viii) mémoire par (départ, taille de la grappe)", "MODULE_JUGEMENT.py",
+     'cle_u = (p, gr["jours"])', 'cle_u = (p, gr["n"])', "EC-MEMOIRE"),
+    # (ix) : la clé fausse que le relecteur (CR-2) et le superviseur R-759 du 17-12-2026 ont trouvée VERTE
+    ("(ix) mémoire par (départ, dernier jour)", "MODULE_JUGEMENT.py",
+     'cle_u = (p, gr["jours"])', 'cle_u = (p, gr["jours"][-1])', "EC-MEMOIRE"),
 ]
 
 

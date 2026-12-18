@@ -1313,12 +1313,67 @@ def e11(M, racine):
         shutil.rmtree(d, ignore_errors=True)
 
 
+# LA VRAIE LIGNE D'E12 (R-732) : la version RAB-IND-001-RETEST-E01-0897, recopiée TELLE QUELLE du bloc de tranche de
+# RepABT13 (passage GitHub 50079280237, tranches de la mesure 50092219395 ; lue le 17-12-2026 par un programme hors
+# dépôt qui décode les blocs « BLOC DE TRANCHE ») : l'une des 21 versions à p70 VIDE, gain des 70 % positif et zéro type
+# de marché perdant que l'économètre (passe 5 des experts, 17-12-2026) a trouvées rangées sous « p70 < 1/N ».
+LIGNE_REELLE_E12 = json.loads('{"aplatissement_70": "7.9131777706153503", "asymetrie_70": "0.058456862019471811", "bareme": "REEL", "cours_joues": "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Jeu_10-12-2026_17h47.csv", "embargo_seances": "21", "empreinte_de_la_fiche": "1d6982a91b76ed86", "empreinte_des_cours": "5aba94e9f07739dc", "empreinte_des_reglages": "30a31d63700b8b1b", "empreinte_du_bareme": "bde438d9b95e6d8d", "essai": "E01", "fin_ecrite_dans_la_fiche": "2018-05-11", "frontiere_70_30": "2012-11-02", "gain_net_euros": "352846.63", "gain_net_euros_70": "287574.59", "gain_net_euros_70_apres_coup_BAISSE_AGITEE": "0.00", "gain_net_euros_70_apres_coup_BAISSE_CALME": "-174839.14", "gain_net_euros_70_apres_coup_HAUSSE_AGITEE": "3654.46", "gain_net_euros_70_apres_coup_HAUSSE_CALME": "458759.28", "gain_net_euros_70_apres_coup_INCONNU": "0.00", "gain_net_euros_70_jour_meme_BAISSE_AGITEE": "0.00", "gain_net_euros_70_jour_meme_BAISSE_CALME": "0.00", "gain_net_euros_70_jour_meme_HAUSSE_AGITEE": "0.00", "gain_net_euros_70_jour_meme_HAUSSE_CALME": "287574.59", "gain_net_euros_70_jour_meme_INCONNU": "0.00", "gain_net_euros_a_part_fin_des_donnees": "-372326.46", "horizon": "aucune", "id_version": "RAB-IND-001-RETEST-E01-0897", "operations": "268", "operations_70": "268", "operations_70_apres_coup_BAISSE_AGITEE": "0", "operations_70_apres_coup_BAISSE_CALME": "24", "operations_70_apres_coup_HAUSSE_AGITEE": "1", "operations_70_apres_coup_HAUSSE_CALME": "243", "operations_70_apres_coup_INCONNU": "0", "operations_70_au_dela_de_l_alerte": "77", "operations_70_jour_meme_BAISSE_AGITEE": "0", "operations_70_jour_meme_BAISSE_CALME": "0", "operations_70_jour_meme_HAUSSE_AGITEE": "0", "operations_70_jour_meme_HAUSSE_CALME": "268", "operations_70_jour_meme_INCONNU": "0", "operations_70_retirees_par_la_purge": "0", "operations_a_part_fin_des_donnees": "9", "p70": "", "p_action_au_hasard_70": "0.385", "p_hasard_70": "", "p_revente_au_hasard_70": "0.075", "periode_debut": "2000-01-03", "periode_fin": "2012-08-22", "placements_log10_hasard_70": "", "raison_e4_2_70": "p70 : période de 3230 jours pour des blocs de 2991 jours : moins de 5 blocs, le calcul n\'a pas de sens ; hasard : 49949 opération(s) dans une grappe non placée faute d\'actions permises : en 1000 essais, aucun tirage d\'actions toutes permises (dans l\'indice) aux jours de leu", "raison_effet_70": "", "raison_origine_du_gain_70": "", "reussite_pourcents_exacte": "96.641791", "reussite_pourcents_exacte_70": "96.641791", "seances_de_la_courbe_70": "3260", "sharpe_par_seance_70": "0.0019322639720382464", "sl": "sans stop", "strategie": "RAB-IND-001-RETEST", "tirages_action_au_hasard_70": "199", "tirages_hasard_70": "", "tirages_revente_au_hasard_70": "199", "tp": "0.03", "types_de_marche_figes": "TYPES DE MARCHÉ FIGÉS : donnees/types_de_marche/TYPES_DE_MARCHE_FIGES_REPETITION_A_BLANC.csv @ e4ca113b81d1d973", "types_perdants_70": "0", "univers": "COMPOSITION DU JOUR", "versions_dans_l_essai": "3150"}')
+
+
+def e12(M, racine):
+    """E12 — CONDITION 4 DE L'ÉCONOMÈTRE (passe 5 des experts, 17-12-2026 ; A-1518) : une moitié d'E4-2 NON MESURÉE se
+    compte sous la barre « non mesurable », jamais sous la barre chiffrée qu'elle n'a pas affrontée.
+    ① RÔLE — Éprouver la barre notée par `TRIER_LES_VARIANTES.passe_le_critere`. ② CONTEXTE D'APPEL — `main`
+    (« --seule=E12 » pour un sabotage). ③ ENTRÉE — M (modules), racine. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — Aucune
+    valeur. [rend: 0] ⑥ TRAITEMENT — E12a la VRAIE ligne (LIGNE_REELLE_E12, p70 vide, gain > 0, 0 type perdant) sous
+    N = 3 150 et la largeur 0,5 de la mesure → ne passe pas, non mesurable, barre « non mesurable » · E12b témoin : la
+    même ligne, p70 0,03 (mesurée, ≥ 1/N) → barre « p70 < 1/N » · E12c p70 sous 1/N, jour au hasard vide → barre
+    « filtre large », INCHANGÉE · E12d témoin : jour au hasard mesuré 0,6 ≥ largeur → « filtre large » ·
+    E12e gain négatif ET p70 vide → « gain (critère du tri) » : la première barre qui écarte reste.
+    ⑦ UNITÉ — probabilités, euros. ⑧ POURQUOI — Économètre, passe 5 : « 21 p70 vide […] rangées sous une barre chiffrée
+    qu'elles n'ont jamais affrontée » ; « épreuve sabotée qui rougit au retour en arrière » (sabotages E12 de SABOTAGES).
+    ⑨ CE QUI CLOCHE — Les non-mesurables des barres E4-3, gain et filtre large restent comptées sous ces barres (ordre
+    du jugement, « cela se défend » selon le même expert pour E4-3 et le gain ; pour le filtre large, S-BEB27 des
+    propriétés de la chaîne attend « toutes écartées au filtre large » sous DÉL-D38 : à trancher à part, A-1518). ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    T, CT = M["T"], M["CT"]
+    cond = [("gain_net_euros_70", ">", 0.0)]
+    b = {"N": 3150, "largeur": 0.5}
+
+    def barre_de(ligne):
+        """①la barre notée ②E12 ③ligne ④— ⑤(passe, non mesurable, barre) ⑥passe_le_critere ⑦— ⑧— ⑨— ⑩— ⑪rend.
+        [rend: 1] [sort: non]"""
+        barre = []
+        passe, nm, _ = T.passe_le_critere(ligne, cond, b, barre)
+        return passe, nm, barre
+    reel = dict(LIGNE_REELLE_E12)
+    obtenu = barre_de(reel)
+    ok("E12a vraie ligne RAB-IND-001-RETEST-E01-0897 (p70 vide) → barre « non mesurable »",
+       obtenu == (False, True, [T.BARRE_NON_MESURABLE]), repr(obtenu))
+    obtenu = barre_de(dict(reel, p70="0.03"))
+    ok("E12b témoin : la même ligne, p70 0,03 mesurée → barre « p70 < 1/N »",
+       obtenu == (False, True, [T.BARRE_P70]), repr(obtenu))
+    obtenu = barre_de(_ligne_tri(CT, p70="0.0001", p_hasard_70="", tirages_hasard_70="", versions_dans_l_essai="3150"))
+    ok("E12c p70 sous 1/N, jour au hasard vide → barre « filtre large », INCHANGÉE (S-BEB27 l'attend ; ⑨)",
+       obtenu == (False, True, [T.BARRE_FILTRE_LARGE]), repr(obtenu))
+    obtenu = barre_de(_ligne_tri(CT, p70="0.0001", p_hasard_70="0.6", versions_dans_l_essai="3150"))
+    ok("E12d témoin : jour au hasard mesuré 0,6 ≥ largeur → barre « filtre large »",
+       obtenu == (False, False, [T.BARRE_FILTRE_LARGE]), repr(obtenu))
+    obtenu = barre_de(dict(reel, gain_net_euros_70="-10.00"))
+    ok("E12e gain négatif et p70 vide → la première barre, « gain (critère du tri) », reste",
+       obtenu == (False, True, [T.BARRE_GAIN]), repr(obtenu))
+
+
 EPREUVES = {"E1": e1, "E2": e2, "E3": e3, "E4": e4, "E5": e5, "E6": e6, "E7": e7, "E8": e8, "E9": e9, "E10": e10,
-            "M1": m1, "E11": e11, "P1": p1, "P2": p2, "P3": p3, "P4": p4, "P5": p5, "P6": p6, "P7": p7, "P8": p8, "P9": p9}
+            "M1": m1, "E11": e11, "P1": p1, "P2": p2, "P3": p3, "P4": p4, "P5": p5, "P6": p6, "P7": p7, "P8": p8, "P9": p9,
+            "E12": e12}
 
 # LES SABOTAGES (superviseur §5) : (épreuve, fichier, texte exact, remplacement, nom). Chacun doit faire rougir
 # son épreuve, sur une copie.
 SABOTAGES = [
+    # CONDITION 4 DE L'ÉCONOMÈTRE (A-1518) : le retour en arrière, moitié par moitié, doit faire rougir E12
+    ("E12", "programmes/TRIER_LES_VARIANTES.py",
+     "        _premiere_barre(barre, BARRE_NON_MESURABLE)\n    elif _C2.juger_la_barre(p70",
+     "    elif _C2.juger_la_barre(p70", "p70 vide de nouveau rangée sous « p70 < 1/N »"),
     ("E1", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", 'return ("PASSE" if p < seuil else "BLOQUE"), ""',
      'return ("PASSE" if p <= seuil else "BLOQUE"), ""', "< devient <= dans juger_la_barre"),
     ("E1", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", '    if rendu["operations_sans_achat_termine"]:\n        return fin(',
