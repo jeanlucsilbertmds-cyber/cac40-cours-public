@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ProprietesBout
+pointe=dabc204f8d8e721bba2caebea9cf767d4fde4e62
