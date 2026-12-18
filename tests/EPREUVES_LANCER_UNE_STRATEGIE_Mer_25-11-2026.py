@@ -160,6 +160,11 @@ if any(c["date"] < "2024-01-01" for c in cours):
 somme = sum(float(c["cloture"]) for c in cours)
 jouees = [dict(l, gain=round(somme * float(l["tp"]) / 1000, 2)) for l in decouper(lire(comb), k, n)]
 ecrire(sortie, jouees)
+# LA PARTIE DE RÉGLAGE JOUÉE, comme le vrai JOUER depuis le 18-12-2026 (relue par l'étape ④ de l'enchaîneur ; ligne au
+# CONTRAT, R-708) ; le fichier SANS_PARTIE_JOUER dans la copie la fait omettre (l'étape ④ doit alors refuser)
+if not os.path.exists("SANS_PARTIE_JOUER"):
+    import CONTRATS_DES_FICHIERS as C
+    print("%s%s,%s" % (C.LIGNE_DE_LA_PARTIE_JOUEE, max(c["date"] for c in cours), max(c["date"] for c in cours)))
 # LES SÉRIES À CÔTÉ DE LA TRANCHE, comme le vrai JOUER hors essai déclaré (lot SERIESK) : une ligne par version, au nom
 # et à l'en-tête du CONTRAT ; le fichier SANS_SERIES_JOUER_<k> dans la copie les fait omettre (épreuve de DECOUPER).
 if not os.path.exists("SANS_SERIES_JOUER_%d" % k):

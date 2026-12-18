@@ -63,6 +63,12 @@ LES CAS
      LISTE DE NOMS (« AC,AI ») est refusée PAR RÈGLE avant le préenregistrement (REFUS_UNIVERS_LISTE_DE_NOMS) ; la
      garde M de la composition du jour (remplacée ici par un refus) refuse AVANT le préenregistrement (cause 8 du test
      d'arrivée : elle tombait après) ; la même fiche en composition du jour, sans refus, atteint le préenregistrement.
+  P18 (décision de Jean-Luc du 18-12-2026 à 16h30, « 1 » : A-1100 appliquée à la porte) : la porte recule la fin des
+     achats de « délai + 1 » séances avant la fin des années d'examen (`fin_des_achats_reculee`, qui APPELLE
+     `JOUER_LES_VERSIONS.fin_utilisable`, `recul_en_seances`, `recul_maximum`) : le dernier achat possible et sa vente
+     à l'horizon restent dans l'examen (0 séance hors examen) ; l'opération n°1979 du test d'arrivée (2023-12-29 →
+     2024-01-04) compte TOUJOURS 1 séance hors examen (la garde n'est pas affaiblie). Sabotage S21 : sans le recul, le
+     dernier achat tombe hors examen et P18 rougit. P9 vérifie en plus, sur les VRAIES données, la période reculée.
   P17 A-1504 ⑦ (superviseur R-759 du 17-12-2026 sur TM-1, « RUSTINE, À REPRENDRE ») : un achat possible dont les
      frais ne se chiffrent pas (`frais_du_jeu_avant_le_regard` qui refuse) est refusé AVANT le préenregistrement :
      raison `preparation_du_jeu`, regard intact ; sabotage S20 (contrôle retiré → préenregistré). P9 joue le VRAI
@@ -437,7 +443,11 @@ def p9(racine):
         lignes = list(mod_pos._lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF"))
         mod_pos._CACHE[cle_ttf] = [r for r in lignes if not (r["annee"] == "2024" and r["mnemonique"] in ("EDEN", "TEP"))]
         try:
-            return vrai_controle(cours, univ, lecture, periode, mod_pos)
+            # LA PÉRIODE D'EXAMEN ENTIÈRE (2023-12-29), pas la période reculée que la porte passe depuis le 18-12-2026
+            # (décision de Jean-Luc à 16h30, A-1100) : sur elle, l'achat du 2024-01-02 n'existe plus (case
+            # « recule_sabote » ci-dessous) ; ici, le contrôle doit encore mordre sur un achat 2024
+            vus["recule_sabote"] = vrai_controle(cours, univ, lecture, periode, mod_pos)
+            return vrai_controle(cours, univ, lecture, tuple(d.isoformat() for d in EXAMEN_2018_2023), mod_pos)
         finally:
             mod_pos._CACHE[cle_ttf] = lignes
     for cle, maitre, frais in (("vingt", False, sans_frais), ("vingt_frais", False, None),
@@ -456,11 +466,14 @@ def p9(racine):
     attendu_s = JF.MOTIF_FRAIS_AVANT_LE_REGARD % "EDEN en 2024 ; TEP en 2024"
     ok = (v[0] is not None and v[0]["couverture"]["seances_d_examen_lues"] == 1336
           and vf[0] is not None and vf[1] == "" and vf[0]["couverture"] == v[0]["couverture"]
-          and vs[0] is None and vs[1] == attendu_s
+          and vs[0] is None and vs[1] == attendu_s and vus.get("recule_sabote") == ""
+          and v[0]["periode"][1] < "2023-12-29" and v[0]["annees_d_examen"] == ("2018-10-15", "2023-12-29")
           and m[0] is None and "la fiche commence le 2018-10-15, les cours lus le 2024-01-02" in m[1])
-    return ok, "20 ans %r %r · frais réels %r %r · absence sabotée %r · maître %r" % (
-        None if v[0] is None else v[0]["couverture"], v[1][:100], vf[0] is not None, vf[1][:110], vs[1][:110],
-        m[1][:160])
+    return ok, ("20 ans %r %r · période des signaux %r (%s) · frais réels %r %r · absence sabotée %r · même absence sur "
+                "la période reculée %r · maître %r") % (
+        None if v[0] is None else v[0]["couverture"], v[1][:100], None if v[0] is None else v[0]["periode"],
+        None if v[0] is None else v[0]["recul_des_achats"], vf[0] is not None, vf[1][:110], vs[1][:110],
+        vus.get("recule_sabote"), m[1][:160])
 
 
 def p10(racine):
@@ -690,9 +703,43 @@ def p15(racine):
         [n[:40] for n in vus.get("avant", ["(rien levé)"])], [n[:40] for n in vus.get("pendant", ["(rien levé)"])])
 
 
+def p18(racine):
+    """P18 — LA FIN DES ACHATS RECULÉE (décision de Jean-Luc du 18-12-2026 à 16h30, « 1 », A-1100 appliquée à la
+    porte) : un achat le dernier jour d'examen n'est plus possible, la vente à l'horizon reste dans les années
+    d'examen, et la garde `_seances_hors_examen` compte TOUJOURS une vente hors examen. Cas réel : l'opération n°1979
+    d'ARRIVEE-TEMOIN-FORT-E01-0001 (2023-12-29 → 2024-01-04) du test d'arrivée du 18-12-2026. [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    f = dict(_vraie_fiche(racine), origine=MARQUE)     # IND-001-RETEST : horizon 20 séances
+    ch = _chaine(maitre=False)
+    try:
+        _lus, rempl = _lecteurs_remplaces(JF, ch)
+        with _remplacer(*rempl):
+            prep, rp = JF._preparer_le_jeu(racine, f, EXAMEN_2018_2023)
+    finally:
+        shutil.rmtree(ch, ignore_errors=True)
+    if prep is None:
+        return False, "préparation refusée : %r" % rp[:200]
+    jours = _jours_ouvres(dt.date(2000, 1, 3), dt.date(2026, 11, 11))     # les séances des cours remplacés
+    examen = [d for d in jours if "2018-10-15" <= d <= "2023-12-29"]
+    h, fin = prep["h"], prep["periode"][1]
+    # le signal le plus tardif possible : la fin des achats ; l'achat à la séance suivante (R-601), la vente au plus
+    # tard `h` séances après l'achat
+    i = jours.index(fin)
+    achat, vente = jours[i + 1], jours[i + 1 + h]
+    decl = {"periode_conception": "2000-01-03..2018-10-14", "regard_sans_decision": ""}
+    n_dedans, r1 = JF._seances_hors_examen([{"date_entree": achat, "date_sortie": vente}], decl, examen, ["aucune"])
+    n_1979, r2 = JF._seances_hors_examen([{"date_entree": "2023-12-29", "date_sortie": "2024-01-04"}], decl, examen,
+                                         ["aucune"])
+    ok = (prep["annees_d_examen"] == ("2018-10-15", "2023-12-29") and fin < "2023-12-29"
+          and achat < "2023-12-29" and vente <= "2023-12-29" and n_dedans == 0 and n_1979 == 1)
+    return ok, ("fin des achats %s (%s) · dernier achat %s, vente à l'horizon %d au plus tard %s → hors examen %r · "
+                "l'opération n°1979 2023-12-29 → 2024-01-04 → hors examen %r (garde intacte) %s%s"
+                % (fin, prep["recul_des_achats"][:90], achat, h, vente, n_dedans, n_1979, r1, r2))
+
+
 CAS = (("P1", p1), ("P2", p2), ("P3", p3), ("P4", p4), ("P5", p5), ("P6", p6), ("P7", p7), ("P8", p8),
        ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13), ("P14", p14),
-       ("P15", p15), ("P16", p16), ("P17", p17))
+       ("P15", p15), ("P16", p16), ("P17", p17), ("P18", p18))
 LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai commun de 120 s
 
 J1 = "programmes/JUGER_UNE_FICHE.py"
@@ -745,6 +792,11 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
     # données) n'est pas visé : la copie des sabotages n'emporte pas donnees/sources_indice/ (mesuré le 17-12-2026)
     ("S20_frais_apres_le_regard", J1, '    if r_frais:\n        return None, r_frais\n',
      '    if False:\n        return None, r_frais\n', "P17"),
+    # décision de Jean-Luc du 18-12-2026 à 16h30 (A-1100 appliquée à la porte) : sans le recul, un achat du dernier
+    # jour d'examen revend après, et la garde `_seances_hors_examen` le compte (le blocage revient) → P18 rougit
+    ("S21_fin_des_achats_non_reculee", J1,
+     '        periode_jouee, r_recul = fin_des_achats_reculee(cours, univ, periode, reglages["h"])\n',
+     '        periode_jouee, r_recul = periode, ""\n', "P18"),
     # superviseur R-759 du 10-12-2026 sur 4b7de7e17, point 2 : l'inscription remise hors du filet (b) ; la note d'issue
     # retirée (c) ; le préenregistrement sans sa note d'incertitude (c)
     ("S16_inscription_hors_du_filet", J1,

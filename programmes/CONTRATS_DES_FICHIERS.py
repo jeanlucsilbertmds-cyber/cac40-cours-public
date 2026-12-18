@@ -1313,6 +1313,13 @@ COLONNE_DU_STATUT_D_ESSAI = "statut_d_essai"
 # `JUGE_DES_STRATEGIES.lecture_permise_pour_regler`), joue la fiche jusqu'à la fin donnée et NE JUGE PAS (`juger` n'est
 # pas appelé) : aucune séance de la bande ni des 30 % n'est lue, rien des 30 % n'est affiché.
 OPTION_DE_LA_PARTIE_DE_REGLAGE = "--partie-de-reglage="
+# LA PARTIE DE RÉGLAGE JOUÉE, DITE PAR JOUER POUR L'ÉTAPE ④ (avis d'expert du 18-12-2026, cas (b) : l'étape ④ de
+# ENCHAINER_LA_MOULINETTE lançait le juge sur les 20 ans sans reçu → RegardNonInscrit pour toute fiche qui couvre les
+# années d'examen) : JOUER écrit UNE ligne « <préfixe><dernière séance lue>,<fin de la période jouée> » — les deux bornes
+# qu'il passe lui-même au juge par OPTION_DE_LA_PARTIE_DE_REGLAGE — et l'étape ④ la relit dans la sortie de la tranche 0
+# pour passer au juge EXACTEMENT les mêmes bornes (R-708 : une seule source, jamais recalculées ailleurs). Une borne
+# fausse est sans danger : le juge refuse toute lecture hors des 70 % moins la bande (`lecture_permise_pour_regler`).
+LIGNE_DE_LA_PARTIE_JOUEE = "PARTIE DE RÉGLAGE JOUÉE (pour l'étape ④) : "
 
 # LES FICHIERS DE COURS QUI PORTENT LES SOCIÉTÉS SORTIES DE L'INDICE (14-11-2026, QE2 tour 2, superviseur R-759 ①) : pour
 # eux, le lecteur unique attend chaque société sortie à chaque séance de sa présence dans l'indice, même sans aucune barre

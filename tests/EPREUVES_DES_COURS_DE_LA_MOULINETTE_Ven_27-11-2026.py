@@ -399,8 +399,9 @@ SABOTAGES = [
      '"--tranche=%s/%s" % (k, n),\n', False),
     ("SA9", "assembler sans --cours=", ENCH, "*[os.path.join(ch, t[e][0]) for e in noms], *options_de_cours(ch)):",
      "*[os.path.join(ch, t[e][0]) for e in noms]):", False),
-    ("SA10", "juge sans --cours=", ENCH, "racine, ident,\n                  *options_de_cours(ch), delai=580)",
-     "racine, ident,\n                  delai=580)", False),
+    # ancre mise à jour le 18-12-2026 : l'étape ④ passe aussi la partie de réglage (avis d'expert, RegardNonInscrit)
+    ("SA10", "juge sans --cours=", ENCH, "racine, ident,\n                  *options_de_cours(ch), CPJ.OPTION_DE_LA_PARTIE_DE_REGLAGE",
+     "racine, ident,\n                  CPJ.OPTION_DE_LA_PARTIE_DE_REGLAGE", False),
     ("SA11", "--cours-du-maitre ignoré à ⓪", ENCH, "fh.write((MOT_DU_MAITRE if maitre else COURS_DES_VINGT_ANS)",
      "fh.write((COURS_DES_VINGT_ANS)", False),
     ("SA12", "option acceptée hors de ⓪", ENCH, '(maitre and argv[4:5] != ["preparer"])', "False", False),
