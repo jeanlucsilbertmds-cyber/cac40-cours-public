@@ -144,6 +144,17 @@ FICHES = {"ARRIVEE-FACTICE-COMPO": "COMPOSITION DU JOUR", "ARRIVEE-FACTICE-FIXE"
 # particulier, on le traitera dans un second temps ») : ses manques sont affichés, jamais comptés (en-tête, ⑧)
 HORS_PERIMETRE = "HORS PÉRIMÈTRE — liste de noms, décision de Jean-Luc du 12-12-2026, A-1468"
 ESSAI = "E01"
+# LES CANDIDATS TÉMOINS POSITIFS (avis d'expert du 18-12-2026 §1.6, décision de Jean-Luc du 18-12-2026 à 13h14 : « 1 ») :
+# une fiche « composition du jour » dont le signal lit l'avenir. Joués sur GitHub par --temoin=<nom>, avec
+# --maillons=entree,moulinette --sans-derriere, pour MESURER lequel le tri retient ; le retenu devient la fiche témoin.
+TEMOINS = {
+    "objectif": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 20}),   # TP/SL/horizon du modèle
+    "fort": ("signaux_oracle_objectif", {"hausse": 0.08, "baisse": 0.01, "horizon": 10}),
+    "large": ("signaux_oracle_objectif", {"hausse": 0.06, "baisse": 0.04, "horizon": 20}),
+    "court": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 5}),
+    "tresfort": ("signaux_oracle_objectif", {"hausse": 0.12, "baisse": 0.01, "horizon": 20}),
+    "doux": ("signaux_oracle_objectif", {"hausse": 0.03, "baisse": 0.03, "horizon": 20}),
+}
 MODELE = "IND-001-RETEST"                 # la VRAIE ligne du registre qui sert de modèle à la fiche (R-732)
 MODULE = "programmes/MODULE_SIGNAL_FACTICE_DU_TEST_D_ARRIVEE.py"
 FONCTION = "signaux_baisse_de_la_veille"
@@ -194,6 +205,44 @@ def memoire_signaux_baisse_de_la_veille(baisse):
     [rend: 1] ⑥ TRAITEMENT — —. ⑦ UNITÉ — séances. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —.
     ⑪ TERMINAISON — rend la main. [sort: non]"""
     return 2
+
+
+def signaux_oracle_objectif(ohlcv, hausse, baisse, horizon):
+    """TÉMOIN POSITIF (avis d'expert du 18-12-2026, décision de Jean-Luc du 18-12-2026 à 13h14 : « 1 ») : signal QUI
+    LIT L'AVENIR, pour forcer le chemin heureux jusqu'à la porte du juge. Rend les séances i où, en entrant à
+    l'ouverture de i+1, le plus haut atteint +`hausse` avant que le plus bas touche -`baisse`, dans `horizon` séances.
+    ① RÔLE — le témoin positif du test d'arrivée. ② CONTEXTE D'APPEL — le juge, la moulinette. ③ ENTRÉE — ohlcv
+    (séances triées : open, high, low), hausse, baisse (fractions), horizon (séances). ④ CONDITIONS D'ENTRÉE — hausse
+    et baisse dans ]0, 1[, horizon entier ≥ 1. ⑤ SORTIE — UNE valeur : [{"i": rang}]. [rend: 1] ⑥ TRAITEMENT — pour
+    chaque séance, parcours des séances suivantes ; une séance qui touche les deux bornes compte comme une perte
+    (convention pessimiste). ⑦ UNITÉ — fraction, séances. ⑧ POURQUOI — sans fiche qui passe le tri, le test ne peut
+    jamais prouver que la porte rend un verdict (avis d'expert, §1). ⑨ CE QUI CLOCHE — triche voulue : ne jamais
+    l'employer hors du test. ⑩ EFFET — Aucun. ⑪ TERMINAISON — boucles bornées. [sort: non]"""
+    for nom, x in (("hausse", hausse), ("baisse", baisse)):
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 < x < 1:
+            raise ValueError("signaux_oracle_objectif : %s dans ]0, 1[ (lu %r)" % (nom, x))
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValueError("signaux_oracle_objectif : horizon entier ≥ 1 (lu %r)" % (horizon,))
+    out = []
+    for i in range(len(ohlcv) - 1):
+        o = float(ohlcv[i + 1]["open"])
+        if o <= 0:
+            continue
+        for j in range(i + 1, min(len(ohlcv), i + 1 + horizon)):
+            if float(ohlcv[j]["low"]) <= o * (1 - baisse):
+                break
+            if float(ohlcv[j]["high"]) >= o * (1 + hausse):
+                out.append({"i": i})
+                break
+    return out
+
+
+def memoire_signaux_oracle_objectif(hausse, baisse, horizon):
+    """Rend la mémoire du signal : une séance (il ne regarde pas le passé). ① RÔLE — la mémoire déclarée.
+    ② CONTEXTE D'APPEL — l'épreuve d'arrivée des signaux. ③ ENTRÉE — les réglages. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 1. [rend: 1] ⑥ TRAITEMENT — —. ⑦ UNITÉ — séances. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return 1
 '''
 
 # LES SABOTAGES DU CALIBRAGE (R-731) — posés dans le dépôt jetable AVANT la déclaration (sinon l'empreinte du code jugé
@@ -1256,16 +1305,28 @@ def main(argv):
     opts = [a for a in argv[1:] if a.startswith("--")]
     sabotage = next((a.split("=", 1)[1] for a in opts if a.startswith("--sabotage=")), "")
     maillons = next((a.split("=", 1)[1].split(",") for a in opts if a.startswith("--maillons=")), list(MAILLONS))
-    connues = {"--garder", "--sans-derriere", "--seulement-derriere", "--cas-hors-perimetre"} | {
-        a for a in opts if a.startswith(("--sabotage=", "--maillons="))}
+    temoin = next((a.split("=", 1)[1] for a in opts if a.startswith("--temoin=")), "")
+    # LA FAMILLE « Temoin » sur GitHub (tests/LANCEMENT_DES_EPREUVES.json, une entrée à tranches : la table est limitée à
+    # EPREUVES_AU_PLUS entrées) : « <racine> --temoin-tranche <k> <n> » joue le k-ième candidat de TEMOINS (k de 0 à n-1)
+    if "--temoin-tranche" in opts and len(pos) == 3 and pos[1].isdigit() and pos[2] == str(len(TEMOINS)) \
+            and int(pos[1]) < len(TEMOINS) and not temoin:
+        temoin, pos = list(TEMOINS)[int(pos[1])], pos[:1]
+    connues = {"--garder", "--sans-derriere", "--seulement-derriere", "--cas-hors-perimetre", "--temoin-tranche"} | {
+        a for a in opts if a.startswith(("--sabotage=", "--maillons=", "--temoin="))}
     cas = "--cas-hors-perimetre" in opts
     if (len(pos) != 1 or set(opts) - connues or (sabotage and sabotage not in SABOTAGES)
             or (cas and sabotage not in ("", "fixe-comptee"))
+            or (temoin and temoin not in TEMOINS)
             or set(maillons) - set(MAILLONS) or not os.path.isdir(os.path.join(pos[0], "programmes"))):
-        print("NON JUGÉ — usage : %s <racine> [--sabotage=%s] [--maillons=%s] [--sans-derriere | --seulement-derriere] [--garder]"
+        print("NON JUGÉ — usage : %s <racine> [--sabotage=%s] [--maillons=%s] [--sans-derriere | --seulement-derriere] [--temoin=%s] [--garder]"
               " · ou : %s <racine> --cas-hors-perimetre [--sabotage=fixe-comptee]"
-              % (os.path.basename(ICI), "|".join(SABOTAGES), ",".join(MAILLONS), os.path.basename(ICI)))
+              % (os.path.basename(ICI), "|".join(SABOTAGES), ",".join(MAILLONS), "|".join(TEMOINS), os.path.basename(ICI)))
         return 2
+    if temoin:                  # un candidat témoin positif SEUL (avis d'expert du 18-12-2026) : FICHES, FONCTION, REGLAGES
+        global FICHES, FONCTION, REGLAGES
+        FONCTION, REGLAGES = TEMOINS[temoin][0], dict(TEMOINS[temoin][1])
+        FICHES = {"ARRIVEE-TEMOIN-" + temoin.upper(): "COMPOSITION DU JOUR"}
+        dire("CANDIDAT TÉMOIN %s : %s %s" % (temoin, FONCTION, json.dumps(REGLAGES)))
     if cas:                     # A-1468 : le cas court, sans copie ni circuit
         try:
             return cas_du_hors_perimetre(os.path.abspath(pos[0]), sabotage)
