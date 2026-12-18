@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=PorteSansStop,Tri,TriNomInstable,ExamenFinal,PortesPremierVerdict,Bloc5A,J1prepAuto,MoulCompo,MoulinetteSabot,ChaineC5Sabot,RepetitionGenerale,RepABSabot
+pointe=198e257a4b9e45f8f5bd30c8e0cea2a8e43804f9
