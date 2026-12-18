@@ -2524,6 +2524,8 @@ def main():
         print("JETON DE RÉGLAGE : %s, séances jouées jusqu'au %s au plus, dans la fenêtre du regard unique ; ce n'est pas "
               "un regard (cas 2 de R-505 v2)" % (sid, derniere))
 
+    import CONTRATS_DES_FICHIERS as _CPJ
+    print("%s%s,%s" % (_CPJ.LIGNE_DE_LA_PARTIE_JOUEE, derniere, fin))    # relue par l'étape ④ (avis d'expert 18-12)
     ok, ligne_juge = calibrer_par_le_juge(base, sid, autre_cours, essai=jeton is not None, partie=(derniere, fin))
     print("CALIBRAGE PAR LE JUGE SEUL : %s" % ("OK" if ok else "ÉCHEC"))
     if not ok:

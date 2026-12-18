@@ -71,7 +71,7 @@ USAGE
   (pour le figer par son empreinte), poser le témoin de résultats à côté de la combinatoire (JOUER le cherche là),
   ajouter au registre de la copie la fiche de la version jugée, MARQUÉE (CONTRATS.MARQUE_DE_MOULINETTE, A-921 ; une
   fois : rien si la dernière ligne de l'identifiant est déjà celle-là) ; et, à preparer, écrire le fichier des cours de
-  la chaîne. ② La période jouée est celle de la fiche : aucun regard consommé. ③ Une chaîne commencée avant le
+  la chaîne. ② L'étape ④ juge la version sur la PARTIE DE RÉGLAGE jouée par JOUER (option CONTRATS.OPTION_DE_LA_PARTIE_DE_REGLAGE) : aucun regard consommé, rien de la bande ni des 30 % lu (corrigé le 18-12-2026 : avant, ④ lisait les 20 ans et levait RegardNonInscrit). ③ Une chaîne commencée avant le
   27-11-2026 n'a pas de témoin des cours : jouer, assembler et juger la refusent (code 2), elle est à refaire.
   ④ L'enchaîneur ne vérifie pas que le fichier des 20 ans existe dans la racine : JOUER le refuse s'il manque.
   ⑥ (A-1375) ⑤ ne suit ④ AUTOMATIQUEMENT que si l'appelant connaît le dépôt jugé ; depuis A-1377 ③ (décision de
@@ -841,9 +841,29 @@ def faire(racine, sid, essai, etape, args, maitre=False):
             print("REFUS ④ : séries quotidiennes des tranches en morceaux impossibles à relever (%s) — k par "
                   "ressemblance incalculable" % e)
             return 1
+        # ④ SUR LA PARTIE DE RÉGLAGE SEULE (avis d'expert du 18-12-2026, cas (b), décision de Jean-Luc du 18-12-2026 à
+        # 13h14 : « 1 », plan de l'expert) : lancé sur les 20 ans, le juge lisait les années d'examen sans reçu et
+        # levait RegardNonInscrit (R-505 ③) pour toute fiche qui les couvre — toute vraie stratégie jouée sur les
+        # 20 ans tombait ici depuis A-1076. Les bornes sont celles que JOUER a passées au juge (ligne
+        # CONTRATS.LIGNE_DE_LA_PARTIE_JOUEE de la sortie de la tranche 0) : une seule source (R-708). Absente → refus.
+        import CONTRATS_DES_FICHIERS as CPJ
+        partie = ""
+        for nom_t in sorted((e for e in t if e.startswith("2-tranche-")), key=lambda e: int(e[len("2-tranche-"):])):
+            k_t = nom_t[len("2-tranche-"):]
+            chemin_s = os.path.join(ch, "e2", "sortie_%s.txt" % k_t)
+            if os.path.isfile(chemin_s):
+                lignes_p = [l[len(CPJ.LIGNE_DE_LA_PARTIE_JOUEE):].strip() for l in open(chemin_s, encoding="utf-8")
+                            if l.startswith(CPJ.LIGNE_DE_LA_PARTIE_JOUEE)]
+                if lignes_p:
+                    partie = lignes_p[-1]
+                    break
+        if not partie:
+            print("REFUS ④ : la partie de réglage jouée est introuvable dans les sorties de JOUER (ligne « %s ») — le juge "
+                  "ne peut pas être lancé sans lire les années d'examen" % CPJ.LIGNE_DE_LA_PARTIE_JOUEE.strip())
+            return 1
         os.makedirs(os.path.join(ch, "e4"), exist_ok=True)
         if lancer(racine, ch, "e4/juge_%s" % ident, "programmes/JUGE_DES_STRATEGIES.py", racine, ident,
-                  *options_de_cours(ch), delai=580):
+                  *options_de_cours(ch), CPJ.OPTION_DE_LA_PARTIE_DE_REGLAGE + partie, delai=580):
             print("REFUS ④ : le juge a échoué — aucun témoin ④ n'est écrit")
             return 1
         V.temoigner(ch, "4-juger-%s" % ident, "e4/juge_%s.txt" % ident)

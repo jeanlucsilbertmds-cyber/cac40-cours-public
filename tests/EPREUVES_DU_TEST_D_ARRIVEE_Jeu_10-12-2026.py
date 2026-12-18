@@ -139,11 +139,31 @@ PARIS = zoneinfo.ZoneInfo("Europe/Paris")
 # que le contrat admet (CONTRAT_DE_STRATEGIE, case « univers ») — le mot « COMPOSITION DU JOUR » (A-780) et une liste
 # fixe de mnémoniques. Une seule fiche cachait des manques : mesuré le 10-12-2026 à 09h43, la fiche « COMPOSITION DU
 # JOUR » était refusée par la garde du soir AVANT le calibrage du détecteur, qui n'était donc jamais éprouvé.
-FICHES = {"ARRIVEE-FACTICE-COMPO": "COMPOSITION DU JOUR", "ARRIVEE-FACTICE-FIXE": "AI,DG,MC,OR,SU"}
+FICHES = {"ARRIVEE-FACTICE-COMPO": "COMPOSITION DU JOUR", "ARRIVEE-FACTICE-FIXE": "AI,DG,MC,OR,SU",
+          # LE TÉMOIN POSITIF (avis d'expert du 18-12-2026 §1, décision de Jean-Luc du 18-12-2026 à 13h14 : « 1 ») :
+          # COMPO reste le témoin NÉGATIF (son tri vide est un arrêt motivé) ; le témoin « fort », retenu par MESURE
+          # (passage GitHub 50293968664, tranche TemoinT1 : le tri retient au moins une version, aucun « NON ATTEINT »),
+          # prouve que la porte du juge REND un verdict. Son signal lit l'avenir : jamais hors de ce test.
+          "ARRIVEE-TEMOIN-FORT": "COMPOSITION DU JOUR"}
 # LA MARQUE D'UNE FICHE À LISTE DE NOMS (A-1468, décision de Jean-Luc du 12-12-2026 à 18h58-18h59 : « ce cas
 # particulier, on le traitera dans un second temps ») : ses manques sont affichés, jamais comptés (en-tête, ⑧)
 HORS_PERIMETRE = "HORS PÉRIMÈTRE — liste de noms, décision de Jean-Luc du 12-12-2026, A-1468"
 ESSAI = "E01"
+# LES CANDIDATS TÉMOINS POSITIFS (avis d'expert du 18-12-2026 §1.6, décision de Jean-Luc du 18-12-2026 à 13h14 : « 1 ») :
+# une fiche « composition du jour » dont le signal lit l'avenir. Joués sur GitHub par --temoin=<nom>, avec
+# --maillons=entree,moulinette --sans-derriere, pour MESURER lequel le tri retient ; le retenu devient la fiche témoin.
+# Le 3e élément est la PROPRIÉTÉ du signal : « lit l'avenir ». Une fiche dont le signal lit l'avenir n'est pas jouée au
+# soir (option 1 de Jean-Luc du 18-12-2026 à 14h05 : « Oui, option 1 ») : le soir recalibre chaque module sur une série
+# coupée au jour du repère, et un signal qui lit le lendemain ne signale jamais la dernière séance (superviseur R-759 du
+# 18-12-2026, D1 : 0 repère retrouvé sur 20). Le témoin prouve le VERDICT ; le soir est prouvé par les autres fiches.
+TEMOINS = {
+    "objectif": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 20}, "lit l\'avenir"),   # TP/SL/horizon du modèle
+    "fort": ("signaux_oracle_objectif", {"hausse": 0.08, "baisse": 0.01, "horizon": 10}, "lit l\'avenir"),
+    "large": ("signaux_oracle_objectif", {"hausse": 0.06, "baisse": 0.04, "horizon": 20}, "lit l\'avenir"),
+    "court": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 5}, "lit l\'avenir"),
+    "tresfort": ("signaux_oracle_objectif", {"hausse": 0.12, "baisse": 0.01, "horizon": 20}, "lit l\'avenir"),
+    "doux": ("signaux_oracle_objectif", {"hausse": 0.03, "baisse": 0.03, "horizon": 20}, "lit l\'avenir"),
+}
 MODELE = "IND-001-RETEST"                 # la VRAIE ligne du registre qui sert de modèle à la fiche (R-732)
 MODULE = "programmes/MODULE_SIGNAL_FACTICE_DU_TEST_D_ARRIVEE.py"
 FONCTION = "signaux_baisse_de_la_veille"
@@ -194,12 +214,54 @@ def memoire_signaux_baisse_de_la_veille(baisse):
     [rend: 1] ⑥ TRAITEMENT — —. ⑦ UNITÉ — séances. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —.
     ⑪ TERMINAISON — rend la main. [sort: non]"""
     return 2
+
+
+def signaux_oracle_objectif(ohlcv, hausse, baisse, horizon):
+    """TÉMOIN POSITIF (avis d'expert du 18-12-2026, décision de Jean-Luc du 18-12-2026 à 13h14 : « 1 ») : signal QUI
+    LIT L'AVENIR, pour forcer le chemin heureux jusqu'à la porte du juge. Rend les séances i où, en entrant à
+    l'ouverture de i+1, le plus haut atteint +`hausse` avant que le plus bas touche -`baisse`, dans `horizon` séances.
+    ① RÔLE — le témoin positif du test d'arrivée. ② CONTEXTE D'APPEL — le juge, la moulinette. ③ ENTRÉE — ohlcv
+    (séances triées : open, high, low), hausse, baisse (fractions), horizon (séances). ④ CONDITIONS D'ENTRÉE — hausse
+    et baisse dans ]0, 1[, horizon entier ≥ 1. ⑤ SORTIE — UNE valeur : [{"i": rang}]. [rend: 1] ⑥ TRAITEMENT — pour
+    chaque séance, parcours des séances suivantes ; une séance qui touche les deux bornes compte comme une perte
+    (convention pessimiste). ⑦ UNITÉ — fraction, séances. ⑧ POURQUOI — sans fiche qui passe le tri, le test ne peut
+    jamais prouver que la porte rend un verdict (avis d'expert, §1). ⑨ CE QUI CLOCHE — triche voulue : ne jamais
+    l'employer hors du test. ⑩ EFFET — Aucun. ⑪ TERMINAISON — boucles bornées. [sort: non]"""
+    for nom, x in (("hausse", hausse), ("baisse", baisse)):
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 < x < 1:
+            raise ValueError("signaux_oracle_objectif : %s dans ]0, 1[ (lu %r)" % (nom, x))
+    if isinstance(horizon, bool) or not isinstance(horizon, int) or horizon < 1:
+        raise ValueError("signaux_oracle_objectif : horizon entier ≥ 1 (lu %r)" % (horizon,))
+    out = []
+    for i in range(len(ohlcv) - 1):
+        o = float(ohlcv[i + 1]["open"])
+        if o <= 0:
+            continue
+        for j in range(i + 1, min(len(ohlcv), i + 1 + horizon)):
+            if float(ohlcv[j]["low"]) <= o * (1 - baisse):
+                break
+            if float(ohlcv[j]["high"]) >= o * (1 + hausse):
+                out.append({"i": i})
+                break
+    return out
+
+
+def memoire_signaux_oracle_objectif(hausse, baisse, horizon):
+    """Rend la mémoire du signal : une séance (il ne regarde pas le passé). ① RÔLE — la mémoire déclarée.
+    ② CONTEXTE D'APPEL — l'épreuve d'arrivée des signaux. ③ ENTRÉE — les réglages. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 1. [rend: 1] ⑥ TRAITEMENT — —. ⑦ UNITÉ — séances. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —.
+    ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return 1
 '''
 
 # LES SABOTAGES DU CALIBRAGE (R-731) — posés dans le dépôt jetable AVANT la déclaration (sinon l'empreinte du code jugé
 # changerait après elle), jamais au dépôt. « attendu » : la ligne de manque qui doit APPARAÎTRE (direct) ou DISPARAÎTRE
 # (inverse : le manque connu levé sur la copie, le test doit cesser de le compter). Un motif, pas un compte.
 SABOTAGES = {
+    # DIRECT (avis d'expert du 18-12-2026 §2.2) : le calibrage joué dans la copie est posé ROUGE → E5-K doit APPARAÎTRE
+    "calibrage-rouge": {"sens": "apparait", "motif": r"^MANQUE juge.*E5-K-CALIBRAGE-VERT"},
+    # DIRECT : le calibrage n'est pas rejoué après le commit J1PREP (il reste sur la pointe voisine) → E5-K doit APPARAÎTRE
+    "pointe-voisine": {"sens": "apparait", "motif": r"^MANQUE juge · \S+ : porte R-505.*E5-K-CALIBRAGE-VERT"},
     # DIRECT : la fiche perd son objectif → le contrat la refuse à l'entrée ; le test doit le dire (MANQUE entrée)
     "fiche-sans-objectif": {"sens": "apparait", "motif": r"^MANQUE entrée · \S+ : contrat"},
     # DIRECT : le module ne se déclare plus module de signal → refus nommé à l'entrée
@@ -519,17 +581,25 @@ def poser_les_gestes_du_code(D, gestes):
                 if l.get("valeur") == "VINCI":
                     serie.append(l)
         serie.sort(key=lambda l: l["date"])
-        sig = [s for s in ns[FONCTION](serie, **REGLAGES) if serie[s["i"]]["date"] >= "2025"]
-        if not sig:
-            raise NonJuge("geste etalon : aucun signal du module sur VINCI en 2025")
-        date = serie[sig[0]["i"]]["date"]
         f = os.path.join(D, "programmes", "DETECTER_LES_SIGNAUX_GITHUB.py")
         t = open(f, encoding="utf-8").read()
         avant = "ETALONS = {\n"
         if t.count(avant) != 1:
             raise NonJuge("geste etalon non applicable")
-        t = t.replace(avant, avant + '    %r:\n        {"nom": "ARRIVEE-FACTICE", "valeur": "VINCI", "date": %r, '
-                                     '"reglages": %r},\n' % ("%s · %s" % (MODULE, FONCTION), date, REGLAGES), 1)
+        faites = set()
+        for sid in FICHES:                       # un étalon par fonction de signal jouée au soir
+            if lit_l_avenir(sid):
+                continue
+            fonction, reglages = fonction_de_la_fiche(sid)
+            if fonction in faites:
+                continue
+            faites.add(fonction)
+            sig = [x for x in ns[fonction](serie, **reglages) if serie[x["i"]]["date"] >= "2025"]
+            if not sig:
+                raise NonJuge("geste etalon : aucun signal de %s sur VINCI en 2025" % fonction)
+            date = serie[sig[0]["i"]]["date"]
+            t = t.replace(avant, avant + '    %r:\n        {"nom": "ARRIVEE-FACTICE", "valeur": "VINCI", "date": %r, '
+                                         '"reglages": %r},\n' % ("%s · %s" % (MODULE, fonction), date, reglages), 1)
         open(f, "w", encoding="utf-8").write(t)
     if "liste-acceptee" in gestes:
         # SABOTAGE SEULEMENT (« liste-de-noms-acceptee ») : la porte de la copie ne refuse plus la liste de noms — le
@@ -541,6 +611,28 @@ def poser_les_gestes_du_code(D, gestes):
             raise NonJuge("geste liste-acceptee non applicable")
         t = t.replace(avant, "    if False:\n        return None, REFUS_UNIVERS_LISTE_DE_NOMS", 1)
         open(f, "w", encoding="utf-8").write(t)
+
+
+def fonction_de_la_fiche(sid):
+    """Rend (fonction, réglages) du signal d'une fiche : le candidat de TEMOINS pour une fiche « ARRIVEE-TEMOIN-<nom> »,
+    sinon FONCTION et REGLAGES. ① RÔLE — un signal par fiche. ② CONTEXTE D'APPEL — `poser_les_fiches`, le geste
+    « etalon ». ③ ENTRÉE — l'identifiant. ④ CONDITIONS D'ENTRÉE — un témoin nommé existe dans TEMOINS. ⑤ SORTIE — UNE
+    valeur : le couple. [rend: 1] ⑥ TRAITEMENT — préfixe. ⑦ UNITÉ — —. ⑧ POURQUOI — avis d'expert du 18-12-2026.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    if sid.startswith("ARRIVEE-TEMOIN-"):
+        f, r = TEMOINS[sid[len("ARRIVEE-TEMOIN-"):].lower()][:2]
+        return f, dict(r)
+    return FONCTION, dict(REGLAGES)
+
+
+def lit_l_avenir(sid):
+    """Rend vrai si le signal de la fiche est déclaré « lit l'avenir » dans TEMOINS. ① RÔLE — la propriété qui écarte
+    une fiche du soir. ② CONTEXTE D'APPEL — `un_passage`, le geste « etalon ». ③ ENTRÉE — l'identifiant.
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : un booléen. [rend: 1] ⑥ TRAITEMENT — la fonction de la fiche
+    cherchée parmi les signaux déclarés « lit l'avenir ». ⑦ UNITÉ — —. ⑧ POURQUOI — option 1 de Jean-Luc du 18-12-2026
+    à 14h05. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    f = fonction_de_la_fiche(sid)[0]
+    return any(t[0] == f and len(t) > 2 and t[2] == "lit l'avenir" for t in TEMOINS.values())
 
 
 def poser_les_fiches(D, sabotage):
@@ -570,7 +662,8 @@ def poser_les_fiches(D, sabotage):
         fiches[sid] = dict(modele[-1], id=sid, nom="FACTICE — test d'arrivée (A-1372) : achat le lendemain d'une baisse",
                            indicateurs="baisse de la veille ≥ 4 %", note="FACTICE — test d'arrivée A-1372, copie jetable",
                            statut="🔍 EN COURS DE TEST", etat_vie="LABO", univers=univers, module_signal=MODULE,
-                           fonction_signal=FONCTION, reglages_signal=json.dumps(REGLAGES), origine="", version="")
+                           fonction_signal=fonction_de_la_fiche(sid)[0],
+                           reglages_signal=json.dumps(fonction_de_la_fiche(sid)[1]), origine="", version="")
         if sabotage == "fiche-sans-objectif":
             fiches[sid]["tp"] = ""
     with open(reg, "a", encoding="utf-8", newline="") as f:
@@ -814,6 +907,101 @@ def verdict_rendu(C_mots, C_motifs, r):
     return v == C_mots[2] and any(m.startswith(x) for x in C_motifs if not x.startswith("MESURE MANQUANTE"))
 
 
+CALIBRAGE_FILTRE = {}  # {dépôt : vrai} quand le geste « grille » retire E5-K (passe DERRIÈRE)
+SABOTAGE_EN_COURS = [""]
+CALIBRES = {}          # {dépôt jetable : dernière pointe calibrée} — un calibrage par CODE distinct (avis d'expert §2.2)
+PASSAGE_FICTIF = [90000000000]   # numéros de passage du calibrage joué DANS la copie, hors de la plage de GitHub
+
+
+def assurer_le_calibrage(D, base, R, sorties, sabotage=""):
+    """Joue le calibrage EssaisRessemblance sur le code exact de la copie, et pose son résultat comme GitHub le pose.
+    ① RÔLE — Que la porte E5-K-CALIBRAGE-VERT (`PORTES_DU_PREMIER_VERDICT.refus_du_calibrage`) juge la copie sur un
+      calibrage RÉELLEMENT joué sur son code, comme le vrai circuit (avis d'expert du 18-12-2026 §2, décision de
+      Jean-Luc du 18-12-2026 à 13h14 : « 1 »). Sans lui, le manque E5-K revenait à chaque passage, où qu'on lance le
+      test : la copie est un code neuf qu'aucun passage GitHub n'a joué (A-1523).
+    ② CONTEXTE D'APPEL — `un_passage`, avant `sonde_de_la_grille` ; `maillon_juge`, après le commit J1PREP et avant
+      la porte. ③ ENTRÉE — D, le dossier temporaire `base` (hors de D), le relevé, les sorties, le sabotage.
+    ④ CONDITIONS D'ENTRÉE — D est un dépôt git non superficiel, avec un « origin » nu (`fabriquer_le_depot`).
+    ⑤ SORTIE — Aucune. [rend: 0]
+    ⑥ TRAITEMENT — HEAD lu ; si la dernière pointe calibrée de D porte le même code (`INSTALLER.meme_code`, la seule
+      définition, R-708), rien. Sinon : l'écrivain réel tests/outils/jouer_une_epreuve_longue.py joue le code
+      CODE_DU_CALIBRAGE_DE_K sur D, avec POINTE_JOUEE = HEAD, et écrit SORTIE.txt et RESULTAT.json HORS de D ; un
+      commit sans parent qui ne porte que ces deux fichiers, sous rapports/epreuves_longues/<n>/<code>/, est fabriqué
+      par la plomberie git (aucune écriture dans l'arbre de D : un fichier non suivi y ferait refuser la porte,
+      expérience F de l'expert) ; poussé vers origin en refs/heads/epreuves-longues/<n>/<code>, puis récupéré.
+    ⑦ UNITÉ — Secondes. ⑧ POURQUOI — Le vrai circuit joue EssaisRessemblance sur la pointe livrée avant
+      l'installation ; le test le rejoue sur son code, sans affaiblir la règle du juge.
+    ⑨ CE QUI CLOCHE — Ce geste de procédure n'existe dans AUCUN programme du circuit pour un vrai verdict sur main
+      (R4 de l'expert : les commits du soir périment le calibrage) — au BACKLOG. Environ 5 min par calibrage.
+    ⑩ EFFET — Lance le calibrage ; écrit sous `base` ; pousse une branche dans l'origin nu de D.
+    ⑪ TERMINAISON — Rend la main ; le calibrage est borné par le délai de l'écrivain ; une panne du geste lève
+      NonJuge (R-734). [sort: non]"""
+    code, head = git(D, "rev-parse", "HEAD")
+    head = head.strip()
+    if code or len(head) != 40:
+        raise NonJuge("calibrage : HEAD illisible dans la copie")
+    import importlib
+    sys.path.insert(0, os.path.join(D, "programmes"))
+    try:
+        INS = importlib.import_module("INSTALLER")
+        C = importlib.import_module("CONTRATS_DES_FICHIERS")
+    finally:
+        sys.path.pop(0)
+    deja = CALIBRES.get(D)
+    if deja and (sabotage == "pointe-voisine" or INS.meme_code(D, deja, head)):
+        return
+    _c, avant_st = git(D, "status", "--porcelain")
+    if avant_st.strip():
+        # L'ARBRE EST DÉJÀ SALE (une fiche refusée à l'entrée laisse le registre modifié, sans commit) : la porte le
+        # refusera elle-même (« arbre de travail non propre »), comme au vrai circuit ; calibrer n'a pas de sens ici.
+        # Mesuré au passage GitHub 50296443036, tranches T4 et T5 (sabotages d'entrée) : NON JUGÉ à tort sans ce test.
+        R.notes.append("calibrage non joué : arbre de la copie déjà modifié (%s)" % avant_st.strip()[:120])
+        return
+    PASSAGE_FICTIF[0] += 1
+    n, nom = PASSAGE_FICTIF[0], C.CODE_DU_CALIBRAGE_DE_K
+    dossier = os.path.join(base, "calibrage_%d" % n)
+    env = dict(os.environ, POINTE_JOUEE=head)
+    t = time.time()
+    p = subprocess.run([sys.executable, "-B", os.path.join(D, "tests", "outils", "jouer_une_epreuve_longue.py"), D, nom,
+                        "--sortie=" + dossier], cwd=D, capture_output=True, text=True, timeout=DELAIS["juge"], env=env)
+    res = os.path.join(dossier, "RESULTAT.json")
+    if not os.path.isfile(res):
+        raise NonJuge("calibrage %s non écrit (code %d) : %s" % (nom, p.returncode, (p.stdout + p.stderr)[-300:]))
+    if sabotage == "calibrage-rouge":           # SABOTAGE : le calibrage posé est rouge → E5-K doit APPARAÎTRE
+        r = json.load(open(res, encoding="utf-8"))
+        r["code_de_sortie"] = 1
+        json.dump(r, open(res, "w", encoding="utf-8"))
+    code_lu = json.load(open(res, encoding="utf-8")).get("code_de_sortie")
+    R.notes.append("calibrage %s joué dans la copie sur %s : code %s, %.0f s" % (nom, head[:12], code_lu, time.time() - t))
+    dire("calibrage %s sur %s : code %s (%.0f s)" % (nom, head[:12], code_lu, time.time() - t))
+    _code, st = git(D, "status", "--porcelain")
+    if st.strip():
+        raise NonJuge("calibrage : l'arbre de la copie n'est plus propre : %s" % st[:200])
+    index = os.path.join(base, "index_calibrage_%d" % n)
+    envg = dict(os.environ, GIT_INDEX_FILE=index)
+    for f in ("RESULTAT.json", "SORTIE.txt"):
+        src = os.path.join(dossier, f)
+        if not os.path.isfile(src):
+            continue
+        h = subprocess.run(["git", "-C", D, "hash-object", "-w", src], capture_output=True, text=True)
+        u = subprocess.run(["git", "-C", D, "update-index", "--add", "--cacheinfo", "100644,%s,rapports/epreuves_longues/"
+                            "%d/%s/%s" % (h.stdout.strip(), n, nom, f)], capture_output=True, text=True, env=envg)
+        if h.returncode or u.returncode:
+            raise NonJuge("calibrage : écriture git impossible : %s %s" % (h.stderr[-200:], u.stderr[-200:]))
+    w = subprocess.run(["git", "-C", D, "write-tree"], capture_output=True, text=True, env=envg)
+    c = subprocess.run(["git", "-C", D, "-c", "user.name=test-d-arrivee", "-c", "user.email=t@t", "commit-tree",
+                        w.stdout.strip(), "-m", "calibrage %s sur %s (test d'arrivée)" % (nom, head[:12])],
+                       capture_output=True, text=True)
+    if w.returncode or c.returncode:
+        raise NonJuge("calibrage : commit impossible : %s %s" % (w.stderr[-200:], c.stderr[-200:]))
+    for a in (("push", "-q", "origin", "%s:refs/heads/epreuves-longues/%d/%s" % (c.stdout.strip(), n, nom)),
+              ("fetch", "-q", "origin", "+refs/heads/epreuves-longues/*:refs/remotes/origin/epreuves-longues/*")):
+        code, dit = git(D, *a)
+        if code:
+            raise NonJuge("calibrage : git %s : %s" % (a[0], dit[-200:]))
+    CALIBRES[D] = head
+
+
 def sonde_de_la_grille(D, R, sorties):
     """③ [juge], première partie : le garde-fou de la grille, mesuré une fois pour toutes les fiches ; rend None.
     ① RÔLE — dire ce qui fait refuser TOUT verdict, quelle que soit la fiche. ② CONTEXTE D'APPEL — `main`, toujours
@@ -865,6 +1053,8 @@ def maillon_juge(D, W, sid, versions, R, sorties):
         return
     envoi = json.loads(m[-1][len("POSE "):])
     pousser(D, "J1PREP (A-1200) du test d'arrivée, %s" % sid)
+    if not CALIBRAGE_FILTRE.get(D):     # le commit J1PREP change le code : calibrage rejoué (avis d'expert §2.2)
+        assurer_le_calibrage(D, os.path.dirname(D), R, sorties, SABOTAGE_EN_COURS[0])
     time.sleep(1.1)                     # le regard suit la livraison d'au moins une seconde, comme au circuit
     code, dit = lancer(D, sorties, "juge_porte_envoi_" + sid, ["-c", JUGER_ENVOI % (D, D, (sid, ESSAI), envoi)],
                        DELAIS["juge"])
@@ -1233,14 +1423,28 @@ def un_passage(source, base, gestes, sabotage, maillons):
     else:
         R.non_joues.append("moulinette (option --maillons)")
     if "juge" in maillons:
+        CALIBRAGE_FILTRE[D] = "grille" in gestes
+        SABOTAGE_EN_COURS[0] = sabotage
+        if "grille" not in gestes:          # la passe DERRIÈRE filtre déjà E5-K (geste « grille ») : rien à calibrer
+            assurer_le_calibrage(D, base, R, sorties, sabotage)
         sonde_de_la_grille(D, R, sorties)
         if "moulinette" in maillons:
             for sid in entrees:
                 maillon_juge(D, W, sid, versions.get(sid) or [], R, sorties)
     else:
         R.non_joues.append("juge (option --maillons)")
-    if "soir" in maillons and entrees:
-        maillon_soir(D, base, entrees, R, sorties)
+    au_soir = {sid: f for sid, f in entrees.items() if not lit_l_avenir(sid)}
+    for sid in sorted(set(entrees) - set(au_soir)):
+        R.non_joues.append("soir de %s : son signal lit l'avenir (témoin du verdict, option 1 de Jean-Luc du "
+                           "18-12-2026 à 14h05) ; le soir est prouvé par les autres fiches" % sid)
+    if "soir" in maillons and au_soir:
+        maillon_soir(D, base, au_soir, R, sorties)
+    elif "soir" in maillons:
+        # AUCUNE FICHE JOUABLE AU SOIR (superviseur R-759 du 18-12-2026 à 14h20, E1 BLOQUANT) : le soir n'est PAS prouvé
+        # → retiré des maillons joués, pour que `afficher` ne puisse jamais dire ARRIVÉ sans soir
+        if "soir" in R.maillons:
+            R.maillons.remove("soir")
+        R.non_joues.append("soir : aucune fiche jouable au soir — le soir n'est pas prouvé par ce passage")
     elif "soir" not in maillons:
         R.non_joues.append("soir (option --maillons)")
     return R
@@ -1256,16 +1460,37 @@ def main(argv):
     opts = [a for a in argv[1:] if a.startswith("--")]
     sabotage = next((a.split("=", 1)[1] for a in opts if a.startswith("--sabotage=")), "")
     maillons = next((a.split("=", 1)[1].split(",") for a in opts if a.startswith("--maillons=")), list(MAILLONS))
-    connues = {"--garder", "--sans-derriere", "--seulement-derriere", "--cas-hors-perimetre"} | {
-        a for a in opts if a.startswith(("--sabotage=", "--maillons="))}
+    temoin = next((a.split("=", 1)[1] for a in opts if a.startswith("--temoin=")), "")
+    # LA FAMILLE « Temoin » sur GitHub (tests/LANCEMENT_DES_EPREUVES.json, une entrée à tranches : la table est limitée à
+    # EPREUVES_AU_PLUS entrées) : « <racine> --temoin-tranche <k> <n> » joue le k-ième candidat de TEMOINS (k de 0 à n-1)
+    # LA FAMILLE « ArriveeTr » : « <racine> --sabotage-tranche <k> <n> » — k=0 passe 1 seule, k=1 passe
+    # DERRIÈRE seule, k≥2 le sabotage de rang k-2 de SABOTAGES (n = len(SABOTAGES) + 2)
+    if "--sabotage-tranche" in opts and len(pos) == 3 and pos[1].isdigit() and pos[2] == str(len(SABOTAGES) + 2) \
+            and int(pos[1]) < len(SABOTAGES) + 2:
+        k, pos = int(pos[1]), pos[:1]
+        opts = [o for o in opts if o != "--sabotage-tranche"] + (
+            ["--sans-derriere"] if k == 0 else ["--seulement-derriere"] if k == 1 else
+            ["--sabotage=" + list(SABOTAGES)[k - 2]])
+        sabotage = next((a.split("=", 1)[1] for a in opts if a.startswith("--sabotage=")), "")
+    if "--temoin-tranche" in opts and len(pos) == 3 and pos[1].isdigit() and pos[2] == str(len(TEMOINS)) \
+            and int(pos[1]) < len(TEMOINS) and not temoin:
+        temoin, pos = list(TEMOINS)[int(pos[1])], pos[:1]
+    connues = {"--garder", "--sans-derriere", "--seulement-derriere", "--cas-hors-perimetre", "--temoin-tranche"} | {
+        a for a in opts if a.startswith(("--sabotage=", "--maillons=", "--temoin="))}
     cas = "--cas-hors-perimetre" in opts
     if (len(pos) != 1 or set(opts) - connues or (sabotage and sabotage not in SABOTAGES)
             or (cas and sabotage not in ("", "fixe-comptee"))
+            or (temoin and temoin not in TEMOINS)
             or set(maillons) - set(MAILLONS) or not os.path.isdir(os.path.join(pos[0], "programmes"))):
-        print("NON JUGÉ — usage : %s <racine> [--sabotage=%s] [--maillons=%s] [--sans-derriere | --seulement-derriere] [--garder]"
+        print("NON JUGÉ — usage : %s <racine> [--sabotage=%s] [--maillons=%s] [--sans-derriere | --seulement-derriere] [--temoin=%s] [--garder]"
               " · ou : %s <racine> --cas-hors-perimetre [--sabotage=fixe-comptee]"
-              % (os.path.basename(ICI), "|".join(SABOTAGES), ",".join(MAILLONS), os.path.basename(ICI)))
+              % (os.path.basename(ICI), "|".join(SABOTAGES), ",".join(MAILLONS), "|".join(TEMOINS), os.path.basename(ICI)))
         return 2
+    if temoin:                  # un candidat témoin positif SEUL (avis d'expert du 18-12-2026) : FICHES, FONCTION, REGLAGES
+        global FICHES, FONCTION, REGLAGES
+        FONCTION, REGLAGES = TEMOINS[temoin][0], dict(TEMOINS[temoin][1])  # (3e élément : la propriété du signal)
+        FICHES = {"ARRIVEE-TEMOIN-" + temoin.upper(): "COMPOSITION DU JOUR"}
+        dire("CANDIDAT TÉMOIN %s : %s %s" % (temoin, FONCTION, json.dumps(REGLAGES)))
     if cas:                     # A-1468 : le cas court, sans copie ni circuit
         try:
             return cas_du_hors_perimetre(os.path.abspath(pos[0]), sabotage)
