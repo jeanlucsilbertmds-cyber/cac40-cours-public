@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=TemoinT0,TemoinT1,TemoinT2,TemoinT3,TemoinT4,TemoinT5
+pointe=5af7177504e539f7a7b50a6466aa1cf0495ccde6
