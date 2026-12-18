@@ -313,8 +313,11 @@ def cas(d):
                       dividendes=div["detachements"])
         o = op("2023-02-27", "2023-02-28", v["date_sortie"], 800.0, motif=v["motif"])
         compo = dict(fiche, univers=C.UNIVERS_COMPOSITION_DU_JOUR)
+        # `annees_d_examen` : posée par `_preparer_le_jeu` en production, exigée depuis le D2 du superviseur R-759 du
+        # 18-12-2026 (`positions_soldees_a_la_fin_de_l_examen` lève sans elle, au lieu d'un None qui taisait le verdict)
         prep = {"cours": cours, "mnemo": mnemo, "signal": None, "mod_pos": MP, "periode": ("2018-10-15", "2023-12-29"),
-                "lecture": lec, "types_de_marche": None, "tp": 0.04, "sl": 0.025, "h": 20, "univ": ["ALO"],
+                "annees_d_examen": ("2018-10-15", "2023-12-29"), "lecture": lec, "types_de_marche": None, "tp": 0.04,
+                "sl": 0.025, "h": 20, "univ": ["ALO"],
                 "couverture": {"seances_d_examen_lues": 1}, "ligne_m": "    COMPOSITION DU JOUR (garde M) : épreuve",
                 "regle_du_pire": J.regle_du_pire(d)}
         vrai_jouer = JF.JS.jouer
@@ -631,7 +634,9 @@ def cas(d):
             l, e = J.test_du_pire_de_la_fiche(fiche, [a_, b_], cours, lec, MP, ("stop", ""))
             compo = dict(fiche, univers=C.UNIVERS_COMPOSITION_DU_JOUR)
             prep = {"cours": cours, "mnemo": mnemo, "signal": None, "mod_pos": MP,
-                    "periode": ("2015-01-02", "2016-12-30"), "lecture": lec, "types_de_marche": None, "tp": 0.04,
+                    "periode": ("2015-01-02", "2016-12-30"), "lecture": lec,
+                    "annees_d_examen": ("2015-01-02", "2016-12-30"),   # exigée depuis le D2 du superviseur (18-12)
+                    "types_de_marche": None, "tp": 0.04,
                     "sl": 0.025, "h": 20, "univ": ["ALO"], "couverture": {"seances_d_examen_lues": 1},
                     "ligne_m": "    COMPOSITION DU JOUR (garde M) : épreuve",
                     "regle_du_pire": ("stop", "")}   # la règle donnée lue : P6 altère SEUILS dans ce dossier avant P26

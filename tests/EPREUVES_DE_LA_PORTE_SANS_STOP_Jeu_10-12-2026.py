@@ -79,6 +79,12 @@ LES CAS
      encore détenue à la clôture de la dernière séance, frais du barème payés ; le verdict dit « 1 position(s)
      encore ouverte(s) … frais compris » et le recul de la fin des achats. Sabotage S23 : la coupure retirée → la
      position est vendue des années plus tard, P20 rougit.
+  P21 (D1 et D2 du superviseur R-759 du 18-12-2026 : P20 appelait le compte et la phrase à la main, et le compte
+     remplacé par None dans `_jouer_les_annees_d_examen` la laissait verte) : le même cas passe par le VRAI
+     `_jouer_les_annees_d_examen` (seul `jouer` remplacé) puis le VRAI `_rendre` ; le verdict porte « POSITIONS
+     SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) … » ; une préparation sans années d'examen lève ValueError au lieu de
+     taire la phrase. Sabotages S24 (`soldees = None`), S27 (`soldees = []`), S25 (phrases retirées de `_rendre`),
+     S26 (garde `return None` remise) → P21 rougit.
   P17 A-1504 ⑦ (superviseur R-759 du 17-12-2026 sur TM-1, « RUSTINE, À REPRENDRE ») : un achat possible dont les
      frais ne se chiffrent pas (`frais_du_jeu_avant_le_regard` qui refuse) est refusé AVANT le préenregistrement :
      raison `preparation_du_jeu`, regard intact ; sabotage S20 (contrôle retiré → préenregistré). P9 joue le VRAI
@@ -837,6 +843,44 @@ def p19(racine):
                             ps["periode"][1]))
 
 
+def _vente_a_la_fin_de_l_examen(racine):
+    """Le cas de P20 et P21 : la VRAIE préparation de la porte (`_preparer_le_jeu`) d'une version « aucune », « sans
+    stop », sur des cours fabriqués (AI, 2024-01-02 → 2026-12-09, ouverture 100, plus haut 101, clôture 100,5, jamais
+    l'objectif) et des années d'examen 2024-01-02 → 2024-12-31 ; puis la VRAIE entrée du juge achetée le 2024-12-18.
+    ①P20, P21 ②p20, p21 ③racine ④— ⑤(JF, JS, fiche, prep ou None, opération ou raison du refus, frais du barème)
+    ⑥remplacer les lecteurs, préparer, jouer une entrée ⑦euros ⑧un seul cas pour les deux épreuves ⑨— ⑩écrit puis
+    efface une chaîne ⑪rend. [rend: 6] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    JS = JF.JS
+    f = dict(_vraie_fiche(racine), origine=MARQUE, id=SOURCE + "-E01-0004", horizon="aucune", sl="sans stop")
+    jours = _jours_ouvres(dt.date(2024, 1, 2), dt.date(2026, 12, 9))
+
+    def lire(racine_, fichier, mnemo, jusqu_au=None):
+        return ({"AI": [{"date": d, "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5, "volume": 1000}
+                        for d in jours]}, {"seances": jours})
+    ch = _chaine(maitre=False)
+    try:
+        _lus, rempl = _lecteurs_remplaces(JF, ch)
+        rempl = [x for x in rempl if x[1] not in ("lire_par_le_lecteur", "valeurs_jouees")] + [
+            (JS, "lire_par_le_lecteur", lire), (JS, "valeurs_jouees", lambda *a, **k: (["AI"], []))]
+        with _remplacer(*rempl):
+            prep, rp = JF._preparer_le_jeu(racine, f, (dt.date(2024, 1, 2), dt.date(2024, 12, 31)))
+    finally:
+        shutil.rmtree(ch, ignore_errors=True)
+    if prep is None:
+        return JF, JS, f, None, "préparation refusée : %r" % rp[:200], None
+    mod = JS.charger_module(JS.trouver(racine, "MODULE_POSITIONS.py"), "pos_p20")
+    prep = dict(prep, mod_pos=mod)
+    serie = prep["cours"]["AI"]
+    j = [b["date"] for b in serie].index("2024-12-18")
+    op = JS.jouer_une_entree("AI", serie, j, prep["tp"], prep["sl"], prep["h"], mod, prep["lecture"], None, None,
+                             seances=prep["lecture"]["seances"])
+    op = dict(op, valeur="AI")
+    attendu = mod.frais_aller_retour(1000, 100.0, 100.5, "AI", "2024-12-18", "2024-12-31",
+                                     JS.bareme_des_verdicts(None, mod))["total"]
+    return JF, JS, f, prep, op, attendu
+
+
 def p20(racine):
     """P20 — UNE POSITION ENCORE OUVERTE À LA FIN DES ANNÉES D'EXAMEN EST VENDUE À LA CLÔTURE DE LA DERNIÈRE SÉANCE,
     FRAIS COMPRIS, ET LE VERDICT LE DIT. Décision de Jean-Luc du 18-12-2026 à 19h07, mot pour mot : « Ok, fais le 1,
@@ -857,34 +901,10 @@ def p20(racine):
        (`lignes_de_la_fin_de_l_examen`) dit « 1 position(s) encore ouverte(s) … (2024-12-31) … frais compris » ;
        le recul de la fin des achats y figure aussi (défaut B1 du superviseur du 18-12-2026).
     [rend: 2] [sort: non]"""
-    JF = _module(racine, "JUGER_UNE_FICHE")
-    JS = JF.JS
-    f = dict(_vraie_fiche(racine), origine=MARQUE, id=SOURCE + "-E01-0004", horizon="aucune", sl="sans stop")
-    jours = _jours_ouvres(dt.date(2024, 1, 2), dt.date(2026, 12, 9))
-
-    def lire(racine_, fichier, mnemo, jusqu_au=None):
-        return ({"AI": [{"date": d, "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5, "volume": 1000}
-                        for d in jours]}, {"seances": jours})
-    ch = _chaine(maitre=False)
-    try:
-        _lus, rempl = _lecteurs_remplaces(JF, ch)
-        rempl = [x for x in rempl if x[1] not in ("lire_par_le_lecteur", "valeurs_jouees")] + [
-            (JS, "lire_par_le_lecteur", lire), (JS, "valeurs_jouees", lambda *a, **k: (["AI"], []))]
-        with _remplacer(*rempl):
-            prep, rp = JF._preparer_le_jeu(racine, f, (dt.date(2024, 1, 2), dt.date(2024, 12, 31)))
-    finally:
-        shutil.rmtree(ch, ignore_errors=True)
+    JF, JS, f, prep, op, attendu = _vente_a_la_fin_de_l_examen(racine)
     if prep is None:
-        return False, "préparation refusée : %r" % rp[:200]
-    mod = JS.charger_module(JS.trouver(racine, "MODULE_POSITIONS.py"), "pos_p20")
-    prep = dict(prep, mod_pos=mod)
+        return False, op
     serie = prep["cours"]["AI"]
-    j = [b["date"] for b in serie].index("2024-12-18")
-    op = JS.jouer_une_entree("AI", serie, j, prep["tp"], prep["sl"], prep["h"], mod, prep["lecture"], None, None,
-                             seances=prep["lecture"]["seances"])
-    op = dict(op, valeur="AI")
-    attendu = mod.frais_aller_retour(1000, 100.0, 100.5, "AI", "2024-12-18", "2024-12-31",
-                                     JS.bareme_des_verdicts(None, mod))["total"]
     soldees = JF.positions_soldees_a_la_fin_de_l_examen([op], prep)
     jeu = {"recul_des_achats": prep["recul_des_achats"], "annees_d_examen": prep["annees_d_examen"],
            "soldees_a_la_fin_de_l_examen": len(soldees)}
@@ -900,9 +920,51 @@ def p20(racine):
                    " | ".join(x[:70] for x in lignes)))
 
 
+def p21(racine):
+    """P21 — « L'ÉCRIRE DANS LE VERDICT », PROUVÉ PAR LE VRAI CHEMIN (D1 du superviseur R-759 du 18-12-2026 : P20
+    appelle le compte et la phrase à la main ; remplacer le compte par `soldees = None` dans
+    `_jouer_les_annees_d_examen` la laissait VERTE). Décision de Jean-Luc du 18-12-2026 à 19h07, le « 1 » : « Vendre au
+    dernier cours de la période, frais compris, et l'écrire dans le verdict. »
+    Le cas de P20 (version « aucune », achetée le 2024-12-18, examen jusqu'au 2024-12-31, cours lus jusqu'en 2026),
+    puis, dans l'ordre :
+    ① le VRAI `_jouer_les_annees_d_examen` sur la VRAIE préparation, seul `JUGE_DES_STRATEGIES.jouer` remplacé (il rend
+       l'opération de la vraie entrée du juge, comme P12 de l'épreuve du test du pire) : le jeu compte 1 position
+       soldée (sabotage S24 : `soldees = None` → la case est vide et P21 rougit) ;
+    ② le VRAI `_rendre` sur ce jeu (seuls la grille et les affichages remplacés, `_rendre_reel`) : le verdict porte
+       la phrase « POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) … (2024-12-31) … frais compris »
+       (sabotage S25 : les phrases retirées de `_rendre` → P21 rougit) ;
+    ③ une préparation privée de ses années d'examen LÈVE ValueError au lieu de taire la phrase (D2 du superviseur ;
+       sabotage S26 : l'ancienne garde `return None` remise → P21 rougit).
+    [rend: 2] [sort: non]"""
+    JF, JS, f, prep, op, _attendu = _vente_a_la_fin_de_l_examen(racine)
+    if prep is None:
+        return False, op
+    with _remplacer((JS, "jouer", lambda *a, **k: ([op], []))):
+        jeu, raison = JF._jouer_les_annees_d_examen(f, prep, ("racine", "regard"))
+    if jeu is None:
+        return False, "jeu refusé : %r" % raison
+    r = _rendre_reel(JF, {"table": {}, "lu": {}, "raisons": {}, "jeu": jeu})
+    lignes = r.get("lignes_de_la_fin_de_l_examen") or []
+    phrase = [x for x in lignes if x.startswith("POSITIONS SOLDÉES À LA FIN DE L'EXAMEN")]
+    sans_examen = dict(prep)
+    del sans_examen["annees_d_examen"]
+    try:
+        JF.positions_soldees_a_la_fin_de_l_examen([op], sans_examen)
+        leve = "aucune levée"
+    except ValueError as e:
+        leve = "ValueError : %s" % e
+    ok = (jeu.get("soldees_a_la_fin_de_l_examen") == 1 and len(phrase) == 1
+          and phrase[0].startswith("POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) encore ouverte(s)")
+          and "(2024-12-31)" in phrase[0] and "frais compris" in phrase[0]
+          and "ne sont pas jouées" in phrase[0] and leve.startswith("ValueError") and "annees_d_examen" in leve)
+    return ok, "jeu : soldées %r · verdict : %s · sans années d'examen : %s" % (
+        jeu.get("soldees_a_la_fin_de_l_examen"), " | ".join(x[:90] for x in phrase) or "AUCUNE PHRASE", leve[:90])
+
+
 CAS = (("P1", p1), ("P2", p2), ("P3", p3), ("P4", p4), ("P5", p5), ("P6", p6), ("P7", p7), ("P8", p8),
        ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13), ("P14", p14),
-       ("P15", p15), ("P16", p16), ("P17", p17), ("P18", p18), ("P19", p19), ("P20", p20))
+       ("P15", p15), ("P16", p16), ("P17", p17), ("P18", p18), ("P19", p19), ("P20", p20),
+       ("P21", p21))
 LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai commun de 120 s
 
 J1 = "programmes/JUGER_UNE_FICHE.py"
@@ -971,6 +1033,20 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
     # pas vendue à la clôture de la dernière séance d'examen, mais des années plus tard → P20 rougit
     ("S23_cours_non_coupes_a_la_fin_de_l_examen", J1,
      "        cours = JV.cours_coupes_a(cours, periode[1])\n", "        pass\n", "P20"),
+    # D1 du superviseur R-759 du 18-12-2026 : « l'écrire dans le verdict » éprouvé par le VRAI chemin (P21). S24 : le
+    # compte retiré de `_jouer_les_annees_d_examen` (le sabotage du superviseur, qui laissait P20 verte) ; S25 : les
+    # phrases retirées de `_rendre` ; S26 (D2) : l'ancienne garde qui rendait None en silence remise
+    ("S24_compte_des_soldees_retire_du_jeu", J1,
+     "    soldees = positions_soldees_a_la_fin_de_l_examen(ops, prep)\n", "    soldees = None\n", "P21"),
+    # S27 : le compte remplacé par une liste vide (S24 mord par une levée, `len(None)` ; S27 mord par le NOMBRE dit)
+    ("S27_compte_des_soldees_a_zero", J1,
+     "    soldees = positions_soldees_a_la_fin_de_l_examen(ops, prep)\n", "    soldees = []\n", "P21"),
+    ("S25_phrases_retirees_du_verdict", J1,
+     '    r["lignes_de_la_fin_de_l_examen"] = lignes_de_la_fin_de_l_examen(jeu)\n',
+     '    r["lignes_de_la_fin_de_l_examen"] = []\n', "P21"),
+    ("S26_annees_d_examen_absentes_tues", J1,
+     "    if not prep.get(\"annees_d_examen\"):\n        # D2 du superviseur",
+     "    if not prep.get(\"annees_d_examen\"):\n        return None\n        # D2 du superviseur", "P21"),
     # superviseur R-759 du 10-12-2026 sur 4b7de7e17, point 2 : l'inscription remise hors du filet (b) ; la note d'issue
     # retirée (c) ; le préenregistrement sans sa note d'incertitude (c)
     ("S16_inscription_hors_du_filet", J1,

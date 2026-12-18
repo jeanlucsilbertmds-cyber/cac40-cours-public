@@ -67,8 +67,8 @@ CAS DU BANC (dossiers de constats fabriqués) :
   W1 — (R-708) une seule fourchette de Wilson numérique, `MODULE_JUGEMENT.bornes_de_wilson`, que le banc appelle.
   W2 — (point 3, R-708) un seul test d'entrée des chiffres, `_raison_contre_les_chiffres`, que la porte ET
        l'affichage appellent : ils s'accordent sur une borne NaN, et une sonde mise à sa place se lit dans les deux.
-CAS DE LA PORTE : P1 — les deux ouvertes ensemble (constat COMMITÉ : l'arbre reste propre) → [] ; J1 — la porte réelle du juge, sur la racine, rend les refus des
-  deux portes (préfixe du contrat, les deux identifiants).
+CAS DE LA PORTE : P1 — les deux ouvertes ensemble (constat COMMITÉ : l'arbre reste propre) → [] ; J1 — la porte réelle du juge, sur la racine, rend EXACTEMENT
+  refus_du_calibrage + refus_du_banc (préfixe du contrat), jamais vide quand l'une refuse (P-BANC ouverte le 18-12-2026, constat de 12h18).
 ① RÔLE — Éprouver ces propriétés ; puis chaque sabotage doit faire rougir SON cas (R-731).
 ② CONTEXTE D'APPEL — À la main avant toute livraison qui touche les portes ; sur GitHub (code PortesPremierVerdict) ;
   le prouveur des lignes (`--un-cas`).
@@ -970,19 +970,32 @@ def p1(racine):
 
 
 def j1(racine):
-    """J1 — la porte RÉELLE du juge (`JUGER_UNE_FICHE._refus_de_la_grille`) sur la racine rend des raisons des deux
-    portes, au préfixe du contrat. [rend: 2] [sort: non]"""
-    _pv(racine)
+    """J1 — la porte RÉELLE du juge (`JUGER_UNE_FICHE._refus_de_la_grille`) sur la racine rend EXACTEMENT les refus des
+    deux portes, `refus_du_calibrage(racine) + refus_du_banc(racine)`, au préfixe du contrat, et pas une liste vide
+    quand l'une des deux refuse. POURQUOI UNE PROPRIÉTÉ ET NON PLUS « E5-K ET P-BANC » : le constat de 12h18 du
+    18-12-2026, installé sur main (a0275103d, la condition de Cowork remplie), a OUVERT la porte P-BANC —
+    `refus_du_banc('.')` rend [] sur main 494ad47a1 — et J1, qui exigeait une raison P-BANC, est devenu rouge
+    (PortesPremierVerdict, passage 50370827887 : « 1 raison(s) dont 1 des portes : E5-K-CALIBRAGE-VERT … ») sans
+    qu'aucun code n'ait changé. Le cas épelait l'état des portes au lieu de vérifier que le juge les recopie toutes.
+    Sabotages : S10 (le juge n'appelle plus les portes) et S13 (les portes rendues vides) font rougir J1 TANT QU'UNE
+    porte refuse sur la racine ; les deux portes ouvertes, ils ne mordraient plus (la sortie le dit : « attendu [] »).
+    L'attendu passe par `raison_sans_le_separateur` du juge, comme ses raisons. [rend: 2] [sort: non]"""
+    pv = _pv(racine)
     import CONTRATS_DES_FICHIERS as C
+    brut = pv.refus_du_calibrage(racine) + pv.refus_du_banc(racine)
     spec = importlib.util.spec_from_file_location("JUGER_UNE_FICHE", os.path.join(racine, "programmes", "JUGER_UNE_FICHE.py"))
     jf = importlib.util.module_from_spec(spec)
     sys.modules["JUGER_UNE_FICHE"] = jf
     spec.loader.exec_module(jf)
     r = jf._refus_de_la_grille(racine)
+    # le juge neutralise « ; » dans chaque raison (`raison_sans_le_separateur`, écrite une fois, R-708) : l'attendu
+    # passe par LA même fonction (premier jet du 18-12-2026 : « HEAD … ; 0 passage(s) » contre « HEAD … · 0 »)
+    attendu = [jf.raison_sans_le_separateur(x) for x in brut]
     portes = [x for x in r if x.startswith(C.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT)]
-    ok = any("E5-K-CALIBRAGE-VERT" in x for x in portes) and any("P-BANC" in x for x in portes)
-    return ok, "%d raison(s) dont %d des portes : %s" % (len(r), len(portes), [x[:90] for x in portes][:4])
-
+    ok = portes == attendu and all(x.startswith(C.PREFIXE_DES_PORTES_DU_PREMIER_VERDICT) for x in attendu) \
+        and (bool(portes) or not attendu)
+    return ok, "%d raison(s) dont %d des portes, attendu %d (calibrage + banc) : %s" % (
+        len(r), len(portes), len(attendu), [x[:90] for x in portes][:4] or "attendu []")
 
 def c11(racine):
     """C11 — PA-1 de Cowork (11-12-2026) : 11 ROUGE sur HEAD, puis 12 VERT relancé sur l'ancêtre A → refus qui nomme 11

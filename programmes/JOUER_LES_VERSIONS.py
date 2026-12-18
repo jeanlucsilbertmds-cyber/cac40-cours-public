@@ -501,8 +501,11 @@ def delai_le_plus_long(durees):
     ⑨ CE QUI CLOCHE — ① Une version « sans délai » ne compte pas : seule dans sa liste, le délai rendu est 0 et la fin
       des achats ne recule que d'une séance ; ses positions encore ouvertes au-delà ne sont pas traitées ici (la porte
       les vend à la clôture de la dernière séance d'examen, décision de Jean-Luc du 18-12-2026 à 19h07 ; la moulinette
-      les purge des 70 %, A-1106). ② Un délai illisible (None) est ignoré en silence ici : c'est la lecture des réglages
-      de chaque version qui le refuse.
+      les purge des 70 %, A-1106). ② Un délai illisible (None) est ignoré en silence ici, CONSIGNÉ et non corrigé (N1
+      du superviseur R-759 du 18-12-2026 : l'ancien `int(h)` de la porte levait) : lever ici ferait tomber l'appelant
+      `_juger_un_envoi_dans_la_fenetre`, qui passe exprès None pour une version absente du registre afin que
+      `_avant_le_regard` la refuse ensuite avec sa raison ; c'est la lecture des réglages de chaque version qui refuse
+      le délai illisible, et `fin_des_achats_reculee` lève elle-même sur None (l'erreur de l'ancien `int(h)`).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]

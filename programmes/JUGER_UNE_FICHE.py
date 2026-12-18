@@ -412,6 +412,52 @@ def mesures_des_70_pour_l_affichage(racine, fiche):
     return rendu
 
 
+def representants_des_series_identiques(colonnes):
+    """Rend, pour la PBO seulement, un représentant par groupe de versions dont la série entière est identique au centime.
+
+    ① RÔLE — Réunir en un seul essai, AVANT la probabilité de surapprentissage et pour elle seule, les versions qui
+      font exactement les mêmes opérations : mêmes jours de trade, même gain au centime chaque séance.
+    ② CONTEXTE D'APPEL — `_surapprentissage`, une fois, sur les colonnes alignées des 70 % ; l'épreuve E12 de
+      tests/EPREUVES_DU_SHARPE_DEGONFLE_ET_DE_LA_PBO_Ven_27-11-2026.py.
+    ③ ENTRÉE — `colonnes` : une liste de séries, une par version (dans l'ordre trié des versions), chacune la liste des
+      gains EN EUROS sur le même calendrier (`COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.aligner_sur_le_calendrier`).
+    ④ CONDITIONS D'ENTRÉE — numpy ; toutes les séries de même longueur ; gains en EUROS (l'égalité au centime n'a de
+      sens qu'en euros, ⑨ ① de `liens_par_gains_identiques`).
+    ⑤ SORTIE — DEUX valeurs : la liste croissante des positions gardées (la PREMIÈRE version de chaque groupe), ou
+      None ; et la raison (vide si rendue).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① aucune colonne → [] · ② les liens d'identité par LE test unique
+      `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.liens_par_gains_identiques` (A-1369 précisée par A-1373), sans en écrire
+      un second (R-708) · ③ une position est gardée si aucune position plus petite ne lui est liée (l'identité est une
+      relation d'équivalence : même clé entière au centime). Exemple : 4 versions identiques → [0] ; 2 identiques
+      (0 et 1) et 2 différentes → [0, 2, 3] ; des versions qui diffèrent d'un centime un seul jour → toutes gardées.
+    ⑦ UNITÉ — Positions de colonnes ; gains en euros.
+    ⑧ POURQUOI — Décision de Jean-Luc du 18-12-2026 à 20h21, mot « 1 », à la question : « Le contrôle de
+      surapprentissage bloque toujours quand des réglages font exactement les mêmes achats. Avis de l'expert : réunir
+      en un seul les réglages identiques au centime près, pour ce seul contrôle. C'est étroit : des réglages seulement
+      voisins restent jugés sévèrement. 1. Oui, avis de l'expert. 2. Ne rien changer. » La PBO classe les versions
+      entre elles sur des moitiés du passé ; des copies exactes se partagent le premier rang à égalité, et la PBO de
+      4 copies valait 1,0 (MESURÉ le 18-12-2026) : un blocage certain sans aucun surapprentissage. HISTORIQUE : à
+      20h14, Jean-Luc avait répondu « 1 » à une première question qui disait à tort que le Sharpe dégonflé comptait
+      déjà les réglages identiques comme un seul ; un agent a mesuré que c'est faux (ONC rend toujours au moins 2
+      groupes) ; la décision de 20h14 est REMPLACÉE par celle de 20h21. Le N du Sharpe dégonflé ne change pas.
+    ⑨ CE QUI CLOCHE — ① Deux versions SANS aucune opération (séries plates, E3-PBO-TOUTES) ne sont pas liées : le test
+      d'A-1373 exige au moins un jour actif ; elles restent deux représentants (côté sévère). ② Une différence d'arrondi
+      flottant au demi-centime pourrait séparer deux copies (⑨ ② de `liens_par_gains_identiques`) : côté sévère.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Aucune boucle Python au-delà des positions ; rend la main.
+      [sort: non]
+    """
+    if not colonnes:
+        return [], ""
+    try:
+        import numpy as np
+    except ImportError as ex:
+        return None, "numpy absent, identités au centime incalculables : %s" % ex
+    liens = KR.liens_par_gains_identiques(np.asarray(colonnes, dtype=float))
+    return [j for j in range(len(colonnes)) if not liens[:j, j].any()], ""
+
+
 def _surapprentissage(racine, fiche, ops):
     """Mesure la probabilité de surapprentissage (PBO) de l'envoi de la fiche, sur les 70 %, toutes versions jouées.
 
@@ -429,9 +475,12 @@ def _surapprentissage(racine, fiche, ops):
       `PREPARER_J1PREP`) : depuis A-1294 (05-12-2026), le RELEVÉ des morceaux de séries de la chaîne, qui réunis
       redonnent à l'octet les séries de l'assemblage (une ligne par (version, séance), gains en euros, toutes les
       versions jouées qui ont des opérations).
-    ⑤ SORTIE — DEUX valeurs : la mesure (le dictionnaire de `MODULE_SURAPPRENTISSAGE.mesurer_le_surapprentissage`, dont
-      `pbo` et `nombre_d_essais` = nombre de versions de la matrice, plus `frontiere_70_30`, `seances_70` et `unite`)
-      ou None ; et la raison (vide si mesurée).
+    ⑤ SORTIE — DEUX valeurs : la mesure ou None ; et la raison (vide si mesurée). La mesure est : ① le dictionnaire de
+      `MODULE_SURAPPRENTISSAGE.mesurer_le_surapprentissage` (dont `pbo`), `nombre_d_essais` RAMENÉ au nombre de
+      versions jouées (chacune présente par son représentant), plus `representants_au_centime`, `frontiere_70_30`,
+      `seances_70` et `unite` ; ou ② quand toutes les versions sont la même série au centime : SANS `pbo`,
+      {`nombre_d_essais`, `representants_au_centime` = 1, `frontiere_70_30`, `seances_70`}, forme que lit
+      `MODULE_JUGEMENT.pbo_sans_objet_au_centime` (SANS_OBJET en AFFICHAGE en cas 2).
       [rend: 2]
     ⑥ TRAITEMENT — ① la frontière 70/30 de la fiche au calendrier (`JUGE_DES_STRATEGIES.frontiere_au_calendrier`, la
       lecture de la porte au ⑤bis) ; aucune → None · ② les séries par LA lecture du contrat
@@ -439,15 +488,25 @@ def _surapprentissage(racine, fiche, ops):
       frontière : une séance à la frontière ou après → refus (la PBO ne voit jamais les 30 %) · ③ calendrier = l'union triée des dates (forme creuse du
       contrat), chaque version alignée par `aligner_sur_le_calendrier` (0 les jours sans gain), versions triées ·
       ④ matrice séances × versions, chaque gain divisé par la mise d'un jeton (`MODULE_POSITIONS.CAPITAL`, lu dans le
-      module de positions de la racine) : un RENDEMENT en fraction d'un jeton par séance · ⑤
-      `mesurer_le_surapprentissage` (CSCV, 16 blocs, `BLOCS_DE_LA_PBO`).
+      module de positions de la racine) : un RENDEMENT en fraction d'un jeton par séance · ④bis AVANT la matrice, les
+      versions identiques au centime réunies (`representants_des_series_identiques`, sur les gains EN EUROS) : un seul
+      représentant → la mesure ② de ⑤, sans PBO ; sinon la matrice ne porte que les représentants · ⑤
+      `mesurer_le_surapprentissage` (CSCV, 16 blocs, `BLOCS_DE_LA_PBO`) ; `nombre_d_essais` ramené aux versions.
     ⑦ UNITÉ — Rendements : fraction de 100 000 € par séance ; PBO : fraction entre 0 et 1 ; versions.
     ⑧ POURQUOI — R-708 : l'algorithme existe (`MODULE_SURAPPRENTISSAGE.probabilite_de_surapprentissage`, CSCV de
       Bailey, Borwein, López de Prado et Zhu, « The Probability of Backtest Overfitting », Journal of Computational
       Finance 20(4), 2017, algorithme 2.3), et la matrice des 70 % aussi depuis le lot SERIESK (28-11-2026) : la
       raison de l'absence d'auteur (« tant que la moulinette ne rend pas le rendement quotidien du compte de chaque
       version », A-1071, W2b) est levée. Les MÊMES séries que k (`k_du_juge`) : une seule lecture des 70 %. La frontière
-      est confrontée ici, alors que `k_du_juge` ne la passe pas (⑨ de `lire_les_series_par_version`).
+      est confrontée ici, alors que `k_du_juge` ne la passe pas (⑨ de `lire_les_series_par_version`). LA RÉUNION AU
+      CENTIME (④bis) : décision de Jean-Luc du 18-12-2026 à 20h21, « 1 », à la question « Le contrôle de
+      surapprentissage bloque toujours quand des réglages font exactement les mêmes achats. Avis de l'expert : réunir
+      en un seul les réglages identiques au centime près, pour ce seul contrôle. C'est étroit : des réglages seulement
+      voisins restent jugés sévèrement. » — 4 versions identiques donnaient une PBO de 1,0 (MESURÉ le 18-12-2026). Elle
+      remplace la décision de 20h14, posée sur une question fausse (le Sharpe dégonflé ne réunit pas les identiques :
+      ONC rend toujours au moins 2 groupes). La PBO sans objet est une EXCEPTION à R-505 ⑧ (SANS_OBJET en cas 1
+      seulement). `nombre_d_essais` reste le nombre de versions : la garde de k (`ESSAIS_CONFRONTES_A_K`) mesure ce que
+      la correction COUVRE, et chaque version est couverte par son représentant.
     ⑨ CE QUI CLOCHE — ① L'UNITÉ DIFFÈRE DU BANC B2 qui a fixé le seuil 0,30 (A-1157) : le banc découpe les rendements
       de `MODULE_COURBE_DU_COMPTE.courbe_du_compte` (gain ÷ capital ENGAGÉ ce jour-là) ; le fichier des séries ne porte
       que les gains en euros, divisés ici par UN jeton. Le classement des versions par Sharpe peut différer quand le
@@ -455,6 +514,11 @@ def _surapprentissage(racine, fiche, ops):
       pas de ligne dans le fichier (contrat) : elle n'entre pas dans la matrice, alors que le banc la gardait (colonne
       nulle). ③ La loi place ce calcul dans la moulinette (étape 3, « elle calcule la probabilité de surapprentissage sur
       TOUTES les versions ») ; il est fait ici, à la porte, sur ses séries — même nombre, un seul calcul (R-708).
+      ④ `representants_au_centime` n'est pas au contrat (DETAILS_DES_CONTROLES ne porte que `pbo` et
+      `nombre_d_essais`) : `MODULE_JUGEMENT._mesure` l'écarte quand la PBO est calculée, et le verdict ne dit pas sur
+      combien de représentants elle l'a été (le champ `n_versions` du calcul non plus) — BACKLOG à ouvrir. ⑤ La forme
+      « sans objet » n'est pas déclarée au contrat : elle vit ici (écrivain) et dans `pbo_sans_objet_au_centime`
+      (lecteur), même noms de champs.
     ⑩ EFFET — Lit un fichier ; charge numpy et le module de positions de la racine.
     ⑪ TERMINAISON — Rend la main ; 12 870 coupures, bornées.
       [sort: non]
@@ -484,7 +548,16 @@ def _surapprentissage(racine, fiche, ops):
     mise = float(JS.charger_module(f_pos, "pos_porte_pbo").CAPITAL)
     cal = sorted({d for v in par_version.values() for d in v})
     colonnes = [KR.aligner_sur_le_calendrier(par_version[v], cal) for v in sorted(par_version)]
-    matrice = [[colonnes[j][i] / mise for j in range(len(colonnes))] for i in range(len(cal))]
+    # décision de Jean-Luc du 18-12-2026 à 20h21 : AVANT la PBO SEULEMENT, les versions dont la série entière est
+    # identique au centime comptent pour une (le test unique d'A-1373, sur les gains EN EUROS) ; un représentant par
+    # groupe. Le N du Sharpe dégonflé n'en dépend pas (il a sa propre lecture des séries).
+    garder, r_g = representants_des_series_identiques(colonnes)
+    if garder is None:
+        return None, "PBO : %s" % r_g
+    if len(garder) == 1:
+        return ({"nombre_d_essais": len(colonnes), "representants_au_centime": 1, "frontiere_70_30": trente[0],
+                 "seances_70": len(cal)}, "")
+    matrice = [[colonnes[j][i] / mise for j in garder] for i in range(len(cal))]
     try:
         import MODULE_SURAPPRENTISSAGE as SU
     except ImportError as ex:
@@ -492,7 +565,10 @@ def _surapprentissage(racine, fiche, ops):
     m, r = SU.mesurer_le_surapprentissage(matrice)
     if m is None:
         return None, r
-    m.update(frontiere_70_30=trente[0], seances_70=len(cal), unite="gain ÷ %.0f € par séance" % mise)
+    # le nombre d'essais confronté à k (MODULE_JUGEMENT.ESSAIS_CONFRONTES_A_K) reste celui des VERSIONS couvertes :
+    # chaque version est dans la matrice par son représentant
+    m.update(nombre_d_essais=len(colonnes), frontiere_70_30=trente[0], seances_70=len(cal),
+             unite="gain ÷ %.0f € par séance" % mise, representants_au_centime=len(garder))
     if plates is not None:
         m.update(versions_sans_operation_comptees_plates=plates)
     return m, ""
@@ -1037,7 +1113,8 @@ def fin_des_achats_reculee(cours, univ, periode, h):
       `periode` : (début, fin) des années d'examen, AAAA-MM-JJ · `h` : le délai à reculer, en séances, ou
       COMMUN.HORIZON_AUCUNE — dans un envoi, le délai le plus long de l'ENVOI (`_preparer_le_jeu`, décision de
       Jean-Luc du 18-12-2026 à 16h30) ; hors envoi, l'horizon de la fiche.
-    ④ CONDITIONS D'ENTRÉE — Les cours couvrent les années d'examen (contrôle d'A-1076 ② déjà passé).
+    ④ CONDITIONS D'ENTRÉE — Les cours couvrent les années d'examen (contrôle d'A-1076 ② déjà passé) · `h` n'est pas
+      None (sinon ValueError, comme l'ancien `int(h)` : N1 du superviseur R-759 du 18-12-2026).
     ⑤ SORTIE — DEUX valeurs : (début, fin des achats) en AAAA-MM-JJ, ou None ; et le texte du recul (ou du refus).
       Exemple réel (mesuré le 18-12-2026, ARRIVEE-TEMOIN-FORT-E01-0001, examen 2018-10-15 → 2023-12-29, horizon 20,
       cours du témoin des 20 ans) → (("2018-10-15", "2023-11-28"), « FIN DES ACHATS RECULÉE : la stratégie n'a acheté
@@ -1069,10 +1146,15 @@ def fin_des_achats_reculee(cours, univ, periode, h):
       ③ La composition du jour n'est pas filtrée par `dans_l_indice` comme dans JOUER_LES_VERSIONS : toute valeur
       cotée à la dernière séance d'examen compte (plus de valeurs, jamais une fin plus tardive).
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend toujours la main.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError si `h` est None. Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
     """
     import JOUER_LES_VERSIONS as JV     # A-1100 vit là : `fin_utilisable`, `recul_en_seances`, `recul_maximum` (R-708)
+    if h is None:
+        # N1 du superviseur R-759 du 18-12-2026 : `delai_le_plus_long` ignore un délai illisible en silence (il le
+        # doit, pour l'envoi) ; ici un délai illisible ferait reculer d'une seule séance sans le dire — l'ancien
+        # `int(h)` levait, la garde le refait
+        raise ValueError("fin des achats de la porte : délai illisible (None) — `_reglages_du_jeu` aurait dû le refuser")
     h_max = JV.delai_le_plus_long([h])     # 0 pour « aucune », comme le `h_max` de la moulinette (R-708)
     dates = {v: sorted({str(b["date"]) for b in cours.get(v) or [] if str(b["date"]) <= periode[1]}) for v in univ}
     dates = {v: ds for v, ds in dates.items() if ds}
@@ -1106,7 +1188,8 @@ TEXTE_DU_RECUL_DES_ACHATS = (
 TEXTE_DES_POSITIONS_SOLDEES = (
     "POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : %d position(s) encore ouverte(s) à la dernière séance des années "
     "d'examen (%s) a/ont été vendue(s) à la clôture de cette séance, frais compris, et comptée(s) dans toutes les "
-    "mesures comme une vente ordinaire ; aucune séance d'après n'est regardée. Décision de Jean-Luc du 18-12-2026 à "
+    "mesures comme une vente ordinaire ; les séances d'après ne sont pas jouées (leurs cours sont lus pour vérifier "
+    "la couverture, puis écartés avant le jeu). Décision de Jean-Luc du 18-12-2026 à "
     "19h07 (« 1 ») : « Vendre au dernier cours de la période, frais compris, et l'écrire dans le verdict ».")
 
 
@@ -1117,15 +1200,18 @@ def positions_soldees_a_la_fin_de_l_examen(ops, prep):
     ① RÔLE — Compter, pour le verdict, les positions soldées par la fin des années d'examen (décision de Jean-Luc du
       18-12-2026 à 19h07 : « vendre au dernier cours de la période, frais compris, et l'écrire dans le verdict »).
     ② CONTEXTE D'APPEL — `_jouer_les_annees_d_examen`, une fois par fiche, juste après `jouer` ; l'épreuve P20 de
-      tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py (sabotage S23).
+      tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py (sabotage S23) ; l'épreuve P21 (vrai chemin, sabotages
+      S24 et S26).
     ③ ENTRÉE — `ops` : les opérations rendues par `jouer` (cases valeur, date_entree, date_sortie, motif) · `prep` :
       le rendu de `_preparer_le_jeu` (cours COUPÉS à la fin des années d'examen, `annees_d_examen`, tp, sl, h,
       lecture, mod_pos).
-    ④ CONDITIONS D'ENTRÉE — Chaque date d'entrée est une séance de la série de sa valeur (sinon ValueError de
-      `JUGE_DES_STRATEGIES._encore_detenue`).
-    ⑤ SORTIE — UNE valeur : la liste de ces opérations (mêmes objets, ordre gardé), vide s'il n'y en a aucune ; None
-      si `prep` ne porte pas les années d'examen (une préparation fabriquée par une épreuve) : le verdict ne dit
-      alors aucun nombre plutôt qu'un 0 faux. Exemple (épreuve P20, 18-12-2026) : une version « aucune » achetée le 2024-12-18 sur des cours qui ne touchent
+    ④ CONDITIONS D'ENTRÉE — `prep` porte `annees_d_examen` (sinon ValueError : `_preparer_le_jeu` la pose
+      toujours, son absence est une préparation fausse) · chaque date d'entrée est une séance de la série de sa
+      valeur (sinon ValueError de `JUGE_DES_STRATEGIES._encore_detenue`).
+    ⑤ SORTIE — UNE valeur : la liste de ces opérations (mêmes objets, ordre gardé), vide s'il n'y en a aucune ;
+      jamais None (D2 du superviseur R-759 du 18-12-2026 : un None faisait disparaître la phrase du verdict sans
+      bruit ; il ne servait qu'aux préparations fabriquées des épreuves P12 et P26 du test du pire, complétées
+      depuis). Exemple (épreuve P20, 18-12-2026) : une version « aucune » achetée le 2024-12-18 sur des cours qui ne touchent
       jamais l'objectif, examen jusqu'au 2024-12-31 → 1 opération, vendue le 2024-12-31 à la clôture, motif
       FIN_DES_DONNEES.
       [rend: 1]
@@ -1147,12 +1233,17 @@ def positions_soldees_a_la_fin_de_l_examen(ops, prep):
       le test du pire (A-1388) qui la traite. ③ Rien n'est compté si les cours ne vont pas jusqu'au dernier jour
       d'examen (la couverture l'a vérifié avant le regard).
     ⑩ EFFET — Lit la table des dividendes (par `_encore_detenue`).
-    ⑪ TERMINAISON — Rend la main, ou lève ValueError (date d'entrée absente de sa série) et ce que lève `vendre`.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError (années d'examen absentes de `prep` ; date d'entrée absente
+      de sa série) et ce que lève `vendre`.
       Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
     """
     if not prep.get("annees_d_examen"):
-        return None                 # sans années d'examen connues, rien ne se compte : jamais un 0 affirmé
+        # D2 du superviseur R-759 du 18-12-2026 : `_preparer_le_jeu` pose TOUJOURS les années d'examen ; leur absence
+        # est une préparation fausse (un contrat rompu), pas un cas de données — elle se dit par une erreur, jamais par
+        # un silence qui retirerait du verdict la phrase exigée par Jean-Luc le 18-12-2026 à 19h07
+        raise ValueError("positions soldées à la fin de l'examen : la préparation du jeu ne porte pas les années "
+                         "d'examen (`annees_d_examen`), que `_preparer_le_jeu` pose toujours — rien ne se compte")
     cours, fin_examen = prep["cours"], prep["annees_d_examen"][1]
     derniere = max((str(s_[-1]["date"]) for s_ in cours.values() if s_), default="")
     if not derniere or derniere > fin_examen:
@@ -1335,15 +1426,17 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
     """Rejoue la fiche sur ses années d'examen, avec ce que `_preparer_le_jeu` a lu AVANT le regard.
 
     ① RÔLE — Produire les opérations jugées, sans jamais les recevoir d'un appelant.
-    ② CONTEXTE D'APPEL — `_apres_le_regard`, une fois par fiche, après le préenregistrement du regard.
+    ② CONTEXTE D'APPEL — `_apres_le_regard`, une fois par fiche, après le préenregistrement du regard ; les
+      épreuves P12 et P26 de tests/EPREUVES_DU_TEST_DU_PIRE_Ven_11-12-2026.py et P21 de
+      tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py (`jouer` remplacé).
     ③ ENTRÉE — `fiche` : la fiche lue au registre · `prep` : le rendu de `_preparer_le_jeu` (réglages, cours de la
-      chaîne, module des positions, signal, découpage, univers, période, couverture) · `recu` : (racine, nom du
+      chaîne, module des positions, signal, découpage, univers, période, années d'examen, couverture) · `recu` : (racine, nom du
       préenregistrement poussé) — le reçu que `jouer` exige dans la fenêtre du regard unique.
     ④ CONDITIONS D'ENTRÉE — `_preparer_le_jeu` a rendu `prep` (non None) pour cette fiche, avant le regard.
     ⑤ SORTIE — DEUX valeurs : un dictionnaire {ops, cours, lecture, mnemo, mod_pos, tp, sl, h, univ, periode, recu,
       seances_d_examen_lues, ligne_m, ligne_du_pire, echec_du_pire, annees_d_examen, recul_des_achats (la phrase du
       recul), soldees_a_la_fin_de_l_examen (le NOMBRE de positions vendues à la clôture de la dernière séance
-      d'examen, None s'il ne se compte pas)} ou None, et la raison (vide si joué).
+      d'examen, toujours un entier, 0 compris)} ou None, et la raison (vide si joué).
       [rend: 2]
     ⑥ TRAITEMENT — ① `jouer` avec la période des années d'examen et le découpage préparés, sur les cours COUPÉS à la
       fin des années d'examen (une position encore ouverte y est vendue à la clôture de la dernière séance, frais
@@ -1362,7 +1455,9 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
       tomber après ; `_seances_hors_examen` reste en garde. ② Le calibrage du juge (`calibrer`) n'est pas
       rejoué ici. ③ La garde M de `jouer` (reçu exigé) tombe encore après le regard (⑨ ① de `_preparer_le_jeu`).
     ⑩ EFFET — Exécute le module de positions et le module de signal nommé par la fiche.
-    ⑪ TERMINAISON — Rend la main ; `jouer` et le signal exécutent du code tiers non borné.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError si `prep` ne porte pas les années d'examen (par
+      `positions_soldees_a_la_fin_de_l_examen`, D2 du superviseur R-759 du 18-12-2026) ; `jouer` et le signal
+      exécutent du code tiers non borné.
       [sort: non]
     """
     # LE DÉCOUPAGE DU JOUR MÊME d'une fiche « quand jouer » (A-1105), comme `JUGE_DES_STRATEGIES.main` ; None pour
@@ -1391,7 +1486,7 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
             "seances_d_examen_lues": prep["couverture"]["seances_d_examen_lues"],
             "ligne_m": prep.get("ligne_m", ""), "ligne_du_pire": ligne_p, "echec_du_pire": echec_p,
             "annees_d_examen": prep.get("annees_d_examen"), "recul_des_achats": prep.get("recul_des_achats", ""),
-            "soldees_a_la_fin_de_l_examen": None if soldees is None else len(soldees)}, ""
+            "soldees_a_la_fin_de_l_examen": len(soldees)}, ""
 
 
 def _operations_jugees(jeu):
