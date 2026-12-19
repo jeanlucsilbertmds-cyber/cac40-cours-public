@@ -160,7 +160,11 @@ SABOTAGES = {
                                 "    return minimum - 2\n", "V2"),
     "S07_cas_de_l_appelant_cru": (PORTE, 'cas_retenu = lu["cas_declare"] if str(cas).strip() == lu["cas_declare"] else None',
                                   "cas_retenu = str(cas).strip()", "V9"),
-    "S08_vente_non_comptee": (PORTE, 'for cle in ("date_entree", "date_sortie"):', 'for cle in ("date_entree",):', "V10"),
+    # S08 RECIBLÉ LE 19-12-2026 sur V10b (superviseur 2 du 19-12-2026, points 5 et 6) : il visait V10, une vente après
+    # la fin de l'examen dans FIN-COUPEE ; depuis le recul des achats (décision de Jean-Luc du 18-12-2026 à 16h30) et la
+    # vente forcée à la clôture du dernier jour (19h07), aucune vente de FIN-COUPEE ne tombe hors de l'examen : S08 ne
+    # mordait plus sur V10 (mesuré, voir V10b). V10b appelle le contrôle des dates sur des opérations FABRIQUÉES.
+    "S08_vente_non_comptee": (PORTE, 'for cle in ("date_entree", "date_sortie"):', 'for cle in ("date_entree",):', "V10b"),
     # S30 (19-12-2026, A-1547) : l'ANCIENNE porte pour le recul — aucune fin des achats reculée, la période des
     # signaux est celle des années d'examen ; V10 doit rougir (achat le dernier jour, soldé ou refusé)
     "S30_fin_des_achats_non_reculee": (PORTE, "periode_jouee, r_recul = fin_des_achats_reculee(cours, univ, periode, delai)",
@@ -645,9 +649,59 @@ def pieces_a_venir(P):
     return ancien
 
 
+def vente_hors_examen(P):
+    """Éprouve la ligne « date_sortie » du contrôle des séances hors examen de la porte, sur des opérations FABRIQUÉES.
+
+    ① RÔLE — Le cas V10b : une VENTE (date de sortie) qui tombe dans une période interdite doit être comptée par
+      `JUGER_UNE_FICHE._seances_hors_examen`, alors que son ACHAT (date d'entrée) est permis.
+    ② CONTEXTE D'APPEL — `cas`, une fois, avant tout jugement (la fonction ne lit ni n'écrit le dépôt fabriqué).
+    ③ ENTRÉE — `P` : le module de la porte chargé depuis la copie du dépôt fabriqué (sabotée ou non).
+    ④ CONDITIONS D'ENTRÉE — `P._seances_hors_examen(ops, decl, seances_d_examen, parts)` existe et rend (n, raison).
+    ⑤ SORTIE — DEUX valeurs : vert (booléen), détail (texte). [rend: 2]
+    ⑥ TRAITEMENT — Un examen fabriqué de cinq séances (2025-06-02 → 2025-06-06), des années de réglage
+      2022-01-03..2023-12-29, une part déjà regardée 2025-06-05..2025-06-06. Trois opérations fabriquées :
+      ① achat 2025-06-02, vente 2025-06-10 (APRÈS la fin de l'examen) → la vente compte ;
+      ② achat 2025-06-03, vente 2025-06-05 (séance d'examen, mais DÉJÀ REGARDÉE) → la vente compte ;
+      ③ achat 2025-06-02, vente 2025-06-04 → rien ne compte. Attendu : n = 2, raison vide. Puis les mêmes opérations
+      privées de leurs ventes hors examen (① et ② ramenées au 2025-06-04) → n = 0 : le cas rougit aussi si la porte
+      compte trop.
+    ⑦ UNITÉ — Des séances (une opération en apporte deux : son achat et sa vente).
+    ⑧ POURQUOI — R-505 ② : « refuser toute séance qui n'est pas une année d'examen », et LA VENTE COMPTE (⑧ de
+      `_seances_hors_examen`). Le sabotage S08 (la porte ne lit plus que `date_entree`) visait V10, une vente de
+      FIN-COUPEE après la fin de l'examen. Depuis les décisions de Jean-Luc du 18-12-2026 — 16h30, « 1 » : les achats
+      s'arrêtent « délai le plus long des versions jugées ensemble + 1 » séances avant la fin de l'examen ; 19h07,
+      « 1 » : une position encore ouverte le dernier jour est vendue à la clôture de ce jour —, la vente de
+      FIN-COUPEE reste dans l'examen : le superviseur 2 du 19-12-2026 (points 5 et 6) prédisait que S08 ne mordait
+      plus, ce que la mesure du 19-12-2026 a confirmé (S08 « SURVIT » sur V10). Un sabotage qui ne mord pas laisse la
+      ligne sans épreuve (R-731). Le recul et la vente forcée rendent une telle vente IMPOSSIBLE par le chemin complet
+      d'aujourd'hui : seul un appel direct, sur des opérations fabriquées, atteint encore la ligne. Aucune vraie ligne
+      de donnees/ (A-555) : dates et opérations sont fabriquées.
+    ⑨ CE QUI CLOCHE — ① Appel d'une fonction PRIVÉE de la porte : un renommage la fait tomber (AttributeError, rouge,
+      jamais vert à tort). ② Le cas n'éprouve pas que la porte APPELLE `_seances_hors_examen` sur ses vraies
+      opérations : S02 (la fonction rend 0) et V6 le couvrent.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; une exception de la porte devient un rendu rouge. [sort: non]
+    """
+    examen = ["2025-06-02", "2025-06-03", "2025-06-04", "2025-06-05", "2025-06-06"]
+    decl = {"periode_conception": "2022-01-03..2023-12-29", "regard_sans_decision": ""}
+    parts = ["2025-06-05..2025-06-06"]
+    ops = [{"date_entree": "2025-06-02", "date_sortie": "2025-06-10"},
+           {"date_entree": "2025-06-03", "date_sortie": "2025-06-05"},
+           {"date_entree": "2025-06-02", "date_sortie": "2025-06-04"}]
+    propres = [dict(o, date_sortie="2025-06-04") for o in ops]
+    try:
+        n, raison = P._seances_hors_examen(ops, decl, examen, parts)
+        n0, raison0 = P._seances_hors_examen(propres, decl, examen, parts)
+    except Exception as e:
+        return False, "%s: %s" % (type(e).__name__, e)
+    return (n == 2 and raison == "" and n0 == 0 and raison0 == ""), \
+        "ventes interdites : n=%r %r · ventes permises : n=%r %r" % (n, raison, n0, raison0)
+
+
 def cas(dossier):
     """Juge chaque fiche du dépôt fabriqué par la porte de SA copie, et confronte à la vérité.
-    ① RÔLE — Les cas V1 à V16. ② CONTEXTE D'APPEL — `main` en « --cas ». ③ ENTRÉE — le dépôt fabriqué.
+    ① RÔLE — Les cas V1 à V17, et V10b (appel direct du contrôle des dates, `vente_hors_examen`).
+    ② CONTEXTE D'APPEL — `main` en « --cas ». ③ ENTRÉE — le dépôt fabriqué.
     ④ CONDITIONS D'ENTRÉE — fabriqué par `fabriquer`. ⑤ SORTIE — UNE valeur : liste de (nom, vert, détail). [rend: 1]
     ⑥ TRAITEMENT — appeler `juger_une_fiche`, lire verdict, motif, premier contrôle bloquant, états, k lu. ⑦ UNITÉ — —.
     ⑧ POURQUOI — la vérité est connue d'avance. ⑨ CE QUI CLOCHE — l'ordre compte : V3 rejuge BONNE-A après V1.
@@ -691,7 +745,11 @@ def cas(dossier):
     noms = list(inspect.signature(P.juger_un_envoi).parameters)
     ok("V14 signature de la porte = (racine, marque, versions, cas) : branche et instant fixés par la porte, jamais choisis",
        noms == ["racine", "marque", "versions", "cas"], str(noms))
-    # V1 — BONNE-A, mesures sans auteur ABSENTES : tout ce que la porte mesure passe ; le premier manque est nommé
+    # V10b — la ligne « date_sortie » du contrôle des séances hors examen, sur des opérations fabriquées (voir
+    # `vente_hors_examen` : pourquoi V10 ne l'atteint plus depuis le recul des achats du 18-12-2026) ; cible de S08
+    vert_10b, detail_10b = vente_hors_examen(P)
+    ok("V10b vente hors examen (après la fin, ou dans une part déjà regardée) comptée, achat permis : 2 séances ; "
+       "ventes ramenées dans l'examen : 0", vert_10b, detail_10b)
     r = juger("BONNE-A")
     e = etats(r)
     ok("V1 bonne, mesures sans auteur absentes : NON TRANCHÉE (MESURE MANQUANTE voisins), ①-⑦, ⑨ et C7/C8 PASSE",
