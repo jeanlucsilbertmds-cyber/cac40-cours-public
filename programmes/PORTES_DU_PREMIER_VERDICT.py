@@ -38,11 +38,12 @@ qui refusent par ce qu'ils lisent, et qui OUVRIRONT quand la condition sera vrai
   constat introuvable, illisible ou incomplet refuse, jamais il n'ouvre (R-734) — y compris un chiffre NaN ou infini,
   que `json.load` accepte (superviseur R-759 du 10-12-2026, point 1).
 ⑨ CE QUI CLOCHE — (1) « Dernier résultat » se lit ici « parmi les passages joués sur le MÊME CODE que le code jugé
-  (`INSTALLER.meme_code` : HEAD lui-même, ou un ancêtre dont seuls echanges/, archives/ et le registre des travaux ont
-  changé depuis, sans exécutable), celui du commit le plus proche de HEAD ». Depuis le 12-12-2026 (A-1433, décision de
+  (`meme_code_du_calibrage` : HEAD lui-même, ou un ancêtre dont seuls echanges/, archives/, le registre des travaux,
+  BACKLOG_DECISIONS.md ou des fichiers déclarés écrits sur main par les robots ont changé depuis, sans exécutable, le
+  fichier des cours n'ayant fait que grandir vers l'avant — A-1535, 19-12-2026), celui du commit le plus proche de HEAD ». Depuis le 12-12-2026 (A-1433, décision de
   Jean-Luc à 13h46 : « installe maintenant et répare juste après ») : avant, un ancêtre suffisait, même si du code
   avait changé depuis (R8-2 du RELU de Cowork du 12-12-2026 à 11h15). Conséquence : tout autre changement — un
-  programme, BACKLOG_DECISIONS.md, une donnée écrite sur main par un robot — referme la porte jusqu'à ce que
+  programme, une donnée qui n'est pas déclarée écrite par un robot, une séance du passé réécrite — referme la porte jusqu'à ce que
   l'épreuve soit rejouée sur le nouveau code. (2) Le constat du banc est écrit à la main par le Chat : ce programme vérifie sa
   FORME et sa complétude, pas la vérité de la preuve citée — c'est la relecture de Cowork. (3) L'ordre « le banc, PUIS
   les experts, PUIS Cowork » n'est pas vérifié : les trois sont exigées, dans n'importe quel ordre de remplissage.
@@ -216,6 +217,116 @@ def resultat_qui_fait_foi(racine, dans_l_histoire, git):
     return max(rouges or derniers, key=lambda x: x[0])
 
 
+def _cours_reecrits(racine, avant, apres):
+    """Rend la raison pour laquelle le fichier des cours n'a pas seulement GRANDI VERS L'AVANT d'`avant` à `apres` ; ""
+    s'il a seulement grandi (ou n'a pas changé).
+
+    ① RÔLE — Distinguer, dans le fichier des cours écrit sur main par les robots, les séances NOUVELLES (qui ne changent
+      pas le calibrage de k) d'une RÉVISION du passé ou d'un rattrapage d'une séance ancienne (qui peuvent le changer).
+    ② CONTEXTE D'APPEL — `meme_code_du_calibrage`, une fois par passage du calibrage joué sur un ancêtre de HEAD.
+    ③ ENTRÉE — `racine` : le clone jugé · `avant` : le commit joué par le calibrage · `apres` : HEAD (40 caractères).
+    ④ CONDITIONS D'ENTRÉE — Les deux commits sont connus du clone ; le fichier des cours existe sous `racine` (sinon
+      `JUGE_DES_STRATEGIES.fichiers_de_cours` lève, et la porte refuse par son « except »).
+    ⑤ SORTIE — UNE valeur : une phrase (non vide = le fichier a été réécrit, ou ne se lit pas) ou "".
+      [rend: 1]
+    ⑥ TRAITEMENT — ① le fichier des cours est celui que nomme `JUGE_DES_STRATEGIES.fichiers_de_cours` (le seul point de
+      décision, R-708 ; donnees/cours_maitre.csv le 19-12-2026) · ② « git diff -U0 » de ce seul chemin ; vide → "" ·
+      ③ une ligne RETIRÉE (« - ») → raison : une séance du passé a changé · ④ la plus grande date (2e colonne) du
+      fichier à `avant` ; chaque ligne AJOUTÉE (« + ») doit porter une date AAAA-MM-JJ STRICTEMENT plus grande → sinon
+      raison : une séance ancienne a été ajoutée · ⑤ git illisible, fichier absent à `avant` → raison.
+    ⑦ UNITÉ — Dates AAAA-MM-JJ.
+    ⑧ POURQUOI — A-1535, mesure du 19-12-2026 : le calibrage rejoue C5E10-OBS-V1 sur le fichier des cours du jour,
+      mais BORNÉ par la période de sa fiche (2024-01-02 -> 2026-07-10, cac40_strategies.csv) et comparé à des chiffres
+      figés (REFK : 407 séances, k 127,01 ± 5 %) ; la frontière 70/30 se calcule sur les seules séances dans ces bornes
+      (`MODULE_JUGEMENT.frontiere_de_la_fiche`). Une séance PLUS RÉCENTE que tout le fichier ne change donc pas k. Une
+      révision du passé, elle, peut le changer, et elle arrive : le commit 519cedd01 du 08-10-2026 a corrigé à la main
+      la ligne AIR LIQUIDE du 2026-06-08, DANS la période de la fiche. Fermé par défaut : une telle réécriture rouvre
+      l'épreuve, plutôt que de la croire encore valable.
+    ⑨ CE QUI CLOCHE — Plus stricte que nécessaire : une révision HORS de la période de la fiche referme aussi la porte
+      (la période n'est pas lue ici, pour ne pas recopier la lecture du juge). Les autres fichiers des robots ne sont
+      pas lus : vérifié le 19-12-2026 par recherche de leurs noms, ni JOUER_LES_VERSIONS, ni JUGE_DES_STRATEGIES, ni
+      MODULE_JUGEMENT, ni COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE ne les lisent, sauf claude_cours_nouveaux.csv, que le
+      juge ne lit plus depuis A-442 (le maître seul) ; une recherche de noms ne prouve pas l'absence d'une lecture
+      indirecte. Lit le fichier entier à `avant` (1,8 Mo le 19-12-2026).
+    ⑩ EFFET — Lance git en lecture (LIVRER.git, comme `INSTALLER.meme_code`) ; importe JUGE_DES_STRATEGIES.
+    ⑪ TERMINAISON — Rend la main. Un de mes appels peut-il ne pas revenir ? Seulement si git ne revient pas (borné par
+      LIVRER.git).
+      [sort: non]
+    """
+    import JUGE_DES_STRATEGIES as JS
+    chemin = os.path.relpath(JS.fichiers_de_cours(racine)[0], racine).replace(os.sep, "/")
+    d = INS.L.git(racine, "diff", "--no-renames", "-U0", avant, apres, "--", chemin)
+    if d.returncode != 0:
+        return "différence de %s illisible (git code %s)" % (chemin, d.returncode)
+    ajouts, retraits = [], 0
+    for ligne in d.stdout.splitlines():
+        if ligne.startswith(("+++", "---")):
+            continue
+        if ligne.startswith("-"):
+            retraits += 1
+        elif ligne.startswith("+"):
+            ajouts.append(ligne[1:])
+    if retraits:
+        return "%s : %d ligne(s) du passé retirée(s) ou changée(s) depuis %s" % (chemin, retraits, avant[:12])
+    if not ajouts:
+        return ""
+    v = INS.L.git(racine, "show", "%s:%s" % (avant, chemin))
+    if v.returncode != 0:
+        return "%s illisible au commit joué %s" % (chemin, avant[:12])
+    dates = [x.split(",")[1] for x in v.stdout.splitlines()[1:] if x.count(",") >= 1]
+    dates = [x for x in dates if re.fullmatch(r"\d{4}-\d\d-\d\d", x)]
+    if not dates:
+        return "%s sans date lisible au commit joué %s" % (chemin, avant[:12])
+    derniere = max(dates)
+    for x in ajouts:
+        champs = x.split(",")
+        if len(champs) < 2 or not re.fullmatch(r"\d{4}-\d\d-\d\d", champs[1]) or champs[1] <= derniere:
+            return "%s : ligne ajoutée qui n'est pas une séance nouvelle (dernière séance au commit joué : %s) : %s" % (
+                chemin, derniere, x[:80])
+    return ""
+
+
+def meme_code_du_calibrage(racine, pointe, head):
+    """Dit si le calibrage joué sur `pointe` vaut pour le code jugé `head` (porte E5-K-CALIBRAGE-VERT).
+
+    ① RÔLE — La définition de « le même code » pour la porte du calibrage : celle de l'installation, élargie aux seuls
+      fichiers que les robots écrivent sur main, sans que le fichier des cours ait été réécrit.
+    ② CONTEXTE D'APPEL — `refus_du_calibrage`, pour chaque passage du calibrage dont le commit est lisible ;
+      l'épreuve tests/EPREUVES_DES_PORTES_DU_PREMIER_VERDICT_Jeu_10-12-2026.py (C12 à C16).
+    ③ ENTRÉE — `racine` : le clone jugé · `pointe` : « pointe_jouee » du RESULTAT.json · `head` : HEAD (40 caractères).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `INSTALLER.meme_code(racine, pointe, head)` (la règle d'A-1433 : égalité, ou ancêtre dont seuls
+      echanges/, archives/ et le registre des travaux ont changé) vrai → vrai, sans lire le fichier des cours ·
+      ② `INSTALLER.meme_code(racine, pointe, head, ecrits_sur_main=True)` : ancêtre dont les seuls changements sont des
+      notes, NOTES_ECRITES_SUR_MAIN ou des fichiers déclarés écrits sur main par les robots
+      (CONTRATS_DES_FICHIERS.ECRITS_SUR_MAIN_PAR_LES_ROBOTS), aucun exécutable (`code_entre`, la propriété unique,
+      R-708) ; faux → faux · ③ sinon, vrai si le fichier des cours n'a fait que grandir vers l'avant (`_cours_reecrits`
+      vide). L'ordre ① puis ② : C13 de l'épreuve (notes seules, dépôt sans fichier des cours) tombait en panne quand
+      le fichier des cours était lu d'office.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1535 (BACKLOG) : 50 des 54 passages de l'épreuve étaient périmés par les commits du circuit du soir.
+      Mesuré le 19-12-2026 à 11h00 sur main d64dca64e : la porte refusait « aucun résultat … joué sur le même code »
+      alors que le calibrage a été joué VERT au passage 50399002899 sur c754d5884 ; `code_entre(c754d5884, d64dca64e)`
+      rend 56 chemins avec ecrits_sur_main faux (cours, signaux, PILOTE, rapports, certificats, journaux du circuit,
+      tous déclarés écrits par les robots), 0 avec ecrits_sur_main vrai. Sans ce changement, une vraie stratégie ne
+      pouvait JAMAIS recevoir de verdict sur main après une nuit. INSTALLER garde sa règle (ecrits_sur_main faux) :
+      seule la porte change.
+    ⑨ CE QUI CLOCHE — Le contenu des fichiers des robots autres que les cours n'est pas jugé (voir ⑨ de
+      `_cours_reecrits`). Un fichier qu'on ajouterait à la liste des robots et que le calibrage lirait ne rouvrirait pas
+      l'épreuve : la liste se tient dans CONTRATS_DES_FICHIERS, et c'est là qu'un tel ajout doit être pesé.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; une panne de git (`LIVRER.Arret`) remonte à l'appelant, qui refuse.
+      [sort: non]
+    """
+    if INS.meme_code(racine, pointe, head):                         # A-1433 : la règle de l'installation, inchangée
+        return True
+    if not INS.meme_code(racine, pointe, head, ecrits_sur_main=True):  # A-1535 : plus les fichiers des robots
+        return False
+    return not _cours_reecrits(racine, pointe, head)
+
+
 def refus_du_calibrage(racine, git=None):
     """Rend les raisons de refuser le premier verdict au titre d'E5-K-CALIBRAGE-VERT ; [] si le calibrage de k est vert.
 
@@ -233,8 +344,9 @@ def refus_du_calibrage(racine, git=None):
       (`git rev-parse --is-shallow-repository` vaut « true ») → refus : l'histoire n'y est pas entière ; ③ lire chaque
       passage du code CONTRATS.CODE_DU_CALIBRAGE_DE_K (`RESULTATS_DES_EPREUVES_LONGUES.resultats_d_une_epreuve`) ;
       ④ garder ceux dont « pointe_jouee » (40 caractères hexadécimaux) porte le MÊME CODE que HEAD
-      (`INSTALLER.meme_code` : égalité, ou ancêtre dont seuls echanges/, archives/ et le registre des travaux ont changé
-      depuis, sans exécutable ; A-1433) ; ⑤ aucun → refus, qui compte les passages joués sur un ancêtre dont le code a
+      (`meme_code_du_calibrage` : égalité, ou ancêtre dont seuls des notes ou des fichiers écrits sur main par les
+      robots ont changé depuis, sans exécutable, et dont le fichier des cours n'a fait que grandir ; A-1433, A-1535) ;
+      ⑤ aucun → refus, qui compte les passages joués sur un ancêtre dont le code a
       changé depuis (`git merge-base --is-ancestor`) ; ⑥ le plus récent (numéro de passage le plus grand) fait foi : un résultat plus
       ancien vert ne rattrape pas un plus récent rouge (règle d'INSTALLER, ⑨ de `prouver_les_epreuves`) ; ⑦ un résultat
       PLUS RÉCENT que lui dont le commit ne se lit pas (RESULTAT.json illisible, pointe absente ou mal formée) → refus :
@@ -243,11 +355,12 @@ def refus_du_calibrage(racine, git=None):
     ⑦ UNITÉ — Numéros de passage GitHub.
     ⑧ POURQUOI — Fermé par défaut (R-734). Pourquoi l'histoire du code jugé et non n'importe quelle branche : un
       calibrage vert sur une branche non fusionnée (mesuré le 10-12-2026 : les passages 48400512402 à 48588502945, verts,
-      ont joué travail-essai-banc et travail-refk-dividendes) ne dit rien du code qui juge.
+      ont joué travail-essai-banc et travail-refk-dividendes) ne dit rien du code qui juge. Pourquoi les fichiers des
+      robots ne périment plus le calibrage : A-1535, mesure du 19-12-2026 (⑧ de `meme_code_du_calibrage`).
     ⑨ CE QUI CLOCHE — Voir ⑨ (1) du programme : tout changement de code referme la porte. Les
       branches de résultat non récupérées dans le clone ne sont pas vues : elles font refuser (« aucun résultat »),
       jamais ouvrir. Le `git` injecté ne sert ni au ①bis (⑨ ③ de `_refus_du_code_juge`) ni au ④ :
-      `INSTALLER.meme_code` lance git par `LIVRER.git`, et non par le lanceur du juge (`TENIR_LE_REGISTRE_DES_ESSAIS.
+      `meme_code_du_calibrage` lance git par `LIVRER.git`, et non par le lanceur du juge (`TENIR_LE_REGISTRE_DES_ESSAIS.
       lancer_git`, environnement purgé de ses variables de lieu) ; le ①bis a déjà vérifié, par ce lanceur, que la
       racine est le sommet de son dépôt. Une panne de `meme_code` (`LIVRER.Arret` : différence illisible) refuse.
     ⑩ EFFET — Lance git en lecture ; importe JUGER_UNE_FICHE (①bis).
@@ -275,7 +388,7 @@ def refus_du_calibrage(racine, git=None):
             pointe = res.get("pointe_jouee") if isinstance(res, dict) else None
             if not isinstance(pointe, str) or not re.fullmatch(r"[0-9a-f]{40}", pointe):
                 illisibles.append(passage)
-            elif INS.meme_code(racine, pointe, head):      # la seule définition de « le même code » (A-1433, R-708)
+            elif meme_code_du_calibrage(racine, pointe, head):   # « le même code », A-1433 et A-1535 (R-708)
                 dans_l_histoire.append((passage, res))
             elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:
                 perimes.append(passage)

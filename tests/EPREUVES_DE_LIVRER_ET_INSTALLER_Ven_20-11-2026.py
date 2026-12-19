@@ -2320,7 +2320,7 @@ SABOTAGES = (
     ("P4 pointe jouée non vérifiée (LIVRER)", "LIVRER.py", "                if jouee != pointe:\n",
      "                if False:\n"),
     ("P5 même code sans regarder le code (INSTALLER)", "INSTALLER.py",
-     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)", "    return True"),
+     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=ecrits_sur_main)", "    return True"),
     ("P6 REPUBLIER publie un public déjà égal", "REPUBLIER.py", "        if not reste:\n", "        if False:\n"),
     ("P7 REPUBLIER --verifier toujours égal", "REPUBLIER.py", "    if reste:\n        n = len",
      "    if False:\n        n = len"),
@@ -2451,7 +2451,7 @@ SABOTAGES = (
      "    hors = code_entre(racine, relue, ref, ecrits_sur_main=False)   # D-B",
      "    hors = L.changes_hors_permis(racine, relue, ref)   # D-B"),
     ("DBb pointe jouée « même code » malgré un exécutable", "INSTALLER.py",
-     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)",
+     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=ecrits_sur_main)",
      "    return not L.changes_hors_permis(racine, jouee, relue)"),
     # A-1355 (10-12-2026) : un binaire lu au commit ne fait jamais tomber la garde ; décodage strict → BIN1 tombe
     ("BINa binaire décodé en strict par lire_au_commit", "INSTALLER.py",

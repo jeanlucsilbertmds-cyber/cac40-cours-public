@@ -923,8 +923,9 @@ def assurer_le_calibrage(D, base, R, sorties, sabotage=""):
       la porte. ③ ENTRÉE — D, le dossier temporaire `base` (hors de D), le relevé, les sorties, le sabotage.
     ④ CONDITIONS D'ENTRÉE — D est un dépôt git non superficiel, avec un « origin » nu (`fabriquer_le_depot`).
     ⑤ SORTIE — Aucune. [rend: 0]
-    ⑥ TRAITEMENT — HEAD lu ; si la dernière pointe calibrée de D porte le même code (`INSTALLER.meme_code`, la seule
-      définition, R-708), rien. Sinon : l'écrivain réel tests/outils/jouer_une_epreuve_longue.py joue le code
+    ⑥ TRAITEMENT — HEAD lu ; si la dernière pointe calibrée de D porte le même code (`INSTALLER.meme_code`, la règle
+      d'installation, PLUS STRICTE que celle de la porte, `PORTES_DU_PREMIER_VERDICT.meme_code_du_calibrage`, A-1535 :
+      au pire un recalibrage de trop, jamais un calibrage gardé à tort ; c'est la porte qui juge ensuite), rien. Sinon : l'écrivain réel tests/outils/jouer_une_epreuve_longue.py joue le code
       CODE_DU_CALIBRAGE_DE_K sur D, avec POINTE_JOUEE = HEAD, et écrit SORTIE.txt et RESULTAT.json HORS de D ; un
       commit sans parent qui ne porte que ces deux fichiers, sous rapports/epreuves_longues/<n>/<code>/, est fabriqué
       par la plomberie git (aucune écriture dans l'arbre de D : un fichier non suivi y ferait refuser la porte,
@@ -932,7 +933,8 @@ def assurer_le_calibrage(D, base, R, sorties, sabotage=""):
     ⑦ UNITÉ — Secondes. ⑧ POURQUOI — Le vrai circuit joue EssaisRessemblance sur la pointe livrée avant
       l'installation ; le test le rejoue sur son code, sans affaiblir la règle du juge.
     ⑨ CE QUI CLOCHE — Ce geste de procédure n'existe dans AUCUN programme du circuit pour un vrai verdict sur main
-      (R4 de l'expert : les commits du soir périment le calibrage) — au BACKLOG. Environ 5 min par calibrage.
+      (R4 de l'expert : les commits du soir périmaient le calibrage ; depuis A-1535, le 19-12-2026, les fichiers
+      déclarés écrits par les robots ne le périment plus à la porte, mais tout changement de code le périme encore). Environ 5 min par calibrage.
     ⑩ EFFET — Lance le calibrage ; écrit sous `base` ; pousse une branche dans l'origin nu de D.
     ⑪ TERMINAISON — Rend la main ; le calibrage est borné par le délai de l'écrivain ; une panne du geste lève
       NonJuge (R-734). [sort: non]"""

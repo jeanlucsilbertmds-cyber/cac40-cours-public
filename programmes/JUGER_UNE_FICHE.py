@@ -416,7 +416,10 @@ def representants_des_series_identiques(colonnes):
     """Rend, pour la PBO seulement, un représentant par groupe de versions dont la série entière est identique au centime.
 
     ① RÔLE — Réunir en un seul essai, AVANT la probabilité de surapprentissage et pour elle seule, les versions qui
-      font exactement les mêmes opérations : mêmes jours de trade, même gain au centime chaque séance.
+      ont la même série de gains quotidiens, au centime près, sur les années de réglage (les 70 %) : le même gain,
+      arrondi au centime, chaque séance (seuls les gains sont comparés, `KR.liens_par_gains_identiques`). Ce n'est
+      pas « les mêmes opérations » : deux versions aux achats différents mais aux gains quotidiens égaux au centime
+      sont réunies (phrase RC-5 ; docstring corrigée le 19-12-2026, défaut RD-4 de Cowork).
     ② CONTEXTE D'APPEL — `_surapprentissage`, une fois, sur les colonnes alignées des 70 % ; l'épreuve E12 de
       tests/EPREUVES_DU_SHARPE_DEGONFLE_ET_DE_LA_PBO_Ven_27-11-2026.py.
     ③ ENTRÉE — `colonnes` : une liste de séries, une par version (dans l'ordre trié des versions), chacune la liste des

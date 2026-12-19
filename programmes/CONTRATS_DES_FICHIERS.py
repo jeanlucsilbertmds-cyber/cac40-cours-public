@@ -2494,6 +2494,11 @@ EXECUTANTS_DES_TRAVAUX = ("github", "cowork", "chat")
 # Chat —, décision de Jean-Luc du 09-12-2026 de 16h12 à 16h19 ; superviseur R-759 du même jour, écart 3 « ARRÊTER ET
 # SIMPLIFIER »). Lu par programmes/INSTALLER.py (`code_entre`, gardes G1 et G2) : un commit sur main entre la pointe
 # relue et l'installation n'est toléré que s'il ne touche que ces fichiers-là (ou des notes), et jamais un exécutable.
+# Lu AUSSI, depuis le 19-12-2026 (A-1535), par programmes/PORTES_DU_PREMIER_VERDICT.py (`meme_code_du_calibrage`, porte
+# E5-K-CALIBRAGE-VERT, par `INSTALLER.meme_code(..., ecrits_sur_main=True)`) : un calibrage de k joué avant un commit
+# qui ne touche que ces fichiers reste valable. AJOUTER UN MOTIF ICI ÉLARGIT DONC AUSSI LA PORTE DU VERDICT : un fichier
+# ajouté que le calibrage de k lirait ne rouvrirait plus l'épreuve (seul le fichier des cours y est vérifié, par
+# `_cours_reecrits`). Un ajout se pèse pour les deux lecteurs.
 # Une DÉCLARATION, fichier par fichier : chaque motif est une expression régulière sur le chemin ENTIER depuis la racine,
 # « [^/]* » ne franchit jamais un dossier ; à droite, l'écrivain. Relevé sur l'histoire réelle de main du 20-11 au
 # 09-12-2026 (« git log --first-parent --no-merges --name-only », auteurs autres que le Chat) : sous donnees/, huit
