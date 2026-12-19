@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=TestDArrivee,PortesPremierVerdict,PorteSansStop,PorteEntree,EssaisRessemblance,RepetitionGenerale,ProprietesBout
+pointe=02eec3318884833f74d3b5ce0f79161652454db6
