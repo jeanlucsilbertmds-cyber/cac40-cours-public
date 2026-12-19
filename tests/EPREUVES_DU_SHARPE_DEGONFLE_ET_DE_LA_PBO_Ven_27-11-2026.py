@@ -13,7 +13,11 @@ sur la vraie table : une PBO de 0,20 PASSE, une PBO de 0,35 BLOQUE ; le sabotage
 et doit la faire rougir. Ces épreuves prouvent que les formules sont celles des articles, AU CHIFFRE PRÈS sur les
 résultats publiés (E1, E5), que leurs refus ne rendent jamais un chiffre (E2, E7, E8c, E8l, E8m), que la grille du
 juge décide le contrôle 1 par le Sharpe dégonflé en cas 2, au seuil 0,05 lu dans le fichier déclaré (E8e, E8j), et la
-PBO au seuil lu au même fichier, une PBO égale au seuil passant (E8h, E9) ; E10 recalcule la barre qui en résulte. Une épreuve qui
+PBO au seuil lu au même fichier, une PBO égale au seuil passant (E8h, E9) ; E10 recalcule la barre qui en résulte.
+E12 (décision de Jean-Luc du 18-12-2026 à 20h21, « 1 » : « réunir en un seul les réglages identiques au centime près,
+pour ce seul contrôle ») : par la VRAIE fonction de la porte (`JUGER_UNE_FICHE._surapprentissage`), 4 réglages
+identiques → PBO SANS OBJET, qui ne bloque pas (sans la réunion : 1,0) ; 2 identiques et 2 différents → PBO sur 3
+représentants ; un centime d'écart un seul jour → PBO sur les 4 (étroitesse) ; sabotages S25 à S28. Une épreuve qui
 reste verte quand on retire ce qu'elle teste est une décoration (R-731) : `--saboter` casse le code de chaque façon de
 la table SABOTAGES et chacune doit faire rougir au moins un cas.
 
@@ -47,6 +51,10 @@ sabotage est introuvable (texte absent ou présent plus d'une fois), si le nom e
   « ÉCART CONNU » quand sa valeur sort de la fourchette publiée, « dans la fourchette » sinon : l'article ne publie
   pas son code de tirage entier, l'écart n'est pas expliqué. ② Le branchement de la porte du juge sur le
   fichier des seuils est vérifié par la STRUCTURE du code (E8d), pas par un jugement de bout en bout.
+  ③ E8i est ROUGE sur la pointe recul-commun 198e257a4 AVANT le lot de la PBO au centime (MESURÉ le 18-12-2026 vers
+  20h35) : `juger_une_fiche` n'appelle plus `_avant_le_regard` directement ; Z0 n'est donc pas vert et « --saboter »
+  s'arrête avant les sabotages — S25 à S28 ont été joués un par un par `lancer`. ④ E12 remplace, le temps du cas, la
+  lecture des séries, la frontière et la marque de moulinette de la porte (ce qu'E12 n'éprouve pas).
 ⑩ EFFET — Écrit et efface des dossiers temporaires ; n'écrit rien sous la racine.
 ⑪ TERMINAISON — Chaque relance « --cas » est bornée à 600 secondes ; un dépassement compte comme rouge.
   [sort: oui — code de sortie]
@@ -108,6 +116,15 @@ SABOTAGES = {
     # Lot M1FUS9 (03-12-2026) : un sabotage de DONNÉES — le seuil de PBO remis au départ 0,05 d'A-1093 dans le fichier
     # des seuils en attente, l'état d'avant la réparation. Il doit faire rougir E11 (et E8a, E9a).
     "S24_seuil_pbo_remis_a_0_05": [(SEUILS, 'surapprentissage_maximum,"0,30",', 'surapprentissage_maximum,"0,05",')],
+    # E12 — la réunion au centime avant la PBO (décision de Jean-Luc du 18-12-2026 à 20h21)
+    "S25_reunion_au_centime_retiree": [(JF, "    garder, r_g = representants_des_series_identiques(colonnes)\n",
+                                        "    garder, r_g = list(range(len(colonnes))), \"\"\n")],
+    "S26_inclusion_refuse_la_pbo_sans_objet": [(MJ, "                continue                 # Jean-Luc, 18-12-2026 20h21",
+                                                "                return cle               # Jean-Luc, 18-12-2026 20h21")],
+    "S27_pbo_sans_objet_reste_condition": [(MJ, "            # (exception à R-505 ⑧, modèle RETIRES_EN_CAS_2)\n            role = \"AFFICHAGE\"\n",
+                                            "            # (exception à R-505 ⑧, modèle RETIRES_EN_CAS_2)\n            pass\n")],
+    "S28_pbo_sans_objet_redevient_inconnue": [(MJ, "                continue    # décision de Jean-Luc du 18-12-2026 à 20h21 : un seul représentant au centime\n",
+                                               "                pass\n")],
 }
 
 
@@ -166,7 +183,7 @@ def lancer(racine, sabotage):
 
 
 def cas(prog, racine):
-    """Joue les cas E1 à E11 sur les programmes du dossier `prog` et rend le nombre de rouges.
+    """Joue les cas E1 à E12 sur les programmes du dossier `prog` et rend le nombre de rouges.
 
     ① RÔLE — Les épreuves elles-mêmes. ② CONTEXTE D'APPEL — `main`, en « --cas ». ③ ENTRÉE — `prog` : le dossier
     des programmes (copie) ; `racine` : les données. ④ CONDITIONS D'ENTRÉE — voir l'en-tête. ⑤ SORTIE — UNE valeur :
@@ -571,6 +588,103 @@ def cas(prog, racine):
         ok("E11b PBO 0,35 BLOQUE", etats[0.35][0] == "BLOQUE", etats[0.35])
         ok("E11c le seuil rendu par la grille est 0,30 (A-1157)", etats[0.20][1] == 0.30 == etats[0.35][1], etats)
     essai("E11", e11)
+
+    # E12 — LA PBO SUR LES REPRÉSENTANTS AU CENTIME (décision de Jean-Luc du 18-12-2026 à 20h21, « 1 » : « réunir en
+    # un seul les réglages identiques au centime près, pour ce seul contrôle. C'est étroit : des réglages seulement
+    # voisins restent jugés sévèrement »). Elle remplace la décision de 20h14, posée sur une question fausse (le Sharpe
+    # dégonflé ne réunit pas les identiques). Chemin RÉEL de la porte : `JUGER_UNE_FICHE._surapprentissage` (copie du
+    # dossier des épreuves, les autres modules lus à la racine), dont on remplace seulement la lecture des séries et la
+    # frontière (ce qu'on n'éprouve pas ici), puis `grille_de_validation` sur la vraie table, puis `verdict_par_inclusion`.
+    def e12():
+        if os.path.join(racine, "programmes") not in sys.path:
+            sys.path.append(os.path.join(racine, "programmes"))
+        spec_jf = importlib.util.spec_from_file_location("juger_e12", os.path.join(prog, JF))
+        F = importlib.util.module_from_spec(spec_jf)
+        spec_jf.loader.exec_module(F)
+        hasard = np.random.default_rng(20261218)
+        dates = ["2024-%02d-%02d" % (1 + i // 25, 1 + i % 25) for i in range(240)]
+
+        def serie():
+            """Une série de gains en euros, au centime, active 60 % des jours. ① RÔLE — une version tirée. ② `e12`.
+            ③ — ④ — ⑤ UNE valeur : {date : gain}. [rend: 1] ⑥ tirage. ⑦ euros. ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+            return {d: round(float(hasard.normal(10, 300)), 2) for d in dates if hasard.random() < 0.6}
+
+        base, autre1, autre2 = serie(), serie(), serie()
+        voisine = dict(base)
+        d0 = sorted(voisine)[0]
+        voisine[d0] = round(voisine[d0] + 0.01, 2)          # UN centime de plus, UN seul jour
+        presque = dict(base)
+        presque[d0] = presque[d0] + 0.003                    # trois dixièmes de centime : la même au centime
+        jeux = {"a 4 identiques": {"V%d" % i: dict(base) for i in range(1, 5)},
+                "b 2 identiques + 2 différentes": {"V1": dict(base), "V2": dict(base), "V3": autre1, "V4": autre2},
+                "c 1 centime d'écart un jour": {"V1": dict(base), "V2": voisine, "V3": autre1, "V4": autre2},
+                "c2 0,3 centime d'écart": {"V1": dict(base), "V2": presque, "V3": autre1, "V4": autre2}}
+        vrais = (F.JS.frontiere_au_calendrier, F.KR.lire_les_series_d_un_envoi, F.VC.marque_de)
+        mesures = {}
+        try:
+            F.JS.frontiere_au_calendrier = lambda fiche, racine=None: ("2025-01-02",)
+            F.VC.marque_de = lambda fiche: None
+            for nom, pv in jeux.items():
+                F.KR.lire_les_series_d_un_envoi = lambda r_, ch, frontiere=None, pv=pv: ({v: dict(s_) for v, s_ in pv.items()}, "")
+                mesures[nom] = F._surapprentissage(racine, {"id": "E12-%s" % nom[:2].strip()}, None)
+        finally:
+            F.JS.frontiere_au_calendrier, F.KR.lire_les_series_d_un_envoi, F.VC.marque_de = vrais
+        cal = sorted({d for pv in jeux.values() for s_ in pv.values() for d in s_})
+
+        def col(s_):
+            """Série alignée en fraction d'un jeton. ① RÔLE — la matrice attendue. ② `e12`. ③ {date : gain}.
+            ④ — ⑤ UNE valeur. [rend: 1] ⑥ 0 les jours sans gain. ⑦ gain ÷ 100 000 €. ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+            return [s_.get(d, 0.0) / 100000.0 for d in cal]
+        avant = P.mesurer_le_surapprentissage(np.array([col(base)] * 4).T)[0]
+        print("  INFO  E12 PBO des 4 identiques SANS la réunion (calcul direct) : %r" % (avant and avant["pbo"]))
+        print("  INFO  E12 mesures : %s" % {k: (v[0] and {c: v[0].get(c) for c in ("pbo", "nombre_d_essais",
+                                                                                   "representants_au_centime")}, v[1][:80])
+                                          for k, v in mesures.items()})
+        # (a) 4 identiques → SANS OBJET, ne bloque pas
+        ma, ra = mesures["a 4 identiques"]
+        ok("E12a0 sans la réunion, 4 identiques donnent une PBO de 1,0 (le blocage que la décision lève)",
+           avant is not None and avant["pbo"] == 1.0, avant and avant["pbo"])
+        ok("E12a1 porte : 4 identiques → aucune PBO, un seul représentant, 4 essais couverts",
+           ma is not None and "pbo" not in ma and ma.get("representants_au_centime") == 1
+           and ma.get("nombre_d_essais") == 4 and not ra, (ma, ra))
+        ga = J.grille_de_validation(table, "2", 4, mesures_externes={"surapprentissage": ma or {}})
+        ca = ga["controles"]["surapprentissage"]
+        phrase = ("Contrôle de surapprentissage sans objet : les 4 réglages ont la même série de gains quotidiens, au "
+                  "centime près, sur les années de réglage (70 %), et comptent pour un seul (décision de Jean-Luc du 18-12-2026, 20h21)")
+        ok("E12a2 grille cas 2 : SANS_OBJET en AFFICHAGE, la phrase autoportante dans la raison",
+           ca["etat"] == "SANS_OBJET" and ca["role"] == "AFFICHAGE" and ca["raison"] == phrase, ca)
+        ok("E12a3 le verdict par inclusion ne s'arrête pas à la PBO sans objet (ne bloque pas, pas MANQUANTE)",
+           J.verdict_par_inclusion({"surapprentissage": ca}, ["surapprentissage"], "2") == ""
+           and ga["premier_controle_bloquant"] != "surapprentissage", ga["premier_controle_bloquant"])
+        # étroitesse de l'exception : en cas 2, une PBO SANS_OBJET qui ne dit pas « un seul représentant » reste refusée
+        faux = dict(ca, detail={"nombre_d_essais": 4, "representants_au_centime": 2})
+        ok("E12a4 SANS_OBJET en AFFICHAGE sans « un seul représentant » : refusé ; k = 5 > 4 versions : INCONNU",
+           J.verdict_par_inclusion({"surapprentissage": faux}, ["surapprentissage"], "2") == "surapprentissage"
+           and J.grille_de_validation(table, "2", 5, mesures_externes={"surapprentissage": ma or {}})
+           ["controles"]["surapprentissage"]["etat"] == "INCONNU")
+        # (b) 2 identiques + 2 différentes → PBO sur 3 représentants
+        mb, rb = mesures["b 2 identiques + 2 différentes"]
+        direct_b = P.mesurer_le_surapprentissage(np.array([col(base), col(autre1), col(autre2)]).T)[0]
+        ok("E12b porte : 2 identiques + 2 différentes → PBO calculée sur 3 représentants, 4 essais couverts",
+           mb is not None and mb.get("representants_au_centime") == 3 and mb.get("n_versions") == 3
+           and mb.get("nombre_d_essais") == 4 and mb.get("pbo") == direct_b["pbo"],
+           (mb and mb.get("pbo"), direct_b["pbo"], rb))
+        cb = J.grille_de_validation(table, "2", 4, mesures_externes={"surapprentissage": mb or {}})["controles"]["surapprentissage"]
+        ok("E12b2 grille : la PBO des 3 représentants est JUGÉE (PASSE ou BLOQUE, en CONDITION)",
+           cb["etat"] in ("PASSE", "BLOQUE") and cb["role"] == "CONDITION" and cb["valeur"] == direct_b["pbo"], cb)
+        # (c) étroitesse : un centime d'écart un seul jour → toutes les versions restent
+        mc, _rc = mesures["c 1 centime d'écart un jour"]
+        ok("E12c un centime d'écart un seul jour : PBO calculée sur les 4 (étroitesse)",
+           mc is not None and mc.get("representants_au_centime") == 4 and mc.get("n_versions") == 4, mc and mc.get("n_versions"))
+        mc2, _r2 = mesures["c2 0,3 centime d'écart"]
+        print("  INFO  E12c2 0,3 centime d'écart un jour : %s représentant(s) — « au centime près » est un ARRONDI au "
+              "centime (A-1373, `numpy.rint`), un écart sous le demi-centime réunit" % (mc2 and mc2.get("representants_au_centime")))
+        ok("E12c3 la fonction seule : [0] · [0, 2, 3] · [0, 1, 2, 3] ; aucune colonne → []",
+           F.representants_des_series_identiques([[x * 1e5 for x in col(base)]] * 4)[0] == [0]
+           and F.representants_des_series_identiques([[x * 1e5 for x in col(c_)] for c_ in (base, base, autre1, autre2)])[0] == [0, 2, 3]
+           and F.representants_des_series_identiques([[x * 1e5 for x in col(c_)] for c_ in (base, voisine, autre1, autre2)])[0] == [0, 1, 2, 3]
+           and F.representants_des_series_identiques([])[0] == [])
+    essai("E12", e12)
 
     print("== %d rouge(s)%s" % (len(rouges), (" : " + ", ".join(rouges)) if rouges else ""))
     return len(rouges)

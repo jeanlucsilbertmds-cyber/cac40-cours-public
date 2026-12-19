@@ -2138,6 +2138,12 @@ VERDICT = [
                                   # une fiche « composition du jour », la ligne de la garde M (avec « <société> écartée
                                   # (A-410) », A-1383) et la ligne du test « en supposant le pire » (A-1388) — le verdict
                                   # de l'examen final les porte comme celui du réglage ; ne décide jamais
+    "lignes_de_la_fin_de_l_examen",   # 18-12-2026 : liste de textes, vide sans jeu ; la phrase du recul de la fin
+                                  # des achats (décision de Jean-Luc du 18-12-2026 à 16h30 : « délai le plus long
+                                  # des versions + 1 », même règle qu'A-1100 ; défaut B1 du superviseur de 17h03 :
+                                  # le verdict ne le disait pas) et celle du nombre de positions encore ouvertes à
+                                  # la dernière séance d'examen, vendues à sa clôture, frais compris (décision de
+                                  # Jean-Luc du 18-12-2026 à 19h07 : « l'écrire dans le verdict ») ; ne décide jamais
     "empreinte_code_juge",        # l'empreinte du code du juge qui a rendu ce verdict
     "preenregistrement",          # le nom de l'entrée PREENREGISTREMENT du registre des essais qui a produit les chiffres
 ]
@@ -4672,7 +4678,10 @@ def _ecarts_d_un_verdict(nom, v):
     ⑤ SORTIE — UNE valeur : une liste de phrases, vide si tout tient.
       [rend: 1]
     ⑥ TRAITEMENT — ① `verdict` dans MOTS_DU_VERDICT ; `motif` d'un NON TRANCHÉE commençant par un mot de
-      MOTIFS_DE_NON_TRANCHEE ; `cas` dans CAS_DE_LA_LOI · ② `k` : clés de K_DU_VERDICT, `compte` dans COMPTES_DE_K ·
+      MOTIFS_DE_NON_TRANCHEE ; `cas` dans CAS_DE_LA_LOI · ② `k` : clés de K_DU_VERDICT, `compte` dans COMPTES_DE_K ;
+      `lignes_de_la_composition` (A-1394) et `lignes_de_la_fin_de_l_examen` (décisions de Jean-Luc du 18-12-2026 à
+      16h30 et 19h07 : le recul de la fin des achats et les positions vendues à la clôture de la dernière séance
+      d'examen, dits dans le verdict) sont des listes de textes ·
       ③ `controles` : exactement les clés de CONTROLES_DU_VERDICT, chacune un objet CONTROLE_DU_VERDICT, `etat` et
       `role` dans leurs valeurs admises ; si l'état est PASSE ou BLOQUE et que le contrôle est dans
       DETAILS_DES_CONTROLES, son `detail` porte exactement ces champs, plus ceux de CHAMPS_FACULTATIFS_DES_CONTROLES
@@ -4708,6 +4717,10 @@ def _ecarts_d_un_verdict(nom, v):
     lc = v.get("lignes_de_la_composition")
     if not (isinstance(lc, list) and all(isinstance(x, str) for x in lc)):
         ecarts.append(f"{nom} : lignes_de_la_composition n'est pas une liste de textes (A-1394)")
+    lf = v.get("lignes_de_la_fin_de_l_examen")
+    if not (isinstance(lf, list) and all(isinstance(x, str) for x in lf)):
+        ecarts.append(f"{nom} : lignes_de_la_fin_de_l_examen n'est pas une liste de textes (décisions de Jean-Luc du "
+                      f"18-12-2026 à 16h30 et 19h07)")
     controles = v.get("controles")
     if not isinstance(controles, dict):
         ecarts.append(f"{nom} : controles n'est pas un objet")

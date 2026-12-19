@@ -976,7 +976,9 @@ def composer_le_verdict(rendu, lu_par_la_porte):
     """Compose l'objet VERDICT (contrat CONTRATS.VERDICT) d'un jugement, à partir du rendu et de ce que la porte a lu.
 
     ① RÔLE — Réunion 3 (VERDICT-FICHIER, DÉLÉGUÉ — À REVOIR PAR JEAN-LUC) : la composition, PURE, des 15 champs du
-      contrat (le quinzième, « lignes_de_la_composition », depuis A-1394, 11-12-2026) ; la porte du juge (`JUGER_UNE_FICHE.donnees_du_verdict`) lit les fichiers, cette fonction ne lit rien.
+      contrat (le quinzième, « lignes_de_la_composition », depuis A-1394, 11-12-2026 ; le seizième,
+      « lignes_de_la_fin_de_l_examen », depuis les décisions de Jean-Luc du 18-12-2026 à 16h30 et 19h07 : le verdict
+      dit le recul de la fin des achats et le nombre de positions vendues à la clôture de la dernière séance d'examen) ; la porte du juge (`JUGER_UNE_FICHE.donnees_du_verdict`) lit les fichiers, cette fonction ne lit rien.
     ② CONTEXTE D'APPEL — `JUGER_UNE_FICHE.donnees_du_verdict`, une fois par verdict ; l'épreuve de la réunion 3 (U5).
     ③ ENTRÉE — `rendu` : le rendu de `JUGER_UNE_FICHE._rendre` (verdict, motif, premier_controle_bloquant,
       seuil_de_preuve, controles, affichages) · `lu_par_la_porte` : {regle, date_verdict, fiche_id, cas, declaration,
@@ -1013,6 +1015,9 @@ def composer_le_verdict(rendu, lu_par_la_porte):
                "affichages": rendu["affichages"],
                # A-1394 : la ligne de la garde M et celle du test du pire, portées par `_rendre` ; liste vide sinon
                "lignes_de_la_composition": list(rendu.get("lignes_de_la_composition") or []),
+               # 18-12-2026 : le recul de la fin des achats (Jean-Luc, 16h30) et les positions vendues à la clôture
+               # de la dernière séance d'examen (Jean-Luc, 19h07), portés par `_rendre` ; liste vide sinon
+               "lignes_de_la_fin_de_l_examen": list(rendu.get("lignes_de_la_fin_de_l_examen") or []),
                "empreinte_code_juge": lu_par_la_porte.get("empreinte_code_juge"),
                "preenregistrement": lu_par_la_porte.get("preenregistrement")}
     return {c: valeurs[c] for c in C.VERDICT}

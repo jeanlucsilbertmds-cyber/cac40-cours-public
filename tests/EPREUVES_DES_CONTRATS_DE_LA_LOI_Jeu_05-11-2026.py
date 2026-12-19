@@ -141,6 +141,8 @@ def verdict_etalon():
                         "assez_de_donnees")},   # 05-12-2026 : affichage E4-4/E5-4 (A-1347)
         # A-1394 (11-12-2026) : la ligne de la garde M et celle du test du pire (vide pour un univers écrit)
         "lignes_de_la_composition": [],
+        # 18-12-2026 (décisions de Jean-Luc de 16h30 et 19h07) : le recul de la fin des achats et les positions soldées
+        "lignes_de_la_fin_de_l_examen": [],
         "empreinte_code_juge": "fedcba9876543210", "preenregistrement": "a45b3aef853ba396",
     }
 

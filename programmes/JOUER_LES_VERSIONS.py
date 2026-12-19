@@ -477,6 +477,79 @@ def recul_maximum(horizon_max):
     return horizon_max + 1
 
 
+def delai_le_plus_long(durees):
+    """Rend le délai CHIFFRÉ le plus long d'une liste de versions, en séances ; 0 si aucune n'a de délai chiffré.
+
+    ① RÔLE — Écrire à UN SEUL endroit le `h_max` d'A-1100 (« le délai le plus long de la liste des versions »), pour
+      que la moulinette et la porte du juge reculent la fin des achats du MÊME nombre de séances (R-708).
+    ② CONTEXTE D'APPEL — `main`, une fois, sur les délais de toute la combinatoire ; programmes/JUGER_UNE_FICHE.py,
+      `_juger_un_envoi_dans_la_fenetre` (sur les délais des versions de l'envoi) et `fin_des_achats_reculee` (sur le
+      délai reçu) ; l'épreuve P19 de tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py.
+    ③ ENTRÉE — `durees` : un itérable de délais tels que `COMMUN.lire_horizon_ou_aucune` les rend — un entier de
+      séances, COMMUN.HORIZON_AUCUNE (version « sans délai », A-645) ou None (illisible).
+    ④ CONDITIONS D'ENTRÉE — Les délais chiffrés sont des entiers positifs ou nuls.
+    ⑤ SORTIE — UNE valeur : le plus grand délai chiffré, en séances ; 0 si la liste n'en a aucun. Exemple réel (les
+      4 versions d'ARRIVEE-TEMOIN-FORT-E01, test d'arrivée du 18-12-2026) : [20, aucune, 20, aucune] → 20 ;
+      [aucune] → 0.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① garder les délais qui ne sont ni HORIZON_AUCUNE ni None · ② leur maximum, ou 0.
+    ⑦ UNITÉ — Des séances.
+    ⑧ POURQUOI — A-1100 (Jean-Luc, 27-11-2026 à 19h29, « 1 ») : « le recul est calculé = le délai le plus long de la
+      liste des versions + 1 (la séance d'achat) » ; la décision de Jean-Luc du 18-12-2026 à 16h30 (« 1 ») applique
+      la même règle à la porte. Le calcul vivait en ligne dans `main` : sorti tel quel le 18-12-2026 pour que la porte
+      l'APPELLE au lieu de le recopier (R-708 : deux implémentations d'une même chose divergent toujours).
+    ⑨ CE QUI CLOCHE — ① Une version « sans délai » ne compte pas : seule dans sa liste, le délai rendu est 0 et la fin
+      des achats ne recule que d'une séance ; ses positions encore ouvertes au-delà ne sont pas traitées ici (la porte
+      les vend à la clôture de la dernière séance d'examen, décision de Jean-Luc du 18-12-2026 à 19h07 ; la moulinette
+      les purge des 70 %, A-1106). ② Un délai illisible (None) est ignoré en silence ici, CONSIGNÉ et non corrigé (N1
+      du superviseur R-759 du 18-12-2026 : l'ancien `int(h)` de la porte levait) : lever ici ferait tomber l'appelant
+      `_juger_un_envoi_dans_la_fenetre`, qui passe exprès None pour une version absente du registre afin que
+      `_avant_le_regard` la refuse ensuite avec sa raison ; c'est la lecture des réglages de chaque version qui refuse
+      le délai illisible, et `fin_des_achats_reculee` lève elle-même sur None (l'erreur de l'ancien `int(h)`).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    import COMMUN
+    chiffrees = [d for d in durees if d is not COMMUN.HORIZON_AUCUNE and d is not None]
+    return max(chiffrees) if chiffrees else 0
+
+
+def cours_coupes_a(cours, derniere):
+    """Rend les cours COUPÉS à une séance : chaque série privée de ses barres d'après `derniere`.
+
+    ① RÔLE — Faire que tout jeu sur ces cours s'arrête à `derniere` : une position encore ouverte ce jour-là est
+      vendue à la clôture de `derniere` par la seule décision de vente du dépôt (`MODULE_POSITIONS.vendre`, mode
+      « vendre » du juge : fin des données → dernière clôture connue, frais des deux ordres payés).
+    ② CONTEXTE D'APPEL — `main`, une fois (fin de la partie de réglage) ; programmes/JUGER_UNE_FICHE.py,
+      `_preparer_le_jeu`, une fois par version (fin des années d'examen) ; l'épreuve P20 de
+      tests/EPREUVES_DE_LA_PORTE_SANS_STOP_Jeu_10-12-2026.py.
+    ③ ENTRÉE — `cours` : {valeur : [barres {date, …}]}, dates en texte AAAA-MM-JJ · `derniere` : AAAA-MM-JJ.
+    ④ CONDITIONS D'ENTRÉE — Chaque barre porte `date` au format AAAA-MM-JJ (la comparaison est celle du texte).
+    ⑤ SORTIE — UNE valeur : un NOUVEAU dictionnaire, mêmes clés (une valeur sans barre avant `derniere` garde une
+      liste vide), barres d'origine (non copiées), ordre gardé. Exemple réel (18-12-2026, témoin des 20 ans, années
+      d'examen d'IND-001-RETEST 2018-10-15 → 2023-12-29) : chaque série s'arrête au plus tard le 2023-12-29.
+      [rend: 1]
+    ⑥ TRAITEMENT — Garder, pour chaque valeur, les barres dont la date est ≤ `derniere`.
+    ⑦ UNITÉ — Des dates.
+    ⑧ POURQUOI — La coupure vivait en ligne dans `main` (cours coupés à la dernière séance de la partie de réglage) ;
+      sortie telle quelle le 18-12-2026 pour que la porte l'APPELLE (R-708 : deux implémentations d'une même chose
+      divergent toujours). Décision de Jean-Luc du 18-12-2026 à 19h07, mot pour mot : « Ok, fais le 1, mais tu mets
+      tout les explications en autoportant partout où c'est nécessaire. » — le « 1 » répondait à : « La stratégie
+      détient encore une action quand la période de test se termine. 1. Vendre au dernier cours de la période, frais
+      compris, et l'écrire dans le verdict. » Couper les cours à la fin des années d'examen fait exactement ce
+      geste, par le chemin qui existait déjà (A-1154 : une position encore ouverte au dernier jour des données est
+      vendue au dernier cours connu, frais de vente compris).
+    ⑨ CE QUI CLOCHE — ① Une valeur sans cours le jour `derniere` (trou, suspension) s'arrête à sa dernière barre
+      d'avant : une position y est vendue à ce cours-là, plus ancien. ② Le calendrier (`lecture["seances"]`) n'est
+      pas coupé : les appelants le passent tel quel, comme `main` le faisait déjà.
+    ⑩ EFFET — Aucun : `cours` n'est pas modifié.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    return {v: [b for b in s_ if b["date"] <= derniere] for v, s_ in cours.items()}
+
+
 def decaler_d_un_mois(date, sens):
     """Rend la date décalée d'un mois de calendrier, vers l'avant (sens = +1) ou vers l'arrière (sens = -1).
 
@@ -2376,7 +2449,7 @@ def main():
     # 28-08-2026 : purge et embargo de Lopez de Prado) : `coupure_70_30` retire des 70 % toute opération encore ouverte
     # avant la bande, puis 21 séances d'embargo avant la frontière. La bande LUE est celle de l'horizon chiffré le plus
     # long s'il y en a un (au moins 21 : plus large que celle d'une version sans délai), sinon celle du « sans délai ».
-    h_max = max(_chiffrees) if _chiffrees else 0
+    h_max = delai_le_plus_long(_durees)     # A-1100, écrit à un seul endroit (R-708 : la porte l'appelle aussi)
     h_bande = max(_chiffrees) if _chiffrees else COMMUN.HORIZON_AUCUNE
     if _aucunes:
         print("DURÉE « AUCUNE » : %d version(s) jouée(s) sur les 70 %% ; leurs opérations encore ouvertes avant la bande "
@@ -2391,7 +2464,7 @@ def main():
     if derniere is None:
         return arreter("aucune séance des 70 %% ne reste avant la bande retirée (%d séances avant la frontière %s)"
                        % (largeur, frontiere))
-    cours_du_jeu = {v: [b for b in s_ if b["date"] <= derniere] for v, s_ in cours.items()}
+    cours_du_jeu = cours_coupes_a(cours, derniere)     # la coupure écrite à un seul endroit (R-708 : la porte l'appelle)
     # LES TYPES DE MARCHÉ, LUS AVANT TOUT JEU (lot M, E2-1, E2-5, A-1222) : le figé nommé (option, sinon le contrat) et
     # le découpage du jour même, sur les seules séances de la partie de réglage. Illisible, changé ou absent : arrêt.
     if case_types is None:

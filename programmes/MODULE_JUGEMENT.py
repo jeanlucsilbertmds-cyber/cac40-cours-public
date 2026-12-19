@@ -5194,6 +5194,23 @@ AFFICHAGE_EN_CAS_2 = ("gain_bat_zero", "observations_independantes")
 # refusée par un critère retiré (sans auteur à la porte : « MESURE MANQUANTE voisins »). En cas 1, inchangés : la loi
 # v2 garde « LES DEUX CAS » sans dire si le retrait vaut aussi pour une stratégie figée (décision pour Jean-Luc, note).
 RETIRES_EN_CAS_2 = ("voisins", "frais_doubles")
+# LA PBO SANS OBJET QUAND TOUS LES RÉGLAGES SONT LA MÊME SÉRIE AU CENTIME (décision de Jean-Luc du 18-12-2026 à 20h21,
+# « 1 », à la question : « Le contrôle de surapprentissage bloque toujours quand des réglages font exactement les mêmes
+# achats. Avis de l'expert : réunir en un seul les réglages identiques au centime près, pour ce seul contrôle. C'est
+# étroit : des réglages seulement voisins restent jugés sévèrement. 1. Oui, avis de l'expert. 2. Ne rien changer. »).
+# Le mesureur (`JUGER_UNE_FICHE._surapprentissage`) réunit, AVANT la PBO seulement, les versions dont la série entière
+# est identique au centime (le test unique `COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.liens_par_gains_identiques`, A-1369
+# précisée par A-1373 : deux versions ne comptent pour un essai que si leurs gains sont EXACTEMENT identiques) ; quand
+# il ne reste qu'UN représentant, la PBO n'a rien à comparer (elle classe des versions entre elles ; 4 copies d'une
+# même série donnaient une PBO de 1,0, MESURÉ le 18-12-2026, donc un blocage certain). Le contrôle est alors SANS_OBJET
+# en AFFICHAGE, sur le modèle de RETIRES_EN_CAS_2 : il ne bloque pas et n'est pas compté comme manquant.
+# EXCEPTION À R-505 ⑧, qui n'admet SANS_OBJET que pour une stratégie figée (cas 1, SANS_OBJET_EN_CAS_1) ; étroite :
+# seule la mesure qui dit « un seul représentant » (`pbo_sans_objet_au_centime`) l'ouvre, jamais un rôle donné par
+# l'appelant. HISTORIQUE : à 20h14, Jean-Luc avait répondu « 1 » à une première question qui disait à tort que le
+# Sharpe dégonflé comptait déjà les réglages identiques comme un seul ; un agent a mesuré que c'est faux (ONC rend
+# toujours au moins 2 groupes) : la décision de 20h14 est REMPLACÉE par celle de 20h21. Le N du Sharpe dégonflé ne
+# change pas.
+SANS_OBJET_EN_CAS_2_AU_CENTIME = ("surapprentissage",)
 
 # LE MOTIF D'UNE NON TRANCHÉE, PAR CONTRÔLE QUI BLOQUE (R-505 ⑫, DÉL-D40 ; mots lus au contrat MOTIFS_DE_NON_TRANCHEE).
 # Les anciens C7 et C8 n'ont pas de mot à eux au contrat gelé : ils portent « NE BAT PAS ZÉRO », le contrôle étant nommé
@@ -6217,7 +6234,7 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
     ⑥ TRAITEMENT — ① la garde d'entrée, puis les positions NON TERMINÉES relevées (A-1154, qui remplace A-1108 : dans
       le gain jugé et le taux de réussite au dernier cours, affichées) · ② lire les seuils (`seuil_de_la_loi`, domaines compris) · ③ ranger chaque
       contrôle (dont, depuis le lot J, le contrôle 3 du jour même `types_ou_elle_joue`, par
-      `controle_ou_la_version_joue`), PASSE / BLOQUE / INCONNU / SANS_OBJET (seulement ⑧ en cas 1), l'état étant CALCULÉ depuis la mesure et
+      `controle_ou_la_version_joue`), PASSE / BLOQUE / INCONNU / SANS_OBJET (⑧ en cas 1 ; et la PBO en cas 2 quand sa mesure dit « un seul représentant au centime », `pbo_sans_objet_au_centime`, alors en AFFICHAGE : décision de Jean-Luc du 18-12-2026 à 20h21, exception à R-505 ⑧), l'état étant CALCULÉ depuis la mesure et
       le seuil (strictesse comprise) · ④ imposer à chaque contrôle le rôle de la loi ou de la table (`role_du_controle`), jamais celui de l'appelant ; en cas 2, `gain_bat_zero` est un AFFICHAGE (AFFICHAGE_EN_CAS_2 : R-505 v2, étape 5, A-1095 — le contrôle 1 y est le Sharpe dégonflé), et `observations_independantes` aussi (A-1103 : PASSE dès qu'elles sont mesurées, le minimum d'A-782 affiché sans décider) · ⑤ NON JUGEABLE si la déclaration manque un
       champ (motif : le premier champ) · ⑥ RÉFUTÉE si la déclaration, les années et le regard passent, si les
       observations atteignent le plancher (en cas 2 : si elles sont mesurées, A-1103) et si la borne haute du gain moyen, au niveau `refutation_borne_haute`, est
@@ -6237,6 +6254,13 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
       calcule par la formule de WILSON ») ; le statisticien du 01-11-2026 (fiche PROBA, 12h52) le pose « sur le nombre
       effectif d'observations » ; c'est aussi la lecture la plus stricte (une borne plus basse) — lecture de B, à
       confirmer par Jean-Luc. Le nombre d'essais d'une mesure de cas 2 inférieur à k rend ⑧ INCONNU (D2, lecture de B).
+      LA PBO SANS OBJET EN CAS 2 (décision de Jean-Luc du 18-12-2026 à 20h21, « 1 » : « réunir en un seul les réglages
+      identiques au centime près, pour ce seul contrôle. C'est étroit : des réglages seulement voisins restent jugés
+      sévèrement ») : quand toutes les versions sont la même série au centime, le mesureur ne rend qu'un représentant et
+      pas de PBO (4 copies donnaient 1,0, MESURÉ le 18-12-2026) ; la grille rend SANS_OBJET en AFFICHAGE avec la
+      phrase de `pbo_sans_objet_au_centime`, la garde de k restant appliquée. Exception à R-505 ⑧ (SANS_OBJET en cas 1
+      seulement), modèle RETIRES_EN_CAS_2. Elle remplace la décision de 20h14, posée sur une question fausse (le
+      Sharpe dégonflé ne réunit pas les identiques : ONC rend toujours au moins 2 groupes).
     ⑨ CE QUI CLOCHE — ① « Aucun INCONNU, affichages compris » est la lecture la plus stricte de DÉL-D40. ② Le seuil est
       franchi par p < seuil, strictement. ③ C7 et C8 portent le motif « NE BAT PAS ZÉRO », faute d'un mot au contrat
       gelé. ④ Le Kelly, le surapprentissage, le Sharpe dégonflé, les voisins et les frais doublés ne sont pas mesurés
@@ -6436,7 +6460,12 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
         elif cas == "1":
             c[cle] = _controle("SANS_OBJET", raison="cas 1 : stratégie figée (R-505 ⑧)")
         else:
-            m, r = _mesure(externes.get(cle), cle)
+            # décision de Jean-Luc du 18-12-2026 à 20h21 : une mesure de PBO qui dit « un seul représentant au centime »
+            # ne porte pas de PBO ; elle est lue ici, et la garde de k ci-dessous vaut pour elle comme pour les autres
+            sans_objet = (pbo_sans_objet_au_centime(externes.get(cle)) if cle in SANS_OBJET_EN_CAS_2_AU_CENTIME
+                          else "")
+            m, r = ((dict(nombre_d_essais=externes[cle]["nombre_d_essais"], representants_au_centime=1), "")
+                    if sans_objet else _mesure(externes.get(cle), cle))
             if m is None:
                 c[cle] = _controle("INCONNU", raison=r)
             elif kk is None or m[ESSAIS_CONFRONTES_A_K[cle]] < kk:
@@ -6449,6 +6478,8 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                 c[cle] = _controle("INCONNU", valeur=m[n_ess], seuil=kk, detail=m,
                                    raison="%s %r inférieur à k = %r (ou k inconnu) : la correction du "
                                    "nombre d'essais ne couvre pas toutes les stratégies jugées" % (n_ess, m[n_ess], kk))
+            elif sans_objet:
+                c[cle] = _controle("SANS_OBJET", raison=sans_objet, detail=m)
             elif cle == "surapprentissage":
                 # « au-dessus du seuil, la stratégie n'est pas validée » (R-505 v2, étape 5) ; l'article : « reject
                 # models for which PBO is estimated to be greater than 0.05 » — une PBO ÉGALE au seuil PASSE
@@ -6544,12 +6575,19 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
             x["raison"] = ("retiré par R-505 v2 (A-1066, A-1068) : affiché, ne décide pas ; état mesuré : %s%s"
                            % (x["etat"], (" — " + x["raison"]) if x.get("raison") else ""))
             x["etat"] = "SANS_OBJET"
+        if (cas == "2" and cle in SANS_OBJET_EN_CAS_2_AU_CENTIME and x["etat"] == "SANS_OBJET"
+                and pbo_sans_objet_au_centime(x.get("detail"))):
+            # décision de Jean-Luc du 18-12-2026 à 20h21 : un seul représentant au centime — affiché, ne décide pas
+            # (exception à R-505 ⑧, modèle RETIRES_EN_CAS_2)
+            role = "AFFICHAGE"
         x["role"] = role
         if cle in HORS_DU_VERDICT and x["etat"] == "INCONNU":
             # lot GRILLE : non mesuré, il n'est pas un contrôle du verdict — SANS_OBJET, avec la raison de la loi
             x["etat"], x["raison"] = "SANS_OBJET", "hors du verdict : %s ; %s" % (HORS_DU_VERDICT[cle], x["raison"])
     if cas != "1":
         for cle in SANS_OBJET_EN_CAS_1:
+            if cle in SANS_OBJET_EN_CAS_2_AU_CENTIME and pbo_sans_objet_au_centime(c[cle].get("detail")):
+                continue    # décision de Jean-Luc du 18-12-2026 à 20h21 : un seul représentant au centime
             if c[cle]["etat"] == "SANS_OBJET":
                 c[cle]["etat"], c[cle]["raison"] = "INCONNU", "SANS_OBJET n'est admis qu'en cas 1"
 
@@ -6594,26 +6632,78 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
     return rendu
 
 
+def pbo_sans_objet_au_centime(detail):
+    """Rend la phrase du verdict quand la mesure de PBO dit « un seul représentant au centime », sinon "".
+
+    ① RÔLE — Le SEUL lecteur de la forme « PBO sans objet » (R-708) : la grille la lit sur la mesure reçue, sur le
+      détail du contrôle (rôle, cas 2) et dans `verdict_par_inclusion`. Une mesure qui ne porte pas EXACTEMENT cette
+      forme rend "" et suit le chemin ordinaire (`_mesure`, qui exige une `pbo`).
+    ② CONTEXTE D'APPEL — `grille_de_validation` (deux fois) et `verdict_par_inclusion` ; l'épreuve E12 de
+      tests/EPREUVES_DU_SHARPE_DEGONFLE_ET_DE_LA_PBO_Ven_27-11-2026.py.
+    ③ ENTRÉE — `detail` : la mesure de `JUGER_UNE_FICHE._surapprentissage`, ou le détail d'un contrôle, ou n'importe
+      quoi d'autre (None compris).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la phrase autoportante (texte non vide) ou "".
+      [rend: 1]
+    ⑥ TRAITEMENT — un dictionnaire SANS clé `pbo`, dont `representants_au_centime` est l'entier 1 (pas un booléen)
+      et `nombre_d_essais` un entier ≥ 2 (pas un booléen) → la phrase, avec ce nombre ; sinon "".
+    ⑦ UNITÉ — Des réglages (versions).
+    ⑧ POURQUOI — Décision de Jean-Luc du 18-12-2026 à 20h21, « 1 », à la question : « Le contrôle de surapprentissage
+      bloque toujours quand des réglages font exactement les mêmes achats. Avis de l'expert : réunir en un seul les
+      réglages identiques au centime près, pour ce seul contrôle. C'est étroit : des réglages seulement voisins restent
+      jugés sévèrement. 1. Oui, avis de l'expert. 2. Ne rien changer. » La PBO classe des versions ENTRE ELLES : sur
+      un seul représentant, il n'y a rien à classer ; sur 4 copies d'une même série, elle valait 1,0 (MESURÉ le
+      18-12-2026), un blocage certain sans aucun surapprentissage. Historique : la décision de 20h14 (« 1 ») reposait
+      sur une question fausse (« le Sharpe dégonflé compte déjà les identiques comme un seul » ; mesuré : ONC rend
+      toujours au moins 2 groupes) ; elle est REMPLACÉE par celle de 20h21. EXCEPTION À R-505 ⑧ (SANS_OBJET admis en
+      cas 1 seulement), sur le modèle de RETIRES_EN_CAS_2.
+    ⑨ CE QUI CLOCHE — ① La forme est fabriquée par UN seul écrivain (`JUGER_UNE_FICHE._surapprentissage`) mais n'est
+      pas déclarée au contrat (DETAILS_DES_CONTROLES exige `pbo`) : elle vit ici et chez l'écrivain — BACKLOG à ouvrir.
+      ② Un appelant de `grille_de_validation` peut FABRIQUER cette forme à la main : la grille croit la mesure, comme
+      elle croit une `pbo` reçue (simplification 1 : elle ne lit aucun fichier).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not isinstance(detail, dict) or "pbo" in detail:
+        return ""
+    rep, n = detail.get("representants_au_centime"), detail.get("nombre_d_essais")
+    if (isinstance(rep, bool) or not isinstance(rep, int) or rep != 1 or isinstance(n, bool) or not isinstance(n, int)
+            or n < 2):
+        return ""
+    return ("Contrôle de surapprentissage sans objet : les %d réglages ont la même série de gains quotidiens, au "
+            "centime près, sur les années de réglage (70 %%), et comptent pour un seul (décision de Jean-Luc du 18-12-2026, 20h21)" % n)
+
+
 def verdict_par_inclusion(controles, ordre, cas):
     """Rend le premier contrôle qui empêche « Validée », ou "" si TOUS l'autorisent — le verdict par INCLUSION.
 
     ① RÔLE — Écrire une fois la condition de « Validée sur des années jamais utilisées pour la régler (R-505) » :
       CHAQUE clé du contrat est présente, son état est dans ETATS_D_UN_CONTROLE, son rôle dans ROLES_D_UN_CONTROLE ;
       une CONDITION est exactement PASSE, ou SANS_OBJET pour ⑧ en cas 1 ; un AFFICHAGE n'est jamais INCONNU ; en cas 2,
-      les drapeaux retirés par la loi v2 (RETIRES_EN_CAS_2, A-1066, A-1068) sont SANS_OBJET en AFFICHAGE (lot I1FIX3).
-    ② CONTEXTE D'APPEL — `grille_de_validation` ; l'épreuve de B (cas générés depuis le contrat).
+      les drapeaux retirés par la loi v2 (RETIRES_EN_CAS_2, A-1066, A-1068) sont SANS_OBJET en AFFICHAGE (lot I1FIX3) ;
+      en cas 2, la PBO est SANS_OBJET en AFFICHAGE quand son détail dit « un seul représentant au centime »
+      (`pbo_sans_objet_au_centime`, SANS_OBJET_EN_CAS_2_AU_CENTIME ; Jean-Luc, 18-12-2026 à 20h21).
+    ② CONTEXTE D'APPEL — `grille_de_validation` ; l'épreuve de B (cas générés depuis le contrat) ; l'épreuve E12 de
+      tests/EPREUVES_DU_SHARPE_DEGONFLE_ET_DE_LA_PBO_Ven_27-11-2026.py.
     ③ ENTRÉE — `controles` : {clé : contrôle} · `ordre` : CONTROLES_DU_VERDICT · `cas` : « 1 », « 2 » ou None.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la clé du premier contrôle qui empêche, dans l'ordre du contrat, ou "".
       [rend: 1]
     ⑥ TRAITEMENT — pour chaque clé de `ordre` : absente, pas un dictionnaire, état ou rôle hors contrat → elle ;
-      SANS_OBJET hors de ⑧ en cas 1, des retirés en cas 2 (I1FIX3) et de HORS_DU_VERDICT en AFFICHAGE (lot GRILLE,
+      SANS_OBJET hors de ⑧ en cas 1, des retirés en cas 2 (I1FIX3), de la PBO à un seul représentant au centime en
+      cas 2 et en AFFICHAGE (`pbo_sans_objet_au_centime`, 18-12-2026) et de HORS_DU_VERDICT en AFFICHAGE (lot GRILLE,
       28-11-2026 : gain et creux en un jeton, étape 6, A-1092, A-1114) → elle ; CONDITION dont l'état n'est pas
       PASSE → elle ; AFFICHAGE INCONNU → elle.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Superviseur R-759 (11-11-2026), point 1 (a) : « Validée seulement si CHAQUE clé … ; tout autre cas
-      donne INCONNU ». Un état « ROUGE », « passe » ou NaN ne fait plus jamais valider.
-    ⑨ CE QUI CLOCHE — —
+      donne INCONNU ». Un état « ROUGE », « passe » ou NaN ne fait plus jamais valider. La PBO sans objet en cas 2
+      (décision de Jean-Luc du 18-12-2026 à 20h21, « 1 » : « réunir en un seul les réglages identiques au centime près,
+      pour ce seul contrôle ») est une EXCEPTION à R-505 ⑧, qui n'admet SANS_OBJET qu'en cas 1 : 4 réglages identiques
+      donnaient une PBO de 1,0, un blocage certain ; la décision de 20h14, posée sur une question fausse (le Sharpe
+      dégonflé ne réunit pas les identiques : ONC rend toujours au moins 2 groupes), est remplacée par celle de 20h21.
+    ⑨ CE QUI CLOCHE — ① L'exception de la PBO se lit sur le DÉTAIL du contrôle, que la grille fabrique ; un appelant
+      qui passe ses propres contrôles à cette fonction peut fabriquer ce détail (comme il peut fabriquer un PASSE).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -6631,6 +6721,9 @@ def verdict_par_inclusion(controles, ordre, cas):
                 continue
             if cas == "2" and cle in RETIRES_EN_CAS_2 and role == "AFFICHAGE":
                 continue                 # L4-3 (lot I1FIX3) : drapeaux retirés par la loi v2 (A-1066, A-1068)
+            if (cas == "2" and cle in SANS_OBJET_EN_CAS_2_AU_CENTIME and role == "AFFICHAGE"
+                    and pbo_sans_objet_au_centime(x.get("detail"))):
+                continue                 # Jean-Luc, 18-12-2026 20h21 : un seul représentant au centime (R-505 ⑧ excepté)
             if cle in HORS_DU_VERDICT and role == "AFFICHAGE":
                 continue                 # lot GRILLE : hors du verdict (HORS_DU_VERDICT), jamais une CONDITION
             return cle                   # sinon SANS_OBJET n'est admis que pour ⑧ en cas 1, quel que soit le rôle

@@ -69,6 +69,22 @@ LES CAS
      à l'horizon restent dans l'examen (0 séance hors examen) ; l'opération n°1979 du test d'arrivée (2023-12-29 →
      2024-01-04) compte TOUJOURS 1 séance hors examen (la garde n'est pas affaiblie). Sabotage S21 : sans le recul, le
      dernier achat tombe hors examen et P18 rougit. P9 vérifie en plus, sur les VRAIES données, la période reculée.
+  P19 (même décision, 18-12-2026 : « délai + 1 », même règle qu'A-1100, où la moulinette prend le délai le plus long
+     de TOUTES ses versions) : dans un ENVOI de deux versions, délai 20 et « aucune », la VRAIE préparation de la porte
+     recule la fin des achats de 21 séances pour les deux ; la version « aucune » envoyée seule, d'une. Sabotage S22 :
+     le délai propre de chaque version remis → la version « aucune » ne recule que d'une séance, P19 rougit.
+  P20 (décision de Jean-Luc du 18-12-2026 à 19h07 : « La stratégie détient encore une action quand la période de test
+     se termine. 1. Vendre au dernier cours de la période, frais compris, et l'écrire dans le verdict. ») : la VRAIE
+     préparation coupe les cours à la fin des années d'examen ; la VRAIE entrée du juge y vend une version « aucune »
+     encore détenue à la clôture de la dernière séance, frais du barème payés ; le verdict dit « 1 position(s)
+     encore ouverte(s) … frais compris » et le recul de la fin des achats. Sabotage S23 : la coupure retirée → la
+     position est vendue des années plus tard, P20 rougit.
+  P21 (D1 et D2 du superviseur R-759 du 18-12-2026 : P20 appelait le compte et la phrase à la main, et le compte
+     remplacé par None dans `_jouer_les_annees_d_examen` la laissait verte) : le même cas passe par le VRAI
+     `_jouer_les_annees_d_examen` (seul `jouer` remplacé) puis le VRAI `_rendre` ; le verdict porte « POSITIONS
+     SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) … » ; une préparation sans années d'examen lève ValueError au lieu de
+     taire la phrase. Sabotages S24 (`soldees = None`), S27 (`soldees = []`), S25 (phrases retirées de `_rendre`),
+     S26 (garde `return None` remise) → P21 rougit.
   P17 A-1504 ⑦ (superviseur R-759 du 17-12-2026 sur TM-1, « RUSTINE, À REPRENDRE ») : un achat possible dont les
      frais ne se chiffrent pas (`frais_du_jeu_avant_le_regard` qui refuse) est refusé AVANT le préenregistrement :
      raison `preparation_du_jeu`, regard intact ; sabotage S20 (contrôle retiré → préenregistré). P9 joue le VRAI
@@ -256,6 +272,31 @@ def p3(racine):
     return ok, "raison point_mort %r ; point_mort_pct %r" % (r[:80], etat["entrees"].get("point_mort_pct"))
 
 
+def _voisins_de_la_porte(JF, fiches, decl, pre, grille):
+    """Les voisins de `_avant_le_regard` remplacés : branche, registre (`fiches`), « quand jouer », déclaration (`decl`),
+    types de marché, grille (`grille`), préenregistrement (`pre`), rendu. ①P4, P10, P13, P17 (par
+    `_porte_jusqu_au_regard`) et P19 ②ces cas ③JF, fiches {id : fiche}, decl, pre, grille ④— ⑤la liste des triplets
+    ⑥— ⑦— ⑧sortie le 18-12-2026 de `_porte_jusqu_au_regard`, telle quelle, pour la porte d'un ENVOI (P19) ⑨— ⑩—
+    ⑪rend. [rend: 1] [sort: non]"""
+    C = JF.C
+    return [(JF, "_head_est_la_branche", lambda *a, **k: (True, "")),
+            (C, "lire_les_fiches", lambda *a, **k: dict(fiches)),
+            (JF.VC, "quand_jouer_de_la_chaine", lambda *a, **k: None),
+            (JF.D, "lire_la_declaration", lambda *a, **k: {
+                "etat": C.ETATS_DE_LA_LECTURE_DE_LA_DECLARATION[0], "declaration": decl, "raisons": [],
+                "champs_en_defaut": []}),
+            (JF, "_declaration_de_version_refusee", lambda *a, **k: ([], "")),
+            (JF.J, "lire_la_case_des_types_de_marche", lambda *a, **k: (None, "")),
+            (JF.J, "seances_des_phases_non_terminees", lambda *a, **k: (None, "")),
+            (JF, "_ou_la_version_joue", lambda *a, **k: (None, "remplacé par l'épreuve")),
+            (JF, "mesures_des_70_pour_l_affichage", lambda *a, **k: {}),
+            (JF, "_refus_de_la_grille", grille), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
+            (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
+            (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+            (JF.TR, "preenregistrer", pre),
+            (JF, "_rendre", lambda etat, entrees: {"raisons": dict(etat["raisons"])})]
+
+
 def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024-12-31", garde_m=None, frais=None):
     """Joue `_juger_une_fiche_dans_la_fenetre` jusqu'au préenregistrement, la déclaration et ses voisins remplacés.
     ①P4, P10, P13 ②p4, p10, p13 ③racine, fiche ; maitre : la chaîne fixe le maître (sinon les 20 ans) ; examen : les
@@ -281,22 +322,7 @@ def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024
     def grille(*a, **k):
         vu["grille"] = True
         return []
-    with _remplacer((JF, "_head_est_la_branche", lambda *a, **k: (True, "")),
-                    (C, "lire_les_fiches", lambda *a, **k: {fiche["id"]: fiche}),
-                    (JF.VC, "quand_jouer_de_la_chaine", lambda *a, **k: None),
-                    (JF.D, "lire_la_declaration", lambda *a, **k: {
-                        "etat": C.ETATS_DE_LA_LECTURE_DE_LA_DECLARATION[0], "declaration": decl, "raisons": [],
-                        "champs_en_defaut": []}),
-                    (JF, "_declaration_de_version_refusee", lambda *a, **k: ([], "")),
-                    (JF.J, "lire_la_case_des_types_de_marche", lambda *a, **k: (None, "")),
-                    (JF.J, "seances_des_phases_non_terminees", lambda *a, **k: (None, "")),
-                    (JF, "_ou_la_version_joue", lambda *a, **k: (None, "remplacé par l'épreuve")),
-                    (JF, "mesures_des_70_pour_l_affichage", lambda *a, **k: {}),
-                    (JF, "_refus_de_la_grille", grille), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
-                    (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-                    (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
-                    (JF.TR, "preenregistrer", pre),
-                    (JF, "_rendre", lambda etat, entrees: {"raisons": dict(etat["raisons"])}), *lecteurs):
+    with _remplacer(*_voisins_de_la_porte(JF, {fiche["id"]: fiche}, decl, pre, grille), *lecteurs):
         try:
             rendu = JF._juger_une_fiche_dans_la_fenetre(racine, fiche["id"], "1", None)
         except _Arret:
@@ -447,15 +473,27 @@ def p9(racine):
             # (décision de Jean-Luc à 16h30, A-1100) : sur elle, l'achat du 2024-01-02 n'existe plus (case
             # « recule_sabote » ci-dessous) ; ici, le contrôle doit encore mordre sur un achat 2024
             vus["recule_sabote"] = vrai_controle(cours, univ, lecture, periode, mod_pos)
-            return vrai_controle(cours, univ, lecture, tuple(d.isoformat() for d in EXAMEN_2018_2023), mod_pos)
+            # LES COURS NON COUPÉS (décision de Jean-Luc du 18-12-2026 à 19h07 : depuis, la porte coupe les cours à la
+            # fin des années d'examen, et l'achat du 2024-01-02 n'a plus de séance où se faire) : pour que le VRAI
+            # contrôle des frais morde encore sur un vrai achat 2024, il reçoit ici les cours tels que lus, avant la
+            # coupure (`JOUER_LES_VERSIONS.cours_coupes_a` épiée ci-dessous)
+            return vrai_controle(vus["non_coupes"], univ, lecture, tuple(d.isoformat() for d in EXAMEN_2018_2023),
+                                 mod_pos)
         finally:
             mod_pos._CACHE[cle_ttf] = lignes
+    JV = _module(racine, "JOUER_LES_VERSIONS")
+    vraie_coupure = JV.cours_coupes_a
+
+    def coupure_epiee(cours, derniere):
+        vus["non_coupes"] = cours
+        return vraie_coupure(cours, derniere)
     for cle, maitre, frais in (("vingt", False, sans_frais), ("vingt_frais", False, None),
                                ("vingt_sabote", False, (JF, "frais_du_jeu_avant_le_regard", absence_sabotee)),
                                ("maitre", True, sans_frais)):
         ch = _chaine(maitre)
         try:
-            with _remplacer((JF.VC, "dossier", lambda *a, **k: ch), *(() if frais is None else (frais,))):
+            with _remplacer((JF.VC, "dossier", lambda *a, **k: ch), (JV, "cours_coupes_a", coupure_epiee),
+                            *(() if frais is None else (frais,))):
                 vus[cle] = JF._preparer_le_jeu(racine, f, EXAMEN_2018_2023)
         finally:
             shutil.rmtree(ch, ignore_errors=True)
@@ -468,6 +506,7 @@ def p9(racine):
           and vf[0] is not None and vf[1] == "" and vf[0]["couverture"] == v[0]["couverture"]
           and vs[0] is None and vs[1] == attendu_s and vus.get("recule_sabote") == ""
           and v[0]["periode"][1] < "2023-12-29" and v[0]["annees_d_examen"] == ("2018-10-15", "2023-12-29")
+          and max(s[-1]["date"] for s in v[0]["cours"].values() if s) == "2023-12-29"
           and m[0] is None and "la fiche commence le 2018-10-15, les cours lus le 2024-01-02" in m[1])
     return ok, ("20 ans %r %r · période des signaux %r (%s) · frais réels %r %r · absence sabotée %r · même absence sur "
                 "la période reculée %r · maître %r") % (
@@ -737,9 +776,202 @@ def p18(racine):
                 % (fin, prep["recul_des_achats"][:90], achat, h, vente, n_dedans, n_1979, r1, r2))
 
 
+def _envoi_jusqu_au_regard(racine, fiches):
+    """Joue `_juger_un_envoi_dans_la_fenetre` jusqu'au préenregistrement, VRAIS `_avant_le_regard` et
+    `_preparer_le_jeu`, leurs voisins et lecteurs remplacés ; rend la préparation de chaque version. ①P19 ②p19
+    ③racine, fiches : [fiche] de l'envoi ④— ⑤(préparations {id : prep ou None}, raisons {id : raisons}, levée)
+    ⑥chaîne fabriquée « 20 ans », examen 2018-10-15 → 2023-12-29 ⑦— ⑧— ⑨— ⑩écrit puis efface une chaîne ⑪rend.
+    [rend: 3] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    decl = {"cas": "1", "annees_d_examen": "2018-10-15..2023-12-29", "epoques": "", "part_regardee": "aucune",
+            "bareme": "reel", "date_declaration": "2017-12-01T10:00:00+01:00", "temoins": "aucun"}
+    preps, vrai_preparer = {}, JF._preparer_le_jeu
+
+    def preparer(racine_, fiche, bornes, *a, **k):
+        prep, r = vrai_preparer(racine_, fiche, bornes, *a, **k)
+        preps[fiche["id"]] = prep
+        return prep, r
+
+    def pre(*a, **k):
+        raise _Arret()
+    ch = _chaine(maitre=False)
+    _lus, lecteurs = _lecteurs_remplaces(JF, ch)
+    exc, rendus = None, {}
+    try:
+        with _remplacer(*_voisins_de_la_porte(JF, {f["id"]: f for f in fiches}, decl, pre, lambda *a, **k: []),
+                        *lecteurs, (JF, "_preparer_le_jeu", preparer),
+                        (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
+                        (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons}))):
+            try:
+                rendus = JF._juger_un_envoi_dans_la_fenetre(racine, (SOURCE, "E01"), [f["id"] for f in fiches],
+                                                            "1", None)
+            except _Arret:
+                pass
+            except Exception as e:      # noqa: BLE001 — une levée est ici l'échec du cas
+                exc = e
+    finally:
+        shutil.rmtree(ch, ignore_errors=True)
+    return preps, {v: r.get("raisons") for v, r in (rendus or {}).items()}, exc
+
+
+def p19(racine):
+    """P19 — LE RECUL EST CELUI DE L'ENVOI (décision de Jean-Luc du 18-12-2026 à 16h30, « 1 », « délai + 1 », même
+    règle qu'A-1100) : dans un envoi de deux versions, l'une à délai 20 et l'autre « aucune », la porte recule la fin
+    des achats de 21 séances pour LES DEUX (le `h_max` de la moulinette, `JOUER_LES_VERSIONS.delai_le_plus_long`) ;
+    la même version « aucune » envoyée SEULE ne recule que d'une séance (le témoin qui doit différer : sans lui, une
+    porte qui recule toujours de 21 passerait). Cas réel : SANOFI acheté le 2023-12-29, vendu le 2024-01-04 (mesure
+    de l'expert du 18-12-2026), une vente hors examen d'une version « aucune » qui ne reculait que d'une séance.
+    [rend: 2] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    f = dict(_vraie_fiche(racine), origine=MARQUE)     # IND-001-RETEST : horizon 20 séances
+    f20 = dict(f, id=SOURCE + "-E01-0001", horizon="20")
+    f0 = dict(f, id=SOURCE + "-E01-0002", horizon="aucune")
+    preps, raisons, exc = _envoi_jusqu_au_regard(racine, [f20, f0])
+    seul, raisons_s, exc_s = _envoi_jusqu_au_regard(racine, [f0])
+    p20, p0, ps = preps.get(f20["id"]), preps.get(f0["id"]), seul.get(f0["id"])
+    if exc or exc_s or not (p20 and p0 and ps):
+        return False, "levée %r %r · préparations %r %r %r · raisons %r %r" % (
+            exc, exc_s, bool(p20), bool(p0), bool(ps), str(raisons)[:200], str(raisons_s)[:120])
+    jours = _jours_ouvres(dt.date(2000, 1, 3), dt.date(2026, 11, 11))     # les séances des cours remplacés
+    recul = {k: len([d for d in jours if p["periode"][1] < d <= "2023-12-29"]) for k, p in
+             (("20", p20), ("aucune", p0), ("aucune seule", ps))}
+    ok = (p0["h"] is JF.JS.HORIZON_AUCUNE and p20["h"] == 20 and p0["periode"] == p20["periode"]
+          and recul == {"20": 21, "aucune": 21, "aucune seule": 1}
+          and "21 séance(s)" in p0["recul_des_achats"] and "délai 20 + 1" in p0["recul_des_achats"])
+    return ok, ("envoi 20 + aucune : fin des achats %s / %s · reculs mesurés %r · « aucune » : %s · « aucune » seule : "
+                "fin %s" % (p20["periode"][1], p0["periode"][1], recul, p0["recul_des_achats"][:110],
+                            ps["periode"][1]))
+
+
+def _vente_a_la_fin_de_l_examen(racine):
+    """Le cas de P20 et P21 : la VRAIE préparation de la porte (`_preparer_le_jeu`) d'une version « aucune », « sans
+    stop », sur des cours fabriqués (AI, 2024-01-02 → 2026-12-09, ouverture 100, plus haut 101, clôture 100,5, jamais
+    l'objectif) et des années d'examen 2024-01-02 → 2024-12-31 ; puis la VRAIE entrée du juge achetée le 2024-12-18.
+    ①P20, P21 ②p20, p21 ③racine ④— ⑤(JF, JS, fiche, prep ou None, opération ou raison du refus, frais du barème)
+    ⑥remplacer les lecteurs, préparer, jouer une entrée ⑦euros ⑧un seul cas pour les deux épreuves ⑨— ⑩écrit puis
+    efface une chaîne ⑪rend. [rend: 6] [sort: non]"""
+    JF = _module(racine, "JUGER_UNE_FICHE")
+    JS = JF.JS
+    f = dict(_vraie_fiche(racine), origine=MARQUE, id=SOURCE + "-E01-0004", horizon="aucune", sl="sans stop")
+    jours = _jours_ouvres(dt.date(2024, 1, 2), dt.date(2026, 12, 9))
+
+    def lire(racine_, fichier, mnemo, jusqu_au=None):
+        return ({"AI": [{"date": d, "open": 100.0, "high": 101.0, "low": 99.0, "close": 100.5, "volume": 1000}
+                        for d in jours]}, {"seances": jours})
+    ch = _chaine(maitre=False)
+    try:
+        _lus, rempl = _lecteurs_remplaces(JF, ch)
+        rempl = [x for x in rempl if x[1] not in ("lire_par_le_lecteur", "valeurs_jouees")] + [
+            (JS, "lire_par_le_lecteur", lire), (JS, "valeurs_jouees", lambda *a, **k: (["AI"], []))]
+        with _remplacer(*rempl):
+            prep, rp = JF._preparer_le_jeu(racine, f, (dt.date(2024, 1, 2), dt.date(2024, 12, 31)))
+    finally:
+        shutil.rmtree(ch, ignore_errors=True)
+    if prep is None:
+        return JF, JS, f, None, "préparation refusée : %r" % rp[:200], None
+    mod = JS.charger_module(JS.trouver(racine, "MODULE_POSITIONS.py"), "pos_p20")
+    prep = dict(prep, mod_pos=mod)
+    serie = prep["cours"]["AI"]
+    j = [b["date"] for b in serie].index("2024-12-18")
+    op = JS.jouer_une_entree("AI", serie, j, prep["tp"], prep["sl"], prep["h"], mod, prep["lecture"], None, None,
+                             seances=prep["lecture"]["seances"])
+    op = dict(op, valeur="AI")
+    attendu = mod.frais_aller_retour(1000, 100.0, 100.5, "AI", "2024-12-18", "2024-12-31",
+                                     JS.bareme_des_verdicts(None, mod))["total"]
+    return JF, JS, f, prep, op, attendu
+
+
+def p20(racine):
+    """P20 — UNE POSITION ENCORE OUVERTE À LA FIN DES ANNÉES D'EXAMEN EST VENDUE À LA CLÔTURE DE LA DERNIÈRE SÉANCE,
+    FRAIS COMPRIS, ET LE VERDICT LE DIT. Décision de Jean-Luc du 18-12-2026 à 19h07, mot pour mot : « Ok, fais le 1,
+    mais tu mets tout les explications en autoportant partout où c'est nécessaire. » — le « 1 » répondait à : « La
+    stratégie détient encore une action quand la période de test se termine. 1. Vendre au dernier cours de la période,
+    frais compris, et l'écrire dans le verdict. »
+    Le cas : une version « aucune » (aucune durée maximale), « sans stop », objectif +4 %, achetée le 2024-12-18 sur
+    des cours fabriqués qui ne touchent jamais l'objectif (ouverture 100, plus haut 101, clôture 100,5), années
+    d'examen 2024-01-02 → 2024-12-31 (hors de la fenêtre du regard unique 2000-2023 : aucun reçu n'est exigé), cours
+    lus jusqu'au 2026-12-09. Ce qui est vérifié, dans l'ordre :
+    ① la VRAIE préparation de la porte (`_preparer_le_jeu`) rend des cours qui s'arrêtent au 2024-12-31 (le sabotage
+       S23 retire cette coupure : les cours vont jusqu'en 2026 et P20 rougit) ;
+    ② la VRAIE entrée du juge (`JUGE_DES_STRATEGIES.jouer_une_entree`, celle que `jouer` appelle à chaque signal) sur
+       ces cours vend le 2024-12-31 à la clôture (100,5), motif FIN_DES_DONNEES, et ses frais sont exactement ceux du
+       barème des verdicts (`MODULE_POSITIONS.frais_aller_retour`, 1 000 titres, 100 → 100,5) — le taux fixe
+       FRAIS_TAUX n'existe plus depuis le 29-10-2026 (A-550) : les frais se lisent dans ce barème ;
+    ③ `positions_soldees_a_la_fin_de_l_examen` compte 1 position, et la phrase du verdict
+       (`lignes_de_la_fin_de_l_examen`) dit « 1 position(s) encore ouverte(s) … (2024-12-31) … frais compris » ;
+       le recul de la fin des achats y figure aussi (défaut B1 du superviseur du 18-12-2026).
+    [rend: 2] [sort: non]"""
+    JF, JS, f, prep, op, attendu = _vente_a_la_fin_de_l_examen(racine)
+    if prep is None:
+        return False, op
+    serie = prep["cours"]["AI"]
+    soldees = JF.positions_soldees_a_la_fin_de_l_examen([op], prep)
+    jeu = {"recul_des_achats": prep["recul_des_achats"], "annees_d_examen": prep["annees_d_examen"],
+           "soldees_a_la_fin_de_l_examen": len(soldees)}
+    lignes = JF.lignes_de_la_fin_de_l_examen(jeu)
+    ok = serie[-1]["date"] == "2024-12-31" and op["date_sortie"] == "2024-12-31" and op["px"] == 100.5 \
+        and op["motif"] == _module(racine, "COMMUN").MOTIF_FIN_DES_DONNEES \
+        and abs(op["frais"] - attendu) < 1e-9 and len(soldees) == 1 \
+        and len(lignes) == 2 and lignes[0].startswith("FIN DES ACHATS RECULÉE") \
+        and "1 position(s) encore ouverte(s)" in lignes[1] and "(2024-12-31)" in lignes[1] \
+        and "frais compris" in lignes[1]
+    return ok, ("cours coupés au %s · vente %s à %s, motif %s, frais %.2f (barème %.2f) · soldées %d · verdict : %s"
+                % (serie[-1]["date"], op["date_sortie"], op["px"], op["motif"], op["frais"], attendu, len(soldees),
+                   " | ".join(x[:70] for x in lignes)))
+
+
+def p21(racine):
+    """P21 — « L'ÉCRIRE DANS LE VERDICT », PROUVÉ PAR LE VRAI CHEMIN (D1 du superviseur R-759 du 18-12-2026 : P20
+    appelle le compte et la phrase à la main ; remplacer le compte par `soldees = None` dans
+    `_jouer_les_annees_d_examen` la laissait VERTE). Décision de Jean-Luc du 18-12-2026 à 19h07, le « 1 » : « Vendre au
+    dernier cours de la période, frais compris, et l'écrire dans le verdict. »
+    Le cas de P20 (version « aucune », achetée le 2024-12-18, examen jusqu'au 2024-12-31, cours lus jusqu'en 2026),
+    puis, dans l'ordre :
+    ① le VRAI `_jouer_les_annees_d_examen` sur la VRAIE préparation, seul `JUGE_DES_STRATEGIES.jouer` remplacé (il rend
+       l'opération de la vraie entrée du juge, comme P12 de l'épreuve du test du pire) : le jeu compte 1 position
+       soldée (sabotage S24 : `soldees = None` → la case est vide et P21 rougit) ;
+    ② le VRAI `_rendre` sur ce jeu (seuls la grille et les affichages remplacés, `_rendre_reel`) : le verdict porte
+       la phrase « POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) … (2024-12-31) … frais compris »
+       (sabotage S25 : les phrases retirées de `_rendre` → P21 rougit) ;
+    ③ une préparation privée de ses années d'examen LÈVE ValueError au lieu de taire la phrase (D2 du superviseur ;
+       sabotage S26 : l'ancienne garde `return None` remise → P21 rougit).
+    [rend: 2] [sort: non]"""
+    JF, JS, f, prep, op, _attendu = _vente_a_la_fin_de_l_examen(racine)
+    if prep is None:
+        return False, op
+    with _remplacer((JS, "jouer", lambda *a, **k: ([op], []))):
+        jeu, raison = JF._jouer_les_annees_d_examen(f, prep, ("racine", "regard"))
+    if jeu is None:
+        return False, "jeu refusé : %r" % raison
+    r = _rendre_reel(JF, {"table": {}, "lu": {}, "raisons": {}, "jeu": jeu})
+    lignes = r.get("lignes_de_la_fin_de_l_examen") or []
+    phrase = [x for x in lignes if x.startswith("POSITIONS SOLDÉES À LA FIN DE L'EXAMEN")]
+    sans_examen = dict(prep)
+    del sans_examen["annees_d_examen"]
+    try:
+        JF.positions_soldees_a_la_fin_de_l_examen([op], sans_examen)
+        leve = "aucune levée"
+    except ValueError as e:
+        leve = "ValueError : %s" % e
+    # petit défaut 8 du superviseur R-759 du 18-12-2026 (22h55) : la phrase est comparée EN ENTIER, à un texte écrit
+    # ICI, indépendamment de `TEXTE_DES_POSITIONS_SOLDEES` (un ajout trompeur glissé dans la constante — sabotage S29 —
+    # resterait vert si l'attendu était fabriqué par la même constante). Des morceaux laissaient passer un ajout.
+    attendue = ("POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : 1 position(s) encore ouverte(s) à la dernière séance des "
+                "années d'examen (2024-12-31) a/ont été vendue(s) à la clôture de cette séance, frais compris, et "
+                "comptée(s) dans toutes les mesures comme une vente ordinaire ; les séances d'après ne sont pas jouées "
+                "(leurs cours sont lus pour vérifier la couverture, puis écartés avant le jeu). Décision de Jean-Luc du "
+                "18-12-2026 à 19h07 (« 1 ») : « Vendre au dernier cours de la période, frais compris, et l'écrire dans "
+                "le verdict ».")
+    ok = (jeu.get("soldees_a_la_fin_de_l_examen") == 1 and phrase == [attendue]
+          and leve.startswith("ValueError") and "annees_d_examen" in leve)
+    return ok, "jeu : soldées %r · verdict : %s · sans années d'examen : %s" % (
+        jeu.get("soldees_a_la_fin_de_l_examen"), " | ".join(x[:90] for x in phrase) or "AUCUNE PHRASE", leve[:90])
+
+
 CAS = (("P1", p1), ("P2", p2), ("P3", p3), ("P4", p4), ("P5", p5), ("P6", p6), ("P7", p7), ("P8", p8),
        ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13), ("P14", p14),
-       ("P15", p15), ("P16", p16), ("P17", p17), ("P18", p18))
+       ("P15", p15), ("P16", p16), ("P17", p17), ("P18", p18), ("P19", p19), ("P20", p20),
+       ("P21", p21))
 LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai commun de 120 s
 
 J1 = "programmes/JUGER_UNE_FICHE.py"
@@ -795,8 +1027,37 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
     # décision de Jean-Luc du 18-12-2026 à 16h30 (A-1100 appliquée à la porte) : sans le recul, un achat du dernier
     # jour d'examen revend après, et la garde `_seances_hors_examen` le compte (le blocage revient) → P18 rougit
     ("S21_fin_des_achats_non_reculee", J1,
-     '        periode_jouee, r_recul = fin_des_achats_reculee(cours, univ, periode, reglages["h"])\n',
+     '        periode_jouee, r_recul = fin_des_achats_reculee(cours, univ, periode, delai)\n',
      '        periode_jouee, r_recul = periode, ""\n', "P18"),
+    # décision de Jean-Luc du 18-12-2026 à 16h30 (« délai + 1 », même règle qu'A-1100) : le délai PROPRE de chaque
+    # version remis à la place de celui de l'envoi → la version « aucune » d'un envoi à 20 ne recule que d'une séance
+    ("S22_delai_propre_a_la_version", J1,
+     '        delai = reglages["h"] if delai_de_l_envoi is None else JV.delai_le_plus_long([reglages["h"], '
+     'delai_de_l_envoi])\n',
+     '        delai = reglages["h"]\n', "P19"),
+    # décision de Jean-Luc du 18-12-2026 à 19h07 (« Vendre au dernier cours de la période, frais compris, et l'écrire
+    # dans le verdict ») : sans la coupure des cours à la fin des années d'examen, une position encore ouverte n'est
+    # pas vendue à la clôture de la dernière séance d'examen, mais des années plus tard → P20 rougit
+    ("S23_cours_non_coupes_a_la_fin_de_l_examen", J1,
+     "        cours = JV.cours_coupes_a(cours, periode[1])\n", "        pass\n", "P20"),
+    # D1 du superviseur R-759 du 18-12-2026 : « l'écrire dans le verdict » éprouvé par le VRAI chemin (P21). S24 : le
+    # compte retiré de `_jouer_les_annees_d_examen` (le sabotage du superviseur, qui laissait P20 verte) ; S25 : les
+    # phrases retirées de `_rendre` ; S26 (D2) : l'ancienne garde qui rendait None en silence remise
+    ("S24_compte_des_soldees_retire_du_jeu", J1,
+     "    soldees = positions_soldees_a_la_fin_de_l_examen(ops, prep)\n", "    soldees = None\n", "P21"),
+    # S27 : le compte remplacé par une liste vide (S24 mord par une levée, `len(None)` ; S27 mord par le NOMBRE dit)
+    ("S27_compte_des_soldees_a_zero", J1,
+     "    soldees = positions_soldees_a_la_fin_de_l_examen(ops, prep)\n", "    soldees = []\n", "P21"),
+    ("S25_phrases_retirees_du_verdict", J1,
+     '    r["lignes_de_la_fin_de_l_examen"] = lignes_de_la_fin_de_l_examen(jeu)\n',
+     '    r["lignes_de_la_fin_de_l_examen"] = []\n', "P21"),
+    # petit défaut 8 du superviseur R-759 du 18-12-2026 : un ajout trompeur glissé dans la phrase du verdict → P21 rougit
+    ("S29_ajout_trompeur_dans_la_phrase", J1,
+     "frais compris, et comptée(s) dans toutes les \"\n",
+     "frais compris (aucune séance d'après n'est regardée), et comptée(s) dans toutes les \"\n", "P21"),
+    ("S26_annees_d_examen_absentes_tues", J1,
+     "    if not prep.get(\"annees_d_examen\"):\n        # D2 du superviseur",
+     "    if not prep.get(\"annees_d_examen\"):\n        return None\n        # D2 du superviseur", "P21"),
     # superviseur R-759 du 10-12-2026 sur 4b7de7e17, point 2 : l'inscription remise hors du filet (b) ; la note d'issue
     # retirée (c) ; le préenregistrement sans sa note d'incertitude (c)
     ("S16_inscription_hors_du_filet", J1,

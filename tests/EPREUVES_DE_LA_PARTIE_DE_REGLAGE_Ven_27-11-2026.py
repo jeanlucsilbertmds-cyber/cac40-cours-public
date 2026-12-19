@@ -61,7 +61,7 @@ JOUER, JUGE, TRIER = "JOUER_LES_VERSIONS.py", "JUGE_DES_STRATEGIES.py", "TRIER_L
 # LES SABOTAGES : (nom, quoi, programme, texte d'origine, texte saboté)
 SABOTAGES = [
     ("S1", "cours non coupés à la partie de réglage", JOUER,
-     '    cours_du_jeu = {v: [b for b in s_ if b["date"] <= derniere] for v, s_ in cours.items()}',
+     '    cours_du_jeu = cours_coupes_a(cours, derniere)',   # 18-12-2026 : la coupure sortie en fonction (R-708)
      "    cours_du_jeu = cours"),
     ("S2", "le juge juge sous l'option", JUGE, "        if mod_jug and not _reglage:", "        if mod_jug:"),
     ("S3", "lecture au-delà de la partie de réglage permise", JUGE,
@@ -77,7 +77,9 @@ SABOTAGES = [
     ("S6", "jeton de réglage sans contrôle de date", JUGE, "    if str(derniere) > jeton.derniere:", "    if False:"),
     ("S7", "jeton de réglage sans contrôle de famille", JUGE,
      "    if deja:\n        return None, (\"famille", "    if False:\n        return None, (\"famille"),
-    ("S8", "N5 h_max annulé par une version « aucune »", JOUER, "    h_max = max(_chiffrees) if _chiffrees else 0\n",
+    ("S8", "N5 h_max annulé par une version « aucune »", JOUER,
+     # 18-12-2026 : le calcul sorti en fonction (`delai_le_plus_long`, R-708) ; la ligne d'appel est l'ancre
+     "    h_max = delai_le_plus_long(_durees)     # A-1100, écrit à un seul endroit (R-708 : la porte l'appelle aussi)\n",
      "    h_max = 0 if _aucunes else max(_chiffrees)\n"),
     ("S9", "garde-fou des opérations hors des 70 % retiré", JOUER, "    if c.get(\"n_30\") or c.get(\"n_ecartes\"):",
      "    if False:"),
