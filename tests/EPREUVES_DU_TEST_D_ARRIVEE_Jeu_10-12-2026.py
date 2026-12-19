@@ -144,7 +144,11 @@ FICHES = {"ARRIVEE-FACTICE-COMPO": "COMPOSITION DU JOUR", "ARRIVEE-FACTICE-FIXE"
           # COMPO reste le témoin NÉGATIF (son tri vide est un arrêt motivé) ; le témoin « fort », retenu par MESURE
           # (passage GitHub 50293968664, tranche TemoinT1 : le tri retient au moins une version, aucun « NON ATTEINT »),
           # prouve que la porte du juge REND un verdict. Son signal lit l'avenir : jamais hors de ce test.
-          "ARRIVEE-TEMOIN-FORT": "COMPOSITION DU JOUR"}
+          # LE TÉMOIN PRESQUE PARFAIT remplace « fort » (décision de Jean-Luc du 19-12-2026 à 10h54, « 1 », sur l'avis
+          # de l'expert : « remplacer la stratégie témoin par une presque parfaite, avec quelques pertes ») : au passage
+          # GitHub 50399002899, « fort » avait 2 890 gagnantes et 0 perdante, la porte rendait « MESURE MANQUANTE kelly »
+          # (« Kelly incalculable : 2890 gagnante(s), 0 perdante(s) ») — un témoin sans perte ne peut prouver aucun verdict.
+          "ARRIVEE-TEMOIN-PRESQUE": "COMPOSITION DU JOUR"}
 # LA MARQUE D'UNE FICHE À LISTE DE NOMS (A-1468, décision de Jean-Luc du 12-12-2026 à 18h58-18h59 : « ce cas
 # particulier, on le traitera dans un second temps ») : ses manques sont affichés, jamais comptés (en-tête, ⑧)
 HORS_PERIMETRE = "HORS PÉRIMÈTRE — liste de noms, décision de Jean-Luc du 12-12-2026, A-1468"
@@ -163,6 +167,12 @@ TEMOINS = {
     "court": ("signaux_oracle_objectif", {"hausse": 0.04, "baisse": 0.025, "horizon": 5}, "lit l\'avenir"),
     "tresfort": ("signaux_oracle_objectif", {"hausse": 0.12, "baisse": 0.01, "horizon": 20}, "lit l\'avenir"),
     "doux": ("signaux_oracle_objectif", {"hausse": 0.03, "baisse": 0.03, "horizon": 20}, "lit l\'avenir"),
+    # LE RETENU (décision de Jean-Luc du 19-12-2026 à 10h54, « 1 ») : les gagnantes de « fort », plus AU PLUS une
+    # perdante sûre pour neuf gagnantes (`erreur` = 10), choisie par une règle fixe, sans hasard. Mesure locale du
+    # 19-12-2026 (figé des 20 ans, années d'examen, quatre versions tp 4 · sl 2,5 / sans stop · horizon 20 / aucune) :
+    # 3 260 gagnantes, 426 perdantes, Kelly de 0,26 à 0,81 — calculable dans les quatre versions.
+    "presque": ("signaux_oracle_presque_parfait", {"hausse": 0.08, "baisse": 0.01, "horizon": 10, "erreur": 10},
+                "lit l\'avenir"),
 }
 MODELE = "IND-001-RETEST"                 # la VRAIE ligne du registre qui sert de modèle à la fiche (R-732)
 MODULE = "programmes/MODULE_SIGNAL_FACTICE_DU_TEST_D_ARRIVEE.py"
@@ -244,6 +254,74 @@ def signaux_oracle_objectif(ohlcv, hausse, baisse, horizon):
                 out.append({"i": i})
                 break
     return out
+
+
+def signaux_oracle_presque_parfait(ohlcv, hausse, baisse, horizon, erreur):
+    """TÉMOIN POSITIF PRESQUE PARFAIT (décision de Jean-Luc du 19-12-2026 à 10h54, « 1 », en réponse à : « Installer
+    maintenant, puis remplacer la stratégie témoin par une presque parfaite, avec quelques pertes, dans une petite
+    livraison suivante (avis de l'expert) ») : signal QUI LIT L'AVENIR, avec des pertes voulues.
+    ① RÔLE — le témoin positif du test d'arrivée : très gagnant, mais pas sans perte. ② CONTEXTE D'APPEL — le juge, la
+    moulinette ; jamais le soir (option 1 de Jean-Luc du 18-12-2026 à 14h05). ③ ENTRÉE — ohlcv (séances triées : open,
+    high, low), hausse, baisse (fractions), horizon (séances), erreur (entier : une perdante pour `erreur` - 1
+    gagnantes au plus). ④ CONDITIONS D'ENTRÉE — hausse et baisse dans ]0, 1[, horizon entier ≥ 1, erreur entier ≥ 2.
+    ⑤ SORTIE — UNE valeur : [{"i": rang}]. [rend: 1]
+    ⑥ TRAITEMENT — en parcourant les séances dans l'ordre : ① GAGNANTE (la règle de `signaux_oracle_objectif`, la
+    même) : en entrant à l'ouverture o de i+1, le plus haut atteint o × (1 + hausse) avant que le plus bas touche
+    o × (1 - baisse), dans `horizon` séances → toujours rendue. ② PERDANTE SÛRE : le plus haut de i+1 reste sous
+    o × (1 + baisse), et AUCUNE séance après i+1, jusqu'à la fin de la série reçue, ne dépasse o → rendue seulement
+    si le nombre de perdantes déjà rendues est inférieur à (gagnantes déjà rendues) ÷ (erreur - 1), division
+    entière. Exemple : erreur = 10, après 9 gagnantes, la première perdante sûre suivante est rendue, puis aucune
+    autre avant la 18e gagnante. Aucun hasard : la même série rend toujours les mêmes séances.
+    ⑦ UNITÉ — fraction, séances. ⑧ POURQUOI — au passage GitHub 50399002899, le témoin « fort » (gagnantes seules)
+    avait 2 890 gagnantes et 0 perdante : Kelly ne se calcule pas sans perte (`JUGER_UNE_FICHE._kelly`), la porte
+    rendait « MESURE MANQUANTE kelly », et le test ne pouvait pas prouver qu'elle rend un verdict. Une perdante
+    « sûre » perd dans TOUTE version : l'objectif ne peut pas être touché le jour d'entrée si baisse < objectif de
+    la version, puis le cours ne repasse jamais au-dessus de l'entrée — une sortie au stop, à l'horizon ou au dernier
+    cours (position non terminée, A-1154) rend un gain brut ≤ 0, donc un gain net < 0 une fois les frais payés. Sans
+    cela, une version « sans stop, sans horizon » n'aurait encore aucune perte.
+    ⑨ CE QUI CLOCHE — triche voulue : ne jamais l'employer hors du test. La part des perdantes est un PLAFOND, pas une
+    cible : une valeur qui ne baisse jamais pour de bon n'en a aucune (mesuré : 426 sur 3 686 signaux des années
+    d'examen, 11,6 %, le plafond étant compté depuis le début de la série). « Perdante sûre » suppose que la version
+    a un objectif au-dessus de `baisse` (vrai pour le modèle : 4 % contre 1 %).
+    ⑩ EFFET — Aucun. ⑪ TERMINAISON — boucles bornées. [sort: non]"""
+    for nom, x in (("hausse", hausse), ("baisse", baisse)):
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or not 0 < x < 1:
+            raise ValueError("signaux_oracle_presque_parfait : %s dans ]0, 1[ (lu %r)" % (nom, x))
+    for nom, x, bas in (("horizon", horizon, 1), ("erreur", erreur, 2)):
+        if isinstance(x, bool) or not isinstance(x, int) or x < bas:
+            raise ValueError("signaux_oracle_presque_parfait : %s entier ≥ %d (lu %r)" % (nom, bas, x))
+    n = len(ohlcv)
+    hauts = [float(s["high"]) for s in ohlcv]
+    plus_haut_apres = [0.0] * (n + 1)              # plus_haut_apres[j] : le plus haut des séances j..n-1
+    for j in range(n - 1, -1, -1):
+        plus_haut_apres[j] = max(hauts[j], plus_haut_apres[j + 1])
+    out, gagnantes, perdantes = [], 0, 0
+    for i in range(n - 1):
+        o = float(ohlcv[i + 1]["open"])
+        if o <= 0:
+            continue
+        gagne = False
+        for j in range(i + 1, min(n, i + 1 + horizon)):
+            if float(ohlcv[j]["low"]) <= o * (1 - baisse):
+                break
+            if hauts[j] >= o * (1 + hausse):
+                gagne = True
+                break
+        if gagne:
+            out.append({"i": i})
+            gagnantes += 1
+        elif hauts[i + 1] < o * (1 + baisse) and plus_haut_apres[i + 2] < o and perdantes < gagnantes // (erreur - 1):
+            out.append({"i": i})
+            perdantes += 1
+    return out
+
+
+def memoire_signaux_oracle_presque_parfait(hausse, baisse, horizon, erreur):
+    """Rend la mémoire du signal : une séance (il ne regarde pas le passé). ① RÔLE — la mémoire déclarée.
+    ② CONTEXTE D'APPEL — l'épreuve d'arrivée des signaux. ③ ENTRÉE — les réglages. ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : 1. [rend: 1] ⑥ TRAITEMENT — —. ⑦ UNITÉ — séances. ⑧ POURQUOI — décision de Jean-Luc du
+    19-12-2026 à 10h54. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — —. ⑪ TERMINAISON — rend la main. [sort: non]"""
+    return 1
 
 
 def memoire_signaux_oracle_objectif(hausse, baisse, horizon):
@@ -923,8 +1001,9 @@ def assurer_le_calibrage(D, base, R, sorties, sabotage=""):
       la porte. ③ ENTRÉE — D, le dossier temporaire `base` (hors de D), le relevé, les sorties, le sabotage.
     ④ CONDITIONS D'ENTRÉE — D est un dépôt git non superficiel, avec un « origin » nu (`fabriquer_le_depot`).
     ⑤ SORTIE — Aucune. [rend: 0]
-    ⑥ TRAITEMENT — HEAD lu ; si la dernière pointe calibrée de D porte le même code (`INSTALLER.meme_code`, la seule
-      définition, R-708), rien. Sinon : l'écrivain réel tests/outils/jouer_une_epreuve_longue.py joue le code
+    ⑥ TRAITEMENT — HEAD lu ; si la dernière pointe calibrée de D porte le même code (`INSTALLER.meme_code`, la règle
+      d'installation, PLUS STRICTE que celle de la porte, `PORTES_DU_PREMIER_VERDICT.meme_code_du_calibrage`, A-1535 :
+      au pire un recalibrage de trop, jamais un calibrage gardé à tort ; c'est la porte qui juge ensuite), rien. Sinon : l'écrivain réel tests/outils/jouer_une_epreuve_longue.py joue le code
       CODE_DU_CALIBRAGE_DE_K sur D, avec POINTE_JOUEE = HEAD, et écrit SORTIE.txt et RESULTAT.json HORS de D ; un
       commit sans parent qui ne porte que ces deux fichiers, sous rapports/epreuves_longues/<n>/<code>/, est fabriqué
       par la plomberie git (aucune écriture dans l'arbre de D : un fichier non suivi y ferait refuser la porte,
@@ -932,7 +1011,8 @@ def assurer_le_calibrage(D, base, R, sorties, sabotage=""):
     ⑦ UNITÉ — Secondes. ⑧ POURQUOI — Le vrai circuit joue EssaisRessemblance sur la pointe livrée avant
       l'installation ; le test le rejoue sur son code, sans affaiblir la règle du juge.
     ⑨ CE QUI CLOCHE — Ce geste de procédure n'existe dans AUCUN programme du circuit pour un vrai verdict sur main
-      (R4 de l'expert : les commits du soir périment le calibrage) — au BACKLOG. Environ 5 min par calibrage.
+      (R4 de l'expert : les commits du soir périmaient le calibrage ; depuis A-1535, le 19-12-2026, les fichiers
+      déclarés écrits par les robots ne le périment plus à la porte, mais tout changement de code le périme encore). Environ 5 min par calibrage.
     ⑩ EFFET — Lance le calibrage ; écrit sous `base` ; pousse une branche dans l'origin nu de D.
     ⑪ TERMINAISON — Rend la main ; le calibrage est borné par le délai de l'écrivain ; une panne du geste lève
       NonJuge (R-734). [sort: non]"""

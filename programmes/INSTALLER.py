@@ -266,7 +266,8 @@ def code_entre(racine, avant, apres, ecrits_sur_main=True):
       main, et pour les queues d'une version (pointe relue → pointe installée, pointe jouée → pointe relue, base →
       pointe relue quand la note dit « aucune »).
     ② CONTEXTE D'APPEL — `verifier_la_base_eprouvee`, `verifier_l_arbre_de_la_fusion` (ecrits_sur_main vrai) ;
-      `juger_le_relu`, `meme_code`, `prouver_les_epreuves` (ecrits_sur_main faux).
+      `juger_le_relu`, `prouver_les_epreuves` (ecrits_sur_main faux) ; `meme_code` (la valeur qu'il reçoit : faux par
+      défaut, pour INSTALLER ; vrai quand `PORTES_DU_PREMIER_VERDICT.meme_code_du_calibrage` l'appelle, A-1535).
     ③ ENTRÉE — `racine` · `avant`, `apres` : deux commits ou arbres · `ecrits_sur_main` : vrai pour un changement
       sur main (les fichiers déclarés des robots et NOTES_ECRITES_SUR_MAIN sont alors tolérés), faux pour la queue
       d'une version (seuls echanges/, archives/ et le registre des travaux le sont, comme avant D-B).
@@ -520,25 +521,34 @@ def code_change_par(racine, relue):
     return code_entre(racine, base.stdout.strip(), relue, ecrits_sur_main=False)
 
 
-def meme_code(racine, jouee, relue):
+def meme_code(racine, jouee, relue, ecrits_sur_main=False):
     """Rend vrai si la pointe jouée par GitHub porte le même code que la pointe relue par Cowork.
 
     ① RÔLE — Relier la preuve des épreuves au code relu.
-    ② CONTEXTE D'APPEL — `prouver_les_epreuves`.
-    ③ ENTRÉE — `racine` · `jouee` : la pointe lue dans RESULTAT.json · `relue` : la pointe relue (40 caractères).
+    ② CONTEXTE D'APPEL — `prouver_les_epreuves` (ecrits_sur_main faux, la valeur par défaut) ; depuis le 19-12-2026
+      (A-1535), `PORTES_DU_PREMIER_VERDICT.meme_code_du_calibrage` (ecrits_sur_main vrai : le code jugé est main).
+    ③ ENTRÉE — `racine` · `jouee` : la pointe lue dans RESULTAT.json · `relue` : la pointe relue (40 caractères) ·
+      `ecrits_sur_main` : transmis tel quel à `code_entre` ; faux par défaut, la seule valeur qu'INSTALLER emploie.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : vrai ou faux.
       [rend: 1]
     ⑥ TRAITEMENT — Égalité exacte ; ou bien `jouee` est un ancêtre de `relue` et seuls echanges/, archives/ et le
       registre ont changé entre les deux, sans aucun exécutable (`code_entre`, ecrits_sur_main faux ; D-B du
-      09-12-2026 : echanges/outil.py ajouté après la pointe jouée la rendait « même code »).
+      09-12-2026 : echanges/outil.py ajouté après la pointe jouée la rendait « même code ») — et, avec
+      ecrits_sur_main vrai, aussi les fichiers déclarés écrits sur main par les robots et NOTES_ECRITES_SUR_MAIN, sans
+      exécutable (la propriété de `code_entre`, R-708 : aucune seconde liste).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Consigne du 20-11-2026 au soir : « la POINTE JOUÉE est égale à la pointe relue par Cowork ». LIVRER
       joue la pointe T, puis pousse la note et le registre (pointe T+1) que Cowork relit : l'égalité stricte refuserait
       chaque installation où Cowork nomme la pointe qu'il a lue. L'égalité est donc prise AU CODE PRÈS, avec la même
       propriété que `juger_le_relu` applique entre la pointe relue et la pointe installée (choix du sous-agent, à
-      valider par Jean-Luc ; le sabotage « égalité retirée » le fait mordre).
-    ⑨ CE QUI CLOCHE — Une pointe jouée inconnue du clone (non récupérée) rend faux.
+      valider par Jean-Luc ; le sabotage « égalité retirée » le fait mordre). Le paramètre `ecrits_sur_main` (A-1535,
+      mesure du 19-12-2026) : sur main d64dca64e, le calibrage vert joué sur c754d5884 était déclaré périmé par 56
+      chemins, tous écrits par les robots du circuit du soir (cours, signaux, PILOTE, rapports) ; avec ecrits_sur_main
+      vrai, `code_entre` en rend 0. Le défaut vaut faux pour que l'installation garde sa règle à l'identique.
+    ⑨ CE QUI CLOCHE — Une pointe jouée inconnue du clone (non récupérée) rend faux. ecrits_sur_main vrai ne juge pas le
+      CONTENU des fichiers des robots : un appelant que ce contenu concerne le vérifie lui-même (la porte du calibrage
+      vérifie le fichier des cours, `PORTES_DU_PREMIER_VERDICT._cours_reecrits`).
     ⑩ EFFET — Lance git en lecture.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -549,7 +559,7 @@ def meme_code(racine, jouee, relue):
         return True
     if L.git(racine, "merge-base", "--is-ancestor", jouee, relue).returncode != 0:
         return False
-    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)
+    return not code_entre(racine, jouee, relue, ecrits_sur_main=ecrits_sur_main)
 
 
 def prouver_les_epreuves(racine, relue):

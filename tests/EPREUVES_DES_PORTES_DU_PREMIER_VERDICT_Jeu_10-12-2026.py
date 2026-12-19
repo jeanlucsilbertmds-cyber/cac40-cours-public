@@ -79,7 +79,11 @@ CAS DE LA PORTE : P1 — les deux ouvertes ensemble (constat COMMITÉ : l'arbre 
   un texte remplacé (une occurrence exactement), le cas visé rejoué.
 ⑦ UNITÉ — —
 ⑧ POURQUOI — R-731, R-732, R-734.
-⑨ CE QUI CLOCHE — 30 cas, 59 sabotages, comptés par len(CAS) et len(SABOTAGES) le 16-12-2026 après la correction (a)
+⑨ CE QUI CLOCHE — 34 cas, 67 sabotages, comptés par len(CAS) et len(SABOTAGES) le 19-12-2026 après la pré-relecture
+  du même jour (C16 ③ et ④, S65 et S66). Avant : 34 cas, 65 sabotages le 19-12-2026 après A-1535 (C14 à
+  C16, S61 à S64 : les fichiers écrits sur main par les robots ne périment plus le calibrage ; S2, S36, S37 recalés sur
+  la ligne `meme_code_du_calibrage`, S38 sur le paramètre `ecrits_sur_main`). Avant : 31 cas, 61 sabotages (compte du
+  19-12-2026 ; la ligne suivante, du 16-12-2026, n'avait pas été recomptée depuis). Avant : 30 cas, 59 sabotages, comptés par len(CAS) et len(SABOTAGES) le 16-12-2026 après la correction (a)
   du superviseur R-759, tour 7 (B13 k6, k7 et S58 ajoutés : la garde compare le détail par dérive SANS ses clés). Avant :
   30 cas, 58 sabotages après la reprise à la
   racine demandée par le superviseur R-759 (B13 k4, k5, m et S55 à S57 ajoutés ; S54 recalé sur la liste des comptes
@@ -1064,7 +1068,77 @@ def c13(racine):
                           lambda r: r == [])
 
 
-CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13),
+def _robots_apres_le_calibrage(d, cours_apres, code=None):
+    """Pose le scénario A-1535 : un commit porte le fichier des cours (deux séances : 2026-06-08 et 2026-12-17), le
+    calibrage y est joué VERT (passage 10), puis un commit du « circuit du soir » écrit des fichiers déclarés écrits sur main par les robots
+    (CONTRATS_DES_FICHIERS.ECRITS_SUR_MAIN_PAR_LES_ROBOTS : le fichier des cours, gouvernance/PILOTE.md,
+    rapports/audit_du_jour.md) et devient HEAD. Au commit joué, le maître porte COURS_DU_PASSE (2026-06-08) et
+    COURS_DU_17 (2026-12-17) : chaque cas donne le texte ENTIER du maître à HEAD. ①poser ②C14, C15, C16 ③dépôt, texte des cours à HEAD, et un fichier
+    de code {chemin: texte} à changer dans le même commit (C15) ④dépôt de `_depot` ⑤aucune ⑥écrire, commiter, poser le
+    résultat ⑦dates AAAA-MM-JJ ⑧des lignes FABRIQUÉES de la forme du maître (une vraie ligne de donnees/ ne se publie pas, A-555) ⑨— ⑩écrit et commite ⑪rend. [rend: 0] [sort: non]"""
+    os.makedirs(os.path.join(d, "donnees"), exist_ok=True)
+    f = os.path.join(d, "donnees", "cours_maitre.csv")
+    open(f, "w").write(ENTETE_DES_COURS + COURS_DU_PASSE + COURS_DU_17)
+    _git(d, "add", "donnees")
+    _git(d, "commit", "-q", "-m", "cours du 17")
+    _resultat(d, 10, _json(0, _git(d, "rev-parse", "HEAD")))
+    open(f, "w").write(cours_apres)
+    for rel, texte in (("gouvernance/PILOTE.md", "pilote du soir"), ("rapports/audit_du_jour.md", "audit du soir"),
+                       *((code or {}).items())):
+        os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+        open(os.path.join(d, rel), "w").write(texte)
+    _git(d, "add", "-A")
+    _git(d, "commit", "-q", "-m", "circuit du soir")
+
+
+ENTETE_DES_COURS = "valeur,date,open,high,low,close,volume,source\n"
+COURS_DU_17 = "ACCOR,2026-12-17,49.10,49.60,49.00,49.50,1000000,abc\n"
+COURS_DU_PASSE = "ACCOR,2026-06-08,40.00,41.00,39.00,40.50,900000,abc\n"   # une séance dans la période de la fiche C5
+# Ligne FABRIQUÉE, de la forme exacte du maître (valeur,date,open,high,low,close,volume,source) : une vraie ligne de
+# donnees/ ne se publie pas (FABRIQUER_LE_CIRCUIT_PUBLIC.ligne_de_donnees_publiee, A-555, A-662 ; refus mesuré par
+# ENVOYER_LES_EPREUVES_SUR_GITHUB le 19-12-2026). Écart à R-732 assumé : une vraie ligne ne peut pas partir sur GitHub.
+SEANCE_NOUVELLE_DU_18 = "VALEUR_FICTIVE,2026-12-18,12.34,12.56,12.30,12.50,123456,abc\n"
+
+
+def c14(racine):
+    """C14 — A-1535 (mesure du 19-12-2026 : le vert du passage 50399002899 sur c754d5884 était périmé sur d64dca64e par
+    56 chemins des robots) : après le calibrage vert, SEULS des fichiers écrits par les robots changent (une séance
+    NOUVELLE ajoutée au maître, PILOTE, audit) → [] : le calibrage vaut toujours. [rend: 2] [sort: non]"""
+    return _cas_calibrage(racine, lambda d, c: _robots_apres_le_calibrage(
+        d, ENTETE_DES_COURS + COURS_DU_PASSE + COURS_DU_17 + SEANCE_NOUVELLE_DU_18), lambda r: r == [])
+
+
+def c15(racine):
+    """C15 — A-1535, garde contre une réparation trop large : même nuit que C14, mais le commit change AUSSI un vrai
+    programme (programmes/calcul_de_k.py) → refus « aucun résultat … même code ». [rend: 2] [sort: non]"""
+    return _cas_calibrage(racine, lambda d, c: _robots_apres_le_calibrage(
+        d, ENTETE_DES_COURS + COURS_DU_PASSE + COURS_DU_17 + SEANCE_NOUVELLE_DU_18, {"programmes/calcul_de_k.py": "K = 128\n"}),
+        lambda r: len(r) == 1 and "E5-K-CALIBRAGE-VERT" in r[0] and "aucun résultat" in r[0] and "même code" in r[0])
+
+
+def c16(racine):
+    """C16 — A-1535, le contenu du maître (au commit joué : une séance du 2026-06-08 et une du 2026-12-17) :
+    ① une séance du PASSÉ réécrite (le cas réel du commit 519cedd01 du 08-10-2026 : une ligne corrigée à la main dans
+    la période de la fiche) → refus ; ② une séance ANCIENNE ajoutée en fin de fichier (un rattrapage) → refus ;
+    ③ une séance du passé SUPPRIMÉE seule, sans aucun ajout (pré-relecture du 19-12-2026, I1 : seule la branche des
+    retraits l'attrape) → refus ; ④ une séance ajoutée AU DERNIER JOUR déjà présent, pour une autre valeur (p3 : la
+    règle « date strictement plus grande ») → refus. Tous peuvent changer k : le calibrage est à rejouer.
+    [rend: 2] [sort: non]"""
+    attendu = (lambda r: len(r) == 1 and "E5-K-CALIBRAGE-VERT" in r[0] and "aucun résultat" in r[0])
+    v1, d1 = _cas_calibrage(racine, lambda d, c: _robots_apres_le_calibrage(
+        d, ENTETE_DES_COURS + COURS_DU_PASSE + COURS_DU_17.replace("49.50", "51.50") + SEANCE_NOUVELLE_DU_18), attendu)
+    v2, d2 = _cas_calibrage(racine, lambda d, c: _robots_apres_le_calibrage(
+        d, ENTETE_DES_COURS + COURS_DU_PASSE + COURS_DU_17 + "ACCOR,2026-06-09,40.00,41.00,39.00,40.50,900000,abc\n"),
+        attendu)
+    v3, d3 = _cas_calibrage(racine, lambda d, c: _robots_apres_le_calibrage(d, ENTETE_DES_COURS + COURS_DU_17), attendu)
+    v4, d4 = _cas_calibrage(racine, lambda d, c: _robots_apres_le_calibrage(
+        d, ENTETE_DES_COURS + COURS_DU_PASSE + COURS_DU_17 + "AIRBUS,2026-12-17,196.00,198.00,195.00,197.00,1500000,abc\n"),
+        attendu)
+    return v1 and v2 and v3 and v4, "① passé réécrit : %s · ② séance ancienne ajoutée : %s · ③ séance du passé " \
+        "supprimée seule : %s · ④ séance du dernier jour ajoutée : %s" % (d1, d2, d3, d4)
+
+
+CAS = (("C1", c1), ("C2", c2), ("C3", c3), ("C4", c4), ("C5", c5), ("C6", c6), ("C7", c7), ("C8", c8), ("C9", c9), ("C10", c10), ("C11", c11), ("C12", c12), ("C13", c13), ("C14", c14), ("C15", c15), ("C16", c16),
        ("B1", b1), ("B2", b2), ("B3", b3), ("B4", b4), ("B5", b5), ("B6", b6), ("B7", b7), ("B8", b8), ("B9", b9), ("B10", b10), ("B11", b11), ("B12", b12), ("B13", b13),
        ("W1", w1), ("W2", w2), ("P1", p1),
        ("J1", j1), ("J2", j2))
@@ -1072,17 +1146,17 @@ P = "PORTES_DU_PREMIER_VERDICT.py"
 # (nom, programme, texte exact, remplacement, cas visé) — chacun doit faire rougir SON cas
 SABOTAGES = (
     ("S1_code_non_lu", P, "        if type(sortie) is not int or sortie != 0:\n", "        if False:\n", "C1"),
-    ("S2_hors_histoire_admis", P, "            elif INS.meme_code(racine, pointe, head):",
+    ("S2_hors_histoire_admis", P, "            elif meme_code_du_calibrage(racine, pointe, head):",
      "            elif True:", "C4"),
     # A-1433 (12-12-2026) : l'ancienne propriété (« un ancêtre suffit ») revient à la place de meme_code → C12 rougit
-    ("S36_ancetre_admis_sans_meme_code", P, "            elif INS.meme_code(racine, pointe, head):",
+    ("S36_ancetre_admis_sans_meme_code", P, "            elif meme_code_du_calibrage(racine, pointe, head):",
      '            elif git(racine, "merge-base", "--is-ancestor", pointe, head).returncode == 0:', "C12"),
     # A-1433 : `meme_code` remplacé par l'égalité exacte des commits → C13 rougit (la tolérance d'echanges/ est éprouvée)
-    ("S37_egalite_stricte", P, "            elif INS.meme_code(racine, pointe, head):",
+    ("S37_egalite_stricte", P, "            elif meme_code_du_calibrage(racine, pointe, head):",
      "            elif pointe == head:", "C13"),
     # A-1433 : la tolérance retirée DANS INSTALLER (la définition unique) → C13 rougit : la porte lit bien celle-là
     ("S38_meme_code_d_installer_strict", "INSTALLER.py",
-     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=False)\n", "    return False\n", "C13"),
+     "    return not code_entre(racine, jouee, relue, ecrits_sur_main=ecrits_sur_main)\n", "    return False\n", "C13"),
     # S3 recalé le 11-12-2026 (PA-1 de Cowork) : la désignation vit dans `resultat_qui_fait_foi`
     ("S3_le_plus_ancien", P, "    return max(rouges or derniers, key=lambda x: x[0])\n",
      "    return min(dans_l_histoire, key=lambda x: x[0])\n", "C3"),
@@ -1226,6 +1300,21 @@ SABOTAGES = (
     ("S57_contrat_sans_detail_par_derive", "CONTRATS_DES_FICHIERS.py",
      'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "vraies_jugees", "vraies_reconnues", CHIFFRE_PAR_DERIVE)\n',
      'COMPTES_COMPARES_ENTRE_BANCS = ("n", "validees", "vraies_jugees", "vraies_reconnues")\n', "B13"),
+    # A-1535 (19-12-2026) : la tolérance des fichiers des robots retirée de la porte → C14 rougit
+    ("S61_robots_perimant_le_calibrage", P, "    if not INS.meme_code(racine, pointe, head, ecrits_sur_main=True):  # A-1535 : plus les fichiers des robots\n",
+     "    if not INS.meme_code(racine, pointe, head, ecrits_sur_main=False):\n", "C14"),
+    # A-1535 : la tolérance ouverte À TOUT (un ancêtre suffit) → C15 rougit (un vrai programme changé passerait)
+    ("S62_tolerance_sans_le_code", P, "    if not INS.meme_code(racine, pointe, head, ecrits_sur_main=True):  # A-1535 : plus les fichiers des robots\n",
+     '    if INS.L.git(racine, "merge-base", "--is-ancestor", pointe, head).returncode != 0:\n', "C15"),
+    # A-1535 : le contenu du maître n'est plus vérifié → C16 rougit (une séance du passé réécrite passerait)
+    ("S63_cours_non_verifies", P, "    return not _cours_reecrits(racine, pointe, head)\n",
+     "    return True\n", "C16"),
+    # A-1535 : une séance ancienne ajoutée passe pour nouvelle → C16 rougit (son second sous-cas)
+    ("S64_seance_ancienne_admise", P, " or champs[1] <= derniere:\n", ":\n", "C16"),
+    # I1 de la pré-relecture du 19-12-2026 : la branche des retraits retirée → C16 ③ rougit (une séance supprimée passe)
+    ("S65_retraits_ignores", P, "    if retraits:\n", "    if False:\n", "C16"),
+    # p3 de la pré-relecture : « strictement plus grande » relâché en « au moins égale » → C16 ④ rougit
+    ("S66_date_egale_admise", P, "champs[1] <= derniere:", "champs[1] < derniere:", "C16"),
 )
 
 

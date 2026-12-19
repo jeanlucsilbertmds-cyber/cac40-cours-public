@@ -61,6 +61,7 @@ import importlib.util
 import json
 import os
 import random
+import re
 import shutil
 import subprocess
 import sys
@@ -160,6 +161,10 @@ SABOTAGES = {
     "S07_cas_de_l_appelant_cru": (PORTE, 'cas_retenu = lu["cas_declare"] if str(cas).strip() == lu["cas_declare"] else None',
                                   "cas_retenu = str(cas).strip()", "V9"),
     "S08_vente_non_comptee": (PORTE, 'for cle in ("date_entree", "date_sortie"):', 'for cle in ("date_entree",):', "V10"),
+    # S30 (19-12-2026, A-1547) : l'ANCIENNE porte pour le recul — aucune fin des achats reculée, la période des
+    # signaux est celle des années d'examen ; V10 doit rougir (achat le dernier jour, soldé ou refusé)
+    "S30_fin_des_achats_non_reculee": (PORTE, "periode_jouee, r_recul = fin_des_achats_reculee(cours, univ, periode, delai)",
+                                       'periode_jouee, r_recul = periode, ""', "V10"),
     "S12_calendrier_aminci": (PORTE, "CAL.seances_entre(bornes[0], bornes[1], sc)]",
                               "CAL.seances_entre(bornes[0], bornes[1], sc)][::2]", "V2"),
     "S13_k_vaut_un": (PORTE, 'entrees["k"] = k', 'entrees["k"] = 1', "V12"),
@@ -741,10 +746,25 @@ def cas(dossier):
     ok("V9 cas 2 annoncé, cas 1 déclaré : pas Validée, ⑧ INCONNU", r["verdict"] != VAL
        and etats(r).get("surapprentissage") == "INCONNU" and "cas" in raisons_v9
        and "frontiere_70_30" not in raisons_v9, "%s · raisons %s" % (dit(r), sorted(raisons_v9)))
-    # V10 — FIN-COUPEE : une vente après la fin des années d'examen
+    # V10 — FIN-COUPEE : les années d'examen finissent le lendemain d'un événement réussi (l'achat y tombe, sa vente
+    # tomberait après). RÉÉCRIT LE 19-12-2026 (A-1547). Avant, V10 exigeait « NON TRANCHÉE (DONNÉES DE CHOIX) par ② » :
+    # c'était le comportement d'avant les décisions de Jean-Luc du 18-12-2026 (16h30, « 1 » : les achats s'arrêtent
+    # « délai le plus long des versions jugées ensemble + 1 » séances avant la fin de l'examen ; 19h07, « 1 » : une
+    # position encore ouverte le dernier jour est vendue à la clôture de ce jour, frais compris, et le verdict le dit).
+    # MESURÉ le 19-12-2026 (Z0 sur lot-dette, partie de main d64dca64e) : la porte rend « Validée » (pièces à venir
+    # simulées, comme V2), ② PASSE, le verdict dit « FIN DES ACHATS RECULÉE … 21 séance(s) avant la fin » et
+    # « 0 position(s) » soldée : c'est LE RECUL qui supprime l'achat du dernier jour (horizon 20 + 1 = 21 séances), pas
+    # la vente forcée. V10 exige donc ce nouveau comportement, et le sabotage S30 (le recul retiré, l'ancienne porte pour
+    # ce geste) doit le faire rougir.
     r = juger("FIN-COUPEE")
-    ok("V10 vente après la fin des années d'examen : NON TRANCHÉE (DONNÉES DE CHOIX) par ②", r["verdict"] == NT
-       and r["motif"] == "DONNÉES DE CHOIX" and r["premier_controle_bloquant"] == "annees_d_examen", dit(r))
+    lignes_fin = r.get("lignes_de_la_fin_de_l_examen") or []
+    recul_v10 = re.search(r"FIN DES ACHATS RECULÉE : .* (\d+) séance\(s\) avant la fin", " ".join(lignes_fin))
+    soldees_v10 = re.search(r"POSITIONS SOLDÉES À LA FIN DE L'EXAMEN : (\d+) position", " ".join(lignes_fin))
+    ok("V10 achat du dernier jour d'examen supprimé par le recul (20 + 1 = 21 séances), 0 position soldée : Validée, ② "
+       "PASSE (décisions de Jean-Luc du 18-12-2026, 16h30 et 19h07)",
+       r["verdict"] == VAL and etats(r).get("annees_d_examen") == "PASSE" and recul_v10 is not None
+       and recul_v10.group(1) == "21" and soldees_v10 is not None and soldees_v10.group(1) == "0",
+       "%s · ② %s · fin de l'examen : %s" % (dit(r), etats(r).get("annees_d_examen"), lignes_fin))
     C.MESUREURS_DU_JUGE.clear()
     C.MESUREURS_DU_JUGE.update(ancien)
     # V3 — BONNE-A rejugée : ses années ont déjà été regardées (V1)
