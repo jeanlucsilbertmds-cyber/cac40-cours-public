@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=TestDArrivee,RepetitionGenerale
+pointe=0304896bd0e293bf38b8369f0602c01d4ad13456
