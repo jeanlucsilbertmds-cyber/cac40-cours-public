@@ -2076,7 +2076,11 @@ except (OSError, ValueError) as _e:
 # 98 → 99 le 16-12-2026 (demande des 3 experts neufs du 16-12-2026, condition « experts » de P-BANC, A-1380/A-1381 :
 # placebo du contrôle 2 sur les vrais cours des 70 %) : la famille « Placebo » (10 tranches),
 # tests/PLACEBO_DU_CONTROLE_2_SUR_COURS_REELS_Mer_16-12-2026.py ; la table était pleine (98) ; même décision A-1363.
-EPREUVES_AU_PLUS = 99
+# 99 → 100 le 19-12-2026 (A-1559, décision de Jean-Luc du 19-12-2026 à 22h22 : lancer une vraie stratégie d'une seule
+# commande, « jouer » sur GitHub compris) : la famille générique « MoulGen » (64 tranches, une entrée pour toutes les
+# stratégies, lue dans donnees/combinatoires/STRATEGIE_A_JOUER.json), programmes/DECOUPER_LA_MOULINETTE.py
+# tranche-generique ; la table était pleine (99) ; même décision A-1363.
+EPREUVES_AU_PLUS = 100
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

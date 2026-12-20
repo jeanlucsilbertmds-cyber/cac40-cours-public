@@ -5,9 +5,14 @@ Simulation uniquement : aucun ordre réel, jamais.
 
 ① RÔLE — Dire au cœur générique (programmes/PILOTER_UN_PLANNING.py) l'état RÉEL de chaque étape du planning dont la
   preuve est « branche:<nom> », et l'occupation des machines GitHub ; préparer les contrôles du passage
-  (rattachement à une décision, comptage des défauts du RELU).
-② CONTEXTE D'APPEL — Chargé par le cœur quand planning.csv porte « adaptateur;<chemin de ce fichier> » ; jamais
-  lancé seul.
+  (rattachement à une décision, comptage des défauts du RELU, et — R-775, 19-12-2026 — le CONTRÔLE STANDARD D'AVANT
+  INSTALLATION, programmes/CONTROLER_AVANT_D_INSTALLER.py, sur chaque étape rangée DÉPLOYABLE).
+② CONTEXTE D'APPEL — Chargé par le cœur quand planning.csv porte « adaptateur;<chemin de ce fichier> ». Lancé seul
+  pour UN usage : le MESSAGE D'AVANCEMENT (A-1555, décision de Jean-Luc du 19-12-2026 à 14h32 : l'outil de
+  planification est LA seule source des messages d'avancement du Chat) — python3 -B
+  programmes/ADAPTATEUR_PILOTAGE_CAC40.py --message-d-avancement travail-x [--passage=N] [--racine=CLONE] ; le bloc
+  imprimé (épreuves une à une, verdict du RELU et sa pointe, pointes de la branche et de main, contrôle d'avant
+  installation, heure de lecture) est collé TEL QUEL ; voir `lire_l_avancement`.
 ③ ENTRÉE — `observer(planning, racine, params)`. Paramètres lus (planning.csv ou --param) : depot (le clone du dépôt
   privé ; défaut : racine) · gh (programme gh ; défaut « gh ») · public (« propriétaire/nom » du dépôt public ;
   défaut celui de programmes/ETAT_DES_TRAVAUX.py) · backlog (chemin du BACKLOG pour le rattachement ; absent = pas
@@ -69,6 +74,7 @@ Simulation uniquement : aucun ordre réel, jamais.
 import atexit
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -335,6 +341,13 @@ def observer(planning, racine, params):
                       "phase": phase_observee(etat_txt, lambda f, b=b: (E.git(
                           depot, "ls-tree", f"origin/{b}", "--", f).split() + ["", "", ""])[2]),
                       "detail": f"{b} [{etat_txt}] pointe {faits['pointe'][:9]}"}
+        if etat_txt == "DÉPLOYABLE":
+            # R-775 (demande de Jean-Luc du 19-12-2026 à 12h54 : « Rend généralisable ces contrôles et insert les en
+            # autoportant partout ou necessaire mais surtout danl'outil de planification ») : toute étape dont la
+            # prochaine action est d'INSTALLER porte le contrôle standard d'avant installation (contrôles mesurés : la
+            # liste CONTROLES_MESURES du contrôleur ; C1 et C10 imprimés pour le Chat) ; code 0 OK, 3 ALERTE, 4 IMPOSSIBLE — la convention du cœur.
+            CONTROLES_DU_PASSAGE.append((f"avant d'installer {e}", [sys.executable, "-I", os.path.join(
+                ICI, "CONTROLER_AVANT_D_INSTALLER.py"), b, f"--racine={depot}"]))
         if etat_txt == "INSTALLÉE" or (l["etat"].startswith("pause") and obs[e]["etat"] == "a_faire"):
             continue   # contrôles sur le travail vivant : une pause déclarée ET observée inactive ne fait pas de bruit
         note = E.git(depot, "show", f"origin/{b}:echanges/A_RELIRE.md") if ecrite else None
@@ -361,3 +374,263 @@ def observer(planning, racine, params):
         else:
             CONTROLES_DU_PASSAGE.append((nom, [sys.executable, "-I", chemin, params["backlog"]] + args))
     return obs, mesures
+
+
+# ═══ MESSAGE D'AVANCEMENT (A-1555, décision de Jean-Luc du 19-12-2026 à 14h32) ═══════════════════════════════════
+# LA source unique des phrases d'état de la livraison en cours que le Chat écrit à Jean-Luc. Mots de Jean-Luc, en
+# réponse à « Voulez-vous que je fasse de l'outil de planification la seule source de mes messages d'avancement ? » :
+# « Oui, évidemment, et tu aurais dû déjà le faire depuis longtemps, puisque le programme est fait pour ça, mais sauf si
+# ça prend plus de temps que ça n'en gagne en général. »
+OUTIL_DU_PASSAGE = os.path.join(os.path.dirname(ICI), "tests", "outils", "DIRE_L_ETAT_D_UN_PASSAGE.py")
+CONTROLEUR_D_AVANT = os.path.join(ICI, "CONTROLER_AVANT_D_INSTALLER.py")
+PREFIXE_DES_EPREUVES = "Epreuves longues"   # nom des passages du circuit epreuves_longues.yml au dépôt public
+DELAI_DU_CONTROLE_S = 600                    # CONTROLER_AVANT_D_INSTALLER a duré 16,6 s le 19-12-2026 à 14h34
+# Une ligne de contrôle non vert du contrôleur : « C2 ROUGE — … », « C5 IMPOSSIBLE — … » (son ⑤). Payé le 19-12-2026
+# à 14h37, sur la vraie sortie : un premier filtre sur les 6 premiers signes ne voyait pas « C2 ROUGE » (8 signes).
+MOTIF_CONTROLE_NON_VERT = re.compile(r"^C\d+ (ROUGE|IMPOSSIBLE)\b")
+LARGEUR_D_UNE_LIGNE = 220                    # signes ; au-delà la ligne est coupée ET le dit
+NON_LISIBLE = ("NON LISIBLE PAR UN PROGRAMME DU DÉPÔT (geste du Chat, à AFFICHER dans le même message, sinon ne rien "
+               "annoncer) : prochaine relève Cowork → list_triggers, « enabled » et « next_run_at » en heure de Paris ; "
+               "prochain retour du Chat → send_later, identifiant et heure rendus par l'outil.")
+
+
+def charger_l_outil_du_passage(chemin=None):
+    """Charge l'outil qui traduit l'état d'un passage GitHub, pour l'appeler au lieu de le recopier.
+
+    ① RÔLE — Charger tests/outils/DIRE_L_ETAT_D_UN_PASSAGE.py comme module, pour APPELER sa traduction (R-708).
+    ② CONTEXTE D'APPEL — `lire_l_avancement`.
+    ③ ENTRÉE — `chemin` : le fichier de l'outil ; défaut OUTIL_DU_PASSAGE.
+    ④ CONDITIONS D'ENTRÉE — le fichier existe.
+    ⑤ SORTIE — UNE valeur : le module chargé.
+      [rend: 1]
+    ⑥ TRAITEMENT — importlib depuis le chemin : spécification, module, exécution du module.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — une seule table de traduction des états GitHub ; une copie divergerait (« 3 en cours » pour 2 en
+      cours et 1 en attente, 19-12-2026 à 14h25).
+    ⑨ CE QUI CLOCHE — un programme de programmes/ dépend d'un outil de tests/outils/ : à rapprocher si l'outil bouge.
+    ⑩ EFFET — exécute le code de tête du module (des définitions ; aucun effet à l'import).
+    ⑪ TERMINAISON — rend la main, ou lève si le fichier manque ou ne s'exécute pas. Aucun appel qui ne revienne pas.
+      [sort: non]
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("DIRE_L_ETAT_D_UN_PASSAGE", chemin or OUTIL_DU_PASSAGE)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def couper(ligne):
+    """Coupe une ligne trop longue pour un téléphone, et le dit.
+
+    ① RÔLE — Couper une ligne trop longue pour un téléphone, en le DISANT.
+    ② CONTEXTE D'APPEL — `rediger_le_message`.
+    ③ ENTRÉE — `ligne` : un texte.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte, coupé à LARGEUR_D_UNE_LIGNE signes suivis de « … (coupé) » s'il dépasse,
+      sinon le texte reçu tel quel.
+      [rend: 1]
+    ⑥ TRAITEMENT — comparer la longueur à LARGEUR_D_UNE_LIGNE ; au-delà, garder le début et ajouter « … (coupé) ».
+    ⑦ UNITÉ — signes.
+    ⑧ POURQUOI — lecture sur iPhone ; une coupe silencieuse ferait croire à une ligne entière.
+    ⑨ CE QUI CLOCHE — la fin coupée n'est lisible qu'en relançant le contrôleur.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — rend la main aussitôt ; aucun appel.
+      [sort: non]
+    """
+    return ligne if len(ligne) <= LARGEUR_D_UNE_LIGNE else ligne[:LARGEUR_D_UNE_LIGNE] + "… (coupé)"
+
+
+def rediger_le_message(branche, heure, passages, relu, pointes, controle):
+    """Écrit le bloc MESSAGE D'AVANCEMENT à partir de faits DÉJÀ LUS.
+
+    ① RÔLE — Mettre en français, sans rien déduire ni regrouper, ce que `lire_l_avancement` a lu.
+    ② CONTEXTE D'APPEL — `lire_l_avancement` ; les épreuves l'appellent directement avec des faits factices.
+    ③ ENTRÉE — `branche` ; `heure` (texte, Paris) ; `passages` : liste de (code, lignes) rendus par
+      DIRE_L_ETAT_D_UN_PASSAGE.lignes_d_un_passage, ou un texte d'impossibilité ; `relu` : dict {verdict, pointe_relue}
+      ou un texte d'impossibilité ; `pointes` : dict {branche, main}, valeurs vides si illisibles ; `controle` : dict
+      {code, verdict, restes} ou un texte d'impossibilité. `relu` porte aussi `meme_code` (E.meme_code entre la
+      pointe relue et la pointe actuelle).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte du bloc.
+      [rend: 1]
+    ⑥ TRAITEMENT — Une section par source, dans l'ordre : épreuves (les lignes de l'outil, telles quelles) · relecture
+      Cowork (verdict et comparaison pointe relue / pointe de la branche) · pointe de main · avant d'installer (code,
+      verdict, chaque contrôle non vert) · la ligne NON_LISIBLE.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 19-12-2026 à 14h32 (en-tête de section) ; incidents du 19-12-2026 : « 3
+      épreuves en cours » à 14h25 et 14h28 (GitHub : 2 en cours, 1 en attente) ; « je reviens à 14h15 » écrit à 13h59
+      sans réveil programmé.
+    ⑨ CE QUI CLOCHE — « même code » est la propriété d'ETAT_DES_TRAVAUX.meme_code : un fichier hors de HORS_CODE qui
+      n'est pas du code (donnée, étude) compte comme du code — le sens est sûr (un faux « code changé », jamais
+      l'inverse). Payé le 19-12-2026 à 14h38 : une première version comparait les deux pointes ; or le RELU est
+      toujours commité APRÈS la pointe qu'il relit, donc la comparaison disait toujours « différent ».
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    t = ["MESSAGE D'AVANCEMENT — %s — lu par programme le %s (Paris)" % (branche, heure), "", "ÉPREUVES GITHUB"]
+    if isinstance(passages, str):
+        t.append("IMPOSSIBLE À LIRE : " + passages)
+    elif not passages:
+        t.append("aucun passage « %s » de cette branche au dépôt public" % PREFIXE_DES_EPREUVES)
+    else:
+        for _code, lignes in passages:
+            t.extend(lignes)
+    t += ["", "RELECTURE COWORK (echanges/RELU.md de la pointe de la branche)"]
+    if isinstance(relu, str):
+        t.append("IMPOSSIBLE À LIRE : " + relu)
+    else:
+        t.append("verdict : « %s »" % (relu["verdict"] or "aucune ligne VERDICT"))
+        pr, pb = relu["pointe_relue"], (pointes["branche"] or "illisible")
+        if not pr:
+            t.append("pointe relue : absente de l'en-tête du RELU ou inconnue du clone — il ne prouve pas ce qu'il a relu")
+        elif relu["meme_code"]:
+            t.append("pointe relue %s ; pointe actuelle %s : MÊME CODE (seuls des fichiers hors code diffèrent)"
+                     % (pr[:9], pb[:9]))
+        else:
+            t.append("pointe relue %s ; pointe actuelle %s : CODE CHANGÉ DEPUIS LA RELECTURE — ce verdict ne vaut pas "
+                     "pour la pointe actuelle" % (pr[:9], pb[:9]))
+    t += ["", "POINTES (lues au distant)",
+          "branche : %s · main : %s" % ((pointes["branche"] or "ILLISIBLE")[:9], (pointes["main"] or "ILLISIBLE")[:9]),
+          "", "AVANT D'INSTALLER (programmes/CONTROLER_AVANT_D_INSTALLER.py)"]
+    if isinstance(controle, str):
+        t.append("IMPOSSIBLE À LANCER : " + controle)
+    else:
+        t.append("code %s — %s" % (controle["code"], controle["verdict"] or "AUCUNE LIGNE VERDICT : contrôle non conclu"))
+        if (controle["code"] != 0) != bool(controle["restes"]):
+            t.append("INCOHÉRENT : code %s et %d ligne(s) ROUGE/IMPOSSIBLE lue(s) — sortie du contrôleur à relire en "
+                     "entier" % (controle["code"], len(controle["restes"])))
+        if controle["restes"]:
+            t.append("reste à régler :")
+            t.extend("- " + couper(r) for r in controle["restes"])
+        else:
+            t.append("reste à régler : aucun contrôle mesuré ROUGE ni IMPOSSIBLE")
+    t += ["", NON_LISIBLE]
+    return "\n".join(t)
+
+
+def lire_l_avancement(depot, branche, gh="gh", public=E.PUBLIC_PAR_DEFAUT, passage=None, maintenant=None,
+                      lecteur=None, controleur=None):
+    """Lit tout ce que dit le MESSAGE D'AVANCEMENT, puis l'écrit.
+
+    ① RÔLE — Produire SEUL le bloc d'avancement d'une livraison : passages d'épreuves, RELU, pointes, contrôle d'avant
+      installation, avec l'heure de lecture.
+    ② CONTEXTE D'APPEL — Par le Chat, AVANT toute phrase d'état sur une livraison :
+      python3 -B programmes/ADAPTATEUR_PILOTAGE_CAC40.py --message-d-avancement travail-x [--passage=N]
+      [--racine=CLONE] ; le bloc imprimé est collé tel quel dans la réponse à Jean-Luc.
+    ③ ENTRÉE — `depot` (clone privé, remote origin) ; `branche` ; `gh` ; `public` ; `passage` (numéro imposé, sinon
+      les passages « Epreuves longues » de la branche : tous ceux qui vivent, ou le dernier s'il n'en vit aucun) ;
+      `maintenant` (datetime, épreuves) ; `lecteur` (fonction API factice des épreuves) ; `controleur` (fonction
+      branche → (code, sortie) factice des épreuves).
+    ④ CONDITIONS D'ENTRÉE — git et gh fonctionnent ; sinon la section concernée dit IMPOSSIBLE et le code est 4.
+    ⑤ SORTIE — DEUX valeurs : le code (0 tout lu · 4 au moins une lecture impossible, R-734) et le texte du bloc.
+      [rend: 2]
+    ⑥ TRAITEMENT — ls-remote (pointes de la branche et de main) → fetch de l'OBJET de la pointe (aucune référence)
+      → RELU de la pointe (E.verdict_du_relu, E.pointe_relue, E.meme_code : appelés, jamais recopiés) → passages (gh run list
+      --branch) et leurs épreuves (DIRE_L_ETAT_D_UN_PASSAGE.lignes_d_un_passage) → CONTROLER_AVANT_D_INSTALLER (lignes
+      « Cn ROUGE|IMPOSSIBLE » et ligne VERDICT) → `rediger_le_message`.
+    ⑦ UNITÉ — secondes (délais).
+    ⑧ POURQUOI — Voir l'en-tête de section et `rediger_le_message` ⑧. Coût mesuré le 19-12-2026 vers 14h35 :
+      DIRE_L_ETAT_D_UN_PASSAGE 1,3 s, CONTROLER_AVANT_D_INSTALLER 16,6 s.
+    ⑨ CE QUI CLOCHE — (a) La relève Cowork et le réveil du Chat ne sont lisibles que par les outils du Chat : la ligne
+      NON_LISIBLE le dit, elle ne le prouve pas. (b) Le fetch d'objet écrit FETCH_HEAD dans le clone. (c) Les passages
+      sont trouvés par le nom de la branche au dépôt public et le préfixe PREFIXE_DES_EPREUVES : un circuit renommé
+      ne serait plus vu (la section dit alors « aucun passage »).
+    ⑩ EFFET — Lance git (ls-remote, fetch d'objet, show) et gh (lectures) ; lance le contrôleur, qui ne pousse rien.
+    ⑪ TERMINAISON — git et gh bornés par E.DELAI_S ; le contrôleur par DELAI_DU_CONTROLE_S ; revient toujours.
+      [sort: non]
+    """
+    import datetime
+    import subprocess
+    from zoneinfo import ZoneInfo
+    heure = (maintenant or datetime.datetime.now(ZoneInfo("Europe/Paris"))).strftime("%d-%m-%Y à %Hh%M")
+    code = 0
+    outil = charger_l_outil_du_passage()
+    pointes = {"branche": "", "main": ""}
+    for cle, ref in (("branche", "refs/heads/" + branche), ("main", "refs/heads/main")):
+        try:
+            sortie = E.git(depot, "ls-remote", "origin", ref).split()
+            pointes[cle] = sortie[0] if sortie else ""
+        except E.Impossible:
+            code = 4
+    if not pointes["branche"] or not pointes["main"]:
+        code = 4
+    try:
+        if not pointes["branche"]:
+            raise E.Impossible("pointe de la branche illisible au distant")
+        E.git(depot, "fetch", "-q", "--no-tags", "origin", pointes["branche"])
+        texte = E.git(depot, "show", pointes["branche"] + ":echanges/RELU.md")
+        pr = E.pointe_relue(depot, texte)
+        relu = {"verdict": E.verdict_du_relu(texte), "pointe_relue": pr,
+                "meme_code": bool(pr) and E.meme_code(depot, pr, pointes["branche"])}
+    except E.Impossible as e:
+        relu, code = str(e)[:200], 4
+    try:
+        if passage:
+            numeros = [str(passage)]
+        else:
+            liste = json.loads(E.commande([gh, "run", "list", "-R", public, "--branch", branche, "-L", "30", "--json",
+                                           "databaseId,name,status"]))
+            liste = [r for r in liste if r["name"].startswith(PREFIXE_DES_EPREUVES)]
+            vivants = [r for r in liste if r["status"] != "completed"]
+            numeros = [str(r["databaseId"]) for r in (vivants or liste[:1])]
+        passages = [outil.lignes_d_un_passage(public, n, heure, lecteur) for n in numeros]
+        if any(c != 0 for c, _ in passages):
+            code = 4
+    except (E.Impossible, ValueError, KeyError) as e:
+        passages, code = str(e)[:200], 4
+    try:
+        if controleur:
+            c_code, sortie = controleur(branche)
+        else:
+            r = subprocess.run([sys.executable, "-I", CONTROLEUR_D_AVANT, branche, "--racine=" + depot],
+                               capture_output=True, text=True, timeout=DELAI_DU_CONTROLE_S)
+            c_code, sortie = r.returncode, r.stdout
+        lignes = sortie.splitlines()
+        verdict = next((l for l in lignes if l.startswith("VERDICT")), "")
+        restes = [l for l in lignes if MOTIF_CONTROLE_NON_VERT.match(l)]
+        controle = {"code": c_code, "verdict": verdict, "restes": restes}
+        if c_code == 4 or not verdict or (c_code != 0) != bool(restes):
+            code = 4
+    except (OSError, subprocess.TimeoutExpired) as e:
+        controle, code = str(e)[:200], 4
+    return code, rediger_le_message(branche, heure, passages, relu, pointes, controle)
+
+
+def principal(argv):
+    """Ligne de commande du MESSAGE D'AVANCEMENT.
+
+    ① RÔLE — Ligne de commande du MESSAGE D'AVANCEMENT.
+    ② CONTEXTE D'APPEL — la fin de ce fichier, sur `python3 -B programmes/ADAPTATEUR_PILOTAGE_CAC40.py
+      --message-d-avancement <branche> [--passage=N] [--racine=CLONE]` ; le code rendu devient le code de sortie.
+    ③ ENTRÉE — `argv` : les arguments de la ligne de commande, sans le nom du programme.
+    ④ CONDITIONS D'ENTRÉE — celles de `lire_l_avancement` ; la branche commence par « travail- », sinon ARRÊT.
+    ⑤ SORTIE — UNE valeur : le code — celui de `lire_l_avancement` (0 tout lu, 4 une lecture impossible), ou 2 pour
+      un appel mal formé (option absente, plusieurs branches, branche hors « travail- », --passage non numérique).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire les options et le reste · ② refuser un appel mal formé (code 2) · ③ `lire_l_avancement`
+      sur --racine, sinon le dossier courant · ④ imprimer le bloc.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1555 : le message d'avancement s'obtient d'une seule commande, sans recopier ses lectures.
+    ⑨ CE QUI CLOCHE — une option inconnue est ignorée sans le dire.
+    ⑩ EFFET — imprime le bloc, ou la ligne ARRÊT.
+    ⑪ TERMINAISON — rend la main. `lire_l_avancement` lance git et gh, bornés par E.DELAI_S, et le contrôleur, borné
+      par DELAI_DU_CONTROLE_S : il revient toujours.
+      [sort: non]
+    """
+    options = {a.split("=", 1)[0]: (a.split("=", 1) + [""])[1] for a in argv if a.startswith("--")}
+    restes = [a for a in argv if not a.startswith("--")]
+    if "--message-d-avancement" not in options or len(restes) != 1 or not restes[0].startswith("travail-"):
+        print("ARRÊT — attendu : --message-d-avancement travail-<nom> [--passage=N] [--racine=CLONE]")
+        return 2
+    passage = options.get("--passage") or None
+    if passage and not passage.isdigit():
+        print("ARRÊT — --passage attend un numéro")
+        return 2
+    code, texte = lire_l_avancement(options.get("--racine") or os.getcwd(), restes[0], passage=passage)
+    print(texte)
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(principal(sys.argv[1:]))

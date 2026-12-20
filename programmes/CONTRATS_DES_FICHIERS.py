@@ -1399,6 +1399,22 @@ STRATEGIE = [
 COLONNE_DE_LA_MARQUE_DE_MOULINETTE = "origine"
 MARQUE_DE_MOULINETTE = "MOULINETTE (A-919)"
 
+# LA STRATÉGIE À JOUER PAR LA FAMILLE GÉNÉRIQUE « MoulGen » (A-1559, décision de Jean-Luc du Sam 19-12-2026 à 22h22 :
+# lancer une vraie stratégie d'une seule commande, l'étape ② « jouer » sur GitHub comprise). Sens : la table des
+# épreuves longues (tests/LANCEMENT_DES_EPREUVES.json) n'admet que des arguments FIGÉS ; une famille par stratégie la
+# remplirait (99 entrées sur 99 au 19-12-2026). Une seule famille, « MoulGen », lit donc la stratégie dans CE fichier de
+# données, posé par le lanceur sur la branche jouée. QUEL : un objet JSON, exactement ces quatre champs, de ces types :
+# « strategie » (texte non vide : l'identifiant de la fiche au registre, ex. « IND-001-RETEST »), « essai » (texte non
+# vide, ex. « E01 »), « tranches » (entier ≥ 2, pas un booléen : le N du découpage, ≤ le N de la table, qui n'est
+# qu'une capacité), « cours_du_maitre » (booléen : « --cours-du-maitre » passé à ⓪). Exemple :
+# {"strategie": "IND-001-RETEST", "essai": "E01", "tranches": 47, "cours_du_maitre": false}.
+# ÉCRIT par le lanceur (programmes/LANCER_UNE_STRATEGIE.py, lot de la conception du 19-12-2026) ; LU par
+# programmes/DECOUPER_LA_MOULINETTE.py (`lire_la_strategie_a_jouer`, la seule lecture), que le mode
+# « tranche-generique » et `chaine_de_la_commande` appellent. Chemin relatif à la racine d'une copie du dépôt.
+STRATEGIE_A_JOUER = "donnees/combinatoires/STRATEGIE_A_JOUER.json"
+CHAMPS_DE_LA_STRATEGIE_A_JOUER = ["strategie", "essai", "tranches", "cours_du_maitre"]
+TYPES_DE_LA_STRATEGIE_A_JOUER = {"strategie": str, "essai": str, "tranches": int, "cours_du_maitre": bool}
+
 # LOT 0 — INTERFACES COMMUNES DES AGENTS DE MERCREDI 11-11-2026 (plan V7 ; écrit le Lun 09-11-2026). Ce que A, B, C et D
 # LISENT dans la fiche et les fichiers partagés, fixé une fois, pour qu'aucun d'eux n'écrive dans ce fichier-ci. Un besoin
 # nouveau mercredi ne s'ajoute pas ici par un agent : il se signale au Chat, qui l'ajoute en un seul geste.

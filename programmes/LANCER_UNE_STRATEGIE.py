@@ -26,13 +26,23 @@ moment de l'écriture) : « la première vraie traversée se fait avec une famil
 2000-2023, et C5 reste jugée en direct » ; les années de jugement sont celles de la méthode 70/30 pour une famille
 neuve. Versions jugées : TOUTES celles que ③ retient (méthode de Jean-Luc du 14-11-2026 14h39, consignée en
 substance à A-775 : « rejouer TOUTES les sélectionnées sur les 30 % ») ; les seuils de ③ restent ceux de TRIER_LES_VARIANTES (A-775, critères EN COURS).
-② SUR GITHUB : le relais des demandes (.github/workflows/demande_de_serie.yml du dépôt public, fabriqué par
-programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py, table CIRCUITS_DU_RELAIS) ne sait pas aujourd'hui lancer l'étape « jouer » :
-le lanceur le LIT dans cette table, et joue alors les tranches EN LOCAL, l'une après l'autre, en le disant.
+② SUR GITHUB (A-1559, décision de Jean-Luc du Sam 19-12-2026 à 22h22 : lancer une vraie stratégie d'une seule commande,
+« jouer » sur GitHub compris). Avec « --sur-github=<clone privé entier, droit de pousser> », et si la table des épreuves
+de la copie porte la famille générique « MoulGen » (64 tranches au plus, chacune lit la stratégie dans
+donnees/combinatoires/STRATEGIE_A_JOUER.json) : après ⓪ ① faits ici, le lanceur calcule N par la CAPACITÉ de la
+famille lue dans la table (⌈versions ÷ ⌈versions ÷ capacité⌉⌉, aucune tranche vide ; R-728 : jamais tapé ; superviseur
+R-759 du 20-12-2026, B1-bis), refuse (code 2) une stratégie trop grande pour un envoi, écrit le fichier de la stratégie à jouer dans la copie, pose une branche de jeu
+« travail-jouer-<S>-<E>-tranches » (origin/main + les fichiers de la copie qui en diffèrent, octets comparés avant la
+poussée), puis TRANSPORTER_LA_MOULINETTE envoie, attend, reçoit ; la chaîne reprend à l'assemblage par les témoins
+« 2-tranche-k » du journal. SANS clone : ② ne se joue ici que si l'enchaîneur le permet (machine de GitHub, ou exception
+hors GitHub DITE avec sa raison, A-835 — sa garde refuse sinon l'étape « jouer », ENCHAINER `motif_hors_github`) ;
+sinon, arrêt code 2 qui dit ce qui manque. Le « local » sans exception dite n'est donc PAS un repli : l'enchaîneur le
+refuserait.
 
 USAGE
     python3 -B programmes/LANCER_UNE_STRATEGIE.py <racine> <STRATÉGIE> <ESSAI> [--tranches=N]
         [--famille-deja-jouee-declaree=<qui, quand, mots de la décision>] [--cours-du-maitre] [--depot=<dépôt jugé>]
+        [--sur-github=<clone privé>]
     L'EXAMEN FINAL (A-1375, 10-12-2026) : avec « --depot=<dépôt jugé> » (le dépôt git où J1PREP a posé la chaîne,
     A-1200), le lanceur enchaîne, juste après ④, J1PREP AUTOMATIQUE (A-1377 ③ : programmes/POSER_J1PREP_SUR_MAIN.py
     pose la chaîne sur la branche principale de ce dépôt, sous ses contrôles, la commite et la pousse ; déjà posée → rien
@@ -42,6 +52,14 @@ USAGE
     à ④ ; « --cours-du-maitre » : le fichier maître (épreuves sur 2024 et après, A-952), transmis à ⓪ seulement ; après
     ⓪, le journal de la chaîne fait foi et une option qui le contredit est refusée.
     exemple : python3 -B programmes/LANCER_UNE_STRATEGIE.py /dev/shm/x/depot IND-001-RETEST E01 --tranches=5
+    ② SUR GITHUB (A-1559) : python3 -B programmes/LANCER_UNE_STRATEGIE.py <copie> <S> <E> --sur-github=<clone privé>
+        — « --tranches » est alors refusé (N se calcule, R-728, par la capacité de MoulGen dans la table : 3 150
+        versions → 63 tranches de 50) ; une stratégie de plus de capacité × ⌊(DELAI_DE_JOUER / MARGE_DU_DELAI) ÷
+        COUT_DE_REFERENCE_D_UNE_VERSION⌋ versions (64 × 64 = 4 096 au 20-12-2026, valeurs de l'enchaîneur) est
+        refusée, code 2. En reprise (STRATEGIE_A_JOUER.json de la copie porte déjà <S> <E>), un N différent est REFUSÉ
+        (code 1), jamais ignoré. La branche de jeu ne porte QUE STRATEGIE_A_JOUER.json et le tableau validé de <S> <E> :
+        toute autre différence de la copie avec origin/main est refusée avant la poussée (B3-bis).
+        exemple : … /dev/shm/x/copie IND-001-RETEST E01 --sur-github=/dev/shm/x/depot
 
 ① RÔLE — Enchaîner l'ENTRAÎNEMENT ⓪ → ① → ② → ③ → ④ d'une stratégie sans intervention, puis l'EXAMEN FINAL ⑤
   (A-1375) quand le dépôt jugé est donné, et s'arrêter sur les décisions de Jean-Luc.
@@ -57,20 +75,30 @@ USAGE
   la vérifie pas ; inutile et non écrite pour une famille neuve) ; `--cours-du-maitre` (voir l'usage) ;
   `--depot=<dépôt jugé>` (A-1375) : le dépôt git, sur sa branche principale, où J1PREP a posé la chaîne (A-1200). Lu : <racine>/donnees/combinatoires/VARIABLES_DE_DECLINAISON_<STRATÉGIE>_<ESSAI>.csv (les réglages
   validés), le journal de la chaîne (VERIFIER_LA_CHAINE), le fichier d'état d'un appel précédent.
+  `--sur-github=<clone>` (A-1559) : voir l'usage ; le clone est un clone ENTIER du dépôt privé,
+  sans arbre sale, avec le droit de pousser (ENVOYER part de lui).
 ④ CONDITIONS D'ENTRÉE — La racine existe et ne porte pas .git. Un appel qui reprend une chaîne garde le découpage
   des tranches déjà jouées, quel qu'en soit l'auteur (sinon des tranches de deux découpages se mêleraient : refus,
   lu dans le JOURNAL par `V.decoupage_mele`, jamais dans le fichier d'état — L-3 du RELU Cowork du 25-11-2026).
 ⑤ SORTIE — UNE valeur, le code : 0 la chaîne est faite jusqu'à ④ (chaque version retenue jugée), et, sous
   --depot=, jusqu'à ⑤ (le verdict de l'examen final rendu, témoin « 5-verdict ») · 1 une étape a
-  échoué, ou refus (dont la famille déjà jouée sans déclaration) · 2 un contrôle n'a pas pu tourner, usage faux, racine
-  avec .git (R-734) · 3 « ATTEND JEAN-LUC : validation des réglages (⓪) ». Fichiers : sous
-  <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (ceux de l'enchaîneur), plus ETAT_DU_LANCEUR.json et lanceur/<étape>.txt.
+  échoué, ou refus (dont la famille déjà jouée sans déclaration ; sous --sur-github=, une branche de jeu qui diffère de
+  la copie, une copie qui diffère d'origin/main hors des fichiers de ce lancement, un N fixé autre que celui de la
+  capacité, « À REJOUER » après un renvoi) · 2 un contrôle n'a pas pu tourner, usage faux, racine avec .git, ② ne
+  pouvant se jouer ni sur GitHub ni ici, trop de versions pour un envoi (R-734) · 3 « ATTEND JEAN-LUC : validation des réglages (⓪) ». Fichiers : sous
+  <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (ceux de l'enchaîneur), plus ETAT_DU_LANCEUR.json et lanceur/<étape>.txt ;
+  sous --sur-github= : <racine>/donnees/combinatoires/STRATEGIE_A_JOUER.json, et la branche de jeu poussée au dépôt
+  privé (nommée dans l'état, clé branche_de_jeu ; jamais supprimée ici).
 ⑥ TRAITEMENT — ① arguments, .git refusé · ② les tranches déjà témoignées comparées au découpage en N
   (`V.decoupage_mele`) · ③ la famille (`V.famille_deja_jouee`, sauf déclaration déjà au journal) : déjà jouée sans
   déclaration → refus AVANT ⓪ ; avec déclaration → l'enchaîneur « declarer » · ④ avant ⓪ (si ⓪ n'est pas témoigné) :
   les réglages validés, sinon arrêt code 3 · ⑤ pour chaque étape non témoignée, dans l'ordre : l'enchaîneur, puis son
   code, puis son témoin, l'état écrit après chacune · ⑥ après ⓪ : la validation relue sur la copie figée que DECLINER
-  lira · ⑦ avant ② : où jouer (GitHub ou local, lu dans la table du relais) · ⑧ après ③ : ④ pour chaque version
+  lira · ⑦ avant ② : où jouer (`ou_jouer` : GitHub si le clone est donné et la table de la copie porte MoulGen ;
+  local si l'enchaîneur le permet ; sinon arrêt code 2) ; sur GitHub, N calculé après ① (`nombre_de_tranches`), le
+  fichier de la stratégie à jouer fixé (`fixer_la_strategie_a_jouer`), puis `jouer_sur_github` (branche de jeu,
+  envoi, attente, réception, un seul renvoi des manquantes) ; tous les témoins de tranche déjà au journal → rien
+  n'est envoyé · ⑧ après ③ : ④ pour chaque version
   retenue par ③, dans l'ordre du tri (l'enchaîneur refait la garde de famille à sa porte) · ⑧bis (A-1375) après ④ :
   sous --depot=, l'enchaîneur « verdict <dépôt> » (l'examen final, une fois ; déjà rendu → rien n'est relancé) ; sans
   lui, la ligne EN_ATTENTE_DE_L_EXAMEN, écrite à l'écran et dans l'état · ⑨ LES COURS : avant ⓪,
@@ -85,13 +113,20 @@ USAGE
   Toute stratégie suit ce chemin, toujours le même ») : ⑤ suit ④ ; A-919 :
   l'ordre est gardé par l'enchaîneur et le juge, jamais sauté ; A-777 et C12 (ci-dessus) : ④ seulement sur une
   famille jamais jouée sur 2000-2023, sauf déclaration.
-⑨ CE QUI CLOCHE — ① Trois noms sont recopiés de l'enchaîneur faute de constante qui les porte : le chemin du
-  tableau validé (« donnees/combinatoires/VARIABLES_DE_DECLINAISON_<S>_<E>.csv »), la forme du témoin d'une tranche
-  (« 2-tranche-<k> ») et la règle « jouable OUI et paramètre obligatoire et validation_valable » (aussi dans
+⑨ CE QUI CLOCHE — ① Deux choses sont recopiées de l'enchaîneur faute de constante qui les porte : le chemin du
+  tableau validé (« donnees/combinatoires/VARIABLES_DE_DECLINAISON_<S>_<E>.csv ») et la règle « jouable OUI et paramètre obligatoire et validation_valable » (aussi dans
   VERIFIER_LA_CHAINE.motifs). Si l'un change là-bas, le lanceur se trompe : il refusera à tort (validation) ou relancera
-  une tranche que l'enchaîneur refusera (code 1, visible) — jamais en silence vers un vert. ② ② ne part pas sur GitHub :
-  le circuit manque (proposition dans echanges/A_RELIRE.md) ; si la table du relais apprend « moulinette » sans que le
-  lanceur soit branché, il s'arrête en code 2 plutôt que de jouer en local en silence. ③ L'avancement n'est pas publié
+  une tranche que l'enchaîneur refusera (code 1, visible) — jamais en silence vers un vert. ② ② SUR GITHUB (A-1559)
+  repose sur trois fonctions écrites par d'autres lots le même soir, appelées par leur nom (DECOUPER.
+  lire_la_strategie_a_jouer, TRANSPORTER.attendre, et la lecture de N dans le fichier par TRANSPORTER.recevoir) :
+  absentes, l'appel lève et le lanceur rend 2. Le nom de la famille « MoulGen » et la forme du nom de la branche de
+  jeu sont recopiés (aucune constante ne les porte encore ; ALIMENTER_GITHUB et BOUCLE_DE_CHECK reconnaissent la
+  branche par ALIMENTER_GITHUB.branche_de_jeu). N vient de la capacité de la famille (`nombre_de_tranches`), pas
+  d'une mesure : aucun outil ne mesure encore une tranche de la stratégie lancée ; le coût de référence est celui
+  d'IND-001-RETEST (A-1498) ; une tranche plus lourde est coupée par son délai (code 2 de la machine, tranche À
+  REJOUER, jamais un vert). La branche de jeu ne porte que les deux fichiers de ce lancement
+  (`fichiers_de_ce_lancement`) : une stratégie dont la ligne du registre, le module ou toute autre donnée n'est pas
+  sur origin/main ne se lance pas sur GitHub. Jamais joué sur GitHub à l'écriture (19-12-2026). ③ L'avancement n'est pas publié
   (aucune écriture au dépôt public ici). ④ « Le soir » (le circuit du soir après ⑤) n'est pas enchaîné. ④bis ⑤ n'est
   automatique que si le dépôt jugé est donné ; depuis A-1377 ③ (Jean-Luc, 10-12-2026 à 17h33), J1PREP est enchaîné
   juste avant ⑤ par programmes/POSER_J1PREP_SUR_MAIN.py, qui le contrôle, le commite et le pousse sur la branche
@@ -105,14 +140,20 @@ USAGE
   inscrite, ni le registre des essais (lu au dépôt distant, injoignable d'une copie sans .git) : le juge garde de toute
   façon sa propre porte du regard unique.
   ⑦ Le format du témoin « 4-juger-<version> » est recopié de l'enchaîneur. ⑧ La déclaration n'est qu'un texte.
-⑩ EFFET — Écrit sous le dossier de la chaîne de la racine (par l'enchaîneur, et ici l'état et les sorties) ; à ④,
+⑩ EFFET — Sous --sur-github= : pousse une branche au dépôt privé et dépose des demandes au dépôt public (par
+  TRANSPORTER). Écrit sous le dossier de la chaîne de la racine (par l'enchaîneur, et ici l'état et les sorties) ; à ④,
   l'enchaîneur ajoute la fiche de chaque version jugée au registre de la racine, et le juge écrit ce qu'il écrit. Aucun cours n'est lu ici.
 ⑪ TERMINAISON — Chaque appel à l'enchaîneur est borné (`DELAI`) ; l'enchaîneur borne lui-même chaque programme.
   [sort: oui — code]
 """
+import csv
+import hashlib
 import json
 import os
+import re
+import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -123,6 +164,9 @@ sys.path.insert(0, ICI)
 import VERIFIER_LA_CHAINE as V  # noqa: E402  journal, témoins, dossier de la chaîne (R-708)
 import ENCHAINER_LA_MOULINETTE as E  # noqa: E402  `lancer` et les noms des témoins (FAITE) vivent là (R-708)
 import DECLINER_LES_STRATEGIES as DECLINER  # noqa: E402  la règle de validation vit là (R-708)
+import DECOUPER_LA_MOULINETTE as D  # noqa: E402  le plan des tranches et la lecture du fichier à jouer (R-708)
+import CONTRATS_DES_FICHIERS as C  # noqa: E402  le chemin du fichier à jouer (R-708, réunion des lots A-1559)
+import TRANSPORTER_LA_MOULINETTE as T  # noqa: E402  envoyer, attendre, recevoir : une fois, là (R-708)
 
 ENCHAINEUR = os.path.join(ICI, "ENCHAINER_LA_MOULINETTE.py")
 ETAT = "ETAT_DU_LANCEUR.json"
@@ -153,6 +197,50 @@ POSEUR = os.path.join(ICI, "POSER_J1PREP_SUR_MAIN.py")
 # une coupure avant la poussée ne laisse rien de poussé, et le poseur se relance (il refuse alors un arbre sale : le
 # dépôt est à remettre propre à la main — dit dans son refus).
 DELAI_DE_J1PREP = 1800
+# ② SUR GITHUB (A-1559, décision de Jean-Luc du 19-12-2026 à 22h22). Les deux options ; la famille générique de la table
+# des épreuves (tests/LANCEMENT_DES_EPREUVES.json, entrée posée par un autre lot du même soir) ; le fichier qu'elle lit
+# dans la branche jouée (lu au contrat, C.STRATEGIE_A_JOUER) ; la forme du nom de la branche de jeu. Le nom de la
+# famille et la forme de la branche sont RECOPIÉS (⑨ ② de l'en-tête) ; la commande que la famille doit jouer est lue
+# (D.COMMANDE_GENERIQUE, `ou_jouer`), et le fichier est relu par DECOUPER.lire_la_strategie_a_jouer après écriture.
+SUR_GITHUB = "--sur-github="
+FAMILLE_GENERIQUE = "MoulGen"
+FICHIER_A_JOUER = C.STRATEGIE_A_JOUER   # lu au contrat (R-708), plus recopié
+# Le tableau validé de <S> <E> : écrit UNE fois ici, lu par `executer` (validation avant ⓪) et par
+# `fichiers_de_ce_lancement` (B3-bis). Recopié de l'enchaîneur (étape « preparer ») faute de constante qui le porte
+# là-bas (⑨ ① de l'en-tête).
+TABLEAU_VALIDE = "donnees/combinatoires/VARIABLES_DE_DECLINAISON_%s_%s.csv"
+# Le suffixe « -tranches » : la relève Cowork permanente ignore les branches de mesure seule qui le portent (texte de
+# sa tâche relu le 19-12-2026), et ALIMENTER_GITHUB écarte « travail-jouer-…-tranches » (sinon il ferait jouer sur la
+# branche de jeu les codes de la note héritée de main).
+BRANCHE_DE_JEU = "travail-jouer-%s-%s-tranches"
+# secondes : l'attente d'une VAGUE de tranches sur GitHub = le délai d'une étape sur la machine (D.DELAI_D_UNE_ETAPE,
+# lu) + 600 s de démarrage, clone et dépôt du résultat (conception du 19-12-2026, §3.2 — NON MESURÉ) ; plus une marge
+# d'une demi-heure pour la file de GitHub (NON MESURÉE). Le relevé toutes les 5 minutes : choisi, non mesuré.
+SURCOUT_D_UNE_VAGUE = 600
+MARGE_D_ATTENTE = 1800
+PAS_D_ATTENTE = 300
+A_REJOUER = "À REJOUER"
+DELAI_GIT = 600   # secondes : borne de chaque commande git (une poussée d'un gros fichier sur une ligne lente)
+
+
+class Refus(Exception):
+    """Un refus du geste ② sur GitHub, dit en une phrase ; `executer` le rend en code 1.
+
+    ① RÔLE — Porter un refus du geste ② sur GitHub jusqu'à `executer`, qui l'écrit dans l'état (ÉCHEC) et rend 1.
+    ② CONTEXTE D'APPEL — Levée par `poser_la_branche_de_jeu`, `nombre_de_tranches`, `fixer_la_strategie_a_jouer`,
+      `tranches_de_la_copie` ; attrapée par `executer`.
+    ③ ENTRÉE — Une phrase. Exemple : « la branche de jeu … existe déjà et diffère de la copie … ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — —
+    [rend: rien]
+    ⑥ TRAITEMENT — —
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Distinguer un REFUS dit (code 1) d'un contrôle qui n'a pas pu tourner (V.Impossible, code 2, R-734).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — —
+    [sort: non]
+    """
 
 
 def maintenant():
@@ -233,33 +321,794 @@ def reglages_non_valides(chemin):
             for l in lignes if not DECLINER.validation_valable(l)]
 
 
-def ou_jouer():
-    """Rend (où, raison) : « local » quand le relais de GitHub ne sait pas lancer l'étape jouer.
+def ou_jouer(racine, clone=None):
+    """Rend (où, raison) : « github », « local » ou « manque », et la raison en une ligne.
 
-    ① RÔLE — Décider où ② se joue, d'après ce que le relais sait faire, jamais d'après une liste écrite ici.
+    ① RÔLE — Décider où ② se joue, d'après ce que la copie et l'enchaîneur permettent, jamais d'après une liste écrite
+      ici.
     ② CONTEXTE D'APPEL — `executer`, une fois, avant la première tranche à jouer.
-    ③ ENTRÉE — aucune ; lu : FABRIQUER_LE_CIRCUIT_PUBLIC.CIRCUITS_DU_RELAIS (nom de chaque circuit en tête de ligne).
-    ④ CONDITIONS D'ENTRÉE — FABRIQUER_LE_CIRCUIT_PUBLIC.py est à côté de ce programme.
-    ⑤ SORTIE — DEUX valeurs : « local » ou « github-non-branche », et la raison en une ligne.
+    ③ ENTRÉE — `racine` : la copie ; `clone` : le clone privé donné par --sur-github= (absolu), ou None. Lu : la
+      famille FAMILLE_GENERIQUE dans la table de la COPIE (T.famille, qui charge le fabricant de la copie) ; la garde
+      de l'enchaîneur (E.motif_hors_github sur os.environ).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : « github », « local » ou « manque » ; la raison en une ligne. Exemple réel de raison
+      « manque » sans clone : « ② NE SE JOUE PAS ICI : … l'enchaîneur refuserait l'étape jouer … ».
     [rend: 2]
-    ⑥ TRAITEMENT — import du fabricant ; si « moulinette » est parmi les circuits du relais → « github-non-branche »
-      (le lanceur n'a pas encore le geste de dépôt de la demande) ; sinon « local ».
+    ⑥ TRAITEMENT — ① clone donné : la famille lue dans la table de la copie ; lue ET son premier argument est
+      D.COMMANDE_GENERIQUE → « github » ; absente, fabricant illisible (ValueError, OSError) ou autre commande →
+      « manque », qui nomme la famille et ce qu'elle joue (N3 du superviseur R-759 du 20-12-2026 : une entrée MoulGen
+      qui jouerait une autre commande ne lirait pas STRATEGIE_A_JOUER.json) · ② sans clone : la garde de
+      l'enchaîneur ne refuse pas « jouer » (machine de GitHub, ou exception hors GitHub dite avec sa raison) →
+      « local » ; sinon « manque », qui dit les deux façons d'avancer.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — A-965 : ② sur GitHub si possible, sinon en local avec un message clair ; A-888 : le réservoir des
-      places est celui des circuits longs.
-    ⑨ CE QUI CLOCHE — le nom « moulinette » est celui PROPOSÉ dans la note ; il n'existe nulle part encore.
-    ⑩ EFFET — importe le fabricant (aucune écriture).
-    ⑪ TERMINAISON — rend la main ; l'import peut lever (`main` convertit en code 2).
+    ⑧ POURQUOI — A-1559 (Jean-Luc, 19-12-2026 à 22h22) : ② sur GitHub d'une seule commande. L'ancien message
+      « le circuit moulinette est à créer » était FAUX depuis le transport des tranches (A-1120) ; l'ancien repli
+      « local » était refusé par l'enchaîneur (garde E3-SUR-GITHUB du lot P, 03-12-2026) sauf exception dite.
+    ⑨ CE QUI CLOCHE — ① La garde est lue par l'environnement de CE processus ; l'enchaîneur lancé hérite du même
+      environnement (E.lancer), donc la décision est la même — non éprouvé contre un environnement modifié entre les
+      deux. ② Le chargement du fabricant de la copie exécute son code de tête (⑨ de T.fabricant).
+    ⑩ EFFET — Charge le fabricant de la copie ; la garde affiche la ligne de l'exception dite, s'il y en a une.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    if clone:
+        try:
+            n_table, arguments, _codes = T.famille(racine, FAMILLE_GENERIQUE)
+        except (ValueError, OSError) as e:
+            return "manque", ("② NE SE JOUE PAS SUR GITHUB : la table des épreuves de la copie ne porte pas la famille "
+                              "%s (%s) — la copie doit venir d'un main qui la porte" % (FAMILLE_GENERIQUE, e))
+        if not arguments or arguments[0] != D.COMMANDE_GENERIQUE:
+            return "manque", ("② NE SE JOUE PAS SUR GITHUB : la famille %s de la table de la copie joue %r, pas la "
+                              "commande générique « %s » — elle ne lirait pas le fichier de la stratégie à jouer"
+                              % (FAMILLE_GENERIQUE, (arguments or [None])[0], D.COMMANDE_GENERIQUE))
+        return "github", ("② SUR GITHUB : famille %s de la table de la copie (%d tranches au plus), clone %s"
+                          % (FAMILLE_GENERIQUE, n_table, clone))
+    hors = E.motif_hors_github(E.ETAPE_DE_CALCUL, os.environ)
+    if not hors:
+        return "local", ("② EN LOCAL, tranche après tranche : l'enchaîneur le permet ici (machine de GitHub, ou "
+                         "exception hors GitHub dite avec sa raison, A-835)")
+    return "manque", ("② NE SE JOUE PAS ICI : aucun clone donné (%s<clone privé entier>, pour la famille %s) et "
+                      "l'enchaîneur refuserait l'étape jouer hors GitHub — %s" % (SUR_GITHUB, FAMILLE_GENERIQUE,
+                                                                                  " ".join(hors)))
+
+
+def git(clone, *args, entree=None, env=None):
+    """Lance une commande git dans le clone ; rend sa sortie (octets) ; lève V.Impossible si le code n'est pas 0.
+
+    ① RÔLE — Un seul geste git, borné, dont l'échec n'est jamais lu comme un succès.
+    ② CONTEXTE D'APPEL — `differences`, `ecrire_un_blob`, `poser_la_branche_de_jeu`, `clone_propre`.
+    ③ ENTRÉE — `clone` : le clone privé ; `args` : la commande sans « git » ; `entree` : des octets pour l'entrée
+      standard, ou None ; `env` : des variables ajoutées, ou None. Exemple : git(clone, "ls-remote", "origin", "x").
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la sortie standard, en octets.
+    [rend: 1]
+    ⑥ TRAITEMENT — subprocess.run(["git", "-C", clone, …]) borné par DELAI_GIT ; code ≠ 0 → V.Impossible avec la
+      commande et les 300 premiers caractères de l'erreur.
+    ⑦ UNITÉ — secondes (DELAI_GIT).
+    ⑧ POURQUOI — R-734 : un contrôle qui n'a pas pu tourner ne rend jamais 0.
+    ⑨ CE QUI CLOCHE — L'erreur de git est recopiée telle quelle dans le message (un jeton dans une adresse distante
+      y paraîtrait : les adresses du clone sont celles de git, jamais posées ici).
+    ⑩ EFFET — Celui de la commande.
+    ⑪ TERMINAISON — Rend la main, ou lève (subprocess.TimeoutExpired au délai : `main` ne la convertit pas — elle
+      sort en trace, code non nul).
+    [sort: non]
+    """
+    p = subprocess.run(["git", "-C", clone] + list(args), input=entree, capture_output=True, timeout=DELAI_GIT,
+                       env=dict(os.environ, **(env or {})))
+    if p.returncode != 0:
+        raise V.Impossible("git %s : code %d — %s" % (" ".join(args[:3]), p.returncode,
+                                                       p.stderr.decode("utf-8", "replace")[:300]))
+    return p.stdout
+
+
+def blob_de(octets):
+    """Rend l'identifiant git (sha1 hexadécimal) d'un fichier de ces octets, calculé sans git.
+
+    ① RÔLE — Comparer un fichier de la copie à un fichier d'une version du dépôt sans écrire dans le dépôt.
+    ② CONTEXTE D'APPEL — `differences`, `poser_la_branche_de_jeu`.
+    ③ ENTRÉE — `octets`. Exemple : b"" → « e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : 40 caractères hexadécimaux.
+    [rend: 1]
+    ⑥ TRAITEMENT — sha1 de « blob <taille>\\0 » suivi des octets : la définition de git.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — `git hash-object` par fichier coûterait un processus par fichier sur une copie de 800 Mo.
+    ⑨ CE QUI CLOCHE — Dépôt en sha1 supposé (le dépôt privé l'est) ; un dépôt sha256 donnerait des différences
+      partout : la branche porterait alors toute la copie — visible dans la liste des fichiers posés de l'état.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    return hashlib.sha1(b"blob %d\0" % len(octets) + octets).hexdigest()
+
+
+def differences(clone, copie, ref):
+    """Rend {chemin : (mode, blob, sha256)} des fichiers de la copie qui diffèrent de la version `ref` du clone.
+
+    ① RÔLE — Trouver les fichiers d'entrée que la branche de jeu doit porter : ceux que la copie a et que la version
+      de départ n'a pas, ou n'a pas à l'octet près.
+    ② CONTEXTE D'APPEL — `poser_la_branche_de_jeu` (contre origin/main, puis contre une branche de jeu existante).
+    ③ ENTRÉE — `clone` ; `copie` : sans .git ; `ref` : une référence du clone. Exemple :
+      « refs/remotes/origin/main ».
+    ④ CONDITIONS D'ENTRÉE — `ref` existe dans le clone.
+    ⑤ SORTIE — UN dictionnaire, chemins relatifs à « / » ; mode « 100644 » ou « 100755 » (celui de `ref` si le
+      fichier y est) ; blob : `blob_de` ; sha256 : des mêmes octets.
+    [rend: 1]
+    ⑥ TRAITEMENT — ① `git ls-tree -r -z ref` · ② parcours de la copie : un dossier qui porte le journal d'une chaîne
+      (V.JOURNAL) est écarté EN ENTIER (sorties de ⓪ ① ②, refaites par chaque machine), les liens symboliques et les
+      fichiers non réguliers aussi · ③ un fichier absent de `ref` ou d'un autre blob est gardé · ④ parmi les gardés
+      absents de `ref`, ceux que le dépôt ignore (`git check-ignore`, règles du clone) sont écartés.
+    ⑦ UNITÉ — octets.
+    ⑧ POURQUOI — Une propriété, jamais une liste de fichiers (« réparer par une propriété ») : TOUTE différence est
+      rendue ; `poser_la_branche_de_jeu` refuse celles qui ne sont pas de ce lancement (B3-bis, 20-12-2026).
+    ⑨ CE QUI CLOCHE — ① Un fichier de `ref` ABSENT de la copie n'est pas retiré de la branche : la machine l'aura, le
+      centre non. ② Les règles d'ignorance sont celles de l'arbre du clone, pas de `ref`. ③ Toute la copie est lue
+      (environ 800 Mo pour une vraie copie, REPRISE).
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main, ou lève V.Impossible (git) ou OSError.
+    [sort: non]
+    """
+    connus = {}
+    for ligne in git(clone, "ls-tree", "-r", "-z", ref).split(b"\0"):
+        if ligne:
+            tete, chemin = ligne.split(b"\t", 1)
+            mode, _type, blob = tete.decode().split(" ")
+            connus[chemin.decode("utf-8")] = (mode, blob)
+    gardes = {}
+    for dossier, sous, fichiers in os.walk(copie):
+        sous[:] = sorted(d for d in sous if not os.path.isfile(os.path.join(dossier, d, V.JOURNAL))
+                         and not os.path.islink(os.path.join(dossier, d)))
+        for f in sorted(fichiers):
+            plein = os.path.join(dossier, f)
+            if os.path.islink(plein) or not os.path.isfile(plein):
+                continue
+            rel = os.path.relpath(plein, copie).replace(os.sep, "/")
+            with open(plein, "rb") as fh:
+                octets = fh.read()
+            blob = blob_de(octets)
+            if rel in connus and connus[rel][1] == blob:
+                continue
+            mode = connus[rel][0] if rel in connus else ("100755" if os.access(plein, os.X_OK) else "100644")
+            gardes[rel] = (mode, blob, hashlib.sha256(octets).hexdigest())
+    neufs = [c for c in gardes if c not in connus]
+    if neufs:
+        p = subprocess.run(["git", "-C", clone, "check-ignore", "--stdin", "-z", "--no-index"],
+                           input="\0".join(neufs).encode("utf-8") + b"\0", capture_output=True, timeout=DELAI_GIT)
+        if p.returncode not in (0, 1):   # 1 : aucun chemin ignoré (git check-ignore)
+            raise V.Impossible("git check-ignore : code %d" % p.returncode)
+        for c in p.stdout.decode("utf-8").split("\0"):
+            gardes.pop(c, None)
+    return gardes
+
+
+def ecrire_un_blob(clone, octets):
+    """Écrit les octets comme objet du clone ; rend l'identifiant que git leur donne.
+
+    ① RÔLE — Mettre un fichier de la copie dans le dépôt, tel quel.
+    ② CONTEXTE D'APPEL — `poser_la_branche_de_jeu`.
+    ③ ENTRÉE — `clone` ; `octets`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : l'identifiant (40 caractères).
+    [rend: 1]
+    ⑥ TRAITEMENT — `git hash-object -w --stdin --no-filters` (aucune conversion de fin de ligne).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une fonction à part : l'épreuve G7 la remplace par une écriture qui change un octet, et le lanceur
+      doit refuser AVANT la poussée.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Ajoute un objet au clone (sans référence tant que rien ne le commite).
+    ⑪ TERMINAISON — Rend la main, ou lève V.Impossible.
+    [sort: non]
+    """
+    return git(clone, "hash-object", "-w", "--stdin", "--no-filters", entree=octets).decode().strip()
+
+
+def clone_propre(clone):
+    """Rend [] si le clone est un dépôt git sans arbre sale, sinon [une phrase].
+
+    ① RÔLE — Le geste 1 de la conception (A-1559) : partir d'un clone entier et propre.
+    ② CONTEXTE D'APPEL — `main`, sous --sur-github=.
+    ③ ENTRÉE — `clone` (absolu).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE liste.
+    [rend: 1]
+    ⑥ TRAITEMENT — pas de .git → motif ; `git status --porcelain` non vide → motif ; une remote « origin » exigée.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — ENVOYER part d'un clone entier (son ④) ; A-861 : la moulinette ne tourne jamais dans le dépôt.
+    ⑨ CE QUI CLOCHE — « entier » (non superficiel) n'est pas contrôlé ici : ENVOYER le contrôle.
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main, ou lève V.Impossible (git).
+    [sort: non]
+    """
+    if not os.path.lexists(os.path.join(clone, ".git")):
+        return ["%s n'est pas un clone git" % clone]
+    m = []
+    if git(clone, "status", "--porcelain").strip():
+        m.append("le clone %s a un arbre sale (git status) — à remettre propre avant d'envoyer" % clone)
+    if b"origin" not in git(clone, "remote").split():
+        m.append("le clone %s n'a pas de dépôt distant « origin »" % clone)
+    return m
+
+
+def fichiers_de_ce_lancement(sid, essai):
+    """Rend l'ensemble des chemins (relatifs, « / ») que la branche de jeu de <sid> <essai> a le droit de porter.
+
+    ① RÔLE — Dire, par une propriété, ce que ce lancement écrit ou lit comme données propres : le fichier de la
+      stratégie à jouer et le tableau validé (superviseur R-759 du 20-12-2026, B3-bis).
+    ② CONTEXTE D'APPEL — `poser_la_branche_de_jeu` (branche neuve et reprise).
+    ③ ENTRÉE — `sid`, `essai`. Exemple : IND-001-RETEST E01 → {« donnees/combinatoires/STRATEGIE_A_JOUER.json »,
+      « donnees/combinatoires/VARIABLES_DE_DECLINAISON_IND-001-RETEST_E01.csv »}.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un ensemble de deux chemins.
+    [rend: 1]
+    ⑥ TRAITEMENT — FICHIER_A_JOUER (lu au contrat, C.STRATEGIE_A_JOUER) et TABLEAU_VALIDE % (sid, essai).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — B3-bis : tests/LANCEMENT_DES_EPREUVES.json, une DONNÉE, porte la commande que chaque machine lance ;
+      elle passait la garde « rien qui s'exécute ». Ne laisser voyager que les fichiers de CE lancement ferme toute
+      donnée lue comme une suite d'ordres, sans liste de fichiers dangereux à tenir. Si l'on renomme un de ces deux
+      fichiers, le contrôle suit : il lit les mêmes noms que ceux que le lanceur écrit et lit.
+    ⑨ CE QUI CLOCHE — Le chemin du tableau validé est recopié de l'enchaîneur (⑨ ① de l'en-tête).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    return {FICHIER_A_JOUER, TABLEAU_VALIDE % (sid, essai)}
+
+
+def ce_qui_s_execute(clone, avant, apres):
+    """Rend les chemins qui s'exécutent parmi ceux qui changent de `avant` à `apres` (vide : seules des données).
+
+    ① RÔLE — Que la branche de jeu ne porte QUE des données : le code joué par les machines et le centre est celui
+      d'origin/main, relu et fusionné (superviseur R-759 du 20-12-2026, B3).
+    ② CONTEXTE D'APPEL — `poser_la_branche_de_jeu` : avant le commit d'une branche neuve (origin/main → l'arbre),
+      et avant la reprise d'une branche existante (sa base commune avec origin/main → sa pointe).
+    ③ ENTRÉE — `clone` ; `avant`, `apres` : deux commits ou arbres du clone. Exemple : (origin/main, l'arbre de la
+      branche de jeu).
+    ④ CONDITIONS D'ENTRÉE — Les deux sont connus du clone.
+    ⑤ SORTIE — UNE valeur : la liste des chemins.
+    [rend: 1]
+    ⑥ TRAITEMENT — Les deux fonctions d'INSTALLER, jamais recopiées (R-708) : ① INSTALLER.code_entre(clone, avant,
+      apres, ecrits_sur_main=False) rend les chemins changés qui ne sont pas des notes tolérées (echanges/, archives/,
+      registre des travaux) — c'est-à-dire, pour une branche de jeu, TOUT fichier de données aussi ; ② parmi eux, seuls
+      ceux qu'INSTALLER.est_executable dit être du code (la propriété (b) que code_entre applique aussi aux notes) :
+      extension exécutable, registre des stratégies (cac40_strategies.csv : le juge exécute le module qu'une fiche
+      nomme), fiche de stratégie, bit exécutable ou lien, « #! » en tête, ou illisible aux deux bouts. Une différence
+      illisible (INSTALLER lève Arret) → Refus. Exemple réel (épreuve G7x) : programmes/x.py ajouté → rendu ;
+      donnees/combinatoires/VARIABLES_DE_DECLINAISON_<S>_<E>.csv et STRATEGIE_A_JOUER.json → non rendus.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — B3 : `differences` gardait programmes/x.py modifié dans la copie, poussé puis joué sans relecture
+      R-731 ; `meme_pointe` et `rassembler` ne comparent jamais le fait que le code a été relu. code_entre SEUL
+      refuserait toute donnée (mesuré le 20-12-2026 : les cas G7, G8b, G9 tombaient sur VARIABLES_…csv et
+      STRATEGIE_A_JOUER.json) : la branche de jeu n'existe que pour porter des données.
+    ⑨ CE QUI CLOCHE — ① Le registre des stratégies compte comme CODE : une stratégie dont la ligne n'est pas sur
+      origin/main ne se lance pas sur GitHub ; sa ligne doit y être fusionnée d'abord (conséquence de B3, à dire à
+      Jean-Luc). ② Les limites d'`INSTALLER.est_executable` valent ici (extensions énumérées : un .json n'est pas
+      compté comme code). ③ Les tolérances d'INSTALLER (notes sous echanges/) voyagent avec lui.
+    ⑩ EFFET — Lance git en lecture (par INSTALLER) ; charge INSTALLER à la demande.
+    ⑪ TERMINAISON — Rend la main, ou lève Refus. Un de mes appels peut-il ne pas revenir ? Non : chaque git est borné
+      (600 s, LIVRER.git).
+    [sort: non]
+    """
+    import INSTALLER as I   # chargé à la demande, comme TRANSPORTER.meme_pointe
+    try:
+        return [c for c in I.code_entre(clone, avant, apres, ecrits_sur_main=False)
+                if I.est_executable(clone, avant, apres, c)]
+    except I.L.Arret as e:
+        raise Refus("ce qui s'exécute sur la branche de jeu n'a pas pu être lu (%s) — rien n'est poussé" % e)
+
+
+def poser_la_branche_de_jeu(clone, copie, sid, essai):
+    """Pose et pousse la branche de jeu ; rend (branche, pointe, [fichiers posés], reprise).
+
+    ① RÔLE — Le geste 5 de la conception (A-1559) : que GitHub reçoive EXACTEMENT les fichiers d'entrée de la copie.
+    ② CONTEXTE D'APPEL — `jouer_sur_github`, avant tout envoi.
+    ③ ENTRÉE — `clone` : le clone privé ; `copie` : la copie sans .git, ⓪ ① faits, STRATEGIE_A_JOUER.json écrit ;
+      `sid`, `essai`. Exemple réel : IND-001-RETEST E01 → branche « travail-jouer-IND-001-RETEST-E01-tranches ».
+    ④ CONDITIONS D'ENTRÉE — `clone_propre(clone)` est vide.
+    ⑤ SORTIE — QUATRE valeurs : le nom de la branche ; sa pointe relue au dépôt distant ; la liste des fichiers posés
+      (vide en reprise) ; vrai si la branche existait déjà et a été reprise telle quelle.
+    [rend: 4]
+    ⑥ TRAITEMENT — ① nom de branche, refusé s'il ne répond pas au motif des versions du fabricant
+      (F.MOTIF_DE_VERSION) · ② `git fetch -q origin` · ③ la branche existe au dépôt distant : la copie doit n'en
+      différer en rien (`differences` contre elle) → reprise, rien n'est poussé ; sinon Refus (rien ne se supprime
+      sans validation) ; depuis sa base commune avec origin/main, elle ne doit porter QUE des fichiers de
+      `fichiers_de_ce_lancement` (`git diff --name-only`, liste affichée) puis rien qui s'exécute (`ce_qui_s_execute`,
+      second filet) → sinon Refus · ④ sinon : `differences` contre origin/main ; un fichier hors de
+      `fichiers_de_ce_lancement` → liste affichée, Refus, rien n'est poussé (B3-bis du superviseur R-759 du
+      20-12-2026) ; chaque fichier écrit par
+      `ecrire_un_blob` ; un index temporaire (origin/main + ces fichiers), un arbre ; `ce_qui_s_execute(origin/main,
+      arbre)` non vide → Refus, rien n'est poussé (B3, second filet) ; puis, AVANT le commit,
+      pour chaque fichier posé : le
+      blob de l'arbre, les octets relus dans le dépôt (sha256) et les octets relus dans la copie (sha256) doivent tous
+      être ceux de la lecture → sinon Refus, rien n'est poussé (UN seul contrôle, à un seul endroit : un contrôle
+      doublé ne se sabote pas, l'épreuve G7 ne pourrait pas montrer qu'il mord) ·
+      ⑤ commit (parent origin/main) ; la liste des fichiers posés AFFICHÉE ; `git push` SANS force, pointe relue par
+      `git ls-remote` : différente → Impossible.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — GitHub ne reçoit que la pointe de la branche (conception §1) ; une machine qui jouerait d'autres
+      octets que le centre produirait des tranches refusées au rassemblement (témoins comparés), au mieux, ou un
+      verdict faux. La comparaison est faite AVANT la poussée : après, la branche ne se retire plus sans Jean-Luc.
+    ⑨ CE QUI CLOCHE — ⑨ de `differences`. Les objets écrits avant un refus restent dans le clone, sans référence
+      (git les efface à son nettoyage). La branche de jeu n'est jamais supprimée ici (directive ⑩).
+    ⑩ EFFET — Écrit des objets dans le clone ; affiche la liste posée ; pousse une branche au dépôt privé.
+    ⑪ TERMINAISON — Rend la main, ou lève Refus, V.Impossible ; chaque git est borné.
     [sort: non]
     """
     import FABRIQUER_LE_CIRCUIT_PUBLIC as F
-    connus = [c[0] for c in F.CIRCUITS_DU_RELAIS]
-    if "moulinette" in connus:
-        return "github-non-branche", ("le relais sait lancer « moulinette » mais le lanceur n'a pas encore le geste qui "
-                                      "dépose la demande : à écrire avant tout usage")
-    return "local", ("② EN LOCAL, tranche après tranche : le relais de GitHub (demande_de_serie.yml) ne sait lancer que "
-                     "%s — le circuit « moulinette » est à créer (proposition dans echanges/A_RELIRE.md)"
-                     % ", ".join(connus))
+    branche = BRANCHE_DE_JEU % (sid, essai)
+    if not re.match(F.MOTIF_DE_VERSION, branche):
+        raise Refus("nom de branche de jeu %r hors du motif des versions %s" % (branche, F.MOTIF_DE_VERSION))
+    git(clone, "fetch", "-q", "origin")
+    distante = git(clone, "ls-remote", "origin", "refs/heads/" + branche).split()
+    if distante:
+        ecarts = differences(clone, copie, "refs/remotes/origin/" + branche)
+        if ecarts:
+            raise Refus("la branche de jeu %s existe déjà et diffère de la copie (%s) — rien n'est poussé ; elle ne se "
+                        "supprime pas sans Jean-Luc" % (branche, ", ".join(sorted(ecarts)[:5])))
+        depart = git(clone, "merge-base", "refs/remotes/origin/main", "refs/remotes/origin/" + branche).decode().strip()
+        portes = [c.decode("utf-8") for c in git(clone, "diff", "--name-only", "-z", "--no-renames", depart,
+                                                    "refs/remotes/origin/" + branche).split(b"\0") if c]
+        hors = sorted(set(portes) - fichiers_de_ce_lancement(sid, essai))
+        if hors:
+            print("BRANCHE DE JEU %s EXISTANTE : fichier(s) hors de ce lancement : %s" % (branche, " · ".join(hors)))
+            raise Refus("la branche de jeu %s existante porte, depuis origin/main, %d fichier(s) qui ne sont pas ceux de "
+                        "ce lancement (%s) — seuls %s voyagent (B3-bis) ; rien n'est envoyé ; elle ne se supprime pas "
+                        "sans Jean-Luc" % (branche, len(hors), ", ".join(hors),
+                                           " et ".join(sorted(fichiers_de_ce_lancement(sid, essai)))))
+        code = ce_qui_s_execute(clone, depart, "refs/remotes/origin/" + branche)
+        if code:
+            raise Refus("la branche de jeu %s existante porte du code qui s'exécute (%s) — seules des données "
+                        "voyagent ; rien n'est envoyé" % (branche, ", ".join(sorted(code)[:5])))
+        print("BRANCHE DE JEU REPRISE : %s, pointe %s — rien n'est posé" % (branche, distante[0].decode()[:9]))
+        return branche, distante[0].decode(), [], True
+    base = git(clone, "rev-parse", "refs/remotes/origin/main").decode().strip()
+    poses = differences(clone, copie, base)
+    # SEULS LES FICHIERS DE CE LANCEMENT (B3-bis du superviseur R-759 du 20-12-2026) : toute autre différence de la copie
+    # avec origin/main — code, table des épreuves, registre, n'importe quelle donnée — est refusée avant la poussée.
+    hors = sorted(set(poses) - fichiers_de_ce_lancement(sid, essai))
+    if hors:
+        print("COPIE ≠ origin/main HORS DE CE LANCEMENT (%d) : %s" % (len(hors), " · ".join(hors)), flush=True)
+        raise Refus("la copie diffère d'origin/main par %d fichier(s) qui ne sont pas ceux de ce lancement (%s) — seuls "
+                    "%s voyagent sur la branche de jeu (B3-bis) ; rien n'est poussé ; refaire la copie depuis "
+                    "origin/main" % (len(hors), ", ".join(hors), " et ".join(sorted(fichiers_de_ce_lancement(sid, essai)))))
+    index = tempfile.mktemp(prefix="index_de_jeu_", dir=os.path.join(clone, ".git"))
+    env = {"GIT_INDEX_FILE": index}
+    try:
+        git(clone, "read-tree", base, env=env)
+        lignes = []
+        for chemin, (mode, blob, _s) in sorted(poses.items()):
+            with open(os.path.join(copie, chemin), "rb") as fh:
+                ecrit = ecrire_un_blob(clone, fh.read())
+            lignes.append("%s %s\t%s" % (mode, ecrit, chemin))
+        git(clone, "update-index", "--add", "--index-info", entree=("\n".join(lignes) + "\n").encode("utf-8"),
+            env=env)
+        arbre = git(clone, "write-tree", env=env).decode().strip()
+    finally:
+        if os.path.exists(index):
+            os.remove(index)
+    # SECOND FILET (B3) : même parmi les fichiers de ce lancement, rien qui s'exécute au sens d'INSTALLER
+    code = ce_qui_s_execute(clone, base, arbre)
+    if code:
+        raise Refus("fichier(s) qui s'exécute(nt) dans la copie, différent(s) d'origin/main : %s — seules des données "
+                    "voyagent sur la branche de jeu (le code joué est celui d'origin/main, relu) ; rien n'est poussé"
+                    % ", ".join(sorted(code)))
+    # LES EMPREINTES, AVANT LE COMMIT : l'arbre, le dépôt et la copie disent les mêmes octets que la lecture
+    for chemin, (_mode, blob, empreinte) in sorted(poses.items()):
+        dans_l_arbre = git(clone, "rev-parse", "%s:%s" % (arbre, chemin)).decode().strip()
+        octets_depot = git(clone, "cat-file", "blob", dans_l_arbre)
+        with open(os.path.join(copie, chemin), "rb") as fh:
+            octets_copie = fh.read()
+        if dans_l_arbre != blob or hashlib.sha256(octets_depot).hexdigest() != empreinte or \
+                hashlib.sha256(octets_copie).hexdigest() != empreinte:
+            raise Refus("%s : empreintes différentes entre la copie et la branche de jeu — rien n'est poussé" % chemin)
+    message = ("Branche de jeu %s %s : %d fichier(s) d'entrée de la copie posés sur origin/main %s (A-1559). "
+               "Simulation uniquement." % (sid, essai, len(poses), base[:9]))
+    pointe = git(clone, "commit-tree", arbre, "-p", base, "-m", message).decode().strip()
+    print("FICHIERS POSÉS SUR %s (%d, données seulement), AVANT LA POUSSÉE : %s"
+          % (branche, len(poses), " · ".join(sorted(poses)) or "aucun"), flush=True)
+    git(clone, "push", "-q", "origin", "%s:refs/heads/%s" % (pointe, branche))
+    relue = git(clone, "ls-remote", "origin", "refs/heads/" + branche).split()
+    if not relue or relue[0].decode() != pointe:
+        raise V.Impossible("pointe de %s relue %r au lieu de %s" % (branche, relue[:1], pointe[:12]))
+    return branche, pointe, sorted(poses), False
+
+
+def compter_les_versions(ch):
+    """Rend le nombre de versions de la combinatoire ① de la chaîne.
+
+    ① RÔLE — Le nombre de versions que les tranches se partagent.
+    ② CONTEXTE D'APPEL — `nombre_de_tranches`.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne, témoin « 1-decliner » au journal.
+    ④ CONDITIONS D'ENTRÉE — ① fait.
+    ⑤ SORTIE — UNE valeur : un entier.
+    [rend: 1]
+    ⑥ TRAITEMENT — les lignes de csv.DictReader du fichier du témoin, lu en « utf-8-sig » : la lecture de
+      JOUER_LES_VERSIONS.main (« versions = list(csv.DictReader(open(f_comb, encoding="utf-8-sig"))) »).
+    ⑦ UNITÉ — versions.
+    ⑧ POURQUOI — Le découpage de JOUER (`tranche`) coupe CETTE liste.
+    ⑨ CE QUI CLOCHE — La lecture est recopiée de JOUER (une ligne) : aucune fonction ne la porte là-bas.
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main, ou lève OSError, KeyError (témoin absent).
+    [sort: non]
+    """
+    with open(os.path.join(ch, V.temoins(ch)[E.FAITE["decliner"]][0]), encoding="utf-8-sig") as fh:
+        return len(list(csv.DictReader(fh)))
+
+
+class TropDeVersions(Exception):
+    """La stratégie ne tient pas dans la famille MoulGen sous le budget d'une tranche ; `executer` rend 2.
+
+    ① RÔLE — Porter le refus « trop de versions » de `nombre_de_tranches` jusqu'à `executer` (code 2, demandé par le
+      superviseur R-759 du 20-12-2026, B1-bis).
+    ② CONTEXTE D'APPEL — Levée par `nombre_de_tranches` ; attrapée par `executer`.
+    ③ ENTRÉE — Une phrase. Exemple : « 5 000 versions : au plus 4 096 (64 tranches × 64 versions) … ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — —
+    [rend: rien]
+    ⑥ TRAITEMENT — —
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Distinguer ce refus, qui ne se lève qu'en changeant la table, le délai ou la stratégie, d'un Refus
+      ordinaire (code 1).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — —
+    [sort: non]
+    """
+
+
+def nombre_de_tranches(ch, n_table):
+    """Rend (N, plan) : le nombre de tranches de ② sur GitHub, tiré de la CAPACITÉ de la famille ; lève TropDeVersions.
+
+    ① RÔLE — Le geste 3 de la conception (A-1559) : N jamais tapé (R-728), et jamais plus petit que ce que la famille
+      permet (superviseur R-759 du 20-12-2026, B1-bis : un N calculé sur la mesure de la fiche d'essai donnait 8
+      tranches d'environ 14 700 s pour une vraie fiche, toutes coupées à 6 000 s).
+    ② CONTEXTE D'APPEL — `executer`, après ①, sous --sur-github= : pour calculer N, et pour le confronter au N déjà
+      fixé par STRATEGIE_A_JOUER.json en reprise.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `n_table` : le nombre de tranches de la famille MoulGen lu dans la
+      table des épreuves de la copie (T.famille, 64 au 20-12-2026 — lu, jamais tapé). Exemple réel : IND-001-RETEST
+      E01, 3 150 versions, n_table 64 → 50 versions par tranche, N = 63.
+    ④ CONDITIONS D'ENTRÉE — ① fait (témoin « 1-decliner ») ; n_table ≥ 1.
+    ⑤ SORTIE — DEUX valeurs : N (entier) ; le plan, un dictionnaire écrit dans l'état (versions, capacite,
+      versions_par_tranche, tranches, budget_s, cout_de_reference_s_par_version, duree_planifiee_s, plafond_versions,
+      origine).
+    [rend: 2]
+    ⑥ TRAITEMENT — ① versions = `compter_les_versions` ; ② budget = E.DELAI_DE_JOUER / E.MARGE_DU_DELAI (6 000 / 2,5
+      = 2 400 s) ; coût = E.COUT_DE_REFERENCE_D_UNE_VERSION (2 538 / 68 ≈ 37,3 s, A-1498, lu) ; ③ plafond = n_table ×
+      ⌊budget / coût⌋ (64 × 64 = 4 096) ; versions > plafond → TropDeVersions ; ④ taille = ⌈versions / n_table⌉,
+      N = ⌈versions / taille⌉ — le découpage de JOUER_LES_VERSIONS.tranche (parts contiguës de ⌈len / N⌉) avec N
+      tranches, dont aucune n'est vide (3 150 en 64 donnerait une tranche 63 vide : 63 × 50 = 3 150).
+    ⑦ UNITÉ — tranches ; versions ; secondes dans le plan.
+    ⑧ POURQUOI — Aucun outil ne mesure aujourd'hui une tranche de LA stratégie lancée (le mode « chronometrer » ne joue
+      que la fiche d'essai) : la plus petite tranche que la famille permet est la plus sûre contre la coupure de JOUER,
+      et ne dépend d'aucune mesure recopiée. La garde garde la marge de 2,5 de la règle du délai (A-1478, A-1498).
+    ⑨ CE QUI CLOCHE — ① Le coût de référence est celui d'IND-001-RETEST (borne haute, préparation comprise) : une
+      stratégie plus lourde par version peut encore être coupée (code 2 de la machine, À REJOUER, jamais un vert).
+      ② Le découpage ⌈len / N⌉ de JOUER est recopié en une ligne (aucune fonction ne rend la taille seule). ③ Une
+      tranche vide sur machine n'est pas éprouvée : N est choisi pour qu'il n'y en ait pas. ④ À consigner au BACKLOG :
+      un mode qui mesurerait une tranche de LA stratégie permettrait un N plus juste (moins de tranches).
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main, ou lève TropDeVersions, OSError, KeyError. Un de mes appels peut-il ne pas revenir ?
+      Non.
+    [sort: non]
+    """
+    versions = compter_les_versions(ch)
+    budget = E.DELAI_DE_JOUER / E.MARGE_DU_DELAI
+    cout = E.COUT_DE_REFERENCE_D_UNE_VERSION
+    par_tranche_au_plus = int(budget // cout)
+    plafond = n_table * par_tranche_au_plus
+    if versions > plafond:
+        raise TropDeVersions(
+            "%d versions : au plus %d se jouent d'un seul envoi (%d tranches de la famille %s × %d versions par tranche, "
+            "⌊%.0f s ÷ %.1f s⌋ : budget DELAI_DE_JOUER / MARGE_DU_DELAI ÷ coût de référence d'une version, A-1498) — "
+            "rien n'est envoyé ; réduire les réglages de la stratégie, ou décider d'une table ou d'un délai plus grands"
+            % (versions, plafond, n_table, FAMILLE_GENERIQUE, par_tranche_au_plus, budget, cout))
+    taille = max(1, -(-versions // n_table))
+    n = max(1, -(-versions // taille))
+    plan = {"versions": versions, "capacite": n_table, "versions_par_tranche": taille, "tranches": n,
+            "budget_s": budget, "cout_de_reference_s_par_version": round(cout, 3),
+            "duree_planifiee_s": round(taille * cout, 1), "plafond_versions": plafond,
+            "origine": "capacité de %s lue dans la table de la copie ; coût de référence "
+                       "ENCHAINER_LA_MOULINETTE.COUT_DE_REFERENCE_D_UNE_VERSION (A-1498)" % FAMILLE_GENERIQUE}
+    return n, plan
+
+
+def fixer_la_strategie_a_jouer(racine, sid, essai, n, maitre):
+    """Écrit (ou retrouve) le fichier de la stratégie à jouer dans la copie ; lève Refus en cas de désaccord.
+
+    ① RÔLE — Dire à chaque machine (par la branche de jeu) et au centre (par la copie) quelle chaîne, combien de
+      tranches et quels cours.
+    ② CONTEXTE D'APPEL — `executer`, sous --sur-github=, après le calcul de N.
+    ③ ENTRÉE — `racine` : la copie ; `sid`, `essai`, `n` ; `maitre` : vrai si la chaîne est sur le fichier maître.
+      Exemple réel de contenu : {"strategie": "IND-001-RETEST", "essai": "E01", "tranches": 47,
+      "cours_du_maitre": false}.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — aucune.
+    [rend: rien]
+    ⑥ TRAITEMENT — absent → écrit (JSON, une clé par ligne) ; présent et différent → Refus (la copie sert une autre
+      chaîne ou un autre découpage) ; puis D.lire_la_strategie_a_jouer(racine) doit rendre le même dictionnaire.
+    ⑦ UNITÉ — tranches.
+    ⑧ POURQUOI — Conception §2.2 ; R-708 : le lecteur des machines (DECOUPER) relit ce qui est écrit ici, et un
+      désaccord est un refus, jamais une traduction.
+    ⑨ CE QUI CLOCHE — Le chemin et les quatre clés sont recopiés (⑨ ② de l'en-tête) : seule la relecture les relie.
+    ⑩ EFFET — Écrit un fichier dans la copie.
+    ⑪ TERMINAISON — Rend la main, ou lève Refus, OSError, ou ce que lève le lecteur.
+    [sort: non]
+    """
+    attendu = {"strategie": sid, "essai": essai, "tranches": n, "cours_du_maitre": bool(maitre)}
+    chemin = os.path.join(racine, *FICHIER_A_JOUER.split("/"))
+    if os.path.exists(chemin):
+        with open(chemin, encoding="utf-8") as fh:
+            present = json.load(fh)
+        if present != attendu:
+            raise Refus("%s porte %s, la chaîne demande %s — rien n'est envoyé" % (FICHIER_A_JOUER, present, attendu))
+    else:
+        with open(chemin, "w", encoding="utf-8") as fh:
+            json.dump(attendu, fh, ensure_ascii=False, indent=1)
+            fh.write("\n")
+    relu = D.lire_la_strategie_a_jouer(racine)
+    if relu != attendu:
+        raise Refus("%s relu par DECOUPER : %s, au lieu de %s" % (FICHIER_A_JOUER, relu, attendu))
+
+
+class Releveur:
+    """L'horloge passée à T.attendre : celle de `time`, plus l'état du lanceur écrit avant chaque pause.
+
+    ① RÔLE — Écrire l'état à chaque relevé de l'attente, sans toucher au code de TRANSPORTER.
+    ② CONTEXTE D'APPEL — `jouer_sur_github`.
+    ③ ENTRÉE — `horloge` : le module time (ou une horloge d'épreuve) ; `ecrire` : une fonction d'une phrase.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — —
+    ⑥ TRAITEMENT — `sleep(s)` : compte le relevé, écrit l'état, puis dort ; tout autre attribut vient de `horloge`.
+    ⑦ UNITÉ — secondes.
+    ⑧ POURQUOI — Mandat du lot C : « état écrit à chaque relevé dans le fichier d'état existant du lanceur ».
+    ⑨ CE QUI CLOCHE — Suppose que T.attendre dort par `horloge.sleep` entre deux relevés (lu dans son code par le
+      superviseur R-759 du 20-12-2026, N3) ; s'il cessait de le faire, l'état ne serait écrit qu'avant et après.
+    ⑩ EFFET — Écrit l'état.
+    ⑪ TERMINAISON — —
+    [rend: rien] [sort: non]
+    """
+
+    def __init__(self, horloge, ecrire):
+        """Range l'horloge, la fonction d'écriture et le compte des relevés.
+
+        ① RÔLE — Construire le Releveur d'une attente.
+        ② CONTEXTE D'APPEL — `jouer_sur_github`, une fois par tour.
+        ③ ENTRÉE — `self` : le Releveur en construction ; `horloge` : le module time ou une horloge d'épreuve
+          (time(), sleep(s)) ; `ecrire` : une fonction d'un entier (le numéro du relevé).
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — —
+        [rend: rien]
+        ⑥ TRAITEMENT — trois attributs ; releves = 0.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — voir la classe.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main.
+        [sort: non]
+        """
+        self.horloge, self.ecrire, self.releves = horloge, ecrire, 0
+
+    def sleep(self, secondes):
+        """Écrit l'état, puis dort.
+
+        ① RÔLE — Écrire l'état du lanceur entre deux relevés de T.attendre.
+        ② CONTEXTE D'APPEL — T.attendre, entre deux relevés (« horloge.sleep(min(pas_s, delai_s - ecoule)) »).
+        ③ ENTRÉE — `self` : le Releveur ; `secondes` : la durée du sommeil.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — —
+        [rend: rien]
+        ⑥ TRAITEMENT — compte le relevé ; `ecrire(releves)` ; `horloge.sleep(secondes)`.
+        ⑦ UNITÉ — secondes.
+        ⑧ POURQUOI — voir la classe.
+        ⑨ CE QUI CLOCHE — Une erreur d'écriture de l'état (OSError) interrompt l'attente : `jouer_sur_github` l'attrape
+          comme un échec de l'attente.
+        ⑩ EFFET — Écrit l'état ; dort.
+        ⑪ TERMINAISON — Rend la main après le sommeil. Un de mes appels peut-il ne pas revenir ? Le sommeil est borné
+          par `secondes`, que T.attendre borne par le reste de son délai.
+        [sort: non]
+        """
+        self.releves += 1
+        self.ecrire(self.releves)
+        self.horloge.sleep(secondes)
+
+    def __getattr__(self, nom):
+        """Rend l'attribut `nom` de l'horloge (monotonic, time…).
+
+        ① RÔLE — Que le Releveur soit une horloge complète pour T.attendre (qui appelle `time()`).
+        ② CONTEXTE D'APPEL — Python, pour tout attribut que la classe ne porte pas.
+        ③ ENTRÉE — `self` : le Releveur ; `nom` : le nom de l'attribut demandé, exemple « time ».
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : l'attribut de l'horloge.
+        [rend: 1]
+        ⑥ TRAITEMENT — getattr sur l'horloge.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Ne pas recopier la liste des attributs d'une horloge.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main, ou lève AttributeError.
+        [sort: non]
+        """
+        return getattr(self.horloge, nom)
+
+
+def tranches_manquantes(ch, n):
+    """Rend les k de 0 à n-1 dont le témoin « 2-tranche-k » manque au journal.
+
+    ① RÔLE — Dire quelles tranches restent à jouer : la reprise (geste 4 de la conception, A-1559).
+    ② CONTEXTE D'APPEL — `jouer_sur_github`, avant l'envoi et après chaque réception.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne, où vit le journal ; `n` : le nombre de tranches de ce lancement.
+    ④ CONDITIONS D'ENTRÉE — un journal absent vaut « aucun témoin » (V.temoins rend alors un dictionnaire vide).
+    ⑤ SORTIE — UNE valeur : la liste des k manquants, dans l'ordre croissant, vide si toutes sont témoignées.
+    [rend: 1]
+    ⑥ TRAITEMENT — lire les témoins par V.temoins ; garder chaque k de 0 à n-1 dont l'étape D.TEMOIN_DE_TRANCHE % k
+      n'y figure pas.
+    ⑦ UNITÉ — numéros de tranches.
+    ⑧ POURQUOI — A-919 : une étape n'existe que par son témoin au journal ; la forme du nom vient de DECOUPER (R-708).
+    ⑨ CE QUI CLOCHE — seule la présence du témoin compte : son fichier et son empreinte ne sont pas relus ici.
+    ⑩ EFFET — lit le journal.
+    ⑪ TERMINAISON — rend la main, ou lève Impossible (V.temoins) sur un journal illisible.
+    [sort: non]
+    """
+    t = V.temoins(ch)
+    return [k for k in range(n) if D.TEMOIN_DE_TRANCHE % k not in t]
+
+
+def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
+    """② sur GitHub : branche de jeu, envoi, attente, réception, un seul renvoi ; rend le code.
+
+    ① RÔLE — Les gestes 5 à 8 de la conception (A-1559).
+    ② CONTEXTE D'APPEL — `executer`, quand une tranche reste à jouer et que `ou_jouer` a dit « github ».
+    ③ ENTRÉE — `clone` ; `racine` : la copie du centre ; `sid`, `essai`, `n` ; `ch` ; `etat` : le dictionnaire
+      d'état ; `horloge` : le module time (une horloge simulée dans les épreuves).
+    ④ CONDITIONS D'ENTRÉE — ⓪ ① faits dans la copie ; STRATEGIE_A_JOUER.json écrit (`fixer_la_strategie_a_jouer`).
+    ⑤ SORTIE — UNE valeur : 0 toutes les tranches témoignées au journal · 1 échec, refus, ou « À REJOUER » après un
+      renvoi · 2 un contrôle n'a pas pu tourner (code 2 de recevoir).
+    [rend: 1]
+    ⑥ TRAITEMENT — ① les k manquants (`tranches_manquantes`) ; aucun → 0, rien n'est envoyé ni posé · ② la branche
+      (`poser_la_branche_de_jeu`), nommée dans l'état · ③ deux tours au plus : T.envoyer(clone, branche,
+      FAMILLE_GENERIQUE, « k,k,… »), précédé du relevé `deja` = les passages présents sur la pointe pour ces k
+      (T.passages_de_la_pointe ; relevé impossible → code 2, rien n'est envoyé) (code ≠ 0 → ÉCHEC) ;
+      T.attendre(clone, famille, codes des k, pointe, délai, pas, horloge = Releveur, deja = ce relevé : seuls des
+      passages NOUVEAUX comptent, au renvoi comme au premier tour d'une reprise — N1, N2 du superviseur R-759 du
+      20-12-2026) (exception ou liste vide → ÉCHEC « attente ») ; T.recevoir(clone, racine, famille, TOUS les
+      passages, branche) : 0 → les témoins relus, tous présents → 0 ; 3 → les k encore manquants, second tour ;
+      autre → ÉCHEC · ④ après le second tour, s'il en manque : état « À REJOUER », code 1 · une exception non prévue
+      d'envoyer ou de recevoir : état « ÉCHEC » écrit (`echec_imprevu`), puis l'exception remonte.
+      Délai : ⌈k / T.PLACES_DE_LA_MOULINETTE⌉ vagues × (D.DELAI_D_UNE_ETAPE + SURCOUT_D_UNE_VAGUE) + MARGE_D_ATTENTE.
+    ⑦ UNITÉ — secondes ; tranches.
+    ⑧ POURQUOI — Conception §4.1 ; une seule commande (A-1559) ; un seul renvoi, puis arrêt dit (mandat du lot C) :
+      rejouer sans fin cacherait une tranche qui tombe toujours. Plus aucune poussée sur la branche après l'envoi
+      (REPRISE, piège du 18-12 : « pointe demandée … n'est pas la pointe actuelle »).
+    ⑨ CE QUI CLOCHE — ① T.attendre et la lecture de N par T.recevoir sont d'un autre lot (⑨ ② de l'en-tête). ② Le
+      délai et le pas sont NON MESURÉS (commentaire des constantes). ③ Un envoi refusé par le relais ne se voit qu'à
+      l'attente dépassée (ENVOYER ⑨). ④ Un passage ancien arrivé entre le relevé et l'envoi serait compté comme
+      nouveau (⑨ de T.passages_de_la_pointe).
+    ⑩ EFFET — Pousse la branche de jeu, dépose des demandes au dépôt public (ENVOYER), rapatrie et rassemble au
+      centre ; écrit l'état à chaque relevé.
+    ⑪ TERMINAISON — Rend la main ; l'attente est bornée par son délai (dans T.attendre) ; chaque git est borné.
+    [sort: non]
+    """
+    manquants = tranches_manquantes(ch, n)
+    if not manquants:
+        return 0
+    branche, pointe, poses, reprise = poser_la_branche_de_jeu(clone, racine, sid, essai)
+    etat["branche_de_jeu"] = {"branche": branche, "pointe": pointe, "fichiers_poses": poses, "reprise": reprise}
+    _n_table, _arguments, codes = T.famille(racine, FAMILLE_GENERIQUE)
+    passages = []
+    for tour in (1, 2):
+        texte = ",".join(str(k) for k in manquants)
+        ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub, tour %d : envoi des tranches %s (branche %s, pointe %s)"
+                      % (tour, texte, branche, pointe[:9]))
+        # LES PASSAGES PRÉSENTS AVANT L'ENVOI (N1, N2 du superviseur R-759 du 20-12-2026) : au renvoi comme au premier
+        # tour d'une reprise, les tranches manquantes ont peut-être déjà un résultat (tombé) sur cette pointe ; seuls
+        # les passages absents de ce relevé comptent, sans rien supposer de l'ordre des numéros
+        try:
+            deja = sorted({p for p, _c in T.passages_de_la_pointe(clone, FAMILLE_GENERIQUE,
+                                                                   [codes[k] for k in manquants], pointe)}, key=int)
+        except Exception as e:   # noqa: BLE001 — sans ce relevé, un passage ancien serait lu comme nouveau
+            m = ("CONTRÔLE IMPOSSIBLE — ② sur GitHub : relevé des passages présents avant l'envoi des tranches %s "
+                 "impossible (%s: %s) — rien n'est envoyé" % (texte, type(e).__name__, e))
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print(m)
+            return 2
+        try:
+            code = T.envoyer(clone, branche, FAMILLE_GENERIQUE, texte)
+        except BaseException as e:   # noqa: BLE001 — l'état ne reste jamais « EN COURS » figé ; l'erreur remonte
+            echec_imprevu(ch, etat, "l'envoi des tranches %s" % texte, e)
+            raise
+        etat["etapes"].append({"etape": "envoyer", "arguments": [branche, texte], "code": code, "ou": "github",
+                               "debut": maintenant(), "secondes": 0})
+        if code != 0:
+            m = "② sur GitHub : l'envoi des tranches %s a rendu le code %d" % (texte, code)
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print("ÉCHEC — " + m)
+            return 1
+        vagues = -(-len(manquants) // T.PLACES_DE_LA_MOULINETTE)
+        delai = vagues * (D.DELAI_D_UNE_ETAPE + SURCOUT_D_UNE_VAGUE) + MARGE_D_ATTENTE
+
+        def ecrire(i, tour=tour, texte=texte, delai=delai):
+            """Écrit l'état au relevé `i` de l'attente.
+
+            ① RÔLE — Écrire l'état du lanceur à chaque relevé de l'attente.
+            ② CONTEXTE D'APPEL — Releveur.sleep, entre deux relevés de T.attendre.
+            ③ ENTRÉE — `i` : le numéro du relevé ; `tour`, `texte`, `delai` : figés à la définition (tour 1 ou 2, les
+              k envoyés, le délai de l'attente en secondes), pour que chaque tour écrive ses propres valeurs.
+            ④ CONDITIONS D'ENTRÉE — —
+            ⑤ SORTIE — aucune.
+            [rend: rien]
+            ⑥ TRAITEMENT — `ecrire_l_etat` avec le statut « EN COURS » et une phrase qui nomme le tour, les tranches,
+              le relevé et le délai.
+            ⑦ UNITÉ — secondes (le délai).
+            ⑧ POURQUOI — mandat du lot C : « état écrit à chaque relevé dans le fichier d'état existant du lanceur ».
+            ⑨ CE QUI CLOCHE — —
+            ⑩ EFFET — écrit le fichier d'état.
+            ⑪ TERMINAISON — rend la main ; une erreur d'écriture lève OSError (voir Releveur.sleep ⑨).
+            [sort: non]
+            """
+            ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub, tour %d : attente des tranches %s, relevé %d (délai %d s)"
+                          % (tour, texte, i, delai))
+        try:
+            nouveaux = T.attendre(clone, FAMILLE_GENERIQUE, [codes[k] for k in manquants], pointe, delai,
+                                  PAS_D_ATTENTE, horloge=Releveur(horloge, ecrire), deja=deja)
+        except Exception as e:   # noqa: BLE001 — une attente qui plante ou dépasse n'est jamais lue comme reçue
+            nouveaux, raison = None, "%s: %s" % (type(e).__name__, e)
+        else:
+            raison = "aucun passage rendu"
+        if not nouveaux or not isinstance(nouveaux, (list, tuple)):
+            m = "② sur GitHub : attente des tranches %s en ÉCHEC (%s)" % (texte, raison)
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print("ÉCHEC — " + m)
+            return 1
+        passages += [str(p) for p in nouveaux if str(p) not in passages]
+        etat["passages_github"] = passages
+        try:
+            code = T.recevoir(clone, racine, FAMILLE_GENERIQUE, passages, branche)
+        except BaseException as e:   # noqa: BLE001 — l'état ne reste jamais « EN COURS » figé ; l'erreur remonte
+            echec_imprevu(ch, etat, "la réception des passages %s" % " ".join(passages), e)
+            raise
+        etat["etapes"].append({"etape": "recevoir", "arguments": list(passages), "code": code, "ou": "github",
+                               "debut": maintenant(), "secondes": 0})
+        manquants = tranches_manquantes(ch, n)
+        if code == 0 and not manquants:
+            ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub : %d tranches reçues au centre" % n)
+            print("② SUR GITHUB : %d tranches reçues (passages %s)" % (n, " ".join(passages)))
+            return 0
+        if code not in (0, 3):
+            m = "② sur GitHub : la réception a rendu le code %d" % code
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print("ÉCHEC — " + m)
+            return 2 if code == 2 else 1
+    m = ("%s : tranches %s toujours absentes après un renvoi (branche %s, pointe %s) — rien n'est renvoyé une "
+         "troisième fois" % (A_REJOUER, ",".join(str(k) for k in manquants), branche, pointe[:9]))
+    ecrire_l_etat(ch, etat, A_REJOUER, m)
+    print(m)
+    return 1
+
+
+def echec_imprevu(ch, etat, quoi, e):
+    """Écrit l'état « ÉCHEC » pour une exception non prévue d'un geste de ② sur GitHub ; ne rend rien.
+
+    ① RÔLE — Qu'une exception imprévue de T.envoyer ou T.recevoir ne laisse jamais l'état « EN COURS » figé.
+    ② CONTEXTE D'APPEL — `jouer_sur_github`, dans le bloc qui attrape l'exception, juste avant de la relever.
+    ③ ENTRÉE — `ch`, `etat` ; `quoi` : le geste, en mots (exemple : « l'envoi des tranches 0,1,2 ») ; `e` : l'exception.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — —
+    [rend: rien]
+    ⑥ TRAITEMENT — `ecrire_l_etat(… « ÉCHEC », « ② sur GitHub : exception non prévue pendant <quoi> : <type>: <e> »)` ;
+      une erreur de cette écriture même (OSError) est avalée : l'exception d'origine doit remonter.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — N3 du superviseur R-759 du 20-12-2026 : une exception autre que celles que `main` attrape sortait en
+      trace, code 1, et laissait l'état « EN COURS ».
+    ⑨ CE QUI CLOCHE — Si l'écriture de l'état échoue aussi, l'état reste « EN COURS » ; la trace le dit.
+    ⑩ EFFET — Écrit l'état ; affiche une ligne.
+    ⑪ TERMINAISON — Rend la main. Un de mes appels peut-il ne pas revenir ? Non.
+    [sort: non]
+    """
+    m = "② sur GitHub : exception non prévue pendant %s : %s: %s" % (quoi, type(e).__name__, e)
+    try:
+        ecrire_l_etat(ch, etat, "ÉCHEC", m)
+    except OSError:
+        pass
+    print("ÉCHEC — " + m)
 
 
 def etapes_restantes(t, n):
@@ -272,34 +1121,41 @@ def etapes_restantes(t, n):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE liste de triplets.
     [rend: 1]
-    ⑥ TRAITEMENT — l'ordre de l'enchaîneur (A-919) ; les témoins viennent de E.FAITE, et « 2-tranche-<k> » pour une
-      tranche ; une étape est gardée si son témoin manque.
+    ⑥ TRAITEMENT — l'ordre de l'enchaîneur (A-919) ; les témoins viennent de E.FAITE, et D.TEMOIN_DE_TRANCHE
+      (« 2-tranche-<k> ») pour une tranche ; une étape est gardée si son témoin manque.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — l'enchaîneur refuse une étape déjà faite : la relancer ferait échouer une reprise.
-    ⑨ CE QUI CLOCHE — la forme « 2-tranche-<k> » est recopiée de l'enchaîneur (⑨ ① de l'en-tête).
+    ⑨ CE QUI CLOCHE — la forme du témoin de tranche est lue chez DECOUPER (R-708), qui la confronte au texte de
+      l'enchaîneur en tête de son `main` : ce contrôle ne tourne pas quand le lanceur tourne seul.
     ⑩ EFFET — aucun.
     ⑪ TERMINAISON — rend la main.
     [sort: non]
     """
     tout = [("preparer", (), E.FAITE["preparer"]), ("decliner", (), E.FAITE["decliner"])]
-    tout += [("jouer", (str(k), str(n)), "2-tranche-%d" % k) for k in range(n)]
+    tout += [("jouer", (str(k), str(n)), D.TEMOIN_DE_TRANCHE % k) for k in range(n)]
     tout += [("assembler", (), E.FAITE["assembler"]), ("trier", (), E.FAITE["trier"])]
     return [x for x in tout if x[2] not in t]
 
 
-def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None):
+def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, clone=None):
     """Enchaîne les étapes restantes ; rend le code de sortie.
 
     ① RÔLE — Le cœur du lanceur.
     ② CONTEXTE D'APPEL — `main`, une fois.
-    ③ ENTRÉE — `racine` (absolu, sans .git), `sid`, `essai`, `n` (tranches) ; `declaration` : le texte de
-      --famille-deja-jouee-declaree, ou None ; `maitre` : vrai sous `--cours-du-maitre` ; `depot` : le dépôt jugé
-      (absolu) donné par --depot=, ou None.
+    ③ ENTRÉE — `racine` (absolu, sans .git), `sid`, `essai`, `n` (tranches ; None sous --sur-github= : calculé après
+      ①) ; `declaration` : le texte de --famille-deja-jouee-declaree, ou None ; `maitre` : vrai sous
+      `--cours-du-maitre` ; `depot` : le dépôt jugé (absolu) donné par --depot=, ou None ; `clone` : le clone privé de
+      --sur-github= (absolu), ou None.
     ④ CONDITIONS D'ENTRÉE — `main` a vérifié les arguments et l'absence de .git.
     ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 3 (voir ⑤ de l'en-tête).
     [rend: 1]
-    ⑥ TRAITEMENT — voir ⑥ ② à ⑧ de l'en-tête ; chaque étape : `E.lancer` de l'enchaîneur, sortie dans
-      `<ch>/lanceur/<étape>.txt`, puis code ≠ 0 → ÉCHEC, puis témoin absent → ÉCHEC.
+    ⑥ TRAITEMENT — voir ⑥ ② à ⑧ de l'en-tête ; chaque étape : `faire_une_etape`. Sous --sur-github= (n None) :
+      les étapes d'avant « jouer » d'abord, puis N par `nombre_de_tranches` (capacité de MoulGen ; TropDeVersions →
+      ÉCHEC, code 2) ; un N déjà fixé par `tranches_de_la_copie` qui en diffère → REFUS dit, jamais ignoré ; le plan
+      écrit dans l'état ; le découpage comparé au journal, le fichier de la stratégie à jouer fixé ; dans la
+      boucle, une étape dont le témoin est déjà au journal (reçue de GitHub) est sautée ; la première « jouer » : `ou_jouer`
+      → « github » : `jouer_sur_github`, son code s'il n'est pas 0 ; « manque » : CONTRÔLE IMPOSSIBLE, code 2 ; une
+      « jouer » restante sous « github » sans témoin → ÉCHEC (jamais jouée ici). Un Refus → ÉCHEC, code 1.
     ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — A-965, A-919, A-777 et C12.
     ⑨ CE QUI CLOCHE — voir ⑨ de l'en-tête.
@@ -318,7 +1174,7 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None):
         etat = {"strategie": sid, "essai": essai, "etapes": []}
     etat["tranches"] = n
     # LE DÉCOUPAGE, LU DANS LE JOURNAL (L-3) : les tranches déjà témoignées doivent être celles du découpage en n.
-    mele = V.decoupage_mele(ch, n)
+    mele = V.decoupage_mele(ch, n) if n is not None else []
     if mele:
         message = "REFUS : --tranches=%d mêlerait deux découpages — %s" % (n, " · ".join(mele))
         ecrire_l_etat(ch, etat, "ÉCHEC", message)
@@ -348,9 +1204,8 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None):
         elif declaration:
             print("famille neuve : la déclaration n'est pas écrite (rien à lever)")
         t = V.temoins(ch)
-    variables = "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (sid, essai)
     if E.FAITE["preparer"] not in t:
-        m = reglages_non_valides(os.path.join(racine, "donnees", "combinatoires", variables))
+        m = reglages_non_valides(os.path.join(racine, *(TABLEAU_VALIDE % (sid, essai)).split("/")))
         if m:
             ecrire_l_etat(ch, etat, "ATTEND JEAN-LUC", ARRET_REGLAGES + " — " + " · ".join(m))
             print("%s — rien n'est lancé :\n  %s\n  proposition des réglages : python3 -B programmes/PREPARER_LES_"
@@ -377,39 +1232,146 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None):
             print(message)
             return 1
     etat["cours_du_maitre_demande"] = bool(maitre)
-    ou = None
-    for etape, args, temoin in etapes_restantes(t, n):
-        if etape == "jouer" and ou is None:
-            ou, raison = ou_jouer()
-            print(raison)
-            etat["ou_jouer"] = {"ou": ou, "raison": raison}
-            if ou != "local":
-                ecrire_l_etat(ch, etat, "CONTRÔLE IMPOSSIBLE", raison)
+    if clone:
+        etat["sur_github"] = clone
+    try:
+        if n is None:   # ② SUR GITHUB (A-1559) : N se calcule sur ①, donc ⓪ ① d'abord
+            # SEULES ⓪ ET ① : avec un découpage provisoire en 1, une tranche 0 déjà reçue rendrait « assembler »
+            # restante (trouvé par G8b le 19-12-2026 : l'assemblage partait sans la tranche 2)
+            for etape, args, temoin in etapes_restantes(t, 1):
+                if etape not in ("preparer", "decliner"):
+                    break
+                code = faire_une_etape(racine, sid, essai, ch, etat, etape, args, temoin, maitre, None)
+                if code is not None:
+                    return code
+            t = V.temoins(ch)
+            fixe = tranches_de_la_copie(racine, sid, essai)
+            # N PAR LA CAPACITÉ DE LA FAMILLE (B1-bis du superviseur R-759 du 20-12-2026) : jamais d'une mesure d'une
+            # autre fiche ; en reprise, le N déjà fixé doit être celui-là — le découpage ne change pas en cours de chaîne
+            try:
+                n, plan = nombre_de_tranches(ch, T.famille(racine, FAMILLE_GENERIQUE)[0])
+            except TropDeVersions as e:
+                message = "TROP DE VERSIONS POUR UN ENVOI : %s" % e
+                ecrire_l_etat(ch, etat, "ÉCHEC", message)
+                print(message)
                 return 2
-        ecrire_l_etat(ch, etat, "EN COURS", "étape %s %s lancée" % (etape, " ".join(args)))
-        debut, t0 = maintenant(), time.monotonic()
-        options = [MAITRE] if etape == "preparer" and maitre else []
-        code = E.lancer(racine, ch, "lanceur/%s%s" % (etape, "_" + args[0] if etape == "jouer" else ""),
-                        ENCHAINEUR, racine, sid, essai, etape, *args, *options, delai=DELAI)
-        etat["etapes"].append({"etape": etape, "arguments": list(args), "code": code, "ou": ou or "local",
-                               "debut": debut, "secondes": round(time.monotonic() - t0, 1)})
-        if code != 0:
-            ecrire_l_etat(ch, etat, "ÉCHEC", "étape %s %s : l'enchaîneur a rendu le code %d (sortie : lanceur/)"
-                          % (etape, " ".join(args), code))
-            print("ÉCHEC — étape %s %s : l'enchaîneur a rendu le code %d" % (etape, " ".join(args), code))
-            return 1
-        if temoin not in V.temoins(ch):
-            ecrire_l_etat(ch, etat, "ÉCHEC", "étape %s %s : code 0 mais sans témoin %s au journal"
-                          % (etape, " ".join(args), temoin))
-            print("ÉCHEC — étape %s : code 0 sans témoin %s" % (etape, temoin))
-            return 1
-        if etape == "preparer":
-            m = reglages_non_valides(os.path.join(ch, V.temoins(ch)["0-variables-validees"][0]))
-            if m:
-                ecrire_l_etat(ch, etat, "ATTEND JEAN-LUC", ARRET_REGLAGES + " — copie figée : " + " · ".join(m))
-                print("%s — copie figée non validée :\n  %s" % (ARRET_REGLAGES, "\n  ".join(m)))
-                return CODE_REGLAGES
+            if fixe is not None and fixe != n:
+                raise Refus("%s de la copie fixe %d tranches, la capacité de %s en donne %d (plan %s) — le découpage "
+                            "ne change pas en cours de chaîne ; rien n'est envoyé" % (FICHIER_A_JOUER, fixe,
+                                                                                    FAMILLE_GENERIQUE, n, plan))
+            etat["plan_des_tranches"] = plan
+            print("N %s (R-728) : %d tranches de %d versions au plus — %s" % (
+                "CALCULÉ" if fixe is None else "RETROUVÉ", n, plan["versions_par_tranche"], plan))
+            etat["tranches"] = n
+            mele = V.decoupage_mele(ch, n)
+            if mele:
+                message = "REFUS : %d tranches calculées mêleraient deux découpages — %s" % (n, " · ".join(mele))
+                ecrire_l_etat(ch, etat, "ÉCHEC", message)
+                print(message)
+                return 1
+            fixer_la_strategie_a_jouer(racine, sid, essai, n, maitre)
+        ou = None
+        for etape, args, temoin in etapes_restantes(t, n):
+            if etape == "jouer" and ou == "github" and temoin in V.temoins(ch):   # reçue par `jouer_sur_github`
+                continue
+            if etape == "jouer" and ou is None:
+                ou, raison = ou_jouer(racine, clone)
+                print(raison)
+                etat["ou_jouer"] = {"ou": ou, "raison": raison}
+                if ou == "manque":
+                    ecrire_l_etat(ch, etat, "CONTRÔLE IMPOSSIBLE", raison)
+                    return 2
+                if ou == "github":
+                    code = jouer_sur_github(clone, racine, sid, essai, n, ch, etat)
+                    if code != 0:
+                        return code
+                    continue
+            if etape == "jouer" and ou == "github":
+                m = "étape jouer %s : témoin absent après la réception de GitHub — jamais jouée ici" % " ".join(args)
+                ecrire_l_etat(ch, etat, "ÉCHEC", m)
+                print("ÉCHEC — " + m)
+                return 1
+            code = faire_une_etape(racine, sid, essai, ch, etat, etape, args, temoin, maitre, ou)
+            if code is not None:
+                return code
+    except Refus as e:
+        ecrire_l_etat(ch, etat, "ÉCHEC", "REFUS : %s" % e)
+        print("REFUS — %s" % e)
+        return 1
     return juger_les_retenues(racine, sid, essai, ch, etat, depot)
+
+
+def tranches_de_la_copie(racine, sid, essai):
+    """Rend N lu dans le fichier de la stratégie à jouer de la copie s'il porte cette chaîne, sinon None.
+
+    ① RÔLE — La reprise sous --sur-github= : le N d'un appel précédent fait foi (le découpage ne change pas).
+    ② CONTEXTE D'APPEL — `executer`.
+    ③ ENTRÉE — `racine`, `sid`, `essai`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un entier, ou None (fichier absent).
+    [rend: 1]
+    ⑥ TRAITEMENT — fichier absent → None ; sinon D.lire_la_strategie_a_jouer(racine) ; autre stratégie ou autre essai
+      → Refus.
+    ⑦ UNITÉ — tranches.
+    ⑧ POURQUOI — R-708 : la lecture est celle des machines.
+    ⑨ CE QUI CLOCHE — ⑨ ② de l'en-tête (chemin recopié).
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main, ou lève Refus ou ce que lève le lecteur.
+    [sort: non]
+    """
+    if not os.path.exists(os.path.join(racine, *FICHIER_A_JOUER.split("/"))):
+        return None
+    lu = D.lire_la_strategie_a_jouer(racine)
+    if (lu.get("strategie"), lu.get("essai")) != (sid, essai):
+        raise Refus("%s de la copie porte %s %s, pas %s %s — une copie par chaîne" % (
+            FICHIER_A_JOUER, lu.get("strategie"), lu.get("essai"), sid, essai))
+    return int(lu["tranches"])
+
+
+def faire_une_etape(racine, sid, essai, ch, etat, etape, args, temoin, maitre, ou):
+    """Lance UNE étape par l'enchaîneur et la contrôle ; rend None si elle est faite, sinon le code de sortie.
+
+    ① RÔLE — Le geste commun à chaque étape de la boucle d'`executer` (sorti de la boucle le 19-12-2026 pour servir
+      aussi aux étapes d'avant le calcul de N sous --sur-github=).
+    ② CONTEXTE D'APPEL — `executer`.
+    ③ ENTRÉE — `racine`, `sid`, `essai`, `ch`, `etat` ; `etape`, `args`, `temoin` : un triplet d'`etapes_restantes` ;
+      `maitre` ; `ou` : « local » ou None (écrit dans l'état).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : None, ou 1 (échec, témoin absent) ou CODE_REGLAGES.
+    [rend: 1]
+    ⑥ TRAITEMENT — état « EN COURS » ; `E.lancer` de l'enchaîneur (sortie dans `<ch>/lanceur/<étape>.txt`) ; code ≠ 0
+      → ÉCHEC ; témoin absent → ÉCHEC ; après preparer, la validation relue sur la copie figée.
+    ⑦ UNITÉ — secondes.
+    ⑧ POURQUOI — A-965, A-919.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Celui de l'enchaîneur ; écrit l'état.
+    ⑪ TERMINAISON — Rend la main ; l'appel est borné (`DELAI`).
+    [sort: non]
+    """
+    ecrire_l_etat(ch, etat, "EN COURS", "étape %s %s lancée" % (etape, " ".join(args)))
+    debut, t0 = maintenant(), time.monotonic()
+    options = [MAITRE] if etape == "preparer" and maitre else []
+    code = E.lancer(racine, ch, "lanceur/%s%s" % (etape, "_" + args[0] if etape == "jouer" else ""),
+                    ENCHAINEUR, racine, sid, essai, etape, *args, *options, delai=DELAI)
+    etat["etapes"].append({"etape": etape, "arguments": list(args), "code": code, "ou": ou or "local",
+                           "debut": debut, "secondes": round(time.monotonic() - t0, 1)})
+    if code != 0:
+        ecrire_l_etat(ch, etat, "ÉCHEC", "étape %s %s : l'enchaîneur a rendu le code %d (sortie : lanceur/)"
+                      % (etape, " ".join(args), code))
+        print("ÉCHEC — étape %s %s : l'enchaîneur a rendu le code %d" % (etape, " ".join(args), code))
+        return 1
+    if temoin not in V.temoins(ch):
+        ecrire_l_etat(ch, etat, "ÉCHEC", "étape %s %s : code 0 mais sans témoin %s au journal"
+                      % (etape, " ".join(args), temoin))
+        print("ÉCHEC — étape %s : code 0 sans témoin %s" % (etape, temoin))
+        return 1
+    if etape == "preparer":
+        m = reglages_non_valides(os.path.join(ch, V.temoins(ch)["0-variables-validees"][0]))
+        if m:
+            ecrire_l_etat(ch, etat, "ATTEND JEAN-LUC", ARRET_REGLAGES + " — copie figée : " + " · ".join(m))
+            print("%s — copie figée non validée :\n  %s" % (ARRET_REGLAGES, "\n  ".join(m)))
+            return CODE_REGLAGES
+    return None
 
 
 def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
@@ -510,8 +1472,10 @@ def main(argv):
     [rend: 1]
     ⑥ TRAITEMENT — ① 3 arguments, au plus une fois « --tranches=N » (N de 1 à 99), au plus une fois
       « --famille-deja-jouee-declaree=<texte non vide> », au plus une fois « --cours-du-maitre » et au plus une fois
-      « --depot=<chemin non vide> », aucune autre option, sinon usage et 2 · ② racine absente ou
-      portant .git → 2 · ③ `executer` · ④ V.Impossible, OSError, ValueError, KeyError, IndexError → 2.
+      « --depot=<chemin non vide> », au plus une fois « --sur-github=<chemin non vide> », « --tranches » jamais
+      avec « --sur-github » (R-728 : N se calcule), aucune autre option, sinon usage et 2 · ② racine absente ou portant .git → 2 ; sous --sur-github= :
+      `clone_propre` non vide → 2 · ③ `executer` (n None sous --sur-github=) · ④ V.Impossible, OSError, ValueError,
+      KeyError, IndexError → 2.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-734 : un contrôle qui n'a pas pu tourner ne rend jamais 0 ; A-861 : jamais dans un dépôt.
     ⑨ CE QUI CLOCHE — —
@@ -524,11 +1488,13 @@ def main(argv):
     dec = [a[len(DECLARER):].strip() for a in argv[1:] if a.startswith(DECLARER)]
     maitre = argv[1:].count(MAITRE)
     dep = [a[len(DEPOT):].strip() for a in argv[1:] if a.startswith(DEPOT)]
-    autres = [a for a in argv[1:] if a.startswith("--") and not a.startswith(("--tranches=", DECLARER, DEPOT))
-              and a != MAITRE]
+    gh = [a[len(SUR_GITHUB):].strip() for a in argv[1:] if a.startswith(SUR_GITHUB)]
+    autres = [a for a in argv[1:] if a.startswith("--") and not a.startswith(("--tranches=", DECLARER, DEPOT,
+                                                                                SUR_GITHUB)) and a != MAITRE]
     n = int(tr[0]) if len(tr) == 1 and tr[0].isdigit() else None
     if len(pos) != 3 or autres or len(tr) > 1 or len(dec) > 1 or (tr and not (n and 1 <= n <= 99)) or \
-            (dec and not dec[0]) or maitre > 1 or len(dep) > 1 or (dep and not dep[0]):
+            (dec and not dec[0]) or maitre > 1 or len(dep) > 1 or (dep and not dep[0]) or len(gh) > 1 or \
+            (gh and not gh[0]) or (gh and tr):
         print(__doc__.split("① RÔLE")[0])
         return 2
     racine, sid, essai = os.path.abspath(pos[0]), pos[1], pos[2]
@@ -536,11 +1502,17 @@ def main(argv):
         print("ARRÊT : %s absent ou porteur de .git — la moulinette ne tourne que sur une copie (A-861)" % racine)
         return 2
     try:
-        if n is None:
+        clone = os.path.abspath(gh[0]) if gh else None
+        if clone:
+            m = clone_propre(clone)
+            if m:
+                print("ARRÊT (--sur-github) : " + " · ".join(m))
+                return 2
+        elif n is None:
             import FABRIQUER_LE_CIRCUIT_PUBLIC as F
             n = F.LARGEUR_DES_CIRCUITS_LONGS
         return executer(racine, sid, essai, n, dec[0] if dec else None, maitre=bool(maitre),
-                        depot=os.path.abspath(dep[0]) if dep else None)
+                        depot=os.path.abspath(dep[0]) if dep else None, clone=clone)
     except (V.Impossible, OSError, ValueError, KeyError, IndexError) as e:
         print("CONTRÔLE IMPOSSIBLE (R-734) : %s: %s" % (type(e).__name__, e))
         return 2

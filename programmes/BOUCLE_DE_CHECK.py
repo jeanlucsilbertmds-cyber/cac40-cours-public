@@ -205,6 +205,45 @@ def memoire(depot, cote, ecrire=None):
         return {"annonces": [], "verifiees": {}}
 
 
+def branche_de_jeu(nom):
+    """Rend vrai si `nom` est une branche de jeu du lanceur (travail-jouer-<S>-<E>-tranches), jamais une version à relire.
+
+    ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE pose les DONNÉES d'une stratégie jouée sur GitHub : elles
+      ne portent aucune note à relire et ne sont jamais supprimées.
+    ② CONTEXTE D'APPEL — `versions_en_attente`, pour chaque branche travail-*.
+    ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
+      « travail-shb1-tranches », « travail-b » → faux.
+    ④ CONDITIONS D'ENTRÉE — programmes/ALIMENTER_GITHUB.py à côté de ce fichier.
+    ⑤ SORTIE — UNE valeur : un booléen.
+    [rend: 1]
+    ⑥ TRAITEMENT — ALIMENTER_GITHUB.branche_de_jeu, chargé UNE fois par son chemin (importlib), voisin de ce fichier.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur R-759 du 20-12-2026 (N2) : chaque branche de jeu devenait une « version en attente » et
+      arrêtait la boucle sur « plusieurs ». La relève Cowork les ignore déjà (texte de sa tâche planifiée : « Ignore …
+      les branches de mesure seule (« -mesure », « -tranches ») »). La reconnaissance vit UNE fois, dans ALIMENTER_GITHUB
+      (R-708 : deux implémentations d'une même chose divergent toujours).
+    ⑨ CE QUI CLOCHE — ① Le chargement exécute le code de tête d'ALIMENTER_GITHUB (il charge PUBLIER_LES_VERSIONS_EN_ATTENTE,
+      ETAT_DES_TRAVAUX et LIVRER) ; s'il échoue, l'erreur remonte et `versions_en_attente` rend « illisible ». ② Les
+      branches écartées ne sont pas comptées dans les messages (le compte dit celles qu'une archive clôt). ③ La relève
+      Cowork écarte tout « -tranches » ; ici, seule la forme du lanceur (« travail-jouer-…-tranches ») l'est.
+    ⑩ EFFET — Charge un module voisin la première fois.
+    ⑪ TERMINAISON — Rend la main, ou lève l'erreur de chargement. Un de mes appels peut-il ne pas revenir ? Non.
+    [sort: non]
+    """
+    global _ALIMENTER
+    if _ALIMENTER is None:
+        import importlib.util
+        sp = importlib.util.spec_from_file_location(
+            "alimenter_pour_la_boucle", os.path.join(os.path.dirname(os.path.abspath(__file__)), "ALIMENTER_GITHUB.py"))
+        module = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(module)
+        _ALIMENTER = module
+    return _ALIMENTER.branche_de_jeu(nom)
+
+
+_ALIMENTER = None   # ALIMENTER_GITHUB, chargé à la première question de `branche_de_jeu`
+
+
 def versions_en_attente(depot):
     """Rend les versions en attente connues du distant, sans le préfixe « origin/ », et le nombre de branches écartées.
 
@@ -226,7 +265,9 @@ def versions_en_attente(depot):
     ⑥ TRAITEMENT — ① git branch -r --list 'origin/travail-*' (le motif d'avant, inchangé) ; un échec → (None, 0,
       motif) · ② git for-each-ref sur refs/remotes/origin/ : le commit de chaque référence distante ; un échec → toutes
       les branches gardées, 0 écartée, et le motif le dit · ③ une branche travail-X est écartée si et seulement si
-      origin/archive/travail-X existe ET pointe le même commit que origin/travail-X.
+      origin/archive/travail-X existe ET pointe le même commit que origin/travail-X · ①bis avant ② : une branche de
+      jeu du lanceur (`branche_de_jeu`) est écartée, sans être comptée ; une erreur de reconnaissance → (None, 0,
+      motif).
     ⑦ UNITÉ — Des branches.
     ⑧ POURQUOI — Il n'y en a jamais plus d'une à la fois : c'est ce qui permet de la trouver seul. Mais A-448 (« supprimée
       dès sa fusion ») n'a jamais été appliquée : le 03-12-2026, 204 branches travail-* au distant arrêtaient la boucle
@@ -249,6 +290,10 @@ def versions_en_attente(depot):
     if code != 0:
         return None, 0, f"la liste des branches travail-* n'a pas pu être lue (git, code {code})"
     noms = sorted(x.strip()[len("origin/"):] for x in sortie.split("\n") if x.strip().startswith("origin/travail-"))
+    try:   # LES BRANCHES DE JEU DU LANCEUR ne sont jamais des versions à relire (N2 du superviseur du 20-12-2026)
+        noms = [n for n in noms if not branche_de_jeu(n)]
+    except Exception as e:   # noqa: BLE001 — R-734 : un tri qui n'a pas pu tourner ne passe pas pour une liste
+        return None, 0, f"les branches de jeu n'ont pas pu être reconnues ({type(e).__name__}: {e})"
     code, sortie = git(depot, "for-each-ref", "--format=%(refname) %(objectname)", "refs/remotes/origin/")
     if code != 0:
         return noms, 0, f"lecture des archives impossible (git, code {code}) : aucune branche écartée"

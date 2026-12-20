@@ -191,6 +191,8 @@ SABOTAGES = {
     "S57_numeros_0_et_1_admis": [("int(m.group(1)) <= 1 or ", "")],
     # branches archivées à l'identique sous archive/ (A-1242, décision de Jean-Luc du 03-12-2026 à 22h32 ; superviseur
     # R-759 du même soir, verdict DE FOND sous conditions) : E1 à E7bis
+    # N2 du superviseur R-759 du 20-12-2026 : E7ter
+    "S90_branche_de_jeu_gardee": [("        noms = [n for n in noms if not branche_de_jeu(n)]\n", "        pass\n")],
     "S64_archives_ignorees": [('        if archive is not None and archive == pointes.get("refs/remotes/origin/" + n):\n',
                                '        if False:\n')],
     "S65_archive_sans_le_commit": [(' and archive == pointes.get("refs/remotes/origin/" + n):\n', ':\n')],
@@ -1201,6 +1203,14 @@ def tour(module):
         return debut(r, 2, "ERREUR · la liste des branches travail-*")
     cas("E7bis", e7bis)
 
+    def e7ter(m):       # une branche de jeu du lanceur n'est jamais une version en attente (N2 du superviseur, 20-12-2026)
+        m.ecrire("travail-jouer-FAUX-V1-E01-tranches", {"donnees/combinatoires/STRATEGIE_A_JOUER.json": "{}\n"}, T0 + 10)
+        m.ecrire("travail-b", {"echanges/RELU.md": ACCEPTE}, T0 + 20)
+        r = regard(m)
+        return (debut(r, 0, "ARRÊT · BOUCLE NON LANCÉE") and "travail-b" in r[1] and "travail-jouer" not in r[1]
+                and B.versions_en_attente(m.copie_du_programme) == (["travail-b"], 0, ""))
+    cas("E7ter", e7ter)
+
     # E8 à E10bis — G3 du RÉPARTITEUR DE TRAVAUX (répartir sur GitHub, sur Cowork et sur le Chat ; décision de
     # Jean-Luc du 09-12-2026, 16h12-16h19) : une boucle par version en attente, la version NOMMÉE (« --branche »).
     def nommee(m, branche, cote="chat"):
@@ -1304,6 +1314,11 @@ def main():
             try:
                 p = os.path.join(d, "BOUCLE_DE_CHECK.py")
                 open(p, "w", encoding="utf-8").write(t)
+                # LES VOISINS, PAR LIENS (20-12-2026) : BOUCLE_DE_CHECK charge ALIMENTER_GITHUB à côté de lui
+                # (`branche_de_jeu`) ; sans eux, chaque sabotage « mordrait » par un chargement manqué.
+                for f in os.listdir(os.path.dirname(MODULE)):
+                    if f.endswith(".py") and f != "BOUCLE_DE_CHECK.py":
+                        os.symlink(os.path.join(os.path.dirname(MODULE), f), os.path.join(d, f))
                 f = tour(p)
             finally:
                 shutil.rmtree(d, ignore_errors=True)

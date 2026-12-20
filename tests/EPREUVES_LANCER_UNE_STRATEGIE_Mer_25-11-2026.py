@@ -23,14 +23,15 @@ version visée « fiche elle-même » et le module vide ont leurs cas (N-4, C20,
 FIGÉE au contrat (L-11, C13 fermés : C13, C13b) et s'auto-vérifie (C22).
 
 USAGE
-    python3 -B tests/EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py <source> [--sans-sabotages]
+    python3 -B tests/EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py <source> [--sans-sabotages] [--seulement=S1,SG7x]
 
 ① RÔLE — Prouver que le lanceur enchaîne, reprend, s'arrête sur la validation des réglages, refuse ④ pour une famille
   déjà jouée sur 2000-2023 sans déclaration (A-777, C12), juge toutes les versions retenues, et rougit quand une étape
   est sautée.
 ② CONTEXTE D'APPEL — À la main, ou par la certification (qui lance chaque tests/*.py avec la seule copie).
 ③ ENTRÉE — `<source>` : la racine d'une copie du dépôt (ses programmes/ sont éprouvés) ; `--sans-sabotages` : les cas
-  seulement.
+  seulement ; `--seulement=<noms>` : les seuls sabotages nommés, séparés par des virgules (un nom inconnu → 2), pour
+  ménager la mémoire partagée (20-12-2026).
 ④ CONDITIONS D'ENTRÉE — `<source>/programmes/LANCER_UNE_STRATEGIE.py` existe.
 ⑤ SORTIE — UNE valeur, le code : 0 tout tient · 1 un cas tombe ou un sabotage ne mord pas · 2 l'épreuve n'a pas pu
   tourner (ancre de sabotage absente, usage faux — R-734).
@@ -43,7 +44,8 @@ USAGE
 ⑨ CE QUI CLOCHE — ① Les programmes de la moulinette sont des doublures : leur vrai comportement est éprouvé par
   tests/EPREUVES_ENCHAINER_LA_MOULINETTE_Jeu_19-11-2026.py, pas ici. ② Le contrôle « code 0 sans témoin » du lanceur
   n'a aucun cas : le vrai enchaîneur n'écrit jamais l'un sans l'autre (nommé à la passe ④). ③ La branche
-  « github-non-branche » de `ou_jouer` n'est pas jouée : la table du relais ne porte pas « moulinette ». ④ La porte du
+  « github-non-branche » de l'ancienne `ou_jouer` a disparu le 19-12-2026 (A-1559) ; ses quatre réponses actuelles
+  sont jouées par G0. ④ La porte du
   VRAI juge n'est pas jouée (doublure) : C11b appelle `V.motifs` comme elle, avec une version visée. ⑤ La doublure de
   JOUER découpe par la VRAIE fonction `JOUER_LES_VERSIONS.tranche` de la source, et sa doublure d'assemblage refuse un
   doublon ou un manque comme la vraie (MINEUR de L-3) ; elle LIT la tranche par la VRAIE
@@ -56,6 +58,18 @@ USAGE
   la racine → code 2). Les modules « C5 » de la copie fabriquée portent donc le VRAI code de C5, lu dans la source
   (jamais exécuté ici : seule son empreinte compte). ⑦ `porte_du_juge` est jouée par C19 avec un juge FACTICE
   (`porte_du_juge_factice`, ⑨ ①) : le VRAI juge ne l'est pas.
+  ⑧ (A-1559) Les cas G0, G7-G9 jouent le VRAI lanceur et de VRAIS dépôts git LOCAUX ; TRANSPORTER
+  (envoyer, attendre, recevoir), T.famille et D.lire_la_strategie_a_jouer sont des BOUCHONS (PILOTE) — ni le relais,
+  ni GitHub, ni la vraie famille MoulGen, ni le vrai `attendre` ne sont joués ; la machine et le rassemblement sont
+  remplacés par l'enchaîneur lancé sur la copie. Les sabotages « SG » ne rejouent que ces cas. Depuis le 20-12-2026
+  (superviseur R-759, B1-B3 et N3) : G0c famille MoulGen sur une autre commande ; G7x, G7y la branche de jeu ne porte
+  que des données ; G9x une exception imprévue de l'envoi écrit « ÉCHEC ». Reprise du 20-12-2026 (superviseur R-759,
+  B1-bis, B3-bis, N1, N2) : G9, G9u N par la capacité de MoulGen (aucune tranche vide), G9e/G9f la garde « trop de
+  versions » et sa limite (coût de référence remplacé par le pilote), G9o l'option --mesure= retirée, G9n un N fixé
+  qui contredit la capacité ; G7t, G7z la branche de jeu ne porte que les fichiers de ce lancement (la table des
+  épreuves refusée), G7x2, G7y2 le second filet « s'exécute » ; G9b, G9w, G9p les passages présents AVANT l'envoi
+  écartés (renvoi, numéros décroissants, premier tour d'une reprise) — le bouchon d'attente RELÈVE `deja`, le vrai
+  filtre est éprouvé par G5c et G6d de l'épreuve du transport.
 ⑩ EFFET — Écrit sous le dossier de travail seulement.
 ⑪ TERMINAISON — Chaque lancement est borné à 120 s. [sort: oui — code]
 """
@@ -415,7 +429,7 @@ def les_cas(prog, travail):
     ok = code == 0 and FIN in out and e.get("statut") == "TERMINÉ" and e.get("message", "").startswith(FIN) \
         and j == attendu | juges and sha(os.path.join(a, "donnees", "cac40_strategies.csv")) != reg \
         and len(e.get("etapes", [])) == N + 6 \
-        and e.get("ou_jouer", {}).get("ou") == "local" and "relais" in e.get("ou_jouer", {}).get("raison", "")
+        and e.get("ou_jouer", {}).get("ou") == "local" and "exception" in e.get("ou_jouer", {}).get("raison", "")
     r.append(("C1 passage complet ⓪→④, deux versions jugées", ok, "code %d, %d étapes, témoins %d" %
               (code, len(e.get("etapes", [])), len(j))))
     # C2 — reprise d'une chaîne finie : rien n'est relancé, même arrêt.
@@ -620,6 +634,426 @@ def les_cas(prog, travail):
     return r
 
 
+# ② SUR GITHUB (A-1559, 19-12-2026) — G7, G8, G9. Les fonctions de TRANSPORTER (envoyer, attendre, recevoir), la famille
+# de la table (T.famille) et le lecteur du fichier à jouer (D.lire_la_strategie_a_jouer, d'un autre lot) sont des
+# BOUCHONS posés dans un python neuf (PILOTE) ; les dépôts « distant » et « clone » sont LOCAUX ; la poussée, la
+# comparaison des octets, ⓪ ① et ③ ④ sont les vrais (la moulinette, des doublures, comme C1).
+PILOTE = r'''
+import json, os, subprocess, sys
+prog_dir, mode, a = sys.argv[1], sys.argv[2], json.loads(sys.argv[3])
+sys.path.insert(0, prog_dir)
+if a.get("sans_exception"):
+    import ENCHAINER_LA_MOULINETTE as E0
+    os.environ.pop(E0.VARIABLE_D_EXCEPTION, None)
+import LANCER_UNE_STRATEGIE as L
+journal = {"envois": [], "attentes": [], "receptions": []}
+FICHIER = os.path.join("donnees", "combinatoires", "STRATEGIE_A_JOUER.json")
+def lire_la_strategie_a_jouer(racine):
+    return json.load(open(os.path.join(racine, FICHIER), encoding="utf-8"))
+L.D.lire_la_strategie_a_jouer = lire_la_strategie_a_jouer
+n_table = a.get("n_table", 64)
+def famille(racine, nom):
+    if a.get("sans_famille") or nom != "MoulGen":
+        raise ValueError("famille de tranches inconnue de la table de %s : %r" % (racine, nom))
+    commande = "tranche" if a.get("autre_commande") else "tranche-generique"
+    return n_table, [commande, "{copie}", "0", str(n_table)], ["MoulGenT%d" % k for k in range(n_table)]
+L.T.famille = famille
+def envoyer(racine, branche, nom, texte):
+    pointe = subprocess.run(["git", "-C", racine, "ls-remote", "origin", "refs/heads/" + branche],
+                            capture_output=True, text=True).stdout.split()
+    journal["envois"].append([branche, texte, bool(pointe)])
+    if a.get("envoi_plante"):
+        raise RuntimeError("envoi planté (épreuve G9x)")
+    return 0
+L.T.envoyer = envoyer
+crees = []
+def attendre(clone, famille_, codes, pointe, delai_s, pas_s, horloge=None, deja=None):
+    horloge.sleep(0)
+    journal["attentes"].append([famille_, codes, pointe, delai_s > 0, deja])
+    i = len(journal["attentes"])
+    crees.append("%d" % ((9100 - i) if a.get("decroissants") else (9000 + i)))
+    return [crees[-1]]
+L.T.attendre = attendre
+def passages_de_la_pointe(clone, famille_, codes, pointe, deja=None):
+    return [(p, c) for p in list(a.get("presents", [])) + crees for c in codes if not deja or p not in deja]
+L.T.passages_de_la_pointe = passages_de_la_pointe
+if a.get("cout"):
+    L.E.COUT_DE_REFERENCE_D_UNE_VERSION = a["cout"]
+if a.get("elargir"):
+    vrai_f = L.fichiers_de_ce_lancement
+    L.fichiers_de_ce_lancement = lambda sid, essai: vrai_f(sid, essai) | set(a["elargir"])
+def recevoir(racine, copie, nom, passages, branche=None, depuis="origin"):
+    n = lire_la_strategie_a_jouer(copie)["tranches"]
+    ks = [int(k) for k in journal["envois"][-1][1].split(",")]
+    tour = len(journal["receptions"]) + 1
+    manque = (n - 1) if a.get("manque") == "dernier" else a.get("manque")
+    joues = ks if manque is None or (a.get("manque_une_fois") and tour > 1) else [k for k in ks if k != manque]
+    for k in joues:   # la machine k et le rassemblement, remplacés par l'enchaîneur sur la copie (exception dite)
+        subprocess.run([sys.executable, "-B", os.path.join(prog_dir, "ENCHAINER_LA_MOULINETTE.py"), copie,
+                        a["sid"], a["essai"], "jouer", str(k), str(n)], capture_output=True, cwd=copie, timeout=120)
+    journal["receptions"].append(list(passages))
+    return 0 if set(joues) == set(ks) else 3
+L.T.recevoir = recevoir
+r = {}
+if mode == "poser":
+    if a.get("octet_change"):
+        vrai = L.ecrire_un_blob
+        def faux(clone, octets):
+            return vrai(clone, octets[:-1] + bytes([octets[-1] ^ 1]) if octets else b"x")
+        L.ecrire_un_blob = faux
+    if a.get("copie_change"):
+        vrai2 = L.ecrire_un_blob
+        def change(clone, octets):
+            sha = vrai2(clone, octets)
+            for c in a["copie_change"]:
+                with open(os.path.join(a["copie"], c), "ab") as fh:
+                    fh.write(b"#")
+            return sha
+        L.ecrire_un_blob = change
+    try:
+        r["rendu"] = list(L.poser_la_branche_de_jeu(a["clone"], a["copie"], a["sid"], a["essai"]))
+    except L.Refus as e:
+        r["refus"] = str(e)
+elif mode == "n":
+    rendus = []
+    for v, nt in a["cas_n"]:
+        L.compter_les_versions = lambda ch, v=v: v
+        try:
+            n, plan = L.nombre_de_tranches(None, nt)
+            rendus.append([v, nt, n, plan["versions_par_tranche"]])
+        except L.TropDeVersions as e:
+            rendus.append([v, nt, "trop", str(e)[:120]])
+    r["rendu"] = rendus
+elif mode == "ou":
+    r["rendu"] = list(L.ou_jouer(a["copie"], a.get("clone")))
+else:
+    try:
+        r["code"] = L.main(["lanceur", a["copie"], a["sid"], a["essai"]] + a.get("options", []))
+    except Exception as e:
+        r["exception"] = "%s: %s" % (type(e).__name__, e)
+r.update(journal)
+print("RESULTAT " + json.dumps(r, ensure_ascii=False))
+'''
+
+
+def piloter(prog, travail, mode, **a):
+    """Lance PILOTE dans un python neuf ; rend son dictionnaire RESULTAT ({} s'il manque). [rend: 1]
+
+    ①–⑪ : ① les cas G · ② `les_cas_github` · ③ `prog` : le lanceur (ses voisins importés), `travail`, `mode`
+    (poser, ou, main), `a` : les arguments du pilote · ④ — · ⑤ UNE valeur · ⑥ PILOTE écrit sous `travail`, lancé, la
+    ligne RESULTAT relue · ⑦ secondes · ⑧ un python neuf par cas : chaque sabotage importe SON lanceur · ⑨ — ·
+    ⑩ celui du pilote · ⑪ borné à 600 s. [sort: non]
+    """
+    pilote = os.path.join(travail, "pilote.py")
+    with open(pilote, "w", encoding="utf-8") as fh:
+        fh.write(PILOTE)
+    a.setdefault("sid", SID)
+    a.setdefault("essai", ESSAI)
+    p = subprocess.run([sys.executable, "-B", pilote, os.path.dirname(prog), mode, json.dumps(a)], capture_output=True,
+                       text=True, timeout=600)
+    for ligne in p.stdout.splitlines():
+        if ligne.startswith("RESULTAT "):
+            return json.loads(ligne[len("RESULTAT "):])
+    return {"plantage": (p.stdout + p.stderr)[-600:]}
+
+
+def git_local(dossier, *args):
+    """git dans `dossier` ; rend la sortie texte, lève si le code n'est pas 0. [rend: 1] ①–⑪ : outil des cas G, borné
+    à 120 s. [sort: non]"""
+    return subprocess.run(["git", "-C", dossier] + list(args), capture_output=True, text=True, timeout=120,
+                          check=True).stdout
+
+
+def depots(dossier, copie, avant_main=None):
+    """Fabrique un dépôt distant nu et un clone dont main porte la copie ; rend le chemin du clone. [rend: 1]
+
+    ①–⑪ : ① le « dépôt privé » des cas G · ② `les_cas_github` · ③ `dossier` (absent), `copie`, `avant_main` :
+    {chemin relatif : texte} posé sur main à la place du fichier de la copie (la copie en différera) · ④ — ·
+    ⑤ UNE valeur · ⑥ git init --bare, clone, copie recopiée, commit, poussée · ⑦ — · ⑧ G7, G8, G9 sans réseau ·
+    ⑨ — · ⑩ écrit sous `dossier` · ⑪ rend la main. [sort: non]
+    """
+    os.makedirs(dossier)
+    distant, clone = os.path.join(dossier, "distant.git"), os.path.join(dossier, "clone")
+    git_local(dossier, "init", "-q", "--bare", "-b", "main", distant)
+    git_local(dossier, "clone", "-q", distant, clone)
+    for c in ("user.name", "user.email"):
+        git_local(clone, "config", c, "epreuve@local")
+    shutil.copytree(copie, clone, dirs_exist_ok=True)
+    for rel, texte in (avant_main or {}).items():
+        with open(os.path.join(clone, rel), "w", encoding="utf-8") as fh:
+            fh.write(texte)
+    git_local(clone, "checkout", "-q", "-b", "main")
+    git_local(clone, "add", "-A")
+    git_local(clone, "commit", "-q", "-m", "main de l'épreuve")
+    git_local(clone, "push", "-q", "origin", "main")
+    git_local(clone, "fetch", "-q", "origin")
+    return clone
+
+
+def a_jouer(racine, n):
+    """Écrit le fichier de la stratégie à jouer de la copie (n tranches, 20 ans). [rend: rien] ①–⑪ : outil des cas
+    G8 ; écrit ; rend la main. [sort: non]"""
+    with open(os.path.join(racine, "donnees", "combinatoires", "STRATEGIE_A_JOUER.json"), "w", encoding="utf-8") as fh:
+        json.dump({"strategie": SID, "essai": ESSAI, "tranches": n, "cours_du_maitre": False}, fh, indent=1)
+        fh.write("\n")
+
+
+def les_cas_github(prog, travail):
+    """Les cas G7, G8, G9 et ceux de `ou_jouer` ; rend la liste (nom, vrai/faux, détail). [rend: 1]
+
+    ① RÔLE — Éprouver ② sur GitHub (A-1559) sans GitHub. ② CONTEXTE D'APPEL — `main` (vrais programmes, puis les
+    sabotages SG). ③ ENTRÉE — `prog`, `travail`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE liste. ⑥ TRAITEMENT — voir
+    chaque cas. ⑦ UNITÉ — — ⑧ POURQUOI — R-731 ; conception du 19-12-2026 §4.3. ⑨ CE QUI CLOCHE — ⑨ ⑧ de l'en-tête.
+    ⑩ EFFET — écrit sous `travail`. ⑪ TERMINAISON — rend la main. [sort: non]
+    """
+    r = []
+    os.makedirs(travail, exist_ok=True)
+    variables = "donnees/combinatoires/VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI)
+    a_valider = open(os.path.join(fabriquer(os.path.join(travail, "modele"), valide=False), variables),
+                     encoding="utf-8").read()
+    branche = "travail-jouer-%s-%s-tranches" % (SID, ESSAI)
+    # OU — où jouer : les quatre réponses.
+    c = fabriquer(os.path.join(travail, "ou"))
+    sans = piloter(prog, travail, "ou", copie=c, sans_exception=True).get("rendu", [None, ""])
+    local = piloter(prog, travail, "ou", copie=c).get("rendu", [None, ""])
+    gh = piloter(prog, travail, "ou", copie=c, clone="/x").get("rendu", [None, ""])
+    sans_fam = piloter(prog, travail, "ou", copie=c, clone="/x", sans_famille=True).get("rendu", [None, ""])
+    autre = piloter(prog, travail, "ou", copie=c, clone="/x", autre_commande=True).get("rendu", [None, ""])
+    r.append(("G0c clone + MoulGen qui joue une autre commande que la générique → manque (N3)",
+              autre[0] == "manque" and "tranche-generique" in autre[1], "%s %s" % (autre[0], autre[1][:120])))
+    r.append(("G0 ou_jouer : sans clone ni exception → manque ; exception dite → local ; clone + MoulGen → github ; "
+              "clone sans MoulGen → manque",
+              sans[0] == "manque" and "--sur-github=" in sans[1] and local[0] == "local" and gh[0] == "github"
+              and sans_fam[0] == "manque" and "MoulGen" in sans_fam[1] and "à créer" not in " ".join(
+                  [sans[1], local[1], gh[1], sans_fam[1]]), "%s %s %s %s" % (sans[0], local[0], gh[0], sans_fam[0])))
+    # G7 — la branche de jeu porte EXACTEMENT les octets de la copie pour les fichiers qui diffèrent de main ; la chaîne
+    # (dossier à journal) ne voyage pas ; parent = origin/main ; pointe relue = pointe poussée.
+    c = fabriquer(os.path.join(travail, "g7"))
+    clone = depots(os.path.join(travail, "g7d"), c, {variables: a_valider})
+    a_jouer(c, 3)
+    os.makedirs(os.path.join(c, CH, "e0"))
+    for f in ("JOURNAL_DE_LA_CHAINE.csv", "e0/x.csv"):
+        with open(os.path.join(c, CH, f), "w") as fh:
+            fh.write("etape,fichier,sha256,ecrit_le\n")
+    res = piloter(prog, travail, "poser", copie=c, clone=clone)
+    attendus = sorted([variables, "donnees/combinatoires/STRATEGIE_A_JOUER.json"])
+    ok = False
+    if res.get("rendu"):
+        b, pointe, poses, reprise = res["rendu"]
+        distant = git_local(clone, "ls-remote", "origin", "refs/heads/" + b).split()
+        memes = all(subprocess.run(["git", "-C", clone, "show", "%s:%s" % (pointe, p)], capture_output=True).stdout ==
+                    open(os.path.join(c, p), "rb").read() for p in attendus)
+        arbre = git_local(clone, "ls-tree", "-r", "--name-only", pointe)
+        ok = b == branche and poses == attendus and not reprise and distant[:1] == [pointe] and memes and \
+            CH not in arbre and git_local(clone, "rev-parse", pointe + "^").strip() == \
+            git_local(clone, "rev-parse", "origin/main").strip()
+    r.append(("G7 branche de jeu : octets de la copie, chaîne exclue, parent main, pointe relue", ok, str(res)[:200]))
+    # G7r — reprise : la même copie → la branche existante est reprise, rien n'est poussé.
+    res2 = piloter(prog, travail, "poser", copie=c, clone=clone)
+    ok = bool(res2.get("rendu")) and res.get("rendu") and res2["rendu"][1] == res["rendu"][1] and res2["rendu"][3]
+    r.append(("G7r branche de jeu déjà poussée, copie identique → reprise, même pointe", bool(ok), str(res2)[:160]))
+    # G7d — la copie a changé depuis : la branche existante diffère → refus, pointe inchangée.
+    with open(os.path.join(c, variables), "a", encoding="utf-8") as fh:
+        fh.write("\n")
+    res3 = piloter(prog, travail, "poser", copie=c, clone=clone)
+    distant = git_local(clone, "ls-remote", "origin", "refs/heads/" + branche).split()
+    r.append(("G7d branche de jeu existante qui diffère de la copie → refus, rien de poussé",
+              "existe déjà et diffère" in res3.get("refus", "") and res.get("rendu") and
+              distant[:1] == [res["rendu"][1]], str(res3)[:160]))
+    # G7b, G7e — sabotage DANS l'épreuve : un octet changé à l'écriture dans le dépôt, puis la copie changée sous le
+    # lanceur → refus AVANT la poussée, aucune branche au distant.
+    for nom, quoi, opt in (("G7b", "un octet changé à l'écriture dans le dépôt", {"octet_change": True}),
+                           ("G7e", "la copie changée après l'écriture", {"copie_change": [variables]})):
+        c = fabriquer(os.path.join(travail, nom))
+        clone = depots(os.path.join(travail, nom + "d"), c, {variables: a_valider})
+        a_jouer(c, 3)
+        res = piloter(prog, travail, "poser", copie=c, clone=clone, **opt)
+        distant = git_local(clone, "ls-remote", "origin", "refs/heads/" + branche).strip()
+        r.append(("%s %s → refus avant poussée" % (nom, quoi), "rien n'est poussé" in res.get("refus", "") and
+                  not distant, str(res)[:160]))
+    # G7x — B3 du superviseur R-759 du 20-12-2026 : un programme modifié (ou ajouté) dans la copie → refus AVANT la
+    # poussée, au sens d'INSTALLER.code_entre ; aucune branche au distant.
+    c = fabriquer(os.path.join(travail, "g7x"))
+    clone = depots(os.path.join(travail, "g7xd"), c, {variables: a_valider})
+    a_jouer(c, 3)
+    with open(os.path.join(c, "programmes", "x.py"), "w", encoding="utf-8") as fh:
+        fh.write("print('code non relu')\n")
+    res = piloter(prog, travail, "poser", copie=c, clone=clone)
+    distant = git_local(clone, "ls-remote", "origin", "refs/heads/" + branche).strip()
+    r.append(("G7x programmes/x.py dans la copie → refus avant poussée (B3, B3-bis)",
+              "programmes/x.py" in res.get("refus", "") and "rien n'est poussé" in res.get("refus", "") and
+              not distant, str(res)[:200]))
+    # G7x2 — le SECOND FILET (B3) : programmes/x.py compté comme fichier de ce lancement (le pilote élargit
+    # `fichiers_de_ce_lancement`) → `ce_qui_s_execute` refuse encore, avant la poussée.
+    res = piloter(prog, travail, "poser", copie=c, clone=clone, elargir=["programmes/x.py"])
+    distant = git_local(clone, "ls-remote", "origin", "refs/heads/" + branche).strip()
+    r.append(("G7x2 second filet : x.py admis comme fichier du lancement → refus « s'exécute » (B3)",
+              "s'exécute" in res.get("refus", "") and "programmes/x.py" in res.get("refus", "") and not distant,
+              str(res)[:200]))
+    # G7t — B3-bis du superviseur R-759 du 20-12-2026 : la table des épreuves (une DONNÉE qui porte la commande de
+    # chaque machine) modifiée dans la copie → refus avant poussée, la liste affichée ; aucune branche au distant.
+    c = fabriquer(os.path.join(travail, "g7t"))
+    os.makedirs(os.path.join(c, "tests"))
+    with open(os.path.join(c, "tests", "LANCEMENT_DES_EPREUVES.json"), "w", encoding="utf-8") as fh:
+        fh.write('{"MoulGen": {"chemin": "programmes/DECOUPER_LA_MOULINETTE.py", "arguments": []}}\n')
+    clone = depots(os.path.join(travail, "g7td"), c, {variables: a_valider})
+    with open(os.path.join(c, "tests", "LANCEMENT_DES_EPREUVES.json"), "w", encoding="utf-8") as fh:
+        fh.write('{"MoulGen": {"chemin": "programmes/INSTALLER.py", "arguments": ["autre"]}}\n')
+    a_jouer(c, 3)
+    res = piloter(prog, travail, "poser", copie=c, clone=clone)
+    distant = git_local(clone, "ls-remote", "origin", "refs/heads/" + branche).strip()
+    r.append(("G7t tests/LANCEMENT_DES_EPREUVES.json modifié dans la copie → refus avant poussée (B3-bis)",
+              "tests/LANCEMENT_DES_EPREUVES.json" in res.get("refus", "") and "rien n'est poussé" in
+              res.get("refus", "") and "ce lancement" in res.get("refus", "") and not distant, str(res)[:220]))
+    # G7y — B3 : une branche de jeu EXISTANTE qui porte du code (poussée avant la réparation) n'est pas reprise. Des
+    # dépôts NEUFS : sous le sabotage SG7x, G7x a poussé la branche, et la poussée faite ici serait refusée.
+    c = fabriquer(os.path.join(travail, "g7y"))
+    clone = depots(os.path.join(travail, "g7yd"), c, {variables: a_valider})
+    a_jouer(c, 3)
+    with open(os.path.join(c, "programmes", "x.py"), "w", encoding="utf-8") as fh:
+        fh.write("print('code non relu')\n")
+    git_local(clone, "checkout", "-q", "-b", branche, "origin/main")
+    for rel in (variables, "donnees/combinatoires/STRATEGIE_A_JOUER.json", "programmes/x.py"):
+        shutil.copyfile(os.path.join(c, rel), os.path.join(clone, rel))
+    git_local(clone, "add", "-A")
+    git_local(clone, "commit", "-q", "-m", "branche de jeu ancienne, avec du code")
+    git_local(clone, "push", "-q", "origin", branche)
+    git_local(clone, "checkout", "-q", "main")
+    res = piloter(prog, travail, "poser", copie=c, clone=clone)
+    r.append(("G7y branche de jeu existante qui porte du code → refus « hors de ce lancement » (B3-bis)",
+              "ne sont pas ceux de ce lancement" in res.get("refus", "") and "programmes/x.py" in res.get("refus", ""),
+              str(res)[:200]))
+    res = piloter(prog, travail, "poser", copie=c, clone=clone, elargir=["programmes/x.py"])
+    r.append(("G7y2 second filet en reprise : x.py admis comme fichier du lancement → refus « s'exécute » (B3)",
+              "porte du code qui s'exécute" in res.get("refus", "") and "programmes/x.py" in res.get("refus", ""),
+              str(res)[:200]))
+    # G7z — B3-bis en reprise : une branche de jeu existante qui porte une DONNÉE hors de ce lancement (la table des
+    # épreuves) n'est pas reprise, même si la copie lui est identique.
+    c = fabriquer(os.path.join(travail, "g7z"))
+    clone = depots(os.path.join(travail, "g7zd"), c, {variables: a_valider})
+    a_jouer(c, 3)
+    os.makedirs(os.path.join(c, "tests"))
+    with open(os.path.join(c, "tests", "LANCEMENT_DES_EPREUVES.json"), "w", encoding="utf-8") as fh:
+        fh.write('{"MoulGen": {"chemin": "programmes/INSTALLER.py", "arguments": ["autre"]}}\n')
+    git_local(clone, "checkout", "-q", "-b", branche, "origin/main")
+    os.makedirs(os.path.join(clone, "tests"), exist_ok=True)
+    for rel in (variables, "donnees/combinatoires/STRATEGIE_A_JOUER.json", "tests/LANCEMENT_DES_EPREUVES.json"):
+        shutil.copyfile(os.path.join(c, rel), os.path.join(clone, rel))
+    git_local(clone, "add", "-A")
+    git_local(clone, "commit", "-q", "-m", "branche de jeu ancienne, avec la table des épreuves")
+    git_local(clone, "push", "-q", "origin", branche)
+    git_local(clone, "checkout", "-q", "main")
+    res = piloter(prog, travail, "poser", copie=c, clone=clone)
+    r.append(("G7z branche de jeu existante qui porte la table des épreuves → refus, rien n'est envoyé (B3-bis)",
+              "ne sont pas ceux de ce lancement" in res.get("refus", "") and "tests/LANCEMENT_DES_EPREUVES.json" in
+              res.get("refus", ""), str(res)[:200]))
+    # G8a — reprise : ⓪ ① et les 3 tranches déjà au journal → aucun envoi, ni attente, ni branche ; ③ ④ faits.
+    c = fabriquer(os.path.join(travail, "g8"))
+    for etape in (("preparer",), ("decliner",), ("jouer", "0", "3"), ("jouer", "1", "3"), ("jouer", "2", "3")):
+        ench(prog, c, *etape)
+    a_jouer(c, 3)
+    res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + os.path.join(travail, "nulle_part")])
+    e = etat(c)
+    r.append(("G8a reprise, toutes les tranches au journal → aucun envoi, chaîne finie",
+              res.get("code") == 2 and res.get("envois") == [], "code %s (clone absent : refusé AVANT tout) %s"
+              % (res.get("code"), str(res)[:120])))
+    clone = depots(os.path.join(travail, "g8d"), fabriquer(os.path.join(travail, "g8m")))
+    # n_table = 3 : la fiche factice a 7 versions ; ⌈7 ÷ ⌈7 ÷ 3⌉⌉ = 3, le N fixé par a_jouer (B1-bis)
+    res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], n_table=3)
+    e = etat(c)
+    r.append(("G8a' reprise, clone propre, toutes les tranches au journal → aucun envoi, TERMINÉ",
+              res.get("code") == 0 and res.get("envois") == [] and res.get("attentes") == [] and
+              e.get("statut") == "TERMINÉ" and "branche_de_jeu" not in e, "code %s %s" % (res.get("code"),
+                                                                                          str(res)[:120])))
+    # G8b — reprise partielle : tranches 0 et 1 au journal, 2 absente → seule la 2 part ; chaîne finie.
+    c = fabriquer(os.path.join(travail, "g8b"))
+    clone = depots(os.path.join(travail, "g8bd"), c, {variables: a_valider})
+    for etape in (("preparer",), ("decliner",), ("jouer", "0", "3"), ("jouer", "1", "3")):
+        ench(prog, c, *etape)
+    a_jouer(c, 3)
+    res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], n_table=3)
+    r.append(("G8b reprise partielle → seule la tranche 2 est envoyée, chaîne finie",
+              res.get("code") == 0 and [x[1] for x in res.get("envois", [])] == ["2"] and
+              etat(c).get("statut") == "TERMINÉ", "code %s %s" % (res.get("code"), str(res)[:200])))
+    # G9 — bout à bout : copie neuve, N par la capacité de MoulGen (B1-bis), fichier à jouer, branche poussée, envoi
+    # de 0…N-1 après la poussée, attente, réception, ③ ④ ; l'état nomme la branche et le plan. La fiche factice a 7
+    # versions (lu dans le plan de l'état, 20-12-2026) : N = ⌈7 ÷ ⌈7 ÷ 64⌉⌉ = 7.
+    for nom, opts, attendu in (
+            ("G9", {}, "fini"),
+            ("G9b", {"manque": "dernier", "manque_une_fois": True}, "renvoi"),
+            ("G9w", {"manque": "dernier", "manque_une_fois": True, "decroissants": True}, "renvoi_decroissant"),
+            ("G9p", {"presents": ["8999"]}, "reprise_presents"),
+            ("G9c", {"manque": "dernier"}, "a_rejouer"),
+            ("G9e", {"n_table": 1, "cout": 2400 / 6.5}, "trop"),
+            ("G9f", {"n_table": 1, "cout": 2400 / 7.5}, "limite"),
+            ("G9o", {"options": ["--mesure=/x"]}, "option_retiree"),
+            ("G9n", {"fixe": 99}, "contredit"),
+            ("G9x", {"envoi_plante": True}, "plante")):
+        c = fabriquer(os.path.join(travail, nom))
+        clone = depots(os.path.join(travail, nom + "d"), c, {variables: a_valider})
+        if opts.get("fixe"):
+            for etape in (("preparer",), ("decliner",)):
+                ench(prog, c, *etape)
+            a_jouer(c, opts["fixe"])
+        o = dict(opts)
+        o.pop("fixe", None)
+        res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone] + o.pop("options", []), **o)
+        e = etat(c)
+        envois = res.get("envois", [])
+        deja = [x[4] for x in res.get("attentes", [])]
+        msg = e.get("message", "")
+        pousse = git_local(clone, "ls-remote", "origin", "refs/heads/" + branche).strip()
+        sur_branche = subprocess.run(["git", "-C", clone, "show", "origin/%s:donnees/combinatoires/STRATEGIE_A_JOUER."
+                                      "json" % branche], capture_output=True, text=True).stdout
+        git_local(clone, "fetch", "-q", "origin")
+        p = e.get("plan_des_tranches", {})
+        if attendu == "fini":
+            n = e.get("tranches")
+            ok = res.get("code") == 0 and e.get("statut") == "TERMINÉ" and n == 7 and \
+                [x[1] for x in envois] == ["0,1,2,3,4,5,6"] and all(x[2] for x in envois) and \
+                json.loads(sur_branche or "{}").get("tranches") == 7 and e.get("branche_de_jeu", {}).get("branche") \
+                == branche and p.get("tranches") == 7 and p.get("capacite") == 64 and p.get("versions") == 7 and \
+                e.get("ou_jouer", {}).get("ou") == "github" and p.get("budget_s") == 2400 and deja == [[]]
+        elif attendu == "renvoi":
+            # N1 : la seconde attente écarte le passage présent avant le renvoi (9001), relevé, pas supposé
+            ok = res.get("code") == 0 and [x[1] for x in envois] == ["0,1,2,3,4,5,6", "6"] and \
+                e.get("statut") == "TERMINÉ" and deja == [[], ["9001"]]
+        elif attendu == "renvoi_decroissant":
+            # N1 : des numéros qui DÉCROISSENT (9099 puis 9098) ne trompent pas le renvoi
+            ok = res.get("code") == 0 and [x[1] for x in envois] == ["0,1,2,3,4,5,6", "6"] and \
+                e.get("statut") == "TERMINÉ" and deja == [[], ["9099"]]
+        elif attendu == "reprise_presents":
+            # N2 : au PREMIER tour, un passage déjà présent sur la pointe (8999, lancement précédent) est écarté
+            ok = res.get("code") == 0 and deja == [["8999"]] and e.get("statut") == "TERMINÉ"
+        elif attendu == "a_rejouer":
+            ok = res.get("code") == 1 and len(envois) == 2 and e.get("statut") == "À REJOUER" and \
+                "2-assembler" not in journal(c)
+        elif attendu == "trop":
+            ok = res.get("code") == 2 and envois == [] and "TROP DE VERSIONS" in msg and "au plus 6" in msg and \
+                not pousse
+        elif attendu == "limite":
+            ok = res.get("code") == 0 and e.get("tranches") == 1 and p.get("plafond_versions") == 7 and \
+                e.get("statut") == "TERMINÉ"
+        elif attendu == "option_retiree":
+            ok = res.get("code") == 2 and envois == [] and not pousse
+        elif attendu == "contredit":
+            ok = res.get("code") == 1 and not envois and not pousse and "fixe 99 tranches" in msg and \
+                "en donne 7" in msg
+        else:
+            ok = "RuntimeError" in res.get("exception", "") and e.get("statut") == "ÉCHEC" and \
+                "exception non prévue" in msg
+        r.append(("%s bout à bout sur dépôts locaux (%s)" % (nom, attendu), ok, "code %s, statut %s, envois %s, deja "
+                  "%s, message %s %s" % (res.get("code"), e.get("statut"), [x[1] for x in envois], deja, msg[:160],
+                                         res.get("plantage", "")[-200:])))
+    # G9u — B1-bis, la règle de N seule (sans chaîne) : capacité 64, coût de référence lu (2 538 / 68 s).
+    res = piloter(prog, travail, "n", cas_n=[[3150, 64], [4096, 64], [4097, 64], [65, 64], [10, 64], [3, 64]])
+    attendu = [[3150, 64, 63, 50], [4096, 64, 64, 64], [4097, 64, "trop"], [65, 64, 33, 2], [10, 64, 10, 1],
+               [3, 64, 3, 1]]
+    vu = [x[:4] if x[2] != "trop" else x[:3] for x in res.get("rendu", [])]
+    r.append(("G9u N par la capacité : 3150→63×50, 4096→64×64, 4097 refusé, 65→33×2 (aucune tranche vide)",
+              vu == attendu, str(vu)[:220]))
+    return r
+
 # LES SABOTAGES — (nom, ce qui est retiré, programme visé, texte d'origine, texte saboté). Chacun doit faire tomber au
 # moins un cas.
 L, V, EN = "LANCER_UNE_STRATEGIE.py", "VERIFIER_LA_CHAINE.py", "ENCHAINER_LA_MOULINETTE.py"
@@ -638,11 +1072,11 @@ SABOTAGES = [
      "    return juger_les_retenues(racine, sid, essai, ch, etat, depot)",
      "    return 0"),
     ("S5", "code de l'enchaîneur ignoré", L,
-     "        if code != 0:\n            ecrire_l_etat(ch, etat, \"ÉCHEC\", \"étape", "        if False:\n            ecrire_l_etat(ch, etat, \"ÉCHEC\", \"étape"),
+     "    if code != 0:\n        ecrire_l_etat(ch, etat, \"ÉCHEC\", \"étape", "    if False:\n        ecrire_l_etat(ch, etat, \"ÉCHEC\", \"étape"),
     ("S6", "étapes déjà témoignées relancées", L,
      "    return [x for x in tout if x[2] not in t]", "    return tout"),
     ("S7", "découpage non comparé par le lanceur (L-3)", L,
-     "    mele = V.decoupage_mele(ch, n)", "    mele = []"),
+     "    mele = V.decoupage_mele(ch, n) if n is not None else []", "    mele = []"),
     ("S7e", "découpage non comparé par l'enchaîneur (L-3)", EN,
      "            m += V.decoupage_mele(V.dossier(racine, sid, essai), int(args[1]))", "            pass"),
     ("S7v", "découpage : la garde ne compare plus rien (L-3)", V,
@@ -687,6 +1121,52 @@ SABOTAGES = [
      "        chemin_ref, ensemble = C.CODE_DES_FAMILLES_DEJA_JOUEES[f][0], {module_de(f)[1]}"),
     ("S26", "auto-vérification retirée : code de C5 changé sans refiger (A-957)", V,
      "        if emp_ref is not None and emp_ref not in ensemble:", "        if False:"),
+    ("SG0", "② : « manque » devenu « local » sans exception dite", L,
+     "    if not hors:\n        return \"local\"", "    if True:\n        return \"local\""),
+    ("SG7a", "② : empreintes non comparées avant la poussée", L,
+     "        if dans_l_arbre != blob or hashlib.sha256", "        if False and hashlib.sha256"),
+    ("SG7c", "② : la chaîne (dossier à journal) voyage sur la branche", L,
+     "        sous[:] = sorted(d for d in sous if not os.path.isfile(os.path.join(dossier, d, V.JOURNAL))",
+     "        sous[:] = sorted(d for d in sous if True"),
+    ("SG7d", "② : branche existante reprise sans comparer la copie", L,
+     "        if ecarts:\n            raise Refus(\"la branche de jeu", "        if False:\n            raise Refus(\"la branche de jeu"),
+    ("SG8", "② : reprise, toutes les tranches renvoyées", L,
+     "    manquants = tranches_manquantes(ch, n)\n    if not manquants:\n        return 0",
+     "    manquants = list(range(n))\n    if not manquants:\n        return 0"),
+    ("SG8p", "② : avant N, toute étape d'avant « jouer » du découpage provisoire est lancée", L,
+     "                if etape not in (\"preparer\", \"decliner\"):", "                if etape == \"jouer\":"),
+    ("SG9a", "② : aucun renvoi des manquantes", L, "    for tour in (1, 2):", "    for tour in (1,):"),
+    ("SG9b", "② : renvoi sans fin (trois tours)", L, "    for tour in (1, 2):", "    for tour in (1, 2, 3):"),
+    ("SG9e", "② : trop de versions accepté (B1-bis)", L, "    if versions > plafond:", "    if False:"),
+    ("SG9m", "② : N tapé (8, le plancher des places) au lieu de la capacité (B1-bis)", L,
+     "                n, plan = nombre_de_tranches(ch, T.famille(racine, FAMILLE_GENERIQUE)[0])",
+     "                n, plan = 8, {\"tranches\": 8, \"versions_par_tranche\": 1}"),
+    ("SG9t", "② : N = la capacité même si des tranches restent vides (B1-bis)", L,
+     "    n = max(1, -(-versions // taille))", "    n = n_table"),
+    # superviseur R-759 du 20-12-2026 : B1, B2, B3, N3
+    ("SG0c", "② : MoulGen accepté quelle que soit sa commande", L,
+     "        if not arguments or arguments[0] != D.COMMANDE_GENERIQUE:", "        if False:"),
+    ("SG7x", "② : du code posé sur la branche de jeu (B3)", L,
+     "    if code:\n        raise Refus(\"fichier(s) qui s'exécute(nt)", "    if False:\n        raise Refus(\"fichier(s) qui s'exécute(nt)"),
+    ("SG7y", "② : branche de jeu existante reprise avec du code (B3)", L,
+     "        if code:\n            raise Refus(\"la branche de jeu %s existante",
+     "        if False:\n            raise Refus(\"la branche de jeu %s existante"),
+    ("SG9g", "② : budget sans la marge de 2,5 (B1, N5)", L,
+     "    budget = E.DELAI_DE_JOUER / E.MARGE_DU_DELAI", "    budget = E.DELAI_DE_JOUER"),
+    ("SG9n", "② : N fixé qui contredit la capacité ignoré (B1-bis)", L,
+     "            if fixe is not None and fixe != n:", "            if False:"),
+    ("SG9r", "② : l'attente ne reçoit pas les passages présents avant l'envoi (N1, N2)", L,
+     "PAS_D_ATTENTE, horloge=Releveur(horloge, ecrire), deja=deja)",
+     "PAS_D_ATTENTE, horloge=Releveur(horloge, ecrire), deja=None)"),
+    ("SG9q", "② : au premier tour (reprise), aucun relevé des passages présents (N2)", L,
+     "            deja = sorted({p for p, _c in T.passages_de_la_pointe(",
+     "            deja = [] if tour == 1 else sorted({p for p, _c in T.passages_de_la_pointe("),
+    ("SG7h", "② : copie hors de ce lancement posée sur la branche de jeu (B3-bis)", L,
+     "    if hors:\n        print(\"COPIE", "    if False:\n        print(\"COPIE"),
+    ("SG7k", "② : branche de jeu existante reprise avec des fichiers hors de ce lancement (B3-bis)", L,
+     "        if hors:\n            print(\"BRANCHE DE JEU", "        if False:\n            print(\"BRANCHE DE JEU"),
+    ("SG9x", "② : exception de l'envoi qui laisse l'état EN COURS (N3)", L,
+     "            echec_imprevu(ch, etat, \"l'envoi des tranches %s\" % texte, e)\n", "            pass\n"),
     ("S19c", "borne k <= N au lieu de k < N, « jouer 3 3 » accepté (N-2 du RELU Cowork de 14h58)", EN,
      "0 <= int(argv[5]) < int(argv[6])", "0 <= int(argv[5]) <= int(argv[6])"),
     ("S21", "porte du juge : module de la fiche jugée non passé à la garde (Q4, N-1 du RELU Cowork de 14h58)", V,
@@ -711,8 +1191,14 @@ def main(argv):
     global SOURCE_DES_PROGRAMMES
     opts = [a for a in argv[1:] if a.startswith("--")]
     pos = [a for a in argv[1:] if not a.startswith("--")]
-    if len(pos) != 1 or set(opts) - {"--sans-sabotages"}:
-        print("usage : %s <source> [--sans-sabotages]" % argv[0])
+    seulement = [o[len("--seulement="):].split(",") for o in opts if o.startswith("--seulement=")]
+    opts = [o for o in opts if not o.startswith("--seulement=")]
+    if len(pos) != 1 or set(opts) - {"--sans-sabotages"} or len(seulement) > 1:
+        print("usage : %s <source> [--sans-sabotages] [--seulement=S1,SG7x]" % argv[0])
+        return 2
+    choisis = [x for x in SABOTAGES if not seulement or x[0] in seulement[0]]
+    if seulement and len(choisis) != len(set(seulement[0])):
+        print("❌ IMPOSSIBLE — sabotage(s) inconnu(s) : %s" % ", ".join(set(seulement[0]) - {x[0] for x in choisis}))
         return 2
     source = os.path.abspath(pos[0])
     prog_dir = SOURCE_DES_PROGRAMMES = os.path.join(source, "programmes")
@@ -724,13 +1210,14 @@ def main(argv):
     travail = tempfile.mkdtemp(prefix="lanceur_", dir=base)
     rouge = False
     try:
-        for nom, ok, detail in les_cas(prog, os.path.join(travail, "vrai")):
+        for nom, ok, detail in les_cas(prog, os.path.join(travail, "vrai")) + \
+                les_cas_github(prog, os.path.join(travail, "vrai_github")):
             print("%s %s : %s" % ("✅" if ok else "❌", nom, detail))
             rouge |= not ok
         if "--sans-sabotages" in opts:
             return 1 if rouge else 0
         os.symlink(os.path.join(source, "emp.py"), os.path.join(travail, "emp.py"))  # LIRE_LE_CODE le cherche là
-        for nom, quoi, cible, avant, apres in SABOTAGES:
+        for nom, quoi, cible, avant, apres in choisis:
             texte = open(os.path.join(prog_dir, cible), encoding="utf-8").read()
             if texte.count(avant) != 1:
                 print("❌ IMPOSSIBLE — ancre du sabotage %s trouvée %d fois dans %s" % (nom, texte.count(avant), cible))
@@ -742,7 +1229,8 @@ def main(argv):
                     os.symlink(os.path.join(prog_dir, f), os.path.join(sab, f))
             with open(os.path.join(sab, cible), "w", encoding="utf-8") as fh:
                 fh.write(texte.replace(avant, apres))
-            tombes = [c for c, ok, _ in les_cas(os.path.join(sab, LANCEUR), os.path.join(travail, nom)) if not ok]
+            cas = les_cas_github if nom.startswith("SG") else les_cas
+            tombes = [c for c, ok, _ in cas(os.path.join(sab, LANCEUR), os.path.join(travail, nom)) if not ok]
             mord = bool(tombes)
             print("%s %s %s (%s) → %s" % ("✅" if mord else "❌", nom, quoi, cible,
                                           ("tombe(nt) : " + " · ".join(c.split()[0] for c in tombes)) if mord

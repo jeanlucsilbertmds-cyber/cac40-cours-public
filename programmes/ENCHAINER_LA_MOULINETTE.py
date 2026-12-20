@@ -222,6 +222,22 @@ ETAPE_DE_CALCUL = "jouer"
 # écrit ; la répétition rejouée avec ce délai dira si l'une d'elles dépasse (code 2, « délai … dépassé », jamais un
 # silence). L'accélération du tirage (tirer parmi les actions achetables) est l'étude A-1479.
 DELAI_DE_JOUER = 6000
+# LA MARGE DU DÉLAI — sans unité (un facteur) : « 2,5 × la plus longue tranche tenue » (A-1478, A-1498, décision de
+# Jean-Luc du 16-12-2026 à 13h45 ; la même règle qu'au 04-12-2026). Écrite ICI une fois, à côté du délai qu'elle a
+# servi à fixer (R-708) : DELAI_DE_JOUER = 2,5 × 2 398 s arrondi. Dans l'autre sens, une tranche ne doit pas être
+# PLANIFIÉE au-delà de DELAI_DE_JOUER / MARGE_DU_DELAI (2 400 s) : LANCER_UNE_STRATEGIE la lit pour calculer N
+# (superviseur R-759 du 20-12-2026, B1 : un plan au budget entier de 6 000 s faisait des tranches de 98 à 103 % du
+# délai, coupure probable).
+MARGE_DU_DELAI = 2.5
+# LE COÛT DE RÉFÉRENCE D'UNE VERSION — secondes par version, BORNE HAUTE (préparation et déclinaison comprises dans la
+# durée divisée). ORIGINE : A-1498 (BACKLOG, consigné le 17-12-2026) : « le Chat a relevé 2 538 s sur les 47 tranches
+# rejouées du passage 49805421637 (non revérifié) » — la plus longue tranche mesurée ; ces tranches sont celles du
+# découpage MoulIND001 (tests/LANCEMENT_DES_EPREUVES.json : « 47 tranches de 68 versions sur les 3 150 »), d'où
+# 2 538 ÷ 68 ≈ 37,3 s. Sert à LANCER_UNE_STRATEGIE (superviseur R-759 du 20-12-2026, B1-bis) : une stratégie dont
+# ⌈versions ÷ capacité de MoulGen⌉ × ce coût dépasserait DELAI_DE_JOUER / MARGE_DU_DELAI est refusée avant tout envoi.
+# LIMITE : coût d'IND-001-RETEST, pas de la stratégie lancée ; une stratégie plus lourde par version reste exposée à la
+# coupure de JOUER (code 2 de la machine, tranche À REJOUER, jamais un vert).
+COUT_DE_REFERENCE_D_UNE_VERSION = 2538 / 68
 
 
 def motif_hors_github(etape, environ):

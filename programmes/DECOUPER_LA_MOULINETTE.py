@@ -28,6 +28,7 @@ USAGE
     python3 -B programmes/DECOUPER_LA_MOULINETTE.py planifier <sortie_du_chronometrage> <versions> <budget_s> <places>
         <surcout_s>
     python3 -B programmes/DECOUPER_LA_MOULINETTE.py tranche <copie> <STRATÉGIE> <ESSAI> <k> <N> [--cours-du-maitre]
+    python3 -B programmes/DECOUPER_LA_MOULINETTE.py tranche-generique <copie> <k> <N_de_la_table>
     python3 -B programmes/DECOUPER_LA_MOULINETTE.py rassembler <racine> <STRATÉGIE> <ESSAI> <N> <sortie> [<sortie> …]
     python3 -B programmes/DECOUPER_LA_MOULINETTE.py tranche-essai <copie> <k> <N>
     python3 -B programmes/DECOUPER_LA_MOULINETTE.py preparer-essai <racine> <N>
@@ -36,7 +37,9 @@ USAGE
   les tranches au centre avec reprise de celles qui manquent.
 ② CONTEXTE D'APPEL — À la main, par le Chat. « chronometrer » : aussi comme épreuve longue sur GitHub (code
   ChronoEssai de tests/LANCEMENT_DES_EPREUVES.json). « tranche » : sur une machine (aujourd'hui, à la main ou par une
-  épreuve ; le circuit de la moulinette n'existe pas, voir ⑨). Aucune tâche automatique.
+  épreuve ; le circuit de la moulinette n'existe pas, voir ⑨). « tranche-generique » : sur une machine de GitHub, par
+  la famille MoulGen de tests/LANCEMENT_DES_EPREUVES.json (A-1559, 19-12-2026), la stratégie lue dans
+  <copie>/donnees/combinatoires/STRATEGIE_A_JOUER.json. Aucune tâche automatique.
 ③ ENTRÉE — Voir USAGE. `<copie>`, `<racine>` : une COPIE du dépôt sans .git (A-861). `<sortie>` : un fichier texte
   (par exemple SORTIE.txt rapatrié d'une épreuve longue) qui porte un ou plusieurs blocs de tranche.
 ④ CONDITIONS D'ENTRÉE — Voir chaque fonction. Pour « tranche » et « rassembler » : les réglages validés
@@ -44,7 +47,8 @@ USAGE
   machine et au centre.
 ⑤ SORTIE — UNE valeur, le code : 0 fait · 1 refus (bloc étranger, tranche déjà reçue autrement, étape en échec) ·
   2 un contrôle n'a pas pu tourner, usage faux (R-734) · 3 « rassembler » : tout ce qui est reçu est bon, mais des
-  tranches manquent (leur liste est écrite : « À REJOUER »).
+  tranches manquent (leur liste est écrite : « À REJOUER ») · 4 (CODE_HORS_DU_DECOUPAGE) « tranche-generique » : k au
+  delà du découpage du fichier STRATEGIE_A_JOUER.json, rien n'est joué, aucun bloc.
 ⑥ TRAITEMENT — Voir `main` et chaque mode.
 ⑦ UNITÉ — Secondes ; versions ; tranches ; places (machines de GitHub en même temps).
 ⑧ POURQUOI — Mesure de L1 (27-11-2026, machine du Chat) : une tranche d'une version sur 20 ans prend 75 s, dont
@@ -117,6 +121,21 @@ TEMOINS_COMPARES = (E.TEMOIN_DES_COURS, "0-variables-validees", E.FAITE["decline
 DELAI_D_UNE_ETAPE = E.DELAI_DE_JOUER + 320
 DELAI_DU_CHRONOMETRAGE = 1800   # secondes : 75 s mesurées par L1 sur la machine du Chat ; borne large, sous 30 min
 TEMOIN_DE_TRANCHE = "2-tranche-%d"   # la forme que l'enchaîneur écrit (`faire`, étape jouer) ; vérifiée en tête de main
+# LE CODE D'UNE TRANCHE GÉNÉRIQUE HORS DU DÉCOUPAGE (A-1559, 19-12-2026) : k ≥ le N du fichier STRATEGIE_A_JOUER.json.
+# Distinct de 0 (rien n'a été joué : jamais un vert), de 1 (rien n'est refusé) et de 2 (le contrôle a tourné). Le
+# lanceur n'envoie pas ces k ; si l'un tourne quand même (famille envoyée entière), le code le dit.
+CODE_HORS_DU_DECOUPAGE = 4
+# LA COMMANDE GÉNÉRIQUE (A-1559, Jean-Luc, 19-12-2026 à 22h22 : lancer une vraie stratégie d'une seule commande) : le
+# premier argument de la famille « MoulGen » de la table et le mode de `main` qui la joue sur une machine. La famille
+# porte une CAPACITÉ de tranches ; la stratégie, l'essai et le nombre de tranches viennent du fichier
+# donnees/combinatoires/STRATEGIE_A_JOUER.json de la copie (`lire_la_strategie_a_jouer`). Écrite ICI une fois (R-708,
+# superviseur R-759 du 20-12-2026, N4) : TRANSPORTER_LA_MOULINETTE et LANCER_UNE_STRATEGIE la lisent.
+COMMANDE_GENERIQUE = "tranche-generique"
+# L'IDENTITÉ D'UNE MESURE (superviseur R-759 du 20-12-2026, B1) : la ligne que le mode « chronometrer » écrit AVANT de
+# lancer l'essai, pour que la sortie dise QUELLE fiche elle a mesurée. Format : « CHRONO MESURE DE <stratégie> <essai> ».
+# Une sortie plus ancienne ne la porte pas : `identite_d_un_chronometrage` lit alors la ligne que la fiche d'essai
+# écrit elle-même (« FICHE D'ESSAI <P.IDENTIFIANT> : … », PREPARER_LA_MOULINETTE_D_ESSAI.main).
+LIGNE_D_IDENTITE = "CHRONO MESURE DE %s %s"
 
 
 def porte_la_marque(texte, marque):
@@ -315,6 +334,44 @@ def lire_un_chronometrage(chemin):
     if "total" not in vus and dernier is not None:
         vus["total"] = dernier
     return vus
+
+
+def identite_d_un_chronometrage(chemin):
+    """Rend (stratégie, essai) de la fiche mesurée par une sortie du mode « chronometrer », ou None si elle ne le dit pas.
+
+    ① RÔLE — Qu'une mesure porte l'IDENTITÉ de ce qu'elle a mesuré : un lanceur ne calcule pas le découpage d'une
+      stratégie sur la mesure d'une autre sans le savoir (superviseur R-759 du 20-12-2026, B1).
+    ② CONTEXTE D'APPEL — Aucun appelant depuis le 20-12-2026 (B1-bis du superviseur R-759 : le lanceur tire N de la
+      capacité de MoulGen et n'accepte plus de mesure) ; gardée pour le jour où un mode mesurera une tranche de LA
+      stratégie lancée (à consigner au BACKLOG).
+    ③ ENTRÉE — `chemin` : la sortie (exemple : le SORTIE.txt de l'épreuve longue ChronoEssai).
+    ④ CONDITIONS D'ENTRÉE — le fichier se lit en UTF-8 (octets illisibles remplacés).
+    ⑤ SORTIE — DEUX valeurs, (stratégie, essai), quand l'identité est lue ; UNE valeur, None, quand la sortie ne la
+      dit pas. Le second retour du code est une seule expression qui rend soit le couple de la fiche d'essai, soit
+      None : la marque calculée compte donc « 1 ou 2 ».
+    [rend: 1 ou 2]
+    ⑥ TRAITEMENT — la première ligne « CHRONO MESURE DE <S> <E> » (LIGNE_D_IDENTITE, écrite par `main` depuis le
+      20-12-2026) donne (S, E) ; sinon une ligne datée « [+<s> s] FICHE D'ESSAI <P.IDENTIFIANT> : » donne
+      (P.IDENTIFIANT, P.ESSAI) : la fiche d'essai n'a qu'un essai ; sinon None.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — B1 du superviseur : « une mesure qui porte l'identité de la stratégie mesurée, refusée si ce n'est
+      pas celle qu'on lance ». Le mode « chronometrer » ne mesure QUE la fiche d'essai (`chronometrer`).
+    ⑨ CE QUI CLOCHE — La seconde forme lit un texte recopié de PREPARER_LA_MOULINETTE_D_ESSAI (« FICHE D'ESSAI %s : ») :
+      s'il change là-bas, une ancienne sortie sans la première ligne rend None (refus, jamais une fausse identité).
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main, ou lève OSError. Un de mes appels peut-il ne pas revenir ? Non.
+    [sort: non]
+    """
+    motif = re.compile("^" + re.escape(LIGNE_D_IDENTITE).replace(re.escape("%s"), r"(\S+)") + r"\s*$")
+    essai = re.compile(r"^\[\+\s*[0-9.]+ s\] FICHE D'ESSAI %s : " % re.escape(P.IDENTIFIANT))
+    vu_essai = False
+    with open(chemin, encoding="utf-8", errors="replace") as fh:
+        for ligne in fh:
+            m = motif.match(ligne.rstrip("\n"))
+            if m:
+                return m.group(1), m.group(2)
+            vu_essai = vu_essai or bool(essai.match(ligne))
+    return (P.IDENTIFIANT, P.ESSAI) if vu_essai else None
 
 
 def planifier(versions, fixe, par_version, budget, places, surcout):
@@ -689,27 +746,105 @@ def faire_une_tranche_d_essai(copie, k, n):
     return 0
 
 
-def chaine_de_la_commande(arguments):
+def lire_la_strategie_a_jouer(racine):
+    """Rend la stratégie que la famille générique « MoulGen » doit jouer, lue dans la copie ; lève ValueError sinon.
+
+    ① RÔLE — Lire et valider LE fichier de données qui dit à une tranche générique quelle chaîne jouer, et en combien
+      de tranches (A-1559) : la seule lecture de ce fichier (R-708), appelée par le mode « tranche-generique », par
+      `chaine_de_la_commande` et par le lanceur.
+    ② CONTEXTE D'APPEL — `main`, mode tranche-generique (sur une machine de GitHub) ; `chaine_de_la_commande` (centre,
+      par TRANSPORTER_LA_MOULINETTE.recevoir) ; programmes/LANCER_UNE_STRATEGIE.py (lot B de la conception du
+      19-12-2026) ; les épreuves. CONTRAT D'INTERFACE FIGÉ : ce nom et cette signature sont appelés par d'autres lots.
+    ③ ENTRÉE — `racine` : la racine d'une copie du dépôt (texte, chemin).
+    ④ CONDITIONS D'ENTRÉE — <racine>/C.STRATEGIE_A_JOUER (donnees/combinatoires/STRATEGIE_A_JOUER.json) existe, se lit
+      en UTF-8, est un objet JSON aux champs EXACTEMENT C.CHAMPS_DE_LA_STRATEGIE_A_JOUER, chacun du type de
+      C.TYPES_DE_LA_STRATEGIE_A_JOUER ; sinon ValueError.
+    ⑤ SORTIE — UNE valeur : un dictionnaire {"strategie": texte non vide, "essai": texte non vide, "tranches": entier
+      ≥ 2, "cours_du_maitre": booléen}. Lève ValueError, message nommant le fichier et le défaut : fichier absent,
+      illisible, JSON invalide, pas un objet, champ manquant, champ hors contrat, mauvais type, texte vide ou portant
+      « / », « \\ » ou commençant par « . », tranches < 2.
+    [rend: 1]
+    ⑥ TRAITEMENT — ① chemin = racine + C.STRATEGIE_A_JOUER ; ② lecture et json.loads (FileNotFoundError, OSError,
+      UnicodeDecodeError, JSONDecodeError → ValueError) ; ③ objet ; ④ champs manquants, puis champs hors contrat ;
+      ⑤ chaque type : bool pour bool, int sans bool pour int, str non vide sans séparateur de chemin pour str ;
+      ⑥ tranches ≥ 2 ; ⑦ rendu dans l'ordre du contrat.
+    ⑦ UNITÉ — « tranches » : nombre de tranches du découpage.
+    ⑧ POURQUOI — La table des épreuves longues n'admet que des arguments figés et est pleine (A-1559, conception du
+      19-12-2026 §2) : une famille unique lit la stratégie dans la branche jouée. Un champ faux doit arrêter la machine
+      (R-734), jamais jouer une autre chaîne : un booléen pris pour un entier (True = 1) ou une stratégie « ../x »
+      (qui sortirait du dossier CHAINE_<S>_<E>) sont refusés pour cela. Un champ en trop (« cours_du_maître »
+      accentué, par exemple) est refusé plutôt qu'ignoré : il dit une intention que le programme ne lirait pas.
+    ⑨ CE QUI CLOCHE — L'existence de la stratégie au registre de la copie n'est PAS contrôlée ici : c'est l'enchaîneur
+      (⓪ preparer) qui la refuse s'il ne la trouve pas. La borne haute de « tranches » (le N de la table) n'est pas
+      connue ici : `main` la compare.
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+    [sort: non]
+    """
+    chemin = os.path.join(racine, C.STRATEGIE_A_JOUER)
+    try:
+        with open(chemin, encoding="utf-8") as fh:
+            d = json.loads(fh.read())
+    except FileNotFoundError:
+        raise ValueError("%s absent : la famille générique ne sait pas quelle stratégie jouer (A-1559)" % chemin)
+    except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
+        raise ValueError("%s illisible : %s: %s" % (chemin, type(e).__name__, e))
+    if not isinstance(d, dict):
+        raise ValueError("%s : un objet JSON est attendu, lu %s" % (chemin, type(d).__name__))
+    manquent = [c for c in C.CHAMPS_DE_LA_STRATEGIE_A_JOUER if c not in d]
+    if manquent:
+        raise ValueError("%s : champ(s) manquant(s) %s (contrat : %s)" % (
+            chemin, ", ".join(manquent), ", ".join(C.CHAMPS_DE_LA_STRATEGIE_A_JOUER)))
+    hors = sorted(c for c in d if c not in C.CHAMPS_DE_LA_STRATEGIE_A_JOUER)
+    if hors:
+        raise ValueError("%s : champ(s) hors contrat %s (contrat : %s)" % (
+            chemin, ", ".join(hors), ", ".join(C.CHAMPS_DE_LA_STRATEGIE_A_JOUER)))
+    for c in C.CHAMPS_DE_LA_STRATEGIE_A_JOUER:
+        t, v = C.TYPES_DE_LA_STRATEGIE_A_JOUER[c], d[c]
+        bon = isinstance(v, t) and (t is bool or not isinstance(v, bool))
+        if bon and t is str:
+            bon = bool(v.strip()) and "/" not in v and "\\" not in v and not v.startswith(".")
+        if not bon:
+            raise ValueError("%s : champ « %s » : %s attendu%s, lu %r" % (
+                chemin, c, t.__name__, " non vide, sans « / », « \\ » ni « . » de tête" if t is str else "", v))
+    if d["tranches"] < 2:
+        raise ValueError("%s : « tranches » doit valoir au moins 2, lu %d" % (chemin, d["tranches"]))
+    return {c: d[c] for c in C.CHAMPS_DE_LA_STRATEGIE_A_JOUER}
+
+
+def chaine_de_la_commande(arguments, racine=None):
     """Rend (stratégie, essai) de la chaîne qu'une commande de tranche joue ; lève ValueError si ce n'en est pas une.
 
     ① RÔLE — Dire au centre (programmes/TRANSPORTER_LA_MOULINETTE.py) dans quelle chaîne recevoir les tranches d'une
       famille de la table, sans recopier la forme des commandes de ce programme (R-708).
     ② CONTEXTE D'APPEL — TRANSPORTER_LA_MOULINETTE (recevoir) ; les épreuves.
     ③ ENTRÉE — `arguments` : les arguments d'une famille de tests/LANCEMENT_DES_EPREUVES.json (avec « {k} », « {n} »
-      remplacés ou non).
-    ④ CONDITIONS D'ENTRÉE — —
+      remplacés ou non) ; `racine` : la racine de la copie où lire C.STRATEGIE_A_JOUER, exigée pour la forme
+      « tranche-generique » seulement (None par défaut : les appels d'avant le 19-12-2026 restent valides).
+    ④ CONDITIONS D'ENTRÉE — Forme « tranche-generique » : `racine` donnée et son fichier lisible
+      (`lire_la_strategie_a_jouer`).
     ⑤ SORTIE — DEUX valeurs : l'identifiant de la stratégie, l'essai.
     [rend: 2]
     ⑥ TRAITEMENT — « tranche-essai {copie} k n » → (P.IDENTIFIANT, P.ESSAI) ; « tranche {copie} S E k n
-      [--cours-du-maitre] » → (S, E) ; tout autre forme → ValueError.
+      [--cours-du-maitre] » → (S, E) ; « tranche-generique {copie} k n » → (strategie, essai) de
+      `lire_la_strategie_a_jouer(racine)`, ValueError si `racine` est None ; tout autre forme → ValueError.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Voir ①.
-    ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — —
+    ⑧ POURQUOI — Voir ①. La forme générique ne porte pas la chaîne dans ses arguments (A-1559) : le centre la lit
+      dans le MÊME fichier que les machines, par la même fonction (R-708).
+    ⑨ CE QUI CLOCHE — Pour la forme générique, le centre lit le fichier de SA copie : si la branche jouée en portait
+      un autre, les blocs reçus seraient d'une autre chaîne — `rassembler` les refuse alors (stratégie, essai et n
+      comparés), visiblement.
+    ⑩ EFFET — Forme générique : lit un fichier. Sinon aucun.
     ⑪ TERMINAISON — Rend la main, ou lève.
     [sort: non]
     """
     a = list(arguments)
+    if len(a) == 4 and a[0] == COMMANDE_GENERIQUE:
+        if racine is None:
+            raise ValueError("commande « tranche-generique » : la racine de la copie est exigée pour lire %s"
+                             % C.STRATEGIE_A_JOUER)
+        s = lire_la_strategie_a_jouer(racine)
+        return s["strategie"], s["essai"]
     if len(a) == 4 and a[0] == "tranche-essai":
         return P.IDENTIFIANT, P.ESSAI
     if len(a) in (6, 7) and a[0] == "tranche" and (len(a) == 6 or a[6] == "--cours-du-maitre"):
@@ -941,9 +1076,13 @@ def main(argv):
     [rend: 1]
     ⑥ TRAITEMENT — ⓪ la forme du témoin de tranche est vérifiée contre l'enchaîneur (`E.faire` doit l'écrire telle
       quelle : son texte porte « "2-tranche-%s" % k ») · ① le mode et ses arguments · ② le mode · ③ ValueError,
-      OSError, V.Impossible → 2.
+      OSError, V.Impossible → 2. Mode « tranche-generique » (A-1559, 19-12-2026) : k < N de la table (sinon 2) ;
+      `lire_la_strategie_a_jouer(copie)` (fichier faux → 2) ; N du fichier > N de la table → 2 ; k ≥ N du fichier →
+      CODE_HORS_DU_DECOUPAGE sans bloc ; sinon `faire_une_tranche(copie, S, E, k, N du fichier,
+      maitre=cours_du_maitre)`, le chemin même du mode « tranche ».
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — R-734.
+    ⑧ POURQUOI — R-734. Le mode générique : la table n'admet que des arguments figés et la stratégie vient d'un
+      fichier de la branche jouée (conception du 19-12-2026 §2.3 : le N de la table, 64, n'est qu'une capacité).
     ⑨ CE QUI CLOCHE — ⓪ est une recherche de texte dans l'enchaîneur : elle ne prouve
       que la présence de la forme.
     ⑩ EFFET — celui du mode.
@@ -957,6 +1096,7 @@ def main(argv):
     try:
         mode, a = (argv[1] if len(argv) > 1 else ""), argv[2:]
         if mode == "chronometrer" and len(a) == 1:
+            print(LIGNE_D_IDENTITE % (P.IDENTIFIANT, P.ESSAI), flush=True)   # la mesure dit ce qu'elle mesure (B1)
             code, vus = chronometrer(os.path.abspath(a[0]))
             fixe, pv, d = couts(vus)
             print("CHRONO total=%.1f · " % d["total"] + " · ".join("%s=%.1f s" % (k, v) for k, v in d.items()
@@ -974,6 +1114,23 @@ def main(argv):
             if k >= n:
                 raise ValueError("k = %d hors du découpage en %d" % (k, n))
             return faire_une_tranche(os.path.abspath(a[0]), a[1], a[2], k, n, maitre=len(a) == 6)
+        if mode == COMMANDE_GENERIQUE and len(a) == 3:
+            # LA FAMILLE GÉNÉRIQUE « MoulGen » (A-1559, 19-12-2026) : le N de la table est une CAPACITÉ, le N du
+            # découpage vient du fichier ; la tranche se joue par le MÊME chemin que « tranche » (R-708).
+            copie = os.path.abspath(a[0])
+            k, n_table = entier(a[1], "k", 0), entier(a[2], "N de la table", 2)
+            if k >= n_table:
+                raise ValueError("k = %d hors de la capacité de la table (%d)" % (k, n_table))
+            s = lire_la_strategie_a_jouer(copie)
+            if s["tranches"] > n_table:
+                print("CONTRÔLE IMPOSSIBLE (R-734) : %s demande %d tranches, la table n'en porte que %d — rien n'est joué"
+                      % (C.STRATEGIE_A_JOUER, s["tranches"], n_table))
+                return 2
+            if k >= s["tranches"]:
+                print("TRANCHE GÉNÉRIQUE %d HORS DU DÉCOUPAGE : %s %s se joue en %d tranches (%s) — rien n'est joué, "
+                      "aucun bloc" % (k, s["strategie"], s["essai"], s["tranches"], C.STRATEGIE_A_JOUER))
+                return CODE_HORS_DU_DECOUPAGE
+            return faire_une_tranche(copie, s["strategie"], s["essai"], k, s["tranches"], maitre=s["cours_du_maitre"])
         if mode == "tranche-essai" and len(a) == 3:
             k, n = entier(a[1], "k", 0), entier(a[2], "N", 1)
             if k >= n:
