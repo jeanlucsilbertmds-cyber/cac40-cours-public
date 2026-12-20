@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Lanceur,ExamenFinal,J1prepAuto,MoulEssaiT0,MoulEssaiT1,MoulEssaiT2,Enchainer,EssaisRessemblance,Alimenter,Pilotage,CircuitPublic,RepetitionGenerale,TestDArrivee,ProprietesBout
+pointe=16633eebbb5764eb7d4e3fe4b5114a6dda189c78
