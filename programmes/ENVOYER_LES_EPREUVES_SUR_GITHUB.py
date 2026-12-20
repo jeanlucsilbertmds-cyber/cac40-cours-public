@@ -56,7 +56,8 @@ Ce programme n'écrit donc AUCUN geste lui-même : il IMPORTE LIVRER et enchaîn
   refuse « nom de demande impossible » alors qu'une minute neuve est peut-être libre.
 ⑩ EFFET — Pousse au public (branche du même nom : code publié par le fabricant, puis un commit de demande) ; crée
   puis retire sous /tmp un dossier de travail du clone privé (« livrer_wt_* ») et des clones publics
-  (« livrer_pub_* ») ; lance « git fetch origin » dans le clone privé. N'écrit jamais au dépôt privé.
+  (« livrer_pub_* ») ; lance « git fetch origin » dans le clone privé, puis, par branche, un fetch à destination
+  écrite qui met à jour sa seule référence origin/<branche> (A-1582). N'écrit jamais au dépôt privé.
 ⑪ TERMINAISON — Sort du programme par sys.exit. Chaque commande lancée par LIVRER est bornée ; deposer_la_demande
   fait, par branche, jusqu'à trois attentes d'une minute libre (≈ 183 s), puis refus (D-8 du RELU de Cowork du
   26-11-2026, 12h45 : la fiche disait « 61 s »).
@@ -223,16 +224,21 @@ def envoyer_une_branche(racine, item, k):
     ② CONTEXTE D'APPEL — `main`, une fois par entrée.
     ③ ENTRÉE — `racine` : le clone privé · `item` : « branche|Code1,Code2 » · `k` : les constantes du fabricant
       (LIVRER.constantes_du_fabricant).
-    ④ CONDITIONS D'ENTRÉE — « git fetch origin » fait juste avant (par `main`).
+    ④ CONDITIONS D'ENTRÉE — « git fetch origin » fait juste avant (par `main`) ; la branche n'a pas besoin d'être
+      dans le remote.origin.fetch du clone (A-1582).
     ⑤ SORTIE — TROIS valeurs : la branche, la pointe privée publiée (40 caractères), la liste des codes.
       [rend: 3]
     ⑥ TRAITEMENT — Dans l'ordre, arrêt au premier refus : ① `lire_l_entree` (entrée mal formée, code en double : D-6) ; ② la branche suit le motif de version
-      du fabricant et n'est pas main ; ③ LIVRER.worktree_nomme (refus d'une branche absente d'origin ou d'une
-      branche locale en avance) ; ④ `codes_inconnus` vide exigé ; ⑤ LIVRER.publier_au_public ; ⑥
+      du fabricant et n'est pas main ; ③ LIVRER.recuperer_la_branche (origin/<branche> récupérée par une
+      refspec à destination écrite, « +refs/heads/<branche>:refs/remotes/origin/<branche> » ; refus « origin/<branche>
+      introuvable » si le distant ne l'a pas) puis LIVRER.worktree_nomme (refus d'une branche locale en avance) ; ④ `codes_inconnus` vide exigé ; ⑤ LIVRER.publier_au_public ; ⑥
       LIVRER.deposer_la_demande. Dans tous les cas, le dossier de travail créé ici est retiré
       (LIVRER.retirer_worktree) et le clone public effacé.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Les codes sont vérifiés AVANT la publication : un refus ne laisse rien au public.
+    ⑧ POURQUOI — Les codes sont vérifiés AVANT la publication : un refus ne laisse rien au public. La récupération
+      par refspec écrite : A-1582 (BACKLOG, 20-12-2026) — le clone principal du Chat n'avait que main dans
+      remote.origin.fetch, et au premier lancement réel d'IND-001-RETEST (20-12-2026 à 19h16) les 63 tranches sont
+      tombées sur « origin/travail-jouer-IND-001-RETEST-E01-tranches introuvable » alors que la branche était poussée.
     ⑨ CE QUI CLOCHE — Un dossier de travail déjà posé par le Chat sur la branche est pris tel quel (propre et à la
       pointe d'origin exigés par worktree_nomme) et n'est pas retiré.
     ⑩ EFFET — Celui des fonctions de LIVRER appelées : poussées au public, dossiers sous /tmp créés puis retirés.
@@ -246,6 +252,7 @@ def envoyer_une_branche(racine, item, k):
         raise LIVRER.Arret(REFUSE, f"branche refusée : {branche!r} (une version en attente travail-…)")
     wt, jetable, public = None, False, None
     try:
+        LIVRER.recuperer_la_branche(racine, branche)   # A-1582 : « fetch origin » ne la ramène pas sur un clone étroit
         wt, jetable = LIVRER.worktree_nomme(racine, branche)
         inconnus = codes_inconnus(wt, codes)
         if inconnus:

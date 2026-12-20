@@ -10,8 +10,10 @@ longues (epreuves_longues.yml du dépôt public, fabriqué par programmes/FABRIQ
 désormais des FAMILLES DE TRANCHES : une entrée de tests/LANCEMENT_DES_EPREUVES.json qui porte « tranches » = N se
 déplie en N codes « <famille>T<k> », chacun une machine, sa commande figée dans la table (k et N compris). Exemple
 réel : la famille « MoulEssai » (fiche d'essai ESSAI-C5-2000-2026, 3 tranches).
-  ① ENVOYER : publier la version en attente et déposer, par paquets d'au plus PLACES_DE_LA_MOULINETTE codes, les
-    demandes des tranches voulues (toutes, ou celles « À REJOUER ») — par programmes/ENVOYER_LES_EPREUVES_SUR_GITHUB.py.
+  ① ENVOYER : publier la version en attente et déposer, par paquets d'au plus PLACES_DE_LA_MOULINETTE codes (la largeur
+    du réservoir des places longues, lue dans le fabricant), les demandes des tranches voulues (toutes, ou celles
+    « À REJOUER ») — par programmes/ENVOYER_LES_EPREUVES_SUR_GITHUB.py ; les paquets sont répartis sur les branches
+    données (le lanceur en pose plusieurs au même commit, A-1584), pour que plusieurs passages tournent ensemble.
   ② RECEVOIR : rapatrier les sorties des passages (tests/outils/rapatrier_les_epreuves_longues.py), garder celles des
     tranches de la famille dont le code de sortie est 0, et les confier à DECOUPER_LA_MOULINETTE.rassembler, qui
     refuse tout bloc d'une autre chaîne et dit « À REJOUER » ; ce programme écrit alors la ligne qui les renvoie.
@@ -33,7 +35,8 @@ USAGE
   ou tranche inconnue (R-734) · 5 un plantage d'ENVOYER. « recevoir » : celui de `rassembler` — 0 toutes les tranches
   sont là · 1 refus (bloc d'une autre chaîne, conflit ; rien n'est écrit) · 3 il en manque (« À REJOUER », avec la
   ligne d'envoi) — ou 2 si un contrôle n'a pas pu tourner (aucun passage lisible, famille inconnue, copie avec .git).
-⑥ TRAITEMENT — Voir `envoyer`, `recevoir`, `passages_de_la_pointe`, `attendre`, `main`.
+⑥ TRAITEMENT — Voir `envoyer`, `recevoir`, `resultats_de_la_pointe`, `passages_de_la_pointe`, `attendre`,
+  `passages_vivants`, `attendre_les_vivants`, `main`.
 ⑦ UNITÉ — Tranches ; places (machines de GitHub en même temps).
 ⑧ POURQUOI — Voir le sens en tête. Aucun geste n'est réécrit ici (R-708) : la publication et le dépôt de la demande
   sont ceux d'ENVOYER (qui importe LIVRER), le rapatriement celui du rapatrieur, l'accueil et la reprise ceux de
@@ -41,10 +44,14 @@ USAGE
 ⑨ CE QUI CLOCHE — ① Le passage lancé par une demande n'est pas suivi (gh n'est pas exigé) : « recevoir » prend les
   numéros de passage en argument (page Actions du dépôt public, ou « gh run list »). Depuis le 19-12-2026 (A-1559),
   `attendre` (par `passages_de_la_pointe`, « git ls-remote », sans gh) suit les tranches envoyées et rend ces
-  numéros, pour un programme qui l'importe (le lanceur) ; la ligne de commande ne l'offre pas. ② Les paquets d'une même branche
+  numéros, pour un programme qui l'importe (le lanceur) ; la ligne de commande ne l'offre pas. Depuis le
+  20-12-2026 (A-1583), `passages_vivants` et `attendre_les_vivants` lisent gh (ou le faux gh de LIVRER_GH) : seul le
+  lanceur, en reprise, les appelle ; sans gh, sa reprise s'arrête (code 2) sans rien envoyer. ② Les paquets d'une même branche
   se suivent (groupe de passage « epreuves-longues-<branche> », « queue: max ») : au plus PLACES_DE_LA_MOULINETTE
-  machines de cette branche à la fois, vague après vague ; la file des 18 places du réservoir (A-888) les borne
-  aussi. ③ Une tranche qui rend 0 sans bloc lisible (sortie tronquée) est refusée par `rassembler` (bloc tronqué) :
+  machines de cette branche à la fois, vague après vague ; depuis le 20-12-2026 (A-1584), `envoyer` répartit les
+  paquets sur PLUSIEURS branches au même commit quand on lui en donne plusieurs (le lanceur), et ces passages
+  tournent ensemble ; le réservoir (PLACES_DE_LA_MOULINETTE places, A-888) les borne tous ensemble. Les branches
+  supplémentaires restent au dépôt : leur ménage revient à Jean-Luc (A-1585). ③ Une tranche qui rend 0 sans bloc lisible (sortie tronquée) est refusée par `rassembler` (bloc tronqué) :
   tout le paquet reçu est alors refusé, rien n'est écrit — la tranche fautive est nommée. ④ Le délai de JOUER dans
   l'enchaîneur (ENCHAINER_LA_MOULINETTE.DELAI_DE_JOUER, relevé de 580 s à 1 440 s le 04-12-2026 au soir sur mesure :
   13 tranches sur 17 d'IND-001-RETEST tombaient à 580 s) n'est pas porté à la borne du job : une vraie tranche plus
@@ -75,11 +82,20 @@ import RESULTATS_DES_EPREUVES_LONGUES as RES  # noqa: E402  LA lecture d'un RESU
 
 FABRICANT = os.path.join("programmes", "FABRIQUER_LE_CIRCUIT_PUBLIC.py")
 RAPATRIEUR = os.path.join("tests", "outils", "rapatrier_les_epreuves_longues.py")
-# LES PLACES D'UN PAQUET : au plus 8 tranches par demande, donc 8 machines de GitHub en même temps pour une branche
-# (les paquets d'une même branche se suivent, ⑨ ②). Chiffre du plan du lot W2f (preuve W2f_LIVRE.md du 27-11-2026 :
-# « 8 tranches de 2 625 versions, 1 vague » pour IND-001-RETEST), repris par le mandat du lot TRANSPORT ; le réservoir
-# commun en a 18 (A-888 : 2 restent toujours libres pour le circuit du soir et le relais).
-PLACES_DE_LA_MOULINETTE = 8
+# LES PLACES D'UN PAQUET : LA LARGEUR DU RÉSERVOIR DES PLACES LONGUES, LUE DANS LE FABRICANT DE CE DOSSIER
+# (FABRIQUER_LE_CIRCUIT_PUBLIC.PLACES_LONGUES, R-708 : jamais recopiée). A-1584 (BACKLOG, 20-12-2026) et règle 16 du
+# §13.1quater de MODE_EMPLOI_DEPOT.md (décision de Jean-Luc du 20-12-2026 à 20h57 : « en total autoportant, partout où
+# nécessaire et surtout dans l'explication du programme […] de planification ») : jusqu'au 20-12-2026, ce nombre était
+# ÉCRIT ici, 8 (plan du lot W2f, 27-11-2026), et le premier lancement réel d'IND-001-RETEST (63 tranches) n'a occupé
+# que 8 machines alors que le réservoir en offrait davantage. Le fabricant compte ainsi (son commentaire de
+# LARGEUR_DES_CIRCUITS_LONGS et de TRANCHES_DE_LA_NUIT) : le compte gratuit fait tourner au plus
+# TACHES_EN_MEME_TEMPS_DU_COMPTE = 20 tâches ; A-888 (17-11-2026 à 22h30, « 18 calculs en parallèle au plus, et 2
+# places toujours libres pour le circuit du soir et le relais ») en retire 2, hors du réservoir ; le réservoir,
+# PLACES_LONGUES, en garde donc 18, et chaque job long y porte un groupe « place-longue-1 » … « place-longue-18 » : même
+# un paquet de toute la largeur ne prend jamais une place du soir. Un paquet de toute la largeur, une demande, un
+# passage (exemple : 63 tranches → paquets de 18, 18, 18, 9).
+_FABRICANT_DES_PLACES = LIVRER.charger(os.path.join(ICI, "FABRIQUER_LE_CIRCUIT_PUBLIC.py"), "FABRICANT_DES_PLACES")
+PLACES_DE_LA_MOULINETTE = _FABRICANT_DES_PLACES.PLACES_LONGUES
 CODES = (0, 1, 2, 3, 5)
 # LA COMMANDE GÉNÉRIQUE (A-1559) : écrite une fois dans DECOUPER_LA_MOULINETTE.COMMANDE_GENERIQUE (R-708, superviseur
 # R-759 du 20-12-2026, N4), lue ici sous ce nom.
@@ -221,39 +237,112 @@ def lire_les_k(texte, n):
     return ks
 
 
-def paquets(codes, taille=PLACES_DE_LA_MOULINETTE):
-    """Rend les codes coupés en paquets d'au plus `taille`, dans l'ordre.
+def paquets(codes, taille=None, tient=None):
+    """Rend les codes coupés en paquets d'au plus `taille` dont chacun `tient` dans une demande, dans l'ordre.
 
-    ① RÔLE — Une demande par paquet : au plus PLACES_DE_LA_MOULINETTE machines d'une branche à la fois.
-    ② CONTEXTE D'APPEL — `envoyer`.
-    ③ ENTRÉE — `codes` : une liste ; `taille` ≥ 1.
-    ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : la liste des paquets (listes non vides).
+    ① RÔLE — Une demande par paquet : au plus PLACES_DE_LA_MOULINETTE machines par passage, et une demande que le
+      relais accepte.
+    ② CONTEXTE D'APPEL — `envoyer` (avec `tient`) ; LANCER_UNE_STRATEGIE (sans `tient`, pour savoir combien de
+      branches de jeu poser) ; les épreuves (G9).
+    ③ ENTRÉE — `codes` : une liste ; `taille` : None (PLACES_DE_LA_MOULINETTE, lue à l'APPEL : une épreuve peut la
+      changer) ou un entier ≥ 1 ; `tient` : None, ou une fonction (liste de codes) → vrai si la demande de ces codes
+      reste sous la borne du relais.
+    ④ CONDITIONS D'ENTRÉE — Un code seul tient toujours (sinon ValueError : aucune découpe ne le ferait tenir).
+    ⑤ SORTIE — UNE valeur : la liste des paquets (listes non vides), dont la mise bout à bout redonne `codes`.
     [rend: 1]
-    ⑥ TRAITEMENT — tranches contiguës de la liste.
+    ⑥ TRAITEMENT — Glouton, dans l'ordre : un code est ajouté au paquet en cours tant que le paquet garde au plus
+      `taille` codes et que `tient` (s'il est donné) dit vrai ; sinon un paquet neuf commence.
     ⑦ UNITÉ — Codes.
-    ⑧ POURQUOI — Commentaire de PLACES_DE_LA_MOULINETTE ; une demande reste aussi sous les 1 000 octets du relais
-      (8 codes de 20 caractères au plus).
+    ⑧ POURQUOI — Commentaire de PLACES_DE_LA_MOULINETTE (A-1584) ; la borne de taille est celle du fabricant
+      (TAILLE_DE_DEMANDE, que `texte_de_la_demande` refuse au-delà) : un paquet plus large que les 8 d'avant ne doit
+      jamais produire une demande que le relais refuse.
+    ⑨ CE QUI CLOCHE — `tient` est essayé à chaque ajout : n appels pour n codes (quelques microsecondes chacun).
+    ⑩ EFFET — Ceux de `tient`.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+    [sort: non]
+    """
+    taille = taille or PLACES_DE_LA_MOULINETTE
+    rendu = []
+    for code in codes:
+        if rendu and len(rendu[-1]) < taille and (tient is None or tient(rendu[-1] + [code])):
+            rendu[-1].append(code)
+            continue
+        if tient is not None and not tient([code]):
+            raise ValueError("le code %r seul ne tient pas dans une demande" % code)
+        rendu.append([code])
+    return rendu
+
+
+def repartir(paquets_, branches):
+    """Rend les couples (branche, paquet) : le paquet i part sur la branche i modulo le nombre de branches.
+
+    ① RÔLE — Faire tourner ENSEMBLE des paquets d'une même version : deux passages d'une même branche se suivent
+      (groupe « epreuves-longues-<branche> », « queue: max »), deux branches différentes tournent en même temps.
+    ② CONTEXTE D'APPEL — `envoyer` ; les épreuves (G9).
+    ③ ENTRÉE — `paquets_` : la liste de `paquets` ; `branches` : une liste non vide de branches qui portent EXACTEMENT
+      le même commit (posées par LANCER_UNE_STRATEGIE).
+    ④ CONDITIONS D'ENTRÉE — `branches` non vide (sinon ValueError).
+    ⑤ SORTIE — UNE valeur : la liste des couples, dans l'ordre des paquets.
+    [rend: 1]
+    ⑥ TRAITEMENT — paquet i → branches[i % len(branches)].
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1584 et règle 16 du §13.1quater de MODE_EMPLOI_DEPOT.md, ③ : « répartir sur plusieurs branches qui
+      portent EXACTEMENT le même code, quand les résultats sont rattachés au code et non à la branche » — ils le sont
+      (`resultats_de_la_pointe` compte par la pointe jouée). Exemple réel, 20-12-2026 à 20h46 : le paquet de 16 parti
+      sur une seconde branche de jeu au même commit (58d602902) a démarré aussitôt à côté du paquet en cours. Le
+      modulo : s'il y a plus de paquets que de branches (une demande trop longue coupée en deux, `paquets`), les
+      paquets en trop se suivent sur une branche déjà prise, jamais perdus.
+    ⑨ CE QUI CLOCHE — Le nombre de machines reste borné par le réservoir (groupes « place-longue-k ») : plusieurs
+      branches remplissent les places, elles n'en créent pas.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+    [sort: non]
+    """
+    if not branches:
+        raise ValueError("repartir : aucune branche")
+    return [(branches[i % len(branches)], p) for i, p in enumerate(paquets_)]
+
+
+def _tient(k_fab, codes):
+    """Rend vrai si la demande de ces codes reste sous la borne du relais, d'après la fabrique du fabricant.
+
+    ① RÔLE — Le test de taille que `paquets` essaie à chaque ajout.
+    ② CONTEXTE D'APPEL — `envoyer`.
+    ③ ENTRÉE — `k_fab` : LIVRER.constantes_du_fabricant (sa clé « texte_de_demande ») ; `codes` : une liste.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+    [rend: 1]
+    ⑥ TRAITEMENT — k_fab["texte_de_demande"](codes, « 0 » × 40) ; ValueError → faux.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — La borne et le format vivent dans le fabricant (FABRIQUER.texte_de_la_demande, TAILLE_DE_DEMANDE) :
+      jamais recopiés (R-708). La pointe réelle a toujours 40 caractères : la taille essayée est la taille envoyée.
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
     [sort: non]
     """
-    return [codes[i:i + taille] for i in range(0, len(codes), taille)]
+    try:
+        k_fab["texte_de_demande"](codes, "0" * 40)
+        return True
+    except ValueError:
+        return False
 
 
 def envoyer(racine, branche, nom, texte_des_k):
-    """Envoie les tranches demandées d'une famille, paquet par paquet ; rend le code de sortie.
+    """Envoie les tranches demandées d'une famille, paquet par paquet, réparties sur une ou plusieurs branches ; rend le code de sortie.
 
     ① RÔLE — Le geste ① du sens en tête.
     ② CONTEXTE D'APPEL — `main`.
-    ③ ENTRÉE — `racine` : le clone privé ; `branche` : la version en attente (travail-…) ; `nom` : la famille ;
-      `texte_des_k` : « toutes » ou « 0,2 ».
+    ③ ENTRÉE — `racine` : le clone privé ; `branche` : la version en attente (travail-…), ou une LISTE de branches
+      qui portent le même commit (A-1584 : la branche de jeu et ses branches « -b2- », « -b3- »… posées par
+      LANCER_UNE_STRATEGIE) ; `nom` : la famille ; `texte_des_k` : « toutes » ou « 0,2 ».
     ④ CONDITIONS D'ENTRÉE — Celles d'ENVOYER.
     ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 5 (en-tête ⑤).
     [rend: 1]
     ⑥ TRAITEMENT — La famille lue dans la table du CLONE (`famille` sur la racine) ; les k ; les codes ; LIVRER.constantes_du_fabricant et « git fetch » (comme
-      ENVOYER.main) ; pour chaque paquet, ENV.envoyer_une_branche(racine, « branche|codes », …) — ENVOYER y revérifie
+      ENVOYER.main) ; les paquets (`paquets`, largeur PLACES_DE_LA_MOULINETTE, chaque demande essayée par la fabrique
+      du fabricant de la racine, « texte_de_demande », sur une pointe de 40 caractères) ; `repartir` sur les branches ;
+      pour chaque paquet, ENV.envoyer_une_branche(racine, « branche|codes », …) — ENVOYER y revérifie
       chaque code contre le fabricant de la branche — puis une ligne ENVOYÉ / REFUSÉ / PLANTAGE par ENV.ligne
       (masquée). Un paquet qui tombe n'arrête pas les suivants.
     ⑦ UNITÉ — —
@@ -266,7 +355,11 @@ def envoyer(racine, branche, nom, texte_des_k):
     ⑪ TERMINAISON — Rend la main ; ENVOYER est borné.
     [sort: non]
     """
+    branches = [branche] if isinstance(branche, str) else list(branche)
+    branche = branches[0] if branches else "(aucune branche)"
     try:
+        if not branches:
+            raise ValueError("aucune branche donnée")
         n, _, codes = famille(racine, nom)
         ks = lire_les_k(texte_des_k, n)
     except (ValueError, OSError) as e:
@@ -280,8 +373,13 @@ def envoyer(racine, branche, nom, texte_des_k):
     except LIVRER.Arret as e:
         ENV.ligne("REFUSÉ", branche, ": %s — rien n'est envoyé" % e.args[1])
         return 1
+    try:
+        envois = repartir(paquets(voulus, tient=lambda p: _tient(k_fab, p)), branches)
+    except ValueError as e:
+        ENV.ligne("REFUSÉ", branche, ": %s — rien n'est envoyé" % e)
+        return 2
     code = 0
-    for paquet in paquets(voulus):
+    for branche, paquet in envois:
         item = "%s|%s" % (branche, ",".join(paquet))
         try:
             b, pointe, cs = ENV.envoyer_une_branche(racine, item, k_fab)
@@ -459,11 +557,14 @@ def meme_pointe(clone, jouee, envoyee):
     return INSTALLER.meme_code(clone, jouee, envoyee)
 
 
-def passages_de_la_pointe(clone, famille, codes, pointe, deja=None):
-    """Rend les (passage, code) des tranches de `codes` dont le résultat est au dépôt et a été joué sur `pointe`.
+def resultats_de_la_pointe(clone, famille, codes, pointe, deja=None):
+    """Rend les (passage, code, code de sortie) des tranches de `codes` dont le résultat est au dépôt et a été joué sur `pointe`.
 
-    ① RÔLE — Savoir, sans gh, quelles tranches envoyées sont finies sur GitHub, et par quels passages.
-    ② CONTEXTE D'APPEL — `attendre`, à chaque relevé ; les épreuves (G5).
+    ① RÔLE — Savoir, sans gh, quelles tranches envoyées sont finies sur GitHub, par quels passages, et avec quel code
+      de sortie (0 : la tranche a rendu sa sortie ; autre : TOMBÉE).
+    ② CONTEXTE D'APPEL — `passages_de_la_pointe` (qui ne garde que le passage et le code) ; LANCER_UNE_STRATEGIE
+      (`recevoir_ce_qui_est_deja_joue`, A-1583 : la reprise reçoit les tranches déjà VERTES sur la pointe au lieu de
+      les renvoyer) ; les épreuves (G5, G7).
     ③ ENTRÉE — `clone` : un clone git du dépôt privé (« origin » = le dépôt où le circuit pousse les résultats) ;
       `famille` : le nom de la famille (exemple : « MoulGen ») ; `codes` : les codes de tranche envoyés (exemple :
       ["MoulGenT0", …, "MoulGenT46"]) ; `pointe` : la pointe privée envoyée (40 caractères, rendue par ENVOYER) ;
@@ -471,8 +572,10 @@ def passages_de_la_pointe(clone, famille, codes, pointe, deja=None):
       leur numéro (un envoi n'attend que des passages nouveaux : N1, N2 du superviseur R-759 du 20-12-2026). Exemple :
       deja = {"9001"} écarte 9001 seul.
     ④ CONDITIONS D'ENTRÉE — git installé ; « origin » joignable.
-    ⑤ SORTIE — UNE valeur : la liste des couples (passage en texte de chiffres, code), triée par code puis passage. Une
-      tranche jouée par plusieurs passages sur la même pointe y figure plusieurs fois (`rassembler` les compare).
+    ⑤ SORTIE — UNE valeur : la liste des triplets (passage en texte de chiffres, code, code de sortie), triée par code
+      puis passage. Le code de sortie est le champ « code_de_sortie » de RESULTAT.json tel quel (un entier, ou None
+      s'il manque — jamais 0 par défaut). Une tranche jouée par plusieurs passages sur la même pointe y figure
+      plusieurs fois (`rassembler` les compare).
       [rend: 1]
     ⑥ TRAITEMENT — ① `git ls-remote origin '<BRANCHES_DISTANTES>*/<famille>T*'` ; échec → ReleveImpossible ; gardées
       les branches …/<passage>/<code> dont le passage est fait de chiffres et le code est dans `codes` (le motif « T* »
@@ -480,8 +583,8 @@ def passages_de_la_pointe(clone, famille, codes, pointe, deja=None):
       seules branches vers refs/remotes/origin/… , et seulement de celles dont la référence suivie diffère de la
       distante ; échec → ReleveImpossible ; ③ pour chaque code : RES.resultats_d_une_epreuve(clone, code,
       LIVRER.git) (la lecture unique d'un RESULTAT.json, « git show », R-708) ; gardé un passage présent au ls-remote
-      dont le résultat est un dictionnaire et dont « pointe_jouee » passe `meme_pointe`. Le code de sortie n'est PAS
-      exigé : une tranche tombée est finie ; `recevoir` la dit TOMBÉE et « À REJOUER ».
+      dont le résultat est un dictionnaire et dont « pointe_jouee » passe `meme_pointe`, avec son « code_de_sortie ».
+      Le code de sortie n'est PAS exigé : une tranche tombée est finie ; `recevoir` la dit TOMBÉE et « À REJOUER ».
     ⑦ UNITÉ — Numéros de passage GitHub.
     ⑧ POURQUOI — Conception du 19-12-2026, §3.2 : TRANSPORTER n'exige pas gh (en-tête ⑨ ①) ; les résultats arrivent au
       dépôt privé sur epreuves-longues/<passage>/<code> ; une tranche n'est finie que sur son RESULTAT.json, joué sur la
@@ -526,8 +629,32 @@ def passages_de_la_pointe(clone, famille, codes, pointe, deja=None):
             if "%s%d/%s" % (BRANCHES_DISTANTES, passage, code) not in distantes or not isinstance(resultat, dict):
                 continue
             if meme_pointe(clone, resultat.get("pointe_jouee"), pointe):
-                finies.append((str(passage), code))
+                finies.append((str(passage), code, resultat.get("code_de_sortie")))
     return finies
+
+
+def passages_de_la_pointe(clone, famille, codes, pointe, deja=None):
+    """Rend les (passage, code) des tranches de `codes` dont le résultat est au dépôt et a été joué sur `pointe`.
+
+    ① RÔLE — Savoir, sans gh, quelles tranches envoyées sont finies sur GitHub, et par quels passages.
+    ② CONTEXTE D'APPEL — `attendre`, à chaque relevé ; LANCER_UNE_STRATEGIE (relevé `deja` avant l'envoi) ; les
+      épreuves (G5).
+    ③ ENTRÉE — `clone`, `famille`, `codes`, `pointe`, `deja` : ceux de `resultats_de_la_pointe`, mêmes sens et mêmes
+      exemples.
+    ④ CONDITIONS D'ENTRÉE — Celles de `resultats_de_la_pointe`.
+    ⑤ SORTIE — UNE valeur : la liste des couples (passage en texte de chiffres, code), triée par code puis passage.
+      [rend: 1]
+    ⑥ TRAITEMENT — `resultats_de_la_pointe`, dont on garde les deux premiers champs.
+    ⑦ UNITÉ — Numéros de passage GitHub.
+    ⑧ POURQUOI — Le relevé est écrit UNE fois, dans `resultats_de_la_pointe` (R-708 : deux implémentations d'une même
+      chose divergent toujours) ; cette forme reste pour `attendre` et ses appelants, qui n'ont pas besoin du code de
+      sortie (une tranche tombée est finie).
+    ⑨ CE QUI CLOCHE — Ceux de `resultats_de_la_pointe`.
+    ⑩ EFFET — Celui de `resultats_de_la_pointe`.
+    ⑪ TERMINAISON — Rend la main, ou lève ReleveImpossible. Un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    return [(p, c) for p, c, _cs in resultats_de_la_pointe(clone, famille, codes, pointe, deja=deja)]
 
 
 def attendre(clone, famille, codes, pointe, delai_s, pas_s, horloge=time, au_releve=None, deja=None):
@@ -584,6 +711,114 @@ def attendre(clone, famille, codes, pointe, delai_s, pas_s, horloge=time, au_rel
                                   "%s : %s%s" % (ecoule, len(manquent), len(codes), pointe[:12], ",".join(manquent),
                                                  (" ; dernier relevé raté : " + erreur) if erreur else ""),
                                   finies, manquent)
+        horloge.sleep(min(pas_s, delai_s - ecoule))
+
+
+def passages_vivants(racine, branches):
+    """Rend les passages du relais et du circuit des épreuves longues EN FILE ou EN COURS sur des branches du dépôt public ; lève ReleveImpossible.
+
+    ① RÔLE — Savoir si une tranche peut encore être en vol sur GitHub avant de la renvoyer (A-1583).
+    ② CONTEXTE D'APPEL — `attendre_les_vivants` ; les épreuves (G8).
+    ③ ENTRÉE — `racine` : un clone (ou une copie) du dépôt privé qui porte programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py,
+      d'où les NOMS du relais et du circuit des épreuves sont lus ; `branches` : les branches de jeu, noms courts (exemple réel :
+      ["travail-jouer-IND-001-RETEST-E01-tranches"]).
+    ④ CONDITIONS D'ENTRÉE — gh autorisé, ou LIVRER_GH qui désigne l'exécutable à lancer à sa place (les épreuves
+      donnent un faux gh) ; LIVRER_REPO_PUBLIC peut remplacer le dépôt public (LIVRER.repo_public).
+    ⑤ SORTIE — UNE valeur : la liste des triplets (branche, numéro de passage, état), un par passage dont l'état n'est
+      pas « completed » (« queued », « in_progress », « waiting », « pending », « requested »…), dans l'ordre des
+      branches puis de la réponse de gh. Vide : aucun passage vivant.
+      [rend: 1]
+    ⑥ TRAITEMENT — Les noms des circuits : LIVRER.constantes_du_fabricant(racine)["relais"] (le relais « Demande de
+      serie », lancé par la poussée d'une demande sur la branche) et ["epreuves"] (fabricant illisible →
+      ReleveImpossible). Pour chaque branche et chacun des deux : « gh run list --repo <public> --workflow <circuit> --branch <branche>
+      --limit 100 --json databaseId,status » par LIVRER.gh ; code non nul, réponse qui n'est pas du JSON, ou qui n'est
+      pas une liste de dictionnaires → ReleveImpossible ; gardés les passages dont « status » n'est pas « completed ».
+    ⑦ UNITÉ — Numéros de passage GitHub.
+    ⑧ POURQUOI — A-1583 (BACKLOG, 20-12-2026) : relancé en reprise à 19h54, le lanceur d'IND-001-RETEST a renvoyé les
+      63 tranches, dont 56 déjà en file ou jouées — 7 passages en double, annulés à la main à 20h05. Une tranche en vol
+      n'a pas encore de résultat sur la pointe : seul gh la voit. Le passage qui vit en file ne dit pas ses tranches
+      (gh run list ne rend pas les entrées du passage) : l'appelant attend qu'il finisse. Un relevé raté n'est jamais
+      lu comme « rien ne vit » (R-734). Le faux gh par LIVRER_GH : la même porte que LIVRER (R-708). LE RELAIS AUSSI
+      (D1 du superviseur R-759 du 20-12-2026 sur ces corrections) : une demande poussée fait d'abord vivre un passage du
+      relais, qui fait la queue dans le groupe « demande-de-serie » (queue: max) avant de créer le passage des
+      épreuves ; pendant ce temps, aucun passage d'épreuves n'existe, et ses tranches seraient renvoyées. Un relais
+      vivant sur la branche compte donc comme vivant.
+    ⑨ CE QUI CLOCHE — 100 derniers passages par branche seulement (un passage plus ancien encore en file serait
+      ignoré). Un relais vivant sur une branche est compté sans savoir s'il lancera un passage (il peut refuser la
+      demande) : l'attente est alors plus longue, jamais un double. Une demande poussée dont le relais n'est pas
+      encore créé par GitHub (quelques secondes) n'est pas vue. De même, un relais qui vient de finir juste après son
+      `gh workflow run`, avant que GitHub n'affiche le passage d'épreuves lancé (quelques secondes), n'est pas vu
+      (superviseur R-759 du 20-12-2026, résidu R1) : une reprise relancée par un humain n'atteint pas ces fenêtres.
+    ⑩ EFFET — Lit GitHub (ou lance le faux gh) ; exécute le code de tête du fabricant de `racine`.
+    ⑪ TERMINAISON — Rend la main, ou lève ReleveImpossible ; chaque gh borné à 300 s (LIVRER.gh). Un de mes appels
+      peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    try:
+        k_fab = LIVRER.constantes_du_fabricant(racine)
+        circuits = (k_fab["relais"], k_fab["epreuves"])   # D1 : le relais d'abord, puis le passage qu'il lance
+    except LIVRER.Arret as e:
+        raise ReleveImpossible("passages vivants : %s" % e.args[1])
+    vivants = []
+    for branche, circuit in [(b, c) for b in branches for c in circuits]:
+        r = LIVRER.gh("run", "list", "--repo", LIVRER.repo_public(), "--workflow", circuit, "--branch", branche,
+                      "--limit", "100", "--json", "databaseId,status")
+        if r.returncode != 0:
+            raise ReleveImpossible("gh run list de %s (%s) en échec (code %d) : %s"
+                                   % (branche, circuit, r.returncode, ENV.masquer((r.stderr or r.stdout).strip()[:200])))
+        try:
+            lus = json.loads(r.stdout or "null")
+        except ValueError:
+            raise ReleveImpossible("gh run list de %s : réponse illisible" % branche)
+        if not isinstance(lus, list) or not all(isinstance(x, dict) for x in lus):
+            raise ReleveImpossible("gh run list de %s : réponse qui n'est pas une liste de passages" % branche)
+        vivants += [(branche, x.get("databaseId"), x.get("status")) for x in lus if x.get("status") != "completed"]
+    return vivants
+
+
+def attendre_les_vivants(racine, branches, delai_s, pas_s, horloge=time):
+    """Attend qu'aucun passage ne vive plus sur les branches ; rend la main, ou lève ReleveImpossible ou AttenteDepassee.
+
+    ① RÔLE — Ne jamais renvoyer une tranche qui est peut-être encore en vol (A-1583).
+    ② CONTEXTE D'APPEL — LANCER_UNE_STRATEGIE (`recevoir_ce_qui_est_deja_joue`), en reprise, AVANT de relever les
+      résultats déjà présents et d'envoyer ; les épreuves (G8).
+    ③ ENTRÉE — `racine`, `branches` : comme `passages_vivants` ; `delai_s` : la borne totale, en secondes (> 0) ;
+      `pas_s` : l'intervalle entre deux relevés, en secondes (> 0) ; `horloge` : un objet qui porte time() et sleep(s)
+      (le module time ; le lanceur passe son Releveur, les épreuves une horloge simulée).
+    ④ CONDITIONS D'ENTRÉE — `branches` non vide ; delai_s > 0 ; pas_s > 0 (sinon ValueError).
+    ⑤ SORTIE — Rien : rend la main dès qu'un relevé ne trouve aucun passage vivant.
+      [rend: rien]
+    ⑥ TRAITEMENT — Boucle : `passages_vivants` (ReleveImpossible → remonte AUSSITÔT : rien ne doit être envoyé sur un
+      relevé raté) ; aucun → rend la main ; sinon, temps écoulé depuis le premier relevé ≥ `delai_s` →
+      AttenteDepassee (« ÉCHEC — attente dépassée », finies = [], manquent = les numéros encore vivants) ; sinon
+      horloge.sleep(min(pas_s, reste)).
+    ⑦ UNITÉ — Secondes (delai_s, pas_s, horloge).
+    ⑧ POURQUOI — A-1583 : les passages en file ne disent pas leurs tranches (⑧ de `passages_vivants`) ; attendre leur
+      fin, puis relever les résultats sur la pointe, ne renvoie que ce qui manque vraiment. Le relevé raté remonte
+      tout de suite, à la différence de `attendre` (qui le compte comme raté et continue) : ici, il décide d'un ENVOI,
+      et la consigne est « relevé impossible → rien n'est envoyé ».
+    ⑨ CE QUI CLOCHE — Pendant l'attente, une tranche jamais envoyée (lanceur arrêté entre deux paquets) attend avec les
+      autres : une perte de parallélisme, jamais un double. Un incident passager de gh arrête la reprise (code 2 chez
+      le lanceur) : la relancer suffit.
+    ⑩ EFFET — Celui de `passages_vivants`, à chaque relevé ; horloge.sleep (le Releveur du lanceur écrit son état).
+    ⑪ TERMINAISON — Rend la main ou lève, au plus tard au premier relevé après `delai_s` écoulées. Un de mes appels
+      peut-il ne pas revenir ? Non : chaque gh est borné, le sommeil aussi.
+      [sort: non]
+    """
+    if not branches or not delai_s > 0 or not pas_s > 0:
+        raise ValueError("attendre_les_vivants : branches non vides, délai et pas > 0 (%r, %r, %r)"
+                         % (branches, delai_s, pas_s))
+    debut = horloge.time()
+    while True:
+        vivants = passages_vivants(racine, branches)
+        if not vivants:
+            return
+        ecoule = horloge.time() - debut
+        if ecoule >= delai_s:
+            raise AttenteDepassee("ÉCHEC — attente dépassée : %d s, %d passage(s) encore vivant(s) sur %s : %s"
+                                  % (ecoule, len(vivants), ", ".join(branches),
+                                     " ".join("%s (%s)" % (p, s) for _b, p, s in vivants)),
+                                  [], [str(p) for _b, p, _s in vivants])
         horloge.sleep(min(pas_s, delai_s - ecoule))
 
 

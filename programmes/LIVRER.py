@@ -89,6 +89,9 @@ TITRE_DES_RESULTATS = "## RÉSULTATS GITHUB"
 DEPOT_PUBLIC = "https://github.com/jeanlucsilbertmds-cyber/cac40-cours-public.git"
 REPO_PUBLIC = "jeanlucsilbertmds-cyber/cac40-cours-public"
 INTERDIT_POUR_LE_CLONE_PUBLIC = "/home/claude/pub"
+# La refspec qui récupère UNE branche vers sa référence de suivi, destination écrite (A-1582, 20-12-2026) : un clone dont
+# remote.origin.fetch ne désigne que main ne la ramène pas par « git fetch origin ». « {branche} » : le nom court.
+REFSPEC_D_UNE_BRANCHE = "+refs/heads/{branche}:refs/remotes/origin/{branche}"
 
 
 class Arret(Exception):
@@ -525,6 +528,45 @@ def worktree_de(racine, branche):
         elif l == "branch refs/heads/" + branche:
             return chemin
     return None
+
+
+def recuperer_la_branche(racine, branche):
+    """Met origin/<branche> du clone à la pointe distante par une destination ÉCRITE ; rend cette pointe ; lève Arret sinon.
+
+    ① RÔLE — Rendre origin/<branche> présente et à jour dans le clone, quel que soit son remote.origin.fetch.
+    ② CONTEXTE D'APPEL — `main` de LIVRER, juste après « git fetch origin » ; programmes/ENVOYER_LES_EPREUVES_SUR_GITHUB.py
+      (`envoyer_une_branche`, avant `worktree_nomme`), donc aussi programmes/TRANSPORTER_LA_MOULINETTE.py.
+    ③ ENTRÉE — `racine` : le clone privé · `branche` : le nom court (« travail-… »).
+    ④ CONDITIONS D'ENTRÉE — « origin » est le dépôt privé.
+    ⑤ SORTIE — UNE valeur : la pointe de refs/remotes/origin/<branche> après la récupération (40 caractères).
+      [rend: 1]
+    ⑥ TRAITEMENT — « git fetch -q --no-tags origin +refs/heads/<branche>:refs/remotes/origin/<branche> » (la refspec
+      REFSPEC_D_UNE_BRANCHE, destination écrite) ; un refus (branche absente du distant, distant injoignable) lève
+      Arret(TOMBE, « origin/<branche> introuvable : … » suivi des 200 premiers caractères de l'erreur de git) ; sinon la
+      référence est relue et rendue (vide après un fetch réussi : même Arret).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1582 (BACKLOG, 20-12-2026) : le clone principal du Chat n'avait que main dans remote.origin.fetch ;
+      au premier lancement réel d'IND-001-RETEST (20-12-2026 à 19h16), les 63 tranches sont tombées sur « origin/travail-
+      jouer-IND-001-RETEST-E01-tranches introuvable » alors que la branche était poussée, parce que « git fetch
+      origin » ne ramène que ce que la configuration du clone désigne. Même remède que programmes/
+      CONTROLER_AVANT_D_INSTALLER.py (`lire_le_distant`, superviseur R-759 du 19-12-2026) : la destination est écrite.
+      « --no-tags » : seule la branche visée est voulue.
+    ⑨ CE QUI CLOCHE — Le message « introuvable » couvre aussi un distant injoignable (git ne les distingue que par
+      son texte, repris dans le message). Le « git fetch origin » de `main`, gardé, ne met toujours à jour que ce que
+      le clone désigne ; programmes/QUI_FAIT_QUOI.py (« noter ») fait encore « git fetch origin » puis
+      `worktree_nomme` sur une branche travail-… : même défaut, non corrigé ici.
+    ⑩ EFFET — Écrit la seule référence refs/remotes/origin/<branche> du clone (et les objets reçus).
+    ⑪ TERMINAISON — Rend la main, ou lève Arret ; un appel git borné (`git`).
+      [sort: non]
+    """
+    r = git(racine, "fetch", "-q", "--no-tags", "origin", REFSPEC_D_UNE_BRANCHE.format(branche=branche))
+    if r.returncode != 0:
+        raise Arret(TOMBE, f"origin/{branche} introuvable : la récupération par refspec écrite a échoué — "
+                           f"{r.stderr.strip()[:200]}")
+    pointe = git(racine, "rev-parse", "--verify", "-q", f"refs/remotes/origin/{branche}").stdout.strip()
+    if not pointe:
+        raise Arret(TOMBE, f"origin/{branche} introuvable après la récupération par refspec écrite")
+    return pointe
 
 
 def worktree_nomme(racine, branche):
@@ -1526,7 +1568,9 @@ def pousser(wt, branche, message, chemins):
     ⑤ SORTIE — UNE valeur : vrai, ou faux si le commit est refusé ou si ESSAIS_DE_POUSSEE poussées ont échoué.
       [rend: 1]
     ⑥ TRAITEMENT — « git add » des chemins présents ; commit s'il y a une différence indexée ; puis au plus
-      ESSAIS_DE_POUSSEE fois : « git push origin HEAD:refs/heads/<branche> » ; refusée → « git pull --rebase origin
+      ESSAIS_DE_POUSSEE fois : récupération de la branche par REFSPEC_D_UNE_BRANCHE (destination écrite, A-1582 :
+      sur un clone au refspec étroit, « git fetch origin <branche> » ne mettait pas origin/<branche> à jour, et la
+      comparaison se faisait contre une pointe ancienne) ; déjà au distant → vrai ; « git push origin HEAD:refs/heads/<branche> » ; refusée → « git pull --rebase origin
       <branche> » (un rebase en conflit est abandonné, « git rebase --abort », et la poussée rend faux) et nouvel
       essai.
     ⑦ UNITÉ — —
@@ -1545,7 +1589,7 @@ def pousser(wt, branche, message, chemins):
         if git(wt, "commit", "-q", "-m", message).returncode != 0:
             return False
     for essai in range(ESSAIS_DE_POUSSEE):
-        git(wt, "fetch", "-q", "origin", branche)
+        git(wt, "fetch", "-q", "--no-tags", "origin", REFSPEC_D_UNE_BRANCHE.format(branche=branche))   # A-1582
         if git(wt, "rev-list", f"refs/remotes/origin/{branche}..HEAD").stdout.strip() == "":
             return True
         if git(wt, "push", "-q", "origin", f"HEAD:refs/heads/{branche}").returncode == 0:
@@ -1566,7 +1610,7 @@ def main():
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête.
     ⑤ SORTIE — Rien : sort du programme (codes 0 à 3, ou 5, voir l'en-tête).
       [rend: rien]
-    ⑥ TRAITEMENT — fetch ; ① note ; worktree nommé ; ② publication ; ③ codes ; ④ demande ; ⑤ suivi, résultats,
+    ⑥ TRAITEMENT — fetch, puis `recuperer_la_branche` (A-1582) ; ① note ; worktree nommé ; ② publication ; ③ codes ; ④ demande ; ⑤ suivi, résultats,
       note ; ⑥ verdict ; à la sortie, registre et note commités et poussés, worktrees retirés, clone public effacé.
     ⑦ UNITÉ — Minutes (plafond).
     ⑧ POURQUOI — Voir l'en-tête.
@@ -1592,6 +1636,7 @@ def main():
             raise Arret(TOMBE, f"branche refusée : {branche!r} (une version en attente travail-…)")
         if git(racine, "fetch", "-q", "origin").returncode != 0:
             raise Arret(TOMBE, "fetch du dépôt privé refusé")
+        recuperer_la_branche(racine, branche)   # A-1582 : un clone au refspec étroit ne la ramène pas par « fetch origin »
         dire(f"ÉTAPE 1 — note de {branche} : " + verifier_la_note(racine, branche))
         wt, jetable = worktree_nomme(racine, branche)
         pointe = git(wt, "rev-parse", "HEAD").stdout.strip()

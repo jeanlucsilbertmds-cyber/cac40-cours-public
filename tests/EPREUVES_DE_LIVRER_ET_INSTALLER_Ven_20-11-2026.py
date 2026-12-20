@@ -706,7 +706,7 @@ def cas_livrer(progs, source):
       note sur un travail sans code changé → 2 (N-3 : X n'est pas perdu) ; L18 fabricant muet → 3, aucune demande
       (N-4 : le clone de contrôle n'est pas réécrit) ; L19 note « aucune », un outil de etudes/outils/ changé → 2 (N-14,
       cas rendu à LIVRER le 09-12-2026) ; L20 note « aucune », programmes/ANCIEN.py rangé en archives/ → 2 (D-2, cas
-      rendu à LIVRER le 09-12-2026).
+      rendu à LIVRER le 09-12-2026) ; L21 clone dont remote.origin.fetch ne porte que main → nominal (A-1582, 20-12-2026).
     ⑦ UNITÉ — — ⑧ POURQUOI — Consigne du 20-11-2026 (19h38) et réparation du soir (points C et D).
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Mondes jetables.
     ⑪ TERMINAISON — Rend la main.
@@ -894,6 +894,23 @@ def cas_livrer(progs, source):
        lambda m, p: (p.returncode == 3 and not m.gh_etat()["vus"] and "(N-4)" in p.stdout,
                      f"L18 fabricant muet : publication non prouvée → 3, aucune demande (N-4) : code {p.returncode}"
                      + ("" if "(N-4)" in p.stdout else " · " + p.stdout[-400:])))
+
+    def refspec_etroit(m):
+        """Le clone ne désigne que main dans remote.origin.fetch, sans origin/travail-x (A-1582). ① RÔLE — Régler L21.
+        ② CONTEXTE D'APPEL — L21. ③ ENTRÉE — `m`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien]
+        ⑥ TRAITEMENT — config étroite ; références origin/* autres que main effacées ; « git fetch origin » ici, puis
+        origin/travail-x doit rester absente, sinon RuntimeError (le défaut ne serait pas reproduit). ⑦ UNITÉ — —
+        ⑧ POURQUOI — A-1582 : le clone principal du Chat, le 20-12-2026. ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit au clone.
+        ⑪ TERMINAISON — Rend la main, ou lève. [sort: non]"""
+        m.git(m.clone, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+        for ref in m.git(m.clone, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/").split():
+            if ref != "refs/remotes/origin/main":
+                m.git(m.clone, "update-ref", "-d", ref)
+        m.git(m.clone, "fetch", "-q", "origin")
+        if m.git(m.clone, "rev-parse", "-q", "--verify", "refs/remotes/origin/travail-x").strip():
+            raise RuntimeError("réglage L21 : origin/travail-x encore là, le défaut ne serait pas reproduit")
+    un("L21", refspec_etroit,
+       lambda m, p: nominal(m, p, "L21 clone au refspec étroit (main seule) : la branche est récupérée par refspec écrite (A-1582)"))
     un("L14", lambda m: m.env.update(FAUX_FAB_REFUSE="1"),
        lambda m, p: (p.returncode == 3 and not m.gh_etat()["vus"],
                      f"L14 publication refusée → 3, aucune demande (et R0 : clone public effacé) : code {p.returncode}"))
@@ -2287,6 +2304,13 @@ SABOTAGES = (
     ("S9 plafond ignoré", "LIVRER.py",
      "        if time.monotonic() >= fin:\n            raise Arret(TOMBE, f\"plafond atteint : {len(occ)}",
      "        if False:\n            raise Arret(TOMBE, f\"plafond atteint : {len(occ)}"),
+    # A-1582 (20-12-2026) : la branche récupérée par refspec écrite, retirée de `main` ; puis la destination retirée
+    ("S50a branche non récupérée par refspec écrite (A-1582)", "LIVRER.py",
+     "        recuperer_la_branche(racine, branche)   # A-1582 : un clone au refspec étroit ne la ramène pas par « fetch origin »\n",
+     ""),
+    ("S50b refspec sans destination (A-1582)", "LIVRER.py",
+     'REFSPEC_D_UNE_BRANCHE = "+refs/heads/{branche}:refs/remotes/origin/{branche}"',
+     'REFSPEC_D_UNE_BRANCHE = "refs/heads/{branche}"'),
     ("S10 installation pendant un passage (A-818)", "INSTALLER.py", "            if occupes:\n", "            if False:\n"),
     # 11-12-2026 : un import de plus, à son chargement, d'un programme RÉEL du dépôt que la copie ne porte pas : le cas
     # IMP doit rougir (le sabotage est posé APRÈS la copie, comme tous les autres)

@@ -10,7 +10,8 @@ VRAIE fonction `refus_selon_l_historique` du fabricant de la racine éprouvée, 
 superficiel emprunte le vrai chemin (celui que le programme ne recopie pas).
 
 ① RÔLE — Dire, cas par cas, si le programme envoie ce qu'il doit et refuse ce qu'il doit (défauts D-1 à D-5 du RELU
-  de Cowork du 26-11-2026, 12h04 ; D-6, D-7 et D-10 du RELU de 12h45) ; avec « --saboter », que chaque garde du programme, retirée, fait rougir au moins
+  de Cowork du 26-11-2026, 12h04 ; D-6, D-7 et D-10 du RELU de 12h45 ; A-1582 du 20-12-2026, cas E : un clone dont
+  remote.origin.fetch ne porte que main) ; avec « --saboter », que chaque garde du programme, retirée, fait rougir au moins
   un cas (« MORD ») — sinon « NE MORD PAS » et code 1.
 ② CONTEXTE D'APPEL — À la main, depuis la racine : python3 -B tests/EPREUVES_ENVOYER_LES_EPREUVES_SUR_GITHUB_Jeu_26-11-2026.py
   [<racine>] [--saboter].
@@ -101,6 +102,9 @@ SABOTAGES = (
     ("S15 codes vérifiés après la publication (D-7, M2)", VERIF_PUIS_PUBLIE, PUBLIE_PUIS_VERIF),
     ("S16 trace non masquée (D-7, M4)", "LIVRER.dire(masquer(traceback.format_exc().rstrip()))",
      "LIVRER.dire(traceback.format_exc().rstrip())"),
+    ("S20 branche non récupérée par refspec écrite (A-1582)",
+     "        LIVRER.recuperer_la_branche(racine, branche)   # A-1582 : « fetch origin » ne la ramène pas sur un clone étroit\n",
+     ""),
     ("S17 motif de version retiré (D-7, M8)", 'not re.match(k["motif_version"], branche) or branche == "main"',
      'branche == "main"'),
 )
@@ -704,9 +708,54 @@ def cas_relais(m):
     return e
 
 
+def regler_refspec_etroit(m):
+    """Le clone lancé ne désigne que main dans remote.origin.fetch, et n'a pas de référence origin/travail-x (A-1582).
+
+    ① RÔLE — Réglage. ② CONTEXTE D'APPEL — `cas_refspec_etroit`. ③ ENTRÉE — `m`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Rien.
+      [rend: rien]
+    ⑥ TRAITEMENT — « git config remote.origin.fetch +refs/heads/main:refs/remotes/origin/main » ; chaque référence
+      refs/remotes/origin/* autre que main est effacée ; puis « git fetch origin » est fait ici et la référence
+      origin/travail-x doit rester ABSENTE (sinon RuntimeError : le réglage ne reproduirait pas le défaut).
+    ⑦ UNITÉ — — ⑧ POURQUOI — A-1582 (BACKLOG, 20-12-2026) : le clone principal du Chat avait ce refspec ; « git fetch
+      origin » ne ramenait pas la branche de jeu, et les 63 tranches d'IND-001-RETEST sont tombées sur « introuvable ».
+    ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit la configuration et les références du clone du monde.
+    ⑪ TERMINAISON — Rend la main, ou lève.
+      [sort: non]
+    """
+    m.git(m.clone, "config", "remote.origin.fetch", "+refs/heads/main:refs/remotes/origin/main")
+    for ref in m.git(m.clone, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/").split():
+        if ref != "refs/remotes/origin/main":
+            m.git(m.clone, "update-ref", "-d", ref)
+    m.git(m.clone, "fetch", "-q", "origin")
+    if m.git(m.clone, "rev-parse", "-q", "--verify", "refs/remotes/origin/travail-x").strip():
+        raise RuntimeError("le réglage étroit n'a pas retiré origin/travail-x : le défaut ne serait pas reproduit")
+
+
+def cas_refspec_etroit(m):
+    """A-1582 : un clone dont remote.origin.fetch ne porte que main envoie quand même travail-x, sans toucher sa configuration.
+
+    ① RÔLE — Garder la récupération de la branche par refspec écrite (sabotage S20). ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `m`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : la liste des écarts.
+      [rend: 1]
+    ⑥ TRAITEMENT — `regler_refspec_etroit`, puis `cas_nominal` (ENVOYÉ, une demande ajoutée, code 0, rien laissé) ;
+      puis la configuration remote.origin.fetch doit être restée la même (le programme ne réécrit pas le clone).
+    ⑦ UNITÉ — — ⑧ POURQUOI — Avant la réparation, ce cas rendait « REFUSÉ travail-x : origin/travail-x introuvable ».
+    ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lance. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    regler_refspec_etroit(m)
+    e = cas_nominal(m)
+    config = m.git(m.clone, "config", "--get-all", "remote.origin.fetch").split()
+    if config != ["+refs/heads/main:refs/remotes/origin/main"]:
+        e.append(f"remote.origin.fetch réécrit : {config}")
+    return e
+
+
 # Ordre : les cas qui gardent une garde précise d'abord, pour que « --saboter » (arrêt au premier cas rouge) reste court.
 CAS = (
     ("N nominal", cas_nominal),
+    ("E clone au refspec étroit, main seule (A-1582)", cas_refspec_etroit),
     ("D2 code inconnu, vérifié avant publication", cas_refus(["travail-x|CircuitPublic,Inconnu"],
                                                              r"REFUSÉ travail-x : code\(s\) absent\(s\).*Inconnu")),
     ("D6 code en double", cas_refus(["travail-x|CircuitPublic,GardeFou,CircuitPublic"],

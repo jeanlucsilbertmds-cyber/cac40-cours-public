@@ -23,7 +23,10 @@ USAGE
   famille générique (« tranche-generique ») reçue avec le n de STRATEGIE_A_JOUER.json et non la capacité de la table ;
   G5 seules les tranches finies sur LA pointe envoyée sont comptées ; G6 l'attente bornée finit en ÉCHEC, jamais en vert.
   Depuis le 20-12-2026 (B2, puis N1 et N2 du superviseur R-759) : G5c, G5d et G6d, un envoi n'attend que des passages
-  NOUVEAUX — absents de l'ensemble `deja` relevé avant l'envoi, sans rien supposer de l'ordre des numéros.
+  NOUVEAUX — absents de l'ensemble `deja` relevé avant l'envoi, sans rien supposer de l'ordre des numéros. Depuis le
+  20-12-2026 au soir (A-1583) : G7 les résultats présents avec leur code de sortie, G8 les passages vivants par un
+  faux gh (LIVRER_GH) et leur attente bornée, un relevé raté remontant aussitôt. A-1584 : G9 la largeur des paquets
+  lue dans le fabricant, leur borne de taille, leur répartition sur plusieurs branches.
 ② CONTEXTE D'APPEL — À la main, ou sur GitHub (épreuve longue « TransportMoul »).
 ③ ENTRÉE — `<source>` : racine d'une copie du dépôt ; `--sans-sabotages` : les cas seulement ; `--seulement=<noms>` :
   les seuls sabotages nommés (séparés par des virgules ; un nom inconnu → 2), pour ménager la mémoire partagée.
@@ -482,6 +485,245 @@ def cas_generiques(source, travail, W, prive, nu, sorties):
                   rendu == ["306"] and h.sommeils == 2, "rendu %s après %d sommeils" % (rendu, h.sommeils)))
     except Exception as e:   # noqa: BLE001
         r.append(("G6d renvoi", False, "%s : %s" % (type(e).__name__, e)))
+    r += cas_de_la_reprise(source, travail, T, clone, demande, P)
+    r += cas_des_paquets(source, T)
+    return r
+
+
+def cas_des_paquets(source, T):
+    """Joue G9 (A-1584, 20-12-2026) ; rend [(nom, vrai si tenu, détail)].
+
+    ① RÔLE — Éprouver la largeur des paquets lue dans le fabricant, leur borne de taille, et leur répartition sur
+      plusieurs branches au même commit, par le VRAI `envoyer`.
+    ② CONTEXTE D'APPEL — `cas_generiques`, en dernier.
+    ③ ENTRÉE — `source` (son fabricant) ; `T` : TRANSPORTER chargé de la source.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE liste.
+    [rend: 1]
+    ⑥ TRAITEMENT — G9a : T.PLACES_DE_LA_MOULINETTE égale PLACES_LONGUES du fabricant de la source (chargé à part) et
+      vaut plus que les 8 d'avant. G9b : `envoyer` sur trois branches, 40 tranches → paquets de W, W et 40 − 2W (W la
+      largeur lue), chacun sur sa branche, dans l'ordre, code 0 ; sur deux branches, le troisième paquet revient sur la
+      première. G9c : une fabrique de demande qui refuse au-delà de 5 codes → paquets de 5 au plus, aucun refus. Pour
+      G9b et G9c, `famille`, LIVRER.constantes_du_fabricant, LIVRER.git et ENV.envoyer_une_branche sont remplacés le
+      temps du cas (le dernier RELÈVE l'entrée « branche|codes » au lieu de publier), puis remis.
+    ⑦ UNITÉ — Codes.
+    ⑧ POURQUOI — R-731 ; A-1584 : la moulinette n'utilisait que 8 machines.
+    ⑨ CE QUI CLOCHE — La publication et le dépôt réels (ENVOYER) ne sont pas joués ici : ils le sont par les épreuves
+      d'ENVOYER ; le relais et GitHub, par un passage réel.
+    ⑩ EFFET — Remplace puis remet quatre attributs de modules chargés.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    r = []
+    F = charger(os.path.join(source, FAB), "FAB_PAQUETS")
+    W = T.PLACES_DE_LA_MOULINETTE
+    r.append(("G9a largeur des paquets = PLACES_LONGUES du fabricant, lue et non écrite (A-1584)",
+              W == F.PLACES_LONGUES and W > 8, "T %r, fabricant %r" % (W, F.PLACES_LONGUES)))
+    codes = ["FxT%d" % k for k in range(40)]
+    garde = (T.famille, T.LIVRER.constantes_du_fabricant, T.LIVRER.git, T.ENV.envoyer_une_branche)
+    recus = []
+
+    def faux_envoi(racine, item, k):
+        """Relève l'entrée « branche|codes » au lieu de publier ; rend ce qu'ENV.envoyer_une_branche rendrait.
+        ① RÔLE — Remplacer la publication (G9b, G9c). ② CONTEXTE D'APPEL — T.envoyer. ③ ENTRÉE — `racine`, `item`, `k`.
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — TROIS valeurs : branche, pointe factice, codes. [rend: 3]
+        ⑥ TRAITEMENT — ajout à `recus`, découpe. ⑦ UNITÉ — — ⑧ POURQUOI — Le vrai envoi est éprouvé ailleurs.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — Ajoute à `recus`. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        recus.append(item)
+        b, _, cs = item.partition("|")
+        return b, "f" * 40, cs.split(",")
+
+    def jouer(branches, fabrique):
+        """Lance le VRAI T.envoyer avec ses quatre voisins remplacés ; rend (code, entrées relevées).
+        ① RÔLE — Un envoi sans réseau. ② CONTEXTE D'APPEL — G9b, G9c. ③ ENTRÉE — `branches` ; `fabrique` : la fabrique
+        de demande (celle du fabricant, ou une plus étroite). ④ CONDITIONS D'ENTRÉE — Le `finally` de l'appelant remet
+        les voisins. ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — remplacements, T.envoyer(« toutes »).
+        ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Remplace des attributs de modules.
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        del recus[:]
+        T.famille = lambda racine, nom: (len(codes), ["tranche-generique"], list(codes))
+        T.LIVRER.constantes_du_fabricant = lambda racine: {"texte_de_demande": fabrique}
+        T.LIVRER.git = lambda *a, **kw: subprocess.CompletedProcess(a, 0, "", "")
+        T.ENV.envoyer_une_branche = faux_envoi
+        return T.envoyer("/nulle/part", branches, "Fx", "toutes"), list(recus)
+    try:
+        code, vus = jouer(["b1", "b2", "b3"], F.texte_de_la_demande)
+        attendu = ["b1|" + ",".join(codes[:W]), "b2|" + ",".join(codes[W:2 * W]), "b3|" + ",".join(codes[2 * W:])]
+        code2, vus2 = jouer(["b1", "b2"], F.texte_de_la_demande)
+        attendu2 = [attendu[0], attendu[1], "b1|" + ",".join(codes[2 * W:])]
+        r.append(("G9b 40 tranches sur 3 branches → un paquet par branche ; sur 2, le 3e revient sur la 1re (A-1584)",
+                  code == 0 and vus == attendu and code2 == 0 and vus2 == attendu2,
+                  "codes %s %s ; envois %s | %s" % (code, code2, [v[:24] for v in vus], [v[:24] for v in vus2])))
+
+        def etroite(cs, pointe):
+            """Fabrique de demande qui refuse au-delà de 5 codes, sinon celle du fabricant. ① RÔLE — G9c.
+            ② CONTEXTE D'APPEL — `paquets` (par T._tient). ③ ENTRÉE — `cs`, `pointe`. ④ CONDITIONS D'ENTRÉE — —
+            ⑤ SORTIE — UNE valeur : le texte. [rend: 1] ⑥ TRAITEMENT — compte, puis F.texte_de_la_demande.
+            ⑦ UNITÉ — Codes. ⑧ POURQUOI — Une borne de taille qui morde à 18 codes. ⑨ CE QUI CLOCHE — —
+            ⑩ EFFET — — ⑪ TERMINAISON — Rend la main, ou lève ValueError. [sort: non]"""
+            if len(cs) > 5:
+                raise ValueError("demande trop longue (épreuve G9c)")
+            return F.texte_de_la_demande(cs, pointe)
+        code, vus = jouer(["b1"], etroite)
+        tailles = [len(v.partition("|")[2].split(",")) for v in vus]
+        r.append(("G9c une demande trop longue est coupée : paquets de 5 au plus, rien de refusé (A-1584)",
+                  code == 0 and tailles == [5] * 8 and ",".join(v.partition("|")[2] for v in vus) == ",".join(codes),
+                  "code %s, tailles %s" % (code, tailles)))
+    except Exception as e:   # noqa: BLE001
+        r.append(("G9 paquets", False, "%s : %s" % (type(e).__name__, e)))
+    finally:
+        T.famille, T.LIVRER.constantes_du_fabricant, T.LIVRER.git, T.ENV.envoyer_une_branche = garde
+    return r
+
+
+FAUX_GH = r'''#!/usr/bin/env python3
+import json, os, sys
+chemin = os.environ["FAUX_GH_VIVANTS"]
+d = json.load(open(chemin, encoding="utf-8"))
+d["appels"].append(sys.argv[1:])
+circuit = sys.argv[sys.argv.index("--workflow") + 1] if "--workflow" in sys.argv else "?"
+liste = d["reponses"].get(circuit, ["ECHEC"])
+d["n"][circuit] = d["n"].get(circuit, 0) + 1
+reponse = liste[min(d["n"][circuit], len(liste)) - 1]
+json.dump(d, open(chemin, "w", encoding="utf-8"))
+if reponse == "ECHEC":
+    sys.stderr.write("gh: authentification refusee (faux gh)\\n")
+    sys.exit(4)
+if reponse == "ILLISIBLE":
+    print("pas du json")
+    sys.exit(0)
+print(json.dumps(reponse))
+'''
+
+
+def cas_de_la_reprise(source, travail, T, clone, demande, P):
+    """Joue G7 et G8 (A-1583, 20-12-2026) ; rend [(nom, vrai si tenu, détail)].
+
+    ① RÔLE — Éprouver les VRAIES fonctions dont la reprise du lanceur dépend : `resultats_de_la_pointe` (le code de
+      sortie de chaque résultat présent), `passages_vivants` et `attendre_les_vivants` (gh, par un faux gh).
+    ② CONTEXTE D'APPEL — `cas_generiques`, après G6 (le dépôt de G5 et G6 porte alors 301, 304, 305, 306 sur P).
+    ③ ENTRÉE — `source` (son fabricant donne le nom du circuit) ; `travail` ; `T` : TRANSPORTER chargé ; `clone` : le
+      clone de G5 ; `demande` : FxT0 à FxT3 ; `P` : la pointe de G5.
+    ④ CONDITIONS D'ENTRÉE — G5 et G6 ont tourné.
+    ⑤ SORTIE — UNE liste.
+    [rend: 1]
+    ⑥ TRAITEMENT — G7 : `resultats_de_la_pointe` rend exactement (301, FxT0, 0), (306, FxT0, 0), (301, FxT1, 124),
+      (304, FxT2, 0), (305, FxT3, 0), et `passages_de_la_pointe` en est la projection. G8 : un faux gh (FAUX_GH, par
+      LIVRER_GH, réponses écrites dans un fichier) — G8a passages completed / queued / in_progress → les deux vivants,
+      et l'appel porte --repo, --workflow epreuves_longues.yml (lu dans le fabricant), --branch ; G8b gh en échec et
+      G8c réponse illisible → ReleveImpossible ; G8d vivants deux fois puis aucun → `attendre_les_vivants` rend après
+      2 sommeils ; G8e toujours vivant → AttenteDepassee après 12 sommeils (3 600 s, pas 300 s) ; G8f gh en échec →
+      ReleveImpossible AUSSITÔT, 0 sommeil. Les variables LIVRER_GH, LIVRER_REPO_PUBLIC et FAUX_GH_VIVANTS sont
+      posées pour ces cas puis remises comme avant.
+    ⑦ UNITÉ — Secondes simulées (G8d, G8e).
+    ⑧ POURQUOI — R-731 ; A-1583 : la reprise du 20-12-2026 a renvoyé 63 tranches toutes vertes sur la pointe.
+    ⑨ CE QUI CLOCHE — Le vrai gh n'est pas joué : la forme de sa réponse (« databaseId », « status ») est celle que
+      LIVRER.passages_occupes lit déjà.
+    ⑩ EFFET — Écrit sous `travail` ; change puis rétablit trois variables d'environnement du processus.
+    ⑪ TERMINAISON — Rend la main ; borné par l'horloge simulée.
+    [sort: non]
+    """
+    r = []
+    try:
+        vu = sorted(T.resultats_de_la_pointe(clone, "Fx", demande, P))
+        attendu = sorted([("301", "FxT0", 0), ("306", "FxT0", 0), ("301", "FxT1", 124), ("304", "FxT2", 0),
+                          ("305", "FxT3", 0)])
+        projection = sorted(T.passages_de_la_pointe(clone, "Fx", demande, P))
+        r.append(("G7 les résultats présents sur la pointe, avec leur code de sortie (A-1583)",
+                  vu == attendu and projection == [(p, c) for p, c, _ in attendu], "rendu %s ; projection %s"
+                  % (vu, projection)))
+    except Exception as e:   # noqa: BLE001
+        r.append(("G7 résultats présents", False, "%s : %s" % (type(e).__name__, e)))
+    gh = os.path.join(travail, "faux_gh_vivants.py")
+    with open(gh, "w", encoding="utf-8") as fh:
+        fh.write(FAUX_GH)
+    os.chmod(gh, 0o755)
+    reponses_f = os.path.join(travail, "faux_gh_vivants.json")
+    avant = {k: os.environ.get(k) for k in ("LIVRER_GH", "LIVRER_REPO_PUBLIC", "FAUX_GH_VIVANTS")}
+    os.environ.update(LIVRER_GH=gh, LIVRER_REPO_PUBLIC="faux/public", FAUX_GH_VIVANTS=reponses_f)
+    b = "travail-jouer-X-E01-tranches"
+    vivant = [{"databaseId": 7001, "status": "queued"}]
+
+    def regler(reponses, relais=None):
+        """Écrit les réponses que le faux gh rendra, appel après appel, et vide la liste des appels. ① RÔLE — Régler
+        G8. ② CONTEXTE D'APPEL — Chaque cas G8. ③ ENTRÉE — `reponses` : les réponses au circuit des épreuves, une liste
+        (liste de passages, « ECHEC » ou « ILLISIBLE ») dont la dernière se répète ; `relais` : la même chose pour le
+        relais (D1 du superviseur R-759 du 20-12-2026), None = aucun relais vivant ; chaque circuit a son compte d'appels,
+        reconnu par « --workflow » ; un circuit inconnu répond « ECHEC ». ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien]
+        ⑥ TRAITEMENT — json.dump. ⑦ UNITÉ — — ⑧ POURQUOI — Un faux gh sans réseau. ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Écrit le fichier des réponses. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        with open(reponses_f, "w", encoding="utf-8") as fh:
+            json.dump({"appels": [], "n": {}, "reponses": {"epreuves_longues.yml": reponses,
+                                                          "demande_de_serie.yml": relais or [[]]}}, fh)
+
+    def appels():
+        """Rend la liste des appels reçus par le faux gh. ① RÔLE — Lire la forme de l'appel (G8a). ② CONTEXTE D'APPEL —
+        G8a. ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — `regler` fait. ⑤ SORTIE — UNE valeur : la liste. [rend: 1]
+        ⑥ TRAITEMENT — json.load. ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lit.
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        return json.load(open(reponses_f, encoding="utf-8"))["appels"]
+    try:
+        regler([[{"databaseId": 1, "status": "completed"}, {"databaseId": 2, "status": "queued"},
+                 {"databaseId": 3, "status": "in_progress"}]])
+        try:
+            vu = T.passages_vivants(source, [b])
+            a = [" ".join(x) for x in appels()]
+            forme = all(any(all(y in x for y in ("--repo faux/public", "--workflow " + w, "--branch " + b, "run list"))
+                            for x in a) for w in ("epreuves_longues.yml", "demande_de_serie.yml"))
+            r.append(("G8a passages vivants : en file et en cours gardés, finis écartés, appel bien formé",
+                      vu == [(b, 2, "queued"), (b, 3, "in_progress")] and forme, "rendu %s ; appel %s" % (vu, a)))
+        except Exception as e:   # noqa: BLE001
+            r.append(("G8a passages vivants", False, "%s : %s" % (type(e).__name__, e)))
+        for nom, rep in (("G8b gh en échec → ReleveImpossible", "ECHEC"),
+                         ("G8c réponse illisible → ReleveImpossible", "ILLISIBLE")):
+            regler([rep])
+            try:
+                vu = T.passages_vivants(source, [b])
+                r.append((nom, False, "rendu %s au lieu d'un relevé impossible" % (vu,)))
+            except T.ReleveImpossible as e:
+                r.append((nom, True, str(e)[:100]))
+            except Exception as e:   # noqa: BLE001
+                r.append((nom, False, "%s : %s" % (type(e).__name__, e)))
+        for nom, rep, attendu in (("G8d vivants deux fois puis aucun → rend après 2 sommeils", [vivant, vivant, []],
+                                   ("rendu", 2)),
+                                  ("G8e toujours vivant → ÉCHEC attente dépassée (12 sommeils)", [vivant], ("échec", 12)),
+                                  ("G8f gh en échec → relevé impossible AUSSITÔT (0 sommeil)", ["ECHEC"],
+                                   ("impossible", 0))):
+            regler(rep)
+            h = HorlogeSimulee()
+            try:
+                rendu = T.attendre_les_vivants(source, [b], 3600, 300, horloge=h)
+                vu = ("rendu", h.sommeils)
+                ok = rendu is None and vu == attendu
+            except T.AttenteDepassee as e:
+                vu = ("échec", h.sommeils)
+                ok = vu == attendu and str(e).startswith("ÉCHEC — attente dépassée") and e.manquent == ["7001"]
+            except T.ReleveImpossible:
+                vu = ("impossible", h.sommeils)
+                ok = vu == attendu
+            except Exception as e:   # noqa: BLE001 — l'horloge épuisée : l'attente ne s'est pas bornée
+                vu, ok = ("%s : %s" % (type(e).__name__, e), h.sommeils), False
+            r.append((nom, ok, "vu %s" % (vu,)))
+        # G8g — D1 du superviseur R-759 du 20-12-2026 : une demande poussée dont le relais vit encore (en file dans
+        # « demande-de-serie ») et dont le passage d'épreuves n'existe PAS encore : elle est vivante ; l'attente (donc
+        # tout envoi du lanceur, qui ne vient qu'après elle) dure tant que le relais vit, et finit quand il a fini.
+        relais = [{"databaseId": 8101, "status": "queued"}]
+        regler([[]], relais=[relais, relais, []])
+        h = HorlogeSimulee()
+        try:
+            vu = T.passages_vivants(source, [b])
+            regler([[]], relais=[relais, relais, []])   # l'attente repart des mêmes réponses : 2 relevés vivants
+            T.attendre_les_vivants(source, [b], 3600, 300, horloge=h)
+            r.append(("G8g relais vivant sans passage d'épreuves → vivant ; l'attente dure tant qu'il vit (D1)",
+                      vu == [(b, 8101, "queued")] and h.sommeils == 2, "rendu %s ; %d sommeils" % (vu, h.sommeils)))
+        except Exception as e:   # noqa: BLE001
+            r.append(("G8g relais vivant", False, "%s : %s" % (type(e).__name__, e)))
+    finally:
+        for k, v in avant.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
     return r
 
 
@@ -503,13 +745,36 @@ SABOTAGES = [
     ("S11_n_de_la_table", TRANSPORT, "            n, codes = n_fichier, codes[:n_fichier]\n", "            pass\n"),
     ("S12_pointe_non_comparee", TRANSPORT, '            if meme_pointe(clone, resultat.get("pointe_jouee"), pointe):\n',
      "            if True:\n"),
-    ("S13_attente_sans_borne", TRANSPORT, "        if ecoule >= delai_s:\n", "        if False:\n"),
+    ("S13_attente_sans_borne", TRANSPORT,
+     "        if ecoule >= delai_s:\n            raise AttenteDepassee(\"ÉCHEC — attente dépassée : %d s, %d tranche(s)",
+     "        if False:\n            raise AttenteDepassee(\"ÉCHEC — attente dépassée : %d s, %d tranche(s)"),
     # B2, N1 du superviseur R-759 du 20-12-2026 : G5c, G6d
     ("S14_renvoi_rend_les_anciens", TRANSPORT, "                (not deja or morceaux[0] not in deja):",
      "                True:"),
     # N1 : le filtre redevient « numéro plus grand que le plus grand déjà vu » — G5d doit tomber
     ("S15_filtre_par_ordre", TRANSPORT, "                (not deja or morceaux[0] not in deja):",
      "                (not deja or int(morceaux[0]) > max(int(x) for x in deja)):"),
+    # A-1583 (20-12-2026) : G7, G8
+    ("S16_code_de_sortie_perdu", TRANSPORT, 'finies.append((str(passage), code, resultat.get("code_de_sortie")))',
+     "finies.append((str(passage), code, 0))"),
+    ("S17_vivants_sans_statut", TRANSPORT, ' for x in lus if x.get("status") != "completed"]', " for x in lus]"),
+    # un gh en échec lu comme « rien ne vit » (le contrôle de forme seul l'attraperait encore sur une sortie vide :
+    # le sabotage rend la liste vide, comme un relevé qui se tairait)
+    ("S18_gh_en_echec_tu", TRANSPORT, '        if r.returncode != 0:\n            raise ReleveImpossible("gh run list',
+     '        if r.returncode != 0:\n            return []\n            raise ReleveImpossible("gh run list'),
+    # A-1584 (20-12-2026) : G9
+    ("S20_largeur_ecrite", TRANSPORT, "PLACES_DE_LA_MOULINETTE = _FABRICANT_DES_PLACES.PLACES_LONGUES",
+     "PLACES_DE_LA_MOULINETTE = 8"),
+    ("S21_une_seule_branche", TRANSPORT, "    return [(branches[i % len(branches)], p) for i, p in enumerate(paquets_)]",
+     "    return [(branches[0], p) for i, p in enumerate(paquets_)]"),
+    ("S22_taille_ignoree", TRANSPORT, "        envois = repartir(paquets(voulus, tient=lambda p: _tient(k_fab, p)), branches)",
+     "        envois = repartir(paquets(voulus), branches)"),
+    # D1 du superviseur R-759 du 20-12-2026 : le relais retiré du relevé des vivants
+    ("S23_relais_ignore", TRANSPORT, '        circuits = (k_fab["relais"], k_fab["epreuves"])',
+     '        circuits = (k_fab["epreuves"],)'),
+    ("S19_vivants_sans_borne", TRANSPORT,
+     "        if ecoule >= delai_s:\n            raise AttenteDepassee(\"ÉCHEC — attente dépassée : %d s, %d passage(s)",
+     "        if False:\n            raise AttenteDepassee(\"ÉCHEC — attente dépassée : %d s, %d passage(s)"),
 ]
 
 
