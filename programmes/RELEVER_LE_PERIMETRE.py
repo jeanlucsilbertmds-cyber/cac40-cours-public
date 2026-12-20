@@ -827,12 +827,14 @@ def mesurer_cowork(racine, delai):
     ③ ENTRÉE — `racine` : le dépôt · `delai` : secondes laissées à chaque commande `git`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : un dictionnaire `derniere` (datetime de Paris ou None), `en_attente` (liste de noms courts
-      ou None), `branches` (nombre de branches travail-* ou None), `rapatriement` (datetime de Paris ou None),
+      ou None), `branches` (nombre de branches travail-*, branches de jeu exclues, ou None),
+      `rapatriement` (datetime de Paris ou None),
       `superficiel` (vrai, faux ou None), `pourquoi`.
       [rend: 1]
     ⑥ TRAITEMENT — ⓪ si les références sont partielles (`etat_des_references`), s'arrêter : `pourquoi` le dit ·
       ① la dernière relecture est le plus récent dépôt signé « cowork » qui change `echanges/RELU.md` sur TOUTES les
-      branches de l'origine (`--remotes=origin`, main comprise) · ② lister `refs/remotes/origin/travail-*` · ③ pour
+      branches de l'origine (`--remotes=origin`, main comprise) · ② lister `refs/remotes/origin/travail-*`, sans les
+      branches de jeu (`branche_de_jeu`, RJ-4 du RELU Cowork du 20-12-2026 ; échec du chargement → `pourquoi`) · ③ pour
       chacune, le dernier dépôt signé « cowork » qui change `echanges/RELU.md`, et le dernier dépôt qui change
       `echanges/A_RELIRE.md` · ④ une branche est en attente si sa note est plus récente que sa dernière relecture (ou
       s'il n'y en a aucune). Les dates sont celles du DÉPÔT (`%ct`), pas de l'auteur.
@@ -864,7 +866,11 @@ def mesurer_cowork(racine, delai):
     if code != 0 or sortie is None:
         m["pourquoi"] = echec("git for-each-ref", code, raison)
         return m
-    branches = [b for b in sortie.split() if b]
+    try:
+        branches = [b for b in sortie.split() if b and not branche_de_jeu(b.split("/", 1)[-1])]
+    except Exception as e:   # chargement d'ALIMENTER_GITHUB : dit, jamais lu comme « aucune branche »
+        m["pourquoi"] = f"branches de jeu illisibles (ALIMENTER_GITHUB) : {type(e).__name__} : {e}"
+        return m
     attente = []
     for b in branches:
         code1, relu, raison1 = lancer(["git", "-C", racine, "log", "--format=%ct\t%an", b, "--", "echanges/RELU.md"],
@@ -886,6 +892,45 @@ def mesurer_cowork(racine, delai):
     if globales:
         m["derniere"] = datetime.fromtimestamp(max(globales), PARIS)
     return m
+
+
+def branche_de_jeu(nom):
+    """Rend vrai si `nom` est une branche de jeu du lanceur (travail-jouer-<S>-<E>…-tranches), jamais un travail.
+
+    ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE pose les DONNÉES d'une stratégie jouée sur GitHub : tirées
+      de main, elles héritent de sa note et ne sont jamais supprimées.
+    ② CONTEXTE D'APPEL — la mesure de la relecture de Cowork, pour chaque branche travail-*.
+    ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
+      « travail-shb1-tranches », « travail-b » → faux.
+    ④ CONDITIONS D'ENTRÉE — programmes/ALIMENTER_GITHUB.py à côté de ce fichier.
+    ⑤ SORTIE — UNE valeur : un booléen.
+    [rend: 1]
+    ⑥ TRAITEMENT — ALIMENTER_GITHUB.branche_de_jeu, chargé UNE fois par son chemin (importlib), voisin de ce fichier,
+      comme BOUCLE_DE_CHECK.branche_de_jeu.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — RJ-4 du RELU Cowork du 20-12-2026 : RELEVER_LE_PERIMETRE lisait chaque branche de jeu comme un
+      travail. La reconnaissance vit UNE fois, dans ALIMENTER_GITHUB (R-708 : deux implémentations d'une même
+      chose divergent toujours).
+    ⑨ CE QUI CLOCHE — ① Le chargement exécute le code de tête d'ALIMENTER_GITHUB (il charge
+      PUBLIER_LES_VERSIONS_EN_ATTENTE, ETAT_DES_TRAVAUX et LIVRER) ; s'il échoue, la mesure le dit dans `pourquoi`.
+      ② Le chargeur (six lignes) est le même que celui de BOUCLE_DE_CHECK, recopié : la reconnaissance, elle, ne
+      l'est pas.
+    ⑩ EFFET — Charge un module voisin la première fois.
+    ⑪ TERMINAISON — Rend la main, ou lève l'erreur de chargement. Un de mes appels peut-il ne pas revenir ? Non.
+    [sort: non]
+    """
+    global _ALIMENTER
+    if _ALIMENTER is None:
+        import importlib.util
+        voisin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ALIMENTER_GITHUB.py")
+        sp = importlib.util.spec_from_file_location("alimenter_pour_le_perimetre", voisin)
+        module = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(module)
+        _ALIMENTER = module
+    return _ALIMENTER.branche_de_jeu(nom)
+
+
+_ALIMENTER = None   # ALIMENTER_GITHUB, chargé à la première question de `branche_de_jeu`
 
 
 def mesurer_circuits(racine, pub, delai):

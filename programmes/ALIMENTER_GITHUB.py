@@ -160,7 +160,9 @@ def branche_de_jeu(nom):
     """Rend vrai si `nom` est une branche de jeu du lanceur, que ce programme n'examine jamais.
 
     ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE envoie lui-même les tranches d'une stratégie.
-    ② CONTEXTE D'APPEL — `main`, pour chaque branche du dépôt privé.
+    ② CONTEXTE D'APPEL — `main`, pour chaque branche du dépôt privé ; chargée par son chemin et appelée, pour chaque
+      branche travail-*, par BOUCLE_DE_CHECK, ETAT_DES_TRAVAUX, RELEVER_LE_PERIMETRE et QUI_FAIT_QUOI (leur
+      `branche_de_jeu` ; RJ-4 du RELU Cowork du 20-12-2026) : la reconnaissance vit ici seulement (R-708).
     ③ ENTRÉE — `nom` : le nom court de la branche. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
       « travail-temoin-2 », « travail-shb1-tranches », « travail-tranches-grille » → faux.
     ④ CONDITIONS D'ENTRÉE — —

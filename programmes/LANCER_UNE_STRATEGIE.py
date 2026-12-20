@@ -170,6 +170,10 @@ import TRANSPORTER_LA_MOULINETTE as T  # noqa: E402  envoyer, attendre, recevoir
 
 ENCHAINEUR = os.path.join(ICI, "ENCHAINER_LA_MOULINETTE.py")
 ETAT = "ETAT_DU_LANCEUR.json"
+# Clé de l'état : le main (sha de 40 caractères) sur lequel les tranches d'une chaîne se jouent sur GitHub, inscrite par
+# `poser_la_branche_de_jeu` et écrite par `jouer_sur_github` avant le premier envoi (B1 du superviseur R-759 du
+# 20-12-2026).
+BASE_DES_TRANCHES = "base_des_tranches"
 # secondes : au-dessus du délai que l'enchaîneur laisse à JOUER (E.DELAI_DE_JOUER, LU et non recopié, R-708), pour que
 # l'enchaîneur coupe d'abord ; la marge, 40 s, est celle de l'ancien couple (620 s ici pour 580 s à JOUER, jusqu'au
 # 04-12-2026 au soir, où JOUER a été relevé : voir le calcul à côté de DELAI_DE_JOUER).
@@ -596,23 +600,37 @@ def ce_qui_s_execute(clone, avant, apres):
         raise Refus("ce qui s'exécute sur la branche de jeu n'a pas pu être lu (%s) — rien n'est poussé" % e)
 
 
-def poser_la_branche_de_jeu(clone, copie, sid, essai):
+def poser_la_branche_de_jeu(clone, copie, sid, essai, etat):
     """Pose et pousse la branche de jeu ; rend (branche, pointe, [fichiers posés], reprise).
 
     ① RÔLE — Le geste 5 de la conception (A-1559) : que GitHub reçoive EXACTEMENT les fichiers d'entrée de la copie.
     ② CONTEXTE D'APPEL — `jouer_sur_github`, avant tout envoi.
     ③ ENTRÉE — `clone` : le clone privé ; `copie` : la copie sans .git, ⓪ ① faits, STRATEGIE_A_JOUER.json écrit ;
-      `sid`, `essai`. Exemple réel : IND-001-RETEST E01 → branche « travail-jouer-IND-001-RETEST-E01-tranches ».
-    ④ CONDITIONS D'ENTRÉE — `clone_propre(clone)` est vide.
-    ⑤ SORTIE — QUATRE valeurs : le nom de la branche ; sa pointe relue au dépôt distant ; la liste des fichiers posés
-      (vide en reprise) ; vrai si la branche existait déjà et a été reprise telle quelle.
+      `sid`, `essai` ; `etat` : le dictionnaire d'état du lanceur (relu de ETAT_DU_LANCEUR.json à la relance), dont
+      la clé BASE_DES_TRANCHES dit, s'il y en a une, le main (sha de 40 caractères) sur lequel les tranches de cette
+      chaîne se jouent. Exemple réel : IND-001-RETEST E01 → branche « travail-jouer-IND-001-RETEST-E01-tranches ».
+    ④ CONDITIONS D'ENTRÉE — `clone_propre(clone)` est vide. L'appelant écrit `etat` (`ecrire_l_etat`) AVANT le premier
+      envoi : sinon la base inscrite ici ne survit pas à une relance.
+    ⑤ SORTIE — QUATRE valeurs : le nom de la branche (celui de BRANCHE_DE_JEU, ou, si main a avancé depuis elle, le
+      nom neuf « travail-jouer-<S>-<E>-<9 premiers caractères du main courant>-tranches ») ; sa pointe relue au dépôt
+      distant ; la liste des fichiers posés (vide en reprise) ; vrai si la branche existait déjà et a été reprise
+      telle quelle.
     [rend: 4]
     ⑥ TRAITEMENT — ① nom de branche, refusé s'il ne répond pas au motif des versions du fabricant
-      (F.MOTIF_DE_VERSION) · ② `git fetch -q origin` · ③ la branche existe au dépôt distant : la copie doit n'en
-      différer en rien (`differences` contre elle) → reprise, rien n'est poussé ; sinon Refus (rien ne se supprime
-      sans validation) ; depuis sa base commune avec origin/main, elle ne doit porter QUE des fichiers de
-      `fichiers_de_ce_lancement` (`git diff --name-only`, liste affichée) puis rien qui s'exécute (`ce_qui_s_execute`,
-      second filet) → sinon Refus · ④ sinon : `differences` contre origin/main ; un fichier hors de
+      (F.MOTIF_DE_VERSION) · ② `git fetch -q origin` ; `base` = origin/main · ②bis LA BASE DES TRANCHES (B1 du
+      superviseur R-759 du 20-12-2026, réparé par la propriété) : si le journal de la chaîne de la copie (`V.dossier`,
+      lu par `V.temoins`) porte au moins un témoin de tranche (forme D.TEMOIN_DE_TRANCHE, « 2-tranche-k ») ET que
+      `etat[BASE_DES_TRANCHES]` est absente ou n'est pas `base` → Refus « mêlerait deux codes », rien n'est poussé, le
+      message dit de repartir d'une chaîne neuve — QUE L'ANCIENNE BRANCHE DE JEU EXISTE OU NON au dépôt distant ;
+      base inscrite = `base` → la suite, reprise permise · ③ la branche existe au dépôt distant
+      et sa base commune avec origin/main n'est PAS `base` (main a avancé depuis, RJ-3 du RELU Cowork du
+      20-12-2026) : elle est laissée telle quelle ; une ligne « MAIN A AVANCÉ … » l'affiche, et le jeu passe sur le
+      nom neuf du ⑤ ; celui-ci existe aussi et n'est pas sur `base` → Refus · ④ la branche retenue existe : depuis `base`,
+      elle ne doit porter QUE des fichiers de `fichiers_de_ce_lancement` (`git diff --name-only`, liste affichée) puis
+      rien qui s'exécute (`ce_qui_s_execute`, second filet) → sinon Refus ; puis UNE lecture de la copie contre elle
+      (`differences`) : un fichier de ce lancement différent → Refus « ses fichiers de ce lancement diffèrent » ; un
+      autre fichier différent (la copie n'est plus celle d'origin/main) → Refus « refaire la copie depuis
+      origin/main » ; aucun → reprise, rien n'est poussé (rien ne se supprime sans validation) · ⑤ sinon : `differences` contre origin/main ; un fichier hors de
       `fichiers_de_ce_lancement` → liste affichée, Refus, rien n'est poussé (B3-bis du superviseur R-759 du
       20-12-2026) ; chaque fichier écrit par
       `ecrire_un_blob` ; un index temporaire (origin/main + ces fichiers), un arbre ; `ce_qui_s_execute(origin/main,
@@ -621,16 +639,27 @@ def poser_la_branche_de_jeu(clone, copie, sid, essai):
       blob de l'arbre, les octets relus dans le dépôt (sha256) et les octets relus dans la copie (sha256) doivent tous
       être ceux de la lecture → sinon Refus, rien n'est poussé (UN seul contrôle, à un seul endroit : un contrôle
       doublé ne se sabote pas, l'épreuve G7 ne pourrait pas montrer qu'il mord) ·
-      ⑤ commit (parent origin/main) ; la liste des fichiers posés AFFICHÉE ; `git push` SANS force, pointe relue par
-      `git ls-remote` : différente → Impossible.
+      ⑥ commit (parent origin/main) ; la liste des fichiers posés AFFICHÉE ; `git push` SANS force, pointe relue par
+      `git ls-remote` : différente → Impossible · ⑦ sur les deux sorties sans refus (reprise du ④, poussée du ⑥) :
+      `etat[BASE_DES_TRANCHES]` = `base` (sha de 40 caractères), écrit dans le dictionnaire seulement.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — GitHub ne reçoit que la pointe de la branche (conception §1) ; une machine qui jouerait d'autres
       octets que le centre produirait des tranches refusées au rassemblement (témoins comparés), au mieux, ou un
       verdict faux. La comparaison est faite AVANT la poussée : après, la branche ne se retire plus sans Jean-Luc.
     ⑨ CE QUI CLOCHE — ⑨ de `differences`. Les objets écrits avant un refus restent dans le clone, sans référence
-      (git les efface à son nettoyage). La branche de jeu n'est jamais supprimée ici (directive ⑩).
+      (git les efface à son nettoyage). La branche de jeu n'est jamais supprimée ici (directive ⑩) : chaque avancée
+      de main entre deux relances laisse une branche de jeu de plus au dépôt privé ; leur ménage revient à Jean-Luc.
+      La base inscrite vaut pour TOUTE la chaîne, pas tranche par tranche : elle suppose que chaque témoin de tranche
+      présent vient d'un envoi fait après l'inscription. Une chaîne dont les tranches ont été jouées EN LOCAL, ou
+      lancée sur GitHub avant que cette inscription existe (20-12-2026), n'a pas de base inscrite : avec un témoin de
+      tranche, elle est REFUSÉE au passage par GitHub, même si main n'a pas bougé (échec fermé ; une chaîne neuve
+      la rejoue entière). Si `etat` est perdu (fichier d'état effacé à la main) avec des témoins présents : refus,
+      pour la même raison. La présence du témoin seule est lue, pas son fichier (⑨ de `tranches_manquantes`).
+      `D.TEMOIN_DE_TRANCHE.split("%d")` suppose un seul « %d » dans la forme : sinon ValueError non rattrapée. Le nom neuf prend 9 caractères du main : une
+      collision de préfixe ferait refuser (③), jamais jouer sur un autre main.
     ⑩ EFFET — Écrit des objets dans le clone ; affiche la liste posée ; pousse une branche au dépôt privé.
-    ⑪ TERMINAISON — Rend la main, ou lève Refus, V.Impossible ; chaque git est borné.
+    ⑪ TERMINAISON — Rend la main, ou lève Refus, V.Impossible (aussi sur un journal de chaîne illisible, par
+      V.temoins), ValueError (forme du témoin sans un seul « %d ») ; chaque git est borné.
     [sort: non]
     """
     import FABRIQUER_LE_CIRCUIT_PUBLIC as F
@@ -638,13 +667,46 @@ def poser_la_branche_de_jeu(clone, copie, sid, essai):
     if not re.match(F.MOTIF_DE_VERSION, branche):
         raise Refus("nom de branche de jeu %r hors du motif des versions %s" % (branche, F.MOTIF_DE_VERSION))
     git(clone, "fetch", "-q", "origin")
+    base = git(clone, "rev-parse", "refs/remotes/origin/main").decode().strip()
+    # DEUX CODES DANS UNE CHAÎNE, REFUSÉ (B1 du superviseur R-759 du 20-12-2026, réparé par la PROPRIÉTÉ et non par
+    # le chemin) : un témoin de tranche au journal a été joué sur la base inscrite dans l'état ; si elle manque ou
+    # n'est pas le main courant, la reprise ne rejouerait que les tranches SANS témoin (`tranches_manquantes`) et le
+    # rassemblement réunirait deux codes. Que l'ancienne branche de jeu existe encore au distant ne change rien.
+    # La forme du témoin vient de DECOUPER (R-708).
+    avant, apres = D.TEMOIN_DE_TRANCHE.split("%d")
+    deja = sorted(t for t in V.temoins(V.dossier(copie, sid, essai)) if t.startswith(avant) and
+                  t.endswith(apres) and t[len(avant):len(t) - len(apres)].isdigit())
+    inscrite = etat.get(BASE_DES_TRANCHES)
+    if deja and inscrite != base:
+        raise Refus("la chaîne %s porte déjà %d témoin(s) de tranche (%s), joués sur %s, et le main courant est %s : "
+                    "les rejoindre aux tranches du main courant mêlerait deux codes — rien n'est poussé ni envoyé. "
+                    "À faire : repartir d'une chaîne neuve (nouvelle copie depuis origin/main, sans ce dossier de "
+                    "chaîne) ; rien n'est effacé sans Jean-Luc, ni la chaîne ni la branche"
+                    % (os.path.basename(V.dossier(copie, sid, essai)), len(deja), ", ".join(deja[:5]),
+                       ("la base %s" % inscrite[:9]) if inscrite else
+                       "une base non inscrite (tranches locales, ou jouées avant l'inscription de la base)",
+                       base[:9]))
     distante = git(clone, "ls-remote", "origin", "refs/heads/" + branche).split()
     if distante:
-        ecarts = differences(clone, copie, "refs/remotes/origin/" + branche)
-        if ecarts:
-            raise Refus("la branche de jeu %s existe déjà et diffère de la copie (%s) — rien n'est poussé ; elle ne se "
-                        "supprime pas sans Jean-Luc" % (branche, ", ".join(sorted(ecarts)[:5])))
         depart = git(clone, "merge-base", "refs/remotes/origin/main", "refs/remotes/origin/" + branche).decode().strip()
+        if depart != base:
+            # MAIN A AVANCÉ depuis la branche de jeu (RJ-3 du RELU Cowork du 20-12-2026) : ses machines joueraient
+            # l'ANCIEN code. Elle reste telle quelle (rien ne se supprime ni ne se déplace sans Jean-Luc) ; le jeu passe
+            # sur une branche NEUVE, nommée par le main courant, posée sur lui. Le nom garde le préfixe et le suffixe
+            # du motif des branches de jeu (ALIMENTER_GITHUB.branche_de_jeu les écarte toujours).
+            ancienne = branche
+            branche = BRANCHE_DE_JEU % (sid, "%s-%s" % (essai, base[:9]))
+            print("MAIN A AVANCÉ depuis la branche de jeu %s (base %s, main %s) : elle reste telle quelle (rien ne se "
+                  "supprime sans Jean-Luc) ; le jeu passe sur %s, posée sur le main courant"
+                  % (ancienne, depart[:9], base[:9], branche), flush=True)
+            distante = git(clone, "ls-remote", "origin", "refs/heads/" + branche).split()
+            if distante:
+                depart = git(clone, "merge-base", "refs/remotes/origin/main",
+                             "refs/remotes/origin/" + branche).decode().strip()
+                if depart != base:
+                    raise Refus("la branche de jeu %s n'est pas posée sur le main courant %s (base %s) — rien n'est "
+                                "poussé ; elle ne se supprime pas sans Jean-Luc" % (branche, base[:9], depart[:9]))
+    if distante:
         portes = [c.decode("utf-8") for c in git(clone, "diff", "--name-only", "-z", "--no-renames", depart,
                                                     "refs/remotes/origin/" + branche).split(b"\0") if c]
         hors = sorted(set(portes) - fichiers_de_ce_lancement(sid, essai))
@@ -658,9 +720,21 @@ def poser_la_branche_de_jeu(clone, copie, sid, essai):
         if code:
             raise Refus("la branche de jeu %s existante porte du code qui s'exécute (%s) — seules des données "
                         "voyagent ; rien n'est envoyé" % (branche, ", ".join(sorted(code)[:5])))
+        # LA COMPARAISON DE LA REPRISE (RJ-3) : la branche est sur le main courant et ne porte que les fichiers de ce
+        # lancement ; une seule lecture de la copie contre elle, partagée en deux motifs distincts.
+        ecarts = differences(clone, copie, "refs/remotes/origin/" + branche)
+        a_moi = sorted(c for c in ecarts if c in fichiers_de_ce_lancement(sid, essai))
+        if a_moi:
+            raise Refus("la branche de jeu %s existe déjà et ses fichiers de ce lancement diffèrent de la copie (%s) — "
+                        "rien n'est poussé ; elle ne se supprime pas sans Jean-Luc" % (branche, ", ".join(a_moi)))
+        sale = sorted(set(ecarts) - fichiers_de_ce_lancement(sid, essai))
+        if sale:
+            raise Refus("la copie diffère d'origin/main %s par %d fichier(s) qui ne sont pas ceux de ce lancement (%s) "
+                        "— rien n'est envoyé sur la branche de jeu %s ; refaire la copie depuis origin/main"
+                        % (base[:9], len(sale), ", ".join(sale[:5]), branche))
         print("BRANCHE DE JEU REPRISE : %s, pointe %s — rien n'est posé" % (branche, distante[0].decode()[:9]))
+        etat[BASE_DES_TRANCHES] = base
         return branche, distante[0].decode(), [], True
-    base = git(clone, "rev-parse", "refs/remotes/origin/main").decode().strip()
     poses = differences(clone, copie, base)
     # SEULS LES FICHIERS DE CE LANCEMENT (B3-bis du superviseur R-759 du 20-12-2026) : toute autre différence de la copie
     # avec origin/main — code, table des épreuves, registre, n'importe quelle donnée — est refusée avant la poussée.
@@ -709,6 +783,7 @@ def poser_la_branche_de_jeu(clone, copie, sid, essai):
     relue = git(clone, "ls-remote", "origin", "refs/heads/" + branche).split()
     if not relue or relue[0].decode() != pointe:
         raise V.Impossible("pointe de %s relue %r au lieu de %s" % (branche, relue[:1], pointe[:12]))
+    etat[BASE_DES_TRANCHES] = base
     return branche, pointe, sorted(poses), False
 
 
@@ -964,7 +1039,9 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
       renvoi · 2 un contrôle n'a pas pu tourner (code 2 de recevoir).
     [rend: 1]
     ⑥ TRAITEMENT — ① les k manquants (`tranches_manquantes`) ; aucun → 0, rien n'est envoyé ni posé · ② la branche
-      (`poser_la_branche_de_jeu`), nommée dans l'état · ③ deux tours au plus : T.envoyer(clone, branche,
+      (`poser_la_branche_de_jeu`, qui refuse une chaîne dont les témoins de tranche ne sont pas sur le main courant
+      et inscrit ce main dans `etat`), nommée dans l'état ; l'état est écrit AVANT tout envoi (premier geste du
+      tour 1), la base inscrite survit donc à une relance · ③ deux tours au plus : T.envoyer(clone, branche,
       FAMILLE_GENERIQUE, « k,k,… »), précédé du relevé `deja` = les passages présents sur la pointe pour ces k
       (T.passages_de_la_pointe ; relevé impossible → code 2, rien n'est envoyé) (code ≠ 0 → ÉCHEC) ;
       T.attendre(clone, famille, codes des k, pointe, délai, pas, horloge = Releveur, deja = ce relevé : seuls des
@@ -990,7 +1067,7 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
     manquants = tranches_manquantes(ch, n)
     if not manquants:
         return 0
-    branche, pointe, poses, reprise = poser_la_branche_de_jeu(clone, racine, sid, essai)
+    branche, pointe, poses, reprise = poser_la_branche_de_jeu(clone, racine, sid, essai, etat)
     etat["branche_de_jeu"] = {"branche": branche, "pointe": pointe, "fichiers_poses": poses, "reprise": reprise}
     _n_table, _arguments, codes = T.famille(racine, FAMILLE_GENERIQUE)
     passages = []

@@ -73,7 +73,10 @@ PROGRAMMES = ("LIVRER.py", "INSTALLER.py", "QUI_FAIT_QUOI.py", "REPUBLIER.py", "
               "ETAT_DES_TRAVAUX.py",
               # 09-12-2026 (lot TRANCHES-GÉNÉRIQUES) : la seule découpe en tranches, que l'épreuve importe ; posée à
               # côté de « EPREUVE.py » dans chaque copie, sabotable (T3a, T3b, T3c)
-              "DECOUPER_EN_TRANCHES.py")
+              "DECOUPER_EN_TRANCHES.py",
+              # 20-12-2026 (RJ-4 du RELU Cowork) : QUI_FAIT_QUOI reconnaît les branches de jeu par ALIMENTER_GITHUB,
+              # chargé à côté de lui, qui charge à son tour PUBLIER_LES_VERSIONS_EN_ATTENTE (R-708)
+              "ALIMENTER_GITHUB.py", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py")
 
 
 def charger_la_decoupe():
@@ -1693,6 +1696,30 @@ def cas_qui_fait_quoi(progs, source):
                                + ("" if ok else " · " + p.stdout[-300:])))
         finally:
             m.fermer()
+    if choisi("Q10"):
+        # RJ-4 du RELU Cowork du 20-12-2026 : une entrée du registre portée par une BRANCHE DE JEU du lanceur n'est pas
+        # lue ; sans l'écart (sabotage S16j), « Fantome » s'affiche.
+        m = Monde(source, progs)
+        try:
+            m.scenario(runs=[passage])
+            w = os.path.join(m.t, "w")
+            jeu = "travail-jouer-FAUX-E01-tranches"
+            m.git(None, "clone", "-q", "-b", "travail-x", m.prive, w)
+            m.git(w, "checkout", "-q", "-b", jeu)
+            os.makedirs(os.path.join(w, "etudes", "REGISTRE_DES_TRAVAUX"), exist_ok=True)
+            with open(os.path.join(w, "etudes", "REGISTRE_DES_TRAVAUX", "2026-11-20_10h00m09_00000000000a.json"),
+                      "w") as f:
+                json.dump(dict(zip(cles, ("epreuve:Fantome", jeu, "github", "9177", "2026-11-20 10:00:00", "",
+                                          "EN COURS"))), f)
+            m.git(w, "add", "-A")
+            m.git(w, "commit", "-q", "-m", "registre sur une branche de jeu")
+            m.git(w, "push", "-q", "origin", jeu)
+            p = m.programme("QUI_FAIT_QUOI.py")
+            ok = p.returncode in (0, 1) and "Fantome" not in p.stdout and "== EN COURS" in p.stdout
+            r.append(("Q10", ok, f"Q10 entrée sur une branche de jeu écartée (RJ-4) : code {p.returncode}"
+                                 + ("" if ok else " · " + p.stdout[-300:])))
+        finally:
+            m.fermer()
     if not choisi("Q5"):
         return r
     m = Monde(source, progs)
@@ -2245,6 +2272,9 @@ SABOTAGES = (
     ("S14 code changé après la relecture accepté", "INSTALLER.py", "    if hors:\n", "    if False:\n"),
     ("S15 doublon non vu", "QUI_FAIT_QUOI.py", "        if len(executants) > 1:", "        if False:"),
     ("S16 Cowork avant GitHub non vu", "QUI_FAIT_QUOI.py", "    incoherents += cowork_avant_github(retenus)", "    pass"),
+    ("S16j branche de jeu lue (RJ-4)", "QUI_FAIT_QUOI.py",
+     '                                               if r and not branche_de_jeu(r[len("refs/remotes/origin/"):])]',
+     "                                               if r]"),
     ("S17 registre cru sans GitHub", "QUI_FAIT_QUOI.py",
      '        if not fini and not vivant:\n', '        if False:\n'),
     ("S18 clone public laissé après un refus", "LIVRER.py",
