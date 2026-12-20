@@ -240,6 +240,10 @@ def fabriquer(racine, tmp, installe):
                                                 heure(20, 0)))
     prose = "## À JOUER SUR GITHUB\nFile · Relais · Tri\n"
     d.branche("travail-prose", d.commit(m0, {"programmes/K.py": "k\n", "echanges/A_RELIRE.md": prose}, heure(20, 0)))
+    # RJ-4 du RELU Cowork du 20-12-2026 : une branche de jeu du lanceur (main + le fichier de la stratégie à jouer),
+    # comme LANCER_UNE_STRATEGIE la pose ; elle hérite de la note de main et n'est pas un travail.
+    d.branche("travail-jouer-IND-001-RETEST-E01-tranches",
+              d.commit(m0, {"donnees/combinatoires/STRATEGIE_A_JOUER.json": "{}\n"}, heure(20, 5)))
     # I2 : seuls la note, le RELU et archives/ diffèrent de main (cas réel travail-enchainer)
     d.branche("travail-deja-dans-main", d.commit(m0, {"echanges/A_RELIRE.md": note([]), "archives/r.md": "r\n",
                                                        "echanges/RELU.md": "## VERDICT : DÉPLOYABLE\n"}, heure(19, 0)))
@@ -314,6 +318,9 @@ def jouer(racine, dossier_programmes, tmp):
 
     etat = E.etat_des_travaux(avant, gh_six, "x/y", fetch=False)
     par = {b["branche"]: b for b in etat["branches"]}
+    voir("J1 branche de jeu écartée du tableau des travaux, nommée à part (RJ-4)",
+         "travail-jouer-IND-001-RETEST-E01-tranches" not in par and etat.get("branches_de_jeu") ==
+         ["travail-jouer-IND-001-RETEST-E01-tranches"], (sorted(par)[:3], etat.get("branches_de_jeu")))
     voir("R1 largeur imprimée par le fabricant au passage réel 44846586835 = 18 (groupe partagé place-longue-1…18)",
          etat["fils"]["largeur"] == 18 and etat["largeur_publiee"]["groupe"] == "place-longue-1…18"
          and len(etat["largeur_publiee"]["fiches_longues"]) == 3, etat["largeur_publiee"])
@@ -568,6 +575,8 @@ SABOTAGES = [
      '    if faits.get("question"):', "    if False:"),
     ("S24 (INSTFIX) la question lue dans les blocs de code", "ETAT_DES_TRAVAUX.py",
      "        if not dans_un_bloc:\n            rendu.append", "        if True:\n            rendu.append"),
+    ("S25 (RJ-4) la branche de jeu lue comme un travail", "ETAT_DES_TRAVAUX.py",
+     '        if branche_de_jeu(ligne[len("origin/"):]):', "        if False:"),
 ]
 
 
@@ -597,8 +606,10 @@ def main():
                 copie = os.path.join(tmp, "sabot_%d" % len(os.listdir(tmp)))
                 os.makedirs(copie)
                 # la lecture des notes (LIVRER et son fabricant, lot TRANCHES-GÉNÉRIQUES) est chargée à côté d'ETAT
+                # ALIMENTER_GITHUB (et PUBLIER qu'il charge) : la reconnaissance des branches de jeu (RJ-4, R-708)
                 for x in ("ETAT_DES_TRAVAUX.py", "ALARME_DES_MACHINES_OISIVES.py", "LIVRER.py",
-                          "FABRIQUER_LE_CIRCUIT_PUBLIC.py", "FORME_D_UN_JETON.py", "CONTRATS_DES_FICHIERS.py"):
+                          "FABRIQUER_LE_CIRCUIT_PUBLIC.py", "FORME_D_UN_JETON.py", "CONTRATS_DES_FICHIERS.py",
+                          "ALIMENTER_GITHUB.py", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py"):
                     shutil.copy(os.path.join(racine, "programmes", x), copie)
                 texte = open(os.path.join(copie, fichier), encoding="utf-8").read()
                 if texte.count(avant) != 1:

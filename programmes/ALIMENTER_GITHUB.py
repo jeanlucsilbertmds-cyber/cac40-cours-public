@@ -147,6 +147,34 @@ L = _charger("livrer_pour_alimenter", os.path.join(ICI, "LIVRER.py"))   # codes_
 OK, ROUGE, IMPOSSIBLE, PLANTAGE = P.OK, P.ROUGE, P.IMPOSSIBLE, P.PLANTAGE
 MOTIF_PAR_DEFAUT = r"^travail-r505-[A-Za-z0-9._-]+$"   # consigne du 28-11-2026 à 22h44 : branches dont la TABLE se joue
 # Les autres travail-* (P.MOTIF_BRANCHE) jouent ce que leur note demande (demande de Jean-Luc du 09-12-2026 à 16h08).
+# LES BRANCHES DE JEU (A-1559, décision de Jean-Luc du 19-12-2026 à 22h22 : lancer une stratégie d'une seule commande) :
+# programmes/LANCER_UNE_STRATEGIE.py pousse « travail-jouer-<S>-<E>-tranches » depuis origin/main et y envoie lui-même
+# ses tranches ; tirée de main, elle hérite de la note echanges/A_RELIRE.md de main, et ce programme y ferait jouer les
+# codes de cette note, en prenant des places (risque §4.4 de la conception du 19-12-2026). Elles sont donc écartées.
+# La forme (motif) vit dans CONTRATS_DES_FICHIERS.MOTIF_DES_BRANCHES_DE_JEU depuis le 20-12-2026 ; elle exige le préfixe
+# ET le suffixe : « travail-shb1-tranches » (une vraie version en attente, 12-12-2026) reste
+# examinée ; « travail-tranches-grille » aussi.
+CONTRAT = _charger("contrats_pour_alimenter", os.path.join(ICI, "CONTRATS_DES_FICHIERS.py"))   # branche_de_jeu (R-708)
+
+
+def branche_de_jeu(nom):
+    """Rend vrai si `nom` est une branche de jeu du lanceur, que ce programme n'examine jamais.
+
+    ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE pose les données d'une stratégie jouée sur GitHub.
+    ② CONTEXTE D'APPEL — `codes_de_la_branche`, les lecteurs de branches de ce programme.
+    ③ ENTRÉE — `nom` : le nom court.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un booléen.
+      [rend: 1]
+    ⑥ TRAITEMENT — CONTRATS_DES_FICHIERS.branche_de_jeu, la seule reconnaissance (depuis le 20-12-2026).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Commentaire de MOTIF_DES_BRANCHES_DE_JEU dans CONTRATS_DES_FICHIERS.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return CONTRAT.branche_de_jeu(nom)
 BRANCHE_DU_JOURNAL = "alimenter/journal"               # deux morceaux : jamais lue comme un résultat (*/<passage>/<code>)
 FICHIER_DU_JOURNAL = "JOURNAL_COURT.txt"
 LIGNES_GARDEES = 3000                                  # le journal court garde ses dernières lignes (≈ 10 jours)
@@ -732,7 +760,7 @@ def main():
         branches, notes = [], {}
         for ligne in refs.splitlines():
             nom, pointe, date = ligne.split(" ")
-            if not P.MOTIF_BRANCHE.match(nom) or (seulement and nom not in seulement):
+            if not P.MOTIF_BRANCHE.match(nom) or branche_de_jeu(nom) or (seulement and nom not in seulement):
                 continue
             if motif.match(nom):
                 branches.append({"branche": nom, "pointe": pointe, "heure": int(date), "table": True})

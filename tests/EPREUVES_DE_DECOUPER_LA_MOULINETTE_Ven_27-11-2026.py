@@ -19,13 +19,18 @@ USAGE
   QUOTIDIENNES de chaque tranche voyagent dans son bloc et arrivent au centre à l'octet ; abîmées, à moitié déclarées,
   en conflit ou différentes de celles déjà reçues, elles sont refusées ; la reprise complète celles qui manquent
   (D3s, D12 à D18, `les_cas_des_series`). Depuis le lot M1 (03-12-2026, A-1194 ③) : une sortie à DEUX lignes « PARTIE
-  DE RÉGLAGE » (la vraie sortie de la réunion 3) date le réglage par la SECONDE (D2r, sabotage S20).
+  DE RÉGLAGE » (la vraie sortie de la réunion 3) date le réglage par la SECONDE (D2r, sabotage S20). Depuis le
+  19-12-2026 (A-1559, famille générique « MoulGen ») : le mode « tranche-generique » lit la chaîne et son N dans
+  donnees/combinatoires/STRATEGIE_A_JOUER.json et rend le même bloc que « tranche » ; fichier absent, champ manquant,
+  N au-delà de la table refusés (code 2) ; k au-delà du découpage du fichier : code 4, aucun bloc ; le centre lit
+  (S, E) dans le même fichier (G1 à G3, `les_cas_de_la_porte_generique`, sabotages SG1 à SG8).
 ② CONTEXTE D'APPEL — À la main, ou par la certification (chaque tests/*.py avec la seule copie).
 ③ ENTRÉE — `<source>` : racine d'une copie du dépôt ; `--sans-sabotages` : les cas seulement.
 ④ CONDITIONS D'ENTRÉE — `<source>/programmes/DECOUPER_LA_MOULINETTE.py` et l'épreuve du lanceur existent.
 ⑤ SORTIE — UNE valeur, le code : 0 tout tient · 1 un cas tombe ou un sabotage ne mord pas · 2 l'épreuve n'a pas pu
   tourner (ancre absente, usage faux — R-734).
-⑥ TRAITEMENT — ① dossier de travail sous /dev/shm (sinon /tmp) · ② cas D1 à D11 (dont D2r), puis D3s et D12 à D18 · ③ chaque sabotage : dossier de
+⑥ TRAITEMENT — ① dossier de travail sous /dev/shm (sinon /tmp) · ② cas D1 à D11 (dont D2r), puis D3s et D12 à D18,
+  puis G1 à G3 · ③ chaque sabotage : dossier de
   programmes fait de liens, DECOUPER remplacé par son texte saboté, cas rejoués, au moins un doit tomber · ④ ménage.
 ⑦ UNITÉ — secondes (délais).
 ⑧ POURQUOI — R-731, R-732 (D2 porte des lignes réelles du chronométrage du 27-11-2026, machine du Chat ; D2r celles du
@@ -233,6 +238,150 @@ def changer_un_bloc(src, dst, transforme):
     open(dst, "w", encoding="utf-8").write("\n".join(lignes))
 
 
+def bloc_de(texte):
+    """Rend le dictionnaire du premier bloc de tranche d'une sortie, ou None.
+
+    ① RÔLE — Lire le bloc qu'une machine a écrit, pour le comparer.
+    ② CONTEXTE D'APPEL — `les_cas_de_la_porte_generique` (G1, G2).
+    ③ ENTRÉE — `texte` : la sortie d'un lancement de DECOUPER.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le JSON de la ligne qui suit « === BLOC DE TRANCHE », ou None s'il n'y en a pas.
+    [rend: 1]
+    ⑥ TRAITEMENT — Première ligne qui commence par « === BLOC DE TRANCHE », JSON de la suivante.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — « Pas de bloc » et « le même bloc que le mode tranche » se mesurent sur la sortie, comme le centre.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    lignes = texte.split("\n")
+    for i, l in enumerate(lignes[:-1]):
+        if l.startswith("=== BLOC DE TRANCHE"):
+            return json.loads(lignes[i + 1])
+    return None
+
+
+def les_cas_de_la_porte_generique(D, prog_dir, travail, sorties):
+    """Rend la liste (nom, tenu, détail) des cas G1 à G3 de la famille générique « MoulGen » (A-1559, 19-12-2026).
+
+    ① RÔLE — Éprouver le mode « tranche-generique » de DECOUPER, `lire_la_strategie_a_jouer` et la forme générique
+      de `chaine_de_la_commande` : la stratégie, l'essai, le N du découpage et « cours_du_maitre » viennent du fichier
+      donnees/combinatoires/STRATEGIE_A_JOUER.json de la copie ; le N de la table n'est qu'une capacité.
+    ② CONTEXTE D'APPEL — `les_cas`, après D3 (dont il compare le bloc de la machine 1).
+    ③ ENTRÉE — `D` : le module DECOUPER éprouvé (chargé de `prog_dir`) ; `prog_dir` : les programmes éprouvés ;
+      `travail` : le dossier de travail ; `sorties` : les sorties des trois machines de D3 (mode « tranche »).
+    ④ CONDITIONS D'ENTRÉE — `L` chargé par `main` ; D3 a tourné.
+    ⑤ SORTIE — UNE liste de triplets.
+    [rend: 1]
+    ⑥ TRAITEMENT — G1 : le fichier dit la chaîne de D3 en N = 3 ; « tranche-generique <copie> 1 64 » rend 0 et le
+      MÊME bloc que la machine 1 de D3 (même k, même n = 3 et non 64, même empreinte) · G1a fichier absent, G1b champ
+      manquant, G1c N du fichier (65) > N de la table (64) : code 2, message dit, aucune chaîne commencée · G1d
+      types (booléen pour « tranches », « ../ » dans la stratégie, champ hors contrat) refusés par la fonction · G2 :
+      k = 3 ≥ N du fichier (3) → code D.CODE_HORS_DU_DECOUPAGE, aucun bloc, aucune chaîne · G3 :
+      `chaine_de_la_commande` générique rend (S, E) du fichier, pour DEUX fichiers différents ; sans racine, ValueError.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-731 ; chaque cas a son sabotage dans SABOTAGES (SG1 à SG8) ; G1 compare au mode « tranche » parce
+      que le générique doit en être le même chemin (R-708), pas une recopie.
+    ⑨ CE QUI CLOCHE — G1 suppose ⓪ ① et la doublure de JOUER déterministes sur deux copies fabriquées (ils le sont
+      dans D3 ; sinon G1 rougit, visiblement). La borne de 64 est passée en argument, comme le fait le circuit ; la
+      table elle-même (tests/LANCEMENT_DES_EPREUVES.json) n'est pas relue ici.
+    ⑩ EFFET — Écrit sous `travail`.
+    ⑪ TERMINAISON — Borné (chaque lancement, 120 s).
+    [sort: non]
+    """
+    cas = []
+    bon = {"strategie": L.SID, "essai": L.ESSAI, "tranches": N, "cours_du_maitre": False}
+
+    def copie_avec(nom, contenu):
+        """Fabrique une copie et y pose STRATEGIE_A_JOUER.json ; rend son chemin.
+
+        ① RÔLE — Une machine générique fabriquée. ② CONTEXTE D'APPEL — Les cas G. ③ ENTRÉE — `nom` : la copie ;
+        `contenu` : un dictionnaire écrit en JSON, ou None (aucun fichier). ④ CONDITIONS D'ENTRÉE — `L` chargé.
+        ⑤ SORTIE — UNE valeur : le chemin. [rend: 1] ⑥ TRAITEMENT — `L.fabriquer`, puis le fichier au chemin du
+        contrat (D.C.STRATEGIE_A_JOUER, R-708). ⑦ UNITÉ — — ⑧ POURQUOI — Le fichier vit là où la branche jouée le pose.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit sous `travail`. ⑪ TERMINAISON — Rend la main. [sort: non]
+        """
+        c = L.fabriquer(os.path.join(travail, nom))
+        if contenu is not None:
+            f = os.path.join(c, D.C.STRATEGIE_A_JOUER)
+            os.makedirs(os.path.dirname(f), exist_ok=True)
+            with open(f, "w", encoding="utf-8") as fh:
+                json.dump(contenu, fh)
+        return c
+
+    def chaines(c):
+        """Rend les dossiers CHAINE_* de la copie. ① RÔLE — Dire si une chaîne a été commencée. ② CONTEXTE D'APPEL —
+        Les cas G. ③ ENTRÉE — `c` : la copie. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE liste triée. [rend: 1]
+        ⑥ TRAITEMENT — listdir. ⑦ UNITÉ — — ⑧ POURQUOI — « rien n'est joué » se mesure à l'absence de chaîne.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main. [sort: non]
+        """
+        return sorted(f for f in os.listdir(c) if f.startswith("CHAINE_"))
+
+    # G1 — le bon cas : le même bloc que la machine 1 de D3, joué en N = 3 (le fichier), pas en 64 (la table)
+    c = copie_avec("g1", bon)
+    code, out = lancer(prog_dir, "tranche-generique", c, "1", "64")
+    b, ref = bloc_de(out), bloc_de(open(sorties[1], encoding="utf-8").read())
+    ok = (code == 0 and b is not None and ref is not None and (b["k"], b["n"]) == (1, N)
+          and (b["strategie"], b["essai"], b["sha256"], b["temoins"]) == (ref["strategie"], ref["essai"], ref["sha256"],
+                                                                            ref["temoins"]))
+    cas.append(("G1 tranche-generique = le bloc du mode tranche (k 1, n du fichier 3)", ok,
+                "code %d · bloc %s" % (code, "absent" if b is None else "k %s n %s" % (b["k"], b["n"]))))
+    # G1a — fichier absent
+    c = copie_avec("g1a", None)
+    code, out = lancer(prog_dir, "tranche-generique", c, "1", "64")
+    cas.append(("G1a fichier absent : code 2, rien de joué", code == 2 and "absent" in out and not chaines(c),
+                "code %d · chaînes %s" % (code, chaines(c))))
+    # G1b — champ manquant
+    c = copie_avec("g1b", {k: v for k, v in bon.items() if k != "essai"})
+    code, out = lancer(prog_dir, "tranche-generique", c, "1", "64")
+    cas.append(("G1b champ manquant : code 2, rien de joué", code == 2 and "manquant" in out and not chaines(c),
+                "code %d · chaînes %s" % (code, chaines(c))))
+    # G1c — le fichier demande plus de tranches que la table n'en porte
+    c = copie_avec("g1c", dict(bon, tranches=65))
+    code, out = lancer(prog_dir, "tranche-generique", c, "1", "64")
+    cas.append(("G1c N du fichier 65 > N de la table 64 : code 2, rien de joué",
+                code == 2 and "la table n'en porte que 64" in out and not chaines(c),
+                "code %d · chaînes %s" % (code, chaines(c))))
+    # G1d — les types et les champs, par la fonction (un booléen n'est pas un entier ; « ../ » sortirait de la chaîne)
+    refus = []
+    for nom, contenu in (("tranches booléen", dict(bon, tranches=True)), ("stratégie ../x", dict(bon, strategie="../x")),
+                         ("champ hors contrat", dict(bon, cours_du_maître=False)), ("tranches 1", dict(bon, tranches=1)),
+                         ("essai vide", dict(bon, essai=" ")), ("cours_du_maitre 0", dict(bon, cours_du_maitre=0))):
+        c = copie_avec("g1d_" + str(len(refus)), contenu)
+        try:
+            D.lire_la_strategie_a_jouer(c)
+            refus.append("%s ACCEPTÉ" % nom)
+        except ValueError:
+            refus.append("%s refusé" % nom)
+    cas.append(("G1d types et champs du contrat exigés", not any("ACCEPTÉ" in r for r in refus), " · ".join(refus)))
+    # G2 — k au-delà du découpage du fichier : code distinct, aucun bloc, aucune chaîne
+    c = copie_avec("g2", bon)
+    code, out = lancer(prog_dir, "tranche-generique", c, str(N), "64")
+    cas.append(("G2 k 3 ≥ N du fichier 3 : code %d, aucun bloc" % D.CODE_HORS_DU_DECOUPAGE,
+                code == D.CODE_HORS_DU_DECOUPAGE and code not in (0, 1, 2, 3) and bloc_de(out) is None
+                and "=== FIN DU BLOC" not in out and not chaines(c),
+                "code %d · bloc %s · chaînes %s" % (code, "présent" if bloc_de(out) else "absent", chaines(c))))
+    # G3 — le centre lit (S, E) dans le fichier de SA copie, par la même fonction
+    forme = ["tranche-generique", "{copie}", "{k}", "{n}"]
+    c1 = copie_avec("g3a", bon)
+    c2 = copie_avec("g3b", dict(bon, strategie="AUTRE-FICHE-G3", essai="E09"))
+    try:
+        r1, r2 = D.chaine_de_la_commande(forme, racine=c1), D.chaine_de_la_commande(forme, racine=c2)
+    except ValueError as e:
+        r1 = r2 = ("ValueError", str(e))
+    try:
+        D.chaine_de_la_commande(forme)
+        sans = "accepté"
+    except ValueError:
+        sans = "ValueError"
+    cas.append(("G3 chaine_de_la_commande générique = (S, E) du fichier ; sans racine refusée",
+                r1 == (L.SID, L.ESSAI) and r2 == ("AUTRE-FICHE-G3", "E09") and sans == "ValueError"
+                and D.chaine_de_la_commande(["tranche", "{copie}", "S", "E", "{k}", "{n}"]) == ("S", "E"),
+                "%r · %r · sans racine : %s" % (r1, r2, sans)))
+    return cas
+
+
 def les_cas(prog_dir, travail):
     """Rend la liste (nom, tenu, détail) des cas.
 
@@ -401,6 +550,7 @@ def les_cas(prog_dir, travail):
     code, out = lancer(prog_dir, "tranche", g, L.SID, L.ESSAI, "0", str(N))
     cas.append(("D11 .git refusé avant tout lancement", code == 2 and "ARRÊT (DECOUPER)" in out, "code %d" % code))
     cas.extend(les_cas_des_series(D, prog_dir, travail, sorties, refuse))
+    cas += les_cas_de_la_porte_generique(D, prog_dir, travail, sorties)   # G1 à G3 (A-1559, 19-12-2026)
     return cas
 
 
@@ -603,6 +753,23 @@ SABOTAGES = [
     # S9 : ancre propre au bout « machine » `faire_une_tranche` (lot SERIESTR, 02-12-2026) ; l'ancre d'avant
     # (« if os.path.lexists(… .git …) » suivi de « print("ARRÊT (DECOUPER) ») était DEUX fois dans le programme depuis
     # le lot TRANSPORT (le bout d'essai la porte aussi) : l'épreuve rendait 2 avec ses sabotages.
+    # SG1 à SG8 — la famille générique « MoulGen » (A-1559, 19-12-2026) : chacun doit faire tomber son cas G.
+    ("SG1", "fichier absent remplacé par une stratégie par défaut (G1a)",
+     "        with open(chemin, encoding=\"utf-8\") as fh:\n            d = json.loads(fh.read())\n    except FileNotFoundError:",
+     "        d = json.loads(open(chemin, encoding=\"utf-8\").read()) if os.path.exists(chemin) else {\"strategie\": "
+     "\"DEFAUT\", \"essai\": \"E01\", \"tranches\": 3, \"cours_du_maitre\": False}\n    except FileNotFoundError:"),
+    ("SG2", "champ manquant non vu (G1b)", "    if manquent:\n        raise ValueError(\"%s : champ(s) manquant(s)",
+     "    if False:\n        raise ValueError(\"%s : champ(s) manquant(s)"),
+    ("SG3", "N du fichier au-delà de la table accepté (G1c)", "if s[\"tranches\"] > n_table:", "if False:"),
+    ("SG4", "types non contrôlés (G1d)", "bon = isinstance(v, t) and (t is bool or not isinstance(v, bool))", "bon = True"),
+    ("SG5", "bloc émis hors du découpage (G2)", "                return CODE_HORS_DU_DECOUPAGE\n",
+     "                return faire_une_tranche(copie, s[\"strategie\"], s[\"essai\"], k % s[\"tranches\"], "
+     "s[\"tranches\"])\n"),
+    ("SG6", "hors du découpage rendu vert (G2)", "                return CODE_HORS_DU_DECOUPAGE\n", "                return 0\n"),
+    ("SG7", "chaîne générique constante (G3)", "        return s[\"strategie\"], s[\"essai\"]\n",
+     "        return \"IND-001-RETEST\", \"E01\"\n"),
+    ("SG8", "découpage pris dans la table, pas dans le fichier (G1)",
+     "k, s[\"tranches\"], maitre=s[\"cours_du_maitre\"])", "k, n_table, maitre=s[\"cours_du_maitre\"])"),
     ("S9", ".git accepté", "              % copie)\n        return 2\n    t = V.temoins(V.dossier(copie, sid, essai))",
      "              % copie if False else \"\")\n    t = V.temoins(V.dossier(copie, sid, essai))"),
 ]

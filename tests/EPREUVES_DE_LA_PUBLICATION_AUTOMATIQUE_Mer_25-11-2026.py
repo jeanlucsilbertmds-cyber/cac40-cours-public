@@ -76,6 +76,13 @@ except (OSError, ValueError):
     _S = {}
 for _s in _S.items():   # comme le vrai (l. 1915) : une liste ou un texte leve AttributeError, NON attrapee
     pass
+TAILLE_DE_DEMANDE = int(os.environ.get("FAB_TAILLE", "1000"))   # comme le vrai ; FAB_TAILLE l'abaisse (cas S40)
+def texte_de_la_demande(codes, pointe):   # comme le vrai (20-12-2026) : la seule fabrique du texte, et sa borne
+    t = "circuit=epreuve\nepreuves=" + ",".join(codes) + "\npointe=" + pointe + "\n"
+    if len(t.encode("ascii")) > TAILLE_DE_DEMANDE:
+        raise ValueError("demande de %d octets pour %d code(s) : le relais refuse au-delà de %d"
+                         % (len(t.encode("ascii")), len(codes), TAILLE_DE_DEMANDE))
+    return t
 prive, public = (sys.argv + ["", ""])[1:3]
 publier = sys.argv[3:] == ["--publier"]
 if __name__ == "__main__":
@@ -337,7 +344,8 @@ def jouer_un(code_dir, modele_dir, d, p, branches, memoire=None, env=None, optio
         mem = None
     return {"code": r.returncode, "ecran": r.stdout + r.stderr, "memoire": mem, "avant": avant,
             "apres": sh(public_git, "for-each-ref"), "log": open(log).read().split(), "prive": prive,
-            "travail": travail, "public_git": public_git}
+            "travail": travail, "public_git": public_git,
+            "journal": open(os.path.join(d, "journal.log")).read() if os.path.exists(os.path.join(d, "journal.log")) else ""}
 
 
 LIGNE_PERMISE = re.compile(r"^(travail-[A-Za-z0-9._-]+ [0-9a-f]{9} : (RIEN|ATTENTE|ATTEND L'INSTALLATION|"
@@ -670,6 +678,30 @@ def scenarios(code_dir, modele_dir, p, tmp, premier_rouge=False):
              and r2["code"] == 0 and not r2["log"] and r2["avant"] == r2["apres"] and " : RIEN" in r2["ecran"])
         return v, f"1er {r['code']} {m} ; 2e code {r2['code']}, fabricant {r2['log']}"
     ok("S5 deuxième échec : ARRÊT rouge une fois, puis plus rien", s5)
+
+    def s40():
+        """Cas S40 : une demande plus grosse que la borne du fabricant est refusée AVANT la publication.
+
+        ① RÔLE — Garder le refus de taille de `publier_la_branche` (défaut 2.1 du superviseur R-759 du 20-12-2026).
+        ② CONTEXTE D'APPEL — `scenarios`, par `ok`.
+        ③ ENTRÉE — — (le décor et les pointes `p` du contexte).
+        ④ CONDITIONS D'ENTRÉE — Le décor de `modele`.
+        ⑤ SORTIE — DEUX valeurs : vrai si le cas est vert · le détail lisible.
+          [rend: 2]
+        ⑥ TRAITEMENT — Un passage avec FAB_TAILLE=60 (le faux fabricant borne à 60 octets) : code 1, « ÉCHEC » à
+          l'écran, « octets » et « rien n'est publié » au journal, le dépôt public INCHANGÉ (rien publié), le fabricant jamais lancé pour publier (journal vide).
+        ⑦ UNITÉ — Octets.
+        ⑧ POURQUOI — Mesuré par le superviseur : 100 codes, 1 073 octets, « PUBLIÉE ET DEMANDÉE », que le relais refuse.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Crée des dossiers sous `tmp`.
+        ⑪ TERMINAISON — Rend la main ou lève (le cas est alors rouge).
+          [sort: non]
+        """
+        r = run(branches=[("travail-pub", "À ÉPROUVER")], env={"FAB_TAILLE": "60"})
+        v = (r["code"] == 1 and " : ÉCHEC" in r["ecran"] and "octets" in r["journal"] and "rien n'est publié" in r["journal"]
+             and r["avant"] == r["apres"] and not r["log"])
+        return v, f"code {r['code']}, public inchangé {r['avant'] == r['apres']}, fabricant {r['log']}"
+    ok("S40 demande trop grosse : refusée avant publication, rien publié", s40)
 
     def s6():
         """Cas S6 : mémoire par POINTE ; demande en vol = attente ; vieille = échec compté puis nouvel essai.
@@ -1590,6 +1622,9 @@ def scenarios(code_dir, modele_dir, p, tmp, premier_rouge=False):
 
 
 SABOTAGES = [
+    ("T1_taille_verifiee_apres_publication", PROGRAMME,
+     "        if texte is None:\n            shutil.rmtree(compose, ignore_errors=True)\n",
+     "        if False:\n            shutil.rmtree(compose, ignore_errors=True)\n"),
     ("A_fabricant_de_la_branche", PROGRAMME,
      '[sys.executable, "-B", fabricant, prive_wt, public_wt]',
      '[sys.executable, "-B", os.path.join(prive_wt, FABRICANT), prive_wt, public_wt]'),
@@ -1618,8 +1653,8 @@ SABOTAGES = [
     ("E_memoire_par_branche", PROGRAMME, "souvenir = constater(memoire.get(pointe, {}), maintenant)",
      'souvenir = constater(next((v for v in memoire.values() if v.get("branche") == branche), {}), maintenant)'),
     ("F_sans_frein", PROGRAMME, "    if demande_deja_ce_passage:\n", "    if False:\n"),
-    ("G_cle_version", PROGRAMME, 'return f"circuit=epreuve\\nepreuves={\',\'.join(codes)}\\npointe={pointe}\\n"',
-     'return f"circuit=epreuve\\nepreuves={\',\'.join(codes)}\\npointe={pointe}\\nversion=x\\n"'),
+    # 20-12-2026 : le texte vient du fabricant (texte_de_la_demande) ; la clé inconnue s'ajoute à l'écriture
+    ("G_cle_version", PROGRAMME, "        f.write(texte)\n", '        f.write(texte + "version=x\\n")\n'),
     ("H_worktree_garde", PROGRAMME,
      'lancer(["git", "-C", prive, "worktree", "remove", "--force", prive_wt], journal, tolere=True)', "pass"),
     ("I_message_a_l_ecran", PROGRAMME,

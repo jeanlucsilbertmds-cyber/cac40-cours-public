@@ -1399,6 +1399,22 @@ STRATEGIE = [
 COLONNE_DE_LA_MARQUE_DE_MOULINETTE = "origine"
 MARQUE_DE_MOULINETTE = "MOULINETTE (A-919)"
 
+# LA STRATÉGIE À JOUER PAR LA FAMILLE GÉNÉRIQUE « MoulGen » (A-1559, décision de Jean-Luc du Sam 19-12-2026 à 22h22 :
+# lancer une vraie stratégie d'une seule commande, l'étape ② « jouer » sur GitHub comprise). Sens : la table des
+# épreuves longues (tests/LANCEMENT_DES_EPREUVES.json) n'admet que des arguments FIGÉS ; une famille par stratégie la
+# remplirait (99 entrées sur 99 au 19-12-2026). Une seule famille, « MoulGen », lit donc la stratégie dans CE fichier de
+# données, posé par le lanceur sur la branche jouée. QUEL : un objet JSON, exactement ces quatre champs, de ces types :
+# « strategie » (texte non vide : l'identifiant de la fiche au registre, ex. « IND-001-RETEST »), « essai » (texte non
+# vide, ex. « E01 »), « tranches » (entier ≥ 2, pas un booléen : le N du découpage, ≤ le N de la table, qui n'est
+# qu'une capacité), « cours_du_maitre » (booléen : « --cours-du-maitre » passé à ⓪). Exemple :
+# {"strategie": "IND-001-RETEST", "essai": "E01", "tranches": 47, "cours_du_maitre": false}.
+# ÉCRIT par le lanceur (programmes/LANCER_UNE_STRATEGIE.py, lot de la conception du 19-12-2026) ; LU par
+# programmes/DECOUPER_LA_MOULINETTE.py (`lire_la_strategie_a_jouer`, la seule lecture), que le mode
+# « tranche-generique » et `chaine_de_la_commande` appellent. Chemin relatif à la racine d'une copie du dépôt.
+STRATEGIE_A_JOUER = "donnees/combinatoires/STRATEGIE_A_JOUER.json"
+CHAMPS_DE_LA_STRATEGIE_A_JOUER = ["strategie", "essai", "tranches", "cours_du_maitre"]
+TYPES_DE_LA_STRATEGIE_A_JOUER = {"strategie": str, "essai": str, "tranches": int, "cours_du_maitre": bool}
+
 # LOT 0 — INTERFACES COMMUNES DES AGENTS DE MERCREDI 11-11-2026 (plan V7 ; écrit le Lun 09-11-2026). Ce que A, B, C et D
 # LISENT dans la fiche et les fichiers partagés, fixé une fois, pour qu'aucun d'eux n'écrive dans ce fichier-ci. Un besoin
 # nouveau mercredi ne s'ajoute pas ici par un agent : il se signale au Chat, qui l'ajoute en un seul geste.
@@ -5880,3 +5896,36 @@ def ecarts_d_un_circuit_a_pointe_figee(texte):
         if any(_re.match(r"^\s*repository:", s) for s in pas) and not any(REF_D_UNE_POINTE_FIGEE.match(s) for s in pas):
             ecarts.append(f"l.{i + 1} clone d'un autre dépôt sans « ref: » de pointe figée : {ligne.strip()}")
     return ecarts
+
+
+# LES BRANCHES DE JEU DU LANCEUR (A-1559) — une forme de NOM partagée par six lecteurs : ALIMENTER_GITHUB (qui ne les
+# fait jamais jouer), ETAT_DES_TRAVAUX, QUI_FAIT_QUOI, RELEVER_LE_PERIMETRE, BOUCLE_DE_CHECK (qui ne les comptent
+# jamais comme un travail). LANCER_UNE_STRATEGIE les nomme par BRANCHE_DE_JEU (« travail-jouer-%s-%s-tranches »).
+# Le motif exige le préfixe ET le suffixe : « travail-shb1-tranches » (une vraie version en attente, 12-12-2026)
+# reste un travail ; « travail-tranches-grille » aussi. Écrit ici, et non dans ALIMENTER_GITHUB, depuis le
+# 20-12-2026 : ETAT_DES_TRAVAUX est lu par le juge, et charger ALIMENTER_GITHUB depuis lui faisait entrer dans
+# l'empreinte du juge un chargement que l'analyse ne sait pas résoudre (le fabricant de main) — l'empreinte n'était
+# plus calculée, et le test d'arrivée rougissait (passage 50582726113, 20-12-2026 à 06h58).
+MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")
+
+
+def branche_de_jeu(nom):
+    """Rend vrai si `nom` est une branche de jeu du lanceur (travail-jouer-<S>-<E>…-tranches), jamais un travail.
+
+    ① RÔLE — La seule reconnaissance d'une branche de jeu (R-708 : deux implémentations d'une même chose divergent
+      toujours).
+    ② CONTEXTE D'APPEL — ALIMENTER_GITHUB, ETAT_DES_TRAVAUX, QUI_FAIT_QUOI, RELEVER_LE_PERIMETRE, BOUCLE_DE_CHECK.
+    ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
+      « travail-shb1-tranches », « travail-b » → faux.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un booléen.
+      [rend: 1]
+    ⑥ TRAITEMENT — MOTIF_DES_BRANCHES_DE_JEU.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Commentaire de MOTIF_DES_BRANCHES_DE_JEU.
+    ⑨ CE QUI CLOCHE — La forme est recopiée de LANCER_UNE_STRATEGIE.BRANCHE_DE_JEU (texte, non importé).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return bool(MOTIF_DES_BRANCHES_DE_JEU.match(nom))

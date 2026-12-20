@@ -74,6 +74,10 @@ VERIF = ('        inconnus = codes_inconnus(wt, codes)\n'
          '            raise LIVRER.Arret(REFUSE, "code(s) absent(s) de la clé epreuves_longues de " + LIVRER.TABLE + " : "\n'
          '                               + ", ".join(inconnus) + " — rien n\'est publié")\n')
 PUBLIE = ('        pointe = LIVRER.git(wt, "rev-parse", "HEAD").stdout.strip()\n'
+          '        try:   # la taille AVANT la publication : un refus ne laisse rien au public (défaut 2.2, superviseur 20-12-2026)\n'
+          '            k["texte_de_demande"](codes, pointe)\n'
+          '        except ValueError as e:\n'
+          '            raise LIVRER.Arret(REFUSE, f"{e} — rien n\'est publié")\n'
           '        public, _ = LIVRER.publier_au_public(wt, branche)\n')
 VERIF_PUIS_PUBLIE, PUBLIE_PUIS_VERIF = VERIF + PUBLIE, PUBLIE + VERIF
 SABOTAGES = (
@@ -82,11 +86,13 @@ SABOTAGES = (
     ("S3 refus affiché ENVOYÉ", 'ligne("REFUSÉ", nom, f": {e.args[1]}")', 'ligne("ENVOYÉ", nom, f": {e.args[1]}")'),
     ("S4 code final forcé à 0", "    sys.exit(code)\n", "    sys.exit(0)\n"),
     ("S5 demande écrite à la main, avec écrasement (D-1)",
-     'LIVRER.deposer_la_demande(public, branche, codes, pointe, k["nom_de_demande"])', A_LA_MAIN),
+     'LIVRER.deposer_la_demande(public, branche, codes, pointe, k["nom_de_demande"], k["texte_de_demande"])', A_LA_MAIN),
     ("S6 branche main acceptée", 'not re.match(k["motif_version"], branche) or branche == "main"', "False"),
     ("S7 plantage compté comme refus", "            code = PLANTAGE\n", "            code = max(code, REFUSE)\n"),
     ("S8 dossier de travail laissé", "        if wt and jetable:\n", "        if False:\n"),
     ("S9 clone public laissé", "            shutil.rmtree(public, ignore_errors=True)\n", "            pass\n"),
+    ("S19 taille vérifiée après la publication (2.2)", '            k["texte_de_demande"](codes, pointe)\n',
+     "            pass\n"),
     ("S10 fetch non vérifié", '"fetch", "-q", "origin").returncode != 0', '"fetch", "-q", "origin").returncode == 999'),
     ("S11 jeton non masqué", "        claire = JETON.sub(b\"***\", brute)\n", "        claire = brute\n"),
     ("S12 codes en double acceptés (D-6)", "    if doubles:\n", "    if False:\n"),
@@ -411,6 +417,27 @@ def regler_refus_du_fabricant(m):
     m.env["FAUX_FAB_REFUSE"] = "1"
 
 
+def regler_borne_basse(m):
+    """Abaisse TAILLE_DE_DEMANDE à 60 octets dans le fabricant que lit le clone lancé (fichier sur disque seulement).
+
+    ① RÔLE — Réglage. ② CONTEXTE D'APPEL — Le cas G. ③ ENTRÉE — `m`. ④ CONDITIONS D'ENTRÉE — Le clone porte
+      programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py avec « TAILLE_DE_DEMANDE = 1000 ».
+    ⑤ SORTIE — Rien.
+      [rend: rien]
+    ⑥ TRAITEMENT — Remplacement de la ligne ; ValueError si elle manque. ⑦ UNITÉ — Octets.
+    ⑧ POURQUOI — Défaut 2.2 du superviseur R-759 du 20-12-2026 : le refus de taille venait APRÈS la publication.
+      Deux codes du monde font plus de 60 octets : le refus doit tomber avant que rien ne soit publié.
+    ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit un fichier du clone. ⑪ TERMINAISON — Rend la main, ou lève.
+      [sort: non]
+    """
+    chemin = os.path.join(m.clone, "programmes", "FABRIQUER_LE_CIRCUIT_PUBLIC.py")
+    texte = open(chemin, encoding="utf-8").read()
+    if texte.count("\nTAILLE_DE_DEMANDE = 1000 ") != 1:
+        raise ValueError("ligne TAILLE_DE_DEMANDE introuvable dans le fabricant du clone")
+    with open(chemin, "w", encoding="utf-8") as f:
+        f.write(texte.replace("\nTAILLE_DE_DEMANDE = 1000 ", "\nTAILLE_DE_DEMANDE = 60 "))
+
+
 def regler_superficiel(m):
     """Le clone privé lancé est SUPERFICIEL (« --depth 1 »), désigné par PRIVE.
 
@@ -711,6 +738,9 @@ CAS = (
                                                regler_superficiel)),
     ("X mêlé", cas_mele),
     ("Z aucune entrée", cas_refus([], r"REFUSÉ \(toutes\) : usage")),
+    ("G demande trop grosse, refusée avant publication (20-12-2026)",
+     cas_refus(["travail-x|CircuitPublic,GardeFou"], r"REFUSÉ travail-x : demande de \d+ octets.*rien n'est publié",
+               regler_borne_basse)),
     ("B nominal par le relais bash", cas_relais),
     ("D1 noms de minute tous pris (D-1)", cas_noms_pris),
 )

@@ -73,7 +73,10 @@ PROGRAMMES = ("LIVRER.py", "INSTALLER.py", "QUI_FAIT_QUOI.py", "REPUBLIER.py", "
               "ETAT_DES_TRAVAUX.py",
               # 09-12-2026 (lot TRANCHES-GÉNÉRIQUES) : la seule découpe en tranches, que l'épreuve importe ; posée à
               # côté de « EPREUVE.py » dans chaque copie, sabotable (T3a, T3b, T3c)
-              "DECOUPER_EN_TRANCHES.py")
+              "DECOUPER_EN_TRANCHES.py",
+              # 20-12-2026 (RJ-4 du RELU Cowork) : QUI_FAIT_QUOI reconnaît les branches de jeu par ALIMENTER_GITHUB,
+              # chargé à côté de lui, qui charge à son tour PUBLIER_LES_VERSIONS_EN_ATTENTE (R-708)
+              "ALIMENTER_GITHUB.py", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py")
 
 
 def charger_la_decoupe():
@@ -1693,6 +1696,30 @@ def cas_qui_fait_quoi(progs, source):
                                + ("" if ok else " · " + p.stdout[-300:])))
         finally:
             m.fermer()
+    if choisi("Q10"):
+        # RJ-4 du RELU Cowork du 20-12-2026 : une entrée du registre portée par une BRANCHE DE JEU du lanceur n'est pas
+        # lue ; sans l'écart (sabotage S16j), « Fantome » s'affiche.
+        m = Monde(source, progs)
+        try:
+            m.scenario(runs=[passage])
+            w = os.path.join(m.t, "w")
+            jeu = "travail-jouer-FAUX-E01-tranches"
+            m.git(None, "clone", "-q", "-b", "travail-x", m.prive, w)
+            m.git(w, "checkout", "-q", "-b", jeu)
+            os.makedirs(os.path.join(w, "etudes", "REGISTRE_DES_TRAVAUX"), exist_ok=True)
+            with open(os.path.join(w, "etudes", "REGISTRE_DES_TRAVAUX", "2026-11-20_10h00m09_00000000000a.json"),
+                      "w") as f:
+                json.dump(dict(zip(cles, ("epreuve:Fantome", jeu, "github", "9177", "2026-11-20 10:00:00", "",
+                                          "EN COURS"))), f)
+            m.git(w, "add", "-A")
+            m.git(w, "commit", "-q", "-m", "registre sur une branche de jeu")
+            m.git(w, "push", "-q", "origin", jeu)
+            p = m.programme("QUI_FAIT_QUOI.py")
+            ok = p.returncode in (0, 1) and "Fantome" not in p.stdout and "== EN COURS" in p.stdout
+            r.append(("Q10", ok, f"Q10 entrée sur une branche de jeu écartée (RJ-4) : code {p.returncode}"
+                                 + ("" if ok else " · " + p.stdout[-300:])))
+        finally:
+            m.fermer()
     if not choisi("Q5"):
         return r
     m = Monde(source, progs)
@@ -1781,6 +1808,52 @@ def cas_des_arguments(progs, source):
             ecarts.append(f"{args[0]} : code {p.returncode} (attendu 2), nom connu {connu} {'présent' if connu in p.stdout else 'absent'}")
     return sortie + [("N31", not ecarts, "N31 un nom inconnu rend 2 et liste les noms connus (N-31) : "
                       + ("ok" if not ecarts else " ; ".join(ecarts)))]
+
+
+def cas_de_la_taille_de_demande(progs, source):
+    """N36 : 1 000 octets passent la borne de taille, 1 001 sont refusés avant toute poussée ; rend la liste des (nom, vrai si passé, détail).
+
+    ① RÔLE — Garder la borne exacte de la demande au relais (texte_de_la_demande du fabricant, appelé par LIVRER).
+    ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : le dossier des programmes copiés (LIVRER.py et le fabricant, sabotables) · `source` : non lu.
+    ④ CONDITIONS D'ENTRÉE — LIVRER.py et FABRIQUER_LE_CIRCUIT_PUBLIC.py présents dans `progs`.
+    ⑤ SORTIE — UNE valeur : la liste, un cas N36 (absente s'il n'est pas choisi).
+      [rend: 1]
+    ⑥ TRAITEMENT — Charge la copie de LIVRER ; prend texte_de_demande par `constantes_du_fabricant` sur la copie du
+      fabricant ; appelle `deposer_la_demande` sur un clone public qui N'EXISTE PAS, avec un code taillé pour que la
+      demande fasse exactement 1 000 puis 1 001 octets. Attendu : 1 000 → passe la borne et tombe au « git pull »
+      (Arret TOMBE, message sans « octets ») ; 1 001 → Arret ROUGE dont le message dit « octets ».
+    ⑦ UNITÉ — Octets.
+    ⑧ POURQUOI — 20-12-2026, 04h00 : 77 codes partis, refusés par le relais (« plus de 1000 octets »), ENVOYER disait
+      « ENVOYÉ ». Défaut 2.3 du superviseur R-759 : 1 273 octets ne tenaient pas la borne (un « + 250 » passait).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun : le clone public n'existe pas, rien n'est écrit.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not choisi("N36"):
+        return []
+    ecarts = []
+    try:
+        spec = importlib.util.spec_from_file_location("LIVRER_N36", os.path.join(progs, "LIVRER.py"))
+        L36 = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(L36)
+        k = L36.constantes_du_fabricant(None, os.path.join(progs, "FABRIQUER_LE_CIRCUIT_PUBLIC.py"))
+        absent = os.path.join(tempfile.gettempdir(), "livrer_n36_absent_jamais_cree")
+        fixe = len("circuit=epreuve\nepreuves=\npointe=\n") + 40
+        for taille, refuse in ((1000, False), (1001, True)):
+            code = "X" * (taille - fixe)
+            try:
+                L36.deposer_la_demande(absent, "travail-x", [code], "a" * 40, k["nom_de_demande"], k["texte_de_demande"])
+                ecarts.append(f"{taille} : aucun Arret")
+            except L36.Arret as e:
+                vu = e.args[0] == L36.ROUGE and "octets" in str(e.args[1])
+                if vu != refuse:
+                    ecarts.append(f"{taille} : Arret({e.args[0]}) {str(e.args[1])[:80]}")
+    except Exception as e:  # noqa: BLE001
+        ecarts.append(f"{type(e).__name__} {e}")
+    return [("N36", not ecarts, "N36 borne exacte de la demande : 1 000 octets passent, 1 001 refusés avant toute "
+             "poussée : " + ("ok" if not ecarts else " ; ".join(ecarts)))]
 
 
 # `tranche_des_sabotages` (lot TRANCHES, A-1147, 02-12-2026) n'est plus écrite ici (lot TRANCHES-GÉNÉRIQUES,
@@ -2245,8 +2318,17 @@ SABOTAGES = (
     ("S14 code changé après la relecture accepté", "INSTALLER.py", "    if hors:\n", "    if False:\n"),
     ("S15 doublon non vu", "QUI_FAIT_QUOI.py", "        if len(executants) > 1:", "        if False:"),
     ("S16 Cowork avant GitHub non vu", "QUI_FAIT_QUOI.py", "    incoherents += cowork_avant_github(retenus)", "    pass"),
+    ("S16j branche de jeu lue (RJ-4)", "QUI_FAIT_QUOI.py",
+     '                                               if r and not branche_de_jeu(r[len("refs/remotes/origin/"):])]',
+     "                                               if r]"),
     ("S17 registre cru sans GitHub", "QUI_FAIT_QUOI.py",
      '        if not fini and not vivant:\n', '        if False:\n'),
+    ("S19 borne relâchée d'un octet (20-12-2026)", "FABRIQUER_LE_CIRCUIT_PUBLIC.py",
+     "    if taille > TAILLE_DE_DEMANDE:\n", "    if taille > TAILLE_DE_DEMANDE + 1:\n"),
+    ("S20 borne resserrée d'un octet (20-12-2026)", "FABRIQUER_LE_CIRCUIT_PUBLIC.py",
+     "    if taille > TAILLE_DE_DEMANDE:\n", "    if taille >= TAILLE_DE_DEMANDE:\n"),
+    ("S21 refus de taille avalé par LIVRER (20-12-2026)", "LIVRER.py",
+     "    except ValueError as e:\n        raise Arret(ROUGE, str(e))", "    except ValueError as e:\n        raise Arret(TOMBE, str(e))"),
     ("S18 clone public laissé après un refus", "LIVRER.py",
      "    except BaseException:\n        shutil.rmtree(public, ignore_errors=True)\n        raise",
      "    except BaseException:\n        raise"),
@@ -2752,7 +2834,7 @@ def jouer(progs, source):
          + cas_republier(progs, source)
          + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
          + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source)
-         + cas_de_la_tolerance_du_placebo(progs, source))
+         + cas_de_la_tolerance_du_placebo(progs, source) + cas_de_la_taille_de_demande(progs, source))
     restes = sorted(laisses() - avant)
     r.append(("R0", not restes, f"R0 aucun dossier laissé sous /tmp/livrer_ : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
     for d in restes:

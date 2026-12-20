@@ -44,6 +44,47 @@ import LIVRER as L
 SANS_DEFAUT, DEFAUT, ILLISIBLE, NOTE_REFUSEE = 0, 1, 2, 3
 
 
+def branche_de_jeu(nom):
+    """Rend vrai si `nom` est une branche de jeu du lanceur (travail-jouer-<S>-<E>…-tranches), jamais un travail.
+
+    ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE pose les DONNÉES d'une stratégie jouée sur GitHub : tirées
+      de main, elles héritent de sa note et ne sont jamais supprimées.
+    ② CONTEXTE D'APPEL — `lignes_du_registre`, pour chaque branche travail-*.
+    ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
+      « travail-shb1-tranches », « travail-b » → faux.
+    ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py à côté de ce fichier.
+    ⑤ SORTIE — UNE valeur : un booléen.
+    [rend: 1]
+    ⑥ TRAITEMENT — CONTRATS_DES_FICHIERS.branche_de_jeu, chargé UNE fois par son chemin (importlib), voisin de ce fichier,
+      comme BOUCLE_DE_CHECK.branche_de_jeu.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — RJ-4 du RELU Cowork du 20-12-2026 : QUI_FAIT_QUOI lisait chaque branche de jeu comme un travail. La
+      reconnaissance vit UNE fois, dans CONTRATS_DES_FICHIERS (R-708 : deux implémentations d'une même chose divergent
+      toujours).
+    ⑨ CE QUI CLOCHE — ① Le chargement exécute CONTRATS_DES_FICHIERS (aucun chargement à lui ; ALIMENTER_GITHUB, qui charge le
+      fabricant de main, n'est plus chargé depuis le 20-12-2026 : chargé par ETAT_DES_TRAVAUX, que lit le juge, il
+      rendait l'empreinte du juge incalculable) ; s'il échoue,
+      `lignes_du_registre` lève L.Arret (ILLISIBLE).
+      ② Le chargeur (six lignes) est le même que celui de BOUCLE_DE_CHECK, recopié : la reconnaissance, elle, ne
+      l'est pas.
+    ⑩ EFFET — Charge un module voisin la première fois.
+    ⑪ TERMINAISON — Rend la main, ou lève l'erreur de chargement. Un de mes appels peut-il ne pas revenir ? Non.
+    [sort: non]
+    """
+    global _ALIMENTER
+    if _ALIMENTER is None:
+        import importlib.util
+        voisin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "CONTRATS_DES_FICHIERS.py")
+        sp = importlib.util.spec_from_file_location("contrats_pour_qui_fait_quoi", voisin)
+        module = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(module)
+        _ALIMENTER = module
+    return _ALIMENTER.branche_de_jeu(nom)
+
+
+_ALIMENTER = None   # CONTRATS_DES_FICHIERS (nom gardé), chargé à la première question de `branche_de_jeu`
+
+
 def lignes_du_registre(racine, sans_fetch):
     """Rend toutes les entrées du registre, lues sur les branches d'origin et dans les worktrees locaux, sans double.
 
@@ -54,7 +95,8 @@ def lignes_du_registre(racine, sans_fetch):
     ⑤ SORTIE — UNE valeur : la liste des dicts (colonnes du contrat TRAVAUX), ou lève L.Arret(2).
       [rend: 1]
     ⑥ TRAITEMENT — fetch ; `LIVRER.entrees_du_registre` (le seul lecteur, R-708) pour origin/main, chaque
-      origin/travail-* et le disque de chaque worktree local ; une entrée est un FICHIER : son nom la rend unique, la
+      origin/travail-* sauf les branches de jeu (`branche_de_jeu`, RJ-4 du RELU Cowork du 20-12-2026) et le disque
+      de chaque worktree local ; une entrée est un FICHIER : son nom la rend unique, la
       même entrée vue sur deux branches compte une fois.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Les entrées d'un LIVRER en cours ne sont poussées qu'à sa fin (LIVRER.py, ⑨).
@@ -65,8 +107,14 @@ def lignes_du_registre(racine, sans_fetch):
     """
     if not sans_fetch:
         L.git(racine, "fetch", "-q", "origin")
-    refs = ["refs/remotes/origin/main"] + [r for r in L.git(racine, "for-each-ref", "--format=%(refname)",
-                                                             "refs/remotes/origin/travail-*").stdout.split() if r]
+    try:
+        travaux = L.git(racine, "for-each-ref", "--format=%(refname)", "refs/remotes/origin/travail-*").stdout.split()
+        refs = ["refs/remotes/origin/main"] + [r for r in travaux
+                                               if r and not branche_de_jeu(r[len("refs/remotes/origin/"):])]
+    except L.Arret:
+        raise
+    except Exception as e:   # chargement de CONTRATS_DES_FICHIERS : dit, jamais lu comme « aucune branche »
+        raise L.Arret(ILLISIBLE, f"branches de jeu illisibles (CONTRATS_DES_FICHIERS) : {type(e).__name__} : {e}")
     vues, rendu = set(), []
     sources = [(r, racine, r) for r in refs]
     for l in L.git(racine, "worktree", "list", "--porcelain").stdout.splitlines():

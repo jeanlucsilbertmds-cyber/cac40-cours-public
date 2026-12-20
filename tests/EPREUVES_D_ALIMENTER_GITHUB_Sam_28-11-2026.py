@@ -80,6 +80,12 @@ try:
                            for c, e in _t["epreuves_longues"].items() if e.get("tranches") for k in range(e["tranches"])]
 except Exception as e:
     EPREUVES_DU_CIRCUIT, TRANCHES_DU_CIRCUIT, ERREUR_DE_LA_TABLE = [], [], str(e)
+TAILLE_DE_DEMANDE = 1000
+def texte_de_la_demande(codes, pointe):   # comme le vrai (20-12-2026) : PUBLIER lui demande le texte et sa borne
+    t = "circuit=epreuve\nepreuves=" + ",".join(codes) + "\npointe=" + pointe + "\n"
+    if len(t.encode("ascii")) > TAILLE_DE_DEMANDE:
+        raise ValueError("demande de %d octets : le relais refuse au-delà de %d" % (len(t.encode("ascii")), TAILLE_DE_DEMANDE))
+    return t
 def main():
     prive, public = sys.argv[1], sys.argv[2]
     # les passages du banc tombent dans la même minute : le faux retire demandes/ de l'arbre (l'historique les garde)
@@ -368,6 +374,12 @@ def epreuves(programmes, circuit=CIRCUIT):
     A = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(A)
     verdict("Y1 le job du circuit ne tourne que sur main du public (D2)", garde_du_job(open(circuit).read()), circuit)
+    # U4 (A-1559, 19-12-2026) : le motif des branches de jeu, calibré sur un cas qui doit être écarté et sur des cas
+    # qui doivent rester (dont une VRAIE branche finissant par « -tranches », travail-shb1-tranches du 12-12-2026)
+    ecartees = [n for n in ("travail-jouer-IND-001-RETEST-E01-tranches", "travail-temoin-2", "travail-shb1-tranches",
+                            "travail-tranches-grille", "travail-jouer-x") if A.branche_de_jeu(n)]
+    verdict("U4 branche de jeu du lanceur écartée ; travail-temoin-2, travail-shb1-tranches, travail-tranches-grille "
+            "gardées", ecartees == ["travail-jouer-IND-001-RETEST-E01-tranches"], str(ecartees))
     lue = A.lire_une_demande(VRAIE_DEMANDE)
     verdict("U1 une vraie demande du public se lit (sa pointe, les 16 codes que porte le fichier) ; a_blanc=oui n'est "
             "pas une demande",
@@ -492,10 +504,19 @@ def epreuves(programmes, circuit=CIRCUIT):
         b.table(["A", "B", "C"], {"GrilleR505Sabot": 6})
         b.ecrire("echanges/A_RELIRE.md", "# note\n\n" + VRAIE_NOTE_TRANCHES + "\n## suite\n- `A` hors section\n")
         pt = b.commit("travail-tranches-grille", "tranches")
+        # E23 (A-1559) : une branche de jeu du lanceur, tirée d'une branche dont la note demande 6 tranches, en hérite
+        # la note ; ALIMENTER ne doit rien y envoyer
+        jeu = "travail-jouer-IND-001-RETEST-E01-tranches"
+        b.branche(jeu, "travail-tranches-grille")
+        b.ecrire("donnees/combinatoires/STRATEGIE_A_JOUER.json", '{"strategie": "IND-001-RETEST"}\n')
+        b.commit(jeu, "branche de jeu")
         b.branche("travail-sans-section")
         b.ecrire("echanges/A_RELIRE.md", "# note sans section d'épreuves longues\n- `A`\n")
         b.commit("travail-sans-section", "sans section")
         code, sortie = b.passage(extra=("--places=40",))
+        verdict("E23 branche de jeu du lanceur (travail-jouer-…-tranches) à note héritée → rien n'y part, et elle "
+                "n'est pas au journal court", b.demandes(jeu) == [] and
+                jeu not in open(os.path.join(b.t, "court.txt")).read(), str(b.demandes(jeu)))
         dt = b.demandes("travail-tranches-grille")
         verdict("E19 travail-* hors R505, VRAIE note de travail-tranches-grille → ses 6 tranches partent, et elles seules "
                 "(ni la table, ni « A » hors section)",
@@ -572,6 +593,12 @@ SABOTAGES = (
      "elif maintenant - int(date) <= P.FRAICHEUR_S:", "elif False:"),
     ("S18 la table entière se joue sur toute travail-*", "ALIMENTER_GITHUB.py",
      "codes = list(simples) if b[\"table\"] else []", "codes = list(simples)"),
+    ("S20 les branches de jeu du lanceur ne sont plus écartées (A-1559)", "ALIMENTER_GITHUB.py",
+     "    return CONTRAT.branche_de_jeu(nom)", "    return False"),
+    # 20-12-2026 : la forme vit dans CONTRATS_DES_FICHIERS (ETAT_DES_TRAVAUX, lu par le juge, ne charge plus ALIMENTER)
+    ("S21 suffixe « -tranches » seul : une vraie version en attente écartée (A-1559)", "CONTRATS_DES_FICHIERS.py",
+     'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")',
+     'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"-tranches$")'),
     ("S19 un nom de la note hors du relais part quand même", "ALIMENTER_GITHUB.py",
      "if c not in codes and (c in simples or c in tranches)]", "if c not in codes]"),
 )

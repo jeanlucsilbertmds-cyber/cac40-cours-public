@@ -2076,7 +2076,11 @@ except (OSError, ValueError) as _e:
 # 98 → 99 le 16-12-2026 (demande des 3 experts neufs du 16-12-2026, condition « experts » de P-BANC, A-1380/A-1381 :
 # placebo du contrôle 2 sur les vrais cours des 70 %) : la famille « Placebo » (10 tranches),
 # tests/PLACEBO_DU_CONTROLE_2_SUR_COURS_REELS_Mer_16-12-2026.py ; la table était pleine (98) ; même décision A-1363.
-EPREUVES_AU_PLUS = 99
+# 99 → 100 le 19-12-2026 (A-1559, décision de Jean-Luc du 19-12-2026 à 22h22 : lancer une vraie stratégie d'une seule
+# commande, « jouer » sur GitHub compris) : la famille générique « MoulGen » (64 tranches, une entrée pour toutes les
+# stratégies, lue dans donnees/combinatoires/STRATEGIE_A_JOUER.json), programmes/DECOUPER_LA_MOULINETTE.py
+# tranche-generique ; la table était pleine (99) ; même décision A-1363.
+EPREUVES_AU_PLUS = 100
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
@@ -2795,6 +2799,36 @@ CIRCUITS_DU_RELAIS = (("series", os.path.basename(CIRCUIT_SERIES), MOTIF_DE_VERS
 CIRCUITS_DU_GROUPE_LONG = (os.path.basename(CIRCUIT_SERIES), os.path.basename(CIRCUIT_EPREUVES),
                            os.path.basename(CIRCUIT_CERTIFICATION))
 TAILLE_DE_DEMANDE = 1000          # octets au plus
+
+
+def texte_de_la_demande(codes, pointe):
+    """Rend le texte d'une demande d'épreuves au relais, ou lève ValueError s'il dépasse TAILLE_DE_DEMANDE.
+
+    ① RÔLE — La SEULE fabrique du texte d'une demande, au même endroit que le relais qui le lit et sa borne.
+    ② CONTEXTE D'APPEL — LIVRER.deposer_la_demande et ENVOYER_LES_EPREUVES_SUR_GITHUB (par LIVRER.constantes_du_fabricant),
+      PUBLIER_LES_VERSIONS_EN_ATTENTE.publier_la_branche (fabricant de main chargé comme module).
+    ③ ENTRÉE — `codes` : liste de codes d'épreuves · `pointe` : le commit privé (40 caractères).
+    ④ CONDITIONS D'ENTRÉE — Codes et pointe en ASCII.
+    ⑤ SORTIE — UNE valeur : le texte « circuit=epreuve / epreuves=… / pointe=… », saut de ligne final compris.
+      [rend: 1]
+    ⑥ TRAITEMENT — Assemblage ; taille en octets ASCII, saut de ligne final compris (le relais mesure par
+      « git cat-file -s » : mesuré égal par le superviseur R-759 du 20-12-2026, 1 000 accepté, 1 001 refusé).
+    ⑦ UNITÉ — Octets.
+    ⑧ POURQUOI — Le 20-12-2026 à 04h00, une demande de 77 codes (plus de 1 000 octets) est partie ; le relais l'a
+      refusée et ENVOYER a écrit « ENVOYÉ ». Puis le superviseur (RUSTINE sur 3628ccc1d) : deux écrivains du même format
+      (LIVRER, PUBLIER), un seul gardé. Ici, une fabrique pour les deux, à côté de la borne (R-708).
+    ⑨ CE QUI CLOCHE — Les autres refus du relais (passage déjà en cours…) ne se voient qu'en lisant son verdict
+      (BACKLOG).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    texte = f"circuit=epreuve\nepreuves={','.join(codes)}\npointe={pointe}\n"
+    taille = len(texte.encode("ascii"))
+    if taille > TAILLE_DE_DEMANDE:
+        raise ValueError(f"demande de {taille} octets pour {len(codes)} code(s) : le relais refuse au-delà de "
+                         f"{TAILLE_DE_DEMANDE} — la découper en plusieurs envois")
+    return texte
 
 
 def _relais_par_serie(modele):

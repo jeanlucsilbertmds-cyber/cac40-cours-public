@@ -134,6 +134,17 @@ LECTEUR_DES_TRANCHES = ("import importlib.util, json, sys\n"
                         "if m.ERREUR_DE_LA_TABLE:\n"
                         "    sys.exit(3)\n"
                         "print(json.dumps([t[0] for t in (getattr(m, 'TRANCHES_DU_CIRCUIT', None) or [])]))\n")
+# Le texte de la demande, fabriqué par le fabricant composé lui-même (texte_de_la_demande, à côté de TAILLE_DE_DEMANDE
+# et du relais qui la lit, 20-12-2026) : 0 et le texte en JSON, ou 4 et le motif du refus (demande trop grosse).
+LECTEUR_DE_LA_DEMANDE = ("import importlib.util, json, sys\n"
+                         "s = importlib.util.spec_from_file_location('fabricant_compose', sys.argv[1])\n"
+                         "m = importlib.util.module_from_spec(s)\n"
+                         "s.loader.exec_module(m)\n"
+                         "try:\n"
+                         "    print(json.dumps(m.texte_de_la_demande(json.loads(sys.argv[2]), sys.argv[3])))\n"
+                         "except ValueError as e:\n"
+                         "    print(json.dumps(str(e)))\n"
+                         "    sys.exit(4)\n")
 PUBLIC_PAR_DEFAUT = "jeanlucsilbertmds-cyber/cac40-cours-public"
 MOTIF_BRANCHE = re.compile(r"^travail-[A-Za-z0-9._-]+$")
 # Le vocabulaire fixe : les seuls mots que l'écran PUBLIC porte sur une branche.
@@ -595,34 +606,47 @@ def controler_le_fabricant_de_main(fabricant_main, travail, journal):
         shutil.rmtree(dossier, ignore_errors=True)
 
 
-def texte_de_la_demande(codes, pointe):
-    """Fabrique le texte de la demande, au format du relais de main.
+def texte_de_la_demande(fabricant_compose, codes, pointe, journal):
+    """Demande au fabricant composé le texte de la demande ; rend (texte, None) ou (None, motif du refus).
 
-    ① RÔLE — Une seule écriture du format.
-    ② CONTEXTE D'APPEL — `deposer_la_demande` ; les épreuves.
-    ③ ENTRÉE — `codes` (liste non vide) · `pointe` (40 hex).
+    ① RÔLE — Une seule écriture du format ET de sa borne : celle du fabricant, qui écrit aussi le relais qui la lit.
+    ② CONTEXTE D'APPEL — `publier_la_branche`, AVANT la publication.
+    ③ ENTRÉE — `fabricant_compose` : le chemin du fabricant composé · `codes` (liste non vide) · `pointe` (40 hex) ·
+      `journal`.
     ④ CONDITIONS D'ENTRÉE — Codes non vides.
-    ⑤ SORTIE — UNE valeur : le texte, ASCII, fini par une fin de ligne.
-      [rend: 1]
-    ⑥ TRAITEMENT — « circuit=epreuve », « epreuves=a,b », « pointe=… ».
-    ⑦ UNITÉ — —
-    ⑧ POURQUOI — Le relais de main (FABRIQUER_LE_CIRCUIT_PUBLIC.py, pas « Lire la demande ») admet pour le circuit
-      epreuve les seules clés circuit, epreuves, pointe et a_blanc, et refuse une clé inconnue (« version »).
-    ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main.
+    ⑤ SORTIE — DEUX valeurs : le texte (ASCII, fini par une fin de ligne) et None ; ou None et le motif (demande de
+      plus de TAILLE_DE_DEMANDE octets, ou fabricant sans texte_de_la_demande, ou lecteur illisible).
+      [rend: 2]
+    ⑥ TRAITEMENT — LECTEUR_DE_LA_DEMANDE dans un processus à part (« python3 -I »), comme `codes_du_relais`.
+    ⑦ UNITÉ — Octets (la borne).
+    ⑧ POURQUOI — Défaut 2.1 du superviseur R-759 du 20-12-2026 (RUSTINE sur 3628ccc1d) : ce programme écrivait la
+      demande lui-même, sans borne ; mesuré : 100 codes, 1 073 octets, « PUBLIÉE ET DEMANDÉE », que le relais
+      refuserait. Le relais n'admet que circuit, epreuves, pointe et a_blanc et refuse au-delà de 1 000 octets.
+    ⑨ CE QUI CLOCHE — Un fabricant de main antérieur au 20-12-2026 n'a pas texte_de_la_demande : refus, pas de demande.
+    ⑩ EFFET — Lance un processus.
+    ⑪ TERMINAISON — Rend la main (lancer est borné).
       [sort: non]
     """
-    return f"circuit=epreuve\nepreuves={','.join(codes)}\npointe={pointe}\n"
+    code, sortie = lancer([sys.executable, "-I", "-B", "-c", LECTEUR_DE_LA_DEMANDE, fabricant_compose,
+                           json.dumps(codes), pointe], journal, tolere=True)
+    try:
+        lu = json.loads(sortie)
+    except ValueError:
+        lu = None
+    if code == 0 and isinstance(lu, str):
+        return lu, None
+    if code == 4 and isinstance(lu, str):
+        return None, lu
+    return None, f"le fabricant composé ne rend pas le texte de la demande (code {code})"
 
 
-def deposer_la_demande(public_wt, branche, codes, pointe, journal):
+def deposer_la_demande(public_wt, branche, codes, pointe, journal, texte):
     """Commite la demande seule dans un commit à elle et la pousse sur la branche publique, sans force.
 
     ① RÔLE — Le dernier geste : appuyer sur le relais.
     ② CONTEXTE D'APPEL — `publier_la_branche`, après une publication réussie.
     ③ ENTRÉE — `public_wt` : le clone public sur la branche, à la pointe publiée · `branche` · `codes` · `pointe` ·
-      `journal`.
+      `journal` · `texte` : le texte rendu par `texte_de_la_demande`.
     ④ CONDITIONS D'ENTRÉE — La branche publique existe déjà (le relais refuse une demande qui crée la branche).
     ⑤ SORTIE — DEUX valeurs : l'action (FAITE, ATTENTE si le nom de la minute est pris, ECHEC si la poussée est
       refusée) · le motif court.
@@ -643,7 +667,7 @@ def deposer_la_demande(public_wt, branche, codes, pointe, journal):
         return ATTENTE, "une demande porte déjà le nom de cette minute"
     os.makedirs(os.path.dirname(chemin), exist_ok=True)
     with open(chemin, "w", encoding="ascii", newline="\n") as f:
-        f.write(texte_de_la_demande(codes, pointe))
+        f.write(texte)
     identite = ["-c", "user.name=publication-automatique",
                 "-c", "user.email=publication-automatique@users.noreply.github.com"]
     lancer(["git", "-C", public_wt, "add", "--", nom], journal)
@@ -731,6 +755,10 @@ def publier_la_branche(prive, base_publique, travail, branche, pointe, codes, fa
             shutil.rmtree(compose, ignore_errors=True)
             return ATTEND_INSTALLATION, ("table de la branche refusée par le fabricant de main" if filet else
                                          "aucun code demandé n'est dans la table de la branche")
+        texte, refus = texte_de_la_demande(fabricant, a_demander, pointe, journal)   # AVANT la publication
+        if texte is None:
+            shutil.rmtree(compose, ignore_errors=True)
+            return ECHEC, refus + " — rien n'est publié"
     except BaseException:
         shutil.rmtree(compose, ignore_errors=True)
         raise
@@ -760,7 +788,7 @@ def publier_la_branche(prive, base_publique, travail, branche, pointe, codes, fa
         mode = " (filet : table de main)" if filet else ""
         if a_blanc:
             return A_BLANC, f"publierait avec le fabricant de main{mode} ; demanderait : " + ",".join(a_demander)
-        return deposer_la_demande(public_wt, branche, a_demander, pointe, journal)
+        return deposer_la_demande(public_wt, branche, a_demander, pointe, journal, texte)
     finally:
         lancer(["git", "-C", prive, "worktree", "remove", "--force", prive_wt], journal, tolere=True)
         shutil.rmtree(public_wt, ignore_errors=True)

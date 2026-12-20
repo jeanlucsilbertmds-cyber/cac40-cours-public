@@ -328,14 +328,15 @@ def constantes_du_fabricant(racine, chemin=None):
       chemin du fabricant lui-même (alors `racine` n'est pas lue).
     ④ CONDITIONS D'ENTRÉE — Le fabricant s'importe.
     ⑤ SORTIE — UNE valeur : un dict (relais, epreuves, groupe_long, motif_version, nom_de_demande,
-      forme_de_tranche, deplier). « forme_de_tranche » vaut None pour un fabricant sans familles de tranches (d'avant
+      forme_de_tranche, deplier, texte_de_demande). « forme_de_tranche » vaut None pour un fabricant sans familles de tranches (d'avant
       le 27-11-2026, ou fabricant d'épreuve) : `codes_a_jouer` ne reconnaît alors aucun code de tranche. « deplier »
       (lot TRANCHES-GÉNÉRIQUES, 09-12-2026) : la fonction `deplier_les_familles` du fabricant, ou None pour un
       fabricant d'avant elle : `codes_a_jouer` n'exige alors pas les familles entières.
       [rend: 1]
     ⑥ TRAITEMENT — `charger`, puis lecture de CIRCUIT_RELAIS, CIRCUIT_EPREUVES, CIRCUITS_DU_GROUPE_LONG,
       MOTIF_DE_VERSION, NOM_DE_DEMANDE, FORME_D_UNE_TRANCHE (lot TRANCHES, A-1147, 02-12-2026),
-      deplier_les_familles (lot TRANCHES-GÉNÉRIQUES, 09-12-2026).
+      deplier_les_familles (lot TRANCHES-GÉNÉRIQUES, 09-12-2026), texte_de_la_demande (la seule fabrique du texte d'une
+      demande, qui refuse au-delà de TAILLE_DE_DEMANDE octets ; depuis le 20-12-2026).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-708 : ces noms sont écrits une fois, dans le fabricant.
     ⑨ CE QUI CLOCHE — Un fabricant qui ne s'importe pas fait lever Arret(3).
@@ -348,7 +349,7 @@ def constantes_du_fabricant(racine, chemin=None):
         return {"relais": os.path.basename(f.CIRCUIT_RELAIS), "epreuves": os.path.basename(f.CIRCUIT_EPREUVES),
                 "groupe_long": tuple(f.CIRCUITS_DU_GROUPE_LONG), "motif_version": f.MOTIF_DE_VERSION,
                 "nom_de_demande": f.NOM_DE_DEMANDE, "forme_de_tranche": getattr(f, "FORME_D_UNE_TRANCHE", None),
-                "deplier": getattr(f, "deplier_les_familles", None)}
+                "deplier": getattr(f, "deplier_les_familles", None), "texte_de_demande": f.texte_de_la_demande}
     except Exception as e:
         raise Arret(TOMBE, f"fabricant illisible : {type(e).__name__} : {e}")
 
@@ -1199,27 +1200,36 @@ def attendre_la_file(circuits, plafond, pas):
         time.sleep(pas)
 
 
-def deposer_la_demande(public, branche, codes, pointe, motif_du_nom):
+def deposer_la_demande(public, branche, codes, pointe, motif_du_nom, fabriquer_le_texte):
     """Dépose UN fichier demandes/DEMANDE_<horodatage>.txt, seul dans un commit, et le pousse ; rend le commit.
 
     ① RÔLE — La demande au format du relais (MODE_EMPLOI_DEPOT.md §13.2).
     ② CONTEXTE D'APPEL — `deposer_et_suivre_le_relais`.
     ③ ENTRÉE — `public` : le clone public de la publication, sur `branche` · `branche` · `codes` · `pointe` : le
-      commit privé exact (40 caractères) · `motif_du_nom` : NOM_DE_DEMANDE du fabricant.
+      commit privé exact (40 caractères) · `motif_du_nom` : NOM_DE_DEMANDE du fabricant · `fabriquer_le_texte` :
+      texte_de_la_demande du fabricant (clé « texte_de_demande » de `constantes_du_fabricant`).
     ④ CONDITIONS D'ENTRÉE — Le clone est propre et à jour.
     ⑤ SORTIE — UNE valeur : le commit poussé.
       [rend: 1]
-    ⑥ TRAITEMENT — « git pull --ff-only » ; nom à la minute de Paris, en attendant la minute suivante si le nom
+    ⑥ TRAITEMENT — Le texte est fabriqué d'abord par `fabriquer_le_texte` : ValueError (trop gros) → Arret(ROUGE),
+      rien n'est poussé.
+      Puis « git pull --ff-only » ; nom à la minute de Paris, en attendant la minute suivante si le nom
       existe ; contenu « circuit=epreuve / epreuves=… / pointe=… » en ASCII ; commit seul ; « git push origin
       HEAD:refs/heads/<branche> » sans force ; la pointe distante relue.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le relais refuse toute autre poussée (un commit, un fichier ajouté, parent = pointe d'avant).
+      La taille : le 20-12-2026 à 04h00, une demande de 77 codes est partie, le relais l'a refusée (« DEMANDE REFUSEE :
+      plus de 1000 octets »), et ENVOYER a écrit « ENVOYÉ » — la série n'a jamais tourné, et nul ne le voyait.
     ⑨ CE QUI CLOCHE — Le commit prend l'identité git de la machine. LIVRER_SANS_ATTENTE_DE_MINUTE (épreuves
       seulement) prend la minute suivante au lieu de l'attendre : le nom porte alors une minute à venir.
     ⑩ EFFET — Pousse un commit sur la branche publique.
     ⑪ TERMINAISON — Rend la main, ou lève Arret ; attend au plus 61 s une minute libre.
       [sort: non]
     """
+    try:
+        texte = fabriquer_le_texte(codes, pointe)
+    except ValueError as e:
+        raise Arret(ROUGE, str(e))
     if git(public, "pull", "-q", "--ff-only", "origin", branche).returncode != 0:
         raise Arret(TOMBE, "le clone public n'a pas pu se mettre à jour avant la demande")
     decale = 0
@@ -1234,7 +1244,6 @@ def deposer_la_demande(public, branche, codes, pointe, motif_du_nom):
     if not re.match(motif_du_nom, nom) or os.path.lexists(os.path.join(public, nom)):
         raise Arret(TOMBE, f"nom de demande impossible : {nom}")
     os.makedirs(os.path.join(public, "demandes"), exist_ok=True)
-    texte = f"circuit=epreuve\nepreuves={','.join(codes)}\npointe={pointe}\n"
     with open(os.path.join(public, nom), "w", encoding="ascii", newline="\n") as f:
         f.write(texte)
     for etape in (git(public, "add", "--", nom),
@@ -1301,7 +1310,7 @@ def deposer_et_suivre_le_relais(racine, public, branche, codes, pointe, k, plafo
     fin = time.monotonic() + plafond
     while True:
         attendre_la_file(k["groupe_long"], max(1, fin - time.monotonic()), pas)
-        sha = deposer_la_demande(public, branche, codes, pointe, k["nom_de_demande"])
+        sha = deposer_la_demande(public, branche, codes, pointe, k["nom_de_demande"], k["texte_de_demande"])
         depose_le = maintenant()
         dire(f"  demande déposée : commit public {sha[:12]}")
 

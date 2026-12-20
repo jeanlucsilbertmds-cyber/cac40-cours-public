@@ -260,6 +260,8 @@ SABOTAGES = {
     "S49_identifiants_du_schema_gardes": ("P9k", '    url = re.sub(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^/@]*@", r"\\1", url)\n', "",
                                           "venu d'ailleurs"),
     "S50_identifiants_scp_gardes": ("P9l", '    url = re.sub(r"^[^/:@]+@([^/:]+:)", r"\\1", url)\n', "", "venu d'ailleurs"),
+    # RELU Cowork du 20-12-2026, RJ-4 : la branche de jeu comptée comme un travail.
+    "S51_branche_de_jeu_comptee": ("P9m", "if b and not branche_de_jeu(b.split(\"/\", 1)[-1])]", "if b]", "5 branches"),
 }
 
 
@@ -680,6 +682,22 @@ def epreuves(prog, racine, seulement=None):
         return ok, (vus, f"attendu dernière relecture {attendu}, 3 en attente dont travail-d")
     cas("P9", p9)
 
+    def p9m(b, d):
+        # RJ-4 du RELU Cowork du 20-12-2026 : une branche de jeu du lanceur (tirée de main, note plus récente que toute
+        # relecture) n'est ni comptée ni « en attente » ; le relevé rend ce que P9 rend sans elle.
+        orig = origine_nue(d)
+        src = os.path.join(d, "src")
+        git(src, "checkout", "-qb", "travail-jouer-IND-001-RETEST-E01-tranches", "main")
+        with open(os.path.join(src, "echanges", "A_RELIRE.md"), "a", encoding="utf-8") as f:
+            f.write("note héritée\n")
+        git(src, "commit", "-qam", "branche de jeu", auteur="Claude", date="2026-11-13T09:00:00+00:00")
+        git(src, "push", "-q", orig, "travail-jouer-IND-001-RETEST-E01-tranches")
+        b.racine = depot_cowork(d)
+        c = b.lancer(cowork_attente_saturee=4)[2].get("Cowork (relecture)", ["", "", "", ""])
+        ok = c[0] == "4 branches travail-*" and c[1].endswith("3 en attente : travail-a, travail-c, travail-d")
+        return ok, c[:2]
+    cas("P9m", p9m)
+
     def p9b(b, d):
         b.racine = depot_cowork(d, "clone_une_branche", "--single-branch", "--branch", "travail-a")
         t = b.lancer()[2]
@@ -935,6 +953,11 @@ def main():
         with tempfile.TemporaryDirectory(prefix="perim_sabotage_") as d:
             copie = os.path.join(d, "programmes", PROG)
             ecrire(copie, source.replace(vieux, neuf))
+            # les voisins que le programme charge à côté de lui (ALIMENTER_GITHUB et les siens, RJ-4) : liés, jamais
+            # sabotés ; sans eux, la mesure de Cowork dirait « branches de jeu illisibles » pour toute autre raison
+            for voisin in os.listdir(os.path.join(racine, "programmes")):
+                if voisin.endswith(".py") and voisin != PROG:
+                    os.symlink(os.path.join(racine, "programmes", voisin), os.path.join(d, "programmes", voisin))
             r = epreuves(copie, racine, seulement=cible)
         rouge = [x for x in r if not x[1]]
         if rouge and marque in str(rouge[0][2]):

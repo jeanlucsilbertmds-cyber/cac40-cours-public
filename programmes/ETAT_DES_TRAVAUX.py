@@ -797,6 +797,47 @@ def faits_d_une_branche(depot, branche, resultats, vivants):
     return faits
 
 
+def branche_de_jeu(nom):
+    """Rend vrai si `nom` est une branche de jeu du lanceur (travail-jouer-<S>-<E>…-tranches), jamais un travail.
+
+    ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE pose les DONNÉES d'une stratégie jouée sur GitHub : tirées
+      de main, elles héritent de sa note et ne sont jamais supprimées.
+    ② CONTEXTE D'APPEL — `etat_des_travaux`, pour chaque branche travail-*.
+    ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
+      « travail-shb1-tranches », « travail-b » → faux.
+    ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py à côté de ce fichier.
+    ⑤ SORTIE — UNE valeur : un booléen.
+    [rend: 1]
+    ⑥ TRAITEMENT — CONTRATS_DES_FICHIERS.branche_de_jeu, chargé UNE fois par son chemin (importlib), voisin de ce fichier,
+      comme BOUCLE_DE_CHECK.branche_de_jeu.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — RJ-4 du RELU Cowork du 20-12-2026 : ETAT_DES_TRAVAUX lisait chaque branche de jeu comme un travail. La
+      reconnaissance vit UNE fois, dans CONTRATS_DES_FICHIERS (R-708 : deux implémentations d'une même chose divergent
+      toujours).
+    ⑨ CE QUI CLOCHE — ① Le chargement exécute CONTRATS_DES_FICHIERS (aucun chargement à lui ; ALIMENTER_GITHUB, qui charge le
+      fabricant de main, n'est plus chargé depuis le 20-12-2026 : chargé par ETAT_DES_TRAVAUX, que lit le juge, il
+      rendait l'empreinte du juge incalculable) ; s'il échoue, l'erreur
+      remonte de `etat_des_travaux`.
+      ② Le chargeur (six lignes) est le même que celui de BOUCLE_DE_CHECK, recopié : la reconnaissance, elle, ne
+      l'est pas.
+    ⑩ EFFET — Charge un module voisin la première fois.
+    ⑪ TERMINAISON — Rend la main, ou lève l'erreur de chargement. Un de mes appels peut-il ne pas revenir ? Non.
+    [sort: non]
+    """
+    global _ALIMENTER
+    if _ALIMENTER is None:
+        import importlib.util
+        voisin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "CONTRATS_DES_FICHIERS.py")
+        sp = importlib.util.spec_from_file_location("contrats_pour_l_etat", voisin)
+        module = importlib.util.module_from_spec(sp)
+        sp.loader.exec_module(module)
+        _ALIMENTER = module
+    return _ALIMENTER.branche_de_jeu(nom)
+
+
+_ALIMENTER = None   # CONTRATS_DES_FICHIERS (nom gardé), chargé à la première question de `branche_de_jeu`
+
+
 def etat_des_travaux(depot, gh="gh", public=PUBLIC_PAR_DEFAUT, fetch=True):
     """Rend l'état de toutes les branches travail-*.
 
@@ -805,14 +846,17 @@ def etat_des_travaux(depot, gh="gh", public=PUBLIC_PAR_DEFAUT, fetch=True):
     ③ ENTRÉE — `depot` : le clone · `gh` : le programme gh · `public` : le dépôt public · `fetch` : faire
       « git fetch origin » d'abord.
     ④ CONDITIONS D'ENTRÉE — Voir le module.
-    ⑤ SORTIE — UNE valeur : un dict {heure, largeur_publiee, fils, passages, branches, resultats_sans_pointe}.
+    ⑤ SORTIE — UNE valeur : un dict {heure, largeur_publiee, fils, passages, branches, branches_de_jeu,
+      resultats_sans_pointe} ; `branches_de_jeu` : les noms courts écartés.
       [rend: 1]
-    ⑥ TRAITEMENT — fetch · largeur publiée · résultats · passages · faits et rangement de chaque origin/travail-* ·
+    ⑥ TRAITEMENT — fetch · largeur publiée · résultats · passages · faits et rangement de chaque origin/travail-*,
+      sauf les branches de jeu (`branche_de_jeu`, RJ-4 du RELU Cowork du 20-12-2026), nommées à part ·
       fils libres = largeur − places occupées, jamais sous 0.
     ⑦ UNITÉ — Fils ; secondes Unix.
     ⑧ POURQUOI — Voir le module.
-    ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — « git fetch » met à jour les références distantes ; lance gh.
+    ⑨ CE QUI CLOCHE — Les branches de jeu écartées ne sont pas affichées par `tableau` (seulement rendues sous
+      `branches_de_jeu`) ; leurs passages comptent toujours dans les fils occupés (lus par `passages_github`).
+    ⑩ EFFET — « git fetch » met à jour les références distantes ; lance gh ; charge CONTRATS_DES_FICHIERS la première fois.
     ⑪ TERMINAISON — Rend la main ou lève Impossible.
       [sort: non]
     """
@@ -822,14 +866,19 @@ def etat_des_travaux(depot, gh="gh", public=PUBLIC_PAR_DEFAUT, fetch=True):
     resultats, sans_pointe = resultats_github(depot)
     vivants, en_cours = passages_github(gh, public, lu["fiches_longues"])
     branches = []
+    de_jeu = []
     for ligne in git(depot, "for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/travail-*").splitlines():
+        if branche_de_jeu(ligne[len("origin/"):]):
+            de_jeu.append(ligne[len("origin/"):])
+            continue
         faits = faits_d_une_branche(depot, ligne[len("origin/"):], resultats, vivants)
         faits["etat"], faits["action"] = ranger(faits)
         branches.append(faits)
     return {"heure": int(time.time()), "largeur_publiee": lu,
             "fils": {"largeur": lu["largeur"], "epreuves_en_cours": en_cours,
                      "libres": max(0, lu["largeur"] - en_cours)},
-            "passages": vivants, "branches": branches, "resultats_sans_pointe": len(sans_pointe)}
+            "passages": vivants, "branches": branches, "branches_de_jeu": de_jeu,
+            "resultats_sans_pointe": len(sans_pointe)}
 
 
 def tableau(etat, tout=False):
