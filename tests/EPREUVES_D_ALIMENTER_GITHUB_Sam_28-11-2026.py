@@ -594,10 +594,11 @@ SABOTAGES = (
     ("S18 la table entière se joue sur toute travail-*", "ALIMENTER_GITHUB.py",
      "codes = list(simples) if b[\"table\"] else []", "codes = list(simples)"),
     ("S20 les branches de jeu du lanceur ne sont plus écartées (A-1559)", "ALIMENTER_GITHUB.py",
-     "    return bool(MOTIF_DES_BRANCHES_DE_JEU.match(nom))", "    return False"),
-    ("S21 suffixe « -tranches » seul : une vraie version en attente écartée (A-1559)", "ALIMENTER_GITHUB.py",
-     'MOTIF_DES_BRANCHES_DE_JEU = re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")',
-     'MOTIF_DES_BRANCHES_DE_JEU = re.compile(r"-tranches$")'),
+     "    return CONTRAT.branche_de_jeu(nom)", "    return False"),
+    # 20-12-2026 : la forme vit dans CONTRATS_DES_FICHIERS (ETAT_DES_TRAVAUX, lu par le juge, ne charge plus ALIMENTER)
+    ("S21 suffixe « -tranches » seul : une vraie version en attente écartée (A-1559)", "CONTRATS_DES_FICHIERS.py",
+     'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")',
+     'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"-tranches$")'),
     ("S19 un nom de la note hors du relais part quand même", "ALIMENTER_GITHUB.py",
      "if c not in codes and (c in simples or c in tranches)]", "if c not in codes]"),
 )

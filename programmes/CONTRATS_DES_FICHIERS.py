@@ -5896,3 +5896,36 @@ def ecarts_d_un_circuit_a_pointe_figee(texte):
         if any(_re.match(r"^\s*repository:", s) for s in pas) and not any(REF_D_UNE_POINTE_FIGEE.match(s) for s in pas):
             ecarts.append(f"l.{i + 1} clone d'un autre dépôt sans « ref: » de pointe figée : {ligne.strip()}")
     return ecarts
+
+
+# LES BRANCHES DE JEU DU LANCEUR (A-1559) — une forme de NOM partagée par six lecteurs : ALIMENTER_GITHUB (qui ne les
+# fait jamais jouer), ETAT_DES_TRAVAUX, QUI_FAIT_QUOI, RELEVER_LE_PERIMETRE, BOUCLE_DE_CHECK (qui ne les comptent
+# jamais comme un travail). LANCER_UNE_STRATEGIE les nomme par BRANCHE_DE_JEU (« travail-jouer-%s-%s-tranches »).
+# Le motif exige le préfixe ET le suffixe : « travail-shb1-tranches » (une vraie version en attente, 12-12-2026)
+# reste un travail ; « travail-tranches-grille » aussi. Écrit ici, et non dans ALIMENTER_GITHUB, depuis le
+# 20-12-2026 : ETAT_DES_TRAVAUX est lu par le juge, et charger ALIMENTER_GITHUB depuis lui faisait entrer dans
+# l'empreinte du juge un chargement que l'analyse ne sait pas résoudre (le fabricant de main) — l'empreinte n'était
+# plus calculée, et le test d'arrivée rougissait (passage 50582726113, 20-12-2026 à 06h58).
+MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")
+
+
+def branche_de_jeu(nom):
+    """Rend vrai si `nom` est une branche de jeu du lanceur (travail-jouer-<S>-<E>…-tranches), jamais un travail.
+
+    ① RÔLE — La seule reconnaissance d'une branche de jeu (R-708 : deux implémentations d'une même chose divergent
+      toujours).
+    ② CONTEXTE D'APPEL — ALIMENTER_GITHUB, ETAT_DES_TRAVAUX, QUI_FAIT_QUOI, RELEVER_LE_PERIMETRE, BOUCLE_DE_CHECK.
+    ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
+      « travail-shb1-tranches », « travail-b » → faux.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un booléen.
+      [rend: 1]
+    ⑥ TRAITEMENT — MOTIF_DES_BRANCHES_DE_JEU.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Commentaire de MOTIF_DES_BRANCHES_DE_JEU.
+    ⑨ CE QUI CLOCHE — La forme est recopiée de LANCER_UNE_STRATEGIE.BRANCHE_DE_JEU (texte, non importé).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return bool(MOTIF_DES_BRANCHES_DE_JEU.match(nom))

@@ -868,8 +868,8 @@ def mesurer_cowork(racine, delai):
         return m
     try:
         branches = [b for b in sortie.split() if b and not branche_de_jeu(b.split("/", 1)[-1])]
-    except Exception as e:   # chargement d'ALIMENTER_GITHUB : dit, jamais lu comme « aucune branche »
-        m["pourquoi"] = f"branches de jeu illisibles (ALIMENTER_GITHUB) : {type(e).__name__} : {e}"
+    except Exception as e:   # chargement de CONTRATS_DES_FICHIERS : dit, jamais lu comme « aucune branche »
+        m["pourquoi"] = f"branches de jeu illisibles (CONTRATS_DES_FICHIERS) : {type(e).__name__} : {e}"
         return m
     attente = []
     for b in branches:
@@ -902,17 +902,18 @@ def branche_de_jeu(nom):
     ② CONTEXTE D'APPEL — la mesure de la relecture de Cowork, pour chaque branche travail-*.
     ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
       « travail-shb1-tranches », « travail-b » → faux.
-    ④ CONDITIONS D'ENTRÉE — programmes/ALIMENTER_GITHUB.py à côté de ce fichier.
+    ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py à côté de ce fichier.
     ⑤ SORTIE — UNE valeur : un booléen.
     [rend: 1]
-    ⑥ TRAITEMENT — ALIMENTER_GITHUB.branche_de_jeu, chargé UNE fois par son chemin (importlib), voisin de ce fichier,
+    ⑥ TRAITEMENT — CONTRATS_DES_FICHIERS.branche_de_jeu, chargé UNE fois par son chemin (importlib), voisin de ce fichier,
       comme BOUCLE_DE_CHECK.branche_de_jeu.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — RJ-4 du RELU Cowork du 20-12-2026 : RELEVER_LE_PERIMETRE lisait chaque branche de jeu comme un
-      travail. La reconnaissance vit UNE fois, dans ALIMENTER_GITHUB (R-708 : deux implémentations d'une même
+      travail. La reconnaissance vit UNE fois, dans CONTRATS_DES_FICHIERS (R-708 : deux implémentations d'une même
       chose divergent toujours).
-    ⑨ CE QUI CLOCHE — ① Le chargement exécute le code de tête d'ALIMENTER_GITHUB (il charge
-      PUBLIER_LES_VERSIONS_EN_ATTENTE, ETAT_DES_TRAVAUX et LIVRER) ; s'il échoue, la mesure le dit dans `pourquoi`.
+    ⑨ CE QUI CLOCHE — ① Le chargement exécute CONTRATS_DES_FICHIERS (aucun chargement à lui ; ALIMENTER_GITHUB, qui charge le
+      fabricant de main, n'est plus chargé depuis le 20-12-2026 : chargé par ETAT_DES_TRAVAUX, que lit le juge, il
+      rendait l'empreinte du juge incalculable) ; s'il échoue, la mesure le dit dans `pourquoi`.
       ② Le chargeur (six lignes) est le même que celui de BOUCLE_DE_CHECK, recopié : la reconnaissance, elle, ne
       l'est pas.
     ⑩ EFFET — Charge un module voisin la première fois.
@@ -922,15 +923,15 @@ def branche_de_jeu(nom):
     global _ALIMENTER
     if _ALIMENTER is None:
         import importlib.util
-        voisin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ALIMENTER_GITHUB.py")
-        sp = importlib.util.spec_from_file_location("alimenter_pour_le_perimetre", voisin)
+        voisin = os.path.join(os.path.dirname(os.path.abspath(__file__)), "CONTRATS_DES_FICHIERS.py")
+        sp = importlib.util.spec_from_file_location("contrats_pour_le_perimetre", voisin)
         module = importlib.util.module_from_spec(sp)
         sp.loader.exec_module(module)
         _ALIMENTER = module
     return _ALIMENTER.branche_de_jeu(nom)
 
 
-_ALIMENTER = None   # ALIMENTER_GITHUB, chargé à la première question de `branche_de_jeu`
+_ALIMENTER = None   # CONTRATS_DES_FICHIERS (nom gardé), chargé à la première question de `branche_de_jeu`
 
 
 def mesurer_circuits(racine, pub, delai):

@@ -151,34 +151,30 @@ MOTIF_PAR_DEFAUT = r"^travail-r505-[A-Za-z0-9._-]+$"   # consigne du 28-11-2026 
 # programmes/LANCER_UNE_STRATEGIE.py pousse « travail-jouer-<S>-<E>-tranches » depuis origin/main et y envoie lui-même
 # ses tranches ; tirée de main, elle hérite de la note echanges/A_RELIRE.md de main, et ce programme y ferait jouer les
 # codes de cette note, en prenant des places (risque §4.4 de la conception du 19-12-2026). Elles sont donc écartées.
-# Le motif exige le préfixe ET le suffixe : « travail-shb1-tranches » (une vraie version en attente, 12-12-2026) reste
+# La forme (motif) vit dans CONTRATS_DES_FICHIERS.MOTIF_DES_BRANCHES_DE_JEU depuis le 20-12-2026 ; elle exige le préfixe
+# ET le suffixe : « travail-shb1-tranches » (une vraie version en attente, 12-12-2026) reste
 # examinée ; « travail-tranches-grille » aussi.
-MOTIF_DES_BRANCHES_DE_JEU = re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")
+CONTRAT = _charger("contrats_pour_alimenter", os.path.join(ICI, "CONTRATS_DES_FICHIERS.py"))   # branche_de_jeu (R-708)
 
 
 def branche_de_jeu(nom):
     """Rend vrai si `nom` est une branche de jeu du lanceur, que ce programme n'examine jamais.
 
-    ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE envoie lui-même les tranches d'une stratégie.
-    ② CONTEXTE D'APPEL — `main`, pour chaque branche du dépôt privé ; chargée par son chemin et appelée, pour chaque
-      branche travail-*, par BOUCLE_DE_CHECK, ETAT_DES_TRAVAUX, RELEVER_LE_PERIMETRE et QUI_FAIT_QUOI (leur
-      `branche_de_jeu` ; RJ-4 du RELU Cowork du 20-12-2026) : la reconnaissance vit ici seulement (R-708).
-    ③ ENTRÉE — `nom` : le nom court de la branche. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
-      « travail-temoin-2 », « travail-shb1-tranches », « travail-tranches-grille » → faux.
+    ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE pose les données d'une stratégie jouée sur GitHub.
+    ② CONTEXTE D'APPEL — `codes_de_la_branche`, les lecteurs de branches de ce programme.
+    ③ ENTRÉE — `nom` : le nom court.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : un booléen.
-    [rend: 1]
-    ⑥ TRAITEMENT — MOTIF_DES_BRANCHES_DE_JEU.
+      [rend: 1]
+    ⑥ TRAITEMENT — CONTRATS_DES_FICHIERS.branche_de_jeu, la seule reconnaissance (depuis le 20-12-2026).
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Commentaire de MOTIF_DES_BRANCHES_DE_JEU.
-    ⑨ CE QUI CLOCHE — La forme du nom est recopiée de LANCER_UNE_STRATEGIE.BRANCHE_DE_JEU (non importé : ce programme
-      tourne dans le circuit public, où le lanceur et ses dépendances ne sont pas chargés) ; si elle change là-bas,
-      ce programme ferait de nouveau jouer la note héritée — l'épreuve E23 le montre.
+    ⑧ POURQUOI — Commentaire de MOTIF_DES_BRANCHES_DE_JEU dans CONTRATS_DES_FICHIERS.
+    ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
-    [sort: non]
+      [sort: non]
     """
-    return bool(MOTIF_DES_BRANCHES_DE_JEU.match(nom))
+    return CONTRAT.branche_de_jeu(nom)
 BRANCHE_DU_JOURNAL = "alimenter/journal"               # deux morceaux : jamais lue comme un résultat (*/<passage>/<code>)
 FICHIER_DU_JOURNAL = "JOURNAL_COURT.txt"
 LIGNES_GARDEES = 3000                                  # le journal court garde ses dernières lignes (≈ 10 jours)

@@ -991,13 +991,16 @@ def les_cas_github(prog, travail):
     base_k1 = git_local(clone, "rev-parse", "origin/main").strip()
     temoigner_tranche_0(journal_k)
     avancer_main(c, clone, "print('main a avancé')\n")
-    git_local(clone, "push", "-q", "origin", "--delete", branche)
+    # la suppression peut échouer si le premier passage n'a pas posé la branche (sous un sabotage, SG7c : passage
+    # 50582726113 du 20-12-2026, l'épreuve PLANTAIT au lieu de faire tomber le cas) : le cas tombe, l'épreuve continue
+    supprimee = subprocess.run(["git", "-C", clone, "push", "-q", "origin", "--delete", branche], capture_output=True,
+                               text=True, timeout=120).returncode == 0
     avant_k = open(journal_k, "rb").read()
     res_k2 = piloter(prog, travail, "poser", copie=c, clone=clone)
     restantes = git_local(clone, "ls-remote", "origin", "refs/heads/travail-jouer-*").strip()
     r.append(("G7k ancienne branche de jeu SUPPRIMÉE, base inscrite, témoin de tranche, main avancé → refus « deux "
               "codes », aucune branche au distant (B1, propriété)",
-              bool(res_k1.get("rendu")) and res_k1.get("base_inscrite") == base_k1 and len(base_k1) == 40 and
+              supprimee and bool(res_k1.get("rendu")) and res_k1.get("base_inscrite") == base_k1 and len(base_k1) == 40 and
               "mêlerait deux codes" in res_k2.get("refus", "") and "2-tranche-0" in res_k2.get("refus", "") and
               base_k1[:9] in res_k2.get("refus", "") and not restantes and open(journal_k, "rb").read() == avant_k,
               str(res_k2)[:220]))
