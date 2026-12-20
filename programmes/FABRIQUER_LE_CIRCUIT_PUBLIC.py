@@ -2801,6 +2801,36 @@ CIRCUITS_DU_GROUPE_LONG = (os.path.basename(CIRCUIT_SERIES), os.path.basename(CI
 TAILLE_DE_DEMANDE = 1000          # octets au plus
 
 
+def texte_de_la_demande(codes, pointe):
+    """Rend le texte d'une demande d'épreuves au relais, ou lève ValueError s'il dépasse TAILLE_DE_DEMANDE.
+
+    ① RÔLE — La SEULE fabrique du texte d'une demande, au même endroit que le relais qui le lit et sa borne.
+    ② CONTEXTE D'APPEL — LIVRER.deposer_la_demande et ENVOYER_LES_EPREUVES_SUR_GITHUB (par LIVRER.constantes_du_fabricant),
+      PUBLIER_LES_VERSIONS_EN_ATTENTE.publier_la_branche (fabricant de main chargé comme module).
+    ③ ENTRÉE — `codes` : liste de codes d'épreuves · `pointe` : le commit privé (40 caractères).
+    ④ CONDITIONS D'ENTRÉE — Codes et pointe en ASCII.
+    ⑤ SORTIE — UNE valeur : le texte « circuit=epreuve / epreuves=… / pointe=… », saut de ligne final compris.
+      [rend: 1]
+    ⑥ TRAITEMENT — Assemblage ; taille en octets ASCII, saut de ligne final compris (le relais mesure par
+      « git cat-file -s » : mesuré égal par le superviseur R-759 du 20-12-2026, 1 000 accepté, 1 001 refusé).
+    ⑦ UNITÉ — Octets.
+    ⑧ POURQUOI — Le 20-12-2026 à 04h00, une demande de 77 codes (plus de 1 000 octets) est partie ; le relais l'a
+      refusée et ENVOYER a écrit « ENVOYÉ ». Puis le superviseur (RUSTINE sur 3628ccc1d) : deux écrivains du même format
+      (LIVRER, PUBLIER), un seul gardé. Ici, une fabrique pour les deux, à côté de la borne (R-708).
+    ⑨ CE QUI CLOCHE — Les autres refus du relais (passage déjà en cours…) ne se voient qu'en lisant son verdict
+      (BACKLOG).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    texte = f"circuit=epreuve\nepreuves={','.join(codes)}\npointe={pointe}\n"
+    taille = len(texte.encode("ascii"))
+    if taille > TAILLE_DE_DEMANDE:
+        raise ValueError(f"demande de {taille} octets pour {len(codes)} code(s) : le relais refuse au-delà de "
+                         f"{TAILLE_DE_DEMANDE} — la découper en plusieurs envois")
+    return texte
+
+
 def _relais_par_serie(modele):
     """Rend `modele` répété pour chaque série de la table, %(c)s = le code, %(m)s = minuscules, %(M)s = majuscules,
     %(n)s et %(l)s = machines et lot par défaut, %(t)s = TOUTES.

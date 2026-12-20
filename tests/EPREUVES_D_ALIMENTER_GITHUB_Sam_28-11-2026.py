@@ -80,6 +80,12 @@ try:
                            for c, e in _t["epreuves_longues"].items() if e.get("tranches") for k in range(e["tranches"])]
 except Exception as e:
     EPREUVES_DU_CIRCUIT, TRANCHES_DU_CIRCUIT, ERREUR_DE_LA_TABLE = [], [], str(e)
+TAILLE_DE_DEMANDE = 1000
+def texte_de_la_demande(codes, pointe):   # comme le vrai (20-12-2026) : PUBLIER lui demande le texte et sa borne
+    t = "circuit=epreuve\nepreuves=" + ",".join(codes) + "\npointe=" + pointe + "\n"
+    if len(t.encode("ascii")) > TAILLE_DE_DEMANDE:
+        raise ValueError("demande de %d octets : le relais refuse au-delà de %d" % (len(t.encode("ascii")), TAILLE_DE_DEMANDE))
+    return t
 def main():
     prive, public = sys.argv[1], sys.argv[2]
     # les passages du banc tombent dans la même minute : le faux retire demandes/ de l'arbre (l'historique les garde)

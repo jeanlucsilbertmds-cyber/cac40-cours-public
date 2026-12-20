@@ -252,8 +252,12 @@ def envoyer_une_branche(racine, item, k):
             raise LIVRER.Arret(REFUSE, "code(s) absent(s) de la clé epreuves_longues de " + LIVRER.TABLE + " : "
                                + ", ".join(inconnus) + " — rien n'est publié")
         pointe = LIVRER.git(wt, "rev-parse", "HEAD").stdout.strip()
+        try:   # la taille AVANT la publication : un refus ne laisse rien au public (défaut 2.2, superviseur 20-12-2026)
+            k["texte_de_demande"](codes, pointe)
+        except ValueError as e:
+            raise LIVRER.Arret(REFUSE, f"{e} — rien n'est publié")
         public, _ = LIVRER.publier_au_public(wt, branche)
-        LIVRER.deposer_la_demande(public, branche, codes, pointe, k["nom_de_demande"])
+        LIVRER.deposer_la_demande(public, branche, codes, pointe, k["nom_de_demande"], k["texte_de_demande"])
         return branche, pointe, codes
     finally:
         if wt and jetable:

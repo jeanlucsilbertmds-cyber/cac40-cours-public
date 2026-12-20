@@ -997,17 +997,24 @@ def patch_id(racine, sha):
     ② CONTEXTE D'APPEL — `controle_c9`, pour les commits non cités.
     ③ ENTRÉE — `racine` · `sha`.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : le patch-id (texte), ou None (commit sans différence, ou git en échec).
+    ⑤ SORTIE — UNE valeur : le patch-id (texte), ou None (FUSION — commit à plus d'un parent —, commit sans
+      différence, ou git en échec).
       [rend: 1]
-    ⑥ TRAITEMENT — git show sha | git patch-id --stable.
+    ⑥ TRAITEMENT — Une fusion rend None sans calcul ; sinon git show sha | git patch-id --stable.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Consigne du 19-12-2026, C9 : « cité, ou couvert par un patch-id identique » ; la même méthode que la
-      PARTIE A de echanges/REPRISE.md (piège 2 : patch-id IDENTIQUE après un rebâti).
+      PARTIE A de echanges/REPRISE.md (piège 2 : patch-id IDENTIQUE après un rebâti). Pas de patch-id pour une
+      fusion : git patch-id ignore les morceaux d'un diff combiné (@@@) et ne hache que les en-têtes de fichier ; deux
+      fusions à conflit sur le même fichier avaient donc le même patch-id, et une fusion NON citée, qui ajoutait une
+      ligne jamais relue, passait au vert par celui d'une fusion citée (cassure 4.1 du superviseur R-759 du
+      20-12-2026, tour 4, piège T).
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Lit git.
     ⑪ TERMINAISON — Rend la main (borné à 120 s).
       [sort: non]
     """
+    if len(git_ok(racine, "rev-list", "--parents", "-n", "1", sha).split()) != 2:   # une fusion : jamais de patch-id
+        return None
     s = L.git(racine, "show", sha)
     p = subprocess.run(["git", "-C", racine, "patch-id", "--stable"], input=s.stdout, capture_output=True,
                        text=True, timeout=120)
@@ -1023,18 +1030,31 @@ def controle_c9(racine, d):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : les lignes de constat ; lève Rouge en nommant les commits non couverts.
       [rend: 1]
-    ⑥ TRAITEMENT — Commits = git log --format=%H base..pointe -- tests programmes. Rapports = fichiers
+    ⑥ TRAITEMENT — Commits = git log --full-history --format=%H base..pointe -- tests programmes (--full-history :
+      sans lui, git écarte une fusion identique à UN de ses parents sur ces dossiers — défaut 1.4 du superviseur
+      R-759 du 20-12-2026, piège N : une fusion qui reprend tout le lot et jette une garde de main n'était jamais vue). Rapports = fichiers
       echanges/RAPPORT_SUPERVISEUR_* à la pointe. Un commit est COUVERT si un rapport cite un préfixe (7 à 40
       caractères hexadécimaux) de son sha, ou si un commit cité a le même patch-id (git patch-id --stable).
+      UNE FUSION EST UN COMMIT COMME LES AUTRES : elle n'a pas de patch-id, elle doit donc être CITÉE par un rapport.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-759 : toute retouche d'épreuve ou de contrôle a un superviseur. Incidents : Cowork RC-1
-      (18-12-2026 à 21h58) et RD-1 (23h32) — du code livré sans superviseur sur son sha.
-    ⑨ CE QUI CLOCHE — Le rapport prouve qu'un superviseur a VU le sha, pas son verdict (DE FOND, RUSTINE…).
+      (18-12-2026 à 21h58) et RD-1 (23h32) — du code livré sans superviseur sur son sha. Les fusions : RK-2 du RELU
+      de Cowork du 20-12-2026 (04h12) — trois fusions vides (caf9096a8, a8af83168, 2288400ec) comptées comme code
+      sans rapport, car leur patch-id est None. Trois réparations qui ÉCARTAIENT les fusions « sans apport »
+      (--cc, puis --remerge-diff, puis --full-history) ont chacune laissé une porte : une fusion qui jette du code
+      relu, une fusion élaguée par git log, un renommage venu de l'extérieur qui porte une ligne jamais relue
+      (superviseurs R-759 du 20-12-2026, tours 1 à 3, rapports echanges/RAPPORT_SUPERVISEUR_C9_ET_TAILLE_*). Verdict
+      du tour 3 suivi : ARRÊTER ET SIMPLIFIER — aucune fusion n'est écartée ; chacune se fait citer (coût mesuré sur
+      cette livraison : 4 fusions).
+    ⑨ CE QUI CLOCHE — Le rapport prouve qu'un superviseur a VU le sha, pas son verdict (DE FOND, RUSTINE…). Une
+      fusion automatique PROPRE peut réunir deux côtés relus chacun en un ensemble cassé (défaut 1.5 du superviseur :
+      un côté importe un nom que l'autre renomme) : C9 ne le voit pas, seules les épreuves jouées à la pointe le
+      rattrapent.
     ⑩ EFFET — Lit git.
     ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]
     """
-    commits = git_ok(racine, "log", "--format=%H", f"{d['base']}..{d['pointe']}", "--",
+    commits = git_ok(racine, "log", "--full-history", "--format=%H", f"{d['base']}..{d['pointe']}", "--",
                      *DOSSIERS_DES_COMMITS_DE_CODE).split()
     if not commits:
         return ["aucun commit de code (tests, programmes) dans la livraison"]

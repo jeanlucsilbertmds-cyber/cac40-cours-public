@@ -167,7 +167,8 @@ def reponses_calmes(branche="travail-x", vivants=(), jobs=None, crons=("0 21 * *
 
 def monde(tmp, codes_note=("CodeA", "CodeB"), resultats=None, note_extra="", fichier_change="programmes/OUTIL.py",
           contenu_change="# version 2\n", rapports=None, refs_locales=(), table_extra=None, sans_commit_code=False,
-          apres=None, relu=True, note_apres_relu=None, refspec_etroit=False, refs_effacees=(), bruts=None):
+          apres=None, relu=True, note_apres_relu=None, refspec_etroit=False, refs_effacees=(), bruts=None,
+          fusion=None, cite_fusion=False):
     """Fabriquer un distant nu, une branche travail-x, ses résultats et un clone.
 
     ① RÔLE — Fabriquer un distant nu, une branche travail-x, ses résultats et un clone.
@@ -180,7 +181,11 @@ def monde(tmp, codes_note=("CodeA", "CodeB"), resultats=None, note_extra="", fic
       vrai par défaut depuis le 20-12-2026 : C2 appelle INSTALLER.juger_le_relu), `note_apres_relu` (la note réécrite
       APRÈS la relecture), `refspec_etroit` (le refspec du clone de /tmp/lot-controles), `refs_effacees` (références
       de résultats effacées du clone, le geste que C5 prescrit), `bruts` ({(passage, code): texte} : le RESULTAT.json
-      de ce résultat écrit tel quel au lieu du JSON fabriqué — un fichier illisible, N1 et N2 du 20-12-2026).
+      de ce résultat écrit tel quel au lieu du JSON fabriqué — un fichier illisible, N1 et N2 du 20-12-2026),
+      `fusion` (None : le commit de code est posé sur travail-x ; « vide » : il est posé sur une branche lot, puis
+      fusionné dans travail-x par une fusion qui n'écrit rien ; « reprend-le-lot » : main reçoit une garde après le départ du lot, la fusion reprend programmes/ et tests/ du
+      lot et jette la garde — identique au lot sur ces dossiers, git log l'élaguait : défaut 1.4, piège N).
+      `cite_fusion` : le rapport cite aussi le sha de la fusion (une fusion doit être citée, tour 3 du superviseur).
     ④ CONDITIONS D'ENTRÉE — git installé.
     ⑤ SORTIE — DEUX valeurs : le clone, la pointe de la branche.
     ⑥ TRAITEMENT — main (fabricant et jeton copiés, table, épreuves, donnees/), branche (code, note, rapports), une branche orpheline par résultat, clone, fetch des références demandées.
@@ -213,17 +218,49 @@ def monde(tmp, codes_note=("CodeA", "CodeB"), resultats=None, note_extra="", fic
     g(w, "remote", "add", "origin", origine)
     g(w, "push", "-q", "origin", "main")
     g(w, "checkout", "-q", "-b", "travail-x")
-    code_commit = ""
+    code_commit = avance_commit = fusion_commit = ""
     if not sans_commit_code:
+        if fusion:   # le code naît sur une branche lot, puis une fusion l'amène (la livraison du 20-12-2026)
+            g(w, "checkout", "-q", "-b", "lot", "main")
+        if fusion == "reprend-le-lot":   # piège N (1.4) : main reçoit une garde APRÈS le départ du lot
+            g(w, "checkout", "-q", "main")
+            ecrire(w, "programmes/AIDE.py", "import OUTIL  # garde de main\n")
+            g(w, "add", "-A")
+            g(w, "commit", "-q", "-m", "main : garde")
+            g(w, "push", "-q", "origin", "main")
+            g(w, "checkout", "-q", "-B", "travail-x", "main")
+            g(w, "checkout", "-q", "lot")
         ecrire(w, fichier_change, contenu_change)
+        if fusion and fusion != "reprend-le-lot":   # le lot touche DEUX fichiers (la fusion diffère de ses deux parents)
+            ecrire(w, "programmes/AIDE.py", "import OUTIL  # lot\n")
         g(w, "add", "-A")
         g(w, "commit", "-q", "-m", "code")
         code_commit = g(w, "rev-parse", "HEAD")
+        if fusion == "reprend-le-lot":   # la fusion prend programmes/ et tests/ du lot : la garde de main est jetée
+            g(w, "checkout", "-q", "travail-x")
+            g(w, "merge", "-q", "--no-ff", "--no-commit", "lot")
+            g(w, "checkout", "lot", "--", "programmes", "tests")
+            g(w, "commit", "-q", "-m", "fusion qui reprend le lot")
+            fusion_commit = g(w, "rev-parse", "HEAD")
+        elif fusion:
+            g(w, "checkout", "-q", "travail-x")
+            # travail-x avance AUSSI dans le code : la fusion diffère alors de ses deux parents sur programmes/ et
+            # tests/, et git log -- tests programmes la montre (sinon git l'élague, et l'épreuve ne mesurerait rien)
+            ecrire(w, "tests/EPREUVE_B.py", "print('B2')\n")
+            g(w, "add", "-A")
+            g(w, "commit", "-q", "-m", "travail-x avance")
+            avance_commit = g(w, "rev-parse", "HEAD")
+            g(w, "merge", "-q", "--no-ff", "--no-commit", "lot")
+            g(w, "commit", "-q", "-m", "fusion")
+            fusion_commit = g(w, "rev-parse", "HEAD")
     note = "# Note\n\n## A JOUER SUR GITHUB\n" + "".join(f"- `{c}`\n" for c in codes_note) + "\n## Suite\n" + note_extra
     ecrire(w, "echanges/A_RELIRE.md", note)
-    rapports = {"RAPPORT_SUPERVISEUR_X.md": "superviseur R-759 : DE FOND sur {CODE}\n"} if rapports is None else rapports
+    if rapports is None:
+        rapports = {"RAPPORT_SUPERVISEUR_X.md": "superviseur R-759 : DE FOND sur {CODE}" + (" et {AVANCE}" if fusion else "")
+                    + (" et {FUSION}" if cite_fusion else "") + "\n"}
     for nom, texte in rapports.items():
-        ecrire(w, f"echanges/{nom}", texte.replace("{CODE}", code_commit))
+        ecrire(w, f"echanges/{nom}", texte.replace("{CODE}", code_commit).replace("{AVANCE}", avance_commit)
+                                                .replace("{FUSION}", fusion_commit))
     g(w, "add", "-A")
     g(w, "commit", "-q", "-m", "note")
     pointe = g(w, "rev-parse", "HEAD")
@@ -427,6 +464,68 @@ def jouer_controle(m, nom, clone, branche="travail-x", maintenant=None, fenetre=
          "C12": (m.controle_c12, ())}[nom]
     _, s, t = m.jouer(nom, f[0], clone, d, *f[1])
     return s, t
+
+
+def deux_fusions_meme_fichier():
+    """C9 — une fusion non citée ne se couvre pas par le patch-id d'une autre fusion citée (cassure 4.1, tour 4).
+
+    ① RÔLE — Garder « pas de patch-id pour une fusion » (patch_id).
+    ② CONTEXTE D'APPEL — `main`.
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — git installé.
+    ⑤ SORTIE — Rien ; lignes OK / ÉCHEC par `dire`.
+      [rend: rien]
+    ⑥ TRAITEMENT — Un dépôt jetable : deux fusions À CONFLIT sur programmes/L.py ; la seconde ajoute une ligne. Un
+      rapport cite tous les commits sauf la seconde fusion. controle_c9 doit rendre ROUGE en la nommant ; sous le
+      sabotage qui rend le patch-id aux fusions, il rend VERT (le sabotage mord).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Piège T du superviseur R-759 du 20-12-2026, tour 4 : « pid b5359c06f: eecc1baba9a61b4e / pid
+      1f2344055: eecc1baba9a61b4e », C9 vert sur une fusion non citée.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Dossier temporaire effacé.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    t = tempfile.mkdtemp(prefix="epreuve_C9_pid_")
+    try:
+        w = os.path.join(t, "w")
+        subprocess.run(["git", "init", "-q", "-b", "main", w], check=True)
+        for k, v in (("user.email", "e@x"), ("user.name", "épreuve")):
+            g(w, "config", k, v)
+        ecrire(w, "programmes/L.py", "x = 0\n")
+        g(w, "add", "-A"); g(w, "commit", "-q", "-m", "base")
+        base = g(w, "rev-parse", "HEAD")
+        cites = []
+
+        def fusion_a_conflit(nom, ajout):
+            """Deux côtés changent la même ligne ; la fusion tranche (et ajoute `ajout`). Rend le sha de la fusion."""
+            g(w, "checkout", "-q", "-b", nom + "a"); ecrire(w, "programmes/L.py", f"x = '{nom}a'\n")
+            g(w, "commit", "-qam", nom + "a"); cites.append(g(w, "rev-parse", "HEAD"))
+            g(w, "checkout", "-q", "main"); ecrire(w, "programmes/L.py", f"x = '{nom}b'\n")
+            g(w, "commit", "-qam", nom + "b"); cites.append(g(w, "rev-parse", "HEAD"))
+            subprocess.run(["git", "-C", w, "merge", "-q", "--no-commit", nom + "a"], capture_output=True)
+            ecrire(w, "programmes/L.py", f"x = '{nom}c'\n" + ajout)
+            g(w, "add", "-A"); g(w, "commit", "-q", "-m", "fusion " + nom)
+            return g(w, "rev-parse", "HEAD")
+        m1 = fusion_a_conflit("m1", "")
+        m2 = fusion_a_conflit("m2", "import os  # jamais relu\n")
+        ecrire(w, "echanges/RAPPORT_SUPERVISEUR_X.md", "DE FOND sur " + " ".join(cites + [m1]) + "\n")
+        g(w, "add", "-A"); g(w, "commit", "-q", "-m", "rapport")
+        d = {"base": base, "pointe": g(w, "rev-parse", "HEAD")}
+        for nom, prog, attendu in (("rouge", charger(), "ROUGE"),
+                                   ("sabotage mord", charger([('    if len(git_ok(racine, "rev-list", "--parents", "-n", "1", sha).split()) != 2:',
+                                                               '    if False:')]), "VERT")):
+            try:
+                t_ = prog.controle_c9(w, d)
+                rendu = "VERT"
+            except prog.Rouge as e:
+                rendu, t_ = "ROUGE", str(e)
+            dire(f"C9-deux-fusions {nom}", rendu == attendu and (attendu == "VERT" or m2[:9] in str(t_)),
+                 f"attendu {attendu}, rendu {rendu} : {t_}")
+    except Exception as e:  # noqa: BLE001
+        dire("C9-deux-fusions", False, f"{type(e).__name__} {e}")
+    finally:
+        shutil.rmtree(t, ignore_errors=True)
 
 
 def epreuve(nom_ctl, vert, rouge, sabotage, sabot_sur="rouge", **options):
@@ -834,6 +933,17 @@ def main():
     epreuve("C9", avec(lambda t: monde(t)),
             avec(lambda t: monde(t, rapports={"RAPPORT_SUPERVISEUR_X.md": "superviseur sans sha\n"})),
             [("    if nus:\n        raise Rouge", "    if False:\n        raise Rouge")])
+    # C9 — fusions (RK-2 du RELU de Cowork, puis ARRÊTER ET SIMPLIFIER du superviseur R-759 du 20-12-2026, tour 3) :
+    # une fusion est un commit comme les autres, elle doit être CITÉE ; aucune n'est écartée.
+    epreuve("C9-fusion-citee", avec(lambda t: monde(t, fusion="vide", cite_fusion=True)),
+            avec(lambda t: monde(t, fusion="vide")),
+            [("    nus = [c for c in nus if patch_id(racine, c) not in ids_cites]",
+              "    nus = [c for c in nus if patch_id(racine, c) not in ids_cites and patch_id(racine, c) is not None]")])
+    deux_fusions_meme_fichier()
+    # C9 — une fusion identique au lot qui jette une garde de main (défaut 1.4) : sans --full-history, git log l'élague
+    epreuve("C9-fusion-elaguee", avec(lambda t: monde(t, fusion="reprend-le-lot", cite_fusion=True)),
+            avec(lambda t: monde(t, fusion="reprend-le-lot")),
+            [('"log", "--full-history", "--format=%H"', '"log", "--format=%H"')])
     # Ligne de commande : code 3 (rouge), 2 (appel mal formé), 4 (gh absent → impossible), lignes GESTE DU CHAT
     tmp = tempfile.mkdtemp(prefix="epreuve_cli_")
     try:
