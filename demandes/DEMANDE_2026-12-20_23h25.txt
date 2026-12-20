@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Lanceur,ExamenFinal,J1prepAuto,EnvoiEpreuves,LivrerSabotsT0,LivrerSabotsT1,LivrerSabotsT2,LivrerSabotsT3,LivrerSabotsT4,LivrerSabotsT5,LivrerSabotsT6,LivrerSabotsT7,LivrerSabotsT8,LivrerSabotsT9,LivrerSabotsT10,LivrerSabotsT11,CircuitPublic,EssaisRessemblance
+pointe=8b4f402a846ac0ccf48104543e3d3f0851c79ab4
