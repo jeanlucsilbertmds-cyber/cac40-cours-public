@@ -105,6 +105,16 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
 SID, ESSAI, N = "FAUX-LANCEUR-V1", "E01", 3
 CH = "CHAINE_%s_%s" % (SID, ESSAI)
 LANCEUR = "LANCER_UNE_STRATEGIE.py"
@@ -271,7 +281,7 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
                        ("MODULE_FAUX_NEUF.py", MODULE_NEUF)):
         with open(os.path.join(dossier, "programmes", nom), "w", encoding="utf-8") as fh:
             fh.write(texte)
-    with open(os.path.join(dossier, "donnees", "cac40_strategies.csv"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(dossier, *REGISTRE_DES_STRATEGIES.split("/")), "w", encoding="utf-8") as fh:
         fh.write("id,tp,sl,horizon,univers,etat_vie,statut,origine,module_signal\n")
         fh.write("C5E10-QA-V1,4,2,10,CAC40,LABO,fiche factice,,programmes/MODULE_FAUX_C5.py\n")
         fh.write("%s,4,2,10,CAC40,LABO,fiche factice de l'épreuve,,%s\n" % (SID, module))
@@ -432,7 +442,7 @@ def les_cas(prog, travail):
     r = []
     # C1 — passage complet ⓪→④, deux versions jugées, registre augmenté, état complet, aucune déclaration (famille neuve).
     a = fabriquer(os.path.join(travail, "c1"))
-    reg = sha(os.path.join(a, "donnees", "cac40_strategies.csv"))
+    reg = sha(os.path.join(a, *REGISTRE_DES_STRATEGIES.split("/")))
     code, out = lancer(prog, a, "--tranches=%d" % N)
     e, j = etat(a), journal(a)
     # « 0-cours-de-la-chaine » : les cours fixés à ⓪ par l'enchaîneur (A-1076, lot L1 du 27-11-2026)
@@ -440,7 +450,7 @@ def les_cas(prog, travail):
                "3-trier"} | {"2-tranche-%d" % k for k in range(N)}
     juges = {"4-juger-%s-%s-%04d" % (SID, ESSAI, i) for i in (7, 6)}   # la doublure de TRIER garde les 2 meilleures
     ok = code == 0 and FIN in out and e.get("statut") == "TERMINÉ" and e.get("message", "").startswith(FIN) \
-        and j == attendu | juges and sha(os.path.join(a, "donnees", "cac40_strategies.csv")) != reg \
+        and j == attendu | juges and sha(os.path.join(a, *REGISTRE_DES_STRATEGIES.split("/"))) != reg \
         and len(e.get("etapes", [])) == N + 6 \
         and e.get("ou_jouer", {}).get("ou") == "local" and "exception" in e.get("ou_jouer", {}).get("raison", "")
     r.append(("C1 passage complet ⓪→④, deux versions jugées", ok, "code %d, %d étapes, témoins %d" %
@@ -556,7 +566,7 @@ def les_cas(prog, travail):
     # fiche déjà vue retirée du registre de la copie, la famille C5 est TOUJOURS vue (référence figée au contrat) :
     # refus avant ⓪. Sous l'ancien code (référence lue au registre), ce cas passait (code 0).
     q = fabriquer(os.path.join(travail, "c13"), module="programmes/MODULE_FAUX_C5.py")
-    reg = os.path.join(q, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/"))
     lignes = open(reg, encoding="utf-8").read().splitlines()
     open(reg, "w", encoding="utf-8").write("\n".join(l for l in lignes if not l.startswith("C5E10-QA-V1,")) + "\n")
     code, out = lancer(prog, q, "--tranches=%d" % N)
@@ -565,7 +575,7 @@ def les_cas(prog, travail):
     # C13b — le cas X3 du RELU Cowork de 15h03 : une ligne C5E10-QA-V1 AJOUTÉE sur le module neuf (la dernière ligne
     # faisait foi) ; refus avant ⓪ quand même.
     q = fabriquer(os.path.join(travail, "c13b"), module="programmes/MODULE_FAUX_C5.py")
-    with open(os.path.join(q, "donnees", "cac40_strategies.csv"), "a", encoding="utf-8") as fh:
+    with open(os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/")), "a", encoding="utf-8") as fh:
         fh.write("C5E10-QA-V1,4,2,10,CAC40,LABO,ligne ajoutée (X3),,programmes/MODULE_FAUX_NEUF.py\n")
     code, out = lancer(prog, q, "--tranches=%d" % N)
     r.append(("C13b ligne C5E10-QA-V1 ajoutée sur un autre module : C5 refusée avant ⓪ (L-11 fermé)",
@@ -590,7 +600,7 @@ def les_cas(prog, travail):
     neuf = motifs_de_la_porte(prog, q, version, "programmes/MODULE_FAUX_NEUF.py")
     r.append(("C15c module de la fiche jugée sur C5 (Q4) : refus ; sur un module neuf : rien", codes == [0] * 5 and
               "REFUS ④" in sans and neuf.strip() == "[]", "codes %s, porte %s" % (codes, sans.strip()[:60])))
-    with open(os.path.join(q, "donnees", "cac40_strategies.csv"), "a", encoding="utf-8") as fh:
+    with open(os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/")), "a", encoding="utf-8") as fh:
         fh.write("%s,4,2,10,CAC40,LABO,version sur le module C5 (L-6),,programmes/MODULE_FAUX_C5.py\n" % version)
     porte = motifs_de_la_porte(prog, q, version)
     r.append(("C15 version visée sur le module C5 (L-6) : refus", "REFUS ④" in porte, porte.strip()[:80]))
@@ -638,7 +648,7 @@ def les_cas(prog, travail):
     # C20 — N-4 (M3) : la version visée EST la fiche déjà vue, absente du registre de la copie : « c'est la fiche
     # elle-même » — la seule branche qui la voit, puisque l'absente du registre n'est pas comparée (⑨ ④ de la garde).
     q = fabriquer(os.path.join(travail, "c20"))
-    reg = os.path.join(q, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/"))
     lignes = open(reg, encoding="utf-8").read().splitlines()
     open(reg, "w", encoding="utf-8").write("\n".join(l for l in lignes if not l.startswith("C5E10-QA-V1,")) + "\n")
     out = famille_directe(prog, q, "C5E10-QA-V1")

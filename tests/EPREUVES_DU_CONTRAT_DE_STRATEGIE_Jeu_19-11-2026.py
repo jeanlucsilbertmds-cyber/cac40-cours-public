@@ -68,6 +68,16 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
 PREP = "programmes/PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES.py"
 CONTRATS = "programmes/CONTRATS_DES_FICHIERS.py"
 COMPLETES = ["IND-001-RETEST", "C5E10-QA-V1", "C5E10-OBS-V1", "C5-EI-PARAMS"]   # mesurées le 19-11-2026
@@ -734,7 +744,7 @@ def copier(source, travail):
         ⑩ EFFET — Ajoute une ligne au registre de la copie.
         ⑪ TERMINAISON — Rend la main ; lève AssertionError si `ident` est absent. [sort: non]
         """
-        reg = os.path.join(racine, "donnees", "cac40_strategies.csv")
+        reg = os.path.join(racine, *REGISTRE_DES_STRATEGIES.split("/"))
         texte = open(reg, encoding="utf-8").read()
         entete = next(l for l in texte.split("\n") if l.startswith("id,") or ",univers," in l)
         trouvees = [r for r in csv.DictReader(texte.split("\n")[texte.split("\n").index(entete):])

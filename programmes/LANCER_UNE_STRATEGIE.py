@@ -1587,8 +1587,9 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
         if m:
             ecrire_l_etat(ch, etat, "ATTEND JEAN-LUC", ARRET_REGLAGES + " — " + " · ".join(m))
             print("%s — rien n'est lancé :\n  %s\n  proposition des réglages : python3 -B programmes/PREPARER_LES_"
-                  "VARIABLES_DE_DECLINAISON_DES_STRATEGIES.py donnees/cac40_strategies.csv %s donnees/combinatoires/"
-                  "VOISINAGE.csv %s donnees/combinatoires" % (ARRET_REGLAGES, "\n  ".join(m), sid, essai))
+                  "VARIABLES_DE_DECLINAISON_DES_STRATEGIES.py %s %s donnees/combinatoires/"
+                  "VOISINAGE.csv %s donnees/combinatoires" % (ARRET_REGLAGES, "\n  ".join(m),
+                                                               C.REGISTRE_DES_STRATEGIES, sid, essai))
             return CODE_REGLAGES
     # LES COURS DE LA CHAÎNE (A-1076) : après ⓪, le journal fait foi ; une option qui le contredit est refusée.
     if E.FAITE["preparer"] in t:

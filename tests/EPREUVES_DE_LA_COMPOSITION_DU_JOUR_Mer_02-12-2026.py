@@ -41,6 +41,17 @@ import subprocess
 import sys
 import tempfile
 
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
+
 JUGE = os.path.join("programmes", "JUGE_DES_STRATEGIES.py")
 FICHE = "IND-001-RETEST"
 REGARD = ("2000-01-03", "2023-12-29")
@@ -97,7 +108,7 @@ def preparer(racine, dossier, sabotage):
         if os.path.isdir(os.path.join(racine, d)):
             os.makedirs(os.path.join(dossier, d))
             for e in os.listdir(os.path.join(racine, d)):
-                if d == "donnees" and e == "cac40_strategies.csv":
+                if d + "/" + e == REGISTRE_DES_STRATEGIES:
                     shutil.copyfile(os.path.join(racine, d, e), os.path.join(dossier, d, e))
                 else:
                     os.symlink(os.path.join(racine, d, e), os.path.join(dossier, d, e))
@@ -436,7 +447,7 @@ def cas(dossier):
         ⑪ TERMINAISON — Rend la main ou lève ; aucun appel ne peut ne pas revenir.
           [sort: non]
         """
-        reg = os.path.join(dossier, "donnees", "cac40_strategies.csv")
+        reg = os.path.join(dossier, *REGISTRE_DES_STRATEGIES.split("/"))
         with open(reg, encoding="utf-8", newline="") as h:
             texte = h.read()
         entete = [l for l in texte.splitlines() if l.startswith("#")]

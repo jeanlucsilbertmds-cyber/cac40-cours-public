@@ -643,8 +643,9 @@ def empreinte_d_une_fiche(ligne):
     """Rend l'empreinte d'une ligne du registre des stratégies sur les cases qui font le rejeu d'une correction.
 
     ① RÔLE — Désigner une fiche par une propriété STABLE, son contenu utile, et non par sa place au registre.
-    ② CONTEXTE D'APPEL — `fiche_de_la_decision` de `programmes/CORRIGER_LES_COMPTES_UN_JETON.py` ; l'épreuve
-      `tests/EPREUVES_DE_LA_CORRECTION_UN_JETON_Mer_18-11-2026.py`.
+    ② CONTEXTE D'APPEL — `ligne_du_registre_par_empreinte`, ici, pour `fiche_de_la_decision` de
+      `programmes/CORRIGER_LES_COMPTES_UN_JETON.py` (depuis le 21-12-2026 ; avant, `fiche_de_la_decision`
+      l'appelait elle-même) ; l'épreuve `tests/EPREUVES_DE_LA_CORRECTION_UN_JETON_Mer_18-11-2026.py`.
     ③ ENTRÉE — `ligne` : un dictionnaire {colonne : texte}, une ligne du registre.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : seize caractères hexadécimaux, le début du SHA-256 des cases
@@ -3794,7 +3795,8 @@ def lignes_du_registre(chemin):
       (aujourd'hui : `tests/EPREUVES_DE_LA_LECTURE_DE_LA_FICHE_Sam_31-10-2026.py`, qui éprouve la première ligne de
       `C5-EI-PARAMS`, gardée telle quelle ; `tests/EPREUVES_DES_COMPTABILITES_Dim_27-09-2026.py`, qui réécrit le
       registre de sa copie ; `tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py`) ; et
-      `lignes_du_registre_pour_compter_k`, ici, pour le compte de k du juge. AUCUN fichier de
+      `lignes_du_registre_pour_compter_k`, ici, pour le compte de k du juge ; et `ligne_du_registre_par_empreinte`,
+      ici, pour le rejeu des corrections un jeton (21-12-2026). AUCUN fichier de
       `programmes/` autre que ce contrat ne l'appelle : un programme qui lirait toutes les lignes jugerait une ligne
       que n°83 a remplacée (superviseur R-759 du 05-11-2026 à 09h05, propriété P1). Le cas G4 de
       `tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py` le garde.
@@ -3851,6 +3853,46 @@ def lignes_du_registre_pour_compter_k(octets):
         with open(chemin, "wb") as f:
             f.write(octets)
         return lignes_du_registre(chemin)
+
+
+def ligne_du_registre_par_empreinte(chemin, strategie, empreinte):
+    """Rend la ligne du registre des stratégies d'une stratégie qui porte une empreinte, même remplacée depuis.
+
+    ① RÔLE — La lecture de l'historique dont a besoin le rejeu d'une correction des comptes un jeton : retrouver la
+      fiche DU SOIR DU SIGNAL par son contenu (`empreinte_d_une_fiche`), et non par sa place, même si une ligne
+      ajoutée plus bas l'a remplacée depuis. Elle vit ici, au contrat, parce que la lecture de l'historique est
+      réservée au contrat (superviseur R-759 du 05-11-2026 à 09h05, propriété P1, gardée par G4 de
+      `tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py`).
+    ② CONTEXTE D'APPEL — `fiche_de_la_decision` de `programmes/CORRIGER_LES_COMPTES_UN_JETON.py`, une fois par
+      décision rejouée.
+    ③ ENTRÉE — `chemin` : le chemin du fichier du registre (REGISTRE_DES_STRATEGIES sous une racine) · `strategie` :
+      l'identifiant, exemple « C5E10-OBS-V1 » · `empreinte` : seize caractères hexadécimaux, exemple réel
+      « ab897d8a05c3073d » (la ligne C5E10-OBS-V1 du 20-10-2026, voir `empreinte_d_une_fiche`, ⑤).
+    ④ CONDITIONS D'ENTRÉE — Celles de `lignes_du_registre`.
+    ⑤ SORTIE — UNE valeur : la DERNIÈRE ligne (dictionnaire {colonne : texte}) dont l'identifiant est `strategie` et
+      l'empreinte est `empreinte` ; None si aucune. Plusieurs lignes de même empreinte sont égales sur toutes les
+      cases de l'empreinte, celles qui font le rejeu.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire toutes les lignes par `lignes_du_registre` (la seule lecture du fichier, R-708) · ② garder
+      celles dont la case `id` (vide si absente) égale `strategie` et dont `empreinte_d_une_fiche` égale `empreinte` ·
+      ③ rendre la dernière, ou None.
+    ⑦ UNITÉ — Une ligne du fichier.
+    ⑧ POURQUOI — Depuis ae65aad033 (20-11-2026), `fiche_de_la_decision` appelait `lignes_du_registre` elle-même, et
+      G4 rougissait (vrai écart à P1, mesuré le 21-12-2026 : /home/claude/diag_rouges/RAPPORT.md). Réparé le
+      21-12-2026 (décision de Jean-Luc du 21-12-2026 à 09h03, « réparation ensuite ») : la lecture de l'historique se
+      déplace ici, ce qu'en fait le rejeu reste à CORRIGER_LES_COMPTES_UN_JETON, inchangé — le même geste que
+      `lignes_du_registre_pour_compter_k` pour le compte de k.
+    ⑨ CE QUI CLOCHE — Rien n'empêche un programme d'appeler cette fonction pour JUGER une ligne remplacée : son nom dit
+      à quoi elle sert, aucun contrôle ne le garde (G4 ne voit que `lignes_du_registre`). Une ligne RÉÉCRITE sur place
+      dans une case de l'empreinte n'est plus trouvée (None) : voir `empreinte_d_une_fiche`, ⑨.
+    ⑩ EFFET — Lit le fichier.
+    ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError si le fichier manque. Un de mes appels peut-il ne pas
+      revenir ? Non.
+      [sort: non]
+    """
+    bonnes = [l for l in lignes_du_registre(chemin)
+              if (l.get("id") or "") == strategie and empreinte_d_une_fiche(l) == empreinte]
+    return bonnes[-1] if bonnes else None
 
 
 def fiches_du_registre(chemin):

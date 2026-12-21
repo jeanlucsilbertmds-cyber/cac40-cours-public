@@ -168,8 +168,12 @@ def fiche_de_la_decision(racine, decision):
     ⑤ SORTIE — UNE valeur : la ligne (dictionnaire) ; s'il y en a plusieurs de même empreinte, la dernière — elles
       sont égales sur toutes les cases qui font le rejeu.
       [rend: 1]
-    ⑥ TRAITEMENT — Lire TOUTES les lignes du registre (`lignes_du_registre`, pas `fiches_du_registre`, qui ne garde
-      que la dernière) ; garder celles de la stratégie dont `empreinte_d_une_fiche` égale l'empreinte déclarée.
+    ⑥ TRAITEMENT — Demander au contrat la dernière ligne de la stratégie dont `empreinte_d_une_fiche` égale
+      l'empreinte déclarée, parmi TOUTES les lignes du registre (`C.ligne_du_registre_par_empreinte`, pas
+      `fiches_du_registre`, qui ne garde que la dernière ligne de chaque fiche). Depuis le 21-12-2026, cette lecture
+      de l'historique vit au contrat : elle lui est réservée (propriété P1, gardée par G4 de
+      tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, qui rougissait depuis le 21-11-2026 parce
+      qu'elle se faisait ici).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — F3 de la relecture de Cowork du 19-11-2026 (RELU 21ff6013, A-924) : le rejeu prenait la DERNIÈRE
       ligne de C5E10-OBS-V1 ; le jour où Jean-Luc ajoute une ligne à cette fiche (univers, seuils), l'épreuve aurait
@@ -178,23 +182,24 @@ def fiche_de_la_decision(racine, decision):
     ⑨ CE QUI CLOCHE — Une ligne RÉÉCRITE sur place dans une case de l'empreinte fait perdre la fiche : le calcul
       s'arrête (CalculImpossible), il ne se trompe pas. Les autres entrées du rejeu restent celles d'AUJOURD'HUI :
       les cours du fichier maître, le barème des frais, le calendrier, le référentiel des valeurs ; une révision de
-      l'une d'elles ferait encore diverger le rejeu (à consigner au BACKLOG).
+      l'une d'elles ferait encore diverger le rejeu (à consigner au BACKLOG). Le `try` couvre aussi la lecture des
+      cases de la décision : une décision mal formée (KeyError) sort en « registre des stratégies illisible », une
+      étiquette fausse, mais le code de sortie reste non nul (superviseur R-759 du 21-12-2026).
     ⑩ EFFET — Lit le registre.
     ⑪ TERMINAISON — Rend la main ; lève `CalculImpossible` si aucune ligne ne porte l'empreinte, ou si le registre ne
       se lit pas.
       [sort: non]
     """
     try:
-        lignes = C.lignes_du_registre(os.path.join(racine, C.REGISTRE_DES_STRATEGIES))
+        ligne = C.ligne_du_registre_par_empreinte(os.path.join(racine, C.REGISTRE_DES_STRATEGIES),
+                                                  decision["strategie"], decision["empreinte_de_la_fiche"])
     except Exception as e:  # registre absent ou illisible : pas de calcul (R-734)
         raise CalculImpossible("registre des stratégies illisible : %s : %s" % (type(e).__name__, e))
-    bonnes = [l for l in lignes if (l.get("id") or "") == decision["strategie"]
-              and C.empreinte_d_une_fiche(l) == decision["empreinte_de_la_fiche"]]
-    if not bonnes:
+    if ligne is None:
         raise CalculImpossible("aucune ligne %s du registre ne porte l'empreinte %s déclarée par la décision %s "
                                "(cases %s)" % (decision["strategie"], decision["empreinte_de_la_fiche"],
                                                decision["action"], ", ".join(C.CASES_DE_L_EMPREINTE_D_UNE_FICHE)))
-    return bonnes[-1]
+    return ligne
 
 
 def rejouer_la_decision(racine, decision):
