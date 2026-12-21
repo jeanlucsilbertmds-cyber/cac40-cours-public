@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=StochRemontee,LargeurCircuits,Carte,RegistreStrategies,EssaisRessemblance,ArriveeSignaux,Bloc5A,Comptabilites,LectureFiche,EssaiSansRegard,BaremeFrais,SoirSansLigne,RepetitionGenerale
+pointe=5afed7fa2a1ffd1a25ddc8288f25fec48cfb131e
