@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=PlaceboT2,PlaceboT3,PlaceboT4,PlaceboT5,PlaceboT6,PlaceboT7,PlaceboT8,PlaceboT9,UniversVingtAns,AncreC5,ChaineC5,ChaineC5Sabot,Enchainer,EnvoiEpreuves,QuandJouerSabT0,QuandJouerSabT1,QuandJouerSabT2,QuandJouerSabT3,QuandJouerSabT4,QuandJouerSabT5,QuandJouerSabT6,QuandJouerSabT7,Alimenter,AlimenterSabots,Moulinette,MoulinetteSabot,StochRemontee,TemoinC5E10,Tri,TriNomInstable,VenteReglable,VenteReglableSabot,Carte,BancT0,BancT1,BancT2,BancT3,Banc2T0,Banc2T1,Banc2T2,Banc2T3,PorteEntree
+pointe=4a00359dde39bd79a97201109157f6df7f28d31b
