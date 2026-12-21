@@ -606,6 +606,14 @@
    ],
    "pourquoi": "654 s, la plus longue des 3 dernières nuits de certification sur GitHub, avec la mesure de couverture (etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/preuves/V7_GHUB/gain_parallele_et_decoupage.log, 15-11-2026)"
   },
+  "StochRemontee": {
+   "chemin": "tests/EPREUVES_DU_SIGNAL_STOCHASTIQUE_REMONTEE_Lun_21-12-2026.py",
+   "arguments": [
+    "{copie}",
+    "--saboter"
+   ],
+   "pourquoi": "épreuve du signal d'IND-003-RETEST (module programmes/MODULE_SIGNAL_STOCHASTIQUE_REMONTEE.py), ajoutée le 21-12-2026 sur le modèle de RsiRebond ; jamais jouée sur GitHub : 294 s mesurées hors GitHub (machine de l'agent, 21-12-2026, Z0 et 20 sabotages, sans mesure de couverture)"
+  },
   "SoirFiche": {
    "chemin": "tests/EPREUVES_C_LE_SOIR_LIT_LA_FICHE_Mar_10-11-2026.py",
    "arguments": [
