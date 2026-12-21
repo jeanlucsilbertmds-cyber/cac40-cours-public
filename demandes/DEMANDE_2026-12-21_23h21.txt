@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=GrilleR505SabotT5,MotifDecaleT0,MotifDecaleT1,MotifDecaleT2,MotifDecaleT3,MotifDecaleT4,MotifDecaleT5,MotifDecaleT6,MotifDecaleT7,MotifDecaleT8,MotifDecaleT9,PortesPremierVerdict,SeanceAchat,ShB1T0,ShB1T1,ShB1T2,ShB1T3,ShB1T4,ShB1T5,VenteUnique,VeriteJuge,A4,A4Sabot,Calibrage,CircuitLecteur,EcartDeGain,JugeLecteur,Pilotage,ProuverLesLignes,RegistreEssais,RsiRebond,SoirFiche
+pointe=56d380c50c5eefdcf255f21a2913205de04372f4
