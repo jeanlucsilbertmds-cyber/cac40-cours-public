@@ -2080,7 +2080,11 @@ except (OSError, ValueError) as _e:
 # commande, « jouer » sur GitHub compris) : la famille générique « MoulGen » (64 tranches, une entrée pour toutes les
 # stratégies, lue dans donnees/combinatoires/STRATEGIE_A_JOUER.json), programmes/DECOUPER_LA_MOULINETTE.py
 # tranche-generique ; la table était pleine (99) ; même décision A-1363.
-EPREUVES_AU_PLUS = 100
+# 100 → 101 le 21-12-2026 (C-53 du catalogue, fiche IND-003-RETEST, choisie par Jean-Luc le 20-12-2026 à 23h40) :
+# l'épreuve « StochRemontee » du nouveau module programmes/MODULE_SIGNAL_STOCHASTIQUE_REMONTEE.py,
+# tests/EPREUVES_DU_SIGNAL_STOCHASTIQUE_REMONTEE_Lun_21-12-2026.py ; la table était pleine (100) ; défaut D1 du
+# superviseur R-759 du 21-12-2026 ; même décision A-1363.
+EPREUVES_AU_PLUS = 101
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
