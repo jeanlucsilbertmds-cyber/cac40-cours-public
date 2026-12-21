@@ -1202,8 +1202,12 @@ def les_cas_github(prog, travail):
             ("G9w", {"manque": "dernier", "manque_une_fois": True, "decroissants": True}, "renvoi_decroissant"),
             ("G9p", {"presents": ["8999"]}, "reprise_presents"),
             ("G9c", {"manque": "dernier"}, "a_rejouer"),
-            ("G9e", {"n_table": 1, "cout": 2400 / 6.5}, "trop"),
-            ("G9f", {"n_table": 1, "cout": 2400 / 7.5}, "limite"),
+            # budget = DELAI_DE_JOUER ÷ MARGE_DU_DELAI : 6 000 ÷ 2,5 = 2 400 s jusqu'au 21-12-2026, 15 000 ÷ 2,5 = 6 000 s
+            # depuis (A-1609, décision de Jean-Luc du 21-12-2026 à 20h14 : sa règle d'A-1478, 2,5 × 5 966 s, MoulGenT58,
+            # arrondi à 15 000 s) ; le coût est choisi pour que ⌊budget ÷ coût⌋ vaille 6 (trop pour 7 versions) ou 7
+            # (limite).
+            ("G9e", {"n_table": 1, "cout": 6000 / 6.5}, "trop"),
+            ("G9f", {"n_table": 1, "cout": 6000 / 7.5}, "limite"),
             ("G9o", {"options": ["--mesure=/x"]}, "option_retiree"),
             ("G9n", {"fixe": 99}, "contredit"),
             ("G9x", {"envoi_plante": True}, "plante")):
@@ -1231,7 +1235,7 @@ def les_cas_github(prog, travail):
                 [x[1] for x in envois] == ["0,1,2,3,4,5,6"] and all(x[2] for x in envois) and \
                 json.loads(sur_branche or "{}").get("tranches") == 7 and e.get("branche_de_jeu", {}).get("branche") \
                 == branche and p.get("tranches") == 7 and p.get("capacite") == 64 and p.get("versions") == 7 and \
-                e.get("ou_jouer", {}).get("ou") == "github" and p.get("budget_s") == 2400 and deja == [[]]
+                e.get("ou_jouer", {}).get("ou") == "github" and p.get("budget_s") == 6000 and deja == [[]]
         elif attendu == "renvoi":
             # N1 : la seconde attente écarte le passage présent avant le renvoi (9001), relevé, pas supposé
             ok = res.get("code") == 0 and [x[1] for x in envois] == ["0,1,2,3,4,5,6", "6"] and \
@@ -1370,12 +1374,13 @@ def les_cas_github(prog, travail):
               "autre pointe" in e.get("message", "") and
               git_local(clone, "ls-remote", "origin", "refs/heads/" + b2).split()[:1] == avant,
               "code %s, envois %s, message %s" % (res.get("code"), res.get("envois"), e.get("message", "")[:160])))
-    # G9u — B1-bis, la règle de N seule (sans chaîne) : capacité 64, coût de référence lu (2 538 / 68 s).
-    res = piloter(prog, travail, "n", cas_n=[[3150, 64], [4096, 64], [4097, 64], [65, 64], [10, 64], [3, 64]])
-    attendu = [[3150, 64, 63, 50], [4096, 64, 64, 64], [4097, 64, "trop"], [65, 64, 33, 2], [10, 64, 10, 1],
+    # G9u — B1-bis, la règle de N seule (sans chaîne) : capacité 64, coût de référence lu (5 966 / 50 s depuis le
+    # 21-12-2026, A-1609 ; 2 538 / 68 s avant) : plafond 64 × ⌊(15 000 / 2,5) / 119,32⌋ = 64 × 50 = 3 200 versions.
+    res = piloter(prog, travail, "n", cas_n=[[3150, 64], [3200, 64], [3201, 64], [65, 64], [10, 64], [3, 64]])
+    attendu = [[3150, 64, 63, 50], [3200, 64, 64, 50], [3201, 64, "trop"], [65, 64, 33, 2], [10, 64, 10, 1],
                [3, 64, 3, 1]]
     vu = [x[:4] if x[2] != "trop" else x[:3] for x in res.get("rendu", [])]
-    r.append(("G9u N par la capacité : 3150→63×50, 4096→64×64, 4097 refusé, 65→33×2 (aucune tranche vide)",
+    r.append(("G9u N par la capacité : 3150→63×50, 3200→64×50, 3201 refusé, 65→33×2 (aucune tranche vide)",
               vu == attendu, str(vu)[:220]))
     return r
 

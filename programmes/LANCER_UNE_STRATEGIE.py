@@ -55,7 +55,8 @@ USAGE
     ② SUR GITHUB (A-1559) : python3 -B programmes/LANCER_UNE_STRATEGIE.py <copie> <S> <E> --sur-github=<clone privé>
         — « --tranches » est alors refusé (N se calcule, R-728, par la capacité de MoulGen dans la table : 3 150
         versions → 63 tranches de 50) ; une stratégie de plus de capacité × ⌊(DELAI_DE_JOUER / MARGE_DU_DELAI) ÷
-        COUT_DE_REFERENCE_D_UNE_VERSION⌋ versions (64 × 64 = 4 096 au 20-12-2026, valeurs de l'enchaîneur) est
+        COUT_DE_REFERENCE_D_UNE_VERSION⌋ versions (64 × 64 = 4 096 au 20-12-2026 ; 64 × 50 = 3 200 depuis le
+        21-12-2026, A-1609 — valeurs de l'enchaîneur, lues) est
         refusée, code 2. En reprise (STRATEGIE_A_JOUER.json de la copie porte déjà <S> <E>), un N différent est REFUSÉ
         (code 1), jamais ignoré. La branche de jeu ne porte QUE STRATEGIE_A_JOUER.json et le tableau validé de <S> <E> :
         toute autre différence de la copie avec origin/main est refusée avant la poussée (B3-bis).
@@ -822,7 +823,7 @@ class TropDeVersions(Exception):
     ① RÔLE — Porter le refus « trop de versions » de `nombre_de_tranches` jusqu'à `executer` (code 2, demandé par le
       superviseur R-759 du 20-12-2026, B1-bis).
     ② CONTEXTE D'APPEL — Levée par `nombre_de_tranches` ; attrapée par `executer`.
-    ③ ENTRÉE — Une phrase. Exemple : « 5 000 versions : au plus 4 096 (64 tranches × 64 versions) … ».
+    ③ ENTRÉE — Une phrase. Exemple : « 5 000 versions : au plus 3 200 (64 tranches × 50 versions) … » (4 096, 64 × 64, avant le 21-12-2026).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — —
     [rend: rien]
@@ -842,7 +843,10 @@ def nombre_de_tranches(ch, n_table):
 
     ① RÔLE — Le geste 3 de la conception (A-1559) : N jamais tapé (R-728), et jamais plus petit que ce que la famille
       permet (superviseur R-759 du 20-12-2026, B1-bis : un N calculé sur la mesure de la fiche d'essai donnait 8
-      tranches d'environ 14 700 s pour une vraie fiche, toutes coupées à 6 000 s).
+      tranches d'environ 14 700 s pour une vraie fiche, toutes coupées par le délai de JOUER de ce jour-là, 6 000 s ;
+      sous le délai de 15 000 s en vigueur depuis le 21-12-2026 (A-1609 : décision de Jean-Luc du 21-12-2026 à 20h14,
+      sa règle d'A-1478 « 2,5 × la plus longue tranche tenue » appliquée telle quelle), des tranches d'environ 14 700 s
+      passeraient à environ 300 s de la coupure, sans aucune des marges de 2,5 de la règle : le défaut reste).
     ② CONTEXTE D'APPEL — `executer`, après ①, sous --sur-github= : pour calculer N, et pour le confronter au N déjà
       fixé par STRATEGIE_A_JOUER.json en reprise.
     ③ ENTRÉE — `ch` : le dossier de la chaîne ; `n_table` : le nombre de tranches de la famille MoulGen lu dans la
@@ -853,16 +857,19 @@ def nombre_de_tranches(ch, n_table):
       versions_par_tranche, tranches, budget_s, cout_de_reference_s_par_version, duree_planifiee_s, plafond_versions,
       origine).
     [rend: 2]
-    ⑥ TRAITEMENT — ① versions = `compter_les_versions` ; ② budget = E.DELAI_DE_JOUER / E.MARGE_DU_DELAI (6 000 / 2,5
-      = 2 400 s) ; coût = E.COUT_DE_REFERENCE_D_UNE_VERSION (2 538 / 68 ≈ 37,3 s, A-1498, lu) ; ③ plafond = n_table ×
-      ⌊budget / coût⌋ (64 × 64 = 4 096) ; versions > plafond → TropDeVersions ; ④ taille = ⌈versions / n_table⌉,
+    ⑥ TRAITEMENT — ① versions = `compter_les_versions` ; ② budget = E.DELAI_DE_JOUER / E.MARGE_DU_DELAI (15 000 /
+      2,5 = 6 000 s depuis le 21-12-2026, A-1609) ; coût = E.COUT_DE_REFERENCE_D_UNE_VERSION (5 966 / 50 ≈ 119,32 s,
+      MoulGenT58, la plus longue tranche tenue de C-53, relevé versé echanges/RELEVE_DES_TRANCHES_DE_C53_2026-12-21_
+      19h13.md ; lu) ; ③ plafond = n_table × ⌊budget / coût⌋ (64 × ⌊6 000 / 119,32⌋ = 64 × 50 = 3 200) ;
+      versions > plafond → TropDeVersions ; ④ taille = ⌈versions / n_table⌉,
       N = ⌈versions / taille⌉ — le découpage de JOUER_LES_VERSIONS.tranche (parts contiguës de ⌈len / N⌉) avec N
       tranches, dont aucune n'est vide (3 150 en 64 donnerait une tranche 63 vide : 63 × 50 = 3 150).
     ⑦ UNITÉ — tranches ; versions ; secondes dans le plan.
     ⑧ POURQUOI — Aucun outil ne mesure aujourd'hui une tranche de LA stratégie lancée (le mode « chronometrer » ne joue
       que la fiche d'essai) : la plus petite tranche que la famille permet est la plus sûre contre la coupure de JOUER,
       et ne dépend d'aucune mesure recopiée. La garde garde la marge de 2,5 de la règle du délai (A-1478, A-1498).
-    ⑨ CE QUI CLOCHE — ① Le coût de référence est celui d'IND-001-RETEST (borne haute, préparation comprise) : une
+    ⑨ CE QUI CLOCHE — ① Le coût de référence est celui d'IND-003-RETEST depuis le 21-12-2026 (borne haute,
+      préparation comprise ; celui d'IND-001-RETEST avant) : une
       stratégie plus lourde par version peut encore être coupée (code 2 de la machine, À REJOUER, jamais un vert).
       ② Le découpage ⌈len / N⌉ de JOUER est recopié en une ligne (aucune fonction ne rend la taille seule). ③ Une
       tranche vide sur machine n'est pas éprouvée : N est choisi pour qu'il n'y en ait pas. ④ À consigner au BACKLOG :
