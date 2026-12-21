@@ -217,6 +217,13 @@ TABLEAU_VALIDE = "donnees/combinatoires/VARIABLES_DE_DECLINAISON_%s_%s.csv"
 # sa tâche relu le 19-12-2026), et ALIMENTER_GITHUB écarte « travail-jouer-…-tranches » (sinon il ferait jouer sur la
 # branche de jeu les codes de la note héritée de main).
 BRANCHE_DE_JEU = "travail-jouer-%s-%s-tranches"
+# LES BRANCHES DE JEU SUPPLÉMENTAIRES (A-1584, 20-12-2026) : la branche de jeu « …-tranches » devient « …-b<i>-tranches »
+# (i = 2, 3…), AU MÊME COMMIT, une par paquet d'envoi de plus. Le suffixe « -tranches » reste, pour que
+# CONTRATS_DES_FICHIERS.branche_de_jeu les reconnaisse (motif ^travail-jouer-[A-Za-z0-9._-]+-tranches$), donc que la
+# relève et ALIMENTER_GITHUB les écartent comme la branche de jeu. Exemple : « travail-jouer-IND-001-RETEST-E01-tranches »
+# → « travail-jouer-IND-001-RETEST-E01-b2-tranches ».
+SUFFIXE_DE_JEU = "-tranches"
+BRANCHE_SUPPLEMENTAIRE = "%s-b%d" + SUFFIXE_DE_JEU
 # secondes : l'attente d'une VAGUE de tranches sur GitHub = le délai d'une étape sur la machine (D.DELAI_D_UNE_ETAPE,
 # lu) + 600 s de démarrage, clone et dépôt du résultat (conception du 19-12-2026, §3.2 — NON MESURÉ) ; plus une marge
 # d'une demi-heure pour la file de GitHub (NON MESURÉE). Le relevé toutes les 5 minutes : choisi, non mesuré.
@@ -1027,6 +1034,270 @@ def tranches_manquantes(ch, n):
     return [k for k in range(n) if D.TEMOIN_DE_TRANCHE % k not in t]
 
 
+def nom_supplementaire(branche, i):
+    """Rend le nom de la i-ème branche de jeu d'un lancement (i ≥ 2) ; lève Refus si le nom n'est pas une branche de jeu.
+
+    ① RÔLE — Nommer, en un seul endroit, les branches de jeu supplémentaires d'un même commit (A-1584).
+    ② CONTEXTE D'APPEL — `poser_les_branches_supplementaires`, `branches_supplementaires_existantes`.
+    ③ ENTRÉE — `branche` : la branche de jeu posée par `poser_la_branche_de_jeu` (exemple :
+      « travail-jouer-IND-001-RETEST-E01-tranches ») ; `i` : 2, 3…
+    ④ CONDITIONS D'ENTRÉE — `branche` finit par SUFFIXE_DE_JEU ; i ≥ 2.
+    ⑤ SORTIE — UNE valeur : le nom (exemple : « travail-jouer-IND-001-RETEST-E01-b2-tranches »).
+    [rend: 1]
+    ⑥ TRAITEMENT — BRANCHE_SUPPLEMENTAIRE % (branche sans SUFFIXE_DE_JEU, i) ; le nom doit passer
+      C.branche_de_jeu, sinon Refus.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une branche supplémentaire que C.branche_de_jeu ne reconnaîtrait pas serait prise pour une version
+      en attente (relève Cowork, ALIMENTER_GITHUB) : refus plutôt qu'un nom qui trompe.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève Refus.
+    [sort: non]
+    """
+    if not branche.endswith(SUFFIXE_DE_JEU) or i < 2:
+        raise Refus("branche de jeu %r : pas de branche supplémentaire n°%d" % (branche, i))
+    nom = BRANCHE_SUPPLEMENTAIRE % (branche[:-len(SUFFIXE_DE_JEU)], i)
+    if not C.branche_de_jeu(nom):
+        raise Refus("le nom %s n'est pas reconnu comme branche de jeu (CONTRATS_DES_FICHIERS.branche_de_jeu)" % nom)
+    return nom
+
+
+def branches_supplementaires_existantes(clone, branche, pointe, sid, essai):
+    """Rend les AUTRES branches de jeu de <S> <E> présentes au dépôt distant AU MÊME COMMIT que `branche`, triées.
+
+    ① RÔLE — Savoir quelles branches de jeu jumelles existent : pour regarder leurs passages vivants en reprise, et pour
+      les lister dans l'état (leur ménage revient à Jean-Luc, A-1585).
+    ② CONTEXTE D'APPEL — `jouer_sur_github` (reprise), `lister_les_branches_en_trop`.
+    ③ ENTRÉE — `clone` : le clone privé ; `branche` : la branche de jeu ; `pointe` : son commit (40 caractères) ;
+      `sid`, `essai` : la stratégie et l'essai (exemple réel : « IND-001-RETEST », « E01 »).
+    ④ CONDITIONS D'ENTRÉE — « origin » joignable.
+    ⑤ SORTIE — UNE valeur : la liste des noms courts (sans `branche`), « -b<i>- » d'abord par i croissant, puis les
+      autres par ordre alphabétique.
+    [rend: 1]
+    ⑥ TRAITEMENT — Le préfixe : BRANCHE_DE_JEU % (sid, essai) privée de SUFFIXE_DE_JEU, plus « - » (exemple :
+      « travail-jouer-IND-001-RETEST-E01- ») ; « git ls-remote origin refs/heads/<préfixe>* » ; gardée toute branche
+      autre que `branche` dont le nom commence par le préfixe, que C.branche_de_jeu reconnaît, et dont la pointe
+      distante est `pointe`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — D4 du superviseur R-759 du 20-12-2026 sur ces corrections : la première écriture n'acceptait que
+      « -b<chiffres>- » (un nom épelé) ; une jumelle posée sous un autre nom reconnu — cas réel du 20-12-2026 à 20h46,
+      « travail-jouer-IND-001-RETEST-E01-bis-tranches », au même commit (A-1585) — n'était ni surveillée en reprise ni
+      listée en trop. Une PROPRIÉTÉ (même lancement, branche de jeu, même commit) et non une énumération : renommer une
+      jumelle ne change pas l'avis.
+    ⑨ CE QUI CLOCHE — Une jumelle d'un AUTRE commit (ancien main) n'est pas rendue : ses passages vivants jouent un
+      autre code, sans effet sur les résultats de cette pointe ; elle n'est pas listée en trop non plus. Le préfixe
+      d'une stratégie dont l'identifiant prolonge celui d'une autre (« X » et « X-E01 ») peut rendre les deux : la
+      pointe commune l'empêche en pratique (fichiers de lancement différents). Toute branche reconnue au même commit
+      est prise, y compris un nom comme « -b2x- » ou « -E01-X-E02- » (superviseur R-759 du 20-12-2026, résidu R2) : une
+      branche prise à tort n'allonge que l'attente et la liste « en trop », jamais un envoi. Cette liste ne sert donc
+      JAMAIS à supprimer une branche sans revérifier sa pointe et son préfixe (résidu R3, A-1585).
+    ⑩ EFFET — Lit le dépôt distant.
+    ⑪ TERMINAISON — Rend la main, ou lève V.Impossible (git en échec, `git`).
+    [sort: non]
+    """
+    prefixe = (BRANCHE_DE_JEU % (sid, essai))[:-len(SUFFIXE_DE_JEU)] + "-"
+    trouvees = []
+    for ligne in git(clone, "ls-remote", "origin", "refs/heads/%s*" % prefixe).decode().splitlines():
+        sha, _, ref = ligne.partition("\t")
+        nom = ref.strip()[len("refs/heads/"):]
+        if nom != branche and nom.startswith(prefixe) and C.branche_de_jeu(nom) and sha.strip() == pointe:
+            trouvees.append(nom)
+    rang = {}
+    for i in range(2, len(trouvees) + 2):
+        try:
+            rang[nom_supplementaire(branche, i)] = i
+        except Refus:
+            break
+    return sorted(trouvees, key=lambda x: (0, rang[x], "") if x in rang else (1, 0, x))
+
+
+def poser_les_branches_supplementaires(clone, branche, pointe, nombre):
+    """Pose au dépôt privé les branches de jeu 2 à `nombre`, AU MÊME COMMIT que `branche` ; rend la liste des branches.
+
+    ① RÔLE — Donner à TRANSPORTER.envoyer autant de branches que de paquets, pour que les passages tournent ensemble
+      (A-1584).
+    ② CONTEXTE D'APPEL — `jouer_sur_github`, à chaque tour, juste avant l'envoi.
+    ③ ENTRÉE — `clone` : le clone privé ; `branche` : la branche de jeu ; `pointe` : son commit (40 caractères, relu
+      au distant par `poser_la_branche_de_jeu`) ; `nombre` : le nombre de branches voulues (≥ 1 ; exemple : 63
+      tranches en paquets de 18 → 4).
+    ④ CONDITIONS D'ENTRÉE — `branche` est au distant à `pointe`.
+    ⑤ SORTIE — UNE valeur : [branche, …-b2-tranches, …, …-b<nombre>-tranches].
+    [rend: 1]
+    ⑥ TRAITEMENT — Pour i de 2 à `nombre` : `nom_supplementaire` ; « git ls-remote » ; absente → « git push origin
+      <pointe>:refs/heads/<nom> » (SANS force) puis relue : différente → V.Impossible ; présente à `pointe` → gardée
+      telle quelle ; présente à une AUTRE pointe → Refus (rien n'est envoyé ; elle ne se supprime pas sans Jean-Luc).
+      Les branches posées sont affichées.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1584 (BACKLOG, 20-12-2026) et règle 16 du §13.1quater de MODE_EMPLOI_DEPOT.md : le contournement
+      fait à la main le 20-12-2026 à 20h46 (seconde branche de jeu au même commit 58d602902) devient un geste du
+      programme (R-754 : ce qu'un programme peut faire, un programme le fait). AU MÊME COMMIT : les résultats se
+      comptent par la pointe jouée (T.resultats_de_la_pointe) ; deux codes mêlés fausseraient le verdict.
+    ⑨ CE QUI CLOCHE — Les branches posées restent au dépôt privé (et au public, où ENVOYER les publie) : rien ne se
+      supprime sans Jean-Luc ; `jouer_sur_github` les liste dans l'état (« branches_de_jeu_en_trop »).
+    ⑩ EFFET — Pousse des branches au dépôt privé.
+    ⑪ TERMINAISON — Rend la main, ou lève Refus ou V.Impossible ; chaque git est borné (DELAI_GIT).
+    [sort: non]
+    """
+    rendu = [branche]
+    for i in range(2, nombre + 1):
+        nom = nom_supplementaire(branche, i)
+        distante = git(clone, "ls-remote", "origin", "refs/heads/" + nom).split()
+        if distante and distante[0].decode() != pointe:
+            raise Refus("la branche de jeu supplémentaire %s existe à une autre pointe (%s, et non %s) — rien n'est "
+                        "envoyé ; elle ne se supprime pas sans Jean-Luc" % (nom, distante[0].decode()[:9], pointe[:9]))
+        if not distante:
+            git(clone, "push", "-q", "origin", "%s:refs/heads/%s" % (pointe, nom))
+            relue = git(clone, "ls-remote", "origin", "refs/heads/" + nom).split()
+            if not relue or relue[0].decode() != pointe:
+                raise V.Impossible("pointe de %s relue %r au lieu de %s" % (nom, relue[:1], pointe[:12]))
+            print("BRANCHE DE JEU SUPPLÉMENTAIRE POSÉE : %s, au même commit %s" % (nom, pointe[:9]), flush=True)
+        rendu.append(nom)
+    return rendu
+
+
+def recevoir_ce_qui_est_deja_joue(clone, racine, n, ch, etat, branches, pointe, codes, horloge=time):
+    """En reprise : attend la fin des passages vivants, puis REÇOIT les tranches déjà vertes sur la pointe ; rend (manquants, code ou None).
+
+    ① RÔLE — Ne jamais renvoyer une tranche qui a déjà un résultat vert sur la pointe, ni une tranche peut-être encore
+      en vol (A-1583).
+    ② CONTEXTE D'APPEL — `jouer_sur_github`, une fois, AVANT le premier envoi, quand la branche de jeu a été REPRISE
+      (`poser_la_branche_de_jeu` a rendu reprise = vrai).
+    ③ ENTRÉE — `clone` : le clone privé ; `racine` : la copie du centre ; `n` : le nombre de tranches ; `ch` : le
+      dossier de la chaîne ; `etat` : le dictionnaire d'état ; `branches` : les branches de jeu de ce lancement, noms
+      courts, la première étant celle qui porte la pointe (exemple réel : ["travail-jouer-IND-001-RETEST-E01-tranches"]) ;
+      `pointe` : la pointe de la branche de jeu (40 caractères) ; `codes` : les codes de tranche de la famille, k
+      croissant (exemple : ["MoulGenT0", …]) ; `horloge` : le module time (une horloge simulée dans les épreuves).
+    ④ CONDITIONS D'ENTRÉE — Celles de `jouer_sur_github`.
+    ⑤ SORTIE — DEUX valeurs : la liste des k encore sans témoin au journal (`tranches_manquantes`, après réception) ;
+      None si la suite peut envoyer ces k, sinon le code que `jouer_sur_github` rend tel quel — 1 (attente des
+      passages vivants dépassée, ou réception refusée) ou 2 (relevé impossible, ou réception qui n'a pas pu tourner).
+    [rend: 2]
+    ⑥ TRAITEMENT — ① les k manquants ; aucun → ([], None) · ② T.attendre_les_vivants(clone, branches, délai,
+      PAS_D_ATTENTE, Releveur) — délai : ⌈k / T.PLACES_DE_LA_MOULINETTE⌉ vagues × (D.DELAI_D_UNE_ETAPE +
+      SURCOUT_D_UNE_VAGUE) + MARGE_D_ATTENTE, comme l'attente des tranches ; ReleveImpossible → état ÉCHEC « CONTRÔLE
+      IMPOSSIBLE … rien n'est envoyé », code 2 ; AttenteDepassee → état ÉCHEC, code 1 · ③ T.resultats_de_la_pointe
+      (clone, FAMILLE_GENERIQUE, codes des k manquants, pointe) SANS `deja` (tous les passages, anciens compris) ;
+      échec → code 2, rien n'est envoyé · ④ les passages qui portent au moins un code de sortie 0 (VERTS) ; aucun →
+      (manquants, None) · ⑤ T.recevoir(clone, racine, FAMILLE_GENERIQUE, ces passages, branches[0]) ; l'étape est
+      inscrite dans l'état (« recevoir », ou « github », marque « deja_joues ») et les passages sous
+      « passages_deja_joues » ; code 0 ou 3 → (`tranches_manquantes`, None) ; 2 → code 2 ; autre → code 1 ; une
+      exception non prévue : état « ÉCHEC » écrit (`echec_imprevu`), puis l'exception remonte.
+    ⑦ UNITÉ — secondes ; tranches.
+    ⑧ POURQUOI — A-1583 (BACKLOG, 20-12-2026) : le lanceur d'IND-001-RETEST, relancé en reprise à 19h54, a renvoyé
+      les 63 tranches (56 déjà en file ou jouées, 7 passages en double annulés à la main à 20h05) ; à 21h19, alors que
+      les 63 avaient TOUTES un résultat vert sur la pointe (TRANSPORTER.passages_de_la_pointe : 63, aucune
+      manquante), la reprise les a encore renvoyées (annulées à la main à 21h28). Cause : `tranches_manquantes` lit
+      les témoins de la COPIE, et les résultats présents sur la pointe n'étaient relevés que pour être écartés
+      (`deja`). Ce relevé `deja` reste, et garde son sens : un résultat d'avant l'envoi n'est jamais compté comme
+      NOUVEAU par l'attente. Mais un résultat VERT présent sur la même pointe est désormais REÇU ici, avant tout
+      envoi ; un résultat ROUGE (tombé) présent n'est pas reçu (`recevoir` ne garde que les sorties de code 0) : sa
+      tranche reste manquante et la suite la RENVOIE. L'attente des passages vivants vient d'abord : un passage en
+      file ne dit pas ses tranches (⑧ de T.passages_vivants) ; relever les résultats après sa fin ne renvoie que ce
+      qui manque vraiment.
+    ⑨ CE QUI CLOCHE — ① Seulement en reprise : une branche de jeu neuve n'a ni passage ni résultat à elle — mais un
+      résultat d'une AUTRE pointe « au même code près » (T.meme_pointe) ne serait reçu qu'en reprise. ② Si les
+      passages verts portent des pointes différentes au même code près, `recevoir` refuse de les mêler (N-T1, code
+      2) : la reprise s'arrête au lieu de renvoyer. ③ Pendant l'attente des vivants, une tranche jamais envoyée
+      attend avec les autres (⑨ de T.attendre_les_vivants). ④ gh est exigé en reprise (T.passages_vivants) : sans
+      lui, code 2. ⑤ Le lanceur reste un processus qui dure tant que GitHub joue ; s'il est arrêté, la reprise que ce
+      geste rend sûre est le seul remède (A-1583, seconde moitié, non traitée ici).
+    ⑩ EFFET — Lit GitHub (gh) et le dépôt privé ; rapatrie et rassemble au centre ; écrit l'état.
+    ⑪ TERMINAISON — Rend la main ; l'attente des vivants est bornée par son délai ; chaque git et gh est borné.
+    [sort: non]
+    """
+    manquants = tranches_manquantes(ch, n)
+    if not manquants:
+        return [], None
+    texte = ",".join(str(k) for k in manquants)
+    vagues = -(-len(manquants) // T.PLACES_DE_LA_MOULINETTE)
+    delai = vagues * (D.DELAI_D_UNE_ETAPE + SURCOUT_D_UNE_VAGUE) + MARGE_D_ATTENTE
+
+    def ecrire(i, delai=delai):
+        """Écrit l'état au relevé `i` de l'attente des passages vivants.
+
+        ① RÔLE — Écrire l'état du lanceur à chaque relevé de l'attente des passages vivants.
+        ② CONTEXTE D'APPEL — Releveur.sleep, entre deux relevés de T.attendre_les_vivants.
+        ③ ENTRÉE — `i` : le numéro du relevé ; `delai` : le délai de l'attente en secondes, figé à la définition.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — aucune.
+        [rend: rien]
+        ⑥ TRAITEMENT — `ecrire_l_etat` avec le statut « EN COURS » et une phrase qui nomme les branches, le relevé et
+          le délai.
+        ⑦ UNITÉ — secondes (le délai).
+        ⑧ POURQUOI — mandat du lot C : « état écrit à chaque relevé dans le fichier d'état existant du lanceur ».
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — écrit le fichier d'état.
+        ⑪ TERMINAISON — rend la main ; une erreur d'écriture lève OSError.
+        [sort: non]
+        """
+        ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub, reprise : attente de la fin des passages vivants sur %s, "
+                      "relevé %d (délai %d s)" % (", ".join(branches), i, delai))
+    try:
+        T.attendre_les_vivants(clone, branches, delai, PAS_D_ATTENTE, horloge=Releveur(horloge, ecrire))
+        presents = T.resultats_de_la_pointe(clone, FAMILLE_GENERIQUE, [codes[k] for k in manquants], pointe)
+    except T.AttenteDepassee as e:
+        m = "② sur GitHub, reprise : passages encore vivants sur %s (%s) — rien n'est envoyé" % (", ".join(branches), e)
+        ecrire_l_etat(ch, etat, "ÉCHEC", m)
+        print("ÉCHEC — " + m)
+        return manquants, 1
+    except Exception as e:   # noqa: BLE001 — sans ces relevés, une tranche en vol ou déjà verte serait renvoyée
+        m = ("CONTRÔLE IMPOSSIBLE — ② sur GitHub, reprise : relevé des passages vivants ou des résultats présents "
+             "pour les tranches %s impossible (%s: %s) — rien n'est envoyé" % (texte, type(e).__name__, e))
+        ecrire_l_etat(ch, etat, "ÉCHEC", m)
+        print(m)
+        return manquants, 2
+    verts = sorted({str(p) for p, _c, cs in presents if cs == 0}, key=int)
+    if not verts:
+        return manquants, None
+    ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub, reprise : réception des tranches déjà vertes sur la pointe %s "
+                  "(passages %s)" % (pointe[:9], " ".join(verts)))
+    try:
+        code = T.recevoir(clone, racine, FAMILLE_GENERIQUE, verts, branches[0])
+    except BaseException as e:   # noqa: BLE001 — l'état ne reste jamais « EN COURS » figé ; l'erreur remonte
+        echec_imprevu(ch, etat, "la réception des passages déjà joués %s" % " ".join(verts), e)
+        raise
+    etat["etapes"].append({"etape": "recevoir", "arguments": list(verts), "code": code, "ou": "github",
+                           "debut": maintenant(), "secondes": 0, "deja_joues": True})
+    etat["passages_deja_joues"] = list(verts)
+    if code not in (0, 3):
+        m = "② sur GitHub, reprise : la réception des passages déjà joués %s a rendu le code %d" % (" ".join(verts),
+                                                                                                  code)
+        ecrire_l_etat(ch, etat, "ÉCHEC", m)
+        print("ÉCHEC — " + m)
+        return manquants, (2 if code == 2 else 1)
+    reste = tranches_manquantes(ch, n)
+    print("② SUR GITHUB, REPRISE : %d tranche(s) reçue(s) des passages déjà joués %s ; %d reste(nt) à envoyer"
+          % (len(manquants) - len(reste), " ".join(verts), len(reste)))
+    return reste, None
+
+
+def lister_les_branches_en_trop(clone, branche, pointe, sid, essai, etat):
+    """Inscrit dans l'état, et affiche, les branches de jeu supplémentaires restées au dépôt une fois toutes les tranches reçues.
+
+    ① RÔLE — Dire à Jean-Luc ce qui reste à ranger, sans rien supprimer (A-1584 ; leur suppression est A-1585).
+    ② CONTEXTE D'APPEL — `jouer_sur_github`, quand toutes les tranches sont reçues (juste avant de rendre 0).
+    ③ ENTRÉE — `clone` ; `branche` : la branche de jeu ; `pointe` : son commit ; `sid`, `essai` ; `etat` : le
+      dictionnaire d'état.
+    ④ CONDITIONS D'ENTRÉE — « origin » joignable.
+    ⑤ SORTIE — Rien.
+    [rend: rien]
+    ⑥ TRAITEMENT — `branches_supplementaires_existantes` → etat["branches_de_jeu_en_trop"] ; une ligne affichée si
+      la liste n'est pas vide.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Consigne du 20-12-2026 (mandat de ce travail) : « le ménage des branches en trop […] rien ne
+      s'efface sans Jean-Luc : liste-les dans l'état du lanceur ».
+    ⑨ CE QUI CLOCHE — La branche de jeu elle-même n'y figure pas (son ménage n'a jamais été prévu ici).
+    ⑩ EFFET — Lit le dépôt distant ; écrit dans `etat` (le fichier est écrit par l'appel suivant d'`ecrire_l_etat`).
+    ⑪ TERMINAISON — Rend la main, ou lève V.Impossible.
+    [sort: non]
+    """
+    en_trop = branches_supplementaires_existantes(clone, branche, pointe, sid, essai)
+    etat["branches_de_jeu_en_trop"] = en_trop
+    if en_trop:
+        print("BRANCHES DE JEU EN TROP, laissées au dépôt (leur ménage revient à Jean-Luc, A-1585) : %s"
+              % " · ".join(en_trop))
+
+
 def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
     """② sur GitHub : branche de jeu, envoi, attente, réception, un seul renvoi ; rend le code.
 
@@ -1041,14 +1312,19 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
     ⑥ TRAITEMENT — ① les k manquants (`tranches_manquantes`) ; aucun → 0, rien n'est envoyé ni posé · ② la branche
       (`poser_la_branche_de_jeu`, qui refuse une chaîne dont les témoins de tranche ne sont pas sur le main courant
       et inscrit ce main dans `etat`), nommée dans l'état ; l'état est écrit AVANT tout envoi (premier geste du
-      tour 1), la base inscrite survit donc à une relance · ③ deux tours au plus : T.envoyer(clone, branche,
+      tour 1), la base inscrite survit donc à une relance · ②bis branche REPRISE (A-1583) :
+      `recevoir_ce_qui_est_deja_joue` — fin des passages vivants attendue, tranches déjà VERTES sur la pointe reçues ;
+      son code (1 ou 2) est rendu tel quel ; plus rien ne manque → 0, AUCUN envoi ; sinon les k qui restent
+      (sans résultat, ou au résultat rouge) passent au ③ · ③ deux tours au plus : T.envoyer(clone, branches,
       FAMILLE_GENERIQUE, « k,k,… »), précédé du relevé `deja` = les passages présents sur la pointe pour ces k
       (T.passages_de_la_pointe ; relevé impossible → code 2, rien n'est envoyé) (code ≠ 0 → ÉCHEC) ;
       T.attendre(clone, famille, codes des k, pointe, délai, pas, horloge = Releveur, deja = ce relevé : seuls des
       passages NOUVEAUX comptent, au renvoi comme au premier tour d'une reprise — N1, N2 du superviseur R-759 du
-      20-12-2026) (exception ou liste vide → ÉCHEC « attente ») ; T.recevoir(clone, racine, famille, TOUS les
+      20-12-2026) (exception ou liste vide → ÉCHEC « attente ») ; AVANT l'envoi, `poser_les_branches_supplementaires`
+      (A-1584 : autant de branches de jeu au même commit que de paquets de T.paquets, la liste inscrite sous
+      etat["branche_de_jeu"]["branches"] ; Refus → ÉCHEC, code 1, rien n'est envoyé), et T.envoyer reçoit la liste ; T.recevoir(clone, racine, famille, TOUS les
       passages, branche) : 0 → les témoins relus, tous présents → 0 ; 3 → les k encore manquants, second tour ;
-      autre → ÉCHEC · ④ après le second tour, s'il en manque : état « À REJOUER », code 1 · une exception non prévue
+      autre → ÉCHEC ; toutes reçues → `lister_les_branches_en_trop` · ④ après le second tour, s'il en manque : état « À REJOUER », code 1 · une exception non prévue
       d'envoyer ou de recevoir : état « ÉCHEC » écrit (`echec_imprevu`), puis l'exception remonte.
       Délai : ⌈k / T.PLACES_DE_LA_MOULINETTE⌉ vagues × (D.DELAI_D_UNE_ETAPE + SURCOUT_D_UNE_VAGUE) + MARGE_D_ATTENTE.
     ⑦ UNITÉ — secondes ; tranches.
@@ -1058,7 +1334,8 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
     ⑨ CE QUI CLOCHE — ① T.attendre et la lecture de N par T.recevoir sont d'un autre lot (⑨ ② de l'en-tête). ② Le
       délai et le pas sont NON MESURÉS (commentaire des constantes). ③ Un envoi refusé par le relais ne se voit qu'à
       l'attente dépassée (ENVOYER ⑨). ④ Un passage ancien arrivé entre le relevé et l'envoi serait compté comme
-      nouveau (⑨ de T.passages_de_la_pointe).
+      nouveau (⑨ de T.passages_de_la_pointe). ⑤ Le ②bis n'a lieu qu'en reprise (⑨ ① de
+      `recevoir_ce_qui_est_deja_joue`).
     ⑩ EFFET — Pousse la branche de jeu, dépose des demandes au dépôt public (ENVOYER), rapatrie et rassemble au
       centre ; écrit l'état à chaque relevé.
     ⑪ TERMINAISON — Rend la main ; l'attente est bornée par son délai (dans T.attendre) ; chaque git est borné.
@@ -1070,6 +1347,19 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
     branche, pointe, poses, reprise = poser_la_branche_de_jeu(clone, racine, sid, essai, etat)
     etat["branche_de_jeu"] = {"branche": branche, "pointe": pointe, "fichiers_poses": poses, "reprise": reprise}
     _n_table, _arguments, codes = T.famille(racine, FAMILLE_GENERIQUE)
+    if reprise:   # A-1583 : ce qui vit encore ou est déjà vert sur la pointe n'est jamais renvoyé
+        ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub, reprise de la branche %s : relevé avant tout envoi" % branche)
+        jumelles = branches_supplementaires_existantes(clone, branche, pointe, sid, essai)   # D4 : par propriété
+        manquants, code = recevoir_ce_qui_est_deja_joue(clone, racine, n, ch, etat, [branche] + jumelles, pointe, codes,
+                                                        horloge)
+        if code is not None:
+            return code
+        if not manquants:
+            lister_les_branches_en_trop(clone, branche, pointe, sid, essai, etat)
+            ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub : %d tranches reçues au centre" % n)
+            print("② SUR GITHUB : %d tranches reçues (passages déjà joués %s), aucun envoi"
+                  % (n, " ".join(etat.get("passages_deja_joues", []))))
+            return 0
     passages = []
     for tour in (1, 2):
         texte = ",".join(str(k) for k in manquants)
@@ -1087,13 +1377,23 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
             ecrire_l_etat(ch, etat, "ÉCHEC", m)
             print(m)
             return 2
+        # A-1584 : une branche de jeu par paquet, au même commit, pour que les passages tournent ensemble
         try:
-            code = T.envoyer(clone, branche, FAMILLE_GENERIQUE, texte)
+            branches = poser_les_branches_supplementaires(clone, branche, pointe,
+                                                          len(T.paquets([codes[k] for k in manquants])))
+        except Refus as e:
+            m = "② sur GitHub : %s" % e
+            ecrire_l_etat(ch, etat, "ÉCHEC", m)
+            print("ÉCHEC — " + m)
+            return 1
+        etat["branche_de_jeu"]["branches"] = list(branches)
+        try:
+            code = T.envoyer(clone, branches, FAMILLE_GENERIQUE, texte)
         except BaseException as e:   # noqa: BLE001 — l'état ne reste jamais « EN COURS » figé ; l'erreur remonte
             echec_imprevu(ch, etat, "l'envoi des tranches %s" % texte, e)
             raise
-        etat["etapes"].append({"etape": "envoyer", "arguments": [branche, texte], "code": code, "ou": "github",
-                               "debut": maintenant(), "secondes": 0})
+        etat["etapes"].append({"etape": "envoyer", "arguments": [" ".join(branches), texte], "code": code,
+                               "ou": "github", "debut": maintenant(), "secondes": 0})
         if code != 0:
             m = "② sur GitHub : l'envoi des tranches %s a rendu le code %d" % (texte, code)
             ecrire_l_etat(ch, etat, "ÉCHEC", m)
@@ -1146,6 +1446,7 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
                                "debut": maintenant(), "secondes": 0})
         manquants = tranches_manquantes(ch, n)
         if code == 0 and not manquants:
+            lister_les_branches_en_trop(clone, branche, pointe, sid, essai, etat)
             ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub : %d tranches reçues au centre" % n)
             print("② SUR GITHUB : %d tranches reçues (passages %s)" % (n, " ".join(passages)))
             return 0

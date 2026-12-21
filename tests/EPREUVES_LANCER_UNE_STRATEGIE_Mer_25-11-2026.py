@@ -75,7 +75,14 @@ USAGE
   avancé et un témoin de tranche déjà au journal → refus « repartir d'une chaîne neuve » (sabotage SG7j) ; réparé
   par la propriété (base des tranches inscrite dans l'état) : G7k ancienne branche supprimée → refus, G7r2 tranche
   reçue sur la branche neuve puis relance au même main → reprise, G7l témoin sans base inscrite → refus (sabotages
-  SG7j, SG7l, SG7i).
+  SG7j, SG7l, SG7i). A-1583 du 20-12-2026 : G10, G10m, G10i, G10d, G10r — la REPRISE attend les passages vivants
+  (bouchon `attendre_les_vivants`, qui le journalise), reçoit les tranches déjà VERTES sur la pointe (bouchon
+  `resultats_de_la_pointe`), renvoie les rouges et les absentes, n'envoie rien sur un relevé impossible (sabotages
+  SG10a à SG10e) ; le cas réel (63 tranches toutes vertes) est reproduit à 7 tranches, la taille de la fiche factice ;
+  les VRAIS `passages_vivants`, `attendre_les_vivants` et `resultats_de_la_pointe` sont éprouvés par G7 et G8 de
+  l'épreuve du transport. A-1584 du 20-12-2026 : G11, G11r, G11x — une branche de jeu par paquet au même commit,
+  réservoir réduit à 3 places par le pilote (sabotages SG11a à SG11d) ; la VRAIE répartition et la largeur lue dans le
+  fabricant sont éprouvées par G9 de l'épreuve du transport ; le vrai envoi (ENVOYER) n'est pas joué ici.
 ⑩ EFFET — Écrit sous le dossier de travail seulement.
 ⑪ TERMINAISON — Chaque lancement est borné à 120 s. [sort: oui — code]
 """
@@ -652,7 +659,7 @@ if a.get("sans_exception"):
     import ENCHAINER_LA_MOULINETTE as E0
     os.environ.pop(E0.VARIABLE_D_EXCEPTION, None)
 import LANCER_UNE_STRATEGIE as L
-journal = {"envois": [], "attentes": [], "receptions": []}
+journal = {"envois": [], "attentes": [], "receptions": [], "ordre": []}
 FICHIER = os.path.join("donnees", "combinatoires", "STRATEGIE_A_JOUER.json")
 def lire_la_strategie_a_jouer(racine):
     return json.load(open(os.path.join(racine, FICHIER), encoding="utf-8"))
@@ -665,12 +672,14 @@ def famille(racine, nom):
     return n_table, [commande, "{copie}", "0", str(n_table)], ["MoulGenT%d" % k for k in range(n_table)]
 L.T.famille = famille
 def envoyer(racine, branche, nom, texte):
-    pointe = subprocess.run(["git", "-C", racine, "ls-remote", "origin", "refs/heads/" + branche],
-                            capture_output=True, text=True).stdout.split()
-    journal["envois"].append([branche, texte, bool(pointe)])
+    # A-1584 : le lanceur passe la LISTE des branches de jeu (une par paquet, au même commit) ; chacune doit exister
+    branches = [branche] if isinstance(branche, str) else list(branche)
+    pointes = [subprocess.run(["git", "-C", racine, "ls-remote", "origin", "refs/heads/" + b], capture_output=True,
+                              text=True).stdout.split()[:1] for b in branches]
+    journal["envois"].append([branches, texte, all(pointes), [p[0] if p else "" for p in pointes]])
     if a.get("envoi_plante"):
         raise RuntimeError("envoi planté (épreuve G9x)")
-    return 0
+    return a.get("envoi_code", 0)
 L.T.envoyer = envoyer
 crees = []
 def attendre(clone, famille_, codes, pointe, delai_s, pas_s, horloge=None, deja=None):
@@ -683,6 +692,27 @@ L.T.attendre = attendre
 def passages_de_la_pointe(clone, famille_, codes, pointe, deja=None):
     return [(p, c) for p in list(a.get("presents", [])) + crees for c in codes if not deja or p not in deja]
 L.T.passages_de_la_pointe = passages_de_la_pointe
+# A-1583 (G10) : les résultats DÉJÀ présents sur la pointe, avec leur code de sortie — « presents » : tombés (1) pour
+# chaque code ; « verts » : {passage : [k…]} rendus avec 0 ; et les passages vivants sur la branche de jeu.
+def resultats_de_la_pointe(clone, famille_, codes, pointe, deja=None):
+    journal["ordre"].append("resultats")
+    if a.get("resultats_impossibles"):
+        raise L.T.ReleveImpossible("relevé des résultats impossible (épreuve G10r)")
+    r = [(p, c, 1) for p in a.get("presents", []) for c in codes]
+    r += [(p, "MoulGenT%d" % k, 0) for p, ks in a.get("verts", {}).items() for k in ks if "MoulGenT%d" % k in codes]
+    return [x for x in r if not deja or x[0] not in deja]
+L.T.resultats_de_la_pointe = resultats_de_la_pointe
+def attendre_les_vivants(racine, branches, delai_s, pas_s, horloge=None):
+    journal["ordre"].append("vivants")
+    journal.setdefault("vivants", []).append([list(branches), delai_s > 0])
+    horloge.sleep(0)
+    if a.get("vivants_impossibles"):
+        raise L.T.ReleveImpossible("gh run list en échec (épreuve G10i)")
+    if a.get("vivants_sans_fin"):
+        raise L.T.AttenteDepassee("ÉCHEC — attente dépassée : passages encore vivants (épreuve G10d)", [], ["7001"])
+L.T.attendre_les_vivants = attendre_les_vivants
+if a.get("places"):   # A-1584 (G11) : un réservoir étroit, pour que 7 tranches fassent plusieurs paquets
+    L.T.PLACES_DE_LA_MOULINETTE = a["places"]
 if a.get("cout"):
     L.E.COUT_DE_REFERENCE_D_UNE_VERSION = a["cout"]
 if a.get("elargir"):
@@ -690,7 +720,12 @@ if a.get("elargir"):
     L.fichiers_de_ce_lancement = lambda sid, essai: vrai_f(sid, essai) | set(a["elargir"])
 def recevoir(racine, copie, nom, passages, branche=None, depuis="origin"):
     n = lire_la_strategie_a_jouer(copie)["tranches"]
-    ks = [int(k) for k in journal["envois"][-1][1].split(",")]
+    journal["ordre"].append("recevoir")
+    verts = a.get("verts", {})
+    if passages and all(p in verts for p in passages):   # A-1583 : les passages déjà joués, reçus avant tout envoi
+        ks = sorted({k for p in passages for k in verts[p]})
+    else:
+        ks = [int(k) for k in journal["envois"][-1][1].split(",")]
     tour = len(journal["receptions"]) + 1
     manque = (n - 1) if a.get("manque") == "dernier" else a.get("manque")
     joues = ks if manque is None or (a.get("manque_une_fois") and tour > 1) else [k for k in ks if k != manque]
@@ -1218,6 +1253,113 @@ def les_cas_github(prog, travail):
         r.append(("%s bout à bout sur dépôts locaux (%s)" % (nom, attendu), ok, "code %s, statut %s, envois %s, deja "
                   "%s, message %s %s" % (res.get("code"), e.get("statut"), [x[1] for x in envois], deja, msg[:160],
                                          res.get("plantage", "")[-200:])))
+    # G10 — A-1583 (BACKLOG, 20-12-2026) : la REPRISE reçoit ce qui est déjà vert sur la pointe, n'envoie que ce qui n'a
+    # ni résultat vert ni passage vivant, et n'envoie RIEN sur un relevé impossible. Premier lancement : l'envoi rend 1
+    # (la branche de jeu est posée, l'état écrit) ; puis la reprise sur la même copie. Cas réel reproduit à 7 tranches
+    # (la fiche factice a 7 versions) : le 20-12-2026 à 21h19, les 63 tranches d'IND-001-RETEST étaient TOUTES vertes
+    # sur la pointe, et la reprise les a renvoyées.
+    tout = list(range(7))
+    for nom, opts, attendu in (
+            ("G10", {"verts": {"8990": tout}}, "toutes_vertes"),
+            ("G10m", {"verts": {"8990": [0, 1, 2], "8991": [3, 4]}, "presents": ["8999"]}, "mêlé"),
+            ("G10i", {"verts": {"8990": tout}, "vivants_impossibles": True}, "vivants_impossibles"),
+            ("G10d", {"verts": {"8990": tout}, "vivants_sans_fin": True}, "vivants_sans_fin"),
+            ("G10r", {"resultats_impossibles": True}, "resultats_impossibles")):
+        c = fabriquer(os.path.join(travail, nom))
+        clone = depots(os.path.join(travail, nom + "_depots"), c, {variables: a_valider})   # « G10 » + « d » = « G10d »
+        premier = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], envoi_code=1)
+        res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], **opts)
+        e = etat(c)
+        envois = [x[1] for x in res.get("envois", [])]
+        ordre = res.get("ordre", [])
+        msg = e.get("message", "")
+        base = premier.get("code") == 1 and [x[1] for x in premier.get("envois", [])] == ["0,1,2,3,4,5,6"] and \
+            not premier.get("vivants") and res.get("vivants") == [[[branche], True]]
+        if attendu == "toutes_vertes":
+            ok = base and res.get("code") == 0 and envois == [] and res.get("attentes") == [] and \
+                res.get("receptions") == [["8990"]] and e.get("statut") == "TERMINÉ" and \
+                e.get("passages_deja_joues") == ["8990"] and ordre[:3] == ["vivants", "resultats", "recevoir"]
+        elif attendu == "mêlé":
+            # 0-4 vertes reçues ; 5 et 6 rouges (8999) ou sans résultat : renvoyées, et seulement elles
+            ok = base and res.get("code") == 0 and envois == ["5,6"] and res.get("receptions", [[]])[0] == \
+                ["8990", "8991"] and e.get("statut") == "TERMINÉ" and [x[4] for x in res.get("attentes", [])] == \
+                [["8999"]]
+        elif attendu in ("vivants_impossibles", "resultats_impossibles"):
+            ok = base and res.get("code") == 2 and envois == [] and res.get("receptions") == [] and \
+                e.get("statut") == "ÉCHEC" and "rien n'est envoyé" in msg
+        else:
+            ok = base and res.get("code") == 1 and envois == [] and res.get("receptions") == [] and \
+                e.get("statut") == "ÉCHEC" and "encore vivants" in msg
+        r.append(("%s reprise A-1583 (%s)" % (nom, attendu), ok,
+                  "premier : code %s envois %s vivants %s ; reprise : code %s, statut %s, envois %s, réceptions %s, "
+                  "ordre %s, vivants %s, message %s %s" % (
+                      premier.get("code"), [x[1] for x in premier.get("envois", [])], premier.get("vivants"),
+                      res.get("code"), e.get("statut"), envois, res.get("receptions"), ordre, res.get("vivants"),
+                      msg[:160], (res.get("plantage", "") + res.get("exception", ""))[-200:])))
+    # G11 — A-1584 (BACKLOG, 20-12-2026) : une branche de jeu PAR PAQUET, au même commit. Réservoir réduit à 3 places
+    # (le pilote change T.PLACES_DE_LA_MOULINETTE) : 7 tranches → 3 paquets → la branche de jeu et « -b2- », « -b3- »,
+    # toutes au distant à la même pointe ; l'état les nomme, et liste les deux supplémentaires « en trop » une fois
+    # tout reçu. G11x : une « -b2- » déjà là à une autre pointe → refus, rien n'est envoyé ni écrasé. G11r : reprise,
+    # les passages vivants sont relevés sur les TROIS branches.
+    b2, b3 = branche[:-len("-tranches")] + "-b2-tranches", branche[:-len("-tranches")] + "-b3-tranches"
+    c = fabriquer(os.path.join(travail, "G11"))
+    clone = depots(os.path.join(travail, "G11_depots"), c, {variables: a_valider})
+    res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], places=3)
+    e = etat(c)
+    envois = res.get("envois", [])
+    pointes = {b: git_local(clone, "ls-remote", "origin", "refs/heads/" + b).split()[:1] for b in (branche, b2, b3)}
+    ok = res.get("code") == 0 and len(envois) == 1 and envois[0][0] == [branche, b2, b3] and envois[0][2] and \
+        len({tuple(p) for p in pointes.values()}) == 1 and all(pointes.values()) and \
+        e.get("branche_de_jeu", {}).get("branches") == [branche, b2, b3] and \
+        e.get("branches_de_jeu_en_trop") == [b2, b3] and e.get("statut") == "TERMINÉ"
+    r.append(("G11 7 tranches, 3 places → 3 branches de jeu au même commit, listées en trop à la fin (A-1584)", ok,
+              "code %s, envois %s, pointes %s, état %s / %s, message %s %s" % (
+                  res.get("code"), envois, pointes, e.get("branche_de_jeu", {}).get("branches"),
+                  e.get("branches_de_jeu_en_trop"), e.get("message", "")[:120],
+                  (res.get("plantage", "") + res.get("exception", ""))[-200:])))
+    # G11r — reprise du même lancement (l'envoi rend 1 au premier passage) : vivants relevés sur les trois branches
+    c = fabriquer(os.path.join(travail, "G11r"))
+    clone = depots(os.path.join(travail, "G11r_depots"), c, {variables: a_valider})
+    premier = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], places=3, envoi_code=1)
+    res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], places=3,
+                  verts={"8990": list(range(7))})
+    r.append(("G11r reprise : passages vivants relevés sur la branche de jeu ET ses branches supplémentaires (A-1584)",
+              premier.get("code") == 1 and res.get("code") == 0 and res.get("vivants") == [[[branche, b2, b3], True]]
+              and res.get("envois") == [] and etat(c).get("branches_de_jeu_en_trop") == [b2, b3],
+              "premier %s ; reprise code %s, vivants %s, envois %s" % (premier.get("code"), res.get("code"),
+                                                                      res.get("vivants"), res.get("envois"))))
+    # G11j — D4 du superviseur R-759 du 20-12-2026 : une jumelle posée sous un autre nom reconnu par
+    # CONTRATS.branche_de_jeu, au même commit (cas réel A-1585 : « …-E01-bis-tranches »), est surveillée en reprise et
+    # listée en trop ; « …-ter-tranches » à un AUTRE commit ne l'est pas.
+    c = fabriquer(os.path.join(travail, "G11j"))
+    clone = depots(os.path.join(travail, "G11j_depots"), c, {variables: a_valider})
+    premier = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], places=3, envoi_code=1)
+    bis, ter = branche[:-len("-tranches")] + "-bis-tranches", branche[:-len("-tranches")] + "-ter-tranches"
+    pointe_j = git_local(clone, "ls-remote", "origin", "refs/heads/" + branche).split()[:1]
+    if pointe_j:
+        git_local(clone, "push", "-q", "origin", "%s:refs/heads/%s" % (pointe_j[0], bis))
+    git_local(clone, "push", "-q", "origin", "origin/main:refs/heads/" + ter)
+    res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], places=3,
+                  verts={"8990": list(range(7))})
+    r.append(("G11j jumelle « -bis- » au même commit surveillée et listée ; « -ter- » d'un autre commit écartée (D4)",
+              premier.get("code") == 1 and res.get("code") == 0 and
+              res.get("vivants") == [[[branche, b2, b3, bis], True]] and res.get("envois") == [] and
+              etat(c).get("branches_de_jeu_en_trop") == [b2, b3, bis],
+              "premier %s ; reprise code %s, vivants %s, en trop %s" % (premier.get("code"), res.get("code"),
+                                                                       res.get("vivants"),
+                                                                       etat(c).get("branches_de_jeu_en_trop"))))
+    # G11x — une branche supplémentaire déjà au distant à une AUTRE pointe : refus, rien n'est envoyé, rien d'écrasé
+    c = fabriquer(os.path.join(travail, "G11x"))
+    clone = depots(os.path.join(travail, "G11x_depots"), c, {variables: a_valider})
+    git_local(clone, "push", "-q", "origin", "HEAD:refs/heads/" + b2)
+    avant = git_local(clone, "ls-remote", "origin", "refs/heads/" + b2).split()[:1]
+    res = piloter(prog, travail, "main", copie=c, options=["--sur-github=" + clone], places=3)
+    e = etat(c)
+    r.append(("G11x « -b2- » déjà là à une autre pointe → refus, rien n'est envoyé, rien d'écrasé (A-1584)",
+              res.get("code") == 1 and res.get("envois") == [] and e.get("statut") == "ÉCHEC" and
+              "autre pointe" in e.get("message", "") and
+              git_local(clone, "ls-remote", "origin", "refs/heads/" + b2).split()[:1] == avant,
+              "code %s, envois %s, message %s" % (res.get("code"), res.get("envois"), e.get("message", "")[:160])))
     # G9u — B1-bis, la règle de N seule (sans chaîne) : capacité 64, coût de référence lu (2 538 / 68 s).
     res = piloter(prog, travail, "n", cas_n=[[3150, 64], [4096, 64], [4097, 64], [65, 64], [10, 64], [3, 64]])
     attendu = [[3150, 64, 63, 50], [4096, 64, 64, 64], [4097, 64, "trop"], [65, 64, 33, 2], [10, 64, 10, 1],
@@ -1352,6 +1494,37 @@ SABOTAGES = [
      "        if hors:\n            print(\"BRANCHE DE JEU", "        if False:\n            print(\"BRANCHE DE JEU"),
     ("SG9x", "② : exception de l'envoi qui laisse l'état EN COURS (N3)", L,
      "            echec_imprevu(ch, etat, \"l'envoi des tranches %s\" % texte, e)\n", "            pass\n"),
+    # A-1583 (20-12-2026) : la reprise reçoit ce qui est déjà vert, attend les vivants, n'envoie rien sur un relevé raté
+    ("SG10a", "② : reprise sans relevé avant l'envoi, tout est renvoyé (A-1583)", L,
+     "    if reprise:   # A-1583", "    if False:   # A-1583"),
+    ("SG10b", "② : un résultat rouge présent reçu comme vert (A-1583)", L,
+     "    verts = sorted({str(p) for p, _c, cs in presents if cs == 0}, key=int)",
+     "    verts = sorted({str(p) for p, _c, cs in presents}, key=int)"),
+    ("SG10c", "② : relevé impossible, envoi quand même (A-1583)", L,
+     "        return manquants, 2\n", "        return manquants, None\n"),
+    ("SG10d", "② : passages vivants non attendus (A-1583)", L,
+     "        T.attendre_les_vivants(clone, branches, delai, PAS_D_ATTENTE, horloge=Releveur(horloge, ecrire))\n",
+     "        pass\n"),
+    ("SG10e", "② : passages encore vivants au délai, envoi quand même (A-1583)", L,
+     "        return manquants, 1\n", "        return manquants, None\n"),
+    # A-1584 (20-12-2026) : une branche de jeu par paquet, au même commit
+    ("SG11a", "② : une seule branche de jeu quel que soit le nombre de paquets (A-1584)", L,
+     "                                                          len(T.paquets([codes[k] for k in manquants])))",
+     "                                                          1)"),
+    ("SG11b", "② : branche supplémentaire à une autre pointe acceptée (A-1584)", L,
+     "        if distante and distante[0].decode() != pointe:\n            raise Refus",
+     "        if False:\n            raise Refus"),
+    ("SG11c", "② : reprise, vivants relevés sur la seule branche de jeu (A-1584)", L,
+     "[branche] + jumelles, pointe, codes,", "[branche], pointe, codes,"),
+    # D4 du superviseur R-759 du 20-12-2026 : les jumelles par propriété (G11j)
+    ("SG11e", "② : seules les jumelles « -b<i>- » reconnues, pas « -bis- » (D4)", L,
+     "and C.branche_de_jeu(nom) and sha.strip() == pointe:",
+     "and C.branche_de_jeu(nom) and sha.strip() == pointe and nom[len(prefixe):][:1] == \"b\" and "
+     "nom[len(prefixe) + 1:][:1].isdigit():"),
+    ("SG11f", "② : jumelle d'un autre commit comptée (D4)", L,
+     "and C.branche_de_jeu(nom) and sha.strip() == pointe:", "and C.branche_de_jeu(nom):"),
+    ("SG11d", "② : branches en trop non listées dans l'état (A-1584)", L,
+     '    etat["branches_de_jeu_en_trop"] = en_trop\n', "    pass\n"),
     ("S19c", "borne k <= N au lieu de k < N, « jouer 3 3 » accepté (N-2 du RELU Cowork de 14h58)", EN,
      "0 <= int(argv[5]) < int(argv[6])", "0 <= int(argv[5]) <= int(argv[6])"),
     ("S21", "porte du juge : module de la fiche jugée non passé à la garde (Q4, N-1 du RELU Cowork de 14h58)", V,
