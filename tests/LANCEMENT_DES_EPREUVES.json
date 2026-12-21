@@ -731,7 +731,7 @@
     "{copie}",
     "--saboter"
    ],
-   "pourquoi": "décision de Jean-Luc du 21-11-2026 à 14h36 (A-963, « 1 ») : la carte du circuit fabriquée depuis le code (programmes/FABRIQUER_LA_CARTE_DU_CIRCUIT.py) ; cas sur le vrai collecte_abc.yml (R-732) — pas retiré, élément ① absent, programme renommé, source absente — et sabotages S1 à S6 du fabricant (S5 marquage ATTEND JEAN-LUC, S6 étapes de la moulinette, ajoutés le 25-11-2026) ; 6 s mesurées le 25-11-2026 sur la machine du Chat, sans couverture"
+   "pourquoi": "décision de Jean-Luc du 21-11-2026 à 14h36 (A-963, « 1 ») : la carte du circuit fabriquée depuis le code (programmes/FABRIQUER_LA_CARTE_DU_CIRCUIT.py) ; cas sur le vrai collecte_abc.yml (R-732) — pas retiré, élément ① absent, programme renommé, source absente — et sabotages S1 à S6 du fabricant (S5 marquage ATTEND JEAN-LUC, S6 étapes de la moulinette, ajoutés le 25-11-2026) ; 6 s mesurées le 25-11-2026 sur la machine du Chat, sans couverture ; 21-12-2026 (rouge sur main depuis le 26-11-2026, étape « declarer » de c37623a529) : étapes internes de la moulinette reconnues par une propriété (appel alias.fonction d'un module du dépôt, sans programme), cas C6 étape renommée et C7 appel retiré, sabotages S7 à S10 ; superviseur R-759 du 21-12-2026 : une branche sans programme qui appelle la comptabilité commune des étapes à programme (V.temoigner) est une anomalie, cas C8 (trier) et C9 (juger) programme sorti en constante, sabotages S11 et S12 ; superviseur R-759 n°2 : complément des fonctions locales de l'enchaîneur communes aux branches à programme (lancer, options_de_cours), cas C10 (juger sans programme ni témoin, sonde P6b) et sabotage S13"
   },
   "AncreC5": {
    "chemin": "tests/EPREUVE_DE_L_ANCRE_DE_C5_Sam_21-11-2026.py",
