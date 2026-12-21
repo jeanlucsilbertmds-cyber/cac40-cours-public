@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=QuandJouerSabT5,QuandJouerSabT6,QuandJouerSabT7,Alimenter,AlimenterSabots,Moulinette,MoulinetteSabot,StochRemontee,TemoinC5E10,Tri,TriNomInstable,VenteReglable,VenteReglableSabot
+pointe=085489ab301280e6d0112ecbe435951e88307066
