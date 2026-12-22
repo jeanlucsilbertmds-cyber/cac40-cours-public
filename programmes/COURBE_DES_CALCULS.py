@@ -334,7 +334,8 @@ def divisions_des_sorties(racine, contrats, barres, connus, seuil):
       [rend: 1]
     ⑥ TRAITEMENT — ① lire le fichier et ses champs · ② pour chaque ligne : facteur = actions_avant ÷ actions_apres ;
       quand le fichier de cours porte ce jour et une séance d'avant, exiger |quotient des clôtures ÷ facteur − 1| ≤
-      seuil · ③ une valeur absente du fichier, ou sans séance avant ce jour, est gardée sans contrôle : rien n'est à
+      seuil, ET qu'une action de plus ou de moins par action ancienne n'y colle pas mieux (Cowork, RF-1, 23-12-2026 : à
+      25 % près, « 4 pour 1 » passait pour Alcatel, qui est à 5 pour 1) · ③ une valeur absente du fichier, ou sans séance avant ce jour, est gardée sans contrôle : rien n'est à
       corriger.
     ⑦ UNITÉ — Un rapport sans unité.
     ⑧ POURQUOI — Mesuré le 22-12-2026 : sans ces divisions, 44 places du classement de C-35 étaient fausses, et une
@@ -364,7 +365,9 @@ def divisions_des_sorties(racine, contrats, barres, connus, seuil):
         k = next((i for i, (d, _l) in enumerate(s) if d >= jour), None)
         if k:
             r = float(s[k][1]["close"]) / float(s[k - 1][1]["close"])
-            if s[k][0] != jour or abs(r / facteur - 1) > seuil:
+            n = 1 / facteur
+            voisin = min((n - 1, n, n + 1), key=lambda x: abs(r * x - 1) if x > 0 else float("inf")) != n
+            if s[k][0] != jour or abs(r / facteur - 1) > seuil or voisin:
                 raise ValueError(f"la courbe des calculs : la division de {m} du {jour} (facteur {facteur:.4f}) ne se voit "
                                  f"pas dans les cours (le {s[k][0]} : ×{r:.4f}) ; rien n'est jugé")
         par_m.setdefault(m, []).append((jour, facteur, "division d'actions, société sortie", x["source"]))
