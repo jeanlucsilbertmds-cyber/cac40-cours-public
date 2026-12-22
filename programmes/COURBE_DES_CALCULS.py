@@ -379,7 +379,8 @@ def corriger(barres, ops, connus, facteur_apres, sorties):
     ③ ENTRÉE — `barres` : mnémonique → {date : ligne lue (textes)}, le « barres » de `LIRE_LES_COURS.lire`, NON
       modifié · `ops`, `connus` : les deux rendus de `operations_par_mnemonique` · `facteur_apres` :
       RECONSTRUIRE.facteur_apres (le produit des facteurs des opérations de date STRICTEMENT postérieure à la date
-      donnée, None si l'un est inconnu).
+      donnée, None si l'un est inconnu) · `sorties` : le rendu de `divisions_des_sorties`, les seules opérations
+      appliquées à une valeur hors de `connus`.
     ④ CONDITIONS D'ENTRÉE — Les cinq champs de chaque barre se lisent en nombres. Chaque barre d'une valeur CONNUE a un
       facteur connu ; sinon ValueError, qui compte et nomme les barres sans facteur.
     ⑤ SORTIE — DEUX valeurs : ① mnémonique → {date : ligne}, chaque ligne une COPIE de la ligne lue, ses cinq champs
