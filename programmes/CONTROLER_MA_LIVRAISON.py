@@ -2312,8 +2312,12 @@ def main():
     # manifeste disait 32 séances « NON DÉCIDÉE » que le lecteur classait désormais ; ce garde-fou est passé vert
     # après la fusion, et rien n'a rougi avant l'épreuve longue VingtAns (P5), une nuit plus tard. Le contrôle est
     # programmes/CONTROLER_LES_MANIFESTES.py, appelé tel quel (R-708). Un contrôle qui ne peut pas tourner refuse
-    # (R-734).
-    refus.extend(refus_des_manifestes(os.path.dirname(os.path.dirname(os.path.abspath(chemin)))))
+    # (R-734). Un « append » isolé, comme tous les refus de ce programme (A-1622, 22-12-2026) : le sabotage de
+    # programmes/EPREUVES_DU_GARDE_FOU.py retire chaque refus ligne par ligne ; écrit par « extend » le 11-12-2026, celui-ci
+    # l'empêchait de mesurer quoi que ce soit.
+    _manifestes = refus_des_manifestes(os.path.dirname(os.path.dirname(os.path.abspath(chemin))))
+    if _manifestes:
+        refus.append(_manifestes[0])   # au plus un texte (⑤ de refus_des_manifestes)
 
     # ⑤ R-755 ② ET ③ — 30-09-2026 (A-494, décision de Jean-Luc du 29-09 à 09h36).
     # ② Tout programme dont le CODE diffère de la version officielle est vérifié par
