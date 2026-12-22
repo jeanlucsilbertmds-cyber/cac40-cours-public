@@ -887,7 +887,8 @@ CAS = [
       "CONTROLER_LES_MANIFESTES.py": "manifestes_perimes = lambda racine: (['MANIFESTE PÉRIMÉ : épreuve'], 1)\n"}),
     ("R-118 : contrôle des manifestes impossible", CORRECT, 1,
      "R-734 : le contrôle des manifestes ne peut pas tourner — refus (A-1622)",
-     {"cas.py": PROG_CORRECT, "CONTROLER_LES_MANIFESTES.py": "raise OSError('épreuve')\n"}),
+     {"cas.py": PROG_CORRECT, "CONTROLER_LES_MANIFESTES.py": "raise OSError('épreuve')\n"},
+     {"sortie_contient": ["NON MESURÉS"]}),
     ("gestes : registre sans protocole", CORRECT, 1,
      "R-734 : sans la liste des gestes, le contrôle ne peut pas tourner — refus",
      {"cas.py": PROG_CORRECT}, {"fichiers": {"gouvernance/REGISTRE_REGLES.md": REGISTRE_SANS_PROTOCOLE}}),
@@ -1356,7 +1357,7 @@ def un_cas_de_refus_passe(garde):
 
     ① RÔLE — Le corps unique du sabotage du programme : la sélection des cas (ceux qui doivent
       être refusés), le lanceur (`lancer_un_cas`, avec le montage du cas) et le critère (un
-      code 0).
+      code 0, ou un refus rendu sans un texte exigé par le montage).
     ② CONTEXTE D APPEL — `saboter_le_programme`, une fois sur la copie intacte (le témoin), puis
       une fois par copie sabotée.
     ③ ENTRÉE — `garde` : le chemin d'un garde-fou à lancer.
