@@ -837,7 +837,10 @@ def tour(racine):
                         {os.path.basename(F.CIRCUIT_EPREUVES): [passage(titre_q)]})))
         # Q8 : les titres sont lus dans les TROIS circuits (une demande d'épreuves voit la série en cours)
         if len(table.get("epreuves_longues") or {}) >= 1:
-            code0 = list(table["epreuves_longues"])[0]
+            # UNE ÉPREUVE D'UN TENANT, PAS UNE FAMILLE (A-1620, 22-12-2026) : « MotifDecale », famille en tranches posée en tête de la
+            # table le 13-12-2026, n'est pas un code que le relais connaît (ses codes sont MotifDecaleT0…) ; le premier code de la table
+            # faisait rougir ce cas depuis ce jour-là. On prend la première épreuve qui ne porte pas « tranches ».
+            code0 = [c for c, e in table["epreuves_longues"].items() if "tranches" not in e][0]
             accepte("Q8 épreuves pendant une série (1+10) et une certification (11+3)",
                     attendu_premiere(["s places 1+10", "c places 11+3"], 1), "1",
                     *relayer("main", [(NOM, f"circuit=epreuve\nepreuves={code0}\n".encode())], en_cours=json.dumps(

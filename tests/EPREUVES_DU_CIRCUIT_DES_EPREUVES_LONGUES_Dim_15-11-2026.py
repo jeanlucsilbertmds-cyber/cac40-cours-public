@@ -4,7 +4,7 @@
 
 LE SENS EN TÊTE. Étape GHUB ② (décisions de Jean-Luc A-809, A-811, A-816 du 15-11-2026, « GitHub en priorité ») : le
 circuit .github/workflows/epreuves_longues.yml du dépôt public joue sur GitHub, une machine par épreuve, au plus
-PARTS_EN_MEME_TEMPS à la fois, les épreuves longues d'un tenant nommées par une demande. Cette épreuve garde, au dépôt,
+PLACES_LONGUES à la fois, les épreuves longues d'un tenant nommées par une demande. Cette épreuve garde, au dépôt,
 les cinq propriétés de l'étape : ① une demande ne porte que des CODES, la commande est figée dans la table ; ② même
 groupe de concurrence et même budget de machines que les séries ; ③ la table recense les épreuves longues connues ;
 ④ rien de privé ne sort (contrôle des fichiers écrits au public, confronté au registre de provenance) ; ⑤ le
@@ -38,7 +38,7 @@ rapatriement rend, pour chaque épreuve, le code de sortie et la sortie capturé
   chemin qui remonte (« .. »).
   G (le gabarit fabriqué) : G1 EPREUVES est fabriqué sans repère de format non rempli (« %( »), porte SON groupe de
   passage (GROUPE_DES_EPREUVES, par branche ; SERIES le sien, GROUPE_DES_SERIES : étape FILE-2) et « max-parallel » =
-  PARTS_EN_MEME_TEMPS, sa largeur CALCULÉE est celle du réservoir (RESERVOIR_DES_PLACES, PLACES_LONGUES), et la largeur calculée des circuits fabriqués tient dans TACHES_EN_MEME_TEMPS_DU_COMPTE
+  TRANCHES_AU_PLUS (tous les jobs d'une demande créés aussitôt, A-1619 ; ce sont les places qui bornent), sa largeur CALCULÉE est celle du réservoir (RESERVOIR_DES_PLACES, PLACES_LONGUES), et la largeur calculée des circuits fabriqués tient dans TACHES_EN_MEME_TEMPS_DU_COMPTE
   (`refus_de_la_largeur`, A-884, 17-11-2026 ; avant : la part plus une marge écrite à la main) ; G2 le filet des gabarits l'accepte, et
   le refuse privé de « persist-credentials: false », poussant vers main, ou signant de l'identité des séries ; G3 le pas
   « Fabriquer la matrice », extrait du gabarit et joué par bash sur une version minuscule, rend la matrice des codes
@@ -765,8 +765,14 @@ def tour(racine, source_git=None, fragment_p3=None):
         # étape FILE-2 : chaque circuit a SON groupe de passage, nommé par la branche (la protection fine)
         if groupes != [[F.GROUPE_DES_EPREUVES], [F.GROUPE_DES_SERIES]]:
             faux.append(f"G1 groupes de concurrence épreuves / séries : {groupes}")
-        if E.count("max-parallel: %d\n" % F.PARTS_EN_MEME_TEMPS) != 1 or len(re.findall("max-parallel", E)) != 1:
-            faux.append("G1 « max-parallel » du gabarit des épreuves n'est pas PARTS_EN_MEME_TEMPS")
+        # A-1619 (22-12-2026) : à 18, un job en attente de sa place empêchait la création d'un autre dont la place était
+        # libre ; la borne des 18 machines est la place de chaque job, et la phrase du circuit doit le dire
+        if E.count("max-parallel: %d\n" % F.TRANCHES_AU_PLUS) != 1 or len(re.findall("max-parallel", E)) != 1:
+            faux.append("G1 « max-parallel » du gabarit des épreuves n'est pas TRANCHES_AU_PLUS")
+        if f"au plus\n# {F.PLACES_LONGUES} à la fois" not in E:
+            faux.append("G1 le texte du circuit ne dit pas le nombre de places")
+        if len(re.findall(r"^      group: " + re.escape(F.PREFIXE_DES_PLACES), E, re.M)) != 2:
+            faux.append("G1 un job du circuit des épreuves n'est pas borné par une place")
         # A-884 (17-11-2026) : la largeur se CALCULE sur les fiches fabriquées ; avant, G1 comparait la part à une marge
         # écrite à la main (10), restée verte à 16 + 10 = 26 > 20
         soir_g1 = F.fabriquer_le_circuit(open(os.path.join(racine, CIRCUIT_PRIVE), encoding="utf-8").read())
@@ -1136,8 +1142,8 @@ SABOTAGES = {
                                      'ARGUMENT_FIGE = r"\\{copie\\}|.+"')],
     "SE07_table_admet_le_saboter_d_une_serie": [(FABRICANT, '        if chemin in series and "--saboter" in arguments:\n',
                                                  "        if False:\n")],
-    "SE08_epreuves_hors_du_budget": [(FABRICANT, '"en_meme_temps": PARTS_EN_MEME_TEMPS, "branches": EPREUVES_BRANCHES,',
-                                      '"en_meme_temps": 16, "branches": EPREUVES_BRANCHES,')],
+    "SE08_jobs_en_attente_bornes_a_18": [(FABRICANT, '"en_meme_temps": TRANCHES_AU_PLUS, "places": PLACES_LONGUES,',
+                                      '"en_meme_temps": PARTS_EN_MEME_TEMPS, "places": PLACES_LONGUES,')],
     "SE09_epreuves_dans_un_autre_groupe": [(FABRICANT, '"groupe": GROUPE_DES_EPREUVES,',
                                             '"groupe": "epreuves-longues",')],
     # étape FILE-2 : les places ne sont plus écrites dans la matrice (toutes les demandes sur les places 1, 2, 3…)

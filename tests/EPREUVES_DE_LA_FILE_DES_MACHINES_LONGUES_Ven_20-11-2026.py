@@ -197,7 +197,10 @@ def tour(racine):
         longs = [os.path.basename(F.CIRCUIT_SERIES), os.path.basename(F.CIRCUIT_EPREUVES),
                  os.path.basename(F.CIRCUIT_CERTIFICATION)]
         table = json.load(open(os.path.join(racine, TABLE), encoding="utf-8"))
-        codes = list(table.get("epreuves_longues") or {})
+        # DES ÉPREUVES D'UN TENANT, PAS DES FAMILLES (A-1620, 22-12-2026) : « MotifDecale », famille en tranches posée en
+        # tête de la table le 13-12-2026, n'est pas un code que le relais connaît (ses codes sont MotifDecaleT0…) ; F1
+        # rougissait depuis ce jour-là. On ne prend que les épreuves qui ne portent pas « tranches ».
+        codes = [c for c, e in (table.get("epreuves_longues") or {}).items() if "tranches" not in e]
         # ---- F1 : le relais, joué, avec le réservoir plein (trois passages en cours)
         outils = os.path.join(d, "outils")
         os.makedirs(outils)
