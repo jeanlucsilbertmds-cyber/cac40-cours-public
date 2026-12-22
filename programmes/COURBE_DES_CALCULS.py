@@ -411,8 +411,7 @@ def corriger(barres, ops, connus, facteur_apres, sorties):
             sans_operations_connues.append(m)
         liste = ops.get(m, [])
         c = out[m] = {}
-        if m not in connus:
-            liste = sorties.get(m, [])
+        liste = liste if m in connus else sorties.get(m, [])
         for d, ligne in b.items():
             p = facteur_apres(liste, d.isoformat() if hasattr(d, "isoformat") else str(d))
             if p is None:
@@ -548,7 +547,9 @@ def main(argv):
         connus, ops = lire_les_operations(racine)
         vues, non_vues = operations_jugees(cours, ops, table, L.COMMUN.norm_valeur)
         par_m, connus_m = operations_par_mnemonique(table, L.COMMUN.norm_valeur, connus, ops)
-        courbe, inconnues = (corriger(cours["barres"], par_m, connus_m, _assembler().R.facteur_apres) if brut
+        courbe, inconnues = (corriger(cours["barres"], par_m, connus_m, _assembler().R.facteur_apres,
+                                      divisions_des_sorties(racine, L.CONTRATS, cours["barres"], connus_m,
+                                                            _assembler().seuil_de_variation())) if brut
                              else (cours["barres"], sorted(m for m in cours["barres"] if m not in connus_m)))
         seuil = _assembler().seuil_de_variation()
         toutes = [d for b in cours["barres"].values() for d in b]
