@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=MotifDecaleT5,MotifDecaleT6,MotifDecaleT7,MotifDecaleT8,CircuitLecteur,EcartDeGain
+pointe=ec5ecad7d8edd514fc7acef809541c348552697b
