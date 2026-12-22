@@ -24,6 +24,8 @@ LES ÉPREUVES
      et une fiche qui la demande pour un signal qui n'attend pas le marché.
   E7 LA VUE : une valeur hors de l'indice ce jour-là, ou sans cours ce jour-là, n'est pas rendue ; aucune séance
      postérieure au jour demandé ; `seances` 0 ou vrai refusé.
+  E7b UN LONG TROU : une valeur sans cours pendant 21 séances, puis revenue, ne rend que ses séances d'après le trou ; un
+     trou de 20 séances ne coupe pas. Cas réel : EDEN, sans cours de 2017 à 2023, passait en tête avec +256 %.
   E8 `jouer` du juge, de bout en bout sur le maître : chaque opération vient d'un signal du module, et une fiche qui ne
      demande que « cours » joue comme avant (le signal n'a pas reçu de marché).
 LES SABOTAGES (--saboter) — chacun modifie une copie ; au moins une épreuve doit rougir : voir SABOTAGES.
@@ -66,6 +68,7 @@ SABOTAGES = {
                                "                continue\n", "", "E7"),
     "V2_vue_non_bornee": (JUGE, "            k = bisect.bisect_right(d, jour)\n            if k and d[k - 1] == jour:",
                           "            k = len(d)\n            if k:", "E4"),
+    "V4_trou_enjambe": (JUGE, "max(self._debut[v][k - 1], k - seances)", "max(0, k - seances)", "E7b"),
     "V3_sans_cours_ce_jour_admise": (JUGE, "if k and d[k - 1] == jour:", "if k:", "E7"),
     "J1_demande_non_exigee": (JUGE, 'bind(None, **_plus, **reglages)', 'bind_partial(None, **_plus, **reglages)', "E6"),
     "J2_marche_donne_a_tous": (JUGE, "if demande_les_autres(fiche) else None\n", "if True else None\n", "E8"),
@@ -236,6 +239,16 @@ def epreuves(racine):
     r["E7"] = (sorted(a7) == ["A"] and [b["date"] for b in a7["A"]] == D[2:] and sorted(b7) == ["A", "B", "C"]
                and all([b["date"] for b in s] == D[:3] for s in b7.values()) and leve(lambda: v7.membres(D[0], 0))
                and leve(lambda: v7.membres(D[0], True)), "%s · %s" % (sorted(a7), {v: len(s) for v, s in b7.items()}))
+    J7 = ["2024-%02d-%02d" % (1 + k // 28, 1 + k % 28) for k in range(60)]
+    def troue(n):
+        """Une valeur complète et une valeur à qui manquent `n` séances. ① RÔLE — E7b. ② CONTEXTE D'APPEL — E7b.
+        ③ ENTRÉE — `n`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : le nombre de séances rendues. [rend: 1]
+        ⑥ TRAITEMENT — — ⑦ UNITÉ — séances. ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend.
+        [sort: non]
+        """
+        jeu = {"A": serie([1] * 60, J7), "T": serie([1] * (60 - n), J7[:10] + J7[10 + n:])}
+        return len(J.VueDuMarche(jeu, ["A", "T"], None).membres(J7[40], 99)["T"])
+    r["E7b"] = (troue(21) == 10 and troue(20) == 21, "trou de 21 : %d séances rendues ; trou de 20 : %d" % (troue(21), troue(20)))
     pos = charger(os.path.join(racine, "programmes", "MODULE_POSITIONS.py"), "positions_force_relative")
     bornes = ("2024-01-02", "2026-11-30")
     jouees, _ = J.jouer(FICHE, cours, mnemo, J.signal_de_la_fiche(racine, FICHE), pos, periode=bornes, lecture=lecture)

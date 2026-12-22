@@ -866,6 +866,12 @@ COLONNES_DU_SIGNAL = ("module_signal", "fonction_signal", "reglages_signal")
 _MODULES_DE_SIGNAL = {}
 
 
+# Au-delà de ce nombre de séances sans cours, deux morceaux d'une même série ne se comparent plus (un mois de bourse).
+# Mesuré le 22-12-2026 sur le témoin des 20 ans : les trous d'un membre sont de quelques séances, ou de plusieurs mois à
+# plusieurs années (société sortie puis revenue).
+TROU_QUI_COUPE = 20
+
+
 class VueDuMarche:
     """Les cours de TOUTES les valeurs de l'univers, lisibles seulement jusqu'à un jour donné, pour un signal qui classe.
 
@@ -896,13 +902,27 @@ class VueDuMarche:
         ① RÔLE — construire la vue. ② CONTEXTE D'APPEL — `jouer` ; les épreuves. ③ ENTRÉE — `self` : la vue ·
         `cours`, `univers`, `lecture` : voir la classe. ④ CONDITIONS D'ENTRÉE — celles de la classe.
         ⑤ SORTIE — aucune valeur. [rend: rien]
-        ⑥ TRAITEMENT — garder les séries non vides de l'univers et la liste de leurs dates. ⑦ UNITÉ — —
-        ⑧ POURQUOI — les dates à part : la recherche du jour se fait par dichotomie, une fois par date et par valeur.
+        ⑥ TRAITEMENT — ① garder les séries non vides de l'univers et la liste de leurs dates · ② pour chaque séance, noter
+          où commence le morceau de série qui la porte : un nouveau morceau s'ouvre quand plus de `TROU_QUI_COUPE`
+          séances manquent entre deux cours, comptées sur les dates de toutes les valeurs. ⑦ UNITÉ — séances
+        ⑧ POURQUOI — les dates à part : la recherche du jour se fait par dichotomie, une fois par date et par valeur. LES
+          MORCEAUX : dans le témoin des 20 ans, une société revenue dans l'indice n'a parfois aucun cours pendant des
+          années (EDEN, du 28-02-2017 au 19-06-2023) ; comptées en séances, « les 252 dernières » enjambaient ce trou, et
+          la valeur passait en tête du classement avec +256 % (mesuré le 22-12-2026).
         ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
         [sort: non]
         """
         self._series = {v: cours[v] for v in univers if cours.get(v)}
         self._dates = {v: [b["date"] for b in s] for v, s in self._series.items()}
+        rang = {d: k for k, d in enumerate(sorted({d for ds in self._dates.values() for d in ds}))}
+        self._debut = {}
+        for v, ds in self._dates.items():
+            debuts, courant = [], 0
+            for k, d in enumerate(ds):
+                if k and rang[d] - rang[ds[k - 1]] - 1 > TROU_QUI_COUPE:
+                    courant = k
+                debuts.append(courant)
+            self._debut[v] = debuts
         self._passages = None if lecture is None else lecture["passages"]
         self._faits = {}
 
@@ -913,14 +933,15 @@ class VueDuMarche:
         ③ ENTRÉE — `self` : la vue · `jour` : AAAA-MM-JJ, la séance décidée · `seances` : combien de séances rendre.
         ④ CONDITIONS D'ENTRÉE — `seances` entier ≥ 1.
         ⑤ SORTIE — UNE valeur : {valeur: liste de séances triées}. Une valeur qui n'a pas de cours ce jour-là même est
-          absente ; une valeur qui a moins de `seances` séances est présente avec ce qu'elle a. [rend: 1]
+          absente ; une valeur qui a moins de `seances` séances depuis le dernier long trou est présente avec ce qu'elle
+          a. [rend: 1]
         ⑥ TRAITEMENT — pour chaque valeur : dans l'indice ce jour (`dans_l_indice`, la seule règle), un cours daté du
-          jour, puis la tranche qui finit à ce jour.
+          jour, puis la tranche qui finit à ce jour, sans remonter au-delà d'un long trou.
         ⑦ UNITÉ — Des séances.
         ⑧ POURQUOI — Les membres du JOUR, jamais ceux d'aujourd'hui : sinon ce qui achète la hausse est avantagé,
           puisqu'on entre dans l'indice en montant (biais du survivant).
-        ⑨ CE QUI CLOCHE — Les séances se comptent sur la série de la valeur : un trou de cours n'est pas compté, la
-          période couvre alors quelques jours de plus. ⑩ EFFET — aucun.
+        ⑨ CE QUI CLOCHE — Un trou de `TROU_QUI_COUPE` séances ou moins n'est pas compté : la période couvre alors
+          jusqu'à quelques semaines de plus. ⑩ EFFET — aucun.
         ⑪ TERMINAISON — Rend la main, ou lève ValueError si `seances` < 1. [sort: non]
         """
         import bisect
@@ -932,7 +953,7 @@ class VueDuMarche:
                 continue
             k = bisect.bisect_right(d, jour)
             if k and d[k - 1] == jour:
-                rendu[v] = self._series[v][max(0, k - seances):k]
+                rendu[v] = self._series[v][max(self._debut[v][k - 1], k - seances):k]
         return rendu
 
     def pour(self, valeur):

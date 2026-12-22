@@ -36,10 +36,14 @@ COMMENT UNE FICHE LE NOMME (A-542, 30-10-2026) — quatre colonnes de `donnees/c
   du mois d'avant) ; on ne sait pas, dans nos fichiers de cours, qu'elle est la dernière du mois.
   LES MEMBRES DU JOUR : la vue du juge ne rend que les valeurs dans l'indice ce jour-là. Classer les membres
   d'aujourd'hui avantagerait ce qui achète la hausse, puisqu'on entre dans l'indice en montant.
-⑨ CE QUI CLOCHE — ① Une valeur qui n'a pas `periode + saut + 1` séances n'est pas classée : une société récente ne peut
-  pas être achetée la première année. ② Les clôtures ne comptent pas les dividendes : une action qui en verse beaucoup
+⑨ CE QUI CLOCHE — ① Une valeur qui n'a pas `periode + saut + 1` séances sans long trou n'est pas classée : une société
+  récente, ou revenue dans l'indice après des mois sans cours, ne peut pas être achetée la première année. ② Les clôtures ne comptent pas les dividendes : une action qui en verse beaucoup
   est classée un peu trop bas. ③ Une valeur sans cours à la première séance du mois est jugée à sa première séance
-  suivante, avec le classement de ce jour-là. ④ Le début d'une série, ou d'un morceau après un trou, n'est jamais un
+  suivante, avec le classement de ce jour-là. ④ Une division
+  d'actions que la courbe des calculs ne corrigerait pas se lirait comme une chute : la valeur tomberait en bas du
+  classement pendant un an. Dix divisions de sociétés sorties de l'indice ont été ajoutées pour cela le 22-12-2026
+  (`divisions_des_sorties` de programmes/COURBE_DES_CALCULS.py, BACKLOG A-1624) ; leurs autres opérations (distributions,
+  droits) restent inconnues. ⑤ Le début d'une série, ou d'un morceau après un trou, n'est jamais un
   signal : la séance d'avant manque pour savoir si le mois est nouveau.
 ⑩ EFFET — Aucun : bibliothèque standard seule ; n'écrit rien, ne touche pas au réseau.
 ⑪ TERMINAISON — Rend la main. [sort: non]
