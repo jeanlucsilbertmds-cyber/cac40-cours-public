@@ -282,11 +282,12 @@ SAB = {
     "SD1 divisions des sorties oubliées": ("COURBE_DES_CALCULS.py", "liste if m in connus else sorties.get(m, [])\n",
                                            "liste if m in connus else []\n"),
     "SD2 facteur à l'envers, contrôle sur les cours retiré": ("COURBE_DES_CALCULS.py",
-                                                            "            if s[k][0] != jour or abs(r / facteur - 1) > seuil:\n",
+                                                            "            if s[k][0] != jour or abs(r / facteur - 1) > seuil or voisin:\n",
                                                             "            facteur = 1 / facteur\n            if False:\n"),
     "SD3 contrôle sur les cours retiré": ("COURBE_DES_CALCULS.py",
-                                          "            if s[k][0] != jour or abs(r / facteur - 1) > seuil:\n",
+                                          "            if s[k][0] != jour or abs(r / facteur - 1) > seuil or voisin:\n",
                                           "            if False:\n"),
+    "SD6 facteur voisin accepté": ("COURBE_DES_CALCULS.py", "seuil or voisin:\n", "seuil:\n"),
     "SD4 valeur déjà connue admise": ("COURBE_DES_CALCULS.py", "        if m in connus:\n            raise", "        if False:\n            raise"),
     "SD5 divisions des sorties oubliées en ligne de commande": ("COURBE_DES_CALCULS.py",
                                                               "                                      divisions_des_sorties(racine, L.CONTRATS, cours[\"barres\"], connus_m,\n"
@@ -553,10 +554,13 @@ def cas(racine):
                 f"{len(lignes)} division(s), {vus} barre(s) recalculées, {len(faux)} fausse(s) {faux[:3]}")
 
     def c15():
-        # deux lignes fausses, chacune seule : une date décalée d'un jour, une valeur que RECONSTRUIRE connaît déjà
+        # lignes fausses, chacune seule : une date décalée d'un jour, un facteur voisin (Cowork, RF-1), une valeur que
+        # RECONSTRUIRE connaît déjà
         lu = L.lire(racine, TEMOIN)
         vrai, dits = L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES, []
         for ligne, attendu in (("SW,2001-03-08,1,4,x,x", "ne se voit pas dans les cours"),
+                               ("ALU,2000-05-22,1,4,x,x", "ne se voit pas dans les cours"),
+                               ("SW,2001-03-07,1,5,x,x", "ne se voit pas dans les cours"),
                                ("ML,2022-06-16,1,4,x,x", "est déjà connu de RECONSTRUIRE")):
             with open(os.path.join(racine, "essai_courbe", "DIVISIONS_FAUSSES.csv"), "w", encoding="utf-8") as h:
                 h.write(",".join(L.CONTRATS.DIVISIONS_DES_SOCIETES_SORTIES) + "\n" + ligne + "\n")
@@ -568,7 +572,7 @@ def cas(racine):
                 dits.append("refusé" if attendu in str(e) else str(e)[:120])
             finally:
                 L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES = vrai
-        return dits == ["refusé", "refusé"], f"date décalée d'un jour, valeur déjà connue : {dits}"
+        return dits == ["refusé"] * 4, f"date décalée d'un jour, facteurs voisins, valeur déjà connue : {dits}"
 
     def c16():
         # le programme lancé seul (superviseur R-759 du 22-12-2026 : `main` appelait `corriger` sans les divisions des
