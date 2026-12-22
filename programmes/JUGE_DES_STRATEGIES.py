@@ -882,7 +882,8 @@ class VueDuMarche:
     ③ ENTRÉE — `cours` : les séries par valeur · `univers` : les valeurs jouées par la fiche · `lecture` : le second
       rendu de `lire_par_le_lecteur` (« passages »), ou None.
     ④ CONDITIONS D'ENTRÉE — Chaque série est triée par date (AAAA-MM-JJ), comme `jouer` les reçoit.
-    ⑤ SORTIE — L'objet ; `pour(valeur)` rend un `MarcheVuParUneValeur`. [rend: 0]
+    ⑤ SORTIE — L'objet ; `pour(valeur)` rend un `MarcheVuParUneValeur`.
+      [rend: 0]
     ⑥ TRAITEMENT — Garder les séries sans les copier, leurs dates à part pour chercher vite, et les passages dans
       l'indice.
     ⑦ UNITÉ — Des séances.
@@ -893,24 +894,32 @@ class VueDuMarche:
     ⑨ CE QUI CLOCHE — Un programme de signal pourrait demander un jour plus tardif que la séance qu'il décide :
       l'épreuve de chaque signal de cette sorte doit donc vérifier qu'il demande le jour décidé, en coupant les séries.
     ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main. [sort: non]
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
     """
 
     def __init__(self, cours, univers, lecture):
         """Range les séries, leurs dates et les passages.
 
-        ① RÔLE — construire la vue. ② CONTEXTE D'APPEL — `jouer` ; les épreuves. ③ ENTRÉE — `self` : la vue ·
-        `cours`, `univers`, `lecture` : voir la classe. ④ CONDITIONS D'ENTRÉE — celles de la classe.
-        ⑤ SORTIE — aucune valeur. [rend: rien]
+        ① RÔLE — construire la vue.
+        ② CONTEXTE D'APPEL — `jouer` ; les épreuves.
+        ③ ENTRÉE — `self` : la vue ·
+        `cours`, `univers`, `lecture` : voir la classe.
+        ④ CONDITIONS D'ENTRÉE — celles de la classe.
+        ⑤ SORTIE — aucune valeur.
+          [rend: rien]
         ⑥ TRAITEMENT — ① garder les séries non vides de l'univers et la liste de leurs dates · ② pour chaque séance, noter
           où commence le morceau de série qui la porte : un nouveau morceau s'ouvre quand plus de `TROU_QUI_COUPE`
-          séances manquent entre deux cours, comptées sur les dates de toutes les valeurs. ⑦ UNITÉ — séances
+          séances manquent entre deux cours, comptées sur les dates de toutes les valeurs.
+        ⑦ UNITÉ — séances
         ⑧ POURQUOI — les dates à part : la recherche du jour se fait par dichotomie, une fois par date et par valeur. LES
           MORCEAUX : dans le témoin des 20 ans, une société revenue dans l'indice n'a parfois aucun cours pendant des
           années (EDEN, du 28-02-2017 au 19-06-2023) ; comptées en séances, « les 252 dernières » enjambaient ce trou, et
           la valeur passait en tête du classement avec +256 % (mesuré le 22-12-2026).
-        ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
-        [sort: non]
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
         """
         self._series = {v: cours[v] for v in univers if cours.get(v)}
         self._dates = {v: [b["date"] for b in s] for v, s in self._series.items()}
@@ -929,20 +938,24 @@ class VueDuMarche:
     def membres(self, jour, seances):
         """Rend, pour chaque valeur de l'indice ce jour-là, ses `seances` dernières séances, jour compris, jamais après.
 
-        ① RÔLE — La seule lecture des cours des autres valeurs. ② CONTEXTE D'APPEL — `MarcheVuParUneValeur.membres`.
+        ① RÔLE — La seule lecture des cours des autres valeurs.
+        ② CONTEXTE D'APPEL — `MarcheVuParUneValeur.membres`.
         ③ ENTRÉE — `self` : la vue · `jour` : AAAA-MM-JJ, la séance décidée · `seances` : combien de séances rendre.
         ④ CONDITIONS D'ENTRÉE — `seances` entier ≥ 1.
         ⑤ SORTIE — UNE valeur : {valeur: liste de séances triées}. Une valeur qui n'a pas de cours ce jour-là même est
           absente ; une valeur qui a moins de `seances` séances depuis le dernier long trou est présente avec ce qu'elle
-          a. [rend: 1]
+          a.
+          [rend: 1]
         ⑥ TRAITEMENT — pour chaque valeur : dans l'indice ce jour (`dans_l_indice`, la seule règle), un cours daté du
           jour, puis la tranche qui finit à ce jour, sans remonter au-delà d'un long trou.
         ⑦ UNITÉ — Des séances.
         ⑧ POURQUOI — Les membres du JOUR, jamais ceux d'aujourd'hui : sinon ce qui achète la hausse est avantagé,
           puisqu'on entre dans l'indice en montant (biais du survivant).
         ⑨ CE QUI CLOCHE — Un trou de `TROU_QUI_COUPE` séances ou moins n'est pas compté : la période couvre alors
-          jusqu'à quelques semaines de plus. ⑩ EFFET — aucun.
-        ⑪ TERMINAISON — Rend la main, ou lève ValueError si `seances` < 1. [sort: non]
+          jusqu'à quelques semaines de plus.
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — Rend la main, ou lève ValueError si `seances` < 1.
+          [sort: non]
         """
         import bisect
         if isinstance(seances, bool) or not isinstance(seances, int) or seances < 1:
@@ -959,12 +972,20 @@ class VueDuMarche:
     def pour(self, valeur):
         """Rend la vue du marché telle que la reçoit le signal d'UNE valeur.
 
-        ① RÔLE — dire au signal quelle valeur il décide. ② CONTEXTE D'APPEL — `jouer`, une fois par valeur ; les
-        épreuves. ③ ENTRÉE — `self` : la vue · `valeur` : sa clé dans les cours. ④ CONDITIONS D'ENTRÉE — —
-        ⑤ SORTIE — UNE valeur : un `MarcheVuParUneValeur`. [rend: 1]
-        ⑥ TRAITEMENT — — ⑦ UNITÉ — — ⑧ POURQUOI — une série de cours ne porte pas le nom de sa valeur.
-        ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
-        [sort: non]
+        ① RÔLE — dire au signal quelle valeur il décide.
+        ② CONTEXTE D'APPEL — `jouer`, une fois par valeur ; les
+        épreuves.
+        ③ ENTRÉE — `self` : la vue · `valeur` : sa clé dans les cours.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : un `MarcheVuParUneValeur`.
+          [rend: 1]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — une série de cours ne porte pas le nom de sa valeur.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
         """
         return MarcheVuParUneValeur(self, valeur)
 
@@ -976,7 +997,8 @@ class MarcheVuParUneValeur:
     ② CONTEXTE D'APPEL — Passé par `SignalNomme` à la fonction nommée par la fiche.
     ③ ENTRÉE — `vue` : une `VueDuMarche` · `valeur` : la clé de la valeur décidée.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — L'objet. [rend: 0]
+    ⑤ SORTIE — L'objet.
+      [rend: 0]
     ⑥ TRAITEMENT — `membres(jour, seances)` : celle de la vue · `une_fois(cle, calcul)` : un résultat commun à toutes
       les valeurs, calculé une fois par vue.
     ⑦ UNITÉ — —
@@ -985,38 +1007,66 @@ class MarcheVuParUneValeur:
     ⑨ CE QUI CLOCHE — `une_fois` fait confiance à la clé : elle doit porter tout ce dont le calcul dépend (jour et
       réglages).
     ⑩ EFFET — `une_fois` garde le résultat dans la vue, le temps d'une fiche.
-    ⑪ TERMINAISON — Rend la main. [sort: non]
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
     """
 
     def __init__(self, vue, valeur):
         """Garde la vue et la valeur.
 
-        ① RÔLE — construire. ② CONTEXTE D'APPEL — `VueDuMarche.pour`. ③ ENTRÉE — `self` · `vue` · `valeur`.
-        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — aucune valeur. [rend: rien]
-        ⑥ TRAITEMENT — — ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
-        [sort: non]
+        ① RÔLE — construire.
+        ② CONTEXTE D'APPEL — `VueDuMarche.pour`.
+        ③ ENTRÉE — `self` · `vue` · `valeur`.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — —
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
         """
         self._vue, self.valeur = vue, valeur
 
     def membres(self, jour, seances):
         """Rend les séances des membres de l'indice jusqu'à `jour` : `VueDuMarche.membres`.
 
-        ① RÔLE — transmettre. ② CONTEXTE D'APPEL — un signal qui classe. ③ ENTRÉE — `self` · `jour` · `seances`.
-        ④ CONDITIONS D'ENTRÉE — celles de la vue. ⑤ SORTIE — UNE valeur, celle de la vue. [rend: 1]
-        ⑥ TRAITEMENT — — ⑦ UNITÉ — séances. ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun.
-        ⑪ TERMINAISON — celle de la vue. [sort: non]
+        ① RÔLE — transmettre.
+        ② CONTEXTE D'APPEL — un signal qui classe.
+        ③ ENTRÉE — `self` · `jour` · `seances`.
+        ④ CONDITIONS D'ENTRÉE — celles de la vue.
+        ⑤ SORTIE — UNE valeur, celle de la vue.
+          [rend: 1]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — séances.
+        ⑧ POURQUOI — —
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — celle de la vue.
+          [sort: non]
         """
         return self._vue.membres(jour, seances)
 
     def une_fois(self, cle, calcul):
         """Rend `calcul()`, fait une seule fois par vue pour cette clé.
 
-        ① RÔLE — ne pas refaire un classement déjà fait. ② CONTEXTE D'APPEL — un signal qui classe. ③ ENTRÉE — `self` ·
-        `cle` : un tuple · `calcul` : une fonction sans argument. ④ CONDITIONS D'ENTRÉE — la clé dit tout ce dont le
-        calcul dépend. ⑤ SORTIE — UNE valeur : le résultat. [rend: 1]
-        ⑥ TRAITEMENT — lire la mémoire de la vue, sinon calculer et garder. ⑦ UNITÉ — — ⑧ POURQUOI — voir la classe.
-        ⑨ CE QUI CLOCHE — voir la classe. ⑩ EFFET — écrit dans la mémoire de la vue. ⑪ TERMINAISON — celle du calcul.
-        [sort: non]
+        ① RÔLE — ne pas refaire un classement déjà fait.
+        ② CONTEXTE D'APPEL — un signal qui classe.
+        ③ ENTRÉE — `self` ·
+        `cle` : un tuple · `calcul` : une fonction sans argument.
+        ④ CONDITIONS D'ENTRÉE — la clé dit tout ce dont le
+        calcul dépend.
+        ⑤ SORTIE — UNE valeur : le résultat.
+          [rend: 1]
+        ⑥ TRAITEMENT — lire la mémoire de la vue, sinon calculer et garder.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — voir la classe.
+        ⑨ CE QUI CLOCHE — voir la classe.
+        ⑩ EFFET — écrit dans la mémoire de la vue.
+        ⑪ TERMINAISON — celle du calcul.
+          [sort: non]
         """
         if cle not in self._vue._faits:
             self._vue._faits[cle] = calcul()
@@ -1036,7 +1086,8 @@ class SignalNomme:
       `chemin` : le chemin du module tel que la fiche l'écrit, relatif à la racine, ou None.
     ④ CONDITIONS D'ENTRÉE — `fonction` est appelable ; `reglages` est un dictionnaire.
     ⑤ SORTIE — L'appel rend UNE valeur : ce que rend la fonction nommée, la liste des {"i": rang} des séances
-      signalées. [rend: 1]
+      signalées.
+      [rend: 1]
     ⑥ TRAITEMENT — Appeler `fonction(serie, **reglages)`.
     ⑦ UNITÉ — Le rang `i` est un indice dans la série passée.
     ⑧ POURQUOI — Un objet à part, et non la fonction nue, pour que `jouer` puisse REFUSER ce qui n'est pas passé par
@@ -1046,7 +1097,8 @@ class SignalNomme:
       `jouer` protège les programmes, pas une main qui contournerait exprès la fiche.
     ⑩ EFFET — Ce que fait la fonction nommée ; aucun par lui-même.
     ⑪ TERMINAISON — Rend la main, sauf si la fonction nommée ne revient pas : c'est du code de module, dont rien ne
-      borne le temps. [sort: non]
+      borne le temps.
+      [sort: non]
     """
 
     def __init__(self, fonction, reglages, declaration, module=None, chemin=None):
@@ -1435,12 +1487,19 @@ DONNEES_FOURNIES = ("cours", DONNEE_DES_AUTRES)
 def demande_les_autres(fiche):
     """Dit si une fiche demande les cours de toutes les valeurs.
 
-    ① RÔLE — La seule lecture de cette question. ② CONTEXTE D'APPEL — `signal_de_la_fiche` et `jouer`, une fois par fiche.
-    ③ ENTRÉE — `fiche` : un dictionnaire de champs. ④ CONDITIONS D'ENTRÉE — Aucune : case absente ou vide → faux.
-    ⑤ SORTIE — UNE valeur : vrai ou faux. [rend: 1]
-    ⑥ TRAITEMENT — `DONNEE_DES_AUTRES` est dans `donnees_du_texte` de la case `donnees_demandees`. ⑦ UNITÉ — —
-    ⑧ POURQUOI — Deux lecteurs, une règle (R-708). ⑨ CE QUI CLOCHE — — ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main. [sort: non]
+    ① RÔLE — La seule lecture de cette question.
+    ② CONTEXTE D'APPEL — `signal_de_la_fiche` et `jouer`, une fois par fiche.
+    ③ ENTRÉE — `fiche` : un dictionnaire de champs.
+    ④ CONDITIONS D'ENTRÉE — Aucune : case absente ou vide → faux.
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — `DONNEE_DES_AUTRES` est dans `donnees_du_texte` de la case `donnees_demandees`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Deux lecteurs, une règle (R-708).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
     """
     return DONNEE_DES_AUTRES in donnees_du_texte(fiche.get("donnees_demandees") or "")
 
