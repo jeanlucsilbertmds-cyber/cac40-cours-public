@@ -1381,7 +1381,9 @@ STRATEGIE = [
     #                       « OPEN_J+1 », « Open J+1 » ou « DÉFAUT » (l'ouverture du lendemain) ; toute autre valeur
     #                       (CLOSE, INTRADAY…) → NON JUGEABLE ; vide ou « — » → refusée.
     #   donnees_demandees : (colonne ajoutée en fin de ligne) les données que le signal demande, séparées par « , »,
-    #                       « ; » ou « + » ; liste fermée d'aujourd'hui : « cours » (la série des cours de la valeur).
+    #                       « ; » ou « + » ; liste fermée d'aujourd'hui : « cours » (la série des cours de la valeur) et,
+    #                       depuis le 22-12-2026 (C-35), « cours de toutes les valeurs » (celles de l'indice, jamais
+    #                       au-delà du jour décidé : `JUGE_DES_STRATEGIES.VueDuMarche`).
     #                       Toute autre donnée → NON JUGEABLE, donnée absente ; vide → refusée.
     #   filtres           : (colonne déjà là) un TEXTE AFFICHÉ, JAMAIS JOUÉ (décision de Jean-Luc du 31-10-2026 à
     #                       17h15, QJ-17) ; le juge écrit « filtres non joués : <texte> » sous chaque fiche jouée.
@@ -2995,7 +2997,7 @@ CONTRAT_DE_STRATEGIE = (
     {"case": "entree", "type": "texte", "admis": "OPEN_J+1, Open J+1, DÉFAUT (liste fermée)",
      "source": "JUGE_DES_STRATEGIES:manques_du_jeu, ENTREES_JOUABLES ; R-601",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (manques_du_jeu)"},
-    {"case": "donnees_demandees", "type": "liste séparée par « , », « ; » ou « + »", "admis": "aujourd'hui « cours » seul",
+    {"case": "donnees_demandees", "type": "liste séparée par « , », « ; » ou « + »", "admis": "« cours » ; « cours de toutes les valeurs » depuis le 22-12-2026 (C-35)",
      "source": "JUGE_DES_STRATEGIES:manques_du_jeu, DONNEES_FOURNIES",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (manques_du_jeu)"},
     {"case": "etat_vie", "type": "mot",

@@ -40,6 +40,10 @@ SABOTAGES = {
     # séance d'achat, et le calcul de l'échéance (`seance_d_echeance`) ; avant, `suite = serie[j:j + 1 + h]` et
     # `apres = suite[1:]`, retirées par ce lot.
     "S2_banc_saute_la_seance_d_achat": [(MODP, "    for k in range(j, len(serie)):", "    for k in range(j + 1, len(serie)):")],
+    # S16 (22-12-2026, D2 du superviseur R-759) : la garde du regard refuse à tort une fiche dont la période (2024-2026) ne
+    # touche pas la fenêtre ; E1, qui admet RegardNonInscrit, doit rougir
+    "S16_garde_du_regard_refuse_hors_fenetre": [(BAN, "    if not touche_la_fenetre_du_regard_unique(premiere, derniere) and not dans_les_30:\n        return\n",
+                                                 "    if not touche_la_fenetre_du_regard_unique(premiere, derniere) and not dans_les_30 and qui != 'C5E10-OBS-V1':\n        return\n")],
     "S3_banc_n_exige_plus_les_sorties": [(BAN, "        ok = ok and _ok_t\n", "        ok = ok\n")],
     "S4_banc_relit_l_horizon_a_sa_facon": [(BAN, '    if "horizon" not in manq and lire_horizon_ou_aucune(fiche.get("horizon")) is None:',
                                             '    if "horizon" not in manq and not str(fiche.get("horizon")).strip().lstrip("-").isdigit():')],
@@ -90,9 +94,27 @@ def epreuves(sab):
         res.append((nom, ok, detail))
     d = copie(sab)
     # E1 le juge des stratégies : ses 100 sorties de calibrage identiques au tableau de reference, et il juge
+    # LE CODE DU JUGE (A-1614 ②, 22-12-2026) : il rend 1 quand une fiche est en échec. Depuis qu'IND-001-RETEST et
+    # IND-003-RETEST sont au registre, il refuse à juste titre de les juger sans inscription du regard unique
+    # (RegardNonInscrit, R-505 ③) : ce refus-là, et lui seul, est admis ici, et seulement pour une fiche dont la
+    # PÉRIODE touche la fenêtre du regard unique (calculé par la fonction du juge, jamais une liste de noms : défaut D2 du
+    # superviseur R-759 du 22-12-2026). Toute autre fiche en échec, ou un code 1 sans fiche nommée, rougit.
     c, o = run(d, BAN, d)
-    dire("E1 juge des stratégies : 100/100 sorties identiques au tableau de reference", c == 0 and
-         "sorties : 100/100 identiques au tableau de reference (famille et date) . OK" in o, f"code {c}")
+    echecs = re.findall(r"^    EN ÉCHEC \(ce n'est pas un refus\) : (\w+) :", o, re.M)
+    bilan = re.search(r"^FICHES EN ÉCHEC \((\d+)\)", o, re.M)
+    noms = [x.strip() for x in re.sub(r" — .*", "", (re.search(r"^FICHES EN ÉCHEC \(\d+\) : (.+)$", o, re.M)
+                                                    or [None, ""])[1]).split(",") if x.strip()]
+    _, dehors = run(d, "-c", "import sys, csv; sys.path.insert(0, 'programmes'); import JUGE_DES_STRATEGIES as b, "
+                    "CONTRATS_DES_FICHIERS as k\n"
+                    "f = {l['id']: l for l in csv.DictReader(open(k.REGISTRE_DES_STRATEGIES, encoding='utf-8-sig'))}\n"
+                    "p = {n: b.porte_0(dict(f[n]))[2] for n in sys.argv[1:]}\n"
+                    "print('HORS', [n for n in p if not p[n] or not b.touche_la_fenetre_du_regard_unique("
+                    "str(p[n][0]), str(p[n][1]))])", *noms)
+    admis = c == 0 or (c == 1 and bilan is not None and int(bilan.group(1)) == len(echecs) == len(noms) > 0
+                       and set(echecs) == {"RegardNonInscrit"} and dehors.strip().endswith("HORS []"))
+    dire("E1 juge des stratégies : 100/100 sorties identiques au tableau de reference, seul échec admis RegardNonInscrit",
+         admis and "sorties : 100/100 identiques au tableau de reference (famille et date) . OK" in o,
+         f"code {c}, échecs {sorted(set(echecs))}, fiches {noms}, période : {dehors.strip()[-120:]}")
     # E2 le calibrage du soir rejoue Vinci, Airbus et les deux seuils
     c, o = run(d, TEN, d, "--calibrage")
     dire("E2 calibrage du soir : Vinci, Airbus, deux seuils", c == 0 and all(
