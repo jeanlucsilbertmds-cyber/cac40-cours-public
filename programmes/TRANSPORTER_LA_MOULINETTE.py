@@ -54,7 +54,8 @@ USAGE
   supplémentaires restent au dépôt : leur ménage revient à Jean-Luc (A-1585). ③ Une tranche qui rend 0 sans bloc lisible (sortie tronquée) est refusée par `rassembler` (bloc tronqué) :
   tout le paquet reçu est alors refusé, rien n'est écrit — la tranche fautive est nommée. ④ Le délai de JOUER dans
   l'enchaîneur (ENCHAINER_LA_MOULINETTE.DELAI_DE_JOUER, relevé de 580 s à 1 440 s le 04-12-2026 au soir sur mesure :
-  13 tranches sur 17 d'IND-001-RETEST tombaient à 580 s) n'est pas porté à la borne du job : une vraie tranche plus
+  13 tranches sur 17 d'IND-001-RETEST tombaient à 580 s ; puis à 6 000 s le 16-12-2026, A-1478, et à 15 000 s le
+  21-12-2026, A-1609 — son calcul est écrit à côté de lui) n'est pas porté à la borne du job : une vraie tranche plus
   longue que lui tombe (code 2 de l'enchaîneur, « délai … dépassé ») ; la tranche d'essai n'y passe pas (DECOUPER,
   délai de 30 min). ⑤ Les sorties rapatriées restent sous
   tests/resultats/epreuves_longues/<passage>/ du clone privé (fichiers non suivis) : elles portent les résultats de

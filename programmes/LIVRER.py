@@ -449,7 +449,7 @@ def entrees_du_registre(racine, ref=None):
     """Rend les entrées du registre, lues sur le disque de `racine` ou à la référence git `ref`.
 
     ① RÔLE — Le SEUL lecteur du registre (R-708) : QUI_FAIT_QUOI et les épreuves le lisent ici.
-    ② CONTEXTE D'APPEL — QUI_FAIT_QUOI.lignes_du_registre ; les épreuves.
+    ② CONTEXTE D'APPEL — QUI_FAIT_QUOI.lignes_du_registre_des_travaux ; les épreuves.
     ③ ENTRÉE — `racine` : un dépôt git · `ref` : None pour le disque, sinon une référence.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste des (nom du fichier, dict) ; lève ValueError sur une entrée illisible ou hors

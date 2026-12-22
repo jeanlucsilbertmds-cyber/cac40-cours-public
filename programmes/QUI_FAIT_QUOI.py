@@ -49,7 +49,7 @@ def branche_de_jeu(nom):
 
     ① RÔLE — Écarter les branches où LANCER_UNE_STRATEGIE pose les DONNÉES d'une stratégie jouée sur GitHub : tirées
       de main, elles héritent de sa note et ne sont jamais supprimées.
-    ② CONTEXTE D'APPEL — `lignes_du_registre`, pour chaque branche travail-*.
+    ② CONTEXTE D'APPEL — `lignes_du_registre_des_travaux`, pour chaque branche travail-*.
     ③ ENTRÉE — `nom` : le nom court. Exemples : « travail-jouer-IND-001-RETEST-E01-tranches » → vrai ;
       « travail-shb1-tranches », « travail-b » → faux.
     ④ CONDITIONS D'ENTRÉE — programmes/CONTRATS_DES_FICHIERS.py à côté de ce fichier.
@@ -64,7 +64,7 @@ def branche_de_jeu(nom):
     ⑨ CE QUI CLOCHE — ① Le chargement exécute CONTRATS_DES_FICHIERS (aucun chargement à lui ; ALIMENTER_GITHUB, qui charge le
       fabricant de main, n'est plus chargé depuis le 20-12-2026 : chargé par ETAT_DES_TRAVAUX, que lit le juge, il
       rendait l'empreinte du juge incalculable) ; s'il échoue,
-      `lignes_du_registre` lève L.Arret (ILLISIBLE).
+      `lignes_du_registre_des_travaux` lève L.Arret (ILLISIBLE).
       ② Le chargeur (six lignes) est le même que celui de BOUCLE_DE_CHECK, recopié : la reconnaissance, elle, ne
       l'est pas.
     ⑩ EFFET — Charge un module voisin la première fois.
@@ -85,10 +85,14 @@ def branche_de_jeu(nom):
 _ALIMENTER = None   # CONTRATS_DES_FICHIERS (nom gardé), chargé à la première question de `branche_de_jeu`
 
 
-def lignes_du_registre(racine, sans_fetch):
-    """Rend toutes les entrées du registre, lues sur les branches d'origin et dans les worktrees locaux, sans double.
+def lignes_du_registre_des_travaux(racine, sans_fetch):
+    """Rend toutes les entrées du registre DES TRAVAUX, lues sur les branches d'origin et les worktrees, sans double.
 
-    ① RÔLE — UN registre, même s'il vit dans plusieurs branches et disques.
+    ① RÔLE — UN registre, même s'il vit dans plusieurs branches et disques. Le registre des TRAVAUX (LIVRER.REGISTRE),
+      pas celui des stratégies : renommée le 21-12-2026 (ex-`lignes_du_registre`), car le garde-fou G4 de
+      tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py juge le NOM et prenait cette fonction pour la
+      lecture de l'historique du registre des stratégies, réservée au contrat (faux positif, rouge depuis le
+      21-11-2026).
     ② CONTEXTE D'APPEL — `rapport`, `noter_a_la_main`.
     ③ ENTRÉE — `racine` : le clone privé · `sans_fetch` : vrai pour ne pas lire le réseau.
     ④ CONDITIONS D'ENTRÉE — —
@@ -336,7 +340,7 @@ def rapport(racine, sans_fetch):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
       [rend: 1]
-    ⑥ TRAITEMENT — `lignes_du_registre`, `derniers_etats`, `confirmer` pour chacune, `doublons`,
+    ⑥ TRAITEMENT — `lignes_du_registre_des_travaux`, `derniers_etats`, `confirmer` pour chacune, `doublons`,
       `cowork_avant_github`, affichage par section.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir l'en-tête.
@@ -346,7 +350,7 @@ def rapport(racine, sans_fetch):
       [sort: non]
     """
     try:
-        retenus = derniers_etats(lignes_du_registre(racine, sans_fetch))
+        retenus = derniers_etats(lignes_du_registre_des_travaux(racine, sans_fetch))
     except L.Arret as e:
         L.dire(f"ILLISIBLE — {e.args[1]}")
         return ILLISIBLE
@@ -395,7 +399,7 @@ def noter_a_la_main(racine, args, fini):
     wt, jetable = None, False
     try:
         L.git(racine, "fetch", "-q", "origin")
-        retenus = derniers_etats(lignes_du_registre(racine, True))
+        retenus = derniers_etats(lignes_du_registre_des_travaux(racine, True))
         if any(d["branche"] == branche and d["executant"] == "github" and not d["fini_le"] for d in retenus):
             L.dire("REFUS — une épreuve GitHub de cette branche est en cours : pousser changerait sa pointe")
             return NOTE_REFUSEE

@@ -129,7 +129,8 @@ CE QU'IL AJOUTE, ET QUI MANQUAIT
   texte de `_calibrage` dit avoir fermé le 29-08-2026 : le texte d'`episodes`
   annonce « 33 episodes retrouves exactement » et ce résultat n'est rejouable
   par aucun contrôle du fichier. (05-11-2026 : `episodes` est retirée (n°106) ;
-  sa remplaçante, `observations_independantes`, est éprouvée à vérité connue
+  sa remplaçante, `observations_independantes` (et, depuis le 21-12-2026, A-1611,
+  `compte_des_observations_independantes`, qui en porte le calcul), est éprouvée à vérité connue
   et sur les 100 opérations étalons de C5 par
   `tests/EPREUVES_DES_OBSERVATIONS_INDEPENDANTES_Jeu_05-11-2026.py`, pas par `_calibrage`.)
   ④ Deux fonctions ne sont appelées par personne. Mesuré le 19-09-2026 en
@@ -854,6 +855,127 @@ def bornes_de_wilson(x, n, z=1.96):
 # LES OBSERVATIONS INDÉPENDANTES — combien d'occasions VRAIMENT distinctes, MESURÉ
 # ─────────────────────────────────────────────────────────────────────
 
+# LES DEUX CONSTANTES DE CALCUL DE LA PROBABILITÉ AFFICHÉE `p_hasard` : elles ne décident rien (⑧ de la fiche
+# d'`observations_independantes`). Écrites ici une fois (R-708), parce que deux fonctions les lisent depuis A-1611 :
+# `compte_des_observations_independantes` (la phrase `methode`) et `observations_independantes` (les permutations).
+# Avant le 21-12-2026, elles étaient locales à `observations_independantes`.
+TIRAGES_DU_HASARD_DES_OBSERVATIONS = 2000
+GRAINE_DU_HASARD_DES_OBSERVATIONS = 20261105
+
+
+def compte_des_observations_independantes(ops):
+    """Compte les observations indépendantes d'une liste d'opérations, SANS les 2 000 permutations de `p_hasard`.
+
+    ① RÔLE — Porter à UN SEUL endroit (R-708 : deux implémentations d'une même chose divergent toujours) tout le calcul
+      du nombre d'observations indépendantes : le contrôle des gains et des dates, les périodes distinctes, les paires
+      qui se chevauchent, le facteur, le nombre retenu. Qui n'a besoin que du nombre l'appelle directement ; qui veut
+      aussi la probabilité affichée passe par `observations_independantes`, qui appelle cette fonction-ci puis tire.
+    ② CONTEXTE D'APPEL — `observations_independantes`, à chaque appel ; `perte_a_coup_sur_d_un_type`, deux fois par
+      type de marché qui porte une opération (les opérations du type, puis toutes celles de la stratégie), donc
+      plusieurs fois par version de la moulinette (contrôle E4-3, par
+      `JOUER_LES_VERSIONS.types_perdants_70`) ; `tests/EPREUVES_DU_COMPTE_SANS_PERMUTATIONS_Lun_21-12-2026.py`.
+    ③ ENTRÉE — `ops` : la liste des opérations, celle d'`observations_independantes` (③ de sa fiche) : `date_entree` et
+      `date_sortie` (AAAA-MM-JJ), `net` (euros), `valeur` facultative.
+    ④ CONDITIONS D'ENTRÉE — Celles d'`observations_independantes` (④ de sa fiche) : gain absent ou non fini, ou sortie
+      avant l'entrée → `ValueError` ; date absente ou illisible → mesure INCONNUE avec son motif ; liste vide acceptée.
+    ⑤ SORTIE — DEUX valeurs : ① le dictionnaire à neuf cases décrit au ⑤ d'`observations_independantes`, complet sauf
+      `p_hasard`, qui vaut TOUJOURS `None` ici · ② ce qu'il faut pour tirer le hasard, le quadruplet (écarts des gains à
+      la moyenne, paires qui se chevauchent, somme des carrés des écarts, facteur), ou `None` quand il n'y a rien à
+      tirer (mesure INCONNUE, 0 ou 1 opération, aucune paire).
+      [rend: 2]
+    ⑥ TRAITEMENT — Les pas ① à ⑧ du ⑥ d'`observations_independantes`, dans le même ordre et avec les mêmes additions ;
+      le pas ⑨ (les permutations) n'est pas fait ici.
+    ⑦ UNITÉ — Des nombres d'opérations ; les écarts en euros, la somme de leurs carrés en euros au carré ; le facteur
+      sans unité.
+    ⑧ POURQUOI — A-1611 (décision de Jean-Luc du 21-12-2026 à 22h05 : « Donc fais la recommandation de expert »). Les
+      permutations, écrites le 05-11-2026 pour UN affichage par stratégie jugée, étaient refaites depuis le 03-12-2026
+      pour chaque type de marché de chaque version de la moulinette, où personne ne lit leur résultat : 28 % du temps
+      d'une tranche rapide de C-53, 49 % d'une tranche lente
+      (echanges/RESULTAT_DE_LA_MESURE_DU_TEMPS_DE_CALCUL_2026-12-21.md).
+      Une fonction, et non une option de l'ancienne : `observations_independantes` garde un seul argument, sans
+      valeur par défaut (cas E7 de tests/EPREUVES_DES_OBSERVATIONS_INDEPENDANTES_Jeu_05-11-2026.py).
+    ⑨ CE QUI CLOCHE — ① La case `methode` nomme encore les permutations, que cette fonction ne fait pas : la phrase est
+      gardée à la lettre pour qu'`observations_independantes` rende exactement ce qu'elle rendait ; l'appelant du seul
+      compte ne la lit pas. ② La liste des paires se construit en n² ÷ 2 : ce coût-là demeure. ③ Pour une version
+      « toujours », le compte de toute la stratégie est refait à l'identique pour chaque type (BACKLOG A-1611, reste).
+    ⑩ EFFET — Aucun : elle lit, et ne consomme aucun hasard.
+    ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (④). Un de mes appels peut-il ne pas revenir ? Non : dates et tri
+      de la bibliothèque standard ; toutes les boucles sont bornées par le nombre d'opérations.
+      [sort: non]
+    """
+    import datetime
+    import math
+    methode = ("chevauchement reel des positions : facteur = 1 + 2 x (somme, sur les paires d'operations ouvertes en "
+               "meme temps, bornes comprises, du produit des ecarts de gain a la moyenne) / (somme des carres des "
+               "ecarts), ramene a 1 s'il est plus petit ; observations mesurees = operations / facteur ; observations "
+               "retenues = le plus petit des observations mesurees et du nombre K de periodes distinctes (positions "
+               "deux a deux jamais ouvertes en meme temps) ; probabilite sous le hasard par %d permutations des gains "
+               "(graine %d), affichee, ne decide pas" % (TIRAGES_DU_HASARD_DES_OBSERVATIONS,
+                                                         GRAINE_DU_HASARD_DES_OBSERVATIONS))
+    rendu = {"n_operations": len(ops), "n_observations": None, "observations_mesurees": None,
+             "periodes_distinctes": None, "taille_des_groupes": None,
+             "paires_qui_se_chevauchent": None, "p_hasard": None, "methode": methode, "motif": None}
+    illisibles, lues = [], []
+    for i, o in enumerate(ops):
+        if "net" not in o:
+            raise ValueError("operation n°%d : case 'net' absente (%r)" % (i, o))
+        g = o["net"]
+        if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g):
+            raise ValueError("operation n°%d (%s, entree %s) : gain net %r, pas un nombre fini"
+                             % (i, o.get("valeur", "valeur inconnue"), o.get("date_entree"), g))
+        bornes = []
+        for cle in ("date_entree", "date_sortie"):
+            t = o.get(cle)
+            try:
+                if not isinstance(t, str) or len(t) != 10 or t[4] != "-" or t[7] != "-":
+                    raise ValueError(t)
+                bornes.append(datetime.date.fromisoformat(t))
+            except ValueError:
+                illisibles.append("operation n°%d (%s, gain %r) : %s %s"
+                                  % (i, o.get("valeur", "valeur inconnue"), g, cle,
+                                     "absente" if cle not in o else "%r illisible (attendu AAAA-MM-JJ)" % (t,)))
+                break
+        if len(bornes) == 2:
+            if bornes[1] < bornes[0]:
+                raise ValueError("operation n°%d (%s) : sortie %s avant l'entree %s"
+                                 % (i, o.get("valeur", "valeur inconnue"), bornes[1], bornes[0]))
+            lues.append((bornes[0], bornes[1], float(g)))
+    if illisibles:
+        rendu["motif"] = ("%d operation(s) sans date d'entree ou de sortie lisible, la mesure est INCONNUE : %s"
+                          % (len(illisibles), " ; ".join(illisibles[:3]) + (" ; ..." if len(illisibles) > 3 else "")))
+        return rendu, None
+    n = len(lues)
+    if n <= 1:
+        rendu.update(n_observations=float(n), observations_mesurees=float(n), periodes_distinctes=n,
+                     taille_des_groupes=1.0, paires_qui_se_chevauchent=0)
+        return rendu, None
+    lues.sort()
+    periodes, fin = 0, None   # K : positions deux a deux jamais ouvertes ensemble, par date de sortie croissante
+    for debut, sortie, _ in sorted(lues, key=lambda x: x[1]):
+        if fin is None or debut > fin:
+            periodes += 1
+            fin = sortie
+    rendu["periodes_distinctes"] = periodes
+    paires = [(i, j) for i in range(n) for j in range(i + 1, n)
+              if not (lues[i][1] < lues[j][0] or lues[j][1] < lues[i][0])]
+    rendu["paires_qui_se_chevauchent"] = len(paires)
+    gains = [g for _, _, g in lues]
+    moyenne = sum(gains) / n
+    ecart = [g - moyenne for g in gains]
+    somme_carres = sum(e * e for e in ecart)
+    if somme_carres == 0.0:
+        rendu["motif"] = ("les %d gains sont tous egaux : leur ressemblance n'a pas de sens, "
+                          "la mesure est INCONNUE" % n)
+        return rendu, None
+    facteur = 1.0 + 2.0 * sum(ecart[i] * ecart[j] for i, j in paires) / somme_carres
+    taille = max(facteur, 1.0)
+    observations_mesurees = n / taille
+    retenu = min(observations_mesurees, float(periodes))
+    rendu.update(n_observations=retenu, observations_mesurees=observations_mesurees,
+                 taille_des_groupes=n / retenu)
+    return rendu, ((ecart, paires, somme_carres, facteur) if paires else None)
+
+
 def observations_independantes(ops):
     """Mesure le nombre d'observations indépendantes d'une liste d'opérations, par le chevauchement réel des positions.
 
@@ -895,16 +1017,27 @@ def observations_independantes(ops):
       Chat (n°194). La méthode entière est expliquée pas à pas dans
       `gouvernance/COMMENT_UNE_STRATEGIE_EST_REGLEE_PUIS_JUGEE.md`, partie 9
       (décision de Jean-Luc du 05-11-2026 à 18h08, « 1 », n°195).
-    ② CONTEXTE D'APPEL — `programmes/JUGE_DES_STRATEGIES.py`, fonction `juger`,
-      une fois par stratégie jugée, pour l'AFFICHER ; puis le juge de la loi
-      (lot JG), qui comparera `n_observations` au plancher — depuis le
+    ② CONTEXTE D'APPEL — REMIS À JOUR LE 21-12-2026 (A-1611), relevé par
+      recherche du nom dans `programmes/` : (a) `programmes/JUGE_DES_STRATEGIES.py`,
+      fonction `juger`, une fois par stratégie jugée, pour l'AFFICHER · (b)
+      `controle_des_epoques` de ce module, une fois par époque qui porte une
+      opération · (c) `grille_de_validation` de ce module, une fois par appel
+      (contrôle n°4 de R-505) · (d) `_types_perdants` de
+      `programmes/BANC_DES_STRATEGIES_SIMULEES.py`, une fois par type de
+      marché. (b), (c) et (d) ne lisent pas `p_hasard` : ils paient les permutations
+      pour rien, laissés tels quels et consignés (BACKLOG A-1611). DEPUIS LE
+      21-12-2026, `perte_a_coup_sur_d_un_type` ne l'appelle PLUS : elle appelle
+      `compte_des_observations_independantes`, sans permutations. CE QUI ÉTAIT
+      ÉCRIT ICI LE 05-11-2026, gardé pour l'histoire : le juge, une fois par
+      stratégie jugée ; puis le juge de la loi (lot JG), qui comparera
+      `n_observations` au plancher — depuis le
       14-11-2026 (A-782), le minimum calculé pour la stratégie par
       `minimum_d_observations`, et non plus `plancher_observations` lu dans la
       table de R-505 (jamais écrit ici) ; puis le tirage par groupes de n°107, qui lira
       `taille_des_groupes`. JG et n°107 lisent ces deux cases-là, JAMAIS
       `observations_mesurees`, qui est affichée et ne décide pas. JG et n°107 sont À VENIR : relevé le 05-11-2026 par
       recherche du nom dans `programmes/` et `tests/`, les seuls appelants
-      AUJOURD'HUI sont le juge (affichage) et l'épreuve
+      CE JOUR-LÀ étaient le juge (affichage) et l'épreuve
       `tests/EPREUVES_DES_OBSERVATIONS_INDEPENDANTES_Jeu_05-11-2026.py`.
     ③ ENTRÉE — `ops` : la liste des opérations, chacune étant un dictionnaire
       dont trois cases sont lues : `date_entree` et `date_sortie` (textes
@@ -936,7 +1069,9 @@ def observations_independantes(ops):
       ELLE NE DÉCIDE RIEN) · `methode` (une phrase qui nomme la méthode) ·
       `motif` (`None`, ou la raison en clair d'une mesure INCONNUE).
       [rend: 1]
-    ⑥ TRAITEMENT — ① contrôler le gain et lire les deux dates de chaque
+    ⑥ TRAITEMENT — Les pas ① à ⑧ se font dans
+      `compte_des_observations_independantes` (depuis A-1611, 21-12-2026) ; le
+      pas ⑨ ici. ① contrôler le gain et lire les deux dates de chaque
       opération ; noter chaque date illisible ; refuser une sortie avant
       l'entrée · ② si une date est illisible, rendre INCONNU avec son motif ·
       ③ à 0 ou 1 opération, rendre ce nombre · ④ ranger les opérations par
@@ -1067,18 +1202,20 @@ def observations_independantes(ops):
       au lieu de 68,8 sur le tableau de C5 (superviseur, même sortie). Le
       choix « non pondéré » est celui du superviseur ; non éprouvé au-delà.
       ④ Le calcul des paires est en n² ÷ 2 et la probabilité en 2 000 × (nombre
-      de paires) : quelques dixièmes de seconde sur cent opérations ; non
-      mesuré au-delà de quelques centaines.
+      de paires) : quelques dixièmes de seconde sur cent opérations ; mesuré le
+      21-12-2026 sur de vraies versions de C-53 : la moitié du temps d'une
+      tranche lente (A-1611), d'où `compte_des_observations_independantes`.
       ⑤ `p_hasard` dépend de la graine : une autre graine donne un autre
       chiffre, à quelques centièmes près ; c'est pourquoi il ne décide rien.
     ⑩ EFFET — Aucun : elle lit. Aucun fichier, aucun réseau, aucune donnée
       modifiée, rien d'affiché. Elle construit une copie triée des dates et
-      des gains.
+      des gains (dans `compte_des_observations_independantes`).
     ⑪ TERMINAISON — Rend la main, ou LÈVE `ValueError` (gain absent ou non
       fini, sortie avant l'entrée) ; l'erreur remonte à l'appelant (le juge
       l'enveloppe et affiche « non mesurées »). Toutes ses boucles sont bornées
       par le nombre d'opérations et le nombre de tirages. Aucun de ses appels
-      ne peut ne pas revenir : elle n'appelle que des fonctions de la
+      ne peut ne pas revenir : elle n'appelle que
+      `compte_des_observations_independantes` et des fonctions de la
       bibliothèque standard (dates, tri, tirage au hasard), qui reviennent
       toutes.
       [sort: non]
@@ -1104,86 +1241,18 @@ def observations_independantes(ops):
         actions du projet, où chaque ligne porte un identifiant en `A-`
       C5-ETENDU-10 : le nom de la stratégie vivante ; ses seuils et son horizon sont lus dans `donnees/cac40_strategies.csv`.
 """
-    import datetime
-    import math
     import random
-    tirages, graine = 2000, 20261105   # constantes de CALCUL de la probabilité affichée, qui ne décide rien (⑧)
-    methode = ("chevauchement reel des positions : facteur = 1 + 2 x (somme, sur les paires d'operations ouvertes en "
-               "meme temps, bornes comprises, du produit des ecarts de gain a la moyenne) / (somme des carres des "
-               "ecarts), ramene a 1 s'il est plus petit ; observations mesurees = operations / facteur ; observations "
-               "retenues = le plus petit des observations mesurees et du nombre K de periodes distinctes (positions "
-               "deux a deux jamais ouvertes en meme temps) ; probabilite sous le hasard par %d permutations des gains "
-               "(graine %d), affichee, ne decide pas" % (tirages, graine))
-    rendu = {"n_operations": len(ops), "n_observations": None, "observations_mesurees": None,
-             "periodes_distinctes": None, "taille_des_groupes": None,
-             "paires_qui_se_chevauchent": None, "p_hasard": None, "methode": methode, "motif": None}
-    illisibles, lues = [], []
-    for i, o in enumerate(ops):
-        if "net" not in o:
-            raise ValueError("operation n°%d : case 'net' absente (%r)" % (i, o))
-        g = o["net"]
-        if isinstance(g, bool) or not isinstance(g, (int, float)) or not math.isfinite(g):
-            raise ValueError("operation n°%d (%s, entree %s) : gain net %r, pas un nombre fini"
-                             % (i, o.get("valeur", "valeur inconnue"), o.get("date_entree"), g))
-        bornes = []
-        for cle in ("date_entree", "date_sortie"):
-            t = o.get(cle)
-            try:
-                if not isinstance(t, str) or len(t) != 10 or t[4] != "-" or t[7] != "-":
-                    raise ValueError(t)
-                bornes.append(datetime.date.fromisoformat(t))
-            except ValueError:
-                illisibles.append("operation n°%d (%s, gain %r) : %s %s"
-                                  % (i, o.get("valeur", "valeur inconnue"), g, cle,
-                                     "absente" if cle not in o else "%r illisible (attendu AAAA-MM-JJ)" % (t,)))
-                break
-        if len(bornes) == 2:
-            if bornes[1] < bornes[0]:
-                raise ValueError("operation n°%d (%s) : sortie %s avant l'entree %s"
-                                 % (i, o.get("valeur", "valeur inconnue"), bornes[1], bornes[0]))
-            lues.append((bornes[0], bornes[1], float(g)))
-    if illisibles:
-        rendu["motif"] = ("%d operation(s) sans date d'entree ou de sortie lisible, la mesure est INCONNUE : %s"
-                          % (len(illisibles), " ; ".join(illisibles[:3]) + (" ; ..." if len(illisibles) > 3 else "")))
-        return rendu
-    n = len(lues)
-    if n <= 1:
-        rendu.update(n_observations=float(n), observations_mesurees=float(n), periodes_distinctes=n,
-                     taille_des_groupes=1.0, paires_qui_se_chevauchent=0)
-        return rendu
-    lues.sort()
-    periodes, fin = 0, None   # K : positions deux a deux jamais ouvertes ensemble, par date de sortie croissante
-    for debut, sortie, _ in sorted(lues, key=lambda x: x[1]):
-        if fin is None or debut > fin:
-            periodes += 1
-            fin = sortie
-    rendu["periodes_distinctes"] = periodes
-    paires = [(i, j) for i in range(n) for j in range(i + 1, n)
-              if not (lues[i][1] < lues[j][0] or lues[j][1] < lues[i][0])]
-    rendu["paires_qui_se_chevauchent"] = len(paires)
-    gains = [g for _, _, g in lues]
-    moyenne = sum(gains) / n
-    ecart = [g - moyenne for g in gains]
-    somme_carres = sum(e * e for e in ecart)
-    if somme_carres == 0.0:
-        rendu["motif"] = ("les %d gains sont tous egaux : leur ressemblance n'a pas de sens, "
-                          "la mesure est INCONNUE" % n)
-        return rendu
-    facteur = 1.0 + 2.0 * sum(ecart[i] * ecart[j] for i, j in paires) / somme_carres
-    taille = max(facteur, 1.0)
-    observations_mesurees = n / taille
-    retenu = min(observations_mesurees, float(periodes))
-    rendu.update(n_observations=retenu, observations_mesurees=observations_mesurees,
-                 taille_des_groupes=n / retenu)
-    if paires:
-        hasard = random.Random(graine)
+    rendu, a_tirer = compte_des_observations_independantes(ops)
+    if a_tirer is not None:
+        ecart, paires, somme_carres, facteur = a_tirer
+        hasard = random.Random(GRAINE_DU_HASARD_DES_OBSERVATIONS)
         melange = list(ecart)
         atteint = 0
-        for _ in range(tirages):
+        for _ in range(TIRAGES_DU_HASARD_DES_OBSERVATIONS):
             hasard.shuffle(melange)
             if 1.0 + 2.0 * sum(melange[i] * melange[j] for i, j in paires) / somme_carres >= facteur - 1e-12:
                 atteint += 1
-        rendu["p_hasard"] = atteint / tirages
+        rendu["p_hasard"] = atteint / TIRAGES_DU_HASARD_DES_OBSERVATIONS
     return rendu
 
 # ─────────────────────────────────────────────────────────────────────
@@ -2344,7 +2413,8 @@ def probabilite_de_perte_par_le_signe(gains_du_type_eur, gains_de_la_strategie_e
     ③ ENTRÉE — `gains_du_type_eur` : les gains nets des trades du type, en euros · `gains_de_la_strategie_eur` : les
       gains nets de TOUS les trades de la stratégie (le type compris), en euros — ceux que l'appelant donne déjà à la
       variance regroupée d'A-1241 · `n_retenu` : le nombre d'observations indépendantes RETENU pour les trades du type
-      (`observations_independantes(ops_du_type)["n_observations"]`, n°197 — le même que Student), nombre à virgule,
+      (`compte_des_observations_independantes(ops_du_type)[0]["n_observations"]`, n°197, A-1611 — le même que Student),
+      nombre à virgule,
       ou None s'il est INCONNU. OBLIGATOIRE : aucun appel ne retombe en silence sur le compte des trades un par un.
     ④ CONDITIONS D'ENTRÉE — Chaque gain est un nombre fini, sinon `ValueError` ; un booléen est refusé ; `n_retenu`
       est None ou un nombre fini strictement positif, sinon `ValueError`.
@@ -3295,9 +3365,10 @@ def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
       CONTRATS_DES_FICHIERS.ALERTES_DES_PERTES_PLUS_FREQUENTES).
       [rend: 2]
     ⑥ TRAITEMENT — ① aucune opération → PASSE, note « aucune opération » (A-1113), colonne du signe vide (p null,
-      alerte « ») · ② gain moyen, observations retenues (`observations_independantes`), p
-      (`probabilite_epoque_perdante`, Student à VARIANCE REGROUPÉE : moyenne du type, écart-type de TOUS les trades de
-      la stratégie, degrés de liberté du total — A-1241, Jean-Luc, 03-12-2026 à 21h47, « 1 » ; défaut N18 du
+      alerte « ») · ② gain moyen, observations retenues (`compte_des_observations_independantes`, sans
+      permutations depuis A-1611), p (`probabilite_epoque_perdante`, Student à VARIANCE REGROUPÉE : moyenne du type,
+      écart-type de TOUS les trades de la stratégie, degrés de liberté du total — A-1241, Jean-Luc, 03-12-2026 à
+      21h47, « 1 » ; défaut N18 du
       superviseur de la réunion 2 : deux stops presque égaux, −2 105 et −2 110 €, rendaient p = 0,0004 et une
       stratégie saine était déclarée perdante 14,9 % du temps) · ③ LA COLONNE DU SIGNE, CALCULÉE TOUJOURS, JAMAIS
       BLOQUANTE (A-1255, Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher » : « le test du signe NE BLOQUE
@@ -3334,8 +3405,8 @@ def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
       consignées au ⑨ de `probabilite_de_perte_par_le_signe`.
     ⑩ EFFET — Modifie `ligne`.
     ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (colonne hors contrat) ; aucun de ses appels ne boucle
-      (`observations_independantes` : permutations bornées ; `probabilite_de_perte_par_le_signe` :
-      `beta_incomplete_regularisee`, bornée par son plafond).
+      (`compte_des_observations_independantes` : bornée par le nombre d'opérations ;
+      `probabilite_de_perte_par_le_signe` : `beta_incomplete_regularisee`, bornée par son plafond).
       [sort: non]
     """
     import math
@@ -3346,10 +3417,11 @@ def perte_a_coup_sur_d_un_type(ops_t, seuil_epoque, ligne, ops_de_la_strategie):
     gains = [o["net"] for o in ops_t]
     ligne["gain_moyen_eur"] = math.fsum(gains) / len(gains)
     ligne["gagnante"] = ligne["gain_moyen_eur"] > 0
-    n_retenu = observations_independantes(ops_t)["n_observations"]
+    # A-1611 : le compte SEUL ; les 2 000 permutations de `p_hasard` ne sont pas faites, personne ne les lit ici
+    n_retenu = compte_des_observations_independantes(ops_t)[0]["n_observations"]
     ligne["observations_retenues"] = n_retenu
     tous = list(ops_de_la_strategie or [])
-    n_total = observations_independantes(tous)["n_observations"] if tous else 0
+    n_total = compte_des_observations_independantes(tous)[0]["n_observations"] if tous else 0
     proba = probabilite_epoque_perdante(gains, n_retenu, [o["net"] for o in tous], n_total)
     # A-1255 (Jean-Luc, 04-12-2026 à 20h14, « 1 » à « Seulement l'afficher ») : le test du signe (A-1246, à virgule par
     # A-1252) est CALCULÉ et AFFICHÉ, il NE BLOQUE PLUS ; ⚠️ sous le seuil `epoque_perdante` (R-708), seulement pour un
@@ -3429,7 +3501,8 @@ def controle_des_types_de_marche(ops, types_des_seances, seuil_epoque, seuil_de_
       des quatre types, comptée et sommée dans `detail.epoques_non_terminees` (AFFICHAGE : n_operations, gain_eur) ·
       ① une opération dont l'achat n'a pas de type connu (absent, ou « INCONNU ») → INCONNU, qui la
       nomme · ② pour chacun des quatre types, dans l'ordre du contrat : opérations, gain moyen, observations
-      retenues (`observations_independantes`), p (`probabilite_epoque_perdante`) · ③ aucune opération → le type
+      retenues (`compte_des_observations_independantes`, sans permutations depuis A-1611), p
+      (`probabilite_epoque_perdante`) · ③ aucune opération → le type
       PASSE et « aucune opération » s'affiche (A-1113) · ④ trop peu pour un écart-type (motif « NON TRANCHÉE ») → le
       type PASSE et la raison s'affiche (ⓔ de R-505 v2 : « à coup sûr » exige la PREUVE d'une perte) · ⑤ observations
       INCONNUES (motif « MESURE MANQUANTE ») → INCONNU · ⑥ p < seuil_epoque → perdant à coup sûr → BLOQUE. Les
