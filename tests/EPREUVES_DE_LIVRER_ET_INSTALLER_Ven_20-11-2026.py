@@ -116,6 +116,46 @@ def charger_la_decoupe():
 
 DT = charger_la_decoupe()
 
+
+def charger_le_contrat():
+    """Charge programmes/CONTRATS_DES_FICHIERS.py : celui posé à côté de cette épreuve s'il existe, sinon celui du dépôt.
+
+    ① RÔLE — Donner à l'épreuve le chemin du registre des stratégies LU AU CONTRAT, jamais recopié ici.
+    ② CONTEXTE D'APPEL — Le haut du module (CONTRAT_DU_REGISTRE, plus bas), une fois au chargement.
+    ③ ENTRÉE — — (les chemins se déduisent de __file__).
+    ④ CONDITIONS D'ENTRÉE — L'un des deux fichiers existe ; sinon FileNotFoundError au chargement (l'épreuve ne
+      démarre pas : rien n'est vert, R-734).
+    ⑤ SORTIE — UNE valeur : le module du contrat.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① à côté de l'épreuve (cas de « EPREUVE.py » dans un dossier de programmes copiés, par
+      `copier_les_programmes` : CONTRATS_DES_FICHIERS.py est dans PROGRAMMES) · ② sinon ../programmes (l'épreuve
+      lancée depuis tests/ du dépôt) ; importlib par le chemin, sous un nom propre, sans toucher sys.path ni
+      sys.modules (un `import CONTRATS_DES_FICHIERS` fait par un programme lancé reste le sien).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Deux écritures d'une même chose divergent toujours (R-708). Le garde-fou G1 de
+      tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py rougit dès qu'une constante du code, hors du
+      contrat, nomme le registre : cette épreuve en portait trois (F6, F12), rouges depuis le 14-11-2026 ; réparé le
+      21-12-2026 (décision de Jean-Luc du 21-12-2026 à 09h03, « réparation ensuite », en parallèle). Même ordre de
+      recherche que `charger_la_decoupe`, pour la même raison (la copie sabotée doit répondre).
+    ⑨ CE QUI CLOCHE — `charger_la_decoupe` et cette fonction cherchent de la même façon, écrites deux fois : les
+      réunir toucherait le texte de `charger_la_decoupe`, que des sabotages de « EPREUVE.py » peuvent viser (non
+      fait, à consigner au BACKLOG).
+    ⑩ EFFET — Exécute le haut du contrat (des définitions seulement).
+    ⑪ TERMINAISON — Rend la main, ou lève. Un de mes appels peut-il ne pas revenir ? Non.
+      [sort: non]
+    """
+    ici = os.path.dirname(os.path.abspath(__file__))
+    chemin = next((c for c in (os.path.join(ici, "CONTRATS_DES_FICHIERS.py"),
+                               os.path.join(ici, "..", "programmes", "CONTRATS_DES_FICHIERS.py")) if os.path.isfile(c)),
+                  os.path.join(ici, "..", "programmes", "CONTRATS_DES_FICHIERS.py"))
+    sp = importlib.util.spec_from_file_location("CONTRAT_DU_REGISTRE_%d" % abs(hash(os.path.abspath(chemin))), chemin)
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+CONTRAT_DU_REGISTRE = charger_le_contrat()
+
 FAUX_GH = r'''#!/usr/bin/env python3
 import json, os, subprocess, sys, tempfile
 E = os.environ["FAUX_GH_ETAT"]; PUB = os.environ["FAUX_PUBLIC"]; PRIV = os.environ["FAUX_PRIVE"]
@@ -1486,8 +1526,9 @@ def cas_de_la_file(progs, source):
                     if nom == "F12":
                         with open(os.path.join(w, "programmes", "PIRATE.py"), "w") as f:
                             f.write("X = 1\n")
-                        with open(os.path.join(w, "donnees", "cac40_strategies.csv") if os.path.isdir(
-                                os.path.join(w, "donnees")) else os.path.join(w, "cac40_strategies.csv"), "w") as f:
+                        with open(os.path.join(w, *CONTRAT_DU_REGISTRE.REGISTRE_DES_STRATEGIES.split("/")) if os.path.isdir(
+                                os.path.join(w, "donnees")) else os.path.join(
+                                w, CONTRAT_DU_REGISTRE.NOM_DU_REGISTRE_DES_STRATEGIES), "w") as f:
                             f.write("id,module_signal,fonction_signal\nC5,programmes/PIRATE.py,signal\n")
                         m.git(w, "add", "-A")
                     m.git(w, "commit", "-q", "-m", "fusion")
@@ -1532,7 +1573,8 @@ def cas_de_la_file(progs, source):
                                nom, "#!/bin/sh\necho direct\n" if nom == "F7" else "direct\n")
                 directs = {fichier: contenu}
                 if nom == "F6":   # la preuve mesurée du superviseur : un module et la fiche qui le nomme
-                    directs["donnees/cac40_strategies.csv"] = "id,module_signal,fonction_signal\nC5,donnees/signal_pirate.py,signal\n"
+                    directs[CONTRAT_DU_REGISTRE.REGISTRE_DES_STRATEGIES] = \
+                        "id,module_signal,fonction_signal\nC5,donnees/signal_pirate.py,signal\n"
                 pousser(m, "main", directs, message="poussé directement sur main")
                 m.git(m.clone, "pull", "-q", "--ff-only")
                 c, s, a, p = installer(m, "travail-x")

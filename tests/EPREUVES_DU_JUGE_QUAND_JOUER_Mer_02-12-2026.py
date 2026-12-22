@@ -79,11 +79,20 @@ import time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
 import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL  # noqa: E402 — réunion 3, l'outil commun de l'enchaîneur
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
 
 SID, ESSAI = "FICT-JQUAND", "E01"
 MODELE = "C5E10-QA-V1"                       # la vraie ligne qui sert de modèle (R-732)
 QUAND = "BAISSE_CALME"
-REG = "donnees/cac40_strategies.csv"
+REG = _contrat_du_registre.REGISTRE_DES_STRATEGIES      # « donnees/<nom du registre> », lu au contrat
 MODULE = "programmes/SIGNAL_FACTICE_DE_JQUAND.py"
 UNIVERS = "AI,BNP,MC,OR,SAN,TTE"
 PERIODE = "2024-01-02 -> 2026-10-30"

@@ -61,13 +61,15 @@ LES ONZE ÉLÉMENTS — ce programme est une fonction comme les autres
   `seuils_de_vente`, `prix_de_convention`, `vendre`) ne lisent rien ; `vendre` importe
   `programmes/COMMUN.py` (la valeur « aucune durée »).
 ⑤ SORTIE — **Lancé seul : un code de sortie, 0 si le calibrage passe.**
-  Utilisé comme module : ce que rendent ses fonctions publiques (douze, listées au ⑥).
+  Utilisé comme module : ce que rendent ses fonctions publiques (quatorze, listées au ⑥).
 ⑥ TRAITEMENT — Il expose cinq constantes (`CAPITAL`, `TP_PCT`, `SL_PCT`, `HORIZON`,
-  `BAREME_PAR_DEFAUT`) et douze fonctions publiques
+  `BAREME_PAR_DEFAUT`) et quatorze fonctions publiques
   (`cout_d_un_ordre`, `valeur_taxee`, `frais_ordre`, `frais_aller_retour`, `pnl_net`,
   `seuils_de_vente`, `tester_seance`, `prix_de_convention`, `vendre`, et, depuis le 27-11-2026 (lot L2, A-950),
   `calendrier_des_seances` et `seance_d_echeance`, le calendrier et l'échéance en séances de R-112, et
-  `calendrier_couvre_la_serie`, le refus d'un calendrier qui ne couvre pas la série, lot L2-FIX) ; `parametres_entree` et `sortie_position`
+  `calendrier_couvre_la_serie`, le refus d'un calendrier qui ne couvre pas la série, lot L2-FIX ; `dividendes_de_la_position`,
+  omise de cette liste jusqu'au 21-12-2026 ; et, depuis le 21-12-2026 (A-1609), `frais_au_plus_d_un_ordre`, le majorant
+  des frais d'un ordre qui borne une perte totale) ; `parametres_entree` et `sortie_position`
   sont retirées le 11-11-2026 (plan V7, bloc 4, accord de Jean-Luc du 08-11-2026 à 17h06, n°351 ; récupérables dans
   l'historique git). **Rien ne s exécute au chargement**, sinon la
   définition des constantes ; le barème est lu au premier calcul de frais.
@@ -657,6 +659,61 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
         else:
             taxe = taxes[0] * m
     return {"courtage": courtages[0], "taxe": taxe, "bareme": nom}
+
+
+def frais_au_plus_d_un_ordre(montant, sens):
+    """Majorant, en euros, de ce que peut coûter UN ordre d'au plus `montant` euros, tous barèmes et toutes dates.
+
+    ① RÔLE — Donner la borne des frais d'un ordre SANS connaître ni la valeur, ni la date, ni le barème qui ont
+      chiffré l'opération : de quoi dire jusqu'où un gain net peut descendre sous −mise quand une action tombe à
+      presque rien (perte totale, frais compris — décision de Jean-Luc du 21-12-2026 à 17h30, BACKLOG A-1609).
+    ② CONTEXTE D'APPEL — `MODULE_COURBE_DU_COMPTE.courbe_du_compte` (borne basse du gain net, deux appels : achat et
+      vente) ; les épreuves `tests/EPREUVES_DE_LA_PERTE_TOTALE_ET_DU_DELAI_Lun_21-12-2026.py`.
+    ③ ENTRÉE — `montant` : euros, la plus grande valeur échangée envisagée (la mise) · `sens` : « achat » ou « vente ».
+    ④ CONDITIONS D'ENTRÉE — `montant` fini et ≥ 0 ; `sens` « achat » ou « vente » ; `donnees/BAREME_FRAIS.csv` lisible
+      (contrat BAREME_FRAIS). Sinon ValueError (ou ce que `_lire_un_tableau` lève).
+    ⑤ SORTIE — UNE valeur : le majorant, en euros (flottant ≥ 0).
+      [rend: 1]
+    ⑥ TRAITEMENT — Pour CHAQUE ligne du barème, quels que soient son nom, son instrument et sa période : ① ignorer les
+      frais de gestion annuels (pas un coût d'ordre) et les lignes d'un autre sens · ② garder les lignes dont la
+      fourchette de valeur d'ordre rencontre [0, montant] · ③ courtage : le plus grand de (taux × la plus grande valeur
+      couverte, ou le montant fixe ; un forfait « aller_retour » compte pour moitié, comme `cout_d_un_ordre`) · ④ taxe :
+      le plus grand taux × montant · ⑤ rendre courtage maximal + taxe maximale.
+    ⑦ UNITÉ — `montant` et le résultat en EUROS ; les taux du barème en fractions.
+    ⑧ POURQUOI — Un ordre réel ne peut pas coûter plus que ce majorant, puisqu'il prend UNE ligne de courtage et AU
+      PLUS une ligne de taxe parmi celles-ci (`cout_d_un_ordre`), sur un montant ≤ `montant`. Les frais se lisent à
+      leur source, le barème, jamais recopiés (R-708 : deux implémentations d'une même chose divergent toujours).
+      Exemple (barème au 21-12-2026) : achat de 100 000 € → 150 € de courtage + 0,4 % de taxe = 550 € ; vente d'au plus
+      100 000 € → 150 € (la taxe ne frappe que l'achat).
+    ⑨ CE QUI CLOCHE — Le majorant prend tous les barèmes, même ceux qui ne s'appliquent plus (HIST_FORFAIT_300) : il
+      est large, jamais trop étroit ; c'est voulu, l'appelant ne sait pas quel barème a chiffré le gain.
+    ⑩ EFFET — Lit le barème au premier appel (cache du module) ; n'écrit rien.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError. Une boucle sur les lignes du barème, aucun appel qui attende.
+      [sort: non]
+    """
+    import math
+    if sens not in ("achat", "vente"):
+        raise ValueError(f"sens d'un ordre : « achat » ou « vente », pas {sens!r}")
+    if isinstance(montant, bool) or not isinstance(montant, (int, float)) or not math.isfinite(montant) or montant < 0:
+        raise ValueError(f"montant {montant!r} : il faut un nombre fini ≥ 0")
+    courtage, taxe = 0.0, 0.0
+    for l in _lire_un_tableau("BAREME_FRAIS.csv", "BAREME_FRAIS"):
+        nature, cote = l["nature"].strip(), l["sens"].strip()
+        if nature == "frais_gestion_annuels" or cote not in ("achat_et_vente", "aller_retour", sens):
+            continue
+        bas, haut = _nombre(l["valeur_ordre_min_eur"]), _nombre(l["valeur_ordre_max_eur"])
+        if bas is not None and bas > montant:
+            continue
+        plus_grand = montant if haut is None else min(haut, montant)
+        taux, fixe = _nombre(l["taux_fraction"]), _nombre(l["montant_eur"])
+        if nature in ("courtage", "forfait"):
+            part = (taux * plus_grand) if taux is not None else (fixe or 0.0)
+            courtage = max(courtage, part / 2.0 if cote == "aller_retour" else part)
+        elif nature == "ttf":
+            taxe = max(taxe, (taux or 0.0) * montant)
+        else:
+            raise ValueError(f"nature inconnue dans le barème : {nature!r}")
+    return courtage + taxe
 
 
 def frais_ordre(quantite, prix, valeur, date, sens, bareme=None, instrument="action"):

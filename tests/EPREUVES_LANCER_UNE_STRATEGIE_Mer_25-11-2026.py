@@ -105,6 +105,16 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
 SID, ESSAI, N = "FAUX-LANCEUR-V1", "E01", 3
 CH = "CHAINE_%s_%s" % (SID, ESSAI)
 LANCEUR = "LANCER_UNE_STRATEGIE.py"
@@ -271,7 +281,7 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
                        ("MODULE_FAUX_NEUF.py", MODULE_NEUF)):
         with open(os.path.join(dossier, "programmes", nom), "w", encoding="utf-8") as fh:
             fh.write(texte)
-    with open(os.path.join(dossier, "donnees", "cac40_strategies.csv"), "w", encoding="utf-8") as fh:
+    with open(os.path.join(dossier, *REGISTRE_DES_STRATEGIES.split("/")), "w", encoding="utf-8") as fh:
         fh.write("id,tp,sl,horizon,univers,etat_vie,statut,origine,module_signal\n")
         fh.write("C5E10-QA-V1,4,2,10,CAC40,LABO,fiche factice,,programmes/MODULE_FAUX_C5.py\n")
         fh.write("%s,4,2,10,CAC40,LABO,fiche factice de l'épreuve,,%s\n" % (SID, module))
@@ -432,7 +442,7 @@ def les_cas(prog, travail):
     r = []
     # C1 — passage complet ⓪→④, deux versions jugées, registre augmenté, état complet, aucune déclaration (famille neuve).
     a = fabriquer(os.path.join(travail, "c1"))
-    reg = sha(os.path.join(a, "donnees", "cac40_strategies.csv"))
+    reg = sha(os.path.join(a, *REGISTRE_DES_STRATEGIES.split("/")))
     code, out = lancer(prog, a, "--tranches=%d" % N)
     e, j = etat(a), journal(a)
     # « 0-cours-de-la-chaine » : les cours fixés à ⓪ par l'enchaîneur (A-1076, lot L1 du 27-11-2026)
@@ -440,7 +450,7 @@ def les_cas(prog, travail):
                "3-trier"} | {"2-tranche-%d" % k for k in range(N)}
     juges = {"4-juger-%s-%s-%04d" % (SID, ESSAI, i) for i in (7, 6)}   # la doublure de TRIER garde les 2 meilleures
     ok = code == 0 and FIN in out and e.get("statut") == "TERMINÉ" and e.get("message", "").startswith(FIN) \
-        and j == attendu | juges and sha(os.path.join(a, "donnees", "cac40_strategies.csv")) != reg \
+        and j == attendu | juges and sha(os.path.join(a, *REGISTRE_DES_STRATEGIES.split("/"))) != reg \
         and len(e.get("etapes", [])) == N + 6 \
         and e.get("ou_jouer", {}).get("ou") == "local" and "exception" in e.get("ou_jouer", {}).get("raison", "")
     r.append(("C1 passage complet ⓪→④, deux versions jugées", ok, "code %d, %d étapes, témoins %d" %
@@ -556,7 +566,7 @@ def les_cas(prog, travail):
     # fiche déjà vue retirée du registre de la copie, la famille C5 est TOUJOURS vue (référence figée au contrat) :
     # refus avant ⓪. Sous l'ancien code (référence lue au registre), ce cas passait (code 0).
     q = fabriquer(os.path.join(travail, "c13"), module="programmes/MODULE_FAUX_C5.py")
-    reg = os.path.join(q, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/"))
     lignes = open(reg, encoding="utf-8").read().splitlines()
     open(reg, "w", encoding="utf-8").write("\n".join(l for l in lignes if not l.startswith("C5E10-QA-V1,")) + "\n")
     code, out = lancer(prog, q, "--tranches=%d" % N)
@@ -565,7 +575,7 @@ def les_cas(prog, travail):
     # C13b — le cas X3 du RELU Cowork de 15h03 : une ligne C5E10-QA-V1 AJOUTÉE sur le module neuf (la dernière ligne
     # faisait foi) ; refus avant ⓪ quand même.
     q = fabriquer(os.path.join(travail, "c13b"), module="programmes/MODULE_FAUX_C5.py")
-    with open(os.path.join(q, "donnees", "cac40_strategies.csv"), "a", encoding="utf-8") as fh:
+    with open(os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/")), "a", encoding="utf-8") as fh:
         fh.write("C5E10-QA-V1,4,2,10,CAC40,LABO,ligne ajoutée (X3),,programmes/MODULE_FAUX_NEUF.py\n")
     code, out = lancer(prog, q, "--tranches=%d" % N)
     r.append(("C13b ligne C5E10-QA-V1 ajoutée sur un autre module : C5 refusée avant ⓪ (L-11 fermé)",
@@ -590,7 +600,7 @@ def les_cas(prog, travail):
     neuf = motifs_de_la_porte(prog, q, version, "programmes/MODULE_FAUX_NEUF.py")
     r.append(("C15c module de la fiche jugée sur C5 (Q4) : refus ; sur un module neuf : rien", codes == [0] * 5 and
               "REFUS ④" in sans and neuf.strip() == "[]", "codes %s, porte %s" % (codes, sans.strip()[:60])))
-    with open(os.path.join(q, "donnees", "cac40_strategies.csv"), "a", encoding="utf-8") as fh:
+    with open(os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/")), "a", encoding="utf-8") as fh:
         fh.write("%s,4,2,10,CAC40,LABO,version sur le module C5 (L-6),,programmes/MODULE_FAUX_C5.py\n" % version)
     porte = motifs_de_la_porte(prog, q, version)
     r.append(("C15 version visée sur le module C5 (L-6) : refus", "REFUS ④" in porte, porte.strip()[:80]))
@@ -638,7 +648,7 @@ def les_cas(prog, travail):
     # C20 — N-4 (M3) : la version visée EST la fiche déjà vue, absente du registre de la copie : « c'est la fiche
     # elle-même » — la seule branche qui la voit, puisque l'absente du registre n'est pas comparée (⑨ ④ de la garde).
     q = fabriquer(os.path.join(travail, "c20"))
-    reg = os.path.join(q, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(q, *REGISTRE_DES_STRATEGIES.split("/"))
     lignes = open(reg, encoding="utf-8").read().splitlines()
     open(reg, "w", encoding="utf-8").write("\n".join(l for l in lignes if not l.startswith("C5E10-QA-V1,")) + "\n")
     out = famille_directe(prog, q, "C5E10-QA-V1")
@@ -1192,8 +1202,12 @@ def les_cas_github(prog, travail):
             ("G9w", {"manque": "dernier", "manque_une_fois": True, "decroissants": True}, "renvoi_decroissant"),
             ("G9p", {"presents": ["8999"]}, "reprise_presents"),
             ("G9c", {"manque": "dernier"}, "a_rejouer"),
-            ("G9e", {"n_table": 1, "cout": 2400 / 6.5}, "trop"),
-            ("G9f", {"n_table": 1, "cout": 2400 / 7.5}, "limite"),
+            # budget = DELAI_DE_JOUER ÷ MARGE_DU_DELAI : 6 000 ÷ 2,5 = 2 400 s jusqu'au 21-12-2026, 15 000 ÷ 2,5 = 6 000 s
+            # depuis (A-1609, décision de Jean-Luc du 21-12-2026 à 20h14 : sa règle d'A-1478, 2,5 × 5 966 s, MoulGenT58,
+            # arrondi à 15 000 s) ; le coût est choisi pour que ⌊budget ÷ coût⌋ vaille 6 (trop pour 7 versions) ou 7
+            # (limite).
+            ("G9e", {"n_table": 1, "cout": 6000 / 6.5}, "trop"),
+            ("G9f", {"n_table": 1, "cout": 6000 / 7.5}, "limite"),
             ("G9o", {"options": ["--mesure=/x"]}, "option_retiree"),
             ("G9n", {"fixe": 99}, "contredit"),
             ("G9x", {"envoi_plante": True}, "plante")):
@@ -1221,7 +1235,7 @@ def les_cas_github(prog, travail):
                 [x[1] for x in envois] == ["0,1,2,3,4,5,6"] and all(x[2] for x in envois) and \
                 json.loads(sur_branche or "{}").get("tranches") == 7 and e.get("branche_de_jeu", {}).get("branche") \
                 == branche and p.get("tranches") == 7 and p.get("capacite") == 64 and p.get("versions") == 7 and \
-                e.get("ou_jouer", {}).get("ou") == "github" and p.get("budget_s") == 2400 and deja == [[]]
+                e.get("ou_jouer", {}).get("ou") == "github" and p.get("budget_s") == 6000 and deja == [[]]
         elif attendu == "renvoi":
             # N1 : la seconde attente écarte le passage présent avant le renvoi (9001), relevé, pas supposé
             ok = res.get("code") == 0 and [x[1] for x in envois] == ["0,1,2,3,4,5,6", "6"] and \
@@ -1360,12 +1374,13 @@ def les_cas_github(prog, travail):
               "autre pointe" in e.get("message", "") and
               git_local(clone, "ls-remote", "origin", "refs/heads/" + b2).split()[:1] == avant,
               "code %s, envois %s, message %s" % (res.get("code"), res.get("envois"), e.get("message", "")[:160])))
-    # G9u — B1-bis, la règle de N seule (sans chaîne) : capacité 64, coût de référence lu (2 538 / 68 s).
-    res = piloter(prog, travail, "n", cas_n=[[3150, 64], [4096, 64], [4097, 64], [65, 64], [10, 64], [3, 64]])
-    attendu = [[3150, 64, 63, 50], [4096, 64, 64, 64], [4097, 64, "trop"], [65, 64, 33, 2], [10, 64, 10, 1],
+    # G9u — B1-bis, la règle de N seule (sans chaîne) : capacité 64, coût de référence lu (5 966 / 50 s depuis le
+    # 21-12-2026, A-1609 ; 2 538 / 68 s avant) : plafond 64 × ⌊(15 000 / 2,5) / 119,32⌋ = 64 × 50 = 3 200 versions.
+    res = piloter(prog, travail, "n", cas_n=[[3150, 64], [3200, 64], [3201, 64], [65, 64], [10, 64], [3, 64]])
+    attendu = [[3150, 64, 63, 50], [3200, 64, 64, 50], [3201, 64, "trop"], [65, 64, 33, 2], [10, 64, 10, 1],
                [3, 64, 3, 1]]
     vu = [x[:4] if x[2] != "trop" else x[:3] for x in res.get("rendu", [])]
-    r.append(("G9u N par la capacité : 3150→63×50, 4096→64×64, 4097 refusé, 65→33×2 (aucune tranche vide)",
+    r.append(("G9u N par la capacité : 3150→63×50, 3200→64×50, 3201 refusé, 65→33×2 (aucune tranche vide)",
               vu == attendu, str(vu)[:220]))
     return r
 
