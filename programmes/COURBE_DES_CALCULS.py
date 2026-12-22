@@ -386,7 +386,7 @@ def corriger(barres, ops, connus, facteur_apres, sorties):
     ⑤ SORTIE — DEUX valeurs : ① mnémonique → {date : ligne}, chaque ligne une COPIE de la ligne lue, ses cinq champs
       remplacés par le texte (`repr`) du nombre corrigé : les quatre prix × p, volume ÷ p ; même nombre de barres, mêmes
       dates ; ② la liste triée des mnémoniques HORS de `connus` (opérations INCONNUES) : leurs barres sont copiées au
-      facteur 1, gardées et nommées, jamais retirées. Exemple réel (témoin des 20 ans) : MICHELIN 2022-06-15, clôture
+      facteur 1 (sauf leurs divisions de `sorties`), gardées et nommées, jamais retirées. Exemple réel (témoin des 20 ans) : MICHELIN 2022-06-15, clôture
       111,45 et p = 0,25 → 27,8625 ; le 2022-06-16 (jour de la division, déjà ex-opération), 27,22 et p = 1 ; MT
       (ArcelorMittal) dans ②.
       [rend: 2]
