@@ -63,7 +63,8 @@ du contrôle 1 (Sharpe dégonflé ; R-505 v2, « À PRÉCISER » ① : « rendem
   EXACTEMENT la statistique du Sharpe dégonflé du contrôle 1 (même dénominateur, même SR0) : la puissance calculée
   est celle du test qui décide, pas d'un autre.
 ⑨ CE QUI CLOCHE — ① SANS COURS, LA COURBE EST LISSÉE : le gain d'une opération est étalé à taux constant sur ses
-  séances ; les secousses à l'intérieur du trade disparaissent, l'écart-type baisse, le Sharpe monte et le minimum
+  séances — SAUF une PERTE TOTALE (net ≤ −mise, depuis le 21-12-2026, A-1609), étalée en LIGNE DROITE, montant constant
+  par séance (le taux constant n'y existe pas : fiche de `courbe_du_compte`, ⑥ et ⑨) ; les secousses à l'intérieur du trade disparaissent, l'écart-type baisse, le Sharpe monte et le minimum
   baisse — un faux vert possible. Le mode lissé est donc REFUSÉ par `assez_de_donnees` (INCONNU) et par le Sharpe dégonflé ; seul
   le mode « au cours » (clôtures de chaque séance) est mesuré. ② Les frais et la taxe ne sont pas connus séance par séance : la valeur
   de la dernière séance est 100 000 € + gain net, donc tous les frais tombent le jour de la vente ; la somme des
@@ -183,8 +184,9 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
       (mode lissé : point « sans cours, la courbe est lissée » de l’en-tête) · `mise` : euros par trade ; None = MODULE_POSITIONS.CAPITAL.
     ④ CONDITIONS D'ENTRÉE — `seances` non vide, strictement croissante, sans doublon ; chaque opération entre et sort
       sur une séance de `seances` (sinon elle déborde de la période jugée : refusée, jamais coupée en silence) ;
-      date_entree ≤ date_sortie ; `net` fini et > −mise ; en mode au cours, `pe` fini > 0 et la valeur présente dans
-      `clotures`. Sinon ValueError, qui nomme l'opération.
+      date_entree ≤ date_sortie ; `net` fini et ≥ la BORNE BASSE = −mise − les frais au plus d'un achat de `mise` −
+      les frais au plus d'une vente d'au plus `mise` (`MODULE_POSITIONS.frais_au_plus_d_un_ordre`, lus au barème) ;
+      en mode au cours, `pe` fini > 0 et la valeur présente dans `clotures`. Sinon ValueError, qui nomme l'opération.
     ⑤ SORTIE — UNE valeur : un dictionnaire de dix clés : `dates` (les séances), `rendements` (un par séance, fraction
       du capital engagé), `gains_eur` (gain du compte de chaque séance, euros), `positions_ouvertes` (nombre par
       séance), `mode` (AU_COURS ou LISSEE), `n_seances`, `n_seances_investies`, `n_operations` (opérations TERMINÉES
@@ -194,7 +196,8 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
     ⑥ TRAITEMENT — ⓪ relever les positions NON TERMINÉES (A-1154 : dans la courbe au dernier cours, affichées)
       · ① contrôler les séances et chaque opération terminée · ② pour chaque opération, la VALEUR de la position à la
       fin de chaque séance tenue : au cours, mise × clôture ÷ prix d'entrée (clôture manquante : valeur de la veille) ;
-      lissée, mise × (1 + net ÷ mise)^(i ÷ n) à la i-ième des n séances ; la séance de vente, mise + net · ③ le gain de
+      lissée, mise × (1 + net ÷ mise)^(i ÷ n) à la i-ième des n séances — et, pour une PERTE TOTALE (net ≤ −mise, où
+      la puissance n'existe pas), mise + net × i ÷ n ; la séance de vente, mise + net · ③ le gain de
       la séance = valeur − valeur de la veille (mise la veille de l'achat), ajouté au compte de la séance, et la
       position comptée ouverte ce jour-là · ④ rendement de la séance = somme des gains ÷ (mise × positions ouvertes) ;
       zéro sans position.
@@ -211,8 +214,28 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
       près le même (non mesuré au-delà de l'épreuve E5). La somme des gains de la courbe égale la somme des `net` :
       aucun euro n'est créé ni perdu (épreuve E4, sur les 100 trades réels de C5).
     ⑨ CE QUI CLOCHE — Voir l’en-tête du module, points « courbe lissée », « frais au jour de la vente », « clôture manquante ».
-    ⑩ EFFET — Importe MODULE_JUGEMENT au premier appel.
-    ⑪ TERMINAISON — Rend la main, ou lève ValueError. Une boucle par opération sur ses séances.
+      PERTE TOTALE (décision de Jean-Luc du 21-12-2026 à 17h30, « Fais ce que recommande l'expert », BACKLOG A-1609) :
+      une action tombée à presque rien (Dexia, SORTIE41, 0,02 € en 2013) fait perdre la mise ENTIÈRE plus les frais,
+      donc un net un peu sous −mise (−100 130,61 € à C-53, tranche MoulGenT53) ; jusqu'au 21-12-2026 la garde
+      « net > −mise » le refusait et faisait tomber toute la tranche. La borne admise est désormais −mise moins les frais
+      maximaux possibles des deux ordres, lus au barème. En mode lissé, un net ≤ −mise est étalé en LIGNE DROITE (la
+      puissance (1 + net ÷ mise)^(i ÷ n) d'un nombre négatif n'est pas un réel) : la somme des gains reste égale au net,
+      la courbe lissée reste un affichage refusé par le juge. Cette ligne droite est un CHOIX DU CHAT, non tranché par
+      Jean-Luc (question ouverte, A-1609). DISCONTINUITÉ DE FORME : un net de −99 999 € perd environ 68 % de la mise
+      dès la première de 10 séances (puissance), un net de −100 001 € en perd 10 % par séance (ligne droite) ; sans
+      effet sur un verdict, la courbe lissée n'étant qu'un affichage (superviseur R-759 du 21-12-2026).
+      GLISSEMENT (superviseur R-759 du 21-12-2026, réserve a) : dans le jugement, `net` est le GAIN JUGÉ, frais, taxe ET
+      glissement payés (`MODULE_JUGEMENT.operations_au_gain_juge`, appelée par exemple par JOUER_LES_VERSIONS.
+      effet_des_70 avant `coupure_70_30` puis la courbe), alors que la borne ne majore que les FRAIS. Elle tient quand même : le
+      glissement d'une opération vaut au plus quantité × prix de vente × demi-écart de vente (l'achat à l'enchère
+      d'ouverture ne paie rien, MODULE_GLISSEMENT._cout, estimateur principal), donc gain jugé = quantité × prix de
+      vente × (1 − demi-écart) − mise − frais ≥ −mise − frais tant que le demi-écart estimé reste ≤ 100 %. L'écart
+      estimé par EDGE n'est PAS plafonné : un demi-écart > 100 % ferait refuser une perte totale avec bruit
+      (ValueError), jamais accepter en silence — risque théorique, non observé, non éprouvé.
+    ⑩ EFFET — Importe MODULE_JUGEMENT au premier appel ; lit le barème des frais (donnees/BAREME_FRAIS.csv, par
+      MODULE_POSITIONS) au premier gain net ≤ −mise seulement.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError (ou FileNotFoundError si une perte totale se présente sans le
+      barème). Une boucle par opération sur ses séances ; aucun appel qui attende.
       [sort: non]
     """
     mise = MP.CAPITAL if mise is None else mise
@@ -220,6 +243,10 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
     ops, non_terminees = J.mettre_a_part_les_non_terminees(ops)   # A-1154 : dans la courbe au dernier cours, affichées
     if isinstance(mise, bool) or not isinstance(mise, (int, float)) or not math.isfinite(mise) or not mise > 0:
         raise ValueError("mise = %r : il faut un nombre fini > 0" % (mise,))
+    # PERTE TOTALE ADMISE (A-1609, décision de Jean-Luc du 21-12-2026 à 17h30) : la mise entière plus les frais des deux
+    # ordres, au plus — lus au barème (R-708), jamais recopiés. Calculée au premier net ≤ −mise seulement : sans perte
+    # totale, le barème n'est pas lu (une copie de programmes/ sans donnees/ continue de tracer sa courbe).
+    borne_basse = None
     dates = list(seances)
     if not dates:
         raise ValueError("aucune séance : pas de courbe")
@@ -239,8 +266,15 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
         i0, i1 = rang[de], rang[ds]
         if i1 < i0:
             raise ValueError("opération n°%d : vente (%s) avant l'achat (%s)" % (n_op, ds, de))
-        if isinstance(net, bool) or not isinstance(net, (int, float)) or not math.isfinite(net) or not net > -mise:
-            raise ValueError("opération n°%d : gain net %r (il faut un nombre fini > −mise)" % (n_op, net))
+        if isinstance(net, bool) or not isinstance(net, (int, float)) or not math.isfinite(net):
+            raise ValueError("opération n°%d : gain net %r (il faut un nombre fini)" % (n_op, net))
+        if net <= -mise:
+            if borne_basse is None:
+                borne_basse = (-mise - MP.frais_au_plus_d_un_ordre(mise, "achat")
+                               - MP.frais_au_plus_d_un_ordre(mise, "vente"))
+            if not net >= borne_basse:
+                raise ValueError("opération n°%d : gain net %r (il faut un nombre fini ≥ %r, −mise moins les frais au "
+                                 "plus des deux ordres)" % (n_op, net, borne_basse))
         if mode == AU_COURS:
             pe, v = o.get("pe"), o.get("valeur")
             if isinstance(pe, bool) or not isinstance(pe, (int, float)) or not math.isfinite(pe) or not pe > 0:
@@ -259,6 +293,8 @@ def courbe_du_compte(ops, seances, clotures=None, mise=None):
                     valeur, manquantes = precedente, manquantes + 1
                 else:
                     valeur = mise * c / pe
+            elif net <= -mise:
+                valeur = mise + net * (j - i0 + 1) / n   # perte totale : ligne droite (A-1609)
             else:
                 valeur = mise * (1.0 + net / mise) ** ((j - i0 + 1) / n)
             gains[j] += valeur - precedente

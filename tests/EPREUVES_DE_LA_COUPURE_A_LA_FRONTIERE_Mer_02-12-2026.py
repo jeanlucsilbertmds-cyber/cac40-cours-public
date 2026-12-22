@@ -51,6 +51,17 @@ import subprocess
 import sys
 import tempfile
 
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
+
 # LA COPIE DE CERTIFICATION (cause 01 a, superviseur R-759 du 09-12-2026) : cette épreuve ne tourne que sur une copie
 # SANS .git ; elle le DÉCLARE ici, et programmes/CERTIFIER_LA_VERSION.py (`copie_declaree`) la joue sur une copie
 # sans .git, vérifiée. Sans cette ligne, elle recevait la copie commune et s'arrêtait (« porte .git »).
@@ -178,7 +189,7 @@ def cas(prog, racine):
     # réparation ne change rien à cette fiche) ; E4b les écarte à 50 % pour que l'horizon soit atteint et que la
     # purge doive mordre (purgées > 0 exigé).
     def e4(ecart=None):
-        fiche = next(x for x in csv.DictReader(open(os.path.join(racine, "donnees", "cac40_strategies.csv"),
+        fiche = next(x for x in csv.DictReader(open(os.path.join(racine, *REGISTRE_DES_STRATEGIES.split("/")),
                                                     encoding="utf-8")) if x["id"] == "C5-EI-PARAMS")
         h = int(fiche["horizon"])
         tp = abs(float(fiche["tp"].strip("%+"))) / 100

@@ -67,6 +67,17 @@ import subprocess
 import sys
 import tempfile
 
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
+
 DET = "programmes/DETECTER_LES_SIGNAUX_GITHUB.py"
 TEN = "programmes/TENIR_LES_POSITIONS.py"
 JUGE = "programmes/JUGE_DES_STRATEGIES.py"
@@ -259,7 +270,7 @@ def poser_les_fiches(D, quelles, changer=None):
     ⑦ UNITÉ — —. ⑧ POURQUOI — A-923 : une fiche conforme au contrat, et rien d'autre. ⑨ CE QUI CLOCHE — la fiche passe
     directement en QA : le verdict et l'étage 6 ne sont pas joués ici. ⑩ EFFET — écrit le registre.
     ⑪ TERMINAISON — rend la main ; lève si MODELE manque. [sort: non]"""
-    reg = os.path.join(D, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(D, *REGISTRE_DES_STRATEGIES.split("/"))
     with open(reg, encoding="utf-8", newline="") as f:
         lecteur = csv.DictReader(f)
         entete, lignes = lecteur.fieldnames, list(lecteur)
