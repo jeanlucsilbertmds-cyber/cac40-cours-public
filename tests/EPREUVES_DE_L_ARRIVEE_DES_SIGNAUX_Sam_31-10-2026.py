@@ -1599,6 +1599,90 @@ def verifier_la_memoire(sig, s, memoire):
 # à l'octet ; importée plus haut (une seule définition).
 
 
+def attend_le_marche(racine, module, fonction):
+    """Dit, sans exécuter le module, si sa fonction de signal attend `marche`, les cours des autres valeurs.
+
+    ① RÔLE — Savoir comment appeler un signal éprouvé, par une PROPRIÉTÉ de sa fonction, jamais par son nom.
+    ② CONTEXTE D'APPEL — `eprouver_un_signal`, une fois.
+    ③ ENTRÉE — `racine` · `module` : chemin relatif · `fonction` : nom.
+    ④ CONDITIONS D'ENTRÉE — Le fichier se lit comme du Python.
+    ⑤ SORTIE — UNE valeur : vrai ou faux. [rend: 1]
+    ⑥ TRAITEMENT — lire l'arbre syntaxique ; chercher la fonction, et `marche` parmi ses arguments.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — C-35, 22-12-2026 : un signal qui classe les valeurs entre elles reçoit leurs cours sous ce nom
+      (`JUGE_DES_STRATEGIES.VueDuMarche`) ; le triple éprouvé ne porte pas la case `donnees_demandees` de la fiche.
+    ⑨ CE QUI CLOCHE — Une fonction fabriquée autrement que par « def » n'est pas vue : le juge la refuse alors ici.
+    ⑩ EFFET — Lit le fichier. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    arbre = ast.parse(open(os.path.join(racine, module), "rb").read(), module)
+    return any(isinstance(n, ast.FunctionDef) and n.name == fonction
+               and "marche" in [a.arg for a in n.args.args + n.args.kwonlyargs] for n in arbre.body)
+
+
+class SignalDansLeMarche:
+    """Un signal qui classe, appelé comme les autres sur une seule série, le marché borné au dernier jour de celle-ci.
+
+    ① RÔLE — Faire passer un signal qui lit les cours des autres valeurs par les MÊMES coupes que les autres signaux.
+    ② CONTEXTE D'APPEL — `charger` de `eprouver_un_signal`.
+    ③ ENTRÉE — `sig` : le `SignalNomme` · `vue` : une `VueDuMarche` du juge, neuve pour chaque valeur · `valeur`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — L'appel rend UNE valeur, celle du signal. [rend: 1]
+    ⑥ TRAITEMENT — `membres` lève ValueError si le signal demande un jour postérieur à la dernière séance de la série
+      reçue ; sinon la vue du juge répond.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le soir, aucune valeur n'a de cours après le jour décidé. Couper seulement la série de la valeur
+      laisserait un signal lire demain chez les autres : c'est la fuite que ce refus rend visible (sabotage M1 de
+      tests/EPREUVES_DU_SIGNAL_FORCE_RELATIVE_Mar_22-12-2026.py).
+      LA MÉMOIRE DU CLASSEMENT NE VIT QUE LE TEMPS D'UN APPEL : gardée d'une coupe à la suivante, elle rendait à la série
+      entière le classement calculé sur la coupe, et un signal qui lisait la séance suivante passait (mesuré le
+      22-12-2026 par le sabotage M1).
+    ⑨ CE QUI CLOCHE — Un classement refait à chaque coupe : plus lent, jamais plus permissif.
+    ⑩ EFFET — Celui du signal. ⑪ TERMINAISON — Celle du signal. [sort: non]
+    """
+
+    def __init__(self, sig, vue, valeur):
+        """Garde le signal, la vue et la valeur.
+        ① RÔLE — construire. ② CONTEXTE D'APPEL — `charger`. ③ ENTRÉE — `self` · `sig` · `vue` · `valeur`.
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — aucune valeur. [rend: rien]
+        ⑥ TRAITEMENT — — ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main.
+        [sort: non]
+        """
+        self.sig, self.marche, self.fin, self.faits = sig, vue.pour(valeur), None, {}
+        self.module, self.reglages, self.valeur = sig.module, sig.reglages, valeur
+
+    def membres(self, jour, seances):
+        """Rend les membres, ou refuse un jour à venir.
+        ① RÔLE — la borne. ② CONTEXTE D'APPEL — la fonction de signal. ③ ENTRÉE — `self` · `jour` · `seances`.
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur, celle de la vue du juge. [rend: 1]
+        ⑥ TRAITEMENT — comparer `jour` à la dernière séance reçue. ⑦ UNITÉ — — ⑧ POURQUOI — voir la classe.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main, ou lève ValueError. [sort: non]
+        """
+        if jour > self.fin:
+            raise ValueError("le signal demande les cours des autres valeurs au %s, après le %s qu'il décide" % (jour, self.fin))
+        return self.marche.membres(jour, seances)
+
+    def une_fois(self, cle, calcul):
+        """Rend `calcul()`, fait une seule fois par appel du signal.
+        ① RÔLE — la mémoire d'un seul appel. ② CONTEXTE D'APPEL — la fonction de signal. ③ ENTRÉE — `self` · `cle` · `calcul`.
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur. [rend: 1]
+        ⑥ TRAITEMENT — — ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — voir la classe. ⑩ EFFET — garde le résultat.
+        ⑪ TERMINAISON — celle du calcul. [sort: non]
+        """
+        if cle not in self.faits:
+            self.faits[cle] = calcul()
+        return self.faits[cle]
+
+    def __call__(self, serie):
+        """Appelle le signal sur la série, le marché borné à sa dernière séance.
+        ① RÔLE — l'appel. ② CONTEXTE D'APPEL — `comparer`, `verifier_la_memoire`. ③ ENTRÉE — `self` · `serie`.
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur. [rend: 1]
+        ⑥ TRAITEMENT — — ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — celui du signal.
+        ⑪ TERMINAISON — celle du signal. [sort: non]
+        """
+        self.fin, self.faits = (serie[-1]["date"] if serie else ""), {}
+        return self.sig(serie, self)
+
+
 def eprouver_un_signal(racine, module, fonction, reglages):
     """Éprouve UN signal sur toutes les valeurs de chaque fichier de référence, dans ce processus neuf, et rend son verdict.
 
@@ -1651,6 +1735,10 @@ def eprouver_un_signal(racine, module, fonction, reglages):
     B, lectures = lire_les_references(racine)
     maitre = nom_du_maitre(racine, B)
     fiche = {"id": "ARRIVEE", "module_signal": module, "fonction_signal": fonction, "reglages_signal": reglages}
+    classe = attend_le_marche(racine, module, fonction)
+    if classe:
+        fiche["donnees_demandees"] = B.DONNEE_DES_AUTRES
+    ici = {}      # la valeur éprouvée et la vue du marché, pour un signal qui classe
     deja = set(sys.modules)
     sous_la_racine = lambda m: os.path.realpath(getattr(m, "__file__", None) or "/").startswith(os.path.realpath(racine) + os.sep)
 
@@ -1663,7 +1751,7 @@ def eprouver_un_signal(racine, module, fonction, reglages):
         ③ ENTRÉE — — (la fiche, la racine et le juge de `eprouver_un_signal`).
         ④ CONDITIONS D'ENTRÉE — Le dossier courant est la racine.
         ⑤ SORTIE — UNE valeur : le `SignalNomme` rendu par `signal_de_la_fiche` du juge. [rend: 1]
-        ⑥ TRAITEMENT — ① oublier les modules du DÉPÔT importés depuis le début du processus (ceux dont le fichier est
+        ⑥ TRAITEMENT — un signal qui classe est rendu dans `SignalDansLeMarche` · ① oublier les modules du DÉPÔT importés depuis le début du processus (ceux dont le fichier est
           sous la racine) et les modules de signal gardés par le juge · ② `signal_de_la_fiche`.
         ⑦ UNITÉ — —
         ⑧ POURQUOI — Voir ⑧ de `eprouver_un_signal` : un module ne doit rien retenir d'un appel à l'autre.
@@ -1675,7 +1763,8 @@ def eprouver_un_signal(racine, module, fonction, reglages):
         for nom in [m for m in list(sys.modules) if m not in deja and sous_la_racine(sys.modules[m])]:
             del sys.modules[nom]
         B._MODULES_DE_SIGNAL.clear()
-        return B.signal_de_la_fiche(".", fiche)
+        sig = B.signal_de_la_fiche(".", fiche)
+        return SignalDansLeMarche(sig, ici["vue"], ici["valeur"]) if classe and ici else sig
 
     try:
         declaree = memoire_declaree(charger(), fonction)
@@ -1692,6 +1781,8 @@ def eprouver_un_signal(racine, module, fonction, reglages):
         t0, n, nr, ns, nh, nv, ncourtes = time.time(), 0, 0, 0, 0, 0, 0
         for v in sorted(cours):
             tv = time.time()
+            if classe:
+                ici.update(vue=B.VueDuMarche(cours, sorted(cours), lecture), valeur=v)
             try:
                 sig = charger()
             except ValueError as e:

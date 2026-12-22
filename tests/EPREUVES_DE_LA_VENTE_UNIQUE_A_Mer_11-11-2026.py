@@ -274,8 +274,11 @@ def v6():
     for l in lignes:
         if l["id"] == "C5E10-OBS-V1":
             l["horizon"] = "aucune"
-    w = csv.DictWriter(open(os.path.join(reg, NOM_DU_REGISTRE_DES_STRATEGIES), "w", encoding="utf-8", newline=""), fieldnames=champs)
-    w.writeheader(); w.writerows(lignes)
+    # LE REGISTRE EST REFERMÉ AVANT D'ÊTRE RELU (A-1614 ①, 22-12-2026) : ouvert sans « with », il était relu à moitié
+    # écrit ; selon sa longueur, les dernières fiches manquaient, et le cas rougissait sans défaut du programme éprouvé.
+    with open(os.path.join(reg, NOM_DU_REGISTRE_DES_STRATEGIES), "w", encoding="utf-8", newline="") as f_registre:
+        w = csv.DictWriter(f_registre, fieldnames=champs)
+        w.writeheader(); w.writerows(lignes)
     sys.modules.pop("JUGE_DES_STRATEGIES", None)
     # LE RÉGLAGE DU SOIR (12-11-2026, mission VENTE tour 2) : sans lui, le soir refuse « aucune » (valeur la plus
     # stricte, À DÉCIDER par Jean-Luc) ; V6 éprouve la tenue d'une position « aucune » quand il l'accepte.
