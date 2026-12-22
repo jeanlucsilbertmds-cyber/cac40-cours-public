@@ -73,9 +73,19 @@ import tempfile
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+
 FICTIVE = "ESSAI-COMPO-HASARD"
 ESSAI = "E01"
-REGISTRE = "donnees/cac40_strategies.csv"
+REGISTRE = _contrat_du_registre.REGISTRE_DES_STRATEGIES      # « donnees/<nom du registre> », lu au contrat
 VOISINAGE = "donnees/combinatoires/VOISINAGE.csv"
 TTF = "donnees/VALEURS_TTF.csv"
 PASSAGES = "donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv"

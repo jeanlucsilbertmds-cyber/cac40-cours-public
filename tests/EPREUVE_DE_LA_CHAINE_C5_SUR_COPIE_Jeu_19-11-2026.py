@@ -64,6 +64,17 @@ from zoneinfo import ZoneInfo
 
 sys.dont_write_bytecode = True
 
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
+
 RACINE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else ".")
 SABOTER = "--saboter" in sys.argv
 # LA MARQUE DU VERDICT D'ESSAI — définie ICI, une fois (A-916 : « déjà vu, ne prouve rien »). Tout autre endroit qui la
@@ -234,7 +245,7 @@ def jouer_la_chaine(sabotage=None):
 
     regards_avant = regards_du_depot(RACINE)
     empreinte_avant = empreinte_du_depot(RACINE)
-    nommes_avant = {f: sha_court(os.path.join(RACINE, f)) for f in ("donnees/cac40_strategies.csv", JOURNAL, POSITIONS)}
+    nommes_avant = {f: sha_court(os.path.join(RACINE, f)) for f in (REGISTRE_DES_STRATEGIES, JOURNAL, POSITIONS)}
     essais_avant = registres_d_essais(RACINE)
     lieu = tempfile.mkdtemp(prefix="chaine_c5_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
     copie = os.path.join(lieu, "depot")

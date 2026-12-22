@@ -69,13 +69,22 @@ import sys
 import tempfile
 
 sys.dont_write_bytecode = True
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
 TEMPS_D_UN_CAS = 300
 ARCHIVE_13_11 = ("archives/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59"
                  "_REMPLACE_PAR_LE_TEMOIN_DU_02-12-2026_UNIVERS_B1.csv")
 ANCIEN_13_11 = "temoins/TEMOIN_VINGT_ANS_2000_2026_COUPURE_2026-11-11_FIGE_Ven_13-11-2026_10h59.csv"
 W2E = "tests/EPREUVES_DU_LOT_W2E_Ven_27-11-2026.py"
 # LES DONNÉES QUE LES CAS LISENT : seules elles sont recopiées (en vrais fichiers) dans une racine de sabotage.
-DONNEES_LUES = ("donnees/DECLARATIONS_DATEES.csv", "donnees/cac40_strategies.csv",
+DONNEES_LUES = ("donnees/DECLARATIONS_DATEES.csv", _contrat_du_registre.REGISTRE_DES_STRATEGIES,
                 "donnees/combinatoires/VARIABLES_DE_DECLINAISON_IND-001-RETEST_E01.csv",
                 "donnees/combinatoires/VOISINAGE.csv", "donnees/cours_maitre.csv", ARCHIVE_13_11, W2E)
 
@@ -292,7 +301,7 @@ def cas_v1(racine):
     lisibles = lus[0] is None and all(isinstance(x, (set, frozenset)) and len(x) == 1 for x in lus[1:])
     raison = vois["quand_jouer"]["raison"]
     raison_ok = "DÉLÉGUÉ — À REVOIR PAR JEAN-LUC" in raison and "A-1079" in raison and "QUELLES VALEURS ESSAYER" in raison
-    reg = os.path.join(racine, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(racine, *C.REGISTRE_DES_STRATEGIES.split("/"))     # le contrat de la racine (R-708)
     fiche = C.fiches_des_lignes(PR.lire_tableau(reg)).get("IND-001-RETEST")
     refs = sorted(glob.glob(os.path.join(racine, "donnees", "REFERENTIEL_VALEURS*.csv")))
     codes = {(l.get("mnemonique") or "").strip().upper() for l in PR.lire_tableau(refs[0])} - {""} if refs else set()

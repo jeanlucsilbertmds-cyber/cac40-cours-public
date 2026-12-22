@@ -126,8 +126,10 @@ CAS_DE_LA_MOULINETTE = "2"
 # LE DÉLAI DE L'EXAMEN FINAL — en secondes. NON MESURÉ : aucun envoi réel n'a encore été jugé de bout en bout (le test
 # d'arrivée, A-1372, s'arrête aujourd'hui à la cause 8, garde M). Choisi LARGE exprès : une coupure APRÈS l'inscription
 # du regard le dépense sans verdict (R-505 ③), et la tentative reste alors ouverte (relance refusée, voir
-# `motifs_du_verdict`). Trois heures : 7,5 fois DELAI_DE_JOUER, la plus longue tranche mesurée × 2,5 (calcul à côté
-# de lui). À remplacer par une mesure dès le premier envoi réel.
+# `motifs_du_verdict`). Trois heures : c'était 7,5 fois DELAI_DE_JOUER quand celui-ci valait 1 440 s ; ce lien est
+# rompu depuis que DELAI_DE_JOUER a été relevé (6 000 s le 16-12-2026, 15 000 s le 21-12-2026 : 10 800 s n'en vaut plus
+# que 0,72 fois). Le chiffre n'a pas été touché le 21-12-2026 : borner l'examen final est l'action A-1499 (BACKLOG),
+# à mesurer avant tout vrai premier verdict. À remplacer par une mesure dès le premier envoi réel.
 DELAI_DU_VERDICT = 10800
 # LE PROGRAMME DE L'EXAMEN FINAL, lancé par `lancer` dans un processus à part, À LA RACINE DU DÉPÔT JUGÉ : il charge la
 # porte DE CE DÉPÔT (son chemin, relatif au dépôt, est le premier argument ; il est écrit UNE fois, dans la branche
@@ -221,23 +223,71 @@ ETAPE_DE_CALCUL = "jouer"
 # (« delai_secondes » de RepABT0 du 16-12-2026). LIMITE : 29 tranches sur 47 n'étaient pas finies quand le délai a été
 # écrit ; la répétition rejouée avec ce délai dira si l'une d'elles dépasse (code 2, « délai … dépassé », jamais un
 # silence). L'accélération du tirage (tirer parmi les actions achetables) est l'étude A-1479.
-DELAI_DE_JOUER = 6000
+# FIXÉ LE 21-12-2026 À 15 000 s (A-1609, Q1 TRANCHÉE). LA DÉCISION : Jean-Luc, le 21-12-2026 à 20h14, a écrit
+# « 1 avec explication autoportante partout ou necessaire ». Il répondait à la question posée à 19h53 : « Quelle limite
+# par morceau ? 1. 15 000 s (environ 4 h 10), votre règle appliquée telle quelle · 2. 16 300 s (environ 4 h 30), le
+# maximum sûr d'après le temps que GitHub laisse à chaque morceau ». « Morceau » = une tranche de la moulinette ; la
+# « règle » est la sienne, A-1478 (décision du 16-12-2026 à 13h45) : le délai de JOUER vaut 2,5 × la plus longue tranche
+# TENUE (finie en code 0). L'avis d'expert joint à la question : la règle a été décidée à froid ; elle laisse aux
+# tranches coupées 2,5 fois le temps qu'elles ont déjà tenu ; 16 300 s serrerait la marge laissée par GitHub alors qu'un
+# démarrage lent de machine existe (1 893 s pour MoulGenT39) ; si une tranche dépasse encore, le relevé le dira et la
+# règle se réappliquera. POURQUOI UN NOUVEAU DÉLAI : au lancement de C-53 (fiche IND-003-RETEST, Stochastique, 3 150
+# versions, 63 tranches MoulGen de 50 versions), des tranches ont été coupées au délai précédent de 6 000 s (code 2,
+# « délai de 6000 s dépassé »). LA MESURE ET SA SOURCE : echanges/RELEVE_DES_TRANCHES_DE_C53_2026-12-21_19h13.md,
+# relevé versé au dépôt (RESULTAT.json des quatre passages publics 50791159992, 50791274478, 50791340310 et
+# 50791435214, pointe jouée 1e2ac391e, les 63 tranches, dernier passage fini) : NEUF tranches coupées à 6 001 s (T35,
+# T41, T43, T44, T51, T56, T59, T61, T62), une en code 1 (T53, perte totale de Dexia, cause ① d'A-1609), 53 vertes de
+# 1 719 à 5 966 s. La plus longue tenue est MoulGenT58 : 5 966 s au total, préparation et déclinaison comprises (34 s
+# sous la coupure). LES COMPTES NE S'ÉCRIVENT PAS ICI : ils vivent dans ce relevé. CALCUL : 2,5 × 5 966 s = 14 915 s,
+# arrondi à la centaine de secondes au-dessus, 15 000 s (même geste que 2,5 × 2 398 = 5 995 → 6 000 le 16-12-2026). PLAFOND D'UNE TRANCHE : préparer ≤ 300 s + décliner ≤ 300 s + JOUER ≤ 15 000 s
+# + 320 s de marge de DECOUPER_LA_MOULINETTE = 15 920 s, sous les 17 307 s que le joueur des épreuves longues a laissés
+# à la tranche la moins servie de C-53 (« delai_secondes » de MoulGenT39, passage 50791340310 ; les 62 autres ont reçu
+# de 19 093 à 19 146 s). 17 307 s est un MINIMUM OBSERVÉ, PAS UNE BORNE : le joueur laisse 330 − 10 minutes
+# (FABRIQUER_LE_CIRCUIT_PUBLIC.DUREE_D_UNE_EPREUVE_LONGUE et MARGE_D_ECRITURE) = 19 200 s moins le démarrage de sa
+# machine — de 54 à 107 s pour 62 tranches, 1 893 s pour T39 ; une machine qui démarrerait en plus de 19 200 − 15 920 =
+# 3 280 s couperait la tranche. LIMITE : l'échantillon est TRONQUÉ — les neuf tranches coupées ont duré PLUS de
+# 6 001 s, de combien on ne sait pas, et ce sont justement les plus longues ; 15 000 s leur laisse 2,5 fois le temps
+# qu'elles ont déjà tenu (15 000 ÷ 6 001 ≈ 2,50). SI UNE TRANCHE DÉPASSE ENCORE : l'enchaîneur la coupe à 15 000 s et
+# la machine rend le code 2 (« CONTRÔLE IMPOSSIBLE (R-734) … délai de 15000 s dépassé ») — jamais un silence ni un
+# vert ; un nouveau relevé le montre, et la règle d'A-1478 se réapplique à la nouvelle plus longue tranche tenue.
+# HISTOIRE DU MÊME JOUR : une première version de ce délai (14 400 s = 2,5 × 5 753 s, MoulGenT49, la plus longue tenue
+# aux relevés de 17h03 et 18h54, avant l'arrivée de MoulGenT58) a été préparée sur cette même branche et jamais
+# installée ; au relevé de 19h13 elle ne satisfaisait plus la règle, d'où la question de 19h53.
+DELAI_DE_JOUER = 15000
 # LA MARGE DU DÉLAI — sans unité (un facteur) : « 2,5 × la plus longue tranche tenue » (A-1478, A-1498, décision de
 # Jean-Luc du 16-12-2026 à 13h45 ; la même règle qu'au 04-12-2026). Écrite ICI une fois, à côté du délai qu'elle a
-# servi à fixer (R-708) : DELAI_DE_JOUER = 2,5 × 2 398 s arrondi. Dans l'autre sens, une tranche ne doit pas être
-# PLANIFIÉE au-delà de DELAI_DE_JOUER / MARGE_DU_DELAI (2 400 s) : LANCER_UNE_STRATEGIE la lit pour calculer N
+# servi à fixer (R-708) : DELAI_DE_JOUER = 2,5 × 5 966 s (MoulGenT58, la plus longue tenue de C-53) = 14 915 s,
+# arrondi à 15 000 s (A-1609, Q1 tranchée par Jean-Luc le 21-12-2026 à 20h14). Dans l'autre sens, une tranche ne doit
+# pas être PLANIFIÉE au-delà de DELAI_DE_JOUER / MARGE_DU_DELAI (15 000 ÷ 2,5 = 6 000 s) : LANCER_UNE_STRATEGIE la lit pour calculer N
 # (superviseur R-759 du 20-12-2026, B1 : un plan au budget entier de 6 000 s faisait des tranches de 98 à 103 % du
 # délai, coupure probable).
 MARGE_DU_DELAI = 2.5
 # LE COÛT DE RÉFÉRENCE D'UNE VERSION — secondes par version, BORNE HAUTE (préparation et déclinaison comprises dans la
-# durée divisée). ORIGINE : A-1498 (BACKLOG, consigné le 17-12-2026) : « le Chat a relevé 2 538 s sur les 47 tranches
+# durée divisée). DEPUIS LE 21-12-2026 (A-1609, Q2) : 5 966 ÷ 50 ≈ 119,32 s. CE N'EST PAS UNE DÉCISION DE PLUS : c'est
+# l'exécution de la décision de Jean-Luc du 21-12-2026 à 20h14 (« 1 », la règle d'A-1478 appliquée telle quelle, voir
+# DELAI_DE_JOUER ci-dessus) — la même mesure, la plus longue tranche TENUE de C-53 (MoulGenT58, Stochastique
+# IND-003-RETEST, 5 966 s pour 50 versions, préparation comprise ; source : echanges/RELEVE_DES_TRANCHES_DE_C53_
+# 2026-12-21_19h13.md), divisée par ses 50 versions. POURQUOI LE COÛT SUIT LE DÉLAI : LANCER_UNE_STRATEGIE refuse une
+# stratégie de plus de capacité × ⌊(DELAI_DE_JOUER / MARGE_DU_DELAI) ÷ ce coût⌋ versions et découpe en tranches de
+# ⌈versions ÷ capacité⌉ versions. CALCUL : budget 15 000 ÷ 2,5 = 6 000 s ; ⌊6 000 ÷ 119,32⌋ = 50 versions par tranche
+# (50 × 119,32 = 5 966 s ≤ 6 000 s) ; plafond 64 × 50 = 3 200 versions ; C-53 (3 150 versions) reste à
+# ⌈3 150 ÷ 64⌉ = 50 versions, 63 tranches. LE PIÈGE ÉVITÉ : relever le délai en gardant l'ancien coût d'IND-001
+# (2 538 ÷ 68 ≈ 37,3 s) aurait porté le plafond à 64 × ⌊6 000 ÷ 37,32⌋ = 64 × 160 = 10 240 versions, des tranches de
+# 160 versions qui, au coût de la Stochastique (160 × 119,32 ≈ 19 091 s), dépasseraient le délai de 15 000 s et
+# seraient coupées (code 2). LIMITE : les neuf tranches coupées de C-53 coûtent PLUS de 6 001 ÷ 50 ≈ 120,02 s par
+# version ; à ce coût, ⌊6 000 ÷ 120,02⌋ = 49 et le plafond serait 64 × 49 = 3 136 versions, sous les 3 150 de C-53 :
+# le coût réel de ces tranches est inconnu (échantillon tronqué), et un nouveau relevé, s'il en donne un plus lourd,
+# fera réappliquer la règle (délai et coût ensemble). HISTOIRE DU MÊME JOUR : une première version, jamais installée,
+# portait 5 753 ÷ 50 ≈ 115,06 s (MoulGenT49, relevé de 18h54).
+# ANCIENNE ORIGINE, jusqu'au 21-12-2026 : A-1498 (BACKLOG, consigné le 17-12-2026) : « le Chat a relevé 2 538 s sur les 47 tranches
 # rejouées du passage 49805421637 (non revérifié) » — la plus longue tranche mesurée ; ces tranches sont celles du
 # découpage MoulIND001 (tests/LANCEMENT_DES_EPREUVES.json : « 47 tranches de 68 versions sur les 3 150 »), d'où
 # 2 538 ÷ 68 ≈ 37,3 s. Sert à LANCER_UNE_STRATEGIE (superviseur R-759 du 20-12-2026, B1-bis) : une stratégie dont
 # ⌈versions ÷ capacité de MoulGen⌉ × ce coût dépasserait DELAI_DE_JOUER / MARGE_DU_DELAI est refusée avant tout envoi.
-# LIMITE : coût d'IND-001-RETEST, pas de la stratégie lancée ; une stratégie plus lourde par version reste exposée à la
+# LIMITE : coût de la stratégie mesurée (IND-001-RETEST jusqu'au 21-12-2026, IND-003-RETEST depuis), pas de la
+# stratégie lancée ; une stratégie plus lourde par version reste exposée à la
 # coupure de JOUER (code 2 de la machine, tranche À REJOUER, jamais un vert).
-COUT_DE_REFERENCE_D_UNE_VERSION = 2538 / 68
+COUT_DE_REFERENCE_D_UNE_VERSION = 5966 / 50
 
 
 def motif_hors_github(etape, environ):

@@ -1387,11 +1387,11 @@ def poser_la_fiche_jumelle(copie, frontiere):
     ⑨ CE QUI CLOCHE — la mention « valide_par » est celle du vrai tableau (Jean-Luc le 04-12-2026), recopiée : elle
     ne vaut validation de rien pour la jumelle. ⑩ EFFET — écrit le registre et le tableau de la copie.
     ⑪ TERMINAISON — rend la main, ou lève Impossible. [sort: non]"""
-    P, = programmes_de(copie, "PREPARER_LA_MOULINETTE_D_ESSAI")
+    P, C = programmes_de(copie, "PREPARER_LA_MOULINETTE_D_ESSAI", "CONTRATS_DES_FICHIERS")
     derniere = dates_au_dela(os.path.join(copie, P.COURS_DES_VINGT_ANS), "9999-12-31")[1]
     if not derniere or derniere >= frontiere:
         raise Impossible("cours des 20 ans de la copie non tronqués (dernière séance %s)" % derniere)
-    reg = os.path.join(copie, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(copie, *C.REGISTRE_DES_STRATEGIES.split("/"))     # le contrat de la copie (R-708)
     with open(reg, encoding="utf-8", newline="") as f:
         lecteur = csv.DictReader(f)
         entete, lignes = lecteur.fieldnames, list(lecteur)
@@ -1433,7 +1433,7 @@ def declarer_la_jumelle(copie, fiche, tableau):
     lu = subprocess.run([sys.executable, "-B", "-c", (
         "import sys, json, csv; sys.path.insert(0, 'programmes'); import CONTRATS_DES_FICHIERS as C, "
         "MODULE_JUGEMENT as J\n"
-        "f = [l for l in csv.DictReader(open('donnees/cac40_strategies.csv', encoding='utf-8')) if l['id'] == %r][-1]\n"
+        "f = [l for l in csv.DictReader(open(C.REGISTRE_DES_STRATEGIES, encoding='utf-8')) if l['id'] == %r][-1]\n"
         "s = sorted({l['date'] for l in csv.DictReader(open(%r, encoding='utf-8'))})\n"
         "b = tuple(x.strip() for x in f['periode'].split('->'))\n"
         "print(json.dumps({'case': C.TYPES_DE_MARCHE_FIGES_DE_LA_MOULINETTE, 'pf': J.frontiere_de_la_fiche(f, s, b),"

@@ -294,7 +294,7 @@ def cas_m5(racine):
     import glob
     PR = module(racine, "PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES", "preparer_m5")
     C = module(racine, "CONTRATS_DES_FICHIERS", "contrats_m5")
-    reg = os.path.join(racine, "donnees", "cac40_strategies.csv")
+    reg = os.path.join(racine, *C.REGISTRE_DES_STRATEGIES.split("/"))     # le contrat de la racine (R-708)
     fiche = C.fiches_des_lignes(PR.lire_tableau(reg)).get("IND-001-RETEST")
     ref = sorted(glob.glob(os.path.join(racine, "donnees", "REFERENTIEL_VALEURS*.csv")))[0]
     codes = {(l.get("mnemonique") or "").strip().upper() for l in PR.lire_tableau(ref)

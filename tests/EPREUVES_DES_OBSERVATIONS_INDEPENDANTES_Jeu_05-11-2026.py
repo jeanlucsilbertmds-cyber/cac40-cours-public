@@ -109,7 +109,8 @@ SABOTAGES = {
     "S7_variance_nulle": [(MODULE, "    if somme_carres == 0.0:\n        rendu[\"motif\"]", "    if False:\n        rendu[\"motif\"]")],
     # S8 s'ancre sur le tri de observations_independantes, AVEC la ligne qui le précède : depuis le lot S_per, le
     # lecteur des époques porte aussi « lues.sort() », et l'ancre seule était trouvée 2 fois (bloc 3, 08-11-2026).
-    "S8_sans_tri": [(MODULE, "        return rendu\n    lues.sort()\n", "        return rendu\n    pass\n")],
+    # A-1611 (21-12-2026) : le tri vit dans `compte_des_observations_independantes`, qui rend DEUX valeurs ; l'ancre suit.
+    "S8_sans_tri": [(MODULE, "        return rendu, None\n    lues.sort()\n", "        return rendu, None\n    pass\n")],
     "S9_sans_hasard": [(MODULE, "            hasard.shuffle(melange)\n", "            pass\n")],
     "S10_argument_par_defaut": [(MODULE, "def observations_independantes(ops):", "def observations_independantes(ops=()):")],
     "S11_ancien_appel": [(JUGE, "e = J.observations_independantes(ops)", "e = J.episodes(ops, seances)")],

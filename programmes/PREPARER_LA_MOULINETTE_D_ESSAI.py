@@ -58,7 +58,16 @@ import tempfile
 
 sys.dont_write_bytecode = True
 
-REGISTRE = os.path.join("donnees", "cac40_strategies.csv")
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT de ce dossier, jamais recopié ici (R-708 : deux écritures
+# d'une même chose divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py,
+# réparé le 21-12-2026). Chargé sous un nom propre, sans toucher sys.path ni sys.modules : ce module est aussi chargé
+# depuis des copies par les épreuves, et leurs `import CONTRATS_DES_FICHIERS` restent ce qu'ils étaient.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE = os.path.join(*_contrat_du_registre.REGISTRE_DES_STRATEGIES.split("/"))
 # 02-12-2026, lot UNIVERS (B1 d'A-829, A-780) : le témoin re-figé avec les barres des 19 sociétés sorties à clé de
 # lecture SORTIE<numéro> ; l'ancien (…_Ven_13-11-2026_10h59.csv) reste au dépôt et au contrat, intact (un figé ne se
 # réécrit jamais). Mesure : nouveau = ancien + 42 919 lignes SORTIE<n> − la ligne VK du 2016-03-28 écartée sur décision.

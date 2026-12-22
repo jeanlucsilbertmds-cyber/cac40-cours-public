@@ -198,7 +198,7 @@ def epreuves_empreinte():
     # E2 : la déclaration réelle D1 d'IND-001-RETEST (empreinte écrite le 02-12-2026) ne correspond plus
     with open(os.path.join(RACINE, "donnees", "DECLARATIONS_DATEES.csv"), encoding="utf-8") as f:
         d1 = [r for r in csv.DictReader(f) if r["fiche_id"] == "IND-001-RETEST"]
-    with open(os.path.join(RACINE, "donnees", "cac40_strategies.csv"), encoding="utf-8") as f:
+    with open(os.path.join(RACINE, *C.REGISTRE_DES_STRATEGIES.split("/")), encoding="utf-8") as f:
         fiche = [r for r in csv.DictReader(f) if r["id"] == "IND-001-RETEST"][-1]
     juge = D.empreintes_du_code(RACINE, fiche["module_signal"])[0]
     print("       E2 déclaration D1 : empreinte_code_juge écrite %s ; recalculée (trois programmes) %s"

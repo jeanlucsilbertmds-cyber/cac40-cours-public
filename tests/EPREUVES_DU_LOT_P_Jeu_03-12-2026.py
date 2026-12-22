@@ -73,8 +73,18 @@ import tempfile
 COPIE_DE_CERTIFICATION = "sans_git"
 
 sys.dont_write_bytecode = True
+# LE CHEMIN DU REGISTRE DES STRATÉGIES SE LIT AU CONTRAT, jamais recopié ici (R-708 : deux écritures d'une même chose
+# divergent toujours ; garde-fou G1 de tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py, réparé le
+# 21-12-2026). Le contrat du dépôt de cette épreuve est chargé sous un nom propre, sans toucher sys.path ni
+# sys.modules : un `import CONTRATS_DES_FICHIERS` fait plus loin depuis une copie reste celui de la copie.
+import importlib.util as _iu_du_registre  # noqa: E402
+_spec_du_registre = _iu_du_registre.spec_from_file_location("_contrat_du_registre", os.path.join(
+    os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes", "CONTRATS_DES_FICHIERS.py"))
+_contrat_du_registre = _iu_du_registre.module_from_spec(_spec_du_registre)
+_spec_du_registre.loader.exec_module(_contrat_du_registre)
+REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « donnees/<nom du registre> »
 RC, EN, AU = "RELEVER_LES_CONSEQUENCES_DU_REGARD.py", "ENCHAINER_LA_MOULINETTE.py", "audit_ecosysteme.py"
-FICHIERS_REQUIS = ("programmes/" + RC, "programmes/" + EN, "programmes/" + AU, "donnees/cac40_strategies.csv",
+FICHIERS_REQUIS = ("programmes/" + RC, "programmes/" + EN, "programmes/" + AU, REGISTRE_DES_STRATEGIES,
                    "gouvernance/REGISTRE_REGLES.md", "BACKLOG_DECISIONS.md")
 FICTIVE = "FICTIVE-P1"
 
@@ -160,7 +170,7 @@ def p1(racine, travail):
     depot = os.path.join(travail, "depot")
     os.makedirs(depot)
     _git(depot, "init", "-q")
-    with open(os.path.join(racine, "donnees/cac40_strategies.csv"), encoding="utf-8-sig") as fh:
+    with open(os.path.join(racine, REGISTRE_DES_STRATEGIES), encoding="utf-8-sig") as fh:
         entete = fh.readline().rstrip("\r\n")
     n = len(entete.split(","))
     ligne = lambda tp: ",".join([FICTIVE, "fictive", "", "", tp] + [""] * (n - 5))
@@ -168,7 +178,7 @@ def p1(racine, travail):
                "| A-1 | décision sur %s du 05-11-2026 | DÉCIDÉ |\n"
                "| A-2 | ouverte le 01-11-2026 pour %s — AJOUT 12-11-2026 : réglage revu | DÉCIDÉ |\n"
                "| A-3 | autre fiche, 12-11-2026 | DÉCIDÉ |\n") % (FICTIVE, FICTIVE)
-    _ecrire(depot, "donnees/cac40_strategies.csv", entete + "\n" + ligne("+4.0%") + "\n")
+    _ecrire(depot, REGISTRE_DES_STRATEGIES, entete + "\n" + ligne("+4.0%") + "\n")
     _ecrire(depot, "gouvernance/REGISTRE_REGLES.md", "- **R-1** règle\n")
     _ecrire(depot, "BACKLOG_DECISIONS.md", backlog)
     # LES PROGRAMMES DU JUGE VIENNENT DU DÉPÔT LU (A-1257 ; superviseur R-759 du 04-12-2026, point ⑦) : les « règles de
@@ -179,9 +189,9 @@ def p1(racine, travail):
     shutil.copy(os.path.join(racine, "emp.py"), os.path.join(depot, "emp.py"))
     _git(depot, "add", "-A")
     _git(depot, "commit", "-q", "-m", "c0 fondation", date="2026-11-01T10:00:00+01:00")
-    _ecrire(depot, "donnees/cac40_strategies.csv", entete + "\n" + ligne("+4.5%") + "\n")
+    _ecrire(depot, REGISTRE_DES_STRATEGIES, entete + "\n" + ligne("+4.5%") + "\n")
     _git(depot, "commit", "-qam", "c_avant registre", date="2026-11-05T10:00:00+01:00")
-    _ecrire(depot, "donnees/cac40_strategies.csv", entete + "\n" + ligne("+5.0%") + "\n")
+    _ecrire(depot, REGISTRE_DES_STRATEGIES, entete + "\n" + ligne("+5.0%") + "\n")
     _git(depot, "commit", "-qam", "c1 registre", date="2026-11-12T10:00:00+01:00")
     _ecrire(depot, "gouvernance/REGISTRE_REGLES.md", "- **R-1** règle changée\n")
     _git(depot, "commit", "-qam", "c2 methode", date="2026-11-13T10:00:00+01:00")
@@ -317,7 +327,7 @@ def _radar(racine, travail, nom, registre=None, regles=None):
         except OSError:
             shutil.copy2(a, b)
     shutil.copytree(os.path.join(racine, "programmes"), os.path.join(c, "programmes"), copy_function=lier)
-    for rel, neuf in (("donnees/cac40_strategies.csv", registre), ("gouvernance/REGISTRE_REGLES.md", regles)):
+    for rel, neuf in ((REGISTRE_DES_STRATEGIES, registre), ("gouvernance/REGISTRE_REGLES.md", regles)):
         os.makedirs(os.path.dirname(os.path.join(c, rel)), exist_ok=True)
         if neuf is None:
             shutil.copyfile(os.path.join(racine, rel), os.path.join(c, rel))
@@ -339,7 +349,7 @@ def p3(racine, travail):
     disent que le contrôle mord sur les données. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit sous `travail`.
     ⑪ TERMINAISON — rend la main. [sort: non]
     """
-    with open(os.path.join(racine, "donnees/cac40_strategies.csv"), encoding="utf-8-sig", newline="") as fh:
+    with open(os.path.join(racine, REGISTRE_DES_STRATEGIES), encoding="utf-8-sig", newline="") as fh:
         lignes = list(csv.reader(fh))
     ent = lignes[0]
     with open(os.path.join(racine, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8") as fh:
@@ -361,7 +371,7 @@ def p3(racine, travail):
     # APPEL DIRECT (réunion 2, 03-12-2026) : le contrôle B3 de CONTROLER_LA_GRILLE ne voit pas un appel fait dans le
     # processus du radar (son ⑨ ③) ; la fonction est donc AUSSI appelée ici, sur les vraies fiches, chargée du texte du
     # programme de la copie sans exécuter le radar (il s'exécute à l'import).
-    with open(os.path.join(racine, "donnees/cac40_strategies.csv"), encoding="utf-8-sig", newline="") as fh:
+    with open(os.path.join(racine, REGISTRE_DES_STRATEGIES), encoding="utf-8-sig", newline="") as fh:
         fiches = list(csv.DictReader(fh))
     delai_de_la_c5_en_service = _fonction_du_radar(racine, "delai_de_la_c5_en_service")
     d_direct, c5_direct, e_direct, i_direct = delai_de_la_c5_en_service(fiches, regles)
