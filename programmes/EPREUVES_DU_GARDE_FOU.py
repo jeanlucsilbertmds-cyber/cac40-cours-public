@@ -712,8 +712,8 @@ CAS = [
      "toute fonction porte ses onze premiers éléments",
      {"cas.py": PROG_SANS_FICHE}),
     ("aucun programme à confronter", CORRECT, 1,
-     "R-734 : un contrôle qui n a rien pu confronter le dit ; son texte est exigé, car R-118 refuse aussi ce dépôt (A-1622)",
-     None, {"sortie_contient": ["FICHES NON CONTRÔLÉES"]}),
+     "R-734 : un contrôle qui n a rien pu confronter le dit ; son texte est exigé, car R-118 refuse aussi ce dépôt (A-1622) ; « 2 motif(s) » : ces deux refus et aucun autre, donc ses commandes rejouées depuis `dossier_neutre()` sont vraies",
+     None, {"sortie_contient": ["FICHES NON CONTRÔLÉES", "LIVRAISON REFUSÉE — 2 motif(s)"]}),
 
     # R-755 ② et ③ — 30-09-2026 (A-494) : la base est la version officielle
     ("R-755 : sans version officielle", CORRECT, 1,
