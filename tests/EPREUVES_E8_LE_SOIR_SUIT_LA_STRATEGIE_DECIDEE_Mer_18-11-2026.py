@@ -186,7 +186,9 @@ def les_cas(base, reg0, pos0):
 
     def poser(reg, signaux=None, positions=None):
         open(os.path.join(base, REG), "w", encoding="utf-8").write(reg)
-        open(os.path.join(base, POS), "w", encoding="utf-8").write(pos0)
+        # L'EN-TÊTE DU VRAI FICHIER, SANS SES LIGNES (23-12-2026, A-1623) : quatre positions ouvertes sur VEOLIA depuis le
+        # 21-12-2026 faisaient rougir K2, K3, K4, K7 et K8, qui comptent les positions prises par le cas lui-même.
+        open(os.path.join(base, POS), "w", encoding="utf-8").write(pos0.splitlines(True)[0])
         if positions is not None:
             ecrire_positions(base, positions)
         if signaux is not None:
