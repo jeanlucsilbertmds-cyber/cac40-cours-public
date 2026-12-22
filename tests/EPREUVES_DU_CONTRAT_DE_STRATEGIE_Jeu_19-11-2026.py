@@ -81,11 +81,11 @@ REGISTRE_DES_STRATEGIES = _contrat_du_registre.REGISTRE_DES_STRATEGIES     # « 
 PREP = "programmes/PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES.py"
 CONTRATS = "programmes/CONTRATS_DES_FICHIERS.py"
 COMPLETES = ["IND-001-RETEST", "C5E10-QA-V1", "C5E10-OBS-V1", "C5-EI-PARAMS",   # mesurées le 19-11-2026
-             "FORCE-REL-252",    # ajoutée le 22-12-2026 : fiche C-35 (force relative), même cas que la suivante
-             "IND-003-RETEST"]   # ajoutée le 21-12-2026 : fiche C-53 (Stochastique) entrée au registre par
+             "IND-003-RETEST",   # ajoutée le 21-12-2026 : fiche C-53 (Stochastique) entrée au registre par
 # l'installation cf2e57695 ; E1 rougissait depuis sur main (passages 50859815452, ContratNuit et ContratSabot :
 # « passent : [..., 'IND-003-RETEST'] »). Une fiche complète de plus est attendue : elle passe le contrat. LIMITE : la
 # liste reste une énumération ; chaque fiche complète ajoutée au registre la fera rougir (A-1610).
+             "FORCE-REL-252"]    # ajoutée le 22-12-2026 : fiche C-35 (force relative), même cas que la précédente
 CASES_C5_EI_RETEST = {"univers", "tp", "sl", "horizon", "periode", "module_signal", "fonction_signal", "entree",
                       "donnees_demandees"}   # cas connu du 14-11-2026 : neuf cases
 JOUER = "programmes/JOUER_LES_VERSIONS.py"
