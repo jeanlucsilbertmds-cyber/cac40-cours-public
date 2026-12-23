@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=FicheComplete,CarnetResultats,Lanceur,ExamenFinal,J1prepAuto
+pointe=7abcaeab30e25f6ae06d484cf39a61b8ef8d0e63
