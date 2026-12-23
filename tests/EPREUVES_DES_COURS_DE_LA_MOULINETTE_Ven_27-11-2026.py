@@ -279,13 +279,15 @@ def les_cas(prog, travail, copie, vingt_ans, long=True):
               "code %d" % c))
     # K10 — le lanceur : l'option transmise à ⓪ ; puis refusée sur une chaîne commencée sur les 20 ans
     a = racine_factice(os.path.join(travail, "k10"))
-    c, o = lancer([os.path.join(prog, LANC), a, L.SID, L.ESSAI, "--tranches=2", "--cours-du-maitre"], a)
+    c, o = lancer([os.path.join(prog, LANC), a, L.SID, L.ESSAI, "--tranches=2", "--cours-du-maitre",
+                   "--carnet=" + L.carnet_d_epreuve(a)], a)
     recus = arguments_recus(a)
     r.append(("K10 lanceur --cours-du-maitre : chaîne finie, aucun --cours= reçu", c == 0 and recus and
               not any(y.startswith("--cours") for x in recus for y in x), "code %d · %d appels" % (c, len(recus))))
     a = racine_factice(os.path.join(travail, "k10b"))
     lancer([os.path.join(prog, ENCH), a, L.SID, L.ESSAI, "preparer"], a)
-    c, o = lancer([os.path.join(prog, LANC), a, L.SID, L.ESSAI, "--tranches=2", "--cours-du-maitre"], a)
+    c, o = lancer([os.path.join(prog, LANC), a, L.SID, L.ESSAI, "--tranches=2", "--cours-du-maitre",
+                   "--carnet=" + L.carnet_d_epreuve(a)], a)
     etat = os.path.join(a, "CHAINE_%s_%s" % (L.SID, L.ESSAI), "ETAT_DU_LANCEUR.json")
     statut = json.load(open(etat, encoding="utf-8")).get("statut") if os.path.exists(etat) else None
     # (27-11-2026, lot L1-CORR, N7 de la relecture neuve V1) l'état écrit est « ÉCHEC », exigé aussi
@@ -295,7 +297,8 @@ def les_cas(prog, travail, copie, vingt_ans, long=True):
     # K10c — LE SENS INVERSE (V1-3, 27-11-2026) : chaîne commencée sur le maître, lanceur SANS l'option → refus, ÉCHEC
     a = racine_factice(os.path.join(travail, "k10c"))
     lancer([os.path.join(prog, ENCH), a, L.SID, L.ESSAI, "preparer", "--cours-du-maitre"], a)
-    c, o = lancer([os.path.join(prog, LANC), a, L.SID, L.ESSAI, "--tranches=2"], a)
+    c, o = lancer([os.path.join(prog, LANC), a, L.SID, L.ESSAI, "--tranches=2",
+                   "--carnet=" + L.carnet_d_epreuve(a)], a)
     etat = os.path.join(a, "CHAINE_%s_%s" % (L.SID, L.ESSAI), "ETAT_DU_LANCEUR.json")
     statut = json.load(open(etat, encoding="utf-8")).get("statut") if os.path.exists(etat) else None
     r.append(("K10c lanceur SANS --cours-du-maitre sur une chaîne commencée sur le maître : refus, état ÉCHEC, rien de joué",

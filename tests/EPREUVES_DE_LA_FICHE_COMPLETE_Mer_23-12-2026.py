@@ -1,0 +1,526 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""EPREUVES_DE_LA_FICHE_COMPLETE_Mer_23-12-2026.py — Mer 23-12-2026 (Paris). Simulation uniquement.
+
+LE SENS EN TÊTE. Éprouve la FICHE COMPLÈTE d'une stratégie jouée, retenue ou non (complément d'A-787, demande de Jean-Luc
+du 23-12-2026 à 19h10) : programmes/FAIRE_LA_FICHE_COMPLETE.py, son rangement au carnet
+(programmes/TENIR_LE_CARNET_DES_RESULTATS.py) et son branchement (programmes/LANCER_UNE_STRATEGIE.py). Les chiffres
+attendus sont ceux de la version FORCE-REL-252-E01-0862, calculés le 23-12-2026 par un autre script, hors circuit
+(tableau FICHES_70 : 1 044 opérations, 62,547893 %, 172 456,96 €). Puis des SABOTAGES : chacun retire une ligne et doit
+faire tomber le cas nommé.
+
+USAGE
+    python3 -B tests/EPREUVES_DE_LA_FICHE_COMPLETE_Mer_23-12-2026.py <source> [--sans-sabotages] [--seulement=S1,S2]
+
+① RÔLE — Prouver que la fiche dit les bons chiffres, ne lit rien des années d'examen (R-505), et sort avec chaque verdict.
+② CONTEXTE D'APPEL — À la main, ou par la certification.
+③ ENTRÉE — `<source>` : la racine du dépôt éprouvé. Matière RÉELLE (R-732), tests/temoins/FICHE_VRAIES_* : les 1 044
+  opérations de la version 0862 et leurs séances, sorties du vrai jeu le 23-12-2026 ; sept vraies lignes de résultats et
+  leurs réglages.
+④ CONDITIONS D'ENTRÉE — git ; les épreuves du carnet et du lanceur, dont le banc sert ici.
+⑤ SORTIE — UNE valeur, le code : 0 tout tient · 1 un cas tombe ou un sabotage ne mord pas · 2 l'épreuve n'a pas pu tourner.
+⑥ TRAITEMENT — les cas de CAS ; puis, par sabotage, une copie des programmes faite de liens, le programme visé changé, et le
+  seul cas qu'il doit faire tomber.
+⑦ UNITÉ — —
+⑧ POURQUOI — R-731, R-732.
+⑨ CE QUI CLOCHE — ① Le jeu lui-même n'est pas rejoué (une minute par version) : `JOUER_LES_VERSIONS.main` est remplacé par
+  une doublure qui appelle les deux mêmes fonctions, dans le même ordre, avec les vraies opérations. Le vrai jeu a été
+  lancé à la main le 23-12-2026. ② Le CCI de chaque signal vient du témoin, pas des cours.
+⑩ EFFET — Écrit dans un dossier temporaire, effacé à la fin.
+⑪ TERMINAISON — Chaque lancement est borné à 120 s. [sort: oui — code]
+"""
+import ast
+import contextlib
+import csv
+import hashlib
+import importlib.util
+import io
+import os
+import shutil
+import sys
+import tempfile
+import types
+from datetime import date, timedelta
+
+sys.dont_write_bytecode = True
+ICI = os.path.dirname(os.path.abspath(__file__))
+FICHE, CARNET, LANCEUR = "FAIRE_LA_FICHE_COMPLETE.py", "TENIR_LE_CARNET_DES_RESULTATS.py", "LANCER_UNE_STRATEGIE.py"
+EPREUVE_DU_CARNET = os.path.join(ICI, "EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py")
+VRAIES = os.path.join(ICI, "temoins", "FICHE_VRAIES_%s.csv")
+SID, V862, ORIGINE = "FORCE-REL-252", "FORCE-REL-252-E01-0862", "FORCE-REL-252-E01-2026"
+FRONTIERE, DERNIERE = "2018-10-15", "2018-09-07"
+# Colonne → (jetons illimités, un jeton), relevés dans la sortie du script hors circuit du 23-12-2026 à 19h19.
+ATTENDU = {
+    "operations": (1044, 90), "operations_par_mois": (4.657982, 0.401550), "jours_entre_deux_gains": (10.447167, 124.036364),
+    "taux_reussite_pct": (62.547893, 61.111111), "taux_reussite_borne_basse_pct": (59.570954, 50.782268),
+    "point_mort_constate_pct": (60.917722, 61.292841), "gain_moyen_eur": (165.188656, -17.358480),
+    "gain_moyen_borne_basse_eur": (-129.36, -996.76), "gagnante_moyenne_eur": (3960.289572, 3697.231706),
+    "perdante_moyenne_eur": (-6172.921057, -5854.571629), "gain_net_total_eur": (172456.956744, -1562.263206),
+    "gain_net_par_an_eur": (9233.348498, -83.643600), "pire_creux_eur": (419399.668851, 61897.840069),
+    "jours_du_pire_creux": (3067, 2011), "jours_plus_long_creux_rattrape": (855, 1407),
+    "plus_longue_serie_de_pertes": (13, 4), "kelly": (0.0417, -0.0047), "sortino": (0.034886, -0.003854),
+    "calmar": (0.022016, -0.001351), "sorties_objectif_pct": (51.819923, 47.777778), "sorties_stop_pct": (4.406130, 3.333333),
+    "sorties_duree_pct": (43.773946, 48.888889), "sorties_autres_pct": (0, 0), "jours_pour_atteindre_l_objectif": (10, 8),
+    "jours_pour_atteindre_l_objectif_moyenne": (10.859519, 10.511628), "jours_pour_atteindre_l_objectif_9_sur_10": (22, 22),
+    "jours_de_garde": (22, 24), "jours_de_garde_moyenne": (17.242337, 17.633333), "positions_en_meme_temps": (16, 1)}
+
+
+def charger(chemin, nom):
+    """Charge un programme par son chemin. [rend: 1] ①–⑪ : outil ; exécute son code de tête ; rend la main. [sort: non]"""
+    s = importlib.util.spec_from_file_location(nom, chemin)
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    return m
+
+
+def lire(quoi):
+    """Rend les lignes d'un témoin réel. [rend: 1] ①–⑪ : outil ; lit ; rend la main. [sort: non]"""
+    with open(VRAIES % quoi, encoding="utf-8", newline="") as fh:
+        return list(csv.DictReader(fh))
+
+
+def operations():
+    """Rend les vraies opérations, telles que le jeu les donne : « net » sans le glissement, 500 € trop haut, et le gain qui
+    juge à côté. [rend: 1] ①–⑪ : outil ; un programme qui lirait « net » se verrait. [sort: non]"""
+    return [dict(o, net=float(o["net"]) + 500, net_glissement_paye=float(o["net"]), cci=float(o["cci"]))
+            for o in lire("OPERATIONS_" + V862)]
+
+
+def calendrier():
+    """Rend les vraies séances jusqu'au 07-09-2018, puis des jours ouvrés jusqu'à fin 2019. [rend: 1] ①–⑪ : outil ; il faut
+    un « après la frontière » pour éprouver la coupe. [sort: non]"""
+    s, j = [l["date"] for l in lire("SEANCES_" + V862)], date(2018, 9, 10)
+    while j < date(2020, 1, 1):
+        if j.weekday() < 5:
+            s.append(j.isoformat())
+        j += timedelta(1)
+    return s
+
+
+class Banc:
+    """Une racine éprouvée et de quoi y faire une fiche. ①–⑪ : outil des cas. [rend: rien] [sort: non]"""
+
+    def __init__(self, E, racine, dossier):
+        """Charge le programme éprouvé. [rend: rien] ①–⑪ : `E` l'épreuve du carnet, `racine` la source ou sa copie sabotée,
+        `dossier` absent ; rend la main. [sort: non]"""
+        self.E, self.racine, self.prog, self.d = E, racine, os.path.join(racine, "programmes"), dossier
+        os.makedirs(dossier)
+        self.F = charger(os.path.join(self.prog, FICHE), "fiche_%s" % os.path.basename(dossier))
+
+    def carnet(self):
+        """Rend le banc de l'épreuve du carnet, sur les programmes éprouvés. [rend: 1] ①–⑪ : outil. [sort: non]"""
+        return self.E.Banc(self.E.L, self.prog, os.path.join(self.d, "carnet"))
+
+    def chaine(self, retenues=(), nom="chaine"):
+        """Écrit une chaîne faite des vraies lignes ; rend son chemin. [rend: 1] ①–⑪ : outil ; écrit. [sort: non]"""
+        ch, journal = os.path.join(self.d, nom), "etape,fichier,sha256,ecrit_le\n"
+        for etape, f, o in (("1-decliner", "COMBINATOIRE_%s_E01.csv" % SID, None),
+                            ("2-assembler", "RESULTATS_%s_E01.csv" % SID, None),
+                            ("3-trier", "TRI_%s_E01.csv" % SID, "\n".join(("id_version",) + tuple(retenues)) + "\n")):
+            o = o.encode() if o else open(VRAIES % ("LIGNES_" + f[:-4]), "rb").read()
+            os.makedirs(ch, exist_ok=True)
+            with open(os.path.join(ch, f), "wb") as fh:
+                fh.write(o)
+            journal += "%s,%s,%s,2026-12-23 11h21:41\n" % (etape, f, hashlib.sha256(o).hexdigest())
+        with open(os.path.join(ch, "JOURNAL_DE_LA_CHAINE.csv"), "w", encoding="utf-8") as fh:
+            fh.write(journal)
+        return ch
+
+    def faire(self, ch, *options, ops=None, jeu=True):
+        """Lance le programme éprouvé, le jeu remplacé par la doublure ; rend (code, sortie). [rend: 2]
+
+        ①–⑪ : ① l'outil des cas de calcul · ② F1, F3, F4, F10 · ③ `ch`, les options, `ops` : ce que le jeu donne, `jeu` :
+        faux, il rend 0 sans passer par la coupe · ④ — · ⑤ DEUX valeurs · ⑥ la doublure appelle, dans l'ordre du vrai jeu, les
+        fonctions que le programme a remplacées · ⑦ — · ⑧ — · ⑨ ⑨ de l'en-tête · ⑩ écrit la fiche · ⑪ rend la main.
+        [sort: non]"""
+        import JOUER_LES_VERSIONS as JV
+        import MODULE_JUGEMENT as MJ
+        import MODULE_PARCOURS_A_UN_JETON as UJ
+        ops = operations() if ops is None else ops
+        cours = {}
+        for o in ops:
+            cours.setdefault(o["valeur"], []).append({"date": o["date_signal"], "cci": o["cci"]})
+        J = UJ.MLI.charger_les_briques(self.racine)["JS"]
+        vrais = JV.main, J.charger_module
+
+        def main():
+            """La doublure du jeu. [rend: 1] ①–⑪ : voir `faire`. [sort: non]"""
+            if jeu:
+                JV.cours_coupes_a(cours, DERNIERE)
+                JV.partie_de_reglage(MJ, ops, calendrier(), 25, FRONTIERE)
+            return 0
+
+        JV.main = main
+        J.charger_module = lambda f, nom: types.SimpleNamespace(
+            _c5e10_cci=lambda serie: [b["cci"] for b in serie]) if nom == "c5_cci" else vrais[1](f, nom)
+        dit = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(dit):
+                code = self.F.main(["fiche", self.racine, ch, *options])
+        finally:
+            JV.main, J.charger_module = vrais
+        return code, dit.getvalue()
+
+
+def ecarts(ch):
+    """Rend les colonnes qui ne valent pas ATTENDU, à un demi-millionième. [rend: 1] ①–⑪ : outil ; lit. [sort: non]"""
+    with open(os.path.join(ch, "DEMANDE_FICHE_%s_E01.csv" % SID), encoding="utf-8", newline="") as fh:
+        ill, un = list(csv.DictReader(fh))
+    if (ill["comptabilite"], un["comptabilite"]) != ("jetons_illimites", "un_jeton"):
+        return ["comptabilités"]
+    return ["%s %s" % (c, l["comptabilite"]) for c, v in ATTENDU.items() for l, x in zip((ill, un), v)
+            if abs(float(l[c]) - x) > 6e-7 * max(1, abs(x))]
+
+
+def f1_calibrage(b):
+    """F1 — sur les 1 044 vraies opérations de la version 0862, chaque indicateur retombe sur le tableau fait hors circuit,
+    dans les deux comptabilités. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    ch = b.chaine()
+    code, o = b.faire(ch, "--versions=" + V862)
+    if code:
+        return False, o[-300:]
+    faux = ecarts(ch)
+    texte = open(os.path.join(ch, "DEMANDE_FICHE_%s_E01.txt" % SID), encoding="utf-8").read()
+    dits = ["Réussite : 62,5 % ; probablement au moins 59,6 %, à 95 % de confiance", "52 fois sur 100. Quand il l'est : en 10 jours "
+            "de bourse ou moins une fois sur deux", "1 044 opérations", "+165 € par opération ; probablement au moins −129 €",
+            "+9 233 €, avec jusqu'à 1 600 000 € engagés", "−419 400 €, PAS remonté, 3 067 jours de calendrier après le plus haut",
+            "en 8 jours de bourse", "90 opérations"]
+    return not faux and all(d in texte for d in dits) and texte in o, "%d colonnes × 2 justes, faux : %s, manquent au texte : " \
+        "%s" % (len(ATTENDU), faux, [d for d in dits if d not in texte])
+
+
+def f2_choix(b):
+    """F2 — la règle du choix, sur de vraies lignes : l'origine, puis, parmi celles qui ont un stop, une durée limitée et 100
+    opérations, le plus fort gain au-dessus de 55 % de réussite (A-793, A-794), ou le plus fort gain si aucune ; les colonnes hors « _70 » n'y changent rien ; s'il y a des retenues, les trois
+    meilleures. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    v = {l["id_version"]: l for l in lire("LIGNES_COMBINATOIRE_%s_E01" % SID)}
+    r = {l["id_version"]: l for l in lire("LIGNES_RESULTATS_%s_E01" % SID)}
+    court = lambda c: ([(i[-4:], x) for i, x in c[0]], c[1])
+    simple = court(b.F.choisir(v, r, []))
+    piege = court(b.F.choisir(v, {i: dict(l, operations="5000", gain_net_euros="9e9" if i.endswith("1757") else "1")
+                                  for i, l in r.items()}, []))
+    peu = court(b.F.choisir(v, {i: dict(l, operations_70="99", reussite_pourcents_exacte_70="90") if i.endswith("0862") else l for i, l in r.items()}, []))
+    basse = court(b.F.choisir(v, {i: dict(l, reussite_pourcents_exacte_70="50.0") for i, l in r.items()}, []))
+    garde = court(b.F.choisir(v, r, [i for i in r if not i.endswith("2026")]))
+    ok = simple == piege == ([("2026", ["ORIGINE"]), ("0862", ["MOINS MAUVAISE"])], 5) and peu[0][1][0] == "0412" and basse[0][1][0] == "2212" and \
+        [i for i, _x in garde[0]] == ["2026", "2217", "0892", "0862"] and garde[1] is None
+    return ok, "%s · 99 opérations : %s · retenues : %s" % (simple, peu[0][1][0], [i for i, _x in garde[0]])
+
+
+def f3_coupe(b):
+    """F3 — LA COUPE (R-505) : une opération achetée avant la frontière et revendue après ne change AUCUN chiffre ; une
+    opération achetée après fait tout refuser, sans rien écrire. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    ops = operations()
+    cheval = dict(ops[0], date_signal="2018-08-31", date_entree="2018-09-03", date_sortie="2018-11-05",
+                  net=9e6, net_glissement_paye=9e6)
+    ch = b.chaine()
+    code, o = b.faire(ch, "--versions=" + V862, ops=ops + [cheval])
+    faux = ecarts(ch) if code == 0 else [o[-200:]]
+    ch2 = b.chaine(nom="chaine2")
+    apres = dict(cheval, date_signal="2019-03-04", date_entree="2019-03-05", date_sortie="2019-03-20")
+    code2, o2 = b.faire(ch2, "--versions=" + V862, ops=ops + [apres])
+    ecrits = [f for f in os.listdir(ch2) if "FICHE_" in f]
+    lu = open(os.path.join(ch, "DEMANDE_FICHE_%s_E01.txt" % SID), encoding="utf-8").read() if code == 0 else ""
+    return code == 0 and not faux and code2 == 2 and "30 %" in o2 and not ecrits and "2019" not in lu, \
+        "à cheval : code %d, chiffres changés %s ; après : code %d, écrits %s" % (code, faux, code2, ecrits)
+
+
+def f4_autre_version(b):
+    """F4 — la version rejouée diffère du tableau d'un centime : code 1, l'écart est dit, rien n'est écrit. [rend: 2] ①–⑪ :
+    cas ; rend la main. [sort: non]"""
+    ops, ch = operations(), b.chaine()
+    ops[3]["net_glissement_paye"] += 0.01
+    code, o = b.faire(ch, "--versions=" + V862, ops=ops)
+    ecrits = [f for f in os.listdir(ch) if "FICHE_" in f]
+    return code == 1 and "172456.97" in o and "172456.96" in o and not ecrits, "code %d, écrits %s" % (code, ecrits)
+
+
+def f5_mots(b):
+    """F5 — les mots : « AUCUN retenu », le plancher non atteint, les positions jamais vendues, une seule opération, aucune perdante, l'avertissement AVANT les chiffres d'une version choisie après coup, celui d'une
+    version sans stop ou sans durée, et le nombre de retenues non montrées. [rend: 2] ①–⑪ : cas ; rend la main.
+    [sort: non]"""
+    ch = b.chaine()
+    b.faire(ch, "--versions=" + V862)
+    with open(os.path.join(ch, "DEMANDE_FICHE_%s_E01.csv" % SID), encoding="utf-8", newline="") as fh:
+        l = list(csv.DictReader(fh))
+    nombre = lambda x: float(x) if x.replace(".", "", 1).replace("-", "", 1).isdigit() else x or None
+    m = {x["comptabilite"]: {c: nombre(y) for c, y in x.items()} for x in l}
+    v = next(x for x in lire("LIGNES_COMBINATOIRE_%s_E01" % SID) if x["id_version"] == V862)
+    mauvaise = b.F.texte(SID, "E01", [(v, ["MOINS MAUVAISE"], m, 0)], 2250, 0, 1400)
+    un = {c: dict(x, taux_reussite_borne_basse_pct=40.0, perdante_moyenne_eur=None, point_mort_constate_pct=None, operations=1.0,
+                  jours_de_garde=1.0, jours_pour_atteindre_l_objectif=0.0, positions_jamais_vendues=27.0,
+                  gain_net_jamais_vendues_eur=-131552.27) for c, x in m.items()}
+    rare = b.F.texte(SID, "E01", [(v, ["MOINS MAUVAISE"], un, 0)], 2250, 0, 1400)
+    libre = b.F.texte(SID, "E01", [(dict(v, sl="sans stop", horizon="aucune"), ["RETENUE"], m, 2)], 2250, 12, None)
+    ok = "AUCUN retenu" in mauvaise and -1 < mauvaise.find("APRÈS COUP parmi 1 400") < mauvaise.find("Réussite") and \
+        "gonflée" not in mauvaise and "12 retenu(s)" in libre and "APRÈS COUP" in libre and \
+        -1 < libre.find("réussite est gonflée") < libre.find("Réussite :") and "Les 3 meilleures" in libre and \
+        "Signaux écartés" in libre and "limite de creux" in mauvaise and "Aucun réglage n'atteint" not in mauvaise and \
+        "Aucun réglage n'atteint" in rare and "aucune perdante" in rare and "—" not in rare.replace("FICHE", "") and \
+        "1 opération," in rare and "0 jour de bourse" in rare and "Jamais vendues à la fin des cours : 27" in rare and \
+        "−131 552 €" in rare and "autre sortie" not in rare and not any(x in rare for x in ("Kelly", "Sortino", "Calmar"))
+    return ok, " / ".join(mauvaise.splitlines()[1:7])[:230]
+
+
+def f6_avec_le_verdict(b):
+    """F6 — le lanceur imprime la fiche APRÈS le verdict, le carnet la garde à côté des résultats, et une relance l'imprime
+    sans la refaire. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    k = b.carnet()
+    c = k.copie()
+    code, o = k.lancer(c)
+    ident = k.index()[0]["id_lancement"]
+    au_carnet = k.fichier("%s/FICHE_%s_E01.txt" % (ident, k.L.SID)).decode()
+    os.remove(os.path.join(c, "programmes", FICHE))     # la refaire est désormais impossible
+    code2, o2 = k.lancer(c)
+    controle = k.outil("--controler")
+    ok = code == code2 == 0 and -1 < o.find(k.L.FIN) < o.find("FICHE FACTICE") and "FICHE FACTICE" in o2 and \
+        au_carnet == "FICHE FACTICE\n" and controle[0] == 0 and "sans fiche" not in controle[1]
+    return ok, "codes %d et %d, au carnet %r" % (code, code2, au_carnet)
+
+
+def f7_echec(b):
+    """F7 — la fiche échoue : résultats au carnet, verdict rendu, mais code 2 et l'échec dit ; le contrôle du carnet la
+    réclame ; relancé, le lancement ne refait qu'elle. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    k = b.carnet()
+    c = k.copie()
+    open(os.path.join(c, "SABOTAGE_FICHE"), "w").close()
+    code, o = k.lancer(c)
+    statut, lignes, controle = k.L.etat(c)["statut"], len(k.index()), k.outil("--controler")
+    os.remove(os.path.join(c, "SABOTAGE_FICHE"))
+    code2, o2 = k.lancer(c)
+    apres = k.outil("--controler")[1]
+    ok = code == 2 and k.L.FIN in o and "FICHE COMPLÈTE NON FAITE" in o and statut == "CONTRÔLE IMPOSSIBLE" and lignes == 1 and \
+        controle[0] == 0 and "sans fiche complète" in controle[1] and code2 == 0 and "FICHE FACTICE" in o2 and \
+        k.L.etat(c)["statut"] == "TERMINÉ" and len(k.index()) == 1 and "sans fiche" not in apres
+    return ok, "codes %d puis %d, %s, %d ligne(s)" % (code, code2, statut, lignes)
+
+
+def f8_aucune_operation(b):
+    """F8 — une stratégie qui n'achète jamais : la fiche le dit, sort et va au carnet. [rend: 2] ①–⑪ : cas ; rend la main.
+    [sort: non]"""
+    k = b.carnet()
+    c = k.copie()
+    k.E = b.E
+    b.E.quatre_si(c)
+    code, o = k.lancer(c)
+    ident = k.index()[0]["id_lancement"]
+    au_carnet = k.fichier("%s/FICHE_%s_E01.txt" % (ident, k.L.SID)).decode()
+    ch = b.chaine()
+    vrai = b.faire(ch, "--aucune-operation")
+    return code == 1 and "FICHE FACTICE SANS OPÉRATION" in o and "SANS OPÉRATION" in au_carnet and vrai[0] == 0 and \
+        "AUCUNE OPÉRATION" in vrai[1], "codes %d et %d" % (code, vrai[0])
+
+
+def f9_ajout_seul(b):
+    """F9 — au carnet, la fiche s'ajoute à un lancement déjà rangé sans toucher au reste ; deux fois : rien de plus ; un autre
+    contenu, la fiche d'autres résultats, ou une fiche demandée à la main : refusés. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    k = b.carnet()
+    k.lancer(k.copie())       # le registre du clone, que `controler` lit, porte la fiche factice
+    vraie = b.E.vraie_chaine(k, os.path.join(b.d, "vraie"))
+    k.outil("--importer", vraie)
+    ident = k.index()[1]["id_lancement"]
+    avant = b.E.git(k.distant, "ls-tree", "-r", b.E.BRANCHE).decode().splitlines()
+    ch = b.chaine()
+    b.faire(ch, "--versions=" + V862)
+    noms = ["FICHE_%s_E01%s" % (SID, s) for s in (".txt", ".csv")]
+    for n in noms:
+        shutil.copyfile(os.path.join(ch, "DEMANDE_" + n), os.path.join(vraie, "DEMANDE_" + n))
+    absente = k.outil("--ajouter-la-fiche", vraie)            # une fiche demandée n'est pas LA fiche
+    for n in noms:
+        os.rename(os.path.join(vraie, "DEMANDE_" + n), os.path.join(vraie, n))
+    demandee = k.outil("--ajouter-la-fiche", vraie)           # … même renommée
+    f = os.path.join(vraie, noms[1])
+    texte = open(f, encoding="utf-8").read().replace("DEMANDÉE", "MOINS MAUVAISE")
+    with open(f, "w", encoding="utf-8") as fh:
+        fh.write(texte)
+    etrangere = k.outil("--ajouter-la-fiche", vraie)          # la fiche vient des sept lignes, pas de ces deux-là
+    with open(f, "w", encoding="utf-8") as fh:
+        fh.write(texte.replace(hashlib.sha256(open(os.path.join(ch, "RESULTATS_%s_E01.csv" % SID), "rb").read()).hexdigest(),
+                               k.index()[1]["empreinte_des_resultats"]))
+    ajout, encore = k.outil("--ajouter-la-fiche", vraie), k.outil("--ajouter-la-fiche", vraie)
+    apres = b.E.git(k.distant, "ls-tree", "-r", b.E.BRANCHE).decode().splitlines()
+    with open(os.path.join(vraie, noms[0]), "a", encoding="utf-8") as fh:
+        fh.write("retouche\n")
+    autre = k.outil("--ajouter-la-fiche", vraie)
+    controle = k.outil("--controler")[1]
+    neufs = sorted(x.split("\t")[1] for x in set(apres) - set(avant))
+    ok = (absente[0], demandee[0]) == (2, 2) and "demandées à la main" in demandee[1] and (etrangere[0], ajout[0], encore[0], autre[0]) == (2, 0, 0, 2) and "d'autres résultats" in etrangere[1] and \
+        "DÉJÀ" in encore[1] and "autre contenu" in autre[1] and set(avant) < set(apres) and \
+        neufs == sorted("%s/%s" % (ident, n) for n in noms) and "modifié" not in controle and "sans fiche" not in controle
+    return ok, "codes %s, %d fichiers neufs, rien d'autre changé : %s" % (
+        (etrangere[0], ajout[0], encore[0], autre[0]), len(neufs), set(avant) < set(apres))
+
+
+def f11_radar(b):
+    """F11 — les fiches absentes sont nommées AVANT les branches de jeu ; « fiche impossible, raison » les fait taire, sans
+    raison ou sur un lancement qui a sa fiche : refusé ; un texte effacé de la chaîne est refait à la relance. [rend: 2]
+    ①–⑪ : cas ; rend la main. [sort: non]"""
+    k = b.carnet()
+    c = k.copie()
+    k.lancer(c)
+    os.remove(os.path.join(b.E.chaine(k.L, c), "FICHE_%s_E01.txt" % k.L.SID))
+    refaite = k.lancer(c)
+    k.outil("--importer", b.E.vraie_chaine(k, os.path.join(b.d, "vraie")))
+    a, vieux = [l["id_lancement"] for l in k.index()]
+    b.E.git(k.clone, "commit", "-q", "--allow-empty", "-m", "jeu")
+    b.E.git(k.clone, "push", "-q", "origin", "HEAD:refs/heads/travail-jouer-PERDUE-E01-tranches")
+    avant = k.outil("--controler")[1]
+    codes = [k.outil("--fiche-impossible", vieux)[0], k.outil("--fiche-impossible", a, "--mention=x")[0],
+             k.outil("--fiche-impossible", vieux, "--mention=code changé depuis")[0]]
+    apres = k.outil("--controler")
+    ok = refaite[0] == 0 and "FICHE FACTICE" in refaite[1] and -1 < avant.find("sans fiche") < avant.find("PERDUE") and \
+        codes == [2, 2, 0] and "modifié" not in apres[1] and "sans fiche" not in apres[1] and "PERDUE" in apres[1] and \
+        "code changé" in k.fichier("%s/FICHE_IMPOSSIBLE.txt" % vieux).decode()
+    return ok, "codes %s, relance %d" % (codes, refaite[0])
+
+
+def f10_empechements(b):
+    """F10 — résultats changés après leur témoin, jeu qui finit sans donner ses opérations, version inconnue, programme d'une
+    autre racine : code 2, rien n'est écrit. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    ch = b.chaine()
+    codes = [b.faire(ch, "--versions=" + V862, jeu=False)[0], b.faire(ch, "--versions=INCONNUE")[0],
+             b.F.main(["fiche", b.d, ch])]
+    with open(os.path.join(ch, "RESULTATS_%s_E01.csv" % SID), "ab") as fh:
+        fh.write(b"\n")
+    codes.append(b.faire(ch, "--versions=" + V862)[0])
+    ecrits = [f for f in os.listdir(ch) if "FICHE_" in f]
+    return codes == [2] * 4 and not ecrits, "codes %s, écrits %s" % (codes, ecrits)
+
+
+CAS = [f1_calibrage, f2_choix, f3_coupe, f4_autre_version, f5_mots, f6_avec_le_verdict, f7_echec, f8_aucune_operation,
+       f9_ajout_seul, f10_empechements, f11_radar]
+
+COUPE = ('mj.coupure_70_30(mj.operations_au_gain_juge(ops), seances, horizon=horizon, frontiere=frontiere,\n'
+         '                               rendre_les_operations=True)["operations_70"]')
+COMPTE = '    if len(gardees) != resume["n"] or abs('
+# (nom, ce qui est retiré, programme, [(texte, texte saboté)…], le cas qui DOIT tomber)
+SABOTAGES = [
+    ("S1", "la coupe 70/30 est retirée", FICHE, [(COUPE, "mj.operations_au_gain_juge(ops)")], f3_coupe),
+    ("S1b", "la coupe et sa confrontation au circuit sont retirées", FICHE,
+     [(COUPE, "mj.operations_au_gain_juge(ops)"), (COMPTE, "    if False and abs(")], f3_coupe),
+    ("S1c", "le refus d'une opération achetée après la frontière est retiré", FICHE,
+     [('partie(mj, ops, seances, horizon, frontiere)[1] or {"n": 0}', "{}"), (COMPTE, "    if False and abs(")], f3_coupe),
+    ("S2", "le choix lit la période entière", FICHE,
+     [('("operations_70", "gain_net_euros_70", "reuss', '("operations", "gain_net_euros", "reuss')], f2_choix),
+    ("S2b", "une version sans durée maximale peut être choisie", FICHE,
+     [('COMMUN.lire_horizon_ou_aucune(v["horizon"]) is not COMMUN.HORIZON_AUCUNE]', "True]")], f2_choix),
+    ("S2c", "une version sans stop peut être choisie", FICHE,
+     [('and not COMMUN.est_le_mot_du_stop_aucun(v["sl"])\n', "\n")], f2_choix),
+    ("S2d", "le minimum d'opérations ne compte plus", FICHE, [(">= C.FICHE_OPERATIONS_AU_MOINS", ">= 1")], f2_choix),
+    ("S3", "la durée de toutes les opérations passe pour celle de l'objectif", FICHE,
+     [('sorted(d for f, d in durees if f == "TP")', "sorted(d for f, d in durees)")], f1_calibrage),
+    ("S3b", "« un jeton » mesure tous les signaux", FICHE, [("(C.UN_JETON, un)", '(C.UN_JETON, p["ops"])')], f1_calibrage),
+    ("S3c", "le gain sans le glissement", FICHE, [("mj.coupure_70_30(mj.operations_au_gain_juge(ops)",
+                                                  "mj.coupure_70_30(ops")], f1_calibrage),
+    ("S4", "la version rejouée n'est plus confrontée au tableau", FICHE, [("    if lu != ecrit:", "    if False:")],
+     f4_autre_version),
+    ("S5", "l'avertissement « après coup » est retiré", FICHE,
+     [("        if RETENUE in roles or MOINS_MAUVAISE in roles:", "        if False:")], f5_mots),
+    ("S5b", "l'avertissement « sans stop ni durée » est retiré", FICHE, [("        if sans_stop or sans_fin:", "        if False:")],
+     f5_mots),
+    ("S6", "le lanceur n'imprime plus la fiche", LANCEUR, [('            print("\\n" + fh.read())', "            fh.read()")],
+     f6_avec_le_verdict),
+    ("S6b", "le lanceur ne la range plus au carnet", LANCEUR, [("        CARNET.completer(carnet, ident, fichiers)\n", "")],
+     f6_avec_le_verdict),
+    ("S6c", "la fiche est refaite à chaque relance", LANCEUR,
+     [('    if etat.get("fiche", {}).get("id_lancement") == ident and os', "    if False and os")],
+     f6_avec_le_verdict),
+    ("S7", "une fiche manquante passe pour un lancement complet", LANCEUR, [("    return code or 2\n", "    return code\n")],
+     f7_echec),
+    ("S7b", "le contrôle du carnet ne réclame plus la fiche", CARNET,
+     [("                   if l[\"resultat\"] != C.CARNET_ABANDONNE and not any(", "                   if False and not any(")],
+     f7_echec),
+    ("S8", "« aucune opération » sort sans fiche", LANCEUR,
+     [("                        rendre_la_fiche(ch, etat, code)\n", "")], f8_aucune_operation),
+    ("S9", "une fiche écrase celle du carnet", CARNET, [("            for n in set(fichiers) & set(garde):",
+                                                        "            for n in ():")], f9_ajout_seul),
+    ("S2e", "le plancher de réussite ne compte plus", FICHE, [("key=lambda i: (sous[i], -lus", "key=lambda i: (-lus")], f2_choix),
+    ("S5c", "les positions jamais vendues se taisent", FICHE, [('    if m["positions_jamais_vendues"]:', "    if False:")], f5_mots),
+    ("S9d", "une fiche demandée à la main est rangée", CARNET, [('        if any("DEMANDÉE" in', '        if False and any("DEMANDÉE" in')],
+     f9_ajout_seul),
+    ("S11", "les fiches absentes sont dites en dernier", CARNET, [("    a_verifier[:0] = [", "    a_verifier += [")], f11_radar),
+    ("S11b", "un texte effacé n'est pas refait", LANCEUR,
+     [('os.path.isfile(\n            os.path.join(ch, etat["fiche"].get("texte") or "ABSENT")):', '"texte" in etat["fiche"]:')], f11_radar),
+    ("S9b", "la fiche d'autres résultats est rangée", CARNET, [('        if {l["empreinte_des_resultats"] for l in table} - {',
+                                                              '        if False and {l["empreinte_des_resultats"] for l in table} - {')],
+     f9_ajout_seul),
+    ("S9c", "l'ajout perd les fichiers déjà rangés", CARNET, [("for l in garde.values()]", "for l in ()]")], f9_ajout_seul),
+    ("S10", "un fichier changé après son témoin est lu", FICHE, [("or V.sha(chemins[etape]) != t[etape][1]:", "or False:")],
+     f10_empechements),
+    ("S10b", "un jeu qui ne donne rien passe", FICHE,
+     [('    raise V.Impossible("fiche : le jeu de %s', '    return dict(pris, ops=[])\n    raise V.Impossible("fiche : le jeu de %s'),
+      ("    except Exception as e:   # noqa", "    except KeyError:\n        return 0\n    except Exception as e:   # noqa")],
+     f10_empechements),
+]
+
+
+def jouer(E, racine, cas, dossier):
+    """Joue un cas sur les programmes de `racine` ; rend (vrai/faux, détail). [rend: 2] ①–⑪ : un banc neuf ; une exception est
+    un cas tombé ; efface `dossier` ; rend la main. [sort: non]"""
+    try:
+        return cas(Banc(E, racine, dossier))
+    except Exception as e:   # noqa: BLE001
+        return False, "%s: %s" % (type(e).__name__, str(e)[:200])
+    finally:
+        shutil.rmtree(dossier, ignore_errors=True)
+
+
+def main(argv):
+    """Rend le code de sortie. [rend: 1] ①–⑪ : voir l'en-tête ; rend la main. [sort: non]"""
+    pos = [a for a in argv[1:] if not a.startswith("--")]
+    seuls = [a[len("--seulement="):].split(",") for a in argv[1:] if a.startswith("--seulement=")]
+    if len(pos) != 1 or len(seuls) > 1 or any(a.startswith("--") and a != "--sans-sabotages" and
+                                             not a.startswith("--seulement=") for a in argv[1:]):
+        print("usage : %s <source> [--sans-sabotages] [--seulement=S1,S2]" % argv[0])
+        return 2
+    source = os.path.abspath(pos[0])
+    prog = os.path.join(source, "programmes")
+    matiere = [VRAIES % m for m in ("OPERATIONS_" + V862, "SEANCES_" + V862, "LIGNES_RESULTATS_%s_E01" % SID,
+                                    "LIGNES_COMBINATOIRE_%s_E01" % SID)]
+    manque = [f for f in [os.path.join(prog, p) for p in (FICHE, CARNET, LANCEUR)] + matiere + [EPREUVE_DU_CARNET]
+              if not os.path.isfile(f)]
+    if manque or shutil.which("git") is None:
+        print("❌ IMPOSSIBLE — absent : %s" % (manque or "git"))
+        return 2
+    sys.path.insert(0, prog)
+    E = charger(EPREUVE_DU_CARNET, "epreuve_du_carnet")
+    E.L = charger(E.EPREUVE_DU_LANCEUR, "epreuve_du_lanceur")
+    E.L.SOURCE_DES_PROGRAMMES = prog
+    travail = tempfile.mkdtemp(prefix="fiche_", dir="/dev/shm" if os.path.isdir("/dev/shm") else None)
+    rouge = False
+    try:
+        for cas in CAS:
+            ok, detail = jouer(E, source, cas, os.path.join(travail, cas.__name__))
+            print("%s %s : %s" % ("✅" if ok else "❌", " ".join(cas.__doc__.split("[rend")[0].split()), detail), flush=True)
+            rouge |= not ok
+        for nom, quoi, cible, changes, cas in [] if "--sans-sabotages" in argv else SABOTAGES:
+            if seuls and nom not in seuls[0]:
+                continue
+            texte = open(os.path.join(prog, cible), encoding="utf-8").read()
+            for avant, apres in changes:
+                if texte.count(avant) != 1:
+                    print("❌ IMPOSSIBLE — ancre du sabotage %s trouvée %d fois dans %s" % (nom, texte.count(avant), cible))
+                    return 2
+                texte = texte.replace(avant, apres)
+            ast.parse(texte)
+            sab = os.path.join(travail, "racine_" + nom)
+            os.makedirs(os.path.join(sab, "programmes"))
+            for f in os.listdir(source):
+                if f not in ("programmes", ".git"):
+                    os.symlink(os.path.join(source, f), os.path.join(sab, f))
+            for f in os.listdir(prog):
+                if f.endswith(".py") and f != cible:
+                    os.symlink(os.path.join(prog, f), os.path.join(sab, "programmes", f))
+            with open(os.path.join(sab, "programmes", cible), "w", encoding="utf-8") as fh:
+                fh.write(texte)
+            ok, detail = jouer(E, sab, cas, os.path.join(travail, nom))
+            print("%s %s %s (%s) → %s" % ("❌" if ok else "✅", nom, quoi, cible, "AUCUN CAS NE TOMBE" if ok else
+                                          "%s tombe : %s" % (cas.__name__, detail)), flush=True)
+            rouge |= ok
+        return 1 if rouge else 0
+    finally:
+        shutil.rmtree(travail, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
