@@ -2085,7 +2085,10 @@ except (OSError, ValueError) as _e:
 # l'épreuve « StochRemontee » du nouveau module programmes/MODULE_SIGNAL_STOCHASTIQUE_REMONTEE.py,
 # tests/EPREUVES_DU_SIGNAL_STOCHASTIQUE_REMONTEE_Lun_21-12-2026.py ; la table était pleine (100) ; défaut D1 du
 # superviseur R-759 du 21-12-2026 ; même décision A-1363.
-EPREUVES_AU_PLUS = 101
+# 101 → 102 le 23-12-2026 (A-768 ③, le carnet des résultats, confirmé par Jean-Luc le 23-12-2026 à 14h53) : l'épreuve
+# « CarnetResultats », tests/EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py ; la table était pleine (101) ; même
+# décision A-1363.
+EPREUVES_AU_PLUS = 102
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
