@@ -2527,7 +2527,8 @@ def conclure(racine, ou, horodatage, resultats, lancements, tableau, reference, 
         if non_jouees:
             verdict = (verdict.replace("toutes les épreuves", "les épreuves jouées")
                        + f" ; {non_jouees} épreuve(s) du week-end NON JOUÉE(S) cette nuit, "
-                       "la couverture qu'elles seules examinaient est COMPTÉE dans les reculs, non pardonnée")
+                       + ("la couverture qu'elles seules examinaient est COMPTÉE dans les reculs, non pardonnée"
+                          if reculs else "aucun recul, elles comprises"))
         code_final = 0 if not reculs else 1
     ecrire_le_rapport(racine, horodatage, resultats, tableau, reculs, verdict, "réussie (sonde vue, leurre écarté)",
                       non_declarees, notes)

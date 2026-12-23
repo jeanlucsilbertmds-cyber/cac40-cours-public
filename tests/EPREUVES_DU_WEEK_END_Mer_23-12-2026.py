@@ -77,9 +77,10 @@ SABOTAGES = {
     "S8d_code_inconnu_demande": (ALIM, "    if inconnus:", "    if False:", "D6"),
     "S8e_annule_redemande": (ALIM, 'p.get("conclusion") == "cancelled" or ', "", "D5"),
     "S8f_depot_vaut_passage": (ALIM, 'if p["status"] != "completed" or ', "if True or ", "D5"),
-    "S8h_branche_vaut_resultat": (ALIM, "tolere=True)[0] == 0 for r in refs)", "tolere=True)[0] >= 0 for r in refs)", "D5"),
+    "S8h_branche_vaut_resultat": (ALIM, "any(rendu[0] == 0 and not json.loads(rendu[1]).get(\"refus\")", "any(rendu[0] >= 0", "D5"),
+    "S8i_refus_vaut_resultat": (ALIM, " and not json.loads(rendu[1]).get(\"refus\")", "", "D5"),
     "S7c_reculs_de_r_pardonnes": (CERTIF, "reculs_mesure and not non_jouees and", "reculs_mesure and", "N1"),
-    "S15f_clone_superficiel_admis": (JUGE, '.stdout.strip() != "false":', '.stdout.strip() == "x":', "J12"),
+    "S15f_clone_superficiel_admis": (JUGE, 'if coupe != "false":', "if False:", "J12"),
     "S8g_redemande_tue": (ALIM, "bool(deja) or action == P.ECHEC)", "action == P.ECHEC)", "D5"),
     "S9_a_blanc_envoie": (ALIM, "    if not codes or a.a_blanc:", "    if not codes:", "D1"),
     "S10_demande_sans_nom": (FAB, '(f"nom={nom}\\n" if nom else "")', '""', "D1"),
@@ -171,7 +172,7 @@ def monter(racine):
 
 def deposer(racine, passage, codes, nom=NOM, sortie="", quand=DIMANCHE):
     """Pose les branches de résultat d'un passage, comme le circuit. ① RÔLE — Imiter GitHub. ② CONTEXTE D'APPEL — `tour`.
-    ③ ENTRÉE — racine, numéro, {code : code de sortie, ou None sans RESULTAT.json}, nom du passage (None : aucun), sortie,
+    ③ ENTRÉE — racine, numéro, {code : code de sortie, « refus », ou None sans RESULTAT.json}, nom du passage (None : aucun), sortie,
     date. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien] ⑥ TRAITEMENT — un commit par code, par un index à part.
     ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit des références. ⑪ TERMINAISON — Rend la main. [sort: non]"""
     for code, rendu in codes.items():
@@ -179,7 +180,8 @@ def deposer(racine, passage, codes, nom=NOM, sortie="", quand=DIMANCHE):
         if nom:
             fichiers["NOM.txt"] = nom + "\n"
         if rendu is not None:
-            fichiers["RESULTAT.json"] = json.dumps({"code_de_sortie": rendu, "pointe_jouee": "a" * 40})
+            fichiers["RESULTAT.json"] = json.dumps({"code_de_sortie": 2, "pointe_jouee": "a" * 40, "refus": "épreuve inconnue"}
+                                                   if rendu == "refus" else {"code_de_sortie": rendu, "pointe_jouee": "a" * 40})
         arbre = "".join("100644 blob %s\t%s\n" % (git(racine, "hash-object", "-w", "--stdin", entree=t).strip(), f)
                         for f, t in sorted(fichiers.items()))
         numero = git(racine, "mktree", entree=arbre).strip()
@@ -349,8 +351,9 @@ def tour(programmes, d):
          inconnu[1:] == (0, True) and "NON DEMANDÉ" in inconnu[0] and "LivrerSabotsT0" in inconnu[0], inconnu)
     deposer(racine, 71, {"VingtAns": 1})
     deposer(racine, 74, dict.fromkeys(VERTS))     # la forme du passage réel 50675046019 : des branches, aucun RESULTAT.json
+    deposer(racine, 75, dict.fromkeys(VERTS, "refus"))     # refusées avant lancement : le fichier existe, rien n'est joué
     sorts = []
-    for p in ((71, "completed", "failure"), (72, "completed", "cancelled"), (73, "completed", "failure"), (74, "completed", "failure")):
+    for p in ((71, "completed", "failure"), (72, "completed", "cancelled"), (73, "completed", "failure"), (74, "completed", "failure"), (75, "completed", "failure")):
         passages(p)
         sorts.append(dimanche())
         if sorts[-1][1]:      # libère le nom de la minute, comme une publication
@@ -360,7 +363,7 @@ def tour(programmes, d):
             git(base, "fetch", "-q", "origin")
     retirer(racine)
     dire("D5 passage qui a rendu un résultat, ou annulé → rien ; tombé sans rien jouer → redemandé, en rouge",
-         [x[1:] for x in sorts] == [(0, False), (0, False), (3, True), (3, True)]
+         [x[1:] for x in sorts] == [(0, False), (0, False), (3, True), (3, True), (3, True)]
          and all("aucun passage visible" in x[0] for x in sorts[2:]), sorts)
 
     outils = os.path.join(d, "outils")

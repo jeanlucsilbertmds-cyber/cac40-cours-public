@@ -50,8 +50,10 @@ def premier_dimanche(racine):
     ⑪ TERMINAISON — Rend la main, ou lève (fichier jamais enregistré, historique coupé).
       [sort: non]
     """
-    if I.L.git(racine, "rev-parse", "--is-shallow-repository").stdout.strip() != "false":
-        raise ValueError("clone superficiel : l'arrivée de JUGER_LE_WEEK_END.py ne se lit pas")
+    coupe = I.L.git(racine, "rev-parse", "--is-shallow-repository").stdout.strip()
+    if coupe != "false":
+        raise ValueError(("clone superficiel" if coupe == "true" else "git ne répond pas sur ce dossier")
+                         + " : l'arrivée de JUGER_LE_WEEK_END.py ne se lit pas")
     lu = I.L.git(racine, "log", "--first-parent", "-m", "--diff-filter=A", "--format=%ct", "--",
                  "programmes/JUGER_LE_WEEK_END.py").stdout.split()
     if not lu:

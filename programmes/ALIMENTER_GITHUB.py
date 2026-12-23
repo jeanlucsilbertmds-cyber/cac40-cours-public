@@ -542,7 +542,7 @@ def demander_le_week_end(a, base, fabricant, jour, journal):
     ⑤ SORTIE — TROIS valeurs : la phrase du journal court · le nombre de codes envoyés · vrai s'il faut rougir.
       [rend: 3]
     ⑥ TRAITEMENT — ① le nom (JUGER_LE_WEEK_END) · ② un passage GitHub porte ce nom dans son titre, et il est vivant, annulé,
-      ou a rendu au moins un RESULTAT.json au privé → déjà demandé, rien · ③ une demande de ce nom a moins d'ATTENTE_DU_RELAIS_S →
+      ou a rendu au moins un RESULTAT.json sans refus au privé → déjà demandé, rien · ③ une demande de ce nom a moins d'ATTENTE_DU_RELAIS_S →
       attendre · ④ les codes de R ; un code que le relais public ne connaît pas → rien n'est demandé, rouge · ⑤ une demande
       pour tous, sans pointe (la pointe actuelle de main), déposée par P.deposer_la_demande.
     ⑦ UNITÉ — Des codes ; des secondes.
@@ -563,12 +563,13 @@ def demander_le_week_end(a, base, fabricant, jour, journal):
         if nom not in p["displayTitle"].split():
             continue
         # le circuit dépose toujours une branche, même quand l'épreuve n'a pas démarré (passage 50675046019 : huit branches,
-        # aucun RESULTAT.json) : c'est ce fichier qui prouve qu'une épreuve a été jouée
+        # aucun RESULTAT.json), et il écrit ce fichier même pour un refus avant lancement (clé « refus ») : seul un
+        # RESULTAT.json sans refus prouve qu'une épreuve a été jouée
         refs = P.lancer(["git", "-C", a.prive, "for-each-ref", "--format=%(refname)",
                          f"{W.I.RL.BRANCHES_DES_RESULTATS}{p['databaseId']}"], journal)[1].split()
-        if p["status"] != "completed" or p.get("conclusion") == "cancelled" or any(P.lancer(
-                ["git", "-C", a.prive, "cat-file", "-e", f"{r}:{W.I.RL.DOSSIER_DES_RESULTATS}/{p['databaseId']}/"
-                 f"{r.rsplit('/', 1)[1]}/RESULTAT.json"], journal, tolere=True)[0] == 0 for r in refs):
+        if p["status"] != "completed" or p.get("conclusion") == "cancelled" or any(rendu[0] == 0 and not json.loads(rendu[1]).get("refus")
+                for rendu in (P.lancer(["git", "-C", a.prive, "cat-file", "-p", f"{r}:{W.I.RL.DOSSIER_DES_RESULTATS}/{p['databaseId']}/"
+                 f"{r.rsplit('/', 1)[1]}/RESULTAT.json"], journal, tolere=True) for r in refs)):
             return f"{nom} : déjà demandé, passage {p['databaseId']}", 0, False
     deja = P.lancer(["git", "-C", base, "log", "--format=%ct", "--diff-filter=A", "-S", "nom=" + nom, "refs/remotes/origin/main",
                      "--", "demandes/"], journal)[1].split()
