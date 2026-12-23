@@ -3190,6 +3190,44 @@ def _maillon_de_l_examen_final():
 _maillon_de_l_examen_final()
 
 
+def _maillon_du_carnet():
+    """Le maillon 10sexies du radar : le carnet des résultats n'est pas abîmé (A-768 ③).
+
+    ① RÔLE — Dire, chaque soir, si un résultat de la moulinette s'est perdu ou si le carnet a été abîmé.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10quinquies.
+    ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée.
+    ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
+    ⑤ SORTIE — Rien. Une ou deux lignes au rapport : ✅ ou ❌ pour les défauts ; ⚠️ pour les lancements à vérifier, ou si le
+      contrôle n'a pas pu tourner.
+      [rend: rien]
+    ⑥ TRAITEMENT — `TENIR_LE_CARNET_DES_RESULTATS.controler(PROJ)`, la seule définition (R-708).
+    ⑦ UNITÉ — des lancements.
+    ⑧ POURQUOI — A-768 ③, confirmé par Jean-Luc le 23-12-2026 à 14h53.
+    ⑨ CE QUI CLOCHE — Un lancement en cours le soir est « à vérifier » : le contrôle ne sait pas s'il a fini ; abandonné, il
+      se déclare au carnet (--abandonner). Le ✅ ne dit pas qu'aucun résultat ne manque : ⑨ de `controler`.
+    ⑩ EFFET — Ajoute une ou deux lignes à `rapport` ; lance git en réseau.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite ; chaque appel réseau est borné.
+      [sort: non]
+    """
+    try:
+        _ici = os.path.dirname(chemin_du_code("VERIFIER_LA_CHAINE.py"))
+        if _ici not in sys.path:
+            sys.path.insert(0, _ici)
+        import TENIR_LE_CARNET_DES_RESULTATS as _K
+        defauts, a_verifier = _K.controler(PROJ)
+    except Exception as e:
+        check("10sexies-Carnet", False, "", "CONTRÔLE IMPOSSIBLE (R-734) — carnet des résultats : %s"
+              % ("%s : %s" % (type(e).__name__, e))[:300])
+        return
+    check("10sexies-Carnet", not defauts, "Le carnet des résultats n'est pas abîmé (A-768 ③)",
+          "CARNET DES RÉSULTATS EN DÉFAUT (A-768 ③) : %s" % " · ".join(defauts)[:600], critique=True)
+    if a_verifier:
+        check("10sexies-Carnet", False, "", "CARNET, À VÉRIFIER : %s" % " · ".join(a_verifier)[:600])
+
+
+_maillon_du_carnet()
+
+
 def _maillon_des_seuils_par_fiche(ouvertes):
     """Confronte l'objectif et le stop de chaque position ouverte aux seuils de SA fiche, au registre des stratégies.
 

@@ -75,6 +75,8 @@
  },
  "format_des_options": "delais : « chemin et arguments sans {copie}, séparés par une espace » → secondes (1 à 21 600) et pourquoi ; series_hors_de_la_nuit : chemin de l'épreuve → releve (motif du relevé, un seul fichier doit y répondre), essais_refaits_chaque_nuit (0 à 50), pourquoi, et portee_du_releve, facultative : ce dont le changement fait rejouer la série — « lectures » (chaque fichier que l'épreuve a lu, la règle d'origine, prise quand la clé manque), « epreuve » (le seul code de l'épreuve, décision de Jean-Luc n°71 du 01-11-2026, lue au mot) ou « code_execute » (l'épreuve et chaque programme qu'elle exécute, sans les données ; choix D43 du Chat du 05-11-2026, à confirmer par Jean-Luc) ; les valeurs vivent dans programmes/SERIES_DE_SABOTAGES.py (PORTEES). Lu par options_de_lancement (programmes/CERTIFIER_LA_VERSION.py), ajouté le 16-10-2026. ; serie_du_circuit, facultative (ajoutée le 08-11-2026, décision de Jean-Luc n°309 du 07-11-2026) : la série jouée par le circuit public des séries et son relais (programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py, SERIES et RELAIS, en tirent tout) — code (lettres et chiffres, commence par une lettre : le nom de la série sur le bouton et dans une demande), machines et lot (1 à 99 : les valeurs par défaut), pourquoi. ; morceaux_de_la_nuit (ajoutée le 21-11-2026, A-972) : chemin d'une épreuve de tests/ → morceaux (2 à 50) et pourquoi : la certification de nuit joue ses sabotages en autant de lancements « --saboter --morceau=i/N --seulement=<codes> », rangés chacun dans sa tranche ; jamais pour une série de series_hors_de_la_nuit. Lu par morceaux_declares (programmes/CERTIFIER_LA_VERSION.py).",
  "delais": {
+  "tests/EPREUVES_DU_SEQUENCEUR_Mer_23-12-2026.py": {"secondes": 4500, "pourquoi": "A-1494 (le séquenceur, 23-12-2026) : 18 cas puis 56 sabotages, d'un seul tenant. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur. Mesure sans couverture : 853 s (machine de l'agent, 23-12-2026, deux cœurs partagés). Calcul : 853 × 4 × 1,25 = 4 265 s → 4 500 s."},
+  "tests/EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py": {"secondes": 3900, "pourquoi": "A-768 ③ (carnet des résultats, 23-12-2026) : les cas, dont un vrai jeu de trois versions (N20), puis les sabotages, d'un seul tenant. Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur. Mesure sans couverture : 748 s (machine de l'agent, 23-12-2026, deux cœurs, d'autres épreuves à côté). Calcul : 748 × 4 × 1,25 = 3 740 s → 3 900 s."},
   "tests/EPREUVES_DU_COMPTE_SANS_PERMUTATIONS_Lun_21-12-2026.py": {"secondes": 300, "pourquoi": "A-1611 (décision de Jean-Luc du 21-12-2026 à 22h05, « Donc fais la recommandation de expert ») : le compte des observations indépendantes sans les 2 000 permutations, comparé à l'ancienne fonction (A1 à A4, B1, B2, C1, C2). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 4,5 s (machine de l'agent, 21-12-2026, deux cœurs, un autre calcul à côté). Calcul : 4,5 × 4 × 1,25 = 22,5 s → plancher 300 s."},
   "tests/EPREUVES_DU_COMPTE_SANS_PERMUTATIONS_Lun_21-12-2026.py --saboter": {"secondes": 300, "pourquoi": "Même épreuve, Z0 et quinze sabotages (S01 à S15). Même règle. Mesure sans couverture : 53 s (machine de l'agent, 21-12-2026, deux cœurs, un autre calcul à côté). Calcul : 53 × 4 × 1,25 = 265 s → 300 s."},
   "tests/EPREUVES_DE_LA_PERTE_TOTALE_ET_DU_DELAI_Lun_21-12-2026.py": {"secondes": 300, "pourquoi": "A-1609 (décision de Jean-Luc du 21-12-2026 à 17h30, « Fais ce que recommande l'expert ») : perte totale admise par la courbe du compte (P1 à P5, vraie ligne Dexia SORTIE41 du témoin des vingt ans) et délai de JOUER selon la règle d'A-1478 (D1 à D3). Règle (relecteur E1 du 12-11-2026, M-2) : la PLUS LONGUE mesure connue, × 4 pour la couverture, + 25 %, arrondi au multiple de 300 s supérieur, plancher 300 s. Mesure sans couverture : 0,7 s (machine de l'agent, 21-12-2026, deux cœurs). Calcul : 0,7 × 4 × 1,25 = 3,5 s → plancher 300 s."},
@@ -698,6 +700,20 @@
     "{copie}"
    ],
    "pourquoi": "à rejouer avant l'installation de travail-nuit (21-11-2026), régression de la nuit du passage 44852703801 ; le lancement de la NUIT, toutes les étapes d'un tenant ; durée d'un tenant non mesurée"
+  },
+  "CarnetResultats": {
+   "chemin": "tests/EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py",
+   "arguments": [
+    "{copie}"
+   ],
+   "pourquoi": "le carnet des résultats (A-768 ③, décision de Jean-Luc du 14-11-2026, confirmée le 23-12-2026 à 14h53) et ses branchements dans le lanceur unique : dépôts git locaux, deux vraies lignes de résultats, et un vrai jeu de trois versions d'une fiche fictive au signal tiré au hasard, pour relever les fichiers ouverts ; cas puis sabotages d'un tenant"
+  },
+  "Sequenceur": {
+   "chemin": "tests/EPREUVES_DU_SEQUENCEUR_Mer_23-12-2026.py",
+   "arguments": [
+    "{copie}"
+   ],
+   "pourquoi": "le séquenceur (A-1494 ; place fixée par Jean-Luc le 23-12-2026 à 18h19 : avant toute stratégie nouvelle) : la file, le verrou, le bail, la version figée, la reprise sur une machine neuve, l'état lisible ; dépôts git locaux, faux gh, lanceur en doublure, vraies fiches et vrais tableaux de réglages ; cas puis sabotages d'un tenant, environ 14 minutes sur la machine de l'agent"
   },
   "Lanceur": {
    "chemin": "tests/EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py",
