@@ -2085,7 +2085,10 @@ except (OSError, ValueError) as _e:
 # l'épreuve « StochRemontee » du nouveau module programmes/MODULE_SIGNAL_STOCHASTIQUE_REMONTEE.py,
 # tests/EPREUVES_DU_SIGNAL_STOCHASTIQUE_REMONTEE_Lun_21-12-2026.py ; la table était pleine (100) ; défaut D1 du
 # superviseur R-759 du 21-12-2026 ; même décision A-1363.
-EPREUVES_AU_PLUS = 101
+# 101 → 102 le 23-12-2026 (A-768 ③, le carnet des résultats, confirmé par Jean-Luc le 23-12-2026 à 14h53) : l'épreuve
+# « CarnetResultats », tests/EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py ; la table était pleine (101) ; même
+# décision A-1363.
+EPREUVES_AU_PLUS = 102
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
@@ -2633,6 +2636,11 @@ EPREUVES_ENTREES = """      epreuves:
         description: "Codes des epreuves a jouer, separes par des virgules, ou """ + TOUTES + """ (table epreuves_longues de tests/LANCEMENT_DES_EPREUVES.json)"
         required: true
         type: string
+      nom:
+        description: "Nom du passage (R<annee>S<semaine> : la demande du week-end, 23-12-2026) ; vide sinon"
+        required: false
+        type: string
+        default: ""
 """
 EPREUVES = ("""# EPREUVES LONGUES D'UN TENANT, EN PARALLELE — FICHIER FABRIQUÉ, NE PAS ÉCRIRE À LA MAIN.
 # Fabriqué par programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py. Simulation uniquement. Lancé par le bouton « Run workflow »,
@@ -2664,7 +2672,7 @@ EPREUVES = ("""# EPREUVES LONGUES D'UN TENANT, EN PARALLELE — FICHIER FABRIQU�
 # INTERDITS ICI : les programmes d'INTERDITS de tests/outils/jouer_une_part.py — retirés de la copie jouée ; une épreuve
 # qui les nomme est refusée par le joueur.
 name: Epreuves longues d'un tenant
-run-name: "Epreuves longues d'un tenant%(titre_places)s"
+run-name: "Epreuves longues d'un tenant${{ inputs.nom && format(' {0}', inputs.nom) || '' }}%(titre_places)s"
 on:
   workflow_dispatch:
     inputs:
@@ -2732,10 +2740,12 @@ jobs:
           MATRICE: ${{ needs.preparer.outputs.matrice }}
           DEPART_DU_JOB: ${{ steps.depart.outputs.t }}
           POINTE_JOUEE: ${{ needs.preparer.outputs.sha }}
+          NOM: ${{ inputs.nom }}
         run: |
           [[ "$CODE" =~ ^""" + CODE_DE_SERIE + """$ ]] || { echo "::error::code d epreuve refuse"; exit 1; }
           mkdir -p "$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE"
           printf '%%s\\n' "$MATRICE" > "$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE/DEMANDE.json"
+          [ -z "$NOM" ] || printf '%%s\\n' "$NOM" > "$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE/NOM.txt"
           unshare -rn python3 -B -u tests/outils/jouer_une_epreuve_longue.py "$RUNNER_TEMP/depot" "$CODE" \\
             --sortie="$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE"
 %(deposer)s""") % {
@@ -2814,13 +2824,14 @@ CIRCUITS_DU_GROUPE_LONG = (os.path.basename(CIRCUIT_SERIES), os.path.basename(CI
 TAILLE_DE_DEMANDE = 1000          # octets au plus
 
 
-def texte_de_la_demande(codes, pointe):
+def texte_de_la_demande(codes, pointe, nom=""):
     """Rend le texte d'une demande d'épreuves au relais, ou lève ValueError s'il dépasse TAILLE_DE_DEMANDE.
 
     ① RÔLE — La SEULE fabrique du texte d'une demande, au même endroit que le relais qui le lit et sa borne.
     ② CONTEXTE D'APPEL — LIVRER.deposer_la_demande et ENVOYER_LES_EPREUVES_SUR_GITHUB (par LIVRER.constantes_du_fabricant),
       PUBLIER_LES_VERSIONS_EN_ATTENTE.publier_la_branche (fabricant de main chargé comme module).
-    ③ ENTRÉE — `codes` : liste de codes d'épreuves · `pointe` : le commit privé (40 caractères).
+    ③ ENTRÉE — `codes` : liste de codes d'épreuves · `pointe` : le commit privé (40 caractères) · `nom` : le nom du passage
+      du week-end (« R2026S52 ») ; avec lui, une pointe vide ne s'écrit pas : la pointe actuelle de main.
     ④ CONDITIONS D'ENTRÉE — Codes et pointe en ASCII.
     ⑤ SORTIE — UNE valeur : le texte « circuit=epreuve / epreuves=… / pointe=… », saut de ligne final compris.
       [rend: 1]
@@ -2836,7 +2847,8 @@ def texte_de_la_demande(codes, pointe):
     ⑪ TERMINAISON — Rend la main, ou lève ValueError.
       [sort: non]
     """
-    texte = f"circuit=epreuve\nepreuves={','.join(codes)}\npointe={pointe}\n"
+    texte = f"circuit=epreuve\nepreuves={','.join(codes)}\n" + (f"nom={nom}\n" if nom else "")
+    texte += f"pointe={pointe}\n" if pointe or not nom else ""
     taille = len(texte.encode("ascii"))
     if taille > TAILLE_DE_DEMANDE:
         raise ValueError(f"demande de {taille} octets pour {len(codes)} code(s) : le relais refuse au-delà de "
@@ -3022,6 +3034,7 @@ jobs:
           POINTE=""
           EPREUVES=""
           A_BLANC="non"
+          NOM=""
 """ + _relais_par_serie("""          PARTS_%(M)s=%(n)d
           LOT_%(M)s=%(l)d
 """) + """          while IFS= read -r ligne || [ -n "$ligne" ]; do
@@ -3064,6 +3077,9 @@ jobs:
             elif [ "$cle" = "a_blanc" ]; then
               [[ "$valeur" =~ ^(oui|non)$ ]] || { echo "::error::DEMANDE REFUSEE : a_blanc vaut oui ou non"; exit 1; }
               A_BLANC="$valeur"
+            elif [ "$cle" = "nom" ]; then
+              [[ "$valeur" =~ ^R[0-9]{4}S[0-9]{2}$ ]] && [ "$BRANCHE" = "main" ] || { echo "::error::DEMANDE REFUSEE : nom de la forme R2026S52, depuis main seulement"; exit 1; }
+              NOM="$valeur"
 """ + _relais_par_serie("""            elif [ "$cle" = "parts_%(m)s" ]; then
               [[ "$valeur" =~ ^[1-9][0-9]?$ ]] || { echo "::error::DEMANDE REFUSEE : parts_%(m)s de 1 a 99"; exit 1; }
               PARTS_%(M)s="$valeur"
@@ -3087,7 +3103,7 @@ jobs:
           fi
           if [ "$CIRCUIT" = "epreuve" ]; then
             for k in $vus; do
-              [[ " circuit epreuves pointe a_blanc " == *" $k "* ]] || { echo "::error::DEMANDE REFUSEE : le circuit epreuve ne prend que circuit, epreuves, pointe et a_blanc : $k"; exit 1; }
+              [[ " circuit epreuves pointe a_blanc nom " == *" $k "* ]] || { echo "::error::DEMANDE REFUSEE : le circuit epreuve ne prend que circuit, epreuves, pointe, nom et a_blanc : $k"; exit 1; }
             done
             [ -n "$EPREUVES" ] || { echo "::error::DEMANDE REFUSEE : la cle epreuves manque"; exit 1; }
             [ "$BRANCHE" = "main" ] || [ -n "$POINTE" ] || { echo "::error::DEMANDE REFUSEE : la cle pointe manque (obligatoire depuis une version en attente, A-811)"; exit 1; }
@@ -3145,7 +3161,7 @@ jobs:
             exit 0
           fi
           if [ "$CIRCUIT" = "epreuve" ]; then
-            gh workflow run "$FICHIER" --ref "$BRANCHE" -f "version=$BRANCHE" -f "pointe=$POINTE" -f "epreuves=$EPREUVES" -f "premiere_place=$PREMIERE" -f "nombre_de_places=$NOMBRE" || { echo "::error::le circuit des epreuves n'a pas pu etre lance"; exit 1; }
+            gh workflow run "$FICHIER" --ref "$BRANCHE" -f "version=$BRANCHE" -f "pointe=$POINTE" -f "epreuves=$EPREUVES" ${NOM:+-f "nom=$NOM"} -f "premiere_place=$PREMIERE" -f "nombre_de_places=$NOMBRE" || { echo "::error::le circuit des epreuves n'a pas pu etre lance"; exit 1; }
             echo "LANCE : $FICHIER sur $BRANCHE"
             exit 0
           fi
