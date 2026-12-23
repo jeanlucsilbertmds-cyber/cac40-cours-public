@@ -501,7 +501,8 @@ def cas_des_paquets(source, T):
     ⑤ SORTIE — UNE liste.
     [rend: 1]
     ⑥ TRAITEMENT — G9a : T.PLACES_DE_LA_MOULINETTE égale PLACES_LONGUES du fabricant de la source (chargé à part) et
-      vaut plus que les 8 d'avant. G9b : `envoyer` sur trois branches, 40 tranches → paquets de W, W et 40 − 2W (W la
+      vaut plus que les 8 d'avant. G9d (A-1619, 22-12-2026) : sans rien changer à T, 63 tranches (le cas réel de C-53)
+      partent en UNE demande sur UNE branche, dans l'ordre. G9b, paquets ramenés à W codes le temps du cas : `envoyer` sur trois branches, 40 tranches → paquets de W, W et 40 − 2W (W la
       largeur lue), chacun sur sa branche, dans l'ordre, code 0 ; sur deux branches, le troisième paquet revient sur la
       première. G9c : une fabrique de demande qui refuse au-delà de 5 codes → paquets de 5 au plus, aucun refus. Pour
       G9b et G9c, `famille`, LIVRER.constantes_du_fabricant, LIVRER.git et ENV.envoyer_une_branche sont remplacés le
@@ -519,7 +520,8 @@ def cas_des_paquets(source, T):
     W = T.PLACES_DE_LA_MOULINETTE
     r.append(("G9a largeur des paquets = PLACES_LONGUES du fabricant, lue et non écrite (A-1584)",
               W == F.PLACES_LONGUES and W > 8, "T %r, fabricant %r" % (W, F.PLACES_LONGUES)))
-    codes = ["FxT%d" % k for k in range(40)]
+    codes = ["MoulGenT%d" % k for k in range(63)]
+    taille = T.CODES_D_UN_PAQUET
     garde = (T.famille, T.LIVRER.constantes_du_fabricant, T.LIVRER.git, T.ENV.envoyer_une_branche)
     recus = []
 
@@ -547,6 +549,12 @@ def cas_des_paquets(source, T):
         T.ENV.envoyer_une_branche = faux_envoi
         return T.envoyer("/nulle/part", branches, "Fx", "toutes"), list(recus)
     try:
+        code, vus = jouer(["b1"], F.texte_de_la_demande)
+        r.append(("G9d 63 tranches → UNE demande, une préparation, une branche (A-1619)",
+                  code == 0 and vus == ["b1|" + ",".join(codes)] and len(T.paquets(codes)) == 1,
+                  "code %s, %d demande(s), %d paquet(s)" % (code, len(vus), len(T.paquets(codes)))))
+        codes[:] = ["FxT%d" % k for k in range(40)]
+        T.CODES_D_UN_PAQUET = W
         code, vus = jouer(["b1", "b2", "b3"], F.texte_de_la_demande)
         attendu = ["b1|" + ",".join(codes[:W]), "b2|" + ",".join(codes[W:2 * W]), "b3|" + ",".join(codes[2 * W:])]
         code2, vus2 = jouer(["b1", "b2"], F.texte_de_la_demande)
@@ -573,6 +581,7 @@ def cas_des_paquets(source, T):
         r.append(("G9 paquets", False, "%s : %s" % (type(e).__name__, e)))
     finally:
         T.famille, T.LIVRER.constantes_du_fabricant, T.LIVRER.git, T.ENV.envoyer_une_branche = garde
+        T.CODES_D_UN_PAQUET = taille
     return r
 
 
@@ -765,6 +774,9 @@ SABOTAGES = [
     # A-1584 (20-12-2026) : G9
     ("S20_largeur_ecrite", TRANSPORT, "PLACES_DE_LA_MOULINETTE = _FABRICANT_DES_PLACES.PLACES_LONGUES",
      "PLACES_DE_LA_MOULINETTE = 8"),
+    # A-1619 (22-12-2026) : G9d — des paquets de la largeur du réservoir refont quatre demandes
+    ("S24_paquets_de_la_largeur", TRANSPORT, "CODES_D_UN_PAQUET = _FABRICANT_DES_PLACES.TRANCHES_AU_PLUS",
+     "CODES_D_UN_PAQUET = _FABRICANT_DES_PLACES.PLACES_LONGUES"),
     ("S21_une_seule_branche", TRANSPORT, "    return [(branches[i % len(branches)], p) for i, p in enumerate(paquets_)]",
      "    return [(branches[0], p) for i, p in enumerate(paquets_)]"),
     ("S22_taille_ignoree", TRANSPORT, "        envois = repartir(paquets(voulus, tient=lambda p: _tient(k_fab, p)), branches)",

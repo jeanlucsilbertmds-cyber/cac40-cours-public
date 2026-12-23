@@ -1126,7 +1126,7 @@ def poser_les_branches_supplementaires(clone, branche, pointe, nombre):
     ② CONTEXTE D'APPEL — `jouer_sur_github`, à chaque tour, juste avant l'envoi.
     ③ ENTRÉE — `clone` : le clone privé ; `branche` : la branche de jeu ; `pointe` : son commit (40 caractères, relu
       au distant par `poser_la_branche_de_jeu`) ; `nombre` : le nombre de branches voulues (≥ 1 ; exemple : 63
-      tranches en paquets de 18 → 4).
+      tranches en une seule demande → 1, depuis A-1619, 22-12-2026 ; en paquets de 18 → 4 avant).
     ④ CONDITIONS D'ENTRÉE — `branche` est au distant à `pointe`.
     ⑤ SORTIE — UNE valeur : [branche, …-b2-tranches, …, …-b<nombre>-tranches].
     [rend: 1]

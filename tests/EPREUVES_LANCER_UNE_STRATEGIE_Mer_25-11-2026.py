@@ -722,7 +722,7 @@ def attendre_les_vivants(racine, branches, delai_s, pas_s, horloge=None):
         raise L.T.AttenteDepassee("ÉCHEC — attente dépassée : passages encore vivants (épreuve G10d)", [], ["7001"])
 L.T.attendre_les_vivants = attendre_les_vivants
 if a.get("places"):   # A-1584 (G11) : un réservoir étroit, pour que 7 tranches fassent plusieurs paquets
-    L.T.PLACES_DE_LA_MOULINETTE = a["places"]
+    L.T.PLACES_DE_LA_MOULINETTE = L.T.CODES_D_UN_PAQUET = a["places"]
 if a.get("cout"):
     L.E.COUT_DE_REFERENCE_D_UNE_VERSION = a["cout"]
 if a.get("elargir"):
@@ -1311,7 +1311,7 @@ def les_cas_github(prog, travail):
                       res.get("code"), e.get("statut"), envois, res.get("receptions"), ordre, res.get("vivants"),
                       msg[:160], (res.get("plantage", "") + res.get("exception", ""))[-200:])))
     # G11 — A-1584 (BACKLOG, 20-12-2026) : une branche de jeu PAR PAQUET, au même commit. Réservoir réduit à 3 places
-    # (le pilote change T.PLACES_DE_LA_MOULINETTE) : 7 tranches → 3 paquets → la branche de jeu et « -b2- », « -b3- »,
+    # et paquets de 3 (le pilote change T.PLACES_DE_LA_MOULINETTE et, depuis A-1619, T.CODES_D_UN_PAQUET) : 7 tranches → 3 paquets → la branche de jeu et « -b2- », « -b3- »,
     # toutes au distant à la même pointe ; l'état les nomme, et liste les deux supplémentaires « en trop » une fois
     # tout reçu. G11x : une « -b2- » déjà là à une autre pointe → refus, rien n'est envoyé ni écrasé. G11r : reprise,
     # les passages vivants sont relevés sur les TROIS branches.
