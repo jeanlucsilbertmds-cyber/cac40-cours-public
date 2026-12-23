@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=Sequenceur,Lanceur,CarnetResultats,ExamenFinal,RegistreEssais,J1prepAuto,ContratSabot,CircuitPublic
+pointe=dbbe5d25cd6f42baf638367735f5c13fda77b212
