@@ -1493,10 +1493,36 @@ SERIES_MEME_DEPOT = """      - name: Le depot prive est-il celui de la preparati
           [ "$(git rev-parse HEAD)" = "$SHA" ] || { echo "::error::LE COMMIT CLONE N EST PAS CELUI DE LA PREPARATION"; exit 1; }
 """
 
+# LE PASSAGE COMPLET DU WEEK-END (décision de Jean-Luc du 23-12-2026 à 14h09, « je suis OK pour A1 » : les tests de nuit
+# de 40 minutes ou plus qui ont déjà leur code d'épreuve longue sortent de la certification de la semaine ; passage
+# complet chaque week-end). Jusqu'au 23-12-2026, le réveil « 1-5 » ne partait NI le samedi NI le dimanche : il est passé à
+# « 1-6 », et le départ du samedi à 21h UTC est le passage complet, joué du samedi soir au dimanche matin — la Bourse est
+# fermée et le circuit du soir ne tourne pas (raison donnée dans A-1370). UN SEUL réveil, sur une seule ligne :
+# programmes/MESSAGE_DU_SOIR.py lit cette ligne et refuse deux réveils.
+# LE MODE EST DÉCIDÉ UNE FOIS, par le job « preparer », et passé à chaque tranche : décidé par chaque tranche à sa propre
+# horloge, il pourrait changer à minuit entre deux tranches. Le jour lu est celui d'il y a 21 heures (l'heure du réveil) :
+# un départ du vendredi que GitHub retarde au samedi matin reste un passage de semaine, et un départ du samedi retardé
+# au dimanche reste complet. L'entrée « complet » (« oui ») du bouton permet de rejouer un passage complet manqué un autre
+# jour ; elle n'admet que oui, Oui, OUI, non, Non, NON (I3 du relecteur neuf du 23-12-2026 : « Oui » était pris pour non).
+# UNE RELANCE ENTIÈRE (« Re-run all jobs », GITHUB_RUN_ATTEMPT > 1) EST TOUJOURS COMPLÈTE : elle ne sait plus de quel jour
+# elle est, et un complet du samedi relancé le lundi devenait un passage de semaine ; jouer trop vaut mieux que trop peu.
+# LE SAMEDI, à partir de 21h UTC et pendant environ trois heures : ALIMENTER_GITHUB n'envoie rien, et
+# CONTROLER_AVANT_D_INSTALLER refuse une installation autour de 21h UTC, comme les soirs de semaine.
+# Le relais (demande_de_serie.yml) ne passe pas l'entrée : par lui, le mode est celui du jour. Le même job note l'instant
+# avant lequel un résultat d'épreuve longue compte (« --resultats-avant= ») : les tranches démarrent à des heures
+# différentes et doivent décider le même report.
+JOUR_DU_PASSAGE_COMPLET = 6      # le samedi, au sens de « date +%u » (1 lundi … 7 dimanche) et de cron
+ENTREE_COMPLET = """      complet:
+        description: "oui : passage complet, meme en semaine ; non : complet le samedi soir seulement ; toute autre valeur est refusee"
+        required: false
+        type: string
+        default: "non"
+"""
+
 CERTIFICATION = """# CERTIFIER LA VERSION — FICHIER FABRIQUÉ, NE PAS ÉCRIRE À LA MAIN.
 # Fabriqué par programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py (décision de Jean-Luc du 12-10-2026 à
-# 16h46, ordre confirmé le 15-10-2026 à 08h36). La certification rejoue toutes les épreuves et
-# dit si la version du dépôt privé est certifiée. Elle n'exécute QUE le code de ce dépôt public :
+# 16h46, ordre confirmé le 15-10-2026 à 08h36). La certification rejoue les épreuves
+# (en semaine, sans les plus longues : voir plus bas) et dit si la version du dépôt privé est certifiée. Elle n'exécute QUE le code de ce dépôt public :
 # le pas « poser le code public » refuse de continuer si un seul fichier de programmes/ ou de
 # tests/ diffère du dépôt privé ou n'existe que d'un côté. Les données des épreuves sont lues au
 # dépôt privé, jamais publiées. Chaque pas passe par programmes/ETAPE_MUETTE.py : le journal
@@ -1511,15 +1537,19 @@ CERTIFICATION = """# CERTIFIER LA VERSION — FICHIER FABRIQUÉ, NE PAS ÉCRIRE 
 # finale (05h04), qui clonait le privé à sa pointe alors que le public restait figé au déclenchement.
 # La tâche finale lit ensuite les certificats partiels à la pointe de main, où les tranches les ont
 # poussés ; le code qu'elle exécute reste celui du commit noté.
+# Depuis le 23-12-2026 (décision de Jean-Luc à 14h09) : du lundi au vendredi, les épreuves de 40 minutes
+# ou plus que leur propre code d'épreuve longue juge ne sont pas jouées (« --en-semaine ») ; le passage du
+# samedi soir les joue aussi. Même lui laisse dehors les séries « series_hors_de_la_nuit » (relevé vérifié) et les
+# familles « remplace_le_saboter_de_la_nuit ». Le titre d'un job « certifier » dit le mode. Le job « preparer » décide le mode une fois, pour toutes les tranches.
 name: Certifier la version
-run-name: "Certifier la version places 1+%(nombre)d"
+run-name: "Certifier la version${{ inputs.complet && format(', complet demande : {0},', inputs.complet) || ', mode du jour,' }} places 1+%(nombre)d"
 on:
   workflow_dispatch:
     inputs:
-%(entrees_places)s  # 21h00 en heure universelle : 23h00 à Paris l'été, 22h00 l'hiver, après le circuit du soir
+%(entree_complet)s%(entrees_places)s  # 21h00 en heure universelle : 23h00 à Paris l'été, 22h00 l'hiver, après le circuit du soir
   # (dont des épreuves lisent les données). GitHub peut retarder un réveil de plusieurs heures.
   schedule:
-    - cron: "0 21 * * 1-5"
+    - cron: "0 21 * * 1-6"
 concurrency:
   group: %(groupe)s
   cancel-in-progress: false
@@ -1532,6 +1562,8 @@ jobs:
     runs-on: ubuntu-latest
 %(place_du_passage)s    outputs:
       sha: ${{ steps.noter.outputs.sha }}
+      mode: ${{ steps.mode.outputs.mode }}
+      nom_du_mode: ${{ steps.mode.outputs.nom }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -1544,8 +1576,24 @@ jobs:
         shell: bash
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Noter le mode du passage
+        id: mode
+        shell: bash
+        env:
+          COMPLET: ${{ inputs.complet }}
+        run: |
+          JOUR="$(date -u -d '21 hours ago' +%%u)"
+          case "$COMPLET" in
+            oui|Oui|OUI) VOULU=oui ;;
+            non|Non|NON|"") VOULU=non ;;
+            *) echo "::error::entree complet refusee : oui ou non"; exit 1 ;;
+          esac
+          if [ "$JOUR" = "%(jour_complet)d" ] || [ "$VOULU" = "oui" ] || [ "${GITHUB_RUN_ATTEMPT:-1}" != "1" ]; then MODE=""; NOM="complet"; else MODE="--en-semaine"; NOM="semaine"; fi
+          echo "nom=$NOM" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE --resultats-avant=$(date -u +%%s)" >> "$GITHUB_OUTPUT"
   certifier:
     needs: preparer
+    name: certifier ${{ matrix.tranche }} (${{ needs.preparer.outputs.nom_du_mode }})
     runs-on: ubuntu-latest
     # la tranche k prend la place k du réservoir (étape FILE-2) ; une tranche au-delà de PLACES_LONGUES prend la place 1
 %(place_de_la_tranche)s    # 330 minutes PAR TRANCHE : GitHub coupe toute tâche à 6 heures ; chaque tranche a les siennes.
@@ -1563,7 +1611,7 @@ jobs:
         continue-on-error: true
         run: |
           %(preuve)s
-          python3 -B programmes/CERTIFIER_LA_VERSION.py "$GITHUB_WORKSPACE" --tranche ${{ matrix.tranche }}/%(nombre)d
+          python3 -B programmes/CERTIFIER_LA_VERSION.py "$GITHUB_WORKSPACE" --tranche ${{ matrix.tranche }}/%(nombre)d ${{ needs.preparer.outputs.mode }}
 %(deposer_tranche)s%(verdict)s  reunir:
     # LA TÂCHE FINALE : après toutes les tranches, MÊME si l'une a échoué, a été coupée ou annulée.
     # la liste « à tirets », comme la matrice : le sous-ensemble YAML lu par ce fabricant refuse « [ … ] »
@@ -1592,7 +1640,7 @@ jobs:
     # avant, pour la poussée de `pas_de_depot`
     "prive": DEPOT_PRIVE, "meme_depot": SERIES_MEME_DEPOT,
     "groupe": GROUPE_DE_LA_CERTIFICATION, "en_meme_temps": PARTS_EN_MEME_TEMPS,
-    "entrees_places": ENTREES_DES_PLACES,
+    "entrees_places": ENTREES_DES_PLACES, "entree_complet": ENTREE_COMPLET, "jour_complet": JOUR_DU_PASSAGE_COMPLET,
     "place_du_passage": groupe_de_place("inputs.premiere_place"), "place_de_la_tranche": groupe_de_place("matrix.tranche"),
     "depart": depart_pour(os.path.basename(CIRCUIT_CERTIFICATION), "de certification",
                           ref="${{ needs.preparer.outputs.sha }}", jeton_garde=True),

@@ -10,13 +10,18 @@
   disparue, une ligne, un embranchement ou une fonction qui deviennent non examinés : la
   version n'est pas certifiée.
 ② CONTEXTE D'APPEL — `.github/workflows/certifier.yml`, à chaque dépôt sur la version
-  officielle et sur une version en attente, et chaque soir de bourse. Le Chat le lance
+  officielle et sur une version en attente (arrêté depuis le 11-10-2026, quota du privé épuisé). Le Chat le lance
   aussi avant de fusionner une version en attente. À la main :
   python3 programmes/CERTIFIER_LA_VERSION.py <racine du dépôt>
   [--ecrire-la-reference [--accord "<décision de Jean-Luc, datée>"]].
   LA NUIT, DEPUIS LE 30-10-2026, EN TRANCHES (décision de Jean-Luc du 30-10-2026 à 19h02) : le circuit public
   `.github/workflows/certifier_la_version.yml` lance « --tranche i/n » sur n machines en même temps, puis
   « --reunir n » dans une tâche finale qui réunit leurs certificats partiels (voir `main`, ⑥).
+  Il part du lundi au samedi à 21h UTC. DU LUNDI AU VENDREDI, DEPUIS LE 23-12-2026 (décision de Jean-Luc à 14h09) :
+  « --en-semaine » ne joue pas les lancements de 40 minutes ou plus que leur code d'épreuve longue juge
+  (SEUIL_DU_REPORT). LE SAMEDI, le passage complet les joue aussi. Même lui ne joue pas ce qui est sorti de la nuit par
+  d'autres décisions : les séries de « series_hors_de_la_nuit » (leur relevé est vérifié, quelques essais refaits) et les
+  familles qui portent « remplace_le_saboter_de_la_nuit » (A-1362).
 ③ ENTRÉE — `sys.argv[1]` : la racine d'un clone du dépôt. `--ecrire-la-reference` : écrire
   la référence à partir de la mesure de ce passage. `--accord "…"` : la décision de
   Jean-Luc qui autorise une référence moins bonne que l'actuelle, recopiée dedans.
@@ -1173,6 +1178,422 @@ def saboter_hors_de_la_nuit(table):
     return rendu
 
 
+# LE PASSAGE DE SEMAINE ET LE PASSAGE COMPLET (décision de Jean-Luc du 23-12-2026 à 14h09, « je suis OK pour A1 » : les
+# tests de nuit de 40 minutes ou plus qui ont DÉJÀ leur propre code d'épreuve longue sortent de la certification de la
+# semaine ; un passage complet chaque week-end ; le radar alerte s'il n'a pas eu lieu ou a échoué. Elle construit, sous
+# une autre forme, A-1370 du 10-12-2026). Mesuré le 23-12-2026 : 10 169 s prévues par tranche pour 6 600 s permises.
+# La sortie se décide par une PROPRIÉTÉ (durée relevée, code d'épreuve longue, code qui sait tourner), jamais par une
+# liste de noms.
+# QUI JUGE UN LANCEMENT REPORTÉ (superviseur R-759 du 23-12-2026, « RUSTINE, À REPRENDRE » sur la première version) : SON
+# CODE PROPRE, joué chaque week-end sur GitHub sans la mesure de couverture (demande envoyée par
+# programmes/ALIMENTER_GITHUB.py, jugée par programmes/JUGER_LES_REPORTES.py). Le passage complet le rejoue sous la mesure,
+# jusqu'à cinq fois plus lente (CircuitPublic : 5 864 s sous son code propre) : il y est souvent coupé. Sa coupure (code
+# 124) y est DITE, elle n'est pas un rouge ; allonger son délai dépasserait la limite d'une machine (19 800 s).
+# UN ROUGE NE SORT PAS DE LA SEMAINE (B1 du relecteur neuf du 23-12-2026) : une épreuve qui se casse en dépassant son délai
+# (code 124, 4 500 s) franchit par là même le seuil ; reportée, elle rendait le certificat vert sans réparation. La
+# dernière nuit compte donc : vraie panne (ni 0 ni 124) → elle reste en semaine jusqu'à une nuit verte ; coupure (124) →
+# elle n'est reportée que si son code propre a rendu un vert PLUS RÉCENT que cette nuit.
+# LA DURÉE RETENUE est celle de `durees_relevees`, la plus longue des trois derniers passages, et non celle du dernier
+# (F1 du même relecteur : cinq lancements sont passés sous 2 400 s la nuit du 23-12-2026) : ces cinq-là reviendraient en
+# semaine, et la charge par tranche, que `repartir` prévoit sur cette même plus longue durée, dépasserait 6 600 s. Le prix :
+# une seule nuit lente reporte un lancement pour trois passages joués ; il garde un juge, son code propre.
+# LA LIMITE, à savoir : un défaut qui touche un lancement reporté peut attendre jusqu'à 8 jours avant d'être vu. Le point ③
+# d'A-1370 (l'installeur exige ces épreuves quand l'installation touche leur code) N'EST PAS CONSTRUIT au 23-12-2026.
+SEUIL_DU_REPORT = 2400            # secondes : 40 minutes ; à ce seuil ou au-delà, un lancement couvert est reporté
+AGE_MAX_D_UN_RESULTAT = 8         # jours : au-delà, le résultat du code propre d'un reporté est trop vieux
+REVEIL_DU_COMPLET = (5, 21)       # samedi (date.weekday), 21h UTC : le réveil du circuit public (JOUR_DU_PASSAGE_COMPLET)
+DELAI_DU_COMPLET = 24             # heures : un départ retardé par GitHub, joué et réuni, a fini dans ce délai
+COMPLET, SEMAINE, INCONNU = "COMPLET", "DE SEMAINE", "DE MODE INCONNU"   # le mode d'un passage, tel qu'il est écrit
+OPTION_DE_SEMAINE = "--en-semaine"   # posée par le circuit public ; sans elle, le passage est complet
+OPTION_DES_RESULTATS = "--resultats-avant="   # secondes Unix : les résultats rendus après cet instant ne comptent pas
+MARGE_DES_RESULTATS = 3600       # secondes : un résultat commité juste avant l'instant peut n'être poussé qu'après lui
+TRANCHE_D_UNE_FAMILLE = ["--tranche", "{k}", "{n}"]   # la façon dont une famille d'épreuves longues se coupe en tranches
+JOURNAL_DE_LA_REUNION = r"^circuit_(\d+)_(\d+)_reunir\.log$"   # nom écrit par programmes/ETAPE_MUETTE.py
+
+
+def voisin(nom):
+    """Charge un programme rangé à côté de celui-ci et rend son module.
+
+    ① RÔLE — Lire une constante ou une lecture là où elle est écrite, sans la recopier (R-708).
+    ② CONTEXTE D'APPEL — `lancements_des_epreuves_longues` (le fabricant, pour la forme d'une tranche) ;
+      `derniers_resultats_propres` (la lecture unique des résultats).
+    ③ ENTRÉE — `nom` : le nom du fichier.
+    ④ CONDITIONS D'ENTRÉE — Le fichier existe à côté de celui-ci ; sinon l'erreur remonte.
+    ⑤ SORTIE — UNE valeur : le module.
+      [rend: 1]
+    ⑥ TRAITEMENT — importlib, depuis le chemin du fichier.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Chargé seulement quand il sert : le certificateur est copié seul par plusieurs épreuves.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Exécute le haut du module.
+    ⑪ TERMINAISON — Rend la main, ou lève.
+      [sort: non]
+    """
+    sp = importlib.util.spec_from_file_location("voisin_" + nom[:-3], os.path.join(os.path.dirname(os.path.abspath(__file__)), nom))
+    m = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(m)
+    return m
+
+
+def lancements_des_epreuves_longues(table):
+    """Rend les lancements qu'un code d'épreuve longue sait jouer hors de la nuit, avec leurs codes.
+
+    ① RÔLE — Dire quels lancements ont déjà leur propre code d'épreuve longue sur GitHub.
+    ② CONTEXTE D'APPEL — `candidats_au_report`, une fois.
+    ③ ENTRÉE — `table` : tests/LANCEMENT_DES_EPREUVES.json lu.
+    ④ CONDITIONS D'ENTRÉE — « epreuves_longues » est facultative ; chaque entrée porte « chemin » et « arguments » (une
+      liste) ; sinon ValueError.
+    ⑤ SORTIE — UNE valeur : {(chemin, arguments en tuple, « {copie} » compris) : la liste des codes à jouer pour le
+      couvrir}. Une épreuve simple : son code ; une famille : ses codes de tranche, tous (« LivrerSabotsT0 »…).
+      [rend: 1]
+    ⑥ TRAITEMENT — pour chaque entrée, ses arguments tels quels ; pour une famille (« tranches »), ses arguments sans la
+      suite TRANCHE_D_UNE_FAMILLE : toutes ses tranches ensemble jouent le lancement ainsi obtenu. Une famille coupée
+      autrement garde « {k} » dans ses arguments et ne ressemble donc à aucun lancement de la nuit. Si deux entrées
+      couvrent le même lancement, la première de la table vaut.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision du 23-12-2026 (commentaire de SEUIL_DU_REPORT) : « qui ont déjà leur propre code ». Une famille
+      qui déclare REMPLACE_LE_SABOTER est hors de ce mécanisme : `lister_les_epreuves` ne liste plus son lancement, ni
+      en semaine ni au passage complet (A-1362).
+    ⑨ CE QUI CLOCHE — Les morceaux (« --morceau=i/N ») d'une épreuve n'ont pas de code à eux : ils ne sont pas reportés,
+      même quand le lancement entier a le sien. Que les tranches d'une famille couvrent tout n'est pas vérifié ici.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    entrees = table.get("epreuves_longues") or {}
+    if not isinstance(entrees, dict):
+        raise ValueError("« epreuves_longues » n'est pas une table code → épreuve")
+    rendu, forme = {}, None
+    for code, e in entrees.items():
+        arguments = e.get("arguments") if isinstance(e, dict) else None
+        if not isinstance(arguments, list) or not isinstance(e.get("chemin"), str):
+            raise ValueError(f"épreuve longue {code} : chemin ou arguments illisibles")
+        n, codes = len(TRANCHE_D_UNE_FAMILLE), [code]
+        if "tranches" in e:
+            forme = forme or voisin("FABRIQUER_LE_CIRCUIT_PUBLIC.py").FORME_D_UNE_TRANCHE
+            codes = [forme % (code, k) for k in range(e["tranches"])]
+            for i in range(len(arguments) - n + 1):
+                if arguments[i:i + n] == TRANCHE_D_UNE_FAMILLE:
+                    arguments = arguments[:i] + arguments[i + n:]
+                    break
+        rendu.setdefault((e["chemin"], tuple(arguments)), codes)
+    return rendu
+
+
+def candidats_au_report(lancements, durees, table):
+    """Rend les lancements assez longs qui ont leur code propre, avec ses codes : les deux premières conditions du report.
+
+    ① RÔLE — Dire quels codes propres il faut lire pour décider du report.
+    ② CONTEXTE D'APPEL — `a_reporter_au_passage_complet` ; `main`, en mode tranche ; programmes/JUGER_LES_REPORTES.py ;
+      tests/EPREUVES_DE_LA_NUIT_DECOUPEE_Ven_30-10-2026.py.
+    ③ ENTRÉE — Les trois premières entrées de `a_reporter_au_passage_complet`.
+    ④ CONDITIONS D'ENTRÉE — Celles de `lancements_des_epreuves_longues`.
+    ⑤ SORTIE — UNE valeur : {clé du lancement : liste de codes}.
+      [rend: 1]
+    ⑥ TRAITEMENT — durée relevée connue et d'au moins SEUIL_DU_REPORT ; chemin et arguments d'une épreuve longue.
+    ⑦ UNITÉ — Des secondes.
+    ⑧ POURQUOI — Lire les résultats de tous les codes de la table à chaque tranche lancerait git des centaines de fois.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    couverts = lancements_des_epreuves_longues(table)
+    return {cle_de(l[0], l[2]): couverts[(l[0], tuple(l[2]))] for l in lancements
+            if durees.get(cle_de(l[0], l[2]), 0) >= SEUIL_DU_REPORT and (l[0], tuple(l[2])) in couverts}
+
+
+def instant_de_paris(texte, forme):
+    """Rend l'instant Unix d'une date écrite à l'heure de Paris, ou None si elle ne se lit pas.
+
+    ① RÔLE — Comparer une heure de journal et une heure de résultat. ② CONTEXTE D'APPEL — `derniere_nuit`,
+    `derniers_resultats_propres`. ③ ENTRÉE — `texte` · `forme` : celle de strptime. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un entier, ou None. [rend: 1] ⑥ TRAITEMENT — strptime, fuseau Europe/Paris. ⑦ UNITÉ — Des
+    secondes Unix. ⑧ POURQUOI — Les deux sources écrivent l'heure de Paris. ⑨ CE QUI CLOCHE — L'heure doublée du passage à
+    l'heure d'hiver se lit comme la première. ⑩ EFFET — — ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    try:
+        return int(datetime.strptime(texte or "", forme).replace(tzinfo=ZoneInfo("Europe/Paris")).timestamp())
+    except (TypeError, ValueError):
+        return None
+
+
+def derniere_nuit(racine, passage_exclu=""):
+    """Rend, pour chaque lancement, le code de sa dernière nuit jouée et l'instant où cette nuit a fini de jouer.
+
+    ① RÔLE — Savoir si un lancement était rouge la dernière fois que la certification l'a joué (B1 du 23-12-2026).
+    ② CONTEXTE D'APPEL — `main`, en mode tranche ; programmes/JUGER_LES_REPORTES.py ; l'épreuve de la nuit découpée.
+    ③ ENTRÉE — Comme `durees_relevees`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {clé : [code, instant ou None]} ; vide sans journal.
+      [rend: 1]
+    ⑥ TRAITEMENT — par journal de certification : ses lignes (`LIGNE_DU_JOURNAL`), et la fin du jeu = l'heure de l'étape
+      « certifier » plus la somme de toutes les durées du journal ; par clé, le passage puis la tentative de plus grand numéro.
+    ⑦ UNITÉ — Des secondes Unix.
+    ⑧ POURQUOI — Commentaire de SEUIL_DU_REPORT, « UN ROUGE NE SORT PAS DE LA SEMAINE ». La fin de TOUTE la tranche, et non
+      du seul lancement : en cas de doute, le rouge est tenu pour plus récent.
+    ⑨ CE QUI CLOCHE — Les durées publiées (sans journal) ne portent aucun code : ce qui n'a pas de journal n'a pas de nuit,
+      et n'est pas reporté.
+    ⑩ EFFET — Lit les journaux.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import re
+    dossier, rendu = os.path.join(racine, JOURNAUX), {}
+    for f in (os.listdir(dossier) if os.path.isdir(dossier) else []):
+        m = re.match(JOURNAL_DE_CERTIFICATION, f)
+        if m is None or passage_exclu and m.group(1) == passage_exclu:
+            continue
+        t = open(os.path.join(dossier, f), encoding="utf-8", errors="replace").read()
+        lignes = [(l.group(1).strip(), int(l.group(2)), int(l.group(3))) for l in re.finditer(LIGNE_ET_CODE, t, re.M)]
+        depart = re.search(r"^===== étape certifier — (\d\d-\d\d-\d{4} \d\dh\d\d:\d\d) \(Paris\)", t, re.M)
+        depart = instant_de_paris(depart.group(1), "%d-%m-%Y %Hh%M:%S") if depart else None
+        fin = depart + sum(d for _, _, d in lignes) if depart is not None else None
+        rang = (int(m.group(1)), int(f.split("_")[2]))
+        for cle, code, _ in lignes:
+            if cle not in rendu or rang > rendu[cle][0]:
+                rendu[cle] = (rang, [code, fin])
+    return {cle: v for cle, (_, v) in rendu.items()}
+
+
+def derniers_resultats_propres(racine, codes, avant, table):
+    """Rend, pour chaque code d'épreuve longue, son dernier résultat rendu au dépôt.
+
+    ① RÔLE — La troisième condition du report : le code propre sait-il tourner sur GitHub ?
+    ② CONTEXTE D'APPEL — `main`, en mode tranche ; programmes/JUGER_LES_REPORTES.py ;
+      tests/EPREUVES_DE_LA_NUIT_DECOUPEE_Ven_30-10-2026.py.
+    ③ ENTRÉE — `racine` : un clone dont les branches de résultats sont récupérées · `codes` · `avant` : secondes Unix ·
+      `table` : tests/LANCEMENT_DES_EPREUVES.json lu, pour la tolérance du code 1.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {code : [code de sortie (entier), instant de fin ou None, vert ?]}, ou None à la place de la
+      liste si aucun résultat ou si le dernier est illisible. « vert » : code 0, ou 1 admis comme à l'installation.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la date de chaque branche de résultat (git for-each-ref) · ② par code, la lecture unique
+      (RESULTATS_DES_EPREUVES_LONGUES.resultats_d_une_epreuve, R-708), sans les branches commitées après `avant` ·
+      ③ le passage de plus grand numéro fait foi, même illisible · ④ un code 1 : INSTALLER.code_1_tolere le juge, chargé
+      seulement dans ce cas.
+    ⑦ UNITÉ — Des secondes Unix.
+    ⑧ POURQUOI — Cas réel : Comblement refuse de démarrer sur ses derniers passages (code 2 le 06-12-2026, passage
+      47627208260, « clone superficiel ? ») ; reporté, il n'aurait plus aucun juge. `avant` : les tranches d'une même nuit
+      démarrent à des heures différentes ; sans instant commun, un résultat arrivé entre deux ferait deux répartitions.
+    ⑨ CE QUI CLOCHE — Un clone sans branches de résultats (superficiel, ou sans .git) rend None partout : rien n'est
+      reporté, la nuit est plus longue, jamais moins contrôlée. Une branche déposée sans RESULTAT.json (passage refusé ou
+      annulé) compte comme illisible et suffit à faire revenir le lancement en semaine jusqu'au résultat suivant. Le
+      clone de la certification (actions/checkout, « fetch-depth: 0 ») récupère toutes les branches d'après sa
+      documentation : THÉORIQUE jusqu'au premier passage réel.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; chaque appel à git est borné à 120 s.
+      [sort: non]
+    """
+    if not codes:
+        return dict()
+
+    def git(depot, *arguments):
+        """Lance git en lecture et rend le résultat.
+
+        ① RÔLE — Le lanceur que la lecture unique attend. ② CONTEXTE D'APPEL — `derniers_resultats_propres`.
+        ③ ENTRÉE — `depot` · `arguments`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : returncode, stdout.
+          [rend: 1]
+        ⑥ TRAITEMENT — subprocess. ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lance un processus.
+        ⑪ TERMINAISON — Bornée à 120 s.
+          [sort: non]
+        """
+        return subprocess.run(["git", "-C", depot] + list(arguments), capture_output=True, text=True, timeout=120)
+    RL = voisin("RESULTATS_DES_EPREUVES_LONGUES.py")
+    dates = {}
+    for ligne in git(racine, "for-each-ref", "--format=%(refname) %(committerdate:unix)", RL.BRANCHES_DES_RESULTATS).stdout.splitlines():
+        ref, date = ligne.rsplit(" ", 1)
+        dates[ref] = int(date)
+    rendu = {}
+    for code in codes:
+        lus = [(p, res) for p, res in RL.resultats_d_une_epreuve(racine, code, git)
+               if dates.get(f"{RL.BRANCHES_DES_RESULTATS}{p}/{code}", avant + 1) <= avant]
+        passage, res = lus[-1] if lus else (0, None)
+        sortie = (res or {}).get("code_de_sortie")
+        if type(sortie) is not int:
+            rendu[code] = None
+            continue
+        vert = sortie == 0
+        if sortie == 1:
+            ici = os.path.dirname(os.path.abspath(__file__))
+            if ici not in sys.path:
+                sys.path.insert(0, ici)
+            I, longues = voisin("INSTALLER.py"), table.get("epreuves_longues") or {}
+            forme = {"forme_de_tranche": voisin("FABRIQUER_LE_CIRCUIT_PUBLIC.py").FORME_D_UNE_TRANCHE}
+            vert = I.code_1_tolere(racine, dict(I.entrees_des_tranches(longues, forme), **longues).get(code), code, passage, res)
+        rendu[code] = [sortie, instant_de_paris(res.get("fin"), "%Y-%m-%d %H:%M:%S"), vert]
+    return rendu
+
+
+def a_reporter_au_passage_complet(lancements, durees, table, sorties, nuits):
+    """Rend les lancements que le passage de semaine ne joue pas, avec leur durée relevée.
+
+    ① RÔLE — La seule règle de sortie de la certification de la semaine.
+    ② CONTEXTE D'APPEL — `main`, en mode tranche, sur les durées relevées ; `reunir_les_tranches`, sur les durées, les
+      résultats et les nuits notés par les tranches ; programmes/JUGER_LES_REPORTES.py ; tests/EPREUVES_DE_LA_NUIT_DECOUPEE_Ven_30-10-2026.py et
+      tests/EPREUVES_DU_PASSAGE_COMPLET_Mer_23-12-2026.py.
+    ③ ENTRÉE — `lancements` : de `lister_les_epreuves` · `durees` : {clé : secondes} · `table` :
+      tests/LANCEMENT_DES_EPREUVES.json lu · `sorties` : de `derniers_resultats_propres` ·
+      `nuits` : de `derniere_nuit`.
+    ④ CONDITIONS D'ENTRÉE — Celles de `lancements_des_epreuves_longues`.
+    ⑤ SORTIE — UNE valeur : {clé du lancement (`cle_de`) : sa durée relevée}.
+      [rend: 1]
+    ⑥ TRAITEMENT — garder un lancement si sa durée relevée est connue ET vaut au moins SEUIL_DU_REPORT ET si son chemin et
+      ses arguments sont ceux d'une épreuve longue ET si le dernier résultat de CHACUN de ses codes propres est lisible et
+      autre chose que 2 (« l'épreuve n'a pas pu tourner ») ET si sa dernière nuit le permet : verte ; ou coupée (124), quand
+      chacun de ses codes propres est vert et plus récent qu'elle. Toute autre dernière nuit, ou aucune, le garde en semaine.
+    ⑦ UNITÉ — Des secondes.
+    ⑧ POURQUOI — Commentaire de SEUIL_DU_REPORT. Une durée inconnue n'autorise pas la sortie : un lancement jamais joué
+      doit l'être une fois. Un lancement reporté garde sa durée : `durees_relevees` lit les derniers passages QUI L'ONT
+      JOUÉ, pas les derniers passages ; il ne revient donc pas en semaine par oubli.
+    ⑨ CE QUI CLOCHE — La durée est la plus longue des trois derniers passages : une seule nuit lente reporte un lancement
+      pour trois passages complets. Un lancement qui tombe vite à trois passages complets de suite revient en semaine.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    rendu = {}
+    for cle, codes in candidats_au_report(lancements, durees, table).items():
+        propres = [sorties.get(c) for c in codes]
+        code, instant = nuits.get(cle) or (None, None)
+        if not all(p and p[0] != 2 for p in propres):
+            continue
+        if code == 0 or (code == 124 and instant is not None and all(p[2] and p[1] is not None and p[1] > instant for p in propres)):
+            rendu[cle] = durees[cle]
+    return rendu
+
+
+def ligne_du_passage(mode, instant, code, total, rouges, coupes):
+    """Rend la ligne que la réunion écrit à son journal, et que `passages_complets` relit.
+
+    ① RÔLE — Écrire une fois la forme de cette ligne (R-708 : deux rédactions d'une même chose divergent toujours).
+    ② CONTEXTE D'APPEL — `main`, en mode réunion, une fois.
+    ③ ENTRÉE — `mode` : COMPLET, SEMAINE ou INCONNU · `instant` : l'heure de Paris · `code` : celui de la certification ·
+      `total` : le nombre de lancements que la semaine ne joue pas · `rouges` : combien d'entre eux sont rouges,
+      coupures exceptées · `coupes` : combien ont été coupés sous la mesure (code 124).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la ligne, sans fin de ligne.
+      [rend: 1]
+    ⑥ TRAITEMENT — composer.
+    ⑦ UNITÉ — Des lancements.
+    ⑧ POURQUOI — Le certificat est réécrit chaque nuit : le résultat du passage complet y vivrait un jour. Le journal de la
+      tâche finale, lui, reste au dépôt privé : le radar le relit toute la semaine.
+    ⑨ CE QUI CLOCHE — En semaine, `rouges` et `coupes` valent 0 : ces lancements ne sont pas joués.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return (f"PASSAGE {mode} — {instant:%Y-%m-%d %Hh%M} (Paris) · code {code} · {total} lancement(s) non joué(s) en semaine, "
+            f"dont {rouges} rouge(s) et {coupes} coupé(s) sous la mesure ici")
+
+
+# LES ROUGES À NOMMER au passage complet, un par ligne, sous la ligne du passage : un reporté rouge autrement que par une
+# coupure, et un lancement qui FRANCHIT le seuil à ce passage en y rougissant (B1 du 23-12-2026, « même trou le samedi » :
+# plus court la veille, il ne serait sinon qu'un recul parmi des centaines).
+ROUGE_A_NOMMER = "ROUGE À NOMMER : "
+
+
+LIGNE_DU_PASSAGE = (r"^PASSAGE (.+?) — (\d{4}-\d\d-\d\d \d\dh\d\d) \(Paris\) · code (\d) · "
+                    r"(\d+) lancement\(s\) non joué\(s\) en semaine, dont (\d+) rouge\(s\) et (\d+) coupé\(s\) sous la mesure ici$")
+
+
+def passages_complets(racine):
+    """Rend les passages complets de la certification, et ceux de mode inconnu, lus aux journaux de la tâche finale.
+
+    ① RÔLE — Retrouver le résultat du week-end pendant toute la semaine.
+    ② CONTEXTE D'APPEL — `juger_le_passage_complet`, une fois.
+    ③ ENTRÉE — `racine` : le dépôt.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des passages complets et de mode inconnu, du plus ancien au plus récent, chacun
+      {quand, mode, code, total, coupes, nommes : les textes des lignes ROUGE_A_NOMMER du même journal}.
+      [rend: 1]
+    ⑥ TRAITEMENT — lire chaque fichier de `JOURNAUX` nommé comme JOURNAL_DE_LA_REUNION ; garder les lignes de mode COMPLET
+      ou INCONNU ; trier (à égalité de minute : le passage, puis la tentative).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — `ligne_du_passage`, ⑧.
+    ⑨ CE QUI CLOCHE — Les passages d'avant le 23-12-2026 jouaient tout sans le dire : ils ne comptent pas. Un passage
+      complet dont le journal n'a pas pu être déposé n'est pas vu : il compte comme absent.
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import re
+    dossier, vus = os.path.join(racine, JOURNAUX), []
+    for f in (os.listdir(dossier) if os.path.isdir(dossier) else []):
+        m = re.match(JOURNAL_DE_LA_REUNION, f)
+        if not m:
+            continue
+        texte_lu = open(os.path.join(dossier, f), encoding="utf-8", errors="replace").read()
+        for l in re.finditer(LIGNE_DU_PASSAGE, texte_lu, re.M):
+            if l.group(1) in (COMPLET, INCONNU):
+                quand = datetime.strptime(l.group(2), "%Y-%m-%d %Hh%M").replace(tzinfo=ZoneInfo("Europe/Paris"))
+                vus.append((quand, int(m.group(1)), int(m.group(2)), {
+                    "quand": quand, "mode": l.group(1), "code": int(l.group(3)), "total": int(l.group(4)),
+                    "coupes": int(l.group(6)),
+                    "nommes": [x[len(ROUGE_A_NOMMER):] for x in texte_lu.splitlines() if x.startswith(ROUGE_A_NOMMER)]}))
+    return [v[3] for v in sorted(vus, key=lambda v: v[:3])]
+
+
+def juger_le_passage_complet(racine, maintenant):
+    """Dit si le passage complet du week-end a eu lieu, est assez récent et a réussi.
+
+    ① RÔLE — La règle de l'alerte du radar, écrite à côté de la ligne qu'elle lit.
+    ② CONTEXTE D'APPEL — programmes/audit_ecosysteme.py, maillon 21, chaque soir.
+    ③ ENTRÉE — `racine` : le dépôt · `maintenant` : une heure avec son fuseau.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — TROIS valeurs : vrai si tout va bien ; vrai si l'alerte est bloquante ; la phrase.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① le samedi attendu : le dernier réveil du samedi (REVEIL_DU_COMPLET) vieux d'au moins DELAI_DU_COMPLET
+      heures · ② ne garder que les passages finis après lui : un complet lancé à la main en semaine AVANT lui ne le remplace
+      pas (I2 du relecteur neuf du 23-12-2026) · ③ aucun, ou un mode inconnu dans les
+      DELAI_DU_COMPLET heures, après le dernier complet (une tranche au moins n'a rien rendu), ou code 2, ou un rouge à nommer → alerte bloquante · code 1 sinon → alerte
+      simple · code 0 → tout va bien.
+    ⑦ UNITÉ — Des heures.
+    ⑧ POURQUOI — Décision de Jean-Luc du 23-12-2026 à 14h09 (commentaire de SEUIL_DU_REPORT). La couleur d'un
+      lancement reporté vient de son code propre (programmes/JUGER_LES_REPORTES.py) ; ce passage juge le reste et la
+      couverture. Un reporté qui y rend un vrai rouge (ni 0, ni 124) est quand même dit : deux juges valent mieux qu'un.
+    ⑨ CE QUI CLOCHE — Un complet relancé à la main après un samedi manqué éteint l'alerte : c'est voulu.
+      AUJOURD'HUI CETTE RÈGLE REND ⚠️ AU MIEUX, et ce n'est PAS un échec de l'allègement : le certificat du
+      23-12-2026 portait déjà 277 reculs, quand toutes les épreuves étaient jouées. Elle passera au vert quand ces reculs
+      seront réparés, ou la référence réécrite avec l'accord de Jean-Luc. Tant qu'aucun
+      passage complet n'a tourné depuis l'installation, l'alerte est là : elle est vraie.
+    ⑩ EFFET — Lit des fichiers.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    from datetime import timedelta
+    borne = maintenant.astimezone(ZoneInfo("UTC")) - timedelta(hours=DELAI_DU_COMPLET)
+    attendu = borne.replace(hour=REVEIL_DU_COMPLET[1], minute=0, second=0, microsecond=0)
+    attendu -= timedelta(days=(attendu.weekday() - REVEIL_DU_COMPLET[0]) % 7)
+    if attendu > borne:
+        attendu -= timedelta(days=7)
+    vus = passages_complets(racine)
+    samedi = f"samedi {attendu:%d-%m-%Y} à {attendu:%Hh} UTC"
+    recents = [p for p in vus if p["quand"] >= attendu and (p["mode"] == COMPLET or p["quand"] <= attendu + timedelta(
+        hours=DELAI_DU_COMPLET))]
+    if not recents:
+        anciens = [p["quand"] for p in vus if p["mode"] == COMPLET]
+        return False, True, (f"PASSAGE COMPLET MANQUANT — aucun depuis le {samedi} ; "
+                             + (f"le dernier : {max(anciens):%d-%m-%Y à %Hh%M}" if anciens else "aucun au journal")
+                             + " — à relancer par le bouton du circuit, « complet » = oui")
+    p = recents[-1]
+    code, total, coupes = p["code"], p["total"], p["coupes"]
+    dit = f"passage complet du {p['quand']:%d-%m-%Y à %Hh%M}"
+    if p["mode"] != COMPLET:
+        return False, True, (f"PASSAGE DU {samedi.upper()} DE MODE INCONNU, compté comme un échec — ses tranches n'ont pas "
+                             "toutes rendu leur certificat partiel")
+    if code not in (0, 1):
+        return False, True, f"PASSAGE COMPLET IMPOSSIBLE — {dit}, code {code} : rien n'y a été jugé"
+    if p["nommes"]:
+        return False, True, f"PASSAGE COMPLET ÉCHOUÉ — {dit} : rouge(s) : " + ", ".join(p["nommes"])
+    if code:
+        return False, False, (f"PASSAGE COMPLET NON CERTIFIÉ — {dit} : aucun rouge parmi les {total} lancement(s) que la "
+                              f"semaine ne joue pas ({coupes} coupé(s) sous la mesure), mais d'autres épreuves ou la "
+                              "couverture reculent, comme avant l'allègement de la nuit (voir le certificat)")
+    return True, False, f"{dit} : version certifiée, {coupes} reporté(s) coupé(s) sous la mesure sur {total}"
+
+
 def lister_les_epreuves(copie):
     """Rend la liste des épreuves à jouer, chacune avec son dossier et ses arguments, et les épreuves non déclarées.
 
@@ -1343,6 +1764,7 @@ def ligne_du_journal(chemin, arguments, code, duree):
     return f"  {'vert ' if code == 0 else 'ROUGE'} {cle_de(chemin, arguments)} · code {code} · {duree} s"
 
 
+LIGNE_ET_CODE = r"^  (?:vert |ROUGE) (.+?) · code (-?\d+) · (\d+) s$"   # la même ligne, son code en plus
 LIGNE_DU_JOURNAL = r"^  (?:vert |ROUGE) (.+?) · code -?\d+ · (\d+) s$"
 
 
@@ -1753,14 +2175,17 @@ def reunir_les_tranches(racine, nombre, passage, empreinte, lancements):
       le nombre de tranches attendu · `passage` : le numéro du passage en cours · `empreinte` : celle du code de
       `racine` · `lancements` : ceux que `lister_les_epreuves` trouve dans `racine`.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — QUATRE valeurs : la raison qui rend la certification impossible (texte vide sinon) ; les résultats
+    ⑤ SORTIE — SIX valeurs : la raison qui rend la certification impossible (texte vide sinon) ; les résultats
       réunis, dans l'ordre de `lancements` ; la mesure brute réunie ; une remarque par tranche (lancements, durée
-      mesurée, charge prévue), pour le certificat.
-      [rend: 4]
+      mesurée, charge prévue), pour le certificat ; le mode du passage (COMPLET, SEMAINE, ou INCONNU si aucun partiel de
+      ce passage ne le dit d'une seule voix) ; {clé : durée} des lancements que la semaine ne joue pas.
+      [rend: 6]
     ⑥ TRAITEMENT — pour chaque tranche de 1 à `nombre` : le fichier existe, se lit, porte ce passage, ce nombre,
       ce numéro de tranche, l'empreinte du code et la même empreinte de répartition que les autres, et ne se dit pas
-      impossible · chaque lancement de `lancements` est joué par exactement une tranche, et aucune tranche ne joue un
-      lancement inconnu · les mesures sont réunies (`reunir_les_mesures`).
+      impossible · les tranches ont le même mode et la même liste des lancements que la semaine ne joue pas, et cette
+      liste est celle que rend `a_reporter_au_passage_complet` sur les durées et les résultats qu'elles ont notés · chaque
+      lancement de `lancements` est joué par exactement une tranche — sauf, en semaine, ceux de cette liste, joués par
+      aucune —, et aucune tranche ne joue un lancement inconnu · les mesures sont réunies (`reunir_les_mesures`).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Décision de Jean-Luc du 30-10-2026 à 19h02 (voir `JOURNAUX`, plus haut) : « une tâche finale qui
       réunit les résultats et dit rouge s'il en manque un ». Le numéro du passage : un certificat partiel d'une nuit
@@ -1771,7 +2196,7 @@ def reunir_les_tranches(racine, nombre, passage, empreinte, lancements):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    lus, fautes = [], []
+    lus, fautes, modes = [], [], set()
     for i in range(1, nombre + 1):
         f = os.path.join(racine, PARTIELS, f"TRANCHE_{i}.json")
         try:
@@ -1781,6 +2206,8 @@ def reunir_les_tranches(racine, nombre, passage, empreinte, lancements):
             continue
         attendu = {"passage": passage, "nombre": nombre, "tranche": i, "empreinte_du_code": empreinte}
         ecarts = [f"{k} {p.get(k)!r} au lieu de {v!r}" for k, v in attendu.items() if p.get(k) != v]
+        if p.get("passage") == passage:
+            modes.add(p.get("mode"))
         if ecarts:
             fautes.append(f"tranche {i} : certificat partiel d'un autre passage ou d'un autre code ({'; '.join(ecarts)})")
         elif p.get("impossible"):
@@ -1790,8 +2217,26 @@ def reunir_les_tranches(racine, nombre, passage, empreinte, lancements):
     if not fautes and len({p.get("repartition") for p in lus}) != 1:
         fautes.append("les tranches n'ont pas fait la même répartition : " + ", ".join(
             f"tranche {p['tranche']} {p.get('repartition')}" for p in lus))
+    mode = next(iter(modes)) if len(modes) == 1 and modes <= {COMPLET, SEMAINE} else INCONNU
+    listes = [p.get("a_reporter") for p in lus]
+    hors_semaine = listes[0] if listes and isinstance(listes[0], dict) else {}
+    if not fautes and (mode == INCONNU or any(x != listes[0] for x in listes)):
+        fautes.append("les tranches n'ont pas le même mode ou la même liste de lancements reportés")
+    if not fautes:
+        try:
+            table = json.load(open(os.path.join(racine, LANCEMENT), encoding="utf-8"))
+            justes = a_reporter_au_passage_complet(lancements, hors_semaine, table,
+                                                   lus[0].get("sorties_propres") or {}, lus[0].get("nuits") or {})
+        except (OSError, ValueError, TypeError) as e:
+            justes = None
+            fautes.append(f"report invérifiable ({type(e).__name__}: {e})")
+        if justes is not None and justes != listes[0]:
+            fautes.append("lancement(s) reporté(s) sans remplir la règle : "
+                          + ", ".join(sorted(set(hors_semaine) - set(justes))[:5]))
     if fautes:
-        return " · ".join(fautes), [], {}, []
+        return " · ".join(fautes), [], {}, [], mode, hors_semaine
+    if mode == SEMAINE:
+        lancements = [l for l in lancements if cle_de(l[0], l[2]) not in hors_semaine]
     joues = collections.Counter(json.dumps(l) for p in lus for l in p.get("joues", []))
     attendus = {json.dumps(l) for l in lancements}
     oublies = [json.loads(l) for l in sorted(attendus) if joues[l] == 0]
@@ -1802,20 +2247,20 @@ def reunir_les_tranches(racine, nombre, passage, empreinte, lancements):
         if liste:
             fautes.append(f"lancement(s) {quoi} : " + ", ".join(cle_de(l[0], l[2]) for l in liste[:5]))
     if fautes:
-        return " · ".join(fautes), [], {}, []
+        return " · ".join(fautes), [], {}, [], mode, hors_semaine
     # un résultat partiel : [chemin, dossier, arguments, code, durée, lignes] (écrit par `main`, mode tranche)
     par_lancement = {json.dumps(r[:3]): r for p in lus for r in p.get("resultats", [])}
     resultats = []
     for l in lancements:
         r = par_lancement.get(json.dumps(l))
         if r is None:
-            return f"résultat absent pour {cle_de(l[0], l[2])}", [], {}, []
+            return f"résultat absent pour {cle_de(l[0], l[2])}", [], {}, [], mode, hors_semaine
         resultats.append((r[0], r[2], r[3], r[4], r[5]))
     reunie, ecartes = reunir_les_mesures([p.get("mesure", {}) for p in lus])
     notes = [f"tranche {p['tranche']}/{nombre} : {len(p.get('joues', []))} lancement(s), "
              f"{sum(r[4] for r in p.get('resultats', []))} s mesurées, "
              f"{(p.get('charges_prevues_secondes') or [0] * nombre)[p['tranche'] - 1]} s prévues" for p in lus]
-    return "", resultats, reunie, notes
+    return "", resultats, reunie, notes, mode, hors_semaine
 
 
 def verifier_une_serie(copie, chemin, entree_de_la_serie, lus=None):
@@ -2087,14 +2532,15 @@ def jouer(copie, py, reglages, manifestes, chemin, dossier, arguments, delai=DUR
     return code, round(time.time() - debut), (lignes if garder is None else lignes[-garder:])
 
 
-def comparer(tableau, lancements, reference, sources):
+def comparer(tableau, lancements, reference, sources, reportes=()):
     """Rend les reculs de la mesure et les épreuves disparues, par rapport à la référence.
 
     ① RÔLE — Dire en quoi cette version examine moins que la référence.
     ② CONTEXTE D'APPEL — `main`.
-    ③ ENTRÉE — `tableau` : la mesure · `lancements` : les épreuves jouées · `reference` ·
+    ③ ENTRÉE — `tableau` : la mesure · `lancements` : les épreuves de la version, jouées ou reportées · `reference` ·
       `sources` : pour chaque programme présent, le compte de ses lignes par texte (débarrassé
-      des espaces de bord), lu sur le disque.
+      des espaces de bord), lu sur le disque · `reportes` : les clés des lancements reportés au passage complet, vide
+      par défaut.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : les reculs de mesure (lignes, embranchements, fonctions, lignes
       non examinées supprimées ou modifiées) et les épreuves disparues, en phrases.
@@ -2110,7 +2556,10 @@ def comparer(tableau, lancements, reference, sources):
       portait des lignes non examinées ne disparaît pas du disque non plus (relecture de
       Cowork du 02-10-2026, troisième tour, cas K19 : le supprimer était certifié, alors que
       le vider ne l'était pas). Ranger un programme aux archives passe donc par l'accord de
-      Jean-Luc (`--accord`) : rien ne se supprime sans validation.
+      Jean-Luc (`--accord`) : rien ne se supprime sans validation. ④ Si `reportes` n'est pas vide (passage de semaine,
+      23-12-2026) : le ② n'est pas rendu, car une ligne que seule une épreuve reportée exécute y paraîtrait perdue ; il
+      se juge au passage complet. Le ① et le ③, qui lisent la liste des épreuves et le disque, se jugent toujours :
+      un lancement reporté est dans la version, il n'est pas « disparu ».
     ⑦ UNITÉ — Des nombres de lignes et d'embranchements.
     ⑧ POURQUOI — Comparer des NOMBRES par programme laissait passer un échange : examiner une
       autre ligne que celle de la référence, à total égal (relecture du 01-10-2026). Par
@@ -2169,12 +2618,12 @@ def comparer(tableau, lancements, reference, sources):
     for nom, m in tableau.items():
         r = ref.get(nom)
         if r is None:
-            if m["instructions_non_examinees"]:
+            if m["instructions_non_examinees"] and not reportes:
                 mesure.append(f"{nom} : programme nouveau, {m['instructions_non_examinees']} instruction(s) non examinée(s)")
             continue
         for cle, quoi in (("lignes_non_examinees", "ligne"), ("branches_non_examinees", "embranchement")):
             pires = [t for t, n in m[cle].items() if n > r.get(cle, {}).get(t, 0)]
-            if pires:
+            if pires and not reportes:
                 mesure.append(f"{nom} : {len(pires)} {quoi}(s) de plus non examiné(s) — "
                               + " | ".join(p[:70] for p in pires[:3]))
         src = sources.get(nom, collections.Counter())
@@ -2183,7 +2632,7 @@ def comparer(tableau, lancements, reference, sources):
             mesure.append(f"{nom} : {len(otees)} ligne(s) qu'aucune épreuve n'exécute supprimée(s) ou modifiée(s) — "
                           "l'éprouver d'abord — " + " | ".join(o[:70] for o in otees[:3]))
         nouvelles = sorted(set(m["fonctions_non_examinees"]) - set(r["fonctions_non_examinees"]))
-        if nouvelles:
+        if nouvelles and not reportes:
             mesure.append(f"{nom} : fonction(s) non examinée(s) hors référence — " + ", ".join(nouvelles))
     return mesure, epreuves
 
@@ -2234,7 +2683,7 @@ def ecrire_le_rapport(racine, horodatage, resultats, tableau, reculs, verdict, c
             t.append(f"| {chemin} | {' '.join(a for a in args if a != '{copie}')} | {code} | {duree} |")
         for c, a, code, _, lignes in resultats:
             if code != 0:
-                t.append(f"\n**ROUGE : {c} {' '.join(x for x in a if x != '{copie}')}**\n```\n" + "\n".join(lignes) + "\n```")
+                t.append(f"\n**{'COUPÉE' if code == 124 else 'ROUGE'} : {c} {' '.join(x for x in a if x != '{copie}')}**\n```\n" + "\n".join(lignes) + "\n```")
     if tableau:
         t.append("\n## PROGRAMMES, DU MOINS EXAMINÉ AU PLUS EXAMINÉ\n"
                  "| programme | instructions examinées | embranchements examinés | fonctions examinées |\n|---|---|---|---|")
@@ -2403,7 +2852,7 @@ def lignes_gardees(code, lignes):
 
 
 def conclure(racine, ou, horodatage, resultats, lancements, tableau, reference, empreinte, ecrire, accord,
-             non_declarees, notes):
+             non_declarees, notes, reportes=(), coupures_dites=()):
     """Compare la mesure à la référence, écrit le certificat (et la référence si demandé), et rend le code de sortie.
 
     ① RÔLE — La fin d'une certification, entière ou réunie depuis les tranches de la nuit.
@@ -2411,7 +2860,9 @@ def conclure(racine, ou, horodatage, resultats, lancements, tableau, reference, 
     ③ ENTRÉE — `racine` : le dépôt certifié, où écrire · `ou` : où lire les programmes (la copie, ou la racine en
       réunion) · `horodatage` · `resultats` : (épreuve, arguments, code, durée, lignes) · `lancements` : tous ·
       `tableau` : la mesure (`tableau_de`) · `reference` : la référence lue, ou None · `empreinte` : celle du code ·
-      `ecrire`, `accord` : l'écriture de la référence · `non_declarees` · `notes` : remarques déjà faites.
+      `ecrire`, `accord` : l'écriture de la référence · `non_declarees` · `notes` : remarques déjà faites ·
+      `reportes` : les clés des lancements reportés au passage complet (vide : tout a été joué) · `coupures_dites` : au
+      passage complet, les clés dont la coupure (code 124) est dite et non rouge : leur code propre les juge.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : 0 certifiée (ou référence écrite), 1 recul (ou référence refusée), 2 impossible.
       [rend: 1]
@@ -2443,13 +2894,25 @@ def conclure(racine, ou, horodatage, resultats, lancements, tableau, reference, 
         print("CERTIFICATION IMPOSSIBLE — " + raison)
         return 2
     rouges = [f"épreuve rouge : {c} {' '.join(a for a in ar if a != '{copie}')} (code {code})"
-              for c, ar, code, _, _ in resultats if code != 0]
+              for c, ar, code, _, _ in resultats if code != 0 and not (code == 124 and cle_de(c, ar) in coupures_dites)]
+    coupees = [cle_de(c, ar) for c, ar, code, _, _ in resultats if code == 124 and cle_de(c, ar) in coupures_dites]
     notes, reculs_mesure, disparues = list(notes), [], []
+    if coupees:
+        notes.append(f"{len(coupees)} lancement(s) COUPÉ(S) sous la mesure de couverture, jugé(s) par leur code propre et non "
+                     "ici ; les lignes qu'ils n'ont pas pu atteindre comptent comme non examinées : " + ", ".join(coupees))
+    if reportes:
+        notes.append(f"{len(reportes)} lancement(s) REPORTÉ(S) au passage complet du week-end, non joué(s) ici : "
+                     + ", ".join(sorted(reportes)))
     if reference is not None:
         sources = {rel: collections.Counter(l.strip() for l in
                                             open(a, encoding="utf-8", errors="replace").read().splitlines())
                    for rel, a in presents.items()}
-        reculs_mesure, disparues = comparer(tableau, lancements, reference, sources)
+        reculs_mesure, disparues = comparer(tableau, lancements, reference, sources, reportes)
+        if reportes:
+            ecartes = [m for m in comparer(tableau, lancements, reference, sources)[0] if m not in reculs_mesure]
+            notes.append(f"couverture non jugée en semaine : {len(ecartes)} recul(s) de mesure écarté(s), jugés au passage "
+                         "complet, nommés ci-dessous")
+            notes += ["ÉCARTÉ EN SEMAINE : " + m for m in ecartes]
         notes += [f"programme disparu depuis la référence : {n}" for n in reference.get("programmes", {})
                   if n not in presents]
         if reculs_mesure and not rouges and not disparues and reference.get("empreinte_du_code") == empreinte:
@@ -2472,6 +2935,10 @@ def conclure(racine, ou, horodatage, resultats, lancements, tableau, reference, 
     else:
         verdict = ("VERSION CERTIFIÉE — toutes les épreuves sont vertes et rien ne recule"
                    if not reculs else f"VERSION NON CERTIFIÉE — {len(reculs)} recul(s)")
+        if reportes:     # I4 du relecteur neuf du 23-12-2026 : « rien ne recule » était faux, la couverture n'est pas jugée
+            verdict = (("VERSION CERTIFIÉE POUR LA SEMAINE — les épreuves jouées sont vertes, aucune n'a disparu" if not reculs
+                        else f"VERSION NON CERTIFIÉE — {len(reculs)} recul(s)")
+                       + f" · NON JUGÉS ICI, jugés le week-end : {len(reportes)} épreuve(s) longue(s) et la couverture du code")
         code_final = 0 if not reculs else 1
     ecrire_le_rapport(racine, horodatage, resultats, tableau, reculs, verdict, "réussie (sonde vue, leurre écarté)",
                       non_declarees, notes)
@@ -2518,7 +2985,8 @@ def lire_la_ligne_de_commande(argv):
       `tranche` ((i, n) ou None), `reunir` (n ou None), la raison du refus (texte vide si la ligne est bonne).
       [rend: 6]
     ⑥ TRAITEMENT — « --ecrire-la-reference », « --accord <texte> », « --tranche i/n » (1 ≤ i ≤ n), « --reunir n »
-      (n ≥ 1) ; « --tranche » et « --reunir » ne vont ni ensemble ni avec « --ecrire-la-reference ».
+      (n ≥ 1) ; « --tranche » et « --reunir » ne vont ni ensemble ni avec « --ecrire-la-reference » ; « --resultats-avant=<secondes> »
+      et « --en-semaine » (lus par `main`) : le premier est un nombre entier, le second ne va qu'avec « --tranche » : la réunion lit le mode dans les certificats partiels.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — La référence s'écrit d'un passage entier, sur une seule machine : jamais d'une tranche.
     ⑨ CE QUI CLOCHE — —
@@ -2566,6 +3034,10 @@ def lire_la_ligne_de_commande(argv):
         return None, ecrire, accord, None, None, "« --tranche » ou « --reunir » sans valeur"
     if sum(x is not None for x in (tranche, reunir)) + ecrire > 1:
         return None, ecrire, accord, None, None, "« --tranche », « --reunir » et « --ecrire-la-reference » s'excluent"
+    if any(a.startswith(OPTION_DES_RESULTATS) and not a[len(OPTION_DES_RESULTATS):].isdigit() for a in argv):
+        return None, ecrire, accord, None, None, f"« {OPTION_DES_RESULTATS}<secondes> » illisible"
+    if OPTION_DE_SEMAINE in argv and tranche is None:
+        return None, ecrire, accord, None, None, f"« {OPTION_DE_SEMAINE} » ne va qu'avec « --tranche »"
     if len(args) < 1 or not os.path.isdir(os.path.join(args[0], "programmes")):
         return None, ecrire, accord, None, None, "racine absente"
     return os.path.abspath(args[0]), ecrire, accord, tranche, reunir, ""
@@ -2593,12 +3065,14 @@ def main():
       MODE TRANCHE (« --tranche i/n ») : les lancements sont répartis (`repartir`, durées de `durees_relevees`) ;
       seuls ceux de la tranche i sont joués ; le certificat partiel est écrit (`ecrire_le_partiel`), et non le
       certificat ; rend 2 si la tranche n'a pas pu jouer, 1 si une épreuve est rouge, 0 sinon.
+      Avec « --en-semaine », les lancements de `a_reporter_au_passage_complet` ne sont pas répartis (décision de Jean-Luc
+      du 23-12-2026 à 14h09) ; sans elle, tout est joué. Le partiel porte le mode et la liste dans les deux cas.
       MODE PUBLICATION (« --publier-les-durees », seul) : rien n'est joué ; `publier_les_durees` écrit
       `DUREES_PUBLIEES` ; 0 si écrit, 2 sinon (A-968, décision de Jean-Luc du 21-11-2026 à 15h34).
       MODE RÉUNION (« --reunir n ») : rien n'est joué ; les certificats partiels sont lus et vérifiés
       (`reunir_les_tranches`) ; une tranche absente, rouge d'impossibilité, d'un autre passage ou d'un autre code, ou
       un lancement joué zéro ou deux fois : CERTIFICATION IMPOSSIBLE, code 2 ; sinon la conclusion est celle de la
-      certification entière (`conclure`).
+      certification entière (`conclure`) ; puis la ligne du passage (`ligne_du_passage`), que le radar relit.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir la fiche en tête. Les tranches : décision de Jean-Luc du 30-10-2026 à 19h02 (voir `JOURNAUX`).
     ⑨ CE QUI CLOCHE — Une épreuve rouge d'une tranche fait rougir la tranche ET la réunion : la réunion le dit dans
@@ -2611,7 +3085,7 @@ def main():
     racine, ecrire, accord, tranche, reunir, refus = lire_la_ligne_de_commande(sys.argv)
     if racine is None:
         print("CERTIFICATION IMPOSSIBLE — " + refus + " — usage : CERTIFIER_LA_VERSION.py <racine du dépôt> "
-              "[--ecrire-la-reference [--accord \"…\"]] [--tranche i/n | --reunir n | --publier-les-durees]")
+              "[--ecrire-la-reference [--accord \"…\"]] [--tranche i/n [--en-semaine] [--resultats-avant=s] | --reunir n | --publier-les-durees]")
         return 2
     if "--publier-les-durees" in sys.argv:
         if ecrire or tranche or reunir:
@@ -2628,7 +3102,8 @@ def main():
     passage = os.environ.get("GITHUB_RUN_ID") or "local"
     empreinte = empreinte_du_code(racine)
     partiel = {"passage": passage, "nombre": tranche[1], "tranche": tranche[0], "empreinte_du_code": empreinte,
-               "ecrit_le": horodatage, "impossible": ""} if tranche else None
+               "ecrit_le": horodatage, "impossible": "",
+               "mode": SEMAINE if OPTION_DE_SEMAINE in sys.argv else COMPLET} if tranche else None
 
     def impossible(raison, calibration="non faite", non_declarees=()):
         """Écrit que la certification est impossible, dit pourquoi, et rend le code 2.
@@ -2677,11 +3152,24 @@ def main():
             return impossible(f"épreuves illisibles ({type(erreur).__name__}: {erreur})")
         if non_declarees:
             return impossible("épreuve(s) non déclarée(s) : " + ", ".join(non_declarees), non_declarees=non_declarees)
-        raison, resultats, brute, notes = reunir_les_tranches(racine, reunir, passage, empreinte, lancements)
+        raison, resultats, brute, notes, mode, hors_semaine = reunir_les_tranches(racine, reunir, passage, empreinte,
+                                                                                  lancements)
         if raison:
-            return impossible(raison)
-        return conclure(racine, racine, horodatage, resultats, lancements, tableau_de(brute, racine), reference,
-                        empreinte, False, "", non_declarees, notes)
+            code = impossible(raison)
+        else:
+            code = conclure(racine, racine, horodatage, resultats, lancements, tableau_de(brute, racine), reference,
+                            empreinte, False, "", non_declarees, notes, sorted(hors_semaine) if mode == SEMAINE else (),
+                            set(hors_semaine) if mode == COMPLET else ())
+        avant = durees_relevees(racine, passage)
+        nommes = [f"{cle_de(r[0], r[1])} (code {r[2]}, {r[3]} s)" for r in resultats
+                  if (r[2] not in (0, 124) and cle_de(r[0], r[1]) in hors_semaine)
+                  or (r[2] != 0 and r[3] >= SEUIL_DU_REPORT > avant.get(cle_de(r[0], r[1]), 0))]
+        rouges_du_report = sum(1 for r in resultats if r[2] not in (0, 124) and cle_de(r[0], r[1]) in hors_semaine)
+        coupes = sum(1 for r in resultats if r[2] == 124 and cle_de(r[0], r[1]) in hors_semaine)
+        print(ligne_du_passage(mode, maintenant, code, len(hors_semaine), rouges_du_report, coupes))
+        for n in nommes if mode == COMPLET else []:
+            print(ROUGE_A_NOMMER + n)
+        return code
     jetable = tempfile.mkdtemp(prefix="certification_")
     try:
         copie = copier(racine, jetable)
@@ -2706,6 +3194,18 @@ def main():
                             lancements, lire_la_mesure(jetable, reglages, manifestes, copie), reference, empreinte,
                             ecrire, accord, non_declarees, [])
         durees = durees_relevees(racine, passage)
+        table = json.load(open(os.path.join(copie, LANCEMENT), encoding="utf-8"))
+        instant = next((int(a[len(OPTION_DES_RESULTATS):]) for a in sys.argv if a.startswith(OPTION_DES_RESULTATS)),
+                       int(time.time()))
+        sorties = derniers_resultats_propres(
+            racine, [c for codes in candidats_au_report(lancements, durees, table).values() for c in codes],
+            instant - MARGE_DES_RESULTATS, table)
+        nuits = derniere_nuit(racine, passage)
+        hors_semaine = a_reporter_au_passage_complet(lancements, durees, table, sorties, nuits)
+        partiel.update({"a_reporter": hors_semaine, "sorties_propres": sorties,
+                        "nuits": {cle: nuits[cle] for cle in hors_semaine}})
+        if partiel["mode"] == SEMAINE:
+            lancements = [l for l in lancements if cle_de(l[0], l[2]) not in hors_semaine]
         tranches, charges = repartir(lancements, durees, delais, tranche[1])
         a_jouer = tranches[tranche[0] - 1]
         resultats = jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, a_jouer, delais, series,
@@ -2714,7 +3214,7 @@ def main():
                         "joues": a_jouer, "resultats": resultats,
                         "mesure": mesure_brute(jetable, reglages, manifestes, copie)})
         ecrire_le_partiel(racine, partiel)
-        rouges = sum(1 for r in resultats if r[3] != 0)
+        rouges = sum(1 for r in resultats if r[3] != 0 and not (r[3] == 124 and cle_de(r[0], r[2]) in hors_semaine))
         print(f"TRANCHE {tranche[0]}/{tranche[1]} — {len(a_jouer)} lancement(s), {rouges} rouge(s) — "
               f"certificat partiel : {PARTIELS}/TRANCHE_{tranche[0]}.json")
         return 1 if rouges else 0

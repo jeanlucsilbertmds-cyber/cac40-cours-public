@@ -4050,6 +4050,78 @@ def _maillon_du_public_et_de_main(projet, public, borne=VERIFICATION_DU_PUBLIC_B
 
 _maillon_du_public_et_de_main(PROJ, os.environ.get("GARDE_CODE", ""))
 
+
+# ═══ MAILLON 21 — LE PASSAGE COMPLET DE LA CERTIFICATION (décision de Jean-Luc du 23-12-2026 à 14h09) ═══
+def _maillon_du_passage_complet():
+    """Le maillon 21 du radar : la certification complète du week-end a-t-elle eu lieu, et réussi ?
+
+    ① RÔLE — Alerter le soir si le passage complet de la certification manque, date de plus de 8 jours ou a échoué.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 20.
+    ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée ; `chemin_du_code` donne CERTIFIER_LA_VERSION.py.
+    ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
+    ⑤ SORTIE — Rien : rend None. Une ligne au rapport : ✅ ; ❌ passage manquant, trop vieux, impossible, ou dont une
+      épreuve non jouée en semaine est rouge ; ⚠️ non certifié pour d'autres raisons ; ❌ « CONTRÔLE IMPOSSIBLE (R-734) ».
+      [rend: rien]
+    ⑥ TRAITEMENT — ① charger le certificateur de la racine auditée par `importlib` · ② `juger_le_passage_complet(PROJ,
+      maintenant)`, la seule définition de l'alerte (R-708) · ③ un constat.
+    ⑦ UNITÉ — Des jours (l'âge du passage).
+    ⑧ POURQUOI — Décision de Jean-Luc du 23-12-2026 à 14h09 (« je suis OK pour A1 ») : les épreuves de 40 minutes ou plus
+      qui ont leur code d'épreuve longue ne sont plus jouées en semaine ; si le passage du week-end manque en silence,
+      plus rien ne les juge.
+    ⑨ CE QUI CLOCHE — Le radar tourne du lundi au vendredi : un passage manqué le samedi se dit le lundi soir. AU 23-12-2026,
+      CE MAILLON REND ⚠️ AU MIEUX, et ce n'est pas un échec de l'allègement de la nuit : le certificat portait déjà 277
+      reculs ce jour-là, toutes épreuves jouées.
+    ⑩ EFFET — Ajoute une ligne à `rapport` et augmente `score` ; exécute le haut du certificateur ; lit des journaux.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite.
+      [sort: non]
+    """
+    import importlib.util as _u
+    try:
+        _sp = _u.spec_from_file_location("certificateur_radar", chemin_du_code("CERTIFIER_LA_VERSION.py"))
+        _C = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_C)
+        bon, bloquant, texte = _C.juger_le_passage_complet(PROJ, datetime.now(ZoneInfo("Europe/Paris")))
+    except Exception as e:   # noqa: BLE001 — un contrôle qui n'a pas pu tourner le dit (R-734)
+        bon, bloquant = False, True
+        texte = "CONTRÔLE IMPOSSIBLE (R-734) — passage complet de la certification : %s : %s" % (type(e).__name__, e)
+    check("21-Certification complète", bon, texte, texte, critique=bloquant)
+
+
+_maillon_du_passage_complet()
+
+
+# ═══ MAILLON 22 — LES ÉPREUVES REPORTÉES, JUGÉES PAR LEUR CODE PROPRE (23-12-2026, point ④ d'A-1370) ═══
+def _maillon_des_reportes():
+    """Le maillon 22 du radar : chaque épreuve non jouée en semaine a-t-elle un résultat vert et récent de son code propre ?
+
+    ① RÔLE — Nommer, chaque soir, les épreuves reportées dont le code propre est absent, rouge ou vieux de plus de 8 jours.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 21.
+    ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée ; `chemin_du_code` donne JUGER_LES_REPORTES.py.
+    ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut ; `PROJ` est un clone entier.
+    ⑤ SORTIE — Rien : rend None. Une ligne au rapport : ✅ ; ❌ avec chaque code en défaut ; ❌ « CONTRÔLE IMPOSSIBLE ».
+      [rend: rien]
+    ⑥ TRAITEMENT — ① charger JUGER_LES_REPORTES de la racine auditée · ② `juger`, la seule définition (R-708) · ③ un constat.
+    ⑦ UNITÉ — Des jours.
+    ⑧ POURQUOI — Superviseur R-759 du 23-12-2026 : la couleur d'une épreuve reportée vient de son code propre. L'alerte dit
+      elle-même sa limite : jusqu'à 8 jours, et l'installeur n'exige pas ces épreuves (A-1370 ③, non construit).
+    ⑨ CE QUI CLOCHE — Sur un clone superficiel, l'ascendance ne se lit pas : ❌ « CONTRÔLE IMPOSSIBLE », jamais un vert.
+    ⑩ EFFET — Ajoute une ligne à `rapport` et augmente `score` ; lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite.
+      [sort: non]
+    """
+    import importlib.util as _u
+    try:
+        _sp = _u.spec_from_file_location("reportes_radar", chemin_du_code("JUGER_LES_REPORTES.py"))
+        _J = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_J)
+        bon, texte = _J.juger(PROJ, datetime.now(ZoneInfo("Europe/Paris")))
+    except Exception as e:   # noqa: BLE001 — un contrôle qui n'a pas pu tourner le dit (R-734)
+        bon, texte = False, "CONTRÔLE IMPOSSIBLE (R-734) — épreuves reportées : %s : %s" % (type(e).__name__, e)
+    check("22-Épreuves reportées", bon, texte, texte, critique=True)
+
+
+_maillon_des_reportes()
+
 # ═══ MÉTA-VÉRIFICATION — angles morts du radar ═══
 # Liste les fichiers du projet qu'AUCUNE vérification ci-dessus ne surveille.
 # Le motif du registre des stratégies n'est plus écrit ici (n°83, 05-11-2026 : son nom vit au contrat) ; « cac40_ »,

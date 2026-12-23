@@ -1,7 +1,7 @@
 # CERTIFIER LA VERSION — FICHIER FABRIQUÉ, NE PAS ÉCRIRE À LA MAIN.
 # Fabriqué par programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py (décision de Jean-Luc du 12-10-2026 à
-# 16h46, ordre confirmé le 15-10-2026 à 08h36). La certification rejoue toutes les épreuves et
-# dit si la version du dépôt privé est certifiée. Elle n'exécute QUE le code de ce dépôt public :
+# 16h46, ordre confirmé le 15-10-2026 à 08h36). La certification rejoue les épreuves
+# (en semaine, sans les plus longues : voir plus bas) et dit si la version du dépôt privé est certifiée. Elle n'exécute QUE le code de ce dépôt public :
 # le pas « poser le code public » refuse de continuer si un seul fichier de programmes/ ou de
 # tests/ diffère du dépôt privé ou n'existe que d'un côté. Les données des épreuves sont lues au
 # dépôt privé, jamais publiées. Chaque pas passe par programmes/ETAPE_MUETTE.py : le journal
@@ -16,11 +16,20 @@
 # finale (05h04), qui clonait le privé à sa pointe alors que le public restait figé au déclenchement.
 # La tâche finale lit ensuite les certificats partiels à la pointe de main, où les tranches les ont
 # poussés ; le code qu'elle exécute reste celui du commit noté.
+# Depuis le 23-12-2026 (décision de Jean-Luc à 14h09) : du lundi au vendredi, les épreuves de 40 minutes
+# ou plus que leur propre code d'épreuve longue juge ne sont pas jouées (« --en-semaine ») ; le passage du
+# samedi soir les joue aussi. Même lui laisse dehors les séries « series_hors_de_la_nuit » (relevé vérifié) et les
+# familles « remplace_le_saboter_de_la_nuit ». Le titre d'un job « certifier » dit le mode. Le job « preparer » décide le mode une fois, pour toutes les tranches.
 name: Certifier la version
-run-name: "Certifier la version places 1+18"
+run-name: "Certifier la version${{ inputs.complet && format(', complet demande : {0},', inputs.complet) || ', mode du jour,' }} places 1+18"
 on:
   workflow_dispatch:
     inputs:
+      complet:
+        description: "oui : passage complet, meme en semaine ; non : complet le samedi soir seulement ; toute autre valeur est refusee"
+        required: false
+        type: string
+        default: "non"
       premiere_place:
         description: "Premiere place du reservoir, de 1 a 18 (choisie par le relais ; toute autre valeur : 1)"
         required: false
@@ -34,7 +43,7 @@ on:
   # 21h00 en heure universelle : 23h00 à Paris l'été, 22h00 l'hiver, après le circuit du soir
   # (dont des épreuves lisent les données). GitHub peut retarder un réveil de plusieurs heures.
   schedule:
-    - cron: "0 21 * * 1-5"
+    - cron: "0 21 * * 1-6"
 concurrency:
   group: certification-de-la-version
   cancel-in-progress: false
@@ -51,6 +60,8 @@ jobs:
       queue: max
     outputs:
       sha: ${{ steps.noter.outputs.sha }}
+      mode: ${{ steps.mode.outputs.mode }}
+      nom_du_mode: ${{ steps.mode.outputs.nom }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -63,8 +74,24 @@ jobs:
         shell: bash
         run: |
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - name: Noter le mode du passage
+        id: mode
+        shell: bash
+        env:
+          COMPLET: ${{ inputs.complet }}
+        run: |
+          JOUR="$(date -u -d '21 hours ago' +%u)"
+          case "$COMPLET" in
+            oui|Oui|OUI) VOULU=oui ;;
+            non|Non|NON|"") VOULU=non ;;
+            *) echo "::error::entree complet refusee : oui ou non"; exit 1 ;;
+          esac
+          if [ "$JOUR" = "6" ] || [ "$VOULU" = "oui" ] || [ "${GITHUB_RUN_ATTEMPT:-1}" != "1" ]; then MODE=""; NOM="complet"; else MODE="--en-semaine"; NOM="semaine"; fi
+          echo "nom=$NOM" >> "$GITHUB_OUTPUT"
+          echo "mode=$MODE --resultats-avant=$(date -u +%s)" >> "$GITHUB_OUTPUT"
   certifier:
     needs: preparer
+    name: certifier ${{ matrix.tranche }} (${{ needs.preparer.outputs.nom_du_mode }})
     runs-on: ubuntu-latest
     # la tranche k prend la place k du réservoir (étape FILE-2) ; une tranche au-delà de PLACES_LONGUES prend la place 1
     concurrency:
@@ -198,7 +225,7 @@ jobs:
         continue-on-error: true
         run: |
           python3 -c "import sys; sys.exit(0 if sys.version_info[:2] == (3, 11) else 3)"
-          python3 -B programmes/CERTIFIER_LA_VERSION.py "$GITHUB_WORKSPACE" --tranche ${{ matrix.tranche }}/18
+          python3 -B programmes/CERTIFIER_LA_VERSION.py "$GITHUB_WORKSPACE" --tranche ${{ matrix.tranche }}/18 ${{ needs.preparer.outputs.mode }}
       - name: Deposer au depot prive
         id: deposer
         if: always()

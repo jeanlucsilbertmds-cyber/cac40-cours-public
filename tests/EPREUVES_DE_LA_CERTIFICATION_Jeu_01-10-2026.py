@@ -825,7 +825,7 @@ SABOTAGES = [
     ("référence qui recule écrite sans accord",
      [("elif reference is not None and reculs and not accord:", "elif False:")], "S9"),
     ("une ligne non examinée de plus tolérée",
-     [("if pires:", "if False:")], "S12"),
+     [("if pires and not reportes:", "if False:")], "S12"),
     # 25-10-2026, superviseur R-759 : la mesure ne fait aucun geste que l'épreuve peut voir
     ("le manifeste ouvert par l'open de l'épreuve",
      [('                with _ouvrir(os.path.join(d, "manifeste.', '                with open(os.path.join(d, "manifeste.')], "S40"),

@@ -27,6 +27,15 @@ existe déjà et a été relu six tours : programmes/PUBLIER_LES_VERSIONS_EN_ATT
 jamais recopié (deux implémentations d'une même chose divergent toujours, R-708) ; de même les lecteurs de
 programmes/ETAT_DES_TRAVAUX.py (résultats et pointe jouée, places occupées, « même code »).
 
+LES ÉPREUVES REPORTÉES, LE WEEK-END (23-12-2026, décision de Jean-Luc à 14h09, « je suis OK pour A1 » ; point ④ d'A-1370 ;
+superviseur R-759 du même jour). Du lundi au vendredi, la certification ne joue pas les épreuves de 40 minutes ou plus qui
+ont leur code propre ; ces codes se rejouent sur MAIN chaque week-end. Ce programme dépose cette demande, UNE pour tous les
+codes, le dimanche (`demander_les_reportes`) ; le lundi sert de secours. POURQUOI ICI : il tourne déjà seul au dépôt public,
+avec le droit d'y pousser des demandes, et il attend que la certification soit finie (`garde_du_soir`) : celle du samedi
+soir passe donc d'abord, et les deux ne se disputent pas les 18 places. Aucun circuit, droit ni secret nouveau. CE QUE CELA
+COÛTE LE SAMEDI : pendant la certification (à partir de 21h UTC, environ trois heures), ce programme n'envoie rien pour les
+versions en attente, et programmes/CONTROLER_AVANT_D_INSTALLER.py refuse une installation autour de 21h UTC (son contrôle C4).
+
 CE QUI CHANGE PAR RAPPORT À PUBLIER_LES_VERSIONS_EN_ATTENTE.py (qui reste tel quel, jamais installé) :
   · les épreuves à jouer sont celles de la TABLE de la branche (ce que joue « toutes »), et non la section « À JOUER
     SUR GITHUB » de sa note (vide sur les 22 branches travail-r505-* le 28-11-2026 à 22h55) ;
@@ -112,7 +121,7 @@ import re
 import sys
 import time
 import traceback
-from datetime import datetime
+from datetime import datetime, timedelta
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 
@@ -525,6 +534,66 @@ def choisir(candidats, libres):
     return envois, reste
 
 
+JOURS_DES_REPORTES = (6, 0)            # dimanche, puis lundi en secours (date.weekday : 0 lundi … 6 dimanche)
+
+
+def demander_les_reportes(a, base, resultats, vivante, maintenant, journal):
+    """Dépose sur main, une fois par week-end, la demande qui rejoue le code propre de chaque épreuve reportée.
+
+    ① RÔLE — Le point ④ d'A-1370 : les épreuves que la certification de la semaine ne joue pas ont un juge chaque semaine.
+    ② CONTEXTE D'APPEL — `main`, une fois par passage, avant les branches en attente ; les épreuves W1 à W6.
+    ③ ENTRÉE — `a` : les options · `base` : le clone du public · `resultats` : de E.resultats_github · `vivante` : un passage long de main vit-il · `maintenant` : une heure de Paris
+      avec son fuseau · `journal`.
+    ④ CONDITIONS D'ENTRÉE — `a.prive` est un clone entier placé sur main ; le jour est l'un de JOURS_DES_REPORTES et les
+      gardes du soir ont été relues (`main`).
+    ⑤ SORTIE — TROIS valeurs : l'action (RIEN_A_JOUER, P.A_BLANC, P.FAITE, P.ATTENTE,
+      P.ECHEC) · le motif court · le nombre de codes envoyés.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① samedi 0h, début du week-end · ② les codes : JUGER_LES_REPORTES.codes_a_rejouer (la règle de la
+      certification, jamais une liste ; toute épreuve longue qui a son code, reportée ou non) · ③ retirer ceux déjà rendus depuis samedi 0h, ou déjà demandés pour cette pointe
+      (`manquantes`) · ④ une seule demande pour tous, sans regarder les places libres : les jobs attendent la leur
+      (A-1619) · ⑤ la déposer sur main du public par P.deposer_la_demande.
+    ⑦ UNITÉ — Des codes.
+    ⑧ POURQUOI — GitHub n'honore pas le réveil de 15 minutes : quatre passages seulement entre le 22-12 à 19h et le 23-12 à
+      13h UTC. Remplir 18 places par passage pourrait donc prendre la journée ; une demande entière part d'un coup.
+    ⑨ CE QUI CLOCHE — Si main change entre la demande et le départ du passage, celui-ci est refusé ; la nouvelle pointe est
+      demandée au passage suivant, jusqu'au lundi soir. Un passage refusé pour une autre raison n'est pas renvoyé sur la
+      même pointe : le radar (maillon 22) nomme alors les codes. Pendant ce passage de main (environ une heure), l'installeur
+      peut refuser d'installer (circuit vivant sur main).
+    ⑩ EFFET — Sauf à blanc, pousse un fichier de demande sur main du dépôt public.
+    ⑪ TERMINAISON — Rend la main, ou lève (P.Impossible, E.Impossible, ou l'erreur de lecture de la règle).
+      [sort: non]
+    """
+    JR = _charger("reportes_pour_alimenter", os.path.join(ICI, "JUGER_LES_REPORTES.py"))
+    codes = JR.codes_a_rejouer(a.prive)
+    samedi = (maintenant - timedelta(days=(maintenant.weekday() - 5) % 7)).replace(hour=0, minute=0, second=0, microsecond=0)
+    recents = {p: {c: r for c, r in v.items() if r["heure"] >= samedi.timestamp()} for p, v in resultats.items()}
+    recents = {p: v for p, v in recents.items() if v}
+    pointe = E.git(a.prive, "rev-parse", "refs/remotes/origin/main").strip()
+    a_envoyer, en_vol = manquantes(a.prive, pointe, codes, recents, demandes_publiques(base, ["main"], journal),
+                                    vivante=vivante)
+    suite = (" ; DEMANDÉS SANS RÉSULTAT : " + ",".join(en_vol)) if en_vol else ""
+    if not a_envoyer:
+        return RIEN_A_JOUER, f"{len(codes)} code(s) d'épreuves longues" + suite, 0
+    texte, refus = P.texte_de_la_demande(a.fabricant_main, a_envoyer, pointe, journal)
+    if texte is None:
+        return P.ECHEC, refus, 0
+    if a.a_blanc:
+        return P.A_BLANC, "demanderait sur main : " + ",".join(a_envoyer), 0
+    clone = os.path.join(a.travail, "public_main_reportes")
+    P.shutil.rmtree(clone, ignore_errors=True)
+    try:
+        _, url = P.lancer(["git", "-C", base, "remote", "get-url", "origin"], journal)
+        _, tete = P.lancer(["git", "-C", base, "rev-parse", "refs/remotes/origin/main"], journal)
+        P.lancer(["git", "clone", "-q", "--shared", "--no-checkout", base, clone], journal)
+        P.lancer(["git", "-C", clone, "remote", "set-url", "origin", url.strip()], journal)
+        P.lancer(["git", "-C", clone, "checkout", "-q", "--detach", tete.strip()], journal)
+        action, motif = P.deposer_la_demande(clone, "main", a_envoyer, pointe, journal, texte)
+    finally:
+        P.shutil.rmtree(clone, ignore_errors=True)
+    return action, motif + suite, len(a_envoyer) if action == P.FAITE else 0
+
+
 def codes_de_la_branche(prive, pointe, fabricant_main, travail, branche, journal):
     """Rend les codes d'épreuves longues que le relais publié pour cette branche connaîtra (simples, tranches), ou None.
 
@@ -667,7 +736,8 @@ def main():
       ① sources COMMUNES — fetch du privé (sauf --sans-fetch), fabricant de main chargé
       et contrôlé (P.controler_le_fabricant_de_main), clone ou fetch du public, sonde d'écriture à blanc (sauf
       --a-blanc), places occupées (E.passages_github, une liste par fiche longue), résultats (E.resultats_github), branches du motif et leurs
-      pointes, demandes publiques ; une seule illisible → IMPOSSIBLE, rien n'est envoyé ; ② pour chaque branche :
+      pointes, demandes publiques ; une seule illisible → IMPOSSIBLE, rien n'est envoyé ; ①bis le dimanche et le
+      lundi, `demander_les_reportes` ; ② pour chaque branche :
       faits (P.relever_les_faits : base FILE-2, marque EN_COURS, code de main), fraîcheur (P.FRAICHEUR_S), codes de
       la table (branches du motif) puis ceux de la note (`codes_de_la_note`, toute travail-* fraîche), réduits aux
       codes que le relais connaît, `manquantes` (EN VOL si un passage long de la branche vit) ; ③ `choisir` ; ④ pour chaque envoi : P.publier_la_branche ; ⑤ journal court.
@@ -698,10 +768,11 @@ def main():
     p.add_argument("--a-blanc", action="store_true")
     p.add_argument("--commit-file-2", default=P.COMMIT_FILE_2)
     p.add_argument("--heure", default=None)
+    p.add_argument("--jour", default=None)   # AAAA-MM-JJ, réglage des épreuves : le jour des épreuves reportées
     a = p.parse_args()
     journal = P.Journal(a.journal)
     heure = datetime.now(P.PARIS).strftime("%Y-%m-%d %Hh%M")
-    court, rouge = [], False
+    court, rouge, des_reportes = [], False, ""
     horloge = Horloge(a.heure)
     pause = en_pause(horloge)
     if pause:
@@ -775,6 +846,18 @@ def main():
         publiques = set(publiques.split())
         demandes = demandes_publiques(base, [b["branche"] for b in branches], journal)
         libres = plafond - occupees
+        jour = datetime.strptime(a.jour, "%Y-%m-%d").replace(tzinfo=P.PARIS, hour=12) if a.jour else datetime.now(P.PARIS)
+        if jour.weekday() in JOURS_DES_REPORTES and not seulement and not garde_du_soir(horloge, a.gh, a.public, prioritaires):
+            try:
+                action, motif_court, n = demander_les_reportes(a, base, resultats, "main" in branches_vivantes, jour, journal)
+            except P.Impossible:
+                raise
+            except Exception as e:   # noqa: BLE001 — la règle illisible n'arrête pas les branches en attente ; elle se dit
+                journal.ecrire("REPORTÉS :\n" + traceback.format_exc())
+                action, motif_court, n = P.ECHEC, f"épreuves reportées illisibles ({type(e).__name__})", 0
+            libres -= n
+            rouge = rouge or action in P.ROUGES
+            des_reportes = f"  main, épreuves reportées : {action}{' — ' + motif_court if motif_court else ''}"
         candidats, etats = [], {}
         for b in branches:
             branche, pointe = b["branche"], b["pointe"]
@@ -846,6 +929,8 @@ def main():
             court.append(f"  {branche} {pointes[branche][:9]} : {action}{' — ' + motif_court if motif_court else ''}")
             if branche in publiques:
                 print(f"{branche} {pointes[branche][:9]} : {action}", flush=True)
+        if des_reportes:
+            court.append(des_reportes)
         print(court[0], flush=True)
     except P.Impossible as e:
         journal.ecrire("IMPOSSIBLE : " + str(e))
