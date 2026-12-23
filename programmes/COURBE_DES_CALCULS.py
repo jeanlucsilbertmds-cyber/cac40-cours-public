@@ -343,7 +343,11 @@ def divisions_des_sorties(racine, contrats, barres, connus, seuil):
       facteur à l'envers, fabriquerait deux sauts au lieu d'en retirer un ; il arrête.
     ⑨ CE QUI CLOCHE — Seules les divisions qui touchent un membre de l'indice, ou l'année qui précède son entrée, sont au
       fichier ; les autres opérations des sociétés sorties (droits, actions gratuites, distributions, dont Universal
-      Music chez Vivendi en 2021) restent inconnues : ces valeurs restent donc nommées comme telles par `corriger`.
+      Music chez Vivendi en 2021) restent inconnues : ces valeurs restent donc nommées comme telles par `corriger`. LE CONTRÔLE DU FACTEUR VOISIN ne vaut que pour une division
+      ENTIÈRE (1 action devient n) : un regroupement, ou un « 3 pour 2 », faux d'un cran passerait ; il n'y en a aucun au
+      fichier (superviseur R-759 et Cowork RF-5, 23-12-2026). À l'inverse, une vraie division par 10 un jour où l'action
+      bouge de plus de 5 % est refusée, sous le message « ne se voit pas dans les cours » : tout s'arrête, rien de faux ne
+      passe.
     ⑩ EFFET — Lit un fichier.
     ⑪ TERMINAISON — Rend la main ou lève. Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
