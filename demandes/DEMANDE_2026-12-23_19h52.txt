@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=MoulGenT44,MoulGenT26,MoulGenT8,MoulGenT62
+pointe=dd10341d81553202957a47323c586b3b215057eb
