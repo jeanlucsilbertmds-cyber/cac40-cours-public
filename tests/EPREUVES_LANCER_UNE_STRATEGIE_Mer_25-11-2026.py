@@ -295,7 +295,54 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
         fh.write("date,cloture\n")
         for j in range(1, 21):
             fh.write("2024-03-%02d,%d\n" % (j, 100 + j))
+    # LE CARNET (A-768 ③) relève l'empreinte des cours fixés à ⓪ : les 20 ans par défaut, ou le maître. Deux fichiers
+    # FACTICES à leurs noms, lus dans le programme qui les porte ; aucune doublure ne les lit.
+    vingt_ans = _re_garde.search(r'^COURS_DES_VINGT_ANS = "([^"]+)"', open(os.path.join(
+        SOURCE_DES_PROGRAMMES, "PREPARER_LA_MOULINETTE_D_ESSAI.py"), encoding="utf-8").read(), _re_garde.M).group(1)
+    os.makedirs(os.path.join(dossier, "temoins"))
+    for rel in (vingt_ans, "donnees/cours_maitre.csv"):
+        with open(os.path.join(dossier, rel), "w", encoding="utf-8") as fh:
+            fh.write("date,cloture\n2024-03-01,101\n")
+    with open(os.path.join(dossier, "donnees", "REGLAGES_DU_REGISTRE_DES_ESSAIS.csv"), "w", encoding="utf-8") as fh:
+        fh.write(REGLAGES_DU_CARNET)
     return dossier
+
+
+# LE CARNET DES RÉSULTATS (A-768 ③, 23-12-2026) : le lanceur le lit avant la première tranche et y range les résultats.
+# L'épreuve lui donne un dépôt LOCAL jetable, dont l'adresse ÉCRITE est celle-ci et dont le transport est un dossier
+# (`url.<dossier>.insteadOf`) : la même vérification du « dépôt commun » que pour le vrai dépôt.
+ADRESSE_DU_CARNET = "https://epreuve.invalid/carnet"
+REGLAGES_DU_CARNET = ("cle,valeur,statut,source\npoussees_des_regards,3,épreuve,épreuve\n"
+                      "depot_des_regards,%s,épreuve,épreuve\n" % ADRESSE_DU_CARNET)
+
+
+def brancher(clone, distant):
+    """Donne au clone l'adresse ADRESSE_DU_CARNET, transportée par le dossier `distant`. [rend: rien]
+
+    ①–⑪ : ① le dépôt commun des épreuves · ② `depots`, `carnet_d_epreuve` · ③ deux chemins · ④ `clone` a un dépôt
+    distant « origin » · ⑤ — · ⑥ deux réglages git · ⑦ — · ⑧ `REGISTRE._depot_commun` compare l'adresse configurée ·
+    ⑨ — · ⑩ écrit la configuration du clone · ⑪ rend la main, ou lève. [sort: non]"""
+    git_local(clone, "remote", "set-url", "origin", ADRESSE_DU_CARNET)
+    git_local(clone, "config", "url.%s.insteadOf" % distant, ADRESSE_DU_CARNET)
+
+
+def carnet_d_epreuve(racine):
+    """Rend le clone jetable qui porte le carnet de cette racine, fabriqué au premier appel. [rend: 1]
+
+    ①–⑪ : ① un carnet par racine, pour qu'un cas ne voie pas les résultats d'un autre · ② `lancer` · ③ `racine` · ④ — ·
+    ⑤ UNE valeur : le chemin · ⑥ dépôt nu, clone, réglages, `brancher` · ⑦ — · ⑧ A-768 ③ · ⑨ — · ⑩ écrit à côté de la
+    racine · ⑪ rend la main, ou lève. [sort: non]"""
+    base = racine.rstrip("/") + "_carnet"
+    clone, distant = os.path.join(base, "clone"), os.path.join(base, "distant.git")
+    if not os.path.isdir(clone):
+        os.makedirs(os.path.join(clone, "donnees"))
+        git_local(base, "init", "-q", "--bare", "-b", "main", distant)
+        git_local(clone, "init", "-q", "-b", "main")
+        git_local(clone, "remote", "add", "origin", distant)
+        with open(os.path.join(clone, "donnees", "REGLAGES_DU_REGISTRE_DES_ESSAIS.csv"), "w", encoding="utf-8") as fh:
+            fh.write(REGLAGES_DU_CARNET)
+        brancher(clone, distant)
+    return clone
 
 
 def lancer(prog, racine, *opts):
@@ -304,6 +351,8 @@ def lancer(prog, racine, *opts):
     ①–⑪ : ① lancer · ② chaque cas · ③ `prog` : chemin du lanceur, `racine`, options · ④ — · ⑤ DEUX valeurs ·
     ⑥ subprocess · ⑦ secondes · ⑧ — · ⑨ — · ⑩ le lanceur écrit sous la racine · ⑪ borné. [sort: non]
     """
+    if os.path.isdir(racine) and not any(o.startswith("--carnet=") for o in opts):
+        opts += ("--carnet=" + carnet_d_epreuve(racine),)
     p = subprocess.run([sys.executable, "-B", prog, racine, SID, ESSAI] + list(opts), capture_output=True, text=True,
                        timeout=120)
     return p.returncode, p.stdout + p.stderr
@@ -722,7 +771,7 @@ def attendre_les_vivants(racine, branches, delai_s, pas_s, horloge=None):
         raise L.T.AttenteDepassee("ÉCHEC — attente dépassée : passages encore vivants (épreuve G10d)", [], ["7001"])
 L.T.attendre_les_vivants = attendre_les_vivants
 if a.get("places"):   # A-1584 (G11) : un réservoir étroit, pour que 7 tranches fassent plusieurs paquets
-    L.T.PLACES_DE_LA_MOULINETTE = a["places"]
+    L.T.PLACES_DE_LA_MOULINETTE = L.T.CODES_D_UN_PAQUET = a["places"]
 if a.get("cout"):
     L.E.COUT_DE_REFERENCE_D_UNE_VERSION = a["cout"]
 if a.get("elargir"):
@@ -857,6 +906,7 @@ def depots(dossier, copie, avant_main=None):
     git_local(clone, "commit", "-q", "-m", "main de l'épreuve")
     git_local(clone, "push", "-q", "origin", "main")
     git_local(clone, "fetch", "-q", "origin")
+    brancher(clone, distant)
     return clone
 
 
@@ -1311,7 +1361,7 @@ def les_cas_github(prog, travail):
                       res.get("code"), e.get("statut"), envois, res.get("receptions"), ordre, res.get("vivants"),
                       msg[:160], (res.get("plantage", "") + res.get("exception", ""))[-200:])))
     # G11 — A-1584 (BACKLOG, 20-12-2026) : une branche de jeu PAR PAQUET, au même commit. Réservoir réduit à 3 places
-    # (le pilote change T.PLACES_DE_LA_MOULINETTE) : 7 tranches → 3 paquets → la branche de jeu et « -b2- », « -b3- »,
+    # et paquets de 3 (le pilote change T.PLACES_DE_LA_MOULINETTE et, depuis A-1619, T.CODES_D_UN_PAQUET) : 7 tranches → 3 paquets → la branche de jeu et « -b2- », « -b3- »,
     # toutes au distant à la même pointe ; l'état les nomme, et liste les deux supplémentaires « en trop » une fois
     # tout reçu. G11x : une « -b2- » déjà là à une autre pointe → refus, rien n'est envoyé ni écrasé. G11r : reprise,
     # les passages vivants sont relevés sur les TROIS branches.

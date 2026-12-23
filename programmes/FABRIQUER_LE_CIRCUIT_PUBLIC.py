@@ -1654,7 +1654,8 @@ jobs:
 # doivent jamais attendre (le soir, le relais) plus les circuits longs (séries et épreuves, un seul groupe) tiennent dans
 # TACHES_EN_MEME_TEMPS_DU_COMPTE ; la publication refuse sinon (`fabriquer_et_publier`).
 # (TACHES_EN_MEME_TEMPS_DU_COMPTE est écrite plus haut, avant TRANCHES_DE_LA_NUIT : A-896, la certification la lit.)
-# LA LARGEUR CIBLE DES CIRCUITS LONGS (« max-parallel » des séries et des épreuves longues) : 18, décision de Jean-Luc
+# LA LARGEUR CIBLE DES CIRCUITS LONGS (« max-parallel » des séries et de la certification ; pour les épreuves longues,
+# ce sont les places seules, depuis le 22-12-2026, A-1619) : 18, décision de Jean-Luc
 # A-888 du 17-11-2026 22h30 (« 1 », pour l'option « 18 en parallèle (recommandé) ») : 2 places toujours libres pour le
 # circuit du soir et le relais. Changer la décision = changer ce seul nombre. 18 = 20 − les deux circuits qui ne doivent
 # jamais attendre (soir 1, relais 1, largeurs CALCULÉES) : à 20, l'épreuve de la largeur et la publication refusent, car
@@ -2084,7 +2085,10 @@ except (OSError, ValueError) as _e:
 # l'épreuve « StochRemontee » du nouveau module programmes/MODULE_SIGNAL_STOCHASTIQUE_REMONTEE.py,
 # tests/EPREUVES_DU_SIGNAL_STOCHASTIQUE_REMONTEE_Lun_21-12-2026.py ; la table était pleine (100) ; défaut D1 du
 # superviseur R-759 du 21-12-2026 ; même décision A-1363.
-EPREUVES_AU_PLUS = 101
+# 101 → 102 le 23-12-2026 (A-768 ③, le carnet des résultats, confirmé par Jean-Luc le 23-12-2026 à 14h53) : l'épreuve
+# « CarnetResultats », tests/EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py ; la table était pleine (101) ; même
+# décision A-1363.
+EPREUVES_AU_PLUS = 102
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
@@ -2638,7 +2642,7 @@ EPREUVES = ("""# EPREUVES LONGUES D'UN TENANT, EN PARALLELE — FICHIER FABRIQU�
 # ou par le relais .github/workflows/demande_de_serie.yml (demande « circuit=epreuve »), qui appuie sur ce même bouton.
 # À QUOI IL SERT (étape GHUB ②, décisions de Jean-Luc A-809, A-811, A-816 du 15-11-2026) : jouer sur les machines de ce
 # dépôt les épreuves trop longues pour la machine du Chat (plus de 10 minutes), une machine par épreuve, au plus
-# %(en_meme_temps)d à la fois, et rendre au DÉPÔT PRIVÉ, pour chacune, sa sortie entière et son code de sortie.
+# %(places)d à la fois (les places, ci-dessous), et rendre au DÉPÔT PRIVÉ, pour chacune, sa sortie entière et son code de sortie.
 # LA TABLE : l'entrée « epreuves » ne porte que des CODES ; la commande de chaque code est FIGÉE dans la table
 # « epreuves_longues » de tests/LANCEMENT_DES_EPREUVES.json de la version éprouvée (lue par
 # tests/outils/jouer_une_epreuve_longue.py) ; aucun argument ne vient de la demande.
@@ -2739,7 +2743,15 @@ jobs:
             --sortie="$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE"
 %(deposer)s""") % {
     "defaults": DEFAULTS, "installer": INSTALLER_LA_MESURE, "logiciels": LOGICIELS_DE_LA_CERTIFICATION,
-    "en_meme_temps": PARTS_EN_MEME_TEMPS, "branches": EPREUVES_BRANCHES, "groupe": GROUPE_DES_EPREUVES,
+    # TOUS LES JOBS D'UNE DEMANDE SONT CRÉÉS TOUT DE SUITE (A-1619, 22-12-2026) : « max-parallel » compte aussi les jobs
+    # EN ATTENTE de leur place ; à 18, le 19e job n'était créé qu'à la fin d'un autre, puis attendait SA place pendant
+    # que celle qui venait de se libérer restait vide. Ce qui borne à PLACES_LONGUES machines, c'est la place de chaque
+    # job (groupe « place-longue-<k> », en file : `largeur_d_une_fiche` le vérifie), pas ce nombre : A-888 (18 calculs
+    # au plus, 2 places libres pour le soir et le relais) est inchangé. TRANCHES_AU_PLUS est la taille d'une matrice.
+    # THÉORIQUE jusqu'au premier passage réel de plus de 18 jobs avec ce réglage : relever alors que les jobs sont tous
+    # créés dès la fin de « preparer », et l'écrire dans A-1619.
+    "en_meme_temps": TRANCHES_AU_PLUS, "places": PLACES_LONGUES, "branches": EPREUVES_BRANCHES,
+    "groupe": GROUPE_DES_EPREUVES,
     "entrees": EPREUVES_ENTREES + ENTREES_DES_PLACES, "titre_places": TITRE_DES_PLACES, "duree": DUREE_D_UNE_EPREUVE_LONGUE,
     "place_du_passage": groupe_de_place("inputs.premiere_place"), "place_de_l_entree": groupe_de_place("matrix.place"),
     "placer_matrice": placer_la_matrice("matrice"),
@@ -2905,7 +2917,9 @@ def CHOISIR_LES_PLACES():
       annoncés, aucune fenêtre ne remplit les M places jusqu'au bout : un job court qui finit libère une place que
       personne ne reprend, pendant que d'autres jobs attendent derrière un job long (19h10 : 9 places occupées sur
       18, 14 jobs en attente, tous sur les places 1 à 8 ; 19h37 : 6 sur 18, 5 en attente sur les places 1, 6, 7 et
-      8). Un second mécanisme le renforce : « max-parallel » (18) d'un passage compte aussi ses jobs EN ATTENTE ; le
+      8). Un second mécanisme le renforçait jusqu'au 22-12-2026 pour les épreuves longues (retiré : A-1619,
+      « en_meme_temps » du gabarit EPREUVES) et le renforce encore pour les séries et la certification :
+      « max-parallel » (18) d'un passage compte aussi ses jobs EN ATTENTE ; le
       job numéro 18 et les suivants ne sont créés qu'à la fin d'un job du même passage, et vont alors sur LEUR place,
       pas sur celle qui vient de se libérer (vu le 10-12-2026 : ProprietesChaine, place 7, créé à 18h45m46 à la fin
       de QuandJouerSabT0, place 11). Ce choix-ci ne fait que répartir ; une file commune (place prise au DÉPART du

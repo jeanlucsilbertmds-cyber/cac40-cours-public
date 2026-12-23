@@ -10,10 +10,11 @@ longues (epreuves_longues.yml du dépôt public, fabriqué par programmes/FABRIQ
 désormais des FAMILLES DE TRANCHES : une entrée de tests/LANCEMENT_DES_EPREUVES.json qui porte « tranches » = N se
 déplie en N codes « <famille>T<k> », chacun une machine, sa commande figée dans la table (k et N compris). Exemple
 réel : la famille « MoulEssai » (fiche d'essai ESSAI-C5-2000-2026, 3 tranches).
-  ① ENVOYER : publier la version en attente et déposer, par paquets d'au plus PLACES_DE_LA_MOULINETTE codes (la largeur
-    du réservoir des places longues, lue dans le fabricant), les demandes des tranches voulues (toutes, ou celles
+  ① ENVOYER : publier la version en attente et déposer, en UNE demande tant qu'elle tient sous la borne du relais
+    (paquets d'au plus CODES_D_UN_PAQUET codes, A-1619), les tranches voulues (toutes, ou celles
     « À REJOUER ») — par programmes/ENVOYER_LES_EPREUVES_SUR_GITHUB.py ; les paquets sont répartis sur les branches
-    données (le lanceur en pose plusieurs au même commit, A-1584), pour que plusieurs passages tournent ensemble.
+    données (le lanceur en pose plusieurs au même commit quand il faut plusieurs paquets, A-1584), pour que plusieurs
+    passages tournent ensemble.
   ② RECEVOIR : rapatrier les sorties des passages (tests/outils/rapatrier_les_epreuves_longues.py), garder celles des
     tranches de la famille dont le code de sortie est 0, et les confier à DECOUPER_LA_MOULINETTE.rassembler, qui
     refuse tout bloc d'une autre chaîne et dit « À REJOUER » ; ce programme écrit alors la ligne qui les renvoie.
@@ -93,10 +94,22 @@ RAPATRIEUR = os.path.join("tests", "outils", "rapatrier_les_epreuves_longues.py"
 # TACHES_EN_MEME_TEMPS_DU_COMPTE = 20 tâches ; A-888 (17-11-2026 à 22h30, « 18 calculs en parallèle au plus, et 2
 # places toujours libres pour le circuit du soir et le relais ») en retire 2, hors du réservoir ; le réservoir,
 # PLACES_LONGUES, en garde donc 18, et chaque job long y porte un groupe « place-longue-1 » … « place-longue-18 » : même
-# un paquet de toute la largeur ne prend jamais une place du soir. Un paquet de toute la largeur, une demande, un
-# passage (exemple : 63 tranches → paquets de 18, 18, 18, 9).
+# une demande de toutes les tranches ne prend jamais une place du soir. Ce nombre compte les VAGUES (délai d'attente du
+# lanceur) ; il ne coupe plus les demandes depuis le 22-12-2026 (CODES_D_UN_PAQUET, plus bas).
 _FABRICANT_DES_PLACES = LIVRER.charger(os.path.join(ICI, "FABRIQUER_LE_CIRCUIT_PUBLIC.py"), "FABRICANT_DES_PLACES")
 PLACES_DE_LA_MOULINETTE = _FABRICANT_DES_PLACES.PLACES_LONGUES
+# LES CODES D'UNE DEMANDE : LA TAILLE D'UNE MATRICE, PAS LE NOMBRE DE PLACES (A-1619, 22-12-2026). D'OÙ ÇA VIENT : le
+# lancement de C-53 (IND-003-RETEST, 63 tranches), question de Jean-Luc à 11h16, « Optimisable ? », puis sa décision de
+# 17h10, « 1 » (la livraison de réparations d'abord, dont « la répartition automatique des morceaux »). LE DÉFAUT : des
+# paquets de 18 faisaient quatre demandes, donc quatre tâches « preparer » ; les trois dernières attendaient, sur la
+# place 1, la fin d'un ou deux calculs, et 5 places se sont vidées (12h05) ; il a fallu annuler et renvoyer à la main,
+# deux fois. LE REMÈDE : une seule demande de toutes les tranches (63 codes : 756 octets, sous les 1 000 du relais), une
+# seule préparation, tous les jobs créés aussitôt et mis en file chacun sur sa place (« max-parallel » du gabarit
+# EPREUVES). Jamais plus de PLACES_DE_LA_MOULINETTE machines : ce sont les places qui bornent. Et une seule branche de
+# jeu au lieu de quatre (A-1585 : les branches en trop restaient au dépôt). Une demande trop longue est toujours coupée
+# (`paquets`, `_tient`), et ses paquets répartis sur plusieurs branches (A-1584). CE QUI RESTE : la place d'une tranche
+# est fixée d'avance ; des tranches de durées inégales laissent des places vides à la fin (A-1619 ①).
+CODES_D_UN_PAQUET = _FABRICANT_DES_PLACES.TRANCHES_AU_PLUS
 CODES = (0, 1, 2, 3, 5)
 # LA COMMANDE GÉNÉRIQUE (A-1559) : écrite une fois dans DECOUPER_LA_MOULINETTE.COMMANDE_GENERIQUE (R-708, superviseur
 # R-759 du 20-12-2026, N4), lue ici sous ce nom.
@@ -241,11 +254,10 @@ def lire_les_k(texte, n):
 def paquets(codes, taille=None, tient=None):
     """Rend les codes coupés en paquets d'au plus `taille` dont chacun `tient` dans une demande, dans l'ordre.
 
-    ① RÔLE — Une demande par paquet : au plus PLACES_DE_LA_MOULINETTE machines par passage, et une demande que le
-      relais accepte.
+    ① RÔLE — Une demande par paquet : au plus CODES_D_UN_PAQUET jobs par passage, et une demande que le relais accepte.
     ② CONTEXTE D'APPEL — `envoyer` (avec `tient`) ; LANCER_UNE_STRATEGIE (sans `tient`, pour savoir combien de
       branches de jeu poser) ; les épreuves (G9).
-    ③ ENTRÉE — `codes` : une liste ; `taille` : None (PLACES_DE_LA_MOULINETTE, lue à l'APPEL : une épreuve peut la
+    ③ ENTRÉE — `codes` : une liste ; `taille` : None (CODES_D_UN_PAQUET, lue à l'APPEL : une épreuve peut la
       changer) ou un entier ≥ 1 ; `tient` : None, ou une fonction (liste de codes) → vrai si la demande de ces codes
       reste sous la borne du relais.
     ④ CONDITIONS D'ENTRÉE — Un code seul tient toujours (sinon ValueError : aucune découpe ne le ferait tenir).
@@ -254,7 +266,7 @@ def paquets(codes, taille=None, tient=None):
     ⑥ TRAITEMENT — Glouton, dans l'ordre : un code est ajouté au paquet en cours tant que le paquet garde au plus
       `taille` codes et que `tient` (s'il est donné) dit vrai ; sinon un paquet neuf commence.
     ⑦ UNITÉ — Codes.
-    ⑧ POURQUOI — Commentaire de PLACES_DE_LA_MOULINETTE (A-1584) ; la borne de taille est celle du fabricant
+    ⑧ POURQUOI — Commentaire de CODES_D_UN_PAQUET (A-1619) ; la borne de taille est celle du fabricant
       (TAILLE_DE_DEMANDE, que `texte_de_la_demande` refuse au-delà) : un paquet plus large que les 8 d'avant ne doit
       jamais produire une demande que le relais refuse.
     ⑨ CE QUI CLOCHE — `tient` est essayé à chaque ajout : n appels pour n codes (quelques microsecondes chacun).
@@ -262,7 +274,7 @@ def paquets(codes, taille=None, tient=None):
     ⑪ TERMINAISON — Rend la main, ou lève ValueError.
     [sort: non]
     """
-    taille = taille or PLACES_DE_LA_MOULINETTE
+    taille = taille or CODES_D_UN_PAQUET
     rendu = []
     for code in codes:
         if rendu and len(rendu[-1]) < taille and (tient is None or tient(rendu[-1] + [code])):
@@ -341,7 +353,7 @@ def envoyer(racine, branche, nom, texte_des_k):
     ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 5 (en-tête ⑤).
     [rend: 1]
     ⑥ TRAITEMENT — La famille lue dans la table du CLONE (`famille` sur la racine) ; les k ; les codes ; LIVRER.constantes_du_fabricant et « git fetch » (comme
-      ENVOYER.main) ; les paquets (`paquets`, largeur PLACES_DE_LA_MOULINETTE, chaque demande essayée par la fabrique
+      ENVOYER.main) ; les paquets (`paquets`, au plus CODES_D_UN_PAQUET codes, chaque demande essayée par la fabrique
       du fabricant de la racine, « texte_de_demande », sur une pointe de 40 caractères) ; `repartir` sur les branches ;
       pour chaque paquet, ENV.envoyer_une_branche(racine, « branche|codes », …) — ENVOYER y revérifie
       chaque code contre le fabricant de la branche — puis une ligne ENVOYÉ / REFUSÉ / PLANTAGE par ENV.ligne

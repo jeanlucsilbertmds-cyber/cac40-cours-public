@@ -22,7 +22,7 @@ Simulation uniquement, jamais d'ordre réel.
   défaut sur « trous » qui nomme SU · M4 `refus_des_manifestes` du garde-fou des livraisons, PAR SON COMPORTEMENT : rien
   sur M1, un refus « MANIFESTE PÉRIMÉ » sur M2, un refus « NON MESURÉS » sans le programme de contrôle. Sabotages : S1 la
   comparaison du contrôle neutralisée → M2 et M3 rougissent · S2 le refus d'un manifeste périmé retiré du garde-fou → M4
-  rougit · M5 (PD-1 du relu préparatoire 2 de Cowork) `main` du garde-fou porte `refus.extend(refus_des_manifestes(…))`,
+  rougit · M5 (PD-1 du relu préparatoire 2 de Cowork) `main` du garde-fou met le rendu de `refus_des_manifestes(…)` dans ses refus,
   lu dans l'arbre syntaxique — S3 le retire · M6 (PD-2) le champ « doublons » changé seul → défaut sur « doublons » — S4
   réduit la comparaison à « trous » · M7 un manifeste qui n'est pas du JSON → « manifeste illisible » — S5 le saute ·
   M8 la ligne de commande rend 0, 1, 2 (à jour, périmé, sans ASSEMBLER) — S6 et S7 rendent 0.
@@ -35,9 +35,9 @@ Simulation uniquement, jamais d'ordre réel.
   (R-731 : épreuves à la main avec sabotages ; R-732 : un cas au moins vient d'une VRAIE ligne, ici l'ancien manifeste
   réel et la vraie ligne SU de la table).
 ⑨ CE QUI CLOCHE — M4 joue la fonction du garde-fou, pas `main` entier (plus de dix minutes) : que `main` l'appelle
-  repose sur une ligne, `refus.extend(refus_des_manifestes(…))`, que M5 lit dans l'arbre syntaxique ; LIMITE
-  (superviseur R-759 du 11-12-2026, PD-1) : M5 voit l'appel où qu'il soit dans `main`, même dans une branche morte
-  (`if False:`) ; il prouve la présence de l'appel, pas qu'il s'exécute. Les liens symboliques supposent un système qui les accepte (Linux de GitHub et de l'agent).
+  repose sur deux lignes, le rendu de `refus_des_manifestes(…)` puis `refus.append`, que M5 lit dans l'arbre syntaxique ; LIMITE
+  (superviseur R-759 du 11-12-2026, PD-1) : M5 ne voit que le premier niveau de `main` (pas une branche morte depuis le
+  22-12-2026) ; il prouve la présence de l'appel, pas qu'il s'exécute. Les liens symboliques supposent un système qui les accepte (Linux de GitHub et de l'agent).
 ⑩ EFFET — Écrit dans des dossiers temporaires, effacés à la fin.
 ⑪ TERMINAISON — Sort par sys.exit. Chaque monde est lu par le contrôle en quelques secondes ; aucun appel ne boucle.
   [sort: oui]
@@ -62,7 +62,7 @@ SABOTAGES = {
     "S2": (GARDE_FOU, "    if perimes:\n        return [", "    if False:\n        return [",
            ("M4",), "le refus d'un manifeste périmé retiré du garde-fou"),
     # relu préparatoire 2 de Cowork (11-12-2026), PD-1 et PD-2 : chaque garantie a son cas et son sabotage
-    "S3": (GARDE_FOU, "    refus.extend(refus_des_manifestes(", "    (refus_des_manifestes(", ("M5",),
+    "S3": (GARDE_FOU, "        refus.append(_manifestes[0])", "        str(_manifestes[0])", ("M5",),
            "l'appel du contrôle retiré de main du garde-fou (son rendu ne va plus dans refus)"),
     "S4": (CONTROLE, "        champs = sorted(k for k in set(lu) | set(ecrit) if lu.get(k) != ecrit.get(k))",
            "        champs = [\"trous\"] if lu.get(\"trous\") != ecrit.get(\"trous\") else []", ("M6",),
@@ -185,16 +185,18 @@ def cas(racine, sabotage=None):
                    and len(r_sans) == 1 and "NON MESURÉS" in r_sans[0],
                    "garde-fou : à jour %s · périmé %s · contrôle absent %s" % (
                        r_m1, [x[:60] for x in r_m2], [x[:60] for x in r_sans]))
-        # M5 (PD-1) : PROPRIÉTÉ LUE DANS L'ARBRE SYNTAXIQUE du garde-fou du monde — `main` contient un appel
-        # `refus.extend(refus_des_manifestes(…))` : le rendu du contrôle va dans les refus
+        # M5 (PD-1) : PROPRIÉTÉ LUE DANS L'ARBRE SYNTAXIQUE du garde-fou du monde — `main` range le rendu de
+        # `refus_des_manifestes(…)` sous un nom, et le premier texte de ce nom va dans les refus (`refus.append(nom[0])`)
+        # sous le seul test de ce nom (« append » depuis le 22-12-2026, A-1622)
         import ast as _ast
         arbre = _ast.parse(open(gf, encoding="utf-8").read())
         fm = next(n for n in arbre.body if isinstance(n, _ast.FunctionDef) and n.name == "main")
-        appel = any(isinstance(n, _ast.Call) and isinstance(n.func, _ast.Attribute) and n.func.attr == "extend"
-                    and isinstance(n.func.value, _ast.Name) and n.func.value.id == "refus"
-                    and any(isinstance(a, _ast.Call) and getattr(a.func, "id", "") == "refus_des_manifestes"
-                            for a in n.args) for n in _ast.walk(fm))
-        r["M5"] = (appel, "main du garde-fou : refus.extend(refus_des_manifestes(…)) %s" % ("présent" if appel else "ABSENT"))
+        noms = {c.id for n in fm.body if isinstance(n, _ast.Assign) and isinstance(n.value, _ast.Call)
+                and getattr(n.value.func, "id", "") == "refus_des_manifestes" for c in n.targets if isinstance(c, _ast.Name)}
+        appel = any(isinstance(n, _ast.If) and isinstance(n.test, _ast.Name) and n.test.id in noms
+                    and _ast.unparse(n.body[0]) == "refus.append(%s[0])" % n.test.id for n in fm.body)
+        r["M5"] = (appel, "main du garde-fou : le rendu de refus_des_manifestes(…) va dans refus : %s"
+                   % ("présent" if appel else "ABSENT"))
         # M6 (PD-2, « tous les champs ») : le manifeste réel, champ « doublons » changé, rien d'autre
         import json as _json
         mf = _json.load(open(os.path.join(racine, MANIFESTE), encoding="utf-8"))

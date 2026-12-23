@@ -42,7 +42,13 @@ refuserait.
 USAGE
     python3 -B programmes/LANCER_UNE_STRATEGIE.py <racine> <STRATÉGIE> <ESSAI> [--tranches=N]
         [--famille-deja-jouee-declaree=<qui, quand, mots de la décision>] [--cours-du-maitre] [--depot=<dépôt jugé>]
-        [--sur-github=<clone privé>]
+        [--sur-github=<clone privé>] [--carnet=<clone privé>] [--rejeu-voulu=<raison>]
+    LE CARNET DES RÉSULTATS (A-768 ③, décision de Jean-Luc du 14-11-2026, confirmée le 23-12-2026 à 14h53 : « il se
+    resservira systématiquement » ; programmes/TENIR_LE_CARNET_DES_RESULTATS.py) : avant la première tranche, le lanceur
+    cherche au carnet le même calcul (réglages, cours, code, données) et REFUSE de le rejouer en montrant où est le
+    résultat ; « --rejeu-voulu=<raison> » rejoue quand même, et la raison est écrite au carnet. Après ③, les résultats y
+    sont rangés, avant ④ ; s'ils ne peuvent pas l'être, le lancement est en échec. Le carnet se lit et s'écrit par le
+    clone de « --sur-github= », ou par celui de « --carnet= » pour un jeu fait ici.
     L'EXAMEN FINAL (A-1375, 10-12-2026) : avec « --depot=<dépôt jugé> » (le dépôt git où J1PREP a posé la chaîne,
     A-1200), le lanceur enchaîne, juste après ④, J1PREP AUTOMATIQUE (A-1377 ③ : programmes/POSER_J1PREP_SUR_MAIN.py
     pose la chaîne sur la branche principale de ce dépôt, sous ses contrôles, la commite et la pousse ; déjà posée → rien
@@ -105,7 +111,8 @@ USAGE
   lui, la ligne EN_ATTENTE_DE_L_EXAMEN, écrite à l'écran et dans l'état · ⑨ LES COURS : avant ⓪,
   `--cours-du-maitre` est passé à l'enchaîneur « preparer » ; après ⓪, les cours lus au journal
   (`E.options_de_cours`) sont affichés et une option `--cours-du-maitre` qui les contredit est refusée (code 1),
-  dans les DEUX sens depuis le 27-11-2026 (V1-3) : sans l'option, une chaîne commencée sur le maître est refusée.
+  dans les DEUX sens depuis le 27-11-2026 (V1-3) : sans l'option, une chaîne commencée sur le maître est refusée
+  · ⑩ LE CARNET (A-768 ③) : avant la première tranche, `consulter_le_carnet` ; après ③, `ranger_au_carnet`.
 ⑦ UNITÉ — secondes (délais, durées) ; heure de Paris (horodatages).
 ⑧ POURQUOI — A-1076 (⛔, 27-11-2026) : le 26-11-2026, le lanceur a joué IND-001-RETEST sur le fichier maître (2024-2026)
   au lieu des 20 ans, sans alerte ; les cours sont désormais fixés par l'enchaîneur (`--cours=` à toutes les étapes).
@@ -141,7 +148,7 @@ USAGE
   inscrite, ni le registre des essais (lu au dépôt distant, injoignable d'une copie sans .git) : le juge garde de toute
   façon sa propre porte du regard unique.
   ⑦ Le format du témoin « 4-juger-<version> » est recopié de l'enchaîneur. ⑧ La déclaration n'est qu'un texte.
-⑩ EFFET — Sous --sur-github= : pousse une branche au dépôt privé et dépose des demandes au dépôt public (par
+⑩ EFFET — Pousse la branche du carnet des résultats (A-768 ③). Sous --sur-github= : pousse une branche au dépôt privé et dépose des demandes au dépôt public (par
   TRANSPORTER). Écrit sous le dossier de la chaîne de la racine (par l'enchaîneur, et ici l'état et les sorties) ; à ④,
   l'enchaîneur ajoute la fiche de chaque version jugée au registre de la racine, et le juge écrit ce qu'il écrit. Aucun cours n'est lu ici.
 ⑪ TERMINAISON — Chaque appel à l'enchaîneur est borné (`DELAI`) ; l'enchaîneur borne lui-même chaque programme.
@@ -187,6 +194,13 @@ DECLARER = "--famille-deja-jouee-declaree="
 # L'EXAMEN FINAL (A-1375, décision de Jean-Luc du 10-12-2026 à 13h01) : l'option qui donne au lanceur le DÉPÔT JUGÉ,
 # où J1PREP (A-1200) a posé la chaîne ; avec elle, le lanceur enchaîne ⑤ « verdict » juste après ④.
 DEPOT = "--depot="
+# LE CARNET DES RÉSULTATS (A-768 ③) : le clone par lequel il se lit et s'écrit quand --sur-github= n'est pas donné, et la
+# raison écrite d'un rejeu voulu. Ce que le lanceur en sait est gardé dans l'état, sous la clé « carnet ».
+OPTION_DU_CARNET = "--carnet="
+REJEU = "--rejeu-voulu="
+# LE CARNET S'IMPORTE DANS LES DEUX FONCTIONS QUI S'EN SERVENT, jamais en tête : juger (④) et examiner (⑤) n'en ont pas
+# besoin, et une copie qui ne fait que cela n'a pas ses dépendances (emp.py). Mesuré le 23-12-2026 : importé en tête, il
+# faisait tomber les épreuves de l'examen final (E9) et de J1PREP automatique (J12), « No module named 'emp' ».
 # secondes : au-dessus du délai que l'enchaîneur laisse à la porte (E.DELAI_DU_VERDICT, LU et non recopié, R-708), avec
 # la même marge de 40 s que `DELAI` : c'est l'enchaîneur qui doit couper d'abord.
 DELAI_DU_VERDICT = E.DELAI_DU_VERDICT + 40
@@ -1126,7 +1140,7 @@ def poser_les_branches_supplementaires(clone, branche, pointe, nombre):
     ② CONTEXTE D'APPEL — `jouer_sur_github`, à chaque tour, juste avant l'envoi.
     ③ ENTRÉE — `clone` : le clone privé ; `branche` : la branche de jeu ; `pointe` : son commit (40 caractères, relu
       au distant par `poser_la_branche_de_jeu`) ; `nombre` : le nombre de branches voulues (≥ 1 ; exemple : 63
-      tranches en paquets de 18 → 4).
+      tranches en une seule demande → 1, depuis A-1619, 22-12-2026 ; en paquets de 18 → 4 avant).
     ④ CONDITIONS D'ENTRÉE — `branche` est au distant à `pointe`.
     ⑤ SORTIE — UNE valeur : [branche, …-b2-tranches, …, …-b<nombre>-tranches].
     [rend: 1]
@@ -1522,7 +1536,133 @@ def etapes_restantes(t, n):
     return [x for x in tout if x[2] not in t]
 
 
-def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, clone=None):
+def consulter_le_carnet(racine, sid, ch, etat, carnet, rejeu):
+    """Cherche au carnet le calcul qui va être joué ; rend None si le jeu peut partir, sinon le code de sortie.
+
+    ① RÔLE — Ne pas dépenser des heures de calcul pour un résultat que l'on a déjà (A-768 ③).
+    ② CONTEXTE D'APPEL — `executer`, une fois, juste avant la première tranche à jouer, ici ou sur GitHub.
+    ③ ENTRÉE — `racine`, `sid`, `ch`, `etat` ; `carnet` : le clone par lequel le lire, ou None ; `rejeu` : la raison de
+      --rejeu-voulu=, ou None.
+    ④ CONDITIONS D'ENTRÉE — Les étapes preparer et decliner sont faites.
+    ⑤ SORTIE — UNE valeur : None · 1 refus (même calcul déjà au carnet, ou code changé en cours de chaîne) · 2 carnet
+      injoignable ou illisible.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les empreintes du calcul, relevées maintenant · ② des tranches déjà jouées dans cette chaîne : les
+      empreintes doivent être celles inscrites à leur départ ; aucune d'inscrite (chaîne commencée avant le carnet) → code
+      et données INCONNUS · ③ `CARNET.chercher` : un même calcul sans raison de rejeu, donnée ici ou à un appel
+      précédent → refus qui nomme l'identifiant, la date et la commande pour lire le résultat ; un calcul qui n'en diffère
+      que par le code ou les données → affiché avec les fichiers changés, le jeu part · ④ empreintes et raison écrites
+      dans l'état.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une REPRISE passe : un lancement interrompu n'est pas au carnet, qui ne porte que des résultats finis ; et
+      la raison d'un rejeu vit dans l'état, elle n'est pas redemandée.
+    ⑨ CE QUI CLOCHE — Une chaîne interrompue dont une AUTRE copie a fini le même calcul entre-temps est refusée : le
+      résultat existe.
+    ⑩ EFFET — Écrit l'état ; affiche ; lit le dépôt distant.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (réseau).
+      [sort: non]
+    """
+    note = etat.setdefault("carnet", {})
+    try:
+        import TENIR_LE_CARNET_DES_RESULTATS as CARNET
+        if carnet is None:
+            raise V.Impossible("aucun clone pour lire le carnet des résultats : ajouter %s<clone privé>" % OPTION_DU_CARNET)
+        vues = CARNET.empreintes_du_lancement(racine, sid, ch)
+        if any(e.startswith("2-tranche-") for e in V.temoins(ch)):
+            avant = note.get("empreintes")
+            if avant is None:
+                print("CARNET : chaîne commencée avant le carnet, le code de ses premières tranches est %s" % CARNET.INCONNU)
+                vues.update(empreinte_du_code=CARNET.INCONNU, empreinte_des_donnees=CARNET.INCONNU, detail=[])
+            elif avant["empreinte_du_code"] == CARNET.INCONNU:
+                vues = avant
+            elif any(avant[k] != vues[k] for k in CARNET.EMPREINTES_DU_MEME_CALCUL):
+                m = "REFUS : %s changé(s) depuis les tranches déjà jouées de cette chaîne ; repartir d'une chaîne neuve" % (
+                    ", ".join(k for k in CARNET.EMPREINTES_DU_MEME_CALCUL if avant[k] != vues[k]))
+                ecrire_l_etat(ch, etat, "ÉCHEC", m)
+                print(m)
+                return 1
+        memes, proches = CARNET.chercher(carnet, vues)
+    except ImportError as e:
+        m = "CARNET DES RÉSULTATS IMPOSSIBLE À CONSULTER (R-734), rien n'est joué : programme absent (%s)" % e
+        ecrire_l_etat(ch, etat, "CONTRÔLE IMPOSSIBLE", m)
+        print(m)
+        return 2
+    except (V.Impossible, OSError, RuntimeError) as e:
+        m = CARNET.masquer("CARNET DES RÉSULTATS IMPOSSIBLE À CONSULTER (R-734), rien n'est joué : %s" % e)
+        ecrire_l_etat(ch, etat, "CONTRÔLE IMPOSSIBLE", m)
+        print(m)
+        return 2
+    for l, changes in proches:
+        print("CARNET : mêmes réglages et mêmes cours déjà joués le %s, avec un autre code ou d'autres données (%s) — %s"
+              % (l["joue_le"], ", ".join(changes), CARNET.ou_lire(l)))
+    raison = rejeu or note.get("raison_du_rejeu")
+    if memes and not raison:
+        m = ("REFUS : TRANCHES DÉJÀ JOUÉES, mêmes réglages, cours, code de calcul et données — %s ; pour rejouer quand "
+             "même : %s<raison>" % (" · ".join("%s (%s versions, joué le %s ; la règle du tri %s) : %s" % (
+                 l["id_lancement"], l["versions"], l["joue_le"],
+                 "n'a pas changé depuis" if l["empreinte_de_la_regle_du_tri"] == vues["empreinte_de_la_regle_du_tri"] else
+                 "A CHANGÉ depuis ou est inconnue : seul le tri serait à refaire", CARNET.ou_lire(l)) for l in memes), REJEU))
+        ecrire_l_etat(ch, etat, "ÉCHEC", m)
+        print(m)
+        return 1
+    note["empreintes"] = vues
+    if memes:
+        note["raison_du_rejeu"] = raison
+        print("CARNET : REJEU VOULU de %s — %s" % (" ".join(l["id_lancement"] for l in memes), raison))
+    else:
+        print("CARNET : calcul jamais joué, le jeu peut partir")
+    ecrire_l_etat(ch, etat, "EN COURS", "carnet des résultats consulté")
+    return None
+
+
+def ranger_au_carnet(ch, etat, carnet):
+    """Range au carnet les résultats et le tri de la chaîne ; rend None s'ils y sont, sinon le code de sortie.
+
+    ① RÔLE — Qu'aucun résultat joué ne se perde (A-768 ③).
+    ② CONTEXTE D'APPEL — `executer`, après le tri et avant le juge, à chaque appel : une chaîne déjà rangée ne l'est pas deux fois.
+    ③ ENTRÉE — `ch`, `etat` ; `carnet` : le clone par lequel l'écrire, ou None.
+    ④ CONDITIONS D'ENTRÉE — Les étapes assembler et trier ont leur témoin au journal.
+    ⑤ SORTIE — UNE valeur : None, ou 2 (rien n'a pu être rangé).
+      [rend: 1]
+    ⑥ TRAITEMENT — les empreintes des résultats et du tri déjà notées « rangées » dans l'état : rien à faire, sans
+      réseau ; sinon `CARNET.ranger` avec les empreintes et la raison gardées dans l'état, puis l'identifiant et ces
+      empreintes notés dans l'état.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Avant le juge : son échec ne doit pas empêcher de garder les résultats.
+    ⑨ CE QUI CLOCHE — L'examen final n'écrit rien au carnet : son verdict vit sur la branche des regards.
+    ⑩ EFFET — Pousse la branche du carnet ; écrit l'état ; affiche.
+    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (réseau).
+      [sort: non]
+    """
+    note = etat.setdefault("carnet", {})
+    t = V.temoins(ch)
+    a_ranger = [t.get(e, ("", ""))[1] for e in (E.FAITE["assembler"], E.FAITE["trier"])]
+    if note.get("range") == a_ranger:   # relancée pour ④ ou ⑤, dépôt joignable ou non : le résultat y est déjà
+        print("CARNET : %s déjà rangé" % note["id_lancement"])
+        return None
+    ecrire_l_etat(ch, etat, "EN COURS", "rangement au carnet des résultats")
+    try:
+        import TENIR_LE_CARNET_DES_RESULTATS as CARNET
+        if carnet is None:
+            raise V.Impossible("aucun clone pour écrire le carnet : ajouter %s<clone privé>" % OPTION_DU_CARNET)
+        ligne, neuve = CARNET.ranger(carnet, ch, note.get("empreintes"), note.get("raison_du_rejeu", ""))
+    except ImportError as e:
+        m = "RÉSULTATS NON RANGÉS AU CARNET, le lancement est en échec : programme absent (%s)" % e
+        ecrire_l_etat(ch, etat, "ÉCHEC", m)
+        print("ÉCHEC — " + m)
+        return 2
+    except (V.Impossible, OSError, ValueError, KeyError, RuntimeError) as e:
+        m = CARNET.masquer("RÉSULTATS NON RANGÉS AU CARNET, le lancement est en échec (relancer la même commande pour "
+                           "réessayer) : %s" % e)
+        ecrire_l_etat(ch, etat, "ÉCHEC", m)
+        print("ÉCHEC — " + m)
+        return 2
+    note.update(id_lancement=ligne["id_lancement"], range=a_ranger)
+    print("CARNET : %s %s (%s versions)" % (ligne["id_lancement"], "rangé" if neuve else "déjà rangé", ligne["versions"]))
+    return None
+
+
+def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, clone=None, carnet=None, rejeu=None):
     """Enchaîne les étapes restantes ; rend le code de sortie.
 
     ① RÔLE — Le cœur du lanceur.
@@ -1530,7 +1670,8 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
     ③ ENTRÉE — `racine` (absolu, sans .git), `sid`, `essai`, `n` (tranches ; None sous --sur-github= : calculé après
       ①) ; `declaration` : le texte de --famille-deja-jouee-declaree, ou None ; `maitre` : vrai sous
       `--cours-du-maitre` ; `depot` : le dépôt jugé (absolu) donné par --depot=, ou None ; `clone` : le clone privé de
-      --sur-github= (absolu), ou None.
+      --sur-github= (absolu), ou None ; `carnet` : le clone par lequel lire et écrire le carnet des résultats, ou None ;
+      `rejeu` : la raison de --rejeu-voulu=, ou None.
     ④ CONDITIONS D'ENTRÉE — `main` a vérifié les arguments et l'absence de .git.
     ⑤ SORTIE — UNE valeur : 0, 1, 2 ou 3 (voir ⑤ de l'en-tête).
     [rend: 1]
@@ -1540,7 +1681,10 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
       écrit dans l'état ; le découpage comparé au journal, le fichier de la stratégie à jouer fixé ; dans la
       boucle, une étape dont le témoin est déjà au journal (reçue de GitHub) est sautée ; la première « jouer » : `ou_jouer`
       → « github » : `jouer_sur_github`, son code s'il n'est pas 0 ; « manque » : CONTRÔLE IMPOSSIBLE, code 2 ; une
-      « jouer » restante sous « github » sans témoin → ÉCHEC (jamais jouée ici). Un Refus → ÉCHEC, code 1.
+      « jouer » restante sous « github » sans témoin → ÉCHEC (jamais jouée ici). Un Refus → ÉCHEC, code 1. Le carnet
+      des résultats (A-768 ③) : `consulter_le_carnet` avant la première « jouer », `ranger_au_carnet` après la boucle ;
+      leur code, s'ils en rendent un, arrête tout. Une fiche sans aucune opération (code 4 de l'enchaîneur) arrête la
+      chaîne comme avant (ÉCHEC, code 1), et ce résultat est rangé.
     ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — A-965, A-919, A-777 et C12.
     ⑨ CE QUI CLOCHE — voir ⑨ de l'en-tête.
@@ -1661,6 +1805,9 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
             if etape == "jouer" and ou == "github" and temoin in V.temoins(ch):   # reçue par `jouer_sur_github`
                 continue
             if etape == "jouer" and ou is None:
+                code = consulter_le_carnet(racine, sid, ch, etat, carnet, rejeu)
+                if code is not None:
+                    return code
                 ou, raison = ou_jouer(racine, clone)
                 print(raison)
                 etat["ou_jouer"] = {"ou": ou, "raison": raison}
@@ -1679,11 +1826,20 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
                 return 1
             code = faire_une_etape(racine, sid, essai, ch, etat, etape, args, temoin, maitre, ou)
             if code is not None:
+                if etat["etapes"][-1]["code"] == C.CODE_RESULTAT_AUCUNE_OPERATION:   # un résultat : il va au carnet
+                    message = etat["message"]
+                    etat["carnet"]["resultat"] = C.RESULTAT_AUCUNE_OPERATION
+                    code = ranger_au_carnet(ch, etat, carnet) or code
+                    if code == 1:
+                        ecrire_l_etat(ch, etat, "ÉCHEC", message + " — " + C.RESULTAT_AUCUNE_OPERATION)
                 return code
     except Refus as e:
         ecrire_l_etat(ch, etat, "ÉCHEC", "REFUS : %s" % e)
         print("REFUS — %s" % e)
         return 1
+    code = ranger_au_carnet(ch, etat, carnet)
+    if code is not None:
+        return code
     return juger_les_retenues(racine, sid, essai, ch, etat, depot)
 
 
@@ -1859,7 +2015,8 @@ def main(argv):
     ⑥ TRAITEMENT — ① 3 arguments, au plus une fois « --tranches=N » (N de 1 à 99), au plus une fois
       « --famille-deja-jouee-declaree=<texte non vide> », au plus une fois « --cours-du-maitre » et au plus une fois
       « --depot=<chemin non vide> », au plus une fois « --sur-github=<chemin non vide> », « --tranches » jamais
-      avec « --sur-github » (R-728 : N se calcule), aucune autre option, sinon usage et 2 · ② racine absente ou portant .git → 2 ; sous --sur-github= :
+      avec « --sur-github » (R-728 : N se calcule), au plus une fois « --carnet=<chemin non vide> » (jamais avec
+      « --sur-github », dont le clone sert au carnet) et « --rejeu-voulu=<raison non vide> », aucune autre option, sinon usage et 2 · ② racine absente ou portant .git → 2 ; sous --sur-github= :
       `clone_propre` non vide → 2 · ③ `executer` (n None sous --sur-github=) · ④ V.Impossible, OSError, ValueError,
       KeyError, IndexError → 2.
     ⑦ UNITÉ — —
@@ -1875,12 +2032,15 @@ def main(argv):
     maitre = argv[1:].count(MAITRE)
     dep = [a[len(DEPOT):].strip() for a in argv[1:] if a.startswith(DEPOT)]
     gh = [a[len(SUR_GITHUB):].strip() for a in argv[1:] if a.startswith(SUR_GITHUB)]
-    autres = [a for a in argv[1:] if a.startswith("--") and not a.startswith(("--tranches=", DECLARER, DEPOT,
-                                                                                SUR_GITHUB)) and a != MAITRE]
+    car = [a[len(OPTION_DU_CARNET):].strip() for a in argv[1:] if a.startswith(OPTION_DU_CARNET)]
+    rej = [a[len(REJEU):].strip() for a in argv[1:] if a.startswith(REJEU)]
+    autres = [a for a in argv[1:] if a.startswith("--") and not a.startswith((
+        "--tranches=", DECLARER, DEPOT, SUR_GITHUB, OPTION_DU_CARNET, REJEU)) and a != MAITRE]
     n = int(tr[0]) if len(tr) == 1 and tr[0].isdigit() else None
     if len(pos) != 3 or autres or len(tr) > 1 or len(dec) > 1 or (tr and not (n and 1 <= n <= 99)) or \
             (dec and not dec[0]) or maitre > 1 or len(dep) > 1 or (dep and not dep[0]) or len(gh) > 1 or \
-            (gh and not gh[0]) or (gh and tr):
+            (gh and not gh[0]) or (gh and tr) or len(car) > 1 or (car and not car[0]) or (car and gh) or \
+            len(rej) > 1 or (rej and not rej[0]):
         print(__doc__.split("① RÔLE")[0])
         return 2
     racine, sid, essai = os.path.abspath(pos[0]), pos[1], pos[2]
@@ -1898,7 +2058,8 @@ def main(argv):
             import FABRIQUER_LE_CIRCUIT_PUBLIC as F
             n = F.LARGEUR_DES_CIRCUITS_LONGS
         return executer(racine, sid, essai, n, dec[0] if dec else None, maitre=bool(maitre),
-                        depot=os.path.abspath(dep[0]) if dep else None, clone=clone)
+                        depot=os.path.abspath(dep[0]) if dep else None, clone=clone,
+                        carnet=os.path.abspath(car[0]) if car else clone, rejeu=rej[0] if rej else None)
     except (V.Impossible, OSError, ValueError, KeyError, IndexError) as e:
         print("CONTRÔLE IMPOSSIBLE (R-734) : %s: %s" % (type(e).__name__, e))
         return 2

@@ -1416,6 +1416,75 @@ MARQUE_DE_MOULINETTE = "MOULINETTE (A-919)"
 # « tranche-generique » et `chaine_de_la_commande` appellent. Chemin relatif à la racine d'une copie du dépôt.
 STRATEGIE_A_JOUER = "donnees/combinatoires/STRATEGIE_A_JOUER.json"
 CHAMPS_DE_LA_STRATEGIE_A_JOUER = ["strategie", "essai", "tranches", "cours_du_maitre"]
+# LE CARNET DES RÉSULTATS (A-768 ③, décision de Jean-Luc du 14-11-2026 à 11h48, confirmée le 23-12-2026 à 14h53 : « le
+# carnet serait bien intégré proprement au circuit […] Et il se resservira systématiquement ») : le résultat de CHAQUE
+# version jouée, gagnante ou perdante, en ajout seul, écrit seulement par programmes/TENIR_LE_CARNET_DES_RESULTATS.py.
+# OÙ : sur sa propre branche du dépôt privé (celui de BRANCHE_PRINCIPALE), comme le registre des essais vit sur
+# BRANCHE_DES_REGARDS : un lancement y pousse sans toucher main ni attendre une installation, et tout clone la lit.
+#   INDEX_DU_CARNET.csv        une ligne par lancement, colonnes CARNET_DES_RESULTATS
+#   <id_lancement>/            les fichiers du lancement (résultats, tri, combinatoire, réglages validés, journal) et
+#                              EMPREINTES_DU_CALCUL.csv (colonnes EMPREINTES_DU_CALCUL : un fichier de code ou de données par ligne)
+BRANCHE_DU_CARNET = "carnet/resultats-des-strategies"
+INDEX_DU_CARNET = "INDEX_DU_CARNET.csv"
+CARNET_DES_RESULTATS = [
+    "id_lancement",            # <stratégie>_<essai>_<AAAA-MM-JJ_HHhMMmSS de l'assemblage, heure de Paris> : jamais réutilisé
+    "strategie", "essai",      # la fiche (`id` du registre des stratégies) et son essai
+    "joue_le",                 # date de l'assemblage des résultats, heure de Paris (journal de la chaîne)
+    "versions",                # nombre de versions jouées (lignes du fichier de résultats)
+    "retenues_par_le_tri",     # nombre de lignes du TRI
+    "resultat",                # CARNET_VERSIONS_JOUEES, ou RESULTAT_AUCUNE_OPERATION : la fiche n'achète jamais, rien à trier
+    "empreinte_des_reglages",  # celle de TOUT le lancement : la fiche et la combinatoire, sans leurs noms
+    "empreinte_de_la_fiche",   # JUGE_DES_STRATEGIES.empreinte_des_reglages de la fiche de base
+    "cours_joues", "empreinte_des_cours",   # le fichier de cours, et JOUER_LES_VERSIONS.empreinte_des_cours_jusqu_a
+    "empreinte_du_code",       # le code de calcul ; le détail par fichier est dans EMPREINTES_DU_CALCUL.csv
+    "empreinte_des_donnees",   # les fichiers de données, autres que les cours, que ce code nomme ; même détail
+    "empreinte_de_la_regle_du_tri",   # le programme du tri et son seuil provisoire : hors du calcul, le tri se refait seul
+    "commit_du_code",          # le commit de main sur lequel les tranches ont été jouées
+    "passages_github",         # les numéros des passages publics, séparés par une espace
+    "branche_des_tranches", "pointe_des_tranches",   # la branche de jeu, et son commit
+    "empreinte_des_series",    # sha256 des séries quotidiennes (40 à 350 Mo), qui ne sont PAS au carnet
+    "empreinte_des_resultats", "empreinte_du_tri",   # sha256 des deux fichiers rangés
+    "raison_du_rejeu",         # vide, ou la raison écrite d'un rejeu voulu
+    "mention",                 # vide, ou ce que le lecteur doit savoir de ce résultat
+    "origine",                 # LANCEUR (rangé par le lancement) ou IMPORT (chaîne jouée avant le carnet)
+    "range_le",                # date du rangement, heure de Paris
+]
+# nature : « code », « donnees », ou « lecture » (la valeur que le jeu tire du fichier, au lieu du fichier ; voir plus bas)
+EMPREINTES_DU_CALCUL = ["nature", "fichier", "empreinte"]
+CARNET_VERSIONS_JOUEES = "VERSIONS JOUÉES"
+CARNET_INCONNU = "INCONNU"   # une empreinte qu'on ne peut pas retrouver ; deux INCONNU ne sont jamais « les mêmes »
+CARNET_SANS_PASSAGE = "AUCUN (joué hors de GitHub)"
+# LES FICHIERS QUE LE CODE DE CALCUL NOMME ET QUI NE COMPTENT PAS EN ENTIER dans `empreinte_des_donnees` : les registres
+# partagés qui changent sans changer le calcul. Chacun porte ① LA VALEUR LUE À LA PLACE, obtenue en appelant la fonction
+# du jeu nommée ici (jamais recopiée, R-708), ou « » : le jeu ne l'ouvre jamais ; ② sa raison. Sans cette liste, aucun
+# lancement ne serait reconnu d'un soir à l'autre. ELLE SE PROUVE : tests/EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py
+# (N20) joue pour de vrai et relève les fichiers ouverts ; un fichier ouvert qui n'est ni dans l'empreinte ni ici avec
+# une valeur la fait rougir. Un fichier oublié ici ne fait jamais refuser à tort : il fait dire « données différentes ».
+CARNET_LU_AUTREMENT = {
+    "donnees/cours_maitre.csv": ("COURBE_DES_CALCULS.lire_les_operations",
+                                 "grandit chaque soir ; le jeu en tire la liste des opérations sur titre, et les cours "
+                                 "joués ont leur propre empreinte"),
+    REGISTRE_DES_STRATEGIES: ("JUGE_DES_STRATEGIES.empreinte_des_reglages",
+                              "grandit à chaque fiche ; seule la fiche jouée compte"),
+    "donnees/DECLARATIONS_DATEES.csv": ("JOUER_LES_VERSIONS.case_des_types_de_la_declaration",
+                                        "grandit à chaque déclaration ; le jeu en tire le découpage figé des types de "
+                                        "marché que nomme celle de la fiche jouée"),
+    "gouvernance/REGISTRE_REGLES.md": ("JOUER_LES_VERSIONS.seuil_du_type_perdant",
+                                       "change à chaque règle ; le jeu en tire le seuil d'un type de marché perdant"),
+    "donnees/claude_cours_nouveaux.csv": ("", "cours du soir, versés ensuite dans le fichier maître"),
+    "donnees/indice_cac40_quotidien.csv": ("", "écrit chaque soir pour la météo du marché"),
+    "donnees/meteo_du_marche.csv": ("", "écrit chaque soir par la météo du marché"),
+    "donnees/historique_mesures.csv": ("", "écrit chaque soir : la performance du direct"),
+    "donnees/signaux_du_jour.json": ("", "écrit chaque soir : les signaux du jour"),
+    "donnees/claude_positions_ouvertes.csv": ("", "écrit chaque soir : les positions du direct"),
+    "donnees/claude_journal_trades.csv": ("", "écrit chaque soir : les opérations du direct"),
+    "donnees/claude_journal_lectures.csv": ("", "journal des lectures du soir"),
+    "donnees/PROVENANCE_DES_FICHIERS.csv": ("", "dit d'où vient chaque donnée ; les données ont leur empreinte"),
+    "donnees/GRILLE_R505_V2.csv": ("", "suivi des critères de la loi, lu par la porte du juge"),
+    "donnees/RECU_DES_LIGNES_BRANCHEES.json": ("", "preuve des lignes de cette grille"),
+    "gouvernance/PILOTE.md": ("", "fabriqué chaque soir"),
+    "gouvernance/SOCLE.csv": ("", "la liste des fichiers vivants, fabriquée"),
+}
 TYPES_DE_LA_STRATEGIE_A_JOUER = {"strategie": str, "essai": str, "tranches": int, "cours_du_maitre": bool}
 
 # LOT 0 — INTERFACES COMMUNES DES AGENTS DE MERCREDI 11-11-2026 (plan V7 ; écrit le Lun 09-11-2026). Ce que A, B, C et D
@@ -2560,6 +2629,7 @@ FICHIERS_A_VENIR = {
     "registre_essais/": ("NATURES_DES_ENTREES_D_ESSAI", "TENIR_LE_REGISTRE_DES_ESSAIS", "L4"),
     REGISTRE_DES_TRAVAUX: ("TRAVAUX", "LIVRER", "LIVRER"),
     "verdicts/": ("VERDICT", "JUGE_DES_STRATEGIES", "JG"),
+    INDEX_DU_CARNET: ("CARNET_DES_RESULTATS", "TENIR_LE_CARNET_DES_RESULTATS", "CARNET"),
     "rapports/tableau_de_bord.json": ("TABLEAU_DE_BORD", "RESUMER_POUR_LE_COCKPIT", "CKa"),
     # Le lot DIV demandait ces deux lignes dans CONTRATS_PAR_FICHIER (fragment, §3). Elles sont ici, parce que
     # CONTRATS_PAR_FICHIER rend « INTROUVABLE » pour un fichier absent : tant que le lot DIV n'est pas fusionné, le

@@ -280,6 +280,7 @@ def _depot_commun(racine):
     norme = lambda u: ((u.split("://", 1)[1] if "://" in u else u if u.startswith("/") else u.replace(":", "/", 1))
                        .split("@", 1)[-1].rstrip("/").removesuffix(".git").casefold())
     if code != 0 or norme(lu) != norme(ligne["valeur"]):
+        lu = re.sub(r"//[^/@]*@", "//", lu)   # une adresse peut porter un jeton : il ne sort jamais dans un message
         return False, ("le dépôt distant « %s » de cette racine n'est pas le dépôt commun « %s » (%s) : une copie "
                        "n'inscrit ni ne lit les regards" % (lu, ligne["valeur"], REGLAGES))
     return True, ""
