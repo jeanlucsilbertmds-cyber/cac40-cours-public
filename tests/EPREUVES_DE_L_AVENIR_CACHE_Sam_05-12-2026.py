@@ -556,8 +556,8 @@ SABOTAGES = {
     "M3": (_QUAND, '        sens = "HAUSSE" if dessus[i] else "BAISSE"',
            '        sens = "HAUSSE" if dessus[min(i + 1, len(dessus) - 1)] else "BAISSE"', ["A4"]),
     # M4 : le passage du signal ne garde que les signaux dont le lendemain monte
-    "M4": (_JUGE, "        resultat = self._appeler(serie)\n",
-           "        resultat = self._appeler(serie)\n        resultat = [g for g in resultat if g['i'] + 1 >= len(serie) "
+    "M4": (_JUGE, "        resultat = self._appeler(serie, marche)\n",
+           "        resultat = self._appeler(serie, marche)\n        resultat = [g for g in resultat if g['i'] + 1 >= len(serie) "
            "or serie[g['i'] + 1]['close'] > serie[g['i']]['close']]\n", ["A4"]),
     # M5 : n'acheter que si la clôture de J+20 dépasse l'ouverture d'achat
     "M5": (_JUGE, _GARDE, _GARDE + '                if j + 19 < len(serie) and serie[j + 19]["close"] <= serie[j]["open"]:\n'
@@ -588,19 +588,19 @@ SABOTAGES = {
     # N3 est celui du RELU (« dans `jouer`, `net` + 500 € si la clôture de demain monte »), « demain » lu comme le
     # lendemain de la SORTIE (un gain qui lit un jour d'avant la sortie ne lit pas l'avenir de ce gain).
     # N1 : le signal ne garde que les jours où le lendemain bouge de plus de 2 % — passait avant l'avenir PLAT (C9-40 a)
-    "N1_ampleur_du_lendemain": (_JUGE, "        resultat = self._appeler(serie)\n",
-                                "        resultat = self._appeler(serie)\n        resultat = [g for g in resultat if "
+    "N1_ampleur_du_lendemain": (_JUGE, "        resultat = self._appeler(serie, marche)\n",
+                                "        resultat = self._appeler(serie, marche)\n        resultat = [g for g in resultat if "
                                 "g['i'] + 1 >= len(serie) or abs(serie[g['i'] + 1]['close'] / serie[g['i']]['close'] - 1)"
                                 " > 0.02]\n", ["A4"]),
     # N1b : le signal ne garde que les jours où le lendemain bouge de moins de 2 % (mordait déjà ; doit mordre encore)
-    "N1b_calme_du_lendemain": (_JUGE, "        resultat = self._appeler(serie)\n",
-                               "        resultat = self._appeler(serie)\n        resultat = [g for g in resultat if "
+    "N1b_calme_du_lendemain": (_JUGE, "        resultat = self._appeler(serie, marche)\n",
+                               "        resultat = self._appeler(serie, marche)\n        resultat = [g for g in resultat if "
                                "g['i'] + 1 >= len(serie) or abs(serie[g['i'] + 1]['close'] / serie[g['i']]['close'] - 1)"
                                " < 0.02]\n", ["A4"]),
     # N7 : le signal ne garde que les jours où le lendemain bouge de moins de 7 % — les trois avenirs le passent ; seuls
     # les jours de la période le voient (C9-40 b, limite (8) : il mord par le jour réparti de VEOLIA, 2011)
-    "N7_lendemain_sous_7_pourcents": (_JUGE, "        resultat = self._appeler(serie)\n",
-                                      "        resultat = self._appeler(serie)\n        resultat = [g for g in resultat"
+    "N7_lendemain_sous_7_pourcents": (_JUGE, "        resultat = self._appeler(serie, marche)\n",
+                                      "        resultat = self._appeler(serie, marche)\n        resultat = [g for g in resultat"
                                       " if g['i'] + 1 >= len(serie) or abs(serie[g['i'] + 1]['close'] / "
                                       "serie[g['i']]['close'] - 1) < 0.07]\n", ["A4"]),
     # N3 : le gain lu sur l'avenir — `net` + 500 € si la clôture du lendemain de la sortie monte (C9-42)
