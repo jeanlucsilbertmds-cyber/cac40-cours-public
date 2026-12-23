@@ -24,7 +24,7 @@ Simulation uniquement.
   VRAIES lignes, LUES à chaque lancement dans leur fichier d'origine et contrôlées par empreinte (`EXTRAITS`,
   `extraire` ; aucune barre n'est écrite dans ce programme, A-555) (`ESSAIS` : MICHELIN du 08 au 22-06-2022, la division par quatre du 16-06-2022, au brut du témoin et
   corrigé de l'historique long, chacun déclaré ou non ; SAINT-GOBAIN 2002 et 2009, deux opérations) · ② relancer ce
-  programme en mode « --un » sur cette racine, borné à 900 secondes ; il joue les cas C1 à C13 et
+  programme en mode « --un » sur cette racine, borné à 900 secondes ; il joue les cas C1 à C16 et
   rend 0 si tous passent · ③ effacer la racine jetable · ④ juger : Z0 doit rendre 0, chaque sabotage autre chose
   que 0 (C0, le sabotage nul, doit rester SANS EFFET : il vérifie que le harnais sait voir un sabotage qui ne mord
   pas).
@@ -278,6 +278,21 @@ SAB = {
     # J2 (relecteur neuf de travail-c1, R1 ; superviseur R-759) : la moitié « barres intactes » de C11 n'avait aucun
     # sabotage au catalogue. La clôture des SEULES valeurs aux opérations inconnues (`sans_operations_connues` de
     # `corriger`) prend 0,01 € : aucun autre cas ne lit ces valeurs, seul C11 doit rougir
+    # 22-12-2026 (A-807 LU2-1, A-1624) : les divisions des sociétés sorties
+    "SD1 divisions des sorties oubliées": ("COURBE_DES_CALCULS.py", "liste if m in connus else sorties.get(m, [])\n",
+                                           "liste if m in connus else []\n"),
+    "SD2 facteur à l'envers, contrôle sur les cours retiré": ("COURBE_DES_CALCULS.py",
+                                                            "            if s[k][0] != jour or abs(r / facteur - 1) > seuil or voisin:\n",
+                                                            "            facteur = 1 / facteur\n            if False:\n"),
+    "SD3 contrôle sur les cours retiré": ("COURBE_DES_CALCULS.py",
+                                          "            if s[k][0] != jour or abs(r / facteur - 1) > seuil or voisin:\n",
+                                          "            if False:\n"),
+    "SD6 facteur voisin accepté": ("COURBE_DES_CALCULS.py", "seuil or voisin:\n", "seuil:\n"),
+    "SD4 valeur déjà connue admise": ("COURBE_DES_CALCULS.py", "        if m in connus:\n            raise", "        if False:\n            raise"),
+    "SD5 divisions des sorties oubliées en ligne de commande": ("COURBE_DES_CALCULS.py",
+                                                              "                                      divisions_des_sorties(racine, L.CONTRATS, cours[\"barres\"], connus_m,\n"
+                                                              "                                                            _assembler().seuil_de_variation())) if brut\n",
+                                                              "                                      {}) if brut\n"),
     "J2 barres des valeurs aux opérations inconnues : clôture + 0,01": ("COURBE_DES_CALCULS.py",
                                                                        "    if inconnus:\n        inconnus.sort()\n",
                                                                        "    for m in sans_operations_connues:\n"
@@ -311,7 +326,7 @@ def charger(chemin, nom):
 
 
 def cas(racine):
-    """Joue les cas C1 à C13 sur une racine jetable ; rend le nombre de cas échoués.
+    """Joue les cas C1 à C16 sur une racine jetable ; rend le nombre de cas échoués.
 
     ① RÔLE — Les propriétés du point ③, une par cas.
     ② CONTEXTE D'APPEL — Le mode « --un ».
@@ -396,7 +411,7 @@ def cas(racine):
         lu = L.lire(racine, "essai_courbe/MICHELIN_BRUT.csv")
         ops = {"ML": [("2022-06-16", 0.25, "division", "essai"), ("2022-06-20", None, "fabriquée", "essai")]}
         try:
-            C.corriger(lu["barres"], ops, {"ML"}, R.facteur_apres)
+            C.corriger(lu["barres"], ops, {"ML"}, R.facteur_apres, {})
         except ValueError as e:
             return "facteur inconnu" in str(e), f"refus : {str(e)[:120]}"
         return False, "aucun refus : une barre au facteur inconnu est passée"
@@ -507,14 +522,70 @@ def cas(racine):
             univers = {table[L.COMMUN.norm_valeur(r["valeur"])] for r in csv.DictReader(f)}
         attendu = sorted(set(lu["barres"]) - univers)
         inconnues = x.get("valeurs_aux_operations_inconnues")
+        with open(os.path.join(racine, L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES), encoding="utf-8", newline="") as f:
+            divisees = {r["mnemonique"] for r in csv.DictReader(f)}      # celles-là sont corrigées : c14 les éprouve
         abimees = [m for m in attendu
-                   if len(x["barres"].get(m, {})) != len(lu["barres"][m])
-                   or not all(float(x["barres"][m][d][k]) == float(lu["barres"][m][d][k])
+                   if m not in divisees and len(x["barres"].get(m, {})) != len(lu["barres"][m])
+                   or m not in divisees and not all(float(x["barres"][m][d][k]) == float(lu["barres"][m][d][k])
                               for d in lu["barres"][m] for k in ("open", "high", "low", "close", "volume"))]
         intactes = not abimees
         return (bool(attendu) and "MT" in attendu and inconnues == attendu and intactes,
                 f"inconnues : {inconnues} · attendu (témoin hors de l'univers de l'historique long) : {attendu} · "
                 f"barres intactes : {intactes}" + (f", abîmées : {abimees}" if abimees else ""))
+
+    def c14():
+        # les divisions des sociétés sorties : le facteur attendu est recalculé ici, depuis le fichier écrit à la main
+        lu, x = courbe_du_temoin()
+        with open(os.path.join(racine, L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES), encoding="utf-8", newline="") as f:
+            lignes = list(csv.DictReader(f))
+        faux, vus = [], 0
+        for m in sorted({r["mnemonique"] for r in lignes}):
+            for d, b in lu["barres"].get(m, {}).items():
+                p = 1.0
+                for r in lignes:
+                    if r["mnemonique"] == m and str(d)[:10] < r["date"]:
+                        p *= int(r["actions_avant"]) / int(r["actions_apres"])
+                vus += 1
+                c = x["barres"][m][d]
+                if (not all(proche(float(c[k]), float(b[k]) * p) for k in ("open", "high", "low", "close"))
+                        or not proche(float(c["volume"]), float(b["volume"]) / p)):
+                    faux.append(f"{m} {d}")
+        return (len(lignes) == 10 and vus > 10000 and not faux,
+                f"{len(lignes)} division(s), {vus} barre(s) recalculées, {len(faux)} fausse(s) {faux[:3]}")
+
+    def c15():
+        # lignes fausses, chacune seule : une date décalée d'un jour, un facteur voisin (Cowork, RF-1), une valeur que
+        # RECONSTRUIRE connaît déjà
+        lu = L.lire(racine, TEMOIN)
+        vrai, dits = L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES, []
+        for ligne, attendu in (("SW,2001-03-08,1,4,x,x", "ne se voit pas dans les cours"),
+                               ("ALU,2000-05-22,1,4,x,x", "ne se voit pas dans les cours"),
+                               ("SW,2001-03-07,1,5,x,x", "ne se voit pas dans les cours"),
+                               ("ML,2022-06-16,1,4,x,x", "est déjà connu de RECONSTRUIRE")):
+            with open(os.path.join(racine, "essai_courbe", "DIVISIONS_FAUSSES.csv"), "w", encoding="utf-8") as h:
+                h.write(",".join(L.CONTRATS.DIVISIONS_DES_SOCIETES_SORTIES) + "\n" + ligne + "\n")
+            L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES = "essai_courbe/DIVISIONS_FAUSSES.csv"
+            try:
+                C.courbe_si_le_fichier_est_brut(racine, L, lu)
+                dits.append("aucun refus")
+            except ValueError as e:
+                dits.append("refusé" if attendu in str(e) else str(e)[:120])
+            finally:
+                L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES = vrai
+        return dits == ["refusé"] * 4, f"date décalée d'un jour, facteurs voisins, valeur déjà connue : {dits}"
+
+    def c16():
+        # le programme lancé seul (superviseur R-759 du 22-12-2026 : `main` appelait `corriger` sans les divisions des
+        # sociétés sorties, et tombait ; aucune épreuve ne le voyait)
+        r = subprocess.run([sys.executable, "-B", os.path.join(racine, "programmes", "COURBE_DES_CALCULS.py"), racine,
+                            TEMOIN], capture_output=True, text=True, timeout=600)
+        with open(os.path.join(racine, L.CONTRATS.FICHIER_DES_DIVISIONS_DES_SORTIES), encoding="utf-8", newline="") as f:
+            lignes = list(csv.DictReader(f))
+        restent = [x["mnemonique"] + " " + x["date"] for x in lignes
+                   if any(s.startswith(f"SAUT RESTANT {x['mnemonique']} ") and f"→ {x['date']} :" in s
+                          for s in r.stdout.splitlines())]
+        return (r.returncode == 0 and "SAUT RESTANT" in r.stdout and not restent,
+                f"code {r.returncode} · divisions encore vues comme des sauts : {restent} · {r.stdout[:110]!r}")
 
     for nom, f in (("C1 le juge lit la courbe d'un fichier déclaré au cours brut, cinq champs", c1),
                    ("C2 un fichier corrigé non déclaré est lu tel quel", c2),
@@ -528,7 +599,10 @@ def cas(racine):
                    ("C10 le maître est rendu tel quel", c10),
                    ("C11 les valeurs hors de l'univers de RECONSTRUIRE sont nommées, leurs barres intactes", c11),
                    ("C12 une valeur privée de ses opérations : la courbe mesurée corrigée refuse", c12),
-                   ("C13 un nom de RECONSTRUIRE sans mnémonique : la totalité refuse", c13)):
+                   ("C13 un nom de RECONSTRUIRE sans mnémonique : la totalité refuse", c13),
+                   ("C14 les divisions des sociétés sorties sont corrigées, prix et volumes", c14),
+                   ("C15 une division mal datée, ou déjà connue, arrête", c15),
+                   ("C16 le programme lancé seul corrige aussi les sociétés sorties", c16)):
         juge(nom, f)
     return fautes
 

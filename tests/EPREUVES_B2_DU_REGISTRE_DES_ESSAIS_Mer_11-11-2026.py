@@ -33,9 +33,10 @@ sabotage est introuvable, si le nom est inconnu ou si une donnée manque (R-734)
   éprouvé sur un dépôt jetable à UN commit : l'ancrage par date de `k_a_la_date` (agent A) n'est pas éprouvé ici.
   ③ Les sabotages portent sur `TENIR_LE_REGISTRE_DES_ESSAIS.py` et `CONTRATS_DES_FICHIERS.py`.
 ⑩ EFFET — Écrit et efface des dossiers temporaires (dont des dépôts git jetables) ; n'écrit rien sous la racine.
-  Le cas V0 EXIGE LE RÉSEAU : il lit la branche des regards de l'origine de la vraie racine (git ls-remote) ;
-  réseau coupé ou origine locale, il rougit (« Failed to connect ») — relevé N-1 de Cowork, 12-11-2026 ; vert avec
-  le réseau (superviseur R-759 du 12-11-2026, 13h46).
+  Le cas V0, sur une racine reliée au dépôt commun, EXIGE LE RÉSEAU : il lit la branche des regards de l'origine
+  (git ls-remote) ; réseau coupé, il rougit (« Failed to connect ») — relevé N-1 de Cowork, 12-11-2026 ; vert avec
+  le réseau (superviseur R-759 du 12-11-2026, 13h46). Sur une copie sans ce dépôt distant (GitHub), il exige la
+  réponse INCONNU et sa raison (A-1614 ③, 22-12-2026).
 ⑪ TERMINAISON — Chaque relance « --cas » est bornée à 300 secondes ; un dépassement compte comme rouge.
   [sort: oui — code de sortie]
 """
@@ -245,7 +246,7 @@ def cas(copie, racine):
     sys.path.insert(0, os.path.join(copie, "programmes"))
     charger(os.path.join(copie, "programmes/COMMUN.py"), "COMMUN")
     C = charger(os.path.join(copie, "programmes/CONTRATS_DES_FICHIERS.py"), "CONTRATS_DES_FICHIERS")
-    charger(os.path.join(copie, "programmes/JUGE_DES_STRATEGIES.py"), "JUGE_DES_STRATEGIES")
+    J = charger(os.path.join(copie, "programmes/JUGE_DES_STRATEGIES.py"), "JUGE_DES_STRATEGIES")
     T = charger(os.path.join(copie, ESSAIS), "TENIR_LE_REGISTRE_DES_ESSAIS")
     res = []
 
@@ -439,8 +440,18 @@ def cas(copie, racine):
            b0["annees_deja_regardees"] == "AUCUN REGARD INSCRIT" and b0["avant_le_registre"] == "HISTORIQUE NON COMPTABILISÉ")
         ok("B3 la part regardée DÉCLARÉE par la mère est rendue telle quelle",
            b0["parts_regardees_declarees"].get("C5E10-QA-V1") == "2000-2023, rejeu du 28-10", repr(b0["parts_regardees_declarees"]))
-        ok("K1 VRAI registre des stratégies (copié dans un dépôt jetable) et un témoin : k = 69 (68 versions + 1)",
-           (b0["k"] or {}).get("valeur") == 69 and (b0["k"] or {}).get("versions_comptees") == 68, repr(b0["k"]))
+        # L'ATTENDU SE CALCULE, IL NE S'ÉCRIT PLUS (A-1614 ③, 22-12-2026) : « 69 » écrit à la main rougissait à chaque
+        # fiche ajoutée au registre (70 versions ce jour-là). Le compte vient de la fonction du juge appelée sur le même
+        # fichier (R-708 ; elle est éprouvée par EPREUVES_DU_COMPTE_DES_ESSAIS), avec « aucun module » : le dépôt jetable
+        # n'en porte pas. K1 prouve donc ce que le BILAN en fait : le registre lu en entier, et le témoin ajouté.
+        with open(os.path.join(d, C.REGISTRE_DES_STRATEGIES), encoding="utf-8-sig", newline="") as f_reg:
+            lignes_reg = list(csv.DictReader(f_reg))
+        total = J.versions_du_registre(lignes_reg, lambda _chemin, _rang: None, racine=d)[1]
+        fiches_reg = len({l["id"] for l in lignes_reg})
+        ok("K1 VRAI registre des stratégies (copié dans un dépôt jetable) et un témoin : k = ses versions + 1",
+           fiches_reg <= total <= len(lignes_reg) and fiches_reg > 1 and (b0["k"] or {}).get("valeur") == total + 1
+           and (b0["k"] or {}).get("versions_comptees") == total,
+           repr((b0["k"], "attendu", total, "fiches", fiches_reg, "lignes", len(lignes_reg))))
         b1 = T.bilan_de_la_fiche(d, "C5E10-SELECTION", EXAMEN)
         ok("K2 sans date de déclaration : k non compté, la raison le dit", b1["k"] is None and "k" in b1["raisons"])
         T.preenregistrer(d, "C5E10-TP5-SL5", dict(HYP, periode="2010-01-04..2010-12-31"))
@@ -549,10 +560,19 @@ def cas(copie, racine):
 
     # ── V0 : LA VRAIE RACINE ──
     def v0(_d):
+        # DEUX RACINES, DEUX RÉPONSES JUSTES (A-1614 ③, 22-12-2026) : reliée au dépôt commun, la racine sait qu'aucun
+        # regard n'est inscrit ; une copie sans ce dépôt distant (celle des épreuves longues de GitHub) ne peut PAS le
+        # savoir, et doit dire INCONNU avec sa raison, jamais « aucun ». Avant, V0 exigeait la première réponse partout
+        # et rougissait sur GitHub depuis le 06-12-2026.
+        commun, raison = T._depot_commun(racine)
         b = T.bilan_de_la_fiche(racine, "C5E10-QA-V1", EXAMEN)
-        ok("V0 vraie racine, C5E10-QA-V1 : réglage « lignee », lignée = elle seule, aucun regard INSCRIT",
-           b["portee_du_regard"]["valeur"] == "lignee" and b["lignee"] == ["C5E10-QA-V1"]
-           and b["annees_deja_regardees"] == "AUCUN REGARD INSCRIT", repr({k: b[k] for k in ("lignee", "regards", "raisons")}))
+        attendu, lignee = ("AUCUN REGARD INSCRIT", ["C5E10-QA-V1"]) if commun else ("INCONNU", None)
+        dit = commun or any(raison in str(r) for r in b["raisons"].values())
+        ok("V0 vraie racine, C5E10-QA-V1 : réglage « lignee », lignée %s, regards « %s » (%s)"
+           % ("= elle seule" if commun else "inconnue", attendu, "dépôt commun joignable" if commun else "copie sans le dépôt commun"),
+           b["portee_du_regard"]["valeur"] == "lignee" and b["lignee"] == lignee
+           and b["annees_deja_regardees"] == attendu and dit,
+           repr({k: b[k] for k in ("lignee", "annees_deja_regardees", "raisons")}))
     essai("V0", v0)
     return res
 

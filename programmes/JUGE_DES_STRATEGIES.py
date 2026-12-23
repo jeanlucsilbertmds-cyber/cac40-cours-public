@@ -866,6 +866,213 @@ COLONNES_DU_SIGNAL = ("module_signal", "fonction_signal", "reglages_signal")
 _MODULES_DE_SIGNAL = {}
 
 
+# Au-delà de ce nombre de séances sans cours, deux morceaux d'une même série ne se comparent plus (un mois de bourse).
+# Mesuré le 22-12-2026 sur le témoin des 20 ans : les trous d'un membre sont de quelques séances, ou de plusieurs mois à
+# plusieurs années (société sortie puis revenue).
+TROU_QUI_COUPE = 20
+
+
+class VueDuMarche:
+    """Les cours de TOUTES les valeurs de l'univers, lisibles seulement jusqu'à un jour donné, pour un signal qui classe.
+
+    ① RÔLE — Donner à un programme de signal de quoi comparer une valeur aux autres, sans qu'il puisse voir l'avenir :
+      la seule lecture possible s'arrête au jour demandé.
+    ② CONTEXTE D'APPEL — Construite par `jouer`, une fois par fiche qui demande la donnée `DONNEE_DES_AUTRES` ;
+      construite aussi par les épreuves qui éprouvent un tel signal (tests/).
+    ③ ENTRÉE — `cours` : les séries par valeur · `univers` : les valeurs jouées par la fiche · `lecture` : le second
+      rendu de `lire_par_le_lecteur` (« passages »), ou None.
+    ④ CONDITIONS D'ENTRÉE — Chaque série est triée par date (AAAA-MM-JJ), comme `jouer` les reçoit.
+    ⑤ SORTIE — L'objet ; `pour(valeur)` rend un `MarcheVuParUneValeur`.
+      [rend: 0]
+    ⑥ TRAITEMENT — Garder les séries sans les copier, leurs dates à part pour chercher vite, et les passages dans
+      l'indice.
+    ⑦ UNITÉ — Des séances.
+    ⑧ POURQUOI — C-35 (la force relative ; Jean-Luc le 22-12-2026 à 22h11 : « tu pourras la lancer là dans le
+      circuit ») achète les actions qui ont le plus monté PARMI les autres : un signal ne recevait que les cours de sa
+      propre valeur. LE JOUR S'IMPOSE À LA LECTURE (R-754) : rendre les séries entières et compter sur le programme de
+      signal pour s'arrêter au bon jour laisserait entrer l'avenir sans qu'aucune erreur ne le dise.
+    ⑨ CE QUI CLOCHE — Un programme de signal pourrait demander un jour plus tardif que la séance qu'il décide :
+      l'épreuve de chaque signal de cette sorte doit donc vérifier qu'il demande le jour décidé, en coupant les séries.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+
+    def __init__(self, cours, univers, lecture):
+        """Range les séries, leurs dates et les passages.
+
+        ① RÔLE — construire la vue.
+        ② CONTEXTE D'APPEL — `jouer` ; les épreuves.
+        ③ ENTRÉE — `self` : la vue ·
+        `cours`, `univers`, `lecture` : voir la classe.
+        ④ CONDITIONS D'ENTRÉE — celles de la classe.
+        ⑤ SORTIE — aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — ① garder les séries non vides de l'univers et la liste de leurs dates · ② pour chaque séance, noter
+          où commence le morceau de série qui la porte : un nouveau morceau s'ouvre quand plus de `TROU_QUI_COUPE`
+          séances manquent entre deux cours, comptées sur les dates de toutes les valeurs.
+        ⑦ UNITÉ — séances
+        ⑧ POURQUOI — les dates à part : la recherche du jour se fait par dichotomie, une fois par date et par valeur. LES
+          MORCEAUX : dans le témoin des 20 ans, une société revenue dans l'indice n'a parfois aucun cours pendant des
+          années (EDEN, du 28-02-2017 au 19-06-2023) ; comptées en séances, « les 252 dernières » enjambaient ce trou, et
+          la valeur passait en tête du classement avec +256 % (mesuré le 22-12-2026).
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
+        """
+        self._series = {v: cours[v] for v in univers if cours.get(v)}
+        self._dates = {v: [b["date"] for b in s] for v, s in self._series.items()}
+        rang = {d: k for k, d in enumerate(sorted({d for ds in self._dates.values() for d in ds}))}
+        self._debut = {}
+        for v, ds in self._dates.items():
+            debuts, courant = [], 0
+            for k, d in enumerate(ds):
+                if k and rang[d] - rang[ds[k - 1]] - 1 > TROU_QUI_COUPE:
+                    courant = k
+                debuts.append(courant)
+            self._debut[v] = debuts
+        self._passages = None if lecture is None else lecture["passages"]
+        self._faits = {}
+
+    def membres(self, jour, seances):
+        """Rend, pour chaque valeur de l'indice ce jour-là, ses `seances` dernières séances, jour compris, jamais après.
+
+        ① RÔLE — La seule lecture des cours des autres valeurs.
+        ② CONTEXTE D'APPEL — `MarcheVuParUneValeur.membres`.
+        ③ ENTRÉE — `self` : la vue · `jour` : AAAA-MM-JJ, la séance décidée · `seances` : combien de séances rendre.
+        ④ CONDITIONS D'ENTRÉE — `seances` entier ≥ 1.
+        ⑤ SORTIE — UNE valeur : {valeur: liste de séances triées}. Une valeur qui n'a pas de cours ce jour-là même est
+          absente ; une valeur qui a moins de `seances` séances depuis le dernier long trou est présente avec ce qu'elle
+          a.
+          [rend: 1]
+        ⑥ TRAITEMENT — pour chaque valeur : dans l'indice ce jour (`dans_l_indice`, la seule règle), un cours daté du
+          jour, puis la tranche qui finit à ce jour, sans remonter au-delà d'un long trou.
+        ⑦ UNITÉ — Des séances.
+        ⑧ POURQUOI — Les membres du JOUR, jamais ceux d'aujourd'hui : sinon ce qui achète la hausse est avantagé,
+          puisqu'on entre dans l'indice en montant (biais du survivant).
+        ⑨ CE QUI CLOCHE — Un trou de `TROU_QUI_COUPE` séances ou moins n'est pas compté : la période couvre alors
+          jusqu'à quelques semaines de plus.
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — Rend la main, ou lève ValueError si `seances` < 1.
+          [sort: non]
+        """
+        import bisect
+        if isinstance(seances, bool) or not isinstance(seances, int) or seances < 1:
+            raise ValueError("VueDuMarche.membres : seances doit être un entier d'au moins 1 (lu %r)" % (seances,))
+        rendu = {}
+        for v, d in self._dates.items():
+            if self._passages is not None and not dans_l_indice(self._passages.get(v, []), jour):
+                continue
+            k = bisect.bisect_right(d, jour)
+            if k and d[k - 1] == jour:
+                rendu[v] = self._series[v][max(self._debut[v][k - 1], k - seances):k]
+        return rendu
+
+    def pour(self, valeur):
+        """Rend la vue du marché telle que la reçoit le signal d'UNE valeur.
+
+        ① RÔLE — dire au signal quelle valeur il décide.
+        ② CONTEXTE D'APPEL — `jouer`, une fois par valeur ; les
+        épreuves.
+        ③ ENTRÉE — `self` : la vue · `valeur` : sa clé dans les cours.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : un `MarcheVuParUneValeur`.
+          [rend: 1]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — une série de cours ne porte pas le nom de sa valeur.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
+        """
+        return MarcheVuParUneValeur(self, valeur)
+
+
+class MarcheVuParUneValeur:
+    """Ce que reçoit, sous le nom `marche`, un signal qui compare sa valeur aux autres.
+
+    ① RÔLE — Porter la valeur décidée et la lecture bornée des autres.
+    ② CONTEXTE D'APPEL — Passé par `SignalNomme` à la fonction nommée par la fiche.
+    ③ ENTRÉE — `vue` : une `VueDuMarche` · `valeur` : la clé de la valeur décidée.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — L'objet.
+      [rend: 0]
+    ⑥ TRAITEMENT — `membres(jour, seances)` : celle de la vue · `une_fois(cle, calcul)` : un résultat commun à toutes
+      les valeurs, calculé une fois par vue.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le classement d'un jour est le même pour toutes les valeurs : le refaire pour chacune multiplierait le
+      calcul par le nombre de valeurs.
+    ⑨ CE QUI CLOCHE — `une_fois` fait confiance à la clé : elle doit porter tout ce dont le calcul dépend (jour et
+      réglages).
+    ⑩ EFFET — `une_fois` garde le résultat dans la vue, le temps d'une fiche.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+
+    def __init__(self, vue, valeur):
+        """Garde la vue et la valeur.
+
+        ① RÔLE — construire.
+        ② CONTEXTE D'APPEL — `VueDuMarche.pour`.
+        ③ ENTRÉE — `self` · `vue` · `valeur`.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — aucune valeur.
+          [rend: rien]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — —
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
+        """
+        self._vue, self.valeur = vue, valeur
+
+    def membres(self, jour, seances):
+        """Rend les séances des membres de l'indice jusqu'à `jour` : `VueDuMarche.membres`.
+
+        ① RÔLE — transmettre.
+        ② CONTEXTE D'APPEL — un signal qui classe.
+        ③ ENTRÉE — `self` · `jour` · `seances`.
+        ④ CONDITIONS D'ENTRÉE — celles de la vue.
+        ⑤ SORTIE — UNE valeur, celle de la vue.
+          [rend: 1]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — séances.
+        ⑧ POURQUOI — —
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — celle de la vue.
+          [sort: non]
+        """
+        return self._vue.membres(jour, seances)
+
+    def une_fois(self, cle, calcul):
+        """Rend `calcul()`, fait une seule fois par vue pour cette clé.
+
+        ① RÔLE — ne pas refaire un classement déjà fait.
+        ② CONTEXTE D'APPEL — un signal qui classe.
+        ③ ENTRÉE — `self` ·
+        `cle` : un tuple · `calcul` : une fonction sans argument.
+        ④ CONDITIONS D'ENTRÉE — la clé dit tout ce dont le
+        calcul dépend.
+        ⑤ SORTIE — UNE valeur : le résultat.
+          [rend: 1]
+        ⑥ TRAITEMENT — lire la mémoire de la vue, sinon calculer et garder.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — voir la classe.
+        ⑨ CE QUI CLOCHE — voir la classe.
+        ⑩ EFFET — écrit dans la mémoire de la vue.
+        ⑪ TERMINAISON — celle du calcul.
+          [sort: non]
+        """
+        if cle not in self._vue._faits:
+            self._vue._faits[cle] = calcul()
+        return self._vue._faits[cle]
+
+
 class SignalNomme:
     """Le signal d'une fiche, prêt à jouer : la fonction nommée par la fiche, avec ses réglages.
 
@@ -879,7 +1086,8 @@ class SignalNomme:
       `chemin` : le chemin du module tel que la fiche l'écrit, relatif à la racine, ou None.
     ④ CONDITIONS D'ENTRÉE — `fonction` est appelable ; `reglages` est un dictionnaire.
     ⑤ SORTIE — L'appel rend UNE valeur : ce que rend la fonction nommée, la liste des {"i": rang} des séances
-      signalées. [rend: 1]
+      signalées.
+      [rend: 1]
     ⑥ TRAITEMENT — Appeler `fonction(serie, **reglages)`.
     ⑦ UNITÉ — Le rang `i` est un indice dans la série passée.
     ⑧ POURQUOI — Un objet à part, et non la fonction nue, pour que `jouer` puisse REFUSER ce qui n'est pas passé par
@@ -889,7 +1097,8 @@ class SignalNomme:
       `jouer` protège les programmes, pas une main qui contournerait exprès la fiche.
     ⑩ EFFET — Ce que fait la fonction nommée ; aucun par lui-même.
     ⑪ TERMINAISON — Rend la main, sauf si la fonction nommée ne revient pas : c'est du code de module, dont rien ne
-      borne le temps. [sort: non]
+      borne le temps.
+      [sort: non]
     """
 
     def __init__(self, fonction, reglages, declaration, module=None, chemin=None):
@@ -918,7 +1127,7 @@ class SignalNomme:
         self.fonction, self.reglages, self.declaration, self.module = fonction, dict(reglages), declaration, module
         self.chemin = chemin
 
-    def __call__(self, serie):
+    def __call__(self, serie, marche=None):
         """Rend les séances d'achat de la série, après avoir contrôlé la FORME de la sortie.
 
         ① RÔLE — Appliquer le signal à une série, et refuser — avant que `jouer` ne s'en serve — une sortie mal
@@ -926,7 +1135,8 @@ class SignalNomme:
         ② CONTEXTE D'APPEL — `jouer`, une fois par morceau de série de chaque valeur (donc pour le juge, son
           calibrage, son voisinage, la moulinette et le juge à 8 critères) ; l'épreuve d'arrivée des signaux
           (`tests/EPREUVES_DE_L_ARRIVEE_DES_SIGNAUX_Sam_31-10-2026.py`), sur des séries coupées.
-        ③ ENTRÉE — `self` : le signal (fonction et réglages) · `serie` : les séances d'UNE valeur, triées par date.
+        ③ ENTRÉE — `self` : le signal (fonction et réglages) · `serie` : les séances d'UNE valeur, triées par date ·
+          `marche` : un `MarcheVuParUneValeur` pour une fiche qui demande `DONNEE_DES_AUTRES`, sinon None.
         ④ CONDITIONS D'ENTRÉE — Celles de la fonction nommée.
         ⑤ SORTIE — UNE valeur : la liste des {"i": rang} rendue par la fonction nommée, inchangée.
           [rend: 1]
@@ -950,22 +1160,23 @@ class SignalNomme:
           pas revenir : du code de module, non borné.
           [sort: non]
         """
-        resultat = self._appeler(serie)
+        resultat = self._appeler(serie, marche)
         motif = forme_du_signal(resultat, len(serie))
         if motif:
             raise SignalRefuse("NON JUGEABLE — la sortie du signal %s est mal formée : %s" % (self.declaration, motif))
         return resultat
 
-    def _appeler(self, serie):
+    def _appeler(self, serie, marche=None):
         """Appelle la fonction nommée avec les réglages de la fiche, sans contrôle.
 
         ① RÔLE — Le seul appel de la fonction de signal.
         ② CONTEXTE D'APPEL — `__call__`.
-        ③ ENTRÉE — `self` : le signal (fonction et réglages) · `serie` : des séances triées par date.
+        ③ ENTRÉE — `self` : le signal (fonction et réglages) · `serie` : des séances triées par date · `marche` : voir
+          `__call__`.
         ④ CONDITIONS D'ENTRÉE — Celles de la fonction nommée.
         ⑤ SORTIE — UNE valeur : ce que rend la fonction nommée.
           [rend: 1]
-        ⑥ TRAITEMENT — `fonction(serie, **reglages)`.
+        ⑥ TRAITEMENT — `fonction(serie, **reglages)` ; avec un marché, `fonction(serie, marche=marche, **reglages)`.
         ⑦ UNITÉ — Rangs dans `serie`.
         ⑧ POURQUOI — Les réglages de la fiche arrivent à la fonction sans que `jouer` les connaisse.
         ⑨ CE QUI CLOCHE — —
@@ -973,7 +1184,9 @@ class SignalNomme:
         ⑪ TERMINAISON — Celle de la fonction nommée : du code de module, non borné.
           [sort: non]
         """
-        return self.fonction(serie, **self.reglages)
+        if marche is None:
+            return self.fonction(serie, **self.reglages)
+        return self.fonction(serie, marche=marche, **self.reglages)
 
 
 def declaration_du_signal(fiche):
@@ -1132,7 +1345,8 @@ def signal_de_la_fiche(base, fiche):
       ou qui n'est pas un fichier · ③ au premier appel pour ce chemin, lire SANS L'EXÉCUTER si le fichier se déclare
       module de signal (`declaration_de_signal`) et le refuser sinon ; puis le charger (`charger_module`), toute erreur
       du chargement, `SystemExit` compris, devenant un refus « ne se charge pas » · ④ refuser une
-      fonction absente ou non appelable · ⑤ refuser des réglages que la signature de la fonction n'accepte pas ·
+      fonction absente ou non appelable · ⑤ refuser des réglages que la signature de la fonction n'accepte pas, et une
+      fonction qui n'attend pas `marche` quand la fiche demande `DONNEE_DES_AUTRES` (ou l'inverse) ·
       ⑥ rendre le signal.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une seule rédaction de cette lecture : le 30-10-2026, le même défaut (le signal C5 imposé) vivait à
@@ -1186,7 +1400,9 @@ def signal_de_la_fiche(base, fiche):
         raise ValueError("fiche %s : signal refusé — le module %s n'expose pas la fonction %r" % (ident, module, fonction))
     import inspect
     try:
-        inspect.signature(fn).bind(None, **reglages)
+        # un signal qui classe reçoit en plus `marche` : la fiche le demande ET la fonction l'attend, ou c'est un refus
+        _plus = {"marche": None} if demande_les_autres(fiche) else {}
+        inspect.signature(fn).bind(None, **_plus, **reglages)
     except TypeError as e:
         raise ValueError("fiche %s : signal refusé — les réglages %s ne s'appliquent pas à %s : %s"
                          % (ident, texte or "{}", fonction, e))
@@ -1261,16 +1477,38 @@ def forme_du_signal(resultat, longueur):
 # la case écrite en majuscules, sans espace ni souligné ; « DÉFAUT » est le mot que la fiche écrit pour le
 # comportement habituel (synthèse du chemin d'une stratégie : « une case vide est refusée »).
 ENTREES_JOUABLES = {"OPENJ+1": "ouverture du lendemain", "DÉFAUT": "ouverture du lendemain"}
-# Les données fournies au programme de signal : la série des cours de LA valeur, rien d'autre (`jouer` lui passe
-# `cours[valeur]`). Chaque donnée ajoutée (indice, dates de résultats, consensus) sera un lot à part.
-DONNEES_FOURNIES = ("cours",)
+# Les données fournies au programme de signal : la série des cours de LA valeur (`jouer` lui passe `cours[valeur]`) ; et,
+# depuis le 22-12-2026 (C-35), les cours de toutes les valeurs de l'indice, lus par une `VueDuMarche` qui s'arrête au
+# jour demandé. Chaque donnée ajoutée (indice, dates de résultats, consensus) sera un lot à part.
+DONNEE_DES_AUTRES = "cours de toutes les valeurs"
+DONNEES_FOURNIES = ("cours", DONNEE_DES_AUTRES)
+
+
+def demande_les_autres(fiche):
+    """Dit si une fiche demande les cours de toutes les valeurs.
+
+    ① RÔLE — La seule lecture de cette question.
+    ② CONTEXTE D'APPEL — `signal_de_la_fiche` et `jouer`, une fois par fiche.
+    ③ ENTRÉE — `fiche` : un dictionnaire de champs.
+    ④ CONDITIONS D'ENTRÉE — Aucune : case absente ou vide → faux.
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — `DONNEE_DES_AUTRES` est dans `donnees_du_texte` de la case `donnees_demandees`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Deux lecteurs, une règle (R-708).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return DONNEE_DES_AUTRES in donnees_du_texte(fiche.get("donnees_demandees") or "")
 
 
 def manques_du_jeu(fiche):
     """Dit pourquoi une fiche n'est pas jouable par le juge : moment d'achat ou données hors de ses listes fermées.
 
     ① RÔLE — La seule écriture des deux règles « le juge n'achète qu'à l'ouverture du lendemain » et « le signal ne
-      reçoit que les cours de la valeur ». `porte_0` en tire ses refus ; `jouer` refuse sur la même liste.
+      reçoit que les données de `DONNEES_FOURNIES` ». `porte_0` en tire ses refus ; `jouer` refuse sur la même liste.
     ② CONTEXTE D'APPEL — `porte_0`, une fois par fiche ; `jouer`, à son entrée.
     ③ ENTRÉE — `fiche` : un dictionnaire de champs portant `entree` et `donnees_demandees`.
     ④ CONDITIONS D'ENTRÉE — Aucune : une case absente vaut vide.
@@ -4756,6 +4994,8 @@ def jouer(fiche, cours, mnemo, mod_signal, mod_positions, periode=None, lecture=
         raise TypeError("jouer attend le signal de la fiche, rendu par signal_de_la_fiche (A-542) ; recu %r"
                         % type(mod_signal).__name__)
     fn = mod_signal
+    # LES COURS DES AUTRES VALEURS (C-35, 22-12-2026) : seulement pour une fiche qui les demande, par une vue bornée au jour
+    _vue = VueDuMarche(cours, univers, lecture) if demande_les_autres(fiche) else None
 
     # L'HORIZON SE COMPTE EN SÉANCES DU CALENDRIER (R-112, A-950, lot L2 du 27-11-2026) : le calendrier, une fois par
     # fiche, par la seule définition (`MODULE_POSITIONS.calendrier_des_seances`) ; `vendre` y compte l'échéance.
@@ -4783,7 +5023,7 @@ def jouer(fiche, cours, mnemo, mod_signal, mod_positions, periode=None, lecture=
         morceaux = [serie] if lecture is None else couper_aux_trous(serie, lecture["trous"].get(v, []))
         rang = {b["date"]: k for k, b in enumerate(serie)}
         for s in morceaux:
-            for sg in fn(s):
+            for sg in (fn(s) if _vue is None else fn(s, _vue.pour(v))):
                 i = sg["i"]
                 d_sig = s[i]["date"]
                 j = rang[d_sig] + 1           # la séance d'achat, dans la série entière

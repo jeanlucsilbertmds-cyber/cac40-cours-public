@@ -356,8 +356,11 @@ def w15():
     mutantes = [dict(qa, id="MUT-SANS-STOP", nom="MUT1", sl="sans stop"), dict(qa, id="MUT-AUCUNE", nom="MUT2", horizon="aucune"),
                 dict(qa, id="MUT-LES-DEUX", nom="MUT3", sl="Sans Stop", horizon="aucune"),
                 dict(qa, id="MUT-SL-ILLISIBLE", nom="MUT4", sl="abc"), dict(qa, id="MUT-TP-SANS-STOP", nom="MUT5", tp="sans stop")]
-    w = csv.DictWriter(open(os.path.join(d, REGISTRE_DES_STRATEGIES), "w", encoding="utf-8", newline=""), fieldnames=champs)
-    w.writeheader(); w.writerows(lignes + mutantes)
+    # LE REGISTRE EST REFERMÉ AVANT D'ÊTRE RELU (A-1614 ①, 22-12-2026) : ouvert sans « with », il était relu à moitié
+    # écrit ; selon sa longueur, les dernières fiches manquaient, et le cas rougissait sans défaut du programme éprouvé.
+    with open(os.path.join(d, REGISTRE_DES_STRATEGIES), "w", encoding="utf-8", newline="") as f_registre:
+        w = csv.DictWriter(f_registre, fieldnames=champs)
+        w.writeheader(); w.writerows(lignes + mutantes)
     fiches = fiches_du_registre(os.path.join(d, REGISTRE_DES_STRATEGIES))
     r = T.reglages_du_registre(d)
     mn = B.table_mnemoniques(B.trouver(".", "REFERENTIEL_VALEURS"))

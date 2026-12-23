@@ -30,8 +30,9 @@ LE SENS EN TÊTE — Les cas, chacun pour une ligne de la grille (donnees/GRILLE
   D5  E3-JUGE-FIABLE   `JUGE_DES_STRATEGIES.calibrer` sur le témoin du golden, avec le tableau des 100 trades et le golden
                        REFAITS avec les dividendes (lot D) : calibré, 100/100 sorties identiques.
   D6  E5-TTF-LISTES    `CONTROLER_LES_LISTES_DE_LA_TAXE.trous_des_listes` (qui passe par
-                       `CONTRATS_DES_FICHIERS.frais_non_chiffrables` et `MODULE_POSITIONS.valeur_taxee`) : sur les vraies
-                       listes, Teleperformance sans ligne en 2024 et 2025 (VRAI trou, relevé par A-1172) est vu ; une ligne
+                       `CONTRATS_DES_FICHIERS.frais_non_chiffrables` et `MODULE_POSITIONS.valeur_taxee`) : sur une
+                       copie des listes privée des lignes de Teleperformance 2024 et 2025 (le VRAI trou d'A-1172, comblé le
+                       17-12-2026, refabriqué ; A-1614 ④), le trou est vu, et ne l'est pas sur les vraies listes ; une ligne
                        2015 retirée d'une copie (une société présente en 2015) est vue.
   D7  E3-FRAIS-ET-TAXE et E5-TTF-TAUX  `MODULE_POSITIONS.frais_ordre` : pour chaque ligne de taxe datée du barème réel,
                        le jour de son début, la taxe prélevée sur l'achat de 100 000 € d'une valeur assujettie (VRAIE ligne
@@ -339,22 +340,30 @@ def d5(racine):
 
 
 def d6(racine):
-    """E5-TTF-LISTES — le contrôle des listes voit un trou réel et un trou fabriqué. ① RÔLE — fiche en tête, D6.
+    """E5-TTF-LISTES — le contrôle des listes voit un trou de deux ans et un trou d'un an. ① RÔLE — fiche en tête, D6.
     ② CONTEXTE D'APPEL — `interne`. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE — composition, calendrier, listes.
-    ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — `trous_des_listes` sur 2012-08-01 → 2025-12-31 ; puis sur une
+    ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — `trous_des_listes` sur 2012-08-01 → 2025-12-31, sur une racine
+    de liens où VALEURS_TTF.csv perd les lignes TEP de 2024 et 2025 : c'est le trou RÉEL d'avant le 17-12-2026 (relevé
+    comblé par A-550), refabriqué ; la racine telle quelle ne doit pas le voir ; puis sur une seconde
     racine de liens où VALEURS_TTF.csv perd la ligne 2015 d'une société présente en 2015 (la première ligne « OUI »
     de 2015 dont le mnémonique est porté par une société de la composition de 2015), sur 2015 seule. ⑦ UNITÉ — années.
-    ⑧ POURQUOI — plan, ligne E5-TTF-LISTES : « un contrôle par programme ». ⑨ CE QUI CLOCHE — fiche en tête, ⑨ ③.
+    ⑧ POURQUOI — plan, ligne E5-TTF-LISTES : « un contrôle par programme ». Le trou de TEP était attendu dans les VRAIES
+    listes jusqu'au 22-12-2026 : comblé le 17-12-2026, il a fait rougir D6 sans défaut du contrôle (A-1614 ④) ; une
+    épreuve ne s'appuie plus sur un défaut des données qui a vocation à disparaître. ⑨ CE QUI CLOCHE — fiche en tête, ⑨ ③.
     ⑩ EFFET — un dossier sous le travail. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
     CLm = _module(racine, CL, "CONTROLER_LES_LISTES_DE_LA_TAXE")
     trous = CLm.trous_des_listes(racine, "2012-08-01", "2025-12-31")
-    tep = [a for n, m, a in trous if "TEP" in m]
-    ok1 = bool(tep) and {"2024", "2025"} <= set(tep[0])
     J = _module(racine, JS, "JUGE_DES_STRATEGIES")
     pres = J.presence_des_societes(racine, "2015-01-01", "2015-12-31")
     portes = {m for s in pres.values() if s["jours"] for m in s["mnemoniques"]}
     texte = open(os.path.join(racine, TTF), encoding="utf-8", newline="").read()
+    sans_tep = [l for l in texte.splitlines(keepends=True) if not l.startswith(("2024,TEP,", "2025,TEP,"))]
+    retirees = len(texte.splitlines()) - len(sans_tep)
+    avant = os.path.join(TRAVAIL, "racine_d6_tep")
+    _racine_de_liens(racine, avant, TTF, "".join(sans_tep))
+    tep = [list(a) for n, m, a in CLm.trous_des_listes(avant, "2012-08-01", "2025-12-31") if "TEP" in m]
+    ok1 = retirees == 2 and tep == [["2024", "2025"]] and not [a for n, m, a in trous if "TEP" in m]
     cible = next(l for l in texte.splitlines(keepends=True) if l.startswith("2015,") and ",OUI," in l
                  and l.split(",")[1].upper() in portes)
     autre = os.path.join(TRAVAIL, "racine_d6")
@@ -362,8 +371,8 @@ def d6(racine):
     trous2 = CLm.trous_des_listes(autre, "2015-01-01", "2015-12-31")
     vu = [a for n, m, a in trous2 if cible.split(",")[1].upper() in m]
     ok2 = vu == [["2015"]] or vu == [("2015",)] or (len(vu) == 1 and list(vu[0]) == ["2015"])
-    return ok1 and ok2, "trous réels : %s · ligne retirée %s → vue : %s" % (
-        [(n, a) for n, m, a in trous], cible.split(",")[1], vu)
+    return ok1 and ok2, "trous réels : %s · TEP 2024-2025 retirée (%d lignes) → vue : %s · ligne 2015 retirée %s → vue : %s" % (
+        [(n, a) for n, m, a in trous], retirees, tep, cible.split(",")[1], vu)
 
 
 def _taux_cite(source):

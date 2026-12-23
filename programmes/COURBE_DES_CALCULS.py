@@ -41,7 +41,9 @@ PROPOSÉ, non validé. Simulation uniquement.
   implémentations d'une même chose divergent toujours). « Jamais un dividende » est une promesse de RECONSTRUIRE, pas
   de ce module : la nature des opérations y est un texte libre, que ce module ne lit pas (Cowork, RELU de 4be799c3,
   L-2 ; superviseur R-759 de LU2, tour 3, § 3 : une liste de natures admises écrite ici est à ne pas faire).
-⑨ CE QUI CLOCHE — Les opérations des sociétés sorties de l'indice, et celles d'ArcelorMittal (MT), ne sont pas
+⑨ CE QUI CLOCHE — DEPUIS LE 22-12-2026 (A-807 LU2-1, A-1624), dix divisions de sociétés sorties sont corrigées
+  (`divisions_des_sorties`) ; leurs autres opérations restent inconnues, et ce qui suit vaut pour elles.
+  Les opérations des sociétés sorties de l'indice, et celles d'ArcelorMittal (MT), ne sont pas
   connues de RECONSTRUIRE (son univers : les 39 valeurs de l'historique long réparé) : depuis le tour 2 (15-11-2026),
   ces valeurs sont NOMMÉES dans la lecture (« valeurs_aux_operations_inconnues »), leurs barres gardées au facteur 1 ;
   AUCUN programme ne lit encore cette clé — le refus d'une fiche dont l'univers en contient une est au lot QE2, après
@@ -317,7 +319,66 @@ def operations_par_mnemonique(table, norm, connus, ops):
     return par_m, {table[norm(v)] for v in connus}
 
 
-def corriger(barres, ops, connus, facteur_apres):
+def divisions_des_sorties(racine, contrats, barres, connus, seuil):
+    """Rend les divisions d'actions des sociétés sorties de l'indice, chacune vérifiée sur les cours du fichier lu.
+
+    ① RÔLE — Donner à la courbe les opérations que RECONSTRUIRE ne connaît pas : celles des sociétés sorties (A-807,
+      LU2-1).
+    ② CONTEXTE D'APPEL — `courbe_si_le_fichier_est_brut`, une fois par fichier déclaré au cours brut ; l'épreuve.
+    ③ ENTRÉE — `racine` · `contrats` : CONTRATS_DES_FICHIERS · `barres` : mnémonique → {date : ligne lue} · `connus` :
+      les mnémoniques que RECONSTRUIRE connaît · `seuil` : le seuil de R-104 (`seuil_de_variation` de l'assemblage).
+    ④ CONDITIONS D'ENTRÉE — Le fichier du contrat (FICHIER_DES_DIVISIONS_DES_SORTIES) existe, avec ses champs ; aucune de
+      ses valeurs n'est connue de RECONSTRUIRE ; chaque division SE VOIT dans les cours. Sinon ValueError.
+    ⑤ SORTIE — UNE valeur : {mnémonique : liste des (date ISO, facteur, nature, source)}. Exemple : FR, 2016-06-06,
+      1 action devient 3 → facteur 0,3333.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire le fichier et ses champs · ② pour chaque ligne : facteur = actions_avant ÷ actions_apres ;
+      quand le fichier de cours porte ce jour et une séance d'avant, exiger |quotient des clôtures ÷ facteur − 1| ≤
+      seuil, ET qu'une action de plus ou de moins par action ancienne n'y colle pas mieux (Cowork, RF-1, 23-12-2026 : à
+      25 % près, « 4 pour 1 » passait pour Alcatel, qui est à 5 pour 1) · ③ une valeur absente du fichier, ou sans séance avant ce jour, est gardée sans contrôle : rien n'est à
+      corriger.
+    ⑦ UNITÉ — Un rapport sans unité.
+    ⑧ POURQUOI — Mesuré le 22-12-2026 : sans ces divisions, 44 places du classement de C-35 étaient fausses, et une
+      position ouverte ce jour-là perdait la moitié ou plus. LE CONTRÔLE SUR LES COURS : une date fausse d'un jour, ou un
+      facteur à l'envers, fabriquerait deux sauts au lieu d'en retirer un ; il arrête.
+    ⑨ CE QUI CLOCHE — Seules les divisions qui touchent un membre de l'indice, ou l'année qui précède son entrée, sont au
+      fichier ; les autres opérations des sociétés sorties (droits, actions gratuites, distributions, dont Universal
+      Music chez Vivendi en 2021) restent inconnues : ces valeurs restent donc nommées comme telles par `corriger`. LE CONTRÔLE DU FACTEUR VOISIN ne vaut que pour une division
+      ENTIÈRE (1 action devient n) : un regroupement, ou un « 3 pour 2 », faux d'un cran passerait ; il n'y en a aucun au
+      fichier (superviseur R-759 et Cowork RF-5, 23-12-2026). À l'inverse, une vraie division par 10 un jour où l'action
+      bouge de plus de 5 % est refusée, sous le message « ne se voit pas dans les cours » : tout s'arrête, rien de faux ne
+      passe.
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ou lève. Aucun de mes appels ne peut ne pas revenir.
+      [sort: non]
+    """
+    import csv
+    chemin = os.path.join(racine, contrats.FICHIER_DES_DIVISIONS_DES_SORTIES)
+    with open(chemin, encoding="utf-8", newline="") as h:
+        lignes = list(csv.DictReader(h))
+    if not lignes or list(lignes[0]) != contrats.DIVISIONS_DES_SOCIETES_SORTIES:
+        raise ValueError(f"la courbe des calculs : {contrats.FICHIER_DES_DIVISIONS_DES_SORTIES} est vide ou n'a pas les "
+                         f"champs du contrat ; rien n'est jugé")
+    par_m = {}
+    for x in lignes:
+        m, jour, facteur = x["mnemonique"], x["date"], float(x["actions_avant"]) / float(x["actions_apres"])
+        if m in connus:
+            raise ValueError(f"la courbe des calculs : {m} est déjà connu de RECONSTRUIRE, sa division du {jour} serait "
+                             f"comptée deux fois ; rien n'est jugé")
+        s = sorted((d.isoformat() if hasattr(d, "isoformat") else str(d), ligne) for d, ligne in barres.get(m, {}).items())
+        k = next((i for i, (d, _l) in enumerate(s) if d >= jour), None)
+        if k:
+            r = float(s[k][1]["close"]) / float(s[k - 1][1]["close"])
+            n = 1 / facteur
+            voisin = min((n - 1, n, n + 1), key=lambda x: abs(r * x - 1) if x > 0 else float("inf")) != n
+            if s[k][0] != jour or abs(r / facteur - 1) > seuil or voisin:
+                raise ValueError(f"la courbe des calculs : la division de {m} du {jour} (facteur {facteur:.4f}) ne se voit "
+                                 f"pas dans les cours (le {s[k][0]} : ×{r:.4f}) ; rien n'est jugé")
+        par_m.setdefault(m, []).append((jour, facteur, "division d'actions, société sortie", x["source"]))
+    return par_m
+
+
+def corriger(barres, ops, connus, facteur_apres, sorties):
     """Rend la courbe corrigée de chaque valeur, à la forme des barres du lecteur, et les valeurs aux opérations inconnues.
 
     ① RÔLE — R-108 ② : la courbe qui sert aux calculs, à côté du vrai cours.
@@ -325,19 +386,20 @@ def corriger(barres, ops, connus, facteur_apres):
     ③ ENTRÉE — `barres` : mnémonique → {date : ligne lue (textes)}, le « barres » de `LIRE_LES_COURS.lire`, NON
       modifié · `ops`, `connus` : les deux rendus de `operations_par_mnemonique` · `facteur_apres` :
       RECONSTRUIRE.facteur_apres (le produit des facteurs des opérations de date STRICTEMENT postérieure à la date
-      donnée, None si l'un est inconnu).
+      donnée, None si l'un est inconnu) · `sorties` : le rendu de `divisions_des_sorties`, les seules opérations
+      appliquées à une valeur hors de `connus`.
     ④ CONDITIONS D'ENTRÉE — Les cinq champs de chaque barre se lisent en nombres. Chaque barre d'une valeur CONNUE a un
       facteur connu ; sinon ValueError, qui compte et nomme les barres sans facteur.
     ⑤ SORTIE — DEUX valeurs : ① mnémonique → {date : ligne}, chaque ligne une COPIE de la ligne lue, ses cinq champs
       remplacés par le texte (`repr`) du nombre corrigé : les quatre prix × p, volume ÷ p ; même nombre de barres, mêmes
       dates ; ② la liste triée des mnémoniques HORS de `connus` (opérations INCONNUES) : leurs barres sont copiées au
-      facteur 1, gardées et nommées, jamais retirées. Exemple réel (témoin des 20 ans) : MICHELIN 2022-06-15, clôture
+      facteur 1 (sauf leurs divisions de `sorties`), gardées et nommées, jamais retirées. Exemple réel (témoin des 20 ans) : MICHELIN 2022-06-15, clôture
       111,45 et p = 0,25 → 27,8625 ; le 2022-06-16 (jour de la division, déjà ex-opération), 27,22 et p = 1 ; MT
       (ArcelorMittal) dans ②.
       [rend: 2]
     ⑥ TRAITEMENT — Pour chaque barre du jour d d'une valeur connue : p = facteur_apres(ops[m], d ISO) ; une valeur connue
       sans opération a p = 1 ; p None → la barre est comptée ; à la fin, s'il y en a, LÈVE. Une valeur inconnue : p = 1,
-      et son mnémonique dans ②.
+      ou le produit de ses seules divisions relevées à la main (`divisions_des_sorties`), et son mnémonique dans ②.
     ⑦ UNITÉ — Euros par titre et titres, à l'échelle des actions d'aujourd'hui ; p sans unité.
     ⑧ POURQUOI — R-108 ② et son exemple : « Michelin, 16-06-2022 […] les cours d'avant sont divisés par 4, les volumes
       multipliés par 4. » Une barre au facteur inconnu n'est ni gardée telle quelle ni retirée en silence : elle arrête
@@ -357,8 +419,9 @@ def corriger(barres, ops, connus, facteur_apres):
             sans_operations_connues.append(m)
         liste = ops.get(m, [])
         c = out[m] = {}
+        liste = liste if m in connus else sorties.get(m, [])
         for d, ligne in b.items():
-            p = facteur_apres(liste, d.isoformat() if hasattr(d, "isoformat") else str(d)) if m in connus else 1.0
+            p = facteur_apres(liste, d.isoformat() if hasattr(d, "isoformat") else str(d))
             if p is None:
                 inconnus.append((m, d))
                 continue
@@ -395,7 +458,8 @@ def courbe_si_le_fichier_est_brut(racine, lecteur, cours):
     ⑥ TRAITEMENT — ① le maître (le fichier par défaut du lecteur, `lecteur.FICHIER_DES_COURS`) : rendu tel quel, sans
       rien charger · ② sinon : la déclaration, les opérations (une erreur de lecture devient ValueError « la courbe des
       calculs : les opérations ne se lisent pas … »), la mesure, la garde · ③ non déclaré : rendu tel quel ·
-      ④ déclaré : les opérations sous les mnémoniques (la totalité), la courbe, la copie · ⑤ la courbe se mesure
+      ④ déclaré : les opérations sous les mnémoniques (la totalité), celles des sociétés sorties
+      (`divisions_des_sorties`, 22-12-2026), la courbe, la copie · ⑤ la courbe se mesure
       CORRIGÉE : `garder_la_nature` en règle 2 sur sa propre sortie — une grande opération encore vue arrête.
     ⑦ UNITÉ — Voir `corriger`.
     ⑧ POURQUOI — Une seule porte, au seul endroit où les six appelants lisent les cours : la garde placée dans deux
@@ -436,9 +500,10 @@ def courbe_si_le_fichier_est_brut(racine, lecteur, cours):
     if not brut:
         return cours
     par_m, connus_m = operations_par_mnemonique(table, norm, connus, ops)
+    sorties = divisions_des_sorties(racine, lecteur.CONTRATS, cours["barres"], connus_m, _assembler().seuil_de_variation())
     x = dict(cours)
     x["barres"], x["valeurs_aux_operations_inconnues"] = corriger(cours["barres"], par_m, connus_m,
-                                                                   _assembler().R.facteur_apres)
+                                                                   _assembler().R.facteur_apres, sorties)
     # LA COURBE SE MESURE CORRIGÉE (superviseur R-759 de LU2, tour 3, § 2 ②) : la règle 2 de la garde appliquée à sa
     # propre sortie — une grande opération encore VUE sur la courbe est une valeur que la courbe n'a pas corrigée
     garder_la_nature(False, *operations_jugees(x, ops, table, norm), f"la courbe corrigée de {cours['fichier']}")
@@ -490,7 +555,9 @@ def main(argv):
         connus, ops = lire_les_operations(racine)
         vues, non_vues = operations_jugees(cours, ops, table, L.COMMUN.norm_valeur)
         par_m, connus_m = operations_par_mnemonique(table, L.COMMUN.norm_valeur, connus, ops)
-        courbe, inconnues = (corriger(cours["barres"], par_m, connus_m, _assembler().R.facteur_apres) if brut
+        courbe, inconnues = (corriger(cours["barres"], par_m, connus_m, _assembler().R.facteur_apres,
+                                      divisions_des_sorties(racine, L.CONTRATS, cours["barres"], connus_m,
+                                                            _assembler().seuil_de_variation())) if brut
                              else (cours["barres"], sorted(m for m in cours["barres"] if m not in connus_m)))
         seuil = _assembler().seuil_de_variation()
         toutes = [d for b in cours["barres"].values() for d in b]

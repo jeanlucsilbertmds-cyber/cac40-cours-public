@@ -1381,7 +1381,9 @@ STRATEGIE = [
     #                       « OPEN_J+1 », « Open J+1 » ou « DÉFAUT » (l'ouverture du lendemain) ; toute autre valeur
     #                       (CLOSE, INTRADAY…) → NON JUGEABLE ; vide ou « — » → refusée.
     #   donnees_demandees : (colonne ajoutée en fin de ligne) les données que le signal demande, séparées par « , »,
-    #                       « ; » ou « + » ; liste fermée d'aujourd'hui : « cours » (la série des cours de la valeur).
+    #                       « ; » ou « + » ; liste fermée d'aujourd'hui : « cours » (la série des cours de la valeur) et,
+    #                       depuis le 22-12-2026 (C-35), « cours de toutes les valeurs » (celles de l'indice, jamais
+    #                       au-delà du jour décidé : `JUGE_DES_STRATEGIES.VueDuMarche`).
     #                       Toute autre donnée → NON JUGEABLE, donnée absente ; vide → refusée.
     #   filtres           : (colonne déjà là) un TEXTE AFFICHÉ, JAMAIS JOUÉ (décision de Jean-Luc du 31-10-2026 à
     #                       17h15, QJ-17) ; le juge écrit « filtres non joués : <texte> » sous chaque fiche jouée.
@@ -1793,6 +1795,12 @@ PROVENANCE_DES_FICHIERS = ["fichier", "sha256", "produit_par", "lu", "adresse", 
 # Exemple : STMICROELECTRONICS, 2000-05-09, 1, 3 (« three-for-one stock split », 6-K de 2000 ; décision de Jean-Luc du
 # 31-10-2026 à 19h23).
 DIVISIONS_OFFICIELLES = ["valeur", "date", "actions_avant", "actions_apres", "source", "citation", "fichiers_cites"]
+
+# LES DIVISIONS D'ACTIONS DES SOCIÉTÉS SORTIES DU CAC 40 — ÉCRIT À LA MAIN, une ligne par division (22-12-2026, A-807
+# LU2-1 et A-1624). Lu par programmes/COURBE_DES_CALCULS.py (`divisions_des_sorties`) : sans lui, une division se lit comme
+# une chute de moitié ou plus. `date` est la première séance où le cours du témoin des 20 ans est divisé.
+FICHIER_DES_DIVISIONS_DES_SORTIES = "donnees/sources_officielles/DIVISIONS_DES_SOCIETES_SORTIES.csv"
+DIVISIONS_DES_SOCIETES_SORTIES = ["mnemonique", "date", "actions_avant", "actions_apres", "source", "ce_que_dit_la_source"]
 # LES BARRES DE YAHOO DÉGRADÉES — ÉCRIT À LA MAIN, une ligne par barre (31-10-2026, décision de Jean-Luc de 21h04,
 # annexe n°47). Lu par programmes/REPARER_L_HISTORIQUE_LONG.py (`lire_les_degradees`) : chaque barre est écartée (geste
 # « écarté », la barre entière dans la raison) puis comblée depuis Paris par `combler`. `constat` : la mesure qui la
@@ -2858,6 +2866,7 @@ CONTRATS_PAR_FICHIER = {
     "DROITS_BNAINS.csv": DROITS_BNAINS,
     "DETACHEMENTS_OFFICIELS.csv": DETACHEMENTS_OFFICIELS,
     "DIVISIONS_OFFICIELLES.csv": DIVISIONS_OFFICIELLES,
+    "DIVISIONS_DES_SOCIETES_SORTIES.csv": DIVISIONS_DES_SOCIETES_SORTIES,
     "BARRES_YAHOO_DEGRADEES.csv": BARRES_YAHOO_DEGRADEES,
     "CAUSES_DES_SEANCES_SANS_COURS.csv": CAUSES_DES_SEANCES_SANS_COURS,
     "BARRES_BNAINS_FAUSSES.csv": BARRES_BNAINS_FAUSSES,
@@ -2995,7 +3004,7 @@ CONTRAT_DE_STRATEGIE = (
     {"case": "entree", "type": "texte", "admis": "OPEN_J+1, Open J+1, DÉFAUT (liste fermée)",
      "source": "JUGE_DES_STRATEGIES:manques_du_jeu, ENTREES_JOUABLES ; R-601",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (manques_du_jeu)"},
-    {"case": "donnees_demandees", "type": "liste séparée par « , », « ; » ou « + »", "admis": "aujourd'hui « cours » seul",
+    {"case": "donnees_demandees", "type": "liste séparée par « , », « ; » ou « + »", "admis": "« cours » ; « cours de toutes les valeurs » depuis le 22-12-2026 (C-35)",
      "source": "JUGE_DES_STRATEGIES:manques_du_jeu, DONNEES_FOURNIES",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (manques_du_jeu)"},
     {"case": "etat_vie", "type": "mot",
