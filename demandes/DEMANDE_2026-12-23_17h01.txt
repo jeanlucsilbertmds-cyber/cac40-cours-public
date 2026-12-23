@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=NomsContrat,CarnetResultats,ExamenFinal,J1prepAuto,ChronoEssai,MoulEssaiT0,MoulEssaiT1,MoulEssaiT2,RegistreEssais,GardeFou,JeuRadar,Enchainer,EssaiSansRegard,Lanceur,CircuitPublic,ContratSabot,EnvoiEpreuves,EtatTravaux
+pointe=4f8d1cefdeb1177a5f083ec9f69767ac4743d0d1
