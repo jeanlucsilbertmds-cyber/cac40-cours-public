@@ -21,7 +21,7 @@ tel quel par le programme éprouvé.
 ⑤ SORTIE — Une ligne VERT/ROUGE par épreuve, puis un bilan. Code : 0 toutes vertes (ou, avec --sabotages, chaque
   sabotage a rougi au moins une épreuve) · 1 au moins une rouge (ou un sabotage resté vert) · 2 le montage n'a pas pu
   se faire (R-734 : un contrôle qui n'a pas tourné ne rend jamais 0).
-⑥ TRAITEMENT — Y1 (la garde de branche du circuit), `monter` puis les épreuves E1 à E22 et U1 à U3, dans l'ordre (chacune part de l'état laissé par la
+⑥ TRAITEMENT — Y1 (la garde de branche du circuit), `monter` puis les épreuves E1 à E22, W1 à W6 (épreuves reportées, 23-12-2026) et U1 à U3, dans l'ordre (chacune part de l'état laissé par la
   précédente, comme des passages successifs) ; `saboter` pour les sabotages.
 ⑦ UNITÉ — Places ; nombre de demandes.
 ⑧ POURQUOI — R-731 : épreuves à la main avec sabotages ; R-732 : U1 lit une VRAIE demande du dépôt public
@@ -261,7 +261,8 @@ class Banc:
             git("push", "-q", os.path.join(self.t, "prive.git"), f"r:refs/heads/epreuves-longues/{self.n_resultat}/{c}",
                 dossier=r)
 
-    def passage(self, occupees="0", extra=(), heure="12:00", prioritaire="", branche_vivante="x"):
+    def passage(self, occupees="0", extra=(), heure="12:00", prioritaire="", branche_vivante="x",
+                jour="2026-12-23"):   # un mercredi : les épreuves reportées ne partent que le dimanche et le lundi
         """Lance un passage du programme éprouvé ; rend (code de sortie, sortie).
 
         ① RÔLE — Un tour du cron. ② CONTEXTE D'APPEL — les épreuves. ③ ENTRÉE — places occupées dites par le faux gh,
@@ -278,7 +279,7 @@ class Banc:
                                                                                    "FABRIQUER_LE_CIRCUIT_PUBLIC.py"),
                             "--commit-file-2=" + self.racine, "--journal=" + os.path.join(self.t, "journal.log"),
                             "--journal-court=" + os.path.join(self.t, "court.txt"), "--ranger",
-                            "--heure=" + heure] + list(extra),
+                            "--heure=" + heure, "--jour=" + jour] + list(extra),
                            capture_output=True, text=True, env=env, timeout=300)
         return r.returncode, r.stdout + r.stderr
 
@@ -546,6 +547,67 @@ def epreuves(programmes, circuit=CIRCUIT):
                 "relais ne joue pas) et un nom inconnu ne partent pas "
                 "ni ne prend de place, et est dit HORS DU RELAIS", code == 0 and dn == [(pn, ["A", "B", "C", "FamT1"])]
                 and "HORS DU RELAIS : Fam,Inconnue" in court and "A,B,C,FamT1 (4)" in court, f"{dn} {court}")
+        # W1 à W6 (23-12-2026, point ④ d'A-1370) : la demande des épreuves reportées, sur main. La règle est remplacée par
+        # une liste témoin (la vraie est éprouvée par tests/EPREUVES_DU_PASSAGE_COMPLET_Mer_23-12-2026.py, P8)
+        from datetime import datetime, timedelta
+        import types
+        temoin = os.path.join(b.t, "temoin")
+        os.makedirs(temoin)
+        open(os.path.join(temoin, "JUGER_LES_REPORTES.py"), "w").write(
+            "def codes_a_rejouer(racine):\n    return ['A', 'B', 'C']\n")
+        garde, A.ICI = A.ICI, temoin
+        dim = datetime.now(A.P.PARIS)
+        dim = (dim - timedelta(days=(dim.weekday() - 6) % 7)).replace(hour=12)   # le dernier dimanche, ou aujourd'hui
+        trav = os.path.join(b.t, "travail_w")
+        base = os.path.join(trav, "base")
+        def reportes(blanc=False, vivante=False):
+            git("fetch", "-q", "origin", dossier=b.prive)
+            shutil.rmtree(base, ignore_errors=True)
+            git("clone", "-q", "--no-checkout", os.path.join(b.t, "public.git"), base)
+            o = types.SimpleNamespace(prive=b.prive, travail=trav, a_blanc=blanc,
+                                      fabricant_main=os.path.join(b.main, "programmes", "FABRIQUER_LE_CIRCUIT_PUBLIC.py"))
+            return A.demander_les_reportes(o, base, A.E.resultats_github(b.prive)[0], vivante, dim,
+                                           A.P.Journal(os.path.join(b.t, "w.log")))
+        try:
+            os.makedirs(trav)
+            pm = git("rev-parse", "main", dossier=b.w).strip()
+            blanc = reportes(blanc=True)
+            verdict("W1 à blanc → rien n'est déposé sur main, la demande est dite",
+                    blanc[0] == A.P.A_BLANC and "A,B,C" in blanc[1] and b.demandes("main") == [], str(blanc))
+            b.resultat(pm, ["B"])          # rendu maintenant, donc depuis samedi : B n'est pas redemandé
+            un = reportes()
+            verdict("W2 le week-end → UNE demande sur main, pointe de main, tous les codes reportés sauf celui déjà rendu",
+                    un[0] == A.P.FAITE and un[2] == 2 and b.demandes("main") == [(pm, ["A", "C"])], f"{un} {b.demandes('main')}")
+            deux = reportes()
+            verdict("W3 passage suivant → jamais deux fois ; les codes sans résultat sont nommés",
+                    deux[0] == A.RIEN_A_JOUER and "A,C" in deux[1] and len(b.demandes("main")) == 1, str(deux))
+            A.ICI = os.path.join(b.t, "absent")
+            try:
+                reportes()
+                leve = False
+            except OSError:
+                leve = True
+            verdict("W4 règle illisible → l'erreur remonte, jamais une liste vide", leve)
+        finally:
+            A.ICI = garde
+        b.branche("travail-r505-dimanche", "main")
+        b.ecrire("programmes/Z.py", "Z = 1\n")
+        pz = b.commit("travail-r505-dimanche", "branche du dimanche")
+        # la vraie règle, sur ce dépôt du banc dont la table n'a pas la forme attendue : elle tombe, le programme le DIT, finit
+        # rouge, et sert quand même la branche en attente
+        code, sortie = b.passage(jour="2026-12-27", extra=("--places=40",))
+        court = open(os.path.join(b.t, "court.txt")).read().splitlines()
+        verdict("W5 dimanche, règle qui tombe → code 1, ligne « main, épreuves reportées : ÉCHEC », la branche en attente part",
+                code == 1 and "main, épreuves reportées : ÉCHEC" in court[-1]
+                and [p for p, _ in b.demandes("travail-r505-dimanche")][-1:] == [pz], f"code {code} {court[-1]} {[p[:9] for p, _ in b.demandes('travail-r505-dimanche')]} {pz[:9]} "
+                + " ".join(l for l in court if "dimanche" in l)[:300])
+        code, sortie = b.passage(jour="2026-12-26")
+        court = open(os.path.join(b.t, "court.txt")).read().splitlines()
+        code2, _ = b.passage(jour="2026-12-27", prioritaire="certifier_la_version.yml")
+        court2 = open(os.path.join(b.t, "court.txt")).read().splitlines()
+        verdict("W6 samedi → rien ; dimanche, certification en cours → rien, elle passe d'abord",
+                code == 0 and "reportées" not in court[-1] and code2 == 0 and "reportées" not in court2[-1]
+                and "ATTENTE" in court2[-1], f"{court[-1]} / {court2[-1]}")
         avant = len(b.demandes("travail-r505-gros"))
         code, sortie = b.passage(occupees="panne")
         verdict("E12 gh illisible → IMPOSSIBLE (code 2), rien n'est envoyé",
@@ -599,6 +661,14 @@ SABOTAGES = (
     ("S21 suffixe « -tranches » seul : une vraie version en attente écartée (A-1559)", "CONTRATS_DES_FICHIERS.py",
      'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")',
      'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"-tranches$")'),
+    ("S22 les épreuves reportées partent tous les jours", "ALIMENTER_GITHUB.py",
+     "JOURS_DES_REPORTES = (6, 0) ", "JOURS_DES_REPORTES = (0, 1, 2, 3, 4, 5, 6) "),
+    ("S23 les demandes déjà déposées sur main ne sont plus lues", "ALIMENTER_GITHUB.py",
+     'recents, demandes_publiques(base, ["main"], journal)', "recents, {}"),
+    ("S24 les résultats du week-end ne sont plus lus", "ALIMENTER_GITHUB.py",
+     "    recents = {p: v for p, v in recents.items() if v}\n", "    recents = {}\n"),
+    ("S25 règle illisible tue sans rien dire", "ALIMENTER_GITHUB.py",
+     'P.ECHEC, f"épreuves reportées illisibles', 'RIEN_A_JOUER, f"épreuves reportées illisibles'),
     ("S19 un nom de la note hors du relais part quand même", "ALIMENTER_GITHUB.py",
      "if c not in codes and (c in simples or c in tranches)]", "if c not in codes]"),
 )

@@ -30,7 +30,7 @@ E18 fichier des positions avec une colonne hors contrat : « Message incomplet �
 E19 sans historique git et avec un ❌ : 🚨, jamais « connu » ;
 LA CERTIFICATION DE LA NUIT (A-629), jugée par son fruit : chaque passage de la certification fait un commit de l'identité
 « certification-publique », même raté ; le message juge le DERNIER. Les heures sont écrites ici à la main, depuis le réveil
-« 0 21 * * 1-5 » que E52 épingle dans le gabarit du fabricant (jamais recopiées du programme) :
+« 0 21 * * 1-6 » (« 1-5 » avant le passage complet du samedi, 23-12-2026) que E52 épingle dans le gabarit du fabricant (jamais recopiées du programme) :
 E40 passage de la nuit (veille ouvrée, 21h30 UT) qui dépose le certificat : rien n'est dit, le détail le date ;
 E41 aucun passage : 🚨 « Certification absente (aucun passage) », code 2 ;
 E42 dernier passage trois jours ouvrés avant : 🚨 « Certification absente (dernier passage JJ-MM) », code 2 ;
@@ -46,7 +46,7 @@ E50 clone superficiel (--depth 1) d'un dépôt dont le dernier passage n'a dépo
     jamais « déposé » ;
 E51 un lundi soir : passage du vendredi déposé le samedi 03h22 → rien ; dernier passage le vendredi 04h24 → 🚨 ; un soir
     d'heure d'hiver (28-10-2026) : passage de la veille à 21h30 UT → rien ;
-E52 le gabarit du fabricant porte le réveil « 0 21 * * 1-5 », un pas « deposer » en « if: always() », et l'identité
+E52 le gabarit du fabricant porte le réveil « 0 21 * * 1-6 », un pas « deposer » en « if: always() », et l'identité
     « certification-publique » : si l'un change, les heures de ces épreuves sont à revoir ;
 E53 fabricant au réveil changé en « 30 6 * * 1-5 » : passage du jour à 10h00 UT → rien, passage de la veille à 10h00 UT
     → 🚨 (le réveil du matin du jour a eu le temps de finir) ; réveil « 0 21 * * * » : illisible, code 1 ;
@@ -298,9 +298,9 @@ _UT = ZoneInfo("UTC")
 
 
 def _veille_ouvree(j):
-    """Rend le dernier jour du lundi au vendredi avant `j` (le réveil « 0 21 * * 1-5 », écrit ici à la main)."""
+    """Rend le dernier jour du lundi au samedi avant `j` (le réveil « 0 21 * * 1-6 », écrit ici à la main)."""
     j -= timedelta(days=1)
-    while j.weekday() > 4:
+    while j.weekday() > 5:
         j -= timedelta(days=1)
     return j
 
@@ -546,28 +546,28 @@ def epreuves(prog, tmp):
     c, l1, o = lancer(prog, peu)
     res.append(("E50 clone superficiel : illisible, code 1, jamais « déposé »", c == 1 and "clone superficiel" in o and "déposé le" not in o))
     _lun = datetime(2026, 10, 5, 20, 45)                          # un lundi d'heure d'été
-    c, l1, o = lancer(prog, monter(dos(), (V, o7), (J, o8), passages=[passage(datetime(2026, 10, 3, 3, 22, tzinfo=_P))]),
+    c, l1, o = lancer(prog, monter(dos(), (V, o7), (J, o8), passages=[passage(datetime(2026, 10, 4, 3, 22, tzinfo=_P))]),
                       horloge=_lun.isoformat())
     ok_sam = "Certification" not in l1
-    c, l1, o = lancer(prog, monter(dos(), (V, o7), (J, o8), passages=[passage(datetime(2026, 10, 2, 4, 24, tzinfo=_P))]),
+    c, l1, o = lancer(prog, monter(dos(), (V, o7), (J, o8), passages=[passage(datetime(2026, 10, 3, 4, 24, tzinfo=_P))]),
                       horloge=_lun.isoformat())
-    ok_ven = "Certification absente (dernier passage 02-10)" in l1
+    ok_ven = "Certification absente (dernier passage 03-10)" in l1
     c, l1, o = lancer(prog, monter(dos(), (V, o7), (J, o8), passages=[passage(datetime(2026, 10, 27, 21, 30, tzinfo=_UT))]),
                       horloge="2026-10-28T20:45:00")
-    res.append(("E51 un lundi : samedi 03h22 → rien, vendredi 04h24 → 🚨 ; en heure d'hiver : la veille 21h30 UT → rien",
+    res.append(("E51 un lundi : dimanche 03h22 → rien, samedi 04h24 → 🚨 ; en heure d'hiver : la veille 21h30 UT → rien",
                 ok_sam and ok_ven and "Certification" not in l1 and "déposé le 27-10 à 22h30" in o))
     _fab = open(os.path.join(os.path.dirname(prog), "FABRIQUER_LE_CIRCUIT_PUBLIC.py"), encoding="utf-8").read()
     import importlib.util as _iu
     _sp = _iu.spec_from_file_location("FAB_epreuve", os.path.join(os.path.dirname(prog), "FABRIQUER_LE_CIRCUIT_PUBLIC.py"))
     _F = _iu.module_from_spec(_sp); _sp.loader.exec_module(_F)
     _dep = _F.CERTIFICATION[_F.CERTIFICATION.find("id: deposer"):][:400]
-    res.append(("E52 le gabarit : réveil « 0 21 * * 1-5 », « deposer » en « if: always() », identité certification-publique",
-                re.findall(r'cron: "([^"]*)"', _F.CERTIFICATION) == ["0 21 * * 1-5"] and "if: always()" in _dep[:60]
+    res.append(("E52 le gabarit : réveil « 0 21 * * 1-6 », « deposer » en « if: always() », identité certification-publique",
+                re.findall(r'cron: "([^"]*)"', _F.CERTIFICATION) == ["0 21 * * 1-6"] and "if: always()" in _dep[:60]
                 and f"git config user.name {IDENTITE[0]}" in _dep and f"git config user.email {IDENTITE[1]}" in _dep))
     autre = os.path.join(tmp, "reveil_change")
     shutil.copytree(os.path.dirname(prog), autre, ignore=shutil.ignore_patterns("_horloge"))
     open(os.path.join(autre, "FABRIQUER_LE_CIRCUIT_PUBLIC.py"), "w", encoding="utf-8").write(
-        _fab.replace('cron: "0 21 * * 1-5"', 'cron: "30 6 * * 1-5"', 1))
+        _fab.replace('cron: "0 21 * * 1-6"', 'cron: "30 6 * * 1-5"', 1))
     _dix = datetime(_J.year, _J.month, _J.day, 10, 0, tzinfo=_UT)
     c, l1, o = lancer(os.path.join(autre, os.path.basename(prog)), monter(dos(), (V, o7), (J, o8), passages=[passage(_dix)]))
     ok_lu = c == 0 and "Certification" not in l1
@@ -575,18 +575,18 @@ def epreuves(prog, tmp):
                       monter(dos(), (V, o7), (J, o8), passages=[passage(_dix - timedelta(days=1))]))
     ok_lu = ok_lu and c == 2 and "Certification absente" in l1
     open(os.path.join(autre, "FABRIQUER_LE_CIRCUIT_PUBLIC.py"), "w", encoding="utf-8").write(
-        _fab.replace('cron: "0 21 * * 1-5"', 'cron: "0 21 * * *"', 1))
+        _fab.replace('cron: "0 21 * * 1-6"', 'cron: "0 21 * * *"', 1))
     c, l1, o = lancer(os.path.join(autre, os.path.basename(prog)), monter(dos(), (V, o7), (J, o8)))
     res.append(("E53 réveil lu : « 30 6 * * 1-5 » → le jour 10h UT suffit, la veille 10h UT non ; « 0 21 * * * » → illisible",
                 ok_lu and c == 1 and "(ValueError: réveil de la certification illisible" in o))
     def gabarit(nouveau):
         open(os.path.join(autre, "FABRIQUER_LE_CIRCUIT_PUBLIC.py"), "w", encoding="utf-8").write(nouveau)
         return os.path.join(autre, os.path.basename(prog))
-    p14 = gabarit(_fab.replace('cron: "0 21 * * 1-5"', 'cron: "0 21 * * 1-4"', 1))
+    p14 = gabarit(_fab.replace('cron: "0 21 * * 1-6"', 'cron: "0 21 * * 1-4"', 1))
     c, l1, o = lancer(p14, monter(dos(), (V, o7), (J, o8), passages=[passage(datetime(2026, 10, 1, 21, 30, tzinfo=_UT))]),
                       horloge="2026-10-05T20:45:00")
     res.append(("E55 réveil « 1-4 », un lundi : le passage du jeudi suffit", "Certification" not in l1 and "déposé le 01-10" in o))
-    p45 = gabarit(_fab.replace('cron: "0 21 * * 1-5"', 'cron: "45 20 * * 1-5"', 1))
+    p45 = gabarit(_fab.replace('cron: "0 21 * * 1-6"', 'cron: "45 20 * * 1-5"', 1))
     c, l1, o = lancer(p45, monter(dos(), (V, o7), (J, o8), passages=[passage(datetime(_VO.year, _VO.month, _VO.day, 20, 30, tzinfo=_UT))]))
     res.append(("E56 réveil « 45 20 » : la veille 20h30 UT → 🚨, la minute est lue", c == 2 and "Certification absente" in l1))
     c, l1, o = lancer(prog, monter(dos(), (V, o7), (J, o8), passages=[passage(NUIT, auteur=(IDENTITE[0], IDENTITE[1].replace(".", "X")))]))

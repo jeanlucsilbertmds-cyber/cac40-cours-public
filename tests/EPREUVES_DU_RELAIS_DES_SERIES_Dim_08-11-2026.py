@@ -848,7 +848,7 @@ def tour(racine):
                          os.path.basename(F.CIRCUIT_CERTIFICATION): [passage("c places 11+3", "queued")]})))
         # Q5bis : le titre de la certification porte ses places, même lancée à l'heure (sans entrée) : ses tranches
         # occupent toujours les places 1 … TRANCHES_DE_LA_NUIT
-        if f'\nrun-name: "Certifier la version places 1+{F.TRANCHES_DE_LA_NUIT}"\n' not in (F.CERTIFICATION or ""):
+        if not re.search(r'\nrun-name: "Certifier la version[^\n]* places 1\+%d"\n' % F.TRANCHES_DE_LA_NUIT, F.CERTIFICATION or ""):
             faux.append("Q5bis le titre de la certification ne dit pas ses places")
         # Q7 : la propriété du réservoir dans le fabricant — chaque fiche longue est une fiche du réservoir
         for g in (F.SERIES, F.EPREUVES, F.CERTIFICATION):
