@@ -8,10 +8,10 @@ travaille sur une COPIE du dépôt, remise à l'état d'avant le comblement ; le
 lui-même n'est jamais touché.
 
 USAGE : python3 tests/EPREUVES_DU_COMBLEMENT_Jeu_24-09-2026.py <racine du dépôt>
-CODE : 0 si toutes les épreuves rendent le résultat attendu, 1 sinon, 2 si l'histoire git manque
-(clone superficiel : il faut la version 6caf152^1).
+CODE : 0 si toutes les épreuves rendent le résultat attendu, 1 sinon, 2 si le témoin du maître d'avant le
+comblement manque ou n'est pas celui de la version 6caf152^1.
 """
-import csv, os, shutil, subprocess, sys, tempfile
+import csv, hashlib, lzma, os, shutil, subprocess, sys, tempfile
 
 RACINE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
 DU, AU = "2026-07-13", "2026-07-30"
@@ -23,13 +23,20 @@ COMBLER = "programmes/COMBLER_LE_TROU_DEPUIS_EURONEXT.py"
 # depuis la fusion du 25-09-2026 (6caf152, « Fusion du comblement de juillet (A-473) »),
 # origin/main porte déjà les 406 lignes euronext, et l'épreuve E0 tombait — sur main aussi.
 # 6caf152^1 est la version officielle juste avant la fusion : 0 ligne euronext au maître.
-AVANT_COMBLEMENT = "6caf152^1"
-# UN CLONE SUPERFICIEL N'A PAS CETTE VERSION (relecteur du Chat, 28-09-2026 : le mode d'emploi
-# du dépôt et les prompts de Cowork clonent en --depth 1). On le dit en clair, code 2 (R-734).
-if subprocess.run(["git", "-C", RACINE, "cat-file", "-e", AVANT_COMBLEMENT + "^{commit}"],
-                  capture_output=True).returncode != 0:
-    print(f"ARRÊT — la version {AVANT_COMBLEMENT} est absente de {RACINE} (clone superficiel ?) : "
-          "lancer « git fetch --unshallow » ou cloner sans --depth, puis relancer. Rien n'a été éprouvé.")
+# ELLE EST LUE DANS UN TÉMOIN, PLUS DANS L'HISTOIRE GIT (23-12-2026). Le circuit des épreuves longues joue sur une copie
+# SANS .git : cette épreuve y sortait en code 2 (« version absente, clone superficiel ? », passage 43755923421), et son
+# passage du week-end aurait été rouge pour toujours. Le témoin est le fichier de cette version, à l'octet : son numéro
+# git (sha1 de « blob <taille>\0 » suivi du contenu) est vérifié avant toute épreuve ; s'il diffère, code 2 (R-734).
+MAITRE_D_AVANT = "temoins/TEMOIN_cours_maitre_AVANT_LE_COMBLEMENT_DU_24-09-2026.csv.xz"
+NUMERO_GIT_DU_MAITRE_D_AVANT = "cd465ce5007fca4f8f254d23ccf16f8fc256a733"   # git rev-parse 6caf152^1:donnees/cours_maitre.csv
+try:
+    MAITRE_AVANT = lzma.open(os.path.join(RACINE, MAITRE_D_AVANT)).read()
+    _vu = hashlib.sha1(b"blob %d\0" % len(MAITRE_AVANT) + MAITRE_AVANT).hexdigest()
+except (OSError, EOFError, lzma.LZMAError) as _e:
+    _vu = type(_e).__name__
+if _vu != NUMERO_GIT_DU_MAITRE_D_AVANT:
+    print(f"ARRÊT — {MAITRE_D_AVANT} absent, illisible ou changé ({_vu}, attendu {NUMERO_GIT_DU_MAITRE_D_AVANT}). "
+          "Rien n'a été éprouvé.")
     sys.exit(2)
 VERSER = "programmes/TENIR_L_HISTORIQUE.py"
 resultats = []
@@ -55,18 +62,23 @@ def copie():
     Raison : 79 copies d'environ 290 Mo, gardées jusqu'à la fin, remplissaient le disque — l'épreuve échouait sur
     une copie impossible (« shutil.Error ») pendant la vérification du 17-10-2026 à 16h53 — trace au relevé
     tests/resultats/RELECTURES_DE_LA_REPARATION_DES_EPREUVES_DU_GARDE_FOU_Sam_17-10-2026.txt (superviseur de 22h09,
-    R-759 : de fond ; même relevé). L'autre voie, copier sans « .git », n'a pas été prise : l'épreuve a besoin des versions.
+    R-759 : de fond ; même relevé).
+    SANS « .git », AVEC UNE HISTOIRE D'UN SEUL COMMIT (23-12-2026) : la protection « le maître ne rétrécit pas » relit
+    « HEAD:donnees/cours_maitre.csv » ; ce commit ne porte que ce fichier, tiré du témoin. Copier le « .git » d'un arbre
+    de travail lié aurait aussi déplacé la branche de l'original (« git reset » y suit le lien).
     """
     _effacer_les_copies()
     del COPIES[:]
     d = tempfile.mkdtemp(prefix="epreuve_")
     COPIES.append(d)
-    shutil.copytree(RACINE, d, dirs_exist_ok=True, symlinks=True)
-    # la version d'avant le comblement : AVANT_COMBLEMENT, pour le fichier ET pour
+    shutil.copytree(RACINE, d, dirs_exist_ok=True, symlinks=True,
+                    ignore=lambda dossier, noms: [".git"] if dossier == RACINE and ".git" in noms else [])
+    # la version d'avant le comblement : MAITRE_AVANT, pour le fichier ET pour
     # la version enregistrée que relit la protection « le maître ne rétrécit pas »
-    subprocess.run(["git", "-C", d, "reset", "-q", "--soft", AVANT_COMBLEMENT], check=True)
-    subprocess.run(["git", "-C", d, "checkout", "-q", AVANT_COMBLEMENT, "--",
-                    "donnees/cours_maitre.csv"], check=True)
+    open(os.path.join(d, "donnees", "cours_maitre.csv"), "wb").write(MAITRE_AVANT)
+    for geste in (["init", "-q"], ["add", "-f", "donnees/cours_maitre.csv"],
+                  ["-c", "user.email=e@e", "-c", "user.name=e", "commit", "-qm", "avant le comblement"]):
+        subprocess.run(["git", "-C", d, "-c", "core.autocrlf=false"] + geste, check=True)
     if os.path.exists(os.path.join(d, TEMOIN)):
         os.remove(os.path.join(d, TEMOIN))
     return d
@@ -376,7 +388,7 @@ def soir_a_huit_colonnes(d):
 def reconstruire(d):
     """Le maître comblé est enregistré, puis effacé, puis reconstruit par --premier-remplissage."""
     combler_puis_verser(d)
-    subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+    subprocess.run(["git", "-C", d, "add", "donnees"], check=True)   # le maître et sa trace : le reste ne sert pas ici
     subprocess.run(["git", "-C", d, "-c", "user.email=e@e", "-c", "user.name=e", "commit", "-qm", "e"], check=True)
     os.remove(os.path.join(d, "donnees", "cours_maitre.csv"))
     return lancer(d, VERSER, ".", "--premier-remplissage")

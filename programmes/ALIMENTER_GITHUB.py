@@ -27,6 +27,10 @@ existe déjà et a été relu six tours : programmes/PUBLIER_LES_VERSIONS_EN_ATT
 jamais recopié (deux implémentations d'une même chose divergent toujours, R-708) ; de même les lecteurs de
 programmes/ETAT_DES_TRAVAUX.py (résultats et pointe jouée, places occupées, « même code »).
 
+LA DEMANDE DU WEEK-END (23-12-2026, A1 de Jean-Luc à 14h09, point ④ d'A-1370) : le samedi ou le dimanche, UNE demande sur
+main joue tous les codes de R, les épreuves longues que la certification de nuit ne joue plus (`demander_le_week_end`). Elle
+part d'ici parce que ce programme tourne déjà seul au dépôt public, avec le droit d'y pousser une demande.
+
 CE QUI CHANGE PAR RAPPORT À PUBLIER_LES_VERSIONS_EN_ATTENTE.py (qui reste tel quel, jamais installé) :
   · les épreuves à jouer sont celles de la TABLE de la branche (ce que joue « toutes »), et non la section « À JOUER
     SUR GITHUB » de sa note (vide sur les 22 branches travail-r505-* le 28-11-2026 à 22h55) ;
@@ -525,6 +529,74 @@ def choisir(candidats, libres):
     return envois, reste
 
 
+ATTENTE_DU_RELAIS_S = 3600      # une demande de moins d'une heure peut encore attendre le relais ou son passage
+
+
+def demander_le_week_end(a, base, fabricant, jour, journal):
+    """Dépose sur main la demande nommée de la semaine, qui joue tous les codes de R, tant qu'aucun passage ne l'a jouée.
+
+    ① RÔLE — Donner chaque semaine un juge aux épreuves que la nuit ne joue pas.
+    ② CONTEXTE D'APPEL — `main`, le samedi et le dimanche ; tests/EPREUVES_DU_WEEK_END_Mer_23-12-2026.py (D1, D4 à D6).
+    ③ ENTRÉE — `a` : les options · `base` : le clone du public · `fabricant` : celui de main · `jour` · `journal`.
+    ④ CONDITIONS D'ENTRÉE — `a.prive` est un clone entier, placé sur main ; les gardes du soir sont relues.
+    ⑤ SORTIE — TROIS valeurs : la phrase du journal court · le nombre de codes envoyés · vrai s'il faut rougir.
+      [rend: 3]
+    ⑥ TRAITEMENT — ① le nom (JUGER_LE_WEEK_END) · ② un passage GitHub porte ce nom dans son titre, et il est vivant, annulé,
+      ou a rendu au moins un RESULTAT.json sans refus au privé → déjà demandé, rien · ③ une demande de ce nom a moins d'ATTENTE_DU_RELAIS_S →
+      attendre · ④ les codes de R ; un code que le relais public ne connaît pas → rien n'est demandé, rouge · ⑤ une demande
+      pour tous, sans pointe (la pointe actuelle de main), déposée par P.deposer_la_demande.
+    ⑦ UNITÉ — Des codes ; des secondes.
+    ⑧ POURQUOI — Tous d'un coup, sans compter les places libres : les jobs attendent la leur (A-1619), et GitHub n'honore
+      que quelques réveils par jour. ② regarde le SORT et non le dépôt : une demande refusée par le relais, ou un passage
+      tombé avant de jouer (code public différent), brûlait la semaine (relecteur du 23-12-2026, M2).
+    ⑨ CE QUI CLOCHE — Un refus qui dure est redemandé au plus une fois par heure, en rouge à chaque fois. Un passage annulé
+      n'est pas renvoyé : le radar le dit, et une relance se dépose à la main, sous le même nom.
+    ⑩ EFFET — Lance gh en lecture. Sauf à blanc, pousse un fichier de demande sur main du dépôt public.
+    ⑪ TERMINAISON — Rend la main, ou lève.
+      [sort: non]
+    """
+    W = _charger("week_end_pour_alimenter", os.path.join(ICI, "JUGER_LE_WEEK_END.py"))
+    nom = W.nom_de_la_semaine(jour)
+    for p in json.loads(P.lancer([a.gh, "run", "list", "-R", a.public, "--workflow", os.path.basename(fabricant.CIRCUIT_EPREUVES),
+                                  "--branch", "main", "--limit", "100", "--json", "databaseId,status,conclusion,displayTitle"],
+                                 journal)[1]):
+        if nom not in p["displayTitle"].split():
+            continue
+        # le circuit dépose toujours une branche, même quand l'épreuve n'a pas démarré (passage 50675046019 : huit branches,
+        # aucun RESULTAT.json), et il écrit ce fichier même pour un refus avant lancement (clé « refus ») : seul un
+        # RESULTAT.json sans refus prouve qu'une épreuve a été jouée
+        refs = P.lancer(["git", "-C", a.prive, "for-each-ref", "--format=%(refname)",
+                         f"{W.I.RL.BRANCHES_DES_RESULTATS}{p['databaseId']}"], journal)[1].split()
+        if p["status"] != "completed" or p.get("conclusion") == "cancelled" or any(rendu[0] == 0 and not json.loads(rendu[1]).get("refus")
+                for rendu in (P.lancer(["git", "-C", a.prive, "cat-file", "-p", f"{r}:{W.I.RL.DOSSIER_DES_RESULTATS}/{p['databaseId']}/"
+                 f"{r.rsplit('/', 1)[1]}/RESULTAT.json"], journal, tolere=True) for r in refs)):
+            return f"{nom} : déjà demandé, passage {p['databaseId']}", 0, False
+    deja = P.lancer(["git", "-C", base, "log", "--format=%ct", "--diff-filter=A", "-S", "nom=" + nom, "refs/remotes/origin/main",
+                     "--", "demandes/"], journal)[1].split()
+    if deja and time.time() - int(deja[0]) < ATTENTE_DU_RELAIS_S:
+        return f"{nom} : demande déposée, son passage est attendu", 0, False
+    codes = sorted({c for v in W.codes_de_r(a.prive).values() for c in v})
+    if not codes or a.a_blanc:
+        return f"{nom} : {'à blanc, ' if codes else 'R est vide, '}rien n'est envoyé ({len(codes)} codes)", 0, False
+    inconnus = set(codes) - set((P.codes_du_relais(a.fabricant_main, journal) or []) + P.tranches_du_relais(a.fabricant_main, journal))
+    if inconnus:
+        return f"{nom} : NON DEMANDÉ, inconnus du relais public : {', '.join(sorted(inconnus))}", 0, True
+    texte = fabricant.texte_de_la_demande(codes, "", nom)
+    clone = os.path.join(a.travail, "public_du_week_end")
+    P.shutil.rmtree(clone, ignore_errors=True)
+    try:
+        url = P.lancer(["git", "-C", base, "remote", "get-url", "origin"], journal)[1].strip()
+        tete = P.lancer(["git", "-C", base, "rev-parse", "refs/remotes/origin/main"], journal)[1].strip()
+        P.lancer(["git", "clone", "-q", "--shared", "--no-checkout", base, clone], journal)
+        P.lancer(["git", "-C", clone, "remote", "set-url", "origin", url], journal)
+        P.lancer(["git", "-C", clone, "checkout", "-q", "--detach", tete], journal)
+        action, motif = P.deposer_la_demande(clone, "main", codes, "", journal, texte)
+    finally:
+        P.shutil.rmtree(clone, ignore_errors=True)
+    return (f"{nom} : {action} — {motif}" + (" ; REDEMANDÉ : aucun passage visible n'a rendu de résultat pour la demande précédente" if deja else ""),
+            len(codes) if action == P.FAITE else 0, bool(deja) or action == P.ECHEC)
+
+
 def codes_de_la_branche(prive, pointe, fabricant_main, travail, branche, journal):
     """Rend les codes d'épreuves longues que le relais publié pour cette branche connaîtra (simples, tranches), ou None.
 
@@ -698,10 +770,11 @@ def main():
     p.add_argument("--a-blanc", action="store_true")
     p.add_argument("--commit-file-2", default=P.COMMIT_FILE_2)
     p.add_argument("--heure", default=None)
+    p.add_argument("--jour", default=None)   # AAAA-MM-JJ, réglage des épreuves
     a = p.parse_args()
     journal = P.Journal(a.journal)
     heure = datetime.now(P.PARIS).strftime("%Y-%m-%d %Hh%M")
-    court, rouge = [], False
+    court, rouge, week_end = [], False, ""
     horloge = Horloge(a.heure)
     pause = en_pause(horloge)
     if pause:
@@ -775,6 +848,14 @@ def main():
         publiques = set(publiques.split())
         demandes = demandes_publiques(base, [b["branche"] for b in branches], journal)
         libres = plafond - occupees
+        jour = datetime.strptime(a.jour, "%Y-%m-%d").date() if a.jour else datetime.now(P.PARIS).date()
+        if jour.weekday() >= 5 and not seulement and not garde_du_soir(horloge, a.gh, a.public, prioritaires):
+            try:
+                week_end, n, rouge = demander_le_week_end(a, base, fabricant, jour, journal)
+            except Exception as e:   # noqa: BLE001 — dit et rouge, sans priver les versions en attente
+                journal.ecrire("WEEK-END :\n" + traceback.format_exc())
+                week_end, n, rouge = f"ÉCHEC — {type(e).__name__}", 0, True
+            libres -= n
         candidats, etats = [], {}
         for b in branches:
             branche, pointe = b["branche"], b["pointe"]
@@ -846,6 +927,8 @@ def main():
             court.append(f"  {branche} {pointes[branche][:9]} : {action}{' — ' + motif_court if motif_court else ''}")
             if branche in publiques:
                 print(f"{branche} {pointes[branche][:9]} : {action}", flush=True)
+        if week_end:
+            court.append("  main, épreuves du week-end " + week_end)
         print(court[0], flush=True)
     except P.Impossible as e:
         journal.ecrire("IMPOSSIBLE : " + str(e))
