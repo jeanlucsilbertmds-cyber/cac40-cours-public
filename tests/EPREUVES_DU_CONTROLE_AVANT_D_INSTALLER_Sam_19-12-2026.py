@@ -711,11 +711,22 @@ def main():
                         '        prouves = I.prouver_les_epreuves(racine, d["pointe"])\n')
     fetch_sans_destination = [('f"+refs/heads/{branche}:refs/remotes/origin/{branche}")', 'f"refs/heads/{branche}")'),
                               ("        if lue != distante:\n", "        if False:\n")]
-    # C2 — une seule série ; rouge : deux séries (incident du 19-12-2026, 11h43 / 12h28 / 12h36) ; sabotage : le test
-    # « une seule série » retiré
-    epreuve("C2", avec(lambda t: monde(t)),
-            avec(lambda t: monde(t, resultats=[(100, "CodeA", "pointe", 0), (101, "CodeB", "pointe", 0)])),
-            [("    if len(passages) > 1:\n", "    if False:\n")])
+    # C2 — plusieurs envois du MÊME code → VERT (A-1617 : sept envois le 22-12-2026) ; rouge : un seul des envois porte un
+    # autre code ; sabotage : la preuve par INSTALLER retirée → faux vert
+    deux_envois = [(100, "CodeA", "pointe", 0), (101, "CodeB", "pointe", 0)]
+    epreuve("C2", avec(lambda t: monde(t, resultats=deux_envois)),
+            avec(lambda t: monde(t, resultats=[(100, "CodeA", "pointe", 0), (101, "CodeB", "autre", 0)])),
+            [appel_retire])
+    # C2-un-seul-envoi — le cas ordinaire reste VERT, et un envoi refusé (aucun résultat pour CodeB, l'incident du
+    # 19-12-2026 à 12h36) reste ROUGE ; même sabotage. Sabotage inverse : la règle « une seule série » remise → le faux
+    # rouge du 22-12-2026 revient sur deux envois du même code
+    epreuve("C2-un-seul-envoi", avec(lambda t: monde(t)),
+            avec(lambda t: monde(t, resultats=[(100, "CodeA", "pointe", 0)])), [appel_retire])
+    epreuve("C2-regle-du-compte", avec(lambda t: monde(t, resultats=deux_envois)),
+            avec(lambda t: monde(t, resultats=[(100, "CodeA", "pointe", 0), (101, "CodeB", "pointe", 2)])),
+            [('    d["series"] = passages\n',
+              '    d["series"] = passages\n    if len(passages) > 1:\n        raise Rouge("plusieurs séries")\n')],
+            sabot_sur="vert")
     # C2-relu — rouge : aucun RELU (INSTALLER.juger_le_relu refuse) ; sabotage : l'appel à juger_le_relu retiré
     epreuve("C2-relu", avec(lambda t: monde(t)), avec(lambda t: monde(t, relu=False)),
             [('        relue = I.juger_le_relu(racine, d["branche"])\n', '        relue = d["pointe"]\n')])
@@ -884,8 +895,14 @@ def main():
             avec(lambda t: monde(t, apres=sans_code, resultats=[(90, "CodeA", "autre", 0), (100, "CodeA", "pointe", 0),
                                                                 (100, "CodeB", "pointe", 0)],
                                  refs_locales=("90/CodeA", "100/CodeA", "100/CodeB"))),
-            [('    d["serie"] = passages[0] if passages else None\n', '    d["serie"] = None\n')],
+            [('    d["series"] = passages\n', '    d["series"] = []\n')],
             sabot_sur="vert")
+    # C5-plusieurs-envois (A-1617) — deux envois retenus, leurs deux références au clone → VERT ; rouge : une référence
+    # d'un troisième passage ; sabotage : un seul des envois retenu transmis à C5 → faux rouge
+    epreuve("C5-plusieurs-envois", avec(lambda t: monde(t, resultats=deux_envois, refs_locales=("100/CodeA", "101/CodeB"))),
+            avec(lambda t: monde(t, resultats=[(90, "CodeA", "autre", 0)] + deux_envois,
+                                 refs_locales=("90/CodeA", "100/CodeA", "101/CodeB"))),
+            [('    d["series"] = passages\n', '    d["series"] = passages[:1]\n')], sabot_sur="vert")
     # C5 sans série retenue : jamais « /None/ » dans la sortie (relevé du Chat, 19-12-2026 à 14h43)
     tmp = tempfile.mkdtemp(prefix="epreuve_c5_none_")
     try:
@@ -904,6 +921,15 @@ def main():
             avec(lambda t: monde(t), vivants=[vivant], jobs={7: [{"name": "preparer", "status": "in_progress"}]}),
             [("        if not prep or any(j.get(\"status\") != \"completed\" for j in prep):",
               "        if False:")])
+    # C3-rejeu-en-cours (D1 du superviseur R-759 du 22-12-2026) — vert : le job encore vivant n'est pas un code de la note ;
+    # rouge : CodeA, prouvé au passage 100, est rejoué par un passage vivant ; sabotage : ce regard retiré
+    fait = {"name": "preparer", "status": "completed"}
+    epreuve("C3-rejeu-en-cours", avec(lambda t: monde(t), vivants=[vivant],
+                                      jobs={7: [fait, {"name": "jouer CodeZ", "status": "in_progress"},
+                                                {"name": "jouer CodeA", "status": "completed"}]}),
+            avec(lambda t: monde(t), vivants=[vivant],
+                 jobs={7: [fait, {"name": "jouer CodeA", "status": "queued"}]}),
+            [("    if en_rejeu:\n", "    if False:\n")])
     # C4 — samedi 19-12-2026 13h00 Paris = 12h00 UTC ; rouge : un cron à 12h30 UTC tous les jours
     epreuve("C4", avec(lambda t: monde(t), crons=("0 21 * * 1-5",)),
             avec(lambda t: monde(t), crons=("30 12 * * *",)),
@@ -924,6 +950,13 @@ def main():
     epreuve("C7", avec(lambda t: monde(t, note_extra="`CodeC` n'est pas jouée.\n", fichier_change="programmes/AUTRE.py")),
             avec(lambda t: monde(t, note_extra="`CodeC` n'est pas jouée : elle ne lit pas OUTIL.\n")),
             [("        if lus:\n            fautes.append", "        if False:\n            fautes.append")])
+    # C7-codes-relus (D4 du superviseur R-759 du 22-12-2026) — la note RELUE joue CodeA et CodeB ; la note d'après n'a plus
+    # que CodeA et cite `CodeB` : C7 juge avec les codes prouvés par C2 (la pointe relue) → CodeB n'est pas écartée → VERT ;
+    # (le fichier changé est celui de CodeB) ; rouge : CodeC, écartée, lit OUTIL ; sabotage : C2 ne transmet plus les codes → faux rouge sur CodeB
+    note_cite_b = "# Note\n\n`CodeB` rejouée hier.\n\n## A JOUER SUR GITHUB\n- `CodeA`\n\n## Suite\n"
+    epreuve("C7-codes-relus", avec(lambda t: monde(t, note_apres_relu=note_cite_b, fichier_change="tests/EPREUVE_B.py")),
+            avec(lambda t: monde(t, note_extra="`CodeC` n'est pas jouée : elle ne lit pas OUTIL.\n")),
+            [('    d["codes"] = [c for c, _ in prouves]   # lus par C7\n', '')], sabot_sur="vert")
     # C8 — rouge : une ligne réelle de donnees/ recopiée dans un fichier de tests/ (incident du 19-12-2026, 11h42)
     epreuve("C8", avec(lambda t: monde(t)),
             avec(lambda t: monde(t, fichier_change="tests/TEMOIN_A.py",

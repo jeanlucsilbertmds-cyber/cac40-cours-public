@@ -550,7 +550,8 @@ MONTAGE_VU_PAR_UN_RELU = {"base_par_defaut": True, "main_sans_les_programmes": T
                                        # leur demande une épreuve, comme à tout programme neuf
                                        "tests/EPREUVE_DES_SCRIPTS_CITES.py":
                                            "# éprouve programmes/EPREUVES_DU_SOCLE.py\n"
-                                           "# éprouve programmes/CONTRATS_DES_FICHIERS.py\n"}}
+                                           "# éprouve programmes/CONTRATS_DES_FICHIERS.py\n"
+                                           "# éprouve programmes/CONTROLER_LES_MANIFESTES.py\n"}}
 # main a AVANCÉ après le départ de la version : il a réécrit `nue` (dette) ; la version en attente, partie avant, ne
 # l a pas reçu. La base commune garde `nue` en dette ; la POINTE de main la verrait « changée » et la jugerait.
 MONTAGE_MAIN_A_AVANCE = {**MONTAGE_DETTE,
@@ -711,8 +712,8 @@ CAS = [
      "toute fonction porte ses onze premiers éléments",
      {"cas.py": PROG_SANS_FICHE}),
     ("aucun programme à confronter", CORRECT, 1,
-     "R-734 : un contrôle qui n a rien pu confronter le dit",
-     None),
+     "R-734 : un contrôle qui n a rien pu confronter le dit ; son texte est exigé, car R-118 refuse aussi ce dépôt (A-1622) ; « 2 motif(s) » : ces deux refus et aucun autre, donc ses commandes rejouées depuis `dossier_neutre()` sont vraies",
+     None, {"sortie_contient": ["FICHES NON CONTRÔLÉES", "LIVRAISON REFUSÉE — 2 motif(s)"]}),
 
     # R-755 ② et ③ — 30-09-2026 (A-494) : la base est la version officielle
     ("R-755 : sans version officielle", CORRECT, 1,
@@ -880,6 +881,14 @@ CAS = [
     ("gestes : livraison, registre sans protocole du relecteur", CORRECT, 0,
      "le protocole du relecteur n est exigé que d une relecture : une livraison n en dépend pas",
      {"cas.py": PROG_CORRECT}, {"fichiers": {"gouvernance/REGISTRE_REGLES.md": REGISTRE_SANS_RELECTEUR}}),
+    ("R-118 : manifeste d un témoin figé périmé", CORRECT, 1,
+     "une livraison dont un manifeste ne dit plus la mesure du lecteur est refusée (A-1622)",
+     {"cas.py": PROG_CORRECT,
+      "CONTROLER_LES_MANIFESTES.py": "manifestes_perimes = lambda racine: (['MANIFESTE PÉRIMÉ : épreuve'], 1)\n"}),
+    ("R-118 : contrôle des manifestes impossible", CORRECT, 1,
+     "R-734 : le contrôle des manifestes ne peut pas tourner — refus (A-1622)",
+     {"cas.py": PROG_CORRECT, "CONTROLER_LES_MANIFESTES.py": "raise OSError('épreuve')\n"},
+     {"sortie_contient": ["NON MESURÉS"]}),
     ("gestes : registre sans protocole", CORRECT, 1,
      "R-734 : sans la liste des gestes, le contrôle ne peut pas tourner — refus",
      {"cas.py": PROG_CORRECT}, {"fichiers": {"gouvernance/REGISTRE_REGLES.md": REGISTRE_SANS_PROTOCOLE}}),
@@ -904,6 +913,11 @@ CAS = [
 SCRIPTS_CITES = {
     "EPREUVES_DU_SOCLE.py": 'print("  toutes les épreuves passent")\n',
     "CONTRATS_DES_FICHIERS.py": 'print("  6/6 épreuves passent")\n',
+    # R-118 (11-12-2026) : le garde-fou appelle ce contrôle dans la racine livrée et refuse s'il manque. Sans lui, chaque
+    # dépôt jetable était refusé et 33 cas rougissaient, du 11 au 22-12-2026 (A-1622). Doublure : aucun manifeste périmé ;
+    # le vrai contrôle a son épreuve (tests/EPREUVES_DES_MANIFESTES_A_JOUR_Ven_11-12-2026.py). Les deux refus du
+    # garde-fou, périmé et impossible, ont chacun leur cas dans CAS.
+    "CONTROLER_LES_MANIFESTES.py": "manifestes_perimes = lambda racine: ([], 0)\n",
 }
 
 _DEFAUT = object()
@@ -1343,23 +1357,28 @@ def un_cas_de_refus_passe(garde):
 
     ① RÔLE — Le corps unique du sabotage du programme : la sélection des cas (ceux qui doivent
       être refusés), le lanceur (`lancer_un_cas`, avec le montage du cas) et le critère (un
-      code 0).
+      code 0, ou un refus rendu sans un texte exigé par le montage).
     ② CONTEXTE D APPEL — `saboter_le_programme`, une fois sur la copie intacte (le témoin), puis
       une fois par copie sabotée.
     ③ ENTRÉE — `garde` : le chemin d'un garde-fou à lancer.
     ④ CONDITIONS D ENTRÉE — Celles de `lancer_un_cas` : pouvoir créer un dossier temporaire et
       lancer un processus Python.
-    ⑤ SORTIE — UNE valeur : vrai dès qu'un cas qui doit être refusé rend le code 0, faux sinon.
+    ⑤ SORTIE — UNE valeur : vrai dès qu'un cas qui doit être refusé rend le code 0, ou est refusé sans l'un
+      des textes que son montage exige (`sortie_contient`) ; faux sinon.
       [rend: 1]
     ⑥ TRAITEMENT — Pour chaque cas de `CAS` dont le code attendu est 1, le lancer ; s'arrêter au
-      premier qui rend 0.
-    ⑦ UNITÉ — Des codes de sortie de processus.
+      premier qui rend 0, ou dont le refus, rendu jusqu'au bout (« LIVRAISON REFUSÉE » affiché, donc pas un
+      plantage), ne porte plus un texte exigé.
+    ⑦ UNITÉ — Des codes de sortie de processus et des textes affichés.
     ⑧ POURQUOI — Le témoin et la boucle passent par ce MÊME corps (superviseur, R-759,
       17-10-2026 vers 23h) : si la sélection, le lanceur ou le critère se dérèglent, le témoin —
       la copie intacte — voit un cas passer et la mesure s'arrête, au lieu de tout déclarer
       surveillé. Mesuré sur le vrai code par le second relecteur neuf : sélection retirée,
       critère inversé, montage retiré — les trois arrêtés par le témoin. Un contrôle préalable
       écrit à part ne voyait aucun des trois (premier relecteur neuf et superviseur).
+      Le texte exigé (A-1622, 22-12-2026) : un dépôt sans aucun programme est refusé DEUX fois depuis le
+      11-12-2026 — fiches non contrôlées, et manifestes non mesurés (R-118) —, donc retirer l'un des deux
+      refus laisse le code 1 ; seul le texte disparu montre que l'épreuve le voit.
     ⑨ CE QUI CLOCHE — Le jugement (`tombe = …` dans l'appelant) n'est pas couvert : `tombe =
       True` resterait vert. Une copie qui refuserait tout passe le témoin : le verdict est
       alors rouge, avec un diagnostic faux (BACKLOG A-589 ② et ③).
@@ -1371,7 +1390,9 @@ def un_cas_de_refus_passe(garde):
     for cas in CAS:
         if cas[2] != 1:
             continue
-        if lancer_un_cas(garde, cas[1], *cas[4:6]).returncode == 0:
+        r = lancer_un_cas(garde, cas[1], *cas[4:6])
+        exiges = (cas[5] if len(cas) > 5 and cas[5] else {}).get("sortie_contient", ())
+        if r.returncode == 0 or ("LIVRAISON REFUSÉE" in r.stdout and not all(x in r.stdout for x in exiges)):
             return True
     return False
 

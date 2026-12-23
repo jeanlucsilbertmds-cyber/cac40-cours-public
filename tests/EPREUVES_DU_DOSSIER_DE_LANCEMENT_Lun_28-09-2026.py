@@ -54,9 +54,10 @@ SABOTAGES = {
     # le corps unique du sabotage du programme relance les cas sans leur montage : `jouer` ne passe pas par lui ;
     # c'est le témoin (la copie intacte) qui doit arrêter la mesure — « MESURE AVEUGLE », code 2 (superviseur,
     # R-759, 17-10-2026, 23h : prouve que le témoin a des dents)
+    # Réancré le 22-12-2026 (A-1622) : le corps range le processus rendu sous un nom, pour lire aussi son texte.
     "S4_corps_du_sabotage_sans_le_montage": [(EGF,
-        "        if lancer_un_cas(garde, cas[1], *cas[4:6]).returncode == 0:",
-        "        if lancer_un_cas(garde, cas[1], *cas[4:5]).returncode == 0:")],
+        "        r = lancer_un_cas(garde, cas[1], *cas[4:6])",
+        "        r = lancer_un_cas(garde, cas[1], *cas[4:5])")],
 }
 
 # Un sabotage ne mord que s'il fait rougir l'épreuve PAR UN VERDICT de son programme principal, sans trace

@@ -21,9 +21,10 @@ LES DIX CONTRÔLES, chacun avec l'incident qui l'a fait naître :
       vérifier.
   C2  L'installeur accepterait le RELU et les épreuves : C2 APPELLE INSTALLER.juger_le_relu (→ la pointe relue) puis
       INSTALLER.prouver_les_epreuves(racine, pointe relue) — refus → ROUGE avec le motif de l'installeur — après
-      avoir vérifié que le clone porte tous les résultats du distant que l'installeur pourrait retenir ; en plus, les
-      épreuves prouvées forment UNE SEULE série. Incidents : trois séries séparées (19-12-2026, 11h43, 12h28, 12h36)
-      mises en file, puis refusées (« la pointe demandée … n'est pas la pointe actuelle ») quand la note a été
+      avoir vérifié que le clone porte tous les résultats du distant que l'installeur pourrait retenir. UN OU PLUSIEURS
+      ENVOIS sont acceptés, s'ils prouvent ensemble tous les codes sur le même code (A-1617, décision de Jean-Luc du
+      22-12-2026 à 11h08 ; « une seule série » était exigée du 19 au 22-12-2026). Incidents : trois séries séparées
+      (19-12-2026, 11h43, 12h28, 12h36) mises en file, puis refusées (« la pointe demandée … n'est pas la pointe actuelle ») quand la note a été
       poussée ; deux faux verts construits par le superviseur R-759 du 19-12-2026 (« ARRÊTER ET SIMPLIFIER ») quand
       C2 RECOPIAIT la boucle de prouver_les_epreuves au lieu de l'appeler.
   C3  Aucun passage d'épreuves de la branche n'est en cours sans avoir fini son job « preparer » : tant qu'il en
@@ -32,8 +33,8 @@ LES DIX CONTRÔLES, chacun avec l'incident qui l'a fait naître :
   C4  Aucun circuit concurrent (circuit du soir, certification) ne prendra les places pendant la fenêtre : horaires
       lus dans les fiches du dépôt PUBLIC, jour de la semaine, retard possible de GitHub, passages en cours ou en
       file. Incident : certification de nuit du 18 au 19-12-2026 (18 places pendant 3 h).
-  C5  Le clone local est à jour avec main, ne garde aucune référence epreuves-longues ancienne, porte celles de la
-      série retenue, et le disque a assez de place. Incidents : INSTALLER à plus de 20 min avec 4 773 références
+  C5  Le clone local est à jour avec main, ne garde aucune référence epreuves-longues ancienne, porte celles des
+      envois retenus, et le disque a assez de place. Incidents : INSTALLER à plus de 20 min avec 4 773 références
       (A-1529) ; disque à 829 Mo le 18-12-2026.
   C6  RETIRÉ le 20-12-2026 (« les codes de la note sont exactement ceux de la série ») : couvert par C2, qui appelle
       prouver_les_epreuves (codes de la note relue, familles dépliées, chacun prouvé). Ce qui n'est plus signalé :
@@ -146,6 +147,7 @@ PREFIXE_DES_RESULTATS_DISTANTS = "refs/heads/epreuves-longues/"
 # couvrent l'un (codes de la note = codes prouvés, familles dépliées) et l'autre (liste lue à la pointe RELUE).
 CONTROLES_MESURES = ("C2", "C3", "C4", "C5", "C7", "C8", "C9", "C12")
 JOB_DE_PREPARATION = "preparer"
+JOB_D_UNE_EPREUVE = "jouer "   # « name: jouer ${{ matrix.code }} » du gabarit EPREUVES (FABRIQUER_LE_CIRCUIT_PUBLIC)
 DOSSIERS_DES_COMMITS_DE_CODE = ("tests", "programmes")
 MOTIF_DES_RAPPORTS = re.compile(r"^echanges/RAPPORT_SUPERVISEUR_[^/]*$")
 MOTIF_SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
@@ -378,12 +380,12 @@ def manquants_au_clone(racine, d, codes, relue):
 
 
 def serie_retenue(racine, d):
-    """C2 — L'installeur accepterait-il le RELU et les épreuves, et les épreuves forment-elles UNE série ?
+    """C2 — L'installeur accepterait-il le RELU et les épreuves, en un ou plusieurs envois du même code ?
 
-    ① RÔLE — Contrôle C2 : dire AVANT ce qu'INSTALLER dira à ses étapes ① et ②, en APPELANT ses fonctions ; et la
-      série qu'il retient (servie à C5 et C12).
+    ① RÔLE — Contrôle C2 : dire AVANT ce qu'INSTALLER dira à ses étapes ① et ②, en APPELANT ses fonctions ; et les
+      passages qu'il retient (servis à C5).
     ② CONTEXTE D'APPEL — `controler`, par `jouer`, après `lire_le_distant`.
-    ③ ENTRÉE — `racine` · `d` : la photographie (elle reçoit d["relue"], d["codes"], d["serie"]).
+    ③ ENTRÉE — `racine` · `d` : la photographie (elle reçoit d["relue"], d["prouves"], d["codes"], d["series"]).
     ④ CONDITIONS D'ENTRÉE — origin/main et origin/<branche> du clone égalent le distant (`lire_le_distant`).
     ⑤ SORTIE — UNE valeur : la liste des lignes de constat (vert) ; lève Rouge sinon.
       [rend: 1]
@@ -391,19 +393,24 @@ def serie_retenue(racine, d):
       l'installeur. (2) Codes de la note à la pointe relue ; `manquants_au_clone` : des résultats du distant manquent
       au clone → Rouge avec la commande qui les récupère. (3) INSTALLER.prouver_les_epreuves(racine, relue) → les
       (code, passage) prouvés ; refus → Rouge avec son motif (tolérance du code 1 comprise : c'est la sienne).
-      (4) Plus d'un numéro de passage parmi les prouvés → Rouge « plusieurs séries » (le seul test propre à ce
-      contrôle).
+      (4) Les numéros de passage des prouvés, un ou plusieurs, sont retenus (d["series"]) et imprimés.
     ⑦ UNITÉ — Numéros de passage GitHub.
     ⑧ POURQUOI — Superviseur R-759 du 19-12-2026, « ARRÊTER ET SIMPLIFIER » : l'ancien C2 RECOPIAIT la boucle de
       prouver_les_epreuves (autre lecture des résultats, autre cible : la pointe au lieu de la pointe relue, tolérance
       sans code_1_tolere ni entrees_des_tranches) ; faux vert construit (cas 1 : série jouée APRÈS la pointe relue,
       C2 vert, INSTALLER refuse « aucune preuve GitHub pour CodeA sur le code relu »). Deux implémentations d'une même
-      chose divergent toujours (R-708) : on appelle. Le test « une seule série » vient de l'incident du 19-12-2026
-      (trois séries séparées, 11h43, 12h28, 12h36, mises en file puis refusées quand la note a été poussée).
+      chose divergent toujours (R-708) : on appelle. Le test « une seule série », né de l'incident du 19-12-2026
+      (trois séries séparées, 11h43, 12h28, 12h36, mises en file puis refusées quand la note a été poussée), est RETIRÉ
+      le 22-12-2026 (A-1617, décision de Jean-Luc à 11h08 : corriger ce contrôle dans la livraison suivante). Il
+      refusait deux fois un travail prouvé (20-12-2026, deux envois forcés par la borne de 1 000 octets d'une demande,
+      A-1579 ③ ; 22-12-2026, sept envois du même code). Ce qu'il gardait l'est ailleurs, par une propriété et non par un
+      compte : un envoi refusé laisse un code sans preuve (3, « aucune preuve GitHub ») ; un envoi joué sur un autre
+      code n'est pas retenu (INSTALLER.meme_code) ; un envoi encore en préparation, ou qui rejoue un code
+      de la note, est vu par C3 (D1 du superviseur R-759 du 22-12-2026).
       Ce contrôle couvre ce que faisaient C6 (les codes de la note sont ceux prouvés, familles dépliées) et C11 (la
       liste est lue à la pointe RELUE) : ils sont retirés le 20-12-2026.
     ⑨ CE QUI CLOCHE — Ce que la série a joué EN PLUS de la note n'est plus signalé (C6 le faisait) : INSTALLER ne le
-      refuse pas. Une série « aucune » (note relue sans épreuve, aucun code changé) laisse d["serie"] à None.
+      refuse pas. Une note relue sans épreuve (« aucune », aucun code changé) laisse d["series"] à [].
     ⑩ EFFET — Récupère des objets (FETCH_HEAD) ; lit git ; aucune référence écrite.
     ⑪ TERMINAISON — Rend la main, ou lève Rouge.
       [sort: non]
@@ -424,17 +431,16 @@ def serie_retenue(racine, d):
         prouves = I.prouver_les_epreuves(racine, relue)
     except L.Arret as e:
         raise Rouge(f"l'installeur refuserait les épreuves (pointe relue {relue[:9]}) : {e.args[-1]}")
-    d["codes"] = [c for c, _ in prouves]
+    d["prouves"] = prouves
+    d["codes"] = [c for c, _ in prouves]   # lus par C7
     passages = sorted({p for _, p in prouves})
-    if len(passages) > 1:
-        raise Rouge("plusieurs séries : " + ", ".join(
-            f"{p} ({', '.join(c for c, q in prouves if q == p)})" for p in passages))
-    d["serie"] = passages[0] if passages else None
+    d["series"] = passages
     if not prouves:
         return [f"pointe relue {relue[:9]} acceptée par l'installeur ; la note relue déclare « aucune » épreuve "
                 "longue et le travail ne change aucun code qui s'exécute (INSTALLER.prouver_les_epreuves)"]
     return [f"pointe relue {relue[:9]} et {len(prouves)} épreuve(s) acceptées par l'installeur "
-            f"(INSTALLER.juger_le_relu, prouver_les_epreuves), en UNE série ({passages[0]})"]
+            f"(INSTALLER.juger_le_relu, prouver_les_epreuves), en {len(passages)} envoi(s) du même code : "
+            + ", ".join(f"{p} ({sum(q == p for _, q in prouves)})" for p in passages)]
 
 
 def passages_du_public(chemin_api):
@@ -465,21 +471,25 @@ def passages_du_public(chemin_api):
 
 
 def controle_c3(racine, d):
-    """C3 — Un passage d'épreuves de la branche est-il en cours sans avoir fini « preparer » ?
+    """C3 — Un passage d'épreuves de la branche est-il en préparation, ou rejoue-t-il un code de la note ?
 
     ① RÔLE — Dire s'il est permis de POUSSER sur la branche maintenant (et donc d'installer, qui pousse la note).
     ② CONTEXTE D'APPEL — `controler`, par `jouer`.
     ③ ENTRÉE — `racine` · `d`.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : les lignes de constat ; lève Rouge si un passage vivant n'a pas fini « preparer ».
+    ⑤ SORTIE — UNE valeur : les lignes de constat ; lève Rouge si un passage vivant n'a pas fini « preparer », ou
+      si un code de la note y est encore en cours ou en attente.
       [rend: 1]
     ⑥ TRAITEMENT — Passages du public sur la branche (actions/runs?branch=) dont l'état n'est pas « completed » ;
       pour chacun, ses jobs (actions/runs/<id>/jobs) : un job nommé JOB_DE_PREPARATION (ou qui commence ainsi) dont
-      l'état est « completed » libère ; aucun job de ce nom, ou pas fini → Rouge.
+      l'état est « completed » libère ; aucun job de ce nom, ou pas fini → Rouge. Puis, dans ces mêmes jobs, un job
+      « jouer <code> » pas fini dont le code est à jouer d'après la note (d["codes"] de C2, sinon la note) → Rouge.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — « preparer » compare la pointe demandée à la pointe actuelle : une poussée pendant ce temps le fait
       refuser. Incidents du 19-12-2026 (séries refusées après la note poussée) et du 18-12-2026 (passage
-      50302297659 refusé, environ 1 h 20 perdues).
+      50302297659 refusé, environ 1 h 20 perdues). Le rejeu en cours : défaut D1 du superviseur R-759 du 22-12-2026,
+      construit par lui — CodeA vert au passage 100, rejoué au passage 101 encore en cours, on installerait sur
+      l'ancien vert alors que le nouveau peut finir rouge ; « une seule série » ne l'arrêtait que par accident.
     ⑨ CE QUI CLOCHE — Un passage en file n'a pas encore de job : il est Rouge, c'est le sens sûr.
     ⑩ EFFET — Lit GitHub.
     ⑪ TERMINAISON — Rend la main, ou lève.
@@ -487,7 +497,8 @@ def controle_c3(racine, d):
     """
     vivants = [p for p in passages_du_public(f"actions/runs?branch={d['branche']}&per_page=100")
                if isinstance(p, dict) and p.get("status") != "completed"]
-    bloquants = []
+    bloquants, en_rejeu = [], []
+    codes = set(d["codes"] if "codes" in d else codes_de_la_note(racine, d)[0])
     for p in vivants:
         jobs = L.gh_json("api", f"repos/{L.repo_public()}/actions/runs/{p.get('id')}/jobs?per_page=100")
         jobs = jobs.get("jobs") if isinstance(jobs, dict) else None
@@ -496,9 +507,16 @@ def controle_c3(racine, d):
         prep = [j for j in jobs if isinstance(j, dict) and str(j.get("name", "")).startswith(JOB_DE_PREPARATION)]
         if not prep or any(j.get("status") != "completed" for j in prep):
             bloquants.append(f"{p.get('id')} ({p.get('path')}, {p.get('status')})")
+        en_rejeu += [f"{c} ({p.get('id')})" for j in jobs if isinstance(j, dict) and j.get("status") != "completed"
+                     for c in [str(j.get("name", ""))[len(JOB_D_UNE_EPREUVE):]]
+                     if str(j.get("name", "")).startswith(JOB_D_UNE_EPREUVE) and c in codes]
     if bloquants:
         raise Rouge("« preparer » pas fini — NE RIEN POUSSER sur la branche : " + ", ".join(bloquants))
-    return [f"{len(vivants)} passage(s) vivant(s) sur la branche, tous au-delà de « preparer »"]
+    if en_rejeu:
+        raise Rouge("épreuve(s) de la note encore en cours ou en attente sur la branche, leur résultat peut changer — "
+                    "attendre, ou annuler le passage s'il fait double emploi : " + ", ".join(en_rejeu))
+    return [f"{len(vivants)} passage(s) vivant(s) sur la branche, tous au-delà de « preparer », aucun code de la "
+            "note en cours"]
 
 
 def champ_cron(champ, valeur, bas, haut):
@@ -640,18 +658,20 @@ def controle_c5(racine, d):
     """C5 — Clone à jour avec main, références de résultats propres, disque suffisant.
 
     ① RÔLE — Contrôle C5.
-    ② CONTEXTE D'APPEL — `controler`, par `jouer`, après C2 (il lit d["serie"] et d["codes"]).
+    ② CONTEXTE D'APPEL — `controler`, par `jouer`, après C2 (il lit d["series"] et d["prouves"]).
     ③ ENTRÉE — `racine` · `d`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : les lignes de constat ; lève Rouge avec les commandes de réparation.
       [rend: 1]
     ⑥ TRAITEMENT — origin/main locale = main distante ; références locales sous RL.BRANCHES_DES_RESULTATS : celles
-      d'un autre passage que la série retenue sont ANCIENNES (Rouge) ; celles de la série pour chaque code doivent
-      exister (INSTALLER les lit, Rouge sinon) ; place libre ≥ SEUIL_DISQUE_OCTETS.
+      d'un autre passage que ceux retenus par C2 sont ANCIENNES (Rouge) ; celle de chaque code prouvé, à son passage,
+      doit exister (INSTALLER les lit, Rouge sinon) ; place libre ≥ SEUIL_DISQUE_OCTETS.
     ⑦ UNITÉ — Octets.
     ⑧ POURQUOI — Incidents : INSTALLER à plus de 20 min avec 4 773 références (A-1529) ; disque à 829 Mo le
       18-12-2026.
-    ⑨ CE QUI CLOCHE — Sans série retenue (C2 rouge ou « aucune »), toute référence de résultats est ancienne.
+    ⑨ CE QUI CLOCHE — Sans passage retenu (C2 rouge ou « aucune »), toute référence de résultats est ancienne.
+      Une référence d'un passage retenu dont le code n'est pas prouvé par CE passage (rejoué plus tard) n'est pas dite
+      ancienne : elle ne gêne pas INSTALLER, qui prend la plus récente.
       Depuis le 20-12-2026, `lire_le_distant` met origin/main à jour avant ce contrôle : sa première vérification
       (origin/main locale = main distante) ne rougit plus que si le distant bouge entre les deux ; gardée telle quelle.
     ⑩ EFFET — Lit git et le disque.
@@ -663,29 +683,29 @@ def controle_c5(racine, d):
     if local != d["main"]:
         fautes.append(f"origin/main locale {local[:9] or 'absente'} ≠ main distante {d['main'][:9]} : git fetch origin main")
     refs = git_ok(racine, "for-each-ref", "--format=%(refname)", RL.BRANCHES_DES_RESULTATS).split()
-    serie = d.get("serie")
-    anciennes = [r for r in refs if serie is None or r[len(RL.BRANCHES_DES_RESULTATS):].split("/")[0] != str(serie)]
-    if anciennes and serie is None:
+    series = [str(p) for p in d.get("series") or []]
+    anciennes = [r for r in refs if r[len(RL.BRANCHES_DES_RESULTATS):].split("/")[0] not in series]
+    if anciennes and not series:
         # 19-12-2026 à 14h43 : le Chat a relevé « grep -v '/None/' » ; sans série retenue, rien n'est jugé ancien
         # ni nommé : C2 dit pourquoi, et C5 le dit au lieu de proposer d'effacer.
         fautes.append(f"{len(anciennes)} référence(s) epreuves-longues présente(s), mais aucune série retenue par C2 : "
                       "impossible de dire lesquelles sont anciennes (voir C2 : série incomplète, en cours ou absente)")
     elif anciennes:
-        fautes.append(f"{len(anciennes)} référence(s) epreuves-longues ancienne(s) (autre passage que la série "
-                      f"{serie}) : git for-each-ref --format='delete %(refname)' {RL.BRANCHES_DES_RESULTATS} | "
-                      f"grep -v '/{serie}/' | git update-ref --stdin")
-    if serie is not None:
-        manquent = [c for c in d.get("codes", []) if f"{RL.BRANCHES_DES_RESULTATS}{serie}/{c}" not in refs]
-        if manquent:
-            fautes.append(f"{len(manquent)} référence(s) de la série {serie} absente(s) du clone (INSTALLER les lit) : "
-                          f"git fetch origin '+refs/heads/epreuves-longues/{serie}/*:refs/remotes/origin/"
-                          f"epreuves-longues/{serie}/*'")
+        fautes.append(f"{len(anciennes)} référence(s) epreuves-longues ancienne(s) (autre passage que "
+                      f"{', '.join(series)}) : git for-each-ref --format='delete %(refname)' {RL.BRANCHES_DES_RESULTATS} | "
+                      f"grep -v -E '/({'|'.join(series)})/' | git update-ref --stdin")
+    manquent = [(c, p) for c, p in d.get("prouves") or [] if f"{RL.BRANCHES_DES_RESULTATS}{p}/{c}" not in refs]
+    if manquent:
+        fautes.append(f"{len(manquent)} référence(s) des envois retenus absente(s) du clone (INSTALLER les lit) : "
+                      "git fetch origin " + " ".join(
+                          f"'+refs/heads/epreuves-longues/{p}/*:refs/remotes/origin/epreuves-longues/{p}/*'"
+                          for p in sorted({p for _, p in manquent})))
     libre = shutil.disk_usage(racine).free
     if libre < SEUIL_DISQUE_OCTETS:
         fautes.append(f"disque : {libre // 1024 ** 2} Mo libres < {SEUIL_DISQUE_OCTETS // 1024 ** 2} Mo exigés")
     if fautes:
         raise Rouge(" ; ".join(fautes))
-    return [f"main à jour ({d['main'][:9]}), {len(refs)} référence(s) de résultats toutes de la série, "
+    return [f"main à jour ({d['main'][:9]}), {len(refs)} référence(s) de résultats toutes des envois retenus, "
             f"{libre // 1024 ** 2} Mo libres"]
 
 
