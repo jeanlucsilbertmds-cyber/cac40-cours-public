@@ -475,6 +475,9 @@ def point_mort_des_operations(tp, sl, operations, mod_positions, bareme=None):
       la taxe sur les transactions financières : 0,3 % puis 0,4 % (depuis le 01-04-2025)
         de la somme achetée, à l'achat d'une valeur française de plus d'un milliard
         d'euros de capitalisation, listée chaque année
+      l'impôt sur les opérations de bourse : jusqu'au 31-12-2007 (A-1645), 0,3 % de l'ordre
+        moins 23 €, à l'achat ET à la vente, pour toute action. Il relève le point mort : à
+        +4 % / −2,5 % sur Renault, 51,66 % en 2005 contre 43,08 % en 2008
     """
     if not operations:
         raise ValueError("point_mort_des_operations : aucune opération — une stratégie sans opération "
