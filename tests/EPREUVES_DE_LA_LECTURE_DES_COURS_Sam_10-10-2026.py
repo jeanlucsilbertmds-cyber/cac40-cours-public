@@ -37,8 +37,8 @@
      dernières séances au 10-07-2026 commencent le 23-06-2026 et portent (03-07-2026, None) ;
   L5 DOIT ÉCHOUER : une ligne « AIR LIQUID » n'est pas réunie à Air Liquide, elle est signalée sans mnémonique ;
   L6 le calendrier : 02-10-2026 CONSTATÉE, 09-10-2026 PRÉVUE, 25-12-2015 FERMÉE, 24-12-2010 CONSTATÉE, 25-12-2026
-     FERMÉE, 10-10-2026 FERMÉE ; du 20 au 31-12-2010, dix séances écrites à la main ; 31-12-1999 et 04-01-2027 hors
-     du calendrier ;
+     FERMÉE, 10-10-2026 FERMÉE ; du 20 au 31-12-2010, dix séances écrites à la main ; 31-12-1999 et le lendemain
+     de la borne haute de la liste d'Euronext (lue dans le fichier) hors du calendrier ;
   L7 les deux alertes du calendrier : indice publié le 03-04-2026 (Euronext : fermé) ; indice absent le 30-09-2026
      (Euronext : séance), et ce jour reste une séance PRÉVUE ;
   L8 les refus de l'indice : en-tête faux, date « 20100105 », date écrite deux fois, un samedi, une ligne sans cours,
@@ -47,8 +47,8 @@
   L9 un doublon identique est gardé une fois et signalé, y compris écrit « 45.390 » au lieu de « 45.39 » ; deux
      versions différentes ne gardent aucune barre et le trou porte « DEUX VERSIONS » ; trois exemplaires A, B, A non
      plus ;
-  L10 une barre un jour fermé (01-05-2026), un samedi (03-10-2026), hors du calendrier (31-12-1999 et 04-01-2027) est
-     mise à part, et la lecture se poursuit ;
+  L10 une barre un jour fermé (01-05-2026), un samedi (03-10-2026), hors du calendrier (31-12-1999 et le premier
+     lundi après la borne haute de la liste d'Euronext) est mise à part, et la lecture se poursuit ;
   L11 la nature d'un trou est lue (EN, 03-11-2011, SUSPENSION) ; une nature écrite sur une séance qui a son cours est
      relevée ; les refus : mnémonique inconnu, nature inconnue, preuve vide, qui a décidé vide, date illisible, ligne
      écrite deux fois, un samedi, hors du calendrier ;
@@ -899,6 +899,13 @@ def epreuves(dossier, tmp):
         return dict(c["inconnues"]) == {"AIR LIQUID": 1} and len(c["barres"]["AI"]) == 709
     essai("L5 DOIT ÉCHOUER : « AIR LIQUID » signalé sans mnémonique, Air Liquide inchangé", l5)
 
+    euronext = lignes_de("donnees/CALENDRIER_EURONEXT.csv")
+    # LA BORNE HAUTE SE LIT DANS LE FICHIER (A-1648) : écrite en dur (« 2027 est hors du calendrier »), elle faisait
+    # rougir L6, L10 et la liste « de 2099 » le jour où une année est ajoutée
+    ligne_de_borne, = [x for x in euronext if x.split(",")[1] == "COUVERT_JUSQU_AU"]
+    borne = D(ligne_de_borne.split(",")[0])
+    hors = borne + timedelta(days=7 - borne.weekday())   # le premier lundi après la borne : un jour de semaine
+
     def l6():
         """Le calendrier des séances sur des dates écrites à la main.
 
@@ -929,13 +936,13 @@ def epreuves(dossier, tmp):
         return (e == [K.CONSTATEE, K.CONSTATEE, K.FERMEE, K.CONSTATEE, K.FERMEE, K.FERMEE] and s == DECEMBRE_2010
                 and K.etat_du_jour(prevu, sc) == K.PREVUE
                 and leve(K.etat_du_jour, D("1999-12-31"), sc) == "HorsCalendrier"
-                and leve(K.etat_du_jour, D("2027-01-04"), sc) == "HorsCalendrier" and sc["alertes"] == [])
+                and leve(K.etat_du_jour, borne + timedelta(days=1), sc) == "HorsCalendrier"
+                and leve(K.etat_du_jour, borne, sc) is None and sc["alertes"] == [])
     essai("L6 calendrier : six états, dix séances de décembre 2010, deux jours hors du calendrier, aucune alerte", l6)
 
     indice = indice_du_jeu()
     indice_long = indice + [x + ",,8000" for x in SEMAINE]
-    euronext = lignes_de("donnees/CALENDRIER_EURONEXT.csv")
-    euronext_long = [x.replace("2026-12-31,COUVERT_JUSQU_AU,", "2099-12-31,COUVERT_JUSQU_AU,") for x in euronext]
+    euronext_long = ["2099-12-31" + x[10:] if x == ligne_de_borne else x for x in euronext]
     une = [maitre[0]] + [",".join([x.split(",")[0].replace("_", " ")] + x.split(",")[1:]) for x in maitre[1:]]
     une = [x.replace("SAINT GOBAIN,", "SAINT-GOBAIN,").replace("UNIBAIL RODAMCO WESTFIELD,", "UNIBAIL-RODAMCO-WESTFIELD,")
            for x in une]
@@ -1061,12 +1068,12 @@ def epreuves(dossier, tmp):
           [sort: non]
         """
         c = M.lire(racine(tmp, "l10", cours=maitre + ["ACCOR,2026-05-01,1,1,1,1,1,abc", "ACCOR,2026-10-03,1,1,1,1,1,abc",
-                                                       "ACCOR,1999-12-31,1,1,1,1,1,google", "ACCOR,2027-01-04,1,1,1,1,1,abc"]),
+                                                       "ACCOR,1999-12-31,1,1,1,1,1,google", f"ACCOR,{hors},1,1,1,1,1,abc"]),
                    CM, FIN[CM])
         return ([(m, d.isoformat()) for m, d, _ in c["hors_seance"]] == [("AC", "2026-05-01"), ("AC", "2026-10-03")]
-                and c["hors_calendrier"] == [("AC", D("1999-12-31")), ("AC", D("2027-01-04"))]
+                and c["hors_calendrier"] == [("AC", D("1999-12-31")), ("AC", hors)]
                 and c["fin"] == D("2026-10-09")
-                and not {D("2026-05-01"), D("2026-10-03"), D("1999-12-31"), D("2027-01-04")} & set(c["barres"]["AC"]))
+                and not {D("2026-05-01"), D("2026-10-03"), D("1999-12-31"), hors} & set(c["barres"]["AC"]))
     essai("L10 barres un jour fermé, un samedi, hors du calendrier : mises à part", l10)
 
     def l11():

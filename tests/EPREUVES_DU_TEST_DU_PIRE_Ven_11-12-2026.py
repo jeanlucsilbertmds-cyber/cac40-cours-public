@@ -453,7 +453,7 @@ def cas(d):
                    "+800.00 EUR, verdict CHANGE (verdict = signe du total : gagnante si > 0, perdante sinon, A-1388)")
         return (not e and l.endswith(attendu)), l.strip()[-260:]
 
-    def p18b():   # A-1400 : le cas « inchange » — perdante (−800 €) des deux côtés (−40 240 € au stop)
+    def p18b():   # A-1400 : le cas « inchange » — perdante (−800 €) des deux côtés (−40 972,15 € au stop)
         v, fin, vv, o = sortie_reelle(-800.0)
         l, e = J.test_du_pire_de_la_fiche(dict(fiche, tp="+50.0%", sl="-40.0%"), [o], cours, lec, MP, ("stop", ""))
         attendu = ("avec l'ancienne regle (stop) : total -40,972.15 EUR au lieu de -800.00 EUR, verdict inchange "
@@ -523,7 +523,6 @@ def cas(d):
     # glissement de la vente au stop compris), et non plus le `net` −40 240 €.
     # DEPUIS LE 24-12-2026 (A-1645) : −40 972,15 €. L'opération est d'août 2007, l'impôt de bourse d'alors est compté :
     # achat de 100 000 € : 300 − 23 = 277 € ; vente de 60 000 € : 180 − 23 = 157 € ; 277 + 157 = 434,00 € de plus.
-    # Les titres de P18 et P18b, « −40 240 € », gardent le `net` d'origine.
 
     def p19():   # P-1 (relu préparatoire 4) : le verdict du pire se lit sur le gain JUGÉ, jamais sur le `net`
         o = dict(op("2016-01-25", "2016-01-26", "2016-01-28", 100.0), glissement=300.0, net_glissement_paye=-200.0)
@@ -665,8 +664,8 @@ def cas(d):
                    ("P5c échéance le jour de la dernière barre : vendue à l'échéance, pas au stop", p5c),
                    ("P12 A-1394 : l'examen final joue le test du pire", p12),
                    ("P17 A-1396/A-1400 : absorption (série coupée le dernier jour d'un passage) → dernier vrai cours ; ancienne règle → stop", p17),
-                   ("P18 A-1396/A-1400 : la ligne exacte, -40 240 € au lieu de +800 €, verdict CHANGE", p18),
-                   ("P18b A-1400 : la ligne exacte, -40 240 € au lieu de -800 €, verdict inchange", p18b),
+                   ("P18 A-1396/A-1400 : la ligne exacte, -40 972,15 € au lieu de +800 €, verdict CHANGE", p18),
+                   ("P18b A-1400 : la ligne exacte, -40 972,15 € au lieu de -800 €, verdict inchange", p18b),
                    ("P14 A-1394 : la ligne arrive dans le verdict inscrit", p14),
                    ("P15 A-1394 : pire non fait sur une VALIDÉE → NON TRANCHÉE, inscrite au contrat", p15),
                    ("P15b décision du Chat (13h55) : pire non fait sur une RÉFUTÉE → reste RÉFUTÉE", p15b),

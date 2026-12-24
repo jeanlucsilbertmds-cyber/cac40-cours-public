@@ -499,20 +499,21 @@ def cas(dossier, voulus):
 
         ① RÔLE — Donner des dents à `frais_non_chiffrables`. ② CONTEXTE D'APPEL — `cas`. ③ ENTRÉE — —
         ④ CONDITIONS D'ENTRÉE — VALEURS_TTF avec TEP en 2024 (relevé BOFiP du 17-12-2026, A-550 ; absente au 02-12-2026),
-          sans aucune liste 2027, avec ENGI et sans GSZ en 2016.
+          la première année sans liste se lit au fichier (A-635 ①), avec ENGI et sans GSZ en 2016.
         ⑤ SORTIE — DEUX valeurs. [rend: 2]
-        ⑥ TRAITEMENT — Cinq appels : TEP le 2027-01-04 (manque 2027 : aucune liste) ; TEP le 2023-06-01 (rien) ; Engie par GSZ puis
+        ⑥ TRAITEMENT — Cinq appels : TEP le 4 janvier de la première année sans liste (manque cette année) ; TEP le 2023-06-01 (rien) ; Engie par GSZ puis
           ENGI le 2016-03-01 (rien) ; GSZ seul (manque 2016) ; TEP le 2024-01-02 (rien depuis le 17-12-2026). ⑦ UNITÉ — Années. ⑧ POURQUOI — R-732.
         ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main. [sort: non]
         """
         mod_pos = J.charger_module(J.trouver(dossier, "MODULE_POSITIONS.py"), "pos_c5")
         bar = J.bareme_des_verdicts(None, mod_pos)
-        r = [C.frais_non_chiffrables(mod_pos, bar, [("TEP", ["TEP"], ["2027-01-04"])]),
+        sans = str(max(int(l["annee"]) for l in mod_pos._lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF")) + 1)
+        r = [C.frais_non_chiffrables(mod_pos, bar, [("TEP", ["TEP"], [sans + "-01-04"])]),
              C.frais_non_chiffrables(mod_pos, bar, [("TEP", ["TEP"], ["2023-06-01"])]),
              C.frais_non_chiffrables(mod_pos, bar, [("Engie", ["GSZ", "ENGI"], ["2016-03-01"])]),
              C.frais_non_chiffrables(mod_pos, bar, [("GSZ", ["GSZ"], ["2016-03-01"])]),
              C.frais_non_chiffrables(mod_pos, bar, [("TEP", ["TEP"], ["2024-01-02"])])]
-        ok = r == [[("TEP", ["2027"])], [], [], [("GSZ", ["2016"])], []]
+        ok = r == [[("TEP", [sans])], [], [], [("GSZ", ["2016"])], []]
         return ok, "rendus %s" % r
 
     def cas_c6():

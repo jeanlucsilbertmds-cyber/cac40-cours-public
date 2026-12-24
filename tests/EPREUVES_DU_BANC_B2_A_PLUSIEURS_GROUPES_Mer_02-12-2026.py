@@ -162,13 +162,35 @@ def e5(racine, idee):
     for res in plat["par_largeur"].values():
         for j in res["juge"].values():
             j["n_auteurs"] = j["n_a1239"] = 1   # les deux N à 1 : le verdict N'AGIT PAS quel que soit celui qu'il lit
-    with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False, encoding="utf-8") as f:
-        f.write("IDEE " + json.dumps(plat, ensure_ascii=False) + "\n")
-    try:
-        r = subprocess.run([sys.executable, "-B", prog, "--assembler-b2", f.name], capture_output=True)
-    finally:
-        os.unlink(f.name)
-    bon &= ok("E5b assemblage d'une idée à N = 1 → code 1", r.returncode == 1, str(r.returncode))
+    ligne = "IDEE " + json.dumps(plat, ensure_ascii=False) + "\n"
+
+    def assembler(option, *sorties):
+        """(code, texte) de l'assemblage de ces sorties. ① outil d'E5 · ② `e5` · ③ option, textes · ④ — · ⑤ DEUX valeurs [rend: 2] ·
+        ⑥ lancer · ⑦ — · ⑧ — · ⑨ — · ⑩ dossier temporaire, effacé · ⑪ bornée. [sort: non]"""
+        with tempfile.TemporaryDirectory() as d:
+            chemins = [os.path.join(d, "S%d.txt" % k) for k in range(len(sorties))]
+            for ch, t in zip(chemins, sorties):
+                with open(ch, "w", encoding="utf-8") as f:
+                    f.write(t)
+            r = subprocess.run([sys.executable, "-B", prog, option] + chemins, capture_output=True, text=True, encoding="utf-8")
+        return r.returncode, r.stdout
+    sortie = lambda i, n, corps, k: "BANC B2 — tranche %d/%d, 2 idées au total ; seuils\n%sFIN DE TRANCHE %d/%d : %d idée(s) jouée(s), code 0\n" % (
+        i, n, corps, i, n, k)
+    code, texte = assembler("--assembler-b2", sortie(0, 1, ligne, 1))
+    bon &= ok("E5b assemblage d'une idée à N = 1 → code 1", code == 1 and "REFUSÉ" not in texte, "%d %s" % (code, texte[:80]))
+    # S-6 du superviseur du 24-12-2026 : une sortie en moins rendait un tableau, code 0
+    autre = "IDEE " + json.dumps(dict(plat, graine=plat["graine"] + 1), ensure_ascii=False) + "\n"
+    for option in ("--assembler", "--assembler-b2"):
+        for nom, sorties, attendu in (
+                ("absente", [sortie(0, 3, ligne, 1), sortie(2, 3, autre, 1)], "tranche(s) absente(s) sur 3 : 1"),
+                ("coupée", [sortie(0, 2, ligne, 1), sortie(1, 2, autre, 1).split("FIN DE")[0]], "tranche 1/2 coupée"),
+                ("incomplète", [sortie(0, 2, ligne, 1), sortie(1, 2, "", 1)], "tranche 1/2 coupée ou incomplète"),
+                ("en double", [sortie(0, 2, ligne, 1), sortie(1, 2, autre, 1), sortie(1, 2, "", 0)], "tranche(s) en double : 1"),
+                ("d'un autre découpage", [sortie(0, 2, ligne, 1), sortie(1, 3, autre, 1)], "2 découpages différents")):
+            code, texte = assembler(option, *sorties)
+            bon &= ok("E5c %s : tranche %s → refusée, nommée, code 1" % (option, nom), code == 1 and attendu in texte, "%d %s" % (code, texte[-160:]))
+    code, texte = assembler("--assembler", sortie(0, 2, ligne, 1), sortie(1, 2, autre, 1))
+    bon &= ok("E5d toutes les tranches là → pas de refus", "REFUSÉ" not in texte and "Échecs relevés" in texte, "%d %s" % (code, texte[-160:]))
     return bon
 
 
