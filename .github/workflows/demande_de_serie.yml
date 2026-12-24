@@ -80,6 +80,7 @@ jobs:
           POINTE=""
           EPREUVES=""
           A_BLANC="non"
+          NOM=""
           PARTS_YAHOO=2
           LOT_YAHOO=21
           PARTS_HL=18
@@ -132,6 +133,9 @@ jobs:
             elif [ "$cle" = "a_blanc" ]; then
               [[ "$valeur" =~ ^(oui|non)$ ]] || { echo "::error::DEMANDE REFUSEE : a_blanc vaut oui ou non"; exit 1; }
               A_BLANC="$valeur"
+            elif [ "$cle" = "nom" ]; then
+              [[ "$valeur" =~ ^R[0-9]{4}S[0-9]{2}$ ]] && [ "$BRANCHE" = "main" ] || { echo "::error::DEMANDE REFUSEE : nom de la forme R2026S52, depuis main seulement"; exit 1; }
+              NOM="$valeur"
             elif [ "$cle" = "parts_yahoo" ]; then
               [[ "$valeur" =~ ^[1-9][0-9]?$ ]] || { echo "::error::DEMANDE REFUSEE : parts_yahoo de 1 a 99"; exit 1; }
               PARTS_YAHOO="$valeur"
@@ -193,7 +197,7 @@ jobs:
           fi
           if [ "$CIRCUIT" = "epreuve" ]; then
             for k in $vus; do
-              [[ " circuit epreuves pointe a_blanc " == *" $k "* ]] || { echo "::error::DEMANDE REFUSEE : le circuit epreuve ne prend que circuit, epreuves, pointe et a_blanc : $k"; exit 1; }
+              [[ " circuit epreuves pointe a_blanc nom " == *" $k "* ]] || { echo "::error::DEMANDE REFUSEE : le circuit epreuve ne prend que circuit, epreuves, pointe, nom et a_blanc : $k"; exit 1; }
             done
             [ -n "$EPREUVES" ] || { echo "::error::DEMANDE REFUSEE : la cle epreuves manque"; exit 1; }
             [ "$BRANCHE" = "main" ] || [ -n "$POINTE" ] || { echo "::error::DEMANDE REFUSEE : la cle pointe manque (obligatoire depuis une version en attente, A-811)"; exit 1; }
@@ -285,7 +289,7 @@ jobs:
             exit 0
           fi
           if [ "$CIRCUIT" = "epreuve" ]; then
-            gh workflow run "$FICHIER" --ref "$BRANCHE" -f "version=$BRANCHE" -f "pointe=$POINTE" -f "epreuves=$EPREUVES" -f "premiere_place=$PREMIERE" -f "nombre_de_places=$NOMBRE" || { echo "::error::le circuit des epreuves n'a pas pu etre lance"; exit 1; }
+            gh workflow run "$FICHIER" --ref "$BRANCHE" -f "version=$BRANCHE" -f "pointe=$POINTE" -f "epreuves=$EPREUVES" ${NOM:+-f "nom=$NOM"} -f "premiere_place=$PREMIERE" -f "nombre_de_places=$NOMBRE" || { echo "::error::le circuit des epreuves n'a pas pu etre lance"; exit 1; }
             echo "LANCE : $FICHIER sur $BRANCHE"
             exit 0
           fi

@@ -21,7 +21,7 @@ tel quel par le programme éprouvé.
 ⑤ SORTIE — Une ligne VERT/ROUGE par épreuve, puis un bilan. Code : 0 toutes vertes (ou, avec --sabotages, chaque
   sabotage a rougi au moins une épreuve) · 1 au moins une rouge (ou un sabotage resté vert) · 2 le montage n'a pas pu
   se faire (R-734 : un contrôle qui n'a pas tourné ne rend jamais 0).
-⑥ TRAITEMENT — Y1 (la garde de branche du circuit), `monter` puis les épreuves E1 à E22 et U1 à U3, dans l'ordre (chacune part de l'état laissé par la
+⑥ TRAITEMENT — Y1 (la garde de branche du circuit), `monter` puis les épreuves E1 à E25 et U1 à U3, dans l'ordre (chacune part de l'état laissé par la
   précédente, comme des passages successifs) ; `saboter` pour les sabotages.
 ⑦ UNITÉ — Places ; nombre de demandes.
 ⑧ POURQUOI — R-731 : épreuves à la main avec sabotages ; R-732 : U1 lit une VRAIE demande du dépôt public
@@ -53,7 +53,8 @@ for _k, _v in (("GIT_AUTHOR_NAME", "banc"), ("GIT_AUTHOR_EMAIL", "banc@invalid")
 # les programmes copiés pour un sabotage : les trois d'origine, plus LIVRER (codes_a_jouer, 09-12-2026) et le module
 # qu'il charge
 TROIS = ("ALIMENTER_GITHUB.py", "PUBLIER_LES_VERSIONS_EN_ATTENTE.py", "ETAT_DES_TRAVAUX.py", "LIVRER.py",
-         "CONTRATS_DES_FICHIERS.py")
+         "CONTRATS_DES_FICHIERS.py", "JUGER_LE_WEEK_END.py", "CERTIFIER_LA_VERSION.py", "INSTALLER.py",
+         "RESULTATS_DES_EPREUVES_LONGUES.py")
 # R-732 : la section VRAIE de la note de travail-tranches-grille (pointe 77dfad0e5, 09-12-2026 15h57), copiée octet pour
 # octet ; sur cette branche, GrilleR505Sabot est une famille de 6 tranches (tests/LANCEMENT_DES_EPREUVES.json)
 VRAIE_NOTE_TRANCHES = ("## ÉPREUVES LONGUES A JOUER SUR GITHUB\n- GrilleR505SabotT0\n- GrilleR505SabotT1\n"
@@ -69,6 +70,7 @@ LARGEUR_DES_CIRCUITS_LONGS = 18
 PLACES_LONGUES = LARGEUR_DES_CIRCUITS_LONGS
 CIRCUITS_DU_GROUPE_LONG = ("series_longues.yml", "epreuves_longues.yml", "certifier_la_version.yml")
 CIRCUIT_PUBLIC = os.path.join(".github", "workflows", "circuit_du_soir.yml")
+CIRCUIT_EPREUVES = os.path.join(".github", "workflows", "epreuves_longues.yml")
 CIRCUIT_CERTIFICATION = os.path.join(".github", "workflows", "certifier_la_version.yml")
 ERREUR_DE_LA_TABLE = None
 FORME_D_UNE_TRANCHE = "%sT%d"
@@ -217,7 +219,7 @@ class Banc:
         """
         t = {c: {"chemin": "x", "arguments": []} for c in codes}
         t.update({c: {"chemin": "x", "arguments": [], "tranches": n} for c, n in (familles or {}).items()})
-        self.ecrire("tests/LANCEMENT_DES_EPREUVES.json", json.dumps({"epreuves_longues": t}))
+        self.ecrire("tests/LANCEMENT_DES_EPREUVES.json", json.dumps({"epreuves": {}, "epreuves_longues": t}))
 
     def branche(self, nom, depuis="main"):
         """Crée une branche locale. ① RÔLE — Une version en attente. ② CONTEXTE D'APPEL — les épreuves.
@@ -261,7 +263,7 @@ class Banc:
             git("push", "-q", os.path.join(self.t, "prive.git"), f"r:refs/heads/epreuves-longues/{self.n_resultat}/{c}",
                 dossier=r)
 
-    def passage(self, occupees="0", extra=(), heure="12:00", prioritaire="", branche_vivante="x"):
+    def passage(self, occupees="0", extra=(), heure="12:00", prioritaire="", branche_vivante="x", jour="2026-11-27"):
         """Lance un passage du programme éprouvé ; rend (code de sortie, sortie).
 
         ① RÔLE — Un tour du cron. ② CONTEXTE D'APPEL — les épreuves. ③ ENTRÉE — places occupées dites par le faux gh,
@@ -278,7 +280,7 @@ class Banc:
                                                                                    "FABRIQUER_LE_CIRCUIT_PUBLIC.py"),
                             "--commit-file-2=" + self.racine, "--journal=" + os.path.join(self.t, "journal.log"),
                             "--journal-court=" + os.path.join(self.t, "court.txt"), "--ranger",
-                            "--heure=" + heure] + list(extra),
+                            "--heure=" + heure, "--jour=" + jour] + list(extra),
                            capture_output=True, text=True, env=env, timeout=300)
         return r.returncode, r.stdout + r.stderr
 
@@ -546,6 +548,26 @@ def epreuves(programmes, circuit=CIRCUIT):
                 "relais ne joue pas) et un nom inconnu ne partent pas "
                 "ni ne prend de place, et est dit HORS DU RELAIS", code == 0 and dn == [(pn, ["A", "B", "C", "FamT1"])]
                 and "HORS DU RELAIS : Fam,Inconnue" in court and "A,B,C,FamT1 (4)" in court, f"{dn} {court}")
+        # E24 (23-12-2026) : la demande du week-end. La table du banc n'a aucune durée relevée : R est vide, et le journal
+        # court le dit ; l'envoi lui-même est éprouvé par tests/EPREUVES_DU_WEEK_END_Mer_23-12-2026.py (D1)
+        code_v, _ = b.passage(jour="2026-12-25")
+        vendredi = open(os.path.join(b.t, "court.txt")).read()
+        code_s, _ = b.passage(jour="2026-12-26")
+        samedi = open(os.path.join(b.t, "court.txt")).read()[len(vendredi):]
+        b.passage(jour="2026-12-26", heure="18:00")
+        soir = open(os.path.join(b.t, "court.txt")).read()[len(vendredi) + len(samedi):]
+        b.passage(jour="2026-12-26", prioritaire="certifier_la_version.yml")
+        nuit = open(os.path.join(b.t, "court.txt")).read()[len(vendredi) + len(samedi) + len(soir):]
+        verdict("E24 le week-end n'est demandé que le samedi et le dimanche, jamais pendant la pause du soir ni la certification",
+                "week-end" not in vendredi and "épreuves du week-end R2026S52 : R est vide" in samedi and "week-end" not in soir + nuit,
+                f"{samedi[-300:]} | {soir[-200:]} | {nuit[-200:]}")
+        table = os.path.join(b.prive, "tests", "LANCEMENT_DES_EPREUVES.json")
+        os.rename(table, table + ".ote")          # la demande du week-end lève
+        code_l, _ = b.passage(jour="2026-12-26")
+        os.rename(table + ".ote", table)
+        leve = open(os.path.join(b.t, "court.txt")).read().split("épreuves du week-end")[-1]
+        verdict("E25 une demande du week-end qui lève est dite au journal court et rougit (code 1) ; sinon code 0",
+                (code_v, code_s, code_l) == (0, 0, 1) and "ÉCHEC — FileNotFoundError" in leve, f"{code_v} {code_s} {code_l} {leve[:200]}")
         avant = len(b.demandes("travail-r505-gros"))
         code, sortie = b.passage(occupees="panne")
         verdict("E12 gh illisible → IMPOSSIBLE (code 2), rien n'est envoyé",
@@ -599,6 +621,10 @@ SABOTAGES = (
     ("S21 suffixe « -tranches » seul : une vraie version en attente écartée (A-1559)", "CONTRATS_DES_FICHIERS.py",
      'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"^travail-jouer-[A-Za-z0-9._-]+-tranches$")',
      'MOTIF_DES_BRANCHES_DE_JEU = _re.compile(r"-tranches$")'),
+    ("S22 le week-end demandé tous les jours", "ALIMENTER_GITHUB.py", "if jour.weekday() >= 5 and", "if"),
+    ("S23 le week-end jamais demandé", "ALIMENTER_GITHUB.py", "if jour.weekday() >= 5 and", "if False and"),
+    ("S24 l'exception de la demande tue", "ALIMENTER_GITHUB.py", 'f"ÉCHEC — {type(e).__name__}", 0, True', '"", 0, True'),
+    ("S25 le rouge du week-end jamais posé", "ALIMENTER_GITHUB.py", 'f"ÉCHEC — {type(e).__name__}", 0, True', 'f"ÉCHEC — {type(e).__name__}", 0, False'),
     ("S19 un nom de la note hors du relais part quand même", "ALIMENTER_GITHUB.py",
      "if c not in codes and (c in simples or c in tranches)]", "if c not in codes]"),
 )
