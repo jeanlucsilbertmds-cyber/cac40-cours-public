@@ -207,9 +207,8 @@ REJEU = "--rejeu-voulu="
 # LE CARNET S'IMPORTE DANS LES DEUX FONCTIONS QUI S'EN SERVENT, jamais en tête : juger (④) et examiner (⑤) n'en ont pas
 # besoin, et une copie qui ne fait que cela n'a pas ses dépendances (emp.py). Mesuré le 23-12-2026 : importé en tête, il
 # faisait tomber les épreuves de l'examen final (E9) et de J1PREP automatique (J12), « No module named 'emp' ».
-# LA FICHE COMPLÈTE (A-787) : lancée depuis la racine, comme les programmes de la moulinette. Une minute par version sur la
-# machine du Chat le 23-12-2026, quatre versions au plus (l'origine et C.FICHE_RETENUES_MONTREES) ; secondes : 165 s mesurées pour deux
-# versions, donc 330 s pour quatre ; cinq fois plus, par marge.
+# LA FICHE COMPLÈTE (A-787) : lancée depuis la racine, comme les programmes de la moulinette. Six rejeux au plus (l'origine et
+# C.FICHE_PRESELECTION réglages) : 452 s mesurées le 23-12-2026, machine chargée ; secondes : quatre fois plus.
 FICHE = "programmes/FAIRE_LA_FICHE_COMPLETE.py"
 DELAI_DE_LA_FICHE = 1800
 # secondes : au-dessus du délai que l'enchaîneur laisse à la porte (E.DELAI_DU_VERDICT, LU et non recopié, R-708), avec
@@ -1711,10 +1710,12 @@ def faire_la_fiche(racine, sid, essai, ch, etat, carnet, vide=False):
         code = E.lancer(racine, ch, "lanceur/fiche", FICHE, ".", ch, *(["--aucune-operation"] if vide else []),
                         delai=DELAI_DE_LA_FICHE)
         if code != 0:
-            raise V.Impossible("%s a rendu le code %d (sortie : lanceur/fiche.txt)" % (FICHE, code))
+            with open(os.path.join(ch, "lanceur", "fiche.txt"), encoding="utf-8") as fh:
+                dit = [l.strip() for l in fh if l.startswith(("FICHE REFUSÉE", "FICHE IMPOSSIBLE"))]
+            raise V.Impossible("%s (code %d, sortie : lanceur/fiche.txt)" % (dit[-1] if dit else FICHE, code))
         fichiers = CARNET.fiche_de_la_chaine(ch)
         CARNET.completer(carnet, ident, fichiers)
-        etat["fiche"]["texte"] = next(f for f in fichiers if f.endswith(".txt"))
+        etat["fiche"]["texte"] = next(f for f in fichiers if f.endswith(".txt") and C.SUFFIXE_DU_DETAIL not in f)
     except (ImportError, V.Impossible, OSError, ValueError, KeyError, RuntimeError) as e:
         import ENVOYER_LES_EPREUVES_SUR_GITHUB as ENVOI
         etat["fiche"]["echec"] = ENVOI.masquer("%s: %s" % (type(e).__name__, e))[:400]
@@ -1744,7 +1745,7 @@ def rendre_la_fiche(ch, etat, code):
         return code
     m = ("FICHE COMPLÈTE NON FAITE (le verdict et les résultats sont gardés). Relancer la même commande la réessaie ; si le code ou les données "
          "ont changé depuis le jeu, cela ne suffit pas : rejouer la stratégie, ou déclarer la fiche impossible au carnet "
-         "(--fiche-impossible) : %s" % etat["fiche"]["echec"])
+         "(--fiche-impossible) ; si elle l'est déjà, rien à faire : %s" % etat["fiche"]["echec"])
     print("❌ " + m)
     ecrire_l_etat(ch, etat, "CONTRÔLE IMPOSSIBLE" if code == 0 else etat["statut"], "%s ; %s" % (etat["message"], m))
     return code or 2

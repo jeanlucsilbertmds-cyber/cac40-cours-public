@@ -1469,22 +1469,28 @@ PREFIXE_DE_LA_FICHE = "FICHE_"
 jours_pour_atteindre_l_objectif = "jours_pour_atteindre_l_objectif"
 PREFIXE_D_UNE_FICHE_DEMANDEE = "DEMANDE_"   # une fiche demandée à la main n'a jamais le nom de la fiche officielle
 FICHE_PLANCHER_DE_REUSSITE_PCT = 55   # borne basse de Wilson : décision de Jean-Luc du 14-11-2026 à 19h19, « 2 » (A-794)
-FICHE_OPERATIONS_AU_MOINS = 100   # pour « la moins mauvaise » ; choisi par le Chat, non décidé par Jean-Luc
-FICHE_RETENUES_MONTREES = 3       # retenues montrées au plus, une minute de rejeu chacune ; choisi par le Chat, non décidé
+FICHE_CREUX_AU_PLUS_EUR = 20000   # creux « 1 fois sur 20 sur 5 ans », en un jeton : Jean-Luc, 14-11-2026 à 19h21 (A-796)
+FICHE_OPERATIONS_AU_MOINS = 100   # pour comparer un réglage non retenu ; choisi par le Chat, non décidé par Jean-Luc
+FICHE_PRESELECTION = 5            # réglages rejoués puis classés en un jeton ; choisi par le Chat, non décidé (A-787, choix 2)
+SUFFIXE_DU_DETAIL = "_DETAIL"     # FICHE_<stratégie>_<essai>_DETAIL.txt : tous les réglages rejoués, les deux comptabilités
 FICHE_COMPLETE = [
-    "id_version", "roles",     # ORIGINE, RETENUE, MOINS MAUVAISE ou DEMANDÉE ; « + » entre deux rôles
+    "id_version", "roles",     # ORIGINE, RETENUE (par le tri), PRÉSÉLECTIONNÉE ou DEMANDÉE ; « + » entre deux rôles
+    "rang_du_choix",           # 1 = le réglage montré ; vide pour un réglage rejoué sans être comparé (`classer`)
     "strategie", "essai", "tp", "sl", "horizon", "quand_jouer", "comptabilite",
     "periode_debut", "periode_fin", "frontiere_70_30",   # première et dernière séances lues ; début des années d'examen
     "versions_essayees", "retenues_par_le_tri",
-    "candidates_a_la_moins_mauvaise",   # vide si le tri a retenu quelque chose, ou si la version est demandée
+    "candidates_a_la_preselection",   # combien de réglages pouvaient être présélectionnés ; vide si la version est demandée
     "operations", "operations_par_mois", "jours_entre_deux_gains", "positions_en_meme_temps",
     "taux_reussite_pct", "taux_reussite_borne_basse_pct",   # la seconde : borne basse de Wilson à 95 %
     "point_mort_constate_pct",   # la réussite qui donnerait zéro, avec la gagnante et la perdante moyennes réelles
     "gain_moyen_eur", "gain_moyen_borne_basse_eur", "gagnante_moyenne_eur", "perdante_moyenne_eur", "gain_net_total_eur",
-    "gain_net_par_an_eur", "pire_creux_eur", "jours_du_pire_creux", "pire_creux_rattrape",
+    "gain_net_par_an_eur", "gain_net_par_an_borne_basse_eur", "creux_1_sur_20_sur_5_ans_eur",   # les deux mesures d'A-793
+    # et d'A-796 ; la seconde en un jeton seulement (vide en jetons illimités : 200 000 tirages)
+    "pire_creux_eur", "jours_du_pire_creux", "pire_creux_rattrape",
     "jours_plus_long_creux_rattrape", "jours_du_creux_en_cours", "creux_en_cours_eur",   # A-798 : les deux durées
     "plus_longue_serie_de_pertes", "kelly", "sortino", "calmar",
     "sorties_objectif_pct", "sorties_stop_pct", "sorties_duree_pct", "sorties_autres_pct",
+    "gagnantes_en_fin_de_duree",   # gains venus d'une vente en fin de durée, sans que l'objectif soit atteint
     "positions_jamais_vendues", "gain_net_jamais_vendues_eur",   # encore ouvertes à la fin des cours lus, comptées au
                                # dernier cours (A-1154) ; elles sont DANS les totaux, et montrées à part
     jours_pour_atteindre_l_objectif, "jours_pour_atteindre_l_objectif_moyenne", "jours_pour_atteindre_l_objectif_9_sur_10",

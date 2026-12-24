@@ -1015,7 +1015,8 @@ def fiche_de_la_chaine(ch):
     ② CONTEXTE D'APPEL — L'usage --ajouter-la-fiche ; `LANCER_UNE_STRATEGIE.faire_la_fiche`.
     ③ ENTRÉE — `ch` : le dossier de la chaîne.
     ④ CONDITIONS D'ENTRÉE — programmes/FAIRE_LA_FICHE_COMPLETE.py y a écrit sa fiche.
-    ⑤ SORTIE — UNE valeur : {nom : octets}, exactement un « .txt » et un « .csv ».
+    ⑤ SORTIE — UNE valeur : {nom : octets} : le message court « .txt », le tableau « .csv », et le texte détaillé, absent
+      seulement si la stratégie n'a rien acheté.
       [rend: 1]
     ⑥ TRAITEMENT — les fichiers C.PREFIXE_DE_LA_FICHE à la racine du dossier ; `completer` lit le tableau.
     ⑦ UNITÉ — —
@@ -1030,7 +1031,7 @@ def fiche_de_la_chaine(ch):
         if f.startswith(C.PREFIXE_DE_LA_FICHE) and f.endswith((".txt", ".csv")):
             with open(os.path.join(ch, f), "rb") as fh:
                 fichiers[f] = fh.read()
-    if sorted(f[-4:] for f in fichiers) != [".csv", ".txt"]:
+    if sorted(f[-4:] for f in fichiers if C.SUFFIXE_DU_DETAIL not in f) != [".csv", ".txt"]:
         raise V.Impossible("carnet : %s ne porte pas une fiche complète (%s)" % (ch, sorted(fichiers)))
     return fichiers
 
@@ -1042,7 +1043,8 @@ def completer(depot, id_lancement, fichiers):
     ② CONTEXTE D'APPEL — `LANCER_UNE_STRATEGIE.faire_la_fiche` ; l'usage --ajouter-la-fiche.
     ③ ENTRÉE — `depot` ; `id_lancement` : celui de l'index ; `fichiers` : {nom : octets}.
     ④ CONDITIONS D'ENTRÉE — Le lancement est à l'index. Si un tableau de fiche nomme les résultats dont il vient, ce sont
-      ceux de ce lancement.
+      ceux de ce lancement. Un tableau sans ligne (« aucune
+      opération ») n'entre jamais dans un lancement qui a des résultats : la vraie fiche, de même nom, serait refusée ensuite.
     ⑤ SORTIE — UNE valeur : vrai si quelque chose vient d'être ajouté, faux si tout y était déjà, aux mêmes octets.
       [rend: 1]
     ⑥ TRAITEMENT — la ligne de l'index ; l'empreinte des résultats du tableau confrontée à la sienne ; `inscrire` en mode
@@ -1063,6 +1065,9 @@ def completer(depot, id_lancement, fichiers):
         if any("DEMANDÉE" in l["roles"] for l in table):
             raise V.Impossible("carnet : %s montre des versions demandées à la main, pas celles de la règle ; rien n'est ajouté"
                                % nom)
+        if nom.endswith(".csv") and not table and lignes[0]["resultat"] == C.CARNET_VERSIONS_JOUEES:
+            raise V.Impossible("carnet : %s dit « aucune opération », mais %s a des résultats ; rien n'est ajouté" % (
+                nom, id_lancement))
         if {l["empreinte_des_resultats"] for l in table} - {lignes[0]["empreinte_des_resultats"]}:
             raise V.Impossible("carnet : %s vient d'autres résultats que ceux de %s, rien n'est ajouté" % (nom, id_lancement))
     return inscrire(depot, lignes[0], fichiers, complement=True)[1]

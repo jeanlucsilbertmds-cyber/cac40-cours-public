@@ -227,7 +227,7 @@ import csv, os, sys
 sys.path.insert(0, SOURCE_DES_PROGRAMMES)
 import CONTRATS_DES_FICHIERS as C, VERIFIER_LA_CHAINE as V
 if os.path.exists("SABOTAGE_FICHE"):
-    print("doublure : fiche en échec demandé"); sys.exit(1)
+    print("FICHE REFUSÉE : doublure en échec demandé"); sys.exit(1)
 ch, vide, t = sys.argv[2], "--aucune-operation" in sys.argv, V.temoins(sys.argv[2])
 base = os.path.join(ch, t["1-decliner"][0].split("/")[-1].replace("COMBINATOIRE_", C.PREFIXE_DE_LA_FICHE)[:-4])
 with open(base + ".csv", "w", newline="") as fh:
