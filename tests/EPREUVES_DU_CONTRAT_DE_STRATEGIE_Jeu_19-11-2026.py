@@ -85,7 +85,8 @@ COMPLETES = ["IND-001-RETEST", "C5E10-QA-V1", "C5E10-OBS-V1", "C5-EI-PARAMS",   
 # l'installation cf2e57695 ; E1 rougissait depuis sur main (passages 50859815452, ContratNuit et ContratSabot :
 # « passent : [..., 'IND-003-RETEST'] »). Une fiche complète de plus est attendue : elle passe le contrat. LIMITE : la
 # liste reste une énumération ; chaque fiche complète ajoutée au registre la fera rougir (A-1610).
-             "FORCE-REL-252"]    # ajoutée le 22-12-2026 : fiche C-35 (force relative), même cas que la précédente
+             "FORCE-REL-252",    # ajoutée le 22-12-2026 : fiche C-35 (force relative), même cas que la précédente
+             "CONNORS-RSI2-SOUS5"]   # ajoutée le 24-12-2026 : fiche C-103 (RSI 2 jours de Connors), même cas
 CASES_C5_EI_RETEST = {"univers", "tp", "sl", "horizon", "periode", "module_signal", "fonction_signal", "entree",
                       "donnees_demandees"}   # cas connu du 14-11-2026 : neuf cases
 JOUER = "programmes/JOUER_LES_VERSIONS.py"
