@@ -1201,7 +1201,8 @@ def codes_du_week_end(lancements, durees, table):
       famille se compare sans « --tranche {k} {n} » et rend les codes de toutes ses tranches.
     ⑦ UNITÉ — Des secondes.
     ⑧ POURQUOI — Commentaire de SEUIL_DU_WEEK_END. Une durée inconnue ne sort pas de la nuit.
-    ⑨ CE QUI CLOCHE — Un morceau (« --morceau=i/N ») n'a pas de code à lui : il reste dans la nuit.
+    ⑨ CE QUI CLOCHE — Un lancement long sans code à lui (un morceau, « --morceau=i/N », ou une épreuve hors de la table) reste
+      dans la nuit, où son délai peut le couper : la réunion le nomme en remarque au certificat (`main`, mode réunion).
     ⑩ EFFET — Charge le fabricant voisin si la table a une famille.
     ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]
@@ -2526,9 +2527,8 @@ def conclure(racine, ou, horodatage, resultats, lancements, tableau, reference, 
                    if not reculs else f"VERSION NON CERTIFIÉE — {len(reculs)} recul(s)")
         if non_jouees:
             verdict = (verdict.replace("toutes les épreuves", "les épreuves jouées")
-                       + f" ; {non_jouees} épreuve(s) du week-end NON JOUÉE(S) cette nuit, "
-                       + ("la couverture qu'elles seules examinaient est COMPTÉE dans les reculs, non pardonnée"
-                          if reculs else "aucun recul, elles comprises"))
+                       + f" ; {non_jouees} épreuve(s) du week-end NON JOUÉE(S) : leur couverture n'est pas mesurée cette nuit ; "
+                       "ce qui manque paraît dans les reculs")
         code_final = 0 if not reculs else 1
     ecrire_le_rapport(racine, horodatage, resultats, tableau, reculs, verdict, "réussie (sonde vue, leurre écarté)",
                       non_declarees, notes)
@@ -2657,11 +2657,15 @@ def main():
       MODE RÉUNION (« --reunir n ») : rien n'est joué ; les certificats partiels sont lus et vérifiés
       (`reunir_les_tranches`) ; une tranche absente, rouge d'impossibilité, d'un autre passage ou d'un autre code, ou
       un lancement joué zéro ou deux fois : CERTIFICATION IMPOSSIBLE, code 2 ; sinon la conclusion est celle de la
-      certification entière (`conclure`).
+      certification entière (`conclure`). Deux remarques de plus, jamais des reculs : R, non jouées ; et les lancements
+      hors de R dont la durée relevée atteint SEUIL_DU_WEEK_END, avec leur durée.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir la fiche en tête. Les tranches : décision de Jean-Luc du 30-10-2026 à 19h02 (voir `JOURNAUX`).
     ⑨ CE QUI CLOCHE — Une épreuve rouge d'une tranche fait rougir la tranche ET la réunion : la réunion le dit dans
-      le certificat, la tranche dans son job.
+      le certificat, la tranche dans son job. La remarque des épreuves longues restées la nuit ne nomme que
+      celles dont `durees_relevees` rend une durée (journaux des nuits passées, sinon durées publiées) : une épreuve
+      devenue longue cette nuit n'est nommée que la nuit suivante. Une réunion impossible n'écrit aucune remarque. Une
+      ligne fautive des durées publiées lève ValueError : code non nul, mais aucun certificat écrit (RN-9, 24-12-2026).
     ⑩ EFFET — Voir la fiche en tête ; en mode tranche, écrit `PARTIELS`/TRANCHE_<i>.json au lieu du certificat ; en
       mode publication, écrit `DUREES_PUBLIEES` et rien d'autre.
     ⑪ TERMINAISON — Rend la main au bloc de lancement ; le dossier jetable est effacé.
@@ -2736,13 +2740,20 @@ def main():
             return impossible(f"épreuves illisibles ({type(erreur).__name__}: {erreur})")
         if non_declarees:
             return impossible("épreuve(s) non déclarée(s) : " + ", ".join(non_declarees), non_declarees=non_declarees)
-        week_end = codes_du_week_end(lancements, durees_relevees(racine, passage),
-                                     json.load(open(os.path.join(racine, LANCEMENT), encoding="utf-8")))
+        durees = durees_relevees(racine, passage)
+        week_end = codes_du_week_end(lancements, durees, json.load(open(os.path.join(racine, LANCEMENT), encoding="utf-8")))
+        # une épreuve longue sans code propre reste la nuit, où son délai peut la couper : le dire, sans la compter en recul
+        longues_la_nuit = sorted((-durees[c], c) for c in {cle_de(l[0], l[2]) for l in lancements} - set(week_end)
+                                 if durees.get(c, 0) >= SEUIL_DU_WEEK_END)
         raison, resultats, brute, notes = reunir_les_tranches(
             racine, reunir, passage, empreinte, [l for l in lancements if cle_de(l[0], l[2]) not in week_end])
         if week_end:
             notes = notes + [f"{len(week_end)} épreuve(s) longue(s) NON JOUÉE(S) LA NUIT, jugée(s) le week-end ; ce qu'elles "
                              "seules examinaient paraît dans les reculs de mesure : " + ", ".join(sorted(week_end))]
+        if longues_la_nuit:
+            notes = notes + [f"{len(longues_la_nuit)} épreuve(s) d'au moins {SEUIL_DU_WEEK_END} s RESTÉE(S) LA NUIT, faute d'un code "
+                             "pour ce lancement exact ; remarque, pas un recul (durée relevée les nuits précédentes ; égale au "
+                             "délai, elle a pu être coupée) : " + ", ".join(f"{c} ({-s} s)" for s, c in longues_la_nuit)]
         if raison:
             return impossible(raison)
         return conclure(racine, racine, horodatage, resultats, lancements, tableau_de(brute, racine), reference,

@@ -123,6 +123,10 @@ def juger(racine, jour):
     ⑧ POURQUOI — Voir la fiche en tête.
     ⑨ CE QUI CLOCHE — Une relance dont aucun job n'a déposé de branche ne se voit pas : le passage d'avant fait foi. Une relance
       demande TOUS les codes de R : un code qu'elle ne joue pas est dit absent, même vert au passage d'avant.
+      R est celui du jour du jugement, pas celui de la demande : une épreuve entrée dans R depuis le week-end est dite absente
+      jusqu'au suivant. C'est vrai, rien ne la joue ; juger sur la demande la dirait verte (RN-3, superviseur du 23-12-2026).
+      Remède : déposer à la main une demande NEUVE, avec tous les codes de R du jour (`codes_de_r`), sous le nom du dernier
+      week-end, celui que le radar affiche ; redéposer l'ancienne ne jouerait pas le nouveau code.
     ⑩ EFFET — Lance git en lecture.
     ⑪ TERMINAISON — Rend la main, ou lève (aucune branche de résultats dans le clone).
       [sort: non]

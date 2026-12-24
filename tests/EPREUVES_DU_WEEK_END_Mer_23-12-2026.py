@@ -13,7 +13,7 @@
   [rend: 1]
 ⑥ TRAITEMENT — R1 la règle de R sur une petite table · R2 R ne change pas quand on ajoute ou retire un résultat · R3 une VRAIE
   ligne de journal et la VRAIE table (R-732) · N1 la
-  tranche puis la réunion de la nuit jouent tout sauf R et le disent · D1 deux envois la même semaine n'en font qu'un · D4 une
+  tranche puis la réunion de la nuit jouent tout sauf R et le disent · N2 la réunion nomme les épreuves longues restées la nuit · D1 deux envois la même semaine n'en font qu'un · D4 une
   poussée refusée rougit · D5 le sort de la demande décide · D6 un code inconnu du relais n'est pas demandé · D2 le
   relais fabriqué lit cette demande et passe son nom au circuit · D3 le circuit range le nom avec le résultat · J1 à J12 le
   jugement du passage · M1 le maillon 21 du radar.
@@ -88,6 +88,8 @@ SABOTAGES = {
     "S12_nom_admis_hors_de_main": (FAB, '{2}$ ]] && [ "$BRANCHE" = "main" ] || {', '{2}$ ]] || {', "D2"),
     "S12b_forme_du_nom_libre": (FAB, '[[ "$valeur" =~ ^R[0-9]{4}S[0-9]{2}$ ]] && ', "", "D2"),
     "S12c_titre_sans_nom": (FAB, "${{ inputs.nom && format(' {0}', inputs.nom) || '' }}", "", "D2"),
+    "S7d_longues_de_la_nuit_tues": (CERTIF, "        if longues_la_nuit:\n", "        if False:\n", "N2"),
+    "S7e_seuil_strict_des_longues": (CERTIF, "if durees.get(c, 0) >= SEUIL_DU_WEEK_END)", "if durees.get(c, 0) > SEUIL_DU_WEEK_END)", "N2"),
     "S7b_titre_faux": (CERTIF, "        if non_jouees:\n", "        if False:\n", "N1"),
     "S13_nom_non_range": (FAB, '          [ -z "$NOM" ] || printf', '          true || printf', "D3"),
     "S14_jamais_du": (JUGE, "    if dimanche < premier:", "    if True:", "J1"),
@@ -132,10 +134,10 @@ def charger(dossier, fichier):
 
 
 def monter(racine):
-    """Écrit le petit dépôt d'essai. ① RÔLE — Une table, cinq épreuves, leurs durées. ② CONTEXTE D'APPEL — `tour`. ③ ENTRÉE —
+    """Écrit le petit dépôt d'essai. ① RÔLE — Une table, six épreuves, leurs durées. ② CONTEXTE D'APPEL — `tour`. ③ ENTRÉE —
     `racine` : un dossier neuf. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — Rien. [rend: rien] ⑥ TRAITEMENT — A : 2400 s, un code ;
     B : une famille de 2 tranches, 3000 s ; C : 2399 s, un code ; D : jamais jouée, un code ; E : 9000 s, un code aux autres
-    arguments. Les codes sont de vrais noms de la table : le relais fabriqué n'en admet pas d'autres. ⑦ UNITÉ — Des secondes.
+    arguments ; F : 2400 s, aucun code. Les codes sont de vrais noms de la table : le relais fabriqué n'en admet pas d'autres. ⑦ UNITÉ — Des secondes.
     ⑧ POURQUOI — Chaque frontière de la règle. ⑨ CE QUI CLOCHE — — ⑩ EFFET — Écrit et commite. ⑪ TERMINAISON — Rend la main.
     [sort: non]"""
     def longue(lettre, *arguments, **autres):
@@ -153,11 +155,11 @@ def monter(racine):
     os.makedirs(os.path.join(racine, "programmes"))
     os.makedirs(os.path.join(racine, "gouvernance"))
     open(os.path.join(racine, "gouvernance", "CERTIFICAT_REFERENCE.json"), "w").write("{}")
-    for lettre in "ABCDE":
+    for lettre in "ABCDEF":
         open(os.path.join(racine, "tests", f"EPREUVES_{lettre}.py"), "w").write("x = 1\n")
     json.dump(table, open(os.path.join(racine, "tests", "LANCEMENT_DES_EPREUVES.json"), "w"))
     with open(os.path.join(racine, "rapports", "journal_du_circuit", "circuit_111_1_certifier.log"), "w") as f:
-        for lettre, s in (("A", 2400), ("B", 3000), ("C", 2399), ("E", 9000)):
+        for lettre, s in (("A", 2400), ("B", 3000), ("C", 2399), ("E", 9000), ("F", 2400)):
             f.write(f"  vert  tests/EPREUVES_{lettre}.py · code 0 · {s} s\n")
     git(racine, "init", "-q", "-b", "main")
     git(racine, "add", "-A")
@@ -288,10 +290,13 @@ def tour(programmes, d):
     dire("R3 vraie ligne de journal, vraie table : VeriteJuge, et lui seul", r3 == {vrai + " --saboter": ["VeriteJuge"]}, r3)
     joues, recu = la_nuit(C, racine)
     dire("N1 la nuit joue tout sauf R, la réunion l'accepte et nomme R",
-         joues == [f"tests/EPREUVES_{x}.py" for x in "CDE"] and isinstance(recu, tuple) and len(recu[1]) == 3
+         joues == [f"tests/EPREUVES_{x}.py" for x in "CDEF"] and isinstance(recu, tuple) and len(recu[1]) == 4
          and any("NON JOUÉE(S) LA NUIT" in n and "EPREUVES_A" in n and "EPREUVES_B" in n for n in recu[0])
          and "toutes" not in recu[2] and "2 épreuve(s) du week-end NON JOUÉE(S)" in recu[2]
-         and "non pardonnée" in recu[2] and recu[3] == ["recul de couverture"], (joues, recu))
+         and "paraît dans les reculs" in recu[2] and recu[3] == ["recul de couverture"], (joues, recu))
+    longues = [n.split(" : ")[1] for n in recu[0] if "RESTÉE(S) LA NUIT" in n] if isinstance(recu, tuple) else recu
+    dire("N2 la réunion nomme, avec sa durée, chaque épreuve d'au moins 2400 s restée la nuit sans code (2400 pile comprise), et elles seules ; aucun recul de plus",
+         longues == ["tests/EPREUVES_E.py (9000 s), tests/EPREUVES_F.py (2400 s)"] and recu[3] == ["recul de couverture"], (longues, recu))
 
     A, F = charger(programmes, ALIM), charger(programmes, FAB)
     nu, base, depose = os.path.join(d, "public.git"), os.path.join(d, "base"), os.path.join(d, "depose")

@@ -550,7 +550,9 @@ def demander_le_week_end(a, base, fabricant, jour, journal):
       que quelques réveils par jour. ② regarde le SORT et non le dépôt : une demande refusée par le relais, ou un passage
       tombé avant de jouer (code public différent), brûlait la semaine (relecteur du 23-12-2026, M2).
     ⑨ CE QUI CLOCHE — Un refus qui dure est redemandé au plus une fois par heure, en rouge à chaque fois. Un passage annulé
-      n'est pas renvoyé : le radar le dit, et une relance se dépose à la main, sous le même nom.
+      n'est pas renvoyé : le radar le dit, et une relance se dépose à la main, sous le même nom : une demande
+      NEUVE, avec les codes du week-end calculés ce jour-là (`codes_de_r` de JUGER_LE_WEEK_END), jamais l'ancienne, dont
+      la liste de codes est figée. Aucun programme ne compose cette demande : elle s'écrit à la main.
     ⑩ EFFET — Lance gh en lecture. Sauf à blanc, pousse un fichier de demande sur main du dépôt public.
     ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]

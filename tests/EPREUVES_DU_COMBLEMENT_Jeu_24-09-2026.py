@@ -8,8 +8,9 @@ travaille sur une COPIE du dépôt, remise à l'état d'avant le comblement ; le
 lui-même n'est jamais touché.
 
 USAGE : python3 tests/EPREUVES_DU_COMBLEMENT_Jeu_24-09-2026.py <racine du dépôt>
-CODE : 0 si toutes les épreuves rendent le résultat attendu, 1 sinon, 2 si le témoin du maître d'avant le
-comblement manque ou n'est pas celui de la version 6caf152^1.
+CODE : 0 si toutes les épreuves rendent le résultat attendu, 1 sinon, 2 si rien n'a pu être éprouvé : le témoin du
+maître d'avant le comblement manque ou n'est pas celui de la version 6caf152^1, ou donnees/CALENDRIER_EURONEXT.csv
+est illisible ou s'arrête avant la prochaine séance (la dernière séance d'une année dont la suivante n'est pas relevée).
 """
 import csv, hashlib, lzma, os, shutil, subprocess, sys, tempfile
 
@@ -40,6 +41,32 @@ if _vu != NUMERO_GIT_DU_MAITRE_D_AVANT:
     sys.exit(2)
 VERSER = "programmes/TENIR_L_HISTORIQUE.py"
 resultats = []
+
+# LA SÉANCE FUTURE DE E8 ET S6 EST LA PROCHAINE SÉANCE DU CALENDRIER OFFICIEL (24-12-2026, RN-11 de Cowork, A-1648).
+# Ni le lendemain (25-09-2026 : un vendredi, il tombe un samedi), ni le prochain jour de semaine (24-12-2026 : c'est le
+# 25-12, fermé) : le versement refuse ces jours pour une autre raison que la date future, et S6 rougit à tort.
+# Au-delà du calendrier relevé, personne ne sait quel jour est une séance : code 2 avant toute épreuve (R-734).
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+sys.path.insert(0, os.path.join(RACINE, "programmes"))
+import CALENDRIER_DE_LA_BOURSE as K
+
+
+def prochaine_seance(jour, cal):
+    """Le premier jour de bourse strictement après `jour` ; lève K.HorsCalendrier au-delà du calendrier `cal`."""
+    jour += timedelta(days=1)
+    while not K.est_jour_de_bourse(jour, cal):
+        jour += timedelta(days=1)
+    return jour
+
+
+try:
+    CALENDRIER = K.lire(RACINE)
+    demain = prochaine_seance(datetime.now(ZoneInfo("Europe/Paris")).date(), CALENDRIER).isoformat()
+except (OSError, ValueError) as _e:   # HorsCalendrier est une ValueError
+    print(f"IMPOSSIBLE — la prochaine séance ne se lit pas dans {K.FICHIER} : {_e}. Si le calendrier s'arrête trop tôt, "
+          "relever l'année suivante sur la page officielle d'Euronext (BACKLOG A-513, A-639). Rien n'a été éprouvé.")
+    sys.exit(2)
 
 
 COPIES = []
@@ -187,24 +214,10 @@ for decalage, attendu in (("48.995", 0), ("49.00", 1)):
 
 # E7 — UNE SOURCE INVENTÉE, puis E8 — UNE SÉANCE DU LENDEMAIN : la cassure de Cowork
 # du 24-09-2026, `ACCOR,2026-09-25,50,51,49,50.5,1000,n_importe_quoi`, rejouée.
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
-# LA SÉANCE FUTURE EST LE PROCHAIN JOUR DE SEMAINE, jamais le simple lendemain (cassure
-# de Cowork, 25-09-2026 00h05) : un vendredi, le lendemain est un samedi, refusé comme
-# samedi avant le test de la date future — S6 rougissait à tort et E8 restait verte
-# pour une autre raison.
-def prochain_jour_de_semaine(jour):
-    jour += timedelta(days=1)
-    while jour.weekday() >= 5:
-        jour += timedelta(days=1)
-    return jour
-
-
-demain = prochain_jour_de_semaine(datetime.now(ZoneInfo("Europe/Paris"))).strftime("%Y-%m-%d")
 # E9 et E10 — la cassure suivante de Cowork, même soir : une date impossible entrait,
 # une date mal écrite était refusée pour un motif faux.
 for nom, ligne in (("E7 source inventée", "ACCOR,2026-07-14,1,1,1,1,1,n_importe_quoi\n"),
-                   ("E8 séance future, prochain jour de semaine", f"ACCOR,{demain},50,51,49,50.5,1000,euronext\n"),
+                   ("E8 séance future, prochaine séance du calendrier", f"ACCOR,{demain},50,51,49,50.5,1000,euronext\n"),
                    ("E9 date impossible 2026-02-30", "ACCOR,2026-02-30,50,51,49,50.5,1000,abc\n"),
                    ("E10 date mal écrite 2026-7-31", "ACCOR,2026-7-31,50,51,49,50.5,1000,abc\n")):
     d = copie()
@@ -259,7 +272,7 @@ open(p, "w", encoding="utf-8").write("valeur,date,open,high,low,close,volume,sou
 lancer(d, VERSER, ".", "--increment", "temoins/INCREMENT_FAUTIF.csv")
 epreuve("S5 refus de source retiré : lignes « n_importe_quoi » au maître (doit être 1)", 1, sources(d).get("n_importe_quoi"))
 
-# S6 — le refus des dates futures retiré : la séance du prochain jour de semaine repasse, le soir.
+# S6 — le refus des dates futures retiré : la prochaine séance repasse, le soir.
 d = copie()
 remplacer(d, VERSER, '    elif date > aujourd_hui:\n', "    elif False:\n")
 c, _, _ = verser_le_soir(d, f"ACCOR,{demain},48.5,48.99,48.03,48.03,487319")
@@ -422,8 +435,21 @@ remplacer(d, VERSER, "    if inconnus or sys.argv.count(\"--increment\") > 1:\n"
 c, _ = lancer(d, VERSER, ".", "--increment=x.csv")
 epreuve("S23 options non vérifiées : --increment=x.csv passe (code 0)", 0, c)
 
+# E47 — LA PROCHAINE SÉANCE, À DATES FIXÉES, sur le vrai calendrier ; S25 — les jours fermés retirés du calendrier, le
+# 24-12-2026 rend de nouveau le 25-12 (le défaut RN-11).
+for _quand, _du, _attendu in (("veille de Noël", "2026-12-24", "2026-12-28"), ("jour de Noël", "2026-12-25", "2026-12-28"),
+                              ("un vendredi", "2026-12-18", "2026-12-21"), ("jeudi saint", "2026-04-02", "2026-04-07")):
+    epreuve(f"E47 prochaine séance après le {_du}, {_quand}", _attendu,
+            prochaine_seance(date.fromisoformat(_du), CALENDRIER).isoformat())
+try:
+    _vu = prochaine_seance(CALENDRIER["jusqu_au"], CALENDRIER).isoformat()
+except K.HorsCalendrier:
+    _vu = "HorsCalendrier"
+epreuve(f"E47b après le {CALENDRIER['jusqu_au']}, dernier jour du calendrier", "HorsCalendrier", _vu)
+epreuve("S25 jours fermés retirés : la veille de Noël rend le 25-12, fermé", "2026-12-25",
+        prochaine_seance(date(2026, 12, 24), dict(CALENDRIER, fermes=set())).isoformat())
+
 # E23 — LA SÉANCE DU JOUR AVANT LA CLÔTURE, jugée à 09 h puis à 19 h (appel direct).
-sys.path.insert(0, os.path.join(RACINE, "programmes"))
 import TENIR_L_HISTORIQUE as _T
 _auj = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d")
 _jour = datetime.now(ZoneInfo("Europe/Paris")).weekday()
