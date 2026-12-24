@@ -2826,7 +2826,12 @@ def main():
                     # la taxe payée sous un barème : achats non revendus le jour même (BOFiP, BOI-TCA-FIN-10-10, § 60)
                     taxe_de = lambda bar: sum(
                         mod_pos.cout_d_un_ordre(o["valeur"], o["date_entree"], "achat", 100000.0, bar)["taxe"]
-                        for o in ops_r if o["date_entree"] != o["date_sortie"])
+                        for o in ops_r if o["date_entree"] != o["date_sortie"]) + sum(
+                        # l'impôt de bourse d'avant 2008 (A-1645) : dû sur l'achat ET sur la vente, même le même jour
+                        mod_pos.cout_d_un_ordre(o["valeur"], d, s, m, bar)["impot_de_bourse"]
+                        for o in ops_r for d, s, m in (
+                            (o["date_entree"], "achat", 100000.0),
+                            (o["date_sortie"], "vente", 100000.0 * o["px"] / o["pe"])))
                     # le gain sous le barème du témoin moins le gain sous celui des résultats = ce que les résultats
                     # paient de taxe en plus (négatif si c'est le témoin qui la paie)
                     taxes = taxe_de(b_res) - taxe_de(b_tem)
