@@ -37,8 +37,12 @@ import shutil
 import sys
 import tempfile
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "programmes"))
+from CONTRATS_DES_FICHIERS import REGISTRE_DES_STRATEGIES  # noqa: E402  le registre se nomme au contrat (R-708)
+sys.path.pop(0)
+
 A_COPIER = ("programmes", "tests/EPREUVE_UNE_STATION_PAR_FICHE_Mer_04-11-2026.py", "gouvernance/REGISTRE_REGLES.md",
-            "donnees/cac40_strategies.csv", "donnees/CATALOGUE_DES_IDEES.csv",
+            REGISTRE_DES_STRATEGIES, "donnees/CATALOGUE_DES_IDEES.csv",
             "etudes/IDEES_VIDEOS_INSTAGRAM/idees_videos.csv")
 
 

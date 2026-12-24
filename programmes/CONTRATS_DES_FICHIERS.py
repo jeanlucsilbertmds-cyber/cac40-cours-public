@@ -517,6 +517,11 @@ TRADE = [
 # financières (« ttf »), forfait historique, frais de gestion d'un fonds coté. Taux en
 # FRACTION (0,0015 vaut 0,15 %), montants et seuils en euros, dates AAAA-MM-JJ, case
 # vide = sans objet (A-548). La première ligne du fichier est un commentaire « # … ».
+# LA NATURE « impot_de_bourse » (A-1645, 24-12-2026) : l'impôt sur les opérations de bourse, perçu jusqu'au 31-12-2007 à
+# l'achat ET à la vente. Pour elle SEULE, `taux_fraction` ET `montant_eur` sont remplis et s'ajoutent : impôt = taux ×
+# valeur de l'ordre + montant (négatif pour l'abattement), une ligne par tranche (`valeur_ordre_min_eur` à
+# `valeur_ordre_max_eur`). Raison : abattement et plafond tiennent ainsi dans les colonnes d'origine ; en ajouter aurait
+# réécrit toutes les lignes existantes.
 BAREME_FRAIS = [
     "nom_bareme", "instrument", "nature", "sens", "taux_fraction", "montant_eur",
     "valeur_ordre_min_eur", "valeur_ordre_max_eur", "debut", "fin", "source",

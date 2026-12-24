@@ -446,7 +446,8 @@ def n12_vrai_code(b):
     manquants = [x for x in entiers if not any(x in f for f in par["donnees"])]
     codes = {"programmes/" + x for x in ("COURBE_DES_CALCULS.py", "JUGE_DES_STRATEGIES.py", CONTRAT,
                                          "MODULE_SIGNAL_FORCE_RELATIVE.py")}
-    lues = {"donnees/cours_maitre.csv", "donnees/cac40_strategies.csv", "donnees/DECLARATIONS_DATEES.csv",
+    from CONTRATS_DES_FICHIERS import REGISTRE_DES_STRATEGIES   # le registre se nomme au contrat (R-708)
+    lues = {"donnees/cours_maitre.csv", REGISTRE_DES_STRATEGIES, "donnees/DECLARATIONS_DATEES.csv",
             "gouvernance/REGISTRE_REGLES.md"}
     bannis = {"programmes/INSTALLER.py", "programmes/CERTIFIER_LA_VERSION.py", "donnees/historique_mesures.csv",
               "donnees/signaux_du_jour.json"} | lues
