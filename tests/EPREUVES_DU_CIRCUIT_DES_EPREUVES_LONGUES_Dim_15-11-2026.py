@@ -886,7 +886,7 @@ def tour(racine, source_git=None, fragment_p3=None):
             matrice4 = '[{"code":"Mini"},{"code":"Ok"}]'
             env = dict(GIT_ENV, PATH=outils + os.pathsep + os.environ["PATH"], RUNNER_TEMP=rt, GITHUB_WORKSPACE=espace4,
                        GITHUB_RUN_ID="77", FAUX_UNSHARE_JOURNAL=journal,
-                       **resoudre(env_j, {"matrix.code": "Mini", "runner.temp": rt,
+                       **resoudre(env_j, {"matrix.code": "Mini", "runner.temp": rt, "inputs.nom": "",
                                           "needs.preparer.outputs.matrice": matrice4,
                                           "needs.preparer.outputs.sha": "a" * 40,
                                           "steps.depart.outputs.t": "1700000000"}))
