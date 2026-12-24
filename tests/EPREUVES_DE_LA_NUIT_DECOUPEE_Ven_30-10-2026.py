@@ -20,7 +20,7 @@
   1 à K, sans arrêt au premier échec (fail-fast: false), qui lance « --tranche ${{ matrix.tranche }}/K » ; le job
   « reunir » dépend de lui, tourne « always() » et lance « --reunir K », le même K · N3 chaque job a une limite
   (« timeout-minutes », 360 si absente, la valeur de GitHub) d'au plus 360 minutes · N4 la répartition faite par le
-  certificateur (`repartir`, durées de `durees_relevees`) place chaque lancement dans exactement une tranche, et
+  certificateur (`repartir`, durées de `durees_relevees`) place chaque lancement dans exactement une tranche (ou au week-end), et
   chaque fichier tests/*.py qu'aucun autre fichier de tests/ n'importe y figure (relevé ici par une autre rédaction
   que celle du certificateur) · N5 la charge prévue de chaque tranche ne dépasse pas le TIERS de sa limite · N6 le
   lancement d'une épreuve déclarée « series_hors_de_la_nuit » et sa vérification sont dans la même tranche.
@@ -226,6 +226,8 @@ SABOTAGES = {
                                              '        shutil.rmtree(jetable, ignore_errors=True)\n')],
     "Sz13_ecriture_par_argument_acceptee": [(CERTIF, '    par_argument = modifiantes | {f for f in dir(operator) if f.startswith(("set", "del", "__set", "__del"))}\n',
                                              "    par_argument = set()\n")],
+    # 23-12-2026 : plus rien ne va au week-end → la nuit repasse au-dessus du tiers, N5 doit le dire
+    "Sz14_rien_au_week_end": [(CERTIF, "SEUIL_DU_WEEK_END = 2400 ", "SEUIL_DU_WEEK_END = 999999 ")],
     "Sz8_delai_non_herite": [(CERTIF, "                delais.setdefault(cle_de(chemin, [\"--saboter\", f\"{ARGUMENT_DU_MORCEAU}{i}/{n}\"]), delais[entier])\n",
                               "                pass\n")],
 }
@@ -248,7 +250,8 @@ ATTENDU = {"Sm_six_tranches_comme_avant": "N5 ", "Sn_sortie_rouge_coupee_a_trois
            "Sz8_delai_non_herite": "N14 ", "Sz9_coupure_sans_le_groupe": "N11 coupure",
            "Sz10_tmpdir_non_pose": "N11 coupure", "Sz11_killpg_sans_garde": "N11 groupe déjà vide",
            "Sz12_effacement_seulement_si_coupee": "N11 fin normale",
-           "Sz13_ecriture_par_argument_acceptee": "N14 sabotages_declares"}
+           "Sz13_ecriture_par_argument_acceptee": "N14 sabotages_declares",
+           "Sz14_rien_au_week_end": "N5 tranche"}
 
 # Le petit dépôt d'essai : un programme à trois fonctions, une épreuve par fonction (chacune exécute sa fonction par un
 # sous-processus, comme les vraies épreuves exécutent leurs programmes).
@@ -503,14 +506,17 @@ def n10(C, faux):
     try:
         os.makedirs(os.path.join(rac, "programmes"))
         os.makedirs(os.path.join(rac, C.JOURNAUX))
-        os.makedirs(os.path.dirname(os.path.join(rac, C.REFERENCE)), exist_ok=True)
-        open(os.path.join(rac, C.REFERENCE), "w", encoding="utf-8").write("{}")
+        # `main` lit la table (R, 23-12-2026) et `copies_declarees` le texte de chaque fichier lancé : sans eux, il rendait 2
+        # avant de jouer et N10 était rouge (A-1628)
+        for f, texte in ((C.LANCEMENT, "{}"), ("t.py", ""), (C.REFERENCE, "{}")):
+            os.makedirs(os.path.dirname(os.path.join(rac, f)), exist_ok=True)
+            open(os.path.join(rac, f), "w", encoding="utf-8").write(texte)
         open(os.path.join(rac, C.JOURNAUX, "circuit_111_1_certifier.log"), "w", encoding="utf-8").write(
             C.ligne_du_journal("t.py", [], 0, 700) + "\n")
         if C.durees_relevees(rac, "999") != {"t.py": 700}:
             faux.append(f"N10 étalonnage : le journal témoin rend {C.durees_relevees(rac, '999')}, attendu {{'t.py': 700}}")
             return
-        C.copier = lambda racine, dossier: dossier
+        C.copier = lambda racine, dossier: racine
         C.armer_la_mesure = lambda dossier: ("py", None, None)
         C.calibrer_la_mesure = lambda dossier, py: (True, "")
         C.lister_les_epreuves = lambda copie: ([["t.py", "", []]], [])
@@ -956,13 +962,18 @@ def tour(depot):
     C = charger(os.path.join(depot, CERTIF))
     lancements, _ = C.lister_les_epreuves(depot)
     delais, series = C.options_de_lancement(depot)
-    parts, charges = C.repartir(lancements, C.durees_relevees(depot), delais, k)
-    vus = [json.dumps(l) for p in parts for l in p]
+    # DEPUIS LE 23-12-2026 la nuit joue tout SAUF R, les épreuves du week-end (`codes_du_week_end`) : N4 exige que chaque
+    # lancement soit dans une tranche ou dans R, jamais les deux ; N5 mesure ce que la nuit joue
+    durees = C.durees_relevees(depot)
+    week_end = C.codes_du_week_end(lancements, durees, json.load(open(os.path.join(depot, C.LANCEMENT), encoding="utf-8")))
+    parts, charges = C.repartir([l for l in lancements if C.cle_de(l[0], l[2]) not in week_end], durees, delais, k)
+    print(f"N5 mesuré : {len(lancements)} lancements, {len(week_end)} au week-end, au plus {max(charges)} s par tranche")
+    vus = [json.dumps(l) for p in parts for l in p] + [json.dumps(l) for l in lancements if C.cle_de(l[0], l[2]) in week_end]
     for l in lancements:
         n = vus.count(json.dumps(l))
         if n != 1:
             faux.append(f"N4 {C.cle_de(l[0], l[2])} : dans {n} tranche(s), attendu 1")
-    places = {l[0] for p in parts for l in p}
+    places = {l[0] for p in parts for l in p} | {l[0] for l in lancements if C.cle_de(l[0], l[2]) in week_end}
     for e in sorted(tests_lances(depot) - places):
         faux.append(f"N4 épreuve de tests/ dans aucune tranche : {e}")
     limite = t.get("timeout-minutes", LIMITE_DE_GITHUB)

@@ -28,7 +28,7 @@
 # INTERDITS ICI : les programmes d'INTERDITS de tests/outils/jouer_une_part.py — retirés de la copie jouée ; une épreuve
 # qui les nomme est refusée par le joueur.
 name: Epreuves longues d'un tenant
-run-name: "Epreuves longues d'un tenant${{ inputs.premiere_place && format(' places {0}+{1}', inputs.premiere_place, inputs.nombre_de_places) || '' }}"
+run-name: "Epreuves longues d'un tenant${{ inputs.nom && format(' {0}', inputs.nom) || '' }}${{ inputs.premiere_place && format(' places {0}+{1}', inputs.premiere_place, inputs.nombre_de_places) || '' }}"
 on:
   workflow_dispatch:
     inputs:
@@ -46,6 +46,11 @@ on:
         description: "Codes des epreuves a jouer, separes par des virgules, ou toutes (table epreuves_longues de tests/LANCEMENT_DES_EPREUVES.json)"
         required: true
         type: string
+      nom:
+        description: "Nom du passage (R<annee>S<semaine> : la demande du week-end, 23-12-2026) ; vide sinon"
+        required: false
+        type: string
+        default: ""
       premiere_place:
         description: "Premiere place du reservoir, de 1 a 18 (choisie par le relais ; toute autre valeur : 1)"
         required: false
@@ -319,10 +324,12 @@ jobs:
           MATRICE: ${{ needs.preparer.outputs.matrice }}
           DEPART_DU_JOB: ${{ steps.depart.outputs.t }}
           POINTE_JOUEE: ${{ needs.preparer.outputs.sha }}
+          NOM: ${{ inputs.nom }}
         run: |
           [[ "$CODE" =~ ^[A-Za-z][A-Za-z0-9]{0,19}$ ]] || { echo "::error::code d epreuve refuse"; exit 1; }
           mkdir -p "$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE"
           printf '%s\n' "$MATRICE" > "$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE/DEMANDE.json"
+          [ -z "$NOM" ] || printf '%s\n' "$NOM" > "$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE/NOM.txt"
           unshare -rn python3 -B -u tests/outils/jouer_une_epreuve_longue.py "$RUNNER_TEMP/depot" "$CODE" \
             --sortie="$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE"
       - name: Deposer au depot prive
