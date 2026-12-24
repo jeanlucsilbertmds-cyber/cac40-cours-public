@@ -32,9 +32,11 @@
   (rapports/TABLEAU_FONCTIONS_DES_TACHES_Mer_30-09-2026.md, lignes 10.10 et 10.12), en
   commençant par la séance manquante et les jours fériés. Règle : avant d'arrêter ce qui
   tourne, reprendre chacune de ses fonctions (R-758).
-⑨ CE QUI CLOCHE — Le calendrier ne couvre que 2026 : au-delà du 31-12-2026, toute question
+⑨ CE QUI CLOCHE — Le calendrier s'arrête à sa ligne COUVERT_JUSQU_AU : au-delà, toute question
   lève une erreur « hors du calendrier ». C'est voulu (mieux vaut une alerte qu'un faux
-  « jour de bourse ») ; le relevé de 2027 sur la page officielle d'Euronext reste à faire.
+  « jour de bourse ») ; l'année suivante se relève à la main, chaque année, sur la page
+  officielle d'Euronext. L'année 2027 a été ajoutée le 24-12-2026, lue par un outil qui résume
+  la page, pas à l'octet. Aucune heure de clôture de demi-séance n'est écrite au fichier.
   Une fermeture exceptionnelle non annoncée (panne de la place) n'y figure jamais.
   L'indice n'est relevé par aucun programme du soir : il s'arrête au 02-10-2026 (relevé le
   10-10-2026) ; les séances d'après ne sont que PRÉVUES. La relecture hebdomadaire de la

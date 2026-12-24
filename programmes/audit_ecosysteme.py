@@ -4127,6 +4127,39 @@ def _maillon_du_public_et_de_main(projet, public, borne=VERIFICATION_DU_PUBLIC_B
 
 _maillon_du_public_et_de_main(PROJ, os.environ.get("GARDE_CODE", ""))
 
+
+def _maillon_du_week_end():
+    """Le maillon 21 du radar : les épreuves que la nuit ne joue plus ont-elles été jouées et vertes le dernier week-end ?
+
+    ① RÔLE — Nommer chaque code de R absent ou rouge au passage de la semaine.
+    ② CONTEXTE D'APPEL — Une fois, après le
+    maillon 20.
+    ③ ENTRÉE — `PROJ`.
+    ④ CONDITIONS D'ENTRÉE — `check` et `chemin_du_code` existent.
+    ⑤ SORTIE — Rien ; un constat :
+    ✅, ❌, ou ⚠️ « pas encore dû ».
+      [rend: rien]
+    ⑥ TRAITEMENT — JUGER_LE_WEEK_END.juger, la seule définition (R-708).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A1, Jean-Luc, 23-12-2026 à 14h09 : alerte si ce passage n'a pas eu lieu ou a échoué.
+    ⑨ CE QUI CLOCHE — Un défaut qui touche R peut attendre environ une semaine.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est dite (R-734).
+      [sort: non]
+    """
+    import importlib.util as _u
+    try:
+        _sp = _u.spec_from_file_location("week_end_radar", chemin_du_code("JUGER_LE_WEEK_END.py"))
+        _W = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_W)
+        bon, texte = _W.juger(PROJ, datetime.now(ZoneInfo("Europe/Paris")).date())
+    except Exception as e:   # noqa: BLE001
+        bon, texte = False, "CONTRÔLE IMPOSSIBLE (R-734) — épreuves du week-end : %s : %s" % (type(e).__name__, e)
+    check("21-Épreuves du week-end", bon is True, texte, texte, critique=bon is False)
+
+
+_maillon_du_week_end()
+
 # ═══ MÉTA-VÉRIFICATION — angles morts du radar ═══
 # Liste les fichiers du projet qu'AUCUNE vérification ci-dessus ne surveille.
 # Le motif du registre des stratégies n'est plus écrit ici (n°83, 05-11-2026 : son nom vit au contrat) ; « cac40_ »,
