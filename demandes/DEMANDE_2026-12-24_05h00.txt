@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=CarnetResultats,ChaineC5,ChronoEssai,CircuitSeries,Comptabilites,CopieBoucles,Enchainer,EnvoiEpreuves,EssaisRessemblance,EtatTravaux,ExamenFinal,FicheComplete,File,GardeFou,HarnaisTriVide,J1prepAuto,JeuRadar,Lanceur,LargeurCircuits,MessageDuSoir,NomsContrat,PortesPremierVerdict,ProprietesBout,ProprietesChaine,ProprietesSuite,PublicationAuto,Relais,SoirDecide,TroisElements
+pointe=e5e7462e392dfd3c9a605211f1110570eb34c514
