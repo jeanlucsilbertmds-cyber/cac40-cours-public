@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ContratSabot,CircuitLecteur,PlaceboT8,PlaceboT3,MotifDecaleT8,Moulinette,LectureFiche,ProuverLesLignes,TriNomInstable,EssaisRessemblance,HarnaisTriVide,ProprietesBout
+pointe=5f9a10d5771039188cdd2687db24f90407465b3a
