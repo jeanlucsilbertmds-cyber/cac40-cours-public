@@ -105,9 +105,6 @@ RENOUVELER_S = 300   # secondes entre deux prolongations de la réservation (bai
 PAS_S = 2   # secondes entre deux lectures de l'état du lanceur
 SILENCE_DU_DEPART = 15   # minutes après l'envoi : GitHub n'a peut-être pas encore créé le passage (⑨ de T.passages_vivants)
 NOM = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
-# Le préfixe des fichiers de la fiche complète (A-787) au carnet. À LIRE AU CONTRAT (C.PREFIXE_DE_LA_FICHE) dès que
-# travail-fiche-complete est réunie à cette branche ; d'ici là, recopié.
-FICHE = getattr(L.C, "PREFIXE_DE_LA_FICHE", "FICHE_")
 
 
 class PasLaMain(BaseException):
@@ -742,16 +739,18 @@ def avec_fiche(depot, haut):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : l'ensemble de leurs identifiants
       [rend: 1]
-    ⑥ TRAITEMENT — Les dossiers du carnet qui portent un fichier nommé FICHE…
+    ⑥ TRAITEMENT — Les dossiers du carnet qui portent un fichier nommé FICHE…, sauf la déclaration « fiche impossible »
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Constatée par ses fichiers : un mot dans le code y suffisait avant
+    ⑧ POURQUOI — Constatée par ses fichiers : un mot dans le code y suffisait avant ; superviseur du 24-12-2026, D1 : une fiche
+      déclarée impossible passait pour une fiche complète
     ⑨ CE QUI CLOCHE — Le contenu de la fiche n'est pas lu
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend, ou lève
       [sort: non]
     """
     noms = K.git(depot, "ls-tree", "-r", "--name-only", haut).decode().splitlines()
-    return {n.split("/")[0] for n in noms if n.count("/") == 1 and n.split("/")[1].startswith(FICHE)}
+    return {n.split("/")[0] for n in noms if n.count("/") == 1 and n.split("/")[1].startswith(L.C.PREFIXE_DE_LA_FICHE)
+            and n.split("/")[1] != L.C.FICHE_DECLAREE_IMPOSSIBLE}
 
 
 def extraire(depot, commit, dossier, *chemins):

@@ -192,13 +192,13 @@ class Monde:
 
     def au_carnet(self, *sids, fiche=True, commit=None):
         """Refait le carnet : une ligne et un dossier par stratégie. [rend: rien] ①–⑪ : `fiche` : le dossier porte la fiche
-        complète ; `commit` : le code du lancement (le départ, par défaut). [sort: non]"""
+        complète, ou le fichier de ce nom ; `commit` : le code du lancement (le départ, par défaut). [sort: non]"""
         C, ref = self.S.L.C, "refs/heads/" + self.S.L.C.BRANCHE_DU_CARNET
         lignes = [dict(dict.fromkeys(C.CARNET_DES_RESULTATS, ""), id_lancement=s, strategie=s, essai="E01",
                        resultat=C.CARNET_VERSIONS_JOUEES, commit_du_code=commit or self.depart) for s in sids]
         objet = git(self.distant, "hash-object", "-w", "--stdin",
                     entree=self.S.K.ecrire_table(lignes, C.CARNET_DES_RESULTATS).decode())
-        dossier = git(self.distant, "mktree", entree="100644 blob %s\t%s\n" % (objet, "FICHE_X.csv" if fiche else "TRI.csv"))
+        dossier = git(self.distant, "mktree", entree="100644 blob %s\t%s\n" % (objet, {True: "FICHE_X.csv", False: "TRI.csv"}.get(fiche, fiche)))
         arbre = git(self.distant, "mktree", entree="100644 blob %s\t%s\n" % (objet, C.INDEX_DU_CARNET) + "".join(
             "040000 tree %s\t%s\n" % (dossier, s) for s in sids))
         git(self.distant, "update-ref", ref, git(self.distant, "commit-tree", arbre, "-p", ref, "-m", "carnet"))
@@ -520,8 +520,8 @@ def c6(M):
 
 def c7(M):
     """Une NOUVELLE ne part que si une fiche complète a déjà été rangée au carnet par une version ancêtre ; un mot dans le code n'y
-    suffit pas ; jugée sans SA fiche, elle n'a pas de verdict ; un rejeu l'a, « FICHE ABSENTE ». [rend: rien] ①–⑪ : cas. [sort: non]"""
-    for fiche, commit, attendu in ((True, None, 1), (False, None, 0), (True, "f" * 40, 0)):
+    suffit pas, une fiche déclarée impossible non plus ; jugée sans SA fiche, elle n'a pas de verdict ; un rejeu l'a, « FICHE ABSENTE ». [rend: rien] ①–⑪ : cas. [sort: non]"""
+    for fiche, commit, attendu in ((True, None, 1), (False, None, 0), (True, "f" * 40, 0), ("FICHE_IMPOSSIBLE.txt", None, 0)):
         m = M()
         m.au_carnet(B, fiche=fiche, commit=commit)
         m.changer("programmes/LANCER_UNE_STRATEGIE.py", lambda x: x + "# FAIRE_LA_FICHE_COMPLETE FICHE_\n")
@@ -1076,6 +1076,7 @@ SABOTAGES = {
     "S76 message sur plusieurs lignes": ('" ".join(a_envoyer.split())] if a_envoyer else []), 4 if a_envoyer else code', 'a_envoyer] if a_envoyer else []), 4 if a_envoyer else code', "C8"),
     "S78 --etat sans la ligne à envoyer": ("if a_envoyer else []), 4 if a_envoyer else 0", "if False else []), 4 if a_envoyer else 0", "C20"),
     "S77 alerte d'arrêt sans ce qu'il y a à répondre": ('" ".join([tete] + reponses[:1])', "tete", "C5"),
+    "S79 fiche déclarée impossible prise pour une fiche": ('\n            and n.split("/")[1] != L.C.FICHE_DECLAREE_IMPOSSIBLE', "", "C7"),
     "S51 attente trop longue tue": ('longue = minutes > float(reglages["alerte_min"])', "longue = False", "C16"),
     "S52 résultat écrit sans vérifier": ('["appel"] == appel if appel', '["appel"] if appel', "C17"),
     "S53 aucune opération prise pour une panne": ('vide = rangee and rangee["resultat"]', 'vide = False and rangee["resultat"]', "C18"),

@@ -1465,6 +1465,9 @@ CARNET_SANS_PASSAGE = "AUCUN (joué hors de GitHub)"
 # ces colonnes, une ligne par version montrée et par comptabilité ; à côté, le même contenu en texte court, « .txt ».
 # RANGÉE au carnet dans le dossier du lancement. TOUT y vient des années de réglage (70 %), rien des années d'examen.
 PREFIXE_DE_LA_FICHE = "FICHE_"
+# Au carnet, la DÉCLARATION qu'un lancement n'aura jamais sa fiche : elle fait taire le rappel, elle n'est PAS une fiche. Écrite
+# par TENIR_LE_CARNET_DES_RESULTATS.py (--fiche-impossible), écartée par ENCHAINER_LES_STRATEGIES.py (`avec_fiche`).
+FICHE_DECLAREE_IMPOSSIBLE = PREFIXE_DE_LA_FICHE + "IMPOSSIBLE.txt"
 # Le nombre de jours de bourse pour atteindre l'objectif : la médiane, parmi les opérations qui l'atteignent.
 jours_pour_atteindre_l_objectif = "jours_pour_atteindre_l_objectif"
 PREFIXE_D_UNE_FICHE_DEMANDEE = "DEMANDE_"   # une fiche demandée à la main n'a jamais le nom de la fiche officielle
@@ -2705,7 +2708,9 @@ ETAPES_DE_LA_GRILLE = ("PRINCIPE", "1", "2", "3", "4", "5", "6", "VERDICT", "AFF
 # ÉCRIT par programmes/TENIR_LE_CATALOGUE_DES_IDEES.py seulement (ajout en fin de fichier, jamais de réécriture d'une
 # ligne ; deux exceptions : `reclasser`, qui change la seule case `categorie` d'une ligne et garde l'ancienne dans ses
 # références, « RECLASSEMENT:<date> — avant : <ancienne> — <raison> » ; et, le 23-12-2026, la colonne `categorie` ajoutée aux 179 lignes d'alors par
-# etudes/CATALOGUE_DES_IDEES_L8_Dim_20-12-2026/VERSER_LES_CATEGORIES_ET_LES_IDEES.py) ; LU par le même
+# etudes/CATALOGUE_DES_IDEES_L8_Dim_20-12-2026/VERSER_LES_CATEGORIES_ET_LES_IDEES.py, avec, sur ces lignes, 37 cases
+# `references` et 2 cases `donnees` changées ; puis 8 catégories et 2 références changées sans trace, avant que `reclasser`
+# existe : commits c7a9814ff et be4200d98) ; LU par le même
 # programme (contrôles de n°24, liste par catégorie, relevé par station). Séparateur « ; », UTF-8.
 # L'ÉTAT N'EST PAS UNE COLONNE : il se DÉDUIT à chaque lecture (R-728 : ce qui se calcule ne s'écrit jamais à la main ;
 # plan V3, lot L8 : « aucune colonne station ou depuis de plus ») — ① / ①bis des cases `donnees` et `moment_d_achat`

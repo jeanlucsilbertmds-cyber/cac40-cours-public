@@ -1332,7 +1332,7 @@ def main(argv):
             print("CARNET : %d lancement(s), %d version(s)" % (len(index), sum(int(l["versions"]) for l in index)))
             return 0
         if choisi == ["--fiche-impossible"]:
-            nom = C.PREFIXE_DE_LA_FICHE + "IMPOSSIBLE.txt"
+            nom = C.FICHE_DECLAREE_IMPOSSIBLE
             haut = sommet(depot)
             if any(f.startswith("%s/%s" % (pos[1], C.PREFIXE_DE_LA_FICHE)) and not f.endswith(nom) for f in git(
                     depot, "ls-tree", "-r", "--name-only", haut).decode().splitlines()):
