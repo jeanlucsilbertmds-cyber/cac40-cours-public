@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ProprietesChaine
+pointe=e5e7462e392dfd3c9a605211f1110570eb34c514
