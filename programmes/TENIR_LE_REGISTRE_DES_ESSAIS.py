@@ -76,6 +76,7 @@ import json
 import os
 import re
 import secrets
+import signal
 import subprocess
 import sys
 from datetime import datetime
@@ -117,6 +118,8 @@ CALIBRAGE_REGARD = ("oui", "non")
 # LE DOMAINE D'UN RÉGLAGE ENTIER (`_reglage`) : un entier ≥ 1, écrit en chiffres. `poussees_des_regards` (combien de fois
 # une inscription tente sa poussée avant de lever) en est un ; sa valeur vit dans REGLAGES, jamais ici.
 ENTIER_POSITIF = "entier ≥ 1"
+# Le code que `lancer_git` rend quand le délai demandé est dépassé (celui de la commande « timeout »).
+CODE_DU_DELAI = 124
 # LE DOMAINE D'UN RÉGLAGE ADRESSE : un texte non vide. `depot_des_regards` (l'adresse du dépôt commun, où seul s'inscrit
 # le regard) en est un ; sa valeur vit dans REGLAGES.
 ADRESSE = "adresse non vide"
@@ -280,6 +283,7 @@ def _depot_commun(racine):
     norme = lambda u: ((u.split("://", 1)[1] if "://" in u else u if u.startswith("/") else u.replace(":", "/", 1))
                        .split("@", 1)[-1].rstrip("/").removesuffix(".git").casefold())
     if code != 0 or norme(lu) != norme(ligne["valeur"]):
+        lu = re.sub(r"//[^/@]*@", "//", lu)   # une adresse peut porter un jeton : il ne sort jamais dans un message
         return False, ("le dépôt distant « %s » de cette racine n'est pas le dépôt commun « %s » (%s) : une copie "
                        "n'inscrit ni ne lit les regards" % (lu, ligne["valeur"], REGLAGES))
     return True, ""
@@ -767,25 +771,38 @@ def environnement_sans_lieu():
     return {k: v for k, v in os.environ.items() if k not in lieux}
 
 
-def lancer_git(racine, args, entree=None):
+def lancer_git(racine, args, entree=None, delai=None):
     """LE lanceur git du système du regard : git dans `racine`, environnement purgé de ses variables de lieu.
 
     ① RÔLE — Une seule façon d'appeler git pour le registre des essais, la déclaration (B3), la porte du juge (J) et k
       (`JUGE_DES_STRATEGIES.k_a_la_date`) : il y en avait trois (superviseur J, M5 ; R-708).
     ② CONTEXTE D'APPEL — `git_de` ; `JUGER_UNE_FICHE._head_est_la_branche` ; `JUGE_DES_STRATEGIES.k_a_la_date`.
     ③ ENTRÉE — `racine` : le dossier du dépôt · `args` : la liste des arguments de git · `entree` : des octets pour
-      l'entrée standard, ou None.
+      l'entrée standard, ou None · `delai` : en secondes, ou None (aucun délai : tout le registre des essais).
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — TROIS valeurs : le code de sortie, les octets de la sortie, le texte de l'erreur.
+    ⑤ SORTIE — TROIS valeurs : le code de sortie, les octets de la sortie, le texte de l'erreur. Délai dépassé : le code
+      CODE_DU_DELAI, rien, et une phrase qui le dit.
       [rend: 3]
-    ⑥ TRAITEMENT — `git -C racine <args>`, environnement de `environnement_sans_lieu`, sorties capturées.
-    ⑦ UNITÉ — Des octets.
-    ⑧ POURQUOI — Voir `environnement_sans_lieu`.
-    ⑨ CE QUI CLOCHE — Aucun délai posé.
+    ⑥ TRAITEMENT — `git -C racine <args>`, environnement de `environnement_sans_lieu`, sorties capturées ; sous `delai`,
+      git tourne dans son propre groupe de processus, tué en entier au délai.
+    ⑦ UNITÉ — Des octets ; des secondes.
+    ⑧ POURQUOI — Voir `environnement_sans_lieu`. LE GROUPE ENTIER : git confie le réseau à un processus fils, qui garde les
+      sorties ouvertes ; tuer git seul laisserait attendre ce fils (carnet des résultats, 23-12-2026).
+    ⑨ CE QUI CLOCHE — Sans `delai`, git peut ne jamais revenir. Une poussée coupée au délai a pu réussir : l'appelant relit.
     ⑩ EFFET — Lance git, qui peut écrire (poussée, objets) selon les arguments.
-    ⑪ TERMINAISON — Rend la main ; git peut ne pas revenir (réseau, aucun délai).
+    ⑪ TERMINAISON — Rend la main, au plus tard au délai s'il est donné ; sinon git peut ne pas revenir (réseau).
       [sort: non]
     """
+    if delai is not None:
+        p = subprocess.Popen(["git", "-C", racine] + list(args), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                             stderr=subprocess.PIPE, env=environnement_sans_lieu(), start_new_session=True)
+        try:
+            sortie, erreur = p.communicate(entree, timeout=delai)
+        except subprocess.TimeoutExpired:
+            os.killpg(p.pid, signal.SIGKILL)
+            p.communicate()
+            return CODE_DU_DELAI, b"", "délai de %s s dépassé" % delai
+        return p.returncode, sortie, erreur.decode("utf-8", "replace")
     r = subprocess.run(["git", "-C", racine] + list(args), capture_output=True, input=entree,
                        env=environnement_sans_lieu())
     return r.returncode, r.stdout, r.stderr.decode("utf-8", "replace")

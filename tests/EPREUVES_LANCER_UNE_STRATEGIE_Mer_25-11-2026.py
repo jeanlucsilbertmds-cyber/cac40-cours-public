@@ -295,7 +295,87 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
         fh.write("date,cloture\n")
         for j in range(1, 21):
             fh.write("2024-03-%02d,%d\n" % (j, 100 + j))
+    # LE CARNET (A-768 ③) relève l'empreinte des cours fixés à ⓪ : les 20 ans par défaut, ou le maître. Deux fichiers
+    # FACTICES à leurs noms, lus dans le programme qui les porte ; aucune doublure ne les lit.
+    vingt_ans = _re_garde.search(r'^COURS_DES_VINGT_ANS = "([^"]+)"', open(os.path.join(
+        SOURCE_DES_PROGRAMMES, "PREPARER_LA_MOULINETTE_D_ESSAI.py"), encoding="utf-8").read(), _re_garde.M).group(1)
+    os.makedirs(os.path.join(dossier, "temoins"))
+    for rel in (vingt_ans, "donnees/cours_maitre.csv"):
+        with open(os.path.join(dossier, rel), "w", encoding="utf-8") as fh:
+            fh.write("date,cloture\n2024-03-01,101\n")
+    with open(os.path.join(dossier, "donnees", "REGLAGES_DU_REGISTRE_DES_ESSAIS.csv"), "w", encoding="utf-8") as fh:
+        fh.write(reglages_du_carnet())
     return dossier
+
+
+# LE CARNET DES RÉSULTATS (A-768 ③, 23-12-2026) : le lanceur le lit avant la première tranche et y range les résultats.
+# L'épreuve lui donne un dépôt LOCAL jetable, dont l'adresse ÉCRITE est celle-ci et dont le transport est un dossier
+# (`url.<dossier>.insteadOf`) : la même vérification du « dépôt commun » que pour le vrai dépôt.
+ADRESSE_DU_CARNET = "https://epreuve.invalid/carnet"
+
+
+def poser_le_premier_commit(distant):
+    """Crée la branche du carnet d'un dépôt nu, avec son index vide ; rend le commit. [rend: 1]
+
+    ①–⑪ : ① le carnet « déjà installé » des épreuves · ② `depots`, `carnet_d_epreuve`, `reglages_du_carnet` · ③ `distant` :
+    un dépôt nu · ④ — · ⑤ UNE valeur : 40 caractères, TOUJOURS les mêmes (auteur et date fixes) · ⑥ l'en-tête lu au
+    contrat, commit-tree, update-ref · ⑦ — · ⑧ le lanceur exige que le carnet contienne le commit écrit aux réglages ·
+    ⑨ — · ⑩ écrit dans `distant` · ⑪ rend la main, ou lève. [sort: non]"""
+    env = dict(os.environ, **{"GIT_%s_%s" % (q, c): v for q in ("AUTHOR", "COMMITTER") for c, v in (
+        ("NAME", "epreuve"), ("EMAIL", "epreuve@local"), ("DATE", "2026-12-23T12:00:00+0100"))})
+
+    def g(entree, *args):
+        """git dans `distant`, avec une entrée. [rend: 1] ①–⑪ : outil ; borné ; lève. [sort: non]"""
+        return subprocess.run(["git", "-C", distant] + list(args), input=entree, capture_output=True, text=True,
+                              timeout=120, check=True, env=env).stdout.strip()
+    objet = g(",".join(_contrat_du_registre.CARNET_DES_RESULTATS) + "\n", "hash-object", "-w", "--stdin")
+    arbre = g("100644 blob %s\t%s\n" % (objet, _contrat_du_registre.INDEX_DU_CARNET), "mktree")
+    commit = g("", "commit-tree", arbre, "-m", "carnet de l'épreuve")
+    g("", "update-ref", "refs/heads/" + _contrat_du_registre.BRANCHE_DU_CARNET, commit)
+    return commit
+
+
+def reglages_du_carnet(_garde=[]):
+    """Rend le texte des réglages des épreuves, premier commit du carnet compris. [rend: 1] ①–⑪ : calculé une fois, sur un
+    dépôt nu temporaire ; rend la main. [sort: non]"""
+    if not _garde:
+        with tempfile.TemporaryDirectory() as d:
+            git_local(d, "init", "-q", "--bare")
+            _garde.append("cle,valeur,statut,source\npoussees_des_regards,3,épreuve,épreuve\n"
+                          "depot_des_regards,%s,épreuve,épreuve\n%s,%s,épreuve,épreuve\n" % (
+                              ADRESSE_DU_CARNET, _contrat_du_registre.CLE_DU_PREMIER_COMMIT_DU_CARNET,
+                              poser_le_premier_commit(d)))
+    return _garde[0]
+
+
+def brancher(clone, distant):
+    """Donne au clone l'adresse ADRESSE_DU_CARNET, transportée par le dossier `distant`. [rend: rien]
+
+    ①–⑪ : ① le dépôt commun des épreuves · ② `depots`, `carnet_d_epreuve` · ③ deux chemins · ④ `clone` a un dépôt
+    distant « origin » · ⑤ — · ⑥ deux réglages git · ⑦ — · ⑧ `REGISTRE._depot_commun` compare l'adresse configurée ·
+    ⑨ — · ⑩ écrit la configuration du clone · ⑪ rend la main, ou lève. [sort: non]"""
+    git_local(clone, "remote", "set-url", "origin", ADRESSE_DU_CARNET)
+    git_local(clone, "config", "url.%s.insteadOf" % distant, ADRESSE_DU_CARNET)
+
+
+def carnet_d_epreuve(racine):
+    """Rend le clone jetable qui porte le carnet de cette racine, fabriqué au premier appel. [rend: 1]
+
+    ①–⑪ : ① un carnet par racine, pour qu'un cas ne voie pas les résultats d'un autre · ② `lancer` · ③ `racine` · ④ — ·
+    ⑤ UNE valeur : le chemin · ⑥ dépôt nu, clone, réglages, `brancher` · ⑦ — · ⑧ A-768 ③ · ⑨ — · ⑩ écrit à côté de la
+    racine · ⑪ rend la main, ou lève. [sort: non]"""
+    base = racine.rstrip("/") + "_carnet"
+    clone, distant = os.path.join(base, "clone"), os.path.join(base, "distant.git")
+    if not os.path.isdir(clone):
+        os.makedirs(os.path.join(clone, "donnees"))
+        git_local(base, "init", "-q", "--bare", "-b", "main", distant)
+        poser_le_premier_commit(distant)
+        git_local(clone, "init", "-q", "-b", "main")
+        git_local(clone, "remote", "add", "origin", distant)
+        with open(os.path.join(clone, "donnees", "REGLAGES_DU_REGISTRE_DES_ESSAIS.csv"), "w", encoding="utf-8") as fh:
+            fh.write(reglages_du_carnet())
+        brancher(clone, distant)
+    return clone
 
 
 def lancer(prog, racine, *opts):
@@ -304,6 +384,8 @@ def lancer(prog, racine, *opts):
     ①–⑪ : ① lancer · ② chaque cas · ③ `prog` : chemin du lanceur, `racine`, options · ④ — · ⑤ DEUX valeurs ·
     ⑥ subprocess · ⑦ secondes · ⑧ — · ⑨ — · ⑩ le lanceur écrit sous la racine · ⑪ borné. [sort: non]
     """
+    if os.path.isdir(racine) and not any(o.startswith("--carnet=") for o in opts):
+        opts += ("--carnet=" + carnet_d_epreuve(racine),)
     p = subprocess.run([sys.executable, "-B", prog, racine, SID, ESSAI] + list(opts), capture_output=True, text=True,
                        timeout=120)
     return p.returncode, p.stdout + p.stderr
@@ -845,6 +927,7 @@ def depots(dossier, copie, avant_main=None):
     os.makedirs(dossier)
     distant, clone = os.path.join(dossier, "distant.git"), os.path.join(dossier, "clone")
     git_local(dossier, "init", "-q", "--bare", "-b", "main", distant)
+    poser_le_premier_commit(distant)
     git_local(dossier, "clone", "-q", distant, clone)
     for c in ("user.name", "user.email"):
         git_local(clone, "config", c, "epreuve@local")
@@ -857,6 +940,7 @@ def depots(dossier, copie, avant_main=None):
     git_local(clone, "commit", "-q", "-m", "main de l'épreuve")
     git_local(clone, "push", "-q", "origin", "main")
     git_local(clone, "fetch", "-q", "origin")
+    brancher(clone, distant)
     return clone
 
 
