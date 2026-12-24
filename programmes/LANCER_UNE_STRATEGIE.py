@@ -8,8 +8,8 @@ anciens, où l'on choisit des réglages sans rien juger), puis l'EXAMEN FINAL (�
 programmes/JUGER_UNE_FICHE.py, sur les 30 % jamais vus, UNE fois, mêmes cours) — un seul chemin, toujours le même.
 Le LANCEUR UNIQUE (A-965, décision de Jean-Luc du 21-11-2026 à 14h43, plan V8, rail ③) : UNE commande
 prend une fiche de stratégie et un essai, et enchaîne les étapes de la moulinette (A-541) — ⓪ PREPARER · ① DECLINER ·
-② JOUER (par tranches, puis assemblées, sur la partie de réglage, les 70 %) · ③ TRIER · ④ le JUGE (qui coupe lui-même
-la période de la fiche en 70/30 et juge sur les 30 % — lu dans le code du juge et de JOUER, non éprouvé ici) — en appelant, étape après étape, l'enchaîneur
+② JOUER (par tranches, puis assemblées, sur la partie de réglage, les 70 %) · ③ TRIER · ④ le JUGE, sur la PARTIE
+DE RÉGLAGE jouée à ② : rien des 30 % n'y est lu (depuis le 18-12-2026 : ENCHAINER_LA_MOULINETTE.py, ⑨ ②) — en appelant, étape après étape, l'enchaîneur
 programmes/ENCHAINER_LA_MOULINETTE.py, qui garde l'ordre (A-919) et écrit le témoin de chaque étape. Le lanceur ne
 calcule rien et ne lance aucun programme de la moulinette lui-même (R-708 : deux implémentations d'une même chose
 divergent toujours) ; il ajoute quatre choses : ① il reprend où la chaîne s'est arrêtée (une étape témoignée n'est pas
@@ -49,6 +49,11 @@ USAGE
     résultat ; « --rejeu-voulu=<raison> » rejoue quand même, et la raison est écrite au carnet. Après ③, les résultats y
     sont rangés, avant ④ ; s'ils ne peuvent pas l'être, le lancement est en échec. Le carnet se lit et s'écrit par le
     clone de « --sur-github= », ou par celui de « --carnet= » pour un jeu fait ici.
+    LA FICHE COMPLÈTE (A-787, demande de Jean-Luc du 23-12-2026 à 19h10 ; programmes/FAIRE_LA_FICHE_COMPLETE.py) : à
+    chaque verdict, version retenue ou non, le lanceur fait faire la fiche de la stratégie (réussite, jours pour atteindre
+    l'objectif, gains, creux… sur les années de réglage seulement), l'ajoute au carnet et l'imprime APRÈS le verdict. Elle
+    se fait après le rangement des résultats : si elle échoue, rien n'est perdu, le verdict est rendu, le code est 2, et la
+    même commande relancée ne réessaie qu'elle (sans effet si le code ou les données ont changé depuis le jeu).
     L'EXAMEN FINAL (A-1375, 10-12-2026) : avec « --depot=<dépôt jugé> » (le dépôt git où J1PREP a posé la chaîne,
     A-1200), le lanceur enchaîne, juste après ④, J1PREP AUTOMATIQUE (A-1377 ③ : programmes/POSER_J1PREP_SUR_MAIN.py
     pose la chaîne sur la branche principale de ce dépôt, sous ses contrôles, la commite et la pousse ; déjà posée → rien
@@ -92,7 +97,7 @@ USAGE
   échoué, ou refus (dont la famille déjà jouée sans déclaration ; sous --sur-github=, une branche de jeu qui diffère de
   la copie, une copie qui diffère d'origin/main hors des fichiers de ce lancement, un N fixé autre que celui de la
   capacité, « À REJOUER » après un renvoi) · 2 un contrôle n'a pas pu tourner, usage faux, racine avec .git, ② ne
-  pouvant se jouer ni sur GitHub ni ici, trop de versions pour un envoi (R-734) · 3 « ATTEND JEAN-LUC : validation des réglages (⓪) ». Fichiers : sous
+  pouvant se jouer ni sur GitHub ni ici, trop de versions pour un envoi, fiche complète non faite (R-734) · 3 « ATTEND JEAN-LUC : validation des réglages (⓪) ». Fichiers : sous
   <racine>/CHAINE_<STRATÉGIE>_<ESSAI>/ (ceux de l'enchaîneur), plus ETAT_DU_LANCEUR.json et lanceur/<étape>.txt ;
   sous --sur-github= : <racine>/donnees/combinatoires/STRATEGIE_A_JOUER.json, et la branche de jeu poussée au dépôt
   privé (nommée dans l'état, clé branche_de_jeu ; jamais supprimée ici).
@@ -112,7 +117,8 @@ USAGE
   `--cours-du-maitre` est passé à l'enchaîneur « preparer » ; après ⓪, les cours lus au journal
   (`E.options_de_cours`) sont affichés et une option `--cours-du-maitre` qui les contredit est refusée (code 1),
   dans les DEUX sens depuis le 27-11-2026 (V1-3) : sans l'option, une chaîne commencée sur le maître est refusée
-  · ⑩ LE CARNET (A-768 ③) : avant la première tranche, `consulter_le_carnet` ; après ③, `ranger_au_carnet`.
+  · ⑩ LE CARNET (A-768 ③) : avant la première tranche, `consulter_le_carnet` ; après ③, `ranger_au_carnet` · ⑪ LA FICHE
+  (A-787) : `faire_la_fiche` après le carnet, `rendre_la_fiche` après le verdict ou après « aucune opération ».
 ⑦ UNITÉ — secondes (délais, durées) ; heure de Paris (horodatages).
 ⑧ POURQUOI — A-1076 (⛔, 27-11-2026) : le 26-11-2026, le lanceur a joué IND-001-RETEST sur le fichier maître (2024-2026)
   au lieu des 20 ans, sans alerte ; les cours sont désormais fixés par l'enchaîneur (`--cours=` à toutes les étapes).
@@ -201,6 +207,10 @@ REJEU = "--rejeu-voulu="
 # LE CARNET S'IMPORTE DANS LES DEUX FONCTIONS QUI S'EN SERVENT, jamais en tête : juger (④) et examiner (⑤) n'en ont pas
 # besoin, et une copie qui ne fait que cela n'a pas ses dépendances (emp.py). Mesuré le 23-12-2026 : importé en tête, il
 # faisait tomber les épreuves de l'examen final (E9) et de J1PREP automatique (J12), « No module named 'emp' ».
+# LA FICHE COMPLÈTE (A-787) : lancée depuis la racine, comme les programmes de la moulinette. Six rejeux au plus (l'origine et
+# C.FICHE_PRESELECTION réglages) : 452 s mesurées le 23-12-2026, machine chargée ; secondes : quatre fois plus.
+FICHE = "programmes/FAIRE_LA_FICHE_COMPLETE.py"
+DELAI_DE_LA_FICHE = 1800
 # secondes : au-dessus du délai que l'enchaîneur laisse à la porte (E.DELAI_DU_VERDICT, LU et non recopié, R-708), avec
 # la même marge de 40 s que `DELAI` : c'est l'enchaîneur qui doit couper d'abord.
 DELAI_DU_VERDICT = E.DELAI_DU_VERDICT + 40
@@ -246,6 +256,10 @@ SURCOUT_D_UNE_VAGUE = 600
 MARGE_D_ATTENTE = 1800
 PAS_D_ATTENTE = 300
 A_REJOUER = "À REJOUER"
+# CE QUE DIT L'ÉTAT QUAND TOUT EST PARTI et que le lanceur ne fait plus qu'attendre GitHub : ces deux textes entrent dans
+# les messages écrits à chaque relevé, et programmes/ENCHAINER_LES_STRATEGIES.py (A-1494) les lit ici pour savoir quand
+# l'arrêter sans rien couper (R-708 : écrits une fois).
+PHRASES_D_ATTENTE = ("attente des tranches", "attente de la fin des passages vivants")
 DELAI_GIT = 600   # secondes : borne de chaque commande git (une poussée d'un gros fichier sur une ligne lente)
 
 
@@ -1193,7 +1207,9 @@ def recevoir_ce_qui_est_deja_joue(clone, racine, n, ch, etat, branches, pointe, 
       None si la suite peut envoyer ces k, sinon le code que `jouer_sur_github` rend tel quel — 1 (attente des
       passages vivants dépassée, ou réception refusée) ou 2 (relevé impossible, ou réception qui n'a pas pu tourner).
     [rend: 2]
-    ⑥ TRAITEMENT — ① les k manquants ; aucun → ([], None) · ② T.attendre_les_vivants(clone, branches, délai,
+    ⑥ TRAITEMENT — ① les k manquants ; aucun → ([], None) · ①bis (23-12-2026) toutes déjà VERTES sur la pointe → le ② est
+      sauté : rien ne sera envoyé, un passage encore vivant ne porte que des doublons (ce jour-là, des morceaux renvoyés sur
+      « -b2- » et « -b3- » pendant que les originaux tournaient) · ② T.attendre_les_vivants(clone, branches, délai,
       PAS_D_ATTENTE, Releveur) — délai : ⌈k / T.PLACES_DE_LA_MOULINETTE⌉ vagues × (D.DELAI_D_UNE_ETAPE +
       SURCOUT_D_UNE_VAGUE) + MARGE_D_ATTENTE, comme l'attente des tranches ; ReleveImpossible → état ÉCHEC « CONTRÔLE
       IMPOSSIBLE … rien n'est envoyé », code 2 ; AttenteDepassee → état ÉCHEC, code 1 · ③ T.resultats_de_la_pointe
@@ -1251,11 +1267,13 @@ def recevoir_ce_qui_est_deja_joue(clone, racine, n, ch, etat, branches, pointe, 
         ⑪ TERMINAISON — rend la main ; une erreur d'écriture lève OSError.
         [sort: non]
         """
-        ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub, reprise : attente de la fin des passages vivants sur %s, "
-                      "relevé %d (délai %d s)" % (", ".join(branches), i, delai))
+        ecrire_l_etat(ch, etat, "EN COURS", ("② sur GitHub, reprise : " + PHRASES_D_ATTENTE[1] + " sur %s, "
+                      "relevé %d (délai %d s)") % (", ".join(branches), i, delai))
     try:
-        T.attendre_les_vivants(clone, branches, delai, PAS_D_ATTENTE, horloge=Releveur(horloge, ecrire))
         presents = T.resultats_de_la_pointe(clone, FAMILLE_GENERIQUE, [codes[k] for k in manquants], pointe)
+        if {codes[k] for k in manquants} - {c for _p, c, cs in presents if cs == 0}:   # sinon rien ne sera envoyé
+            T.attendre_les_vivants(clone, branches, delai, PAS_D_ATTENTE, horloge=Releveur(horloge, ecrire))
+            presents = T.resultats_de_la_pointe(clone, FAMILLE_GENERIQUE, [codes[k] for k in manquants], pointe)
     except T.AttenteDepassee as e:
         m = "② sur GitHub, reprise : passages encore vivants sur %s (%s) — rien n'est envoyé" % (", ".join(branches), e)
         ecrire_l_etat(ch, etat, "ÉCHEC", m)
@@ -1442,7 +1460,7 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
             ⑪ TERMINAISON — rend la main ; une erreur d'écriture lève OSError (voir Releveur.sleep ⑨).
             [sort: non]
             """
-            ecrire_l_etat(ch, etat, "EN COURS", "② sur GitHub, tour %d : attente des tranches %s, relevé %d (délai %d s)"
+            ecrire_l_etat(ch, etat, "EN COURS", ("② sur GitHub, tour %d : " + PHRASES_D_ATTENTE[0] + " %s, relevé %d (délai %d s)")
                           % (tour, texte, i, delai))
         try:
             nouveaux = T.attendre(clone, FAMILLE_GENERIQUE, [codes[k] for k in manquants], pointe, delai,
@@ -1667,6 +1685,80 @@ def ranger_au_carnet(ch, etat, carnet, vide=False):
     return None
 
 
+def faire_la_fiche(racine, sid, essai, ch, etat, carnet, vide=False):
+    """Fait faire la fiche complète de la stratégie et l'ajoute au carnet ; note dans l'état ce qui l'en empêche.
+
+    ① RÔLE — Que la fiche existe pour TOUTE stratégie jouée, version retenue ou non (A-787).
+    ② CONTEXTE D'APPEL — `executer`, après `ranger_au_carnet`, avant le juge.
+    ③ ENTRÉE — `racine`, `sid`, `essai`, `ch`, `etat` ; `carnet` : le clone par lequel l'écrire ; `vide` : vrai si la
+      stratégie n'a produit aucune opération.
+    ④ CONDITIONS D'ENTRÉE — Le lancement est au carnet, son identifiant dans l'état.
+    ⑤ SORTIE — —
+      [rend: rien]
+    ⑥ TRAITEMENT — ① fiche déjà rangée pour ce lancement, son texte encore là → rien (effacé : refaite) · ② le programme FICHE, lancé par `E.lancer` ·
+      ③ `CARNET.completer` · ④ l'état porte « fiche » : le lancement, et soit le nom du texte, soit la raison de l'échec.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Un échec n'arrête pas le verdict : il se dit après lui (`rendre_la_fiche`). Avant le juge, parce que le
+      juge ajoute des lignes au registre que le rejeu relit.
+    ⑨ CE QUI CLOCHE — Relancer ne répare qu'un empêchement passager (réseau, délai). Un code ou une donnée changés depuis
+      le jeu font échouer la fiche à chaque fois, et une fiche refaite autrement est refusée par le carnet, qui garde la
+      première.
+    ⑩ EFFET — Écrit la fiche dans la chaîne, pousse la branche du carnet, écrit l'état.
+    ⑪ TERMINAISON — Rend la main ; bornée par DELAI_DE_LA_FICHE et par les délais du carnet.
+      [sort: non]
+    """
+    ident = etat["carnet"].get("id_lancement") or ""
+    if etat.get("fiche", {}).get("id_lancement") == ident and os.path.isfile(
+            os.path.join(ch, etat["fiche"].get("texte") or "ABSENT")):
+        return
+    etat["fiche"] = {"id_lancement": ident}
+    ecrire_l_etat(ch, etat, "EN COURS", "fiche complète de la stratégie")
+    try:
+        import TENIR_LE_CARNET_DES_RESULTATS as CARNET
+        code = E.lancer(racine, ch, "lanceur/fiche", FICHE, ".", ch, *(["--aucune-operation"] if vide else []),
+                        delai=DELAI_DE_LA_FICHE)
+        if code != 0:
+            with open(os.path.join(ch, "lanceur", "fiche.txt"), encoding="utf-8") as fh:
+                dit = [l.strip() for l in fh if l.startswith(("FICHE REFUSÉE", "FICHE IMPOSSIBLE"))]
+            raise V.Impossible("%s (code %d, sortie : lanceur/fiche.txt)" % (dit[-1] if dit else FICHE, code))
+        fichiers = CARNET.fiche_de_la_chaine(ch)
+        CARNET.completer(carnet, ident, fichiers)
+        etat["fiche"]["texte"] = next(f for f in fichiers if f.endswith(".txt") and C.SUFFIXE_DU_DETAIL not in f)
+    except (ImportError, V.Impossible, OSError, ValueError, KeyError, RuntimeError) as e:
+        import ENVOYER_LES_EPREUVES_SUR_GITHUB as ENVOI
+        etat["fiche"]["echec"] = ENVOI.masquer("%s: %s" % (type(e).__name__, e))[:400]
+    ecrire_l_etat(ch, etat, "EN COURS", "fiche complète : %s" % (etat["fiche"].get("echec") or "faite, au carnet"))
+
+
+def rendre_la_fiche(ch, etat, code):
+    """Imprime la fiche après le verdict, ou dit pourquoi elle manque ; rend le code de sortie du lancement.
+
+    ① RÔLE — Que Jean-Luc reçoive la fiche AVEC le verdict.
+    ② CONTEXTE D'APPEL — `executer`, en dernier.
+    ③ ENTRÉE — `ch`, `etat` ; `code` : celui du verdict.
+    ④ CONDITIONS D'ENTRÉE — `faire_la_fiche` a été appelée.
+    ⑤ SORTIE — UNE valeur : `code`, ou 2 quand il valait 0 et que la fiche manque.
+      [rend: 1]
+    ⑥ TRAITEMENT — lire le texte et l'imprimer ; sinon dire l'échec, à l'écran et dans l'état.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-734 : une fiche manquante ne passe jamais pour un lancement complet. Un code déjà mauvais est gardé.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Affiche ; écrit l'état si la fiche manque.
+    ⑪ TERMINAISON — Rend la main ou lève OSError.
+      [sort: non]
+    """
+    if "texte" in etat["fiche"]:
+        with open(os.path.join(ch, etat["fiche"]["texte"]), encoding="utf-8") as fh:
+            print("\n" + fh.read())
+        return code
+    m = ("FICHE COMPLÈTE NON FAITE (le verdict et les résultats sont gardés). Relancer la même commande la réessaie ; si le code ou les données "
+         "ont changé depuis le jeu, cela ne suffit pas : rejouer la stratégie, ou déclarer la fiche impossible au carnet "
+         "(--fiche-impossible) ; si elle l'est déjà, rien à faire : %s" % etat["fiche"]["echec"])
+    print("❌ " + m)
+    ecrire_l_etat(ch, etat, "CONTRÔLE IMPOSSIBLE" if code == 0 else etat["statut"], "%s ; %s" % (etat["message"], m))
+    return code or 2
+
+
 def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, clone=None, carnet=None, rejeu=None):
     """Enchaîne les étapes restantes ; rend le code de sortie.
 
@@ -1688,7 +1780,8 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
       → « github » : `jouer_sur_github`, son code s'il n'est pas 0 ; « manque » : CONTRÔLE IMPOSSIBLE, code 2 ; une
       « jouer » restante sous « github » sans témoin → ÉCHEC (jamais jouée ici). Un Refus → ÉCHEC, code 1. Le carnet
       des résultats (A-768 ③) : `consulter_le_carnet` avant la première « jouer », `ranger_au_carnet` après la boucle ;
-      leur code, s'ils en rendent un, arrête tout. Une fiche sans aucune opération (code 4 de l'enchaîneur) arrête la
+      leur code, s'ils en rendent un, arrête tout. La fiche complète (A-787) : `faire_la_fiche` après le carnet,
+      `rendre_la_fiche` après le verdict. Une fiche sans aucune opération (code 4 de l'enchaîneur) arrête la
       chaîne comme avant (ÉCHEC, code 1), et ce résultat est rangé.
     ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — A-965, A-919, A-777 et C12.
@@ -1835,7 +1928,9 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
                     message = etat["message"]
                     code = ranger_au_carnet(ch, etat, carnet, vide=True) or code
                     if code == 1:
+                        faire_la_fiche(racine, sid, essai, ch, etat, carnet, vide=True)
                         ecrire_l_etat(ch, etat, "ÉCHEC", message + " — " + C.RESULTAT_AUCUNE_OPERATION)
+                        rendre_la_fiche(ch, etat, code)
                 return code
     except Refus as e:
         ecrire_l_etat(ch, etat, "ÉCHEC", "REFUS : %s" % e)
@@ -1844,7 +1939,8 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
     code = ranger_au_carnet(ch, etat, carnet)
     if code is not None:
         return code
-    return juger_les_retenues(racine, sid, essai, ch, etat, depot)
+    faire_la_fiche(racine, sid, essai, ch, etat, carnet)
+    return rendre_la_fiche(ch, etat, juger_les_retenues(racine, sid, essai, ch, etat, depot))
 
 
 def tranches_de_la_copie(racine, sid, essai):

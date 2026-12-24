@@ -21,6 +21,11 @@ USAGE
     python3 -B programmes/TENIR_LE_CARNET_DES_RESULTATS.py <dépôt> --abandonner <pointe> --mention=<raison>
         déclare, et POUSSE, qu'un lancement envoyé sur GitHub ne sera jamais assemblé ; <pointe> : le commit (40
         caractères) de sa branche de jeu
+    python3 -B programmes/TENIR_LE_CARNET_DES_RESULTATS.py <dépôt> --fiche-impossible <id_lancement> --mention=<raison>
+        déclare, et POUSSE, qu'un ancien lancement n'aura jamais sa fiche (code changé depuis) : le radar ne la réclame plus
+    python3 -B programmes/TENIR_LE_CARNET_DES_RESULTATS.py <dépôt> --ajouter-la-fiche <dossier de chaîne>
+        ajoute, et POUSSE, la fiche complète (A-787 ; programmes/FAIRE_LA_FICHE_COMPLETE.py) au lancement déjà rangé dont
+        elle vient : pour les chaînes jouées avant le 23-12-2026, ou dont la fiche a échoué
     --premier-import (avec --importer ou --abandonner) : à l'INSTALLATION seulement, tant que le réglage
         « premier_commit_du_carnet » n'est pas écrit. Ordre : ranger tout avec cette option ; lire le premier commit
         (git rev-list --max-parents=0 origin/carnet/resultats-des-strategies) ; l'écrire dans
@@ -29,7 +34,7 @@ USAGE
 ① RÔLE — Porter à UN seul endroit la lecture, l'écriture et le contrôle du carnet (R-708 : deux implémentations d'une
   même chose divergent toujours).
 ② CONTEXTE D'APPEL — programmes/LANCER_UNE_STRATEGIE.py : `empreintes_du_lancement` et `chercher` avant la première
-  tranche, `ranger` après le tri. À la main : les usages ci-dessus. Éprouvé par
+  tranche, `ranger` après le tri, `completer` après la fiche. À la main : les usages ci-dessus. Éprouvé par
   tests/EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py.
 ③ ENTRÉE — `<dépôt>` : un clone du dépôt privé ; `<dossier de chaîne>` : le dossier CHAINE_<S>_<E> d'un lancement, lu
   seulement. Exemple réel : /home/claude/c35run/CHAINE_FORCE-REL-252_E01.
@@ -60,7 +65,7 @@ USAGE
   en gardant le premier commit, reste invisible à un clone neuf ; un clone qui les avait déjà lues la voit (son fetch
   échoue). ⑩ Des tranches jouées par l'enchaîneur seul ne consultent pas le carnet ; reprises ensuite par le lanceur, elles
   y entrent avec un code INCONNU, donc ne feront jamais refuser un rejeu.
-⑩ EFFET — `ranger` écrit des objets git et pousse la branche du carnet ; le reste lit, et rapporte la branche (fetch).
+⑩ EFFET — `ranger`, `abandonner` et `completer` écrivent des objets git et poussent la branche du carnet ; le reste lit, et rapporte la branche (fetch).
 ⑪ TERMINAISON — Sort avec 0, 1 ou 2. Chaque appel de git au réseau est coupé à DELAI_DU_RESEAU ; les autres sont locaux.
   [sort: oui — code]
 ⑫ DÉFINITIONS
@@ -1003,19 +1008,85 @@ def abandonner(depot, pointe, raison, premier_import=False):
     return inscrire(depot, ligne, {os.path.basename(C.STRATEGIE_A_JOUER): octets}, premier_import)
 
 
-def inscrire(depot, ligne, fichiers, premier_import=False):
+def fiche_de_la_chaine(ch):
+    """Rend les fichiers de la fiche complète d'une chaîne.
+
+    ① RÔLE — Dire à un seul endroit quels fichiers font la fiche.
+    ② CONTEXTE D'APPEL — L'usage --ajouter-la-fiche ; `LANCER_UNE_STRATEGIE.faire_la_fiche`.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne.
+    ④ CONDITIONS D'ENTRÉE — programmes/FAIRE_LA_FICHE_COMPLETE.py y a écrit sa fiche.
+    ⑤ SORTIE — UNE valeur : {nom : octets} : le message court « .txt », le tableau « .csv », et le texte détaillé, absent
+      seulement si la stratégie n'a rien acheté.
+      [rend: 1]
+    ⑥ TRAITEMENT — les fichiers C.PREFIXE_DE_LA_FICHE à la racine du dossier ; `completer` lit le tableau.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — « Chaque bout se confronte au contrat » (instructions du projet, §7).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main ou lève V.Impossible.
+      [sort: non]
+    """
+    fichiers = {}
+    for f in sorted(os.listdir(ch)):
+        if f.startswith(C.PREFIXE_DE_LA_FICHE) and f.endswith((".txt", ".csv")):
+            with open(os.path.join(ch, f), "rb") as fh:
+                fichiers[f] = fh.read()
+    if sorted(f[-4:] for f in fichiers if C.SUFFIXE_DU_DETAIL not in f) != [".csv", ".txt"]:
+        raise V.Impossible("carnet : %s ne porte pas une fiche complète (%s)" % (ch, sorted(fichiers)))
+    return fichiers
+
+
+def completer(depot, id_lancement, fichiers):
+    """Ajoute des fichiers au dossier d'un lancement déjà rangé, sans toucher à rien d'autre.
+
+    ① RÔLE — Garder la fiche complète à côté des résultats dont elle vient (A-787 c).
+    ② CONTEXTE D'APPEL — `LANCER_UNE_STRATEGIE.faire_la_fiche` ; l'usage --ajouter-la-fiche.
+    ③ ENTRÉE — `depot` ; `id_lancement` : celui de l'index ; `fichiers` : {nom : octets}.
+    ④ CONDITIONS D'ENTRÉE — Le lancement est à l'index. Si un tableau de fiche nomme les résultats dont il vient, ce sont
+      ceux de ce lancement. Un tableau sans ligne (« aucune
+      opération ») n'entre jamais dans un lancement qui a des résultats : la vraie fiche, de même nom, serait refusée ensuite.
+    ⑤ SORTIE — UNE valeur : vrai si quelque chose vient d'être ajouté, faux si tout y était déjà, aux mêmes octets.
+      [rend: 1]
+    ⑥ TRAITEMENT — la ligne de l'index ; l'empreinte des résultats du tableau confrontée à la sienne ; `inscrire` en mode
+      `complement`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Les résultats se rangent AVANT que la fiche soit faite : une fiche qui échoue ne doit pas faire perdre des
+      heures de calcul. Un ajout de fichier reste de l'ajout seul : `controler` ne signale que ce qui change ou disparaît.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Celui d'`inscrire`.
+    ⑪ TERMINAISON — Rend la main ou lève V.Impossible.
+      [sort: non]
+    """
+    lignes = [l for l in lire_l_index(depot) if l["id_lancement"] == id_lancement]
+    if len(lignes) != 1:
+        raise V.Impossible("carnet : %s est %d fois à l'index, rien n'est ajouté" % (id_lancement, len(lignes)))
+    for nom, octets in fichiers.items():
+        table = lire_table(octets, C.FICHE_COMPLETE, nom) if nom.endswith(".csv") else []
+        if any("DEMANDÉE" in l["roles"] for l in table):
+            raise V.Impossible("carnet : %s montre des versions demandées à la main, pas celles de la règle ; rien n'est ajouté"
+                               % nom)
+        if nom.endswith(".csv") and not table and lignes[0]["resultat"] == C.CARNET_VERSIONS_JOUEES:
+            raise V.Impossible("carnet : %s dit « aucune opération », mais %s a des résultats ; rien n'est ajouté" % (
+                nom, id_lancement))
+        if {l["empreinte_des_resultats"] for l in table} - {lignes[0]["empreinte_des_resultats"]}:
+            raise V.Impossible("carnet : %s vient d'autres résultats que ceux de %s, rien n'est ajouté" % (nom, id_lancement))
+    return inscrire(depot, lignes[0], fichiers, complement=True)[1]
+
+
+def inscrire(depot, ligne, fichiers, premier_import=False, complement=False):
     """Pousse au carnet une ligne d'index et son dossier, en ajout seul.
 
     ① RÔLE — La SEULE écriture du carnet.
-    ② CONTEXTE D'APPEL — `ranger`, `abandonner`.
+    ② CONTEXTE D'APPEL — `ranger`, `abandonner`, `completer`.
     ③ ENTRÉE — `depot` ; `ligne` : au contrat CARNET_DES_RESULTATS ; `fichiers` : {nom : octets} ; `premier_import` : voir
-      `sommet`.
+      `sommet` ; `complement` : vrai, la ligne est déjà à l'index et seuls des fichiers s'ajoutent à son dossier.
     ④ CONDITIONS D'ENTRÉE — Celles de `sommet`.
     ⑤ SORTIE — DEUX valeurs : la ligne d'index, et vrai si elle vient d'être ajoutée (faux : elle y était déjà).
       [rend: 2]
     ⑥ TRAITEMENT — jusqu'à `poussees_des_regards` fois (réglage du registre des essais) : le sommet ; déjà rangé aux mêmes
       octets → rien à faire ; même identifiant et autre contenu → on lève ; sinon un arbre fait de celui du sommet, d'un
-      dossier neuf et de l'index allongé d'une ligne ; un commit ; la poussée SANS forçage, puis le sommet RELU au dépôt
+      dossier neuf et de l'index allongé d'une ligne (`complement` : du même dossier plus les fichiers qui lui manquent, et
+      de l'index tel quel ; un fichier déjà là avec d'autres octets → on lève) ; un commit ; la poussée SANS forçage, puis le sommet RELU au dépôt
       distant (une poussée acceptée mais absente fait échouer cette lecture) ; refusée, ou coupée au délai → attendre un
       peu plus à chaque fois, puis recommencer par la lecture du sommet : une poussée coupée a pu réussir.
     ⑦ UNITÉ — —
@@ -1038,14 +1109,25 @@ def inscrire(depot, ligne, fichiers, premier_import=False):
         if deja and (deja[0]["empreinte_des_resultats"], deja[0]["empreinte_du_tri"]) != (
                 ligne["empreinte_des_resultats"], ligne["empreinte_du_tri"]):
             raise V.Impossible("carnet : %s y est déjà avec un autre contenu ; rien n'est écrasé" % ligne["id_lancement"])
-        if deja:
+        garde = {}
+        if complement:
+            garde = {l.partition("\t")[2]: l for l in git(depot, "ls-tree", "%s:%s" % (
+                parent, ligne["id_lancement"])).decode().splitlines()}
+            for n in set(fichiers) & set(garde):
+                if git(depot, "show", "%s:%s/%s" % (parent, ligne["id_lancement"], n)) != fichiers[n]:
+                    raise V.Impossible("carnet : %s/%s y est déjà avec un autre contenu ; rien n'est écrasé" % (
+                        ligne["id_lancement"], n))
+        if deja and not set(fichiers) - set(garde) or deja and not complement:
             return deja[0], False
         racine, index = [], ecrire_table([], C.CARNET_DES_RESULTATS)
         if parent:
             racine = [l for l in git(depot, "ls-tree", parent).decode().splitlines()
                       if l.partition("\t")[2] != C.INDEX_DU_CARNET]
             index = git(depot, "show", "%s:%s" % (parent, C.INDEX_DU_CARNET))
-        index += ecrire_table([ligne], C.CARNET_DES_RESULTATS, entete=False)
+        if complement:
+            racine = [l for l in racine if l.partition("\t")[2] != ligne["id_lancement"]]
+        else:
+            index += ecrire_table([ligne], C.CARNET_DES_RESULTATS, entete=False)
 
         def objet(octets):
             """Écrit un objet git et rend son nom.
@@ -1066,14 +1148,16 @@ def inscrire(depot, ligne, fichiers, premier_import=False):
             """
             return git(depot, "hash-object", "-w", "--stdin", entree=octets).decode().strip()
 
-        dossier = git(depot, "mktree", entree="".join(
-            "100644 blob %s\t%s\n" % (objet(o), n) for n, o in sorted(fichiers.items())).encode()).decode().strip()
+        dossier = git(depot, "mktree", entree="".join([l + "\n" for l in garde.values()] + [
+            "100644 blob %s\t%s\n" % (objet(o), n) for n, o in sorted(fichiers.items()) if n not in garde]).encode()
+                      ).decode().strip()
         racine += ["100644 blob %s\t%s" % (objet(index), C.INDEX_DU_CARNET),
                    "040000 tree %s\t%s" % (dossier, ligne["id_lancement"])]
         arbre = git(depot, "mktree", entree="".join(l + "\n" for l in racine).encode()).decode().strip()
         commit = git(depot, "-c", "user.name=carnet des résultats", "-c", "user.email=carnet@simulation", "commit-tree",
                      arbre, *(["-p", parent] if parent else []), "-m",
-                     "Carnet des résultats : %s (%s versions)" % (ligne["id_lancement"], ligne["versions"])
+                     "Carnet des résultats : %s (%s)" % (ligne["id_lancement"], "fichiers ajoutés" if complement else
+                                                         "%s versions" % ligne["versions"])
                      ).decode().strip()
         if len(commit) != 40:
             raise V.Impossible("carnet : commit illisible %r" % commit)   # « push :branche » SUPPRIMERAIT la branche
@@ -1097,12 +1181,14 @@ def controler(depot, chaines=()):
       la racine du dépôt.
     ④ CONDITIONS D'ENTRÉE — Celles de `sommet`. L'histoire du carnet est entière dans le clone ; celle des autres branches peut être coupée.
     ⑤ SORTIE — DEUX valeurs : `defauts`, la liste des fautes CERTAINES (carnet abîmé, ou résultat assemblé absent) ;
-      `a_verifier`, la liste des lancements envoyés sur GitHub sans ligne au carnet (en cours, perdus, ou abandonnés sans le dire).
+      `a_verifier`, la liste des lancements envoyés sur GitHub sans ligne au carnet (en cours, perdus, ou abandonnés sans le
+      dire), précédée de ceux qui y sont sans leur fiche complète.
       [rend: 2]
     ⑥ TRAITEMENT — ⓪ un carnet disparu ou remplacé (CarnetAbime) → ce seul défaut · ① chaque ligne : ses fichiers présents, l'empreinte des résultats et du tri refaite, sa fiche au registre
       (A-768 ⑤) · ② un dossier sans ligne, un identifiant en double · ③ l'ajout seul : aucun fichier modifié ou effacé dans
       l'histoire, aucune ligne de l'index retirée · ④ chaque chaîne au témoin « 2-assembler » : l'empreinte de ses résultats
-      à l'index · ⑤ chaque branche de jeu du dépôt distant (`C.branche_de_jeu`) : sa pointe à l'index.
+      à l'index · ⑤ chaque branche de jeu du dépôt distant (`C.branche_de_jeu`) : sa pointe à l'index ·
+      ⑥ chaque lancement joué : une fiche complète dans son dossier (A-787).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une branche de jeu ne dit pas si le lancement a fini : la dire « absente » serait affirmer sans savoir.
     ⑨ CE QUI CLOCHE — « Aucun défaut » ne veut pas dire « aucun résultat ne manque » : un résultat dont ni la chaîne ni la branche de jeu n'existent plus ne laisse aucune trace ici.
@@ -1160,6 +1246,10 @@ def controler(depot, chaines=()):
     rangees = {l["pointe_des_tranches"] for l in index}
     a_verifier = ["envoyé sur GitHub, sans ligne au carnet (en cours, abandonné ou perdu ; un abandon se déclare par --abandonner) : %s @ %s" % (min(n, key=len), s[:9])
                   for s, n in sorted(pointes.items(), key=lambda x: min(x[1])) if s not in rangees]
+    ranges = git(depot, "ls-tree", "-r", "--name-only", haut).decode().splitlines()
+    a_verifier[:0] = ["joué, sans fiche complète au carnet (A-787 ; --ajouter-la-fiche, ou --fiche-impossible) : %s" % l["id_lancement"] for l in index
+                   if l["resultat"] != C.CARNET_ABANDONNE and not any(
+                       f.startswith("%s/%s" % (l["id_lancement"], C.PREFIXE_DE_LA_FICHE)) for f in ranges)]
     return defauts, a_verifier
 
 
@@ -1216,7 +1306,7 @@ def main(argv):
     ⑪ TERMINAISON — Rend la main ; `__main__` passe le code à `sys.exit`.
       [sort: non]
     """
-    usages = ("--index", "--controler", "--importer", "--abandonner")
+    usages = ("--index", "--controler", "--importer", "--abandonner", "--ajouter-la-fiche", "--fiche-impossible")
     options = [a for a in argv[1:] if a.startswith("--")]
     pos = [a for a in argv[1:] if not a.startswith("--")]
     choisi = [a for a in options if a in usages]
@@ -1224,9 +1314,10 @@ def main(argv):
     ecrit = choisi in (["--importer"], ["--abandonner"])
     premier = "--premier-import" in options
     restes = [a for a in options if a not in usages and not (ecrit and (a.startswith("--mention=") or
-                                                                       a == "--premier-import"))]
-    if (choisi == ["--abandonner"] and not "".join(mentions)) or len(choisi) != 1 or restes or len(mentions) > 1 or not pos or (ecrit and len(pos) != 2) or (
-            choisi == ["--index"] and len(pos) != 1):
+                                                                       a == "--premier-import")) and not (
+        choisi == ["--fiche-impossible"] and a.startswith("--mention="))]
+    if (choisi in (["--abandonner"], ["--fiche-impossible"]) and not "".join(mentions)) or len(choisi) != 1 or restes or len(mentions) > 1 or not pos or (ecrit and len(pos) != 2) or (
+            choisi in (["--ajouter-la-fiche"], ["--fiche-impossible"]) and len(pos) != 2) or (choisi == ["--index"] and len(pos) != 1):
         print(__doc__.split("① RÔLE")[0])
         return 2
     depot = os.path.abspath(pos[0])
@@ -1239,6 +1330,26 @@ def main(argv):
                     " · REJEU : " + l["raison_du_rejeu"] if l["raison_du_rejeu"] else "",
                     " · " + l["mention"] if l["mention"] else "", ou_lire(l)))
             print("CARNET : %d lancement(s), %d version(s)" % (len(index), sum(int(l["versions"]) for l in index)))
+            return 0
+        if choisi == ["--fiche-impossible"]:
+            nom = C.FICHE_DECLAREE_IMPOSSIBLE
+            haut = sommet(depot)
+            if any(f.startswith("%s/%s" % (pos[1], C.PREFIXE_DE_LA_FICHE)) and not f.endswith(nom) for f in git(
+                    depot, "ls-tree", "-r", "--name-only", haut).decode().splitlines()):
+                raise V.Impossible("carnet : %s a déjà sa fiche" % pos[1])
+            neuve = completer(depot, pos[1], {nom: ("FICHE IMPOSSIBLE : %s\n" % mentions[0]).encode("utf-8")})
+            print("%s : %s" % ("FICHE DÉCLARÉE IMPOSSIBLE ET POUSSÉE" if neuve else "DÉJÀ DÉCLARÉE", pos[1]))
+            return 0
+        if choisi == ["--ajouter-la-fiche"]:
+            ch = os.path.abspath(pos[1])
+            t = V.temoins(ch)
+            ids = [l["id_lancement"] for l in lire_l_index(depot) if l["empreinte_des_resultats"] and (
+                l["empreinte_des_resultats"], l["empreinte_du_tri"]) == tuple(t.get(e, ("", ""))[1] for e in (
+                    "2-assembler", "3-trier"))]
+            if not ids:
+                raise V.Impossible("carnet : les résultats de %s n'y sont pas, sa fiche ne se range nulle part" % ch)
+            print("%s : %s" % ("FICHE AJOUTÉE ET POUSSÉE" if completer(depot, ids[-1], fiche_de_la_chaine(ch)) else
+                               "FICHE DÉJÀ AU CARNET, rien n'est ajouté", ids[-1]))
             return 0
         if ecrit:
             if choisi == ["--abandonner"]:
