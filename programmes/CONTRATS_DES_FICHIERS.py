@@ -1460,6 +1460,47 @@ CARNET_ABANDONNE = "ABANDONNÉ"
 CLE_DU_PREMIER_COMMIT_DU_CARNET = "premier_commit_du_carnet"
 CARNET_INCONNU = "INCONNU"   # une empreinte qu'on ne peut pas retrouver ; deux INCONNU ne sont jamais « les mêmes »
 CARNET_SANS_PASSAGE = "AUCUN (joué hors de GitHub)"
+# LA FICHE COMPLÈTE D'UNE STRATÉGIE JOUÉE, RETENUE OU NON (complément d'A-787, demande de Jean-Luc du 23-12-2026 à 19h10 ;
+# indicateurs décidés en A-788). ÉCRITE par programmes/FAIRE_LA_FICHE_COMPLETE.py après le tri : FICHE_<stratégie>_<essai>.csv,
+# ces colonnes, une ligne par version montrée et par comptabilité ; à côté, le même contenu en texte court, « .txt ».
+# RANGÉE au carnet dans le dossier du lancement. TOUT y vient des années de réglage (70 %), rien des années d'examen.
+PREFIXE_DE_LA_FICHE = "FICHE_"
+# Au carnet, la DÉCLARATION qu'un lancement n'aura jamais sa fiche : elle fait taire le rappel, elle n'est PAS une fiche. Écrite
+# par TENIR_LE_CARNET_DES_RESULTATS.py (--fiche-impossible), écartée par ENCHAINER_LES_STRATEGIES.py (`avec_fiche`).
+FICHE_DECLAREE_IMPOSSIBLE = PREFIXE_DE_LA_FICHE + "IMPOSSIBLE.txt"
+# Le nombre de jours de bourse pour atteindre l'objectif : la médiane, parmi les opérations qui l'atteignent.
+jours_pour_atteindre_l_objectif = "jours_pour_atteindre_l_objectif"
+PREFIXE_D_UNE_FICHE_DEMANDEE = "DEMANDE_"   # une fiche demandée à la main n'a jamais le nom de la fiche officielle
+FICHE_PLANCHER_DE_REUSSITE_PCT = 55   # borne basse de Wilson : décision de Jean-Luc du 14-11-2026 à 19h19, « 2 » (A-794)
+FICHE_CREUX_AU_PLUS_EUR = 20000   # creux « 1 fois sur 20 sur 5 ans », en un jeton : Jean-Luc, 14-11-2026 à 19h21 (A-796)
+FICHE_OPERATIONS_AU_MOINS = 100   # pour comparer un réglage non retenu ; choisi par le Chat, non décidé par Jean-Luc
+FICHE_PRESELECTION = 5            # réglages rejoués puis classés en un jeton ; choisi par le Chat, non décidé (A-787, choix 2)
+SUFFIXE_DU_DETAIL = "_DETAIL"     # FICHE_<stratégie>_<essai>_DETAIL.txt : tous les réglages rejoués, les deux comptabilités
+FICHE_COMPLETE = [
+    "id_version", "roles",     # ORIGINE, RETENUE (par le tri), PRÉSÉLECTIONNÉE ou DEMANDÉE ; « + » entre deux rôles
+    "rang_du_choix",           # 1 = le réglage montré ; vide pour un réglage rejoué sans être comparé (`classer`)
+    "strategie", "essai", "tp", "sl", "horizon", "quand_jouer", "comptabilite",
+    "periode_debut", "periode_fin", "frontiere_70_30",   # première et dernière séances lues ; début des années d'examen
+    "versions_essayees", "retenues_par_le_tri",
+    "candidates_a_la_preselection",   # combien de réglages pouvaient être présélectionnés ; vide si la version est demandée
+    "operations", "operations_par_mois", "jours_entre_deux_gains", "positions_en_meme_temps",
+    "taux_reussite_pct", "taux_reussite_borne_basse_pct",   # la seconde : borne basse de Wilson à 95 %
+    "point_mort_constate_pct",   # la réussite qui donnerait zéro, avec la gagnante et la perdante moyennes réelles
+    "gain_moyen_eur", "gain_moyen_borne_basse_eur", "gagnante_moyenne_eur", "perdante_moyenne_eur", "gain_net_total_eur",
+    "gain_net_par_an_eur", "gain_net_par_an_borne_basse_eur", "creux_1_sur_20_sur_5_ans_eur",   # les deux mesures d'A-793
+    # et d'A-796 ; la seconde en un jeton seulement (vide en jetons illimités : 200 000 tirages)
+    "pire_creux_eur", "jours_du_pire_creux", "pire_creux_rattrape",
+    "jours_plus_long_creux_rattrape", "jours_du_creux_en_cours", "creux_en_cours_eur",   # A-798 : les deux durées
+    "plus_longue_serie_de_pertes", "kelly", "sortino", "calmar",
+    "sorties_objectif_pct", "sorties_stop_pct", "sorties_duree_pct", "sorties_autres_pct",
+    "gagnantes_en_fin_de_duree",   # gains venus d'une vente en fin de durée, sans que l'objectif soit atteint
+    "positions_jamais_vendues", "gain_net_jamais_vendues_eur",   # encore ouvertes à la fin des cours lus, comptées au
+                               # dernier cours (A-1154) ; elles sont DANS les totaux, et montrées à part
+    jours_pour_atteindre_l_objectif, "jours_pour_atteindre_l_objectif_moyenne", "jours_pour_atteindre_l_objectif_9_sur_10",
+    "jours_de_garde", "jours_de_garde_moyenne",   # toutes les opérations, gagnantes ou non ; la première : la médiane
+    "signaux_sans_cci",        # en un jeton : signaux écartés, leur rang du jour n'étant pas calculable
+    "empreinte_des_resultats",   # sha256 du tableau des résultats dont vient la fiche
+]
 # LES FICHIERS QUE LE CODE DE CALCUL NOMME ET QUI NE COMPTENT PAS EN ENTIER dans `empreinte_des_donnees` : les registres
 # partagés qui changent sans changer le calcul. Chacun porte ① LA VALEUR LUE À LA PLACE, obtenue en appelant la fonction
 # du jeu nommée ici (jamais recopiée, R-708), ou « » : le jeu ne l'ouvre jamais ; ② sa raison. Sans cette liste, aucun
@@ -2658,6 +2699,131 @@ GRILLE_R505_V2 = ["identifiant", "libelle", "role", "etape", "decisions", "phras
 ETATS_DE_LA_GRILLE = ("DÉCIDÉ_NON_BRANCHÉ", "BRANCHÉ", "PLUS_TARD")
 ROLES_DE_LA_GRILLE = ("DÉCIDE", "AFFICHE")
 ETAPES_DE_LA_GRILLE = ("PRINCIPE", "1", "2", "3", "4", "5", "6", "VERDICT", "AFFICHAGE", "DIRECT")
+
+# LE CATALOGUE DES IDÉES DE STRATÉGIE, EN TABLEAU (lot L8 du plan V3 ; R-512 ① ; BACKLOG A-594 point 3, A-605, A-671
+# point 2 ; décision de Jean-Luc n°24 du 31-10-2026 à 15h31, « 1 » : « numéro, source, date ; données nécessaires
+# choisies dans une liste fermée ; moment d'achat choisi dans une liste fermée ; type (signal par valeur, comparaison
+# entre valeurs, signal sur tout le marché) ; état (au catalogue, non testable, en fiche, jugée, réfutée, en vie) »).
+# Une ligne par idée C-nn. Il remplace le TEXTE de l'ÉTUDE 10 comme lieu du catalogue ; l'ÉTUDE 10 reste intacte.
+# ÉCRIT par programmes/TENIR_LE_CATALOGUE_DES_IDEES.py seulement (ajout en fin de fichier, jamais de réécriture d'une
+# ligne ; deux exceptions : `reclasser`, qui change la seule case `categorie` d'une ligne et garde l'ancienne dans ses
+# références, « RECLASSEMENT:<date> — avant : <ancienne> — <raison> » ; et, le 23-12-2026, la colonne `categorie` ajoutée aux 179 lignes d'alors par
+# etudes/CATALOGUE_DES_IDEES_L8_Dim_20-12-2026/VERSER_LES_CATEGORIES_ET_LES_IDEES.py, avec, sur ces lignes, 37 cases
+# `references` et 2 cases `donnees` changées ; puis 8 catégories et 2 références changées sans trace, avant que `reclasser`
+# existe : commits c7a9814ff et be4200d98) ; LU par le même
+# programme (contrôles de n°24, liste par catégorie, relevé par station). Séparateur « ; », UTF-8.
+# L'ÉTAT N'EST PAS UNE COLONNE : il se DÉDUIT à chaque lecture (R-728 : ce qui se calcule ne s'écrit jamais à la main ;
+# plan V3, lot L8 : « aucune colonne station ou depuis de plus ») — ① / ①bis des cases `donnees` et `moment_d_achat`
+# confrontées aux listes du juge, ② et au-delà de la dernière ligne des fiches nommées dans `references` (R-513 ①) et des
+# verdicts du registre des essais (R-512 ③). Deux colonnes s'ajoutent aux cases de n°24 : `idee` (l'idée elle-même,
+# sans laquelle une ligne ne dit rien) et `references` (où l'idée est écrite : « ETUDE10:<ligne> », « INVENTAIRE:<ligne>
+# », « VIDEO:<Ixx> », « RELEVE:<ligne> », « FICHE:<id au registre des stratégies> », « ESSAI:<mot> — <où> », « TEXTE:<…> »,
+# « RECLASSEMENT:<…> », séparées par « | »).
+# Une case qu'on ne peut pas remplir s'écrit « VIDE — <motif> » : jamais devinée, jamais vide sans motif.
+# `phrase_simple` (décision de Jean-Luc du 20-12-2026 à 23h09 : « ce que je voudrais, c'est que le catalogue des idées
+# soit aussi avec une phrase simple. De la même façon que tu l'as fait sur les stratégies du laboratoire ») : l'idée en
+# une phrase courte, sans jargon (tout indicateur dit en mots), qui dit quoi acheter, quand, et quand revendre si la
+# source le dit ; fondée sur la source ouverte ; sinon « Je ne sais pas » suivi du pourquoi. Jamais vide (contrôlé).
+CATALOGUE_DES_IDEES = "donnees/CATALOGUE_DES_IDEES.csv"
+NOM_DU_CATALOGUE_DES_IDEES = CATALOGUE_DES_IDEES.rsplit("/", 1)[-1]
+CATALOGUE_DES_IDEES_COLONNES = ["numero", "idee", "phrase_simple", "categorie", "source", "date", "donnees",
+                                "moment_d_achat", "type", "references"]
+# LES 18 CATÉGORIES DE STRATÉGIES (BACKLOG A-1644 ; Jean-Luc, 23-12-2026 à 22h48 : « les catégories sont super. Il faut
+# absolument que tu les gardes quelque part »). POURQUOI : une catégorie dit la RAISON DE GAGNER d'une idée, jamais son
+# indicateur ; elle montre que le RSI, la Stochastique et le CCI font le même pari. La liste vit ICI et nulle part
+# ailleurs (deux copies d'une même liste divergent toujours, R-708) : nom → sens, dans l'ordre d'A-1644, qui est leur
+# numéro. Les 16 premières datent de 22h48 ; les deux dernières, du même soir à 23h41 (Jean-Luc : « 1 », « Oui, les deux,
+# avec ces garde-fous ») : on n'en ajoute une que si un juge neuf échoue à la faire entrer dans les autres ; un nom
+# existant ne change jamais ; une catégorie n'est pas une promesse de gain et ne lance aucun test. La case `categorie` d'une ligne porte exactement l'une de ces formes, jamais rien :
+#   · un des 18 noms ;
+#   · CATEGORIE_INCONNUE : l'idée est gardée, son classement reste à finir ;
+#   · « répétition de : C-nn » : la même idée est déjà au catalogue sous C-nn ;
+#   · « hors sujet : <motif> » : la ligne ne dit pas quoi acheter (façon de vendre, taille de la mise, méthode…).
+# Les deux dernières gardent leur numéro (R-512 ①) mais ne comptent pas parmi les idées différentes.
+CATEGORIES_DU_CATALOGUE = {
+    "Vendeur pressé": "des gens pressés de vendre font trop baisser le cours, il revient",
+    "Repli dans une hausse": "un petit recul dans une montée de fond s'efface",
+    "Retard sur ses semblables": "une action en retard sur les sociétés du même métier les rattrape",
+    "Élan": "ce qui monte continue, car beaucoup réagissent lentement",
+    "Tournant": "repérer le début d'une montée",
+    "Acteur obligé": "un fonds ou une société doit acheter ou vendre à une date connue",
+    "Nouvelle mal digérée": "le cours met du temps à tenir compte d'une nouvelle",
+    "Avant la publication": "deviner de bons résultats",
+    "Suivre les mieux informés": "dirigeants, analystes, grands fonds",
+    "État du marché entier": "acheter quand tout le monde a peur, ou seulement quand le marché va bien",
+    "Trace des gros ordres": "la quantité échangée trahit un gros acheteur",
+    "Niveaux où les ordres s'entassent": "chiffre rond, ancien plus bas",
+    "Calendrier et heure": "fin de mois, nuit, saison",
+    "Biais des porteurs": "beaucoup vendent trop tôt leurs actions gagnantes",
+    "Revenu et valeur de la société": "dividende, bénéfices, prix bon marché",
+    "Machine sans raison": "un programme trouve un motif sans dire pourquoi",
+    "Changement de pouvoir": "l'action vaut plus parce que celui qui décide dans la société change, ou n'a plus le même "
+                             "intérêt",
+    "Risque payé": "on gagne en moyenne un peu plus en gardant l'action quand d'autres refusent l'incertitude",
+}
+CATEGORIE_INCONNUE = "logique inconnue"
+CATEGORIE_REPETITION = "répétition de"
+CATEGORIE_HORS_SUJET = "hors sujet"
+# CE QU'UN ESSAI PASSÉ A DONNÉ (référence « ESSAI:<mot> — <où c'est écrit> ») : mot → (l'étape affichée, sa précision, la
+# note si une fiche existe). POURQUOI : l'étape se déduit de la fiche et du juge ; une idée essayée par une étude, sans
+# fiche, y paraîtrait neuve. « Idée » est réservé à ce qui n'a jamais été essayé (retouche demandée le 23-12-2026 :
+# « Idée · déjà essayée : échec » se contredisait). Le mot rapporte un FAIT PASSÉ, avec sa source ; il change
+# l'AFFICHAGE, jamais la station de R-512 : une idée réfutée avant les règles actuelles peut encore repasser par elles
+# (décision de Jean-Luc du 31-10-2026, A-667). Une fiche l'emporte : l'idée est alors au laboratoire, et la note le dit.
+ESSAIS_PASSES_DU_CATALOGUE = {
+    "échouée": ("Écartée", "essai du passé", "essai du passé : échec"),
+    "essai ancien, à refaire": ("À refaire", "", ""),
+    "sans conclusion": ("À refaire", "essai sans conclusion", "essai du passé : sans conclusion"),
+    "écartée avant essai": ("Écartée", "avant tout essai", ""),
+}
+# LES TROIS LISTES FERMÉES DES CASES. Les types sont les mots de n°24. Les données et les moments d'achat sont les mots
+# du balayage du 31-10-2026 (A-671 ; etudes/JOURNEE_31-10-2026/balayage/idees.py, ses codes ① et ②, tels que
+# INVENTAIRE_DES_IDEES.csv les écrit) : ces deux listes ne sont PAS décidées par Jean-Luc — question ouverte du lot L8,
+# appliquée en attendant parce qu'elle est la seule écrite. « autre, présente » et « autre, absente » se suivent de
+# « : <nom de la donnée> ».
+DONNEES_DU_CATALOGUE = ("cours journaliers d'une valeur", "cours de plusieurs valeurs le même jour", "indice CAC 40",
+                        "consensus des analystes", "dates de résultats/publications", "dividendes", "cours intraday",
+                        "autre, présente", "autre, absente")
+MOMENTS_D_ACHAT_DU_CATALOGUE = ("ouverture du lendemain",
+                                "clôture du jour (habitude de l'auteur ; transposable à l'ouverture du lendemain)",
+                                "clôture du jour (c'est l'idée même)", "ordre à cours limité / à seuil",
+                                "ouverture J+2 / J+3 ou attente", "pendant la séance", "autre (avant une date)")
+TYPES_DU_CATALOGUE = ("signal par valeur", "comparaison entre valeurs", "signal sur tout le marché")
+# LE NOM, POUR LE JUGE, DES DONNÉES DU CATALOGUE QU'IL SAIT FOURNIR. « Disponible chez nous » (n°24) se lit dans la seule
+# liste du juge, JUGE_DES_STRATEGIES.DONNEES_FOURNIES (A-646), jamais recopiée ici (R-708) : une donnée du catalogue
+# absente de cette table, ou traduite en un nom que le juge ne fournit pas, rend l'idée « non testable aujourd'hui,
+# donnée absente ». Le jour où le juge fournit l'indice, il suffit d'une ligne ici. « cours de plusieurs valeurs le
+# même jour » y est depuis le 24-12-2026 : depuis le 22-12-2026 (A-1623) le juge donne ces cours à la fiche qui demande
+# « cours de toutes les valeurs ». L'indice existe au dépôt, mais le juge ne le fournit pas encore.
+DONNEES_DU_CATALOGUE_POUR_LE_JUGE = {"cours journaliers d'une valeur": "cours",
+                                     "cours de plusieurs valeurs le même jour": "cours de toutes les valeurs"}
+# LES SAUTS DE STATION CONNUS, relevés le 23-12-2026. Un saut : une idée a une fiche au registre des stratégies alors que
+# sa ligne est incomplète, ou demande une donnée ou un moment d'achat que le juge n'a pas (interdit par R-512).
+# POURQUOI CETTE LISTE (Cowork, 24-12-2026, CA-3 : « un rouge permanent finit par ne plus être lu ») : ces fiches étaient
+# déjà à l'inventaire du 31-10-2026, avant que R-512 n'existe (04-11-2026) ; on ne les réécrit pas, donc le contrôle
+# resterait rouge pour toujours et un saut NOUVEAU ne se verrait pas. Elles restent affichées (« SAUT CONNU ») ; tout
+# autre saut est un défaut. (numéro, raison exacte) → (les fiches de l'idée ce jour-là, pourquoi). Une fiche de plus, une
+# raison qui change : défaut. Un saut réparé dont la ligne reste ici : défaut aussi, pour que la liste ne fasse que
+# raccourcir. N'Y RIEN AJOUTER sans décision de Jean-Luc.
+SAUTS_DE_STATION_CONNUS = {
+    ("C-18", "ligne incomplète"): (
+        ("EXCL-BQ", "EXCL-BQ-RETEST"), "règle sur la liste d'actions (les banques) : elle n'a pas de moment d'achat"),
+    ("C-33", "ligne incomplète"): (
+        ("C2-GAP-CONSENSUS",), "le moment d'achat n'est pas dit dans la source"),
+    ("C-33", "donnée absente : consensus des analystes"): (
+        ("C2-GAP-CONSENSUS",), "le juge ne reçoit pas l'avis des analystes"),
+    ("C-61", "donnée absente : consensus des analystes, cours intraday"): (
+        ("C2-001",), "le juge ne reçoit ni l'avis des analystes ni les cours pendant la séance"),
+    ("C-61", "moment d'achat non jouable : pendant la séance"): (
+        ("C2-001",), "l'idée achète pendant la séance, le juge n'achète qu'à l'ouverture du lendemain"),
+    ("C-62", "ligne incomplète"): (
+        ("C3-001", "C3-001-RETEST"), "lecture à l'œil de graphiques : aucune règle écrite"),
+    ("C-120", "ligne incomplète"): (
+        ("C5E10-A4-OOS",), "fiche vide : un contrôle de méthode, pas une stratégie"),
+    ("C-121", "ligne incomplète"): (
+        ("EXCL-INDIV", "EXCL-INDIV-RETEST"), "règle « juger action par action » : elle n'a pas de moment d'achat"),
+}
+PREFIXE_D_UNE_CASE_VIDE = "VIDE — "
 # LE REÇU DE LA PREUVE DES LIGNES BRANCHÉES (lot M1FUS12, 03-12-2026 ; exigence 1 du superviseur R-759 de fusion11,
 # réparation décidée par le Chat par délégation, A-1160). POURQUOI : l'empreinte « lignes= » que la faute affichait se
 # recopiait (attaques A1, A1bis, A2 : 48 lignes passées BRANCHÉ à la main, empreinte recopiée, porte ouverte). Une ligne
@@ -2966,6 +3132,8 @@ CONTRATS_PAR_FICHIER = {
     "cac40_ohlcv.csv": COURS_NOUVEAUX,
     "claude_cours_nouveaux.csv": COURS_NOUVEAUX,
     NOM_DU_REGISTRE_DES_STRATEGIES: STRATEGIE,
+    # le catalogue des idées en tableau (lot L8, 20-12-2026) : confronté dès le premier jour
+    NOM_DU_CATALOGUE_DES_IDEES: CATALOGUE_DES_IDEES_COLONNES,
     "claude_journal_lectures.csv": LECTURE,
     "SOCLE.csv": SOCLE,
     "historique_consensus.csv": CONSENSUS,

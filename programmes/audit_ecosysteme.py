@@ -3222,10 +3222,49 @@ def _maillon_du_carnet():
     check("10sexies-Carnet", not defauts, "Le carnet des résultats n'est pas abîmé (A-768 ③)",
           "CARNET DES RÉSULTATS EN DÉFAUT (A-768 ③) : %s" % " · ".join(defauts)[:600], critique=True)
     if a_verifier:
-        check("10sexies-Carnet", False, "", "CARNET, À VÉRIFIER : %s" % " · ".join(a_verifier)[:600])
+        check("10sexies-Carnet", False, "", "CARNET, À VÉRIFIER : %s" % " · ".join(a_verifier))
 
 
 _maillon_du_carnet()
+
+
+def _maillon_du_sequenceur():
+    """Le maillon 10septies du radar : la file des stratégies n'est ni arrêtée, ni oubliée (A-1494).
+
+    ① RÔLE — Dire, chaque soir, que la file des stratégies attend une réponse, ou que plus personne ne la fait avancer.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10sexies.
+    ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée.
+    ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
+    ⑤ SORTIE — Rien. Une ligne au rapport : ✅ ; ❌ si la file est arrêtée, ou si une demande attend sans aucun passage depuis
+      plus de `silence_max_min` ; ⚠️ si le contrôle n'a pas pu tourner.
+      [rend: rien]
+    ⑥ TRAITEMENT — `ENCHAINER_LES_STRATEGIES.pour_le_radar(PROJ)`, la seule définition (R-708).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Relecture du séquenceur du 23-12-2026 (M6) : l'alerte ne sortait pas du programme ; si sa tâche planifiée
+      cessait de tourner, rien ne le disait.
+    ⑨ CE QUI CLOCHE — Une fois par soir seulement : dans la journée, c'est la tâche planifiée qui doit porter l'alerte à
+      Jean-Luc. Une branche « sequenceur » effacée ressemble à une file jamais ouverte ; le ✅ le dit.
+    ⑩ EFFET — Ajoute une ligne à `rapport` ; lance git en réseau.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite ; chaque appel réseau est borné.
+      [sort: non]
+
+    ⑫ DÉFINITIONS — le séquenceur : programmes/ENCHAINER_LES_STRATEGIES.py, qui envoie les stratégies une à une sur GitHub
+      jusqu'à leur verdict · la file : la liste des stratégies à jouer, sur la branche « sequenceur » du dépôt privé
+    """
+    try:
+        _ici = os.path.dirname(chemin_du_code("VERIFIER_LA_CHAINE.py"))
+        if _ici not in sys.path:
+            sys.path.insert(0, _ici)
+        import ENCHAINER_LES_STRATEGIES as _S
+        alerte, calme = _S.pour_le_radar(PROJ)
+    except Exception as e:
+        check("10septies-Séquenceur", False, "", "CONTRÔLE IMPOSSIBLE (R-734) — file des stratégies : %s"
+              % ("%s : %s" % (type(e).__name__, e))[:300])
+        return
+    check("10septies-Séquenceur", not alerte, "File des stratégies (A-1494) : %s" % calme, alerte[:600], critique=True)
+
+
+_maillon_du_sequenceur()
 
 
 def _maillon_des_seuils_par_fiche(ouvertes):
