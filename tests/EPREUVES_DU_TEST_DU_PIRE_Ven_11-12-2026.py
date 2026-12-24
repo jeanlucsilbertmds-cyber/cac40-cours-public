@@ -449,14 +449,14 @@ def cas(d):
         v, fin, vv, o = sortie_reelle()
         l, e = J.test_du_pire_de_la_fiche(dict(fiche, tp="+50.0%", sl="-40.0%"), [o], cours, lec, MP, ("stop", ""))
         attendu = ("dont 1 position(s) absorbee(s) ou sortie(s) de l'indice le jour ou la serie s'arrete, vendue(s) au "
-                   "dernier cours (A-1396, A-1400) ; avec l'ancienne regle (stop) : total -40,538.15 EUR au lieu de "
+                   "dernier cours (A-1396, A-1400) ; avec l'ancienne regle (stop) : total -40,972.15 EUR au lieu de "
                    "+800.00 EUR, verdict CHANGE (verdict = signe du total : gagnante si > 0, perdante sinon, A-1388)")
         return (not e and l.endswith(attendu)), l.strip()[-260:]
 
     def p18b():   # A-1400 : le cas « inchange » — perdante (−800 €) des deux côtés (−40 240 € au stop)
         v, fin, vv, o = sortie_reelle(-800.0)
         l, e = J.test_du_pire_de_la_fiche(dict(fiche, tp="+50.0%", sl="-40.0%"), [o], cours, lec, MP, ("stop", ""))
-        attendu = ("avec l'ancienne regle (stop) : total -40,538.15 EUR au lieu de -800.00 EUR, verdict inchange "
+        attendu = ("avec l'ancienne regle (stop) : total -40,972.15 EUR au lieu de -800.00 EUR, verdict inchange "
                    "(verdict = signe du total : gagnante si > 0, perdante sinon, A-1388)")
         return (not e and l.endswith(attendu)), l.strip()[-200:]
 
@@ -521,6 +521,9 @@ def cas(d):
 
     # (P18 et P18b, fusion finale du 11-12-2026) le total au stop est celui du GAIN JUGÉ (P-1) : −40 538,15 € (le
     # glissement de la vente au stop compris), et non plus le `net` −40 240 €.
+    # DEPUIS LE 24-12-2026 (A-1645) : −40 972,15 €. L'opération est d'août 2007, l'impôt de bourse d'alors est compté :
+    # achat de 100 000 € : 300 − 23 = 277 € ; vente de 60 000 € : 180 − 23 = 157 € ; 277 + 157 = 434,00 € de plus.
+    # Les titres de P18 et P18b, « −40 240 € », gardent le `net` d'origine.
 
     def p19():   # P-1 (relu préparatoire 4) : le verdict du pire se lit sur le gain JUGÉ, jamais sur le `net`
         o = dict(op("2016-01-25", "2016-01-26", "2016-01-28", 100.0), glissement=300.0, net_glissement_paye=-200.0)

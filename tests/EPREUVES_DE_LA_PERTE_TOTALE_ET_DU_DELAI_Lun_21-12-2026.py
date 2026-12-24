@@ -249,6 +249,8 @@ def cas(prog, racine):
             m = mise if haut is None else min(haut, mise)
             if l["nature"] == "ttf":
                 t = max(t, float(l["taux_fraction"] or 0) * mise)
+            elif l["nature"] == "impot_de_bourse":   # A-1645 : taux × ordre + montant, jamais dû avec la taxe de 2012
+                t = max(t, float(l["taux_fraction"]) * m + float(l["montant_eur"]))
             else:
                 p = float(l["taux_fraction"]) * m if l["taux_fraction"] else float(l["montant_eur"])
                 c = max(c, p / 2 if l["sens"] == "aller_retour" else p)
