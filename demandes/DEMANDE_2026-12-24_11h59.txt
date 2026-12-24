@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=CopieBoucles,LectureCours
+pointe=18d271fecd2564437743ad4fc1576c3fab36f64f
