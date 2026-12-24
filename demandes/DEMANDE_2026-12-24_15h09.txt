@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ChaineC5Sabot,RegistreStrategies,PlaceboT7,PlaceboT2,MotifDecaleT7,PorteEntree,MoulinetteEssai,LotM,RepABSabot,RegistreEssais,MoulEssaiT1
+pointe=5f9a10d5771039188cdd2687db24f90407465b3a
