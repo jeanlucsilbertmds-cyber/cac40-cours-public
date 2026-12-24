@@ -35,13 +35,13 @@ CE QUE CE FICHIER ÉPROUVE (Z0, tout doit être vert) :
   E7 le juge des stratégies paie la taxe : un achat de Bouygues à 100,00 € le 30-04-2026 revendu à l'objectif de
      +4 % le lendemain rend 4 000 − 150 − 400 − 156 = +3 294,00 € ; sous le courtage seul, +3 694,00 €.
   E8 (superviseur R-759, C3) le teneur de positions, quand les frais ne se chiffrent pas (liste des valeurs taxées
-     absente pour 2027 — 2023 jusqu'au 04-11-2026, avant le versement de la liste 2012-2023), LAISSE la position ouverte et écrit la raison dans sa case `frais_non_chiffrables` ; et quand
+     absente pour la première année sans liste, lue au fichier — écrite en dur jusqu'au 24-12-2026, A-635 ①), LAISSE la position ouverte et écrit la raison dans sa case `frais_non_chiffrables` ; et quand
      le calcul des frais lève une AUTRE erreur (`KeyError`), il LÈVE au lieu de l'avaler.
   E9 (C3, C4, C12) le radar, maillon 10bis, À UNE DATE FIXÉE (29-10-2026, par l'horloge d'épreuve du dépôt,
      `tests/HORLOGE_D_EPREUVE.py`), rougit sur quatre fautes posées dans une copie : un montant du journal décalé de
      2 €, une position à la vente bloquée, une valeur d'univers retirée de la liste de l'année, et un trade vendu le
      jour de la mise en service sous une étiquette historique (montant juste, seule l'étiquette est fausse).
-  E9bis le même radar le 05-12-2026, sans liste de l'année suivante : ⚠ (l'alerte de décembre).
+  E9bis le même radar le 05-12-2026, la liste de l'année suivante RETIRÉE de la copie : ⚠ (l'alerte de décembre).
   E10 (C5, C10, C11) PROPRIÉTÉ — dans une copie, le barème réel est remplacé par un BARÈME PIÈGE : courtage 0,21 %,
      taxe 0,57 % jusqu'au 30-04-2026 puis 0,13 % à partir du 01-05-2026, et la liste 2026 RETOURNÉE pour Airbus (taxée)
      et Bouygues (non taxée). Chaque chemin qui chiffre un trade doit rendre ce que le piège prédit, calculé À LA MAIN
@@ -263,6 +263,10 @@ SABOTAGES = {
 
 # LES DATES FIXÉES DES ÉPREUVES DU RADAR (relecteur T2, D6) et la mise en service attendue (contrat).
 HORLOGE_E9, HORLOGE_DECEMBRE = "2026-10-29T21:00:00", "2026-12-05T21:00:00"
+# LA PREMIÈRE ANNÉE SANS LISTE DES VALEURS TAXÉES, lue au fichier (24-12-2026, A-635 ①) : écrite en dur, elle faisait
+# rougir E8 et E21 le jour où la liste de l'année était versée.
+with open(os.path.join(DEPOT, "donnees", "VALEURS_TTF.csv"), encoding="utf-8", newline="") as _f:
+    SANS_LISTE = str(max(int(l["annee"]) for l in csv.DictReader(x for x in _f if not x.startswith("#"))) + 1)
 
 
 def _env_horloge(H, dossier, heure):
@@ -499,9 +503,9 @@ def epreuves(sab):
             "    return dict(strategie='S', valeur=v, date_signal=d, date_entree=d, prix_entree='100.0', tp='104.0',\n"
             "                sl='97.5', horizon_fin='2099-01-01', statut='OUVERTE', comptabilite='un_jeton',\n"
             "                regles_pre_trade='', explication='', frais_non_chiffrables='')\n"
-            "c = {'AIRBUS': [dict(date='2027-06-01', open=100.0, high=105.0, low=99.0, close=104.5)]}\n"
-            "tr, rest, inc = T.cloturer([pos('AIRBUS', '2027-06-01')], c, p)\n"
-            "print('BLOQUEE', len(tr), len(rest), rest[0]['statut'], '2027' in rest[0]['frais_non_chiffrables'],\n"
+            "c = {'AIRBUS': [dict(date='SANS_LISTE-06-01', open=100.0, high=105.0, low=99.0, close=104.5)]}\n"
+            "tr, rest, inc = T.cloturer([pos('AIRBUS', 'SANS_LISTE-06-01')], c, p)\n"
+            "print('BLOQUEE', len(tr), len(rest), rest[0]['statut'], 'SANS_LISTE' in rest[0]['frais_non_chiffrables'],\n"
             "      any('VENTE BLOQUEE' in x for x in inc))\n"
             "class Faux:\n"
             "    tester_seance = staticmethod(p.tester_seance); CAPITAL = p.CAPITAL; BAREME_PAR_DEFAUT = 'REEL'\n"
@@ -513,10 +517,10 @@ def epreuves(sab):
             "    def frais_aller_retour(*a, **k):\n"
             "        raise KeyError('faute de programmation')\n"
             "try:\n"
-            "    T.cloturer([pos('AIRBUS', '2027-06-01')], c, Faux)\n"
+            "    T.cloturer([pos('AIRBUS', 'SANS_LISTE-06-01')], c, Faux)\n"
             "    print('AUTRE ERREUR AVALEE')\n"
             "except KeyError:\n"
-            "    print('AUTRE ERREUR LEVEE')\n")
+            "    print('AUTRE ERREUR LEVEE')\n").replace("SANS_LISTE", SANS_LISTE)
     c, o = run(d, "-c", code)
     dire("E8 teneur : vente bloquée dite dans sa case, toute autre erreur lève",
          c == 0 and "BLOQUEE 0 1 OUVERTE True True" in o and "AUTRE ERREUR LEVEE" in o, o.strip()[-120:])
@@ -555,7 +559,7 @@ def epreuves(sab):
         pl = [{k: lignes[0].get(k, "") for k in ch}]
         pl[0]["statut"] = "OUVERTE"
     if pl:
-        pl[0]["frais_non_chiffrables"] = "2027-01-04 TP : liste 2027 absente"
+        pl[0]["frais_non_chiffrables"] = SANS_LISTE + "-01-04 TP : liste " + SANS_LISTE + " absente"
     with open(fp, "w", encoding="utf-8", newline="") as f:
         w = csv.DictWriter(f, fieldnames=ch); w.writeheader(); w.writerows(pl)
     ft = os.path.join(d9, "donnees", "VALEURS_TTF.csv")
@@ -566,11 +570,13 @@ def epreuves(sab):
     p9 = subprocess.run([sys.executable, "-B", "programmes/audit_ecosysteme.py", d9], cwd=d9, capture_output=True,
                         text=True, env=_env_horloge(H, d9, HORLOGE_E9))
     o = p9.stdout + p9.stderr
-    # le même radar le 5 décembre, liste de l'année suivante absente : ⚠ (C3 ① du superviseur T1 ; T2, D5 « MB »)
+    # le même radar le 5 décembre, liste de l'année suivante RETIRÉE de la copie (elle paraît vers la mi-décembre, le
+    # dépôt la porte ensuite) : ⚠ (C3 ① du superviseur T1 ; T2, D5 « MB »)
+    an_suivant = str(int(HORLOGE_DECEMBRE[:4]) + 1)
+    open(ft, "w", encoding="utf-8", newline="").write("".join(l for l in tt if not l.startswith(an_suivant + ",")))
     p9b = subprocess.run([sys.executable, "-B", "programmes/audit_ecosysteme.py", d9], cwd=d9, capture_output=True,
                          text=True, env=_env_horloge(H, d9, HORLOGE_DECEMBRE))
     ob = p9b.stdout + p9b.stderr
-    an_suivant = str(int(HORLOGE_DECEMBRE[:4]) + 1)
     shutil.rmtree(d9)
     dire("E9 radar 10bis (horloge fixée) : montant décalé, vente bloquée, valeur hors liste, étiquette historique "
          "récente — quatre ❌",
@@ -915,7 +921,7 @@ def epreuves(sab):
     # journal (R-732 ; seuls le gain et, pour un cas, la date d'achat changent), sous HIST_COURTAGE_SANS_TTF puis REEL :
     #   10 gains (borne basse de Wilson > point mort → vert) · 10 pertes (→ rouge) · 3 gains (pas de borne basse →
     #   « echantillon insuffisant », point mort écrit) · aucune opération (case vide, verdict SANS étiquette) ·
-    #   10 gains achetés le 01-06-2027 (aucune liste des valeurs taxées pour 2027 : sous REEL, « point mort non
+    #   10 gains achetés le 1er juin de la première année sans liste des valeurs taxées (SANS_LISTE : sous REEL, « point mort non
     #   chiffrable », case vide, sans étiquette ; sous le courtage seul la taxe n'est pas lue, la ligne est verte).
     # L'épreuve EXIGE d'avoir atteint les cinq branches que le code de `ligne` porte (vert, rouge, attente avec point
     # mort, attente sans point mort, non chiffrable) : si un seuil bouge et qu'une branche n'est plus atteinte, elle
@@ -933,7 +939,7 @@ def epreuves(sab):
                         "if (r.get('etat_vie') or '').strip().upper() in ('QA', 'PRODUCTION'))\n"
                         "f = lambda n, pnl, **k: [dict(vraie, pnl_net_eur=pnl, **k) for _ in range(n)]\n"
                         "cas = {'vert': f(10, '3000'), 'rouge': f(10, '-2600'), 'insuffisant': f(3, '3000'), 'aucune': [],\n"
-                        "       'sans_liste': f(10, '3000', date_entree='2027-06-01')}\n"
+                        "       'sans_liste': f(10, '3000', date_entree='" + SANS_LISTE + "-06-01')}\n"
                         "vus, faux = set(), []\n"
                         "for bar in ('HIST_COURTAGE_SANS_TTF', 'REEL'):\n"
                         "    m._positions().BAREME_DES_VERDICTS = bar\n"

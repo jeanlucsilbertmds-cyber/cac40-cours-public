@@ -60,6 +60,7 @@ USAGE
 ⑪ TERMINAISON — Chaque programme lancé par la sonde est borné à 300 s, chaque sonde à 600 s. Durée mesurée le
   20-11-2026 : voir echanges/A_RELIRE.md. [sort: oui — code]
 """
+import csv
 import json
 import os
 import shutil
@@ -86,7 +87,9 @@ COMPLETES = ["IND-001-RETEST", "C5E10-QA-V1", "C5E10-OBS-V1", "C5-EI-PARAMS",   
 # « passent : [..., 'IND-003-RETEST'] »). Une fiche complète de plus est attendue : elle passe le contrat. LIMITE : la
 # liste reste une énumération ; chaque fiche complète ajoutée au registre la fera rougir (A-1610).
              "FORCE-REL-252",    # ajoutée le 22-12-2026 : fiche C-35 (force relative), même cas que la précédente
-             "CONNORS-RSI2-SOUS5"]   # ajoutée le 24-12-2026 : fiche C-103 (RSI 2 jours de Connors), même cas
+             "CONNORS-RSI2-SOUS5",   # ajoutée le 24-12-2026 : fiche C-103 (RSI 2 jours de Connors), même cas
+             "RETOUR-MOYENNE-200",   # ajoutée le 24-12-2026 : fiche C-288 (retour au-dessus de la moyenne 200 jours), même cas
+             "PEU-LIQUIDES-60"]   # ajoutée le 24-12-2026 : fiche C-282 (les moins faciles à revendre), même cas
 CASES_C5_EI_RETEST = {"univers", "tp", "sl", "horizon", "periode", "module_signal", "fonction_signal", "entree",
                       "donnees_demandees"}   # cas connu du 14-11-2026 : neuf cases
 JOUER = "programmes/JOUER_LES_VERSIONS.py"
@@ -222,7 +225,7 @@ def sonde(programmes, A, B, C, D, E, F, G):
       E6 période « banane » et univers « TTE,ZZZ » ensemble · E7 « sans stop » au soir / au labo · E8 module absent ·
       E8b un réglage de signal nommé « periode » (vraie fiche IND-001-RETEST, réglage « inconnu » ajouté) ·
       E9 référentiel absent (C) · E10 forme du contrat · E11 PREPARER ⓪ · E12 porte du juge · ajoutées le 19-11-2026
-      (relecteur neuf, I2, M1, M2 ③, M3) : E5b période qui déborde sur 2027 (année sans liste, taxée) · E6b T2 sur une
+      (relecteur neuf, I2, M1, M2 ③, M3) : E5b période qui déborde sur la première année sans liste (taxée ; lue au fichier, A-635 ①) · E6b T2 sur une
       fiche du LABO (période « banane », tp « x », entree vide : les trois cases nommées) · E13 id vide · E14
       MODULE_POSITIONS absent (D) : ContratImpossible · E15 JOUER_LES_VERSIONS (copie E, registre réécrit après ⓪) :
       arrêt nommé sur le contrat, la case univers nommée (depuis le 20-11-2026), avant tout jeu · ajoutées le
@@ -299,9 +302,11 @@ def sonde(programmes, A, B, C, D, E, F, G):
     e("E5 valeur sans ligne VALEURS_TTF 2025 : refus univers nommé ; une fiche sans elle passe", e5)
 
     def e5b():
-        r = m(dict(fiches["C5-EI-PARAMS"], periode="2024-04-29 -> 2027-03-11"))
-        return any(x.startswith("univers : AIR") and "2027" in x for x in r), r
-    e("E5b période qui déborde sur 2027 (taxée, sans liste) : refus univers nommé, l'année dite", e5b)
+        with open(os.path.join(B, "donnees", "VALEURS_TTF.csv"), encoding="utf-8", newline="") as f:
+            sans = str(max(int(l["annee"]) for l in csv.DictReader(x for x in f if not x.startswith("#"))) + 1)
+        r = m(dict(fiches["C5-EI-PARAMS"], periode="2024-04-29 -> %s-03-11" % sans))
+        return any(x.startswith("univers : AIR") and sans in x for x in r), r
+    e("E5b période qui déborde sur la première année sans liste (taxée) : refus univers nommé, l'année dite", e5b)
 
     def e6():
         r = m(dict(fiches["C5E10-QA-V1"], periode="banane", univers="TTE,ZZZ"))
