@@ -29,7 +29,8 @@
 #    (quantité × prix) à l'entrée ET à la sortie (décision de Jean-Luc du
 #    11-08-2026, A-50), plus la taxe sur les transactions financières à l'achat
 #    des valeurs taxées (0,3 % jusqu'au 31-03-2025, 0,4 % depuis), selon la liste
-#    annuelle `donnees/VALEURS_TTF.csv`. Jamais de forfait pour un trade nouveau.
+#    annuelle `donnees/VALEURS_TTF.csv`, et, jusqu'au 31-12-2007, l'impôt sur les
+#    opérations de bourse, à l'achat ET à la vente, toutes valeurs (A-1645). Jamais de forfait pour un trade nouveau.
 #  · Capital : 100 000 € par stratégie ; quantité fractionnaire.
 # ══════════════════════════════════════════════════════════════
 
@@ -551,6 +552,32 @@ def _instrument_couvert(colonne, instrument):
     return c == i
 
 
+def _impot_de_bourse(ligne, montant):
+    """L'impôt sur les opérations de bourse d'un ordre, dans la tranche d'une ligne du barème.
+
+    ① RÔLE — Le seul endroit où se calcule cet impôt (R-708 : deux calculs d'une même chose divergent toujours).
+    ② CONTEXTE D'APPEL — `cout_d_un_ordre` (un ordre) et `frais_au_plus_d_un_ordre` (le majorant).
+    ③ ENTRÉE — `ligne` : une ligne « impot_de_bourse » de `donnees/BAREME_FRAIS.csv` · `montant` : la valeur échangée.
+    ④ CONDITIONS D'ENTRÉE — `montant` est dans la tranche de la ligne ; `taux_fraction` et `montant_eur` remplis.
+    ⑤ SORTIE — UNE valeur : l'impôt, en euros.
+      [rend: 1]
+    ⑥ TRAITEMENT — `taux_fraction` × `montant` + `montant_eur`.
+    ⑦ UNITÉ — Euros ; le taux en fraction.
+    ⑧ POURQUOI — L'article 978 donne deux taux (0,3 % puis 0,15 %), un abattement (23 €) et un plafond (610 €) : par
+      tranche de valeur d'ordre, cela fait une droite, que deux colonnes déjà présentes suffisent à écrire. Exemple :
+      100 000 € en 2005 → 0,003 × 100 000 − 23 = 277,00 €.
+    ⑨ CE QUI CLOCHE — Aucun arrondi ici. La règle légale de 2000 à 2007 n'est pas établie : en 1992, au franc inférieur
+      (Defrénois) ; un tarif d'époque colle avec l'euro le plus proche. Écart : moins de 1 € par ordre.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève `ValueError` si une des deux cases est vide.
+      [sort: non]
+    """
+    taux, fixe = _nombre(ligne["taux_fraction"]), _nombre(ligne["montant_eur"])
+    if taux is None or fixe is None:
+        raise ValueError("ligne d'impôt de bourse incomplète : `taux_fraction` et `montant_eur` sont tous deux exigés")
+    return taux * montant + fixe
+
+
 def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action"):
     """Ce que coûte UN ordre : le courtage et la taxe, séparément, lus dans le barème daté.
 
@@ -569,8 +596,10 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
     ④ CONDITIONS D'ENTRÉE — Le barème nommé existe ; pour la date, l'instrument, le
       sens et le montant, EXACTEMENT une ligne de courtage (ou de forfait) s'applique,
       et au plus une ligne de taxe.
-    ⑤ SORTIE — UNE valeur : un dictionnaire de TROIS clés — `courtage`, `taxe` (en
-      euros) et `bareme` (le nom appliqué).
+    ⑤ SORTIE — UNE valeur : un dictionnaire de QUATRE clés — `courtage`, `taxe` (la
+      taxe sur les transactions financières, depuis 2012), `impot_de_bourse` (l'impôt sur
+      les opérations de bourse, jusqu'au 31-12-2007), en euros, et `bareme` (le nom
+      appliqué). Le coût de l'ordre est la somme des trois premières.
       [rend: 1]
     ⑥ TRAITEMENT — ① garder les lignes du barème nommé qui couvrent l'instrument, le
       sens et la date, et dont les seuils encadrent le montant arrondi au centime ·
@@ -578,7 +607,10 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
       « aller_retour » se partage par moitié entre l'achat et la vente · ③ taxe : la
       ligne de taxe, appliquée à une action seulement si `valeur_taxee` le dit pour
       l'année de la date ; un fonds coté prend le taux de sa ligne (zéro) sans liste ·
-      ④ les frais de gestion annuels d'un fonds ne sont pas un coût d'ordre : ignorés.
+      ④ les frais de gestion annuels d'un fonds ne sont pas un coût d'ordre : ignorés ·
+      ⑤ impôt de bourse (A-1645, 24-12-2026) : la ligne « impot_de_bourse » dont la
+      tranche contient le montant vaut `taux_fraction` × montant + `montant_eur`, pour
+      toute action, sans liste de valeurs, à l'achat comme à la vente.
     ⑦ UNITÉ — **`montant` et le résultat en EUROS ; les taux du barème en FRACTIONS**
       (0,0015 vaut 0,15 %) ; les dates en texte AAAA-MM-JJ, vérifiées au calendrier
       (`_date_du_calendrier`) puis comparées comme du texte, ce qui est exact pour des
@@ -587,6 +619,12 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
       le dire (ÉTUDE 18, § 5). Exemple : achat de 100 000 € de Bureau Veritas le
       27-07-2026 — 150,00 € de courtage et 400,00 € de taxe ; même achat d'Airbus —
       150,00 € et 0,00 €.
+      L'IMPÔT DE BOURSE A SA PROPRE CLÉ parce qu'il ne se comporte pas comme la taxe de
+      2012 : dû aussi à la vente, sur toutes les valeurs, et sans la remise du jour même.
+      Le mêler à `taxe` ferait appliquer cette remise à tort (`frais_aller_retour`).
+      L'abattement (23 €) et le plafond (610 €) de l'article 978 du code général des
+      impôts tiennent dans les colonnes existantes, parce que l'impôt est une droite par
+      tranche : ordre de 100 000 € en 2005 → 0,003 × 100 000 − 23 = 277,00 €.
     ⑨ CE QUI CLOCHE — ① (RÉGLÉ LE 29-10-2026, C11 : la date de l'ordre et les bornes
       du barème sont vérifiées au calendrier avant d'être comparées.) ② Le courtage minimal de 4,90 € et le taux de 0,15 %
       se départagent au centime (3 000,00 € contre 3 000,01 €) : un montant non arrondi
@@ -595,11 +633,19 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
       ④ `instrument` n'est transmis par AUCUN appelant du circuit : tous chiffrent une
       action. Une stratégie sur un fonds coté serait taxée comme une action, ou lèverait
       faute de la valeur dans la liste — défaut latent et bruyant (C13 du relecteur T1,
-      29-10-2026), au BACKLOG.
+      29-10-2026), au BACKLOG. ⑤ L'IMPÔT DE BOURSE D'UN FONDS COTÉ, AVANT 2008, ATTEND
+      UNE DÉCISION DE JEAN-LUC (A-1645). Suite du ④ : le juge ne transmettant pas
+      `instrument`, un fonds y est chiffré comme une action, donc paie l'impôt (854 € de
+      frais pour un achat-vente de 100 000 € en 2005). Seul un appelant qui dit « etf »
+      obtient `impot_de_bourse` = 0, sans avertissement (300 €). ⑥ Les exonérations de
+      l'impôt de bourse (non-résident ; société de 150 M€ au plus depuis la loi de
+      finances pour 2005 ; avant, compartiments de province et nouveau marché) ne sont pas
+      appliquées : le coût est alors trop haut, jamais trop bas.
     ⑩ EFFET — Lit deux fichiers au premier appel ; n'écrit rien.
     ⑪ TERMINAISON — Rend la main ; lève `ValueError` (date illisible ou absente du
       calendrier, barème inconnu, sens inconnu, montant négatif, nature inconnue, zéro ou
-      plusieurs courtages, plusieurs taxes) et `FraisNonChiffrables` (valeur ou année
+      plusieurs courtages, plusieurs taxes, plusieurs impôts de bourse ou une de leurs
+      lignes incomplète) et `FraisNonChiffrables` (valeur ou année
       absente de la liste des valeurs taxées).
       [sort: non]
     """
@@ -614,7 +660,7 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
     lignes = [l for l in toutes if l["nom_bareme"] == nom]
     if not lignes:
         raise ValueError(f"barème inconnu : {nom!r} (donnees/BAREME_FRAIS.csv)")
-    courtages, taxes = [], []
+    courtages, taxes, impots = [], [], []
     for l in lignes:
         if not _instrument_couvert(l["instrument"], instrument):
             continue
@@ -644,6 +690,8 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
             courtages.append(part / 2.0 if cote == "aller_retour" else part)
         elif nature == "ttf":
             taxes.append(taux if taux is not None else 0.0)
+        elif nature == "impot_de_bourse":
+            impots.append(_impot_de_bourse(l, m))
         else:
             raise ValueError(f"nature inconnue dans le barème {nom!r} : {nature!r}")
     if len(courtages) != 1:
@@ -651,6 +699,8 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
                          f"{len(courtages)} ligne(s) de courtage s'appliquent, une exactement est attendue")
     if len(taxes) > 1:
         raise ValueError(f"barème {nom!r}, {sens} le {date} : {len(taxes)} lignes de taxe s'appliquent")
+    if len(impots) > 1:
+        raise ValueError(f"barème {nom!r}, {sens} le {date} : {len(impots)} lignes d'impôt de bourse s'appliquent")
     taxe = 0.0
     if taxes:
         if instrument == "action":
@@ -658,7 +708,7 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
                 taxe = taxes[0] * m
         else:
             taxe = taxes[0] * m
-    return {"courtage": courtages[0], "taxe": taxe, "bareme": nom}
+    return {"courtage": courtages[0], "taxe": taxe, "impot_de_bourse": impots[0] if impots else 0.0, "bareme": nom}
 
 
 def frais_au_plus_d_un_ordre(montant, sens):
@@ -678,13 +728,15 @@ def frais_au_plus_d_un_ordre(montant, sens):
       frais de gestion annuels (pas un coût d'ordre) et les lignes d'un autre sens · ② garder les lignes dont la
       fourchette de valeur d'ordre rencontre [0, montant] · ③ courtage : le plus grand de (taux × la plus grande valeur
       couverte, ou le montant fixe ; un forfait « aller_retour » compte pour moitié, comme `cout_d_un_ordre`) · ④ taxe :
-      le plus grand taux × montant · ⑤ rendre courtage maximal + taxe maximale.
+      le plus grand taux × montant, ou le plus grand impôt de bourse d'une tranche (A-1645) · ⑤ rendre courtage
+      maximal + taxe maximale. Le PLUS GRAND des deux et non leur somme : l'impôt de bourse finit le 31-12-2007, la
+      taxe commence le 01-08-2012, aucun ordre ne paie les deux.
     ⑦ UNITÉ — `montant` et le résultat en EUROS ; les taux du barème en fractions.
     ⑧ POURQUOI — Un ordre réel ne peut pas coûter plus que ce majorant, puisqu'il prend UNE ligne de courtage et AU
       PLUS une ligne de taxe parmi celles-ci (`cout_d_un_ordre`), sur un montant ≤ `montant`. Les frais se lisent à
       leur source, le barème, jamais recopiés (R-708 : deux implémentations d'une même chose divergent toujours).
       Exemple (barème au 21-12-2026) : achat de 100 000 € → 150 € de courtage + 0,4 % de taxe = 550 € ; vente d'au plus
-      100 000 € → 150 € (la taxe ne frappe que l'achat).
+      100 000 € → 150 € + 277,13 € d'impôt de bourse = 427,13 € (ordre de 2001 ; 150 € seulement avant A-1645).
     ⑨ CE QUI CLOCHE — Le majorant prend tous les barèmes, même ceux qui ne s'appliquent plus (HIST_FORFAIT_300) : il
       est large, jamais trop étroit ; c'est voulu, l'appelant ne sait pas quel barème a chiffré le gain.
     ⑩ EFFET — Lit le barème au premier appel (cache du module) ; n'écrit rien.
@@ -711,13 +763,15 @@ def frais_au_plus_d_un_ordre(montant, sens):
             courtage = max(courtage, part / 2.0 if cote == "aller_retour" else part)
         elif nature == "ttf":
             taxe = max(taxe, (taux or 0.0) * montant)
+        elif nature == "impot_de_bourse":
+            taxe = max(taxe, _impot_de_bourse(l, plus_grand))
         else:
             raise ValueError(f"nature inconnue dans le barème : {nature!r}")
     return courtage + taxe
 
 
 def frais_ordre(quantite, prix, valeur, date, sens, bareme=None, instrument="action"):
-    """Frais d'UN ordre, en euros : courtage + taxe, lus dans le barème daté.
+    """Frais d'UN ordre, en euros : courtage + taxe + impôt de bourse, lus dans le barème daté.
 
     ① RÔLE — **Chiffrer ce que coûte UN passage d'ordre.** Appelée deux fois par
       trade : à l'achat et à la vente.
@@ -731,7 +785,7 @@ def frais_ordre(quantite, prix, valeur, date, sens, bareme=None, instrument="act
     ⑤ SORTIE — UNE valeur : le montant des frais.
       [rend: 1]
     ⑥ TRAITEMENT — ① la valeur échangée est quantité × prix · ② `cout_d_un_ordre` en
-      donne le courtage et la taxe · ③ rendre leur somme.
+      donne le courtage, la taxe et l'impôt de bourse · ③ rendre leur somme.
     ⑦ UNITÉ — **`quantite` en titres, `prix` et le résultat en EUROS.**
     ⑧ POURQUOI — **Les frais portent sur la VALEUR ÉCHANGÉE et dépendent de la valeur
       et de la date** (la taxe). Jusqu'au 29-10-2026 elle prenait un taux, 0,0015 ; ce
@@ -743,7 +797,7 @@ def frais_ordre(quantite, prix, valeur, date, sens, bareme=None, instrument="act
       [sort: non]
     """
     c = cout_d_un_ordre(valeur, date, sens, quantite * prix, bareme, instrument)
-    return c["courtage"] + c["taxe"]
+    return c["courtage"] + c["taxe"] + c["impot_de_bourse"]
 
 
 def frais_aller_retour(quantite, prix_achat, prix_vente, valeur, date_achat, date_vente, bareme=None,
@@ -765,8 +819,8 @@ def frais_aller_retour(quantite, prix_achat, prix_vente, valeur, date_achat, dat
       aurait payée s'il n'avait pas été revendu le jour même, 0 sinon).
       [rend: 1]
     ⑥ TRAITEMENT — ① chiffrer l'achat et la vente par `cout_d_un_ordre`, chacun à son
-      jour · ② si l'achat et la vente tombent le même jour, retirer la taxe de l'achat ·
-      ③ additionner.
+      jour · ② si l'achat et la vente tombent le même jour, retirer la taxe de l'achat,
+      jamais l'impôt de bourse · ③ additionner.
     ⑦ UNITÉ — **EUROS.** `quantite` en titres.
     ⑧ POURQUOI — La taxe frappe le SOLDE NET des acquisitions en fin de journée : « Seul
       le solde net des acquisitions en fin de journée est dans ce cas soumis à la taxe »
@@ -778,6 +832,9 @@ def frais_aller_retour(quantite, prix_achat, prix_vente, valeur, date_achat, dat
       taxe ; revendus le lendemain — 400,00 € de taxe en plus. L'exonération porte sur
       l'aller-retour, pas sur un ordre : la mettre dans un seul appelant aurait laissé
       les autres taxer (deux implémentations divergent toujours, R-708).
+      L'IMPÔT DE BOURSE (jusqu'au 31-12-2007) N'A PAS CETTE REMISE : l'article 978 taxait
+      « toute opération de bourse ayant pour objet l'achat ou la vente », donc les deux
+      ordres, même le même jour ; aucune remise trouvée dans le texte (A-1645).
     ⑨ CE QUI CLOCHE — L'exonération suppose que TOUT ce qui a été acheté est revendu le
       jour même, ce qui est le cas ici (capital entier, revente entière). Une revente
       partielle n'existe pas dans ce système ; elle demanderait de taxer le solde.
@@ -788,8 +845,8 @@ def frais_aller_retour(quantite, prix_achat, prix_vente, valeur, date_achat, dat
     a = cout_d_un_ordre(valeur, date_achat, "achat", quantite * prix_achat, bareme, instrument)
     v = cout_d_un_ordre(valeur, date_vente, "vente", quantite * prix_vente, bareme, instrument)
     exoneree = a["taxe"] if date_achat == date_vente else 0.0
-    f_achat = a["courtage"] + a["taxe"] - exoneree
-    f_vente = v["courtage"] + v["taxe"]
+    f_achat = a["courtage"] + a["taxe"] - exoneree + a["impot_de_bourse"]
+    f_vente = v["courtage"] + v["taxe"] + v["impot_de_bourse"]
     return {"achat": f_achat, "vente": f_vente, "total": f_achat + f_vente, "taxe_exoneree": exoneree}
 
 
@@ -1510,6 +1567,14 @@ def _calibrage():
                  round(cout_d_un_ordre("AIRBUS", "2026-07-27", "achat", 100000.0)["courtage"], 2), 150.00)
         comparer("courtage, ordre de 3 000 €",
                  round(cout_d_un_ordre("AIRBUS", "2026-07-27", "achat", 3000.0)["courtage"], 2), 4.90)
+        print("── L'IMPÔT DE BOURSE D'AVANT 2008 (A-1645), ORDRE DE 100 000 € ──")
+        # Attendus à la main : 0,003 × 100 000 − 23 = 277,00 € ; en 2008, plus rien.
+        comparer("impôt de bourse, achat du 2005-06-15",
+                 round(cout_d_un_ordre("RNO", "2005-06-15", "achat", 100000.0)["impot_de_bourse"], 2), 277.00)
+        comparer("impôt de bourse, vente du 2005-06-15",
+                 round(cout_d_un_ordre("RNO", "2005-06-15", "vente", 100000.0)["impot_de_bourse"], 2), 277.00)
+        comparer("impôt de bourse, achat du 2008-01-02",
+                 round(cout_d_un_ordre("RNO", "2008-01-02", "achat", 100000.0)["impot_de_bourse"], 2), 0.00)
         print("── L'ALLER-RETOUR DU MÊME JOUR NE PAIE PAS LA TAXE (BOFiP, BOI-TCA-FIN-10-10, § 60) ──")
         # Attendus faits à la main : vente de 100 000 × 29,24 / 27,28 = 107 184,75 € ;
         # courtage 0,15 % = 160,78 € ; achat 150,00 € ; taxe d'achat 400,00 €.
