@@ -940,14 +940,42 @@ def n26_programme_absent(b):
     return ok, "codes %d puis %d" % (avant[0], apres[0])
 
 
+def n32_temoin(b):
+    """N32 — un témoin (A-1656) : rangé une fois, marqué, zéro version, ni défaut ni fiche réclamée, jamais pris pour un
+    résultat joué ; un fichier sans la marque est refusé. [rend: 2] ①–⑪ : cas ; chiffres inventés ; rend la main. [sort: non]"""
+    b.copie()
+    f = os.path.join(b.d, "temoin.csv")
+    champs = b.K.C.TEMOIN_COMME_LE_LIVRE
+    def poser(nature):
+        """Écrit le fichier témoin. [rend: rien] ①–⑪ : outil du cas ; écrit. [sort: non]"""
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write(",".join(champs) + "\n" + ",".join({"nature": nature, "strategie": b.L.SID}.get(c, "7") for c in champs) + "\n")
+    poser("RETENU")
+    faux = b.outil("--temoin", f)[0]
+    poser('"%s"' % b.K.C.CARNET_TEMOIN)
+    fait, encore, controle = b.outil("--temoin", f, "--mention=essai"), b.outil("--temoin", f), b.outil("--controler")
+    lignes = b.index()
+    l = lignes[0] if lignes else {}
+    garde = l and b.fichier("%s/TEMOIN_%s.csv" % (l["id_lancement"], b.L.SID)) == open(f, "rb").read()
+    memes = b.K.chercher(b.clone, dict(l, detail=[])) if l else None
+    ok = faux == 2 and fait[0] == 0 and "RANGÉ" in fait[1] and "DÉJÀ" in encore[1] and len(lignes) == 1 and garde and \
+        controle[0] == 0 and "0 défaut(s), 0 lancement(s) à vérifier" in controle[1] and memes == ([], []) and \
+        (l["resultat"], l["versions"], l["retenues_par_le_tri"], l["essai"]) == ("TÉMOIN, JAMAIS RETENU", "0", "0", "TEMOIN") and \
+        l["mention"].startswith("TÉMOIN, JAMAIS RETENU") and "TEMOIN_%s.csv" % b.L.SID in b.outil("--index")[1]
+    return ok, "sans marque %d, fait %s, contrôle %s" % (faux, fait, controle[1][-120:])
+
+
 CAS = [n1_ranger, n2_refuser, n3_rejeu, n4_reprise, n5_ecriture_impossible, n6_injoignable, n7_code_ou_donnees,
        n8_code_change_en_route, n9_deux_ecrivains, n10_controler, n11_vraie_ligne, n12_vrai_code, n13_noms, n14_jamais_forcer,
        n15_meme_identifiant, n16_relire_apres_la_poussee, n17_inconnu, n18_commencee_avant, n19_ecart_avec_le_releve,
        n20_fichiers_ouverts, n21_controles, n22_jeton, n23_aucune_operation, n24_finie_sans_reseau, n25_regle_du_tri,
-       n26_programme_absent, n27_disparu, n28_delais, n29_vide_puis_joue, n30_deux_fois_vide, n31_abandon]
+       n26_programme_absent, n27_disparu, n28_delais, n29_vide_puis_joue, n30_deux_fois_vide, n31_abandon, n32_temoin]
 
 # (nom, ce qui est retiré, programme, texte, texte saboté, le cas qui DOIT tomber)
 SABOTAGES = [
+    ("S32a", "le contrôle réclame la fiche d'un témoin", CARNET, '[l for l in index if l["resultat"] != C.CARNET_TEMOIN]',
+     "list(index)", n32_temoin),
+    ("S32b", "un fichier sans la marque est rangé", CARNET, ' or {l["nature"] for l in table} != {C.CARNET_TEMOIN} or len(', " or len(", n32_temoin),
     ("S1", "le lanceur ne range plus", LANCEUR, "    code = ranger_au_carnet(ch, etat, carnet)\n", "    code = None\n", n1_ranger),
     ("S2", "le lanceur ne consulte plus", LANCEUR,
      "                code = consulter_le_carnet(racine, sid, ch, etat, carnet, rejeu)\n", "                code = None\n",
