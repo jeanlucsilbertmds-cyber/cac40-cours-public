@@ -760,14 +760,14 @@ def lire_la_strategie_a_jouer(racine):
       en UTF-8, est un objet JSON aux champs EXACTEMENT C.CHAMPS_DE_LA_STRATEGIE_A_JOUER, chacun du type de
       C.TYPES_DE_LA_STRATEGIE_A_JOUER ; sinon ValueError.
     ⑤ SORTIE — UNE valeur : un dictionnaire {"strategie": texte non vide, "essai": texte non vide, "tranches": entier
-      ≥ 2, "cours_du_maitre": booléen}. Lève ValueError, message nommant le fichier et le défaut : fichier absent,
+      ≥ 1, "cours_du_maitre": booléen}. Lève ValueError, message nommant le fichier et le défaut : fichier absent,
       illisible, JSON invalide, pas un objet, champ manquant, champ hors contrat, mauvais type, texte vide ou portant
-      « / », « \\ » ou commençant par « . », tranches < 2.
+      « / », « \\ » ou commençant par « . », tranches < 1.
     [rend: 1]
     ⑥ TRAITEMENT — ① chemin = racine + C.STRATEGIE_A_JOUER ; ② lecture et json.loads (FileNotFoundError, OSError,
       UnicodeDecodeError, JSONDecodeError → ValueError) ; ③ objet ; ④ champs manquants, puis champs hors contrat ;
       ⑤ chaque type : bool pour bool, int sans bool pour int, str non vide sans séparateur de chemin pour str ;
-      ⑥ tranches ≥ 2 ; ⑦ rendu dans l'ordre du contrat.
+      ⑥ tranches ≥ 1 ; ⑦ rendu dans l'ordre du contrat.
     ⑦ UNITÉ — « tranches » : nombre de tranches du découpage.
     ⑧ POURQUOI — La table des épreuves longues n'admet que des arguments figés et est pleine (A-1559, conception du
       19-12-2026 §2) : une famille unique lit la stratégie dans la branche jouée. Un champ faux doit arrêter la machine
@@ -807,8 +807,8 @@ def lire_la_strategie_a_jouer(racine):
         if not bon:
             raise ValueError("%s : champ « %s » : %s attendu%s, lu %r" % (
                 chemin, c, t.__name__, " non vide, sans « / », « \\ » ni « . » de tête" if t is str else "", v))
-    if d["tranches"] < 2:
-        raise ValueError("%s : « tranches » doit valoir au moins 2, lu %d" % (chemin, d["tranches"]))
+    if d["tranches"] < 1:   # 1 depuis le 25-12-2026 (A-1656) : une grille d'un seul réglage se joue en une tranche
+        raise ValueError("%s : « tranches » doit valoir au moins 1, lu %d" % (chemin, d["tranches"]))
     return {c: d[c] for c in C.CHAMPS_DE_LA_STRATEGIE_A_JOUER}
 
 
