@@ -76,7 +76,7 @@ ORDRES_QUI_PAIENT = ("enchere_gratuite", "les_deux")
 ORDRES_QUI_PAIENT_PAR_DEFAUT = "enchere_gratuite"
 # Les motifs de `MODULE_POSITIONS.vendre` dont le prix est atteint PENDANT la séance continue (le seuil lui-même) :
 # l'objectif et le stop touchés en séance. Tout autre motif (SL_GAP, TP_GAP : l'ouverture ; HORIZON : la clôture ou
-# l'ouverture ; FIN_DES_DONNEES : la dernière clôture) est un prix d'enchère.
+# l'ouverture ; SIGNAL : l'ouverture ; FIN_DES_DONNEES : la dernière clôture) est un prix d'enchère.
 MOTIFS_VENDUS_EN_SEANCE = ("TP", "SL")
 
 # LES DEUX ESTIMATEURS DE L'ÉCART (voir l'en-tête) ; le principal retire le coût du gain, l'autre s'affiche.

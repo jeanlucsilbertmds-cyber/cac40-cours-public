@@ -26,6 +26,9 @@ USAGE
     python3 -B programmes/TENIR_LE_CARNET_DES_RESULTATS.py <dépôt> --ajouter-la-fiche <dossier de chaîne>
         ajoute, et POUSSE, la fiche complète (A-787 ; programmes/FAIRE_LA_FICHE_COMPLETE.py) au lancement déjà rangé dont
         elle vient : pour les chaînes jouées avant le 23-12-2026, ou dont la fiche a échoué
+    python3 -B programmes/TENIR_LE_CARNET_DES_RESULTATS.py <dépôt> --temoin <fichier.csv> [--mention=<texte>]
+        range, et POUSSE, une mesure faite à côté du circuit (programmes/MESURER_LE_TEMOIN_COMME_LE_LIVRE.py), marquée
+        « TÉMOIN, JAMAIS RETENU » : zéro version, aucun tri, aucune fiche réclamée
     --premier-import (avec --importer ou --abandonner) : à l'INSTALLATION seulement, tant que le réglage
         « premier_commit_du_carnet » n'est pas écrit. Ordre : ranger tout avec cette option ; lire le premier commit
         (git rev-list --max-parents=0 origin/carnet/resultats-des-strategies) ; l'écrire dans
@@ -788,6 +791,9 @@ def ou_lire(ligne):
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
+    if ligne["resultat"] == C.CARNET_TEMOIN:
+        return "git show %s/%s:%s/%s_%s.csv" % (C.BRANCHE_PRINCIPALE.split("/", 1)[0], C.BRANCHE_DU_CARNET, ligne["id_lancement"],
+                                                C.ESSAI_D_UN_TEMOIN, ligne["strategie"])
     if ligne["resultat"] != C.CARNET_VERSIONS_JOUEES:
         return "aucun fichier de résultats : %s" % ligne["resultat"]
     return "git show %s/%s:%s/RESULTATS_%s_%s.csv" % (C.BRANCHE_PRINCIPALE.split("/", 1)[0], C.BRANCHE_DU_CARNET,
@@ -1006,6 +1012,44 @@ def abandonner(depot, pointe, raison, premier_import=False):
                  mention="ABANDONNÉ, pointe %s : %s" % (pointe, raison), origine="DÉCLARATION",
                  range_le=datetime.now(PARIS).strftime("%Y-%m-%d %Hh%M:%S"))
     return inscrire(depot, ligne, {os.path.basename(C.STRATEGIE_A_JOUER): octets}, premier_import)
+
+
+def ranger_un_temoin(depot, chemin, mention=""):
+    """Range une mesure témoin au carnet, marquée comme jamais retenue, et rend sa ligne d'index.
+
+    ① RÔLE — Garder au dépôt une mesure qui aide à lire un résultat, sans qu'elle en soit un.
+    ② CONTEXTE D'APPEL — L'usage --temoin.
+    ③ ENTRÉE — `depot` ; `chemin` : un fichier au contrat C.TEMOIN_COMME_LE_LIVRE ; `mention` : une phrase de plus.
+    ④ CONDITIONS D'ENTRÉE — Chaque ligne porte C.CARNET_TEMOIN dans sa case « nature ».
+    ⑤ SORTIE — DEUX valeurs : celles d'`inscrire`.
+      [rend: 2]
+    ⑥ TRAITEMENT — lire et confronter au contrat ; une ligne de zéro version et zéro retenue, essai C.ESSAI_D_UN_TEMOIN,
+      toutes empreintes INCONNUES sauf celle du fichier ; déjà rangé aux mêmes octets → rien.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Plan de Jean-Luc du 25-12-2026 à 14h47 (A-1656) : « jamais retenue ». INCONNU n'est égal à rien : `chercher`
+      n'en fait jamais un résultat déjà joué ; l'essai n'est pas E01 : le séquenceur n'y voit pas un rejeu.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Celui d'`inscrire`.
+    ⑪ TERMINAISON — Rend la main ou lève V.Impossible, OSError, ValueError.
+      [sort: non]
+    """
+    with open(chemin, "rb") as fh:
+        octets = fh.read()
+    table = lire_table(octets, C.TEMOIN_COMME_LE_LIVRE, chemin)
+    if not table or {l["nature"] for l in table} != {C.CARNET_TEMOIN} or len({l["strategie"] for l in table}) != 1:
+        raise V.Impossible("carnet : %s n'est pas un fichier de témoins, tous marqués « %s », d'une seule stratégie" % (chemin, C.CARNET_TEMOIN))
+    sid, empreinte = table[0]["strategie"], hashlib.sha256(octets).hexdigest()
+    for l in index_au_commit(depot, sommet(depot)):
+        if (l["resultat"], l["empreinte_des_resultats"]) == (C.CARNET_TEMOIN, empreinte):
+            return l, False
+    maintenant = datetime.now(PARIS)
+    ligne = dict.fromkeys(C.CARNET_DES_RESULTATS, INCONNU)
+    ligne.update(id_lancement="%s_%s_%s" % (sid, C.ESSAI_D_UN_TEMOIN, maintenant.strftime("%Y-%m-%d_%Hh%Mm%S")), strategie=sid,
+                 essai=C.ESSAI_D_UN_TEMOIN, joue_le=maintenant.strftime("%Y-%m-%d %Hh%M:%S"), versions="0",
+                 retenues_par_le_tri="0", resultat=C.CARNET_TEMOIN, empreinte_des_resultats=empreinte, empreinte_du_tri="",
+                 raison_du_rejeu="", mention=" · ".join([C.CARNET_TEMOIN, *dict.fromkeys(l["temoin"] for l in table), mention][:None if mention else -1]),
+                 origine="DÉCLARATION", range_le=maintenant.strftime("%Y-%m-%d %Hh%M:%S"))
+    return inscrire(depot, ligne, {"%s_%s.csv" % (C.ESSAI_D_UN_TEMOIN, sid): octets})
 
 
 def fiche_de_la_chaine(ch):
@@ -1247,7 +1291,8 @@ def controler(depot, chaines=()):
     a_verifier = ["envoyé sur GitHub, sans ligne au carnet (en cours, abandonné ou perdu ; un abandon se déclare par --abandonner) : %s @ %s" % (min(n, key=len), s[:9])
                   for s, n in sorted(pointes.items(), key=lambda x: min(x[1])) if s not in rangees]
     ranges = git(depot, "ls-tree", "-r", "--name-only", haut).decode().splitlines()
-    a_verifier[:0] = ["joué, sans fiche complète au carnet (A-787 ; --ajouter-la-fiche, ou --fiche-impossible) : %s" % l["id_lancement"] for l in index
+    joues = [l for l in index if l["resultat"] != C.CARNET_TEMOIN]   # un témoin n'a ni version ni fiche (A-1656)
+    a_verifier[:0] = ["joué, sans fiche complète au carnet (A-787 ; --ajouter-la-fiche, ou --fiche-impossible) : %s" % l["id_lancement"] for l in joues
                    if l["resultat"] != C.CARNET_ABANDONNE and not any(
                        f.startswith("%s/%s" % (l["id_lancement"], C.PREFIXE_DE_LA_FICHE)) for f in ranges)]
     return defauts, a_verifier
@@ -1306,7 +1351,7 @@ def main(argv):
     ⑪ TERMINAISON — Rend la main ; `__main__` passe le code à `sys.exit`.
       [sort: non]
     """
-    usages = ("--index", "--controler", "--importer", "--abandonner", "--ajouter-la-fiche", "--fiche-impossible")
+    usages = ("--index", "--controler", "--importer", "--abandonner", "--ajouter-la-fiche", "--fiche-impossible", "--temoin")
     options = [a for a in argv[1:] if a.startswith("--")]
     pos = [a for a in argv[1:] if not a.startswith("--")]
     choisi = [a for a in options if a in usages]
@@ -1315,9 +1360,9 @@ def main(argv):
     premier = "--premier-import" in options
     restes = [a for a in options if a not in usages and not (ecrit and (a.startswith("--mention=") or
                                                                        a == "--premier-import")) and not (
-        choisi == ["--fiche-impossible"] and a.startswith("--mention="))]
+        choisi in (["--fiche-impossible"], ["--temoin"]) and a.startswith("--mention="))]
     if (choisi in (["--abandonner"], ["--fiche-impossible"]) and not "".join(mentions)) or len(choisi) != 1 or restes or len(mentions) > 1 or not pos or (ecrit and len(pos) != 2) or (
-            choisi in (["--ajouter-la-fiche"], ["--fiche-impossible"]) and len(pos) != 2) or (choisi == ["--index"] and len(pos) != 1):
+            choisi in (["--ajouter-la-fiche"], ["--fiche-impossible"], ["--temoin"]) and len(pos) != 2) or (choisi == ["--index"] and len(pos) != 1):
         print(__doc__.split("① RÔLE")[0])
         return 2
     depot = os.path.abspath(pos[0])
@@ -1330,6 +1375,11 @@ def main(argv):
                     " · REJEU : " + l["raison_du_rejeu"] if l["raison_du_rejeu"] else "",
                     " · " + l["mention"] if l["mention"] else "", ou_lire(l)))
             print("CARNET : %d lancement(s), %d version(s)" % (len(index), sum(int(l["versions"]) for l in index)))
+            return 0
+        if choisi == ["--temoin"]:
+            ligne, neuve = ranger_un_temoin(depot, os.path.abspath(pos[1]), mentions[0] if mentions else "")
+            print("%s : %s · %s" % ("TÉMOIN RANGÉ ET POUSSÉ" if neuve else "DÉJÀ AU CARNET, rien n'est ajouté",
+                                    ligne["id_lancement"], ligne["mention"]))
             return 0
         if choisi == ["--fiche-impossible"]:
             nom = C.FICHE_DECLAREE_IMPOSSIBLE
