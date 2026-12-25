@@ -3131,6 +3131,43 @@ def _maillon_du_sequenceur():
 _maillon_du_sequenceur()
 
 
+def _maillon_des_sources():
+    """Le maillon 10octies du radar : aucune source ni aucune idée n'est en train de se perdre (R-779, A-1664).
+
+    ① RÔLE — Dire, chaque soir, si la liste des sources d'idées est abîmée, ou si elle n'est plus suivie.
+    ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10septies.
+    ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée.
+    ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
+    ⑤ SORTIE — Rien. Une ligne au rapport s'il n'y a rien à dire, une ou deux sinon : ⚠️ dans tous les cas, jamais ❌.
+      [rend: rien]
+    ⑥ TRAITEMENT — `CONTROLER_LES_SOURCES.controler(PROJ)`, la seule définition (R-708).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Jean-Luc, 25-12-2026 à 15h59 : troisième filet de R-779. ⚠️ et non ❌ : aucun calcul ne lit cette liste.
+    ⑨ CE QUI CLOCHE — Le ✅ ne dit pas qu'aucune source ne manque : le programme ne lit pas les conversations.
+    ⑩ EFFET — Ajoute une ou deux lignes à `rapport`.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est rattrapée et dite.
+      [sort: non]
+    """
+    try:
+        _ici = os.path.dirname(chemin_du_code("VERIFIER_LA_CHAINE.py"))
+        if _ici not in sys.path:
+            sys.path.insert(0, _ici)
+        import CONTROLER_LES_SOURCES as _O
+        defauts, oublis = _O.controler(PROJ)
+    except Exception as e:
+        check("10octies-Sources", False, "", "CONTRÔLE IMPOSSIBLE (R-734) — liste des sources : %s"
+              % ("%s : %s" % (type(e).__name__, e))[:300])
+        return
+    if not defauts and not oublis:
+        check("10octies-Sources", True, "Sources d'idées (R-779) : liste bien formée, rattrapage et revue à jour", "")
+    for titre, liste in (("LISTE DES SOURCES ABÎMÉE", defauts), ("SOURCES OU IDÉES OUBLIÉES", oublis)):
+        if liste:
+            check("10octies-Sources", False, "", "%s (R-779), %d : %s" % (titre, len(liste), " · ".join(liste)[:600]))
+
+
+_maillon_des_sources()
+
+
 def _maillon_des_seuils_par_fiche(ouvertes):
     """Confronte l'objectif et le stop de chaque position ouverte aux seuils de SA fiche, au registre des stratégies.
 

@@ -12,6 +12,8 @@ COMMENT UNE FICHE LE NOMME (A-542, 30-10-2026) — trois colonnes de `donnees/ca
     module_signal   = programmes/MODULE_SIGNAL_RSI2_CONNORS.py
     fonction_signal = signaux_rsi2
     reglages_signal = {"periode": 2, "seuil": 10, "tendance": 200}
+    et, facultatif depuis le 25-12-2026, "achat": "etat" — acheter chaque soir où le RSI EST sous le seuil, comme le livre ;
+    sans lui ("passage"), acheter seulement le soir où il PASSE dessous.
 
 ① RÔLE — Une troisième famille de signal, simple et publiée, branchée sans toucher au juge : la preuve qu'une
   famille s'ajoute par son module et sa fiche, et rien d'autre.
@@ -25,13 +27,13 @@ COMMENT UNE FICHE LE NOMME (A-542, 30-10-2026) — trois colonnes de `donnees/ca
 ⑧ POURQUOI — Connors et Alvarez, « Short Term Trading Strategies That Work » (2008), chapitre sur le RSI(2) :
   acheter une valeur au-dessus de sa moyenne mobile à 200 séances quand son RSI à 2 séances descend sous 10 (ou 5).
   C'est une règle de retour vers la moyenne, à l'opposé des signaux de suivi ; elle sert ici de famille témoin. La
-  règle publiée sort sur une clôture au-dessus de la moyenne à 5 séances : le juge, lui, sort par l'objectif, la
-  perte acceptée et l'horizon de la FICHE (les sorties viennent du module des positions, jamais du signal). Ce
-  module ne reproduit donc que l'ENTRÉE de Connors. Méfiance d'usage : une règle publiée perd en moyenne une part de
+  règle publiée sort sur une clôture au-dessus de la moyenne à 5 séances : cette sortie s'écrit depuis le 25-12-2026
+  dans la case `tp` de la FICHE, « clôture > MM5 » (A-645 ; les sorties viennent du module des positions, jamais du
+  signal). Ce module ne reproduit donc que l'ENTRÉE de Connors. Méfiance d'usage : une règle publiée perd en moyenne une part de
   sa performance après publication (McLean & Pontiff, 2016) ; elle se TESTE sur nos données avant toute conclusion.
-⑨ CE QUI CLOCHE — ① Seule l'entrée de Connors est reproduite (voir ⑧). ② « Passe sous » est lu comme un
-  FRANCHISSEMENT (la veille au-dessus ou au seuil, le jour en dessous) : la règle publiée achète tant que le RSI est
-  sous le seuil ; une fiche qui voudrait l'état et non le franchissement demanderait une autre fonction.
+⑨ CE QUI CLOCHE — ① Seule l'entrée de Connors est reproduite (voir ⑧). ② Sans le réglage
+  `achat`, « passe sous » est lu comme un FRANCHISSEMENT (la veille au-dessus ou au seuil, le jour en dessous) : la règle
+  publiée achète tant que le RSI est sous le seuil, ce que dit `achat` = « etat » (A-1656, 25-12-2026).
 ⑩ EFFET — Aucun : n'écrit rien, ne lit rien, ne touche pas au réseau. Le charger ne fait que définir des fonctions.
 ⑪ TERMINAISON — Rend la main. [sort: non]
 """
@@ -84,27 +86,34 @@ def rsi_wilder(clotures, periode):
     return out
 
 
-def signaux_rsi2(ohlcv, periode, seuil, tendance):
-    """Rend les séances où le RSI passe sous le seuil, pour UNE valeur.
+ACHATS_ADMIS = ("passage", "etat")   # le RSI PASSE sous le seuil ; le RSI EST sous le seuil (le livre)
+
+
+def signaux_rsi2(ohlcv, periode, seuil, tendance, achat="passage"):
+    """Rend les séances où le RSI passe (ou est) sous le seuil, pour UNE valeur.
 
     ① RÔLE — Décider les achats de la famille RSI(2) : le RSI à `periode` séances franchit le seuil vers le bas, et,
       si `tendance` est non nul, la clôture est au-dessus de sa moyenne mobile simple à `tendance` séances.
     ② CONTEXTE D'APPEL — `jouer` du juge, à travers le `SignalNomme` rendu par `signal_de_la_fiche`, une fois par
       morceau de série de chaque valeur de l'univers de la fiche.
     ③ ENTRÉE — `ohlcv` : la liste des séances d'UNE valeur, triées par date, chacune portant `close` · `periode`,
-      `seuil`, `tendance` : lus dans `reglages_signal` ; aucun n'a de valeur par défaut, la fiche les nomme (A-542).
+      `seuil`, `tendance` : lus dans `reglages_signal` ; aucun n'a de valeur par défaut, la fiche les nomme (A-542) ·
+      `achat` : « passage » (par défaut : les fiches d'avant le 25-12-2026, qui ne le nomment pas, ne changent pas) ou
+      « etat ».
     ④ CONDITIONS D'ENTRÉE — `periode` entier ≥ 1 ; `seuil` nombre de ]0, 100[ ; `tendance` entier ≥ 0 (0 = sans
       filtre de tendance). Les séances sont triées et sans doublon : la fonction ne trie pas.
     ⑤ SORTIE — UNE valeur : la liste des {"i": rang, "rsi": valeur} des séances signalées, vide si aucune. Exemple
       calculé à la main : clôtures 10, 11, 10, 9, période 2, seuil 30, tendance 0 → [{"i": 3, "rsi": 25.0}].
       [rend: 1]
     ⑥ TRAITEMENT — ① refuser un réglage mal formé · ② calculer le RSI (`rsi_wilder`) · ③ pour chaque séance dont
-      la veille a un RSI, retenir celle où le RSI de la veille est ≥ seuil et celui du jour < seuil · ④ avec un
+      la veille a un RSI, retenir celle où le RSI de la veille est ≥ seuil et celui du jour < seuil ; en « etat », celle
+      où celui du jour est < seuil, quelle que soit la veille · ④ avec un
       filtre de tendance, n'en garder que les séances dont la clôture est strictement au-dessus de la moyenne des
       `tendance` dernières clôtures, jour compris ; sans assez d'histoire pour la moyenne, aucun signal.
     ⑦ UNITÉ — RSI de 0 à 100 ; `periode` et `tendance` en SÉANCES ; `i` : rang dans `ohlcv`.
     ⑧ POURQUOI — Voir l'en-tête du module, ⑧ (Connors et Alvarez, 2008). Le franchissement plutôt que l'état : un seul
-      achat par passage en survente, comme les autres familles du projet, dont le signal est un croisement.
+      achat par passage en survente, comme les autres familles du projet, dont le signal est un croisement. L'état : c'est
+      la règle du livre, demandée par Jean-Luc le 25-12-2026 à 14h19 (« la règle de Connors », A-1656).
     ⑨ CE QUI CLOCHE — ① Le juge coupe les séries aux trous et appelle la fonction morceau par morceau : la moyenne à
       200 séances recommence à chaque morceau, et un morceau plus court que `tendance` ne signale rien. ② Voir
       l'en-tête, ⑨.
@@ -119,12 +128,17 @@ def signaux_rsi2(ohlcv, periode, seuil, tendance):
         raise ValueError("signaux_rsi2 : le seuil doit etre un nombre de ]0, 100[ (lu %r)" % (seuil,))
     if isinstance(tendance, bool) or not isinstance(tendance, int) or tendance < 0:
         raise ValueError("signaux_rsi2 : la tendance doit etre un entier >= 0 (lu %r)" % (tendance,))
+    if achat not in ACHATS_ADMIS:
+        raise ValueError("signaux_rsi2 : achat doit valoir %s (lu %r)" % (" ou ".join(ACHATS_ADMIS), achat))
     clotures = [float(b["close"]) for b in ohlcv]
     rsi = rsi_wilder(clotures, periode)
     out = []
     for i in range(1, len(clotures)):
         r, rv = rsi[i], rsi[i - 1]
-        if r is None or rv is None or not (rv >= seuil and r < seuil):
+        if achat == "etat":
+            if r is None or r >= seuil:
+                continue
+        elif r is None or rv is None or not (rv >= seuil and r < seuil):
             continue
         if tendance:
             if i + 1 < tendance:
@@ -135,7 +149,7 @@ def signaux_rsi2(ohlcv, periode, seuil, tendance):
     return out
 
 
-def memoire_signaux_rsi2(periode, seuil, tendance):
+def memoire_signaux_rsi2(periode, seuil, tendance, achat="passage"):
     """Rend la mémoire de `signaux_rsi2` à ces réglages : le nombre de séances, jour décidé compris, dont elle a besoin.
 
     ① RÔLE — Déclarer, à côté de la fonction de signal, combien de séances passées elle lit, pour que l'épreuve
@@ -144,9 +158,9 @@ def memoire_signaux_rsi2(periode, seuil, tendance):
     ② CONTEXTE D'APPEL — `memoire_declaree` de l'épreuve d'arrivée des signaux, qui la trouve par son nom (« memoire_ »
       suivi du nom de la fonction de signal) et lui passe les réglages de la fiche. Aucun programme du circuit du soir
       ne l'appelle.
-    ③ ENTRÉE — `periode`, `seuil`, `tendance` : les réglages de `signaux_rsi2`, tels que la fiche les nomme.
-    ④ CONDITIONS D'ENTRÉE — Celles de `signaux_rsi2` (`periode` entier ≥ 1, `tendance` entier ≥ 0) ; le seuil n'entre
-      pas dans le calcul.
+    ③ ENTRÉE — `periode`, `seuil`, `tendance`, `achat` : les réglages de `signaux_rsi2`, tels que la fiche les nomme.
+    ④ CONDITIONS D'ENTRÉE — Celles de `signaux_rsi2` (`periode` entier ≥ 1, `tendance` entier ≥ 0) ; le seuil et
+      `achat` n'entrent pas dans le calcul (« etat » lit un jour de moins : la mémoire déclarée lui suffit).
     ⑤ SORTIE — UNE valeur : un entier. Exemples : (2, 10, 200) → 200, la tendance domine ; (2, 10, 0) → 68 ;
       (14, 30, 0) → 615 ; (1, 10, 0) → 3.
       [rend: 1]

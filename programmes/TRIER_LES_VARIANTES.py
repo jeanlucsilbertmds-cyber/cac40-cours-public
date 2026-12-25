@@ -933,6 +933,9 @@ def main():
           % (critere, statut, source, par_fichier[0][0]["frontiere_70_30"]))
     print("CONDITIONS DE LOI E4-2 : p70 < 1/N = 1/%d = %.6g · jour au hasard des 70 %% : p < largeur %.6g (lue dans %s)"
           % (essayees, 1.0 / essayees, largeur, contrat.SEUILS_EN_ATTENTE_DU_REGISTRE))
+    if essayees == 1:   # A-1656, 25-12-2026 : dit, la loi ne change pas
+        print("  UNE SEULE VERSION ESSAYÉE : p70 < 1 n'écarte presque rien ; restent le gain, les types de marché perdants et le "
+              "jour au hasard. La fiche complète montre p70 face au repère %.2f, qui ne décide pas" % contrat.REPERE_DE_LA_CHANCE)
     # LA SOURCE DE LA LARGEUR, AFFICHÉE (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58,
     # condition ④) : tout rapport de tri porte en clair la source de la largeur. Depuis le lot C9a (05-12-2026), une
     # largeur d'essai hors d'une racine déclarée jetable a déjà ARRÊTÉ le tri plus haut ; ici, dans une copie d'épreuve,

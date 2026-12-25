@@ -284,7 +284,10 @@ PIEGE_COURTAGE, PIEGE_TAXE_AVANT, PIEGE_TAXE_APRES, PIEGE_FRONTIERE = 0.0021, 0.
 # 11-12-2026 (superviseur R-759 du test du pire, R-708) : le chiffrage de `jouer_une_entree` est déplacé, mot pour mot,
 # dans `chiffrer_la_vente`, que `jouer_une_entree` appelle (E10 l'éprouve donc par `jouer_une_entree`) et que le test
 # « en supposant le pire » appelle aussi : le nom éprouvé suit l'appel des frais.
-CHEMINS_EPROUVES = {"pnl_net", "chiffrer_la_vente", "_c5e10_sortie", "cloturer", "point_mort_en_fractions"}
+# 25-12-2026 : `temoin_de_l_indice` (MESURER_LE_TEMOIN_COMME_LE_LIVRE.py) chiffre les frais d'un fonds : courtage à l'achat
+# et à la vente, aucune taxe sur les actions ; E10 l'appelle au barème piège.
+CHEMINS_EPROUVES = {"pnl_net", "chiffrer_la_vente", "_c5e10_sortie", "cloturer", "point_mort_en_fractions",
+                    "temoin_de_l_indice"}
 APPELS_DE_FRAIS = {"frais_aller_retour", "frais_ordre", "pnl_net", "cout_d_un_ordre"}
 # Les fonctions qui chiffrent des frais et qu'une AUTRE épreuve garde, nommée ici avec le cas qui rougirait.
 EPROUVES_AILLEURS = {
@@ -617,6 +620,8 @@ def epreuves(sab):
         "c5e10 AIRBUS acheté le 04-05": 4000 - K * cg - K * PIEGE_TAXE_APRES - 104000 * cg,
         "teneur AIRBUS acheté le 04-05": 4000 - K * cg - K * PIEGE_TAXE_APRES - 104000 * cg,
         "teneur AIRBUS, montant de convention": 4000 - K * cg - K * PIEGE_TAXE_APRES - 104000 * cg,
+        "témoin de l'indice, frais d'un fonds": 4000 - K * cg - 104000 * cg,
+        "témoin de l'indice, sans frais": 4000.0,
         "point mort AIRBUS le 04-05": 100.0 * (2500 + K * cg + K * PIEGE_TAXE_APRES + 97500 * cg)
                                       / ((4000 - K * cg - K * PIEGE_TAXE_APRES - 104000 * cg)
                                          + (2500 + K * cg + K * PIEGE_TAXE_APRES + 97500 * cg)),
@@ -642,6 +647,10 @@ def epreuves(sab):
             "o['teneur AIRBUS acheté le 04-05'] = float(tr[0]['pnl_net_eur']) if tr else None\n"
             "o['teneur AIRBUS, montant de convention'] = float(tr[0]['pnl_net_convention_eur']) if tr else None\n"
             "o['point mort AIRBUS le 04-05'] = J.point_mort_en_fractions(0.04, 0.025, p, 'AIRBUS', '2026-05-04')\n"
+            "import MESURER_LE_TEMOIN_COMME_LE_LIVRE as M\n"
+            "M.jouer_a_la_cloture = lambda *a: [('2026-05-04', 100.0, '2026-05-05', 104.0, True)]\n"
+            "for nom, avec in ((\"témoin de l'indice, frais d'un fonds\", True), (\"témoin de l'indice, sans frais\", False)):\n"
+            "    o[nom] = M.temoin_de_l_indice([], [], None, 5, '2026-12-31', True, avec)[0]['net']\n"
             "print('OBTENU', repr(o))\n")
     c, o = run(d, "-c", code)
     m = re.search(r"OBTENU (\{.*\})", o)
