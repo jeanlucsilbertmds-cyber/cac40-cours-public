@@ -782,8 +782,8 @@ def _reglages_du_jeu(fiche):
       « sans stop » (la sœur qu'impose PREPARER, A-1225 ; ARRIVEE-FACTICE-FIXE-E01-0003 du test d'arrivée du
       10-12-2026) → ({…, sl: COMMUN.STOP_AUCUN, …}, "") ; `tp` « sans stop » → (None, « seuils illisibles : … »).
       [rend: 2]
-    ⑥ TRAITEMENT — ① `JS.porte_0` (fiche incomplète → None) · ② `tp` par `JS.seuil_de_la_fiche`, `sl` par
-      `JS.seuil_de_la_fiche_ou_aucun` (« sans stop » → STOP_AUCUN) ; une ValueError → None et son texte · ③ l'horizon
+    ⑥ TRAITEMENT — ① `JS.porte_0` (fiche incomplète → None) · ② `tp` et `sl` par
+      `JS.seuil_de_la_fiche_ou_aucun` (« sans stop » → STOP_AUCUN ; « clôture > MM5 » → une vente sur signal, A-645) ; une ValueError → None et son texte · ③ l'horizon
       par `JS.lire_horizon_ou_aucune` ; illisible → None.
     ⑦ UNITÉ — Seuils en FRACTIONS du prix d'entrée (ou STOP_AUCUN) ; horizon en séances (ou HORIZON_AUCUNE).
     ⑧ POURQUOI — Cause 6 du test d'arrivée (A-1372, mesurée le 10-12-2026 vers 10h47) : le jeu lisait `sl` par la
@@ -804,7 +804,7 @@ def _reglages_du_jeu(fiche):
     if not ok:
         return None, "fiche refusée à la porte 0 : " + ", ".join(manq)
     try:
-        tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche_ou_aucun(fiche, "sl")
+        tp, sl = JS.seuil_de_la_fiche_ou_aucun(fiche, "tp"), JS.seuil_de_la_fiche_ou_aucun(fiche, "sl")
     except ValueError as e:
         return None, "seuils illisibles : %s" % e
     h = JS.lire_horizon_ou_aucune(fiche.get("horizon"))
@@ -2063,8 +2063,10 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
         entrees["ops"] = ops
         # SANS STOP, PAS DE POINT MORT (A-541 ④, comme `JUGE_DES_STRATEGIES.juger`, lot A645) : le calcul n'est pas
         # appelé (STOP_AUCUN refuse tout calcul) ; la grille rend le contrôle face au point mort INCONNU et le dit
-        if ops and jeu["sl"] is JS.STOP_AUCUN:
-            raisons["point_mort"] = JS.TEXTE_POINT_MORT_SANS_STOP
+        # (UNE seule garde, celle de JS, qui sert aussi à la vente sur signal, sans objectif, A-645 : deux gardes de suite
+        # se couvraient, et retirer la première ne se voyait plus, PorteSansStop S3, 26-12-2026)
+        if ops and JS.texte_point_mort_absent(jeu["tp"], jeu["sl"]):
+            raisons["point_mort"] = JS.texte_point_mort_absent(jeu["tp"], jeu["sl"])
         elif ops:
             entrees["point_mort_pct"] = J.point_mort_des_operations(jeu["tp"], jeu["sl"], ops, jeu["mod_pos"])
         s_hasard, r_s = J.seuil_de_la_loi(table, "seuil_du_hasard", k if isinstance(k, int) else None)

@@ -57,11 +57,11 @@ DEPOT = os.path.abspath(_args[0] if _args else ".")
 BASE = "76a015228"   # origin/main au départ du lot A645 (02-12-2026) : le juge d'avant, pour J6
 JU, MJ = "programmes/JUGE_DES_STRATEGIES.py", "programmes/MODULE_JUGEMENT.py"
 
-SABOTAGES = {
+SABOTAGES = {   # R2 et R7 recalés le 25-12-2026 (A-645, la vente sur signal) : mêmes intentions, lignes visées réécrites
     "Z0": [],
     "R1_refus_sans_stop_remis": [(JU, '    sans_stop = sl is STOP_AUCUN\n',
                                   '    sans_stop = sl is STOP_AUCUN\n    if sans_stop:\n        raise ValueError(MOTIF_SANS_STOP_NON_JUGEABLE)\n')],
-    "R2_point_mort_appele_sans_stop": [(JU, '    pm = None if sans_stop else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)',
+    "R2_point_mort_appele_sans_stop": [(JU, '    pm = None if sans_stop or sur_signal else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)',
                                         '    pm = J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)')],
     "R3_refus_aucune_remis": [(JU, '    _h_emb = h\n', '    if h is HORIZON_AUCUNE:\n        raise ValueError("NON JUGEABLE — horizon")\n    _h_emb = h\n')],
     "R4_purge_des_fenetres_retiree": [(MJ, '            _p = [o for o in dedans if purgee_sans_delai(o, _debut_bande)]',
@@ -69,7 +69,7 @@ SABOTAGES = {
     "R5_vente_du_jour_de_la_bande_gardee": [(MJ, '    return not o.get("date_sortie") or not o["date_sortie"] < debut_bande',
                                              '    return not o.get("date_sortie") or not o["date_sortie"] <= debut_bande')],
     "R6_exclusion_d_A1108_remise": [(MJ, '    return toutes, {', '    return [o for o in toutes if not est_non_terminee(o)], {')],
-    "R7_verdict_des_fenetres_sans_point_mort": [(JU, '            if pm is None:\n                print("      verdict            NON RENDU — point mort non defini (stop « sans stop », A-541 ④)")\n            elif fg.get("toutes_tiennent") is not None:',
+    "R7_verdict_des_fenetres_sans_point_mort": [(JU, '            if pm is None:\n                print("      verdict            NON RENDU — point mort non defini (%s)" % (\n                    "stop « sans stop », A-541 ④" if sans_stop else "vente sur signal, A-645"))\n            elif fg.get("toutes_tiennent") is not None:',
                                                  '            if fg.get("toutes_tiennent") is not None or pm is None:')],
     "R8_le_stop_bouge_au_voisinage": [(JU, '            if not sans_stop:\n                _centre["sl"] = round(sl * 100, 4)',
                                        '            _centre["sl"] = round(sl * 100, 4) if not sans_stop else 2.5')],

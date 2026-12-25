@@ -1923,6 +1923,119 @@ def est_le_mot_du_stop_aucun(x):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# LE CONTRAT DE LA VENTE SUR SIGNAL (Ven 25-12-2026, BACKLOG A-645 et A-1656). DÉCISION DE JEAN-LUC du 25-12-2026 à 14h19 :
+# « il faut faire passer le circuit avec la règle de Connors » ; et du 31-10-2026 à 17h24 : « Ajouter la vente au signal ».
+#   ① CE QUE C'EST — « revendre après la première clôture au-dessus de la moyenne simple des N dernières clôtures, jour
+#     compris » (N = 5 chez Connors et Alvarez, 2009, chapitre 9). Elle s'écrit dans la case `tp` de la fiche, « clôture >
+#     MM5 », À LA PLACE d'un objectif : les deux ne se cumulent pas.
+#   ② POURQUOI LA CASE `tp` ET NON UNE CASE DE PLUS — `tp` traverse déjà tout le circuit (tableau, versions, empreinte,
+#     mémoire du jour au hasard, résultats) : la vente ne peut se perdre nulle part en silence. Choix de conception,
+#     PROPOSÉ, à valider par Jean-Luc : etudes/CONCEPTION_VENTE_SUR_SIGNAL_2026-12-25.md.
+#   ③ LA LECTURE STRICTE NE CHANGE PAS : `seuil_de_la_fiche` du juge (donc le soir, le radar et le juge à 8 critères) la
+#     REFUSE. Un lecteur qui l'accepte passe par `seuil_de_la_fiche_ou_aucun`.
+#   ④ LA VALEUR REFUSE TOUT CALCUL, comme STOP_AUCUN et HORIZON_AUCUNE : un programme non adapté tombe, il ne calcule
+#     pas faux.
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+MOT_DE_LA_VENTE_SUR_SIGNAL = "clôture > MM%d"
+FORME_DE_LA_VENTE_SUR_SIGNAL = re.compile(r"^cl[ôo]ture\s*>\s*mm\s*([0-9]{1,3})$")
+
+
+def _refuser_le_calcul_de_la_vente(self, *autres):
+    """Refuse tout calcul sur une vente sur signal : lève une TypeError qui dit pourquoi.
+
+    ① RÔLE — Faire tomber tout programme qui traiterait la vente sur signal comme un objectif en pour cent.
+    ② CONTEXTE D'APPEL — Jamais par son nom : Python l'appelle pour `float(tp)`, `1 + tp`, `tp > x`…
+    ③ ENTRÉE — `self` : la vente · `autres` : l'autre opérande, ignoré.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — AUCUNE valeur : elle lève toujours.
+      [rend: rien]
+    ⑥ TRAITEMENT — lever TypeError.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le point mort calcule `1 + tp` : une valeur de remplacement le fausserait en silence.
+    ⑨ CE QUI CLOCHE — Ne couvre que les opérations posées dans `VenteSurSignal`.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Lève toujours.
+      [sort: oui]
+    """
+    raise TypeError("vente sur signal « %s » : ce n'est pas un objectif en pour cent, elle ne se calcule pas (A-645) ; un "
+                    "lecteur non adapté doit continuer de la refuser" % (self,))
+
+
+class VenteSurSignal:
+    """« Revendre après la première clôture au-dessus de la moyenne des `periode` dernières clôtures ».
+
+    ① RÔLE — Porter cette vente d'un programme à l'autre, à la place de l'objectif de gain.
+    ② CONTEXTE D'APPEL — Construite par `lire_vente_sur_signal` seule ; exécutée par `MODULE_POSITIONS.vendre`.
+    ③ ENTRÉE — `periode` : le nombre de clôtures de la moyenne, jour compris.
+    ④ CONDITIONS D'ENTRÉE — un entier d'au moins 2 : une clôture n'est jamais au-dessus d'elle-même.
+    ⑤ SORTIE — UN objet, égal à toute vente de même période, écrit « clôture > MM5 » par str().
+      [rend: 1]
+    ⑥ TRAITEMENT — garder la période ; refuser tout calcul.
+    ⑦ UNITÉ — des séances cotées de la valeur.
+    ⑧ POURQUOI — Égalité et hachage par la PÉRIODE : la mémoire du jour au hasard (clé : objectif, stop, durée, barème)
+      sépare deux ventes différentes et réunit deux lectures de la même.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ; lève ValueError sur une période mal formée.
+      [sort: non]
+    """
+    __slots__ = ("periode",)
+
+    def __init__(self, periode):
+        """Garde la période.
+
+        ① RÔLE — Refuser une période qui n'a pas de sens.
+        ② CONTEXTE D'APPEL — `lire_vente_sur_signal`.
+        ③ ENTRÉE — `self` : la vente à remplir ; `periode` : un entier.
+        ④ CONDITIONS D'ENTRÉE — au moins 2
+        ⑤ SORTIE — —
+          [rend: rien]
+        ⑥ TRAITEMENT — contrôler, garder.
+        ⑦ UNITÉ — des séances cotées
+        ⑧ POURQUOI — —
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Pose `periode`.
+        ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+          [sort: non]
+        """
+        if type(periode) is not int or periode < 2:
+            raise ValueError("vente sur signal : période %r, un entier d'au moins 2 est attendu" % (periode,))
+        self.periode = periode
+
+    __int__ = __index__ = __float__ = _refuser_le_calcul_de_la_vente
+    __lt__ = __le__ = __gt__ = __ge__ = _refuser_le_calcul_de_la_vente
+    __add__ = __radd__ = __sub__ = __rsub__ = __mul__ = __rmul__ = _refuser_le_calcul_de_la_vente
+    __truediv__ = __rtruediv__ = __neg__ = __abs__ = _refuser_le_calcul_de_la_vente
+    __eq__ = lambda self, autre: isinstance(autre, VenteSurSignal) and autre.periode == self.periode  # noqa: E731
+    __hash__ = lambda self: hash(("VenteSurSignal", self.periode))  # noqa: E731
+    __str__ = __repr__ = lambda self: MOT_DE_LA_VENTE_SUR_SIGNAL % self.periode  # noqa: E731
+
+
+def lire_vente_sur_signal(x):
+    """Lit une case `tp` : la vente sur signal qu'elle nomme, ou None. LA reconnaissance du mot, pour tout le dépôt.
+
+    ① RÔLE — Reconnaître « clôture > MM5 » à un seul endroit (R-708).
+    ② CONTEXTE D'APPEL — `seuil_de_la_fiche_ou_aucun` et `lecture_du_soir` du juge ; PREPARER, DECLINER,
+      `controler_fusion` de JOUER_LES_VERSIONS ; la fiche complète ; le juge à 8 critères.
+    ③ ENTRÉE — `x` : une case, « clôture > MM5 », « +4.0% », None…
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une `VenteSurSignal`, ou None. « Clôture>mm5 » → la vente ; « MM5 », « clôture > MM1 »,
+      « clôture < MM5 » → None.
+      [rend: 1]
+    ⑥ TRAITEMENT — minuscules, blancs de bord retirés, forme exacte ; période d'au moins 2.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Un mot exact, jamais deviné : un texte presque juste rend None, et le lecteur suivant le refuse.
+    ⑨ CE QUI CLOCHE — Une seule règle connue : au-dessus d'une moyenne simple. Les autres sorties du chapitre 13 (moyenne
+      10 jours, RSI au-dessus de 75…) : la première s'écrit déjà (MM10), pas les autres.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    m = FORME_DE_LA_VENTE_SUR_SIGNAL.match(str(x).strip().lower())
+    return VenteSurSignal(int(m.group(1))) if m and int(m.group(1)) >= 2 else None
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # LE MOTIF D'UNE POSITION ENCORE OUVERTE À LA FIN DES DONNÉES (décision de Jean-Luc du jeu 12-11-2026 à 09h18).
 # ① CE QUE C'EST — Le motif que `MODULE_POSITIONS.vendre` écrit, en fin des données « vendre » (le juge, la moulinette),
 #   pour une position d'une version SANS DURÉE MAXIMALE (horizon HORIZON_AUCUNE) qui n'a touché ni son objectif ni son
