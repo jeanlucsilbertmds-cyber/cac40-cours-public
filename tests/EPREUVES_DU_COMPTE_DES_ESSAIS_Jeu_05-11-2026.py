@@ -501,7 +501,8 @@ SABOTAGES = {
     "K1": (JUGE, '        copie["entree"] = "DÉFAUT"\n', '        pass\n', "plus de vide → DÉFAUT"),
     # K2 recalé le 11-11-2026 (mission VENTE) : `lecture_de_jeu` lit le stop par `seuil_de_la_fiche_ou_aucun` (« sans
     # stop »), même intention — le tp comparé en texte.
-    "K2": (JUGE, 'seuil_de_la_fiche(fiche, "tp"), seuil_de_la_fiche_ou_aucun(fiche, "sl"),',
+    # recalé le 25-12-2026 (A-645) : le tp se lit aussi par `seuil_de_la_fiche_ou_aucun` (vente sur signal)
+    "K2": (JUGE, 'seuil_de_la_fiche_ou_aucun(fiche, "tp"), seuil_de_la_fiche_ou_aucun(fiche, "sl"),',
            'fiche["tp"], seuil_de_la_fiche_ou_aucun(fiche, "sl"),', "tp comparé en texte"),
     "K3": (JUGE, 'VIDE = ("", "-", "\\u2014", ', 'VIDE = ("", "-", ', "« — » retiré de VIDE"),
     "K4": (CONTRAT, "    une_version, deux_versions = VERSIONS_D_UN_CAS\n",
