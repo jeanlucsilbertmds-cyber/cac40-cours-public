@@ -1292,7 +1292,7 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
     ⑥ TRAITEMENT — ① les opérations au GAIN JUGÉ (glissement payé, A-1068 (c)) coupées par `coupure_70_30`
       (`rendre_les_operations`) : EXACTEMENT celles de `types_perdants_70` et de `gain_net_euros_70` — la somme de
       leurs gains est confrontée au résumé de la même coupe (écart > 0,01 € → ValueError) · ② p70 =
-      `probabilite_que_le_gain_soit_du_hasard(ops70, 1 ÷ N)` — le seuil fixe le nombre de tirages, jamais la
+      `probabilite_que_le_gain_soit_du_hasard(ops70, 1 ÷ N)`, ou CONTRATS.REPERE_DE_LA_CHANCE quand N = 1 — le seuil fixe le nombre de tirages, jamais la
       comparaison (ValueError : moins de 2 opérations, de 5 blocs, incertitude nulle → case vide et raison) ·
       ③ période des signaux des 70 % (`periode_des_signaux_70`) · ④ `tirer_le_jour_au_hasard(ops70, cours_du_jeu,
       univers, entree, admis, période, decoupage, TIRAGES_DU_FILTRE_LARGE)` puis `mesurer_le_hasard` : p_hasard_70,
@@ -1326,7 +1326,10 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
     cases = {contrat.COLONNE_P70: "", contrat.COLONNE_P_HASARD_70: "", contrat.COLONNE_TIRAGES_HASARD_70: "",
              contrat.COLONNE_PLACEMENTS_HASARD_70: "", contrat.COLONNE_RAISON_E4_2_70: ""}
     try:
-        p70 = mod_jug.probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / n_versions)
+        # UNE SEULE VERSION (25-12-2026, A-1656) : 1 ÷ N vaut 1, seuil refusé par la mesure ; p70 restait VIDE et la version
+        # était « non mesurable » au tri, quel que soit son gain. Le repère ne règle que le nombre de tirages.
+        p70 = mod_jug.probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / n_versions if n_versions > 1
+                                                             else contrat.REPERE_DE_LA_CHANCE)
         cases[contrat.COLONNE_P70] = "%.6g" % p70
     except ValueError as e:
         raisons.append("p70 : %s" % str(e)[:160])
@@ -1777,7 +1780,8 @@ def controler_fusion(J, fusion, version):
     ⑤ SORTIE — UNE valeur : la liste des écarts, vide si tout concorde.
       [rend: 1]
     ⑥ TRAITEMENT — ① lire tp et sl par `pourcent` du juge et les comparer à la
-      version ; « sans stop » se compare comme un mot (`COMMUN.est_le_mot_du_stop_aucun`) ·
+      version ; « sans stop » se compare comme un mot (`COMMUN.est_le_mot_du_stop_aucun`), une vente sur signal comme
+      une vente (`COMMUN.lire_vente_sur_signal`, A-645) ·
       ② lire l'horizon par `lire_horizon` ; « aucune » se compare comme un mot
       (`COMMUN.lire_horizon_ou_aucune`) · ③ comparer les univers.
     ⑦ UNITÉ — Fractions ; séances.
@@ -1793,6 +1797,12 @@ def controler_fusion(J, fusion, version):
     import COMMUN   # déjà chargé par le juge : le même module, donc les mêmes sentinelles (lecture des mots, R-708)
     ecarts = []
     for k in ("tp", "sl"):
+        # LA VENTE SUR SIGNAL (A-645, 25-12-2026) : comparée comme une vente ; ne passe jamais par `pourcent`.
+        ventes = [COMMUN.lire_vente_sur_signal(x) if k == "tp" else None for x in (fusion[k], version[k])]
+        if ventes != [None, None]:
+            if ventes[0] != ventes[1]:
+                ecarts.append("%s lu %r, version %r" % (k, fusion[k], version[k]))
+            continue
         # « SANS STOP » (A-541, 19-10-2026 ; mission VENTE du 11-11-2026) : un mot, comparé comme un mot ; il ne passe
         # jamais par `pourcent`, qui le lirait illisible.
         mots = [k == "sl" and COMMUN.est_le_mot_du_stop_aucun(x) for x in (fusion[k], version[k])]
@@ -1864,6 +1874,34 @@ def refus_des_versions(contrat, J, mod_pos, base, fiche, versions):
     return refus
 
 
+def seul_empechement_sans_stop(sortie, ident):
+    """Dit si le juge a rendu 1 pour cette seule raison : la fiche est « sans stop », le test du pire ne peut pas se faire.
+
+    ① RÔLE — Ne pas prendre un manque de la FICHE pour un défaut de l'INSTRUMENT.
+    ② CONTEXTE D'APPEL — `calibrer_par_le_juge`, quand le juge rend 1.
+    ③ ENTRÉE — `sortie` : le texte du juge · `ident` : la fiche visée.
+    ④ CONDITIONS D'ENTRÉE — Le juge a été lancé sur cette seule fiche.
+    ⑤ SORTIE — UNE valeur : vrai ou faux. Dans le doute, faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① une seule fiche en échec, et c'est elle · ② la phrase CONTRATS.PIRE_NON_FAIT_SANS_STOP, une fois ·
+      ③ aucune autre panne écrite.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Mesuré le 25-12-2026 sur un monde fabriqué aux vrais trous de cotation : une grille dont la fiche
+      d'origine est « sans stop » (la règle du livre de Connors, A-1656) s'arrêtait ici, sans aucun chiffre, pour 7
+      positions détenues quand un cours manque. Les fiches d'avant avaient toutes un stop. RIEN N'EST ASSOUPLI : le juge
+      rend toujours 1 à l'étape ④, et l'examen final rend NON TRANCHÉE (A-1388, A-1394).
+    ⑨ CE QUI CLOCHE — Lit le texte du juge : une phrase changée rend faux, donc l'arrêt d'avant.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import CONTRATS_DES_FICHIERS as _C
+    lignes = [l.strip() for l in sortie.splitlines()]
+    return ([l.split(" — ")[0] for l in lignes if l.startswith("FICHES EN ÉCHEC")] == ["FICHES EN ÉCHEC (1) : %s" % ident]
+            and sum(": " + _C.PIRE_NON_FAIT_SANS_STOP in l for l in lignes) == 1
+            and not any("EN ÉCHEC (ce n'est pas un refus)" in l or ": EN ÉCHEC — " in l for l in lignes))
+
+
 def calibrer_par_le_juge(base, ident, cours=None, essai=False, partie=None):
     """Lance le juge seul sur la fiche et lit son verdict.
 
@@ -1879,7 +1917,8 @@ def calibrer_par_le_juge(base, ident, cours=None, essai=False, partie=None):
       L'environnement : la variable CONTRATS.VARIABLE_D_ETALONNAGE_DU_CALIBRAGE (« ETALONNAGE_DU_CALIBRAGE_PAR_LE_JUGE »,
       A-1472), si elle est posée, désigne un dossier d'étalonnage réservé au calibrage.
     ④ CONDITIONS D'ENTRÉE — Le juge est dans `programmes/` sous la racine.
-    ⑤ SORTIE — DEUX valeurs : vrai si le juge est calibré et rend 0 ; la ligne de
+    ⑤ SORTIE — DEUX valeurs : vrai si le juge est calibré et rend 0 (ou 1 pour la seule raison de
+      `seul_empechement_sans_stop`, alors affichée) ; la ligne de
       résultat qu'il affiche pour la fiche, ou None.
       [rend: 2]
     ⑥ TRAITEMENT — ① lancer le juge avec l'identifiant, et `--cours=` s'il est donné, pour que
@@ -1929,7 +1968,11 @@ def calibrer_par_le_juge(base, ident, cours=None, essai=False, partie=None):
     if essai:   # la marque de chaque ligne du juge (A-863) ôtée pour lire sa ligne de résultat comme d'habitude
         sortie = "".join(l[len(_CE.STATUT_D_ESSAI + " · "):] if l.startswith(_CE.STATUT_D_ESSAI + " · ") else l
                          for l in sortie.splitlines(True))
-    ok = (p.returncode == 0 and "OK, l'instrument est calibre" in sortie
+    sans_stop = p.returncode == 1 and seul_empechement_sans_stop(sortie, ident)
+    if sans_stop:
+        print("  LE JUGE REND 1 POUR LA FICHE, PAS POUR L'INSTRUMENT : test en supposant le pire impossible sans stop (A-1388) ; "
+              "les chiffres se calculent, mais aucune version sans stop ne sera validée tant que ce test manque (A-1394)")
+    ok = ((p.returncode == 0 or sans_stop) and "OK, l'instrument est calibre" in sortie
           and "calibrage sur le TEMOIN du golden" in sortie)
     ligne = next((l.strip() for l in sortie.splitlines()
                   if "operations ." in l and "de reussite" in l and "EUR" in l), None)
@@ -2795,7 +2838,7 @@ def main():
                 par_type.update(types_perdants_70(mod_jug, ops_r, seances_fiche, _h_v, frontiere, decoupages,
                                                   fusion.get("quand_jouer") or _QJ.TOUJOURS, seuil_type, contrat))
                 # E4-2 (A-1301) : les deux probabilités que le tri compare à 1/N et à la largeur du filtre large
-                _entree, _admis = _C2.mecanique_du_tirage(J, cours_du_jeu, J.seuil_de_la_fiche(fusion, "tp"),
+                _entree, _admis = _C2.mecanique_du_tirage(J, cours_du_jeu, J.seuil_de_la_fiche_ou_aucun(fusion, "tp"),
                                                           J.seuil_de_la_fiche_ou_aucun(fusion, "sl"), _h_v, mod_pos, lecture,
                                                           recu_du_jeu, None, memoire_du_tirage)
                 _univers_v = J.valeurs_jouees(fusion, cours_du_jeu, mnemo, lecture)[0]
@@ -2807,7 +2850,7 @@ def main():
                 # puissance (E4-4, E5-4, A-1103)
                 par_type.update(origine_du_gain_70(
                     mod_jug, _C2, J, ops_r, seances_fiche, _h_v, frontiere, periode_jouee, cours_du_jeu, _univers_v,
-                    (J.seuil_de_la_fiche(fusion, "tp"), J.seuil_de_la_fiche_ou_aucun(fusion, "sl")), mod_pos, _entree,
+                    (J.seuil_de_la_fiche_ou_aucun(fusion, "tp"), J.seuil_de_la_fiche_ou_aucun(fusion, "sl")), mod_pos, _entree,
                     _admis, lecture, recu_du_jeu, contrat))
                 par_type.update(effet_des_70(mod_jug, _MCC70, ops_r, seances_fiche, _h_v, frontiere, periode_jouee[0],
                                              derniere, cours_du_jeu, contrat))

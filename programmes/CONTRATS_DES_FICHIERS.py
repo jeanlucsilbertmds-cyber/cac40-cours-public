@@ -1327,6 +1327,12 @@ OPTION_DE_LA_PARTIE_DE_REGLAGE = "--partie-de-reglage="
 # fausse est sans danger : le juge refuse toute lecture hors des 70 % moins la bande (`lecture_permise_pour_regler`).
 LIGNE_DE_LA_PARTIE_JOUEE = "PARTIE DE RÉGLAGE JOUÉE (pour l'étape ④) : "
 
+# LE TEST DU PIRE IMPOSSIBLE FAUTE DE STOP, DIT PAR LE JUGE ET RELU PAR JOUER (25-12-2026, A-645) : quand une fiche « sans
+# stop » détient une action dont le cours disparaît, le juge écrit cette phrase et rend 1 (A-1388, R-734). JOUER le lance
+# pour prouver que l'INSTRUMENT est calibré : ce refus-là n'en dit rien. Il le reconnaît par cette phrase, et par elle
+# seule (`JOUER_LES_VERSIONS.seul_empechement_sans_stop`). Un libellé lu par un programme se fixe une fois (R-741).
+PIRE_NON_FAIT_SANS_STOP = "NON FAIT — fiche « sans stop » : "
+
 # LES FICHIERS DE COURS QUI PORTENT LES SOCIÉTÉS SORTIES DE L'INDICE (14-11-2026, QE2 tour 2, superviseur R-759 ①) : pour
 # eux, le lecteur unique attend chaque société sortie à chaque séance de sa présence dans l'indice, même sans aucune barre
 # d'elle, et compte à part celles qu'il ne sait pas lire (sans mnémonique). Les autres (le maître, la référence Google,
@@ -1413,7 +1419,7 @@ MARQUE_DE_MOULINETTE = "MOULINETTE (A-919)"
 # remplirait (99 entrées sur 99 au 19-12-2026). Une seule famille, « MoulGen », lit donc la stratégie dans CE fichier de
 # données, posé par le lanceur sur la branche jouée. QUEL : un objet JSON, exactement ces quatre champs, de ces types :
 # « strategie » (texte non vide : l'identifiant de la fiche au registre, ex. « IND-001-RETEST »), « essai » (texte non
-# vide, ex. « E01 »), « tranches » (entier ≥ 2, pas un booléen : le N du découpage, ≤ le N de la table, qui n'est
+# vide, ex. « E01 »), « tranches » (entier ≥ 1, pas un booléen : le N du découpage, ≤ le N de la table, qui n'est
 # qu'une capacité), « cours_du_maitre » (booléen : « --cours-du-maitre » passé à ⓪). Exemple :
 # {"strategie": "IND-001-RETEST", "essai": "E01", "tranches": 47, "cours_du_maitre": false}.
 # ÉCRIT par le lanceur (programmes/LANCER_UNE_STRATEGIE.py, lot de la conception du 19-12-2026) ; LU par
@@ -1439,7 +1445,8 @@ CARNET_DES_RESULTATS = [
     "versions",                # nombre de versions jouées (lignes du fichier de résultats)
     "retenues_par_le_tri",     # nombre de lignes du TRI
     "resultat",                # CARNET_VERSIONS_JOUEES ; RESULTAT_AUCUNE_OPERATION : la fiche n'achète jamais, rien à trier ;
-                               # CARNET_ABANDONNE : envoyé sur GitHub, jamais assemblé (pointe et raison dans la mention)
+                               # CARNET_ABANDONNE : envoyé sur GitHub, jamais assemblé (pointe et raison dans la mention) ;
+                               # CARNET_TEMOIN : mesure faite à côté du circuit, jamais retenue
     "empreinte_des_reglages",  # celle de TOUT le lancement : la fiche et la combinatoire, sans leurs noms
     "empreinte_de_la_fiche",   # JUGE_DES_STRATEGIES.empreinte_des_reglages de la fiche de base
     "cours_joues", "empreinte_des_cours",   # le fichier de cours, et JOUER_LES_VERSIONS.empreinte_des_cours_jusqu_a
@@ -1460,6 +1467,10 @@ CARNET_DES_RESULTATS = [
 EMPREINTES_DU_CALCUL = ["nature", "fichier", "empreinte"]
 CARNET_VERSIONS_JOUEES = "VERSIONS JOUÉES"
 CARNET_ABANDONNE = "ABANDONNÉ"
+# UN TÉMOIN (25-12-2026, A-1656) : une mesure faite à côté du circuit, dans des conditions qu'on ne peut pas tenir (achat à une
+# clôture pas encore connue). Rangée pour être relue, zéro version, sans tri ni fiche : aucun programme ne la prend pour un résultat.
+CARNET_TEMOIN = "TÉMOIN, JAMAIS RETENU"
+ESSAI_D_UN_TEMOIN = "TEMOIN"
 # LE PREMIER COMMIT DU CARNET, écrit UNE fois à l'installation dans donnees/REGLAGES_DU_REGISTRE_DES_ESSAIS.csv, sous cette
 # clé : sans lui, un clone neuf ne distinguerait pas un carnet supprimé d'un carnet jamais créé.
 CLE_DU_PREMIER_COMMIT_DU_CARNET = "premier_commit_du_carnet"
@@ -1479,8 +1490,13 @@ PREFIXE_D_UNE_FICHE_DEMANDEE = "DEMANDE_"   # une fiche demandée à la main n'a
 FICHE_PLANCHER_DE_REUSSITE_PCT = 55   # borne basse de Wilson : décision de Jean-Luc du 14-11-2026 à 19h19, « 2 » (A-794)
 FICHE_CREUX_AU_PLUS_EUR = 20000   # creux « 1 fois sur 20 sur 5 ans », en un jeton : Jean-Luc, 14-11-2026 à 19h21 (A-796)
 FICHE_OPERATIONS_AU_MOINS = 100   # pour comparer un réglage non retenu ; choisi par le Chat, non décidé par Jean-Luc
+REPERE_DE_LA_CHANCE = 0.05         # grille d'UN SEUL réglage : règle la précision de p70 et se lit à côté d'elle sur la fiche ;
+                                   # NE DÉCIDE RIEN, la loi R-505 (p70 < 1 ÷ N) ne change pas (A-1656, 25-12-2026)
 FICHE_PRESELECTION = 5            # réglages rejoués puis classés en un jeton ; choisi par le Chat, non décidé (A-787, choix 2)
 SUFFIXE_DU_DETAIL = "_DETAIL"     # FICHE_<stratégie>_<essai>_DETAIL.txt : tous les réglages rejoués, les deux comptabilités
+# Le fichier des témoins, une ligne par mesure : écrit par MESURER_LE_TEMOIN_COMME_LE_LIVRE, relu par
+# TENIR_LE_CARNET_DES_RESULTATS --temoin ; les colonnes de la fiche complète, précédées de ce qui distingue un témoin d'un autre
+ENTETE_D_UN_TEMOIN = ["nature", "temoin", "actif", "prix", "frais_comptes"]
 FICHE_COMPLETE = [
     "id_version", "roles",     # ORIGINE, RETENUE (par le tri), PRÉSÉLECTIONNÉE ou DEMANDÉE ; « + » entre deux rôles
     "rang_du_choix",           # 1 = le réglage montré ; vide pour un réglage rejoué sans être comparé (`classer`)
@@ -1506,6 +1522,7 @@ FICHE_COMPLETE = [
     "signaux_sans_cci",        # en un jeton : signaux écartés, leur rang du jour n'étant pas calculable
     "empreinte_des_resultats",   # sha256 du tableau des résultats dont vient la fiche
 ]
+TEMOIN_COMME_LE_LIVRE = ENTETE_D_UN_TEMOIN + FICHE_COMPLETE
 # LES FICHIERS QUE LE CODE DE CALCUL NOMME ET QUI NE COMPTENT PAS EN ENTIER dans `empreinte_des_donnees` : les registres
 # partagés qui changent sans changer le calcul. Chacun porte ① LA VALEUR LUE À LA PLACE, obtenue en appelant la fonction
 # du jeu nommée ici (jamais recopiée, R-708), ou « » : le jeu ne l'ouvre jamais ; ② sa raison. Sans cette liste, aucun
@@ -3221,8 +3238,10 @@ CONTRAT_DE_STRATEGIE = (
                "MODULE_POSITIONS:valeur_taxee (A-550) ; étude A-923, trou T1",
      "controle": "JUGE_DES_STRATEGIES:porte_0 + JUGE_DES_STRATEGIES:mnemoniques_absents_du_referentiel + "
                  "MODULE_POSITIONS:cout_d_un_ordre (barème des verdicts)"},
-    {"case": "tp", "type": "pourcent écrit",
-     "admis": "fraction finie > 0, sans signe moins, au-dessus des frais (A8) ; AUCUNE borne haute (A-1149, A-1150)",
+    {"case": "tp", "type": "pourcent écrit, ou une vente sur signal « clôture > MM5 »",
+     "admis": "fraction finie > 0, sans signe moins, au-dessus des frais (A8) ; AUCUNE borne haute (A-1149, A-1150) ; ou "
+              "« clôture > MMn », n ≥ 2 (vente après la première clôture au-dessus de la moyenne des n dernières, "
+              "COMMUN:lire_vente_sur_signal, A-645), admise au laboratoire, refusée au soir",
      "source": "JUGE_DES_STRATEGIES:seuil_de_la_fiche ; A-547, A-548 ; A-1150",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (seuil_de_la_fiche_ou_aucun)"},
     {"case": "sl", "type": "pourcent écrit, ou « sans stop »",
@@ -3535,6 +3554,8 @@ def objectif_sous_les_frais(fiche, codes, dates, mod_pos, mod_jug, bareme, J=Non
         tp = J.seuil_de_la_fiche_ou_aucun(fiche, "tp")
         sl = J.seuil_de_la_fiche_ou_aucun(fiche, "sl")
     except ValueError:
+        return None
+    if isinstance(tp, _COMMUN.VenteSurSignal):   # pas d'objectif, donc aucun objectif sous les frais (A-645)
         return None
     if sl is _COMMUN.STOP_AUCUN:
         sl = _COMMUN.STOP_MAXIMUM_EN_FRACTION

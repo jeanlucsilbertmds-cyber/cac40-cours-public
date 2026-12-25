@@ -168,7 +168,8 @@ def normaliser(parametre, texte):
       le texte à écrire ; UNE seule, None, quand elle est illisible.
       [rend: 1 ou 2]
     ⑥ TRAITEMENT — ⓪ sl « sans stop » → (COMMUN.STOP_AUCUN, « sans stop ») ; horizon « aucune » →
-      (COMMUN.HORIZON_AUCUNE, « aucune ») : depuis le 11-11-2026 (A-541, A-645) ·
+      (COMMUN.HORIZON_AUCUNE, « aucune ») : depuis le 11-11-2026 (A-541, A-645) ; tp « clôture > MM5 » → (la vente
+      sur signal, son mot) : depuis le 25-12-2026 (A-645) ·
       tp et sl : nombre de 0,01 à 50 en pourcents → fraction écrite
       à six décimales au plus · horizon : entier ≥ 1 · univers : codes en majuscules,
       séparés par des virgules, sans doublon dans l'ensemble ; la clé de comparaison
@@ -190,6 +191,8 @@ def normaliser(parametre, texte):
     # comme un grand nombre (A-541 ⑤) ; la clé de comparaison est la sentinelle, celle que rend `valeur_au_registre`.
     if parametre == "sl" and COMMUN.est_le_mot_du_stop_aucun(t):
         return COMMUN.STOP_AUCUN, COMMUN.MOT_DU_STOP_AUCUN
+    if parametre == "tp" and COMMUN.lire_vente_sur_signal(t) is not None:   # A-645, 25-12-2026
+        return COMMUN.lire_vente_sur_signal(t), str(COMMUN.lire_vente_sur_signal(t))
     if parametre == "horizon" and COMMUN.lire_horizon_ou_aucune(t) is COMMUN.HORIZON_AUCUNE:
         return COMMUN.HORIZON_AUCUNE, COMMUN.MOT_DE_L_HORIZON_AUCUNE
     if parametre in ("tp", "sl"):
@@ -532,7 +535,7 @@ def valeur_au_registre(parametre, fiche):
     ③ ENTRÉE — `parametre` : tp, sl, horizon ou univers · `fiche` : la ligne du registre.
     ④ CONDITIONS D'ENTRÉE — Aucune.
     ⑤ SORTIE — UNE valeur : un nombre en pourcents (tp, sl), un entier (horizon), un
-      tuple TRIÉ de codes (univers), COMMUN.STOP_AUCUN (sl « sans stop »), COMMUN.HORIZON_AUCUNE
+      tuple TRIÉ de codes (univers), COMMUN.STOP_AUCUN (sl « sans stop »), une COMMUN.VenteSurSignal (tp), COMMUN.HORIZON_AUCUNE
       (horizon « aucune »), ou None si la fiche est illisible.
       [rend: 1]
     ⑥ TRAITEMENT — sl « sans stop » par `COMMUN.est_le_mot_du_stop_aucun` ; tp et sl par
@@ -550,6 +553,8 @@ def valeur_au_registre(parametre, fiche):
     """
     if parametre == "sl" and COMMUN.est_le_mot_du_stop_aucun(fiche.get(parametre)):
         return COMMUN.STOP_AUCUN   # la clé que `normaliser` rend pour « sans stop » (11-11-2026)
+    if parametre == "tp" and COMMUN.lire_vente_sur_signal(fiche.get(parametre)) is not None:
+        return COMMUN.lire_vente_sur_signal(fiche.get(parametre))   # la clé que `normaliser` rend (A-645)
     if parametre in ("tp", "sl"):
         v = PREPARER.pourcents_de(fiche.get(parametre))
         return None if v is None else round(v, 6)

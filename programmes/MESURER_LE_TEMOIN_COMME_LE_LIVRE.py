@@ -1,0 +1,318 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""MESURER_LE_TEMOIN_COMME_LE_LIVRE.py — Ven 25-12-2026 (Paris). EN ESSAI · outil. Simulation uniquement : aucun ordre réel.
+
+LE SENS EN TÊTE. Joue la règle de Connors avec les prix DU LIVRE : achat et vente à la clôture du jour même. Personne ne peut
+le faire : on ne connaît la clôture qu'une fois la Bourse fermée. Ce sont donc des TÉMOINS, JAMAIS RETENUS. Ils disent d'où
+vient l'écart entre le livre et notre version (demande acceptée par Jean-Luc le 25-12-2026 à 16h51 ; BACKLOG A-1656) :
+  TÉMOIN 1, l'indice CAC 40 ............. comme le livre, qui joue l'indice américain ;
+  TÉMOIN 2, les actions du CAC 40 ....... de 1 à 2, l'effet des actions à la place de l'indice ;
+  notre version (la fiche, à côté) ...... de 2 à elle, l'effet d'attendre l'ouverture du lendemain, à l'achat et à la vente.
+
+LA RÈGLE est celle de la fiche jouée, lue dans sa chaîne, jamais recopiée. LA PÉRIODE est la sienne : les années de réglage.
+LES FRAIS. Témoin 1 : les deux, SANS FRAIS (le livre n'en compte pas) puis AVEC les frais d'un fonds qui suit l'indice
+(courtage, sans taxe sur les actions). Témoin 2 : les mêmes frais, taxes et dividendes que notre version. Pour lire l'effet des
+actions, prendre le témoin 1 avec frais.
+
+USAGE
+    python3 -B programmes/MESURER_LE_TEMOIN_COMME_LE_LIVRE.py <racine> --calibrer
+        rejoue les trois exemples de 2007 du livre, sur le S&P 500 ; ne lit aucun cours du CAC 40
+    python3 -B programmes/MESURER_LE_TEMOIN_COMME_LE_LIVRE.py <racine> <dossier de chaîne> --sortie=<fichier.csv>
+        après le passage de la stratégie : se calibre, refait notre version, puis mesure les deux témoins
+    ranger ensuite : python3 -B programmes/TENIR_LE_CARNET_DES_RESULTATS.py <dépôt> --temoin <fichier.csv>
+
+① RÔLE — Voir le sens en tête.
+② CONTEXTE D'APPEL — À la main, une fois, à côté du passage de la fiche. Aucune tâche automatique.
+③ ENTRÉE — `<racine>` : la copie où la stratégie a été jouée ; `<dossier de chaîne>` : celui de ce passage.
+④ CONDITIONS D'ENTRÉE — La chaîne est triée et ne porte qu'UNE version, vendue sur signal, sans stop ni durée.
+⑤ SORTIE — UNE valeur, le code : 0 fait · 1 le calibrage ne retrouve pas le livre, rien n'est mesuré · 2 empêchement (R-734).
+⑥ TRAITEMENT — ① la règle et le calibrage · ② `FAIRE_LA_FICHE_COMPLETE.rejouer` refait notre version, confrontée au tableau des
+  résultats ; l'appel exact fait au juge est retenu · ③ témoin 2 : LE MÊME appel, sur les cours décalés (`decaler`) · ④ témoin 1 :
+  l'indice · ⑤ les mesures de la fiche (`mesurer`), en une position à la fois et tous les signaux joués.
+⑦ UNITÉ — celles de la fiche complète.
+⑧ POURQUOI — Un programme à part : le circuit n'achète qu'à l'ouverture du lendemain (R-601), et doit le rester. Rien n'est
+  recalculé ici : signaux, ventes, frais, taxes, dividendes, composition, départage et mesures sont ceux du circuit (R-708).
+⑨ CE QUI CLOCHE — ① L'indice ne compte pas les dividendes ; les actions, si. ② Le témoin 1 ne connaît ni types de marché ni
+  hasard. ③ Le jour qui précède un trou de cotation, `decaler` voit la clôture d'après le trou : un signal de ce jour n'achète
+  qu'après lui ; la moyenne 200 commence une séance plus tard après chaque trou.
+⑩ EFFET — Écrit le fichier demandé, qui ne doit pas exister ; affiche.
+⑪ TERMINAISON — Sort avec 0, 1 ou 2. [sort: oui — code]
+"""
+import csv
+import json
+import os
+import sys
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import COMMUN  # noqa: E402
+import CONTRATS_DES_FICHIERS as C  # noqa: E402
+import MODULE_POSITIONS as P  # noqa: E402
+import MODULE_SIGNAL_RSI2_CONNORS as S  # noqa: E402
+
+FICHE, INDICE = "CONNORS-RSI2-LIVRE", "CAC 40"
+CALIBRAGE = "tests/temoins/SP500_CLOTURES_2006-07-20_2007-10-31.csv"   # Yahoo, par le paquet Python « arch »
+# Les trois exemples consécutifs du livre (chapitre 9, stratégie 1) : achat, prix, vente, prix.
+DU_LIVRE = [("2007-06-07", 1490.72, "2007-06-13", 1515.67), ("2007-07-27", 1458.95, "2007-08-02", 1472.20),
+            ("2007-10-19", 1500.63, "2007-10-25", 1514.40)]
+
+
+def jouer_a_la_cloture(jours, clotures, reglages, periode, tous=False):
+    """Rend les achats de la règle sur UNE série, achat et vente à la clôture du signal.
+
+    ① RÔLE — LE jeu du livre, écrit simplement : il sert au calibrage, à l'indice, et de second calcul au témoin 2.
+    ② CONTEXTE D'APPEL — `calibrer`, `temoin_de_l_indice`, les épreuves.
+    ③ ENTRÉE — `jours`, `clotures` : deux listes de même longueur, triées · `reglages` : ceux de la fiche pour
+      `signaux_rsi2` · `periode` : celle de la moyenne de vente · `tous` : vrai, chaque signal achète, même en position.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des (jour d'achat, prix, jour de vente, prix, vendu), `vendu` faux si la série finit avant.
+      [rend: 1]
+    ⑥ TRAITEMENT — un signal achète à sa clôture ; la première clôture SUIVANTE au-dessus de la moyenne vend ; sans `tous`, un
+      signal reçu en position est ignoré ; jamais vendu : le dernier cours.
+    ⑦ UNITÉ — prix.
+    ⑧ POURQUOI — Les deux signaux sont ceux du circuit : calibrer le témoin calibre aussi le circuit.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    serie = [{"date": d, "close": float(c)} for d, c in zip(jours, clotures)]
+    faites, libre = [], 0
+    for x in S.signaux_rsi2(serie, **reglages):
+        i = x["i"]
+        if i + 1 >= len(serie) or (i < libre and not tous):
+            continue
+        k = next((k for k in range(i + 1, len(serie)) if P._cloture_au_dessus_de_sa_moyenne(serie, k, periode)), None)
+        fin = len(serie) - 1 if k is None else k
+        libre = fin
+        faites.append((serie[i]["date"], serie[i]["close"], serie[fin]["date"], serie[fin]["close"], k is not None))
+    return faites
+
+
+def decaler(serie):
+    """Rend la série où chaque OUVERTURE est la clôture du jour, et le reste, celui de la séance d'après.
+
+    ① RÔLE — Faire jouer « achat et vente à la clôture du signal » par le circuit, qui ne sait qu'acheter et vendre à une
+      ouverture, sans changer une ligne du circuit.
+    ② CONTEXTE D'APPEL — `temoin_des_actions`, pour chaque action ; les épreuves.
+    ③ ENTRÉE — `serie` : les séances d'une action, triées, déjà coupées aux années de réglage.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une série de même longueur, aux mêmes dates.
+      [rend: 1]
+    ⑥ TRAITEMENT — séance k : ouverture = clôture de k ; plus haut, plus bas, clôture et volume = ceux de k + 1. Le circuit voit
+      donc le signal de k à la séance k − 1, et achète ou vend à « l'ouverture » de k : c'est la clôture de k, à la date de k.
+      Dernière séance : elle garde ses propres valeurs.
+    ⑦ UNITÉ — prix.
+    ⑧ POURQUOI — Les dates restent vraies : taxe, dividende détaché le lendemain de l'achat et composition de l'indice sont justes.
+      Aucune séance d'après les années de réglage n'entre : la série est coupée AVANT d'être décalée.
+    ⑨ CE QUI CLOCHE — ③ du ⑨ de l'en-tête. Sans stop ni objectif, plus haut et plus bas ne servent qu'au départage (CCI du signal).
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return [dict(serie[min(k + 1, len(serie) - 1)], date=b["date"], open=b["close"]) for k, b in enumerate(serie)]
+
+
+def lire_la_regle(f):
+    """Rend la règle d'une fiche : réglages d'achat, période de la moyenne de vente.
+
+    ① RÔLE — Que les témoins jouent la règle de la FICHE, jamais une copie.
+    ② CONTEXTE D'APPEL — `main`.
+    ③ ENTRÉE — `f` : une fiche du registre, ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : un dictionnaire ; un entier.
+      [rend: 2]
+    ⑥ TRAITEMENT — la case `tp` par `lire_vente_sur_signal` ; refus d'un stop, d'une durée ou d'un autre signal, que ces témoins
+      ne savent pas jouer.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-708.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError.
+      [sort: non]
+    """
+    vente = COMMUN.lire_vente_sur_signal((f or {}).get("tp"))
+    if vente is None or f["fonction_signal"] != "signaux_rsi2" or not COMMUN.est_le_mot_du_stop_aucun(f["sl"]) or \
+            COMMUN.lire_horizon_ou_aucune(f["horizon"]) is not COMMUN.HORIZON_AUCUNE:
+        raise ValueError("la fiche est absente, ou n'est pas la règle du livre (RSI 2 jours, vente sur signal, sans stop ni durée)")
+    return json.loads(f["reglages_signal"]), vente.periode
+
+
+def calibrer(racine, reglages, periode):
+    """Dit si la règle retrouve les trois exemples du livre, dates et prix, et eux seuls entre le premier et le dernier.
+
+    ① RÔLE — Prouver l'instrument avant toute mesure.
+    ② CONTEXTE D'APPEL — `main`, toujours.
+    ③ ENTRÉE — `racine` ; `reglages`, `periode` : ceux de `lire_la_regle`.
+    ④ CONDITIONS D'ENTRÉE — CALIBRAGE existe.
+    ⑤ SORTIE — DEUX valeurs : vrai ou faux ; les opérations trouvées.
+      [rend: 2]
+    ⑥ TRAITEMENT — jouer ; comparer à DU_LIVRE, prix au centime.
+    ⑦ UNITÉ — points d'indice.
+    ⑧ POURQUOI — Les trois exemples sont CONSÉCUTIFS dans le livre : une quatrième opération entre eux serait un écart.
+    ⑨ CE QUI CLOCHE — Trois exemples ; les 49 opérations du livre ne sont pas publiées une à une.
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    with open(os.path.join(racine, CALIBRAGE), encoding="utf-8", newline="") as fh:
+        l = list(csv.DictReader(fh))
+    faites = jouer_a_la_cloture([x["date"] for x in l], [x["close"] for x in l], reglages, periode)
+    trouvees = [(a, round(pa, 2), v, round(pv, 2)) for a, pa, v, pv, _vendu in faites if DU_LIVRE[0][0] <= a <= DU_LIVRE[-1][0]]
+    return trouvees == DU_LIVRE, trouvees
+
+
+def clotures_de_l_indice(racine, fin):
+    """Rend les séances et les clôtures de l'indice CAC 40 jusqu'à `fin` comprise.
+
+    ① RÔLE — Le seul endroit où ce programme lit le vrai indice : une épreuve le remplace par un indice inventé.
+    ② CONTEXTE D'APPEL — `mesurer`, une fois.
+    ③ ENTRÉE — `racine` ; `fin` : la dernière séance de notre version.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : deux listes.
+      [rend: 2]
+    ⑥ TRAITEMENT — `DATER_LES_TYPES_DE_MARCHE.lire_l_indice`.
+    ⑦ UNITÉ — points d'indice.
+    ⑧ POURQUOI — R-708. Le fichier de l'indice sert aussi à dater les types de marché : le changer arrête tout le jeu.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main ou lève.
+      [sort: non]
+    """
+    import DATER_LES_TYPES_DE_MARCHE as DT
+    return DT.lire_l_indice(racine, fin)[:2]
+
+
+def mesurer(racine, lue, F, reglages, periode, travail):
+    """Refait notre version, puis mesure les deux témoins ; rend les lignes du fichier.
+
+    ① RÔLE — Mettre les témoins dans les conditions exactes de notre version.
+    ② CONTEXTE D'APPEL — `main`.
+    ③ ENTRÉE — `racine` ; `lue` : la chaîne, par `F.lire_la_chaine` ; `F` : FAIRE_LA_FICHE_COMPLETE ; `reglages`, `periode` ;
+      `travail` : un dossier où rien ne reste.
+    ④ CONDITIONS D'ENTRÉE — Une seule version.
+    ⑤ SORTIE — UNE valeur : six dictionnaires au contrat C.TEMOIN_COMME_LE_LIVRE.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `F.rejouer`, en retenant le dernier appel fait à `jouer` et à `partie_de_reglage` ; `F.confronter` au tableau ·
+      ② le MÊME appel à `jouer`, cours décalés, puis la même coupe · ③ l'indice, jusqu'à la même séance · ④ `F.mesurer`.
+    ⑦ UNITÉ — celles de la fiche.
+    ⑧ POURQUOI — Retenir l'appel plutôt que le refaire : aucun argument (composition, reçu, période, barème) ne peut diverger.
+    ⑨ CE QUI CLOCHE — `JUGE_DES_STRATEGIES.jouer` est enveloppé pendant le rejeu, puis remis.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ou lève.
+      [sort: non]
+    """
+    import JOUER_LES_VERSIONS as JV
+    import JUGE_DES_STRATEGIES as J
+    (idv, version), = lue["versions"].items()
+    r, vu, vrais = lue["resultats"][idv], {}, (J.jouer, JV.partie_de_reglage)
+
+    def jouer(*a, **k):
+        """Retient l'appel et le passe au vrai `jouer`. [rend: 1] ①–⑪ : remplit `vu`. [sort: non]"""
+        vu["jouer"] = (a, k)
+        return vrais[0](*a, **k)
+
+    def partie(*a):
+        """Retient l'appel et le passe à la vraie coupe. [rend: 1] ①–⑪ : remplit `vu`. [sort: non]"""
+        vu["partie"] = a
+        return vrais[1](*a)
+    J.jouer, JV.partie_de_reglage = jouer, partie
+    try:
+        notre = F.rejouer(JV, racine, lue["combinatoire"], r["cours_joues"], idv, travail)
+    finally:
+        J.jouer, JV.partie_de_reglage = vrais
+    F.confronter(idv, notre["ops"], r)
+    a, k = vu["jouer"]
+    cours = {v: decaler(s) for v, s in a[1].items()}
+    mj, _ops, seances, horizon, frontiere = vu["partie"]
+    actions = F.operations_de_reglage(vrais[1], mj, J.jouer(a[0], cours, *a[2:], **k)[0], seances, horizon, frontiere)
+    un, _sans = F.en_un_jeton(actions, cours, notre["seances"], racine)
+    bornes = (r["periode_debut"], notre["derniere"])
+    indice = [(d, p) for d, p in zip(*clotures_de_l_indice(racine, notre["derniere"])) if d >= bornes[0]]
+    if indice[-1][0] >= frontiere:
+        raise ValueError("l'indice lu entre dans les années d'examen")
+    un_indice = lambda tous, avec: temoin_de_l_indice(*zip(*indice), reglages, periode, r["periode_fin"], tous, avec)
+    T1, T2 = "témoin 1, l'indice CAC 40", "témoin 2, les actions du CAC 40"
+    lignes = []
+    for temoin, actif, frais, ops, compta in (
+            (T1, INDICE, "sans frais", un_indice(False, False), C.UN_JETON), (T1, INDICE, "sans frais", un_indice(True, False), C.JETONS_ILLIMITES),
+            (T1, INDICE, "frais d'un fonds", un_indice(False, True), C.UN_JETON), (T1, INDICE, "frais d'un fonds", un_indice(True, True), C.JETONS_ILLIMITES),
+            (T2, "composition du jour", "frais, taxes et dividendes de notre version", un, C.UN_JETON),
+            (T2, "composition du jour", "frais, taxes et dividendes de notre version", actions, C.JETONS_ILLIMITES)):
+        l = dict.fromkeys(C.TEMOIN_COMME_LE_LIVRE)
+        l.update(F.mesurer(notre["MJ"], ops, compta, bornes, notre["seances"], racine))
+        l.update({c: version.get(c) or "" for c in ("strategie", "essai", "tp", "sl", "horizon", "quand_jouer")}, nature=C.CARNET_TEMOIN,
+                 temoin=temoin, actif=actif, prix="clôture du jour du signal, achat et vente", frais_comptes=frais, id_version="", comptabilite=compta,
+                 periode_debut=bornes[0], periode_fin=bornes[1], frontiere_70_30=frontiere)
+        lignes.append(l)
+    return lignes
+
+
+def temoin_de_l_indice(jours, prix, reglages, periode, fin, tous, avec_frais):
+    """Rend les opérations du témoin 1, au format que lit la fiche complète.
+
+    ① RÔLE — Acheter l'indice comme le livre.
+    ② CONTEXTE D'APPEL — `main`, quatre fois.
+    ③ ENTRÉE — `jours`, `prix` : l'indice, coupé à la dernière séance de notre version · `fin` : le dernier jour où elle achète ·
+      `tous`, `avec_frais`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste.
+      [rend: 1]
+    ⑥ TRAITEMENT — `jouer_a_la_cloture` ; 100 000 € par achat ; les frais d'un fonds, par `frais_aller_retour`.
+    ⑦ UNITÉ — euros.
+    ⑧ POURQUOI — Un indice ne s'achète pas ; un fonds qui le suit, si : courtage, aucune taxe sur les actions.
+    ⑨ CE QUI CLOCHE — Ni les dividendes, ni les frais annuels du fonds.
+    ⑩ EFFET — Lit le barème.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    ops = []
+    for a, pa, v, pv, vendu in jouer_a_la_cloture(jours, prix, reglages, periode, tous):
+        if a > fin:
+            continue
+        q = P.CAPITAL / pa
+        frais = P.frais_aller_retour(q, pa, pv, INDICE, a, v, instrument="etf")["total"] if avec_frais else 0.0
+        ops.append({"valeur": INDICE, "date_signal": a, "date_entree": a, "date_sortie": v, "pe": pa, "px": pv, "frais": frais,
+                    "motif": "SIGNAL" if vendu else COMMUN.MOTIF_FIN_DES_DONNEES, "net": q * (pv - pa) - frais})
+    return ops
+
+
+def main(argv):
+    """Rend le code de sortie. [rend: 1] ①–⑪ : ③ ⑤ ⑥ ⑩ de l'en-tête ; R-734 : tout empêchement rend 2. [sort: non]"""
+    pos = [a for a in argv[1:] if not a.startswith("--")]
+    options = [a for a in argv[1:] if a.startswith("--")]
+    sortie = options[0][len("--sortie="):] if len(options) == 1 and options[0].startswith("--sortie=") else ""
+    if len(options) != 1 or not ((options == ["--calibrer"] and len(pos) == 1) or (sortie and len(pos) == 2)):
+        print(__doc__.split("① RÔLE")[0])
+        return 2
+    racine, sortie = os.path.abspath(pos[0]), sortie and os.path.abspath(sortie)
+    try:
+        if sortie and os.path.exists(sortie):
+            raise ValueError("%s existe déjà : rien n'est écrasé" % sortie)
+        import FAIRE_LA_FICHE_COMPLETE as F
+        lue = F.lire_la_chaine(os.path.abspath(pos[1])) if sortie else {"sid": FICHE, "versions": {FICHE: {}}}
+        fiche = C.fiches_du_registre(os.path.join(racine, *C.REGISTRE_DES_STRATEGIES.split("/"))).get(lue["sid"])
+        if len(lue["versions"]) != 1:
+            raise ValueError("%d versions dans la chaîne : ces témoins n'en suivent qu'une" % len(lue["versions"]))
+        reglages, periode = lire_la_regle(fiche)
+        juste, trouvees = calibrer(racine, reglages, periode)
+        print("CALIBRAGE SUR LE LIVRE (S&P 500, 2007) : %s\n  trouvé : %s" % ("OK, 3 sur 3" if juste else "ÉCHEC, rien n'est mesuré", trouvees))
+        if not juste or not sortie:
+            return 0 if juste else 1
+        lignes = mesurer(racine, lue, F, reglages, periode, os.path.dirname(sortie))
+        with open(sortie, "x", encoding="utf-8", newline="") as fh:
+            w = csv.DictWriter(fh, C.TEMOIN_COMME_LE_LIVRE, lineterminator="\n")
+            w.writeheader()
+            w.writerows({c: "" if x is None else x for c, x in l.items()} for l in lignes)
+        for l in lignes:
+            print("\n%s — %s, %s, %s\n%s" % (C.CARNET_TEMOIN, l["temoin"], "une position à la fois" if l["comptabilite"] == C.UN_JETON else
+                                            "tous les signaux joués", l["frais_comptes"], "\n".join(F.bloc_court(l, l["tp"]))))
+        print("\nÉCRIT : %s" % sortie)
+        return 0
+    except Exception as e:   # noqa: BLE001  R-734 : un empêchement, prévu ou non, ne passe jamais pour une mesure faite
+        print("IMPOSSIBLE (R-734) : %s: %s" % (type(e).__name__, e))
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))

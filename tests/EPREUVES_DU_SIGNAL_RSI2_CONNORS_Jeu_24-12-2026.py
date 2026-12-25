@@ -4,7 +4,8 @@
 
 LE SENS EN TÊTE. Éprouve programmes/MODULE_SIGNAL_RSI2_CONNORS.py aux réglages de la fiche CONNORS-RSI2-SOUS5, lus au
 registre : le signal du module est comparé à un second calcul, écrit ici en fractions exactes, sur les vrais cours du
-fichier maître (R-732) ; puis les bords ; puis six sabotages.
+fichier maître (R-732) ; puis les bords ; puis les sabotages. Depuis le 25-12-2026 (A-1656) : le réglage `achat` = « etat »,
+la règle du livre (acheter tant que le RSI est sous le seuil), et la preuve que sans lui rien ne change.
 
 USAGE
     python3 -B tests/EPREUVES_DU_SIGNAL_RSI2_CONNORS_Jeu_24-12-2026.py <racine> [--saboter]
@@ -36,10 +37,14 @@ SABOTAGES = {
     "S4 sous la moyenne": ("clotures[i] <= sum", "clotures[i] >= sum"),
     "S5 lissage oublié": ("(mb * (periode - 1) + baisses[k]) / periode", "baisses[k]"),
     "S6 séance d'avant la moyenne admise": ("if i + 1 < tendance:", "if i + 2 < tendance:"),
+    "S7 état : seuil compris": ("r is None or r >= seuil", "r is None or r > seuil"),
+    "S8 état joué comme un passage": ('if achat == "etat":', "if False:"),
+    "S9 l'état devient le réglage par défaut": ('tendance, achat="passage"):\n    """Rend les séances', 'tendance, achat="etat"):\n    """Rend les séances'),
+    "S10 un mot inconnu accepté": ("if achat not in ACHATS_ADMIS:", "if False:"),
 }
 
 
-def temoin(clotures, periode, seuil, tendance):
+def temoin(clotures, periode, seuil, tendance, etat=False):
     """Le second calcul, en fractions exactes. [rend: 1] ①–⑪ : les rangs signalés ; `clotures` : des Fraction. [sort: non]"""
     rsi, h, b = [None] * len(clotures), Fraction(0), Fraction(0)
     for k in range(1, len(clotures)):
@@ -52,7 +57,7 @@ def temoin(clotures, periode, seuil, tendance):
         if k >= periode and h + b:
             rsi[k] = 100 * h / (h + b)
     return [i for i in range(max(1, tendance - 1), len(clotures))
-            if rsi[i] is not None and rsi[i - 1] is not None and rsi[i] < seuil <= rsi[i - 1]
+            if rsi[i] is not None and rsi[i] < seuil and (etat or rsi[i - 1] is not None and seuil <= rsi[i - 1])
             and clotures[i] * tendance > sum(clotures[i - tendance + 1:i + 1])]
 
 
@@ -89,6 +94,25 @@ def eprouver(code, series, reglages):
         faux += (i in vus) != (memoire - 1 in signaux(longue[i - memoire + 1:i + 1], *regles))
     res["R6 mémoire déclarée : la décision ne change pas avec ces seules séances"] = (
         memoire == regles[2] and not faux, "%d séances, %d décisions, %d différentes" % (memoire, len(longue) - memoire + 1, faux))
+    attendus = passages = 0
+    ecarts = []
+    for v, l in series.items():
+        t, x = temoin([Fraction(c) for c in l], *regles, etat=True), signaux([float(c) for c in l], *regles, "etat")
+        p = signaux([float(c) for c in l], *regles, "passage")
+        attendus, passages = attendus + len(t), passages + len(p)
+        if x != t or not set(p) <= set(x) or p != signaux([float(c) for c in l], *regles):
+            ecarts.append(v)
+    res["R7 achat « etat » : le second calcul ; il contient tous les passages ; sans le réglage, le passage"] = (
+        attendus > passages > 100 and not ecarts, "%d achats en état, %d au passage, valeurs en écart %s" % (attendus, passages, ecarts))
+    x = [signaux([10, 11, 10, 9, 9.5], 2, s, 0, "etat") for s in (25, 25.0001, 60)]
+    res["R8 état à la main : pile au seuil, pas d'achat ; deux soirs de suite, deux achats"] = (x == [[], [3], [2, 3, 4]], x)
+    leve = []
+    for mot in ("état", "", None, True):
+        try:
+            signaux([1.0, 2.0, 3.0], *regles, mot)
+        except ValueError:
+            leve.append(mot)
+    res["R9 un mot inconnu est refusé"] = (len(leve) == 4, leve)
     return res
 
 

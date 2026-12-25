@@ -979,7 +979,7 @@ LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai
 J1 = "programmes/JUGER_UNE_FICHE.py"
 SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
     ("S1_lecture_stricte_du_stop", J1,
-     '        tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche_ou_aucun(fiche, "sl")\n',
+     '        tp, sl = JS.seuil_de_la_fiche_ou_aucun(fiche, "tp"), JS.seuil_de_la_fiche_ou_aucun(fiche, "sl")\n',
      '        tp, sl = JS.seuil_de_la_fiche(fiche, "tp"), JS.seuil_de_la_fiche(fiche, "sl")\n', "P1"),
     ("S2_le_jeu_relit_strict", J1,
      '"mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"],',
