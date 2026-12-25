@@ -262,7 +262,8 @@ def valeur_de_sortie(parametre, texte):
       « sans stop », « 20j », « aucune ».
     ④ CONDITIONS D'ENTRÉE — Aucune.
     ⑤ SORTIE — UNE valeur : pour « sl », `COMMUN.MOT_DU_STOP_AUCUN` si le texte est « sans stop » (lu par
-      `COMMUN.est_le_mot_du_stop_aucun`) ; pour « horizon », `COMMUN.MOT_DE_L_HORIZON_AUCUNE` si le texte est
+      `COMMUN.est_le_mot_du_stop_aucun`) ; pour « tp », le mot d'une vente sur signal (« clôture > MM5 », lu par
+      `COMMUN.lire_vente_sur_signal`, A-645) ; pour « horizon », `COMMUN.MOT_DE_L_HORIZON_AUCUNE` si le texte est
       « aucune » (lu par `COMMUN.lire_horizon_ou_aucune`) ; sinon le nombre lu (pourcents par `pourcents_de`, entre
       POURCENT_MINIMUM et `COMMUN.pourcent_maximum_du_reglage` — aucune borne haute pour tp, 100 pour sl, A-1150 ; séances entières > 0 par `COMMUN.lire_horizon_ou_aucune`, en nombre à
       virgule) ; None si illisible ou hors des bornes.
@@ -279,6 +280,8 @@ def valeur_de_sortie(parametre, texte):
     """
     if parametre == "sl" and COMMUN.est_le_mot_du_stop_aucun(texte):
         return COMMUN.MOT_DU_STOP_AUCUN
+    if parametre == "tp" and COMMUN.lire_vente_sur_signal(texte) is not None:
+        return str(COMMUN.lire_vente_sur_signal(texte))
     if parametre == "horizon":
         h = COMMUN.lire_horizon_ou_aucune(texte)
         if h is COMMUN.HORIZON_AUCUNE:
@@ -431,7 +434,8 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
       manques ne sont pas vides, les lignes ne doivent pas être écrites.
       [rend: 2]
     ⑥ TRAITEMENT — ⓪ si la ligne du voisinage porte une `liste` : prendre ses valeurs telles quelles
-      (`valeurs_de_la_liste`, mots « sans stop » et « aucune » compris, depuis le 11-11-2026) ; sinon :
+      (`valeurs_de_la_liste`, mots « sans stop » et « aucune » compris, depuis le 11-11-2026) ; une vente sur signal à la
+      place de l'objectif : elle seule (A-645, 25-12-2026) ; sinon :
       ① objectif et stop : lire en pourcents, entourer de voisins ·
       ② durée : lire par `COMMUN.lire_horizon_ou_aucune`, entourer de voisins entiers ; une fiche « sans stop » ou
       « aucune » sans liste est refusée (aucun voisin ne se compte autour d'un mot) ·
@@ -459,6 +463,13 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
         v = valeur_de_sortie(p, fiche.get(p))
         if v is None:
             manques.append("la fiche ne porte pas de valeur lisible pour « %s » : %r" % (p, fiche.get(p)))
+            continue
+        if p == "tp" and isinstance(v, str):
+            # UNE VENTE SUR SIGNAL N'A PAS D'OBJECTIF (A-645, 25-12-2026) : la grille des objectifs ne la concerne pas, la
+            # seule valeur proposée est celle de la fiche. D'autres moyennes (MM3, MM10) s'ajoutent au tableau à la main.
+            lignes.append(nouvelle_ligne(ident, essai, horodatage, p, v, v, "vente", "OUI",
+                                         "la vente de la fiche, seule : elle remplace l'objectif de gain, dont la grille "
+                                         "commune ne s'applique pas (A-645 ; à valider par Jean-Luc)"))
             continue
         if p not in voisinage:
             manques.append("le fichier de voisinage n'a pas de ligne pour « %s »" % p)
