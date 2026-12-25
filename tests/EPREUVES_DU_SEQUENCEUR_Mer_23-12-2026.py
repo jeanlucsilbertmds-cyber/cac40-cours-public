@@ -34,6 +34,7 @@ import importlib.util
 import io
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -176,10 +177,11 @@ class Monde:
             self.reglages = fh.read()
         self.place("0.1")
 
-    def place(self, go):
-        """Règle la place libre exigée. [rend: rien] ①–⑪ : réécrit les réglages de ce monde. [sort: non]"""
+    def place(self, go, premiere=None):
+        """Règle la place libre exigée, et la première stratégie (B par défaut). [rend: rien] ①–⑪ : réécrit les réglages. [sort: non]"""
         with open(self.S.REGLAGES, "w", encoding="utf-8") as fh:
-            fh.write(self.reglages.replace("place_libre_go,4,", "place_libre_go,%s," % go))
+            fh.write(re.sub("(?m)^premiere_strategie,[^,]*", "premiere_strategie," + (premiere or B), self.reglages.replace(
+                "place_libre_go,4,", "place_libre_go,%s," % go)))
 
     def pousser_main(self, texte):
         """Fait avancer main. [rend: 1] ①–⑪ : une note neuve, poussée ; rend le commit. [sort: non]"""
@@ -190,18 +192,32 @@ class Monde:
         git(self.atelier, "push", "-q", "origin", "main")
         return git(self.atelier, "rev-parse", "HEAD")
 
-    def au_carnet(self, *sids, fiche=True, commit=None):
-        """Refait le carnet : une ligne et un dossier par stratégie. [rend: rien] ①–⑪ : `fiche` : le dossier porte la fiche
-        complète, ou le fichier de ce nom ; `commit` : le code du lancement (le départ, par défaut). [sort: non]"""
+    def au_carnet(self, *sids, fiche=True, commit=None, **une):
+        """Refait le carnet : une ligne et un dossier par stratégie. [rend: rien] ①–⑪ : `fiche` : la clé d'un tableau de FICHES
+        (vrai : complète), faux : pas de fiche, ou le fichier de ce nom ; `commit` : le code du lancement (le départ, par défaut) ;
+        `une` : {rang de la stratégie, « _0 », « _1 »… : ce qui change pour elle, colonnes de l'index comprises}. [sort: non]"""
         C, ref = self.S.L.C, "refs/heads/" + self.S.L.C.BRANCHE_DU_CARNET
-        lignes = [dict(dict.fromkeys(C.CARNET_DES_RESULTATS, ""), id_lancement=s, strategie=s, essai="E01",
-                       resultat=C.CARNET_VERSIONS_JOUEES, commit_du_code=commit or self.depart) for s in sids]
-        objet = git(self.distant, "hash-object", "-w", "--stdin",
-                    entree=self.S.K.ecrire_table(lignes, C.CARNET_DES_RESULTATS).decode())
-        dossier = git(self.distant, "mktree", entree="100644 blob %s\t%s\n" % (objet, {True: "FICHE_X.csv", False: "TRI.csv"}.get(fiche, fiche)))
-        arbre = git(self.distant, "mktree", entree="100644 blob %s\t%s\n" % (objet, C.INDEX_DU_CARNET) + "".join(
-            "040000 tree %s\t%s\n" % (dossier, s) for s in sids))
+        lignes, dossiers = [], ""
+        for k, s in enumerate(sids):
+            v = dict({"id_lancement": s, "fiche": fiche, "commit_du_code": commit or self.depart}, **une.get("_%d" % k, {}))
+            f = v.pop("fiche")
+            lignes.append(dict(dict.fromkeys(C.CARNET_DES_RESULTATS, ""), strategie=s, essai="E01", resultat=C.CARNET_VERSIONS_JOUEES) | v)
+            champs = C.FICHE_COMPLETE[:-1] if f == "vieille" else C.FICHE_COMPLETE
+            tableau = self.S.K.ecrire_table([dict(dict.fromkeys(champs, ""), **x) for x in FICHES.get(f, [])], champs).decode()
+            dossiers += "040000 tree %s\t%s\n" % (git(self.distant, "mktree", entree="100644 blob %s\t%s\n" % (git(
+                self.distant, "hash-object", "-w", "--stdin", entree=tableau), "FICHE_X.csv" if f in FICHES else f or "TRI.csv")), v["id_lancement"])
+        objet = git(self.distant, "hash-object", "-w", "--stdin", entree=self.S.K.ecrire_table(lignes, C.CARNET_DES_RESULTATS).decode())
+        arbre = git(self.distant, "mktree", entree="100644 blob %s\t%s\n" % (objet, C.INDEX_DU_CARNET) + dossiers)
         git(self.distant, "update-ref", ref, git(self.distant, "commit-tree", arbre, "-p", ref, "-m", "carnet"))
+
+    def code_d_avant(self):
+        """Un code d'avant la fiche complète, ancêtre de main comme les vrais. [rend: 1] ①–⑪ : un commit vide, réuni à main sans
+        en changer un fichier, puis poussé. [sort: non]"""
+        g = lambda *a, **k: git(self.atelier, *a, **k)
+        vide = g("commit-tree", g("mktree", entree=""), "-m", "code d'avant la fiche")
+        g("update-ref", "refs/heads/main", g("commit-tree", "HEAD^{tree}", "-p", "HEAD", "-p", vide, "-m", "réunion"))
+        g("push", "-q", "origin", "main")
+        return vide
 
     def modes(self, **m):
         """Dit à la doublure comment se conduire, par stratégie. [rend: rien] ①–⑪ : écrit. [sort: non]"""
@@ -518,17 +534,33 @@ def c6(M):
     exiger(m.journal(f)[0] == ("AUTORISER", "LIVRÉ") and m.quoi(F) == ["envoi de 3"], (t, m.journal(f)))
 
 
+CHIFFRES = {"operations": "120", "taux_reussite_pct": "55.0", "jours_pour_atteindre_l_objectif": "4"}
+# Les tableaux de fiche du carnet, ligne par ligne ; seul le premier porte tout ce que la porte exige
+FICHES = {True: [CHIFFRES], "sans ligne": [], "0 opération": [dict(CHIFFRES, operations="0")],
+          "sans réussite": [dict(CHIFFRES, taux_reussite_pct="")], "sans jours": [dict(CHIFFRES, jours_pour_atteindre_l_objectif="")],
+          "éparse": [dict(CHIFFRES, taux_reussite_pct=""), dict(CHIFFRES, operations="0")], "vieille": [CHIFFRES]}
+
+
 def c7(M):
-    """Une NOUVELLE ne part que si une fiche complète a déjà été rangée au carnet par une version ancêtre ; un mot dans le code n'y
-    suffit pas, une fiche déclarée impossible non plus ; jugée sans SA fiche, elle n'a pas de verdict ; un rejeu l'a, « FICHE ABSENTE ». [rend: rien] ①–⑪ : cas. [sort: non]"""
-    for fiche, commit, attendu in ((True, None, 1), (False, None, 0), (True, "f" * 40, 0), ("FICHE_IMPOSSIBLE.txt", None, 0)):
+    """LA PREMIÈRE (B, nommée au réglage) PASSE TOUJOURS ; toute autre attend SON tableau, avec ses chiffres, rangé « VERSIONS JOUÉES »
+    par une version ancêtre qui sait faire la fiche (A-1653). Jugée sans SA fiche, une nouvelle n'a pas de verdict ; un rejeu l'a,
+    « FICHE ABSENTE ». [rend: rien] ①–⑪ : chaque ligne : ce qui est au carnet, et si A part. [sort: non]"""
+    for carnet, attendu in (
+            ([(B, {})], 1), ([(B, {"fiche": False})], 0), ([(B, {"commit_du_code": "f" * 40})], 0), ([(B, {"commit_du_code": "à côté"})], 0),
+            ([(B, {"commit_du_code": "ancien"})], 0), ([(B, {"fiche": "FICHE_IMPOSSIBLE.txt"})], 0), ([(B, {"resultat": "aucune opération"})], 0),
+            *[([(B, {"fiche": f})], 0) for f in ("sans ligne", "0 opération", "sans réussite", "sans jours", "éparse", "vieille")],
+            ([(B, {"fiche": "vieille"}), (B, {"id_lancement": "second"})], 1),   # une vieille illisible ne cache pas la bonne
+            ([(B, {"fiche": False}), (D, {})], 0), ([(D, {})], 0)):              # T-1 : la fiche d'une autre n'ouvre rien
         m = M()
-        m.au_carnet(B, fiche=fiche, commit=commit)
+        vrais = {"ancien": m.code_d_avant(), "à côté": git(m.distant, "commit-tree", m.depart + "^{tree}", "-m", "autre histoire")}
+        m.au_carnet(*(x for x, _v in carnet), **{"_%d" % k: {c: vrais.get(x, x) for c, x in v.items()} for k, (_s, v) in enumerate(carnet)})
         m.changer("programmes/LANCER_UNE_STRATEGIE.py", lambda x: x + "# FAIRE_LA_FICHE_COMPLETE FICHE_\n")
-        m.ajouter(A, "|")
+        a = m.ajouter(A, "|")
         t, _ = m.passer()
-        exiger(len(m.quoi()) == attendu and (attendu or "aucune fiche complète" in t), (fiche, commit, t))
+        exiger(len(m.quoi()) == attendu and (attendu or m.journal(a)[-1] == ("AUTORISER", "INCONNU") and "attend les résultats de " + B in t), (carnet, t))
         exiger(not any("--rejeu-voulu" in o for x in m.appels() for o in x["args"]), m.appels())
+        exiger(("TABLEAU ILLISIBLE, non compté : %s/FICHE_X.csv" % B in t) == (carnet == [(B, {"fiche": "vieille"})]), t)
+        exiger(carnet[0][1].get("fiche") != "FICHE_IMPOSSIBLE.txt" or not m.S.avec_fiche(m.machine(), "origin/" + m.S.L.C.BRANCHE_DU_CARNET), "une déclaration prise pour une fiche")
     for connues, attendu in (((B,), "INCONNU"), ((A, B), "LIVRÉ")):
         m = M()
         m.au_carnet(*connues)
@@ -926,6 +958,8 @@ def c19(M):
     processus tué. [sort: non]"""
     for coup, attendu in ((signal.SIGTERM, 143), (signal.SIGKILL, -signal.SIGKILL)):
         m = M()
+        # ce processus lit le VRAI réglage : la première qu'il nomme doit avoir son tableau
+        m.au_carnet(A, B, D, re.search("(?m)^premiere_strategie,([^,]+),", m.reglages).group(1))
         m.modes(IND_003_RETEST="lent")
         a = m.ajouter(A)
         travail = os.path.join(m.d, "travail3")
@@ -1012,7 +1046,63 @@ def c21(M):
     exiger(code == 4 and m.journal(a)[-1] == ("JUGER", "INCONNU") and "attend encore des morceaux" in t.splitlines()[0], (t, m.journal(a)))
 
 
-CAS = {"C%d" % (i + 1): f for i, f in enumerate((c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21))}
+def c22(M):
+    """La première n'a pas rendu son tableau : la file S'ARRÊTE et garde les suivantes ; l'état dit s'il calcule encore, s'il est arrivé,
+    ou quoi répondre ; chaque réponse marche. Un rejeu attend aussi. [rend: rien] ①–⑪ : cas. [sort: non]"""
+    def arretee():
+        """Un monde où A et D attendent B. [rend: 3] ①–⑪ : A, une nouvelle ; D, un rejeu ; rien n'est parti. [sort: non]"""
+        m = M()
+        m.au_carnet(B, D, fiche=False)
+        a, d = m.ajouter(A, "|"), m.ajouter(D)
+        t, code = m.passer()
+        exiger(code == 4 and not m.quoi() and m.journal(a)[-1] == ("AUTORISER", "INCONNU") and not m.journal(d), (t, m.journal(d)))
+        exiger(t.split("AVANT CE PASSAGE")[0].startswith("FILE ARRÊTÉE. %s E01 attend les résultats de %s" % (A, B)) and "ENSUITE : %s E01" % D in t
+               and "n'est pas arrivé, et rien ne calcule" in t and "« refais %s »" % B in t and "BACKLOG" not in t and "carnet" not in t, t)
+        return m, a, d
+    m, a, _d = arretee()   # « refais » : T-2, B passe devant et part, bien que D soit partie sans tableau elle aussi
+    m.ajouter(B)
+    t, _ = m.passer(60)
+    exiger(m.quoi() == ["envoi de 3"] == m.quoi(B) and t.startswith("EN COURS : " + B), (m.quoi(), t))
+    m, a, _d = arretee()   # B relancée à la main : elle calcule ; puis son tableau arrive ; « relance »
+    jeu, qui = "refs/heads/travail-jouer-%s-tranches", "e <e@e> %d +0100"
+    git(m.distant, "update-ref", jeu % (B + "-BIS-E01"), m.depart)   # une autre stratégie, dont le nom commence pareil
+    t, _ = m.passer(60)
+    exiger("n'est pas arrivé, et rien ne calcule" in t, t)
+    for heures, dit, tu in ((1, "RIEN À RÉPONDRE", "refais"), (5, "C'EST TROP LONG, à regarder par le Chat", "RIEN À RÉPONDRE")):
+        parti = m.heure() - datetime.timedelta(hours=heures)
+        git(m.distant, "update-ref", jeu % (B + "-E01"), git(m.distant, "hash-object", "-t", "commit", "-w", "--stdin", entree="tree %s\nauthor %s\ncommitter %s\n\njeu\n" % (
+            git(m.distant, "rev-parse", m.depart + "^{tree}"), qui % parti.timestamp(), qui % parti.timestamp())))
+        t, _ = m.passer()
+        exiger("Ses calculs sont partis le %s." % parti.strftime("%d-%m à %Hh%M") in t and dit in t and tu not in t and not m.quoi(), (heures, t))
+    git(m.distant, "update-ref", jeu % (B + "-E01"), m.depart)
+    m.au_carnet(B, D, fiche=False, _0={"pointe_des_tranches": m.depart})   # rangée, sans tableau : plus rien ne calcule
+    t, _ = m.passer(60)
+    exiger("n'est pas arrivé, et rien ne calcule" in t, t)
+    m.au_carnet(B, D, _0={"pointe_des_tranches": m.depart})
+    t, _ = m.passer(60)
+    exiger("Ce tableau est arrivé. À RÉPONDRE AU CHAT : « relance »" in t and "refais" not in t and not m.quoi(), t)
+    m.geste("--relancer", a)
+    m.passer()
+    exiger(m.quoi() == ["envoi de 3"] == m.quoi(A), m.quoi())
+    m, a, _d = arretee()   # « continue sans » : A devient la première
+    m.place("0.1", A)
+    t, _ = m.passer()
+    exiger("C'est elle, maintenant, la première" in t and "est arrivé" not in t, t)
+    m.geste("--relancer", a)
+    m.passer()
+    exiger(m.quoi(A) == ["envoi de 3"], m.quoi())
+    m, a, _d = arretee()   # un nom mal tapé au réglage se dit en clair
+    m.place("0.1", "CONNORS RSI2")
+    m.geste("--relancer", a)
+    t, _ = m.passer()
+    exiger("nomme « CONNORS RSI2 », qui n'est pas une stratégie connue" in t and not m.quoi(), t)
+    m, a, d = arretee()    # un rejeu attend comme les autres
+    m.geste("--abandonner", a)
+    t, _ = m.passer()
+    exiger(not m.quoi() and m.journal(d)[-1] == ("AUTORISER", "INCONNU"), t)
+
+
+CAS = {"C%d" % (i + 1): f for i, f in enumerate((c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22))}
 # nom : (texte à remplacer, remplaçant, cas qui doit tomber)
 SABOTAGES = {
     "S1 clone non figé": ('"+refs/heads/travail-*:refs/remotes/origin/travail-*"', '"+refs/heads/*:refs/remotes/origin/*"', "C2"),
@@ -1037,8 +1127,8 @@ SABOTAGES = {
     "S18 relance tue au carnet": ('p["relance"]) if p["relance"] else ""', 'p["relance"]) if False else ""', "C5"),
     "S19 validation non lue": ("motifs += L.reglages_non_valides(", "motifs += 0 * L.reglages_non_valides(", "C6"),
     "S20 rejeu sans accord": ("    if rejeu and not accorde:", "    if False:", "C6"),
-    "S21 fiche non exigée": ("    if not rejeu and not any(", "    if not rejeu and not True and not any(", "C7"),
-    "S22 fiche d'une version non ancêtre": ("base])[0] == 0", "base])[0] >= 0", "C7"),
+    "S21 fiche non exigée": ("    if sid != elle and", "    if False and sid != elle and", "C7"),
+    "S22 fiche d'une version non ancêtre": ('                ["merge-base", "--is-ancestor", l["commit_du_code"], MAIN])):', "                )):", "C7"),
     "S23 fiche de la stratégie non exigée": (' or not (fiche or p["nature"] == "REJEU"):', ":", "C7"),
     "S24 fiche d'un rejeu exigée": ('not (fiche or p["nature"] == "REJEU")', "not fiche", "C7"),
     "S25 verdict sans carnet": ('if l["id_lancement"] == carnet.get("id_lancement")), None)', "), None)", "C8"),
@@ -1076,7 +1166,26 @@ SABOTAGES = {
     "S76 message sur plusieurs lignes": ('" ".join(a_envoyer.split())] if a_envoyer else []), 4 if a_envoyer else code', 'a_envoyer] if a_envoyer else []), 4 if a_envoyer else code', "C8"),
     "S78 --etat sans la ligne à envoyer": ("if a_envoyer else []), 4 if a_envoyer else 0", "if False else []), 4 if a_envoyer else 0", "C20"),
     "S77 alerte d'arrêt sans ce qu'il y a à répondre": ('" ".join([tete] + reponses[:1])', "tete", "C5"),
-    "S79 fiche déclarée impossible prise pour une fiche": ('\n            and n.split("/")[1] != L.C.FICHE_DECLAREE_IMPOSSIBLE', "", "C7"),
+    "S79 fiche déclarée impossible prise pour une fiche": (' and n.endswith(".csv")]', "]", "C7"),
+    "S80 tableau à 0 opération pris pour des chiffres": ('float(x["operations"] or 0) > 0 and ', "", "C7"),
+    "S81 taux de réussite non exigé": (' and x["taux_reussite_pct"]', "", "C7"),
+    "S82 nombre de jours non exigé": (' and x[L.C.jours_pour_atteindre_l_objectif]', "", "C7"),
+    "S83 lancement sans versions jouées admis": ('if not l or l["resultat"] != L.C.CARNET_VERSIONS_JOUEES or any(', "if not l or any(", "C7"),
+    "S84 fiche d'un vieux code admise": ('l["commit_du_code"] + ":programmes/FAIRE_LA_FICHE_COMPLETE.py"]', 'l["commit_du_code"]]', "C7"),
+    "S85 fiche d'une autre admise": (' if l["strategie"] == elle}', "}", "C7"),
+    "S86 vieille fiche illisible bloque": ("        except (L.V.Impossible, ValueError):\n            illisibles", "        except ZeroDivisionError:\n            illisibles", "C7"),
+    "S87 fiche illisible non nommée": (" if illisibles else []\n", " if False else []\n", "C7"),
+    "S88 la première attend aussi": ("    if sid != elle and", "    if", "C22"),
+    "S89 refus au lieu d'un arrêt": ('        return INCONNU, {"attend"', '        return REFUS, {"attend"', "C22"),
+    "S90 la première, remise en file, reste derrière": ('if x["strategie"] == attendue), ouvertes[0])', "if False), ouvertes[0])", "C22"),
+    "S91 calcul en cours non dit": ("    if derniere and derniere[0] not in", "    if False and derniere[0] not in", "C22"),
+    "S92 calcul fini dit en cours": ('    if derniere and derniere[0] not in {l["pointe_des_tranches"] for l in siens.values()}:', "    if derniere:", "C22"),
+    "S93 arrivée non dite": ("            elif ou == ARRIVE:", "            elif False:", "C22"),
+    "S95 calcul mort jamais dit": ('if depuis(parti) > float(reglages["alerte_min"]):', "if False:", "C22"),
+    "S96 nom voisin pris pour elle": ('jeu[:-1] + "E[0-9][0-9]-*"', "jeu", "C22"),
+    "S97 nom inconnu au réglage tu": ("    if elle not in {", "    if False and elle not in {", "C22"),
+    "S98 la nouvelle première non dite": ('            if d["strategie"] == elle:', "            if False:", "C22"),
+    "S94 un rejeu n'attend pas": ("    if sid != elle and", "    if not rejeu and sid != elle and", "C22"),
     "S51 attente trop longue tue": ('longue = minutes > float(reglages["alerte_min"])', "longue = False", "C16"),
     "S52 résultat écrit sans vérifier": ('["appel"] == appel if appel', '["appel"] if appel', "C17"),
     "S53 aucune opération prise pour une panne": ('vide = rangee and rangee["resultat"]', 'vide = False and rangee["resultat"]', "C18"),

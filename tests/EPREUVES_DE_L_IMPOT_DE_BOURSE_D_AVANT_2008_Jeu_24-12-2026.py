@@ -12,7 +12,7 @@ USAGE : python3 -B tests/EPREUVES_DE_L_IMPOT_DE_BOURSE_D_AVANT_2008_Jeu_24-12-20
 ④ CONDITIONS D'ENTRÉE — Sous la racine : programmes/, donnees/BAREME_FRAIS.csv, donnees/VALEURS_TTF.csv. Pour
   `--avant` : un dépôt Git qui connaît le commit. Sinon : code 2.
 ⑤ SORTIE — Le code : 0 tout tient · 1 une épreuve rouge, ou un sabotage que rien ne voit · 2 lecture impossible (R-734).
-⑥ TRAITEMENT — Copie jetable des programmes et des deux tableaux, module des positions chargé neuf, sept épreuves.
+⑥ TRAITEMENT — Copie jetable des programmes et des deux tableaux, module des positions chargé neuf, onze épreuves.
 ⑦ UNITÉ — Euros.
 ⑧ POURQUOI — R-505 ⑤ exige « la taxe aux taux et dates de chaque époque » ; le barème ne portait rien avant le
   01-08-2012. Les attendus I1 à I3 sont calculés à la main, sur de VRAIES lignes de cours (R-732).
@@ -46,6 +46,11 @@ SABOTAGES = {
     "S08_taux_0_2": [(BAR, EURO, ",0.002,-23,7666.68,")],
     "S09_francs_oublies": [(BAR, "achat_et_vente" + FRANC, "aucun" + FRANC)],
     "S10_taxe_de_2013_a_0_3": [(BAR, "ttf,achat,0.002,", "ttf,achat,0.003,")],
+    "S12_achat_chiffre_a_la_date_de_vente": [(POS, 'cout_d_un_ordre(valeur, date_achat, "achat"', 'cout_d_un_ordre(valeur, date_vente, "achat"')],
+    "S13_annee_2000_gratuite": [(BAR, FRANC + "152449.02,1993-07-26,", FRANC + "152449.02,2001-01-01,")],
+    "S14_gros_ordres_gratuits_fin_2007": [(BAR, ",0.0015,206.5,153000.01,269000,2002-01-01,2007-12-31", ",0.0015,206.5,153000.01,269000,2002-01-01,2007-06-30")],
+    "S15_rien_a_la_vente_a_cheval_sur_deux_annees": [(POS, " + v[\"impot_de_bourse\"]",
+                                                       " + (v[\"impot_de_bourse\"] if date_achat[:4] == date_vente[:4] else 0.0)")],
     "S11_oublie_a_la_vente_de_l_aller_retour": [(POS, " + v[\"impot_de_bourse\"]", "")],
 }
 
@@ -87,7 +92,7 @@ def charger(d):
 
 
 def epreuves(P):
-    """Joue I1 à I7. ① RÔLE — le cœur. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — le module des positions. ④ CONDITIONS
+    """Joue I1 à I11. ① RÔLE — le cœur. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — le module des positions. ④ CONDITIONS
     D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la liste des (nom, vrai ou faux, détail). [rend: 1] ⑥ TRAITEMENT — voir chaque
     commentaire. ⑦ UNITÉ — euros. ⑧ POURQUOI — en-tête. ⑨ CE QUI CLOCHE — en-tête. ⑩ EFFET — —. ⑪ TERMINAISON — Rend la
     main ; une erreur du module devient une épreuve rouge. [sort: non]"""
@@ -130,6 +135,21 @@ def epreuves(P):
     dire("I4 même jour de 2005 : les deux ordres paient", lambda: trade(100.0, 100.0, "2005-06-15", "2005-06-15"),
          [427.00, 427.00, -854.00])
 
+    # I8 à I10 — les trois trades demandés par le second superviseur (echanges/RAPPORT_SUPERVISEUR_IMPOT_DE_BOURSE_2_2026-12-24.md) : prix
+    #   ronds, dates réelles, chiffres faits à la main.
+    # I8 — à cheval : achat le 27-12-2007, 150 + 277 = 427,00 ; vente 95 000 le 03-01-2008, 142,50, plus d'impôt.
+    dire("I8 à cheval sur 2007 et 2008 : l'achat paie, la vente non", lambda: trade(100.0, 95.0, "2007-12-27", "2008-01-03"),
+         [427.00, 142.50, -5569.50])
+    # I9 — vente de 160 000 € le dernier jour de l'impôt : 240 + (160 000 × 0,15 % + 206,50) = 686,50.
+    dire("I9 vente de 160 000 € le 31-12-2007 : seconde tranche", lambda: trade(100.0, 160.0, "2007-12-24", "2007-12-31"),
+         [427.00, 686.50, 58886.50])
+    # I10 — 2000, en francs : 150 + 300 − 22,87 = 427,13 à l'achat comme à la vente.
+    dire("I10 année 2000, en francs", lambda: trade(100.0, 100.0, "2000-06-15", "2000-06-22"), [427.13, 427.13, -854.27])
+    # I11 — à cheval sur deux années où l'impôt court : les deux ordres paient. Sans ce cas, S15 ne se voyait nulle part :
+    #   en I8, la vente de 2008 ne doit rien de toute façon.
+    dire("I11 à cheval sur 2005 et 2006 : les deux ordres paient", lambda: trade(100.0, 100.0, "2005-12-28", "2006-01-04"),
+         [427.00, 427.00, -854.00])
+
     # I5 — la formule de l'article 978, refaite à part, sur 9 montants, les deux sens et les deux monnaies.
     montants = [1000.0, 7000.0, 7700.0, 100000.0, 152800.0, 153000.0, 200000.0, 268000.0, 1000000.0]
     F = 6.55957
@@ -157,7 +177,7 @@ def comparer_avant(racine, commit):
     """Compare les frais avant et après, sur une grille d'ordres. ① RÔLE — dire ce qui change, et que rien d'autre ne
     change. ② CONTEXTE D'APPEL — `--avant`. ③ ENTRÉE — racine, commit. ④ CONDITIONS D'ENTRÉE — Git connaît le commit.
     ⑤ SORTIE — UNE valeur : le code. [rend: 1] ⑥ TRAITEMENT — `git archive` des programmes et des deux tableaux dans un
-    dossier jetable ; pour chaque année de 1999 à 2026, quatre dates × deux sens × trois montants × deux valeurs, comparer
+    dossier jetable ; pour chaque année de 1999 à 2026, quatre dates × deux sens × quatre montants (un par tranche) × deux valeurs, comparer
     `frais_ordre`. ⑦ UNITÉ — euros. ⑧ POURQUOI — « rien d'autre ne change » se mesure. ⑨ CE QUI CLOCHE — un échantillon
     de dates. ⑩ EFFET — un dossier jetable. ⑪ TERMINAISON — Rend la main, ou lève. [sort: non]"""
     d = tempfile.mkdtemp(prefix="iob_avant_")
@@ -172,16 +192,16 @@ def comparer_avant(racine, commit):
         for an in range(1999, 2027):
             for jour in ("01-02", "04-01", "08-01", "12-31"):
                 for sens in ("achat", "vente"):
-                    for m in (5000.0, 100000.0, 400000.0):
+                    for m in (5000.0, 100000.0, 200000.0, 400000.0):
                         for v in ("RNO", "AIR"):
                             q = ("%d-%s" % (an, jour), sens)
                             e = B.frais_ordre(1.0, m, v, q[0], sens) - A.frais_ordre(1.0, m, v, q[0], sens)
                             bilan.setdefault(an, []).append(round(e, 2))
-        fautes = 0
+        fautes, attendus = 0, {5000.0: 0, 100000.0: 1, 200000.0: 1, 400000.0: 1}   # avant 2008, l'impôt frappe les ordres de plus de 7 667 €
         for an, e in sorted(bilan.items()):
             print("%d : %d ordres, %d changés, écarts %s" % (an, len(e), sum(1 for x in e if x), sorted(set(e))))
-            fautes += (an >= 2008 and any(e)) or (an < 2008 and not any(e))
-        print("VERDICT : " + ("seules les années jusqu'à 2007 changent" if not fautes else "ROUGE"))
+            fautes += [bool(x) for x in e] != [an < 2008 and bool(attendus[m]) for _j in range(8) for m in (5000.0, 100000.0, 200000.0, 400000.0) for _v in range(2)]
+        print("VERDICT : " + ("chaque ordre taxable jusqu'au 31-12-2007 change, et aucun autre" if not fautes else "ROUGE"))
         return 1 if fautes else 0
     finally:
         shutil.rmtree(d, ignore_errors=True)

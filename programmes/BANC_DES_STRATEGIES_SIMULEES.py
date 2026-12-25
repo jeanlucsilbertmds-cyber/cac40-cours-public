@@ -41,11 +41,11 @@ résultats du banc avant de choisir »).
   calculs de la méthode installés sur main (importés, jamais recopiés, R-708), et écrire, idée par idée, ce que chaque
   filtre a laissé passer ; puis, en mode `--assembler`, réunir les sorties en un tableau de comparaison.
 ② CONTEXTE D'APPEL — Sur GitHub (famille d'épreuves longues `Banc` de tests/LANCEMENT_DES_EPREUVES.json, tranches
-  `BancT0` à `BancT3`, une tranche d'idées par place) : `python3 -B programmes/BANC_DES_STRATEGIES_SIMULEES.py <racine>
+  `BancT0`, `BancT1`…, autant qu'en dit cette table, une tranche d'idées par place) : `python3 -B programmes/BANC_DES_STRATEGIES_SIMULEES.py <racine>
   --tranche <i> <n> --idees=<m>` (ou `--tranche=<i>/<n>`) ; puis
   à la main : `python3 -B programmes/BANC_DES_STRATEGIES_SIMULEES.py --assembler SORTIE1.txt SORTIE2.txt …`. Les épreuves
   tests/EPREUVES_DU_BANC_DES_STRATEGIES_SIMULEES_Mer_02-12-2026.py l'importent. Banc B2 : famille `Banc2` (tranches
-  `Banc2T0` à `Banc2T3`, arguments « --idees=240 --banc=B2 »), puis `--assembler-b2 SORTIE1.txt …` ; épreuves
+  `Banc2T0`, `Banc2T1`…, arguments « --idees=240 --banc=B2 »), puis `--assembler-b2 SORTIE1.txt …` ; épreuves
   tests/EPREUVES_DU_BANC_B2_A_PLUSIEURS_GROUPES_Mer_02-12-2026.py.
 ③ ENTRÉE — La racine d'un dépôt (pour les programmes, le barème des frais, les réglages des types de marché et les
   seuils) ; la tranche ; le nombre d'idées. Aucun fichier de cours n'est lu.
@@ -88,6 +88,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import time
 
@@ -1207,6 +1208,45 @@ def lire_les_idees(chemins):
     return idees, echecs
 
 
+def tranches_qui_manquent(chemins):
+    """Rend les raisons de refuser un assemblage : tranche absente, coupée, en double, ou d'un autre découpage.
+    ① RÔLE — Ne jamais rendre un tableau sur une partie des idées sans le dire
+    ② `main` (« --assembler », « --assembler-b2 »)
+    ③ `chemins` : chemins de SORTIE.txt
+    ④ fichiers lisibles
+    ⑤ une liste de phrases, vide si tout y est
+      [rend: 1]
+    ⑥ l'en-tête « BANC <banc> — tranche i/n, <m> idées au total » et la ligne « FIN DE TRANCHE i/n : <k> idée(s) jouée(s) » de chaque
+      sortie : un seul banc, un seul n, un seul m ; chaque i de 0 à n-1 une fois ; autant de lignes « IDEE » que la fin en annonce
+    ⑦ —
+    ⑧ superviseur R-759 du 24-12-2026, S-6 : trois sorties sur quatre rendaient un tableau, code 0, « Échecs relevés : 0 » ; R-734
+    ⑨ —
+    ⑩ lit
+    ⑪ rend.
+      [sort: non]
+    """
+    refus, vues, decoupages = [], [], set()
+    for ch in chemins:
+        with open(ch, encoding="utf-8") as f:
+            texte = f.read()
+        tetes = re.findall(r"^BANC (\S+) — tranche (\d+)/(\d+), (\d+) idées au total", texte, re.M)
+        fins = re.findall(r"^FIN DE TRANCHE (\d+)/(\d+) : (\d+) idée", texte, re.M)
+        if len(tetes) != 1:
+            refus.append("%s : %d en-tête(s) de tranche, attendu 1" % (ch, len(tetes)))
+            continue
+        banc, i, n, m = tetes[0]
+        decoupages.add((banc, n, m))
+        vues.append(int(i))
+        if len(fins) != 1 or fins[0] != (i, n, str(len(re.findall(r"^IDEE ", texte, re.M)))):
+            refus.append("%s : tranche %s/%s coupée ou incomplète (fin lue : %s)" % (ch, i, n, fins))
+    if len(decoupages) != 1:
+        return refus + ["%d découpages différents : %s" % (len(decoupages), sorted(decoupages))]
+    n = int(next(iter(decoupages))[1])
+    manquent, doubles = [i for i in range(n) if i not in vues], sorted({i for i in vues if vues.count(i) > 1})
+    return refus + (["tranche(s) absente(s) sur %d : %s" % (n, ", ".join(map(str, manquent)))] if manquent else []) + (
+        ["tranche(s) en double : %s" % ", ".join(map(str, doubles))] if doubles else [])
+
+
 def assembler(idees, S=None):
     """Rend le TABLEAU DE COMPARAISON (texte) à partir des idées jouées.
 
@@ -1521,7 +1561,7 @@ def tranche_des_idees(n_idees, i, n, graine0=None, n_e42=0):
       i prend les m ≡ i (mod n) ; puis l'idée d'E4-2 q (0 ≤ q < n_e42) → `cases_e4_2()`[q % 6], graine GRAINE_E4_2 +
       1000 q, prise par la tranche (n_idees + q) mod n
     ⑦ —
-    ⑧ chaque tranche a le même mélange de talents et de dérives ; les idées de base sont celles d'avant le lot E4-2
+    ⑧ l'union des tranches rend les mêmes idées quel que soit n (le mélange d'une tranche, lui, dépend de n) ; les idées de base sont celles d'avant le lot E4-2
     ⑨ —
     ⑩ —
     ⑪ rend ou lève ValueError.
@@ -2446,6 +2486,10 @@ def main(argv):
         if len(argv) < 2:
             print("usage : --assembler-b2 SORTIE1.txt …")
             return 2
+        refus = tranches_qui_manquent(argv[1:])
+        if refus:
+            print("ASSEMBLAGE REFUSÉ — aucun tableau n'est rendu :\n  · " + "\n  · ".join(refus))
+            return 1
         idees, echecs = lire_les_idees(argv[1:])
         if not idees or any(d.get("banc") != "B2" for d in idees):
             print("aucune idée lue, ou une idée qui n'est pas du banc B2")
@@ -2458,6 +2502,10 @@ def main(argv):
         if len(argv) < 2:
             print("usage : --assembler SORTIE1.txt …")
             return 2
+        refus = tranches_qui_manquent(argv[1:])
+        if refus:
+            print("ASSEMBLAGE REFUSÉ — aucun tableau n'est rendu :\n  · " + "\n  · ".join(refus))
+            return 1
         idees, echecs = lire_les_idees(argv[1:])
         if not idees:
             print("aucune idée lue")

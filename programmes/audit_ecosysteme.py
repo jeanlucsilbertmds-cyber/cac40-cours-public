@@ -155,8 +155,9 @@ d'une soixantaine de lignes, et n'en corrige jamais aucun.
   argument, le programme prend /mnt/project, qui n'existe plus : mesuré le
   20-09-2026, aucun dossier de ce nom sur la machine. Il lit aussi, sans que
   personne ne le lui passe, la variable d'environnement DEPOT_CAC40 et les
-  chemins /tmp/depot et /tmp/depot/d, où il va chercher le REGISTRE, le backlog
-  et les six fichiers de données du maillon 19.
+  chemins /tmp/depot et /tmp/depot/d, où il va chercher le REGISTRE et les six
+  fichiers de données du maillon 19 ; le backlog, lui, se lit depuis le
+  24-12-2026 à la racine du dossier reçu, et là seulement (A-1652).
 ④ CONDITIONS D'ENTRÉE — Le dossier reçu doit exister ; s'il n'existe pas, le
   programme ne tombe pas, il se contente de ne rien trouver. Le fichier
   programmes/COMMUN.py doit se trouver à côté de ce programme : sans lui, tout
@@ -242,9 +243,9 @@ le module de signal : le programme qui décide quelles valeurs acheter
   claude_cours_nouveaux N'AVANCE PLUS : dernière date 2026-09-11, 9 jours, alors
   que /tmp/cwlot7b/donnees/claude_cours_nouveaux.csv porte 2026-09-18 — sept
   jours d'écart. Il lisait /tmp/depot, une autre copie présente sur la machine.
-  Les maillons 7, 15 et 16 ont la même porte : le REGISTRE relevé était
-  /tmp/depot/gouvernance/REGISTRE_REGLES.md et le backlog
-  /tmp/depot/BACKLOG_DECISIONS.md.
+  Les maillons 7 et 15 ont la même porte pour le REGISTRE : celui relevé était
+  /tmp/depot/gouvernance/REGISTRE_REGLES.md. Pour le backlog, elle est fermée
+  depuis le 24-12-2026 (A-1652).
   ④ DEUX MAILLONS SE CONTREDISENT DANS LE MÊME RAPPORT. Mesuré sur la copie privée
   de gouvernance/PILOTE.md : le maillon 7 affiche ✅ PILOTE présent, parce qu'il
   se contente d'un nom de fichier et que gouvernance/PILOTE_SOCLE.md porte ce nom,
@@ -473,7 +474,7 @@ except Exception:
           semaine, et sur REGISTRE_Jeu_30-07, _Sam_01-08, _Ven_05-09 et _Mar_09-09,
           l'alphabet rend le 05-09 quand le plus récent est le 09-09.
         ② CONTEXTE D'APPEL — Elle n'est définie QUE si l'import de programmes/COMMUN.py
-          échoue, et elle est alors appelée à deux endroits : le choix du backlog quand
+          échoue, et elle est alors appelée à deux endroits : le choix du REGISTRE quand
           plusieurs fichiers portent ce nom, et le choix du fichier à mesurer pour chacun
           des six fichiers de données suivis au maillon 19. Mesuré le 20-09-2026 sur une
           copie du dépôt : l'import réussit, donc cette version n'est jamais appelée.
@@ -1092,168 +1093,33 @@ def _registre_dans(dossier):
 
 
 def chemin_backlog():
-    """Rend le chemin complet du backlog, cherché au dépôt d'abord et au projet en repli.
+    """Rend le chemin du BACKLOG de la racine du dossier examiné, ou rien s'il n'y est pas.
 
-    ① RÔLE — Aller chercher le tableau des décisions là où il vit réellement. Le
-      backlog a quitté le projet le 05-09-2026 pour le dépôt, et seul le texte de la
-      tâche planifiée le rattrapait en le recopiant dans le dossier de travail : le
-      programme, lui, ne le savait pas. Un geste qui ne vit que dans une consigne
-      finit par cesser, et sa cessation est muette.
-    ② CONTEXTE D'APPEL — Trois endroits : le maillon 7, qui teste la présence du
-      backlog et l'appelle deux fois dans la même passe, une fois pour savoir s'il
-      existe et une fois pour composer la mention au dépôt ; et le maillon 16, qui a
-      besoin du chemin pour en faire une copie et la faire contrôler par
-      programmes/verif_backlog.py.
-    ③ ENTRÉE — Aucun paramètre. Elle lit la variable d'environnement DEPOT_CAC40, et
-      connaît par ailleurs deux chemins écrits en dur, /tmp/depot et /tmp/depot/d.
-    ④ CONDITIONS D'ENTRÉE — Le parcours du dossier examiné doit avoir eu lieu, ce qui
-      est toujours vrai. Si aucun des trois dossiers du dépôt ne porte de backlog et
-      que plusieurs fichiers du projet en portent le nom, le choix est confié à la
-      fonction qui lit la date du nom, et celle-ci exige que programmes/COMMUN.py soit
-      présent à côté du radar.
-    ⑤ SORTIE — UNE valeur : le chemin complet du backlog, ou rien quand aucun n'a été
-      trouvé nulle part. Mesuré le 20-09-2026 : elle rend
-      /tmp/depot/BACKLOG_DECISIONS.md.
+    ① RÔLE — Donner aux maillons 7 et 16 le vrai tableau des décisions, et jamais une copie.
+    ② CONTEXTE D'APPEL — Deux endroits : le maillon 7, qui teste sa présence, et le maillon 16, qui le fait contrôler
+      par programmes/verif_backlog.py.
+    ③ ENTRÉE — Aucun paramètre ; lit PROJ, le dossier reçu sur la ligne de commande.
+    ④ CONDITIONS D'ENTRÉE — PROJ est la racine du dépôt : le soir, $GITHUB_WORKSPACE (collecte_abc.yml).
+    ⑤ SORTIE — UNE valeur : le chemin complet de <PROJ>/BACKLOG_DECISIONS.md, ou None s'il n'y est pas.
       [rend: 1]
-    ⑥ TRAITEMENT — ① essayer trois dossiers dans l'ordre, la variable
-      d'environnement puis /tmp/depot puis /tmp/depot/d, et rendre le premier fichier
-      dont le nom contient backlog_decisions · ② à défaut, chercher ce nom parmi les
-      fichiers du dossier examiné · ③ s'il y en a plusieurs, retenir celui dont le nom
-      porte la date la plus récente · ④ rendre le chemin complet, ou rien.
+    ⑥ TRAITEMENT — ① composer ce chemin · ② le rendre si le fichier existe, sinon None.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Le dépôt passe avant le projet, et non l'inverse, parce que le projet
-      n'est qu'une copie de lecture et qu'il peut porter une version périmée. Tant que
-      le programme cherchait au projet d'abord, la copie périmée ne pouvait pas être
-      retirée : la retirer aurait fait rendre un constat bloquant.
-    ⑨ CE QUI CLOCHE — trois points, tous mesurés le 20-09-2026 :
-      ① ELLE LIT UN AUTRE DÉPÔT QUE CELUI QU'ON LUI DONNE, ET RIEN NE LE DIT. Les deux
-      chemins /tmp/depot et /tmp/depot/d sont écrits en dur et passent AVANT le
-      dossier reçu sur la ligne de commande. Mesuré : le radar lancé sur
-      /tmp/cwlot7b a rendu /tmp/depot/BACKLOG_DECISIONS.md, c'est-à-dire le backlog
-      d'une tout autre copie présente sur la même machine. Le rapport affiche alors
-      ✅ BACKLOG présent et le maillon 16 contrôle un fichier que personne n'a
-      demandé.
-      ② LA MÊME VARIABLE D'ENVIRONNEMENT EST ATTENDUE AVEC DEUX SENS DIFFÉRENTS. Ici,
-      DEPOT_CAC40 doit désigner le PREMIER NIVEAU du dépôt, puisqu'on y cherche le backlog ;
-      dans la fonction voisine qui cherche le REGISTRE, la même variable doit désigner
-      le sous-dossier gouvernance. Les deux ne peuvent pas être vraies en même temps :
-      quelle que soit la valeur donnée, l'une des deux recherches échouera.
-      ③ Elle ne dit jamais d'où vient le fichier rendu. Sa voisine qui cherche le
-      REGISTRE rend le chemin ET son origine, parce que déduire l'origine du chemin
-      faisait mentir l'étiquette dans trois cas mesurés le 09-09-2026. Ici, l'appelant
-      en est réduit à chercher le mot depot dans le chemin du projet : c'est
-      exactement le raccourci qu'on a retiré à côté, et il est resté là.
-    ⑩ EFFET — LIT la liste des noms de trois dossiers. N'ouvre aucun fichier, n'écrit
-      rien, n'affiche rien, ne touche pas au réseau.
-    ⑪ TERMINAISON — Rend la main. PEUT LEVER, et cela arrête alors le programme : si
-      aucun dépôt ne porte le backlog, que plusieurs fichiers du projet en portent le
-      nom, et que programmes/COMMUN.py est absent, le choix entre homonymes lève
-      RuntimeError: COMMUN.le_plus_recent introuvable. Et un de ses appels peut ne pas
-      revenir, pour cette même raison.
+    ⑧ POURQUOI — Le BACKLOG a UNE place, la racine : c'est elle qui le désigne, ni un morceau de nom ni une date. Du
+      05-12 au 24-12-2026, le radar cherchait « backlog_decisions » dans tout le dossier et prenait la date de nom la
+      plus récente ; le vrai n'en porte pas, donc la copie datée du 03-12-2026 rangée sous
+      etudes/R505_V2/EN_ATTENTE_D_I1/ gagnait, et le radar contrôlait chaque soir un texte figé (A-1652). Pas de repli
+      sur une copie : absent de la racine, le maillon 16 rend un ❌. Les détours par la variable DEPOT_CAC40, par
+      /tmp/depot et par /tmp/depot/d sont retirés pour la même raison : ils faisaient lire un autre dépôt.
+    ⑨ CE QUI CLOCHE — chemin_registre et le maillon 19 gardent ces détours (consigné dans A-1652).
+    ⑩ EFFET — Aucun : regarde si un fichier existe, ne l'ouvre pas.
+    ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
     ⑫ DÉFINITIONS
-      le backlog : le fichier BACKLOG_DECISIONS.md, tableau daté des décisions
-        et des actions du projet
-      le REGISTRE : `gouvernance/REGISTRE_REGLES.md`, le document qui porte les règles numérotées du projet
-      le dépôt : le dépôt GitHub où vivent les fichiers du système, le projet n'en
-        étant qu'une copie de lecture
-      le projet : le dossier reçu sur la ligne de commande, celui que le radar examine
-      le radar : le programme programmes/audit_ecosysteme.py, lancé chaque
-        soir, qui contrôle l'ensemble du système et range chacun de ses
-        constats sous un numéro de maillon, par exemple 18-Tâches pour le
-        contrôle des traces laissées par les tâches planifiées.
-      un maillon : un groupe de contrôles du radar, désigné par un numéro et
-        un nom, par exemple 18-Tâches pour le contrôle des traces laissées par
-        les tâches planifiées.
-      la tâche planifiée : un fichier de .github/workflows/ qui fait tourner
-        un programme à heure fixe sur une machine GitHub, sans clic ni
-        autorisation.
-      un constat : une ligne du rapport, portant un signe, un numéro de maillon
-        et une phrase
-      le tableau des décisions : le fichier `BACKLOG_DECISIONS.md`, dont
-        chaque ligne porte un identifiant de la forme `A-238`
-    
-      une valeur : une entreprise cotée du CAC 40, telle qu'elle est nommée dans les fichiers du projet
-"""
-    for c in (os.environ.get("DEPOT_CAC40", ""), "/tmp/depot", "/tmp/depot/d"):
-        p = _registre_dans_motif(c, "backlog_decisions")
-        if p:
-            return p
-    rel = trouve("BACKLOG_DECISIONS")
-    return os.path.abspath(os.path.join(PROJ, _le_plus_recent(rel))) if rel else None
-
-
-def _registre_dans_motif(dossier, motif):
-    """Cherche un fichier par fragment de nom dans UN dossier, et rend son chemin complet.
-
-    ① RÔLE — Faire pour le backlog ce que son voisin fait pour le REGISTRE : regarder
-      dans un seul dossier, sans descendre, si le fichier cherché s'y trouve. Les deux
-      fonctions ne diffèrent que par un point : celle-ci reçoit le fragment de nom au
-      lieu de le porter écrit en dur.
-    ② CONTEXTE D'APPEL — Un seul endroit : la fonction qui rend le chemin du backlog,
-      qui l'appelle une fois par dossier candidat, soit trois fois par passage. Jamais
-      appelée ailleurs.
-    ③ ENTRÉE — `dossier` : le dossier à regarder, par exemple /tmp/depot ·
-      `motif` : le fragment de nom cherché. Un seul appelant, et il passe toujours le
-      même motif, backlog_decisions, écrit en minuscules.
-    ④ CONDITIONS D'ENTRÉE — Le motif doit déjà être écrit sous la forme unique du
-      programme, c'est-à-dire en minuscules et avec des soulignés : il est comparé
-      sans être normalisé, alors que les noms de fichiers, eux, le sont. Un motif
-      écrit BACKLOG_DECISIONS ne trouverait donc rien. Le dossier, lui, peut être vide
-      ou inexistant.
-    ⑤ SORTIE — UNE valeur : le chemin complet du premier fichier dont le nom contient
-      le motif, ou rien. Mesuré le 20-09-2026 sur une copie du dépôt : appelée avec
-      backlog_decisions sur le premier niveau de la copie, elle rend
-      .../BACKLOG_DECISIONS.md.
-      [rend: 1]
-    ⑥ TRAITEMENT — ① rendre rien si le dossier est vide ou n'existe pas · ② lister le
-      dossier et le trier par ordre alphabétique · ③ s'arrêter au premier nom dont la
-      forme unique contient le motif · ④ rendre son chemin complet.
-    ⑦ UNITÉ — —
-    ⑧ POURQUOI — Elle existe séparément de sa voisine parce que le backlog et le
-      REGISTRE ne vivent pas au même endroit du dépôt : le REGISTRE est dans le
-      sous-dossier gouvernance, le backlog est au premier niveau. Une seule fonction aurait
-      dû recevoir à la fois le dossier et le motif, ce qui est exactement ce que
-      celle-ci fait.
-    ⑨ CE QUI CLOCHE — trois points, mesurés le 20-09-2026 :
-      ① DEUX FONCTIONS FONT LA MÊME CHOSE, ET ELLES DIVERGENT DÉJÀ. Celle-ci
-      normalise le nom du fichier avant de le comparer, sa voisine normalise les deux
-      côtés. Deux écritures d'une même chose divergent toujours (R-708), et ici la
-      divergence est déjà là : le motif doit être écrit en minuscules pour l'une et
-      peut être écrit comme on veut pour l'autre, sans qu'aucun texte ne le dise.
-      ② Elle porte un nom qui parle du REGISTRE alors qu'elle ne sert qu'au backlog.
-      Qui cherche le code du backlog ne pensera pas à ouvrir une fonction appelée
-      registre.
-      ③ Comme sa voisine, elle prend le premier fichier dans l'ordre alphabétique sans
-      dire combien il y en avait. Un backlog d'archive rangé à côté du vrai serait
-      choisi s'il venait avant lui dans l'alphabet, et le radar contrôlerait
-      l'archive.
-    ⑩ EFFET — LIT la liste des noms d'un dossier. N'ouvre aucun fichier, n'écrit rien,
-      n'affiche rien, ne touche pas au réseau.
-    ⑪ TERMINAISON — Rend toujours la main. PEUT LEVER si le dossier existe mais refuse
-      d'être listé. Aucun de ses appels ne se termine.
-      [sort: non]
-    ⑫ DÉFINITIONS
-      le backlog : le fichier BACKLOG_DECISIONS.md, tableau daté des décisions
-        et des actions du projet
-      le REGISTRE : `gouvernance/REGISTRE_REGLES.md`, le document qui porte les règles numérotées du projet
-      le dépôt : le dépôt GitHub où vivent les fichiers du système, le projet n'en
-        étant qu'une copie de lecture
-      le radar : le programme programmes/audit_ecosysteme.py, lancé chaque
-        soir, qui contrôle l'ensemble du système et range chacun de ses
-        constats sous un numéro de maillon, par exemple 18-Tâches pour le
-        contrôle des traces laissées par les tâches planifiées.
-      un motif : un morceau de nom passé à une fonction de recherche, par
-        exemple trouve("REGISTRE_REGLES"), au lieu du nom complet du fichier.
-    
-      une valeur : une entreprise cotée du CAC 40, telle qu'elle est nommée dans les fichiers du projet
-"""
-    if not dossier or not os.path.isdir(dossier):
-        return None
-    for f_ in sorted(os.listdir(dossier)):
-        if motif in _norm(f_):
-            return os.path.abspath(os.path.join(dossier, f_))
-    return None
+      le BACKLOG : le fichier BACKLOG_DECISIONS.md, tableau daté des décisions et des actions du projet
+      un maillon : un groupe de contrôles du radar, désigné par un numéro et un nom, par exemple 16-Backlog
+    """
+    p = os.path.abspath(os.path.join(PROJ, "BACKLOG_DECISIONS.md"))
+    return p if os.path.isfile(p) else None
 
 
 def chemin_registre():
@@ -1305,9 +1171,9 @@ def chemin_registre():
       ✅ REGISTRE présent (au dépôt). L'étiquette est juste et trompeuse à la fois :
       c'est bien un dépôt, ce n'est pas celui qu'on examine.
       ② LA MÊME VARIABLE D'ENVIRONNEMENT EST ATTENDUE AVEC DEUX SENS DIFFÉRENTS. Ici,
-      DEPOT_CAC40 doit désigner le sous-dossier gouvernance ; dans la fonction voisine
-      qui cherche le backlog, la même variable doit désigner le premier niveau du dépôt. Les
-      deux ne peuvent pas être vraies en même temps.
+      DEPOT_CAC40 doit désigner le sous-dossier gouvernance ; jusqu'au 24-12-2026, la
+      fonction qui cherche le backlog lui donnait un autre sens (le premier niveau du dépôt) ;
+      le maillon 19 lui en donne encore un autre (le dossier donnees).
       ③ Le repli sur le projet se fait sans rien dire de plus que l'étiquette. Le
       maillon 7 affiche alors REPLI SUR LE PROJET — le clone du dépôt a-t-il échoué ?,
       ce qui est une question et non un constat ; et les trois autres appelants, eux,
@@ -1665,14 +1531,12 @@ for besoin, motif in [("golden_tests","golden"),("REGISTRE","REGISTRE_REGLES"),
                       ("PILOTE","PILOTE"),("BACKLOG","BACKLOG_DECISIONS"),("veille","registre_veille")]:
     # Le REGISTRE ne vit plus au projet (R-736) : sa présence se teste au DÉPÔT.
     _cr7, _org7 = chemin_registre() if besoin == "REGISTRE" else (None, None)
-    # Le BACKLOG a quitté le projet le 05-09 : sa présence se teste là où il vit.
+    # Le BACKLOG se teste là où il vit, à la racine : une copie rangée ailleurs ne le rend pas présent (A-1652).
     _present = ((_cr7 is not None) if besoin == "REGISTRE"
                 else (chemin_backlog() is not None) if besoin == "BACKLOG"
                 else existe(motif))
     # L'origine est RELEVÉE par la fonction, jamais déduite du chemin.
-    _ou = (" (au dépôt)" if besoin == "BACKLOG" and chemin_backlog()
-           and "depot" not in str(PROJ) and not existe(motif)
-           else "" if besoin != "REGISTRE"
+    _ou = ("" if besoin != "REGISTRE"
            else " (au dépôt)" if _org7 == "dépôt"
            else " (REPLI SUR LE PROJET — le clone du dépôt a-t-il échoué ?)")
     check("7-Gouvernance", _present, f"{besoin} présent{_ou}", f"{besoin} ABSENT{_ou}", critique=(besoin in ("PILOTE","REGISTRE")))
@@ -3832,13 +3696,13 @@ for _strat, _motif_hist, _motif_moteur in [("C5-ETENDU-10", "STRATEGIE_C5_ETENDU
 # Le script est choisi dans programmes/ SEULEMENT (05-11-2026) : une copie sous etudes/ a été
 # lancée à sa place le 05-11, et le garde du circuit public a arrêté tout le radar.
 _vb = [f for f in fichiers_du_code if _norm("verif_backlog") in _norm(f) and f.endswith(".py")]
-_cbl = chemin_backlog()          # au dépôt d'abord (R-736)
+_cbl = chemin_backlog()          # celui de la racine, et lui seul (A-1652)
 _bl = [_cbl] if _cbl else []
 if not _vb:
     rapport.append((WARN, "16-Backlog", f"{DOSSIER_DU_CODE}/verif_backlog.py absent — contrôle du backlog non effectué"))
     score["warn"] += 1
 elif not _bl:
-    rapport.append((FAIL, "16-Backlog", "BACKLOG_DECISIONS absent")); score["fail"] += 1
+    rapport.append((FAIL, "16-Backlog", "BACKLOG_DECISIONS.md ABSENT de la racine du dépôt — rien n'est contrôlé")); score["fail"] += 1
 else:
     import subprocess, shutil as _sh, tempfile
     try:
@@ -3861,6 +3725,11 @@ else:
               f"BACKLOG EN ÉCHEC : {' | '.join(_echecs) or _resume}", critique=True)
         for _a in _alertes:
             if _a.startswith("⚠"):
+                # LE COMPTE ET LES DIX PREMIERS NUMÉROS (24-12-2026) : la ligne du soir en faisait des milliers de
+                # caractères. La liste entière est rendue par verif_backlog.py, lancé à la main. Un ❌ n'est jamais coupé.
+                _n = _a.split(", ")
+                if len(_n) > 10:
+                    _a = ", ".join(_n[:10]) + f"… et {len(_n) - 10} autres (liste entière : {DOSSIER_DU_CODE}/verif_backlog.py)"
                 rapport.append((WARN, "16-Backlog", _a)); score["warn"] += 1
     except Exception as e:
         rapport.append((WARN, "16-Backlog", f"verif_backlog.py non exécutable : {e}")); score["warn"] += 1
@@ -4126,6 +3995,39 @@ def _maillon_du_public_et_de_main(projet, public, borne=VERIFICATION_DU_PUBLIC_B
 
 
 _maillon_du_public_et_de_main(PROJ, os.environ.get("GARDE_CODE", ""))
+
+
+def _maillon_du_week_end():
+    """Le maillon 21 du radar : les épreuves que la nuit ne joue plus ont-elles été jouées et vertes le dernier week-end ?
+
+    ① RÔLE — Nommer chaque code de R absent ou rouge au passage de la semaine.
+    ② CONTEXTE D'APPEL — Une fois, après le
+    maillon 20.
+    ③ ENTRÉE — `PROJ`.
+    ④ CONDITIONS D'ENTRÉE — `check` et `chemin_du_code` existent.
+    ⑤ SORTIE — Rien ; un constat :
+    ✅, ❌, ou ⚠️ « pas encore dû ».
+      [rend: rien]
+    ⑥ TRAITEMENT — JUGER_LE_WEEK_END.juger, la seule définition (R-708).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A1, Jean-Luc, 23-12-2026 à 14h09 : alerte si ce passage n'a pas eu lieu ou a échoué.
+    ⑨ CE QUI CLOCHE — Un défaut qui touche R peut attendre environ une semaine.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; toute erreur est dite (R-734).
+      [sort: non]
+    """
+    import importlib.util as _u
+    try:
+        _sp = _u.spec_from_file_location("week_end_radar", chemin_du_code("JUGER_LE_WEEK_END.py"))
+        _W = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(_W)
+        bon, texte = _W.juger(PROJ, datetime.now(ZoneInfo("Europe/Paris")).date())
+    except Exception as e:   # noqa: BLE001
+        bon, texte = False, "CONTRÔLE IMPOSSIBLE (R-734) — épreuves du week-end : %s : %s" % (type(e).__name__, e)
+    check("21-Épreuves du week-end", bon is True, texte, texte, critique=bon is False)
+
+
+_maillon_du_week_end()
 
 # ═══ MÉTA-VÉRIFICATION — angles morts du radar ═══
 # Liste les fichiers du projet qu'AUCUNE vérification ci-dessus ne surveille.

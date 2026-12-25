@@ -791,8 +791,8 @@ def _cas_hors_bande_examines(examinees, non_vides, tranche):
       lignes (le mot qui suit la flèche), au nombre de N. Faux sinon.
       [rend: 1]
     ⑥ TRAITEMENT — Empreinte de chaque ligne HORS BANDE, comparée à l'ensemble des (tranche, empreinte) de la table ;
-      puis lecture du verdict. Exemples réels (passages GitHub 49846880691, 49891190069 et 49926676604, lignes
-      identiques à l'octet) : PlaceboT2, « HORS BANDE ↓meme_jour_10 … » d'empreinte cf399167977ff514 → vrai ; la même
+      puis lecture du verdict. Exemple réel (passage GitHub 51602248630, 24-12-2026) : PlaceboT2,
+      « HORS BANDE ↓meme_jour_10 … » d'empreinte 2fa39516ee61e33f → vrai ; la même
       ligne avec UN caractère changé (« x005=2 » → « x005=3 ») → faux ; la même ligne présentée par PlaceboT5 → faux
       (la table la lie à PlaceboT2) ; une seconde ligne HORS BANDE dans la sortie → faux.
     ⑦ UNITÉ — —

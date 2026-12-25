@@ -101,6 +101,7 @@ ETAPES = {"AUTORISER": "vérification", "ENVOYER": "envoi sur GitHub", "ATTENDRE
 EN_FILE, COMMENCEE, ATTEND, RELANCEE = "EN FILE", "COMMENCÉE", "EN ATTENTE", "RELANCÉE"   # ce que le journal dit d'une étape
 FAIT, INCONNU, REFUS, ABANDON, TRANCHE = "LIVRÉ", "INCONNU", "REFUSÉE", "ABANDONNÉE", "TRANCHÉ"
 A_FAIRE, TENUE, ARRETEE, CLOSE = "à faire", "tenue par un appel", "arrêtée", "close"   # ce qu'on en conclut (`situation`)
+ARRIVE, CALCULE, ABSENT = "arrivé", "en calcul", "absent"   # le tableau de résultats de la première (`tableau_de_la_premiere`)
 RENOUVELER_S = 300   # secondes entre deux prolongations de la réservation (bail_min aux réglages)
 PAS_S = 2   # secondes entre deux lectures de l'état du lanceur
 SILENCE_DU_DEPART = 15   # minutes après l'envoi : GitHub n'a peut-être pas encore créé le passage (⑨ de T.passages_vivants)
@@ -453,16 +454,21 @@ def premiere(file, journal):
     ④ CONDITIONS D'ENTRÉE — Chaque demande a sa ligne EN FILE au journal
     ⑤ SORTIE — UNE valeur : la première demande non close, ou None
       [rend: 1]
-    ⑥ TRAITEMENT — `situation` de chacune, dans l'ordre
+    ⑥ TRAITEMENT — `situation` de chacune, dans l'ordre ; si elle est arrêtée parce qu'elle attend la première, et que la
+      première a été mise en file derrière, c'est la première
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — —
+    ⑧ POURQUOI — Superviseur du 24-12-2026, S-3 : remise en file derrière celle qui l'attend, elle ne serait jamais repartie
     ⑨ CE QUI CLOCHE — Une ligne ajoutée à la main dans FILE.csv, sans sa ligne au journal, fait lever : l'appel ne conclut
       pas (code 2)
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend, ou lève IndexError
       [sort: non]
     """
-    return next((x for x in file if situation(siennes(x["demande"], journal))[0] != CLOSE), None)
+    ouvertes = [x for x in file if situation(siennes(x["demande"], journal))[0] != CLOSE]
+    if ouvertes and situation(siennes(ouvertes[0]["demande"], journal))[0] == ARRETEE:
+        attendue = json.loads(siennes(ouvertes[0]["demande"], journal)[-1]["detail"]).get("attend")
+        return next((x for x in ouvertes if x["strategie"] == attendue), ouvertes[0])
+    return ouvertes[0] if ouvertes else None
 
 
 def alerte_de(file, journal):
@@ -487,6 +493,8 @@ def alerte_de(file, journal):
     if not d:
         return ""
     (statut, etape), l, nom = situation(siennes(d["demande"], journal)), siennes(d["demande"], journal)[-1], nom_de(d)
+    if statut == ARRETEE and "attend" in json.loads(l["detail"]):
+        return "FILE ARRÊTÉE. %s %s." % (nom, json.loads(l["detail"])["message"])
     if statut == ARRETEE:
         return "FILE ARRÊTÉE le %s : %s, %s. Ce qui s'est passé : %s." % (
             datetime.datetime.fromisoformat(l["heure"]).strftime("%d-%m à %Hh%M"), nom, ETAPES[etape],
@@ -632,14 +640,15 @@ def autoriser(p):
       sa famille n'a pas été jouée sur 2000-2023 (V.famille_deja_jouee, celle du lanceur), ou un accord de famille est donné
       ; les accords donnés sont bons et n'ont pas servi : un accord sert quand la demande qui l'a présenté est JUGÉE ; sinon
       il reste entier. REJEU : un lancement rangé au carnet avait la même fiche, les mêmes réglages et le même code de
-      signal ; il exige un accord. Sinon NOUVELLE : elle exige qu'une fiche complète ait déjà été rangée au carnet par un
-      commit ancêtre de cette version
+      signal ; il exige un accord. Sinon NOUVELLE. LA PREMIÈRE, nommée au réglage « premiere_strategie », passe
+      toujours ; toute autre attend son tableau de résultats (`tableau_de_la_premiere`). Sinon INCONNU, et non un refus : la file
+      s'arrête et garde les suivantes
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-1494, A-787 ; la nature se constate, elle ne se déclare pas ; une grille ou un signal changés sous le
-      même essai font une stratégie nouvelle ; relecteur 3, M3 et M5 : un accord était consommé sans verdict, et une famille
+      même essai font une stratégie nouvelle ; A-1653, Jean-Luc le 24-12-2026 à 16h39 : l'essai de la fiche vaut autant avec
+      une stratégie nouvelle ; relecteur 3, M3 et M5 : un accord était consommé sans verdict, et une famille
       oubliée arrêtait la file au lieu d'un refus
-    ⑨ CE QUI CLOCHE — Une fiche ajoutée après coup à un vieux lancement ouvre aussi la porte ; JUGER exige alors la fiche de
-      la stratégie elle-même
+    ⑨ CE QUI CLOCHE — La file ne voit la première que par son nom : un nom changé au réglage vaut décision, sans être vérifié
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend, ou lève
       [sort: non]
@@ -721,36 +730,103 @@ def autoriser(p):
     if rejeu and not accorde:
         motifs.append("déjà au carnet avec la même fiche, les mêmes réglages et le même signal : un rejeu exige un accord daté et "
                       "son action")
-    if not rejeu and not any(K.REGISTRE.lancer_git(depot, ["merge-base", "--is-ancestor", l["commit_du_code"], base])[0] == 0
-                             for l in index if l["id_lancement"] in avec_fiche(depot, haut)):
-        motifs.append("stratégie NOUVELLE, et le circuit n'a encore produit aucune fiche complète (A-787)")
     if motifs:
         return REFUS, {"message": " · ".join(motifs)}
+    elle = lire_les_reglages()["premiere_strategie"]
+    if elle not in {l["id"] for l in csv.DictReader(io.StringIO(au_commit(base, L.C.REGISTRE_DES_STRATEGIES)))}:
+        return INCONNU, {"message": "le réglage « premiere_strategie » nomme « %s », qui n'est pas une stratégie connue : le nom est à corriger" % elle}
+    if sid != elle and tableau_de_la_premiere(depot, haut)[0] != ARRIVE:
+        return INCONNU, {"attend": elle, "message": "attend les résultats de %s, jouée la première pour vérifier que le tableau de "
+                         "résultats sort bien (réussite, nombre de jours)" % elle}
     return FAIT, {"strategie": sid, "essai": essai, "accord": accorde, "famille": famille, "base": base,
                   "nature": "REJEU" if rejeu else "NOUVELLE"}
+
+
+def tableaux_de_fiche(depot, haut):
+    """Rend les chemins des tableaux de fiche rangés au carnet.
+
+    ① RÔLE — Dire une seule fois ce qu'est une fiche : un tableau FICHE_….csv dans le dossier d'un lancement
+    ② CONTEXTE D'APPEL — `avec_fiche`, `tableau_de_la_premiere`
+    ③ ENTRÉE — `depot` ; `haut` : le sommet du carnet
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des chemins « <lancement>/FICHE_….csv »
+      [rend: 1]
+    ⑥ TRAITEMENT — git ls-tree
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Constatée par ses fichiers : un mot dans le code y suffisait avant ; superviseur du 24-12-2026, D1 : une fiche
+      déclarée impossible, un texte, passait pour une fiche complète
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend, ou lève
+      [sort: non]
+    """
+    return [n for n in K.git(depot, "ls-tree", "-r", "--name-only", haut).decode().splitlines()
+            if n.count("/") == 1 and n.split("/")[1].startswith(L.C.PREFIXE_DE_LA_FICHE) and n.endswith(".csv")]
 
 
 def avec_fiche(depot, haut):
     """Rend les lancements du carnet qui ont leur fiche complète.
 
     ① RÔLE — Savoir quels lancements ont leur fiche complète
-    ② CONTEXTE D'APPEL — `autoriser`, `travailler`
+    ② CONTEXTE D'APPEL — `travailler`
     ③ ENTRÉE — `depot` ; `haut` : le sommet du carnet
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : l'ensemble de leurs identifiants
       [rend: 1]
-    ⑥ TRAITEMENT — Les dossiers du carnet qui portent un fichier nommé FICHE…, sauf la déclaration « fiche impossible »
+    ⑥ TRAITEMENT — Les dossiers de `tableaux_de_fiche`
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Constatée par ses fichiers : un mot dans le code y suffisait avant ; superviseur du 24-12-2026, D1 : une fiche
-      déclarée impossible passait pour une fiche complète
-    ⑨ CE QUI CLOCHE — Le contenu de la fiche n'est pas lu
+    ⑧ POURQUOI — Une stratégie jugée doit avoir SA fiche
+    ⑨ CE QUI CLOCHE — Le contenu n'est pas lu, et c'est voulu : « aucune opération » est un vrai résultat
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend, ou lève
       [sort: non]
     """
-    noms = K.git(depot, "ls-tree", "-r", "--name-only", haut).decode().splitlines()
-    return {n.split("/")[0] for n in noms if n.count("/") == 1 and n.split("/")[1].startswith(L.C.PREFIXE_DE_LA_FICHE)
-            and n.split("/")[1] != L.C.FICHE_DECLAREE_IMPOSSIBLE}
+    return {n.split("/")[0] for n in tableaux_de_fiche(depot, haut)}
+
+
+def tableau_de_la_premiere(depot, haut):
+    """Dit où en est le tableau de résultats de la stratégie jouée la première.
+
+    ① RÔLE — Constater que le circuit sait rendre des chiffres, avant de laisser partir les autres
+    ② CONTEXTE D'APPEL — `autoriser` ; `etat_lisible`, quand la file l'attend
+    ③ ENTRÉE — `depot` ; `haut` : le sommet du carnet
+    ④ CONDITIONS D'ENTRÉE — Main rapporté
+    ⑤ SORTIE — TROIS valeurs : ARRIVE, CALCULE ou ABSENT ; les tableaux d'elle qu'on ne sait pas lire ; l'heure où son calcul est
+      parti, « » s'il n'y en a pas
+      [rend: 3]
+    ⑥ TRAITEMENT — ARRIVE : un lancement D'ELLE, « VERSIONS JOUÉES », par un commit ancêtre de main qui porte le programme de la
+      fiche ; une même ligne de son tableau compte une opération au moins, un taux de réussite et un nombre de jours. CALCULE :
+      sa branche de jeu la plus récente n'est pas encore au carnet
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1653. Son NOM est écrit au réglage : deux superviseurs, le 24-12-2026, ont trouvé des portes ouvertes ou
+      fermées à tort par un programme qui devinait la première
+    ⑨ CE QUI CLOCHE — Un calcul mort sur GitHub se lit « CALCULE » : `etat_lisible` le dit à regarder après alerte_min
+    ⑩ EFFET — git fetch de ses branches de jeu
+    ⑪ TERMINAISON — Rend, ou lève
+      [sort: non]
+    """
+    elle, illisibles = lire_les_reglages()["premiere_strategie"], []
+    siens = {l["id_lancement"]: l for l in K.index_au_commit(depot, haut) if l["strategie"] == elle}
+    for nom in tableaux_de_fiche(depot, haut):
+        l = siens.get(nom.split("/")[0])
+        if not l or l["resultat"] != L.C.CARNET_VERSIONS_JOUEES or any(K.REGISTRE.lancer_git(depot, x)[0] for x in (
+                ["cat-file", "-e", l["commit_du_code"] + ":programmes/FAIRE_LA_FICHE_COMPLETE.py"],
+                ["merge-base", "--is-ancestor", l["commit_du_code"], MAIN])):
+            continue
+        try:
+            if any(float(x["operations"] or 0) > 0 and x["taux_reussite_pct"] and x[L.C.jours_pour_atteindre_l_objectif]
+                   for x in K.lire_table(K.git(depot, "show", "%s:%s" % (haut, nom)), L.C.FICHE_COMPLETE, nom)):
+                return ARRIVE, illisibles, ""
+        except (L.V.Impossible, ValueError):
+            illisibles.append(nom)
+    jeu = L.BRANCHE_DE_JEU.split("%s")[0] + elle + "-*"
+    insister(lambda: K.git(depot, "fetch", "--quiet", "--no-tags", "origin", "+refs/heads/%s:refs/remotes/origin/%s" % (jeu, jeu),
+                           delai=L.DELAI_GIT))
+    derniere = K.git(depot, "for-each-ref", "--sort=-committerdate", "--count=1", "--format=%(objectname) %(committerdate:iso-strict)",
+                     "refs/remotes/origin/" + jeu[:-1] + "E[0-9][0-9]-*").decode().split()
+    if derniere and derniere[0] not in {l["pointe_des_tranches"] for l in siens.values()}:
+        return CALCULE, illisibles, derniere[1]
+    return ABSENT, illisibles, ""
 
 
 def extraire(depot, commit, dossier, *chemins):
@@ -1124,6 +1200,27 @@ def etat_lisible(depot):
                     "sinon noter au BACKLOG les versions retenues et la question d'examen, puis « abandonne »." % (rangees[-1]["retenues_par_le_tri"] or 0) if rangees else "En cas de doute : « relance », "
                     "une fois."), "LE CHAT TAPE : --relancer=%s --raison=\"…\" ou --abandonner=%s --raison=\"…\"" % (
                         (d["demande"],) * 2)]
+        if "attend" in detail:
+            ou, illisibles, parti = tableau_de_la_premiere(depot, insister(K.sommet, depot))
+            elle = reglages["premiere_strategie"]
+            tete, relance = alerte, "LE CHAT TAPE : --relancer=%s --raison=\"…\"" % d["demande"]
+            refaire = ["À RÉPONDRE AU CHAT : « refais %s » (conseillé : elle passera devant ; si elle a déjà été jouée, il faut l'accord de Jean-Luc, "
+                       "daté) ou « continue sans » (une autre devient la première, sur décision de Jean-Luc)." % elle, "LE CHAT TAPE : "
+                       "--ajouter=\"%s|<essai>|<accordé par>|<action>\" ; ou il écrit le nom de la nouvelle première dans "
+                       "donnees/REGLAGES_DU_SEQUENCEUR.csv, avec la décision, puis --relancer=%s --raison=\"…\"" % (elle, d["demande"])]
+            if d["strategie"] == elle:
+                reponses = ["C'est elle, maintenant, la première. À RÉPONDRE AU CHAT : « relance », et elle part.", relance]
+            elif ou == ARRIVE:
+                reponses = ["Ce tableau est arrivé. À RÉPONDRE AU CHAT : « relance », et la file repart.", relance]
+            elif ou == ABSENT:
+                reponses = ["Ce tableau n'est pas arrivé, et rien ne calcule. " + refaire[0], refaire[1]]
+            else:
+                reponses = ["Ses calculs sont partis le %s." % datetime.datetime.fromisoformat(parti).astimezone(K.PARIS).strftime("%d-%m à %Hh%M")]
+                if depuis(parti) > float(reglages["alerte_min"]):
+                    reponses = [reponses[0] + " C'EST TROP LONG, à regarder par le Chat. S'ils sont morts : " + refaire[0], refaire[1]]
+                else:
+                    reponses[0] += " RIEN À RÉPONDRE pour l'instant."
+            reponses += ["TABLEAU ILLISIBLE, non compté : " + ", ".join(illisibles)] if illisibles else []
     elif alerte:
         tete = alerte + " ON ATTEND LE CHAT : la tâche planifiée est à regarder."
     elif statut == TENUE:

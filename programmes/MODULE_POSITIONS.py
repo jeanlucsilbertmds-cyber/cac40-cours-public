@@ -170,8 +170,9 @@ class FraisNonChiffrables(LookupError):
     ⑧ POURQUOI — Le superviseur R-759 du 29-10-2026 (C3, C7) : attraper `LookupError`
       avalerait aussi `KeyError` et `IndexError`, qui en sont des cas particuliers en
       Python, et une vraie faute de programmation passerait pour un « incident ». Le cas
-      prévisible est janvier 2027 : la liste de l'année paraît au BOFiP vers le 20
-      décembre (20-12-2023 pour 2024, 23-12-2024 pour 2025).
+      prévisible est chaque mois de janvier : la liste de l'année paraît au BOFiP dans la
+      seconde moitié de décembre (20-12-2023 pour 2024, 23-12-2024 pour 2025, 16-12-2026
+      pour 2027).
     ⑨ CE QUI CLOCHE — Hérite de `LookupError`, pour que les appelants qui attrapaient
       déjà `LookupError` restent justes ; un appelant qui attrape `LookupError` continue
       donc d'avaler les autres cas — à ne plus écrire.
@@ -378,7 +379,8 @@ def valeur_taxee(valeur, date):
       04-11-2026 : la liste 2012-2023 est versée (décisions de Jean-Luc n°92 et n°93 du
       01-11-2026) et le barème date la taxe (0,2 % dès le 01-08-2012, 0,3 % dès le
       01-01-2017) : avant le 01-08-2012, aucune ligne de taxe ne s'applique, la liste
-      n'est pas lue ; la première année taxée sans liste est 2027.
+      n'est pas lue ; la première année taxée sans liste est celle qui suit la dernière
+      année du fichier (la liste 2027 est versée depuis le 24-12-2026).
     ⑩ EFFET — Lit un fichier au premier appel ; n'écrit rien.
     ⑪ TERMINAISON — Rend la main ; lève `ValueError` sur une date illisible ou absente
       du calendrier, `FraisNonChiffrables` (un cas de `LookupError`) si l'année n'a pas de
@@ -1595,7 +1597,7 @@ def _calibrage():
             ① RÔLE — Éprouver les refus du module : une date fausse ou une liste absente doit
               lever, et le message doit dire pourquoi.
             ② CONTEXTE D APPEL — `_calibrage`, quatre fois : date « 2025-13-45 », date « D030 »,
-              année 2023 sans liste, valeur absente de la liste.
+              première année sans liste, valeur absente de la liste.
             ③ ENTRÉE — `libelle` : le cas, en clair · `appel` : une fonction sans argument qui
               lance l appel à éprouver · `classe` : la classe d erreur attendue · `mot` : un
               mot que le message de l erreur doit contenir.
@@ -1629,10 +1631,11 @@ def _calibrage():
              ValueError, "calendrier")
         leve("date « D030 »", lambda: cout_d_un_ordre("AIRBUS", "D030", "achat", 1000.0, "HIST_FORFAIT_300"),
              ValueError, "illisible")
-        # 2027 et non plus 2023 depuis le 04-11-2026 : la liste 2012-2023 est versée (décision de Jean-Luc n°92) ;
-        # 2027 est la première année taxée sans liste.
-        leve("année 2027 sans liste", lambda: cout_d_un_ordre("AIRBUS", "2027-06-01", "achat", 1000.0),
-             FraisNonChiffrables, "2027")
+        # LA PREMIÈRE ANNÉE SANS LISTE SE LIT AU FICHIER (24-12-2026, A-635 ①) : écrite en dur (2023, puis 2027), elle
+        # faisait échouer ce calibrage le jour où la liste de l'année était versée.
+        sans = str(max(int(l["annee"]) for l in _lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF")) + 1)
+        leve(f"année {sans} sans liste", lambda: cout_d_un_ordre("AIRBUS", f"{sans}-06-01", "achat", 1000.0),
+             FraisNonChiffrables, sans)
         leve("valeur absente de la liste", lambda: cout_d_un_ordre("XXX", "2026-06-01", "achat", 1000.0),
              FraisNonChiffrables, "XXX")
         print(f"  ℹ sous le barème réel : BUREAU_VERITAS réel "

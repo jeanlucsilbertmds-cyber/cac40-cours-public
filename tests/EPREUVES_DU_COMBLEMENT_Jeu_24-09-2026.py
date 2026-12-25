@@ -8,10 +8,11 @@ travaille sur une COPIE du dépôt, remise à l'état d'avant le comblement ; le
 lui-même n'est jamais touché.
 
 USAGE : python3 tests/EPREUVES_DU_COMBLEMENT_Jeu_24-09-2026.py <racine du dépôt>
-CODE : 0 si toutes les épreuves rendent le résultat attendu, 1 sinon, 2 si l'histoire git manque
-(clone superficiel : il faut la version 6caf152^1).
+CODE : 0 si toutes les épreuves rendent le résultat attendu, 1 sinon, 2 si rien n'a pu être éprouvé : le témoin du
+maître d'avant le comblement manque ou n'est pas celui de la version 6caf152^1, ou donnees/CALENDRIER_EURONEXT.csv
+est illisible ou s'arrête avant la prochaine séance (la dernière séance d'une année dont la suivante n'est pas relevée).
 """
-import csv, os, shutil, subprocess, sys, tempfile
+import csv, hashlib, lzma, os, shutil, subprocess, sys, tempfile
 
 RACINE = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else ".")
 DU, AU = "2026-07-13", "2026-07-30"
@@ -23,16 +24,49 @@ COMBLER = "programmes/COMBLER_LE_TROU_DEPUIS_EURONEXT.py"
 # depuis la fusion du 25-09-2026 (6caf152, « Fusion du comblement de juillet (A-473) »),
 # origin/main porte déjà les 406 lignes euronext, et l'épreuve E0 tombait — sur main aussi.
 # 6caf152^1 est la version officielle juste avant la fusion : 0 ligne euronext au maître.
-AVANT_COMBLEMENT = "6caf152^1"
-# UN CLONE SUPERFICIEL N'A PAS CETTE VERSION (relecteur du Chat, 28-09-2026 : le mode d'emploi
-# du dépôt et les prompts de Cowork clonent en --depth 1). On le dit en clair, code 2 (R-734).
-if subprocess.run(["git", "-C", RACINE, "cat-file", "-e", AVANT_COMBLEMENT + "^{commit}"],
-                  capture_output=True).returncode != 0:
-    print(f"ARRÊT — la version {AVANT_COMBLEMENT} est absente de {RACINE} (clone superficiel ?) : "
-          "lancer « git fetch --unshallow » ou cloner sans --depth, puis relancer. Rien n'a été éprouvé.")
+# ELLE EST LUE DANS UN TÉMOIN, PLUS DANS L'HISTOIRE GIT (23-12-2026). Le circuit des épreuves longues joue sur une copie
+# SANS .git : cette épreuve y sortait en code 2 (« version absente, clone superficiel ? », passage 43755923421), et son
+# passage du week-end aurait été rouge pour toujours. Le témoin est le fichier de cette version, à l'octet : son numéro
+# git (sha1 de « blob <taille>\0 » suivi du contenu) est vérifié avant toute épreuve ; s'il diffère, code 2 (R-734).
+MAITRE_D_AVANT = "temoins/TEMOIN_cours_maitre_AVANT_LE_COMBLEMENT_DU_24-09-2026.csv.xz"
+NUMERO_GIT_DU_MAITRE_D_AVANT = "cd465ce5007fca4f8f254d23ccf16f8fc256a733"   # git rev-parse 6caf152^1:donnees/cours_maitre.csv
+try:
+    MAITRE_AVANT = lzma.open(os.path.join(RACINE, MAITRE_D_AVANT)).read()
+    _vu = hashlib.sha1(b"blob %d\0" % len(MAITRE_AVANT) + MAITRE_AVANT).hexdigest()
+except (OSError, EOFError, lzma.LZMAError) as _e:
+    _vu = type(_e).__name__
+if _vu != NUMERO_GIT_DU_MAITRE_D_AVANT:
+    print(f"ARRÊT — {MAITRE_D_AVANT} absent, illisible ou changé ({_vu}, attendu {NUMERO_GIT_DU_MAITRE_D_AVANT}). "
+          "Rien n'a été éprouvé.")
     sys.exit(2)
 VERSER = "programmes/TENIR_L_HISTORIQUE.py"
 resultats = []
+
+# LA SÉANCE FUTURE DE E8 ET S6 EST LA PROCHAINE SÉANCE DU CALENDRIER OFFICIEL (24-12-2026, RN-11 de Cowork, A-1648).
+# Ni le lendemain (25-09-2026 : un vendredi, il tombe un samedi), ni le prochain jour de semaine (24-12-2026 : c'est le
+# 25-12, fermé) : le versement refuse ces jours pour une autre raison que la date future, et S6 rougit à tort.
+# Au-delà du calendrier relevé, personne ne sait quel jour est une séance : code 2 avant toute épreuve (R-734).
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+sys.path.insert(0, os.path.join(RACINE, "programmes"))
+import CALENDRIER_DE_LA_BOURSE as K
+
+
+def prochaine_seance(jour, cal):
+    """Le premier jour de bourse strictement après `jour` ; lève K.HorsCalendrier au-delà du calendrier `cal`."""
+    jour += timedelta(days=1)
+    while not K.est_jour_de_bourse(jour, cal):
+        jour += timedelta(days=1)
+    return jour
+
+
+try:
+    CALENDRIER = K.lire(RACINE)
+    demain = prochaine_seance(datetime.now(ZoneInfo("Europe/Paris")).date(), CALENDRIER).isoformat()
+except (OSError, ValueError) as _e:   # HorsCalendrier est une ValueError
+    print(f"IMPOSSIBLE — la prochaine séance ne se lit pas dans {K.FICHIER} : {_e}. Si le calendrier s'arrête trop tôt, "
+          "relever l'année suivante sur la page officielle d'Euronext (BACKLOG A-513, A-639). Rien n'a été éprouvé.")
+    sys.exit(2)
 
 
 COPIES = []
@@ -55,18 +89,23 @@ def copie():
     Raison : 79 copies d'environ 290 Mo, gardées jusqu'à la fin, remplissaient le disque — l'épreuve échouait sur
     une copie impossible (« shutil.Error ») pendant la vérification du 17-10-2026 à 16h53 — trace au relevé
     tests/resultats/RELECTURES_DE_LA_REPARATION_DES_EPREUVES_DU_GARDE_FOU_Sam_17-10-2026.txt (superviseur de 22h09,
-    R-759 : de fond ; même relevé). L'autre voie, copier sans « .git », n'a pas été prise : l'épreuve a besoin des versions.
+    R-759 : de fond ; même relevé).
+    SANS « .git », AVEC UNE HISTOIRE D'UN SEUL COMMIT (23-12-2026) : la protection « le maître ne rétrécit pas » relit
+    « HEAD:donnees/cours_maitre.csv » ; ce commit ne porte que ce fichier, tiré du témoin. Copier le « .git » d'un arbre
+    de travail lié aurait aussi déplacé la branche de l'original (« git reset » y suit le lien).
     """
     _effacer_les_copies()
     del COPIES[:]
     d = tempfile.mkdtemp(prefix="epreuve_")
     COPIES.append(d)
-    shutil.copytree(RACINE, d, dirs_exist_ok=True, symlinks=True)
-    # la version d'avant le comblement : AVANT_COMBLEMENT, pour le fichier ET pour
+    shutil.copytree(RACINE, d, dirs_exist_ok=True, symlinks=True,
+                    ignore=lambda dossier, noms: [".git"] if dossier == RACINE and ".git" in noms else [])
+    # la version d'avant le comblement : MAITRE_AVANT, pour le fichier ET pour
     # la version enregistrée que relit la protection « le maître ne rétrécit pas »
-    subprocess.run(["git", "-C", d, "reset", "-q", "--soft", AVANT_COMBLEMENT], check=True)
-    subprocess.run(["git", "-C", d, "checkout", "-q", AVANT_COMBLEMENT, "--",
-                    "donnees/cours_maitre.csv"], check=True)
+    open(os.path.join(d, "donnees", "cours_maitre.csv"), "wb").write(MAITRE_AVANT)
+    for geste in (["init", "-q"], ["add", "-f", "donnees/cours_maitre.csv"],
+                  ["-c", "user.email=e@e", "-c", "user.name=e", "commit", "-qm", "avant le comblement"]):
+        subprocess.run(["git", "-C", d, "-c", "core.autocrlf=false"] + geste, check=True)
     if os.path.exists(os.path.join(d, TEMOIN)):
         os.remove(os.path.join(d, TEMOIN))
     return d
@@ -175,24 +214,10 @@ for decalage, attendu in (("48.995", 0), ("49.00", 1)):
 
 # E7 — UNE SOURCE INVENTÉE, puis E8 — UNE SÉANCE DU LENDEMAIN : la cassure de Cowork
 # du 24-09-2026, `ACCOR,2026-09-25,50,51,49,50.5,1000,n_importe_quoi`, rejouée.
-from datetime import datetime, timedelta
-from zoneinfo import ZoneInfo
-# LA SÉANCE FUTURE EST LE PROCHAIN JOUR DE SEMAINE, jamais le simple lendemain (cassure
-# de Cowork, 25-09-2026 00h05) : un vendredi, le lendemain est un samedi, refusé comme
-# samedi avant le test de la date future — S6 rougissait à tort et E8 restait verte
-# pour une autre raison.
-def prochain_jour_de_semaine(jour):
-    jour += timedelta(days=1)
-    while jour.weekday() >= 5:
-        jour += timedelta(days=1)
-    return jour
-
-
-demain = prochain_jour_de_semaine(datetime.now(ZoneInfo("Europe/Paris"))).strftime("%Y-%m-%d")
 # E9 et E10 — la cassure suivante de Cowork, même soir : une date impossible entrait,
 # une date mal écrite était refusée pour un motif faux.
 for nom, ligne in (("E7 source inventée", "ACCOR,2026-07-14,1,1,1,1,1,n_importe_quoi\n"),
-                   ("E8 séance future, prochain jour de semaine", f"ACCOR,{demain},50,51,49,50.5,1000,euronext\n"),
+                   ("E8 séance future, prochaine séance du calendrier", f"ACCOR,{demain},50,51,49,50.5,1000,euronext\n"),
                    ("E9 date impossible 2026-02-30", "ACCOR,2026-02-30,50,51,49,50.5,1000,abc\n"),
                    ("E10 date mal écrite 2026-7-31", "ACCOR,2026-7-31,50,51,49,50.5,1000,abc\n")):
     d = copie()
@@ -247,7 +272,7 @@ open(p, "w", encoding="utf-8").write("valeur,date,open,high,low,close,volume,sou
 lancer(d, VERSER, ".", "--increment", "temoins/INCREMENT_FAUTIF.csv")
 epreuve("S5 refus de source retiré : lignes « n_importe_quoi » au maître (doit être 1)", 1, sources(d).get("n_importe_quoi"))
 
-# S6 — le refus des dates futures retiré : la séance du prochain jour de semaine repasse, le soir.
+# S6 — le refus des dates futures retiré : la prochaine séance repasse, le soir.
 d = copie()
 remplacer(d, VERSER, '    elif date > aujourd_hui:\n', "    elif False:\n")
 c, _, _ = verser_le_soir(d, f"ACCOR,{demain},48.5,48.99,48.03,48.03,487319")
@@ -376,7 +401,7 @@ def soir_a_huit_colonnes(d):
 def reconstruire(d):
     """Le maître comblé est enregistré, puis effacé, puis reconstruit par --premier-remplissage."""
     combler_puis_verser(d)
-    subprocess.run(["git", "-C", d, "add", "-A"], check=True)
+    subprocess.run(["git", "-C", d, "add", "donnees"], check=True)   # le maître et sa trace : le reste ne sert pas ici
     subprocess.run(["git", "-C", d, "-c", "user.email=e@e", "-c", "user.name=e", "commit", "-qm", "e"], check=True)
     os.remove(os.path.join(d, "donnees", "cours_maitre.csv"))
     return lancer(d, VERSER, ".", "--premier-remplissage")
@@ -410,17 +435,42 @@ remplacer(d, VERSER, "    if inconnus or sys.argv.count(\"--increment\") > 1:\n"
 c, _ = lancer(d, VERSER, ".", "--increment=x.csv")
 epreuve("S23 options non vérifiées : --increment=x.csv passe (code 0)", 0, c)
 
-# E23 — LA SÉANCE DU JOUR AVANT LA CLÔTURE, jugée à 09 h puis à 19 h (appel direct).
-sys.path.insert(0, os.path.join(RACINE, "programmes"))
+# E47 — LA PROCHAINE SÉANCE, À DATES FIXÉES, sur le vrai calendrier ; S25 — les jours fermés retirés du calendrier, le
+# 24-12-2026 rend de nouveau le 25-12 (le défaut RN-11).
+for _quand, _du, _attendu in (("veille de Noël", "2026-12-24", "2026-12-28"), ("jour de Noël", "2026-12-25", "2026-12-28"),
+                              ("un vendredi", "2026-12-18", "2026-12-21"), ("jeudi saint", "2026-04-02", "2026-04-07")):
+    epreuve(f"E47 prochaine séance après le {_du}, {_quand}", _attendu,
+            prochaine_seance(date.fromisoformat(_du), CALENDRIER).isoformat())
+try:
+    _vu = prochaine_seance(CALENDRIER["jusqu_au"], CALENDRIER).isoformat()
+except K.HorsCalendrier:
+    _vu = "HorsCalendrier"
+epreuve(f"E47b après le {CALENDRIER['jusqu_au']}, dernier jour du calendrier", "HorsCalendrier", _vu)
+epreuve("S25 jours fermés retirés : la veille de Noël rend le 25-12, fermé", "2026-12-25",
+        prochaine_seance(date(2026, 12, 24), dict(CALENDRIER, fermes=set())).isoformat())
+
+# E23 — LA SÉANCE DU JOUR AVANT LA CLÔTURE, jugée à 09 h puis à 19 h (appel direct). LE JOUR EST FIXÉ (un mercredi de
+# séance), jamais lu à l'horloge : gardé par « du lundi au vendredi », le cas se taisait le week-end, seul moment où cette
+# épreuve se joue depuis la nuit allégée (Cowork, RN-13, 24-12-2026). S26 — le refus retiré : 9 h passe comme 19 h.
+import types
 import TENIR_L_HISTORIQUE as _T
-_auj = datetime.now(ZoneInfo("Europe/Paris")).strftime("%Y-%m-%d")
-_jour = datetime.now(ZoneInfo("Europe/Paris")).weekday()
-_ligne = dict(valeur="ACCOR", date=_auj, open="45.1", high="45.2", low="45.0", close="45.1", volume="1200", source="abc")
-_m9, _ = _T.juger_la_ligne(_ligne, "abc", _auj, {"ACCOR"}, "2024-01-02", {}, False, heure=9)
-_m19, _ = _T.juger_la_ligne(_ligne, "abc", _auj, {"ACCOR"}, "2024-01-02", {}, False, heure=19)
-if _jour < 5:
-    epreuve("E23 séance du jour : refusée à 9 h, admise à 19 h", (True, []),
-            (any("avant la clôture" in m for m in _m9), _m19))
+
+
+def avant_et_apres_la_cloture(module, jour="2026-12-23"):
+    """(la séance de `jour`, jugée ce jour-là à 9 h, est refusée « avant la clôture » ; ses motifs à 19 h), par `module`."""
+    ligne = dict(valeur="ACCOR", date=jour, open="45.1", high="45.2", low="45.0", close="45.1", volume="1200", source="abc")
+    m9, m19 = (module.juger_la_ligne(ligne, "abc", jour, {"ACCOR"}, "2024-01-02", {}, False, heure=h)[0] for h in (9, 19))
+    return any("avant la clôture" in m for m in m9), m19
+
+
+epreuve("E23 séance du jour : refusée à 9 h, admise à 19 h", (True, []), avant_et_apres_la_cloture(_T))
+_src = open(_T.__file__, encoding="utf-8").read()
+_garde = "    elif date == aujourd_hui and heure < HEURE_CLOTURE_PARIS:\n"
+assert _src.count(_garde) == 1, "S26 : ancre absente ou multiple"
+_sab = types.ModuleType("TENIR_L_HISTORIQUE_S26")
+_sab.__file__ = _T.__file__
+exec(compile(_src.replace(_garde, "    elif False:\n"), _T.__file__, "exec"), _sab.__dict__)
+epreuve("S26 refus avant la clôture retiré : 9 h passe", (False, []), avant_et_apres_la_cloture(_sab))
 
 # S8 à S11 — chaque juge retiré, la ligne fautive repasse (code 0).
 SABOTAGES_DE_LIGNE = [

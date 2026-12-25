@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
-# verif_backlog.py — v2.2 — Sam 01-08-2026 21h19 (Paris) — ajout du statut « A DECIDER » (proposition non validee par Jean-Luc) — controle du BACKLOG + ACTION CENTER
+# verif_backlog.py — v2.3 — 24-12-2026 (Paris) — v2.2, 01-08-2026 21h19 : ajout du statut « A DECIDER » (proposition non validee par Jean-Luc) — controle du BACKLOG + ACTION CENTER
 # NOM FIXE (exception a la regle d horodatage des noms) : ce script est appele par son nom
 # par le Chat et par l audit de 22h (A-46). La version vit dans CET en-tete.
 # v1 : doublons d'ID, trous de numerotation, renvois obscurs, tampon.
 # v2 ajoute : statuts valides · CLOSE sans preuve interdit · vieillissement >14 j ·
 #             coherence de la ligne SANTE · date de MAJ presente sur les statuts vivants.
-# 30-09-2026 : trois elements en tete de chaque action (R-757 proposee) : ❌ a partir de A-502,
-#             ⚠ qui compte les vivantes plus anciennes (fonction trois_elements).
+# 30-09-2026 : trois elements en tete de chaque action (fonction trois_elements).
+# 24-12-2026 : tout est strict (❌) pour une ligne neuve, seulement compte (⚠) pour une ancienne ; un numero porte
+#             par deux lignes reste ❌ a tout age (R-757, validee par Jean-Luc le 24-12-2026 a 12h56 ; A-1652).
 # 15-11-2026 (GHUB ②, F1) : cette ligne seule distingue ce programme des copies rangees dans des etudes ; code inchange.
 """Contrôle le tableau des décisions du projet, y pose un tampon horodaté, et rend
 un code de sortie.
@@ -37,12 +38,14 @@ un code de sortie.
   trouvée, 1 s'il y en a au moins une. Les avertissements ne changent pas ce
   code. Tout le reste est affiché à l'écran.
 ⑥ TRAITEMENT — ① lire le fichier en entier · ② relever les numéros d'action et
-  signaler ceux qui manquent · ③ relever les lignes du tableau et signaler un
-  identifiant vu deux fois · ④ comparer deux façons de compter ces lignes ·
-  ⑤ contrôler chaque ligne : trois éléments en tête (❌ à partir de A-502, ⚠ compté
-  pour une ligne vivante plus ancienne), statut connu, preuve présente si la ligne est
-  close, date de mise à jour présente si la ligne est vivante, âge de cette
-  date · ⑥ comparer le nombre annoncé par la ligne SANTÉ DU PILOTAGE au nombre
+  signaler ceux qui manquent · ③ relever TOUTES les lignes du tableau, le bloc qui suit
+  l'en-tête « | ID | », quel que soit leur nombre de cases ; un seul ❌ si ce bloc est
+  coupé, et la suite est lue aussi ; ❌ pour une action écrite dans un autre tableau ; ❌ pour un numéro porté par deux lignes, à tout âge, et pour
+  une ligne du tableau sans numéro lisible · ④ contrôler chaque ligne : sept cases,
+  trois éléments en tête, statut connu, date du statut, preuve si elle est close ;
+  un manque est ❌ pour une ligne neuve (PREMIERE_LIGNE_STRICTE et après), compté en
+  ⚠ pour une ancienne · ⑤ relever les lignes vivantes sans mouvement depuis plus de
+  14 jours · ⑥ comparer le nombre annoncé par la ligne SANTÉ DU PILOTAGE au nombre
   de lignes réellement trouvées · ⑦ écrire le tampon dans le fichier ·
   ⑧ afficher le verdict, l'unicité du backlog, le tampon, l'empreinte du
   fichier et une question au Chat.
@@ -80,14 +83,13 @@ un code de sortie.
   compte d'actions est trois lignes plus haut dans l'affichage.
   ④ Le chemin par défaut vise le projet monté, `/mnt/project/BACKLOG_DECISIONS.md`,
   alors que le backlog a quitté le projet pour le dépôt : la fonction
-  `chemin_backlog` de programmes/audit_ecosysteme.py cherche au dépôt d'abord et
-  ne garde le projet qu'en repli, et son texte date ce déplacement du
-  05-09-2026. Un lancement sans argument contrôle donc une copie qui peut être
+  `chemin_backlog` de programmes/audit_ecosysteme.py ne lit plus que la racine du
+  dossier examiné, sans repli, depuis le 24-12-2026 (A-1652). Un lancement sans argument contrôle donc une copie qui peut être
   en retard, ou rien du tout : le 19-09-2026, `ls /mnt/project` ne trouve aucun
   dossier de ce nom.
   ⑤ La version du programme est écrite à deux endroits : dans le commentaire
   d'en-tête du fichier et dans la chaîne de caractères qui compose le tampon,
-  toutes deux à « v2.2 ». Un chiffre qui existe ailleurs ne se recopie pas
+  toutes deux à « v2.3 ». Un chiffre qui existe ailleurs ne se recopie pas
   (R-708) : corriger le programme sans toucher la chaîne fait poser un tampon
   qui annonce une version périmée, et personne ne le verra.
 ⑩ EFFET — RÉÉCRIT le fichier passé en argument à chaque passage, que le contrôle
@@ -97,8 +99,7 @@ un code de sortie.
   pour y chercher d'autres backlogs.
 ⑪ TERMINAISON — SORT DU PROGRAMME avec le code rendu par `main` : 0 si aucune
   erreur, 1 sinon. Et un de ses appels peut ne pas revenir : `main` lève une
-  erreur non rattrapée sur un fichier de moins de trois lignes, et sur une date
-  de mise à jour du 29 février d'une année non bissextile — les deux mesurés le
+  erreur non rattrapée sur un fichier de moins de trois lignes, mesuré le
   19-09-2026.
 ⑫ DÉFINITIONS
   le backlog : le fichier BACKLOG_DECISIONS.md, tableau daté des décisions et
@@ -120,14 +121,16 @@ import re, sys, os
 from datetime import datetime, date
 from zoneinfo import ZoneInfo
 
-STATUTS={"À DÉCIDER","À FAIRE","EN COURS","BLOQUÉE","CLOSE","RÈGLE","FUSIONNÉE"}
+# « DÉCIDÉ » ajouté le 24-12-2026 : CHOIX DU CHAT, non une décision de Jean-Luc ; 192 lignes l'employaient. « FAIT » et
+# « PROPOSÉ » restent refusés pour une ligne neuve : « CLOSE » et « À DÉCIDER » disent déjà la même chose.
+STATUTS={"À DÉCIDER","À FAIRE","EN COURS","BLOQUÉE","CLOSE","RÈGLE","FUSIONNÉE","DÉCIDÉ"}
 VIVANTS={"À DÉCIDER","À FAIRE","EN COURS","BLOQUÉE"}
 AUJ=datetime.now(ZoneInfo("Europe/Paris")).date()
-# LES TROIS ÉLÉMENTS EN TÊTE D'UNE ACTION (demande de Jean-Luc du 29-09-2026 à 22h09 ;
-# règle R-757 PROPOSÉE, en attente de son oui). À partir de cette action, toute action
-# nouvelle doit commencer par eux, sinon ❌ ; les actions vivantes plus anciennes qui
-# ne les portent pas sont seulement comptées en ⚠. A-502 est la première écrite ainsi.
-PREMIERE_ACTION_A_TROIS_ELEMENTS = 502
+# LE SEUIL, ÉCRIT ICI ET NULLE PART AILLEURS (l'épreuve le lit ici). Jean-Luc, 24-12-2026 à 12h56, « 1 », à « Strict à
+# partir d'aujourd'hui, avertissement pour les anciennes » : à partir de ce numéro, le premier libre ce jour-là, tout
+# manque d'une ligne est ❌ ; avant lui, il est compté en ⚠ (R-757, A-1652).
+PREMIERE_LIGNE_STRICTE = 1655
+NOMBRE_DE_CASES = 7     # l'en-tête du tableau : ID · Action · Statut·MAJ · Responsable · Origine · Déclencheur · Preuve
 TROIS_ELEMENTS = ("**EN BREF** :", "**SI ON LE FAIT** :", "**SI ON NE LE FAIT PAS** :")
 MOTS_PAR_ELEMENT = 80   # la consigne d'écriture de la nuit du 30-09 demandait 40 mots au plus ; 80 laisse de la marge sans laisser passer un élément enfoui
 
@@ -153,15 +156,7 @@ def trois_elements(texte):
       action ». Un programme le garantit, pas la mémoire (R-754). Exemple réel :
       l'action A-502 commence par « **EN BREF** : ajouter au rituel… ».
     ⑨ CE QUI CLOCHE — Il vérifie la présence et l'ordre des trois étiquettes, pas
-      la justesse des phrases qui les suivent. Une ligne dont le texte porte une
-      barre verticale entourée d'espaces est vue, mais ses cases sont décalées : ce
-      contrôle s'applique encore (il ne lit que le début du texte), mais `main` lit
-      mal l'état — ❌ « statut inconnu », et une action ancienne n'est alors pas
-      comptée en ⚠ (mesuré le 30-09-2026 : A-435). Une ligne à qui il manque une
-      case n'est signalée que par l'écart de comptage. Une ligne dont le début
-      s'écarte de la forme exacte (espace manquant après la barre, tabulation)
-      n'est vue par rien, pas même l'écart de comptage, dont le motif exige lui
-      aussi les espaces (mesuré par le relecteur le 30-09-2026 ; porté par A-503).
+      la justesse des phrases qui les suivent.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
@@ -188,6 +183,100 @@ def trois_elements(texte):
         if not any(c.isalpha() for c in phrase) or len(phrase.split()) > MOTS_PAR_ELEMENT:
             return False
     return True
+
+def lire_une_ligne(ligne):
+    """Rend le numéro et les cases d'une ligne d'action du tableau, ou rien si la ligne n'en est pas une.
+
+    ① RÔLE — Voir toute ligne d'action, même mal formée : une ligne qu'on ne voit pas ne peut pas être en rouge.
+    ② CONTEXTE D'APPEL — `main`, une fois par ligne du fichier.
+    ③ ENTRÉE — `ligne` : une ligne du BACKLOG, telle qu'elle est écrite.
+    ④ CONDITIONS D'ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur, None, ou TROIS : le numéro entier, l'identifiant, la liste des cases, numéro compris.
+      [rend: 1 ou 3]
+    ⑥ TRAITEMENT — ① trouver « A-n » dans la première case, quels que soient les espaces, le gras ou ce qui
+      l'entoure · ② couper la ligne à chaque barre, sauf « \\| », qui est une barre du texte · ③ ôter les blancs.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Jusqu'au 24-12-2026, le motif exigeait sept cases séparées par des espaces : 109 lignes sur 1331,
+      dont presque toutes les récentes, n'étaient contrôlées par rien (A-1652).
+    ⑨ CE QUI CLOCHE — Une ancienne ligne dont le texte porte une barre a des cases décalées ; elle n'est comptée qu'en ⚠.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    m = re.match(r"^\s*(?:\|[^|]*?|[\s*`~_\[]*)\bA-(\d+)([A-Za-z]*)[^|]*\|", ligne)
+    if not m:
+        return None
+    dedans = re.sub(r"(?<!\\)\|$", "", re.sub(r"^\|", "", ligne.strip()))
+    return int(m.group(1)), "A-%d%s" % (int(m.group(1)), m.group(2)), [c.strip() for c in re.split(r"(?<!\\)\|", dedans)]
+
+
+def manques_de_la_ligne(aid, cases):
+    """Rend ce qui manque à une ligne d'action, sans regarder si elle est neuve ou ancienne.
+
+    ① RÔLE — Dire, en un seul endroit, ce qu'est une ligne bien écrite.
+    ② CONTEXTE D'APPEL — `main`, une fois par action.
+    ③ ENTRÉE — `aid` : l'identifiant, « A-1655 » · `cases` : ses cases, rendues par `lire_une_ligne`.
+    ④ CONDITIONS D'ENTRÉE — `cases` a au moins une case.
+    ⑤ SORTIE — UNE valeur : la liste des manques, chacun (sorte, précision) ; vide si la ligne est bien écrite.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① le numéro, écrit seul dans sa case · ② le nombre de cases · ③ les trois éléments en tête · ④ l'état,
+      dans STATUTS · ⑤ sa date, « ·JJ/MM », qui existe · ⑥ une preuve si l'état est CLOSE.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — `main` range chaque manque en ❌ ou en ⚠ d'après le seul numéro : ni exemption, ni liste (Jean-Luc,
+      24-12-2026 à 12h56, A-1652).
+    ⑨ CE QUI CLOCHE — « Neuve » se lit sur le numéro : une ligne neuve qui prend un ancien numéro libre, ou suivi de
+      « bis », n'est qu'en ⚠. Cela arrive : une branche ouverte plus tôt apporte ses lignes sous des numéros plus petits
+      (32 des 269 lignes neuves du 10 au 24-12-2026, mesuré par le superviseur).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    manques = []
+    titre, etat, preuve = (cases + [""] * NOMBRE_DE_CASES)[1], (cases + [""] * NOMBRE_DE_CASES)[2], (cases + [""] * NOMBRE_DE_CASES)[6]
+    if cases[0] != aid:
+        manques.append(("numéro mal écrit", f"« {cases[0]} »"))
+    if len(cases) != NOMBRE_DE_CASES:
+        manques.append((f"pas {NOMBRE_DE_CASES} cases", f"{len(cases)} trouvée(s) (une barre dans le texte s'écrit « \\| »)"))
+    if not trois_elements(titre):
+        manques.append(("sans ses trois éléments en tête", "EN BREF · SI ON LE FAIT · SI ON NE LE FAIT PAS (R-757)"))
+    base = etat.split("·")[0].strip()
+    if base not in STATUTS:
+        manques.append(("état inconnu", f"« {etat[:60]} » ; admis : {', '.join(sorted(STATUTS))}"))
+    if date_de_l_etat(etat) is None:
+        manques.append(("état sans date", f"« {etat[:60]} » ; attendu ÉTAT·JJ/MM"))
+    if base == "CLOSE" and preuve in ("", "—", "-"):
+        manques.append(("CLOSE sans preuve", "la dernière case est vide"))
+    return manques
+
+
+def date_de_l_etat(etat):
+    """Rend la date de mise à jour écrite après l'état d'une action, ou rien si elle manque ou n'existe pas.
+
+    ① RÔLE — Lire « EN COURS·24/12 » à un seul endroit, pour le contrôle et pour l'âge.
+    ② CONTEXTE D'APPEL — `manques_de_la_ligne`, et `main` pour l'âge d'une action vivante.
+    ③ ENTRÉE — `etat` : la troisième case d'une ligne.
+    ④ CONDITIONS D'ENTRÉE — Aucune.
+    ⑤ SORTIE — UNE valeur : une date, ou None.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① chercher « ·JJ/MM » juste après l'état · ② lui donner l'année en cours, ou la précédente si le jour
+      est à venir · ③ rendre None si ce jour n'existe pas.
+    ⑦ UNITÉ — Une DATE de calendrier, à Paris.
+    ⑧ POURQUOI — L'année n'est pas écrite au tableau.
+    ⑨ CE QUI CLOCHE — Une date de plus d'un an paraît récente ; une date à venir passe pour celle de l'an dernier.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    m = re.match(r"^[^·]*·\s*(\d{2})/(\d{2})(?!\d)", etat)
+    for annee in (AUJ.year, AUJ.year - 1) if m else ():
+        try:
+            d = date(annee, int(m.group(2)), int(m.group(1)))
+        except ValueError:
+            continue
+        if d <= AUJ:
+            return d
+    return None
+
 
 def controle_unicite(p):
     """Dit s'il existe plus d'un backlog dans le dossier du fichier contrôlé.
@@ -298,15 +387,12 @@ def main(p):
       [rend: 1]
     ⑥ TRAITEMENT — ① lire le fichier en entier · ② relever tous les numéros
       d'action du texte et signaler ceux qui manquent entre 1 et le plus grand ·
-      ③ relever les lignes complètes du tableau, sept cases, et signaler un
-      identifiant vu deux fois · ④ calibrer un motif large sur les identifiants déjà
-      relevés puis sur trois identifiants témoins, et comparer le nombre de lignes
-      que chaque motif voit · ⑤ pour chaque ligne du tableau : trois éléments en tête
-      (❌ à partir de A-502, ⚠ compté pour une ligne vivante plus ancienne), statut connu, preuve
-      présente si le statut est CLOSE, date de mise à jour présente si le statut est
-      vivant, et plus de 14 jours sans mouvement · ⑥ comparer le nombre annoncé par
-      la ligne SANTÉ DU PILOTAGE au nombre de lignes trouvées · ⑦ compter les lignes
-      par statut · ⑧ afficher les erreurs puis les avertissements · ⑨ composer le
+      ③ relever toutes les lignes du tableau (`lire_une_ligne`) ; ❌ pour un numéro
+      porté par deux lignes, une ligne sans numéro lisible, une action hors du bloc · ④ compter les
+      lignes par statut · ⑤ pour chacune, relever ses manques (`manques_de_la_ligne`) :
+      ❌ à partir de PREMIERE_LIGNE_STRICTE, un ⚠ par sorte pour les anciennes ; et
+      relever les vivantes à plus de 14 jours sans mouvement · ⑥ comparer le nombre annoncé par
+      la ligne SANTÉ DU PILOTAGE au nombre de lignes trouvées · ⑦ — · ⑧ afficher les erreurs puis les avertissements · ⑨ composer le
       tampon et l'écrire dans le fichier, en remplaçant la première ligne de tampon
       trouvée ou en l'insérant en deuxième ligne · ⑩ afficher le bilan, le résultat
       du contrôle d'unicité, le tampon, puis le nom du fichier, son nombre de lignes
@@ -327,11 +413,10 @@ def main(p):
       revenait à chaque contrôle depuis des jours, le diagnostic était déjà écrit en
       commentaire dans le fichier, et personne n'avait fait le geste jusqu'au
       13-09-2026.
-      La comparaison de deux comptages, plutôt qu'un nombre attendu, vient de la
-      règle qui veut qu'un garde-fou porte sur une PROPRIÉTÉ et jamais sur un nombre
-      écrit en dur (R-721) : la propriété est ici « deux façons de compter les mêmes
-      lignes doivent donner le même nombre ». Et le motif large est calibré avant de
-      servir, parce qu'un motif qui ne trouve rien ne prouve rien (R-720).
+      Un manque d'une ligne neuve se répare le jour même, donc il rougit ; ceux des
+      anciennes seraient rouges tous les soirs, donc ils se comptent (Jean-Luc,
+      24-12-2026 à 12h56, A-1652). Jusqu'à ce jour, deux motifs comptaient les lignes
+      et leur écart était signalé (A-284) ; un seul les lit toutes désormais.
     ⑨ CE QUI CLOCHE —
       ① Tombe sur un fichier de moins de trois lignes. La troisième ligne du texte
       est lue sans vérifier qu'elle existe, pour y chercher le tampon. Mesuré le
@@ -339,30 +424,14 @@ def main(p):
       « IndexError: list index out of range », sans avoir écrit le tampon, et
       l'audit range alors son maillon 16 en avertissement « non exécutable » au lieu
       de dire que le backlog est illisible.
-      ② Tombe sur une date de mise à jour du 29 février. L'année n'étant pas écrite
-      dans le statut, elle est remplacée par l'année en cours ; un statut
-      « À FAIRE ·29/02 » construit alors le 29 février 2026, qui n'existe pas.
-      Mesuré le 19-09-2026 : « ValueError: day is out of range for month », le
-      programme s'arrête et le fichier n'est pas tamponné.
+      ② — (réparé le 24-12-2026 : une date du 29 février ne fait plus tomber le programme)
       ③ Une action qui existe est déclarée absente. Le relevé des numéros n'accepte
       que des chiffres après « A- » et exige une fin de mot juste après, donc il ne
       voit pas un identifiant à suffixe ; le relevé des lignes du tableau, lui, les
       accepte. Mesuré le 19-09-2026 sur un tableau portant A-1, A-2bis et A-3 : la
       sortie annonce « 3 actions » et, dans le même affichage, « numéros absents du
       fichier : [2] ». L'action 2 est pourtant là, comptée, sous les yeux du lecteur.
-      ④ Le commentaire qui explique la comparaison des comptages décrit un motif qui
-      n'existe plus. Il annonce que le motif strict n'accepte que des chiffres après
-      « A- », alors que la ligne qui relève les lignes du tableau accepte un suffixe
-      de lettres depuis le 13-09-2026, exactement comme le motif large. Les deux
-      motifs ne peuvent donc plus diverger sur ce point, et la comparaison ne peut
-      plus signaler qu'une ligne de tableau mal formée — ce que son texte ne dit pas.
-      ⑤ Les témoins de calibrage sont trois identifiants écrits en dur : A-282,
-      A-283 et A-284. Sur un backlog qui ne les porte pas, le programme renonce à
-      comparer. Mesuré le 19-09-2026 sur un tableau d'épreuve de trois lignes :
-      « ⚠ motif large NON CALIBRE — il ne retrouve pas A-282, A-283, A-284 :
-      comparaison des comptes ABANDONNEE ». Un témoin nommé meurt le jour où
-      l'action qu'il désigne est renumérotée ou retirée, et le garde-fou s'éteint
-      alors sans que rien ne soit cassé.
+      ④ et ⑤ — (la comparaison des deux comptages n'existe plus depuis le 24-12-2026)
       ⑥ Un second tampon plus ancien survit. Le remplacement ne touche que la
       PREMIÈRE ligne de tampon rencontrée. Mesuré le 19-09-2026 sur un fichier en
       portant deux : après passage, le fichier porte toujours deux lignes
@@ -384,8 +453,7 @@ def main(p):
       aucun accès réseau.
     ⑪ TERMINAISON — Rend la main avec 0 ou 1 dans le cas normal. PEUT LEVER une
       erreur non rattrapée, qui arrête alors le programme : sur un fichier de moins
-      de trois lignes, et sur une date de mise à jour du 29 février d'une année non
-      bissextile — les deux mesurés le 19-09-2026. Aucun de ses appels ne se
+      de trois lignes, mesuré le 19-09-2026. Aucun de ses appels ne se
       termine : `controle_unicite` rend toujours la main.
       [sort: non]
     ⑫ DÉFINITIONS
@@ -406,85 +474,76 @@ def main(p):
     err=[]; warn=[]
     # ---- v1 : IDs dans tout le fichier ----
     ids=re.findall(r"\bA-(\d+)\b",s)
-    nums=sorted({int(x) for x in ids})
-    # doublons de LIGNE de tableau
-    # LE MOTIF STRICT ACCEPTE LES SUFFIXES, comme le motif large le fait deja.
-    # Corrige le 13-09-2026. Le motif n acceptait que des CHIFFRES apres « A- » :
-    # `A-23bis` etait INVISIBLE au tampon, et l ecart « 383 lignes contre 382 »
-    # revenait a chaque controle depuis des jours. **Une alerte permanente qui
-    # n apprend rien apprend a ne plus regarder.** Le fichier portait deja le
-    # diagnostic en commentaire ; personne n avait fait le geste.
-    rows=re.findall(r"^\| (A-\d+[A-Za-z]*) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \| (.*?) \|",s,re.M)
-    vus={}
-    for r in rows:
-        if r[0] in vus: err.append(f"doublon au tableau : {r[0]}")
-        vus[r[0]]=r
-    trous=[n for n in range(1,max(nums)+1) if n not in nums] if nums else []
+    nums={int(x) for x in ids}
+    # LE TABLEAU est le bloc de lignes qui suit l'en-tête « | ID | », jusqu'à la première qui n'en est pas. Jusque-là, il
+    # allait de la première à la dernière ligne portant un numéro : un second tableau plus bas citant A-635 rendait
+    # 211 ❌ (superviseur du 24-12-2026, B1). Dedans, TOUTES les lignes sont lues, quel que soit leur nombre de cases.
+    L=s.split("\n")
+    lues=[lire_une_ligne(l) for l in L]
+    debut=next((i for i,l in enumerate(L) if re.match(r"^\s*\|\s*ID\s*\|",l)),None)
+    fin=len(L) if debut is None else debut+1
+    while fin<len(L) and (L[fin].lstrip().startswith("|") or lues[fin]): fin+=1
+    if debut is None: err.append("en-tête « | ID | » introuvable : aucune ligne du tableau n'a pu être lue")
+    dedans=list(range(debut+2,fin)) if debut is not None else []
+    # COUPÉ PAR UNE LIGNE VIDE OU UNE PHRASE, C'EST LE MÊME TABLEAU : plus bas, un bloc de lignes à barre qui porte des
+    # actions sans avoir son propre en-tête (« |---| » en deuxième ligne) en est la suite. Un seul ❌, et ses lignes sont
+    # contrôlées comme les autres : sans cela, 734 ❌ pour une ligne vide, et un double devenu muet (superviseur, N1).
+    suite,i=[],fin
+    while debut is not None and i<len(L):
+        j=i
+        while j<len(L) and (L[j].lstrip().startswith("|") or (j>i and lues[j])): j+=1
+        if any(lues[i:j]) and not (j>i+1 and re.match(r"^\s*\|[\s:|-]*-[\s:|-]*$",L[i+1])): suite+=range(i,j)
+        i=max(j,i+1)
+    if suite: err.append(f"tableau coupé à la ligne {fin+1} du fichier : {sum(1 for i in suite if lues[i])} action(s) derrière la coupure")
+    dedans+=suite
+    rows=[lues[i] for i in dedans if lues[i]]
+    vus=set()
+    for n,aid,_ in rows:
+        if aid.lower() in vus: err.append(f"doublon au tableau : {aid} — un numéro ne désigne qu'une action, à tout âge")
+        vus.add(aid.lower())
+    # une ligne du tableau dont le numéro ne se lit pas échapperait à tout : ❌
+    for i in dedans:
+        if not lues[i]:
+            err.append(f"ligne {i+1} du fichier : une ligne du tableau sans numéro d'action lisible : « {L[i][:60]} »")
+    # jusqu'au dernier numéro du TABLEAU : un numéro d'exemple cité dans un texte (A-99999) faisait chercher, un par un,
+    # cent mille absents (12 s le 24-12-2026)
+    # une ligne d'action écrite dans un AUTRE tableau, qui a son propre en-tête, ne serait contrôlée par rien : ❌ ; mais
+    # citer une action connue, sans ses sept cases, n'en est pas une
+    dedans=set(dedans)
+    for i,r in enumerate(lues):
+        if r and i not in dedans and L[i].lstrip().startswith("|") and (len(r[2])==NOMBRE_DE_CASES or r[1].lower() not in vus):
+            err.append(f"{r[1]} : ligne {i+1} du fichier, une action hors du tableau")
+    trous=[n for n in range(1,max((r[0] for r in rows),default=0)+1) if n not in nums]
     if trous: warn.append(f"numéros absents du fichier : {trous}")
-    # ═══ A-284 — DEUX COMPTES QUI DOIVENT CONCORDER ═══
-    # Le motif de la ligne 43 n'accepte que des CHIFFRES apres « A- » : un identifiant
-    # a suffixe alphabetique (A-23bis, meme famille que R-207bis) lui est INVISIBLE,
-    # et le tampon sous-compte en silence. Ce bloc SIGNALE l'ecart, il n'ecrit ni ne
-    # corrige rien : le tampon reste pose plus bas par le motif STRICT, inchange.
-    # R-721 : on controle une PROPRIETE — deux comptes doivent concorder — jamais un
-    # nombre ecrit en dur. R-720 : le motif se CALIBRE avant de servir.
-    LARGE = r"^\| (A-\d+[A-Za-z]*) \|"
-    larges  = re.findall(LARGE, s, re.M)
-    stricts = [r[0] for r in rows]
-    # calibrage 1 (propriete) : le motif large doit voir TOUT ce que le strict voit
-    non_vus = [a for a in stricts if a not in larges]
-    # calibrage 2 (temoins) : identifiants dont on SAIT qu'ils existent — R-720
-    TEMOINS = ("A-282", "A-283", "A-284")
-    temoins_absents = [t for t in TEMOINS if t not in larges]
-    if non_vus or temoins_absents:
-        warn.append("motif large NON CALIBRE — il ne retrouve pas "
-                    + ", ".join(non_vus + temoins_absents)
-                    + " : comparaison des comptes ABANDONNEE")
-    elif len(larges) != len(stricts):
-        invisibles = [a for a in larges if a not in stricts]
-        warn.append("ECART DE COMPTAGE : motif large %d lignes, motif strict %d — ecart %d. "
-                    "Invisible(s) au tampon : %s"
-                    % (len(larges), len(stricts), len(larges) - len(stricts),
-                       ", ".join(invisibles) or "non nommable"))
-    # ---- v2 : cycle ----
+    # ---- v2 : chaque ligne ; le numéro seul dit si un manque est ❌ (neuve) ou compté en ⚠ (ancienne) ----
     vieux=[]
-    sans_trois=[]
-    for aid,titre,st,resp,orig,dec,pr in rows:
-        base=st.split("·")[0].strip()
-        if not trois_elements(titre):
-            if int(re.match(r"A-(\d+)",aid).group(1)) >= PREMIERE_ACTION_A_TROIS_ELEMENTS:
-                err.append(f"{aid} : ne commence pas par ses trois éléments EN BREF · SI ON LE FAIT · "
-                           f"SI ON NE LE FAIT PAS (R-757, proposée)")
-            elif base in VIVANTS:
-                sans_trois.append(aid)
-        if base not in STATUTS: err.append(f"{aid} : statut inconnu « {st} »")
-        if base=="CLOSE" and pr.strip() in ("","—","-"):
-            err.append(f"{aid} : CLOSE sans preuve")
-        if base in VIVANTS:
-            m=re.search(r"·(\d{2})/(\d{2})",st)
-            if not m: warn.append(f"{aid} : statut vivant sans date de MAJ")
-            else:
-                d=date(AUJ.year,int(m.group(2)),int(m.group(1)))
-                if d>AUJ: d=date(AUJ.year-1,d.month,d.day)
-                if (AUJ-d).days>14: vieux.append(f"{aid} ({(AUJ-d).days} j)")
+    anciennes={}
+    compte={}
+    for n,aid,cases in rows:
+        etat=cases[2] if len(cases)>2 else ""
+        base=etat.split("·")[0].strip()
+        b=base if base in STATUTS else "état hors liste"
+        compte[b]=compte.get(b,0)+1
+        for sorte,precision in manques_de_la_ligne(aid,cases):
+            if n>=PREMIERE_LIGNE_STRICTE: err.append(f"{aid} : {sorte} — {precision}")
+            else: anciennes.setdefault(sorte,[]).append(aid)
+        d=date_de_l_etat(etat)
+        if base in VIVANTS and d and (AUJ-d).days>14: vieux.append(f"{aid} ({(AUJ-d).days} j)")
+    for sorte,ids_ in anciennes.items():
+        warn.append(f"{len(ids_)} ligne(s) d'avant A-{PREMIERE_LIGNE_STRICTE} : {sorte} : " + ", ".join(ids_))
     if vieux: warn.append("sans mouvement depuis >14 j : "+", ".join(vieux))
-    if sans_trois: warn.append(f"{len(sans_trois)} action(s) vivante(s) sans leurs trois éléments en tête : "
-                               + ", ".join(sans_trois))
     # sante annoncee vs comptee
     m=re.search(r"SANTÉ DU PILOTAGE : (\d+) actions",s)
     if m and int(m.group(1))!=len(rows):
         err.append(f"ligne SANTÉ ({m.group(1)}) ≠ lignes du tableau ({len(rows)})")
     # ---- verdict + tampon ----
-    compte={}
-    for r in rows:
-        b=r[2].split("·")[0].strip(); compte[b]=compte.get(b,0)+1
     et=" · ".join(f"{k} {v}" for k,v in sorted(compte.items()))
     horo=datetime.now(ZoneInfo("Europe/Paris")).strftime("%d-%m-%Y %Hh%M")
     if err:
         print("ÉCHEC —",len(err),"erreur(s) :")
         for e in err: print("  ❌",e)
     for w in warn: print("  ⚠",w)
-    ligne=f"> **CONTRÔLE AUTOMATIQUE : {'OK' if not err else 'ÉCHEC'}** — {len(rows)} actions au tableau ({et}) — v2.2 — {horo} (Paris)"
+    ligne=f"> **CONTRÔLE AUTOMATIQUE : {'OK' if not err else 'ÉCHEC'}** — {len(rows)} actions au tableau ({et}) — v2.3 — {horo} (Paris)"
     s2=re.sub(r"^> \*\*CONTRÔLE AUTOMATIQUE.*$",ligne,s,count=1,flags=re.M)
     if "CONTRÔLE AUTOMATIQUE" not in s2.splitlines()[2] and "CONTRÔLE AUTOMATIQUE" not in s2:
         s2=s.split("\n",1)[0]+"\n"+ligne+"\n"+s.split("\n",1)[1]

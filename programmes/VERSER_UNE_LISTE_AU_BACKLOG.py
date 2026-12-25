@@ -180,8 +180,7 @@ def ligne_du_tableau(numero, action, nom_liste, chemin_liste, renvoi, jour):
       tirés du sens de la liste ; puis « — » et les puces · ② statut « À DÉCIDER » si le titre du bloc parle de
       DÉCISIONS, « À FAIRE » sinon · ③ origine = chemin, repère, date · ④ déclencheur = titre du bloc.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Depuis A-502, une ligne commence par ses trois éléments (verif_backlog.trois_elements, R-757
-      proposée) ; les 7 colonnes sont celles de l'en-tête « | ID | Action | Statut·MAJ | … ».
+    ⑧ POURQUOI — Une ligne neuve commence par ses trois éléments (verif_backlog.trois_elements, R-757) ; les 7 colonnes sont celles de l'en-tête « | ID | Action | Statut·MAJ | … ».
     ⑨ CE QUI CLOCHE — Les deux éléments SI ON LE FAIT / SI ON NE LE FAIT PAS sont les mêmes pour toutes les
       lignes : ils disent l'enjeu de la liste, pas celui de chaque action. Le responsable est déduit du bloc.
     ⑩ EFFET — Aucun.

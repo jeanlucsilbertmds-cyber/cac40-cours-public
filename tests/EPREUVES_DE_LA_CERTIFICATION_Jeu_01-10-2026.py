@@ -801,7 +801,7 @@ SABOTAGES = [
     # 21-11-2026 (A-972) : la comparaison se fait sur la forme sans « --seulement=… » (`comparer`, morceaux)
     ("épreuve disparue non vue", [("if forme(l) not in joues:", "if False:")], "S13"),
     ("dérive de mesure non reconnue",
-     [("if reculs_mesure and not rouges and not disparues and reference.get(\"empreinte_du_code\") == empreinte:",
+     [("if reculs_mesure and not non_jouees and not rouges and not disparues and reference.get(\"empreinte_du_code\") == empreinte:",
        "if False:")], "S15"),
     ("épreuve non déclarée tolérée", [("if not calibree or non_declarees:", "if not calibree:")], "S4"),
     ("référence absente tolérée", [("if reference is None and not ecrire:", "if False:")], "S3"),

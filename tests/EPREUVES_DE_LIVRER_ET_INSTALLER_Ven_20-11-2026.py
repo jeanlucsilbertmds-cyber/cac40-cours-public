@@ -2038,7 +2038,8 @@ def cas_des_tranches(progs, source):
         sortie.append(("T5", bon, f"T5 famille nommée seule → ses {len(r[0]) if r else '?'} tranches (LIVRER et ETAT) : "
                                   + ("ok" if bon else e or f"rendu {r}")))
     if choisi("T6"):
-        r, e = py(lecture + "rendu = []\n"
+        # la note de travail-r505-B1 date du 02-12-2026, quand « Banc » avait 4 tranches (54 depuis le 24-12-2026, A-1658 ①)
+        r, e = py(lecture + "t['Banc'] = dict(t['Banc'], tranches=4)\nrendu = []\n"
                   "for note in (%r, %r):\n"
                   "    c, s, _ = L.codes_a_jouer(note, t, f)\n"
                   "    rendu.append([c, s, list(E.codes_a_jouer(note, t))])\n"
@@ -2781,14 +2782,14 @@ def cas_de_la_tolerance_du_placebo(progs, source):
       [rend: 1]
     ⑥ TRAITEMENT — Dans un sous-processus qui importe INSTALLER de `progs` : TP1 `entrees_des_tranches` sur la vraie table
       et le vrai fabricant → « PlaceboT2 » reçoit l'entrée « Placebo » ; TP2 `sortie_toleree` sur la VRAIE sortie de
-      PlaceboT2 au passage GitHub 49846880691 (R-732, recopiée à l'octet par git show le 16-12-2026 :
-      tests/donnees_placebo/SORTIE_PlaceboT2_49846880691.txt, dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas
+      PlaceboT2 au passage GitHub 51602248630 (R-732, recopiée à l'octet par git show le 24-12-2026 :
+      tests/donnees_placebo/SORTIE_PlaceboT2_51602248630.txt, dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas
       signalé(s) : meme_jour_10) … ») → tolérée ; TP3 la même sortie avec ① une ligne « ROUGE » glissée au milieu,
       ② une ligne « IMPOSSIBLE » glissée, ③ le verdict remplacé par « VERDICT : ROUGE (1 : sabotage grappe_meme_5) »,
       ④ le verdict VERT (pas de HORS BANDE) → chacune REFUSÉE ; TP1 exige aussi que la vraie entrée « Placebo » porte
       la liste des cas examinés par les experts (INSTALLER.CLE_DES_CAS_EXAMINES). TP4 (superviseur R-759, tour 7,
       16-12-2026 : la tolérance est bornée aux cas examinés) : les VRAIES sorties PlaceboT2, T5, T6, T8 du passage
-      49846880691 (recopiées par git show le 16-12-2026 sous tests/donnees_placebo/) → toutes tolérées ; refusées :
+      51602248630, 51610182758 et 51604135758 (recopiées par git show le 24-12-2026 sous tests/donnees_placebo/) → toutes tolérées ; refusées :
       ① la sonde du superviseur — T8 avec « rejet@0,05=0.4000 … AU-DESSUS » —, ② T8 à 0.0100 au seuil 0,005 (au-delà
       du plafond observé 0,009), ③ un cas hors bande non examiné (T2, « meme_jour_10 » renommé « meme_jour_1 » dans
       la ligne et au verdict), ④ une trace d'exception avant le verdict, ⑤ le verdict seul sans sa ligne de mesure,
@@ -2830,11 +2831,11 @@ def cas_de_la_tolerance_du_placebo(progs, source):
             "        vrai.replace(dernier, 'VERDICT : ROUGE (1 : sabotage grappe_meme_5)'),\n"
             "        vrai.replace(dernier, 'VERDICT : VERT (chaque cas dans la bande de Bradley aux deux seuils)')]\n"
             "d = %r\n"
-            "vraies = [open(d + '/SORTIE_Placebo%%s_49846880691.txt' %% c, encoding='utf-8').read() for c in ('T2', 'T5', 'T6', 'T8')]\n"
+            "vraies = [open(d + '/SORTIE_PlaceboT%%s.txt' %% c, encoding='utf-8').read() for c in ('2_51602248630', '5_51610182758', '6_51604135758', '8_51604135758')]\n"
             "t8 = vraies[3]\n"
             "verdict2 = [x for x in vrai.splitlines() if x.strip()][-1]\n"
             "ligne2 = [x for x in vrai.splitlines() if x.startswith('HORS BANDE')][0]\n"
-            "faux4 = [t8.replace('rejet@0,05=0.0570 bande [0.0250 ; 0.0750] DANS', 'rejet@0,05=0.4000 bande [0.0250 ; 0.0750] AU-DESSUS'),\n"
+            "faux4 = [t8.replace('rejet@0,05=0.0580 bande [0.0250 ; 0.0750] DANS', 'rejet@0,05=0.4000 bande [0.0250 ; 0.0750] AU-DESSUS'),\n"
             "         t8.replace('rejet@0,005=0.0090', 'rejet@0,005=0.0100'),\n"
             "         vrai.replace('meme_jour_10', 'meme_jour_1'),\n"
             "         vrai.replace(verdict2, 'Traceback (most recent call last):\\n  ValueError: x\\n' + verdict2),\n"
@@ -2863,7 +2864,7 @@ def cas_de_la_tolerance_du_placebo(progs, source):
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, 'PlaceboT%%s' %% c) for f, c in zip(vraies, ('2', '5', '6', '8'))],\n"
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, tr_) for f, tr_ in faux4] + [faux4_sans]]))\n"
             % (progs, os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json"), source,
-               os.path.join(source, "tests", "donnees_placebo", "SORTIE_PlaceboT2_49846880691.txt"),
+               os.path.join(source, "tests", "donnees_placebo", "SORTIE_PlaceboT2_51602248630.txt"),
                os.path.join(source, "tests", "donnees_placebo")))
     try:
         p = subprocess.run([sys.executable, "-B", "-c", code], capture_output=True, text=True, timeout=60, cwd=progs)
@@ -2871,7 +2872,7 @@ def cas_de_la_tolerance_du_placebo(progs, source):
     except (subprocess.TimeoutExpired, ValueError, IndexError) as x:   # R-734 : non joué n'est jamais vert
         return [(c, False, f"{c} non joué : {type(x).__name__}") for c in noms]
     r = {"TP1": (q1 is True, f"TP1 « PlaceboT2 » reçoit l'entrée de sa famille « Placebo » : {q1}"),
-         "TP2": (q2 is True, f"TP2 la vraie sortie HORS BANDE de PlaceboT2 (49846880691) est tolérée : {q2}"),
+         "TP2": (q2 is True, f"TP2 la vraie sortie HORS BANDE de PlaceboT2 (51602248630) est tolérée : {q2}"),
          "TP3": (q3 == [False] * 4, "TP3 ligne ROUGE, ligne IMPOSSIBLE, verdict ROUGE, verdict VERT → refusées : "
                                    f"tolérées {q3}"),
          "TP4": (q4v == [True] * 4 and q4f == [False] * 19,
