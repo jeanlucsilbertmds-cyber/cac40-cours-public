@@ -92,8 +92,8 @@ SABOTAGES = [
     # l'objectif, ne mordait pas, mesuré le 11-11-2026 : `pourcent` du juge lit « 4.0 » comme 4 % — il masque l'oubli.)
     # S11 recalé à la réunion 2 (02-12-2026) : la ligne visée a changé au lot A645 (« sans stop » : sl facultatif), et
     # la cible était introuvable (« NE MORD PAS », mesuré) ; même sabotage, objectif et stop croisés
-    ("S11_reglages_croises", JUGE, 'dict(j, tp=round(j["tp"] / 100, 6),\n'
-     '                                           **({"sl": round(j["sl"] / 100, 6)} if "sl" in j else {}))',
+    # recalé le 25-12-2026 (A-645) : l'objectif aussi peut manquer (vente sur signal)
+    ("S11_reglages_croises", JUGE, 'dict(j, **{p: round(j[p] / 100, 6) for p in ("tp", "sl") if p in j})',
      'dict(j, tp=round(j.get("sl", j["tp"]) / 100, 6),\n'
      '                                           **({"sl": round(j["tp"] / 100, 6)} if "sl" in j else {}))', "E8"),
     ("S12_moulinette_avec_sa_propre_grille", PREP,

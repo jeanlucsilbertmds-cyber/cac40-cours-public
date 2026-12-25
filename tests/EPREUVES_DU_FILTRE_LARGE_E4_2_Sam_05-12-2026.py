@@ -1384,8 +1384,8 @@ SABOTAGES = [
     # s'allonge jusqu'à « net_resume », propre à `condition_e4_2_70` (même sens)
     ("E2", "programmes/JOUER_LES_VERSIONS.py", '    jugees = mod_jug.operations_au_gain_juge(ops)\n    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,\n                              rendre_les_operations=True)\n    ops70 = c.get("operations_70") or []\n    net_resume',
      '    jugees = list(ops)\n    c = mod_jug.coupure_70_30(jugees, seances_de_la_fiche, horizon=horizon, frontiere=frontiere,\n                              rendre_les_operations=True)\n    ops70 = c.get("operations_70") or []\n    net_resume', "gain sans glissement"),
-    ("E2", "programmes/JOUER_LES_VERSIONS.py", "probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / n_versions)",
-     "probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / 16)", "seuil 1/16 au lieu de 1/N"),
+    ("E2", "programmes/JOUER_LES_VERSIONS.py", "probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / n_versions if",   # recalé le 25-12-2026 (A-1656)
+     "probabilite_que_le_gain_soit_du_hasard(ops70, 1.0 / 16 if", "seuil 1/16 au lieu de 1/N"),
     ("E3", "programmes/JOUER_LES_VERSIONS.py", "_C2.mecanique_du_tirage(J, cours_du_jeu,", "_C2.mecanique_du_tirage(J, cours,",
      "cours entiers au lieu des cours coupés"),
     ("E4", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", "mod_pos, lecture, bareme, recu,", "mod_pos, lecture, bareme, None,",

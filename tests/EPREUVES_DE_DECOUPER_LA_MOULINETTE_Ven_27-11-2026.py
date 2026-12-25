@@ -346,7 +346,7 @@ def les_cas_de_la_porte_generique(D, prog_dir, travail, sorties):
     # G1d — les types et les champs, par la fonction (un booléen n'est pas un entier ; « ../ » sortirait de la chaîne)
     refus = []
     for nom, contenu in (("tranches booléen", dict(bon, tranches=True)), ("stratégie ../x", dict(bon, strategie="../x")),
-                         ("champ hors contrat", dict(bon, cours_du_maître=False)), ("tranches 1", dict(bon, tranches=1)),
+                         ("champ hors contrat", dict(bon, cours_du_maître=False)), ("tranches 0", dict(bon, tranches=0)),
                          ("essai vide", dict(bon, essai=" ")), ("cours_du_maitre 0", dict(bon, cours_du_maitre=0))):
         c = copie_avec("g1d_" + str(len(refus)), contenu)
         try:
