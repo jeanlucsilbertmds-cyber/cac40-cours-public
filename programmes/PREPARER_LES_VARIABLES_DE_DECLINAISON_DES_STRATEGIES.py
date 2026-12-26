@@ -34,7 +34,8 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   `C5E10-OBS-V1` ; `<voisinage>` : le fichier qui dit jusqu'où aller autour de
   chaque réglage (colonnes parametre, pas, de_part_et_d_autre, minimum, maximum,
   unite, raison, et depuis le 11-11-2026 `liste` : quand elle est remplie, ses
-  valeurs sont essayées telles quelles, « sans stop » et « aucune » compris) ; `<essai>` : le numéro d'essai, E01 à E99 ;
+  valeurs sont essayées telles quelles, « sans stop » et « aucune » compris ; depuis le 25-12-2026, une ligne
+  « signal.<nom> » par réglage du signal à faire varier, et une ligne « vente_sur_signal » qui liste les ventes) ; `<essai>` : le numéro d'essai, E01 à E99 ;
   `<dossier_sortie>` : le dossier où écrire le tableau.
 ④ CONDITIONS D'ENTRÉE — Le registre contient la fiche demandée ; si elle y est écrite plusieurs fois, sa DERNIÈRE
   ligne fait foi (décision n°83, depuis le 05-11-2026 ; avant, une fiche double était refusée).
@@ -88,8 +89,9 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   19-10-2026 à 20h22 (A-541). ② Les ensembles de
   valeurs se limitent à l'univers de la fiche et à ses valeurs prises une à
   une : les secteurs et les groupes d'A-540 n'existent pas encore en fichier.
-  ③ Les réglages du signal (durée du CMF, durée et seuil du CCI) sont listés
-  mais ne peuvent pas être joués tant qu'A-542 n'est pas faite. ④ La période de
+  ③ Les réglages du signal ne varient que si la fiche les NOMME dans `reglages_signal`
+  et si le voisinage les liste (ligne « signal.<nom> », 25-12-2026, A-542) ; ceux de C5 (durée du CMF, durée et seuil
+  du CCI) sont écrits en dur dans son module : listés, toujours pas jouables. ④ La période de
   la fiche n'est pas déclinée. ⑤ L'objectif et le stop sont lus par une
   lecture propre à ce programme, et non par `pourcent` du juge des stratégies,
   parce que `pourcent` lit « −0,6 % » comme 60 % (mesuré le 07-10-2026 :
@@ -112,6 +114,7 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
 """
 import csv
 import glob
+import json
 import math
 import os
 import re
@@ -126,6 +129,12 @@ import CONTRATS_DES_FICHIERS as CONTRAT  # noqa: E402  la règle « la dernière
 COLONNES = ["strategie", "essai", "parametre", "valeur_fiche", "valeurs_a_essayer",
             "unite", "jouable", "raison", "valide_par", "prepare_le"]
 REGLAGES_DE_SORTIE = (("tp", "pourcents"), ("sl", "pourcents"), ("horizon", "seances"))
+# LES RÉGLAGES DU SIGNAL, VARIABLES DEPUIS LE 25-12-2026 (A-542, « temps 2 » d'A-1656) : une ligne « signal.<nom> » au
+# voisinage, avec sa liste, fait varier le réglage <nom> que la fiche nomme dans `reglages_signal`. Sans aucune ligne
+# « signal.… », le tableau reste mot pour mot celui d'avant, avec les trois lignes NON jouables ci-dessous.
+PREFIXE_DU_SIGNAL = "signal."
+VENTES_AU_VOISINAGE = "vente_sur_signal"   # la ligne du voisinage qui liste les ventes à essayer à la place de l'objectif
+QUAND_JOUER_AU_VOISINAGE = "quand_jouer"
 REGLAGES_DU_SIGNAL = (
     ("duree_cmf", "durée de calcul du CMF"),
     ("duree_cci", "durée de calcul du CCI"),
@@ -388,6 +397,114 @@ def ligne_quand_jouer(ident, essai, horodatage, fiche, regle):
                            regle.get("raison", ""))], []
 
 
+def lire_valeur_du_signal(texte):
+    """Lit UNE valeur d'un réglage du signal, écrite au tableau : rend sa clé de comparaison et la valeur, ou None.
+
+    ① RÔLE — LA lecture d'une valeur de `signal.<nom>`, pour PREPARER et DECLINER (R-708).
+    ② CONTEXTE D'APPEL — `lignes_du_signal` ; `normaliser` et `decliner` de DECLINER_LES_STRATEGIES.
+    ③ ENTRÉE — `texte` : « 5 », « 2.5 », « etat », « "etat" », « ["AXA"] ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : None si illisible, sinon le couple (clé, valeur). « 5 » et « 5.0 » ont la même clé.
+      [rend: 1]
+    ⑥ TRAITEMENT — du JSON ; à défaut, un mot fait de lettres, de chiffres, « _ » ou « - », commençant par une lettre.
+    ⑦ UNITÉ — Celle du réglage.
+    ⑧ POURQUOI — `reglages_signal` est du JSON ; le mot sans guillemets évite à Jean-Luc de les écrire. « 5,5 » ou
+      « 2.5% » ne sont ni l'un ni l'autre : None, jamais devinés.
+    ⑨ CE QUI CLOCHE — Une liste JSON contenant un point-virgule serait coupée avant d'arriver ici, donc refusée. L'égalité
+      des nombres ne vaut qu'au premier niveau (pas dans une liste).
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    t = (texte or "").strip()
+    try:
+        v = json.loads(t)
+    except ValueError:
+        if not re.fullmatch(r"[^\W\d_][\w-]*", t):
+            return None
+        v = t
+    if isinstance(v, float) and not math.isfinite(v):
+        return None
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        return ("nombre", float(v)), v
+    return ("json", json.dumps(v, ensure_ascii=False, sort_keys=True)), v
+
+
+def reglages_du_signal(fiche):
+    """Rend tous les réglages du signal d'une fiche, avec leur valeur, et le signal lui-même.
+
+    ① RÔLE — Dire quels réglages du signal peuvent varier : ceux de la fonction que la fiche nomme.
+    ② CONTEXTE D'APPEL — `lignes_du_signal` et `main` ; `valeur_au_registre`, `verifier` et `decliner` de DECLINER.
+    ③ ENTRÉE — `fiche` : la ligne du registre.
+    ④ CONDITIONS D'ENTRÉE — Le module de signal est dans le dépôt dont ce programme est lancé.
+    ⑤ SORTIE — DEUX valeurs : {nom : valeur} dans l'ordre de la fonction, la valeur de la fiche ou, si elle ne la nomme
+      pas, celle par défaut ; le `SignalNomme` du juge. CONNORS-RSI2-SOUS5 → periode 2, seuil 5, tendance 200, achat
+      « passage » (par défaut).
+      [rend: 2]
+    ⑥ TRAITEMENT — `signal_de_la_fiche` du juge (la seule lecture des colonnes du signal), puis la signature de la
+      fonction, sans son premier argument (les cours) ni `marche`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — La fonction fait foi : un nom mal tapé au voisinage est refusé au lieu d'être joué sans effet.
+    ⑨ CE QUI CLOCHE — Un réglage écrit en dur dans un module (le CMF et le CCI de C5) n'est pas nommé : il ne peut toujours
+      pas varier.
+    ⑩ EFFET — Charge le juge et le module de signal.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError (signal refusé par le juge).
+      [sort: non]
+    """
+    import inspect
+    import JUGE_DES_STRATEGIES as _J
+    signal = _J.signal_de_la_fiche(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), fiche)
+    noms = list(inspect.signature(signal.fonction).parameters.values())[1:]
+    return {p.name: signal.reglages.get(p.name, p.default) for p in noms if p.name != "marche"}, signal
+
+
+def lignes_du_signal(ident, essai, horodatage, fiche, voisinage):
+    """Rend une ligne par réglage du signal : JOUABLE avec ses valeurs si le voisinage les liste, sinon NON.
+
+    ① RÔLE — Faire des réglages du signal des variables de la moulinette (A-542 ; Jean-Luc, 25-12-2026 à 14h47 et 15h24).
+    ② CONTEXTE D'APPEL — `preparer`, quand le voisinage porte au moins une ligne « signal.<nom> ».
+    ③ ENTRÉE — `ident`, `essai`, `horodatage`, `fiche`, `voisinage` : ceux de `preparer`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : les lignes ; les manques.
+      [rend: 2]
+    ⑥ TRAITEMENT — ① lire les réglages de la fiche (`reglages_du_signal`) · ② un nom du voisinage que la fonction n'a pas :
+      un manque · ③ chaque réglage avec une liste : ses valeurs dans l'ordre écrit, celle de la fiche ajoutée en tête si
+      elle manque ; une valeur illisible ou écrite deux fois : un manque · ④ les autres : une ligne NON qui montre la valeur gardée.
+    ⑦ UNITÉ — Celle de chaque réglage, écrite au voisinage.
+    ⑧ POURQUOI — Montrer aussi ce qui ne varie pas : Jean-Luc valide le tableau entier.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Celui de `reglages_du_signal`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    try:
+        lus, _signal = reglages_du_signal(fiche)
+    except ValueError as e:
+        return [], [str(e)]
+    voulus = [p[len(PREFIXE_DU_SIGNAL):] for p in voisinage if p.startswith(PREFIXE_DU_SIGNAL)]
+    manques = ["le signal de la fiche n'a pas de réglage « %s » ; il a : %s" % (n, ", ".join(lus)) for n in voulus if n not in lus]
+    lignes, ecrire = [], lambda v: json.dumps(v, ensure_ascii=False)
+    for nom, valeur in lus.items():
+        p = PREFIXE_DU_SIGNAL + nom
+        liste = [x for x in ((voisinage.get(p) or {}).get("liste") or "").split(";") if x.strip()]
+        if not liste:
+            if p in voisinage:
+                manques.append("la ligne « %s » du voisinage n'a pas de liste" % p)
+            lignes.append(nouvelle_ligne(ident, essai, horodatage, p, ecrire(valeur), "", "", "NON",
+                                         "NON VARIÉ : réglage du signal gardé à la valeur de la fiche"))
+            continue
+        lues = [lire_valeur_du_signal(x) for x in liste]
+        sienne = lire_valeur_du_signal(ecrire(valeur))
+        if sienne[0] not in [x[0] for x in lues if x]:
+            lues.insert(0, sienne)
+        if None in lues or len({c for c, _v in lues}) != len(lues):
+            manques.append("liste du voisinage de « %s » : une valeur illisible ou écrite deux fois dans %r" % (p, voisinage[p]["liste"]))
+            continue
+        lignes.append(nouvelle_ligne(ident, essai, horodatage, p, ecrire(valeur), ";".join(ecrire(v) for _c, v in lues),
+                                     voisinage[p].get("unite", ""), "OUI", voisinage[p].get("raison", "")))
+    return lignes, manques
+
+
 def univers_composition_du_jour(texte):
     """Dit si une case `univers` porte le mot « composition du jour », par la fonction du juge.
 
@@ -420,6 +537,36 @@ def univers_composition_du_jour(texte):
         return False, str(e)
 
 
+def lignes_du_voisinage_sans_effet(fiche, voisinage):
+    """Rend un refus par ligne du voisinage que `preparer` ne lirait pas.
+
+    ① RÔLE — Qu'aucune ligne du voisinage ne soit ignorée en silence : on croirait avoir essayé ses valeurs.
+    ② CONTEXTE D'APPEL — `preparer`, en tête.
+    ③ ENTRÉE — `fiche`, `voisinage` : ceux de `preparer`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des refus, vide si toute ligne est lue. « signal_seuil », « Signal.seuil », « univers » →
+      un refus chacun ; « vente_sur_signal » → un refus si la fiche ne vend pas sur signal.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① un nom est connu s'il est un réglage de sortie, « quand_jouer », la ligne des ventes, ou s'il commence par
+      « signal. » (`lignes_du_signal` vérifie alors la suite) · ② la ligne des ventes demande une fiche vendue sur signal.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur du 26-12-2026, D1. Les noms viennent des constantes que `preparer` lit lui-même (R-708) : un réglage de
+      sortie ajouté à REGLAGES_DE_SORTIE est connu ici sans rien changer.
+    ⑨ CE QUI CLOCHE — ① La ligne « tp » reste admise pour une fiche vendue sur signal, où elle ne sert pas : la grille commune la
+      porte toujours. ② Deux lignes de même nom : `main` en a déjà perdu une avant cet appel, sans le dire.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    connus = [p for p, _unite in REGLAGES_DE_SORTIE] + [QUAND_JOUER_AU_VOISINAGE, VENTES_AU_VOISINAGE]
+    refus = ["la ligne « %s » du voisinage n'est pas un réglage connu : elle serait ignorée. Connus : %s, %s<nom>" % (
+        p, ", ".join(connus), PREFIXE_DU_SIGNAL) for p in voisinage if p not in connus and not str(p).startswith(PREFIXE_DU_SIGNAL)]
+    if VENTES_AU_VOISINAGE in voisinage and COMMUN.lire_vente_sur_signal(fiche.get("tp")) is None:
+        refus.append("la ligne « %s » du voisinage ne sert qu'à une fiche vendue sur signal ; celle-ci porte tp %r : elle serait "
+                     "ignorée" % (VENTES_AU_VOISINAGE, fiche.get("tp")))
+    return refus
+
+
 def preparer(fiche, voisinage, essai, horodatage, codes_connus):
     """Fabrique les lignes du tableau des réglages à essayer.
 
@@ -433,22 +580,25 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
     ⑤ SORTIE — DEUX valeurs : la liste des lignes, et la liste des manques. Si les
       manques ne sont pas vides, les lignes ne doivent pas être écrites.
       [rend: 2]
-    ⑥ TRAITEMENT — ⓪ si la ligne du voisinage porte une `liste` : prendre ses valeurs telles quelles
+    ⑥ TRAITEMENT — d'abord, une ligne du voisinage qui ne serait pas lue est un manque (`lignes_du_voisinage_sans_effet`,
+      26-12-2026) ; puis ⓪ si la ligne du voisinage porte une `liste` : prendre ses valeurs telles quelles
       (`valeurs_de_la_liste`, mots « sans stop » et « aucune » compris, depuis le 11-11-2026) ; une vente sur signal à la
-      place de l'objectif : elle seule (A-645, 25-12-2026) ; sinon :
+      place de l'objectif : elle seule, ou la liste de la ligne « vente_sur_signal » (A-645, 25-12-2026) ; sinon :
       ① objectif et stop : lire en pourcents, entourer de voisins ·
       ② durée : lire par `COMMUN.lire_horizon_ou_aucune`, entourer de voisins entiers ; une fiche « sans stop » ou
       « aucune » sans liste est refusée (aucun voisin ne se compte autour d'un mot) ·
       ③ univers : refuser un code inconnu ou répété ; proposer l'univers entier,
       puis chaque valeur seule s'il y en a plusieurs ; le mot « composition du jour »
       (`univers_composition_du_jour`, depuis le 02-12-2026) : proposé seul, mêlé à
-      des codes : refusé · ④ réglages du signal : une
-      ligne NON jouable chacun · ⑤ moment d'achat et filtres : une ligne NON
+      des codes : refusé · ④ réglages du signal : si le
+      voisinage porte une ligne « signal.<nom> », `lignes_du_signal` (25-12-2026, A-542) ; sinon, comme avant, une
+      ligne NON jouable chacun pour le CMF et le CCI · ⑤ moment d'achat et filtres : une ligne NON
       jouable chacun, avec la valeur écrite dans la fiche.
     ⑦ UNITÉ — Voir l'en-tête.
     ⑧ POURQUOI — Séparer le calcul de l'écriture permet de l'éprouver sans fichier.
-    ⑨ CE QUI CLOCHE — Les réglages du signal sont listés sans leur valeur de fiche :
-      le registre ne les porte qu'en texte libre dans `indicateurs`. Le moment
+    ⑨ CE QUI CLOCHE — Sans ligne « signal.<nom> » au voisinage, le tableau dit encore « jouer ne sait pas faire varier le
+      signal » : c'est faux depuis le 25-12-2026, mais gardé mot pour mot, pour qu'un ancien tableau se refasse à
+      l'octet ; `main` affiche alors les réglages qui pourraient varier. Le moment
       d'achat et les filtres sont recopiés tels quels, en texte libre, tant que
       le contrat des fichiers ne leur donne pas de forme (A-546 ⑤ ⑥).
     ⑩ EFFET — Aucun.
@@ -456,7 +606,7 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
       [sort: non]
     """
     ident = fiche.get("id", "")
-    lignes, manques = [], []
+    lignes, manques = [], lignes_du_voisinage_sans_effet(fiche, voisinage)
     for p, unite in REGLAGES_DE_SORTIE:
         # UNE SEULE LECTURE DE LA VALEUR DE LA FICHE, MOTS COMPRIS (« sans stop », « aucune » : A-541, A-645, mission
         # VENTE du 11-11-2026) : `valeur_de_sortie`. Avant, l'horizon passait par `lire_horizon`, qui refuse « aucune ».
@@ -466,7 +616,16 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
             continue
         if p == "tp" and isinstance(v, str):
             # UNE VENTE SUR SIGNAL N'A PAS D'OBJECTIF (A-645, 25-12-2026) : la grille des objectifs ne la concerne pas, la
-            # seule valeur proposée est celle de la fiche. D'autres moyennes (MM3, MM10) s'ajoutent au tableau à la main.
+            # seule valeur proposée est celle de la fiche, SAUF si le voisinage liste d'autres ventes (temps 2, A-1656).
+            if VENTES_AU_VOISINAGE in voisinage:
+                try:
+                    ventes = valeurs_de_la_liste(p, voisinage[VENTES_AU_VOISINAGE].get("liste") or "", v)
+                except ValueError as e:
+                    manques.append(str(e))
+                    continue
+                lignes.append(nouvelle_ligne(ident, essai, horodatage, p, v, ";".join(ventes), "vente", "OUI",
+                                             voisinage[VENTES_AU_VOISINAGE].get("raison", "")))
+                continue
             lignes.append(nouvelle_ligne(ident, essai, horodatage, p, v, v, "vente", "OUI",
                                          "la vente de la fiche, seule : elle remplace l'objectif de gain, dont la grille "
                                          "commune ne s'applique pas (A-645 ; à valider par Jean-Luc)"))
@@ -505,8 +664,8 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
     # porte une ligne « quand_jouer » ; ses valeurs viennent de sa `liste`, telles qu'écrites, lues par le lecteur du
     # juge (MODULE_QUAND_JOUER, R-708) ; la valeur de la fiche (« toujours » si la fiche n'en dit rien) est toujours
     # comprise. Sans ligne au voisinage : rien ne change (aucune ligne, aucune colonne).
-    if "quand_jouer" in voisinage:
-        lignes_qj, manque_qj = ligne_quand_jouer(ident, essai, horodatage, fiche, voisinage["quand_jouer"])
+    if QUAND_JOUER_AU_VOISINAGE in voisinage:
+        lignes_qj, manque_qj = ligne_quand_jouer(ident, essai, horodatage, fiche, voisinage[QUAND_JOUER_AU_VOISINAGE])
         lignes.extend(lignes_qj)
         manques.extend(manque_qj)
     brut = fiche.get("univers") or ""
@@ -532,7 +691,12 @@ def preparer(fiche, voisinage, essai, horodatage, codes_connus):
                                      "mnemoniques", "OUI",
                                      "l'univers entier de la fiche, puis chacune de ses valeurs seule ; "
                                      "secteurs et groupes d'A-540 à ajouter quand ils existeront en fichier"))
-    for p, libelle in REGLAGES_DU_SIGNAL:
+    varie = any(p.startswith(PREFIXE_DU_SIGNAL) for p in voisinage)   # les réglages du signal (A-542, 25-12-2026)
+    if varie:
+        lignes_s, manques_s = lignes_du_signal(ident, essai, horodatage, fiche, voisinage)
+        lignes.extend(lignes_s)
+        manques.extend(manques_s)
+    for p, libelle in () if varie else REGLAGES_DU_SIGNAL:
         lignes.append(nouvelle_ligne(ident, essai, horodatage, p, "", "", "", "NON",
                                      "NON JOUABLE aujourd'hui : %s — jouer ne sait pas faire varier le signal (A-542)" % libelle))
     for p, libelle in REGLAGES_D_ACHAT:
@@ -737,7 +901,13 @@ def main(argv):
     print("ÉCRIT : %s" % sortie)
     for l in lignes:
         print("  %-9s fiche=%-28s essayer=%s" % (l["parametre"], " ".join(l["valeur_fiche"].split())[:28],
-                                                  l["valeurs_a_essayer"] or "— NON JOUABLE (%s)" % ("A-546" if l["parametre"] in dict(REGLAGES_D_ACHAT) else "A-542")))
+                                                  l["valeurs_a_essayer"] or (
+                                                      "— NON VARIÉ" if l["parametre"].startswith(PREFIXE_DU_SIGNAL) else
+                                                      "— NON JOUABLE (%s)" % ("A-546" if l["parametre"] in dict(REGLAGES_D_ACHAT) else "A-542"))))
+    nommes = {} if any(p.startswith(PREFIXE_DU_SIGNAL) for p in voisinage) else reglages_du_signal(fiche)[0]
+    if nommes:
+        print("RÉGLAGES DU SIGNAL GARDÉS, qui peuvent varier (une ligne « %s<nom> » au voisinage) : %s" % (
+            PREFIXE_DU_SIGNAL, " · ".join("%s %s" % x for x in nommes.items())))
     print("VERSIONS QUE DECLINER_LES_STRATEGIES FABRIQUERA : %d" % nombre_de_versions(lignes))
     print("À VALIDER PAR JEAN-LUC : remplir la colonne valide_par de chaque ligne jouable.")
     return 0
