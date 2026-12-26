@@ -50,8 +50,9 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
 ④ CONDITIONS D'ENTRÉE — Toutes les lignes portent la même stratégie (lettres,
   chiffres, point, tiret, tiret bas) et le même essai (E01 à E99). Chaque
   paramètre apparaît une fois et appartient à la liste connue. `tp`, `sl`,
-  `horizon` et `univers` sont présents et JOUABLES ; les réglages du signal sont
-  NON jouables tant qu'A-542 n'est pas faite ; le moment d'achat (`entree`) et
+  `horizon` et `univers` sont présents et JOUABLES ; les réglages du signal écrits en
+  dur (CMF, CCI) sont NON jouables ; ceux que la fiche nomme varient par des lignes
+  « signal.<nom> » (A-542, 25-12-2026 : `refus_du_signal`) ; le moment d'achat (`entree`) et
   les filtres (`filtres`), s'ils figurent au tableau, sont NON jouables tant
   qu'A-546 ⑤ ⑥ n'est pas faite, et portent exactement la valeur du registre. Une
   ligne NON ne porte aucune valeur à essayer. La colonne `jouable` vaut
@@ -108,6 +109,7 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
 import csv
 import glob
 import itertools
+import json
 import os
 import re
 import sys
@@ -123,6 +125,10 @@ OBLIGATOIRES = ("tp", "sl", "horizon", "univers")
 # sa ligne se décline comme avant (mêmes colonnes, mêmes numéros) ; s'il la porte, elle est JOUABLE, VALIDÉE comme les
 # autres, et croisée APRÈS les obligatoires (les numéros d'un tableau sans elle ne bougent pas).
 FACULTATIFS = ("quand_jouer",)
+# LES RÉGLAGES DU SIGNAL (A-542, « temps 2 » d'A-1656, 25-12-2026) : une ligne « signal.<nom> » par réglage. Croisés EN
+# DERNIER, ils s'écrivent dans UNE colonne, `reglages_signal`, le JSON complet que la version joue — la case même de la
+# fiche : ce qui lit une fiche lit une version. Sans ligne « signal.… » jouable, pas de colonne, mêmes numéros qu'avant.
+PREFIXE_DU_SIGNAL, COLONNE_DU_SIGNAL = PREPARER.PREFIXE_DU_SIGNAL, "reglages_signal"
 # Les réglages non jouables viennent de PREPARER, qui les écrit : une seule liste (R-708).
 DU_SIGNAL = tuple(p for p, _ in PREPARER.REGLAGES_DU_SIGNAL)
 D_ACHAT = tuple(p for p, _ in PREPARER.REGLAGES_D_ACHAT)
@@ -176,7 +182,9 @@ def normaliser(parametre, texte):
       est la liste TRIÉE des codes, pour que « ENGI,TTE » et « TTE,ENGI » soient le
       même ensemble ; le mot « composition du jour » (lot UNIVERS2, 02-12-2026),
       reconnu par le juge via `PREPARER.univers_composition_du_jour` : clé (mot,),
-      texte CONTRATS.UNIVERS_COMPOSITION_DU_JOUR ; mêlé à des codes : None.
+      texte CONTRATS.UNIVERS_COMPOSITION_DU_JOUR ; mêlé à des codes : None · « signal.<nom> » : par
+      `PREPARER.lire_valeur_du_signal`, texte en JSON · `reglages_signal` : le JSON entier, la clé est l'ensemble de ses
+      réglages lus (25-12-2026, A-542).
     ⑦ UNITÉ — Entrée en pourcents ; sortie en fraction pour tp et sl ; les deux mots restent des mots.
     ⑧ POURQUOI — Un doublon masqué par un espace ou un « .0 » fabriquait des
       versions identiques sous deux numéros (relevé à la relecture du 07-10-2026).
@@ -227,6 +235,16 @@ def normaliser(parametre, texte):
         if ens is None:
             return (MODULE_QUAND_JOUER.TOUJOURS,), MODULE_QUAND_JOUER.TOUJOURS
         return tuple(sorted(ens)), t.upper().replace(" ", "")
+    if parametre.startswith(PREFIXE_DU_SIGNAL):   # UN réglage du signal, au tableau (A-542, 25-12-2026)
+        x = PREPARER.lire_valeur_du_signal(t)
+        return None if x is None else (x[0], json.dumps(x[1], ensure_ascii=False))
+    if parametre == COLONNE_DU_SIGNAL:   # TOUS les réglages du signal, dans une version : la clé est leur ensemble
+        try:
+            d = json.loads(t)
+        except ValueError:
+            return None
+        return (tuple(sorted((k, PREPARER.lire_valeur_du_signal(json.dumps(v))[0]) for k, v in d.items())), t) if isinstance(
+            d, dict) else None
     return None
 
 
@@ -264,7 +282,7 @@ def verifier(lignes, fiche, codes_connus):
     if len(params) != len(set(params)):
         motifs.append("un paramètre apparaît deux fois")
     for p in params:
-        if p not in OBLIGATOIRES + FACULTATIFS + DU_SIGNAL + D_ACHAT:
+        if p not in OBLIGATOIRES + FACULTATIFS + DU_SIGNAL + D_ACHAT and not str(p).startswith(PREFIXE_DU_SIGNAL):
             motifs.append("paramètre inconnu : %r" % p)
     for l in lignes:
         p, j = l.get("parametre"), l.get("jouable")
@@ -294,7 +312,7 @@ def verifier(lignes, fiche, codes_connus):
             motifs.append("réglage obligatoire absent : %s" % p)
     for l in lignes:
         p = l.get("parametre")
-        if l.get("jouable") != "OUI" or p not in OBLIGATOIRES + FACULTATIFS:
+        if l.get("jouable") != "OUI" or p not in OBLIGATOIRES + FACULTATIFS and not str(p).startswith(PREFIXE_DU_SIGNAL):
             continue
         if not validation_valable(l):
             motifs.append("ligne « %s » non validée (colonne valide_par : « Jean-Luc le JJ-MM-AAAA », date réelle, pas avant la préparation)" % p)
@@ -329,8 +347,63 @@ def verifier(lignes, fiche, codes_connus):
                                   % ",".join(sorted(set(x[0]) - permis)))
     if fiche is None:
         motifs.append("la stratégie du tableau est absente du registre")
+    motifs.extend(refus_du_signal(lignes, fiche))
     # LES SŒURS « SANS DÉLAI » ET « TOUJOURS » DE CHAQUE COMBINAISON (lot M, E3-S2, A-1099, A-1220 ①)
     motifs.extend(soeurs_manquantes(lignes, fiche))
+    return motifs
+
+
+def refus_du_signal(lignes, fiche):
+    """Dit ce qui empêche de faire varier les réglages du signal d'un tableau.
+
+    ① RÔLE — Refuser AVANT de décliner un réglage que le signal n'a pas, ou une valeur que sa fonction refuserait en plein
+      jeu.
+    ② CONTEXTE D'APPEL — `verifier`, une fois.
+    ③ ENTRÉE — `lignes` : le tableau · `fiche` : la ligne du registre, ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des motifs, vide sans ligne « signal.<nom> ».
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les réglages de la fonction (`PREPARER.reglages_du_signal`) · ② un nom inconnu, ou un réglage de la
+      fonction absent du tableau : refus · ③ une ligne NON qui ne montre pas la valeur de la fiche : refus · ④ s'il n'y a
+      rien à redire, appeler la fonction sur zéro séance pour CHAQUE combinaison : une ValueError est un refus.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — ④ : un seuil de 200 s'accepterait ici et ferait tomber une tranche entière sur GitHub ; et « 50 séances
+      au-dessus » sans moyenne ne se voit que sur la combinaison, pas valeur par valeur.
+    ⑨ CE QUI CLOCHE — ④ n'est pas fait pour un signal qui lit les autres valeurs (`marche`), ni si la fonction refuse zéro
+      séance avec les réglages mêmes de la fiche : ses valeurs ne se contrôlent alors qu'au jeu.
+    ⑩ EFFET — Charge le juge et le module de signal.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    siennes = {l["parametre"][len(PREFIXE_DU_SIGNAL):]: l for l in lignes if str(l.get("parametre")).startswith(PREFIXE_DU_SIGNAL)}
+    if not siennes or fiche is None:
+        return []
+    try:
+        lus, signal = PREPARER.reglages_du_signal(fiche)
+    except ValueError as e:
+        return [str(e)]
+    motifs = ["le signal de la fiche n'a pas de réglage « %s » ; il a : %s" % (n, ", ".join(lus)) for n in siennes if n not in lus]
+    motifs += ["ligne « %s%s » absente : le tableau montre TOUS les réglages du signal, variés ou non" % (PREFIXE_DU_SIGNAL, n)
+               for n in lus if n not in siennes]
+    for n, l in siennes.items():
+        if n in lus and (normaliser(PREFIXE_DU_SIGNAL + n, l.get("valeur_fiche")) or (None,))[0] != valeur_au_registre(
+                PREFIXE_DU_SIGNAL + n, fiche):
+            motifs.append("ligne « %s%s » : valeur_fiche %r ne dit pas ce que dit le registre (%r)" % (
+                PREFIXE_DU_SIGNAL, n, l.get("valeur_fiche"), lus[n]))
+    listes = {n: [normaliser(PREFIXE_DU_SIGNAL + n, v) for v in (l.get("valeurs_a_essayer") or "").split(";") if v.strip()]
+              for n, l in siennes.items() if l.get("jouable") == "OUI"}
+    if motifs or any(None in x for x in listes.values()):   # une valeur illisible est déjà refusée par `verifier`
+        return motifs
+    try:
+        signal.fonction([], **lus)
+    except Exception:   # noqa: BLE001  voir ⑨ : cette fonction-là ne s'éprouve pas sur zéro séance
+        return motifs
+    for combinaison in itertools.product(*listes.values()):
+        essai = dict(lus, **{n: json.loads(x[1]) for n, x in zip(listes, combinaison)})
+        try:
+            signal.fonction([], **essai)
+        except (ValueError, TypeError) as e:
+            motifs.append("réglages du signal refusés par sa fonction, %s : %s" % (json.dumps(essai, ensure_ascii=False), e))
     return motifs
 
 
@@ -418,14 +491,15 @@ def versions_hors_de_la_declaration(versions, grille):
       absente ou une valeur illisible → chaque version refusée (on ne devine pas une grille) ; quand_jouer absent de la
       grille vaut « toujours » seul · ② univers : une liste → clés de `normaliser` ; un texte → seule la composition du
       jour, si le texte commence par ce mot · ③ pour chaque version : tp et sl ramenés en pourcents (fraction × 100,
-      six décimales), « quand jouer » absent → « toujours » ; chaque clé doit appartenir aux clés déclarées.
+      six décimales), « quand jouer » absent → « toujours » ; chaque clé doit appartenir aux clés déclarées · ④ les
+      réglages du signal, si la version les porte, par `signal_hors_de_la_declaration` (25-12-2026).
     ⑦ UNITÉ — Pourcents pour la comparaison de tp et sl ; séances pour horizon.
     ⑧ POURQUOI — Voir ⑧ de `JOUER_LES_VERSIONS.versions_non_declarees` (A-1199, A-541) ; les CLÉS de `normaliser`
       et non les textes : « 0.02 » et « 0.020 » sont la même valeur, « HAUSSE+BAISSE » et « BAISSE+HAUSSE » aussi.
     ⑨ CE QUI CLOCHE — ① L'univers déclaré en TEXTE (« puis chacune des 39 valeurs d'aujourd'hui seule ») ne se lit
       pas : seule la composition du jour y est reconnue ; une version à une valeur seule est refusée (sens prudent ;
       le tableau d'IND-001-RETEST E01 ne garde que la composition du jour, choix D-U4). ② Seuls les réglages que la
-      combinatoire porte sont comparés : les réglages du signal ne varient pas encore (A-542).
+      combinatoire porte sont comparés.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -463,9 +537,44 @@ def versions_hors_de_la_declaration(versions, grille):
             brut, lu = reglage_d_une_version(v, p)
             if lu is None or lu[0] not in cles[p]:
                 motifs.append("%s=%s hors de la grille déclarée" % (p, brut))
+        if COLONNE_DU_SIGNAL in v:
+            motifs.extend(signal_hors_de_la_declaration(v, versions, grille))
         if motifs:
             refus.append("%s — %s" % (v.get("id_version"), " ; ".join(motifs)))
     return refus
+
+
+def signal_hors_de_la_declaration(v, versions, grille):
+    """Dit quels réglages du signal d'une version ne sont pas dans la grille DÉCLARÉE.
+
+    ① RÔLE — Étendre le contrôle E1 aux réglages du signal (A-542, 25-12-2026).
+    ② CONTEXTE D'APPEL — `versions_hors_de_la_declaration`, pour une version qui porte `reglages_signal`.
+    ③ ENTRÉE — `v` : la version · `versions` : toutes celles de la combinatoire · `grille` : la grille déclarée, qui liste
+      chaque réglage du signal varié sous « signal.<nom> » : {"signal.seuil": [10, 5, 2, 1]}.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des motifs, vide si tout est déclaré.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① la version de la fiche sert de repère · ② un réglage égal à celui du repère et non listé est fixe :
+      accepté · ③ listé : sa valeur doit être dans la liste · ④ différent du repère et non listé : refus.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Un réglage du signal varié sans être déclaré est un essai caché (A-1199).
+    ⑨ CE QUI CLOCHE — Un réglage que la fiche ne nomme pas (gardé par défaut) est accepté sans relire sa valeur.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    repere = next((x for x in versions if (x.get("version_de_la_fiche") or "").strip()), None)
+    lus = [normaliser(COLONNE_DU_SIGNAL, x.get(COLONNE_DU_SIGNAL)) if x else None for x in (v, repere)]
+    if None in lus:
+        return ["%s illisible, ou aucune version identique à la fiche pour le comparer" % COLONNE_DU_SIGNAL]
+    sien, fiche = dict(lus[0][0]), dict(lus[1][0])
+    motifs = []
+    for nom in sorted(set(sien) | set(fiche)):
+        declare = grille.get(PREFIXE_DU_SIGNAL + nom)
+        permis = [x[0] for x in (PREPARER.lire_valeur_du_signal(json.dumps(d)) for d in declare) if x] if isinstance(declare, list) else None
+        if (permis is not None and nom in sien and sien[nom] not in permis) or (permis is None and sien.get(nom) != fiche.get(nom)):
+            motifs.append("%s%s=%s hors de la grille déclarée" % (PREFIXE_DU_SIGNAL, nom, sien[nom][1] if nom in sien else "(absent)"))
+    return motifs
 
 
 def reglage_d_une_version(v, p):
@@ -571,6 +680,13 @@ def valeur_au_registre(parametre, fiche):
         import MODULE_QUAND_JOUER
         x = normaliser("quand_jouer", (fiche.get("quand_jouer") or "").strip() or MODULE_QUAND_JOUER.TOUJOURS)
         return None if x is None else x[0]
+    if parametre.startswith(PREFIXE_DU_SIGNAL):   # la valeur que la fiche nomme, ou celle par défaut de la fonction (A-542)
+        try:
+            lus = PREPARER.reglages_du_signal(fiche)[0]
+        except ValueError:
+            return None
+        nom = parametre[len(PREFIXE_DU_SIGNAL):]
+        return PREPARER.lire_valeur_du_signal(json.dumps(lus[nom], ensure_ascii=False))[0] if nom in lus else None
     return None
 
 
@@ -578,12 +694,13 @@ def croises_du_tableau(par):
     """Rend les réglages que le tableau fait varier, dans l'ordre du croisement.
 
     ① RÔLE — Dire, à UN SEUL endroit, quels réglages sont croisés : les obligatoires, puis les facultatifs présents.
-    ② CONTEXTE D'APPEL — `decliner` ; `main` (le bilan affiché).
+    ② CONTEXTE D'APPEL — `decliner` ; `main` (le bilan affiché) ; `TRIER_LES_VARIANTES.essais_de_l_idee_non_rejoues`.
     ③ ENTRÉE — `par` : {parametre : ligne du tableau}.
     ④ CONDITIONS D'ENTRÉE — Le tableau a passé `verifier`.
     ⑤ SORTIE — UNE valeur : un tuple de noms de réglages.
       [rend: 1]
-    ⑥ TRAITEMENT — OBLIGATOIRES, puis chaque FACULTATIFS dont la ligne existe et est jouable.
+    ⑥ TRAITEMENT — OBLIGATOIRES, puis chaque FACULTATIFS, puis chaque « signal.<nom> » (ordre du tableau), dont la ligne
+      existe et est jouable.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un tableau sans « quand jouer » doit rendre les mêmes colonnes et les mêmes numéros qu'avant.
     ⑨ CE QUI CLOCHE — —
@@ -591,15 +708,42 @@ def croises_du_tableau(par):
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
     """
-    return OBLIGATOIRES + tuple(p for p in FACULTATIFS if p in par and par[p].get("jouable") == "OUI")
+    return OBLIGATOIRES + tuple(p for p in FACULTATIFS + tuple(q for q in par if str(q).startswith(PREFIXE_DU_SIGNAL))
+                                if p in par and par[p].get("jouable") == "OUI")
 
 
-def decliner(lignes):
+def texte_du_signal(fiche, choisis):
+    """Rend le texte `reglages_signal` d'une version : celui de la fiche, avec les réglages choisis.
+
+    ① RÔLE — Écrire à un seul endroit la case du signal d'une version.
+    ② CONTEXTE D'APPEL — `decliner`, une fois par version, quand un réglage du signal varie.
+    ③ ENTRÉE — `fiche` : la ligne du registre · `choisis` : {nom : (clé, texte JSON)} rendus par `normaliser`.
+    ④ CONDITIONS D'ENTRÉE — Le tableau a passé `verifier`.
+    ⑤ SORTIE — UNE valeur : le JSON. Tous les choix égaux à la fiche → son texte même, à l'octet.
+      [rend: 1]
+    ⑥ TRAITEMENT — Une valeur égale à celle de la fiche garde l'écriture de la fiche ; un réglage que la fiche ne nomme pas
+      et dont la valeur choisie est celle par défaut reste non nommé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — L'empreinte des réglages lit ce texte : « 5 » et « 5.0 », ou « achat » absent et « passage », joueraient
+      la même chose sous deux empreintes, et la version identique à la fiche ne serait plus reconnue.
+    ⑨ CE QUI CLOCHE — Deux FICHES qui diffèrent seulement par un défaut nommé ou tu gardent deux empreintes (déjà vrai avant).
+    ⑩ EFFET — Celui de `PREPARER.reglages_du_signal`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import JUGE_DES_STRATEGIES as _J   # la seule lecture des colonnes du signal d'une fiche (A-542, R-708)
+    texte = _J.declaration_du_signal(fiche)[2]
+    changes = {n: json.loads(x[1]) for n, x in choisis.items() if x[0] != valeur_au_registre(PREFIXE_DU_SIGNAL + n, fiche)}
+    return json.dumps(dict(_J.reglages_du_texte(texte), **changes), ensure_ascii=False) if changes else texte
+
+
+def decliner(lignes, fiche_du_registre=None):
     """Croise les valeurs des réglages en versions figées.
 
     ① RÔLE — Le cœur du programme : toutes les combinaisons, chacune numérotée.
     ② CONTEXTE D'APPEL — `main`, une fois, après `verifier` ; les épreuves aussi.
-    ③ ENTRÉE — `lignes` : un tableau qui a passé `verifier`.
+    ③ ENTRÉE — `lignes` : un tableau qui a passé `verifier` · `fiche_du_registre` : la ligne du registre, EXIGÉE quand un
+      réglage du signal varie (25-12-2026, A-542) : la colonne `reglages_signal` se bâtit sur la sienne.
     ④ CONDITIONS D'ENTRÉE — `verifier(lignes)` est vide.
     ⑤ SORTIE — DEUX valeurs : la liste des colonnes, et la liste des versions
       (identifiant, stratégie, essai, tp, sl, horizon, univers, nombre de versions
@@ -607,7 +751,8 @@ def decliner(lignes):
       [rend: 2]
     ⑥ TRAITEMENT — ① prendre tp, sl, horizon, univers dans cet ordre fixe ·
       ② produit cartésien des valeurs normalisées · ③ numéroter sur quatre
-      chiffres, davantage si besoin · ④ marquer la version de la fiche.
+      chiffres, davantage si besoin · ④ marquer la version de la fiche · ⑤ les réglages du signal croisés s'écrivent
+      ensemble, dans la colonne `reglages_signal` (`texte_du_signal`).
     ⑦ UNITÉ — Voir ⑦ de l'en-tête.
     ⑧ POURQUOI — L'ordre fixe des réglages et l'ordre des valeurs du tableau font
       que le même tableau donne toujours les mêmes identifiants.
@@ -621,6 +766,9 @@ def decliner(lignes):
     par = {l["parametre"]: l for l in lignes}
     strat, essai = lignes[0]["strategie"], lignes[0]["essai"]
     croises = croises_du_tableau(par)
+    du_signal = [p for p in croises if p.startswith(PREFIXE_DU_SIGNAL)]
+    if du_signal and fiche_du_registre is None:
+        raise ValueError("un réglage du signal varie : la fiche du registre est exigée pour écrire la colonne %s" % COLONNE_DU_SIGNAL)
     listes, fiche = [], []
     for p in croises:
         vals = [normaliser(p, v) for v in par[p]["valeurs_a_essayer"].split(";") if v.strip()]
@@ -630,11 +778,15 @@ def decliner(lignes):
     for v in listes:
         total *= len(v)
     largeur = max(4, len(str(total)))
-    colonnes = ["id_version", "strategie", "essai"] + list(croises) + ["versions_dans_l_essai", "version_de_la_fiche"]
+    colonnes = ["id_version", "strategie", "essai"] + [p for p in croises if p not in du_signal] + (
+        [COLONNE_DU_SIGNAL] if du_signal else []) + ["versions_dans_l_essai", "version_de_la_fiche"]
     versions = []
     for i, combo in enumerate(itertools.product(*listes), start=1):
         v = {"id_version": "%s-%s-%0*d" % (strat, essai, largeur, i), "strategie": strat, "essai": essai}
-        v.update({p: x[1] for p, x in zip(croises, combo)})
+        v.update({p: x[1] for p, x in zip(croises, combo) if p not in du_signal})
+        if du_signal:
+            v[COLONNE_DU_SIGNAL] = texte_du_signal(fiche_du_registre, {
+                p[len(PREFIXE_DU_SIGNAL):]: x for p, x in zip(croises, combo) if p in du_signal})
         v["versions_dans_l_essai"] = str(total)
         v["version_de_la_fiche"] = "OUI" if [x[0] for x in combo] == fiche else ""
         versions.append(v)
@@ -686,7 +838,7 @@ def main(argv):
         for m in motifs:
             print("  · " + m)
         return 1
-    colonnes, versions = decliner(lignes)
+    colonnes, versions = decliner(lignes, fiche)
     sortie = os.path.join(dossier, "COMBINATOIRE_%s_%s.csv" % (lignes[0]["strategie"], lignes[0]["essai"]))
     os.makedirs(dossier, exist_ok=True)
     try:
@@ -706,7 +858,7 @@ def main(argv):
         return 1
     print("ÉCRIT : %s" % sortie)
     print("VERSIONS : %d · réglages croisés : %s" % (len(relu), ", ".join(
-        p for p in OBLIGATOIRES + FACULTATIFS if relu and p in relu[0])))
+        croises_du_tableau({l["parametre"]: l for l in lignes}))))
     print("VERSION IDENTIQUE À LA FICHE : %s" % fiche[0])
     return 0
 

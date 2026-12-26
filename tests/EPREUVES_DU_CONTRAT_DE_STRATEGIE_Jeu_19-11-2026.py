@@ -90,7 +90,10 @@ COMPLETES = ["IND-001-RETEST", "C5E10-QA-V1", "C5E10-OBS-V1", "C5-EI-PARAMS",   
              "CONNORS-RSI2-SOUS5",   # ajoutée le 24-12-2026 : fiche C-103 (RSI 2 jours de Connors), même cas
              "RETOUR-MOYENNE-200",   # ajoutée le 24-12-2026 : fiche C-288 (retour au-dessus de la moyenne 200 jours), même cas
              "PEU-LIQUIDES-60",   # ajoutée le 24-12-2026 : fiche C-282 (les moins faciles à revendre), même cas
-             "CONNORS-RSI2-LIVRE"]   # ajoutée le 25-12-2026 : fiche C-308 (achat et vente du livre de Connors), même cas
+             "CONNORS-RSI2-LIVRE",   # ajoutée le 25-12-2026 : fiche C-308 (achat et vente du livre de Connors), même cas
+             # ajoutées le 26-12-2026 : le lot 1 du livre de Connors (C-104, C-107, C-110, C-327, C-328), même cas
+             "CONNORS-RSI-CUMULE-LIVRE", "CONNORS-DOUBLE-7-LIVRE", "CONNORS-PLUS-BAS-10-LIVRE",
+             "CONNORS-PLUS-BAS-10-MM200-LIVRE", "CONNORS-RSI3-CUMULE-LIVRE"]
 CASES_C5_EI_RETEST = {"univers", "tp", "sl", "horizon", "periode", "module_signal", "fonction_signal", "entree",
                       "donnees_demandees"}   # cas connu du 14-11-2026 : neuf cases
 JOUER = "programmes/JOUER_LES_VERSIONS.py"

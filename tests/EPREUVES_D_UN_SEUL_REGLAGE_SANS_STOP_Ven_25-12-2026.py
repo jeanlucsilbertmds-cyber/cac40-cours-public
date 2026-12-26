@@ -174,6 +174,7 @@ def passage(racine, gagnant, sabotage=None):
         ch = os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI))
         L = charger("lanceur_" + os.path.basename(d), os.path.join(ICI, "EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py"))
         clone = L.carnet_d_epreuve(os.path.join(d, "banc"))
+        L.poser_la_fiche_de_l_idee(copie, SID)      # stratégie inventée : le lanceur exige sa fiche (26-12-2026)
         shutil.copyfile(os.path.join(copie, *COMPO.REGISTRE.split("/")), os.path.join(clone, *COMPO.REGISTRE.split("/")))
         carnet = lambda *a: py("TENIR_LE_CARNET_DES_RESULTATS.py", clone, *a)
         tableau = lambda: lire(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI)))[0]

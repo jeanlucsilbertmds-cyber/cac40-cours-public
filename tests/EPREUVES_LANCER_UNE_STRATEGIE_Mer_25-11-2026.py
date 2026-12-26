@@ -273,6 +273,45 @@ def signal(cours):
 '''
 
 
+def ecrire_dans_la_copie(dossier, rel, texte):
+    """Écrit un fichier d'une racine jetable, sans jamais suivre un lien vers le vrai dépôt. [rend: rien]
+
+    ① RÔLE — Une épreuve ne doit pas pouvoir écrire dans le vrai dépôt. ② CONTEXTE D'APPEL — `poser_la_fiche_de_l_idee`.
+    ③ ENTRÉE — `dossier` : la racine jetable ; `rel` : le chemin sous elle ; `texte`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — aucune valeur. ⑥ TRAITEMENT — ① refuser un dossier qui, liens suivis, sort de la racine · ② si le fichier est
+      un lien, retirer le LIEN, pas ce qu'il vise · ③ écrire. ⑦ UNITÉ — —
+    ⑧ POURQUOI — le 26-12-2026 à 18h29, l'épreuve « un seul réglage », dont donnees/ est fait de liens, a remplacé le vrai
+      catalogue des idées, 326 lignes, par une ligne factice. ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — écrit sous `dossier`. ⑪ TERMINAISON — rend la main, ou lève ValueError. [sort: non]
+    """
+    chemin = os.path.join(dossier, *rel.split("/"))
+    if not (os.path.realpath(os.path.dirname(chemin)) + os.sep).startswith(os.path.realpath(dossier) + os.sep):
+        raise ValueError("%s mène hors de la racine jetable : rien n'est écrit" % rel)
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    if os.path.islink(chemin):
+        os.remove(chemin)
+    with open(chemin, "w", encoding="utf-8") as fh:
+        fh.write(texte)
+
+
+def poser_la_fiche_de_l_idee(dossier, strategie):
+    """Écrit sous `dossier` un catalogue d'une idée factice, C-01, reliée à `strategie`, et sa fiche complète. [rend: rien]
+
+    ① RÔLE — Une stratégie factice est « nouvelle » : le lanceur exige la fiche de son idée (Jean-Luc, 26-12-2026).
+    ② CONTEXTE D'APPEL — `fabriquer` ; tests/EPREUVES_D_UN_SEUL_REGLAGE_SANS_STOP_Ven_25-12-2026.py.
+    ③ ENTRÉE — `dossier` : une racine jetable, avec donnees/ ; `strategie`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — aucune valeur. ⑥ TRAITEMENT — deux fichiers, aux colonnes et aux titres du contrat. ⑦ UNITÉ — —
+    ⑧ POURQUOI — le refus lui-même est éprouvé par tests/EPREUVES_DES_FICHES_DES_IDEES_Sam_26-12-2026.py.
+    ⑨ CE QUI CLOCHE — remplace le catalogue de la racine jetable. ⑩ EFFET — écrit sous `dossier`, jamais ailleurs.
+    ⑪ TERMINAISON — rend la main. [sort: non]
+    """
+    K = _contrat_du_registre
+    ecrire_dans_la_copie(dossier, K.CATALOGUE_DES_IDEES,
+                         ";".join(K.CATALOGUE_DES_IDEES_COLONNES) + "\nC-01" + ";factice" * 8 + ";FICHE:%s\n" % strategie)
+    ecrire_dans_la_copie(dossier, K.DOSSIER_DES_FICHES_DES_IDEES + "/C-01.md", "# C-01 · factice\n" + "".join(
+        "\n## %d · %s\n\nnon dit\n" % x for x in enumerate(K.RUBRIQUES_D_UNE_FICHE, 1)))
+
+
 def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
     """Fabrique une racine factice ; rend son chemin. [rend: 1]
 
@@ -303,6 +342,7 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
         fh.write("id,tp,sl,horizon,univers,etat_vie,statut,origine,module_signal\n")
         fh.write("C5E10-QA-V1,4,2,10,CAC40,LABO,fiche factice,,programmes/MODULE_FAUX_C5.py\n")
         fh.write("%s,4,2,10,CAC40,LABO,fiche factice de l'épreuve,,%s\n" % (SID, module))
+    poser_la_fiche_de_l_idee(dossier, SID)
     mention = "Jean-Luc le 25-11-2026" if valide else "à valider"
     with open(os.path.join(dossier, "donnees", "combinatoires",
                            "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI)), "w", encoding="utf-8") as fh:
