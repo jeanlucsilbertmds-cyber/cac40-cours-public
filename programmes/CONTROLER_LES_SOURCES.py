@@ -3,11 +3,11 @@
 """CONTROLER_LES_SOURCES — dire chaque soir si une source ou une idée est en train de se perdre (règle R-779, A-1664).
 
 ① RÔLE — Contrôler la liste des sources, echanges/REFERENTIEL_DES_SOURCES.csv : bien formée, tenue à jour, et chaque idée
-  notée finit au catalogue. C'est le « filet 3 » de R-779 : la consigne donnée à Claude (filet 1) et le rattrapage du jour
+  notée finit au catalogue ; depuis le 26-12-2026, aussi les fiches des idées (huit rubriques, aucune vide). C'est le « filet 3 » de R-779 : la consigne donnée à Claude (filet 1) et le rattrapage du jour
   (filet 2) reposent sur son attention ; un programme, lui, n'oublie pas.
 ② CONTEXTE D'APPEL — `programmes/audit_ecosysteme.py` (le radar du soir), maillon 10octies ; à la main :
   `python3 programmes/CONTROLER_LES_SOURCES.py <racine>`.
-③ ENTRÉE — La racine du dépôt. Lit la liste des sources et le catalogue des idées ; leurs noms, leurs colonnes et les
+③ ENTRÉE — La racine du dépôt. Lit la liste des sources, le catalogue des idées et leurs fiches ; leurs noms, leurs colonnes et les
   états permis viennent de `CONTRATS_DES_FICHIERS` (R-708 : une chose écrite deux fois diverge toujours).
 ④ CONDITIONS D'ENTRÉE — Les deux fichiers existent et portent la ligne de colonnes de leur contrat.
 ⑤ SORTIE — UNE valeur, le code de sortie : 0 rien à dire · 1 au moins un défaut ou un oubli · 2 contrôle impossible (R-734).
@@ -31,6 +31,7 @@ import unicodedata
 from zoneinfo import ZoneInfo
 
 import CONTRATS_DES_FICHIERS as C
+import TENIR_LES_FICHES_DES_IDEES as FICHES
 
 # LES DÉLAIS, en jours. Choix du Chat du 25-12-2026, non décidés par Jean-Luc ; à revoir au rendez-vous du 25-01-2027.
 RATTRAPAGE_MAX = 3      # le rattrapage se fait à la première conversation du jour ; 3 laisse passer un week-end sans conversation
@@ -154,14 +155,14 @@ def controler(racine, aujourd_hui=None):
       six, famille hors des dix · ④ fichier de la case « contenu » absent. OUBLIS : ⑤ date de rappel (`a_revoir`) passée · ⑥ idée notée « IDÉE À
       VERSER », dans n'importe quelle case, avec ou sans accents, depuis plus de IDEE_MAX jours, ou sans date lisible · ⑦ idée entrée au catalogue après
       DERNIER_JOUR_SANS_NUMERO sans numéro de source connu · ⑧ rattrapage trop ancien, absent ou daté du futur · ⑨ de même
-      pour la revue.
+      pour la revue · ⑩ fiche d'idée mal nommée ou incomplète, par TENIR_LES_FICHES_DES_IDEES.controler.
     ⑦ UNITÉ — Des phrases, une par constat.
     ⑧ POURQUOI — Deux listes : une liste abîmée se répare au clavier, un oubli demande un travail. ⑨ existe parce que, le
       25-12-2026, une seule des 83 sources portait une date de rappel : sans revue, les autres dormiraient sans bruit.
     ⑨ CE QUI CLOCHE — Une source écartée n'est plus rappelée (⑤). Une case « contenu » qui commence par « branche » n'est pas
       vérifiée : le radar n'a pas les autres branches. La dernière ligne supprimée ne se voit pas : aucun trou. Un rappel
       écrit « 01/10/2026 » ou au milieu d'une phrase, et une idée datée du futur, ne se voient pas non plus (BACKLOG A-1665 ⑦). Un rappel sans date (« choix de Jean-Luc ») n'est vu que par la revue.
-    ⑩ EFFET — Lit deux fichiers.
+    ⑩ EFFET — Lit deux fichiers, et les fiches des idées.
     ⑪ TERMINAISON — Rend la main, ou lève l'erreur de `lire_un_tableau`.
       [sort: non]
     """
@@ -218,6 +219,7 @@ def controler(racine, aujourd_hui=None):
             oublis.append("« %s » est daté du futur : %s" % (titre, fait.strftime("%d-%m-%Y")))
         elif (jour - fait).days > limite:
             oublis.append("« %s » date du %s, plus de %d jours" % (titre, fait.strftime("%d-%m-%Y"), limite))
+    oublis += FICHES.controler(racine, {x[rang["numero"]] for x in idees if len(x) == len(rang)})
     return defauts, oublis
 
 

@@ -2740,7 +2740,8 @@ ETATS_DES_SOURCES = ("À EXAMINER", "À ACHETER", "EN ATTENTE", "SUIVIE", "EXPLO
 # entre valeurs, signal sur tout le marché) ; état (au catalogue, non testable, en fiche, jugée, réfutée, en vie) »).
 # Une ligne par idée C-nn. Il remplace le TEXTE de l'ÉTUDE 10 comme lieu du catalogue ; l'ÉTUDE 10 reste intacte.
 # ÉCRIT par programmes/TENIR_LE_CATALOGUE_DES_IDEES.py seulement (ajout en fin de fichier, jamais de réécriture d'une
-# ligne ; deux exceptions : `reclasser`, qui change la seule case `categorie` d'une ligne et garde l'ancienne dans ses
+# ligne ; trois exceptions : `relier`, qui ajoute à une idée la référence « FICHE:<id> » de sa stratégie (26-12-2026) ;
+# `reclasser`, qui change la seule case `categorie` d'une ligne et garde l'ancienne dans ses
 # références, « RECLASSEMENT:<date> — avant : <ancienne> — <raison> » ; et, le 23-12-2026, la colonne `categorie` ajoutée aux 179 lignes d'alors par
 # etudes/CATALOGUE_DES_IDEES_L8_Dim_20-12-2026/VERSER_LES_CATEGORIES_ET_LES_IDEES.py, avec, sur ces lignes, 37 cases
 # `references` et 2 cases `donnees` changées ; puis 8 catégories et 2 références changées sans trace, avant que `reclasser`
@@ -2798,6 +2799,40 @@ CATEGORIES_DU_CATALOGUE = {
 CATEGORIE_INCONNUE = "logique inconnue"
 CATEGORIE_REPETITION = "répétition de"
 CATEGORIE_HORS_SUJET = "hors sujet"
+# LA FICHE D'UNE IDÉE, UN SEUL FORMAT (décision de Jean-Luc du 26-12-2026 à 18h02 et 18h05, « 1 » deux fois). POURQUOI : chaque
+# conversation écrivait ses fiches à sa façon ; on ne pouvait ni les comparer, ni les comprendre six mois après. NOTER une idée
+# reste une ligne avec sa source, jamais bloquée ; la TESTER exige sa fiche, huit rubriques, aucune vide (« non dit » si la source
+# ne le dit pas). La fiche d'une idée refusée est la même : la raison du refus va dans la rubrique 8 (BACKLOG A-1660).
+# Un fichier par idée, <numéro du catalogue>.md. Dans echanges/ et non dans donnees/ : toute conversation peut l'écrire sur la
+# version officielle sans faire refuser une installation en cours. LES TITRES VIVENT ICI, ET NULLE PART AILLEURS (R-708) ; lus
+# par programmes/TENIR_LES_FICHES_DES_IDEES.py.
+DOSSIER_DES_FICHES_DES_IDEES = "echanges/fiches_des_idees"
+RUBRIQUES_D_UNE_FICHE = (
+    "L'idée, et pourquoi elle marcherait",
+    "Quand acheter",
+    "Quand vendre",
+    "D'où elle vient, et ce qu'on a vraiment lu",
+    "Ce que l'auteur a mesuré",
+    "Ce qui joue contre",
+    "Chez nous : données, nombre d'occasions, idées voisines",
+    "Décision : laquelle, quand, pourquoi, et ce qui la ferait changer",
+)
+A_REMPLIR = "À REMPLIR"        # le mot du modèle : une ligne qui commence ainsi compte comme vide
+# LES STRATÉGIES D'AVANT LA FICHE : les identifiants du registre des stratégies le 26-12-2026, jour de la décision. Elles se
+# testent sans fiche ; toute autre en exige une. POURQUOI UNE LISTE FIGÉE : la plupart des lignes du registre n'ont pas de date
+# d'inscription, donc « nouvelle » ne se lit pas sur la ligne. Une oubliée ici serait refusée, jamais acceptée en silence.
+# N'Y RIEN AJOUTER sans décision de Jean-Luc.
+STRATEGIES_D_AVANT_LA_FICHE = frozenset("""
+    C1-001 C1-001-RETEST C1-002 C1-002-RETEST C1-003 C1-003-RETEST C1-004 C1-004-RETEST C1-005 C1-005-RETEST
+    C1-006 C1-006-RETEST C1-007 C1-007-RETEST C2-001 C2-GAP-CONSENSUS C3-001 C3-001-RETEST C4-001 C4-001-RETEST
+    C4-002 C4-002-RETEST C4-BOLL C4-BOLL-RETEST C4-MFI C4-MFI-RETEST C4-RAV C4-RAV-ELARGI C4-RAV-RETEST C5-EI
+    C5-EI-PARAMS C5-EI-RETEST C5-TRIPLE C5-TRIPLE-RETEST C5-VOL C5-VOL-RETEST C5E10-A4-OOS C5E10-OBS-V1
+    C5E10-QA-V1 C5E10-SELECTION C5E10-TP5-SL5 CONNORS-RSI2-LIVRE CONNORS-RSI2-SOUS5 EXCL-BQ EXCL-BQ-RETEST
+    EXCL-INDIV EXCL-INDIV-RETEST FORCE-REL-252 IND-001 IND-001-RETEST IND-002 IND-002-RETEST IND-003
+    IND-003-RETEST IND-004 IND-004-RETEST IND-005 IND-005-RETEST IND-006 IND-006-RETEST IND-007 IND-007-RETEST
+    IND-008 IND-008-RETEST IND-009 IND-009-RETEST IND-010 IND-010-RETEST MA200-S1 MA200-S2 MA200-S3
+    PEU-LIQUIDES-60 RETOUR-MOYENNE-200
+""".split())
 # CE QU'UN ESSAI PASSÉ A DONNÉ (référence « ESSAI:<mot> — <où c'est écrit> ») : mot → (l'étape affichée, sa précision, la
 # note si une fiche existe). POURQUOI : l'étape se déduit de la fiche et du juge ; une idée essayée par une étude, sans
 # fiche, y paraîtrait neuve. « Idée » est réservé à ce qui n'a jamais été essayé (retouche demandée le 23-12-2026 :
@@ -3253,8 +3288,8 @@ CONTRAT_DE_STRATEGIE = (
                  "MODULE_POSITIONS:cout_d_un_ordre (barème des verdicts)"},
     {"case": "tp", "type": "pourcent écrit, ou une vente sur signal « clôture > MM5 »",
      "admis": "fraction finie > 0, sans signe moins, au-dessus des frais (A8) ; AUCUNE borne haute (A-1149, A-1150) ; ou "
-              "« clôture > MMn », n ≥ 2 (vente après la première clôture au-dessus de la moyenne des n dernières, "
-              "COMMUN:lire_vente_sur_signal, A-645), admise au laboratoire, refusée au soir",
+              "« clôture > MMn » ou « clôture = plus haut de n », n ≥ 2, ou « RSI2 > s », s de 1 à 99 (vente après la "
+              "première clôture qui donne le signal, COMMUN:lire_vente_sur_signal, A-645), admise au laboratoire, refusée au soir",
      "source": "JUGE_DES_STRATEGIES:seuil_de_la_fiche ; A-547, A-548 ; A-1150",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (seuil_de_la_fiche_ou_aucun)"},
     {"case": "sl", "type": "pourcent écrit, ou « sans stop »",

@@ -17,7 +17,7 @@
 ⑤ SORTIE — UNE valeur, le code de sortie : sans option, 0 si toutes les épreuves passent, 1 sinon ; avec --saboter, 0
   si CHAQUE sabotage fait rougir au moins une épreuve et que la version saine est verte, 1 sinon ; 2 si la copie n'a
   pas pu se faire (R-734).
-⑥ TRAITEMENT — ① copier · ② jouer les épreuves E1 à E19 · ③ avec --saboter : pour chaque sabotage, remplacer une
+⑥ TRAITEMENT — ① copier · ② jouer les épreuves E1 à E20 · ③ avec --saboter : pour chaque sabotage, remplacer une
   fonction du module chargé, rejouer, exiger un rouge, rétablir.
 ⑦ UNITÉ — Des épreuves.
 ⑧ POURQUOI — R-731, R-732 (au moins un cas tiré d'une VRAIE ligne : C-01, C-61, C-119 du catalogue réel), R-734.
@@ -59,6 +59,13 @@ def copier(racine):
     return d
 
 
+# DEUX LIGNES FIGÉES le 26-12-2026 (copies de C-114 et C-119, numéros hors du catalogue) : les vraies changent le jour où l'idée
+# reçoit sa stratégie, et rougiraient des livraisons sans rapport.
+FIGEES = """C-90001;ligne figée, une reprise de moyenne;Acheter une action le jour où sa clôture repasse au-dessus de la moyenne de ses 20 dernières clôtures.;Tournant;épreuve;2026-10-22;cours journaliers d'une valeur;ouverture du lendemain;signal par valeur;TEXTE:épreuve, ligne figée 1
+C-90002;ligne figée, une cassure en séance;Acheter une action quand une bougie de 5 minutes clôture au-dessus du plus haut des 15 premières minutes.;Élan;épreuve;2026-10-22;cours intraday;pendant la séance;signal par valeur;TEXTE:épreuve, ligne figée 2
+"""
+
+
 def lancer(T, argv):
     """Lance T.main(argv) en capturant l'écran ; rend (code, texte). (rend: 2 ; sort: non)"""
     tampon = io.StringIO()
@@ -68,7 +75,7 @@ def lancer(T, argv):
 
 
 def epreuves(T, C, copie):
-    """Joue E1 à E19 sur la copie (remise à neuf avant chaque épreuve qui écrit). Rend [(nom, vrai/faux, détail)].
+    """Joue E1 à E20 sur la copie (remise à neuf avant chaque épreuve qui écrit). Rend [(nom, vrai/faux, détail)].
     (rend: 1 ; sort: non)"""
     res = []
     cat = T.chemin_du_catalogue(copie)
@@ -82,10 +89,13 @@ def epreuves(T, C, copie):
     fiches = C.fiches_du_registre(os.path.join(copie, C.REGISTRE_DES_STRATEGIES))
     table = T.table_des_stations_de_r513(copie)
     defauts, signaux, st = T.controler_le_catalogue(lignes, fiches, table, None)
-    # E1 — VRAIES LIGNES (R-732) : C-01 (fiche QA) en vie ; C-119 (cours intraday) non testable ; C-114 au catalogue.
-    ok = st.get("C-01") == T.EN_VIE and st.get("C-119") == T.NON_TESTABLE and st.get("C-114") == T.AU_CATALOGUE
-    res.append(("E1 stations des vraies lignes C-01 / C-119 / C-114", ok,
-                "%s / %s / %s" % (st.get("C-01"), st.get("C-119"), st.get("C-114"))))
+    # E1 — C-01, vraie ligne (R-732 ; fiche QA) en vie ; deux lignes figées : sans fiche, au catalogue ; intraday, non testable.
+    remettre(origine + FIGEES)
+    figees = T.controler_le_catalogue(T.lire_le_catalogue(cat)[0], fiches, table, None)[2]
+    remettre()
+    ok = st.get("C-01") == T.EN_VIE and figees.get("C-90002") == T.NON_TESTABLE and figees.get("C-90001") == T.AU_CATALOGUE
+    res.append(("E1 stations de C-01 et de deux lignes figées", ok,
+                "%s / %s / %s" % (st.get("C-01"), figees.get("C-90002"), figees.get("C-90001"))))
     # E2 — SAUT DE STATION VU sur une vraie ligne : C-61 (fiche C2-001, moment « pendant la séance ») ; il est connu, donc
     # signalé, jamais tu.
     ok = any(s.startswith("SAUT CONNU : C-61 ") and "non jouable" in s for s in signaux)
@@ -254,6 +264,31 @@ def epreuves(T, C, copie):
     vus = re.findall(r"DÉFAUT : FICHE SANS IDÉE : (\S+)", sortie)
     res.append(("E19 fiche du registre sans idée : défaut nommé", code == 1 and vus == ["FORCE-REL-252"],
                 "code %s, %s" % (code, vus)))
+    # E20 — RELIER une stratégie neuve à une idée déjà là (Jean-Luc, 26-12-2026) : une seule ligne change, une seule référence de
+    # plus ; idée absente, stratégie absente du registre ou déjà reliée, idée non jouable (pendant la séance) : refus. Lignes figées.
+    registre = os.path.join(copie, REGISTRE_DES_STRATEGIES)
+    avant_registre = open(registre, encoding="utf-8").read()
+    derniere = avant_registre.rstrip("\n").rsplit("\n", 1)[1]
+    with open(registre, "a", encoding="utf-8") as fh:
+        fh.write("ESSAI-NEUF," + derniere.split(",", 1)[1] + "\n")
+    base = origine + FIGEES
+    def relier(*arg, depart=base):
+        remettre(depart)
+        code, sortie = lancer(T, [copie, "relier"] + list(arg) + ["--sans-registre-des-essais"])
+        return code, sortie, open(cat, encoding="utf-8").read()
+    _c, sortie, apres = relier("C-90001", "ESSAI-NEUF")
+    reliee = apres
+    changees = [(x, y) for x, y in zip(base.split("\n"), apres.split("\n")) if x != y]
+    ok = len(changees) == 1 and changees[0][1] == changees[0][0] + " | FICHE:ESSAI-NEUF" and "DÉFAUT" not in sortie
+    refuses = []
+    for arg, depart in ((("C-9999", "ESSAI-NEUF"), base), (("C-90001", "PAS-AU-REGISTRE"), base),
+                        (("C-90001", "ESSAI-NEUF"), reliee), (("C-90002", "ESSAI-NEUF"), base)):
+        code, _s, apres = relier(*arg, depart=depart)
+        refuses.append(code == 2 and apres == depart)
+    res.append(("E20 relier une stratégie à son idée ; quatre refus sans rien écrire", ok and all(refuses),
+                "%d ligne changée, refus %s" % (len(changees), refuses)))
+    with open(registre, "w", encoding="utf-8") as fh:
+        fh.write(avant_registre)
     remettre()
     return res
 
@@ -276,6 +311,8 @@ SABOTAGES = {
     "S16 sauts jamais comptés comme connus ni nouveaux": ("saut_de_station", lambda ligne, station: []),
     "S17 tout saut passe pour connu": ("controler_le_catalogue", ": SAUT DE STATION"),
     "S18 fiche sans idée seulement signalée": ("controler_le_catalogue", "FICHE SANS IDÉE"),
+    "S19 relier sans contrôler le saut": ("saut_de_station", lambda ligne, station: []),
+    "S20 relier n'écrit rien": ("relier_une_strategie", lambda racine, numero, strategie: []),
     "S13 ligne impossible à ranger tue": ("liste_par_categorie", None),
 }
 

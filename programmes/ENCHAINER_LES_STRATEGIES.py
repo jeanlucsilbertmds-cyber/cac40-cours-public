@@ -636,7 +636,8 @@ def autoriser(p):
     ④ CONDITIONS D'ENTRÉE — Main rapporté par `controler_la_machine`
     ⑤ SORTIE — DEUX valeurs : l'état ; le détail (strategie, essai, accord, famille, base, nature), ou les motifs du refus
       [rend: 2]
-    ⑥ TRAITEMENT — Sur main : la fiche est au registre ; ses réglages sont validés par Jean-Luc (L.reglages_non_valides) ;
+    ⑥ TRAITEMENT — Sur main : la fiche est au registre ; l'idée d'une stratégie nouvelle a sa fiche complète
+      (TENIR_LES_FICHES_DES_IDEES.motif_sans_fiche, 26-12-2026) ; ses réglages sont validés par Jean-Luc (L.reglages_non_valides) ;
       sa famille n'a pas été jouée sur 2000-2023 (V.famille_deja_jouee, celle du lanceur), ou un accord de famille est donné
       ; les accords donnés sont bons et n'ont pas servi : un accord sert quand la demande qui l'a présenté est JUGÉE ; sinon
       il reste entier. REJEU : un lancement rangé au carnet avait la même fiche, les mêmes réglages et le même code de
@@ -710,6 +711,11 @@ def autoriser(p):
         extraire(depot, base, copie, "programmes", L.C.REGISTRE_DES_STRATEGIES, os.path.dirname(L.TABLEAU_VALIDE))
         motifs += L.reglages_non_valides(os.path.join(copie, L.TABLEAU_VALIDE % (sid, essai)))
         deja = L.V.famille_deja_jouee(copie, sid) if fiche else []
+        for chemin in (L.C.CATALOGUE_DES_IDEES, L.C.DOSSIER_DES_FICHES_DES_IDEES):   # git refuse un chemin absent
+            if K.REGISTRE.lancer_git(depot, ["cat-file", "-e", "%s:%s" % (base, chemin)])[0] == 0:
+                extraire(depot, base, copie, chemin)
+        sans_fiche = L.FICHES.motif_sans_fiche(copie, sid) if fiche else ""
+        motifs += [sans_fiche] if sans_fiche else []
     if deja and not p["famille_accordee_par"]:
         motifs.append("famille déjà jouée sur 2000-2023 (%s) : il faut un accord de famille" % " · ".join(deja))
     backlog = au_commit(base, "BACKLOG_DECISIONS.md")

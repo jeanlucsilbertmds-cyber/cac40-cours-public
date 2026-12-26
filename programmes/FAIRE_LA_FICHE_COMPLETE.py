@@ -568,7 +568,7 @@ def reglage(v):
 
     ① RÔLE — Une seule phrase pour le message court et le texte détaillé.
     ② CONTEXTE D'APPEL — `texte_court`, `texte_detaille`.
-    ③ ENTRÉE — `v` : la ligne de la combinatoire (tp, sl, horizon, quand_jouer).
+    ③ ENTRÉE — `v` : la ligne de la combinatoire (tp, sl, horizon, quand_jouer, et reglages_signal s'il varie).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste d'une ou deux lignes.
       [rend: 1]
@@ -589,12 +589,16 @@ def reglage(v):
     quand = v.get("quand_jouer") or QJ.TOUJOURS
     types = QJ.lire_quand_jouer(quand) if quand != QJ.TOUJOURS else ()
     signal = COMMUN.lire_vente_sur_signal(v["tp"])   # A-645, 25-12-2026 : la vente de Connors remplace l'objectif
-    ventes = ["le matin qui suit la première clôture au-dessus de la moyenne des %d dernières" % signal.periode
+    ventes = ["le matin qui suit la %s" % signal.en_francais()
               if signal else "à +%s %%" % pc(v["tp"])] + ([] if sans_stop else ["à −%s %%" % pc(v["sl"])]) + (
         [] if sans_fin else ["après %s jours de bourse" % v["horizon"]])
     vend = ventes[0] if len(ventes) == 1 else "%s ou %s" % (", ".join(ventes[:-1]) + ("," if len(ventes) > 2 else ""), ventes[-1])
     o = ["Il achète %s. Il vend %s." % ("toujours" if not types else "seulement quand le marché " + " ou ".join(
         MARCHES[t] for t in QJ.TYPES_DE_MARCHE if t in types), vend)]
+    if "reglages_signal" in v:   # seulement quand la moulinette les a fait varier (A-542, 25-12-2026)
+        import JUGE_DES_STRATEGIES as J   # la seule lecture des colonnes du signal (R-708)
+        o.append("Réglages de l'achat : %s." % ", ".join(
+            "%s %s" % (k.replace("_", " "), x) for k, x in J.reglages_du_texte(J.declaration_du_signal(v)[2]).items()))
     if sans_fin:
         o.append("⚠️ Sans durée maximale : il attend aussi longtemps qu'il faut, sa réussite est gonflée.")
     if sans_stop:

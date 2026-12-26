@@ -404,8 +404,16 @@ def mesures_des_70_pour_l_affichage(racine, fiche):
                                                                          "VOISINAGE.csv"))}
         juge = _COM.lire_reglages_du_voisinage_du_juge(os.path.join(racine, "donnees", "combinatoires",
                                                                     "VOISINAGE_DU_JUGE.csv"))
+        # LE SIGNAL DE CHAQUE VERSION (A-542, 25-12-2026) : le tableau des résultats ne le porte pas, la combinatoire si ;
+        # sans lui, un voisin serait pris parmi des versions d'un autre signal
+        _marque = VC.marque_de(fiche)      # None : la fiche ne vient pas de la moulinette, elle n'a pas de combinatoire (26-12-2026)
+        _ch = VC.dossier(racine, *_marque) if _marque else ""
+        _comb = VC.temoins(_ch).get("1-decliner") if _marque else None
+        _sig = {l["id_version"]: JS.declaration_du_signal(l)[2] for l in (VC.lire(os.path.join(_ch, _comb[0])) if _comb else ())
+                if "reglages_signal" in l}
+        lignes = [dict(l, **{"reglages_signal": _sig.get(l["id_version"], "")}) for l in lignes] if _sig else lignes
         carte, r_c = AV.carte_des_reglages_voisins(lignes, fiche.get("id"), vois, juge)
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, VC.Impossible) as e:
         carte, r_c = None, "carte des voisins impossible : %s: %s" % (type(e).__name__, e)
     rendu["carte_des_voisins"] = carte
     rendu["raisons"]["carte_des_voisins"] = r_c

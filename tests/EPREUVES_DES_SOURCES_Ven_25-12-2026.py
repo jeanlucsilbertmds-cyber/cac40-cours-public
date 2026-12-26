@@ -71,8 +71,8 @@ def remplacer(texte, avant, apres):
     return texte.replace(avant, apres, 1)
 
 
-def jouer(code, liste, catalogue=None, sans=None):
-    """Joue `code` sur la petite liste, dans un dossier jetable ; rend les constats, défauts puis oublis. (rend: 1 ; sort: non)"""
+def jouer(code, liste, catalogue=None, sans=None, fiche=None):
+    """Joue `code` sur la petite liste, dans un dossier jetable, avec le texte `fiche` pour C-308 ; rend les constats, défauts puis oublis. (rend: 1 ; sort: non)"""
     d = tempfile.mkdtemp(prefix="epreuve_sources_")
     try:
         for rel in ("echanges", "donnees"):
@@ -84,6 +84,10 @@ def jouer(code, liste, catalogue=None, sans=None):
             if rel != sans:
                 with open(os.path.join(d, rel), "w", encoding="utf-8", newline="") as f:
                     f.write(t)
+        if fiche is not None:
+            os.makedirs(os.path.join(d, C.DOSSIER_DES_FICHES_DES_IDEES))
+            with open(os.path.join(d, C.DOSSIER_DES_FICHES_DES_IDEES, "C-308.md"), "w", encoding="utf-8") as f:
+                f.write(fiche)
         m = types.ModuleType("sources")
         m.__file__ = "CONTROLER_LES_SOURCES.py"
         exec(compile(code, m.__file__, "exec"), m.__dict__)
@@ -144,6 +148,7 @@ CAS = {
     "rattrapage_absent": (lambda c: jouer(c, en_tete(LISTE, rattrapage=None)), "« Dernier rattrapage » : ligne absente"),
     "rattrapage_futur": (lambda c: jouer(c, en_tete(LISTE, rattrapage="16-01-2027")), "daté du futur"),
     "revue_vieille": (lambda c: jouer(c, en_tete(LISTE, revue="25-12-2026")), "« Dernière revue » date du 25-12-2026"),
+    "fiche_incomplete": (lambda c: jouer(c, BASE, fiche="# C-308 · vide\n"), "fiche C-308 à reprendre"),
     "revue_limite": (lambda c: jouer(c, en_tete(LISTE, revue="26-12-2026")), None),
 }
 # sabotage : (texte retiré, son remplaçant, l'épreuve qui doit rougir)
@@ -177,6 +182,7 @@ SABOTAGES = [
     ("elif fait > jour:", "elif False:", "rattrapage_futur"),
     (', ("Dernière revue", REVUE_MAX)', "", "revue_vieille"),
     ("REVUE_MAX = 20", "REVUE_MAX = 19", "revue_limite"),
+    ("    oublis += FICHES.controler(", "    FICHES.controler(", "fiche_incomplete"),
 ]
 
 

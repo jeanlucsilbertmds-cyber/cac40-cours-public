@@ -42,16 +42,16 @@ TR, DM, MT = "programmes/TRIER_LES_VARIANTES.py", "programmes/DECOUPER_LA_MOULIN
 # nom : (fichier, texte visé, remplaçant)
 SABOTAGES = {
     "S01 vendu à la clôture du signal": (MP, '"px": b["open"], "motif": "SIGNAL", "date_sortie": b["date"]', '"px": serie[k - 1]["close"], "motif": "SIGNAL", "date_sortie": serie[k - 1]["date"]'),
-    "S02 vendu une séance trop tard": (MP, "_cloture_au_dessus_de_sa_moyenne(serie, k - 1, periode):", "k - 2 >= j and _cloture_au_dessus_de_sa_moyenne(serie, k - 2, periode):"),
+    "S02 vendu une séance trop tard": (MP, "_signal_de_vente(serie, k - 1, signal):", "k - 2 >= j and _signal_de_vente(serie, k - 2, signal):"),
     "S03 moyenne sans le jour": (MP, "range(k - periode + 1, k + 1)", "range(k - periode, k)"),
     "S04 égal suffit": (MP, "- somme > 1e-9 * somme", "- somme >= -1e-9 * somme"),
     "S05 en dessous au lieu d'au-dessus": (MP, 'serie[k]["close"] * periode - somme >', 'somme - serie[k]["close"] * periode >'),
-    "S06 séance d'achat ignorée": (MP, "if periode is not None and k > j and", "if periode is not None and k > j + 1 and"),
+    "S06 séance d'achat ignorée": (MP, "if signal is not None and k > j and", "if signal is not None and k > j + 1 and"),
     "S07 signal du dernier jour vendu": (MP, "        aucune = True\n    motif", "        pass\n    motif"),
     "S08 objectif de 4 % gardé": (MP, '        objectif = float("inf")\n', "        objectif = pe * 1.04\n"),
-    "S09 le stop passe avant le signal de la veille": (MP, "        if periode is not None and k > j and", "        if periode is not None and tester_seance(b, objectif, stop) is None and k > j and"),
+    "S09 le stop passe avant le signal de la veille": (MP, "        if signal is not None and k > j and", "        if signal is not None and tester_seance(b, objectif, stop) is None and k > j and"),
     "S10 moyenne calculée sans assez de clôtures": (MP, "    if k + 1 < periode:\n        return False\n", ""),
-    "S11 deux ventes, une clé": (CO, "autre.periode == self.periode  # noqa: E731\n    __hash__ = lambda self: hash((\"VenteSurSignal\", self.periode))", "True  # noqa: E731\n    __hash__ = lambda self: 1"),
+    "S11 deux ventes, une clé": (CO, "(autre.regle, autre.nombre) == (self.regle, self.nombre)  # noqa: E731\n    __hash__ = lambda self: hash((\"VenteSurSignal\", self.regle, self.nombre))", "True  # noqa: E731\n    __hash__ = lambda self: 1"),
     "S12 la vente se laisse calculer": (CO, "    __int__ = __index__ = __float__ = _refuser_le_calcul_de_la_vente\n", "    __int__ = __index__ = __float__ = lambda self: 0.04\n"),
     "S13 un mot presque juste est deviné": (CO, 'r"^cl[ôo]ture\\s*>\\s*mm\\s*([0-9]{1,3})$"', 'r"^.*mm\\s*([0-9]{1,3})$"'),
     "S14 clé de mémoire sans l'objectif": (C2, "memoire.setdefault((tp, sl, h, bareme), {})", "memoire.setdefault((sl, h, bareme), {})"),
@@ -67,7 +67,7 @@ SABOTAGES = {
     "S24 le contrat calcule un objectif": (CT, "    if isinstance(tp, _COMMUN.VenteSurSignal):", "    if False:"),
     "S25 le juge à 8 critères joue avant de refuser": (J8, '        if banc.lire_vente_sur_signal(fiche.get("tp")) is not None:', "        if False:"),
     "S26 la porte du juge refuse la vente": (JF, 'tp, sl = JS.seuil_de_la_fiche_ou_aucun(fiche, "tp"),', 'tp, sl = JS.seuil_de_la_fiche(fiche, "tp"),'),
-    "S27 témoin : vendu à la moyenne 10": (MT, "_cloture_au_dessus_de_sa_moyenne(serie, k, periode)", "_cloture_au_dessus_de_sa_moyenne(serie, k, 10)"),
+    "S27 témoin : vendu à la moyenne 10": (MT, "_signal_de_vente(serie, k, vente)", "_signal_de_vente(serie, k, COMMUN.VenteSurSignal(10))"),
     "S28 témoin : un signal en position achète encore": (MT, "or (i < libre and not tous)", "or False"),
     "S29 témoin 2 : cours non décalés": (MT, "serie[min(k + 1, len(serie) - 1)]", "serie[k]"),
     "S38 témoin 2 : acheté à l'ouverture": (MT, 'open=b["close"])', 'open=b["open"])'),
@@ -368,12 +368,15 @@ def _():
 import types, tempfile, os
 LIVRE = FICHES["CONNORS-RSI2-LIVRE"]
 REGLES = json.loads(LIVRE["reglages_signal"])
+import MODULE_SIGNAL_RSI2_CONNORS as SR2
+ACHAT = lambda **r: lambda s: SR2.signaux_rsi2(s, **dict(REGLES, **r))      # le signal du circuit, réglages au choix
+MM = lambda n: V("clôture > MM%d" % n)
 
 @cas("V21 le livre : ses trois exemples de 2007 retrouvés, dates et prix ; le circuit achète et vend le lendemain des mêmes jours")
 def _():
     import MESURER_LE_TEMOIN_COMME_LE_LIVRE as MT, MODULE_SIGNAL_RSI2_CONNORS as SR
-    juste, vu = MT.calibrer(".", REGLES, V(LIVRE["tp"]).periode)
-    autres = [MT.calibrer(".", dict(REGLES, **r), n)[0] for r, n in (({"seuil": 2}, 5), ({}, 3), ({}, 10), ({"periode": 3}, 5))]
+    juste, vu = MT.calibrer(".", *MT.lire_la_regle(".", LIVRE))
+    autres = [MT.calibrer(".", ACHAT(**r), MM(n))[0] for r, n in (({"seuil": 2}, 5), ({}, 3), ({}, 10), ({"periode": 3}, 5))]
     l = list(csv.DictReader(open(MT.CALIBRAGE, encoding="utf-8")))
     s = [dict(date=x["date"], close=float(x["close"]), open=float(x["close"]), high=float(x["close"]), low=float(x["close"])) for x in l]
     rang = {x["date"]: i for i, x in enumerate(s)}
@@ -390,13 +393,13 @@ def _():
     # 210 séances qui montent de 1 ; baisses de 9, 10 puis 5 : RSI 10, puis 3,3 et 2,3, donc deux signaux ; puis une remontée
     c = [1000 + i for i in range(210)] + [1200, 1190, 1185, 1230, 1229]
     j = [str(datetime.date(2017, 1, 1) + datetime.timedelta(days=k)) for k in range(len(c))]
-    une, tous = MT.jouer_a_la_cloture(j, c, REGLES, 5), MT.jouer_a_la_cloture(j, c, REGLES, 5, True)
+    une, tous = MT.jouer_a_la_cloture(j, c, ACHAT(), MM(5)), MT.jouer_a_la_cloture(j, c, ACHAT(), MM(5), True)
     main = [(j[211], 1190.0, j[213], 1230.0, True), (j[212], 1185.0, j[213], 1230.0, True)]
-    ouverte = MT.jouer_a_la_cloture(j[:213], c[:213], REGLES, 5)
-    o, = MT.temoin_de_l_indice(j, c, REGLES, 5, j[211], True, True)
+    ouverte = MT.jouer_a_la_cloture(j[:213], c[:213], ACHAT(), MM(5))
+    o, = MT.temoin_de_l_indice(j, c, ACHAT(), MM(5), j[211], True, True)
     brut = 100000.0 * 40 / 1190
     net = brut - .0015 * (100000.0 + 100000.0 * 1230 / 1190)      # 2017 : courtage seul, un fonds ne paie pas la taxe
-    sans, = MT.temoin_de_l_indice(j, c, REGLES, 5, j[211], True, False)
+    sans, = MT.temoin_de_l_indice(j, c, ACHAT(), MM(5), j[211], True, False)
     ok = une == main[:1] and tous == main and ouverte == [(j[211], 1190.0, j[212], 1185.0, False)] and abs(o["net"] - net) < .01 and abs(sans["net"] - brut) < .01
     return ok and o["motif"] == "SIGNAL", (une, tous, ouverte, o["net"], net)
 
@@ -408,7 +411,7 @@ def _():
     decales = {v: MT.decaler(s) for v, s in FICTIFS.items()}
     ops = B.jouer(f, decales, {"EN": "BOUYGUES", "SAF": "SAFRAN"}, B.signal_de_la_fiche(".", f), P, periode=None)[0]
     vus = sorted((o["valeur"], o["date_entree"], o["pe"], o["date_sortie"], o["px"], o["motif"] == "SIGNAL") for o in ops if o["date_entree"] > "2024-04")   # la première clôture se perd : le RSI de Wilder l'oublie vite
-    attendu = sorted((v, *x) for v, s in FICTIFS.items() for x in MT.jouer_a_la_cloture([b_["date"] for b_ in s], [b_["close"] for b_ in s], regles, 5, True) if x[0] > "2024-04")
+    attendu = sorted((v, *x) for v, s in FICTIFS.items() for x in MT.jouer_a_la_cloture([b_["date"] for b_ in s], [b_["close"] for b_ in s], ACHAT(**regles), MM(5), True) if x[0] > "2024-04")
     avec = [o for o in ops if o["dividende"]]
     memes_barres = all(len(decales[v]) == len(s) and [x["date"] for x in decales[v]] == [x["date"] for x in s] for v, s in FICTIFS.items())
     juste = all(o["frais"] > 0 for o in ops)

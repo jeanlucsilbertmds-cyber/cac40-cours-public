@@ -523,7 +523,9 @@ def ajouter_la_fiche(racine, sid, essai, v):
                      ("sl", COMMUN.seuil_de_version_pour_la_fiche(v["sl"])), ("horizon", v["horizon"]),
                      ("univers", v["univers"]), ("etat_vie", "LABO"),
                      ("statut", "ESSAI (A-919) : version retenue par la moulinette, copie jetable"),
-                     (C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE, "%s %s %s" % (C.MARQUE_DE_MOULINETTE, sid, essai))):
+                     (C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE, "%s %s %s" % (C.MARQUE_DE_MOULINETTE, sid, essai)),
+                     # le signal de CETTE version (A-542, 25-12-2026) ; sans lui, le juge jouerait celui de la mère
+                     *((c, v[c]) for c in ("reglages_signal",) if c in v)):
         neuve[ent.index(col)] = val
     deja = [l for l in lignes[1:] if l and l[ent.index("id")] == v["id_version"]]
     if deja and deja[-1] == neuve:
