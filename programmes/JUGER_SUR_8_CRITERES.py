@@ -1210,6 +1210,8 @@ def _juger_une(base, banc, stat, ident):
         # jouées pour rien, par une trace d'erreur. Même motif que `juger` (MOTIF_SANS_STOP_NON_JUGEABLE, A-541 ④).
         if banc.seuil_de_la_fiche_ou_aucun(fiche, "sl") is banc.STOP_AUCUN:
             raise ValueError(banc.MOTIF_SANS_STOP_NON_JUGEABLE)
+        if banc.lire_vente_sur_signal(fiche.get("tp")) is not None:   # même refus nommé, avant de jouer (A-645)
+            raise ValueError(banc.TEXTE_POINT_MORT_VENTE_SUR_SIGNAL)
         # REGARD UNIQUE (R-505 ③, mission REGARD du 12-11-2026) : ce juge ne passe JAMAIS de reçu — il refuse toujours
         # une séance de la fenêtre (`JUGE_DES_STRATEGIES._garde_du_regard_unique` lève RegardNonInscrit).
         ops, inconnus = banc.jouer(fiche, cours, mnemo, mod_sig, mod_pos)

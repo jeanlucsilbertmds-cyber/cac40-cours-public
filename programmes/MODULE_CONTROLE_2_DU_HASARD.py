@@ -255,6 +255,8 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
     ⑧ POURQUOI — R-708 (une seule mécanique) ; mesuré par le superviseur le 05-12-2026 (M1) : la mémoire ne change AUCUN
       gain (« mêmes gains True ») et ramène 199 tirages de 16,1 s à 0,94 s sur 400 opérations ; partagée par (tp, sl,
       h), elle sert toutes les versions de mêmes réglages de sortie d'un passage de la moulinette.
+      LA VENTE SUR SIGNAL (A-645, 25-12-2026) voyage dans `tp` : l'achat tiré au hasard est revendu par la MÊME règle, et
+      deux ventes différentes ont deux clés.
     ⑨ CE QUI CLOCHE — ① La mémoire n'est jamais vidée : sa taille croît avec le nombre d'achats distincts tirés (au plus
       valeurs × séances par réglage de sortie) ; sa mémoire vive n'est PAS mesurée (superviseur §3.6, à mesurer à
       l'épreuve ChronoEssai). ② La clé suppose que `jouer_une_entree` ne lit de la version que (tp, sl, h) et le barème :
@@ -355,7 +357,8 @@ def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None):
     ⑧ POURQUOI — Le texte de la lambda de la porte, déplacé tel quel : la MÊME mécanique que la stratégie, au MÊME gain
       jugé (réunion 2, lot A × lot V, A-1068 (c)). `COMMUN` est importé PAR SON NOM, comme le fait MODULE_POSITIONS
       (une autre copie du module ne porterait pas le même objet `STOP_AUCUN`).
-    ⑨ CE QUI CLOCHE — `juge.jouer_une_entree` est lu À L'APPEL de `revendre` (pas à la création) : un remplacement fait
+    ⑨ CE QUI CLOCHE — La revente se fait à la CLÔTURE de la d-ième séance ; une vente sur signal ou sur un saut se fait à son
+      OUVERTURE : une demi-séance d'écart, non mesurée (A-645). · `juge.jouer_une_entree` est lu À L'APPEL de `revendre` (pas à la création) : un remplacement fait
       entre les deux est vu — c'est ce que fait l'épreuve P5 du lot A.
     ⑩ EFFET — `revendre` exécute le module des positions.
     ⑪ TERMINAISON — Rend la main ; `revendre` rend la main (la mécanique du juge est bornée par l'échéance et les
