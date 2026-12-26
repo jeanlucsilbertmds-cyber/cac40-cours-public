@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ChaineC5,ChaineC5Sabot,TemoinC5E10,BlocagesRattach,MotifDecaleT0,MotifDecaleT1,MotifDecaleT2,MotifDecaleT3,MotifDecaleT4,MotifDecaleT5,MotifDecaleT6,MotifDecaleT7,MotifDecaleT8,MotifDecaleT9,EssaisRessemblance,Pilotage,CircuitSeries,CircuitPublic
+pointe=2ab27755805a4e8f2db0f52dff918b1ee5712fbd
