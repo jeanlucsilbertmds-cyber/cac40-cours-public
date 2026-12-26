@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=MotifDecaleT0,MotifDecaleT1,MotifDecaleT2,MotifDecaleT3,MotifDecaleT4,MotifDecaleT5,MotifDecaleT6,MotifDecaleT7,MotifDecaleT8,MotifDecaleT9,EssaisRessemblance,Pilotage,CircuitSeries,CircuitPublic,Relais,NuitDecoupee,Certification,VenteUnique
+pointe=ff6e79d9c06a397e5762e3c88f9d27a5c9e9548f
