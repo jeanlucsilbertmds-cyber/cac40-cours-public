@@ -23,11 +23,12 @@ une stratégie (nom, phrase simple, catégorie, étape) ; le registre donnees/ca
 techniques et ne change pas. La catégorie dit la raison de gagner, jamais l'indicateur ; les 18 noms vivent au contrat
 (CATEGORIES_DU_CATALOGUE), à un seul endroit (R-708).
 
-① RÔLE — Six commandes : `liste` (toutes les idées par catégorie, deux lignes chacune, l'étape en mots simples) ;
+① RÔLE — Sept commandes : `liste` (toutes les idées par catégorie, deux lignes chacune, l'étape en mots simples) ;
   `controler` (les contrôles de n°24 et le relevé d'une ligne du nombre d'idées par
   station) ; `etats` (la station de chaque idée, une ligne par idée) ; `ajouter` (une idée nouvelle, numérotée par le
   programme à la suite) ; `ajouter-video Ixx` (l'idée d'un film rangée « 1 stratégie » dans
-  etudes/IDEES_VIDEOS_INSTAGRAM/idees_videos.csv devient une ligne C-nn).
+  etudes/IDEES_VIDEOS_INSTAGRAM/idees_videos.csv devient une ligne C-nn) ; `reclasser` ; `relier C-nn STRATÉGIE` (dit de
+  quelle idée du catalogue vient une stratégie du registre).
 ② CONTEXTE D'APPEL — À la main, par le Chat, après chaque film analysé ou chaque idée nouvelle, et quand Jean-Luc
   demande le catalogue ; aucun circuit automatique ne le lance (rien n'est branché au soir).
   USAGE : python3 programmes/TENIR_LE_CATALOGUE_DES_IDEES.py <racine> liste [--categorie "Vendeur pressé"]
@@ -39,6 +40,7 @@ techniques et ne change pas. La catégorie dit la raison de gagner, jamais l'ind
                   --categorie NOM --source TEXTE --reference SORTE:VALEUR [--donnees D] [--moment M] [--type T]
           python3 programmes/TENIR_LE_CATALOGUE_DES_IDEES.py <racine> ajouter-video I83 --phrase TEXTE --categorie NOM
           python3 programmes/TENIR_LE_CATALOGUE_DES_IDEES.py <racine> reclasser C-16 --categorie NOM --raison TEXTE
+          python3 programmes/TENIR_LE_CATALOGUE_DES_IDEES.py <racine> relier C-104 IDENTIFIANT-DU-REGISTRE
 ③ ENTRÉE — La racine d'une copie du dépôt ; sous elle : le catalogue, le registre des stratégies
   (CONTRATS_DES_FICHIERS.REGISTRE_DES_STRATEGIES), gouvernance/REGISTRE_REGLES.md (la table de R-513), le tableau des
   idées des films ; le registre des essais, par TENIR_LE_REGISTRE_DES_ESSAIS.lire_le_registre (dépôt distant).
@@ -47,8 +49,8 @@ techniques et ne change pas. La catégorie dit la raison de gagner, jamais l'ind
 ⑤ SORTIE — UNE valeur, le code de sortie : 0 = tout contrôle a tourné et rien n'est faux · 1 = au moins un défaut
   (case hors liste, case vide, numéro ou référence en double, station sautée hors des
   sauts connus, fiche du registre ou vidéo « 1 stratégie » absente du catalogue), chacun nommé · 2 = le catalogue, le
-  registre des stratégies, la table de R-513 ou le tableau des films n'a pas pu être lu, ou l'ajout ou le reclassement
-  est refusé · 3 = les contrôles ont tourné sans défaut MAIS les verdicts du registre des essais n'ont pas été lus (option ou dépôt distant illisible) : « jugée »
+  registre des stratégies, la table de R-513 ou le tableau des films n'a pas pu être lu, ou l'ajout, le reclassement ou
+  le lien est refusé · 3 = les contrôles ont tourné sans défaut MAIS les verdicts du registre des essais n'ont pas été lus (option ou dépôt distant illisible) : « jugée »
   et « réfutée » ne sont pas déduites (R-734 : un contrôle qui n'a pas pu tourner ne rend jamais 0). Pour `liste`, le
   code 1 ne vient que d'une ligne sans catégorie admise ou d'une étape inconnue (nommées en tête, jamais cachées) ; les
   autres défauts sont l'affaire de `controler`. Code 2 aussi si le NOM demandé n'est pas une catégorie. À l'écran : les
@@ -73,7 +75,8 @@ techniques et ne change pas. La catégorie dit la raison de gagner, jamais l'ind
   la liste, pas qu'elle est juste. ⑦ « En attente d'une donnée » veut dire « le juge ne la
   reçoit pas », pas toujours « nous ne l'avons pas » (voir `donnees_absentes`).
 ⑩ EFFET — `liste`, `controler` et `etats` n'écrivent rien ; `ajouter` et `ajouter-video` ajoutent UNE ligne en fin de
-  catalogue ; `reclasser` change la catégorie d'UNE ligne et y garde l'ancienne, sa date et la raison.
+  catalogue ; `reclasser` change la catégorie d'UNE ligne et y garde l'ancienne, sa date et la raison ; `relier` ajoute une
+  référence à UNE ligne.
   La lecture du registre des essais lance git en réseau (fetch), sauf avec --sans-registre-des-essais.
 ⑪ TERMINAISON — Rend la main avec son code de sortie ; un de mes appels peut ne pas revenir : le git réseau de
   `lire_le_registre`.
@@ -697,7 +700,7 @@ def fiches_de_l_idee(ligne):
     """Rend les identifiants de fiche que la ligne nomme (références FICHE:).
 
     ① RÔLE — Le lien d'une idée vers ses fiches au registre des stratégies.
-    ② CONTEXTE D'APPEL — `station_de_l_idee`.
+    ② CONTEXTE D'APPEL — `station_de_l_idee`, `relier_une_strategie` ; TENIR_LES_FICHES_DES_IDEES.
     ③ ENTRÉE — `ligne`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste des identifiants, dans l'ordre écrit.
@@ -747,7 +750,7 @@ def saut_de_station(ligne, station):
 
     ① RÔLE — Le contrôle « ordre des états respecté » de n°24 : on n'arrive à ② que par une ligne complète, testable,
       au moment d'achat jouable (R-512, « ① → ② »).
-    ② CONTEXTE D'APPEL — `controler_le_catalogue`.
+    ② CONTEXTE D'APPEL — `controler_le_catalogue`, `relier_une_strategie`.
     ③ ENTRÉE — `ligne` ; `station` : sa station déduite.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste des raisons (vide si rien n'est sauté). Les idées à « ⑥ sortie du chemin » ne
@@ -1269,12 +1272,72 @@ def reclasser_une_idee(racine, numero, categorie, raison, date=None):
     refus += fautes_des_repetitions(lignes)
     if refus:
         return None, refus
+    remplacer_le_catalogue(chemin, lignes)
+    return ancienne, []
+
+
+def remplacer_le_catalogue(chemin, lignes):
+    """Écrit le catalogue entier à côté, puis le met à la place de l'ancien.
+
+    ① RÔLE — L'écriture commune à `reclasser_une_idee` et `relier_une_strategie` (R-708).
+    ② CONTEXTE D'APPEL — Ces deux fonctions, tous contrôles passés.
+    ③ ENTRÉE — `chemin` : le catalogue ; `lignes` : toutes ses lignes.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Aucune valeur.
+      [rend: rien]
+    ⑥ TRAITEMENT — Effacer un essai resté là, écrire à côté, remplacer.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — L'écriture à côté évite un catalogue à moitié écrit.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Remplace le catalogue.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
     provisoire = chemin + ".provisoire"
     if os.path.exists(provisoire):
         os.remove(provisoire)
     ecrire_un_catalogue_neuf(provisoire, lignes)
     os.replace(provisoire, chemin)
-    return ancienne, []
+
+
+def relier_une_strategie(racine, numero, strategie):
+    """Écrit au catalogue de quelle idée vient une stratégie du registre : référence « FICHE:<identifiant> ».
+
+    ① RÔLE — Relier une stratégie neuve à une idée DÉJÀ au catalogue.
+    ② CONTEXTE D'APPEL — `main` (commande `relier`) ; les épreuves.
+    ③ ENTRÉE — `racine` ; `numero` : « C-nn » ; `strategie` : l'identifiant au registre des stratégies.
+    ④ CONDITIONS D'ENTRÉE — Le catalogue existe et se lit ; la stratégie est déjà inscrite au registre.
+    ⑤ SORTIE — UNE valeur : la liste des refus, vide si c'est écrit.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① lire · ② refuser : numéro absent, stratégie absente du registre, ou déjà reliée à une idée,
+      idée dont une case n'est pas jouable (`saut_de_station`) · ③ ajouter la référence · ④ `remplacer_le_catalogue`.
+    ⑦ UNITÉ — Un lien.
+    ⑧ POURQUOI — Le lancement d'un test cherche la fiche de l'idée par ce lien (Jean-Luc, 26-12-2026). Jusqu'ici, il ne
+      s'écrivait qu'en ajoutant une ligne : l'idée changeait de numéro, et sa fiche se perdait.
+    ⑨ CE QUI CLOCHE — Ne juge pas si la stratégie joue vraiment cette idée.
+    ⑩ EFFET — Réécrit le catalogue, une seule ligne changée.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    chemin = chemin_du_catalogue(racine)
+    lignes, defauts = lire_le_catalogue(chemin)
+    if defauts:
+        return defauts
+    refus = []
+    cible = next((l for l in lignes if l["numero"] == numero), None)
+    if cible is None:
+        refus.append("%s n'est pas au catalogue" % (numero or "numéro manquant"))
+    if strategie not in C.fiches_du_registre(os.path.join(racine, C.REGISTRE_DES_STRATEGIES)):
+        refus.append("%s n'est pas au registre des stratégies" % (strategie or "stratégie manquante"))
+    refus += ["%s est déjà reliée à %s" % (strategie, l["numero"]) for l in lignes if strategie in fiches_de_l_idee(l)]
+    if cible is not None:
+        refus += ["%s dit une chose que le juge ne joue pas : %s ; corriger d'abord cette case du catalogue" % (numero, x)
+                  for x in saut_de_station(cible, EN_FICHE)]
+    if refus:
+        return refus
+    cible["references"] += "%sFICHE:%s" % (SEPARATEUR_DES_REFERENCES, strategie)
+    remplacer_le_catalogue(chemin, lignes)
+    return []
 
 
 def idee_d_un_film(racine, ident):
@@ -1323,20 +1386,21 @@ def main(argv=None):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le code de sortie (0, 1, 2 ou 3).
       [rend: 1]
-    ⑥ TRAITEMENT — ① ajouts et reclassement : écrire, puis contrôler tout le catalogue · ② lire catalogue,
+    ⑥ TRAITEMENT — ① ajouts, reclassement et lien : écrire, puis contrôler tout le catalogue · ② lire catalogue,
       fiches, table de R-513 (code 2 si l'un manque) · ③ verdicts (sauf option ; non lus → code 3 au mieux) · ④ contrôler · ⑤ `liste` :
       afficher la liste et rendre ; sinon afficher les défauts, les signalements, le relevé, et rendre.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-734 : un contrôle qui n'a pas pu tourner ne rend jamais 0.
     ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — Écrit à l'écran ; ajoute une ligne pour les commandes d'ajout, en change une pour `reclasser`.
+    ⑩ EFFET — Écrit à l'écran ; ajoute une ligne pour les commandes d'ajout, en change une pour `reclasser` et `relier`.
     ⑪ TERMINAISON — Rend la main ; `lire_le_registre` peut ne pas revenir (réseau).
       [sort: non]
     """
     p = argparse.ArgumentParser(description="Le catalogue des idées de stratégie (R-512 ①, n°24).")
     p.add_argument("racine")
-    p.add_argument("commande", choices=("liste", "controler", "etats", "ajouter", "ajouter-video", "reclasser"))
-    p.add_argument("ident", nargs="?", help="ajouter-video : l'identifiant Ixx ; reclasser : le numéro C-nn")
+    p.add_argument("commande", choices=("liste", "controler", "etats", "ajouter", "ajouter-video", "reclasser", "relier"))
+    p.add_argument("ident", nargs="?", help="ajouter-video : l'identifiant Ixx ; reclasser, relier : le numéro C-nn")
+    p.add_argument("strategie", nargs="?", help="relier : l'identifiant de la stratégie au registre")
     p.add_argument("--raison", help="reclasser : pourquoi (obligatoire, gardé au catalogue)")
     p.add_argument("--idee")
     p.add_argument("--phrase", help="l'idée en une phrase simple (obligatoire pour un ajout)")
@@ -1349,6 +1413,13 @@ def main(argv=None):
     p.add_argument("--sans-registre-des-essais", action="store_true")
     a = p.parse_args(argv)
     racine = a.racine
+    if a.commande == "relier":
+        refus = relier_une_strategie(racine, a.ident, a.strategie)
+        if refus:
+            for r in refus:
+                print("  REFUS : " + r)
+            return 2
+        print("  RELIÉE : %s à %s" % (a.strategie, a.ident))
     if a.commande == "reclasser":
         ancienne, refus = reclasser_une_idee(racine, a.ident, a.categorie, a.raison)
         if refus:
