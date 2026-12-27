@@ -1102,7 +1102,30 @@ def c22(M):
     exiger(not m.quoi() and m.journal(d)[-1] == ("AUTORISER", "INCONNU"), t)
 
 
-CAS = {"C%d" % (i + 1): f for i, f in enumerate((c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22))}
+def c23(M):
+    """LA FICHE DE L'IDÉE (Jean-Luc, 26-12-2026 à 18h05) : une stratégie nouvelle sans fiche est refusée, le motif dit quoi faire, la
+    suivante part ; avec sa fiche sur main, elle part. [rend: rien] ①–⑪ : cas. [sort: non]"""
+    m, neuve = M(), "ESSAI-NEUF"
+    K = m.S.L.C
+    m.changer(K.REGISTRE_DES_STRATEGIES, lambda x: x + next(l for l in reversed(x.splitlines(True)) if l.startswith(B + ",")).replace(B, neuve, 1))
+    with open(os.path.join(m.atelier, m.S.L.TABLEAU_VALIDE % (B, "E01")), encoding="utf-8") as fh:
+        reglages = fh.read().replace(B, neuve)
+    m.changer(m.S.L.TABLEAU_VALIDE % (neuve, "E01"), lambda _x: reglages)
+    m.changer(K.CATALOGUE_DES_IDEES, lambda _x: ";".join(K.CATALOGUE_DES_IDEES_COLONNES) + "\nC-01" + ";factice" * 8 + ";FICHE:%s\n" % neuve)
+    sans, suivante = m.ajouter(neuve), m.ajouter(B, ACCORD)
+    t, _code = m.passer()
+    exiger(m.journal(sans) == [("AUTORISER", "REFUSÉE")] and "modele C-01" in t and not m.quoi(neuve), t)
+    exiger(m.journal(suivante)[0] == ("AUTORISER", "LIVRÉ"), (t, m.journal(suivante)))
+    m.github(B)
+    os.makedirs(os.path.join(m.atelier, K.DOSSIER_DES_FICHES_DES_IDEES))
+    m.changer(K.DOSSIER_DES_FICHES_DES_IDEES + "/C-01.md", lambda _x: "# C-01 · factice\n" + "".join(
+        "\n## %d · %s\n\nnon dit\n" % r for r in enumerate(K.RUBRIQUES_D_UNE_FICHE, 1)))
+    avec = m.ajouter(neuve)
+    t, _code = m.passer(60)
+    exiger(m.journal(avec)[:1] == [("AUTORISER", "LIVRÉ")], (t, m.journal(avec)))
+
+
+CAS = {"C%d" % (i + 1): f for i, f in enumerate((c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23))}
 # nom : (texte à remplacer, remplaçant, cas qui doit tomber)
 SABOTAGES = {
     "S1 clone non figé": ('"+refs/heads/travail-*:refs/remotes/origin/travail-*"', '"+refs/heads/*:refs/remotes/origin/*"', "C2"),
@@ -1113,6 +1136,8 @@ SABOTAGES = {
     "S6 forme de l'accord": (" or not L.DECLINER.VALIDATION.fullmatch(par)", "", "C6"),
     "S7 date future": (" or jour > maintenant().date()", "", "C6"),
     "S8 action inconnue": (' or "\\n| %s |" % action not in "\\n" + backlog', "", "C6"),
+    "S99 fiche de l'idée non exigée": ("motifs += [sans_fiche] if sans_fiche else []", "pass", "C23"),
+    "S100 fiches de main non lues": ("L.C.DOSSIER_DES_FICHES_DES_IDEES):", "):", "C23"),
     "S9 famille non contrôlée": ("for m in (refus, refus_2) if m", "for m in (refus,) if m", "C6"),
     "S10 file relue après l'accord": ('p.update(json.loads(l["detail"]), envoye_le=l["heure"])', 'p.update(json.loads(l["detail"]), envoye_le=l["heure"], strategie=d["strategie"])', "C14"),
     "S11 accord réutilisé": ("        if servi and (d[", "        if False and (d[", "C14"),

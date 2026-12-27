@@ -9,7 +9,9 @@ perd ses frais). AUCUN VRAI COURS : du fichier des 20 ans, seuls restent les nom
 grandes divisions d'actions ; chaque prix est tiré au sort. AUCUNE STRATÉGIE RÉELLE N'EST JOUÉE.
 
 USAGE
-    python3 -B tests/EPREUVES_D_UN_SEUL_REGLAGE_SANS_STOP_Ven_25-12-2026.py <racine> [--saboter]
+    python3 -B tests/EPREUVES_D_UN_SEUL_REGLAGE_SANS_STOP_Ven_25-12-2026.py <racine> [--saboter] [--a-date-fixe]
+        --a-date-fixe : les mêmes cas avec la vente à date fixe « sans objectif » (C-102, A-1666, 27-12-2026), à la place de la vente
+        sur signal ; à la main, la nuit ne la joue pas (elle n'a pas la place)
 
 ① RÔLE — Voir le sens en tête.
 ② CONTEXTE D'APPEL — À la main ; par la certification.
@@ -44,7 +46,12 @@ import tempfile
 
 sys.dont_write_bytecode = True
 ICI = os.path.dirname(os.path.abspath(__file__))
-SID, MERE, ESSAI = "ESSAI-UN-SEUL-REGLAGE", "CONNORS-RSI2-LIVRE", "E01"
+SID, ESSAI = "ESSAI-UN-SEUL-REGLAGE", "E01"
+# la fiche recopiée, et ce que la fiche complète doit en dire
+MERE, DIT, AUTRE = ("CONNORS-TROIS-BAISSES-LIVRE", "Vendu à la date prévue", {"reglages_signal": '{"baisses": 6}'}) if "--a-date-fixe" in sys.argv else (
+    "CONNORS-RSI2-LIVRE", "Vendu sur le signal", {})
+# SIX baisses et non trois : à trois, plus de 20 000 achats, et le contrôle du jour au hasard ne trouve plus de jours libres (« grappe non
+# placée faute d'actions permises », mesuré ici le 27-12-2026 sur cours inventés). C'est une limite du contrôle, pas de la vente.
 JV = "programmes/JOUER_LES_VERSIONS.py"
 SABOTAGES = {   # nom : (fichier, texte visé, remplaçant, le cas qui doit tomber, le monde gagnant ?)
     "S1 le calibrage refuse encore une fiche sans stop": (JV, "sans_stop = p.returncode == 1 and", "sans_stop = False and", "M1", False),
@@ -80,7 +87,7 @@ def fabriquer(racine, d, COMPO, cours, gagnant, sabotage):
     with open(registre, encoding="utf-8-sig", newline="") as fh:
         lignes = list(csv.DictReader(fh))
     with open(registre, "a", encoding="utf-8", newline="") as fh:
-        csv.DictWriter(fh, list(lignes[0])).writerow(dict([l for l in lignes if l["id"] == MERE][-1], id=SID, nom="FICTIVE", note="épreuve"))
+        csv.DictWriter(fh, list(lignes[0])).writerow(dict([l for l in lignes if l["id"] == MERE][-1], id=SID, nom="FICTIVE", note="épreuve", **AUTRE))
     COMPO.OUTIL.fige_du_contrat_en_vrai(d, racine)
     tableau = "donnees/combinatoires/VARIABLES_DE_DECLINAISON_%s_%s.csv"
     with open(os.path.join(racine, tableau % (MERE, ESSAI)), encoding="utf-8", newline="") as fh:
@@ -89,7 +96,7 @@ def fabriquer(racine, d, COMPO, cours, gagnant, sabotage):
     with open(os.path.join(d, tableau % (SID, ESSAI)), "w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, list(regles[0]))
         w.writeheader()
-        w.writerows(dict(l, strategie=SID, valide_par="Jean-Luc le 25-12-2026" if l["jouable"] == "OUI" else "") for l in regles)
+        w.writerows(dict(l, strategie=SID, valide_par="Jean-Luc le 27-12-2026" if l["jouable"] == "OUI" else "") for l in regles)
     r, etats = random.Random(5), {}
     f = COMPO.materialiser(d, cours)
     with open(os.path.join(racine, cours), encoding="utf-8", newline="") as e, open(f, "w", encoding="utf-8", newline="") as s:
@@ -174,6 +181,7 @@ def passage(racine, gagnant, sabotage=None):
         ch = os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI))
         L = charger("lanceur_" + os.path.basename(d), os.path.join(ICI, "EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py"))
         clone = L.carnet_d_epreuve(os.path.join(d, "banc"))
+        L.poser_la_fiche_de_l_idee(copie, SID)      # stratégie inventée : le lanceur exige sa fiche (26-12-2026)
         shutil.copyfile(os.path.join(copie, *COMPO.REGISTRE.split("/")), os.path.join(clone, *COMPO.REGISTRE.split("/")))
         carnet = lambda *a: py("TENIR_LE_CARNET_DES_RESULTATS.py", clone, *a)
         tableau = lambda: lire(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI)))[0]
@@ -186,13 +194,19 @@ def passage(racine, gagnant, sabotage=None):
             vides = [sorted(c for c, x in l.items() if x == "") for l in lire(base + ".csv")]
             permis = {"rang_du_choix", "creux_1_sur_20_sur_5_ans_eur", "jours_plus_long_creux_rattrape", "jours_du_creux_en_cours", "creux_en_cours_eur",
                       "jours_pour_atteindre_l_objectif", "jours_pour_atteindre_l_objectif_moyenne", "jours_pour_atteindre_l_objectif_9_sur_10", "candidates_a_la_preselection"}
-            return (all("\n%d. " % k in court for k in range(1, 10)) and "Vos limites" in court and "Si tous les signaux" in court
+            return (-1 < court.find("1. TOUS LES SIGNAUX") < court.find("Décision du tri, avec tous les signaux : %s" % ("retenu." if gagnant else "pas retenu, parce qu")) < court.find("2. UNE POSITION") < court.find("Vos limites")
                     and ("il est retenu" if gagnant else "il n'est pas retenu") in court and "bjectif" not in court + detail and "None" not in court + detail
-                    and "non mesuré" not in court and len(vides) == 2 and not set().union(*vides) - permis and "Vendu sur le signal" in detail), (vides, court[:600])
+                    and "non mesuré" not in court and len(vides) == 2 and not set().union(*vides) - permis and DIT in detail), (vides, court[:600])
         if gagnant and not sabotage:
             # LE CHEMIN DU 25-12-2026 : une seule commande, hors GitHub par l'exception dite, rangée au carnet
             code, s = py("LANCER_UNE_STRATEGIE.py", copie, SID, ESSAI, "--tranches=1", "--carnet=" + clone)
-            res["N1 une seule commande, jouée ici : du tableau validé au carnet, fiche imprimée"] = (code == 0 and "FICHE — FICTIVE" in s, (code, s[-900:] if code else ""))
+            # À DATE FIXE, l'étape ④ s'arrête (⑨ ② de l'en-tête) : on détient plus souvent une action le jour où un cours manque. Accepté pour
+            # cette seule raison, lue par la fonction du circuit (R-708) ; tout autre arrêt est rouge.
+            textes = [open(os.path.join(p, f), encoding="utf-8", errors="replace").read() for p, _s, fs in os.walk(ch) for f in fs if f.endswith(".txt") or "sortie" in f] if code else []
+            sys.path.insert(0, os.path.join(racine, "programmes"))
+            import JOUER_LES_VERSIONS as JVE
+            attendu = 1 if any(JVE.seul_empechement_sans_stop(t, SID + "-%s-0001" % ESSAI) for t in textes) and AUTRE else 0
+            res["N1 une seule commande, jouée ici : du tableau validé au carnet, fiche imprimée"] = (code == attendu and "FICHE — FICTIVE" in s, (code, "arrêt ④ faute de stop : %s" % bool(attendu), s[-900:] if code != attendu else ""))
             res["N2 la fiche complète, tous ses chiffres, retenue"] = la_fiche()
             r, f = tableau(), os.path.join(d, "temoins.csv")
             q = subprocess.run([sys.executable, "-B", "-c", TEMOIN_SUR_UN_INDICE_INVENTE, copie, ch, "--sortie=" + f], capture_output=True,
@@ -210,7 +224,7 @@ def passage(racine, gagnant, sabotage=None):
             res["N3 les deux témoins, six mesures, mêmes indicateurs, coupés avant l'examen"] = (ok, [(x["temoin"][:9], x["frais_comptes"][:10], x["comptabilite"], x["operations"], x["taux_reussite_pct"][:5]) for x in l] or s[-900:])
             range_, controle, encore = carnet("--temoin", f), carnet("--controler"), py("LANCER_UNE_STRATEGIE.py", copie, SID, ESSAI, "--tranches=1", "--carnet=" + clone)
             res["N4 le carnet : le résultat, la fiche et les témoins ; relancée, la commande ne rejoue rien"] = (
-                range_[0] == 0 and controle[0] == 0 and "0 défaut(s), 0 lancement(s)" in controle[1] and encore[0] == 0 and len(lire(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI)))) == 1,
+                range_[0] == 0 and controle[0] == 0 and "0 défaut(s), 0 lancement(s)" in controle[1] and encore[0] == attendu and len(lire(os.path.join(ch, "e2", "RESULTATS_%s_%s.csv" % (SID, ESSAI)))) == 1,
                 (range_[1][-300:], controle[1][-200:], encore[0], encore[1][-200:]))
             return res
         # la machine « GitHub » : la commande écrite par le lanceur, la tranche générique, un bloc rendu
@@ -266,7 +280,7 @@ def passage(racine, gagnant, sabotage=None):
 def main(argv):
     """La ligne de commande. [rend: 1] ①–⑪ : voir USAGE et ⑤ de l'en-tête. [sort: non]"""
     pos = [a for a in argv[1:] if not a.startswith("--")]
-    if len(pos) != 1 or set(argv[1:]) - set(pos) - {"--saboter"}:
+    if len(pos) != 1 or set(argv[1:]) - set(pos) - {"--saboter", "--a-date-fixe"}:
         print(__doc__)
         return 2
     racine, mauvais = os.path.abspath(pos[0]), []

@@ -1212,6 +1212,8 @@ def _juger_une(base, banc, stat, ident):
             raise ValueError(banc.MOTIF_SANS_STOP_NON_JUGEABLE)
         if banc.lire_vente_sur_signal(fiche.get("tp")) is not None:   # même refus nommé, avant de jouer (A-645)
             raise ValueError(banc.TEXTE_POINT_MORT_VENTE_SUR_SIGNAL)
+        if banc.est_le_mot_de_l_objectif_aucun(fiche.get("tp")):      # et « sans objectif » (A-1666)
+            raise ValueError(banc.TEXTE_POINT_MORT_SANS_OBJECTIF)
         # REGARD UNIQUE (R-505 ③, mission REGARD du 12-11-2026) : ce juge ne passe JAMAIS de reçu — il refuse toujours
         # une séance de la fenêtre (`JUGE_DES_STRATEGIES._garde_du_regard_unique` lève RegardNonInscrit).
         ops, inconnus = banc.jouer(fiche, cours, mnemo, mod_sig, mod_pos)

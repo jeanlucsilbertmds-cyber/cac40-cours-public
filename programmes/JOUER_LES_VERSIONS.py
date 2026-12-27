@@ -231,7 +231,8 @@ REGLAGES = ("tp", "sl", "horizon", "univers")
 # LE RÉGLAGE « QUAND JOUER » DEVIENT UNE VARIABLE DE LA MOULINETTE (A-1079 ; lot W2e-FIX du 27-11-2026) : FACULTATIF,
 # une combinatoire d'avant le 27-11-2026 ne porte pas sa colonne, et sa version garde alors celui de la fiche
 # (« toujours » quand la fiche n'en dit rien) — ses résultats ne changent pas. Le nom vient de DECLINER, qui l'écrit.
-REGLAGES_FACULTATIFS = ("quand_jouer",)
+# `reglages_signal` (25-12-2026, A-542) : même règle ; la case entière de la fiche, réécrite par DECLINER.
+REGLAGES_FACULTATIFS = ("quand_jouer", "reglages_signal")
 OPTION_COURS = "--cours="
 # L'option de l'essai déclaré (A-863) ; son texte vit au contrat (CONTRATS.OPTION_D_ESSAI_SANS_REGARD), et `main` les
 # confronte dès que l'option est lue : sans elle, ce programme n'importe rien de plus qu'avant.
@@ -1721,7 +1722,7 @@ def fusionner(fiche, version):
     ⑤ SORTIE — UNE valeur : la fiche fusionnée, un nouveau dictionnaire.
       [rend: 1]
     ⑥ TRAITEMENT — ① copier la fiche, avec le signal qu'elle nomme · ② y remplacer
-      tp, sl, horizon, univers, et `quand_jouer` si la version le porte (REGLAGES_FACULTATIFS, lot W2e-FIX).
+      tp, sl, horizon, univers, et `quand_jouer` et `reglages_signal` si la version les porte (REGLAGES_FACULTATIFS).
     ⑦ UNITÉ — tp et sl en fractions ; horizon en séances. Un seuil de 1 ou plus (100 % et plus) est écrit dans la
       fiche en pourcents marqués « % » (`COMMUN.seuil_de_version_pour_la_fiche`, 02-12-2026).
     ⑧ POURQUOI — DECLINER le prescrit dans son en-tête : la version ne porte que
@@ -1780,7 +1781,8 @@ def controler_fusion(J, fusion, version):
     ⑤ SORTIE — UNE valeur : la liste des écarts, vide si tout concorde.
       [rend: 1]
     ⑥ TRAITEMENT — ① lire tp et sl par `pourcent` du juge et les comparer à la
-      version ; « sans stop » se compare comme un mot (`COMMUN.est_le_mot_du_stop_aucun`), une vente sur signal comme
+      version ; « sans stop » et « sans objectif » (A-1666) se comparent comme des mots (`COMMUN.est_le_mot_du_stop_aucun`,
+      `COMMUN.est_le_mot_de_l_objectif_aucun`), une vente sur signal comme
       une vente (`COMMUN.lire_vente_sur_signal`, A-645) ·
       ② lire l'horizon par `lire_horizon` ; « aucune » se compare comme un mot
       (`COMMUN.lire_horizon_ou_aucune`) · ③ comparer les univers.
@@ -1805,7 +1807,9 @@ def controler_fusion(J, fusion, version):
             continue
         # « SANS STOP » (A-541, 19-10-2026 ; mission VENTE du 11-11-2026) : un mot, comparé comme un mot ; il ne passe
         # jamais par `pourcent`, qui le lirait illisible.
-        mots = [k == "sl" and COMMUN.est_le_mot_du_stop_aucun(x) for x in (fusion[k], version[k])]
+        # « SANS OBJECTIF » (A-1666, 27-12-2026) : de même, pour l'objectif.
+        est_le_mot = COMMUN.est_le_mot_du_stop_aucun if k == "sl" else COMMUN.est_le_mot_de_l_objectif_aucun
+        mots = [est_le_mot(x) for x in (fusion[k], version[k])]
         if any(mots):
             ecart = not all(mots)
         else:
@@ -1827,6 +1831,10 @@ def controler_fusion(J, fusion, version):
         import MODULE_QUAND_JOUER as _Q
         if _Q.lire_quand_jouer(fusion.get("quand_jouer") or _Q.TOUJOURS) != _Q.lire_quand_jouer(version["quand_jouer"]):
             ecarts.append("quand_jouer lu %r, version %r" % (fusion.get("quand_jouer"), version["quand_jouer"]))
+    # LES RÉGLAGES DU SIGNAL (A-542, 25-12-2026) : comparés comme le juge les lit (`reglages_du_texte`, R-708)
+    if "reglages_signal" in version and J.reglages_du_texte(J.declaration_du_signal(fusion)[2]) != J.reglages_du_texte(
+            J.declaration_du_signal(version)[2]):
+        ecarts.append("reglages_signal lu %r, version %r" % (J.declaration_du_signal(fusion)[2], J.declaration_du_signal(version)[2]))
     return ecarts
 
 

@@ -1923,6 +1923,201 @@ def est_le_mot_du_stop_aucun(x):
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+# LE CONTRAT DE L'OBJECTIF « SANS OBJECTIF » (Dim 27-12-2026, BACKLOG A-1666). DÉCISION DE JEAN-LUC du 27-12-2026 à 19h00
+# (« 1 ») : la règle C-102 du livre de Connors est jouée telle quelle, « la revendre au bout de cinq jours de Bourse, celui de
+# l'achat compris, à la clôture, sans objectif de gain ni limite de perte », et cette revente à date fixe entre au circuit ;
+# à 19h01, C-100 est validée avec la même vente. Même forme que « sans stop », ci-dessus :
+#   ① UN MOT, jamais un très grand nombre (A-541 ⑤). Dans un fichier : MOT_DE_L_OBJECTIF_AUCUN ; en mémoire : OBJECTIF_AUCUN.
+#   ② LA LECTURE STRICTE NE CHANGE PAS : `seuil_de_la_fiche` du juge (donc le soir et le juge à 8 critères) le REFUSE. Un
+#     lecteur qui l'accepte passe par `seuil_de_la_fiche_ou_aucun`.
+#   ③ LA VALEUR REFUSE TOUT CALCUL : un programme non adapté tombe, il ne calcule pas faux.
+#   ④ RIEN DE NEUF POUR LA DATE DE VENTE : c'est la case `horizon`, comptée en séances APRÈS celle de l'achat. Cinq jours de
+#     Bourse, achat compris, s'écrivent donc 4.
+#   ⑤ SANS OBJECTIF, SANS STOP ET SANS DURÉE, ON NE VENDRAIT JAMAIS : refusé partout (`ne_vendrait_jamais`). C'est pourquoi une
+#     règle qui ne vend que par sa durée n'essaie pas « aucune », seule exception à A-1225 (`seule_la_duree_vend`).
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+MOT_DE_L_OBJECTIF_AUCUN = "sans objectif"
+MOTIF_NE_VENDRAIT_JAMAIS = (
+    "sans objectif, sans stop et sans durée : cette règle n'a aucune façon de vendre, elle garderait chaque action pour "
+    "toujours (A-1666) ; il lui faut au moins un objectif, un stop, une durée ou une vente sur signal")
+
+
+def _refuser_le_calcul_de_l_objectif(self, *autres):
+    """Refuse tout calcul sur l'objectif « sans objectif » : lève une TypeError qui dit pourquoi.
+
+    ① RÔLE — Faire tomber tout programme qui traiterait « sans objectif » comme un pourcentage.
+    ② CONTEXTE D'APPEL — Jamais par son nom : Python l'appelle pour `float(tp)`, `1 + tp`, `tp > x`…
+    ③ ENTRÉE — `self` : la valeur OBJECTIF_AUCUN · `autres` : l'autre opérande, ignoré.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — AUCUNE valeur : elle lève toujours.
+      [rend: rien]
+    ⑥ TRAITEMENT — lever TypeError.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le point mort calcule `1 + tp` : une valeur de remplacement le fausserait en silence.
+    ⑨ CE QUI CLOCHE — Ne couvre que les opérations posées dans `_ObjectifAucun`.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Lève toujours.
+      [sort: oui]
+    """
+    raise TypeError("objectif « sans objectif » : ce n'est pas un pourcentage, il ne se calcule pas (A-1666) ; un lecteur non "
+                    "adapté doit continuer de le refuser")
+
+
+class _ObjectifAucun:
+    """La valeur unique qui dit « cette règle n'a pas d'objectif de gain » : elle vend au stop, ou au bout de sa durée.
+
+    ① RÔLE — Porter « sans objectif » d'un programme à l'autre, sans le confondre avec None ni avec un nombre.
+    ② CONTEXTE D'APPEL — Construite UNE fois, ci-dessous (OBJECTIF_AUCUN) ; reconnue par `is`.
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UN objet. Vrai en logique, égal seulement à lui-même, écrit « sans objectif » par str(), refusant tout calcul.
+      [rend: 1]
+    ⑥ TRAITEMENT — pose `_refuser_le_calcul_de_l_objectif` sous les noms de calcul de Python.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Même forme que `_StopAucun` : qui connaît l'une connaît l'autre.
+    ⑨ CE QUI CLOCHE — Une copie par `copy` ou `pickle` ne serait pas reconnue par `is`, comme STOP_AUCUN.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    __slots__ = ()  # aucun attribut, comme `_StopAucun`
+    __int__ = __index__ = __float__ = _refuser_le_calcul_de_l_objectif
+    __lt__ = __le__ = __gt__ = __ge__ = _refuser_le_calcul_de_l_objectif
+    __add__ = __radd__ = __sub__ = __rsub__ = __mul__ = __rmul__ = _refuser_le_calcul_de_l_objectif
+    __truediv__ = __rtruediv__ = __neg__ = __abs__ = _refuser_le_calcul_de_l_objectif
+    __str__ = __repr__ = lambda self: MOT_DE_L_OBJECTIF_AUCUN  # noqa: E731
+
+
+OBJECTIF_AUCUN = _ObjectifAucun()
+
+
+def est_le_mot_de_l_objectif_aucun(x):
+    """Dit si une case écrite vaut « sans objectif » : LA reconnaissance du mot, pour tout le dépôt.
+
+    ① RÔLE — Reconnaître le mot à un seul endroit (R-708).
+    ② CONTEXTE D'APPEL — le juge (`seuil_de_la_fiche_ou_aucun`, `lecture_du_soir`), le contrat, PREPARER, DECLINER,
+      `controler_fusion` de JOUER_LES_VERSIONS, la fiche complète, le juge à 8 critères, le témoin comme le livre.
+    ③ ENTRÉE — `x` : une case, « sans objectif », « Sans Objectif », « +4.0% », None…
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — sans blancs de bord, en minuscules, égal au mot.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Un mot exact, jamais deviné, comme « sans stop ».
+    ⑨ CE QUI CLOCHE — « aucun », « sans_objectif », un vide rendent faux, et le lecteur suivant les refuse : voulu.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return str(x).strip().lower() == MOT_DE_L_OBJECTIF_AUCUN
+
+
+def ne_vendrait_jamais(tp, sl, horizon):
+    """Dit si une règle « sans objectif » n'a aucune autre façon de vendre.
+
+    ① RÔLE — LA réponse, écrite une fois (R-708), à « cette règle vend-elle un jour ? ».
+    ② CONTEXTE D'APPEL — `porte_0` du juge ; `combinaison_sans_vente` ; `MODULE_POSITIONS.vendre` tient la même règle sur ses prix.
+    ③ ENTRÉE — `tp`, `sl`, `horizon` : des valeurs LUES (sentinelles comprises), jamais des textes.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai ou faux. (OBJECTIF_AUCUN, STOP_AUCUN, HORIZON_AUCUNE) → vrai ; la même à 4 séances → faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — sans objectif, ET sans stop ou stop de 100 % et plus, ET sans durée.
+    ⑦ UNITÉ — `sl` en FRACTION.
+    ⑧ POURQUOI — Un stop de 100 % vaut « sans stop » (A-1150) : le prix n'atteint jamais 0.
+    ⑨ CE QUI CLOCHE — Ne parle que de « sans objectif » : un objectif chiffré jamais atteint ne vend pas non plus, mais c'est
+      un réglage voulu (A-541, A-645), pas une règle sans vente.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return (tp is OBJECTIF_AUCUN and horizon is HORIZON_AUCUNE
+            and (sl is STOP_AUCUN or (isinstance(sl, float) and sl >= STOP_MAXIMUM_EN_FRACTION)))
+
+
+def valeurs_du_tableau(lignes, parametre):
+    """Rend les valeurs à essayer d'un réglage du tableau, telles qu'écrites.
+
+    ① RÔLE — La même lecture pour les trois réglages de sortie.
+    ② CONTEXTE D'APPEL — `combinaison_sans_vente`.
+    ③ ENTRÉE — `lignes` : les lignes du tableau (`parametre`, `valeurs_a_essayer`) · `parametre` : « tp », « sl » ou « horizon ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste de textes, vide sans ligne.
+      [rend: 1]
+    ⑥ TRAITEMENT — découper aux points-virgules.
+    ⑦ UNITÉ — celle du tableau (pourcents, séances).
+    ⑧ POURQUOI — R-708.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return [v.strip() for l in lignes if l.get("parametre") == parametre
+            for v in (l.get("valeurs_a_essayer") or "").split(";") if v.strip()]
+
+
+def seule_la_duree_vend(lignes):
+    """Dit si la RÈGLE d'un tableau, telle que sa fiche l'écrit, n'a pas d'autre façon de vendre que sa durée.
+
+    ① RÔLE — L'UNIQUE exception à « la durée "aucune" est toujours essayée » (A-1099, A-1225).
+    ② CONTEXTE D'APPEL — `preparer` et `mots_toujours_presents` de PREPARER ; `soeurs_manquantes` de DECLINER.
+    ③ ENTRÉE — `lignes` : les lignes du tableau (`parametre`, `valeur_fiche`).
+    ④ CONDITIONS D'ENTRÉE — DECLINER confronte `valeur_fiche` au registre : un tableau retouché ne peut pas mentir sur elle.
+    ⑤ SORTIE — UNE valeur : vrai ou faux. Fiche « sans objectif » et « sans stop » → vrai ; « sans objectif » et −5 % → faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — les valeurs de la fiche pour l'objectif et pour le stop valent leurs deux mots.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 27-12-2026 à 19h00 (A-1666) : « elle fait exception à A-1225, qui exige d'essayer aussi
+      "aucune durée" : sans objectif, sans limite et sans durée, on ne vendrait jamais ». Une PROPRIÉTÉ de la règle, jamais une
+      liste de stratégies. La valeur de la FICHE et non les valeurs à essayer : l'enchaîneur fait toujours proposer la grille
+      commune, qui porte des stops ; lus sur les valeurs à essayer, ces stops arrêtaient la chaîne avant le jeu (mesuré le
+      27-12-2026 sur un monde inventé).
+    ⑨ CE QUI CLOCHE — Une fiche « sans objectif » AVEC un stop garde l'obligation d'A-1225, et la version sans stop ni durée la fait
+      refuser (`combinaison_sans_vente`) : ce cas n'est pas décidé, aucune fiche ne le demande.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    fiche = {l.get("parametre"): l.get("valeur_fiche") for l in lignes}
+    return est_le_mot_de_l_objectif_aucun(fiche.get("tp")) and est_le_mot_du_stop_aucun(fiche.get("sl"))
+
+
+def combinaison_sans_vente(lignes):
+    """Rend le motif du refus si une combinaison de la grille ne vendrait jamais, sinon un texte vide.
+
+    ① RÔLE — Refuser la grille AVANT de jouer : DECLINER croise toutes les valeurs, une seule combinaison suffit.
+    ② CONTEXTE D'APPEL — `preparer` de PREPARER ; `verifier` de DECLINER.
+    ③ ENTRÉE — `lignes` : les lignes du tableau.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : MOTIF_NE_VENDRAIT_JAMAIS, ou « ».
+      [rend: 1]
+    ⑥ TRAITEMENT — « sans objectif », un stop absent ou de 100 %, et « aucune » figurent chacun parmi les valeurs.
+    ⑦ UNITÉ — le stop du tableau est en POURCENTS (100 = 100 %).
+    ⑧ POURQUOI — Une telle version garderait chaque action jusqu'à la fin des cours, et son gain ne voudrait rien dire.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; un stop illisible est ignoré ici, `verifier` le refuse.
+      [sort: non]
+    """
+    def stop_lu(texte):
+        """Rend le stop d'une case du tableau, comme `ne_vendrait_jamais` l'attend. ① RÔLE — convertir. ② CONTEXTE D'APPEL — la fonction
+        qui la porte. ③ ENTRÉE — `texte`. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : la sentinelle, une fraction ou None.
+        [rend: 1]
+        ⑥ TRAITEMENT — le mot, sinon le nombre ÷ 100. ⑦ UNITÉ — pourcents → fraction. ⑧ POURQUOI — —. ⑨ CE QUI CLOCHE — —.
+        ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main.
+        [sort: non]"""
+        if est_le_mot_du_stop_aucun(texte):
+            return STOP_AUCUN
+        try:
+            return float(texte) / 100
+        except ValueError:
+            return None
+    lus = [[OBJECTIF_AUCUN for v in valeurs_du_tableau(lignes, "tp") if est_le_mot_de_l_objectif_aucun(v)],
+           [stop_lu(v) for v in valeurs_du_tableau(lignes, "sl")],
+           [lire_horizon_ou_aucune(v) for v in valeurs_du_tableau(lignes, "horizon")]]
+    return MOTIF_NE_VENDRAIT_JAMAIS if any(ne_vendrait_jamais(t, s, h) for t in lus[0] for s in lus[1] for h in lus[2]) else ""
+
+
+# ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
 # LE CONTRAT DE LA VENTE SUR SIGNAL (Ven 25-12-2026, BACKLOG A-645 et A-1656). DÉCISION DE JEAN-LUC du 25-12-2026 à 14h19 :
 # « il faut faire passer le circuit avec la règle de Connors » ; et du 31-10-2026 à 17h24 : « Ajouter la vente au signal ».
 #   ① CE QUE C'EST — « revendre après la première clôture au-dessus de la moyenne simple des N dernières clôtures, jour
@@ -1935,9 +2130,19 @@ def est_le_mot_du_stop_aucun(x):
 #     REFUSE. Un lecteur qui l'accepte passe par `seuil_de_la_fiche_ou_aucun`.
 #   ④ LA VALEUR REFUSE TOUT CALCUL, comme STOP_AUCUN et HORIZON_AUCUNE : un programme non adapté tombe, il ne calcule
 #     pas faux.
+#   ⑤ UNE FAMILLE RÉGLABLE (25-12-2026, 15h24, « temps 2 » d'A-1656) : un nom de règle et un nombre. Les trois règles du
+#     chapitre 13 du livre qui suivent le cours : la moyenne, le plus haut, le RSI sur 2 séances. Une règle de plus
+#     s'ajoute ICI (son mot, sa lecture, ses bornes, sa phrase) et dans `MODULE_POSITIONS.SIGNAUX_DE_VENTE` (son calcul).
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════
-MOT_DE_LA_VENTE_SUR_SIGNAL = "clôture > MM%d"
-FORME_DE_LA_VENTE_SUR_SIGNAL = re.compile(r"^cl[ôo]ture\s*>\s*mm\s*([0-9]{1,3})$")
+MOYENNE, PLUS_HAUT, RSI_2_SEANCES = "moyenne", "plus haut", "RSI 2"
+FAMILLES_DE_VENTE_SUR_SIGNAL = {   # règle : (le mot écrit, sa lecture en minuscules, nombre au moins, au plus, en français)
+    MOYENNE: ("clôture > MM%d", re.compile(r"^cl[ôo]ture\s*>\s*mm\s*([0-9]{1,3})$"), 2, 999,
+              "première clôture au-dessus de la moyenne des %d dernières"),
+    PLUS_HAUT: ("clôture = plus haut de %d", re.compile(r"^cl[ôo]ture\s*=\s*plus\s+haut\s+de\s+([0-9]{1,3})$"), 2, 999,
+                "première clôture qui est la plus haute des %d dernières"),
+    RSI_2_SEANCES: ("RSI2 > %d", re.compile(r"^rsi\s*2\s*>\s*([0-9]{1,3})$"), 1, 99,
+                    "première clôture où le RSI sur 2 séances dépasse %d"),
+}
 
 
 def _refuser_le_calcul_de_la_vente(self, *autres):
@@ -1962,77 +2167,127 @@ def _refuser_le_calcul_de_la_vente(self, *autres):
 
 
 class VenteSurSignal:
-    """« Revendre après la première clôture au-dessus de la moyenne des `periode` dernières clôtures ».
+    """Une vente sur signal : une RÈGLE et son NOMBRE — « clôture > MM5 », « clôture = plus haut de 7 », « RSI2 > 65 ».
 
     ① RÔLE — Porter cette vente d'un programme à l'autre, à la place de l'objectif de gain.
-    ② CONTEXTE D'APPEL — Construite par `lire_vente_sur_signal` seule ; exécutée par `MODULE_POSITIONS.vendre`.
-    ③ ENTRÉE — `periode` : le nombre de clôtures de la moyenne, jour compris.
-    ④ CONDITIONS D'ENTRÉE — un entier d'au moins 2 : une clôture n'est jamais au-dessus d'elle-même.
-    ⑤ SORTIE — UN objet, égal à toute vente de même période, écrit « clôture > MM5 » par str().
+    ② CONTEXTE D'APPEL — Construite par `lire_vente_sur_signal` ; exécutée par `MODULE_POSITIONS.vendre`.
+    ③ ENTRÉE — `nombre` : le nombre de clôtures de la moyenne ou du plus haut, jour compris, ou le seuil du RSI ·
+      `regle` : une clé de FAMILLES_DE_VENTE_SUR_SIGNAL, la moyenne par défaut.
+    ④ CONDITIONS D'ENTRÉE — un entier dans les bornes de la règle : au moins 2 clôtures (une clôture n'est jamais au-dessus
+      d'elle-même, et serait toujours la plus haute d'une seule) ; un RSI de 1 à 99.
+    ⑤ SORTIE — UN objet, égal à toute vente de même règle et de même nombre, écrit par str() comme la fiche l'écrit.
       [rend: 1]
-    ⑥ TRAITEMENT — garder la période ; refuser tout calcul.
-    ⑦ UNITÉ — des séances cotées de la valeur.
-    ⑧ POURQUOI — Égalité et hachage par la PÉRIODE : la mémoire du jour au hasard (clé : objectif, stop, durée, barème)
-      sépare deux ventes différentes et réunit deux lectures de la même.
+    ⑥ TRAITEMENT — garder la règle et le nombre ; refuser tout calcul.
+    ⑦ UNITÉ — des séances cotées de la valeur, ou des points de RSI.
+    ⑧ POURQUOI — Égalité et hachage par la RÈGLE ET le nombre : la mémoire du jour au hasard (clé : objectif, stop, durée,
+      barème) sépare deux ventes différentes et réunit deux lectures de la même.
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — —
-    ⑪ TERMINAISON — Rend la main ; lève ValueError sur une période mal formée.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError sur une règle ou un nombre mal formé.
       [sort: non]
     """
-    __slots__ = ("periode",)
+    __slots__ = ("regle", "nombre")
 
-    def __init__(self, periode):
-        """Garde la période.
+    def __init__(self, nombre, regle=MOYENNE):
+        """Garde la règle et le nombre.
 
-        ① RÔLE — Refuser une période qui n'a pas de sens.
+        ① RÔLE — Refuser une règle inconnue, ou un nombre qui n'a pas de sens pour elle.
         ② CONTEXTE D'APPEL — `lire_vente_sur_signal`.
-        ③ ENTRÉE — `self` : la vente à remplir ; `periode` : un entier.
-        ④ CONDITIONS D'ENTRÉE — au moins 2
+        ③ ENTRÉE — `self` : la vente à remplir ; `nombre` : un entier ; `regle` : une clé de FAMILLES_DE_VENTE_SUR_SIGNAL.
+        ④ CONDITIONS D'ENTRÉE — le nombre est dans les bornes de la règle
         ⑤ SORTIE — —
           [rend: rien]
         ⑥ TRAITEMENT — contrôler, garder.
-        ⑦ UNITÉ — des séances cotées
+        ⑦ UNITÉ — des séances cotées, ou des points de RSI
         ⑧ POURQUOI — —
         ⑨ CE QUI CLOCHE — —
-        ⑩ EFFET — Pose `periode`.
+        ⑩ EFFET — Pose `regle` et `nombre`.
         ⑪ TERMINAISON — Rend la main, ou lève ValueError.
           [sort: non]
         """
-        if type(periode) is not int or periode < 2:
-            raise ValueError("vente sur signal : période %r, un entier d'au moins 2 est attendu" % (periode,))
-        self.periode = periode
+        famille = FAMILLES_DE_VENTE_SUR_SIGNAL.get(regle)
+        if famille is None or type(nombre) is not int or not famille[2] <= nombre <= famille[3]:
+            raise ValueError("vente sur signal : règle %r, nombre %r ; attendu une règle parmi %s, et un entier dans ses "
+                             "bornes" % (regle, nombre, ", ".join(FAMILLES_DE_VENTE_SUR_SIGNAL)))
+        self.regle, self.nombre = regle, nombre
 
     __int__ = __index__ = __float__ = _refuser_le_calcul_de_la_vente
     __lt__ = __le__ = __gt__ = __ge__ = _refuser_le_calcul_de_la_vente
     __add__ = __radd__ = __sub__ = __rsub__ = __mul__ = __rmul__ = _refuser_le_calcul_de_la_vente
     __truediv__ = __rtruediv__ = __neg__ = __abs__ = _refuser_le_calcul_de_la_vente
-    __eq__ = lambda self, autre: isinstance(autre, VenteSurSignal) and autre.periode == self.periode  # noqa: E731
-    __hash__ = lambda self: hash(("VenteSurSignal", self.periode))  # noqa: E731
-    __str__ = __repr__ = lambda self: MOT_DE_LA_VENTE_SUR_SIGNAL % self.periode  # noqa: E731
+    __eq__ = lambda self, autre: isinstance(autre, VenteSurSignal) and (autre.regle, autre.nombre) == (self.regle, self.nombre)  # noqa: E731
+    __hash__ = lambda self: hash(("VenteSurSignal", self.regle, self.nombre))  # noqa: E731
+    __str__ = __repr__ = lambda self: FAMILLES_DE_VENTE_SUR_SIGNAL[self.regle][0] % self.nombre  # noqa: E731
+
+    @property
+    def periode(self):
+        """Rend le nombre de clôtures d'une vente sur la MOYENNE, sous le nom du temps 1.
+
+        ① RÔLE — Donner la période de la moyenne à qui ne sait jouer que cette vente-là.
+        ② CONTEXTE D'APPEL — Les épreuves (le témoin « comme le livre » lit toute vente depuis le 26-12-2026).
+        ③ ENTRÉE — `self` : la vente.
+        ④ CONDITIONS D'ENTRÉE — sa règle est la moyenne
+        ⑤ SORTIE — UNE valeur : un entier. « clôture > MM5 » → 5.
+          [rend: 1]
+        ⑥ TRAITEMENT — contrôler la règle, rendre `nombre`.
+        ⑦ UNITÉ — des séances cotées
+        ⑧ POURQUOI — Le nombre de « RSI2 > 65 » est un seuil : le lire comme une période jouerait une moyenne de 65.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main ; lève AttributeError pour une autre règle.
+          [sort: non]
+        """
+        if self.regle != MOYENNE:
+            raise AttributeError("« %s » n'est pas une vente sur une moyenne : elle n'a pas de période" % self)
+        return self.nombre
+
+    def en_francais(self):
+        """Rend la vente dite en français.
+
+        ① RÔLE — Dire la vente à Jean-Luc, sans code.
+        ② CONTEXTE D'APPEL — `FAIRE_LA_FICHE_COMPLETE.reglage`.
+        ③ ENTRÉE — `self` : la vente.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : un texte. « clôture > MM5 » → « première clôture au-dessus de la moyenne des 5 dernières ».
+          [rend: 1]
+        ⑥ TRAITEMENT — la phrase de FAMILLES_DE_VENTE_SUR_SIGNAL, avec le nombre.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — La phrase vit à côté du mot qu'elle traduit (R-708).
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        return FAMILLES_DE_VENTE_SUR_SIGNAL[self.regle][4] % self.nombre
 
 
 def lire_vente_sur_signal(x):
     """Lit une case `tp` : la vente sur signal qu'elle nomme, ou None. LA reconnaissance du mot, pour tout le dépôt.
 
-    ① RÔLE — Reconnaître « clôture > MM5 » à un seul endroit (R-708).
+    ① RÔLE — Reconnaître « clôture > MM5 », « clôture = plus haut de 7 » et « RSI2 > 65 » à un seul endroit (R-708).
     ② CONTEXTE D'APPEL — `seuil_de_la_fiche_ou_aucun` et `lecture_du_soir` du juge ; PREPARER, DECLINER,
       `controler_fusion` de JOUER_LES_VERSIONS ; la fiche complète ; le juge à 8 critères.
-    ③ ENTRÉE — `x` : une case, « clôture > MM5 », « +4.0% », None…
+    ③ ENTRÉE — `x` : une case, « clôture > MM5 », « RSI2 > 70 », « +4.0% », None…
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : une `VenteSurSignal`, ou None. « Clôture>mm5 » → la vente ; « MM5 », « clôture > MM1 »,
-      « clôture < MM5 » → None.
+      « clôture < MM5 », « RSI2 > 100 », « RSI14 > 70 » → None.
       [rend: 1]
-    ⑥ TRAITEMENT — minuscules, blancs de bord retirés, forme exacte ; période d'au moins 2.
+    ⑥ TRAITEMENT — minuscules, blancs de bord retirés, puis la forme exacte de chaque règle ; un nombre hors des bornes de
+      sa règle rend None.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un mot exact, jamais deviné : un texte presque juste rend None, et le lecteur suivant le refuse.
-    ⑨ CE QUI CLOCHE — Une seule règle connue : au-dessus d'une moyenne simple. Les autres sorties du chapitre 13 (moyenne
-      10 jours, RSI au-dessus de 75…) : la première s'écrit déjà (MM10), pas les autres.
+    ⑨ CE QUI CLOCHE — Trois règles connues. Manquent, du chapitre 13 du livre, « la première clôture en hausse » ; et le RSI
+      sur un autre nombre de séances que 2, que le livre n'emploie pas pour vendre.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend toujours la main.
       [sort: non]
     """
-    m = FORME_DE_LA_VENTE_SUR_SIGNAL.match(str(x).strip().lower())
-    return VenteSurSignal(int(m.group(1))) if m and int(m.group(1)) >= 2 else None
+    texte = str(x).strip().lower()
+    for regle, (_mot, forme, au_moins, au_plus, _phrase) in FAMILLES_DE_VENTE_SUR_SIGNAL.items():
+        m = forme.match(texte)
+        if m and au_moins <= int(m.group(1)) <= au_plus:
+            return VenteSurSignal(int(m.group(1)), regle)
+    return None
 
 
 # ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════════

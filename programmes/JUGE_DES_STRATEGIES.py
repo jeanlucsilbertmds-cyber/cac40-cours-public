@@ -343,6 +343,8 @@ from COMMUN import lire_horizon_ou_aucune, HORIZON_AUCUNE
 # `seuil_de_la_fiche_ou_aucun` ; `seuil_de_la_fiche` (donc le soir et le juge à 8 critères) le refuse toujours
 from COMMUN import STOP_AUCUN, est_le_mot_du_stop_aucun
 from COMMUN import MOT_DU_STOP_AUCUN, MOT_DE_L_HORIZON_AUCUNE   # leur mot, dans l'empreinte des réglages
+from COMMUN import OBJECTIF_AUCUN, MOT_DE_L_OBJECTIF_AUCUN, est_le_mot_de_l_objectif_aucun   # « sans objectif » (A-1666, 27-12-2026)
+from COMMUN import ne_vendrait_jamais, MOTIF_NE_VENDRAIT_JAMAIS
 from COMMUN import lire_vente_sur_signal, VenteSurSignal   # « clôture > MM5 » à la place de l'objectif (A-645, 25-12-2026)
 from COMMUN import MOTIF_FIN_DES_DONNEES   # positions encore ouvertes à la fin des données (décision du 12-11-2026, 09h18)
 from COMMUN import lire_csv   # le réglage du soir (`soir_accepte_aucune`, 12-11-2026)
@@ -2895,7 +2897,7 @@ def seuil_de_la_fiche(fiche, champ):
 
 
 def seuil_de_la_fiche_ou_aucun(fiche, champ):
-    """Lit `tp` ou `sl` comme `seuil_de_la_fiche`, en acceptant de plus « sans stop » pour `sl` et une vente sur signal pour `tp`.
+    """Lit `tp` ou `sl` comme `seuil_de_la_fiche`, en acceptant de plus « sans stop » pour `sl`, « sans objectif » et une vente sur signal pour `tp`.
 
     ① RÔLE — LA lecture d'un seuil pour les lecteurs du juge qui ACCEPTENT une version sans stop : la porte 0, la
       lecture du jeu et `jouer` (la moulinette joue ses versions par `jouer`).
@@ -2906,10 +2908,10 @@ def seuil_de_la_fiche_ou_aucun(fiche, champ):
     ④ CONDITIONS D'ENTRÉE — Celles de `seuil_de_la_fiche`.
     ⑤ SORTIE — UNE valeur : `COMMUN.STOP_AUCUN` si `champ` vaut « sl » et que la case porte le mot « sans stop »
       (`COMMUN.est_le_mot_du_stop_aucun`) ; une `COMMUN.VenteSurSignal` si `champ` vaut « tp » et que la case la nomme
-      (« clôture > MM5 », A-645) ; sinon ce que rend `seuil_de_la_fiche`. Exemples : C5E10-QA-V1, `sl`
+      (« clôture > MM5 », A-645) ; `COMMUN.OBJECTIF_AUCUN` si elle porte « sans objectif » (A-1666) ; sinon ce que rend `seuil_de_la_fiche`. Exemples : C5E10-QA-V1, `sl`
       « -2.5% » → 0,025 ; une version de la moulinette, `sl` « sans stop » → STOP_AUCUN ; `tp` « sans stop » → refus.
       [rend: 1]
-    ⑥ TRAITEMENT — ① « sl » et le mot : rendre la sentinelle · ② « tp » et une vente sur signal : la rendre · ③ sinon
+    ⑥ TRAITEMENT — ① « sl » et le mot : rendre la sentinelle · ② « tp » et le mot : sa sentinelle ; « tp » et une vente sur signal : la rendre · ③ sinon
       déléguer à `seuil_de_la_fiche`.
     ⑦ UNITÉ — Une FRACTION du prix d'entrée, ou la valeur sans nombre.
     ⑧ POURQUOI — DÉCISION DE JEAN-LUC du 19-10-2026 à 20h22 (A-541) : la moulinette essaie le stop « sans stop ».
@@ -2917,7 +2919,7 @@ def seuil_de_la_fiche_ou_aucun(fiche, champ):
       un lecteur qui accepte le cas l'appelle explicitement. Le programme du soir lit le registre par
       `seuil_de_la_fiche` : il continue de refuser « sans stop » (A-645, garde-fou : aucune fiche VIVANTE ne reçoit
       une sortie que le soir ne sait pas tenir).
-    ⑨ CE QUI CLOCHE — « sans stop » n'existe que pour le stop : un objectif « sans objectif » n'est pas décidé. Une fiche
+    ⑨ CE QUI CLOCHE — Un champ après l'autre : une fiche sans objectif, sans stop et sans durée est refusée par `porte_0`. Une fiche
       ne porte pas à la fois un objectif et une vente sur signal (choix proposé, à valider par Jean-Luc).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main, ou lève ValueError comme `seuil_de_la_fiche`.
@@ -2925,6 +2927,9 @@ def seuil_de_la_fiche_ou_aucun(fiche, champ):
     """
     if champ == "sl" and est_le_mot_du_stop_aucun(fiche.get("sl")):
         return STOP_AUCUN
+    # « SANS OBJECTIF » (A-1666, décision de Jean-Luc du 27-12-2026 à 19h00) : la règle vend au bout de sa durée.
+    if champ == "tp" and est_le_mot_de_l_objectif_aucun(fiche.get("tp")):
+        return OBJECTIF_AUCUN
     # LA VENTE SUR SIGNAL (A-645, décision de Jean-Luc du 25-12-2026 à 14h19) : « clôture > MM5 » à la place de l'objectif.
     if champ == "tp" and lire_vente_sur_signal(fiche.get("tp")) is not None:
         return lire_vente_sur_signal(fiche.get("tp"))
@@ -3137,6 +3142,10 @@ def porte_0(fiche):
     # (`MODULE_POSITIONS.vendre`) et le programme du soir la traitent.
     if "horizon" not in manq and lire_horizon_ou_aucune(fiche.get("horizon")) is None:
         manq.append("horizon illisible")
+    # SANS OBJECTIF, SANS STOP ET SANS DURÉE, ON NE VENDRAIT JAMAIS (A-1666, 27-12-2026) : refusée ici, avant tout calcul.
+    if not manq and ne_vendrait_jamais(*(seuil_de_la_fiche_ou_aucun(fiche, c) for c in ("tp", "sl")),
+                                       lire_horizon_ou_aucune(fiche.get("horizon"))):
+        manq.append(MOTIF_NE_VENDRAIT_JAMAIS)
     # LA PORTE REND LES BORNES QU'ELLE VIENT DE VALIDER. Sans cela, main()
     # redecoupait le champ a la main alors que la porte venait de le lire
     # proprement — DEUX lectures du meme champ, sous deux formes. A-308 en germe.
@@ -3193,6 +3202,9 @@ MOTIF_SANS_STOP_AU_SOIR = (
 MOTIF_VENTE_SUR_SIGNAL_AU_SOIR = (
     "vente sur signal : le soir ne sait pas suivre une position vendue sur signal (garde-fou d'A-645 ; c'est un réglage du "
     "laboratoire)")
+MOTIF_SANS_OBJECTIF_AU_SOIR = (
+    "sans objectif : le soir ne sait pas tenir une position sans objectif (A-1666 ; « sans objectif » est un réglage du "
+    "laboratoire)")
 MOTIF_AUCUNE_AU_SOIR = (
     "horizon « aucune » refusé au soir : réglage « %s » de %s ≠ « accepter » (À DÉCIDER par Jean-Luc : le bloc 4 "
     "suffit-il pour dire que le soir sait lire « aucune », A-644 ?)" % (REGLAGE_HORIZON_AUCUNE_AU_SOIR,
@@ -3243,7 +3255,7 @@ def lecture_du_soir(racine, fiche):
       `horizons_illisibles`).
       [rend: 3]
     ⑥ TRAITEMENT — ① stop « sans stop » → refus MOTIF_SANS_STOP_AU_SOIR ; objectif remplacé par une vente sur signal →
-      refus MOTIF_VENTE_SUR_SIGNAL_AU_SOIR (A-645, 25-12-2026) · ② `seuil_de_la_fiche` (strict) pour tp et sl
+      refus MOTIF_VENTE_SUR_SIGNAL_AU_SOIR (A-645, 25-12-2026) ; « sans objectif » → refus MOTIF_SANS_OBJECTIF_AU_SOIR (A-1666) · ② `seuil_de_la_fiche` (strict) pour tp et sl
       · ③ horizon par `lire_horizon_ou_aucune` : « aucune » → refus MOTIF_AUCUNE_AU_SOIR sauf si `soir_accepte_aucune`.
     ⑦ UNITÉ — Fractions ; séances.
     ⑧ POURQUOI — Défaut D1 du relecteur neuf du 11-11-2026 (23h56) : après l'ajout de « sans stop » au laboratoire,
@@ -3264,6 +3276,8 @@ def lecture_du_soir(racine, fiche):
         raise ValueError(MOTIF_SANS_STOP_AU_SOIR)
     if lire_vente_sur_signal(fiche.get("tp")) is not None:
         raise ValueError(MOTIF_VENTE_SUR_SIGNAL_AU_SOIR)
+    if est_le_mot_de_l_objectif_aucun(fiche.get("tp")):
+        raise ValueError(MOTIF_SANS_OBJECTIF_AU_SOIR)
     tp, sl = seuil_de_la_fiche(fiche, "tp"), seuil_de_la_fiche(fiche, "sl")
     h = lire_horizon_ou_aucune(fiche.get("horizon", ""))
     if h is HORIZON_AUCUNE and not soir_accepte_aucune(racine):
@@ -3684,7 +3698,7 @@ def empreinte_des_reglages(ligne, lire_module):
           COMMUN).
         ④ CONDITIONS D'ENTRÉE — —
         ⑤ SORTIE — UNE valeur, écrivable en JSON : ensemble → ["ensemble", liste triée] ; tuple ou liste → liste ;
-          STOP_AUCUN, HORIZON_AUCUNE, une vente sur signal → ["mot", leur mot] ; nombre → ["nombre", repr du décimal, −0.0 ramené à 0.0] ;
+          STOP_AUCUN, OBJECTIF_AUCUN, HORIZON_AUCUNE, une vente sur signal → ["mot", leur mot] ; nombre → ["nombre", repr du décimal, −0.0 ramené à 0.0] ;
           texte et None tels quels.
         [rend: 1]
         ⑥ TRAITEMENT — selon le type, dans cet ordre : valeur unique (par identité, `is`) · booléen → refus (avant le
@@ -3698,6 +3712,8 @@ def empreinte_des_reglages(ligne, lire_module):
         [sort: non]"""
         if valeur is STOP_AUCUN:
             return ["mot", MOT_DU_STOP_AUCUN]
+        if valeur is OBJECTIF_AUCUN:
+            return ["mot", MOT_DE_L_OBJECTIF_AUCUN]
         if isinstance(valeur, VenteSurSignal):
             return ["mot", str(valeur)]
         if valeur is HORIZON_AUCUNE:
@@ -5798,7 +5814,7 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     ② CONTEXTE D'APPEL — `jouer`, à chaque signal retenu ; l'étalon de hasard (`MODULE_JUGEMENT.etalon_hasard`),
       par la fonction que `juger` lui passe, à chaque achat tiré au sort.
     ③ ENTRÉE — `v` : la valeur · `serie` : sa série entière · `j` : le rang de la séance d'achat · `tp`, `sl` : les
-      seuils en FRACTIONS (`tp` peut être une vente sur signal, `COMMUN.VenteSurSignal`, A-645) · `h` : l'horizon en séances, ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale, depuis le
+      seuils en FRACTIONS (`tp` peut être une vente sur signal, `COMMUN.VenteSurSignal`, A-645, ou `COMMUN.OBJECTIF_AUCUN`, A-1666) · `h` : l'horizon en séances, ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale, depuis le
       11-11-2026, plan V7 bloc 4 : `vendre` ne vend alors que sur l'objectif, le stop ou la fin des données) ·
       `mod_positions` : le module des positions (`vendre`,
       `frais_aller_retour`) · `recu` : (racine, nom) d'un préenregistrement poussé, EXIGÉ si l'entrée touche la fenêtre
@@ -5919,6 +5935,10 @@ TEXTE_POINT_MORT_VENTE_SUR_SIGNAL = ("NON DEFINI — vente sur signal : le point
                                      "n'y en a pas (A-645) ; aucun verdict face au point mort n'est rendu")
 
 
+TEXTE_POINT_MORT_SANS_OBJECTIF = ("NON DEFINI — « sans objectif » : le point mort suppose un gain fixe a l'objectif, il n'y en a "
+                                  "pas (A-1666) ; aucun verdict face au point mort n'est rendu")
+
+
 def texte_point_mort_absent(tp, sl):
     """Rend la phrase qui dit pourquoi une fiche n'a pas de point mort, ou "" si elle en a un.
 
@@ -5928,7 +5948,7 @@ def texte_point_mort_absent(tp, sl):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : un texte.
       [rend: 1]
-    ⑥ TRAITEMENT — « sans stop » d'abord, puis vente sur signal.
+    ⑥ TRAITEMENT — « sans stop » d'abord, puis « sans objectif », puis vente sur signal.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le point mort suppose un gain fixe ET une perte fixe : sans l'un des deux, il n'est pas défini.
     ⑨ CE QUI CLOCHE — Avec les deux à la fois, seul « sans stop » est nommé.
@@ -5938,6 +5958,8 @@ def texte_point_mort_absent(tp, sl):
     """
     if sl is STOP_AUCUN:
         return TEXTE_POINT_MORT_SANS_STOP
+    if tp is OBJECTIF_AUCUN:
+        return TEXTE_POINT_MORT_SANS_OBJECTIF
     return TEXTE_POINT_MORT_VENTE_SUR_SIGNAL if isinstance(tp, VenteSurSignal) else ""
 
 
@@ -6200,7 +6222,12 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
     tp = seuil_de_la_fiche_ou_aucun(fiche, "tp")   # une fraction, ou une vente sur signal (A-645, 25-12-2026)
     sl = seuil_de_la_fiche_ou_aucun(fiche, "sl")
     sans_stop = sl is STOP_AUCUN
-    sur_signal = isinstance(tp, VenteSurSignal)   # pas d'objectif chiffré : pas de point mort non plus (A-645, 25-12-2026)
+    # pas d'objectif chiffré, vente sur signal (A-645) ou « sans objectif » (A-1666) : pas de point mort non plus
+    sans_chiffre = isinstance(tp, VenteSurSignal) or tp is OBJECTIF_AUCUN
+    # le mot court qui dit laquelle des deux, aux trois endroits où `juger` l'écrit
+    _sortie_du_gain = MOT_DE_L_OBJECTIF_AUCUN if tp is OBJECTIF_AUCUN else "vente sur signal"
+    _pas_de_point_mort = ("stop « sans stop », A-541 ④" if sans_stop else
+                          "%s, %s" % (_sortie_du_gain, "A-1666" if tp is OBJECTIF_AUCUN else "A-645"))
     h = lire_horizon_ou_aucune(fiche["horizon"])
     # UN HORIZON ILLISIBLE N'OBTIENT PAS DE VERDICT (relecteur neuf du 11-11-2026, tour 2, N2) : `jouer` le refuse
     # déjà ; sans ce refus, `juger` le changeait en un embargo de 21 séances (« "" », None, 0, « 0 », « aucun »…).
@@ -6233,7 +6260,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
     # comparaison).
     # SANS STOP : le calcul n'est PAS appelé (A-541 ④ : avec une valeur vide il s'arrête en erreur ; avec un très
     # grand stop il rend un chiffre faux, 96,4 % pour 99 %) ; pm vaut None et chaque verdict face à lui est tu.
-    pm = None if sans_stop or sur_signal else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)   # FRACTIONS, cf. Y1
+    pm = None if sans_stop or sans_chiffre else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)   # FRACTIONS, cf. Y1
     print("\n    ── JUGEMENT ─────────────────────────────────────────")
     if pm is None:
         print("    POINT MORT           %s  ·  reussite %s %%" % (texte_point_mort_absent(tp, sl), wr))
@@ -6302,7 +6329,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
               .format(b["n"], b.get("wr")))
         if b.get("wr") is not None and pm is None:
             print("      verdict            NON RENDU — point mort non defini (%s)" % (
-                "stop « sans stop », A-541 ④" if sans_stop else "vente sur signal, A-645"))
+                _pas_de_point_mort))
         elif b.get("wr") is not None:
             print("      verdict            {} point mort de {:+.1f} pts"
                   .format("au-dessus du" if b["wr"] > pm else "sous le", b["wr"] - pm))
@@ -6361,7 +6388,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             _ns = fg.get("n_sous_le_point_mort", 0)
             if pm is None:
                 print("      verdict            NON RENDU — point mort non defini (%s)" % (
-                    "stop « sans stop », A-541 ④" if sans_stop else "vente sur signal, A-645"))
+                    _pas_de_point_mort))
             elif fg.get("toutes_tiennent") is not None:
                 if fg["toutes_tiennent"]:
                     print("      verdict            les {} fenetres exploitables"
@@ -6489,7 +6516,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
                   la table : `CRITERES_VALIDATION_EXPERTS`, lignes 1730 à 1740, qui porte les neuf seuils et le sens de comparaison de chacun
     """
                 f2 = dict(fiche)
-                f2["tp"] = str(p["tp"]) if "tp" in p else fiche["tp"]   # une vente sur signal ne bouge pas (A-645)
+                f2["tp"] = str(p["tp"]) if "tp" in p else fiche["tp"]   # ni une vente sur signal (A-645) ni « sans objectif » ne bougent
                 f2["sl"] = str(p["sl"]) if "sl" in p else fiche["sl"]   # « sans stop » ne bouge pas (lot A645)
                 # « aucune » ne varie pas : le voisinage ne bouge alors que l'objectif et la perte acceptée.
                 f2["horizon"] = str(int(round(p["horizon"]))) if "horizon" in p else fiche["horizon"]
@@ -6513,7 +6540,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             # Les voisins se calculent en POURCENTS ; `_rejouer` reçoit des FRACTIONS, comme la fiche lue.
             # un réglage ABSENT du centre ne bouge pas (`grille_du_voisinage`, ⑨ ①) : la durée « aucune », et depuis
             # le 02-12-2026 (lot A645) le stop « sans stop » — ni plus large ni plus serré qu'aucun stop
-            _centre = {} if sur_signal else {"tp": round(tp * 100, 4)}
+            _centre = {} if sans_chiffre else {"tp": round(tp * 100, 4)}
             if not sans_stop:
                 _centre["sl"] = round(sl * 100, 4)
             if h is not HORIZON_AUCUNE:
@@ -6531,7 +6558,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             for _p in _rv["bougent"]:
                 if _p not in _centre:
                     print("      ne bouge pas       %s : %s" % (_p, "stop « sans stop »" if _p == "sl"
-                                                             else "vente sur signal" if _p == "tp"
+                                                             else _sortie_du_gain if _p == "tp"
                                                              else "duree « aucune »"))
             for _c in _g["confondus"]:
                 print("      CONFONDUS          %s" % _c)
