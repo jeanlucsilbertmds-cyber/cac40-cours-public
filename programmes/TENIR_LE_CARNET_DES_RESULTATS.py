@@ -1052,31 +1052,37 @@ def ranger_un_temoin(depot, chemin, mention=""):
     return inscrire(depot, ligne, {"%s_%s.csv" % (C.ESSAI_D_UN_TEMOIN, sid): octets})
 
 
-def fiche_de_la_chaine(ch):
+def fiche_de_la_chaine(ch, neuve=False):
     """Rend les fichiers de la fiche complète d'une chaîne.
 
     ① RÔLE — Dire à un seul endroit quels fichiers font la fiche.
     ② CONTEXTE D'APPEL — L'usage --ajouter-la-fiche ; `LANCER_UNE_STRATEGIE.faire_la_fiche`.
-    ③ ENTRÉE — `ch` : le dossier de la chaîne.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `neuve` : vrai si la fiche vient d'être faite et que la stratégie a acheté.
     ④ CONDITIONS D'ENTRÉE — programmes/FAIRE_LA_FICHE_COMPLETE.py y a écrit sa fiche.
-    ⑤ SORTIE — UNE valeur : {nom : octets} : le message court « .txt », le tableau « .csv », et le texte détaillé, absent
-      seulement si la stratégie n'a rien acheté.
+    ⑤ SORTIE — UNE valeur : {nom : octets} : le message court « .txt », le tableau « .csv », le texte détaillé et la fourchette
+      selon le jour de départ, ces deux derniers absents si la stratégie n'a rien acheté ;
+      et ce que le tri a écrit, si la chaîne le porte.
       [rend: 1]
-    ⑥ TRAITEMENT — les fichiers C.PREFIXE_DE_LA_FICHE à la racine du dossier ; `completer` lit le tableau.
+    ⑥ TRAITEMENT — les fichiers C.PREFIXE_DE_LA_FICHE, C.PREFIXE_DE_LA_FOURCHETTE et C.PREFIXE_DE_LA_SORTIE_DU_TRI à la racine du dossier ; `completer` lit le tableau.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — « Chaque bout se confronte au contrat » (instructions du projet, §7).
-    ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — Lit.
+    ⑨ CE QUI CLOCHE — Sans `neuve`, une fourchette absente est dite, non refusée : une chaîne dont la fiche date d'avant le 27-12-2026
+      n'en a pas.
+    ⑩ EFFET — Lit ; affiche.
     ⑪ TERMINAISON — Rend la main ou lève V.Impossible.
       [sort: non]
     """
     fichiers = {}
     for f in sorted(os.listdir(ch)):
-        if f.startswith(C.PREFIXE_DE_LA_FICHE) and f.endswith((".txt", ".csv")):
+        if f.startswith((C.PREFIXE_DE_LA_FICHE, C.PREFIXE_DE_LA_FOURCHETTE, C.PREFIXE_DE_LA_SORTIE_DU_TRI)) and f.endswith((".txt", ".csv")):
             with open(os.path.join(ch, f), "rb") as fh:
                 fichiers[f] = fh.read()
-    if sorted(f[-4:] for f in fichiers if C.SUFFIXE_DU_DETAIL not in f) != [".csv", ".txt"]:
+    if sorted(f[-4:] for f in fichiers if C.SUFFIXE_DU_DETAIL not in f and f.startswith(C.PREFIXE_DE_LA_FICHE)) != [".csv", ".txt"]:
         raise V.Impossible("carnet : %s ne porte pas une fiche complète (%s)" % (ch, sorted(fichiers)))
+    if not any(f.startswith(C.PREFIXE_DE_LA_FOURCHETTE) for f in fichiers):
+        if neuve:
+            raise V.Impossible("carnet : fiche neuve SANS sa fourchette selon le jour de départ dans %s, rien n'est rangé" % ch)
+        print("⚠️ FOURCHETTE ABSENTE de %s : ancienne fiche, ou stratégie qui n'a rien acheté" % ch)
     return fichiers
 
 
@@ -1105,8 +1111,9 @@ def completer(depot, id_lancement, fichiers):
     if len(lignes) != 1:
         raise V.Impossible("carnet : %s est %d fois à l'index, rien n'est ajouté" % (id_lancement, len(lignes)))
     for nom, octets in fichiers.items():
-        table = lire_table(octets, C.FICHE_COMPLETE, nom) if nom.endswith(".csv") else []
-        if any("DEMANDÉE" in l["roles"] for l in table):
+        champs = C.FOURCHETTE_SELON_LE_DEPART if nom.startswith(C.PREFIXE_DE_LA_FOURCHETTE) else C.FICHE_COMPLETE
+        table = lire_table(octets, champs, nom) if nom.endswith(".csv") else []
+        if any("DEMANDÉE" in l.get("roles", "") for l in table):
             raise V.Impossible("carnet : %s montre des versions demandées à la main, pas celles de la règle ; rien n'est ajouté"
                                % nom)
         if nom.endswith(".csv") and not table and lignes[0]["resultat"] == C.CARNET_VERSIONS_JOUEES:

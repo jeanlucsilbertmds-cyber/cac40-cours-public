@@ -404,8 +404,19 @@ def mesures_des_70_pour_l_affichage(racine, fiche):
                                                                          "VOISINAGE.csv"))}
         juge = _COM.lire_reglages_du_voisinage_du_juge(os.path.join(racine, "donnees", "combinatoires",
                                                                     "VOISINAGE_DU_JUGE.csv"))
+        # LE SIGNAL DE CHAQUE VERSION (A-542, 25-12-2026) : le tableau des résultats ne le porte pas, la combinatoire si ;
+        # sans lui, un voisin serait pris parmi des versions d'un autre signal
+        _marque = VC.marque_de(fiche)      # None : la fiche ne vient pas de la moulinette, elle n'a pas de combinatoire (26-12-2026)
+        _ch = VC.dossier(racine, *_marque) if _marque else ""
+        _comb = VC.temoins(_ch).get("1-decliner") if _marque else None
+        _sig = {l["id_version"]: JS.declaration_du_signal(l)[2] for l in (VC.lire(os.path.join(_ch, _comb[0])) if _comb else ())
+                if "reglages_signal" in l}
+        lignes = [dict(l, **{"reglages_signal": _sig.get(l["id_version"], "")}) for l in lignes] if _sig else lignes
+        # de même l'achat à prix fixé (A-1666) : un voisin se prend au même pourcentage
+        _ent = {l["id_version"]: l["entree"] for l in (VC.lire(os.path.join(_ch, _comb[0])) if _comb else ()) if "entree" in l}
+        lignes = [dict(l, entree=_ent.get(l["id_version"], "")) for l in lignes] if _ent else lignes
         carte, r_c = AV.carte_des_reglages_voisins(lignes, fiche.get("id"), vois, juge)
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, VC.Impossible) as e:
         carte, r_c = None, "carte des voisins impossible : %s: %s" % (type(e).__name__, e)
     rendu["carte_des_voisins"] = carte
     rendu["raisons"]["carte_des_voisins"] = r_c
@@ -783,7 +794,7 @@ def _reglages_du_jeu(fiche):
       10-12-2026) → ({…, sl: COMMUN.STOP_AUCUN, …}, "") ; `tp` « sans stop » → (None, « seuils illisibles : … »).
       [rend: 2]
     ⑥ TRAITEMENT — ① `JS.porte_0` (fiche incomplète → None) · ② `tp` et `sl` par
-      `JS.seuil_de_la_fiche_ou_aucun` (« sans stop » → STOP_AUCUN ; « clôture > MM5 » → une vente sur signal, A-645) ; une ValueError → None et son texte · ③ l'horizon
+      `JS.seuil_de_la_fiche_ou_aucun` (« sans stop » → STOP_AUCUN ; « sans objectif » → OBJECTIF_AUCUN, A-1666 ; « clôture > MM5 » → une vente sur signal, A-645) ; une ValueError → None et son texte · ③ l'horizon
       par `JS.lire_horizon_ou_aucune` ; illisible → None.
     ⑦ UNITÉ — Seuils en FRACTIONS du prix d'entrée (ou STOP_AUCUN) ; horizon en séances (ou HORIZON_AUCUNE).
     ⑧ POURQUOI — Cause 6 du test d'arrivée (A-1372, mesurée le 10-12-2026 vers 10h47) : le jeu lisait `sl` par la
@@ -810,7 +821,8 @@ def _reglages_du_jeu(fiche):
     h = JS.lire_horizon_ou_aucune(fiche.get("horizon"))
     if h is None:
         return None, "horizon illisible : lu %r" % (fiche.get("horizon"),)
-    return {"tp": tp, "sl": sl, "h": h}, ""
+    achat = JS.achat_de_la_fiche(fiche)   # A-1666 : une case de plus pour un achat à prix fixé seulement
+    return dict({"tp": tp, "sl": sl, "h": h}, **({} if achat is None else {"achat": achat})), ""
 
 
 # LE REFUS HORS CHAÎNE (A-1375, décision de Jean-Luc du Jeu 10-12-2026 à 13h01 : « 1 et explication partout ou
@@ -1484,7 +1496,7 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
     # les COMPTE, avec le recul de la fin des achats (défaut B1 du superviseur du 18-12-2026), pour `_rendre`
     soldees = positions_soldees_a_la_fin_de_l_examen(ops, prep)
     return {"ops": ops, "cours": prep["cours"], "lecture": prep["lecture"], "mnemo": prep["mnemo"],
-            "mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"], "h": prep["h"], "univ": prep["univ"],
+            "mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"], "h": prep["h"], "achat": prep.get("achat"), "univ": prep["univ"],
             "periode": prep["periode"], "recu": recu,
             "seances_d_examen_lues": prep["couverture"]["seances_d_examen_lues"],
             "ligne_m": prep.get("ligne_m", ""), "ligne_du_pire": ligne_p, "echec_du_pire": echec_p,
@@ -1563,7 +1575,7 @@ def _hasard(racine, jeu, s_hasard):
     # LA MÉCANIQUE UNIQUE DU TIRAGE (lot E4-2, 05-12-2026 ; superviseur R-759, condition ⑤ ; R-708) : l'achat imaginaire
     # au MÊME gain jugé que la stratégie, glissement compris (lot V, A-1068 (c)), et la règle d'achat du juge ; sans
     # mémoire (une fiche, un jugement) — avant ce lot, deux lambdas écrites ici, une troisième écriture au banc
-    entree, admis = C2.mecanique_du_tirage(JS, cours, tp, sl, h, mod_pos, lecture, jeu["recu"])
+    entree, admis = C2.mecanique_du_tirage(JS, cours, tp, sl, h, mod_pos, lecture, jeu["recu"], achat=jeu.get("achat"))
     rendus = []
     for mode in MODES_DU_HASARD:
         rendus.append(J.etalon_hasard(
@@ -1575,7 +1587,7 @@ def _hasard(racine, jeu, s_hasard):
             # au MÊME gain jugé que la stratégie, glissement compris (réunion 2, lot A × lot V, A-1068 (c), R-708).
             # Lot des manques du juge (05-12-2026) : écrite UNE fois, `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente`,
             # que la moulinette appelle aussi pour le côté 70 % du tableau « D'OÙ VIENT LE GAIN » (A-1081)
-            revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu["recu"]),
+            revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu["recu"], achat=jeu.get("achat")),
             seances=(lecture or {}).get("seances")))
     return rendus
 
