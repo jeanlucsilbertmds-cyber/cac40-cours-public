@@ -45,7 +45,10 @@ LECTURES_EXTRAITES = {   # chaque lecture extraite : les fonctions qui DOIVENT l
     # jour, A-780), qui seule lit la case par `mnemoniques_de_l_univers` pour eux ; même propriété, un étage de plus.
     "mnemoniques_de_l_univers": {"valeurs_jouees", "lecture_de_jeu"},
     "valeurs_jouees": {"jouer", "juger"},
-    "cle_d_entree": {"manques_du_jeu", "lecture_de_jeu"},
+    # 27-12-2026 (A-1666) : le jeu et la lecture lisent la case `entree` par `moment_d_achat`, qui appelle `cle_d_entree`
+    "cle_d_entree": {"manques_du_jeu", "moment_d_achat"},
+    "moment_d_achat": {"achat_de_la_fiche", "lecture_de_jeu"},
+    "achat_de_la_fiche": {"jouer", "juger"},
     "reglages_du_texte": {"manques_du_signal", "signal_de_la_fiche", "lecture_de_jeu"},
     "donnees_du_texte": {"manques_du_jeu", "lecture_de_jeu"},
     # la seule lecture des colonnes du signal (superviseur R-759 du lot S_kk, avant le tour 2, 17h33-17h38)

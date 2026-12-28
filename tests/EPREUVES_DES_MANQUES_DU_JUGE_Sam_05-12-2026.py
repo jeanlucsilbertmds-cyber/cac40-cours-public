@@ -512,12 +512,12 @@ SABOTAGES = [
      'rendu["effet_des_70"], rendu["raisons"]["effet_des_70"] = C.effet_70_de_la_ligne(ligne)',
      'rendu["effet_des_70"], rendu["raisons"]["effet_des_70"] = None, ""'),
     ("S17_revente_avec_stop", "MODULE_CONTROLE_2_DU_HASARD.py",
-     'float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu))',
-     'float("inf"), 0.025, d, mod_pos, lecture, None, recu))'),
+     'float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu,\n',
+     'float("inf"), 0.025, d, mod_pos, lecture, None, recu,\n'),
     ("S18_affichage_hors_contrat", "CONTRATS_DES_FICHIERS.py", '"nombre_d_essais", "assez_de_donnees")',
      '"nombre_d_essais")'),
     ("S19_porte_garde_sa_lambda", "JUGER_UNE_FICHE.py",
-     "            revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu[\"recu\"]),",
+     "            revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu[\"recu\"], achat=jeu.get(\"achat\")),",
      "            revendre=lambda v, j, d: J.operation_au_gain_juge(JS.jouer_une_entree(v, cours[v], j, float(\"inf\"), "
      "COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, jeu[\"recu\"])),"),
 ]
