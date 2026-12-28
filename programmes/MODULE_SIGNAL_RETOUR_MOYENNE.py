@@ -60,7 +60,8 @@ def controler_exclues(qui, exclues):
     """Refuse une liste d'exclusions mal formée.
 
     ① RÔLE — La seule écriture du contrôle de `exclues`.
-    ② CONTEXTE D'APPEL — `_controler_reglages` de ce module et de `programmes/MODULE_SIGNAL_PEU_LIQUIDES.py`.
+    ② CONTEXTE D'APPEL — `_controler_reglages` de ce module, de `programmes/MODULE_SIGNAL_PEU_LIQUIDES.py` et de
+      `programmes/MODULE_SIGNAL_ECART_ATTENDU.py`.
     ③ ENTRÉE — `qui` : le nom de la fonction de signal, pour le message · `exclues` : le réglage lu dans la fiche.
     ④ CONDITIONS D'ENTRÉE — Aucune : c'est elle qui les vérifie.
     ⑤ SORTIE — Aucune valeur.
@@ -82,7 +83,7 @@ def dates_controlees(qui, ohlcv):
     """Rend les dates d'une série, ou la refuse.
 
     ① RÔLE — La seule lecture des dates d'une série.
-    ② CONTEXTE D'APPEL — `signaux_retour_moyenne` ; `signaux_peu_liquides`.
+    ② CONTEXTE D'APPEL — `signaux_retour_moyenne` ; `signaux_peu_liquides` ; `signaux_ecart_attendu`.
     ③ ENTRÉE — `qui` : le nom de la fonction de signal, pour le message · `ohlcv` : les séances d'une valeur.
     ④ CONDITIONS D'ENTRÉE — Aucune.
     ⑤ SORTIE — UNE valeur : la liste des dates AAAA-MM-JJ, dans l'ordre reçu.

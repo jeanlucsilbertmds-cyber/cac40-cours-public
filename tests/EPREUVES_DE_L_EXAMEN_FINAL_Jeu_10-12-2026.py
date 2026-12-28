@@ -374,6 +374,12 @@ def cas(source, travail, sabotage):
     neuve("E06")
     juger_a_quatre(copie, RETENUES)
     poser_la_chaine_au_depot(copie, depot)
+    # LE REGISTRE DU DÉPÔT JUGÉ (24-12-2026, A-1647) : le lanceur y lit si la fiche mère ferme l'examen, avant J1PREP ; un
+    # vrai dépôt le porte toujours, le dépôt factice ne l'avait pas. Un registre absent arrête le lanceur (R-734).
+    import CONTRATS_DES_FICHIERS as C
+    os.makedirs(os.path.join(depot, "donnees"), exist_ok=True)
+    with open(os.path.join(depot, C.REGISTRE_DES_STRATEGIES), "w", encoding="utf-8") as h:
+        h.write("id,bloque_par\n%s,\n" % SID)
     n0 = len(appels(depot))
     r = subprocess.run([sys.executable, "-B", "-c", r'''
 import json, os, sys
@@ -404,7 +410,6 @@ print(json.dumps({"c1": c1, "x1": e1.get("examen_final"), "a1": a1, "c2": c2, "x
     # `VERIFIER_LA_CHAINE.chaines_sans_examen_final` sur la copie — E01 (verdict rendu) n'est pas listée ; E02 (refusée
     # en E4, aucun verdict) l'est ; un registre des essais qui porte un préenregistrement d'ENVOI au nom de la
     # stratégie l'efface (le dépôt jugé : le regard y est inscrit) ; un autre nom ne l'efface pas.
-    import CONTRATS_DES_FICHIERS as C
     l1, r1 = V.chaines_sans_examen_final(copie, ({}, C.FAMILLE_D_UN_ENVOI))
     pre = {"x": {"nature": "PREENREGISTREMENT", "famille": C.FAMILLE_D_UN_ENVOI, "fiche_id": SID}}
     autre = {"x": {"nature": "PREENREGISTREMENT", "famille": C.FAMILLE_D_UN_ENVOI, "fiche_id": "AUTRE"}}

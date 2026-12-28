@@ -616,7 +616,11 @@ def m1():
     jouable (la valeur de la fiche comprise, les doublons d'ensemble retirés) ; DECLINER la croise APRÈS les
     obligatoires (deux fois plus de versions, colonne `quand_jouer`) ; JOUER_LES_VERSIONS la porte dans la fiche
     fusionnée et `controler_fusion` la confronte ; sans ligne, colonnes et numéros d'avant. Le VRAI voisinage du dépôt
-    porte la ligne, avec « toujours » seul. [rend: 1] [sort: non]"""
+    porte la ligne : « toujours » en tête, puis les quatre types de marché croisés, chacun une fois et rien d'autre
+    (28-12-2026 ; avant : « toujours » seul. Décision écrite dans la ligne « quand_jouer » de VOISINAGE.csv ; son
+    entrée A-1079 est au BACKLOG de la version travail-carte, commit aa5c3a2e0, pas à celui de main : A-1079, Jean-Luc, 27-11-2026 à 16h30,
+    « il faut en déclarer peu (4 types + « toujours », par exemple) », appliquée le 03-12-2026 par le lot M2, choix DÉLÉGUÉ
+    A-1160). Les types sont lus au module qui les définit, pas recopiés. [rend: 1] [sort: non]"""
     import csv
     m = modules()
     PV, DL, JV, J = m["PV"], m["DL"], m["JV"], m["J"]
@@ -633,10 +637,12 @@ def m1():
     ecart = JV.controler_fusion(J, dict(ver1[-1], quand_jouer="toujours"), dict(ver1[-1]))
     with open(os.path.join(RACINE, "donnees", "combinatoires", "VOISINAGE.csv"), encoding="utf-8") as f:
         vrai = {r["parametre"]: r for r in csv.DictReader(f)}
+    liste_vraie = vrai.get("quand_jouer", {}).get("liste", "").split(";")
+    quatre = list(m["Q"].TYPES_DE_MARCHE)
     ok = (not manq and lig[0]["valeurs_a_essayer"] == "toujours;AGITE" and "quand_jouer" not in col0
           and col1[-3] == "quand_jouer" and len(ver1) == 2 * len(ver0) and fus["quand_jouer"] == "AGITE"
           and pareil == [] and len(ecart) == 1 and ecart[0].startswith("quand_jouer")
-          and vrai.get("quand_jouer", {}).get("liste") == "toujours")
+          and liste_vraie[:1] == ["toujours"] and sorted(liste_vraie[1:]) == sorted(quatre) and len(quatre) == 4)
     return ok, "valeurs %s · versions %d → %d · colonnes %s · même version %s · écart %s" % (
         lig[0]["valeurs_a_essayer"] if lig else manq, len(ver0), len(ver1), col1[3:-2], pareil, ecart)
 

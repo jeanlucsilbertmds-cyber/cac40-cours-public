@@ -52,16 +52,18 @@ SABOTAGES = {
     # introuvable (2 fois) ») : le mode « meme_type » (A-1128) a ajouté un second `op = entree(v, j)`, et l'étalon de
     # revente (lot V) un second `joues.append(n)`. Même geste saboté, à la même place : le tirage des modes « date » et
     # « valeur » d'`etalon_hasard`, et l'effectif joué d'`etalon_hasard` (pas celui de `_etalon_revente`).
-    "S3_l_etalon_achete_un_jour_trop_tard": [(JUG, "            if mode != \"meme_type\":\n                op = entree(v, j)\n",
-                                             "            if mode != \"meme_type\":\n                op = entree(v, j + 1) if j + 1 < len(cours[v]) else None\n")],
+    # S3 et S7 réancrés de nouveau le 28-12-2026 : A-1471 (13-12-2026) a sorti le mode « meme_type » de cette boucle. Même
+    # geste, même boucle (modes « date » et « valeur ») : S3 s'ancre sur l'achat tiré et son refus, S7 sur la fin de la boucle.
+    "S3_l_etalon_achete_un_jour_trop_tard": [(JUG, "            op = entree(v, j)\n            if op is None:          # achat non permis,",
+                                             "            op = entree(v, j + 1) if j + 1 < len(cours[v]) else None\n            if op is None:          # achat non permis,")],
     "S4_le_mode_date_tire_la_valeur": [(JUG, "                v = o[\"valeur\"]\n", "                v = dispo[r.randrange(len(dispo))]\n")],
     "S5_la_regle_d_achat_ignore_l_indice": [(BAN, "    if lecture is None or not lecture.get(\"composition\"):\n        return True",
                                              "    if True:\n        return True")],
     "S6_l_etalon_garde_une_copie": [(JUG, "    if entree is None or admis is None:\n        raise ValueError(",
                                      "    if False:\n        raise ValueError(")],
     # S7 à S9 (29-10-2026, relecture et superviseur R-759 du 28-10-2026) : les exigences que rien ne gardait
-    "S7_l_effectif_joue_ment": [(JUG, "            somme += net\n        if n:\n            taux.append(100.0 * g / n)\n            gains.append(somme)\n            joues.append(n)\n",
-                                "            somme += net\n        if n:\n            taux.append(100.0 * g / n)\n            gains.append(somme)\n            joues.append(len(ops))\n")],
+    "S7_l_effectif_joue_ment": [(JUG, "            somme += net\n        if n:\n            taux.append(100.0 * g / n)\n            gains.append(somme)\n            joues.append(n)\n    en_plus = {}\n",
+                                "            somme += net\n        if n:\n            taux.append(100.0 * g / n)\n            gains.append(somme)\n            joues.append(len(ops))\n    en_plus = {}\n")],
     "S8_les_dernieres_seances_jamais_tirees": [(JUG, "        for j in range(1, len(s)):\n", "        for j in range(1, len(s) - horizon - 2):\n")],
     "S9_une_composition_fausse_filtre_quand_meme": [(BAN, '    if lecture is None or not lecture.get("composition"):', '    if lecture is None:')],
     # S10 et S11 (29-10-2026, relecture du tour 2, N1 ; superviseur R-759) : le branchement de PRODUCTION, dans `juger`

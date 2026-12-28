@@ -220,7 +220,7 @@ def tirer_le_jour_au_hasard(ops, cours, univers, entree, admis, periode, decoupa
 
 
 def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None, bareme=None, memoire=None,
-                        seances=None):
+                        seances=None, achat=None):
     """Rend la mécanique d'achat-sortie et la règle d'achat que le jour au hasard rejoue : (entree, admis).
 
     ① RÔLE — Écrire UNE fois (R-708) l'achat imaginaire du jour au hasard : le même achat, la même sortie, les mêmes
@@ -239,7 +239,8 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
       regard unique 2000-2023 (mesuré par le superviseur le 05-12-2026, M0 : sans reçu, RegardNonInscrit) · `bareme` :
       None pour le barème des verdicts (celui des résultats), sinon un nom · `memoire` : None (aucune) ou un
       dictionnaire que l'appelant garde vivant le temps où `cours`, `lecture` et `recu` ne changent pas · `seances` :
-      le calendrier passé à `jouer_une_entree` (le banc : les dates du monde fictif), sinon None.
+      le calendrier passé à `jouer_une_entree` (le banc : les dates du monde fictif), sinon None · `achat` : l'achat à
+      prix fixé de la version (`COMMUN.AchatAPrixFixe`, A-1666), ou None : le hasard achète avec le MÊME ordre.
     ④ CONDITIONS D'ENTRÉE — Une même `memoire` servie avec d'autres `cours`, `lecture` ou `recu` lève ValueError au
       premier appel d'`entree` : la mémoire ne vaut que pour UN jeu de données.
     ⑤ SORTIE — DEUX valeurs : `entree(v, j)` → l'opération au GAIN JUGÉ (`MODULE_JUGEMENT.operation_au_gain_juge`,
@@ -258,7 +259,8 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
       LA VENTE SUR SIGNAL (A-645, 25-12-2026) voyage dans `tp` : l'achat tiré au hasard est revendu par la MÊME règle, et
       deux ventes différentes ont deux clés.
     ⑨ CE QUI CLOCHE — ① La mémoire n'est jamais vidée : sa taille croît avec le nombre d'achats distincts tirés (au plus
-      valeurs × séances par réglage de sortie) ; sa mémoire vive n'est PAS mesurée (superviseur §3.6, à mesurer à
+      valeurs × séances par réglage de sortie) ; un achat à prix fixé a sa propre clé ; aujourd'hui `etalon_hasard` ne le tire pas,
+      la règle du tirage n'étant pas décidée (A-1666) ; sa mémoire vive n'est PAS mesurée (superviseur §3.6, à mesurer à
       l'épreuve ChronoEssai). ② La clé suppose que `jouer_une_entree` ne lit de la version que (tp, sl, h) et le barème :
       si sa signature grandissait (un réglage de vente de plus), la clé devrait grandir avec elle — l'épreuve E10
       rougit quand la clé perd un champ, pas quand la signature en gagne un. ③ La règle d'achat `admis` n'est pas mise
@@ -269,10 +271,14 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
       [sort: non]
     """
     sup = {} if seances is None else {"seances": seances}
+    if achat is not None:
+        sup["achat"] = achat
     contexte = (id(cours), id(lecture), id(recu))
     case = None
     if memoire is not None:
         case = memoire.setdefault((tp, sl, h, bareme), {})
+        if achat is not None:   # un prix fixé change l'opération : sa propre case (A-1666)
+            case = memoire.setdefault((tp, sl, h, bareme, achat), {})
 
     def entree(v, j):
         """Rend l'achat imaginaire (v, j) au gain jugé, ou None.
@@ -325,6 +331,7 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
         """
         return juge.achat_admis(v, cours[v], j, lecture)
 
+    entree.achat_a_prix_fixe = achat   # lu par `MODULE_JUGEMENT.etalon_hasard`
     return entree, admis
 
 
@@ -333,7 +340,7 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
 MEMOIRE_DU_CONTEXTE = "contexte (cours, lecture, reçu)"
 
 
-def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None):
+def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None, achat=None):
     """Rend `revendre(v, j, d)`, la revente au hasard que joue le mode « revente » de `MODULE_JUGEMENT.etalon_hasard`.
 
     ① RÔLE — Écrire UNE fois (R-708 : deux écritures d'une même chose divergent toujours) la vente de la REVENTE AU
@@ -345,7 +352,8 @@ def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None):
       cours COUPÉS) ; l'épreuve tests/EPREUVES_DES_MANQUES_DU_JUGE_Sam_05-12-2026.py (M5) et celle du lot A (P5).
     ③ ENTRÉE — `juge` : le module JUGE_DES_STRATEGIES de l'appelant (il porte `jouer_une_entree` ; passé en paramètre
       comme pour `mecanique_du_tirage`) · `cours` : {clé : séances} · `mod_pos` : le module des positions ·
-      `lecture` : la lecture du lecteur unique, ou None · `recu` : le reçu du jeu, ou None.
+      `lecture` : la lecture du lecteur unique, ou None · `recu` : le reçu du jeu, ou None · `achat` : l'achat à prix fixé
+      de la version, ou None (A-1666) : les achats rejoués sont les vrais, donc au même prix.
     ④ CONDITIONS D'ENTRÉE — `v` est une clé de `cours` à l'appel de `revendre`.
     ⑤ SORTIE — UNE valeur : la fonction `revendre(v, j, d)` → l'opération au GAIN JUGÉ
       (`MODULE_JUGEMENT.operation_au_gain_juge`, glissement payé), ou None.
@@ -386,7 +394,8 @@ def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None):
           [sort: non]
         """
         return J.operation_au_gain_juge(
-            juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu))
+            juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu,
+                                  **({} if achat is None else {"achat": achat})))
 
     return revendre
 
@@ -565,6 +574,8 @@ def mesurer_le_hasard(ops, rendu, calculer=True):
         return fin("non calculé")
     if not ops:
         return fin("aucune opération")
+    if isinstance(rendu, dict) and rendu.get("non_mesure"):   # l'étalon dit pourquoi il n'a rien tiré (A-1666)
+        return fin(rendu["non_mesure"])
     if not isinstance(rendu, dict) or (rendu.get("mode") is not None and rendu.get("mode") != "meme_type"):
         return fin("le hasard reçu n'est pas tiré dans le même type de marché (mode %r)" % ((rendu or {}).get("mode"),))
     if rendu.get("operations_sans_depart") and rendu.get("signaux_sans_type") is None:

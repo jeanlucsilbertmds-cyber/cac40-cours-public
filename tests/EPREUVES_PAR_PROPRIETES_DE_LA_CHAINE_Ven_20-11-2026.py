@@ -297,9 +297,9 @@ SABOTAGES = (
        '    return False\n    etat = (fiche.get("etat_vie") or "").strip().upper()\n'
        '    return etat in ETATS_SUIVIS_PAR_LE_SOIR and')]),
     ("S-P5 vente jouée avec un autre tp", "P5", JUGE,
-     [('                op = jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture, bareme, recu, seances=_cal)\n',
+     [('                op = jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture, bareme, recu, seances=_cal, achat=_achat)\n',
        '                op = jouer_une_entree(v, serie, j, tp * 1.5, sl, h, mod_positions, lecture, bareme, recu, '
-       'seances=_cal)\n')]),
+       'seances=_cal, achat=_achat)\n')]),
     ("S-P6 module tricheur (clôture du lendemain)", "P6", MODULE,
      [('        if serie[i]["close"] / serie[i - 1]["close"] - 1 <= -baisse:\n',
        '        if i + 1 < n and serie[i + 1]["close"] / serie[i]["close"] - 1 <= -baisse:\n')]),
