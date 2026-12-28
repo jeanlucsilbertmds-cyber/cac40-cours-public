@@ -931,7 +931,7 @@ def publier_au_public(prive, branche):
     ⑤ SORTIE — DEUX valeurs : le chemin du clone public de publication (gardé pour la demande), et un dict (avant,
       apres : pointes publiques ; message du fabricant).
       [rend: 2]
-    ⑥ TRAITEMENT — `cloner_le_public` ; puis `_publier_dans` : `fabriquer` à blanc (code 0 exigé) ; `fabriquer`
+    ⑥ TRAITEMENT — `cloner_le_public` ; puis `_publier_dans` : `fabriquer` à blanc (code 0 exigé) ; le clone remis à neuf (29-12-2026) ; `fabriquer`
       --publier (code 0 exigé) ; second clone neuf, `fabriquer` à blanc par `ecart_apres_fabrication` : au moins un
       fichier réécrit et un écart vide exigés (N-4 : ni fabricant muet, ni fichier ignoré écrit) ; ce
       second clone est effacé. Si quoi que ce soit lève, le clone de publication est effacé avant de relever.
@@ -977,6 +977,12 @@ def _publier_dans(prive, branche, public, avant):
     if blanc.returncode != 0:
         raise Arret(TOMBE, f"essai à blanc du fabricant refusé (code {blanc.returncode}) : "
                            + (blanc.stdout + blanc.stderr).strip()[-300:])
+    # LE CLONE REDEVIENT NEUF (29-12-2026) : l'essai à blanc y a effacé les programmes que le privé n'a plus. La seconde fabrication ne
+    # les verrait plus, ne les compterait pas « retirés », et `publier` refuserait des effacements que personne ne lui a annoncés.
+    for geste in (("reset", "-q", "--hard", "HEAD"), ("clean", "-q", "-ffdx")):
+        neuf = git(public, *geste)
+        if neuf.returncode != 0:
+            raise Arret(TOMBE, f"clone public non remis à neuf après l'essai à blanc (git {geste[0]}) : " + neuf.stderr.strip()[:200])
     pub = fabriquer(prive, public, True)
     if pub.returncode != 0:
         raise Arret(TOMBE, f"publication refusée (code {pub.returncode}) : " + (pub.stdout + pub.stderr).strip()[-300:])

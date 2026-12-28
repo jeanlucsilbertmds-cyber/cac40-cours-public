@@ -2780,7 +2780,8 @@ def cas_de_la_tolerance_du_placebo(progs, source):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste, un élément par cas choisi.
       [rend: 1]
-    ⑥ TRAITEMENT — Dans un sous-processus qui importe INSTALLER de `progs` : TP1 `entrees_des_tranches` sur la vraie table
+    ⑥ TRAITEMENT — (28-12-2026, A-1668 : la famille « Placebo » a quitté la table ; sa dernière entrée, gardée dans tests/donnees_placebo/, est
+      remise dans la table en mémoire) Dans un sous-processus qui importe INSTALLER de `progs` : TP1 `entrees_des_tranches` sur la vraie table
       et le vrai fabricant → « PlaceboT2 » reçoit l'entrée « Placebo » ; TP2 `sortie_toleree` sur la VRAIE sortie de
       PlaceboT2 au passage GitHub 51602248630 (R-732, recopiée à l'octet par git show le 24-12-2026 :
       tests/donnees_placebo/SORTIE_PlaceboT2_51602248630.txt, dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas
@@ -2821,6 +2822,8 @@ def cas_de_la_tolerance_du_placebo(progs, source):
     code = ("import sys, json; sys.path.insert(0, %r); sys.argv = ['x']\n"
             "import INSTALLER as I, LIVRER as L\n"
             "t = json.load(open(%r, encoding='utf-8'))['epreuves_longues']\n"
+            "assert 'Placebo' not in t\n"
+            "t['Placebo'] = json.load(open(%r, encoding='utf-8'))['Placebo']\n"
             "tr = I.entrees_des_tranches(t, L.constantes_du_fabricant(%r))\n"
             "e = tr.get('PlaceboT2')\n"
             "vrai = open(%r, encoding='utf-8').read()\n"
@@ -2863,7 +2866,8 @@ def cas_de_la_tolerance_du_placebo(progs, source):
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, 'PlaceboT2') for f in faux],\n"
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, 'PlaceboT%%s' %% c) for f, c in zip(vraies, ('2', '5', '6', '8'))],\n"
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, tr_) for f, tr_ in faux4] + [faux4_sans]]))\n"
-            % (progs, os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json"), source,
+            % (progs, os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json"),
+               os.path.join(source, "tests", "donnees_placebo", "ENTREE_PLACEBO_RETIREE_28-12-2026.json"), source,
                os.path.join(source, "tests", "donnees_placebo", "SORTIE_PlaceboT2_51602248630.txt"),
                os.path.join(source, "tests", "donnees_placebo")))
     try:

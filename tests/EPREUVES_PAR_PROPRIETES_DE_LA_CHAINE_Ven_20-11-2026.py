@@ -297,9 +297,9 @@ SABOTAGES = (
        '    return False\n    etat = (fiche.get("etat_vie") or "").strip().upper()\n'
        '    return etat in ETATS_SUIVIS_PAR_LE_SOIR and')]),
     ("S-P5 vente jouée avec un autre tp", "P5", JUGE,
-     [('                op = jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture, bareme, recu, seances=_cal)\n',
+     [('                op = jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture, bareme, recu, seances=_cal, achat=_achat)\n',
        '                op = jouer_une_entree(v, serie, j, tp * 1.5, sl, h, mod_positions, lecture, bareme, recu, '
-       'seances=_cal)\n')]),
+       'seances=_cal, achat=_achat)\n')]),
     ("S-P6 module tricheur (clôture du lendemain)", "P6", MODULE,
      [('        if serie[i]["close"] / serie[i - 1]["close"] - 1 <= -baisse:\n',
        '        if i + 1 < n and serie[i + 1]["close"] / serie[i]["close"] - 1 <= -baisse:\n')]),
@@ -1446,7 +1446,7 @@ def poser_la_largeur_d_essai_dans(racine, R, etat="poser"):
     ⑧ POURQUOI — Un processus NEUF : importer le banc ici chargerait MODULE_JUGEMENT et le contrat de la racine dans le
     processus de l'épreuve, avant les imports de R (R-708 : on appelle l'écrivain, on ne le recopie pas). « en-attente »
     rejoue exactement l'état que la garde E4-2 de TRIER doit voir (sortie réelle du passage GitHub 47461819801, R-732) ;
-    « largeur:0,004 » est sous 1/199 = 0,00503 : la règle DÉL-D38 (« 1 ÷ tirages < seuil ») écarte toute version, quel
+    « largeur:0,00…01 » (300 décimales, recalé le 28-12-2026, A-1668 : plus rien n'est tiré) écarte toute version, quel
     que soit p (S-BEB27, contre la cécité d'un témoin qui bat nettement le hasard).
     ⑨ CE QUI CLOCHE — ① le geste écrit dans R seulement ; qu'aucune écriture n'ait fui au vrai fichier des seuils se
     prouve AILLEURS, par son sha256 avant et après le passage (`main_bout_en_bout`) · ② le texte « largeur:… » n'est pas
@@ -4232,14 +4232,15 @@ SABOTAGES_BEB = (
     ("S-BEB26 largeur remise « EN ATTENTE » dans R : la garde E4-2 de ③ TRIER rend 1, ④ juge NON JOUÉ", "BEB-PASSE",
      "largeur-en-attente"),
     # S-BEB27 (superviseur R-759 REU10 §1-6, « mandat inversé — contre la cécité ») : un témoin qui bat nettement le
-    # hasard laisserait passer une chaîne qui N'APPLIQUE PAS le filtre large. La ligne de R réécrite à 0,004 < 1/199 :
-    # DÉL-D38 écarte toute version. ATTENDU — ③ TRIER de PROP-BEB code 0, RETENUES 0, toutes écartées à la barre
+    # hasard laisserait passer une chaîne qui N'APPLIQUE PAS le filtre large. La ligne de R réécrite à 0,00…01 (300 décimales) :
+    # aucune probabilité ne passe dessous.
+    # ATTENDU — ③ TRIER de PROP-BEB code 0, RETENUES 0, toutes écartées à la barre
     # « filtre large » ; ④ juge non lancé → BEB-PASSE rouge ; `filtre_e42_vu` confronte le motif.
-    ("S-BEB27 largeur trop étroite dans R (0,004) : ③ TRIER écarte tout au filtre large, ④ juge NON JOUÉ", "BEB-PASSE",
+    ("S-BEB27 largeur trop étroite dans R (0,00…01) : ③ TRIER écarte tout au filtre large, ④ juge NON JOUÉ", "BEB-PASSE",
      "largeur-etroite"),
 )
 # L'ÉTAT DE LA LARGEUR DANS R, par geste de sabotage (`poser_la_largeur_d_essai_dans`) ; tout autre passage : « poser »
-ETAT_DE_LA_LARGEUR = {"largeur-en-attente": "en-attente", "largeur-etroite": "largeur:0,004"}
+ETAT_DE_LA_LARGEUR = {"largeur-en-attente": "en-attente", "largeur-etroite": "largeur:0," + "0" * 299 + "1"}
 # LE MOTIF CHERCHÉ PAR `filtre_e42_vu`, CALIBRÉ (R-732) sur deux sorties RÉELLES de ③ TRIER, ligne « ÉCARTÉES PAR
 # BARRE » : la première, la chaîne de 621e71dbb (PROP-BEB « toujours », le cas du passage GitHub 47487732262 où les
 # deux versions étaient écartées par la largeur) rejouée en local avec le TRIER de la réunion 10, le 05-12-2026 — doit

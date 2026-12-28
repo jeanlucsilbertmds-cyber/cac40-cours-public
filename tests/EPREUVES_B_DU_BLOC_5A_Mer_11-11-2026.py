@@ -190,8 +190,9 @@ SABOTAGES = {
     # qu'aucun cas ne pose « 1 ÷ tirages = seuil » exactement : retour au superviseur, l'ancre ne change pas.
     "Y02_D38_relache_a_1_sur_n_plus_1": [(C2, "        if 1.0 / tirages >= seuil:",
                                           "        if 1.0 / (tirages + 1) >= seuil:")],
-    # (28-11-2026, lot I1FIX2) D4 : le nombre « compté à part » retiré du détail de la grille → G2g rougit
-    "Y02b_non_termines_tus_par_la_grille": [(GRILLE, '                                                   "achats_tires_non_termines": r2["achats_tires_non_termines"],\n', "")],
+    # (28-12-2026, A-1668) la note et ses avertissements retirés du détail de la grille → G2g rougit ; la garde « ne prouve rien » → G2i
+    "Y02b_note_tue_par_la_grille": [(GRILLE, '                                                   "a_meteo_egale": r2.get("a_meteo_egale"),\n', "")],
+    "Y02c_ce_qui_ne_prouve_rien_valide": [(C2, '    if meteo["ne_prouve_rien"]:', "    if False:")],
     "Y03_C7_elargi_de_5_points": [(GRILLE, "bas > point_mort_pct) else", "bas + 5 > point_mort_pct) else")],
     "Y04_chevauchement_strict": [(ESSAIS, "if p[0] <= examen[1] and examen[0] <= p[1]:", "if p[0] < examen[1] and examen[0] < p[1]:")],
     "Y05_refutee_sans_regard_unique": [(GRILLE, 'c["annees_d_examen"]["etat"] == "PASSE" and c["regard_unique"]["etat"] == "PASSE"',
@@ -511,12 +512,12 @@ def cas(copie, racine):
         ⑥ TRAITEMENT — gains sous `net`, puis `au_dessus` gains au-dessus. ⑦ UNITÉ — euros. ⑧ POURQUOI — vérité connue.
         ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
         g = sorted([net - 1000.0 - i for i in range(n - au_dessus)] + [net + 1.0 + i for i in range(au_dessus)])
-        # (28-11-2026, réunion I1) seul le jour au hasard du MÊME TYPE décide (A-1081) : le rendu synthétique est au
-        # format du mode « meme_type », sans opération exclue (A-1117) ni opération sans achat tirable.
+        # RECALÉ LE 28-12-2026 (A-1668) : le contrôle ne tire plus rien. Le rendu synthétique porte la MÊME probabilité qu'avant,
+        # (1 + au_dessus) ÷ (1 + n), calculée ici et non lue au programme ; les gains restent, pour les modes affichés
         return {"mode": "meme_type", "n_tirages": n, "gains_des_tirages": g, "signaux_sans_type": [],
-                "operations_sans_type": 0, "operations_sans_achat_tirable": 0,
-                "signaux_absents_du_decoupage": [],   # (28-11-2026, lot I1FIX) aucun jour absent (A-1118 (b))
-                "operations_sans_achat_termine": 0}  # (28-11-2026, lot I1FIX2) borne d'A-1128 non atteinte
+                "operations_sans_type": 0, "signaux_absents_du_decoupage": [],
+                "a_meteo_egale": {"p": (1.0 + au_dessus) / (1.0 + n), "operations_comparees": None, "impossible": "",
+                                  "ne_prouve_rien": "", "historique_du_reglage": True, "avertissements": []}}
 
     # Une stratégie au gain franc : 60 opérations, 40 gagnantes à +900 €, 20 perdantes à −300 € (point mort fictif 40 %).
     bonnes, seances = ops_synthetiques([900] * 40 + [-300] * 20)
@@ -548,6 +549,9 @@ def cas(copie, racine):
                  seances_hors_examen=0, regards_anterieurs=[], hasard=[hasard(net_bon, 2000)],
                  mesures_externes=tout_passe, **epoques_args)
         a.update(kw)
+        if isinstance(a["hasard"], list) and isinstance(a["ops"], list):      # chaque rendu compare les opérations de la grille
+            a["hasard"] = [dict(h, a_meteo_egale=dict(h["a_meteo_egale"], operations_comparees=len(a["ops"])))
+                           if "a_meteo_egale" in h else h for h in a["hasard"]]
         return J.grille_de_validation(**a)
 
     VALIDEE = C.MOTS_DU_VERDICT[0]
@@ -599,8 +603,13 @@ def cas(copie, racine):
     essai("G1", g1)
 
     def g2():
-        r = g_base(hasard=[hasard(net_bon, 15)])
-        ok("G2 15 tirages pour un seuil de 0,05 ÷ 1 (1/15 ≥ 0,05) : hasard INCONNU, pas de validation",
+        # RECALÉ LE 28-12-2026 (A-1668) : le contrôle ne tire plus rien ; DÉL-D38 se vérifie à la fonction qui la porte (S03, Y02), et
+        # la grille doit refuser un rendu tiré au sort, l'ancien calcul
+        d38 = [charger(os.path.join(copie, C2), "C2_G2").juger_la_barre(0.001, n_, s_)[0] for n_, s_ in ((15, 0.05), (20, 0.05), (21, 0.05), (25, 0.04))]
+        ok("G2h DÉL-D38 : 15 et 20 tirages pour 0,05, 25 pour 0,04 → INCONNU ; 21 pour 0,05 → jugé",
+           d38 == ["INCONNU", "INCONNU", "PASSE", "INCONNU"], d38)
+        r = g_base(hasard=[{c_: v_ for c_, v_ in hasard(net_bon, 2000).items() if c_ != "a_meteo_egale"}])
+        ok("G2 un rendu tiré au sort (l'ancien calcul) : hasard INCONNU, pas de validation",
            r["verdict"] == C.MOTS_DU_VERDICT[2] and r["motif"] == "MESURE MANQUANTE bat_le_hasard", r["motif"])
         r = g_base(hasard=[hasard(net_bon, 2000, au_dessus=150)])
         ok("G2b 150 tirages sur 2000 font mieux : p = 151/2001 > 0,05 → NE BAT PAS LE HASARD",
@@ -621,15 +630,20 @@ def cas(copie, racine):
         r = g_base(hasard=[hasard(net_bon, 2000), sans])
         ok("G2f un rendu du hasard sans mode : INCONNU, jamais lu comme un affichage inoffensif",
            r["controles"]["bat_le_hasard"]["etat"] == "INCONNU", r["controles"]["bat_le_hasard"].get("raison"))
-        # G2g (28-11-2026, lot I1FIX2 : D4 du relecteur neuf, A-1128) : le détail du contrôle ⑥ AFFICHE les achats tirés
-        # non terminés (remplacés), la borne d'A-1128, et le nombre moyen d'opérations d'un tirage face à la version
-        r = g_base(hasard=[dict(hasard(net_bon, 2000), achats_tires_non_termines=7, operations_moyennes_par_tirage=59.5)])
-        dt = r["controles"]["bat_le_hasard"].get("detail") or {}
-        ok("G2g le détail du contrôle ⑥ affiche achats tirés non terminés (7), borne (0) et moyenne par tirage (59,5)",
-           dt.get("achats_tires_non_termines") == 7 and dt.get("operations_sans_achat_termine") == 0
-           and dt.get("operations_moyennes_par_tirage") == 59.5 and isinstance(dt.get("operations_de_la_version"), int),
-           {c_: dt.get(c_) for c_ in ("achats_tires_non_termines", "operations_sans_achat_termine",
-                                       "operations_de_la_version", "operations_moyennes_par_tirage")})
+        # G2g RECALÉ LE 28-12-2026 (A-1668) : le détail du contrôle ⑥ portait les comptes de l'ancien tirage ; il porte désormais la note à
+        # météo égale entière, avertissements compris, et le nombre d'opérations comparées
+        h = hasard(net_bon, 2000)
+        h["a_meteo_egale"]["avertissements"] = ["phrase témoin"]
+        dt = g_base(hasard=[h])["controles"]["bat_le_hasard"].get("detail") or {}
+        ok("G2g le détail du contrôle ⑥ porte l'avertissement écrit et le nombre d'opérations",
+           (dt.get("a_meteo_egale") or {}).get("avertissements") == ["phrase témoin"] and dt.get("operations_de_la_version") == len(bonnes),
+           {c_: dt.get(c_) for c_ in ("a_meteo_egale", "operations_de_la_version")})
+        # G2i (A-1668, Jean-Luc, 28-12-2026 à 23h02) : un contrôle qui ne prouve rien ne valide jamais, même avec une p minuscule
+        h = hasard(net_bon, 2000)
+        h["a_meteo_egale"]["ne_prouve_rien"] = "achat à prix fixé"
+        r = g_base(hasard=[h])
+        ok("G2i « ce contrôle ne prouve rien » : INCONNU, jamais Validée",
+           r["controles"]["bat_le_hasard"]["etat"] == "INCONNU" and r["verdict"] == C.MOTS_DU_VERDICT[2], r["verdict"])
         p, n, _ = J.p_du_hasard(10.0, {"gains_des_tirages": list(range(11))})
         ok("G2d p_du_hasard : 11 tirages 0..10, la stratégie à 10 → p = 2/12", abs(p - 2 / 12) < 1e-12 and n == 11)
     essai("G2", g2)
@@ -899,7 +913,7 @@ def cas(copie, racine):
         ops_nan_convertie = [dict(o) for o in bonnes]
         ops_nan_convertie[3] = dict(ops_nan_convertie[3], net=NAN, net_glissement_paye=NAN, net_frais_et_taxe=100.0)
         peu, _s = ops_synthetiques([900, 900, -300] * 2)   # minimum calculé 8 > 6 (A-782)
-        h_nan = hasard(net_bon, 2000); h_nan["gains_des_tirages"] = [NAN] * 1990 + [net_bon + 5] * 10
+        h_nan = hasard(net_bon, 2000); h_nan["a_meteo_egale"]["p"] = NAN
         t_c7 = lambda v: J.table_de_la_loi(TABLE_SYNTHETIQUE.format(c7=v, emb="30"))
         t_val = lambda cle, v: J.table_de_la_loi("\n".join(
             l if not l.strip().startswith("| %s |" % cle) else "  | %s | %s | x | x |" % (cle, v)
@@ -1171,12 +1185,6 @@ def cas(copie, racine):
                 ("seuil juste au-dessus de p", dict(table=tv("seuil_du_hasard", nombre(p_hz * 1.0001)), hasard=[h10]), "PASSE"),
                 ("seuil = p", dict(table=tv("seuil_du_hasard", nombre(p_hz)), hasard=[h10]), "BLOQUE"),
                 ("seuil juste sous p", dict(table=tv("seuil_du_hasard", nombre(p_hz * 0.9999)), hasard=[h10]), "BLOQUE"),
-                ("DÉL-D38 : seuil 0,05, 20 tirages : 1/20 = seuil → INCONNU", dict(table=tv("seuil_du_hasard", "0,05"),
-                                                                              hasard=[hasard(net_bon, 20)]), "INCONNU"),
-                ("DÉL-D38 : seuil 0,05, 21 tirages → mesuré", dict(table=tv("seuil_du_hasard", "0,05"),
-                                                                   hasard=[hasard(net_bon, 21)]), "PASSE"),
-                ("DÉL-D38 : 1/(n+1) < seuil ≤ 1/n (n = 25, seuil 0,04) → INCONNU", dict(table=tv("seuil_du_hasard", "0,04"),
-                                                                                   hasard=[hasard(net_bon, 25)]), "INCONNU"),
             ],
             "taux_face_au_point_mort": [
                 ("point mort = borne − 1", dict(point_mort_pct=c7 - 1), "PASSE"),

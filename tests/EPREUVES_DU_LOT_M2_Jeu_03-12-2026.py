@@ -330,8 +330,8 @@ SABOTAGES = [
      '        decl = contrat.declaration_de_la_fiche(base, sid, "2099-01-01T00:00:00+01:00")\n    except FileNotFoundError:\n'
      '        return None, "fichier des déclarations datées absent"', ["D1"]),
     ("S4", "JOUER ne demande plus rien à DECLINER", "JOUER_LES_VERSIONS.py",
-     "    return (declinaison.versions_hors_de_la_declaration(versions, grille),",
-     "    return ([] if versions else declinaison.versions_hors_de_la_declaration(versions, grille),", ["D1"]),
+     "    return (declinaison.versions_hors_de_la_declaration(versions, grille, fiche),",
+     "    return ([] if versions else declinaison.versions_hors_de_la_declaration(versions, grille, fiche),", ["D1"]),
     ("S5", "empreinte du témoin non vérifiée", "JOUER_LES_VERSIONS.py",
      "    if h.hexdigest() != declare[\"sha256\"]:", "    if False:", ["T1"]),
     ("S6", "seul le COMPTE des séances comparé, au total", "JOUER_LES_VERSIONS.py",
