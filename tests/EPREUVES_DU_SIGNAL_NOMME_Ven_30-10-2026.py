@@ -20,7 +20,7 @@ fonction, `declaration_du_signal` du juge (depuis le 05-11-2026), et traduites e
      « MODULE_C5_ETENDU_10 », fonction `signaux_c5etendu10`) et, tant que le fichier maître des cours est celui de la
      mesure du 30-10-2026, mêmes empreintes que celles mesurées sur le code d'avant (version officielle 9307c78) ;
   E3 une fiche RSI(2) est jouée par SA fonction, avec SES réglages : en mémoire, par le programme principal du juge,
-     par la moulinette (une version, même nombre d'opérations) et par le juge à 8 critères (même nombre que `jouer`
+     par la moulinette (une version, même nombre d'opérations que `jouer` sur la partie de réglage, qu'elle seule lit) et par le juge à 8 critères (même nombre que `jouer`
      sans période ni lecture, comme lui, et différent de celui de C5) ;
   E4 le signal au hasard est reproductible à graine égale, et la graine compte ;
   E5 une fiche sans signal nommé, ou mal nommé, est refusée par la porte 0 ou par la lecture, avec son motif (dont un
@@ -429,6 +429,21 @@ def cas(copie):
         n_moulinette = (int(next(csv.DictReader(open(res_comb, encoding="utf-8")))["operations"])
                         if c_m == 0 and os.path.exists(res_comb) else None)
         shutil.rmtree(dossier, ignore_errors=True)
+        # LA MOULINETTE NE JOUE QUE LA PARTIE DE RÉGLAGE (les 70 % moins la bande, A-1078 ; attendu refait le 28-12-2026).
+        # Elle DIT ses deux bornes ; `jouer` est rappelé ici sur ces bornes, et la dernière séance lue doit rester AVANT
+        # la frontière 70/30, recomptée ici sur les cours (séance de rang int(0,70 × nombre), R-505 v2) : une moulinette
+        # qui lirait les 30 % rougirait, comme une moulinette qui jouerait un autre signal.
+        mp = re.search(re.escape(contrat.LIGNE_DE_LA_PARTIE_JOUEE) + r"(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)", out_m)
+        _ok, _m, bornes_r = B.porte_0(rsi_fiche)
+        seances_r = sorted({b["date"] for s in cours.values() for b in s if bornes_r[0] <= b["date"] <= bornes_r[1]})
+        frontiere_r = seances_r[int(0.70 * len(seances_r))]
+        attendu_m = None
+        if mp and mp.group(2) <= mp.group(1) < frontiere_r:
+            coupes = {v: [b for b in s if b["date"] <= mp.group(1)] for v, s in cours.items()}
+            attendu_m = len(B.jouer(dict(rsi_fiche), coupes, mnemo, B.signal_de_la_fiche(".", rsi_fiche), pos,
+                                    periode=(bornes_r[0], mp.group(2)), lecture=lec)[0])
+            c5_m = len(B.jouer(dict(obs), coupes, mnemo, B.signal_de_la_fiche(".", obs), pos,
+                               periode=(bornes_r[0], mp.group(2)), lecture=lec)[0])
         # le juge à 8 critères joue sans période ni lecture — DÉFAUT CONNU, antérieur au lot, consigné au BACKLOG (m-b de
         # la relecture du 31-10-2026 ; ⑨ ⑨ de `_juger_une`) : on lui compare `jouer` appelé de la même façon, et non les
         # 128 opérations de la période. Le jour où il sera réparé, ce cas rougira : c'est voulu.
@@ -448,11 +463,12 @@ def cas(copie):
               "le seuil compte": empreinte_ops(ops5) != empreinte_ops(ops),
               "le juge la joue": code == 0 and m is not None and m.group(2) == RSI and m.group(3) == "signaux_rsi2"
                                  and int(m.group(1)) == len(ops),
-              "la moulinette la joue": n_moulinette == len(ops),
+              "la moulinette la joue": attendu_m is not None and n_moulinette == attendu_m and attendu_m != c5_m
+                                       and 0 < attendu_m < len(ops),
               "le juge à 8 critères la joue": n_j8 == attendu_j8 and attendu_j8 != c5_j8}
-        return all(vu.values()), ("%d opérations (%d signaux RSI possibles) · seuil 5 : %d · moulinette %s · juge à 8 "
+        return all(vu.values()), ("%d opérations (%d signaux RSI possibles) · seuil 5 : %d · moulinette %s (attendu %s) · juge à 8 "
                                   "critères %s (attendu %d, C5 aurait %d) · %s") % (
-            len(ops), len(attendus), len(ops5), n_moulinette, n_j8, attendu_j8, c5_j8,
+            len(ops), len(attendus), len(ops5), n_moulinette, attendu_m, n_j8, attendu_j8, c5_j8,
             " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items()))
     un("E3 une fiche RSI(2) est jouée par SA fonction et SES réglages", e3)
 

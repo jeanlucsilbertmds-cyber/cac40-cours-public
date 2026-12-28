@@ -269,6 +269,7 @@ JU._declaration_de_version_refusee = lambda racine, fiche, decl: ([], "")
 JU._refus_de_la_grille = lambda racine: []
 def juger(f):
     C.lire_les_fiches = lambda racine: {f["id"]: f}
+    C.cases_ecrites_au_registre = lambda racine, i, colonne: []     # aucun registre dans ce dossier jeté : pas d'histoire (A-1647)
     try:
         return JU.juger_une_fiche(dj, f["id"], "1")
     except Arret:

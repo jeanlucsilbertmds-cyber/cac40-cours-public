@@ -110,6 +110,10 @@ DETAIL = "EMPREINTES_DU_CALCUL.csv"
 # des essais l'INSCRIT (le suivre ferait entrer les catalogues du contrat, changés à chaque fichier nouveau).
 DEPART_DU_CALCUL = "programmes/JOUER_LES_VERSIONS.py"
 NON_SUIVIS = {"programmes/ENCHAINER_LA_MOULINETTE.py", "programmes/TENIR_LE_REGISTRE_DES_ESSAIS.py"}
+# Le lecteur des avis des banques : le juge le nomme, mais ne l'appelle que pour une fiche qui demande les avis
+# (`JUGE_DES_STRATEGIES.demande_les_avis`). Compté pour toutes, un seul avis corrigé ferait tout rejouer (superviseur R-759
+# du 24-12-2026, M1).
+LECTEUR_DES_AVIS = "programmes/LIRE_LES_AVIS_DES_BANQUES.py"
 CONTRAT = "programmes/CONTRATS_DES_FICHIERS.py"
 REGLE_DU_TRI = ("programmes/TRIER_LES_VARIANTES.py", "donnees/combinatoires/SEUIL_DU_TRI_PROVISOIRE.csv")
 # Un nom écrit en entier (« VALEURS_TTF.csv »), ou un début de nom, tel que JUGE_DES_STRATEGIES.trouver les cherche
@@ -398,7 +402,8 @@ def empreintes_du_calcul(racine, module_signal, sid):
     ⑤ SORTIE — UNE valeur : la liste triée des triplets (nature, fichier, empreinte), au contrat EMPREINTES_DU_CALCUL.
       [rend: 1]
     ⑥ TRAITEMENT — ① les programmes : partir de DEPART_DU_CALCUL et du signal, suivre `COPIE.dependances` et les
-      programmes cherchés par leur début, sans entrer dans NON_SUIVIS ; du contrat, qui les nomme tous, les seules
+      programmes cherchés par leur début, sans entrer dans NON_SUIVIS, ni dans LECTEUR_DES_AVIS si la fiche ne demande
+      pas les avis (une fiche absente du registre est comptée comme les demandant) ; du contrat, qui les nomme tous, les seules
       instructions lues par ces programmes (`contrat_lu`) · ② l'empreinte de chacun, sans ses textes explicatifs · ③ les données
       que ces programmes et le contrat nomment, sha256 abrégé · ④ pour celles de C.CARNET_LU_AUTREMENT, la valeur lue à
       la place, ou rien si le jeu ne les ouvre jamais.
@@ -409,6 +414,9 @@ def empreintes_du_calcul(racine, module_signal, sid):
     ⑪ TERMINAISON — Rend la main ; lève V.Impossible si un programme ou une donnée ne se lit pas.
       [sort: non]
     """
+    import JUGE_DES_STRATEGIES as J
+    fiche = V.fiche_du_registre(racine, sid, absente_permise=True)
+    non_suivis = NON_SUIVIS | (set() if fiche is None or J.demande_les_avis(fiche) else {LECTEUR_DES_AVIS})
     try:
         a_lire = [DEPART_DU_CALCUL] + ([os.path.normpath(module_signal).replace(os.sep, "/")] if module_signal else [])
         textes, noms = {}, set()
@@ -423,7 +431,7 @@ def empreintes_du_calcul(racine, module_signal, sid):
                 noms |= cites
                 a_lire.extend((COPIE.dependances(racine, p) | {f for f in fichiers_qui_commencent(
                     racine, ("programmes",), {n for n in cites if "." not in n}) if f.endswith(".py")})
-                    - NON_SUIVIS)
+                    - non_suivis)
         contrat = textes.pop(CONTRAT, None)
         if contrat is not None:
             lues = contrat_lu(ast.parse(contrat), [ast.parse(t) for t in textes.values()])
@@ -1052,31 +1060,37 @@ def ranger_un_temoin(depot, chemin, mention=""):
     return inscrire(depot, ligne, {"%s_%s.csv" % (C.ESSAI_D_UN_TEMOIN, sid): octets})
 
 
-def fiche_de_la_chaine(ch):
+def fiche_de_la_chaine(ch, neuve=False):
     """Rend les fichiers de la fiche complète d'une chaîne.
 
     ① RÔLE — Dire à un seul endroit quels fichiers font la fiche.
     ② CONTEXTE D'APPEL — L'usage --ajouter-la-fiche ; `LANCER_UNE_STRATEGIE.faire_la_fiche`.
-    ③ ENTRÉE — `ch` : le dossier de la chaîne.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `neuve` : vrai si la fiche vient d'être faite et que la stratégie a acheté.
     ④ CONDITIONS D'ENTRÉE — programmes/FAIRE_LA_FICHE_COMPLETE.py y a écrit sa fiche.
-    ⑤ SORTIE — UNE valeur : {nom : octets} : le message court « .txt », le tableau « .csv », et le texte détaillé, absent
-      seulement si la stratégie n'a rien acheté.
+    ⑤ SORTIE — UNE valeur : {nom : octets} : le message court « .txt », le tableau « .csv », le texte détaillé et la fourchette
+      selon le jour de départ, ces deux derniers absents si la stratégie n'a rien acheté ;
+      et ce que le tri a écrit, si la chaîne le porte.
       [rend: 1]
-    ⑥ TRAITEMENT — les fichiers C.PREFIXE_DE_LA_FICHE à la racine du dossier ; `completer` lit le tableau.
+    ⑥ TRAITEMENT — les fichiers C.PREFIXE_DE_LA_FICHE, C.PREFIXE_DE_LA_FOURCHETTE et C.PREFIXE_DE_LA_SORTIE_DU_TRI à la racine du dossier ; `completer` lit le tableau.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — « Chaque bout se confronte au contrat » (instructions du projet, §7).
-    ⑨ CE QUI CLOCHE — —
-    ⑩ EFFET — Lit.
+    ⑨ CE QUI CLOCHE — Sans `neuve`, une fourchette absente est dite, non refusée : une chaîne dont la fiche date d'avant le 27-12-2026
+      n'en a pas.
+    ⑩ EFFET — Lit ; affiche.
     ⑪ TERMINAISON — Rend la main ou lève V.Impossible.
       [sort: non]
     """
     fichiers = {}
     for f in sorted(os.listdir(ch)):
-        if f.startswith(C.PREFIXE_DE_LA_FICHE) and f.endswith((".txt", ".csv")):
+        if f.startswith((C.PREFIXE_DE_LA_FICHE, C.PREFIXE_DE_LA_FOURCHETTE, C.PREFIXE_DE_LA_SORTIE_DU_TRI)) and f.endswith((".txt", ".csv")):
             with open(os.path.join(ch, f), "rb") as fh:
                 fichiers[f] = fh.read()
-    if sorted(f[-4:] for f in fichiers if C.SUFFIXE_DU_DETAIL not in f) != [".csv", ".txt"]:
+    if sorted(f[-4:] for f in fichiers if C.SUFFIXE_DU_DETAIL not in f and f.startswith(C.PREFIXE_DE_LA_FICHE)) != [".csv", ".txt"]:
         raise V.Impossible("carnet : %s ne porte pas une fiche complète (%s)" % (ch, sorted(fichiers)))
+    if not any(f.startswith(C.PREFIXE_DE_LA_FOURCHETTE) for f in fichiers):
+        if neuve:
+            raise V.Impossible("carnet : fiche neuve SANS sa fourchette selon le jour de départ dans %s, rien n'est rangé" % ch)
+        print("⚠️ FOURCHETTE ABSENTE de %s : ancienne fiche, ou stratégie qui n'a rien acheté" % ch)
     return fichiers
 
 
@@ -1105,8 +1119,9 @@ def completer(depot, id_lancement, fichiers):
     if len(lignes) != 1:
         raise V.Impossible("carnet : %s est %d fois à l'index, rien n'est ajouté" % (id_lancement, len(lignes)))
     for nom, octets in fichiers.items():
-        table = lire_table(octets, C.FICHE_COMPLETE, nom) if nom.endswith(".csv") else []
-        if any("DEMANDÉE" in l["roles"] for l in table):
+        champs = C.FOURCHETTE_SELON_LE_DEPART if nom.startswith(C.PREFIXE_DE_LA_FOURCHETTE) else C.FICHE_COMPLETE
+        table = lire_table(octets, champs, nom) if nom.endswith(".csv") else []
+        if any("DEMANDÉE" in l.get("roles", "") for l in table):
             raise V.Impossible("carnet : %s montre des versions demandées à la main, pas celles de la règle ; rien n'est ajouté"
                                % nom)
         if nom.endswith(".csv") and not table and lignes[0]["resultat"] == C.CARNET_VERSIONS_JOUEES:

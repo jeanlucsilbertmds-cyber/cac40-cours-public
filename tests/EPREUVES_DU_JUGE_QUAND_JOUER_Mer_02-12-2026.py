@@ -25,8 +25,8 @@ option « --cours-du-maitre »).
      BAISSE_CALME est retenue par le tri.
   Q2 le juge rend un verdict : l'étape juger rend 0 (avant la réparation : 1, refus d'empreinte).
   Q3 le juge DIT le réglage lu : la ligne « QUAND JOUER (A-1163) … BAISSE_CALME … » est dans sa sortie.
-  Q4 le juge a JOUÉ avec ce réglage : le nombre d'opérations qu'il annonce sur la période de la fiche (dont `juger`
-     tire ensuite les 30 %) est celui que
+  Q4 le juge a JOUÉ avec ce réglage : le nombre d'opérations qu'il annonce sur la partie de réglage (les 70 % moins la
+     bande, seuls lus à l'étape ④ depuis le 18-12-2026) est celui que
      `JUGE_DES_STRATEGIES.jouer` rend avec le découpage du jour même (`decoupage_pour_la_fiche`) et quand_jouer =
      BAISSE_CALME, et il DIFFÈRE de celui rendu sous « toujours » (sinon l'épreuve ne distinguerait rien).
   Q5 la fiche marquée portant déjà un AUTRE réglage que sa chaîne (HAUSSE_CALME contre BAISSE_CALME) fait lever
@@ -296,13 +296,13 @@ def operations_annoncees(texte):
 
 
 def operations_attendues(depot, version):
-    """Rend (opérations sous BAISSE_CALME, opérations sous « toujours ») sur la période de la fiche, calculées en direct.
+    """Rend (opérations sous BAISSE_CALME, opérations sous « toujours ») sur la partie de réglage, calculées en direct.
 
     ① RÔLE — la vérité de Q4. ② CONTEXTE D'APPEL — `main`, dans un python neuf (la copie importée).
     ③ ENTRÉE — la copie, l'id de la version. ④ CONDITIONS D'ENTRÉE — le juge a tourné (fiche marquée au registre).
     ⑤ SORTIE — TROIS valeurs (la troisième : la sortie brute). [rend: 3] ⑥ TRAITEMENT — le programme `_attendu.py`
-    écrit dans la copie : il lit la fiche comme le juge, les bornes de sa période (`porte_0`, comme `main` du juge, qui
-    joue toute la période puis `juger` coupe 70/30 sur ces opérations), les cours par `charger_cours`, puis appelle
+    écrit dans la copie : il lit la fiche comme le juge, les bornes de sa période (`porte_0`) ramenées à la partie de
+    réglage que JOUER a dite, vérifiée avant la frontière 70/30, les cours par `charger_cours`, puis appelle
     `jouer` deux fois. ⑦ UNITÉ — opérations. ⑧ POURQUOI — Q4 sépare les deux réglages. ⑨ CE QUI CLOCHE — il refait le
     chemin de chargement du juge en abrégé (`charger_cours`, `table_mnemoniques`), sans le lecteur unique ni le
     voisinage. ⑩ EFFET — écrit un fichier dans la copie. ⑪ TERMINAISON — borné. [sort: non]
@@ -314,12 +314,23 @@ import JUGE_DES_STRATEGIES as J, CONTRATS_DES_FICHIERS as C, MODULE_QUAND_JOUER 
 racine = os.getcwd()
 f = dict(C.fiches_du_registre(os.path.join(racine, C.REGISTRE_DES_STRATEGIES))[sys.argv[1]])
 f["quand_jouer"] = sys.argv[2]
+# LA PARTIE DE RÉGLAGE (28-12-2026) : l'étape ④ juge depuis le 18-12-2026 (ee36705a9) sur les 70 % moins la bande, jamais
+# sur les 30 %. Les bornes sont celles que JOUER a DITES ; la dernière séance lue doit être avant la frontière 70/30,
+# recomptée ici sur les cours (séance de rang int(0,70 x nombre), R-505 v2) : sinon rien n'est rendu, et Q4 rougit.
+import re
+texte = open(sys.argv[3], encoding="utf-8").read()
+derniere, fin = re.search(re.escape(C.LIGNE_DE_LA_PARTIE_JOUEE) + r"(\S{10}),(\S{10})", texte).groups()
 r = {}
 for qj in (sys.argv[2], Q.TOUJOURS):
     g = dict(f, quand_jouer=qj)
     ok = J.porte_0(g)
     bornes = ok[2]
     cours = J.charger_cours(J.fichiers_de_cours(racine)[0])
+    seances = sorted({b["date"] for s in cours.values() for b in s if bornes[0] <= b["date"] <= bornes[1]})
+    if not fin <= derniere < seances[int(0.70 * len(seances))]:
+        sys.exit("la partie jouee (%s, %s) touche les 30 pour cent (frontiere %s)" % (derniere, fin, seances[int(0.70 * len(seances))]))
+    cours = {v: [b for b in s if b["date"] <= derniere] for v, s in cours.items()}
+    bornes = (bornes[0], fin)
     mnemo = J.table_mnemoniques(J.trouver(racine, "REFERENTIEL_VALEURS"))
     sig = J.signal_de_la_fiche(racine, g)
     pos = J.charger_module(J.trouver(racine, "MODULE_POSITIONS.py"), "pos")
@@ -329,7 +340,8 @@ print(json.dumps(r))
 '''
     with open(os.path.join(depot, "_attendu.py"), "w", encoding="utf-8") as fh:
         fh.write(prog)
-    code, out = lancer(depot, "_attendu.py", version, QUAND)
+    code, out = lancer(depot, "_attendu.py", version, QUAND,
+                       os.path.join(depot, "CHAINE_%s_%s" % (SID, ESSAI), "e2", "sortie_0.txt"))
     try:
         r = json.loads(out.strip().splitlines()[-1])
         return r[QUAND], r["toujours"], out

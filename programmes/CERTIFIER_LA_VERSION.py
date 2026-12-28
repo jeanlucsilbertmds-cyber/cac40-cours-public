@@ -471,8 +471,8 @@ def copier_sans_git(racine, dossier, empreinte_racine):
 
     ① RÔLE — Donner à une épreuve qui le déclare la copie sans .git qu'elle exige, sans lui donner autre chose.
     ② CONTEXTE D'APPEL — `jouer_les_lancements`, une fois par lancement d'une épreuve déclarée « sans_git ».
-    ③ ENTRÉE — `racine` : le dépôt certifié · `dossier` : un dossier jetable qui n'existe pas encore ·
-      `empreinte_racine` : `empreinte_de_l_arbre(racine)`, prise une fois par l'appelant.
+    ③ ENTRÉE — `racine` : le dépôt certifié, ou le modèle sans .git qui en vient · `dossier` : un dossier jetable qui
+      n'existe pas encore · `empreinte_racine` : `empreinte_de_l_arbre` du dépôt certifié, prise une fois par l'appelant.
     ④ CONDITIONS D'ENTRÉE — La racine est lisible ; git est installé.
     ⑤ SORTIE — DEUX valeurs : le chemin de la copie (`<dossier>/depot`), et la raison du refus (« » si la copie est
       conforme).
@@ -483,7 +483,7 @@ def copier_sans_git(racine, dossier, empreinte_racine):
       sous GIT_CEILING_DIRECTORIES posé sur `dossier` (l'historique est injoignable).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Conditions ② et ④ du superviseur R-759 du 09-12-2026 (commentaire de DECLARATION_DE_COPIE). La copie
-      part de la RACINE et non de la copie commune : des épreuves écrivent dans la copie commune (`jouer`, ⑨).
+      part de la RACINE (ou du modèle figé qui en vient) et non de la copie commune : des épreuves écrivent dans la copie commune (`jouer`, ⑨).
     ⑨ CE QUI CLOCHE — La copie pèse le poids du dépôt, une fois par lancement déclaré (deux lancements par épreuve au
       plus) ; elle est effacée après chacun.
     ⑩ EFFET — Écrit la copie ; lance git une fois.
@@ -2373,16 +2373,19 @@ def jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lance
       sa sortie est gardée par `lignes_gardees` (entière s'il est rouge, depuis le 15-11-2026) ; une ligne par
       lancement à l'écran (`ligne_du_journal`). Une épreuve déclarée « sans_git » (`copies`) est jouée, à chacun de
       ses lancements, sur une copie neuve fabriquée et vérifiée par `copier_sans_git`, sous GIT_CEILING_DIRECTORIES,
-      puis effacée ; une copie refusée rend le lancement rouge, code 2, avec sa raison (R-734), sans le jouer.
+      puis effacée ; ces copies viennent toutes d'UN modèle, copié de la racine et vérifié contre elle au premier besoin
+      (28-12-2026 : comparées à une racine qui grandit, toutes sauf la première étaient refusées, et l'épreuve
+      « l'avenir caché » n'était plus jouée) ; une copie refusée rend le lancement rouge, code 2, avec sa raison (R-734), sans le jouer.
     ⑦ UNITÉ — Des secondes.
     ⑧ POURQUOI — Une seule rédaction de la boucle (R-708) pour les deux modes.
-    ⑨ CE QUI CLOCHE — La vérification d'une série lit ce que le lancement normal de la même épreuve a lu : il doit
+    ⑨ CE QUI CLOCHE — Le modèle sans .git reste sur le disque jusqu'à la fin du passage : une copie du dépôt de plus. ·
+      La vérification d'une série lit ce que le lancement normal de la même épreuve a lu : il doit
       être joué AVANT, dans le même appel (`repartir` garde une épreuve entière dans une tranche).
     ⑩ EFFET — Lance les épreuves ; écrit à l'écran.
     ⑪ TERMINAISON — Rend la main ; chaque épreuve est bornée par sa coupure (`coupure`).
       [sort: non]
     """
-    resultats, lus_par_epreuve, empreinte_racine = [], {}, None
+    resultats, lus_par_epreuve, empreinte_racine, modele = [], {}, None, None
     for chemin, dossier, arguments in lancements:
         cle = cle_de(chemin, arguments)
         if chemin in series and "--saboter" in arguments:
@@ -2399,11 +2402,19 @@ def jouer_les_lancements(copie, jetable, racine, py, reglages, manifestes, lance
                 lectures = os.path.join(jetable, "lectures", os.path.basename(chemin))
                 os.makedirs(lectures, exist_ok=True)
             if (copies or {}).get(chemin) == "sans_git":
-                if empreinte_racine is None:
-                    empreinte_racine = empreinte_de_l_arbre(racine)
-                a_part = tempfile.mkdtemp(prefix="sans_git_", dir=jetable)
+                a_part, refus = tempfile.mkdtemp(prefix="sans_git_", dir=jetable), ""
                 try:
-                    copie_sg, refus = copier_sans_git(racine, a_part, empreinte_racine)
+                    if modele is None:
+                        # LE MODÈLE FIGÉ (28-12-2026) : la racine VIT pendant la nuit (ETAPE_MUETTE écrit le journal du
+                        # passage dedans) ; elle n'est lue qu'une fois, vérifiée à l'octet, et chaque copie vient du modèle.
+                        empreinte_racine = empreinte_de_l_arbre(racine)
+                        fige = tempfile.mkdtemp(prefix="modele_sans_git_", dir=jetable)
+                        modele, refus = copier_sans_git(racine, fige, empreinte_racine)
+                        if refus:       # pas de modèle : ce lancement est rouge, le suivant réessaiera
+                            shutil.rmtree(fige, ignore_errors=True)
+                            modele = None
+                    if not refus:
+                        copie_sg, refus = copier_sans_git(modele, a_part, empreinte_racine)
                     if refus:
                         code, duree, lignes = 2, 0, [f"❌ IMPOSSIBLE (R-734) — copie sans .git refusée : {refus}"]
                     else:

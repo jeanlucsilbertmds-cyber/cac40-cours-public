@@ -5,8 +5,8 @@ Simulation uniquement.
   et seulement quand, le fichier de cours est déclaré au cours brut (CONTRATS.FICHIERS_DE_COURS_AU_COURS_BRUT), et que
   chaque propriété a des dents : chaque sabotage de `SAB` doit faire échouer au moins un cas.
 ② CONTEXTE D'APPEL — À la main : python3 -I tests/EPREUVES_DE_LA_COURBE_DES_CALCULS_Dim_15-11-2026.py <racine>
-  [--saboter | --saboter=S1,S2] ; et chaque nuit par la certification (programmes/CERTIFIER_LA_VERSION.py), sans
-  puis avec « --saboter ». « --un <racine de copie> » est le mode interne qui joue les cas sur une copie, pas fait
+  [--saboter | --saboter=S1,S2] ; et chaque nuit par la certification (programmes/CERTIFIER_LA_VERSION.py) sans
+  « --saboter », et le week-end avec (décision de Jean-Luc du 28-12-2026 à 14h03, A-1370). « --un <racine de copie> » est le mode interne qui joue les cas sur une copie, pas fait
   pour la main.
 ③ ENTRÉE — La racine du dépôt ; facultatif, « --saboter » (tous les sabotages de `SAB`) ou « --saboter=<noms courts
   séparés par des virgules> » (C0, S1…). Z0, le programme tel quel, est toujours joué ; sans « --saboter », lui seul.

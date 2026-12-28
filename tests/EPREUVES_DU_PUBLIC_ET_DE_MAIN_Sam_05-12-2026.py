@@ -64,6 +64,7 @@ jamais au vert sans vérification, et qu'elles-mêmes rougissent quand on retire
 ⑪ TERMINAISON — Sort du programme par sys.exit. Chaque commande lancée est bornée (git 60 s, fabricant 300 s, radar
   300 s) : aucun appel ne peut ne pas revenir.
 """
+import ast
 import os
 import shutil
 import subprocess
@@ -104,6 +105,12 @@ DERIVATIONS = [
                                  '["git", "-C", clone, "checkout", "-q", "-b", BRANCHE_DE_L_EPREUVE, sha + "~1"]):\n')],
      "detachee", 2, "IMPOSSIBLE"),
     ("D4_fichier_suivi_modifie", [], "detachee_sale", 2, "IMPOSSIBLE"),
+    # 28-12-2026 : la racine de la nuit, privée des .py non publiés, est jouée (D6, un témoin qui doit être VERT) ; un .py
+    # PUBLIÉ supprimé est toujours refusé (D7), et D8 — toute suppression admise — ferait passer D7 : il doit le montrer
+    ("D6_code_prive_retire", [], "detachee_sans_prive", 0, ""),
+    ("D7_code_publie_supprime", [], "detachee_sans_public", 2, "IMPOSSIBLE"),
+    ("D8z_toute_suppression_admise", [("    return os.path.dirname(ligne[3:]) not in dossiers\n", "    return True\n")],
+     "detachee_sans_public", 2, "IMPOSSIBLE"),
     ("D5_S1_a_S3_sur_racine_detachee", [], "detachee", 0, "MORD"),
 ]
 
@@ -132,6 +139,30 @@ def lancer(commande, dossier=None, borne=60, env=None):
     return subprocess.run(commande, cwd=dossier, capture_output=True, text=True, timeout=borne, env=env)
 
 
+def code_prive_retire(racine, ligne):
+    """Dit si une ligne de `git status` n'est QUE la suppression d'un .py que le fabricant ne publie pas.
+
+    ① RÔLE — Reconnaître l'état normal d'une racine de la nuit : le pas « poser le code » du circuit public efface de la
+      machine tout .py privé non publié (décision de Jean-Luc du 15-10-2026 à 15h29).
+    ② CONTEXTE D'APPEL — `racine_nommee`, une fois par ligne.
+    ③ ENTRÉE — `racine` · `ligne` : « XY chemin » de `git status --porcelain`.
+    ④ CONDITIONS D'ENTRÉE — Le fabricant de la racine porte DOSSIERS_DE_CODE, un tuple écrit tel quel.
+    ⑤ SORTIE — UNE valeur : un booléen. [rend: 1]
+    ⑥ TRAITEMENT — supprimé du disque seulement (« D » en seconde place, rien d'indexé), nom en .py, dossier absent de
+      DOSSIERS_DE_CODE (lu à l'arbre du fabricant, jamais recopié : R-708).
+    ⑦ UNITÉ — — ⑧ POURQUOI — Un tel fichier n'entre dans aucun public fabriqué : le clone au commit de HEAD fabrique le même
+      public avec ou sans lui. Un fichier MODIFIÉ, ou un .py PUBLIÉ supprimé, reste un refus (D4, D7).
+    ⑨ CE QUI CLOCHE — Un chemin que git écrit entre guillemets (caractère de contrôle) n'est pas reconnu : refusé.
+    ⑩ EFFET — Lit le fabricant. ⑪ TERMINAISON — Rend la main, ou lève StopIteration (tuple absent). [sort: non]
+    """
+    if ligne[:2] != " D" or not ligne.endswith(".py"):
+        return False
+    with open(os.path.join(racine, FABRICANT), encoding="utf-8") as f:
+        dossiers = next(ast.literal_eval(n.value) for n in ast.parse(f.read()).body if isinstance(n, ast.Assign)
+                        and getattr(n.targets[0], "id", "") == "DOSSIERS_DE_CODE")
+    return os.path.dirname(ligne[3:]) not in dossiers
+
+
 def racine_nommee(racine, base):
     """Rend la racine sur laquelle l'épreuve tourne, et son nom de branche : la racine elle-même si elle est sur une
     branche nommée ; sinon un clone local propre au même commit, sur BRANCHE_DE_L_EPREUVE.
@@ -143,7 +174,7 @@ def racine_nommee(racine, base):
     ⑤ SORTIE — DEUX valeurs : le chemin de la racine jouée, son nom de branche.
       [rend: 2]
     ⑥ TRAITEMENT — branche nommée : rien ne change. Détachée : ① `git status --porcelain --untracked-files=no` doit
-      être vide (un fichier suivi modifié n'entrerait pas dans le clone : l'épreuve jugerait une autre version) ;
+      être vide, suppressions de .py non publiés exceptées (`code_prive_retire`, 28-12-2026) (un fichier suivi modifié n'entrerait pas dans le clone : l'épreuve jugerait une autre version) ;
       ② « git clone --no-checkout » de la racine, puis checkout du commit de HEAD sur BRANCHE_DE_L_EPREUVE ; ③ le
       commit du clone doit être celui de la racine. Tout refus lève Impossible, avec sa raison.
     ⑦ UNITÉ — —
@@ -157,10 +188,11 @@ def racine_nommee(racine, base):
     branche = lancer(["git", "-C", racine, "rev-parse", "--abbrev-ref", "HEAD"]).stdout.strip()
     if branche and branche != "HEAD":
         return racine, branche
-    etat = lancer(["git", "-C", racine, "status", "--porcelain", "--untracked-files=no"])
-    if etat.returncode != 0 or etat.stdout.strip():
+    etat = lancer(["git", "-C", racine, "-c", "core.quotepath=off", "status", "--porcelain", "--untracked-files=no"])
+    ecarts = [l for l in etat.stdout.splitlines() if l.strip() and not code_prive_retire(racine, l)]
+    if etat.returncode != 0 or ecarts:
         raise Impossible("racine détachée et non propre (git status : code %d, %s)"
-                         % (etat.returncode, (etat.stdout + etat.stderr).strip()[:200] or "illisible"))
+                         % (etat.returncode, (" | ".join(ecarts) + etat.stderr).strip()[:200] or "illisible"))
     sha = lancer(["git", "-C", racine, "rev-parse", "HEAD"]).stdout.strip()
     clone = os.path.join(base, "racine_nommee")
     for c in (["git", "clone", "-q", "--no-checkout", racine, clone],
@@ -348,17 +380,30 @@ def jouer_une_derivation(racine, base, nom, remplacements, etat, attendu, dit):
     if etat == "detachee_sale":
         with open(os.path.join(detachee, CAS_REEL), "a", encoding="utf-8") as f:
             f.write("# fichier suivi modifié (sabotage D4, A-1356)\n")
+    if etat in ("detachee_sans_prive", "detachee_sans_public"):
+        suivis = lancer(["git", "-C", detachee, "-c", "core.quotepath=off", "ls-files", "*.py"]).stdout.splitlines()
+        prives = [f for f in suivis if code_prive_retire(detachee, " D " + f)]
+        a_retirer = prives if etat == "detachee_sans_prive" else [CAS_REEL]
+        if not a_retirer:
+            print(f"IMPOSSIBLE {nom} : aucun fichier à retirer")
+            return 2
+        for f in a_retirer:
+            os.remove(os.path.join(detachee, f))
     options = ["--saboter", "--seulement=S1,S2,S3"] if nom.startswith("D5") else []
     r = lancer([sys.executable, "-B", copie, detachee] + options, borne=1200)
+    shutil.rmtree(detachee, ignore_errors=True)      # une copie entière du dépôt : jamais plusieurs à la fois (28-12-2026)
     sortie = (r.stdout + r.stderr).strip()
     bon = (r.returncode != 0 if attendu is None else r.returncode == attendu) and dit in sortie
     if nom.startswith("D5"):
         bon = bon and sortie.count("MORD ") == 3
+    if nom.startswith("D8z"):    # la règle élargie à toute suppression : le refus de D7 doit disparaître
+        print(f"{'MORD ' if not bon else 'MUET '} {nom} : code {r.returncode} (le refus de D7 {'tombe' if not bon else 'tient seul'})")
+        return 0 if not bon else 1
     if nom.startswith("D2z"):    # le contre-sabotage : le contrôle de D2 ne doit pas compter ce plantage
         print(f"{'VU   ' if not bon else 'AVEUGLE'} {nom} : code {r.returncode} · le contrôle de D2 "
               f"{'refuse ce plantage' if not bon else 'COMPTE CE PLANTAGE COMME UNE MORSURE'}")
         return 0 if not bon else 1
-    marque = ("TÉMOIN VERT " if bon else "TÉMOIN ROUGE") if nom.startswith("D0") else ("MORD " if bon else "MUET ")
+    marque = ("TÉMOIN VERT " if bon else "TÉMOIN ROUGE") if nom.startswith(("D0", "D6")) else ("MORD " if bon else "MUET ")
     print(f"{marque} {nom} : code {r.returncode} (attendu {attendu if attendu is not None else 'non nul'})"
           f" · {(sortie.splitlines() or [''])[-1][:200]}")
     return 0 if bon else 1

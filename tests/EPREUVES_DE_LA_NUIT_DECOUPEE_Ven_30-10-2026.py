@@ -230,10 +230,19 @@ SABOTAGES = {
     "Sz14_rien_au_week_end": [(CERTIF, "SEUIL_DU_WEEK_END = 2400 ", "SEUIL_DU_WEEK_END = 999999 ")],
     "Sz8_delai_non_herite": [(CERTIF, "                delais.setdefault(cle_de(chemin, [\"--saboter\", f\"{ARGUMENT_DU_MORCEAU}{i}/{n}\"]), delais[entier])\n",
                               "                pass\n")],
+    # 28-12-2026 — le modèle figé des copies sans .git (N16) : la copie reprise à la racine vivante (le défaut d'avant) ;
+    # l'empreinte reprise sur le modèle, qui accepterait un modèle altéré ; l'empreinte plus comparée du tout
+    "Mf1_copie_reprise_a_la_racine": [(CERTIF, "copier_sans_git(modele, a_part, empreinte_racine)",
+                                       "copier_sans_git(racine, a_part, empreinte_racine)")],
+    "Mf2_empreinte_reprise_sur_le_modele": [(CERTIF, "copier_sans_git(modele, a_part, empreinte_racine)",
+                                             "copier_sans_git(modele, a_part, empreinte_de_l_arbre(modele))")],
+    "Mf3_empreinte_non_comparee": [(CERTIF, "        if empreinte_de_l_arbre(copie) != empreinte_racine:\n",
+                                    "        if False:\n")],
 }
 # Le texte que doit porter au moins une faute de chacun de ces sabotages : un sabotage qui ne fait tomber qu'un AUTRE cas
 # ne prouve pas que le sien regarde (15-11-2026 : à 6 tranches, seul N5 rougit ; à 1, F1 rougirait aussi).
-ATTENDU = {"Sm_six_tranches_comme_avant": "N5 ", "Sn_sortie_rouge_coupee_a_trois": "N11 ",
+ATTENDU = {"Mf1_copie_reprise_a_la_racine": "N16 racine", "Mf2_empreinte_reprise_sur_le_modele": "N16 modèle",
+           "Mf3_empreinte_non_comparee": "N16 ", "Sm_six_tranches_comme_avant": "N5 ", "Sn_sortie_rouge_coupee_a_trois": "N11 ",
            "So_jouer_coupe_a_trois": "N11 ", "Sq_boucle_sans_la_regle_de_coupe": "N11 ",
            "St_certification_sans_ref": "sans « ref: »", "Su_certification_sans_meme_depot": "SERIES_MEME_DEPOT",
            # la faute visée nomme l'épreuve sabotée : la table SABOTAGES de cette épreuve-ci écrit le même chemin, et
@@ -786,6 +795,79 @@ def sabotages_comptes(texte):
     return [n for n in re.findall(r'^    "([^"]+)":\s*\[', texte[debut:fin], re.M) if n != "Z0"]
 
 
+def n16(C, faux):
+    """N16 — une racine qui grandit pendant la nuit ne fait plus refuser les copies sans .git ; une copie altérée, si.
+
+    ① RÔLE — Garder les deux faces de la copie « sans_git » : toutes les épreuves qui la déclarent sont jouées, sur l'arbre
+      certifié et sur aucun autre.
+    ② CONTEXTE D'APPEL — `tour`, une fois. ③ ENTRÉE — `C` : le certificateur de la copie · `faux` : la liste des fautes,
+      complétée. ④ CONDITIONS D'ENTRÉE — git. ⑤ SORTIE — Rien ; ajoute à `faux`. [rend: rien]
+    ⑥ TRAITEMENT — une racine témoin de deux fichiers, `jouer` remplacé par un témoin qui note l'arbre reçu, puis :
+      ① la racine grandit à chaque lancement (un journal, et un fichier au nom quelconque) : trois lancements, trois codes
+      0, trois arbres identiques à celui du départ · ② le modèle figé est modifié après le premier lancement : le second
+      est REFUSÉ, code 2, jamais joué · ③ la copie depuis la racine est incomplète (copytree perd un fichier) : REFUSÉ.
+    ⑦ UNITÉ — — ⑧ POURQUOI — Du 10 au 26-12-2026, la racine était relue à chaque copie et comparée à son empreinte du
+      début : le journal du passage, écrit dedans par ETAPE_MUETTE, faisait refuser toutes les copies sauf la première, et
+      l'épreuve « l'avenir caché » n'était plus jouée. Aucun nom de fichier n'est exempté. Sabotages Mf1 à Mf3.
+    ⑨ CE QUI CLOCHE — `jouer` est un témoin : l'épreuve de la certification (S44 à S49) joue le vrai.
+    ⑩ EFFET — Écrit des dossiers jetables, effacés ; remet les fonctions. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    garde = C.jouer, C.shutil.copytree
+
+    def passage(n, apres_un_lancement, copytree=None):
+        """Joue `n` lancements sans_git sur une racine neuve ; rend les codes et les arbres reçus. [rend: 2] [sort: non]"""
+        base = tempfile.mkdtemp(prefix="nuit_modele_")
+        rac, jet, recus = os.path.join(base, "racine"), os.path.join(base, "jet"), []
+        os.makedirs(os.path.join(rac, "rapports"))
+        os.makedirs(jet)
+        for f in ("a.txt", "rapports/journal.log"):
+            open(os.path.join(rac, f), "w", encoding="utf-8").write("départ\n")
+
+        def temoin(copie, *a, **k):
+            """Note l'arbre reçu, puis fait vivre la racine. [rend: 3] [sort: non]"""
+            recus.append({os.path.relpath(os.path.join(d, x), copie): open(os.path.join(d, x), encoding="utf-8").read()
+                          for d, _s, fs in os.walk(copie) for x in fs})
+            apres_un_lancement(rac, jet)
+            return 0, 0, []
+        try:
+            C.jouer, C.shutil.copytree = temoin, copytree or garde[1]
+            with contextlib.redirect_stdout(io.StringIO()):
+                r = C.jouer_les_lancements(rac, jet, rac, "py", None, None, [["t.py", "", [str(i)]] for i in range(n)],
+                                           {}, {}, {}, copies={"t.py": "sans_git"})
+            return [x[3] for x in r], recus
+        finally:
+            C.jouer, C.shutil.copytree = garde
+            shutil.rmtree(base, ignore_errors=True)
+
+    def grandir(rac, jet):
+        """Le journal du passage grandit, et un fichier au nom quelconque apparaît. [rend: rien] [sort: non]"""
+        for f in ("rapports/journal.log", "quelconque.txt"):
+            open(os.path.join(rac, f), "a", encoding="utf-8").write("une ligne de plus\n")
+
+    def alterer(rac, jet):
+        """Un fichier du modèle figé change. [rend: rien] [sort: non]"""
+        for d, _s, fs in os.walk(jet):
+            if "modele_sans_git_" in d and "a.txt" in fs:
+                open(os.path.join(d, "a.txt"), "a", encoding="utf-8").write("autre version\n")
+
+    def incomplet(src, dst, *a, **k):
+        """Une copie qui perd un fichier (copytree se rappelle elle-même par dossier). [rend: 1] [sort: non]"""
+        r = garde[1](src, dst, *a, **k)
+        if os.path.isfile(os.path.join(dst, "a.txt")):
+            os.remove(os.path.join(dst, "a.txt"))
+        return r
+    depart = {"a.txt": "départ\n", os.path.join("rapports", "journal.log"): "départ\n"}
+    codes, recus = passage(3, grandir)
+    if codes != [0, 0, 0] or recus != [depart] * 3:
+        faux.append(f"N16 racine qui grandit : codes {codes}, arbres conformes {[x == depart for x in recus]}, attendu trois fois")
+    codes, recus = passage(2, alterer)
+    if codes != [0, 2] or len(recus) != 1:
+        faux.append(f"N16 modèle altéré après le premier lancement : codes {codes}, joués {len(recus)}, attendu [0, 2] et 1")
+    codes, recus = passage(1, grandir, incomplet)
+    if codes != [2] or recus:
+        faux.append(f"N16 copie incomplète : codes {codes}, joués {len(recus)}, attendu [2] et 0")
+
+
 def n14(C, depot, faux):
     """N14 — aucun sabotage perdu ni joué deux fois quand une épreuve est jouée en morceaux (A-972).
 
@@ -1046,6 +1128,7 @@ def tour(depot):
     n13(C, faux)
     n10(C, faux)
     n14(C, depot, faux)
+    n16(C, faux)
     n15(depot, k, faux)
     essai(depot, y, faux)
     return faux
