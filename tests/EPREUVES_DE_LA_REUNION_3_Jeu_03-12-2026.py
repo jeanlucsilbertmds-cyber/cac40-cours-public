@@ -43,11 +43,11 @@ import tempfile
 
 def _passe_e4_2(T, ligne, conditions):
     """Appelle `TRIER_LES_VARIANTES.passe_le_critere` avec les deux barres d'E4-2 (lot essai-e42, 05-12-2026), les cases
-    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 sur 199 tirages, sous N = 1 et la largeur 0,5) : cette épreuve
+    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 à météo égale, A-1668, sous N = 1 et la largeur 0,5) : cette épreuve
     éprouve d'autres conditions ; E4-2 a ses épreuves (tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py).
     ①appeler ②cette épreuve ③module, ligne, conditions ④— ⑤les trois valeurs de passe_le_critere ⑥copie de la ligne
     ⑦— ⑧la signature a gagné `barres` ⑨— ⑩— ⑪rend. [rend: 3] [sort: non]"""
-    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="199"), conditions,
+    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="aucun, à météo égale"), conditions,
                               {"N": 1, "largeur": 0.5})
 
 
@@ -390,8 +390,10 @@ SABOTAGES = (
      "    return None, refus, False\n", "U2"),
     ("SU3_grille_souple", "MODULE_JUGEMENT.py", "        ops = operations_au_gain_juge(ops, exiger=True)\n",
      "        ops = operations_au_gain_juge(ops, exiger=False)\n", "U3"),
-    ("SU4_porte_passe_les_brutes", "JUGER_UNE_FICHE.py", "        entrees[\"ops\"] = ops\n        if ops:\n",
-     "        if ops:\n", "U4"),
+    ("SU4_porte_passe_les_brutes", "JUGER_UNE_FICHE.py", 
+     # cible recalée le 28-12-2026 : le « if ops » s'est éloigné ; l'affectation visée est celle qui suit la conversion
+     "        # mode souple de la grille portait la charge du chemin réel\n        entrees[\"ops\"] = ops\n",
+     "        # mode souple de la grille portait la charge du chemin réel\n", "U4"),
     ("SU5_racine_du_seul_dossier", "TENIR_LE_REGISTRE_DES_ESSAIS.py",
      "        code2, arbre = git(\"mktree\", entree=\"\".join(l + \"\\n\" for l in racine_du_sommet + [",
      "        code2, arbre = git(\"mktree\", entree=\"\".join(l + \"\\n\" for l in [", "U5"),

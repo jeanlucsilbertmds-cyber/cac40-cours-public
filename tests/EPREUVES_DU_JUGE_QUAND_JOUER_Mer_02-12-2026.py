@@ -25,8 +25,8 @@ option « --cours-du-maitre »).
      BAISSE_CALME est retenue par le tri.
   Q2 le juge rend un verdict : l'étape juger rend 0 (avant la réparation : 1, refus d'empreinte).
   Q3 le juge DIT le réglage lu : la ligne « QUAND JOUER (A-1163) … BAISSE_CALME … » est dans sa sortie.
-  Q4 le juge a JOUÉ avec ce réglage : le nombre d'opérations qu'il annonce sur la période de la fiche (dont `juger`
-     tire ensuite les 30 %) est celui que
+  Q4 le juge a JOUÉ avec ce réglage : le nombre d'opérations qu'il annonce sur la partie de réglage (les 70 % moins la
+     bande, seuls lus à l'étape ④ depuis le 18-12-2026) est celui que
      `JUGE_DES_STRATEGIES.jouer` rend avec le découpage du jour même (`decoupage_pour_la_fiche`) et quand_jouer =
      BAISSE_CALME, et il DIFFÈRE de celui rendu sous « toujours » (sinon l'épreuve ne distinguerait rien).
   Q5 la fiche marquée portant déjà un AUTRE réglage que sa chaîne (HAUSSE_CALME contre BAISSE_CALME) fait lever
@@ -34,8 +34,8 @@ option « --cours-du-maitre »).
      la fonction rend None (la porte du juge refuse alors seule, motif « absente du tri »).
   Q6 CAS TIRÉ D'UNE VRAIE LIGNE : la dernière ligne réelle de C5E10-QA-V1 (non marquée) rend `None` à
      `VERIFIER_LA_CHAINE.quand_jouer_de_la_chaine` : une fiche non marquée n'est pas touchée.
-SABOTAGE (« --saboter ») : la lecture du réglage est retirée du juge (l'ancien comportement : rien n'est recopié) ; Q2,
-Q3 et Q4 DOIVENT rougir ; s'ils restent verts, l'épreuve est une décoration et le code est 1.
+SABOTAGES (« --saboter », une passe chacun) : ① la lecture du réglage est retirée du juge (l'ancien comportement : rien n'est
+recopié) ; Q2, Q3 et Q4 DOIVENT rougir ; ② la moulinette coupée à 45 % des séances ; Q4 DOIT rougir ; s'ils restent verts, l'épreuve est une décoration et le code est 1.
 
 ① RÔLE — Éprouver de bout en bout la réparation d'A-1163 ①.
 ② CONTEXTE D'APPEL — À la main, ou par la certification : `python3 -B tests/EPREUVES_DU_JUGE_QUAND_JOUER_Mer_02-12-2026.py
@@ -151,6 +151,15 @@ def memoire_signal(k=3, graine=11):
 # Le sabotage : la ligne qui recopie le réglage lu dans la chaîne est neutralisée dans le juge DE LA COPIE.
 SABOT_AVANT = "            _f[\"quand_jouer\"] = _qj_chaine\n"
 SABOT_APRES = "            pass  # SABOTAGE : le réglage de la chaîne n'est pas recopié\n"
+# LES SABOTAGES : nom → (programme, texte, remplacement, épreuves qui DOIVENT toutes rougir). « court » (28-12-2026, relecture
+# neuve) : la moulinette coupée à 45 % des séances au lieu des 70 % moins la bande — Q4 restait verte.
+SABOTAGES = {
+    "reglage_non_recopie": ("JUGE_DES_STRATEGIES.py", SABOT_AVANT, SABOT_APRES, ("Q2", "Q3", "Q4")),
+    "partie_de_reglage_a_45_pour_cent": (
+        "JOUER_LES_VERSIONS.py", "    if derniere is None:\n        return arreter(\"aucune séance des 70",
+        "    derniere = sorted(seances_fiche)[int(0.45 * len(seances_fiche))]\n"
+        "    if derniere is None:\n        return arreter(\"aucune séance des 70", ("Q4",)),
+}
 
 
 def lancer(racine, *args, delai=580):
@@ -296,30 +305,44 @@ def operations_annoncees(texte):
 
 
 def operations_attendues(depot, version):
-    """Rend (opérations sous BAISSE_CALME, opérations sous « toujours ») sur la période de la fiche, calculées en direct.
+    """Rend (opérations sous BAISSE_CALME, opérations sous « toujours ») sur la partie de réglage, calculées en direct.
 
     ① RÔLE — la vérité de Q4. ② CONTEXTE D'APPEL — `main`, dans un python neuf (la copie importée).
     ③ ENTRÉE — la copie, l'id de la version. ④ CONDITIONS D'ENTRÉE — le juge a tourné (fiche marquée au registre).
     ⑤ SORTIE — TROIS valeurs (la troisième : la sortie brute). [rend: 3] ⑥ TRAITEMENT — le programme `_attendu.py`
-    écrit dans la copie : il lit la fiche comme le juge, les bornes de sa période (`porte_0`, comme `main` du juge, qui
-    joue toute la période puis `juger` coupe 70/30 sur ces opérations), les cours par `charger_cours`, puis appelle
+    écrit dans la copie : il lit la fiche comme le juge, les bornes de sa période (`porte_0`) ramenées à la partie de
+    réglage que JOUER a dite, comparée à celle que compte à part tests/outils/PARTIE_DE_REGLAGE_A_PART.py, les cours par `charger_cours`, puis appelle
     `jouer` deux fois. ⑦ UNITÉ — opérations. ⑧ POURQUOI — Q4 sépare les deux réglages. ⑨ CE QUI CLOCHE — il refait le
     chemin de chargement du juge en abrégé (`charger_cours`, `table_mnemoniques`), sans le lecteur unique ni le
     voisinage. ⑩ EFFET — écrit un fichier dans la copie. ⑪ TERMINAISON — borné. [sort: non]
     """
-    prog = r'''
+    prog = "HORIZON = %d\n" % max(int(l[1]) for l in LIGNES_DU_TABLEAU if l[0] == "horizon") + r'''
 import os, sys, json
 sys.path.insert(0, "programmes")
 import JUGE_DES_STRATEGIES as J, CONTRATS_DES_FICHIERS as C, MODULE_QUAND_JOUER as Q
 racine = os.getcwd()
 f = dict(C.fiches_du_registre(os.path.join(racine, C.REGISTRE_DES_STRATEGIES))[sys.argv[1]])
 f["quand_jouer"] = sys.argv[2]
+# LA PARTIE DE RÉGLAGE (28-12-2026) : l'étape ④ juge depuis le 18-12-2026 (ee36705a9) sur les 70 % moins la bande, jamais
+# sur les 30 %. Les bornes que JOUER a DITES doivent ÊTRE celles que compte à part tests/outils/PARTIE_DE_REGLAGE_A_PART.py :
+# ni plus longues, ni plus courtes ; sinon rien n'est rendu, et Q4 rougit.
+import re
+sys.path.insert(0, sys.argv[4])
+import PARTIE_DE_REGLAGE_A_PART as A_PART
+texte = open(sys.argv[3], encoding="utf-8").read()
+derniere, fin = re.search(re.escape(C.LIGNE_DE_LA_PARTIE_JOUEE) + r"(\S{10}),(\S{10})", texte).groups()
 r = {}
 for qj in (sys.argv[2], Q.TOUJOURS):
     g = dict(f, quand_jouer=qj)
     ok = J.porte_0(g)
     bornes = ok[2]
     cours = J.charger_cours(J.fichiers_de_cours(racine)[0])
+    ecarts = A_PART.ecarts_de_la_partie_jouee((derniere, fin), {b["date"] for s in cours.values() for b in s}, bornes, HORIZON)
+    if ecarts:
+        print("PARTIE DE RÉGLAGE FAUSSE : " + ecarts[0])
+        sys.exit(1)
+    cours = {v: [b for b in s if b["date"] <= derniere] for v, s in cours.items()}
+    bornes = (bornes[0], fin)
     mnemo = J.table_mnemoniques(J.trouver(racine, "REFERENTIEL_VALEURS"))
     sig = J.signal_de_la_fiche(racine, g)
     pos = J.charger_module(J.trouver(racine, "MODULE_POSITIONS.py"), "pos")
@@ -329,7 +352,9 @@ print(json.dumps(r))
 '''
     with open(os.path.join(depot, "_attendu.py"), "w", encoding="utf-8") as fh:
         fh.write(prog)
-    code, out = lancer(depot, "_attendu.py", version, QUAND)
+    code, out = lancer(depot, "_attendu.py", version, QUAND,
+                       os.path.join(depot, "CHAINE_%s_%s" % (SID, ESSAI), "e2", "sortie_0.txt"),
+                       os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
     try:
         r = json.loads(out.strip().splitlines()[-1])
         return r[QUAND], r["toujours"], out
@@ -338,7 +363,18 @@ print(json.dumps(r))
 
 
 def main(argv):
-    """Rend le code de sortie.
+    """Rend le code : une passe simple, ou une passe par sabotage (« --saboter »), l'une après l'autre. [rend: 1] [sort: non]
+
+    ① RÔLE — Le chef d'orchestre. ② CONTEXTE D'APPEL — ligne de commande. ③ ENTRÉE — `argv`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le plus grand code des passes. ⑥ TRAITEMENT — `passe` pour chaque sabotage, ou une fois sans.
+    ⑦ UNITÉ — — ⑧ POURQUOI — R-731. ⑨ CE QUI CLOCHE — — ⑩ EFFET — celui de `passe`. ⑪ TERMINAISON — rend la main."""
+    if "--saboter" not in argv[1:]:
+        return passe(argv, None)
+    return max(passe(argv, nom) for nom in SABOTAGES)
+
+
+def passe(argv, sabotage):
+    """Rend le code de sortie d'une passe ; `sabotage` : None ou un nom de SABOTAGES.
 
     ① RÔLE — Enchaîner copie, fabrication, chaîne, juge, épreuves Q1-Q6, sabotage. ② CONTEXTE D'APPEL — ligne de
     commande. ③ ENTRÉE — `argv`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — voir
@@ -346,7 +382,7 @@ def main(argv):
     travail, effacé. ⑪ TERMINAISON — rend la main. [sort: oui — code]
     """
     args = [a for a in argv[1:] if not a.startswith("--")]
-    saboter = "--saboter" in argv[1:]
+    saboter = sabotage is not None
     if len(args) != 1 or any(a.startswith("--") and a != "--saboter" for a in argv[1:]):
         print("USAGE : %s <racine> [--saboter]" % argv[0])
         return 2
@@ -358,12 +394,13 @@ def main(argv):
         depot = copier(racine, travail)
         fabriquer(depot)
         if saboter:
-            juge = os.path.join(depot, "programmes", "JUGE_DES_STRATEGIES.py")
-            src = open(juge, encoding="utf-8").read()
-            if src.count(SABOT_AVANT) != 1:
-                print("SABOTAGE NON JOUÉ : texte à saboter présent %d fois" % src.count(SABOT_AVANT))
+            programme, avant, apres, visees = SABOTAGES[sabotage]
+            cible = os.path.join(depot, "programmes", programme)
+            src = open(cible, encoding="utf-8").read()
+            if src.count(avant) != 1:
+                print("SABOTAGE NON JOUÉ : texte à saboter présent %d fois" % src.count(avant))
                 return 1
-            open(juge, "w", encoding="utf-8").write(src.replace(SABOT_AVANT, SABOT_APRES))
+            open(cible, "w", encoding="utf-8").write(src.replace(avant, apres))
         res = {}
         code, texte, version = chaine(depot)
         comb = os.path.join(depot, "CHAINE_%s_%s" % (SID, ESSAI), "e1", "COMBINATOIRE_%s_%s.csv" % (SID, ESSAI))
@@ -413,10 +450,10 @@ def main(argv):
             print("%s %s — %s" % ("VERTE" if res[k][0] else "ROUGE", k, res[k][1]))
         print("DURÉE : %.0f s" % (time.time() - t0))
         if saboter:
-            rougies = [k for k in ("Q2", "Q3", "Q4") if not res[k][0]]
-            print("SABOTAGE (le juge ne recopie plus le réglage) : rougies %s — %s" % (
-                rougies, "le sabotage est VU" if len(rougies) == 3 else "DÉCORATION : le sabotage n'est pas vu"))
-            return 0 if len(rougies) == 3 else 1
+            vu = all(not res[k][0] for k in visees)
+            print("SABOTAGE %s : rougies %s, visées %s — %s" % (sabotage, [k for k in sorted(res) if not res[k][0]],
+                  list(visees), "le sabotage est VU" if vu else "DÉCORATION : le sabotage n'est pas vu"))
+            return 0 if vu else 1
         if not all(v[0] for v in res.values()):
             print(texte_juge[-3000:] or sortie[-3000:])
             return 1

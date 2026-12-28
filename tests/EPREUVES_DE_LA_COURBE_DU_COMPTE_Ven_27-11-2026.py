@@ -62,8 +62,10 @@ SABOTAGES = {
                                   "    if seances_disponibles >= max(necessaires, 30):\n")],
     "S04_courbe_lissee_admise": [(MC, 'or courbe_de_l_effet.get("mode") != AU_COURS:',
                                   'or courbe_de_l_effet.get("mode") not in (AU_COURS, LISSEE):')],
-    "S05_barre_du_hasard_ignoree": [(MC, 'seuil, puissance,\n                                   m["sharpe_du_meilleur_hasard"])',
-                                     'seuil, puissance,\n                                   0.0)')],
+    # S05 et S22 recalés le 28-12-2026 : le calcul est passé dans `_etiqueter`, et une seconde fonction porte le même
+    # début de rendu ; S22 vise toujours `assez_de_donnees`, reconnue par sa case « nombre_d_essais » = k.
+    "S05_barre_du_hasard_ignoree": [(MC, "brut = seances_necessaires(sharpe, asymetrie, aplatissement, seuil, puissance, sharpe_du_meilleur_hasard)",
+                                     "brut = seances_necessaires(sharpe, asymetrie, aplatissement, seuil, puissance, 0.0)")],
     "S06_gain_de_vente_faux": [(MC, "                valeur = mise + net\n", "                valeur = mise + 0.5 * net\n")],
     "S07_cloture_manquante_tue": [(MC, "valeur, manquantes = precedente, manquantes + 1", "valeur = precedente")],
     "S08_aplatissement_en_exces": [(MC, "d = 1.0 - asymetrie * sharpe + (aplatissement - 1.0) / 4.0",
@@ -94,10 +96,10 @@ SABOTAGES = {
                                      'AFFICHAGE_EN_CAS_2 = ("gain_bat_zero",)')],
     "S21_refutee_exige_le_minimum": [("MODULE_JUGEMENT.py", 'obs_ok = (n_obs is not None) if cas == "2" else',
                                       'obs_ok = (n_obs is None) if cas == "2" else')],
-    "S22_affichage_devient_condition": [(MC, '{"constat": INCONNU, "role": AFFICHAGE,',
-                                         '{"constat": INCONNU, "role": "CONDITION",')],
-    "S23_porte_sans_mise_a_part": [("JUGER_UNE_FICHE.py", "            jeu, _non_terminees = _operations_jugees(jeu)\n",
-                                    "            _non_terminees = None\n")],
+    "S22_affichage_devient_condition": [(MC, '"puissance": puissance, "nombre_d_essais": k}\n',
+                                         '"puissance": puissance, "nombre_d_essais": k}\n    rendu["role"] = "CONDITION"\n')],
+    "S23_porte_sans_mise_a_part": [("JUGER_UNE_FICHE.py", "        jeu, _non_terminees = _operations_jugees(jeu)\n",
+                                    "        _non_terminees = None\n")],
     "S24_assez_au_verdict": [("CONTRATS_DES_FICHIERS.py", '    "observations_independantes",  # ④',
                               '    "assez_de_donnees",\n    "observations_independantes",  # ④')],
 }
@@ -565,7 +567,9 @@ def cas(prog, racine):
         # Épreuve de STRUCTURE (la porte exige un dépôt git et une déclaration : non jouée ici, dit dans la note).
         import ast
         src = open(os.path.join(prog, "JUGER_UNE_FICHE.py"), encoding="utf-8").read()
-        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "juger_une_fiche"][0]
+        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_apres_le_regard"][0]
+        # (28-12-2026) ces gestes vivent depuis le 03-12-2026 dans `_apres_le_regard`, commune aux deux portes ; que les
+        # portes n'en aient pas d'autre à elles est vérifié par EPREUVES_DE_LA_REUNION_I1, R6b
         lignes = {}
         for n in ast.walk(f):
             if isinstance(n, ast.Call):
@@ -574,7 +578,7 @@ def cas(prog, racine):
         # (28-11-2026, réunion I1) la mise à part de la porte passe par `_operations_jugees` (éprouvée par ailleurs dans
         # EPREUVES_DE_LA_REUNION_I1, R6, avec le jeu qu'elle remplace)
         part = min(lignes.get("_operations_jugees", [10 ** 9]))
-        apres = [min(lignes.get(x, [0])) for x in ("mesurer", "_hasard", "J.point_mort_des_operations")]
+        apres = [min(lignes.get(x, [0])) for x in ("mesurer", "_hasard_ou_sa_raison", "J.point_mort_des_operations")]
         ok("E12f porte du juge : mise à part (ligne %s) avant le Kelly et les mesureurs, le hasard, le point mort %s"
            % (part, apres), all(part < x for x in apres) and part < 10 ** 9)
     essai("E12", e12)

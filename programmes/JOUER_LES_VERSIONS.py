@@ -231,7 +231,9 @@ REGLAGES = ("tp", "sl", "horizon", "univers")
 # LE RÉGLAGE « QUAND JOUER » DEVIENT UNE VARIABLE DE LA MOULINETTE (A-1079 ; lot W2e-FIX du 27-11-2026) : FACULTATIF,
 # une combinatoire d'avant le 27-11-2026 ne porte pas sa colonne, et sa version garde alors celui de la fiche
 # (« toujours » quand la fiche n'en dit rien) — ses résultats ne changent pas. Le nom vient de DECLINER, qui l'écrit.
-REGLAGES_FACULTATIFS = ("quand_jouer",)
+# `reglages_signal` (25-12-2026, A-542) : même règle ; la case entière de la fiche, réécrite par DECLINER.
+# `entree` (27-12-2026, A-1666) : un achat à prix fixé, dont le pourcentage varie ; absente pour un achat à l'ouverture.
+REGLAGES_FACULTATIFS = ("quand_jouer", "reglages_signal", "entree")
 OPTION_COURS = "--cours="
 # L'option de l'essai déclaré (A-863) ; son texte vit au contrat (CONTRATS.OPTION_D_ESSAI_SANS_REGARD), et `main` les
 # confronte dès que l'option est lue : sans elle, ce programme n'importe rien de plus qu'avant.
@@ -732,7 +734,8 @@ def versions_non_declarees(base, sid, versions, contrat, declinaison, instant):
       [rend: 2]
     ⑥ TRAITEMENT — ① `contrat.declaration_de_la_fiche(base, sid, instant)` (LA lecture, R-708) ; fichier absent ou
       aucune ligne → (None, motif) · ② `reglages` lu en JSON, `grille` exigée (sinon une liste qui refuse TOUTES les
-      versions) · ③ `declinaison.versions_hors_de_la_declaration(versions, grille)`.
+      versions) · ③ `declinaison.versions_hors_de_la_declaration(versions, grille, fiche)`, la fiche lue au registre si une version
+      porte un prix d'achat (A-1666).
     ⑦ UNITÉ — Des versions.
     ⑧ POURQUOI — A-1199 (Jean-Luc, 03-12-2026 08h30) : « chaque version déclinée par la moulinette est une stratégie à
       part entière et reçoit SA PROPRE ligne de déclaration datée » ; A-541 : la combinatoire est « une ligne par
@@ -763,7 +766,10 @@ def versions_non_declarees(base, sid, versions, contrat, declinaison, instant):
         return (["%s — la déclaration du %s ne porte pas de grille lisible (case reglages, clé grille)"
                  % (v["id_version"], decl.get("date_declaration")) for v in versions],
                 "déclaration du %s sans grille" % decl.get("date_declaration"))
-    return (declinaison.versions_hors_de_la_declaration(versions, grille),
+    # le prix d'achat fixé se compare à la fiche DU REGISTRE (A-1666, relecture du 27-12-2026, D2) ; sans cette colonne, rien n'est lu de plus
+    fiche = contrat.fiches_du_registre(os.path.join(base, *contrat.REGISTRE_DES_STRATEGIES.split("/"))).get(sid) if any(
+        declinaison.ACHAT in v for v in versions) else None
+    return (declinaison.versions_hors_de_la_declaration(versions, grille, fiche),
             "déclaration datée du %s" % decl.get("date_declaration"))
 
 
@@ -1286,8 +1292,8 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
     ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye` (sinon ValueError d'`operations_au_gain_juge`) ;
       n_versions ≥ 1.
     ⑤ SORTIE — UNE valeur : un dictionnaire de cinq cases (noms au contrat : COLONNE_P70, COLONNE_P_HASARD_70,
-      COLONNE_TIRAGES_HASARD_70, COLONNE_PLACEMENTS_HASARD_70, COLONNE_RAISON_E4_2_70) ; p en texte « %.6g », tirages
-      en entier, placements en logarithme décimal « %.17g » ; une case vide = non mesurée, et la raison le dit.
+      COLONNE_TIRAGES_HASARD_70, COLONNE_PLACEMENTS_HASARD_70, COLONNE_RAISON_E4_2_70) ; p en texte « %.6g » ; la case des tirages
+      porte le mot SANS_TIRAGE_A_METEO_EGALE, celle des placements reste vide (A-1668) ; une case vide = non mesurée, et la raison le dit.
       [rend: 1]
     ⑥ TRAITEMENT — ① les opérations au GAIN JUGÉ (glissement payé, A-1068 (c)) coupées par `coupure_70_30`
       (`rendre_les_operations`) : EXACTEMENT celles de `types_perdants_70` et de `gain_net_euros_70` — la somme de
@@ -1295,11 +1301,8 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
       `probabilite_que_le_gain_soit_du_hasard(ops70, 1 ÷ N)`, ou CONTRATS.REPERE_DE_LA_CHANCE quand N = 1 — le seuil fixe le nombre de tirages, jamais la
       comparaison (ValueError : moins de 2 opérations, de 5 blocs, incertitude nulle → case vide et raison) ·
       ③ période des signaux des 70 % (`periode_des_signaux_70`) · ④ `tirer_le_jour_au_hasard(ops70, cours_du_jeu,
-      univers, entree, admis, période, decoupage, TIRAGES_DU_FILTRE_LARGE)` puis `mesurer_le_hasard` : p_hasard_70,
-      les tirages exploités et le nombre de placements distincts (`placements_log10`, défaut M-2 de Cowork ; décision de
-      Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert : le tri applique la même règle des placements que le
-      juge), ou la raison ; un rendu sans `placements_log10` laisse les trois cases vides (la version sera non mesurable
-      au tri) plutôt que d'écrire un hasard que le tri ne pourrait pas juger.
+      univers, entree, admis, période, decoupage, TIRAGES_DU_FILTRE_LARGE)` puis `mesurer_le_hasard` : p_hasard_70
+      à météo égale (A-1668), ou la raison — dont « ce contrôle ne prouve rien » pour un achat à prix fixé.
     ⑦ UNITÉ — Probabilités ; tirages ; gains en EUROS.
     ⑧ POURQUOI — A-781 (Jean-Luc, 14-11-2026 à 16h52) : p70 < 1/N, N = nombre de versions essayées ; A-1081 (Jean-Luc,
       27-11-2026 à 16h40) : le filtre large sur les 70 % ; A-1301 : la largeur se fixe APRÈS la moulinette sans la
@@ -1342,17 +1345,12 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
         rendu = mod_c2.tirer_le_jour_au_hasard(ops70, cours_du_jeu, univers, entree, admis, periode, decoupage,
                                                mod_c2.TIRAGES_DU_FILTRE_LARGE)
         m = mod_c2.mesurer_le_hasard(ops70, rendu)
-        placements = (m.get("cases") or {}).get("placements_log10")
         if m["raison"]:
             raisons.append("hasard : %s" % m["raison"][:160])
-        elif placements is None:
-            # M-2 : le tri juge les placements comme le juge ; sans eux, rien n'est écrit (non mesurable au tri)
-            raisons.append("hasard : le rendu ne dit pas le nombre de placements distincts (`placements_log10`) : la "
-                           "règle des placements ne peut pas être appliquée au tri")
         else:
+            # A-1668 : p mesurée sans tirage ; le mot au lieu du nombre
             cases[contrat.COLONNE_P_HASARD_70] = "%.6g" % m["valeur"]
-            cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(m["tirages"])
-            cases[contrat.COLONNE_PLACEMENTS_HASARD_70] = "%.17g" % placements
+            cases[contrat.COLONNE_TIRAGES_HASARD_70] = contrat.SANS_TIRAGE_A_METEO_EGALE
     cases[contrat.COLONNE_RAISON_E4_2_70] = " ; ".join(raisons)
     return cases
 
@@ -1412,7 +1410,8 @@ def origine_du_gain_70(mod_jug, mod_c2, juge, ops, seances_de_la_fiche, horizon,
     rendus = {}
     for mode in ("valeur", "revente"):
         sup = {} if mode == "valeur" else {
-            "revendre": mod_c2.mecanique_de_la_revente(juge, cours_du_jeu, mod_pos, lecture, recu),
+            "revendre": mod_c2.mecanique_de_la_revente(juge, cours_du_jeu, mod_pos, lecture, recu,
+                                                              achat=getattr(entree, "achat_a_prix_fixe", None)),
             "seances": (lecture or {}).get("seances")}
         rendus[mode] = mod_jug.etalon_hasard(ops70, cours_du_jeu, univers, tp, sl, horizon, mod_pos, mode=mode,
                                              n_tirages=mod_c2.TIRAGES_DU_FILTRE_LARGE, entree=entree, admis=admis,
@@ -1721,7 +1720,7 @@ def fusionner(fiche, version):
     ⑤ SORTIE — UNE valeur : la fiche fusionnée, un nouveau dictionnaire.
       [rend: 1]
     ⑥ TRAITEMENT — ① copier la fiche, avec le signal qu'elle nomme · ② y remplacer
-      tp, sl, horizon, univers, et `quand_jouer` si la version le porte (REGLAGES_FACULTATIFS, lot W2e-FIX).
+      tp, sl, horizon, univers, et `quand_jouer`, `reglages_signal` et `entree` si la version les porte (REGLAGES_FACULTATIFS).
     ⑦ UNITÉ — tp et sl en fractions ; horizon en séances. Un seuil de 1 ou plus (100 % et plus) est écrit dans la
       fiche en pourcents marqués « % » (`COMMUN.seuil_de_version_pour_la_fiche`, 02-12-2026).
     ⑧ POURQUOI — DECLINER le prescrit dans son en-tête : la version ne porte que
@@ -1780,7 +1779,8 @@ def controler_fusion(J, fusion, version):
     ⑤ SORTIE — UNE valeur : la liste des écarts, vide si tout concorde.
       [rend: 1]
     ⑥ TRAITEMENT — ① lire tp et sl par `pourcent` du juge et les comparer à la
-      version ; « sans stop » se compare comme un mot (`COMMUN.est_le_mot_du_stop_aucun`), une vente sur signal comme
+      version ; « sans stop » et « sans objectif » (A-1666) se comparent comme des mots (`COMMUN.est_le_mot_du_stop_aucun`,
+      `COMMUN.est_le_mot_de_l_objectif_aucun`), une vente sur signal comme
       une vente (`COMMUN.lire_vente_sur_signal`, A-645) ·
       ② lire l'horizon par `lire_horizon` ; « aucune » se compare comme un mot
       (`COMMUN.lire_horizon_ou_aucune`) · ③ comparer les univers.
@@ -1805,7 +1805,9 @@ def controler_fusion(J, fusion, version):
             continue
         # « SANS STOP » (A-541, 19-10-2026 ; mission VENTE du 11-11-2026) : un mot, comparé comme un mot ; il ne passe
         # jamais par `pourcent`, qui le lirait illisible.
-        mots = [k == "sl" and COMMUN.est_le_mot_du_stop_aucun(x) for x in (fusion[k], version[k])]
+        # « SANS OBJECTIF » (A-1666, 27-12-2026) : de même, pour l'objectif.
+        est_le_mot = COMMUN.est_le_mot_du_stop_aucun if k == "sl" else COMMUN.est_le_mot_de_l_objectif_aucun
+        mots = [est_le_mot(x) for x in (fusion[k], version[k])]
         if any(mots):
             ecart = not all(mots)
         else:
@@ -1827,6 +1829,14 @@ def controler_fusion(J, fusion, version):
         import MODULE_QUAND_JOUER as _Q
         if _Q.lire_quand_jouer(fusion.get("quand_jouer") or _Q.TOUJOURS) != _Q.lire_quand_jouer(version["quand_jouer"]):
             ecarts.append("quand_jouer lu %r, version %r" % (fusion.get("quand_jouer"), version["quand_jouer"]))
+    # L'ACHAT À PRIX FIXÉ (A-1666, 27-12-2026) : comparé comme le juge le lit ; illisible, c'est un écart
+    if "entree" in version and (COMMUN.lire_achat_a_prix_fixe(version["entree"]) is None or COMMUN.lire_achat_a_prix_fixe(
+            fusion.get("entree")) != COMMUN.lire_achat_a_prix_fixe(version["entree"])):
+        ecarts.append("entree lu %r, version %r" % (fusion.get("entree"), version["entree"]))
+    # LES RÉGLAGES DU SIGNAL (A-542, 25-12-2026) : comparés comme le juge les lit (`reglages_du_texte`, R-708)
+    if "reglages_signal" in version and J.reglages_du_texte(J.declaration_du_signal(fusion)[2]) != J.reglages_du_texte(
+            J.declaration_du_signal(version)[2]):
+        ecarts.append("reglages_signal lu %r, version %r" % (J.declaration_du_signal(fusion)[2], J.declaration_du_signal(version)[2]))
     return ecarts
 
 
@@ -2840,7 +2850,8 @@ def main():
                 # E4-2 (A-1301) : les deux probabilités que le tri compare à 1/N et à la largeur du filtre large
                 _entree, _admis = _C2.mecanique_du_tirage(J, cours_du_jeu, J.seuil_de_la_fiche_ou_aucun(fusion, "tp"),
                                                           J.seuil_de_la_fiche_ou_aucun(fusion, "sl"), _h_v, mod_pos, lecture,
-                                                          recu_du_jeu, None, memoire_du_tirage)
+                                                          recu_du_jeu, None, memoire_du_tirage,
+                                                          achat=J.achat_de_la_fiche(fusion))
                 _univers_v = J.valeurs_jouees(fusion, cours_du_jeu, mnemo, lecture)[0]
                 par_type.update(condition_e4_2_70(
                     mod_jug, _C2, ops_r, seances_fiche, _h_v, frontiere, periode_jouee, len(versions), cours_du_jeu,
