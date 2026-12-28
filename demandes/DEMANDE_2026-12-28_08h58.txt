@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ChaineC5,ChaineC5Sabot,TemoinC5E10,BlocagesRattach,EssaisRessemblance,Pilotage,CircuitSeries,CircuitPublic,Relais,Certification,MessageDuSoir,RegistreEssais,Bloc5A,DossierLancement,RegistreStrategies,CircuitLecteur,PorteEntree,Comblement
+pointe=f19d482c83b39c1df1d170b033d6811a1455b6df
