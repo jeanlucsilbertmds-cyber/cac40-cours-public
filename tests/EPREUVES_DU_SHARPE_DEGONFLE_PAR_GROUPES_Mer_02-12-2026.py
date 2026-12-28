@@ -498,7 +498,11 @@ def e7(CE):
     ok("E7e même résultat quel que soit l'ordre reçu, d'un appel à l'autre", gr2 == gr, gr2)
     avec["VIDE"] = [0.0] * T
     gr3 = CE.grouper_les_versions_semblables(sorted(avec), avec)
-    ok("E7f une version sans opération forme un groupe seule", ["VIDE"] in gr3, gr3)
+    # RESSERRÉ LE 28-12-2026 : depuis le repli d'ONC (09-12-2026), une version vide laissée dans les corrélations fait
+    # échouer ONC, et le repli rend CHAQUE version seule — « VIDE » aussi : l'ancienne exigence restait verte et S10 ne
+    # mordait plus. Les autres versions doivent garder EXACTEMENT leurs groupes : la version vide n'y change rien.
+    ok("E7f une version sans opération forme un groupe seule, et les groupes des autres ne bougent pas",
+       sorted(gr3) == sorted(gr + [["VIDE"]]), gr3)
 
 
 # ── E8 et E9 : lot ONC (02-12-2026) — l'écriture accélérée rend les MÊMES nombres ; le plafond est lu à UN endroit ──

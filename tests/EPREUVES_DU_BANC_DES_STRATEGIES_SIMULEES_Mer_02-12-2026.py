@@ -14,7 +14,7 @@ décoration, R-731).
 ④ CONDITIONS D'ENTRÉE — numpy ; les fichiers lus par le banc (son ④).
 ⑤ SORTIE — Le code : 0 tout vert (et, avec --saboter, chaque sabotage a fait rougir son épreuve) · 1 sinon · 2 ligne
   de commande fausse.
-⑥ TRAITEMENT — E1 à E10 (voir chaque fonction), puis les sabotages S1 à S10.
+⑥ TRAITEMENT — E1 à E11 (voir chaque fonction), puis les sabotages S1 à S12.
 ⑦ UNITÉ — Fractions, euros, séances.
 ⑧ POURQUOI — R-731, R-732 (E7 lit de VRAIES lignes du REGISTRE et des réglages des types de marché), R-734 (E9).
 ⑨ CE QUI CLOCHE — E2 et E3 sont statistiques, à graine fixe : déterministes, mais une graine changée pourrait les faire
@@ -192,7 +192,10 @@ def e10_assemblage(B, idee):
     double ⑨ — ⑩ écrit puis efface deux fichiers temporaires ⑪ rend. [rend: 1] [sort: non]"""
     import tempfile
     tout = {"dsr_groupes": "PASSE", "dsr_toutes": "PASSE", "dsr_a1239": "PASSE", "gain_zero": "PASSE",
-            "hasard30": "PASSE", "types30": "PASSE", "kelly": "PASSE", "p_hasard30": 0.001}
+            "hasard30": "PASSE", "types30": "PASSE", "kelly": "PASSE", "p_hasard30": 0.001,
+            "n_auteurs": 2, "n_a1239": 2}
+    # n_auteurs, n_a1239 (28-12-2026) : depuis le 11-12-2026 (A-1395), le tableau est REFUSÉ si une case lue manque à une
+    # version jugée ; l'idée fabriquée les porte, et le refus est vérifié sur la même idée sans l'une d'elles.
     pl = json.loads(json.dumps(idee["par_largeur"]))
     pl["0.1"] = dict(pl["0.1"], juge={"0": tout})                 # une version validée de force : le compte doit être 1
     a = dict(idee, pbo_seuils={"registre": 0.3, "attente": 0.05})
@@ -210,27 +213,72 @@ def e10_assemblage(B, idee):
     except ValueError:
         doublon_refuse = True
     texte = B.assembler(idees)
+    trouee = json.loads(json.dumps(idees))
+    del trouee[1]["par_largeur"]["0.1"]["juge"]["0"]["n_a1239"]
+    try:
+        refuse = B.DEBUT_D_UN_REFUS_DE_MESURE in str(B.assembler(trouee))
+    except ValueError as x:
+        refuse = B.DEBUT_D_UN_REFUS_DE_MESURE in str(x)
     x = (1 if B.decider(a, None, "0.1", "gain_zero", 0.3) else 0) + (1 if B.decider(b, None, "0.1", "gain_zero", 0.3)
                                                                        else 0)
     attendu = "(%d/2)" % x
     ligne = [l for l in texte.splitlines() if "largeur 0.1 " in l and "gain_zero" in l and "registre" in l]
     bon = len(idees) == 2 and echecs == 1 and doublon_refuse and bool(ligne)
     suite = texte.split(ligne[0])[1].splitlines()[1] if ligne else ""
-    bon = bon and attendu in suite
+    bon = bon and attendu in suite and refuse
     for f_ in (f1, f2):
         os.remove(f_)
     os.rmdir(d)
-    return ok("E10 assemblage", bon, "%d idées, %d échec, doublon refusé %s, attendu %s dans « %s »"
-              % (len(idees), echecs, doublon_refuse, attendu, suite.strip()))
+    return ok("E10 assemblage", bon, "%d idées, %d échec, doublon refusé %s, case absente refusée %s, attendu %s dans « %s »"
+              % (len(idees), echecs, doublon_refuse, refuse, attendu, suite.strip()))
+
+
+def e11_types_par_le_juge(B, racine, M, S, idee):
+    """E11 — la condition des types de marché du banc EST celle du juge (A-1241, R-708). ① ② ③ ④ — ⑤ booléen
+    ⑥ (a) deux pertes presque égales (−2 105 et −2 110 €, cas N18) dans un type, 40 trades dispersés dans un autre : l'écart-type du seul type les dit perdantes à coup sûr, la variance regroupée non → PASSE ; (b) 40 pertes nettes dans un type → BLOQUE ; (c) aucune opération → INCONNU ; (d) la fonction du juge remplacée par une qui bloque toujours : le banc doit la suivre, et n'envoyer aucune version d'une idée dont il envoyait des versions ⑦ euros
+    ⑧ note_nuit_lot_2, point 8 : (a) voit l'ancien calcul, (d) voit TOUT calcul refait de son côté, même juste ⑨ — ⑩ remplace la fonction du juge le temps de (d) ⑪ rend. [rend: 1] [sort: non]"""
+    import datetime
+    J, seuil = M["J"], S["epoque_perdante"]
+
+    def suite(nets, debut, type_):
+        jour, faites = datetime.date.fromisoformat(debut), []
+        for i, net in enumerate(nets):
+            d = [(jour + datetime.timedelta(days=30 * i + n)).isoformat() for n in (0, 1, 4)]
+            types[d[0]] = type_
+            faites.append({"valeur": "V%d" % (i % 5), "date_signal": d[0], "date_entree": d[1], "date_sortie": d[2],
+                           "net": float(net)})
+        return faites
+    types = {}
+    deux = ("HAUSSE_CALME", "BAISSE_AGITEE")
+    larges = suite([(-1) ** i * 3000 + 400 + 7 * i for i in range(40)], "2001-01-01", deux[0])
+    stops = suite([-2105, -2110], "2006-01-01", deux[1])
+    pertes = suite([-2000 - 25 * (i % 7) for i in range(40)], "2007-01-01", deux[1])
+    seul = J.probabilite_epoque_perdante([o["net"] for o in stops], 2)["p_perdante"]
+    vus = (B._etat_des_types(larges + stops, types, J, seuil), B._etat_des_types(larges + pertes, types, J, seuil),
+           B._etat_des_types([], types, J, seuil))
+    a = ok("E11 types de marché : jugement du juge", seul < seuil and vus == ("PASSE", "BLOQUE", "INCONNU"),
+           "p du seul type %.4f ; %s" % (seul, vus))
+    envoyees = [len(x["envoyees"]) for x in idee["par_largeur"].values()]
+    vraie = J.controle_ou_la_version_joue
+    J.controle_ou_la_version_joue = lambda *x, **k: dict(vraie(*x, **k), etat="BLOQUE")
+    try:
+        apres = B.jouer_une_idee(racine, M, S, 31, 0.8, 0.0)
+    finally:
+        J.controle_ou_la_version_joue = vraie
+    apres = [len(x["envoyees"]) for x in apres["par_largeur"].values()]
+    b = ok("E11 types de marché : le banc suit la fonction du juge", max(envoyees) > 0 and max(apres) == 0,
+           "versions envoyées %s puis %s" % (envoyees, apres))
+    return a and b
 
 
 def toutes(B, racine, M, S):
-    """Joue E1 à E9 ; rend la liste des booléens. ① ② ③ ④ — ⑤ liste ⑥ dans l'ordre ⑦ — ⑧ — ⑨ — ⑩ affiche ⑪ rend.
+    """Joue E1 à E11 ; rend la liste des booléens. ① ② ③ ④ — ⑤ liste ⑥ dans l'ordre ⑦ — ⑧ — ⑨ — ⑩ affiche ⑪ rend.
     [rend: 1] [sort: non]"""
     r = [e1_determinisme(B), e2_derive(B), e3_talent(B)]
     r4, idee = e4_memoire(B, racine, M, S)
     r += [r4, e5_partage(B, M), e6_decider(B), e7_vraies_lignes(B, racine, S, M), e8_structure(B, idee),
-          e9_code_de_sortie(B, racine), e10_assemblage(B, idee)]
+          e9_code_de_sortie(B, racine), e10_assemblage(B, idee),
+          e11_types_par_le_juge(B, racine, M, S, idee)]
     return r
 
 
@@ -293,9 +341,10 @@ def saboter(B, racine, M, S):
         return vrai_decider(dict(idee, pbo=0.0), s, L, c1, sp)
     un("S6 PBO ignorée", lambda: setattr(B, "decider", decider_sans_pbo),
        lambda: setattr(B, "decider", vrai_decider), lambda: e6_decider(B))
-    # S7 — les deux seuils de PBO échangés : E7 doit rougir
+    # S7 — un ancien seuil de PBO lu à la place de celui du REGISTRE : E7 doit rougir. (28-12-2026 : le sabotage échangeait
+    # les deux seuils ; ils valent tous deux 0,30 depuis A-1157, l'échange ne changeait plus rien.)
     vrai_pbo = dict(S["pbo"])
-    un("S7 seuils de PBO échangés", lambda: S.update(pbo={"registre": vrai_pbo["attente"], "attente": vrai_pbo["registre"]}),
+    un("S7 ancien seuil de PBO (0,05)", lambda: S.update(pbo=dict(vrai_pbo, registre=0.05)),
        lambda: S.update(pbo=vrai_pbo), lambda: e7_vraies_lignes(B, racine, S, M))
     # S8 — un groupe en double : E8 doit rougir
     # Réunion 3 (02-12-2026) : la cible était `B.grouper_les_semblables`, que le banc n'appelle plus depuis le lot
@@ -334,6 +383,27 @@ def saboter(B, racine, M, S):
         return e10_assemblage(B, idee)
     un("S10 doublons acceptés", lambda: setattr(B, "lire_les_idees", lecture_sans_doublon),
        lambda: setattr(B, "lire_les_idees", vraie_lecture), e10_sabote)
+    # S11 et S12 — le banc recalcule les types de son côté : l'ancien calcul (écart-type du seul type), puis une copie
+    # JUSTE du calcul du juge ; E11 doit rougir aux deux (R-708 : même juste, une copie divergera)
+    vrai_etat = B._etat_des_types
+
+    def recalcul(regroupee):
+        def etat(ops, types, J, seuil):
+            par = {}
+            for o in ops:
+                par.setdefault(types[o["date_signal"]], []).append(o)
+            n = lambda os_: J.observations_independantes(os_).get("n_observations")   # noqa: E731
+            tous = ([o["net"] for o in ops], n(ops)) if regroupee and ops else ()
+            ps = [J.probabilite_epoque_perdante([o["net"] for o in os_], n(os_), *tous)["p_perdante"]
+                  for t, os_ in par.items() if t != "INCONNU" and len(os_) > 1]
+            return "INCONNU" if not ops else "BLOQUE" if any(p is not None and p < seuil for p in ps) else "PASSE"
+        return etat
+
+    def e11_sabote():
+        return e11_types_par_le_juge(B, racine, M, S, B.jouer_une_idee(racine, M, S, 31, 0.8, 0.0))
+    for nom, regroupee in (("S11 types recalculés sur le seul type", False), ("S12 types recalculés, copie juste", True)):
+        un(nom, lambda r=regroupee: setattr(B, "_etat_des_types", recalcul(r)),
+           lambda: setattr(B, "_etat_des_types", vrai_etat), e11_sabote)
     return all(mordus)
 
 

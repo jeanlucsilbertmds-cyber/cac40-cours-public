@@ -2094,7 +2094,14 @@ except (OSError, ValueError) as _e:
 # 103 → 104 le 23-12-2026 (A-1494, le séquenceur, place fixée par Jean-Luc le 23-12-2026 à 18h19) : l'épreuve
 # « Sequenceur », tests/EPREUVES_DU_SEQUENCEUR_Mer_23-12-2026.py ; la table était pleine (103, la fiche
 # complète comprise) ; même décision A-1363 (« Evidemment tu l'augmentes a chaque fois que necessaire »).
-EPREUVES_AU_PLUS = 104
+# 104 → 105 le 24-12-2026 (A-1647, demande de Jean-Luc du 24-12-2026 à 1h06) : l'épreuve « TableDesAvis »,
+# tests/EPREUVES_DE_LA_TABLE_DES_AVIS_Jeu_24-12-2026.py ; la table était pleine (104) ; même décision A-1363.
+# 105 → 107 le 28-12-2026 (A-1370, Jean-Luc, 28-12-2026 à 14h03, « 1 » : les jouer en entier le week-end, et plus la nuit) : « IndicateursSabot » et « CourbeCalculsSabot »,
+# les sabotages de deux épreuves relevés à 4 500 s ; la table était pleine (105) ; même décision A-1363.
+# 107 → 110 le 28-12-2026 (tests de nuit réparés, Jean-Luc, 28-12-2026 à 14h39, « Oui, fais-le ») : « PublicEtMainSabot »,
+# « W2ESabot » et « SharpeGroupesSabot », les sabotages de trois épreuves réparées ; la table était pleine (107) ; même
+# décision A-1363 (« Evidemment tu l'augmentes a chaque fois que necessaire »).
+EPREUVES_AU_PLUS = 110
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte

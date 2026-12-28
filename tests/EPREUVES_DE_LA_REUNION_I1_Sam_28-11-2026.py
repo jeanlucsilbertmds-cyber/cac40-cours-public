@@ -50,76 +50,43 @@ SABOTAGES = {
                             '            "resultat_latent_non_terminees_eur": 0.0,')],
     "S6_resumer_motif_seul": [("JUGE_DES_STRATEGIES.py", "    ouvertes = [o for o in ops if _non_terminee(o)]\n",
                                "    ouvertes = [o for o in ops if o[\"motif\"] == MOTIF_FIN_DES_DONNEES]\n")],
-    "S7_porte_jette_la_mise_a_part": [("JUGER_UNE_FICHE.py", "            jeu, _non_terminees = _operations_jugees(jeu)\n",
-                                       "            _jeu_t, _non_terminees = _operations_jugees(jeu)\n")],
+    "S7_porte_jette_la_mise_a_part": [("JUGER_UNE_FICHE.py", "        jeu, _non_terminees = _operations_jugees(jeu)\n",
+                                       "        _jeu_t, _non_terminees = _operations_jugees(jeu)\n")],
     "S9_affichage_sans_A1103": [("MODULE_JUGEMENT.py",
                                  'AFFICHAGE_EN_CAS_2 = ("gain_bat_zero", "observations_independantes")',
                                  'AFFICHAGE_EN_CAS_2 = ("gain_bat_zero",)')],
     "S10_jour_absent_calme": [("MODULE_QUAND_JOUER.py", "    return decoupage.types.get(date_signal, INCONNU) in ens",
                                '    return decoupage.types.get(date_signal, "HAUSSE_CALME") in ens')],
     "S11_sans_type_non_exclu": [("MODULE_CONTROLE_2_DU_HASARD.py",
-                                 "        gardees = [o for o in (ops or []) if o.get(\"date_signal\") not in dates_sans_type]",
+                                 "        gardees = [o for o in (ops or []) if o.get(\"date_signal\") not in dates]",
                                  "        gardees = list(ops or [])")],
     "S12_sans_type_non_compte": [("MODULE_CONTROLE_2_DU_HASARD.py",
                                   '            "operations_exclues_sans_type": exclues,',
                                   '            "operations_exclues_sans_type": 0 if exclues is not None else None,')],
-    "S13_sans_achat_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", '    if rendu.get("operations_sans_achat_tirable"):',
-                              "    if False:")],
-    "S14_k_du_registre": [("JUGER_UNE_FICHE.py", "        k = k_r if k_r is not None else \"INCONNU\"",
-                           "        k = k_r if k_r is not None else (bilan[\"k\"] or {}).get(\"valeur\", \"INCONNU\")")],
+    "S14_k_du_registre": [("JUGER_UNE_FICHE.py", "    k = k_r if k_r is not None else \"INCONNU\"",
+                           "    k = k_r if k_r is not None else (bilan[\"k\"] or {}).get(\"valeur\", \"INCONNU\")")],
     "S15_series_entete_non_confrontee": [("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
                                           "        if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
                                           "        if False:")],   # indentation recalée (A-1294 : `_lire_les_lignes`)
-    # S16 recalé le 28-11-2026 (lot I1FIX) : la case est désormais suivie de celles d'A-1118 (b) et de W2bFIX-1
-    "S16_etalon_sans_signaux": [("MODULE_JUGEMENT.py", '                   "signaux_sans_type": sorted(set(signaux_sans_type)),\n',
-                                 "")],
+    # S16 et S17 recalés le 28-12-2026 (A-1668) sur `comparer_a_meteo_egale` : même intention
+    "S16_etalon_sans_signaux": [("MODULE_JUGEMENT.py", '"signaux_sans_type": sorted(set(inconnus)), ', "")],
     # lot I1FIX (28-11-2026) : A-1118 (b), W2a-N3, W2bFIX-1 — chacun retire la propriété que garde R13, R14 ou R15
-    "S17_absent_exclu_comme_2000": [("MODULE_JUGEMENT.py",
-                                     '            if t is None:\n                signaux_absents.append(o["date_signal"])\n'
-                                     '            elif t == "INCONNU":\n',
-                                     '            if t is None or t == "INCONNU":\n')],
+    "S17_absent_exclu_comme_2000": [("MODULE_JUGEMENT.py", '    absents = [o["date_signal"] for o in ops if types.get(o["date_signal"]) is None]\n',
+                                     "    absents = []\n")],
+    "S20_perte_non_terminee_tue": [("MODULE_JUGEMENT.py", '    gardees = [o for o in ops if types.get(o["date_signal"]) not in (None, "INCONNU")]\n',
+                                    '    gardees = [o for o in ops if types.get(o["date_signal"]) not in (None, "INCONNU") and o.get("date_sortie")]\n')],
     "S18_absent_non_verifie": [("MODULE_CONTROLE_2_DU_HASARD.py", "    if absentes:\n", "    if False:\n")],
     "S19_tirages_formule_seule": [("MODULE_CONTROLE_2_DU_HASARD.py",
                                    "    n = max(1, int(inverse))\n    while 1.0 / n >= seuil:",
                                    "    n = int(inverse) + 1\n    while False:")],   # l'ancienne formule, W2a-N3 (cible recalée par I1FIX2, D6)
-    # S20 recalé le 28-11-2026 (lot I1FIX2) : A-1128 a remplacé le saut par le remplacement ; même visée (R15)
-    # S20 retourné le 02-12-2026 (lot A645, A-1154) : il REMET l'exclusion du tiré non terminé ; R15 et R17 rougissent
-    # S20 recalé le 13-12-2026 (A-1471) sur le texte du MOTIF DÉCALÉ : même intention (le tiré non terminé exclu de la
-    # somme au lieu d'être compté au dernier cours) ; R15 et R17 rougissent
-    "S20_tire_non_termine_exclu": [("MODULE_JUGEMENT.py",
-                                    "                if est_non_terminee(op):\n"
-                                    "                    non_termines += 1             # A-1154 : gardée au dernier cours, comptée à part\n",
-                                    "                if est_non_terminee(op):\n"
-                                    "                    non_termines += 1             # A-1154 : gardée au dernier cours, comptée à part\n"
-                                    "                    continue\n")],
-    # lot I1FIX2 (28-11-2026) : A-1128 (R16, R17), D6 (R18), D1 (R19), D4 (R16) ; la lecture du registre par la porte
-    # (D1 en intégration) et l'instant passé à k_du_juge (D2) se sabotent dans EPREUVES_J_PORTE_D_ENTREE (V12)
-    # S21 recalé le 13-12-2026 (A-1471) : même intention — l'achat sans lendemain est SAUTÉ (la grappe est gardée
-    # sans lui) au lieu d'être remplacé par un autre départ ; R20 rougit (moins de 20 opérations par tirage)
-    "S21_saut_remis_au_lieu_du_remplacement": [("MODULE_JUGEMENT.py",
-                                                "                    if not nonnes:\n                        tirees = jouees\n",
-                                                "                    if True:\n"
-                                                "                        tirees = [x for x in jouees if x is not None]\n")],
-    "S22_borne_d_A1128_non_verifiee": [("MODULE_CONTROLE_2_DU_HASARD.py", '    if rendu["operations_sans_achat_termine"]:\n',
-                                        "    if False:\n")],
+    # S13, S20, S21, S22, S24, S27, S29 et S30 RETIRÉS le 28-12-2026 (A-1668) : ils sabotaient le tirage au sort et ses gardes, retirés avec lui
     "S23_seuil_sous_normal_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", "    if not math.isfinite(inverse):\n", "    if False:\n")],
-    "S24_non_termines_tus_par_le_controle": [("MODULE_CONTROLE_2_DU_HASARD.py",
-                                              '            "achats_tires_non_termines": (rendu or {}).get("achats_tires_non_termines"),\n', "")],
     # lot I1FIX3 (29-11-2026) : I1-10 (R20 : S27, et S20 recalé), A-1133 (R21 : S29, S30), L5-2 (R22 : S31)
-    # S27 recalé le 02-12-2026 (lot A645) : même intention — un achat de dernière séance (None) sauté au lieu d'être remplacé
-    # S27 recalé le 13-12-2026 (A-1471) : même intention — un achat de dernière séance fait abandonner la grappe pour
-    # ce tirage au lieu de la replacer ; R20 rougit (la borne compte ses opérations, contrôle INCONNU au lieu de BLOQUE)
-    "S27_achat_de_derniere_seance_saute": [("MODULE_JUGEMENT.py",
-                                            "                    non_termines += nonnes\n",
-                                            "                    non_termines += nonnes\n                    break\n")],
     "S31_apres_coup_admis": [("MODULE_QUAND_JOUER.py", '    if not getattr(decoupage, "jour_meme", False):\n',
                               "    if False:\n")],
     "S32_forme_de_la_loi_non_lue": [("MODULE_JUGEMENT.py",
                                      '        m = re.match(r"^\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|',
                                      '        m = None and re.match(r"^\\s*(\\d{1,3}(?:[ \\u00a0\\u202f]\\d{3})+|')],
-    "S29_plafond_retire": [("MODULE_CONTROLE_2_DU_HASARD.py", "        if exige > plafond:\n", "        if False:\n")],
-    "S30_plafond_illisible_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", "        if plafond is None:\n            return fin(",
-                                     "        if False:\n            return fin(")],
     "S26_jugement_non_juge_compte": [("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
                                       '        if d <= limite and res["verdict"] != "NON JUGEABLE":\n',
                                       "        if d <= limite:\n")],
@@ -277,7 +244,15 @@ def cas(racine):
            len(j2["ops"]) == 4 and a["n"] == 2
            and len(jeu["ops"]) == 4 and j2["autre"] == 1, (len(j2["ops"]), a["n"]))
         src = open(os.path.join(prog, "JUGER_UNE_FICHE.py"), encoding="utf-8").read()
-        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "juger_une_fiche"][0]
+        # (28-12-2026) ces gestes vivent depuis le 03-12-2026 dans `_apres_le_regard`, que la porte d'une fiche ET celle d'un
+        # envoi appellent chacune une fois ; aucune des deux n'a de second jeu, hasard ou mesure à elle (vérifié ici)
+        toutes = {n.name: n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)}
+        f = toutes["_apres_le_regard"]
+        gestes = ("_operations_jugees", "mesurer", "_hasard_ou_sa_raison", "J.point_mort_des_operations")
+        ailleurs = [(nom, ast.unparse(n.func)) for nom, g in toutes.items() if g is not f for n in ast.walk(g)
+                    if isinstance(n, ast.Call) and ast.unparse(n.func) in gestes]
+        portes = [sum(isinstance(n, ast.Call) and ast.unparse(n.func) == "_apres_le_regard" for n in ast.walk(toutes[p]))
+                  for p in ("_juger_une_fiche_dans_la_fenetre", "_juger_un_envoi_dans_la_fenetre")]
         affect = [n for n in ast.walk(f) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call)
                   and ast.unparse(n.value.func) == "_operations_jugees"]
         lien = (len(affect) == 1 and isinstance(affect[0].targets[0], ast.Tuple)
@@ -287,9 +262,10 @@ def cas(racine):
         for n in ast.walk(f):
             if isinstance(n, ast.Call):
                 appels.setdefault(ast.unparse(n.func), []).append(n.lineno)
-        apres = [min(appels.get(x, [0])) for x in ("mesurer", "_hasard", "J.point_mort_des_operations")]
+        apres = [min(appels.get(x, [0])) for x in ("mesurer", "_hasard_ou_sa_raison", "J.point_mort_des_operations")]
         ok("R6b porte : le jeu MIS À PART remplace le jeu (jeu = …) avant le Kelly, le hasard et le point mort",
-           lien and all(ligne < x for x in apres), (lien, ligne, apres))
+           lien and all(ligne < x for x in apres) and not ailleurs and portes == [1, 1],
+           (lien, ligne, apres, ailleurs, portes))
     essai("R6", r6)
 
     def r7():
@@ -310,18 +286,18 @@ def cas(racine):
     essai("R8", r8)
 
     def r9():
-        tirages = {"mode": "meme_type", "n_tirages": 99, "gains_des_tirages": [150.0 + i for i in range(99)],
-                   "signaux_sans_type": ["2030-01-08"], "operations_sans_type": 1, "operations_sans_achat_tirable": 0,
-                   "signaux_absents_du_decoupage": [],
-                   "operations_sans_achat_termine": 0,   # (lot I1FIX2) la borne d'A-1128, non atteinte
-                   "operations_par_type": {"HAUSSE_CALME": 1}, "achats_permis_par_type": {"HAUSSE_CALME": 5}}
+        # RECALÉ LE 28-12-2026 (A-1668) : le rendu vient de la comparaison à météo égale ; une seule opération a un type, p = 0,5
+        tirages = {"mode": "meme_type", "n_tirages": 0, "signaux_sans_type": ["2030-01-08"], "operations_sans_type": 1,
+                   "signaux_absents_du_decoupage": [], "operations_par_type": {"HAUSSE_CALME": 1},
+                   "a_meteo_egale": {"p": 0.5, "operations_comparees": 1, "impossible": "", "ne_prouve_rien": "",
+                                     "historique_du_reglage": False}}
         ops = [dict(tp_ok, net=100.0), dict(tp_ok, date_signal="2030-01-08", net=1.0e6)]
         r = C2.controle_2(ops, tirages, "70", largeur=0.2)
-        ok("R9 A-1117 : l'opération sans type est EXCLUE (gain comparé 100 € → BLOQUE) et comptée (1)",
+        ok("R9 A-1117 : l'opération sans type est EXCLUE (p = 0,5 sur la seule autre → BLOQUE) et comptée (1)",
            r["etat"] == "BLOQUE" and r["operations_exclues_sans_type"] == 1, (r["etat"], r["operations_exclues_sans_type"],
                                                                                 r["raison"]))
-        r2 = C2.controle_2(ops, dict(tirages, operations_sans_achat_tirable=1), "70", largeur=0.2)
-        ok("R9b une opération TYPÉE sans achat tirable rend INCONNU", r2["etat"] == "INCONNU", r2["raison"])
+        r2 = C2.controle_2(ops, dict(tirages, a_meteo_egale=dict(tirages["a_meteo_egale"], operations_comparees=2)), "70", largeur=0.6)
+        ok("R9b un rendu qui compare une autre liste d'opérations rend INCONNU", r2["etat"] == "INCONNU", r2["raison"])
         t3 = dict(tirages)
         del t3["signaux_sans_type"]
         r3 = C2.controle_2(ops, t3, "70", largeur=0.2)
@@ -338,15 +314,15 @@ def cas(racine):
         h = J.etalon_hasard(ops, cours, ["AI"], None, None, None, None, mode="meme_type", n_tirages=5, graine=1,
                             entree=lambda v, j: {"net": 10.0, "motif": "OBJECTIF", "date_sortie": "2030-01-09"},
                             admis=lambda v, j: True, periode=None, decoupage=D())
-        ok("R10 étalon meme_type : signaux_sans_type = [2030-01-08], 1 sans type, 0 sans achat",
-           h.get("signaux_sans_type") == ["2030-01-08"] and h.get("operations_sans_type") == 1
-           and h.get("operations_sans_achat_tirable") == 0, {k: h.get(k) for k in ("signaux_sans_type",
+        ok("R10 étalon meme_type : signaux_sans_type = [2030-01-08], 1 sans type",
+           h.get("signaux_sans_type") == ["2030-01-08"] and h.get("operations_sans_type") == 1, {k: h.get(k) for k in ("signaux_sans_type",
                                                                                      "operations_sans_type")})
     essai("R10", r10)
 
     def r11():
         src = open(os.path.join(prog, "JUGER_UNE_FICHE.py"), encoding="utf-8").read()
-        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "juger_une_fiche"][0]
+        # (28-12-2026) k se compte dans `_apres_le_regard`, commune aux deux portes (R6b vérifie qu'elles l'appellent)
+        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_apres_le_regard"][0]
         k_affecte = [ast.unparse(n.value) for n in ast.walk(f) if isinstance(n, ast.Assign)
                      and any(ast.unparse(t) == "k" for t in n.targets)]
         appelle = any(isinstance(n, ast.Call) and ast.unparse(n.func) == "KR.k_du_juge" for n in ast.walk(f))
@@ -408,34 +384,30 @@ def cas(racine):
         cours = {v: [{"date": d} for d in dates] for v in "AB"}
         return cours, D()
 
-    def monde_2030(n, type_du_rang, valeurs="AB"):
-        """Fabrique un monde FICTIF de n séances de 2030 pour le MOTIF DÉCALÉ (A-1471, 13-12-2026).
+    def monde_2030(type_du_rang):
+        """Un monde FICTIF de 40 séances de 2030, avec des cours, et 30 achats de A (RECALÉ LE 28-12-2026, A-1668).
 
-        ① RÔLE — Donner aux cas R13b, R15, R16, R17, R17b et R20 la place que le motif décalé exige : depuis la règle
-          des placements (décision de Jean-Luc du 13-12-2026 à 14h24), le contrôle 2 rend INCONNU si le nombre TOTAL de
-          placements distincts (produit des départs des grappes) est inférieur à 1 ÷ la barre (5 pour la barre 0,2 ;
-          60 pour 0,05 ÷ 3) ; le monde de quatre séances d'`etalon_2030` n'offre qu'un ou deux départs.
-        ② CONTEXTE D'APPEL — R13b, R15, R16, R17, R17b, R20, R20b.
-        ③ ENTRÉE — `n` : nombre de séances · `type_du_rang` : fonction rang → type de marché · `valeurs` : les valeurs.
-        ④ CONDITIONS D'ENTRÉE — n ≥ 4.
-        ⑤ SORTIE — TROIS valeurs : les dates (AAAA-MM-JJ, une par jour depuis le 2030-01-07), les cours et le découpage
-          « du jour même ».
-          [rend: 3]
-        ⑥ TRAITEMENT — construire.
-        ⑦ UNITÉ — Dates ISO.
-        ⑧ POURQUOI — Recalage d'A-1471 : chaque cas garde la MÊME propriété qu'avant ; seul le monde s'élargit.
-        ⑨ CE QUI CLOCHE — —
-        ⑩ EFFET — Aucun.
-        ⑪ TERMINAISON — Rend la main.
-          [sort: non]
-        """
+        ① RÔLE — Donner à R13b et R15 de quoi conclure : la comparaison à météo égale lit des cours et exige 20 achats.
+        ② CONTEXTE D'APPEL — R13b, R15. ③ ENTRÉE — `type_du_rang` : fonction rang → type de marché. ④ CONDITIONS D'ENTRÉE — —.
+        ⑤ SORTIE — TROIS valeurs : les opérations, les cours, le découpage « du jour même ». [rend: 3]
+        ⑥ TRAITEMENT — A monte de 1 % chaque séance, entre l'ouverture et la clôture ; B alterne +0,2 % et −0,2 %. Chaque achat de A se fait
+        à l'ouverture qui suit un signal des rangs 0 à 29, et se vend à la clôture du même jour. ⑦ UNITÉ — euros. ⑧ POURQUOI — À la main :
+        A gagne 1 % quand la moyenne des deux gagne 0,4 à 0,6 % ; la version bat donc le placement sans idée chaque jour où elle joue.
+        ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
         import datetime as _dt
-        dates = [(_dt.date(2030, 1, 7) + _dt.timedelta(days=i)).isoformat() for i in range(n)]
+        dates = [(_dt.date(2030, 1, 7) + _dt.timedelta(days=i)).isoformat() for i in range(40)]
 
         class D:
-            jour_meme, nom = True, "essai_motif"
+            jour_meme, nom = True, "essai_meteo"
         D.types = {d: type_du_rang(i) for i, d in enumerate(dates)}
-        return dates, {v: [{"date": d} for d in dates] for v in valeurs}, D()
+        cours, prix = {"A": [], "B": []}, {"A": 100.0, "B": 100.0}
+        for i, d in enumerate(dates):
+            for v, g in (("A", 0.01), ("B", 0.002 if i % 2 else -0.002)):
+                cours[v].append({"date": d, "open": prix[v], "close": prix[v] * (1 + g)})
+                prix[v] *= 1 + g
+        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 700.0,
+                "px": cours["A"][i + 1]["close"]} for i in range(30)]
+        return ops, cours, D()
 
     def r13():
         # A-1118 (Jean-Luc, 28-11-2026 à 15h48, « 1 ») — le cas M1 de Cowork : la version fictive gagne 50 € un jour
@@ -457,14 +429,12 @@ def cas(racine):
            and h.get("signaux_absents_du_decoupage") == ["2030-01-09"] and h.get("signaux_sans_type") == [],
            (r["etat"], r["operations_absentes_du_decoupage"], r["raison"][:80], math.fsum(o["net"] for o in ops)))
         # (a) le même jour TYPÉ « INCONNU » (première année des données) : exclu et affiché, le contrôle conclut
-        # RECALÉ LE 13-12-2026 (A-1471, règle des placements de Jean-Luc à 14h24) : monde de 20 séances (avant : 4) —
-        # la barre 0,2 exige au moins 1 ÷ 0,2 = 5 placements distincts ; le monde de 4 séances n'en offrait que 2
-        _d, cours, dec = monde_2030(20, lambda i: "INCONNU" if i == 2 else "HAUSSE_CALME")
+        ops, cours, dec = monde_2030(lambda i: "INCONNU" if i == 2 else "HAUSSE_CALME")
         h2 = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=20, graine=1,
                              entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
         r2 = C2.controle_2(ops, h2, "70", largeur=0.2)
-        ok("R13b A-1118 (a) : le jour typé INCONNU est EXCLU et affiché (1), le contrôle conclut (50 € > 10 € → PASSE)",
-           r2["etat"] == "PASSE" and r2["operations_exclues_sans_type"] == 1
+        ok("R13b A-1118 (a) : le jour typé INCONNU est EXCLU et affiché (1 sur 30), le contrôle conclut (PASSE)",
+           r2["etat"] == "PASSE" and r2["operations_exclues_sans_type"] == 1 and r2["operations_de_la_version"] == 29
            and r2["operations_absentes_du_decoupage"] == 0, (r2["etat"], r2["operations_exclues_sans_type"],
                                                               r2["operations_absentes_du_decoupage"], r2["raison"][:80]))
         # un rendu qui ne dit pas quels jours manquent au découpage : INCONNU (jamais lu comme « aucun »)
@@ -487,99 +457,22 @@ def cas(racine):
     essai("R14", r14)
 
     def r15():
-        # A-1154 (02-12-2026, remplace W2bFIX-1 et A-1128 pour les positions ouvertes) : un achat TIRÉ encore ouvert au
-        # dernier jour (motif FIN_DES_DONNEES) COMPTE dans la somme du tirage, au dernier cours, et il est compté à part.
-        # La valeur B rend toujours une position non terminée à −5 000 €.
-        def entree(v, j):
-            if v == "B":
-                return {"motif": FIN, "date_sortie": "2030-01-10", "net": -5000.0}
-            return {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
-        # RECALÉ LE 13-12-2026 (A-1471) : monde de 20 séances (avant : 4) ; les trois achats de la version (07, 08, 09,
-        # vendus le 10) forment UNE grappe de 4 séances que le motif décale en bloc vers 17 départs possibles
-        dates, cours, dec = monde_2030(20, lambda i: "HAUSSE_CALME")
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": d, "date_sortie": "2030-01-10", "net": 10.0}
-               for d in ("2030-01-07", "2030-01-08", "2030-01-09")]
-        h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=30, graine=1,
-                            entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        ok("R15 A-1154 : les tirages COMPTENT la position non terminée (−5 000 €), et la relèvent à part",
-           h.get("gains_des_tirages") and min(h["gains_des_tirages"]) < 0 and h.get("achats_tires_non_termines", 0) > 0,
-           (h.get("gains_des_tirages", [None])[:1], h.get("achats_tires_non_termines")))
+        # A-1154 (02-12-2026) : une position NON TERMINÉE compte au dernier cours, jamais mise de côté en silence.
+        # RECALÉ LE 28-12-2026 (A-1668) sur la comparaison à météo égale : le dernier achat reste ouvert jusqu'à la dernière séance et perd
+        # tout ou presque (−99 000 €) : la version qui PASSE sans lui doit être BLOQUÉE avec lui.
+        ops, cours, dec = monde_2030(lambda i: "HAUSSE_CALME")
+        fin_ = dict(ops[-1], motif=FIN, date_sortie="", px=1.0, net=-99000.0)
+        etats = []
+        for liste in (ops[:-1], ops[:-1] + [fin_]):
+            h = J.etalon_hasard(liste, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=1, graine=1,
+                                entree=None, admis=lambda v, j: True, periode=None, decoupage=dec)
+            r = C2.controle_2(liste, h, "70", largeur=0.2)
+            etats.append((r["etat"], r["operations_de_la_version"], r["raison"][:60]))
+        ok("R15 A-1154 : une perte encore ouverte au dernier jour COMPTE : PASSE sans elle, BLOQUE avec elle",
+           [e[:2] for e in etats] == [("PASSE", 29), ("BLOQUE", 30)], etats)
     essai("R15", r15)
-
-    # ── lot I1FIX2 (28-11-2026) ────────────────────────────────────────────────────────────────────────────────────
-    def r16():
-        # A-1128 (Jean-Luc, 28-11-2026 à 19h30, « 1 ») — le cas du relecteur neuf de I1FIX (D3) : une opération, deux
-        # valeurs fictives, A se termine, B reste ouverte au dernier jour ; 61 tirages demandés (k = 3 : 1 ÷ 61 < 0,05 ÷ 3).
-        # Avant : 29 tirages exploitables sur 61, contrôle INCONNU (DÉL-D38). Désormais : B est remplacé, 61 tirages.
-        def entree(v, j):
-            if v == "B":
-                return {"motif": FIN, "date_sortie": "2030-01-10", "net": -5000.0}
-            return {"motif": "OBJECTIF", "date_sortie": "2030-01-10", "net": 10.0}
-        # RECALÉ LE 13-12-2026 (A-1471) : monde de 80 séances (avant : 4, où la grappe 07 → 10 n'avait qu'un départ) ;
-        # la barre 0,05 ÷ 3 exige au moins 60 placements distincts (règle de Jean-Luc du 13-12-2026 à 14h24) : 77 ici
-        dates, cours, dec = monde_2030(80, lambda i: "HAUSSE_CALME")
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-01-07", "date_sortie": "2030-01-10", "net": 50.0}]
-        n = C2.nombre_de_tirages(0.05 / 3)
-        h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n, graine=1,
-                            entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
-        ok("R16 A-1128 : 61 tirages demandés, achats non terminés REMPLACÉS → 61 exploitables, contrôle conclu (pas "
-           "INCONNU), le nombre remplacé et la moyenne par tirage (1 face à 1) affichés",
-           n == 61 and h.get("n_tirages") == 61 and r["etat"] != "INCONNU" and r["tirages"] == 61
-           and r.get("achats_tires_non_termines", 0) > 0 and r.get("operations_sans_achat_termine") == 0
-           and r.get("operations_moyennes_par_tirage") == 1.0 and r.get("operations_de_la_version") == 1,
-           (n, h.get("n_tirages"), r["etat"], r["raison"][:70], r.get("achats_tires_non_termines"),
-            r.get("operations_moyennes_par_tirage"), r.get("operations_de_la_version")))
-    essai("R16", r16)
-
-    def r17():
-        # A-1128, LA BORNE : un type de marché dont TOUS les achats restent ouverts (BAISSE_AGITEE, le 2030-01-08) n'a
-        # plus d'achat qui se termine → INCONNU, et la raison le dit ; la moyenne par tirage (1) est affichée face à 2
-        # RECALÉ LE 13-12-2026 (A-1471) : sous le motif décalé, seul le PREMIER jour d'une grappe choisit le type ; pour
-        # garder la propriété (« un type dont TOUS les achats restent ouverts est joué quand même »), l'achat du type
-        # BAISSE_AGITEE est une grappe à lui seul : monde de 20 séances, BAISSE_AGITEE aux rangs 1 et 3 (deux départs,
-        # le minimum d'A-1471), dont tous les achats restent ouverts ; la version achète au rang 1 (BAISSE_AGITEE, vendu
-        # au rang 2) et au rang 7 (HAUSSE_CALME, vendu au rang 8) — avant : 07 et 08 vendus le 10, une seule grappe.
-        # 40 séances : 2 × 37 = 74 placements, au-dessus des 60 qu'exige la barre 0,05 ÷ 3 (règle de 14h24)
-        dates, cours, dec = monde_2030(40, lambda i: "BAISSE_AGITEE" if i in (1, 3) else "HAUSSE_CALME")
-
-        def entree(v, j):
-            if j - 1 in (1, 3):
-                return {"motif": FIN, "date_sortie": dates[-1], "net": -5000.0}
-            return {"motif": "OBJECTIF", "date_sortie": dates[j], "net": 10.0}
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 50.0}
-               for i in (1, 7)]
-        h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=61, graine=1,
-                            entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
-        # A-1154 (02-12-2026) : l'achat ouvert est COMPTÉ au dernier cours ; la borne d'A-1128 ne s'atteint plus pour lui
-        ok("R17 A-1154 : un type dont tous les achats restent ouverts est joué quand même (comptés au dernier cours) → "
-           "contrôle conclu, moyenne 2 face à 2",
-           r["etat"] != "INCONNU" and h.get("operations_sans_achat_termine") == 0
-           and r.get("operations_moyennes_par_tirage") == 2.0 and r.get("operations_de_la_version") == 2,
-           (r["etat"], r["raison"][:80], h.get("operations_sans_achat_termine"), r.get("operations_moyennes_par_tirage")))
-    essai("R17", r17)
-
-    def r17b():
-        # A-1128, LA BORNE, toujours vivante pour un achat de DERNIÈRE séance (`entree` rend None, aucune séance pour le
-        # vendre) : un type dont tous les achats tombent ainsi → INCONNU « A-1128 » (lot A645 : depuis A-1154, une
-        # position ouverte est comptée, la borne ne se voit plus que par ce cas ; S22 doit faire rougir R17b)
-        # RECALÉ LE 13-12-2026 (A-1471), même monde que R17 : tous les achats du type BAISSE_AGITEE (rangs 1 et 3) sont
-        # sans lendemain (`entree` rend None) ; le motif retire chaque départ qui y mène, puis la grappe n'a plus de
-        # départ : la borne d'A-1128 compte 1 opération par tirage → 61, contrôle INCONNU « A-1128 »
-        dates, cours, dec = monde_2030(20, lambda i: "BAISSE_AGITEE" if i in (1, 3) else "HAUSSE_CALME")
-
-        def entree(v, j):
-            return None if j - 1 in (1, 3) else {"motif": "OBJECTIF", "date_sortie": dates[j], "net": 10.0}
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 50.0}
-               for i in (1, 7)]
-        h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=61, graine=1,
-                            entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
-        ok("R17b A-1128 borne (achat de dernière séance) : plus aucun achat du type qui se vend → INCONNU « A-1128 »",
-           r["etat"] == "INCONNU" and "A-1128" in r["raison"] and h.get("operations_sans_achat_termine") == 61,
-           (r["etat"], r["raison"][:80], h.get("operations_sans_achat_termine")))
-    essai("R17b", r17b)
+    # R16, R17, R17b, R20 et R20b RETIRÉS LE 28-12-2026 (A-1668) : ils éprouvaient le remplacement et la borne des achats TIRÉS au sort
+    # (A-1128), et la journée impossible à déplacer (A-1471). Plus rien n'est tiré.
 
     def r18():
         # D6 : un seuil sous-normal (5e-324) passe la garde ]0, 1] mais 1 ÷ seuil n'est pas fini → ValueError (promis)
@@ -620,54 +513,6 @@ def cas(racine):
             ok("R19b D5 : un instant passé en datetime est refusé (ValueError)", True, "")
     essai("R19", r19)
 
-    # ── lot I1FIX3 (29-11-2026) ────────────────────────────────────────────────────────────────────────────────────
-    def r20():
-        # I1-10 — le cas M3 de Cowork (relecture du 28-11-2026 à 23h55) : la valeur B, tirée, tombe à la DERNIÈRE séance
-        # (`entree` rend None, comme MODULE_POSITIONS.vendre sans séance après l'achat) ; A rend +10 €. La version
-        # fictive fait 20 opérations à +8 € : PIRE que tout achat tiré qui se termine. Avant : B sauté, le hasard jouait
-        # ~10 opérations contre 20, et la version PASSAIT. Attendu : B remplacé, 20 opérations par tirage → BLOQUE.
-        # RECALÉ LE 13-12-2026 (A-1471) : sous le motif décalé, un achat sans lendemain fait RETIRER son DÉPART pour
-        # toutes les actions ; une valeur B « toujours sans lendemain » retirerait peu à peu tous les départs (cas qui
-        # n'existe pas : `MODULE_POSITIONS.vendre` ne rend rien seulement pour un achat à la DERNIÈRE séance). Le cas M3
-        # de Cowork se garde donc tel qu'il arrive : monde de 60 séances, la version achète A 20 fois, un jour sur deux
-        # (rangs 0, 2 … 38, chaque achat vendu le lendemain : 20 grappes d'un jour), à +8 € ; tout achat tiré rend
-        # +10 €, sauf à la dernière séance (None), qui doit être REMPLACÉ, jamais sauté → 20 opérations par tirage,
-        # BLOQUE. Avant : 20 dates de février hors des cours, B toujours None.
-        dates, cours, dec = monde_2030(60, lambda i: "HAUSSE_CALME")
-
-        def entree(v, j):
-            return None if j >= len(dates) - 1 else {"motif": "OBJECTIF", "date_sortie": dates[j + 1], "net": 10.0}
-        typ = {"2030-01-07": "HAUSSE_CALME", "2030-01-08": "HAUSSE_CALME", "2030-01-09": "HAUSSE_CALME"}
-        # RECALÉE LE 10-12-2026 (A-1380 ③, tirage par JOURNÉE d'achat) : les 20 opérations de la version tombaient le
-        # MÊME jour sur la MÊME valeur A — 20 achats d'un jour qui n'en permet que deux ; tirées par journée, aucun jour
-        # ne les porte et le contrôle est INCONNU (R20b). Le cas M3 de Cowork se garde à l'identique avec 20 JOURNÉES
-        # d'un achat : 20 dates de signal du type HAUSSE_CALME (hors des cours : seul le type de la date est lu pour
-        # tirer), le hasard tiré dans les trois jours des cours, B toujours à la dernière séance et REMPLACÉ.
-        ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 8.0}
-               for i in range(0, 40, 2)]
-        n = C2.nombre_de_tirages(0.05 / 3)
-        h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n, graine=1,
-                            entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        r = C2.controle_2(ops, h, "30", k=3, table=TABLE_30)
-        ok("R20 I1-10 : version pire que le hasard (+8 € contre +10 €), achat de dernière séance REMPLACÉ → BLOQUE, "
-           "20 opérations par tirage", r["etat"] == "BLOQUE" and r.get("operations_moyennes_par_tirage") == 20.0
-           and h.get("n_tirages") == n and r.get("achats_tires_non_termines", 0) > 0,
-           (r["etat"], r["raison"][:80], r.get("operations_moyennes_par_tirage"), h.get("n_tirages"),
-            r.get("achats_tires_non_termines")))
-        # R20b (A-1380 ③, RECALÉ LE 13-12-2026, A-1471) — une journée qu'AUCUN jour ne porte → aucun tirage, contrôle
-        # INCONNU, jamais PASSE. Avant : 20 achats de la MÊME valeur le même jour ; sous le motif décalé, la même valeur
-        # plusieurs fois se reproduit (même action tirée) et ce jeu devient jouable. La journée impossible est
-        # désormais 3 valeurs DISTINCTES (A, B, C) quand l'univers n'en a que 2 : aucune permutation ne la place.
-        ops_b = [dict(ops[0], valeur=v) for v in "ABC"]
-        cours_b = dict(cours, C=cours["A"])
-        h_b = J.etalon_hasard(ops_b, cours_b, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=n,
-                              graine=1, entree=entree, admis=lambda v, j: True, periode=None, decoupage=dec)
-        r_b = C2.controle_2(ops_b, h_b, "30", k=3, table=TABLE_30)
-        ok("R20b A-1471 : une journée de 3 valeurs distinctes dans un univers de 2 → aucun tirage, contrôle INCONNU",
-           r_b["etat"] == "INCONNU" and h_b.get("n_tirages") == 0 and "A-1471" in r_b["raison"],
-           (r_b["etat"], r_b["raison"][:80]))
-    essai("R20", r20)
-
     def r21():
         # A-1133 (Jean-Luc, 28-11-2026 à 22h57, « Prenons un plafond à 1 million ») — la valeur est LUE au vrai fichier
         # donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv (R-732) ; k = 50 000 → barre 1e-6 → 1 000 001 tirages
@@ -675,16 +520,12 @@ def cas(racine):
         pl, rp = C2.plafond_des_tirages(TABLE_30)
         ok("R21 plafond lu au vrai fichier des seuils en attente = 1 000 000", pl == 1000000, (pl, rp[:80]))
         ops = [{"motif": "OBJECTIF", "valeur": "A", "date_signal": "2030-01-07", "date_sortie": "2030-01-10", "net": 8.0}]
-        h = {"mode": "meme_type", "n_tirages": 0, "signaux_sans_type": [], "signaux_absents_du_decoupage": []}
-        r = C2.controle_2(ops, h, "30", k=50000, table=TABLE_30)
-        ok("R21b k = 50 000 : 1 000 001 tirages exigés > plafond → INCONNU « A-1133 »",
-           r["etat"] == "INCONNU" and "A-1133" in r["raison"], (r["etat"], r["raison"][:90]))
-        r2 = C2.controle_2(ops, h, "30", k=49999, table=TABLE_30)
-        ok("R21c k = 49 999 : sous le plafond, la raison n'est pas le plafond", "A-1133" not in r2["raison"],
-           (r2["etat"], r2["raison"][:90]))
-        r3 = C2.controle_2(ops, h, "30", k=3, table={"seuil_du_hasard": {"valeur": "0,05 ÷ k"}})
-        ok("R21d table sans la ligne du plafond → INCONNU « A-1133 » (jamais « sans plafond »)",
-           r3["etat"] == "INCONNU" and "A-1133" in r3["raison"], (r3["etat"], r3["raison"][:90]))
+        # R21b RENVERSÉ LE 28-12-2026 (A-1668) : le contrôle ne tire plus rien, le plafond ne le ferme plus, même à k = 50 000 ; il garde
+        # sa place pour les deux hasards affichés (JUGER_UNE_FICHE, épreuve de la marge). R21c et R21d retirés avec lui.
+        h = {"mode": "meme_type", "n_tirages": 0, "signaux_sans_type": [], "signaux_absents_du_decoupage": [],
+             "a_meteo_egale": {"p": 9e-7, "operations_comparees": 1, "impossible": "", "ne_prouve_rien": "", "historique_du_reglage": True}}
+        etats = [C2.controle_2(ops, h, "30", k=k_, table=TABLE_30)["etat"] for k_ in (50000, 60000)]
+        ok("R21b k = 50 000 (barre 0,000001) : p = 0,0000009 PASSE ; k = 60 000 : BLOQUE ; aucun plafond", etats == ["PASSE", "BLOQUE"], etats)
         # R21e (coordinateur, 29-11-2026 vers 01h40) : la VRAIE ligne de la table de la loi v2 (R-732), « 1 000 000 ;
         # au-delà, le contrôle 2 rend INCONNU et le dit (jamais réussi) », se lit — sinon, à l'installation, le fichier
         # des seuils en attente archivé, le contrôle 2 serait toujours INCONNU ; une virgule au lieu du « ; » reste
