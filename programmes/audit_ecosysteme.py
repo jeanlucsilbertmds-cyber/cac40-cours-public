@@ -3134,7 +3134,8 @@ _maillon_du_sequenceur()
 def _maillon_des_sources():
     """Le maillon 10octies du radar : aucune source ni aucune idée n'est en train de se perdre (R-779, A-1664).
 
-    ① RÔLE — Dire, chaque soir, si la liste des sources d'idées est abîmée, ou si elle n'est plus suivie.
+    ① RÔLE — Dire, chaque soir, si la liste des sources d'idées est abîmée, si elle n'est plus suivie, ou si une fiche d'idée est
+      incomplète.
     ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10septies.
     ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée.
     ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
@@ -3159,7 +3160,7 @@ def _maillon_des_sources():
               % ("%s : %s" % (type(e).__name__, e))[:300])
         return
     if not defauts and not oublis:
-        check("10octies-Sources", True, "Sources d'idées (R-779) : liste bien formée, rattrapage et revue à jour", "")
+        check("10octies-Sources", True, "Sources d'idées (R-779) : liste bien formée, rattrapage et revue à jour ; fiches des idées complètes", "")
     for titre, liste in (("LISTE DES SOURCES ABÎMÉE", defauts), ("SOURCES OU IDÉES OUBLIÉES", oublis)):
         if liste:
             check("10octies-Sources", False, "", "%s (R-779), %d : %s" % (titre, len(liste), " · ".join(liste)[:600]))

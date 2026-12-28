@@ -294,7 +294,7 @@ def _voisins_de_la_porte(JF, fiches, decl, pre, grille):
             (JF, "mesures_des_70_pour_l_affichage", lambda *a, **k: {}),
             (JF, "_refus_de_la_grille", grille), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
             (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-            (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+            (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
             (JF.TR, "preenregistrer", pre),
             (JF, "_rendre", lambda etat, entrees: {"raisons": dict(etat["raisons"])})]
 
@@ -372,7 +372,7 @@ def _apres_le_regard_qui_leve(racine, nom, inscription_leve=False, envoi=False, 
         inscrits.append((nom, echec))
     rempl = [(JF, "_avant_le_regard", avant), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.TR, "preenregistrer", lambda *a, **k: nom), (JF, "_apres_le_regard", apres),
              (JF.TR, "inscrire_le_resultat", inscrire),
              (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
@@ -548,7 +548,7 @@ def _regard_puis_jeu(racine, nom, jeu, etats=None):
         inscrits.append((nom_, echec))
     rempl = [(JF, "_avant_le_regard", avant), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.TR, "preenregistrer", lambda *a, **k: nom), (JF.TR, "inscrire_le_resultat", inscrire),
              (JF.TR, "bilan_de_la_fiche", lambda *a, **k: {"raisons": {}, "k": 1, "regards": [], "lignee": None,
                                                            "parts_regardees_declarees": {}}),
@@ -634,7 +634,7 @@ def p16(racine):
         inscrits.append((nom_, resultat, echec))
     rempl = [(JF, "_avant_le_regard", avant), (JF, "_apres_le_regard", apres),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
              (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons})),
              (JF.TR, "preenregistrer", lambda *a, **k: "REGARD-EPREUVE-P16"), (JF.TR, "inscrire_le_resultat", inscrire),
@@ -729,7 +729,7 @@ def p15(racine):
     rempl = [(JF, "_avant_le_regard", lambda racine_, fid, cas, m, etat: etat.update(
                  fiche={"id": fid}, decl={"annees_d_examen": "2024-01-02..2024-12-31", "bareme": "reel"}) or None),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
              (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons})),
              (JF.TR, "preenregistrer", pre)]
