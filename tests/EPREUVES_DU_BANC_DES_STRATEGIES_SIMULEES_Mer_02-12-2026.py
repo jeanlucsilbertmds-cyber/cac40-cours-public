@@ -192,7 +192,10 @@ def e10_assemblage(B, idee):
     double ⑨ — ⑩ écrit puis efface deux fichiers temporaires ⑪ rend. [rend: 1] [sort: non]"""
     import tempfile
     tout = {"dsr_groupes": "PASSE", "dsr_toutes": "PASSE", "dsr_a1239": "PASSE", "gain_zero": "PASSE",
-            "hasard30": "PASSE", "types30": "PASSE", "kelly": "PASSE", "p_hasard30": 0.001}
+            "hasard30": "PASSE", "types30": "PASSE", "kelly": "PASSE", "p_hasard30": 0.001,
+            "n_auteurs": 2, "n_a1239": 2}
+    # n_auteurs, n_a1239 (28-12-2026) : depuis le 11-12-2026 (A-1395), le tableau est REFUSÉ si une case lue manque à une
+    # version jugée ; l'idée fabriquée les porte, et le refus est vérifié sur la même idée sans l'une d'elles.
     pl = json.loads(json.dumps(idee["par_largeur"]))
     pl["0.1"] = dict(pl["0.1"], juge={"0": tout})                 # une version validée de force : le compte doit être 1
     a = dict(idee, pbo_seuils={"registre": 0.3, "attente": 0.05})
@@ -210,18 +213,24 @@ def e10_assemblage(B, idee):
     except ValueError:
         doublon_refuse = True
     texte = B.assembler(idees)
+    trouee = json.loads(json.dumps(idees))
+    del trouee[1]["par_largeur"]["0.1"]["juge"]["0"]["n_a1239"]
+    try:
+        refuse = B.DEBUT_D_UN_REFUS_DE_MESURE in str(B.assembler(trouee))
+    except ValueError as x:
+        refuse = B.DEBUT_D_UN_REFUS_DE_MESURE in str(x)
     x = (1 if B.decider(a, None, "0.1", "gain_zero", 0.3) else 0) + (1 if B.decider(b, None, "0.1", "gain_zero", 0.3)
                                                                        else 0)
     attendu = "(%d/2)" % x
     ligne = [l for l in texte.splitlines() if "largeur 0.1 " in l and "gain_zero" in l and "registre" in l]
     bon = len(idees) == 2 and echecs == 1 and doublon_refuse and bool(ligne)
     suite = texte.split(ligne[0])[1].splitlines()[1] if ligne else ""
-    bon = bon and attendu in suite
+    bon = bon and attendu in suite and refuse
     for f_ in (f1, f2):
         os.remove(f_)
     os.rmdir(d)
-    return ok("E10 assemblage", bon, "%d idées, %d échec, doublon refusé %s, attendu %s dans « %s »"
-              % (len(idees), echecs, doublon_refuse, attendu, suite.strip()))
+    return ok("E10 assemblage", bon, "%d idées, %d échec, doublon refusé %s, case absente refusée %s, attendu %s dans « %s »"
+              % (len(idees), echecs, doublon_refuse, refuse, attendu, suite.strip()))
 
 
 def toutes(B, racine, M, S):
@@ -293,9 +302,10 @@ def saboter(B, racine, M, S):
         return vrai_decider(dict(idee, pbo=0.0), s, L, c1, sp)
     un("S6 PBO ignorée", lambda: setattr(B, "decider", decider_sans_pbo),
        lambda: setattr(B, "decider", vrai_decider), lambda: e6_decider(B))
-    # S7 — les deux seuils de PBO échangés : E7 doit rougir
+    # S7 — un ancien seuil de PBO lu à la place de celui du REGISTRE : E7 doit rougir. (28-12-2026 : le sabotage échangeait
+    # les deux seuils ; ils valent tous deux 0,30 depuis A-1157, l'échange ne changeait plus rien.)
     vrai_pbo = dict(S["pbo"])
-    un("S7 seuils de PBO échangés", lambda: S.update(pbo={"registre": vrai_pbo["attente"], "attente": vrai_pbo["registre"]}),
+    un("S7 ancien seuil de PBO (0,05)", lambda: S.update(pbo=dict(vrai_pbo, registre=0.05)),
        lambda: S.update(pbo=vrai_pbo), lambda: e7_vraies_lignes(B, racine, S, M))
     # S8 — un groupe en double : E8 doit rougir
     # Réunion 3 (02-12-2026) : la cible était `B.grouper_les_semblables`, que le banc n'appelle plus depuis le lot

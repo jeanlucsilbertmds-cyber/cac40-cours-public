@@ -289,7 +289,10 @@ def g6():
     r = J.resumer(ops)
     r1 = J.resumer([{"net": 100.0, "motif": "TP", "date_sortie": "2026-01-05", "glissement": g_1,
                      "net_glissement_paye": 100.0 - g_1}])
-    ok_c = abs(g_1 - e_1) < 1e-9 and g_1 > 0 and abs(r1.get("glissement") - round(g_1, 2)) <= 0.005 and \
+    # une somme ABSENTE est un cas rouge, dit comme tel, pas une exception (28-12-2026 : le sabotage de `resumer` faisait
+    # lever G6, code 2, et ne comptait plus comme vu)
+    ok_c = None not in (r1.get("glissement"), r1.get("net_glissement_paye")) and \
+        abs(g_1 - e_1) < 1e-9 and g_1 > 0 and abs(r1.get("glissement") - round(g_1, 2)) <= 0.005 and \
         abs(r1.get("net_glissement_paye") - round(100.0 - g_1, 2)) <= 0.005
     r0 = J.resumer([{"net": 1.0, "motif": "TP", "date_sortie": "2026-01-05"}])
     ok = r["net"] == 50.0 and r.get("glissement") == 50.0 and r.get("net_glissement_paye") == 0.0 and \
@@ -616,7 +619,11 @@ def m1():
     jouable (la valeur de la fiche comprise, les doublons d'ensemble retirés) ; DECLINER la croise APRÈS les
     obligatoires (deux fois plus de versions, colonne `quand_jouer`) ; JOUER_LES_VERSIONS la porte dans la fiche
     fusionnée et `controler_fusion` la confronte ; sans ligne, colonnes et numéros d'avant. Le VRAI voisinage du dépôt
-    porte la ligne, avec « toujours » seul. [rend: 1] [sort: non]"""
+    porte la ligne : « toujours » en tête, puis les quatre types de marché croisés, chacun une fois et rien d'autre
+    (28-12-2026 ; avant : « toujours » seul. Décision écrite dans la ligne « quand_jouer » de VOISINAGE.csv ; son
+    entrée A-1079 est au BACKLOG de la version travail-carte, commit aa5c3a2e0, pas à celui de main : A-1079, Jean-Luc, 27-11-2026 à 16h30,
+    « il faut en déclarer peu (4 types + « toujours », par exemple) », appliquée le 03-12-2026 par le lot M2, choix DÉLÉGUÉ
+    A-1160). Les types sont lus au module qui les définit, pas recopiés. [rend: 1] [sort: non]"""
     import csv
     m = modules()
     PV, DL, JV, J = m["PV"], m["DL"], m["JV"], m["J"]
@@ -633,10 +640,12 @@ def m1():
     ecart = JV.controler_fusion(J, dict(ver1[-1], quand_jouer="toujours"), dict(ver1[-1]))
     with open(os.path.join(RACINE, "donnees", "combinatoires", "VOISINAGE.csv"), encoding="utf-8") as f:
         vrai = {r["parametre"]: r for r in csv.DictReader(f)}
+    liste_vraie = vrai.get("quand_jouer", {}).get("liste", "").split(";")
+    quatre = list(m["Q"].TYPES_DE_MARCHE)
     ok = (not manq and lig[0]["valeurs_a_essayer"] == "toujours;AGITE" and "quand_jouer" not in col0
           and col1[-3] == "quand_jouer" and len(ver1) == 2 * len(ver0) and fus["quand_jouer"] == "AGITE"
           and pareil == [] and len(ecart) == 1 and ecart[0].startswith("quand_jouer")
-          and vrai.get("quand_jouer", {}).get("liste") == "toujours")
+          and liste_vraie[:1] == ["toujours"] and sorted(liste_vraie[1:]) == sorted(quatre) and len(quatre) == 4)
     return ok, "valeurs %s · versions %d → %d · colonnes %s · même version %s · écart %s" % (
         lig[0]["valeurs_a_essayer"] if lig else manq, len(ver0), len(ver1), col1[3:-2], pareil, ecart)
 
@@ -811,8 +820,10 @@ SABOTAGES = {
                                         "        if k in version:\n            f[k] = version[k]",
                                         "        if False:\n            f[k] = version[k]", ["M1"]),
     "S_decliner_sans_facultatif": ("programmes/DECLINER_LES_STRATEGIES.py",
-                                   '    return OBLIGATOIRES + tuple(p for p in FACULTATIFS if p in par and '
-                                   'par[p].get("jouable") == "OUI")', "    return OBLIGATOIRES", ["M1"]),
+                                   # recalé le 28-12-2026 : la ligne porte aussi l'achat et les réglages du signal ; même
+                                   # geste, les seuls réglages facultatifs (« quand jouer ») ne sont plus croisés
+                                   "    return OBLIGATOIRES + tuple(p for p in FACULTATIFS + (ACHAT,)",
+                                   "    return OBLIGATOIRES + tuple(p for p in (ACHAT,)", ["M1"]),
 }
 
 

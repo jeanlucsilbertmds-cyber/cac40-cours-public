@@ -149,6 +149,8 @@ SABOTAGES = {
                                         "                    if False:\n"),
     "S09_sha_reuni_non_verifie": (K_, "    if flux.reuni.hexdigest() != reuni:\n", "    if False:\n"),
     "S10_rien_d_autre_retire": (K_, "    if presents != set(fichiers):\n", "    if False:\n"),
+    "S14_reunion_au_centime_perdue": (JF_, "    return [j for j in range(len(colonnes)) if not liens[:j, j].any()], \"\"\n",
+                                      "    return list(range(len(colonnes))), \"\"\n"),
     "S11_porte_autre_chaine": (JF_, '    if releve["chaine"] != attendue:\n', "    if False:\n"),
     "S12_porte_n_hors_journal": (JF_, '    if releve["n"] != len(temoignes):\n', "    if False:\n"),
     "S13_resultat_avant_verification": (K_, '    verification = _empreintes_du_flux(flux, ordre, releve["sha256_reuni"])\n',
@@ -332,7 +334,19 @@ def cote(prog, racine, params_f, sortie, mode):
     if mode != "B-rapide":
         k, d, r_k = KR.k_du_juge(racine, fid, AVANT)
         eq["2_k_du_juge"] = [k, d, r_k]
-        eq["3_surapprentissage"] = list(JF._surapprentissage(racine, fiche, None))
+        # ③ LA RÉUNION AU CENTIME À PART (28-12-2026) : depuis le 18-12-2026 (Jean-Luc, 20h21, « 1 »), B réunit avant la PBO
+        # les versions identiques au centime ; l'ancien code non, et leurs PBO ne peuvent plus être égales. L'égalité prouve
+        # que LIRE EN MORCEAUX ne change rien : elle se fait donc sans la réunion, des deux côtés. Le vrai appel de B, la
+        # réunion comprise, est rendu à côté, et `juger` recompte sur les séries de A ce qu'il a réuni.
+        vrai = list(JF._surapprentissage(racine, fiche, None))
+        if mode == "B":
+            JF.representants_des_series_identiques = lambda colonnes: (list(range(len(colonnes))), "")
+            sans = list(JF._surapprentissage(racine, fiche, None))
+            if isinstance(sans[0], dict):
+                sans[0].pop("representants_au_centime", None)
+            eq["3_surapprentissage"] = sans
+        else:
+            eq["3_surapprentissage"] = vrai
         etats = {fid: {"jeu": {"ops": [], "cours": {}}, "seances_d_examen": ["2025-11-03", "2025-11-04"],
                        "fiche": fiche, "raisons": {}}}
         # ④ CE QUE PRÉPARE `_donnees_du_sharpe_de_l_envoi` HORS DES 30 % (superviseur §2 point 3 ④) : séries des 70 %,
@@ -349,7 +363,8 @@ def cote(prog, racine, params_f, sortie, mode):
         # ④bis l'appel du juge lui-même (son quatrième appel changé), avec un jeu des 30 % vide — HORS de l'égalité
         # depuis le lot ONC-REPLI (09-12-2026) : le code de base (A) refusait ce matériau (« plafond d'ONC
         # insuffisant »), le code éprouvé (B) rend des groupes et DIT la méthode ; `juger` confronte B à ④ de B
-        hors_eq = {"4bis_donnees_du_sharpe_de_l_envoi": JF._donnees_du_sharpe_de_l_envoi(racine, [fid], etats, chemin)}
+        hors_eq = {"4bis_donnees_du_sharpe_de_l_envoi": JF._donnees_du_sharpe_de_l_envoi(racine, [fid], etats, chemin),
+                   "3_avec_la_reunion_au_centime": vrai}
     resultat = {"eq": canon(eq)}
     if mode != "B-rapide":
         resultat["hors_eq"] = canon(hors_eq)
@@ -608,13 +623,34 @@ def lancer_un_cote(prog, racine, params_f, mode, travail):
     return p.returncode, octets, (p.stdout + p.stderr)[-1500:]
 
 
+# Le mode rapide ne calcule pas ③ : le sabotage de la réunion au centime se joue en entier.
+SABOTAGES_EN_MODE_ENTIER = ("S14_reunion_au_centime_perdue",)
+
+
 def juger(octets_a, octets_b, rapide):
     """Compare et rend (vert, lignes). ① RÔLE — l'exigence. ② `main`. ③ JSON de A, de B, le mode. ④ —. ⑤ DEUX valeurs.
     [rend: 2] ⑥ eq de B (le seul ① en mode rapide) égal, À L'OCTET, à celui de A ; chaque attaque conforme. ⑦ —.
     ⑧ superviseur : « les octets JSON de A et de B sont égaux ». ⑨ —. ⑩ —. ⑪ Rend la main. [sort: non]"""
     a, b = json.loads(octets_a), json.loads(octets_b)
-    eq_a = {"1_lecteur": a["eq"]["1_lecteur"]} if rapide else a["eq"]
     lignes, vert = [], True
+    if not rapide:
+        # LA RÉUNION AU CENTIME (28-12-2026 ; voir ③ de `cote`) : le nombre de séries distinctes que le vrai appel de B dit
+        # comparer est refait sur les séries LUES PAR A, sans le programme (gains arrondis au centime, avant la
+        # frontière, une version sans opération = zéro) ; les 250 versions restent toutes comptées comme essais.
+        m3_b = ((b.get("hors_eq") or {}).get("3_avec_la_reunion_au_centime") or [None])[0]
+        dit = (m3_b or {}).get("representants_au_centime")
+        series_a = pickle.loads(bytes.fromhex(a["eq"]["1_lecteur"]["pickle_hex"]))
+        front = (m3_b or {}).get("frontiere_70_30") or ""
+        distinctes = {tuple(sorted((d, round(g * 100)) for d, g in s.items() if d < front and round(g * 100)))
+                      for s in series_a.values()}
+        n_versions = (m3_b or {}).get("nombre_d_essais")
+        plates = a["eq"]["4_groupes_hors_30"].get("plates") or 0
+        attendu = len(distinctes | ({()} if plates else set()))
+        ok = dit == attendu and 1 < attendu < n_versions == len(series_a) + plates and "pbo" in m3_b
+        vert &= ok
+        lignes.append("  %s réunion au centime (B) : %s séries distinctes dites, %s recomptées sur A, pour %s versions"
+                      % ("VERT " if ok else "ROUGE", dit, attendu, n_versions))
+    eq_a = {"1_lecteur": a["eq"]["1_lecteur"]} if rapide else a["eq"]
     for cle in sorted(eq_a):
         ja = json.dumps(eq_a[cle], sort_keys=True, ensure_ascii=False).encode("utf-8")
         jb = json.dumps(b["eq"].get(cle), sort_keys=True, ensure_ascii=False).encode("utf-8")
@@ -736,11 +772,12 @@ def main(argv):
             f = os.path.join(prog, prog_f)
             texte = open(f, encoding="utf-8").read()
             open(f, "w", encoding="utf-8").write(texte.replace(avant, apres))
-            code, js, s = lancer_un_cote(prog, p["B"], params_f, "B-rapide", travail)
+            mode_b = "B" if nom in SABOTAGES_EN_MODE_ENTIER else "B-rapide"
+            code, js, s = lancer_un_cote(prog, p["B"], params_f, mode_b, travail)
             if code != 0 or js is None:
                 print("  MORD   %s : le côté B tombe (%s)" % (nom, s.strip().splitlines()[-1][:160] if s.strip() else code))
             else:
-                v, l = juger(ja, js, True)
+                v, l = juger(ja, js, mode_b != "B")
                 rouges = [x.strip() for x in l if x.strip().startswith("ROUGE")]
                 if v:
                     muets.append(nom)

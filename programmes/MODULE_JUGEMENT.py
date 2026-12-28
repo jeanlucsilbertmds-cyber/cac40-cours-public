@@ -4524,6 +4524,11 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
     # LE MODE « revente » (lot A, 03-12-2026, A-1081 ③) : mêmes achats, durée tirée ; une fonction à part
     if mode == "revente":
         return _etalon_revente(ops, cours, n_tirages, graine, revendre, seances)
+    # UN ACHAT À PRIX FIXÉ (A-1666, 27-12-2026) : la plupart des jours tirés n'achèteraient pas, et la façon de tirer n'est pas
+    # décidée par Jean-Luc. Rien n'est tiré, et la raison voyage dans le rendu.
+    if getattr(entree, "achat_a_prix_fixe", None) is not None:
+        import COMMUN
+        return {"n_tirages": 0, "motif": COMMUN.MOTIF_PRIX_FIXE_SANS_HASARD, "non_mesure": COMMUN.MOTIF_PRIX_FIXE_SANS_HASARD}
     # DEPUIS LE 28-10-2026, L'ÉTALON NE JOUE PLUS LUI-MÊME : il tire au sort, et la mécanique d'achat-sortie est
     # celle de la stratégie, `JUGE_DES_STRATEGIES.jouer_une_entree`, que `juger` lui passe (R-708 ; superviseur
     # R-759 du 28-10-2026). Sans elle, il refuse plutôt que de garder une seconde mécanique.

@@ -138,6 +138,35 @@ def fabriquer_le_materiau(racine, chemin):
 REFERENCES_REFK = "etudes/R505_V2/preuves/REFK/REFERENCES_DU_CALIBRAGE_REFK.json"
 
 
+def texte_versionne(racine, chemin):
+    """Rend le texte d'un fichier du dépôt : celui du disque, ou, s'il n'y est pas, celui du commit certifié (HEAD).
+    ① RÔLE — Lire, sans jamais l'exécuter, un programme d'étude que le circuit public a retiré de la machine. ② CONTEXTE
+    D'APPEL — `confronter_les_references`, `textes_versionnes`. ③ ENTRÉE — `racine`, `chemin` relatif. ④ CONDITIONS
+    D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : le texte. [rend: 1] ⑥ TRAITEMENT — ouvrir ; absent, `git show HEAD:chemin`.
+    ⑦ UNITÉ — —. ⑧ POURQUOI — Sur GitHub, le pas « poser le code » efface tout .py non publié (décision de Jean-Luc du
+    15-10-2026 à 15h29 : ce qui tourne est publié) : c'est voulu, et rien n'est remis sur le disque ici. ⑨ CE QUI CLOCHE —
+    —. ⑩ EFFET — lance git en lecture. ⑪ TERMINAISON — borné à 60 s ; lève OSError si le fichier n'est nulle part.
+    [sort: non]"""
+    try:
+        with open(os.path.join(racine, chemin), encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        r = subprocess.run(["git", "-C", racine, "show", "HEAD:" + chemin], capture_output=True, timeout=60)
+        if r.returncode != 0:
+            raise FileNotFoundError("%s : ni sur le disque, ni au commit HEAD" % chemin)
+        return r.stdout.decode("utf-8")
+
+
+def textes_versionnes(racine, dossier):
+    """Rend {nom : texte} des .py d'un dossier, du disque ou du commit certifié. ① RÔLE — E0b. ② `cas`. ③ racine, dossier
+    relatif. ④ —. ⑤ UN dictionnaire. [rend: 1] ⑥ noms du disque et de `git ls-tree HEAD`, puis `texte_versionne`. ⑦ —.
+    ⑧ voir `texte_versionne`. ⑨ un dossier sans git ne montre que le disque. ⑩ git en lecture. ⑪ rend. [sort: non]"""
+    r = subprocess.run(["git", "-C", racine, "ls-tree", "--name-only", "HEAD", dossier + "/"], capture_output=True,
+                       text=True, timeout=60)
+    noms = set(os.listdir(os.path.join(racine, dossier))) | {os.path.basename(x) for x in r.stdout.splitlines()}
+    return {n: texte_versionne(racine, dossier + "/" + n) for n in sorted(noms) if n.endswith(".py")}
+
+
 def confronter_les_references(racine, d):
     """Confronte chaque chiffre de référence de REFK à la ligne capturée qui le porte, et rend les fautes.
 
@@ -163,7 +192,7 @@ def confronter_les_references(racine, d):
                 fautes.append("%s : source sans ligne" % cle)
             continue
         try:
-            texte = open(os.path.join(racine, src["fichier"]), encoding="utf-8").read().splitlines()
+            texte = texte_versionne(racine, src["fichier"]).splitlines()
         except OSError as e:
             fautes.append("%s : %s" % (cle, e))
             continue
@@ -292,12 +321,10 @@ def cas(prog, racine, materiau):
         fautes = confronter_les_references(racine, d)
         ok("E0a chaque chiffre de référence (%d) se retrouve, texte et valeur, dans la sortie capturée de REFK"
            % len(d["sources"]), not fautes, fautes[:3])
-        dossier = os.path.dirname(chemin)
-        imports = [n for n in os.listdir(dossier) if n.endswith(".py")
-                   and re.search(r"^\s*(import|from)\s+[^\n]*COMPTER_LES_ESSAIS", open(os.path.join(dossier, n),
-                                                                                  encoding="utf-8").read(), re.M)]
-        ok("E0b les programmes de REFK n'importent pas l'outil", not imports and len(
-            [n for n in os.listdir(dossier) if n.endswith(".py")]) >= 2, imports)
+        textes = textes_versionnes(racine, os.path.dirname(REFERENCES_REFK))
+        imports = [n for n, t in textes.items() if re.search(r"^\s*(import|from)\s+[^\n]*COMPTER_LES_ESSAIS", t, re.M)]
+        ok("E0b les programmes de REFK n'importent pas l'outil", not imports and len(textes) >= 2,
+           imports or "%d programmes lus" % len(textes))
         faux = json.loads(json.dumps(d))
         faux["references"]["sous_familles"]["TTE"] = 14.5
         ok("E0c un chiffre changé sans sa source (TTE 12,21 → 14,5) est refusé", bool(confronter_les_references(racine, faux)))
@@ -307,11 +334,15 @@ def cas(prog, racine, materiau):
 
     def e1():
         X = np.array([serie(v) for v in mat["tte"]])
-        recon = max(abs(X[j].sum() - sum(o["net"] for o in mat["ops"][v])) for j, v in enumerate(mat["tte"]))
+        # LE DIVIDENDE À PART (28-12-2026) : depuis le lot D (R-113, décision A-656 de Jean-Luc du 31-10-2026 à 18h49), le
+        # gain net d'une opération comprend le dividende brut ; la série de l'expert ne suit que les clôtures, le prix de
+        # sortie et les frais. L'égalité au centime reste exigée : série + dividendes bruts = gain net.
+        recon = max(abs(X[j].sum() + sum(o["dividende"] for o in mat["ops"][v]) - sum(o["net"] for o in mat["ops"][v]))
+                    for j, v in enumerate(mat["tte"]))
         # le calendrier du matériau va du début de la partie de réglage à la dernière sortie des versions JOUÉES ICI (TTE
         # et nommées) ; les « 407 séances 2024-01-02 -> 2025-08-05 » de REFK portent sur les 2 695 versions : le compte
         # se vérifie dans le calibrage complet (épreuve longue EssaisRessemblance), pas ici
-        ok("E1a calendrier depuis le 2024-01-02 (partie de réglage), série = gain net de chaque version au centime "
+        ok("E1a calendrier depuis le 2024-01-02 (partie de réglage), série + dividendes = gain net de chaque version, au centime "
            "(REFK : écart 0,000000 €)", cal[0] == "2024-01-02" and cal[-1] <= "2025-08-05" and recon < 0.01,
            (len(cal), cal[0], cal[-1], recon))
         # (28-11-2026, 22h, lot I1FIX2) à 200 000 tirages, comme les sous-familles du calibrage : à 20 000, le bruit mesuré

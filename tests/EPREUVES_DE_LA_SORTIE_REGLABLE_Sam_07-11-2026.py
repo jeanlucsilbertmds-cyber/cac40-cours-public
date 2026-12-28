@@ -72,6 +72,24 @@ FIGE_E3 = {"REEL": "a7d6770faa914a91", "HIST_FORFAIT_300": "f38e1c2a45362f56"}  
 FIGE_E1 = {"A": ["TP_GAP", "2026-01-03", 105], "B": ["SL", "2026-01-02", 97.5],
            "C": ["HORIZON", "2026-01-07", 100], "D": ["HORIZON", "2026-01-22", 100.5]}
 
+# L'APPEL À `vendre` DANS LE JUGE, écrit une seule fois ici (R-708). Recalé le 28-12-2026 : depuis le lot V (durée 0) et
+# l'achat à prix fixé (A-1666), la durée passe par `_duree` ; S12, S13, S14, N1, R1 et R2 visaient l'ancienne ligne, et la
+# série s'arrêtait à S12 sans jouer les suivants. Même geste saboté qu'avant.
+APPEL_DU_JUGE = '    _vente = _vendre(serie, j, dict({"tp": tp, "sl": sl}, **_duree), "vendre")\n'
+# Pour N1, R1 et R2, la vente recopiée rend les MÊMES ventes que `vendre` (seuils à cinq décimales, dividende nul) et ne
+# prend la place que des ventes sans dividende : E1 à E7 restent vertes, et seules E8, E9 ou E12 peuvent voir la copie.
+VENTE_RECOPIEE = ('    ta, sa = mp.seuils_de_vente(pe, tp, sl)\n'
+                  '    suite = serie[j:j + 1 + h]\n'
+                  '    reste = {"dividende": 0.0, "detachements": []}\n'
+                  '    for b in suite:\n'
+                  '        r = _t(b, ta, sa)\n'
+                  '        if r:\n'
+                  '            return dict(reste, pe=pe, px=r[0], motif=r[1], date_sortie=b["date"])\n'
+                  '    apres = suite[1:]\n'
+                  '    if not apres:\n'
+                  '        return None\n'
+                  '    return dict(reste, pe=pe, px=apres[-1]["close"], motif="HORIZON", date_sortie=apres[-1]["date"])\n')
+
 SABOTAGES = {
     "Z0": [],
     # dans `vendre`
@@ -102,32 +120,22 @@ SABOTAGES = {
     "S11_objectif_teste_avant_le_stop": [(MODP, '    if bar["low"] <= sl:\n        return sl, "SL"\n    if bar["high"] >= tp:\n        return tp, "TP"',
                                           '    if bar["high"] >= tp:\n        return tp, "TP"\n    if bar["low"] <= sl:\n        return sl, "SL"')],
     # dans le juge, qui l'appelle
-    "S12_juge_passe_une_echeance_decalee": [(BAN, '{"tp": tp, "sl": sl, "horizon": h}, "vendre")', '{"tp": tp, "sl": sl, "horizon": h + 1}, "vendre")')],
-    "S13_juge_inverse_objectif_et_stop": [(BAN, '{"tp": tp, "sl": sl, "horizon": h}, "vendre")', '{"tp": sl, "sl": tp, "horizon": h}, "vendre")')],
-    "S14_juge_recopie_la_boucle": [(BAN, '    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n',
-                                    '    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n'
+    "S12_juge_passe_une_echeance_decalee": [(BAN, APPEL_DU_JUGE, '    _duree["horizon"] = h + 1\n' + APPEL_DU_JUGE)],
+    "S13_juge_inverse_objectif_et_stop": [(BAN, APPEL_DU_JUGE, APPEL_DU_JUGE.replace('"tp": tp, "sl": sl', '"tp": sl, "sl": tp'))],
+    "S14_juge_recopie_la_boucle": [(BAN, APPEL_DU_JUGE, APPEL_DU_JUGE +
                                     '    for _b in serie[j:j + 1 + h]:\n'
                                     '        if mod_positions.tester_seance(_b, serie[j]["open"] * (1 + tp), serie[j]["open"] * (1 - sl)):\n'
                                     '            break\n')],
     "S15_juge_repli_sans_vendre": [(BAN, '    if not callable(_vendre):\n        raise RuntimeError(',
                                     '    if not callable(_vendre):\n        _vendre = lambda *a: None\n    if False:\n        raise RuntimeError(')],
     # les trois sabotages de la relecture du 07-11-2026 (tour 1) que les épreuves du tour 1 ne voyaient pas
-    "N1_juge_recopie_vendre_sans_nommer_tester_seance": [(BAN,
-        '    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n',
-        '    _t = getattr(mod_positions, "tester_seance")\n'
-        '    def _vendre_local(serie, j, vente, fin):\n'
+    "N1_juge_recopie_vendre_sans_nommer_tester_seance": [(BAN, APPEL_DU_JUGE, APPEL_DU_JUGE +
+        '    def _vendre_local(serie, j, tp, sl, h, mp):\n'
+        '        _t = getattr(mp, "tester_seance")\n'
         '        pe = serie[j]["open"]\n'
-        '        ta, sa = pe * (1 + vente["tp"]), pe * (1 - vente["sl"])\n'
-        '        suite = serie[j:j + 1 + vente["horizon"]]\n'
-        '        for b in suite:\n'
-        '            r = _t(b, ta, sa)\n'
-        '            if r:\n'
-        '                return {"pe": pe, "px": r[0], "motif": r[1], "date_sortie": b["date"]}\n'
-        '        apres = suite[1:]\n'
-        '        if not apres:\n'
-        '            return None\n'
-        '        return {"pe": pe, "px": apres[-1]["close"], "motif": "HORIZON", "date_sortie": apres[-1]["date"]}\n'
-        '    _vente = _vendre_local(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n')],
+        + "".join("    " + l for l in VENTE_RECOPIEE.splitlines(True)) +
+        '    if _vente is not None and not _vente["dividende"]:\n'
+        '        _vente = _vendre_local(serie, j, tp, sl, h, mod_positions)\n')],
     "N4_vendre_remplace_une_cle_absente_par_un_defaut": [(MODP,
         '        objectif, stop = seuils_de_vente(pe, vente["tp"], vente["sl"])',
         '        objectif, stop = seuils_de_vente(pe, vente.get("tp", 0.04), vente.get("sl", 0.025))'),
@@ -139,8 +147,19 @@ SABOTAGES = {
     # R1 S'ANCRE SUR LE NOM DE LA FONCTION, jamais sur sa signature (enquête du 15-11-2026, C4 ; superviseur R-759 du
     # même jour, réparation 5) : le juge E1 a ajouté `recu=None` le 12-11-2026, l'ancre écrite sur la signature
     # entière ne se trouvait plus, et `--saboter` s'arrêtait sur une AssertionError avant de jouer.
-    'R1_boucle_dans_une_fonction_du_module_filtre_sur_le_motif': [(BAN, 'def jouer_une_entree(', 'def _r1_vente_du_juge(serie, j, tp, sl, h, mp):\n    pe = serie[j]["open"]\n    ta, sa = pe * (1 + tp), pe * (1 - sl)\n    suite = serie[j:j + 1 + h]\n    for b in suite:\n        r = mp.tester_seance(b, ta, sa)\n        if r:\n            return {"pe": pe, "px": r[0], "motif": r[1], "date_sortie": b["date"]}\n    apres = suite[1:]\n    if not apres:\n        return None\n    return {"pe": pe, "px": apres[-1]["close"], "motif": "HORIZON", "date_sortie": apres[-1]["date"]}\n\n\ndef jouer_une_entree('), (BAN, '    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n', '    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n    if _vente is not None and _vente["motif"] in ("TP", "SL", "TP_GAP", "SL_GAP", "HORIZON"):\n        _vente = _r1_vente_du_juge(serie, j, tp, sl, h, mod_positions)\n')],
-    'R2_next_filter_dans_le_juge_filtre_sur_le_motif': [(BAN, '    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n', '    _vente = _vendre(serie, j, {"tp": tp, "sl": sl, "horizon": h}, "vendre")\n    if _vente is not None and _vente["motif"] in ("TP", "SL", "TP_GAP", "SL_GAP", "HORIZON"):\n        _pe = serie[j]["open"]; _ta, _sa = _pe * (1 + tp), _pe * (1 - sl)\n        _b = next(filter(lambda x: mod_positions.tester_seance(x, _ta, _sa), serie[j:j + 1 + h]), None)\n        if _b is not None:\n            _r = mod_positions.tester_seance(_b, _ta, _sa)\n            _vente = {"pe": _pe, "px": _r[0], "motif": _r[1], "date_sortie": _b["date"]}\n')],
+    "R1_boucle_dans_une_fonction_du_module_filtre_sur_le_motif": [
+        (BAN, "def jouer_une_entree(", 'def _r1_vente_du_juge(serie, j, tp, sl, h, mp):\n    pe = serie[j]["open"]\n'
+         + VENTE_RECOPIEE.replace("_t(b, ta, sa)", "mp.tester_seance(b, ta, sa)") + "\n\ndef jouer_une_entree("),
+        (BAN, APPEL_DU_JUGE, APPEL_DU_JUGE +
+         '    if _vente is not None and not _vente["dividende"] and _vente["motif"] in ("TP", "SL", "TP_GAP", "SL_GAP", "HORIZON"):\n'
+         '        _vente = _r1_vente_du_juge(serie, j, tp, sl, h, mod_positions)\n')],
+    "R2_next_filter_dans_le_juge_filtre_sur_le_motif": [(BAN, APPEL_DU_JUGE, APPEL_DU_JUGE +
+        '    if _vente is not None and not _vente["dividende"] and _vente["motif"] in ("TP", "SL", "TP_GAP", "SL_GAP", "HORIZON"):\n'
+        '        _pe = serie[j]["open"]; _ta, _sa = mod_positions.seuils_de_vente(_pe, tp, sl)\n'
+        '        _b = next(filter(lambda x: mod_positions.tester_seance(x, _ta, _sa), serie[j:j + 1 + h]), None)\n'
+        '        if _b is not None:\n'
+        '            _r = mod_positions.tester_seance(_b, _ta, _sa)\n'
+        '            _vente = dict(_vente, pe=_pe, px=_r[0], motif=_r[1], date_sortie=_b["date"])\n')],
 }
 
 # Le code joué DANS la copie, en sous-processus (modules de la copie, jamais ceux du dépôt). Il imprime un

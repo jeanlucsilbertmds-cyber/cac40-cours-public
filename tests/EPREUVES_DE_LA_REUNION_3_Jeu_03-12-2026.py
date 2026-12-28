@@ -390,8 +390,10 @@ SABOTAGES = (
      "    return None, refus, False\n", "U2"),
     ("SU3_grille_souple", "MODULE_JUGEMENT.py", "        ops = operations_au_gain_juge(ops, exiger=True)\n",
      "        ops = operations_au_gain_juge(ops, exiger=False)\n", "U3"),
-    ("SU4_porte_passe_les_brutes", "JUGER_UNE_FICHE.py", "        entrees[\"ops\"] = ops\n        if ops:\n",
-     "        if ops:\n", "U4"),
+    ("SU4_porte_passe_les_brutes", "JUGER_UNE_FICHE.py", 
+     # cible recalée le 28-12-2026 : le « if ops » s'est éloigné ; l'affectation visée est celle qui suit la conversion
+     "        # mode souple de la grille portait la charge du chemin réel\n        entrees[\"ops\"] = ops\n",
+     "        # mode souple de la grille portait la charge du chemin réel\n", "U4"),
     ("SU5_racine_du_seul_dossier", "TENIR_LE_REGISTRE_DES_ESSAIS.py",
      "        code2, arbre = git(\"mktree\", entree=\"\".join(l + \"\\n\" for l in racine_du_sommet + [",
      "        code2, arbre = git(\"mktree\", entree=\"\".join(l + \"\\n\" for l in [", "U5"),

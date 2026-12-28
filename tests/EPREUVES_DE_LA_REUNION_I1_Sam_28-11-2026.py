@@ -50,8 +50,8 @@ SABOTAGES = {
                             '            "resultat_latent_non_terminees_eur": 0.0,')],
     "S6_resumer_motif_seul": [("JUGE_DES_STRATEGIES.py", "    ouvertes = [o for o in ops if _non_terminee(o)]\n",
                                "    ouvertes = [o for o in ops if o[\"motif\"] == MOTIF_FIN_DES_DONNEES]\n")],
-    "S7_porte_jette_la_mise_a_part": [("JUGER_UNE_FICHE.py", "            jeu, _non_terminees = _operations_jugees(jeu)\n",
-                                       "            _jeu_t, _non_terminees = _operations_jugees(jeu)\n")],
+    "S7_porte_jette_la_mise_a_part": [("JUGER_UNE_FICHE.py", "        jeu, _non_terminees = _operations_jugees(jeu)\n",
+                                       "        _jeu_t, _non_terminees = _operations_jugees(jeu)\n")],
     "S9_affichage_sans_A1103": [("MODULE_JUGEMENT.py",
                                  'AFFICHAGE_EN_CAS_2 = ("gain_bat_zero", "observations_independantes")',
                                  'AFFICHAGE_EN_CAS_2 = ("gain_bat_zero",)')],
@@ -65,8 +65,8 @@ SABOTAGES = {
                                   '            "operations_exclues_sans_type": 0 if exclues is not None else None,')],
     "S13_sans_achat_admis": [("MODULE_CONTROLE_2_DU_HASARD.py", '    if rendu.get("operations_sans_achat_tirable"):',
                               "    if False:")],
-    "S14_k_du_registre": [("JUGER_UNE_FICHE.py", "        k = k_r if k_r is not None else \"INCONNU\"",
-                           "        k = k_r if k_r is not None else (bilan[\"k\"] or {}).get(\"valeur\", \"INCONNU\")")],
+    "S14_k_du_registre": [("JUGER_UNE_FICHE.py", "    k = k_r if k_r is not None else \"INCONNU\"",
+                           "    k = k_r if k_r is not None else (bilan[\"k\"] or {}).get(\"valeur\", \"INCONNU\")")],
     "S15_series_entete_non_confrontee": [("COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE.py",
                                           "        if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
                                           "        if False:")],   # indentation recalée (A-1294 : `_lire_les_lignes`)
@@ -277,7 +277,15 @@ def cas(racine):
            len(j2["ops"]) == 4 and a["n"] == 2
            and len(jeu["ops"]) == 4 and j2["autre"] == 1, (len(j2["ops"]), a["n"]))
         src = open(os.path.join(prog, "JUGER_UNE_FICHE.py"), encoding="utf-8").read()
-        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "juger_une_fiche"][0]
+        # (28-12-2026) ces gestes vivent depuis le 03-12-2026 dans `_apres_le_regard`, que la porte d'une fiche ET celle d'un
+        # envoi appellent chacune une fois ; aucune des deux n'a de second jeu, hasard ou mesure à elle (vérifié ici)
+        toutes = {n.name: n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)}
+        f = toutes["_apres_le_regard"]
+        gestes = ("_operations_jugees", "mesurer", "_hasard_ou_sa_raison", "J.point_mort_des_operations")
+        ailleurs = [(nom, ast.unparse(n.func)) for nom, g in toutes.items() if g is not f for n in ast.walk(g)
+                    if isinstance(n, ast.Call) and ast.unparse(n.func) in gestes]
+        portes = [sum(isinstance(n, ast.Call) and ast.unparse(n.func) == "_apres_le_regard" for n in ast.walk(toutes[p]))
+                  for p in ("_juger_une_fiche_dans_la_fenetre", "_juger_un_envoi_dans_la_fenetre")]
         affect = [n for n in ast.walk(f) if isinstance(n, ast.Assign) and isinstance(n.value, ast.Call)
                   and ast.unparse(n.value.func) == "_operations_jugees"]
         lien = (len(affect) == 1 and isinstance(affect[0].targets[0], ast.Tuple)
@@ -287,9 +295,10 @@ def cas(racine):
         for n in ast.walk(f):
             if isinstance(n, ast.Call):
                 appels.setdefault(ast.unparse(n.func), []).append(n.lineno)
-        apres = [min(appels.get(x, [0])) for x in ("mesurer", "_hasard", "J.point_mort_des_operations")]
+        apres = [min(appels.get(x, [0])) for x in ("mesurer", "_hasard_ou_sa_raison", "J.point_mort_des_operations")]
         ok("R6b porte : le jeu MIS À PART remplace le jeu (jeu = …) avant le Kelly, le hasard et le point mort",
-           lien and all(ligne < x for x in apres), (lien, ligne, apres))
+           lien and all(ligne < x for x in apres) and not ailleurs and portes == [1, 1],
+           (lien, ligne, apres, ailleurs, portes))
     essai("R6", r6)
 
     def r7():
@@ -346,7 +355,8 @@ def cas(racine):
 
     def r11():
         src = open(os.path.join(prog, "JUGER_UNE_FICHE.py"), encoding="utf-8").read()
-        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "juger_une_fiche"][0]
+        # (28-12-2026) k se compte dans `_apres_le_regard`, commune aux deux portes (R6b vérifie qu'elles l'appellent)
+        f = [n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef) and n.name == "_apres_le_regard"][0]
         k_affecte = [ast.unparse(n.value) for n in ast.walk(f) if isinstance(n, ast.Assign)
                      and any(ast.unparse(t) == "k" for t in n.targets)]
         appelle = any(isinstance(n, ast.Call) and ast.unparse(n.func) == "KR.k_du_juge" for n in ast.walk(f))

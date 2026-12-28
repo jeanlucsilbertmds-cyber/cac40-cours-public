@@ -343,6 +343,9 @@ from COMMUN import lire_horizon_ou_aucune, HORIZON_AUCUNE
 # `seuil_de_la_fiche_ou_aucun` ; `seuil_de_la_fiche` (donc le soir et le juge à 8 critères) le refuse toujours
 from COMMUN import STOP_AUCUN, est_le_mot_du_stop_aucun
 from COMMUN import MOT_DU_STOP_AUCUN, MOT_DE_L_HORIZON_AUCUNE   # leur mot, dans l'empreinte des réglages
+from COMMUN import OBJECTIF_AUCUN, MOT_DE_L_OBJECTIF_AUCUN, est_le_mot_de_l_objectif_aucun   # « sans objectif » (A-1666, 27-12-2026)
+from COMMUN import ne_vendrait_jamais, MOTIF_NE_VENDRAIT_JAMAIS
+from COMMUN import lire_achat_a_prix_fixe, AchatAPrixFixe, MOTIF_PRIX_FIXE_AVEC_SEUIL, MOTIF_PRIX_FIXE_SANS_HASARD   # l'achat à prix fixé (A-1666, 27-12-2026)
 from COMMUN import lire_vente_sur_signal, VenteSurSignal   # « clôture > MM5 » à la place de l'objectif (A-645, 25-12-2026)
 from COMMUN import MOTIF_FIN_DES_DONNEES   # positions encore ouvertes à la fin des données (décision du 12-11-2026, 09h18)
 from COMMUN import lire_csv   # le réglage du soir (`soir_accepte_aucune`, 12-11-2026)
@@ -883,7 +886,8 @@ class VueDuMarche:
     ③ ENTRÉE — `cours` : les séries par valeur · `univers` : les valeurs jouées par la fiche · `lecture` : le second
       rendu de `lire_par_le_lecteur` (« passages »), ou None.
     ④ CONDITIONS D'ENTRÉE — Chaque série est triée par date (AAAA-MM-JJ), comme `jouer` les reçoit.
-    ⑤ SORTIE — L'objet ; `pour(valeur)` rend un `MarcheVuParUneValeur`.
+    ⑤ SORTIE — L'objet ; `pour(valeur)` rend un `MarcheVuParUneValeur` ; `avis_connus` porte les avis des banques, posés
+      par `jouer` pour une fiche qui demande `DONNEE_DES_AVIS`, sinon None.
       [rend: 0]
     ⑥ TRAITEMENT — Garder les séries sans les copier, leurs dates à part pour chercher vite, et les passages dans
       l'indice.
@@ -935,6 +939,7 @@ class VueDuMarche:
             self._debut[v] = debuts
         self._passages = None if lecture is None else lecture["passages"]
         self._faits = {}
+        self.avis_connus = None
 
     def membres(self, jour, seances):
         """Rend, pour chaque valeur de l'indice ce jour-là, ses `seances` dernières séances, jour compris, jamais après.
@@ -1001,12 +1006,23 @@ class MarcheVuParUneValeur:
     ⑤ SORTIE — L'objet.
       [rend: 0]
     ⑥ TRAITEMENT — `membres(jour, seances)` : celle de la vue · `une_fois(cle, calcul)` : un résultat commun à toutes
-      les valeurs, calculé une fois par vue.
+      les valeurs, calculé une fois par vue · LES AVIS DES BANQUES, pour une fiche qui les demande (A-1647, 24-12-2026),
+      au fil des soirs : `for i in marche.soirs():` parcourt les séances de la série dans l'ordre, une seule fois ;
+      `marche.avis(depuis)` rend les avis sur cette valeur connus CE SOIR-LÀ ; `marche.signaler(...)` signale CE
+      SOIR-LÀ ; la fonction de signal rend `marche.signaux`.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le classement d'un jour est le même pour toutes les valeurs : le refaire pour chacune multiplierait le
       calcul par le nombre de valeurs.
-    ⑨ CE QUI CLOCHE — `une_fois` fait confiance à la clé : elle doit porter tout ce dont le calcul dépend (jour et
-      réglages).
+      LES AVIS NE PRENNENT PAS DE DATE. Un signal qui choisirait la date lue pourrait demander celle de demain, et rien ne
+      le dirait. Ici le juge tient l'horloge : au soir k, on ne lit que ce qui est connu au soir k, et on ne signale que
+      le soir k ; `SignalNomme` refuse une sortie qui n'est pas la suite des soirs signalés, notée à part. C'est un garde contre
+      l'erreur de bonne foi ; la preuve qu'un signal ne lit pas l'avenir reste la coupe de l'épreuve d'arrivée. Exemple réel : Credit
+      Suisse relève Sanofi le vendredi 06-01-2006, sans heure ; l'avis est connu le lundi 9 au soir, l'achat est au 10.
+    ⑨ CE QUI CLOCHE — ① `une_fois` fait confiance à la clé : elle doit porter tout ce dont le calcul dépend (jour et
+      réglages). ② Ce que l'horloge garde, ce sont les AVIS : la série de cours est toujours passée entière au signal, et
+      l'épreuve d'arrivée des signaux reste seule à voir qu'il lit un cours de demain. ③ Un module peut encore contourner
+      l'horloge exprès : par les attributs cachés, ou en rangeant un avis dans `une_fois`, commun à toutes les valeurs. La
+      coupe est faite pour le voir.
     ⑩ EFFET — `une_fois` garde le résultat dans la vue, le temps d'une fiche.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
@@ -1030,6 +1046,123 @@ class MarcheVuParUneValeur:
           [sort: non]
         """
         self._vue, self.valeur = vue, valeur
+        self._dates, self._soir, self._journal, self.signaux = None, None, None, []
+
+    def ouvrir(self, serie):
+        """Remet l'horloge avant la première séance de la série que le signal va recevoir.
+
+        ① RÔLE — donner à l'horloge les séances mêmes que le signal reçoit.
+        ② CONTEXTE D'APPEL — `SignalNomme.__call__`, avant chaque appel de la fonction de signal.
+        ③ ENTRÉE — `self` · `serie` : les séances passées au signal.
+        ④ CONDITIONS D'ENTRÉE — séances triées.
+        ⑤ SORTIE — UNE valeur : le journal du juge, {"avis_lus" : faux, "rangs" : []}, rempli par `avis` et `signaler`.
+          [rend: 1]
+        ⑥ TRAITEMENT — garder les dates ; vider les signaux ; ouvrir un journal neuf.
+        ⑦ UNITÉ — séances.
+        ⑧ POURQUOI — c'est le juge qui donne les séances, jamais le module : il pourrait en ajouter une à venir. S'il rouvre
+          l'horloge, le journal change, et `SignalNomme` refuse.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — remet l'objet à neuf.
+        ⑪ TERMINAISON — rend la main.
+          [sort: non]
+        """
+        self._dates, self._soir, self.signaux = [b["date"] for b in serie], None, []
+        self._journal = {"avis_lus": False, "rangs": []}
+        return self._journal
+
+    def soirs(self):
+        """Parcourt les séances de la série dans l'ordre, une seule fois, et tient l'horloge des avis.
+
+        ① RÔLE — faire décider le signal soir après soir.
+        ② CONTEXTE D'APPEL — une fonction de signal qui lit les avis.
+        ③ ENTRÉE — `self`.
+        ④ CONDITIONS D'ENTRÉE — la série est ouverte (`ouvrir`) et n'a pas encore été parcourue.
+        ⑤ SORTIE — un générateur : le rang de chaque séance.
+          [rend: générateur]
+        ⑥ TRAITEMENT — poser le soir, rendre son rang ; à la fin, fermer l'horloge.
+        ⑦ UNITÉ — rangs dans la série.
+        ⑧ POURQUOI — un second parcours connaîtrait les avis vus au premier.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — avance l'horloge.
+        ⑪ TERMINAISON — rend la main ; lève ValueError hors des conditions.
+          [sort: non]
+        """
+        if self._dates is None or self._soir is not None:
+            raise ValueError("marche.soirs : les séances se parcourent une seule fois, dans un signal appelé par le juge")
+        for k in range(len(self._dates)):
+            self._soir = k
+            yield k
+        self._soir = len(self._dates)
+
+    def _jour_du_soir(self, geste):
+        """Rend la date du soir où en est l'horloge, ou refuse.
+
+        ① RÔLE — la seule lecture de l'horloge.
+        ② CONTEXTE D'APPEL — `avis`, `signaler`.
+        ③ ENTRÉE — `self` · `geste` : le nom de l'appelant.
+        ④ CONDITIONS D'ENTRÉE — on est dans une boucle `soirs`.
+        ⑤ SORTIE — UNE valeur : AAAA-MM-JJ.
+          [rend: 1]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — avant la première séance ou après la dernière, il n'y a pas de soir où décider.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — aucun.
+        ⑪ TERMINAISON — rend la main, ou lève ValueError.
+          [sort: non]
+        """
+        if self._dates is None or self._soir is None or self._soir >= len(self._dates):
+            raise ValueError("marche.%s : hors de la boucle « for i in marche.soirs() », aucun soir n'est décidé" % geste)
+        return self._dates[self._soir]
+
+    def avis(self, depuis):
+        """Rend les avis des banques sur cette valeur, devenus connus entre `depuis` et le soir où en est l'horloge.
+
+        ① RÔLE — la seule lecture des avis par un signal.
+        ② CONTEXTE D'APPEL — une fonction de signal, dans sa boucle `soirs`.
+        ③ ENTRÉE — `self` · `depuis` : AAAA-MM-JJ, la première séance de connaissance voulue ; « » pour tout le passé.
+        ④ CONDITIONS D'ENTRÉE — la fiche demande `DONNEE_DES_AVIS`.
+        ⑤ SORTIE — UNE valeur : la liste des avis (des copies, aux colonnes du contrat AVIS_DES_BANQUES), rangés par
+          `seance_connue`. Vide si aucun. Exemple : SANOFI, soir du 09-01-2006, depuis le 09-01-2006 → un avis de Credit
+          Suisse publié le 06-01-2006.
+          [rend: 1]
+        ⑥ TRAITEMENT — deux recherches par dichotomie sur `seance_connue`.
+        ⑦ UNITÉ — séances.
+        ⑧ POURQUOI — `depuis` peut être n'importe quel jour : la fin, elle, est toujours le soir de l'horloge.
+        ⑨ CE QUI CLOCHE — une liste vide ne dit pas qu'aucune banque n'a parlé, mais qu'aucun avis n'a été trouvé.
+        ⑩ EFFET — note que le signal a lu des avis : `SignalNomme` contrôle alors ses signaux.
+        ⑪ TERMINAISON — rend la main, ou lève ValueError.
+          [sort: non]
+        """
+        import bisect
+        if self._vue.avis_connus is None:
+            raise ValueError("marche.avis : la fiche ne demande pas « %s » (case donnees_demandees)" % DONNEE_DES_AVIS)
+        soir = self._jour_du_soir("avis")
+        self._journal["avis_lus"] = True
+        dates, lignes = self._vue.avis_connus.get(self.valeur, ([], []))
+        return [dict(r) for r in lignes[bisect.bisect_left(dates, depuis):bisect.bisect_right(dates, soir)]]
+
+    def signaler(self, **details):
+        """Signale un achat au soir où en est l'horloge.
+
+        ① RÔLE — la seule façon de signaler pour un signal qui lit les avis.
+        ② CONTEXTE D'APPEL — une fonction de signal, dans sa boucle `soirs`.
+        ③ ENTRÉE — `self` · `details` : ce que le signal veut dire de sa décision, facultatif.
+        ④ CONDITIONS D'ENTRÉE — un seul signal par soir : `forme_du_signal` refuse un doublon.
+        ⑤ SORTIE — aucune valeur ; `signaux` reçoit {"i": rang du soir, …}.
+          [rend: rien]
+        ⑥ TRAITEMENT — —
+        ⑦ UNITÉ — rang dans la série.
+        ⑧ POURQUOI — on ne choisit pas le soir. Le rang est noté deux fois : dans `signaux`, que le module tient et peut changer,
+          et dans le journal du juge, auquel la sortie est comparée.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — complète `signaux` et le journal.
+        ⑪ TERMINAISON — rend la main, ou lève ValueError.
+          [sort: non]
+        """
+        self._jour_du_soir("signaler")
+        self._journal["rangs"].append(self._soir)
+        self.signaux.append(dict(details, i=self._soir))
 
     def membres(self, jour, seances):
         """Rend les séances des membres de l'indice jusqu'à `jour` : `VueDuMarche.membres`.
@@ -1084,7 +1217,8 @@ class SignalNomme:
       Appelé par `jouer`, une fois par morceau de série de chaque valeur de l'univers.
     ③ ENTRÉE — `fonction` : la fonction de signal · `reglages` : un dictionnaire d'arguments nommés, vide si aucun ·
       `declaration` : le texte qui dit d'où vient le signal, affiché par le juge · `module` : le module chargé, ou None ·
-      `chemin` : le chemin du module tel que la fiche l'écrit, relatif à la racine, ou None.
+      `chemin` : le chemin du module tel que la fiche l'écrit, relatif à la racine, ou None · `racine` : la racine du
+      dépôt d'où vient le signal, ou None ; `jouer` y lit les avis des banques d'une fiche qui les demande.
     ④ CONDITIONS D'ENTRÉE — `fonction` est appelable ; `reglages` est un dictionnaire.
     ⑤ SORTIE — L'appel rend UNE valeur : ce que rend la fonction nommée, la liste des {"i": rang} des séances
       signalées.
@@ -1102,18 +1236,18 @@ class SignalNomme:
       [sort: non]
     """
 
-    def __init__(self, fonction, reglages, declaration, module=None, chemin=None):
+    def __init__(self, fonction, reglages, declaration, module=None, chemin=None, racine=None):
         """Range la fonction, ses réglages et leur provenance.
 
         ① RÔLE — Construire le signal, en refusant ce qui ne pourrait pas jouer.
         ② CONTEXTE D'APPEL — `signal_de_la_fiche` ; les épreuves qui fabriquent un signal.
-        ③ ENTRÉE — `self` : l'objet construit · `fonction`, `reglages`, `declaration`, `module`, `chemin` : voir ③ de la
-          classe.
+        ③ ENTRÉE — `self` : l'objet construit · `fonction`, `reglages`, `declaration`, `module`, `chemin`, `racine` : voir ③ de
+          la classe.
         ④ CONDITIONS D'ENTRÉE — `fonction` appelable ; `reglages` dictionnaire.
         ⑤ SORTIE — Aucune valeur (constructeur).
           [rend: rien]
         ⑥ TRAITEMENT — ① refuser une fonction non appelable ou des réglages qui ne sont pas un dictionnaire ·
-          ② ranger les cinq attributs, les réglages copiés.
+          ② ranger les six attributs, les réglages copiés.
         ⑦ UNITÉ — —
         ⑧ POURQUOI — Les réglages sont copiés : la fiche qui les a fournis peut changer ensuite sans changer le signal.
         ⑨ CE QUI CLOCHE — —
@@ -1126,7 +1260,7 @@ class SignalNomme:
         if not isinstance(reglages, dict):
             raise TypeError("SignalNomme : les reglages doivent etre un dictionnaire (%r)" % (reglages,))
         self.fonction, self.reglages, self.declaration, self.module = fonction, dict(reglages), declaration, module
-        self.chemin = chemin
+        self.chemin, self.racine = chemin, racine
 
     def __call__(self, serie, marche=None):
         """Rend les séances d'achat de la série, après avoir contrôlé la FORME de la sortie.
@@ -1141,8 +1275,9 @@ class SignalNomme:
         ④ CONDITIONS D'ENTRÉE — Celles de la fonction nommée.
         ⑤ SORTIE — UNE valeur : la liste des {"i": rang} rendue par la fonction nommée, inchangée.
           [rend: 1]
-        ⑥ TRAITEMENT — ① appeler la fonction (`_appeler`) · ② refuser une sortie mal formée (`forme_du_signal`) ·
-          ③ rendre la sortie.
+        ⑥ TRAITEMENT — ⓪ avec un marché, remettre son horloge sur cette série (`ouvrir`) · ① appeler la fonction
+          (`_appeler`) · ② refuser une sortie mal formée (`forme_du_signal`), et, si le signal a lu des avis, une sortie
+          qui n'est pas la suite des soirs signalés, d'après le journal du juge et non `marche.signaux` · ③ rendre la sortie.
         ⑦ UNITÉ — Rangs dans `serie`.
         ⑧ POURQUOI — `jouer` prend `s[i]` sans rien vérifier : un rang négatif achète à une autre date, en silence
           (audit du code, D2). Le contrôle de la forme vit ICI parce que tout signal joué passe par cet objet (A-542) :
@@ -1161,8 +1296,13 @@ class SignalNomme:
           pas revenir : du code de module, non borné.
           [sort: non]
         """
+        if marche is not None:
+            journal = marche.ouvrir(serie)
         resultat = self._appeler(serie, marche)
         motif = forme_du_signal(resultat, len(serie))
+        if not motif and marche is not None and (marche._journal is not journal or (
+                journal["avis_lus"] and [x["i"] for x in resultat] != journal["rangs"])):
+            motif = "il lit des avis de banques et rend des séances qu'il n'a pas signalées le soir même (marche.signaler)"
         if motif:
             raise SignalRefuse("NON JUGEABLE — la sortie du signal %s est mal formée : %s" % (self.declaration, motif))
         return resultat
@@ -1407,7 +1547,7 @@ def signal_de_la_fiche(base, fiche):
     except TypeError as e:
         raise ValueError("fiche %s : signal refusé — les réglages %s ne s'appliquent pas à %s : %s"
                          % (ident, texte or "{}", fonction, e))
-    return SignalNomme(fn, reglages, "%s · %s · réglages %s" % (module, fonction, texte or "aucun"), mod, module)
+    return SignalNomme(fn, reglages, "%s · %s · réglages %s" % (module, fonction, texte or "aucun"), mod, module, racine)
 
 
 class SignalRefuse(ValueError):
@@ -1474,15 +1614,78 @@ def forme_du_signal(resultat, longueur):
 
 
 # LES DEUX CASES DE LA FICHE QUE LE JUGE SAIT JOUER (points 5 et 9 du plan du juge, 31-10-2026) — listes FERMÉES.
-# Le moment d'achat : le juge n'achète qu'à l'ouverture de la séance qui suit le signal (`jouer_une_entree`). La clé est
+# Le moment d'achat : l'ouverture de la séance qui suit le signal (`jouer_une_entree`) ; ou, depuis le 27-12-2026 (A-1666), « prix
+# fixé 5 % sous la clôture », qui porte un nombre et se lit donc par `COMMUN.lire_achat_a_prix_fixe` (`moment_d_achat`). La clé est
 # la case écrite en majuscules, sans espace ni souligné ; « DÉFAUT » est le mot que la fiche écrit pour le
 # comportement habituel (synthèse du chemin d'une stratégie : « une case vide est refusée »).
 ENTREES_JOUABLES = {"OPENJ+1": "ouverture du lendemain", "DÉFAUT": "ouverture du lendemain"}
 # Les données fournies au programme de signal : la série des cours de LA valeur (`jouer` lui passe `cours[valeur]`) ; et,
 # depuis le 22-12-2026 (C-35), les cours de toutes les valeurs de l'indice, lus par une `VueDuMarche` qui s'arrête au
-# jour demandé. Chaque donnée ajoutée (indice, dates de résultats, consensus) sera un lot à part.
+# jour demandé ; et, depuis le 24-12-2026 (A-1647), les avis des banques, chacun connu à sa vraie séance, lus par la même
+# vue. « Avis des banques » n'est PAS le consensus : c'est l'avis daté d'UNE banque, jamais une moyenne d'analystes (R-207).
+# Chaque donnée ajoutée (indice, dates de résultats, consensus) sera un lot à part.
 DONNEE_DES_AUTRES = "cours de toutes les valeurs"
-DONNEES_FOURNIES = ("cours", DONNEE_DES_AUTRES)
+DONNEE_DES_AVIS = "avis des banques"
+DONNEES_FOURNIES = ("cours", DONNEE_DES_AUTRES, DONNEE_DES_AVIS)
+
+# Les avis déjà lus, par (racine, dernière séance, état du fichier) : la moulinette joue des milliers de versions.
+_AVIS_LUS = {}
+
+
+def avis_pour_le_signal(racine, jusqu_a, mnemo):
+    """Rend les avis des banques connus à une séance, rangés sous les clés de valeurs du juge.
+
+    ① RÔLE — Le seul passage entre la table des avis et un signal.
+    ② CONTEXTE D'APPEL — `jouer`, pour une fiche qui demande `DONNEE_DES_AVIS` ; les épreuves.
+    ③ ENTRÉE — `racine` : celle du signal (`SignalNomme.racine`) · `jusqu_a` : la dernière séance des cours joués ·
+      `mnemo` : la table des mnémoniques du juge.
+    ④ CONDITIONS D'ENTRÉE — Celles de `LIRE_LES_AVIS_DES_BANQUES.lire_les_avis` ; `racine` connue.
+    ⑤ SORTIE — UNE valeur : {clé de valeur : (liste des `seance_connue`, liste des avis dans le même ordre)}.
+      [rend: 1]
+    ⑥ TRAITEMENT — lire par le lecteur unique, borné à `jusqu_a` ; traduire chaque mnémonique comme `valeurs_jouees`.
+    ⑦ UNITÉ — Des séances.
+    ⑧ POURQUOI — La borne est la fin des cours reçus : des cours coupés (années de réglage) coupent aussi les avis. La borne
+      fine, soir par soir, est tenue par `MarcheVuParUneValeur.avis`. L'import est ici : une stratégie qui ne demande pas
+      d'avis ne charge rien.
+    ⑨ CE QUI CLOCHE — La table s'arrête à son dernier relevé (octobre 2026) : des cours plus récents trouvent un silence.
+    ⑩ EFFET — Lit la table, le carnet et le calendrier ; garde le résultat en mémoire.
+    ⑪ TERMINAISON — Rend la main, ou lève ValueError, OSError ou le refus du carnet.
+      [sort: non]
+    """
+    import LIRE_LES_AVIS_DES_BANQUES as AVIS
+    if racine is None:
+        raise ValueError("avis des banques : le signal ne dit pas de quel dépôt il vient (SignalNomme sans racine)")
+    etat = os.stat(os.path.join(racine, AVIS.TABLE))
+    cle = (os.path.realpath(racine), jusqu_a, etat.st_mtime_ns, etat.st_size)
+    if cle not in _AVIS_LUS:
+        par_mnemo = AVIS.lire_les_avis(racine, jusqu_a)
+        _AVIS_LUS[cle] = {m: par_mnemo[m] for m in sorted(par_mnemo)}
+    par_valeur = {}
+    for m, avis in _AVIS_LUS[cle].items():
+        par_valeur.setdefault(mnemo.get(m, cle_valeur(m)), []).extend(avis)
+    for avis in par_valeur.values():
+        avis.sort(key=lambda r: r["seance_connue"])
+    return {v: ([r["seance_connue"] for r in avis], avis) for v, avis in par_valeur.items()}
+
+
+def demande_les_avis(fiche):
+    """Dit si une fiche demande les avis des banques.
+
+    ① RÔLE — La seule lecture de cette question.
+    ② CONTEXTE D'APPEL — `manques_du_jeu` et `jouer`.
+    ③ ENTRÉE — `fiche` : un dictionnaire de champs.
+    ④ CONDITIONS D'ENTRÉE — Aucune : case absente ou vide → faux.
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — `DONNEE_DES_AVIS` est dans `donnees_du_texte` de la case `donnees_demandees`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Deux lecteurs, une règle (R-708).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return DONNEE_DES_AVIS in donnees_du_texte(fiche.get("donnees_demandees") or "")
 
 
 def demande_les_autres(fiche):
@@ -1508,7 +1711,8 @@ def demande_les_autres(fiche):
 def manques_du_jeu(fiche):
     """Dit pourquoi une fiche n'est pas jouable par le juge : moment d'achat ou données hors de ses listes fermées.
 
-    ① RÔLE — La seule écriture des deux règles « le juge n'achète qu'à l'ouverture du lendemain » et « le signal ne
+    ① RÔLE — La seule écriture des deux règles « le juge n'achète qu'à l'ouverture du lendemain, ou à un prix fixé pour le
+      lendemain (A-1666, sans objectif ni stop) » et « le signal ne
       reçoit que les données de `DONNEES_FOURNIES` ». `porte_0` en tire ses refus ; `jouer` refuse sur la même liste.
     ② CONTEXTE D'APPEL — `porte_0`, une fois par fiche ; `jouer`, à son entrée.
     ③ ENTRÉE — `fiche` : un dictionnaire de champs portant `entree` et `donnees_demandees`.
@@ -1520,8 +1724,10 @@ def manques_du_jeu(fiche):
       nom (A-923).
       [rend: 1]
     ⑥ TRAITEMENT — ① `entree` vide ou « — » → manque ; sinon, écrite en majuscules sans espace ni souligné, elle doit
-      être une clé de `ENTREES_JOUABLES`, sinon NON JUGEABLE · ② `donnees_demandees` vide → manque ; sinon chaque
-      donnée (séparée par « , », « ; » ou « + ») doit être dans `DONNEES_FOURNIES`, sinon NON JUGEABLE, donnée absente.
+      être une clé de `ENTREES_JOUABLES`, ou un achat à prix fixé (`COMMUN.lire_achat_a_prix_fixe`), sinon NON JUGEABLE ; à prix fixé, un objectif
+      chiffré ou un stop : NON JUGEABLE, le jour d'achat est ambigu · ② `donnees_demandees` vide → manque ; sinon chaque
+      donnée (séparée par « , », « ; » ou « + ») doit être dans `DONNEES_FOURNIES`, sinon NON JUGEABLE, donnée absente ;
+      les avis des banques se demandent avec les cours de toutes les valeurs.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le juge achetait TOUJOURS à l'ouverture du lendemain sans lire la case : 28 fiches du registre
       portent « CLOSE » et 1 « INTRADAY », elles auraient été jouées à l'ouverture sans un mot (audit du code, B4).
@@ -1541,9 +1747,14 @@ def manques_du_jeu(fiche):
     entree = (fiche.get("entree") or "").strip()
     if entree.lower() in VIDE:
         manq.append("entree (aucun moment d'achat déclaré — écrire DÉFAUT pour l'ouverture du lendemain)")
+    elif lire_achat_a_prix_fixe(entree) is not None:
+        if not (est_le_mot_du_stop_aucun(fiche.get("sl")) and (est_le_mot_de_l_objectif_aucun(fiche.get("tp"))
+                                                               or lire_vente_sur_signal(fiche.get("tp")) is not None)):
+            manq.append("NON JUGEABLE — entree lu %r : %s" % (entree, MOTIF_PRIX_FIXE_AVEC_SEUIL))
     elif cle_d_entree(entree) not in ENTREES_JOUABLES:
         manq.append("NON JUGEABLE — moment d'achat non jouable : entree lu %r ; le juge n'achète qu'à l'ouverture du "
-                    "lendemain (OPEN_J+1, Open J+1, DÉFAUT)" % entree)
+                    "lendemain (OPEN_J+1, Open J+1, DÉFAUT)" % entree + (
+                        " ; ou à un prix fixé, écrit « prix fixé 5 % sous la clôture »" if "sous" in entree.lower() else ""))
     donnees = (fiche.get("donnees_demandees") or "").strip()
     if donnees.lower() in VIDE:
         manq.append("donnees_demandees (aucune donnée déclarée — écrire « cours »)")
@@ -1552,6 +1763,10 @@ def manques_du_jeu(fiche):
         if absentes:
             manq.append("NON JUGEABLE — donnée absente : %s ; le juge ne fournit au signal que : %s "
                         "(donnees_demandees lu %r)" % (", ".join(absentes), ", ".join(DONNEES_FOURNIES), donnees))
+        if demande_les_avis(fiche) and not demande_les_autres(fiche):
+            # les avis arrivent par la vue du marché, que seule la demande des autres cours fait construire
+            manq.append("donnees_demandees : « %s » se demande avec « %s » (donnees_demandees lu %r)"
+                        % (DONNEE_DES_AVIS, DONNEE_DES_AUTRES, donnees))
     return manq
 
 
@@ -2895,7 +3110,7 @@ def seuil_de_la_fiche(fiche, champ):
 
 
 def seuil_de_la_fiche_ou_aucun(fiche, champ):
-    """Lit `tp` ou `sl` comme `seuil_de_la_fiche`, en acceptant de plus « sans stop » pour `sl` et une vente sur signal pour `tp`.
+    """Lit `tp` ou `sl` comme `seuil_de_la_fiche`, en acceptant de plus « sans stop » pour `sl`, « sans objectif » et une vente sur signal pour `tp`.
 
     ① RÔLE — LA lecture d'un seuil pour les lecteurs du juge qui ACCEPTENT une version sans stop : la porte 0, la
       lecture du jeu et `jouer` (la moulinette joue ses versions par `jouer`).
@@ -2906,10 +3121,10 @@ def seuil_de_la_fiche_ou_aucun(fiche, champ):
     ④ CONDITIONS D'ENTRÉE — Celles de `seuil_de_la_fiche`.
     ⑤ SORTIE — UNE valeur : `COMMUN.STOP_AUCUN` si `champ` vaut « sl » et que la case porte le mot « sans stop »
       (`COMMUN.est_le_mot_du_stop_aucun`) ; une `COMMUN.VenteSurSignal` si `champ` vaut « tp » et que la case la nomme
-      (« clôture > MM5 », A-645) ; sinon ce que rend `seuil_de_la_fiche`. Exemples : C5E10-QA-V1, `sl`
+      (« clôture > MM5 », A-645) ; `COMMUN.OBJECTIF_AUCUN` si elle porte « sans objectif » (A-1666) ; sinon ce que rend `seuil_de_la_fiche`. Exemples : C5E10-QA-V1, `sl`
       « -2.5% » → 0,025 ; une version de la moulinette, `sl` « sans stop » → STOP_AUCUN ; `tp` « sans stop » → refus.
       [rend: 1]
-    ⑥ TRAITEMENT — ① « sl » et le mot : rendre la sentinelle · ② « tp » et une vente sur signal : la rendre · ③ sinon
+    ⑥ TRAITEMENT — ① « sl » et le mot : rendre la sentinelle · ② « tp » et le mot : sa sentinelle ; « tp » et une vente sur signal : la rendre · ③ sinon
       déléguer à `seuil_de_la_fiche`.
     ⑦ UNITÉ — Une FRACTION du prix d'entrée, ou la valeur sans nombre.
     ⑧ POURQUOI — DÉCISION DE JEAN-LUC du 19-10-2026 à 20h22 (A-541) : la moulinette essaie le stop « sans stop ».
@@ -2917,7 +3132,7 @@ def seuil_de_la_fiche_ou_aucun(fiche, champ):
       un lecteur qui accepte le cas l'appelle explicitement. Le programme du soir lit le registre par
       `seuil_de_la_fiche` : il continue de refuser « sans stop » (A-645, garde-fou : aucune fiche VIVANTE ne reçoit
       une sortie que le soir ne sait pas tenir).
-    ⑨ CE QUI CLOCHE — « sans stop » n'existe que pour le stop : un objectif « sans objectif » n'est pas décidé. Une fiche
+    ⑨ CE QUI CLOCHE — Un champ après l'autre : une fiche sans objectif, sans stop et sans durée est refusée par `porte_0`. Une fiche
       ne porte pas à la fois un objectif et une vente sur signal (choix proposé, à valider par Jean-Luc).
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main, ou lève ValueError comme `seuil_de_la_fiche`.
@@ -2925,6 +3140,9 @@ def seuil_de_la_fiche_ou_aucun(fiche, champ):
     """
     if champ == "sl" and est_le_mot_du_stop_aucun(fiche.get("sl")):
         return STOP_AUCUN
+    # « SANS OBJECTIF » (A-1666, décision de Jean-Luc du 27-12-2026 à 19h00) : la règle vend au bout de sa durée.
+    if champ == "tp" and est_le_mot_de_l_objectif_aucun(fiche.get("tp")):
+        return OBJECTIF_AUCUN
     # LA VENTE SUR SIGNAL (A-645, décision de Jean-Luc du 25-12-2026 à 14h19) : « clôture > MM5 » à la place de l'objectif.
     if champ == "tp" and lire_vente_sur_signal(fiche.get("tp")) is not None:
         return lire_vente_sur_signal(fiche.get("tp"))
@@ -3137,6 +3355,10 @@ def porte_0(fiche):
     # (`MODULE_POSITIONS.vendre`) et le programme du soir la traitent.
     if "horizon" not in manq and lire_horizon_ou_aucune(fiche.get("horizon")) is None:
         manq.append("horizon illisible")
+    # SANS OBJECTIF, SANS STOP ET SANS DURÉE, ON NE VENDRAIT JAMAIS (A-1666, 27-12-2026) : refusée ici, avant tout calcul.
+    if not manq and ne_vendrait_jamais(*(seuil_de_la_fiche_ou_aucun(fiche, c) for c in ("tp", "sl")),
+                                       lire_horizon_ou_aucune(fiche.get("horizon"))):
+        manq.append(MOTIF_NE_VENDRAIT_JAMAIS)
     # LA PORTE REND LES BORNES QU'ELLE VIENT DE VALIDER. Sans cela, main()
     # redecoupait le champ a la main alors que la porte venait de le lire
     # proprement — DEUX lectures du meme champ, sous deux formes. A-308 en germe.
@@ -3193,6 +3415,12 @@ MOTIF_SANS_STOP_AU_SOIR = (
 MOTIF_VENTE_SUR_SIGNAL_AU_SOIR = (
     "vente sur signal : le soir ne sait pas suivre une position vendue sur signal (garde-fou d'A-645 ; c'est un réglage du "
     "laboratoire)")
+MOTIF_PRIX_FIXE_AU_SOIR = (
+    "achat à prix fixé : le soir achète à l'ouverture, il ne sait pas tenir un ordre à prix fixé (A-1666 ; c'est un réglage du "
+    "laboratoire)")
+MOTIF_SANS_OBJECTIF_AU_SOIR = (
+    "sans objectif : le soir ne sait pas tenir une position sans objectif (A-1666 ; « sans objectif » est un réglage du "
+    "laboratoire)")
 MOTIF_AUCUNE_AU_SOIR = (
     "horizon « aucune » refusé au soir : réglage « %s » de %s ≠ « accepter » (À DÉCIDER par Jean-Luc : le bloc 4 "
     "suffit-il pour dire que le soir sait lire « aucune », A-644 ?)" % (REGLAGE_HORIZON_AUCUNE_AU_SOIR,
@@ -3242,8 +3470,8 @@ def lecture_du_soir(racine, fiche):
       12-11-2026 : la porte `porte_0` refuse déjà un horizon illisible, et le teneur garde son garde-fou
       `horizons_illisibles`).
       [rend: 3]
-    ⑥ TRAITEMENT — ① stop « sans stop » → refus MOTIF_SANS_STOP_AU_SOIR ; objectif remplacé par une vente sur signal →
-      refus MOTIF_VENTE_SUR_SIGNAL_AU_SOIR (A-645, 25-12-2026) · ② `seuil_de_la_fiche` (strict) pour tp et sl
+    ⑥ TRAITEMENT — ⓪ achat à prix fixé → refus MOTIF_PRIX_FIXE_AU_SOIR (A-1666) · ① stop « sans stop » → refus MOTIF_SANS_STOP_AU_SOIR ; objectif remplacé par une vente sur signal →
+      refus MOTIF_VENTE_SUR_SIGNAL_AU_SOIR (A-645, 25-12-2026) ; « sans objectif » → refus MOTIF_SANS_OBJECTIF_AU_SOIR (A-1666) · ② `seuil_de_la_fiche` (strict) pour tp et sl
       · ③ horizon par `lire_horizon_ou_aucune` : « aucune » → refus MOTIF_AUCUNE_AU_SOIR sauf si `soir_accepte_aucune`.
     ⑦ UNITÉ — Fractions ; séances.
     ⑧ POURQUOI — Défaut D1 du relecteur neuf du 11-11-2026 (23h56) : après l'ajout de « sans stop » au laboratoire,
@@ -3260,10 +3488,14 @@ def lecture_du_soir(racine, fiche):
     ⑪ TERMINAISON — Rend la main, ou lève ValueError avec le motif.
       [sort: non]
     """
+    if lire_achat_a_prix_fixe(fiche.get("entree")) is not None:
+        raise ValueError(MOTIF_PRIX_FIXE_AU_SOIR)
     if est_le_mot_du_stop_aucun(fiche.get("sl")):
         raise ValueError(MOTIF_SANS_STOP_AU_SOIR)
     if lire_vente_sur_signal(fiche.get("tp")) is not None:
         raise ValueError(MOTIF_VENTE_SUR_SIGNAL_AU_SOIR)
+    if est_le_mot_de_l_objectif_aucun(fiche.get("tp")):
+        raise ValueError(MOTIF_SANS_OBJECTIF_AU_SOIR)
     tp, sl = seuil_de_la_fiche(fiche, "tp"), seuil_de_la_fiche(fiche, "sl")
     h = lire_horizon_ou_aucune(fiche.get("horizon", ""))
     if h is HORIZON_AUCUNE and not soir_accepte_aucune(racine):
@@ -3395,6 +3627,47 @@ def cle_d_entree(texte):
       [sort: non]
     """
     return texte.upper().replace(" ", "").replace("_", "")
+
+
+def moment_d_achat(texte):
+    """Rend le moment d'achat qu'une case `entree` nomme, ou None s'il n'est pas jouable.
+
+    ① RÔLE — LA lecture de cette case pour le jeu et l'empreinte ; `manques_du_jeu` lit par les deux mêmes lecteurs (R-708).
+    ② CONTEXTE D'APPEL — `achat_de_la_fiche`, `lecture_de_jeu`.
+    ③ ENTRÉE — `texte` : la case.
+    ④ CONDITIONS D'ENTRÉE — un texte, sans blancs de bord.
+    ⑤ SORTIE — UNE valeur : « ouverture du lendemain », un `COMMUN.AchatAPrixFixe`, ou None (« CLOSE », « INTRADAY »).
+      [rend: 1]
+    ⑥ TRAITEMENT — `COMMUN.lire_achat_a_prix_fixe`, sinon la liste fermée `ENTREES_JOUABLES`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1666 (27-12-2026) : un prix fixé porte un nombre, une liste de clés ne peut pas l'écrire.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return lire_achat_a_prix_fixe(texte) or ENTREES_JOUABLES.get(cle_d_entree(texte))
+
+
+def achat_de_la_fiche(fiche):
+    """Rend l'achat à prix fixé d'une fiche, ou None pour un achat à l'ouverture du lendemain.
+
+    ① RÔLE — Ce que `jouer_une_entree` et `mecanique_du_tirage` attendent dans leur argument `achat`.
+    ② CONTEXTE D'APPEL — `jouer`, `juger`, `_reglages_du_jeu` de JUGER_UNE_FICHE, `main` de JOUER_LES_VERSIONS.
+    ③ ENTRÉE — `fiche` : une fiche jouable.
+    ④ CONDITIONS D'ENTRÉE — elle a passé `manques_du_jeu` : un moment inconnu serait lu comme l'ouverture.
+    ⑤ SORTIE — UNE valeur : un `COMMUN.AchatAPrixFixe`, ou None.
+      [rend: 1]
+    ⑥ TRAITEMENT — `moment_d_achat`.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — None garde les appels d'avant à l'identique.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    achat = moment_d_achat((fiche.get("entree") or "").strip())
+    return achat if isinstance(achat, AchatAPrixFixe) else None
 
 
 def reglages_du_texte(texte):
@@ -3607,7 +3880,7 @@ def lecture_de_jeu(fiche, lire_module):
             seuil_de_la_fiche_ou_aucun(fiche, "tp"), seuil_de_la_fiche_ou_aucun(fiche, "sl"),
             lire_horizon_ou_aucune(fiche["horizon"]),
             frozenset(mnemoniques_de_l_univers(fiche["univers"])),
-            ENTREES_JOUABLES[cle_d_entree(fiche["entree"].strip())],
+            moment_d_achat(fiche["entree"].strip()),   # à prix fixé : l'achat lui-même, son pourcentage compris (A-1666)
             forme, emp, fonction,
             json.dumps(reglages_du_texte(texte), sort_keys=True),
             bornes,
@@ -3684,7 +3957,7 @@ def empreinte_des_reglages(ligne, lire_module):
           COMMUN).
         ④ CONDITIONS D'ENTRÉE — —
         ⑤ SORTIE — UNE valeur, écrivable en JSON : ensemble → ["ensemble", liste triée] ; tuple ou liste → liste ;
-          STOP_AUCUN, HORIZON_AUCUNE, une vente sur signal → ["mot", leur mot] ; nombre → ["nombre", repr du décimal, −0.0 ramené à 0.0] ;
+          STOP_AUCUN, OBJECTIF_AUCUN, HORIZON_AUCUNE, une vente sur signal, un achat à prix fixé → ["mot", leur mot] ; nombre → ["nombre", repr du décimal, −0.0 ramené à 0.0] ;
           texte et None tels quels.
         [rend: 1]
         ⑥ TRAITEMENT — selon le type, dans cet ordre : valeur unique (par identité, `is`) · booléen → refus (avant le
@@ -3698,7 +3971,9 @@ def empreinte_des_reglages(ligne, lire_module):
         [sort: non]"""
         if valeur is STOP_AUCUN:
             return ["mot", MOT_DU_STOP_AUCUN]
-        if isinstance(valeur, VenteSurSignal):
+        if valeur is OBJECTIF_AUCUN:
+            return ["mot", MOT_DE_L_OBJECTIF_AUCUN]
+        if isinstance(valeur, (VenteSurSignal, AchatAPrixFixe)):
             return ["mot", str(valeur)]
         if valeur is HORIZON_AUCUNE:
             return ["mot", MOT_DE_L_HORIZON_AUCUNE]
@@ -4979,6 +5254,7 @@ def jouer(fiche, cours, mnemo, mod_signal, mod_positions, periode=None, lecture=
         raise ValueError("fiche %s non jouable : horizon illisible %r" % (fiche.get("id") or "(sans identifiant)",
                                                                        fiche.get("horizon")))
 
+    _achat = achat_de_la_fiche(fiche)   # None : l'ouverture du lendemain ; sinon un prix fixé (A-1666, 27-12-2026)
     # L'UNIVERS TRADUIT EN UN SEUL ENDROIT (`valeurs_jouees`, R-708) ; la composition du jour (A-780, 02-12-2026) y
     # exige la lecture du lecteur unique, avant tout calcul.
     univers, inconnus = valeurs_jouees(fiche, cours, mnemo, lecture)
@@ -5011,6 +5287,9 @@ def jouer(fiche, cours, mnemo, mod_signal, mod_positions, periode=None, lecture=
     fn = mod_signal
     # LES COURS DES AUTRES VALEURS (C-35, 22-12-2026) : seulement pour une fiche qui les demande, par une vue bornée au jour
     _vue = VueDuMarche(cours, univers, lecture) if demande_les_autres(fiche) else None
+    # LES AVIS DES BANQUES (A-1647, 24-12-2026) : jamais au-delà des cours reçus ; soir par soir, la vue tient l'horloge
+    if demande_les_avis(fiche) and _fins:
+        _vue.avis_connus = avis_pour_le_signal(fn.racine, max(_fins), mnemo)
 
     # L'HORIZON SE COMPTE EN SÉANCES DU CALENDRIER (R-112, A-950, lot L2 du 27-11-2026) : le calendrier, une fois par
     # fiche, par la seule définition (`MODULE_POSITIONS.calendrier_des_seances`) ; `vendre` y compte l'échéance.
@@ -5051,7 +5330,7 @@ def jouer(fiche, cours, mnemo, mod_signal, mod_positions, periode=None, lecture=
                 # L'ACHAT ET LA SORTIE SE JOUENT DANS `jouer_une_entree`, LA SEULE MÉCANIQUE : l'étalon de hasard
                 # l'appelle aussi (R-708 ; superviseur R-759 du 28-10-2026 : deux copies avaient déjà divergé
                 # deux fois le 28-09-2026, sur les frais et sur la séance d'achat).
-                op = jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture, bareme, recu, seances=_cal)
+                op = jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture, bareme, recu, seances=_cal, achat=_achat)
                 if op is None:
                     continue
                 ops.append({"valeur": v, "date_signal": d_sig, "pe": op["pe"], "px": op["px"],
@@ -5790,7 +6069,7 @@ def chiffrer_la_vente(v, serie, j, _vente, _div, mod_positions, bareme):
             "dividendes_couverts": bool(_div["couverte_jusqu_au"]) and d_sortie <= _div["couverte_jusqu_au"]}
 
 
-def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme=None, recu=None, seances=None):
+def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme=None, recu=None, seances=None, achat=None):
     """Joue UNE entrée : achat à l'ouverture de la séance `j`, puis sortie ; la seule mécanique d'achat-sortie.
 
     ① RÔLE — Rendre l'opération qu'aurait faite un achat à l'ouverture de la séance `j` de la série d'une valeur :
@@ -5798,7 +6077,7 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     ② CONTEXTE D'APPEL — `jouer`, à chaque signal retenu ; l'étalon de hasard (`MODULE_JUGEMENT.etalon_hasard`),
       par la fonction que `juger` lui passe, à chaque achat tiré au sort.
     ③ ENTRÉE — `v` : la valeur · `serie` : sa série entière · `j` : le rang de la séance d'achat · `tp`, `sl` : les
-      seuils en FRACTIONS (`tp` peut être une vente sur signal, `COMMUN.VenteSurSignal`, A-645) · `h` : l'horizon en séances, ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale, depuis le
+      seuils en FRACTIONS (`tp` peut être une vente sur signal, `COMMUN.VenteSurSignal`, A-645, ou `COMMUN.OBJECTIF_AUCUN`, A-1666) · `h` : l'horizon en séances, ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale, depuis le
       11-11-2026, plan V7 bloc 4 : `vendre` ne vend alors que sur l'objectif, le stop ou la fin des données) ·
       `mod_positions` : le module des positions (`vendre`,
       `frais_aller_retour`) · `recu` : (racine, nom) d'un préenregistrement poussé, EXIGÉ si l'entrée touche la fenêtre
@@ -5806,11 +6085,12 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
       `seances` : le calendrier des séances sur lequel l'échéance se compte (R-112 ; `calendrier_pour_la_vente`,
       depuis le 27-11-2026, lot L2), ou None : celui de la lecture s'il y en a une, sinon les lignes de la série · `bareme` : le nom d'un barème
       de `donnees/BAREME_FRAIS.csv`, None pour le barème des trades vécus (« REEL ») ; un autre nom rejoue un chiffre
-      ancien sous le régime qui l'a produit (A-550).
+      ancien sous le régime qui l'a produit (A-550) · `achat` : None, l'achat à l'ouverture ; ou un `COMMUN.AchatAPrixFixe`
+      (A-1666, 27-12-2026), dont le prix se compte sous la clôture de `serie[j - 1]`, la séance du signal.
     ④ CONDITIONS D'ENTRÉE — `0 <= j < len(serie)` ; le module des positions expose `vendre` et `frais_aller_retour` ;
       chaque séance porte sa `date` ; sous le barème réel, la valeur et l'année de l'achat figurent dans
       `donnees/VALEURS_TTF.csv`.
-    ⑤ SORTIE — UNE valeur : None si l'achat n'est pas permis (`achat_admis`) ou s'il tombe sur la DERNIÈRE séance
+    ⑤ SORTIE — UNE valeur : None si l'achat n'est pas permis (`achat_admis`), si un ordre à prix fixé ne s'exécute pas, ou s'il tombe sur la DERNIÈRE séance
       sans qu'un seuil y soit touché (aucune séance après lui pour l'échéance) ; un achat suivi de moins de h séances
       est vendu à la dernière clôture, motif HORIZON ; sinon un dictionnaire de dix cases : `pe`, `px`, `motif`, `net`
       (euros, frais payés), `date_sortie`, `frais` (euros, les deux ordres), `date_entree` (le jour de l'achat, celui
@@ -5821,7 +6101,7 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
       montant inconnu pendant la position, non crédités) et `dividendes_couverts` (faux si la position finit après le
       dernier jour que la table des dividendes couvre pour la valeur, ou si la table n'a aucune ligne pour elle).
       [rend: 1]
-    ⑥ TRAITEMENT — ① refuser un achat non permis · ①bis lire les détachements après la séance d'achat
+    ⑥ TRAITEMENT — ① refuser un achat non permis ; à prix fixé, demander le prix à `MODULE_POSITIONS.prix_d_achat_fixe` · ①bis lire les détachements après la séance d'achat
       (`MODULE_POSITIONS.dividendes_de_la_position`, R-113) · ② demander la vente à `MODULE_POSITIONS.vendre` (fin des
       données : `"vendre"`), qui entre à l'ouverture de `serie[j]`, teste les séances jusqu'à l'échéance, séance
       d'achat comprise (R-608), sort à la première qui touche un seuil, sinon à la clôture de la h-ième séance DU
@@ -5869,6 +6149,10 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     # L'HORIZON EN SÉANCES DU CALENDRIER (R-112, A-950, lot L2) : le calendrier reçu, sinon celui de la lecture, lié à
     # la vente ; aucun : `vendre` compte encore en lignes (un appelant sans calendrier, son ⑨).
     _cal = seances if seances is not None else (lecture or {}).get("seances")
+    # L'ACHAT À PRIX FIXÉ (A-1666) : le prix, ou aucun achat, se décide dans le module des positions, comme la vente.
+    _prix = None if achat is None else mod_positions.prix_d_achat_fixe(serie, j, achat, _cal)
+    if achat is not None and _prix is None:
+        return None
     if _cal is not None:
         import functools
         _vendre = functools.partial(_vendre, seances=_cal)
@@ -5888,6 +6172,8 @@ def jouer_une_entree(v, serie, j, tp, sl, h, mod_positions, lecture=None, bareme
     # DATÉE du jour d'achat, la seule forme que `vendre` admet pour cela (l'horizon 0 y reste refusé). `juger` refuse
     # toujours une fiche d'horizon 0 (épreuve V14 de la vente unique).
     _duree = {"echeance": serie[j]["date"]} if (type(h) is int and h == 0) else {"horizon": h}
+    if achat is not None:
+        _duree["prix_d_achat"] = _prix
     _vente = _vendre(serie, j, dict({"tp": tp, "sl": sl}, **_duree), "vendre")
     if _vente is None:
         return None
@@ -5919,6 +6205,12 @@ TEXTE_POINT_MORT_VENTE_SUR_SIGNAL = ("NON DEFINI — vente sur signal : le point
                                      "n'y en a pas (A-645) ; aucun verdict face au point mort n'est rendu")
 
 
+MOTIF_PRIX_FIXE_NON_JUGEABLE_ICI = ("NON JUGEABLE par les 8 criteres — achat a prix fixe : il n'a ni objectif ni stop, donc pas "
+                                    "de point mort, et son jour au hasard n'est pas decide (A-1666)")
+TEXTE_POINT_MORT_SANS_OBJECTIF = ("NON DEFINI — « sans objectif » : le point mort suppose un gain fixe a l'objectif, il n'y en a "
+                                  "pas (A-1666) ; aucun verdict face au point mort n'est rendu")
+
+
 def texte_point_mort_absent(tp, sl):
     """Rend la phrase qui dit pourquoi une fiche n'a pas de point mort, ou "" si elle en a un.
 
@@ -5928,7 +6220,7 @@ def texte_point_mort_absent(tp, sl):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : un texte.
       [rend: 1]
-    ⑥ TRAITEMENT — « sans stop » d'abord, puis vente sur signal.
+    ⑥ TRAITEMENT — « sans stop » d'abord, puis « sans objectif », puis vente sur signal.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le point mort suppose un gain fixe ET une perte fixe : sans l'un des deux, il n'est pas défini.
     ⑨ CE QUI CLOCHE — Avec les deux à la fois, seul « sans stop » est nommé.
@@ -5938,6 +6230,8 @@ def texte_point_mort_absent(tp, sl):
     """
     if sl is STOP_AUCUN:
         return TEXTE_POINT_MORT_SANS_STOP
+    if tp is OBJECTIF_AUCUN:
+        return TEXTE_POINT_MORT_SANS_OBJECTIF
     return TEXTE_POINT_MORT_VENTE_SUR_SIGNAL if isinstance(tp, VenteSurSignal) else ""
 
 
@@ -6200,7 +6494,12 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
     tp = seuil_de_la_fiche_ou_aucun(fiche, "tp")   # une fraction, ou une vente sur signal (A-645, 25-12-2026)
     sl = seuil_de_la_fiche_ou_aucun(fiche, "sl")
     sans_stop = sl is STOP_AUCUN
-    sur_signal = isinstance(tp, VenteSurSignal)   # pas d'objectif chiffré : pas de point mort non plus (A-645, 25-12-2026)
+    # pas d'objectif chiffré, vente sur signal (A-645) ou « sans objectif » (A-1666) : pas de point mort non plus
+    sans_chiffre = isinstance(tp, VenteSurSignal) or tp is OBJECTIF_AUCUN
+    # le mot court qui dit laquelle des deux, aux trois endroits où `juger` l'écrit
+    _sortie_du_gain = MOT_DE_L_OBJECTIF_AUCUN if tp is OBJECTIF_AUCUN else "vente sur signal"
+    _pas_de_point_mort = ("stop « sans stop », A-541 ④" if sans_stop else
+                          "%s, %s" % (_sortie_du_gain, "A-1666" if tp is OBJECTIF_AUCUN else "A-645"))
     h = lire_horizon_ou_aucune(fiche["horizon"])
     # UN HORIZON ILLISIBLE N'OBTIENT PAS DE VERDICT (relecteur neuf du 11-11-2026, tour 2, N2) : `jouer` le refuse
     # déjà ; sans ce refus, `juger` le changeait en un embargo de 21 séances (« "" », None, 0, « 0 », « aucun »…).
@@ -6233,7 +6532,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
     # comparaison).
     # SANS STOP : le calcul n'est PAS appelé (A-541 ④ : avec une valeur vide il s'arrête en erreur ; avec un très
     # grand stop il rend un chiffre faux, 96,4 % pour 99 %) ; pm vaut None et chaque verdict face à lui est tu.
-    pm = None if sans_stop or sur_signal else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)   # FRACTIONS, cf. Y1
+    pm = None if sans_stop or sans_chiffre else J.point_mort_des_operations(tp, sl, ops, mod_pos, bareme)   # FRACTIONS, cf. Y1
     print("\n    ── JUGEMENT ─────────────────────────────────────────")
     if pm is None:
         print("    POINT MORT           %s  ·  reussite %s %%" % (texte_point_mort_absent(tp, sl), wr))
@@ -6302,7 +6601,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
               .format(b["n"], b.get("wr")))
         if b.get("wr") is not None and pm is None:
             print("      verdict            NON RENDU — point mort non defini (%s)" % (
-                "stop « sans stop », A-541 ④" if sans_stop else "vente sur signal, A-645"))
+                _pas_de_point_mort))
         elif b.get("wr") is not None:
             print("      verdict            {} point mort de {:+.1f} pts"
                   .format("au-dessus du" if b["wr"] > pm else "sous le", b["wr"] - pm))
@@ -6361,7 +6660,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             _ns = fg.get("n_sous_le_point_mort", 0)
             if pm is None:
                 print("      verdict            NON RENDU — point mort non defini (%s)" % (
-                    "stop « sans stop », A-541 ④" if sans_stop else "vente sur signal, A-645"))
+                    _pas_de_point_mort))
             elif fg.get("toutes_tiennent") is not None:
                 if fg["toutes_tiennent"]:
                     print("      verdict            les {} fenetres exploitables"
@@ -6489,7 +6788,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
                   la table : `CRITERES_VALIDATION_EXPERTS`, lignes 1730 à 1740, qui porte les neuf seuils et le sens de comparaison de chacun
     """
                 f2 = dict(fiche)
-                f2["tp"] = str(p["tp"]) if "tp" in p else fiche["tp"]   # une vente sur signal ne bouge pas (A-645)
+                f2["tp"] = str(p["tp"]) if "tp" in p else fiche["tp"]   # ni une vente sur signal (A-645) ni « sans objectif » ne bougent
                 f2["sl"] = str(p["sl"]) if "sl" in p else fiche["sl"]   # « sans stop » ne bouge pas (lot A645)
                 # « aucune » ne varie pas : le voisinage ne bouge alors que l'objectif et la perte acceptée.
                 f2["horizon"] = str(int(round(p["horizon"]))) if "horizon" in p else fiche["horizon"]
@@ -6513,7 +6812,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             # Les voisins se calculent en POURCENTS ; `_rejouer` reçoit des FRACTIONS, comme la fiche lue.
             # un réglage ABSENT du centre ne bouge pas (`grille_du_voisinage`, ⑨ ①) : la durée « aucune », et depuis
             # le 02-12-2026 (lot A645) le stop « sans stop » — ni plus large ni plus serré qu'aucun stop
-            _centre = {} if sur_signal else {"tp": round(tp * 100, 4)}
+            _centre = {} if sans_chiffre else {"tp": round(tp * 100, 4)}
             if not sans_stop:
                 _centre["sl"] = round(sl * 100, 4)
             if h is not HORIZON_AUCUNE:
@@ -6531,7 +6830,7 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
             for _p in _rv["bougent"]:
                 if _p not in _centre:
                     print("      ne bouge pas       %s : %s" % (_p, "stop « sans stop »" if _p == "sl"
-                                                             else "vente sur signal" if _p == "tp"
+                                                             else _sortie_du_gain if _p == "tp"
                                                              else "duree « aucune »"))
             for _c in _g["confondus"]:
                 print("      CONFONDUS          %s" % _c)
@@ -6604,6 +6903,9 @@ def juger(fiche, ops, cours, seances, J, S, mod_pos, mnemo=None,
         # flatteur. La strategie reste devant, l'ecart reel est bien plus mince.
         univ = valeurs_jouees(fiche, cours, mnemo, lecture)[0]   # la traduction de `jouer` (R-708, 02-12-2026)
         _cal_vente = calendrier_pour_la_vente(cours, lecture, mod_pos)   # R-112 : le calendrier de `jouer` (lot L2)
+        _achat = achat_de_la_fiche(fiche)
+        if _achat is not None:   # A-1666 : le tirage n'est pas décidé pour un ordre à prix fixé, et cela se DIT
+            raise ValueError(MOTIF_PRIX_FIXE_SANS_HASARD)
         for mode, lib in (("valeur", "l'ACTION au hasard"),
                           ("date", "les DATES au hasard")):
             # LE HASARD JOUE AVEC LA MÉCANIQUE DE LA STRATÉGIE ET SA RÈGLE D'ACHAT, SUR SA PÉRIODE (R-708 ; décision de
