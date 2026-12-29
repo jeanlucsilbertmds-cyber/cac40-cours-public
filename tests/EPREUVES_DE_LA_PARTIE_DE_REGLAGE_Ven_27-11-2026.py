@@ -52,6 +52,8 @@ import tempfile
 COPIE_DE_CERTIFICATION = "sans_git"
 
 sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
+import PARTIE_DE_REGLAGE_A_PART as A_PART  # noqa: E402 — l'attendu, compté sans aucun programme du circuit (28-12-2026)
 SID, ESSAI = "C5E10-OBS-V1", "E01"
 TROIS = ("%s-%s-0914" % (SID, ESSAI), "%s-%s-0001" % (SID, ESSAI), "%s-%s-0500" % (SID, ESSAI))
 COMBINATOIRE = os.path.join("donnees", "combinatoires", "COMBINATOIRE_%s_%s.csv" % (SID, ESSAI))
@@ -90,6 +92,11 @@ SABOTAGES = [
      "    dans_les_30 = bool(trente) and", "    dans_les_30 = False and"),
     ("S12", "`jouer` ne passe pas les 30 % de la fiche à la garde", JUGE,
      "periode, recu, trente=_trente)", "periode, recu, trente=None)"),
+    # 28-12-2026 (relecture neuve) : une partie de réglage TROP COURTE, 45 % des séances ; A2 et A9 exigent l'égalité
+    ("S13", "partie de réglage coupée à 45 %", JOUER,
+     "    if derniere is None:\n        return arreter(\"aucune séance des 70",
+     "    derniere = sorted(seances_fiche)[int(0.45 * len(seances_fiche))]\n"
+     "    if derniere is None:\n        return arreter(\"aucune séance des 70"),
 ]
 
 
@@ -162,6 +169,17 @@ def cas_a_et_b(racine, travail):
     r.append(("A0 limite (bande %d, horizon %d) = attendu écrit à la main %s, %d séances entre elle et la frontière"
               % (largeur, h_max, limite_main, bande_main),
               limite == limite_main and largeur == bande_main and entre == bande_main, (limite, frontiere, entre)))
+    # A0c L'OUTIL À PART, CALIBRÉ SUR LA DATE DÉCIDÉE : sur les vraies séances de l'indice et la vraie période
+    # d'IND-001-RETEST (des dates seulement), la règle des 70 % rend le 2018-10-15 que Jean-Luc a décidé ; et il rend la
+    # même limite que l'attendu écrit à la main ci-dessus.
+    _ok2, _m2, b_ind = J.porte_0(dict(C.fiches_du_registre(J.trouver(racine, C.NOM_DU_REGISTRE_DES_STRATEGIES))[FICHE_CAS_2]))
+    dates_ind = [l["date"] for l in lire(os.path.join(racine, "donnees", "sources_indice", "INDICE_CAC40.csv"))[1]]
+    cal_i = sorted({d for d in dates_ind if b_ind[0] <= d <= b_ind[1]})
+    a_part = A_PART.partie_de_reglage(seances, bornes, h_max)
+    r.append(("A0c l'outil à part : frontière décidée = rang int(0,70 × nombre) de la période d'IND-001-RETEST ; même limite "
+              "qu'à la main", cal_i[int(0.70 * len(cal_i))] == A_PART.FRONTIERE_DECIDEE == C.FRONTIERE_70_30_DECIDEE
+              and A_PART.partie_de_reglage(dates_ind, b_ind, 20) == (cal_i[cal_i.index("2018-10-15") - 22], "2018-10-15")
+              and a_part == (limite_main, frontiere), (cal_i[int(0.70 * len(cal_i))], a_part)))
     # A0b UN CAS RÉEL DE DATES, RELEVÉ LE 28-11-2026 SUR LE MAÎTRE (bornes figées de la fiche, 2024-01-02 → 2026-07-10) :
     # frontière 2025-10-06 ; horizon 20 → bande 21, dernière séance lue 2025-09-04 (recompte de Cowork, RELU de L1CORR,
     # R4 : « 21 séances strictement entre 2025-09-04 et 2025-10-06 ») ; horizon 30 → bande 30.
@@ -210,8 +228,14 @@ def cas_a_et_b(racine, travail):
     sortie = tampon.getvalue()
     r.append(("A1 JOUER sur trois vraies versions (dont une « aucune ») : code 0", code == 0, sortie[-300:]))
     lu = max((v["max"] for v in vus), default="")
-    r.append(("A2 aucune séance après la limite %s reçue par `jouer` (%d appels)" % (limite, len(vus)),
-              bool(vus) and lu <= limite, "lu jusqu'au %s" % lu))
+    # ÉGALITÉ, plus « au plus » (relecture neuve du 28-12-2026) : lire moins que la partie de réglage est aussi un défaut
+    r.append(("A2 `jouer` reçoit les cours jusqu'à la limite %s, ni après ni avant (%d appels)" % (limite, len(vus)),
+              bool(vus) and all(v["max"] == limite_main for v in vus), "lu jusqu'au %s" % lu))
+    dites = [l[len(C.LIGNE_DE_LA_PARTIE_JOUEE):].split(",") for l in sortie.splitlines()
+             if l.startswith(C.LIGNE_DE_LA_PARTIE_JOUEE)]
+    ecarts_9 = A_PART.ecarts_de_la_partie_jouee(dites[0] if len(dites) == 1 and len(dites[0]) == 2 else None, seances,
+                                                bornes, h_max)
+    r.append(("A9 la partie de réglage ANNONCÉE à l'étape ④ est l'attendue, compté à part", not ecarts_9, ecarts_9 or dites))
     rows = lire(out)[1] if os.path.exists(out) else []
     aucune = [l for l in rows if l["horizon"] == "aucune"]
     r.append(("A3 la version « aucune » est jouée (A-1106) : sa ligne porte ses chiffres, embargo 21, fin ≤ limite",

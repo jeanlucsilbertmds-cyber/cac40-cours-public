@@ -50,6 +50,7 @@ est introuvable, si le nom est inconnu, ou si une donnée manque (R-734).
   [sort: oui — code de sortie]
 """
 
+import csv
 import json
 import os
 import pickle
@@ -84,6 +85,10 @@ SABOTAGES = {
     # (S09 recalé le 05-12-2026, A-1294 : la boucle vit dans `_lire_les_lignes`, un niveau moins profond)
     "S10_lecteur_sans_controle_d_en_tete": [(KR_, "if list(r.fieldnames or []) != list(CT.SERIE_D_UNE_VERSION_ENVOYEE):",
                                              "if False:")],
+    # le dividende versé la veille de la vente au lieu du jour : la somme ne bouge pas, seul T2a peut le voir (28-12-2026)
+    "S12_dividende_un_jour_trop_tot": [("MODULE_COURBE_DU_COMPTE.py",
+                                        "                    valeur = mise * c / pe\n",
+                                        "                    valeur = mise * c / pe + (o.get(\"dividende\", 0.0) if j == i1 - 1 else 0.0)\n")],
     "S11_sortie_au_lendemain_dans_la_courbe": [("MODULE_COURBE_DU_COMPTE.py", "            if j == i1:\n",
                                                 "            if j == i1 + 1:\n")],
 }
@@ -248,11 +253,38 @@ def cas(prog, racine, materiau):
         valeurs = sorted({o["valeur"] for os_ in terminees.values() for o in os_})
         close = {m: {b["date"]: b["close"] for b in mat["cours_du_jeu"][m]} for m in valeurs}
         dates_m = {m: [d for d in sorted(close[m]) if d in rang] for m in valeurs}
+        # LE DIVIDENDE (28-12-2026) : depuis A-656 (« dividende ajouté brut au gain », R-113), le gain du juge le comprend et
+        # la courbe le verse le jour de la vente, comme les frais ; la construction de l'expert ne le connaît pas. Il est
+        # donc ajouté ici ce jour-là, RECALCULÉ de la table des dividendes sans rien lire de l'opération jugée que ses
+        # dates, sa valeur et son prix d'achat : rendement × dernière clôture d'avant le détachement × quantité, pour qui
+        # détenait l'action la veille (date_entree < détachement ≤ date_sortie). T2c confronte ce calcul à l'opération.
+        with open(os.path.join(racine, "donnees", "TABLE_DES_DIVIDENDES.csv"), encoding="utf-8") as f_div:
+            table = [(l["valeur"], l["mnemonique"], l["date_detachement"], float(l["rendement"]))
+                     for l in csv.DictReader(f_div) if l["rendement"].strip()]
+
+        def lettres(nom_v):
+            """« BUREAU_VERITAS » et « BUREAU VERITAS » : le même nom, lettres et chiffres seuls."""
+            return "".join(c for c in nom_v.upper() if c.isalnum())
+
+        def dividende(o):
+            """Le dividende versé à l'opération, en euros, d'après la table seule (rend: 1 ; sort: non)."""
+            total = 0.0
+            for nom_v, mnemo, jour, rendement in table:
+                if lettres(o["valeur"]) in (lettres(nom_v), lettres(mnemo)) and o["date_entree"] < jour <= o["date_sortie"]:
+                    veille = max(d for d in close[o["valeur"]] if d < jour)
+                    total += rendement * close[o["valeur"]][veille] * 100000.0 / o["pe"]
+            return total
+        avec, ecart_div = 0, 0.0
         pire, pire_v, somme = 0.0, None, 0.0
         for vid, os_ in terminees.items():
             if not os_:
                 continue
             ref = K._serie_valorisee_chaque_soir(os_, close, dates_m, rang)
+            for o in os_:
+                verse = dividende(o)
+                avec += verse > 0
+                ecart_div = max(ecart_div, abs(verse - o["dividende"]))
+                ref[rang[o["date_sortie"]]] += verse
             ecrit = np.array(K.aligner_sur_le_calendrier(par_v.get(vid, {}), cal))
             e = float(np.abs(ecrit - ref).max())
             somme = max(somme, abs(ecrit.sum() - mat["ops"][vid][1].get("net", 0.0)))
@@ -260,6 +292,8 @@ def cas(prog, racine, materiau):
                 pire, pire_v = e, vid
         ok("T2a chaque séance de chaque version = la construction indépendante de l'expert, à 1e-6 € près",
            pire < 1e-6, (pire, pire_v))
+        ok("T2c le dividende de chaque opération = celui recalculé de la table des dividendes, à 1e-6 € près (%d opérations "
+           "en portent un)" % avec, avec > 0 and ecart_div < 1e-6, ecart_div)
         ok("T2b somme de chaque série = gain net du juge au demi-centime (REFK : 0,000000 €)",
            somme <= 0.005 + 1e-6 and resume["ecart_max_au_gain_net"] <= 0.005 + 1e-6, (somme, resume["ecart_max_au_gain_net"]))
     essai("T2", t2)

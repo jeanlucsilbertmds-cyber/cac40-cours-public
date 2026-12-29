@@ -62,6 +62,9 @@ décide rien. Il ne compare à aucun seuil (20 000 €, 55 %) : les seuils viven
   le creux : la plus grande baisse du cumul des gains nets depuis un sommet, quelle que soit sa durée, en euros.
 """
 
+import bisect
+import datetime
+import math
 import os
 import random
 import sys
@@ -83,6 +86,9 @@ ORDRE_AU_HASARD = "HASARD"
 # Le nom de stratégie posé sur les signaux passés à `departager_r207bis`, qui départage stratégie par stratégie :
 # un parcours est celui d'UNE stratégie, tous ses signaux portent donc le même nom.
 _UNE_STRATEGIE = "PARCOURS"
+# LA FOURCHETTE (A-1669, Jean-Luc le 27-12-2026 à 00h34 et 12h47) : le mauvais cas est le rang 5 % et le bon cas le rang 95 %, comme
+# le « 1 fois sur 20 » du projet ; les durées jouées, en années : 5 est celle du creux (A-796), 1 est le premier bilan.
+DUREES_DE_LA_FOURCHETTE = (1, 5)
 
 
 def rattacher_les_signaux(operations, signaux):
@@ -284,6 +290,93 @@ def tirer_les_parcours(operations, seances, tirage, nombre, racine, graine):
         else:
             rendu.append(prendre_en_un_jeton(operations, seances[0], ORDRE_AU_HASARD, racine, hasard))
     return rendu
+
+
+def chemins_selon_le_depart(operations, seances, duree_ans, racine):
+    """Rend ce qu'un jeton aurait pris en commençant chacun des jours possibles, sans aucun hasard.
+
+    ① RÔLE — La marche rapide de la fourchette. C'est une TROISIÈME écriture de la règle du jeton (R-708) : l'épreuve E11 l'attache à
+      `prendre_en_un_jeton`, chemin par chemin.
+    ② CONTEXTE D'APPEL — `fourchette_selon_le_depart` ; l'épreuve E11.
+    ③ ENTRÉE — `operations` : en jetons illimités, comme `prendre_en_un_jeton` ; `seances` : celles de la période, AAAA-MM-JJ ;
+      `duree_ans` : combien d'années on joue ; `racine`.
+    ④ CONDITIONS D'ENTRÉE — `duree_ans` > 0 ; chaque opération porte un gain fini, un CCI fini, et une vente après son signal, dont le
+      jour ne dépasse pas la dernière séance.
+    ⑤ SORTIE — UNE valeur : la liste des couples (jour de départ, opérations prises dans l'ordre) ; vide sans opération, ou si la
+      période ne contient pas une fois la durée après le premier signal.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① par jour, la seule opération qui peut être prise : la première de `TENIR_LES_POSITIONS.departager_r207bis` · ② pour
+      chacune, le premier jour à signal où le jeton est rendu : le jour de sa vente ou après · ③ de chaque séance de départ, du
+      premier signal à la dernière qui laisse toute la durée, sauter de l'une à l'autre tant que le signal est dans la durée.
+    ⑦ UNITÉ — années de 365,25 jours.
+    ⑧ POURQUOI — `prendre_en_un_jeton` relit tous les signaux à chaque départ : des minutes pour des milliers de départs. Avant le
+      premier signal, les moyennes longues ne sont pas prêtes : y commencer fabriquerait de faux zéros.
+    ⑨ CE QUI CLOCHE — Une stratégie rare peut avoir un premier signal tardif : les années d'attente d'avant ne comptent pas.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ValueError (④) ou DepartageImpossible (CCI) : une donnée absente ne se perd pas en silence.
+      [sort: non]
+    """
+    if not duree_ans > 0:
+        raise ValueError("fourchette : durée %r impossible" % duree_ans)
+    if not operations:
+        return []
+    fin, par_jour = max(seances), {}
+    for o in operations:
+        if o.get("net") is None or not math.isfinite(float(o["net"])) or not o.get("date_sortie") or not o["date_signal"] < o["date_sortie"] or \
+                o["date_signal"] > fin:
+            raise ValueError("fourchette : gain ou date absent ou impossible, %s signalée le %s" % (o["valeur"], o["date_signal"]))
+        par_jour.setdefault(o["date_signal"], []).append({"strategie": _UNE_STRATEGIE, "valeur": o["valeur"], "cci": o["cci"], "_op": o})
+    departager = MLI.charger_les_briques(racine)["TP"].departager_r207bis
+    dates = sorted(par_jour)
+    premieres = [departager(par_jour[j])[0]["_op"] for j in dates]
+    suivant = [bisect.bisect_left(dates, o["date_sortie"]) for o in premieres]
+    jour, duree = datetime.date.fromisoformat, datetime.timedelta(days=round(365.25 * duree_ans))
+    departs = [d for d in sorted(seances) if d >= dates[0] and (jour(d) + duree).isoformat() <= fin]
+    chemins = []
+    for d in departs:
+        i, stop, pris = bisect.bisect_left(dates, d), bisect.bisect_left(dates, (jour(d) + duree).isoformat()), []
+        while i < stop:
+            pris.append(premieres[i])
+            i = suivant[i]
+        chemins.append((d, pris))
+    return chemins
+
+
+def fourchette_selon_le_depart(operations, seances, duree_ans, racine):
+    """Rend ce qu'un jeton aurait gagné par an, en commençant chacun des jours possibles : mauvais cas, cas normal, bon cas.
+
+    ① RÔLE — Répondre à Jean-Luc (26-12-2026, 23h50) : « il dépend du moment où tu fais ton premier achat […] je peux commencer
+      demain, je peux commencer dans une semaine […] ça changerait tous les chiffres » (A-1669).
+    ② CONTEXTE D'APPEL — `FAIRE_LA_FICHE_COMPLETE.fourchettes`, par version et par durée.
+    ③ ENTRÉE — `operations` : en jetons illimités · `seances` : celles de la période, AAAA-MM-JJ · `duree_ans` : combien d'années on
+      joue · `racine` : le dépôt.
+    ④ CONDITIONS D'ENTRÉE — celles de `chemins_selon_le_depart`.
+    ⑤ SORTIE — UNE valeur : None si aucun départ n'est possible ; sinon un dictionnaire : `mauvais_eur`, `normal_eur`, `bon_eur`
+      (gain par an), `departs_perdants_pct`, `periodes_separees` (combien de fois la durée tient sans se recouvrir),
+      `departs_essayes`, `duree_ans`.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `chemins_selon_le_depart` · ② par chemin, la somme des gains divisée par la durée · ③ les rangs 5 %, 50 % et 95 %.
+      Un gain nul n'est pas une perte.
+    ⑦ UNITÉ — Euros par an pour 100 000 € ; pourcents.
+    ⑧ POURQUOI — Un seul départ est en partie de la chance (A-1092). TOUS les départs et la vraie règle R-207bis, sans tirage :
+      décision de Jean-Luc du 27-12-2026 à 12h47, qui remplace l'entreprise tirée au hasard décidée à 00h34 (superviseur, B1 et B2).
+    ⑨ CE QUI CLOCHE — ① Les départs se recouvrent : des milliers de départs ne font pas des milliers d'années, d'où
+      `periodes_separees` ; les années du milieu pèsent plus que les bords. ② Une position ouverte à la fin de la durée est comptée
+      à sa vraie vente, un peu après.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; lève ce que lève `chemins_selon_le_depart`.
+      [sort: non]
+    """
+    chemins = chemins_selon_le_depart(operations, seances, duree_ans, racine)
+    if not chemins:
+        return None
+    gains = sorted(sum(float(o["net"]) for o in pris) / duree_ans for _d, pris in chemins)
+    rang = MLI.charger_les_briques(racine)["MJ"].valeur_au_rang
+    jour = datetime.date.fromisoformat
+    return {"mauvais_eur": rang(gains, 1.0 - MLI.UNE_FOIS_SUR_VINGT), "normal_eur": rang(gains, 0.5), "bon_eur": rang(gains, MLI.UNE_FOIS_SUR_VINGT),
+            "departs_perdants_pct": 100.0 * sum(g < 0 for g in gains) / len(gains),
+            "periodes_separees": (jour(max(seances)) - jour(chemins[0][0])).days // round(365.25 * duree_ans),
+            "departs_essayes": len(gains), "duree_ans": duree_ans}
 
 
 def _resumer(parcours, annees):

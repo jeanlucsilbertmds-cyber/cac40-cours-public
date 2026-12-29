@@ -12,7 +12,7 @@
 ⑤ SORTIE — Le code de sortie : 0 si tous les cas passent (et, avec --saboter, si chaque sabotage mord) ; 1 sinon ;
   2 si un sabotage ne s'applique plus. [rend: 1]
 ⑥ TRAITEMENT — N1 vraie ligne (Alcatel, FR0000130007 : ALU, 2000-01-03 → 2016-01-06, numéro ≥ 41 ; 40 lignes,
-  39 numéros) · N2 Alstom : ses deux codes ont le même numéro · N3 la vraie liste des taxes : 216 cases remplacées,
+  39 numéros) · N2 Alstom : ses deux codes ont le même numéro · N3 la vraie liste des taxes : 18 cases par année remplacées,
   plus aucun ISIN en deuxième colonne, toute autre ligne identique à l'octet, fins de ligne gardées · N4 un passage
   encore ouvert est refusé · N5 un mnémonique sourcé déjà porté par une autre société est refusé · N6 un ISIN de la
   liste sans mnémonique, ou avec deux, est refusé · N7 écriture sur une copie minimale : code 0, puis relancé « rien à
@@ -32,6 +32,7 @@ import csv
 import importlib.util
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -192,7 +193,17 @@ def tour(outil):
     autres_egales = len(a) == len(b) and all(x == y for x, y in zip(a, b) if not any(ok(c) for c in x.decode().split(",")[1:2]))
     reste = [l for l in sortie.decode().splitlines() if ok((l.split(",") + ["", ""])[1])]
     fins = [x.endswith(b"\r") for x in a] == [y.endswith(b"\r") for y in b]
-    if r3 or n != 216 or reste or not autres_egales or not fins:
+    # LE COMPTE ATTENDU (28-12-2026) ne se fige plus : la liste gagne une année par an (216 cases en 2012-2023, 270 après
+    # 60b0a7842, 288 avec 2027). Il vient des 18 sociétés sorties au mnémonique sourcé (commit 9231af45c), présentes à
+    # CHAQUE année de la liste sans trou depuis 2012, comptées ici sans le programme.
+    par_an = {}
+    for l in ttf.decode("utf-8").splitlines():
+        c = l.split(",")
+        if c[0].isdigit() and len(c) > 1:
+            par_an[int(c[0])] = par_an.get(int(c[0]), 0) + bool(re.fullmatch(r"[A-Z]{2}[A-Z0-9]{9}[0-9]", c[1]))
+    if set(par_an) != set(range(2012, max(par_an) + 1)) or set(par_an.values()) != {18}:
+        faux.append("N3 (liste des taxes : 18 sociétés sorties par an attendues, lu %s)" % par_an)
+    if r3 or n != 18 * len(par_an) or reste or not autres_egales or not fins:
         faux.append("N3")
     base_id = [{"numero": "1", "societe": "A", "debut": "", "fin": "", "nom_cote": "A", "mnemonique": "AA",
                 "isin": "FR0000120404", "preuve": "", "etat": ""}]
