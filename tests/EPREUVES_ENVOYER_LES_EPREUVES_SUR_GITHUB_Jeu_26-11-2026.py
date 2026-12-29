@@ -29,8 +29,8 @@ superficiel emprunte le vrai chemin (celui que le programme ne recopie pas).
   correction ».
 ⑨ CE QUI CLOCHE — Le fabricant est faux (sauf son étage A) : la vraie publication n'est pas jouée. Le vrai GitHub et
   le relais ne sont pas joués : « ENVOYÉ » n'est confronté qu'au dépôt public local. Le compte des clones publics
-  laissés lit /tmp/livrer_pub_* avant et après chaque cas : un LIVRER lancé en même temps ailleurs sur la machine
-  peut faire rougir à tort. Le cas D-1 « même minute » prend la minute suivante sans attendre
+  laissés ne lit que le dossier de ce passage (`dossier_des_copies` du harnais, 29-12-2026) ; avant, il lisait /tmp et un
+  LIVRER lancé ailleurs le faisait rougir à tort (cas « voisin »). Le cas D-1 « même minute » prend la minute suivante sans attendre
   (LIVRER_SANS_ATTENTE_DE_MINUTE, posé par le harnais) : l'attente réelle (jusqu'à trois fois ≈ 61 s) n'est pas
   jouée. Le cas T2 provoque le plantage par une copie de LIVRER.py dont `worktree_nomme` lève une exception
   portant les jetons fictifs : c'est le chemin du plantage qui est éprouvé, pas une cause réelle de plantage.
@@ -51,6 +51,7 @@ import time
 
 NOM = "ENVOYER_LES_EPREUVES_SUR_GITHUB.py"
 HARNAIS = "tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py"
+COPIES = "LIVRER_DOSSIER_DES_COPIES"   # la variable de LIVRER : où naissent ses copies jetables
 RELAIS = "ENVOYER_LES_EPREUVES_SUR_GITHUB.sh"   # le relais bash, qui passe la main au programme
 COMPAGNONS = ("LIVRER.py", "CONTRATS_DES_FICHIERS.py", "FORME_D_UN_JETON.py")
 ETAGE_A = r'''import importlib.util, os, sys
@@ -195,16 +196,30 @@ def demandes(m, branche):
     return [tuple(l.split("\t", 1)) for l in sortie.splitlines() if l.strip()]
 
 
+def clones_publics(m):
+    """Rend l'ensemble des clones publics livrer_pub_* du dossier de ce passage.
+
+    ① RÔLE — Ne compter que ce que cette épreuve a créé. ② CONTEXTE D'APPEL — `lancer`, `restes`, `cas_voisin`.
+    ③ ENTRÉE — `m` : le monde, dont l'environnement porte LIVRER_DOSSIER_DES_COPIES (posé par le harnais).
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : l'ensemble des chemins.
+      [rend: 1]
+    ⑥ TRAITEMENT — glob. ⑦ UNITÉ — — ⑧ POURQUOI — Nuit du 28 au 29-12-2026 : cette épreuve et le harnais lisaient tout /tmp.
+    ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return set(glob.glob(os.path.join(m.env[COPIES], "livrer_pub_*")))
+
+
 def restes(m, avant):
     """Rend ce que le lancement a laissé : dossiers de travail du clone et clones publics nouveaux sous /tmp.
 
     ① RÔLE — Garder le nettoyage (S8, S9). ② CONTEXTE D'APPEL — `verifier`.
-    ③ ENTRÉE — `m` · `avant` : l'ensemble des /tmp/livrer_pub_* d'avant. ④ CONDITIONS D'ENTRÉE — —
+    ③ ENTRÉE — `m` · `avant` : l'ensemble des clones publics d'avant (`clones_publics`). ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste des chemins laissés.
       [rend: 1]
-    ⑥ TRAITEMENT — « git worktree list » des clones du monde (lignes /tmp/livrer_) + glob nouveaux.
+    ⑥ TRAITEMENT — « git worktree list » des clones du monde (copies livrer_*) + clones publics nouveaux.
     ⑦ UNITÉ — — ⑧ POURQUOI — LIVRER ne retire que ce que son appelant lui demande de retirer.
-    ⑨ CE QUI CLOCHE — Un LIVRER lancé ailleurs en même temps peut créer un /tmp/livrer_pub_* (voir l'en-tête).
+    ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Lit. ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
@@ -212,8 +227,8 @@ def restes(m, avant):
     for clone in (m.clone, os.path.join(m.t, "sup")):
         if os.path.isdir(clone):
             laisses += [l.split(" ", 1)[1] for l in m.git(clone, "worktree", "list", "--porcelain").splitlines()
-                        if l.startswith("worktree /tmp/livrer_")]
-    return laisses + sorted(set(glob.glob("/tmp/livrer_pub_*")) - avant)
+                        if l.startswith("worktree " + os.path.join(m.env[COPIES], "livrer_"))]
+    return laisses + sorted(clones_publics(m) - avant)
 
 
 def branches_publiques(m):
@@ -250,13 +265,13 @@ def lancer(m, *entrees):
     ⑪ TERMINAISON — Rend la main (300 s au plus, harnais).
       [sort: non]
     """
-    avant, publiques = set(glob.glob("/tmp/livrer_pub_*")), branches_publiques(m)
+    avant, publiques = clones_publics(m), branches_publiques(m)
     r = m.programme(NOM, *entrees)
     laisses = restes(m, avant)
     for chemin in laisses:   # ce qui a été laissé est effacé ici, après avoir été compté (sabotages S8, S9)
-        if chemin.startswith("/tmp/livrer_pub_") and m.git(chemin, "remote", "get-url", "origin").strip() == m.public:
+        if os.path.basename(chemin).startswith("livrer_pub_") and m.git(chemin, "remote", "get-url", "origin").strip() == m.public:
             shutil.rmtree(chemin, ignore_errors=True)
-        elif chemin.startswith("/tmp/livrer_wt_"):
+        elif os.path.basename(chemin).startswith("livrer_wt_"):
             for clone in (m.clone, os.path.join(m.t, "sup")):
                 if os.path.isdir(clone):
                     m.git(clone, "worktree", "remove", "--force", chemin)
@@ -507,6 +522,35 @@ def regler_table_illisible(m):
     open(os.path.join(w, "tests", "LANCEMENT_DES_EPREUVES.json"), "w").write("{")
     m.git(w, "commit", "-q", "-am", "table illisible")
     m.git(w, "push", "-q", "origin", "travail-p")
+
+
+def cas_voisin(m):
+    """Un clone public et un dossier de travail d'un AUTRE programme, apparus pendant le passage : ni comptés, ni effacés.
+
+    ① RÔLE — Garder la réparation du 29-12-2026. ② CONTEXTE D'APPEL — `jouer`. ③ ENTRÉE — `m`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des écarts.
+      [rend: 1]
+    ⑥ TRAITEMENT — `m.programme` remplacé pour ce lancement : il crée les deux voisins sous /tmp, puis lance le vrai
+      programme ; `lancer` ne doit rien relever et les deux voisins doivent rester. ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir `clones_publics`. ⑨ CE QUI CLOCHE — — ⑩ EFFET — Crée puis efface ses deux voisins.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    voisins, vrai = [], m.programme
+
+    def avec_voisins(*a):
+        """Crée les voisins, puis lance le vrai programme. [rend: 1] [sort: non]"""
+        voisins.extend(tempfile.mkdtemp(prefix=p, dir="/tmp") for p in ("livrer_pub_voisin_", "livrer_wt_voisin_"))
+        return vrai(*a)
+    m.programme = avec_voisins
+    try:
+        code, _, laisses, _ = lancer(m, "travail-x|CircuitPublic,GardeFou")
+        gardes = [v for v in voisins if os.path.isdir(v)]
+    finally:
+        for v in voisins:
+            shutil.rmtree(v, ignore_errors=True)
+    return ([] if code == 0 else [f"code {code}"]) + ([f"compté : {laisses}"] if laisses else []) + (
+        [] if len(gardes) == 2 else [f"voisins gardés : {gardes}"])
 
 
 def cas_mele(m):
@@ -786,6 +830,7 @@ CAS = (
                                                r"REFUSÉ travail-x : essai à blanc.*SUPERFICIEL.*git fetch --unshallow",
                                                regler_superficiel)),
     ("X mêlé", cas_mele),
+    ("VO copies d'un autre programme (29-12-2026)", cas_voisin),
     ("Z aucune entrée", cas_refus([], r"REFUSÉ \(toutes\) : usage")),
     ("G demande trop grosse, refusée avant publication (20-12-2026)",
      cas_refus(["travail-x|CircuitPublic,GardeFou"], r"REFUSÉ travail-x : demande de \d+ octets.*rien n'est publié",

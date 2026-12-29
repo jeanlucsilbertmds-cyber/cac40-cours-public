@@ -1035,17 +1035,39 @@ def _stop_aucun():
     return COMMUN.STOP_AUCUN
 
 
-def _periode_du_signal(objectif):
-    """Rend la période de la moyenne d'une vente sur signal, ou None pour un objectif ordinaire.
+def _objectif_aucun():
+    """Rend la valeur OBJECTIF_AUCUN de `programmes/COMMUN.py` (« sans objectif »), par le même chemin que `_stop_aucun`.
+
+    ① RÔLE — Donner à `vendre` et `seuils_de_vente` la valeur qui dit « cette règle n'a pas d'objectif », sans la recopier (R-708).
+    ② CONTEXTE D'APPEL — `seuils_de_vente` et `vendre`, à chaque appel.
+    ③ ENTRÉE — Aucune.
+    ④ CONDITIONS D'ENTRÉE — `programmes/COMMUN.py` est à côté de ce fichier.
+    ⑤ SORTIE — UNE valeur : l'objet `COMMUN.OBJECTIF_AUCUN`.
+      [rend: 1]
+    ⑥ TRAITEMENT — importer COMMUN par le chemin unique (`_horizon_aucune`).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir ⑧ de `_horizon_aucune`.
+    ⑨ CE QUI CLOCHE — Celui de `_stop_aucun` : une seconde valeur tomberait sur le refus de tout calcul, jamais sur un calcul faux.
+    ⑩ EFFET — Celui de `_horizon_aucune`.
+    ⑪ TERMINAISON — Rend la main ; lève ImportError si COMMUN manque.
+      [sort: non]
+    """
+    _horizon_aucune()
+    import COMMUN
+    return COMMUN.OBJECTIF_AUCUN
+
+
+def _vente_sur_signal(objectif):
+    """Rend la vente sur signal que porte `objectif`, ou None pour un objectif ordinaire.
 
     ① RÔLE — Dire à `vendre` et `seuils_de_vente` laquelle des deux ventes ils tiennent (A-645).
     ② CONTEXTE D'APPEL — `seuils_de_vente` et `vendre`, à chaque appel.
     ③ ENTRÉE — `objectif` : un nombre, ou une `COMMUN.VenteSurSignal`.
     ④ CONDITIONS D'ENTRÉE — `programmes/COMMUN.py` est à côté de ce fichier.
-    ⑤ SORTIE — UNE valeur : un entier d'au moins 2, ou None.
+    ⑤ SORTIE — UNE valeur : la `VenteSurSignal` reçue, ou None.
       [rend: 1]
     ⑥ TRAITEMENT — importer COMMUN par le chemin unique (`_horizon_aucune`), reconnaître le type.
-    ⑦ UNITÉ — des séances cotées.
+    ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir ⑧ de `_horizon_aucune`.
     ⑨ CE QUI CLOCHE — Un COMMUN chargé sous un autre nom ne serait pas reconnu : la vente tomberait alors sur le refus de
       tout calcul (TypeError), jamais sur un calcul faux.
@@ -1057,14 +1079,14 @@ def _periode_du_signal(objectif):
         return None
     _horizon_aucune()
     import COMMUN
-    return objectif.periode if isinstance(objectif, COMMUN.VenteSurSignal) else None
+    return objectif if isinstance(objectif, COMMUN.VenteSurSignal) else None
 
 
 def _cloture_au_dessus_de_sa_moyenne(serie, k, periode):
     """Dit si la clôture de la séance `k` est au-dessus de la moyenne simple des `periode` dernières, elle comprise.
 
     ① RÔLE — LE signal de vente de Connors (A-645, A-1656), à un seul endroit.
-    ② CONTEXTE D'APPEL — `vendre`, pour chaque séance de détention d'une fiche à vente sur signal.
+    ② CONTEXTE D'APPEL — `_signal_de_vente`, pour chaque séance de détention d'une fiche qui vend sur la moyenne.
     ③ ENTRÉE — `serie` : les séances de la valeur · `k` : le rang de la séance · `periode` : la période.
     ④ CONDITIONS D'ENTRÉE — `0 <= k < len(serie)`.
     ⑤ SORTIE — UNE valeur : vrai ou faux ; faux s'il n'y a pas encore `periode` clôtures. Safran le 10-04-2025 : clôture
@@ -1084,6 +1106,116 @@ def _cloture_au_dessus_de_sa_moyenne(serie, k, periode):
         return False
     somme = sum(serie[i]["close"] for i in range(k - periode + 1, k + 1))
     return serie[k]["close"] * periode - somme > 1e-9 * somme
+
+
+def _cloture_sous_sa_moyenne(serie, k, nombre):
+    """Dit si la clôture de la séance `k` est sous la moyenne simple des `nombre` dernières, elle comprise.
+
+    ① RÔLE — Le signal de vente de l'idée C-288, « le cours finit de nouveau sous sa moyenne », à un seul endroit.
+    ② CONTEXTE D'APPEL — `_signal_de_vente`, pour chaque séance de détention d'une fiche qui porte « clôture < MMn ».
+    ③ ENTRÉE — `serie` : les séances de la valeur · `k` : le rang de la séance · `nombre` : le nombre de clôtures.
+    ④ CONDITIONS D'ENTRÉE — `0 <= k < len(serie)`.
+    ⑤ SORTIE — UNE valeur : vrai ou faux ; faux s'il n'y a pas encore `nombre` clôtures. Clôtures 10, 12, 11, nombre 3 :
+      moyenne 11, clôture 11 → faux (pile dessus) ; puis 10 : moyenne 11 → vrai.
+      [rend: 1]
+    ⑥ TRAITEMENT — somme des clôtures contre clôture × nombre, STRICTEMENT dessous d'un milliardième.
+    ⑦ UNITÉ — euros ; séances COTÉES de la valeur.
+    ⑧ POURQUOI — Le miroir de `_cloture_au_dessus_de_sa_moyenne` : pile sur la moyenne, aucune des deux ne vend. Écrite à
+      part et non déduite de l'autre par « non » : « pas au-dessus » vendrait aussi un cours pile à sa moyenne et, tant que
+      les clôtures manquent, dès le premier soir.
+    ⑨ CE QUI CLOCHE — ① Cours non corrigés du dividende : le détachement fait baisser le cours, pas la moyenne ; il peut
+      donc DÉCLENCHER la vente, alors qu'il la retarde pour « clôture > MMn ». ② Un trou de cotation est enjambé : ce sont
+      les dernières clôtures COTÉES, alors que l'achat de C-288 compte 200 séances de la bourse et admet 190 cours : les
+      deux moyennes peuvent différer un peu. ③ Une longue moyenne est refaite chaque soir : 200 additions. Les trois :
+      choix à valider par Jean-Luc.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if nombre > k + 1:
+        return False
+    total = sum(serie[i]["close"] for i in range(k + 1 - nombre, k + 1))
+    return total - nombre * serie[k]["close"] > 1e-9 * total
+
+
+def _cloture_au_plus_haut(serie, k, nombre):
+    """Dit si la clôture de la séance `k` est la plus haute des `nombre` dernières, elle comprise.
+
+    ① RÔLE — Le signal de vente « nouveau plus haut » du livre de Connors (chapitres 10 et 13, C-107), à un seul endroit.
+    ② CONTEXTE D'APPEL — `_signal_de_vente`.
+    ③ ENTRÉE — `serie` : les séances de la valeur · `k` : le rang de la séance · `nombre` : le nombre de clôtures.
+    ④ CONDITIONS D'ENTRÉE — `0 <= k < len(serie)`.
+    ⑤ SORTIE — UNE valeur : vrai ou faux ; faux s'il n'y a pas encore `nombre` clôtures. Clôtures 10, 12, 11, 12, nombre
+      3 : vrai au rang 3 (12 égale le plus haut des trois) ; faux au rang 2.
+      [rend: 1]
+    ⑥ TRAITEMENT — clôture ≥ maximum des clôtures ; des CLÔTURES, jamais les plus hauts de séance.
+    ⑦ UNITÉ — euros ; séances COTÉES de la valeur.
+    ⑧ POURQUOI — Le livre dit « clôture au plus haut des 7 dernières séances » (fiche du chapitre 10 : en clôture, celle du
+      jour comprise).
+    ⑨ CE QUI CLOCHE — ① Une clôture ÉGALE au plus haut vend : le livre ne dit rien de l'égalité ; à valider par Jean-Luc. Un
+      cours immobile vend donc dès le lendemain. ② Cours non corrigés du dividende, trou enjambé : comme la moyenne.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return k + 1 >= nombre and serie[k]["close"] >= max(serie[i]["close"] for i in range(k - nombre + 1, k + 1))
+
+
+def _rsi_2_au_dessus(serie, k, seuil):
+    """Dit si le RSI de Wilder sur 2 séances, à la clôture de la séance `k`, est au-dessus de `seuil`.
+
+    ① RÔLE — Le signal de vente « RSI(2) au-dessus de 65, 70 ou 75 » du livre (chapitres 9 et 13, C-104, C-106).
+    ② CONTEXTE D'APPEL — `_signal_de_vente`.
+    ③ ENTRÉE — `serie` : les séances de la valeur · `k` : le rang de la séance · `seuil` : de 1 à 99.
+    ④ CONDITIONS D'ENTRÉE — `0 <= k < len(serie)` ; `programmes/MODULE_SIGNAL_RSI2_CONNORS.py` est à côté de ce fichier.
+    ⑤ SORTIE — UNE valeur : vrai ou faux ; faux tant que le RSI n'est pas défini (moins de 3 clôtures, cours immobile).
+      Clôtures 10, 11, 10, 12 : RSI 50 au rang 2, 83,33 au rang 3 → vrai à 65 au rang 3 seulement.
+      [rend: 1]
+    ⑥ TRAITEMENT — `rsi_wilder` du module d'achat (R-708 : jamais recopié) sur les dernières clôtures cotées, autant que
+      `memoire_signaux_rsi2` en demande (68 pour 2 séances) ; STRICTEMENT au-dessus, d'un milliardième.
+    ⑦ UNITÉ — points de RSI, de 0 à 100.
+    ⑧ POURQUOI — LA MÉMOIRE DU LISSAGE. Le lissage de Wilder se souvient de tout le passé, de moitié en moitié : après 64
+      séances il pèse moins de 2⁻⁶⁴, sous la précision des nombres. En relisant 68 clôtures à chaque fois, le RSI ne
+      dépend ni du jour d'achat, ni de l'endroit où la série commence ou s'arrête : la coupure des années de réglage et le
+      test du pire, qui raccourcissent la série par la FIN, ne changent rien. À UN TROU DE COTATION : le juge coupe la
+      série pour l'ACHAT (le RSI y repart de zéro), jamais pour la VENTE — une position traverse le trou, ses moyennes
+      aussi. Les deux RSI diffèrent alors quelques séances (l'écart est divisé par deux chaque jour).
+    ⑨ CE QUI CLOCHE — ① Le livre calcule peut-être son RSI autrement (moyennes simples, lexique de la fiche du chapitre 10) ;
+      Jean-Luc a validé Wilder pour l'achat (A-1656), la vente prend le même. ② Tout au début d'une série, moins de 68
+      clôtures : le RSI dépend de son point de départ, comme celui de l'achat.
+    ⑩ EFFET — Charge le module d'achat au premier appel.
+    ⑪ TERMINAISON — Rend la main ; ImportError si le module manque.
+      [sort: non]
+    """
+    import MODULE_SIGNAL_RSI2_CONNORS as R
+    debut = max(0, k + 1 - R.memoire_signaux_rsi2(2, seuil, 0))
+    rsi = R.rsi_wilder([serie[i]["close"] for i in range(debut, k + 1)], 2)[-1]
+    return rsi is not None and rsi > seuil + 1e-9
+
+
+# LE CALCUL DE CHAQUE RÈGLE DE VENTE : les mêmes noms que COMMUN.FAMILLES_DE_VENTE_SUR_SIGNAL (l'épreuve F01 les confronte)
+SIGNAUX_DE_VENTE = {"moyenne": _cloture_au_dessus_de_sa_moyenne, "sous la moyenne": _cloture_sous_sa_moyenne,
+                    "plus haut": _cloture_au_plus_haut, "RSI 2": _rsi_2_au_dessus}
+
+
+def _signal_de_vente(serie, k, signal):
+    """Dit si le signal de vente tombe à la clôture de la séance `k`.
+
+    ① RÔLE — L'UNIQUE aiguillage entre les règles de vente sur signal (A-645).
+    ② CONTEXTE D'APPEL — `vendre`, pour chaque séance de détention, et une fois au dernier jour des données.
+    ③ ENTRÉE — `serie` : les séances de la valeur · `k` : le rang de la séance · `signal` : une `COMMUN.VenteSurSignal`.
+    ④ CONDITIONS D'ENTRÉE — `0 <= k < len(serie)`.
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — SIGNAUX_DE_VENTE[règle](série, rang, nombre).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une règle nouvelle s'ajoute dans la table, sans toucher à `vendre`.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Celui de la règle.
+    ⑪ TERMINAISON — Rend la main ; KeyError sur une règle sans calcul (jamais une autre à sa place).
+      [sort: non]
+    """
+    return SIGNAUX_DE_VENTE[signal.regle](serie, k, signal.nombre)
 
 
 def calendrier_des_seances(cours, lecture=None):
@@ -1210,7 +1342,8 @@ def seuils_de_vente(prix_entree, tp, sl):
     ③ ENTRÉE — `prix_entree` : le prix d'achat en euros · `tp`, `sl` : l'objectif et la perte acceptée en
       FRACTIONS positives du prix d'achat (0.04 et 0.025 pour « +4 % » et « −2,5 % ») ; `sl` peut valoir
       `COMMUN.STOP_AUCUN` (« sans stop », depuis le 11-11-2026, A-541), et `tp` une `COMMUN.VenteSurSignal` (depuis le
-      25-12-2026, A-645) : elle est alors rendue telle quelle, à la place de l'objectif.
+      25-12-2026, A-645) ou `COMMUN.OBJECTIF_AUCUN` (« sans objectif », depuis le 27-12-2026, A-1666) : rendus tels quels, à la
+      place de l'objectif.
     ④ CONDITIONS D'ENTRÉE — Trois nombres ; les seuils sont lus et validés par l'appelant (le juge par
       `seuil_de_la_fiche`, le soir par `reglages_du_registre`, qui l'emprunte au juge).
     ⑤ SORTIE — DEUX valeurs : l'objectif, puis le stop, en euros, chacun arrondi à cinq décimales ; sans stop, le
@@ -1242,7 +1375,8 @@ def seuils_de_vente(prix_entree, tp, sl):
         return seuils_de_vente(prix_entree, tp, 0.0)[0], sl
     # LA VENTE SUR SIGNAL (A-645, 25-12-2026) tient la place de l'objectif : elle passe telle quelle, le stop se pose
     # par la ligne commune (appelée avec un objectif nul, dont le prix est jeté).
-    if _periode_du_signal(tp) is not None:
+    # « SANS OBJECTIF » (A-1666, décision de Jean-Luc du 27-12-2026 à 19h00) passe de la même façon.
+    if _vente_sur_signal(tp) is not None or tp is _objectif_aucun():
         return tp, seuils_de_vente(prix_entree, 0.0, sl)[1]
     return float("%.5f" % (prix_entree * (1.0 + tp))), float("%.5f" % (prix_entree * (1.0 - sl)))
 
@@ -1303,6 +1437,40 @@ def _du_dividende(dividendes, appliques):
     return {"dividende": sum(m for _, m in appliques), "detachements": list(appliques)}
 
 
+def prix_d_achat_fixe(serie, j, achat, seances=None):
+    """Dit à quel prix un ordre d'achat à prix fixé s'exécute à la séance `j`, ou None s'il ne s'exécute pas : LA décision, pour tout le dépôt.
+
+    ① RÔLE — Le seul endroit où se décide un achat à prix fixé (R-708 ; décision de Jean-Luc du 27-12-2026 à 19h48, A-1666).
+    ② CONTEXTE D'APPEL — `JUGE_DES_STRATEGIES.jouer_une_entree` ; l'épreuve qui compte les achats sans regarder un gain.
+    ③ ENTRÉE — `serie` : les séances de la valeur · `j` : le rang de la séance d'achat · `achat` : un `COMMUN.AchatAPrixFixe` ·
+      `seances` : le calendrier de la Bourse, ou None.
+    ④ CONDITIONS D'ENTRÉE — `serie[j - 1]` est la séance du SIGNAL ; ses cours et ceux de `serie[j]` sont dans la même unité : c'est la
+      même série, corrigée des divisions d'actions, pas des dividendes (R-108).
+    ⑤ SORTIE — UNE valeur : un prix, ou None. Clôture 100, 5 % : plus bas 95,01 → None ; ouverture 98, plus bas 94 → 95 ; ouverture 93 → 93.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `j` à 0 : pas de séance avant, None · ② la séance de Bourse qui suit le signal n'est pas `serie[j]` (l'action n'a
+      pas de cours ce jour-là) : l'ordre a expiré, None · ③ ouverture au prix fixé ou dessous : l'ouverture · ④ plus bas au prix fixé
+      ou dessous : le prix fixé · ⑤ sinon None.
+    ⑦ UNITÉ — celle de la série (euros par titre).
+    ⑧ POURQUOI — Un ordre d'achat à prix maximum s'exécute au mieux : une ouverture plus basse s'obtient au prix d'ouverture.
+    ⑨ CE QUI CLOCHE — ① Un plus bas ÉGAL au prix fixé compte comme acheté ; en vrai, il se peut que l'ordre ne passe pas (même
+      question qu'A-953 pour l'objectif). ② Le jour d'un détachement de dividende, le cours baisse du montant versé sans que ce soit
+      une vraie baisse : l'ordre peut s'exécuter pour cette seule raison (R-305 le déconseille, sans programme). ③ Sans calendrier,
+      un trou n'est pas vu.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if j < 1:
+        return None
+    if seances is not None and seance_d_echeance(seances, serie[j - 1]["date"], 1) != serie[j]["date"]:
+        return None
+    fixe, b = achat.prix(serie[j - 1]["close"]), serie[j]
+    if b["open"] <= fixe:
+        return b["open"]
+    return fixe if b["low"] <= fixe else None
+
+
 def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
     """Dit quand et à quel prix se revend un achat fait à l'ouverture de la séance `j` : LA décision de vente, pour tout le dépôt.
 
@@ -1320,8 +1488,10 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
       pour « +4 % » et « −2,5 % » ; les prix sont alors posés par `seuils_de_vente`), soit `objectif` et `stop` (les
       prix en euros, déjà posés : ceux qu'une position du soir porte depuis son achat). `sl` ou `stop` peut valoir
       `COMMUN.STOP_AUCUN` (« sans stop », depuis le 11-11-2026 : A-541, compléments du 19-10-2026 ; A-645). `tp` peut être
-      une `COMMUN.VenteSurSignal` (depuis le 25-12-2026, A-645 : la vente de Connors, « clôture > MM5 »). La vente
-      porte, AU CHOIX, soit la clé « horizon », l'échéance en SÉANCES DU CALENDRIER après l'achat, un entier > 0, ou
+      une `COMMUN.VenteSurSignal` (depuis le 25-12-2026, A-645 : « clôture > MM5 », « clôture = plus haut de 7 »,
+      « RSI2 > 65 » ; « clôture < MM200 » depuis le 28-12-2026, A-1659), ou `COMMUN.OBJECTIF_AUCUN` (« sans objectif », depuis le 27-12-2026, A-1666). La vente
+      peut porter « prix_d_achat » (A-1666, 27-12-2026), le prix d'un achat à prix fixé, à la place de l'ouverture : permis seulement
+      sans objectif chiffré ni stop. Elle porte, AU CHOIX, soit la clé « horizon », l'échéance en SÉANCES DU CALENDRIER après l'achat, un entier > 0, ou
       `COMMUN.HORIZON_AUCUNE` (aucune durée maximale), soit la clé « echeance », la DATE de l'échéance, AAAA-MM-JJ, déjà
       posée par `seance_d_echeance` (le soir la porte dans la position, depuis le 27-11-2026, lot L2) · `seances` : le
       calendrier des séances, liste triée AAAA-MM-JJ (`calendrier_des_seances`), sur lequel se compte `horizon`
@@ -1337,10 +1507,10 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
       voir ⑨).
     ⑤ SORTIE — UNE valeur : None si la position reste ouverte (`"garder"` : l'échéance n'est pas encore dans la
       série, ou il n'y en a pas) ou si l'achat tombe sur la DERNIÈRE séance sans qu'un seuil y soit touché
-      (`"vendre"` : aucune séance après lui) ; sinon un dictionnaire de six clés — `pe` (l'ouverture de `serie[j]`),
+      (`"vendre"` : aucune séance après lui) ; sinon un dictionnaire de six clés — `pe` (l'ouverture de `serie[j]`, ou le prix d'achat reçu),
       `px` (le prix de vente), `motif` (`SL_GAP`, `TP_GAP`, `SL`, `TP`, `HORIZON` ou `SIGNAL`), `date_sortie`, `objectif` et
       `stop` (les deux seuils en euros, pour le prix de convention ; `stop` vaut `COMMUN.STOP_AUCUN` sans stop, et
-      aucun motif `SL…` n'est alors possible ; sur signal, `objectif` vaut plus l'infini, et aucun motif `TP…` n'est possible). AVEC `dividendes` (lot D), DEUX clés de plus : `dividende` (euros PAR
+      aucun motif `SL…` n'est alors possible ; sur signal, `objectif` vaut plus l'infini, sans objectif la sentinelle `COMMUN.OBJECTIF_AUCUN`, et aucun motif `TP…` n'est possible). AVEC `dividendes` (lot D), DEUX clés de plus : `dividende` (euros PAR
       TITRE, la somme des montants détachés pendant la position, séance de sortie comprise) et `detachements` (la liste
       des (date, montant en euros par titre) appliqués) ; `objectif` et `stop` sont alors ceux EN VIGUEUR à la sortie,
       baissés. UNE ÉCHÉANCE SANS COURS POUR LA VALEUR (un trou, une suspension) vend
@@ -1354,14 +1524,14 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
       [rend: 1]
     ⑥ TRAITEMENT — ① refuser un `fin_des_donnees` inconnu, une vente qui porte à la fois « horizon » et
       « echeance », une paire de seuils ambiguë, un horizon qui n'est ni un entier > 0 ni HORIZON_AUCUNE, une échéance
-      illisible ou pas après l'achat, un calendrier `seances` qui ne couvre pas l'achat et la fin de la série
+      illisible ou pas après l'achat, une règle sans objectif, sans stop et sans durée (elle ne vendrait jamais), un calendrier `seances` qui ne couvre pas l'achat et la fin de la série
       (`calendrier_couvre_la_serie` : vide, tronqué, sans la séance d'achat) · ② prix d'achat = ouverture de `serie[j]` (R-601) ; seuils en euros reçus, ou
       posés par `seuils_de_vente` (arrondis à cinq décimales, n°311) ; sans stop, le stop TESTÉ vaut moins l'infini,
       le stop RENDU la sentinelle · ③ date de l'échéance : reçue (`echeance`), ou la `horizon`-ième séance du
       calendrier après l'achat (`seance_d_echeance`), ou aucune (HORIZON_AUCUNE, ou calendrier trop court) · ④ parcourir
       les séances de la série depuis `serie[j]`, séance d'achat comprise (R-608) : une séance APRÈS l'échéance (celle-ci
       n'avait pas de cours) vend à son ouverture, motif `HORIZON` (R-112 ②) ; vente sur signal : une séance dont la
-      VEILLE a clôturé au-dessus de sa moyenne vend à son ouverture, motif `SIGNAL`, avant tout autre test ; sinon `tester_seance`, et vendre à la
+      VEILLE a donné le signal (`_signal_de_vente`) vend à son ouverture, motif `SIGNAL`, avant tout autre test ; sinon `tester_seance`, et vendre à la
       première qui touche un seuil ; la séance DE l'échéance, non touchée, vend à sa clôture, motif `HORIZON` · ⑤ sinon
       (fin des données) : `"garder"` rend None ; `"vendre"` vend à la dernière clôture connue, motif `HORIZON` (durée
       chiffrée) ou `FIN_DES_DONNEES` (durée « aucune », ou signal de vente tombé ce dernier jour), ou rend None s'il n'y a aucune séance après l'achat.
@@ -1382,6 +1552,8 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
       La vente sur signal : décisions de Jean-Luc du 31-10-2026 à 17h24 et du 25-12-2026 à 14h19 (A-645, A-1656) ; ses
       bords (ouverture du lendemain, séance d'achat, dernier jour, trou) : etudes/CONCEPTION_VENTE_SUR_SIGNAL_2026-12-25.md,
       à valider par lui.
+      « Sans objectif » : décision de Jean-Luc du 27-12-2026 à 19h00 (A-1666), « la revendre au bout de cinq jours de Bourse,
+      celui de l'achat compris, à la clôture, sans objectif de gain ni limite de perte » : la durée, qui existait, fait tout.
       « Sans stop » : décision de Jean-Luc du 19-10-2026 à 20h22 (« et bien sûr, ajoutez le sans stop », A-541), pour
       que la moulinette mesure ce que le stop rapporte ou coûte ; contrat du stop « sans stop » dans `programmes/COMMUN.py`.
     ⑨ CE QUI CLOCHE — Consigné, non corrigé (R-752) : · SANS `seances`, l'échéance se compte encore en LIGNES de la
@@ -1452,6 +1624,11 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
             echeance = serie[j + h]["date"] if j + h < len(serie) else None
     pe = serie[j]["open"]
     en_euros, en_fractions = ("objectif" in vente or "stop" in vente), ("tp" in vente or "sl" in vente)
+    # L'ACHAT À PRIX FIXÉ (A-1666, décision de Jean-Luc du 27-12-2026 à 19h48) : le prix est DÉCIDÉ par `prix_d_achat_fixe`, reçu ici.
+    if "prix_d_achat" in vente:
+        pe = vente["prix_d_achat"]
+        if not 0.0 < pe <= serie[j]["open"]:   # un prix maximum n'est jamais payé plus cher que l'ouverture
+            raise ValueError("vendre : prix d'achat %r au-dessus de l'ouverture du %s (%r)" % (pe, serie[j]["date"], serie[j]["open"]))
     if en_euros and en_fractions:
         raise ValueError("vendre : seuils ambigus, la vente porte à la fois tp/sl et objectif/stop")
     if en_euros:
@@ -1473,9 +1650,20 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
     # le juge sur les longues séries).
     # LA VENTE SUR SIGNAL (A-645, décision de Jean-Luc du 25-12-2026 à 14h19) tient la place de l'objectif : celui-ci vaut
     # alors plus l'infini, qu'aucun prix n'atteint, comme pour la revente au hasard.
-    periode = _periode_du_signal(objectif)
-    if periode is not None:
+    signal = _vente_sur_signal(objectif)
+    if signal is not None:
         objectif = float("inf")
+    # « SANS OBJECTIF » (A-1666, décision de Jean-Luc du 27-12-2026 à 19h00) : même infini pour le TEST d'une séance ; la vente
+    # rendue porte le mot, jamais ce nombre (A-541 ⑤). Sans stop ni durée non plus, rien ne vendrait : refusé.
+    sans_objectif = objectif if objectif is _objectif_aucun() else None
+    if sans_objectif is not None:
+        if aucune and stop <= 0.0:
+            import COMMUN
+            raise ValueError("vendre : " + COMMUN.MOTIF_NE_VENDRAIT_JAMAIS)
+        objectif = float("inf")
+    if "prix_d_achat" in vente and (objectif != float("inf") or stop != float("-inf")):
+        import COMMUN
+        raise ValueError("vendre : " + COMMUN.MOTIF_PRIX_FIXE_AVEC_SEUIL)
     _a_detacher = [x for x in (dividendes or []) if x["date"] > serie[j]["date"]]
     _appliques = []
     for k in range(j, len(serie)):
@@ -1491,24 +1679,24 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
                 stop = round(stop - _montant, 5)
                 stop_rendu = stop
             _appliques.append((_x["date"], _montant))
-        if periode is not None and k > j and _cloture_au_dessus_de_sa_moyenne(serie, k - 1, periode):
+        if signal is not None and k > j and _signal_de_vente(serie, k - 1, signal):
             # LE SIGNAL DE LA VEILLE SE VEND À L'OUVERTURE : la clôture n'est connue qu'après la fermeture. La séance
             # d'achat compte (R-608) ; après un trou, c'est la première ouverture cotée. Avant le stop : l'ouverture est
             # le premier prix de la séance.
             return {"pe": pe, "px": b["open"], "motif": "SIGNAL", "date_sortie": b["date"],
-                    "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
+                    "objectif": sans_objectif or objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
         if echeance is not None and b["date"] > echeance:
             # L'ÉCHÉANCE N'A PAS DE COURS POUR LA VALEUR (R-112 ② : « la vente se fait à l'ouverture de la reprise ») :
             # la première séance cotée après elle vend à son ouverture, le premier prix possible.
             return {"pe": pe, "px": b["open"], "motif": "HORIZON", "date_sortie": b["date"],
-                    "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
+                    "objectif": sans_objectif or objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
         r = tester_seance(b, objectif, stop)
         if r:
             return {"pe": pe, "px": r[0], "motif": r[1], "date_sortie": b["date"],
-                    "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
+                    "objectif": sans_objectif or objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
         if echeance is not None and b["date"] == echeance:
             return {"pe": pe, "px": b["close"], "motif": "HORIZON", "date_sortie": b["date"],
-                    "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
+                    "objectif": sans_objectif or objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
     # LA SERIE S'ARRETE AVANT L'ECHEANCE (ou il n'y en a pas) : le soir GARDE la position, le juge,
     # qui rejoue un passe fini, la VEND a la derniere cloture (RealTest : « when the data ends before the test does »).
     if fin_des_donnees == "garder" or j + 1 >= len(serie):
@@ -1519,11 +1707,11 @@ def vendre(serie, j, vente, fin_des_donnees, seances=None, dividendes=None):
     # le dit, ici et nulle part ailleurs (R-708) ; `resumer` du juge et la moulinette le lisent pour les mettre à part.
     # C'est la marque « NON TERMINÉE » de R-505 v2 (A-1100) : jamais une vente HORIZON au dernier cours.
     # Un signal tombé le DERNIER jour n'a pas d'ouverture où se vendre : non terminée aussi, même avec une durée chiffrée.
-    if periode is not None and _cloture_au_dessus_de_sa_moyenne(serie, len(serie) - 1, periode):
+    if signal is not None and _signal_de_vente(serie, len(serie) - 1, signal):
         aucune = True
     motif = _motif_fin_des_donnees() if aucune else "HORIZON"
     return {"pe": pe, "px": dernier["close"], "motif": motif, "date_sortie": dernier["date"],
-            "objectif": objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
+            "objectif": sans_objectif or objectif, "stop": stop_rendu, **_du_dividende(dividendes, _appliques)}
 
 # ══════════════════════════════════════════════════════════════
 # CALIBRAGE — reproduire des résultats connus AVANT tout usage (A-550 ④, ÉTUDE 18 A5).

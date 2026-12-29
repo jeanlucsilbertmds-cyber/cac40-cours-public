@@ -62,7 +62,11 @@ SABOTAGES = [
     ("S3 la tranche ignorée par main", "        choisis = de_la_tranche", "        pass", GRILLE, {"T2"}),
     ("S4 bornes non gardées", "    if not (_entier(k) and _entier(n)) or n < 1 or not 0 <= k < n:",
      "    if not (_entier(k) and _entier(n)) or n < 1:", DECOUPE, {"T4"}),
-    ("S5 la famille redevient une épreuve d'un tenant", '"--tranche", "{k}", "{n}"], "tranches": 6,', '], ',
+    # S5 vise la ligne de la GRILLE par son option propre « --loi-en-attente », sans le nombre de tranches (28-12-2026) :
+    # une seconde famille de 6 tranches, dans la même table depuis le 12-12-2026, rendait l'ancien texte double.
+    ("S5 la famille redevient une épreuve d'un tenant",
+     '"--loi-en-attente", "--saboter", "--tranche", "{k}", "{n}"], "tranches": ',
+     '"--loi-en-attente", "--saboter"], "tranches_retirees_par_s5": ',
      TABLE, {"T1", "T2"}),
 ]
 

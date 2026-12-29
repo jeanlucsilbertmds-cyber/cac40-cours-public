@@ -1046,7 +1046,8 @@ AVEC_LES_SOURCES = {"E3", "E5"}
 # R… : les programmes faussés du relecteur du 05-11-2026, adaptés à la table simplifiée ; ils doivent mordre hors E1.
 SABOTAGES = [
     ("S1 table déposée : un montant changé", "E1", "diffère de la table déposée", TABLE, None, None, False),
-    ("S2 la vérification de l'empreinte retirée", "E2", "distribution décidée changée sans son carnet", PROGRAMME,
+    ("S2 la vérification de l'empreinte retirée", "E2", "distribution décidée changée sans son carnet",
+     "programmes/LIRE_AU_CARNET_DE_PROVENANCE.py",
      '    if hashlib.sha256(octets).hexdigest() != lignes[0]["sha256"]:\n        raise Refus(f"{chemin} : empreinte différente de celle du carnet")\n',
      "", False),
     ("S3 un dividende de la source oublié", "E3", "AC', '2019-05-10", PROGRAMME,

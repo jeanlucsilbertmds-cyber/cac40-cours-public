@@ -519,8 +519,8 @@ SABOTAGES = [
     # LOT DES MANQUES DU JUGE (05-12-2026) : la revente vit dans `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente`
     # (écrite une fois pour la porte et la moulinette, R-708) ; S23 et S23b y sont recalés, même sens
     ("S23_revente_avec_objectif", "MODULE_CONTROLE_2_DU_HASARD.py",
-     'juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu))',
-     'juge.jouer_une_entree(v, cours[v], j, 0.04, 0.025, d, mod_pos, lecture, None, recu))', "P5"),
+     'juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu,\n',
+     'juge.jouer_une_entree(v, cours[v], j, 0.04, 0.025, d, mod_pos, lecture, None, recu,\n', "P5"),
     ("S24_revente_non_jouee", "JUGER_UNE_FICHE.py", 'MODES_DU_HASARD = ("meme_type", "valeur", "revente")',
      'MODES_DU_HASARD = ("meme_type", "valeur")', "P5"),
     # réunion 2 : la revente au hasard payée hors glissement alors que la stratégie le paie (A-1068 (c), R-708)

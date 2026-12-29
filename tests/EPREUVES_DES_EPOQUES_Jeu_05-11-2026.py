@@ -66,6 +66,9 @@ K_ILLUSTRATIF = 69            # k du relevé n°192, repris par le superviseur (
 SEUIL_EPOQUE = 0.05           # la clé epoque_perdante de la table de R-505, recopiée pour l'épreuve seulement
 NOUVELLES = ("lire_les_epoques", "loi_de_student_inferieure", "probabilite_epoque_perdante",
              "minimum_d_epoques_gagnantes", "controle_des_epoques", "afficher_le_groupe_temoin")
+# Les deux seuls arguments facultatifs admis, et seulement à None : « variance regroupée absente → ancien calcul ». Ce
+# n'est pas un seuil (décision de Jean-Luc du 03-12-2026 à 21h47, A-1241).
+FACULTATIFS_ADMIS = {"probabilite_epoque_perdante": ("gains_de_la_strategie", "n_retenu_de_la_strategie")}
 LITTERAUX_PERMIS = {0, 1, 2, 0.5, 100}   # constantes des formules et plafond d'itérations, nommés dans les fonctions
 PROPOSEES = "2000-01-03..2007-12-31 ; 2008-01-02..2012-12-31 ; 2013-01-02..2019-12-31 ; 2020-01-02..2023-12-29"
 
@@ -145,6 +148,10 @@ def charger(chemin, nom):
     """
     spec = importlib.util.spec_from_file_location(nom, chemin)
     mod = importlib.util.module_from_spec(spec)
+    # Inscrit AVANT l'exécution, comme le fait un import ordinaire : la porte de la chaîne reçoit le juge par
+    # `sys.modules[__name__]` (JUGE_DES_STRATEGIES, `main`) ; sans cette ligne, KeyError et rien n'est éprouvé
+    # (rouge de nuit du 21-11 au 28-12-2026).
+    sys.modules[nom] = mod
     spec.loader.exec_module(mod)
     return mod
 
@@ -392,14 +399,19 @@ def cas(chemin_module, chemin_donnees):
         for n in arbre.body:
             if isinstance(n, ast.FunctionDef) and n.name in NOUVELLES:
                 vues.add(n.name)
-                if n.args.defaults or any(d is not None for d in n.args.kw_defaults):
-                    fautes.append("%s : argument par défaut" % n.name)
+                places = n.args.posonlyargs + n.args.args
+                facultatifs = list(zip([a.arg for a in places][len(places) - len(n.args.defaults):], n.args.defaults))
+                facultatifs += [(a.arg, d) for a, d in zip(n.args.kwonlyargs, n.args.kw_defaults) if d is not None]
+                for arg, d in facultatifs:
+                    if not (arg in FACULTATIFS_ADMIS.get(n.name, ()) and isinstance(d, ast.Constant) and d.value is None):
+                        fautes.append("%s : argument par défaut %s" % (n.name, arg))
                 corps = n.body[1:] if (n.body and isinstance(n.body[0], ast.Expr)
                                       and isinstance(n.body[0].value, ast.Constant)) else n.body
                 for noeud in ast.walk(ast.Module(body=corps, type_ignores=[])):
                     if isinstance(noeud, ast.Constant):
                         v = noeud.value
-                        if isinstance(v, str) and re.search(r"\d{4}", v):
+                        # le numéro d'une décision (« A-1241 ») n'est pas une date ; il est ôté, le reste est cherché
+                        if isinstance(v, str) and re.search(r"\d{4}", re.sub(r"(?<![\w-])A-\d{3,4}(?![\d-])", "", v)):
                             fautes.append("%s : texte daté %r" % (n.name, v[:30]))
                         elif isinstance(v, (int, float)) and not isinstance(v, bool) and v not in LITTERAUX_PERMIS:
                             fautes.append("%s : nombre %r" % (n.name, v))
@@ -567,19 +579,21 @@ def cas(chemin_module, chemin_donnees):
     def e14():
         """① RÔLE — E14 : une époque sans aucune opération n'est ni gagnante ni perdante. ② CONTEXTE D'APPEL — `cas`.
         ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — (vert, détail). [rend: 2] ⑥ TRAITEMENT — ① quatre époques,
-        des gains seulement dans la première : 1 gagnante, minimum 3 → BLOQUE, et les trois vides portent 0 opération,
-        `gagnante` faux, `p_perdante` None · ② trois époques gagnantes et la dernière vide : 3 gagnantes, pas 4.
+        des gains seulement dans la première : 1 gagnante, minimum 3 affiché, et les trois vides portent 0 opération,
+        `gagnante` faux, `p_perdante` None ; état PASSE, car depuis A-1096 (Jean-Luc, 27-11-2026 à 19h04) le minimum
+        n'est plus une condition mais « seulement AFFICHÉ » (l'épreuve attendait BLOQUE) · ② trois époques gagnantes et la dernière vide : 3 gagnantes, pas 4.
         ⑦ UNITÉ — époques. ⑧ POURQUOI — compter une époque vide comme gagnante ouvrirait la porte à une stratégie qui
         ne joue que dans un seul climat (relecture S_per t1, R10) ; le ⑥ de `controle_des_epoques` le promet.
-        ⑨ CE QUI CLOCHE — la raison du BLOQUE ne nomme pas les époques vides : elles ne se voient que dans le détail
-        (BACKLOG). ⑩ EFFET — — ⑪ TERMINAISON — rend la main. [sort: non]
+        ⑨ CE QUI CLOCHE — les époques vides ne se voient que dans le détail (BACKLOG). ⑩ EFFET — — ⑪ TERMINAISON — rend la main. [sort: non]
         """
         gains = [1200 + 13 * j for j in range(12)]
         seule = m.controle_des_epoques(fabriquer(quatre, [gains, [], [], []]), quatre, parts_ans, s69, SEUIL_EPOQUE)
         vides = seule["detail"]["epoques"][1:]
         trois = m.controle_des_epoques(fabriquer(quatre, [gains, gains, gains, []]), quatre, parts_ans, s69,
                                        SEUIL_EPOQUE)
-        ok = (seule["valeur"] == 1 and seule["etat"] == "BLOQUE" and seule["seuil"] == 3
+        ok = (seule["valeur"] == 1 and seule["etat"] == "PASSE" and seule["seuil"] == 3
+              and seule["detail"]["epoques_gagnantes"] == 1 and seule["detail"]["minimum_d_epoques_gagnantes"] == 3
+              and len(vides) == 3
               and all(e["n_operations"] == 0 and e["gagnante"] is False and e["p_perdante"] is None for e in vides)
               and trois["valeur"] == 3 and trois["detail"]["epoques"][3]["gagnante"] is False)
         return ok, "une seule époque jouée : %s gagnante(s), %s, « %s » ; trois jouées + une vide : %s gagnante(s), %s" \
@@ -710,7 +724,8 @@ def main():
             code_s, sortie_s = lancer_copie(racine, donnees, sab)
             rouges = [ligne.split(" — ")[0].replace("ROUGE  ", "") for ligne in sortie_s.splitlines()
                       if ligne.startswith("ROUGE")]
-            mord = code_s != 0 and bool(rouges)
+            # le cas VISÉ doit rougir : un autre rouge ne prouve rien sur la protection retirée (relecture du 28-12-2026)
+            mord = code_s != 0 and all(any(re.match(vise + r"(?![0-9])", r) for r in rouges) for vise in sab[1].split())
             ok &= mord
             print("== %s (vise %s) : code %d, %s — rouges : %s" % (sab[0], sab[1], code_s,
                                                                    "MORD" if mord else "NE MORD PAS",
