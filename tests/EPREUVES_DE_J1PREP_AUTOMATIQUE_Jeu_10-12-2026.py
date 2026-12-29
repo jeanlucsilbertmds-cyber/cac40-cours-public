@@ -25,7 +25,11 @@ que le chemin normal pose, pousse et enchaîne l'examen final :
   J10 envoi déjà posé une fois puis chaîne retirée de la branche principale : refus « DÉJÀ été posé une fois » ;
   J11 la branche principale distante bouge pendant J1PREP : poussée refusée, refus « git push refusé », dépôt revenu ;
   J12 le lanceur (`juger_les_retenues`, --depot) après ④ : J1PREP automatique PUIS ⑤ — commit marqué poussé, porte
-     appelée une fois, état « RENDU », étape « j1prep » de code 0.
+     appelée une fois, état « RENDU », étape « j1prep » de code 0 ;
+  J13 (24-12-2026, A-1647) le même lanceur, la fiche mère du dépôt jugé portant « EXAMEN FERMÉ » : ni J1PREP ni la porte ne
+     sont appelés, rien n'est poussé, état TERMINÉ, code 0, et `examen_final` porte la raison du verrou ;
+  J14 (24-12-2026, réserve R1) le même, le VRAI fichier du registre portant deux lignes de la fiche, l'ancienne marquée, la
+     dernière sans marque : arrêt pareil, « MARQUE PERDUE ».
 DOUBLURES. ① `PREPARER_J1PREP.py` de la COPIE est remplacé par une doublure qui écrit ce que J1PREP écrit (chaîne
 recopiée, une fiche et une déclaration par version, un relevé par version) et, selon le mode écrit dans la copie
 (.mode_j1prep), une faute. Raison : on éprouve ici les CONTRÔLES du poseur et l'enchaînement ; le vrai `preparer`
@@ -141,6 +145,11 @@ SABOTAGES = {
                              "    if False:\n        return (", "J2"),
     "S12_lanceur_sans_j1prep": (LANCEUR, '        code = E.lancer(racine, ch, "lanceur/j1prep", POSEUR, racine, depot, sid, essai, delai=DELAI_DE_J1PREP)\n',
                                 "        code = 0\n", "J12"),
+    "S13_lanceur_sans_verrou": (LANCEUR, "        attente = P._examen_ferme(depot, fiches, fiches.get(sid) or {})\n",
+                                "        attente = \"\"\n", "J13"),
+    "S14_histoire_ignoree": (os.path.join("programmes", "CONTRATS_DES_FICHIERS.py"),
+                             "            if cle_d_identite(l.get(\"id\")) == cle_d_identite(identifiant)]\n",
+                             "            if cle_d_identite(l.get(\"id\")) == cle_d_identite(identifiant)][-1:]\n", "J14"),
 }
 
 
@@ -225,7 +234,7 @@ def propre_au_depart(depot, origine):
 
 
 def cas(source, travail, sabotage):
-    """Joue J1 à J12 ; rend [(nom, vert, détail)].
+    """Joue J1 à J14 ; rend [(nom, vert, détail)].
 
     ① RÔLE — Les cas de l'en-tête. ② CONTEXTE D'APPEL — `jouer`. ③ ENTRÉE — `source`, `travail`, `sabotage`.
     ④ CONDITIONS D'ENTRÉE — `travail` vide. ⑤ SORTIE — UNE valeur : la liste des cas. [rend: 1]
@@ -302,7 +311,7 @@ def cas(source, travail, sabotage):
                 "code %d · appelé %s · %s" % (c, appele, o[-300:])))
     # J12 — le lanceur après ④ : J1PREP automatique, puis ⑤
     copie, depot, origine = neuf("j12", "bon")
-    r = subprocess.run([sys.executable, "-B", "-c", r'''
+    lancer = lambda copie, depot: subprocess.run([sys.executable, "-B", "-c", r'''
 import json, os, sys
 sys.path.insert(0, os.path.join(sys.argv[1], "programmes"))
 import LANCER_UNE_STRATEGIE as L, VERIFIER_LA_CHAINE as V
@@ -311,10 +320,11 @@ ch = V.dossier(copie, sid, essai)
 os.makedirs(os.path.join(ch, "lanceur"), exist_ok=True)
 e = {"strategie": sid, "essai": essai, "etapes": []}
 c = L.juger_les_retenues(copie, sid, essai, ch, e, depot)
-print(json.dumps({"c": c, "x": e.get("examen_final"), "etapes": e["etapes"]}, ensure_ascii=False))
+print(json.dumps({"c": c, "x": e.get("examen_final"), "etapes": e["etapes"], "statut": e.get("statut")}, ensure_ascii=False))
 ''', copie, EX.SID, EX.ESSAI, depot], capture_output=True, text=True, timeout=300, cwd=copie,
         env=dict(os.environ, GIT_AUTHOR_NAME="e", GIT_AUTHOR_EMAIL="e@invalid", GIT_COMMITTER_NAME="e",
                  GIT_COMMITTER_EMAIL="e@invalid"))
+    r = lancer(copie, depot)
     try:
         d = json.loads(r.stdout.strip().splitlines()[-1])
         _n, msgs = etat_du_distant(origine)
@@ -328,6 +338,29 @@ print(json.dumps({"c": c, "x": e.get("examen_final"), "etapes": e["etapes"]}, en
     except Exception as e:      # noqa: BLE001 — un cas qui n'a pas pu tourner est rouge
         vert, detail = False, "%s: %s · %s" % (type(e).__name__, e, (r.stderr or r.stdout)[-600:])
     res.append(("J12 le lanceur après ④ : J1PREP automatique PUIS ⑤, une fois chacun", vert, detail))
+    # J13, J14 — l'examen fermé par la fiche mère du dépôt jugé : le lanceur s'arrête après ④, comme sans dépôt
+    import CONTRATS_DES_FICHIERS as C     # posé sur le chemin par `monter`
+    for nom, dit, suite, debut in (
+            ("J13", "examen fermé", "", "EXAMEN FERMÉ : "),
+            ("J14", "marque perdue par une ligne ajoutée", "%s,1,\n" % EX.SID, "EXAMEN FERMÉ, MARQUE PERDUE ")):
+        copie, depot, origine = neuf(nom.lower(), "bon")
+        with open(os.path.join(depot, C.REGISTRE_DES_STRATEGIES), "w", encoding="utf-8") as h:
+            h.write("id,tp,bloque_par\n%s,1,EXAMEN FERMÉ (épreuve)\n%s" % (EX.SID, suite))
+        git(depot, "-c", "user.name=e", "-c", "user.email=e@invalid", "commit", "-q", "-a", "-m", "examen fermé")
+        git(depot, "push", "-q", "origin", "HEAD:refs/heads/main")
+        n5, _m = etat_du_distant(origine)
+        r = lancer(copie, depot)
+        try:
+            d = json.loads(r.stdout.strip().splitlines()[-1])
+            n6, _m = etat_du_distant(origine)
+            appele, portes = os.path.exists(os.path.join(copie, ".appel_j1prep")), len(EX.appels(depot))
+            vert = (d["c"] == 0 and str(d["x"]).startswith(debut) and "la fiche %s" % EX.SID in str(d["x"]) and d["etapes"] == []
+                    and not appele and portes == 0 and n6 == n5 and d["statut"] == "TERMINÉ")
+            detail = "code %s · %r · étapes %s · J1PREP appelé %s · porte %d · commits %d → %d" % (
+                d["c"], d["x"], d["etapes"], appele, portes, n5, n6)
+        except Exception as e:      # noqa: BLE001 — un cas qui n'a pas pu tourner est rouge
+            vert, detail = False, "%s: %s · %s" % (type(e).__name__, e, (r.stderr or r.stdout)[-600:])
+        res.append(("%s %s : le lanceur s'arrête après ④, ni J1PREP ni porte, rien poussé, code 0" % (nom, dit), vert, detail))
     return res
 
 
@@ -350,7 +383,7 @@ def main(argv):
     """Rend le code de sortie. ① RÔLE — chef d'orchestre. ② CONTEXTE D'APPEL — ligne de commande. ③ ENTRÉE — `argv`.
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : 0, 1 ou 2. [rend: 1] ⑥ TRAITEMENT — « --cas » : jouer les cas
     d'un passage et écrire leur JSON ; sinon Z0, puis les sabotages ; un sabotage MORD si le cas qu'il vise rougit ;
-    Z0 doit avoir ses 12 cas verts. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731, R-734. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — affiche.
+    Z0 doit avoir ses 14 cas verts. ⑦ UNITÉ — —. ⑧ POURQUOI — R-731, R-734. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — affiche.
     ⑪ TERMINAISON — rend la main. [sort: oui — code]"""
     if argv[:1] == ["--cas"]:
         source, travail, sab = argv[1], argv[2], argv[3]
@@ -368,7 +401,7 @@ def main(argv):
         print("  %s  %s%s" % ("VERT " if vert else "ROUGE", nom, "" if vert else "\n         " + str(detail)[:900]))
     rouges = [c for c in z0 if not c[1]]
     print("== Z0 : %d cas, %d rouge(s)" % (len(z0), len(rouges)))
-    code = 1 if rouges or len(z0) < 12 else 0
+    code = 1 if rouges or len(z0) < 14 else 0
     if "--saboter" in argv or choisis:
         for sab in (choisis or SABOTAGES):
             vise = SABOTAGES[sab][3]
