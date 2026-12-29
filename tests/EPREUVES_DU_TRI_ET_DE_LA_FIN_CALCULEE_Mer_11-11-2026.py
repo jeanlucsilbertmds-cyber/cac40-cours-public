@@ -70,11 +70,11 @@ import types
 
 def _passe_e4_2(T, ligne, conditions):
     """Appelle `TRIER_LES_VARIANTES.passe_le_critere` avec les deux barres d'E4-2 (lot essai-e42, 05-12-2026), les cases
-    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 sur 199 tirages, sous N = 1 et la largeur 0,5) : cette épreuve
+    d'E4-2 rendues NEUTRES (p70 = 0, p_hasard_70 = 0 à météo égale, A-1668, sous N = 1 et la largeur 0,5) : cette épreuve
     éprouve d'autres conditions ; E4-2 a ses épreuves (tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py).
     ①appeler ②cette épreuve ③module, ligne, conditions ④— ⑤les trois valeurs de passe_le_critere ⑥copie de la ligne
     ⑦— ⑧la signature a gagné `barres` ⑨— ⑩— ⑪rend. [rend: 3] [sort: non]"""
-    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="199"), conditions,
+    return T.passe_le_critere(dict(ligne, p70="0", p_hasard_70="0", tirages_hasard_70="aucun, à météo égale"), conditions,
                               {"N": 1, "largeur": 0.5})
 
 
@@ -715,7 +715,7 @@ def volume(champs_contrat, n=None, **changer):
     ⑤ SORTIE — UNE valeur : la liste des lignes. [rend: 1]
     ⑥ TRAITEMENT — Colonnes « _70 » recopiées de la période entière ; conditions communes VRAIES (fiche
       IND-001-RETEST au registre, maître, sa frontière), par `conditions_reelles` ; cases E4-2 NEUTRES (p70 1e-06,
-      p_hasard_70 0.005, tirages lus au module, versions de l'essai = lignes fabriquées), sauf `changer`.
+      p_hasard_70 0.005, le mot « sans tirage » du contrat, versions de l'essai = lignes fabriquées), sauf `changer`.
     ⑦ UNITÉ — — ⑧ POURQUOI — Le compte et les refus ne dépendent pas de la coupure ; ce fichier est FABRIQUÉ et dit.
     ⑨ CE QUI CLOCHE — Voir l'en-tête, ⑨ ③. ⑩ EFFET — Lit des fichiers. ⑪ TERMINAISON — Rend la main. [sort: non]
     """
@@ -724,8 +724,8 @@ def volume(champs_contrat, n=None, **changer):
     retenir_les_chiffres_reels(reel)          # garde de fuite (REU10 §4.3) : gardés, jamais affichés
     if "tirages" not in FIXTURE:
         sys.path.insert(0, os.path.join(RACINE, "programmes"))
-        import MODULE_CONTROLE_2_DU_HASARD as C2_
-        FIXTURE["tirages"] = C2_.TIRAGES_DU_FILTRE_LARGE      # LU, pas « 199 » en clair (R-708)
+        import CONTRATS_DES_FICHIERS as V_
+        FIXTURE["tirages"] = V_.SANS_TIRAGE_A_METEO_EGALE      # A-1668 : le mot que JOUER écrit ; un nombre dit l'ancien calcul, non mesurable
     garde = reel[:n] if n else reel
     lignes = []
     for l in garde:
@@ -739,10 +739,9 @@ def volume(champs_contrat, n=None, **changer):
                  # éprouvés ici n'en dépendent pas ; sa propre épreuve est EPREUVES_DE_LA_REUNION_2_E4 (E43)
                  types_perdants_70="0",
                  # E4-2 (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026, condition ⑦ ③) : FABRIQUÉES
-                 # NEUTRES pour les comptes éprouvés ici — p70 1e-06 (sous 1/N pour tout N ≤ 10⁶), p_hasard_70 0.005
-                 # (= 1/200, la plus petite valeur atteignable à 199 tirages : une valeur RÉELLEMENT possible), les
-                 # tirages du filtre large LUS au module ; l'exclusion par les barres est l'affaire de l'épreuve E4-2
-                 p70="1e-06", p_hasard_70="0.005", tirages_hasard_70=str(FIXTURE["tirages"]),
+                 # NEUTRES pour les comptes éprouvés ici — p70 1e-06 (sous 1/N pour tout N ≤ 10⁶), p_hasard_70 0.005,
+                 # et le mot « sans tirage » LU au contrat (A-1668, 29-12-2026) ; l'exclusion par les barres est l'affaire de l'épreuve E4-2
+                 p70="1e-06", p_hasard_70="0.005", tirages_hasard_70=FIXTURE["tirages"],
                  versions_dans_l_essai=str(len(garde)))
         x.update(changer)
         lignes.append({c: x.get(c, "") for c in champs_contrat})   # l'empreinte des réglages : posée par `ecrire`
@@ -777,7 +776,7 @@ def famille_tri():
         c, s = lancer(P_TRI, racine_d_essai(), out, F["resultats"])
         # ③bis (superviseur R-759 du 05-12-2026, condition ⑦) : les VRAIS résultats de JOUER portent de vraies p70 et
         # p_hasard_70 ; l'attendu applique les deux barres d'E4-2, RÉÉCRITES ICI (mandat inversé, jamais l'appel de
-        # TRIER) : p70 < 1/N strict, N = versions essayées ; p_hasard_70 < largeur strict ; 1/tirages < largeur ; case
+        # TRIER) : p70 < 1/N strict, N = versions essayées ; p_hasard_70 < largeur strict, mesurée à météo égale (A-1668) ; case
         # vide → écartée. La largeur est LUE dans la racine d'essai.
         sys.path.insert(0, os.path.join(RACINE, "programmes"))
         import MODULE_CONTROLE_2_DU_HASARD as C2_
@@ -788,10 +787,10 @@ def famille_tri():
             """①barres E4-2 ②T1 ③ligne ④— ⑤vrai/faux ⑥comparaisons strictes ⑦probabilités ⑧③bis ⑨— ⑩— ⑪rend.
             [rend: 1] [sort: non]"""
             try:
-                p70, ph, tir = float(l["p70"]), float(l["p_hasard_70"]), int(l["tirages_hasard_70"])
+                p70, ph = float(l["p70"]), float(l["p_hasard_70"])
             except (KeyError, TypeError, ValueError):
                 return False
-            return larg is not None and tir > 0 and p70 < 1.0 / n_ess and ph < larg and 1.0 / tir < larg
+            return larg is not None and l["tirages_hasard_70"] == "aucun, à météo égale" and p70 < 1.0 / n_ess and ph < larg
         att = {l["id_version"] for l in reel if int(l["operations_70"]) > 0 and float(l["gain_net_euros_70"]) > 0
                and l.get("types_perdants_70") == "0"     # réunion 2 : la condition 3 de l'étape 4 (E4-3)
                and e42(l)}

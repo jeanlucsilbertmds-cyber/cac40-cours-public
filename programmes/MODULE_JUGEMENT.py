@@ -1025,9 +1025,9 @@ def observations_independantes(ops):
       fonction `juger`, une fois par stratégie jugée, pour l'AFFICHER · (b)
       `controle_des_epoques` de ce module, une fois par époque qui porte une
       opération · (c) `grille_de_validation` de ce module, une fois par appel
-      (contrôle n°4 de R-505) · (d) `_types_perdants` de
-      `programmes/BANC_DES_STRATEGIES_SIMULEES.py`, une fois par type de
-      marché. (b), (c) et (d) ne lisent pas `p_hasard` : ils paient les permutations
+      (contrôle n°4 de R-505) · (d) jusqu'au 28-12-2026, `_types_perdants` de
+      `programmes/BANC_DES_STRATEGIES_SIMULEES.py` ; il appelle désormais
+      `controle_ou_la_version_joue`. (b) et (c) ne lisent pas `p_hasard` : ils paient les permutations
       pour rien, laissés tels quels et consignés (BACKLOG A-1611). DEPUIS LE
       21-12-2026, `perte_a_coup_sur_d_un_type` ne l'appelle PLUS : elle appelle
       `compte_des_observations_independantes`, sans permutations. CE QUI ÉTAIT
@@ -3929,331 +3929,423 @@ def borne_basse_gain(ops, n_tirages=2000, graine=GRAINE):
 
 
 # ─────────────────────────────────────────────────────────────────────
-# LE MOTIF DÉCALÉ — le tirage du contrôle 2 « mieux que le jour au hasard » (A-1471, 13-12-2026)
+# LE HASARD À MÉTÉO ÉGALE (A-1668) — le contrôle « mieux que le hasard »
 # ─────────────────────────────────────────────────────────────────────
-# Le nombre maximal d'essais pour placer UNE grappe à UN tirage. Un essai échoue quand une action tirée n'a pas d'achat
-# permis un des jours décalés (hors de l'indice, hors de la période) ou qu'un achat placé ne se termine jamais. Au-delà,
-# la grappe compte à la borne d'A-1128 et le contrôle rend INCONNU, jamais « réussi ». 1 000 : choisi, pas mesuré
-# optimal ; sur le banc du 13-12-2026 (actions toutes permises), le premier essai réussit presque toujours.
-ESSAIS_DU_MOTIF = 1000
-# (13-12-2026, 14h24) PLUS DE MINIMUM DE DÉPARTS PAR GRAPPE : décision de Jean-Luc (« 1 ») — la règle est calculée
-# sur les COMBINAISONS, au contrôle 2 (`MODULE_CONTROLE_2_DU_HASARD.juger_les_placements`) : le nombre TOTAL de
-# placements distincts de la version (produit, sur ses grappes, du nombre de départs de chacune) doit atteindre
-# 1 ÷ (la barre réellement appliquée). Une grappe qui n'a que son propre départ compte pour 1 dans ce produit.
+# LE SENS : aucun jour n'est tiré au sort. Chaque séance, le gain de la version est comparé à celui d'un placement sans idée : la
+# même somme, en moyenne, tous les jours de la même météo (les quatre types de marché, connus la veille), sur tout l'indice. Les
+# écarts s'additionnent, et se divisent par leur ampleur. Deux notes, la plus faible est gardée.
+# DÉCISIONS de Jean-Luc : 28-12-2026 à 17h26, cette méthode REMPLACE l'ancien calcul, sans garder les deux ; 28-12-2026 à 23h02, accord après
+# l'essai sur vrais cours (etudes/METEO_EGALE_2026-12-28/RESULTATS), avec deux limites écrites dans chaque fiche concernée : trop sévère pour
+# qui n'achète que dans l'agitation ; ne prouve rien pour un achat à prix fixé.
+# CE QU'ELLE REMPLACE : jusque-là, les achats de la version étaient déplacés en bloc vers des dates tirées au sort (« motif décalé », A-1471).
+# Ce hasard revendait plus tôt que la version : de 7 à 22 fausses stratégies sur 100 passaient au seuil de 5 (A-1673), et les versions qui
+# achètent presque sans arrêt ne se mesuraient pas (C-107, C-110). Méthode : superviseur R-759, CONDITIONS_DE_MARCHE.md, corrigée par la
+# contre-expertise du 28-12-2026.
+CE_QUE_JUGE_LA_METEO_EGALE = "à météo égale, avant frais ; ne juge pas le choix de la météo"
+LIMITES_DE_LA_METEO_EGALE = (
+    "achat et vente jugés ensemble", "le choix de la météo n'est pas jugé",
+    "actions plus remuantes que l'ensemble : non corrigé ; au-delà de la barre du bêta, sur tous les achats ou sur ceux faits en marché haussier, INCONNU",
+    "ventes par objectif et par stop non essayées",
+    "dividendes non comptés, ni pour la stratégie ni pour l'indice",
+    "action qui cesse de coter : vendue au dernier cours connu, la perte d'après n'est pas vue",
+    "moins de 20 achats comparables pendant l'examen : cela ne se voit qu'après le regard, INCONNU, et l'examen est dépensé",
+    "peu d'achats pendant l'examen : le bêta mesuré varie au hasard et peut rendre INCONNU une version qui ne choisit rien : 11 à 13 fois sur 100 "
+    "à 20 achats, 4 à 9 à 50, 1 à 4 à 100 (cours inventés) ; cela non plus ne se voit pas avant le regard")
+ACHATS_MINIMUM_A_METEO_EGALE = 20      # plancher des essais du superviseur du 28-12-2026 ; à valider par Jean-Luc
+# UN ACHAT À PRIX FIXÉ (Jean-Luc, 28-12-2026 à 23h02) : 160 signes au plus, la moulinette coupe au-delà.
+PRIX_FIXE_NE_PROUVE_RIEN = ("achat à prix fixé : ce contrôle ne prouve rien. Le rebond entre le plus bas et la clôture du même jour y passe pour du "
+                            "talent (A-1668)")
+# LES ACTIONS PLUS REMUANTES QUE L'INDICE (choix du Chat du 28-12-2026, À CONFIRMER PAR JEAN-LUC) : le bêta dit de combien une action bouge quand
+# l'indice bouge de 1. Une version dont les achats ont un bêta moyen au-dessus de cette barre gagne la hausse de l'indice en plus grand : c'est du
+# risque, pas du talent, et ce contrôle ne le retire pas → INCONNU. LA BARRE EST MESURÉE, sur 2 500 histoires inventées de 20 ans où le marché
+# monte de 6 % par an : bêta moyen 1,04 → 6,6 fausses stratégies acceptées sur 100 ; 1,09 → 8,6 ; 1,14 → 13,8. La limite de Jean-Luc, 7,5
+# (A-1482), est donc atteinte vers 1,06. Dans un marché qui monterait de 20 % par an, il faudrait une barre plus basse : 1,14 y laisse passer 58,5
+# fausses sur 100 ; sous 1,09, rien n'y est mesuré. LES ACHATS FAITS EN MARCHÉ HAUSSIER SE REGARDENT AUSSI SEULS, s'il y en a au moins 20
+# (29-12-2026) : des actions vives dans la hausse et calmes dans la baisse gardent une moyenne sous 1,06 ; elles passaient jusqu'à 13,7 fois sur
+# 100 (9,2 avec un gain positif) dans un marché à longues hausses et longues baisses ; avec cette seconde barre, 0. Programmes, règle écrite
+# avant et sorties : etudes/METEO_EGALE_2026-12-28/BARRE_DU_BETA.
+BETA_MAXIMUM_A_METEO_EGALE = 1.06
+SEANCES_DU_BETA, SEANCES_MINIMUM_DU_BETA = 250, 60
+# Le début de deux raisons, lu par la fiche pour les dire en clair (R-708).
+DEBUT_TROP_REMUANTES, DEBUT_PAS_ASSEZ_D_ACHATS = "actions achetées plus remuantes que les autres", "pas assez d'achats comparables"
+# Les ventes faites à l'OUVERTURE d'une séance (MODULE_POSITIONS.vendre ⑤) ; HORIZON l'est seulement après une séance sans cours.
+MOTIFS_VENDUS_A_L_OUVERTURE = ("SIGNAL", "SL_GAP", "TP_GAP")
 
 
-def grappes_du_motif(intervalles):
-    """Range les opérations d'une version en GRAPPES : celles dont les périodes de détention se chevauchent ou se touchent.
+def noter_a_meteo_egale(gains, exposes, indice, types, jugee, attente=None):
+    """Rend la note retenue, sa probabilité et les deux notes. TOUTE LA FORMULE EST ICI : c'est la seule fonction à corriger.
 
-    ① RÔLE — Dire quelles opérations le hasard du contrôle 2 doit déplacer ENSEMBLE (A-1471, le « motif décalé »).
-    ② CONTEXTE D'APPEL — `_tirer_le_motif_decale`, une fois par appel d'`etalon_hasard` en mode « meme_type » ; les
-      épreuves tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py (E2, et ses sabotages qui la remplacent).
-    ③ ENTRÉE — `intervalles` : une liste de couples (début, fin) en RANGS DE SÉANCE du calendrier commun, un par
-      opération : début = rang de la date du SIGNAL, fin = rang de la date de SORTIE RÉELLE (objectif, stop, horizon,
-      ou la dernière séance pour une position non terminée).
-    ④ CONDITIONS D'ENTRÉE — début ≤ fin pour chaque couple (l'appelant le garantit).
-    ⑤ SORTIE — UNE valeur : une liste de grappes, chaque grappe étant la liste des INDICES (dans `intervalles`) de ses
-      opérations, rangées par début croissant ; chaque indice figure dans exactement une grappe.
-      [rend: 1]
-    ⑥ TRAITEMENT — ① trier les opérations par début · ② ouvrir une grappe ; une opération dont le début est ≤ à la plus
-      grande fin de la grappe en cours la rejoint (« se chevauchent ou se touchent » : vendre un jour et recevoir un
-      signal le même jour compte comme se toucher), sinon elle ouvre une nouvelle grappe.
-    ⑦ UNITÉ — Rangs de séance.
-    ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 12h51 (« 1 », à la question « Que ferait un expert ? ») : le
-      motif décalé du superviseur R-759 du 13-12-2026. La grappe vient des détentions RÉELLES et jamais d'un paramètre
-      d'horizon H : avec « aucune durée maximale » (HORIZON_AUCUNE), H n'existe pas, et une sortie au stop rend deux
-      achats rapprochés indépendants (superviseur, « pourquoi c'est une rustine », point 3).
-    ⑨ CE QUI CLOCHE — ① « Se touchent » englobe une vente à la séance du signal suivant ; une vente la veille du
-      signal suivant ne la touche pas : la frontière est un choix, pas une mesure. ② Une version qui achète sans
-      cesse forme UNE grappe géante, qui ne trouve pas de départ : le contrôle rend alors INCONNU (borne voulue, A-1471 ⑤).
-    ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main : une seule passe sur la liste triée.
-      [sort: non]
-    """
-    ordre = sorted(range(len(intervalles)), key=lambda i: (intervalles[i][0], i))
-    grappes, fin = [], None
-    for i in ordre:
-        debut, f = intervalles[i]
-        if grappes and debut <= fin:
-            grappes[-1].append(i)
-            fin = max(fin, f)
-        else:
-            grappes.append([i])
-            fin = f
-    return grappes
-
-
-def etiquettes_du_motif(places):
-    """Donne à chaque opération d'une grappe l'ÉTIQUETTE de son action : même action → même étiquette.
-
-    ① RÔLE — Garder, dans le motif décalé (A-1471), « la même action plusieurs jours » et « des actions différentes le
-      même jour » : chaque étiquette recevra UNE action tirée au hasard, sans remise.
-    ② CONTEXTE D'APPEL — `_tirer_le_motif_decale`, une fois par grappe ; les épreuves (E1, sabotage 2, qui la remplace
-      par une étiquette par jour).
-    ③ ENTRÉE — `places` : la liste des couples (décalage en séances depuis le premier jour de la grappe, valeur
-      réelle) des opérations de la grappe, dans l'ordre de la grappe.
-    ④ CONDITIONS D'ENTRÉE — Les valeurs se comparent par égalité (mnémoniques ; une opération sans valeur reçoit de
-      l'appelant une valeur unique, donc une étiquette à elle).
-    ⑤ SORTIE — UNE valeur : la liste des étiquettes, des entiers 0, 1, 2… dans l'ordre de première apparition, une
-      par opération.
-      [rend: 1]
-    ⑥ TRAITEMENT — une étiquette neuve par valeur distincte ; le décalage n'est pas lu (le sabotage 2 le lit).
-    ⑦ UNITÉ — —
-    ⑧ POURQUOI — Superviseur R-759 du 13-12-2026 : tirer une action neuve chaque jour (la proposition de l'économètre)
-      efface la dépendance d'un signal qui reste vrai sur une valeur ; mesure, stratégies SANS talent, seuil 0,05 : 5 jours
-      même action 0,095, 10 jours 0,110 ; avec les actions permutées : 0,055 et 0,033.
-    ⑨ CE QUI CLOCHE — —
+    ① RÔLE — Dire de combien la version dépasse un placement sans idée, et la chance d'y arriver sans talent (étapes 13 et 14).
+    ② CONTEXTE D'APPEL — `comparer_a_meteo_egale`, deux fois : pour décider, puis pour information avec `attente` ; les épreuves.
+    ③ ENTRÉE — cinq tableaux, une case par séance comptée, dans l'ordre du temps, historique compris, même sans position : `gains`
+      G(t), euros · `exposes` E(t), euros investis · `indice` R(t), gain moyen des actions permises · `types` : numéro de la météo de
+      la VEILLE · `jugee` : vrai si la séance entre dans la note (faux : historique du réglage, à l'examen) · `attente` : None, ou UN
+      gain moyen par séance, le même pour toutes les météos (information seulement).
+    ④ CONDITIONS D'ENTRÉE — tableaux de même longueur, sans valeur manquante.
+    ⑤ SORTIE — QUATRE valeurs : note retenue, p, note 1, note 2 ; quatre None si l'une des deux n'existe pas.
+      [rend: 4]
+    ⑥ TRAITEMENT — ① note 1 : M(y) = moyenne de E sur toutes les séances JUGÉES de météo y ; X = G − M × R · ② note 2 : M2(t) = moyenne
+      de E sur les séances de même météo AVANT t, depuis le début de l'historique ; la première d'une météo prend E(t) ;
+      X2 = G − M2 × R · ③ chacune = ΣX ÷ √ΣX², sur les séances jugées · ④ retenue : la plus FAIBLE · ⑤ p = 0,5 × erfc(note ÷ √2).
+      Avec `attente` : X = G − E × attente, une seule note.
+    ⑦ UNITÉ — notes sans unité ; p une probabilité.
+    ⑧ POURQUOI — Contre-expertise R-759 du 28-12-2026 à 17h55 : M sur toute la période lit l'avenir ; qui achète après une baisse et garde
+      longtemps passait jusqu'à 15 fois sur 100 au lieu de 5. La note 2 seule est trop indulgente pour qui suit la hausse. Avec la plus
+      faible, aucun des 171 cas essayés ne dépasse 7,5. La division empêche une journée folle de décider seule.
+    ⑨ CE QUI CLOCHE — ① Actions très remuantes dans un marché qui monte : 12,6 à 20,8 passages à tort, NON corrigé (il faudrait E × bêta).
+      ② Trop sévère pour qui suit la hausse (2,3 à 2,7). ③ « La plus faible » a été choisie après avoir vu les mondes de confirmation.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    rang = {}
-    return [rang.setdefault(v, len(rang)) for _, v in places]
-
-
-def actions_permises_au_depart(dispo, permis, cal, p, jours):
-    """Rend les valeurs où le motif décalé pioche, pour UN départ : celles permises à AU MOINS UN jour de la grappe.
-
-    ① RÔLE — Donner au tirage du motif décalé (A-1471) la BONNE population : les valeurs que la stratégie pouvait
-      acheter (dans l'indice ce jour-là, quand la lecture le demande) à l'un des jours où la grappe achète, et non
-      tout l'univers des séries.
-    ② CONTEXTE D'APPEL — `_tirer_le_motif_decale`, une fois par couple (départ, jours de la grappe) — le résultat est
-      gardé en mémoire ; les épreuves tests/EPREUVES_DU_MOTIF_PERMIS_Jeu_17-12-2026.py (E1-COMPOSITION, épreuve « vrai
-      motif atteignable », et leurs sabotages qui la remplacent).
-    ③ ENTRÉE — `dispo` : les valeurs de l'univers présentes dans les cours, dans leur ordre · `permis` : (valeur, date
-      de signal) → séance d'achat permise · `cal` : le calendrier commun (dates triées) · `p` : le rang du départ dans
-      `cal` · `jours` : les décalages DISTINCTS de la grappe, en séances depuis son premier jour.
-    ④ CONDITIONS D'ENTRÉE — p + max(jours) < len(cal) (les départs de `_tirer_le_motif_decale` le garantissent).
-    ⑤ SORTIE — UNE valeur : la liste des valeurs de `dispo` (même ordre) qui ont un achat permis à au moins une des
-      dates cal[p + d], d dans `jours`.
-      [rend: 1]
-    ⑥ TRAITEMENT — un filtre de `dispo`, dans son ordre.
-    ⑦ UNITÉ — Séances.
-    ⑧ POURQUOI — Superviseur R-759 du 17-12-2026, verdict DE FOND sous amendement A1 (délégation de Jean-Luc du
-      16-12-2026 à 07h22 : « Tu as délégation pour terminer tout les traitements selon les avis de l'expert »).
-      Le tirage piochait parmi environ 73 valeurs puis rejetait l'essai si une valeur n'était pas permise (environ 40
-      dans l'indice) : réussite d'un essai ≈ C(40,k) ÷ C(73,k), échec après 1 000 essais 0,26 pour k = 10, 0,97 pour
-      k = 15 (calcul du superviseur) ; aucune des 3 150 versions d'IND-001-RETEST n'avait de p_hasard_70. Le rejet
-      depuis un ensemble qui CONTIENT tous les candidats valides garde la loi du tirage accepté (uniforme sur les
-      k-uplets valides) : seule la population change. LA RÉUNION, JAMAIS L'INTERSECTION SUR TOUTE LA GRAPPE : une
-      valeur sortie de l'indice au milieu de la grappe reste valide pour l'étiquette qui l'achète avant sa sortie ;
-      l'intersection l'exclurait, et le vrai motif deviendrait impossible à son propre départ. L'ORDRE DE `dispo` :
-      quand tout est permis, la liste vaut `dispo` et `random.sample` consomme le générateur à l'identique (E1 rend
-      les mêmes sorties qu'au 13-12-2026).
-    ⑨ CE QUI CLOCHE — ① Une valeur de la réunion peut ne pas être permise aux jours de SON étiquette : l'essai est
-      alors rejeté par l'appelant (la boucle de rejet reste). ② Le poids des départs change : un départ est retenu en
-      proportion de N_valides(p) ÷ C(|U(p)|, k) au lieu de N_valides(p) ÷ C(73, k) — plus proche du « départ tiré
-      uniformément » d'A-1471, non mesuré à part.
-    ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main : une passe sur `dispo` × `jours`.
-      [sort: non]
-    """
-    dates = [cal[p + d] for d in jours]
-    return [v for v in dispo if any((v, d) in permis for d in dates)]
-
-
-def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour, entree, n_tirages, graine):
-    """Tire le hasard du contrôle 2 par le MOTIF DÉCALÉ : chaque grappe déplacée en bloc, ses actions permutées.
-
-    ① RÔLE — LE tirage du mode « meme_type » d'`etalon_hasard` depuis A-1471 (13-12-2026). Il REMPLACE les deux voies
-      d'avant, « un achat tiré par opération » (A-1072, A-1105) et « une journée tirée par date de signal » (A-1380 ③),
-      qui en sont des cas particuliers : une opération isolée est une grappe d'un jour et d'une action ; une journée de
-      m achats isolée est une grappe d'un jour et de m actions.
-    ② CONTEXTE D'APPEL — `etalon_hasard`, mode « meme_type », seulement (donc `MODULE_CONTROLE_2_DU_HASARD.
-      tirer_le_jour_au_hasard`, le juge, la moulinette, le banc B2, le banc des tricheurs, les épreuves).
-    ③ ENTRÉE — `ops` : les opérations réelles (cases `date_signal`, `date_sortie`, `valeur` ; `net` n'est pas lu ici) ·
-      `cours` : séries par valeur (case `date` de chaque séance, textes comparables AAAA-MM-JJ) · `dispo` : les valeurs
-      de l'univers présentes dans `cours` · `par_date` : date de signal → liste des achats permis (valeur, séance
-      d'achat), bâtie par `etalon_hasard` (règle `admis` et période) · `par_type` : type → achats permis ·
-      `types_du_jour` : date → type de marché MESURÉ LE JOUR MÊME (`MODULE_QUAND_JOUER.Decoupage.types`, la définition
-      existante, R-708) · `entree` : la mécanique de la stratégie · `n_tirages` : entier ≥ 1 · `graine` : entier.
-    ④ CONDITIONS D'ENTRÉE — `dispo` non vide ; `ops` non vide.
-    ⑤ SORTIE — UNE valeur : un dictionnaire de onze cases — `taux` (liste, %), `gains` (liste, euros), `joues`
-      (liste, opérations jouées par tirage exploité), `non_termines` (achats tirés non terminés, comptés à part),
-      `placements_log10` (logarithme décimal du nombre total de placements distincts : Σ log10(départs) des grappes
-      tirées ; décision de Jean-Luc du 13-12-2026 à 14h24) ·
-      `sans_achat_termine` (opérations, cumulées sur les tirages, dont la grappe n'a pas pu être placée faute de
-      départ restant — la FIN DES DONNÉES : la borne d'A-1128) · `sans_actions_permises` (opérations, cumulées sur
-      les tirages, dont la grappe n'a pas pu être placée en ESSAIS_DU_MOTIF essais faute d'actions permises aux jours
-      de leurs étiquettes : superviseur R-759 du 17-12-2026, A2) · `sans_depart` (opérations des grappes qui n'ont
-      AUCUN départ possible : trop longues), `grappes` (nombre de grappes tirées), `etendue_max` (la plus longue
-      grappe, du premier signal à la dernière sortie réelle d'une position TERMINÉE, en séances), `essais_max`.
-      [rend: 1]
-    ⑥ TRAITEMENT — ① le calendrier commun : toutes les dates des séries de l'univers, triées · ② garder les opérations
-      dont la date de signal a un type connu (ni absent, ni « INCONNU ») qui a des achats permis — les autres sont
-      comptées par `etalon_hasard` et rendent le contrôle INCONNU ou en sont exclues (A-1117, A-1118), comme avant ·
-      ③ intervalle de chaque opération : du rang du signal au rang de sa sortie réelle (sortie absente → dernière
-      séance) · ④ grappes par `grappes_du_motif`, étiquettes par `etiquettes_du_motif` · ⑤ pour chaque grappe, les
-      DÉPARTS possibles : les dates de signal permises dont le type, mesuré le jour même, est celui du PREMIER jour de
-      la grappe, et assez tôt pour que toute la grappe tienne dans le calendrier (le vrai premier jour en est
-      toujours un) ; aucun départ → `sans_depart` ; le logarithme décimal
-      du nombre de départs s'ajoute à `placements_log10` (le PRODUIT des départs, calculé en logarithme pour ne jamais
-      déborder : 300 grappes de 1 000 départs font 10^900, hors des nombres flottants) ·
-      ⑥ à chaque tirage et pour chaque grappe : tirer un départ ; la population U = les valeurs permises à AU MOINS
-      UN jour de la grappe pour ce départ (`actions_permises_au_depart`, dans l'ordre de `dispo`, gardée en mémoire) ;
-      moins de valeurs que d'étiquettes → essai raté ; sinon tirer dans U sans remise autant d'actions que
-      d'étiquettes (`random.sample`), placer chaque opération au même décalage avec l'action de son étiquette ; un achat non
-      permis ce jour-là → nouvel essai ; un achat qui ne se termine jamais (`entree` rend None : dernière séance) →
-      compté (`non_termines`), son départ RETIRÉ pour toutes les grappes de même type et même étendue (comme le
-      remplacement d'A-1128), nouvel essai ; plus aucun départ restant → `sans_achat_termine` (fin des données) ;
-      ESSAIS_DU_MOTIF essais épuisés avec des départs restants → `sans_actions_permises`
-      · ⑦ cumuler gain, gagnantes et nombre joué ; une opération tirée encore ouverte (`est_non_terminee`) est GARDÉE
-      au dernier cours et comptée à part (A-1154).
-    ⑦ UNITÉ — Gains en EUROS ; taux en POURCENTS ; décalages et étendues en SÉANCES du calendrier commun.
-    ⑧ POURQUOI — DÉCISION DE JEAN-LUC du 13-12-2026 à 12h51, réponse « 1 avec explication autoportante totale partout
-      où nécessaire » à « Que ferait un expert ? » : réparer le contrôle 2 par le motif décalé, en respectant le type de
-      marché du PREMIER jour de chaque suite d'achats. Les FAITS : l'économètre neuf du 13-12-2026 a mesuré que le tirage
-      par journée, appliqué à des achats tombés plusieurs jours de suite (jetons illimités, positions qui se
-      chevauchent), validait à tort 14,5 % (grappes de 5 jours) à 22,5 % (10 jours) des stratégies SANS talent au seuil
-      annoncé de 5 %. Sa réparation (grappe décalée, action tirée chaque jour) a été jugée RUSTINE par le superviseur
-      R-759 : avec la même action plusieurs jours, encore 0,095 à 0,110. Le motif décalé, mesuré par le superviseur :
-      0,03 à 0,07 dans tous ses cas. Mesure sur CE code : voir tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py (E1).
-      C'est le principe des tirages par blocs (Politis et Romano, 1994 ; White, 2000) : la loi du hasard garde la
-      structure de dépendance des achats de la version.
-    ⑨ CE QUI CLOCHE — ① DOCTRINE (A-1105 voulait le type mesuré le jour même pour CHAQUE achat) : seul le PREMIER jour
-      de la grappe garde son type ; les jours suivants ont le type qu'ils ont. Exigence et dépendance ne peuvent pas
-      être tenues ensemble exactement (superviseur) ; Jean-Luc a choisi le premier jour le 13-12-2026. ② Une grappe
-      très longue (version qui achète sans cesse) n'a pas de départ : INCONNU, jamais « réussi ». ③ Le départ est tiré
-      uniformément parmi les jours permis du type, puis l'essai est rejeté si une action n'est pas permise : le
-      tirage favorise donc légèrement les jours où beaucoup d'actions sont permises. Depuis le 17-12-2026 (A1 du
-      superviseur), la pioche se fait dans U(p) et non dans tout `dispo` : le poids d'un départ devient
-      N_valides(p) ÷ C(|U(p)|, k), presque uniforme quand la composition est stable ; la loi du k-uplet à départ donné
-      ne change pas. Avant, la pioche dans environ 73 valeurs dont environ 40 permises faisait échouer 1 000 essais
-      de suite à 26 % (k = 10) et 97 % (k = 15) : aucune des 3 150 versions d'IND-001-RETEST n'était mesurée.
-      ⑧ Un essai épuisé dont certains rejets venaient d'un achat sans lendemain (dernière séance) est compté
-      `sans_actions_permises` si des départs restent : les deux causes ne se séparent pas, les deux rendent INCONNU. ④ Retirer un départ dont un achat ne se termine pas le retire pour TOUTES les actions : prudent,
-      il n'arrive qu'aux dernières séances. ⑤ Le motif tiré peut retomber sur le vrai motif. ⑥ Les grappes
-      d'opérations exclues (jour sans type) ne relient pas les grappes voisines : elles sont retirées avant.
-      ⑦ Le nombre de placements ne compte que les DÉPARTS (pas les permutations d'actions) : il sous-estime la
-      variété du hasard, donc il rend INCONNU plus tôt qu'il ne faudrait — l'erreur est du côté prudent. Il est compté
-      AVANT les retraits des départs sans lendemain (qui en ôtent quelques-uns aux dernières séances).
-    ⑩ EFFET — Exécute `entree` (le module des positions) ; aucun fichier, aucun réseau.
-    ⑪ TERMINAISON — Rend la main : au plus n_tirages × grappes × ESSAIS_DU_MOTIF essais, chacun fini ; ses appels
-      à `entree` rendent la main.
-      [sort: non]
-    """
-    import bisect as _bisect
     import math
-    cal = sorted({sc["date"] for v in dispo for sc in cours[v]})
+    import numpy as np
+    if attente is not None:
+        essais = [exposes * attente]
+    else:
+        tout, passe = np.zeros(len(gains)), np.zeros(len(gains))
+        for y in set(types.tolist()):
+            ici = types == y
+            tout[ici] = exposes[ici & jugee].mean() if (ici & jugee).any() else 0.0
+            e = exposes[ici]
+            avant = np.cumsum(e) - e
+            passe[ici] = np.where(np.arange(len(e)) > 0, avant / np.maximum(np.arange(len(e)), 1), e)
+        essais = [tout * indice, passe * indice]
+    notes = []
+    for retrait in essais:
+        ecarts = (gains - retrait)[jugee]
+        ampleur = math.sqrt(float((ecarts * ecarts).sum()))
+        if not 0.0 < ampleur < float("inf"):
+            return None, None, None, None
+        note = float(ecarts.sum()) / ampleur
+        notes.append(note)
+    retenue = min(notes)
+    return retenue, 0.5 * math.erfc(retenue / math.sqrt(2.0)), notes[0], notes[-1]
+
+
+def seances_du_marche(cours, noms, cal, admis, types_du_jour, debut, fin):
+    """Mesure, séance par séance, ce que fait l'indice, et range les cours pour suivre les positions.
+
+    ① RÔLE — R(t), étape 11.
+    ② CONTEXTE D'APPEL — `comparer_a_meteo_egale` ; l'essai sur vrais cours ; les épreuves.
+    ③ ENTRÉE — `cours` · `noms` : les valeurs · `cal` : le calendrier commun · `admis(v, j)` : la règle d'achat · `types_du_jour` ·
+      `debut` : la première date de signal comptée, ou None · `fin` : la dernière séance comptée.
+    ④ CONDITIONS D'ENTRÉE — chaque séance porte `open` et `close`, positifs.
+    ⑤ SORTIE — UNE valeur : un dictionnaire : `ouverture`, `cloture` (valeur × séance ; la clôture garde le dernier cours connu) ;
+      `indice` R(t) ; `types` (numéro de la météo de la veille, −1 sinon) ; `comptee` (booléen) ; `part_de_la_nuit` ;
+      `attente_unique` ; `achats_permis_par_type` ; `permis` (valeur × séance : l'achat y est permis).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① chaque achat permis (v, j) donne à la séance j le gain de v, de clôture à clôture · ② R = leur moyenne · ③ séance
+      comptée : météo de la veille connue, au moins une action, entre `debut` et `fin` · ④ part de la nuit = Σ nuit² ÷ (Σ nuit² +
+      Σ jour²) de l'indice.
+    ⑦ UNITÉ — Fractions ; euros par titre.
+    ⑧ POURQUOI — Les séances après la dernière date d'achat comptent aussi, jusqu'à la dernière vente : des positions y vivent encore.
+    ⑨ CE QUI CLOCHE — ① La spécification dit « part nuit » et « part jour » sans les chiffrer ; cond.c met un quart et trois quarts,
+      vrai de ses cours inventés seulement. Ici elle est MESURÉE, par l'ampleur : choix à valider. ② Sans dividende, des deux côtés.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
     rang = {d: i for i, d in enumerate(cal)}
-    dernier = len(cal) - 1
-    permis = {}
-    for d, achats in par_date.items():
-        for v, j in achats:
-            permis[(v, d)] = j
-    gardees = []
+    n_v, n_t = len(noms), len(cal)
+    ouverture, cloture = np.full((n_v, n_t), np.nan), np.full((n_v, n_t), np.nan)
+    sommes, permis, permises = np.zeros((4, n_t)), {}, np.zeros((n_v, n_t), dtype=bool)
+    for i, v in enumerate(noms):
+        s = cours[v]
+        for j, b in enumerate(s):
+            t = rang[b["date"]]
+            ouverture[i, t], cloture[i, t] = b["open"], b["close"]
+            if j and (debut is None or s[j - 1]["date"] >= debut) and b["date"] <= fin and admis(v, j):
+                a = s[j - 1]["close"]
+                permises[i, t] = True
+                sommes[:, t] += (1.0, b["close"] / a - 1.0, b["open"] / a - 1.0, b["close"] / b["open"] - 1.0)
+                y = types_du_jour.get(s[j - 1]["date"])
+                if y not in (None, "INCONNU"):
+                    permis[y] = permis.get(y, 0) + 1
+    garde = np.maximum.accumulate(np.where(np.isnan(cloture), 0, np.arange(n_t)), axis=1)
+    numeros = {y: k for k, y in enumerate(sorted({y for y in types_du_jour.values() if y != "INCONNU"}))}
+    types = np.array([-1] + [numeros.get(types_du_jour.get(d), -1) for d in cal[:-1]])
+    comptee = (sommes[0] > 0) & (types >= 0)
+    n = np.where(comptee, sommes[0], 1.0)
+    indice, nuit, jour = (np.where(comptee, x / n, 0.0) for x in sommes[1:])
+    nuit2, jour2 = float((nuit * nuit).sum()), float((jour * jour).sum())
+    return {"ouverture": ouverture, "cloture": np.take_along_axis(cloture, garde, axis=1), "indice": indice, "types": types,
+            "comptee": comptee, "part_de_la_nuit": nuit2 / (nuit2 + jour2) if nuit2 + jour2 > 0 else 0.0,
+            "attente_unique": float(sommes[1][comptee].sum() / max(1.0, sommes[0][comptee].sum())),
+            "achats_permis_par_type": dict(sorted(permis.items())), "permis": permises}
+
+
+def positions_de_la_version(ops, cours, noms, cal, admis, periode, achat_a_prix_fixe=None):
+    """Vérifie chaque achat de la version, et rend ses positions en tableaux.
+
+    ① RÔLE — Étapes 3 à 5 : l'achat est permis, au bon prix, une seule fois ; quand et comment il est vendu.
+    ② CONTEXTE D'APPEL — `comparer_a_meteo_egale` ; les épreuves.
+    ③ ENTRÉE — `ops` : les opérations (`date_signal`, `valeur`, `date_sortie`, `motif`, `px` ; `pe` confronté s'il est là) · `cours`,
+      `noms`, `cal`, `admis`, `periode` · `achat_a_prix_fixe` : un `COMMUN.AchatAPrixFixe`, ou None (achat à l'ouverture).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un dictionnaire de tableaux : `valeur`, `achat`, `vente` (rangs), `prix`, `prix_de_vente`,
+      `a_l_ouverture`.
+      [rend: 1]
+    ⑥ TRAITEMENT — la séance qui suit le signal ; son prix par l'ouverture ou par `MODULE_POSITIONS.prix_d_achat_fixe` ; une position
+      non terminée va à la dernière séance ; une vente est à l'ouverture si son motif le dit, ou si HORIZON vend au cours d'ouverture
+      et non de clôture.
+    ⑦ UNITÉ — Rangs de séance ; euros.
+    ⑧ POURQUOI — Un achat impossible ou mal chiffré fausserait tout en silence.
+    ⑨ CE QUI CLOCHE — Une échéance vendue à l'ouverture un jour où ouverture = clôture est lue « clôture ».
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main ; ValueError sur un achat non permis, en double, ou sans son prix.
+      [sort: non]
+    """
+    import numpy as np
+    rang, rang_v = {d: i for i, d in enumerate(cal)}, {v: i for i, v in enumerate(noms)}
+    lignes, places, vus = [], {}, set()
     for o in ops:
-        t = types_du_jour.get(o["date_signal"])
-        if t is None or t == "INCONNU" or not par_type.get(t):
-            continue
-        gardees.append(o)
-    intervalles, fins_pour_depart = [], []
+        v, d = o.get("valeur"), o["date_signal"]
+        if v in rang_v and v not in places:
+            places[v] = {s["date"]: j for j, s in enumerate(cours[v])}
+        j = places.get(v, {}).get(d, len(cours.get(v, ()))) + 1
+        if j >= len(cours.get(v, ())) or not admis(v, j) or (periode and not periode[0] <= d <= periode[1]) or (v, d) in vus:
+            raise ValueError("à météo égale : l'achat de %s signalé le %s n'est pas permis, ou compté deux fois" % (v, d))
+        vus.add((v, d))
+        if achat_a_prix_fixe is None:
+            prix = cours[v][j]["open"]
+        else:
+            import MODULE_POSITIONS
+            prix = MODULE_POSITIONS.prix_d_achat_fixe(cours[v], j, achat_a_prix_fixe, cal)
+        if prix is None or o.get("px") is None or ("pe" in o and abs(o["pe"] - prix) > 1e-6 * prix):
+            raise ValueError("à météo égale : prix absent ou différent pour %s, signal du %s" % (v, d))
+        k = rang[o["date_sortie"]] if o.get("date_sortie") else len(cal) - 1
+        ouvre = o.get("motif") in MOTIFS_VENDUS_A_L_OUVERTURE
+        if o.get("motif") == "HORIZON":
+            b = cours[v][places[v][cal[k]]]
+            ouvre = o["px"] == b["open"] and o["px"] != b["close"]
+        lignes.append((rang_v[v], rang[cours[v][j]["date"]], k, prix, o["px"], ouvre))
+    v, b, k, prix, px, ouvre = zip(*lignes) if lignes else ((),) * 6
+    return {"valeur": np.array(v, dtype=np.int64), "achat": np.array(b, dtype=np.int64), "vente": np.array(k, dtype=np.int64),
+            "prix": np.array(prix, dtype=float), "prix_de_vente": np.array(px, dtype=float),
+            "a_l_ouverture": np.array(ouvre, dtype=bool)}
+
+
+def gains_et_exposes(positions, marche):
+    """Rend, séance par séance, le gain brut de la version et les euros qu'elle a investis.
+
+    ① RÔLE — G(t) et E(t), étape 12.
+    ② CONTEXTE D'APPEL — `comparer_a_meteo_egale` ; les épreuves.
+    ③ ENTRÉE — `positions` : `positions_de_la_version` · `marche` : `seances_du_marche`.
+    ④ CONDITIONS D'ENTRÉE — vente le jour de l'achat ou après.
+    ⑤ SORTIE — DEUX tableaux, une case par séance du calendrier.
+      [rend: 2]
+    ⑥ TRAITEMENT — titres = 100 000 ÷ prix d'achat · G : du prix d'achat à la clôture, puis de clôture en clôture, puis jusqu'au vrai prix
+      de vente · E : titres × cours de départ ; séance d'achat : part du jour seule ; vente à l'ouverture : part de la nuit seule.
+    ⑦ UNITÉ — Euros, AVANT frais, impôt, glissement et dividende.
+    ⑧ POURQUOI — La somme de G redonne le gain brut réel, au centime : c'est l'épreuve qui garde ce calcul.
+    ⑨ CE QUI CLOCHE — Une séance sans cours vaut un gain nul et reste investie ; l'écart tombe au retour du cours. Une vente en séance
+      (objectif, stop) compte une séance entière.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    clo = marche["cloture"]
+    n_v, n_t = clo.shape
+    v, b, k, o = (positions[c] for c in ("valeur", "achat", "vente", "a_l_ouverture"))
+    q = CAPITAL / positions["prix"]
+    plein = k - (o & (k > b))                          # dernière séance tenue en entier
+    entree, sortie, taille = v * (n_t + 1) + b + 1, v * (n_t + 1) + plein + 1, n_v * (n_t + 1)
+    tenues = np.cumsum((np.bincount(entree, minlength=taille) - np.bincount(sortie, minlength=taille)).reshape(n_v, -1), axis=1)
+    titres = np.cumsum((np.bincount(entree, q, taille) - np.bincount(sortie, q, taille)).reshape(n_v, -1), axis=1)
+    titres = np.where(tenues > 0, titres, 0.0)[:, :n_t]          # un cumul de nombres flottants ne retombe pas exactement à zéro
+    veille = np.hstack([clo[:, :1], clo[:, :-1]])
+    gains = np.where(titres > 0, titres * (clo - veille), 0.0).sum(axis=0)
+    exposes = np.where(titres > 0, titres * veille, 0.0).sum(axis=0)
+    gains += np.bincount(b, q * (clo[v, b] - positions["prix"]), n_t)
+    exposes += np.bincount(b, q * positions["prix"] * (1.0 - marche["part_de_la_nuit"]), n_t)
+    exposes += np.bincount(k, q * veille[v, k] * marche["part_de_la_nuit"] * (o & (k > b)), n_t)
+    return gains + np.bincount(k, q * (positions["prix_de_vente"] - clo[v, plein]), n_t), exposes
+
+
+def avertissement_de_l_agitation(achats_par_type):
+    """Rend la phrase à écrire dans la fiche d'une version qui achète surtout quand le marché est agité ; "" sinon.
+
+    ① RÔLE — Écrire la limite acceptée par Jean-Luc le 28-12-2026 à 23h02 (A-1668), à un seul endroit.
+    ② CONTEXTE D'APPEL — `comparer_a_meteo_egale` ; `FAIRE_LA_FICHE_COMPLETE.avertissement_du_hasard` ; les épreuves.
+    ③ ENTRÉE — `achats_par_type` : {type de marché : nombre d'achats}.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la phrase, ou "".
+      [rend: 1]
+    ⑥ TRAITEMENT — plus de la moitié des achats dans un type agité → la phrase, avec la part.
+    ⑦ UNITÉ — Achats.
+    ⑧ POURQUOI — À la durée d'un examen, 0,9 fausse stratégie sur 100 passe au lieu de 5 : un refus y prouve moins.
+    ⑨ CE QUI CLOCHE — « Plus de la moitié » est un choix du Chat : la forme essayée achetait dans le quart le plus agité, qui n'est pas exactement
+      la météo « agitée » du dépôt. La phrase informe, elle ne change aucun résultat.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    tous = sum(achats_par_type.values())
+    agites = sum(n for t, n in achats_par_type.items() if t.endswith("_AGITEE"))
+    if 2 * agites <= tous:
+        return ""
+    return ("ATTENTION, contrôle trop sévère ici : %d achats sur %d sont faits quand le marché est agité. À la durée d'un examen, 0,9 fausse "
+            "stratégie sur 100 y passe, au lieu de 5 : un refus peut frapper une bonne stratégie (essai du 28-12-2026, A-1668)" % (agites, tous))
+
+
+def beta_moyen_des_achats(positions, marche, retenus=None):
+    """Rend de combien les actions achetées bougent plus que les autres actions permises le même jour ; None si rien ne se mesure.
+
+    ① RÔLE — Reconnaître une version qui choisit ses actions par leur agitation (contre-expertise du 28-12-2026, défaut 2).
+    ② CONTEXTE D'APPEL — `comparer_a_meteo_egale` ; les épreuves.
+    ③ ENTRÉE — `positions` : `positions_de_la_version` · `marche` : `seances_du_marche` · `retenus` : un booléen par achat, ou None (tous).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un nombre (1 : comme les autres), ou None.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① gains de clôture à clôture ; l'ensemble = leur moyenne sur toutes les actions cotées · ② bêta d'une action un soir donné =
+      covariance ÷ variance de l'ensemble, sur les 250 séances finissant ce soir-là (moins au début, 60 au moins) · ③ chaque achat : bêta de
+      l'action le soir du SIGNAL ÷ bêta moyen des actions permises à l'achat · ④ la moyenne.
+    ⑦ UNITÉ — Sans unité.
+    ⑧ POURQUOI — Une version peut choisir des actions remuantes sans que sa fiche le dise : le chiffre se mesure, il ne se déclare pas.
+    ⑨ CE QUI CLOCHE — Avec 20 achats, une version qui ne choisit rien va de 0,92 à 1,08 (9 fois sur 10, cours
+      inventés) : environ une sur dix serait dite INCONNU à tort.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import numpy as np
+    clo, permis = marche["cloture"], marche["permis"]
+    n_t = clo.shape[1]
+    cotee = ~np.isnan(clo)
+    gains = np.zeros_like(clo)
+    gains[:, 1:] = np.where(cotee[:, 1:] & cotee[:, :-1], clo[:, 1:] / np.where(cotee[:, :-1], clo[:, :-1], 1.0) - 1.0, 0.0)
+    ensemble = gains.sum(axis=0) / np.maximum(1, cotee.sum(axis=0))
+    depart = np.maximum(0, np.arange(n_t) - SEANCES_DU_BETA)
+
+    def glissante(x):
+        c = np.cumsum(x, axis=-1)
+        return c - c[..., depart]
+    n = np.maximum(1, np.arange(n_t) - depart)
+    moyenne = glissante(ensemble)
+    variance = glissante(ensemble * ensemble) - moyenne * moyenne / n
+    covariance = glissante(gains * ensemble) - glissante(gains) * moyenne / n
+    premiere = np.where(cotee.any(axis=1), cotee.argmax(axis=1), n_t)
+    connu = (np.arange(n_t) - premiere[:, None] >= SEANCES_MINIMUM_DU_BETA) & (variance > 0)
+    beta = np.where(connu, covariance / np.where(variance > 0, variance, 1.0), 0.0)
+    permis_connus = permis[:, 1:] & connu[:, :-1]
+    des_permis = np.append(0.0, (beta[:, :-1] * permis_connus).sum(axis=0) / np.maximum(1, permis_connus.sum(axis=0)))
+    v, soir = positions["valeur"], positions["achat"] - 1
+    garde = connu[v, soir] & (des_permis[soir + 1] > 0) & (True if retenus is None else np.array(retenus, dtype=bool))
+    return float((beta[v, soir][garde] / des_permis[soir + 1][garde]).mean()) if garde.any() else None
+
+
+def comparer_a_meteo_egale(ops, cours, univers, admis, periode, decoupage, achat_a_prix_fixe=None, marche=None, reglage=None):
+    """Compare la version à un placement sans idée dans la même météo ; rend le rendu du mode « meme_type », sans aucun tirage.
+
+    ① RÔLE — Le contrôle « mieux que le hasard » à météo égale (A-1668, étapes 3 à 16), achat à prix fixé compris.
+    ② CONTEXTE D'APPEL — `etalon_hasard`, mode « meme_type » ; l'essai sur vrais cours.
+    ③ ENTRÉE — `ops`, `cours`, `univers`, `admis`, `periode`, `decoupage` : comme `etalon_hasard` · `achat_a_prix_fixe` : l'ordre de la
+      version, ou None · `marche` : `seances_du_marche` déjà fait pour ces mêmes cours et cette période, ou None · `reglage` : à
+      l'EXAMEN, l'historique : {"debut" : première date de signal du réglage, "fin" : dernière séance du réglage (absente : celle d'avant
+      l'examen), "operations" : celles de la version au réglage} ; None au tri, dont l'historique commence avec la période.
+    ④ CONDITIONS D'ENTRÉE — une météo mesurée le jour même ; datée après coup, ValueError (A-1105 ; contre-expertise : 26 passages à tort
+      sur 100 au lieu de 5) ; avec `reglage`, une `periode`.
+    ⑤ SORTIE — UNE valeur : un dictionnaire : les cases que lit `mesurer_le_hasard`, et `a_meteo_egale` : ce_qui_est_juge,
+      limites, operations_comparees, seances (jugées), historique_du_reglage (vrai s'il est donné), note (retenue), p,
+      note_toute_la_periode, note_seances_passees, note_avec_une_seule_attente (information), part_de_la_nuit, beta_des_achats,
+      beta_des_achats_en_hausse (None s'il y a moins de 20 achats en marché haussier), impossible
+      (la mesure manque) ; ne_prouve_rien (la mesure existe et ne vaut pas preuve : le contrôle rend INCONNU) ; avertissements (textes).
+      [rend: 1]
+    ⑥ TRAITEMENT — ① écarter les jours typés INCONNU (A-1117), relever les jours absents (A-1118) · ② moins de 20 achats → impossible ·
+      ③ positions, marché, gains et euros investis · ④ à l'examen, les euros investis au réglage, AVANT la première séance jugée, font l'historique ; leurs gains n'entrent pas ; la bande
+      retirée entre « fin » et l'examen n'est pas comptée : personne n'y achète, elle abaisserait la moyenne passée ·
+      ⑤ une position tenue un jour non compté → impossible · ⑥ `noter_a_meteo_egale` · ⑦ achat à prix fixé, ou bêta moyen, de tous les achats ou de
+      ceux faits en marché haussier, au-dessus de la barre → `ne_prouve_rien`, la note restant affichée · ⑧ les avertissements.
+    ⑦ UNITÉ — Séances ; probabilité.
+    ⑧ POURQUOI — Jean-Luc, 28-12-2026 à 17h26 : une seule méthode pour toutes les stratégies.
+    ⑨ CE QUI CLOCHE — ① Les `LIMITES_DE_LA_METEO_EGALE`, écrites dans la fiche. ② L'essai sur vrais cours a été fait par ce calcul, pas à travers le juge. ③ Une position du réglage
+      encore tenue à l'examen n'y compte plus ; contre2.c l'y garde. ④ `jour_meme` est déclaré par qui fabrique la météo ; le juge et la
+      moulinette passent `MODULE_QUAND_JOUER.decoupage_par_defaut`, qui ne lit que les séances déjà closes.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. Un achat que `positions_de_la_version` refuse rend `impossible`, sans lever : après le regard, une
+      erreur dépenserait l'examen sans verdict.
+      [sort: non]
+    """
+    import numpy as np
+    du_jour_meme = getattr(decoupage, "jour_meme", False)
+    if du_jour_meme is not True:
+        raise ValueError("à météo égale : MÉTÉO DATÉE APRÈS COUP refusée ; il faut celle mesurée le jour même (A-1105), reçu %r"
+                         % (getattr(decoupage, "nom", decoupage),))
+    types = decoupage.types
+    noms = sorted(v for v in univers if v in cours)
+    absents = [o["date_signal"] for o in ops if types.get(o["date_signal"]) is None]
+    inconnus = [o["date_signal"] for o in ops if types.get(o["date_signal"]) == "INCONNU"]
+    gardees = [o for o in ops if types.get(o["date_signal"]) not in (None, "INCONNU")]
+    par_type = {}
     for o in gardees:
-        d = o["date_signal"]
-        p0 = rang[d] if d in rang else max(0, _bisect.bisect_right(cal, d) - 1)
-        ds = o.get("date_sortie")
-        p1 = dernier if not ds else _bisect.bisect_right(cal, ds) - 1
-        intervalles.append((p0, max(p0, p1)))
-        # pour la place à trouver, une position NON TERMINÉE (ouverte à la fin des données) ne compte que son signal :
-        # sinon toute version qui finit avec une position ouverte aurait une grappe « trop longue » (épreuve R15 de la
-        # réunion I1) ; ses achats décalés sortent où ils sortent, comptés à part s'ils restent ouverts (A-1154)
-        fins_pour_depart.append(p0 if est_non_terminee(o) else max(p0, p1))
-    # les rangs des dates de signal PERMISES, par type mesuré le jour même : les départs possibles
-    rangs_du_type = {}
-    for d in par_date:
-        t = types_du_jour.get(d)
-        if t is not None and t != "INCONNU" and d in rang:
-            rangs_du_type.setdefault(t, []).append(rang[d])
-    for t in rangs_du_type:
-        rangs_du_type[t].sort()
-    grappes, departs, sans_depart, etendue_max = [], {}, 0, 0
-    log10_placements = 0.0
-    for g in grappes_du_motif(intervalles):
-        p_premier = intervalles[g[0]][0]
-        t0 = types_du_jour.get(gardees[g[0]]["date_signal"])
-        decalages = [intervalles[i][0] - p_premier for i in g]
-        places = [(dec, gardees[i].get("valeur") if gardees[i].get("valeur") is not None else ("sans valeur", i))
-                  for dec, i in zip(decalages, g)]
-        etiquettes = etiquettes_du_motif(places)
-        k = max(etiquettes) + 1
-        # l'étendue compte les DÉTENTIONS réelles (du premier signal à la dernière sortie) : un départ n'est possible
-        # que si la grappe entière, sorties comprises, tient dans les données
-        etendue = max(fins_pour_depart[i] for i in g) - p_premier + 1
-        etendue_max = max(etendue_max, etendue)
-        cle = (t0, etendue)
-        if cle not in departs:
-            departs[cle] = [p for p in rangs_du_type.get(t0, []) if p + etendue - 1 <= dernier]
-        if not departs[cle]:
-            sans_depart += len(g)
-            continue
-        # A-1471, décision de Jean-Luc du 13-12-2026 à 14h24 : le PRODUIT des départs, en logarithme décimal
-        log10_placements += math.log10(len(departs[cle]))
-        grappes.append({"cle": cle, "decalages": decalages, "etiquettes": etiquettes, "k": k, "n": len(g),
-                        "jours": tuple(sorted(set(decalages)))})
-    r = random.Random(graine)
-    taux, gains, joues = [], [], []
-    non_termines = sans_achat_termine = sans_actions_permises = 0
-    deja_u = {}
-    for _ in range(n_tirages):
-        g = n = 0
-        somme = 0.0
-        for gr in grappes:
-            tirees = None
-            liste = departs[gr["cle"]]
-            for _essai in range(ESSAIS_DU_MOTIF):
-                if not liste:
-                    break
-                i = r.randrange(len(liste))
-                p = liste[i]
-                # A1 du superviseur R-759 du 17-12-2026 : piocher parmi les valeurs permises à AU MOINS UN jour décalé
-                # de la grappe pour ce départ (dans l'ordre de `dispo`), jamais parmi tout l'univers ; trop peu → essai raté
-                cle_u = (p, gr["jours"])
-                if cle_u not in deja_u:
-                    deja_u[cle_u] = actions_permises_au_depart(dispo, permis, cal, p, gr["jours"])
-                population = deja_u[cle_u]
-                if len(population) < gr["k"]:
-                    continue
-                actions = r.sample(population, gr["k"])
-                achats = []
-                for dec, e in zip(gr["decalages"], gr["etiquettes"]):
-                    j = permis.get((actions[e], cal[p + dec]))
-                    if j is None:
-                        break
-                    achats.append((actions[e], j))
-                else:
-                    jouees = [entree(v, j) for v, j in achats]
-                    nonnes = sum(1 for x in jouees if x is None)
-                    if not nonnes:
-                        tirees = jouees
-                        break
-                    # achat sans lendemain (dernière séance) : il ne se terminera à aucun tirage — compté, départ retiré
-                    non_termines += nonnes
-                    liste[i] = liste[-1]
-                    liste.pop()
-            if tirees is None:
-                if liste:
-                    # A2 du superviseur R-759 du 17-12-2026 : ESSAIS_DU_MOTIF essais sans actions toutes permises —
-                    # compté à part, jamais retiré en silence ; le contrôle 2 rendra INCONNU
-                    sans_actions_permises += gr["n"]
-                else:
-                    sans_achat_termine += gr["n"]     # la borne d'A-1128 (fin des données) : le contrôle 2 rendra INCONNU
-                continue
-            for op in tirees:
-                if est_non_terminee(op):
-                    non_termines += 1             # A-1154 : gardée au dernier cours, comptée à part
-                net = op["net"]
-                n += 1
-                g += 1 if net > 0 else 0
-                somme += net
-        if n:
-            taux.append(100.0 * g / n)
-            gains.append(somme)
-            joues.append(n)
-    return {"taux": taux, "gains": gains, "joues": joues, "non_termines": non_termines,
-            "sans_achat_termine": sans_achat_termine, "sans_actions_permises": sans_actions_permises,
-            "sans_depart": sans_depart, "grappes": len(grappes),
-            "placements_log10": log10_placements,
-            "etendue_max": etendue_max, "essais_max": ESSAIS_DU_MOTIF}
+        par_type[types[o["date_signal"]]] = par_type.get(types[o["date_signal"]], 0) + 1
+    fiche = {"ce_qui_est_juge": CE_QUE_JUGE_LA_METEO_EGALE, "limites": LIMITES_DE_LA_METEO_EGALE, "operations_comparees": len(gardees),
+             "seances": None, "historique_du_reglage": reglage is not None, "note": None, "p": None, "note_toute_la_periode": None,
+             "note_seances_passees": None, "note_avec_une_seule_attente": None, "part_de_la_nuit": None,
+             "beta_des_achats": None, "beta_des_achats_en_hausse": None, "impossible": "", "ne_prouve_rien": "" if achat_a_prix_fixe is None else PRIX_FIXE_NE_PROUVE_RIEN,
+             "avertissements": [x for x in (avertissement_de_l_agitation(par_type),) if x]}
+    rendu = {"mode": "meme_type", "n_tirages": 0, "motif": "à météo égale : aucun tirage", "operations_reelles": len(ops),
+             "operations_par_type": par_type, "achats_permis_par_type": {}, "operations_sans_type": len(inconnus),
+             "signaux_sans_type": sorted(set(inconnus)), "operations_absentes_du_decoupage": len(absents),
+             "signaux_absents_du_decoupage": sorted(set(absents)), "operations_sans_achat_termine": 0, "a_meteo_egale": fiche}
+    if absents or len(gardees) < ACHATS_MINIMUM_A_METEO_EGALE:
+        fiche["impossible"] = (DEBUT_PAS_ASSEZ_D_ACHATS + " : %d, il en faut %d ; %d un jour absent du découpage"
+                               % (len(gardees), ACHATS_MINIMUM_A_METEO_EGALE, len(absents)))
+        return rendu
+    cal = sorted({s["date"] for v in noms for s in cours[v]})
+    anciennes = None
+    try:
+        positions = positions_de_la_version(gardees, cours, noms, cal, admis, periode, achat_a_prix_fixe)
+        if reglage is not None:
+            anciennes = positions_de_la_version([o for o in reglage["operations"] if types.get(o["date_signal"]) not in (None, "INCONNU")],
+                                                cours, noms, cal, admis, (reglage["debut"], max(d for d in cal if d < periode[0])),
+                                                achat_a_prix_fixe)
+    except (ValueError, KeyError) as e:
+        fiche["impossible"] = "à météo égale, calcul impossible : %s" % (e.args[0] if e.args else type(e).__name__)
+        return rendu
+    if marche is None:
+        fin_des_achats = cal[-1] if not periode else next((d for d in cal if d > periode[1]), cal[-1])
+        marche = seances_du_marche(cours, noms, cal, admis, types, reglage["debut"] if reglage else periode[0] if periode else None,
+                                   max(fin_des_achats, cal[int(positions["vente"].max())]))
+    gains, exposes = gains_et_exposes(positions, marche)
+    ici = marche["comptee"]
+    jugee = np.ones(len(cal), dtype=bool)
+    if reglage is not None:
+        # L'EXAMEN : la première séance jugée suit la première date de signal de l'examen ; avant elle, l'historique du réglage
+        jugee = np.array([False] + [d >= periode[0] for d in cal[:-1]])
+        avant = gains_et_exposes(anciennes, marche)[1]
+        exposes = np.where(jugee, exposes, avant)
+        fin_du_reglage = reglage.get("fin")
+        if fin_du_reglage is not None:
+            bande = np.array([d > fin_du_reglage for d in cal]) & ~jugee
+            ici, exposes = ici & ~bande, np.where(bande, 0.0, exposes)
+    rendu["achats_permis_par_type"] = marche["achats_permis_par_type"]
+    fiche.update({"seances": int((ici & jugee).sum()), "part_de_la_nuit": marche["part_de_la_nuit"],
+                  "beta_des_achats": beta_moyen_des_achats(positions, marche)})
+    en_hausse = [types[o["date_signal"]].startswith("HAUSSE") for o in gardees]      # même ordre que `positions`
+    if sum(en_hausse) >= ACHATS_MINIMUM_A_METEO_EGALE:
+        fiche["beta_des_achats_en_hausse"] = beta_moyen_des_achats(positions, marche, en_hausse)
+    if fiche["beta_des_achats"] is None:
+        fiche["avertissements"].append("agitation des actions achetées non mesurée : moins de %d séances avant les achats" % SEANCES_MINIMUM_DU_BETA)
+    elif not fiche["ne_prouve_rien"]:
+        for case, quand in (("beta_des_achats", ""), ("beta_des_achats_en_hausse", ", en marché haussier")):
+            if fiche[case] is not None and fiche[case] > BETA_MAXIMUM_A_METEO_EGALE:      # 151 signes au plus : JOUER coupe au-delà
+                fiche["ne_prouve_rien"] = DEBUT_TROP_REMUANTES + quand + (
+                    " : elles bougent de %.2f quand l'ensemble bouge de 1 (barre %.2f) : du risque" % (
+                        fiche[case], BETA_MAXIMUM_A_METEO_EGALE)).replace(".", ",")
+                break
+    if (exposes[~ici] != 0).any() or (gains[~ici] != 0).any():
+        fiche["impossible"] = "à météo égale : une position est tenue un jour dont la météo de la veille ou l'indice manque"
+        return rendu
+    series = gains[ici], exposes[ici], marche["indice"][ici], marche["types"][ici], jugee[ici]
+    fiche["note"], fiche["p"], fiche["note_toute_la_periode"], fiche["note_seances_passees"] = noter_a_meteo_egale(*series)
+    fiche["note_avec_une_seule_attente"] = noter_a_meteo_egale(*series, attente=marche["attente_unique"])[0]
+    if fiche["p"] is None:
+        fiche["impossible"] = "à météo égale : aucun mouvement de cours, la note n'existe pas"
+    return rendu
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -4262,7 +4354,7 @@ def _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour,
 
 def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                   mode="valeur", n_tirages=200, graine=GRAINE, entree=None, admis=None, periode=None,
-                  decoupage=None, revendre=None, seances=None):
+                  decoupage=None, revendre=None, seances=None, reglage=None):
     """Rejoue le MEME nombre d'operations au hasard, et rend la distribution.
 
     MODE « revente » (lot A du plan R505, 03-12-2026 ; R-505 v2, « ce que le verdict affiche » ③ ; A-1081 ③) : les
@@ -4338,19 +4430,11 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       donne le type de marché de chaque date de signal ; ignoré dans les autres modes ·
       `revendre` : en mode « revente » SEULEMENT, la revente `revendre(v, j, d)` passée
       telle quelle à `_etalon_revente` (voir sa fiche), ignorée dans les autres modes ·
-      `seances` : en mode « revente », le calendrier (textes AAAA-MM-JJ), ou None.
-      MODE « meme_type » (A-1072, A-1105, loi R-505 v2 étape 5 contrôle 2) : pour
-      chaque opération réelle, l'action ET le jour sont tirés au hasard parmi les
-      achats permis dont la date de signal est du MÊME type de marché, mesuré le
-      jour même, que la date de signal de l'opération réelle. DEPUIS A-1471
-      (décision de Jean-Luc du 13-12-2026 à 12h51, « 1 »), PAR LE MOTIF DÉCALÉ
-      (`_tirer_le_motif_decale`) : les opérations dont les détentions réelles se
-      chevauchent ou se touchent forment une grappe, décalée en bloc vers un départ
-      du type de son PREMIER jour, ses actions permutées. Les opérations doivent
-      donc porter `date_sortie` (absente : position ouverte jusqu'à la fin) et
-      `valeur` (absente : une action à elle). Ce mode remplace la voie par journée
-      d'A-1380 ③ (10-12-2026) et la voie par opération, qui en sont des cas
-      particuliers.
+      `seances` : en mode « revente », le calendrier (textes AAAA-MM-JJ), ou None ·
+      `reglage` : en mode « meme_type », l'historique demandé à l'examen (A-1668), sinon None.
+      MODE « meme_type » (loi R-505 v2 étape 5 contrôle 2) : depuis le 28-12-2026 (A-1668), il ne tire plus rien ; il rend
+      `comparer_a_meteo_egale`, voir sa fiche. `n_tirages` et `graine` n'y sont pas lus. Avant : le motif décalé (A-1471,
+      13-12-2026), le tirage par journée (A-1380 ③, 10-12-2026), le tirage par opération (A-1072).
       CONTRAT DU LOT 0 (09-11-2026) — `horizon` est un entier > 0, None (non
       fourni), ou `COMMUN.HORIZON_AUCUNE` (aucune durée maximale). Ce dernier
       refuse tout calcul par une TypeError. ICI le corps ne lit PAS `horizon`
@@ -4373,26 +4457,8 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       28-10-2026, douze cases : s'y ajoutent le nombre d'opérations réelles et le
       plus petit et le plus grand nombre d'opérations jouées par un tirage ; depuis
       le 11-11-2026, treize : `gains_des_tirages`, la liste triée des gains totaux
-      de chaque tirage, en euros, que lit `p_du_hasard` (R-505 ⑥) ; en mode
-      « meme_type » SEULEMENT (lot W2a, 28-11-2026), seize : s'y ajoutent
-      `operations_par_type` (type → nombre d'opérations réelles), `achats_permis_par_type`
-      (type → nombre d'achats tirables) et `operations_sans_type` (nombre d'opérations
-      réelles dont la date de signal n'a pas de type connu ou aucun achat tirable dans
-      son type : non tirées, et c'est à l'appelant de rendre son contrôle INCONNU) ; depuis
-      le 28-11-2026 (lot I1FIX), en mode « meme_type » encore : `signaux_sans_type` (dates
-      de signal typées « INCONNU » dans le découpage, A-1118 (a) : exclues, affichées),
-      `operations_absentes_du_decoupage` et `signaux_absents_du_decoupage` (dates de signal
-      qui MANQUENT dans le découpage, A-1118 (b) : le contrôle 2 rend INCONNU) et
-      `achats_tires_non_termines` (achats tirés encore ouverts au dernier jour des
-      données, sortis des sommes, W2bFIX-1) : vingt et une cases en tout (mesuré le
-      28-11-2026 ; les « seize » dites plus haut omettaient `operations_sans_achat_tirable`
-      et `signaux_sans_type`) ; depuis le lot I1FIX2 (A-1128, 28-11-2026), vingt-trois :
-      `operations_sans_achat_termine` (la borne) et `operations_moyennes_par_tirage`
-      (le nombre moyen d'opérations jouées par un tirage, à comparer à la version) ;
-      depuis A-1471 (13-12-2026), vingt-six : `operations_sans_depart` (opérations
-      des grappes sans départ possible : `controle_2` rend INCONNU),
-      `grappes_du_motif` et `etendue_max_du_motif` (séances) ; vingt-sept depuis la règle des placements
-      (Jean-Luc, 13-12-2026 à 14h24) : `placements_log10`. Les modes « valeur » et « date » gardent leurs treize cases.
+      de chaque tirage, en euros, que lit `p_du_hasard` (R-505 ⑥). Le mode « meme_type » rend les cases de
+      `comparer_a_meteo_egale`.
       [rend: 1]
     ⑥ TRAITEMENT (depuis le 28-10-2026) — ① refuser sans `entree` ni `admis` ·
       ② dresser les achats que la stratégie aurait pu faire : une séance d'achat
@@ -4401,24 +4467,10 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       tirages avec la graine · ④ répéter autant de fois que demandé : pour chaque
       opération réelle, tirer un achat — en mode « valeur », la date du signal
       réel est gardée et la valeur est tirée parmi les achats permis ce jour-là ;
-      en mode « meme_type », l'action et le jour sont tirés parmi les achats permis
-      dont la date de signal a le même type, mesuré le jour même, que celle de
-      l'opération réelle (refus d'un découpage absent ou fait après coup) ; depuis
-      A-1471 (13-12-2026), tout ce mode est délégué à `_tirer_le_motif_decale`
-      (une GRAPPE de la version à la fois, décalée en bloc, actions permutées ;
-      voir sa fiche) ; la voie par journée d'A-1380 ③ et la voie par opération
-      sont retirées (cas particuliers du motif) ;
+      le mode « meme_type » est rendu avant, par `comparer_a_meteo_egale` ;
       sinon, la valeur réelle est gardée et la date est tirée parmi ses achats
       permis dans la période · ⑤ le jouer par `entree`, la mécanique de la
-      stratégie ; None = non joué, et compté ; en mode « meme_type », un achat
-      tiré NON TERMINÉ (`est_non_terminee`, la seule règle) est sorti de la somme,
-      compté à part (W2bFIX-1, 28-11-2026 : comme les non terminées de la
-      stratégie, A-1100), retiré des achats tirables de son type et REMPLACÉ par un
-      autre achat tiré au sort dans le même type (A-1128, décision de Jean-Luc du
-      28-11-2026 à 19h30, « 1 ») — y compris l'achat tiré à la dernière séance, pour
-      lequel `entree` rend None (I1-10, lot I1FIX3 du 29-11-2026 : il était sauté) ;
-      un type qui n'a plus aucun achat qui se termine
-      laisse l'opération non tirée, comptée (`operations_sans_achat_termine`) ·
+      stratégie ; None = non joué, et compté ·
       ⑥ cumuler le gain net, le nombre de
       gagnantes et le nombre joué · ⑦ trier les taux et les gains, rendre trois
       rangs de chacun. Jusqu'au 28-10-2026, l'étalon jouait avec sa propre copie de
@@ -4480,22 +4532,13 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
       `etalon_hasard` dans le corps de `_calibrage` le 19-09-2026 : absent. La
       vérification citée dans ce texte — le hasard rend 43 % là où le point mort
       est à 43,1 % — n'est rejouable par rien.
-      ⑥ A-1471 (13-12-2026) : le motif décalé remplace le tirage par journée
-      d'A-1380 ③, qui laissait fuir les journées CONSÉCUTIVES (économètre du
-      13-12-2026 : 14,5 % à 22,5 % de rejets à tort au seuil de 5 %). Son calibrage
-      est REJOUÉ au dépôt (tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py, E1) ;
-      ses limites (type du seul premier jour, grappe géante → INCONNU) sont dans la
-      fiche ⑨ de `_tirer_le_motif_decale`.
     ⑩ EFFET — Aucun sur les données reçues : elle lit. Aucun fichier, aucun
       réseau, rien d'affiché. Elle EXÉCUTE `entree` une fois par opération et par
       tirage, et `admis` une fois par séance de l'univers dont la veille tombe dans la
       période. Elle construit en mémoire l'index des achats permis, par date de signal et
       par valeur.
     ⑪ TERMINAISON — Rend toujours la main dans les cas que son appelant lui
-      donne. La boucle de remplacement d'A-1128 finit toujours : chaque
-      tour garde un achat ou en retire un de la liste finie de son type ; celle
-      du motif décalé (A-1471) est bornée par ESSAIS_DU_MOTIF par grappe et par
-      tirage. PEUT LEVER : ValueError sans `entree` ni `admis` ; et tout ce que lève
+      donne. PEUT LEVER : ValueError sans `entree` ni `admis` ; et tout ce que lève
       `entree` (le module des positions sans `vendre` ou `frais_aller_retour`) ; le
       juge des stratégies rattrape et affiche « HASARD non mesure ». Ses appels à
       `entree` et `admis` rendent la main : ils ne lisent que la série reçue.
@@ -4524,6 +4567,17 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
     # LE MODE « revente » (lot A, 03-12-2026, A-1081 ③) : mêmes achats, durée tirée ; une fonction à part
     if mode == "revente":
         return _etalon_revente(ops, cours, n_tirages, graine, revendre, seances)
+    # LE HASARD À MÉTÉO ÉGALE (A-1668, Jean-Luc, 28-12-2026 à 17h26 et 23h02) : rien n'est tiré
+    if mode == "meme_type":
+        if admis is None:
+            raise ValueError("etalon_hasard, mode « meme_type » : il faut la règle d'achat de la stratégie (admis)")
+        return comparer_a_meteo_egale(ops, cours, univers, admis, periode, decoupage,
+                                      getattr(entree, "achat_a_prix_fixe", None), reglage=reglage)
+    # UN ACHAT À PRIX FIXÉ (A-1666, 27-12-2026) : la plupart des jours tirés n'achèteraient pas, et la façon de tirer n'est pas
+    # décidée par Jean-Luc. Rien n'est tiré, et la raison voyage dans le rendu.
+    if getattr(entree, "achat_a_prix_fixe", None) is not None:
+        import COMMUN
+        return {"n_tirages": 0, "motif": COMMUN.MOTIF_PRIX_FIXE_SANS_HASARD, "non_mesure": COMMUN.MOTIF_PRIX_FIXE_SANS_HASARD}
     # DEPUIS LE 28-10-2026, L'ÉTALON NE JOUE PLUS LUI-MÊME : il tire au sort, et la mécanique d'achat-sortie est
     # celle de la stratégie, `JUGE_DES_STRATEGIES.jouer_une_entree`, que `juger` lui passe (R-708 ; superviseur
     # R-759 du 28-10-2026). Sans elle, il refuse plutôt que de garder une seconde mécanique.
@@ -4532,23 +4586,12 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                          "passées par le juge des stratégies — l'étalon ne recopie pas la mécanique (R-708). Une étude "
                          "close qui l'appelle encore à l'ancienne se rejoue au commit de son gel (09e43c2, 812e705 : "
                          "voir la fiche ② de cette fonction)")
-    # LE MODE « meme_type » EXIGE LE DÉCOUPAGE DU JOUR MÊME (A-1105, décision de Jean-Luc du 27-11-2026 à 22h15) : un
-    # découpage daté après coup connaît l'avenir et comparerait la version à des jours où elle n'avait pas le droit de
-    # jouer. Refus explicite plutôt qu'un tirage faux en silence.
-    types_du_jour = None
-    if mode == "meme_type":
-        if decoupage is None or getattr(decoupage, "jour_meme", None) is not True \
-                or not isinstance(getattr(decoupage, "types", None), dict):
-            raise ValueError("etalon_hasard, mode « meme_type » : il faut un découpage MESURÉ LE JOUR MÊME "
-                             "(MODULE_QUAND_JOUER.decoupage_par_defaut) ; reçu %r — un découpage fait après coup "
-                             "est refusé (A-1105)" % (getattr(decoupage, "nom", decoupage),))
-        types_du_jour = decoupage.types
     dispo = [v for v in univers if v in cours]
     if not dispo or not ops:
         return {"n_tirages": 0, "motif": "univers ou operations insuffisants"}
     # LES ACHATS QUE LA STRATÉGIE AURAIT PU FAIRE : une séance d'achat j permise (dans l'indice ce jour-là, quand la
     # lecture le demande), dont la veille — la séance du signal — tombe dans la période de la fiche, comme dans `jouer`.
-    par_date, par_valeur, par_type = {}, {}, {}
+    par_date, par_valeur = {}, {}
     for v in dispo:
         s = cours[v]
         for j in range(1, len(s)):
@@ -4559,29 +4602,9 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
                 continue
             par_date.setdefault(d_sig, []).append((v, j))
             par_valeur.setdefault(v, []).append(j)
-            if types_du_jour is not None:
-                t = types_du_jour.get(d_sig)
-                if t is not None and t != "INCONNU":
-                    par_type.setdefault(t, []).append((v, j))
     taux, gains, joues = [], [], []
-    non_termines_tires = 0
-    sans_achat_termine = 0
-    sans_actions_permises = 0
-    motif = None
-    if mode == "meme_type":
-        # A-1471 (décision de Jean-Luc du 13-12-2026 à 12h51, « 1 ») : LE MOTIF DÉCALÉ remplace les deux voies d'avant
-        # (un achat tiré par opération ; une journée tirée par date de signal, A-1380 ③). Chaque GRAPPE de la version
-        # (opérations dont les détentions réelles se chevauchent ou se touchent) est décalée EN BLOC vers un départ du
-        # type de marché de son PREMIER jour, ses actions PERMUTÉES. Raison mesurée : tirées jour par jour, des achats
-        # de plusieurs jours de suite faisaient valider à tort 14,5 % à 22,5 % des stratégies sans talent au seuil de
-        # 5 % (économètre du 13-12-2026) ; voir la fiche de `_tirer_le_motif_decale`.
-        motif = _tirer_le_motif_decale(ops, cours, dispo, par_date, par_type, types_du_jour, entree, n_tirages, graine)
-        taux, gains, joues = motif["taux"], motif["gains"], motif["joues"]
-        non_termines_tires = motif["non_termines"]
-        sans_achat_termine = motif["sans_achat_termine"]
-        sans_actions_permises = motif["sans_actions_permises"]
     r = random.Random(graine)
-    for _ in range(n_tirages if mode != "meme_type" else 0):
+    for _ in range(n_tirages):
         g = n = 0
         somme = 0.0
         for o in ops:
@@ -4610,72 +4633,11 @@ def etalon_hasard(ops, cours, univers, tp, sl, horizon, mod_positions,
             taux.append(100.0 * g / n)
             gains.append(somme)
             joues.append(n)
-    en_plus = {}
-    if types_du_jour is not None:
-        # A-1117 (28-11-2026, application par le Chat de la règle de Jean-Luc d'A-1113) : une opération dont le jour est
-        # typé « INCONNU » (pas de type mesurable le jour même : la première année) est EXCLUE du contrôle 2 et son nombre AFFICHÉ ; ses dates de signal sont
-        # rendues (`signaux_sans_type`) pour que le contrôle retire ces opérations du gain comparé. Une opération
-        # TYPÉE sans aucun achat tirable dans son type reste comptée à part (`operations_sans_achat_tirable`) : elle
-        # rend le contrôle INCONNU (A-1117 ne vise que l'absence de type).
-        # A-1118 (décision de Jean-Luc du 28-11-2026 à 15h48, « 1 ») DISTINGUE DEUX CAS : (a) le jour est DANS le
-        # découpage mais typé « INCONNU » (première année des données, historique insuffisant) → exclu et affiché, comme
-        # A-1117 ; (b) le jour MANQUE dans le découpage (le fichier de l'indice s'arrête avant) → rendu à part
-        # (`signaux_absents_du_decoupage`) : `controle_2` rend alors le contrôle INCONNU, jamais une exclusion — exclure
-        # un jour de la période jugée permettrait d'y cacher une perte (épreuve M1 de Cowork : −89 950 € passaient).
-        par_op = {}
-        sans_type, sans_achat, signaux_sans_type, signaux_absents = 0, 0, [], []
-        for o in ops:
-            t = types_du_jour.get(o["date_signal"])
-            if t is None:
-                signaux_absents.append(o["date_signal"])
-            elif t == "INCONNU":
-                sans_type += 1
-                signaux_sans_type.append(o["date_signal"])
-            elif not par_type.get(t):
-                sans_achat += 1
-            else:
-                par_op[t] = par_op.get(t, 0) + 1
-        en_plus = {"operations_par_type": par_op,
-                   "achats_permis_par_type": {t: len(c) for t, c in sorted(par_type.items())},
-                   "operations_sans_type": sans_type, "operations_sans_achat_tirable": sans_achat,
-                   "signaux_sans_type": sorted(set(signaux_sans_type)),
-                   "operations_absentes_du_decoupage": len(signaux_absents),
-                   "signaux_absents_du_decoupage": sorted(set(signaux_absents)),
-                   # W2bFIX-1 puis A-1128 : le nombre d'achats tirés NON TERMINÉS (encore ouverts au dernier jour),
-                   # retirés et REMPLACÉS par un autre achat du même type (chacun une fois : reconnu, il n'est plus tiré)
-                   "achats_tires_non_termines": non_termines_tires,
-                   # A-1128, la borne : opérations (cumulées sur les tirages) dont le type n'avait plus aucun achat qui
-                   # se termine ; `controle_2` rend INCONNU si ce nombre n'est pas nul
-                   "operations_sans_achat_termine": sans_achat_termine,
-                   # superviseur R-759 du 17-12-2026, A2 : les opérations (cumulées sur les tirages) dont la grappe n'a
-                   # pas été placée faute d'actions permises ; `mesurer_le_hasard` rend INCONNU si ce nombre n'est pas
-                   # nul — jamais de grappe retirée en silence. Le nom vit au contrat (R-708).
-                   _contrat("CASE_SANS_ACTIONS_PERMISES"): sans_actions_permises,
-                   # A-1471 : les opérations des grappes qui n'ont AUCUN départ possible (trop longues) ; `controle_2`
-                   # rend INCONNU si ce nombre n'est pas nul — jamais « réussi »
-                   "operations_sans_depart": motif["sans_depart"],
-                   # A-1471 (Jean-Luc, 13-12-2026 à 14h24) : le nombre de placements distincts, en logarithme décimal
-                   "placements_log10": motif["placements_log10"],
-                   "grappes_du_motif": motif["grappes"],
-                   "etendue_max_du_motif": motif["etendue_max"],
-                   # A-1128, À MESURER : le nombre moyen d'opérations jouées par un tirage, que `controle_2` affiche à
-                   # côté de celui de la version
-                   "operations_moyennes_par_tirage": sum(joues) / len(joues) if joues else None}
     if not taux:
-        if motif is not None and motif["sans_depart"]:
-            # A-1471 : toutes les grappes sans départ — le rendu le DIT, avec les cases du mode, pour que
-            # `mesurer_le_hasard` rende INCONNU avec la bonne raison (et pas « aucun tirage » sans cause)
-            return {**en_plus, "n_tirages": 0, "motif": "aucun tirage exploitable : grappe(s) trop longue(s) (A-1471)",
-                    "mode": mode}
-        if motif is not None and motif["sans_actions_permises"]:
-            # superviseur R-759 du 17-12-2026, A2 : toutes les grappes non placées faute d'actions permises — même
-            # geste, pour que `mesurer_le_hasard` rende INCONNU avec cette raison-là
-            return {**en_plus, "n_tirages": 0, "mode": mode,
-                    "motif": "aucun tirage exploitable : grappe(s) non placée(s) faute d'actions permises (A-1471)"}
         return {"n_tirages": 0, "motif": "aucun tirage exploitable"}
     taux.sort()
     gains.sort()
-    return {**en_plus, "mode": mode, "n_tirages": len(taux),
+    return {"mode": mode, "n_tirages": len(taux),
             "taux_median": round(taux[len(taux) // 2], 1),
             "taux_95pct": round(taux[int(0.95 * len(taux))], 1),
             "taux_max": round(taux[-1], 1),
@@ -6491,19 +6453,10 @@ def grille_de_validation(table, cas, k, ops=None, point_mort_pct=None, declarati
                                                    "operations_exclues_sans_type": r2["operations_exclues_sans_type"],
                                                    "operations_absentes_du_decoupage":
                                                        r2["operations_absentes_du_decoupage"],
-                                                   # D4 du relecteur neuf de I1FIX, A-1128 (lot I1FIX2)
-                                                   "achats_tires_non_termines": r2["achats_tires_non_termines"],
-                                                   "operations_sans_achat_termine":
-                                                       r2["operations_sans_achat_termine"],
-                                                   # superviseur R-759 du 17-12-2026, A2 : AFFICHÉ
-                                                   _contrat("CASE_SANS_ACTIONS_PERMISES"):
-                                                       r2.get(_contrat("CASE_SANS_ACTIONS_PERMISES")),
                                                    "operations_de_la_version": r2["operations_de_la_version"],
-                                                   "operations_moyennes_par_tirage":
-                                                       r2["operations_moyennes_par_tirage"],
                                                    "types_sans_operation": r2["types_sans_operation"],
-                                                   # A-1471 (Jean-Luc, 13-12-2026 à 14h24) : placements et barre
-                                                   "placements_du_hasard": r2.get("placements_affiches"),
+                                                   # A-1668 : la note, ce qu'elle juge, ses limites et ses avertissements
+                                                   "a_meteo_egale": r2.get("a_meteo_egale"),
                                                    "affiches": affiches})
     # ⑦ À ⑩ ET Q-G2 : DES MESURES, JAMAIS UN ÉTAT (simplification 1 du superviseur) — la grille calcule l'état
     s_epoque, r_epoque = seuil_de_la_loi(table, "epoque_perdante")
@@ -7039,8 +6992,7 @@ def _au_moins_aussi_strict(nom, valeur, reference, k=None):
 def _contrat(nom):
     """Lit une liste du contrat `programmes/CONTRATS_DES_FICHIERS.py` (R-708 : les mots et l'ordre n'y vivent qu'une fois).
     ① RÔLE — Donner à la grille l'ordre des contrôles, les états, les rôles et les mots du verdict.
-    ② CONTEXTE D'APPEL — `grille_de_validation`, `verdict_par_inclusion`, `_garde_d_entree` ; `etalon_hasard` (le nom
-      de la case des grappes non placées faute d'actions permises, superviseur R-759 du 17-12-2026, A2).
+    ② CONTEXTE D'APPEL — `grille_de_validation`, `verdict_par_inclusion`, `_garde_d_entree`.
     ③ ENTRÉE — `nom` : un nom de ce module.
     ④ CONDITIONS D'ENTRÉE — le contrat est voisin
     de ce module.

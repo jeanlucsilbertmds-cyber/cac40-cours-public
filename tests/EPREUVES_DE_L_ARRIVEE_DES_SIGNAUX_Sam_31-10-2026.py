@@ -1619,6 +1619,26 @@ def attend_le_marche(racine, module, fonction):
                and "marche" in [a.arg for a in n.args.args + n.args.kwonlyargs] for n in arbre.body)
 
 
+def lit_les_avis(racine, module):
+    """Dit, sans exécuter le module, s'il lit les avis des banques.
+
+    ① RÔLE — Savoir s'il faut lui fournir la table des avis, par une PROPRIÉTÉ de son code, jamais par son nom.
+    ② CONTEXTE D'APPEL — `eprouver_un_signal`, une fois.
+    ③ ENTRÉE — `racine` · `module` : chemin relatif.
+    ④ CONDITIONS D'ENTRÉE — Le fichier se lit comme du Python.
+    ⑤ SORTIE — UNE valeur : vrai ou faux. [rend: 1]
+    ⑥ TRAITEMENT — chercher `marche.avis` dans l'arbre syntaxique.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1647, 24-12-2026 : le triple éprouvé ne porte pas la case `donnees_demandees` de la fiche.
+    ⑨ CE QUI CLOCHE — Un module qui donnerait un autre nom au marché n'est pas vu : le juge refuse alors sa lecture (« la fiche
+      ne demande pas »), et l'épreuve rougit.
+    ⑩ EFFET — Lit le fichier. ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    arbre = ast.parse(open(os.path.join(racine, module), "rb").read(), module)
+    return any(isinstance(n, ast.Attribute) and n.attr == "avis" and isinstance(n.value, ast.Name) and n.value.id == "marche"
+               for n in ast.walk(arbre))
+
+
 class SignalDansLeMarche:
     """Un signal qui classe, appelé comme les autres sur une seule série, le marché borné au dernier jour de celle-ci.
 
@@ -1649,6 +1669,17 @@ class SignalDansLeMarche:
         """
         self.sig, self.marche, self.fin, self.faits = sig, vue.pour(valeur), None, {}
         self.module, self.reglages, self.valeur = sig.module, sig.reglages, valeur
+
+    def __getattr__(self, nom):
+        """Transmet au marché du juge ce qui n'est pas borné ici : l'horloge des avis, qui se borne à la série reçue.
+        ① RÔLE — ne pas réécrire l'horloge. ② CONTEXTE D'APPEL — `SignalNomme`, la fonction de signal. ③ ENTRÉE — `self` · `nom`.
+        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : l'attribut. [rend: 1]
+        ⑥ TRAITEMENT — — ⑦ UNITÉ — — ⑧ POURQUOI — les avis se lisent « au soir où l'on est », et la série est déjà coupée.
+        ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main, ou lève AttributeError. [sort: non]
+        """
+        if nom == "marche":
+            raise AttributeError(nom)
+        return getattr(self.marche, nom)
 
     def membres(self, jour, seances):
         """Rend les membres, ou refuse un jour à venir.
@@ -1736,8 +1767,9 @@ def eprouver_un_signal(racine, module, fonction, reglages):
     maitre = nom_du_maitre(racine, B)
     fiche = {"id": "ARRIVEE", "module_signal": module, "fonction_signal": fonction, "reglages_signal": reglages}
     classe = attend_le_marche(racine, module, fonction)
+    avec_avis = classe and lit_les_avis(racine, module)
     if classe:
-        fiche["donnees_demandees"] = B.DONNEE_DES_AUTRES
+        fiche["donnees_demandees"] = B.DONNEE_DES_AUTRES + (" + " + B.DONNEE_DES_AVIS if avec_avis else "")
     ici = {}      # la valeur éprouvée et la vue du marché, pour un signal qui classe
     deja = set(sys.modules)
     sous_la_racine = lambda m: os.path.realpath(getattr(m, "__file__", None) or "/").startswith(os.path.realpath(racine) + os.sep)
@@ -1783,6 +1815,9 @@ def eprouver_un_signal(racine, module, fonction, reglages):
             tv = time.time()
             if classe:
                 ici.update(vue=B.VueDuMarche(cours, sorted(cours), lecture), valeur=v)
+                if avec_avis:
+                    ici["vue"].avis_connus = B.avis_pour_le_signal(racine, max(x[-1]["date"] for x in cours.values() if x),
+                                                                   B.table_mnemoniques(B.trouver(racine, "REFERENTIEL_VALEURS")))
             try:
                 sig = charger()
             except ValueError as e:
