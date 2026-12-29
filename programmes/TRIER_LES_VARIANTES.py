@@ -125,13 +125,8 @@ RAISON_ZERO = "zéro opération dans la partie de réglage"
 RAISON_CASE_VIDE = "case lue par le critère vide"
 # E4-2 (lot essai-e42, 05-12-2026 ; A-1301 ; superviseur R-759 du 05-12-2026, §3.2) : les raisons propres des deux moitiés
 RAISON_P70 = "p70 non mesurée (case vide ou hors de [0, 1])"
-RAISON_HASARD_70 = "jour au hasard des 70 % non mesuré (case vide, tirages illisibles ou trop peu nombreux : DÉL-D38)"
-# M-2 (défaut de Cowork, RELU f001408cb ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert) : la
-# règle des placements du juge, appliquée au tri. INCONNU au tri veut dire « non retenue faute de preuve » — pas
-# « rejetée » : la version n'a pas assez de placements distincts pour que sa p puisse passer sous la largeur ; elle n'a
-# rien prouvé, ni dans un sens ni dans l'autre.
-RAISON_PLACEMENTS_70 = ("non retenue faute de preuve : trop peu de placements distincts du jour au hasard des 70 %"
-                        " pour que p puisse passer sous la largeur (règle des placements du juge, A-1471)")
+# A-1668 (28-12-2026) : une p mesurée par l'ancien tirage au sort n'est plus une preuve ; la version se rejoue, elle ne passe jamais.
+RAISON_HASARD_70 = "comparaison au hasard des 70 % non mesurée à météo égale (case vide, ou ancien calcul à rejouer : A-1668)"
 # LES BARRES DU TRI, DANS L'ORDRE OÙ `passe_le_critere` LES JUGE (superviseur R-759 REU10 §7, 05-12-2026 : « TRIER
 # affiche au bilan le compte des écartées PAR BARRE — un programme le dit, pas une supposition »). Chaque version
 # écartée est comptée UNE fois, à la PREMIÈRE barre qui l'écarte (ne passe pas, ou ne se mesure pas) : la somme des
@@ -144,6 +139,9 @@ BARRE_P70 = "p70 < 1/N"
 BARRE_FILTRE_LARGE = "filtre large"
 BARRES_DU_TRI = (BARRE_NON_MESURABLE, BARRE_E4_3, BARRE_GAIN, BARRE_P70, BARRE_FILTRE_LARGE)
 MARQUE_DES_BARRES = "ÉCARTÉES PAR BARRE"
+# LES ÉCARTÉES QUE LA COMPARAISON À MÉTÉO ÉGALE N'A PAS PU JUGER (29-12-2026, relecture D1) : comptées sous « filtre large » comme les
+# refusées, elles se redisent à part avec leur raison, chiffres retirés pour les réunir. Lue par FAIRE_LA_FICHE_COMPLETE.
+MARQUE_DU_FILTRE_NON_MESURE = "FILTRE LARGE NON MESURÉ"
 # LES ESSAIS DÉCLARÉS D'UNE IDÉE (lot C9a, 05-12-2026 ; option 2 de C9-21, A-1309) : les tableaux des variables VALIDÉS
 # par Jean-Luc, entrée de DECLINER_LES_STRATEGIES, un par essai (« VARIABLES_DE_DECLINAISON_<STRATÉGIE>_<ESSAI>.csv »).
 DOSSIER_DES_DECLINAISONS = os.path.join("donnees", "combinatoires")
@@ -428,6 +426,32 @@ def lire_les_resultats(chemin, contrat):
     return lignes
 
 
+def raison_du_hasard_non_mesure(ligne):
+    """Rend pourquoi la comparaison à météo égale d'une version n'a rien conclu, sans ses chiffres.
+
+    ① RÔLE — Réunir les versions écartées pour la même raison.
+    ② CONTEXTE D'APPEL — `trier`, pour une version que cette comparaison écarte sans l'avoir jugée ; `FAIRE_LA_FICHE_COMPLETE.limites_du_hasard`.
+    ③ ENTRÉE — `ligne` : une ligne de résultats de JOUER_LES_VERSIONS (cases raison_e4_2_70, tirages_hasard_70).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : un texte. Exemple : « hasard : pas assez d'achats comparables : 12, il en faut 20 » → « pas assez
+      d'achats comparables : …, il en faut … ».
+      [rend: 1]
+    ⑥ TRAITEMENT — la case raison_e4_2_70 après « hasard : » ; chaque nombre isolé remplacé par « … » ; case vide : ancien calcul s'il y a un
+      nombre de tirages, sinon « raison non écrite ».
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Avec leurs chiffres, cent réglages donneraient cent raisons.
+    ⑨ CE QUI CLOCHE — JOUER coupe la raison à 160 signes.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import CONTRATS_DES_FICHIERS as _C
+    texte = (ligne.get(_C.COLONNE_RAISON_E4_2_70) or "").partition("hasard : ")[2]
+    if not texte:
+        return "ancien calcul, à rejouer" if (ligne.get(_C.COLONNE_TIRAGES_HASARD_70) or "").strip().isdigit() else "raison non écrite"
+    return re.sub(r"(?<![\w-])\d+(?:,\d+)?(?![\w-])", "…", texte)
+
+
 def _premiere_barre(barre, nom):
     """Note `nom` dans la liste `barre` si elle est donnée et encore vide : la PREMIÈRE barre qui écarte une version.
 
@@ -465,7 +489,7 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
     ④ CONDITIONS D'ENTRÉE — La ligne a passé `lire_les_resultats` ; `barres` bien formé, sinon ValueError.
     ⑤ SORTIE — TROIS valeurs : vrai si TOUTES les conditions sont passées ; vrai si la version est « non
       mesurable » (elle ne passe pas) ; la RAISON, en texte (RAISON_AUCUNE, RAISON_ZERO, RAISON_CASE_VIDE, RAISON_P70,
-      RAISON_HASARD_70 ou RAISON_PLACEMENTS_70, plusieurs jointes par « ; » dans cet ordre), vide quand la version
+      RAISON_HASARD_70, plusieurs jointes par « ; » dans cet ordre), vide quand la version
       est mesurable.
       [rend: 3]
     ⑥ TRAITEMENT — ⓪ durée « aucune » (lue par `COMMUN.lire_horizon_ou_aucune`) dont la partie de réglage est VIDE (ligne
@@ -477,19 +501,13 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
       ①bis (réunion 2, E4-3) la case `types_perdants_70` : plus de zéro → ne passe pas ; vide, ou autre chose qu'un
       entier ≥ 0 écrit en chiffres (réunion 3, N19 : « −1 », « −0 », « 0.5 ») → non mesurable ·
       ①ter (lot E4-2, ligne E4-2 de la grille, A-1301) : p70 (case vide ou hors de [0, 1] → non mesurable, RAISON_P70)
-      jugée par `MODULE_CONTROLE_2_DU_HASARD.juger_la_barre(p70, None, 1 ÷ N)` ; p_hasard_70 et tirages_hasard_70
-      (vides, illisibles, ou 1 ÷ tirages ≥ largeur → non mesurable, RAISON_HASARD_70) jugées par
-      `juger_la_barre(p_hasard_70, tirages, largeur)` ; BLOQUE → ne passe pas ; mesuré, il passe AUSSI la règle des
-      placements du juge, `MODULE_CONTROLE_2_DU_HASARD.juger_les_placements(placements_log10_hasard_70, largeur)`
-      (défaut M-2 ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert : une seule règle, à un
-      seul endroit, appelée par le juge et par le tri) : INCONNU → non mesurable, RAISON_PLACEMENTS_70 (« non retenue
-      faute de preuve ») à la place de RAISON_HASARD_70 ; case vide → la fonction ne juge pas, comme au juge (JOUER
-      n'écrit jamais p_hasard_70 sans elle) · UNE p70 NON MESURÉE (RAISON_P70) note la barre BARRE_NON_MESURABLE,
+      jugée par `MODULE_CONTROLE_2_DU_HASARD.juger_la_barre(p70, None, 1 ÷ N)` ; p_hasard_70 jugée par
+      `juger_la_barre(p_hasard_70, None, largeur)` si tirages_hasard_70 porte le mot SANS_TIRAGE_A_METEO_EGALE ; vide, illisible, ou
+      mesurée par l'ancien tirage (un nombre) → non mesurable, RAISON_HASARD_70 (A-1668) ; BLOQUE → ne passe pas · UNE p70 NON MESURÉE (RAISON_P70) note la barre BARRE_NON_MESURABLE,
       jamais « p70 < 1/N », qu'elle n'a pas affrontée (condition 4 de l'économètre, passe 5 des experts du 17-12-2026,
       A-1518 : 21 p70 vides comptées sous « p70 < 1/N » au passage 50092219395) ; si une barre précédente l'a déjà
-      écartée, celle-là reste · LE JOUR AU HASARD NON MESURÉ (RAISON_HASARD_70, RAISON_PLACEMENTS_70) reste compté
-      sous « filtre large » : l'épreuve S-BEB27 des propriétés de la chaîne (largeur 0,004, DÉL-D38) attend
-      « toutes écartées au filtre large » ; le changer est une décision à part (A-1518, ⑨) ·
+      écartée, celle-là reste · LE HASARD NON MESURÉ (RAISON_HASARD_70) reste compté
+      sous « filtre large » ; le changer est une décision à part (A-1518, ⑨) ·
       ② pour chaque condition : lire la case ; vide → non mesurable, ne passe pas ; sinon comparer.
     ⑦ UNITÉ — Celle de chaque colonne ; p70, p_hasard_70 et la largeur sont des probabilités.
     ⑧ POURQUOI — « Toutes » plutôt qu'« une » : chaque condition est une exigence ; ce choix est soumis à
@@ -557,14 +575,9 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
     p_h = nombre(ligne.get(_C.COLONNE_P_HASARD_70))
     t_h = str(ligne.get(_C.COLONNE_TIRAGES_HASARD_70) or "").strip()
     etat_h = "INCONNU"
-    if p_h is not None and 0.0 <= p_h <= 1.0 and t_h.isdigit():
-        etat_h = _C2.juger_la_barre(p_h, int(t_h), barres["largeur"])[0]
-    # M-2 : la MÊME règle des placements que le juge, par la MÊME fonction (R-708) ; INCONNU = faute de preuve
-    if etat_h != "INCONNU" and _C2.juger_les_placements(nombre(ligne.get(_C.COLONNE_PLACEMENTS_HASARD_70)),
-                                                        barres["largeur"])[0] == "INCONNU":
-        passe, non_mesurable = False, True
-        raisons.append(RAISON_PLACEMENTS_70)
-    elif etat_h == "INCONNU":
+    if p_h is not None and 0.0 <= p_h <= 1.0 and t_h == _C.SANS_TIRAGE_A_METEO_EGALE:
+        etat_h = _C2.juger_la_barre(p_h, None, barres["largeur"])[0]      # A-1668 : sans tirage
+    if etat_h == "INCONNU":
         passe, non_mesurable = False, True
         raisons.append(RAISON_HASARD_70)
     elif etat_h != "PASSE":
@@ -931,11 +944,11 @@ def main():
     critere = texte_du_critere(conditions)
     print("CRITÈRE DU TRI : %s · %s · lu dans %s · sur la PARTIE DE RÉGLAGE seule (frontière %s)"
           % (critere, statut, source, par_fichier[0][0]["frontiere_70_30"]))
-    print("CONDITIONS DE LOI E4-2 : p70 < 1/N = 1/%d = %.6g · jour au hasard des 70 %% : p < largeur %.6g (lue dans %s)"
+    print("CONDITIONS DE LOI E4-2 : p70 < 1/N = 1/%d = %.6g · placement sans idée, à météo égale, sur les 70 %% : p < largeur %.6g (lue dans %s)"
           % (essayees, 1.0 / essayees, largeur, contrat.SEUILS_EN_ATTENTE_DU_REGISTRE))
     if essayees == 1:   # A-1656, 25-12-2026 : dit, la loi ne change pas
-        print("  UNE SEULE VERSION ESSAYÉE : p70 < 1 n'écarte presque rien ; restent le gain, les types de marché perdants et le "
-              "jour au hasard. La fiche complète montre p70 face au repère %.2f, qui ne décide pas" % contrat.REPERE_DE_LA_CHANCE)
+        print("  UNE SEULE VERSION ESSAYÉE : p70 < 1 n'écarte presque rien ; restent le gain, les types de marché perdants et la "
+              "comparaison à météo égale. La fiche complète montre p70 face au repère %.2f, qui ne décide pas" % contrat.REPERE_DE_LA_CHANCE)
     # LA SOURCE DE LA LARGEUR, AFFICHÉE (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58,
     # condition ④) : tout rapport de tri porte en clair la source de la largeur. Depuis le lot C9a (05-12-2026), une
     # largeur d'essai hors d'une racine déclarée jetable a déjà ARRÊTÉ le tri plus haut ; ici, dans une copie d'épreuve,
@@ -947,7 +960,7 @@ def main():
     if doublons:
         print("  %d version(s) en double (mêmes réglages sous un autre essai ou identifiant) : comptée(s) une fois"
               % doublons)
-    gardees, non_mesurables, raisons = [], 0, {}
+    gardees, non_mesurables, raisons, sans_mesure = [], 0, {}, {}
     par_barre = dict.fromkeys(BARRES_DU_TRI, 0)
     for l in uniques:
         barre = []
@@ -957,6 +970,9 @@ def main():
         if barre:
             par_barre[barre[0]] += 1
         non_mesurables += nm
+        if barre[:1] == [BARRE_FILTRE_LARGE] and RAISON_HASARD_70 in raison.split(" ; "):
+            r = raison_du_hasard_non_mesure(l)
+            sans_mesure[r] = sans_mesure.get(r, 0) + 1
         if raison:
             raisons[raison] = raisons.get(raison, 0) + 1
         if passe:
@@ -991,6 +1007,8 @@ def main():
     print("%s (la première qui écarte, dans l'ordre du jugement) : %s · somme %d · écartées %d" % (
         MARQUE_DES_BARRES, " · ".join("%s %d" % (b, par_barre[b]) for b in BARRES_DU_TRI), somme,
         len(uniques) - len(gardees)))
+    for raison, n in sorted(sans_mesure.items()):
+        print("  %s — %s : %d version(s)" % (MARQUE_DU_FILTRE_NON_MESURE, raison, n))
     if somme != len(uniques) - len(gardees):
         print("ARRÊT : la somme des écartées par barre (%d) n'est pas le nombre des écartées (%d)" % (
             somme, len(uniques) - len(gardees)))

@@ -354,7 +354,7 @@ def famille_deja_jouee(racine, sid, J=None, version=None, module=None):
         ⑪ TERMINAISON — rend la main, ou lève Impossible (vide, introuvable, illisible).
         [sort: non]
         """
-        chemin = (fiche_du_registre(racine, ident).get("module_signal") or "").strip()
+        chemin = J.declaration_du_signal(fiche_du_registre(racine, ident))[0]      # LA lecture du signal (R-708)
         if not chemin:
             raise Impossible("famille de %s inconnue : module_signal vide au registre" % ident)
         try:
@@ -651,7 +651,7 @@ def porte_du_juge(racine, fiche, juge_fait=False, J=None, mod_pos=None):
         import CONTRATS_DES_FICHIERS as C
         contrat = ["contrat de stratégie (A-923) — " + r for r in C.manques_du_contrat(propre, racine, J=J, mod_pos=mod_pos)]
         return motifs(racine, sid, essai, len(ORDRE), fiche.get("id"), juge_fait, emp,
-                      module=fiche.get("module_signal") or "", bareme=(nom, JOUER.empreinte_du_bareme(mod_pos, nom))) + contrat
+                      module=J.declaration_du_signal(fiche)[0], bareme=(nom, JOUER.empreinte_du_bareme(mod_pos, nom))) + contrat
     except Impossible:
         raise
     except Exception as e:      # noqa: BLE001 — la frontière : rien ne sort d'ici en trace Python (R-734)
