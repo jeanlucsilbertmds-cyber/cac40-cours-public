@@ -152,6 +152,10 @@ def _p_du_mode(mesures, mode):
         return None, 0, "étalon de hasard « %s » non joué par la porte" % mode, None
     if net is None:
         return None, 0, "aucune opération jugée", h
+    m = h.get("a_meteo_egale")
+    if m is not None:      # A-1668 : sans tirage, p est déjà mesurée ; elle se tait quand elle ne vaut pas preuve
+        r = m["impossible"] or m["ne_prouve_rien"]
+        return None if r else m["p"], 0, r, h
     p, n, r = J.p_du_hasard(net, h)
     return p, n, r, h
 
@@ -428,7 +432,7 @@ def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
       R-708, avec `pas_de_part_et_d_autre` pas de chaque côté), lue par `DECLINER_LES_STRATEGIES.normaliser` ; les
       valeurs à au plus `pas_de_part_et_d_autre` crans de celle de la version · ③ les combinaisons (produit, ou un
       réglage à la fois), la version elle-même exclue · ④ chaque combinaison cherchée parmi les lignes de MÊME univers
-      et de MÊME « quand jouer », chaque réglage lu par `DECLINER_LES_STRATEGIES.reglage_d_une_version` (la lecture du
+      et de MÊME « quand jouer » et de MÊMES réglages du signal (25-12-2026), chaque réglage lu par `DECLINER_LES_STRATEGIES.reglage_d_une_version` (la lecture du
       contrôle de la déclaration) · ⑤ trouvée → ses chiffres des 70 % ; sinon nommée parmi les manquants.
     ⑦ UNITÉ — Euros (gain des 70 %, frais, taxe et glissement payés : colonne `gain_net_euros_70`) ; opérations ; crans
       de la grille.
@@ -476,7 +480,7 @@ def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
                 return None, "réglage %s=%s : un mot, sans liste écrite à VOISINAGE.csv" % (p, centre.get(p))
             vals = COMMUN.voisins(float(lu[0]), dict(regle, de_part_et_d_autre=n))
             autour[p] = [D.normaliser(p, repr(v))[0] for v in vals]
-    fixes = {p: D.reglage_d_une_version(centre, p)[1] for p in ("univers", "quand_jouer")}
+    fixes = {p: D.reglage_d_une_version(centre, p)[1] for p in ("univers", "quand_jouer", "reglages_signal", "entree")}
     index = {}
     for l in lignes:
         if any(D.reglage_d_une_version(l, p)[1] != fixes[p] for p in fixes):
@@ -727,7 +731,7 @@ def afficher_l_origine_du_gain(rendu, mesures):
     ⑥ côté 30 % : `_p_du_mode` pour
     « meme_type », « valeur », « revente » ; côté 70 % : la mesure relue du fichier de résultats de la moulinette ;
     les SIX p présents → MONTRE ; un seul manque → INCONNU, et la raison nomme chaque p manquant (côté 70 % : la
-    raison écrite par la moulinette ou par la porte) ·
+    raison écrite par la moulinette ou par la porte) ; les avertissements de la météo égale ouvrent la raison, même quand tout est montré ·
     ⑦ p sans unité ·
     ⑧ A-1081 ; lot des manques du juge (05-12-2026) : avant
     lui, le côté 70 % n'existait nulle part et l'état était NON_BRANCHE ·
@@ -740,8 +744,10 @@ def afficher_l_origine_du_gain(rendu, mesures):
     [sort: non]"""
     trente, raisons = {}, []
     for nom, mode in (("jour", "meme_type"), ("action", "valeur"), ("revente", "revente")):
-        p, _n, r, _h = _p_du_mode(mesures, mode)
+        p, _n, r, h = _p_du_mode(mesures, mode)
         trente[nom] = p
+        if nom == "jour":      # A-1668 : « contrôle trop sévère » se lit au verdict, là où un refus peut frapper une bonne stratégie
+            a_lire = list(((h or {}).get("a_meteo_egale") or {}).get("avertissements") or [])
         if p is None:
             raisons.append("30 %% %s : %s" % (nom, r))
     soixante_dix = mesures.get("origine_du_gain_70")
@@ -755,8 +761,8 @@ def afficher_l_origine_du_gain(rendu, mesures):
             raisons.append("70 %% %s : %s" % (", ".join(manque), r70 or "non mesuré"))
     valeur = {"30": trente, "70": soixante_dix}
     if raisons:
-        return INCONNU, valeur, None, " ; ".join(raisons)
-    return MONTRE, valeur, None, ""
+        return INCONNU, valeur, None, " ; ".join(a_lire + raisons)
+    return MONTRE, valeur, None, " ; ".join(a_lire)
 
 
 def afficher_assez_de_donnees(rendu, mesures):

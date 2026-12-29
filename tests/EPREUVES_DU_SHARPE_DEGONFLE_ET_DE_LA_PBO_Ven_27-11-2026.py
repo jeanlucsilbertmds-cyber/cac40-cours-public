@@ -51,9 +51,7 @@ sabotage est introuvable (texte absent ou présent plus d'une fois), si le nom e
   « ÉCART CONNU » quand sa valeur sort de la fourchette publiée, « dans la fourchette » sinon : l'article ne publie
   pas son code de tirage entier, l'écart n'est pas expliqué. ② Le branchement de la porte du juge sur le
   fichier des seuils est vérifié par la STRUCTURE du code (E8d), pas par un jugement de bout en bout.
-  ③ E8i est ROUGE sur la pointe recul-commun 198e257a4 AVANT le lot de la PBO au centime (MESURÉ le 18-12-2026 vers
-  20h35) : `juger_une_fiche` n'appelle plus `_avant_le_regard` directement ; Z0 n'est donc pas vert et « --saboter »
-  s'arrête avant les sabotages — S25 à S28 ont été joués un par un par `lancer`. ④ E12 remplace, le temps du cas, la
+  ③ (corrigé le 28-12-2026 : E8i, rouge du 08-12 au 28-12-2026, suit la chaîne d'appels des deux portes.) ④ E12 remplace, le temps du cas, la
   lecture des séries, la frontière et la marque de moulinette de la porte (ce qu'E12 n'éprouve pas).
 ⑩ EFFET — Écrit et efface des dossiers temporaires ; n'écrit rien sous la racine.
 ⑪ TERMINAISON — Chaque relance « --cas » est bornée à 600 secondes ; un dépassement compte comme rouge.
@@ -488,10 +486,16 @@ def cas(prog, racine):
         # lot M1FUS4 (03-12-2026) : les gestes d'avant le regard vivent dans `_avant_le_regard`, que `juger_une_fiche`
         # appelle — la structure se lit dans cette fonction, et l'appel se vérifie
         defs = {n.name: n for n in ast.walk(ast.parse(src)) if isinstance(n, ast.FunctionDef)}
-        f = defs.get("_avant_le_regard") or defs["juger_une_fiche"]
-        appelle = "_avant_le_regard" not in defs or any(
-            isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "_avant_le_regard"
-            for n in ast.walk(defs["juger_une_fiche"]))
+        # (28-12-2026) les DEUX portes, celle d'une fiche et celle d'un envoi, passent chacune une fois par lui, et leur
+        # point d'entrée passe par elles : la chaîne d'appels entière est lue, plus seulement `juger_une_fiche`
+        f = defs["_avant_le_regard"]
+
+        def appelee(par, nom_f):
+            return sum(isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == nom_f
+                       for n in ast.walk(defs[par])) == 1
+        appelle = all(appelee(porte, dedans) and appelee(dedans, "_avant_le_regard") for porte, dedans in (
+            ("juger_une_fiche", "_juger_une_fiche_dans_la_fenetre"),
+            ("juger_un_envoi", "_juger_un_envoi_dans_la_fenetre")))
         appels = [n.func.attr for n in sorted((n for n in ast.walk(f) if isinstance(n, ast.Call)
                                                and isinstance(n.func, ast.Attribute)), key=lambda n: (n.lineno, n.col_offset))]
         # RÉUNION 3 (exigence 4 du superviseur de la réunion 2, R-708) : la porte appelle la SEULE composition,
@@ -504,11 +508,12 @@ def cas(prog, racine):
                                                 and isinstance(n.func, ast.Name)), key=lambda n: (n.lineno, n.col_offset))]
         ok("E8i la porte du juge pose les seuils en attente APRÈS la table du REGISTRE (structure du code, une seule "
            "composition)",
-           appelle and "table_de_la_loi_et_des_seuils_en_attente" in appels and "table_de_la_loi" not in appels
+           appelle and appels.count("table_de_la_loi_et_des_seuils_en_attente") == 1
+           and "table_de_la_loi_et_des_seuils_en_attente" in appels and "table_de_la_loi" not in appels
            and "table_des_seuils_en_attente" not in appels and "table_de_la_loi" in appels_mj
            and "table_des_seuils_en_attente" in appels_mj
            and appels_mj.index("table_des_seuils_en_attente") > appels_mj.index("table_de_la_loi"),
-           (appels[:6], appels_mj))
+           (appelle, appels[:6], appels_mj))
     essai("E8", e8)
 
     # E9 — LE LECTEUR DU FICHIER DES SEUILS : tout défaut rend ILLISIBLE (donc INCONNU), jamais l'ancien 0,30
