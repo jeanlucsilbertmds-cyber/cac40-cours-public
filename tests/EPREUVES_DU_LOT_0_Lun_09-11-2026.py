@@ -20,7 +20,8 @@ E4 le jugement : DEPUIS LE 28-11-2026 pour la coupure (A-1106) et le 02-12-2026 
    la largeur publiée de 21 séances ; avec un embargo explicite, elles rendent un résultat. (Jusque-là elles levaient
    la TypeError du lot 0 ; E4 était rouge sur main depuis le 28-11-2026, la coupure ne levant plus.)
 E5 VRAIES LIGNES (R-732) de donnees/cac40_strategies.csv : C1-002 « 5j » → 5 et C2-001 « Intraday » → None, par les deux
-   lecteurs ; et sur TOUTES les lignes réelles, les deux lecteurs sont d'accord (aucune ne porte « aucune » au 09-11).
+   lecteurs ; et sur TOUTES les lignes réelles : « aucune » → « rien » par le premier, « sans durée » par le second ; tout
+   autre horizon → la même réponse. (Avant le 26-12-2026 l'accord était exigé partout : rouge depuis les règles du livre.)
 E6 chaque colonne de LECTEURS_DE_LA_FICHE_POUR_LE_SOIR est dans le contrat STRATEGIE ET dans l'en-tête réel du registre,
    et chaque lecteur « programme:fonction » est une fonction définie au niveau du module de ce programme.
 
@@ -28,8 +29,8 @@ LES SABOTAGES (--saboter), chacun sur une copie de programmes/ dans un dossier t
 rougir : S1 le mot devient « aucun » (E2) · S2 la sentinelle vaut False en logique, `int(h or 0)` donnerait 21 séances
 en silence (E3 ; E4 ne lit plus l'horizon par `int` depuis le 02-12-2026) · S3 la sentinelle ne refuse plus int/float
 (E3) · S4 `lire_horizon_ou_aucune` rend None pour
-« aucune » (E2) · S5 un lecteur de la fiche renommé vers une fonction absente (E6) · S6 `lire_horizon` accepte « aucune »
-(E1 ; E5 ne le voit pas : aucune ligne réelle ne porte « aucune » au 09-11-2026 — constaté au premier passage).
+« aucune » (E2, E5) · S5 un lecteur de la fiche renommé vers une fonction absente (E6) · S6 `lire_horizon` accepte « aucune »
+(E1, et E5 depuis que de vraies fiches portent « aucune », le 25-12-2026).
 
 USAGE : python3 tests/EPREUVES_DU_LOT_0_Lun_09-11-2026.py [--saboter]   (depuis n'importe où ; code de sortie 0 = vert)
 """
@@ -135,10 +136,14 @@ def epreuves(dossier_programmes):
         par_id = {l["id"]: l for l in lignes}
         cas = [(C.lire_horizon(par_id["C1-002"]["horizon"]), C.lire_horizon_ou_aucune(par_id["C1-002"]["horizon"])),
                (C.lire_horizon(par_id["C2-001"]["horizon"]), C.lire_horizon_ou_aucune(par_id["C2-001"]["horizon"]))]
-        desaccords = [l["id"] for l in lignes
-                      if C.lire_horizon(l.get("horizon", "")) != C.lire_horizon_ou_aucune(l.get("horizon", ""))]
-        ok = cas == [(5, 5), (None, None)] and not desaccords and len(lignes) > 0
-        return ok, "C1-002/C2-001 %s · %d lignes, désaccords %s" % (cas, len(lignes), desaccords[:5])
+        # Depuis le 25-12-2026, de vraies fiches portent « aucune » (les règles du livre de Connors). Pour ce mot, et lui seul, les
+        # deux lecteurs répondent autrement, et c'est voulu (E1, E2) : le premier « rien », le second « sans durée ».
+        lus = [(l["id"], C.lire_horizon(l.get("horizon", "")), C.lire_horizon_ou_aucune(l.get("horizon", "")),
+                C.norm(l.get("horizon", "")) == C.norm(str(H))) for l in lignes]
+        faux = sorted({i for i, un, deux, sans_duree in lus if not ((un is None and deux is H) if sans_duree else un == deux)})
+        ok = cas == [(5, 5), (None, None)] and not faux and len(lignes) > 0
+        return ok, "C1-002/C2-001 %s · %d lignes, dont %d « aucune » · mal lues : %d %s" % (
+            cas, len(lignes), sum(x[3] for x in lus), len(faux), faux)
     jouer("E5", e5)
 
     def e6():
@@ -168,12 +173,12 @@ SABOTAGES = {
     "S7_fenetres_sans_purge": ("MODULE_JUGEMENT.py", "            _p = [o for o in dedans if purgee_sans_delai(o, _debut_bande)]",
                                "            _p = []", {"E4"}),
     "S4_aucune_illisible": ("COMMUN.py", "        return HORIZON_AUCUNE\n    return lire_horizon(x)",
-                            "        return None\n    return lire_horizon(x)", {"E2"}),
+                            "        return None\n    return lire_horizon(x)", {"E2", "E5"}),
     "S5_lecteur_absent": ("CONTRATS_DES_FICHIERS.py", '"JUGE_DES_STRATEGIES:mnemoniques_de_l_univers"',
                           '"JUGE_DES_STRATEGIES:univers_qui_n_existe_pas"', {"E6"}),
     "S6_ancien_lecteur_accepte": ("COMMUN.py", '    h = str(x).strip().lower().rstrip("j")\n',
                                   '    h = str(x).strip().lower().rstrip("j")\n'
-                                  '    if h == "aucune":\n        return HORIZON_AUCUNE\n', {"E1"}),
+                                  '    if h == "aucune":\n        return HORIZON_AUCUNE\n', {"E1", "E5"}),
 }
 
 

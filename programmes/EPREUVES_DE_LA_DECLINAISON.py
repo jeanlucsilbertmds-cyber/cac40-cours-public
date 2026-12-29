@@ -55,11 +55,23 @@ P_DECL = os.path.join(ICI, "DECLINER_LES_STRATEGIES.py")
 # R-708) ; PREPARER l'importe. Ses deux sabotages se posent donc sur COMMUN, et PREPARER est rechargé sur la copie sabotée.
 P_COMM = os.path.join(ICI, "COMMUN.py")
 P_JUGE = os.path.join(ICI, "JUGE_DES_STRATEGIES.py")
-VOIS = {"tp": {"pas": "1", "de_part_et_d_autre": "2", "minimum": "1", "maximum": "10", "raison": "r"},
-        "sl": {"pas": "0.5", "de_part_et_d_autre": "2", "minimum": "0.5", "maximum": "10", "raison": "r"},
-        "horizon": {"pas": "5", "de_part_et_d_autre": "3", "minimum": "3", "maximum": "20", "raison": "r"}}
+# DEUX VOISINAGES FICTIFS. VOIS_PAS compte des pas autour de la fiche (jusqu'au 28-12-2026, le seul). VOIS est celui d'un
+# tableau COMPLET : depuis A-1225 (Jean-Luc, 03-12-2026 à 15h06), la grille porte toujours « sans stop », « aucune »
+# (durée) et « toujours » (quand jouer), et un mot ne s'écrit que dans une `liste`. Les nombres des listes sont ceux que
+# donnaient les pas : stop 2,5 ± 2 crans de 0,5 ; durée 20 − 3 crans de 5.
+VOIS_PAS = {"tp": {"pas": "1", "de_part_et_d_autre": "2", "minimum": "1", "maximum": "10", "raison": "r", "liste": ""},
+            "sl": {"pas": "0.5", "de_part_et_d_autre": "2", "minimum": "0.5", "maximum": "10", "raison": "r", "liste": ""},
+            "horizon": {"pas": "5", "de_part_et_d_autre": "3", "minimum": "3", "maximum": "20", "raison": "r", "liste": ""}}
+VOIS = {"tp": VOIS_PAS["tp"],
+        "sl": dict(VOIS_PAS["sl"], liste="1.5;2;2.5;3;3.5;sans stop"),
+        "horizon": dict(VOIS_PAS["horizon"], liste="5;10;15;20;aucune"),
+        "quand_jouer": dict.fromkeys(VOIS_PAS["tp"], "") | {"raison": "r", "liste": "toujours"}}
+# Le compte attendu, à la main : 5 objectifs × 6 stops × 5 durées × 1 « quand jouer » = 150 par univers essayé ;
+# C5E10-OBS-V1 porte 10 valeurs : l'univers entier et chaque valeur seule, 11 univers.
+VERSIONS_C5E10 = 5 * 6 * 5 * 1 * 11   # 1 650
 CODES = {"TTE", "ENGI", "VIE", "EN", "FGR", "AIR", "RNO", "URW", "BVI", "DG"}
 DOSSIERS = []
+RACINE = []   # la racine jetable, une seule, bâtie au premier besoin
 
 
 def dossier_temporaire():
@@ -84,6 +96,42 @@ def dossier_temporaire():
     return d
 
 
+def racine_jetable():
+    """Rend une racine qui ressemble au dépôt, où poser la copie abîmée d'un programme ; les autres y sont intacts.
+
+    ① RÔLE — Que la copie d'un programme se comporte comme lui, hors ce qu'on y retire.
+    ② CONTEXTE D'APPEL — `charger`, quand un texte est fourni.
+    ③ ENTRÉE — Aucune.
+    ④ CONDITIONS D'ENTRÉE — Ce programme est dans le dossier programmes/ du dépôt.
+    ⑤ SORTIE — UNE valeur : le chemin de la racine, la même à chaque appel.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① au premier appel : copier les .py de programmes/, lier les fichiers de donnees/ un par un, créer
+      rapports/ vide · ② aux suivants : remettre PREPARER, DECLINER et COMMUN tels qu'au dépôt.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — PREPARER cherche le référentiel, le signal et le contrat à côté de lui-même. Posée seule (jusqu'au
+      28-12-2026), sa copie s'arrêtait « CONTRÔLE IMPOSSIBLE » ; sept épreuves tombaient quel que soit le sabotage, et
+      une douzaine de sabotages « rougissaient » sans rien prouver. Une copie des .py et non des liens : le juge refuse
+      un signal dont le vrai chemin sort de la racine. rapports/ à part : PREPARER y range les fiches qu'il refuse.
+    ⑨ CE QUI CLOCHE — rien vu.
+    ⑩ EFFET — Crée un dossier temporaire, effacé à la fin.
+    ⑪ TERMINAISON — Rend toujours la main.
+      [sort: non]
+    """
+    if not RACINE:
+        racine, depot = dossier_temporaire(), os.path.dirname(ICI)
+        for dossier in ("programmes", "donnees", "rapports"):
+            os.mkdir(os.path.join(racine, dossier))
+        for n in os.listdir(ICI):
+            if n.endswith(".py"):
+                shutil.copy(os.path.join(ICI, n), os.path.join(racine, "programmes"))
+        for n in os.listdir(os.path.join(depot, "donnees")):
+            os.symlink(os.path.join(depot, "donnees", n), os.path.join(racine, "donnees", n))
+        RACINE.append(racine)
+    for p in (P_PREP, P_DECL, P_COMM):
+        shutil.copy(p, os.path.join(RACINE[0], "programmes"))
+    return RACINE[0]
+
+
 def charger(chemin, nom, texte=None):
     """Charge un programme comme module, éventuellement depuis un texte modifié.
 
@@ -93,7 +141,7 @@ def charger(chemin, nom, texte=None):
     ④ CONDITIONS D'ENTRÉE — Le fichier existe ; `COMMUN.py` est à côté de `ICI`.
     ⑤ SORTIE — UNE valeur : le module chargé.
       [rend: 1]
-    ⑥ TRAITEMENT — ① écrire le texte dans un dossier temporaire si fourni · ② charger.
+    ⑥ TRAITEMENT — ① écrire le texte dans la racine jetable, si fourni · ② charger.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Saboter une copie ne touche jamais au programme livré.
     ⑨ CE QUI CLOCHE — rien vu.
@@ -102,7 +150,7 @@ def charger(chemin, nom, texte=None):
       [sort: non]
     """
     if texte is not None:
-        chemin2 = os.path.join(dossier_temporaire(), os.path.basename(chemin))
+        chemin2 = os.path.join(racine_jetable(), "programmes", os.path.basename(chemin))
         open(chemin2, "w", encoding="utf-8").write(texte)
         chemin = chemin2
     spec = importlib.util.spec_from_file_location(nom, chemin)
@@ -284,9 +332,9 @@ def epreuves(prep, decl, juge, registre):
     e("pourcents_de lit « -0.6% » comme 0.6", lambda: prep.pourcents_de("-0.6%") == 0.6)
     e("pourcents_de refuse « à renseigner », « 4-5 », « nan »",
       lambda: [prep.pourcents_de(x) for x in ("à renseigner", "4-5", "nan")] == [None, None, None])
-    e("voisins : 4 ±2 crans de 1 → 2..6", lambda: prep.voisins(4.0, VOIS["tp"]) == [2, 3, 4, 5, 6])
-    e("voisins : bornes respectées (horizon ≤ 20)", lambda: max(prep.voisins(20.0, VOIS["horizon"])) == 20)
-    e("voisins : la valeur de la fiche est gardée même hors bornes", lambda: 25.0 in prep.voisins(25.0, VOIS["horizon"]))
+    e("voisins : 4 ±2 crans de 1 → 2..6", lambda: prep.voisins(4.0, VOIS_PAS["tp"]) == [2, 3, 4, 5, 6])
+    e("voisins : bornes respectées (horizon ≤ 20)", lambda: max(prep.voisins(20.0, VOIS_PAS["horizon"])) == 20)
+    e("voisins : la valeur de la fiche est gardée même hors bornes", lambda: 25.0 in prep.voisins(25.0, VOIS_PAS["horizon"]))
     fiche = {"id": "X-1", "tp": "+4.0%", "sl": "-2.5%", "horizon": "20j", "univers": "TTE,ENGI"}
     e("preparer : fiche complète, horizon « 20j » accepté",
       lambda: prep.preparer(fiche, VOIS, "E01", "h", CODES)[1] == [])
@@ -300,9 +348,20 @@ def epreuves(prep, decl, juge, registre):
     e("preparer : univers « à renseigner » refusé", lambda: len(prep.preparer(dict(fiche, univers="à renseigner"), VOIS, "E01", "h", CODES)[1]) == 1)
     e("preparer : univers avec code inconnu refusé", lambda: len(prep.preparer(dict(fiche, univers="TTE ENGI"), VOIS, "E01", "h", CODES)[1]) == 1)
     e("preparer : univers répétant un code refusé", lambda: len(prep.preparer(dict(fiche, univers="TTE,ENGI,TTE"), VOIS, "E01", "h", CODES)[1]) == 1)
-    e("preparer : horizon « 7.5 » refusé", lambda: len(prep.preparer(dict(fiche, horizon="7.5"), VOIS, "E01", "h", CODES)[1]) == 1)
+    # Un réglage illisible n'a pas de ligne : le programme réclame AUSSI son mot (A-1225). Le motif visé est donc cherché par
+    # ses mots, plus par le nombre de motifs (28-12-2026).
+    illisible = lambda case, valeur: any("valeur lisible pour « %s »" % case in m for m in  # noqa: E731
+                                         prep.preparer(dict(fiche, **{case: valeur}), VOIS, "E01", "h", CODES)[1])
+    e("preparer : horizon « 7.5 » refusé, « 20 » non", lambda: illisible("horizon", "7.5") and not illisible("horizon", "20"))
     e("preparer : réglage absent du voisinage refusé",
-      lambda: len(prep.preparer(fiche, {k: v for k, v in VOIS.items() if k != "sl"}, "E01", "h", CODES)[1]) == 1)
+      lambda: any("pas de ligne pour « sl »" in m
+                  for m in prep.preparer(fiche, {k: v for k, v in VOIS.items() if k != "sl"}, "E01", "h", CODES)[1]))
+    # A-1225 : chacun des trois mots, retiré seul de la grille, est réclamé seul.
+    e("preparer : grille sans « sans stop », sans « aucune » ou sans « toujours » refusée (A-1225)",
+      lambda: all(len(m) == 1 and "« %s »" % mot in m[0] and "A-1225" in m[0] for mot, m in (
+          ("sans stop", prep.preparer(fiche, dict(VOIS, sl=VOIS_PAS["sl"]), "E01", "h", CODES)[1]),
+          ("aucune", prep.preparer(fiche, dict(VOIS, horizon=VOIS_PAS["horizon"]), "E01", "h", CODES)[1]),
+          ("toujours", prep.preparer(fiche, {k: v for k, v in VOIS.items() if k != "quand_jouer"}, "E01", "h", CODES)[1]))))
     e("preparer : réglages du signal marqués NON jouables",
       lambda: {l["parametre"] for l in prep.preparer(fiche, VOIS, "E01", "h", CODES)[0] if l["jouable"] == "NON"}
       == {"duree_cmf", "duree_cci", "seuil_cci", "entree", "filtres"})
@@ -313,16 +372,18 @@ def epreuves(prep, decl, juge, registre):
     e("preparer : objectif de 0 % refusé, de 150 % admis ; stop de 150 % refusé (A-1150)",
       lambda: len(prep.preparer(dict(fiche, tp="0%"), VOIS, "E01", "h", CODES)[1]) == 1
       and len(prep.preparer(dict(fiche, tp="150%"), VOIS, "E01", "h", CODES)[1]) == 0
-      and len(prep.preparer(dict(fiche, sl="150%"), VOIS, "E01", "h", CODES)[1]) == 1)
+      and illisible("sl", "150%") and not illisible("sl", "-2.5%"))
     e("preparer : pas d'horizon infini refusé sans planter",
-      lambda: len(prep.preparer(fiche, dict(VOIS, horizon=dict(VOIS["horizon"], pas="inf")), "E01", "h", CODES)[1]) == 1)
+      lambda: any("nombre entier de séances" in m for m in
+                  prep.preparer(fiche, dict(VOIS, horizon=dict(VOIS_PAS["horizon"], pas="inf")), "E01", "h", CODES)[1]))
     e("preparer : voisins sous 0,01 % écartés",
-      lambda: min(float(x) for x in [l for l in prep.preparer(dict(fiche, sl="-0.6%"), dict(VOIS, sl=dict(VOIS["sl"], minimum="0.001", pas="0.595")), "E01", "h", CODES)[0]
+      lambda: min(float(x) for x in [l for l in prep.preparer(dict(fiche, sl="-0.6%"), dict(VOIS, sl=dict(VOIS_PAS["sl"], minimum="0.001", pas="0.595")), "E01", "h", CODES)[0]
                                      if l["parametre"] == "sl"][0]["valeurs_a_essayer"].split(";")) >= 0.01)
     e("preparer : pas d'horizon non entier refusé",
-      lambda: len(prep.preparer(fiche, dict(VOIS, horizon=dict(VOIS["horizon"], pas="2.5")), "E01", "h", CODES)[1]) == 1)
-    e("nombre_de_versions : 5 × 5 × 4 × 3 = 300",
-      lambda: prep.nombre_de_versions(prep.preparer(fiche, VOIS, "E01", "h", CODES)[0]) == 300)
+      lambda: any("nombre entier de séances" in m for m in
+                  prep.preparer(fiche, dict(VOIS, horizon=dict(VOIS_PAS["horizon"], pas="2.5")), "E01", "h", CODES)[1]))
+    e("nombre_de_versions : 5 × 6 × 5 × 1 × 3 = 450",
+      lambda: prep.nombre_de_versions(prep.preparer(fiche, VOIS, "E01", "h", CODES)[0]) == 450)
 
     d = dossier_temporaire()
     f_v = ecrire_tableau(os.path.join(d, "v.csv"), [dict(v, parametre=k, unite="u") for k, v in VOIS.items()])
@@ -361,8 +422,8 @@ def epreuves(prep, decl, juge, registre):
       lambda: prep.main([reg2b, "C5E10-OBS-V1", f_v, "E06", d]) == 1)
 
     sortie = os.path.join(d, "VARIABLES_DE_DECLINAISON_C5E10-OBS-V1_E01.csv")
-    e("PREPARER : le fichier écrit porte 1 100 versions annoncées",
-      lambda: prep.nombre_de_versions(prep.lire_tableau(sortie)) == 1100)
+    e("PREPARER : le fichier écrit porte 1 650 versions annoncées",
+      lambda: prep.nombre_de_versions(prep.lire_tableau(sortie)) == VERSIONS_C5E10)
     if not os.path.exists(sortie):
         R.append(("PREPARER n'a pas écrit le tableau : épreuves de DECLINER impossibles", False))
         return R
@@ -381,6 +442,7 @@ def epreuves(prep, decl, juge, registre):
     ver = lambda t: decl.verifier(t, fic, codes)  # noqa: E731
 
     remplace = lambda param, **ch: remplacer(valid, param, **ch)  # noqa: E731
+    univers_essayes = [l for l in valid if l["parametre"] == "univers"][0]["valeurs_a_essayer"]
     e("DECLINER refuse un tableau non validé", lambda: ver(lignes) != [])
     e("DECLINER accepte un tableau validé", lambda: ver(valid) == [])
     e("DECLINER refuse « — » comme validation", lambda: ver(remplace("tp", valide_par="—")) != [])
@@ -425,21 +487,21 @@ def epreuves(prep, decl, juge, registre):
       and ver(remplace("tp", valide_par=_validation.replace(" le ", " NON "))) != [])
     e("DECLINER : un même ensemble dans un autre ordre est un doublon",
       lambda: ver(remplace("univers", valeurs_a_essayer="TTE,ENGI;ENGI,TTE")) != [])
-    e("DECLINER refuse un code d'univers étranger à la fiche", lambda: ver(remplace("univers", valeurs_a_essayer=valid[3]["valeurs_a_essayer"] + ";BNP")) != [])
-    e("DECLINER refuse un code hors univers (MT)", lambda: ver(remplace("univers", valeurs_a_essayer=valid[3]["valeurs_a_essayer"] + ";MT")) != [])
+    e("DECLINER refuse un code d'univers étranger à la fiche", lambda: ver(remplace("univers", valeurs_a_essayer=univers_essayes + ";BNP")) != [])
+    e("DECLINER refuse un code hors univers (MT)", lambda: ver(remplace("univers", valeurs_a_essayer=univers_essayes + ";MT")) != [])
     e("DECLINER refuse une valeur_fiche qui contredit le registre", lambda: ver(remplace("tp", valeur_fiche="3", valeurs_a_essayer="2;3")) != [])
     e("DECLINER refuse un objectif de 0 ou de 60 %", lambda: ver(remplace("tp", valeurs_a_essayer="0;4;60")) != [])
     e("DECLINER refuse un réglage du signal marqué jouable", lambda: ver(remplace("seuil_cci", jouable="OUI")) != [])
     e("DECLINER refuse une stratégie de forme dangereuse", lambda: ver([dict(l, strategie="../X") for l in valid]) != [])
     e("DECLINER refuse une stratégie absente du registre", lambda: decl.verifier(valid, None, codes) != [])
     cols, vers = decl.decliner(valid)
-    e("DECLINER : 1 100 versions, identifiants uniques",
-      lambda: len(vers) == 1100 and len({v["id_version"] for v in vers}) == 1100)
+    e("DECLINER : 1 650 versions, identifiants uniques",
+      lambda: len(vers) == VERSIONS_C5E10 and len({v["id_version"] for v in vers}) == VERSIONS_C5E10)
     e("DECLINER : forme de l'identifiant C5E10-OBS-V1-E01-0001", lambda: vers[0]["id_version"] == "C5E10-OBS-V1-E01-0001")
     fiche_v = [v for v in vers if v["version_de_la_fiche"] == "OUI"]
     e("DECLINER : une seule version de la fiche, tp 0.04, sl 0.025, horizon 20",
       lambda: [(v["tp"], v["sl"], v["horizon"]) for v in fiche_v] == [("0.04", "0.025", "20")])
-    e("DECLINER : le nombre total voyage avec chaque ligne", lambda: all(v["versions_dans_l_essai"] == "1100" for v in vers))
+    e("DECLINER : le nombre total voyage avec chaque ligne", lambda: all(v["versions_dans_l_essai"] == str(VERSIONS_C5E10) for v in vers))
 
     fiche_jouable = lambda v: fusionner(reg, v)  # noqa: E731
     e("JUGE : la version de la fiche, fusionnée, passe la porte 0", lambda: juge.porte_0(fiche_jouable(fiche_v[0]))[0] is True)
@@ -456,8 +518,8 @@ def epreuves(prep, decl, juge, registre):
       lambda: ecriture_abimee(prep, lambda: prep.main([registre, "C5E10-OBS-V1", f_v, "E07", dossier_temporaire()])) == 1)
     e("DECLINER voit une écriture abîmée (relecture)",
       lambda: ecriture_abimee(decl, lambda: decl.main([registre, f_valid, dossier_temporaire()])) == 1)
-    e("DECLINER main : le fichier relu porte 1 100 lignes",
-      lambda: len(decl.lire_tableau(os.path.join(d2, "COMBINATOIRE_C5E10-OBS-V1_E01.csv"))) == 1100)
+    e("DECLINER main : le fichier relu porte 1 650 lignes",
+      lambda: len(decl.lire_tableau(os.path.join(d2, "COMBINATOIRE_C5E10-OBS-V1_E01.csv"))) == VERSIONS_C5E10)
     return R
 
 
@@ -472,6 +534,8 @@ SABOTAGES = [
     (P_PREP, "la PREMIÈRE ligne d'une fiche écrite deux fois est préparée",
      "        fiche = CONTRAT.fiches_des_lignes(lire_tableau(registre)).get(ident)\n",
      "        fiche = next((l for l in lire_tableau(registre) if l.get(\"id\") == ident), None)\n"),
+    (P_PREP, "les trois mots de la grille commune ne sont plus exigés (A-1225)",
+     "    manques.extend(mots_toujours_presents(lignes))\n", ""),
     (P_PREP, "la relecture est neutralisée", "if lire_tableau(sortie) != lignes:", "if False:"),
     (P_PREP, "le total annoncé est faux", "total *= len(", "total += len("),
     (P_DECL, "la validation n'est plus exigée", 'if not validation_valable(l):', "if False:"),
@@ -516,7 +580,7 @@ def main(argv):
     ④ CONDITIONS D'ENTRÉE — Celles de l'en-tête.
     ⑤ SORTIE — UNE valeur : 0, 1 ou 2.
       [rend: 1]
-    ⑥ TRAITEMENT — ① épreuves sur les vrais programmes · ② chaque sabotage doit en
+    ⑥ TRAITEMENT — ① épreuves sur les vrais programmes, puis sur leur copie intacte · ② chaque sabotage doit en
       faire tomber une ; un sabotage de COMMUN.py (où vit `voisins` depuis le 11-11-2026)
       est chargé à la place de COMMUN le temps de recharger PREPARER, puis l'original est
       remis · ③ effacer les dossiers temporaires · ④ bilan.
@@ -540,6 +604,13 @@ def main(argv):
         print(("  OK    " if r else "  ÉCHEC ") + nom)
         ok &= r
     print("ÉPREUVES : %d / %d" % (sum(r for _, r in res), len(res)))
+    # LA COPIE INTACTE DOIT ÊTRE VERTE : sinon un sabotage rougirait par sa seule copie, pas par ce qu'il retire
+    with contextlib.redirect_stdout(io.StringIO()):
+        intacte = epreuves(charger(P_PREP, "prep_i", open(P_PREP, encoding="utf-8").read()),
+                           charger(P_DECL, "decl_i", open(P_DECL, encoding="utf-8").read()), juge, registre)
+    tombees = [n for n, r in intacte if not r]
+    print("COPIE INTACTE : %s" % ("verte, comme les vrais programmes" if not tombees else "ROUGE — %s" % " | ".join(tombees)))
+    ok &= not tombees
     for chemin, nom, avant, apres in SABOTAGES:
         texte = open(chemin, encoding="utf-8").read()
         if texte.count(avant) != 1:
@@ -562,7 +633,8 @@ def main(argv):
         except Exception as ex:  # un sabotage qui fait planter les épreuves les a fait tomber
             r = [("épreuves interrompues : %s" % type(ex).__name__, False)]
         tombees = [n for n, x in r if not x]
-        print(("  ROUGIT        " if tombees else "  RESTE VERT !  ") + "sabotage « %s » : %d épreuve(s) tombée(s)" % (nom, len(tombees)))
+        print(("  ROUGIT        " if tombees else "  RESTE VERT !  ") + "sabotage « %s » : %d épreuve(s) tombée(s) — %s"
+              % (nom, len(tombees), " | ".join(tombees[:3])))
         ok &= bool(tombees)
     for d in DOSSIERS:
         shutil.rmtree(d, ignore_errors=True)

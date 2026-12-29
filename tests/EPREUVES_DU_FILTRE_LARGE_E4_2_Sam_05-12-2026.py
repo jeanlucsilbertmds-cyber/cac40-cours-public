@@ -11,9 +11,9 @@ chaque propriété est SABOTÉE sur une copie (le programme fausse une copie du 
 une épreuve qui reste verte quand on retire ce qu'elle teste est une décoration.
 
 USAGE : python3 -B tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py <racine> [--sans-sabotage]
-        python3 -B tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py <racine> --ecrire-le-temoin <fichier.json>
-  --ecrire-le-temoin : écrit les sorties de `controle_2` sur le jeu figé (E1) ; s'emploie UNE fois, sur le code
-  d'AVANT la scission (681c0ba42), pour figer le témoin que E1 confronte.
+RECALÉES LE 28-12-2026 (A-1668) : le jour au hasard ne se tire plus, il se compare à météo égale. E1 ne confronte plus un témoin figé de
+  l'ancien tirage (rangé dans archives/) : chaque état attendu est recalculé ici, à la main. E2b, E2f à E2h, E3b, E3d et M1 suivent le nouveau
+  calcul ; la case des tirages porte un mot, celle des placements reste vide.
 CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve n'a pas pu tourner (R-734).
 
 ① RÔLE — Éprouver la scission de `controle_2`, la mécanique unique du tirage, le branchement dans JOUER et TRIER, la
@@ -30,8 +30,8 @@ CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve 
   (`_poser_la_valeur`) : elles restent justes après `--fixer-la-largeur` (SC-1).
 ② CONTEXTE D'APPEL — À la main (local, < 2 min) ; sur GitHub par tests/LANCEMENT_DES_EPREUVES.json.
 ③ ENTRÉE — La racine d'un dépôt ou d'une copie ; les options.
-④ CONDITIONS D'ENTRÉE — Sous la racine : programmes/, donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv,
-  tests/temoins/TEMOIN_CONTROLE_2_AVANT_LA_SCISSION_E4_2.json ; numpy (banc).
+④ CONDITIONS D'ENTRÉE — Sous la racine : programmes/, donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv ;
+  numpy (banc).
 ⑤ SORTIE — Le code ; à l'écran une ligne par épreuve et par sabotage, un verdict.
   [rend: 1]
 ⑥ TRAITEMENT — ① les épreuves E1 à E10 sur des jeux fabriqués · ② chaque sabotage sur une copie temporaire de
@@ -48,7 +48,6 @@ CODE : 0 si tout est vert et chaque sabotage rougit ; 1 sinon ; 2 si l'épreuve 
   [sort: oui]
 """
 import json
-import math
 import os
 import shutil
 import subprocess
@@ -56,10 +55,6 @@ import sys
 import tempfile
 
 ECHECS = []
-# Le témoin d'E1 a été REFIGÉ le 13-12-2026 (A-1471) : le motif décalé change le tirage, donc les sorties de
-# `controle_2` (voulu : ⑨ de `cas_du_controle_2`, « si l'étalon changeait, le témoin le dirait aussi »). L'ancien témoin
-# (figé avant la scission E4-2 du 05-12-2026) est gardé dans archives/ sous un nom qui dit pourquoi il est tombé.
-TEMOIN_E1 = os.path.join("tests", "temoins", "TEMOIN_CONTROLE_2_MOTIF_DECALE_A1471_13-12-2026.json")
 
 
 def ok(nom, cond, detail=""):
@@ -80,148 +75,6 @@ def _modules(racine):
     import MODULE_QUAND_JOUER as QJ
     import MODULE_CONTROLE_2_DU_HASARD as C
     return {"J": J, "QJ": QJ, "C": C}
-
-
-def jeu_fabrique(QJ):
-    """Deux valeurs, 60 séances ; types par blocs de 10 ; gain d'un achat = +1000 en HAUSSE_CALME, −1000 ailleurs ; la
-    dernière séance de chaque valeur ne se termine pas (None, A-1128). ①fabriquer ②cas_du_controle_2, E10 ③QJ ④— ⑤cinq
-    valeurs ⑥— ⑦euros ⑧vérité connue ⑨— ⑩— ⑪rend. [rend: 5] [sort: non]"""
-    import datetime
-    d0 = datetime.date(2024, 1, 1)
-    dates = [(d0 + datetime.timedelta(days=i)).isoformat() for i in range(60)]
-    ordre = ["HAUSSE_CALME", "BAISSE_AGITEE", "BAISSE_CALME", "HAUSSE_AGITEE", "HAUSSE_CALME", "BAISSE_CALME"]
-    types = {d: ordre[i // 10] for i, d in enumerate(dates)}
-    types[dates[25]] = "INCONNU"
-    cours = {v: [{"date": d, "open": 10.0, "high": 10.0, "low": 10.0, "close": 10.0} for d in dates] for v in "AB"}
-
-    def entree(v, j):
-        """①achat fictif ②étalon ③v, j ④— ⑤opération ou None ⑥selon le type ⑦euros ⑧vérité connue ⑨— ⑩— ⑪rend.
-        [rend: 1] [sort: non]"""
-        if j >= len(cours[v]) - 1:
-            return None
-        d_sig = cours[v][j - 1]["date"]
-        base = 1000.0 if types[d_sig] == "HAUSSE_CALME" else -1000.0
-        return {"net": base + 7.0 * (j % 5) + (3.0 if v == "B" else 0.0), "motif": "OBJECTIF",
-                "date_sortie": cours[v][j]["date"]}
-
-    dec = QJ.Decoupage("jour_meme_fabrique", types, jour_meme=True)
-    return cours, dates, entree, dec, types
-
-
-def cas_du_controle_2(M, racine):
-    """Rend le jeu figé d'E1 : une liste (nom, sortie de `controle_2` rendue sérialisable).
-
-    ① RÔLE — Couvrir chaque sortie de `controle_2` (chaque garde, chaque barre) pour comparer avant et après la
-      scission en `mesurer_le_hasard` + `juger_la_barre` (condition ① du superviseur R-759 du 05-12-2026).
-    ② CONTEXTE D'APPEL — `--ecrire-le-temoin` (une fois, sur le code d'avant) ; l'épreuve E1.
-    ③ ENTRÉE — `M` : les modules de `_modules` · `racine`.
-    ④ CONDITIONS D'ENTRÉE — Les seuils en attente de la racine portent `tirages_du_hasard_maximum`.
-    ⑤ SORTIE — UNE valeur : la liste des couples (nom du cas, dictionnaire de sortie).
-      [rend: 1]
-    ⑥ TRAITEMENT — jeu fabriqué ; rendus tirés à 20, 50 et 201 tirages ; rendus altérés (clés ôtées, mode faux,
-      jour absent, achat non terminé) ; les deux parts, plusieurs barres, k et tables.
-    ⑦ UNITÉ — —
-    ⑧ POURQUOI — Une scission « sorties identiques » ne se prouve que sur un jeu qui passe par chaque branche.
-    ⑨ CE QUI CLOCHE — Les rendus sont tirés par l'étalon du code éprouvé : si l'étalon changeait, le témoin le dirait
-      aussi (c'est voulu : E1 vaut aussi pour la mécanique).
-    ⑩ EFFET — Aucun.
-    ⑪ TERMINAISON — Rend la main.
-      [sort: non]
-    """
-    J, QJ, C = M["J"], M["QJ"], M["C"]
-    cours, dates, entree, dec, types = jeu_fabrique(QJ)
-    admis = lambda v, j: True  # noqa: E731
-    # RECALÉ LE 13-12-2026 (A-1471, motif décalé ; règle des placements de Jean-Luc à 14h24) : chaque opération porte
-    # sa sortie RÉELLE (la séance qui suit) et est ISOLÉE (dates 0, 2, 4, 6 et 12, 14 ; avant : 2 à 5 et 12, 13, sans
-    # sortie). Sans sortie, le motif lit l'opération ouverte jusqu'à la fin, soude tout en une grappe d'un seul départ,
-    # et 83 des 263 cas tombaient sur « trop peu de placements » : le témoin ne couvrait plus les autres gardes
-    # (DÉL-D38 en particulier). Isolées, les opérations gardent leurs types et leur gain, et chaque garde est couverte.
-    ops = [{"valeur": "A", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": 1000.0} for i in (0, 2, 4, 6)] \
-        + [{"valeur": "B", "date_signal": dates[i], "date_sortie": dates[i + 1], "net": -1000.0} for i in (12, 14)]
-    gagnant = [dict(o, net=5000.0) for o in ops]
-    moyen = [dict(o, net=o["net"] + 9.0) for o in ops]
-    plaf = {c: v for c, v in J.table_des_seuils_en_attente(racine).items() if c == "tirages_du_hasard_maximum"}
-    table = dict({"seuil_du_hasard": {"valeur": "0,05 ÷ k"}}, **plaf)
-    table_petit_plafond = dict(table, tirages_du_hasard_maximum={"valeur": "50"})
-    table_sans_plafond = {"seuil_du_hasard": {"valeur": "0,05 ÷ k"}}
-    r20 = C.tirer_le_jour_au_hasard(ops, cours, ["A", "B"], entree, admis, None, dec, 20)
-    r50 = C.tirer_le_jour_au_hasard(ops, cours, ["A", "B"], entree, admis, None, dec, 50)
-    r201 = C.tirer_le_jour_au_hasard(ops, cours, ["A", "B"], entree, admis, None, dec, 201)
-    ops_inc = ops + [{"valeur": "A", "date_signal": dates[25], "net": 400.0}]
-    r_inc = C.tirer_le_jour_au_hasard(ops_inc, cours, ["A", "B"], entree, admis, None, dec, 50)
-    ops_fin = ops + [{"valeur": "A", "date_signal": dates[57], "net": 50.0}]
-    r_fin = C.tirer_le_jour_au_hasard(ops_fin, cours, ["A", "B"], entree, admis, None, dec, 50)
-    rendus = {"r20": r20, "r50": r50, "r201": r201}
-    cas = []
-
-    def ajouter(nom, o, r, part, **kw):
-        """①ajouter un cas ②cas_du_controle_2 ③nom, opérations, rendu, part, arguments ④— ⑤aucune ⑥appel ⑦— ⑧—
-        ⑨— ⑩remplit `cas` ⑪rend. [rend: 0] [sort: non]"""
-        cas.append((nom, _serialisable(C.controle_2(o, r, part, **kw))))
-
-    for nr, r in sorted(rendus.items()):
-        for nom_o, o in (("ops", ops), ("gagnant", gagnant), ("moyen", moyen)):
-            for k in (1, 3, 10, None):
-                ajouter("30 %s %s k=%s" % (nr, nom_o, k), o, r, "30", k=k, table=table)
-            ajouter("30 %s %s petit plafond" % (nr, nom_o), o, r, "30", k=10, table=table_petit_plafond)
-            ajouter("30 %s %s sans plafond" % (nr, nom_o), o, r, "30", k=10, table=table_sans_plafond)
-            ajouter("30 %s %s table None" % (nr, nom_o), o, r, "30", k=10, table=None)
-            for L in (None, 0.005, 0.01, 0.05, 0.10, 0.20, 0.30, 0.50, 1.0):
-                ajouter("70 %s %s L=%s" % (nr, nom_o, L), o, r, "70", largeur=L, raison_largeur="raison fournie")
-                ajouter("70 %s %s L=%s table" % (nr, nom_o, L), o, r, "70", largeur=L, table=table)
-            ajouter("70 %s %s L None sans raison" % (nr, nom_o), o, r, "70")
-    for nom, r in (("sans type", r_inc), ("fin des données", r_fin)):
-        o = ops_inc if nom == "sans type" else ops_fin
-        ajouter("30 %s" % nom, o, r, "30", k=3, table=table)
-        ajouter("70 %s" % nom, o, r, "70", largeur=0.5)
-    for cle in ("signaux_sans_type", "signaux_absents_du_decoupage", "operations_sans_achat_termine"):
-        r = {c: v for c, v in r50.items() if c != cle}
-        ajouter("30 sans clé %s" % cle, ops, r, "30", k=3, table=table)
-        ajouter("70 sans clé %s" % cle, ops, r, "70", largeur=0.5)
-    for nom, r in (("absent du découpage", dict(r50, signaux_absents_du_decoupage=[dates[2]])),
-                   ("sans achat terminé", dict(r50, operations_sans_achat_termine=2)),
-                   ("sans achat tirable", dict(r50, operations_sans_achat_tirable=1)),
-                   ("mode valeur", dict(r50, mode="valeur")), ("rendu None", None), ("rendu vide", {}),
-                   ("tous sans type", dict(r50, signaux_sans_type=sorted({o["date_signal"] for o in ops}))),
-                   ("aucun tirage", {"n_tirages": 0, "motif": "aucun tirage exploitable", "mode": "meme_type",
-                                     "signaux_sans_type": [], "signaux_absents_du_decoupage": [],
-                                     "operations_sans_achat_termine": 0})):
-        ajouter("30 %s" % nom, ops, r, "30", k=3, table=table)
-        ajouter("70 %s" % nom, ops, r, "70", largeur=0.5)
-    ajouter("30 aucune opération", [], r50, "30", k=3, table=table)
-    ajouter("70 aucune opération", [], r50, "70", largeur=0.5)
-    try:
-        C.controle_2(ops, r50, "50")
-        cas.append(("part 50", "aucune erreur"))
-    except ValueError as e:
-        cas.append(("part 50", "ValueError: %s" % e))
-    return cas
-
-
-def _serialisable(x):
-    """①rendre comparable en JSON ②cas_du_controle_2 ③une valeur ④— ⑤une valeur JSON ⑥récursif ; flottants en
-    repr ⑦— ⑧un témoin JSON sans perte ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
-    if isinstance(x, dict):
-        return {str(k): _serialisable(v) for k, v in sorted(x.items(), key=lambda kv: str(kv[0]))}
-    if isinstance(x, (list, tuple)):
-        return [_serialisable(v) for v in x]
-    if isinstance(x, float):
-        return "f:" + repr(x)
-    return x
-
-
-def ecrire_le_temoin(racine, chemin):
-    """①figer le témoin d'E1 ②main --ecrire-le-temoin ③racine, chemin ④le chemin n'existe pas ⑤aucune ⑥calculer,
-    écrire ⑦— ⑧les sorties d'AVANT la scission ⑨— ⑩écrit un fichier ⑪rend ou lève FileExistsError.
-    [rend: 0] [sort: non]"""
-    cas = cas_du_controle_2(_modules(racine), racine)
-    with open(chemin, "x", encoding="utf-8") as f:
-        json.dump({"role": "sorties de MODULE_CONTROLE_2_DU_HASARD.controle_2 sur le jeu figé de cas_du_controle_2 "
-                           "(tests/EPREUVES_DU_FILTRE_LARGE_E4_2_Sam_05-12-2026.py), figées sur le code du MOTIF "
-                           "DÉCALÉ et de la règle des placements (A-1471, décisions de Jean-Luc du 13-12-2026 à 12h51 "
-                           "et 14h24) ; le témoin d'avant (avant la scission E4-2) est dans archives/",
-                   "cas": cas}, f, ensure_ascii=False, indent=0, sort_keys=True)
-    print("TÉMOIN ÉCRIT : %s · %d cas" % (chemin, len(cas)))
 
 
 def _monde(M, racine, derive=0.06, debut=None, talent=0.3):
@@ -260,34 +113,57 @@ def _ops_brutes(w, tp, sl, h):
     return ops
 
 
-def e1(M, racine):
-    """E1 — scission de `controle_2` : sorties identiques au témoin figé AVANT ; `juger_la_barre` stricte.
-    ①éprouver ②main ③modules, racine ④témoin présent ⑤aucune ⑥comparer 263 cas ; p = barre ne passe pas ⑦— ⑧condition ①
-    ⑨— ⑩écrit ⑪rend. [rend: 0] [sort: non]"""
-    C = M["C"]
-    cas = json.loads(json.dumps(cas_du_controle_2(M, racine)))
-    tem = json.load(open(os.path.join(racine, TEMOIN_E1), encoding="utf-8"))["cas"]
-    # (17-12-2026, superviseur R-759 A2) la case des grappes non placées faute d'actions permises est NOUVELLE dans
-    # les sorties de `controle_2` : le témoin figé ne la porte pas. Elle est retirée avant la comparaison (le témoin
-    # n'est pas refait) et vérifiée à part : 0 ou absente partout (tout est permis dans ce jeu), sinon ROUGE.
-    import CONTRATS_DES_FICHIERS as _CT
-    nouvelles = []
+def _rendu(n, p=0.1, **k):
+    """①un rendu à météo égale ②E1 ③opérations comparées, p, cases changées ④— ⑤le dictionnaire ⑥— ⑦— ⑧vérité connue ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
+    meteo = {"p": p, "operations_comparees": n, "impossible": "", "ne_prouve_rien": "", "historique_du_reglage": True}
+    meteo.update({c: k.pop(c) for c in list(k) if c in meteo})
+    return dict({"mode": "meme_type", "n_tirages": 0, "signaux_sans_type": [], "signaux_absents_du_decoupage": [], "a_meteo_egale": meteo}, **k)
 
-    def _sans_la_case(x):
-        if isinstance(x, dict):
-            if _CT.CASE_SANS_ACTIONS_PERMISES in x:
-                nouvelles.append(x[_CT.CASE_SANS_ACTIONS_PERMISES])
-            return {c: _sans_la_case(v) for c, v in x.items() if c != _CT.CASE_SANS_ACTIONS_PERMISES}
-        if isinstance(x, list):
-            return [_sans_la_case(v) for v in x]
-        return x
-    cas = _sans_la_case(cas)
-    ok("E1a-bis la case nouvelle (%s) vaut 0 ou rien dans les %d cas" % (_CT.CASE_SANS_ACTIONS_PERMISES, len(cas)),
-       nouvelles and all(v in (0, None) for v in nouvelles), "%d valeurs : %r" % (len(nouvelles), sorted(
-           set(map(repr, nouvelles)))))
-    diff = [a[0] for a, b in zip(cas, tem) if a != b]
-    ok("E1a controle_2 : sorties identiques au témoin figé (motif décalé, A-1471)", len(cas) == len(tem) and not diff,
-       "%d cas, %d différence(s) %s" % (len(cas), len(diff), diff[:3]))
+
+def e1(M, racine):
+    """E1 — `controle_2` = `mesurer_le_hasard` + `juger_la_barre` : chaque garde, chaque barre, contre une règle écrite ICI.
+    ①éprouver ②main ③modules, racine ④— ⑤aucune ⑥E1a : 5 probabilités × 9 largeurs et 5 × 4 valeurs de k, l'état attendu vient de l'inégalité
+    p < barre calculée ici ; E1c : chaque garde rend INCONNU et sa raison ; E1b : p = barre ne passe pas ⑦— ⑧condition ① du superviseur du
+    05-12-2026 ⑨— ⑩écrit ⑪rend. [rend: 0] [sort: non]"""
+    C = M["C"]
+    ops = [{"date_signal": "2024-01-0%d" % i, "net": 1.0} for i in range(1, 7)]
+    table, faux = {"seuil_du_hasard": {"valeur": "0,05 ÷ k"}}, []
+    probas = (0.0, 0.0049, 0.005, 0.05, 0.4)
+    for p in probas:
+        for L in (None, 0.005, 0.01, 0.05, 0.10, 0.20, 0.30, 0.50, 1.0):
+            c = C.controle_2(ops, _rendu(6, p), "70", largeur=L, raison_largeur="raison fournie")
+            attendu = ("INCONNU", None, "raison fournie") if L is None else ("PASSE" if p < L else "BLOQUE", p, "")
+            if (c["etat"], c["valeur"], c["raison"]) != attendu or c["seuil"] != L or c["operations_de_la_version"] != 6:
+                faux.append((p, L, c["etat"]))
+        for k in (1, 3, 10, None):
+            c = C.controle_2(ops, _rendu(6, p), "30", k=k, table=table)
+            if c["etat"] != ("INCONNU" if k is None else "PASSE" if p * k < 0.05 else "BLOQUE"):
+                faux.append((p, "k", k, c["etat"]))
+    ok("E1a controle_2 : 45 cas à 70 % et 20 cas à 30 %, l'état est celui de p < barre calculé ici", not faux, faux[:3])
+    gardes = {"aucune opération": ([], _rendu(0), "aucune opération"), "rendu absent": (ops, None, "météo égale"), "rendu vide": (ops, {}, "météo égale"),
+              "tirage au sort": (ops, {"mode": "meme_type", "n_tirages": 199, "gains_des_tirages": [0.0] * 199, "signaux_sans_type": [],
+                                       "signaux_absents_du_decoupage": []}, "tirage au sort"),
+              "jour absent": (ops, _rendu(6, signaux_absents_du_decoupage=["2024-01-02"]), "A-1118"),
+              "sans la liste des jours sans type": (ops, _rendu(6, signaux_sans_type=None), "A-1117"),
+              "sans la liste des jours absents": (ops, _rendu(6, signaux_absents_du_decoupage=None), "A-1118"),
+              "tous sans type": (ops, _rendu(6, signaux_sans_type=[o["date_signal"] for o in ops]), "aucune opération"),
+              "calcul impossible": (ops, _rendu(6, impossible="19 achats"), "19 achats"), "autre liste": (ops, _rendu(5), "5 opérations comparées sur 6"),
+              "ne prouve rien": (ops, _rendu(6, 1e-9, ne_prouve_rien="prix fixé"), "prix fixé"),
+              "p illisible": (ops, _rendu(6, float("nan")), "nan"), "p absente": (ops, _rendu(6, None), "None")}
+    vus = {}
+    for nom, (o, rendu, mot) in gardes.items():
+        for part, k in (("70", {"largeur": 0.5}), ("30", {"k": 1, "table": table})):
+            c = C.controle_2(o, rendu, part, **k)
+            if c["etat"] != "INCONNU" or mot not in c["raison"] or c["valeur"] is not None:
+                vus[nom, part] = (c["etat"], c["raison"][:60])
+    ok("E1c chaque garde (%d) rend INCONNU et sa raison, à 70 %% et à 30 %%" % len(gardes), not vus, vus)
+    c = [C.controle_2(ops, _rendu(6, 0.001, historique_du_reglage=False), part, **k)["etat"] for part, k in (("70", {"largeur": 0.5}), ("30", {"k": 1, "table": table}))]
+    ok("E1d sans l'historique du réglage : jugé à 70 %, INCONNU à 30 %", c == ["PASSE", "INCONNU"], c)
+    try:
+        C.controle_2(ops, _rendu(6), "50")
+        ok("E1e part « 50 » → ValueError", False, "acceptée")
+    except ValueError:
+        ok("E1e part « 50 » → ValueError", True)
     ok("E1b juger_la_barre : p égale à la barre → BLOQUE ; juste dessous → PASSE ; barre absente → INCONNU",
        C.juger_la_barre(0.05, None, 0.05)[0] == "BLOQUE" and C.juger_la_barre(0.0499, None, 0.05)[0] == "PASSE"
        and C.juger_la_barre(0.01, None, None)[0] == "INCONNU" and C.juger_la_barre(0.0, 20, 0.05)[0] == "INCONNU")
@@ -312,61 +188,35 @@ def e2(M, racine):
     ok("E2c l'épreuve discrimine : au seuil 1/16, p70 serait autre", a16 != attendu, "%s contre %s" % (a16, attendu))
     ok("E2 p70 = appel direct sur les 70 % au gain jugé, seuil 1/N", r[CT.COLONNE_P70] == attendu,
        "écrit %r, attendu %r ; %d opérations des 70 %%" % (r[CT.COLONNE_P70], attendu, len(o70)))
-    ok("E2b p_hasard_70 écrit et une case de tirages entière", r[CT.COLONNE_P_HASARD_70] != "" and
-       isinstance(r[CT.COLONNE_TIRAGES_HASARD_70], int), "%r" % (r,))
+    p70 = JV.periode_des_signaux_70(set(w["dates"]), w["fr"], J.coupure_70_30(J.operations_au_gain_juge(ops), set(w["dates"]), horizon=h, frontiere=w["fr"])[
+        "embargo_seances"], per)
+    direct = J.comparer_a_meteo_egale(o70, cours, sorted(cours), a, p70, w["dec"])["a_meteo_egale"]
+    ok("E2b p_hasard_70 = la comparaison à météo égale faite directement ; le mot à la place des tirages ; placements vides",
+       direct["p"] is not None and r[CT.COLONNE_P_HASARD_70] == "%.6g" % direct["p"] and r[CT.COLONNE_TIRAGES_HASARD_70] == CT.SANS_TIRAGE_A_METEO_EGALE
+       and r[CT.COLONNE_PLACEMENTS_HASARD_70] == "", "%r contre %r" % (r, direct["p"]))
     # C9-22 (lot C9a, 05-12-2026 ; RELU de Cowork 949295b93) : l'ancien E2b comparait la case à la constante ELLE-MÊME
     # (199 → 19 ne mordait pas, N3 ; la constante écrite au lieu du compte non plus, N5). Trois propriétés à la place :
     # (d) la résolution 1/(1+T) est STRICTEMENT sous la plus petite largeur candidate du banc (1/20 = 0,05 n'est pas
     # < 0,05 : 19 rougit ; 1/200 = 0,005 passe) ; (e) la valeur décidée, 199 (A-1305 ⑥ : « les 199 tirages et p70 < 1/N
-    # à un seul endroit »), confrontée à UN littéral de l'épreuve ; (f) la case écrite est le nombre de tirages
-    # EXPLOITÉS que rend `mesurer_le_hasard` (JOUER, `m["tirages"]`), jamais la constante.
+    # à un seul endroit »), confrontée à UN littéral de l'épreuve. Depuis le 28-12-2026, ces tirages ne servent qu'aux deux hasards AFFICHÉS.
     T_, Lmin = C.TIRAGES_DU_FILTRE_LARGE, min(M["B"].LARGEURS_DU_FILTRE_LARGE)
     ok("E2d résolution 1/(1+tirages) strictement sous la plus petite largeur candidate", 1.0 / (1 + T_) < Lmin,
        "1/(1+%r) = %.6g contre %r" % (T_, 1.0 / (1 + T_), Lmin))
     ok("E2e nombre de tirages = 199, la valeur décidée (A-1305 ⑥)", T_ == 199, "%r" % (T_,))
+    # E2f (A-1668) : ce que la mesure refuse n'est jamais écrit comme une probabilité, et sa raison voyage jusqu'à la case (160 signes au plus)
     import types as _types
-    vu = {}
-
-    def _mesurer_150(o, rendu):
-        """①mesure injectée ②E2f ③opérations, rendu ④— ⑤un dictionnaire ⑥p = 0,1 sur 150 tirages exploités ⑦—
-        ⑧un compte différent de la constante ; depuis M-2 (décision de Jean-Luc du 13-12-2026 à 18h05), la case
-        `placements_log10` que rend toujours la vraie mesure (sans elle, JOUER n'écrit plus le hasard) ⑨— ⑩relève
-        l'appel ⑪rend. [rend: 1] [sort: non]"""
-        vu["appel"] = True
-        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {"placements_log10": L120}}
-    L120 = math.log10(120)     # M-6 (RELU Cowork 643f7175d) : une valeur connue, non ronde, relue à l'identique
-    C150 = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
-                                  tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard, mesurer_le_hasard=_mesurer_150)
-    r150 = JV.condition_e4_2_70(J, C150, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],
-                                CT)
-    ok("E2f tirages écrits = tirages EXPLOITÉS rendus par la mesure (150 injectés), jamais la constante",
-       vu.get("appel") is True and r150[CT.COLONNE_TIRAGES_HASARD_70] == 150, "%r" % (r150,))
-    # M-6 (défaut relevé par Cowork, RELU 643f7175d du 14-12-2026) : la garde de l'écrivain et la case lue étaient sans
-    # épreuve. E2g : la colonne des placements vaut « %.17g » de la case `placements_log10` rendue par la mesure, relue à
-    # l'identique (JOUER qui lirait une autre case → vide, rouge). E2h : une mesure SANS cette case → les trois cases du
-    # hasard restent VIDES et la raison le dit (JOUER qui écrirait le hasard sans placements → rouge).
-    ok("E2g placements écrits = « %.17g » de la case rendue, relus à l'identique",
-       r150[CT.COLONNE_PLACEMENTS_HASARD_70] == "%.17g" % L120
-       and float(r150[CT.COLONNE_PLACEMENTS_HASARD_70]) == L120, "%r" % (r150,))
-
-    def _mesurer_sans_placements(o, rendu):
-        """①mesure injectée ②E2h ③opérations, rendu ④— ⑤un dictionnaire ⑥p = 0,1 sur 150 tirages, SANS la case
-        `placements_log10` ⑦— ⑧M-6 : éprouver la garde de JOUER ⑨— ⑩aucun ⑪rend. [rend: 1] [sort: non]"""
-        return {"raison": "", "valeur": 0.1, "tirages": 150, "cases": {}}
-    CSP = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=C.TIRAGES_DU_FILTRE_LARGE,
-                                 tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard,
-                                 mesurer_le_hasard=_mesurer_sans_placements)
-    rsp = JV.condition_e4_2_70(J, CSP, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"],
-                               CT)
-    ok("E2h mesure sans placements → p_hasard_70, tirages et placements VIDES, raison dite",
-       rsp[CT.COLONNE_P_HASARD_70] == "" and rsp[CT.COLONNE_TIRAGES_HASARD_70] == ""
-       and rsp[CT.COLONNE_PLACEMENTS_HASARD_70] == "" and "placements" in rsp[CT.COLONNE_RAISON_E4_2_70], "%r" % (rsp,))
+    C_ = _types.SimpleNamespace(TIRAGES_DU_FILTRE_LARGE=T_, tirer_le_jour_au_hasard=C.tirer_le_jour_au_hasard,
+                                mesurer_le_hasard=lambda o, rendu: {"raison": J.PRIX_FIXE_NE_PROUVE_RIEN, "valeur": None, "tirages": None, "cases": {}})
+    rf = JV.condition_e4_2_70(J, C_, ops, set(w["dates"]), h, w["fr"], per, N, cours, sorted(cours), e, a, w["dec"], CT)
+    ok("E2f un contrôle qui ne prouve rien : cases du hasard VIDES, la raison entière est écrite",
+       [rf[c] for c in (CT.COLONNE_P_HASARD_70, CT.COLONNE_TIRAGES_HASARD_70, CT.COLONNE_PLACEMENTS_HASARD_70)] == [""] * 3
+       and J.PRIX_FIXE_NE_PROUVE_RIEN in rf[CT.COLONNE_RAISON_E4_2_70], "%r" % (rf,))
 
 
 def e3(M, racine):
-    """E3 — le hasard de JOUER lit les cours COUPÉS et tire dans la période des signaux des 70 %.
+    """E3 — le hasard de JOUER lit les cours COUPÉS et compare dans la période des signaux des 70 %.
     ①éprouver ②main ③modules ④— ⑤aucune ⑥① statique : dans `main` de JOUER, `mecanique_du_tirage` reçoit
-    `cours_du_jeu` ; ② dynamique : chaque achat tiré a son signal dans la période, et chaque opération des 70 % aussi
+    `cours_du_jeu` ; ② dynamique : la comparaison à météo égale reçoit ces cours et cette période
     ⑦— ⑧A-1078, condition ④ ⑨— ⑩écrit ⑪rend. [rend: 0] [sort: non]"""
     import ast
     J, C, JV, CT = M["J"], M["C"], M["JV"], M["CT"]
@@ -384,45 +234,38 @@ def e3(M, racine):
     derniere = dates[i_f - 30]
     coupes = {v: [b for b in s_ if b["date"] <= derniere] for v, s_ in cours.items()}
     per = (dates[0], dates[i_f - 60])
-    hors = []
-    e0, a = C.mecanique_du_tirage(w["JS"], coupes, tp, sl, h, w["MP"], None, None, None, None, seances=dates)
+    e, a = C.mecanique_du_tirage(w["JS"], coupes, tp, sl, h, w["MP"], None, None, None, None, seances=dates)
+    vraie, recus = J.comparer_a_meteo_egale, []
 
-    def e(v, j):
-        """①achat instrumenté ②étalon ③v, j ④— ⑤opération ⑥relève un signal hors période ⑦— ⑧E3 ⑨— ⑩relève ⑪rend.
-        [rend: 1] [sort: non]"""
-        if not per[0] <= coupes[v][j - 1]["date"] <= per[1]:
-            hors.append(coupes[v][j - 1]["date"])
-        return e0(v, j)
+    def comparer(o, c, univers, admis, periode, *x, **k):
+        """①comparaison relevée ②E3 ③les arguments ④— ⑤le vrai rendu ⑥relève la dernière séance lue et la période ⑦— ⑧— ⑨— ⑩relève ⑪rend. [rend: 1] [sort: non]"""
+        recus.append((max(b["date"] for s_ in c.values() for b in s_), periode))
+        return vraie(o, c, univers, admis, periode, *x, **k)
+    J.comparer_a_meteo_egale = comparer
     r = JV.condition_e4_2_70(J, C, [o for o in ops if o["date_sortie"] <= derniere], set(dates), h, w["fr"], per, 16,
                              coupes, sorted(cours), e, a, w["dec"], CT)
     p = JV.periode_des_signaux_70(set(dates), w["fr"], max(21, h), per)
-    ok("E3b achats tirés : signal dans la période, aucune séance après la dernière lue", not hors and p is not None
-       and p[1] <= per[1], "hors %s ; période %r ; %r" % (hors[:3], p, r.get(CT.COLONNE_RAISON_E4_2_70)))
+    ok("E3b la comparaison ne lit aucune séance après la dernière permise, et sa période est celle des signaux des 70 %",
+       recus == [(derniere, p)] and p[1] <= per[1], "%r ; période %r ; %r" % (recus, p, r.get(CT.COLONNE_RAISON_E4_2_70)))
     # C9-24 (lot C9a, 05-12-2026 ; RELU de Cowork 949295b93) : E3b place la fin jouée 60 séances AVANT la frontière, la
     # borne frontière/embargo ne joue donc jamais (N1 « non bornée par la frontière » et N2 « embargo ignoré » ne
     # mordaient pas). (c) appel DIRECT avec une période jouée qui DÉPASSE la frontière et un embargo de 3 : la fin
     # attendue est la séance de rang i_f − 3 − 1, CALCULÉE ICI (i_f = première séance qui ne précède pas la frontière) ;
-    # (d) E3 refait sur les cours NON coupés, période jouée = toutes les séances : aucun signal tiré à un rang ≥ i_f − bande.
+    # (d) E3 refait sur les cours NON coupés, période jouée = toutes les séances : la période comparée s'arrête au rang i_f − bande − 1.
     i_f2 = next(i for i, d in enumerate(dates) if d >= w["fr"])
     pc = JV.periode_des_signaux_70(set(dates), w["fr"], 3, (dates[0], dates[-1]))
     ok("E3c période des signaux : fin = séance de rang frontière − 3 − 1 quand la période jouée dépasse la frontière",
        pc == (dates[0], dates[i_f2 - 3 - 1]), "rendu %r ; attendu %r" % (pc, (dates[0], dates[i_f2 - 3 - 1])))
     bande = J.coupure_70_30(J.operations_au_gain_juge(ops), set(dates), horizon=h, frontiere=w["fr"],
                             rendre_les_operations=True)["embargo_seances"]
-    rang = {d: i for i, d in enumerate(dates)}
-    tires = []
-    e_entier, a_entier = C.mecanique_du_tirage(w["JS"], cours, tp, sl, h, w["MP"], None, None, None, None, seances=dates)
-
-    def e_d(v, j):
-        """①achat instrumenté ②E3d ③v, j ④— ⑤opération ⑥relève le rang du signal ⑦— ⑧C9-24 ⑨— ⑩relève ⑪rend.
-        [rend: 1] [sort: non]"""
-        tires.append(rang[cours[v][j - 1]["date"]])
-        return e_entier(v, j)
+    e_d, a_entier = C.mecanique_du_tirage(w["JS"], cours, tp, sl, h, w["MP"], None, None, None, None, seances=dates)
+    del recus[:]
     rd = JV.condition_e4_2_70(J, C, ops, set(dates), h, w["fr"], (dates[0], dates[-1]), 16, cours, sorted(cours), e_d,
                               a_entier, w["dec"], CT)
-    ok("E3d cours NON coupés, période jouée entière : aucun signal tiré à un rang ≥ frontière − bande (%s séances)" % bande,
-       tires and max(tires) < i_f2 - int(bande), "%d tirés ; rang max %s ; borne %d ; %r" % (
-           len(tires), max(tires) if tires else None, i_f2 - int(bande), rd.get(CT.COLONNE_RAISON_E4_2_70)))
+    J.comparer_a_meteo_egale = vraie
+    fin_attendue = dates[i_f2 - int(bande) - 1]
+    ok("E3d cours NON coupés, période jouée entière : la période comparée finit au rang frontière − bande − 1 (%s séances)" % bande,
+       [x[1] for x in recus] == [(dates[0], fin_attendue)], "%r ; attendu %s ; %r" % (recus, fin_attendue, rd.get(CT.COLONNE_RAISON_E4_2_70)))
 
 
 def e4(M, racine):
@@ -467,7 +310,7 @@ def _ligne_tri(CT, **k):
     ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
     l = {c: "" for c in CT.RESULTATS_DES_VERSIONS}
     l.update({"horizon": "10", "operations_70": "40", "gain_net_euros_70": "500.00", CT.COLONNE_DES_TYPES_PERDANTS_70: "0",
-              CT.COLONNE_P70: "0.001", CT.COLONNE_P_HASARD_70: "0.1", CT.COLONNE_TIRAGES_HASARD_70: "199",
+              CT.COLONNE_P70: "0.001", CT.COLONNE_P_HASARD_70: "0.1", CT.COLONNE_TIRAGES_HASARD_70: CT.SANS_TIRAGE_A_METEO_EGALE,
               "versions_dans_l_essai": "100", "strategie": "S", "essai": "E1", "frontiere_70_30": "2019-01-02"})
     l.update(k)
     return l
@@ -487,8 +330,10 @@ def e5(M, racine):
     ok("E5b p_hasard = largeur → ne passe pas ; juste dessous → passe", pc(p_hasard_70="0.2")[0] is False
        and pc(p_hasard_70="0.19")[0] is True)
     ok("E5c cases vides → non mesurables, raisons propres", pc(p70="")[1:] == (True, T.RAISON_P70)
-       and pc(p_hasard_70="")[1:] == (True, T.RAISON_HASARD_70) and pc(tirages_hasard_70="3")[1:] == (True, T.RAISON_HASARD_70),
-       "%r %r" % (pc(p70=""), pc(tirages_hasard_70="3")))
+       and pc(p_hasard_70="")[1:] == (True, T.RAISON_HASARD_70) and all(pc(tirages_hasard_70=x)[1:] == (True, T.RAISON_HASARD_70) for x in ("", "3", "199", "autre mot")),
+       "%r %r" % (pc(p70=""), pc(tirages_hasard_70="199")))
+    ok("E5h l'ancien tirage au sort (199 tirages, p = 0,001, 10^9 placements) ne retient plus rien, et la raison dit de rejouer",
+       pc(p_hasard_70="0.001", tirages_hasard_70="199", placements_log10_hasard_70="9")[0] is False and "à rejouer" in T.RAISON_HASARD_70)
     ok("E5d les noms d'E4-2 du tri sont ceux du contrat", all(c in T.CHIFFRES_D_UNE_VERSION for c in (
         CT.COLONNE_P70, CT.COLONNE_P_HASARD_70, CT.COLONNE_TIRAGES_HASARD_70)))
 
@@ -631,8 +476,8 @@ def m1(M, racine):
     949295b93 : toutes les épreuves jouaient `lecture=None`, où `achat_admis` rend toujours vrai — N4, la règle d'achat
     neutralisée, ne mordait pas). La même mécanique sert au juge pour les 30 % (JUGER_UNE_FICHE) : c'est sa section.
     ①éprouver ②main ③modules ④— ⑤aucune ⑥une lecture fabriquée sort trois valeurs de l'indice entre les rangs 300 et
-    599 ; (a) `admis` faux dehors, vrai dedans ; (b) aucun achat TIRÉ hors indice, et (d) sans la règle on en tirerait ;
-    (c) E10 refait avec cette lecture : mêmes tirages par la mécanique et par la règle du juge appelée directement
+    599 ; (a) `admis` faux dehors, vrai dedans ; (b) la comparaison compte EXACTEMENT les achats que la règle permet, et (d) sans la règle elle en compterait plus ;
+    (c) E10 refait avec cette lecture : même rendu par la mécanique et par la règle du juge appelée directement
     ⑦— ⑧R-708 : une seule règle d'achat ⑨la lecture est fabriquée (⑨ ①bis de l'en-tête) ⑩écrit ⑪rend. [rend: 0] [sort: non]"""
     J, C = M["J"], M["C"]
     w = _monde(M, racine)
@@ -651,28 +496,21 @@ def m1(M, racine):
        "%r %r %r" % (adm(v0, j_hors), adm(v0, j_dans), adm(vals[-1], j_hors)))
     ops = [dict(J.operation_au_gain_juge(o)) for o in _ops_brutes(w, 0.04, 0.03, 10)][:60]
     e0, _a0 = C.mecanique_du_tirage(JS, cours, 0.04, 0.03, 10, MP, None, None, None, None, seances=dates)
+    ops = [o for o in ops if JS.dans_l_indice(passages[o["valeur"]], dates[rang[o["date_signal"]] + 1])]
 
-    def tirage(regle):
-        """①tirer en relevant les achats ②M1 ③la règle d'achat ④— ⑤(rendu, achats hors indice) ⑥achat instrumenté
-        ⑦— ⑧C9-23 ⑨— ⑩— ⑪rend. [rend: 2] [sort: non]"""
-        hors = []
-
-        def e_i(v, j):
-            """①achat relevé ②tirage ③v, j ④— ⑤opération ⑥relève un achat hors indice ⑦— ⑧— ⑨— ⑩relève ⑪rend.
-            [rend: 1] [sort: non]"""
-            if not JS.dans_l_indice(passages[v], cours[v][j]["date"]):
-                hors.append((v, cours[v][j]["date"]))
-            return e0(v, j)
-        return C.tirer_le_jour_au_hasard(ops, cours, vals, e_i, regle, None, w["dec"], 40), hors
-    r_m, hors_m = tirage(adm)
-    _r_s, hors_s = tirage(lambda v, j: True)
-    ok("M1b aucun achat tiré hors de l'indice par la mécanique du tirage", r_m and not hors_m,
-       "%d hors indice %s" % (len(hors_m), hors_m[:3]))
-    ok("M1d l'épreuve discrimine : sans la règle d'achat, des achats hors indice seraient tirés", len(hors_s) > 0,
-       "%d" % len(hors_s))
-    r_d, _h = tirage(lambda v, j: JS.achat_admis(v, cours[v], j, lecture))
-    ok("M1c E10 avec lecture : mêmes tirages par la mécanique et par la règle du juge appelée directement", r_m == r_d,
-       "%d opérations" % len(ops))
+    def comptes(regle):
+        """①comparer ②M1 ③la règle d'achat ④— ⑤(rendu, achats permis) ⑥— ⑦— ⑧C9-23 ⑨— ⑩— ⑪rend. [rend: 2] [sort: non]"""
+        r_ = C.tirer_le_jour_au_hasard(ops, cours, vals, e0, regle, None, w["dec"], 40)
+        return r_, sum(r_["achats_permis_par_type"].values())
+    attendus = [sum(1 for v in vals for x, b in zip(cours[v], cours[v][1:]) if w["dec"].types.get(x["date"]) not in (None, "INCONNU")
+                    and (libre or JS.dans_l_indice(passages[v], b["date"]))) for libre in (False, True)]
+    r_m, n_m = comptes(adm)
+    _r, n_s = comptes(lambda v, j: True)
+    ok("M1b la comparaison compte exactement les achats permis par l'indice, comptés ici", n_m == attendus[0] > 0 and r_m["a_meteo_egale"]["p"] is not None,
+       "%d ; attendu %d ; %s" % (n_m, attendus[0], r_m["a_meteo_egale"]["impossible"]))
+    ok("M1d l'épreuve discrimine : sans la règle d'achat, elle en compterait davantage", n_s == attendus[1] > n_m, "%d contre %d" % (n_s, n_m))
+    r_d, _n = comptes(lambda v, j: JS.achat_admis(v, cours[v], j, lecture))
+    ok("M1c E10 avec lecture : même rendu par la mécanique et par la règle du juge appelée directement", r_m == r_d, "%d opérations" % len(ops))
 
 
 def e10(M, racine):
@@ -692,7 +530,8 @@ def e10(M, racine):
         ec = lambda v, j, h=h: J.operation_au_gain_juge(  # noqa: E731 — l'écriture d'avant le lot (le juge)
             JS.jouer_une_entree(v, cours[v], j, 0.04, 0.03, h, MP, None, None, None, seances=dates))
         ac = lambda v, j: JS.achat_admis(v, cours[v], j, None)  # noqa: E731
-        rs = [C.tirer_le_jour_au_hasard(ops, cours, sorted(cours), e_, a_, None, w["dec"], 40)
+        # (28-12-2026, A-1668) la mémoire ne sert plus qu'à l'ACTION au hasard (mode « valeur », affiché) : c'est elle qu'on tire ici
+        rs = [J.etalon_hasard(ops, cours, sorted(cours), None, None, None, None, mode="valeur", n_tirages=40, entree=e_, admis=a_)
               for e_, a_ in ((ea, aa), (eb, ab), (ec, ac))]
         egaux &= rs[0] == rs[1] == rs[2]
     ok("E10 mêmes tirages avec mémoire partagée, sans mémoire, et par l'ancienne écriture du juge", egaux and n_ops > 0,
@@ -1363,21 +1202,57 @@ def e12(M, racine):
        obtenu == (False, True, [T.BARRE_GAIN]), repr(obtenu))
 
 
+def e13(M, racine):
+    """E13 — UN CONTRÔLE MUET N'EST PAS UN REFUS (29-12-2026, relecture D1 ; A-1668) : le vrai tri compte à part les versions que la
+    comparaison à météo égale n'a pas jugées, avec leur raison, et la fiche ne dit jamais d'elles « il ne fait pas mieux ».
+    ① éprouver ② main ③ modules, racine ④ — ⑤ aucune ⑥ neuf lignes : 1 passe, 1 refusée (p 0,6), 2 à prix fixé, 2 actions remuantes aux
+    chiffres différents, 1 à 12 achats, 1 à l'ancien calcul, 1 à prix fixé mais écartée AVANT par son gain ; comptes faits à la main
+    ⑦ versions ⑧ Jean-Luc, 28-12-2026 à 23h02 ⑨ — ⑩ écrit, efface ⑪ rend. [rend: 0] [sort: non]"""
+    import FAIRE_LA_FICHE_COMPLETE as FC
+    import MODULE_JUGEMENT as J
+    T, CT = M["T"], M["CT"]
+    muet = lambda raison, **k: dict({CT.COLONNE_P_HASARD_70: "", CT.COLONNE_TIRAGES_HASARD_70: "", CT.COLONNE_RAISON_E4_2_70: "hasard : " + raison}, **k)  # noqa: E731
+    fixe = J.PRIX_FIXE_NE_PROUVE_RIEN[:151]
+    cas = [{}, {CT.COLONNE_P_HASARD_70: "0.6"}, muet(fixe), muet(fixe)] + [muet(J.DEBUT_TROP_REMUANTES + " (bêta %s, barre 1,06)" % x) for x in ("1,12", "1,3")] + [
+        muet(J.DEBUT_PAS_ASSEZ_D_ACHATS + " : 12, il en faut 20"), {CT.COLONNE_TIRAGES_HASARD_70: "199"}, muet(fixe, gain_net_euros_70="-5.00")]
+    lignes = [_ligne_tri(CT, id_version="V%d" % i, empreinte_des_reglages="e%d" % i, versions_dans_l_essai="9", **k) for i, k in enumerate(cas)]
+    d = tempfile.mkdtemp(prefix="e42_muet_")
+    try:
+        os.makedirs(os.path.join(d, "donnees"))
+        shutil.copy(os.path.join(racine, CT.SEUILS_EN_ATTENTE_DU_REGISTRE), os.path.join(d, CT.SEUILS_EN_ATTENTE_DU_REGISTRE))
+        code, _e, sortie, ecrites = _trier(M, d, lignes)
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    dits = sorted((x.split(" : ")[-1], x.split(" — ")[1][:14]) for x in sortie.splitlines() if T.MARQUE_DU_FILTRE_NON_MESURE in x)
+    ok("E13a le tri compte à part les muettes : 2 à prix fixé, 2 remuantes réunies, 1 à 12 achats, 1 à l'ancien calcul", code == 0 and len(ecrites) == 1 and dits == sorted(
+        [("2 version(s)", "achat à prix f"), ("2 version(s)", "actions acheté"), ("1 version(s)", "pas assez d'ac"), ("1 version(s)", "ancien calcul,")]), repr(dits))
+    r = FC.raison_du_tri(sortie, 9, 1)
+    ok("E13b la fiche : 1 seule « ne fait pas mieux », 2 « ne prouve rien », 1 au gain", "1 (il ne fait pas mieux qu'un placement" in r and "2 (il achète à prix fixé" in r
+       and "ne prouve rien)" in r and "2 (les actions achetées bougent plus fort" in r and "1 (son gain" in r and "1 (il y a trop peu" in r and "ancien calcul : à refaire" in r, r)
+    r = FC.raison_du_tri(sortie.replace(T.MARQUE_DU_FILTRE_NON_MESURE, "AUTRE"), 9, 1)
+    ok("E13c un tri d'avant, sans ce compte : « ou cette comparaison n'a pas pu se faire »", "7 (il ne fait pas mieux" in r and "n'a pas pu se faire" in r, r)
+
+
 EPREUVES = {"E1": e1, "E2": e2, "E3": e3, "E4": e4, "E5": e5, "E6": e6, "E7": e7, "E8": e8, "E9": e9, "E10": e10,
             "M1": m1, "E11": e11, "P1": p1, "P2": p2, "P3": p3, "P4": p4, "P5": p5, "P6": p6, "P7": p7, "P8": p8, "P9": p9,
-            "E12": e12}
+            "E12": e12, "E13": e13}
 
 # LES SABOTAGES (superviseur §5) : (épreuve, fichier, texte exact, remplacement, nom). Chacun doit faire rougir
 # son épreuve, sur une copie.
 SABOTAGES = [
+    ("E13", "programmes/TRIER_LES_VARIANTES.py", "if barre[:1] == [BARRE_FILTRE_LARGE] and", "if False and", "les muettes ne sont plus comptées à part"),
+    ("E13", "programmes/TRIER_LES_VARIANTES.py", "if barre[:1] == [BARRE_FILTRE_LARGE] and", "if", "une muette écartée avant par son gain est comptée deux fois"),
+    ("E13", "programmes/FAIRE_LA_FICHE_COMPLETE.py", "comptes.get(T.BARRE_FILTRE_LARGE, 0) - sum(muets.values())", "comptes.get(T.BARRE_FILTRE_LARGE, 0)",
+     "une muette reste dite « il ne fait pas mieux »"),
     # CONDITION 4 DE L'ÉCONOMÈTRE (A-1518) : le retour en arrière, moitié par moitié, doit faire rougir E12
     ("E12", "programmes/TRIER_LES_VARIANTES.py",
      "        _premiere_barre(barre, BARRE_NON_MESURABLE)\n    elif _C2.juger_la_barre(p70",
      "    elif _C2.juger_la_barre(p70", "p70 vide de nouveau rangée sous « p70 < 1/N »"),
     ("E1", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", 'return ("PASSE" if p < seuil else "BLOQUE"), ""',
      'return ("PASSE" if p <= seuil else "BLOQUE"), ""', "< devient <= dans juger_la_barre"),
-    ("E1", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", '    if rendu["operations_sans_achat_termine"]:\n        return fin(',
-     '    if False:\n        return fin(', "garde A-1128 ôtée de mesurer_le_hasard"),
+    ("E1", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", '    if absentes:\n        return fin(',
+     '    if False:\n        return fin(', "garde A-1118 (b) ôtée de mesurer_le_hasard"),
+    ("E1", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", '    if meteo["ne_prouve_rien"]:', '    if False:', "ce qui ne prouve rien est jugé"),
     ("E2", "programmes/JOUER_LES_VERSIONS.py", '    ops70 = c.get("operations_70") or []\n    net_resume',
      '    ops70 = list(jugees)\n    net_resume', "toutes les opérations au lieu des 70 %"),
     # lot des manques du juge (05-12-2026) : origine_du_gain_70 et effet_des_70 portent les mêmes trois lignes ; l'ancre
@@ -1444,9 +1319,10 @@ SABOTAGES = [
     # LOT C9a (05-12-2026 ; RELU de Cowork 949295b93 ; superviseur R-759 SUPERVISEUR_C9.md) — chacun doit mordre
     ("E2", "programmes/MODULE_CONTROLE_2_DU_HASARD.py", "TIRAGES_DU_FILTRE_LARGE = 199\n",
      "TIRAGES_DU_FILTRE_LARGE = 19\n", "N3 (C9-22) 199 tirages → 19, résolution 1/20 = 0,05"),
-    ("E2", "programmes/JOUER_LES_VERSIONS.py", '            cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(m["tirages"])',
+    ("E2", "programmes/JOUER_LES_VERSIONS.py", '            cases[contrat.COLONNE_TIRAGES_HASARD_70] = contrat.SANS_TIRAGE_A_METEO_EGALE',
      '            cases[contrat.COLONNE_TIRAGES_HASARD_70] = int(mod_c2.TIRAGES_DU_FILTRE_LARGE)',
-     "N5 (C9-22) tirages écrits = la constante, pas le compte exploité"),
+     "(A-1668) un nombre de tirages écrit alors que rien n'est tiré"),
+    ("E5", "programmes/TRIER_LES_VARIANTES.py", " and t_h == _C.SANS_TIRAGE_A_METEO_EGALE:", ":", "(A-1668) l'ancien tirage au sort accepté au tri"),
     ("E3", "programmes/JOUER_LES_VERSIONS.py", "    fin = min(cal[i_der], periode_jouee[1])", "    fin = periode_jouee[1]",
      "N1 (C9-24) période des signaux non bornée par la frontière 70/30"),
     ("E3", "programmes/JOUER_LES_VERSIONS.py", "    i_der = i_f - int(embargo or 0) - 1", "    i_der = i_f - 1",
@@ -1535,12 +1411,9 @@ def main(argv):
     """①lancer ②main ③argv ④racine ⑤code ⑥épreuves (toutes, ou --seule=E…), sabotages ⑦— ⑧R-734 ⑨— ⑩écrit ⑪sort.
     [rend: 1] [sort: oui]"""
     if len(argv) < 2 or not os.path.isdir(os.path.join(argv[1], "programmes")):
-        print("usage : <racine> [--sans-sabotage] [--seule=E1] | <racine> --ecrire-le-temoin <fichier>")
+        print("usage : <racine> [--sans-sabotage] [--seule=E1]")
         return 2
     racine = os.path.abspath(argv[1])
-    if argv[2:3] == ["--ecrire-le-temoin"]:
-        ecrire_le_temoin(racine, argv[3])
-        return 0
     seules = [a.split("=", 1)[1] for a in argv[2:] if a.startswith("--seule=")]
     import time
     t0 = time.time()

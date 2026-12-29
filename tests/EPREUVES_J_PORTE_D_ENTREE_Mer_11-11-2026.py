@@ -52,7 +52,7 @@ recevait le refus des cours hors chaîne (cause 7 d'A-1372).
 ⑩ EFFET — Crée puis efface des dossiers /tmp/J_porte_* ; lance git et python. Depuis la mission REGARD (12-11-2026),
   chaque dépôt fabriqué a son dépôt distant NU LOCAL (`.depot_nu`, jamais GitHub), où la porte pousse ses regards ; un
   sabotage est commité et poussé (la porte exige HEAD = la branche principale et un arbre propre).
-⑪ TERMINAISON — Chaque relance est bornée à 600 s.
+⑪ TERMINAISON — Chaque relance est bornée à DELAI_D_UN_PASSAGE secondes.
 """
 
 import csv
@@ -82,6 +82,11 @@ VALEURS = (("AIRBUS", "AIR"), ("TOTALENERGIES", "TTE"), ("VINCI", "DG"))
 # FR0000120271, Vinci FR0000125486) : la composition fabriquée de l'indice (A-1376, voir `fabriquer`)
 ISIN_DES_VALEURS = ("NL0000235190", "FR0000120271", "FR0000125486")
 DEBUT, FIN = "2024-01-02", "2025-12-31"
+# LE MONDE LONG (29-12-2026, A-1668) : l'examen compare la version à un placement sans idée, avec l'historique de ses années de RÉGLAGE ; la porte
+# refuse, regard intact, une version sans réglage dans sa chaîne. Un monde de deux ans, tout entier en années d'examen, n'en a pas. Le dépôt que
+# la porte juge (`figer_les_types`) commence donc ici : 70 % des séances règlent, 30 % examinent, et la frontière tombe en janvier 2024, comme
+# le début des années d'examen d'avant. Aucune barre n'est touchée : 20 achats comparables, bêta 1,06.
+DEBUT_DU_REGLAGE = "2019-07-01"
 FICHIERS_COPIES = ("emp.py", "donnees/CALENDRIER_EURONEXT.csv", "donnees/NATURE_DES_TROUS.csv",
                    "donnees/BAREME_FRAIS.csv", "donnees/VALEURS_TTF.csv", "donnees/sources_indice/INDICE_CAC40.csv",
                    "donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv",
@@ -117,6 +122,12 @@ NATURES_DU_DEPOT = "donnees/NATURE_DES_TROUS.csv"
 # L'ESSAI DE LA CHAÎNE D'ÉPREUVE DE CHAQUE FICHE : CHAINE_<id>_J (déjà celle des séries en morceaux, A-1294) ; depuis
 # A-1375 (10-12-2026), la marque de moulinette de chaque fiche la nomme
 ESSAI_J = "J"
+# LE DÉLAI D'UN PASSAGE DES CAS (28-12-2026) : 600 s jusque-là, et la nuit coupait ICI (« plus de 600 s », certificat du
+# 26-12-2026), pas au certificateur. Mesure : 410 s le 28-12-2026, sans couverture, machine partagée. Règle déjà écrite dans
+# tests/LANCEMENT_DES_EPREUVES.json : mesure × 2,2 pour la couverture × 1,25, au multiple de 300 s supérieur : 410 × 2,2 ×
+# 1,25 = 1 127,5 → 1 200 s. Les nuits où elle finissait, le lancement entier durait 373 à 512 s sous la couverture. Seconde
+# mesure du même jour : 551 s, quatre calculs se partageant deux cœurs ; GitHub n'en fait pas tourner autant à la fois.
+DELAI_D_UN_PASSAGE = 1200
 DATE_REGISTRE = "2026-11-01T12:00:00+01:00"
 DATE_DECLARATIONS = "2026-11-02T12:00:00+01:00"
 DECLAREE_LE = "2026-11-02T10:00+01:00"
@@ -156,8 +167,12 @@ SABOTAGES = {
     # `MODULE_CONTROLE_2_DU_HASARD.nombre_de_tirages` (réunion I1, R-708) ; même visée : deux tirages de moins
     # S06 recalé le 17-12-2026 (marge du Praticien) : le juge appelle `compter_les_tirages_avec_marge`, qui ne descend
     # jamais sous `nombre_de_tirages` ; même visée : le juge tire deux tirages de MOINS que le minimum de DÉL-D38
-    "S06_trop_peu_de_tirages": ("programmes/MODULE_CONTROLE_2_DU_HASARD.py", "    return max(minimum, n)\n",
-                                "    return minimum - 2\n", "V2"),
+    # S06 REMPLACÉ LE 29-12-2026 (A-1668) : le contrôle « mieux que le hasard » ne tire plus rien, retirer deux tirages ne changeait plus V2
+    # (mesuré : SURVIT). Même visée, le contrôle 2 privé de ce qu'il lui faut : l'historique du réglage n'arrive plus à l'examen
+    "S06_historique_du_reglage_perdu": (PORTE, 'if mode == "meme_type" and jeu.get("reglage") is not None else {})))', "if False else {})))", "V2"),
+    # S31 (29-12-2026, A-1668) : aucune bonne stratégie ne se valide si le plancher d'achats dépasse ce que l'examen en porte : V2 rougit, donc la
+    # validation de V2 passe bien par le vrai plancher
+    "S31_plancher_d_achats_hors_d_atteinte": ("programmes/MODULE_JUGEMENT.py", "ACHATS_MINIMUM_A_METEO_EGALE = 20 ", "ACHATS_MINIMUM_A_METEO_EGALE = 2000 ", "V2"),
     "S07_cas_de_l_appelant_cru": (PORTE, 'cas_retenu = lu["cas_declare"] if str(cas).strip() == lu["cas_declare"] else None',
                                   "cas_retenu = str(cas).strip()", "V9"),
     # S08 RECIBLÉ LE 19-12-2026 sur V10b (superviseur 2 du 19-12-2026, points 5 et 6) : il visait V10, une vente après
@@ -206,17 +221,17 @@ SABOTAGES = {
 }
 
 
-def seances(racine):
-    """Rend les séances du calendrier réel entre DEBUT et FIN.
+def seances(racine, debut=DEBUT):
+    """Rend les séances du calendrier réel entre `debut` et FIN.
     ① RÔLE — Donner aux cours fabriqués les séances vraies. ② CONTEXTE D'APPEL — `fabriquer`. ③ ENTRÉE — la racine
-    source. ④ CONDITIONS D'ENTRÉE — calendrier lisible. ⑤ SORTIE — UNE valeur : liste de textes AAAA-MM-JJ. [rend: 1]
+    source, la première date. ④ CONDITIONS D'ENTRÉE — calendrier lisible. ⑤ SORTIE — UNE valeur : liste de textes AAAA-MM-JJ. [rend: 1]
     ⑥ TRAITEMENT — `CALENDRIER_DE_LA_BOURSE.seances_entre`. ⑦ UNITÉ — séances. ⑧ POURQUOI — le lecteur unique refuse
     une barre hors calendrier. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lit. ⑪ TERMINAISON — Rend la main. [sort: non]"""
     from datetime import date
     sys.path.insert(0, os.path.join(racine, "programmes"))
     import CALENDRIER_DE_LA_BOURSE as CAL
     sc = CAL.lire_les_seances(racine)
-    return [d.isoformat() for d, _ in CAL.seances_entre(date.fromisoformat(DEBUT), date.fromisoformat(FIN), sc)]
+    return [d.isoformat() for d, _ in CAL.seances_entre(date.fromisoformat(debut), date.fromisoformat(FIN), sc)]
 
 
 def cours_fabriques(dates):
@@ -276,8 +291,8 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
       DÉPÔT FABRIQUÉ = la séance de rang int(0,70 × séances) écrite dans SA copie de CONTRATS (`poser_la_frontiere`),
       les quatre types figés par `DATER_LES_TYPES_DE_MARCHE.py figer` ; un commit daté ; les déclarations, dont la case
       « epoques » NOMME le figé (« TYPES DE MARCHÉ FIGÉS : <chemin> @ <empreinte> »), sauf ANCIEN-FORMAT, qui garde
-      l'ancien format chronologique (V16), et dont les années d'examen commencent à la PREMIÈRE SÉANCE TYPÉE du figé
-      (sans `figer_les_types` : DEBUT) ; un commit daté ; la branche principale ; puis une déclaration écrite sur le
+      l'ancien format chronologique (V16), et dont les années d'examen commencent à la FRONTIÈRE 70/30 du dépôt
+      (sans `figer_les_types` : DEBUT) ; le réglage de chaque fiche, écrit par `regler` ; un commit daté ; la branche principale ; puis une déclaration écrite sur le
       disque seulement (V8).
     ⑦ UNITÉ — Séances ; dates AAAA-MM-JJ.
     ⑧ POURQUOI — Vérité connue. A-1197 : la porte refuse NON JUGEABLE, avant tout regard, une case « epoques » qui ne
@@ -368,7 +383,8 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     os.makedirs(os.path.join(dossier, "gouvernance"))
     with open(os.path.join(dossier, "gouvernance", "REGISTRE_REGLES.md"), "w", encoding="utf-8") as f:
         f.write(b.TABLE_SYNTHETIQUE.format(c7="condition", emb="30"))
-    dates = seances(source)
+    premier_jour = DEBUT_DU_REGLAGE if figer_les_types else DEBUT
+    dates = seances(source, premier_jour)
     lignes, evenements = cours_fabriques(dates)
     with open(os.path.join(dossier, "donnees", "cours_maitre.csv"), "w", encoding="utf-8", newline="") as f:
         w = csv.writer(f)
@@ -379,6 +395,7 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
     frontiere, case_figee, debut_examen = None, None, DEBUT
     if figer_les_types:
         frontiere, case_figee, debut_examen = figer_les_types_du_depot(source, dossier, dates)
+        debut_examen = frontiere        # A-1668 : les 30 % s'examinent, les 70 % d'avant ont réglé
     # LE REGISTRE DES STRATÉGIES : une VRAIE ligne (C5E10-QA-V1) comme modèle, R-732
     contrat_src = charger(os.path.join(source, "programmes", "CONTRATS_DES_FICHIERS.py"), "contrat_de_la_source_j")
     registre = contrat_src.REGISTRE_DES_STRATEGIES
@@ -399,7 +416,7 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
         l = dict(modele)
         l.update(id=ident, nom="épreuve J " + ident, note="épreuve J", univers=contrat_src.UNIVERS_COMPOSITION_DU_JOUR,
                  etat_vie="LABO",
-                 periode="%s -> %s" % (DEBUT, FIN), module_signal="programmes/" + module, fonction_signal=fonction,
+                 periode="%s -> %s" % (premier_jour, FIN), module_signal="programmes/" + module, fonction_signal=fonction,
                  reglages_signal="", tp="+4.0%", sl="-2.5%", horizon="20")
         # UN SEUL CHEMIN (A-1375, décision de Jean-Luc du 10-12-2026 à 13h01) : la porte ne juge qu'une version de
         # moulinette, par envoi ; chaque fiche J porte donc la MARQUE de sa chaîne d'épreuve CHAINE_<id>_J (elle en est
@@ -472,6 +489,10 @@ def fabriquer(source, dossier, figer_les_types=False, sabotage=None):
             csv.writer(f_c, lineterminator="\n").writerows([["id_version", "quand_jouer"], [l["id"], ""]])
         VC_j.temoigner(ch_j, "1-decliner", rel_c)
         ENCH_j.ecrire_les_cours(ch_j, True)
+    if figer_les_types:     # le réglage de chaque fiche, joué comme la moulinette le joue, par les programmes DU DÉPÔT (processus à part)
+        r = subprocess.run([sys.executable, "-B", ICI, "--regler", dossier], capture_output=True, text=True, timeout=DELAI_D_UN_PASSAGE, cwd=dossier)
+        if r.returncode != 0:
+            raise RuntimeError("réglage du dépôt fabriqué : code %d : %s" % (r.returncode, (r.stdout + r.stderr)[-600:]))
     # LES DÉCLARATIONS
     sys.path.insert(0, os.path.join(dossier, "programmes"))
     import CONTRATS_DES_FICHIERS as C
@@ -903,12 +924,63 @@ def cas(dossier):
     return res
 
 
+def regler(dossier):
+    """Joue le réglage de chaque fiche du dépôt fabriqué et l'écrit à sa chaîne, étape « 2-assembler ».
+
+    ① RÔLE — Donner à la porte l'historique qu'elle exige (A-1668), sans jouer la moulinette entière.
+    ② CONTEXTE D'APPEL — `main`, « --regler », lancé par `fabriquer` avant le commit des déclarations.
+    ③ ENTRÉE — `dossier` : le dépôt fabriqué, chaînes posées.
+    ④ CONDITIONS D'ENTRÉE — cours, registre des stratégies et frontière écrits.
+    ⑤ SORTIE — aucune valeur. [rend: 0]
+    ⑥ TRAITEMENT — par fiche : la frontière, la dernière séance du réglage et la fin des achats par les fonctions du dépôt ; `jouer` sous
+      `jeton_de_reglage`, cours coupés ; la coupe de la moulinette (`partie_de_reglage`) ; une ligne au contrat RESULTATS_DES_VERSIONS.
+    ⑦ UNITÉ — euros, séances. ⑧ POURQUOI — la porte rejoue le réglage et refuse une ligne différente : la ligne ne peut pas être inventée.
+    ⑨ CE QUI CLOCHE — Les colonnes que la porte ne confronte pas restent vides ; les affichages des 70 % sont donc INCONNU.
+    ⑩ EFFET — Écrit e2/RESULTATS_…csv et le journal de chaque chaîne. ⑪ TERMINAISON — Rend la main ; lève. [sort: non]"""
+    sys.path.insert(0, os.path.join(dossier, "programmes"))
+    import COMMUN
+    import CONTRATS_DES_FICHIERS as C
+    import JOUER_LES_VERSIONS as JV
+    import JUGE_DES_STRATEGIES as JS
+    import MODULE_JUGEMENT as MJ
+    import VERIFIER_LA_CHAINE as VC
+    mnemo = JS.table_mnemoniques(JS.trouver(dossier, "REFERENTIEL_VALEURS"))
+    cours, lecture = JS.lire_par_le_lecteur(dossier, "donnees/cours_maitre.csv", mnemo)
+    mod_pos = JS.charger_module(JS.trouver(dossier, "MODULE_POSITIONS.py"), "pos_reglage_j")
+    toutes = {b["date"] for s in cours.values() for b in s}
+    for fiche in C.lire_les_fiches(dossier).values():
+        bornes = JS.porte_0(dict(fiche))[2]
+        h = COMMUN.lire_horizon_ou_aucune(fiche["horizon"])
+        frontiere = MJ.frontiere_de_la_fiche(fiche, toutes, bornes)
+        fin = MJ.fin_de_la_partie_de_reglage(toutes, h, frontiere)[0]
+        jeton, motif = JS.jeton_de_reglage(dossier, fiche, toutes, bornes, h, fin, MJ)
+        if jeton is None:
+            raise RuntimeError("%s : %s" % (fiche["id"], motif))
+        coupes = JV.cours_coupes_a(cours, fin)
+        fin_des_achats = JV.fin_utilisable({v: [b["date"] for b in s] for v, s in coupes.items() if s}, bornes[0], fin, h)[0]
+        ops, _ = JS.jouer(fiche, coupes, mnemo, JS.signal_de_la_fiche(dossier, fiche), mod_pos, periode=(bornes[0], fin_des_achats), lecture=lecture,
+                          recu=jeton, types_de_marche=JS.decoupage_pour_la_fiche(dossier, fiche))
+        r70 = JV.partie_de_reglage(MJ, ops, toutes, h, frontiere)[1]
+        ligne = dict.fromkeys(C.RESULTATS_DES_VERSIONS, "")
+        ligne.update({"id_version": fiche["id"], "strategie": fiche["id"], "essai": ESSAI_J, "horizon": fiche["horizon"], "tp": fiche["tp"],
+                      "sl": fiche["sl"], "frontiere_70_30": frontiere, "periode_debut": bornes[0], "periode_fin": fin_des_achats,
+                      "operations_70": str(r70["n"]), "gain_net_euros_70": "%.2f" % r70["net"]})
+        ch = VC.dossier(dossier, fiche["id"], ESSAI_J)
+        rel = "e2/RESULTATS_%s_%s.csv" % (fiche["id"], ESSAI_J)
+        os.makedirs(os.path.join(ch, "e2"), exist_ok=True)
+        with open(os.path.join(ch, rel), "w", encoding="utf-8", newline="") as f:
+            w = csv.DictWriter(f, fieldnames=list(C.RESULTATS_DES_VERSIONS), lineterminator="\n")
+            w.writeheader()
+            w.writerow(ligne)
+        VC.temoigner(ch, "2-assembler", rel)
+
+
 def relancer(source, sab):
     """Fabrique un dépôt, y applique un sabotage, relance « --cas » et rend les cas.
     ① RÔLE — un processus et un dépôt par passage. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — source, sabotage ou
     « Z0 ». ④ CONDITIONS D'ENTRÉE — chaque texte visé présent une fois. ⑤ SORTIE — UNE valeur : liste de cas. [rend: 1]
     ⑥ TRAITEMENT — fabriquer (types figés, sabotage posé AVANT les déclarations : lot essai-m1-porte), relancer
-    (600 s), effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules ont les mêmes
+    (DELAI_D_UN_PASSAGE), effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules ont les mêmes
     noms. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — dossiers /tmp/J_porte_*. ⑪ TERMINAISON — Rend la main ; lève LookupError.
     [sort: non]"""
     d = tempfile.mkdtemp(prefix="J_porte_%s_" % sab)
@@ -919,10 +991,10 @@ def relancer(source, sab):
         # tout NON JUGEABLE et « mordait » pour une autre raison.
         fabriquer(source, d, figer_les_types=True, sabotage=None if sab == "Z0" else SABOTAGES[sab][:3])
         try:
-            r = subprocess.run([sys.executable, "-B", ICI, "--cas", d], capture_output=True, text=True, timeout=600,
-                               cwd=d)
+            r = subprocess.run([sys.executable, "-B", ICI, "--cas", d], capture_output=True, text=True,
+                               timeout=DELAI_D_UN_PASSAGE, cwd=d)
         except subprocess.TimeoutExpired:
-            return [("relance", False, "plus de 600 s")]
+            return [("relance", False, "plus de %d s" % DELAI_D_UN_PASSAGE)]
         try:
             return [tuple(x) for x in json.loads(r.stdout.strip().splitlines()[-1])]
         except (ValueError, IndexError):
@@ -940,6 +1012,9 @@ def main(argv):
     ⑧ POURQUOI — R-731, R-734. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — affiche. ⑪ TERMINAISON — Rend la main. [sort: non]"""
     if argv[:1] == ["--cas"]:
         print(json.dumps(cas(argv[1]), ensure_ascii=False))
+        return 0
+    if argv[:1] == ["--regler"]:
+        regler(argv[1])
         return 0
     if not argv:
         print(__doc__)
