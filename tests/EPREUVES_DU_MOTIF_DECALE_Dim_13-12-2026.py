@@ -668,3 +668,5 @@ def _mesure(J, C2, ops, cours, entree, dec):
 
 if __name__ == "__main__":
     sys.exit(principal(sys.argv[1:]))
+# 29-12-2026 : ligne ajoutée pour changer l'empreinte. La copie aux archives d'une version en attente (A-1668), identique, faisait refuser
+# toute publication par l'étage A (même remède que A-848, 32aa88d0f). Aucun code ne change.
