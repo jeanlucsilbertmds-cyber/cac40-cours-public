@@ -152,6 +152,10 @@ def _p_du_mode(mesures, mode):
         return None, 0, "étalon de hasard « %s » non joué par la porte" % mode, None
     if net is None:
         return None, 0, "aucune opération jugée", h
+    m = h.get("a_meteo_egale")
+    if m is not None:      # A-1668 : sans tirage, p est déjà mesurée ; elle se tait quand elle ne vaut pas preuve
+        r = m["impossible"] or m["ne_prouve_rien"]
+        return None if r else m["p"], 0, r, h
     p, n, r = J.p_du_hasard(net, h)
     return p, n, r, h
 
@@ -428,7 +432,7 @@ def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
       R-708, avec `pas_de_part_et_d_autre` pas de chaque côté), lue par `DECLINER_LES_STRATEGIES.normaliser` ; les
       valeurs à au plus `pas_de_part_et_d_autre` crans de celle de la version · ③ les combinaisons (produit, ou un
       réglage à la fois), la version elle-même exclue · ④ chaque combinaison cherchée parmi les lignes de MÊME univers
-      et de MÊME « quand jouer », chaque réglage lu par `DECLINER_LES_STRATEGIES.reglage_d_une_version` (la lecture du
+      et de MÊME « quand jouer » et de MÊMES réglages du signal (25-12-2026), chaque réglage lu par `DECLINER_LES_STRATEGIES.reglage_d_une_version` (la lecture du
       contrôle de la déclaration) · ⑤ trouvée → ses chiffres des 70 % ; sinon nommée parmi les manquants.
     ⑦ UNITÉ — Euros (gain des 70 %, frais, taxe et glissement payés : colonne `gain_net_euros_70`) ; opérations ; crans
       de la grille.
@@ -476,7 +480,7 @@ def carte_des_reglages_voisins(lignes, id_version, voisinage, reglages_du_juge):
                 return None, "réglage %s=%s : un mot, sans liste écrite à VOISINAGE.csv" % (p, centre.get(p))
             vals = COMMUN.voisins(float(lu[0]), dict(regle, de_part_et_d_autre=n))
             autour[p] = [D.normaliser(p, repr(v))[0] for v in vals]
-    fixes = {p: D.reglage_d_une_version(centre, p)[1] for p in ("univers", "quand_jouer")}
+    fixes = {p: D.reglage_d_une_version(centre, p)[1] for p in ("univers", "quand_jouer", "reglages_signal", "entree")}
     index = {}
     for l in lignes:
         if any(D.reglage_d_une_version(l, p)[1] != fixes[p] for p in fixes):

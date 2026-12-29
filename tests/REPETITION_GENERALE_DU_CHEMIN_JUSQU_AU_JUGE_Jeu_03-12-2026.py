@@ -608,6 +608,17 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
     rel.append(("E0 indice, frontière, types", "indice FABRIQUÉ %d séances · frontière de la fiche %s · décalage du "
                 "dépôt jetable %s · figé %s @ %s · types des 30 %% : %s" % (
                     len(dates), frontiere, decalage or "aucun", FIGE, fige["empreinte_sortie"], dict(par_type))))
+    # RECALÉ LE 28-12-2026 (A-1668) ① LE PLANCHER D'ACHATS du dépôt jetable : ce monde ne dure que deux ans, et la première année n'a pas de
+    # météo ; 12 achats seulement sont comparables. Le plancher de 20 descend à 5 ICI, avant toute déclaration, comme la frontière ; le vrai
+    # plancher s'éprouve dans EPREUVES_DE_LA_METEO_EGALE (COMPTE). ② LES DIVIDENDES ET LES TAXES qu'exige l'étalon de C5 sont posés dans le dépôt
+    # AVANT la déclaration, et non plus dans la seule copie de la moulinette : le juge rejoue le réglage et refuse un gain différent.
+    f_p = os.path.join(D, "programmes", "MODULE_JUGEMENT.py")
+    texte_p = open(f_p, encoding="utf-8").read()
+    if texte_p.count("ACHATS_MINIMUM_A_METEO_EGALE = 20 ") != 1:
+        raise RuntimeError("plancher d'achats introuvable dans MODULE_JUGEMENT.py")
+    open(f_p, "w", encoding="utf-8").write(texte_p.replace("ACHATS_MINIMUM_A_METEO_EGALE = 20 ", "ACHATS_MINIMUM_A_METEO_EGALE = 5 "))
+    E1 = charger(os.path.join(ICI, EPREUVE_E1), "epreuve_e1_pour_rg")
+    E1.completer_r_pour_l_etalon(source, D)
     for nom_s, gestes in SABOTAGES_DU_CODE.items():
         if sabotage != nom_s and not (envoi == "PLAFOND" and nom_s == "@PLAFOND"):
             continue
@@ -679,10 +690,8 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
     # L'ÉTALON DE L'INSTRUMENT (A-952) : JOUER calibre le juge sur le golden de C5 (2024-2026) ; posé À CÔTÉ de la
     # copie par les fonctions mêmes d'E1 (`fabriquer_l_etalonnage`, `completer_r_pour_l_etalon`), qui refusent toute
     # ligne d'avant 2024, puis désigné par la variable du contrat (CONTRATS.VARIABLE_D_ETALONNAGE)
-    E1 = charger(os.path.join(ICI, EPREUVE_E1), "epreuve_e1_pour_rg")
     etalon = os.path.join(base, "etalonnage_rg")
     E1.fabriquer_l_etalonnage(source, etalon)
-    E1.completer_r_pour_l_etalon(source, W)
     os.environ[C.VARIABLE_D_ETALONNAGE] = etalon
     quand = __import__("datetime").datetime.now(__import__("zoneinfo").ZoneInfo("Europe/Paris"))
     raison = "FACTICE — répétition générale (A-1077), copie jetable : aucune validation réelle"
@@ -703,7 +712,7 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
         rel.append(("E2 " + etape[0], " ".join(l.strip() for l in dit.splitlines() if "COURS" in l)[:200] or "code 0"))
     # E2 · LES BARRES D'E4-2, AFFICHÉES (lot essai-largeur ; superviseur R-759 du 05-12-2026, condition ⑦ ②) : p70,
     # p_hasard_70 et 1/N de chaque version jouée, et les versions qui passent, RECALCULÉES ICI (p70 < 1/N, p_hasard_70 <
-    # largeur, 1/tirages < largeur, strictement ; case vide → écartée). Aucune → ROUGE nommé : c'est le TÉMOIN FACTICE
+    # largeur à météo égale (A-1668), strictement ; case vide → écartée). Aucune → ROUGE nommé : c'est le TÉMOIN FACTICE
     # qui est trop faible (renforcer son talent) — JAMAIS élargir la barre ni la largeur ; la décision remonte au Chat.
     V2 = charger(os.path.join(W, "programmes", "VERIFIER_LA_CHAINE.py"), "verifier_rg_e42")
     ch2 = V2.dossier(W, SID, ESSAI)
@@ -717,10 +726,10 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
         """①barres E4-2 ②E2 ③une ligne ④— ⑤vrai/faux ⑥comparaisons strictes, case vide → faux ⑦probabilités
         ⑧condition ⑦ ② ⑨— ⑩— ⑪rend. [rend: 1] [sort: non]"""
         try:
-            p70, ph, tir = float(r["p70"]), float(r["p_hasard_70"]), int(r["tirages_hasard_70"])
+            p70, ph, mot = float(r["p70"]), float(r["p_hasard_70"]), r["tirages_hasard_70"]
         except (KeyError, TypeError, ValueError):
             return False
-        return larg is not None and tir > 0 and p70 < 1.0 / n_e42 and ph < larg and 1.0 / tir < larg
+        return larg is not None and mot == C.SANS_TIRAGE_A_METEO_EGALE and p70 < 1.0 / n_e42 and ph < larg
     rel.append(("E2 barres E4-2", "largeur lue %r (copie W) · 1/N = 1/%d = %.4f · %s" % (
         larg, n_e42, 1.0 / max(1, n_e42), " ; ".join("%s p70 %s p_hasard_70 %s (%s tirages) %s" % (
             r["id_version"][-4:], r.get("p70"), r.get("p_hasard_70"), r.get("tirages_hasard_70"),

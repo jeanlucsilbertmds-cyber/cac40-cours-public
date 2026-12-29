@@ -225,7 +225,11 @@ def jouer(racine):
     seances = sorted(d for d in y28 if "2026-10-05" <= d <= "2026-11-11")
     sortie = {"motif": "OBJECTIF", "date_sortie": "2026-11-20"}
     ops = [dict(sortie, valeur="A", date_signal=d, net=(50.0 if i % 2 == 0 else -20.0)) for i, d in enumerate(seances)]
-    cours = {v: [{"date": d} for d in sorted(y28) if d >= "2026-09-01"] for v in "AB"}
+    # RECALÉ LE 28-12-2026 (A-1668) : la comparaison à météo égale lit des cours, inventés ici (A monte, B oscille), et le prix de vente
+    cours = {v: [{"date": d, "open": 100.0 + i * p_, "close": 100.0 + i * p_ + (0.5 if i % 2 else -0.3)}
+                 for i, d in enumerate(x for x in sorted(y28) if x >= "2026-09-01")] for v, p_ in (("A", 0.2), ("B", 0.0))}
+    fin_a = {b["date"]: b["close"] for b in cours["A"]}[sortie["date_sortie"]]
+    ops = [dict(o, px=fin_a) for o in ops]
     h = J.etalon_hasard(ops, cours, ["A", "B"], None, None, None, None, mode="meme_type", n_tirages=20, graine=1,
                         entree=lambda v, j: dict(sortie, net=10.0), admis=lambda v, j: True, periode=None,
                         decoupage=dec)

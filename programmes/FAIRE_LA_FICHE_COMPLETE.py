@@ -30,10 +30,12 @@ USAGE
 ⑤ SORTIE — UNE valeur, le code : 0 la fiche est écrite · 1 une version rejouée ne retrouve pas la ligne du tableau des
   résultats · 2 la fiche n'a pas pu être faite (R-734). Fichiers : FICHE_<S>_<E>.txt, le message court imprimé avec
   le verdict ; FICHE_<S>_<E>_DETAIL.txt, tous les réglages rejoués ; FICHE_<S>_<E>.csv (colonnes
-  CONTRATS_DES_FICHIERS.FICHE_COMPLETE). Aucun n'est écrit si le code n'est pas 0. Sans aucune opération : pas de détail.
+  CONTRATS_DES_FICHIERS.FICHE_COMPLETE) ; FOURCHETTE_<S>_<E>.csv (colonnes FOURCHETTE_SELON_LE_DEPART). Aucun n'est écrit
+  si le code n'est pas 0. Sans aucune opération : ni détail ni fourchette. SORTIE_DU_TRI_<S>_<E>.txt : copie de ce que le tri a écrit,
+  si la chaîne le porte.
 ⑥ TRAITEMENT — ① lire la chaîne · ② présélectionner (`choisir`) · ③ rejouer chacune et couper à la frontière 70/30
   AVANT tout indicateur (`rejouer`, `operations_de_reglage`) · ④ confronter au tableau des résultats (`confronter`) ·
-  ⑤ mesurer dans les deux comptabilités (`mesurer`) · ⑥ classer les présélectionnés en un jeton (`classer`) · ⑦ écrire le
+  ⑤ mesurer dans les deux comptabilités (`mesurer`), et la fourchette selon le jour de départ, en un jeton · ⑥ classer les présélectionnés en un jeton (`classer`) · ⑦ écrire le
   tableau et les deux textes.
 ⑦ UNITÉ — euros pour 100 000 € simulés par opération ; pourcents ; jours de BOURSE pour l'objectif et la garde, jours
   CALENDAIRES pour les creux et le temps entre deux gains.
@@ -74,14 +76,17 @@ USAGE
     baisse probable « 1 fois sur 20 », en un jeton ; un seul en jetons illimités, où elle ne sert à rien et ne s'écrit pas ;
   · rangée au carnet, dans le dossier du lancement : l'index garde ses colonnes, la version officielle n'est pas touchée ;
   · les résultats se rangent avant elle : son échec ne perd ni des heures de calcul ni le verdict ;
+  · la fourchette dans un fichier à part : une colonne de plus à FICHE_COMPLETE rendrait illisibles les fiches déjà au carnet ;
   · confrontée au tableau au centime : le 23-12-2026, une Stochastique jouée avant une correction a été refusée ainsi.
 ⑨ CE QUI CLOCHE — ① JOUER_LES_VERSIONS ne rend pas ses opérations : elles sont prises au passage en remplaçant, le temps
   du rejeu, deux de ses fonctions (`rejouer`). Si l'une change de nom, ce programme sort en 2 ; si elle change de sens,
   la confrontation au tableau le voit. ② Chaque version rejouée relit les cours et refait le calibrage : environ une
   minute. ③ La borne de Wilson suppose des opérations indépendantes ; des achats du même jour se ressemblent : elle est
   optimiste. ④ « Un jeton » est UN parcours parmi beaucoup : quand plusieurs signaux tombent le même jour, l'action la
-  plus survendue est prise (R-207bis). ⑤ Le choix ne vaut que parmi les présélectionnés (`choisir`, ⑨).
-⑩ EFFET — Écrit trois fichiers. Affiche.
+  plus survendue est prise (R-207bis). ⑤ Le choix ne vaut que parmi les présélectionnés (`choisir`, ⑨). ⑥ À prix fixé, une position
+  n'est pas mesurée, et les présélectionnés gardent l'ordre de la présélection ; le nombre d'ordres placés n'est pas dit : le jeu ne
+  rend que les achats (relecture du 27-12-2026, D1 et D4).
+⑩ EFFET — Écrit quatre ou cinq fichiers. Affiche.
 ⑪ TERMINAISON — Sort avec 0, 1 ou 2. Aucun réseau ; la durée est bornée par l'appelant. [sort: oui — code]
 ⑫ DÉFINITIONS
   une version : la stratégie avec un jeu de réglages (objectif, stop, durée, quand jouer)
@@ -95,6 +100,7 @@ USAGE
 """
 import csv
 import os
+import re
 import sys
 
 sys.dont_write_bytecode = True
@@ -105,6 +111,13 @@ import COMMUN  # noqa: E402  comment « sans stop » et « aucune » durée s'é
 import CONTRATS_DES_FICHIERS as C  # noqa: E402
 import VERIFIER_LA_CHAINE as V  # noqa: E402  le journal et les témoins (R-708)
 
+# À PRIX FIXÉ (A-1666, relecture du 27-12-2026, D1) : ni « une position », ni fourchette, ni limites pour jouer en direct. Le calcul
+# choisissait parmi les ordres EXÉCUTÉS le lendemain : il regardait l'avenir. Un avertissement aurait laissé un chiffre embelli.
+UNE_POSITION_A_PRIX_FIXE = (
+    "2. UNE POSITION À LA FOIS — non mesuré. La veille, on ne sait pas quels ordres à prix fixé passeront ; ce calcul choisissait parmi ceux qui "
+    "étaient passés, et son résultat serait embelli. Les chiffres qui en viennent (jour de départ, limites pour jouer en direct) ne sont donc "
+    "pas donnés.")
+FOURCHETTE = "fourchette"   # à côté des deux comptabilités dans les mesures d'une version : ses lignes C.FOURCHETTE_SELON_LE_DEPART
 ORIGINE, RETENUE, PRESELECTIONNEE, DEMANDEE = "ORIGINE", "RETENUE", "PRÉSÉLECTIONNÉE", "DEMANDÉE"
 # LES SEULES colonnes de résultats que `choisir` lit : toutes de la partie de réglage (R-505).
 COLONNES_DU_CHOIX = ("operations_70", "gain_net_euros_70", "reussite_pourcents_exacte_70")
@@ -162,7 +175,7 @@ def lire_la_chaine(ch, vide=False):
     ④ CONDITIONS D'ENTRÉE — Les témoins de l'en-tête, ④.
     ⑤ SORTIE — UNE valeur : un dictionnaire — `sid`, `essai`, `combinatoire` (chemin), `versions` (ses lignes par
       identifiant) et, sauf `vide`, `resultats` (lignes par identifiant), `retenues` (identifiants, dans l'ordre du tri),
-      `empreinte` (sha256 des résultats).
+      `empreinte` (sha256 des résultats), `sortie_du_tri` (ce que le tri a écrit, ou None).
       [rend: 1]
     ⑥ TRAITEMENT — lire les témoins ; refaire l'empreinte de chaque fichier ; lire.
     ⑦ UNITÉ — —
@@ -185,7 +198,11 @@ def lire_la_chaine(ch, vide=False):
     if not vide:
         lue.update(resultats={l["id_version"]: l for l in V.lire(chemins["2-assembler"], list(C.RESULTATS_DES_VERSIONS))},
                    retenues=[l["id_version"] for l in V.lire(chemins["3-trier"], ["id_version"])],
-                   empreinte=t["2-assembler"][1])
+                   empreinte=t["2-assembler"][1], sortie_du_tri=None)
+        sortie = os.path.join(os.path.dirname(chemins["3-trier"]), "sortie.txt")      # écrite par ENCHAINER_LA_MOULINETTE, « trier »
+        if os.path.isfile(sortie):
+            with open(sortie, encoding="utf-8") as fh:
+                lue["sortie_du_tri"] = fh.read()
     return lue
 
 
@@ -429,18 +446,18 @@ def confronter(idv, ops, ligne):
 
 
 def en_un_jeton(ops, cours, seances, racine):
-    """Rend les opérations qu'une seule position à la fois aurait prises, et le nombre de signaux écartés sans CCI.
+    """Rend les opérations qu'une seule position à la fois aurait prises, et celles parmi lesquelles elle a choisi.
 
     ① RÔLE — La seconde comptabilité (R-604).
     ② CONTEXTE D'APPEL — `main`, une fois par version.
     ③ ENTRÉE — `ops` : les opérations gardées ; `cours` : les cours coupés, par valeur ; `seances` ; `racine`.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — DEUX valeurs : la liste des opérations prises ; un nombre.
+    ⑤ SORTIE — DEUX valeurs : la liste des opérations prises ; celle des opérations qui ont un CCI, où elles sont prises.
       [rend: 2]
     ⑥ TRAITEMENT — ① le CCI de chaque signal, par la fonction du module C5 · ② `prendre_en_un_jeton`, dans l'ordre
-      R-207bis (le même jour, l'action la plus survendue) · ③ un signal sans CCI est écarté et compté (R-505 ①).
+      R-207bis (le même jour, l'action la plus survendue) · ③ un signal sans CCI est écarté ; l'appelant les compte par différence (R-505 ①).
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Les opérations du jeu ne portent pas leur CCI.
+    ⑧ POURQUOI — Les opérations du jeu ne portent pas leur CCI. La seconde liste sert à la fourchette : une seule règle (R-708).
     ⑨ CE QUI CLOCHE — ⑨ ④ de l'en-tête.
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main ou lève.
@@ -457,7 +474,74 @@ def en_un_jeton(ops, cours, seances, racine):
         if cci[k].get(o["date_signal"]) is not None:
             avec.append(dict(o, cci=cci[k][o["date_signal"]]))
     pris = UJ.prendre_en_un_jeton(avec, seances[0], UJ.ORDRE_R207BIS, racine)["pris"] if avec else []
-    return pris, len(ops) - len(avec)
+    return pris, avec
+
+
+def fourchettes(avec, seances, racine):
+    """Rend, pour chaque durée, ce qu'un jeton aurait gagné par an en commençant chacun des jours possibles.
+
+    ① RÔLE — Trois cas au lieu d'un seul chiffre : mauvais, normal, bon (A-1669, Jean-Luc le 27-12-2026 à 00h34 et 12h47).
+    ② CONTEXTE D'APPEL — `main`, une fois par version.
+    ③ ENTRÉE — `avec` : la seconde liste d'`en_un_jeton` ; `seances` : celles des années de réglage ; `racine`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une ligne par durée, aux colonnes C.FOURCHETTE_SELON_LE_DEPART sauf l'identifiant et l'empreinte ;
+      les chiffres manquent si la période est trop courte.
+      [rend: 1]
+    ⑥ TRAITEMENT — `MODULE_PARCOURS_A_UN_JETON.fourchette_selon_le_depart`, avec SES durées ; arrondi à l'entier.
+    ⑦ UNITÉ — euros par an ; pourcents.
+    ⑧ POURQUOI — R-708. Aucun hasard : la même fiche refaite rend les mêmes octets, sinon le carnet la refuserait.
+    ⑨ CE QUI CLOCHE — ① Les signaux sans CCI n'y sont pas ; leur nombre est à la fiche (`signaux_sans_cci`). ② Un simple affichage peut
+      bloquer la fiche entière : une donnée anormale lève ici, la fiche n'est pas rangée, code 2. C'est voulu pour une donnée fausse ; le
+      résultat et le tri, eux, sont déjà au carnet.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main ou lève.
+      [sort: non]
+    """
+    import MODULE_PARCOURS_A_UN_JETON as UJ
+    lues = [(a, UJ.fourchette_selon_le_depart(avec, seances, a, racine) or {}) for a in UJ.DUREES_DE_LA_FOURCHETTE]
+    return [dict({c: round(x) for c, x in r.items()}, duree_ans=a) for a, r in lues]
+
+
+def fourchettes_non_mesurees():
+    """Rend les lignes de la fourchette d'un achat à prix fixé : une par durée, la raison à la place des chiffres.
+
+    ① RÔLE — Que le fichier existe, au contrat, sans un chiffre : le carnet refuse une fiche neuve sans fourchette.
+    ② CONTEXTE D'APPEL — `main`, à la place de `fourchettes`.
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une ligne par durée ; C.NON_MESURE_A_PRIX_FIXE dans les trois cas et les départs perdants.
+      [rend: 1]
+    ⑥ TRAITEMENT — les durées de MODULE_PARCOURS_A_UN_JETON.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Des cases vides se liraient « période trop courte ».
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import MODULE_PARCOURS_A_UN_JETON as UJ
+    return [dict(dict.fromkeys(("mauvais_eur", "normal_eur", "bon_eur", "departs_perdants_pct"), C.NON_MESURE_A_PRIX_FIXE), duree_ans=a)
+            for a in UJ.DUREES_DE_LA_FOURCHETTE]
+
+
+def a_prix_fixe(m):
+    """Dit si « une position à la fois » n'est pas mesurée parce que l'achat est à prix fixé.
+
+    ① RÔLE — Une seule écriture de cette question.
+    ② CONTEXTE D'APPEL — `texte_court`, `texte_detaille`, `main`.
+    ③ ENTRÉE — `m` : la ligne en un jeton.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai ou faux.
+      [rend: 1]
+    ⑥ TRAITEMENT — la case `operations` comparée à C.NON_MESURE_A_PRIX_FIXE.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le même signe pour les textes et pour les lecteurs du tableau. Tous les réglages d'un essai achètent à prix fixé, ou aucun.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return m["operations"] == C.NON_MESURE_A_PRIX_FIXE
 
 
 def sorties_et_durees(mj, ops, seances):
@@ -568,7 +652,7 @@ def reglage(v):
 
     ① RÔLE — Une seule phrase pour le message court et le texte détaillé.
     ② CONTEXTE D'APPEL — `texte_court`, `texte_detaille`.
-    ③ ENTRÉE — `v` : la ligne de la combinatoire (tp, sl, horizon, quand_jouer).
+    ③ ENTRÉE — `v` : la ligne de la combinatoire (tp, sl, horizon, quand_jouer, reglages_signal s'il varie, entree si l'achat est à prix fixé).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste d'une ou deux lignes.
       [rend: 1]
@@ -579,7 +663,7 @@ def reglage(v):
       l'un pour l'autre était faux (relecture du 23-12-2026, M2).
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — —
-    ⑪ TERMINAISON — Rend la main ou lève ValueError (réglage inconnu).
+    ⑪ TERMINAISON — Rend la main ou lève ValueError (réglage inconnu, ou règle qui ne vendrait jamais).
       [sort: non]
     """
     import MODULE_QUAND_JOUER as QJ
@@ -589,17 +673,137 @@ def reglage(v):
     quand = v.get("quand_jouer") or QJ.TOUJOURS
     types = QJ.lire_quand_jouer(quand) if quand != QJ.TOUJOURS else ()
     signal = COMMUN.lire_vente_sur_signal(v["tp"])   # A-645, 25-12-2026 : la vente de Connors remplace l'objectif
-    ventes = ["le matin qui suit la première clôture au-dessus de la moyenne des %d dernières" % signal.periode
-              if signal else "à +%s %%" % pc(v["tp"])] + ([] if sans_stop else ["à −%s %%" % pc(v["sl"])]) + (
+    sans_objectif = COMMUN.est_le_mot_de_l_objectif_aucun(v["tp"])   # A-1666, 27-12-2026 : la durée vend, ou le stop
+    ventes = ([] if sans_objectif else ["le matin qui suit la %s" % signal.en_francais()
+              if signal else "à +%s %%" % pc(v["tp"])]) + ([] if sans_stop else ["à −%s %%" % pc(v["sl"])]) + (
         [] if sans_fin else ["après %s jours de bourse" % v["horizon"]])
+    if not ventes:
+        raise ValueError(COMMUN.MOTIF_NE_VENDRAIT_JAMAIS)
+    if sans_objectif and sans_stop:
+        ventes = ["à la clôture, %s jour%s de bourse après celui de l'achat, qu'il gagne ou qu'il perde" % (
+            v["horizon"], "s" if int(v["horizon"]) >= 2 else "")]
     vend = ventes[0] if len(ventes) == 1 else "%s ou %s" % (", ".join(ventes[:-1]) + ("," if len(ventes) > 2 else ""), ventes[-1])
+    achat = COMMUN.lire_achat_a_prix_fixe(v.get("entree"))   # A-1666, 27-12-2026 ; absent : l'ouverture du lendemain, comme avant
     o = ["Il achète %s. Il vend %s." % ("toujours" if not types else "seulement quand le marché " + " ou ".join(
         MARCHES[t] for t in QJ.TYPES_DE_MARCHE if t in types), vend)]
+    if achat:
+        o.append("Prix d'achat : %s." % achat.en_francais())
+    if "reglages_signal" in v:   # seulement quand la moulinette les a fait varier (A-542, 25-12-2026)
+        import JUGE_DES_STRATEGIES as J   # la seule lecture des colonnes du signal (R-708)
+        o.append("Réglages de l'achat : %s." % ", ".join(
+            "%s %s" % (k.replace("_", " "), x) for k, x in J.reglages_du_texte(J.declaration_du_signal(v)[2]).items()))
     if sans_fin:
         o.append("⚠️ Sans durée maximale : il attend aussi longtemps qu'il faut, sa réussite est gonflée.")
     if sans_stop:
         o.append("⚠️ Sans stop : rien ne limite une perte avant la vente.")
     return o
+
+
+# Ce qui remplace la raison quand aucun fichier ne la porte : jamais recalculée (Jean-Luc, 27-12-2026 à 12h50)
+RAISON_ABSENTE = "raison absente des fichiers du tri"
+
+
+def raison_du_tri(sortie, essayees, retenues):
+    """Rend, en français simple, pourquoi le tri a écarté des réglages, LU dans ce que le tri a écrit.
+
+    ① RÔLE — Que « pas retenu » ne se lise pas comme la suite des pertes en une position.
+    ② CONTEXTE D'APPEL — `decision_du_tri` ; `JOUER_UNE_LISTE_DE_REGLES.tableau`.
+    ③ ENTRÉE — `sortie` : le texte écrit par TRIER_LES_VARIANTES.py, ou None ; `essayees`, `retenues` : les comptes connus par ailleurs.
+    ④ CONDITIONS D'ENTRÉE — Un réglage au moins est écarté.
+    ⑤ SORTIE — UNE valeur : un texte sans point final ; RAISON_ABSENTE si la sortie manque, ne se lit pas ou compte autre chose.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① les comptes de la ligne « VERSIONS ESSAYÉES » confrontés aux deux reçus · ② un seul réglage : les raisons « NON
+      MESURABLE », et le premier contrôle manqué s'il n'est pas déjà dit par elles · ③ plusieurs : combien par premier contrôle manqué.
+    ⑦ UNITÉ — des réglages.
+    ⑧ POURQUOI — La décision est celle du tri : la refaire ici serait une seconde règle (R-708).
+    ⑨ CE QUI CLOCHE — Les mots du tri sont lus par ses constantes, mais deux de ses phrases le sont par leur forme : si elles changent, la
+      raison est dite absente.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import TRIER_LES_VARIANTES as T
+    compte = re.search(r"^VERSIONS ESSAYÉES : (\d+) .* RETENUES : (\d+) ·", sortie or "", re.M)
+    ligne = next((l for l in (sortie or "").splitlines() if l.startswith(T.MARQUE_DES_BARRES)), "")
+    lus = {b: re.search(re.escape(b) + r" (\d+) ·", ligne) for b in T.BARRES_DU_TRI}
+    if not compte or (int(compte[1]), int(compte[2])) != (essayees, retenues) or not all(lus.values()) or \
+            sum(int(x[1]) for x in lus.values()) != essayees - retenues:
+        return RAISON_ABSENTE
+    barres = {T.BARRE_NON_MESURABLE: "un contrôle exigé n'a pas pu se mesurer", T.BARRE_E4_3: "il perd à coup sûr dans un type de marché",
+              T.BARRE_GAIN: "son gain n'atteint pas le critère, tous les signaux joués", T.BARRE_P70: "la chance suffit à expliquer son gain",
+              T.BARRE_FILTRE_LARGE: "il ne fait pas mieux qu'un placement sans idée dans la même météo du marché"}
+    manquees = [b for b in T.BARRES_DU_TRI if int(lus[b][1])]
+    if essayees > 1:
+        return "écartés, selon le premier contrôle manqué ou non mesuré : " + " ; ".join(
+            "%s (%s)" % (nombre(int(lus[b][1])), barres[b]) for b in manquees)
+    # raison écrite par le tri → (en français, les contrôles qu'elle explique)
+    mots = {T.RAISON_HASARD_70: ("le contrôle « contre un placement sans idée » n'a pas pu se mesurer, ou date de l'ancien calcul", (T.BARRE_FILTRE_LARGE,)),
+            # les deux raisons que le tri écrivait avant le 28-12-2026 (ancien tirage au sort, A-1668) : les fiches déjà rangées se relisent
+            "jour au hasard des 70 % non mesuré (case vide, tirages illisibles ou trop peu nombreux : DÉL-D38)":
+                ("le contrôle « contre des achats faits d'autres jours » n'a pas pu se mesurer", (T.BARRE_FILTRE_LARGE,)),
+            "non retenue faute de preuve : trop peu de placements distincts du jour au hasard des 70 % pour que p puisse passer sous la largeur "
+            "(règle des placements du juge, A-1471)":
+                ("trop peu de dates sont possibles pour le comparer à des achats faits d'autres jours", (T.BARRE_FILTRE_LARGE,)),
+            T.RAISON_P70: ("le contrôle « gain dû à la chance » n'a pas pu se mesurer", (T.BARRE_NON_MESURABLE,)),
+            T.RAISON_ZERO: ("il n'a rien acheté pendant les années de réglage", (T.BARRE_NON_MESURABLE,)),
+            T.RAISON_CASE_VIDE: ("une mesure exigée manque", (T.BARRE_E4_3, T.BARRE_GAIN))}
+    raisons = [r for x in re.findall(r"^  NON MESURABLE — (.*) : \d+ version", sortie, re.M) for r in x.split(" ; ")]
+    dites = [mots.get(r, (r, (T.BARRE_NON_MESURABLE,))) for r in raisons]
+    return " ; ".join([barres[b] for b in manquees if not any(b in quoi for _m, quoi in dites)] + [m for m, _quoi in dites])
+
+
+def decision_du_tri(sortie, essayees, retenues):
+    """Rend la phrase « Décision du tri », avec sa raison.
+
+    ① RÔLE — Dire la décision à côté de ce qui la fonde : tous les signaux.
+    ② CONTEXTE D'APPEL — `texte_court`.
+    ③ ENTRÉE — celle de `raison_du_tri`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une phrase.
+      [rend: 1]
+    ⑥ TRAITEMENT — `raison_du_tri`, sauf si tout est retenu.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-505 : le tri et l'examen final n'utilisent que tous les signaux (Jean-Luc, 27-12-2026 à 12h50).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    debut = "Décision du tri, avec tous les signaux : "
+    if essayees == retenues:
+        return debut + ("retenu." if essayees == 1 else "tous retenus.")
+    raison = raison_du_tri(sortie, essayees, retenues)
+    lien = " ; " if raison == RAISON_ABSENTE or essayees > 1 else ", parce qu'" if raison.startswith(("il ", "un")) else ", parce que "
+    return debut + ("pas retenu" if essayees == 1 else "aucun retenu" if not retenues else "%s retenu%s" % (nombre(retenues), "s" if retenues > 1 else "")) + lien + raison + "."
+
+
+def bloc_tous(m):
+    """Rend le bloc « tous les signaux » du message court.
+
+    ① RÔLE — Mettre en premier ce qui juge la règle.
+    ② CONTEXTE D'APPEL — `texte_court`.
+    ③ ENTRÉE — `m` : les mesures en jetons illimités.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des lignes.
+      [rend: 1]
+    ⑥ TRAITEMENT — les phrases du relecteur du 27-12-2026, plus le gain par an ; une mesure absente retire sa phrase.
+    ⑦ UNITÉ — écrite.
+    ⑧ POURQUOI — R-505 ; Jean-Luc, 27-12-2026 à 12h50.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    n, titre = nombre, "1. TOUS LES SIGNAUX — pour juger la règle."
+    if not m["operations"]:
+        return [titre + " Aucun achat."]
+    pire = lambda c: "" if m[c] is None else " (au pire %s €)" % n(m[c], 0, True)
+    return ["%s %s achat%s." % (titre, n(m["operations"]), "s" if m["operations"] >= 2 else ""),
+            "• Réussite %s %% (au pire %s %%)%s." % (n(m["taux_reussite_pct"], 1), n(m["taux_reussite_borne_basse_pct"], 1),
+                "" if m["point_mort_constate_pct"] is None else " ; il faut %s %% pour ne pas perdre" % n(m["point_mort_constate_pct"], 1)),
+            "• Gain moyen par achat : %s €%s. Gain par an : %s €%s." % (n(m["gain_moyen_eur"], 0, True), pire("gain_moyen_borne_basse_eur"),
+                n(m["gain_net_par_an_eur"], 0, True), pire("gain_net_par_an_borne_basse_eur")),
+            "• Personne ne pourrait tout acheter : il faudrait jusqu'à %s € en même temps." % n(100000 * m["positions_en_meme_temps"])]
 
 
 def bloc_court(m, tp):
@@ -608,8 +812,8 @@ def bloc_court(m, tp):
     ① RÔLE — Ce que Jean-Luc lit de chaque réglage : réussite, jours pour l'objectif, fréquence des gains, gain, plus forte
       baisse, pertes d'affilée.
     ② CONTEXTE D'APPEL — `texte_court`.
-    ③ ENTRÉE — `m` : les mesures en un jeton ; `tp` : l'objectif, en fraction, ou une vente sur signal. Exemples :
-      « 0.04 », « clôture > MM5 ».
+    ③ ENTRÉE — `m` : les mesures en un jeton ; `tp` : l'objectif, en fraction, une vente sur signal ou « sans objectif ». Exemples :
+      « 0.04 », « clôture > MM5 », « sans objectif ».
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste des lignes.
       [rend: 1]
@@ -626,10 +830,13 @@ def bloc_court(m, tp):
     n, delai = nombre, m[C.jours_pour_atteindre_l_objectif]
     pluriel = lambda x, mot: "%s %s%s" % (n(x), mot, "s" if round(x) >= 2 else "")
     signal = COMMUN.lire_vente_sur_signal(tp)
-    objectif = "" if signal else "+%s %%" % n(100 * float(tp), 1).removesuffix(",0")
+    sans_objectif = COMMUN.est_le_mot_de_l_objectif_aucun(tp)   # A-1666
+    objectif = "" if signal or sans_objectif else "+%s %%" % n(100 * float(tp), 1).removesuffix(",0")
     fin = " Les autres gains viennent de ventes en fin de durée." if m["gagnantes_en_fin_de_duree"] else ""
     if signal:
         deux = "Vendu sur le signal %s fois sur 100." % n(m["sorties_autres_pct"])
+    elif sans_objectif:
+        deux = "Vendu à la date prévue %s fois sur 100." % n(m["sorties_duree_pct"])
     elif delai is None:
         deux = "Objectif de %s jamais atteint.%s" % (objectif, fin.replace("autres ", ""))
     else:
@@ -642,21 +849,81 @@ def bloc_court(m, tp):
         "rattrapée en %s mois" % n(mois) if mois >= 1 else "rattrapée en moins d'un mois")
     achats = "(%s en tout)" % pluriel(m["operations"], "achat")
     pire = m["gain_net_par_an_borne_basse_eur"]
-    o = ["1. Réussite : %s %% (au pire %s %%).%s" % (
+    o = ["• Réussite : %s %% (au pire %s %%).%s" % (
              n(m["taux_reussite_pct"], 1), n(m["taux_reussite_borne_basse_pct"], 1),
              "" if m["point_mort_constate_pct"] is None else
              " Il faut %s %% pour ne pas perdre d'argent." % n(m["point_mort_constate_pct"], 1)),
-         "2. " + deux,
-         "3. Aucun gain %s." % achats if m["jours_entre_deux_gains"] is None else
-         "3. Un gain tous les %s environ %s." % (pluriel(m["jours_entre_deux_gains"], "jour"), achats),
-         "4. Gain : %s € par an.%s" % (n(m["gain_net_par_an_eur"], 0, True),
+         "• " + deux,
+         "• Aucun gain %s." % achats if m["jours_entre_deux_gains"] is None else
+         "• Un gain tous les %s environ %s." % (pluriel(m["jours_entre_deux_gains"], "jour"), achats),
+         "• Gain : %s € par an.%s" % (n(m["gain_net_par_an_eur"], 0, True),
                                        "" if pire is None else " Au pire : %s € par an." % n(pire, 0, True)),
-         "5. Plus forte baisse du compte : %s." % baisse,
-         "6. Pertes d'affilée : %s au plus." % n(m["plus_longue_serie_de_pertes"])]
+         "• Plus forte baisse du compte : %s." % baisse,
+         "• Pertes d'affilée : %s au plus." % n(m["plus_longue_serie_de_pertes"])]
     if m["positions_jamais_vendues"]:
         o.append("⚠️ Pas encore vendues à la fin : %s, comptées au dernier cours (%s €)." % (
             n(m["positions_jamais_vendues"]), n(m["gain_net_jamais_vendues_eur"], 0, True)))
     return o
+
+
+def lignes_de_la_fourchette(lignes):
+    """Rend, en français simple, la fourchette selon le jour de départ.
+
+    ① RÔLE — Dire ce qu'on aurait pu vivre en commençant un autre jour, et ce que cela ne prouve pas.
+    ② CONTEXTE D'APPEL — `texte_court`, juste après `bloc_court` ; `texte_detaille`.
+    ③ ENTRÉE — `lignes` : celles de `fourchettes` ; vide si elles n'ont pas été mesurées.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des lignes, vide sans fourchette.
+      [rend: 1]
+    ⑥ TRAITEMENT — la plus longue durée d'abord ; une période trop courte se dit ; puis le rappel, avec le nombre de périodes
+      séparées de la plus longue durée mesurée.
+    ⑦ UNITÉ — écrite ; euros à la centaine : à l'unité, ils paraîtraient plus sûrs qu'ils ne sont.
+    ⑧ POURQUOI — Des milliers de départs qui se recouvrent se liraient comme des milliers de preuves : 18 ans ne contiennent que
+      3 fois 5 ans.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    n, o, mesurees = nombre, [], []
+    ans = lambda l: "%s an%s" % (n(l["duree_ans"]), "s" if l["duree_ans"] >= 2 else "")
+    for l in sorted(lignes, key=lambda l: -l["duree_ans"]):
+        if l.get("normal_eur") is None:
+            o.append("Selon le jour où l'on commence (%s) : non mesuré, la période est trop courte." % ans(l))
+            continue
+        d = l["departs_essayes"]
+        o.append("Selon le jour où l'on commence (%s jour%s essayé%s, %s), par an : mauvais cas %s €, cas normal %s €, bon cas %s €. %s départs sur 100 perdent." % (
+            n(d), *(("s" if d >= 2 else "",) * 2), ans(l),
+            *(n(round(l[c], -2), 0, True) for c in ("mauvais_eur", "normal_eur", "bon_eur")), n(l["departs_perdants_pct"])))
+        mesurees.append(l)
+    if mesurees:
+        o.append("Mauvais cas : 1 départ sur 20 fait pire. Bon cas : 1 sur 20 fait mieux. La position ouverte à la fin est comptée jusqu'à sa vente. Ces départs se recouvrent : la période ne "
+                 "contient que %s fois %s sans recouvrement. Cela ne prouve aucun gain." % (
+                     n(mesurees[0]["periodes_separees"]), ans(mesurees[0])))
+    return o
+
+
+def avertissement_du_hasard(r):
+    """Rend la ligne qui dit que le contrôle du hasard est trop sévère pour ce réglage, s'il achète surtout dans l'agitation.
+
+    ① RÔLE — Écrire dans la fiche la limite acceptée par Jean-Luc le 28-12-2026 à 23h02 (A-1668).
+    ② CONTEXTE D'APPEL — `lignes_du_seul_reglage` ; `texte_court`, pour le réglage montré ; les épreuves.
+    ③ ENTRÉE — `r` : la ligne du réglage au tableau des résultats (colonnes des opérations par type, météo du jour même).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : une liste d'une ligne, ou vide.
+      [rend: 1]
+    ⑥ TRAITEMENT — les comptes par type → `MODULE_JUGEMENT.avertissement_de_l_agitation`, la seule règle (R-708).
+    ⑦ UNITÉ — Achats.
+    ⑧ POURQUOI — Un lecteur qui voit un refus doit savoir que le contrôle peut se tromper dans ce cas.
+    ⑨ CE QUI CLOCHE — Un tableau sans ces colonnes ne dit rien.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import MODULE_JUGEMENT as J
+    par_type = {t: r.get(C.colonne_par_type("operations", "jour_meme", t)) for t in C.TYPES_DE_MARCHE_ADMIS if t != "INCONNU"}
+    texte = J.avertissement_de_l_agitation({t: int(n) for t, n in par_type.items() if (n or "").strip().isdigit()})
+    return ["• %s." % texte] if texte else []
 
 
 def lignes_du_seul_reglage(r):
@@ -669,8 +936,8 @@ def lignes_du_seul_reglage(r):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste des lignes.
       [rend: 1]
-    ⑥ TRAITEMENT — p70 comparée au repère C.REPERE_DE_LA_CHANCE ; p_hasard_70 = (1 + tirages qui font aussi bien) ÷
-      (1 + tirages), remise en nombre de tirages battus ; une case vide se dit, avec sa raison.
+    ⑥ TRAITEMENT — p70 comparée au repère C.REPERE_DE_LA_CHANCE ; p_hasard_70 à météo égale, avec l'avertissement de l'agitation s'il y a
+      lieu ; mesurée par l'ancien calcul, elle se dit « ancien calcul, à refaire » (A-1668) ; une case vide se dit, avec sa raison.
     ⑦ UNITÉ — probabilités ; tirages ; tous les signaux joués, et non une seule position.
     ⑧ POURQUOI — A-1656 (Jean-Luc, 25-12-2026) : la règle du livre se joue avec un seul réglage. RIEN ICI NE DÉCIDE.
     ⑨ CE QUI CLOCHE — Le repère 0,05 est l'usage courant, choisi par le Chat ; le juge, lui, exigera 0,05 ÷ k.
@@ -680,42 +947,45 @@ def lignes_du_seul_reglage(r):
     """
     p, h, t = r[C.COLONNE_P70], r[C.COLONNE_P_HASARD_70], r[C.COLONNE_TIRAGES_HASARD_70]
     repere = nombre(C.REPERE_DE_LA_CHANCE, 2)
-    o = ["Avec un seul réglage, le tri n'exige presque rien contre la chance. Deux mesures à lire, sur tous les signaux ; elles "
-         "ne décident pas."]
+    o = ["• Avec un seul réglage, le tri n'exige presque rien contre la chance. Il exige que la comparaison avec d'autres jours soit mesurée."]
     if float(r["gain_net_euros_70"]) <= 0:
-        o.append("7. Gain dû à la chance : sans objet, il perd de l'argent quand tous les signaux sont joués.")
+        o.append("• Gain dû à la chance : sans objet, il perd de l'argent quand tous les signaux sont joués.")
     elif p:
-        o.append("7. Gain dû à la chance : probabilité %s, %s de %s%s." % (
+        o.append("• Gain dû à la chance : probabilité %s, %s de %s%s." % (
             nombre(float(p), 3), *(("sous le repère", repere, "") if float(p) < C.REPERE_DE_LA_CHANCE else
                                    ("au-dessus du repère", repere, " : la chance peut suffire à l'expliquer"))))
     else:
-        o.append("7. Gain dû à la chance : non mesuré.")
-    if h and t:
-        battus = int(t) + 1 - round(float(h) * (int(t) + 1))
-        o.append("8. Contre les mêmes achats faits d'autres jours et vendus par la même règle : il fait mieux que %s essais sur "
-                 "%s (probabilité %s, repère %s)." % (nombre(battus), nombre(int(t)), nombre(float(h), 3), repere))
+        o.append("• Gain dû à la chance : non mesuré.")
+    if h and t == C.SANS_TIRAGE_A_METEO_EGALE:
+        o.append("• Contre un placement sans idée, fait dans la même météo du marché : probabilité %s d'arriver à ce résultat sans talent "
+                 "(repère %s)." % (nombre(float(h), 3) if float(h) >= 0.0005 else "de moins de 0,001", repere))
+        o += avertissement_du_hasard(r)
+    elif h and t:
+        o.append("• Contre un placement sans idée : à refaire. Ce tableau porte l'ancien calcul, qui acceptait trop de fausses stratégies.")
     else:
-        o.append("8. Contre des achats faits d'autres jours : non mesuré.")
+        o.append("• Contre un placement sans idée : non mesuré.")
     perdants = r[C.COLONNE_DES_TYPES_PERDANTS_70]
-    o.append("9. Types de marché où il perd à coup sûr : %s." % (perdants or "non mesuré"))
+    o.append("• Types de marché où il perd à coup sûr : %s." % (perdants or "non mesuré"))
     if r[C.COLONNE_RAISON_E4_2_70]:
-        o.append("Raison du non mesuré : %s." % r[C.COLONNE_RAISON_E4_2_70])
+        o.append("• Raison du non mesuré : %s." % r[C.COLONNE_RAISON_E4_2_70])
     return o
 
 
-def texte_court(nom, fiches, rangs, versions_essayees, retenues, detail, seul=None):
+def texte_court(nom, fiches, rangs, versions_essayees, retenues, detail, seul=None, sortie_du_tri=None):
     """Rend le message que Jean-Luc reçoit avec le verdict : deux réglages au plus, sur un téléphone.
 
-    ① RÔLE — Dire ce que vaut la stratégie, en une seule position.
+    ① RÔLE — Dire ce que vaut la stratégie : tous les signaux d'abord, qui la jugent ; une position ensuite, pour information.
     ② CONTEXTE D'APPEL — `main` ; imprimé par `LANCER_UNE_STRATEGIE.rendre_la_fiche`.
-    ③ ENTRÉE — `nom` : celui du registre ; `fiches` : la liste des (réglage, rôles, {comptabilité : mesures}, signaux sans
+    ③ ENTRÉE — `nom` : celui du registre ; `fiches` : la liste des (réglage, rôles, {comptabilité : mesures, FOURCHETTE : ses lignes}, signaux sans
       CCI), vide si la stratégie n'a rien acheté ; `rangs` : les identifiants rangés par `classer` ; `versions_essayees` ;
       `retenues` : leur nombre ; `detail` : le nom du fichier détaillé ; `seul` : la ligne de résultats de l'unique
-      version essayée, ou None quand il y en a plusieurs (le texte est alors celui d'avant le 25-12-2026).
+      version essayée, ou None quand il y en a plusieurs ; `sortie_du_tri` : ce que le tri a
+      écrit, ou None.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : le texte.
       [rend: 1]
-    ⑥ TRAITEMENT — l'en-tête ; le premier de `rangs`, avec les deux limites de Jean-Luc et la ligne « tous les signaux » ;
+    ⑥ TRAITEMENT — l'en-tête ; le premier de `rangs` : tous les signaux (`bloc_tous`), la décision du tri et sa raison, puis une position, sa
+      fourchette selon le jour de départ et les deux limites de Jean-Luc (à prix fixé, rien des trois : UNE_POSITION_A_PRIX_FIXE) ;
       l'origine ; « EN CLAIR », la même phrase dans tous les cas. Un seul bloc si les deux sont le même réglage, sans
       l'avertissement « après coup » : l'origine n'a pas été choisie après coup.
     ⑦ UNITÉ — écrite.
@@ -737,8 +1007,13 @@ def texte_court(nom, fiches, rangs, versions_essayees, retenues, detail, seul=No
          "%s réglages essayés : %s." % (n(versions_essayees), "aucun n'est retenu" if not retenues else
                                              "1 est retenu" if retenues == 1 else "%s sont retenus" % n(retenues)),
          "Période mesurée : %s à %s." % (mois(premier["periode_debut"]), mois(premier["periode_fin"])),
-         "Règle du jeu : 100 000 € par achat, une seule action à la fois, frais payés.",
+         "Comment lire : TOUS LES SIGNAUX servent à juger la règle. Le tri et l'examen final n'utilisent qu'eux. Frais payés." if a_prix_fixe(premier) else
+         "Comment lire : TOUS LES SIGNAUX servent à juger la règle. Le tri et l'examen final n'utilisent qu'eux. UNE POSITION montre ce qu'on "
+         "aurait vécu avec 100 000 €. C'est une information : elle n'écarte aucune stratégie. Frais payés.",
          "« Au pire » = estimation prudente, qui tient compte de la chance."]
+    decision = decision_du_tri(sortie_du_tri, versions_essayees, retenues)
+    if not seul:
+        o.insert(2, decision)
     par_id = {f[0]["id_version"]: f for f in fiches}
     choisi = ("le réglage retenu" if retenues == 1 else "un des %s réglages retenus" % n(retenues)) if retenues else "le moins mauvais réglage"
     montres = []
@@ -749,22 +1024,26 @@ def texte_court(nom, fiches, rangs, versions_essayees, retenues, detail, seul=No
                 if {ORIGINE, DEMANDEE} & set(f[1]) and f[0]["id_version"] not in rangs[:1]]
     for titre, (v, roles, mesures, _sans) in montres:
         m, tous = mesures[C.UN_JETON], mesures[C.JETONS_ILLIMITES]
-        o += ["", titre[:1].upper() + titre[1:] if DEMANDEE in roles else titre.upper()] + reglage(v) + bloc_court(m, v["tp"])
+        o += ["", titre[:1].upper() + titre[1:] if DEMANDEE in roles else titre.upper()] + reglage(v) + bloc_tous(tous)
+        if seul:
+            o += (lignes_du_seul_reglage(seul) if tous["operations"] else []) + [decision]
+        if a_prix_fixe(m):
+            o.append(UNE_POSITION_A_PRIX_FIXE)
+            if v["id_version"] in rangs and ORIGINE not in roles:
+                o.append("⚠️ Choisi après coup, sur tous les signaux : ses chiffres sont embellis.")
+            continue
+        o += ["2. UNE POSITION À LA FOIS — pour information. On ne prend qu'une partie des signaux. Une perte ici ne veut pas dire que la "
+              "règle est mauvaise."] + bloc_court(m, v["tp"])
+        o += lignes_de_la_fourchette(mesures.get(FOURCHETTE, ())) if m["operations"] else []
         if (v["id_version"] in rangs or seul) and m["operations"]:
             reussite, creux = limites(m)
-            o.append("Vos limites : réussite au pire d'au moins %d %% → %s. Baisse du compte d'au plus %s € dans 19 cas sur 20, sur 5 ans → %s (%s)." % (
+            o.append("Vos limites pour jouer en direct. Elles serviront plus tard, à choisir parmi les stratégies validées : réussite au pire d'au moins %d %% → %s ; baisse du compte d'au plus %s € dans 19 cas sur 20, sur 5 ans → %s (%s)." % (
                 C.FICHE_PLANCHER_DE_REUSSITE_PCT, "OUI" if reussite else "NON", n(C.FICHE_CREUX_AU_PLUS_EUR),
                 "OUI" if creux else "NON", "non mesurée" if m["creux_1_sur_20_sur_5_ans_eur"] is None else
                 n(m["creux_1_sur_20_sur_5_ans_eur"]) + " €"))
-            o.append("Si tous les signaux étaient joués, avec jusqu'à %s € engagés en même temps : réussite %s %%, gain %s € par an%s." % (
-                n(100000 * tous["positions_en_meme_temps"]), n(tous["taux_reussite_pct"], 1), n(tous["gain_net_par_an_eur"], 0, True),
-                "" if tous["gain_net_par_an_borne_basse_eur"] is None else
-                ", au pire %s €" % n(tous["gain_net_par_an_borne_basse_eur"], 0, True)))
             if ORIGINE not in roles:
                 o.append("⚠️ Choisi après coup parmi %d réglage%s présélectionné%s et comparé%s : ses chiffres sont embellis." % (
                     (len(rangs),) + ("s" if len(rangs) > 1 else "",) * 3))
-        if seul and m["operations"]:
-            o += lignes_du_seul_reglage(seul)
     if not seul and not rangs and any(ORIGINE in f[1] for f in fiches):
         o += ["", "Aucun autre réglage à montrer : aucun n'a un stop, une durée limitée et au moins %d achats."
               % C.FICHE_OPERATIONS_AU_MOINS]
@@ -806,6 +1085,8 @@ def bloc(m):
     if COMMUN.lire_vente_sur_signal(m.get("tp")):   # A-645 : pas d'objectif, et « autre sortie » EST le signal
         ventes = ["• Vendu sur le signal %s sur 100, au stop %s, en fin de durée %s." % (
             fois("sorties_autres_pct"), fois("sorties_stop_pct"), fois("sorties_duree_pct"))]
+    elif COMMUN.est_le_mot_de_l_objectif_aucun(m.get("tp")):   # A-1666 : ni objectif ni signal, la durée vend
+        ventes = ["• Vendu à la date prévue %s sur 100, au stop %s." % (fois("sorties_duree_pct"), fois("sorties_stop_pct"))]
     else:
         ventes = ["• Objectif jamais atteint." if m[j] is None else
               "• Objectif atteint %s sur 100 : la moitié en %s au plus, 9 sur 10 en %s au plus, %s en moyenne." % (
@@ -868,7 +1149,10 @@ def texte_detaille(nom, sid, essai, fiches, rangs, parmi):
     n, m0 = nombre, fiches[0][2][C.UN_JETON]
     o = ["DÉTAIL DE LA FICHE — %s (%s, essai %s ; simulation)" % (nom, sid, essai),
          "Séances du %s au %s. Les années d'examen n'entrent dans aucun chiffre." % (m0["periode_debut"], m0["periode_fin"])]
-    if rangs:
+    if rangs and a_prix_fixe(m0):
+        o += ["COMMENT LE RÉGLAGE MONTRÉ EST CHOISI : dans l'ordre du tableau des résultats, tous les signaux joués : d'abord une réussite au pire d'au "
+              "moins %d %%, puis le plus fort gain. Aucun classement en une seule position : elle n'est pas mesurée." % C.FICHE_PLANCHER_DE_REUSSITE_PCT]
+    elif rangs:
         o += ["COMMENT LE RÉGLAGE MONTRÉ EST CHOISI : %s, %d sont présélectionnés sur le tableau des résultats (tous les signaux "
               "joués), rejoués, puis classés en une seule position : réussite au pire d'au moins %d %%, baisse probable d'au plus "
               "%s €, puis le plus fort gain par an au pire. À gain égal : la plus petite baisse, puis la meilleure réussite. « Égal » "
@@ -885,8 +1169,13 @@ def texte_detaille(nom, sid, essai, fiches, rangs, parmi):
         o += ["", "%s — %s" % (i, " · ".join(titres))] + reglage(v)
         if i in rangs and ORIGINE not in roles:
             o.append("⚠️ Comparé après coup : ses chiffres sont embellis, ce n'est pas une preuve.")
-        o.append("Limites de Jean-Luc : réussite %s, baisse probable %s." % tuple("OUI" if x else "NON" for x in limites(m)))
-        o += ["UNE SEULE POSITION À LA FOIS"] + bloc(m) + ["TOUS LES SIGNAUX JOUÉS"] + bloc(mesures[C.JETONS_ILLIMITES])
+        o += ["TOUS LES SIGNAUX JOUÉS — pour juger la règle"] + bloc(mesures[C.JETONS_ILLIMITES])
+        if a_prix_fixe(m):
+            o.append(UNE_POSITION_A_PRIX_FIXE)
+            continue
+        o += ["UNE SEULE POSITION À LA FOIS — pour information, n'écarte aucune stratégie"] + bloc(m) + [
+            "• " + x for x in lignes_de_la_fourchette(mesures.get(FOURCHETTE, ())) if m["operations"]]
+        o.append("• Limites de Jean-Luc pour jouer en direct, après validation : réussite %s, baisse probable %s." % tuple("OUI" if x else "NON" for x in limites(m)))
         if sans_cci:
             o.append("• Signaux laissés de côté en une seule position, faute de pouvoir les départager : %s." % n(sans_cci))
     o += ["", "La baisse du compte se compte à chaque vente : elle ignore les pertes des positions encore ouvertes. « Au pire » : à "
@@ -944,11 +1233,15 @@ def main(argv):
                     raise V.Impossible("fiche : la frontière des années d'examen n'est plus celle du tableau des résultats")
                 confronter(idv, p["ops"], r)
                 periode = (r["periode_debut"], p["derniere"])
-                un, sans_cci = en_un_jeton(p["ops"], p["cours"], p["seances"], racine)
-                mesures = {}
+                fixe = COMMUN.lire_achat_a_prix_fixe(v.get("entree")) is not None
+                un, avec = (None, None) if fixe else en_un_jeton(p["ops"], p["cours"], p["seances"], racine)
+                sans_cci = None if fixe else len(p["ops"]) - len(avec)
+                mesures = {FOURCHETTE: [dict(l, id_version=idv, empreinte_des_resultats=lue["empreinte"])
+                                        for l in (fourchettes_non_mesurees() if fixe else fourchettes(avec, p["seances"], racine))]}
                 for compta, ops in ((C.JETONS_ILLIMITES, p["ops"]), (C.UN_JETON, un)):
                     m = dict.fromkeys(C.FICHE_COMPLETE)
-                    m.update(mesurer(p["MJ"], ops, compta, periode, p["seances"], racine))
+                    m.update({"operations": C.NON_MESURE_A_PRIX_FIXE} if ops is None else
+                             mesurer(p["MJ"], ops, compta, periode, p["seances"], racine))
                     m.update({c: v.get(c) or "" for c in ("id_version", "strategie", "essai", "tp", "sl", "horizon",
                                                           "quand_jouer")},
                              roles="+".join(roles), comptabilite=compta, periode_debut=periode[0], periode_fin=periode[1],
@@ -959,25 +1252,34 @@ def main(argv):
                     mesures[compta] = m
                     lignes.append(m)
                 fiches.append((v, roles, mesures, sans_cci))
-            rangs = classer({f[0]["id_version"]: f[2][C.UN_JETON] for f in fiches if f[0]["id_version"] in cinq})
+            rangs = list(cinq) if a_prix_fixe(fiches[0][2][C.UN_JETON]) else classer(
+                {f[0]["id_version"]: f[2][C.UN_JETON] for f in fiches if f[0]["id_version"] in cinq})
             for l in lignes:
                 l["rang_du_choix"] = rangs.index(l["id_version"]) + 1 if l["id_version"] in rangs else None
-        base = os.path.join(sortie, "%s%s%s_%s" % (C.PREFIXE_D_UNE_FICHE_DEMANDEE if voulues else "", C.PREFIXE_DE_LA_FICHE, lue["sid"], lue["essai"]))
-        with open(base + ".csv.en_cours", "w", encoding="utf-8", newline="") as fh:
-            w = csv.DictWriter(fh, C.FICHE_COMPLETE, lineterminator="\n")
-            w.writeheader()
-            w.writerows({c: "" if x is None else x for c, x in l.items()} for l in lignes)
+        base, depart = (os.path.join(sortie, "%s%s%s_%s" % (C.PREFIXE_D_UNE_FICHE_DEMANDEE if voulues else "", debut, lue["sid"], lue["essai"]))
+                        for debut in (C.PREFIXE_DE_LA_FICHE, C.PREFIXE_DE_LA_FOURCHETTE))
+        tables = [(base, C.FICHE_COMPLETE, lignes)] + (
+            [(depart, C.FOURCHETTE_SELON_LE_DEPART, [l for f in fiches for l in f[2][FOURCHETTE]])] if fiches else [])
+        for ou, champs, contenu in tables:
+            with open(ou + ".csv.en_cours", "w", encoding="utf-8", newline="") as fh:
+                w = csv.DictWriter(fh, champs, lineterminator="\n")
+                w.writeheader()
+                w.writerows({c: "" if l.get(c) is None else l[c] for c in champs} for l in contenu)
         detail = base + C.SUFFIXE_DU_DETAIL + ".txt"
         t = texte_court(nom, fiches, rangs, len(lue["versions"]), len(lue.get("retenues", ())), os.path.basename(detail),
-                        next(iter(lue["resultats"].values())) if not vide and not voulues and len(lue["versions"]) == 1 else None)
+                        next(iter(lue["resultats"].values())) if not vide and not voulues and len(lue["versions"]) == 1 else None, lue.get("sortie_du_tri"))
         textes = {".txt": t}
         if fiches:
             textes[C.SUFFIXE_DU_DETAIL + ".txt"] = texte_detaille(nom, lue["sid"], lue["essai"], fiches, rangs, parmi)
-        for suffixe, contenu in textes.items():
-            with open(base + suffixe + ".en_cours", "w", encoding="utf-8") as fh:
+        textes = {base + suffixe: contenu for suffixe, contenu in textes.items()}
+        if lue.get("sortie_du_tri") and not voulues:
+            textes[os.path.join(sortie, "%s%s_%s.txt" % (C.PREFIXE_DE_LA_SORTIE_DU_TRI, lue["sid"], lue["essai"]))] = lue["sortie_du_tri"]
+        for f, contenu in textes.items():
+            with open(f + ".en_cours", "w", encoding="utf-8") as fh:
                 fh.write(contenu)
-        for suffixe in (".csv", *textes):
-            os.replace(base + suffixe + ".en_cours", base + suffixe)
+        ecrits = [ou + ".csv" for ou, _c, _l in tables] + list(textes)
+        for f in ecrits:
+            os.replace(f + ".en_cours", f)
     except Ecart as e:
         print("FICHE REFUSÉE : %s" % e)
         return 1
@@ -985,7 +1287,7 @@ def main(argv):
         print("FICHE IMPOSSIBLE (R-734) : %s: %s" % (type(e).__name__, e))
         return 2
     print(t)
-    print("ÉCRIT : %s, %s" % (base, ", ".join((".csv", *textes))))
+    print("ÉCRIT dans %s : %s" % (sortie, ", ".join(map(os.path.basename, ecrits))))
     return 0
 
 

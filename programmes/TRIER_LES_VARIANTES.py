@@ -125,13 +125,8 @@ RAISON_ZERO = "zéro opération dans la partie de réglage"
 RAISON_CASE_VIDE = "case lue par le critère vide"
 # E4-2 (lot essai-e42, 05-12-2026 ; A-1301 ; superviseur R-759 du 05-12-2026, §3.2) : les raisons propres des deux moitiés
 RAISON_P70 = "p70 non mesurée (case vide ou hors de [0, 1])"
-RAISON_HASARD_70 = "jour au hasard des 70 % non mesuré (case vide, tirages illisibles ou trop peu nombreux : DÉL-D38)"
-# M-2 (défaut de Cowork, RELU f001408cb ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert) : la
-# règle des placements du juge, appliquée au tri. INCONNU au tri veut dire « non retenue faute de preuve » — pas
-# « rejetée » : la version n'a pas assez de placements distincts pour que sa p puisse passer sous la largeur ; elle n'a
-# rien prouvé, ni dans un sens ni dans l'autre.
-RAISON_PLACEMENTS_70 = ("non retenue faute de preuve : trop peu de placements distincts du jour au hasard des 70 %"
-                        " pour que p puisse passer sous la largeur (règle des placements du juge, A-1471)")
+# A-1668 (28-12-2026) : une p mesurée par l'ancien tirage au sort n'est plus une preuve ; la version se rejoue, elle ne passe jamais.
+RAISON_HASARD_70 = "comparaison au hasard des 70 % non mesurée à météo égale (case vide, ou ancien calcul à rejouer : A-1668)"
 # LES BARRES DU TRI, DANS L'ORDRE OÙ `passe_le_critere` LES JUGE (superviseur R-759 REU10 §7, 05-12-2026 : « TRIER
 # affiche au bilan le compte des écartées PAR BARRE — un programme le dit, pas une supposition »). Chaque version
 # écartée est comptée UNE fois, à la PREMIÈRE barre qui l'écarte (ne passe pas, ou ne se mesure pas) : la somme des
@@ -465,7 +460,7 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
     ④ CONDITIONS D'ENTRÉE — La ligne a passé `lire_les_resultats` ; `barres` bien formé, sinon ValueError.
     ⑤ SORTIE — TROIS valeurs : vrai si TOUTES les conditions sont passées ; vrai si la version est « non
       mesurable » (elle ne passe pas) ; la RAISON, en texte (RAISON_AUCUNE, RAISON_ZERO, RAISON_CASE_VIDE, RAISON_P70,
-      RAISON_HASARD_70 ou RAISON_PLACEMENTS_70, plusieurs jointes par « ; » dans cet ordre), vide quand la version
+      RAISON_HASARD_70, plusieurs jointes par « ; » dans cet ordre), vide quand la version
       est mesurable.
       [rend: 3]
     ⑥ TRAITEMENT — ⓪ durée « aucune » (lue par `COMMUN.lire_horizon_ou_aucune`) dont la partie de réglage est VIDE (ligne
@@ -477,19 +472,13 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
       ①bis (réunion 2, E4-3) la case `types_perdants_70` : plus de zéro → ne passe pas ; vide, ou autre chose qu'un
       entier ≥ 0 écrit en chiffres (réunion 3, N19 : « −1 », « −0 », « 0.5 ») → non mesurable ·
       ①ter (lot E4-2, ligne E4-2 de la grille, A-1301) : p70 (case vide ou hors de [0, 1] → non mesurable, RAISON_P70)
-      jugée par `MODULE_CONTROLE_2_DU_HASARD.juger_la_barre(p70, None, 1 ÷ N)` ; p_hasard_70 et tirages_hasard_70
-      (vides, illisibles, ou 1 ÷ tirages ≥ largeur → non mesurable, RAISON_HASARD_70) jugées par
-      `juger_la_barre(p_hasard_70, tirages, largeur)` ; BLOQUE → ne passe pas ; mesuré, il passe AUSSI la règle des
-      placements du juge, `MODULE_CONTROLE_2_DU_HASARD.juger_les_placements(placements_log10_hasard_70, largeur)`
-      (défaut M-2 ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert : une seule règle, à un
-      seul endroit, appelée par le juge et par le tri) : INCONNU → non mesurable, RAISON_PLACEMENTS_70 (« non retenue
-      faute de preuve ») à la place de RAISON_HASARD_70 ; case vide → la fonction ne juge pas, comme au juge (JOUER
-      n'écrit jamais p_hasard_70 sans elle) · UNE p70 NON MESURÉE (RAISON_P70) note la barre BARRE_NON_MESURABLE,
+      jugée par `MODULE_CONTROLE_2_DU_HASARD.juger_la_barre(p70, None, 1 ÷ N)` ; p_hasard_70 jugée par
+      `juger_la_barre(p_hasard_70, None, largeur)` si tirages_hasard_70 porte le mot SANS_TIRAGE_A_METEO_EGALE ; vide, illisible, ou
+      mesurée par l'ancien tirage (un nombre) → non mesurable, RAISON_HASARD_70 (A-1668) ; BLOQUE → ne passe pas · UNE p70 NON MESURÉE (RAISON_P70) note la barre BARRE_NON_MESURABLE,
       jamais « p70 < 1/N », qu'elle n'a pas affrontée (condition 4 de l'économètre, passe 5 des experts du 17-12-2026,
       A-1518 : 21 p70 vides comptées sous « p70 < 1/N » au passage 50092219395) ; si une barre précédente l'a déjà
-      écartée, celle-là reste · LE JOUR AU HASARD NON MESURÉ (RAISON_HASARD_70, RAISON_PLACEMENTS_70) reste compté
-      sous « filtre large » : l'épreuve S-BEB27 des propriétés de la chaîne (largeur 0,004, DÉL-D38) attend
-      « toutes écartées au filtre large » ; le changer est une décision à part (A-1518, ⑨) ·
+      écartée, celle-là reste · LE HASARD NON MESURÉ (RAISON_HASARD_70) reste compté
+      sous « filtre large » ; le changer est une décision à part (A-1518, ⑨) ·
       ② pour chaque condition : lire la case ; vide → non mesurable, ne passe pas ; sinon comparer.
     ⑦ UNITÉ — Celle de chaque colonne ; p70, p_hasard_70 et la largeur sont des probabilités.
     ⑧ POURQUOI — « Toutes » plutôt qu'« une » : chaque condition est une exigence ; ce choix est soumis à
@@ -557,14 +546,9 @@ def passe_le_critere(ligne, conditions, barres, barre=None):
     p_h = nombre(ligne.get(_C.COLONNE_P_HASARD_70))
     t_h = str(ligne.get(_C.COLONNE_TIRAGES_HASARD_70) or "").strip()
     etat_h = "INCONNU"
-    if p_h is not None and 0.0 <= p_h <= 1.0 and t_h.isdigit():
-        etat_h = _C2.juger_la_barre(p_h, int(t_h), barres["largeur"])[0]
-    # M-2 : la MÊME règle des placements que le juge, par la MÊME fonction (R-708) ; INCONNU = faute de preuve
-    if etat_h != "INCONNU" and _C2.juger_les_placements(nombre(ligne.get(_C.COLONNE_PLACEMENTS_HASARD_70)),
-                                                        barres["largeur"])[0] == "INCONNU":
-        passe, non_mesurable = False, True
-        raisons.append(RAISON_PLACEMENTS_70)
-    elif etat_h == "INCONNU":
+    if p_h is not None and 0.0 <= p_h <= 1.0 and t_h == _C.SANS_TIRAGE_A_METEO_EGALE:
+        etat_h = _C2.juger_la_barre(p_h, None, barres["largeur"])[0]      # A-1668 : sans tirage
+    if etat_h == "INCONNU":
         passe, non_mesurable = False, True
         raisons.append(RAISON_HASARD_70)
     elif etat_h != "PASSE":

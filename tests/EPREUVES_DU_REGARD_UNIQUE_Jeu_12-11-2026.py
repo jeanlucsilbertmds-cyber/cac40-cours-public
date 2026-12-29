@@ -103,7 +103,7 @@ SABOTAGES = {
     "RS09_configuration_purgee": (ESSAIS, 'lieux = {v for v in r.stdout.split() if not v.startswith("GIT_CONFIG")}',
                                   'lieux = {v for v in r.stdout.split()} | {k for k in os.environ if k.startswith("GIT_CONFIG")}',
                                   "TRANSPORT"),
-    "RS10_garde_de_jouer_ouverte": (JUGE, "    if not touche_la_fenetre_du_regard_unique(premiere, derniere):\n        return\n",
+    "RS10_garde_de_jouer_ouverte": (JUGE, "    if not touche_la_fenetre_du_regard_unique(premiere, derniere) and not dans_les_30:\n        return\n",
                                     "    if True:\n        return\n", "GARDE"),
     "RS11_m2_lit_la_fenetre": (EPREUVE_M2, '            if l.split(",", 2)[1] > fin:', "            if True:", "M2"),
     "RS12_cas_de_l_appelant_aux_sorties": (PORTE, 'return rendre(cas=None, k="INCONNU", declaration_manquants=lecture["champs_en_defaut"])',
@@ -188,10 +188,10 @@ def git(d, *args, env=None):
                           capture_output=True, text=True, check=True, env=env).stdout.strip()
 
 
-def preparer(source, sab):
+def preparer(source, sab, nom):
     """Fabrique un dépôt neuf (épreuve J), y applique un sabotage, le commite et le pousse au dépôt nu local.
     ① RÔLE — Un dépôt par cas. ② CONTEXTE D'APPEL — `relancer`. ③ ENTRÉE — la racine source, un nom de sabotage ou
-    None. ④ CONDITIONS D'ENTRÉE — le texte visé présent une fois. ⑤ SORTIE — UNE valeur : le dossier. [rend: 1]
+    None, le nom du cas. ④ CONDITIONS D'ENTRÉE — le texte visé présent une fois. ⑤ SORTIE — UNE valeur : le dossier. [rend: 1]
     ⑥ TRAITEMENT — `fabriquer` de l'épreuve J (dépôt nu `.depot_nu`, branche principale poussée) ; copier l'épreuve M2
     dans le dépôt (exclue de git) ; saboter ; commiter, pousser, rapporter. ⑦ UNITÉ — —. ⑧ POURQUOI — la porte exige
     HEAD = la branche principale et un arbre propre : un sabotage laissé sur le disque rendrait tout INCONNU et
@@ -200,23 +200,31 @@ def preparer(source, sab):
     d = tempfile.mkdtemp(prefix="REGARD_ep_")
     sys.path.insert(0, os.path.join(source, "tests"))
     J = charger(os.path.join(source, EPREUVE_J), "epreuve_j_pour_regard")
-    J.fabriquer(source, d)
+    # LE DÉPÔT DE LA PORTE D'AUJOURD'HUI (28-12-2026) : `figer_les_types` donne aux déclarations la case « epoques » qui NOMME
+    # le découpage figé (A-1197) ; sans elle, la porte refusait chaque fiche AVANT le regard, et A1, A1b, ANCRE et
+    # NON_ANCETRE n'éprouvaient plus rien. Un sabotage d'un programme est posé AVANT les déclarations (même raison que dans
+    # l'épreuve J : posé après, l'empreinte du juge déclarée ne serait plus la sienne et le cas rougirait pour cela).
+    au_code = sab and not SABOTAGES[sab][0].startswith("tests/")
+    # GARDE seul ne passe pas par la porte : il joue une série plate de janvier 2010 et garde le VRAI calendrier et la VRAIE
+    # composition de l'indice (aucun cours réel) — la garde de l'univers borné doit y trouver les sociétés sorties.
+    J.fabriquer(source, d, figer_les_types=nom != "GARDE", sabotage=SABOTAGES[sab][:3] if au_code else None)
     os.makedirs(os.path.join(d, "tests"), exist_ok=True)
     shutil.copy(os.path.join(source, EPREUVE_M2), os.path.join(d, EPREUVE_M2))
     with open(os.path.join(d, ".git", "info", "exclude"), "a", encoding="utf-8") as f:
         f.write("\ntests/\n.clones/\n")
-    if sab:
+    if nom == "GARDE":
+        passages = "donnees/sources_indice/PASSAGES_DANS_LE_CAC40.csv"
+        shutil.copy(os.path.join(source, passages), os.path.join(d, passages))
+        git(d, "commit", "-q", "-am", "la vraie composition de l'indice")
+        git(d, "push", "-q", "origin", "main")
+        git(d, "fetch", "-q", "origin")
+    if sab and not au_code:       # l'épreuve M2, exclue de git : sabotée sur le disque
         fichier, a, b, _cas = SABOTAGES[sab]
         p = os.path.join(d, fichier)
         t = open(p, encoding="utf-8").read()
         if t.count(a) != 1:
             raise LookupError("sabotage %s : texte visé présent %d fois dans %s" % (sab, t.count(a), fichier))
         open(p, "w", encoding="utf-8").write(t.replace(a, b))
-        if not fichier.startswith("tests/"):
-            git(d, "add", "-A")
-            git(d, "commit", "-q", "-m", "sabotage " + sab)
-            git(d, "push", "-q", "origin", "main")
-            git(d, "fetch", "-q", "origin")
     return d
 
 
@@ -235,7 +243,9 @@ def cas(d, nom):
     NT = C.MOTS_DU_VERDICT[2]
     res = []
     ok = lambda n, v, det="": res.append((n, bool(v), str(det)[:700]))
-    juger = lambda racine, fiche, c="1": P.juger_une_fiche(racine, fiche, c)
+    # UN SEUL CHEMIN (A-1375, 10-12-2026) : la porte juge une version par ENVOI ; même appel que l'épreuve J
+    J0 = charger(os.path.join(os.path.dirname(ICI), os.path.basename(EPREUVE_J)), "epreuve_j_essai")
+    juger = lambda racine, fiche, c="1": P.juger_un_envoi(racine, (fiche, J0.ESSAI_J), [fiche], c)[fiche]
     etat = lambda r, k: (r.get("controles", {}).get(k) or {}).get("etat")
     dit = lambda r: "%s · %s · %s · %s" % (r.get("verdict"), r.get("motif"), r.get("premier_controle_bloquant"),
                                           (r.get("lu") or {}).get("raisons"))
@@ -300,6 +310,9 @@ def cas(d, nom):
         # A3 (relecteur J, D2) : un commit antidaté posé AU-DESSUS de la branche principale réduit le registre à BONNE-B
         chemin = os.path.join(d, C.REGISTRE_DES_STRATEGIES)
         lignes = open(chemin, encoding="utf-8").read().splitlines(True)
+        # le compte attendu de K : les fiches du registre poussé, comptées ici, jamais un nombre écrit (10 jusqu'au
+        # 02-12-2026, 11 depuis ANCIEN-FORMAT, lot essai-m1-porte)
+        fiches_poussees = {l.split(",", 1)[0] for l in lignes[1:]}
         open(chemin, "w", encoding="utf-8").write(lignes[0] + "".join(l for l in lignes[1:] if l.startswith("BONNE-B,")))
         env = dict(os.environ, GIT_AUTHOR_DATE="2026-11-01T18:00:00+01:00", GIT_COMMITTER_DATE="2026-11-01T18:00:00+01:00")
         git(d, "commit", "-q", "-am", "antidaté", env=env)
@@ -311,8 +324,9 @@ def cas(d, nom):
                and (r.get("lu") or {}).get("k") is None, dit(r))
         else:
             k, raison = JS.k_a_la_date(d, "2026-11-02T10:00+01:00", "aucun")
-            ok("K k lu sur la branche principale, pas sur HEAD : 10 versions malgré le commit antidaté au-dessus",
-               k.get("valeur") == 10, repr((k.get("valeur"), raison)))
+            ok("K k lu sur la branche principale, pas sur HEAD : toutes les fiches poussées comptées, malgré le commit antidaté "
+               "au-dessus qui n'en garde qu'une", len(fiches_poussees) > 1 and k.get("valeur") == len(fiches_poussees),
+               repr((k.get("valeur"), len(fiches_poussees), raison)))
     elif nom == "SALE":
         chemin = os.path.join(d, "gouvernance", "REGISTRE_REGLES.md")
         with open(chemin, "a", encoding="utf-8") as f:
@@ -357,7 +371,10 @@ def cas(d, nom):
            "l'inscription pousse et se relit", sans_config != 0 and vu, repr((sans_config, vu, erreur[:300])))
     elif nom == "GARDE":
         # LA GARDE DE `jouer` : une série PLATE datée dans la fenêtre — aucun signal, aucune opération, aucun gain calculé
-        fiche = C.lire_les_fiches(d)["BONNE-B"]
+        # L'UNIVERS ÉCRIT « AIR,TTE,DG », posé en mémoire (28-12-2026) : depuis A-1376, les fiches de l'épreuve J jouent la
+        # « composition du jour », qui exige une lecture du lecteur unique ; cette série plate fabriquée n'en a pas. Ce cas
+        # éprouve la garde du REÇU et celle de l'univers borné (voir plus bas), pas la composition.
+        fiche = dict(C.lire_les_fiches(d)["BONNE-B"], univers=",".join(m for _n, m in J0.VALEURS))
         mnemo = JS.table_mnemoniques(JS.trouver(d, "REFERENTIEL_VALEURS"))
         mod_pos = JS.charger_module(JS.trouver(d, "MODULE_POSITIONS.py"), "pos_regard")
         signal = JS.signal_de_la_fiche(d, fiche)
@@ -699,7 +716,7 @@ def relancer(source, sab, nom):
     ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : liste de (nom, vert, détail). [rend: 1] ⑥ TRAITEMENT —
     `preparer`, relancer (300 s), effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules ont les mêmes noms d'un cas à l'autre.
     ⑨ CE QUI CLOCHE — —. ⑩ EFFET — /tmp/REGARD_ep_*. ⑪ TERMINAISON — Rend la main ; lève LookupError. [sort: non]"""
-    d = preparer(source, sab)
+    d = preparer(source, sab, nom)
     try:
         try:
             r = subprocess.run([sys.executable, "-B", ICI, "--cas", d, nom], capture_output=True, text=True,
