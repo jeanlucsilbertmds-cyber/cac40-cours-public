@@ -45,7 +45,10 @@ LECTURES_EXTRAITES = {   # chaque lecture extraite : les fonctions qui DOIVENT l
     # jour, A-780), qui seule lit la case par `mnemoniques_de_l_univers` pour eux ; même propriété, un étage de plus.
     "mnemoniques_de_l_univers": {"valeurs_jouees", "lecture_de_jeu"},
     "valeurs_jouees": {"jouer", "juger"},
-    "cle_d_entree": {"manques_du_jeu", "lecture_de_jeu"},
+    # 27-12-2026 (A-1666) : le jeu et la lecture lisent la case `entree` par `moment_d_achat`, qui appelle `cle_d_entree`
+    "cle_d_entree": {"manques_du_jeu", "moment_d_achat"},
+    "moment_d_achat": {"achat_de_la_fiche", "lecture_de_jeu"},
+    "achat_de_la_fiche": {"jouer", "juger"},
     "reglages_du_texte": {"manques_du_signal", "signal_de_la_fiche", "lecture_de_jeu"},
     "donnees_du_texte": {"manques_du_jeu", "lecture_de_jeu"},
     # la seule lecture des colonnes du signal (superviseur R-759 du lot S_kk, avant le tour 2, 17h33-17h38)
@@ -298,7 +301,17 @@ def e3_trace(racine, J, C):
     t = Trace(lignes[70 - 2])
     valeur = J.lecture_de_jeu(t, module_du_jour(racine))
     cle_de_fiche = {"id"}   # la clé qui fait la fiche : égale par construction entre deux lignes comparées
-    manquent = sorted(statique - t.lues - cle_de_fiche)
+    # LA FRONTIÈRE 70/30 (28-12-2026) : le jeu la lit depuis le 28-11-2026, la lecture non, et c'est voulu. Jean-Luc l'a
+    # décidée LA MÊME pour toutes les stratégies (A-1155 : 15-10-2018 → 29-12-2023) ; le juge refuse toute autre, elle ne
+    # peut donc pas distinguer deux versions (question JQ-4, fiche de `MODULE_JUGEMENT.frontiere_refusee`). Admise
+    # SEULEMENT tant que ces deux faits sont vrais, vérifiés ici : le registre n'a pas cette colonne ; la fonction
+    # de la porte refuse une autre frontière et admet la décidée (dates écrites ici d'après la décision). Que la porte
+    # APPELLE cette fonction n'est pas éprouvé ici : la répétition générale (E7) le vise.
+    import MODULE_JUGEMENT as MJ
+    la_meme = ("frontiere_70_30" not in C.STRATEGIE
+               and MJ.frontiere_refusee("2018-10-15", "2018-10-15", "2023-12-29") == ""
+               and "NON JUGEABLE" in MJ.frontiere_refusee("2019-10-15", "2018-10-15", "2023-12-29"))
+    manquent = sorted(statique - t.lues - cle_de_fiche - ({"frontiere_70_30"} if la_meme else set()))
     calibre = {"univers", "horizon", "tp", "sl"} <= statique and "zzz" in fabrique and "zzz" not in t.lues
     ok = valeur[0] == "JOUABLE" and not manquent and calibre
     return ok, f"lues par le jeu : {sorted(statique)} ; non lues par la lecture : {manquent or 'aucune'} ; " \
@@ -520,8 +533,9 @@ SABOTAGES = {
     "K9": (JUGE, '"--before=" + date_declaration, branche,', 'branche,', "date ignorée"),
     "K10": (JUGE, 'git("show", "%s:%s" % (sha, chemin_module)) if sha else (1, b"")',
             'git("show", "HEAD:%s" % chemin_module)', "empreinte du module du jour"),
-    "K11": (JUGE, 'frozenset(donnees_du_texte(fiche["donnees_demandees"])))',
-            'frozenset(donnees_du_texte(fiche["donnees_demandees"])), fiche.get("etat_vie"))', "etat_vie dans la lecture"),
+    # K11 recalé le 28-12-2026 : la lecture se termine par le réglage « quand jouer » (`*_fin`) ; même intention
+    "K11": (JUGE, 'frozenset(donnees_du_texte(fiche["donnees_demandees"])), *_fin)',
+            'frozenset(donnees_du_texte(fiche["donnees_demandees"])), *_fin, fiche.get("etat_vie"))', "etat_vie dans la lecture"),
     "K12": (JUGE, '    if code != 0 or sortie.strip() != b"false":\n', '    if False:\n', "histoire absente ignorée"),
     "K13": (JUGE, "valeur=total + nb_temoins,", "valeur=total,", "témoins oubliés"),
     "K14": (JUGE, '    if chemin.lower() in VIDE:\n        return "sans module", None\n',
@@ -536,6 +550,8 @@ SABOTAGES = {
             "fonction_signal relue dans la lecture de jeu"),
     # relecture Cowork du 12-11-2026 (E-3) et superviseur R-759 du 12-11-2026 (13h46) : retomber sur HEAD quand la
     # branche principale manque rouvre la faille du commit antidaté ; E5 doit rougir.
+    "K18": ("programmes/MODULE_JUGEMENT.py", "    if frontiere != decidee:\n", "    if False:\n",
+            "une autre frontière 70/30 n'est plus refusée : deux versions pourraient différer par elle (E3)"),
     "K17": (JUGE, '    if code != 0:\n        return k, "branche principale %s absente du dépôt',
             '    if code != 0:\n        branche = "HEAD"\n    if False:\n        return k, "branche principale %s absente du dépôt',
             "repli sur HEAD quand la branche principale manque"),

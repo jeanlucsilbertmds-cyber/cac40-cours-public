@@ -306,6 +306,8 @@ def _fonction_du_radar(racine, nom):
                  and isinstance(n.value, ast.Constant))
              or (isinstance(n, ast.FunctionDef) and n.name == nom)]
     espace = {}
+    # la fonction charge le juge « à côté de ce fichier » (lecture unique du signal, 28-12-2026) : elle doit savoir où il est
+    espace["__file__"] = os.path.join(os.path.abspath(racine), "programmes", "audit_ecosysteme.py")
     exec(compile(ast.Module(body=garde, type_ignores=[]), "audit_ecosysteme.py", "exec"), espace)  # noqa: S102
     return espace[nom]
 
