@@ -17,7 +17,7 @@ import tempfile
 if __name__ == "__main__":
     racine, k, n = os.path.abspath(sys.argv[1]), sys.argv[2], sys.argv[3]
     with tempfile.TemporaryDirectory() as d:
-        r = subprocess.run([sys.executable, "-B", "etudes/METEO_EGALE_2026-12-28/ESSAI_SUR_VRAIS_COURS.py", ".", "--dossier=" + d,
+        r = subprocess.run([sys.executable, "-B", "tests/ESSAI_SUR_VRAIS_COURS_TRANSPORTE_Mar_29-12-2026.py", ".", "--dossier=" + d,
                             "--forme=B2", "--vrais-cours", "--tranche", k, n], cwd=racine)
         for f in sorted(os.listdir(d)):
             print("DEBUT_FICHIER", f)
