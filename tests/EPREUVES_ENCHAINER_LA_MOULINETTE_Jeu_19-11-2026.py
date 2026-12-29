@@ -450,7 +450,7 @@ def retenues_recalculees(copie, ch):
     [rend: 3] ⑥ TRAITEMENT — ① N = nombre d'`empreinte_des_reglages` distinctes (l'id_version si la case est vide) ;
     ② la largeur lue par le module csv dans donnees/SEUILS_DE_R505_V2_EN_ATTENTE_DU_REGISTRE.csv de la copie (virgule
     décimale admise), sans passer par MODULE_CONTROLE_2_DU_HASARD ; ③ une version passe si p70 < 1/N (strict),
-    tirages_hasard_70 entier > 0 avec 1/tirages < largeur (DÉL-D38), et p_hasard_70 < largeur (strict) ; une case vide
+    tirages_hasard_70 porte le mot de la météo égale (A-1668, 28-12-2026), et p_hasard_70 < largeur (strict) ; une case vide
     ou illisible → écartée. ⑦ UNITÉ — probabilités. ⑧ POURQUOI — une seconde écriture VOLONTAIRE des deux barres, pour
     confronter TRIER (une épreuve qui recopierait TRIER ne prouverait rien). ⑨ CE QUI CLOCHE — ① le gain (critère du
     tri) et E4-3 ne sont pas recalculés : un tri vidé par ces barres-là donnerait un ensemble recalculé NON vide, donc
@@ -466,10 +466,10 @@ def retenues_recalculees(copie, ch):
 
     def passe(l):
         try:
-            p70, ph, tir = float(l["p70"]), float(l["p_hasard_70"]), int(l["tirages_hasard_70"])
+            p70, ph, mot = float(l["p70"]), float(l["p_hasard_70"]), l["tirages_hasard_70"]
         except (KeyError, TypeError, ValueError):
             return False
-        return n > 0 and tir > 0 and p70 < 1.0 / n and 1.0 / tir < largeur and ph < largeur
+        return n > 0 and mot == "aucun, à météo égale" and p70 < 1.0 / n and ph < largeur
     return {l["id_version"] for l in lignes if passe(l)}, n, largeur
 
 
@@ -500,8 +500,8 @@ def arret_motive_du_tri(copie, ch, tous, sortie_du_tri):
     dit.append("(a) compte par barre : %s — %s" % ("OUI" if a else "NON", ligne_b[:300]))
     recalc, n, largeur = retenues_recalculees(copie, ch)
     b = recalc == set()
-    dit.append("(b) recalcul indépendant (p70 < 1/%d, p_hasard_70 < %s, 1/tirages < %s) : %d retenue(s) — %s"
-               % (n, largeur, largeur, len(recalc), "MÊME ENSEMBLE (vide)" if b else "DIFFÉRENT : %s" % sorted(recalc)[:5]))
+    dit.append("(b) recalcul indépendant (p70 < 1/%d, p_hasard_70 < %s, à météo égale) : %d retenue(s) — %s"
+               % (n, largeur, len(recalc), "MÊME ENSEMBLE (vide)" if b else "DIFFÉRENT : %s" % sorted(recalc)[:5]))
     c, o = ench(copie, "juger", tous[0])
     refus = next((l.strip() for l in o.splitlines() if "n'est pas parmi les 0 retenues" in l), "")
     c_ok = c != 0 and bool(refus) and bool(ligne_r)

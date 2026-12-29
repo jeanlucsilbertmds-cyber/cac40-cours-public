@@ -221,7 +221,7 @@ with open(sortie, "w", newline="") as fh:
     w.writeheader(); w.writerows(lignes)
 ''',
     # LA FICHE COMPLÈTE (A-787, 23-12-2026) : le texte et le tableau que le lanceur range au carnet et imprime ; le
-    # fichier SABOTAGE_FICHE dans la copie la fait échouer.
+    # fichier SABOTAGE_FICHE dans la copie la fait échouer ; SABOTAGE_FOURCHETTE lui fait oublier la fourchette (A-1669).
     "FAIRE_LA_FICHE_COMPLETE.py": r'''
 import csv, os, sys
 sys.path.insert(0, SOURCE_DES_PROGRAMMES)
@@ -235,6 +235,13 @@ with open(base + ".csv", "w", newline="") as fh:
     w.writeheader()
     if not vide:
         w.writerow({"id_version": "factice", "empreinte_des_resultats": t["2-assembler"][1]})
+if not vide and not os.path.exists("SABOTAGE_FOURCHETTE"):
+    with open(base.replace(C.PREFIXE_DE_LA_FICHE, C.PREFIXE_DE_LA_FOURCHETTE) + ".csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, C.FOURCHETTE_SELON_LE_DEPART, lineterminator="\n")
+        w.writeheader()
+        for ans, x in ((5, 0), (1, 9)):
+            w.writerow({"id_version": "factice", "duree_ans": ans, "mauvais_eur": -2749 - x, "normal_eur": 4330 + x, "bon_eur": 9788 + x, "departs_perdants_pct": 18 + x,
+                        "periodes_separees": 3, "departs_essayes": 3295, "empreinte_des_resultats": t["2-assembler"][1]})
 with open(base + ".txt", "w", encoding="utf-8") as fh:
     fh.write("FICHE FACTICE%s\n" % (" SANS OPÉRATION" if vide else ""))
 ''',
@@ -273,6 +280,45 @@ def signal(cours):
 '''
 
 
+def ecrire_dans_la_copie(dossier, rel, texte):
+    """Écrit un fichier d'une racine jetable, sans jamais suivre un lien vers le vrai dépôt. [rend: rien]
+
+    ① RÔLE — Une épreuve ne doit pas pouvoir écrire dans le vrai dépôt. ② CONTEXTE D'APPEL — `poser_la_fiche_de_l_idee`.
+    ③ ENTRÉE — `dossier` : la racine jetable ; `rel` : le chemin sous elle ; `texte`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — aucune valeur. ⑥ TRAITEMENT — ① refuser un dossier qui, liens suivis, sort de la racine · ② si le fichier est
+      un lien, retirer le LIEN, pas ce qu'il vise · ③ écrire. ⑦ UNITÉ — —
+    ⑧ POURQUOI — le 26-12-2026 à 18h29, l'épreuve « un seul réglage », dont donnees/ est fait de liens, a remplacé le vrai
+      catalogue des idées, 326 lignes, par une ligne factice. ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — écrit sous `dossier`. ⑪ TERMINAISON — rend la main, ou lève ValueError. [sort: non]
+    """
+    chemin = os.path.join(dossier, *rel.split("/"))
+    if not (os.path.realpath(os.path.dirname(chemin)) + os.sep).startswith(os.path.realpath(dossier) + os.sep):
+        raise ValueError("%s mène hors de la racine jetable : rien n'est écrit" % rel)
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    if os.path.islink(chemin):
+        os.remove(chemin)
+    with open(chemin, "w", encoding="utf-8") as fh:
+        fh.write(texte)
+
+
+def poser_la_fiche_de_l_idee(dossier, strategie):
+    """Écrit sous `dossier` un catalogue d'une idée factice, C-01, reliée à `strategie`, et sa fiche complète. [rend: rien]
+
+    ① RÔLE — Une stratégie factice est « nouvelle » : le lanceur exige la fiche de son idée (Jean-Luc, 26-12-2026).
+    ② CONTEXTE D'APPEL — `fabriquer` ; tests/EPREUVES_D_UN_SEUL_REGLAGE_SANS_STOP_Ven_25-12-2026.py.
+    ③ ENTRÉE — `dossier` : une racine jetable, avec donnees/ ; `strategie`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — aucune valeur. ⑥ TRAITEMENT — deux fichiers, aux colonnes et aux titres du contrat. ⑦ UNITÉ — —
+    ⑧ POURQUOI — le refus lui-même est éprouvé par tests/EPREUVES_DES_FICHES_DES_IDEES_Sam_26-12-2026.py.
+    ⑨ CE QUI CLOCHE — remplace le catalogue de la racine jetable. ⑩ EFFET — écrit sous `dossier`, jamais ailleurs.
+    ⑪ TERMINAISON — rend la main. [sort: non]
+    """
+    K = _contrat_du_registre
+    ecrire_dans_la_copie(dossier, K.CATALOGUE_DES_IDEES,
+                         ";".join(K.CATALOGUE_DES_IDEES_COLONNES) + "\nC-01" + ";factice" * 8 + ";FICHE:%s\n" % strategie)
+    ecrire_dans_la_copie(dossier, K.DOSSIER_DES_FICHES_DES_IDEES + "/C-01.md", "# C-01 · factice\n" + "".join(
+        "\n## %d · %s\n\nnon dit\n" % x for x in enumerate(K.RUBRIQUES_D_UNE_FICHE, 1)))
+
+
 def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
     """Fabrique une racine factice ; rend son chemin. [rend: 1]
 
@@ -303,6 +349,7 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
         fh.write("id,tp,sl,horizon,univers,etat_vie,statut,origine,module_signal\n")
         fh.write("C5E10-QA-V1,4,2,10,CAC40,LABO,fiche factice,,programmes/MODULE_FAUX_C5.py\n")
         fh.write("%s,4,2,10,CAC40,LABO,fiche factice de l'épreuve,,%s\n" % (SID, module))
+    poser_la_fiche_de_l_idee(dossier, SID)
     mention = "Jean-Luc le 25-11-2026" if valide else "à valider"
     with open(os.path.join(dossier, "donnees", "combinatoires",
                            "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI)), "w", encoding="utf-8") as fh:
@@ -470,7 +517,9 @@ def porte_du_juge_factice(prog, racine, version, module):
         "sys.path.insert(0, %r)" % os.path.dirname(prog),
         "import VERIFIER_LA_CHAINE as V, JOUER_LES_VERSIONS as JOUER, CONTRATS_DES_FICHIERS as C",
         "import JUGE_DES_STRATEGIES as VRAI",
+        # la VRAIE lecture du signal : la porte passe par elle depuis le 28-12-2026 (R-708)
         "J = types.SimpleNamespace(lire_module_du_jour=VRAI.lire_module_du_jour,",
+        "                          declaration_du_signal=VRAI.declaration_du_signal,",
         "                          empreinte_des_reglages=lambda f, l: ('neutralisee',),",
         "                          bareme_des_verdicts=lambda *a: 'bareme-factice')",
         "JOUER.empreinte_du_bareme = lambda *a: 'neutralisee'",
@@ -1650,7 +1699,7 @@ SABOTAGES = [
     ("S19c", "borne k <= N au lieu de k < N, « jouer 3 3 » accepté (N-2 du RELU Cowork de 14h58)", EN,
      "0 <= int(argv[5]) < int(argv[6])", "0 <= int(argv[5]) <= int(argv[6])"),
     ("S21", "porte du juge : module de la fiche jugée non passé à la garde (Q4, N-1 du RELU Cowork de 14h58)", V,
-     '                      module=fiche.get("module_signal") or "", bareme=', "                      bareme="),
+     '                      module=J.declaration_du_signal(fiche)[0], bareme=', "                      bareme="),
     ("S22", "version visée retirée de « moi » (N-4, M3 du RELU Cowork de 14h58)", V,
      "    moi = {norme(sid)} | ({norme(version)} if version else set())", "    moi = {norme(sid)}"),
     ("S23", "module de la fiche jugée vide accepté en silence (N-4, M4 du RELU Cowork de 14h58)", V,

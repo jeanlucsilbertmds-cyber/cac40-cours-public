@@ -2238,10 +2238,9 @@ def controle_2_mesurable(ligne, barre, C, C2):
     l'épreuve PE5. ③ ENTRÉE — la ligne du résultat assemblé (dictionnaire), la barre (probabilité, 0,05 ÷ k), les
     modules CONTRATS_DES_FICHIERS et MODULE_CONTROLE_2_DU_HASARD de la copie. Exemple réel (tranche 0 du passage
     49114178805, RepABT0.txt) : RAB-IND-001-RETEST-E01-0003, p 0.955, 199 tirages, placements 10^2.5575 → oui à 0,05.
-    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : booléen, texte. [rend: 2] ⑥ TRAITEMENT — p, tirages,
-    placements lus aux colonnes du contrat ; `C2.juger_la_barre(p, tirages, barre)` ne rend pas INCONNU (p mesurée,
-    1 ÷ tirages sous la barre, DÉL-D38) ; les placements sont chiffrés et `C2.juger_les_placements(placements, barre)`
-    ne rend pas INCONNU (assez de placements distincts pour que p PUISSE passer sous la barre). ⑦ UNITÉ — probabilité,
+    ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — DEUX valeurs : booléen, texte. [rend: 2] ⑥ TRAITEMENT — (RECALÉ LE
+    28-12-2026, A-1668) p et le mot de la météo égale lus aux colonnes du contrat ; un nombre de tirages dit l'ancien calcul : non
+    mesurable ; `C2.juger_la_barre(p, None, barre)` ne rend pas INCONNU. ⑦ UNITÉ — probabilité,
     tirages, log10 des placements. ⑧ POURQUOI — R-708 : la mesurabilité est celle que le juge appliquera, rien n'est
     recopié. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]"""
     def nombre(x):
@@ -2249,17 +2248,11 @@ def controle_2_mesurable(ligne, barre, C, C2):
             return float(x) if str(x).strip() != "" else None
         except ValueError:
             return None
-    p2, t2, pl2 = (nombre(ligne.get(C.COLONNE_P_HASARD_70)), nombre(ligne.get(C.COLONNE_TIRAGES_HASARD_70)),
-                   nombre(ligne.get(C.COLONNE_PLACEMENTS_HASARD_70)))
-    t2 = int(t2) if t2 is not None and t2 == int(t2) else t2
-    etat, r = C2.juger_la_barre(p2, t2, barre)
+    if ligne.get(C.COLONNE_TIRAGES_HASARD_70) != C.SANS_TIRAGE_A_METEO_EGALE:
+        return False, "p non mesurée à météo égale (ancien calcul, ou case vide)"
+    etat, r = C2.juger_la_barre(nombre(ligne.get(C.COLONNE_P_HASARD_70)), None, barre)
     if etat == "INCONNU":
         return False, r
-    if pl2 is None:
-        return False, "placements non chiffrés"
-    e_pl = C2.juger_les_placements(pl2, barre)
-    if e_pl and e_pl[0] == "INCONNU":
-        return False, e_pl[1]
     return True, ""
 
 
@@ -2271,8 +2264,8 @@ def choisir_la_pseudo_envoyee(jouees, lignes, barre_de, C, C2):
     résultat assemblé (l'ordre de lecture du tri), leurs lignes {id_version : ligne}, `barre_de` : fonction version →
     (k, barre) par les fonctions du juge, les modules du contrat et du contrôle 2. ④ CONDITIONS D'ENTRÉE — au moins une
     version jouée. ⑤ SORTIE — UNE valeur : dictionnaire {version, rang (1 = la première de l'ordre), candidates
-    (versions dont p, tirages et placements sont chiffrés), examinees, mesurable, raison}. [rend: 1] ⑥ TRAITEMENT —
-    ① les CANDIDATES : les versions, dans l'ordre, dont la ligne porte p, tirages et placements chiffrés (aucune barre
+    (versions dont la ligne porte p et la façon de la mesurer), examinees, mesurable, raison}. [rend: 1] ⑥ TRAITEMENT —
+    ① les CANDIDATES : les versions, dans l'ordre, dont la ligne porte p et la façon de la mesurer (aucune barre
     n'est nécessaire pour le savoir) ; ② dans cet ordre, la première dont `controle_2_mesurable(ligne, barre)` est vrai,
     barre = celle de SA k (`barre_de`) ; ③ aucune → la première version de l'ordre, « mesurable » faux et la raison
     dite (le contrôle 2 rendra INCONNU, et cela s'affiche). ⑦ UNITÉ — versions. ⑧ POURQUOI — A-1508 (décision par délégation de Jean-Luc du 16-12-2026 à 07h22 : « Tu as délégation pour terminer tout les traitements selon les avis de l'expert… Il faut terminer tres vite maintenant », rappelée le 17-12-2026 à 07h22 : « Tu avais délégation pour faire ce que préconise l'expert, pourquoi tu as bloqué ? ») :
@@ -2286,8 +2279,7 @@ def choisir_la_pseudo_envoyee(jouees, lignes, barre_de, C, C2):
     candidates = []
     for v in jouees:
         l_ = lignes.get(v) or {}
-        if all(str(l_.get(c, "")).strip() != "" for c in (C.COLONNE_P_HASARD_70, C.COLONNE_TIRAGES_HASARD_70,
-                                                          C.COLONNE_PLACEMENTS_HASARD_70)):
+        if all(str(l_.get(c, "")).strip() != "" for c in (C.COLONNE_P_HASARD_70, C.COLONNE_TIRAGES_HASARD_70)):
             candidates.append(v)
     raisons = []
     for i, v in enumerate(candidates):
@@ -2300,8 +2292,8 @@ def choisir_la_pseudo_envoyee(jouees, lignes, barre_de, C, C2):
             return {"version": v, "rang": jouees.index(v) + 1, "candidates": len(candidates), "examinees": i + 1,
                     "mesurable": True,
                     "raison": ("première version, dans l'ordre de lecture du tri, dont le contrôle 2 est mesurable à "
-                               "sa barre %.6g (rang %d sur %d jouées ; %d candidate(s) à p, tirages et placements "
-                               "chiffrés ; %d examinée(s)) — A-1508" % (barre, jouees.index(v) + 1, len(jouees),
+                               "sa barre %.6g (rang %d sur %d jouées ; %d candidate(s) à p "
+                               "chiffrée ; %d examinée(s)) — A-1508" % (barre, jouees.index(v) + 1, len(jouees),
                                                                        len(candidates), i + 1))}
         raisons.append("%s : %s" % (v, r))
     return {"version": jouees[0], "rang": 1, "candidates": len(candidates), "examinees": len(candidates),
@@ -2332,15 +2324,15 @@ def juger_la_pseudo_envoyee(copie, jouees, gains, groupes, cal, lignes, table):
     ③ barre : `J.seuil_de_la_loi(table, "seuil_du_hasard", k)` ; ④ contrôle 1 : `J.mesurer_le_sharpe_degonfle_par_groupes`
     (sa série en fraction de la mise, les groupes déjà calculés, versions couvertes = toutes les jouées), puis le
     verdict par `J.grille_de_validation(table, "2", k, mesures_externes=…)`, case « sharpe_degonfle » ; ⑤ contrôle 2 :
-    sur SES tirages des 70 % (colonnes du contrat), placements par `C2.juger_les_placements(…, barre)`, puis
-    `C2.juger_la_barre(p, tirages, barre)` ; tirages exigés `C2.compter_les_tirages_avec_marge(barre)` (A-1509 : la
+    sur SA p des 70 %, mesurée à météo égale (A-1668), par
+    `C2.juger_la_barre(p, None, barre)` ; tirages exigés des deux hasards AFFICHÉS `C2.compter_les_tirages_avec_marge(barre)` (A-1509 : la
     marge ×2 du Praticien, A-1504 ; avant : `nombre_de_tirages`), plafond
     `C2.plafond_des_tirages(table)` ; ⑥ Sharpe exigé à N groupes : `SD.sharpe_attendu_du_meilleur_hasard(N,
     SD.variance_des_sharpe_du_hasard(T))`, par séance, puis annualisé par √(séances par an MESURÉES sur le calendrier).
     ⑦ UNITÉ — k : essais ; barre, p : probabilités ; Sharpe : par séance et par an. ⑧ POURQUOI — R-708 : chaque calcul
     est la fonction du juge, rien n'est recopié. ⑨ CE QUI CLOCHE — les séances d'examen (30 %) ne sont PAS jouées (la
     garde du regard unique le refuse, ⑧ de `controle_1`) : le contrôle 1 tourne sur la série des 70 % de la
-    pseudo-envoyée, et le contrôle 2 sur ses tirages des 70 %, jugés à la barre des 30 % (0,05 ÷ k) ; T est donc le
+    pseudo-envoyée, et le contrôle 2 sur sa p des 70 %, jugée à la barre des 30 % (0,05 ÷ k) ; T est donc le
     nombre de séances des 70 %. Ce sont des chiffres de L'INSTRUMENT à taille réelle, pas une preuve sur l'examen.
     ⑩ EFFET — aucun : rien n'est écrit. ⑪ TERMINAISON — rend la main. [sort: non]"""
     C, KR, J, C2, SD, POS = programmes_de(copie, "CONTRATS_DES_FICHIERS", "COMPTER_LES_ESSAIS_PAR_RESSEMBLANCE",
@@ -2397,16 +2389,15 @@ def juger_la_pseudo_envoyee(copie, jouees, gains, groupes, cal, lignes, table):
             c1["raison"] = refus("grille_de_validation", "case « sharpe_degonfle » absente du rendu : %s"
                                  % sorted(rendu)[:10])
     p["controle_1"] = c1
-    # CONTRÔLE 2 (ses tirages des 70 %, jugés à la barre des 30 %)
+    # CONTRÔLE 2 (sa p des 70 %, jugée à la barre des 30 %)
     def nombre(x):
         try:
             return float(x) if str(x).strip() != "" else None
         except ValueError:
             return None
-    p2, t2, pl2 = (nombre(ligne.get(C.COLONNE_P_HASARD_70)), nombre(ligne.get(C.COLONNE_TIRAGES_HASARD_70)),
-                   nombre(ligne.get(C.COLONNE_PLACEMENTS_HASARD_70)))
-    t2 = int(t2) if t2 is not None and t2 == int(t2) else t2
-    c2 = {"p": p2, "tirages": t2, "placements_log10": pl2, "source": "tirages des 70 % (30 % non joués)"}
+    mesurable, r_m = controle_2_mesurable(ligne, barre, C, C2)
+    p2 = nombre(ligne.get(C.COLONNE_P_HASARD_70)) if mesurable else None
+    c2 = {"p": p2, "tirages": ligne.get(C.COLONNE_TIRAGES_HASARD_70), "source": "p des 70 % à météo égale (30 % non joués)"}
     try:
         # A-1509 : la marge ×2 du Praticien (A-1504), la seule formule du juge
         c2["tirages_exiges"] = C2.compter_les_tirages_avec_marge(barre) if barre is not None else None
@@ -2415,13 +2406,8 @@ def juger_la_pseudo_envoyee(copie, jouees, gains, groupes, cal, lignes, table):
     c2["plafond"], r_pf = C2.plafond_des_tirages(table)
     if c2["plafond"] is None:
         refus("plafond_des_tirages", r_pf)
-    e_pl = C2.juger_les_placements(pl2, barre) if barre is not None else None
-    c2["placements"] = e_pl
-    etat, r2 = C2.juger_la_barre(p2, t2, barre)
-    if isinstance(e_pl, (tuple, list)) and e_pl and e_pl[0] == "INCONNU":
-        etat, r2 = e_pl[0], e_pl[1] if len(e_pl) > 1 else ""
-    c2.update(verdict=etat, inconnu=etat == "INCONNU", raison=r2,
-              assez_de_tirages=(isinstance(t2, int) and barre is not None and 1.0 / t2 < barre))
+    etat, r2 = C2.juger_la_barre(p2, None, barre) if mesurable else ("INCONNU", r_m)
+    c2.update(verdict=etat, inconnu=etat == "INCONNU", raison=r2)
     p["controle_2"] = c2
     # SHARPE EXIGÉ À N GROUPES
     try:
@@ -2762,7 +2748,7 @@ def epreuves(racine):
         T_x, CT_x = programmes_de(racine, "TRIER_LES_VARIANTES", "CONTRATS_DES_FICHIERS")
         l_x = {c: "" for c in CT_x.RESULTATS_DES_VERSIONS}
         l_x.update({"horizon": "10", "operations_70": "40", "gain_net_euros_70": "500.00", CT_x.COLONNE_P70: "0.5",
-                    CT_x.COLONNE_P_HASARD_70: "0.1", CT_x.COLONNE_TIRAGES_HASARD_70: "199"})
+                    CT_x.COLONNE_P_HASARD_70: "0.1", CT_x.COLONNE_TIRAGES_HASARD_70: CT_x.SANS_TIRAGE_A_METEO_EGALE})
         d_x = mesurables_au_tri(racine, [l_x, dict(l_x, **{CT_x.COLONNE_P70: ""})], 0.5)
         attendre("X3 deux lignes, l'une à p70 vide → 1 mesurable, M 1 999", (d_x["mesurables_aux_deux"], d_x["tirages_p70"]),
                  (1, 1999))
@@ -2883,8 +2869,8 @@ def epreuves(racine):
         ids_p = ["PSEUDO_EPREUVE_A1486_%d" % i for i in range(4)]
         cal_p = ["2013-%02d-%02d" % (1 + i // 20, 1 + i % 20) for i in range(80)]
         gains_p = {x: [float(((i * (3 + j)) % 11 - 4.5) * 90.0) for i in range(80)] for j, x in enumerate(ids_p)}
-        ligne_p = {"id_version": ids_p[0], "p_hasard_70": "0.0004", "tirages_hasard_70": "20000",
-                   "placements_log10_hasard_70": "6"}
+        ligne_p = {"id_version": ids_p[0], "p_hasard_70": "0.0004", "tirages_hasard_70": "aucun, à météo égale",
+                   "placements_log10_hasard_70": ""}
         _jp = programmes_de(copie, "MODULE_JUGEMENT")[0]
         avant_p = inventaire(copie)
         table_p = _jp.table_de_la_loi_et_des_seuils_en_attente(copie)
@@ -2898,7 +2884,7 @@ def epreuves(racine):
                   isinstance(c1p.get("inconnu"), bool), c1p.get("N_groupes"), c2p.get("tirages"),
                   c2p.get("verdict") in ("PASSE", "BLOQUE", "INCONNU"), isinstance(sp.get("annualise"), float),
                   pe.get("refus")),
-                 (MARQUE_PSEUDO, ids_p[0], True, True, True, True, 2, 20000, True, True, []))
+                 (MARQUE_PSEUDO, ids_p[0], True, True, True, True, 2, "aucun, à météo égale", True, True, []))
         attendre("PE3 la pseudo-envoyée n'est écrite nulle part dans la copie", inventaire(copie) == avant_p, True)
         open(os.path.join(copie, "PE3s_%s.txt" % ids_p[0]), "w").write(ids_p[0])
         attendre("PE3s sabotage : un fichier posé dans la copie → P3 le voit", inventaire(copie) == avant_p, False)
@@ -2941,12 +2927,12 @@ def epreuves(racine):
         attendre("PE4s sabotage : l'ancien `nombre_de_tirages` remis → PE4 rougit",
                  (pe_s.get("controle_2") or {}).get("tirages_exiges") == _C2.compter_les_tirages_avec_marge(b_p), False)
         # PE5 (A-1508) : VRAIES lignes du résultat d'une tranche (RepABT0.txt et RepABT5.txt du passage 49114178805,
-        # colonnes du contrôle 2 recopiées telles quelles) : 0001 et 0002 sans mesure (cas A-1128), 0398 chiffrée mais
-        # 10^1,2788 ≈ 19 placements < 20 = 1 ÷ 0,05, 0003 mesurable → la pseudo-envoyée est 0003, au rang 4 de l'ordre
+        # colonnes du contrôle 2 recopiées telles quelles) : 0001 et 0002 sans mesure (cas A-1128), 0398 mesurée par l'ANCIEN tirage
+        # (199) : elle ne compte plus (A-1668) ; 0003, RECALÉE le 28-12-2026 : sa p réelle, dite mesurée à météo égale → la pseudo-envoyée est 0003, au rang 4 de l'ordre
         # donné, 2 candidates. PE5s : le critère de mesurabilité retiré → la première version (0001) est reprise.
         vraies = [("RAB-IND-001-RETEST-E01-0001", "", "", ""), ("RAB-IND-001-RETEST-E01-0002", "", "", ""),
                   ("RAB-IND-001-RETEST-E01-0398", "0.895", "199", "1.2787536009528289"),
-                  ("RAB-IND-001-RETEST-E01-0003", "0.955", "199", "2.5575072019056577")]
+                  ("RAB-IND-001-RETEST-E01-0003", "0.955", _C.SANS_TIRAGE_A_METEO_EGALE, "")]
         lignes_v = {v_: {"id_version": v_, _C.COLONNE_P_HASARD_70: a_, _C.COLONNE_TIRAGES_HASARD_70: b_,
                          _C.COLONNE_PLACEMENTS_HASARD_70: c_} for v_, a_, b_, c_ in vraies}
         ordre_v = [x[0] for x in vraies]
