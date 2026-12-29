@@ -20,7 +20,7 @@ fonction, `declaration_du_signal` du juge (depuis le 05-11-2026), et traduites e
      « MODULE_C5_ETENDU_10 », fonction `signaux_c5etendu10`) et, tant que le fichier maître des cours est celui de la
      mesure du 30-10-2026, mêmes empreintes que celles mesurées sur le code d'avant (version officielle 9307c78) ;
   E3 une fiche RSI(2) est jouée par SA fonction, avec SES réglages : en mémoire, par le programme principal du juge,
-     par la moulinette (une version, même nombre d'opérations) et par le juge à 8 critères (même nombre que `jouer`
+     par la moulinette (une version, même nombre d'opérations que `jouer` sur la partie de réglage, qu'elle seule lit) et par le juge à 8 critères (même nombre que `jouer`
      sans période ni lecture, comme lui, et différent de celui de C5) ;
   E4 le signal au hasard est reproductible à graine égale, et la graine compte ;
   E5 une fiche sans signal nommé, ou mal nommé, est refusée par la porte 0 ou par la lecture, avec son motif (dont un
@@ -185,6 +185,46 @@ SABOTAGES = {
                                              "    reglages = str(fiche.get(\"reglages_signal\") or \"\").strip()\n",
                                        "    module, fonction, reglages = (str(fiche.get(c) or \"\").strip() "
                                        "for c in COLONNES_DU_SIGNAL)\n")],
+    # 28-12-2026 : une lecture par une boucle sur les noms, la forme qui échappait à E7
+    "S14_lecture_par_boucle_dans_la_moulinette": [(JOUER, "    f = dict(fiche)\n",
+        "    f = dict(fiche)\n    _m, _f = (f.get(c) for c in (\"module_signal\", \"fonction_signal\"))\n")],
+    # 28-12-2026 (relecture neuve) : la moulinette coupée à 45 % des séances au lieu des 70 % moins la bande
+    "S13_partie_de_reglage_a_45_pour_cent": [(JOUER, "    if derniere is None:\n        return arreter(\"aucune séance des 70",
+        "    derniere = sorted(seances_fiche)[int(0.45 * len(seances_fiche))]\n"
+        "    if derniere is None:\n        return arreter(\"aucune séance des 70")],
+}
+
+
+# CE QUE CHAQUE SABOTAGE VISE (28-12-2026, relecture neuve) : (le cas qui DOIT rougir, un texte que son détail doit porter).
+# Avant, n'importe quel rouge comptait : E7, rouge à cause d'un programme réel, faisait « mordre » tout sabotage. Pour E7, le
+# texte est le fichier et la colonne que le sabotage ajoute aux lectures hors foyer ; il ne doit PAS être déjà au dépôt tel
+# quel (vérifié quand Z0 est joué dans le même appel). « NON » : la propriété nommée juste avant est fausse.
+VISE = {
+    "S1_repli_C5_dans_le_juge": ("E6", "juge : code 1, refusée à la porte 0 NON"),
+    "S2_repli_C5_dans_J8": ("E6", "juge à 8 critères : code 2, motif NON"),
+    "S3_repli_C5_dans_la_moulinette": ("E7", JOUER + " fonction_signal"),
+    "S4_fiche_sans_fonction_acceptee": ("E5", "sans fonction : porte 0 refuse NON"),
+    "S5_lecture_recopiee_dans_la_moulinette": ("E7", JOUER + " fonction_signal"),
+    "S6_lecture_recopiee_dans_J8": ("E7", J8 + " fonction_signal"),
+    "S7_hasard_sans_graine": ("E4", "graine égale, mêmes opérations NON"),
+    "S8_reglages_ignores": ("E3", "signaux_rsi2() missing"),   # appelée sans ses réglages, la fonction lève
+    "S9_jouer_accepte_un_module": ("E6", "jouer refuse un module NON"),
+    "S10_calibrage_sans_le_module_du_golden": ("E1b", ""),
+    "M1_commonpath_retire": ("E5", "lien hors racine : lecture refuse NON"),
+    "M2_main_leve_au_lieu_de_refuser": ("E6", "juge sans cible : module introuvable refusé NON"),
+    "M3_moulinette_joue_C5_a_la_place": ("E3", "la moulinette la joue NON"),
+    "M3bis_J8_joue_C5_a_la_place": ("E3", "le juge à 8 critères la joue NON"),
+    "isolation_retiree": ("E6", "juge sans cible : graine texte EN ÉCHEC NON"),
+    "N1_isolation_du_jugement_retiree": ("E6", "jugement en panne : EN ÉCHEC, la suivante jugée, code 1 NON"),
+    "T1_declaration_non_lue": ("E6", "non déclaré : refusé, jamais exécuté NON"),
+    "T2_syntaxe_non_rattrapee": ("E6", "syntaxe : refusé, pas du Python lisible NON"),
+    "T3_filet_du_chargement_retire": ("E6", "déclaré qui lève au chargement : refusé NON"),
+    "T4_SystemExit_hors_du_filet": ("E6", "déclaré qui sort au chargement : refusé NON"),
+    "T5_SystemExit_hors_de_l_isolation_du_jeu": ("E6", "déclaré qui sort au jeu : EN ÉCHEC NON"),
+    "S11_lecture_recopiee_dans_la_lecture_de_jeu": ("E7", JUGE + " fonction_signal"),
+    "S12_lecture_unique_par_boucle": ("E7", "les trois colonnes lues dans declaration_du_signal NON"),
+    "S14_lecture_par_boucle_dans_la_moulinette": ("E7", JOUER + " module_signal"),
+    "S13_partie_de_reglage_a_45_pour_cent": ("E3", "la moulinette la joue NON"),
 }
 
 
@@ -429,6 +469,22 @@ def cas(copie):
         n_moulinette = (int(next(csv.DictReader(open(res_comb, encoding="utf-8")))["operations"])
                         if c_m == 0 and os.path.exists(res_comb) else None)
         shutil.rmtree(dossier, ignore_errors=True)
+        # LA MOULINETTE NE JOUE QUE LA PARTIE DE RÉGLAGE (les 70 % moins la bande, A-1078 ; attendu refait le 28-12-2026).
+        # Elle DIT ses deux bornes, qui doivent ÊTRE celles que compte à part tests/outils/PARTIE_DE_REGLAGE_A_PART.py (ni
+        # plus longues, ni plus courtes : relecture neuve du 28-12-2026) ; `jouer` est alors rappelé ici sur ces bornes.
+        mp = re.search(re.escape(contrat.LIGNE_DE_LA_PARTIE_JOUEE) + r"(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)", out_m)
+        _ok, _m, bornes_r = B.porte_0(rsi_fiche)
+        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
+        import PARTIE_DE_REGLAGE_A_PART as A_PART
+        ecarts_r = A_PART.ecarts_de_la_partie_jouee(mp.groups() if mp else None, {b["date"] for s in cours.values() for b in s},
+                                                    bornes_r, B.lire_horizon(rsi_fiche["horizon"]))
+        attendu_m = None
+        if not ecarts_r:
+            coupes = {v: [b for b in s if b["date"] <= mp.group(1)] for v, s in cours.items()}
+            attendu_m = len(B.jouer(dict(rsi_fiche), coupes, mnemo, B.signal_de_la_fiche(".", rsi_fiche), pos,
+                                    periode=(bornes_r[0], mp.group(2)), lecture=lec)[0])
+            c5_m = len(B.jouer(dict(obs), coupes, mnemo, B.signal_de_la_fiche(".", obs), pos,
+                               periode=(bornes_r[0], mp.group(2)), lecture=lec)[0])
         # le juge à 8 critères joue sans période ni lecture — DÉFAUT CONNU, antérieur au lot, consigné au BACKLOG (m-b de
         # la relecture du 31-10-2026 ; ⑨ ⑨ de `_juger_une`) : on lui compare `jouer` appelé de la même façon, et non les
         # 128 opérations de la période. Le jour où il sera réparé, ce cas rougira : c'est voulu.
@@ -448,11 +504,12 @@ def cas(copie):
               "le seuil compte": empreinte_ops(ops5) != empreinte_ops(ops),
               "le juge la joue": code == 0 and m is not None and m.group(2) == RSI and m.group(3) == "signaux_rsi2"
                                  and int(m.group(1)) == len(ops),
-              "la moulinette la joue": n_moulinette == len(ops),
+              "la moulinette la joue": attendu_m is not None and n_moulinette == attendu_m and attendu_m != c5_m
+                                       and 0 < attendu_m < len(ops),
               "le juge à 8 critères la joue": n_j8 == attendu_j8 and attendu_j8 != c5_j8}
-        return all(vu.values()), ("%d opérations (%d signaux RSI possibles) · seuil 5 : %d · moulinette %s · juge à 8 "
+        return all(vu.values()), ("%d opérations (%d signaux RSI possibles) · seuil 5 : %d · moulinette %s (attendu %s) · juge à 8 "
                                   "critères %s (attendu %d, C5 aurait %d) · %s") % (
-            len(ops), len(attendus), len(ops5), n_moulinette, n_j8, attendu_j8, c5_j8,
+            len(ops), len(attendus), len(ops5), n_moulinette, attendu_m if not ecarts_r else ecarts_r[0], n_j8, attendu_j8, c5_j8,
             " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items()))
     un("E3 une fiche RSI(2) est jouée par SA fonction et SES réglages", e3)
 
@@ -549,6 +606,10 @@ def cas(copie):
         try:
             with contextlib.redirect_stdout(tampon):
                 code_d = B.main()
+        except (Exception, SystemExit) as e_d:
+            # 28-12-2026 : la chute est un échec de CETTE propriété, dit avec les autres ; avant, elle effaçait tout le
+            # détail d'E6, et le sabotage visé ne se reconnaissait plus
+            code_d = "a levé %s" % type(e_d).__name__
         finally:
             B.juger, sys.argv = vrai_juger, vrai_argv
         out_d = tampon.getvalue()
@@ -628,8 +689,17 @@ def cas(copie):
                     for k in n.keywords:
                         if k.arg in cles:
                             cle = k.arg
+                # UNE BOUCLE SUR LES NOMS ÉCRITS (28-12-2026) : `f.get(c) for c in ("module_signal", …)` échappait à E7 ;
+                # le juge en portait une (JUGER_UNE_FICHE, l. 1760). `reglages_signal` seul est aussi une colonne des
+                # versions : il ne compte pas ici.
+                boucle = n.iter if isinstance(n, (ast.For, ast.comprehension)) else None
+                if isinstance(boucle, (ast.Tuple, ast.List, ast.Set)):
+                    nus = [x.value for x in boucle.elts if isinstance(x, ast.Constant) and x.value in
+                           ("module_signal", "fonction_signal")]
+                    if nus and id(n) not in permis:
+                        lectures.append("%s %s l.%d (boucle)" % (p, nus[0], boucle.lineno))
                 if cle and id(n) not in permis:
-                    lectures.append("%s:%d %s" % (p, n.lineno, cle))
+                    lectures.append("%s %s l.%d" % (p, cle, n.lineno))
                 elif cle:
                     lues_au_foyer.add(cle)
             if appelle_jouer and not appelle_lecture and not foyer:
@@ -639,7 +709,7 @@ def cas(copie):
               "qui joue lit la fiche": not sans_lecture,
               "les trois colonnes lues dans declaration_du_signal": set(B.COLONNES_DU_SIGNAL) <= lues_au_foyer}
         return all(vu.values()), "foyer %s · lectures hors foyer %s · lues dans la lecture unique %s · appellent " \
-            "jouer sans lire %s · %s" % (foyers, lectures[:4], sorted(lues_au_foyer), sans_lecture,
+            "jouer sans lire %s · %s" % (foyers, lectures, sorted(lues_au_foyer), sans_lecture,
                                         " · ".join("%s %s" % (k, "oui" if v else "NON") for k, v in vu.items()))
     un("E7 propriété : les colonnes du signal ne se lisent qu'à un endroit", e7)
     return res
@@ -699,6 +769,7 @@ elif _demandes:
 else:
     _choix = [_args[1]] if len(_args) > 1 else ["Z0"]
 _faute = False
+details_z0 = {}       # ce qui est rouge sans sabotage, quand Z0 est joué
 for sab in _choix:
     if sab != "Z0" and sab not in SABOTAGES:
         print("%s NE S'APPLIQUE PLUS : aucun sabotage de ce nom" % sab)
@@ -712,13 +783,22 @@ for sab in _choix:
         code, out = lancer(r, os.path.abspath(__file__), "--cas", r, delai=1800)
     finally:
         shutil.rmtree(d, ignore_errors=True)
-    echecs = [l.strip()[len("ÉCHEC "):].split(" — ")[0] for l in out.splitlines() if l.strip().startswith("ÉCHEC")]
+    details = dict(l.strip()[len("ÉCHEC "):].split(" — ", 1) for l in out.splitlines() if l.strip().startswith("ÉCHEC"))
+    echecs = list(details)
     if sab == "Z0":
+        details_z0 = details
         bon = code == 0 and not echecs and "FIN DES CAS : %d" % NOMBRE_DE_CAS in out
         print("Z0 dépôt tel quel : %s" % ("tout vert" if bon else "ROUGE (code %d)" % code))
         print("\n".join(l for l in out.splitlines() if l.strip()))
     else:
-        bon = code == 1 and bool(echecs) and "FIN DES CAS : %d" % NOMBRE_DE_CAS in out
+        # LE CAS VISÉ, POUR LA RAISON VISÉE (28-12-2026) : un autre rouge, ou un rouge déjà là sans sabotage, ne prouve rien
+        cas_vise, texte = VISE[sab]
+        vus = [n for n in echecs if n.split(" ")[0] == cas_vise and texte in details[n] and not (texte and texte in
+                                                                                             details_z0.get(n, ""))]
+        bon = code == 1 and bool(vus) and "FIN DES CAS : %d" % NOMBRE_DE_CAS in out
+        if not bon and echecs:
+            out = "visé %s « %s » ; tombés : %s" % (cas_vise, texte, sorted(echecs))
+        echecs = vus
         print("%s %s" % (sab, ("mord : %s" % sorted(echecs)) if bon else
                                "NE MORD PAS (code %d) %s" % (code, out.strip()[-300:].replace("\n", " | "))))
     _faute = _faute or not bon

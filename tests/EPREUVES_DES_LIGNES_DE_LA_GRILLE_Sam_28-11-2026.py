@@ -147,9 +147,16 @@ def cas(racine):
 
     def hasard(net, n=2000, au_dessus=0):
         g = sorted([net - 1000.0 - i for i in range(n - au_dessus)] + [net + 1.0 + i for i in range(au_dessus)])
+        # RECALÉ LE 28-12-2026 (A-1668) : le contrôle ne tire plus rien. Le rendu synthétique porte la MÊME probabilité qu'avant,
+        # (1 + au_dessus) ÷ (1 + n), calculée ici et non lue au programme ; les gains restent, pour les modes affichés
         return {"mode": "meme_type", "n_tirages": n, "gains_des_tirages": g, "signaux_sans_type": [],
-                "operations_sans_type": 0, "operations_sans_achat_tirable": 0, "signaux_absents_du_decoupage": [],
-                "operations_sans_achat_termine": 0}
+                "operations_sans_type": 0, "signaux_absents_du_decoupage": [],
+                "a_meteo_egale": {"p": (1.0 + au_dessus) / (1.0 + n), "operations_comparees": None, "impossible": "",
+                                  "ne_prouve_rien": "", "historique_du_reglage": True, "avertissements": []}}
+
+    def _pour(ops, liste):
+        """Dit à chaque rendu combien d'opérations il compare : celles de la grille. [rend: 1] [sort: non]"""
+        return [dict(h, a_meteo_egale=dict(h["a_meteo_egale"], operations_comparees=len(ops))) for h in liste]
     m = len(seances) // 2
     voisins_ok = {"n_voisins": 26, "n_voisins_gagnants": 26, "ecart_pct": 10.0}
     # cas 1 : voisins et frais doublés restent des CONDITIONS (lot I1FIX3, RETIRES_EN_CAS_2 en cas 2 seulement) : mesurés ici
@@ -168,6 +175,7 @@ def cas(racine):
                  ou_la_version_joue={"quand_jouer": "toujours", "jour_meme": True,
                                      "types_du_jour_meme": {s: "HAUSSE_CALME" for s in seances}})
         a.update(kw)
+        a["hasard"] = _pour(a["ops"], a["hasard"]) if a["ops"] and a["hasard"] else a["hasard"]
         return J.grille_de_validation(table, **a)
 
     def l0():

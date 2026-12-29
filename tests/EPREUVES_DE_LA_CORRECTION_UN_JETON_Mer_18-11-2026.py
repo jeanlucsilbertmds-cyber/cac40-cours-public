@@ -27,7 +27,7 @@ Simulation uniquement : aucun ordre réel n'est jamais passé.
 ⑦ UNITÉ — Euros (textes du journal), dates AAAA-MM-JJ.
 ⑧ POURQUOI — R-731 et R-732 : un jeu d'épreuves se sabote contre sa propre correction, et un cas au moins vient d'une
   vraie ligne. Les chiffres attendus (3 294,00 € ; cumul un jeton d'OBS 995,50 €) sont des TÉMOINS relevés le
-  18-11-2026, non des valeurs que le code lit : E3 recalcule aussi le cumul par la relation « brut − retirée +
+  18-11-2026, non des valeurs que le code lit, prolongés par les ventes d'après (`_attendu`) : E3 recalcule aussi le cumul par la relation « brut − retirée +
   ajoutée ».
 ⑨ CE QUI CLOCHE — Les sabotages agissent en mémoire, dans ce processus : un sabotage qui ne passerait que par un
   sous-processus ne serait pas vu. E4 lance donc la mesure EN MÉMOIRE (son `main`), pas en sous-processus.
@@ -50,6 +50,7 @@ import os
 import shutil
 import sys
 import tempfile
+from decimal import Decimal
 
 RACINE = os.path.realpath(next((a for a in sys.argv[1:] if not a.startswith("--")), "."))
 sys.path.insert(0, os.path.join(RACINE, "programmes"))
@@ -82,6 +83,29 @@ def _journal():
     """
     with open(JOURNAL, encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
+
+
+# LE TÉMOIN DU 18-11-2026 : {comptabilité : (opérations, cumul en euros)} d'OBS, relevé ce jour-là, corrections comprises.
+JOUR_DU_TEMOIN = "2026-11-18"
+TEMOIN = {C.UN_JETON: (4, "995.50"), C.JETONS_ILLIMITES: (7, "11677.50")}
+
+
+def _attendu(compta):
+    """Rend (nombre, cumul) attendus d'OBS aujourd'hui : le témoin du 18-11-2026, plus les ventes d'après ce jour.
+
+    ① RÔLE — Un attendu qui suit le journal vivant sans rien demander au programme jugé (28-12-2026 : la vente de
+    TOTALENERGIES du 02-12-2026 rendait le total figé faux). ② CONTEXTE D'APPEL — E3, E4. ③ ENTRÉE — `compta`.
+    ④ CONDITIONS D'ENTRÉE — Le journal existe ; aucune correction décidée ne porte sur une vente d'après le témoin.
+    ⑤ SORTIE — DEUX valeurs : le nombre, le cumul en texte à deux décimales. [rend: 2] ⑥ TRAITEMENT — Addition exacte
+    (Decimal) des `pnl_net_eur` des lignes d'OBS vendues après JOUR_DU_TEMOIN. ⑦ UNITÉ — Euros. ⑧ POURQUOI — Recopier le
+    nouveau total du programme ferait suivre au témoin ce qu'il doit juger. ⑨ CE QUI CLOCHE — Une ligne d'avant le témoin
+    ajoutée ou changée après coup rougit : c'est voulu. ⑩ EFFET — Lit le journal. ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    suite = [l for l in _journal() if l["strategie"] == OBS and l["comptabilite"] == compta
+             and l["date_sortie"] > JOUR_DU_TEMOIN]
+    n, cumul = TEMOIN[compta]
+    return n + len(suite), "%.2f" % (Decimal(cumul) + sum(Decimal(l["pnl_net_eur"]) for l in suite))
 
 
 def _cumul(ops, carte_id, compta):
@@ -172,7 +196,7 @@ def e2_le_fichier_depose_est_le_calcul():
 
 
 def e3_la_mesure_compte_le_remplacement():
-    """E3 — après correction : OBS un jeton = brut − retirée + ajoutée (témoin 995,50 €) ; jetons illimités et QA intacts.
+    """E3 — après correction : OBS un jeton = brut − retirée + ajoutée = `_attendu` ; jetons illimités et QA intacts.
 
     ① RÔLE — La propriété comptable. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : les écarts. [rend: 1] ⑥ TRAITEMENT — `appliquer_les_corrections_un_jeton` sur le vrai
@@ -189,8 +213,9 @@ def e3_la_mesure_compte_le_remplacement():
     nb, cb = _cumul(brut, OBS, C.UN_JETON)
     nc, cc = _cumul(corr, OBS, C.UN_JETON)
     attendu = round(cb - float(ret[0]["pnl_net_eur"]) + float(aj[0]["pnl_net_eur"]), 2) if ret and aj else None
-    if (nc, cc) != (nb, attendu) or cc != 995.50:
-        ec.append("OBS un jeton : %d · %.2f ; attendu %d · %r (témoin 995.50)" % (nc, cc, nb, attendu))
+    temoin = _attendu(C.UN_JETON)
+    if (nc, cc) != (nb, attendu) or (nc, "%.2f" % cc) != temoin:
+        ec.append("OBS un jeton : %d · %.2f ; attendu %d · %r (témoin et ventes d'après : %r)" % (nc, cc, nb, attendu, temoin))
     for sid, compta in ((OBS, C.JETONS_ILLIMITES), ("C5E10-QA-V1", C.UN_JETON), ("C5E10-QA-V1", C.JETONS_ILLIMITES)):
         if _cumul(brut, sid, compta) != _cumul(corr, sid, compta):
             ec.append("%s %s a changé" % (sid, compta))
@@ -201,7 +226,7 @@ def e3_la_mesure_compte_le_remplacement():
 
 
 def e4_la_mesure_du_soir_l_ecrit():
-    """E4 — le `main` de la mesure, en mémoire, écrit « OBS · un jeton : 4 operation(s) · cumul 995.50 » et la correction.
+    """E4 — le `main` de la mesure, en mémoire, écrit « OBS · un jeton : <n> operation(s) · cumul <total> » et la correction.
 
     ① RÔLE — Le chemin du soir, pas une fonction isolée. ② CONTEXTE D'APPEL — `epreuves`. ③ ENTRÉE — —
     ④ CONDITIONS D'ENTRÉE — —
@@ -224,9 +249,9 @@ def e4_la_mesure_du_soir_l_ecrit():
     ec = []
     if rc != 0:
         ec.append("la mesure rend %d : %s" % (rc, t[-300:]))
-    if "%s · un jeton : 4 operation(s) · cumul 995.50 EUR" % OBS not in t:
+    if "%s · un jeton : %d operation(s) · cumul %s EUR" % ((OBS,) + _attendu(C.UN_JETON)) not in t:
         ec.append("ligne OBS un jeton absente ou fausse")
-    if "%s · jetons illimites : 7 operation(s) · cumul 11677.50 EUR" % OBS not in t:
+    if "%s · jetons illimites : %d operation(s) · cumul %s EUR" % ((OBS,) + _attendu(C.JETONS_ILLIMITES)) not in t:
         ec.append("ligne OBS jetons illimités absente ou changée")
     if "CORRECTION A-801 (un jeton)" not in t:
         ec.append("la correction n'est pas dite")

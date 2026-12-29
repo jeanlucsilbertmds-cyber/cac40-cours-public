@@ -86,7 +86,7 @@ def ecart_avec_le_public(prive, public, fabricant):
     ⑪ TERMINAISON — Rend la main ; le fabricant est borné à 3 600 s.
       [sort: non]
     """
-    base = tempfile.mkdtemp(prefix="livrer_republier_")
+    base = tempfile.mkdtemp(prefix="livrer_republier_", dir=L.DOSSIER_DES_COPIES)
     try:
         copie = os.path.join(base, "public")
         shutil.copytree(public, copie, symlinks=True)

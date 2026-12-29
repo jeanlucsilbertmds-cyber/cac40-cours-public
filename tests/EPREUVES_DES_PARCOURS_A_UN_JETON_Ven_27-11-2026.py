@@ -13,7 +13,9 @@ opération depuis les jetons illimités (E2, vraie ligne) ; la couture ne fait j
 creux est la mécanique de l'alarme, et égale au centime celle de `mesurer_les_indicateurs` quand il n'y a qu'un
 parcours possible (E4, golden : 21 500 €) ; le gain au pire est le rang 5 % des parcours (E5) ; une règle qui prend
 les plus mauvais est dénoncée, une règle qui prend les meilleurs ne l'est pas (E6) ; les NON TERMINÉES sont à part
-(E7) ; les refus lèvent (E8) ; le hasard est reproductible (E9) ; R-207bis et le creux ne sont pas recopiés (E10).
+(E7) ; les refus lèvent (E8) ; le hasard est reproductible (E9) ; R-207bis et le creux ne sont pas recopiés (E10) ; la fourchette selon
+le jour de départ (A-1669) rend les cas calculés à la main et ceux d'une vraie stratégie, et prend, départ par départ, ce que prend
+`prendre_en_un_jeton` (E11).
 `--saboter` casse le code de chaque façon de la table SABOTAGES ; chacune doit faire rougir au moins un cas (R-731).
 
 USAGE : python3 -B tests/EPREUVES_DES_PARCOURS_A_UN_JETON_Ven_27-11-2026.py <racine> [--saboter | --mesurer | <sabotage>…]
@@ -51,6 +53,10 @@ import sys
 import tempfile
 
 MP = "MODULE_PARCOURS_A_UN_JETON.py"
+# E11 : les 1 763 vraies opérations de CONNORS-RSI-CUMULE-LIVRE, sorties du vrai jeu le 26-12-2026 (années de réglage, avant le
+# 15-10-2018), et le calendrier d'un autre témoin, qui s'arrête quatre séances plus tôt.
+VRAIES_OPERATIONS = os.path.join("tests", "temoins", "FOURCHETTE_VRAIES_OPERATIONS_CONNORS-RSI-CUMULE-LIVRE.csv")
+VRAIES_SEANCES = os.path.join("tests", "temoins", "FICHE_VRAIES_SEANCES_FORCE-REL-252-E01-0862.csv")
 TEMOIN = os.path.join("temoins", "TEMOIN_cac40_ohlcv_JEU_DU_GOLDEN_01-08-2026.csv")
 GRAINE = 20261127
 
@@ -85,7 +91,32 @@ SABOTAGES = {
                              'enveloppes = sorted(enveloppes, key=lambda e: (e["cci"], str(e["valeur"])))')],
     "S12_hasard_global": [(MP, "    hasard = random.Random(graine)\n    rendu = []",
                            "    hasard = random\n    rendu = []")],
+    # LA FOURCHETTE (A-1669, 27-12-2026)
+    "S14_depart_avant_le_premier_signal": [(MP, "if d >= dates[0] and (jour(d)", "if (jour(d)")],
+    "S15_fenetre_trop_longue": [(MP, "if d >= dates[0] and (jour(d) + duree).isoformat() <= fin]", "if d >= dates[0]]")],
+    "S16_rangs_inverses": [(MP, '"mauvais_eur": rang(gains, 1.0 - MLI.UNE_FOIS_SUR_VINGT)', '"mauvais_eur": rang(gains, MLI.UNE_FOIS_SUR_VINGT)'),
+                           (MP, '"bon_eur": rang(gains, MLI.UNE_FOIS_SUR_VINGT)', '"bon_eur": rang(gains, 1.0 - MLI.UNE_FOIS_SUR_VINGT)')],
+    "S17_mauvaise_entreprise_choisie": [(MP, 'departager(par_jour[j])[0]["_op"]', 'departager(par_jour[j])[-1]["_op"]')],
+    "S18_division_par_la_duree_oubliee": [(MP, 'for o in pris) / duree_ans for _d', "for o in pris) for _d")],
+    "S19_un_depart_saute": [(MP, "    for d in departs:\n", "    for d in departs[1:]:\n")],
+    "S20_signal_du_jour_du_depart_oublie": [(MP, "i, stop, pris = bisect.bisect_left(dates, d),", "i, stop, pris = bisect.bisect_right(dates, d),")],
+    "S21_signal_apres_la_duree_compte": [(MP, "bisect.bisect_left(dates, (jour(d)", "bisect.bisect_right(dates, (jour(d)")],
+    "S22_periode_trop_courte_non_dite": [(MP, "    chemins = []\n    for d in departs:", "    chemins = []\n    for d in departs or dates[:1]:")],
+    "S23_periodes_separees_gonflees": [(MP, "(jour(max(seances)) - jour(chemins[0][0])).days // round(365.25 * duree_ans)", "len(gains)")],
+    "S24_jeton_libere_trop_tot": [(MP, '[bisect.bisect_left(dates, o["date_sortie"]) for o in premieres]', "[i + 1 for i in range(len(premieres))]")],
+    "S25_jeton_libere_trop_tard": [(MP, '[bisect.bisect_left(dates, o["date_sortie"]) for', '[bisect.bisect_right(dates, o["date_sortie"]) for')],
+    "S26_gain_nul_compte_comme_une_perte": [(MP, "sum(g < 0 for g in gains)", "sum(g <= 0 for g in gains)")],
+    "S28_gain_infini_accepte": [(MP, 'not math.isfinite(float(o["net"]))', 'math.isnan(float(o["net"]))')],
+    "S27_donnee_absente_ignoree": [(MP, '            raise ValueError("fourchette : gain ou date', '            continue\n            raise ValueError("fourchette : gain ou date')],
 }
+
+
+def groupe(sabotage):
+    """Rend les cas à jouer pour un sabotage : « tout », « E11 » seul, ou « avant E11 ».
+    ① RÔLE — que la fourchette n'allonge pas la nuit : 22 passages complets coûtaient 40 s de plus. ② `lancer`. ③ un nom ou
+    None (Z0). ④ — ⑤ UNE valeur : un mot. [rend: 1] ⑥ les sabotages S14 à S28 visent la fourchette. ⑦ — ⑧ Z0 joue tout.
+    ⑨ un sabotage S14 à S28 qui casserait aussi E1 à E10 ne le montre pas. ⑩ — ⑪ rend. [sort: non]"""
+    return "tout" if sabotage is None else "E11" if "S14" <= sabotage[:3] <= "S28" else "avant E11"
 
 
 def lancer(racine, sabotage):
@@ -108,7 +139,7 @@ def lancer(racine, sabotage):
                 return 2, "CIBLE INTROUVABLE (%d fois) dans %s : %r" % (s.count(avant), fichier, avant[:70])
             open(p, "w", encoding="utf-8").write(s.replace(avant, apres))
         try:
-            r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--cas", prog, racine],
+            r = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), "--cas", prog, racine, groupe(sabotage)],
                                capture_output=True, text=True, timeout=900)
             return r.returncode, r.stdout + r.stderr
         except subprocess.TimeoutExpired:
@@ -164,10 +195,10 @@ def golden(prog, racine):
             signaux), seances, rendu["periode"])
 
 
-def cas(prog, racine):
-    """Joue les cas E1 à E10 sur les programmes du dossier `prog` et rend le nombre de rouges.
+def cas(prog, racine, lesquels="tout"):
+    """Joue les cas E1 à E11 sur les programmes du dossier `prog` et rend le nombre de rouges.
     ① RÔLE — Les épreuves elles-mêmes. ② CONTEXTE D'APPEL — `main`, en « --cas ». ③ ENTRÉE — `prog` : le dossier
-    des programmes (copie) ; `racine` : les données. ④ CONDITIONS D'ENTRÉE — voir l'en-tête. ⑤ SORTIE — UNE valeur :
+    des programmes (copie) ; `racine` : les données ; `lesquels` : rendu par `groupe`. ④ CONDITIONS D'ENTRÉE — voir l'en-tête. ⑤ SORTIE — UNE valeur :
     le nombre de cas rouges (une exception compte comme un rouge). [rend: 1] ⑥ TRAITEMENT — voir chaque cas.
     ⑦ UNITÉ — voir l'en-tête. ⑧ POURQUOI — une épreuve par propriété. ⑨ CE QUI CLOCHE — voir l'en-tête.
     ⑩ EFFET — affiche. ⑪ TERMINAISON — rend la main. [sort: non]"""
@@ -196,7 +227,9 @@ def cas(prog, racine):
 
     def essai(nom, f):
         """Joue un groupe de cas ; une exception est un rouge. ① RÔLE — isoler les groupes. ② `cas`. ③ nom, fonction.
-        ④ — ⑤ aucune. [rend: 0] ⑥ appeler. ⑦ — ⑧ R-734. ⑨ — ⑩ affiche. ⑪ rend. [sort: non]"""
+        ④ — ⑤ aucune. [rend: 0] ⑥ appeler, si `lesquels` le veut. ⑦ — ⑧ R-734. ⑨ — ⑩ affiche. ⑪ rend. [sort: non]"""
+        if lesquels != "tout" and (nom == "E11") != (lesquels == "E11"):
+            return
         try:
             f()
         except Exception as e:  # noqa: BLE001 — toute chute d'un groupe est un rouge, nommé
@@ -429,6 +462,63 @@ def cas(prog, racine):
         ok("E10b aucun tri par le CCI dans le module (R-207bis vit dans TENIR_LES_POSITIONS)", not tri_cci, tri_cci)
     essai("E10", e10)
 
+    # E11 — LA FOURCHETTE SELON LE JOUR DE DÉPART (A-1669). a) À LA MAIN : trois ans de jours, 1 096, on joue 2 ans, 730 jours. Le
+    # premier signal est au jour 100, le dernier départ possible au jour 365 : 266 départs. D (+200, jour 500) est dans tous ; B
+    # (+4 000, jour 130) dans les 31 premiers, soit 12 % ; C (−6 000, jour 1010) dans les 85 derniers, soit 32 %. Par an : bon
+    # (4 000 + 200) ÷ 2 = 2 100 ; normal 200 ÷ 2 = 100 ; mauvais (−6 000 + 200) ÷ 2 = −2 900 ; perte 85 fois sur 266.
+    def e11():
+        import csv
+        import random
+        cal = jours(1096)
+        o = lambda v, i, net, garde=1, cci=-100: op(v, cal[i], cal[i + garde], net, cci)
+        f = lambda ops, seances=cal, duree=2: P.fourchette_selon_le_depart(ops, seances, duree, racine)
+        r = f([o("C", 1010, -6000.0), o("A", 100, 0.0), o("B", 130, 4000.0), o("D", 500, 200.0)])
+        ok("E11a à la main : −2 900, +100, +2 100 € par an, 85 départs perdants sur 266, une seule période séparée",
+           r == {"mauvais_eur": -2900.0, "normal_eur": 100.0, "bon_eur": 2100.0, "departs_perdants_pct": 100.0 * 85 / 266,
+                 "periodes_separees": 1, "departs_essayes": 266, "duree_ans": 2}, r)
+        # b) UN SEUL DÉPART. Jour 0 : P (+1 000), plus survendue que Q (−1 000), est gardée jusqu'au jour 5 ; V, jour 4, est ignorée ; U
+        # (+8), jour 5, est prise le jour de la vente de P. Jour 10, CCI égaux : F (+50) avant G. T (+400), la veille de la fin, compte ;
+        # R, le jour où les 2 ans finissent, ne compte pas. (1 000 + 8 + 50 + 400) ÷ 2 = 729.
+        un = [o("Q", 0, -1000.0, 1, -100), o("P", 0, 1000.0, 5, -200), o("V", 4, 1e5), o("U", 5, 8.0), o("G", 10, -50.0), o("F", 10, 50.0),
+              o("T", 729, 400.0), o("R", 730, 1e6)]
+        r = f(un, cal[:731])
+        ok("E11b à la main, un seul départ : la plus survendue, le jeton rendu le jour de la vente, les bords de la durée",
+           (r["departs_essayes"], r["mauvais_eur"], r["normal_eur"], r["bon_eur"]) == (1, 729.0, 729.0, 729.0), r)
+        ok("E11c un jour de moins : période trop courte → None ; aucune opération → None ; un gain nul n'est pas une perte",
+           f([o("A", 0, 1.0)], cal[:730]) is None and f([]) is None and f([o("A", 0, 0.0)])["departs_perdants_pct"] == 0.0)
+        casses = {"durée nulle": lambda: f([o("A", 0, 1.0)], cal, 0), "sans gain": lambda: f([o("A", 0, 1.0), o("B", 9, None)]),
+                  "gain illisible": lambda: f([o("A", 0, 1.0), o("B", 9, float("nan"))]), "gain infini": lambda: f([o("A", 0, 1.0), o("B", 9, float("inf"))]), "sans vente": lambda: f([o("A", 0, 1.0), dict(o("B", 9, 1.0), date_sortie=None)]),
+                  "vendue le jour du signal": lambda: f([o("A", 0, 1.0), o("B", 9, 1.0, 0)]), "après la fin": lambda: f([o("A", 0, 1.0), o("B", 800, 1.0)], cal[:750])}
+        leves = {n: leve(g) for n, g in casses.items()}
+        ok("E11d une donnée absente ou impossible arrête tout, un CCI absent aussi", set(leves.values()) == {"ValueError"} and
+           leve(f, [o("A", 0, 1.0), o("B", 9, 1.0, 1, None)]) == "DepartageImpossible", leves)
+        # e) R-708 : chaque départ prend, opération par opération, ce que prend `prendre_en_un_jeton` ; f) VRAIES LIGNES (R-732) : les
+        # chiffres relevés le 27-12-2026 par un script hors circuit (exact.txt, euros sans leurs centimes).
+        with open(os.path.join(racine, VRAIES_OPERATIONS), encoding="utf-8", newline="") as fh:
+            vraies = [dict(l, net=float(l["net"]), cci=float(l["cci"])) for l in csv.DictReader(fh)]
+        with open(os.path.join(racine, VRAIES_SEANCES), encoding="utf-8", newline="") as fh:
+            seances = [l["date"] for l in csv.DictReader(fh)] + ["2018-09-10", "2018-09-11", "2018-09-12", "2018-09-13"]
+        hasard = random.Random(GRAINE)      # fabrique des opérations, ne tire aucun départ : souvent plusieurs le même jour, CCI égaux
+        serrees = [o("V%02d" % hasard.randrange(40), hasard.randrange(1060), float(hasard.randrange(-900, 900)), hasard.randrange(1, 30),
+                     hasard.choice((-100, -100, -50))) for _ in range(1500)]
+        ecarts, vus, un_sur = [], 0, 1 if lesquels == "tout" else 20      # tous les départs sur le code intact ; 1 sur 20 par sabotage
+        for ops, sea, duree in ((vraies, seances, 1), (vraies, seances, 5), (serrees, cal, 1), (serrees, cal, 2)):
+            jour, saut = __import__("datetime").date.fromisoformat, __import__("datetime").timedelta(days=round(365.25 * duree))
+            for depart, pris in P.chemins_selon_le_depart(ops, sea, duree, racine)[::un_sur]:
+                fin = (jour(depart) + saut).isoformat()
+                voulu = P.prendre_en_un_jeton([x for x in ops if depart <= x["date_signal"] < fin], depart, P.ORDRE_R207BIS, racine)["pris"]
+                vus += 1
+                if [id(x) for x in voulu] != [id(x) for x in pris]:
+                    ecarts.append(depart)
+        doubles = lambda ops: len(ops) - len({x["date_signal"] for x in ops})
+        ok("E11e chaque départ prend exactement ce que prend la règle du circuit", not ecarts and vus > 8000 / un_sur and doubles(vraies) > 500 and doubles(serrees) > 500,
+           "%d départs comparés, %d écarts" % (vus, len(ecarts)))
+        lus = [f(vraies, seances, a) for a in P.DUREES_DE_LA_FOURCHETTE]
+        lus = [(r["departs_essayes"],) + tuple(int(r[c]) for c in ("mauvais_eur", "normal_eur", "bon_eur")) + (round(r["departs_perdants_pct"]), r["periodes_separees"]) for r in lus]
+        ok("E11f CONNORS-RSI-CUMULE-LIVRE, sur 1 an puis 5 ans", len(vraies) == 1763 and
+           lus == [(4318, -22938, 5601, 24192, 29, 17), (3295, -3253, 4541, 11861, 25, 3)], lus)
+    essai("E11", e11)
+
     print("== %d rouge(s)" % len(rouges))
     return len(rouges)
 
@@ -468,7 +558,7 @@ def main():
     ⑪ TERMINAISON — sort par sys.exit. [sort: oui — code de sortie]"""
     a = sys.argv[1:]
     if a[:1] == ["--cas"]:
-        sys.exit(1 if cas(a[1], a[2]) else 0)
+        sys.exit(1 if cas(*a[1:4]) else 0)
     if not a:
         print("usage : <racine> [--saboter | <sabotage>…]")
         sys.exit(2)
@@ -476,7 +566,7 @@ def main():
     if a[1:2] == ["--mesurer"]:
         mesurer(racine)
         sys.exit(0)
-    for f in (os.path.join("programmes", MP), TEMOIN):
+    for f in (os.path.join("programmes", MP), TEMOIN, VRAIES_OPERATIONS, VRAIES_SEANCES):
         if not os.path.isfile(os.path.join(racine, f)):
             print("DONNÉE MANQUANTE : %s" % f)
             sys.exit(2)

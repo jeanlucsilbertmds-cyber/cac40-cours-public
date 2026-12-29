@@ -62,6 +62,7 @@ import sys
 import tempfile
 
 ICI = os.path.abspath(__file__)
+RACINE_REELLE = os.path.dirname(os.path.dirname(ICI))      # le dépôt de ce fichier : une copie sabotée ne porte que le code
 DECL = "DECLARER_UNE_STRATEGIE.py"
 
 
@@ -227,15 +228,53 @@ def e4(racine):
 
 def e5(racine):
     """E5 (réel) : la déclaration D1 d'IND-001-RETEST (trois programmes) est refusée à la lecture. [rend: 2]
-    [sort: non]"""
+    [sort: non]
+    ⑥ TRAITEMENT — réécrit le 28-12-2026. Le lecteur ne lit que la DERNIÈRE ligne écrite d'une fiche ; D1 a été remplacée
+    six fois depuis, et l'épreuve lisait donc une autre déclaration. D1, prise mot pour mot au vrai fichier (qui ne fait
+    que grandir), est remise SEULE dans un petit dépôt fabriqué, à sa date : elle doit être refusée pour l'empreinte du
+    juge. CONTRE-ÉPREUVE : la même ligne portant l'empreinte recalculée n'a plus ce défaut — le refus vient bien de
+    l'empreinte, et d'elle seule."""
+    import csv
     D = charger_D(racine)
-    r = D.lire_la_declaration(racine, "IND-001-RETEST", "2026-12-02T20:00:00+01:00")
-    decl = r.get("declaration") or {}
-    raisons = " ".join(r.get("raisons") or [])
+    import CONTRATS_DES_FICHIERS as C  # noqa: E402
+    with open(os.path.join(racine, C.DECLARATIONS_DATEES), encoding="utf-8", newline="") as f:
+        d1 = [l for l in csv.DictReader(f) if l["fiche_id"] == "IND-001-RETEST"
+              and l["date_declaration"] == "2026-12-02T19:45+01:00"]
+    if len(d1) != 1:
+        return False, "D1 présente %d fois dans %s (attendu 1)" % (len(d1), C.DECLARATIONS_DATEES)
+
+    def lire(ligne):
+        """Remet `ligne` seule dans un petit dépôt et la fait lire par le vrai lecteur. [rend: 1] [sort: non]"""
+        d = copie_du_code(racine)
+        try:
+            os.makedirs(os.path.join(d, "donnees"), exist_ok=True)
+            shutil.copy(os.path.join(racine, C.REGISTRE_DES_STRATEGIES), os.path.join(d, C.REGISTRE_DES_STRATEGIES))
+            shutil.copy(os.path.join(racine, "donnees", "REGLAGES_DU_REGISTRE_DES_ESSAIS.csv"), os.path.join(d, "donnees"))
+            with open(os.path.join(d, C.DECLARATIONS_DATEES), "w", encoding="utf-8", newline="") as f:
+                w = csv.DictWriter(f, fieldnames=list(ligne))
+                w.writeheader()
+                w.writerow(ligne)
+            quand = "2026-12-02T19:50:00+01:00"
+            env = dict(os.environ, GIT_AUTHOR_NAME="e5", GIT_AUTHOR_EMAIL="e5@exemple.invalid", GIT_COMMITTER_NAME="e5",
+                       GIT_COMMITTER_EMAIL="e5@exemple.invalid", GIT_AUTHOR_DATE=quand, GIT_COMMITTER_DATE=quand)
+            for a in (["init", "-q", "-b", "main"], ["add", "-A"], ["commit", "-q", "-m", "D1"],
+                      ["update-ref", "refs/remotes/" + C.BRANCHE_PRINCIPALE, "HEAD"]):
+                subprocess.run(["git", "-C", d] + a, check=True, capture_output=True, env=env)
+            return D.lire_la_declaration(d, "IND-001-RETEST", "2026-12-02T20:00:00+01:00")
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+    r = lire(d1[0])
+    decl, raisons = r.get("declaration") or {}, " ".join(r.get("raisons") or [])
+    juge = (r.get("empreintes_calculees") or {}).get("empreinte_code_juge")
+    r2 = lire(dict(d1[0], empreinte_code_juge=juge or ""))
     vert = (decl.get("date_declaration") == "2026-12-02T19:45+01:00" and r["etat"] == "NON_JUGEABLE"
             and "empreinte_code_juge" in (r["champs_en_defaut"] or [])
-            and "le code a changé depuis la déclaration" in raisons)
-    return vert, "%s %s %s" % (r["etat"], r["champs_en_defaut"], raisons[:400])
+            and "le code a changé depuis la déclaration" in raisons
+            and bool(juge) and r2.get("champs_en_defaut") is not None
+            and "empreinte_code_juge" not in r2["champs_en_defaut"])
+    return vert, "%s %s %s · avec l'empreinte du jour : %s" % (r["etat"], r["champs_en_defaut"], raisons[:400],
+                                                              r2.get("champs_en_defaut"))
+
 
 def inserer(d, rel, ancre, ligne):
     """Insère `ligne` juste après la ligne `ancre` (exacte, unique) d'un fichier de la copie. [rend: 0] [sort: non]
@@ -399,7 +438,7 @@ def e8(racine):
         sys.path.insert(0, os.path.join(racine, "programmes"))
         import JUGER_UNE_FICHE as P  # noqa: E402
         open(os.path.join(d, "programmes", "ESPION_PORTE.py"), "w", encoding="utf-8").write("X = 1\n")
-        inscrits = []
+        inscrits, ecrits = [], []
 
         def avant(racine_, fiche_id, cas, maintenant, etat):
             etat.update(fiche={"module_signal": "programmes/SIG_E.py"}, decl={"annees_d_examen": "", "bareme": ""},
@@ -416,6 +455,10 @@ def e8(racine):
         P.JS.empreinte_des_reglages = lambda *a: ("e8",)
         P.JS.lire_module_du_jour = lambda *a: None
         P.TR.preenregistrer = lambda *a, **k: "regard_e8"
+        # LE VERDICT ÉCRIT (depuis le 05-12-2026, commit 44f13ea73, A-1341, au BACKLOG), doublé comme les autres gestes (28-12-2026) : la vraie écriture lit le registre et
+        # refuse ce cas vide ; elle est éprouvée par V17 de l'épreuve J. Ce qui est REMIS à l'écriture est gardé et
+        # exigé ici : un verdict refait après la contre-vérification, jamais celui d'avant.
+        P._inscrire_le_verdict = lambda racine_, etat, rendu: ecrits.append((rendu["verdict"], rendu["motif"])) or rendu
         P.TR.inscrire_le_resultat = lambda racine_, nom, **k: inscrits.append(k)
         verdicts = {}
         for espion in (True, False):
@@ -426,8 +469,12 @@ def e8(racine):
         res["E8b_porte"] = verdicts
         ok_b = (verdicts[True][0] == P.MOT_NON_JUGEABLE and verdicts[True][1] == "empreinte_code_juge"
                 and "programmes/ESPION_PORTE.py" in verdicts[True][2] and verdicts[True][3] == P.MOT_NON_JUGEABLE
-                and verdicts[False][1] != "empreinte_code_juge" and not verdicts[False][2])
+                and verdicts[False][1] != "empreinte_code_juge" and not verdicts[False][2]
+                and ecrits == [verdicts[True][:2], verdicts[False][:2]])
         # E8c LA PORTE D'UN ENVOI (`juger_un_envoi`), mêmes doublures : chaque version est contre-vérifiée
+        # la porte d'un envoi lit aussi le registre des stratégies : le vrai, copié (les versions fictives n'y sont pas)
+        os.makedirs(os.path.join(d, "donnees"), exist_ok=True)
+        shutil.copy(os.path.join(RACINE_REELLE, P.C.REGISTRE_DES_STRATEGIES), os.path.join(d, P.C.REGISTRE_DES_STRATEGIES))
         P._refus_de_l_envoi = lambda racine_, marque, canons, etats: ("", {v: ["serie_e8"] for v in canons})
         P.C.identite_de_la_fiche = lambda racine_, v: (v, "")
         P._mesureurs = lambda: ({}, {})
@@ -438,7 +485,8 @@ def e8(racine):
             envois[espion] = sorted((v, x["verdict"], x["motif"]) for v, x in r.items())
         res["E8c_envoi"] = envois
         ok_b = ok_b and all(x[1:] == (P.MOT_NON_JUGEABLE, "empreinte_code_juge") for x in envois[True]) \
-            and all(x[2] != "empreinte_code_juge" for x in envois[False]) and len(envois[True]) == 2
+            and all(x[2] != "empreinte_code_juge" for x in envois[False]) and len(envois[True]) == 2 \
+            and sorted(ecrits[2:4]) == sorted(x[1:] for x in envois[True])
     finally:
         shutil.rmtree(d, ignore_errors=True)
     return ok_a and ok_b, res
