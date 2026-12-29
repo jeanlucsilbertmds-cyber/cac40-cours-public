@@ -435,7 +435,8 @@ def n11_vraie_ligne(b):
 def n12_vrai_code(b):
     """N12 — sur les vrais programmes : l'empreinte porte les divisions des sociétés sorties (A-1624), le référentiel et
     les chiffres de référence cherchés par leur début, le sceau du découpage figé ; pas l'installeur ; un registre qui
-    grandit chaque soir y est par la valeur lue, ou pas du tout. Du contrat, seules comptent les parties lues : une
+    grandit chaque soir y est par la valeur lue, ou pas du tout ; les avis des banques, pour la seule
+    fiche qui les demande. Du contrat, seules comptent les parties lues : une
     constante étrangère n'y change rien (écrite avec une variable de boucle au nom d'un attribut très employé, « append »,
     et un bloc de ligne de commande), une constante lue si. [rend: 2] ①–⑪ : cas ; lit la source ; rend la main.
     [sort: non]"""
@@ -453,6 +454,16 @@ def n12_vrai_code(b):
               "donnees/signaux_du_jour.json"} | lues
     ok = not manquants and codes <= par["code"] and par["lecture"] == lues and not bannis & (par["code"] | par["donnees"]) \
         and any("MODULE_STATISTIQUES" in f for f in par["code"])
+    # LES AVIS DES BANQUES (superviseur R-759 du 24-12-2026, M1) : comptés pour la seule fiche qui les demande
+    avis = lambda lignes: {f for _n, f, _e in lignes if "AVIS_DES_BANQUES" in f}
+    vraie = b.K.V.fiche_du_registre
+    b.K.V.fiche_du_registre = lambda *a, **k: dict(
+        vraie(*a, **k), donnees_demandees="cours + cours de toutes les valeurs + avis des banques")
+    try:
+        demande = avis(b.K.empreintes_du_calcul(b.source, "programmes/MODULE_SIGNAL_AVIS_RELEVE.py", "FORCE-REL-252"))
+    finally:
+        b.K.V.fiche_du_registre = vraie
+    ok = ok and not avis(d) and demande == {"programmes/LIRE_LES_AVIS_DES_BANQUES.py", "donnees/AVIS_DES_BANQUES.csv"}
     autres = [ast.parse(open(os.path.join(b.source, f), encoding="utf-8").read()) for f in par["code"] if CONTRAT not in f]
     texte = open(os.path.join(b.source, "programmes", CONTRAT), encoding="utf-8").read()
     lue = 'FICHIER_DES_DIVISIONS_DES_SORTIES = "'
@@ -460,8 +471,8 @@ def n12_vrai_code(b):
         texte, texte + '\nCHOSE = [append for append in (1,)]\nif __name__ == "__main__":\n    append = 2\n',
         texte.replace(lue, lue + "x"))]
     ok = ok and texte.count(lue) == 1 and empreintes[0] == empreintes[1] != empreintes[2]
-    return ok, "%d fichiers ; manquants %s ; lectures %d ; de trop %s" % (
-        len(d), manquants, len(par["lecture"]), sorted(bannis & (par["code"] | par["donnees"])))
+    return ok, "%d fichiers ; avis des banques : %d pour cette fiche, %d pour une qui les demande ; manquants %s ; lectures %d ; de trop %s" % (
+        len(d), len(avis(d)), len(demande), manquants, len(par["lecture"]), sorted(bannis & (par["code"] | par["donnees"])))
 
 
 def n13_noms(b):
@@ -1018,7 +1029,11 @@ SABOTAGES = [
      "", n12_vrai_code),
     ("S12c", "le bloc de la ligne de commande compte comme des noms du contrat", CARNET,
      '    if isinstance(instruction, ast.If) and any(', "    if False and any(", n12_vrai_code),
-    ("S12b", "l'enchaîneur est suivi", CARNET, "                    - NON_SUIVIS)", "                    - set())", n12_vrai_code),
+    ("S12e", "les avis des banques comptent pour toutes les fiches", CARNET, "if fiche is None or J.demande_les_avis(fiche) else",
+     "if True else", n12_vrai_code),
+    ("S12f", "les avis des banques ne comptent pour aucune", CARNET, "if fiche is None or J.demande_les_avis(fiche) else",
+     "if False else", n12_vrai_code),
+    ("S12b", "l'enchaîneur est suivi", CARNET, "                    - non_suivis)", "                    - set())", n12_vrai_code),
     ("S12d", "un nom cherché par son début échappe (le référentiel)", CARNET, "            if DEBUT_DE_NOM.fullmatch(n.value):",
      "            if False:", n12_vrai_code),
     ("S13", "les noms comptent comme des réglages", CARNET,

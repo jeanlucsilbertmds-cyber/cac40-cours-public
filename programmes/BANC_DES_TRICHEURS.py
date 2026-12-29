@@ -813,7 +813,7 @@ def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode
     ① RÔLE — LE banc de calibrage du contrôle 2 (A-1471) : E1 (taille du test : sans talent, la part doit rester près
       de 0,05), E3 (puissance : avec talent, elle doit monter), E4 (tricheurs en grappes : criblés sur les 70 %,
       jugés sur les 30 %).
-    ② CONTEXTE D'APPEL — tests/EPREUVES_DU_MOTIF_DECALE_Dim_13-12-2026.py ; à la main.
+    ② CONTEXTE D'APPEL — l'épreuve TAILLE de tests/EPREUVES_DE_LA_METEO_EGALE_Lun_28-12-2026.py ; à la main.
     ③ ENTRÉE — `cas` (CAS_EN_GRAPPES) · `n_strategies` : entier ≥ 1 · `n_tirages` : tirages du hasard par stratégie ·
       `graine` · `talent` : voir `motif_en_grappes` · `periode_jugee` : None (tout le monde) ou la fraction finale
       jugée (0,3 : les 30 %) · `crible` : vrai → seules les stratégies dont le gain sur la partie NON jugée (les
@@ -823,7 +823,7 @@ def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode
       [rend: 1]
     ⑥ TRAITEMENT — pour chaque stratégie : un monde neuf ; ses achats (`motif_en_grappes`) ; chaque achat joué par la
       mécanique fictive `entree` (achat à la séance j, sortie à j + horizon, date de sortie RÉELLE, frais) ; le hasard
-      par `etalon_hasard` en mode « meme_type », avec un découpage du jour même fictif ; p par `mesurer_le_hasard` (le
+      à météo égale par `etalon_hasard` en mode « meme_type », avec un découpage du jour même fictif ; p par `mesurer_le_hasard` (le
       VRAI chemin, gardes comprises) ; compter p < 0,05 et p < 0,01.
     ⑦ UNITÉ — Parts (fractions) ; gains en euros pour 100 000 €.
     ⑧ POURQUOI — Décision de Jean-Luc du 13-12-2026 à 12h51 (« 1 ») : le calibrage du contrôle 2 doit être REJOUABLE
@@ -843,7 +843,6 @@ def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode
     T, S, H = T_DU_MONDE_EN_GRAPPES, VALEURS_DU_MONDE_EN_GRAPPES, HORIZON_DU_MONDE_EN_GRAPPES
     dates = ["D%05d" % i for i in range(T + 1)]
     noms = ["V%02d" % s for s in range(S)]
-    cours = {v: [{"date": dates[i]} for i in range(T + 1)] for v in noms}
     coupe = int(T * (1 - periode_jugee)) if periode_jugee else 0
     periode = (dates[coupe], dates[T]) if periode_jugee else None
     rej05 = rej01 = n = 0
@@ -851,6 +850,8 @@ def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode
     for k in range(n_strategies):
         reg, cum = monde_en_grappes(rng)
         nb = T - H
+        cours = {v: [{"date": dates[i], "open": float(np.exp(cum[i, s])), "close": float(np.exp(cum[i, s]))} for i in range(T + 1)]
+                 for s, v in enumerate(noms)}      # un seul cours par séance dans ce monde
         gain = np.expm1(cum[1 + H:1 + H + nb] - cum[1:1 + nb]) - MONDE_EN_GRAPPES["frais"]  # signal d → achat d+1
 
         def entree(v, j, cum=cum):
@@ -874,7 +875,7 @@ def taux_du_controle_2(cas, n_strategies, n_tirages, graine, talent=0.0, periode
                 return None
             s = int(v[1:])
             g = float(np.expm1(cum[j + H, s] - cum[j, s]) - MONDE_EN_GRAPPES["frais"])
-            return {"net": 100000 * g, "date_sortie": dates[j + H], "motif": "HORIZON"}
+            return {"net": 100000 * g, "date_sortie": dates[j + H], "motif": "HORIZON", "px": float(np.exp(cum[j + H, s]))}
         dec = _types.SimpleNamespace(jour_meme=True, nom="fictif",
                                      types={dates[i]: ("CALME" if reg[i] == 0 else "AGITE") for i in range(T)})
         if crible:

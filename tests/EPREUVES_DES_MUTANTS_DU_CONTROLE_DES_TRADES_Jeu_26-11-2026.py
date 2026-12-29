@@ -826,7 +826,7 @@ def saboter(racine):
     """Joue chaque sabotage sur une copie ; rend 0 si chacun mord, 1 sinon, 2 si un texte est introuvable.
     ① RÔLE — R-731 : l'épreuve rougit quand on sabote. ② CONTEXTE D'APPEL — `__main__` « --saboter ». ③ ENTRÉE — la
     racine. ④ CONDITIONS D'ENTRÉE — les textes « avant » existent une fois. ⑤ SORTIE — UNE valeur : le code.
-    [rend: 1] ⑥ TRAITEMENT — copie de tests/ (ce fichier et l'épreuve) et de programmes/ sous un dossier temporaire,
+    [rend: 1] ⑥ TRAITEMENT — copie de tests/ et de programmes/ en entier sous un dossier temporaire,
     remplacement, lancement de ce fichier en processus neuf, code 1 et mot attendu exigés. ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — sabotages ① à ④ de la consigne, S-M5 (un par genre produit) et S-N96 (une branche d'`appliquer`). ⑨ CE QUI CLOCHE — S-M3 vise la branche TP par son texte : renommer
     le motif la fait chercher en vain (code 2, dit). ⑩ EFFET — écrit sous un dossier temporaire, l'efface.
@@ -854,9 +854,10 @@ def saboter(racine):
     for nom, (fichier, avant, apres, mot) in tous.items():
         d = tempfile.mkdtemp(prefix="mutants_sabot_")
         try:
-            os.makedirs(os.path.join(d, "tests"))
-            for f in (EPREUVE, moi):
-                shutil.copy(os.path.join(racine, f), os.path.join(d, f))
+            # tests/ EN ENTIER (28-12-2026) : l'épreuve par propriétés importe depuis le 03-12-2026 un outil de tests/outils/ ;
+            # une copie des deux seuls fichiers nommés ici sortait en code 2 à chaque sabotage, qui ne prouvait plus rien.
+            shutil.copytree(os.path.join(racine, "tests"), os.path.join(d, "tests"),
+                            ignore=shutil.ignore_patterns("__pycache__"))
             shutil.copytree(os.path.join(racine, "programmes"), os.path.join(d, "programmes"),
                             ignore=shutil.ignore_patterns("__pycache__"))
             chemin = os.path.join(d, fichier)

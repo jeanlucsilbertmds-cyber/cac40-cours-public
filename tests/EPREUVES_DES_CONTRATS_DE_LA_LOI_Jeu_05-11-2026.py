@@ -52,6 +52,7 @@
 USAGE : python3 tests/EPREUVES_DES_CONTRATS_DE_LA_LOI_Jeu_05-11-2026.py <racine> [--saboter] [--div=<dépôt DIV>]
 """
 import ast
+import collections
 import copy
 import csv
 import importlib.util
@@ -467,22 +468,145 @@ def c12_aucun_defaut_sur_un_seuil(copie, racine):
 # le 29-10-2026 (ÉTUDE 18, S11). R-505 ⑤ l'a remplacé : il est consigné à retirer (RAPPORT du lot C, ⑨).
 DONNEE_CHIFFREE_ADMISE = "SEUILS_D_EXIGENCE_SUR_LES_FRAIS"
 
+# LES NOMBRES ADMIS AU CONTRAT (28-12-2026) : {nom : (valeur exacte, d'où elle vient)}. Repères d'affichage, alertes et
+# nombres techniques : aucun ne décide d'un verdict, et C13 le VÉRIFIE (tout programme du juge, et le tri, qui prononce
+# leur nom est connu : LECTEURS_ADMIS).
+# La valeur est écrite ici d'après la SOURCE citée, pas d'après le contrat : un nombre qui change de valeur, ou un
+# nombre nouveau, rougit jusqu'à ce que sa source soit écrite ici.
+NOMBRES_ADMIS = {
+    "FICHE_PLANCHER_DE_REUSSITE_PCT": (55, "A-794, Jean-Luc, 14-11-2026 à 19h19, « 2 » (55 %)"),
+    "FICHE_CREUX_AU_PLUS_EUR": (20000, "A-796, Jean-Luc, 14-11-2026 à 19h21, « 1 20 000 euros »"),
+    "FICHE_OPERATIONS_AU_MOINS": (100, "choix du Chat, NON décidé par Jean-Luc (dit tel quel au contrat)"),
+    "REPERE_DE_LA_CHANCE": (0.05, "choix du Chat, 25-12-2026, NON décidé par Jean-Luc : A-1656 l'emploie, sans le décider"),
+    "FICHE_PRESELECTION": (5, "A-787, choix 2 : choix du Chat, NON décidé par Jean-Luc (dit tel quel au contrat)"),
+    "SEUILS_LT_AFFICHES": ((0.15, 0.20, 0.25), "A-1078, Jean-Luc, 27-11-2026 à 16h03 : « 15, 20 ou 25 % », affichés"),
+    "FENETRES_D_AGITATION_AFFICHEES": ((5, 10, 21, 63), "A-1215, Jean-Luc, 03-12-2026 à 14h09 : 5, 10, 21, 63 séances"),
+    "SEANCES_DE_L_ALERTE_SANS_VENTE": (20, "R-505 v2, étape 3, « LA SORTIE » ①, texte EN ATTENTE (etudes/R505_V2/), pas au "
+                                            "REGISTRE : « une alerte sans vente au-delà de la 20e séance »"),
+    "TAILLE_MAXIMALE_D_UN_FICHIER_POSE": (52428800, "50 Mio, choix technique du Chat ; A-1294 ne dit que la limite de GitHub, "
+                                                    "100 Mo : 50 Mio reste au-dessous"),
+    "CODE_RESULTAT_AUCUNE_OPERATION": (4, "code de sortie, ni 0, ni 1, ni 2 ; technique"),
+}
+# LES SEUILS QUE LE REGISTRE RANGE LUI-MÊME AU CONTRAT : R-517 ⑤ (Jean-Luc, 10-12-2026 à 19h05, A-1381) écrit, dans la
+# loi, chacun de ces noms suivi de sa valeur. C13 lit la valeur AU REGISTRE et exige la même au contrat (R-743 ②).
+SEUILS_ECRITS_AU_REGISTRE = ("Z_DU_BANC", "SEUIL_DE_LA_BORNE_DU_BANC", "TOLERANCE_DE_LA_BORNE_ECRITE")
+REGISTRE_DES_REGLES = os.path.join("gouvernance", "REGISTRE_REGLES.md")
+
+
+def valeur_au_registre(texte, nom):
+    """Rend la valeur que le REGISTRE écrit après « `NOM` », ou None si elle manque ou n'est pas la même partout.
+
+    ① RÔLE — lire un seuil dans la loi. ② CONTEXTE D'APPEL — C13. ③ ENTRÉE — le texte du REGISTRE, un nom. ④ CONDITIONS
+    D'ENTRÉE — — ⑤ SORTIE — un nombre ou None. ⑥ TRAITEMENT — « `NOM` 0,05 », virgule française. ⑦ UNITÉ — celle du
+    seuil. ⑧ POURQUOI — l'attendu ne vient pas du contrat jugé. ⑨ CE QUI CLOCHE — — ⑩ EFFET — aucun. ⑪ TERMINAISON —
+    rend la main. (rend: 1 ; sort: non)"""
+    valeurs = {float(v.replace(",", ".")) for v in re.findall("`" + nom + r"` (\d+(?:,\d+)?)", texte)}
+    return valeurs.pop() if len(valeurs) == 1 else None
+
+
+# QUI A LE DROIT DE LES LIRE, parmi les programmes de l'empreinte du juge et le tri : {(programme, nombre) : endroits du
+# code}. Relevé le 28-12-2026, chaque endroit lu : aucun ne décide. Un lecteur de plus, un endroit de plus ou de moins :
+# rouge, jusqu'à ce que quelqu'un ait relu ce que ce nombre y fait (relecture neuve du 28-12-2026 : la garde d'avant ne
+# regardait que quatre fichiers écrits à la main, et MODULE_SHARPE_DEGONFLE pouvait lire un repère sans rougir).
+LE_TRI = "programmes/TRIER_LES_VARIANTES.py"
+LECTEURS_ADMIS = {
+    ("programmes/DATER_LES_TYPES_DE_MARCHE.py", "SEUILS_LT_AFFICHES"): 1,              # variantes affichées
+    ("programmes/DATER_LES_TYPES_DE_MARCHE.py", "FENETRES_D_AGITATION_AFFICHEES"): 2,  # variantes affichées
+    ("programmes/ENCHAINER_LA_MOULINETTE.py", "CODE_RESULTAT_AUCUNE_OPERATION"): 1,    # code de sortie
+    ("programmes/JOUER_LES_VERSIONS.py", "CODE_RESULTAT_AUCUNE_OPERATION"): 2,         # code de sortie
+    ("programmes/JOUER_LES_VERSIONS.py", "SEANCES_DE_L_ALERTE_SANS_VENTE"): 1,         # alerte, sans vente
+    ("programmes/JOUER_LES_VERSIONS.py", "REPERE_DE_LA_CHANCE"): 1,                    # précision de p70, une seule version
+    (LE_TRI, "REPERE_DE_LA_CHANCE"): 1,                                                # phrase affichée
+}
+# {programme : texte ajouté} : posé par SABOTAGES_DES_LECTEURS le temps d'un jeu, lu par C13 à la suite du vrai texte.
+LECTURES_AJOUTEES = {}
+_PROGRAMMES_DU_JUGE = {}   # {racine : liste}, le relevé est le même pour tous les jeux
+
+
+def programmes_a_surveiller(racine):
+    """Rend les programmes dont l'empreinte est celle du juge, plus le tri.
+
+    ① RÔLE — la liste où C13 cherche. ② CONTEXTE D'APPEL — C13. ③ ENTRÉE — la racine. ④ CONDITIONS D'ENTRÉE —
+    programmes/DECLARER_UNE_STRATEGIE.py existe et relève. ⑤ SORTIE — une liste de chemins relatifs. ⑥ TRAITEMENT —
+    `programmes_du_juge` (A-1257 : la fermeture des imports, jamais une liste écrite à la main), dans un processus à
+    part pour ne rien charger ici. ⑦ UNITÉ — des chemins. ⑧ POURQUOI — un module que le juge appelle est vu le jour où
+    il entre dans son empreinte. ⑨ CE QUI CLOCHE — ce que `programmes_du_juge` ne voit pas échappe aussi. ⑩ EFFET —
+    aucun. ⑪ TERMINAISON — borné à 120 s ; lève si le relevé échoue. (rend: 1 ; sort: non)"""
+    if racine not in _PROGRAMMES_DU_JUGE:
+        p = subprocess.run([sys.executable, "-I", "-B", "-c",
+                            "import json, sys; sys.path.insert(0, sys.argv[1] + '/programmes'); import DECLARER_UNE_STRATEGIE as D; "
+                            "print('LISTE ' + json.dumps(D.programmes_du_juge(sys.argv[1])))", racine],
+                           capture_output=True, text=True, timeout=120)
+        lignes = [l for l in p.stdout.splitlines() if l.startswith("LISTE ")]
+        if p.returncode != 0 or not lignes:
+            raise RuntimeError("programmes_du_juge n'a pas relevé : " + p.stderr[-300:])
+        _PROGRAMMES_DU_JUGE[racine] = json.loads(lignes[-1][6:])
+    return sorted(set(_PROGRAMMES_DU_JUGE[racine]) | {LE_TRI})
+
+
+def noms_prononces(texte):
+    """Rend les noms qu'un programme emploie dans son CODE (nom, attribut, import, texte exact passé à getattr).
+
+    ① RÔLE — dire si un programme du juge lit un nombre du contrat, et à combien d'endroits. ② CONTEXTE D'APPEL — C13.
+    ③ ENTRÉE — le texte d'un programme. ④ CONDITIONS D'ENTRÉE — du Python valable. ⑤ SORTIE — {nom : nombre d'endroits}. ⑥ TRAITEMENT — arbre
+    syntaxique ; une docstring qui cite un nom dans une phrase ne compte pas. ⑦ UNITÉ — des noms. ⑧ POURQUOI — un
+    repère lu par le juge deviendrait un seuil caché (R-743 ②). ⑨ CE QUI CLOCHE — un nom composé à l'exécution
+    échappe. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. (rend: 1 ; sort: non)"""
+    noms = collections.Counter()
+    for n in ast.walk(ast.parse(texte)):
+        if isinstance(n, ast.Name):
+            noms[n.id] += 1
+        elif isinstance(n, ast.Attribute):
+            noms[n.attr] += 1
+        elif isinstance(n, ast.alias):
+            noms[n.name] += 1
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str):
+            noms[n.value] += 1
+    return noms
+
 
 def c13_aucun_chiffre_dans_les_contrats(copie, racine):
     """C13 — Aucun nombre dans une donnée déclarée au niveau du module (un seuil se lit à la table de la loi, R-743 ②),
-    hors la donnée admise. (rend: 1 ; sort: non)"""
+    hors la donnée admise ; les NOMBRES_ADMIS, à leur valeur sourcée, écrits une seule fois, et lus, parmi les
+    programmes du juge et le tri, par les seuls LECTEURS_ADMIS ; les SEUILS_ECRITS_AU_REGISTRE, à la valeur du
+    REGISTRE. CE QUI CLOCHE — un nombre caché dans un texte (`float("0.1")`) ou rendu par une
+    fonction du module, sous un nom NEUF, n'est pas vu ; `max(0.07, 0.01)` et `0.07 if … else 0` le sont (29-12-2026). (rend: 1 ; sort: non)"""
     arbre = ast.parse(open(os.path.join(copie, CONTRATS), encoding="utf-8").read())
+    loi = open(os.path.join(racine, REGISTRE_DES_REGLES), encoding="utf-8").read()
     fautes = []
+    ecritures = collections.Counter(n.id for n in ast.walk(arbre) if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Store))
+    fautes += [f"{nom} est écrit {ecritures[nom]} fois au contrat (attendu : 1)"
+               for nom in (*NOMBRES_ADMIS, *SEUILS_ECRITS_AU_REGISTRE) if ecritures[nom] != 1]
     for n in arbre.body:
         if not isinstance(n, (ast.Assign, ast.AnnAssign)):
             continue
         cibles = [t.id for t in (n.targets if isinstance(n, ast.Assign) else [n.target]) if isinstance(t, ast.Name)]
-        if DONNEE_CHIFFREE_ADMISE in cibles or not isinstance(n.value, (ast.Constant, ast.List, ast.Tuple, ast.Dict,
-                                                                           ast.Set, ast.BinOp)):
+        calcule = isinstance(n.value, ast.Call) and getattr(n.value.func, "id", "") in ("max", "min", "float", "int", "round", "abs", "sum")
+        if DONNEE_CHIFFREE_ADMISE in cibles or not (calcule or isinstance(n.value, (
+                ast.Constant, ast.List, ast.Tuple, ast.Dict, ast.Set, ast.BinOp, ast.UnaryOp, ast.IfExp, ast.BoolOp))):
             continue
+        if len(cibles) == 1 and (cibles[0] in NOMBRES_ADMIS or cibles[0] in SEUILS_ECRITS_AU_REGISTRE):
+            attendu, source = NOMBRES_ADMIS.get(cibles[0]) or (valeur_au_registre(loi, cibles[0]), "REGISTRE, R-517 ⑤")
+            ecrit = eval(compile(ast.Expression(n.value), CONTRATS, "eval"), {"__builtins__": {}})
+            if attendu is None or ecrit != attendu:
+                fautes.append(f"{cibles[0]} ligne {n.lineno} : {ecrit}, attendu {attendu} ({source})")
+            continue
+        # le « 1 » de CHEMIN.rsplit("/", 1)[-1] découpe un nom de fichier : ce n'est pas une donnée
+        decoupes = {id(a) for x in ast.walk(n.value) if isinstance(x, ast.Subscript) and isinstance(x.value, ast.Call)
+                    and isinstance(x.value.func, ast.Attribute) and x.value.func.attr == "rsplit" for a in ast.walk(x)}
         for x in ast.walk(n.value):
-            if isinstance(x, ast.Constant) and type(x.value) in (int, float):
+            if isinstance(x, ast.Constant) and type(x.value) in (int, float) and id(x) not in decoupes:
                 fautes.append(f"{cibles} ligne {n.lineno} : {x.value}")
+    # LE CONTRAT LUI-MÊME est dans l'empreinte : il écrit ces noms, il n'est pas un lecteur (écritures comptées ci-dessus)
+    lus = {f: noms_prononces(open(os.path.join(racine, f), encoding="utf-8").read() + LECTURES_AJOUTEES.get(f, ""))
+           for f in programmes_a_surveiller(racine) if f != CONTRATS.replace(os.sep, "/")}
+    # calibrage : un nom du contrat que le juge lit vraiment doit être trouvé, sinon la recherche ne prouve rien
+    if not lus.get("programmes/JUGE_DES_STRATEGIES.py", {}).get("COMPTES_DE_K"):
+        fautes.append("calibrage : COMPTES_DE_K, lu par le juge, n'est pas trouvé")
+    lectures = {(f, nom): lus[f][nom] for f in lus for nom in NOMBRES_ADMIS if lus[f][nom]}
+    fautes += [f"{nom} est lu par {f} à {lectures.get((f, nom), 0)} endroit(s), {LECTEURS_ADMIS.get((f, nom), 0)} admis"
+               for f, nom in sorted(set(lectures) | set(LECTEURS_ADMIS))
+               if lectures.get((f, nom), 0) != LECTEURS_ADMIS.get((f, nom), 0)]
     return not fautes, f"nombres dans une donnée déclarée : {fautes or 'aucun'}"
 
 
@@ -639,6 +763,43 @@ def c18_etalon_des_versions(copie, racine):
 FICHIERS_DU_JUGE = (os.path.join("programmes", "JUGE_DES_STRATEGIES.py"), os.path.join("programmes", "MODULE_JUGEMENT.py"))
 
 
+def cles_lues(texte):
+    """Rend les clés constantes lues dans un programme, hors celles d'une CONSTANTE DU CONTRAT.
+
+    ① RÔLE — dire quelles colonnes un programme lit. ② CONTEXTE D'APPEL — C19. ③ ENTRÉE — le texte du programme.
+    ④ CONDITIONS D'ENTRÉE — du Python valable. ⑤ SORTIE — un ensemble de clés. ⑥ TRAITEMENT — arbre syntaxique,
+    `x["clé"]` et `x.get("clé")` ; écarté seulement si `x` est un nom que la fonction ne lie QU'UNE fois, à
+    `getattr(module, "NOM_EN_MAJUSCULES"…)`. ⑦ UNITÉ — des clés. ⑧ POURQUOI — le juge lit `decl["chemin"]`, le chemin
+    du manque figé déclaré au contrat (A-1382) : ce n'est pas la colonne « chemin » du registre (28-12-2026).
+    ⑨ CE QUI CLOCHE — un nom repris d'une fonction englobante n'est pas suivi : il reste compté, du côté sûr.
+    ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. (rend: 1 ; sort: non)"""
+    arbre = ast.parse(texte)
+    du_contrat = set()
+    for fn in ast.walk(arbre):
+        if not isinstance(fn, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        noms = [n for n in ast.walk(fn) if isinstance(n, ast.Name)]
+        lies = [n.id for n in noms if not isinstance(n.ctx, ast.Load)] + [a.arg for a in ast.walk(fn) if isinstance(a, ast.arg)]
+        for a in ast.walk(fn):
+            if (isinstance(a, ast.Assign) and len(a.targets) == 1 and isinstance(a.targets[0], ast.Name)
+                    and lies.count(a.targets[0].id) == 1 and isinstance(a.value, ast.Call)
+                    and isinstance(a.value.func, ast.Name) and a.value.func.id == "getattr" and len(a.value.args) >= 2
+                    and isinstance(a.value.args[1], ast.Constant) and str(a.value.args[1].value).isupper()):
+                du_contrat |= {id(n) for n in noms if n.id == a.targets[0].id}
+    lues = set()
+    for n in ast.walk(arbre):
+        if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant):
+            objet, k = n.value, n.slice.value
+        elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and n.args
+              and isinstance(n.args[0], ast.Constant)):
+            objet, k = n.func.value, n.args[0].value
+        else:
+            continue
+        if id(objet) not in du_contrat:
+            lues.add(k)
+    return lues
+
+
 def c19_colonnes_lues_par_le_juge_couvertes(copie, racine):
     """C19 — Propriété : chaque colonne du registre que le juge lit par son nom (`x["col"]`, `x.get("col")`) est
     changée par au moins un cas de l'étalon des versions — sauf `id`, qui fait la fiche (deux lignes d'une même fiche
@@ -651,19 +812,18 @@ def c19_colonnes_lues_par_le_juge_couvertes(copie, racine):
     ⑨ CE QUI CLOCHE — Il reconnaît une colonne à son ORTHOGRAPHE, jamais à sa provenance : il voit une MESURE qui
     porte le nom d'une colonne (« kelly », lue sur les mesures par MODULE_JUGEMENT, E1 du 12-11-2026 : couverte par
     le cas `kelly_seul`, mesuré par E1 du compte des essais) et ne voit pas une lecture `fiche[col]` par variable.
+    Seule provenance écartée : une constante du contrat (`cles_lues`).
     ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. (rend: 1 ; sort: non)"""
+    # calibrage, sur le motif réel : la constante du contrat est écartée ; la fiche ne l'est jamais, même sous ce nom
+    for code, attendu in (('def f():\n d = getattr(C, "MANQUE", None)\n return d["chemin"]', set()),
+                          ('def f(d):\n return d["chemin"]', {"chemin"}),
+                          ('def f(x):\n d = getattr(C, "MANQUE")\n d = x\n return d.get("chemin")', {"chemin"})):
+        if cles_lues(code) != attendu:
+            return False, f"calibrage : {code!r} rend {cles_lues(code)}, attendu {attendu}"
     m, (cas, fautes) = _etalon(copie)
     lues = set()
     for f in FICHIERS_DU_JUGE:
-        for n in ast.walk(ast.parse(open(os.path.join(racine, f), encoding="utf-8").read())):
-            k = None
-            if isinstance(n, ast.Subscript) and isinstance(n.slice, ast.Constant):
-                k = n.slice.value
-            elif (isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute) and n.func.attr == "get" and n.args
-                  and isinstance(n.args[0], ast.Constant)):
-                k = n.args[0].value
-            if k in m.STRATEGIE:
-                lues.add(k)
+        lues |= cles_lues(open(os.path.join(racine, f), encoding="utf-8").read()) & set(m.STRATEGIE)
     changees = {k for c in cas for k in c["ligne_a"] if c["ligne_a"][k] != c["ligne_b"].get(k)}
     non_couvertes = sorted(lues - changees - {"id"})
     return bool(lues) and not non_couvertes, (f"lues : {sorted(lues)} ; non couvertes par l'étalon : "
@@ -754,8 +914,18 @@ SABOTAGES = [
      '    "donnees/TABLE_DES_DIVIDENDES.csv": ("TABLE_DES_DIVIDENDES", "FABRIQUER_LA_TABLE_DES_DIVIDENDES", "DIV"),\n', ""),
     ("S18 un fichier à venir en colonnes n'est plus lu par son en-tête",
      '            if not entree.endswith(".json"):', '            if False:'),
-    ("S19 le compte de k revient à « chaque ligne »", 'COMPTES_DE_K = ("chaque_version_qui_change_un_calcul",)',
-     'COMPTES_DE_K = ("chaque_ligne", "chaque_fiche")'),
+    # S19 : cible recalée le 28-12-2026 (la liste a reçu le compte par ressemblance, A-1082) ; même intention.
+    ("S19 le compte de k revient à « chaque ligne »", 'COMPTES_DE_K = ("chaque_version_qui_change_un_calcul",\n',
+     'COMPTES_DE_K = ("chaque_ligne", "chaque_fiche",\n'),
+    ("S33 un repère d'affichage change de valeur sans décision", "FICHE_PLANCHER_DE_REUSSITE_PCT = 55 ",
+     "FICHE_PLANCHER_DE_REUSSITE_PCT = 50 "),
+    ("S34 le seuil du banc n'est plus celui du REGISTRE", "SEUIL_DE_LA_BORNE_DU_BANC = 0.05\n",
+     "SEUIL_DE_LA_BORNE_DU_BANC = 0.10\n"),
+    ("S35 un seuil négatif écrit dans le contrat", 'CAS_DE_LA_LOI = ("1", "2")', 'CAS_DE_LA_LOI = ("1", "2")\nPLANCHER = -2.5'),
+    ("S36 un seuil du banc redéfini plus bas par un appel", 'CAS_DE_LA_LOI = ("1", "2")',
+     'CAS_DE_LA_LOI = ("1", "2")\nSEUIL_DE_LA_BORNE_DU_BANC = float("0.1")'),
+    ("S37 un seuil neuf caché dans un appel", 'CAS_DE_LA_LOI = ("1", "2")', 'CAS_DE_LA_LOI = ("1", "2")\nSEUIL_NEUF = max(0.07, 0.01)'),
+    ("S38 un seuil neuf caché dans un « si … sinon »", 'CAS_DE_LA_LOI = ("1", "2")', 'CAS_DE_LA_LOI = ("1", "2")\nSEUIL_NEUF = 0.07 if CAS_DE_LA_LOI else 0'),
     ("S22 la copie fabriquée n'est plus changée", "            b[colonne] = e[\"valeur_b\"]\n", ""),
     ("S23 les numéros de ligne du fichier sont décalés d'une ligne",
      "        return lignes[n - 2] if 2 <= n <= len(lignes) + 1 else None",
@@ -799,6 +969,17 @@ SABOTAGES_DE_L_ETALON = [
      "CCI(20) < -50 · Un,2,signal,signal,", "CCI(20) < -50 · Un,1,,,"),
     ("E07 le cas de Jean-Luc (lignes 65 et 70 du fichier) disparaît",
      "jean_luc_lignes_65_70,C5-EI-PARAMS,65,70,,,1,", "jean_luc_lignes_65_70,C5-EI-PARAMS,65,65,,,1,"),
+]
+
+
+# LES SABOTAGES DES LECTEURS (relecture neuve du 28-12-2026) : (nom, programme, texte ajouté à la fin). C13 doit rougir.
+_LIRE = "\nimport CONTRATS_DES_FICHIERS as _sabotage\nBARRE = "
+SABOTAGES_DES_LECTEURS = [
+    ("L01 le contrôle 1 du juge lit le repère de la chance", "programmes/MODULE_SHARPE_DEGONFLE.py",
+     _LIRE + "_sabotage.REPERE_DE_LA_CHANCE\n"),
+    ("L02 le tri lit le nombre d'opérations de la fiche", LE_TRI, _LIRE + "_sabotage.FICHE_OPERATIONS_AU_MOINS\n"),
+    ("L03 un lecteur admis lit son nombre à un endroit de plus", LE_TRI,
+     _LIRE + "getattr(_sabotage, \"REPERE_DE_LA_CHANCE\")\n"),
 ]
 
 
@@ -865,6 +1046,17 @@ def main():
             rouges = [n for n, (ok, _) in rs.items() if not ok] if isinstance(rs, dict) else [f"copie : {rs}"]
             print(f"  {'✅ MORD' if rouges else '❌ MUET'} {nom} — rouges : {', '.join(rouges) or 'aucun'}")
             mordent = mordent and bool(rouges)
+        print("\nSABOTAGES DES LECTEURS — C13 doit rougir, et elle seule")
+        for nom, fichier, ajout in SABOTAGES_DES_LECTEURS:
+            LECTURES_AJOUTEES[fichier] = ajout
+            try:
+                rs = jouer(racine, None, base_tmp, False)
+            finally:
+                LECTURES_AJOUTEES.clear()
+            rouges = [n for n, (ok, _) in rs.items() if not ok] if isinstance(rs, dict) else [f"copie : {rs}"]
+            mord = rouges == ["c13_aucun_chiffre_dans_les_contrats"] and fichier in rs[rouges[0]][1]
+            print(f"  {'✅ MORD' if mord else '❌ MUET'} {nom} — rouges : {', '.join(rouges) or 'aucun'}")
+            mordent = mordent and mord
         print("\nSABOTAGES DE L'ÉTALON DES VERSIONS — chacun doit faire rougir au moins une épreuve")
         chemin_etalon = os.path.join(racine, charger(racine).ETALON_DES_VERSIONS)
         etalon = open(chemin_etalon, encoding="utf-8").read()

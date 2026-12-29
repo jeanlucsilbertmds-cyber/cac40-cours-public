@@ -228,7 +228,30 @@ def _lecteurs_remplaces(JF, ch):
                  # A-1504 ⑦ (17-12-2026) : les frais de chaque achat possible se chiffrent dans la préparation ; ces
                  # cours de DATES n'ont ni module des positions ni valeurs réelles — remplacé comme les autres lecteurs.
                  # tests/EPREUVES_DES_FRAIS_AVANT_LE_REGARD_Jeu_17-12-2026.py éprouve le vrai, sabotages compris.
-                 (JF, "frais_du_jeu_avant_le_regard", lambda *a, **k: "")]
+                 (JF, "frais_du_jeu_avant_le_regard", lambda *a, **k: ""),
+                 # A-1668 (28-12-2026) : la préparation rejoue le réglage et le confronte à la ligne de la moulinette ; ces chaînes fabriquées
+                 # n'en ont pas — remplacé comme les autres lecteurs. P22 éprouve son refus avant le regard, la REGLAGE des épreuves de la
+                 # météo égale éprouve le vrai calcul.
+                 (JF, "achats_du_reglage", REGLAGE_REMPLACE)]
+
+
+def REGLAGE_REMPLACE(*a, **k):
+    """Le remplaçant d'`achats_du_reglage` : un historique vide. [rend: 2] [sort: non]"""
+    return {"debut": "2000-01-03", "fin": "2018-09-01", "operations": []}, ""
+
+
+def p22(racine):
+    """P22 (A-1668, 28-12-2026) — un réglage impossible à rejouer, ou qui lève, est refusé AVANT le regard, et le dit. [rend: 2] [sort: non]"""
+    f, vus = dict(_vraie_fiche(racine), origine=MARQUE, id="P22"), []
+
+    def leve(*a, **k):
+        raise KeyError("ligne")
+    vrai = _module(racine, "JUGER_UNE_FICHE").achats_du_reglage      # la chaîne fabriquée n'a pas de résultats assemblés
+    for remplacant in (vrai, leve, REGLAGE_REMPLACE):
+        pre, raisons, _g = _porte_jusqu_au_regard(racine, f, reglage=remplacant)
+        vus.append((pre, raisons.get("preparation_du_jeu", "")[:70]))
+    ok = all(not v[0] and v[1].startswith("HISTORIQUE DU RÉGLAGE IMPOSSIBLE (A-1668), regard intact") for v in vus[:2]) and vus[2][0]
+    return ok, "%r" % (vus,)
 
 
 def p2(racine):
@@ -294,12 +317,12 @@ def _voisins_de_la_porte(JF, fiches, decl, pre, grille):
             (JF, "mesures_des_70_pour_l_affichage", lambda *a, **k: {}),
             (JF, "_refus_de_la_grille", grille), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
             (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-            (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+            (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
             (JF.TR, "preenregistrer", pre),
             (JF, "_rendre", lambda etat, entrees: {"raisons": dict(etat["raisons"])})]
 
 
-def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024-12-31", garde_m=None, frais=None):
+def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024-12-31", garde_m=None, frais=None, reglage=None):
     """Joue `_juger_une_fiche_dans_la_fenetre` jusqu'au préenregistrement, la déclaration et ses voisins remplacés.
     ①P4, P10, P13 ②p4, p10, p13 ③racine, fiche ; maitre : la chaîne fixe le maître (sinon les 20 ans) ; examen : les
     années d'examen déclarées ; garde_m : None, ou le remplaçant de la garde M (P13) ④— ⑤(préenregistré ?, raisons, grille appelée ?) ⑥chaîne fabriquée, remplacer, jouer ⑦—
@@ -316,6 +339,8 @@ def _porte_jusqu_au_regard(racine, fiche, maitre=False, examen="2024-01-02..2024
     if frais is not None:       # P17 : le contrôle des frais qui refuse (A-1504 ⑦)
         lecteurs = [x for x in lecteurs if x[1] != "frais_du_jeu_avant_le_regard"] + [
             (JF, "frais_du_jeu_avant_le_regard", frais)]
+    if reglage is not None:     # P22 : le réglage rejoué qui refuse (A-1668)
+        lecteurs = [x for x in lecteurs if x[1] != "achats_du_reglage"] + [(JF, "achats_du_reglage", reglage)]
 
     def pre(*a, **k):
         vu["pre"] = True
@@ -372,7 +397,7 @@ def _apres_le_regard_qui_leve(racine, nom, inscription_leve=False, envoi=False, 
         inscrits.append((nom, echec))
     rempl = [(JF, "_avant_le_regard", avant), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.TR, "preenregistrer", lambda *a, **k: nom), (JF, "_apres_le_regard", apres),
              (JF.TR, "inscrire_le_resultat", inscrire),
              (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
@@ -495,6 +520,7 @@ def p9(racine):
         ch = _chaine(maitre)
         try:
             with _remplacer((JF.VC, "dossier", lambda *a, **k: ch), (JV, "cours_coupes_a", coupure_epiee),
+                            (JF, "achats_du_reglage", REGLAGE_REMPLACE),      # A-1668 : pas de ligne de moulinette ici
                             *(() if frais is None else (frais,))):
                 vus[cle] = JF._preparer_le_jeu(racine, f, EXAMEN_2018_2023)
         finally:
@@ -548,7 +574,7 @@ def _regard_puis_jeu(racine, nom, jeu, etats=None):
         inscrits.append((nom_, echec))
     rempl = [(JF, "_avant_le_regard", avant), (JF, "_se_juge_par_envoi", lambda *a, **k: ""),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.TR, "preenregistrer", lambda *a, **k: nom), (JF.TR, "inscrire_le_resultat", inscrire),
              (JF.TR, "bilan_de_la_fiche", lambda *a, **k: {"raisons": {}, "k": 1, "regards": [], "lignee": None,
                                                            "parts_regardees_declarees": {}}),
@@ -634,7 +660,7 @@ def p16(racine):
         inscrits.append((nom_, resultat, echec))
     rempl = [(JF, "_avant_le_regard", avant), (JF, "_apres_le_regard", apres),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
              (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons})),
              (JF.TR, "preenregistrer", lambda *a, **k: "REGARD-EPREUVE-P16"), (JF.TR, "inscrire_le_resultat", inscrire),
@@ -729,7 +755,7 @@ def p15(racine):
     rempl = [(JF, "_avant_le_regard", lambda racine_, fid, cas, m, etat: etat.update(
                  fiche={"id": fid}, decl={"annees_d_examen": "2024-01-02..2024-12-31", "bareme": "reel"}) or None),
              (JF.JS, "empreinte_des_reglages", lambda *a, **k: ("e", "")),
-             (JF.JS, "lire_module_du_jour", lambda *a, **k: None),
+             (JF.JS, "lire_module_du_jour", lambda *a, **k: lambda *a, **k: None),
              (JF.C, "identite_de_la_fiche", lambda r, v: (v, "")),
              (JF, "_refus_de_l_envoi", lambda r, m, canons, etats: ("", {v: ["x"] for v in canons})),
              (JF.TR, "preenregistrer", pre)]
@@ -973,7 +999,7 @@ def p21(racine):
 CAS = (("P1", p1), ("P2", p2), ("P3", p3), ("P4", p4), ("P5", p5), ("P6", p6), ("P7", p7), ("P8", p8),
        ("P9", p9), ("P10", p10), ("P11", p11), ("P12", p12), ("P13", p13), ("P14", p14),
        ("P15", p15), ("P16", p16), ("P17", p17), ("P18", p18), ("P19", p19), ("P20", p20),
-       ("P21", p21))
+       ("P21", p21), ("P22", p22))
 LONGS = {"P9": 300}     # délai d'un cas, en secondes, s'il n'est pas le délai commun de 120 s
 
 J1 = "programmes/JUGER_UNE_FICHE.py"
@@ -1069,6 +1095,8 @@ SABOTAGES = (   # (nom, fichier, texte avant, texte après, cas qui doit rougir)
      "    except BaseException as e:\n"
      "        _echec_apres_le_regard(racine, nom, e)     # inscrit ET dit en clair que le regard est dépensé sans verdict\n"
      "        raise\n    rendus = {v: _inscrire_le_verdict(racine, etats[v], rendus[v]) for v in canons}\n", "P14"),
+    # A-1668 (28-12-2026) : un réglage impossible laissé passer → le regard serait dépensé pour un contrôle INCONNU → P22 rougit
+    ("S30_reglage_impossible_laisse_passer", J1, "    if reglage is None:\n        return None, \"HISTORIQUE", "    if False:\n        return None, \"HISTORIQUE", "P22"),
     ("S17_aucune_note_d_issue", J1, "            e.add_note(NOTE_AUCUN_REGARD_INSCRIT)\n", "            pass\n", "P15"),
     ("S18_preenregistrement_sans_incertitude", J1, "        e.add_note(NOTE_REGARD_INCERTAIN)\n", "        pass\n",
      "P15"),

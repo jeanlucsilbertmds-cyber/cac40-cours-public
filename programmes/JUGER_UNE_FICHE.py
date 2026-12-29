@@ -48,8 +48,11 @@ elle-même, sous la racine qu'on lui donne.
   une opération : un achat simulé et sa revente, avec son gain net en euros
 """
 
+import functools
 import os
+import re
 import sys
+import unicodedata
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -77,7 +80,7 @@ PARIS = ZoneInfo("Europe/Paris")
 # un seul exemplaire) ; la porte la lit SOUS LA RACINE, jamais dans le dossier de ce fichier.
 REGISTRE_DES_REGLES = J.REGISTRE_DES_REGLES   # réunion 3 : le chemin vit UNE fois, au module de jugement (R-708)
 # LES MODES DE L'ÉTALON DE HASARD JOUÉS PAR LA PORTE (réunion I1 du 28-11-2026, A-1081, décision de Jean-Luc du
-# 27-11-2026 à 16h40) : « meme_type », le JOUR AU HASARD dans le même type de marché mesuré le jour même, le SEUL qui
+# 27-11-2026 à 16h40) : « meme_type », le HASARD À MÉTÉO ÉGALE (A-1668 : plus aucun jour tiré au sort), le SEUL qui
 # décide (grille, contrôle ⑥, par `MODULE_CONTROLE_2_DU_HASARD.controle_2`) ; « valeur », l'ACTION au hasard le même
 # jour, AFFICHÉE sans décider. Le mode « date » n'est plus joué (A-1081 ne le compte pas parmi les trois comparaisons).
 # LOT A (03-12-2026) : « revente », la REVENTE AU HASARD, troisième comparaison d'A-1081 (R-505 v2, « ce que le verdict
@@ -404,8 +407,19 @@ def mesures_des_70_pour_l_affichage(racine, fiche):
                                                                          "VOISINAGE.csv"))}
         juge = _COM.lire_reglages_du_voisinage_du_juge(os.path.join(racine, "donnees", "combinatoires",
                                                                     "VOISINAGE_DU_JUGE.csv"))
+        # LE SIGNAL DE CHAQUE VERSION (A-542, 25-12-2026) : le tableau des résultats ne le porte pas, la combinatoire si ;
+        # sans lui, un voisin serait pris parmi des versions d'un autre signal
+        _marque = VC.marque_de(fiche)      # None : la fiche ne vient pas de la moulinette, elle n'a pas de combinatoire (26-12-2026)
+        _ch = VC.dossier(racine, *_marque) if _marque else ""
+        _comb = VC.temoins(_ch).get("1-decliner") if _marque else None
+        _sig = {l["id_version"]: JS.declaration_du_signal(l)[2] for l in (VC.lire(os.path.join(_ch, _comb[0])) if _comb else ())
+                if "reglages_signal" in l}
+        lignes = [dict(l, **{"reglages_signal": _sig.get(l["id_version"], "")}) for l in lignes] if _sig else lignes
+        # de même l'achat à prix fixé (A-1666) : un voisin se prend au même pourcentage
+        _ent = {l["id_version"]: l["entree"] for l in (VC.lire(os.path.join(_ch, _comb[0])) if _comb else ()) if "entree" in l}
+        lignes = [dict(l, entree=_ent.get(l["id_version"], "")) for l in lignes] if _ent else lignes
         carte, r_c = AV.carte_des_reglages_voisins(lignes, fiche.get("id"), vois, juge)
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, VC.Impossible) as e:
         carte, r_c = None, "carte des voisins impossible : %s: %s" % (type(e).__name__, e)
     rendu["carte_des_voisins"] = carte
     rendu["raisons"]["carte_des_voisins"] = r_c
@@ -783,7 +797,7 @@ def _reglages_du_jeu(fiche):
       10-12-2026) → ({…, sl: COMMUN.STOP_AUCUN, …}, "") ; `tp` « sans stop » → (None, « seuils illisibles : … »).
       [rend: 2]
     ⑥ TRAITEMENT — ① `JS.porte_0` (fiche incomplète → None) · ② `tp` et `sl` par
-      `JS.seuil_de_la_fiche_ou_aucun` (« sans stop » → STOP_AUCUN ; « clôture > MM5 » → une vente sur signal, A-645) ; une ValueError → None et son texte · ③ l'horizon
+      `JS.seuil_de_la_fiche_ou_aucun` (« sans stop » → STOP_AUCUN ; « sans objectif » → OBJECTIF_AUCUN, A-1666 ; « clôture > MM5 » → une vente sur signal, A-645) ; une ValueError → None et son texte · ③ l'horizon
       par `JS.lire_horizon_ou_aucune` ; illisible → None.
     ⑦ UNITÉ — Seuils en FRACTIONS du prix d'entrée (ou STOP_AUCUN) ; horizon en séances (ou HORIZON_AUCUNE).
     ⑧ POURQUOI — Cause 6 du test d'arrivée (A-1372, mesurée le 10-12-2026 vers 10h47) : le jeu lisait `sl` par la
@@ -810,7 +824,8 @@ def _reglages_du_jeu(fiche):
     h = JS.lire_horizon_ou_aucune(fiche.get("horizon"))
     if h is None:
         return None, "horizon illisible : lu %r" % (fiche.get("horizon"),)
-    return {"tp": tp, "sl": sl, "h": h}, ""
+    achat = JS.achat_de_la_fiche(fiche)   # A-1666 : une case de plus pour un achat à prix fixé seulement
+    return dict({"tp": tp, "sl": sl, "h": h}, **({} if achat is None else {"achat": achat})), ""
 
 
 # LE REFUS HORS CHAÎNE (A-1375, décision de Jean-Luc du Jeu 10-12-2026 à 13h01 : « 1 et explication partout ou
@@ -1046,6 +1061,7 @@ def _preparer_le_jeu(racine, fiche, bornes, delai_de_l_envoi=None):
         # ne tombe après la fin de l'examen (avant : SANOFI acheté le 2023-12-29, vendu le 2024-01-04, NON TRANCHÉE
         # (DONNÉES DE CHOIX), et le Sharpe dégonflé INCONNU pour tout l'envoi). La coupure est celle de la moulinette,
         # `JOUER_LES_VERSIONS.cours_coupes_a`, appelée et non recopiée (R-708 : deux implémentations divergent).
+        cours_entiers = cours
         cours = JV.cours_coupes_a(cours, periode[1])
         f_pos = JS.trouver(racine, "MODULE_POSITIONS.py")
         if not f_pos:
@@ -1097,12 +1113,75 @@ def _preparer_le_jeu(racine, fiche, bornes, delai_de_l_envoi=None):
         r_frais = MOTIF_FRAIS_AVANT_LE_REGARD % ("contrôle impossible (R-734) : %s: %s" % (type(e).__name__, e))
     if r_frais:
         return None, r_frais
+    # L'HISTORIQUE DU RÉGLAGE, AVANT LE REGARD (A-1668) : le hasard à météo égale en a besoin à l'examen
+    try:
+        reglage, r_reglage = achats_du_reglage(racine, fiche, cours_entiers, lecture, mnemo, signal, mod_pos, types_de_marche)
+    except Exception as e:  # noqa: BLE001 — fermé par défaut, AVANT le regard : rien n'est inscrit ni joué
+        reglage, r_reglage = None, "%s : %s" % (type(e).__name__, e)
+    if reglage is None:
+        return None, "HISTORIQUE DU RÉGLAGE IMPOSSIBLE (A-1668), regard intact : %s" % r_reglage
     # A-1394, superviseur R-759 du 11-12-2026 : une fiche « composition du jour » dont la règle du pire ne se lit pas est
     # refusée AVANT le regard — aucun regard unique dépensé pour un verdict qui ne pourrait pas porter son test du pire
     return dict(reglages, f_cours=f_cours, cours=cours, lecture=lecture, mnemo=mnemo, mod_pos=mod_pos, signal=signal,
                 types_de_marche=types_de_marche, univ=univ, periode=periode_jouee, annees_d_examen=periode,
-                recul_des_achats=r_recul, ligne_m=_l_m, regle_du_pire=_regle_du_pire,
+                recul_des_achats=r_recul, ligne_m=_l_m, regle_du_pire=_regle_du_pire, reglage=reglage,
                 couverture={"premiere": premiere, "derniere": derniere, "seances_d_examen_lues": dedans}), ""
+
+
+def achats_du_reglage(racine, fiche, cours, lecture, mnemo, signal, mod_pos, types_de_marche):
+    """Rejoue, AVANT le regard, la version sur ses années de réglage, et la confronte à la ligne de la moulinette.
+
+    ① RÔLE — Donner au hasard « à météo égale » l'historique qu'il lui faut à l'examen (A-1668 ; relecteur du 28-12-2026, § 3).
+    ② CONTEXTE D'APPEL — `_preparer_le_jeu`, une fois par fiche ; l'épreuve REGLAGE de la météo égale.
+    ③ ENTRÉE — `racine` · `fiche` : la version jugée · `cours`, `lecture` : ceux de la chaîne, lus EN ENTIER (la frontière s'y calcule) ·
+      `mnemo`, `signal`, `mod_pos`, `types_de_marche` : ceux du jeu.
+    ④ CONDITIONS D'ENTRÉE — la fiche vient de la moulinette : elle a une ligne aux résultats assemblés de sa chaîne.
+    ⑤ SORTIE — DEUX valeurs : {debut, fin, operations} ou None ; la raison ("" si prêt).
+      [rend: 2]
+    ⑥ TRAITEMENT — ① la ligne de la version ; les délais de TOUTES les versions de la chaîne, le plus long fixant la bande comme dans la
+      moulinette · ② la dernière séance du réglage (`fin_de_la_partie_de_reglage`) · ③ `jeton_de_reglage` : il refuse la bande, l'examen,
+      et une famille déjà jouée sur 2000-2023 · ④ `jouer`, cours COUPÉS à cette séance, sur la période de la ligne · ⑤ la même coupe que le
+      tri : même nombre d'opérations, même gain au centime, sinon refus. Les chiffres ne sont pas affichés.
+    ⑦ UNITÉ — Séances ; dates ; euros.
+    ⑧ POURQUOI — Le reçu du regard ne change pas ; aucune année d'examen n'est lue ; toute panne arrive avant le regard, donc l'examen
+      reste intact.
+    ⑨ CE QUI CLOCHE — ① Une fiche hors moulinette, ou d'une famille déjà jouée (C5), est refusée : à dire à Jean-Luc. ② Toutes les
+      opérations du réglage servent, celles que la purge retire comprises : l'argent y était investi.
+    ⑩ EFFET — Exécute le signal et le module des positions.
+    ⑪ TERMINAISON — Rend la main ; lève ce que lèvent ses appels (`_preparer_le_jeu` les rattrape, avant le regard).
+      [sort: non]
+    """
+    import COMMUN
+    import JOUER_LES_VERSIONS as JV
+    lignes, r = _resultats_assembles_de_l_envoi(racine, fiche)
+    ligne = next((l for l in lignes or [] if l.get("id_version") == fiche.get("id")), None)
+    if ligne is None:
+        return None, r or "version absente des résultats de sa chaîne"
+    ok, manque, bornes = JS.porte_0(dict(fiche))
+    if not ok:
+        return None, "période de la fiche illisible : %s" % manque
+    durees = [COMMUN.lire_horizon_ou_aucune(l["horizon"]) for l in lignes]
+    chiffrees = [d for d in durees if d is not None and d is not COMMUN.HORIZON_AUCUNE]
+    seances = {b["date"] for s in cours.values() for b in s}
+    frontiere = J.frontiere_de_la_fiche(fiche, seances, bornes)
+    dedans = {d for d in seances if bornes[0] <= d <= bornes[1]}
+    fin, _ = J.fin_de_la_partie_de_reglage(dedans, max(chiffrees) if chiffrees else COMMUN.HORIZON_AUCUNE, frontiere)
+    if frontiere != ligne["frontiere_70_30"]:
+        return None, "la frontière %s n'est pas celle de la moulinette (%s)" % (frontiere, ligne["frontiere_70_30"])
+    h = COMMUN.lire_horizon_ou_aucune(fiche.get("horizon"))
+    jeton, motif = JS.jeton_de_reglage(racine, fiche, seances, bornes, h, fin, J)
+    if jeton is None:
+        return None, "jeton de réglage refusé : %s" % motif
+    ops, inconnus = JS.jouer(fiche, JV.cours_coupes_a(cours, fin), mnemo, signal, mod_pos,
+                             periode=(ligne["periode_debut"], ligne["periode_fin"]), lecture=lecture, recu=jeton,
+                             types_de_marche=types_de_marche)
+    if inconnus:
+        return None, "valeurs absentes des cours : %s" % ", ".join(inconnus)
+    r70 = J.coupure_70_30(J.operations_au_gain_juge(ops), dedans, horizon=h, frontiere=frontiere).get("res_70") or {"n": 0, "net": 0.0}
+    if str(r70["n"]) != str(ligne["operations_70"]) or "%.2f" % r70["net"] != "%.2f" % float(ligne["gain_net_euros_70"]):
+        return None, ("le réglage rejoué n'est pas celui de la moulinette : nombre d'opérations ou gain différent ; une table de frais, de taxes ou de "
+                      "dividendes a peut-être changé depuis : rejouer la moulinette")
+    return {"debut": ligne["periode_debut"], "fin": fin, "operations": ops}, ""
 
 
 def fin_des_achats_reculee(cours, univ, periode, h):
@@ -1331,8 +1410,8 @@ def frais_du_jeu_avant_le_regard(cours, univ, lecture, periode, mod_pos):
     ⑨ CE QUI CLOCHE — ① Une séance par mois : les listes de la taxe sont annuelles ; un barème qui changerait en cours de
       mois n'est vu qu'à sa première séance du mois (mais un barème illisible lève quel que soit le jour). ② La boucle
       du contrat compte « deux lignes ou plus » (VALEURS_TTF corrompu) comme un manque : refus ici aussi, regard intact,
-      mais nommé « manque » (BACKLOG A-1504 ⑦). ③ Les grappes décalées du mode « meme_type » achètent des séances
-      d'achat de la même règle : couvertes ; une autre règle d'achat ajoutée au hasard ne le serait pas.
+      mais nommé « manque » (BACKLOG A-1504 ⑦). ③ L'action tirée au hasard (affichage) est achetée la même séance que la
+      vraie : couverte ; une autre règle d'achat ajoutée au hasard ne le serait pas.
     ⑩ EFFET — Lit le barème et VALEURS_TTF par le module des positions ; n'écrit rien.
     ⑪ TERMINAISON — Rend la main. Aucun de mes appels ne peut ne pas revenir.
       [sort: non]
@@ -1484,8 +1563,8 @@ def _jouer_les_annees_d_examen(fiche, prep, recu):
     # les COMPTE, avec le recul de la fin des achats (défaut B1 du superviseur du 18-12-2026), pour `_rendre`
     soldees = positions_soldees_a_la_fin_de_l_examen(ops, prep)
     return {"ops": ops, "cours": prep["cours"], "lecture": prep["lecture"], "mnemo": prep["mnemo"],
-            "mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"], "h": prep["h"], "univ": prep["univ"],
-            "periode": prep["periode"], "recu": recu,
+            "mod_pos": prep["mod_pos"], "tp": prep["tp"], "sl": prep["sl"], "h": prep["h"], "achat": prep.get("achat"), "univ": prep["univ"],
+            "periode": prep["periode"], "recu": recu, "reglage": prep.get("reglage"),
             "seances_d_examen_lues": prep["couverture"]["seances_d_examen_lues"],
             "ligne_m": prep.get("ligne_m", ""), "ligne_du_pire": ligne_p, "echec_du_pire": echec_p,
             "annees_d_examen": prep.get("annees_d_examen"), "recul_des_achats": prep.get("recul_des_achats", ""),
@@ -1563,7 +1642,7 @@ def _hasard(racine, jeu, s_hasard):
     # LA MÉCANIQUE UNIQUE DU TIRAGE (lot E4-2, 05-12-2026 ; superviseur R-759, condition ⑤ ; R-708) : l'achat imaginaire
     # au MÊME gain jugé que la stratégie, glissement compris (lot V, A-1068 (c)), et la règle d'achat du juge ; sans
     # mémoire (une fiche, un jugement) — avant ce lot, deux lambdas écrites ici, une troisième écriture au banc
-    entree, admis = C2.mecanique_du_tirage(JS, cours, tp, sl, h, mod_pos, lecture, jeu["recu"])
+    entree, admis = C2.mecanique_du_tirage(JS, cours, tp, sl, h, mod_pos, lecture, jeu["recu"], achat=jeu.get("achat"))
     rendus = []
     for mode in MODES_DU_HASARD:
         rendus.append(J.etalon_hasard(
@@ -1575,8 +1654,9 @@ def _hasard(racine, jeu, s_hasard):
             # au MÊME gain jugé que la stratégie, glissement compris (réunion 2, lot A × lot V, A-1068 (c), R-708).
             # Lot des manques du juge (05-12-2026) : écrite UNE fois, `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente`,
             # que la moulinette appelle aussi pour le côté 70 % du tableau « D'OÙ VIENT LE GAIN » (A-1081)
-            revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu["recu"]),
-            seances=(lecture or {}).get("seances")))
+            revendre=C2.mecanique_de_la_revente(JS, cours, mod_pos, lecture, jeu["recu"], achat=jeu.get("achat")),
+            seances=(lecture or {}).get("seances"),
+            **({"reglage": jeu["reglage"]} if mode == "meme_type" and jeu.get("reglage") is not None else {})))
     return rendus
 
 
@@ -1626,6 +1706,137 @@ def _hasard_ou_sa_raison(racine, jeu, s_hasard):
                       "la liste se relève à la source, A-550)" % (e,))
 
 
+def _examen_ferme(racine, fiches, fiche):
+    """Dit si l'examen final d'une fiche est fermé, et pourquoi ; texte vide s'il peut s'ouvrir.
+
+    ① RÔLE — LE VERROU DE L'EXAMEN : la seule lecture de CONTRATS.MARQUE_D_EXAMEN_FERME et de MOTIF_D_EXAMEN_ROUVERT.
+    ② CONTEXTE D'APPEL — `_avant_le_regard` (①quinquies), une fois par fiche, donc une fois par version d'un envoi ;
+      `juger_les_retenues` de programmes/LANCER_UNE_STRATEGIE.py, sur la mère, avant J1PREP ;
+      tests/EPREUVES_DU_VERROU_DE_L_EXAMEN_Jeu_24-12-2026.py.
+    ③ ENTRÉE — `racine` : la racine du dépôt jugé · `fiches` : son registre des stratégies, identifiant → dernière ligne
+      (`CONTRATS_DES_FICHIERS.lire_les_fiches`) · `fiche` : la ligne jugée.
+    ④ CONDITIONS D'ENTRÉE — Le registre et les modules de signal sont ceux de `racine`.
+    ⑤ SORTIE — UNE valeur : la raison du refus, ou "". Exemple : la fiche mère ABSORPTION-5 porte « EXAMEN FERMÉ (A-1647) »
+      → sa version ABSORPTION-5-E01-0007 rend « EXAMEN FERMÉ : la fiche ABSORPTION-5 porte … ».
+      [rend: 1]
+    ⑥ TRAITEMENT — ① LA FICHE QUI DÉCIDE : pour une version de moulinette (`VERIFIER_LA_CHAINE.marque_de`), sa MÈRE ;
+      sinon elle-même ; mère absente du registre : la version, qui porte une copie de sa case ; marque de moulinette mal
+      formée : fermé · ② L'ÉTAT D'UNE FICHE, `etat`, lu dans sa case CONTRATS.COLONNE_DE_L_EXAMEN_FERME : la marque y est :
+      fermé ; sinon elle commence par le motif « ROUVERT » : ouvert ; sinon une ligne ancienne de la fiche portait la
+      marque : fermé, marque perdue ; sinon le mot « examen » : refusé, illisible ; sinon rien à dire · ③ LES FICHES DU
+      MÊME SIGNAL que la fiche qui décide ou que la fiche jugée, versions de moulinette exceptées : l'une est fermée ou
+      illisible : refusé. Si la fiche qui décide est rouverte, son signal à elle n'est plus cherché ailleurs.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — BACKLOG A-1647 : C-209 est « à l'essai », années de réglage seulement ; or l'examen suit
+      l'entraînement sans geste humain quand le lanceur reçoit --depot= (A-1375, A-1377 ③), et aucun contrôle du circuit ne savait le refuser à UNE
+      stratégie (cherché le 24-12-2026 : les portes du premier verdict valent pour toutes). LA MÈRE DÉCIDE, pas la copie
+      de sa case dans chaque version : une seule source, et rouvrir se fait à un seul endroit. SANS CASSE NI ACCENTS :
+      « examen ferme » tapé vite doit fermer aussi ; une faute de frappe ne doit pas dépenser un examen unique.
+      LE MÊME SIGNAL, C'EST LE MÊME PARI : une fiche fille ou jumelle écrite à la main, sans marque, ouvrirait les mêmes
+      années à la même idée (relecteur neuf du 24-12-2026, moyen 1). IL SE RECONNAÎT À SON CODE, mesuré par
+      `JUGE_DES_STRATEGIES.lire_module_du_jour`, et non au chemin écrit : « ./programmes/… » ou une copie sous un autre
+      nom ouvraient (superviseur R-759 du 24-12-2026, réserve R2 ; même défaut que `famille_deja_jouee`, 25-11-2026).
+      LE SIGNAL DE LA FICHE JUGÉE COMPTE AUSSI : une version rattachée à une autre mère ouvrait. Les versions de
+      moulinette n'y comptent pas : leur case n'est qu'une copie de celle de la mère. OUVRIR EST UN GESTE ÉCRIT
+      (réserve R1) : ajouter une ligne est le geste normal du registre (R-727), donc une marque oubliée et une décision
+      d'ouvrir s'écrivaient pareil. « EXAMEN » SANS LA MARQUE EST REFUSÉ au lieu d'allonger une liste d'orthographes :
+      « EXAMEN BLOQUÉ » se lisait fermé et ouvrait.
+      LA MÈRE ABSENTE n'est pas refusée ici : `_juger_un_envoi_dans_la_fenetre` le fait déjà, avant tout regard (« mère
+      de l'envoi inconnue du registre des stratégies ») ; un second refus du même cas divergerait du premier (R-708).
+    ⑨ CE QUI CLOCHE — ① Une faute dans le mot « examen » lui-même (« EXAMNE FERMÉ ») n'est pas reconnue et laisse ouvert.
+      ② Une copie du module dont UNE instruction change, ou un autre nom de fonction, n'est pas reconnue comme le même
+      signal ; un module absent se compare à son chemin écrit. ③ Une ligne réécrite sur place, ou une fiche
+      renommée, perd l'histoire de sa marque. ④ Rien ne vérifie que Jean-Luc a dit les mots écrits après « ROUVERT ».
+      ⑤ Une fiche rouverte se referme si une ligne est ajoutée sans recopier « EXAMEN ROUVERT » (côté prudent). ⑥ Une
+      ligne ancienne illisible (« EXAMEN BLOQUÉ ») ne compte pas comme une marque perdue.
+    ⑩ EFFET — Lit le registre et des modules de signal.
+    ⑪ TERMINAISON — Rend la main ; lève si le registre manque sous `racine` (FileNotFoundError) ou si un
+      module de signal du registre ne s'analyse pas (ValueError) : dans les deux cas, rien ne s'ouvre.
+      [sort: non]
+    """
+    try:
+        marque = VC.marque_de(fiche)
+    except VC.Impossible as e:
+        return "EXAMEN FERMÉ : la fiche mère ne se lit pas (%s) — dans le doute, l'examen ne s'ouvre pas" % e
+    decide = next((f for i, f in fiches.items() if marque and C.cle_d_identite(i) == C.cle_d_identite(marque[0])), fiche)
+    code = functools.lru_cache(None)(lambda module: JS.lire_module_du_jour(racine)(module) or module)
+
+    def nu(texte):
+        """Rend un texte sans accents, en majuscules, blancs réduits, sans le mot « réexamen ».
+        ① RÔLE — Comparer la case et la marque sous la même forme.
+        ② CONTEXTE D'APPEL — `_examen_ferme`, `etat`.
+        ③ ENTRÉE — `texte` : un texte, ou None.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : le texte. Exemple : « Examen  fermé » → « EXAMEN FERME ».
+          [rend: 1]
+        ⑥ TRAITEMENT — décomposer les lettres accentuées, retirer les accents, majuscules, un seul blanc entre les mots,
+          retirer « REEXAMEN ».
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — « Attend le réexamen du barème » ne parle pas de l'examen final (superviseur du 24-12-2026, §3).
+        ⑨ CE QUI CLOCHE — « ré-examen », avec un trait d'union, est encore refusé comme illisible.
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        lettres = unicodedata.normalize("NFKD", texte or "")
+        return " ".join("".join(x for x in lettres if not unicodedata.combining(x)).upper().split()).replace("REEXAMEN", "")
+
+    def etat(f):
+        """Rend l'état de l'examen d'UNE fiche, d'après sa case et l'histoire de sa case.
+        ① RÔLE — Le ⑥ ② de `_examen_ferme`.
+        ② CONTEXTE D'APPEL — `_examen_ferme`, une fois par fiche regardée.
+        ③ ENTRÉE — `f` : une fiche.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : le début de la raison du refus ; None si la fiche est rouverte ; "" si rien n'est dit.
+          [rend: 1]
+        ⑥ TRAITEMENT — dans l'ordre : marque, motif « ROUVERT », marque perdue, mot « examen ».
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — La marque passe avant « ROUVERT » : une case qui dit les deux reste fermée.
+        ⑨ CE QUI CLOCHE — —
+        ⑩ EFFET — Aucun.
+        ⑪ TERMINAISON — Rend la main.
+          [sort: non]
+        """
+        case, ferme = nu(f.get(C.COLONNE_DE_L_EXAMEN_FERME)), nu(C.MARQUE_D_EXAMEN_FERME)
+        if ferme in case:
+            return C.MARQUE_D_EXAMEN_FERME
+        if re.match(C.MOTIF_D_EXAMEN_ROUVERT, case):
+            return None
+        if any(ferme in nu(t) for t in C.cases_ecrites_au_registre(racine, f.get("id"), C.COLONNE_DE_L_EXAMEN_FERME)):
+            return C.MARQUE_D_EXAMEN_FERME + ", MARQUE PERDUE (une ligne plus ancienne la portait)"
+        return "EXAMEN REFUSÉ, CASE ILLISIBLE" if "EXAMEN" in case else ""
+
+    def signal(f):
+        """Rend le signal d'une fiche : le CODE de son module et le nom de sa fonction, ou None si elle n'en nomme pas.
+        ① RÔLE — Dire si deux fiches font le même pari.
+        ② CONTEXTE D'APPEL — `_examen_ferme`, une fois par fiche regardée.
+        ③ ENTRÉE — `f` : une fiche.
+        ④ CONDITIONS D'ENTRÉE — —
+        ⑤ SORTIE — UNE valeur : (empreinte du code, fonction), ou None.
+          [rend: 1]
+        ⑥ TRAITEMENT — `JUGE_DES_STRATEGIES.lire_module_du_jour`, une fois par chemin (`code`) ; absent : le chemin.
+        ⑦ UNITÉ — —
+        ⑧ POURQUOI — Voir ⑧ de `_examen_ferme`.
+        ⑨ CE QUI CLOCHE — Voir ⑨ ② de `_examen_ferme`.
+        ⑩ EFFET — Lit un module.
+        ⑪ TERMINAISON — Rend la main, ou lève ValueError sur un module qui ne s'analyse pas : rien ne s'ouvre.
+          [sort: non]
+        """
+        module, fonction, _reglages = JS.declaration_du_signal(f)      # LA lecture du signal (R-708, 28-12-2026)
+        return (code(module), fonction) if module and fonction else None
+    version = lambda f: nu(f.get(C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE)).startswith(nu(C.MARQUE_DE_MOULINETTE))
+    signaux = {signal(fiche), signal(decide)} - {None} - ({signal(decide)} if etat(decide) is None else set())
+    for f in [decide] + [f for f in fiches.values() if not version(f) and signal(f) in signaux]:
+        if etat(f):
+            return raison_sans_le_separateur(
+                "%s : la fiche %s%s porte « %s » dans sa case %s. Rien n'est inscrit, aucune année d'examen n'est lue. Pour "
+                "ouvrir, Jean-Luc décide, et la fiche %s reçoit une nouvelle ligne dont la case commence par « EXAMEN ROUVERT "
+                "(Jean-Luc, date en JJ-MM-AAAA, ses mots) » ; pour fermer, « %s »"
+                % (etat(f), f.get("id"), "" if f is decide else ", qui a le même signal que %s," % fiche.get("id"),
+                   f.get(C.COLONNE_DE_L_EXAMEN_FERME) or "", C.COLONNE_DE_L_EXAMEN_FERME, decide.get("id"), C.MARQUE_D_EXAMEN_FERME))
+    return ""
+
+
 def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     """Fait, pour une fiche, tous les gestes de la porte qui précèdent le regard ; rend None si le regard peut suivre.
 
@@ -1640,7 +1851,8 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
     ⑤ SORTIE — UNE valeur : None (le regard peut suivre ; `etat` porte alors `fiche`, `decl`, `bornes`,
       `seances_d_examen`, `entrees`, `prep`), ou le dictionnaire des entrées de la grille d'une sortie anticipée (aucun regard).
       [rend: 1]
-    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (①bis à ⑤ter), déplacé tel quel ; ⑤sexies (lot J) : `_ou_la_version_joue` ; puis ⑤quinquies, LE GARDE-FOU DE LA
+    ⑥ TRAITEMENT — Le texte de `juger_une_fiche` (①bis à ⑤ter), déplacé tel quel ; ①quinquies (24-12-2026, A-1647) :
+      l'examen fermé par une marque de la fiche (`_examen_ferme`), avant la déclaration ; ⑤sexies (lot J) : `_ou_la_version_joue` ; puis ⑤quinquies, LE GARDE-FOU DE LA
       GRILLE (`_refus_de_la_grille`, lot M1FUS8 : `etat["grille"]` posé, sortie anticipée), précédé de ⑤octies, tout
       ce que lit le jeu préparé par `_preparer_le_jeu` (réglages, cours de la chaîne et leur couverture, positions,
       signal, identité des valeurs ; un défaut → sortie anticipée, raison `preparation_du_jeu` ; sinon `etat["prep"]`
@@ -1713,6 +1925,13 @@ def _avant_le_regard(racine, fiche_id, cas, maintenant, etat):
         return rendre(cas=None, k="INCONNU", declaration_manquants=None)
     if _qj is not None:
         fiche = dict(fiche, quand_jouer=_qj)
+    # ①quinquies L'EXAMEN FERMÉ (A-1647, 24-12-2026) : une stratégie « à l'essai » n'ouvre pas son examen toute seule. ICI et
+    # nulle part ailleurs : `juger_une_fiche` et `juger_un_envoi` passent tous deux par cette fonction, et rien des
+    # années d'examen n'a encore été lu. Rien n'est inscrit ni joué.
+    ferme = _examen_ferme(racine, fiches, fiche)
+    if ferme:
+        raisons["examen_ferme"] = ferme
+        return rendre(cas=None, k="INCONNU", declaration_manquants=None)
     # ② LA DÉCLARATION : la lecture CONTRÔLÉE de B3 (`lire_la_declaration`) — champs en défaut calculés, empreintes du
     # code recalculées ; rien n'est joué sinon. L'ancrage par l'historique git est GARDÉ ET RÉPARÉ (décision de
     # Jean-Luc du 12-11-2026 à 09h04, « Reparer ») : la branche est lue dedans, l'instant est l'horloge de la porte.
@@ -2074,6 +2293,9 @@ def _apres_le_regard(racine, fiche_id, nom, etat):
         # calcul qui ne finirait pas) ; le contrôle 2 rend alors INCONNU et le dit (`controle_2` confronte le même
         # plafond, lu au même endroit)
         plafond, r_pl = C2.plafond_des_tirages(table)
+        if s_hasard is not None and plafond is not None:
+            # A-1668 : le contrôle ne tire plus rien ; seuls les deux affichages tirent encore, au plus jusqu'au plafond
+            s_hasard = max(s_hasard, C2.DIVISEUR_DE_LA_MARGE / plafond)
         # la MÊME fonction que `_hasard` (R-708) : le plafond se confronte au nombre réellement tiré, marge comprise
         if s_hasard is not None and plafond is not None and C2.compter_les_tirages_avec_marge(s_hasard) > plafond:
             raisons["hasard"] = ("la barre %.3g exige %d tirages (marge du Praticien comprise), au-delà du plafond de "
@@ -2679,7 +2901,7 @@ def donnees_du_verdict(racine, etat, rendu, maintenant=None):
                                                    .encode("utf-8")).hexdigest()[:16]}
     k_detail = lu.get("k") if isinstance(lu.get("k"), dict) else {}
     try:
-        emp = D.empreintes_du_code(racine, (etat.get("fiche") or {}).get("module_signal") or "")[0]
+        emp = D.empreintes_du_code(racine, JS.declaration_du_signal(etat.get("fiche") or {})[0])[0]
     except Exception:  # noqa: BLE001 — ⑨ ① : dit par un null, jamais inventé
         emp = None
     quand = maintenant or datetime.now(PARIS).isoformat(timespec="seconds")

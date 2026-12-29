@@ -245,8 +245,8 @@ def modules_des_fiches(racine, ids):
     if not os.path.isfile(chemin):
         return set()
     fiches = C.fiches_du_registre(chemin)
-    return {(fiches[i].get("module_signal") or "").strip() for i in ids
-            if i in fiches and (fiches[i].get("module_signal") or "").strip()}
+    # par LA lecture du signal, celle du juge que la porte importe déjà (28-12-2026 ; R-708, SIGNAL_NOMME E7)
+    return {J.JS.declaration_du_signal(fiches[i])[0] for i in ids if i in fiches} - {""}
 
 
 def commits_posterieurs(racine, branche, moment, ids, modules=()):

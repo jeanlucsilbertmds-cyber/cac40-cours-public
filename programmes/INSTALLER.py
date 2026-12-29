@@ -22,14 +22,23 @@ par sous-processus : R-708, aucune ligne recopiée), puis « REPUBLIER.py --veri
 Il ne rend 0 que si ce contrôle passe ; sinon il rend 4 et dit « main installé, public EN RETARD : lancer REPUBLIER »
 avec la commande exacte. Le pas « Le public porte-t-il le code de main ? » du circuit du soir reste la seconde ligne
 de défense.
+Décision de Jean-Luc du 28-12-2026 à 23h40 (« 1 », BACKLOG A-1680) : INSTALLER lance lui-même le contrôle d'avant
+installation, programmes/CONTROLER_AVANT_D_INSTALLER.py (R-775), et refuse s'il ne dit pas « réussi ». Avant, le Chat
+devait penser à le lancer. Une sortie de secours existe, pour UN contrôle nommé (`verifier_la_derogation`).
 
 ① RÔLE — Installer sur main une branche travail-… jugée DÉPLOYABLE par Cowork, dont les épreuves longues ont été
   jouées par GitHub sur le code relu et rendent toutes 0.
 ② CONTEXTE D'APPEL — À la main par le Chat, depuis la racine de son clone privé :
   python3 -B programmes/INSTALLER.py <branche travail-…>
+  Avec la sortie de secours, pour UN contrôle rouge ou impossible, décidée par Jean-Luc et écrite dans une ligne du
+  BACKLOG de main sous la forme exacte « **DÉROGATION C7 travail-x** » :
+  python3 -B programmes/INSTALLER.py travail-x --derogation=C7:A-<numéro de cette ligne>
+  Si le programme de contrôle lui-même est en panne et que la branche le répare, lancer l'INSTALLER de la version
+  relue, depuis la racine du clone : aucun contrôle n'est sauté (commande au ⑧ de `controler_avant`).
   (la republication est enchaînée par INSTALLER ; sur le code 4 seulement : python3 -B programmes/REPUBLIER.py)
-③ ENTRÉE — La branche. Les variables LIVRER_* de programmes/LIVRER.py valent ici aussi.
-④ CONDITIONS D'ENTRÉE — Celles de LIVRER.py ; ETAT_DES_TRAVAUX.py posé à côté de ce programme (il juge le verdict) ; main n'est extraite dans aucun worktree, ou dans un worktree propre à
+③ ENTRÉE — La branche ; au besoin --derogation=Cn:A-n. Les variables LIVRER_* de programmes/LIVRER.py valent ici aussi.
+④ CONDITIONS D'ENTRÉE — Celles de LIVRER.py ; ETAT_DES_TRAVAUX.py (il juge le verdict) et
+  CONTROLER_AVANT_D_INSTALLER.py posés à côté de ce programme ; main n'est extraite dans aucun worktree, ou dans un worktree propre à
   la pointe d'origin/main.
 ⑤ SORTIE — Le code de sortie : 0 INSTALLÉ ET PUBLIC À JOUR (main poussée, REPUBLIER puis REPUBLIER --verifier
   rendent 0) · 4 INSTALLÉ, PUBLIC EN RETARD (main poussée, mais la republication ou son contrôle a échoué : la
@@ -37,10 +46,11 @@ de défense.
   d'ETAT_DES_TRAVAUX.est_deployable, question pour Jean-Luc dans le RELU, pointe
   relue hors de l'histoire ou dépassée par du code, base relue absente ou hors de main (R-767), main entrée depuis la pointe relue par du code non éprouvé avec
   elle (G1, G2 de `verifier_la_base_eprouvee`), preuve des épreuves absente, d'une autre pointe ou rouge, fusion
-  en conflit, poussée de main refusée) · 3 RÉESSAYER (un passage d'un circuit qui lit ou pousse main, ou d'un circuit
-  inconnu, tourne ou attend, A-818 assouplie le 09-12-2026 ; rien n'est écrit) ·
+  en conflit, poussée de main refusée, contrôle d'avant installation autre que réussi, dérogation mal écrite ou
+  inconnue du BACKLOG, option inconnue) · 3 RÉESSAYER (un passage d'un circuit qui lit ou pousse main, ou d'un circuit
+  inconnu, tourne ou attend, A-818 assouplie le 09-12-2026, ou GitHub ne répond pas ; rien n'est écrit) ·
   5 PLANTAGE (exception imprévue : l'état de main est à relire, le programme ne sait pas s'il a poussé).
-⑥ TRAITEMENT — ① RELU de la branche lu et jugé · ② preuve des épreuves longues (`prouver_les_epreuves`) · ③ aucun
+⑥ TRAITEMENT — ⓪ contrôle d'avant installation lancé comme programme à part (`controler_avant`) · ① RELU de la branche lu et jugé · ② preuve des épreuves longues (`prouver_les_epreuves`) · ③ aucun
   passage en cours ni en attente au public ni au privé dont le circuit lit ou pousse main, ou est inconnu
   (`passages_en_cours`, `classer_un_passage` ; décision de Jean-Luc du 09-12-2026 à 17h23 : un passage d'épreuves
   sur une version « travail-… » n'empêche plus d'installer ; sur main, si) · ④ fusion --no-ff dans le worktree de main, entrée
@@ -52,7 +62,9 @@ de défense.
   d'épreuves ; texte complet au ⑧ de `classer_un_passage`). Installer et publier restent deux PROGRAMMES (chacun simple, chaque code juste),
   mais INSTALLER enchaîne le second (décision du 21-11-2026 à 13h27) : sans cela, le circuit du soir tombait au pas
   « Poser les programmes publics » jusqu'à ce que quelqu'un pense à lancer REPUBLIER (N-2 du RELU de Cowork).
-⑨ CE QUI CLOCHE — Entre le regard ③ et la poussée, un passage peut démarrer (quelques secondes). Sur le code 4, le
+⑨ CE QUI CLOCHE — Le contrôle lancé en ⓪ est celui posé à côté de ce programme : un clone en retard lance un contrôle
+  ancien, et rien ne le dit. Rien n'empêche une fusion faite à la main, sans INSTALLER. Le programme vérifie que la
+  dérogation est écrite au BACKLOG, pas que Jean-Luc l'a décidée. Entre le regard ③ et la poussée, un passage peut démarrer (quelques secondes). Sur le code 4, le
   public reste en retard tant que REPUBLIER n'a pas tourné : le circuit du soir le signale en tête (pas « Le public
   porte-t-il le code de main ? ») et nomme la commande. Le REPUBLIER lancé est celui posé à côté de ce programme (le
   clone du Chat), pas celui de main : un REPUBLIER changé par la branche installée ne sert qu'au passage suivant ; mais
@@ -63,7 +75,8 @@ de défense.
   installation lancée peu avant 20h peut pousser au public pendant le circuit du soir, qui garde son pas de défense
   (N-23 du RELU de Cowork sur 4e4dc386f ; éviter l'heure qui précède 20h est une question posée à Jean-Luc, pas une
   décision).
-⑩ EFFET — Pousse sur main au privé, jamais en force. Au public, seulement par REPUBLIER (son fabricant, sans force).
+⑩ EFFET — Pousse sur main au privé, jamais en force. Une dérogation employée est écrite dans le commit de fusion et
+  dans l'entrée « installation » du registre des travaux. Au public, seulement par REPUBLIER (son fabricant, sans force).
 ⑪ TERMINAISON — Sort du programme par sys.exit.
 """
 import json
@@ -85,6 +98,15 @@ RELU = "echanges/RELU.md"
 INSTALLE, REFUS, REESSAYER, PLANTAGE = 0, 1, 3, L.PLANTAGE
 PUBLIC_EN_RETARD = 4   # main installée, public non prouvé à jour (décision de Jean-Luc du 21-11-2026 à 13h27)
 REPUBLIER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "REPUBLIER.py")
+# Le contrôle d'avant installation (R-775), lancé comme programme à part : il importe INSTALLER, l'importer ici ferait une boucle.
+CONTROLE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "CONTROLER_AVANT_D_INSTALLER.py")
+# Une heure : le contrôle prend d'ordinaire moins d'une minute, mais il relit les épreuves comme l'étape ②, qui a dépassé
+# 20 minutes avec 4 773 références au clone (A-1529) — un clone encombré avertit (C5), il ne doit pas refuser par la durée.
+BORNE_DU_CONTROLE = 3600   # secondes
+CONTROLES_PASSAGERS = ("C3", "C4")   # un passage ou un circuit en cours, ou GitHub muet : code 3, réessayer (A-818)
+MOTIF_D_UN_CONTROLE = re.compile(r"(?m)^(C\d+) (VERT|AVERTI|ROUGE|IMPOSSIBLE) — (.*)$")
+MOTIF_D_UN_GESTE = re.compile(r"(?m)^À FAIRE (C\d+) — (.*)$")
+MOTIF_DE_DEROGATION = re.compile(r"--derogation=(C\d+):(A-\d+)")
 # Le lecteur des résultats d'UNE épreuve longue, sorti d'ici le 10-12-2026 pour que la porte du premier verdict lise la
 # même chose (R-708, lot travail-portes-du-premier-verdict) ; ses deux constantes y sont écrites une fois.
 import RESULTATS_DES_EPREUVES_LONGUES as RL
@@ -173,7 +195,8 @@ def juger_le_relu(racine, branche):
 # change pas l'avis. Toléré seulement : (a) un fichier DÉCLARÉ écrit par un robot
 # (CONTRATS_DES_FICHIERS.ECRITS_SUR_MAIN_PAR_LES_ROBOTS), ou une NOTE (les préfixes « même code » de LIVRER —
 # echanges/, archives/ —, le registre des travaux, NOTES_ECRITES_SUR_MAIN) ; ET (b) jamais un exécutable (`est_executable`).
-NOTES_ECRITES_SUR_MAIN = ("BACKLOG_DECISIONS.md",)   # le Chat y écrit directement (39 commits du 20-11 au 09-12-2026)
+BACKLOG = "BACKLOG_DECISIONS.md"
+NOTES_ECRITES_SUR_MAIN = (BACKLOG,)   # le Chat y écrit directement (39 commits du 20-11 au 09-12-2026)
 C = L.charger(os.path.join(os.path.dirname(os.path.abspath(__file__)), "CONTRATS_DES_FICHIERS.py"),
               "CONTRATS_D_INSTALLER")
 ROBOTS = [re.compile(motif) for motif, _ in C.ECRITS_SUR_MAIN_PAR_LES_ROBOTS]
@@ -945,6 +968,149 @@ def passages_en_cours(racine):
     return bloquants, toleres
 
 
+def verifier_la_derogation(racine, branche, controle, action):
+    """La dérogation demandée est-elle écrite au BACKLOG de main, pour ce contrôle et cette branche ? Lève Arret(1) sinon.
+
+    ① RÔLE — Qu'une sortie de secours ne s'ouvre que sur une décision écrite, jamais sur la parole de celui qui installe.
+    ② CONTEXTE D'APPEL — `main`, après la mise à jour du clone, seulement si --derogation est donnée.
+    ③ ENTRÉE — `racine` · `branche` · `controle` : « C7 » · `action` : « A-1628 ».
+    ④ CONDITIONS D'ENTRÉE — origin/main à jour.
+    ⑤ SORTIE — Rien ; lève Arret(REFUS).
+      [rend: rien]
+    ⑥ TRAITEMENT — Les lignes de BACKLOG_DECISIONS.md, sur origin/main (la version poussée, jamais le disque), dont la
+      première case est `action` ; aucune → refus ; aucune qui porte la forme exacte « **DÉROGATION <contrôle>
+      <branche>** » → refus.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 28-12-2026 à 23h40 (A-1680) : une dérogation pour UN contrôle, avec un numéro
+      qui existe. La forme exacte vient du superviseur du 29-12-2026 : quand il suffisait de nommer la branche et le
+      contrôle, « Jean-Luc refuse d'admettre C9 pour travail-x » ouvrait la porte, et 73 lignes du BACKLOG nommaient
+      déjà les deux, souvent pour autre chose. Les doubles étoiles ferment la forme : « PAS DE DÉROGATION… » ne passe pas.
+    ⑨ CE QUI CLOCHE — Le programme prouve que la décision est écrite et poussée, pas que Jean-Luc l'a prise.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main, ou lève Arret.
+      [sort: non]
+    """
+    lu = L.git(racine, "show", f"origin/main:{BACKLOG}")
+    lignes = [x for x in lu.stdout.split("\n") if re.match(r"\|\s*" + re.escape(action) + r"\s*\|", x)]
+    if lu.returncode != 0 or not lignes:
+        raise L.Arret(REFUS, f"dérogation refusée : {action} n'existe pas dans {BACKLOG} sur main — à faire : y écrire la "
+                             "décision de Jean-Luc, la pousser, puis relancer")
+    forme = f"**DÉROGATION {controle} {branche}**"
+    if not any(forme in x for x in lignes):
+        raise L.Arret(REFUS, f"dérogation refusée : la ligne {action} du BACKLOG ne porte pas la forme exacte « {forme} » — "
+                             "à faire : écrire ainsi la décision de Jean-Luc, la pousser, puis relancer")
+
+
+def juger_le_controle(code, sortie, deroge=None):
+    """Lit la sortie du contrôle d'avant installation ; rend ce qui empêche d'installer, et le contrôle admis.
+
+    ① RÔLE — Ne prendre pour « réussi » qu'une sortie complète et un code 0 (R-734).
+    ② CONTEXTE D'APPEL — `controler_avant`.
+    ③ ENTRÉE — `code` : le code de sortie · `sortie` : son texte · `deroge` : le nom du contrôle dérogé, ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : un dict nom → texte de ce qui refuse (« » pour une panne du programme entier ; vide :
+      on peut installer) ; le texte du contrôle admis par dérogation, ou "" si aucun ne l'a été.
+      [rend: 2]
+    ⑥ TRAITEMENT — Les lignes « Cn STATUT — texte ». Panne (dérogation sans effet) si : aucune ligne « Cn »,
+      code autre que 0, 3 ou 4, ou code qui contredit les lignes. Sinon,
+      refusent les contrôles ROUGE ou IMPOSSIBLE, moins celui de `deroge`. AVERTI ne refuse pas.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Condition A3 du superviseur du 28-12-2026 : tout résultat autre que « réussi » refuse. Un programme muet
+      qui rend 0 n'a rien vérifié. Une dérogation générale est exclue par Jean-Luc : une panne entière n'a pas de nom de contrôle.
+    ⑨ CE QUI CLOCHE — La liste des contrôles attendus n'est pas connue ici : un contrôle retiré du programme ne manque à personne.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    lignes = MOTIF_D_UN_CONTROLE.findall(sortie)
+    refus = {nom: f"{statut} : {texte}" for nom, statut, texte in lignes if statut in ("ROUGE", "IMPOSSIBLE")}
+    if not lignes or code not in (0, 3, 4) or (code == 0) == bool(refus):
+        return {"": f"le programme de contrôle n'a pas rendu un résultat lisible (code {code}, {len(lignes)} contrôle(s) lu(s))"}, ""
+    admis = refus.pop(deroge, "") if deroge else ""
+    return refus, admis
+
+
+def controler_avant(racine, branche, derogation=None):
+    """Étape ⓪ : lance le contrôle d'avant installation (R-775) ; rend la trace de la dérogation employée, ou lève Arret.
+
+    ① RÔLE — Que l'installation ne dépende plus de la mémoire de celui qui la lance (A-1680).
+    ② CONTEXTE D'APPEL — `main`, après la mise à jour du clone, avant les étapes ① à ④.
+    ③ ENTRÉE — `racine` : le clone privé · `branche` · `derogation` : None, ou (contrôle, action).
+    ④ CONDITIONS D'ENTRÉE — La dérogation a passé `verifier_la_derogation`.
+    ⑤ SORTIE — UNE valeur : la phrase à écrire dans l'enregistrement d'installation, ou "" (aucune dérogation employée).
+      [rend: 1]
+    ⑥ TRAITEMENT — Une ligne dit que les contrôles sont en cours ; « python3 -B CONTROLER_AVANT_D_INSTALLER.py <branche> --racine=<racine> », borné par
+      BORNE_DU_CONTROLE ; sortie affichée en entier ; `juger_le_controle`. Refus → Arret qui dit ce qui manque et le geste
+      qui répare (lignes « À FAIRE Cn ») : code 3 (réessayer) si seuls refusent CONTROLES_PASSAGERS, ou des mesures que GitHub muet a empêchées
+      (« IMPOSSIBLE : distant : … ») ; 1 sinon.
+    ⑦ UNITÉ — Secondes.
+    ⑧ POURQUOI — Décision de Jean-Luc du 28-12-2026 à 23h40 (« 1 »). AVANT l'étape ① : le contrôle remet à jour
+      origin/<branche> ; lancé après, il pourrait changer la pointe déjà jugée, et la fusion prendrait une pointe que
+      personne n'a relue. SI CE PROGRAMME DE CONTRÔLE EST LUI-MÊME CASSÉ, la version qui le répare s'installe sans rien
+      sauter : « mkdir -p /tmp/version_relue && git archive origin/<branche> programmes | tar -x -C /tmp/version_relue »,
+      puis, depuis la racine du clone, « python3 -B /tmp/version_relue/programmes/INSTALLER.py <branche> ». C'est alors le contrôle réparé qui juge, et les
+      étapes ① et ② exigent toujours la relecture et les épreuves de cette version.
+    ⑨ CE QUI CLOCHE — Arrêté pour durée dépassée, le contrôle ne laisse rien de sa sortie. C2 refait le travail des étapes ① et ②.
+    ⑩ EFFET — Ceux du contrôle : deux références du clone mises à jour, un dossier temporaire. Rien sur main.
+    ⑪ TERMINAISON — Rend la main ou lève Arret ; l'appel est borné.
+      [sort: non]
+    """
+    L.dire(f"ÉTAPE 0 — contrôles en cours, jusqu'à une heure (lancés à {L.maintenant()}) ; leur résultat s'affichera à la fin")
+    p = L.lancer([sys.executable, "-B", CONTROLE, branche, f"--racine={racine}"], dossier=racine, borne=BORNE_DU_CONTROLE)
+    for ligne in p.stdout.splitlines() + p.stderr.splitlines()[-15:]:
+        L.dire("  CONTRÔLE │ " + ligne)
+    refus, admis = juger_le_controle(p.returncode, p.stdout, derogation[0] if derogation else None)
+    if refus:
+        gestes = dict(MOTIF_D_UN_GESTE.findall(p.stdout))
+        gestes[""] = ("relancer ; si la branche répare ce programme : mkdir -p /tmp/version_relue && git archive "
+                      f"origin/{branche} programmes | tar -x -C /tmp/version_relue && "
+                      f"python3 -B /tmp/version_relue/programmes/INSTALLER.py {branche}")
+        passager = all(n in CONTROLES_PASSAGERS or t.startswith("IMPOSSIBLE : distant : ") for n, t in refus.items())
+        raise L.Arret(REESSAYER if passager else REFUS, "contrôle d'avant installation (R-775), IL MANQUE : " + "".join(
+            f"\n  {nom} {texte}".rstrip() + f"\n     À FAIRE : {gestes.get(nom, 'lire la ligne ci-dessus')}"
+            for nom, texte in refus.items()))
+    if not admis:
+        if derogation:
+            L.dire(f"  dérogation {derogation[0]} non employée : ce contrôle ne refuse pas")
+        return ""
+    trace = f"DÉROGATION : {derogation[0]} admis malgré son refus, décision {derogation[1]}"
+    L.dire("  " + trace)
+    return trace
+
+
+def lire_les_arguments(argv):
+    """Lit la ligne de commande ; rend (branche, dérogation), ou lève Arret(1).
+
+    ① RÔLE — Refuser toute commande mal écrite avant le moindre geste.
+    ② CONTEXTE D'APPEL — `main`.
+    ③ ENTRÉE — `argv` : les arguments, sans le nom du programme.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : la branche ; None ou (contrôle, action).
+      [rend: 2]
+    ⑥ TRAITEMENT — Une branche « travail-… » ; au plus une option --derogation=Cn:A-n ; toute autre forme (« C7 »,
+      « C7,C9:A-1628 »), deux dérogations ou une option inconnue → Arret.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1680 : UNE dérogation, pour UN contrôle nommé, avec un numéro. La raison vit dans la ligne du BACKLOG :
+      la redemander ici l'aurait écrite deux fois (superviseur du 29-12-2026). Jusqu'au 28-12-2026, une option inconnue
+      était ignorée en silence : une dérogation mal tapée aurait disparu sans un mot.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève Arret.
+      [sort: non]
+    """
+    usage = "usage : INSTALLER.py <branche travail-…> [--derogation=Cn:A-n]"
+    branches = [a for a in argv if not a.startswith("--")]
+    options = [a for a in argv if a.startswith("--")]
+    if len(branches) != 1 or not re.match(r"^travail-[A-Za-z0-9._-]+$", branches[0]):
+        raise L.Arret(REFUS, usage)
+    if not options:
+        return branches[0], None
+    m = MOTIF_DE_DEROGATION.fullmatch(options[0])
+    if not m or len(options) != 1:
+        raise L.Arret(REFUS, "option refusée : une seule dérogation, UN contrôle nommé et UN numéro d'action ; " + usage)
+    return branches[0], (m.group(1), m.group(2))
+
+
 def worktree_de_main(racine):
     """Rend le worktree de main (pris tel quel s'il existe, propre et à jour) et s'il a été créé ici.
 
@@ -1017,12 +1183,13 @@ def conflits_de_notes_resolus(wt, branche):
     return True
 
 
-def fusionner(wt, branche, relue):
+def fusionner(wt, branche, relue, derogation=""):
     """Étape ④ : fusion --no-ff de origin/<branche> dans main, registre noté dans le commit, poussée sans force.
 
     ① RÔLE — Installer, et rien d'autre.
     ② CONTEXTE D'APPEL — `main`.
-    ③ ENTRÉE — `wt` : le worktree de main · `branche` · `relue` : la pointe relue.
+    ③ ENTRÉE — `wt` : le worktree de main · `branche` · `relue` : la pointe relue · `derogation` : la phrase rendue par
+      `controler_avant`, ou "" ; elle est écrite dans l'entrée du registre et dans le commit de fusion (A-1680).
     ④ CONDITIONS D'ENTRÉE — `wt` propre, à origin/main.
     ⑤ SORTIE — UNE valeur : le commit de fusion poussé.
       [rend: 1]
@@ -1052,9 +1219,11 @@ def fusionner(wt, branche, relue):
         L.git(wt, "merge", "--abort")
         raise L.Arret(REFUS, f"fusion de {branche} en conflit : " + (m.stdout + m.stderr).strip()[-200:])
     try:
-        L.noter(wt, "installation", branche, "chat", relue, debut, L.maintenant(), "fusionnée dans main")
+        L.noter(wt, "installation", branche, "chat", relue, debut, L.maintenant(),
+                "fusionnée dans main" + (f" ; {derogation}" if derogation else ""))
         L.git(wt, "add", "--", L.REGISTRE)
-        c = L.git(wt, "commit", "-q", "-m", f"Installation de {branche} (pointe relue {relue[:12]}, DÉPLOYABLE par Cowork)")
+        c = L.git(wt, "commit", "-q", "-m", f"Installation de {branche} (pointe relue {relue[:12]}, DÉPLOYABLE par Cowork)"
+                  + (f"\n\n{derogation}" if derogation else ""))
     except BaseException:   # N-5 : un plantage entre la fusion et le commit ne laisse pas main en fusion inachevée
         L.git(wt, "merge", "--abort")
         raise
@@ -1130,7 +1299,7 @@ def main():
 
     ① RÔLE — Voir l'en-tête.
     ② CONTEXTE D'APPEL — La ligne de commande.
-    ③ ENTRÉE — sys.argv : la branche.
+    ③ ENTRÉE — sys.argv : la branche, et au besoin la dérogation (`lire_les_arguments`).
     ④ CONDITIONS D'ENTRÉE — Voir l'en-tête.
     ⑤ SORTIE — Rien : sort (0, 1, 3, 4 ou 5).
       [rend: rien]
@@ -1143,16 +1312,21 @@ def main():
     ⑪ TERMINAISON — Sort du programme par sys.exit.
       [sort: oui]
     """
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    if len(args) != 1 or not re.match(r"^travail-[A-Za-z0-9._-]+$", args[0]):
-        L.dire("usage : INSTALLER.py <branche travail-…>")
+    try:
+        branche, derogation = lire_les_arguments(sys.argv[1:])
+    except L.Arret as e:
+        L.dire(e.args[1])
         sys.exit(REFUS)
-    branche, racine = args[0], os.getcwd()
+    racine = os.getcwd()
     wt, jetable, code = None, False, REFUS
     try:
         try:
             if L.git(racine, "fetch", "-q", "origin").returncode != 0:
-                raise L.Arret(REFUS, "fetch du dépôt privé refusé")
+                raise L.Arret(REESSAYER, "GitHub ne répond pas (fetch du dépôt privé refusé) : réessayer")
+            if derogation:
+                verifier_la_derogation(racine, branche, derogation[0], derogation[1])
+            trace = controler_avant(racine, branche, derogation)
+            L.dire("ÉTAPE 0 — contrôle d'avant installation (R-775) : " + ("réussi" if not trace else "réussi, sauf la dérogation"))
             relue = juger_le_relu(racine, branche)
             L.dire(f"ÉTAPE 1 — RELU de Cowork : DÉPLOYABLE, pointe relue {relue[:12]}")
             prouves = prouver_les_epreuves(racine, relue)
@@ -1168,7 +1342,7 @@ def main():
             L.dire("ÉTAPE 3 — aucun passage qui lit ou pousse main en cours ni en attente (A-818, assouplie le "
                    "09-12-2026)" + ("" if not toleres else " ; tolérés : " + " ; ".join(toleres[:3])))
             wt, jetable = worktree_de_main(racine)
-            fusion = fusionner(wt, branche, relue)
+            fusion = fusionner(wt, branche, relue, trace)
             code = INSTALLE
             L.dire(f"ÉTAPE 4 — main = {fusion[:12]}, poussée")
         except L.Arret as e:
