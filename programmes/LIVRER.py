@@ -30,7 +30,8 @@ n'est cru que si son RESULTAT.json porte la pointe jouée ; une demande qui voit
   d'environnement facultatives, pour les épreuves (tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py) :
   LIVRER_GH (le programme gh), LIVRER_DEPOT_PUBLIC (l'adresse de clonage du public), LIVRER_REPO_PUBLIC et
   LIVRER_REPO_PRIVE (« propriétaire/nom » pour gh), LIVRER_FABRICANT, LIVRER_GARDE_FOU, LIVRER_RAPATRIEUR (les
-  programmes lancés), LIVRER_PAS (secondes entre deux regards, 30 par défaut).
+  programmes lancés), LIVRER_PAS (secondes entre deux regards, 30 par défaut),
+  LIVRER_DOSSIER_DES_COPIES (où naissent les copies jetables livrer_*, /tmp par défaut ; les épreuves y mettent le leur).
 ④ CONDITIONS D'ENTRÉE — Lancé dans un clone git du dépôt privé dont « origin » est le privé ; git et gh installés et
   autorisés ; la branche existe sur origin ; sa note echanges/A_RELIRE.md porte une section dont le titre contient
   « À JOUER SUR GITHUB » (une liste de codes ou de chemins d'épreuves, ou la ligne « aucune »).
@@ -83,6 +84,9 @@ NOTE = "echanges/A_RELIRE.md"
 TABLE = "tests/LANCEMENT_DES_EPREUVES.json"
 FABRICANT = "programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py"
 GARDE_FOU = "programmes/CONTROLER_MA_LIVRAISON.py"
+# Où naissent les copies jetables (worktrees, clones publics). Les épreuves donnent un dossier à elles : jusqu'au 29-12-2026
+# elles effaçaient sous /tmp les livrer_* d'autres programmes, et cinq publications sont tombées en une nuit.
+DOSSIER_DES_COPIES = os.environ.get("LIVRER_DOSSIER_DES_COPIES", "/tmp")
 RAPATRIEUR = "tests/outils/rapatrier_les_epreuves_longues.py"
 TITRE_DES_EPREUVES = "A JOUER SUR GITHUB"
 TITRE_DES_RESULTATS = "## RÉSULTATS GITHUB"
@@ -605,7 +609,7 @@ def worktree_nomme(racine, branche):
         if sale or tete != distante:
             raise Arret(TOMBE, f"{branche} est extraite dans {deja}, qui n'est pas propre ou pas à la pointe d'origin")
         return deja, False
-    dossier = tempfile.mkdtemp(prefix="livrer_wt_", dir="/tmp")
+    dossier = tempfile.mkdtemp(prefix="livrer_wt_", dir=DOSSIER_DES_COPIES)
     os.rmdir(dossier)
     r = git(racine, "worktree", "add", "-q", "-B", branche, dossier, f"origin/{branche}")
     if r.returncode != 0:
@@ -630,7 +634,7 @@ def worktree_jetable(racine, reference):
     ⑪ TERMINAISON — Rend la main, ou lève Arret.
       [sort: non]
     """
-    dossier = tempfile.mkdtemp(prefix="livrer_lu_", dir="/tmp")
+    dossier = tempfile.mkdtemp(prefix="livrer_lu_", dir=DOSSIER_DES_COPIES)
     os.rmdir(dossier)
     r = git(racine, "worktree", "add", "-q", "--detach", dossier, reference)
     if r.returncode != 0:
@@ -644,18 +648,18 @@ def retirer_worktree(racine, dossier):
     ① RÔLE — Ne rien laisser derrière soi.
     ② CONTEXTE D'APPEL — Les blocs finally.
     ③ ENTRÉE — `racine` : le clone privé · `dossier` : le chemin absolu du worktree.
-    ④ CONDITIONS D'ENTRÉE — `dossier` a été créé par ce programme sous /tmp.
+    ④ CONDITIONS D'ENTRÉE — `dossier` a été créé par ce programme sous DOSSIER_DES_COPIES.
     ⑤ SORTIE — Rien.
       [rend: rien]
     ⑥ TRAITEMENT — « git worktree remove --force <dossier> », puis « git worktree prune ».
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Un worktree oublié garde une branche extraite et bloque le suivant.
-    ⑨ CE QUI CLOCHE — Un dossier hors de /tmp n'est jamais retiré.
+    ⑨ CE QUI CLOCHE — Un dossier hors de DOSSIER_DES_COPIES n'est jamais retiré.
     ⑩ EFFET — Efface le worktree.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    if dossier and os.path.isabs(dossier) and dossier.startswith("/tmp/livrer_"):
+    if dossier and os.path.isabs(dossier) and dossier.startswith(os.path.join(DOSSIER_DES_COPIES, "livrer_")):
         git(racine, "worktree", "remove", "--force", dossier)
         git(racine, "worktree", "prune")
 
@@ -713,7 +717,7 @@ def cloner_le_public(branche):
       [sort: non]
     """
     url = os.environ.get("LIVRER_DEPOT_PUBLIC", DEPOT_PUBLIC)
-    dossier = tempfile.mkdtemp(prefix="livrer_pub_", dir="/tmp")
+    dossier = tempfile.mkdtemp(prefix="livrer_pub_", dir=DOSSIER_DES_COPIES)
     if os.path.realpath(dossier).startswith(INTERDIT_POUR_LE_CLONE_PUBLIC):
         raise Arret(TOMBE, "clone public refusé sous /home/claude/pub")
     existe = lancer(["git", "ls-remote", "--heads", url, f"refs/heads/{branche}"], borne=300)
@@ -931,7 +935,7 @@ def publier_au_public(prive, branche):
     ⑤ SORTIE — DEUX valeurs : le chemin du clone public de publication (gardé pour la demande), et un dict (avant,
       apres : pointes publiques ; message du fabricant).
       [rend: 2]
-    ⑥ TRAITEMENT — `cloner_le_public` ; puis `_publier_dans` : `fabriquer` à blanc (code 0 exigé) ; `fabriquer`
+    ⑥ TRAITEMENT — `cloner_le_public` ; puis `_publier_dans` : `fabriquer` à blanc (code 0 exigé) ; le clone remis à neuf (29-12-2026) ; `fabriquer`
       --publier (code 0 exigé) ; second clone neuf, `fabriquer` à blanc par `ecart_apres_fabrication` : au moins un
       fichier réécrit et un écart vide exigés (N-4 : ni fabricant muet, ni fichier ignoré écrit) ; ce
       second clone est effacé. Si quoi que ce soit lève, le clone de publication est effacé avant de relever.
@@ -977,6 +981,12 @@ def _publier_dans(prive, branche, public, avant):
     if blanc.returncode != 0:
         raise Arret(TOMBE, f"essai à blanc du fabricant refusé (code {blanc.returncode}) : "
                            + (blanc.stdout + blanc.stderr).strip()[-300:])
+    # LE CLONE REDEVIENT NEUF (29-12-2026) : l'essai à blanc y a effacé les programmes que le privé n'a plus. La seconde fabrication ne
+    # les verrait plus, ne les compterait pas « retirés », et `publier` refuserait des effacements que personne ne lui a annoncés.
+    for geste in (("reset", "-q", "--hard", "HEAD"), ("clean", "-q", "-ffdx")):
+        neuf = git(public, *geste)
+        if neuf.returncode != 0:
+            raise Arret(TOMBE, f"clone public non remis à neuf après l'essai à blanc (git {geste[0]}) : " + neuf.stderr.strip()[:200])
     pub = fabriquer(prive, public, True)
     if pub.returncode != 0:
         raise Arret(TOMBE, f"publication refusée (code {pub.returncode}) : " + (pub.stdout + pub.stderr).strip()[-300:])

@@ -31,6 +31,7 @@ vrai (même garde de branche que `refus_de_branche`) et un faux garde-fou. Le ra
 ⑩ EFFET — Crée et efface des dossiers temporaires ; aucun réseau, aucun dépôt réel touché.
 ⑪ TERMINAISON — Sort du programme par sys.exit ; chaque lancement est borné à 300 s.
 """
+import atexit
 import importlib.util
 import json
 import os
@@ -368,6 +369,33 @@ open(p, "w", encoding="utf-8").write(corps + "\n\n<!-- CONTROLE %s · 2026-11-20
 print("acceptee")
 '''
 
+# Le contrôle d'avant installation (R-775), joué par INSTALLER depuis A-1680 (28-12-2026) : ici un FAUX, réglé par cas,
+# qui parle comme le vrai. Le vrai, avec INSTALLER, est joué par tests/EPREUVES_DU_CONTROLE_AVANT_D_INSTALLER_Sam_19-12-2026.py.
+FAUX_CONTROLE = r'''#!/usr/bin/env python3
+import json, os, subprocess, sys, time
+f = os.environ["FAUX_GH_ETAT"] + ".controle"
+r = json.load(open(f)) if os.path.exists(f) else {}
+time.sleep(r.get("dort", 0))
+if r.get("commande"):
+    subprocess.run(r["commande"], shell=True, capture_output=True)
+if r.get("plante"):
+    raise RuntimeError("controle casse (epreuve)")
+dits = r.get("dits", {})
+if not r.get("muet"):
+    for n in ("C2", "C3", "C4", "C5", "C7", "C8", "C9", "C12"):
+        print(f"{n} {dits.get(n, 'VERT')} — {r.get('texte', 'texte de ' + n)}")
+        if dits.get(n) in ("ROUGE", "IMPOSSIBLE"):
+            print(f"À FAIRE {n} — geste de {n}")
+    print("C1 GESTE DU CHAT — rien")
+    print("VERDICT : (faux)")
+sys.exit(r.get("code", 3 if "ROUGE" in dits.values() else 4 if "IMPOSSIBLE" in dits.values() else 0))
+'''
+
+# VRAIE LIGNE (R-732) : le début d'A-1628, tel qu'au BACKLOG de main — l'installation du 23-12-2026 à 17h16 (main 9ecb68fe9),
+# où Jean-Luc a admis le rouge de C7 (et celui de C4, qui n'était qu'un circuit prévu : il avertit depuis A-1680). Elle n'a
+# pas la forme exacte exigée depuis le 29-12-2026 : elle n'ouvre plus la porte (DE6) ; la forme exacte, si (DE1).
+LIGNE_A_1628 = """| A-1628 | **EN BREF** : EXCEPTION DÉCIDÉE PAR JEAN-LUC — LA LIVRAISON DE RÉPARATIONS (travail-reparations-du-22-12) S'INSTALLE MALGRÉ L'ÉPREUVE NuitDecoupee ROUGE ; ALLÉGER LA VÉRIFICATION DE NUIT EST LE TRAVAIL SUIVANT. **DÉCISION** : 23-12-2026 à 12h41, « 1 », à « 1. D'accord : installer malgré ce rouge connu, puis alléger la nuit (recommandé) · 2. Alléger la nuit d'abord · 3. Attends ». **LA PORTÉE** : CE test, CETTE livraison, rien d'autre ; la même exception couvre le rouge du contrôle C7 (épreuves écartées par la note) s'il ne nomme que ce test (RV-9 de Cowork, 23-12-2026) ; tout autre rouge arrête l'installation. | 23-12-2026 |"""
+
 NOTE = """DÉCIDÉ · Rôle : porter le travail soumis à relecture.
 
 # NOTE D'ÉPREUVE
@@ -378,6 +406,30 @@ NOTE = """DÉCIDÉ · Rôle : porter le travail soumis à relecture.
 ## DEMANDE DE RELECTURE PAR COWORK
 Épreuves longues à lire sur GitHub, ne pas les rejouer.
 """
+
+
+DOSSIER_DES_COPIES = None   # le dossier de CE passage, où LIVRER fait naître ses copies jetables livrer_*
+
+
+def dossier_des_copies():
+    """Rend le dossier, propre à ce processus, où naissent les copies jetables de LIVRER ; le crée au premier appel.
+
+    ① RÔLE — Que l'épreuve ne voie, ne compte et n'efface que ce qu'elle a créé. ② CONTEXTE D'APPEL — `Monde`, `laisses`,
+    et tests/EPREUVES_ENVOYER_LES_EPREUVES_SUR_GITHUB_Jeu_26-11-2026.py. ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le chemin.
+      [rend: 1]
+    ⑥ TRAITEMENT — mkdtemp ; LIVRER_DOSSIER_DES_COPIES posé pour ce processus et ses enfants ; effacé à la sortie (atexit).
+    ⑦ UNITÉ — — ⑧ POURQUOI — Nuit du 28 au 29-12-2026 : l'épreuve effaçait tout /tmp/livrer_* apparu pendant son passage,
+    même d'un autre programme ; cinq publications sont tombées. ⑨ CE QUI CLOCHE — Un arrêt brutal laisse ce dossier.
+    ⑩ EFFET — Crée un dossier ; change l'environnement. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    global DOSSIER_DES_COPIES
+    if DOSSIER_DES_COPIES is None:
+        DOSSIER_DES_COPIES = tempfile.mkdtemp(prefix="epreuve_livrer_copies_")
+        os.environ["LIVRER_DOSSIER_DES_COPIES"] = DOSSIER_DES_COPIES
+        atexit.register(shutil.rmtree, DOSSIER_DES_COPIES, ignore_errors=True)
+    return DOSSIER_DES_COPIES
 
 
 class Monde:
@@ -428,6 +480,7 @@ class Monde:
         self.prive, self.public = os.path.join(self.t, "prive.git"), os.path.join(self.t, "public.git")
         self.clone = os.path.join(self.t, "clone")
         self.etat = os.path.join(self.t, "gh.json")
+        dossier_des_copies()   # posé dans os.environ AVANT la copie qui suit
         self.env = dict(os.environ, GIT_AUTHOR_NAME="Claude", GIT_AUTHOR_EMAIL="c@x", GIT_COMMITTER_NAME="Claude",
                         GIT_COMMITTER_EMAIL="c@x", LIVRER_GH=os.path.join(self.t, "gh"),
                         LIVRER_DEPOT_PUBLIC=self.public, LIVRER_REPO_PUBLIC="faux/public",
@@ -599,12 +652,12 @@ class Monde:
         ④ CONDITIONS D'ENTRÉE — —
         ⑤ SORTIE — Rien.
           [rend: rien]
-        ⑥ TRAITEMENT — Les worktrees du clone sous /tmp/livrer_ retirés ; le dossier du monde effacé.
+        ⑥ TRAITEMENT — Les worktrees livrer_* du clone, sous `dossier_des_copies`, retirés ; le dossier du monde effacé.
         ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — — ⑩ EFFET — Efface. ⑪ TERMINAISON — Rend la main.
           [sort: non]
         """
         for l in self.git(self.clone, "worktree", "list", "--porcelain").splitlines():
-            if l.startswith("worktree /tmp/livrer_"):
+            if l.startswith("worktree " + os.path.join(dossier_des_copies(), "livrer_")):
                 self.git(self.clone, "worktree", "remove", "--force", l.split(" ", 1)[1])
         shutil.rmtree(self.t, ignore_errors=True)
 
@@ -1587,6 +1640,156 @@ def cas_de_la_file(progs, source):
         finally:
             m.fermer()
     return r
+
+
+def cas_du_controle_avant(progs, source):
+    """CA et DE — INSTALLER lance le contrôle d'avant installation et refuse sans lui ; la dérogation ; rend la liste.
+
+    ① RÔLE — Éprouver l'étape ⓪ d'INSTALLER (A-1680, décision de Jean-Luc du 28-12-2026 à 23h40).
+    ② CONTEXTE D'APPEL — `jouer`. ③ ENTRÉE — `progs` · `source`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des (nom, vrai si passé, détail).
+      [rend: 1]
+    ⑥ TRAITEMENT — Un monde par ligne de la table : le faux contrôle réglé, le BACKLOG de main avec la vraie ligne
+      A-1628 et trois lignes fabriquées (A-9001 à A-9003), la branche travail-reparations-du-22-12 relue et prouvée ; INSTALLER lancé.
+      Un refus exige main intacte ; une installation dit si la dérogation est écrite dans le commit ET au registre.
+    ⑦ UNITÉ — — ⑧ POURQUOI — R-731 ; les sabotages CAa à DEj retirent chacun une garde.
+    ⑨ CE QUI CLOCHE — Le contrôle est faux ici : la forme de ses lignes est tenue par l'épreuve du vrai.
+    ⑩ EFFET — Mondes jetables. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    b = "travail-reparations-du-22-12"
+    d7 = ["--derogation=C7:A-9001"]
+    lignes = "\n".join((
+        LIGNE_A_1628,   # la vraie : elle nomme la branche et C7, sans la forme exacte
+        f"| A-9001 | Jean-Luc : « 1 ». **DÉROGATION C7 {b}** | 28-12-2026 | A-9009 |",
+        f"| A-9002 | **DÉROGATION C2 {b}** · **DÉROGATION C4 {b}** | 28-12-2026 |",
+        f"| A-9003 | Jean-Luc refuse d'admettre C7 pour {b}. PAS DE DÉROGATION C7 {b} | 28-12-2026 |", ""))
+    sur_le_disque = f"\n| A-9004 | **DÉROGATION C7 {b}** | 28-12-2026 |\n"
+    pousse = ("cd {t} && git clone -q -b " + b + " {prive} w_ca && cd w_ca && echo 'V = 9' > programmes/CODE.py && "
+              "git commit -qam jamais_relu && git push -q origin " + b + " && cd {clone} && git fetch -q origin")
+    vivant = {"databaseId": 7, "repo": "faux/public", "workflowName": "circuit_du_soir.yml", "headBranch": "main",
+              "headSha": "0", "event": "schedule", "status": "in_progress", "conclusion": "",
+              "createdAt": "2026-11-20T09:00:00Z", "ticks": -10 ** 9}
+    table = (
+        # nom, code attendu, réglage du faux contrôle, arguments, ce que la sortie doit dire, dérogation écrite, extra
+        ("CA1", 0, {"dits": {"C4": "AVERTI", "C5": "AVERTI"}}, [], "contrôles en cours, jusqu'à une heure", False, {}),
+        ("CA2", 1, {"dits": {"C9": "ROUGE"}}, [], "À FAIRE : geste de C9", False, {}),
+        ("CA3", 1, {"dits": {"C8": "IMPOSSIBLE"}}, [], "C8 IMPOSSIBLE : texte de C8", False, {}),
+        ("CA4", 1, {"plante": True}, [], "/tmp/version_relue/programmes/INSTALLER.py", False, {}),
+        ("CA4b", 1, {"code": 1}, [], "résultat lisible (code 1, 8", False, {}),
+        ("CA5", 1, {"muet": True, "code": 0}, [], "0 contrôle(s) lu(s)", False, {}),
+        ("CA6", 1, {"dort": 15}, [], "commande arrêtée après 3 s", False, {"borne": True}),
+        ("CA7", 1, {"dits": {"C9": "ROUGE"}, "code": 0}, [], "résultat lisible (code 0", False, {}),
+        ("CA8", 3, {"dits": {"C4": "ROUGE"}}, [], "geste de C4", False, {}),
+        ("CA9", 1, {"dits": {"C4": "ROUGE", "C9": "ROUGE"}}, [], "geste de C9", False, {}),
+        ("CA10", 1, {"commande": pousse}, [], "changé(s) depuis la pointe relue", False, {}),
+        # GitHub muet (superviseur du 29-12-2026, D2) : les passages illisibles, le distant illisible, le fetch refusé
+        ("CA11", 3, {"dits": {"C3": "IMPOSSIBLE", "C4": "IMPOSSIBLE"}}, [], "geste de C3", False, {}),
+        ("CA12", 3, {"dits": {n: "IMPOSSIBLE" for n in ("C2", "C3", "C4", "C5", "C7", "C8", "C9", "C12")},
+                     "texte": "distant : TimeoutError"}, [], "C2 IMPOSSIBLE : distant", False, {}),
+        ("CA13", 3, {}, [], "GitHub ne répond pas (fetch", False, {"injoignable": True}),
+        ("DE1", 0, {"dits": {"C4": "AVERTI", "C7": "ROUGE"}}, d7, "DÉROGATION : C7", True, {}),
+        ("DE2", 1, {"dits": {"C7": "ROUGE"}}, ["--derogation=C7"], "UN numéro d'action", False, {}),
+        ("DE3", 1, {"dits": {"C7": "ROUGE"}}, ["--derogation=C7:A-99999"], "A-99999 n'existe pas", False, {}),
+        ("DE4", 1, {"dits": {"C7": "ROUGE", "C9": "ROUGE"}}, ["--derogation=C7,C9:A-9001"], "UN contrôle nommé", False, {}),
+        ("DE4b", 1, {"dits": {"C7": "ROUGE", "C4": "ROUGE"}}, d7 + ["--derogation=C4:A-9002"], "une seule dérogation", False, {}),
+        ("DE5", 1, {"dits": {"C7": "ROUGE", "C9": "ROUGE"}}, d7, "geste de C9", False, {}),
+        ("DE5b", 1, {"dits": {"C7": "ROUGE", "C8": "IMPOSSIBLE"}}, d7, "geste de C8", False, {}),
+        ("DE6", 1, {"dits": {"C7": "ROUGE"}}, ["--derogation=C7:A-1628"], "forme exacte", False, {}),
+        ("DE6b", 1, {"dits": {"C7": "ROUGE"}}, ["--derogation=C7:A-9003"], "forme exacte", False, {}),
+        ("DE7", 1, {"dits": {"C9": "ROUGE"}}, ["--derogation=C9:A-9001"], "forme exacte", False, {}),
+        ("DE7b", 1, {"dits": {"C7": "ROUGE"}}, d7, "forme exacte", False, {"branche": "travail-reparations"}),
+        ("DE8", 1, {"plante": True}, d7, "résultat lisible", False, {}),
+        ("DE8b", 1, {"dits": {"C7": "ROUGE"}, "code": 1}, d7, "résultat lisible (code 1", False, {}),
+        ("DE9", 3, {"dits": {"C4": "ROUGE"}}, ["--derogation=C4:A-9002"], "(A-818)", False, {"runs": [vivant]}),
+        ("DE10", 1, {"dits": {"C2": "ROUGE"}}, ["--derogation=C2:A-9002"], "verdict « NON DÉPLOYABLE »", False,
+         {"verdict": "NON DÉPLOYABLE"}),
+        ("DE11", 1, {}, ["--derogtion=C7:A-9001"], "option refusée", False, {}),
+        ("DE12", 0, {}, d7, "non employée", False, {}),
+        ("DE13", 1, {"dits": {"C7": "ROUGE"}}, ["--derogation=C7:A-9004"], "A-9004 n'existe pas", False, {"disque": True}),
+        ("DE14", 1, {"dits": {"C7": "ROUGE"}}, ["--derogation=C7:A-9009"], "A-9009 n'existe pas", False, {}),
+    )
+    r = []
+    for nom, attendu, reglage, args, dit, ecrite, extra in table:
+        if not choisi(nom):
+            continue
+        m = Monde(source, progs)
+        try:
+            branche = extra.get("branche", b)
+            pousser(m, "main", {"BACKLOG_DECISIONS.md": lignes}, message="BACKLOG")
+            m.git(m.prive, "update-ref", "refs/heads/" + branche, "refs/heads/travail-x")
+            for code, passage in (("CircuitPublic", 9500), ("GardeFou", 9501)):
+                preuve(m, code, pointe_de(m, branche), passage=passage)
+            relu(m, branche=branche, verdict=extra.get("verdict", "DÉPLOYABLE"))
+            m.git(m.clone, "pull", "-q", "--ff-only")
+            m.scenario(runs=extra.get("runs", []))
+            if extra.get("borne"):
+                programmes_du_cas(m, "INSTALLER.py", "BORNE_DU_CONTROLE = 3600", "BORNE_DU_CONTROLE = 3")
+            reglage = dict(reglage)
+            if "commande" in reglage:
+                reglage["commande"] = reglage["commande"].format(t=m.t, prive=m.prive, clone=m.clone)
+            with open(m.etat + ".controle", "w") as f:
+                json.dump(reglage, f)
+            if extra.get("disque"):   # la décision est écrite dans le clone, jamais poussée
+                with open(os.path.join(m.clone, "BACKLOG_DECISIONS.md"), "a", encoding="utf-8") as f:
+                    f.write(sur_le_disque)
+            if extra.get("injoignable"):
+                m.git(m.clone, "remote", "set-url", "origin", os.path.join(m.t, "absent.git"))
+            avant = pointe_de(m, "main")
+            p = m.programme("INSTALLER.py", branche, *args)
+            apres = pointe_de(m, "main")
+            commit = m.git(m.prive, "log", "-1", "--format=%B", "main")
+            registre = " ".join(e["resultat"] for e in m.entrees("main") if e["etape"] == "installation")
+            traces = ["DÉROGATION : C7" in t and "A-9001" in t for t in (commit, registre)]
+            ok = (p.returncode == attendu and (apres != avant) == (attendu == 0) and dit in p.stdout
+                  and traces == [ecrite, ecrite])
+            r.append((nom, ok, f"{nom} attendu {attendu} : code {p.returncode} · main "
+                               f"{'bougée' if apres != avant else 'intacte'} · dérogation écrite {traces}"
+                               + ("" if ok else " · " + p.stdout[-500:] + p.stderr[-300:])))
+        finally:
+            m.fermer()
+    return r
+
+
+def cas_du_voisin(progs, source):
+    """VO1 — l'épreuve n'efface pas les copies livrer_* d'un autre programme, et efface les siennes ; rend la liste d'un cas.
+
+    ① RÔLE — Garder la réparation du 29-12-2026 (`dossier_des_copies`). ② CONTEXTE D'APPEL — `jouer`.
+    ③ ENTRÉE — `progs` : la copie, qui porte « EPREUVE.py » et LIVRER.py (sabotables) · `source`. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste d'un cas.
+      [rend: 1]
+    ⑥ TRAITEMENT — « EPREUVE.py » de la copie chargée comme module ; un voisin créé sous /tmp APRÈS le premier relevé, comme un
+      programme lancé en même temps ; LIVRER de la copie, lancé à part, clone un petit dépôt public : ce clone doit naître
+      dans le dossier du module, être relevé et effacé ; le voisin doit rester.
+    ⑦ UNITÉ — — ⑧ POURQUOI — Cinq publications cassées dans la nuit du 28 au 29-12-2026. ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Crée puis efface un voisin, un monde. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if not choisi("VO1"):
+        return []
+    herite = os.environ.get("LIVRER_DOSSIER_DES_COPIES")
+    sp = importlib.util.spec_from_file_location("EPREUVE_DU_VOISIN", os.path.join(progs, "EPREUVE.py"))
+    e = importlib.util.module_from_spec(sp)
+    sp.loader.exec_module(e)
+    m = e.Monde(source, progs)
+    avant = e.laisses()
+    voisin = tempfile.mkdtemp(prefix="livrer_pub_voisin_", dir="/tmp")
+    try:
+        p = m.lancer([sys.executable, "-B", "-c", "import LIVRER; print(LIVRER.cloner_le_public('main'))"], progs)
+        clone = p.stdout.strip()
+        ne_ici = os.path.isdir(clone) and os.path.dirname(clone) == e.dossier_des_copies()
+        restes = e.effacer_les_restes(avant)
+        ok = ne_ici and restes == [clone] and not os.path.isdir(clone) and os.path.isdir(voisin)
+        dit = (f"VO1 les copies d'un autre programme restent : voisin {'gardé' if os.path.isdir(voisin) else 'EFFACÉ'}, "
+               f"la nôtre {'née chez nous' if ne_ici else 'NÉE AILLEURS'}, relevé {len(restes)}")
+        if clone.startswith("/tmp/") and "livrer_pub_" in clone:
+            shutil.rmtree(clone, ignore_errors=True)
+    finally:
+        m.fermer()
+        shutil.rmtree(voisin, ignore_errors=True)
+        if herite is not None:   # ce module a posé SON dossier dans l'environnement du processus : rendre le nôtre
+            os.environ["LIVRER_DOSSIER_DES_COPIES"] = herite
+    return [("VO1", ok, dit)]
 
 
 def cas_republier(progs, source):
@@ -2666,6 +2869,38 @@ SABOTAGES = (
     ("SIG3 mise en forme NFC retirée (LIVRER.est_cowork, I29g)", "LIVRER.py",
      '    return unicodedata.normalize("NFC", auteur).strip().casefold() in NOMS_DE_COWORK',
      '    return auteur.strip().casefold() in NOMS_DE_COWORK'),
+    # A-1680 (28-12-2026) : le contrôle d'avant installation lancé par INSTALLER, et sa dérogation. En FIN de liste.
+    ("CAa contrôle jamais lancé", "INSTALLER.py",
+     "            trace = controler_avant(racine, branche, derogation)\n", '            trace = ""\n'),
+    ("CAb un contrôle impossible ne refuse plus", "INSTALLER.py", 'if statut in ("ROUGE", "IMPOSSIBLE")}', 'if statut == "ROUGE"}'),
+    ("CAc code et lignes qui se contredisent", "INSTALLER.py", " or (code == 0) == bool(refus):\n", ":\n"),
+    ("CAd code de plantage accepté", "INSTALLER.py", " or code not in (0, 3, 4) or", " or"),
+    ("CAe sortie muette acceptée", "INSTALLER.py", "    if not lignes or code not in", "    if code not in"),
+    ("CAf durée sans borne", "INSTALLER.py", "borne=BORNE_DU_CONTROLE)", "borne=None)"),
+    ("CAg circuit ou GitHub : jamais « réessayer »", "INSTALLER.py", "REESSAYER if passager else REFUS", "REFUS"),
+    ("CAh distant illisible lu comme un refus", "INSTALLER.py", ' or t.startswith("IMPOSSIBLE : distant : ")', ""),
+    ("CAl fetch refusé rend 1", "INSTALLER.py", 'raise L.Arret(REESSAYER, "GitHub ne répond pas', 'raise L.Arret(REFUS, "GitHub ne répond pas'),
+    ("CAi contrôle lancé après la relecture jugée", "INSTALLER.py",
+     "            trace = controler_avant(racine, branche, derogation)\n"
+     "            L.dire(\"ÉTAPE 0 — contrôle d'avant installation (R-775) : \" + (\"réussi\" if not trace else \"réussi, sauf la dérogation\"))\n"
+     "            relue = juger_le_relu(racine, branche)\n",
+     "            relue = juger_le_relu(racine, branche)\n"
+     "            trace = controler_avant(racine, branche, derogation)\n"),
+    ("CAj un avertissement refuse", "INSTALLER.py", 'if statut in ("ROUGE", "IMPOSSIBLE")}', 'if statut != "VERT"}'),
+    ("CAk geste qui répare non repris", "INSTALLER.py", "gestes = dict(MOTIF_D_UN_GESTE.findall(p.stdout))", "gestes = {}"),
+    ("DEa dérogation générale", "INSTALLER.py", '    admis = refus.pop(deroge, "") if deroge else ""\n',
+     '    admis = refus.pop(deroge, "") if deroge else ""\n    refus = {} if deroge else refus\n'),
+    ("DEb numéro inexistant accepté", "INSTALLER.py", "    if lu.returncode != 0 or not lignes:\n", "    if not lignes:\n        return\n    if False:\n"),
+    ("DEc forme exacte non exigée", "INSTALLER.py", "    if not any(forme in x for x in lignes):\n",
+     "    if not any(controle in x and branche in x for x in lignes):\n"),
+    ("DEd numéro cherché partout dans la ligne", "INSTALLER.py", 'if re.match(r"\\|\\s*" +', 'if re.search(r"\\s*" +'),
+    ("DEe décision lue sur le disque", "INSTALLER.py", '    lu = L.git(racine, "show", f"origin/main:{BACKLOG}")\n',
+     '    lu = L.lancer(["cat", os.path.join(racine, BACKLOG)])\n'),
+    ("DEf deux dérogations ou deux contrôles acceptés", "INSTALLER.py", "    if not m or len(options) != 1:\n", "    if not m:\n"),
+    ("DEi dérogation absente du commit", "INSTALLER.py", 'f"\\n\\n{derogation}" if derogation else ""', '""'),
+    ("DEj dérogation absente du registre", "INSTALLER.py", 'f" ; {derogation}" if derogation else ""', '""'),
+    ("VOa l'épreuve relève tout /tmp", "EPREUVE.py", "    chez_nous = dossier_des_copies()\n", '    chez_nous = "/tmp"\n'),
+    ("VOb LIVRER ignore le dossier donné", "LIVRER.py", 'os.environ.get("LIVRER_DOSSIER_DES_COPIES", "/tmp")', '"/tmp"'),
 )
 
 
@@ -2780,7 +3015,8 @@ def cas_de_la_tolerance_du_placebo(progs, source):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste, un élément par cas choisi.
       [rend: 1]
-    ⑥ TRAITEMENT — Dans un sous-processus qui importe INSTALLER de `progs` : TP1 `entrees_des_tranches` sur la vraie table
+    ⑥ TRAITEMENT — (28-12-2026, A-1668 : la famille « Placebo » a quitté la table ; sa dernière entrée, gardée dans tests/donnees_placebo/, est
+      remise dans la table en mémoire) Dans un sous-processus qui importe INSTALLER de `progs` : TP1 `entrees_des_tranches` sur la vraie table
       et le vrai fabricant → « PlaceboT2 » reçoit l'entrée « Placebo » ; TP2 `sortie_toleree` sur la VRAIE sortie de
       PlaceboT2 au passage GitHub 51602248630 (R-732, recopiée à l'octet par git show le 24-12-2026 :
       tests/donnees_placebo/SORTIE_PlaceboT2_51602248630.txt, dernière ligne « VERDICT : HORS BANDE DE BRADLEY (1 cas
@@ -2821,6 +3057,8 @@ def cas_de_la_tolerance_du_placebo(progs, source):
     code = ("import sys, json; sys.path.insert(0, %r); sys.argv = ['x']\n"
             "import INSTALLER as I, LIVRER as L\n"
             "t = json.load(open(%r, encoding='utf-8'))['epreuves_longues']\n"
+            "assert 'Placebo' not in t\n"
+            "t['Placebo'] = json.load(open(%r, encoding='utf-8'))['Placebo']\n"
             "tr = I.entrees_des_tranches(t, L.constantes_du_fabricant(%r))\n"
             "e = tr.get('PlaceboT2')\n"
             "vrai = open(%r, encoding='utf-8').read()\n"
@@ -2863,7 +3101,8 @@ def cas_de_la_tolerance_du_placebo(progs, source):
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, 'PlaceboT2') for f in faux],\n"
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, 'PlaceboT%%s' %% c) for f, c in zip(vraies, ('2', '5', '6', '8'))],\n"
             "                  [isinstance(e, dict) and I.sortie_toleree(e, f, tr_) for f, tr_ in faux4] + [faux4_sans]]))\n"
-            % (progs, os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json"), source,
+            % (progs, os.path.join(source, "tests", "LANCEMENT_DES_EPREUVES.json"),
+               os.path.join(source, "tests", "donnees_placebo", "ENTREE_PLACEBO_RETIREE_28-12-2026.json"), source,
                os.path.join(source, "tests", "donnees_placebo", "SORTIE_PlaceboT2_51602248630.txt"),
                os.path.join(source, "tests", "donnees_placebo")))
     try:
@@ -2884,45 +3123,68 @@ def cas_de_la_tolerance_du_placebo(progs, source):
     return [(c,) + r[c] for c in noms]
 
 
-def jouer(progs, source):
+MOTIF_DU_CONTROLE_AVANT = re.compile(r"(CA|DE|VO)[a-z]")   # le nom d'un sabotage de l'étape ⓪ (A-1680), ou du voisin (VO1)
+
+
+def jouer(progs, source, controle_avant=None):
     """Joue tous les cas ; rend la liste des (nom, vrai, détail).
 
     ① RÔLE — Un passage complet. ② CONTEXTE D'APPEL — `main`, et une fois par sabotage.
-    ③ ENTRÉE — `progs` · `source`. ④ CONDITIONS D'ENTRÉE — —
+    ③ ENTRÉE — `progs` · `source` · `controle_avant` : None (tous les cas : la copie propre) ; pour une copie sabotée, vrai
+      (les seuls cas de l'étape ⓪, `cas_du_controle_avant`) ou faux (tous les autres). Raison (29-12-2026) : ces cas
+      ajoutent plus d'une minute, que chacun des 136 autres sabotages aurait payée sur GitHub sans rien apprendre.
+    ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la liste.
       [rend: 1]
-    ⑥ TRAITEMENT — Les familles de cas (dont N31, `cas_des_arguments`), puis R0 : aucun dossier /tmp/livrer_* nouveau (ceux trouvés sont
-      effacés après le compte). ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — —
+    ⑥ TRAITEMENT — Les familles de cas (dont N31, `cas_des_arguments`), puis R0 : aucune copie livrer_* laissée (celles trouvées sont
+      effacées après le compte, `effacer_les_restes`). ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Mondes jetables. ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     avant = laisses()
-    r = (cas_des_imports(progs, source) + cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
-         + cas_republier(progs, source)
-         + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
-         + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source)
-         + cas_de_la_tolerance_du_placebo(progs, source) + cas_de_la_taille_de_demande(progs, source))
-    restes = sorted(laisses() - avant)
-    r.append(("R0", not restes, f"R0 aucun dossier laissé sous /tmp/livrer_ : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
-    for d in restes:
-        if d.startswith("/tmp/livrer_"):
-            shutil.rmtree(d, ignore_errors=True)
+    r = cas_du_controle_avant(progs, source) + cas_du_voisin(progs, source) if controle_avant is not False else []
+    if not controle_avant:
+        r += (cas_des_imports(progs, source) + cas_livrer(progs, source) + cas_installer(progs, source) + cas_de_la_file(progs, source)
+              + cas_republier(progs, source)
+              + cas_qui_fait_quoi(progs, source) + cas_des_fiches(progs, source) + cas_des_arguments(progs, source)
+              + cas_des_tranches(progs, source) + cas_des_circuits(progs, source) + cas_des_binaires(progs, source)
+              + cas_de_la_tolerance_du_placebo(progs, source) + cas_de_la_taille_de_demande(progs, source))
+    restes = effacer_les_restes(avant)
+    r.append(("R0", not restes, f"R0 aucune copie livrer_* laissée : {len(restes)} laissé(s) {' '.join(restes[:3])}"))
     return r
 
 
-def laisses():
-    """Rend l'ensemble des dossiers /tmp/livrer_* présents.
+def effacer_les_restes(avant):
+    """Relève et efface les copies livrer_* que ce passage a laissées ; rend leurs chemins.
 
-    ① RÔLE — Voir ce que les programmes laissent derrière eux. ② CONTEXTE D'APPEL — `jouer`, avant et après.
+    ① RÔLE — Compter ce qui reste (R0), puis ne rien laisser. ② CONTEXTE D'APPEL — `jouer` ; le cas VO1.
+    ③ ENTRÉE — `avant` : les copies déjà là au début (`laisses`). ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste triée des chemins effacés.
+      [rend: 1]
+    ⑥ TRAITEMENT — `laisses` moins `avant`, rmtree de chacun. ⑦ UNITÉ — — ⑧ POURQUOI — Voir `dossier_des_copies`.
+    ⑨ CE QUI CLOCHE — — ⑩ EFFET — Efface, dans le seul dossier de ce passage. ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    restes = sorted(laisses() - avant)
+    for d in restes:
+        shutil.rmtree(d, ignore_errors=True)
+    return restes
+
+
+def laisses():
+    """Rend l'ensemble des copies livrer_* présentes dans le dossier de ce passage.
+
+    ① RÔLE — Voir ce que les programmes laissent derrière eux. ② CONTEXTE D'APPEL — `jouer`, `effacer_les_restes`.
     ③ ENTRÉE — —  ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : l'ensemble des chemins.
       [rend: 1]
-    ⑥ TRAITEMENT — os.listdir de /tmp. ⑦ UNITÉ — — ⑧ POURQUOI — 18 clones publics laissés, mesurés le 20-11-2026.
-    ⑨ CE QUI CLOCHE — Un autre LIVRER lancé en même temps sur la machine fausserait le compte. ⑩ EFFET — Lit.
+    ⑥ TRAITEMENT — os.listdir de `dossier_des_copies`. ⑦ UNITÉ — — ⑧ POURQUOI — 18 clones publics laissés, mesurés le
+    20-11-2026. Jusqu'au 29-12-2026, /tmp entier était lu : voir `dossier_des_copies`. ⑨ CE QUI CLOCHE — — ⑩ EFFET — Lit.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
-    return {os.path.join("/tmp", d) for d in os.listdir("/tmp") if d.startswith("livrer_")}
+    chez_nous = dossier_des_copies()
+    return {os.path.join(chez_nous, d) for d in os.listdir(chez_nous) if d.startswith("livrer_")}
 
 
 def copier_les_programmes(source, dossier, sabotage=None):
@@ -2942,6 +3204,8 @@ def copier_les_programmes(source, dossier, sabotage=None):
     # 11-12-2026 : les racines PROGRAMMES et ce qu'elles importent à leur chargement (`fermeture_au_chargement`)
     for p in fermeture_au_chargement(source, PROGRAMMES):
         shutil.copyfile(os.path.join(source, "programmes", p), os.path.join(dossier, p))
+    with open(os.path.join(dossier, "CONTROLER_AVANT_D_INSTALLER.py"), "w", encoding="utf-8") as f:
+        f.write(FAUX_CONTROLE)   # A-1680 : INSTALLER le lance ; le vrai demande un monde que ces cas n'ont pas
     # N-31 : l'épreuve elle-même, sabotable comme un programme (fichier « EPREUVE.py »), que le cas N31 relance
     shutil.copyfile(os.path.join(source, "tests", NOM_DE_L_EPREUVE), os.path.join(dossier, "EPREUVE.py"))
     if sabotage:
@@ -3071,7 +3335,8 @@ def main():
                     print(f"❌ {s[0]} : {e}", flush=True)
                     ok = False
                     continue
-                tombes = [n for n, passe, _ in jouer(d, source) if not passe]
+                tombes = [n for n, passe, _ in jouer(
+                    d, source, bool(MOTIF_DU_CONTROLE_AVANT.fullmatch(s[0].split()[0]))) if not passe]
                 print((f"✅ {s[0]} → {' '.join(tombes)} tombe(nt)" if tombes else f"❌ {s[0]} NE MORD PAS"), flush=True)
                 ok = ok and bool(tombes)
     finally:

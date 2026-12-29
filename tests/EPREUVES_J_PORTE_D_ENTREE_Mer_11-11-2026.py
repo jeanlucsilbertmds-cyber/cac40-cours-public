@@ -52,7 +52,7 @@ recevait le refus des cours hors chaîne (cause 7 d'A-1372).
 ⑩ EFFET — Crée puis efface des dossiers /tmp/J_porte_* ; lance git et python. Depuis la mission REGARD (12-11-2026),
   chaque dépôt fabriqué a son dépôt distant NU LOCAL (`.depot_nu`, jamais GitHub), où la porte pousse ses regards ; un
   sabotage est commité et poussé (la porte exige HEAD = la branche principale et un arbre propre).
-⑪ TERMINAISON — Chaque relance est bornée à 600 s.
+⑪ TERMINAISON — Chaque relance est bornée à DELAI_D_UN_PASSAGE secondes.
 """
 
 import csv
@@ -117,6 +117,12 @@ NATURES_DU_DEPOT = "donnees/NATURE_DES_TROUS.csv"
 # L'ESSAI DE LA CHAÎNE D'ÉPREUVE DE CHAQUE FICHE : CHAINE_<id>_J (déjà celle des séries en morceaux, A-1294) ; depuis
 # A-1375 (10-12-2026), la marque de moulinette de chaque fiche la nomme
 ESSAI_J = "J"
+# LE DÉLAI D'UN PASSAGE DES CAS (28-12-2026) : 600 s jusque-là, et la nuit coupait ICI (« plus de 600 s », certificat du
+# 26-12-2026), pas au certificateur. Mesure : 410 s le 28-12-2026, sans couverture, machine partagée. Règle déjà écrite dans
+# tests/LANCEMENT_DES_EPREUVES.json : mesure × 2,2 pour la couverture × 1,25, au multiple de 300 s supérieur : 410 × 2,2 ×
+# 1,25 = 1 127,5 → 1 200 s. Les nuits où elle finissait, le lancement entier durait 373 à 512 s sous la couverture. Seconde
+# mesure du même jour : 551 s, quatre calculs se partageant deux cœurs ; GitHub n'en fait pas tourner autant à la fois.
+DELAI_D_UN_PASSAGE = 1200
 DATE_REGISTRE = "2026-11-01T12:00:00+01:00"
 DATE_DECLARATIONS = "2026-11-02T12:00:00+01:00"
 DECLAREE_LE = "2026-11-02T10:00+01:00"
@@ -908,7 +914,7 @@ def relancer(source, sab):
     ① RÔLE — un processus et un dépôt par passage. ② CONTEXTE D'APPEL — `main`. ③ ENTRÉE — source, sabotage ou
     « Z0 ». ④ CONDITIONS D'ENTRÉE — chaque texte visé présent une fois. ⑤ SORTIE — UNE valeur : liste de cas. [rend: 1]
     ⑥ TRAITEMENT — fabriquer (types figés, sabotage posé AVANT les déclarations : lot essai-m1-porte), relancer
-    (600 s), effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules ont les mêmes
+    (DELAI_D_UN_PASSAGE), effacer. ⑦ UNITÉ — —. ⑧ POURQUOI — les modules ont les mêmes
     noms. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — dossiers /tmp/J_porte_*. ⑪ TERMINAISON — Rend la main ; lève LookupError.
     [sort: non]"""
     d = tempfile.mkdtemp(prefix="J_porte_%s_" % sab)
@@ -919,10 +925,10 @@ def relancer(source, sab):
         # tout NON JUGEABLE et « mordait » pour une autre raison.
         fabriquer(source, d, figer_les_types=True, sabotage=None if sab == "Z0" else SABOTAGES[sab][:3])
         try:
-            r = subprocess.run([sys.executable, "-B", ICI, "--cas", d], capture_output=True, text=True, timeout=600,
-                               cwd=d)
+            r = subprocess.run([sys.executable, "-B", ICI, "--cas", d], capture_output=True, text=True,
+                               timeout=DELAI_D_UN_PASSAGE, cwd=d)
         except subprocess.TimeoutExpired:
-            return [("relance", False, "plus de 600 s")]
+            return [("relance", False, "plus de %d s" % DELAI_D_UN_PASSAGE)]
         try:
             return [tuple(x) for x in json.loads(r.stdout.strip().splitlines()[-1])]
         except (ValueError, IndexError):

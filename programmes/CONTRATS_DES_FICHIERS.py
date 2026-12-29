@@ -1394,7 +1394,10 @@ STRATEGIE = [
     #   donnees_demandees : (colonne ajoutée en fin de ligne) les données que le signal demande, séparées par « , »,
     #                       « ; » ou « + » ; liste fermée d'aujourd'hui : « cours » (la série des cours de la valeur) et,
     #                       depuis le 22-12-2026 (C-35), « cours de toutes les valeurs » (celles de l'indice, jamais
-    #                       au-delà du jour décidé : `JUGE_DES_STRATEGIES.VueDuMarche`).
+    #                       au-delà du jour décidé : `JUGE_DES_STRATEGIES.VueDuMarche`) ; et, depuis le 24-12-2026
+    #                       (A-1647), « avis des banques », demandé avec les cours de toutes les valeurs : la table
+    #                       AVIS_DES_BANQUES, chaque avis à partir de sa `seance_connue`, soir par soir. Ce n'est pas le
+    #                       consensus des analystes (R-207).
     #                       Toute autre donnée → NON JUGEABLE, donnée absente ; vide → refusée.
     #   filtres           : (colonne déjà là) un TEXTE AFFICHÉ, JAMAIS JOUÉ (décision de Jean-Luc du 31-10-2026 à
     #                       17h15, QJ-17) ; le juge écrit « filtres non joués : <texte> » sous chaque fiche jouée.
@@ -1412,6 +1415,22 @@ STRATEGIE = [
 # quel que soit son identifiant. TROU ASSUMÉ (A-921) : une fiche fabriquée à la main SANS la marque n'est pas gardée.
 COLONNE_DE_LA_MARQUE_DE_MOULINETTE = "origine"
 MARQUE_DE_MOULINETTE = "MOULINETTE (A-919)"
+
+# LA MARQUE D'UN EXAMEN FERMÉ (24-12-2026, BACKLOG A-1647). Une stratégie « à l'essai » se joue sur ses années de réglage
+# seulement : son examen final (le regard unique sur les 30 % jamais vus, R-505 ③) ne doit pas s'ouvrir tout seul après
+# l'entraînement, ce que fait le lanceur quand on lui donne --depot=. Pour cela, sa fiche porte la marque dans la case
+# `bloque_par` du registre des stratégies, case déjà là et qu'aucun programme ne lisait. LUE À UN SEUL ENDROIT,
+# `_examen_ferme` de programmes/JUGER_UNE_FICHE.py, avant toute lecture des années d'examen. La marque suffit n'importe
+# où dans la case, sans regarder la casse ni les accents ; le reste de la case dit pourquoi. Elle ferme aussi toute
+# fiche dont le signal est le même CODE. Le mot « examen » sans marque est refusé comme illisible ; « réexamen » est un
+# autre mot, il ne ferme rien.
+# OUVRIR EST UN GESTE ÉCRIT (superviseur R-759 du 24-12-2026, réserve R1) : la dernière ligne de la fiche porte, au début
+# de la case, « EXAMEN ROUVERT (Jean-Luc, 05-01-2027, ses mots) » (date d'exemple). Effacer la marque n'ouvre rien : une ligne ajoutée
+# plus bas sans l'une ni l'autre marque laisse fermé un examen qui l'a été. LE MOT « ROUVERT » EST PROPOSÉ PAR LE CHAT ;
+# IL RESTE À VALIDER PAR JEAN-LUC. Le motif se lit sur la case sans accents et en majuscules.
+COLONNE_DE_L_EXAMEN_FERME = "bloque_par"
+MARQUE_D_EXAMEN_FERME = "EXAMEN FERMÉ"
+MOTIF_D_EXAMEN_ROUVERT = r"EXAMEN ROUVERT \(JEAN-LUC, \d\d-\d\d-\d{4}\b[^,]*, [^)]*\w"
 
 # LA STRATÉGIE À JOUER PAR LA FAMILLE GÉNÉRIQUE « MoulGen » (A-1559, décision de Jean-Luc du Sam 19-12-2026 à 22h22 :
 # lancer une vraie stratégie d'une seule commande, l'étape ② « jouer » sur GitHub comprise). Sens : la table des
@@ -1522,7 +1541,28 @@ FICHE_COMPLETE = [
     "signaux_sans_cci",        # en un jeton : signaux écartés, leur rang du jour n'étant pas calculable
     "empreinte_des_resultats",   # sha256 du tableau des résultats dont vient la fiche
 ]
+# UNE POSITION À LA FOIS, NON MESURÉE POUR UN ACHAT À PRIX FIXÉ (A-1666, relecture du 27-12-2026) : ce texte prend la place du nombre dans
+# la case `operations` de la ligne « un_jeton », dont les autres mesures restent vides, et des trois cas et des départs perdants de la
+# fourchette. Jamais zéro : zéro voudrait dire « aucun achat ». Écrit par FAIRE_LA_FICHE_COMPLETE ; lu par JOUER_UNE_LISTE_DE_REGLES
+# et ENCHAINER_LES_STRATEGIES.
+NON_MESURE_A_PRIX_FIXE = "non mesuré : achat à prix fixé, la veille on ne sait pas quels ordres passeront"
 TEMOIN_COMME_LE_LIVRE = ENTETE_D_UN_TEMOIN + FICHE_COMPLETE
+# LA FOURCHETTE SELON LE JOUR DE DÉPART (A-1669, Jean-Luc le 27-12-2026 à 00h34) : FOURCHETTE_<stratégie>_<essai>.csv, une ligne
+# par version montrée et par durée, en un jeton. ÉCRITE et RANGÉE avec la fiche complète. À PART, et non des colonnes de plus
+# à FICHE_COMPLETE : `lire_table` exige l'en-tête exact, les fiches déjà au carnet deviendraient illisibles. Son nom ne commence
+# PAS par PREFIXE_DE_LA_FICHE : elle ne passe jamais pour une fiche. Absente au carnet : une ancienne
+# fiche ; le lanceur refuse une fiche neuve sans elle. Nombres entiers. Aucun tirage au sort (Jean-Luc, 27-12-2026 à 12h47).
+PREFIXE_DE_LA_FOURCHETTE = "FOURCHETTE_"
+FOURCHETTE_SELON_LE_DEPART = [
+    "id_version", "duree_ans",
+    "mauvais_eur", "normal_eur", "bon_eur",   # gain net PAR AN, rangs 5 %, 50 % et 95 % des départs ; vides : période trop courte
+    "departs_perdants_pct", "periodes_separees",   # la seconde : combien de fois la durée tient dans la période sans se recouvrir
+    "departs_essayes",   # tous les jours de départ possibles
+    "empreinte_des_resultats",
+]
+# CE QUE LE TRI A ÉCRIT DE SA DÉCISION (Jean-Luc, 27-12-2026 à 12h50) : SORTIE_DU_TRI_<stratégie>_<essai>.txt, copie à l'octet de la
+# sortie de TRIER_LES_VARIANTES.py, que le carnet ne gardait pas. Rangée avec la fiche ; LUE pour dire la raison, jamais recalculée.
+PREFIXE_DE_LA_SORTIE_DU_TRI = "SORTIE_DU_TRI_"
 # LES FICHIERS QUE LE CODE DE CALCUL NOMME ET QUI NE COMPTENT PAS EN ENTIER dans `empreinte_des_donnees` : les registres
 # partagés qui changent sans changer le calcul. Chacun porte ① LA VALEUR LUE À LA PLACE, obtenue en appelant la fonction
 # du jeu nommée ici (jamais recopiée, R-708), ou « » : le jeu ne l'ouvre jamais ; ② sa raison. Sans cette liste, aucun
@@ -1847,6 +1887,41 @@ IDENTITES_DES_SOCIETES = ["numero", "societe", "debut", "fin", "nom_cote", "mnem
 # par le LECTEUR UNIQUE, qui ne la reconnaît sous aucun mnémonique (livraison QE, A-713 ①, 14-11-2026) : un seul
 # endroit pour les deux bouts (R-708 : deux écritures d'une même valeur divergent toujours).
 MNEMONIQUE_NON_TROUVE = "non trouvé"
+
+# LES AVIS DES BANQUES (24-12-2026, A-1647 étape 2) — une seule table des avis publiés par les banques sur les sociétés du
+# CAC 40, chacun rattaché à la séance où l'on pouvait le connaître. ÉCRITE par programmes/FABRIQUER_LES_AVIS_DES_BANQUES.py,
+# jamais à la main (R-728) ; LUE par le seul programmes/LIRE_LES_AVIS_DES_BANQUES.py (R-708). Le sens de chaque colonne :
+#   mnemonique           la clé de la société, celle du lecteur des cours (« AC », « SORTIE67 »)
+#   banque               le nom unique de la banque (donnees/sources_avis/BANQUES_DES_AVIS.csv)
+#   date_publication     AAAA-MM-JJ ; la plus TARDIVE quand deux sources donnent le même avis à deux dates
+#   heure                HH:MM à Paris, vide si la source ne la donne pas
+#   seance_connue        la séance à la CLÔTURE de laquelle l'avis est réputé connu : c'est la seule date qu'un signal lit
+#   nature               NOTE (l'avis lui-même) · OBJECTIF (le titre ne parle que de l'objectif de cours) · MENTION (la
+#                        banque est citée, l'avis n'a pas été lu)
+#   avis_avant, avis_apres  acheter · conserver · vendre · vide (inconnu)
+#   sens                 relevé · abaissé · maintenu · ouverture · vide (inconnu)
+#   origine_du_sens      ECRIT (la source le dit) · DEDUIT (comparé au dernier avis connu de la même banque) · vide
+#   jours_depuis_l_avis_avant  quand avis_avant est déduit : l'âge en jours de calendrier de cet avis ; vide sinon
+#   objectif, devise     l'objectif de cours lu, vide le plus souvent
+#   sources              « finanzen », « bfm » ou « bfm+finanzen »
+#   lignes_d_origine     « fichier:ligne » de chaque ligne réunie, séparées par « + »
+AVIS_DES_BANQUES = ["mnemonique", "banque", "date_publication", "heure", "seance_connue", "nature", "avis_avant",
+                    "avis_apres", "sens", "origine_du_sens", "jours_depuis_l_avis_avant", "objectif", "devise", "sources",
+                    "lignes_d_origine"]
+NIVEAUX_D_UN_AVIS = ("vendre", "conserver", "acheter")   # du plus bas au plus haut : l'ordre dit « relevé » ou « abaissé »
+SENS_D_UN_AVIS = ("relevé", "abaissé", "maintenu", "ouverture")
+NATURES_D_UN_AVIS = ("NOTE", "OBJECTIF", "MENTION")
+ORIGINES_DU_SENS_D_UN_AVIS = ("ECRIT", "DEDUIT")
+# Les trois tables ÉCRITES À LA MAIN que lit le fabricant. BANQUES : chaque écriture d'une banque, son nom unique, sa
+# nature (BANQUE, ou PRESSE : un journal n'est pas une banque), le numéro de la société cotée qu'elle est elle-même
+# (`societe_maison` : une banque ne se note pas) et la raison d'un rapprochement. SOCIETES : le nom de société d'une
+# source, entre deux dates, et le numéro qu'il désigne dans IDENTITES_DES_SOCIETES ; numéro vide = on ne sait pas, rien
+# n'est relié, et `raison` dit pourquoi ; suite_coupee = « oui » quand la société change à la date de début (fusion) : un
+# avis d'avant cette date ne sert plus d'avis d'avant. TITRES : un titre de BFM Bourse que les motifs liraient mal ;
+# `ligne_d_origine` (« fichier:ligne », comme dans la table), son texte exact, sa juste lecture et sa raison.
+BANQUES_DES_AVIS = ["ecriture", "banque", "nature", "societe_maison", "raison"]
+SOCIETES_DES_AVIS = ["source", "nom_source", "debut", "fin", "numero", "suite_coupee", "raison"]
+TITRES_LUS_A_LA_MAIN = ["ligne_d_origine", "texte", "nature", "avis_avant", "avis_apres", "sens", "raison"]
 
 # Les ajustements que Yahoo applique à ses cours, jugés un par un contre une source officielle (A-539, 08-10-2026).
 # Écrit À LA MAIN, une ligne par ajustement, chacune avec sa preuve — comme DETACHEMENTS_OFFICIELS. Lu par
@@ -2740,7 +2815,8 @@ ETATS_DES_SOURCES = ("À EXAMINER", "À ACHETER", "EN ATTENTE", "SUIVIE", "EXPLO
 # entre valeurs, signal sur tout le marché) ; état (au catalogue, non testable, en fiche, jugée, réfutée, en vie) »).
 # Une ligne par idée C-nn. Il remplace le TEXTE de l'ÉTUDE 10 comme lieu du catalogue ; l'ÉTUDE 10 reste intacte.
 # ÉCRIT par programmes/TENIR_LE_CATALOGUE_DES_IDEES.py seulement (ajout en fin de fichier, jamais de réécriture d'une
-# ligne ; deux exceptions : `reclasser`, qui change la seule case `categorie` d'une ligne et garde l'ancienne dans ses
+# ligne ; trois exceptions : `relier`, qui ajoute à une idée la référence « FICHE:<id> » de sa stratégie (26-12-2026) ;
+# `reclasser`, qui change la seule case `categorie` d'une ligne et garde l'ancienne dans ses
 # références, « RECLASSEMENT:<date> — avant : <ancienne> — <raison> » ; et, le 23-12-2026, la colonne `categorie` ajoutée aux 179 lignes d'alors par
 # etudes/CATALOGUE_DES_IDEES_L8_Dim_20-12-2026/VERSER_LES_CATEGORIES_ET_LES_IDEES.py, avec, sur ces lignes, 37 cases
 # `references` et 2 cases `donnees` changées ; puis 8 catégories et 2 références changées sans trace, avant que `reclasser`
@@ -2798,6 +2874,40 @@ CATEGORIES_DU_CATALOGUE = {
 CATEGORIE_INCONNUE = "logique inconnue"
 CATEGORIE_REPETITION = "répétition de"
 CATEGORIE_HORS_SUJET = "hors sujet"
+# LA FICHE D'UNE IDÉE, UN SEUL FORMAT (décision de Jean-Luc du 26-12-2026 à 18h02 et 18h05, « 1 » deux fois). POURQUOI : chaque
+# conversation écrivait ses fiches à sa façon ; on ne pouvait ni les comparer, ni les comprendre six mois après. NOTER une idée
+# reste une ligne avec sa source, jamais bloquée ; la TESTER exige sa fiche, huit rubriques, aucune vide (« non dit » si la source
+# ne le dit pas). La fiche d'une idée refusée est la même : la raison du refus va dans la rubrique 8 (BACKLOG A-1660).
+# Un fichier par idée, <numéro du catalogue>.md. Dans echanges/ et non dans donnees/ : toute conversation peut l'écrire sur la
+# version officielle sans faire refuser une installation en cours. LES TITRES VIVENT ICI, ET NULLE PART AILLEURS (R-708) ; lus
+# par programmes/TENIR_LES_FICHES_DES_IDEES.py.
+DOSSIER_DES_FICHES_DES_IDEES = "echanges/fiches_des_idees"
+RUBRIQUES_D_UNE_FICHE = (
+    "L'idée, et pourquoi elle marcherait",
+    "Quand acheter",
+    "Quand vendre",
+    "D'où elle vient, et ce qu'on a vraiment lu",
+    "Ce que l'auteur a mesuré",
+    "Ce qui joue contre",
+    "Chez nous : données, nombre d'occasions, idées voisines",
+    "Décision : laquelle, quand, pourquoi, et ce qui la ferait changer",
+)
+A_REMPLIR = "À REMPLIR"        # le mot du modèle : une ligne qui commence ainsi compte comme vide
+# LES STRATÉGIES D'AVANT LA FICHE : les identifiants du registre des stratégies le 26-12-2026, jour de la décision. Elles se
+# testent sans fiche ; toute autre en exige une. POURQUOI UNE LISTE FIGÉE : la plupart des lignes du registre n'ont pas de date
+# d'inscription, donc « nouvelle » ne se lit pas sur la ligne. Une oubliée ici serait refusée, jamais acceptée en silence.
+# N'Y RIEN AJOUTER sans décision de Jean-Luc.
+STRATEGIES_D_AVANT_LA_FICHE = frozenset("""
+    C1-001 C1-001-RETEST C1-002 C1-002-RETEST C1-003 C1-003-RETEST C1-004 C1-004-RETEST C1-005 C1-005-RETEST
+    C1-006 C1-006-RETEST C1-007 C1-007-RETEST C2-001 C2-GAP-CONSENSUS C3-001 C3-001-RETEST C4-001 C4-001-RETEST
+    C4-002 C4-002-RETEST C4-BOLL C4-BOLL-RETEST C4-MFI C4-MFI-RETEST C4-RAV C4-RAV-ELARGI C4-RAV-RETEST C5-EI
+    C5-EI-PARAMS C5-EI-RETEST C5-TRIPLE C5-TRIPLE-RETEST C5-VOL C5-VOL-RETEST C5E10-A4-OOS C5E10-OBS-V1
+    C5E10-QA-V1 C5E10-SELECTION C5E10-TP5-SL5 CONNORS-RSI2-LIVRE CONNORS-RSI2-SOUS5 EXCL-BQ EXCL-BQ-RETEST
+    EXCL-INDIV EXCL-INDIV-RETEST FORCE-REL-252 IND-001 IND-001-RETEST IND-002 IND-002-RETEST IND-003
+    IND-003-RETEST IND-004 IND-004-RETEST IND-005 IND-005-RETEST IND-006 IND-006-RETEST IND-007 IND-007-RETEST
+    IND-008 IND-008-RETEST IND-009 IND-009-RETEST IND-010 IND-010-RETEST MA200-S1 MA200-S2 MA200-S3
+    PEU-LIQUIDES-60 RETOUR-MOYENNE-200
+""".split())
 # CE QU'UN ESSAI PASSÉ A DONNÉ (référence « ESSAI:<mot> — <où c'est écrit> ») : mot → (l'étape affichée, sa précision, la
 # note si une fiche existe). POURQUOI : l'étape se déduit de la fiche et du juge ; une idée essayée par une étude, sans
 # fiche, y paraîtrait neuve. « Idée » est réservé à ce qui n'a jamais été essayé (retouche demandée le 23-12-2026 :
@@ -2818,7 +2928,7 @@ ESSAIS_PASSES_DU_CATALOGUE = {
 DONNEES_DU_CATALOGUE = ("cours journaliers d'une valeur", "cours de plusieurs valeurs le même jour", "indice CAC 40",
                         "consensus des analystes", "dates de résultats/publications", "dividendes", "cours intraday",
                         "autre, présente", "autre, absente")
-MOMENTS_D_ACHAT_DU_CATALOGUE = ("ouverture du lendemain",
+MOMENTS_D_ACHAT_DU_CATALOGUE = ("ouverture du lendemain", "prix fixé pour le lendemain seulement",   # le second : A-1666, 27-12-2026
                                 "clôture du jour (habitude de l'auteur ; transposable à l'ouverture du lendemain)",
                                 "clôture du jour (c'est l'idée même)", "ordre à cours limité / à seuil",
                                 "ouverture J+2 / J+3 ou attente", "pendant la séance", "autre (avant une date)")
@@ -3153,6 +3263,11 @@ CONTRATS_PAR_FICHIER = {
     "NATURE_DES_TROUS.csv": NATURE_DES_TROUS,
     "PASSAGES_DANS_LE_CAC40.csv": PASSAGES_DANS_LE_CAC40,
     "IDENTITES_DES_SOCIETES.csv": IDENTITES_DES_SOCIETES,
+    # les avis des banques et leurs trois tables écrites à la main (A-1647, 24-12-2026)
+    "AVIS_DES_BANQUES.csv": AVIS_DES_BANQUES,
+    "BANQUES_DES_AVIS.csv": BANQUES_DES_AVIS,
+    "SOCIETES_DES_AVIS.csv": SOCIETES_DES_AVIS,
+    "TITRES_LUS_A_LA_MAIN.csv": TITRES_LUS_A_LA_MAIN,
     "AJUSTEMENTS_DE_YAHOO.csv": AJUSTEMENTS_DE_YAHOO,
     "EVENEMENTS_YAHOO.csv": EVENEMENTS_YAHOO,
     "claude_positions_ouvertes.csv": POSITION,
@@ -3251,10 +3366,11 @@ CONTRAT_DE_STRATEGIE = (
                "MODULE_POSITIONS:valeur_taxee (A-550) ; étude A-923, trou T1",
      "controle": "JUGE_DES_STRATEGIES:porte_0 + JUGE_DES_STRATEGIES:mnemoniques_absents_du_referentiel + "
                  "MODULE_POSITIONS:cout_d_un_ordre (barème des verdicts)"},
-    {"case": "tp", "type": "pourcent écrit, ou une vente sur signal « clôture > MM5 »",
+    {"case": "tp", "type": "pourcent écrit, ou une vente sur signal « clôture > MM5 », ou « sans objectif »",
      "admis": "fraction finie > 0, sans signe moins, au-dessus des frais (A8) ; AUCUNE borne haute (A-1149, A-1150) ; ou "
-              "« clôture > MMn », n ≥ 2 (vente après la première clôture au-dessus de la moyenne des n dernières, "
-              "COMMUN:lire_vente_sur_signal, A-645), admise au laboratoire, refusée au soir",
+              "« clôture > MMn », « clôture < MMn » (A-1659) ou « clôture = plus haut de n », n ≥ 2, ou « RSI2 > s », s de 1 à 99 (vente après la "
+              "première clôture qui donne le signal, COMMUN:lire_vente_sur_signal, A-645), admise au laboratoire, refusée au soir ; ou « sans objectif » (A-1666, "
+              "27-12-2026), admis et refusé de même, s'il reste un stop ou une durée pour vendre (A2)",
      "source": "JUGE_DES_STRATEGIES:seuil_de_la_fiche ; A-547, A-548 ; A-1150",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (seuil_de_la_fiche_ou_aucun)"},
     {"case": "sl", "type": "pourcent écrit, ou « sans stop »",
@@ -3282,10 +3398,12 @@ CONTRAT_DE_STRATEGIE = (
      "admis": "clés = noms Python, acceptées par la signature de la fonction (facultative mais contrôlée)",
      "source": "JUGE_DES_STRATEGIES:signal_de_la_fiche (inspect.signature(...).bind) ; A-542",
      "controle": "JUGE_DES_STRATEGIES:porte_0 + JUGE_DES_STRATEGIES:signal_de_la_fiche"},
-    {"case": "entree", "type": "texte", "admis": "OPEN_J+1, Open J+1, DÉFAUT (liste fermée)",
-     "source": "JUGE_DES_STRATEGIES:manques_du_jeu, ENTREES_JOUABLES ; R-601",
+    {"case": "entree", "type": "texte", "admis": "OPEN_J+1, Open J+1, DÉFAUT (liste fermée) ; ou, depuis le 27-12-2026 (A-1666), « prix fixé N % sous la clôture » "
+              "(N de plus de 0 à moins de 100, COMMUN:lire_achat_a_prix_fixe) : ordre valable la seule séance qui suit le signal, admis "
+              "au laboratoire avec « sans stop », et « sans objectif » ou une vente sur signal ; refusé au soir",
+     "source": "JUGE_DES_STRATEGIES:manques_du_jeu, moment_d_achat, ENTREES_JOUABLES ; R-601 ; A-1666",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (manques_du_jeu)"},
-    {"case": "donnees_demandees", "type": "liste séparée par « , », « ; » ou « + »", "admis": "« cours » ; « cours de toutes les valeurs » depuis le 22-12-2026 (C-35)",
+    {"case": "donnees_demandees", "type": "liste séparée par « , », « ; » ou « + »", "admis": "« cours » ; « cours de toutes les valeurs » depuis le 22-12-2026 (C-35) ; « avis des banques », avec la précédente, depuis le 24-12-2026 (A-1647)",
      "source": "JUGE_DES_STRATEGIES:manques_du_jeu, DONNEES_FOURNIES",
      "controle": "JUGE_DES_STRATEGIES:porte_0 (manques_du_jeu)"},
     {"case": "etat_vie", "type": "mot",
@@ -3308,7 +3426,7 @@ ETATS_DE_VIE_ADMIS = None
 # LES STRATÉGIES IMPOSSIBLES (BACKLOG A-1148, A-1149, A-1150 ; typologie v2 du 02-12-2026). EN UNE PHRASE : une fiche
 # n'est SORTIE du circuit que si elle est IMPOSSIBLE — sans sens physique ou arithmétique ; tout réglage VOULU par une
 # décision de Jean-Luc (« sans stop », A-541 ; horizon « aucune », A-645 ; objectif très haut, A-1149 ; vente sur signal,
-# A-645) est TRAITÉ, jamais sorti ici. Décision de Jean-Luc du 02-12-2026 à 13h13 (A-1148) : « il faut bien sûr que le
+# A-645 ; « sans objectif », A-1666) est TRAITÉ, jamais sorti ici. Décision de Jean-Luc du 02-12-2026 à 13h13 (A-1148) : « il faut bien sûr que le
 # circuit détecte qu'il y a un problème et sorte proprement ces stratégies qui sont délirantes ». Les huit critères
 # vivent ICI, une fois (R-708 : deux écritures d'une même chose divergent toujours) ; `criteres_impossibles` les mesure,
 # `manques_du_contrat` les rend avec leur numéro, et chaque maillon qui refuse écrit la fiche au fichier des mises à part
@@ -3360,7 +3478,7 @@ CODE_RESULTAT_AUCUNE_OPERATION = 4
 # Les contrôles qui touchent au SIGNAL et au SOIR rendent des motifs qui ne nomment pas toujours leur case (« le module
 # … n'expose pas la fonction … », « sans stop : … ») : ils sont alors attribués au GROUPE de cases que ce contrôle lit.
 GROUPE_DU_SIGNAL = ("module_signal", "fonction_signal", "reglages_signal")
-GROUPE_DU_SOIR = ("tp", "sl", "horizon")
+GROUPE_DU_SOIR = ("tp", "sl", "horizon")   # et « entree » à prix fixé (A-1666), dont le refus nomme l'achat
 
 
 class ContratImpossible(RuntimeError):
@@ -3476,7 +3594,7 @@ def criteres_impossibles(fiche, J=None):
       `sl` « -100% » → [] (100 % pile vaut « sans stop ») ; C5E10-QA-V1 du registre → [].
       [rend: 1]
     ⑥ TRAITEMENT — A1 : une case de CASES_DU_CRITERE_A1 vide (`J.VIDE`), ou une période qui n'a pas la forme « date ->
-      date » · A2 : `tp` vide ET `sl` vide, « sans stop » ou 100 % ET `horizon` vide ou « aucune » · A3 : `tp` écrit avec
+      date » · A2 : `tp` vide ou « sans objectif » ET `sl` vide, « sans stop » ou 100 % ET `horizon` vide ou « aucune » · A3 : `tp` écrit avec
       « - », ou lu par `J.pourcent` à zéro, négatif ou non fini · A4 : `sl` (hors « sans stop ») écrit avec « + », ou lu
       à zéro ou non fini · A5 : `sl` lu au-delà de COMMUN.STOP_MAXIMUM_EN_FRACTION · A6 : `horizon` écrit en entier
       (« N » ou « Nj ») nul ou négatif · A7 : période de la bonne forme que `J.bornes_de_la_periode` refuse (date hors
@@ -3487,8 +3605,8 @@ def criteres_impossibles(fiche, J=None):
       Les lectures sont celles du juge (`J.pourcent`, `J.bornes_de_la_periode`, `J.VIDE`, R-708).
     ⑨ CE QUI CLOCHE — ① La FORME de la période (A1 contre A7) et la forme entière de l'horizon (A6) sont relues ici par
       un motif : une seconde écriture d'une forme que `bornes_de_la_periode` et `lire_horizon_ou_aucune` portent déjà
-      (R-708), parce que ces deux fonctions ne disent pas POURQUOI elles refusent. ② A2 ignore la vente sur signal :
-      aucune case de la fiche ne la porte encore (lot A-645) ; aujourd'hui un `tp` vide est de toute façon refusé.
+      (R-708), parce que ces deux fonctions ne disent pas POURQUOI elles refusent. ② Une vente
+      sur signal remplit la case `tp` : A2 ne la touche pas (A-645) ; un `tp` vide est de toute façon refusé.
       ③ Une vente à découvert (C-109) viserait une baisse : A3 la refuserait — décision ouverte, comportement d'avant.
     ⑩ EFFET — Aucun.
     ⑪ TERMINAISON — Rend toujours la main.
@@ -3512,7 +3630,8 @@ def criteres_impossibles(fiche, J=None):
     sl_sans_stop = _COMMUN.est_le_mot_du_stop_aucun(sl_texte)
     sl_v = None if (sl_sans_stop or _vide("sl")) else J.pourcent(sl_texte)
     h = _COMMUN.lire_horizon_ou_aucune(_lu("horizon"))
-    if (_vide("tp") and (_vide("sl") or sl_sans_stop or sl_v == _COMMUN.STOP_MAXIMUM_EN_FRACTION)
+    if ((_vide("tp") or _COMMUN.est_le_mot_de_l_objectif_aucun(_lu("tp")))   # « sans objectif » : A-1666, 27-12-2026
+            and (_vide("sl") or sl_sans_stop or sl_v == _COMMUN.STOP_MAXIMUM_EN_FRACTION)
             and (_vide("horizon") or h is _COMMUN.HORIZON_AUCUNE)):
         trouves.append(("A2", "tp", "tp %r, sl %r, horizon %r" % (_lu("tp"), sl_texte, _lu("horizon"))))
     if not _vide("tp"):
@@ -3569,6 +3688,8 @@ def objectif_sous_les_frais(fiche, codes, dates, mod_pos, mod_jug, bareme, J=Non
     except ValueError:
         return None
     if isinstance(tp, _COMMUN.VenteSurSignal):   # pas d'objectif, donc aucun objectif sous les frais (A-645)
+        return None
+    if tp is _COMMUN.OBJECTIF_AUCUN:             # de même « sans objectif » (A-1666)
         return None
     if sl is _COMMUN.STOP_AUCUN:
         sl = _COMMUN.STOP_MAXIMUM_EN_FRACTION
@@ -4088,7 +4209,8 @@ def lignes_du_registre(chemin):
       `C5-EI-PARAMS`, gardée telle quelle ; `tests/EPREUVES_DES_COMPTABILITES_Dim_27-09-2026.py`, qui réécrit le
       registre de sa copie ; `tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py`) ; et
       `lignes_du_registre_pour_compter_k`, ici, pour le compte de k du juge ; et `ligne_du_registre_par_empreinte`,
-      ici, pour le rejeu des corrections un jeton (21-12-2026). AUCUN fichier de
+      ici, pour le rejeu des corrections un jeton (21-12-2026) ; et `cases_ecrites_au_registre`, ici, pour le verrou de
+      l'examen (24-12-2026). AUCUN fichier de
       `programmes/` autre que ce contrat ne l'appelle : un programme qui lirait toutes les lignes jugerait une ligne
       que n°83 a remplacée (superviseur R-759 du 05-11-2026 à 09h05, propriété P1). Le cas G4 de
       `tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py` le garde.
@@ -4185,6 +4307,32 @@ def ligne_du_registre_par_empreinte(chemin, strategie, empreinte):
     bonnes = [l for l in lignes_du_registre(chemin)
               if (l.get("id") or "") == strategie and empreinte_d_une_fiche(l) == empreinte]
     return bonnes[-1] if bonnes else None
+
+
+def cases_ecrites_au_registre(racine, identifiant, colonne):
+    """Rend tout ce qu'une case d'une fiche du registre des stratégies a porté, lignes remplacées comprises.
+
+    ① RÔLE — La lecture de l'historique dont a besoin le verrou de l'examen : savoir si une ligne ancienne d'une fiche
+      portait une marque que la dernière n'a plus. Elle vit ici, au contrat, parce que la lecture de l'historique est
+      réservée au contrat (superviseur R-759 du 05-11-2026 à 09h05, propriété P1, gardée par G4 de
+      `tests/EPREUVES_DU_REGISTRE_DES_STRATEGIES_Jeu_05-11-2026.py`).
+    ② CONTEXTE D'APPEL — `_examen_ferme` de programmes/JUGER_UNE_FICHE.py, quand la dernière ligne ne tranche pas.
+    ③ ENTRÉE — `racine` : la racine du dépôt · `identifiant` : celui de la fiche · `colonne` : le nom de la case, exemple « bloque_par ».
+    ④ CONDITIONS D'ENTRÉE — Celles de `lire_les_fiches`.
+    ⑤ SORTIE — UNE valeur : la liste des textes de la case, dans l'ordre du fichier ; vide si la fiche n'y est pas.
+      [rend: 1]
+    ⑥ TRAITEMENT — lire toutes les lignes par `lignes_du_registre`, garder celles de la fiche (`cle_d_identite`).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Ajouter une ligne est le geste normal du registre (R-727) : sans l'histoire, une marque oubliée et une
+      marque retirée exprès s'écrivent pareil (superviseur R-759 du 24-12-2026, réserve R1).
+    ⑨ CE QUI CLOCHE — Une ligne réécrite sur place, ou une fiche renommée, n'a plus d'histoire ici.
+    ⑩ EFFET — Lit le fichier.
+    ⑪ TERMINAISON — Rend la main ; lève FileNotFoundError si le fichier manque.
+      [sort: non]
+    """
+    import os as _os
+    return [l.get(colonne) or "" for l in lignes_du_registre(_os.path.join(racine, REGISTRE_DES_STRATEGIES))
+            if cle_d_identite(l.get("id")) == cle_d_identite(identifiant)]
 
 
 def fiches_du_registre(chemin):
@@ -5592,30 +5740,19 @@ COLONNE_DES_RETIREES_PAR_LA_PURGE_70 = "operations_70_retirees_par_la_purge"
 # p70 : la probabilité qu'une version SANS talent fasse aussi bien sur les 70 % (`MODULE_JUGEMENT.
 #   probabilite_que_le_gain_soit_du_hasard`, au seuil 1 ÷ N de l'essai) ; texte « %.6g », vide si non mesurée.
 COLONNE_P70 = "p70"
-# p_hasard_70 : la part des tirages du jour au hasard du même type (199 tirages, `MODULE_CONTROLE_2_DU_HASARD.
-#   TIRAGES_DU_FILTRE_LARGE`) qui font aussi bien que la version sur les 70 % (`mesurer_le_hasard`) ; vide si non mesurée.
+# p_hasard_70 : la probabilité d'arriver sans talent au résultat de la version sur les 70 %, contre un placement sans idée fait dans la même
+#   météo du marché (`mesurer_le_hasard`, A-1668) ; vide si non mesurée, ou si le contrôle ne prouve rien pour cette version.
 COLONNE_P_HASARD_70 = "p_hasard_70"
-# tirages_hasard_70 : le nombre de tirages exploités qui a donné p_hasard_70 (une DONNÉE, pas une constante : le tri
-#   vérifie DÉL-D38, « 1 ÷ tirages passe sous la barre ») ; vide si non mesurée.
+# tirages_hasard_70 : COMMENT p_hasard_70 a été mesurée. Depuis le 28-12-2026, le mot SANS_TIRAGE_A_METEO_EGALE. Un NOMBRE dit l'ancien calcul
+#   (des dates tirées au sort) : le tri le refuse, « à rejouer ». Vide si non mesurée.
 COLONNE_TIRAGES_HASARD_70 = "tirages_hasard_70"
-# placements_log10_hasard_70 (défaut M-2 de Cowork, RELU f001408cb ; décision de Jean-Luc du 13-12-2026 à 18h05, « 1 »,
-#   après l'avis d'expert : « le TRI des 70 % applique la MÊME règle des placements que le juge ») : le logarithme
-#   décimal du nombre total de placements distincts du jour au hasard des 70 % (case `placements_log10` du rendu de
-#   `MODULE_JUGEMENT.etalon_hasard`, produit des départs des grappes), écrit « %.17g » pour être relu à l'identique ;
-#   le tri le passe à `MODULE_CONTROLE_2_DU_HASARD.juger_les_placements` avec la largeur du filtre large. Vide si
-#   p_hasard_70 est vide.
+# LE MOT (A-1668, 28-12-2026) : rien n'est tiré, p_hasard_70 vient de la courbe en cloche. ÉCRIVAIN : JOUER_LES_VERSIONS. LECTEURS : le tri et la
+#   fiche complète.
+SANS_TIRAGE_A_METEO_EGALE = "aucun, à météo égale"
+# placements_log10_hasard_70 : TOUJOURS VIDE depuis le 28-12-2026 (A-1668). Elle portait le nombre de dates possibles de l'ancien tirage (règle des
+#   placements, A-1471, Jean-Luc 13-12-2026 à 14h24). La colonne est GARDÉE : la retirer changerait l'en-tête, et plus aucun tableau déjà
+#   rangé au carnet ne se relirait.
 COLONNE_PLACEMENTS_HASARD_70 = "placements_log10_hasard_70"
-# LA CASE DES GRAPPES NON PLACÉES FAUTE D'ACTIONS PERMISES (superviseur R-759 du 17-12-2026, amendement A2 ; délégation
-#   de Jean-Luc du 16-12-2026 à 07h22, « Tu as délégation pour terminer tout les traitements selon les avis de
-#   l'expert ») : une case du rendu de `MODULE_JUGEMENT.etalon_hasard` en mode « meme_type » — le nombre d'opérations,
-#   cumulé sur les tirages, dont la grappe n'a pas pu être placée en ESSAIS_DU_MOTIF essais faute d'actions permises
-#   aux jours de ses étiquettes. Un entier ≥ 0. ÉCRIVAIN : `MODULE_JUGEMENT.etalon_hasard`. LECTEUR :
-#   `MODULE_CONTROLE_2_DU_HASARD.mesurer_le_hasard`, qui rend INCONNU si elle n'est pas nulle (jamais une grappe
-#   retirée en silence : sans elle, le hasard serait calculé sans les grappes les plus chargées — les achats massifs,
-#   souvent des rebonds — un biais de sélection impossible à signer) et l'AFFICHE dans ses cases. Avant le
-#   17-12-2026, ces grappes tombaient dans `operations_sans_achat_termine` (la borne d'A-1128, la fin des données),
-#   au message trompeur.
-CASE_SANS_ACTIONS_PERMISES = "operations_sans_actions_permises"
 # raison_e4_2_70 : vide si les deux probabilités sont mesurées ; sinon ce qui les empêche (« p70 : … ; hasard : … »).
 COLONNE_RAISON_E4_2_70 = "raison_e4_2_70"
 # ═══ LOT DES MANQUES DU JUGE (05-12-2026 ; A-1347, décision de Jean-Luc du 05-12-2026 à 21h42) — DEUX AFFICHAGES NÉS
@@ -5690,8 +5827,7 @@ RESULTATS_DES_VERSIONS = [
     # constantes plus haut). Un fichier écrit avant le 05-12-2026 ne les porte pas : l'assemblage et le tri le refusent
     # (en-tête différent du contrat) — la moulinette se rejoue.
     COLONNE_P70, COLONNE_P_HASARD_70, COLONNE_TIRAGES_HASARD_70, COLONNE_RAISON_E4_2_70,
-    # M-2 (décision de Jean-Luc du 13-12-2026 à 18h05, « 1 », après l'avis d'expert) : les placements du hasard
-    # des 70 %. Un fichier écrit avant le 13-12-2026 ne la porte pas : l'assemblage et le tri le refusent (en-tête
+    # Toujours vide depuis le 28-12-2026 (A-1668, voir sa constante) ; ajoutée le 13-12-2026 (M-2). Un fichier écrit avant le 13-12-2026 ne la porte pas : l'assemblage et le tri le refusent (en-tête
     # différent du contrat) — la moulinette se rejoue, comme pour E4-2.
     COLONNE_PLACEMENTS_HASARD_70,
     # LOT DES MANQUES DU JUGE (05-12-2026) : l'origine du gain et la taille d'effet des 70 %, AFFICHÉES au verdict (voir
