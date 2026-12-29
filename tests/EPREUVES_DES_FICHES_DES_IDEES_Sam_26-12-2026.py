@@ -8,13 +8,15 @@
 ② CONTEXTE D'APPEL — Le certificateur, et à la main :
   `python3 tests/EPREUVES_DES_FICHES_DES_IDEES_Sam_26-12-2026.py <racine> [--saboter]`.
 ③ ENTRÉE — La racine d'un clone ; `--saboter`.
-④ CONDITIONS D'ENTRÉE — Les programmes existent sous la racine. Le vrai catalogue et les vraies fiches ne sont PAS lus.
+④ CONDITIONS D'ENTRÉE — Les programmes existent sous la racine. Le vrai catalogue est là : une épreuve, « vraie_ligne », en lit
+  UNE ligne ; absent, elle rougit (R-732). Les vraies fiches ne sont PAS lues.
 ⑤ SORTIE — UNE valeur : 0 tout est vert (avec --saboter : et chaque sabotage a rougi l'épreuve qu'il vise) · 1 sinon.
-⑥ TRAITEMENT — ① écrire dans un dossier jetable un petit catalogue de VRAIES lignes figées le 26-12-2026 (R-732) · ② jouer chaque
+⑥ TRAITEMENT — ① écrire dans un dossier jetable un petit catalogue de lignes INVENTÉES, ou d'une vraie ligne lue à l'instant (R-732) · ② jouer chaque
   cas · ③ avec --saboter, changer une ligne du programme, exiger que l'épreuve visée rougisse. Le lanceur est lancé pour de vrai,
   dans un autre processus, sur un dossier sans cours : il refuse ou s'arrête avant tout calcul.
 ⑦ UNITÉ — Des épreuves.
-⑧ POURQUOI — Lignes figées : la vraie liste change chaque jour, et une faute de frappe y arrêterait des livraisons sans rapport.
+⑧ POURQUOI — Lignes inventées : la vraie liste change chaque jour, et une faute de frappe y arrêterait des livraisons sans rapport ;
+  et ce fichier part au dépôt PUBLIC, où aucune ligne de donnees/ ne se publie (A-555, A-662 ; refus C8 du 29-12-2026).
 ⑨ CE QUI CLOCHE — La porte du séquenceur est éprouvée dans tests/EPREUVES_DU_SEQUENCEUR_Mer_23-12-2026.py (C23), le contrôle du soir
   dans tests/EPREUVES_DES_SOURCES_Ven_25-12-2026.py (fiche_incomplete), le lien idée-stratégie dans
   tests/EPREUVES_DU_CATALOGUE_DES_IDEES_Dim_20-12-2026.py (E20).
@@ -23,6 +25,7 @@
   [sort: oui]
 """
 import contextlib
+import csv
 import io
 import os
 import shutil
@@ -41,10 +44,11 @@ CODE = {n: open(os.path.join(PROGRAMMES, n), encoding="utf-8").read() for n in (
 OUTIL = "tests/EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py"      # il porte `ecrire_dans_la_copie`, dont d'autres épreuves se servent
 CODE_DE_L_OUTIL = open(os.path.join(RACINE, OUTIL), encoding="utf-8").read()
 ANCIENNE, NEUVE = "CONNORS-RSI2-LIVRE", "ESSAI-NEUF"      # au registre le 26-12-2026 ; inventée
-# DEUX VRAIES LIGNES du catalogue, figées le 26-12-2026 ; C-104 et C-308 portent en plus la stratégie inventée selon le cas.
+# DEUX LIGNES INVENTÉES, de la forme des vraies (un « ; » entre guillemets, des renvois séparés par « | ») : ce fichier est PUBLIC,
+# une vraie ligne ne s'y écrit jamais (A-555, A-662) ; l'épreuve « vraie_ligne » en lit une. NEUVE s'y ajoute selon le cas.
 CATALOGUE = """%s
-C-104;Le RSI cumulé (idée ⑦ · chapitre 9);"Acheter quand la somme des notes de force sur 2 jours (RSI 2) des deux dernières séances passe sous un seuil (35 ou 50 sur l'indice, 10 sur les actions) ; revendre quand la note repasse au-dessus de 65.";Repli dans une hausse;ÉTUDE 10, FAMILLE I — LE LIVRE DE CONNORS ET ALVAREZ (13) — *ajoutée le 10-10-2026*;2026-10-10;cours journaliers d'une valeur;"clôture du jour (habitude de l'auteur ; transposable à l'ouverture du lendemain)";signal par valeur;ETUDE10:898 | INVENTAIRE:120
-C-308;Le RSI à 2 jours sous 5 dans une hausse, achat et vente du livre (CONNORS-RSI2-LIVRE);Acheter une forte baisse de deux jours.;Repli dans une hausse;ÉTUDE 10, fiche C-103;2026-12-25;cours journaliers d'une valeur;ouverture du lendemain;signal par valeur;FICHE:CONNORS-RSI2-LIVRE
+C-104;L'idée inventée (essai ① · première);"Acheter quand la note inventée passe sous un seuil (1 ou 2) ; revendre quand elle repasse au-dessus.";Catégorie inventée;LE LIVRE INVENTÉ (1) — *ajoutée pour l'essai*;2026-01-01;donnée inventée;"moment inventé (le soir ; ou le lendemain)";signal par valeur;ETUDE0:1 | INVENTAIRE:120
+C-308;La seconde idée inventée (CONNORS-RSI2-LIVRE);Acheter une baisse inventée.;Catégorie inventée;Source inventée, fiche C-104;2026-01-02;donnée inventée;moment inventé;signal par valeur;FICHE:CONNORS-RSI2-LIVRE
 """ % ";".join(C.CATALOGUE_DES_IDEES_COLONNES)
 UNE = CATALOGUE.replace("INVENTAIRE:120", "INVENTAIRE:120 | FICHE:" + NEUVE)
 DEUX = UNE.replace("FICHE:CONNORS-RSI2-LIVRE\n", "FICHE:CONNORS-RSI2-LIVRE | FICHE:%s\n" % NEUVE)
@@ -53,7 +57,7 @@ DEUX = UNE.replace("FICHE:CONNORS-RSI2-LIVRE\n", "FICHE:CONNORS-RSI2-LIVRE | FIC
 def fiche(numero="C-104", titres=None, **corps):
     """Rend une fiche remplie ; `r3="…"` remplace le corps de la rubrique 3 ; `titres` remplace les titres. (rend: 1 ; sort: non)"""
     titres = titres or ["%d · %s" % x for x in enumerate(C.RUBRIQUES_D_UNE_FICHE, 1)]
-    return "# %s · Le RSI cumulé\n" % numero + "".join(
+    return "# %s · L'idée inventée\n" % numero + "".join(
         "\n## %s\n\n%s\n" % (t, corps.get("r%d" % i, "non dit")) for i, t in enumerate(titres, 1))
 
 
@@ -119,8 +123,27 @@ def le_modele(code):
     c1, _e = b.commande("modele", "C-104")
     texte = open(b.m.chemin_de_la_fiche(b.d, "C-104"), encoding="utf-8").read()
     c2, ecran = b.commande("controler")
-    return (c1 == 0 and texte.startswith("# C-104 · Le RSI cumulé (idée ⑦") and "LE LIVRE DE CONNORS" in texte.split("## 4")[1].split("## 5")[0]
+    return (c1 == 0 and texte.startswith("# C-104 · L'idée inventée (essai ①") and "LE LIVRE INVENTÉ" in texte.split("## 4")[1].split("## 5")[0]
             and c2 == 1 and ecran.count(" vide (") == len(C.RUBRIQUES_D_UNE_FICHE))
+
+
+def vraie_ligne(code):
+    """La première ligne bien formée du VRAI catalogue, lue à l'instant et jamais écrite ici : son modèle porte son nom, sa phrase
+    et sa source. Une ligne abîmée est sautée ; aucun catalogue, ou aucune ligne : rouge (R-732, R-734). (rend: 1 ; sort: non)"""
+    with open(os.path.join(RACINE, C.CATALOGUE_DES_IDEES), encoding="utf-8", newline="") as f:
+        ligne = next((x for x in list(csv.reader(f, delimiter=";"))[1:]
+                      if len(x) == len(C.CATALOGUE_DES_IDEES_COLONNES) and all(c.strip() for c in x)), None)
+    if ligne is None:
+        raise ValueError("aucune ligne bien formée au vrai catalogue")
+    texte = io.StringIO()
+    csv.writer(texte, delimiter=";", lineterminator="\n").writerows([C.CATALOGUE_DES_IDEES_COLONNES, ligne])
+    idee, b = dict(zip(C.CATALOGUE_DES_IDEES_COLONNES, ligne)), Banc(code, texte.getvalue())
+    c, _e = b.commande("modele", idee["numero"])
+    if c != 0:
+        return False
+    rendu = open(b.m.chemin_de_la_fiche(b.d, idee["numero"]), encoding="utf-8").read()
+    return (rendu.startswith("# %s · %s\n" % (idee["numero"], idee["idee"])) and idee["phrase_simple"] in rendu.split("## 2")[0]
+            and idee["source"].rstrip(".") in rendu.split("## 4")[-1])
 
 
 def modele_inconnu(code):
@@ -205,6 +228,7 @@ CAS = {
     "ecriture_par_lien": ecriture_par_lien,
     "ecriture_par_dossier_lie": ecriture_par_dossier_lie,
     "modele": le_modele,
+    "vraie_ligne": vraie_ligne,
     "modele_inconnu": modele_inconnu,
     "modele_deja_la": modele_deja_la,
     "complete": lambda c: constats(c, None, C_104=fiche()),
@@ -233,6 +257,7 @@ SABOTAGES = [
     (OUTIL, "    if os.path.islink(chemin):\n        os.remove(chemin)\n", "", "ecriture_par_lien"),
     (OUTIL, "raise ValueError(\"%s mène hors", "print(\"%s mène hors", "ecriture_par_dossier_lie"),
     (FICHES, 'connu = {1: idee["phrase_simple"], 4:', "connu = {1:", "modele"),
+    (FICHES, '1: idee["phrase_simple"]', '1: idee["categorie"]', "vraie_ligne"),
     (FICHES, "    if idee is None:\n", '    idee = idee or {"idee": "", "phrase_simple": "", "date": "", "source": ""}\n    if False:\n', "modele_inconnu"),
     (FICHES, 'open(chemin, "x"', 'open(chemin, "w"', "modele_deja_la"),
     (FICHES, r'r"\w\w"', r'r"\w\w\w\w"', "complete"),
