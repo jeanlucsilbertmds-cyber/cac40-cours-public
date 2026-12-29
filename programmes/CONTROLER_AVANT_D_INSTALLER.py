@@ -30,11 +30,12 @@ LES DIX CONTRÔLES, chacun avec l'incident qui l'a fait naître :
   C3  Aucun passage d'épreuves de la branche n'est en cours sans avoir fini son job « preparer » : tant qu'il en
       reste un, RIEN NE SE POUSSE sur la branche. Même incident, et celui du 18-12-2026 (passage 50302297659 refusé,
       environ 1 h 20 perdues).
-  C4  Aucun circuit concurrent (circuit du soir, certification) ne prendra les places pendant la fenêtre : horaires
+  C4  Aucun circuit concurrent (circuit du soir, certification) ne tourne ni n'attend son tour (sinon ROUGE) ; un départ
+      seulement prévu pendant la fenêtre AVERTIT (A-1680, 28-12-2026 ; avant, il refusait) : horaires
       lus dans les fiches du dépôt PUBLIC, jour de la semaine, retard possible de GitHub, passages en cours ou en
       file. Incident : certification de nuit du 18 au 19-12-2026 (18 places pendant 3 h).
-  C5  Le clone local est à jour avec main, ne garde aucune référence epreuves-longues ancienne, porte celles des
-      envois retenus, et le disque a assez de place. Incidents : INSTALLER à plus de 20 min avec 4 773 références
+  C5  Le clone local est à jour avec main, porte les références des envois retenus, et le disque a assez de place (sinon
+      ROUGE) ; des références epreuves-longues anciennes AVERTISSENT (A-1680 ; avant, elles refusaient). Incidents : INSTALLER à plus de 20 min avec 4 773 références
       (A-1529) ; disque à 829 Mo le 18-12-2026.
   C6  RETIRÉ le 20-12-2026 (« les codes de la note sont exactement ceux de la série ») : couvert par C2, qui appelle
       prouver_les_epreuves (codes de la note relue, familles dépliées, chacun prouvé). Ce qui n'est plus signalé :
@@ -67,7 +68,8 @@ LES DIX CONTRÔLES, chacun avec l'incident qui l'a fait naître :
       PORTES_DU_PREMIER_VERDICT.refus_du_calibrage refusait ; le contrôle était tout vert.
 
 ① RÔLE — Jouer les contrôles de CONTROLES_MESURES par programme sur une branche, imprimer les gestes C1 et C10, rendre un verdict et un code.
-② CONTEXTE D'APPEL — Juste avant programmes/INSTALLER.py, par le Chat, depuis la racine de son clone privé :
+② CONTEXTE D'APPEL — Par programmes/INSTALLER.py lui-même, à chaque installation (`controler_avant`, A-1680, décision de
+  Jean-Luc du 28-12-2026 à 23h40), comme programme à part ; à la main aussi, pour savoir avant, depuis la racine du clone :
   python3 -B programmes/CONTROLER_AVANT_D_INSTALLER.py travail-x [--racine=DOSSIER] [--fenetre-min=N]
   [--maintenant=AAAA-MM-JJTHH:MM] ; et, comme CONTRÔLE STANDARD de toute étape à installer, par l'outil de
   planification : programmes/ADAPTATEUR_PILOTAGE_CAC40.py l'ajoute aux CONTROLES_DU_PASSAGE de chaque étape rangée
@@ -78,8 +80,9 @@ LES DIX CONTRÔLES, chacun avec l'incident qui l'a fait naître :
   LIVRER_REPO_PUBLIC (« propriétaire/nom » du dépôt public).
 ④ CONDITIONS D'ENTRÉE — git et gh fonctionnent ; LIVRER.py, INSTALLER.py, FABRIQUER_LE_CIRCUIT_PUBLIC.py et
   RESULTATS_DES_EPREUVES_LONGUES.py sont à côté de ce fichier. Sinon les contrôles concernés sont IMPOSSIBLES (code 4).
-⑤ SORTIE — Des lignes « Cn VERT|ROUGE|IMPOSSIBLE — … », deux lignes « Cn GESTE DU CHAT — … », puis UNE ligne VERDICT.
-  UNE valeur : le code de sortie — 0 tous les contrôles mesurés verts · 3 au moins un ROUGE (convention ALERTE de
+⑤ SORTIE — Des lignes « Cn VERT|AVERTI|ROUGE|IMPOSSIBLE — … » (lues par INSTALLER : ne pas changer leur forme), sous
+  chaque refus « À FAIRE Cn — geste », deux lignes « Cn GESTE DU CHAT — … », puis UNE ligne VERDICT.
+  UNE valeur : le code de sortie — 0 aucun contrôle mesuré ne refuse (verts ou avertis) · 3 au moins un ROUGE (convention ALERTE de
   PILOTER_UN_PLANNING.lancer_les_controles) · 4 au moins un IMPOSSIBLE et aucun ROUGE (R-734 : un contrôle qui n'a pas
   pu tourner ne rend jamais 0) · 2 appel mal formé. Le code 0 ne dit RIEN de C1 et C10 : la ligne VERDICT le répète.
 ⑥ TRAITEMENT — `lire_le_distant` (un ls-remote, un fetch qui met à jour origin/main et origin/<branche>) →
@@ -128,7 +131,8 @@ import PORTES_DU_PREMIER_VERDICT as PO  # noqa: E402 — R-708 : la sélection d
 PARIS = ZoneInfo("Europe/Paris")
 UTC = datetime.timezone.utc
 VERT, ROUGE, IMPOSSIBLE = "VERT", "ROUGE", "IMPOSSIBLE"
-CODE_DE = {VERT: 0, ROUGE: 3, IMPOSSIBLE: 4}
+AVERTI = "AVERTI"   # constaté et dit, sans refuser (A-1680, 28-12-2026 : C4 pour un circuit prévu, C5 pour le rangement)
+CODE_DE = {VERT: 0, AVERTI: 0, ROUGE: 3, IMPOSSIBLE: 4}
 # Fenêtre par défaut : la borne de la republication qu'INSTALLER enchaîne, 7 200 s (INSTALLER.py, ⑦ de
 # republier_apres_installation, « bornes : 7 200 pour publier »), arrondie en minutes.
 FENETRE_MIN = 120
@@ -148,6 +152,20 @@ PREFIXE_DES_RESULTATS_DISTANTS = "refs/heads/epreuves-longues/"
 CONTROLES_MESURES = ("C2", "C3", "C4", "C5", "C7", "C8", "C9", "C12")
 JOB_DE_PREPARATION = "preparer"
 JOB_D_UNE_EPREUVE = "jouer "   # « name: jouer ${{ matrix.code }} » du gabarit EPREUVES (FABRIQUER_LE_CIRCUIT_PUBLIC)
+# Le geste qui répare, imprimé sous chaque contrôle qui refuse et repris par INSTALLER (A-1680).
+GESTES = {
+    "C2": "suivre le motif ci-dessus : relecture de Cowork à refaire, épreuves à rejouer, ou la commande git donnée",
+    "C3": "attendre la fin du passage nommé, sans rien pousser sur la branche, puis relancer",
+    "C4": "attendre la fin du circuit nommé, puis relancer",
+    "C5": "lancer la commande donnée ; si le disque est plein, effacer ses propres copies de travail",
+    "C7": "ajouter l'épreuve nommée à la liste « A JOUER SUR GITHUB » de la note, et la jouer",
+    "C8": "retirer du fichier nommé la ligne de données, le lien ou le jeton, puis faire relire",
+    "C9": "faire juger les commits nommés par un superviseur, et verser son rapport qui les cite dans echanges/",
+    "C12": f"ajouter `{C.CODE_DU_CALIBRAGE_DE_K}` à la note et le jouer sur la pointe de la branche",
+}
+GESTE_GITHUB = "GitHub ne répond pas, ou sa réponse est illisible : réessayer"
+GESTE_BRANCHE_ABSENTE = "vérifier le nom de la branche et la pousser, puis relancer"
+GESTE_IMPOSSIBLE = "la mesure n'a pas pu se faire : lire le motif ci-dessus, puis relancer"
 DOSSIERS_DES_COMMITS_DE_CODE = ("tests", "programmes")
 MOTIF_DES_RAPPORTS = re.compile(r"^echanges/RAPPORT_SUPERVISEUR_[^/]*$")
 MOTIF_SHA = re.compile(r"\b[0-9a-f]{7,40}\b")
@@ -165,6 +183,23 @@ class Rouge(Exception):
     ⑥ TRAITEMENT — Celui d'Exception.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-734 : une mesure impossible ne se confond ni avec un vert ni avec un rouge.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — —
+    """
+
+
+class Averti(list):
+    """Les lignes de constat d'un contrôle qui avertit sans refuser.
+
+    ① RÔLE — Distinguer « rien à dire » (VERT) de « à savoir, sans empêcher d'installer » (AVERTI).
+    ② CONTEXTE D'APPEL — Rendue par `controle_c4` et `controle_c5` ; reconnue par `jouer`.
+    ③ ENTRÉE — Les lignes, comme une liste.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — —
+    ⑥ TRAITEMENT — Celui d'une liste.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 28-12-2026 à 23h40 (A-1680) : un avertissement écrit VERT ne serait pas vu.
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — —
     ⑪ TERMINAISON — —
@@ -605,27 +640,30 @@ def departs_dans(cron, debut, fin):
 
 
 def controle_c4(racine, d, maintenant, fenetre_min):
-    """C4 — Un circuit concurrent prendra-t-il les places pendant la fenêtre ?
+    """C4 — Un circuit concurrent tourne-t-il (refus), ou est-il prévu pendant la fenêtre (avertissement) ?
 
     ① RÔLE — Contrôle C4.
     ② CONTEXTE D'APPEL — `controler`, par `jouer`.
     ③ ENTRÉE — `racine` · `d` · `maintenant` : datetime aware · `fenetre_min` : minutes.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : les lignes de constat ; lève Rouge.
+    ⑤ SORTIE — UNE valeur : les lignes de constat (Averti si un départ est prévu) ; lève Rouge si un circuit tourne ou attend.
       [rend: 1]
     ⑥ TRAITEMENT — Pour chaque fiche de CIRCUITS_CONCURRENTS : son texte lu au dépôt PUBLIC (contents API, sur main) ;
       ses horaires « cron » ; ses passages (actions/workflows/<fiche>/runs) : un passage vivant → Rouge ; un départ
-      prévu dans [maintenant, maintenant + fenêtre] → Rouge ; un départ passé dans les RETARD_GITHUB_MIN dernières
-      minutes sans passage « schedule » créé depuis → Rouge (GitHub peut le lancer en retard).
+      prévu dans [maintenant, maintenant + fenêtre] → Averti ; un départ passé dans les RETARD_GITHUB_MIN dernières
+      minutes sans passage « schedule » créé depuis → Averti (GitHub peut le lancer en retard).
     ⑦ UNITÉ — Minutes ; heures UTC (calcul) et de Paris (affichage).
-    ⑧ POURQUOI — Incident de la nuit du 18 au 19-12-2026 : certification de nuit, 18 places pendant 3 h.
-    ⑨ CE QUI CLOCHE — Voir ⑨ b du module.
+    ⑧ POURQUOI — Incident de la nuit du 18 au 19-12-2026 : certification de nuit, 18 places pendant 3 h. Jusqu'au
+      28-12-2026, un départ seulement PRÉVU refusait : cela interdisait des heures entières, contre A-818 (Jean-Luc,
+      15-11-2026 : plus aucune heure interdite, on regarde ce qui tourne). Décision A-1680 : il avertit.
+    ⑨ CE QUI CLOCHE — Voir ⑨ b du module. L'étape ③ d'INSTALLER refait le regard « qui tourne ? », juste avant la fusion,
+      sur tous les circuits des deux dépôts : ce contrôle-ci n'en voit que deux, et sert quand il est lancé seul.
     ⑩ EFFET — Lit GitHub.
     ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]
     """
     t0 = maintenant.astimezone(UTC)
-    fautes, vus = [], []
+    fautes, prevus, vus = [], [], []
     for fiche in CIRCUITS_CONCURRENTS:
         lu = L.gh_json("api", f"repos/{L.repo_public()}/contents/.github/workflows/{fiche}?ref=main")
         contenu = lu.get("content") if isinstance(lu, dict) else None
@@ -644,31 +682,36 @@ def controle_c4(racine, d, maintenant, fenetre_min):
                                   t0 + datetime.timedelta(minutes=fenetre_min)):
                 h = t.astimezone(PARIS).strftime("%a %d-%m %Hh%M")
                 if t >= t0:
-                    fautes.append(f"{fiche} : départ prévu {h} (cron « {cron} ») dans la fenêtre de {fenetre_min} min")
+                    prevus.append(f"{fiche} : départ prévu {h} (cron « {cron} ») dans la fenêtre de {fenetre_min} min")
                 elif not any(c >= t for c in crees):
-                    fautes.append(f"{fiche} : départ de {h} (cron « {cron} ») pas encore parti, GitHub peut le lancer "
+                    prevus.append(f"{fiche} : départ de {h} (cron « {cron} ») pas encore parti, GitHub peut le lancer "
                                   f"jusqu'à {RETARD_GITHUB_MIN} min en retard")
         vus.append(f"{fiche} : {len(crons)} horaire(s)")
     if fautes:
-        raise Rouge(" ; ".join(fautes))
+        raise Rouge(" ; ".join(fautes + prevus))
+    if prevus:
+        return Averti(prevus + ["s'il part entre la fusion et la copie au dépôt public, ce circuit trouvera le public en "
+                                "retard et refusera de tourner (A-629) : vérifier son passage après l'installation"])
     return [" · ".join(vus) + f" — aucun départ ni passage vivant d'ici {fenetre_min} min"]
 
 
 def controle_c5(racine, d):
-    """C5 — Clone à jour avec main, références de résultats propres, disque suffisant.
+    """C5 — Clone à jour avec main, résultats retenus présents, disque suffisant ; vieux résultats : un avertissement.
 
     ① RÔLE — Contrôle C5.
     ② CONTEXTE D'APPEL — `controler`, par `jouer`, après C2 (il lit d["series"] et d["prouves"]).
     ③ ENTRÉE — `racine` · `d`.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — UNE valeur : les lignes de constat ; lève Rouge avec les commandes de réparation.
+    ⑤ SORTIE — UNE valeur : les lignes de constat (Averti si le clone garde d'anciens résultats) ; lève Rouge avec les
+      commandes de réparation.
       [rend: 1]
     ⑥ TRAITEMENT — origin/main locale = main distante ; références locales sous RL.BRANCHES_DES_RESULTATS : celles
-      d'un autre passage que ceux retenus par C2 sont ANCIENNES (Rouge) ; celle de chaque code prouvé, à son passage,
+      d'un autre passage que ceux retenus par C2 sont ANCIENNES (Averti) ; celle de chaque code prouvé, à son passage,
       doit exister (INSTALLER les lit, Rouge sinon) ; place libre ≥ SEUIL_DISQUE_OCTETS.
     ⑦ UNITÉ — Octets.
     ⑧ POURQUOI — Incidents : INSTALLER à plus de 20 min avec 4 773 références (A-1529) ; disque à 829 Mo le
-      18-12-2026.
+      18-12-2026. Depuis le 28-12-2026 (A-1680), les anciennes références avertissent : elles ralentissent
+      l'installation, elles ne la rendent pas fausse. Le manque de place refuse toujours.
     ⑨ CE QUI CLOCHE — Sans passage retenu (C2 rouge ou « aucune »), toute référence de résultats est ancienne.
       Une référence d'un passage retenu dont le code n'est pas prouvé par CE passage (rejoué plus tard) n'est pas dite
       ancienne : elle ne gêne pas INSTALLER, qui prend la plus récente.
@@ -678,7 +721,7 @@ def controle_c5(racine, d):
     ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]
     """
-    fautes = []
+    fautes, rangement = [], []
     local = L.git(racine, "rev-parse", "-q", "--verify", "refs/remotes/origin/main").stdout.strip()
     if local != d["main"]:
         fautes.append(f"origin/main locale {local[:9] or 'absente'} ≠ main distante {d['main'][:9]} : git fetch origin main")
@@ -688,10 +731,10 @@ def controle_c5(racine, d):
     if anciennes and not series:
         # 19-12-2026 à 14h43 : le Chat a relevé « grep -v '/None/' » ; sans série retenue, rien n'est jugé ancien
         # ni nommé : C2 dit pourquoi, et C5 le dit au lieu de proposer d'effacer.
-        fautes.append(f"{len(anciennes)} référence(s) epreuves-longues présente(s), mais aucune série retenue par C2 : "
+        rangement.append(f"{len(anciennes)} référence(s) epreuves-longues présente(s), mais aucune série retenue par C2 : "
                       "impossible de dire lesquelles sont anciennes (voir C2 : série incomplète, en cours ou absente)")
     elif anciennes:
-        fautes.append(f"{len(anciennes)} référence(s) epreuves-longues ancienne(s) (autre passage que "
+        rangement.append(f"{len(anciennes)} référence(s) epreuves-longues ancienne(s) (autre passage que "
                       f"{', '.join(series)}) : git for-each-ref --format='delete %(refname)' {RL.BRANCHES_DES_RESULTATS} | "
                       f"grep -v -E '/({'|'.join(series)})/' | git update-ref --stdin")
     manquent = [(c, p) for c, p in d.get("prouves") or [] if f"{RL.BRANCHES_DES_RESULTATS}{p}/{c}" not in refs]
@@ -704,7 +747,9 @@ def controle_c5(racine, d):
     if libre < SEUIL_DISQUE_OCTETS:
         fautes.append(f"disque : {libre // 1024 ** 2} Mo libres < {SEUIL_DISQUE_OCTETS // 1024 ** 2} Mo exigés")
     if fautes:
-        raise Rouge(" ; ".join(fautes))
+        raise Rouge(" ; ".join(fautes + rangement))
+    if rangement:
+        return Averti(rangement + [f"l'installation sera plus lente, pas fausse ; {libre // 1024 ** 2} Mo libres"])
     return [f"main à jour ({d['main'][:9]}), {len(refs)} référence(s) de résultats toutes des envois retenus, "
             f"{libre // 1024 ** 2} Mo libres"]
 
@@ -1135,10 +1180,10 @@ def jouer(nom, fonction, *args):
     ② CONTEXTE D'APPEL — `controler`, une fois par contrôle.
     ③ ENTRÉE — `nom` (« C2 ») · `fonction` · `args`.
     ④ CONDITIONS D'ENTRÉE — —
-    ⑤ SORTIE — TROIS valeurs : le nom reçu, le statut (VERT, ROUGE ou IMPOSSIBLE) et le texte (les lignes rendues par
+    ⑤ SORTIE — TROIS valeurs : le nom reçu, le statut (VERT, AVERTI, ROUGE ou IMPOSSIBLE) et le texte (les lignes rendues par
       `fonction`, jointes par « ; », ou le message de l'exception).
       [rend: 3]
-    ⑥ TRAITEMENT — Rouge → ROUGE ; toute autre exception (git, gh via LIVRER.Arret, lecture) → IMPOSSIBLE.
+    ⑥ TRAITEMENT — Lignes de type Averti → AVERTI ; Rouge → ROUGE ; toute autre exception (git, gh via LIVRER.Arret, lecture) → IMPOSSIBLE.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — R-734 : un contrôle qui n'a pas pu tourner ne passe jamais pour vert.
     ⑨ CE QUI CLOCHE — —
@@ -1147,11 +1192,38 @@ def jouer(nom, fonction, *args):
       [sort: non]
     """
     try:
-        return nom, VERT, " ; ".join(fonction(*args))
+        lignes = fonction(*args)
+        return nom, AVERTI if isinstance(lignes, Averti) else VERT, " ; ".join(lignes)
     except Rouge as e:
         return nom, ROUGE, str(e)
     except Exception as e:  # noqa: BLE001 — R-734 : tout le reste est « pas pu mesurer »
         return nom, IMPOSSIBLE, f"{type(e).__name__} : {e}"
+
+
+def geste_qui_repare(nom, statut, texte):
+    """Rend le geste à faire quand un contrôle refuse.
+
+    ① RÔLE — Un geste juste : on ne demande pas d'attendre un circuit que personne n'a pu voir.
+    ② CONTEXTE D'APPEL — `controler`, sous chaque contrôle ROUGE ou IMPOSSIBLE.
+    ③ ENTRÉE — `nom` : « C4 » · `statut` : ROUGE ou IMPOSSIBLE · `texte` : le motif du contrôle.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le geste, en une phrase.
+      [rend: 1]
+    ⑥ TRAITEMENT — Motif « distant : » (rien n'a été lu) : branche absente si ROUGE, GitHub muet si IMPOSSIBLE. Sinon,
+      IMPOSSIBLE : GitHub muet pour C3 et C4, qui ne lisent que lui ; la mesure à refaire pour les autres. ROUGE : GESTES.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur du 29-12-2026, défaut D2 : GitHub muet, le programme disait « attendre la fin du circuit
+      nommé » alors qu'aucun circuit n'était nommé.
+    ⑨ CE QUI CLOCHE — Un horaire illisible dans la fiche d'un circuit (C4) reçoit aussi le geste « GitHub ».
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    if texte.startswith("distant : "):
+        return GESTE_BRANCHE_ABSENTE if statut == ROUGE else GESTE_GITHUB
+    if statut == IMPOSSIBLE:
+        return GESTE_GITHUB if nom in ("C3", "C4") else GESTE_IMPOSSIBLE
+    return GESTES[nom]
 
 
 def controler(racine, branche, maintenant, fenetre_min):
@@ -1165,7 +1237,8 @@ def controler(racine, branche, maintenant, fenetre_min):
       [rend: 2]
     ⑥ TRAITEMENT — `lire_le_distant` (en échec : tous les contrôles mesurés prennent son statut) ; C2
       (`serie_retenue`), C3, C4, C5, C7, C8, C9, C12 ; gestes C1, C10 ; verdict : ROUGE l'emporte (3), puis
-      IMPOSSIBLE (4), sinon 0. La ligne VERDICT nomme les contrôles par CONTROLES_MESURES (N3 du superviseur du
+      IMPOSSIBLE (4), sinon 0 (AVERTI compris). Sous chaque contrôle qui refuse, une ligne « À FAIRE Cn — geste »
+      (`geste_qui_repare`). La ligne VERDICT nomme les contrôles par CONTROLES_MESURES (N3 du superviseur du
       19-12-2026 : le texte « C2 à C9 » était resté après l'ajout de C11).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir le module.
@@ -1193,10 +1266,18 @@ def controler(racine, branche, maintenant, fenetre_min):
                      jouer("C8", controle_c8, racine, d),
                      jouer("C9", controle_c9, racine, d),
                      jouer("C12", controle_c12, racine, d)]
-    lignes = [f"{n} {s} — {t}" for n, s, t in resultats] + gestes_du_chat()
+    lignes = []
+    for n, s, t in resultats:
+        lignes.append(f"{n} {s} — " + " ".join(t.split()))   # une ligne par contrôle : INSTALLER les lit
+        if CODE_DE[s]:
+            lignes.append(f"À FAIRE {n} — {geste_qui_repare(n, s, t)}")
+    lignes += gestes_du_chat()
     statuts = {s for _, s, _ in resultats}
+    avertis = [n for n, s, _ in resultats if s == AVERTI]
     code = 3 if ROUGE in statuts else 4 if IMPOSSIBLE in statuts else 0
-    lignes.append("VERDICT : " + {0: f"{', '.join(CONTROLES_MESURES)} VERTS — installer est permis SI les gestes C1 et C10 sont faits et "
+    verts = (f"{', '.join(n for n in CONTROLES_MESURES if n not in avertis)} VERTS"
+             + (f", {', '.join(avertis)} avec AVERTISSEMENT" if avertis else ""))
+    lignes.append("VERDICT : " + {0: f"{verts} — installer est permis SI les gestes C1 et C10 sont faits et "
                                      "affichés", 3: "NE PAS INSTALLER — un contrôle est ROUGE",
                                   4: "NE PAS INSTALLER — un contrôle n'a pas pu se faire (R-734)"}[code]
                   + f" ({branche}, {maintenant.astimezone(PARIS).strftime('%d-%m-%Y %Hh%M')} Paris)")

@@ -281,6 +281,7 @@ jobs:
       # certification tourne quand meme, et les epreuves qui en ont besoin rougissent en le disant.
       # du et git : cherches par shutil.which dans le cas P4 de l epreuve du releve du perimetre ;
       # presents sur la machine de GitHub, verifies ici pour que l epreuve E6 du circuit public le voie (C2).
+      # gcc (29-12-2026) : l epreuve de la meteo egale compile deux calculs ecrits a part, pour confronter le notre.
       - name: Installer les logiciels que lisent les programmes
         id: logiciels
         continue-on-error: true
@@ -288,6 +289,7 @@ jobs:
           command -v du && command -v git
           command -v pdftotext >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
           command -v soffice >/dev/null || command -v libreoffice >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends libreoffice-writer-nogui; }
+          command -v gcc >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq gcc libc6-dev; }
           pdftotext -v
           soffice --version || libreoffice --version
       - name: Installer la mesure et les dependances des programmes

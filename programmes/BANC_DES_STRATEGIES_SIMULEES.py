@@ -601,39 +601,24 @@ def grouper_les_semblables(indices, gains70, jours70, table, CE):
     return sorted(sorted(x) for x in g.values())
 
 
-def _types_perdants(ops, types, J, seuil):
-    """Rend la liste des types de marché où les opérations perdent « à coup sûr », ou None si un calcul tombe.
-    ① RÔLE — Condition « aucune perte à coup sûr dans un type où la version joue » (étape 4 ③ et étape 5 ③)
-    ② `jouer_une_idee`
-    ③ `ops` : opérations · `types` : {date : type} du jour même · `J` : MODULE_JUGEMENT · `seuil` : 5 %, lu
-    ④ —
-    ⑤ une liste ou None
+def _etat_des_types(ops, types, J, seuil):
+    """Rend l'état du contrôle « elle ne perd à coup sûr dans aucun type de marché où elle joue », PAR LE JUGE.
+    ① RÔLE — Donner au banc la condition des types de marché (étape 4 ③ et étape 5 ③) telle que le juge la rend
+    ② CONTEXTE D'APPEL — `_jouer_une_idee`, sur les 70 % puis sur les 30 % ; donc les bancs B1, B2 et tricheurs
+    ③ ENTRÉE — `ops` : opérations (`date_signal`, `date_entree`, `date_sortie`, `net`) · `types` : {date : type} du jour même · `J` : MODULE_JUGEMENT · `seuil` : `epoque_perdante`, lu à la table
+    ④ CONDITIONS D'ENTRÉE — `seuil` dans ]0, 1[
+    ⑤ SORTIE — « PASSE », « BLOQUE » ou « INCONNU »
       [rend: 1]
-    ⑥ grouper par type du jour du signal (INCONNU écarté, A-1117) ; `J.probabilite_epoque_perdante` avec le nombre d'observations indépendantes `J.observations_independantes` ; perdant si p < seuil
-    ⑦ euros, probabilités
-    ⑧ R-708 : les fonctions du juge
-    ⑨ un type sans opération passe (A-1113)
-    ⑩ —
-    ⑪ rend.
+    ⑥ TRAITEMENT — l'`etat` de `J.controle_ou_la_version_joue`, avec le réglage « toujours » (les versions du banc jouent tous les jours) ; AUCUN calcul ici
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-708. Jusqu'au 28-12-2026, le banc refaisait ce calcul avec l'écart-type du SEUL type, alors que le juge prend celui de TOUS les trades (variance regroupée, A-1241) : deux stops presque égaux suffisaient à bloquer, et le banc pouvait refuser une version que le juge laisse passer (note_nuit_lot_2, point 8)
+    ⑨ CE QUI CLOCHE — les passages de banc d'avant cette date portent l'ancien calcul : à rejouer
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — rend la main, ou lève ValueError (seuil hors bornes).
       [sort: non]
     """
-    par = {}
-    for o in ops:
-        t = types.get(o["date_signal"], "INCONNU")
-        if t != "INCONNU":
-            par.setdefault(t, []).append(o)
-    perdants = []
-    for t, os_ in sorted(par.items()):
-        if len(os_) < 2:
-            continue
-        try:
-            n = J.observations_independantes(os_).get("n_observations")
-            p = J.probabilite_epoque_perdante([o["net"] for o in os_], n).get("p_perdante")
-        except (ValueError, ZeroDivisionError):
-            return None
-        if p is not None and p < seuil:
-            perdants.append(t)
-    return perdants
+    return J.controle_ou_la_version_joue(ops, {"quand_jouer": "toujours", "types_du_jour_meme": types,
+                                               "jour_meme": True}, seuil)["etat"]
 
 
 def partager_70_30(J, ops, dates, rang, frontiere, horizon):
@@ -666,6 +651,31 @@ def partager_70_30(J, ops, dates, rang, frontiere, horizon):
         raise RuntimeError("partage 70/30 du banc ≠ coupure du juge : %r contre %r"
                            % ((len(o70), len(o30)), (c.get("n_70"), c.get("n_30"))))
     return o70, o30, emb
+
+
+def historique_du_reglage(ops, dates, rang, frontiere, bande):
+    """Rend l'historique que le hasard à météo égale demande à l'examen, tel que le juge le donne.
+
+    ① RÔLE — Aligner le banc sur `JUGER_UNE_FICHE.achats_du_reglage` (A-1668 ; relecture du 28-12-2026, § 4) : TOUS les achats du
+      réglage, y compris ceux que la purge retire des 70 % parce qu'ils se vendent sur la frontière ou après.
+    ② CONTEXTE D'APPEL — `_jouer_une_idee`, une fois par version ; l'épreuve E12.
+    ③ ENTRÉE — `ops` : toutes les opérations de la version · `dates`, `rang` : le calendrier et le rang de chaque date · `frontiere` ·
+      `bande` : les séances retirées avant elle.
+    ④ CONDITIONS D'ENTRÉE — la frontière est au calendrier, à plus de `bande` séances du début.
+    ⑤ SORTIE — UNE valeur : {debut, fin, operations}, la forme que lit `MODULE_JUGEMENT.comparer_a_meteo_egale`.
+      [rend: 1]
+    ⑥ TRAITEMENT — fin = la dernière séance avant la bande ; les achats faits AVANT cette séance : le juge coupe les cours à
+      cette séance, et sa mécanique ne joue pas un achat tombé sur la dernière.
+    ⑦ UNITÉ — Séances.
+    ⑧ POURQUOI — L'argent d'un achat purgé était investi pendant le réglage : l'oublier abaisse la moyenne passée.
+    ⑨ CE QUI CLOCHE — Le juge vend à `fin` une position encore ouverte ; ici elle garde sa vraie vente. Sans effet : `comparer_a_meteo_egale`
+      met à zéro l'argent investi pendant la bande, et ne lit jamais les gains de l'historique.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    fin = rang[frontiere] - bande - 1
+    return {"debut": dates[0], "fin": dates[fin], "operations": [o for o in ops if rang[o["date_signal"]] + 1 < fin]}
 
 
 class EcartEnMemoire:
@@ -822,8 +832,8 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
       `J.frontiere_de_la_fiche`, bande par `J.coupure_70_30`, partage confronté à ses comptes · ⑤ courbes du compte
       (`CC.courbe_du_compte`) sur 70 % et 30 % · ⑥ PBO sur les 70 %, toutes versions (`SU.probabilite_de_surapprentissage`)
       · ⑦ étape 4 par version : gain > 0 ; p70 < 1/N (`J.probabilite_que_le_gain_soit_du_hasard`, jugé par
-      `C2.juger_la_barre`) ; jour au hasard du même type sur les 70 % (`C2.tirer_le_jour_au_hasard`, 
-      `C2.TIRAGES_DU_FILTRE_LARGE` tirages, mesuré UNE fois par `C2.mesurer_le_hasard`, jugé à chaque largeur par
+      `C2.juger_la_barre`) ; hasard à météo égale sur les 70 % (`C2.tirer_le_jour_au_hasard`,
+      sans tirage depuis le 28-12-2026, A-1668 ; mesuré UNE fois par `C2.mesurer_le_hasard`, jugé à chaque largeur par
       `C2.juger_la_barre` ; « aucun » : non appliqué) ; la mécanique de l'achat par `C2.mecanique_du_tirage` (une
       mémoire par idée, partagée par réglage de sortie) ; types
       perdants · ⑧ pour chaque largeur : versions envoyées ; k = `CE.mesurer_le_nombre_effectif` (k prudent arrondi au
@@ -834,9 +844,7 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
     ⑦ UNITÉ — Euros, fractions.
     ⑧ POURQUOI — A-1094 ① : « faire passer toute la méthode sur le banc […] et mesurer, filtre par filtre puis tous
       ensemble, le taux de fausses stratégies validées et le taux de vraies reconnues ».
-    ⑨ CE QUI CLOCHE — Les tirages du jour au hasard sur les 30 % sont faits UNE fois avec le nombre exigé par la barre
-      la plus stricte (k = 16) et comparés à chaque barre : même résultat qu'un tirage par barre, en moins de calcul,
-      à la graine près. Le p du calcul A (gain > 0) est calculé une fois au seuil le plus strict, pour la même raison.
+    ⑨ CE QUI CLOCHE — Le p du calcul A (gain > 0) est calculé une fois au seuil le plus strict : même résultat qu'un calcul par barre, à la graine près.
     ⑩ EFFET — Lit les réglages des types de marché et le barème ; aucune écriture.
     ⑪ TERMINAISON — Bornée.
       [sort: non]
@@ -887,7 +895,8 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
         k70 = CC.courbe_du_compte(o70, seances70, clot)
         k30 = CC.courbe_du_compte(o30, seances30, clot)
         par_version.append({"v": de["v"], "univ": de["univers"], "e": e, "o70": o70, "o30": o30, "r70": k70["rendements"],
-                            "g70": k70["gains_eur"], "r30": k30["rendements"], "emb": emb})
+                            "g70": k70["gains_eur"], "r30": k30["rendements"], "emb": emb,
+                            "reglage": historique_du_reglage(ops, dates, rang, fr, emb)})
 
     # ⑥ LA PBO, sur les 70 %, TOUTES les versions (étape 5, contrôle 5)
     mat = np.array([pv["r70"] for pv in par_version]).T
@@ -917,8 +926,7 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
         for L in LARGEURS_DU_FILTRE_LARGE:
             e4["hasard70"][str(L)] = ("INCONNU" if m["raison"] else
                                       C2.juger_la_barre(m["valeur"], m["tirages"], L)[0])
-        tp70 = _types_perdants(o70, dec.types, J, S["epoque_perdante"])
-        e4["types70"] = "INCONNU" if tp70 is None else ("BLOQUE" if tp70 else "PASSE")
+        e4["types70"] = _etat_des_types(o70, dec.types, J, S["epoque_perdante"])
         e4["p70_etat"] = C2.juger_la_barre(e4["p70"], None, s70)[0]
         e4["base"] = bool(e4["gain70"] > 0 and e4["p70_etat"] == "PASSE" and e4["types70"] == "PASSE")
         pv["e4"] = e4
@@ -940,9 +948,10 @@ def _jouer_une_idee(racine, M, S, graine, talent, derive, banc="B1", case="base"
             e5["p_gain30"] = J.probabilite_que_le_gain_soit_du_hasard(o30, s_gain_strict)
         except ValueError as x:
             e5["p_gain30"], e5["p_gain30_raison"] = None, str(x)[:120]
-        pv["rendu30"] = C2.tirer_le_jour_au_hasard(o30, cours, pv["univ"], pv["e"], admis, periode30, dec, n30)
-        tp30 = _types_perdants(o30, dec.types, J, S["epoque_perdante"])
-        e5["types30"] = "INCONNU" if tp30 is None else ("BLOQUE" if tp30 else "PASSE")
+        # l'historique du réglage, celui du juge (A-1668)
+        pv["rendu30"] = C2.tirer_le_jour_au_hasard(o30, cours, pv["univ"], pv["e"], admis, periode30, dec, n30,
+                                                   reglage=pv["reglage"])
+        e5["types30"] = _etat_des_types(o30, dec.types, J, S["epoque_perdante"])
         kel, kr = JF._kelly(racine, None, o30)
         e5["kelly"] = None if kel is None else kel["kelly"]
         pv["e5"] = e5

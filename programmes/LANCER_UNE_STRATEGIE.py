@@ -19,6 +19,9 @@ jouée sur 2000-2023, sauf déclaration explicite, qu'il écrit alors au journal
 « declarer ») ; LA GARDE ELLE-MÊME VIT À LA PORTE DE ④ (VERIFIER_LA_CHAINE.garde_de_famille, appelée par `motifs` pour
 l'enchaîneur ET pour la porte du juge) : le lanceur ne fait que la lire plus tôt, pour ne pas calculer ② pour rien ;
 ④ il écrit son avancement, après chaque étape, dans un fichier d'état lisible par un autre programme.
+LA FICHE DE L'IDÉE (décision de Jean-Luc du 26-12-2026 à 18h05) : avant tout, il REFUSE (code 1) une stratégie nouvelle dont
+l'idée du catalogue n'a pas sa fiche complète, et dit quoi faire ; celles du registre à cette date passent
+(programmes/TENIR_LES_FICHES_DES_IDEES.py, `motif_sans_fiche`).
 LES DÉCISIONS QUI LE FONDENT. A-777 (Jean-Luc, Sam 14-11-2026 à 15h55, « 3 » à : « D'abord une autre famille de
 stratégies, jamais jouée sur 2000-2023, par exemple IND-001-RETEST. Preuve propre tout de suite, et C5 attend. »).
 C12 TRANCHÉ (Jean-Luc, Mer 25-11-2026 à 12h40, rapporté par le Chat coordinateur, PAS ENCORE CONSIGNÉ AU BACKLOG au
@@ -180,6 +183,7 @@ import ENCHAINER_LA_MOULINETTE as E  # noqa: E402  `lancer` et les noms des tém
 import DECLINER_LES_STRATEGIES as DECLINER  # noqa: E402  la règle de validation vit là (R-708)
 import DECOUPER_LA_MOULINETTE as D  # noqa: E402  le plan des tranches et la lecture du fichier à jouer (R-708)
 import CONTRATS_DES_FICHIERS as C  # noqa: E402  le chemin du fichier à jouer (R-708, réunion des lots A-1559)
+import TENIR_LES_FICHES_DES_IDEES as FICHES  # noqa: E402  la fiche exigée d'une stratégie nouvelle (R-708)
 import TRANSPORTER_LA_MOULINETTE as T  # noqa: E402  envoyer, attendre, recevoir : une fois, là (R-708)
 
 ENCHAINEUR = os.path.join(ICI, "ENCHAINER_LA_MOULINETTE.py")
@@ -1721,9 +1725,9 @@ def faire_la_fiche(racine, sid, essai, ch, etat, carnet, vide=False):
             with open(os.path.join(ch, "lanceur", "fiche.txt"), encoding="utf-8") as fh:
                 dit = [l.strip() for l in fh if l.startswith(("FICHE REFUSÉE", "FICHE IMPOSSIBLE"))]
             raise V.Impossible("%s (code %d, sortie : lanceur/fiche.txt)" % (dit[-1] if dit else FICHE, code))
-        fichiers = CARNET.fiche_de_la_chaine(ch)
+        fichiers = CARNET.fiche_de_la_chaine(ch, neuve=not vide)
         CARNET.completer(carnet, ident, fichiers)
-        etat["fiche"]["texte"] = next(f for f in fichiers if f.endswith(".txt") and C.SUFFIXE_DU_DETAIL not in f)
+        etat["fiche"]["texte"] = next(f for f in fichiers if f.startswith(C.PREFIXE_DE_LA_FICHE) and f.endswith(".txt") and C.SUFFIXE_DU_DETAIL not in f)
     except (ImportError, V.Impossible, OSError, ValueError, KeyError, RuntimeError) as e:
         import ENVOYER_LES_EPREUVES_SUR_GITHUB as ENVOI
         etat["fiche"]["echec"] = ENVOI.masquer("%s: %s" % (type(e).__name__, e))[:400]
@@ -1800,6 +1804,13 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
     else:
         etat = {"strategie": sid, "essai": essai, "etapes": []}
     etat["tranches"] = n
+    # LA FICHE DE L'IDÉE (Jean-Luc, 26-12-2026 à 18h05) : le premier contrôle, il ne coûte rien.
+    sans_fiche = FICHES.motif_sans_fiche(racine, sid)
+    if sans_fiche:
+        message = "REFUS, rien n'est lancé : " + sans_fiche
+        ecrire_l_etat(ch, etat, "ÉCHEC", message)
+        print(message)
+        return 1
     # LE DÉCOUPAGE, LU DANS LE JOURNAL (L-3) : les tranches déjà témoignées doivent être celles du découpage en n.
     mele = V.decoupage_mele(ch, n) if n is not None else []
     if mele:
@@ -2029,7 +2040,8 @@ def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
     [rend: 1]
     ⑥ TRAITEMENT — ① les versions du tri (`V.lire`), dans l'ordre · ② pour chacune sans témoin « 4-juger-<version> » :
       l'enchaîneur « juger » (sa garde, `V.motifs`, refait la garde de famille), code ≠ 0 ou témoin absent → ÉCHEC ·
-      ③ sans `depot` : état TERMINÉ avec EN_ATTENTE_DE_L_EXAMEN (clé `examen_final`), affiché · ④ avec `depot` : si
+      ③ sans `depot`, ou examen fermé par la fiche mère du dépôt jugé (`JUGER_UNE_FICHE._examen_ferme`, A-1647, avant
+      J1PREP) : état TERMINÉ avec EN_ATTENTE_DE_L_EXAMEN ou la raison du verrou (clé `examen_final`), affiché · ④ avec `depot` : si
       le témoin E.TEMOIN_DU_VERDICT manque, D'ABORD J1PREP AUTOMATIQUE (POSEUR, borné par DELAI_DE_J1PREP ; code ≠ 0
       → ÉCHEC, l'examen n'est pas lancé ; A-1377 ③), PUIS l'enchaîneur « verdict <depot> » (borné par
       DELAI_DU_VERDICT), code ≠ 0 ou témoin absent → ÉCHEC ; puis état TERMINÉ, `examen_final` = « RENDU : <fichier> ».
@@ -2063,11 +2075,17 @@ def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
             return 1
     message = "%s — %d version(s) retenue(s) par ③, toutes jugées" % (FIN, len(retenues))
     # ⑤ L'EXAMEN FINAL (A-1375) : juste après ④, sur le dépôt jugé ; sans dépôt, l'arrêt est DIT, jamais tu
-    if depot is None:
-        etat["examen_final"] = EN_ATTENTE_DE_L_EXAMEN
-        ecrire_l_etat(ch, etat, "TERMINÉ", message + " ; " + EN_ATTENTE_DE_L_EXAMEN)
+    # L'EXAMEN FERMÉ (A-1647) : la mère, lue au dépôt jugé AVANT J1PREP, qui pousserait la chaîne pour rien ; la porte relit
+    attente = EN_ATTENTE_DE_L_EXAMEN if depot is None else ""
+    if depot is not None and E.TEMOIN_DU_VERDICT not in V.temoins(ch):
+        import JUGER_UNE_FICHE as P     # chargé ici seulement : le verrou vit là (R-708)
+        fiches = C.lire_les_fiches(depot)
+        attente = P._examen_ferme(depot, fiches, fiches.get(sid) or {})
+    if attente:
+        etat["examen_final"] = attente
+        ecrire_l_etat(ch, etat, "TERMINÉ", message + " ; " + attente)
         print(message)
-        print(EN_ATTENTE_DE_L_EXAMEN)
+        print(attente)
         return 0
     if E.TEMOIN_DU_VERDICT not in V.temoins(ch):
         # J1PREP AUTOMATIQUE (A-1377 ③, décision de Jean-Luc du 10-12-2026 à 17h33) : la chaîne, les fiches marquées,
