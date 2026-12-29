@@ -165,6 +165,11 @@ for v, r in rendus.items():
                  "premier_controle_bloquant": r.get("premier_controle_bloquant"),
                  "regard": (lu.get("envoi") or {}).get("regard"), "refus": (lu.get("envoi") or {}).get("refus"),
                  "verdict_inscrit": lu.get("verdict_inscrit"), "raisons": lu.get("raisons")}
+    # CE QUE LE CONTRÔLE DU HASARD NE PEUT PAS DIRE (A-1668, 29-12-2026) : sa raison s'il ne conclut pas, et ses avertissements
+    # (« trop sévère ici ») ; sans eux, l'écran dit « NE BAT PAS LE HASARD » d'une stratégie que ce contrôle juge mal
+    c = (r.get("controles") or {}).get("bat_le_hasard") or {}
+    meteo = ((c.get("detail") or {}) if isinstance(c.get("detail"), dict) else {}).get("a_meteo_egale") or {}
+    resume[v]["contre_le_hasard"] = ([c["raison"]] if c.get("etat") == "INCONNU" and c.get("raison") else []) + list(meteo.get("avertissements") or [])
 regards = sorted({x["regard"] for x in resume.values() if x["regard"]})
 with open(sortie, "w", encoding="utf-8") as fh:
     json.dump({"versions": versions, "regard": regards[0] if len(regards) == 1 else (regards or None),
@@ -172,6 +177,8 @@ with open(sortie, "w", encoding="utf-8") as fh:
 for v in versions:
     x = resume.get(v) or {}
     print("VERDICT %s : %s — %s (regard %s)" % (v, x.get("verdict"), x.get("motif"), x.get("regard")))
+    for t in x.get("contre_le_hasard") or []:
+        print("  contre un placement sans idée : %s" % t)
 """
 # LES COURS DE LA CHAÎNE (A-1076) : le fichier des 20 ans, défini à UN endroit (PREPARER_LA_MOULINETTE_D_ESSAI) ; le mot
 # écrit au journal quand la chaîne joue le fichier maître (aucun « --cours= » : le défaut du juge et de JOUER).
@@ -523,7 +530,10 @@ def ajouter_la_fiche(racine, sid, essai, v):
                      ("sl", COMMUN.seuil_de_version_pour_la_fiche(v["sl"])), ("horizon", v["horizon"]),
                      ("univers", v["univers"]), ("etat_vie", "LABO"),
                      ("statut", "ESSAI (A-919) : version retenue par la moulinette, copie jetable"),
-                     (C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE, "%s %s %s" % (C.MARQUE_DE_MOULINETTE, sid, essai))):
+                     (C.COLONNE_DE_LA_MARQUE_DE_MOULINETTE, "%s %s %s" % (C.MARQUE_DE_MOULINETTE, sid, essai)),
+                     # le signal de CETTE version (A-542, 25-12-2026) ; sans lui, le juge jouerait celui de la mère
+                     # et son achat à prix fixé (A-1666, 27-12-2026)
+                     *((c, v[c]) for c in ("reglages_signal", "entree") if c in v)):
         neuve[ent.index(col)] = val
     deja = [l for l in lignes[1:] if l and l[ent.index("id")] == v["id_version"]]
     if deja and deja[-1] == neuve:

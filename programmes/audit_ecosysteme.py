@@ -2887,7 +2887,7 @@ def delai_de_la_c5_en_service(fiches, texte_du_registre_des_regles):
     ① RÔLE — Dire si chaque fiche de la C5 EN SERVICE a toujours, au registre des stratégies, le délai de vente de la
       spécification figée de R-201.
     ② CONTEXTE D'APPEL — `_maillon_du_delai_de_la_c5`, une fois par passage du radar ; l'épreuve du lot P
-      (tests/EPREUVES_DU_LOT_P_Jeu_03-12-2026.py, cas P3), par le radar lancé sur une copie.
+      (tests/EPREUVES_DU_LOT_P_Jeu_03-12-2026.py, cas P3), par le radar lancé sur une copie. Charge le juge.
     ③ ENTRÉE — `fiches` : les fiches du registre des stratégies, dernière ligne par identifiant (n°83), comme les rend
       `_lire_le_registre` ; `texte_du_registre_des_regles` : le texte de gouvernance/REGISTRE_REGLES.md, ou None.
       Exemple réel : la fiche C5E10-OBS-V1 (etat_vie QA, fonction_signal signaux_c5etendu10, horizon 20).
@@ -2918,8 +2918,18 @@ def delai_de_la_c5_en_service(fiches, texte_du_registre_des_regles):
     if len(set(trouves)) != 1:
         return None, [], [], "délai de R-201 illisible (%d mention(s) « · N séances · » distinctes)" % len(set(trouves))
     delai = int(trouves[0])
+    # LA lecture du signal vit au juge (R-708, 28-12-2026) : chargé comme au maillon des modules ; un juge qui ne se
+    # charge pas rend le contrôle IMPOSSIBLE, donc une alerte, jamais un vert.
+    import importlib.util as _u
+    try:
+        _sp = _u.spec_from_file_location("juge_delai_radar", os.path.join(
+            os.path.dirname(os.path.abspath(__file__)), "JUGE_DES_STRATEGIES.py"))
+        J = _u.module_from_spec(_sp)
+        _sp.loader.exec_module(J)
+    except Exception as e:
+        return delai, [], [], "le juge ne se charge pas (%s : %s)" % (type(e).__name__, e)
     c5 = [s for s in fiches if (s.get("etat_vie") or "").strip().upper() in ("QA", "PRODUCTION")
-          and (s.get("fonction_signal") or "").strip() == FONCTION_DU_SIGNAL_DE_LA_C5]
+          and J.declaration_du_signal(s)[1] == FONCTION_DU_SIGNAL_DE_LA_C5]
     if not c5:
         return delai, [], [], "aucune fiche en service ne porte le signal de la C5 (%s)" % FONCTION_DU_SIGNAL_DE_LA_C5
     ecarts = ["%s : horizon %r au lieu de %d" % (s.get("id"), s.get("horizon"), delai) for s in c5
@@ -3134,7 +3144,8 @@ _maillon_du_sequenceur()
 def _maillon_des_sources():
     """Le maillon 10octies du radar : aucune source ni aucune idée n'est en train de se perdre (R-779, A-1664).
 
-    ① RÔLE — Dire, chaque soir, si la liste des sources d'idées est abîmée, ou si elle n'est plus suivie.
+    ① RÔLE — Dire, chaque soir, si la liste des sources d'idées est abîmée, si elle n'est plus suivie, ou si une fiche d'idée est
+      incomplète.
     ② CONTEXTE D'APPEL — Le corps du programme, une fois, après le maillon 10septies.
     ③ ENTRÉE — Aucun paramètre : `PROJ`, la racine auditée.
     ④ CONDITIONS D'ENTRÉE — `check`, `chemin_du_code` et `PROJ` sont définis plus haut.
@@ -3159,7 +3170,7 @@ def _maillon_des_sources():
               % ("%s : %s" % (type(e).__name__, e))[:300])
         return
     if not defauts and not oublis:
-        check("10octies-Sources", True, "Sources d'idées (R-779) : liste bien formée, rattrapage et revue à jour", "")
+        check("10octies-Sources", True, "Sources d'idées (R-779) : liste bien formée, rattrapage et revue à jour ; fiches des idées complètes", "")
     for titre, liste in (("LISTE DES SOURCES ABÎMÉE", defauts), ("SOURCES OU IDÉES OUBLIÉES", oublis)):
         if liste:
             check("10octies-Sources", False, "", "%s (R-779), %d : %s" % (titre, len(liste), " · ".join(liste)[:600]))

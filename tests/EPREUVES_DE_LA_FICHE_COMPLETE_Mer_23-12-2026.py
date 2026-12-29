@@ -25,7 +25,8 @@ USAGE
 ⑧ POURQUOI — R-731, R-732.
 ⑨ CE QUI CLOCHE — ① Le jeu lui-même n'est pas rejoué (une minute par version) : `JOUER_LES_VERSIONS.main` est remplacé par
   une doublure qui appelle les deux mêmes fonctions, dans le même ordre, avec les vraies opérations. Le vrai jeu a été
-  lancé à la main le 23-12-2026. ② Le CCI de chaque signal vient du témoin, pas des cours.
+  lancé à la main le 23-12-2026. ② Le CCI de chaque signal vient du témoin, pas des cours. ③ Les chiffres de la fourchette
+  selon le jour de départ (A-1669) sont prouvés par E11 des parcours, pas ici.
 ⑩ EFFET — Écrit dans un dossier temporaire, effacé à la fin.
 ⑪ TERMINAISON — Chaque lancement est borné à 120 s. [sort: oui — code]
 """
@@ -48,6 +49,7 @@ FICHE, CARNET, LANCEUR = "FAIRE_LA_FICHE_COMPLETE.py", "TENIR_LE_CARNET_DES_RESU
 EPREUVE_DU_CARNET = os.path.join(ICI, "EPREUVES_DU_CARNET_DES_RESULTATS_Mer_23-12-2026.py")
 VRAIES = os.path.join(ICI, "temoins", "FICHE_VRAIES_%s.csv")
 SID, V862, ORIGINE = "FORCE-REL-252", "FORCE-REL-252-E01-0862", "FORCE-REL-252-E01-2026"
+TRI_VRAI = os.path.join(ICI, "temoins", "SORTIE_DU_TRI_VRAIE_%s.txt")      # ce que le vrai tri a écrit (R-732)
 FRONTIERE, DERNIERE = "2018-10-15", "2018-09-07"
 # Colonne → (jetons illimités, un jeton), relevés dans la sortie du script hors circuit du 23-12-2026 à 19h19.
 ATTENDU = {
@@ -134,14 +136,16 @@ class Banc:
             fh.write(journal)
         return ch
 
-    def faire(self, ch, *options, ops=None, jeu=True, frontiere=FRONTIERE):
+    def faire(self, ch, *options, ops=None, jeu=True, frontiere=FRONTIERE, creux=True):
         """Lance le programme éprouvé, le jeu remplacé par la doublure ; rend (code, sortie). [rend: 2]
 
         ①–⑪ : ① l'outil des cas de calcul · ② F1, F3, F4, F10 · ③ `ch`, les options, `ops` : ce que le jeu donne, `jeu` :
-        faux, il rend 0 sans passer par la coupe, `frontiere` : celle que le jeu trouve · ④ — · ⑤ DEUX valeurs · ⑥ la doublure appelle, dans l'ordre du vrai jeu, les
+        faux, il rend 0 sans passer par la coupe, `frontiere` : celle que le jeu trouve, `creux` : faux, la baisse probable est
+        tirée une fois et non 200 000 (4 s gagnées, pour les cas dont ce n'est pas l'objet : F9, F13) · ④ — · ⑤ DEUX valeurs · ⑥ la doublure appelle, dans l'ordre du vrai jeu, les
         fonctions que le programme a remplacées · ⑦ — · ⑧ — · ⑨ ⑨ de l'en-tête · ⑩ écrit la fiche · ⑪ rend la main.
         [sort: non]"""
         import JOUER_LES_VERSIONS as JV
+        import MESURER_LES_INDICATEURS as MI
         import MODULE_JUGEMENT as MJ
         import MODULE_PARCOURS_A_UN_JETON as UJ
         ops = operations() if ops is None else ops
@@ -149,7 +153,7 @@ class Banc:
         for o in ops:
             cours.setdefault(o["valeur"], []).append({"date": o["date_signal"], "cci": o["cci"]})
         J = UJ.MLI.charger_les_briques(self.racine)["JS"]
-        vrais = JV.main, J.charger_module
+        vrais, indicateurs = (JV.main, J.charger_module), MI.mesurer_les_indicateurs
 
         def main():
             """La doublure du jeu. [rend: 1] ①–⑪ : voir `faire`. [sort: non]"""
@@ -161,12 +165,14 @@ class Banc:
         JV.main = main
         J.charger_module = lambda f, nom: types.SimpleNamespace(
             _c5e10_cci=lambda serie: [b["cci"] for b in serie]) if nom == "c5_cci" else vrais[1](f, nom)
+        if not creux:
+            MI.mesurer_les_indicateurs = lambda *a, **k: indicateurs(*a, **dict(k, tirages_du_seuil=1))
         dit = io.StringIO()
         try:
             with contextlib.redirect_stdout(dit):
                 code = self.F.main(["fiche", self.racine, ch, *options])
         finally:
-            JV.main, J.charger_module = vrais
+            (JV.main, J.charger_module), MI.mesurer_les_indicateurs = vrais, indicateurs
         return code, dit.getvalue()
 
 
@@ -196,11 +202,82 @@ def f1_calibrage(b):
     dits = ["Réussite : 62,5 % ; au pire 59,6 %. Il faut 60,9 %", "52 fois sur 100 : la moitié en 10 jours de bourse au plus, 9 sur 10 "
             "en 22 jours", "1 044 opérations", "+165 € par opération ; au pire −129 €", "+9 233 € ; au pire −7 231 €, avec jusqu'à "
             "1 600 000 €", "−419 400 €, toujours pas rattrapée à la fin, 3 067 jours de calendrier",
-            "1. Réussite : 61,1 % (au pire 50,8 %). Il faut 61,3 %", "atteint 48 fois sur 100, et la moitié de ces fois en 8 jours de "
-            "bourse ou moins. Les autres gains", "3. Un gain tous les 124 jours environ (90 achats en tout).",
-            "4. Gain : −84 € par an. Au pire : −4 803 € par an.", "5. Plus forte baisse du compte : −61 898 €, pas encore rattrapée"]
+            "• Réussite : 61,1 % (au pire 50,8 %). Il faut 61,3 %", "atteint 48 fois sur 100, et la moitié de ces fois en 8 jours de "
+            "bourse ou moins. Les autres gains", "• Un gain tous les 124 jours environ (90 achats en tout).",
+            "• Gain : −84 € par an. Au pire : −4 803 € par an.", "• Plus forte baisse du compte : −61 898 €, pas encore rattrapée"]
     return not faux and all(d in texte for d in dits) and texte.split("DÉTAIL DE LA FICHE")[0] in o, "%d colonnes × 2 justes, faux : %s, manquent au texte : " \
         "%s" % (len(ATTENDU), faux, [d for d in dits if d not in texte])
+
+
+def f13_fourchette(b):
+    """F13 — LA FOURCHETTE selon le jour de départ (A-1669) : le fichier à part porte, pour 1 et 5 ans, ce que rend la fonction sur
+    les opérations qui ont un CCI et les seules années de réglage ; le message la dit juste après le bloc en une position, avec le
+    rappel ; une période trop courte se dit, sans chiffre ; sans mesure, rien. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    import CONTRATS_DES_FICHIERS as C
+    import MODULE_PARCOURS_A_UN_JETON as UJ
+    ops, ch = operations(), b.chaine()
+    for o in ops[::3]:
+        o["cci"] = None      # un tiers des signaux sans CCI : ni le jeton ni la fourchette ne les prennent
+    code, dit = b.faire(ch, "--versions=" + V862, ops=ops, creux=False)
+    if code:
+        return False, dit[-300:]
+    with open(os.path.join(ch, "DEMANDE_FOURCHETTE_%s_E01.csv" % SID), encoding="utf-8", newline="") as fh:
+        lecteur = csv.DictReader(fh)
+        lignes, entete = list(lecteur), lecteur.fieldnames
+    avec = [dict(o, net=o["net_glissement_paye"]) for o in ops if o["cci"] is not None]
+    seances = [d for d in calendrier() if d <= DERNIERE]
+    voulues = [UJ.fourchette_selon_le_depart(avec, seances, a, b.racine) for a in (1, 5)]
+    chiffres = ("mauvais_eur", "normal_eur", "bon_eur", "departs_perdants_pct", "periodes_separees", "duree_ans", "departs_essayes")
+    justes = entete == C.FOURCHETTE_SELON_LE_DEPART and len(lignes) == 2 and all(
+        l[c] == str(round(v[c])) for l, v in zip(lignes, voulues) for c in chiffres) and all(
+        (l["id_version"], l["empreinte_des_resultats"]) == (V862, hashlib.sha256(
+            open(os.path.join(ch, "RESULTATS_%s_E01.csv" % SID), "rb").read()).hexdigest()) for l in lignes)
+    n = b.F.nombre
+    phrase = "Selon le jour où l'on commence (%s jours essayés, 5 ans), par an : mauvais cas %s €, cas normal %s €, bon cas %s €. %s départs sur 100 " \
+        "perdent." % (n(voulues[1]["departs_essayes"]), *(n(100 * round(voulues[1][c] / 100), 0, True) for c in chiffres[:3]), n(voulues[1]["departs_perdants_pct"]))
+    texte = open(os.path.join(ch, "DEMANDE_FICHE_%s_E01.txt" % SID), encoding="utf-8").read().splitlines()
+    detail = open(os.path.join(ch, "DEMANDE_FICHE_%s_E01_DETAIL.txt" % SID), encoding="utf-8").read()
+    ou = texte.index(phrase) if phrase in texte else 0
+    place = ou and texte[ou - 1].startswith(("• Pertes d'affilée", "⚠️ Pas encore vendues")) and texte[ou + 1].startswith("Selon le jour où l'on commence (%s jours essayés, 1 an), par an : " % n(voulues[0]["departs_essayes"]))
+    rappel = ou and "Mauvais cas : 1 départ sur 20 fait pire. Bon cas : 1 sur 20 fait mieux. La position ouverte à la fin est comptée jusqu'à sa vente. Ces départs se recouvrent : la période ne contient que 3 fois 5 ans sans recouvrement. Cela ne prouve aucun gain." in texte[ou + 2]
+    courte = b.F.lignes_de_la_fourchette([dict(duree_ans=1), dict(duree_ans=5)])
+    court = len(courte) == 2 and all("trop courte" in x and "€" not in x for x in courte) and b.F.lignes_de_la_fourchette([]) == []
+    ok = {"chiffres": justes, "place": bool(place), "rappel": bool(rappel), "détail": "• " + phrase in detail, "trop courte": court}
+    return all(ok.values()), "faux : %s" % [k for k, x in ok.items() if not x]
+
+
+def f14_raison_du_tri(b):
+    """F14 — LA RAISON DU TRI se lit dans ce que le vrai tri a écrit : PLUS-BAS-10, un contrôle non mesuré ; RSI2-SOUS5, 3 150 réglages
+    comptés par contrôle ; chaque contrôle manqué a sa phrase ; sortie absente, tronquée ou d'un autre compte : « raison absente ».
+    [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    import TRIER_LES_VARIANTES as T
+    un, tous = (open(TRI_VRAI % x, encoding="utf-8").read() for x in ("CONNORS-PLUS-BAS-10-LIVRE", "CONNORS-RSI2-SOUS5"))
+    d, tete = b.F.decision_du_tri, "Décision du tri, avec tous les signaux : "
+    ligne = next(l for l in un.splitlines() if "NON MESURABLE" in l) + "\n"
+
+    def seul(barre, raison=None):
+        """Le même texte, écarté par `barre`, avec `raison` ou sans. [rend: 1] ①–⑪ : outil ; rend la main. [sort: non]"""
+        x = un.replace("filtre large 1 ·", "filtre large 0 ·").replace(barre + " 0 ·", barre + " 1 ·")
+        return d(x.replace(ligne, "  NON MESURABLE — %s : 1 version(s)\n" % raison if raison else ""), 1, 0)[len(tete):]
+    # RECALÉ LE 28-12-2026 (A-1668) : la vraie sortie de PLUS-BAS-10 porte la raison d'avant ; le tri d'aujourd'hui en écrit une autre
+    ancien = "le contrôle « contre des achats faits d'autres jours » n'a pas pu se mesurer"
+    hasard = "le contrôle « contre un placement sans idée » n'a pas pu se mesurer, ou date de l'ancien calcul"
+    lus = {
+        "PLUS-BAS-10": d(un, 1, 0) == tete + "pas retenu, parce que %s." % ancien,
+        "RSI2-SOUS5": "aucun retenu ; écartés, " in d(tous, 3150, 0) and "34 (un contrôle exigé n'a pas pu se mesurer) ; 504 (il perd" in d(tous, 3150, 0)
+                      and "1 353 (son gain" in d(tous, 3150, 0) and "1 259 (la chance" in d(tous, 3150, 0) and "autres jours" not in d(tous, 3150, 0),
+        "retenu": d(None, 1, 1) == tete + "retenu.",
+        "absente": all(d(x, *n) == tete + "pas retenu ; raison absente des fichiers du tri." for x, n in (
+            (None, (1, 0)), ("", (1, 0)), (un.split("ÉCARTÉES PAR")[0], (1, 0)), (un.replace("ESSAYÉES : 1 ", "ESSAYÉES : 2 "), (1, 0)),
+            (un.replace("filtre large 1", "filtre large 0"), (1, 0)))),
+        "marché": seul(T.BARRE_E4_3) == "pas retenu, parce qu'il perd à coup sûr dans un type de marché.",
+        "gain": seul(T.BARRE_GAIN) == "pas retenu, parce que son gain n'atteint pas le critère, tous les signaux joués.",
+        "chance": seul(T.BARRE_P70) == "pas retenu, parce que la chance suffit à expliquer son gain.",
+        "jours": seul(T.BARRE_FILTRE_LARGE) == "pas retenu, parce qu'il ne fait pas mieux qu'un placement sans idée dans la même météo du marché.",
+        "deux": seul(T.BARRE_GAIN, T.RAISON_HASARD_70) == "pas retenu, parce que son gain n'atteint pas le critère, tous les signaux joués ; %s." % hasard,
+        "p70": seul(T.BARRE_NON_MESURABLE, T.RAISON_P70) == "pas retenu, parce que le contrôle « gain dû à la chance » n'a pas pu se mesurer.",
+    }
+    return all(lus.values()), "faux : %s" % [k for k, x in lus.items() if not x]
 
 
 def f2_choix(b):
@@ -238,7 +315,7 @@ def f3_coupe(b):
     ch2 = b.chaine(nom="chaine2")
     apres = dict(cheval, date_signal="2019-03-04", date_entree="2019-03-05", date_sortie="2019-03-20")
     code2, o2 = b.faire(ch2, "--versions=" + V862, ops=ops + [apres])
-    ecrits = [f for f in os.listdir(ch2) if "FICHE_" in f]
+    ecrits = [f for f in os.listdir(ch2) if "FICHE_" in f or "FOURCHETTE_" in f]
     lu = open(os.path.join(ch, "DEMANDE_FICHE_%s_E01.txt" % SID), encoding="utf-8").read() if code == 0 else ""
     return code == 0 and not faux and code2 == 2 and "30 %" in o2 and not ecrits and "2019" not in lu, \
         "à cheval : code %d, chiffres changés %s ; après : code %d, écrits %s" % (code, faux, code2, ecrits)
@@ -250,7 +327,7 @@ def f4_autre_version(b):
     ops, ch = operations(), b.chaine()
     ops[3]["net_glissement_paye"] += 0.01
     code, o = b.faire(ch, "--versions=" + V862, ops=ops)
-    ecrits = [f for f in os.listdir(ch) if "FICHE_" in f]
+    ecrits = [f for f in os.listdir(ch) if "FICHE_" in f or "FOURCHETTE_" in f]
     return code == 1 and "172456.97" in o and "172456.96" in o and not ecrits, "code %d, écrits %s" % (code, ecrits)
 
 
@@ -282,22 +359,24 @@ def f5_mots(b):
     f = [(dict(v[V862], sl="sans stop"), [pre], un, 0)]
     rare = b.F.texte_court("Nom", f, [V862], 2250, 0, "D.txt") + b.F.texte_detaille("Nom", SID, "E01", f, [V862], 1)
     libre = b.F.texte_court("Nom", [(dict(v[V862], horizon="aucune"), [pre], m, 0)], [V862], 2250, 0, "D.txt")
-    corps = rare.replace("FICHE — ", "").replace("%s — " % V862, "")
+    corps = rare.replace("FICHE — ", "").replace("%s — " % V862, "").replace(" — pour ", "")
     dits = {
+        "ordre": all(-1 < x.find("Décision du tri") and -1 < x.find("1. TOUS LES SIGNAUX — pour juger") < x.find("2. UNE POSITION À LA FOIS — pour information")
+                     and "n'écarte aucune stratégie" in x and "ne veut pas dire que la règle est mauvaise" in x for x in (court, seul, retenu, rare)),
         "titres": -1 < court.find("LE MOINS MAUVAIS RÉGLAGE\n") < court.find("LE RÉGLAGE D'ORIGINE\n") and "eilleur" not in court,
-        "limites": "au moins 55 % → NON. Baisse du compte d'au plus 20 000 € dans 19 cas sur 20, sur 5 ans → NON (58 " in court,
+        "limites": "au moins 55 % → NON ; baisse du compte d'au plus 20 000 € dans 19 cas sur 20, sur 5 ans → NON (58 " in court,
         "après coup": court.count("après coup parmi 1 réglage présélectionné") == 1 and "après coup" not in seul,
         "clair": all("EN CLAIR : cette fiche ne prouve aucun gain." in x and "gagnant" not in x for x in (court, seul, retenu, positif)),
-        "mise": "avec jusqu'à " in court and "€ engagés en même temps : réussite" in court,
+        "mise": "il faudrait jusqu'à 1 600 000 € en même temps" in court and "1 044 achats" in court and "Gain par an : +9 233 €" in court,
         "retenu": "UN DES 12 RÉGLAGES RETENUS\n" in retenu and "12 sont retenus" in retenu and "MAUVAIS" not in retenu and
                   "→ OUI (100 €)" in retenu and "rattrapée en " in retenu,
-        "origine": "LE RÉGLAGE RETENU : CELUI D'ORIGINE" in seul and seul.count("1. Réussite") == 1,
-        "court": len(court.splitlines()) <= 32 and not any(x in court for x in ("Kelly", "Sortino", "Calmar", "retenues")),
+        "origine": "LE RÉGLAGE RETENU : CELUI D'ORIGINE" in seul and seul.count("2. UNE POSITION") == 1,
+        "court": len(court.splitlines()) <= 40 and not any(x in court for x in ("Kelly", "Sortino", "Calmar", "retenues")),
         "détail": "Kelly" in detail and "faute de pouvoir les départager : 2" in detail and "sur 1 400 réglages possibles" in detail
                   and "n'entrent dans aucun chiffre" in detail and "CLASSÉ 1 SUR 1" in detail,
         "sans stop": "rien ne limite une perte" in rare and "gonflée" not in rare and "à +5 % ou après 25 jours" in rare,
         "sans durée": "gonflée" in libre and "rien ne limite" not in libre and "à +5 % ou à −15 %." in libre,
-        "rare": "—" not in corps and "1 achat " in rare and "le jour même" in rare and "non mesurée" in rare and
+        "rare": "—" not in corps and "1 achat." in rare and "(1 achat en tout)" in rare and "le jour même" in rare and "non mesurée" in rare and
                 "à la fin : 27" in rare and "−131 552 €" in rare and "aucune perdante" in rare and "Les autres gains" not in rare,
     }
     return all(dits.values()), "%d lignes ; faux : %s" % (len(court.splitlines()), [k for k, x in dits.items() if not x])
@@ -305,12 +384,16 @@ def f5_mots(b):
 
 def f12_retenues(b):
     """F12 — le tri retient deux réglages, dont l'origine : les rôles suivent l'appartenance, l'origine est dite retenue sans
-    être dite choisie après coup, les rangs sont au tableau, et les trois fichiers sont écrits. Les trois réglages portent
+    être dite choisie après coup, les rangs sont au tableau, et les quatre fichiers sont écrits. Les trois réglages portent
     les vrais chiffres de la 0862 : égaux partout, ils se rangent par identifiant. [rend: 2] ①–⑪ : cas ; rend la main.
     [sort: non]"""
     vrais = next(l for l in lire("LIGNES_RESULTATS_%s_E01" % SID) if l["id_version"] == V862)
     ch = b.chaine((ORIGINE, V862), change=lambda l: dict(l, **{c: vrais[c] for c in (
         "operations_70", "reussite_pourcents_exacte_70", "gain_net_euros_70")}))
+    dit = open(TRI_VRAI % "CONNORS-RSI2-SOUS5", encoding="utf-8").read().replace("ESSAYÉES : 3150", "ESSAYÉES : 7").replace("RETENUES : 0", "RETENUES : 2")
+    dit = dit.replace("non mesurable 34", "non mesurable 0").replace(" 504 ·", " 1 ·").replace(" 1353 ·", " 0 ·").replace(" 1259 ·", " 4 ·")
+    with open(os.path.join(ch, "sortie.txt"), "w", encoding="utf-8") as fh:
+        fh.write(dit)
     vus, classer = [], b.F.classer
     b.F.classer = lambda m: vus.extend(x["comptabilite"] for x in m.values()) or classer(m)
     code, o = b.faire(ch)
@@ -323,6 +406,10 @@ def f12_retenues(b):
         "2 sont retenus" in court and "UN DES 2 RÉGLAGES RETENUS\n" in court and "LE RÉGLAGE D'ORIGINE, RETENU LUI AUSSI\n" in court and \
         court.count("après coup parmi 2 réglages") == 1 and "RÉGLAGE D'ORIGINE · RETENU PAR LE TRI" in detail and \
         detail.count("après coup") == 1
+    ok = ok and "tous les signaux : 2 retenus ; écartés, selon le premier contrôle manqué ou non mesuré : 1 (il perd à coup sûr dans un type de marché) ; 4 (la " \
+        "chance suffit à expliquer son gain)." in court and open(os.path.join(ch, "SORTIE_DU_TRI_%s_E01.txt" % SID), encoding="utf-8").read() == dit
+    with open(os.path.join(ch, "FOURCHETTE_%s_E01.csv" % SID), encoding="utf-8", newline="") as fh:
+        ok = ok and [(l["id_version"], l["duree_ans"]) for l in csv.DictReader(fh)] == [(i, a) for i in (ORIGINE, V862) for a in "15"]
     return ok, str(sorted(t))
 
 
@@ -344,16 +431,18 @@ def f6_avec_le_verdict(b):
 
 def f7_echec(b):
     """F7 — la fiche échoue : résultats au carnet, verdict rendu, mais code 2 et l'échec dit ; le contrôle du carnet la
-    réclame ; relancé, le lancement ne refait qu'elle. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    réclame ; relancé sans la fourchette, il échoue encore et le dit ; relancé, il ne refait que la fiche. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
     k = b.carnet()
     c = k.copie()
     open(os.path.join(c, "SABOTAGE_FICHE"), "w").close()
     code, o = k.lancer(c)
     statut, lignes, controle = k.L.etat(c)["statut"], len(k.index()), k.outil("--controler")
-    os.remove(os.path.join(c, "SABOTAGE_FICHE"))
+    os.rename(os.path.join(c, "SABOTAGE_FICHE"), os.path.join(c, "SABOTAGE_FOURCHETTE"))
+    sans, os_ = k.lancer(c)
+    os.remove(os.path.join(c, "SABOTAGE_FOURCHETTE"))
     code2, o2 = k.lancer(c)
     apres = k.outil("--controler")[1]
-    ok = code == 2 and k.L.FIN in o and "FICHE COMPLÈTE NON FAITE" in o and "FICHE REFUSÉE : doublure" in o.split("NON FAITE")[1] and statut == "CONTRÔLE IMPOSSIBLE" and lignes == 1 and \
+    ok = sans == 2 and "SANS sa fourchette" in os_ and code == 2 and k.L.FIN in o and "FICHE COMPLÈTE NON FAITE" in o and "FICHE REFUSÉE : doublure" in o.split("NON FAITE")[1] and statut == "CONTRÔLE IMPOSSIBLE" and lignes == 1 and \
         controle[0] == 0 and "sans fiche complète" in controle[1] and code2 == 0 and "FICHE FACTICE" in o2 and \
         k.L.etat(c)["statut"] == "TERMINÉ" and len(k.index()) == 1 and "sans fiche" not in apres
     return ok, "codes %d puis %d, %s, %d ligne(s)" % (code, code2, statut, lignes)
@@ -385,8 +474,8 @@ def f9_ajout_seul(b):
     ident = k.index()[1]["id_lancement"]
     avant = b.E.git(k.distant, "ls-tree", "-r", b.E.BRANCHE).decode().splitlines()
     ch = b.chaine()
-    b.faire(ch, "--versions=" + V862)
-    noms = ["FICHE_%s_E01%s" % (SID, s) for s in (".txt", ".csv", "_DETAIL.txt")]
+    b.faire(ch, "--versions=" + V862, creux=False)
+    noms = ["FICHE_%s_E01%s" % (SID, s) for s in (".txt", ".csv", "_DETAIL.txt")] + ["FOURCHETTE_%s_E01.csv" % SID]
     for n in noms:
         shutil.copyfile(os.path.join(ch, "DEMANDE_" + n), os.path.join(vraie, "DEMANDE_" + n))
     absente = k.outil("--ajouter-la-fiche", vraie)            # une fiche demandée n'est pas LA fiche
@@ -397,14 +486,21 @@ def f9_ajout_seul(b):
     texte = open(f, encoding="utf-8").read().replace("DEMANDÉE", "PRÉSÉLECTIONNÉE")
     with open(f, "w", encoding="utf-8") as fh:
         fh.write(texte)
+    la_leur = hashlib.sha256(open(os.path.join(ch, "RESULTATS_%s_E01.csv" % SID), "rb").read()).hexdigest()
     etrangere = k.outil("--ajouter-la-fiche", vraie)          # la fiche vient des sept lignes, pas de ces deux-là
     with open(f, "w", encoding="utf-8") as fh:
-        fh.write(texte.replace(hashlib.sha256(open(os.path.join(ch, "RESULTATS_%s_E01.csv" % SID), "rb").read()).hexdigest(),
-                               k.index()[1]["empreinte_des_resultats"]))
+        fh.write(texte.replace(la_leur, k.index()[1]["empreinte_des_resultats"]))
+    seule = k.outil("--ajouter-la-fiche", vraie)              # la fiche est la bonne, la fourchette vient d'ailleurs
+    with open(os.path.join(vraie, noms[3]), encoding="utf-8") as fh:
+        depart = fh.read()
+    with open(os.path.join(vraie, noms[3]), "w", encoding="utf-8") as fh:
+        fh.write(depart.replace(la_leur, k.index()[1]["empreinte_des_resultats"]))
     plein = open(f, encoding="utf-8").read()
     with open(f, "w", encoding="utf-8") as fh:
         fh.write(plein.splitlines(True)[0])                   # « aucune opération », alors que l'index porte des résultats
     vide = k.outil("--ajouter-la-fiche", vraie)
+    noms.append("SORTIE_DU_TRI_%s_E01.txt" % SID)
+    shutil.copyfile(TRI_VRAI % "CONNORS-PLUS-BAS-10-LIVRE", os.path.join(vraie, noms[-1]))
     with open(f, "w", encoding="utf-8") as fh:
         fh.write(plein)
     ajout, encore = k.outil("--ajouter-la-fiche", vraie), k.outil("--ajouter-la-fiche", vraie)
@@ -414,7 +510,7 @@ def f9_ajout_seul(b):
     autre = k.outil("--ajouter-la-fiche", vraie)
     controle = k.outil("--controler")[1]
     neufs = sorted(x.split("\t")[1] for x in set(apres) - set(avant))
-    ok = (absente[0], demandee[0], vide[0]) == (2, 2, 2) and "a des résultats" in vide[1] and "demandées à la main" in demandee[1] and (etrangere[0], ajout[0], encore[0], autre[0]) == (2, 0, 0, 2) and "d'autres résultats" in etrangere[1] and \
+    ok = (absente[0], demandee[0], vide[0], seule[0]) == (2, 2, 2, 2) and "FOURCHETTE_" in seule[1] and "d'autres résultats" in seule[1] and "a des résultats" in vide[1] and "demandées à la main" in demandee[1] and (etrangere[0], ajout[0], encore[0], autre[0]) == (2, 0, 0, 2) and "d'autres résultats" in etrangere[1] and \
         "DÉJÀ" in encore[1] and "autre contenu" in autre[1] and set(avant) < set(apres) and \
         neufs == sorted("%s/%s" % (ident, n) for n in noms) and "modifié" not in controle and "sans fiche" not in controle
     return ok, "codes %s, %d fichiers neufs, rien d'autre changé : %s" % (
@@ -454,18 +550,67 @@ def f10_empechements(b):
     with open(os.path.join(ch, "RESULTATS_%s_E01.csv" % SID), "ab") as fh:
         fh.write(b"\n")
     codes.append(b.faire(ch, "--versions=" + V862)[0])
-    ecrits = [f for f in os.listdir(ch) if "FICHE_" in f]
+    ecrits = [f for f in os.listdir(ch) if "FICHE_" in f or "FOURCHETTE_" in f]
     return codes == [2] * 5 and not ecrits and "frontière" in ailleurs[1] and "1044" not in ailleurs[1], "codes %s, écrits %s" % (codes, ecrits)
 
 
+def une_fois(b, v, m, ligne, mot):
+    """Dit si la fiche d'UN SEUL réglage donne `mot` une seule fois, la décision du tri renvoyant à la ligne du contrôle. [rend: 1] ①–⑪ : outil ;
+    rend la main. [sort: non]"""
+    import TRIER_LES_VARIANTES as T
+    raison = T.raison_du_hasard_non_mesure(ligne)
+    tri = "VERSIONS ESSAYÉES : 1 (S, essais E01) · RETENUES : 0 · ÉCARTÉES : 1\n  NON MESURABLE — %s : 1 version(s)\n%s : %s · somme 1\n  %s — %s : 1 version(s)\n" % (
+        T.RAISON_HASARD_70, T.MARQUE_DES_BARRES, " · ".join("%s %d" % (x, x == T.BARRE_FILTRE_LARGE) for x in T.BARRES_DU_TRI), T.MARQUE_DU_FILTRE_NON_MESURE, raison)
+    x = b.F.texte_court("Nom", [(v[ORIGINE], [b.F.ORIGINE], m, 0)], [ORIGINE], 1, 0, "D.txt", seul=ligne, sortie_du_tri=tri)
+    return x.count(mot) == 1 and "pas retenu, pour la raison ci-dessus." in x and "Raison du non mesuré" not in x
+
+
+def f15_limites_du_hasard(b):
+    """F15 — LES DEUX LIMITES DE JEAN-LUC (28-12-2026 à 23h02) DANS UNE FICHE À PLUSIEURS RÉGLAGES : trop sévère pour qui achète surtout dans
+    l'agitation ; à prix fixé, « ne prouve rien », jamais « il ne fait pas mieux » ; au message court et au détail, chacune sous son réglage ; un
+    réglage mesuré sans agitation n'en porte aucune. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
+    ch = b.chaine()
+    b.faire(ch, "--versions=" + V862)
+    with open(os.path.join(ch, "DEMANDE_FICHE_%s_E01.csv" % SID), encoding="utf-8", newline="") as fh:
+        nombre = lambda x: float(x) if x.replace(".", "", 1).replace("-", "", 1).isdigit() else x or None
+        m = {x["comptabilite"]: {c: nombre(y) for c, y in x.items()} for x in csv.DictReader(fh)}
+    C, J = b.F.C, __import__("MODULE_JUGEMENT")
+    v = {x["id_version"]: x for x in lire("LIGNES_COMBINATOIRE_%s_E01" % SID)}
+    deux = [(v[ORIGINE], [b.F.ORIGINE], m, 0), (v[V862], [b.F.PRESELECTIONNEE], m, 2)]
+    par_type = lambda t, n: {C.colonne_par_type("operations", "jour_meme", t): n}
+    vide = dict.fromkeys(C.RESULTATS_DES_VERSIONS, "")
+    bon = dict(vide, **{C.COLONNE_P_HASARD_70: "0.3", C.COLONNE_TIRAGES_HASARD_70: C.SANS_TIRAGE_A_METEO_EGALE})
+    agite = dict(bon, **par_type("BAISSE_AGITEE", "30"), **par_type("HAUSSE_CALME", "5"))
+    calme = dict(bon, **par_type("HAUSSE_CALME", "30"))
+    fixe = dict(vide, **{C.COLONNE_RAISON_E4_2_70: "hasard : " + J.PRIX_FIXE_NE_PROUVE_RIEN[:151]})
+    dits = {}
+    for nom, r in (("agite", agite), ("fixe", fixe), ("calme", calme)):
+        lus = {V862: r, ORIGINE: calme}
+        dits[nom] = (b.F.texte_court("Nom", deux, [V862], 2250, 0, "D.txt", resultats=lus), b.F.texte_detaille("Nom", SID, "E01", deux, [V862], 1400, resultats=lus))
+    ok = {
+        "agite": all(x.count("trop sévère") == 1 and "30 achats sur 35" in x for x in dits["agite"]),
+        "fixe": all(x.count("ne prouve rien") == 1 and "fait pas mieux" not in x for x in dits["fixe"]),
+        "calme": all("trop sévère" not in x and "ne prouve rien" not in x for x in dits["calme"]),
+        "limites": all("26 à 34" in x and "97 à 98" in x and "12 à 13" in x and "4,8" in x for x in (dits["calme"][1],)) and "26 à 34" not in dits["calme"][0],
+        "une fois": une_fois(b, v, m, dict(fixe, gain_net_euros_70="5", p70="0.01"), "ne prouve rien") and une_fois(b, v, m, dict(
+            vide, gain_net_euros_70="5", p70="0.01", **{C.COLONNE_RAISON_E4_2_70: "hasard : %s, en marché haussier : elles" % J.DEBUT_TROP_REMUANTES}), "en marché haussier"),
+        "place": dits["agite"][0].find("trop sévère") < dits["agite"][0].find("LE RÉGLAGE D'ORIGINE"),
+    }
+    return all(ok.values()), "faux : %s" % [k for k, x in ok.items() if not x]
+
+
 CAS = [f1_calibrage, f2_choix, f3_coupe, f4_autre_version, f5_mots, f6_avec_le_verdict, f7_echec, f8_aucune_operation,
-       f9_ajout_seul, f10_empechements, f11_radar, f12_retenues]
+       f9_ajout_seul, f10_empechements, f11_radar, f12_retenues, f13_fourchette, f14_raison_du_tri, f15_limites_du_hasard]
 
 COUPE = ('mj.coupure_70_30(mj.operations_au_gain_juge(ops), seances, horizon=horizon, frontiere=frontiere,\n'
          '                               rendre_les_operations=True)["operations_70"]')
 COMPTE = '    if len(gardees) != resume["n"] or abs('
 # (nom, ce qui est retiré, programme, [(texte, texte saboté)…], le cas qui DOIT tomber)
 SABOTAGES = [
+    ("S15", "les limites se taisent au message court", FICHE, [('            o += limites_du_hasard(resultats[v["id_version"]])', "            pass")], f15_limites_du_hasard),
+    ("S15c", "la raison se redit à la décision", FICHE, [("[decision_sans_redite(decision, o)]", "[decision]")], f15_limites_du_hasard),
+    ("S15d", "les familles mal jugées se taisent", FICHE, [('o += ["", FAMILLES_MAL_JUGEES]', "pass")], f15_limites_du_hasard),
+    ("S15b", "les limites se taisent au détail", FICHE, [("o += limites_du_hasard(resultats[i]) if", "o += [] if")], f15_limites_du_hasard),
     ("S1", "la coupe 70/30 est retirée", FICHE, [(COUPE, "mj.operations_au_gain_juge(ops)")], f3_coupe),
     ("S1b", "la coupe et sa confrontation au circuit sont retirées", FICHE,
      [(COUPE, "mj.operations_au_gain_juge(ops)"), (COMPTE, "    if False and abs(")], f3_coupe),
@@ -521,7 +666,7 @@ SABOTAGES = [
     ("S7c", "la raison de l'échec n'est plus dite", LANCEUR, [("dit[-1] if dit else FICHE", "FICHE")], f7_echec),
     ("S5e", "un gain au pire positif fait dire « gagnant »", FICHE,
      [('"EN CLAIR : cette fiche ne prouve aucun gain.', '"EN CLAIR : %s' % 'ce réglage est gagnant.')], f5_mots),
-    ("S5f", "la mise de tous les signaux se tait", FICHE, [("avec jusqu'à %s € engagés en même temps : réussite", "%s : réussite")], f5_mots),
+    ("S5f", "la mise de tous les signaux se tait", FICHE, [("il faudrait jusqu'à %s € en même temps.", "%s.")], f5_mots),
     ("S5c", "les positions jamais vendues se taisent", FICHE, [('    if m["positions_jamais_vendues"]:\n        o.', "    if False:\n        o."),
       ('    if m["positions_jamais_vendues"]:\n        lignes.', "    if False:\n        lignes.")], f5_mots),
     ("S9d", "une fiche demandée à la main est rangée", CARNET, [('        if any("DEMANDÉE" in', '        if False and any("DEMANDÉE" in')],
@@ -535,6 +680,27 @@ SABOTAGES = [
     ("S9c", "l'ajout perd les fichiers déjà rangés", CARNET, [("for l in garde.values()]", "for l in ()]")], f9_ajout_seul),
     ("S10", "un fichier changé après son témoin est lu", FICHE, [("or V.sha(chemins[etape]) != t[etape][1]:", "or False:")],
      f10_empechements),
+    ("S13", "la fourchette lit aussi les signaux sans CCI", FICHE, [("else fourchettes(avec, p", 'else fourchettes(p["ops"], p')], f13_fourchette),
+    ("S13b", "la fourchette n'est plus dite au message", FICHE, [('        o += lignes_de_la_fourchette(mesures.get(FOURCHETTE, ())) if m["operations"] else []\n', "")],
+     f13_fourchette),
+    ("S13c", "le rappel « cela ne prouve aucun gain » est retiré", FICHE, [("sans recouvrement. Cela ne prouve aucun gain.", "sans recouvrement.")], f13_fourchette),
+    ("S13d", "une période trop courte se tait", FICHE, [('            o.append("Selon le jour où l\'on commence (%s) :', '            0 and o.append("Selon le jour où l\'on commence (%s) :')], f13_fourchette),
+    ("S13g", "les euros sont écrits à l'unité", FICHE, [("n(round(l[c], -2), 0, True)", "n(l[c], 0, True)")], f13_fourchette),
+    ("S7d", "une fiche neuve sans sa fourchette est rangée", CARNET, [("        if neuve:\n", "        if False:\n")], f7_echec),
+    ("S7e", "le lanceur ne dit pas que la fiche est neuve", LANCEUR, [("neuve=not vide", "neuve=False")], f7_echec),
+    ("S14", "les comptes du tri ne sont plus confrontés", FICHE, [("(int(compte[1]), int(compte[2])) != (essayees, retenues)", "False")], f14_raison_du_tri),
+    ("S14b", "la raison non mesurée se tait", FICHE, [("+ [m for m, _quoi in dites])", ")")], f14_raison_du_tri),
+    ("S14c", "une position redevient la première", FICHE, [("reglage(v) + bloc_tous(tous)\n", "reglage(v)\n"),
+      ('+ bloc_court(m, v["tp"])\n', '+ bloc_court(m, v["tp"]) + bloc_tous(tous)\n')], f5_mots),
+    ("S14d", "« elle n'écarte aucune stratégie » est retiré", FICHE, [("C'est une information : elle n'écarte aucune stratégie. ", "")], f5_mots),
+    ("S14e", "« une perte ici ne veut pas dire » est retiré", FICHE, [('Une perte ici ne veut pas dire que la "\n              "règle est mauvaise."', '"')], f5_mots),
+    ("S14f", "« 1 départ sur 20 fait pire » est retiré", FICHE, [("Mauvais cas : 1 départ sur 20 fait pire. ", "")], f13_fourchette),
+    ("S14g", "« la position ouverte à la fin » est retiré", FICHE, [("La position ouverte à la fin est comptée jusqu'à sa vente. ", "")], f13_fourchette),
+    ("S14h", "le carnet oublie ce que le tri a écrit", CARNET, [(", C.PREFIXE_DE_LA_SORTIE_DU_TRI)) and", ")) and")], f9_ajout_seul),
+    ("S13e", "le carnet oublie la fourchette", CARNET, [("f.startswith((C.PREFIXE_DE_LA_FICHE, C.PREFIXE_DE_LA_FOURCHETTE,", "f.startswith((C.PREFIXE_DE_LA_FICHE,")],
+     f9_ajout_seul),
+    ("S13f", "le mauvais cas et le bon cas sont échangés au message", FICHE, [('for c in ("mauvais_eur", "normal_eur", "bon_eur")), n(', 'for c in ("bon_eur", "normal_eur", "mauvais_eur")), n(')],
+     f13_fourchette),
     ("S10b", "un jeu qui ne donne rien passe", FICHE,
      [('    raise V.Impossible("fiche : le jeu de %s', '    return dict(pris, ops=[])\n    raise V.Impossible("fiche : le jeu de %s'),
       ("    except Exception as e:   # noqa", "    except KeyError:\n        return 0\n    except Exception as e:   # noqa")],
