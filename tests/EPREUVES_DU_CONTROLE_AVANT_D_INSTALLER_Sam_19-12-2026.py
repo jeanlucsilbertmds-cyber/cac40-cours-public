@@ -436,7 +436,7 @@ def dire(nom, ok, detail=""):
     ⑪ TERMINAISON — Rend la main.
     """
     BILAN["OK" if ok else "ÉCHEC"] += 1
-    print(f"{'OK' if ok else 'ÉCHEC'} {nom} — {detail[:240]}")
+    print(f"{'OK' if ok else 'ÉCHEC'} {nom} — {detail[:240] if ok else detail[:1800]}")
 
 
 def jouer_controle(m, nom, clone, branche="travail-x", maintenant=None, fenetre=120):
@@ -528,12 +528,12 @@ def deux_fusions_meme_fichier():
         shutil.rmtree(t, ignore_errors=True)
 
 
-def epreuve(nom_ctl, vert, rouge, sabotage, sabot_sur="rouge", **options):
+def epreuve(nom_ctl, vert, rouge, sabotage, sabot_sur="rouge", attendu_rouge="ROUGE", **options):
     """Cas vert, cas rouge, sabotage qui mord, pour un contrôle.
 
     ① RÔLE — Cas vert, cas rouge, sabotage qui mord, pour un contrôle.
     ② CONTEXTE D'APPEL — `main`.
-    ③ ENTRÉE — `nom_ctl` (« C2-pointe-exacte » : le contrôle est avant le tiret), `vert`, `rouge` : fonctions (tmp) → clone, `sabotage` : remplacements, `options`.
+    ③ ENTRÉE — `nom_ctl` (« C2-pointe-exacte » : le contrôle est avant le tiret), `vert`, `rouge` : fonctions (tmp) → clone, `sabotage` : remplacements, `attendu_rouge` : le statut du second cas (« AVERTI » pour ce qui avertit sans refuser, A-1680), `options`.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — —
     ⑥ TRAITEMENT — Trois mondes neufs ; VERT attendu, ROUGE attendu, puis, sous le programme saboté, le cas rouge doit rendre autre chose que ROUGE (`sabot_sur` « rouge ») ou le cas vert autre chose que VERT (`sabot_sur` « vert » : un sabotage qui REMET un faux rouge).
@@ -544,7 +544,7 @@ def epreuve(nom_ctl, vert, rouge, sabotage, sabot_sur="rouge", **options):
     ⑪ TERMINAISON — Rend la main.
     """
     m = charger()
-    for cas, fabrique, attendu in (("vert", vert, "VERT"), ("rouge", rouge, "ROUGE")):
+    for cas, fabrique, attendu in (("vert", vert, "VERT"), ("rouge", rouge, attendu_rouge)):
         tmp = tempfile.mkdtemp(prefix=f"epreuve_{nom_ctl}_{cas}_")
         try:
             clone = fabrique(tmp)
@@ -559,7 +559,7 @@ def epreuve(nom_ctl, vert, rouge, sabotage, sabot_sur="rouge", **options):
         ms = charger(sabotage)
         clone = (rouge if sabot_sur == "rouge" else vert)(tmp)
         s, t = jouer_controle(ms, nom_ctl.split("-")[0], clone, **options)
-        mord = s != "ROUGE" if sabot_sur == "rouge" else s != "VERT"
+        mord = s != attendu_rouge if sabot_sur == "rouge" else s != "VERT"
         dire(f"{nom_ctl} sabotage mord", mord, f"sous sabotage, le cas {sabot_sur} rend {s} (l'épreuve le verrait) : {t}")
     except Exception as e:  # noqa: BLE001
         dire(f"{nom_ctl} sabotage mord", False, f"{type(e).__name__} {e}")
@@ -630,7 +630,7 @@ def adaptateur(remplacements=()):
     ⑤ SORTIE — UNE valeur : le module.
     ⑥ TRAITEMENT — exec du texte ; roles, existe, marques_en_cours et E remplacés par des réponses fixées.
     ⑦ UNITÉ — —
-    ⑧ POURQUOI — Éprouver le BRANCHEMENT (R-775 ⑤) sans dépôt ni réseau.
+    ⑧ POURQUOI — Éprouver le BRANCHEMENT à l'outil de planification (R-775 ①) sans dépôt ni réseau.
     ⑨ CE QUI CLOCHE — Les lectures de l'adaptateur ne sont pas éprouvées ici (elles le sont par tests/EPREUVES_DU_PROGRAMME_DE_PILOTAGE_Mer_25-11-2026.py).
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
@@ -684,6 +684,83 @@ def epreuve_du_branchement():
             dire(f"branchement {nom}", False, f"{type(e).__name__} {e}")
 
 
+def epreuve_avec_l_installeur():
+    """Le VRAI INSTALLER lance le VRAI contrôle : installe, avertit, refuse, déroge, et survit à un contrôle cassé.
+
+    ① RÔLE — Prouver que les deux programmes se comprennent (forme des lignes, codes, gestes), sans faux intermédiaire.
+    ② CONTEXTE D'APPEL — `main`.
+    ③ ENTRÉE — —
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Rien ; lignes OK / ÉCHEC par `dire`.
+      [rend: rien]
+    ⑥ TRAITEMENT — Par cas, un `monde` où CodeA, CodeB et le calibrage de k sont verts ; le BACKLOG de main porte A-9002, une
+      dérogation à la forme exacte pour C9 et travail-x. INSTALLER est lancé dans le clone ; on regarde le code et la pointe de main au distant. Il n'y a
+      pas de dépôt public ici : une installation réussie rend donc 4 (« public en retard »), main étant poussée.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Décision de Jean-Luc du 28-12-2026 à 23h40 (A-1680). Les gardes d'INSTALLER sont sabotées une par une dans
+      tests/EPREUVES_DE_LIVRER_ET_INSTALLER_Ven_20-11-2026.py (CAa à DEj), avec un faux contrôle ; ici, le dernier cas casse le
+      vrai contrôle, puis lance l'INSTALLER d'un dossier où il est réparé : le geste affiché par INSTALLER.
+    ⑨ CE QUI CLOCHE — La republication n'est pas jouée ici.
+    ⑩ EFFET — Dossiers temporaires effacés ; variables LIVRER_GH et LIVRER_REPO_PUBLIC changées (`faux_gh`).
+    ⑪ TERMINAISON — Rend la main ; chaque lancement est borné à 300 s.
+      [sort: non]
+    """
+    prive = dict(LIVRER_REPO_PRIVE="faux/prive", LIVRER_DEPOT_PUBLIC="/nulle/part/public.git", GIT_AUTHOR_NAME="Claude",
+                 GIT_AUTHOR_EMAIL="c@x", GIT_COMMITTER_NAME="Claude", GIT_COMMITTER_EMAIL="c@x")   # pour INSTALLER seul :
+    # dans l'environnement du processus, ce nom passerait devant « Cowork » pour l'auteur du RELU fabriqué par `monde`
+    sans_rapport = {"rapports": {"RAPPORT_SUPERVISEUR_X.md": "rien\n"}}
+    anciens = {"resultats": [(90, "CodeA", "autre", 0)] + [(100, c, "pointe", 0) for c in ("CodeA", "CodeB", K)]}
+    tourne = [{"id": 1, "status": "in_progress", "event": "schedule", "created_at": "2026-12-19T11:40:00Z"}]
+    deroge = ["--derogation=C9:A-9002"]
+    cas = (("tout vert → installé", {}, {"crons": ()}, [], 4, "ÉTAPE 0 — contrôle d'avant installation (R-775) : réussi"),
+           ("circuit prévu et anciens résultats → averti, installé", anciens, {"crons": ("* * * * *",)}, [], 4,
+            "C4, C5 avec AVERTISSEMENT"),
+           ("C9 rouge → refusé, geste dit", sans_rapport, {"crons": ()}, [], 1, "À FAIRE : faire juger les commits"),
+           ("C9 rouge et dérogation → installé, écrit", sans_rapport, {"crons": ()}, deroge, 4, "DÉROGATION : C9"),
+           ("circuit qui tourne → réessayer", {}, {"crons": (), "passages_circuit": tourne}, [], 3, "attendre la fin du circuit"),
+           ("GitHub muet pour les passages → réessayer, geste juste", {}, None, [], 3, "À FAIRE : GitHub ne répond pas"),
+           ("contrôle cassé → refusé, puis réparé → installé", {}, {"crons": ()}, None, 1, "/tmp/version_relue/programmes"))
+    for nom, options, gh, args, attendu, dit in cas:
+        tmp = tempfile.mkdtemp(prefix="epreuve_installeur_")
+        try:
+            reponses = reponses_calmes(**(gh or {})) if gh is not None else {}
+            for depot in (PUBLIC, "faux/prive") if gh is not None else ():
+                reponses[f"repos/{depot}/actions/runs?status="] = {"total_count": 0, "workflow_runs": []}
+            faux_gh(tmp, reponses)
+            clone, _ = monde(tmp, codes_note=("CodeA", "CodeB", K), table_extra={K: {"chemin": "tests/EPREUVE_B.py"}}, **options)
+            w = os.path.join(tmp, "w")
+            g(w, "checkout", "-q", "-f", "main")
+            ecrire(w, "BACKLOG_DECISIONS.md", "| A-9002 | **DÉROGATION C9 travail-x** | 28-12-2026 |\n")
+            g(w, "add", "BACKLOG_DECISIONS.md")
+            g(w, "commit", "-q", "-m", "BACKLOG")
+            g(w, "push", "-q", "origin", "main")
+            g(clone, "pull", "-q", "--ff-only")
+            avant = g(clone, "ls-remote", "origin", "refs/heads/main").split()[0]
+            dossier = os.path.join(RACINE, "programmes")
+            if args is None:
+                dossier = os.path.join(tmp, "casse")
+                shutil.copytree(os.path.join(RACINE, "programmes"), dossier, ignore=shutil.ignore_patterns("__pycache__"))
+                open(os.path.join(dossier, "CONTROLER_AVANT_D_INSTALLER.py"), "w").write("raise RuntimeError('casse')\n")
+
+            def installer(d):
+                """Lance INSTALLER du dossier `d` ; rend (code, sortie, main a bougé). [rend: 3] [sort: non]"""
+                p = subprocess.run([sys.executable, "-B", os.path.join(d, "INSTALLER.py"), "travail-x"] + (args or []), cwd=clone,
+                                   capture_output=True, text=True, timeout=300, env=dict(os.environ, **prive))
+                return p.returncode, p.stdout + p.stderr, g(clone, "ls-remote", "origin", "refs/heads/main").split()[0] != avant
+            code, sortie, bouge = installer(dossier)
+            ok = code == attendu and dit in sortie and bouge == (attendu == 4)
+            if args:
+                ok = ok and "DÉROGATION : C9" in g(clone, "log", "-1", "--format=%B", "origin/main")
+            if args is None:
+                code2, sortie2, bouge2 = installer(os.path.join(RACINE, "programmes"))
+                ok = ok and code2 == 4 and bouge2
+            dire(f"INSTALLER réel : {nom}", ok, f"code {code}, main {'bougée' if bouge else 'intacte'}" + ("" if ok else sortie[-1500:]))
+        except Exception as e:  # noqa: BLE001
+            dire(f"INSTALLER réel : {nom}", False, f"{type(e).__name__} {e}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main():
     """Jouer toutes les épreuves et rendre le bilan.
 
@@ -695,7 +772,8 @@ def main():
     ⑥ TRAITEMENT — C2 (et ses variantes, dont les deux faux verts du superviseur R-759 du 19-12-2026, N1, et
       BQ1 du superviseur du 20-12-2026 : C2-BQ1 ; N1 du 3e tour : C2-N1-illisible), C12 (dont BQ2 du 20-12-2026 :
       C12-BQ2, C12-BQ2-regle-installer ; N2 du 3e tour : C12-N2-sortie-false, C12-N2-illisible),
-      C5, C3, C4 (et le retard), C7, C8, C9, la ligne de commande (dont N4), tout vert, le branchement. C6 et C11,
+      C5, C3, C4 (et le retard), C7, C8, C9, la ligne de commande (dont N4), tout vert, le branchement, C4-tourne et C5-disque (A-1680), le vrai INSTALLER
+      avec le vrai contrôle (`epreuve_avec_l_installeur`). C6 et C11,
       retirés du programme le 20-12-2026, n'ont plus d'épreuve ; le cas de C11 est rejoué par C2-note-relue.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir le module.
@@ -896,13 +974,13 @@ def main():
                                                                 (100, "CodeB", "pointe", 0)],
                                  refs_locales=("90/CodeA", "100/CodeA", "100/CodeB"))),
             [('    d["series"] = passages\n', '    d["series"] = []\n')],
-            sabot_sur="vert")
+            sabot_sur="vert", attendu_rouge="AVERTI")
     # C5-plusieurs-envois (A-1617) — deux envois retenus, leurs deux références au clone → VERT ; rouge : une référence
     # d'un troisième passage ; sabotage : un seul des envois retenu transmis à C5 → faux rouge
     epreuve("C5-plusieurs-envois", avec(lambda t: monde(t, resultats=deux_envois, refs_locales=("100/CodeA", "101/CodeB"))),
             avec(lambda t: monde(t, resultats=[(90, "CodeA", "autre", 0)] + deux_envois,
                                  refs_locales=("90/CodeA", "100/CodeA", "101/CodeB"))),
-            [('    d["series"] = passages\n', '    d["series"] = passages[:1]\n')], sabot_sur="vert")
+            [('    d["series"] = passages\n', '    d["series"] = passages[:1]\n')], sabot_sur="vert", attendu_rouge="AVERTI")
     # C5 sans série retenue : jamais « /None/ » dans la sortie (relevé du Chat, 19-12-2026 à 14h43)
     tmp = tempfile.mkdtemp(prefix="epreuve_c5_none_")
     try:
@@ -910,9 +988,9 @@ def main():
         clone, _ = monde(tmp, resultats=[(100, "CodeA", "autre", 0), (100, "CodeB", "autre", 0)],
                          refs_locales=("100/CodeA", "100/CodeB"))
         s, t = jouer_controle(charger(), "C5", clone)
-        dire("C5 sans série retenue : ROUGE sans « None »", s == "ROUGE" and "None" not in t, t)
+        dire("C5 sans série retenue : AVERTI sans « None »", s == "AVERTI" and "None" not in t, t)
     except Exception as e:  # noqa: BLE001
-        dire("C5 sans série retenue : ROUGE sans « None »", False, f"{type(e).__name__} {e}")
+        dire("C5 sans série retenue : AVERTI sans « None »", False, f"{type(e).__name__} {e}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # C3 — rouge : un passage vivant n'a pas fini « preparer » (incident du 18-12-2026, 50302297659)
@@ -933,18 +1011,42 @@ def main():
     # C4 — samedi 19-12-2026 13h00 Paris = 12h00 UTC ; rouge : un cron à 12h30 UTC tous les jours
     epreuve("C4", avec(lambda t: monde(t), crons=("0 21 * * 1-5",)),
             avec(lambda t: monde(t), crons=("30 12 * * *",)),
-            [("        crons = MOTIF_CRON.findall(texte)\n", "        crons = []\n")])
+            [("        crons = MOTIF_CRON.findall(texte)\n", "        crons = []\n")], attendu_rouge="AVERTI")
+    # C4-tourne (A-818, A-1680) — un circuit qui tourne, ou qui attend son tour, REFUSE, même si un départ est aussi prévu
+    # (qui, seul, avertit) ; sabotage : ce regard retiré → AVERTI
+    for etat in ("in_progress", "queued"):
+        epreuve(f"C4-tourne-{etat}", avec(lambda t: monde(t)),
+                avec(lambda t: monde(t), crons=("30 12 * * *",), passages_circuit=[{"id": 1, "status": etat, "event": "schedule",
+                                                                                   "created_at": "2026-12-19T11:40:00Z"}]),
+                [('            if isinstance(p, dict) and p.get("status") != "completed":\n                fautes',
+                  '            if False:\n                fautes')])
     # C4 bis — rouge : départ passé il y a 30 min, pas encore lancé par GitHub (retard possible)
     epreuve("C4-retard", avec(lambda t: monde(t), crons=("30 11 * * *",), passages_circuit=[
                 {"id": 1, "status": "completed", "event": "schedule", "created_at": "2026-12-19T11:40:00Z"}]),
             avec(lambda t: monde(t), crons=("30 11 * * *",)),
-            [("                elif not any(c >= t for c in crees):", "                elif False:")])
+            [("                elif not any(c >= t for c in crees):", "                elif False:")], attendu_rouge="AVERTI")
     # C5 — rouge : une référence ancienne (passage 90) dans le clone (A-1529, 4 773 références)
     epreuve("C5", avec(lambda t: monde(t, refs_locales=("100/CodeA", "100/CodeB"))),
             avec(lambda t: monde(t, resultats=[(90, "CodeA", "autre", 0), (100, "CodeA", "pointe", 0),
                                                (100, "CodeB", "pointe", 0)],
                                  refs_locales=("90/CodeA", "100/CodeA", "100/CodeB"))),
-            [("    elif anciennes:\n", "    elif False:\n")])
+            [("    elif anciennes:\n", "    elif False:\n")], attendu_rouge="AVERTI")
+    # C5-disque (A-1680) — le manque de place REFUSE, même avec d'anciennes références qui, seules, avertissent ;
+    # sabotage : la mesure de la place retirée → AVERTI
+    plus_de_place = ("SEUIL_DISQUE_OCTETS = 2 * 1024 ** 3", "SEUIL_DISQUE_OCTETS = 1024 ** 6")
+    for nom, sabot, attendu in (("C5-disque plein → ROUGE", [plus_de_place], "ROUGE"),
+                                ("C5-disque sabotage mord", [plus_de_place, ("    if libre < SEUIL_DISQUE_OCTETS:\n", "    if False:\n")],
+                                 "AVERTI")):
+        tmp = tempfile.mkdtemp(prefix="epreuve_c5_disque_")
+        try:
+            calme(tmp)
+            clone, _ = monde(tmp, resultats=[(90, "CodeA", "autre", 0), (100, "CodeA", "pointe", 0), (100, "CodeB", "pointe", 0)])
+            s, t = jouer_controle(charger(sabot), "C5", clone)
+            dire(nom, s == attendu and ("disque" in t) == (attendu == "ROUGE"), f"rendu {s} : {t}")
+        except Exception as e:  # noqa: BLE001
+            dire(nom, False, f"{type(e).__name__} {e}")
+        finally:
+            shutil.rmtree(tmp, ignore_errors=True)
     # C6 retiré le 20-12-2026 (couvert par C2, qui appelle INSTALLER.prouver_les_epreuves) : son épreuve aussi.
     # C7 — note : `CodeC` écartée ; CodeC charge AIDE qui charge OUTIL, changé → rouge (incident du 19-12-2026, 12h33)
     epreuve("C7", avec(lambda t: monde(t, note_extra="`CodeC` n'est pas jouée.\n", fichier_change="programmes/AUTRE.py")),
@@ -999,11 +1101,18 @@ def main():
                             "--maintenant=2026-12-19T13:00"], capture_output=True, text=True)
         dire("CLI gh absent → C3 et C4 IMPOSSIBLE (pas de vert sans mesure)", "C3 IMPOSSIBLE" in p.stdout
              and "C4 IMPOSSIBLE" in p.stdout and p.returncode in (3, 4), f"code {p.returncode}")
+        dire("CLI gh absent → geste « GitHub ne répond pas », jamais « attendre le circuit » (D2 du 29-12-2026)",
+             all(f"À FAIRE {n} — GitHub ne répond pas" in p.stdout for n in ("C3", "C4")) and "fin du circuit" not in p.stdout,
+             p.stdout[:1500])
         calme(tmp)
         p = subprocess.run([sys.executable, "-B", PROG, "travail-absente", f"--racine={clone2}"],
                            capture_output=True, text=True)
-        dire("CLI branche absente au distant → ROUGE, code 3", p.returncode == 3 and "C2 ROUGE" in p.stdout,
-             f"code {p.returncode}")
+        dire("CLI branche absente au distant → ROUGE, code 3, geste sur la branche", p.returncode == 3 and "C2 ROUGE" in p.stdout
+             and p.stdout.count("vérifier le nom de la branche") == len(charger().CONTROLES_MESURES), f"code {p.returncode}")
+        g(clone2, "remote", "set-url", "origin", os.path.join(tmp, "absent.git"))
+        p = subprocess.run([sys.executable, "-B", PROG, "travail-x", f"--racine={clone2}"], capture_output=True, text=True)
+        dire("CLI distant illisible → IMPOSSIBLE, code 4, geste GitHub partout", p.returncode == 4 and "C2 IMPOSSIBLE — distant : "
+             in p.stdout and p.stdout.count("GitHub ne répond pas") == len(charger().CONTROLES_MESURES), f"code {p.returncode}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     # Tout vert → code 0
@@ -1019,6 +1128,7 @@ def main():
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     epreuve_du_branchement()
+    epreuve_avec_l_installeur()
     print(f"BILAN : {BILAN['OK']} OK, {BILAN['ÉCHEC']} ÉCHEC")
     return 0 if BILAN["ÉCHEC"] == 0 else 1
 
