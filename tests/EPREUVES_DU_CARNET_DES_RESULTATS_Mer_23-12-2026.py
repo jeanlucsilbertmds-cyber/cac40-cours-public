@@ -480,7 +480,7 @@ def n13_noms(b):
     une autre ; INCONNU reste INCONNU. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
     K = b.K
     l = list(csv.DictReader(open(VRAIES % "COMBINATOIRE", encoding="utf-8")))
-    f = K.empreinte_des_reglages_du_lancement
+    f = K.empreinte_de_tout_le_lancement
     ref = f("a" * 16, l)
     renomme = f("a" * 16, [dict(x, id_version="Z%d" % n, strategie="Z", essai="E9") for n, x in enumerate(l)][::-1])
     regle = f("a" * 16, [l[0], dict(l[1], horizon="6")])
@@ -570,7 +570,7 @@ def n19_ecart_avec_le_releve(b):
     with open(VRAIES % "COMBINATOIRE", encoding="utf-8") as fh:
         comb = list(csv.DictReader(fh))
     juste = {k: vraie[k] for k in ("empreinte_de_la_fiche", "empreinte_des_cours", "cours_joues")}
-    juste.update(empreinte_des_reglages=b.K.empreinte_des_reglages_du_lancement(vraie["empreinte_de_la_fiche"], comb),
+    juste.update(empreinte_des_reglages=b.K.empreinte_de_tout_le_lancement(vraie["empreinte_de_la_fiche"], comb),
                  empreinte_du_code="c" * 16, empreinte_des_donnees="d" * 16, empreinte_de_la_regle_du_tri="t" * 16,
                  detail=[["code", "x.py", "c" * 16]])
     faux = [ranger(b, "faux%d" % n, "2026-12-23 11h00:0%d" % n, empreintes=dict(juste, **{k: "0" * 16})) for n, k in
@@ -807,8 +807,15 @@ def n30_deux_fois_vide(b):
     changer(jouer, "/ 1000, 3)", "/ 1000, 4)")
     b.lancer(c)
     raisons = [l["raison_du_rejeu"] for l in b.index()]
-    vides = [ranger(b, "vide%d" % n, "2026-12-23 11h00:01", vide=True, raison="r%d" % n, change=None, assemble=False)
-             for n in (1, 2)]   # la même seconde, ou presque : deux lignes quand même
+    # la même seconde par construction, quelle que soit la vitesse de la machine : l'horloge du carnet est arrêtée (30-12-2026,
+    # passage 52657582397 : deux secondes différentes, et le sabotage S30c ne mordait plus) ; deux lignes quand même
+    vraie = b.K.datetime
+    b.K.datetime = type("Arretee", (vraie,), {"now": classmethod(lambda _c, tz=None: vraie(2026, 12, 23, 11, 0, 1, tzinfo=tz))})
+    try:
+        vides = [ranger(b, "vide%d" % n, "2026-12-23 11h00:01", vide=True, raison="r%d" % n, change=None, assemble=False)
+                 for n in (1, 2)]
+    finally:
+        b.K.datetime = vraie
     lignes = len(b.index())
     return deux == 2 and raisons == ["", "", "encore", ""] and vides == ["rangé"] * 2 and lignes == 6, \
         "%d lignes, puis raisons %s, puis %s" % (deux, raisons, vides)
