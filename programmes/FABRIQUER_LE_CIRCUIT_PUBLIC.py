@@ -363,6 +363,22 @@ CHIFFRES_D_UNE_LIGNE_DE_DONNEES = 6       # chiffres au moins : une ligne d'en-t
 # « # » de commentaire suivi de blancs), après un guillemet, une parenthèse ou un crochet ouvrants, ou après la
 # séquence « \n » écrite dans une chaîne.
 DEBUT_POSSIBLE_D_UNE_LIGNE = re.compile(r"(?m)^[ \t]*(?:#+[ \t]*)?|[\"'(\[]|\\n")
+# LES MORCEAUX DE LIGNES (30-12-2026, A-1686 et A-1690 ; superviseur R-759 J du même jour, « ARRÊTER ET SIMPLIFIER ») : une
+# ligne privée INCOMPLÈTE échappait au contrôle des lignes entières. Un morceau : CELLULES_D_UN_MORCEAU cellules remplies qui
+# se suivent, copiées d'une ligne d'un .csv de DOSSIER_DES_DONNEES, avec au moins CHIFFRES_D_UNE_LIGNE_DE_DONNEES chiffres en
+# tout et une cellule d'au moins CHIFFRES_D_UNE_CELLULE (sinon les grilles de réglages, « 5;10;15;20 », seraient refusées). C'EST
+# UN FILET, PAS UNE PROPRIÉTÉ : 4 est retenu parce que 5 laissait passer deux morceaux connus du catalogue des idées (mesuré le
+# 30-12-2026). Seuls les morceaux AJOUTÉS par rapport au même fichier sur main sont jugés : les données grandissent chaque soir,
+# et une donnée neuve égale à une ligne déjà publique aurait bloqué la publication de main.
+CELLULES_D_UN_MORCEAU = 4
+CHIFFRES_D_UNE_CELLULE = 4
+FICHIERS_A_CELLULES = ".csv"
+# Chaque ligne est coupée aux trois séparateurs ensemble, PUIS à un seul à la fois : une phrase du catalogue des idées (séparé par
+# « ; ») porte des virgules, qui brisaient sa case (superviseur K, 30-12-2026 : 80 morceaux du catalogue vus sur 328, 306 ainsi).
+SEPARATEURS_DE_CELLULES = tuple(re.compile(x) for x in (r"[,;\t]", r";", r",", r"\t"))
+BORD_GAUCHE_D_UN_MORCEAU = re.compile(r"""^.*["'«»(\[`\s#]""")      # ce qui précède la première cellule sur sa ligne
+BORD_DROIT_D_UN_MORCEAU = re.compile(r"""["'»)\]`\s\\].*$""")      # ce qui suit la dernière
+VERSION_OFFICIELLE = "refs/remotes/origin/main"
 
 
 def _ne_pas_taire(erreur):
@@ -390,20 +406,96 @@ def _ne_pas_taire(erreur):
         raise erreur
 
 
-def lignes_de_donnees(prive):
+def fichiers_d_un_etat(prive, etat):
+    """Rend les fichiers ordinaires d'un commit du dépôt privé, avec l'identifiant de leur contenu.
+
+    ① RÔLE — Savoir ce que porte un commit sans l'extraire.
+    ② CONTEXTE D'APPEL — `textes_de_donnees` (les données de main et de la pointe) ; `refus_avant_publication` (main).
+    ③ ENTRÉE — `prive` : le dépôt privé · `etat` : un commit.
+    ④ CONDITIONS D'ENTRÉE — `prive` est un dépôt git qui porte ce commit ; sinon OSError (`_git_prive`, R-734).
+    ⑤ SORTIE — UNE valeur : {chemin : identifiant du blob}. Ni les liens ni les sous-modules.
+      [rend: 1]
+    ⑥ TRAITEMENT — « git ls-tree -r -z --full-tree <etat> », modes 100644 et 100755 gardés.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — L'identifiant dit si un fichier diffère d'un état à l'autre sans le lire : seul ce qui diffère est relu.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; git est borné par `_git_prive`.
+      [sort: non]
+    """
+    rendu = {}
+    for e in _git_prive(prive, "ls-tree", "-r", "-z", "--full-tree", etat).split(b"\0"):
+        if e.startswith(b"100"):
+            meta, chemin = e.split(b"\t", 1)
+            rendu[chemin.decode("utf-8", "surrogateescape")] = meta.split()[2].decode()
+    return rendu
+
+
+def textes_de_donnees(prive, etats=(), fin=""):
+    """Donne, un par un, les textes des fichiers de `donnees/` : ceux du disque, puis ceux des commits demandés.
+
+    ① RÔLE — La seule lecture des données privées, pour les lignes entières et pour les morceaux (R-708).
+    ② CONTEXTE D'APPEL — `lignes_de_donnees`, `morceaux_copies`.
+    ③ ENTRÉE — `prive` : la racine du dépôt privé · `etats` : des commits à lire EN PLUS du disque (main, la pointe) ·
+      `fin` : la fin de nom des fichiers voulus (« .csv ») ; vide : tous.
+    ④ CONDITIONS D'ENTRÉE — Un dossier `donnees/` absent du disque ne donne rien (`_ne_pas_taire`) ; illisible, il lève OSError ;
+      un état illisible lève OSError.
+    ⑤ SORTIE — Un générateur de textes.
+      [rend: générateur]
+    ⑥ TRAITEMENT — Parcourir `prive/donnees` sans suivre les liens ; garder chaque fichier ordinaire (pas un lien) qui se décode
+      en UTF-8 et noter l'identifiant git de son contenu ; puis, pour chaque état, lire par « git cat-file » les fichiers de
+      `donnees/` dont le contenu n'a pas encore été vu.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1686 (29-12-2026) : la publication d'une branche ne comparait qu'aux données de cette branche. Elle avait
+      changé la ligne C-104 du catalogue des idées ; la version de main, toujours privée, est partie au public.
+    ⑨ CE QUI CLOCHE — Un état intermédiaire de la branche, ni à sa pointe ni sur main, n'est pas lu. Le reste : ⑨ de
+      `lignes_de_donnees`.
+    ⑩ EFFET — Lit des fichiers ; lance git en lecture. N'écrit rien.
+    ⑪ TERMINAISON — Rend la main ; des lectures locales, git borné.
+      [sort: non]
+    """
+    vus = set()
+    for dossier, sous, fichiers in os.walk(os.path.join(prive, DOSSIER_DES_DONNEES), onerror=_ne_pas_taire):
+        sous[:] = [s for s in sous if not os.path.islink(os.path.join(dossier, s))]
+        for f in fichiers:
+            p = os.path.join(dossier, f)
+            if not f.endswith(fin) or os.path.islink(p) or not os.path.isfile(p):
+                continue
+            try:
+                with open(p, "rb") as e:
+                    octets = e.read()
+                if etats:
+                    vus.add(empreinte_git(octets))
+                texte = octets.decode("utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            yield texte
+    for etat in etats:
+        for chemin, blob in fichiers_d_un_etat(prive, etat).items():
+            if blob in vus or not chemin.startswith(DOSSIER_DES_DONNEES + "/") or not chemin.endswith(fin):
+                continue
+            vus.add(blob)
+            try:
+                texte = _git_prive(prive, "cat-file", "blob", blob).decode("utf-8")
+            except UnicodeDecodeError:
+                continue
+            yield texte
+
+
+def lignes_de_donnees(prive, etats=()):
     """Rend l'index des lignes chiffrées des fichiers de données du dépôt privé.
 
     ① RÔLE — Lire, une fois par publication, les lignes que le public ne doit jamais porter telles quelles.
     ② CONTEXTE D'APPEL — `refus_avant_publication`, une fois par appel.
-    ③ ENTRÉE — `prive` : la racine du dépôt privé.
+    ③ ENTRÉE — `prive` : la racine du dépôt privé · `etats` : les commits dont les données sont lues en plus du disque
+      (main et la pointe, A-1686 du 29-12-2026).
     ④ CONDITIONS D'ENTRÉE — — (un dossier `donnees/` absent donne un index vide : un dépôt d'essai n'en a pas ; un
       vrai dépôt sans `donnees/` est arrêté par le témoin du parcours, `refus_selon_l_historique`). Un dossier
       illisible lève OSError (`_ne_pas_taire`), que `main` arrête (code 1).
     ⑤ SORTIE — UNE valeur : un dictionnaire {les LONGUEUR_D_UNE_LIGNE_DE_DONNEES premiers caractères : la ligne, ou
       l'ensemble des lignes qui commencent ainsi}.
       [rend: 1]
-    ⑥ TRAITEMENT — Parcourir `prive/donnees` sans suivre les liens ; pour chaque fichier ordinaire (pas un lien) qui
-      se décode en UTF-8, chaque ligne sans ses blancs de bord, longue d'au moins LONGUEUR_D_UNE_LIGNE_DE_DONNEES
+    ⑥ TRAITEMENT — Pour chaque texte de `textes_de_donnees` (le disque sans les liens, puis `etats`), chaque ligne sans ses blancs de bord, longue d'au moins LONGUEUR_D_UNE_LIGNE_DE_DONNEES
       caractères, est rangée sous son début. Les chiffres ne sont pas comptés ici, mais à la rencontre
       (`refus_avant_publication`) : compter un million de lignes coûtait 8 s, ranger les débuts en coûte 2 (mesuré le
       15-11-2026 sur la machine du Chat).
@@ -413,37 +505,27 @@ def lignes_de_donnees(prive):
       ouvertes : une ligne des archives de bnains (2000-2017, dans `donnees/sources_bnains/archives_bnains/*.ZIP`)
       publiée telle quelle n'est pas vue (leurs noms sont en Latin-1, `zipfile` refuse de les lire : mesuré le
       15-11-2026) → BACKLOG. Les données rangées hors de `donnees/` (témoins, études) ne sont pas lues → BACKLOG.
-    ⑩ EFFET — Lit des fichiers. N'écrit rien.
+    ⑩ EFFET — Lit des fichiers ; avec `etats`, lance git en lecture. N'écrit rien.
     ⑪ TERMINAISON — Rend la main ; des lectures de fichiers locaux.
       [sort: non]
     """
     index = {}
-    for dossier, sous, fichiers in os.walk(os.path.join(prive, DOSSIER_DES_DONNEES), onerror=_ne_pas_taire):
-        sous[:] = [s for s in sous if not os.path.islink(os.path.join(dossier, s))]
-        for f in fichiers:
-            p = os.path.join(dossier, f)
-            if os.path.islink(p) or not os.path.isfile(p):
+    for texte in textes_de_donnees(prive, etats):
+        for ligne in texte.splitlines():
+            if len(ligne) < LONGUEUR_D_UNE_LIGNE_DE_DONNEES:
                 continue
-            try:
-                with open(p, "rb") as e:
-                    texte = e.read().decode("utf-8")
-            except (OSError, UnicodeDecodeError):
+            ligne = ligne.strip()
+            if len(ligne) < LONGUEUR_D_UNE_LIGNE_DE_DONNEES:
                 continue
-            for ligne in texte.splitlines():
-                if len(ligne) < LONGUEUR_D_UNE_LIGNE_DE_DONNEES:
-                    continue
-                ligne = ligne.strip()
-                if len(ligne) < LONGUEUR_D_UNE_LIGNE_DE_DONNEES:
-                    continue
-                cle = ligne[:LONGUEUR_D_UNE_LIGNE_DE_DONNEES]
-                deja = index.get(cle)
-                if deja is None:
-                    index[cle] = ligne
-                elif isinstance(deja, str):
-                    if deja != ligne:
-                        index[cle] = {deja, ligne}
-                else:
-                    deja.add(ligne)
+            cle = ligne[:LONGUEUR_D_UNE_LIGNE_DE_DONNEES]
+            deja = index.get(cle)
+            if deja is None:
+                index[cle] = ligne
+            elif isinstance(deja, str):
+                if deja != ligne:
+                    index[cle] = {deja, ligne}
+            else:
+                deja.add(ligne)
     return index
 
 
@@ -463,7 +545,7 @@ def ligne_de_donnees_publiee(texte, index):
     ⑧ POURQUOI — Commentaire de DOSSIER_DES_DONNEES. La ligne ENTIÈRE est comparée : un début seul faisait 239 faux
       rouges sur le code publié (des chemins de fichiers du registre de provenance), mesuré le 15-11-2026.
     ⑨ CE QUI CLOCHE — Une ligne recopiée après d'autres caractères sur la même ligne du fichier publié (« x = 1;
-      ACCOR,2000-… ») ou coupée en deux chaînes n'est pas vue ; une ligne de données plus courte que
+      ACCOR,2000-… ») ou coupée en deux chaînes n'est pas vue ici (`morceaux_copies` en voit une partie depuis le 30-12-2026) ; une ligne de données plus courte que
       LONGUEUR_D_UNE_LIGNE_DE_DONNEES non plus → BACKLOG.
     ⑩ EFFET — —
     ⑪ TERMINAISON — Rend la main.
@@ -480,28 +562,141 @@ def ligne_de_donnees_publiee(texte, index):
     return None
 
 
-def refus_avant_publication(prive, chemins, source=None):
+def morceaux_d_un_texte(texte):
+    """Rend les morceaux de ligne qu'un texte publié porte, avec les numéros de leurs lignes.
+
+    ① RÔLE — Dire ce qui, dans un fichier à publier, a la forme d'un morceau de donnée.
+    ② CONTEXTE D'APPEL — `refus_avant_publication`, pour le fichier à publier et pour le même fichier sur main.
+    ③ ENTRÉE — `texte` : le contenu d'un fichier.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : {suite de cellules (tuple) : numéros de ses lignes, dans l'ordre}.
+      [rend: 1]
+    ⑥ TRAITEMENT — Chaque ligne est coupée par chacun de SEPARATEURS_DE_CELLULES (« \\n » écrit dans une chaîne vaut un retour à la ligne) ;
+      chaque suite de CELLULES_D_UN_MORCEAU cellules est gardée si toutes sont remplies, si aucune après la première ne
+      commence par une espace (du texte ordinaire), et si elle porte les chiffres demandés. Aux deux bouts de la ligne, ce qui
+      entoure la cellule (guillemet, parenthèse, mot, « # ») est détaché.
+    ⑦ UNITÉ — Des cellules ; des chiffres ; des numéros de ligne à partir de 1.
+    ⑧ POURQUOI — Commentaire de CELLULES_D_UN_MORCEAU.
+    ⑨ CE QUI CLOCHE — PASSENT (superviseur J, joués le 30-12-2026) : des espaces après les virgules, « (48.5, 48.99, …) », l'écriture
+      ordinaire en Python ; un séparateur « | » ; des prix à virgule française ; une case vide au milieu. UN MORCEAU N'EST PAS TOUJOURS
+      RECONNU (cases 4 à 9 de chaque ligne du catalogue des idées : 306 sur 328, mesuré le 30-12-2026) : il manque surtout ceux dont
+      une phrase entre guillemets porte elle-même un « ; » suivi d'une espace. Passent aussi : 3 cellules ou moins, une ligne coupée en deux chaînes, une
+      phrase seule du catalogue, et, au bord de la ligne, une cellule de plusieurs mots (« AIR LIQUIDE » y devient « LIQUIDE ») : le
+      morceau n'est vu que s'il reste 4 cellules entières ENTRE les deux bords. UN EXTRAIT COURT DU CATALOGUE PASSE donc souvent (superviseur
+      L, joué le 30-12-2026, sur 328 lignes) : cases 4 à 8, 44 vues ; 5 à 8, 6 vues ; 3 à 7, 62 ; 1 à 5, 88. À réparer : A-1690. SONT REFUSÉS À TORT s'ils existent aussi dans un .csv : une grille
+      de réglages à grands nombres, une liste de dates de séances. Ils n'arrêtent qu'une branche, jamais main.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    n, rendu = CELLULES_D_UN_MORCEAU, {}
+    for numero, ecrite in enumerate(texte.split("\n"), 1):
+        for ligne in ecrite.split("\\n"):
+            for separateur in SEPARATEURS_DE_CELLULES:
+                cellules = separateur.split(ligne)
+                for i in range(len(cellules) - n + 1):
+                    suite = cellules[i:i + n]
+                    if i == 0:
+                        suite[0] = BORD_GAUCHE_D_UN_MORCEAU.sub("", suite[0])
+                    suite[0] = suite[0].lstrip()      # « x = 1; ACCOR,… » : l'espace sépare le code de la donnée
+                    if i == len(cellules) - n:
+                        suite[-1] = BORD_DROIT_D_UN_MORCEAU.sub("", suite[-1])
+                    if not all(c.strip() for c in suite) or any(c[0] == " " for c in suite[1:]):
+                        continue
+                    chiffres = [sum(x.isdigit() for x in c) for c in suite]
+                    if max(chiffres) >= CHIFFRES_D_UNE_CELLULE and sum(chiffres) >= CHIFFRES_D_UNE_LIGNE_DE_DONNEES:
+                        numeros = rendu.setdefault(tuple(suite), [])
+                        if numero not in numeros[-1:]:
+                            numeros.append(numero)
+    return rendu
+
+
+def morceaux_copies(prive, etats, cherches):
+    """Rend, parmi les morceaux cherchés, ceux qu'une ligne d'un .csv de `donnees/` porte.
+
+    ① RÔLE — Confronter ce qu'une version ajoute au public aux données privées.
+    ② CONTEXTE D'APPEL — `refus_avant_publication`, une fois par appel, si la version ajoute au moins un morceau.
+    ③ ENTRÉE — `prive`, `etats` : comme `textes_de_donnees` · `cherches` : des suites de cellules.
+    ④ CONDITIONS D'ENTRÉE — Celles de `textes_de_donnees`.
+    ⑤ SORTIE — UNE valeur : l'ensemble des suites trouvées.
+      [rend: 1]
+    ⑥ TRAITEMENT — Chaque ligne privée est coupée par les mêmes séparateurs, chacun à son tour ; une suite n'est construite que si ses deux premières
+      cellules sont celles d'un morceau cherché (quelques secondes sur le vrai dépôt).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Les .csv SEULS (superviseur J, 30-12-2026) : un calcul recopié d'un commentaire dans un .md de `donnees/` était
+      refusé à tort, et aucun morceau connu ne vient d'ailleurs.
+    ⑨ CE QUI CLOCHE — Les données en JSON, en ZIP, ou hors de `donnees/` ne sont pas lues.
+    ⑩ EFFET — Celui de `textes_de_donnees`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    n, trouves = CELLULES_D_UN_MORCEAU, set()
+    debuts = {c[:2] for c in cherches}
+    premieres = {c[0] for c in debuts}
+    for texte in textes_de_donnees(prive, etats, FICHIERS_A_CELLULES):
+        for ligne in texte.splitlines():
+            for separateur in SEPARATEURS_DE_CELLULES:
+                cellules = separateur.split(ligne.strip())
+                for i in range(len(cellules) - n + 1):
+                    if cellules[i] in premieres and (cellules[i], cellules[i + 1]) in debuts:
+                        suite = tuple(cellules[i:i + n])
+                        if suite in cherches:
+                            trouves.add(suite)
+    return trouves
+
+
+def main_du_prive(prive):
+    """Rend le commit de la version officielle connu du dépôt privé (origin/main), ou None s'il n'est pas exigé.
+
+    ① RÔLE — Dire à quoi comparer ce qu'une version ajoute, et arrêter une branche qu'on ne peut comparer à rien.
+    ② CONTEXTE D'APPEL — `fabriquer_et_publier`, quand le dépôt privé porte un « .git ».
+    ③ ENTRÉE — `prive` : la racine du dépôt privé.
+    ④ CONDITIONS D'ENTRÉE — `prive` est un dépôt git.
+    ⑤ SORTIE — UNE valeur : le commit, ou None ; lève OSError si origin/main est illisible sur une branche autre que main.
+      [rend: 1]
+    ⑥ TRAITEMENT — « git rev-parse » de VERSION_OFFICIELLE ; en cas d'échec, None sur main ou sur aucune branche (rien ne se pousse
+      d'une tête détachée, `publier`), sinon l'erreur remonte.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — R-734 : un contrôle qui n'a pas pu tourner n'est pas vert. Sur main, rien n'est « ajouté par rapport à main ».
+    ⑨ CE QUI CLOCHE — Aucun « git fetch » ici (LIVRER, INSTALLER et le contrôle C8 en font un avant) : lancé à la main avec un
+      origin/main en retard, le fabricant juge PLUS de lignes, mais ne voit pas une donnée changée sur main depuis.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main, ou lève ; git est borné.
+      [sort: non]
+    """
+    try:
+        return _git_prive(prive, "rev-parse", "--verify", VERSION_OFFICIELLE + "^{commit}").decode().strip()
+    except OSError as e:
+        if branche_du_clone(prive)[1] in (None, "main"):
+            return None
+        raise OSError(f"origin/main illisible : ce que la branche ajoute au public ne peut pas être jugé ({e})") from e
+
+
+def refus_avant_publication(prive, chemins, source=None, main=None, pointe=None):
     """Rend les raisons de refuser la publication : liens, chemins réels hors du dépôt, liens durs, texte non strict,
-    jetons, lignes de données.
+    jetons, lignes de données, morceaux de lignes de données.
 
     ① RÔLE — Dire, AVANT que rien ne soit écrit au dépôt public, si un des fichiers que le fabricant s'apprête à
       publier est un lien symbolique, a un chemin réel qui n'est pas son chemin dans le dépôt privé (un dossier lié,
       une cible hors du dépôt), est un lien dur (le même fichier porte un autre nom, peut-être hors du dépôt), n'est
       pas du TEXTE UTF-8 STRICT (de l'UTF-8 valide sans aucun caractère de contrôle, catégorie Unicode Cc, hors
       tabulation et sauts de ligne), porte une chaîne de la forme d'un jeton (programmes/FORME_D_UN_JETON.py), ou porte
-      telle quelle une ligne chiffrée d'un fichier de `donnees/` (`ligne_de_donnees_publiee`, 15-11-2026). Un seul
+      telle quelle une ligne chiffrée d'un fichier de `donnees/` (`ligne_de_donnees_publiee`, 15-11-2026), ou AJOUTE par
+      rapport à main un morceau d'une de ces lignes (`morceaux_d_un_texte`, 30-12-2026). Un seul
       contrôle pour les deux familles publiées : le code (`code_a_publier`) et les fiches de circuit
       (`fiches_a_publier`).
-    ② CONTEXTE D'APPEL — `main`, une fois, juste après avoir dressé les deux listes et avant de fabriquer ou d'écrire
-      quoi que ce soit ; les épreuves du circuit public (E8 de tests/EPREUVES_DU_CIRCUIT_PUBLIC_Jeu_15-10-2026.py).
+    ② CONTEXTE D'APPEL — `fabriquer_et_publier`, une fois, juste après avoir dressé les deux listes et avant de fabriquer ou
+      d'écrire quoi que ce soit ; le contrôle C8 de programmes/CONTROLER_AVANT_D_INSTALLER.py ; les épreuves du circuit public (E8 de tests/EPREUVES_DU_CIRCUIT_PUBLIC_Jeu_15-10-2026.py).
     ③ ENTRÉE — `prive` : la racine du dépôt privé (ses `donnees/` sont lues) · `chemins` : les chemins des fichiers à
       publier, relatifs à la source, séparés par « / » (« programmes/X.py », « .github/workflows/collecte_abc.yml ») ·
       `source` (15-11-2026, livraison 1 du superviseur R-759 GHUB2) : le dossier où les fichiers à publier sont LUS —
-      le commit du dépôt privé extrait par `extraire_le_commit` ; None : le dépôt privé lui-même (un dépôt sans git).
+      le commit du dépôt privé extrait par `extraire_le_commit` ; None : le dépôt privé lui-même (un dépôt sans git) ·
+      `main`, `pointe` (30-12-2026) : les commits de la version officielle et de la version publiée ; leurs `donnees/` sont
+      lues en plus du disque. `main` None : les morceaux ne sont PAS jugés (`fabriquer_et_publier` le dit à l'écran).
     ④ CONDITIONS D'ENTRÉE — Chaque chemin désigne une entrée existante (les deux listes ne rendent que des fichiers
       vus par `os.path.isfile`, qui suit les liens) ; programmes/FORME_D_UN_JETON.py est à côté de ce fichier.
     ⑤ SORTIE — UNE valeur : la liste des refus, une phrase par fichier refusé (la première raison trouvée), dans
-      l'ordre de `chemins` ; vide si tout peut être publié. La phrase nomme le fichier et la raison, JAMAIS le contenu
+      l'ordre de `chemins`, puis les fichiers refusés pour un morceau, avec les numéros des lignes ; vide si tout peut être publié. La phrase nomme le fichier et la raison, JAMAIS le contenu
       trouvé ni la cible d'un lien. TOUS les fichiers sont examinés, pas seulement le premier fautif.
       [rend: 1]
     ⑥ TRAITEMENT — Pour chaque chemin : ① un lien symbolique est refusé, en disant s'il mène hors du dépôt ; ② sinon,
@@ -512,6 +707,8 @@ def refus_avant_publication(prive, chemins, source=None):
       tabulation, le saut de ligne et le retour chariot (clause des contrôles ; le refus nomme le premier, U+XXXX),
       puis s'il porte la forme d'un jeton, puis s'il porte une ligne chiffrée de `donnees/` (clause des données ; le
       refus nomme le fichier, jamais la ligne : le message s'affiche et pourrait être lu). Le contenu d'un fichier refusé en ①, ② ou ③ n'est jamais lu : on ne lit pas, même en mémoire, un fichier qui peut être hors du dépôt.
+      ⑤ Avec `main` : d'un fichier non refusé et différent de celui de main, les morceaux absents du même fichier sur main (tous,
+      s'il n'y est pas) sont cherchés dans les .csv de `donnees/`.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Défaut M5, mesuré par Cowork le 04-11-2026 à 21h17 (echanges/RELU.md, I1) : `shutil.copyfile` suit
       les liens, et `os.path.isfile` aussi ; un lien `etudes/outils/HORS.py` ou `.github/workflows/hors.yml` vers un
@@ -523,11 +720,17 @@ def refus_avant_publication(prive, chemins, source=None):
       Relecture neuve du tour 2 (05-11-2026, D1) : un octet nul est de l'UTF-8 valide, et un jeton en UTF-16 ou
       UTF-32 SANS BOM était publié, fabricant au code 0 ; le superviseur R-759 du 05-11-2026 à 03h10 a jugé « DE
       FOND » le texte strict (0 refus mesuré sur les 144 fichiers que publie le fabricant). Clause des données :
-      commentaire de DOSSIER_DES_DONNEES (superviseur R-759 du 15-11-2026, 2.1).
+      commentaire de DOSSIER_DES_DONNEES (superviseur R-759 du 15-11-2026, 2.1) ; clause des morceaux : commentaire de
+      CELLULES_D_UN_MORCEAU (superviseur J du 30-12-2026).
       Réparé par des PROPRIÉTÉS (le chemin réel égale le chemin logique ; un seul nom ; tout ce qui est publié est du
       texte UTF-8 strict ; aucune forme de jeton), jamais par une liste de noms ni d'encodages ; et à UN seul endroit, appelé
       pour le code ET pour les fiches (R-708 : deux implémentations d'une même chose divergent toujours).
-    ⑨ CE QUI CLOCHE — Le motif a les limites de tout motif (voir la fiche de programmes/FORME_D_UN_JETON.py) : un
+    ⑨ CE QUI CLOCHE — LES MORCEAUX : ceux que main porte déjà ne sont pas vus (au 30-12-2026, 55 lignes ; leur retrait : BACKLOG
+      A-825) ; un fichier RENOMMÉ par une branche est jugé en entier ; REFUS À TORT d'un morceau déjà
+      public DÉPLACÉ dans un autre fichier : on ne compare qu'au MÊME fichier sur main, il y paraît donc neuf (superviseur L du
+      30-12-2026, lu dans le code, non joué) ; les formes ratées : ⑨ de `morceaux_d_un_texte`. · Le contrôle
+      des lignes ENTIÈRES, lui, juge tout le fichier : une donnée neuve égale à une ligne entière déjà publique arrêterait main
+      (jamais vu). · Le motif a les limites de tout motif (voir la fiche de programmes/FORME_D_UN_JETON.py) : un
       jeton coupé en deux littéraux, une valeur base64 écrite sans « Authorization: » devant (relecture du
       04-11-2026, A4 et A7), une clé d'un autre service, un mot de passe en clair passent. · Faux rouges possibles :
       un exemple d'adresse à identifiant et secret, ou d'en-tête « Authorization: Basic » suivi d'un mot de 8 lettres,
@@ -549,12 +752,16 @@ def refus_avant_publication(prive, chemins, source=None):
       un lien commité au dépôt public, que seul ce circuit écrit. La propriété « tout chemin écrit ou effacé au public
       a pour chemin réel la racine réelle du public suivie du chemin » est proposée au BACKLOG.
     ⑩ EFFET — Lit les fichiers non refusés en ①, ② et ③, les fichiers texte de `donnees/` (`lignes_de_donnees`, environ
-      2 s sur le vrai dépôt), et charge programmes/FORME_D_UN_JETON.py. N'écrit rien.
+      2 s sur le vrai dépôt, plus quelques secondes si la version ajoute des morceaux), lance git en lecture, et charge programmes/FORME_D_UN_JETON.py. N'écrit rien.
     ⑪ TERMINAISON — Rend la main ; des lectures de fichiers locaux, aucun appel qui puisse ne pas revenir.
       [sort: non]
     """
     forme = forme_d_un_jeton()
-    donnees = lignes_de_donnees(prive)
+    etats = [e for e in (main, pointe) if e]
+    donnees = lignes_de_donnees(prive, etats)
+    sur_main = fichiers_d_un_etat(prive, main) if main else {}
+    ajoutes = {}   # morceau ajouté par rapport à main -> [(fichier, numéros de ses lignes)]
+    depot = prive
     prive = prive if source is None else source   # les fichiers à publier sont lus dans la source (le commit extrait)
     racine = os.path.realpath(prive)
     refus = []
@@ -591,6 +798,21 @@ def refus_avant_publication(prive, chemins, source=None):
             if ligne_de_donnees_publiee(texte, donnees) is not None:
                 refus.append(f"{rel} : porte telle quelle une ligne chiffrée d'un fichier de {DOSSIER_DES_DONNEES}/ "
                              "(les données du dépôt privé ne se publient pas, A-555, A-662)")
+                continue
+            if main and sur_main.get(rel) != empreinte_git(octets):
+                deja = (morceaux_d_un_texte(_git_prive(depot, "cat-file", "blob", sur_main[rel]).decode("utf-8", "replace"))
+                        if rel in sur_main else {})
+                for morceau, numeros in morceaux_d_un_texte(texte).items():
+                    if morceau not in deja:
+                        ajoutes.setdefault(morceau, []).append((rel, numeros))
+    fautifs = {}
+    for morceau in (morceaux_copies(depot, etats, ajoutes) if ajoutes else ()):
+        for rel, numeros in ajoutes[morceau]:
+            fautifs.setdefault(rel, set()).update(numeros)
+    for rel in sorted(fautifs):
+        refus.append(f"{rel} : ajoute un morceau d'une ligne de {DOSSIER_DES_DONNEES}/ ({CELLULES_D_UN_MORCEAU} cellules qui se "
+                     f"suivent), ligne(s) {', '.join(map(str, sorted(fautifs[rel])))} (les données du dépôt privé ne se "
+                     "publient pas, A-555, A-662, A-1690)")
     return refus
 
 
@@ -3958,7 +4180,8 @@ def _git_prive(prive, *args, entree=None):
     """Lance git en lecture dans le dépôt privé ; rend la sortie en octets, ou lève OSError.
 
     ① RÔLE — Un appel git borné, pour la publication du commit et l'étage A.
-    ② CONTEXTE D'APPEL — `extraire_le_commit`, `refus_selon_l_historique`.
+    ② CONTEXTE D'APPEL — `extraire_le_commit`, `refus_selon_l_historique`, `fichiers_d_un_etat`, `textes_de_donnees`,
+      `main_du_prive`, `refus_avant_publication`.
     ③ ENTRÉE — `prive` ; `args` : les arguments de git ; `entree` : des octets donnés à git sur son entrée, ou None.
     ④ CONDITIONS D'ENTRÉE — git est installé.
     ⑤ SORTIE — UNE valeur : la sortie de git, en octets. Lève OSError si git rend un code non nul (R-734 : un contrôle
@@ -5629,8 +5852,12 @@ def fabriquer_et_publier(prive, public, source, sha):
         return 1
     fiches = fiches_a_publier(source)
     try:
-        refus = refus_avant_publication(prive, a_publier + [FICHES_PRIVEES.replace(os.sep, "/") + "/" + f for f in fiches], source=source)
-    except OSError as e:
+        officielle = main_du_prive(prive) if sha else None
+        if officielle is None:
+            print("morceaux de données : NON JUGÉS (pas de version officielle à laquelle comparer) ; les lignes entières le sont")
+        refus = refus_avant_publication(prive, a_publier + [FICHES_PRIVEES.replace(os.sep, "/") + "/" + f for f in fiches],
+                                        source=source, main=officielle, pointe=sha)
+    except (OSError, subprocess.SubprocessError) as e:
         print("ARRÊT — le contrôle avant publication n'a pas pu tourner ; RIEN n'est écrit au dépôt public :", e)
         return 1
     if refus:
