@@ -69,6 +69,8 @@
   E9 (05-11-2026, décision de Jean-Luc à 13h36, « 2 » : les séries éprouvent la version en attente AVANT sa fusion,
   depuis la branche publique du même nom) : le fabricant refuse d'écrire dans un clone public sur « main » quand le
   dépôt privé est sur « travail-essai », et écrit quand les deux sont sur « travail-essai » (`cas_de_branche`).
+  E10 (30-12-2026, A-1686 et A-1690) : un morceau de donnée privée AJOUTÉ par une version est refusé, contre les données de main ET
+  de la pointe ; une donnée neuve égale à une ligne déjà publique ne bloque pas main (`cas_des_morceaux`, S153 à S170).
   S137 (E9 sans sa propriété) et S138 (« preparer » clone le privé sans « ref: » : le filet, propriété ⑦, refuse).
   Avant tout : deux sabotages au même numéro → code 2 (`numeros_en_double`).
   Avec --saboter, les cas « V… » sont des VARIANTES qui doivent rester vertes (le fabricant protège cette forme), les
@@ -109,6 +111,9 @@ except ImportError:
 _args = [a for a in sys.argv[1:] if not a.startswith("--")]
 DEPOT = os.path.abspath(_args[0] if _args else ".")
 FAB = "programmes/FABRIQUER_LE_CIRCUIT_PUBLIC.py"
+APPEL_DES_FICHES = ' + [FICHES_PRIVEES.replace(os.sep, "/") + "/" + f for f in fiches]'
+APPEL_DE_LA_GARDE = ("        refus = refus_avant_publication(prive, a_publier" + APPEL_DES_FICHES + ",\n"
+                     "                                        source=source, main=officielle, pointe=sha)\n")
 CIRC = ".github/workflows/collecte_abc.yml"
 CERT = ".github/workflows/certifier_la_version.yml"
 # La certification PRIVÉE : ses « pip install » sont ce que la certification publique doit installer (E6 bis).
@@ -288,8 +293,9 @@ SABOTAGES = {
     # « gh » (le cas « X_ghp_… » doit rougir).
     # Ancres reprises le 15-11-2026 (livraison 1 du superviseur R-759 GHUB2 : la publication lit le commit extrait,
     # « source ») : l'appel porte « source=source », et les listes se dressent dans la source.
-    "S98_garde_m5_retiree": [(FAB, '        refus = refus_avant_publication(prive, a_publier + [FICHES_PRIVEES.replace(os.sep, "/") + "/" + f for f in fiches], source=source)\n', "        refus = []\n")],
-    "S99_fiches_hors_de_la_garde_m5": [(FAB, '        refus = refus_avant_publication(prive, a_publier + [FICHES_PRIVEES.replace(os.sep, "/") + "/" + f for f in fiches], source=source)\n', "        refus = refus_avant_publication(prive, a_publier, source=source)\n")],
+    # ancres reprises le 30-12-2026 : l'appel passe aussi main et la pointe (A-1686)
+    "S98_garde_m5_retiree": [(FAB, APPEL_DE_LA_GARDE, "        refus = []\n")],
+    "S99_fiches_hors_de_la_garde_m5": [(FAB, APPEL_DE_LA_GARDE, APPEL_DE_LA_GARDE.replace(APPEL_DES_FICHES, ""))],
     "S100_liens_suivis_par_le_fabricant": [(FAB, "        if os.path.islink(p):\n", "        if False:\n"),
                                            (FAB, "        reel = os.path.realpath(p)\n",
                                             "        reel = os.path.normpath(os.path.join(racine, rel))\n")],
@@ -384,6 +390,32 @@ SABOTAGES = {
     "S143_donnees_dossier_non_lu": [(FAB, "os.walk(os.path.join(prive, DOSSIER_DES_DONNEES), onerror",
                                      "os.walk(os.path.join(prive, DOSSIER_DES_DONNEES, \"rien\"), onerror")],
 }
+# E10 (30-12-2026, A-1686 et A-1690, superviseur R-759 J) : chaque garde des morceaux de données, retirée une à une. E10 n'est jouée que
+# sur Z0 et sur ces sabotages, et ces sabotages ne jouent qu'elle : la série longue ne s'allonge que de quelques minutes.
+SABOTAGES_DES_MORCEAUX = {
+    "S153_morceaux_non_compares_a_main": [(FAB, "                    if morceau not in deja:\n", "                    if True:\n")],
+    "S154_morceaux_de_cinq_cellules": [(FAB, "\nCELLULES_D_UN_MORCEAU = 4\n", "\nCELLULES_D_UN_MORCEAU = 5\n")],
+    "S155_morceaux_de_trois_cellules": [(FAB, "\nCELLULES_D_UN_MORCEAU = 4\n", "\nCELLULES_D_UN_MORCEAU = 3\n")],
+    "S156_grilles_de_reglages_refusees": [(FAB, "\nCHIFFRES_D_UNE_CELLULE = 4\n", "\nCHIFFRES_D_UNE_CELLULE = 1\n")],
+    "S157_bord_gauche_non_detache": [(FAB, 'BORD_GAUCHE_D_UN_MORCEAU.sub("", suite[0])', "suite[0]")],
+    "S158_bord_droit_non_detache": [(FAB, 'BORD_DROIT_D_UN_MORCEAU.sub("", suite[-1])', "suite[-1]")],
+    "S159_retour_ecrit_non_traduit": [(FAB, '        for ligne in ecrite.split("\\\\n"):\n', "        for ligne in [ecrite]:\n")],
+    "S160_donnees_de_main_non_lues": [(FAB, "    etats = [e for e in (main, pointe) if e]\n", "    etats = [e for e in (pointe,) if e]\n")],
+    "S161_donnees_de_la_pointe_non_lues": [(FAB, "    etats = [e for e in (main, pointe) if e]\n", "    etats = [e for e in (main,) if e]\n")],
+    "S162_main_illisible_admis": [(FAB, '        if branche_du_clone(prive)[1] in (None, "main"):\n', "        if True:\n")],
+    "S163_morceaux_hors_des_csv": [(FAB, 'FICHIERS_A_CELLULES = ".csv"', 'FICHIERS_A_CELLULES = ""')],
+    "S164_morceaux_non_branches": [(FAB, "source=source, main=officielle, pointe=sha)", "source=source)")],
+    "S165_refus_qui_cite_la_donnee": [(FAB, "cellules qui se \"\n                     f\"suivent), ligne(s)",
+                                      "cellules qui se \"\n                     f\"suivent : {next(iter(ajoutes))}), ligne(s)")],
+    "S166_lignes_entieres_du_disque_seul": [(FAB, "    donnees = lignes_de_donnees(prive, etats)\n", "    donnees = lignes_de_donnees(prive)\n")],
+    "S167_cases_vides_admises": [(FAB, "                    if not all(c.strip() for c in suite) or any(c[0] == \" \" for c in suite[1:]):\n",
+                                  "                    if any(c[:1] == \" \" for c in suite[1:]):\n")],
+    "S168_virgule_d_une_phrase": [(FAB, '(r"[,;\\t]", r";", r",", r"\\t"))', '(r"[,;\\t]",))')],
+    "S169_un_seul_separateur_par_coupe": [(FAB, '(r"[,;\\t]", r";", r",", r"\\t"))', '(r";", r",", r"\\t"))')],
+    "S170_virgule_d_une_phrase_dans_les_donnees": [(FAB, "SEPARATEURS_DE_CELLULES:\n                cellules = separateur.split(ligne.strip())",
+                                                    "SEPARATEURS_DE_CELLULES[:1]:\n                cellules = separateur.split(ligne.strip())")],
+}
+SABOTAGES.update(SABOTAGES_DES_MORCEAUX)
 for _k, (_n, (_r, _m)) in enumerate(FORMES_HORS_SOUS_ENSEMBLE.items()):
     SABOTAGES[f"S{_NUMERO(_k)}_prive_{_n}"] = _r
 # LA RAISON DU ROUGE, pour les cas où un rouge pour une autre raison ne prouverait rien : le texte doit se lire dans le
@@ -457,6 +489,24 @@ MOTIFS_ATTENDUS = {
     'S136_N5_plus_refspec': 'une poussée hors de la forme permise',
     'S137_branche_publique_non_comparee': 'E9 branche publique « main », privé « travail-essai »',
     'S138_series_preparation_sans_version': 'un clonage du dépôt privé sans « ref: »',
+    "S153_morceaux_non_compares_a_main": "E10 refusé à tort : déjà public",
+    "S154_morceaux_de_cinq_cellules": "E10 non refusé : phrase",
+    "S155_morceaux_de_trois_cellules": "E10 refusé à tort : trois cellules",
+    "S156_grilles_de_reglages_refusees": "E10 refusé à tort : grille",
+    "S157_bord_gauche_non_detache": "E10 non refusé : phrase",
+    "S158_bord_droit_non_detache": "E10 non refusé : phrase",
+    "S159_retour_ecrit_non_traduit": "E10 non refusé : retour écrit",
+    "S160_donnees_de_main_non_lues": "E10 non refusé : ligne de main",
+    "S161_donnees_de_la_pointe_non_lues": "E10 non refusé : ligne de la pointe",
+    "S162_main_illisible_admis": "E10 fabricant : origin/main absent",
+    "S163_morceaux_hors_des_csv": "E10 refusé à tort : calcul d'un .md",
+    "S164_morceaux_non_branches": "E10 fabricant : morceau ajouté par la branche",
+    "S165_refus_qui_cite_la_donnee": "E10 le refus cite la donnée",
+    "S166_lignes_entieres_du_disque_seul": "E10 refusé pour une autre raison : ligne de main",
+    "S167_cases_vides_admises": "E10 refusé à tort : cases vides",
+    "S168_virgule_d_une_phrase": "E10 non refusé : catalogue",
+    "S169_un_seul_separateur_par_coupe": "E10 non refusé : collé au code",
+    "S170_virgule_d_une_phrase_dans_les_donnees": "E10 non refusé : catalogue",
 }
 for _k, (_n, (_r, _m)) in enumerate(FORMES_HORS_SOUS_ENSEMBLE.items()):
     MOTIFS_ATTENDUS[f"S{_NUMERO(_k)}_prive_{_n}"] = _m
@@ -862,7 +912,8 @@ def cas_de_branche(r, d):
         ident = dict(env, GIT_AUTHOR_NAME="e", GIT_AUTHOR_EMAIL="e@e", GIT_COMMITTER_NAME="e", GIT_COMMITTER_EMAIL="e@e")
         for geste in (["add", "--", "programmes", ".github", "tests/LANCEMENT_DES_EPREUVES.json", "tests/outils"]
                       + sorted(os.path.relpath(p, r) for p in glob.glob(os.path.join(r, "tests", "*.py"))),
-                      ["commit", "-q", "-m", "copie"], ["branch", "main"]):
+                      ["commit", "-q", "-m", "copie"], ["branch", "main"],
+                      ["update-ref", "refs/remotes/origin/main", "HEAD"]):   # exigé sur une branche depuis le 30-12-2026
             subprocess.run(["git", "-C", r] + geste, check=True, capture_output=True, env=ident, timeout=120)
         for branche_pub, permis in (("main", False), ("travail-essai", True)):
             pub = os.path.join(d, "public_e9_" + branche_pub)
@@ -887,11 +938,174 @@ def cas_de_branche(r, d):
 LIGNE_REELLE_DE = "donnees/sources_bnains/bnains_cac40.csv"   # les cours des 20 ans, qui n'entrent jamais au public (A-555)
 
 
+def cas_des_morceaux(r, d, fabricant):
+    """E10 — le fabricant DE LA COPIE refuse un morceau de donnée AJOUTÉ par une version, et ne bloque jamais main.
+
+    ① RÔLE — Prouver la clause des morceaux (A-1690) et la lecture des données de main ET de la pointe (A-1686).
+    ② CONTEXTE D'APPEL — `epreuve`, pour Z0 et pour SABOTAGES_DES_MORCEAUX, après E9.
+    ③ ENTRÉE — `r` : la copie (sabotée ou non) du dépôt privé, sans « .git » · `d` : son dossier jetable ·
+      `fabricant` : vrai pour jouer aussi la partie B (Z0, S162, S164 : ce qui dépend de l'appel réel).
+    ④ CONDITIONS D'ENTRÉE — git ; la copie porte LIGNE_REELLE_DE (sinon une faute est rendue, R-734).
+    ⑤ SORTIE — UNE valeur : la liste des fautes, vide si tout est conforme.
+      [rend: 1]
+    ⑥ TRAITEMENT — A. Un petit dépôt privé : main porte une VRAIE ligne de bnains (R-732), la branche l'a changée, le disque ne porte
+      ni l'une ni l'autre, mais une donnée neuve égale à une ligne que main publie déjà. `refus_avant_publication` de la copie
+      juge une vingtaine de fichiers ; chacun doit être refusé, avec sa raison et le numéro de sa ligne, ou accepté. Aucun refus ne doit
+      citer une donnée. `main_du_prive` : arrêt sans origin/main sur une branche, None sur main. B. Le vrai fabricant sur la copie, devenue
+      un dépôt git sur « travail-essai » : sans origin/main → arrêt ; un morceau ajouté par la branche → arrêt qui nomme le
+      fichier ; le même morceau DÉJÀ sur main → publié, code 0.
+    ⑦ UNITÉ — Des secondes : les bornes, 60 pour git et 120 pour le fabricant.
+    ⑧ POURQUOI — Superviseur J du 30-12-2026 : juger tout le code déjà public contre des données qui grandissent chaque soir pouvait
+      arrêter la publication de main, puis le circuit du soir (l'incident du 20-11-2026). Le sabotage S153 retire cette
+      comparaison à main.
+    ⑨ CE QUI CLOCHE — L'installation et le circuit du soir ne sont pas joués : seul le fabricant l'est.
+    ⑩ EFFET — Écrit puis efface, dans `d` et dans `r` ; lance git et, avec `fabricant`, trois fois le fabricant.
+    ⑪ TERMINAISON — Rend la main ; chaque appel est borné.
+      [sort: non]
+    """
+    fautes = []
+    env = dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="e", GIT_AUTHOR_EMAIL="e@e",
+               GIT_COMMITTER_NAME="e", GIT_COMMITTER_EMAIL="e@e")
+
+    def git(dossier, *args):
+        """Lance git, exige son succès, rend sa sortie. [rend: 1] [sort: non]"""
+        return subprocess.run(["git", "-C", dossier] + list(args), check=True, capture_output=True, text=True, env=env, timeout=60).stdout.strip()
+
+    def ecrire(dossier, fichiers):
+        """Écrit des fichiers {chemin : texte}. [rend: rien] [sort: non]"""
+        for rel, texte in fichiers.items():
+            p = os.path.join(dossier, rel)
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w", encoding="utf-8") as f:
+                f.write(texte)
+
+    reelle = ligne_reelle_de_donnees(r)
+    c = (reelle or "").replace(";", ",").split(",")
+    # quatre cellules remplies de la vraie ligne, dont une de quatre chiffres
+    k = next((i for i in range(1, len(c) - 4) if all(x.strip() for x in c[i:i + 4]) and max(sum(y.isdigit() for y in x) for x in c[i:i + 4]) >= 4), None)
+    if k is None:
+        return [f"E10 aucune vraie ligne de {LIGNE_REELLE_DE} ne porte quatre cellules remplies au milieu"]
+    morceau = ",".join(c[k:k + 4])
+    # la ligne de la fuite d'A-1686 (R-732), séparée par « ; », dont les phrases portent des virgules (superviseur K, 30-12-2026)
+    chemin = os.path.join(r, "donnees", "CATALOGUE_DES_IDEES.csv")
+    idee = next((x for x in open(chemin, encoding="utf-8-sig").read().splitlines() if x.startswith("C-104;")), "") if os.path.isfile(chemin) else ""
+    bout_d_idee = ";".join(idee.split(";")[3:9])
+    if "," not in bout_d_idee:
+        return ["E10 la ligne C-104 du vrai catalogue est absente, ou ses cases 4 à 9 ne portent plus de virgule"]
+    p = os.path.join(d, "prive_e10")
+    entete, fixe = "valeur,date,o,h,b,c,v,source\n", "INVENTEE,2026-01-01,10.01,10.02,10.03,10.04,100001,abc"
+    changee = ",".join(["CHANGEE", "2026-01-02", "20.01", "20.02", "20.03", "20.04", "200002", "abc"])
+    au_disque = "NEUVE,2026-01-03,30.01,30.02,30.03,30.04,300003,abc"
+    calcul = "300001,400002,500003,600004"
+    grille = "2.5,5,10,15,20,25"
+    trous = "TROUEE,2026-01-04,,77.01,88.02,,"
+    vraie = ",".join(c)
+    try:
+        ecrire(p, {"donnees/c.csv": entete + vraie + "\n", "donnees/note.md": "calcul : a," + calcul + ",b\n", "donnees/g.csv": grille + "\n" + trous + "\n",
+                   "donnees/idees.csv": idee + "\n",
+                   "programmes/DEJA.py": f"# la barre « {fixe} » de l'essai\nX = 1\n"})
+        git(p, "init", "-q", "-b", "main")
+        git(p, "add", "-A")
+        git(p, "commit", "-q", "-m", "main")
+        officielle = git(p, "rev-parse", "HEAD")
+        git(p, "checkout", "-q", "-b", "travail-x")
+        ecrire(p, {"donnees/c.csv": entete + changee + "\n"})
+        git(p, "commit", "-q", "-am", "la branche change la ligne")
+        pointe = git(p, "rev-parse", "HEAD")
+        # LA DONNÉE DE DEMAIN : égale à la ligne inventée que main publie déjà, dans le programme DEJA
+        ecrire(p, {"donnees/c.csv": entete + fixe + "\n" + au_disque + "\n"})
+        ligne_entiere, bout = "ligne chiffrée", "ligne(s) 2 "
+        refuses = {   # nom : (texte, raison)
+            "phrase": (f"X = 1\n# la barre « {morceau} » de l'essai\n", bout),
+            "après du code": (f"X = 1\nx = 1; {morceau}\n", bout),
+            "collé au code": (f"X = 1\nx=1;{morceau};y=2\n", bout),
+            "catalogue": (f"X = 1\n# {bout_d_idee}\n", bout),
+            "volume changé": ("X = 1\nL = '" + ",".join(au_disque.split(",")[:6] + ["999999", "abc"]) + "'\n", bout),
+            "retour écrit": ("X = 1\nL = 'entete\\n" + ",".join(au_disque.split(",")[1:5]) + "\\nfin'\n", bout),
+            "ligne de main": (f"# {vraie}\n", ligne_entiere),
+            "morceau de la pointe": ("X = 1\nL = '" + ",".join(changee.split(",")[2:6]) + "'\n", bout),
+            "ligne de la pointe": (f"# {changee}\n", ligne_entiere),
+            "ligne neuve du disque ajoutée par la branche": ("X = 1\nL = '" + ",".join(fixe.split(",")[2:6]) + "'\n", bout)}
+        acceptes = {
+            "trois cellules": f"L = '{','.join(au_disque.split(',')[2:5])}'\n", "grille": f"L = '{grille}'\n",
+            "ligne inventée": "L = 'AUTRE,2026-02-02,51.01,52.02,53.03,54.04,500005,abc'\n",
+            "calcul d'un .md": f"# {calcul}\n", "cases vides": "L = '2026-01-04,,77.01,88.02'\n",
+            "du texte": "# le 30-12-2026, à 01h15, A-1686, puis A-1690\n"}
+        source = os.path.join(d, "source_e10")
+        noms = {}
+        for i, (nom, texte) in enumerate([(n, t[0]) for n, t in refuses.items()] + list(acceptes.items())):
+            noms["programmes/CAS_%02d.py" % i] = nom
+            ecrire(source, {"programmes/CAS_%02d.py" % i: texte})
+        ecrire(source, {"programmes/DEJA.py": f"# la barre « {fixe} » de l'essai\nX = 2  # changé par la branche\n"})
+        noms["programmes/DEJA.py"] = "déjà public, fichier retouché"
+        sp = _iu.spec_from_file_location("fabricant_e10_%d" % id(d), os.path.join(r, FAB))
+        F = _iu.module_from_spec(sp)
+        sp.loader.exec_module(F)
+        rendus = F.refus_avant_publication(p, sorted(noms), source=source, main=officielle, pointe=pointe)
+        dits = {noms[x.split(" : ", 1)[0]]: x for x in rendus}
+        for nom, (_t, raison) in refuses.items():
+            if nom not in dits:
+                fautes.append(f"E10 non refusé : {nom}")
+            elif raison not in dits[nom]:
+                fautes.append(f"E10 refusé pour une autre raison : {nom} ({dits[nom][:160]})")
+        fautes += [f"E10 refusé à tort : {nom}" for nom in dits if nom not in refuses]
+        # main contre main, avec la donnée de demain : rien (le soir, REPUBLIER)
+        rendus_main = F.refus_avant_publication(p, ["programmes/DEJA.py"], main=officielle, pointe=officielle)
+        if rendus_main:
+            fautes.append("E10 refusé à tort : déjà public, main contre main")
+        if any(x in t for t in rendus for x in (c[k + 1], "30.02", "20.02", "10.02")):
+            fautes.append("E10 le refus cite la donnée")
+        try:
+            F.main_du_prive(p)
+            fautes.append("E10 origin/main absent sur une branche : pas d'arrêt")
+        except OSError:
+            pass
+        git(p, "update-ref", "refs/remotes/origin/main", officielle)
+        if F.main_du_prive(p) != officielle:
+            fautes.append("E10 origin/main présent : pas rendu")
+        git(p, "update-ref", "-d", "refs/remotes/origin/main")
+        git(p, "symbolic-ref", "HEAD", "refs/heads/main")
+        if F.main_du_prive(p) is not None:
+            fautes.append("E10 origin/main absent sur main : None attendu")
+        if not fabricant:
+            return fautes
+        # B. LE VRAI FABRICANT, sur la copie entière
+        ajout = "tests/outils/MORCEAU_E10.py"
+        git(r, "init", "-q", "-b", "travail-essai")
+        git(r, "add", "--", "programmes", ".github", "tests/LANCEMENT_DES_EPREUVES.json", "tests/outils",
+            *sorted(os.path.relpath(x, r) for x in glob.glob(os.path.join(r, "tests", "*.py"))))
+        git(r, "commit", "-q", "-m", "main")
+        avant = git(r, "rev-parse", "HEAD")
+        ecrire(r, {ajout: f"# la barre « {morceau} » de l'essai\nX = 1\n"})
+        git(r, "add", "--", ajout)
+        git(r, "commit", "-q", "-m", "la branche ajoute un morceau")
+        for cas, reference, code, dit in (("origin/main absent", None, 1, "origin/main illisible"),
+                                          ("morceau ajouté par la branche", avant, 1, ajout + " : ajoute un morceau"),
+                                          ("déjà public (donnée venue après)", "HEAD", 0, "")):
+            if reference:
+                git(r, "update-ref", "refs/remotes/origin/main", reference)
+            pub = os.path.join(d, "public_e10")
+            os.makedirs(pub)
+            x = subprocess.run([sys.executable, os.path.join(r, FAB), r, pub], capture_output=True, text=True, timeout=120, env=env)
+            ecrits = len(os.listdir(pub))
+            shutil.rmtree(pub, ignore_errors=True)
+            if x.returncode != code or dit not in x.stdout or bool(ecrits) != (code == 0):
+                fautes.append(f"E10 fabricant : {cas} : code {x.returncode} au lieu de {code}, {ecrits} entrée(s) écrite(s) : {x.stdout.strip()[-160:]}")
+    except (OSError, subprocess.SubprocessError) as e:
+        fautes.append(f"E10 n'a pas pu tourner : {e}")
+    finally:
+        shutil.rmtree(os.path.join(r, ".git"), ignore_errors=True)
+        if os.path.exists(os.path.join(r, "tests", "outils", "MORCEAU_E10.py")):
+            os.remove(os.path.join(r, "tests", "outils", "MORCEAU_E10.py"))
+        shutil.rmtree(p, ignore_errors=True)
+    return fautes
+
+
 def ligne_reelle_de_donnees(r):
     """Rend la première ligne de LIGNE_REELLE_DE que le fabricant de la copie compte comme ligne chiffrée, ou None.
 
     ① RÔLE — Donner à E8 une VRAIE ligne des cours des 20 ans (R-732 : au moins un cas vient d'une vraie ligne).
-    ② CONTEXTE D'APPEL — `cas_m5`, deux fois par tour.
+    ② CONTEXTE D'APPEL — `cas_m5`, deux fois par tour ; `cas_des_morceaux`.
     ③ ENTRÉE — `r` : la copie du dépôt.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la ligne sans ses blancs de bord, ou None (fichier absent ou sans ligne qui convienne).
@@ -1223,7 +1437,7 @@ def jouer_soir(poser, mord, prep, garde):
 
 
 def epreuve(sab):
-    """Joue E1 à E9 sur une copie du dépôt sabotée par `sab` ; rend (vert ?, détail).
+    """Joue E1 à E10 sur une copie du dépôt sabotée par `sab` ; rend (vert ?, détail).
 
     ① RÔLE — Une passe complète des épreuves.
     ② CONTEXTE D'APPEL — la boucle principale, une fois par sabotage.
@@ -1231,8 +1445,9 @@ def epreuve(sab):
     ④ CONDITIONS D'ENTRÉE — DEPOT est un dépôt privé.
     ⑤ SORTIE — DEUX valeurs : vrai si tout est conforme ; le détail (les quatre premières fautes).
       [rend: 2]
-    ⑥ TRAITEMENT — copier, saboter, jouer E8 (motif, propriété, cas M5) et E9 (branches), fabriquer vers un faux
-      public, confronter E1 à E7 ; si la fabrication principale tombe, le détail porte d'abord les fautes de E8 et E9.
+    ⑥ TRAITEMENT — copier, saboter, jouer E8 (motif, propriété, cas M5), E9 (branches) et, pour Z0, E10 (un sabotage des
+      morceaux ne joue qu'E10), fabriquer vers un faux
+      public, confronter E1 à E7 ; si la fabrication principale tombe, le détail porte d'abord les fautes de E8, E9 et E10.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Voir la fiche du fichier.
     ⑨ CE QUI CLOCHE — Voir la fiche du fichier.
@@ -1254,9 +1469,14 @@ def epreuve(sab):
         # E8 — le défaut M5, JOUÉ AVANT la fabrication principale : un motif élargi ou une lecture tronquée fait aussi
         # refuser le vrai dépôt, et le détail doit alors nommer le cas (superviseur R-759 du 05-11-2026, D2). Le motif
         # et la propriété (`epreuve_du_motif`), puis les cas du fabricant (`cas_m5`) ; ses fautes viennent en tête.
+        if sab in SABOTAGES_DES_MORCEAUX:      # E10 seule : les autres épreuves ne disent rien de ces gardes, et coûtent 40 s
+            fautes += cas_des_morceaux(r, d, sab in ("S162_main_illisible_admis", "S164_morceaux_non_branches"))
+            return not fautes, "; ".join(fautes[:4]) or "E10 conforme"
         fautes += epreuve_du_motif(r)
         fautes += cas_m5(r, d, sab)
         fautes += cas_de_branche(r, d)
+        if sab == "Z0":
+            fautes += cas_des_morceaux(r, d, True)
         pub = os.path.join(d, "public")
         for x in ("programmes", "tests"):
             os.makedirs(os.path.join(pub, x))
@@ -1482,7 +1702,7 @@ def epreuve(sab):
                         fautes.append("E7 le pas « Le garde du code mord-il ? » reste vert avec la porte des imports morte")
                     for f_ in arrete:
                         fautes.append("E7 " + f_)
-        return not fautes, ("; ".join(fautes[:4]) if fautes else "E1 à E9 conformes")
+        return not fautes, ("; ".join(fautes[:4]) if fautes else "E1 à E10 conformes (E10 : sur Z0 seulement)")
     finally:
         shutil.rmtree(d, ignore_errors=True)
 
