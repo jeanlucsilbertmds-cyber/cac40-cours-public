@@ -153,7 +153,7 @@ def court(objet):
     """Rend l'empreinte courte d'un objet écrit en JSON.
 
     ① RÔLE — Une seule forme pour les empreintes calculées ici.
-    ② CONTEXTE D'APPEL — `empreintes_du_calcul`, `empreinte_des_reglages_du_lancement`.
+    ② CONTEXTE D'APPEL — `empreintes_du_calcul`, `empreinte_de_tout_le_lancement`.
     ③ ENTRÉE — `objet` : listes, dictionnaires et textes.
     ④ CONDITIONS D'ENTRÉE — L'objet s'écrit en JSON.
     ⑤ SORTIE — UNE valeur : seize caractères hexadécimaux.
@@ -475,7 +475,7 @@ def empreinte_de_la_regle_du_tri(racine):
         raise V.Impossible("carnet : règle du tri illisible sous %s (%s: %s)" % (racine, type(e).__name__, e))
 
 
-def empreinte_des_reglages_du_lancement(empreinte_de_la_fiche, combinatoire):
+def empreinte_de_tout_le_lancement(empreinte_de_la_fiche, combinatoire):
     """Rend l'empreinte des réglages de tout un lancement.
 
     ① RÔLE — Reconnaître deux lancements aux mêmes réglages, même sous deux noms.
@@ -537,7 +537,7 @@ def empreintes_du_lancement(racine, sid, ch):
         raise V.Impossible("carnet : fiche ou cours de %s illisibles (%s: %s)" % (sid, type(e).__name__, e))
     detail = empreintes_du_calcul(racine, J.declaration_du_signal(fiche)[0], sid)
     return {"empreinte_de_la_fiche": de_la_fiche, "cours_joues": cours, "empreinte_des_cours": des_cours,
-            "empreinte_des_reglages": empreinte_des_reglages_du_lancement(
+            "empreinte_des_reglages": empreinte_de_tout_le_lancement(
                 de_la_fiche, V.lire(os.path.join(ch, t["1-decliner"][0]))),
             "empreinte_du_code": court([l for l in detail if l[0] == "code"]),
             "empreinte_des_donnees": court([l for l in detail if l[0] != "code"]),
@@ -924,7 +924,7 @@ def composer(ch, empreintes, raison, mention, origine, vide=False):
                                % (col, sorted(lues), connues[col]))
         if lues:
             connues[col] = lues.pop()
-    reglages = empreinte_des_reglages_du_lancement(connues["empreinte_de_la_fiche"], combinatoire)
+    reglages = empreinte_de_tout_le_lancement(connues["empreinte_de_la_fiche"], combinatoire)
     if connues["empreinte_des_reglages"] not in (INCONNU, reglages):
         raise V.Impossible("carnet : la combinatoire a changé depuis le relevé fait avant le jeu ; rien n'est rangé")
     passages = {str(p) for cle in ("passages_github", "passages_deja_joues") for p in etat.get(cle, [])}

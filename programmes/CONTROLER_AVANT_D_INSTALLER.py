@@ -44,7 +44,9 @@ LES DIX CONTRÔLES, chacun avec l'incident qui l'a fait naître :
       branche : « elle ne lit pas ce fichier » se PROUVE par programme (nom du fichier cherché dans le code de
       l'épreuve et de tout ce qu'elle charge), jamais ne s'affirme. Incident du 19-12-2026 à 12h33 : la note disait que TestDArrivee et RepetitionGenerale ne
       lisaient pas tests/EPREUVES_J_PORTE_D_ENTREE_Mer_11-11-2026.py ; c'était faux.
-  C8  Aucun fichier de la branche qui part au dépôt public ne porte une ligne réelle de donnees/ (ni lien, ni jeton) :
+  C8  Aucun fichier de la branche qui part au dépôt public ne porte une ligne réelle de donnees/ (ni lien, ni jeton), ni
+      n'ajoute un morceau d'une de ces lignes (30-12-2026, A-1690) ; les données lues sont celles de main ET de la pointe
+      (A-1686 : une branche avait changé une ligne chez elle, et publié celle de main) :
       le contrôle du fabricant (FABRIQUER_LE_CIRCUIT_PUBLIC.refus_avant_publication, qui appelle
       ligne_de_donnees_publiee) est APPELÉ avant l'envoi, pas découvert à la publication. Incident du 19-12-2026 à
       11h42.
@@ -1012,18 +1014,19 @@ def controle_c8(racine, d):
 
     ① RÔLE — Contrôle C8, par le contrôle même du fabricant, appelé avant l'envoi.
     ② CONTEXTE D'APPEL — `controler`, par `jouer`.
-    ③ ENTRÉE — `racine` (ses donnees/ font l'index) · `d`.
+    ③ ENTRÉE — `racine` (ses donnees/ sont lues) · `d` : ses commits « main » et « pointe » (leurs donnees/ aussi).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : les lignes de constat ; lève Rouge avec les refus du fabricant.
       [rend: 1]
     ⑥ TRAITEMENT — Les fichiers changés base..pointe (git diff, sans les supprimés) sont posés VIDES dans un dossier
       temporaire ; FABRIQUER_LE_CIRCUIT_PUBLIC.code_a_publier et fiches_a_publier sur ce dossier disent lesquels
-      partent au public ; ceux-là seuls sont extraits à la pointe ; refus_avant_publication(racine, ces chemins, source=dossier) les juge.
+      partent au public ; ceux-là seuls sont extraits à la pointe ; refus_avant_publication(racine, ces chemins, source=dossier, main, pointe)
+      les juge : la même fonction, et les mêmes commits, qu'à la publication.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Incident du 19-12-2026 à 11h42 : une ligne réelle de donnees/ dans un fichier à publier ; le refus
       venait à la publication, après l'envoi. R-708 : ligne_de_donnees_publiee est appelée par
-      refus_avant_publication, jamais recopiée.
-    ⑨ CE QUI CLOCHE — L'index des données est celui de `racine` (son donnees/), pas celui de la pointe.
+      refus_avant_publication, jamais recopiée. Main ET la pointe : A-1686 (29-12-2026).
+    ⑨ CE QUI CLOCHE — Seuls les fichiers CHANGÉS par la branche sont jugés. Le reste : ⑨ de refus_avant_publication.
     ⑩ EFFET — Écrit puis efface un dossier temporaire.
     ⑪ TERMINAISON — Rend la main, ou lève.
       [sort: non]
@@ -1047,7 +1050,7 @@ def controle_c8(racine, d):
                 raise RuntimeError(f"{c} illisible à la pointe")
             with open(os.path.join(tmp, c), "wb") as f:
                 f.write(r.stdout)
-        refus = F.refus_avant_publication(racine, chemins, source=tmp)
+        refus = F.refus_avant_publication(racine, chemins, source=tmp, main=d["main"], pointe=d["pointe"])
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if refus:
