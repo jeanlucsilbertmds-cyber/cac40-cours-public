@@ -729,7 +729,7 @@ def poser_les_fiches(D, sabotage):
     ③ ENTRÉE — D, le sabotage. ④ CONDITIONS D'ENTRÉE — la ligne MODELE au registre. ⑤ SORTIE — UNE valeur : le
     dictionnaire des fiches, dans l'ordre de FICHES. [rend: 1] ⑥ TRAITEMENT — module écrit ; pour chaque fiche, la
     dernière ligne de MODELE recopiée (R-732), puis id, nom, indicateurs, note, statut, chemin du signal, réglages,
-    univers (FICHES), état LABO remplacés — la période reste celle du modèle ; ajoutée en fin de registre.
+    univers (FICHES), état LABO remplacés, `bloque_par` vidée — la période reste celle du modèle ; ajoutée en fin de registre.
     ⑦ UNITÉ — —. ⑧ POURQUOI — A-923 : une fiche conforme au contrat, et rien d'autre. ⑨ CE QUI CLOCHE — les deux
     fiches partagent le module (une famille) : le soir les range dans UN groupe de signal. ⑩ EFFET — écrit le module
     et le registre de D.
@@ -751,7 +751,8 @@ def poser_les_fiches(D, sabotage):
                            indicateurs="baisse de la veille ≥ 4 %", note="FACTICE — test d'arrivée A-1372, copie jetable",
                            statut="🔍 EN COURS DE TEST", etat_vie="LABO", univers=univers, module_signal=MODULE,
                            fonction_signal=fonction_de_la_fiche(sid)[0],
-                           reglages_signal=json.dumps(fonction_de_la_fiche(sid)[1]), origine="", version="")
+                           reglages_signal=json.dumps(fonction_de_la_fiche(sid)[1]), origine="", version="",
+                           bloque_par="")     # le modèle est à « EXAMEN FERMÉ » depuis le 30-12-2026 (A-1668)
         if sabotage == "fiche-sans-objectif":
             fiches[sid]["tp"] = ""
     with open(reg, "a", encoding="utf-8", newline="") as f:

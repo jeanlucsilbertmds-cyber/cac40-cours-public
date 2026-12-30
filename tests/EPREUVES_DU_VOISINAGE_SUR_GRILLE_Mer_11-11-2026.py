@@ -443,14 +443,17 @@ def epreuves(racine):
         note("E7 calcul du voisinage", False, repr(e))
     try:
         code, sortie = juge_sur(racine)
-        ok = (code == 0 and "l'instrument est calibre" in sortie
-              and "26 voisin(s) a +-10 % de chaque reglage (tp sl horizon ; 1 pas de part et d'autre ; produit ; R-505 ⑩)"
-              in sortie
-              and "de +43 335 a +55 793 EUR · centre +53 944 EUR" in sortie
-              and "PASSE — les 26 voisins gagnent" in sortie and "26 joue(s), 26 NON INSCRIT(S)" in sortie
-              and "reglages PROVISOIRES, A DECIDER PAR JEAN-LUC : arrondi_de_la_duree" in sortie)
+        attendus = ("l'instrument est calibre",
+                    "26 voisin(s) a +-10 % de chaque reglage (tp sl horizon ; 1 pas de part et d'autre ; produit ; R-505 ⑩)",
+                    "de +43 335 a +55 793 EUR · centre +53 944 EUR",
+                    "PASSE — les 26 voisins gagnent", "26 joue(s), 26 NON INSCRIT(S)",
+                    "reglages PROVISOIRES, A DECIDER PAR JEAN-LUC : arrondi_de_la_duree")
+        absents = [a for a in attendus if a not in sortie]
+        ok = code == 0 and not absents
+        # (30-12-2026) un rouge dit ce qui manque et la ligne lue : « code 0 » seul ne disait pas quel chiffre avait changé
+        lus = [l.strip() for l in sortie.splitlines() if " EUR · centre " in l]
         note("E8 vrai juge sur C5E10-QA-V1 : calibré, 26 voisins à ±10 %, voisins +43 335 à +55 793, PASSE, essais dits",
-             ok, "code %s" % code)
+             ok, "code %s%s" % (code, "" if ok else " · absent de la sortie : %s · lu : %s" % (absents, lus[:2])))
     except Exception as e:
         note("E8 vrai juge", False, repr(e))
     d = None

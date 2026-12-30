@@ -79,18 +79,24 @@ TABLEAU = "donnees/TABLEAU_100_TRADES_C5E10_Sam_01-08-2026_23h35.csv"
 # INDÉPENDAMMENT du module (PLAN_R505/preuves/LOT_D_POUR_SUPERVISEUR.md : paires d'intervalles [entrée, sortie] qui se
 # touchent ; la même recette rend 143 sur l'ancien tableau). LES OBSERVATIONS MESURÉES (68,82) NE SONT PAS REFAITES :
 # leur programme indépendant (superviseur R-759 du 05-11-2026) n'est pas au dépôt ; le module rend 73,94 sur le tableau
-# refait. E3 RESTE ROUGE sur ce point tant qu'un programme indépendant ne l'a pas remesuré (question du lot D).
+# refait. E3 est resté rouge jusqu'à la remesure indépendante du 30-12-2026 (`recompte`, plus bas).
 CONNU_TABLEAU_OBSERVATIONS, CONNU_TABLEAU_PAIRES = 68.82, 147
 # CAS CONNUS DU TOUR 3 : K = 52 périodes distinctes pour les 100 opérations de C5, tableau et juge (mêmes dates) —
 # superviseur R-759, superviseur_nuit/sep_t3/sortie_disjointes.txt ; 70,585 mesurées sur les opérations du juge —
 # relecteur du tour 2, recalcul en fractions exactes (lot_Sep_relecture_t2/sorties/recalcul.txt).
 CONNU_C5_PERIODES = 52
 CONNU_JUGE_MESUREES = 70.585
+# 30-12-2026 (A-1259, « À FAIRE, sans décision ») — LA MESURE INDÉPENDANTE EST REFAITE, ET ELLE VIT ICI : `recompte`,
+# en fractions exactes, écrit depuis la définition (partie 9 de la méthode) et non depuis le module. Calée sur le cas
+# connu : elle rend 68,82 et 143 paires sur le tableau d'AVANT les dividendes, le chiffre du superviseur du 05-11-2026.
+# Les deux nombres d'avant (68,82 et 70,585) restent écrits ci-dessus pour l'histoire ; E3 ne les attend plus, parce
+# que R-113 (dividendes, lot D, 03-12-2026) a changé les gains, donc la mesure : 73,94 et 77,23. K et le retenu : 52.
 # TÉMOINS DE RÉGRESSION, relevés APRÈS l'écriture de l'épreuve (05-11-2026, PROGRES du tour 2) — pas des vérités.
+TEMOIN_TABLEAU_OBSERVATIONS = 73.93866621174506   # relevé le 30-12-2026 : un gain changé de 50 € se voit (superviseur P)
 TEMOIN_TABLEAU_P = 0.0745   # lot D (03-12-2026) : tableau refait avec les dividendes ; avant 0.0305
 # C5 rejouée par le juge (barème réel), relevé à 15h37 au premier Z0 (sorties/z0_essai1.txt du tour 2) :
 # lot D (03-12-2026) : le juge applique R-113 ; avant 70.58527047235057, 143 et 0.0475. CONNU_JUGE_MESUREES (70,585,
-# recalcul indépendant du relecteur) N'EST PAS refait : E3 reste rouge sur ce point (question du lot D).
+# recalcul indépendant du relecteur) n'est plus attendu : `recompte` le remplace (30-12-2026).
 TEMOIN_JUGE_OBSERVATIONS = 77.23323351071515
 TEMOIN_JUGE_PAIRES = 147
 TEMOIN_JUGE_P = 0.103
@@ -217,6 +223,36 @@ def rejouer_c5(racine, sortie):
     return ok, lignes
 
 
+def recompte(ops):
+    """Recompte, sans le module éprouvé, les observations mesurées, les paires et K d'une liste d'opérations.
+
+    ① RÔLE — La mesure indépendante qui manquait à E3 depuis les dividendes (03-12-2026). ② CONTEXTE D'APPEL — le cas
+    E3, sur le tableau des 100 puis sur les opérations du juge. ③ ENTRÉE — `ops` : `date_entree`, `date_sortie`
+    (AAAA-MM-JJ) et `net` (euros). ④ CONDITIONS D'ENTRÉE — dates lisibles, sortie jamais avant l'entrée, gains non
+    tous égaux. ⑤ SORTIE — TROIS valeurs : observations mesurées (fraction exacte), paires, K. [rend: 3]
+    ⑥ TRAITEMENT — ① chaque position devient l'ENSEMBLE des jours du calendrier où elle est ouverte, bornes comprises ;
+    deux positions se chevauchent si leurs ensembles ont un jour commun · ② N ÷ max(1, 1 + 2 × somme des produits
+    d'écarts des paires ÷ somme des carrés), en fractions exactes · ③ K : la plus longue suite de positions sans jour
+    commun, par récurrence sur toutes les suites (le module, lui, compare des bornes et garde la première qui finit).
+    ⑦ UNITÉ — des opérations. ⑧ POURQUOI — deux chemins différents vers le même nombre : une faute de l'un ne se
+    retrouve pas dans l'autre. ⑨ CE QUI CLOCHE — la DÉFINITION est la même : une erreur de définition échapperait aux
+    deux. ⑩ EFFET — aucun. ⑪ TERMINAISON — rend la main. [sort: non]
+    """
+    import datetime
+    from fractions import Fraction
+    lire = datetime.date.fromisoformat
+    jours = [frozenset(range(lire(o["date_entree"]).toordinal(), lire(o["date_sortie"]).toordinal() + 1)) for o in ops]
+    gains = [Fraction(str(o["net"])) for o in ops]
+    moyenne = sum(gains) / len(gains)
+    produits = [(gains[i] - moyenne) * (gains[j] - moyenne)
+                for i in range(len(ops)) for j in range(i) if jours[i] & jours[j]]
+    facteur = 1 + 2 * sum(produits) / sum((g - moyenne) ** 2 for g in gains)
+    suites = []
+    for debut, fin in sorted((min(x), max(x)) for x in jours):
+        suites.append((fin, 1 + max([n for f, n in suites if f < debut], default=0)))
+    return len(ops) / max(Fraction(1), facteur), len(produits), max(n for _, n in suites)
+
+
 def jour(k):
     """Le k-ième jour à partir du 01-01-2024, écrit AAAA-MM-JJ.
 
@@ -307,14 +343,18 @@ def cas(copie, f_ops, racine):
         ops = lu["ops"]
         rt = O(tableau)
         rj = O(ops)
-        vu = {"tableau mesurées 68,82 (±0,01)": abs(rt["observations_mesurees"] - CONNU_TABLEAU_OBSERVATIONS) < 0.01,
+        it, ij = recompte(tableau), recompte(ops)
+        vu = {"tableau mesurées = recompte indépendant": abs(rt["observations_mesurees"] - it[0]) < 1e-9,
+              "tableau paires et K = recompte": (rt["paires_qui_se_chevauchent"], rt["periodes_distinctes"]) == it[1:],
+              "juge mesurées = recompte indépendant": abs(rj["observations_mesurees"] - ij[0]) < 1e-9,
+              "juge paires et K = recompte": (rj["paires_qui_se_chevauchent"], rj["periodes_distinctes"]) == ij[1:],
+              "tableau mesurées = témoin": abs(rt["observations_mesurees"] - TEMOIN_TABLEAU_OBSERVATIONS) < 1e-9,
               "tableau K 52": rt["periodes_distinctes"] == CONNU_C5_PERIODES,
               "tableau retenu 52": rt["n_observations"] == float(CONNU_C5_PERIODES),
-              "tableau 143 paires": rt["paires_qui_se_chevauchent"] == CONNU_TABLEAU_PAIRES,
+              "tableau 147 paires": rt["paires_qui_se_chevauchent"] == CONNU_TABLEAU_PAIRES,
               "tableau p = témoin": rt["p_hasard"] == TEMOIN_TABLEAU_P,
               "100 opérations rejouées": len(ops) == 100,
               "mêmes (date, valeur) que le tableau": lu["cles"]["juge"] == lu["cles"]["tableau"],
-              "juge mesurées 70,585 (±0,01)": abs(rj["observations_mesurees"] - CONNU_JUGE_MESUREES) < 0.01,
               "juge mesurées = témoin": abs(rj["observations_mesurees"] - TEMOIN_JUGE_OBSERVATIONS) < 1e-9,
               "juge K 52": rj["periodes_distinctes"] == CONNU_C5_PERIODES,
               "juge retenu 52": rj["n_observations"] == float(CONNU_C5_PERIODES),
@@ -327,7 +367,7 @@ def cas(copie, f_ops, racine):
                 rt["observations_mesurees"], rt["periodes_distinctes"], rt["n_observations"],
                 rt["paires_qui_se_chevauchent"], rt["p_hasard"], rj["observations_mesurees"], rj["periodes_distinctes"],
                 rj["n_observations"], rj["taille_des_groupes"], rj["paires_qui_se_chevauchent"], rj["p_hasard"])
-    un("E3 C5 : tableau des 100 et opérations rejouées par le juge — mesurées 68,82 / 70,585, K = 52, retenu 52", e3)
+    un("E3 C5 : tableau des 100 et opérations rejouées par le juge — mesurées = recompte indépendant, K = 52, retenu 52", e3)
 
     def e4():
         o = []

@@ -70,12 +70,16 @@ une cible de sabotage est introuvable, si le nom demandé est inconnu ou si les 
   changement de libellé fait rougir l'épreuve (c'est voulu : une ligne absente n'est pas un verdict), il faudra alors
   recaler les motifs de `lire_le_jugement`.
 ⑩ EFFET — Écrit et efface des dossiers temporaires ; n'écrit rien sous la racine.
-⑪ TERMINAISON — Chaque relance « --cas » est bornée à 900 secondes ; un dépassement compte comme rouge. Un appel du
+⑪ TERMINAISON — Chaque relance « --cas » est bornée à DELAI_D_UNE_RELANCE secondes ; un dépassement compte comme rouge. Un appel du
   juge peut ne pas revenir (code non borné), d'où cette borne. [sort: oui — code de sortie]
 """
 import contextlib, csv, glob, importlib.util, io, os, random, re, shutil, subprocess, sys, tempfile
 
 ICI = os.path.abspath(__file__)
+# LE DÉLAI D'UNE RELANCE, en secondes. 900 jusqu'au 30-12-2026 : sous la mesure de couverture de la nuit, l'épreuve verte
+# dure 665 à 863 s (huit nuits du journal des circuits), et six autres nuits l'ont coupée à 900 s sans aucun verdict.
+# Deux fois 900. Un délai plus long n'admet rien : chaque cas reste exigé, et un dépassement reste ROUGE.
+DELAI_D_UNE_RELANCE = 1800
 JUGE = "programmes/JUGE_DES_STRATEGIES.py"
 MODULE = "programmes/MODULE_JUGEMENT.py"
 MAITRE = "donnees/cours_maitre.csv"
@@ -499,7 +503,7 @@ def main():
     ④ CONDITIONS D'ENTRÉE — voir l'en-tête. ⑤ SORTIE — le code de sortie. [rend: 1] ⑥ TRAITEMENT — voir l'en-tête.
     ⑦ UNITÉ — —. ⑧ POURQUOI — voir l'en-tête. ⑨ CE QUI CLOCHE — un sabotage « mord » dès qu'UN cas rougit, même si
     ce n'est pas celui qu'il vise ; le relevé nomme les cas rougis pour qu'on le voie. ⑩ EFFET — dossiers temporaires,
-    effacés. ⑪ TERMINAISON — chaque relance est bornée à 900 s ; rend la main. [sort: non]
+    effacés. ⑪ TERMINAISON — chaque relance est bornée à DELAI_D_UNE_RELANCE ; rend la main. [sort: non]
     """
     if len(sys.argv) > 3 and sys.argv[1] == "--cas":
         try:
@@ -529,10 +533,10 @@ def main():
             return 2
         try:
             p = subprocess.run([sys.executable, "-B", ICI, "--cas", d, racine], capture_output=True, text=True,
-                               timeout=900)
+                               timeout=DELAI_D_UNE_RELANCE)
             sortie, rc = p.stdout, p.returncode
         except subprocess.TimeoutExpired:
-            sortie, rc = "  ROUGE     délai de 900 s dépassé", 1
+            sortie, rc = "  ROUGE     délai de %d s dépassé" % DELAI_D_UNE_RELANCE, 1
         finally:
             shutil.rmtree(d, ignore_errors=True)
         rouges = [l.strip()[10:].split(" — ")[0] for l in sortie.splitlines() if l.strip().startswith("ROUGE")]

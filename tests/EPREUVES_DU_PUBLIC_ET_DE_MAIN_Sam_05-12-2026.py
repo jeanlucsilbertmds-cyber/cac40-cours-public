@@ -111,6 +111,10 @@ DERIVATIONS = [
     ("D7_code_publie_supprime", [], "detachee_sans_public", 2, "IMPOSSIBLE"),
     ("D8z_toute_suppression_admise", [("    return os.path.dirname(ligne[3:]) not in dossiers\n", "    return True\n")],
      "detachee_sans_public", 2, "IMPOSSIBLE"),
+    # 30-12-2026 (A-1690) : origin/main effacé du clone au lieu d'y être posé → le fabricant s'arrête, et l'épreuve le dit
+    ("D9_sans_origin_main", [('"update-ref", "refs/remotes/origin/main", sha],\n',
+                              '"update-ref", "-d", "refs/remotes/origin/main"],\n')],
+     "detachee", 2, "origin/main illisible"),
     ("D5_S1_a_S3_sur_racine_detachee", [], "detachee", 0, "MORD"),
 ]
 
@@ -203,7 +207,7 @@ def racine_nommee(racine, base):
       [rend: 2]
     ⑥ TRAITEMENT — branche nommée : rien ne change. Détachée : ① `git status --porcelain --untracked-files=no` doit
       être vide, suppressions de .py non publiés exceptées (`code_prive_retire`, 28-12-2026) (un fichier suivi modifié n'entrerait pas dans le clone : l'épreuve jugerait une autre version) ;
-      ② « git clone --no-checkout » de la racine, puis checkout du commit de HEAD sur BRANCHE_DE_L_EPREUVE ; ③ le
+      ② « git clone --no-checkout » de la racine, puis origin/main posé et checkout du commit de HEAD sur BRANCHE_DE_L_EPREUVE ; ③ le
       commit du clone doit être celui de la racine. Tout refus lève Impossible, avec sa raison.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-1356 (décision de Jean-Luc du 09-12-2026 à 22h51) ; voir l'en-tête, RACINE DÉTACHÉE.
@@ -223,7 +227,10 @@ def racine_nommee(racine, base):
                          % (etat.returncode, (" | ".join(ecarts) + etat.stderr).strip()[:200] or "illisible"))
     sha = lancer(["git", "-C", racine, "rev-parse", "HEAD"]).stdout.strip()
     clone = os.path.join(base, "racine_nommee")
+    # origin/main est posé au commit joué : le fabricant l'exige sur une branche depuis le 30-12-2026 (`main_du_prive`, A-1690), et
+    # une copie sans .git, ou une racine sans branche main, n'en donne aucun à son clone (superviseur K)
     for c in (["git", "clone", "-q", "--no-checkout", racine, clone],
+              ["git", "-C", clone, "update-ref", "refs/remotes/origin/main", sha],
               ["git", "-C", clone, "checkout", "-q", "-b", BRANCHE_DE_L_EPREUVE, sha]):
         r = lancer(c, borne=300)
         if r.returncode != 0:
