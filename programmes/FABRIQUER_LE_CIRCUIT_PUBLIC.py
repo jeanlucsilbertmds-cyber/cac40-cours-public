@@ -2107,7 +2107,8 @@ except (OSError, ValueError) as _e:
 # places sont libres, le plafond ne change pas.
 # 110 → 113 le 29-12-2026 (superviseur B, I1) : « VentesLivreSabot », « SousMoyenneSabot », « EcartAttenduSabot », « AchatsLivreSabot » et
 # « PeuLiquidesSabot », 237 sabotages qu'aucun automate ne jouait ; 108 + 5 = 113 ; même décision A-1363.
-EPREUVES_AU_PLUS = 113
+# 113 → 115 le 30-12-2026, BRANCHE DE CALCUL SEULEMENT (A-1668) : les familles « BasSeuil » et « BasSeuilBlocs » ; même décision A-1363.
+EPREUVES_AU_PLUS = 115
 # Un argument figé : la racine de la copie jouée, ou un mot sans espace, sans guillemet ni caractère du shell.
 ARGUMENT_FIGE = r"\{copie\}|[A-Za-z0-9_.=,-]{1,40}"
 # LES FAMILLES DE TRANCHES (lot TRANSPORT du plan R505, A-965, 27-11-2026) : une entrée de la table qui porte
