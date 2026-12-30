@@ -899,7 +899,8 @@ def compte_des_observations_independantes(ops):
       valeur par défaut (cas E7 de tests/EPREUVES_DES_OBSERVATIONS_INDEPENDANTES_Jeu_05-11-2026.py).
     ⑨ CE QUI CLOCHE — ① La case `methode` nomme encore les permutations, que cette fonction ne fait pas : la phrase est
       gardée à la lettre pour qu'`observations_independantes` rende exactement ce qu'elle rendait ; l'appelant du seul
-      compte ne la lit pas. ② La liste des paires se construit en n² ÷ 2 : ce coût-là demeure. ③ Pour une version
+      compte ne la lit pas. ② La liste des paires s'arrête, depuis le
+      30-12-2026, au premier achat trop tardif : mêmes paires, même ordre, donc mêmes additions ; avant, n² ÷ 2 essais. ③ Pour une version
       « toujours », le compte de toute la stratégie est refait à l'identique pour chaque type (BACKLOG A-1611, reste).
     ⑩ EFFET — Aucun : elle lit, et ne consomme aucun hasard.
     ⑪ TERMINAISON — Rend la main, ou lève `ValueError` (④). Un de mes appels peut-il ne pas revenir ? Non : dates et tri
@@ -959,8 +960,13 @@ def compte_des_observations_independantes(ops):
             periodes += 1
             fin = sortie
     rendu["periodes_distinctes"] = periodes
-    paires = [(i, j) for i in range(n) for j in range(i + 1, n)
-              if not (lues[i][1] < lues[j][0] or lues[j][1] < lues[i][0])]
+    # les achats sont rangés par date : le premier qui s'ouvre après la vente de i, et tous les suivants, ne la croisent pas
+    paires = []
+    for i in range(n):
+        for j in range(i + 1, n):
+            if lues[i][1] < lues[j][0]:
+                break
+            paires.append((i, j))
     rendu["paires_qui_se_chevauchent"] = len(paires)
     gains = [g for _, _, g in lues]
     moyenne = sum(gains) / n

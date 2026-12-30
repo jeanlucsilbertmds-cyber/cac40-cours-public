@@ -51,8 +51,9 @@ arrête. Le seuil de carrefour du lot M1FUS13 est retiré.
   P7 le reçu retouché à la main (verdict d'une ligne REFUSÉE passé PROUVÉE) : sceau faux, la porte refuse.
   P8 « pour cette raison » : CAS_ROUGE (rouge sans sabotage) et CAS_SOURCE (rouge sous sabotage sans atteindre la
   fonction) sont REFUSÉS ; la neutralisation garde la docstring, vise la méthode d'une classe, refuse un def sur une ligne.
-  P9 VRAIES LIGNES (R-732) : sur la racine, P-CAS-1 (L12) PROUVÉE ; E3-QUAND-JOUER REFUSÉE (Q1 n'atteint pas ses
-  fonctions) et la porte la refuse ; AFF-4 (L1) PROUVÉE, wilson_bas parmi les fonctions qui mordent seules. LIMITE
+  P9 VRAIES LIGNES (R-732) : sur la racine, P-CAS-1 (L12) PROUVÉE ; E3-QUAND-JOUER PROUVÉE (ses épreuves sont réparées
+  depuis A-1343, 05-12-2026 ; avant : REFUSÉE) ; la même ligne sur un vrai cas étranger (L12) REFUSÉE, et la porte la
+  refuse ; AFF-4 (L1) PROUVÉE, wilson_bas parmi les fonctions qui mordent seules. LIMITE
   affichée : l'attaque A4 du superviseur de fusion12 (VERDICT-2 passée BRANCHÉ sur L0, grille copiée hors du dépôt).
   P10 une fonction à la fois : la cible nomme appliquer et autre, CAS_DEUX appelle les deux : PROUVÉE, les deux
   mordent seules (chacune neutralisée SEULE).
@@ -296,10 +297,15 @@ def cas(prog, racine):
     def p3():
         D = depot("P3")
         g = os.path.join(D, "g.csv")
-        # les lignes de la porte que la VRAIE grille laisse DÉCIDÉ_NON_BRANCHÉ le restent ; les autres sont BRANCHÉES
+        # les lignes de la porte que la VRAIE grille laisse DÉCIDÉ_NON_BRANCHÉ le restent ; les autres sont BRANCHÉES.
+        # (30-12-2026) la vraie grille n'en laisse plus aucune : l'attaque n'avait plus rien à attaquer, et P3 rougissait
+        # sans rien éprouver. Dans ce cas, NEUF lignes de la porte (leur nombre au 05-12-2026, A-1341) sont remises
+        # DÉCIDÉ_NON_BRANCHÉ dans la grille FICTIVE ; la vraie grille n'est pas touchée.
+        a_attaquer = {v["identifiant"] for v in vraies
+                      if v["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and v["etape"] not in ("6", "DIRECT")}
+        a_attaquer = a_attaquer or set([i for i in porte_ids if i != G.LIGNE_D_EMPREINTE][:9])
         base = recaler([dict(l, etat="DÉCIDÉ_NON_BRANCHÉ", fonction="", epreuve="")
-                        if v["etat"] == "DÉCIDÉ_NON_BRANCHÉ" and v["etape"] not in ("6", "DIRECT") else dict(l)
-                        for l, v in zip(ref, vraies)])
+                        if l["identifiant"] in a_attaquer else dict(l) for l in ref])
         ecrire(g, base)
         prouver(D, g)
         n_avant = len(G.controler(D, g, loi, bk)["non_branchees_du_verdict"])
@@ -309,7 +315,7 @@ def cas(prog, racine):
         r = G.controler(D, g, loi, bk)
         m, aff = porte(D, g), a_relire(D, g)
         ok("P3 attaque A2 (%d lignes de la porte passées BRANCHÉ, empreinte recopiée) : chacune affichée pour Cowork"
-           % n_avant, n_avant > 0 and not r["fautes"] and not r["non_branchees_du_verdict"] and len(aff) >= n_avant,
+           % n_avant, n_avant == len(a_attaquer) > 0 and not r["fautes"] and not r["non_branchees_du_verdict"] and len(aff) >= n_avant,
            "fautes %d · non branchées %d · motifs %d · affichées %d" % (
                len(r["fautes"]), len(r["non_branchees_du_verdict"]), len(m), len(aff)))
         # LA LIMITE (A-1230) : l'attaquant relance le prouveur ; chaque cas dépend bien de FICTIF:appliquer → PROUVÉES,
@@ -414,8 +420,9 @@ def cas(prog, racine):
 
     def p9():
         # (A-1230) P-CAS-1 rougit par grille_de_validation seule : PROUVÉE (sans seuil de carrefour) ; AFF-4 rougit aussi
-        # par wilson_bas seule (mesuré par le superviseur, n9_L1) : PROUVÉE ; E3-QUAND-JOUER REFUSÉE, et la porte la
-        # refuse ; attaque A4 : VERDICT-2 passée BRANCHÉ sur L0 (cas de référence) : LIMITE affichée
+        # par wilson_bas seule (mesuré par le superviseur, n9_L1) : PROUVÉE ; E3-QUAND-JOUER PROUVÉE depuis que ses
+        # épreuves sont réparées (A-1343, 05-12-2026), et la porte ne la refuse pas ; LA MÊME vraie ligne, désignant un
+        # vrai cas qui n'atteint pas ses fonctions (L12, celui de P-CAS-1) : REFUSÉE, et la porte la refuse ; attaque A4 : VERDICT-2 passée BRANCHÉ sur L0 (cas de référence) : LIMITE affichée
         sortie = os.path.join(tmp, "recu_reel.json")
         r = P.prouver(racine, None, sortie, ["P-CAS-1", "E3-QUAND-JOUER", "AFF-4"], 120, dire=lambda *_: None)
         a, b, c = r["lignes"]["P-CAS-1"], r["lignes"]["E3-QUAND-JOUER"], r["lignes"]["AFF-4"]
@@ -427,12 +434,22 @@ def cas(prog, racine):
         v2 = r4["lignes"]["VERDICT-2"]
         m4 = G.motifs_du_recu(racine, g4, os.path.join(tmp, "recu_A4.json"))
         m_reel = G.motifs_du_recu(racine, None, sortie)
-        ok("P9 vraies lignes : P-CAS-1 PROUVÉE ; E3-QUAND-JOUER REFUSÉE (Q1) et refusée par la porte ; AFF-4 PROUVÉE par "
-           "wilson_bas seule", a["verdict"] == "PROUVÉE" and b["verdict"] == "REFUSÉE"
-           and "Q1" in b["raison"] and c["verdict"] == "PROUVÉE"
+        g5 = os.path.join(tmp, "grille_mal_eprouvee.csv")
+        ecrire(g5, [dict(l, epreuve="EPREUVES_DES_LIGNES_DE_LA_GRILLE_Sam_28-11-2026.py:L12")
+                    if l["identifiant"] == "E3-QUAND-JOUER" else dict(l) for l in vraies])
+        r5 = P.prouver(racine, g5, os.path.join(tmp, "recu_mal_eprouvee.json"), ["E3-QUAND-JOUER"], 120,
+                       dire=lambda *_: None)
+        d = r5["lignes"]["E3-QUAND-JOUER"]
+        m5 = G.motifs_du_recu(racine, g5, os.path.join(tmp, "recu_mal_eprouvee.json"))
+        ok("P9 vraies lignes : P-CAS-1 et E3-QUAND-JOUER PROUVÉES ; E3-QUAND-JOUER sur un cas étranger (L12) REFUSÉE et "
+           "refusée par la porte ; AFF-4 PROUVÉE par wilson_bas seule", a["verdict"] == "PROUVÉE"
+           and b["verdict"] == "PROUVÉE" and d["verdict"] == "REFUSÉE" and "L12" in d["raison"]
+           and "ne mord pas" in d["raison"] and c["verdict"] == "PROUVÉE"
            and "MODULE_JUGEMENT:wilson_bas" in c["cas"][0]["mordent_seules"]
-           and any("E3-QUAND-JOUER" in x for x in m_reel) and not any("P-CAS-1" in x or "AFF-4" in x for x in m_reel),
-           "%s · %s · %s %s" % (a["verdict"], b["verdict"], c["verdict"], c["cas"][0]["mordent_seules"]))
+           and any("E3-QUAND-JOUER" in x for x in m5)
+           and not any(i in x for x in m_reel for i in ("P-CAS-1", "AFF-4", "E3-QUAND-JOUER")),
+           "%s · %s · %s %s · cas étranger %s : %s" % (a["verdict"], b["verdict"], c["verdict"],
+                                                      c["cas"][0]["mordent_seules"], d["verdict"], d["raison"][:160]))
         print("      LIMITE MESURÉE (affichée, ne rougit pas) : A4, VERDICT-2 passée BRANCHÉ sur L0 → %s par %s, %d motif(s) "
               "de la porte pour elle ; ce qui retient : la relecture de Cowork (A-1230)"
               % (v2["verdict"], ", ".join(v2["cas"][0]["mordent_seules"]) or "aucune",

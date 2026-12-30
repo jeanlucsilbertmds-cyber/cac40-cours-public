@@ -18,7 +18,7 @@ USAGE
 ② CONTEXTE D'APPEL — À la main, après l'accord de Jean-Luc sur les réglages de chaque règle. Aucune tâche automatique.
 ③ ENTRÉE — Voir l'usage.
 ④ CONDITIONS D'ENTRÉE — Celles de LANCER_UNE_STRATEGIE.py, qui les contrôle toutes (fiche, réglages validés, famille). Hors de
-  GitHub, l'exception se dit dans l'environnement, comme pour le lanceur (ENCHAINER_LA_MOULINETTE.VARIABLE_D_EXCEPTION).
+  GitHub, il faut un accord écrit au BACKLOG officiel pour cette stratégie et cet essai (A-1696, ENCHAINER_LA_MOULINETTE.accord_hors_github).
 ⑤ SORTIE — UNE valeur, le code : 0 chaque règle a son résultat et sa fiche au carnet · 1 au moins une manque, le tableau le dit ·
   2 rien n'a pu être fait (R-734).
 ⑥ TRAITEMENT — ① pour chaque règle, dans l'ordre : `lancer` · ② une lecture du carnet, puis `constater` pour chacune · ③ `tableau`.

@@ -153,7 +153,7 @@ def court(objet):
     """Rend l'empreinte courte d'un objet écrit en JSON.
 
     ① RÔLE — Une seule forme pour les empreintes calculées ici.
-    ② CONTEXTE D'APPEL — `empreintes_du_calcul`, `empreinte_des_reglages_du_lancement`.
+    ② CONTEXTE D'APPEL — `empreintes_du_calcul`, `empreinte_de_tout_le_lancement`.
     ③ ENTRÉE — `objet` : listes, dictionnaires et textes.
     ④ CONDITIONS D'ENTRÉE — L'objet s'écrit en JSON.
     ⑤ SORTIE — UNE valeur : seize caractères hexadécimaux.
@@ -475,7 +475,7 @@ def empreinte_de_la_regle_du_tri(racine):
         raise V.Impossible("carnet : règle du tri illisible sous %s (%s: %s)" % (racine, type(e).__name__, e))
 
 
-def empreinte_des_reglages_du_lancement(empreinte_de_la_fiche, combinatoire):
+def empreinte_de_tout_le_lancement(empreinte_de_la_fiche, combinatoire):
     """Rend l'empreinte des réglages de tout un lancement.
 
     ① RÔLE — Reconnaître deux lancements aux mêmes réglages, même sous deux noms.
@@ -537,7 +537,7 @@ def empreintes_du_lancement(racine, sid, ch):
         raise V.Impossible("carnet : fiche ou cours de %s illisibles (%s: %s)" % (sid, type(e).__name__, e))
     detail = empreintes_du_calcul(racine, J.declaration_du_signal(fiche)[0], sid)
     return {"empreinte_de_la_fiche": de_la_fiche, "cours_joues": cours, "empreinte_des_cours": des_cours,
-            "empreinte_des_reglages": empreinte_des_reglages_du_lancement(
+            "empreinte_des_reglages": empreinte_de_tout_le_lancement(
                 de_la_fiche, V.lire(os.path.join(ch, t["1-decliner"][0]))),
             "empreinte_du_code": court([l for l in detail if l[0] == "code"]),
             "empreinte_des_donnees": court([l for l in detail if l[0] != "code"]),
@@ -924,7 +924,7 @@ def composer(ch, empreintes, raison, mention, origine, vide=False):
                                % (col, sorted(lues), connues[col]))
         if lues:
             connues[col] = lues.pop()
-    reglages = empreinte_des_reglages_du_lancement(connues["empreinte_de_la_fiche"], combinatoire)
+    reglages = empreinte_de_tout_le_lancement(connues["empreinte_de_la_fiche"], combinatoire)
     if connues["empreinte_des_reglages"] not in (INCONNU, reglages):
         raise V.Impossible("carnet : la combinatoire a changé depuis le relevé fait avant le jeu ; rien n'est rangé")
     passages = {str(p) for cle in ("passages_github", "passages_deja_joues") for p in etat.get(cle, [])}
@@ -1349,6 +1349,30 @@ def empreintes_au_commit(depot, ch):
         return empreintes_du_lancement(d, etat.get("strategie") or "", ch), ""
 
 
+def refuser_une_racine_d_epreuve(ch):
+    """Lève `Impossible` si le dossier de chaîne vient d'une racine déclarée jetable, ou si on ne sait pas le dire.
+
+    ① RÔLE — Rien de ce qu'une épreuve a joué n'entre au carnet des vraies stratégies (A-1696, superviseur Z du 30-12-2026).
+    ② CONTEXTE D'APPEL — `main`, pour --importer et --ajouter-la-fiche.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne, `<racine>/CHAINE_<stratégie>_<essai>`.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — Rien.
+      [rend: 0]
+    ⑥ TRAITEMENT — la racine est le dossier qui contient la chaîne ; `BANC.racine_jetable` la juge (R-708 : une seule définition).
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Dans une racine d'épreuve, l'enchaîneur admet un tableau raccourci ; le lanceur la refuse déjà, mais ces deux
+      usages se lancent sans lui.
+    ⑨ CE QUI CLOCHE — Une chaîne copiée hors de sa racine d'épreuve n'est plus reconnue (geste délibéré, limite de `racine_jetable`).
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ou lève `Impossible`.
+      [sort: non]
+    """
+    import BANC_DES_STRATEGIES_SIMULEES as BANC
+    jetable, dit = BANC.racine_jetable(os.path.dirname(os.path.abspath(ch)))
+    if jetable is not False:
+        raise V.Impossible("carnet : %s vient d'une racine d'épreuve, ou on ne sait pas le dire (%s) ; rien n'est rangé" % (ch, dit))
+
+
 def main(argv):
     """Rend le code de sortie de la ligne de commande.
 
@@ -1407,6 +1431,7 @@ def main(argv):
             return 0
         if choisi == ["--ajouter-la-fiche"]:
             ch = os.path.abspath(pos[1])
+            refuser_une_racine_d_epreuve(ch)
             t = V.temoins(ch)
             ids = [l["id_lancement"] for l in lire_l_index(depot) if l["empreinte_des_resultats"] and (
                 l["empreinte_des_resultats"], l["empreinte_du_tri"]) == tuple(t.get(e, ("", ""))[1] for e in (
@@ -1423,6 +1448,7 @@ def main(argv):
                                         ligne["id_lancement"], ligne["mention"]))
                 return 0
             ch = os.path.abspath(pos[1])
+            refuser_une_racine_d_epreuve(ch)
             empreintes, motif = empreintes_au_commit(depot, ch)
             if motif:
                 print("CODE ET DONNÉES %s : %s" % (INCONNU, motif))

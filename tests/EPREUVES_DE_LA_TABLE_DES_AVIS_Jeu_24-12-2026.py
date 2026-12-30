@@ -412,11 +412,16 @@ def epreuves(racine, F, L, regle=None):
             dit = lire_faux(faux)
             exiger("T8", bool(dit) != quoi.startswith("rien"), f"« {quoi} » : {dit or 'accepté'}")
             exiger("T8", "empreinte" not in dit, f"« {quoi} » refusé pour l'empreinte : le cas ne prouve rien")
-        # une vraie ligne changée sans le carnet : Credit Suisse sur Sanofi, à l'achat le 06-01-2006, neutre depuis 127 jours
-        sanofi = "SAN,Credit Suisse,2006-01-06,,2006-01-09,NOTE,conserver,acheter,relevé,DEDUIT,127,"
-        exiger("T8", depose.count(sanofi) == 1, "le relèvement de Credit Suisse sur Sanofi n'est plus dans la table")
-        exiger("T8", "empreinte" in lire_faux(depose.replace(sanofi, sanofi.replace(",127,", ",1,")), depose),
-               "une table changée sans le carnet est lue")
+        # une VRAIE ligne changée sans le carnet (R-732) : la première note relevée plus de 100 jours après l'avis d'avant, lue dans la
+        # table à l'instant et jamais écrite ici, car ce fichier est PUBLIC (A-1690) ; son délai devient 1 jour. Aucune : rouge
+        vraies = depose.splitlines(keepends=True)
+        relevee = next((l for l, r in zip(vraies[1:], csv.DictReader(io.StringIO(depose))) if r["sens"] == "relevé"
+                        and r["jours_depuis_l_avis_avant"].isdigit() and int(r["jours_depuis_l_avis_avant"]) > 100
+                        and l.count("," + r["jours_depuis_l_avis_avant"] + ",") == 1), "")
+        exiger("T8", depose.count(relevee) == 1, "aucune note relevée plus de 100 jours après l'avis d'avant dans la table")
+        faux = re.sub(r",(relevé,[^,]*),\d+,", r",\1,1,", relevee)
+        exiger("T8", faux != relevee, "le cas « délai changé » ne s'applique plus")
+        exiger("T8", "empreinte" in lire_faux(depose.replace(relevee, faux), depose), "une table changée sans le carnet est lue")
 
     # T9 — chaque société est une clé que le lecteur des cours connaît
     _, ident = F.COURS._lire_csv(os.path.join(racine, F.COURS.IDENTITES), None, "identités")

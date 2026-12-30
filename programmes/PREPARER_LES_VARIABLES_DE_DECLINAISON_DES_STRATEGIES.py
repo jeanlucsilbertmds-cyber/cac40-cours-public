@@ -42,6 +42,7 @@ CE QUE CE PROGRAMME EST DANS LA CHAÎNE (action A-541 du BACKLOG)
   DEPUIS LE 03-12-2026 (lot M, A-1225 ; A-541 : « toutes les stratégies reçoivent la même grille », VOISINAGE.csv
   seule source des valeurs) : la grille fabriquée porte TOUJOURS « sans stop », « aucune » (durée) et « toujours »
   (quand jouer) — sinon refus nommé (`mots_toujours_presents`) ; la fiche ajoute sa valeur, ne retire rien.
+  DEPUIS LE 30-12-2026 (A-1696) : CHAQUE valeur de la liste commune doit y être (`valeurs_communes_absentes`), pas seulement ces mots.
   La fiche porte un objectif (`tp`), un stop (`sl`), une durée (`horizon`) et un
   univers lisibles : chaque code de l'univers doit exister au référentiel des
   valeurs (`REFERENTIEL_VALEURS*.csv`, un seul, dans le dossier du registre) et
@@ -846,6 +847,59 @@ def mots_toujours_presents(lignes):
     return manques
 
 
+def valeurs_communes_absentes(lignes, fiche, voisinage):
+    """Dit, réglage par réglage, quelles valeurs de la liste commune manquent à un tableau.
+
+    ① RÔLE — Le premier verrou d'A-1696 : aucun tableau raccourci ne passe (A-1225 : une fiche ajoute des valeurs, n'en retire aucune).
+    ② CONTEXTE D'APPEL — `main`, avant d'écrire ; ENCHAINER_LA_MOULINETTE.liste_commune_incomplete, avant de décliner et avant de jouer.
+    ③ ENTRÉE — `lignes` : celles du tableau contrôlé · `fiche` : la ligne du registre · `voisinage` : la LISTE COMMUNE, {parametre : règle},
+      celle de donnees/combinatoires/VOISINAGE.csv.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des motifs, vide si rien ne manque. Exemple réel, le tableau du 30-12-2026 à 14h20 pour C-104 :
+      « sl » 13 valeurs, « horizon » 4, « quand_jouer » 2.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① L'ESSAI DU RÉGLAGE DU LIVRE SEUL passe : essai E01, et chaque ligne jouable n'a qu'une valeur, celle de la fiche ·
+      ② le tableau ATTENDU est celui que `preparer` fabrique pour cette fiche avec la liste commune ; un manque : un motif · ③ pour chaque
+      réglage de la liste commune, chaque valeur attendue doit se trouver dans le tableau, comparée par `normaliser` de DECLINER.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le 30-12-2026, un tableau de 180 réglages au lieu de la liste commune a passé tous les contrôles : ils ne lisaient que
+      trois mots (`mots_toujours_presents`). Jean-Luc, 19h44 : « Tu t'es éloigné du circuit ». LES EXCEPTIONS NE SONT PAS RECOPIÉES ICI :
+      règle qui ne vend que par sa durée et achat à prix fixé (A-1666), vente sur signal ou « sans objectif » à la place de l'objectif
+      (A-645, A-1666) ; `preparer` les applique, le tableau attendu les porte donc déjà (R-708). ① : le temps 1 d'A-1656 (Jean-Luc,
+      25-12-2026 à 14h47), « la règle du livre à la lettre, un seul réglage ».
+    ⑨ CE QUI CLOCHE — ① L'essai E01 n'est pas confronté au livre : seulement à la fiche. ② L'univers n'est pas dans la liste commune :
+      non contrôlé ici. ③ Un tableau qui remplace les ventes de la fiche par d'autres n'est pas jugé ici.
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    import DECLINER_LES_STRATEGIES as DECLINER   # importé au besoin : DECLINER importe ce programme
+
+    def cles(l):
+        """Rend {clé de comparaison : valeur écrite} d'une ligne ; les illisibles sont laissées, `verifier` de DECLINER les refuse.
+        ①–⑪ : lecture de `valeurs_communes_absentes`. [rend: 1] [sort: non]"""
+        lues = [(DECLINER.normaliser(l["parametre"], v), v.strip()) for v in (l.get("valeurs_a_essayer") or "").split(";") if v.strip()]
+        return {x[0]: v for x, v in lues if x is not None}
+
+    jouables = [l for l in lignes if l.get("jouable") == "OUI"]
+    if jouables and {l.get("essai") for l in lignes} == {"E01"} and all(
+            len(cles(l)) == 1 and (DECLINER.normaliser(l["parametre"], l.get("valeur_fiche")) or (None,))[0] in cles(l) for l in jouables):
+        return []
+    attendu, manques = preparer(dict(fiche, univers=CONTRAT.UNIVERS_COMPOSITION_DU_JOUR), voisinage, "E01", "", set())
+    if manques:
+        return ["la liste commune ne se calcule pas pour cette fiche : " + m for m in manques]
+    du_tableau = {l.get("parametre"): l for l in lignes}
+    motifs = []
+    for l in attendu:
+        p = l["parametre"]
+        if p in voisinage:
+            absentes = [v for c, v in cles(l).items() if c not in cles(du_tableau.get(p) or {"parametre": p})]
+            if absentes:
+                motifs.append("« %s » : %d valeur(s) de la liste commune manquent : %s — une fiche peut en ajouter, jamais en retirer "
+                              "(A-1225, A-1696)" % (p, len(absentes), " ; ".join(absentes)))
+    return motifs
+
+
 def nombre_de_versions(lignes):
     """Compte les versions que DECLINER_LES_STRATEGIES fabriquera à partir de ces lignes.
 
@@ -948,6 +1002,13 @@ def main(argv):
     except ValueError as e:
         print("REFUS : %s" % e)
         return 1
+    # LA LISTE COMMUNE ENTIÈRE (A-1696) : celle qui est rangée à côté du registre, quel que soit le voisinage donné
+    f_commune = os.path.join(os.path.dirname(os.path.abspath(registre)), "combinatoires", "VOISINAGE.csv")
+    if not manques and os.path.isfile(f_commune):
+        manques = valeurs_communes_absentes(lignes, fiche, {r["parametre"]: r for r in lire_tableau(f_commune)})
+    elif not manques:
+        print("AVIS (n'arrête rien) : pas de liste commune à côté du registre (%s) : ce tableau n'y est pas confronté ici ; "
+              "l'enchaîneur le fera avant de décliner et de jouer" % f_commune)
     manques = ["contrat de stratégie (A-923) — " + r for r in refus_du_contrat] + manques
     if manques:
         print("REFUS — rien n'est écrit, hors la mise à part (%s) :" % CONTRAT.FICHES_MISES_A_PART)

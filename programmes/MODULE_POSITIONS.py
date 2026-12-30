@@ -143,6 +143,37 @@ BAREME_PAR_DEFAUT = "REEL"
 BAREME_DES_VERDICTS = "REEL"
 
 _CACHE = {}
+
+# LES DATES DÉJÀ VÉRIFIÉES par `_date_du_calendrier` : seules y entrent des dates acceptées. Une date reste au calendrier ;
+# la retenir évite de la relire vingt fois par ordre (mesuré le 30-12-2026 : 20,5 millions de lectures pour C-107).
+_DATES_VERIFIEES = set()
+
+
+def _memoire_liee(nom, source):
+    """Rend la mémoire `nom`, vidée dès que la table dont elle vient n'est plus la même.
+
+    ① RÔLE — Retenir une réponse déjà calculée sans jamais la servir pour une autre table.
+    ② CONTEXTE D'APPEL — `_lignes_du_jour`, `valeur_taxee`, `dividendes_de_la_position`.
+    ③ ENTRÉE — `nom` : le nom de la mémoire dans `_CACHE` · `source` : l'objet rendu par la lecture de la table.
+    ④ CONDITIONS D'ENTRÉE — `nom` n'est pas déjà une autre clé de `_CACHE`.
+    ⑤ SORTIE — UNE valeur : le dictionnaire à lire et à remplir.
+      [rend: 1]
+    ⑥ TRAITEMENT — Garder ensemble la table et sa mémoire ; si l'objet reçu n'est pas l'objet gardé, repartir de zéro.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Trois épreuves remplacent la liste de la taxe dans `_CACHE` en cours de route (par exemple
+      tests/EPREUVES_DE_LA_MARGE_DES_TIRAGES_Jeu_17-12-2026.py). Une mémoire à part, comme dans l'essai du 30-12-2026,
+      aurait gardé les réponses de l'ancienne liste sans rien dire. L'objet gardé ici ne peut pas être libéré : son
+      identité ne peut donc pas être reprise par un autre.
+    ⑨ CE QUI CLOCHE — Une table modifiée SUR PLACE (même objet) n'est pas vue : l'ancienne réponse sort. Aucun programme connu
+      ne le fait ; une épreuve qui veut changer une table la REMPLACE.
+    ⑩ EFFET — Écrit dans `_CACHE`.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    garde = _CACHE.get(nom)
+    if garde is None or garde[0] is not source:
+        garde = _CACHE[nom] = (source, {})
+    return garde[1]
 # LE DOSSIER DES DONNÉES DU CALIBRAGE (décision de Jean-Luc du 13-12-2026 à 13h22, BACKLOG A-1472). None : ce module lit
 # ses tableaux (barème des frais, valeurs taxées, dividendes) là où il les a toujours lus (`_chemin_des_donnees`), À
 # L'OCTET. Un chemin : il les lit D'ABORD dans ce dossier, quand il y sont. SEUL le juge des stratégies le pose, et
@@ -192,7 +223,8 @@ def _date_du_calendrier(date, quoi="date"):
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : la même date, en texte, inchangée.
       [rend: 1]
-    ⑥ TRAITEMENT — ① forme exacte à dix caractères · ② lecture par le calendrier.
+    ⑥ TRAITEMENT — ⓪ une date déjà acceptée est rendue tout de suite · ① forme exacte à dix caractères · ② lecture par le
+      calendrier. Une date refusée n'est jamais retenue.
     ⑦ UNITÉ — Une date au format AAAA-MM-JJ.
     ⑧ POURQUOI — Le superviseur R-759 du 29-10-2026 (C11) : la forme seule acceptait
       « 2025-13-45 », qui, comparée comme du texte, tombe après « 2025-04-01 » et prend la
@@ -203,6 +235,8 @@ def _date_du_calendrier(date, quoi="date"):
     ⑪ TERMINAISON — Rend la main ; lève `ValueError` en nommant la date et ce qu'elle est.
       [sort: non]
     """
+    if type(date) is str and date in _DATES_VERIFIEES:
+        return date
     import datetime, re
     if not isinstance(date, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date):
         raise ValueError(f"{quoi} illisible : {date!r} (attendu AAAA-MM-JJ)")
@@ -210,6 +244,8 @@ def _date_du_calendrier(date, quoi="date"):
         datetime.date.fromisoformat(date)
     except ValueError:
         raise ValueError(f"{quoi} absente du calendrier : {date!r}") from None
+    if type(date) is str:
+        _DATES_VERIFIEES.add(date)
     return date
 
 
@@ -364,7 +400,8 @@ def valeur_taxee(valeur, date):
     ⑥ TRAITEMENT — ① prendre l'année de la date · ② chercher la valeur dans les lignes
       de cette année, par mnémonique puis par nom rapproché · ③ lire la colonne
       `assujettie` (OUI ou NON) · ④ une ligne OUI dont `taxee_jusqu_au` est remplie n'est
-      taxée que jusqu'à ce jour inclus (depuis le 27-11-2026, lot L2, n°92).
+      taxée que jusqu'à ce jour inclus (depuis le 27-11-2026, lot L2, n°92) · ⑤ la LIGNE trouvée pour cette valeur et cette
+      année est retenue tant que la table est la même (`_memoire_liee`) ; une valeur introuvable ne l'est jamais.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — La liste change chaque année (publiée au BOFiP en décembre pour l'année
       suivante) : un drapeau écrit une fois pour toutes serait faux un an plus tard.
@@ -391,18 +428,21 @@ def valeur_taxee(valeur, date):
     """
     _date_du_calendrier(date, "date de l'ordre, pour la taxe")
     annee = date[:4]
-    lignes = [l for l in _lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF") if l["annee"] == annee]
+    table = _lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF")
+    memoire, question = _memoire_liee("lignes de la taxe", table), (type(valeur), valeur, annee)
+    lignes = memoire.get(question) or [l for l in table if l["annee"] == annee]
     if not lignes:
         raise FraisNonChiffrables(f"donnees/VALEURS_TTF.csv ne porte aucune liste pour {annee} : "
                           f"on ne sait pas quelles valeurs sont taxées cette année-là")
     cle = _cle_des_valeurs()
     v = str(valeur).strip()
-    trouvees = [l for l in lignes if l["mnemonique"].strip().upper() == v.upper()]
+    trouvees = memoire.get(question) or [l for l in lignes if l["mnemonique"].strip().upper() == v.upper()]
     if not trouvees:
         trouvees = [l for l in lignes if cle(l["nom_usuel"]) == cle(v)]
     if len(trouvees) != 1:
         raise FraisNonChiffrables(f"donnees/VALEURS_TTF.csv : {len(trouvees)} ligne(s) pour {valeur!r} en {annee} "
                           f"(une exactement est attendue)")
+    memoire[question] = trouvees
     drapeau = trouvees[0]["assujettie"].strip().upper()
     if drapeau not in ("OUI", "NON"):
         raise ValueError(f"donnees/VALEURS_TTF.csv : assujettie = {drapeau!r} pour {valeur!r} en {annee}")
@@ -490,9 +530,13 @@ def dividendes_de_la_position(valeur, date_d_achat):
         _CACHE["dividendes"] = (par_mnemo, par_nom)
     par_mnemo, par_nom = _CACHE["dividendes"]
     v = str(valeur).strip()
-    lignes = par_mnemo.get(v.upper()) or par_nom.get(_cle_des_valeurs()(v)) or []
-    couverte = max((l["couverte_jusqu_au"].strip() for l in lignes), default="")
-    k = bisect.bisect_right([l["date_detachement"] for l in lignes], date_d_achat)
+    memoire = _memoire_liee("dividendes par valeur", _CACHE["dividendes"])
+    if v not in memoire:
+        lignes = par_mnemo.get(v.upper()) or par_nom.get(_cle_des_valeurs()(v)) or []
+        memoire[v] = (lignes, [l["date_detachement"] for l in lignes],
+                      max((l["couverte_jusqu_au"].strip() for l in lignes), default=""))
+    lignes, dates, couverte = memoire[v]
+    k = bisect.bisect_right(dates, date_d_achat)
     connus, inconnus = [], []
     for l in lignes[k:]:
         if l["rendement"].strip():
@@ -580,6 +624,71 @@ def _impot_de_bourse(ligne, montant):
     return taux * montant + fixe
 
 
+def tables_du_gain():
+    """Rend les trois tables dont dépend le gain d'une opération, telles qu'elles sont lues en ce moment.
+
+    ① RÔLE — Dire à qui retient un gain de quoi ce gain dépend, sans qu'il recopie la liste des fichiers.
+    ② CONTEXTE D'APPEL — `MODULE_CONTROLE_2_DU_HASARD.mecanique_de_la_revente`, une fois par version, avec une mémoire.
+    ③ ENTRÉE — Aucune.
+    ④ CONDITIONS D'ENTRÉE — Les trois fichiers existent et suivent leur contrat.
+    ⑤ SORTIE — UNE valeur : le triplet (barème des frais, liste de la taxe, dividendes), les objets mêmes de la lecture.
+      [rend: 1]
+    ⑥ TRAITEMENT — `_lire_un_tableau` pour chacune : une table pas encore lue l'est ici, le contexte est donc complet.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Superviseur du 30-12-2026 : un barème remplacé entre deux versions rendait l'ancien gain.
+    ⑨ CE QUI CLOCHE — Une table de plus dans le gain devra être ajoutée ici, à la main.
+    ⑩ EFFET — Lit les fichiers au premier appel.
+    ⑪ TERMINAISON — Rend la main ; lève ce que lève `_lire_un_tableau`.
+      [sort: non]
+    """
+    return (_lire_un_tableau("BAREME_FRAIS.csv", "BAREME_FRAIS"), _lire_un_tableau("VALEURS_TTF.csv", "VALEURS_TTF"),
+            _lire_un_tableau("TABLE_DES_DIVIDENDES.csv", "TABLE_DES_DIVIDENDES", commentaire=False))
+
+
+def _lignes_du_jour(nom, instrument, sens, date):
+    """Rend les lignes d'un barème qui valent pour un instrument, un sens et un jour, seuils de montant lus.
+
+    ① RÔLE — Trier le barème une fois par (barème, instrument, sens, jour), et non à chaque ordre.
+    ② CONTEXTE D'APPEL — `cout_d_un_ordre`, à chaque ordre.
+    ③ ENTRÉE — Les quatre arguments de même nom de `cout_d_un_ordre`.
+    ④ CONDITIONS D'ENTRÉE — `date` est déjà vérifiée ; `sens` vaut « achat » ou « vente ».
+    ⑤ SORTIE — UNE valeur : la liste, dans l'ordre du fichier, des quadruplets (ligne, sens de la ligne, montant minimal ou
+      None, montant maximal ou None).
+      [rend: 1]
+    ⑥ TRAITEMENT — Le tri d'avant, déplacé tel quel de `cout_d_un_ordre` : instrument, sens, dates ; puis la mémoire.
+    ⑦ UNITÉ — Seuils en euros.
+    ⑧ POURQUOI — Mesuré le 30-12-2026 sur C-107 : quatre dixièmes du temps d'une version passaient dans `cout_d_un_ordre`.
+    ⑨ CE QUI CLOCHE — Sur un barème qui porte DEUX erreurs, celle qui est nommée peut changer ; il est refusé comme avant.
+    ⑩ EFFET — Remplit la mémoire « lignes du jour ».
+    ⑪ TERMINAISON — Rend la main ; lève `ValueError` (barème inconnu, date ou seuil illisible), sans rien retenir.
+      [sort: non]
+    """
+    toutes = _lire_un_tableau("BAREME_FRAIS.csv", "BAREME_FRAIS")
+    memoire, cle = _memoire_liee("lignes du jour", toutes), (nom, instrument, sens, date)
+    if cle in memoire:
+        return memoire[cle]
+    lignes = [l for l in toutes if l["nom_bareme"] == nom]
+    if not lignes:
+        raise ValueError(f"barème inconnu : {nom!r} (donnees/BAREME_FRAIS.csv)")
+    gardees = []
+    for l in lignes:
+        if not _instrument_couvert(l["instrument"], instrument):
+            continue
+        cote = l["sens"].strip()
+        if cote not in ("achat_et_vente", "aller_retour", "detention", sens):
+            continue
+        debut, fin = l["debut"].strip(), l["fin"].strip()
+        if debut:
+            _date_du_calendrier(debut, f"début d'une ligne du barème {nom!r}")
+        if fin:
+            _date_du_calendrier(fin, f"fin d'une ligne du barème {nom!r}")
+        if (debut and date < debut) or (fin and date > fin):
+            continue
+        gardees.append((l, cote, _nombre(l["valeur_ordre_min_eur"]), _nombre(l["valeur_ordre_max_eur"])))
+    memoire[cle] = gardees
+    return gardees
+
+
 def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action"):
     """Ce que coûte UN ordre : le courtage et la taxe, séparément, lus dans le barème daté.
 
@@ -658,25 +767,8 @@ def cout_d_un_ordre(valeur, date, sens, montant, bareme=None, instrument="action
     m = round(float(montant), 2)
     if m < 0:
         raise ValueError(f"valeur échangée négative : {montant!r}")
-    toutes = _lire_un_tableau("BAREME_FRAIS.csv", "BAREME_FRAIS")
-    lignes = [l for l in toutes if l["nom_bareme"] == nom]
-    if not lignes:
-        raise ValueError(f"barème inconnu : {nom!r} (donnees/BAREME_FRAIS.csv)")
     courtages, taxes, impots = [], [], []
-    for l in lignes:
-        if not _instrument_couvert(l["instrument"], instrument):
-            continue
-        cote = l["sens"].strip()
-        if cote not in ("achat_et_vente", "aller_retour", "detention", sens):
-            continue
-        debut, fin = l["debut"].strip(), l["fin"].strip()
-        if debut:
-            _date_du_calendrier(debut, f"début d'une ligne du barème {nom!r}")
-        if fin:
-            _date_du_calendrier(fin, f"fin d'une ligne du barème {nom!r}")
-        if (debut and date < debut) or (fin and date > fin):
-            continue
-        bas, haut = _nombre(l["valeur_ordre_min_eur"]), _nombre(l["valeur_ordre_max_eur"])
+    for l, cote, bas, haut in _lignes_du_jour(nom, instrument, sens, date):
         if (bas is not None and m < bas) or (haut is not None and m > haut):
             continue
         nature = l["nature"].strip()
@@ -973,7 +1065,9 @@ def _horizon_aucune():
       [sort: non]
     """
     import os as _os, sys as _sys
-    _ici = _os.path.dirname(_os.path.abspath(__file__))
+    _ici = _CACHE.get("dossier de ce fichier")
+    if _ici is None:
+        _ici = _CACHE["dossier de ce fichier"] = _os.path.dirname(_os.path.abspath(__file__))
     if _ici not in _sys.path:
         _sys.path.append(_ici)
     import COMMUN
@@ -1189,8 +1283,32 @@ def _rsi_2_au_dessus(serie, k, seuil):
     """
     import MODULE_SIGNAL_RSI2_CONNORS as R
     debut = max(0, k + 1 - R.memoire_signaux_rsi2(2, seuil, 0))
-    rsi = R.rsi_wilder([serie[i]["close"] for i in range(debut, k + 1)], 2)[-1]
+    rsi = _dernier_rsi_2(R.rsi_wilder, tuple([serie[i]["close"] for i in range(debut, k + 1)]))
     return rsi is not None and rsi > seuil + 1e-9
+
+
+import functools  # noqa: E402  la mémoire de `_dernier_rsi_2`
+
+
+@functools.lru_cache(maxsize=1 << 16)
+def _dernier_rsi_2(calcul, clotures):
+    """Rend le dernier RSI sur 2 séances d'une suite de clôtures, calculé une fois par suite.
+
+    ① RÔLE — Ne pas recalculer le RSI d'une même séance pour chaque achat qui la traverse.
+    ② CONTEXTE D'APPEL — `_rsi_2_au_dessus`.
+    ③ ENTRÉE — `calcul` : `rsi_wilder` du module d'achat · `clotures` : un tuple de clôtures, la dernière étant la séance lue.
+    ④ CONDITIONS D'ENTRÉE — Au moins une clôture.
+    ⑤ SORTIE — UNE valeur : le RSI, ou None.
+      [rend: 1]
+    ⑥ TRAITEMENT — `calcul(clotures, 2)`, dernier rang ; `functools.lru_cache` retient les 65 536 dernières suites.
+    ⑦ UNITÉ — points de RSI, de 0 à 100.
+    ⑧ POURQUOI — La clé est le CONTENU (les cours eux-mêmes et la fonction), pas un nom : d'autres cours ont une autre clé.
+    ⑨ CE QUI CLOCHE — 50 Mo quand la mémoire est pleine (mesuré par le superviseur le 30-12-2026).
+    ⑩ EFFET — Remplit sa mémoire.
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    return calcul(list(clotures), 2)[-1]
 
 
 # LE CALCUL DE CHAQUE RÈGLE DE VENTE : les mêmes noms que COMMUN.FAMILLES_DE_VENTE_SUR_SIGNAL (l'épreuve F01 les confronte)
