@@ -38,7 +38,7 @@ R-759 du 20-12-2026, B1-bis), refuse (code 2) une stratégie trop grande pour un
 « travail-jouer-<S>-<E>-tranches » (origin/main + les fichiers de la copie qui en diffèrent, octets comparés avant la
 poussée), puis TRANSPORTER_LA_MOULINETTE envoie, attend, reçoit ; la chaîne reprend à l'assemblage par les témoins
 « 2-tranche-k » du journal. SANS clone : ② ne se joue ici que si l'enchaîneur le permet (machine de GitHub, ou exception
-hors GitHub DITE avec sa raison, A-835 — sa garde refuse sinon l'étape « jouer », ENCHAINER `motif_hors_github`) ;
+hors GitHub accordée par Jean-Luc au BACKLOG officiel, A-835 et A-1696 — sa garde refuse sinon l'étape « jouer », ENCHAINER `motif_hors_github`) ;
 sinon, arrêt code 2 qui dit ce qui manque. Le « local » sans exception dite n'est donc PAS un repli : l'enchaîneur le
 refuserait.
 
@@ -365,7 +365,7 @@ def reglages_non_valides(chemin):
             for l in lignes if not DECLINER.validation_valable(l)]
 
 
-def ou_jouer(racine, clone=None):
+def ou_jouer(racine, clone=None, sid=None, essai=None):
     """Rend (où, raison) : « github », « local » ou « manque », et la raison en une ligne.
 
     ① RÔLE — Décider où ② se joue, d'après ce que la copie et l'enchaîneur permettent, jamais d'après une liste écrite
@@ -373,7 +373,7 @@ def ou_jouer(racine, clone=None):
     ② CONTEXTE D'APPEL — `executer`, une fois, avant la première tranche à jouer.
     ③ ENTRÉE — `racine` : la copie ; `clone` : le clone privé donné par --sur-github= (absolu), ou None. Lu : la
       famille FAMILLE_GENERIQUE dans la table de la COPIE (T.famille, qui charge le fabricant de la copie) ; la garde
-      de l'enchaîneur (E.motif_hors_github sur os.environ).
+      de l'enchaîneur (E.motif_hors_github sur os.environ) ; `sid`, `essai` : ce que l'accord hors GitHub doit nommer (A-1696).
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — DEUX valeurs : « github », « local » ou « manque » ; la raison en une ligne. Exemple réel de raison
       « manque » sans clone : « ② NE SE JOUE PAS ICI : … l'enchaîneur refuserait l'étape jouer … ».
@@ -382,7 +382,7 @@ def ou_jouer(racine, clone=None):
       D.COMMANDE_GENERIQUE → « github » ; absente, fabricant illisible (ValueError, OSError) ou autre commande →
       « manque », qui nomme la famille et ce qu'elle joue (N3 du superviseur R-759 du 20-12-2026 : une entrée MoulGen
       qui jouerait une autre commande ne lirait pas STRATEGIE_A_JOUER.json) · ② sans clone : la garde de
-      l'enchaîneur ne refuse pas « jouer » (machine de GitHub, ou exception hors GitHub dite avec sa raison) →
+      l'enchaîneur ne refuse pas « jouer » (machine de GitHub, ou accord hors GitHub au BACKLOG officiel, A-1696) →
       « local » ; sinon « manque », qui dit les deux façons d'avancer.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-1559 (Jean-Luc, 19-12-2026 à 22h22) : ② sur GitHub d'une seule commande. L'ancien message
@@ -407,10 +407,10 @@ def ou_jouer(racine, clone=None):
                               % (FAMILLE_GENERIQUE, (arguments or [None])[0], D.COMMANDE_GENERIQUE))
         return "github", ("② SUR GITHUB : famille %s de la table de la copie (%d tranches au plus), clone %s"
                           % (FAMILLE_GENERIQUE, n_table, clone))
-    hors = E.motif_hors_github(E.ETAPE_DE_CALCUL, os.environ)
+    hors = E.motif_hors_github(E.ETAPE_DE_CALCUL, os.environ, sid, essai)
     if not hors:
         return "local", ("② EN LOCAL, tranche après tranche : l'enchaîneur le permet ici (machine de GitHub, ou "
-                         "exception hors GitHub dite avec sa raison, A-835)")
+                         "accord hors GitHub de Jean-Luc, A-835, A-1696)")
     return "manque", ("② NE SE JOUE PAS ICI : aucun clone donné (%s<clone privé entier>, pour la famille %s) et "
                       "l'enchaîneur refuserait l'étape jouer hors GitHub — %s" % (SUR_GITHUB, FAMILLE_GENERIQUE,
                                                                                   " ".join(hors)))
@@ -1804,6 +1804,13 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
     else:
         etat = {"strategie": sid, "essai": essai, "etapes": []}
     etat["tranches"] = n
+    # UNE RACINE D'ÉPREUVE NE LANCE RIEN (A-1696) : l'enchaîneur y permet un tableau raccourci ; rien ne doit en sortir vers le carnet
+    import BANC_DES_STRATEGIES_SIMULEES as BANC
+    if BANC.racine_jetable(racine)[0] is True:
+        message = "REFUS, rien n'est lancé : %s est déclarée racine d'épreuve (jetable) ; une stratégie se teste dans le circuit" % racine
+        ecrire_l_etat(ch, etat, "ÉCHEC", message)
+        print(message)
+        return 1
     # LA FICHE DE L'IDÉE (Jean-Luc, 26-12-2026 à 18h05) : le premier contrôle, il ne coûte rien.
     sans_fiche = FICHES.motif_sans_fiche(racine, sid)
     if sans_fiche:
@@ -1917,7 +1924,7 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
                 code = consulter_le_carnet(racine, sid, ch, etat, carnet, rejeu)
                 if code is not None:
                     return code
-                ou, raison = ou_jouer(racine, clone)
+                ou, raison = ou_jouer(racine, clone, sid, essai)
                 print(raison)
                 etat["ou_jouer"] = {"ou": ou, "raison": raison}
                 if ou == "manque":

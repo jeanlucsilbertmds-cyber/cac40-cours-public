@@ -1352,7 +1352,7 @@ def condition_e4_2_70(mod_jug, mod_c2, ops, seances_de_la_fiche, horizon, fronti
 
 
 def origine_du_gain_70(mod_jug, mod_c2, juge, ops, seances_de_la_fiche, horizon, frontiere, periode_jouee, cours_du_jeu,
-                       univers, reglages, mod_pos, entree, admis, lecture, recu, contrat):
+                       univers, reglages, mod_pos, entree, admis, lecture, recu, contrat, memoire_des_reventes=None):
     """Rend les cinq cases du côté 70 % du tableau « D'OÙ VIENT LE GAIN » : l'action et la revente au hasard.
 
     ① RÔLE — Ligne AFF-ORIGINE-DU-GAIN de la grille R-505 v2 : « le jour, l'action et la revente au hasard (A-1081),
@@ -1366,7 +1366,8 @@ def origine_du_gain_70(mod_jug, mod_c2, juge, ops, seances_de_la_fiche, horizon,
       `periode_jouee`, `cours_du_jeu` COUPÉS, `univers`, `entree`, `admis`, `contrat`) · `juge` : JUGE_DES_STRATEGIES
       (sa `jouer_une_entree`, pour la revente) · `reglages` : (tp, sl) de la version, en FRACTIONS, passés à l'étalon
       comme le fait la porte · `mod_pos` : le module des positions (la revente le joue) · `lecture` : la lecture du
-      lecteur unique (son calendrier `seances` compte les durées observées) · `recu` : le reçu du jeu.
+      lecteur unique (son calendrier `seances` compte les durées observées) · `recu` : le reçu du jeu ·
+      `memoire_des_reventes` : le dictionnaire partagé par les versions d'un passage, ou None.
     ④ CONDITIONS D'ENTRÉE — Chaque opération porte `net_glissement_paye` (sinon ValueError d'`operations_au_gain_juge`).
     ⑤ SORTIE — UNE valeur : le dictionnaire de `CONTRATS.cases_de_l_origine_du_gain_70` (cinq cases).
       [rend: 1]
@@ -1406,7 +1407,8 @@ def origine_du_gain_70(mod_jug, mod_c2, juge, ops, seances_de_la_fiche, horizon,
     for mode in ("valeur", "revente"):
         sup = {} if mode == "valeur" else {
             "revendre": mod_c2.mecanique_de_la_revente(juge, cours_du_jeu, mod_pos, lecture, recu,
-                                                              achat=getattr(entree, "achat_a_prix_fixe", None)),
+                                                              achat=getattr(entree, "achat_a_prix_fixe", None),
+                                                              memoire=memoire_des_reventes),
             "seances": (lecture or {}).get("seances")}
         rendus[mode] = mod_jug.etalon_hasard(ops70, cours_du_jeu, univers, tp, sl, horizon, mod_pos, mode=mode,
                                              n_tirages=mod_c2.TIRAGES_DU_FILTRE_LARGE, entree=entree, admis=admis,
@@ -2794,6 +2796,7 @@ def main():
     import MODULE_QUAND_JOUER as _QJ2
     decoupage_du_tirage = _QJ2.decoupage_par_defaut(base)
     memoire_du_tirage = {}
+    memoire_des_reventes = {}   # une revente (action, jour, durée) déjà chiffrée ressert à la version suivante (30-12-2026)
     import MODULE_COURBE_DU_COMPTE as _MCC70   # la taille d'effet des 70 % (lot des manques du juge, 05-12-2026)
     provisoire_series = None
     cree = False  # on n'efface que ce qu'on a créé (relecture du 08-10-2026, N5)
@@ -2857,7 +2860,7 @@ def main():
                 par_type.update(origine_du_gain_70(
                     mod_jug, _C2, J, ops_r, seances_fiche, _h_v, frontiere, periode_jouee, cours_du_jeu, _univers_v,
                     (J.seuil_de_la_fiche_ou_aucun(fusion, "tp"), J.seuil_de_la_fiche_ou_aucun(fusion, "sl")), mod_pos, _entree,
-                    _admis, lecture, recu_du_jeu, contrat))
+                    _admis, lecture, recu_du_jeu, contrat, memoire_des_reventes))
                 par_type.update(effet_des_70(mod_jug, _MCC70, ops_r, seances_fiche, _h_v, frontiere, periode_jouee[0],
                                              derniere, cours_du_jeu, contrat))
                 if v is ident_v[0] and (r["n"], r.get("wr_exact"), r.get("net")) != (

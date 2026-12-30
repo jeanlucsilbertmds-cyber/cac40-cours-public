@@ -22,8 +22,8 @@ LE SENS EN TÊTE — Les cas, chacun pour une ligne de la grille (donnees/GRILLE
   P1R P-CONSEQUENCES-DU-REGARD  `entrees_posterieures_du_backlog` sur la VRAIE ligne A-655 du BACKLOG de la copie
                           (R-732) : elle nomme C5E10-OBS-V1 et porte la date 31-10-2026 — relevée pour un regard du
                           30-10-2026, pas pour un regard du 01-11-2026.
-  P2  E3-SUR-GITHUB       `ENCHAINER_LA_MOULINETTE.motif_hors_github` : « jouer » hors GitHub sans raison → refus ; avec
-                          GITHUB_ACTIONS=true → admis ; raison faite d'espaces → refus ; raison écrite → admis ;
+  P2  E3-SUR-GITHUB       `ENCHAINER_LA_MOULINETTE.motif_hors_github` : « jouer » hors GitHub sans accord → refus ; avec
+                          GITHUB_ACTIONS=true → admis ; phrase, ou accord d'un autre essai → refus ; accord écrit → admis (A-1696) ;
                           « assembler » → admis (étape non gardée, ⑨ ② de la fonction). Puis l'ENCHAÎNEUR en processus :
                           « jouer 0 2 » sans GITHUB_ACTIONS → code 1, « le calcul passe sur GitHub », AUCUN dossier de
                           chaîne écrit ; avec GITHUB_ACTIONS=true → pas ce refus. Qui dépend : le joueur des épreuves
@@ -103,11 +103,10 @@ SABOTAGES = [
      "    if m.tzinfo is None:", "    if False:", ("P1",)),
     ("SP2", "la garde n'arrête plus rien", EN,
      "    if etape != ETAPE_DE_CALCUL or environ.get(VARIABLE_DE_GITHUB) == VALEUR_SUR_GITHUB:", "    if True:", ("P2",)),
-    ("SP2b", "une raison faite d'espaces passe pour une raison", EN,
-     '    raison = (environ.get(VARIABLE_D_EXCEPTION) or "").strip()',
-     '    raison = environ.get(VARIABLE_D_EXCEPTION) or ""', ("P2",)),
+    ("SP2b", "une action du BACKLOG sans accord pour cette stratégie passe pour un accord (A-1696)", EN,
+     '    return "", ("%s ne porte pas', '    return "accord", ("%s ne porte pas', ("P2",)),
     ("SP2c", "main n'appelle plus la garde", EN,
-     "    hors_github = motif_hors_github(etape, os.environ)", "    hors_github = []", ("P2",)),
+     "    hors_github = motif_hors_github(etape, os.environ, sid, essai)", "    hors_github = []", ("P2",)),
     ("SP2d", "le joueur des épreuves longues retire GITHUB_ACTIONS", "FABRIQUER_LE_CIRCUIT_PUBLIC.py",
      'FICHIERS_DE_COMMANDES_DE_GITHUB = ("GITHUB_ENV",', 'FICHIERS_DE_COMMANDES_DE_GITHUB = ("GITHUB_ACTIONS", "GITHUB_ENV",',
      ("P2",)),
@@ -256,12 +255,21 @@ def p2(racine, travail):
     ⑩ EFFET — écrit sous `travail`. ⑪ TERMINAISON — rend la main. [sort: non]
     """
     E = importlib.import_module("ENCHAINER_LA_MOULINETTE")
+    # A-1696 (30-12-2026) : une phrase ne suffit plus ; il faut l'accord écrit au BACKLOG officiel pour cette stratégie et cet essai
+    sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "outils"))
+    import PREPARER_UNE_CHAINE_D_EPREUVE as OUTIL
+    avant = os.environ.get(E.VARIABLE_D_EXCEPTION)
+    accorde, autre = OUTIL.accord_hors_github([("FICHE-P2", "E01")]), OUTIL.accord_hors_github([("FICHE-P2", "E02"), ("AUTRE", "E01")], seuls=True)
+    os.environ.pop(E.VARIABLE_D_EXCEPTION)
+    if avant is not None:
+        os.environ[E.VARIABLE_D_EXCEPTION] = avant
     essais = [("jouer", {}, False), ("jouer", {E.VARIABLE_DE_GITHUB: E.VALEUR_SUR_GITHUB}, True),
               ("jouer", {E.VARIABLE_D_EXCEPTION: "   "}, False),
-              ("jouer", {E.VARIABLE_D_EXCEPTION: "épreuve courte de relecture, fiche factice"}, True),
+              ("jouer", {E.VARIABLE_D_EXCEPTION: "épreuve courte de relecture, fiche factice"}, False),
+              ("jouer", {E.VARIABLE_D_EXCEPTION: accorde}, True), ("jouer", {E.VARIABLE_D_EXCEPTION: autre}, False),
               ("assembler", {}, True)]
     for etape, env, admis in essais:
-        if (E.motif_hors_github(etape, env) == []) != admis:
+        if (E.motif_hors_github(etape, env, "FICHE-P2", "E01") == []) != admis:
             return False, "motif_hors_github(%r, %r) : %s attendu" % (etape, env, "admis" if admis else "refus")
     vide = os.path.join(travail, "racine_vide")
     os.makedirs(vide)
@@ -284,7 +292,7 @@ def p2(racine, travail):
     D = importlib.import_module("DECOUPER_LA_MOULINETTE")
     if "env=" in inspect.getsource(D.enchainer):
         return False, "DECOUPER_LA_MOULINETTE.enchainer remplace l'environnement de l'enchaîneur"
-    return True, "refus local sans raison, admis sur GitHub et avec raison dite ; enchaîneur : code 1, rien écrit"
+    return True, "refus local sans accord, ou accord d'un autre essai ; admis sur GitHub et sur l'accord écrit ; enchaîneur : code 1, rien écrit"
 
 
 def _fonction_du_radar(racine, nom):
