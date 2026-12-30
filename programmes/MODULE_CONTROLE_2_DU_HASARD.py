@@ -340,7 +340,12 @@ def mecanique_du_tirage(juge, cours, tp, sl, h, mod_pos, lecture=None, recu=None
 MEMOIRE_DU_CONTEXTE = "contexte (cours, lecture, reçu)"
 
 
-def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None, achat=None):
+# LA BORNE DE LA MÉMOIRE DES REVENTES : au-delà, elle est vidée et se remplit de nouveau ; aucun chiffre ne change. Environ
+# 200 octets par revente (superviseur, 30-12-2026), donc environ 600 Mo pour chaque prix d'achat fixé (626 mesurés) : cinq prix en demanderaient environ 3 Go. Choix technique, pas une règle de jugement.
+REVENTES_RETENUES_AU_PLUS = 3_000_000
+
+
+def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None, achat=None, memoire=None):
     """Rend `revendre(v, j, d)`, la revente au hasard que joue le mode « revente » de `MODULE_JUGEMENT.etalon_hasard`.
 
     ① RÔLE — Écrire UNE fois (R-708 : deux écritures d'une même chose divergent toujours) la vente de la REVENTE AU
@@ -353,14 +358,18 @@ def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None, achat
     ③ ENTRÉE — `juge` : le module JUGE_DES_STRATEGIES de l'appelant (il porte `jouer_une_entree` ; passé en paramètre
       comme pour `mecanique_du_tirage`) · `cours` : {clé : séances} · `mod_pos` : le module des positions ·
       `lecture` : la lecture du lecteur unique, ou None · `recu` : le reçu du jeu, ou None · `achat` : l'achat à prix fixé
-      de la version, ou None (A-1666) : les achats rejoués sont les vrais, donc au même prix.
-    ④ CONDITIONS D'ENTRÉE — `v` est une clé de `cours` à l'appel de `revendre`.
+      de la version, ou None (A-1666) : les achats rejoués sont les vrais, donc au même prix · `memoire` : None (aucune,
+      le juge) ou un dictionnaire que l'appelant garde d'une version à l'autre (la moulinette, 30-12-2026).
+    ④ CONDITIONS D'ENTRÉE — `v` est une clé de `cours` à l'appel de `revendre`. Une `memoire` servie avec d'autres `cours`,
+      `lecture`, `recu`, modules ou tables (frais, taxe, dividendes) lève ValueError.
     ⑤ SORTIE — UNE valeur : la fonction `revendre(v, j, d)` → l'opération au GAIN JUGÉ
       (`MODULE_JUGEMENT.operation_au_gain_juge`, glissement payé), ou None.
       [rend: 1]
     ⑥ TRAITEMENT — `juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None,
       recu)` : un objectif infini (qu'aucun prix n'atteint), aucun stop, l'échéance de d séances, le barème des
-      verdicts (None) ; puis `operation_au_gain_juge`.
+      verdicts (None) ; puis `operation_au_gain_juge`. AVEC `memoire` : le GAIN de (v, j, d) est retenu, à la case du prix
+      d'achat fixé et du barème (rien d'autre de la version n'entre dans ce calcul), et la
+      fonction rendue rend {« net » : ce gain}, la seule case que lit `MODULE_JUGEMENT._etalon_revente` ; garder l'opération entière prendrait bien plus de mémoire vive.
     ⑦ UNITÉ — Euros pour 100 000 € par opération ; séances pour d.
     ⑧ POURQUOI — Le texte de la lambda de la porte, déplacé tel quel : la MÊME mécanique que la stratégie, au MÊME gain
       jugé (réunion 2, lot A × lot V, A-1068 (c)). `COMMUN` est importé PAR SON NOM, comme le fait MODULE_POSITIONS
@@ -397,7 +406,44 @@ def mecanique_de_la_revente(juge, cours, mod_pos, lecture=None, recu=None, achat
             juge.jouer_une_entree(v, cours[v], j, float("inf"), COMMUN.STOP_AUCUN, d, mod_pos, lecture, None, recu,
                                   **({} if achat is None else {"achat": achat})))
 
-    return revendre
+    if memoire is None:
+        return revendre
+    # tout ce que lit une revente : les objets eux-mêmes sont gardés, un numéro d'objet libéré peut resservir à un autre
+    contexte = (juge, cours, mod_pos, lecture, recu) + mod_pos.tables_du_gain()
+    vu = memoire.setdefault(MEMOIRE_DU_CONTEXTE, contexte)
+    if any(a is not b for a, b in zip(vu, contexte)):
+        raise ValueError("mecanique_de_la_revente : la mémoire a servi à d'autres cours, une autre lecture, un autre reçu, un "
+                         "autre module ou d'autres tables (frais, taxe, dividendes) : elle ne vaut que pour un jeu de données")
+    gains = memoire.setdefault((achat, mod_pos.BAREME_DES_VERDICTS), {})
+
+    def revendre_une_fois(v, j, d):
+        """Rend le gain de `revendre(v, j, d)`, calculé une seule fois.
+
+        ① RÔLE — Resservir à une version la revente déjà chiffrée pour une autre.
+        ② CONTEXTE D'APPEL — `MODULE_JUGEMENT._etalon_revente`, à la place de `revendre`, quand la moulinette donne `memoire`.
+        ③ ENTRÉE — Celle de `revendre`.
+        ④ CONDITIONS D'ENTRÉE — Celles de `revendre`.
+        ⑤ SORTIE — UNE valeur : {« net » : gain jugé}, ou None.
+          [rend: 1]
+        ⑥ TRAITEMENT — Chercher le gain ; sinon appeler `revendre` et le ranger. Au-delà de REVENTES_RETENUES_AU_PLUS, vider.
+        ⑦ UNITÉ — Euros.
+        ⑧ POURQUOI — ⑥ de `mecanique_de_la_revente`.
+        ⑨ CE QUI CLOCHE — Un cours modifié SUR PLACE n'est pas vu : l'ancien gain sort. La moulinette n'en modifie aucun
+          pendant un passage. La borne vaut pour chaque prix d'achat fixé, pas pour leur somme.
+        ⑩ EFFET — Remplit la mémoire.
+        ⑪ TERMINAISON — Celle de `revendre` ; un refus n'est pas retenu.
+          [sort: non]
+        """
+        question = (v, j, d)
+        if question not in gains:
+            o = revendre(v, j, d)
+            if len(gains) >= REVENTES_RETENUES_AU_PLUS:
+                gains.clear()
+            gains[question] = None if o is None else o["net"]
+        net = gains[question]
+        return None if net is None else {"net": net}
+
+    return revendre_une_fois
 
 
 def types_sans_operation(rendu):

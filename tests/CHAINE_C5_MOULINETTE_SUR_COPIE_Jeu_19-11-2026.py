@@ -46,15 +46,13 @@ programmes/JOUER_LES_VERSIONS.py), dans l'ordre, sans en sauter : ⓪ PREPARER_L
 ⑪ TERMINAISON — Chaque programme lancé est borné (580 s la moulinette et le juge, 300 s les autres). [sort: oui — code]
 """
 
-# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
-# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
-# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
-# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
-# l'épreuve s'arrête au chargement (R-734).
-import os as _os_garde, re as _re_garde  # noqa: E402
-_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
-    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
-    encoding="utf-8").read(), _re_garde.M).group(1)] = "chaîne C5 sur copie jetable : épreuve, jamais une vraie moulinette (lot P, réunion 2)"
+# LA GARDE DE « JOUER » (lot P ; A-1696, 30-12-2026) : hors de GitHub, l'enchaîneur n'admet « jouer » que sur un accord écrit au BACKLOG
+# officiel pour CETTE stratégie et CET essai. L'épreuve en fabrique un, factice, pour ses fiches factices ; il vaut pour ce processus et
+# ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de l'environnement de l'enchaîneur).
+import os as _os_garde, re as _re_garde, sys as _sys_garde  # noqa: E401,E402
+_sys_garde.path.insert(0, _os_garde.path.join(_os_garde.path.dirname(_os_garde.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as _outil_garde  # noqa: E402
+_outil_garde.accord_hors_github([("C5E10-OBS-V1", "E01")])
 import csv
 import hashlib
 import importlib.util
@@ -134,6 +132,7 @@ def etape_copie(racine, travail):
     # témoin de résultats, périmé (dividendes A-1235, identifiants décalés), mis à part dans la copie en le disant
     OUTIL.tableau_avec_les_soeurs(os.path.join(copie, VARIABLES), copie, parametres=("horizon",))
     OUTIL.temoin_perime_a_part(copie, SID, ESSAI)
+    OUTIL.monde_d_epreuve(copie)   # la liste commune y est plus courte (A-1696)
     print("EMPREINTE AVANT : %s" % av)
     print("COPIE : %s · .git : %s" % (copie, os.path.lexists(os.path.join(copie, ".git"))))
     return 0

@@ -32,7 +32,7 @@
 ⑨ CE QUI CLOCHE — Le seul sabotage d'ici vise le programme de la boucle ; les gardes du garde-fou sont sabotées par
   tests/SABOTER_LES_CORRECTIONS_DU_GARDE_FOU_Mar_22-09-2026.py.
 ⑩ EFFET — Crée puis retire une copie de travail dans la racine, et un dossier jetable.
-⑪ TERMINAISON — Rend la main ; chaque garde-fou est borné à 600 secondes ; sort par sys.exit.
+⑪ TERMINAISON — Rend la main ; chaque garde-fou est borné à DELAI_DU_GARDE_FOU secondes ; sort par sys.exit.
   [sort: oui]
 """
 import importlib.util
@@ -45,6 +45,10 @@ import tempfile
 _args = [a for a in sys.argv[1:] if not a.startswith("--")]
 RACINE = os.path.abspath(_args[0]) if _args else os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MODULE = os.path.join(RACINE, "programmes", "BOUCLE_DE_CHECK.py")
+# LE DÉLAI D'UN GARDE-FOU, en secondes. 600 jusqu'au 30-12-2026 : sous la mesure de couverture de la nuit, les nuits lentes
+# (9 des 12 dernières au journal des circuits) coupaient le premier garde-fou à 600 s et l'épreuve s'arrêtait sans verdict. Deux fois
+# 600. Un délai plus long n'admet rien : le code et le reçu attendus sont les mêmes.
+DELAI_DU_GARDE_FOU = 1200
 TEMOIN_REEL = "a714f09"         # relecture de Cowork du 16-10-2026, 18h05, sur travail-filet
 SABOTAGES = {
     "S1_recu_du_role_ignore": [("        if not any(x.startswith(RECU_DU_ROLE) for x in lignes):\n", "        if False:\n")],
@@ -73,7 +77,7 @@ def tour(module):
     ⑤ SORTIE — UNE valeur : la liste des noms des cas faux ; « … MONTAGE IMPOSSIBLE … » si la copie n'a pas pu être
     faite. [rend: 1] ⑥ TRAITEMENT — Voir la fiche en tête, ⑥. ⑦ UNITÉ — — ⑧ POURQUOI — Voir la fiche en tête.
     ⑨ CE QUI CLOCHE — — ⑩ EFFET — Une copie de travail dans la racine, retirée. ⑪ TERMINAISON — Rend la main ; chaque
-    garde-fou est borné à 600 secondes. [sort: non]
+    garde-fou est borné à DELAI_DU_GARDE_FOU secondes. [sort: non]
     """
     B = charger(module)
     faux = []
@@ -99,7 +103,7 @@ def tour(module):
         if os.path.isfile(os.path.join(RACINE, "emp.py")):
             shutil.copy(os.path.join(RACINE, "emp.py"), os.path.join(copie, "emp.py"))
         r = subprocess.run([sys.executable, B.GARDE_FOU, B.NOTE_DE_COWORK, "--verifier", "--attendu=relecture"],
-                           cwd=copie, capture_output=True, text=True, timeout=600)
+                           cwd=copie, capture_output=True, text=True, timeout=DELAI_DU_GARDE_FOU)
         if (r.returncode != 1 or "RELECTEUR" not in r.stdout
                 or not any(x.strip().startswith(B.RECU_DU_ROLE) for x in r.stdout.split("\n"))):
             faux.append(f"B19bis (code {r.returncode})")
@@ -108,7 +112,7 @@ def tour(module):
         open(os.path.join(copie, B.NOTE_DE_COWORK), "w", encoding="utf-8").write(
             "DÉCIDÉ · Rôle : porter la relecture de celui qui n'a pas produit.\n\nsans les passes\n")
         r = subprocess.run([sys.executable, B.GARDE_FOU, B.NOTE_DE_COWORK, "--verifier", "--attendu=relecture"],
-                           cwd=copie, capture_output=True, text=True, timeout=600)
+                           cwd=copie, capture_output=True, text=True, timeout=DELAI_DU_GARDE_FOU)
         if r.returncode != 1 or not any(x.strip().startswith(B.RECU_DU_ROLE) for x in r.stdout.split("\n")):
             faux.append(f"B19ter (code {r.returncode})")
     finally:
