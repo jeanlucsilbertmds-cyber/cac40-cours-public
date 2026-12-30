@@ -87,18 +87,17 @@ USAGE
 ⑪ TERMINAISON — Chaque lancement est borné à 120 s. [sort: oui — code]
 """
 
-# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
-# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
-# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
-# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
-# l'épreuve s'arrête au chargement (R-734).
-import os as _os_garde, re as _re_garde  # noqa: E402
-_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
-    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
-    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve du lanceur : copie jetable, fiche d'épreuve (lot P, réunion 2)"
+# LA GARDE DE « JOUER » (lot P ; A-1696, 30-12-2026) : hors de GitHub, l'enchaîneur n'admet « jouer » que sur un accord écrit au BACKLOG
+# officiel pour CETTE stratégie et CET essai. L'épreuve en fabrique un, factice, pour ses fiches factices ; il vaut pour ce processus et
+# ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de l'environnement de l'enchaîneur).
+import os as _os_garde, re as _re_garde, sys as _sys_garde  # noqa: E401,E402
+_sys_garde.path.insert(0, _os_garde.path.join(_os_garde.path.dirname(_os_garde.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as _outil_garde  # noqa: E402
+_outil_garde.accord_hors_github([("FAUX-LANCEUR-V1", "E01"), ("C5E10-QA-V1", "E01"), ("FAUX-SUIVANTE", "E01"), ("FAUX-NON-VALIDEE", "E01")])
 import hashlib
 import json
 import os
+import csv
 import shutil
 import subprocess
 import sys
@@ -354,7 +353,14 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
     with open(os.path.join(dossier, "donnees", "combinatoires",
                            "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI)), "w", encoding="utf-8") as fh:
         fh.write("strategie,essai,parametre,valeur_fiche,valeurs_a_essayer,unite,jouable,raison,valide_par,prepare_le\n")
-        for p, v in (("tp", "3;4;5"), ("sl", "2"), ("horizon", "10"), ("univers", "CAC40")):
+        # TOUTE LA LISTE COMMUNE, lue dans le vrai VOISINAGE.csv (A-1696) : l'enchaîneur refuse un tableau raccourci ; la doublure
+        # de DECLINER en fait sept versions quoi qu'il porte
+        commune = os.path.join(SOURCE_DES_PROGRAMMES, "..", "donnees", "combinatoires", "VOISINAGE.csv")
+        shutil.copyfile(commune, os.path.join(dossier, "donnees", "combinatoires", "VOISINAGE.csv"))
+        with open(commune, encoding="utf-8-sig", newline="") as fc:
+            listes = {l["parametre"]: l["liste"] for l in csv.DictReader(fc)}
+        for p, v in (("tp", listes["tp"] or "2;3;4;5;6;7;8"), ("sl", listes["sl"]), ("horizon", listes["horizon"]),
+                     ("quand_jouer", listes["quand_jouer"]), ("univers", "CAC40")):
             fh.write("%s,%s,%s,x,%s,u,OUI,factice,%s,2026-11-25 12h00 Paris\n" % (SID, ESSAI, p, v, mention))
     with open(os.path.join(dossier, "donnees", "cours_factices_2024.csv"), "w", encoding="utf-8") as fh:
         fh.write("date,cloture\n")
@@ -601,7 +607,7 @@ def les_cas(prog, travail):
     ok = code == 0 and FIN in out and e.get("statut") == "TERMINÉ" and e.get("message", "").startswith(FIN) \
         and j == attendu | juges and sha(os.path.join(a, *REGISTRE_DES_STRATEGIES.split("/"))) != reg \
         and len(e.get("etapes", [])) == N + 6 \
-        and e.get("ou_jouer", {}).get("ou") == "local" and "exception" in e.get("ou_jouer", {}).get("raison", "")
+        and e.get("ou_jouer", {}).get("ou") == "local" and "accord hors GitHub" in e.get("ou_jouer", {}).get("raison", "")
     r.append(("C1 passage complet ⓪→④, deux versions jugées", ok, "code %d, %d étapes, témoins %d" %
               (code, len(e.get("etapes", [])), len(j))))
     # C2 — reprise d'une chaîne finie : rien n'est relancé, même arrêt.
@@ -943,7 +949,7 @@ elif mode == "ou":
         os.environ[L.E.VARIABLE_DE_GITHUB] = L.E.VALEUR_SUR_GITHUB
     else:
         os.environ.pop(L.E.VARIABLE_DE_GITHUB, None)
-    r["rendu"] = list(L.ou_jouer(a["copie"], a.get("clone")))
+    r["rendu"] = list(L.ou_jouer(a["copie"], a.get("clone"), "FAUX-LANCEUR-V1", "E01"))
 else:
     try:
         r["code"] = L.main(["lanceur", a["copie"], a["sid"], a["essai"]] + a.get("options", []))

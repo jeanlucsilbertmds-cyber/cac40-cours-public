@@ -440,7 +440,7 @@ def _():
 @cas("F15 le carnet : deux lancements qui ne diffèrent que par le signal, deux empreintes ; la même grille, une seule")
 def _():
     import TENIR_LE_CARNET_DES_RESULTATS as TC
-    e = lambda **z: TC.empreinte_des_reglages_du_lancement("a" * 16, versions_de(**z)[1])
+    e = lambda **z: TC.empreinte_de_tout_le_lancement("a" * 16, versions_de(**z)[1])
     x = [e(signal_seuil="5;10"), e(signal_seuil="5;2"), e(signal_seuil="5;10"), e(signal_tendance="200;10")]
     return len(set(x)) == 3 and x[0] == x[2], x
 

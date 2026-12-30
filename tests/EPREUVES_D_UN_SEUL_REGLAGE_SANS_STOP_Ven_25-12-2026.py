@@ -189,6 +189,7 @@ def passage(racine, gagnant, sabotage=None):
         fabriquer(racine, copie, COMPO, cours, gagnant, sabotage)
         ch = os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI))
         L = charger("lanceur_" + os.path.basename(d), os.path.join(ICI, "EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py"))
+        L._outil_garde.accord_hors_github([(SID, ESSAI)])   # l'accord hors de GitHub, factice, pour CETTE fiche factice (A-1696)
         clone = L.carnet_d_epreuve(os.path.join(d, "banc"))
         L.poser_la_fiche_de_l_idee(copie, SID)      # stratégie inventée : le lanceur exige sa fiche (26-12-2026)
         shutil.copyfile(os.path.join(copie, *COMPO.REGISTRE.split("/")), os.path.join(clone, *COMPO.REGISTRE.split("/")))

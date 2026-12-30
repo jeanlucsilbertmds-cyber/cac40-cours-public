@@ -40,6 +40,7 @@ K = CONTRATS_DES_FICHIERS.CODE_DU_CALIBRAGE_DE_K   # l'épreuve du calibrage de 
 BILAN = {"OK": 0, "ÉCHEC": 0}
 PUBLIC = "faux/public"
 LIGNE_DE_DONNEES = "ACCOR,2026-12-18,41.12,41.80,40.95,41.60,812345,ABC"
+C8_APPEL = '        refus = F.refus_avant_publication(racine, chemins, source=tmp, main=d["main"], pointe=d["pointe"])\n'   # saboté
 
 
 def charger(remplacements=()):
@@ -1063,7 +1064,22 @@ def main():
     epreuve("C8", avec(lambda t: monde(t)),
             avec(lambda t: monde(t, fichier_change="tests/TEMOIN_A.py",
                                  contenu_change=f'LIGNE = """\n{LIGNE_DE_DONNEES}\n"""\n')),
-            [("        refus = F.refus_avant_publication(racine, chemins, source=tmp)\n", "        refus = []\n")])
+            [(C8_APPEL, "        refus = []\n")])
+    # C8-morceau (A-1690, 30-12-2026) — rouge : quatre cellules de cette ligne au milieu d'une phrase ; vert : trois ; sabotage : main
+    # n'est plus transmis, les morceaux ne sont plus jugés
+    bout = LIGNE_DE_DONNEES.split(",")
+    epreuve("C8-morceau", avec(lambda t: monde(t, fichier_change="tests/TEMOIN_A.py",
+                                               contenu_change="# la barre « " + ",".join(bout[2:5]) + " » de l'essai\n")),
+            avec(lambda t: monde(t, fichier_change="tests/TEMOIN_A.py",
+                                 contenu_change="# la barre « " + ",".join(bout[2:6]) + " » de l'essai\n")),
+            [(C8_APPEL, C8_APPEL.replace(', main=d["main"]', ""))])
+    # C8-pointe (A-1686, 30-12-2026) — la branche ajoute une donnée que main et le disque n'ont pas, et la publie : rouge ; vert : elle ne
+    # publie qu'une ligne inventée ; sabotage : la pointe n'est plus transmise
+    neuve, inventee = "ACCOR,2026-12-19,42.17,42.93,41.88,42.51,823456,ABC", "INVENTEE,2026-01-01,10.01,10.02,10.03,10.04,100001,XYZ"
+    donnees = "valeur,date,o,h,b,c,v,source\n" + LIGNE_DE_DONNEES + "\n" + neuve + "\n"
+    epreuve("C8-pointe", avec(lambda t: monde(t, apres={"donnees/cours.csv": donnees, "tests/TEMOIN_A.py": f"# {inventee}\n"})),
+            avec(lambda t: monde(t, apres={"donnees/cours.csv": donnees, "tests/TEMOIN_A.py": f"# {neuve}\n"})),
+            [(C8_APPEL, C8_APPEL.replace(', pointe=d["pointe"]', ""))])
     # C9 — rouge : aucun rapport ne cite le commit de code (Cowork RC-1, RD-1, 18-12-2026)
     epreuve("C9", avec(lambda t: monde(t)),
             avec(lambda t: monde(t, rapports={"RAPPORT_SUPERVISEUR_X.md": "superviseur sans sha\n"})),
