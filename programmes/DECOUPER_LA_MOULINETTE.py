@@ -481,7 +481,9 @@ def bloc_de_tranche(ch, sid, essai, k, n, series_exigees):
       journal (sinon Impossible) ; le fichier des séries à côté (`C.chemin_des_series_a_cote`) : présent → lu en
       octets, champs « series_gz_b64 » (`emballer_les_series`) et « series_sha256 » (sha256 des octets) ; absent et
       exigé → Impossible ; absent et non exigé → aucun champ de séries. JSON {strategie, essai, k, n, temoins:
-      {étape: sha256} pour TEMOINS_COMPARES et la tranche, tranche: le texte, sha256, [series_gz_b64, series_sha256]}.
+      {étape: sha256} pour TEMOINS_COMPARES et la tranche, tranche: le texte, sha256, [series_gz_b64, series_sha256],
+      [partie_jouee]}. « partie_jouee » (CONTRATS.CHAMP_DE_LA_PARTIE_JOUEE, 31-12-2026) : les bornes de la partie de réglage
+      lues dans la sortie de JOUER (`E.partie_dite`), que l'étape ④ du centre passe au juge ; absentes, le champ manque.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — le circuit ne rapporte que la sortie (en-tête ⑨ ①) ; JSON pour que le texte (virgules,
       guillemets, sauts de ligne) passe sans échappement à la main. Les séries : sans elles l'assemblage du centre
@@ -505,6 +507,9 @@ def bloc_de_tranche(ch, sid, essai, k, n, series_exigees):
     temoins[cle] = t[cle][1]
     corps = {"strategie": sid, "essai": essai, "k": k, "n": n, "temoins": temoins, "tranche": texte,
              "sha256": empreinte(texte)}
+    partie = E.partie_dite(ch, k)
+    if partie is not None:
+        corps[C.CHAMP_DE_LA_PARTIE_JOUEE] = partie
     f_series = C.chemin_des_series_a_cote(f_tranche)
     if os.path.isfile(f_series):
         with open(f_series, "rb") as fh:
@@ -866,6 +871,7 @@ def lire_les_blocs(chemins):
       entiers, 0 ≤ k < n ; empreinte du texte = sha256 = témoin de la tranche. Un début sans fin → refus. Séries
       (lot SERIESTR) : « series_gz_b64 » et « series_sha256 » vont ensemble (l'un sans l'autre → refus), sont des
       textes, se décompressent (`deballer_les_series`) et leurs octets portent « series_sha256 » (sinon refus).
+      « partie_jouee », si elle est là : bien formée (`E.partie_bien_formee`), sinon refus.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — une sortie coupée au délai (code 124) peut porter un bloc tronqué ; des séries abîmées en route
       fausseraient k (A-1082) sans que l'assemblage, qui ne contrôle que leur forme, le voie.
@@ -904,6 +910,11 @@ def lire_les_blocs(chemins):
                     if hashlib.sha256(octets).hexdigest() != b["series_sha256"]:
                         raise ValueError("%s : les séries de la tranche %d ne portent pas leur empreinte" % (chemin, b["k"]))
                     b["series"] = octets
+                if C.CHAMP_DE_LA_PARTIE_JOUEE in b:
+                    try:
+                        E.partie_bien_formee(b[C.CHAMP_DE_LA_PARTIE_JOUEE])
+                    except ValueError as e:
+                        raise ValueError("%s : tranche %d : %s" % (chemin, b["k"], e))
                 b["source"] = chemin
                 blocs.append(b)
                 i += 3
@@ -930,7 +941,8 @@ def rassembler(racine, sid, essai, n, chemins):
       d'un même k : refus s'ils diffèrent (tranche OU séries), un seul gardé s'ils sont identiques ; ⑤ un k déjà
       témoigné ici : ignoré s'il a la même empreinte (une reprise qui renvoie tout), refus sinon ; ⑥ (lot SERIESTR)
       les séries : un fichier de séries déjà présent à côté de la tranche locale doit avoir les octets du bloc, sinon
-      refus. Puis, pour chaque k, dans l'ordre : les séries du bloc écrites à côté de la tranche si elles n'y sont
+      refus ; ⑦ (31-12-2026) une seule partie de réglage jouée parmi les blocs qui la portent et les tranches déjà là, sinon
+      refus. Puis, pour chaque k, dans l'ordre : cette partie, écrite dans e2/partie_jouee_<k>.txt pour l'étape ④ ; les séries du bloc écrites à côté de la tranche si elles n'y sont
       pas (fichier créé, jamais écrasé — y compris pour un k déjà reçu sans elles : la REPRISE complète ce qu'un
       centre d'avant ce lot a reçu sans séries) ; pour un k neuf, e2/tranche_k.csv créé (jamais écrasé) aux octets
       du bloc, puis `V.temoigner(ch, "2-tranche-k", …)`. Enfin les tranches reçues qui n'ont pas de séries sont
@@ -946,7 +958,7 @@ def rassembler(racine, sid, essai, n, chemins):
       V.temoigner), pas par l'enchaîneur : l'enchaîneur ne sait pas recevoir une tranche jouée ailleurs. Une tranche
       sans séries ne change pas le code rendu (la chaîne d'essai n'en a jamais) : elle est nommée, et l'assemblage la
       refuse.
-    ⑩ EFFET — écrit e2/tranche_<k>.csv, e2/tranche_<k>_SERIES_QUOTIDIENNES.csv et le journal.
+    ⑩ EFFET — écrit e2/tranche_<k>.csv, e2/tranche_<k>_SERIES_QUOTIDIENNES.csv, e2/partie_jouee_<k>.txt et le journal.
     ⑪ TERMINAISON — rend la main ; lève V.Impossible ou ValueError
       (convertis en 2 par `main`).
     [sort: non]
@@ -1009,12 +1021,25 @@ def rassembler(racine, sid, essai, n, chemins):
                 if hashlib.sha256(fh.read()).hexdigest() != b["series_sha256"]:
                     refus.append("%s : les séries de la tranche %d sont déjà au centre avec d'autres octets (%s)"
                                  % (ou, b["k"], f_s))
+    # LA PARTIE DE RÉGLAGE JOUÉE (31-12-2026) : la même pour tous les blocs reçus et pour les tranches déjà là
+    parties = {b[C.CHAMP_DE_LA_PARTIE_JOUEE] for b in blocs if C.CHAMP_DE_LA_PARTIE_JOUEE in b}
+    try:
+        parties |= {E.partie_dite(ch, k) for k in range(n) if TEMOIN_DE_TRANCHE % k in local} - {None}
+    except ValueError as e:
+        refus.append(str(e))
+    if len(parties) > 1:
+        refus.append("les tranches n'ont pas joué la même partie de réglage : %s" % " ; ".join(sorted(parties)))
     if refus:
         print("REFUS — rien n'est écrit :\n  %s" % "\n  ".join(refus))
         return 1, []
     os.makedirs(os.path.join(ch, "e2"), exist_ok=True)
     for k in sorted(recus):
         b, cle = recus[k], TEMOIN_DE_TRANCHE % k
+        if C.CHAMP_DE_LA_PARTIE_JOUEE in b and E.partie_dite(ch, k) is None:   # AVANT le témoin de la tranche, comme les séries
+            f_p = os.path.join(ch, "e2", C.FICHIER_DE_LA_PARTIE_RECUE % k)
+            with open(f_p + ".en_cours", "w", encoding="utf-8") as fh:   # à côté, puis renommé : une coupure se reprend
+                fh.write("%s%s\n" % (C.LIGNE_DE_LA_PARTIE_JOUEE, b[C.CHAMP_DE_LA_PARTIE_JOUEE]))
+            os.replace(f_p + ".en_cours", f_p)
         f_s = series_de(k)
         ajout = ""
         if b["series"] is not None and not os.path.isfile(f_s):

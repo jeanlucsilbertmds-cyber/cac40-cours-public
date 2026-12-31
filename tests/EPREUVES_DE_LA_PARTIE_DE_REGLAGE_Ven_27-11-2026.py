@@ -18,7 +18,7 @@ regard unique), la fiche réelle d'IND-001-RETEST pour la garde, sur des DATES f
 stratégie jouée sur 2000-2023 : préambule du plan R505, §4).
 
 ① RÔLE — Jouer les cas A (JOUER_LES_VERSIONS, en processus, `jouer` du juge espionné), B (le juge seul sous l'option
-  de la partie de réglage, `jouer` et `juger` espionnés), C (la garde et le jeton de réglage), puis chaque SABOTAGE
+  de la partie de réglage, `jouer` et `juger` espionnés), A10 et A11 (les bornes dites sans jouer, 31-12-2026), C (la garde et le jeton de réglage), puis chaque SABOTAGE
   sur une racine de liens où un seul programme est faussé : chacun doit faire tomber au moins un cas.
 ② CONTEXTE D'APPEL — À la main ; et sur GitHub (épreuve longue, voir la note du lot L1-CORR).
 ③ ENTRÉE — La copie (sans .git) ; `--sans-sabotages` ; `--interne <racine> <travail>` est l'appel de soi-même.
@@ -97,6 +97,12 @@ SABOTAGES = [
      "    if derniere is None:\n        return arreter(\"aucune séance des 70",
      "    derniere = sorted(seances_fiche)[int(0.45 * len(seances_fiche))]\n"
      "    if derniere is None:\n        return arreter(\"aucune séance des 70"),
+    # 31-12-2026 (superviseur AB, défaut 1) : l'arrêt de « --dire-la-partie-de-reglage » retiré, puis son refus
+    ("S14", "bornes dites, puis tout est joué", JOUER,
+     "        print(\"BORNES DITES, RIEN N'EST JOUÉ (%s)\" % OPTION_DIRE_LA_PARTIE)\n        return 0\n",
+     "        print(\"BORNES DITES, RIEN N'EST JOUÉ (%s)\" % OPTION_DIRE_LA_PARTIE)\n"),
+    ("S15", "bornes seules acceptées avec une tranche", JOUER,
+     "    if dire_la_partie and (n_tranches is not None or OPTION_ESSAI in sys.argv[1:]):", "    if False:"),
 ]
 
 
@@ -236,6 +242,38 @@ def cas_a_et_b(racine, travail):
     ecarts_9 = A_PART.ecarts_de_la_partie_jouee(dites[0] if len(dites) == 1 and len(dites[0]) == 2 else None, seances,
                                                 bornes, h_max)
     r.append(("A9 la partie de réglage ANNONCÉE à l'étape ④ est l'attendue, compté à part", not ecarts_9, ecarts_9 or dites))
+    # A10, A11 — LE VRAI « --dire-la-partie-de-reglage » (31-12-2026, étape ④ après un calcul sur GitHub) : la même ligne que le
+    # jeu, puis l'arrêt AVANT le calibrage. Sans cet arrêt, l'étape « juger » calculerait toutes les versions sur place.
+    def dire(nom, *options):
+        """Lance JOUER sous l'option ; rend (code, sortie, a joué ou calibré, a écrit). [rend: 4]
+
+        ①–⑪ : ① les bornes seules, par le vrai JOUER · ② A10, A11 · ③ `nom` : le fichier de résultats · `options` en plus · ④ — ·
+        ⑤ QUATRE valeurs · ⑥ `main` en processus, `jouer` du juge et le calibrage espionnés · ⑦ — · ⑧ « rien n'est joué » se
+        mesure, il ne se lit pas · ⑨ le calibrage espionné rend « OK » sans tourner : un arrêt retiré joue alors, et se voit ·
+        ⑩ écrit sous `travail` si l'arrêt manque · ⑪ rend la main. [sort: non]
+        """
+        f, t, c, appels, vrai_cal = os.path.join(travail, nom), io.StringIO(), None, [], JV.calibrer_par_le_juge
+        J.jouer = lambda *a, **k: appels.append("jouer") or vrai_jouer(*a, **k)
+        JV.calibrer_par_le_juge = lambda *a, **k: appels.append("calibrage") or (True, None)
+        sys.argv = [JOUER, racine, comb, f, C.OPTION_DIRE_LA_PARTIE] + list(options)
+        try:
+            with contextlib.redirect_stdout(t):
+                c = JV.main()
+        except Exception as e:
+            t.write("\nEXCEPTION %s: %s" % (type(e).__name__, e))
+        finally:
+            J.jouer, JV.calibrer_par_le_juge, sys.argv = vrai_jouer, vrai_cal, argv
+        return c, t.getvalue(), appels, [x for x in os.listdir(travail) if x.startswith(nom[:-4])]
+    c10, s10, appels, ecrits = dire("BORNES.csv")
+    dites_10 = [l[len(C.LIGNE_DE_LA_PARTIE_JOUEE):].split(",") for l in s10.splitlines()
+                if l.startswith(C.LIGNE_DE_LA_PARTIE_JOUEE)]
+    r.append(("A10 bornes seules : code 0, la ligne même du jeu, ni calibrage, ni jeu, ni fichier",
+              c10 == 0 and len(dites_10) == 1 and dites_10 == dites and not appels and not ecrits and "CALIBRAGE" not in s10,
+              (c10, dites_10, appels[:3], ecrits, s10[-200:])))
+    refus_11 = [dire("REFUS_%d.csv" % i, o) for i, o in enumerate((JV.OPTION_TRANCHE + "0/3", JV.OPTION_ESSAI))]
+    r.append(("A11 bornes seules avec --tranche= ou un essai déclaré : refusé, rien de dit ni de joué",
+              all(c == 1 and "ne joue rien" in s and C.LIGNE_DE_LA_PARTIE_JOUEE not in s and not a and not e
+                  for c, s, a, e in refus_11), [(c, s[-120:]) for c, s, _a, _e in refus_11]))
     rows = lire(out)[1] if os.path.exists(out) else []
     aucune = [l for l in rows if l["horizon"] == "aucune"]
     r.append(("A3 la version « aucune » est jouée (A-1106) : sa ligne porte ses chiffres, embargo 21, fin ≤ limite",

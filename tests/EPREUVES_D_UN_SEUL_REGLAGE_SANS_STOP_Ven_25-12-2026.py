@@ -26,8 +26,8 @@ USAGE
 ⑦ UNITÉ — euros ; pourcents ; tout est inventé.
 ⑧ POURQUOI — Promis à Jean-Luc le 25-12-2026. Le premier passage de cette épreuve a trouvé trois arrêts que rien n'annonçait :
   le calibrage refusé faute de stop, p70 jamais mesurée à une version, une seule tranche refusée par la machine.
-⑨ CE QUI CLOCHE — ⓪ Constaté le 25-12-2026, non éprouvé ici : après un jeu sur GitHub, la sortie de JOUER ne revient pas et
-  l'étape ④ s'arrête (« partie de réglage introuvable ») ; jouée ici, elle passe. ① Les empreintes du fichier de cours et du manque figé sont recalées DANS LA COPIE, sinon les gardes du
+⑨ CE QUI CLOCHE — ⓪ Constaté le 25-12-2026, non éprouvé ici : après un jeu sur GitHub, la sortie de JOUER ne revenait pas et
+  l'étape ④ s'arrêtait ; réparé le 31-12-2026, éprouvé par tests/EPREUVES_DE_DECOUPER_LA_MOULINETTE_Ven_27-11-2026.py (D19 à D25). ① Les empreintes du fichier de cours et du manque figé sont recalées DANS LA COPIE, sinon les gardes du
   circuit refusent, à raison, un fichier changé. ② L'étape ④ S'ARRÊTE pour une version sans stop dès qu'un cours manque
   pendant une position (A-1388) : l'épreuve le constate, elle ne le répare pas. ③ L'examen final n'est pas joué.
 ⑩ EFFET — Dossiers temporaires, effacés.
@@ -189,6 +189,7 @@ def passage(racine, gagnant, sabotage=None):
         fabriquer(racine, copie, COMPO, cours, gagnant, sabotage)
         ch = os.path.join(copie, "CHAINE_%s_%s" % (SID, ESSAI))
         L = charger("lanceur_" + os.path.basename(d), os.path.join(ICI, "EPREUVES_LANCER_UNE_STRATEGIE_Mer_25-11-2026.py"))
+        L._outil_garde.accord_hors_github([(SID, ESSAI)])   # l'accord hors de GitHub, factice, pour CETTE fiche factice (A-1696)
         clone = L.carnet_d_epreuve(os.path.join(d, "banc"))
         L.poser_la_fiche_de_l_idee(copie, SID)      # stratégie inventée : le lanceur exige sa fiche (26-12-2026)
         shutil.copyfile(os.path.join(copie, *COMPO.REGISTRE.split("/")), os.path.join(clone, *COMPO.REGISTRE.split("/")))

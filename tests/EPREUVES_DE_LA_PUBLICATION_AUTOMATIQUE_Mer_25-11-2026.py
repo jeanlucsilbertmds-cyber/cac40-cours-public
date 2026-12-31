@@ -1445,7 +1445,10 @@ def scenarios(code_dir, modele_dir, p, tmp, premier_rouge=False):
         """
         piege = os.path.join(tmp, f"piege_{n[0]}")
         ecrire(os.path.join(piege, "json.py"), "import sys\nsys.exit(7)\n")
-        r = run(branches=[("travail-pub", "À ÉPROUVER")], cwd=piege)
+        # (30-12-2026) SANS LA MESURE DE COUVERTURE pour ce seul lancement : la nuit, elle charge le vrai json au démarrage
+        # de chaque Python, avant que le piège puisse être pris ; retirer « -I » ne changeait alors rien (sabotage Z5).
+        r = run(branches=[("travail-pub", "À ÉPROUVER")], cwd=piege,
+                env={"COVERAGE_PROCESS_START": "", "COVERAGE_PROCESS_CONFIG": ""})
         d = demandes_poussees(r)
         v = r["code"] == 0 and len(d) == 1 and ecran_propre(r)
         return v, f"code {r['code']}, demandes {len(d)}"

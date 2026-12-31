@@ -199,7 +199,8 @@ MAILLONS = ("entree", "moulinette", "juge", "soir")
 # L'EXCEPTION DITE (A-835) : hors de GitHub, l'étape « jouer » de l'enchaîneur exige une raison écrite. Le NOM de la
 # variable est lu dans l'enchaîneur (`VARIABLE_D_EXCEPTION`), jamais recopié (R-708). Ce n'est pas une variable de
 # dépôt fabriqué : c'est la règle des calculs locaux, la même pour toute stratégie.
-RAISON_HORS_GITHUB = "test d'arrivée A-1372 : fiche factice neuve, copie jetable de main"
+# Depuis A-1696 (30-12-2026), c'est un accord au BACKLOG officiel ; l'épreuve en fabrique un, factice, pour ses fiches factices.
+ACCORD_HORS_GITHUB = []
 
 TEXTE_DU_MODULE = '''"""MODULE_SIGNAL_FACTICE_DU_TEST_D_ARRIVEE.py — écrit par le test d'arrivée (A-1372), dans une copie jetable seulement.
 EN ESSAI · module de signal · Rôle : un signal factice neuf, « acheter le lendemain d'une baisse de la veille ».
@@ -462,7 +463,9 @@ def environnement(racine):
     exc = lire(ENCH, "VARIABLE_D_EXCEPTION")
     env = {k: v for k, v in os.environ.items()
            if not k.startswith(("GITHUB_", "DEPOT_", "GIT_")) and k not in (etal, "GH_TOKEN", "PHRASE", "PYTHONPATH")}
-    env[exc] = RAISON_HORS_GITHUB
+    if not ACCORD_HORS_GITHUB:
+        ACCORD_HORS_GITHUB.append(OUTIL.accord_hors_github([(i, ESSAI) for i in FICHES]))
+    env[exc] = ACCORD_HORS_GITHUB[0]
     return env
 
 
@@ -729,7 +732,7 @@ def poser_les_fiches(D, sabotage):
     ③ ENTRÉE — D, le sabotage. ④ CONDITIONS D'ENTRÉE — la ligne MODELE au registre. ⑤ SORTIE — UNE valeur : le
     dictionnaire des fiches, dans l'ordre de FICHES. [rend: 1] ⑥ TRAITEMENT — module écrit ; pour chaque fiche, la
     dernière ligne de MODELE recopiée (R-732), puis id, nom, indicateurs, note, statut, chemin du signal, réglages,
-    univers (FICHES), état LABO remplacés — la période reste celle du modèle ; ajoutée en fin de registre.
+    univers (FICHES), état LABO remplacés, `bloque_par` vidée — la période reste celle du modèle ; ajoutée en fin de registre.
     ⑦ UNITÉ — —. ⑧ POURQUOI — A-923 : une fiche conforme au contrat, et rien d'autre. ⑨ CE QUI CLOCHE — les deux
     fiches partagent le module (une famille) : le soir les range dans UN groupe de signal. ⑩ EFFET — écrit le module
     et le registre de D.
@@ -751,7 +754,8 @@ def poser_les_fiches(D, sabotage):
                            indicateurs="baisse de la veille ≥ 4 %", note="FACTICE — test d'arrivée A-1372, copie jetable",
                            statut="🔍 EN COURS DE TEST", etat_vie="LABO", univers=univers, module_signal=MODULE,
                            fonction_signal=fonction_de_la_fiche(sid)[0],
-                           reglages_signal=json.dumps(fonction_de_la_fiche(sid)[1]), origine="", version="")
+                           reglages_signal=json.dumps(fonction_de_la_fiche(sid)[1]), origine="", version="",
+                           bloque_par="")     # le modèle est à « EXAMEN FERMÉ » depuis le 30-12-2026 (A-1668)
         if sabotage == "fiche-sans-objectif":
             fiches[sid]["tp"] = ""
     with open(reg, "a", encoding="utf-8", newline="") as f:
@@ -928,6 +932,7 @@ def maillon_moulinette(D, W, fiche, R, sorties):
     n'est pas joué ici. ⑩ EFFET — écrit W. ⑪ TERMINAISON — chaque étape bornée. [sort: non]"""
     if not os.path.isdir(W):
         shutil.copytree(D, W, ignore=shutil.ignore_patterns(".git", "__pycache__"))
+        OUTIL.monde_d_epreuve(W)   # la liste commune y est plus courte (A-1696)
     sid, M = fiche["id"], "moulinette · %s" % fiche["id"]
     lignes = tableau(W, fiche)
     ch = os.path.join(W, "donnees", "combinatoires", "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (sid, ESSAI))

@@ -387,10 +387,18 @@ def epreuves(prep, decl, juge, registre):
 
     d = dossier_temporaire()
     f_v = ecrire_tableau(os.path.join(d, "v.csv"), [dict(v, parametre=k, unite="u") for k, v in VOIS.items()])
-    e("PREPARER sur la vraie fiche C5E10-OBS-V1 rend 0", lambda: prep.main([registre, "C5E10-OBS-V1", f_v, "E01", d]) == 0)
+    # LA LISTE COMMUNE ENTIÈRE (A-1696, 30-12-2026) : à côté du vrai registre, PREPARER exige toutes les valeurs de VOISINAGE.csv ; la
+    # liste courte de cette épreuve y est donc refusée. Le registre est copié dans un dossier sans liste commune pour éprouver le reste.
+    e("PREPARER refuse la liste courte de l'épreuve à côté du vrai registre (A-1696)",
+      lambda: prep.main([registre, "C5E10-OBS-V1", f_v, "E07", d]) == 1)
+    d0 = dossier_temporaire()
+    reg0 = shutil.copy(registre, d0)
+    for ref in glob.glob(os.path.join(os.path.dirname(os.path.abspath(registre)), "REFERENTIEL_VALEURS*.csv")):
+        shutil.copy(ref, d0)
+    e("PREPARER sur la vraie fiche C5E10-OBS-V1 rend 0", lambda: prep.main([reg0, "C5E10-OBS-V1", f_v, "E01", d]) == 0)
     e("PREPARER refuse la vraie fiche MA200-S1 (univers « A TRANCHER »)",
       lambda: prep.main([registre, "MA200-S1", f_v, "E01", d]) == 1)
-    e("PREPARER refuse d'écraser un essai existant", lambda: prep.main([registre, "C5E10-OBS-V1", f_v, "E01", d]) == 1)
+    e("PREPARER refuse d'écraser un essai existant", lambda: prep.main([reg0, "C5E10-OBS-V1", f_v, "E01", d]) == 1)
     e("PREPARER refuse un numéro d'essai mal formé", lambda: prep.main([registre, "C5E10-OBS-V1", f_v, "1", d]) == 1)
     e("PREPARER refuse une fiche absente", lambda: prep.main([registre, "N-EXISTE-PAS", f_v, "E09", d]) == 1)
     e("PREPARER refuse un identifiant dangereux", lambda: prep.main([registre, "../X", f_v, "E09", d]) == 1)
@@ -515,7 +523,7 @@ def epreuves(prep, decl, juge, registre):
     e("DECLINER main refuse d'écraser", lambda: decl.main([registre, f_valid, d2]) == 1)
     e("DECLINER main refuse un tableau non validé", lambda: decl.main([registre, sortie, dossier_temporaire()]) == 1)
     e("PREPARER voit une écriture abîmée (relecture)",
-      lambda: ecriture_abimee(prep, lambda: prep.main([registre, "C5E10-OBS-V1", f_v, "E07", dossier_temporaire()])) == 1)
+      lambda: ecriture_abimee(prep, lambda: prep.main([reg0, "C5E10-OBS-V1", f_v, "E07", dossier_temporaire()])) == 1)
     e("DECLINER voit une écriture abîmée (relecture)",
       lambda: ecriture_abimee(decl, lambda: decl.main([registre, f_valid, dossier_temporaire()])) == 1)
     e("DECLINER main : le fichier relu porte 1 650 lignes",
