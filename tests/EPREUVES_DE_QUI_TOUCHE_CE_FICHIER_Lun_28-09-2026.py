@@ -16,12 +16,14 @@ USAGE : python3 tests/EPREUVES_DE_QUI_TOUCHE_CE_FICHIER_Lun_28-09-2026.py <racin
 CODE : 0 si Z0 est tout vert et que chaque sabotage fait rougir au moins une épreuve ; 1 sinon.
 Chaque épreuve travaille sur une COPIE temporaire ; le dépôt n'est jamais touché.
 """
-import os, shutil, subprocess, sys, tempfile
+import os, re, shutil, subprocess, sys, tempfile
 
 _args = [a for a in sys.argv[1:] if not a.startswith("--")]
 DEPOT = os.path.abspath(_args[0] if _args else ".")
 QT = "programmes/QUI_TOUCHE_CE_FICHIER.py"
 PERIMETRE = ("programmes/", "tests/", ".github/workflows/", "prompts_taches/")
+# LE RAPPORT DU RADAR, écrit en entier ou sans son extension, et jamais collé à un autre morceau de nom (cas E11).
+LE_RAPPORT = re.compile(r"(?<![\w.-])audit_ecosysteme(\.md)?(?![\w-]|\.\w)", re.I)
 
 SABOTAGES = {
     "Z0": [],
@@ -145,7 +147,10 @@ def epreuves(sab):
         sd[:] = [x for x in sd if x not in ("archives", ".git", "__pycache__", "_site_travail", "node_modules")]
         for f in fs:
             rel = os.path.relpath(os.path.join(rac, f), d)
-            if rel.startswith(PERIMETRE) and "audit_ecosysteme.md" in open(os.path.join(rac, f), encoding="utf-8", errors="replace").read().lower():
+            # (30-12-2026, A-1652 ⑤) le nom SANS extension désigne aussi le fichier (règle du socle, `cles_de` : « nom sans
+            # extension ») : 25 fichiers l'écrivent ainsi, et le motif « audit_ecosysteme.md » seul ne les voyait pas.
+            # « audit_ecosysteme.py » (le radar) ou « audit_ecosysteme.fonction » ne comptent toujours pas.
+            if rel.startswith(PERIMETRE) and LE_RAPPORT.search(open(os.path.join(rac, f), encoding="utf-8", errors="replace").read()):
                 attendu.add(rel)
     c, o = lancer(d, "rapports/AUDIT_ECOSYSTEME.md")
     v11 = parties(o)[1]

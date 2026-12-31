@@ -402,3 +402,62 @@ def nommer_le_fige_au_contrat(racine, case):
     attendu = case.split(":", 1)[1].rsplit("@", 1)[0].strip()
     if chemins_du_fige_du_contrat(racine)[0] != attendu:
         raise RuntimeError("contrat relu : %s, attendu %s" % (chemins_du_fige_du_contrat(racine)[0], attendu))
+
+
+def accord_hors_github(couples, seuls=False):
+    """Fabrique un BACKLOG officiel FACTICE qui accorde de jouer hors de GitHub les couples (stratégie, essai) donnés, et le désigne.
+    ① RÔLE — une épreuve joue ici des fiches factices ; depuis A-1696 (30-12-2026), l'enchaîneur ne l'admet que sur un accord écrit au
+      BACKLOG officiel pour cette stratégie et cet essai. ② CONTEXTE D'APPEL — les épreuves qui lancent « jouer » par l'enchaîneur, à
+      leur chargement. ③ ENTRÉE — `couples` : [(stratégie, essai)] ; `seuls` : vrai, l'accord ne porte QUE ces couples ; faux (défaut),
+      il garde ceux d'un accord factice déjà posé dans ce processus. ④ CONDITIONS D'ENTRÉE — git ; ce fichier est dans tests/outils/.
+    ⑤ SORTIE — UNE valeur : le texte posé dans la variable, « A-1|<dépôt factice> ». [rend: 1]
+    ⑥ TRAITEMENT — un dépôt git neuf dans un dossier temporaire, un commit sous la référence que l'enchaîneur lit, la variable posée
+      pour ce processus et ses enfants ; noms de la variable et de la référence LUS dans l'enchaîneur (R-708).
+    ⑦ UNITÉ — —. ⑧ POURQUOI — l'épreuve passe par la même porte que le Chat : l'enchaîneur ne porte aucune exception « épreuve ».
+      AJOUTER, PAS REMPLACER : la répétition générale charge d'autres épreuves, dont chacune pose son accord ; la dernière chargée
+      effaçait celui de RG-MERE, et tout le chemin rougissait à « E2 jouer » (30-12-2026, passage 52829340040).
+    ⑨ CE QUI CLOCHE — c'est la preuve qu'un dépôt fabriqué exprès passe (⑨ ② de la porte). ⑩ EFFET — écrit un dossier temporaire,
+      effacé à la fin du processus qui l'a créé ; change os.environ. ⑪ TERMINAISON — rend la main, ou lève. [sort: non]"""
+    import atexit
+    import re
+    import subprocess
+    import tempfile
+    ench = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "programmes", "ENCHAINER_LA_MOULINETTE.py")
+    with open(ench, encoding="utf-8") as f:
+        code = f.read()
+    variable, ref = (re.search(r'^%s = "([^"]+)"' % n, code, re.M).group(1) for n in ("VARIABLE_D_EXCEPTION", "REF_OFFICIELLE"))
+    avant = os.environ.get(variable, "").partition("|")[2]
+    if not seuls and os.path.basename(avant).startswith("accord_") and os.path.isfile(os.path.join(avant, "BACKLOG_DECISIONS.md")):
+        with open(os.path.join(avant, "BACKLOG_DECISIONS.md"), encoding="utf-8") as f:
+            deja = re.findall(r"ACCORD HORS GITHUB : (\S+) (\S+), Jean-Luc", f.read())
+        couples = deja + [c for c in couples if tuple(c) not in deja]
+    d, moi = tempfile.mkdtemp(prefix="accord_"), os.getpid()
+    atexit.register(lambda: os.getpid() == moi and shutil.rmtree(d, ignore_errors=True))
+    ligne = "| A-1 | FACTICE, épreuve. %s |\n" % " · ".join(
+        "ACCORD HORS GITHUB : %s %s, Jean-Luc le 01-12-2026 à 10h00" % c for c in couples)
+    with open(os.path.join(d, "BACKLOG_DECISIONS.md"), "w", encoding="utf-8") as f:
+        f.write(ligne)
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    for args in (["init", "-q"], ["add", "BACKLOG_DECISIONS.md"],
+                 ["-c", "user.name=epreuve", "-c", "user.email=epreuve@invalide", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "factice"],
+                 ["update-ref", ref, "HEAD"]):
+        subprocess.run(["git", "-C", d] + args, check=True, capture_output=True, timeout=60, env=env)
+    os.environ[variable] = "A-1|" + d
+    return os.environ[variable]
+
+
+def monde_d_epreuve(racine, source=None):
+    """Déclare une copie JETABLE : l'enchaîneur y accepte un tableau plus court que la liste commune (A-1696).
+    ① RÔLE — une épreuve joue quelques versions, pas des centaines. ② CONTEXTE D'APPEL — l'épreuve qui vient de fabriquer la copie.
+    ③ ENTRÉE — la copie ; `source` : la racine dont le programme du banc est lu (la copie par défaut). ④ CONDITIONS D'ENTRÉE — —.
+    ⑤ SORTIE — UNE valeur : le chemin de la marque. [rend: 1] ⑥ TRAITEMENT — `declarer_une_racine_jetable` du banc (R-708), dans un
+    processus neuf. ⑦ UNITÉ — —. ⑧ POURQUOI — LANCER_UNE_STRATEGIE refuse une telle racine : rien n'en va au carnet.
+    ⑨ CE QUI CLOCHE — —. ⑩ EFFET — écrit la marque. ⑪ TERMINAISON — bornée à 120 s ; lève si la marque est refusée. [sort: non]"""
+    import subprocess
+    import sys
+    p = subprocess.run([sys.executable, "-B", "-c", "import sys; sys.path.insert(0, sys.argv[1]); import BANC_DES_STRATEGIES_SIMULEES as B; "
+                        "print(B.declarer_une_racine_jetable(sys.argv[2]))", os.path.join(source or racine, "programmes"), racine],
+                       capture_output=True, text=True, timeout=120)
+    if p.returncode:
+        raise RuntimeError("racine jetable refusée : %s" % (p.stdout + p.stderr)[-400:])
+    return p.stdout.strip().splitlines()[-1]
