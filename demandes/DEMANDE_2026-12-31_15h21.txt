@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=VentesLivreSabot,SousMoyenneSabot,EcartAttenduSabot,AchatsLivreSabot,PeuLiquidesSabot,EssaisRessemblance,CircuitSeries,CircuitPublic,Relais,NuitDecoupee,Certification,RegistreEssais,Bloc5A,DossierLancement,RegistreStrategies,JugeLecteur,Tri,Moulinette
+pointe=7923ea3eb664dd95766e9ff36867baeb50eb2656
