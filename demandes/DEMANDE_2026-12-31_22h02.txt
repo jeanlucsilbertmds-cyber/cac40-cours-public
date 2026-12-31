@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ArriveeSignaux,PorteEntree,VeriteJuge,SeanceAchat,VenteReglable,Comptabilites,BaremeFrais,LectureFiche,GardeFou,Confrontation,SoirFiche,File,LivrerSabotsT0,LivrerSabotsT1,LivrerSabotsT2,LivrerSabotsT3,LivrerSabotsT4,LivrerSabotsT5
+pointe=7923ea3eb664dd95766e9ff36867baeb50eb2656
