@@ -141,14 +141,15 @@ def _module(racine, nom):
 
 
 def _vraie_fiche(racine):
-    """La VRAIE ligne IND-001-RETEST du registre, telle quelle. ①R-732 ②les cas ③racine ④la ligne existe ⑤un dict
+    """La VRAIE ligne IND-001-RETEST du registre, telle quelle, SAUF la case `bloque_par`, vidée (30-12-2026, A-1668 : la
+    vraie fiche porte « EXAMEN FERMÉ » ; ces fiches factices éprouvent la suite de la porte, pas ce verrou). ①R-732 ②les cas ③racine ④la ligne existe ⑤un dict
     ⑥le chemin lu au contrat de la racine (R-708, G1 du registre), puis csv ⑦— ⑧— ⑨— ⑩lit ⑪rend ou lève
     LookupError. [rend: 1] [sort: non]"""
     chemin = _module(racine, "CONTRATS_DES_FICHIERS").REGISTRE_DES_STRATEGIES
     with open(os.path.join(racine, *chemin.split("/")), encoding="utf-8", newline="") as f:
         for r in csv.DictReader(f):
             if r.get("id") == SOURCE:
-                return r
+                return dict(r, bloque_par="")
     raise LookupError("%s absente du registre" % SOURCE)
 
 

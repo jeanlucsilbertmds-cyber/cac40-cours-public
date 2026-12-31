@@ -130,15 +130,13 @@ sur un indice FABRIQUÉ (jamais l'indice réel) ; le juge est celui du dépôt, 
 ⑪ TERMINAISON — Chaque programme lancé est borné (900 s) ; git local peut bloquer.
 """
 
-# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
-# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
-# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
-# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
-# l'épreuve s'arrête au chargement (R-734).
-import os as _os_garde, re as _re_garde  # noqa: E402
-_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
-    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
-    encoding="utf-8").read(), _re_garde.M).group(1)] = "répétition générale : stratégie témoin FACTICE, cours fabriqués 2024-2025, dépôt jetable (lot P, réunion 2)"
+# LA GARDE DE « JOUER » (lot P ; A-1696, 30-12-2026) : hors de GitHub, l'enchaîneur n'admet « jouer » que sur un accord écrit au BACKLOG
+# officiel pour CETTE stratégie et CET essai. L'épreuve en fabrique un, factice, pour ses fiches factices ; il vaut pour ce processus et
+# ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de l'environnement de l'enchaîneur).
+import os as _os_garde, re as _re_garde, sys as _sys_garde  # noqa: E401,E402
+_sys_garde.path.insert(0, _os_garde.path.join(_os_garde.path.dirname(_os_garde.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as _outil_garde  # noqa: E402
+_outil_garde.accord_hors_github([("RG-MERE", "E01")])
 import csv
 import importlib.util
 import json
@@ -683,6 +681,7 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
                    decl_mere and decl_mere["annees_d_examen"])))
     # ── E2 · LA MOULINETTE, sur une copie sans .git ───────────────────────────────────────────────────────────────
     shutil.copytree(D, W, ignore=shutil.ignore_patterns(".git", ".depot_nu", "__pycache__"))
+    OUTIL.monde_d_epreuve(W)   # la liste commune y est plus courte (A-1696)
     if sabotage == "S2b_cours_coupes":            # la copie ne porte que 2024 : la période déclarée n'est pas couverte
         f_c = os.path.join(W, "donnees", "cours_maitre.csv")
         lignes_c = open(f_c, encoding="utf-8").read().splitlines(True)

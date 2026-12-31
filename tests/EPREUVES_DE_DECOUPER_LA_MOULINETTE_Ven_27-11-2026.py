@@ -23,7 +23,9 @@ USAGE
   19-12-2026 (A-1559, famille générique « MoulGen ») : le mode « tranche-generique » lit la chaîne et son N dans
   donnees/combinatoires/STRATEGIE_A_JOUER.json et rend le même bloc que « tranche » ; fichier absent, champ manquant,
   N au-delà de la table refusés (code 2) ; k au-delà du découpage du fichier : code 4, aucun bloc ; le centre lit
-  (S, E) dans le même fichier (G1 à G3, `les_cas_de_la_porte_generique`, sabotages SG1 à SG8).
+  (S, E) dans le même fichier (G1 à G3, `les_cas_de_la_porte_generique`, sabotages SG1 à SG8). Depuis le 31-12-2026 :
+  « calculé ailleurs, reçu, JUGÉ » de bout en bout, avec et sans la partie de réglage dans les blocs (D19 à D26,
+  `les_cas_du_juge`, sabotages SJ1 à SJ10, dont des sabotages de l'enchaîneur).
 ② CONTEXTE D'APPEL — À la main, ou par la certification (chaque tests/*.py avec la seule copie).
 ③ ENTRÉE — `<source>` : racine d'une copie du dépôt ; `--sans-sabotages` : les cas seulement.
 ④ CONDITIONS D'ENTRÉE — `<source>/programmes/DECOUPER_LA_MOULINETTE.py` et l'épreuve du lanceur existent.
@@ -382,13 +384,13 @@ def les_cas_de_la_porte_generique(D, prog_dir, travail, sorties):
     return cas
 
 
-def les_cas(prog_dir, travail):
+def les_cas(prog_dir, travail, juge=True):
     """Rend la liste (nom, tenu, détail) des cas.
 
     ① RÔLE — Les propriétés de DECOUPER_LA_MOULINETTE.
     ② CONTEXTE D'APPEL — `main`.
     ③ ENTRÉE — `prog_dir` : le dossier des programmes éprouvés ; `travail` : un dossier de travail qui n'existe pas
-      encore.
+      encore ; `juge` : jouer aussi D19 à D26 (faux pour les sabotages qui ne les visent pas : 8 s de moins chacun).
     ④ CONDITIONS D'ENTRÉE — `L` chargé par `main`.
     ⑤ SORTIE — UNE liste de triplets.
     [rend: 1]
@@ -550,6 +552,7 @@ def les_cas(prog_dir, travail):
     code, out = lancer(prog_dir, "tranche", g, L.SID, L.ESSAI, "0", str(N))
     cas.append(("D11 .git refusé avant tout lancement", code == 2 and "ARRÊT (DECOUPER)" in out, "code %d" % code))
     cas.extend(les_cas_des_series(D, prog_dir, travail, sorties, refuse))
+    cas += les_cas_du_juge(prog_dir, travail, sorties, refuse) if juge else []   # D19 à D26 (31-12-2026)
     cas += les_cas_de_la_porte_generique(D, prog_dir, travail, sorties)   # G1 à G3 (A-1559, 19-12-2026)
     return cas
 
@@ -705,7 +708,177 @@ def les_cas_des_series(D, prog_dir, travail, sorties, refuse):
     return cas
 
 
+def les_cas_du_juge(prog_dir, travail, sorties, refuse):
+    """Rend la liste (nom, tenu, détail) des cas « calculé ailleurs, reçu, jugé » (31-12-2026).
+
+    ① RÔLE — Prouver que l'étape ④ juge une stratégie dont les tranches viennent d'autres machines, sur la partie de réglage
+      exacte du jeu, et qu'elle refuse quand cette partie manque ou se contredit.
+    ② CONTEXTE D'APPEL — `les_cas`, après les séries.
+    ③ ENTRÉE — `prog_dir` ; `travail` ; `sorties` : les trois sorties de D3 ; `refuse` : la fonction de refus de `les_cas`.
+    ④ CONDITIONS D'ENTRÉE — D3 a tourné.
+    ⑤ SORTIE — UNE liste de triplets.
+    [rend: 1]
+    ⑥ TRAITEMENT — D19 blocs d'aujourd'hui : jugé, le juge reçoit les bornes du bloc, JOUER n'est pas relancé · D20 blocs d'avant
+      (sans le champ) : JOUER redit les bornes, une fois pour deux versions · D21 deux tranches, deux parties : refus à l'accueil,
+      rien d'écrit · D22 partie mal formée : de même · D23 partie d'accord entre les blocs mais pas avec les résultats : refus ④ ·
+      D24 blocs d'avant et JOUER muet : refus ④ · D25 bornes RÉELLES de C-104 (R-732), par la fonction de l'enchaîneur ·
+      D26 réception coupée pendant l'écriture des bornes, puis reprise.
+    ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — Le 31-12-2026 à 00h25, C-104, première stratégie à avoir des versions retenues après un calcul sur GitHub,
+      n'a pas pu être jugée : « la partie de réglage jouée est introuvable ». Aucune épreuve n'allait du calcul ailleurs au juge.
+    ⑨ CE QUI CLOCHE — Le juge et JOUER sont des doublures ; le vrai couple a été joué à la main sur la chaîne de C-104.
+    ⑩ EFFET — Écrit sous `travail`.
+    ⑪ TERMINAISON — Borné (chaque lancement).
+    [sort: non]
+    """
+    cas = []
+    sans = []      # les mêmes blocs, tels que les machines les rendaient avant le 31-12-2026
+    for k, s in enumerate(sorties):
+        sans.append(os.path.join(travail, "juge_sans_%d.txt" % k))
+        changer_un_bloc(s, sans[k], lambda b: b.pop("partie_jouee", None))
+
+    def jusqu_au_tri(nom, fichiers):
+        """Rend (centre, versions retenues, code) après réception, assemblage et tri. [rend: 3]
+
+        ①–⑪ : ① l'état d'avant ④ · ② les cas D19, D20, D23, D24 · ③ `nom`, `fichiers` · ④ — · ⑤ TROIS valeurs · ⑥ rassembler,
+        assembler, trier · ⑦ — · ⑧ une seule suite d'étapes · ⑨ — · ⑩ écrit sous `travail` · ⑪ borné. [sort: non]
+        """
+        c = centre(prog_dir, travail, nom)
+        code = lancer(prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N), *fichiers)[0]
+        code = code or ench(prog_dir, c, "assembler")[0] or ench(prog_dir, c, "trier")[0]
+        tri = os.path.join(c, L.CH, "e3", "TRI_%s_%s.csv" % (L.SID, L.ESSAI))
+        ids = [l.split(",")[0] for l in open(tri).read().strip().split("\n")[1:]] if os.path.exists(tri) else ["", ""]
+        return c, ids, code
+
+    def vu_par_le_juge(c, ident):
+        """Rend les options reçues par la doublure du juge, ou "". [rend: 1]
+
+        ①–⑪ : ① ce que le juge a reçu · ② D19, D20 · ③ `c`, `ident` · ④ — · ⑤ UNE valeur, texte · ⑥ lit e4/juge_<version>.txt ·
+        ⑦ — · ⑧ un code 0 ne dit pas quelles bornes sont passées · ⑨ — · ⑩ lit · ⑪ rend la main. [sort: non]
+        """
+        f = os.path.join(c, L.CH, "e4", "juge_%s.txt" % ident)
+        return open(f, encoding="utf-8").read() if os.path.exists(f) else ""
+
+    bornes = "--partie-de-reglage=2024-"
+    # D19
+    c, ids, code = jusqu_au_tri("j19", sorties)
+    cj, oj = ench(prog_dir, c, "juger", ids[0])
+    redite = os.path.join(c, L.CH, "e2", "sortie_partie.txt")
+    cas.append(("D19 calculé ailleurs, reçu, jugé", code == 0 and cj == 0 and bornes in vu_par_le_juge(c, ids[0])
+                and "4-juger-%s" % ids[0] in journal(c) and not os.path.exists(redite)
+                and not os.path.exists(os.path.join(c, L.CH, "e2", "sortie_0.txt")),
+                "avant ④ %d, juger %d · %s" % (code, cj, oj.strip()[-90:])))
+    # D20
+    c, ids, code = jusqu_au_tri("j20", sans)
+    c1, o1 = ench(prog_dir, c, "juger", ids[0])
+    c2, o2 = ench(prog_dir, c, "juger", ids[1])
+    cas.append(("D20 blocs d'avant : bornes redites par JOUER, une seule fois", (code, c1, c2) == (0, 0, 0)
+                and bornes in vu_par_le_juge(c, ids[0]) and bornes in vu_par_le_juge(c, ids[1])
+                and "redemandée à JOUER" in o1 and "redemandée à JOUER" not in o2
+                and journal(c).count("2-partie-de-reglage") == 1, "avant ④ %d, juger %d puis %d · %s" % (code, c1, c2, o1.strip()[-90:])))
+    # D21
+    f21 = os.path.join(travail, "partie_autre.txt")
+    changer_un_bloc(sorties[1], f21, lambda b: b.update(partie_jouee="2024-01-03,2024-01-02"))
+    ok, det = refuse("j21", sorties[0], f21, sorties[2])
+    cas.append(("D21 deux parties de réglage différentes refusées", ok and "2024-01-03" in det, det))
+    # D22
+    f22 = os.path.join(travail, "p22.txt")
+    tenus = []
+    for faux in ("2024-01-02", "2024-01-02,2024-01-03", "2024-13-02,2024-01-02", 7):
+        changer_un_bloc(sorties[0], f22, lambda b: b.update(partie_jouee=faux))
+        tenus.append(refuse("j22_%d" % len(tenus), f22))
+    cas.append(("D22 partie mal formée refusée", all(ok and "mal formée" in d for ok, d in tenus), tenus[-1][1]))
+    # D23
+    faux = []
+    for k, s in enumerate(sorties):
+        faux.append(os.path.join(travail, "partie_ailleurs_%d.txt" % k))
+        changer_un_bloc(s, faux[k], lambda b: b.update(partie_jouee="2024-01-03,2024-01-02"))
+    c, ids, code = jusqu_au_tri("j23", faux)
+    cj, oj = ench(prog_dir, c, "juger", ids[0])
+    cas.append(("D23 partie en désaccord avec les résultats : ④ refuse", code == 0 and cj == 1 and "ne s'accorde pas" in oj
+                and not vu_par_le_juge(c, ids[0]) and "4-juger" not in journal(c), "avant ④ %d, juger %d" % (code, cj)))
+    # D24
+    c, ids, code = jusqu_au_tri("j24", sans)
+    open(os.path.join(c, "SANS_PARTIE_JOUER"), "w").close()
+    cj, oj = ench(prog_dir, c, "juger", ids[0])
+    cas.append(("D24 partie introuvable : ④ refuse toujours", code == 0 and cj == 1 and "introuvable" in oj
+                and not vu_par_le_juge(c, ids[0]) and "2-partie-de-reglage" not in journal(c), "avant ④ %d, juger %d" % (code, cj)))
+    # D25 : les bornes que le VRAI JOUER (commit 6d9c1cfc1) a dites pour C-104, CONNORS-RSI-CUMULE-LIVRE E02, le 31-12-2026 ;
+    # la fin et la frontière sont celles que portent ses 450 versions calculées sur GitHub.
+    spec = importlib.util.spec_from_file_location("enchaineur_eprouve", os.path.join(prog_dir, "ENCHAINER_LA_MOULINETTE.py"))
+    E = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(E)
+    ch = os.path.join(travail, "j25")
+    os.makedirs(os.path.join(ch, "e2"))
+    vu = []
+    for dite, fin in (("2018-09-07,2018-08-02", "2018-08-02"), ("2018-09-07,2018-08-02", "2018-08-03"),
+                      ("2018-10-15,2018-08-02", "2018-08-02")):
+        open(os.path.join(ch, "e2", "partie_jouee_0.txt"), "w", encoding="utf-8").write(
+            "PARTIE DE RÉGLAGE JOUÉE (pour l'étape ④) : %s\n" % dite)
+        open(os.path.join(ch, "e2", "R.csv"), "w").write("periode_fin,frontiere_70_30\n%s,2018-10-15\n" % fin)
+        try:
+            vu.append(E.partie_de_reglage_jouee(ch, ch, {"2-tranche-0": ("-", "-"), "2-assembler": ("e2/R.csv", "-")}))
+        except ValueError:
+            vu.append("refus")
+    cas.append(("D25 bornes réelles de C-104 rendues ; autre fin, ou lecture jusqu'à la frontière : refus",
+                vu == ["2018-09-07,2018-08-02", "refus", "refus"], str(vu)))
+    # D26 : la réception coupée AU MILIEU de l'écriture de e2/partie_jouee_1.txt (l'ouverture de DECOUPER est remplacée par
+    # une qui écrit la moitié du texte puis lève), puis relancée telle quelle
+    c = centre(prog_dir, travail, "j26")
+    p = subprocess.run([sys.executable, "-B", "-c", RECEPTION_COUPEE, prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N)] + sorties,
+                       capture_output=True, text=True, timeout=120)
+    coupee = "COUPURE SIMULÉE" in p.stdout + p.stderr and "2-tranche-1" not in journal(c)
+    code, out = lancer(prog_dir, "rassembler", c, L.SID, L.ESSAI, str(N), *sorties)
+    f26 = os.path.join(c, L.CH, "e2", "partie_jouee_1.txt")
+    texte = open(f26, encoding="utf-8").read() if os.path.exists(f26) else ""
+    cas.append(("D26 réception coupée pendant l'écriture de la partie de réglage : reprise complète", coupee and code == 0
+                and journal(c).count("2-tranche-") == 3 and texte.endswith("2024-03-20,2024-03-20\n"),
+                "coupée %s, reprise %d · %s" % (coupee, code, out.strip()[-90:])))
+    return cas
+
+
+RECEPTION_COUPEE = """
+import builtins, sys
+sys.path.insert(0, sys.argv[1])
+import DECOUPER_LA_MOULINETTE as D
+def ouvrir(chemin, *a, **k):
+    f = builtins.open(chemin, *a, **k)
+    if "partie_jouee_1" in str(chemin) and a and a[0] in ("w", "x"):
+        vrai = f.write
+        def moitie(texte):
+            vrai(texte[:len(texte) // 2]); f.flush()
+            raise OSError("COUPURE SIMULÉE")
+        class Coupe:
+            def __enter__(self): return self
+            def __exit__(self, *e): f.close()
+            write = staticmethod(moitie)
+        return Coupe()
+    return f
+D.open = ouvrir
+sys.exit(D.main(["DECOUPER"] + sys.argv[2:]))
+"""
+
+
+ENCHAINEUR = "ENCHAINER_LA_MOULINETTE.py"
+# (nom, ce qui est cassé, ancre, remplacement[, fichier saboté ; DECOUPER_LA_MOULINETTE.py par défaut])
 SABOTAGES = [
+    # SJ1 à SJ10 — « calculé ailleurs, reçu, jugé » (31-12-2026) ; SJ1 et SJ5 ensemble sont la panne de C-104
+    ("SJ1", "bloc sans la partie de réglage", "    if partie is not None:\n", "    if False:\n"),
+    ("SJ2", "partie reçue non écrite au centre", "if C.CHAMP_DE_LA_PARTIE_JOUEE in b and E.partie_dite(ch, k) is None:", "if False:"),
+    ("SJ3", "deux parties différentes acceptées", "    if len(parties) > 1:", "    if False:"),
+    ("SJ4", "partie mal formée acceptée", "                if C.CHAMP_DE_LA_PARTIE_JOUEE in b:\n", "                if False:\n"),
+    ("SJ5", "bornes jamais redemandées à JOUER", "    if a_demander:\n        muettes", "    if False:\n        muettes", ENCHAINEUR),
+    ("SJ6", "fin des achats non confrontée aux résultats", "if fins != {fin} or", "if", ENCHAINEUR),
+    ("SJ7", "lecture jusqu'à la frontière acceptée", "not all(derniere < f for f in frontieres)", "False", ENCHAINEUR),
+    ("SJ8", "bornes redemandées à chaque version", "V.temoigner(ch, TEMOIN_DE_LA_PARTIE, \"e2/sortie_partie.txt\")", "pass",
+     ENCHAINEUR),
+    ("SJ10", "bornes reçues écrites en place",
+     '            with open(f_p + ".en_cours", "w", encoding="utf-8") as fh:   # à côté, puis renommé : une coupure se reprend\n'
+     '                fh.write("%s%s\\n" % (C.LIGNE_DE_LA_PARTIE_JOUEE, b[C.CHAMP_DE_LA_PARTIE_JOUEE]))\n'
+     '            os.replace(f_p + ".en_cours", f_p)\n',
+     '            with open(f_p, "x", encoding="utf-8") as fh:\n'
+     '                fh.write("%s%s\\n" % (C.LIGNE_DE_LA_PARTIE_JOUEE, b[C.CHAMP_DE_LA_PARTIE_JOUEE]))\n'),
+    ("SJ9", "juge lancé sans la partie de réglage", ", C.OPTION_DE_LA_PARTIE_DE_REGLAGE + partie", "", ENCHAINEUR),
     ("S1", "aucun témoin comparé", "TEMOINS_COMPARES = (E.TEMOIN_DES_COURS, \"0-variables-validees\", E.FAITE[\"decliner\"])",
      "TEMOINS_COMPARES = ()"),
     ("S2", "empreinte du bloc non vérifiée", "if empreinte(b[\"tranche\"]) != b[\"sha256\"] or", "if False and"),
@@ -815,20 +988,25 @@ def main(argv):
             rouge |= not ok
         if "--sans-sabotages" in opts:
             return 1 if rouge else 0
-        texte = open(os.path.join(prog_dir, PROG), encoding="utf-8").read()
-        for nom, quoi, avant, apres in SABOTAGES:
+        # la garde de famille de l'étape ④ importe emp.py, à côté de programmes/ : sans lui, D19 à D24 tombaient sous TOUT
+        # sabotage, donc ne prouvaient rien (vu le 31-12-2026)
+        os.symlink(os.path.join(source, "emp.py"), os.path.join(travail, "emp.py"))
+        for nom, quoi, avant, apres, *autre in SABOTAGES:
+            prog = autre[0] if autre else PROG
+            texte = open(os.path.join(prog_dir, prog), encoding="utf-8").read()
             if texte.count(avant) != 1:
                 print("❌ IMPOSSIBLE — ancre du sabotage %s trouvée %d fois" % (nom, texte.count(avant)))
                 return 2
             sab = os.path.join(travail, "prog_" + nom)
             os.makedirs(sab)
             for f in os.listdir(prog_dir):
-                if f.endswith(".py") and f != PROG:
+                if f.endswith(".py") and f != prog:
                     os.symlink(os.path.join(prog_dir, f), os.path.join(sab, f))
-            with open(os.path.join(sab, PROG), "w", encoding="utf-8") as fh:
+            with open(os.path.join(sab, prog), "w", encoding="utf-8") as fh:
                 fh.write(texte.replace(avant, apres))
             try:
-                tombes = [c for c, ok, _ in les_cas(sab, os.path.join(travail, nom)) if not ok]
+                tombes = [c for c, ok, _ in les_cas(sab, os.path.join(travail, nom), nom.startswith("SJ"))
+                          if not ok]
             except Exception as e:   # noqa: BLE001 — un sabotage qui fait planter l'épreuve la fait tomber
                 tombes = ["plantage %s" % type(e).__name__]
             print("%s %s %s → %s" % ("✅" if tombes else "❌", nom, quoi,
