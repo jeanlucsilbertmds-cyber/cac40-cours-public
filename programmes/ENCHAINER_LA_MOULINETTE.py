@@ -93,6 +93,7 @@ USAGE
 import csv
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -114,6 +115,8 @@ REG = C.REGISTRE_DES_STRATEGIES
 TEMOIN_DU_VERDICT = "5-verdict"
 TEMOIN_D_UNE_TENTATIVE = "5-tentative-%d"
 TEMOIN_SANS_REGARD = "5-sans-regard-%d"
+# LA PARTIE DE RÉGLAGE REDITE PAR JOUER (31-12-2026), quand les tranches viennent de GitHub sans elle : `partie_de_reglage_jouee`
+TEMOIN_DE_LA_PARTIE = "2-partie-de-reglage"
 FAITE = {"preparer": "0-proposition", "decliner": "1-decliner", "assembler": "2-assembler", "trier": "3-trier"}
 EXIGEES = {"preparer": 0, "decliner": 2, "jouer": 3, "assembler": 3, "trier": 4, "juger": 5, "declarer": 0,
            "verdict": 5}
@@ -197,10 +200,15 @@ FICHIER_DES_COURS = "cours_de_la_chaine.txt"
 # (tests/outils/jouer_une_epreuve_longue.py) et DECOUPER_LA_MOULINETTE.enchainer la transmettent telle quelle.
 VARIABLE_DE_GITHUB = "GITHUB_ACTIONS"
 VALEUR_SUR_GITHUB = "true"
-# L'exception DITE (A-835) : hors de GitHub, l'étape de calcul ne tourne que si cette variable porte la RAISON, en
-# toutes lettres ; elle est affichée en tête de la sortie. Exemple : une épreuve courte de relecture sur une fiche
-# factice de quelques versions, jouée en local par R-731.
+# L'exception DITE (A-835) : hors de GitHub, l'étape de calcul ne tourne que si cette variable renvoie à l'accord de Jean-Luc,
+# « <action du BACKLOG>|<clone privé> » ; l'accord est affiché en tête de la sortie. Jusqu'au 30-12-2026, une phrase écrite par le
+# Chat suffisait (A-1696).
 VARIABLE_D_EXCEPTION = "MOULINETTE_HORS_GITHUB"
+REF_OFFICIELLE = "refs/remotes/origin/main"
+# Ce que la ligne du BACKLOG doit porter, mot pour mot. Exemple : « ACCORD HORS GITHUB : CONNORS-RSI-CUMULE-LIVRE E02, Jean-Luc le
+# 31-12-2026 à 10h05 ».
+FORME_DE_L_ACCORD = r"ACCORD HORS GITHUB : %s %s, Jean-Luc le ([0-9]{2}-[0-9]{2}-[0-9]{4}) à ([0-9]{2}h[0-9]{2})(?![0-9])"
+ETAPES_DE_LA_LISTE_COMMUNE = ("decliner", "jouer")
 # L'étape de calcul : celle que le circuit décidé répartit sur les machines de GitHub (A-965, A-1120). Les autres
 # étapes (assembler, trier, juger) se font au centre dans ce circuit : voir ⑨ de `motif_hors_github`.
 ETAPE_DE_CALCUL = "jouer"
@@ -297,43 +305,128 @@ MARGE_DU_DELAI = 2.5
 COUT_DE_REFERENCE_D_UNE_VERSION = 5966 / 50
 
 
-def motif_hors_github(etape, environ):
-    """Rend les motifs de refus d'une étape de calcul lancée hors de GitHub sans exception dite : [] ou [une phrase].
+def accord_hors_github(texte, sid, essai):
+    """Lit au BACKLOG de la version officielle l'accord de Jean-Luc pour jouer CETTE stratégie, CET essai, hors de GitHub.
+
+    ① RÔLE — Le second verrou d'A-1696 : l'exception est un renvoi vérifié, plus une phrase.
+    ② CONTEXTE D'APPEL — `motif_hors_github`.
+    ③ ENTRÉE — `texte` : le contenu de VARIABLE_D_EXCEPTION, « <action>|<clone privé> », exemple « A-1700|/home/claude/depot » ·
+      `sid`, `essai` : la stratégie et l'essai lancés, ou None.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — DEUX valeurs : l'accord tel qu'il est écrit, ou « » ; le motif du refus, ou « ».
+      [rend: 2]
+    ⑥ TRAITEMENT — ① la forme · ② `git show` de BACKLOG_DECISIONS.md sur la branche principale DISTANTE telle que le clone la connaît
+      (REF_OFFICIELLE), sans rien rapporter : un accord écrit seulement ici, non poussé, n'y est pas · ③ la ligne de l'action · ④ dans
+      cette ligne, FORME_DE_L_ACCORD avec cette stratégie et cet essai, à une date et une heure qui existent et sont passées.
+    ⑦ UNITÉ — heure de Paris.
+    ⑧ POURQUOI — Le 30-12-2026, le Chat avait écrit lui-même la phrase qui ouvrait la sortie. Une phrase générale (« on joue ici ») ne
+      suffit pas : elle servirait à toutes les stratégies.
+    ⑨ CE QUI CLOCHE — ① Le Chat écrit aussi le BACKLOG : le verrou exige une trace publique, datée et précise ; il ne prouve pas que
+      Jean-Luc a parlé (même limite que l'accord du séquenceur). ② Un clone fabriqué exprès passerait ; les épreuves s'en servent
+      (tests/outils/PREPARER_UNE_CHAINE_D_EPREUVE.accord_hors_github). Le clone lu est donc affiché. ③ L'heure écrite n'est pas
+      confrontée à celle du commit.
+    ⑩ EFFET — Lance git en lecture.
+    ⑪ TERMINAISON — Rend la main ; git est borné à 60 s.
+      [sort: non]
+    """
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+    action, _barre, clone = (x.strip() for x in texte.partition("|"))
+    if not re.fullmatch(r"A-[0-9]+", action) or not clone:
+        return "", "%s = %r n'est pas « A-<numéro>|<clone privé> » : une phrase ne suffit plus (A-1696)" % (VARIABLE_D_EXCEPTION, texte)
+    try:
+        p = subprocess.run(["git", "-C", clone, "show", REF_OFFICIELLE + ":BACKLOG_DECISIONS.md"], capture_output=True, timeout=60)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return "", "le BACKLOG officiel ne se lit pas par %s : %s" % (clone, type(e).__name__)
+    if p.returncode:
+        return "", "le BACKLOG officiel ne se lit pas par %s (git : code %d)" % (clone, p.returncode)
+    siennes = [l for l in p.stdout.decode("utf-8", "replace").splitlines() if l.startswith("| %s |" % action)]
+    if len(siennes) != 1:
+        return "", "%s est %d fois au BACKLOG officiel : une ligne attendue" % (action, len(siennes))
+    for m in re.finditer(FORME_DE_L_ACCORD % (re.escape(str(sid)), re.escape(str(essai))), siennes[0]):
+        try:
+            quand = datetime.strptime(m.group(1) + m.group(2), "%d-%m-%Y%Hh%M").replace(tzinfo=ZoneInfo("Europe/Paris"))
+        except ValueError:
+            continue
+        if quand <= datetime.now(ZoneInfo("Europe/Paris")):
+            return "%s, %s (lu par %s)" % (action, m.group(0), clone), ""
+    return "", ("%s ne porte pas « ACCORD HORS GITHUB : %s %s, Jean-Luc le JJ-MM-AAAA à HHhMM », à une date réelle et passée" % (
+        action, sid, essai))
+
+
+def motif_hors_github(etape, environ, sid=None, essai=None):
+    """Rend les motifs de refus d'une étape de calcul lancée hors de GitHub sans accord de Jean-Luc : [] ou [une phrase].
 
     ① RÔLE — Garder la règle « les calculs de la moulinette passent sur GitHub, jamais en local » (R-505 v2, étape 3 ;
       ligne E3-SUR-GITHUB de la grille).
-    ② CONTEXTE D'APPEL — `main`, avant toute écriture (aucun dossier de chaîne n'est créé pour une étape refusée).
+    ② CONTEXTE D'APPEL — `main`, avant toute écriture (aucun dossier de chaîne n'est créé pour une étape refusée) ;
+      LANCER_UNE_STRATEGIE.ou_jouer.
     ③ ENTRÉE — `etape` : le nom de l'étape (« jouer », « assembler »…) ; `environ` : un dictionnaire de variables
-      d'environnement (os.environ dans `main`). Exemple réel : sur une machine de GitHub, {"GITHUB_ACTIONS": "true", …}.
+      d'environnement (os.environ dans `main`). Exemple réel : sur une machine de GitHub, {"GITHUB_ACTIONS": "true", …} ·
+      `sid`, `essai` : la stratégie et l'essai ; sans eux, aucun accord ne peut convenir.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE valeur : une liste, vide si l'étape peut tourner, sinon une phrase de refus.
       [rend: 1]
     ⑥ TRAITEMENT — ① une étape autre que ETAPE_DE_CALCUL → [] · ② VARIABLE_DE_GITHUB vaut exactement
-      VALEUR_SUR_GITHUB → [] · ③ VARIABLE_D_EXCEPTION porte un texte non blanc → la ligne « EXCEPTION HORS GITHUB
-      DITE (A-835) : <raison> » est affichée, puis [] · ④ sinon → [la phrase de refus, qui nomme la variable à poser].
+      VALEUR_SUR_GITHUB → [] · ③ VARIABLE_D_EXCEPTION renvoie à un accord que `accord_hors_github` trouve → la ligne « EXCEPTION
+      HORS GITHUB DITE (A-835) : <l'accord> » est affichée, puis [] · ④ sinon → [la phrase de refus, et ce qui manque].
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Cas fondateur d'A-1067 (grille) : le 26-11-2026, le lanceur tournait en local. A-835 : « chaque
-      exception se dit avec sa raison » — une variable vide ou faite d'espaces n'est pas une raison.
+      exception se dit avec sa raison ». Depuis le 30-12-2026 (A-1696), une raison écrite par le Chat n'ouvre plus rien.
     ⑨ CE QUI CLOCHE — ① La garde protège de l'ERREUR, pas d'un agent qui tricherait : poser GITHUB_ACTIONS=true à la
       main la passe (même limite que le registre des essais, A-708). ② Seule l'étape « jouer » est gardée : le circuit
       décidé (A-1120, programmes/TRANSPORTER_LA_MOULINETTE.py) rassemble, trie et juge au centre ; A-835 cite aussi
       « juge sur l'historique » parmi les calculs lourds — question posée dans la note du lot P. ③ JOUER_LES_VERSIONS
-      lancé directement, sans l'enchaîneur, n'est pas gardé. ④ Les épreuves locales qui lancent « jouer » par
-      l'enchaîneur doivent désormais poser VARIABLE_D_EXCEPTION avec leur raison (liste dans la note du lot P) ; celles
-      qui retirent les variables GITHUB_* de l'environnement de l'enchaîneur le doivent aussi sur GitHub.
-    ⑩ EFFET — Affiche la ligne de l'exception dite, s'il y en a une.
+      lancé directement, sans l'enchaîneur, n'est pas gardé. ④ Les épreuves locales qui lancent « jouer » par l'enchaîneur se
+      fabriquent un BACKLOG officiel factice ; celles qui retirent les variables GITHUB_* le doivent aussi sur GitHub.
+    ⑩ EFFET — Affiche la ligne de l'exception, s'il y en a une ; lance git en lecture.
     ⑪ TERMINAISON — Rend la main.
       [sort: non]
     """
     if etape != ETAPE_DE_CALCUL or environ.get(VARIABLE_DE_GITHUB) == VALEUR_SUR_GITHUB:
         return []
-    raison = (environ.get(VARIABLE_D_EXCEPTION) or "").strip()
-    if raison:
-        print("EXCEPTION HORS GITHUB DITE (A-835) : %s" % raison)
+    texte = (environ.get(VARIABLE_D_EXCEPTION) or "").strip()
+    accord, manque = accord_hors_github(texte, sid, essai) if texte else ("", "aucun accord donné")
+    if accord:
+        print("EXCEPTION HORS GITHUB DITE (A-835) : %s" % accord)
         return []
     return ["l'étape %s est un calcul de la moulinette : elle passe sur GitHub, jamais en local (R-505 v2 étape 3 ; "
-            "A-835, A-840, A-965) — ici %s ne vaut pas « %s ». Une exception se dit avec sa raison : poser %s=<raison>"
-            % (etape, VARIABLE_DE_GITHUB, VALEUR_SUR_GITHUB, VARIABLE_D_EXCEPTION)]
+            "A-835, A-840, A-965) — ici %s ne vaut pas « %s ». Une exception demande l'accord de Jean-Luc, écrit AVANT au BACKLOG "
+            "officiel pour cette stratégie et cet essai (A-1696) : %s=<A-numéro>|<clone privé>. Ce qui manque : %s"
+            % (etape, VARIABLE_DE_GITHUB, VALEUR_SUR_GITHUB, VARIABLE_D_EXCEPTION, manque)]
+
+
+def liste_commune_incomplete(racine, sid, essai):
+    """Rend les valeurs de la liste commune qui manquent au tableau validé de la chaîne : une liste de motifs, vide si tout y est.
+
+    ① RÔLE — Le premier verrou d'A-1696, au moment de décliner et de jouer : un tableau écrit à la main ne passe pas par ⓪.
+    ② CONTEXTE D'APPEL — `main`, étapes ETAPES_DE_LA_LISTE_COMMUNE, quand les témoins sont intacts ; sur GitHub aussi.
+    ③ ENTRÉE — `racine`, `sid`, `essai`.
+    ④ CONDITIONS D'ENTRÉE — ⓪ fait : le tableau validé est témoigné.
+    ⑤ SORTIE — UNE valeur : la liste des motifs.
+      [rend: 1]
+    ⑥ TRAITEMENT — le tableau témoigné, la dernière fiche du registre de la racine et son VOISINAGE.csv, confrontés par
+      PREPARER.valeurs_communes_absentes. Des valeurs manquent, mais la racine est DÉCLARÉE JETABLE par l'épreuve qui l'a fabriquée
+      (BANC_DES_STRATEGIES_SIMULEES.racine_jetable) : c'est affiché, et rien n'est refusé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une épreuve joue 1 à 8 versions, pas des centaines. Son monde ne sert qu'à elle : LANCER_UNE_STRATEGIE refuse une racine
+      jetable, donc rien n'en va au carnet ; et la marque ne voyage pas vers GitHub (elle n'entre jamais dans un commit).
+    ⑨ CE QUI CLOCHE — JOUER_LES_VERSIONS lancé directement, sans l'enchaîneur, n'est pas gardé.
+    ⑩ EFFET — Lit ; affiche.
+    ⑪ TERMINAISON — Rend la main, ou lève OSError, KeyError (fichier absent : code 2 de `main`).
+      [sort: non]
+    """
+    import PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES as PREPARER
+    tableau = PREPARER.lire_tableau(os.path.join(V.dossier(racine, sid, essai), V.temoins(V.dossier(racine, sid, essai))["0-variables-validees"][0]))
+    fiche = C.fiches_du_registre(os.path.join(racine, REG))[sid]
+    commune = {r["parametre"]: r for r in PREPARER.lire_tableau(os.path.join(racine, "donnees", "combinatoires", "VOISINAGE.csv"))}
+    motifs = PREPARER.valeurs_communes_absentes(tableau, fiche, commune)
+    if motifs:
+        import BANC_DES_STRATEGIES_SIMULEES as B
+        if B.racine_jetable(racine)[0] is True:
+            print("MONDE D'ÉPREUVE (racine déclarée jetable) : liste commune incomplète, permise ici seulement ; rien n'en va au carnet")
+            return []
+    return motifs
 
 
 def ecrire_les_cours(ch, maitre):
@@ -494,6 +587,130 @@ def lignes_a_montrer(texte, fin=6):
     garder = set(range(max(0, len(lignes) - fin), len(lignes)))
     garder |= {i for i, l in enumerate(lignes) if l.startswith(DEBUT_DES_LIGNES_TOUJOURS_MONTREES)}
     return [lignes[i] for i in sorted(garder)]
+
+
+def partie_dite(ch, k):
+    """Rend les bornes de la partie de réglage dites par JOUER pour la tranche k (« derniere,fin »), ou None.
+
+    ① RÔLE — Lire la ligne CONTRATS.LIGNE_DE_LA_PARTIE_JOUEE d'une tranche, jouée ici ou reçue de GitHub.
+    ② CONTEXTE D'APPEL — `partie_de_reglage_jouee` ; DECOUPER_LA_MOULINETTE (`bloc_de_tranche`, `rassembler`).
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `k` : le numéro de la tranche. Lus : e2/sortie_<k>.txt (la sortie de JOUER,
+      tranche jouée ici) et e2/partie_jouee_<k>.txt (CONTRATS.FICHIER_DE_LA_PARTIE_RECUE, tranche reçue).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte « AAAA-MM-JJ,AAAA-MM-JJ », ou None si aucune ligne n'est là. Exemple :
+      « 2018-09-07,2018-08-02 ».
+      [rend: 1]
+    ⑥ TRAITEMENT — les lignes qui commencent par le préfixe du contrat, dans les deux fichiers ; plus d'une valeur →
+      ValueError ; forme refusée → ValueError (`partie_bien_formee`).
+    ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — un seul lecteur de cette ligne (R-708). Avant le 31-12-2026, seule la sortie était lue : aucune stratégie
+      calculée sur GitHub ne pouvait être jugée (C-104, 23 versions retenues, arrêtée le 31-12-2026 à 00h25).
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — lit.
+    ⑪ TERMINAISON — rend la main, ou lève ValueError.
+    [sort: non]
+    """
+    dites = set()
+    for nom in ("sortie_%s.txt" % k, C.FICHIER_DE_LA_PARTIE_RECUE % k):
+        chemin = os.path.join(ch, "e2", nom)
+        if os.path.isfile(chemin):
+            with open(chemin, encoding="utf-8") as fh:
+                dites |= {l[len(C.LIGNE_DE_LA_PARTIE_JOUEE):].strip() for l in fh if l.startswith(C.LIGNE_DE_LA_PARTIE_JOUEE)}
+    if len(dites) > 1:
+        raise ValueError("la tranche %s dit plusieurs parties de réglage : %s" % (k, " ; ".join(sorted(dites))))
+    if not dites:
+        return None
+    return partie_bien_formee(dites.pop())
+
+
+def partie_bien_formee(texte):
+    """Rend `texte` s'il est « AAAA-MM-JJ,AAAA-MM-JJ », la seconde date au plus tard à la première ; lève ValueError sinon.
+
+    ① RÔLE — La forme des bornes, écrite une fois.
+    ② CONTEXTE D'APPEL — `partie_dite` ; DECOUPER_LA_MOULINETTE.lire_les_blocs, pour chaque bloc qui les porte.
+    ③ ENTRÉE — `texte` : la dernière séance lue, une virgule, la fin des achats. Exemple : « 2018-09-07,2018-08-02 ».
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le texte reçu.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① un texte de la forme attendue · ② deux dates du calendrier · ③ leur ordre.
+    ⑦ UNITÉ — dates AAAA-MM-JJ.
+    ⑧ POURQUOI — les achats finissent avant la dernière séance lue (JOUER_LES_VERSIONS, `fin_utilisable`) ; un bloc abîmé se
+      refuse à l'accueil, pas au moment de juger.
+    ⑨ CE QUI CLOCHE — —
+    ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — rend la main, ou lève ValueError.
+    [sort: non]
+    """
+    from datetime import date
+    if not isinstance(texte, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2},[0-9]{4}-[0-9]{2}-[0-9]{2}", texte):
+        raise ValueError("partie de réglage mal formée : %r" % (texte,))
+    derniere, fin = texte.split(",")
+    try:
+        jours = date.fromisoformat(derniere), date.fromisoformat(fin)
+    except ValueError as e:
+        raise ValueError("partie de réglage mal formée : %r (%s)" % (texte, e))
+    if jours[1] > jours[0]:
+        raise ValueError("partie de réglage mal formée : la fin des achats %s dépasse la dernière séance lue %s" % (fin, derniere))
+    return texte
+
+
+def partie_de_reglage_jouee(racine, ch, t):
+    """Rend les bornes « derniere,fin » que JOUER a jouées, à passer au juge de l'étape ④ ; lève ValueError sinon.
+
+    ① RÔLE — Donner au juge EXACTEMENT la partie de réglage du jeu, que les tranches aient été jouées ici ou sur GitHub.
+    ② CONTEXTE D'APPEL — `faire`, à l'étape juger.
+    ③ ENTRÉE — `racine` : la copie ; `ch` : la chaîne ; `t` : ses témoins (`V.temoins`).
+    ④ CONDITIONS D'ENTRÉE — la garde a passé : tranches et assemblage témoignés, intacts.
+    ⑤ SORTIE — UNE valeur : le texte des bornes.
+      [rend: 1]
+    ⑥ TRAITEMENT — ① `partie_dite` de chaque tranche, et le fichier témoigné TEMOIN_DE_LA_PARTIE s'il existe · ② si une
+      tranche ne dit rien et qu'aucun témoin n'existe : JOUER, sous CONTRATS.OPTION_DIRE_LA_PARTIE, sur la combinatoire et les
+      cours de la chaîne ; il s'arrête avant de jouer · ③ une seule valeur au total, sinon refus · ④ la fin des achats doit
+      être la colonne `periode_fin` de TOUTES les lignes du fichier assemblé, et la dernière séance lue venir avant leur
+      `frontiere_70_30`, sinon refus · ⑤ si ② a servi, témoin TEMOIN_DE_LA_PARTIE : les versions suivantes ne le refont pas.
+    ⑦ UNITÉ — dates.
+    ⑧ POURQUOI — les bornes ne se calculent qu'à un endroit, `JOUER_LES_VERSIONS.main` (R-708). Les six stratégies du livre
+      calculées dans la nuit du 30 au 31-12-2026 n'ont pas rapporté la ligne ; les recalculer prendrait des heures de
+      machines. ④ est la preuve que le JOUER d'aujourd'hui rend la borne de celui qui a joué : `periode_fin` a été écrite,
+      ligne par ligne, par le code du jeu, et elle est couverte par le témoin de l'assemblage.
+    ⑨ CE QUI CLOCHE — la dernière séance lue n'est pas une colonne des résultats : elle n'est recoupée qu'indirectement (la fin
+      des achats s'en déduit, à horizon égal). Une valeur trop tardive est refusée par le juge lui-même
+      (`lecture_permise_pour_regler`), jamais une année d'examen n'est lue.
+    ⑩ EFFET — au plus une fois par chaîne : e2/sortie_partie.txt et une ligne au journal.
+    ⑪ TERMINAISON — rend la main, lève ValueError (refus) ou V.Impossible (délai de `lancer`).
+    [sort: non]
+    """
+    rangs = sorted((e[len("2-tranche-"):] for e in t if e.startswith("2-tranche-")), key=int)
+    dites = {k: partie_dite(ch, k) for k in rangs}
+    valeurs = {v for v in dites.values() if v}
+    a_demander = (not dites or None in dites.values()) and TEMOIN_DE_LA_PARTIE not in t
+    if a_demander:
+        muettes = [k for k in rangs if dites[k] is None]
+        print("PARTIE DE RÉGLAGE : %d tranche(s) sur %d sans leur ligne (calculées ailleurs) — redemandée à JOUER, qui ne joue "
+              "rien" % (len(muettes), len(rangs)))
+        jamais = os.path.join(ch, "e2", "JAMAIS_ECRIT_LES_BORNES_SEULES.csv")
+        code = lancer(racine, ch, "e2/sortie_partie", "programmes/JOUER_LES_VERSIONS.py", ".",
+                      os.path.join(ch, t["1-decliner"][0]), jamais, C.OPTION_DIRE_LA_PARTIE, *options_de_cours(ch),
+                      C.OPTION_TYPES_DE_LA_DECLARATION)
+        if code or os.path.exists(jamais):
+            raise ValueError("introuvable — JOUER n'a pas pu la redire (code %d, e2/sortie_partie.txt)" % code)
+    if a_demander or TEMOIN_DE_LA_PARTIE in t:
+        redite = partie_dite(ch, "partie")
+        if redite is None:
+            raise ValueError("introuvable dans les sorties de JOUER (ligne « %s »)" % C.LIGNE_DE_LA_PARTIE_JOUEE.strip())
+        valeurs.add(redite)
+    if len(valeurs) != 1:
+        raise ValueError("les tranches ne disent pas la même : %s" % " ; ".join(sorted(valeurs)))
+    partie = valeurs.pop()
+    derniere, fin = partie.split(",")
+    lignes = V.lire(os.path.join(ch, t["2-assembler"][0]), ["periode_fin", "frontiere_70_30"])
+    fins, frontieres = ({l[c] for l in lignes} for c in ("periode_fin", "frontiere_70_30"))
+    if fins != {fin} or not all(derniere < f for f in frontieres):
+        raise ValueError("%s ne s'accorde pas avec les résultats assemblés (fin des achats %s, frontière 70/30 %s)"
+                         % (partie, sorted(fins), sorted(frontieres)))
+    if a_demander:
+        V.temoigner(ch, TEMOIN_DE_LA_PARTIE, "e2/sortie_partie.txt")
+    return partie
 
 
 def ajouter_la_fiche(racine, sid, essai, v):
@@ -920,26 +1137,16 @@ def faire(racine, sid, essai, etape, args, maitre=False):
         # ④ SUR LA PARTIE DE RÉGLAGE SEULE (avis d'expert du 18-12-2026, cas (b), décision de Jean-Luc du 18-12-2026 à
         # 13h14 : « 1 », plan de l'expert) : lancé sur les 20 ans, le juge lisait les années d'examen sans reçu et
         # levait RegardNonInscrit (R-505 ③) pour toute fiche qui les couvre — toute vraie stratégie jouée sur les
-        # 20 ans tombait ici depuis A-1076. Les bornes sont celles que JOUER a passées au juge (ligne
-        # CONTRATS.LIGNE_DE_LA_PARTIE_JOUEE de la sortie de la tranche 0) : une seule source (R-708). Absente → refus.
-        import CONTRATS_DES_FICHIERS as CPJ
-        partie = ""
-        for nom_t in sorted((e for e in t if e.startswith("2-tranche-")), key=lambda e: int(e[len("2-tranche-"):])):
-            k_t = nom_t[len("2-tranche-"):]
-            chemin_s = os.path.join(ch, "e2", "sortie_%s.txt" % k_t)
-            if os.path.isfile(chemin_s):
-                lignes_p = [l[len(CPJ.LIGNE_DE_LA_PARTIE_JOUEE):].strip() for l in open(chemin_s, encoding="utf-8")
-                            if l.startswith(CPJ.LIGNE_DE_LA_PARTIE_JOUEE)]
-                if lignes_p:
-                    partie = lignes_p[-1]
-                    break
-        if not partie:
-            print("REFUS ④ : la partie de réglage jouée est introuvable dans les sorties de JOUER (ligne « %s ») — le juge "
-                  "ne peut pas être lancé sans lire les années d'examen" % CPJ.LIGNE_DE_LA_PARTIE_JOUEE.strip())
+        # 20 ans tombait ici depuis A-1076. Les bornes sont celles que JOUER a passées au juge, dites par sa ligne
+        # CONTRATS.LIGNE_DE_LA_PARTIE_JOUEE : une seule source (R-708). Absentes ou en désaccord → refus.
+        try:
+            partie = partie_de_reglage_jouee(racine, ch, t)
+        except ValueError as e:
+            print("REFUS ④ : partie de réglage jouée : %s — le juge ne peut pas être lancé sans lire les années d'examen" % e)
             return 1
         os.makedirs(os.path.join(ch, "e4"), exist_ok=True)
         if lancer(racine, ch, "e4/juge_%s" % ident, "programmes/JUGE_DES_STRATEGIES.py", racine, ident,
-                  *options_de_cours(ch), CPJ.OPTION_DE_LA_PARTIE_DE_REGLAGE + partie, delai=580):
+                  *options_de_cours(ch), C.OPTION_DE_LA_PARTIE_DE_REGLAGE + partie, delai=580):
             print("REFUS ④ : le juge a échoué — aucun témoin ④ n'est écrit")
             return 1
         V.temoigner(ch, "4-juger-%s" % ident, "e4/juge_%s.txt" % ident)
@@ -960,10 +1167,10 @@ def main(argv):
     ⑥ TRAITEMENT — ⓪ l'option « --cours-du-maitre » ôtée de la ligne, refusée (usage, 2) hors de preparer ou écrite
       deux fois · ① arguments (nombre, étape connue ; pour « jouer » : k et N entiers ASCII écrits sans zéro de tête,
       0 ≤ k < N — L-10 et L-7 du RELU Cowork du 25-11-2026) · ② .git refusé (A-861) · ②bis l'étape de calcul hors
-      de GitHub sans exception dite est refusée (`motif_hors_github`, code 1, rien n'est écrit ; lot P) · ③ garde :
+      de GitHub sans accord au BACKLOG est refusée (`motif_hors_github`, code 1, rien n'est écrit ; lot P, A-1696) · ③ garde :
       `V.motifs` exige les témoins des étapes précédentes (et, à juger, la garde de famille), une étape déjà faite est
       refusée, et « jouer k N » est refusé si les tranches déjà jouées sont d'un autre découpage (`V.decoupage_mele`)
-      ; à verdict, `motifs_du_verdict` (④ fait pour chaque retenue, aucun verdict, aucune tentative ouverte) · ④ `faire` · ⑤ les erreurs de fichier et de contrôle converties en code 2.
+      ; à decliner et à jouer, `liste_commune_incomplete` (A-1696) ; à verdict, `motifs_du_verdict` (④ fait pour chaque retenue, aucun verdict, aucune tentative ouverte) · ④ `faire` · ⑤ les erreurs de fichier et de contrôle converties en code 2.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-919 : la chaîne ⓪ ① ② ③ ④ ne se saute pas ; A-1375 : ⑤ non plus, et une seule fois. L-10 du RELU Cowork du 25-11-2026 (14h20) : `k` était
       le TEXTE de l'argument ; « jouer 0 3 » puis « jouer 00 3 » écrivaient deux témoins (2-tranche-0, 2-tranche-00),
@@ -987,7 +1194,7 @@ def main(argv):
     if os.path.lexists(os.path.join(racine, ".git")):
         print("ARRÊT : %s porte .git — la moulinette ne tourne que sur une copie (A-861)" % racine)
         return 2
-    hors_github = motif_hors_github(etape, os.environ)
+    hors_github = motif_hors_github(etape, os.environ, sid, essai)
     if hors_github:
         print("REFUS de l'étape %s — le calcul passe sur GitHub :\n  %s" % (etape, "\n  ".join(hors_github)))
         return 1
@@ -998,6 +1205,11 @@ def main(argv):
             m.append("étape %s déjà faite : un essai ne se refait pas" % etape)
         if etape == "jouer" and not m:
             m += V.decoupage_mele(V.dossier(racine, sid, essai), int(args[1]))
+        if etape in ETAPES_DE_LA_LISTE_COMMUNE and not m:
+            incomplete = liste_commune_incomplete(racine, sid, essai)
+            if incomplete:
+                print("REFUS de l'étape %s — le tableau des réglages n'a pas toute la liste commune :\n  %s" % (etape, "\n  ".join(incomplete)))
+                return 1
         if etape == "verdict" and not m:    # ⑤ : la garde propre à l'examen final (A-1375, R-505 ③)
             m += motifs_du_verdict(V.dossier(racine, sid, essai), V.temoins(V.dossier(racine, sid, essai)))
         if m:

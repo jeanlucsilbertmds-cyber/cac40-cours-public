@@ -59,10 +59,11 @@ def copier(racine):
     return d
 
 
-# DEUX LIGNES FIGÉES le 26-12-2026 (copies de C-114 et C-119, numéros hors du catalogue) : les vraies changent le jour où l'idée
-# reçoit sa stratégie, et rougiraient des livraisons sans rapport.
-FIGEES = """C-90001;ligne figée, une reprise de moyenne;Acheter une action le jour où sa clôture repasse au-dessus de la moyenne de ses 20 dernières clôtures.;Tournant;épreuve;2026-10-22;cours journaliers d'une valeur;ouverture du lendemain;signal par valeur;TEXTE:épreuve, ligne figée 1
-C-90002;ligne figée, une cassure en séance;Acheter une action quand une bougie de 5 minutes clôture au-dessus du plus haut des 15 premières minutes.;Élan;épreuve;2026-10-22;cours intraday;pendant la séance;signal par valeur;TEXTE:épreuve, ligne figée 2
+# DEUX LIGNES INVENTÉES (figées le 26-12-2026, réécrites le 30-12-2026 : ce fichier est PUBLIC, une vraie ligne ne s'y écrit jamais,
+# A-1690), de la forme des vraies, numéros hors du catalogue : une vraie ligne change le jour où l'idée reçoit sa stratégie, et
+# rougirait des livraisons sans rapport. La station se déduit des trois cases « donnée ; moment ; type », gardées.
+FIGEES = """C-90001;ligne figée, une moyenne inventée;Acheter une action inventée après un passage inventé.;Tournant;épreuve;2026-01-01;cours journaliers d'une valeur;ouverture du lendemain;signal par valeur;TEXTE:épreuve, ligne figée 1
+C-90002;ligne figée, une cassure inventée en séance;Acheter une action inventée sur une bougie inventée.;Élan;épreuve;2026-01-01;cours intraday;pendant la séance;signal par valeur;TEXTE:épreuve, ligne figée 2
 """
 
 

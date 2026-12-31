@@ -1322,10 +1322,17 @@ OPTION_DE_LA_PARTIE_DE_REGLAGE = "--partie-de-reglage="
 # LA PARTIE DE RÉGLAGE JOUÉE, DITE PAR JOUER POUR L'ÉTAPE ④ (avis d'expert du 18-12-2026, cas (b) : l'étape ④ de
 # ENCHAINER_LA_MOULINETTE lançait le juge sur les 20 ans sans reçu → RegardNonInscrit pour toute fiche qui couvre les
 # années d'examen) : JOUER écrit UNE ligne « <préfixe><dernière séance lue>,<fin de la période jouée> » — les deux bornes
-# qu'il passe lui-même au juge par OPTION_DE_LA_PARTIE_DE_REGLAGE — et l'étape ④ la relit dans la sortie de la tranche 0
+# qu'il passe lui-même au juge par OPTION_DE_LA_PARTIE_DE_REGLAGE — et l'étape ④ la relit dans la sortie de chaque tranche
 # pour passer au juge EXACTEMENT les mêmes bornes (R-708 : une seule source, jamais recalculées ailleurs). Une borne
 # fausse est sans danger : le juge refuse toute lecture hors des 70 % moins la bande (`lecture_permise_pour_regler`).
 LIGNE_DE_LA_PARTIE_JOUEE = "PARTIE DE RÉGLAGE JOUÉE (pour l'étape ④) : "
+# UNE TRANCHE CALCULÉE SUR GITHUB (31-12-2026) : la sortie de JOUER reste sur la machine. La même ligne voyage dans le bloc de
+# tranche (champ CHAMP_DE_LA_PARTIE_JOUEE) et le centre l'écrit dans FICHIER_DE_LA_PARTIE_RECUE. Pour les tranches calculées
+# avant cette date, dont le bloc ne la porte pas, l'enchaîneur la redemande à JOUER lui-même, qui s'arrête juste après l'avoir
+# écrite, sans rien jouer (OPTION_DIRE_LA_PARTIE).
+CHAMP_DE_LA_PARTIE_JOUEE = "partie_jouee"
+FICHIER_DE_LA_PARTIE_RECUE = "partie_jouee_%s.txt"
+OPTION_DIRE_LA_PARTIE = "--dire-la-partie-de-reglage"
 
 # LE TEST DU PIRE IMPOSSIBLE FAUTE DE STOP, DIT PAR LE JUGE ET RELU PAR JOUER (25-12-2026, A-645) : quand une fiche « sans
 # stop » détient une action dont le cours disparaît, le juge écrit cette phrase et rend 1 (A-1388, R-734). JOUER le lance

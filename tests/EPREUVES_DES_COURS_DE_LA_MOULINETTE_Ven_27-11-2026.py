@@ -55,20 +55,18 @@ USAGE
 ⑪ TERMINAISON — Chaque programme lancé est borné (120 s, 600 s pour K13). [sort: oui — code]
 """
 
-# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
-# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
-# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
-# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
-# l'épreuve s'arrête au chargement (R-734).
-import os as _os_garde, re as _re_garde  # noqa: E402
+# LA GARDE DE « JOUER » (lot P ; A-1696, 30-12-2026) : hors de GitHub, l'enchaîneur n'admet « jouer » que sur un accord écrit au BACKLOG
+# officiel pour CETTE stratégie et CET essai. L'épreuve en fabrique un, factice, pour ses fiches factices ; il vaut pour ce processus et
+# ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de l'environnement de l'enchaîneur).
+import os as _os_garde, re as _re_garde, sys as _sys_garde  # noqa: E401,E402
+_sys_garde.path.insert(0, _os_garde.path.join(_os_garde.path.dirname(_os_garde.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as _outil_garde  # noqa: E402
+_outil_garde.accord_hors_github([("FAUX-LANCEUR-V1", "E01")])
 
 # LA COPIE DE CERTIFICATION (cause 01 a, superviseur R-759 du 09-12-2026) : cette épreuve ne tourne que sur une copie
 # SANS .git ; elle le DÉCLARE ici, et programmes/CERTIFIER_LA_VERSION.py (`copie_declaree`) la joue sur une copie
 # sans .git, vérifiée. Sans cette ligne, elle recevait la copie commune et s'arrêtait (« porte .git »).
 COPIE_DE_CERTIFICATION = "sans_git"
-_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
-    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
-    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve des cours de la moulinette : copie jetable (lot P, réunion 2)"
 import csv
 import importlib.util
 import json
@@ -403,8 +401,8 @@ SABOTAGES = [
     ("SA9", "assembler sans --cours=", ENCH, "*[os.path.join(ch, t[e][0]) for e in noms], *options_de_cours(ch)):",
      "*[os.path.join(ch, t[e][0]) for e in noms]):", False),
     # ancre mise à jour le 18-12-2026 : l'étape ④ passe aussi la partie de réglage (avis d'expert, RegardNonInscrit)
-    ("SA10", "juge sans --cours=", ENCH, "racine, ident,\n                  *options_de_cours(ch), CPJ.OPTION_DE_LA_PARTIE_DE_REGLAGE",
-     "racine, ident,\n                  CPJ.OPTION_DE_LA_PARTIE_DE_REGLAGE", False),
+    ("SA10", "juge sans --cours=", ENCH, "racine, ident,\n                  *options_de_cours(ch), C.OPTION_DE_LA_PARTIE_DE_REGLAGE",
+     "racine, ident,\n                  C.OPTION_DE_LA_PARTIE_DE_REGLAGE", False),
     ("SA11", "--cours-du-maitre ignoré à ⓪", ENCH, "fh.write((MOT_DU_MAITRE if maitre else COURS_DES_VINGT_ANS)",
      "fh.write((COURS_DES_VINGT_ANS)", False),
     ("SA12", "option acceptée hors de ⓪", ENCH, '(maitre and argv[4:5] != ["preparer"])', "False", False),

@@ -87,18 +87,17 @@ USAGE
 ⑪ TERMINAISON — Chaque lancement est borné à 120 s. [sort: oui — code]
 """
 
-# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
-# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
-# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
-# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
-# l'épreuve s'arrête au chargement (R-734).
-import os as _os_garde, re as _re_garde  # noqa: E402
-_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
-    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
-    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve du lanceur : copie jetable, fiche d'épreuve (lot P, réunion 2)"
+# LA GARDE DE « JOUER » (lot P ; A-1696, 30-12-2026) : hors de GitHub, l'enchaîneur n'admet « jouer » que sur un accord écrit au BACKLOG
+# officiel pour CETTE stratégie et CET essai. L'épreuve en fabrique un, factice, pour ses fiches factices ; il vaut pour ce processus et
+# ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de l'environnement de l'enchaîneur).
+import os as _os_garde, re as _re_garde, sys as _sys_garde  # noqa: E401,E402
+_sys_garde.path.insert(0, _os_garde.path.join(_os_garde.path.dirname(_os_garde.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as _outil_garde  # noqa: E402
+_outil_garde.accord_hors_github([("FAUX-LANCEUR-V1", "E01"), ("C5E10-QA-V1", "E01"), ("FAUX-SUIVANTE", "E01"), ("FAUX-NON-VALIDEE", "E01")])
 import hashlib
 import json
 import os
+import csv
 import shutil
 import subprocess
 import sys
@@ -150,7 +149,7 @@ def ecrire(p, lignes):
     with open(p, "w", newline="") as fh:
         w = csv.DictWriter(fh, fieldnames=CHAMPS, lineterminator="\n")
         w.writeheader(); w.writerows(lignes)
-CHAMPS = ["id_version", "tp", "sl", "horizon", "univers", "gain"]
+CHAMPS = ["id_version", "tp", "sl", "horizon", "univers", "gain", "periode_fin", "frontiere_70_30"]
 if sys.argv[1] == "--assembler":
     # « --cours=… » (l'enchaîneur le passe depuis le 27-11-2026, A-1076) n'est pas une tranche
     comb, sortie, tranches = sys.argv[2], sys.argv[3], [a for a in sys.argv[4:] if not a.startswith("--")]
@@ -185,6 +184,12 @@ if sys.argv[1] == "--assembler":
         w.writerows(l for i in ids for l in series.get(i, []))
     sys.exit(0)
 comb, sortie, tranche = sys.argv[2], sys.argv[3], sys.argv[4]
+import CONTRATS_DES_FICHIERS as C
+derniere = max(c["date"] for c in lire(os.path.join("donnees", "cours_factices_2024.csv")))
+if C.OPTION_DIRE_LA_PARTIE in sys.argv:   # les bornes seules, comme le vrai JOUER depuis le 31-12-2026 : rien n'est joué
+    if not os.path.exists("SANS_PARTIE_JOUER"):
+        print("%s%s,%s" % (C.LIGNE_DE_LA_PARTIE_JOUEE, derniere, derniere))
+    sys.exit(0)
 try:
     k, n = lire_la_tranche([tranche])      # refuse k >= N comme le vrai (L-12 du RELU Cowork du 25-11-2026)
 except ValueError as e:
@@ -195,13 +200,13 @@ cours = lire(os.path.join("donnees", "cours_factices_2024.csv"))
 if any(c["date"] < "2024-01-01" for c in cours):
     print("doublure : date d'avant 2024 refusée"); sys.exit(3)
 somme = sum(float(c["cloture"]) for c in cours)
-jouees = [dict(l, gain=round(somme * float(l["tp"]) / 1000, 2)) for l in decouper(lire(comb), k, n)]
+jouees = [dict(l, gain=round(somme * float(l["tp"]) / 1000, 2), periode_fin=derniere, frontiere_70_30="2030-01-01")
+          for l in decouper(lire(comb), k, n)]
 ecrire(sortie, jouees)
 # LA PARTIE DE RÉGLAGE JOUÉE, comme le vrai JOUER depuis le 18-12-2026 (relue par l'étape ④ de l'enchaîneur ; ligne au
 # CONTRAT, R-708) ; le fichier SANS_PARTIE_JOUER dans la copie la fait omettre (l'étape ④ doit alors refuser)
 if not os.path.exists("SANS_PARTIE_JOUER"):
-    import CONTRATS_DES_FICHIERS as C
-    print("%s%s,%s" % (C.LIGNE_DE_LA_PARTIE_JOUEE, max(c["date"] for c in cours), max(c["date"] for c in cours)))
+    print("%s%s,%s" % (C.LIGNE_DE_LA_PARTIE_JOUEE, derniere, derniere))
 # LES SÉRIES À CÔTÉ DE LA TRANCHE, comme le vrai JOUER hors essai déclaré (lot SERIESK) : une ligne par version, au nom
 # et à l'en-tête du CONTRAT ; le fichier SANS_SERIES_JOUER_<k> dans la copie les fait omettre (épreuve de DECOUPER).
 if not os.path.exists("SANS_SERIES_JOUER_%d" % k):
@@ -251,6 +256,7 @@ racine, ident = sys.argv[1:3]
 if os.path.exists(os.path.join(racine, "SABOTAGE_JUGE")):
     print("doublure : juge en échec demandé"); sys.exit(1)
 print("doublure du juge : %s jugée (aucun cours lu)" % ident)
+print("doublure du juge, options : %s" % " ".join(sys.argv[3:]))
 ''',
 }
 
@@ -354,7 +360,14 @@ def fabriquer(dossier, valide=True, module="programmes/MODULE_FAUX_NEUF.py"):
     with open(os.path.join(dossier, "donnees", "combinatoires",
                            "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI)), "w", encoding="utf-8") as fh:
         fh.write("strategie,essai,parametre,valeur_fiche,valeurs_a_essayer,unite,jouable,raison,valide_par,prepare_le\n")
-        for p, v in (("tp", "3;4;5"), ("sl", "2"), ("horizon", "10"), ("univers", "CAC40")):
+        # TOUTE LA LISTE COMMUNE, lue dans le vrai VOISINAGE.csv (A-1696) : l'enchaîneur refuse un tableau raccourci ; la doublure
+        # de DECLINER en fait sept versions quoi qu'il porte
+        commune = os.path.join(SOURCE_DES_PROGRAMMES, "..", "donnees", "combinatoires", "VOISINAGE.csv")
+        shutil.copyfile(commune, os.path.join(dossier, "donnees", "combinatoires", "VOISINAGE.csv"))
+        with open(commune, encoding="utf-8-sig", newline="") as fc:
+            listes = {l["parametre"]: l["liste"] for l in csv.DictReader(fc)}
+        for p, v in (("tp", listes["tp"] or "2;3;4;5;6;7;8"), ("sl", listes["sl"]), ("horizon", listes["horizon"]),
+                     ("quand_jouer", listes["quand_jouer"]), ("univers", "CAC40")):
             fh.write("%s,%s,%s,x,%s,u,OUI,factice,%s,2026-11-25 12h00 Paris\n" % (SID, ESSAI, p, v, mention))
     with open(os.path.join(dossier, "donnees", "cours_factices_2024.csv"), "w", encoding="utf-8") as fh:
         fh.write("date,cloture\n")
@@ -601,7 +614,7 @@ def les_cas(prog, travail):
     ok = code == 0 and FIN in out and e.get("statut") == "TERMINÉ" and e.get("message", "").startswith(FIN) \
         and j == attendu | juges and sha(os.path.join(a, *REGISTRE_DES_STRATEGIES.split("/"))) != reg \
         and len(e.get("etapes", [])) == N + 6 \
-        and e.get("ou_jouer", {}).get("ou") == "local" and "exception" in e.get("ou_jouer", {}).get("raison", "")
+        and e.get("ou_jouer", {}).get("ou") == "local" and "accord hors GitHub" in e.get("ou_jouer", {}).get("raison", "")
     r.append(("C1 passage complet ⓪→④, deux versions jugées", ok, "code %d, %d étapes, témoins %d" %
               (code, len(e.get("etapes", [])), len(j))))
     # C2 — reprise d'une chaîne finie : rien n'est relancé, même arrêt.
@@ -943,7 +956,7 @@ elif mode == "ou":
         os.environ[L.E.VARIABLE_DE_GITHUB] = L.E.VALEUR_SUR_GITHUB
     else:
         os.environ.pop(L.E.VARIABLE_DE_GITHUB, None)
-    r["rendu"] = list(L.ou_jouer(a["copie"], a.get("clone")))
+    r["rendu"] = list(L.ou_jouer(a["copie"], a.get("clone"), "FAUX-LANCEUR-V1", "E01"))
 else:
     try:
         r["code"] = L.main(["lanceur", a["copie"], a["sid"], a["essai"]] + a.get("options", []))

@@ -159,15 +159,13 @@ USAGE
   la moulinette). [sort: oui — code]
 """
 
-# LA GARDE DE « JOUER » (lot P, ligne E3-SUR-GITHUB ; posée à la réunion 2 du 03-12-2026) : l'enchaîneur refuse l'étape
-# « jouer » hors de GitHub sans exception DITE AVEC SA RAISON (A-835 : « chaque exception se dit avec sa raison »). Cette
-# épreuve la pose pour tout son processus et ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de
-# l'environnement de l'enchaîneur). Le NOM de la variable est lu dans l'enchaîneur, jamais recopié (R-708) ; introuvable,
-# l'épreuve s'arrête au chargement (R-734).
-import os as _os_garde, re as _re_garde  # noqa: E402
-_os_garde.environ[_re_garde.search(r'^VARIABLE_D_EXCEPTION = "([A-Z_]+)"', open(_os_garde.path.join(
-    _os_garde.path.dirname(_os_garde.path.abspath(__file__)), "..", "programmes", "ENCHAINER_LA_MOULINETTE.py"),
-    encoding="utf-8").read(), _re_garde.M).group(1)] = "épreuve par propriétés de la chaîne : fiche factice, copie jetable (lot P, réunion 2)"
+# LA GARDE DE « JOUER » (lot P ; A-1696, 30-12-2026) : hors de GitHub, l'enchaîneur n'admet « jouer » que sur un accord écrit au BACKLOG
+# officiel pour CETTE stratégie et CET essai. L'épreuve en fabrique un, factice, pour ses fiches factices ; il vaut pour ce processus et
+# ses enfants, ici ET sur GitHub (elle retire, ou peut retirer, GITHUB_* de l'environnement de l'enchaîneur).
+import os as _os_garde, re as _re_garde, sys as _sys_garde  # noqa: E401,E402
+_sys_garde.path.insert(0, _os_garde.path.join(_os_garde.path.dirname(_os_garde.path.abspath(__file__)), "outils"))
+import PREPARER_UNE_CHAINE_D_EPREUVE as _outil_garde  # noqa: E402
+_outil_garde.accord_hors_github([("PROP-BEB", "E01")])
 import collections
 import csv
 import hashlib
@@ -1145,6 +1143,7 @@ CALME = (100.5, 101.0, 99.5, 100.5)            # ouverture, plus haut, plus bas,
 ACHAT = (100.0, 101.0, 99.5, 100.5)            # la séance d'achat : ouverture 100,00 (R-601)
 OCT26 = ("2026-10-15", "2026-10-16", "2026-10-19", "2026-10-20", "2026-10-21", "2026-10-22", "2026-10-23", "2026-10-26",
          "2026-10-27", "2026-10-28", "2026-10-29", "2026-10-30", "2026-11-02", "2026-11-03", "2026-11-04")
+VRAI_JOURNAL = "vrai_journal_pour_K11.csv"       # dans R, hors de donnees/ : aucun programme de la chaîne ne le lit
 CAS_CONNUS = (
     # K01 — STOP TOUCHÉ À LA DEUXIÈME SÉANCE APRÈS L'ACHAT : plus bas 97,00 sous 97,50, ouverture 99,50 au-dessus.
     dict(id="K01", quoi="stop touché à la séance k=2", code="FABC", horizon="3", signal="2024-01-08", jours=JAN24,
@@ -1225,17 +1224,7 @@ CAS_CONNUS = (
          signal="2024-01-08", jours=JAN24, barres={"2024-01-09": (100.0, 100.5, 97.0, 98.0)}, saut=False,
          attendu=dict(date_entree="2024-01-09", pe=100.0, motif="SL", date_sortie="2024-01-09", px=97.5, frais=296.25,
                       net=-2796.25, px_conv=97.5, net_conv=-2796.25)),
-    # K11 — CALQUÉ SUR UNE VRAIE LIGNE DU JOURNAL (R-732) : donnees/claude_journal_trades.csv, ligne
-    # « C5E10-QA-V1,EIFFAGE,2026-10-21,98.00000,2026-11-02,101.92000,TP,3294.00,101.92000,3294.00,un_jeton,,,REEL,REEL ».
-    # Mêmes dates, mêmes prix, mêmes seuils (+4,0 % / −2,5 %, horizon 20 : la fiche C5E10-QA-V1), valeur taxée (Eiffage
-    # l'est en 2026 ; ici FABB, taxée) ; seules les séances autour sont fabriquées. Frais : 150,00 + 400,00 (0,4 %) +
-    # 156,00 (104 000 € à la vente) = 706,00 € ; P&L 4 000,00 − 706,00 = +3 294,00 €, le montant même du journal.
-    dict(id="K11", quoi="vraie ligne du journal : EIFFAGE du 21-10-2026 (R-732)", code="FABB", horizon="20",
-         signal="2026-10-20", jours=OCT26, calme=(98.5, 99.0, 97.5, 98.5),
-         barres={"2026-10-21": (98.0, 99.0, 97.5, 98.5), "2026-11-02": (99.5, 102.3, 99.0, 102.0)}, saut=False,
-         periode="2026-10-01 -> 2026-11-30",
-         attendu=dict(date_entree="2026-10-21", pe=98.0, motif="TP", date_sortie="2026-11-02", px=101.92, frais=706.0,
-                      net=3294.0, px_conv=101.92, net_conv=3294.0)),
+    # K11 — UNE VRAIE LIGNE DU JOURNAL (R-732) : elle n'est pas écrite ici (fichier PUBLIC, A-1690), `cas_du_journal` la lit.
     # ─── LES SEUILS TOUCHÉS PILE (relecteur neuf du 20-11-2026, défaut MOYEN) ───────────────────────────────────────
     # POURQUOI. Sabotage qui le prouvait : « bar["high"] >= tp » devenu « > tp » dans `MODULE_POSITIONS.tester_seance`
     # laissait la suite verte. Les cours fabriqués ne tombent jamais pile sur un seuil, et la zone morte de 1e-3 € de
@@ -1349,7 +1338,7 @@ def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai="poser"):
         fh.write("# FABRIQUÉ par l'épreuve par propriétés (A-945) : valeurs factices, 2024 à 2026 seulement\n")
         w = csv.DictWriter(fh, fieldnames=colonnes_ttf, lineterminator="\n")
         w.writeheader()
-        for an in ("2024", "2025", "2026"):       # 2026 : le cas K11, calqué sur une vraie ligne du journal (R-732)
+        for an in ("2024", "2025", "2026"):       # 2026 : le cas K11, une vraie ligne du journal (R-732)
             for k, c in enumerate(CODES_FAB):
                 if an != "2024" and c == CODES_FAB[0]:
                     continue
@@ -1363,6 +1352,8 @@ def fabriquer_r(racine, R, fiches, durs=False, largeur_d_essai="poser"):
         entete_div = fh.readline()
     with open(os.path.join(R, DIVIDENDES), "w", encoding="utf-8", newline="") as fh:
         fh.write(entete_div if entete_div.endswith("\n") else entete_div + "\n")
+    # K11 (R-732, A-1690) : le vrai journal est copié dans R, hors de donnees/ ; `cas_du_journal` y lit sa ligne
+    shutil.copyfile(os.path.join(racine, "donnees", "claude_journal_trades.csv"), os.path.join(R, VRAI_JOURNAL))
     with open(os.path.join(racine, REG), encoding="utf-8-sig") as fh:
         entete = fh.readline()
     with open(os.path.join(R, REG), "w", encoding="utf-8", newline="") as fh:
@@ -1713,8 +1704,40 @@ def comparer_au_litteral(obtenu, attendu, cles):
     return rendu
 
 
+def cas_du_journal(R):
+    """K11 — le cas tiré d'une vraie ligne du journal des trades, lue à l'exécution et jamais écrite ici.
+    ① RÔLE — R-732 (un cas au moins vient d'une vraie ligne) sans publier la ligne (A-1690, 30-12-2026). ② CONTEXTE D'APPEL —
+    `jouer_les_cas_connus`, une fois. ③ ENTRÉE — R, où la fabrication a copié le vrai journal sous VRAI_JOURNAL (la suite ne lit rien
+    dans le dépôt réel : garde A-945). ④ CONDITIONS D'ENTRÉE — ce journal porte une vente à l'objectif, sous le barème REEL,
+    dont l'achat et la vente sont dans OCT26 ; sinon ValueError (R-734). ⑤ SORTIE — UNE
+    valeur : un cas de la forme de CAS_CONNUS. [rend: 1] ⑥ TRAITEMENT — la première ligne qui convient donne dates, prix et
+    gain ATTENDU ; les séances autour sont fabriquées en proportion du prix d'achat, loin des seuils de la fiche (+4,0 % /
+    −2,5 %) ; la valeur jouée est FABB, taxée en 2026. Frais attendus, à la main : 100 000 € × (0,15 % + 0,4 %) à l'achat, 0,15 % de
+    la vente. ⑦ UNITÉ — euros. ⑧ POURQUOI — le gain attendu est celui du journal : si le juge, le teneur ou les frais
+    changent, K11 rougit. ⑨ CE QUI CLOCHE — une valeur NON taxée au journal rougirait à tort (aucune sous REEL au 30-12-2026). ⑩ EFFET —
+    lit un fichier de R. ⑪ TERMINAISON — rend la
+    main ou lève. [sort: non]"""
+    _e, lignes = lire_csv(os.path.join(R, VRAI_JOURNAL))
+    v = next((l for l in lignes if l["motif_sortie"] == "TP" and l["bareme_reel"] == "REEL"
+              and l["date_entree"] in OCT26[1:] and l["date_sortie"] in OCT26), None)
+    if v is None:
+        raise ValueError("K11 : aucune vente à l'objectif de fin octobre 2026, sous le barème REEL, au vrai journal (R-732)")
+    pe, px, net = float(v["prix_entree"]), float(v["prix_sortie"]), float(v["pnl_net_eur"])
+
+    def barre(*parts):
+        """Une séance en proportion du prix d'achat (ouverture, plus haut, plus bas, clôture). [rend: 1] [sort: non]"""
+        return tuple(round(pe * x, 4) for x in parts)
+    return dict(id="K11", quoi="vraie ligne du journal, achat du %s (R-732)" % v["date_entree"], code="FABB", horizon="20",
+                signal=OCT26[OCT26.index(v["date_entree"]) - 1], jours=OCT26, calme=barre(1.005, 1.01, 0.995, 1.005),
+                barres={v["date_entree"]: (pe,) + barre(1.01, 0.995, 1.005), v["date_sortie"]: barre(1.015, 1.044, 1.01, 1.041)},
+                saut=False, periode="2026-10-01 -> 2026-11-30",
+                attendu=dict(date_entree=v["date_entree"], pe=pe, motif="TP", date_sortie=v["date_sortie"], px=px,
+                             frais=round(100000.0 * 0.0055 + 100000.0 * px / pe * 0.0015, 2), net=net,
+                             px_conv=float(v["prix_sortie_convention"]), net_conv=float(v["pnl_net_convention_eur"])))
+
+
 def jouer_les_cas_connus(R, ctx, ME):
-    """Joue chaque cas de CAS_CONNUS par le juge (`jouer`), par le teneur (`tenir`, séance par séance), par la mesure
+    """Joue chaque cas de CAS_CONNUS, et K11 (`cas_du_journal`), par le juge (`jouer`), par le teneur (`tenir`, séance par séance), par la mesure
     (`mesurer_une_strategie`) et par le témoin `_c5e10_sortie`, et confronte chacun aux LITTÉRAUX.
     ① RÔLE — l'étalonnage indépendant de ETA, POS et GAIN (réparation du 20-11-2026). ② CONTEXTE D'APPEL — `suite`, une
     fois. ③ ENTRÉE — R, le contexte (CT, J, pos, TE, mnemo), le module de mesure. ④ CONDITIONS D'ENTRÉE — R fabriqué
@@ -1730,7 +1753,7 @@ def jouer_les_cas_connus(R, ctx, ME):
     comptabilité, de cumul le gain réel (un jeton) ou de convention (jetons illimités) attendu. Un cas qui porte
     `ecart_connu` et rend EXACTEMENT cet écart-là est relevé comme ÉCART CONNU (ni vert, ni rouge) ; tout autre rendu est
     un défaut. ⑦ UNITÉ — euros ; seuils en pourcents écrits. ⑧ POURQUOI — superviseur R-759 du 20-11-2026 : « la vraie
-    indépendance vient des CAS CONNUS » ; R-732 : K11 est calqué sur une vraie ligne du journal. ⑨ CE QUI CLOCHE —
+    indépendance vient des CAS CONNUS » ; R-732 : K11 est une vraie ligne du journal. ⑨ CE QUI CLOCHE —
     ① le témoin chiffre ses frais par `frais_aller_retour` : il ne témoigne que de la sortie ; ② le teneur tourne sans
     lecture (le calendrier est l'union des dates des séries : d'où la valeur « calendrier » de K07) ; ③ la fiche des cas
     n'est pas passée par le contrat (`manques_du_contrat`) : elle n'est pas au registre de R. ⑩ EFFET — charge le module
@@ -1742,7 +1765,7 @@ def jouer_les_cas_connus(R, ctx, ME):
     connus = []
     cles_op = ("date_entree", "pe", "motif", "date_sortie", "px", "frais", "net")
     cles_t = ("date_entree", "pe", "motif", "date_sortie", "px", "net", "px_conv", "net_conv")
-    for cas in CAS_CONNUS:
+    for cas in CAS_CONNUS + (cas_du_journal(R),):
         k, att, ec = cas["id"], cas["attendu"], cas.get("ecart_connu")
         nom = ctx["mnemo"][cas["code"]]
         calme = cas.get("calme", CALME)
@@ -3677,6 +3700,7 @@ def beb(R, racine, sabotage):
     # « --cours-du-maitre » à ⓪ (A-1076, 27-11-2026) : 2024 et après seulement (A-952), le maître comme avant le lot L1
     etapes = (("⓪ PREPARER", ["preparer", "--cours-du-maitre"]), ("① DECLINER", ["decliner"]), ("② JOUER_LES_VERSIONS", ["jouer", "0", "1"]),
               ("② assembler", ["assembler"]), ("③ TRIER_LES_VARIANTES", ["trier"]))
+    OUTIL.accord_hors_github([(i, ESSAI) for i in conformes + refusees])   # A-1696 : ces fiches factices, une par une
     for ident in conformes + refusees:
         # LE TABLEAU DE LA CONFORME POUR LES DEUX, lu sur la fiche CONFORME elle-même : S-BEB22 donne à PROP-BEB-X un
         # « sl » mal signé (« +2% ») ; lire ses seuils ici faisait lever `seuil_de_la_fiche` DANS l'épreuve, avant tout
@@ -4934,6 +4958,7 @@ def fabriquer_w(racine, W, fiches, victime):
     for d in ("combinatoires", "sources_indice"):
         if os.path.isdir(os.path.join(racine, "donnees", d)):
             shutil.copytree(os.path.join(racine, "donnees", d), os.path.join(W, "donnees", d))
+    OUTIL.monde_d_epreuve(W)   # la liste commune y est plus courte (A-1696)
     ajouter_au_registre(W, fiches)
     lignes = open(os.path.join(W, TTF), encoding="utf-8").read().split("\n")
     vic = [l for l in lignes if l.startswith("2025,%s," % victime)]

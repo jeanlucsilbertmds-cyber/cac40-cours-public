@@ -15,22 +15,25 @@ jour le montre), ou par une ligne RÉÉCRITE SUR PLACE (seule l'histoire du dép
 14-11-2026, fait F10 : IND-001-RETEST a été rempli sur place le 11-11-2026, et un contrôle qui ne compare que les
 lignes présentes ne le voit pas).
 
-UNE RÉSERVE, QUI REVIENT À JEAN-LUC. Dans l'histoire, une fiche REFUSÉE (incomplète : le juge ne peut pas la jouer)
-qu'on complète sur place change d'empreinte. C'est la question ⑥ du superviseur R-759 du 14-11-2026 : « Compléter sur
-place une fiche qui n'a jamais été jouée ni jugée est-il permis, ou faut-il un nouvel identifiant ? ». Tant qu'elle
-n'est pas tranchée, l'épreuve ne rougit PAS sur une complétion : elle la NOMME (« COMPLÉTIONS — question ⑥ »). Elle
-rougit sur tout changement d'empreinte d'une ligne qui était JOUABLE : sur ce cas-là, les deux réponses possibles à
-la question ⑥ disent « autre stratégie ». Si Jean-Luc répond « nouvel identifiant », une condition change dans
-`histoire_du_registre` (voir son ⑨) et l'épreuve rougit aussitôt sur les fiches nommées.
+LA FICHE COMPLÉTÉE (question ⑥ du superviseur R-759, TRANCHÉE par Jean-Luc le 14-11-2026 à 14h32, « 1 », A-776) :
+« Autorisé uniquement tant que la stratégie n'a jamais été testée ni jugée, et la trace est gardée. Dès le premier test,
+toute modification crée une nouvelle stratégie. » Pour une LIGNE AJOUTÉE (U1, U2, U3), l'épreuve NE DEVINE PAS si la
+fiche a été testée : un test peut n'être écrit que dans une phrase de la note (C1-005-RETEST, testée le 26-04-2026 ;
+superviseur M du 30-12-2026, M1). Dès qu'une ligne ajoutée donne deux réglages à un identifiant, ROUGE ; seule exception : la table
+COMPLETIONS_PERMISES, une ligne par fiche complétée avant tout test, avec le commit, la décision et la preuve datée
+(superviseur N du 30-12-2026). Dans L'HISTOIRE (U3), une ligne refusée complétée SUR PLACE est seulement NOMMÉE, même
+après un test (MA200-S1, A-776) : trou connu, BACKLOG A-1691 ; une ligne JOUABLE réécrite rougit une fois sur la
+version officielle, pas dans une version en attente (BACKLOG A-1692).
 
 LES CAS, JOUÉS DANS UNE COPIE DU DÉPÔT (sans .git) ; l'histoire est lue en lecture seule dans le dépôt donné :
-  U1 le vrai registre du commit courant (R-732) : pour chaque identifiant, une seule empreinte ; et
-     `versions_du_registre` rend 1 pour chaque identifiant (la propriété citée par le superviseur, R2) ; les deux
-     relevés s'accordent.
+  U1 le vrai registre du commit courant (R-732) : pour chaque identifiant, une seule empreinte, sauf la suite exacte
+     d'une complétion déclarée ; `versions_du_registre` compte, pour chaque identifiant, autant de versions que sa suite
+     a de termes ; chaque ligne de la table est juste et sert encore.
   U2 des registres fabriqués à partir de VRAIES lignes : la ligne 70 de C5-EI-PARAMS recopiée sous le même
      identifiant avec un tp de +9,0 % (le cas de l'épreuve E5 de la branche v7-E4) puis avec un stop de −1,0 % →
      rouge sur C5-EI-PARAMS, et sur lui seul ; la dernière ligne de MA200-S1 recopiée avec une note changée, et la
-     ligne de C5-EI-PARAMS recopiée avec une entrée vide → aucun rouge (cas qui doivent échouer à rougir).
+     ligne de C5-EI-PARAMS recopiée avec une entrée vide → aucun rouge (cas qui doivent échouer à rougir) ; cinq vraies
+     fiches déjà testées, complétées après coup → rouge ; IND-003-RETEST, déclarée, changée ou vidée ensuite → rouge.
   U3 la vraie histoire de la branche principale : aucun changement d'empreinte d'une ligne jouable ; les complétions
      sont nommées.
   U4 une histoire fabriquée dans un dépôt git jetable, avec de vraies lignes : une réécriture sur place du tp d'une
@@ -39,12 +42,14 @@ LES CAS, JOUÉS DANS UNE COPIE DU DÉPÔT (sans .git) ; l'histoire est lue en le
   U5 l'empreinte ne dépend pas du lancement : calculée sous deux graines de hachage, elle est identique, alors que
      l'écriture brute de la lecture (`repr`) diffère — ce qui prouve que le cas a des dents.
   U6 un dépôt superficiel (sans histoire) rend INCONNU, jamais « aucune réécriture » (R-734).
+  U12 la table des complétions : une ligne fausse, inutile ou au commit illisible se voit ; un commentaire ajouté au module
+     du signal n'y change rien (les empreintes se recalculent, elles ne s'écrivent pas).
 
 USAGE : python3 -B tests/EPREUVES_UN_IDENTIFIANT_UNE_EMPREINTE_Sam_14-11-2026.py <racine> [--saboter | nom]
   sans option : Z0, le dépôt tel quel ; --saboter : Z0 puis chaque sabotage ; un nom de sabotage : celui-là seul.
 CODE : 0 si Z0 est tout vert et que chaque sabotage joué fait rougir au moins un cas ; 1 sinon ; 2 si la racine est
-inutilisable, si son histoire est illisible (dépôt superficiel, branche principale absente : les seuls cas rouges de
-Z0 disent INCONNU), si une cible de sabotage est introuvable ou si le nom demandé n'existe pas (R-734 : un contrôle
+inutilisable, si son histoire est illisible (dépôt superficiel, branche principale absente, commit de la table
+illisible : les seuls cas rouges de Z0 disent INCONNU), si une cible de sabotage est introuvable ou si le nom demandé n'existe pas (R-734 : un contrôle
 qui n'a pas pu tourner ne rend pas 0).
 
 ① RÔLE — Voir « À QUOI ÇA SERT ».
@@ -72,8 +77,12 @@ qui n'a pas pu tourner ne rend pas 0).
   avaient changé le MÊME identifiant en parallèle, l'ordre entre elles serait arbitraire. ③ Une ligne SUPPRIMÉE du
   registre n'est pas vue ici (ce n'est pas un changement d'empreinte ; R-727 l'interdit ailleurs). ④ Les lignes
   sont lues dans l'histoire avec le CODE du jour (`lecture_de_jeu` d'aujourd'hui sur les octets d'hier) : c'est
-  voulu — « même empreinte » veut dire « le juge d'aujourd'hui calculerait la même chose ». ⑤ La réserve de la
-  question ⑥ (voir plus haut) laisse passer, en vert, une complétion sur place ; elle est nommée, pas cachée.
+  voulu — « même empreinte » veut dire « le juge d'aujourd'hui calculerait la même chose ». ⑤ Une
+  complétion sur place, même après un test, passe en vert dans l'histoire (voir plus haut) ; elle est nommée, pas cachée
+  (BACKLOG A-1691). ⑥ « Jamais testée » reste une PAROLE : le programme vérifie seulement que la ligne d'avant était refusée
+  par le juge et que celle d'après est jouable. La preuve écrite dans la table dit « aucun test trouvé », pas « aucun
+  test ». ⑦ Tant qu'un cas de Z0 est rouge (U3, IND-001-RETEST, 30-12-2026), chaque sabotage affiche « mord » même s'il ne
+  casse rien : lire la liste des cas, et n'y compter que ceux que Z0 n'a pas.
 ⑩ EFFET — Crée et efface des dossiers temporaires ; lance `git` (lecture seule sur la racine) et `python3`.
   N'écrit rien sous la racine.
 ⑪ TERMINAISON — Sort du programme. Un appel à `git` peut ne pas revenir (aucun délai posé) ; chaque relance de la
@@ -94,12 +103,22 @@ import time
 SOI = os.path.join("tests", os.path.basename(__file__))
 JUGE = os.path.join("programmes", "JUGE_DES_STRATEGIES.py")
 DELAI = 600          # secondes, pour chaque relance de la copie
-NOMBRE_DE_CAS = 11   # U1 à U11 ; le marqueur de fin le vérifie
+NOMBRE_DE_CAS = 12   # U1 à U12 ; le marqueur de fin le vérifie
 JOUER = os.path.join("programmes", "JOUER_LES_VERSIONS.py")
 COMBINATOIRE_REELLE = os.path.join("donnees", "combinatoires", "COMBINATOIRE_C5E10-OBS-V1_E01.csv")
 # Le commit de main SUR LEQUEL U9 SE CALIBRE : il porte encore la seconde définition (TRIER_LES_VARIANTES.py, l.414,
 # « def empreinte_des_reglages(ligne, jouer) »), que le relecteur neuf du 14-11-2026 a trouvée (D2).
 AVANT_LA_REPARATION = "431b8c86"
+# LES SEULES FICHES QUI ONT LE DROIT DE PORTER DEUX RÉGLAGES (A-776 : complétée avant tout test). Tout le reste rougit.
+# identifiant : (commit qui a ajouté la ligne complétée, décision, preuve datée). Le COMMIT, et pas les empreintes : elles
+# changent dès que le module du signal ou la lecture du juge change, sans que la fiche bouge (superviseur N, 30-12-2026).
+# Une ligne qui ne sert plus rougit : la liste ne fait que raccourcir. N'Y RIEN AJOUTER sans la preuve qu'aucun test n'a été
+# trouvé avant ; une fiche déjà testée n'y a pas sa place : A-776 ne la couvre pas.
+COMPLETIONS_PERMISES = {
+    "IND-003-RETEST": ("8b33250ed", "A-776 (cas tracé en A-1691)",
+                       "complétée le 21-12-2026 à 01h56, première branche de jeu à 12h30 (1e2ac391e) ; aucun test trouvé "
+                       "avant ; limite : registre_experiences.csv, R000052, « nombre d'essais jamais tracé »"),
+}
 LIGNE_DU_HACHAGE = "    texte = json.dumps(canonique(lue), ensure_ascii=False, sort_keys=True)\n"
 
 
@@ -151,48 +170,103 @@ def module_du_jour(racine):
     return lire
 
 
-def empreintes_par_identifiant(J, lignes, lire):
-    """Rend, pour chaque identifiant d'un registre, ses empreintes distinctes dans l'ordre, et ceux qui en ont plus d'une.
+def suites_permises(J, C, git, lire, table):
+    """Rend, pour chaque complétion déclarée, la suite [empreinte d'avant, empreinte d'après], recalculée au jour.
+
+    ① RÔLE — Dire quelles fiches ont le droit de porter deux réglages, et vérifier la part de la preuve qu'un programme
+      peut vérifier (A-776 ; superviseur N du 30-12-2026).
+    ② CONTEXTE D'APPEL — `cas`, une fois pour la vraie table ; U12, sur des tables fabriquées.
+    ③ ENTRÉE — `J`, `C` : le juge, le contrat · `git` : le lanceur du vrai dépôt (`T.git_de`) · `lire` : la fonction de
+      `module_du_jour` · `table` : de la forme de COMPLETIONS_PERMISES.
+    ④ CONDITIONS D'ENTRÉE — L'histoire du dépôt porte chaque commit de la table et son parent ; sinon INCONNU.
+    ⑤ SORTIE — TROIS valeurs : {identifiant : [(empreinte, jouable) d'avant, d'après]} pour les lignes justes, la liste
+      des lignes FAUSSES (textes), et la raison d'INCONNU (texte vide si tout a été lu).
+    [rend: 3]
+    ⑥ TRAITEMENT — pour chaque ligne : le registre au parent du commit, puis au commit ; la DERNIÈRE ligne de la fiche
+      dans chacun ; ses empreintes avec le code du jour. Fausse si la fiche manque, si la ligne d'avant était déjà
+      jouable, ou si celle d'après ne l'est pas : elle ne permet alors rien.
+    ⑦ UNITÉ — Des empreintes de 16 caractères hexadécimaux.
+    ⑧ POURQUOI — Deux empreintes ÉCRITES dans la table rougiraient à tort au premier commentaire ajouté au module.
+    ⑨ CE QUI CLOCHE — Voir le ⑨ ⑥ du programme : « jamais testée » n'est pas vérifié ici. Le commit n'est pas exigé sur
+      la branche principale (une complétion se déclare avant d'être installée).
+    ⑩ EFFET — Lance git en lecture seule ; celui de `lire`.
+    ⑪ TERMINAISON — Rend la main ; un appel à `git` peut ne pas revenir ; lève si le juge lève.
+    [sort: non]"""
+    permises, fausses = {}, []
+    for ident, (commit, _decision, _preuve) in table.items():
+        bouts = []
+        for ref in (commit + "^", commit):
+            code, octets = git("show", "%s:%s" % (ref, C.REGISTRE_DES_STRATEGIES))
+            if code != 0:
+                return {}, [], "table des complétions, %s : registre illisible au commit %s" % (ident, ref)
+            siennes = [l for l in C.lignes_du_registre_pour_compter_k(octets) if l["id"] == ident]
+            bouts.append(J.empreinte_des_reglages(siennes[-1], lire) if siennes else None)
+        avant, apres = bouts
+        if avant is None or apres is None:
+            fausses.append("%s : fiche absente avant ou après %s" % (ident, commit))
+        elif avant[1]:
+            fausses.append("%s : déjà jouable avant %s" % (ident, commit))
+        elif not apres[1]:
+            fausses.append("%s : toujours refusée après %s" % (ident, commit))
+        else:
+            permises[ident] = [avant, apres]
+    return permises, fausses, ""
+
+
+def lignes_inutiles(table, par_id):
+    """Rend les identifiants de la table qui ne servent à rien sur ce registre.
+    ① RÔLE — que la liste des exceptions ne fasse que raccourcir (même règle que SAUTS_DE_STATION_CONNUS).
+    ② CONTEXTE D'APPEL — U1, U12. ③ ENTRÉE — `table` : de la forme de COMPLETIONS_PERMISES · `par_id` : le premier rendu
+    d'`empreintes_par_identifiant`. ④ CONDITIONS D'ENTRÉE — —. ⑤ SORTIE — UNE valeur : une liste triée. [rend: 1]
+    ⑥ TRAITEMENT — inutile si l'identifiant est absent, ou n'a qu'une seule empreinte. ⑦ UNITÉ — identifiants.
+    ⑧ POURQUOI — superviseur N du 30-12-2026, point 4. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun.
+    ⑪ TERMINAISON — Rend la main. [sort: non]"""
+    return sorted(i for i in table if len(par_id.get(i, ())) < 2)
+
+
+def empreintes_par_identifiant(J, lignes, lire, permises=None):
+    """Rend, pour chaque identifiant d'un registre, la suite de ses empreintes, et ceux qui en ont plus d'une sans permission.
 
     ① RÔLE — Le contrôle « même identifiant ⇒ même empreinte » sur UN état du registre (point ② de la décision de
       Jean-Luc du 14-11-2026 à 11h48).
-    ② CONTEXTE D'APPEL — U1, U2, et `histoire_du_registre` pour chaque commit.
+    ② CONTEXTE D'APPEL — U1, U2, U12, et `histoire_du_registre` pour chaque commit.
     ③ ENTRÉE — `J` : le juge · `lignes` : les lignes du registre, dans l'ordre du fichier (dictionnaires) · `lire` :
-      la fonction de `module_du_jour`.
+      la fonction de `module_du_jour` · `permises` : le premier rendu de `suites_permises` ; None : aucune exception.
     ④ CONDITIONS D'ENTRÉE — Chaque ligne porte `id`.
-    ⑤ SORTIE — DEUX valeurs : un dictionnaire {identifiant : liste de (empreinte, jouable), distinctes, dans l'ordre
-      d'apparition} et la liste triée des identifiants qui ont plus d'une empreinte.
+    ⑤ SORTIE — DEUX valeurs : un dictionnaire {identifiant : suite de (empreinte, jouable), dans l'ordre du fichier, sans
+      répétition voisine} et la liste triée des identifiants dont la suite a plus d'un terme et n'est pas permise.
     [rend: 2]
-    ⑥ TRAITEMENT — `empreinte_des_reglages` sur chaque ligne ; une paire déjà vue pour l'identifiant n'est pas
-      reprise.
+    ⑥ TRAITEMENT — `empreinte_des_reglages` sur chaque ligne ; une paire égale à la précédente du même identifiant n'est
+      pas reprise. ROUGE PAR DÉFAUT dès deux termes ; vert seulement si la suite est EXACTEMENT, dans l'ordre, celle de
+      la complétion déclarée. Exemple : IND-003-RETEST, ligne sans réglages, puis complétée.
     ⑦ UNITÉ — Des empreintes de 16 caractères hexadécimaux.
-    ⑧ POURQUOI — Une suite A → B → A sous un même identifiant rougit ici (deux empreintes distinctes), comme elle
-      compte trois versions chez `versions_du_registre` : les deux relevés rougissent ensemble.
+    ⑧ POURQUOI — Une suite A → B → A compte trois termes ici comme trois versions chez `versions_du_registre`. Sans l'ordre,
+      une fiche complétée PUIS vidée passerait (superviseur N du 30-12-2026, joué).
     ⑨ CE QUI CLOCHE — —
     ⑩ EFFET — Celui de `lire`.
     ⑪ TERMINAISON — Rend la main ; lève si le juge lève.
     [sort: non]"""
-    par_id = {}
+    par_id, permises = {}, permises or {}
     for ligne in lignes:
         paire = J.empreinte_des_reglages(ligne, lire)
-        vues = par_id.setdefault(ligne["id"], [])
-        if paire not in vues:
-            vues.append(paire)
-    return par_id, sorted(i for i, v in par_id.items() if len({e for e, _ in v}) > 1)
+        suite = par_id.setdefault(ligne["id"], [])
+        if not suite or suite[-1] != paire:
+            suite.append(paire)
+    return par_id, sorted(i for i, s in par_id.items() if len(s) > 1 and s != permises.get(i))
 
 
-def histoire_du_registre(J, C, T, depot, lire):
+def histoire_du_registre(J, C, T, depot, lire, permises=None):
     """Relève, sur la branche principale du dépôt, chaque changement d'empreinte d'un identifiant d'un commit à l'autre.
 
     ① RÔLE — Voir une RÉÉCRITURE SUR PLACE d'un réglage, que le registre du jour ne montre pas (superviseur R-759 du
       14-11-2026, F10 et R2 : « comparer aussi dans L'HISTOIRE de main »).
     ② CONTEXTE D'APPEL — U3 (le vrai dépôt), U4 et U6 (dépôts jetables).
     ③ ENTRÉE — `J`, `C`, `T` : le juge, le contrat, le teneur du registre des essais · `depot` : un dépôt git ·
-      `lire` : la fonction de `module_du_jour`.
+      `lire` : la fonction de `module_du_jour` · `permises` : voir `empreintes_par_identifiant`.
     ④ CONDITIONS D'ENTRÉE — Le dépôt porte la branche principale du contrat (`C.BRANCHE_PRINCIPALE`) et n'est pas
       superficiel ; sinon INCONNU.
     ⑤ SORTIE — QUATRE valeurs : les RÉÉCRITURES (liste de (identifiant, commit d'avant, commit d'après) où une ligne
-      JOUABLE a changé d'empreinte, ou où un même commit porte deux empreintes pour un identifiant), les COMPLÉTIONS
+      JOUABLE a changé d'empreinte, ou où un même commit porte deux empreintes non permises pour un identifiant), les COMPLÉTIONS
       (même forme, où la ligne d'avant était REFUSÉE), le nombre de commits lus, et la raison d'INCONNU (texte vide si
       l'histoire a été lue ; les trois premières valeurs sont alors None).
     [rend: 4]
@@ -228,7 +302,7 @@ def histoire_du_registre(J, C, T, depot, lire):
         code, octets = git("show", "%s:%s" % (commit, C.REGISTRE_DES_STRATEGIES))
         if code != 0:
             continue          # le registre n'existait pas encore à ce commit (renommage) : rien à comparer
-        par_id, doubles = empreintes_par_identifiant(J, C.lignes_du_registre_pour_compter_k(octets), lire)
+        par_id, doubles = empreintes_par_identifiant(J, C.lignes_du_registre_pour_compter_k(octets), lire, permises)
         for ident in doubles:
             reecritures.append((ident, commit[:8], commit[:8]))
         for ident, vues in par_id.items():
@@ -284,7 +358,7 @@ def git_jetable(dossier, *args):
 
 
 def cas(copie, depot):
-    """Joue U1 à U6 sur la copie, l'histoire réelle étant lue dans `depot`.
+    """Joue U1 à U12 sur la copie, l'histoire réelle étant lue dans `depot`.
 
     ① RÔLE — Voir l'en-tête, LES CAS.
     ② CONTEXTE D'APPEL — Le mode « --cas », relancé par le programme principal dans chaque copie.
@@ -319,6 +393,7 @@ def cas(copie, depot):
     lignes = C.lignes_du_registre(chemin)
     with open(chemin, encoding="utf-8-sig", newline="") as f:
         entete = next(csv.reader(f))
+    permises, fausses, table_inconnue = suites_permises(J, C, T.git_de(depot), lire, COMPLETIONS_PERMISES)
 
     def derniere(ident):
         """La dernière ligne de `ident` au vrai registre. ① RÔLE — prendre une VRAIE ligne (R-732).
@@ -330,28 +405,34 @@ def cas(copie, depot):
 
     def u1():
         """U1 — le vrai registre. ① RÔLE — voir l'en-tête. ② CONTEXTE D'APPEL — `un`. ③ ENTRÉE — par fermeture.
-        ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — DEUX valeurs : réussi, détail. [rend: 2] ⑥ TRAITEMENT — les deux
-        relevés, et leur accord. ⑦ UNITÉ — lignes, identifiants. ⑧ POURQUOI — R2 du superviseur. ⑨ CE QUI CLOCHE — les
+        ④ CONDITIONS D'ENTRÉE — la table est lisible, sinon INCONNU. ⑤ SORTIE — DEUX valeurs : réussi, détail. [rend: 2]
+        ⑥ TRAITEMENT — les deux relevés, leur accord (autant de versions que de termes), et la table : juste, utile. ⑦ UNITÉ — lignes, identifiants. ⑧ POURQUOI — R2 du superviseur. ⑨ CE QUI CLOCHE — les
         totaux sont affichés, jamais comparés à un chiffre (ils grandissent avec le registre). ⑩ EFFET — Aucun.
         ⑪ TERMINAISON — Rend la main. [sort: non]"""
-        par_id, doubles = empreintes_par_identifiant(J, lignes, lire)
+        if table_inconnue:
+            return False, "INCONNU : " + table_inconnue
+        par_id, doubles = empreintes_par_identifiant(J, lignes, lire, permises)
         par_fiche, total = J.versions_du_registre(lignes, lire)
-        plus_d_une = sorted(i for i, n in par_fiche.items() if n != 1)
+        desaccords = sorted(i for i in set(par_id) | set(par_fiche) if par_fiche.get(i) != len(par_id.get(i, ())))
+        inutiles = lignes_inutiles(COMPLETIONS_PERMISES, par_id)
         a_deux_lignes = sorted(i for i in par_id if sum(1 for l in lignes if l["id"] == i) > 1)
-        jouables = sum(1 for v in par_id.values() if v[-1][1])
-        ok = not doubles and not plus_d_une and set(par_fiche) == set(par_id)
+        jouables = sum(1 for s in par_id.values() if s[-1][1])
+        ok = not (doubles or desaccords or inutiles or fausses)
         return ok, ("%d lignes · %d identifiants (%d jouables) · %d versions · identifiants à plusieurs lignes : %s · "
-                    "plus d'une empreinte : %s · plus d'une version : %s" % (
-                        len(lignes), len(par_id), jouables, total, a_deux_lignes or "aucun", doubles or "aucun",
-                        plus_d_une or "aucun"))
+                    "complétions déclarées (A-776) : %s · plus d'une empreinte sans permission : %s · versions en désaccord "
+                    "avec le juge : %s · lignes de la table inutiles : %s · fausses : %s" % (
+                        len(lignes), len(par_id), jouables, total, a_deux_lignes or "aucun", sorted(permises) or "aucune",
+                        doubles or "aucun", desaccords or "aucune", inutiles or "aucune", fausses or "aucune"))
     un("U1 le vrai registre : un identifiant, une empreinte", u1)
 
     def u2():
         """U2 — registres fabriqués de vraies lignes. ① RÔLE — voir l'en-tête. ② CONTEXTE D'APPEL — `un`.
         ③ ENTRÉE — par fermeture. ④ CONDITIONS D'ENTRÉE — C5-EI-PARAMS et MA200-S1 sont au registre, C5-EI-PARAMS
-        porte « +5.0% » et « -2.0% ». ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — quatre registres, quatre
-        attentes. ⑦ UNITÉ — identifiants. ⑧ POURQUOI — un contrôle se calibre sur un cas qui doit rougir et sur un cas
+        porte « +5.0% » et « -2.0% » ; la table est lisible, sinon INCONNU. ⑤ SORTIE — DEUX valeurs. [rend: 2]
+        ⑥ TRAITEMENT — un registre fabriqué par variante, son attente à côté. ⑦ UNITÉ — identifiants. ⑧ POURQUOI — un contrôle se calibre sur un cas qui doit rougir et sur un cas
         qui doit rester vert. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — Aucun. ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        if table_inconnue:
+            return False, "INCONNU : " + table_inconnue
         c5, ma = derniere("C5-EI-PARAMS"), derniere("MA200-S1")
         assert c5["tp"] == "+5.0%" and c5["sl"] == "-2.0%", "la vraie ligne a changé : %r %r" % (c5["tp"], c5["sl"])
         ind = derniere("IND-001-RETEST")
@@ -372,10 +453,28 @@ def cas(copie, depot):
             "entrée vide": (dict(c5, entree=""), []),
             "tp écrit « +5,00 % »": (dict(c5, tp="+5.00%"), []),
         }
+        # « rouge par défaut » : une fiche complétée sans être déclarée rougit, même si rien ne dit qu'elle a été testée
+        vide = dict(ind, id="FICHE-D-EPREUVE", module_signal="", fonction_signal="", reglages_signal="")
+        pleine = dict(ind, id="FICHE-D-EPREUVE")
+        variantes["complétée sans être déclarée"] = ([vide, pleine], ["FICHE-D-EPREUVE"])
+        variantes["jouable puis vidée"] = ([pleine, vide], ["FICHE-D-EPREUVE"])
+        # M1 (superviseur M du 30-12-2026) : de vraies fiches dont le test n'est écrit que dans la note, et MA200-S1
+        ind3 = derniere("IND-003-RETEST")
+        ind3_vide = dict([l for l in lignes if l["id"] == "IND-003-RETEST"][0])
+        for ident in ("C1-005-RETEST", "C5-EI-RETEST", "C5-TRIPLE-RETEST", "C5E10-TP5-SL5", "MA200-S1"):
+            sienne = derniere(ident)
+            variantes["%s complétée après son test" % ident] = (
+                dict(ind3, id=ident, nom=sienne["nom"], note=sienne["note"], statut=sienne["statut"]), [ident])
+        # la fiche déclarée n'a droit qu'à SA suite, dans l'ordre
+        variantes["IND-003-RETEST, tp +9,0 % ensuite"] = (dict(ind3, tp="+9.0%"), ["IND-003-RETEST"])
+        variantes["IND-003-RETEST, vidée ensuite"] = (ind3_vide, ["IND-003-RETEST"])
+        variantes["IND-003-RETEST, vidée puis remplie"] = ([ind3_vide, ind3], ["IND-003-RETEST"])
+        variantes["IND-003-RETEST, note changée"] = (dict(ind3, note=ind3["note"] + " [note de l'épreuve]"), [])
         faux, vus = [], []
         for nom, (ajout, attendu) in variantes.items():
-            relu = C.lignes_du_registre_pour_compter_k(registre_fabrique(C, entete, lignes + [ajout]).encode("utf-8"))
-            _par_id, doubles = empreintes_par_identifiant(J, relu, lire)
+            ajout = ajout if isinstance(ajout, list) else [ajout]
+            relu = C.lignes_du_registre_pour_compter_k(registre_fabrique(C, entete, lignes + ajout).encode("utf-8"))
+            _par_id, doubles = empreintes_par_identifiant(J, relu, lire, permises)
             vus.append("%s → %s" % (nom, doubles or "rien"))
             if doubles != attendu:
                 faux.append(nom)
@@ -385,14 +484,16 @@ def cas(copie, depot):
 
     def u3():
         """U3 — la vraie histoire. ① RÔLE — voir l'en-tête. ② CONTEXTE D'APPEL — `un`. ③ ENTRÉE — `depot`.
-        ④ CONDITIONS D'ENTRÉE — dépôt complet. ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — `histoire_du_registre`.
+        ④ CONDITIONS D'ENTRÉE — dépôt complet, table lisible. ⑤ SORTIE — DEUX valeurs. [rend: 2] ⑥ TRAITEMENT — `histoire_du_registre`.
         ⑦ UNITÉ — commits. ⑧ POURQUOI — F10 du superviseur. ⑨ CE QUI CLOCHE — les complétions sont nommées, pas
         jugées (question ⑥). ⑩ EFFET — lance git en lecture. ⑪ TERMINAISON — Rend la main. [sort: non]"""
-        reecritures, completions, n, raison = histoire_du_registre(J, C, T, depot, lire)
+        if table_inconnue:
+            return False, "INCONNU : " + table_inconnue
+        reecritures, completions, n, raison = histoire_du_registre(J, C, T, depot, lire, permises)
         if raison:
             return False, "INCONNU : " + raison
-        return not reecritures, ("%d commits lus sur %s · réécritures d'une ligne jouable : %s · COMPLÉTIONS — "
-                                 "question ⑥ à Jean-Luc : %s" % (
+        return not reecritures, ("%d commits lus sur %s · réécritures d'une ligne jouable : %s · COMPLÉTIONS "
+                                 "sur place, nommées sans être jugées (A-776) : %s" % (
                                      n, C.BRANCHE_PRINCIPALE, reecritures or "aucune",
                                      ", ".join("%s (%s→%s)" % x for x in completions) or "aucune"))
     un("U3 la vraie histoire de la branche principale : aucune réécriture d'une ligne jouable", u3)
@@ -706,6 +807,47 @@ def cas(copie, depot):
         return ok, "%s · absent : %s" % (rendus, absent)
     un("U11 l'empreinte d'un module est celle de son code : code → autre, commentaire ou texte → même, illisible → lève",
        u11)
+
+    def u12():
+        """U12 — la table des complétions. ① RÔLE — superviseur N du 30-12-2026 : chaque exception est juste, utile et
+        lisible. ② CONTEXTE D'APPEL — `un`. ③ ENTRÉE — par fermeture ; de VRAIS commits de l'histoire (R-732).
+        ④ CONDITIONS D'ENTRÉE — la table est lisible, sinon INCONNU. ⑤ SORTIE — DEUX valeurs. [rend: 2]
+        ⑥ TRAITEMENT — ① a449e5415 a changé l'univers d'IND-001-RETEST, déjà jouable → fausse · ② ae52cd23 l'a complétée en
+        partie, toujours refusée → fausse · ③ fiche absente → fausse · ④ commit inventé → INCONNU, rien de permis ·
+        ⑤ C5-EI-PARAMS à 9fa33b0e : ligne juste, mais une seule empreinte aujourd'hui → inutile ; fiche absente du registre
+        → inutile ; IND-003-RETEST → utile · ⑥ TÉMOIN VERT : un commentaire ajouté au module Stochastique change
+        l'empreinte lue ici, et pas le verdict. ⑦ UNITÉ — identifiants. ⑧ POURQUOI — ⑥ interdit le retour aux
+        empreintes écrites. ⑨ CE QUI CLOCHE — —. ⑩ EFFET — lance git en lecture. ⑪ TERMINAISON — Rend la main.
+        [sort: non]"""
+        if table_inconnue:
+            return False, "INCONNU : " + table_inconnue
+        git = T.git_de(depot)
+        juger = lambda ident, commit: suites_permises(J, C, git, lire, {ident: (commit, "épreuve", "épreuve")})
+        vus = {
+            "déjà jouable": juger("IND-001-RETEST", "a449e5415"),
+            "toujours refusée": juger("IND-001-RETEST", "ae52cd23"),
+            "fiche absente": juger("FICHE-ABSENTE", "8b33250ed"),
+        }
+        muettes = [k for k, (p, f, inconnu) in vus.items() if p or len(f) != 1 or k not in f[0] or inconnu]
+        p, f, raison = juger("IND-003-RETEST", "0123456789abcdef0123456789abcdef01234567")
+        illisible = not p and not f and bool(raison)
+        par_id, _doubles = empreintes_par_identifiant(J, lignes, lire, permises)
+        juste, _f, _r = juger("C5-EI-PARAMS", "9fa33b0e")
+        inutiles = lignes_inutiles({"C5-EI-PARAMS": None, "FICHE-ABSENTE": None, "IND-003-RETEST": None}, par_id)
+        module = derniere("IND-003-RETEST")["module_signal"].strip()
+        octets = open(os.path.join(copie, module), "rb").read() + "\n# un commentaire de l'épreuve\n".encode("utf-8")
+        commente = lambda chemin, rang=None: (hashlib.sha256(octets).hexdigest()[:16] if chemin == module
+                                              else lire(chemin, rang))
+        autres = suites_permises(J, C, git, commente, COMPLETIONS_PERMISES)[0]
+        suites, rouges = empreintes_par_identifiant(J, lignes, commente, autres)
+        a_bouge = suites["IND-003-RETEST"] != par_id["IND-003-RETEST"]
+        ok = (not muettes and illisible and list(juste) == ["C5-EI-PARAMS"]
+              and inutiles == ["C5-EI-PARAMS", "FICHE-ABSENTE"] and a_bouge and not rouges)
+        return ok, ("lignes fausses non vues : %s · commit illisible : %s · inutiles : %s (attendu C5-EI-PARAMS et "
+                    "FICHE-ABSENTE) · commentaire ajouté à %s : empreinte changée %s, rouges %s" % (
+                        muettes or "aucune", ("table inconnue, " + raison) if illisible else "ACCEPTÉ", inutiles, module,
+                        "oui" if a_bouge else "NON", rouges or "aucun"))
+    un("U12 la table des complétions : ligne fausse, inutile ou illisible vue ; un commentaire du module n'y change rien", u12)
     return res
 
 
@@ -732,9 +874,35 @@ SABOTAGES = {   # nom : [(fichier, texte exact, remplacement)], ce qui doit roug
                                 '    if False:\n        return None, None, None, "dépôt superficiel')],
     # toute réécriture prise pour une complétion : U4
     "S7_tout_est_completion": [(SOI, "                if jouable_avant:\n", "                if False:\n")],
-    # un identifiant à deux empreintes toléré : U1 n'a rien à voir aujourd'hui, U2 rougit
-    "S8_deux_empreintes_tolerees": [(SOI, "    return par_id, sorted(i for i, v in par_id.items() if len({e for e, _ in v}) > 1)\n",
-                                     "    return par_id, sorted(i for i, v in par_id.items() if len({e for e, _ in v}) > 2)\n")],
+    # un identifiant à deux empreintes toléré : U2
+    "S8_deux_empreintes_tolerees": [(SOI, "if len(s) > 1 and s != permises.get(i))\n", "if len(s) > 2 and s != permises.get(i))\n")],
+    # LA TABLE DES COMPLÉTIONS (superviseur N du 30-12-2026). Tout permis : les vraies fiches testées — U2
+    "S32_tout_est_permis": [(SOI, "if len(s) > 1 and s != permises.get(i))\n", "if False)\n")],
+    # l'ordre ignoré : vidée ensuite, vidée puis remplie — U2
+    "S33_ordre_ignore": [(SOI, "and s != permises.get(i))\n", "and set(s) != set(permises.get(i, ())))\n")],
+    # le seul identifiant comparé : IND-003-RETEST à +9 % — U2
+    "S34_identifiant_seul": [(SOI, "and s != permises.get(i))\n", "and i not in permises)\n")],
+    # une ligne déjà jouable, ou toujours refusée, acceptée comme complétion — U12
+    "S35_avant_deja_jouable": [(SOI, "        elif avant[1]:\n", "        elif False:\n")],
+    "S36_apres_toujours_refusee": [(SOI, "        elif not apres[1]:\n", "        elif False:\n")],
+    # une ligne de table inutile acceptée — U12 ; et une ligne juste mais inutile posée dans la vraie table — U1
+    "S37_inutile_acceptee": [(SOI, "    return sorted(i for i in table if len(par_id.get(i, ())) < 2)\n", "    return []\n")],
+    "S38_inutile_dans_la_table": [(SOI, "COMPLETIONS_PERMISES = {\n",
+                                   "COMPLETIONS_PERMISES = {\n    \"C5-EI-PARAMS\": (\"9fa33b0e\", \"\", \"\"),\n")],
+    # une ligne fausse posée dans la vraie table — U1
+    "S39_fausse_dans_la_table": [(SOI, "COMPLETIONS_PERMISES = {\n",
+                                  "COMPLETIONS_PERMISES = {\n    \"IND-001-RETEST\": (\"a449e5415\", \"\", \"\"),\n")],
+    # la table vidée : IND-003-RETEST — U1
+    "S40_table_videe": [(SOI, "COMPLETIONS_PERMISES = {\n", "COMPLETIONS_PERMISES = {}\nTABLE_RETIREE = {\n")],
+    # un commit illisible passé sous silence — U12 ; et posé dans la vraie table — U1, U2, U3, U12 disent INCONNU
+    "S41_commit_illisible_tu": [(SOI, "                return {}, [], \"table des complétions, %s", "                return {}, [], \"\" and \"%s")],
+    "S42_commit_illisible_dans_la_table": [(SOI, "(\"8b33250ed\", \"A-776", "(\"0123456789abcdef\", \"A-776")],
+    # le retour aux deux empreintes ÉCRITES : le commentaire ajouté au module — U12
+    "S43_empreintes_ecrites": [(SOI, "            permises[ident] = [avant, apres]\n",
+                                "            permises[ident] = [(\"5200c687c0015dd8\", False), (\"dd6c654e51e62365\", True)]\n")],
+    # le compte des versions du juge ne s'accorde plus — U1
+    "S31_versions_mal_comptees": [(JUGE, "            par_fiche[ident] = par_fiche.get(ident, 0) + 1\n",
+                                   "            par_fiche[ident] = par_fiche.get(ident, 1) + 1\n")],
     # D5 : les nombres en forme unique — U8
     "S9_moins_zero_garde": [(JUGE, "            return [\"nombre\", repr(x + 0.0)]\n",
                              "            return [\"nombre\", repr(x)]\n")],
