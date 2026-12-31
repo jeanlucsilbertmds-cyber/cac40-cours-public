@@ -34,7 +34,7 @@ sys.dont_write_bytecode = True
 RACINE = os.path.abspath(sys.argv[1]) if len(sys.argv) > 1 and not sys.argv[1].startswith("-") else os.getcwd()
 PROGRAMMES = os.path.join(RACINE, "programmes")
 sys.path.insert(0, PROGRAMMES)
-os.environ["MOULINETTE_HORS_GITHUB"] = "épreuve sur des dossiers fabriqués"
+# l'accord hors de GitHub, factice, est posé par l'épreuve du lanceur, importée plus bas (A-1696)
 import CONTRATS_DES_FICHIERS as C  # noqa: E402
 import LANCER_UNE_STRATEGIE as LANCEUR  # noqa: E402
 

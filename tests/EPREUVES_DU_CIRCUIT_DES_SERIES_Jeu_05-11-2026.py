@@ -659,6 +659,8 @@ def tour(racine):
         lancer(["git", "init", "-q", "-b", "travail-essai", privm])
         lancer(["git", "-C", privm, "add", "-A"])
         lancer(["git", "-C", privm, "commit", "-qm", "version en attente"])
+        # comme tout clone, ce dépôt connaît origin/main (exigé sur une branche depuis le 30-12-2026, `main_du_prive`)
+        lancer(["git", "-C", privm, "update-ref", "refs/remotes/origin/main", "HEAD"])
         c1 = os.path.join(d, "c1")
         lancer(["git", "clone", "-q", pub, c1])
         lancer(["git", "-C", c1, "checkout", "-q", "-b", "travail-essai", "--track", "origin/main"])

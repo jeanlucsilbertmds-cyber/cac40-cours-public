@@ -84,7 +84,12 @@ MARQUE_D_ESSAI = "ESSAI — DÉJÀ VU, NE PROUVE RIEN"
 PREMIERE_SEANCE, DERNIERE_SEANCE = "2026-10-20", "2026-11-04"
 # LE TÉMOIN DU MATIN : mesuré le 19-11-2026 par le Chat sur une copie sans .git, juge en essai sans regard, C5 2000-2026
 # (343 opérations · 48,4 % · +102 574,45 €). Un écart, à données figées identiques, est une régression.
-TEMOIN_DU_MATIN = ("343", "48.4", "+102,574.45")
+# REFIGÉ LE 30-12-2026. Des règles voulues ont changé le calcul, sur les mêmes 343 opérations : celles des 03 et
+# 04-12-2026, dont les dividendes (R-113, étalon de C5 validé par Jean-Luc, A-1235) → 48,7 % · +117 879,01 € ; puis l'impôt de bourse d'avant 2008
+# (A-1645, 24-12-2026) → 48,7 % · +83 030,43 €. Relevé dans les certificats de la nuit, sans rejouer C5 : +117 879,01 €
+# identique à chaque nuit du 08 au 25-12, +83 030,43 € identique du 25 au 30-12. Déjà vu, ne prouve rien (A-916).
+# Jean-Luc a validé la RÈGLE des dividendes, pas ce chiffre : c'est un témoin relevé par le Chat (superviseur P).
+TEMOIN_DU_MATIN = ("343", "48.7", "+83,030.43")
 # les fichiers du teneur (écrits par TENIR_LES_POSITIONS.py, `tenir_pour_de_vrai`, l. 3172-3173 ; le contrat ne les nomme
 # que par leur nom de fichier, CONTRATS_PAR_FICHIER)
 POSITIONS = "donnees/claude_positions_ouvertes.csv"

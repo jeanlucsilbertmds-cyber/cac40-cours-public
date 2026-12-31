@@ -480,7 +480,7 @@ def n13_noms(b):
     une autre ; INCONNU reste INCONNU. [rend: 2] ①–⑪ : cas ; rend la main. [sort: non]"""
     K = b.K
     l = list(csv.DictReader(open(VRAIES % "COMBINATOIRE", encoding="utf-8")))
-    f = K.empreinte_des_reglages_du_lancement
+    f = K.empreinte_de_tout_le_lancement
     ref = f("a" * 16, l)
     renomme = f("a" * 16, [dict(x, id_version="Z%d" % n, strategie="Z", essai="E9") for n, x in enumerate(l)][::-1])
     regle = f("a" * 16, [l[0], dict(l[1], horizon="6")])
@@ -570,7 +570,7 @@ def n19_ecart_avec_le_releve(b):
     with open(VRAIES % "COMBINATOIRE", encoding="utf-8") as fh:
         comb = list(csv.DictReader(fh))
     juste = {k: vraie[k] for k in ("empreinte_de_la_fiche", "empreinte_des_cours", "cours_joues")}
-    juste.update(empreinte_des_reglages=b.K.empreinte_des_reglages_du_lancement(vraie["empreinte_de_la_fiche"], comb),
+    juste.update(empreinte_des_reglages=b.K.empreinte_de_tout_le_lancement(vraie["empreinte_de_la_fiche"], comb),
                  empreinte_du_code="c" * 16, empreinte_des_donnees="d" * 16, empreinte_de_la_regle_du_tri="t" * 16,
                  detail=[["code", "x.py", "c" * 16]])
     faux = [ranger(b, "faux%d" % n, "2026-12-23 11h00:0%d" % n, empreintes=dict(juste, **{k: "0" * 16})) for n, k in
@@ -807,8 +807,15 @@ def n30_deux_fois_vide(b):
     changer(jouer, "/ 1000, 3)", "/ 1000, 4)")
     b.lancer(c)
     raisons = [l["raison_du_rejeu"] for l in b.index()]
-    vides = [ranger(b, "vide%d" % n, "2026-12-23 11h00:01", vide=True, raison="r%d" % n, change=None, assemble=False)
-             for n in (1, 2)]   # la même seconde, ou presque : deux lignes quand même
+    # la même seconde par construction, quelle que soit la vitesse de la machine : l'horloge du carnet est arrêtée (30-12-2026,
+    # passage 52657582397 : deux secondes différentes, et le sabotage S30c ne mordait plus) ; deux lignes quand même
+    vraie = b.K.datetime
+    b.K.datetime = type("Arretee", (vraie,), {"now": classmethod(lambda _c, tz=None: vraie(2026, 12, 23, 11, 0, 1, tzinfo=tz))})
+    try:
+        vides = [ranger(b, "vide%d" % n, "2026-12-23 11h00:01", vide=True, raison="r%d" % n, change=None, assemble=False)
+                 for n in (1, 2)]
+    finally:
+        b.K.datetime = vraie
     lignes = len(b.index())
     return deux == 2 and raisons == ["", "", "encore", ""] and vides == ["rangé"] * 2 and lignes == 6, \
         "%d lignes, puis raisons %s, puis %s" % (deux, raisons, vides)
@@ -976,14 +983,36 @@ def n32_temoin(b):
     return ok, "sans marque %d, fait %s, contrôle %s" % (faux, fait, controle[1][-120:])
 
 
+def n33_racine_d_epreuve(b):
+    """N33 — une chaîne d'une racine déclarée jetable n'entre pas au carnet, ni ses résultats ni sa fiche (A-1696) ; la même chaîne,
+    sans la marque, y entre. [rend: 2] ①–⑪ : cas ; la marque est posée par son programme ; rend la main. [sort: non]"""
+    b.copie()
+    racine = os.path.join(b.d, "monde_d_epreuve")
+    ch = vraie_chaine(b, racine)
+    import BANC_DES_STRATEGIES_SIMULEES as BANC
+    marque = BANC.declarer_une_racine_jetable(racine)
+    importee, fiche = b.outil("--importer", ch), b.outil("--ajouter-la-fiche", ch)
+    vide = len(b.index())
+    os.remove(marque)
+    sans = b.outil("--importer", ch)
+    dit = [("racine d'épreuve" in o) for o in (importee[1], fiche[1], sans[1])]
+    ok = (importee[0], fiche[0], sans[0]) == (2, 2, 0) and dit == [True, True, False] and vide == 0 and len(b.index()) == 1
+    return ok, "codes %s, dit %s, au distant %d puis %d" % ((importee[0], fiche[0], sans[0]), dit, vide, len(b.index()))
+
+
 CAS = [n1_ranger, n2_refuser, n3_rejeu, n4_reprise, n5_ecriture_impossible, n6_injoignable, n7_code_ou_donnees,
        n8_code_change_en_route, n9_deux_ecrivains, n10_controler, n11_vraie_ligne, n12_vrai_code, n13_noms, n14_jamais_forcer,
        n15_meme_identifiant, n16_relire_apres_la_poussee, n17_inconnu, n18_commencee_avant, n19_ecart_avec_le_releve,
        n20_fichiers_ouverts, n21_controles, n22_jeton, n23_aucune_operation, n24_finie_sans_reseau, n25_regle_du_tri,
-       n26_programme_absent, n27_disparu, n28_delais, n29_vide_puis_joue, n30_deux_fois_vide, n31_abandon, n32_temoin]
+       n26_programme_absent, n27_disparu, n28_delais, n29_vide_puis_joue, n30_deux_fois_vide, n31_abandon, n32_temoin,
+       n33_racine_d_epreuve]
 
 # (nom, ce qui est retiré, programme, texte, texte saboté, le cas qui DOIT tomber)
 SABOTAGES = [
+    ("S33a", "les résultats d'une racine d'épreuve s'importent", CARNET,
+     "            refuser_une_racine_d_epreuve(ch)\n            empreintes, motif", "            empreintes, motif", n33_racine_d_epreuve),
+    ("S33b", "la fiche d'une racine d'épreuve s'ajoute", CARNET,
+     "            refuser_une_racine_d_epreuve(ch)\n            t = V.temoins(ch)", "            t = V.temoins(ch)", n33_racine_d_epreuve),
     ("S32a", "le contrôle réclame la fiche d'un témoin", CARNET, '[l for l in index if l["resultat"] != C.CARNET_TEMOIN]',
      "list(index)", n32_temoin),
     ("S32b", "un fichier sans la marque est rangé", CARNET, ' or {l["nature"] for l in table} != {C.CARNET_TEMOIN} or len(', " or len(", n32_temoin),
