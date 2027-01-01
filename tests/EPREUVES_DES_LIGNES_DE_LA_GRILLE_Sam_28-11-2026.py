@@ -136,6 +136,12 @@ def cas(racine):
     # LA VRAIE TABLE (R-732) : R-505 du REGISTRE, recouverte par les seuils en attente, comme la porte (JUGER_UNE_FICHE ①ter)
     table = J.table_de_la_loi(open(os.path.join(racine, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8").read())
     table.update(J.table_des_seuils_en_attente(racine))
+    # LA VERSION 2 DE LA LOI (A-1679) RETIRE voisins ET frais_doubles (« — ») ; leur sort au cas 1 est la question QA-1, à Jean-Luc.
+    # Le juge les y exige toujours : avec la vraie table, aucune stratégie figée n'est validée, et L0v le vérifie. Les autres cas
+    # jouent le cas 1 avec les deux lignes de la version 1, pour éprouver chaque contrôle seul.
+    table_vraie = dict(table)
+    table.update({"voisins": {"valeur": "26 voisins à ±10 %, tous gagnants", "sens": "version 1", "source": "DÉL-D36"},
+                  "frais_doubles": {"valeur": "courtage et taxe × 2, gain > 0", "sens": "version 1", "source": "DÉL-D36"}})
     VALIDEE, REFUTEE, NON_TRANCHEE, NON_JUGEABLE = C.MOTS_DU_VERDICT
     # Une stratégie au gain franc : 60 opérations sans chevauchement, 40 à +900 €, 20 à −300 €.
     gains = [900] * 40 + [-300] * 20
@@ -176,13 +182,24 @@ def cas(racine):
                                      "types_du_jour_meme": {s: "HAUSSE_CALME" for s in seances}})
         a.update(kw)
         a["hasard"] = _pour(a["ops"], a["hasard"]) if a["ops"] and a["hasard"] else a["hasard"]
-        return J.grille_de_validation(table, **a)
+        return J.grille_de_validation(a.pop("la_table", table), **a)
 
     def l0():
         r = g()
         ok("L0 référence : tout fourni sauf les mesures retirées du verdict → Validée", r["verdict"] == VALIDEE,
            (r["verdict"], r["premier_controle_bloquant"]))
     essai("L0", l0)
+
+    def l0v():   # la vraie table de la loi version 2, au cas 1 puis au cas 2
+        r = g(la_table=table_vraie)
+        x = [r["controles"][c]["etat"] for c in ("voisins", "frais_doubles")]
+        ok("L0v loi version 2, cas 1 : voisins et frais doublés INCONNUS, jamais Validée (question QA-1)",
+           x == ["INCONNU", "INCONNU"] and r["verdict"] == NON_TRANCHEE and r["premier_controle_bloquant"] == "voisins",
+           (x, r["verdict"], r["premier_controle_bloquant"]))
+        r2 = g(la_table=table_vraie, cas="2")
+        y = [r2["controles"][c]["role"] for c in ("voisins", "frais_doubles")]
+        ok("L0v loi version 2, cas 2 : ces deux contrôles ne sont pas des conditions", y == ["AFFICHAGE", "AFFICHAGE"], y)
+    essai("L0v", l0v)
 
     def l1():   # AFF-4 (A-1084)
         r = g(point_mort_pct=99.0)

@@ -34,7 +34,7 @@ rejouable du dépôt ne vérifiait les renvois (relecture du lot G, U1 à U3, R1
 vivaient au scratchpad, hors du dépôt, où ni Cowork ni le circuit ne peuvent les rejouer.
 Avec --saboter, sept registres sabotés doivent rougir (U0 doublon ordinaire, U1 tiret U+2011, U2 puce
 « * », U3 puce en retrait, U4 tiret U+2010, U5 puce numérotée « 1. », R1 R-502bis sans sa note de
-renvoi, R2 R-505 qui cite une règle qui n'existe pas) et un témoin doit rester vert (T1 une mention de
+renvoi, R2 R-512 qui cite une règle qui n'existe pas) et un témoin doit rester vert (T1 une mention de
 R-505 dans le corps d'une phrase).
 AJOUT DU 15-11-2026 (enquête et superviseur R-759 du 15-11-2026, C8) : R2 citait R-514 écrit en dur, et R-514
 existe depuis le 11-11-2026 ; le numéro cité se calcule désormais au moment de jouer (`numero_absent` : le plus
@@ -332,8 +332,9 @@ _faute = bool(_vrai)
 if "--saboter" in sys.argv:
     _avant = "\n- **R-506**"
     _note = " → **REMPLACÉE le 04-11-2026 par R-505 ⑤**"
-    _ouv505 = "- **R-505** ("
-    for _a in (_avant, _note, _ouv505):
+    # A-1679 : la version 2 de R-505 n'est plus « NON FIGÉE » ; R2 vise donc R-512, qui l'est restée
+    _ouv512 = "- **R-512** (04-11-2026 — loi PRÉPARÉE"
+    for _a in (_avant, _note, _ouv512):
         assert _REG.count(_a) == 1, _a
     # C8 (15-11-2026) : le numéro cité par R2 se calcule ici, et la prémisse se vérifie avant de juger
     _impose = [a.split("=", 1)[1] for a in sys.argv if a.startswith("--numero-cite=")]
@@ -349,7 +350,7 @@ if "--saboter" in sys.argv:
             ("U4 doublon de R-505, tiret U+2010", _REG.replace(_avant, "\n- **R‐505** DOUBLON" + _avant), True),
             ("U5 doublon de R-505, puce numérotée « 1. »", _REG.replace(_avant, "\n1. **R-505** DOUBLON" + _avant), True),
             ("R1 R-502bis sans sa note de renvoi", _REG.replace(_note, ""), True),
-            (f"R2 R-505 cite {_cite}, qui n'existe pas", _REG.replace(_ouv505, f"- **R-505** (voir {_cite} ; "), True),
+            (f"R2 R-512 cite {_cite}, qui n'existe pas", _REG.replace(_ouv512, f"- **R-512** (voir {_cite} ; 04-11-2026 — loi PRÉPARÉE"), True),
             ("T1 témoin : R-505 mentionnée dans le corps d'une phrase", _REG.replace(_avant, "\n  La règle R-505 est citée ici." + _avant), False)]
     for _nom, _t, _doit in _cas:
         _f = controler_le_registre(_t)

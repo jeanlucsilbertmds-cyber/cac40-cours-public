@@ -335,7 +335,7 @@ def c10(racine):
     try:
         for rel in ("programmes", "gouvernance", "etudes/R505_V2/EN_ATTENTE_D_I1", "tests"):
             shutil.copytree(os.path.join(racine, rel), os.path.join(t, rel), ignore=shutil.ignore_patterns("__pycache__"))
-        for rel in (C.GRILLE_R505, "donnees/RECU_DES_LIGNES_BRANCHEES.json"):
+        for rel in (C.GRILLE_R505, "donnees/RECU_DES_LIGNES_BRANCHEES.json", "BACKLOG_DECISIONS.md"):   # A-1679 : le vrai BACKLOG
             if os.path.exists(os.path.join(racine, rel)):
                 os.makedirs(os.path.dirname(os.path.join(t, rel)), exist_ok=True)
                 shutil.copyfile(os.path.join(racine, rel), os.path.join(t, rel))
@@ -1019,7 +1019,7 @@ def j2(racine):
             if os.path.isdir(os.path.join(racine, rel)):
                 shutil.copytree(os.path.join(racine, rel), os.path.join(d, rel),
                                 ignore=shutil.ignore_patterns("__pycache__"))
-        for rel in ("donnees/GRILLE_R505_V2.csv", "donnees/RECU_DES_LIGNES_BRANCHEES.json"):
+        for rel in ("donnees/GRILLE_R505_V2.csv", "donnees/RECU_DES_LIGNES_BRANCHEES.json", "BACKLOG_DECISIONS.md"):
             if os.path.exists(os.path.join(racine, rel)):
                 os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
                 shutil.copyfile(os.path.join(racine, rel), os.path.join(d, rel))
@@ -1362,7 +1362,7 @@ def main(argv):
                 for rel in ("gouvernance", "etudes/R505_V2/EN_ATTENTE_D_I1", "tests"):
                     shutil.copytree(os.path.join(racine, rel), os.path.join(sab, rel),
                                     ignore=shutil.ignore_patterns("__pycache__"))
-                for rel in ("donnees/GRILLE_R505_V2.csv", "donnees/RECU_DES_LIGNES_BRANCHEES.json"):
+                for rel in ("donnees/GRILLE_R505_V2.csv", "donnees/RECU_DES_LIGNES_BRANCHEES.json", "BACKLOG_DECISIONS.md"):
                     if os.path.exists(os.path.join(racine, rel)):
                         os.makedirs(os.path.dirname(os.path.join(sab, rel)), exist_ok=True)
                         shutil.copyfile(os.path.join(racine, rel), os.path.join(sab, rel))
