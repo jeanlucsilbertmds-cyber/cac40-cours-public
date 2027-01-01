@@ -1103,6 +1103,46 @@ def _existe_ici_ou_sur_le_lot(racine, ref, verifier, constat, voir_les_lots):
     return r, None
 
 
+def seuils_en_double_differents(racine, bloc, C):
+    """Rend une faute par seuil que la loi et le fichier des seuils en attente portent tous deux, sous deux valeurs.
+
+    ① RÔLE — Empêcher qu'un seuil changé dans la loi soit ignoré par le juge, qui lit encore le fichier (R-708).
+    ② CONTEXTE D'APPEL — `controler` (③bis), donc la porte du juge, le recalage de la grille et l'épreuve de la grille.
+    ③ ENTRÉE — `racine` : le dépôt · `bloc` : le texte de R-505 v2 · `C` : le contrat.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des phrases ; vide si aucune clé commune ne diffère, ou si le fichier n'existe plus.
+      [rend: 1]
+    ⑥ TRAITEMENT — Lire les lignes « | clé | valeur | … » sous « LES SEUILS DE CETTE LOI » ; lire le fichier (lignes « # »
+      sautées) ; comparer les textes des deux valeurs, espaces du bord retirés, pour chaque clé présente des deux côtés.
+    ⑦ UNITÉ — Des textes, jamais convertis : « 0,3 » et « 0,30 » diffèrent, côté strict.
+    ⑧ POURQUOI — LR-2 du RELU de Cowork du 01-01-2027 : 0,30 changé en 0,10 dans la loi, le juge lisait toujours 0,30.
+      Les clés communes sont trouvées, jamais énumérées : une clé ajoutée des deux côtés est gardée aussitôt.
+    ⑨ CE QUI CLOCHE — Les deux copies demeurent ; ce contrôle les empêche de diverger, il ne les réunit pas.
+    ⑩ EFFET — Lit un fichier.
+    ⑪ TERMINAISON — Rend la main ; lève OSError ou UnicodeDecodeError si le fichier existe et ne se lit pas (la porte refuse).
+      [sort: non]
+    """
+    chemin = os.path.join(racine, C.SEUILS_EN_ATTENTE_DU_REGISTRE)
+    if not os.path.exists(chemin):
+        return []
+    loi, dedans = {}, False
+    for ligne in bloc.split("\n"):
+        s = ligne.strip()
+        if s.startswith("**LES SEUILS DE CETTE LOI**"):
+            dedans = True
+        elif dedans and s.startswith("|"):
+            cases = [x.strip() for x in s.strip("|").split("|")]
+            if len(cases) >= 2:
+                loi[cases[0]] = cases[1]
+        elif dedans and s and loi:
+            break
+    with open(chemin, encoding="utf-8", newline="") as f:
+        rangs = [r for r in csv.reader(x for x in f if x.strip() and not x.lstrip().startswith("#")) if len(r) >= 2]
+    return ["le seuil « %s » vaut « %s » dans la loi et « %s » dans %s, que lit le juge : mettre la même valeur aux deux "
+            "endroits" % (r[0].strip(), loi[r[0].strip()], r[1].strip(), C.SEUILS_EN_ATTENTE_DU_REGISTRE)
+            for r in rangs if r[0].strip() in loi and loi[r[0].strip()] != r[1].strip()]
+
+
 def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, voir_les_lots=False):
     """Confronte la grille à la loi, au BACKLOG, aux programmes et aux épreuves.
 
@@ -1288,6 +1328,8 @@ def controler(racine, chemin_grille=None, source_loi=None, source_backlog=None, 
         fautes.append("la loi porte %s, la grille n'a pas sa ligne" % ident)
     for s in sorted(k for k, retire in seuils_loi.items() if not retire and k not in reclames):
         fautes.append("le seuil « %s » de la loi n'est réclamé par aucune ligne" % s)
+    # ③bis un seuil écrit dans la loi ET dans le fichier que lit le juge : deux valeurs différentes → la porte se ferme (LR-2)
+    fautes += seuils_en_double_differents(racine, bloc, C)
     # ④ la loi change → la grille rougit (défaut D4)
     e_loi, e_lignes = empreintes(bloc, vus, etats_lus)
     if constat_d_empreinte is None:

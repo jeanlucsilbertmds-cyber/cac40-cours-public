@@ -95,8 +95,22 @@ COMPLETES = ["IND-001-RETEST", "C5E10-QA-V1", "C5E10-OBS-V1", "C5-EI-PARAMS",   
              "CONNORS-RSI-CUMULE-LIVRE", "CONNORS-DOUBLE-7-LIVRE", "CONNORS-PLUS-BAS-10-LIVRE",
              "CONNORS-PLUS-BAS-10-MM200-LIVRE", "CONNORS-RSI3-CUMULE-LIVRE",
              "CONNORS-TROIS-BAISSES-LIVRE", "CONNORS-FIN-DE-MOIS-LIVRE",   # à date fixe, jouables depuis le 27-12-2026 (A-1666)
-             "ECART-ATTENDU-60",   # ajoutée le 28-12-2026 : fiche C-203 (l'action en retard sur les autres), même cas
-             "CONNORS-BAISSE-DE-PLUS-LIVRE"]   # achat à prix fixé, même jour
+             "CONNORS-BAISSE-DE-PLUS-LIVRE",   # achat à prix fixé, même jour
+             # ajoutées le 01-01-2027 : réserve préparée (C-128, C-256, C-209, C-288, C-282, C-114, C-35, C-298, C-86), même cas
+             "AVIS-RELEVE-540", "NOUVELLE-VENDUE-252", "ABSORPTION-5", "RETOUR-MOYENNE-200-VENTE-MM200",
+             "PEU-LIQUIDES-60-VENTE-20", "RETOUR-MOYENNE-20", "FORCE-REL-60", "FORCE-REL-21", "RSI14-SOUS-25",
+             "ECART-ATTENDU-60",   # fiche C-203, du 28-12-2026 ; en dernier depuis le 01-01-2027 : sa note a reçu une ligne nouvelle
+             # ajoutées le 01-01-2027 : les dix-huit anciennes stratégies de MODULE_SIGNAL_INDICATEURS.py, même cas
+             "FLUX20-BANDE-BASSE", "FLUX14-CCI-SOUS-75", "FLUX14-MFI-BAS", "FLUX20-CCI-SOUS-50",
+             "FLUX20-DEMARKER-BAS", "BOLLINGER-TRES-BAS", "BANDE-BASSE-TOUCHEE", "FLUX14-SEUL",
+             "CCI20-REMONTE-100", "DOUBLE-SURVENTE-14", "FLUX14-BANDE-BASSE", "OBV-MONTE-COURS-BAISSE",
+             "MFI14-REMONTE-20", "VARIATION10-POSITIVE", "FLUX20-SEUL", "FLUX20-MACD-NEGATIF",
+             "FLUX20-RSI-SOUS-35", "FLUX20-STOCHASTIQUE-BAS",
+             # ajoutées le 01-01-2027 : les treize idées différentes, même cas
+             "PLUS-HAUT-20", "PLUS-HAUT-252", "VOLUME-FORT-50", "BOND-GROS-VOLUME",
+             "CROISEMENT-50-200", "CROISEMENT-60-260", "ACTIONS-CALMES-252", "TENDANCE-PROPRE-252",
+             "TSI-ACHATS-MM200", "MACD-FLUX-MM200", "ADX-HAUSSE-5", "MACD-REDEVIENT-POSITIF",
+             "DRAPEAU-10-5"]
 CASES_C5_EI_RETEST = {"univers", "tp", "sl", "horizon", "periode", "module_signal", "fonction_signal", "entree",
                       "donnees_demandees"}   # cas connu du 14-11-2026 : neuf cases
 JOUER = "programmes/JOUER_LES_VERSIONS.py"
