@@ -120,6 +120,13 @@ def les_cas(tmp):
     # le même, en E01, tel qu'il avait été préparé
     code, dit, fait = etape("decliner", [dict(l, essai="E01") for l in court], essai="E01")
     r.append(("A1b le même en essai E01, comme le 30-12, est refusé", code == 1 and not fait and dits[0] in dit, dit[-200:]))
+    # A-1703 ② : l'essai du livre, un seul réglage, permis en E01, recopié sous le nom d'un E02 ou d'une autre stratégie
+    livre = [dict(l, essai="E01", valeurs_a_essayer=l["valeur_fiche"] if l["jouable"] == "OUI" else l["valeurs_a_essayer"]) for l in entier]
+    vus = [(etape(n, livre, essai=e), e) for n in ("decliner", "jouer") for e in ("E01", "E02")]
+    r.append(("A1c le tableau E01 du livre passe en E01 ; recopié sous le nom d'un E02, il est refusé aux deux étapes (A-1703)",
+              all((c, f) == (0, True) if e == "E01" else (c, f) == (1, False) and "%s E01 (A-1703)" % C104 in d for (c, d, f), e in vus), str([(x[0], e) for x, e in vus])))
+    code, dit, fait = etape("decliner", [dict(l, strategie=C102) for l in entier])
+    r.append(("A1d le tableau d'une autre stratégie est refusé (A-1703)", code == 1 and not fait and "%s E02 (A-1703)" % C102 in dit, dit[-200:]))
     passes = [etape(n, entier) for n in ("decliner", "jouer")]
     r.append(("A3 le tableau entier passe aux deux étapes", all(c == 0 and f for c, _d, f in passes), str([p[:2] for p in passes])))
     muets, n = [], 0
@@ -221,6 +228,8 @@ def les_cas(tmp):
 SABOTAGES = (   # (nom, programme, texte, remplacement, début du cas visé ; "" : rien n'est changé, TOUT doit rester vert)
     ("S0 témoin : le dossier à part, sans rien changer", EN, "def main(argv):", "def main(argv):", ""),
     ("S1 l'enchaîneur ne confronte plus rien", EN, "            if incomplete:\n", "            if False:\n", "A1 "),
+    ("S1b un tableau d'un autre essai passe", EN, "    if autre:\n", "    if False:\n", "A1c"),
+    ("S1c l'essai seul est lu, pas la stratégie", EN, "    return [] if lus == {(sid, essai)} else", "    return [] if {e for _s, e in lus} == {essai} else", "A1d"),
     ("S2 contrôle au moment de décliner seulement", EN, 'ETAPES_DE_LA_LISTE_COMMUNE = ("decliner", "jouer")', 'ETAPES_DE_LA_LISTE_COMMUNE = ("decliner",)', "A2 "),
     ("S3 trois mots seulement, comme avant", PR, "            absentes = [v for c, v in cles(l).items() if c not in",
      "            absentes = [v for c, v in cles(l).items() if v in (\"sans stop\", \"aucune\", \"toujours\") and c not in", "A4 "),

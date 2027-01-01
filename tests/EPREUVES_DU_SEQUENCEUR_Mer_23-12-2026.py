@@ -29,6 +29,7 @@ USAGE
 """
 import ast
 import contextlib
+import csv
 import datetime
 import importlib.util
 import io
@@ -111,6 +112,8 @@ noter("rassemble")
 if mode == "vide":
     ranger(os.environ["AUCUNE_OPERATION"], "", True); ecrire("ÉCHEC", "aucune opération"); sys.exit(1)
 ranger("VERSIONS JOUÉES", modes.get("retenues", 0), mode != "sans_fiche")
+if mode == "juge_refuse":
+    etat["versions_refusees"] = {"V-0002": "NON FAIT — sans stop"}; ecrire("ÉCHEC", "étape juger : 1 version(s) refusée(s) sur 3"); sys.exit(1)
 if mode == "juge_en_panne": ecrire("ÉCHEC", "étape juger : code 1"); sys.exit(1)
 etat["examen_final"] = "EN ATTENTE"
 if mode == "sans_fiche": ecrire("CONTRÔLE IMPOSSIBLE", "TERMINÉ ; FICHE COMPLÈTE NON FAITE"); sys.exit(2)
@@ -172,6 +175,7 @@ class Monde:
         os.environ.update(LIVRER_GH=gh, FAUX_LANCEUR=self.faux, AUCUNE_OPERATION=S.L.C.RESULTAT_AUCUNE_OPERATION)
         self.modes()
         self.vivants(0)
+        self.eprouver()
         S.maintenant, S.PAS_S, S.REGLAGES = self.heure, 0.1, os.path.join(d, "reglages.csv")
         with open(os.path.join(source, "donnees", "REGLAGES_DU_SEQUENCEUR.csv"), encoding="utf-8") as fh:
             self.reglages = fh.read()
@@ -228,6 +232,25 @@ class Monde:
         """Dit au faux gh combien de passages vivent. [rend: rien] ①–⑪ : écrit. [sort: non]"""
         with open(os.path.join(self.faux, "vivants.json"), "w", encoding="utf-8") as fh:
             json.dump([{"databaseId": i, "status": "in_progress"} for i in range(n)], fh)
+
+    def eprouver(self, dit="-> code 0 · PASSE · épreuve", code=0, passage=800, pointe=None):
+        """Dépose l'épreuve « ne voit pas l'avenir » jouée sur le main d'à présent. [rend: rien] ①–⑪ : une ligne par signal du
+        registre, au format de la vraie épreuve, et son résultat ; `pointe` : la version éprouvée. [sort: non]"""
+        JS, C = __import__("JUGE_DES_STRATEGIES"), self.S.L.C
+        pointe = pointe or git(self.distant, "rev-parse", "main")
+        sortie = ""
+        for l in csv.DictReader(io.StringIO(git(self.distant, "show", "main:" + C.REGISTRE_DES_STRATEGIES).lstrip("\ufeff"))):
+            if not JS.manques_du_signal(l):
+                module, fonction, r = JS.declaration_du_signal(l)
+                sortie += "  signal %s · %s · réglages %s · fiche %s · lancé en 1 s\n      %s\n" % (
+                    module, fonction, json.dumps({} if r.lower() in JS.VIDE else json.loads(r), sort_keys=True), l["id"], dit)
+        arbre = ""
+        for nom, texte in (("RESULTAT.json", json.dumps({"pointe_jouee": pointe, "code_de_sortie": code})), ("SORTIE.txt", sortie)):
+            arbre += "100644 blob %s\t%s\n" % (git(self.distant, "hash-object", "-w", "--stdin", entree=texte), nom)
+        for nom in ("ArriveeSignaux", str(passage), "epreuves_longues", "rapports"):
+            arbre = "040000 tree %s\t%s\n" % (git(self.distant, "mktree", entree=arbre), nom)
+        git(self.distant, "update-ref", "refs/heads/epreuves-longues/%d/ArriveeSignaux" % passage,
+            git(self.distant, "commit-tree", git(self.distant, "mktree", entree=arbre), "-m", "arrivée"))
 
     def machine(self):
         """Rend un clone neuf du dépôt privé. [rend: 1] ①–⑪ : une machine neuve. [sort: non]"""
@@ -323,7 +346,7 @@ class Monde:
         """Ce que la doublure a fait, dans l'ordre. [rend: 1] ①–⑪ : `appels`. [sort: non]"""
         return [a["quoi"] for a in self.appels(sid)]
 
-    def changer(self, chemin, fonction):
+    def changer(self, chemin, fonction, eprouve=True):
         """Change un fichier de main. [rend: 1] ①–⑪ : `fonction` du texte ; pousse. [sort: non]"""
         plein = os.path.join(self.atelier, chemin)
         texte = ""
@@ -332,7 +355,10 @@ class Monde:
                 texte = fh.read()
         with open(plein, "w", encoding="utf-8") as fh:
             fh.write(fonction(texte))
-        return self.pousser_main("change " + chemin)
+        neuf = self.pousser_main("change " + chemin)
+        if eprouve:   # un signal changé se joue de nouveau avant d'être installé
+            self.eprouver(passage=801 + self.minute)
+        return neuf
 
     def journal(self, demande, tout=False):
         """Les (étape, état) d'une demande, lus au dépôt distant. [rend: 1] ①–⑪ : lit ; les mises en file et les COMMENCÉE si
@@ -695,7 +721,7 @@ def c10(M):
     m.vivants(0)
     for _ in range(3):
         t, code = m.passer(16)
-        exiger(code == 4 and t.startswith("FILE ARRÊTÉE") and "1 morceaux finis sur 3, et plus rien ne tourne" in t, t)
+        exiger(code == 4 and t.startswith("FILE ARRÊTÉE") and "1 morceaux finis sur 3, et plus rien ne tourne" in t and "rendus en erreur : MoulGenT1 (code 1, passage 9001)" in t, t)
         exiger(len(m.quoi()) == 2 and m.journal(a)[-1] == ("ENVOYER", "INCONNU"), (m.quoi(), m.journal(a)))
     m.geste("--relancer", a)
     t, code = m.passer(1)
@@ -1127,8 +1153,70 @@ def c23(M):
     exiger(m.journal(avec)[:1] == [("AUTORISER", "LIVRÉ")], (t, m.journal(avec)))
 
 
-CAS = {"C%d" % (i + 1): f for i, f in enumerate((c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23))}
-# nom : (texte à remplacer, remplaçant, cas qui doit tomber)
+def c24(M):
+    """« NE VOIT PAS L'AVENIR » (01-01-2027) : sans épreuve verte pour CE signal, la stratégie est refusée, le motif dit quoi envoyer, la suivante
+    part. Signal changé depuis, épreuve rouge pour lui, épreuve verte effacée par une rouge plus récente, réglage du signal varié :
+    refusée. Rouge pour une autre raison : ne prouve rien, la verte d'avant vaut toujours. Et A-1703 : un tableau d'un autre
+    essai est refusé. [rend: rien] ①–⑪ : cas. [sort: non]"""
+    L = None
+
+    def essai(quoi, attendu):
+        """Un monde, un geste, deux demandes. [rend: rien] ①–⑪ : A part, ou est refusée avec ces mots et la file passe à B. [sort: non]"""
+        m = M()
+        quoi(m)
+        a, b = m.ajouter(A), m.ajouter(B)
+        t, _ = m.passer()
+        exiger((m.journal(a)[0] == ("AUTORISER", "LIVRÉ")) == (attendu == "") and attendu in t, (attendu, t))
+        exiger(bool(m.quoi(A)) == (attendu == "") and (attendu == "" or m.journal(a) == [("AUTORISER", "REFUSÉE")] and m.journal(b)[0][0] == "AUTORISER"), (m.quoi(), m.journal(b)))   # la file ne s'arrête pas
+    effacer = lambda m: git(m.distant, "update-ref", "-d", "refs/heads/epreuves-longues/800/ArriveeSignaux")
+    m = M()
+    L = m.S.L
+    with open(os.path.join(m.atelier, L.C.REGISTRE_DES_STRATEGIES), encoding="utf-8-sig") as fh:
+        module = [l for l in csv.DictReader(fh) if l["id"] == A][-1]["module_signal"]
+    essai(lambda m: None, "")
+    essai(effacer, "aucune épreuve verte pour ce signal")
+    essai(lambda m: m.changer(module, lambda x: x + "\nDECALAGE = -1\n", eprouve=False), "envoyer l'épreuve ArriveeSignaux")
+    essai(lambda m: m.changer(module, lambda x: x + "\n# un commentaire\n", eprouve=False), "")
+    essai(lambda m: m.eprouver("-> code 1 · REFUSÉ · lit le lendemain", 1, 900), "ROUGE pour ce signal (passage 900)")
+    essai(lambda m: m.eprouver(code=1, passage=900), "")
+    essai(lambda m: (effacer(m), m.eprouver(code=1, passage=900)), "aucune épreuve verte")
+    essai(lambda m: (effacer(m), m.eprouver(passage=900, pointe="a" * 40)), "une épreuve verte existe (passage 900), mais la version éprouvée n'existe plus")
+    # un module d'AIDE (superviseur R-759, 01-01-2027, § 5) : la vraie règle DOUBLE-7 décide avec MODULE_POSITIONS ; son changement se voit,
+    # celui de ses textes ou d'une aide qu'elle ne charge pas, non ; et la définition du rejeu ne bouge pas
+    sid, aide = "CONNORS-DOUBLE-7-LIVRE", "programmes/MODULE_POSITIONS.py"
+    dire = lambda: (lambda c: L.arrivee_non_prouvee(c, git(c, "rev-parse", "origin/main"), sid, "E01"))(m.machine())
+    avant = git(m.distant, "rev-parse", "main")
+    exiger(dire() == "", dire())
+    m.changer(aide, lambda x: x + "\n# un commentaire\n", eprouve=False)
+    m.changer("programmes/MODULE_GLISSEMENT.py", lambda x: x + "\nAUTRE = 1\n", eprouve=False)
+    exiger(dire() == "", dire())
+    m.changer(aide, lambda x: x + "\nAIDE_CHANGEE = 1\n", eprouve=False)
+    exiger("aucune épreuve verte pour ce signal" in dire(), dire())
+    lire = lambda v: (lambda f: git(m.distant, "show", "%s:%s" % (v, f)))
+    exiger(L.code_du_signal(lire(avant), "programmes/MODULE_SIGNAL_PLUS_BAS.py") == L.code_du_signal(lire("main"), "programmes/MODULE_SIGNAL_PLUS_BAS.py"), "rejeu")
+    tableau = L.TABLEAU_VALIDE % (A, "E01")
+    essai(lambda m: m.changer(tableau, lambda x: x + "%s,E01,signal.periode,2,2;3,jours,OUI,essai,Jean-Luc le 23-12-2026,x\n" % A), "signal.periode varie")
+    essai(lambda m: m.changer(tableau, lambda x: x.replace(A + ",E01,", A + ",E02,")), "il porte %s E02 (A-1703)" % A)
+    essai(lambda m: m.changer(tableau, lambda x: x.replace(A + ",E01,", B + ",E01,")), "il porte %s E01 (A-1703)" % B)
+
+
+def c25(M):
+    """Des versions refusées au jugement (A-1701 ①) : la file s'arrête UNE fois, les motifs de toutes sont au journal, aucun examen n'est
+    demandé. [rend: rien] ①–⑪ : cas ; le 31-12-2026, trois relances pour lire un motif effacé. [sort: non]"""
+    m = M()
+    m.modes(**{A.replace("-", "_"): "juge_refuse", "retenues": 3})
+    a = m.ajouter(A)
+    m.passer()
+    m.github(A)
+    t, code = m.passer(60)
+    fin = [l for l in m.S.lire_la_branche(m.machine())[2] if l["demande"] == a][-1]
+    exiger(code == 4 and (fin["etape"], fin["etat"]) == ("JUGER", "INCONNU") and json.loads(fin["detail"])["versions_refusees"] == {
+        "V-0002": "NON FAIT — sans stop"} and "1 version(s) refusée(s) sur 3" in t and "QUESTION POUR JEAN-LUC" not in t, (t, fin))
+
+
+CAS = {"C%d" % (i + 1): f for i, f in enumerate((c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14, c15, c16, c17, c18, c19, c20, c21, c22, c23, c24, c25))}
+# nom : (texte à remplacer, remplaçant, cas qui doit tomber[, programme saboté : le séquenceur si rien n'est dit])
+SEQUENCEUR, LANCEUR = ("ENCHAINER_LES_STRATEGIES.py", "LANCER_UNE_STRATEGIE.py")
 SABOTAGES = {
     "S1 clone non figé": ('"+refs/heads/travail-*:refs/remotes/origin/travail-*"', '"+refs/heads/*:refs/remotes/origin/*"', "C2"),
     "S2 départ relu à chaque fois": ('geler(p["depot"], p["base"], dossier)', 'geler(p["depot"], K.git(p["depot"], "rev-parse", MAIN).decode().strip(), dossier)', "C2"),
@@ -1179,8 +1267,19 @@ SABOTAGES = {
     "S45 fin prévue inventée": ('"non connue" if not fin', '"vers 22h46" if not fin', "C1"),
     "S46 suivantes tues": ("suivantes = [nom_de(x) for x in file if", "suivantes = [nom_de(x) for x in [] if", "C1"),
     "S47 signal non comparé": ("return fiche, au_commit(commit, L.TABLEAU_VALIDE % (sid, essai)), modules", "return fiche, au_commit(commit, L.TABLEAU_VALIDE % (sid, essai)), 0", "C15"),
-    "S48 signal importé non suivi": ('                a_lire += [', '                0 and [', "C15"),
-    "S49 texte du signal compté": ("K.LIRE_LE_CODE.empreinte_du_code(texte)", "texte", "C15"),
+    "S48 signal importé non suivi": ('re.findall(r"\\bMODULE_SIGNAL_\\w+", texte)', 're.findall("RIEN", texte)', "C15", LANCEUR),
+    "S49 texte du signal compté": ("LIRE_LE_CODE.empreinte_du_code(texte)", "texte", "C15", LANCEUR),
+    "S119 motifs des refus perdus": ("dict(parti, **refusees, message=", "dict(parti, message=", "C25"),
+    "S111 l'avenir non demandé": ("    motifs += [sans_preuve] if sans_preuve else []\n", "", "C24"),
+    "S120 module d'aide non suivi": ("ici, module, aides=True), \"signal", "ici, module), \"signal", "C24", LANCEUR),
+    "S121 aide suivie pour le rejeu aussi": ("code_sans_textes(texte))] if aides else []", "code_sans_textes(texte))]", "C24", LANCEUR),
+    "S122 version effacée non dite": ("effacees += [passage] if", "effacees += [] if", "C24", LANCEUR),
+    "S123 morceaux en erreur tus": ("if erreurs else \"\")}", "if False else \"\")}", "C10"),
+    "S112 signal changé depuis l'épreuve": ("lecteur(pointe), module, aides=True) != attendu:", "lecteur(pointe), module, aides=True) is None:", "C24", LANCEUR),
+    "S113 refus de l'épreuve tu": ('if any(not d.startswith("-> code 0 · PASSE") for d in dits):', "if False:", "C24", LANCEUR),
+    "S114 épreuve rouge prise pour verte": ('if dits and rendu.get("code_de_sortie") == 0:', "if dits:", "C24", LANCEUR),
+    "S115 réglage du signal varié admis": ("    if varies:\n", "    if False:\n", "C24", LANCEUR),
+    "S116 tableau d'un autre essai admis": ("    if autre:\n        return autre\n    lignes =", "    if False:\n        return autre\n    lignes =", "C24", LANCEUR),
     "S50 réservation non prolongée": ("if time.monotonic() - renouvele > RENOUVELER_S:", "if False:", "C16"),
     "S68 question sans alerte": ('questions.append(a_envoyer[-1] +', 'questions.append(a_envoyer.pop() +', "C11"),
     "S69 question qui change à chaque version": ('une seule fois) ?" % (nom, detail["retenues"]))', 'une seule fois) ?" % (nom, detail["retenues"]) + suite)', "C11"),
@@ -1218,7 +1317,7 @@ SABOTAGES = {
     "S53 aucune opération prise pour une panne": ('vide = rangee and rangee["resultat"]', 'vide = False and rangee["resultat"]', "C18"),
     "S54 verdict tu": ('            finies.append("VERDICT du', '            0 and finies.append("VERDICT du', "C18"),
     "S55 verdict affiché sans fin": ('elif depuis(fin["heure"]) < 1440', 'elif 0 < 1440', "C18"),
-    "S56 morceaux manquants renvoyés seuls": ("        return ATTEND, detail\n    return INCONNU, {", "        return ATTEND, detail\n    travailler(p)\n    return INCONNU, {", "C10"),
+    "S56 morceaux manquants renvoyés seuls": ("        return ATTEND, detail\n    erreurs =", "        return ATTEND, detail\n    travailler(p)\n    erreurs =", "C10"),
     "S57 relancer l'attente au lieu de l'envoi": ('{"a_refaire": "ENVOYER", ', '{"a_refaire": "ATTENDRE", ', "C10"),
     "S58 famille non lue à l'autorisation": ('    if deja and not p["famille_accordee_par"]:', "    if False:", "C6"),
     "S59 geste sans raison": ('and not raison.strip():', "and False:", "C8"),
@@ -1263,23 +1362,27 @@ def saboter(source, seuls=()):
     """Joue chaque sabotage (ou ceux dont le nom commence par un mot de `seuls`) ; rend les noms de ceux qui ne mordent pas. [rend: 1] ①–⑪ : une source faite de liens, le programme
     changé, le seul cas visé, dans un autre processus ; un texte introuvable, où qu'il soit → lève avant d'en jouer un seul. [sort: non]"""
     muets = []
-    with open(os.path.join(source, "programmes", "ENCHAINER_LES_STRATEGIES.py"), encoding="utf-8") as fh:
-        texte = fh.read()
-    perdus = ["%s : texte trouvé %d fois" % (nom, texte.count(avant)) for nom, (avant, _a, _c) in SABOTAGES.items() if texte.count(avant) != 1]
+    textes = {}
+    for f in (SEQUENCEUR, LANCEUR):
+        with open(os.path.join(source, "programmes", f), encoding="utf-8") as fh:
+            textes[f] = fh.read()
+    sabotages = {nom: s if len(s) == 4 else s + (SEQUENCEUR,) for nom, s in SABOTAGES.items()}
+    perdus = ["%s : texte trouvé %d fois" % (nom, textes[f].count(avant)) for nom, (avant, _a, _c, f) in sabotages.items() if textes[f].count(avant) != 1]
     if perdus:
         raise ValueError(" · ".join(perdus))
-    for nom, (avant, apres, cas) in SABOTAGES.items():
+    for nom, (avant, apres, cas, sabote) in sabotages.items():
         if seuls and nom.split()[0] not in seuls:
             continue
         with tempfile.TemporaryDirectory(prefix="sabotage_sequenceur_") as d:
             os.makedirs(os.path.join(d, "programmes"))
             for f in os.listdir(os.path.join(source, "programmes")):
-                if f.endswith(".py") and f != "ENCHAINER_LES_STRATEGIES.py":
+                if f.endswith(".py") and f not in textes:
                     os.symlink(os.path.join(source, "programmes", f), os.path.join(d, "programmes", f))
             for autre in ("donnees", "tests", "gouvernance", "emp.py", "BACKLOG_DECISIONS.md"):
                 os.symlink(os.path.join(source, autre), os.path.join(d, autre))
-            with open(os.path.join(d, "programmes", "ENCHAINER_LES_STRATEGIES.py"), "w", encoding="utf-8") as fh:
-                fh.write(texte.replace(avant, apres))
+            for f, texte in textes.items():   # de vrais fichiers : un lien chargerait ses voisins à côté de l'original
+                with open(os.path.join(d, "programmes", f), "w", encoding="utf-8") as fh:
+                    fh.write(texte.replace(avant, apres) if f == sabote else texte)
             try:
                 p = subprocess.run([sys.executable, "-B", os.path.abspath(__file__), d, "--sans-sabotages", "--seulement=" + cas],
                                    capture_output=True, text=True, timeout=600)

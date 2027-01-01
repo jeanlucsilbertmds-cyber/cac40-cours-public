@@ -1221,9 +1221,13 @@ ESSAIS_DE_POUSSEE = TRANCHES_DE_LA_NUIT + 3
 # porte le numéro du passage (GITHUB_RUN_ID, unique au dépôt) et son code ou sa part ; aucun autre job ne l'écrit, même
 # quand plusieurs demandes tournent ensemble. Les essais couvrent donc ce qui reste : une erreur passagère de GitHub ou
 # du réseau quand 18 jobs poussent à la même minute (une seule poussée, sans nouvel essai, perdait le résultat d'une
-# épreuve de plusieurs heures), et la reprise par « git pull --rebase » si la branche existe déjà. Cinq : choix du Chat,
-# non mesuré ; il n'y a pas d'écrivain concurrent à compter, comme pour ESSAIS_DE_POUSSEE.
-ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE = 5
+# épreuve de plusieurs heures), et la reprise par « git pull --rebase » si la branche existe déjà ; il n'y a pas d'écrivain
+# concurrent à compter, comme pour ESSAIS_DE_POUSSEE. SEPT ESSAIS, ATTENTE CROISSANTE (01-01-2027 ; cinq essais et 1 à 15 s avant) : le
+# 31-12-2026 vers 1h27, GitHub a refusé environ deux minutes, les cinq essais n'en ont duré que 42 et 48 s, et deux calculs réussis ont
+# été perdus (passage 52867400571). Après l'essai k, k × PAS_DE_L_ATTENTE secondes, plus 1 à 15 au hasard ; rien après le dernier : de
+# 321 à 405 s d'attente en tout, sous MARGE_D_ECRITURE (10 minutes), poussées comprises.
+ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE = 7
+PAS_DE_L_ATTENTE = 15
 
 # LA VERSION DE PYTHON DE TOUS LES CIRCUITS PUBLICS, ÉCRITE ICI ET NULLE PART AILLEURS (R-708 : deux écritures d'une même
 # chose divergent toujours). Décision de Jean-Luc A-874 du 17-11-2026 à 07h48 (« 1 ») : fixer la version des circuits qui
@@ -1525,7 +1529,7 @@ def pas_de_depot(apres_echec, chemins, avant, auteur="certification-publique", m
       (la branche ne porte que les résultats, pas la version), l'adresse du privé, AUTORISATION, l'aide aux
       identifiants écrite dans la configuration de $T, puis ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE essais (étape FILE-2,
       20-11-2026) : chacun pousse « HEAD:refs/heads/<branche> » et rend 0 s'il passe ; sinon « git pull --rebase » de
-      cette branche (s'il échoue : abandon du rebasage), une attente tirée au hasard de 1 à 15 s, et l'essai suivant ;
+      cette branche (s'il échoue : abandon du rebasage), une attente qui grandit (PAS_DE_L_ATTENTE), et l'essai suivant ;
       après le dernier, le message d'erreur. JAMAIS « --force » (superviseur
       R-759 du 04-11-2026, tour 4, R1 ; MODE_EMPLOI_DEPOT.md : « jamais push --force », le seul geste qui puisse
       détruire le travail d'un autre) : une nouvelle tentative du MÊME job (« Re-run ») vise la même branche, déjà
@@ -1623,7 +1627,7 @@ def pas_de_depot(apres_echec, chemins, avant, auteur="certification-publique", m
           for essai in """ + " ".join(str(k) for k in range(1, ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE + 1)) + """; do
             if git push -q origin "HEAD:refs/heads/""" + branche + """"; then echo "depose sur sa branche (essai $essai)"; exit 0; fi
             git pull -q --rebase origin "refs/heads/""" + branche + """" || git rebase --abort || true
-            sleep $((RANDOM % 15 + 1))
+            [ "$essai" -eq """ + str(ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE) + """ ] || sleep $((essai * """ + str(PAS_DE_L_ATTENTE) + """ + RANDOM % 15 + 1))
           done
           echo "::error::POUSSEE REFUSEE """ + str(ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE) + """ FOIS — """ + reste + """ reste sur la machine jetable"; exit 1
 """)
@@ -2873,6 +2877,14 @@ EPREUVES_IDENTITE = "epreuves-longues-publiques"
 # compté depuis le pas « depart » (première chose du job), moins MARGE_D_ECRITURE pour écrire et pousser le résultat.
 DUREE_D_UNE_EPREUVE_LONGUE = 330          # minutes, sous les 6 heures d'une tâche chez GitHub
 MARGE_D_ECRITURE = 10                     # minutes laissées, après la coupure, au dépôt du résultat
+# LES LOGICIELS pdftotext, soffice ET gcc, DANS LE JOB « jouer » (A-1701, 01-01-2027). Mesuré sur 778 jobs des 30 et 31-12-2026 : leur
+# installation dure 24 s en médiane ; 28 fois elle a dépassé 180 s, jusqu'à 1 298 s, et tout le passage l'attendait. ① UN MORCEAU DE
+# LA MOULINETTE NE LES INSTALLE PAS : aucun programme qu'il atteint ne les appelle (superviseur R-759 du 01-01-2027, § 2). ② Pour les
+# épreuves, qui en ont parfois besoin, le pas est coupé à LIMITE_D_INSTALLATION minutes : il est « continue-on-error », l'épreuve joue, et
+# celles à qui un logiciel manque rougissent en le disant. Le pas des paquets Python n'a jamais dépassé 12 s : aucune limite. La
+# certification et les séries ne changent pas. THÉORIQUE jusqu'au premier passage réel.
+LIMITE_D_INSTALLATION = 3
+FAMILLE_SANS_LOGICIELS = "MoulGen"   # LANCER_UNE_STRATEGIE.FAMILLE_GENERIQUE ; l'épreuve E7c confronte les deux noms
 EPREUVES_ENTREES = """      epreuves:
         description: "Codes des epreuves a jouer, separes par des virgules, ou """ + TOUTES + """ (table epreuves_longues de tests/LANCEMENT_DES_EPREUVES.json)"
         required: true
@@ -2990,7 +3002,10 @@ jobs:
           unshare -rn python3 -B -u tests/outils/jouer_une_epreuve_longue.py "$RUNNER_TEMP/depot" "$CODE" \\
             --sortie="$GITHUB_WORKSPACE/rapports/epreuves_longues/$GITHUB_RUN_ID/$CODE"
 %(deposer)s""") % {
-    "defaults": DEFAULTS, "installer": INSTALLER_LA_MESURE, "logiciels": LOGICIELS_DE_LA_CERTIFICATION,
+    "defaults": DEFAULTS, "installer": INSTALLER_LA_MESURE,
+    "logiciels": LOGICIELS_DE_LA_CERTIFICATION.replace(
+        "        run: |\n", "        if: ${{ !startsWith(matrix.code, '%s') }}\n        timeout-minutes: %d\n        run: |\n"
+        % ((FORME_D_UNE_TRANCHE % (FAMILLE_SANS_LOGICIELS, 0))[:-1], LIMITE_D_INSTALLATION)),
     # TOUS LES JOBS D'UNE DEMANDE SONT CRÉÉS TOUT DE SUITE (A-1619, 22-12-2026) : « max-parallel » compte aussi les jobs
     # EN ATTENTE de leur place ; à 18, le 19e job n'était créé qu'à la fin d'un autre, puis attendait SA place pendant
     # que celle qui venait de se libérer restait vide. Ce qui borne à PLACES_LONGUES machines, c'est la place de chaque

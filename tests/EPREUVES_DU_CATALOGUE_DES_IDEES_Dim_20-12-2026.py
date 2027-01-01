@@ -124,10 +124,13 @@ def epreuves(T, C, copie):
     l = dict(lignes[0], moment_d_achat="acheter au plus haut de la journée")
     ok = any("hors de la liste fermée" in f for f in T.fautes_d_une_ligne(l, set(fiches)))
     res.append(("E5 « au plus haut de la journée » hors liste fermée", ok, ""))
-    # E6 — VERDICTS : un verdict RÉFUTÉE sur la fiche LABO C1-005-RETEST fait de C-37 une idée réfutée.
-    entrees = {"p1": {"nature": "PREENREGISTREMENT", "fiche_id": "C1-005-RETEST"},
-               "r1": {"nature": "RESULTAT", "preenregistrement": "p1", "horodatage_paris": "2026-12-20T10:00:00+01:00",
-                      "resultat": {"verdict": "RÉFUTÉE", "motif": "", "premier_controle_bloquant": ""}}}
+    # E6 — VERDICTS : toutes les fiches LABO de C-37 RÉFUTÉES font d'elle une idée réfutée. Deux depuis le 01-01-2027 :
+    # la règle ancienne, et la même préparée sous un nom neuf ; une seule réfutée laisserait l'idée « en fiche ».
+    entrees = {}
+    for n, sid in enumerate(("C1-005-RETEST", "FLUX20-BANDE-BASSE")):
+        entrees["p%d" % n] = {"nature": "PREENREGISTREMENT", "fiche_id": sid}
+        entrees["r%d" % n] = {"nature": "RESULTAT", "preenregistrement": "p%d" % n, "horodatage_paris": "2026-12-20T10:00:00+01:00",
+                              "resultat": {"verdict": "RÉFUTÉE", "motif": "", "premier_controle_bloquant": ""}}
     v = T.verdicts_par_fiche(entrees)
     _d, _s, st6 = T.controler_le_catalogue(lignes, fiches, table, v)
     res.append(("E6 verdict RÉFUTÉE lu → C-37 réfutée", st6.get("C-37") == T.REFUTEE, st6.get("C-37")))
@@ -203,7 +206,8 @@ def epreuves(T, C, copie):
     t6 = T.liste_par_categorie(lignes, st6, True)[0]
     ok = ("*En service*" in ligne_de("C-01", texte) and "*Laboratoire" in ligne_de("C-37", texte)
           and "*Écartée" in ligne_de("C-37", t6) and "*En attente d'une donnée" in ligne_de("C-119", texte)
-          and "*Écartée · essai du passé*" in ligne_de("C-22", texte) and "*Idée*" in ligne_de("C-114", texte)
+          and "*Écartée · essai du passé*" in ligne_de("C-22", texte) and "*Idée*" in ligne_de("C-116", texte)   # C-114 avant sa fiche du 01-01-2027
+         
           and "*À refaire*" in ligne_de("C-16", texte) and "*À refaire · en attente d'une donnée*" in ligne_de("C-141", texte)
           and "*Laboratoire · essai du passé : échec*" in ligne_de("C-53", texte))
     # Aucune ligne « Idée » ne porte une preuve d'essai ; et un mot du NOM ne décide de rien (C-22 dit « TRANCHÉ »).
