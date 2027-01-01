@@ -560,18 +560,26 @@ def cas(copie, racine):
 
     VALIDEE = C.MOTS_DU_VERDICT[0]
 
-    # G0 — VRAIE LIGNE (R-732) : la table de R-505 du REGISTRE du jour se lit, et sa ligne du plancher vaut 30.
+    # G0 — VRAIE LIGNE (R-732) : la table de R-505 du REGISTRE du jour se lit ; la version 2 n'a plus de ligne du plancher (30).
     def g0():
         t = J.table_de_la_loi(open(os.path.join(racine, "gouvernance/REGISTRE_REGLES.md"), encoding="utf-8").read())
-        # la ligne « plancher_observations » reste au REGISTRE (30) mais la grille ne la lit plus depuis A-782 (14-11-2026)
-        ok("G0 table réelle de R-505 : plancher_observations = 30, seuil_de_preuve = 0,05 ÷ k (k = 69 → 0,000725)",
-           J.seuil_de_la_loi(t, "plancher_observations") == (30.0, "")
+        # la ligne « plancher_observations » (30), que la grille ne lisait plus depuis A-782 (14-11-2026), est partie avec la
+        # version 1 de la loi (A-1071, A-1103 ; A-1679) : son retour, ou la perte du seuil de preuve, fait rougir ce cas
+        ok("G0 table réelle de R-505 : plus de plancher_observations, seuil_de_preuve = 0,05 ÷ k (k = 69 → 0,000725)",
+           "plancher_observations" not in t
            and abs(J.seuil_de_la_loi(t, "seuil_de_preuve", 69)[0] - 0.05 / 69) < 1e-15,
            "%r" % (J.seuil_de_la_loi(t, "seuil_de_preuve", 69),))
         # (lot GRILLE, 28-11-2026 : R-505 v2, A-1084 et A-1085 : C7 et C8 sont des AFFICHAGES donnés par la loi, plus lus à la table)
         # (lot I1FIX3, 29-11-2026) la table réelle RECOUVERTE des seuils en attente, comme la porte du juge la compose
         # (JUGER_UNE_FICHE, A-1093) : sans eux, le plafond d'A-1133 manque et le contrôle ⑥ est INCONNU
         t = dict(t, **J.table_des_seuils_en_attente(racine))
+        # (A-1679) la version 2 retire voisins et frais_doubles ; au cas 1 le juge les exige encore (question QA-1) : la vraie table
+        # n'y valide rien (G0c), et la référence se joue avec les deux lignes de la version 1
+        rv = g_base(table=t)
+        ok("G0c table réelle de la version 2, cas 1 : jamais Validée, premier bloquant voisins",
+           rv["verdict"] != VALIDEE and rv["premier_controle_bloquant"] == "voisins", (rv["verdict"], rv["premier_controle_bloquant"]))
+        t.update({"voisins": {"valeur": "26 voisins à ±10 %, tous gagnants", "sens": "version 1", "source": "DÉL-D36"},
+                  "frais_doubles": {"valeur": "courtage et taxe × 2, gain > 0", "sens": "version 1", "source": "DÉL-D36"}})
         r = g_base(table=t)
         ok("G0b table réelle : C7 et C8 affichés par la loi v2, la référence est Validée",
            r["verdict"] == VALIDEE and r["controles"]["taux_face_au_point_mort"]["role"] == "AFFICHAGE",
