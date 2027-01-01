@@ -361,7 +361,6 @@ def main(argv):
         print("VERDICT : %s" % ("ÉCHEC" if rouge else "tout est vert"))
         return 1 if rouge else 0
     C = _module(racine, "CONTRATS_DES_FICHIERS")
-    dossier_loi = os.path.dirname(C.LOI_R505_V2_EN_ATTENTE_D_I1)
     travail = tempfile.mkdtemp(prefix="recalage_loi_sab_")
     try:
         for nom, prog, avant, apres, vise in SABOTAGES:
@@ -372,7 +371,9 @@ def main(argv):
                 shutil.copytree(os.path.join(racine, d), os.path.join(sab, d),
                                 ignore=shutil.ignore_patterns("cours_maitre.csv", "sources_indice", "historique*",
                                                               "types_de_marche", "combinatoires"))
-            shutil.copytree(os.path.join(racine, dossier_loi), os.path.join(sab, dossier_loi))
+            for rel in (C.LOI_R505_V2_EN_ATTENTE_D_I1, C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1):   # A-1679 : la loi est au REGISTRE
+                os.makedirs(os.path.dirname(os.path.join(sab, rel)), exist_ok=True)
+                shutil.copyfile(os.path.join(racine, rel), os.path.join(sab, rel))
             f = os.path.join(sab, "programmes", prog)
             texte = open(f, encoding="utf-8").read()
             paires = avant if isinstance(avant, list) else [(avant, apres)]    # un sabotage conjoint : plusieurs
