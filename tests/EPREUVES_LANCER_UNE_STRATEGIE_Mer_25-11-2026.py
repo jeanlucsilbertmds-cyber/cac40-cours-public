@@ -255,6 +255,19 @@ import os, sys
 racine, ident = sys.argv[1:3]
 if os.path.exists(os.path.join(racine, "SABOTAGE_JUGE")):
     print("doublure : juge en échec demandé"); sys.exit(1)
+if os.path.exists(os.path.join(racine, "SABOTAGE_JUGE_" + ident)):   # une seule version refusée, avec les mots du vrai juge
+    print("    TEST EN SUPPOSANT LE PIRE (A-1388) : NON FAIT — fiche « sans stop » : motif de %s" % ident)
+    print("une ligne sans rapport\nFICHES EN ÉCHEC (1) : %s — code de sortie 1 (R-734)" % ident); sys.exit(1)
+if os.path.exists(os.path.join(racine, "PANNE_DU_JUGE")):   # une machine en panne n'est pas un refus
+    quoi = open(os.path.join(racine, "PANNE_DU_JUGE")).read()
+    print("doublure : début du jugement de %s" % ident, flush=True)
+    if quoi.startswith("    "):   # une panne que le juge rattrape : il écrit sa ligne, puis la même fin que pour un refus
+        print("%s\nFICHES EN ÉCHEC (1) : %s — code de sortie 1 (R-734)" % (quoi, ident)); sys.exit(1)
+    if quoi == "code 2":
+        print("REFUS : cours illisibles"); sys.exit(2)
+    if quoi == "tué":
+        os.kill(os.getpid(), 9)
+    raise MemoryError("plantage voulu")
 print("doublure du juge : %s jugée (aucun cours lu)" % ident)
 print("doublure du juge, options : %s" % " ".join(sys.argv[3:]))
 ''',
@@ -636,6 +649,9 @@ def les_cas(prog, travail):
     ok = code == 1 and e.get("statut") == "ÉCHEC" and "a rendu le code 1" in e.get("message", "") and \
         "2-assembler" not in j and "2-tranche-0" in j and "2-tranche-1" not in j
     r.append(("C4 une tranche échoue : ÉCHEC, rien après", ok, "code %d" % code))
+    # C4c — le motif d'une étape AUTRE que le juge va dans l'état (le séquenceur efface le dossier) ; rien ne renvoie à un fichier effacé
+    r.append(("C4c le motif de la tranche tombée est dans le message", "il a dit : " in e.get("message", "") and "tranche 1 en échec demandé" in e.get("message", "")
+              and "sortie : lanceur/" not in e.get("message", ""), e.get("message", "")[:300]))
     os.remove(os.path.join(c, "SABOTAGE_JOUER_1"))
     code, out = lancer(prog, c, "--tranches=%d" % N)
     jouees0 = [x for x in etat(c).get("etapes", []) if x["etape"] == "jouer" and x["arguments"][0] == "0"]
@@ -693,6 +709,75 @@ def les_cas(prog, travail):
     code, out = lancer(prog, h, "--tranches=%d" % N)
     ok = code == 1 and etat(h).get("statut") == "ÉCHEC" and not any(x.startswith("4-juger") for x in journal(h))
     r.append(("C10 le juge échoue : ÉCHEC", ok, "code %d" % code))
+    # C10b — A-1701 ① : la PREMIÈRE des deux versions retenues est refusée : l'autre est jugée quand même ; les motifs gardés ;
+    # ÉCHEC et code 1, jamais d'examen, même avec un dépôt jugé. C10c : les deux refusées, deux motifs. Puis la reprise ne refait
+    # que la refusée, et finit.
+    une, deux = ["%s-%s-%04d" % (SID, ESSAI, i) for i in (7, 6)]
+    for refusees in ([une], [une, deux]):
+        h = fabriquer(os.path.join(travail, "c10bc%d" % len(refusees)))   # un dossier, donc un carnet, par cas
+        for v in refusees:
+            open(os.path.join(h, "SABOTAGE_JUGE_" + v), "w").close()
+        faux_depot = os.path.join(travail, "depot_jamais_lu")
+        code, out = lancer(prog, h, "--tranches=%d" % N, "--depot=" + faux_depot)
+        e = etat(h)
+        ok = code == 1 and e.get("statut") == "ÉCHEC" and "examen_final" not in e and not any(x["etape"] in ("j1prep", "verdict") for x in e.get("etapes", [])) \
+            and sorted(e.get("versions_refusees", {})) == sorted(refusees) and all("sans stop » : motif de " + v in m and "FICHES EN ÉCHEC" in m
+            and m in e.get("message", "") for v, m in e.get("versions_refusees", {}).items()) and "%d version(s) refusée(s) sur 2" % len(refusees) in out \
+            and {x for x in journal(h) if x.startswith("4-juger")} == {"4-juger-" + v for v in (une, deux) if v not in refusees} \
+            and ("les autres sont jugées" in e.get("message", "")) == (len(refusees) == 1)
+        r.append(("C10%s %d version(s) refusée(s) sur 2 : l'autre est jugée, les motifs gardés, l'examen fermé" % ("bc"[len(refusees) - 1], len(refusees)),
+                  ok, "code %d ; %s" % (code, e.get("message", "")[:200])))
+    for v in (une, deux):
+        os.remove(os.path.join(h, "SABOTAGE_JUGE_" + v))
+    # C10p — superviseur R-759 du 01-01-2027, § 4 : le juge rend 2, est tué, ou plante, et l'enchaîneur rend 1 comme pour un refus. C'est une
+    # PANNE : arrêt à la première version, rien n'est dit « refusé », alors que la même version vient d'être refusée pour de vrai (C10c)
+    pire = "    TEST EN SUPPOSANT LE PIRE (A-1388) : "
+    for quoi, dit in (("code 2", "cours illisibles"), ("tué", ""), ("plante", "plantage voulu"), ("    EN ÉCHEC (ce n'est pas un refus) : MemoryError : x", "MemoryError"),
+                      (pire + "EN ÉCHEC — MemoryError : x", "MemoryError"), (pire + "NON FAIT — règle du pire illisible (OSError : x)", "OSError"),
+                      ("    UNE PHRASE QUE PERSONNE NE CONNAÎT", "PERSONNE NE CONNAÎT")):
+        with open(os.path.join(h, "PANNE_DU_JUGE"), "w") as fh:
+            fh.write(quoi)
+        jugees = len([x for x in etat(h).get("etapes", []) if x["etape"] == "juger"])
+        code, out = lancer(prog, h, "--tranches=%d" % N)
+        e = etat(h)
+        r.append(("C10p le juge %s : une panne, pas un refus, arrêt aussitôt, le motif gardé" % quoi.strip(), code == 1 and dit in e.get("message", "") and e.get("versions_refusees") == {} and "refusée" not in e.get("message", "")
+                  and "l'enchaîneur a rendu le code 1" in e.get("message", "") and len([x for x in e.get("etapes", []) if x["etape"] == "juger"]) == jugees + 1, e.get("message", "")[:160]))
+        os.makedirs(os.path.join(h, CH, "e4"), exist_ok=True)
+        with open(os.path.join(h, CH, "e4", "juge_%s.txt" % une), "w", encoding="utf-8") as fh:   # un vieux refus reste là
+            fh.write(pire + "NON FAIT — fiche « sans stop » : vieux\nFICHES EN ÉCHEC (1) : %s — code de sortie 1 (R-734)\n" % une)
+    # C10q — la machine tombe AVANT que le juge n'écrive : le vieux refus ne doit pas expliquer la panne
+    os.rename(os.path.join(h, "programmes", "JUGE_DES_STRATEGIES.py"), os.path.join(h, "programmes", "JUGE_RANGE.py"))
+    essai = ("import sys; sys.path.insert(0, %r)\nimport LANCER_UNE_STRATEGIE as L\nvrai = L.E.lancer\n"
+             "L.E.lancer = lambda racine, ch, nom, *a, **k: 1 if 'juger' in a else vrai(racine, ch, nom, *a, **k)\n"
+             "sys.exit(L.main(['x', %r, %r, %r, '--tranches=%d', '--carnet=' + %r]))" % (os.path.dirname(prog), h, SID, ESSAI, N, carnet_d_epreuve(h)))
+    p = subprocess.run([sys.executable, "-B", "-c", essai], capture_output=True, text=True, timeout=600)
+    r.append(("C10q un vieux refus sur le disque n'explique pas une panne neuve", p.returncode == 1 and etat(h).get("versions_refusees") == {}
+              and "refusée" not in etat(h).get("message", "") and "il a dit" not in etat(h).get("message", ""), etat(h).get("message", "")[:200]))
+    # C10r — l'enchaîneur refuse AVANT de lancer le juge : aucune sortie du juge, le motif vient de la sienne
+    essai = essai.replace("1 if 'juger' in a", "(open(ch + '/' + nom + '.txt', 'w').write('REFUS ④ : séries introuvables'), 1)[1] if 'juger' in a")
+    p = subprocess.run([sys.executable, "-B", "-c", essai], capture_output=True, text=True, timeout=600)
+    r.append(("C10r refus de l'enchaîneur avant le juge : le motif gardé", p.returncode == 1 and "séries introuvables" in etat(h).get("message", "")
+              and etat(h).get("versions_refusees") == {}, etat(h).get("message", "")[:200]))
+    os.rename(os.path.join(h, "programmes", "JUGE_RANGE.py"), os.path.join(h, "programmes", "JUGE_DES_STRATEGIES.py"))
+    os.remove(os.path.join(h, "PANNE_DU_JUGE"))
+    code, out = lancer(prog, h, "--tranches=%d" % N)
+    r.append(("C10d la reprise juge les refusées et finit", code == 0 and FIN in out and etat(h).get("versions_refusees") == {}, "code %d" % code))
+    # C10e — un juge qui ne finit pas (code 2 de l'enchaîneur) arrête aussitôt : ce n'est pas un refus
+    h = fabriquer(os.path.join(travail, "c10e"))
+    essai = ("import sys; sys.path.insert(0, %r)\nimport LANCER_UNE_STRATEGIE as L\nvrai, vus = L.E.lancer, []\n"
+             "def lancer(racine, ch, nom, *a, **k):\n    if 'juger' in a:\n        vus.append(nom)\n        return 2\n    return vrai(racine, ch, nom, *a, **k)\n"
+             "L.E.lancer = lancer\ncode = L.main(['x', %r, %r, %r, '--tranches=%d', '--carnet=' + %r])\nprint('VUS', len(vus), code)" % (
+                 os.path.dirname(prog), h, SID, ESSAI, N, carnet_d_epreuve(h)))
+    p = subprocess.run([sys.executable, "-B", "-c", essai], capture_output=True, text=True, timeout=600)
+    r.append(("C10e code 2 au jugement : arrêt à la première, ce n'est pas un refus", "VUS 1 1" in p.stdout and not etat(h).get("versions_refusees"),
+              (p.stdout + p.stderr)[-200:]))
+    # C3b — A-1703 ② : le tableau d'un autre essai, recopié sous ce nom : arrêt avant ⓪, rien de figé
+    h = fabriquer(os.path.join(travail, "c3b"))
+    f = os.path.join(h, "donnees", "combinatoires", "VARIABLES_DE_DECLINAISON_%s_%s.csv" % (SID, ESSAI))
+    texte = open(f, encoding="utf-8").read().replace("%s,%s," % (SID, ESSAI), "%s,E09," % SID)
+    open(f, "w", encoding="utf-8").write(texte)
+    code, out = lancer(prog, h, "--tranches=%d" % N)
+    r.append(("C3b tableau d'un autre essai : arrêt avant ⓪ (A-1703)", code == 3 and "E09 (A-1703)" in out and not journal(h), "code %d" % code))
     # C11 — L-2 : famille C5, chaîne faite À LA MAIN par l'enchaîneur, SANS le lanceur : juger refusé (code 1, la
     # décision citée) ; C11b : `V.motifs` avec une version visée — l'appel de la porte du juge — refuse aussi ;
     # C11c : après « declarer », juger passe.
@@ -843,6 +928,11 @@ def famille(racine, nom):
     commande = "tranche" if a.get("autre_commande") else "tranche-generique"
     return n_table, [commande, "{copie}", "0", str(n_table)], ["MoulGenT%d" % k for k in range(n_table)]
 L.T.famille = famille
+def arrivee(clone, commit, sid, essai):
+    # la vraie : épreuves du séquenceur, C24 ; ici, QUEL commit le lanceur lui donne : celui que GitHub joue, jamais main
+    vu = subprocess.run(["git", "-C", clone, "for-each-ref", "--points-at", commit, "refs/remotes/origin/travail-jouer-*"], capture_output=True, text=True).stdout
+    return a.get("sans_preuve", "") or ("" if vu else "contrôle fait sur %r, pas sur la branche de jeu" % commit)
+L.arrivee_non_prouvee = arrivee
 def envoyer(racine, branche, nom, texte):
     # A-1584 : le lanceur passe la LISTE des branches de jeu (une par paquet, au même commit) ; chacune doit exister
     branches = [branche] if isinstance(branche, str) else list(branche)
@@ -1376,6 +1466,7 @@ def les_cas_github(prog, travail):
             ("G9f", {"n_table": 1, "cout": 6000 / 7.5}, "limite"),
             ("G9o", {"options": ["--mesure=/x"]}, "option_retiree"),
             ("G9n", {"fixe": 99}, "contredit"),
+            ("G12", {"sans_preuve": "« ne voit pas l'avenir » : aucune épreuve verte"}, "sans_preuve"),
             ("G9x", {"envoi_plante": True}, "plante")):
         c = fabriquer(os.path.join(travail, nom))
         clone = depots(os.path.join(travail, nom + "d"), c, {variables: a_valider})
@@ -1395,6 +1486,10 @@ def les_cas_github(prog, travail):
                                       "json" % branche], capture_output=True, text=True).stdout
         git_local(clone, "fetch", "-q", "origin")
         p = e.get("plan_des_tranches", {})
+        if attendu == "sans_preuve":   # lancé à la main, sans le séquenceur : la branche de jeu est posée, aucun morceau ne part
+            r.append(("G12 signal sans épreuve « ne voit pas l'avenir » verte : refusé avant tout envoi", res.get("code") == 1 and not envois
+                      and msg.startswith("REFUS : « ne voit pas l'avenir »"), "%s %s" % (res.get("code"), msg[:120])))
+            continue
         if attendu == "fini":
             n = e.get("tranches")
             ok = res.get("code") == 0 and e.get("statut") == "TERMINÉ" and n == 7 and \
@@ -1441,6 +1536,7 @@ def les_cas_github(prog, travail):
     tout = list(range(7))
     for nom, opts, attendu in (
             ("G10", {"verts": {"8990": tout}}, "toutes_vertes"),
+            ("G10s", {"verts": {"8990": tout}, "sans_preuve": "la preuve a disparu"}, "toutes_vertes"),   # un calcul fini reste jugeable
             ("G10m", {"verts": {"8990": [0, 1, 2], "8991": [3, 4]}, "presents": ["8999"]}, "mêlé"),
             ("G10i", {"verts": {"8990": tout[:4]}, "vivants_impossibles": True}, "vivants_impossibles"),
             ("G10d", {"verts": {"8990": tout[:4]}, "vivants_sans_fin": True}, "vivants_sans_fin"),
@@ -1586,6 +1682,21 @@ SABOTAGES = [
      "        if deja and not declaration:", "        if deja:"),
     ("S11", "seule la première version retenue jugée", L,
      "    for ident in retenues:", "    for ident in retenues[:1]:"),
+    ("S12b", "arrêt à la première version refusée (A-1701 ①)", L,
+     "            refusees[ident] = motif\n            continue", "            refusees[ident] = motif\n            break"),
+    ("S12c", "versions refusées tues : l'examen s'ouvre", L, "    if refusees:\n", "    if False:\n"),
+    ("S12d", "motif d'un refus perdu", L, "refusees[ident] = motif\n", "refusees[ident] = ''\n"),
+    ("S12e", "code 2 pris pour un refus", L, 'motif_du_refus(ch, ident) if code == 1 else ""', 'motif_du_refus(ch, ident) or ("code 2" if code == 2 else "")'),
+    ("S12f", "une panne du juge dite « refusée »", L, "    if not JV.seul_empechement_sans_stop(sortie, ident):", "    if not sortie:"),
+    ("S12g", "l'ancienne sortie du juge n'est pas effacée", L, "                os.remove(vieille)\n", "                pass\n"),
+    ("S12i", "motif d'une panne perdu", L, "    for nom in noms:\n        if os.path", "    for nom in ():\n        if os.path"),
+    ("S12j", "motif d'une étape autre que le juge perdu", L, 'code) + ce_qui_a_ete_dit(ch, nom))', "code))"),
+    ("SG12c", "② : contrôle de l'avenir fait sur main, pas sur la branche de jeu", L, "arrivee_non_prouvee(clone, pointe, sid, essai)", "arrivee_non_prouvee(clone, 'refs/remotes/origin/main', sid, essai)"),
+    ("S12h", "« les autres sont jugées » même sans autre", L, 'if len(refusees) < len(retenues) else ""', 'if True else ""'),
+    ("S2b", "tableau d'un autre essai admis (A-1703)", L, "    if autre:\n        return autre\n    lignes =", "    lignes ="),
+    ("SG12b", "② : la preuve redemandée pour un calcul déjà fini", L, "        manquants, code = recevoir_ce_qui_est_deja_joue(",
+     "        if arrivee_non_prouvee(clone, pointe, sid, essai):\n            raise Refus('trop tôt')\n        manquants, code = recevoir_ce_qui_est_deja_joue("),
+    ("SG12", "② : lancement à la main sans la preuve « ne voit pas l'avenir »", L, "    if sans_preuve:\n", "    if False:\n"),
     ("S12", "échec du juge ignoré", L,
      "        if code != 0 or temoin not in V.temoins(ch):", "        if False:"),
     ("S13", "famille vue au TEXTE du chemin, pas au code (L-1)", V,

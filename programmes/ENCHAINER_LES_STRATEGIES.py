@@ -637,7 +637,8 @@ def autoriser(p):
     ⑤ SORTIE — DEUX valeurs : l'état ; le détail (strategie, essai, accord, famille, base, nature), ou les motifs du refus
       [rend: 2]
     ⑥ TRAITEMENT — Sur main : la fiche est au registre ; l'idée d'une stratégie nouvelle a sa fiche complète
-      (TENIR_LES_FICHES_DES_IDEES.motif_sans_fiche, 26-12-2026) ; ses réglages sont validés par Jean-Luc (L.reglages_non_valides) ;
+      (TENIR_LES_FICHES_DES_IDEES.motif_sans_fiche, 26-12-2026) ; ses réglages sont les siens et validés par Jean-Luc
+      (L.reglages_non_valides) ; son signal a passé l'épreuve « ne voit pas l'avenir » (L.arrivee_non_prouvee, 01-01-2027) ;
       sa famille n'a pas été jouée sur 2000-2023 (V.famille_deja_jouee, celle du lanceur), ou un accord de famille est donné
       ; les accords donnés sont bons et n'ont pas servi : un accord sert quand la demande qui l'a présenté est JUGÉE ; sinon
       il reste entier. REJEU : un lancement rangé au carnet avait la même fiche, les mêmes réglages et le même code de
@@ -687,7 +688,7 @@ def autoriser(p):
         ⑤ SORTIE — TROIS valeurs : sa fiche au registre, son tableau de réglages, {module de signal : empreinte de
           son code}
           [rend: 3]
-        ⑥ TRAITEMENT — Le module de la fiche et ceux de signal qu'il nomme, de proche en proche ; textes explicatifs ignorés
+        ⑥ TRAITEMENT — Le module de la fiche et ceux de signal qu'il nomme (L.code_du_signal)
         ⑦ UNITÉ — —
         ⑧ POURQUOI — A-1494, « nouvelle ou rejeu : cela se constate » : une grille ou un signal changés font une stratégie
           nouvelle
@@ -698,19 +699,13 @@ def autoriser(p):
         """
         fiche = [l for l in csv.DictReader(io.StringIO(au_commit(commit, L.C.REGISTRE_DES_STRATEGIES))) if l["id"] == sid]
         import JUGE_DES_STRATEGIES as JS   # ici seulement : LA lecture du signal (R-708, SIGNAL_NOMME E7, 28-12-2026)
-        modules, a_lire = {}, [JS.declaration_du_signal(fiche[-1])[0]] if fiche else []
-        while a_lire:
-            m = a_lire.pop()
-            if m not in modules:
-                texte = au_commit(commit, m)
-                modules[m] = K.LIRE_LE_CODE.empreinte_du_code(texte)
-                a_lire += ["programmes/%s.py" % n for n in re.findall(r"\bMODULE_SIGNAL_\w+", texte)]
+        modules = L.code_du_signal(lambda f: au_commit(commit, f), JS.declaration_du_signal(fiche[-1])[0]) if fiche else {}
         return fiche, au_commit(commit, L.TABLEAU_VALIDE % (sid, essai)), modules
     fiche, _reglages, _modules = ici = definition(base)
     motifs = [] if fiche else ["absente du registre des stratégies de main"]
     with tempfile.TemporaryDirectory(dir=p["travail"]) as copie:
         extraire(depot, base, copie, "programmes", L.C.REGISTRE_DES_STRATEGIES, os.path.dirname(L.TABLEAU_VALIDE))
-        motifs += L.reglages_non_valides(os.path.join(copie, L.TABLEAU_VALIDE % (sid, essai)))
+        motifs += L.reglages_non_valides(os.path.join(copie, L.TABLEAU_VALIDE % (sid, essai)), sid, essai)
         deja = L.V.famille_deja_jouee(copie, sid) if fiche else []
         for chemin in (L.C.CATALOGUE_DES_IDEES, L.C.DOSSIER_DES_FICHES_DES_IDEES):   # git refuse un chemin absent
             if K.REGISTRE.lancer_git(depot, ["cat-file", "-e", "%s:%s" % (base, chemin)])[0] == 0:
@@ -719,6 +714,8 @@ def autoriser(p):
         motifs += [sans_fiche] if sans_fiche else []
     if deja and not p["famille_accordee_par"]:
         motifs.append("famille déjà jouée sur 2000-2023 (%s) : il faut un accord de famille" % " · ".join(deja))
+    sans_preuve = insister(L.arrivee_non_prouvee, depot, base, sid, essai) if fiche else ""
+    motifs += [sans_preuve] if sans_preuve else []
     backlog = au_commit(base, "BACKLOG_DECISIONS.md")
     accorde, refus = accord(p["accorde_par"], p["action"], backlog)
     famille, refus_2 = accord(p["famille_accordee_par"], p["famille_action"], backlog)
@@ -1042,7 +1039,8 @@ def travailler(p):
     fiche = bool(rangee) and rangee["id_lancement"] in avec_fiche(p["depot"], haut)
     message = str(etat.get("message") or sortie or "le lanceur n'a rien écrit")[:500]
     if not rangee or not (vide or "examen_final" in etat) or not (fiche or p["nature"] == "REJEU"):
-        return INCONNU, dict(parti, message="code %s — %s%s" % (code, message, " — FICHE ABSENTE" if rangee and not fiche else ""))
+        refusees = {"versions_refusees": etat["versions_refusees"]} if etat.get("versions_refusees") else {}   # le dossier est effacé
+        return INCONNU, dict(parti, **refusees, message="code %s — %s%s" % (code, message, " — FICHE ABSENTE" if rangee and not fiche else ""))
     vues = carnet.get("empreintes", {})
     fichiers = [f for nature, f, _e in vues.get("detail", []) if nature != "lecture"]
     return FAIT, {"retenues": int(rangee["retenues_par_le_tri"] or 0), "carnet": rangee["id_lancement"], "fiche": fiche,
@@ -1061,7 +1059,7 @@ def attendre(p):
     ⑥ TRAITEMENT — Les passages vivants, PUIS les résultats sur la pointe, un morceau compté UNE fois même joué par
       plusieurs passages ; tous verts → LIVRÉ, même si un passage vit encore : il ne porte que des doublons ; sinon, passage
       vivant ou envoi de moins de SILENCE_DU_DEPART → EN ATTENTE ; sinon INCONNU : c'est ENVOYER qui est à refaire, et rien
-      n'est renvoyé d'ici
+      n'est renvoyé d'ici ; le message nomme les morceaux rendus en erreur, avec leur dernier code
     ⑦ UNITÉ — Minutes
     ⑧ POURQUOI — 23-12-2026 : des morceaux renvoyés sur « -b2- » et « -b3- » pendant que les originaux tournaient
     ⑨ CE QUI CLOCHE — Des morceaux manquants attendent la fin de tout passage vivant, doublons compris
@@ -1079,8 +1077,9 @@ def attendre(p):
         return FAIT, detail
     if vivants or depuis(p["envoye_le"]) < SILENCE_DU_DEPART:
         return ATTEND, detail
+    erreurs = {c: "%s (code %s, passage %s)" % (c, s, n) for n, c, s in sorted(resultats, key=lambda x: int(x[0])) if c not in verts}
     return INCONNU, {"a_refaire": "ENVOYER", "message": detail["message"] + ", et plus rien ne tourne : les autres sont tombés "
-                     "ou ne sont jamais partis"}
+                     "ou ne sont jamais partis" + (" ; rendus en erreur : " + ", ".join(erreurs[c] for c in sorted(erreurs)) if erreurs else "")}
 
 
 def juger(p):

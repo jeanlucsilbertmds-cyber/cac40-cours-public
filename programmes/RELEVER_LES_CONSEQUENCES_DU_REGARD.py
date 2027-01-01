@@ -69,14 +69,16 @@ import TENIR_LE_REGISTRE_DES_ESSAIS as T  # noqa: E402  la branche des regards e
 BACKLOG = "BACKLOG_DECISIONS.md"
 DELAI_GIT = 120
 MARQUE = "CONSÉQUENCE POSSIBLE — à annuler, ou années vues à exclure (décision de Jean-Luc)"
-# LES FICHIERS DE LA MÉTHODE (« règles de la méthode » de la loi) : la loi R-505 v2 (son dossier, déduit du chemin que
-# le contrat lui donne), le REGISTRE des règles, les programmes du juge (R-505 ① « la règle figée ») et le fichier des
+# LES FICHIERS DE LA MÉTHODE (« règles de la méthode » de la loi) : la loi R-505 v2 (le dossier où elle a
+# vécu avant le REGISTRE), le REGISTRE des règles, les programmes du juge (R-505 ① « la règle figée ») et le fichier des
 # seuils que la porte pose par-dessus la loi. LES PROGRAMMES DU JUGE sont TOUS ceux que couvre l'empreinte du juge,
 # relevés par LA MÊME fonction, `DECLARER_UNE_STRATEGIE.programmes_du_juge` (décision de Jean-Luc du 04-12-2026 à 20h20,
 # A-1257 ; R-723 : une règle nouvelle traite dans le même geste chaque règle qu'elle touche ; superviseur R-759 du
 # 04-12-2026, point ⑦) — avant, les trois racines seules : un commit sur MODULE_SHARPE_DEGONFLE après un regard
 # n'était pas classé « règles de la méthode ». Calculés à l'appel, sur la racine lue (`fichiers_de_la_methode`).
-DOSSIER_DE_LA_LOI = os.path.dirname(os.path.dirname(C.LOI_R505_V2_EN_ATTENTE_D_I1)) + "/"
+# LE DOSSIER OÙ LA LOI A VÉCU AVANT LE REGISTRE, écrit en clair depuis le 01-01-2027 (A-1679) : il était déduit de l'adresse de
+# la loi au contrat ; l'adresse menant au REGISTRE, le calcul rendait « / », et plus aucun commit de ce dossier ne comptait.
+DOSSIER_DE_LA_LOI = "etudes/R505_V2/"
 
 
 def fichiers_de_la_methode(racine):
