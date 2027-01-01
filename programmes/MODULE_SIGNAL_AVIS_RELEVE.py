@@ -7,8 +7,10 @@ Quand l'appeler : jamais directement ; une fiche du registre des stratégies le 
 
 SIMULATION UNIQUEMENT : ce module dit quelles séances déclencheraient un achat simulé. Aucun ordre réel.
 
-ÉTAT AU 24-12-2026 : PRÉPARÉ, NON JOUÉ. Aucun gain n'a été calculé ni regardé pour cette idée. La fiche n'est PAS au
-registre des stratégies : Jean-Luc n'a donné son accord pour aucun test (BACKLOG A-1647 ⑦).
+ÉTAT AU 01-01-2027 : PRÉPARÉ, NON JOUÉ. Aucun gain n'a été calculé ni regardé pour cette idée. La fiche AVIS-RELEVE-540 est
+préparée sur la branche travail-reserve-1. L'accord avant chaque test, demandé par A-1647 ⑦, ne l'est plus pour les étapes
+normales du circuit sur 2000-2018 (Jean-Luc, 30-12-2026, A-1697) ; l'examen final le demande toujours. Reste à répondre avant
+le premier test : la question sur R-207, au ⑨ ④.
 
 COMMENT UNE FICHE LE NOMME (A-542, 30-10-2026) — quatre colonnes de `donnees/cac40_strategies.csv` :
     module_signal     = programmes/MODULE_SIGNAL_AVIS_RELEVE.py
@@ -38,8 +40,10 @@ COMMENT UNE FICHE LE NOMME (A-542, 30-10-2026) — quatre colonnes de `donnees/c
   trois mois au plus, 95 fois sur 188 au-delà d'un an. 540 est repris de l'expert.
   PAS DE COURS CE SOIR-LÀ, PAS DE SIGNAL : la séance n'est pas dans la série, l'avis connu ce jour-là n'est pas repris plus tard.
   LES BANQUES : BNP Paribas, Société Générale, Crédit Agricole et AXA sont exclues (R-204). Le juge ne les écarte pas. Leur
-  liste vient de la LOI et non de la fiche : la moulinette ne doit pas pouvoir la faire varier. NATIXIS EST ÉCARTÉE AUSSI,
-  choix du Chat, à valider par Jean-Luc : R-204 ne la nomme pas ; l'écarter ou non donne les mêmes 651 achats.
+  liste vient de la LOI et non de la fiche : la moulinette ne doit pas pouvoir la faire varier. R-204 EST SUIVIE À LA LETTRE :
+  NATIXIS N'EST PAS ÉCARTÉE, puisque R-204 ne la nomme pas, comme dans MODULE_SIGNAL_NOUVELLE_VENDUE.py. Jusqu'au 01-01-2027
+  ce module l'écartait, par un choix du Chat ; les 651 achats sont les mêmes (recompté ce jour). L'écarter reste une décision
+  ouverte de Jean-Luc (BACKLOG A-1647 ⑪).
 ⑨ CE QUI CLOCHE — ① Un relèvement que les sources ont manqué est vu en retard, à l'avis suivant. ② La table s'arrête en
   octobre 2026 et n'est pas remplie chaque soir : le signal ne sait pas vivre en direct. ③ L'appartenance à l'indice est
   vérifiée par le juge au jour de l'achat, pas ici. ④ Que R-207 (« jamais de lien consensus dans les stratégies
@@ -51,7 +55,6 @@ COMMENT UNE FICHE LE NOMME (A-542, 30-10-2026) — quatre colonnes de `donnees/c
 
 # Les quatre valeurs de R-204, sous la clé que le juge donne à chaque valeur ; l'épreuve les confronte à la ligne du REGISTRE.
 EXCLUES_PAR_R204 = frozenset({"BNP_PARIBAS", "SOCIETE_GENERALE", "CREDIT_AGRICOLE_SA", "AXA"})
-NATIXIS = "SORTIE71"       # à valider par Jean-Luc : voir ⑧
 
 
 def _controler_reglages(memoire_jours):
@@ -98,7 +101,7 @@ def signaux_avis_releve(ohlcv, marche, memoire_jours):
     _controler_reglages(memoire_jours)
     if marche is None:
         raise ValueError("signaux_avis_releve : les avis des banques manquent (marche vaut None)")
-    if marche.valeur in EXCLUES_PAR_R204 or marche.valeur == NATIXIS:
+    if marche.valeur in EXCLUES_PAR_R204:
         return []
     for i in marche.soirs():
         banques = [a["banque"] for a in marche.avis(ohlcv[i]["date"])

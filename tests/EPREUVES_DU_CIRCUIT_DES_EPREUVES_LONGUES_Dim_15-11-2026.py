@@ -906,6 +906,18 @@ def tour(racine, source_git=None, fragment_p3=None):
                     or job_jouer.index("id: depart\n") > job_jouer.index("actions/checkout"):
                 faux.append("E7b le job « jouer » ne porte pas DUREE_D_UNE_EPREUVE_LONGUE, ou le pas « depart » n'est pas "
                             "avant le clonage")
+            # E7c (A-1701, 01-01-2027) : un morceau de la moulinette n'installe ni pdftotext, ni soffice, ni gcc ; une épreuve, si, trois minutes
+            # au plus ; aucun autre pas n'a de limite ; le préfixe est celui des morceaux que le lanceur envoie vraiment
+            blocs = {b.split("\n")[0].replace("name: ", ""): b for b in job_jouer.split("\n      - ")[1:]}
+            limites = {n: re.findall("\n        (?:if|timeout-minutes): (.*)", b) for n, b in blocs.items() if "\n        timeout-minutes:" in b}
+            lanceur = open(os.path.join(DEPOT, "programmes", "LANCER_UNE_STRATEGIE.py"), encoding="utf-8").read()
+            famille = re.search('^FAMILLE_GENERIQUE = "(.+)"', lanceur, re.M).group(1)
+            codes = [t[0] for t in F.tranches_du_circuit(racine) if t[3] == famille]
+            condition = "${{ !startsWith(matrix.code, '%sT') }}" % famille
+            if limites != {"Installer les logiciels que lisent les programmes": [condition, str(F.LIMITE_D_INSTALLATION)]} or F.LIMITE_D_INSTALLATION != 3 \
+                    or not codes or not all(x.startswith(famille + "T") for x in codes) \
+                    or [x for x in F.epreuves_jouables(racine) if x.startswith(famille + "T") and x not in codes]:
+                faux.append("E7c pas des logiciels : %s au lieu de %s, morceaux %s" % (limites, condition, codes[:2]))
             if env.get("POINTE_JOUEE") != "a" * 40:
                 faux.append("G4ter (réparation du 20-11-2026 au soir, point A) le pas « Jouer l epreuve » ne reçoit pas la "
                             "pointe préparée (POINTE_JOUEE) : RESULTAT.json ne pourrait pas dire quel code a été joué")
@@ -1195,6 +1207,9 @@ SABOTAGES = {
     "SE26_rapatrieur_sans_liste_demandee": [(RAPATRIEUR, "            if c not in vus:\n", "            if False:\n")],
     "SE27_rapatrieur_efface_avant_de_copier": [(RAPATRIEUR, "            voisin = cible + \".neuf\"\n",
                                                 "            voisin = cible + \".neuf\"\n            shutil.rmtree(cible, ignore_errors=True)\n")],
+    "SE43_logiciels_installes_pour_la_moulinette": [(FABRICANT, "        if: ${{ !startsWith(matrix.code, '%s') }}\\n        timeout", "        if: ${{ true || '%s' }}\\n        timeout")],
+    "SE44_logiciels_sans_limite": [(FABRICANT, "timeout-minutes: %d\\n        run: |\\n\"\n        % ((FORME", "timeout-minutes: 33%d\\n        run: |\\n\"\n        % ((FORME")],
+    "SE45_famille_renommee": [(FABRICANT, 'FAMILLE_SANS_LOGICIELS = "MoulGen"', 'FAMILLE_SANS_LOGICIELS = "MoulAutre"')],
     "SE28_delai_constant": [(JOUEUR, "    delai = delai_restant(F, os.environ.get(\"DEPART_DU_JOB\"), time.time())\n",
                              "    delai = DELAI\n"), (JOUEUR, "    try:\n        debut = int(depart)\n", "    return DELAI\n    try:\n        debut = int(depart)\n")],
     "SE29_valeur_refusee_citee_admise": [(FABRICANT, "        citee = valeur_citee_apres_un_motif(texte)\n", "        citee = None\n")],
