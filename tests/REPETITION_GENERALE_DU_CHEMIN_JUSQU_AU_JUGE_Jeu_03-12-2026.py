@@ -537,7 +537,10 @@ def chemin(source, base, sabotage="", envoi="BONNE", grille="simulee", jusqu_a_e
     # fichier des seuils en attente — comme la vraie porte, le juge les lit dans CE fichier (copié de la source) ; ainsi
     # « REFUSEE » n'est RÉFUTÉE que si le vrai fichier porte refutation_borne_haute (avant : la table synthétique la
     # portait, et la répétition atteignait RÉFUTÉE quand la porte réelle ne le pouvait pas)
-    retirer_de_la_table_les_seuils_en_attente(D, source)
+    # A-1679 : sauf sous la grille réelle, où le REGISTRE du dépôt jetable est alors le VRAI (la loi y vit) : lui retirer des
+    # lignes casserait la loi que la porte lit
+    if grille != "reelle":
+        retirer_de_la_table_les_seuils_en_attente(D, source)
     # E0 · LA LARGEUR D'ESSAI (lot essai-largeur, 05-12-2026 ; superviseur R-759 du 05-12-2026 à 03h58, condition ⑤) :
     # la vraie ligne vaut « EN ATTENTE DU BANC (A-1301) » et TRIER rend 1 sur elle (passage GitHub 47461819801 : les 8
     # chemins rouges à « E2 trier », les 45 sabotages NON ÉPROUVÉS). Le SEUL écrivain d'essai (le banc de la source)

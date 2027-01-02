@@ -396,6 +396,31 @@ def motif_hors_github(etape, environ, sid=None, essai=None):
             % (etape, VARIABLE_DE_GITHUB, VALEUR_SUR_GITHUB, VARIABLE_D_EXCEPTION, manque)]
 
 
+def tableau_d_une_autre_chaine(lignes, sid, essai):
+    """Dit si un tableau de réglages n'est pas celui de cette stratégie et de cet essai : une liste de motifs, vide s'il l'est.
+
+    ① RÔLE — Qu'un tableau ne passe pas pour un autre (A-1703 ②).
+    ② CONTEXTE D'APPEL — LANCER_UNE_STRATEGIE.reglages_non_valides, avant tout départ ; `liste_commune_incomplete`, avant de décliner et avant de jouer.
+    ③ ENTRÉE — `lignes` : celles du tableau ; `sid`, `essai` : ceux de la chaîne (exemple : « CONNORS-RSI-CUMULE-LIVRE », « E02 »).
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : la liste des motifs.
+      [rend: 1]
+    ⑥ TRAITEMENT — Les couples (stratégie, essai) écrits dans les lignes, toutes lues ; tout autre que celui de la chaîne : un motif.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Cowork, 31-12-2026 (LC-2 à LC-4) : l'exception « le réglage du livre seul » vaut pour E01 et se lisait dans le tableau ; un
+      E01 recopié sous le nom d'un E02 la gardait, et échappait à la liste commune.
+      Écrite ici et non dans PREPARER : PREPARER fait partie de l'empreinte du calcul (TENIR_LE_CARNET_DES_RESULTATS) ; y toucher aurait
+      fait passer tous les résultats du carnet pour joués par un autre calcul.
+    ⑨ CE QUI CLOCHE — Un tableau recopié ET réécrit à la main, essai compris, n'est pas vu ici : il perd alors l'exception d'E01.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+      [sort: non]
+    """
+    lus = {(l.get("strategie"), l.get("essai")) for l in lignes}
+    return [] if lus == {(sid, essai)} else ["ce tableau de réglages n'est pas celui de %s %s : il porte %s (A-1703)" % (
+        sid, essai, ", ".join(sorted("%s %s" % x for x in lus)) or "aucune ligne")]
+
+
 def liste_commune_incomplete(racine, sid, essai):
     """Rend les valeurs de la liste commune qui manquent au tableau validé de la chaîne : une liste de motifs, vide si tout y est.
 
@@ -406,7 +431,7 @@ def liste_commune_incomplete(racine, sid, essai):
     ⑤ SORTIE — UNE valeur : la liste des motifs.
       [rend: 1]
     ⑥ TRAITEMENT — le tableau témoigné, la dernière fiche du registre de la racine et son VOISINAGE.csv, confrontés par
-      PREPARER.valeurs_communes_absentes. Des valeurs manquent, mais la racine est DÉCLARÉE JETABLE par l'épreuve qui l'a fabriquée
+      PREPARER.valeurs_communes_absentes. Avant tout : ce tableau est-il celui de cette chaîne ? Des valeurs manquent, mais la racine est DÉCLARÉE JETABLE par l'épreuve qui l'a fabriquée
       (BANC_DES_STRATEGIES_SIMULEES.racine_jetable) : c'est affiché, et rien n'est refusé.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Une épreuve joue 1 à 8 versions, pas des centaines. Son monde ne sert qu'à elle : LANCER_UNE_STRATEGIE refuse une racine
@@ -420,6 +445,9 @@ def liste_commune_incomplete(racine, sid, essai):
     tableau = PREPARER.lire_tableau(os.path.join(V.dossier(racine, sid, essai), V.temoins(V.dossier(racine, sid, essai))["0-variables-validees"][0]))
     fiche = C.fiches_du_registre(os.path.join(racine, REG))[sid]
     commune = {r["parametre"]: r for r in PREPARER.lire_tableau(os.path.join(racine, "donnees", "combinatoires", "VOISINAGE.csv"))}
+    autre = tableau_d_une_autre_chaine(tableau, sid, essai)   # A-1703 ② : refusé partout, monde d'épreuve compris
+    if autre:
+        return autre
     motifs = PREPARER.valeurs_communes_absentes(tableau, fiche, commune)
     if motifs:
         import BANC_DES_STRATEGIES_SIMULEES as B

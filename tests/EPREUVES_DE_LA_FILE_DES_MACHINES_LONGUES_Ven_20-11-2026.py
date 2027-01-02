@@ -296,6 +296,21 @@ def tour(racine):
             refs = lancer(["git", "-C", nu, "for-each-ref", "--format=%(refname)"], env=GIT_ENV)[1].split()
             if c != 0 or "essai 2" not in o or len(refs) != 1:
                 faux.append(f"F3 {nom} : un refus passager n'est pas repris : code {c}, branches {refs} : {o.strip()[-200:]}")
+            # F3p (A-1701, 01-01-2027) : une origine qui refuse six fois puis accepte, une autre qui refuse toujours ; le faux sleep note
+            # ses durées. Le 31-12-2026, GitHub a refusé environ deux minutes et deux calculs réussis ont été perdus.
+            for refus_voulus, attendu in ((6, 0), (99, 1)):
+                notes = os.path.join(d, "attentes.txt")
+                open(notes, "w").close()
+                open(compteur, "w").close()
+                open(crochet, "w").write(f"#!/bin/sh\necho x >> '{compteur}'\n[ $(wc -l < '{compteur}') -gt {refus_voulus} ] || exit 1\n")
+                open(os.path.join(outils, "sleep"), "w").write(f"#!/bin/sh\necho $1 >> '{notes}'\n")
+                env["CODE" if "CODE" in branche_env else "SERIE"] = f"P{refus_voulus}"
+                c, o = lancer(["bash", "--noprofile", "--norc", "-c", boucle], cwd=t, env=env)
+                attentes = [int(x) for x in open(notes).read().split()]
+                arrivee = [x for x in lancer(["git", "-C", nu, "for-each-ref", "--format=%(refname)"], env=GIT_ENV)[1].split() if f"P{refus_voulus}" in x]
+                if c != attendu or len(arrivee) != 1 - attendu or len(attentes) != 6 or attentes != sorted(attentes) or attentes[0] > 30 \
+                        or not 300 <= sum(attentes) <= 60 * F.MARGE_D_ECRITURE - 120 or ("essai 7" in o) != (attendu == 0):
+                    faux.append(f"F3p {nom}, {refus_voulus} refus : code {c}, branches {arrivee}, attentes {attentes} : {o.strip()[-160:]}")
         # ---- F4 : la largeur, au plus 20, dont 2 places hors du réservoir
         refus_l, lignes = F.refus_de_la_largeur(fiches)
         total = next((int(m.group(1)) for l in lignes for m in [re.search(r"sans attendre : .* = ([0-9]+) \(limite", l)] if m),
@@ -342,15 +357,18 @@ jobs:
     "SF3_essais_de_poussee_retires": [(FABRICANT, '''          for essai in """ + " ".join(str(k) for k in range(1, ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE + 1)) + """; do
             if git push -q origin "HEAD:refs/heads/""" + branche + """"; then echo "depose sur sa branche (essai $essai)"; exit 0; fi
             git pull -q --rebase origin "refs/heads/""" + branche + """" || git rebase --abort || true
-            sleep $((RANDOM % 15 + 1))
+            [ "$essai" -eq """ + str(ESSAIS_DE_POUSSEE_SUR_SA_BRANCHE) + """ ] || sleep $((essai * """ + str(PAS_DE_L_ATTENTE) + """ + RANDOM % 15 + 1))
           done
 ''', '''          git push -q origin "HEAD:refs/heads/""" + branche + """" || { echo "::error::une seule poussee"; exit 1; }
           echo "depose sur sa branche"; exit 0
 ''')],
     # SF5 : la boucle garde sa forme mais sort au premier refus (la partie JOUÉE de F3 doit le voir, pas la lecture)
     "SF5_boucle_qui_sort_au_premier_refus": [(FABRICANT, '''|| git rebase --abort || true
-            sleep $((RANDOM % 15 + 1))''', '''|| git rebase --abort || true
-            sleep $((RANDOM % 15 + 1)); exit 1''')],
+            [ "$essai" -eq ''', '''|| git rebase --abort || true
+            exit 1; [ "$essai" -eq ''')],
+    # SF6, SF7 : l'attente d'avant le 01-01-2027, et cinq essais comme avant (F3p)
+    "SF6_attente_qui_ne_grandit_pas": [(FABRICANT, "sleep $((essai * ", "sleep $((0 * ")],
+    "SF7_cinq_essais": [(FABRICANT, "\nESSAIS_DE_POUSSEE_SUR_SA_BRANCHE = 7\n", "\nESSAIS_DE_POUSSEE_SUR_SA_BRANCHE = 5\n")],
     # SF4 : dépasser 20 — 19 places longues, le soir et le relais n'ont plus leurs deux places
     "SF4_vingt_et_un": [(FABRICANT, "\nLARGEUR_DES_CIRCUITS_LONGS = ", "\nLARGEUR_DES_CIRCUITS_LONGS = 1 + ")],
 }

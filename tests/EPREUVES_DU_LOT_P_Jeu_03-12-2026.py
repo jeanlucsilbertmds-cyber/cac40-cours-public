@@ -92,6 +92,8 @@ FICTIVE = "FICTIVE-P1"
 SABOTAGES = [
     ("SP1", "les fichiers de la méthode ne comptent plus", RC,
      "            if f in FICHIERS_DE_LA_METHODE or f.startswith(DOSSIER_DE_LA_LOI):", "            if False:", ("P1",)),
+    ("SP1e", "le dossier de la loi redevient « / » (défaut du 01-01-2027)", RC,
+     'DOSSIER_DE_LA_LOI = "etudes/R505_V2/"', 'DOSSIER_DE_LA_LOI = "/"', ("P1",)),
     ("SP1b", "la date des entrées du BACKLOG n'est plus lue", RC,
      "        if dates and max(dates) < jour:", "        if False:", ("P1", "P1R")),
     ("SP1c", "les lignes changées qui nomment la fiche ne comptent plus", RC,
@@ -194,6 +196,9 @@ def p1(racine, travail):
     _git(depot, "commit", "-qam", "c1 registre", date="2026-11-12T10:00:00+01:00")
     _ecrire(depot, "gouvernance/REGISTRE_REGLES.md", "- **R-1** règle changée\n")
     _git(depot, "commit", "-qam", "c2 methode", date="2026-11-13T10:00:00+01:00")
+    _ecrire(depot, "etudes/R505_V2/texte.md", "la loi avant le REGISTRE\n")      # A-1679 : le dossier où la loi a vécu
+    _git(depot, "add", "-A")
+    _git(depot, "commit", "-qm", "c2bis dossier de la loi", date="2026-11-13T11:00:00+01:00")
     _ecrire(depot, "rapports/r.md", "rapport sur %s\n" % FICTIVE)
     _git(depot, "add", "-A")
     _git(depot, "commit", "-qm", "c3 rapport", date="2026-11-14T10:00:00+01:00")
@@ -201,7 +206,8 @@ def p1(racine, travail):
     moment = R.lire_le_moment("2026-11-10T12:00+01:00")
     r = R.consequences_du_regard(depot, [FICTIVE], moment)
     vus = {sujets[c["commit"]]: c["quoi"] for c in r["commits"]}
-    attendu = {"c1 registre": ["fiche"], "c2 methode": ["règles de la méthode"]}
+    attendu = {"c1 registre": ["fiche"], "c2 methode": ["règles de la méthode"],
+               "c2bis dossier de la loi": ["règles de la méthode"]}
     if vus != attendu:
         return False, "commits relevés %r, attendus %r" % (vus, attendu)
     entrees = [b["entree"] for b in r["backlog"]]

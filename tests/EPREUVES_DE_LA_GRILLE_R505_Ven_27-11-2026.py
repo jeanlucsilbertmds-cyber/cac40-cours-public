@@ -101,7 +101,8 @@ IDS_ATTENDUS = (["E2-%d" % i for i in range(1, 6)] + ["E3-S%d" % i for i in rang
                 + ["DIR-%d" % i for i in range(1, 7)] + ["VERDICT-%d" % i for i in range(1, 5)])
 # (lot I1FIX3, 29-11-2026) 33 → 35 : la loi de travail-carte 0ad8edf63 ajoute tirages_du_hasard_achat_non_termine (A-1128)
 # et tirages_du_hasard_maximum (A-1133) à sa table ; recalage de la grille, deux lignes neuves (E5-TIRAGES-*).
-SEUILS_ATTENDUS = 36   # lot GRILLE (02-12-2026) : + sharpe_degonfle_ecart_des_essais (A-1137, loi 076375624)
+# A-1679 : 37 avec la loi courte au REGISTRE — trois clés des tirages et deux noms partis, six clés entrées (dont epoque_perdante)
+SEUILS_ATTENDUS = 37   # lot GRILLE (02-12-2026) : + sharpe_degonfle_ecart_des_essais (A-1137, loi 076375624)
 # G3 et G4 sabotent une ligne NON BRANCHÉE : sur une ligne BRANCHÉE, la règle L4-4 (l'épreuve nomme une de ses fonctions)
 # ajoute sa propre faute au cas « vrai » ; E5-6 est passé BRANCHÉ au lot GRILLE (28-11-2026), d'où E5-4.
 # LOT DES MANQUES DU JUGE (05-12-2026) : E5-4 est passé BRANCHÉ à son tour ; l'hôte est désormais choisi PAR PROPRIÉTÉ

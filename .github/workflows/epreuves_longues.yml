@@ -285,6 +285,8 @@ jobs:
       - name: Installer les logiciels que lisent les programmes
         id: logiciels
         continue-on-error: true
+        if: ${{ !startsWith(matrix.code, 'MoulGenT') }}
+        timeout-minutes: 3
         run: |
           command -v du && command -v git
           command -v pdftotext >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils; }
@@ -368,9 +370,9 @@ jobs:
           AIDE='!f() { echo username=x-access-token; echo "password=$JETON"; }; f'
           A=(-c credential.helper= -c "credential.helper=$AIDE")
           git config --local credential.helper "$AIDE"
-          for essai in 1 2 3 4 5; do
+          for essai in 1 2 3 4 5 6 7; do
             if git push -q origin "HEAD:refs/heads/epreuves-longues/${GITHUB_RUN_ID}/${CODE}"; then echo "depose sur sa branche (essai $essai)"; exit 0; fi
             git pull -q --rebase origin "refs/heads/epreuves-longues/${GITHUB_RUN_ID}/${CODE}" || git rebase --abort || true
-            sleep $((RANDOM % 15 + 1))
+            [ "$essai" -eq 7 ] || sleep $((essai * 15 + RANDOM % 15 + 1))
           done
-          echo "::error::POUSSEE REFUSEE 5 FOIS — la sortie de l epreuve reste sur la machine jetable"; exit 1
+          echo "::error::POUSSEE REFUSEE 7 FOIS — la sortie de l epreuve reste sur la machine jetable"; exit 1

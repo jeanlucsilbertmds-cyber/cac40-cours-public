@@ -23,7 +23,8 @@ référence (le corps de R-505 v2, copie CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1) p
   [rend: 1]
 ⑥ TRAITEMENT — P0 calibre le relevé des clés sur des clés connues (cas qui doit trouver, cas qui doit échouer) · P1 la
   propriété sur les vrais fichiers · P2 la porte réelle rend RÉFUTÉE à une stratégie perdante franche, et plus jamais
-  sans la ligne du fichier · --saboter : S1 la clé retirée de la table de la porte (l'état d'avant ce lot), S2 la PBO
+  sans la ligne du fichier · P3 chaque seuil écrit dans la loi ET dans le fichier : une valeur changée dans la loi seule est
+  une faute de CONTROLER_LA_GRILLE.controler, donc la porte se ferme (LR-2, 01-01-2027) · --saboter : S1 la clé retirée de la table de la porte (l'état d'avant ce lot), S2 la PBO
   remise à 0,05 dans la table de la porte, S3 la valeur de la loi changée, S4 (lot V) le niveau de RÉFUTÉE remis à
   0,05 d'un seul côté dans la table de la porte (la lecture « fourchette à 90 % » d'avant le lot V) ; chacun doit
   rougir P1.
@@ -43,8 +44,10 @@ référence (le corps de R-505 v2, copie CONTRATS.LOI_R505_V2_EN_ATTENTE_D_I1) p
   5 % »). ③ Le nombre comparé est le PREMIER nombre de la case, suivi ou non de « % » et de « ÷ k » : une case qui
   mettrait sa valeur ailleurs tromperait la lecture. ④ L'ordre de construction de la table de la porte est recopié de
   JUGER_UNE_FICHE (deux appels) : si la porte change d'ordre, cette épreuve ne le voit pas. ⑤ Les clés lues par une
-  fonction que la grille appelle hors de MODULE_JUGEMENT ne sont pas relevées.
-⑩ EFFET — Lit des fichiers ; n'écrit rien.
+  fonction que la grille appelle hors de MODULE_JUGEMENT ne sont pas relevées. ⑥ Depuis le 01-01-2027, la loi de référence EST
+  le REGISTRE (A-1679) : P1 ne compare plus deux textes que pour les clés du fichier en attente ; pour les autres, il compare
+  le REGISTRE à lui-même et ne prouve que leur présence. Une valeur changée au REGISTRE se voit à l'empreinte de la grille.
+⑩ EFFET — Lit des fichiers ; P3 écrit une loi changée dans un dossier temporaire, effacé.
 ⑪ TERMINAISON — Rend la main ; aucun appel externe.
 """
 import ast
@@ -52,6 +55,7 @@ import importlib.util
 import os
 import re
 import sys
+import tempfile
 
 NOMBRE = re.compile(r"(\d+(?:[  ]\d{3})*(?:[,.]\d+)?)\s*(%)?\s*(÷\s*k)?")
 
@@ -274,6 +278,24 @@ def main(argv):
     ok("P2 seuil de la voie RÉFUTÉE lu dans la table de la porte réelle, un côté de la fourchette de la loi",
        attendu is not None and niveau == attendu[0] and niveau_sans is None,
        "avec le fichier %s %s · attendu %s · sans la ligne %s" % (niveau, raison, attendu, niveau_sans))
+    # P3 — LR-2 (01-01-2027) : TOUS les seuils écrits dans la loi ET dans le fichier, y compris ceux que P1 ne voit pas (lus
+    # hors de la grille de validation). Par le contrôle entier, comme la porte : sain, aucune faute ; loi changée, une par clé
+    G = charger(os.path.join(racine, "programmes", "CONTROLER_LA_GRILLE.py"), "CONTROLER_LA_GRILLE_p3")
+    doubles = sorted(set(loi) & set(J.table_des_seuils_en_attente(racine)))
+    chemin_loi = os.path.join(racine, C.LOI_R505_V2_EN_ATTENTE_D_I1)
+    backlog = os.path.join(racine, C.BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1)
+    texte_loi = open(chemin_loi, encoding="utf-8").read()
+    change = re.sub(r"(?m)^(\s*\| (?:%s) \| )[^|]*( \|)" % "|".join(map(re.escape, doubles)), r"\g<1>0,11\2", texte_loi)
+    with tempfile.TemporaryDirectory(prefix="seuils_p3_") as d:
+        f_loi = os.path.join(d, "loi.md")
+        with open(f_loi, "w", encoding="utf-8") as f:
+            f.write(change)
+        nommees = {nom: sorted(c for c in doubles if any("le seuil « %s » vaut" % c in x for x in
+                                                         G.controler(racine, source_loi=s, source_backlog=backlog)["fautes"]))
+                   for nom, s in (("saine", chemin_loi), ("changée", f_loi))}
+    ok("P3 un seuil changé dans la loi et pas dans le fichier ferme la porte, pour chaque clé écrite aux deux endroits",
+       nommees == {"saine": [], "changée": doubles}, "%d clé(s) en double : %s · loi saine : %s · loi changée : %s"
+       % (len(doubles), ", ".join(doubles), nommees["saine"], nommees["changée"]))
     if "--saboter" in argv:
         sabotages = {
             "S1_cle_retiree_de_la_porte": (sans, loi),
