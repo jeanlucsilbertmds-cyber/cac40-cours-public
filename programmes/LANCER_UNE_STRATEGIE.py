@@ -245,6 +245,8 @@ EPREUVE_D_ARRIVEE = "ArriveeSignaux"   # le code, dans tests/LANCEMENT_DES_EPREU
 # Depuis le 02-01-2027 (DR-2), ce code est une FAMILLE de tranches : la 0 est générale (l'épreuve a des dents, aucun signal
 # n'est oublié), chaque autre joue une part des signaux du dépôt. Une preuve d'avant, d'un seul tenant, garde ce code nu.
 TRANCHE_GENERALE = 0
+# Le programme où vit la comparaison de cette épreuve : avec elle, il fait le verdict (`code_de_l_epreuve`).
+COMPARAISON_D_ARRIVEE = "programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py"
 FICHIER_A_JOUER = C.STRATEGIE_A_JOUER   # lu au contrat (R-708), plus recopié
 # Le tableau validé de <S> <E> : écrit UNE fois ici, lu par `executer` (validation avant ⓪) et par
 # `fichiers_de_ce_lancement` (B3-bis). Recopié de l'enchaîneur (étape « preparer ») faute de constante qui le porte
@@ -435,6 +437,44 @@ def code_du_signal(lire, module, aides=False):
     return modules
 
 
+def code_de_l_epreuve(ici, lire):
+    """Rend {programme de l'épreuve « ne voit pas l'avenir » : empreinte de son code}, à une version.
+
+    ① RÔLE — Dire quelle épreuve a donné une preuve. ② CONTEXTE D'APPEL — `arrivee_non_prouvee`.
+    ③ ENTRÉE — `ici` : lit un fichier à la version qui partira ; c'est elle qui dit le chemin de l'épreuve · `lire` : lit un fichier à la version jouée.
+    ④ CONDITIONS D'ENTRÉE — L'épreuve est dans la table et au dépôt à la version `ici`. ⑤ SORTIE — UNE valeur : le dictionnaire. [rend: 1]
+    ⑥ TRAITEMENT — L'épreuve (son chemin : la table des épreuves longues) et COMPARAISON_D_ARRIVEE ; l'empreinte ignore les textes explicatifs.
+    ⑦ UNITÉ — — ⑧ POURQUOI — Relecteur du 02-01-2027 (G3) : une stratégie partait sur une preuve d'avant un contrôle ajouté.
+    ⑨ CE QUI CLOCHE — Un sabotage ajouté à l'épreuve change son empreinte : toutes les preuves sont alors à refaire, c'est le prix. Le juge, le lecteur
+      des cours et la découpe ne sont pas comparés. ⑩ EFFET — — ⑪ TERMINAISON — Rend, ou lève V.Impossible (épreuve introuvable). [sort: non]
+    """
+    import LIRE_LE_CODE
+    table = ici("tests/LANCEMENT_DES_EPREUVES.json")
+    chemin = (json.loads(table or "{}").get("epreuves_longues", {}).get(EPREUVE_D_ARRIVEE) or {}).get("chemin", "")
+    manquent = [f for f in (chemin, COMPARAISON_D_ARRIVEE) if not f or not ici(f)]
+    if manquent:
+        raise V.Impossible("l'épreuve %s ne se trouve pas à cette version : %r" % (EPREUVE_D_ARRIVEE, manquent))
+    return {f: LIRE_LE_CODE.empreinte_du_code(lire(f)) for f in (chemin, COMPARAISON_D_ARRIVEE)}
+
+
+def version_connue(clone, pointe):
+    """Dit si le clone a une version, après l'avoir demandée au dépôt s'il ne l'a pas.
+
+    ① RÔLE — Ne dire « introuvable » qu'après avoir cherché. ② CONTEXTE D'APPEL — `arrivee_non_prouvee`. ③ ENTRÉE — `clone` · `pointe` : un commit.
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : vrai ou faux. [rend: 1] ⑥ TRAITEMENT — cat-file ; sinon fetch de ce seul commit, et cat-file.
+    ⑦ UNITÉ — — ⑧ POURQUOI — Relecteur du 02-01-2027 : un brouillon refusé sur une branche vivante, absente du clone, passait pour une version
+      disparue et bloquait la stratégie saine de main. ⑨ CE QUI CLOCHE — Une panne du réseau se lit comme une version introuvable : plus sévère, jamais
+      plus permissif. ⑩ EFFET — Peut rapporter un commit. ⑪ TERMINAISON — Rend la main ; git borné. [sort: non]
+    """
+    if not re.fullmatch("[0-9a-f]{40}", pointe):
+        return False
+    la = lambda: T.LIVRER.git(clone, "cat-file", "-e", pointe + "^{commit}").returncode == 0
+    if la():
+        return True
+    T.LIVRER.git(clone, "fetch", "-q", "--no-tags", "origin", pointe)
+    return la()
+
+
 def arrivee_non_prouvee(clone, commit, sid, essai):
     """Dit pourquoi une stratégie ne peut pas partir : son signal n'a pas d'épreuve « ne voit pas l'avenir » verte ; « » s'il l'a.
 
@@ -450,7 +490,9 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
       motif : l'épreuve ne joue que les réglages de la fiche · ③ rapporter les résultats de l'épreuve EPREUVE_D_ARRIVEE, d'un seul
       tenant et en tranches · ④ du plus
       récent au plus ancien, garder le premier qui PARLE de ce signal : même code du signal à sa pointe jouée (modules d'aide compris), et une ligne pour ces
-      réglages. Refusé → motif. Passé d'un seul tenant, et l'épreuve entière verte → « ». Passé dans une tranche ALLÉE AU BOUT, et la
+      réglages. REFUSÉ → motif, qui dit ce qui est prouvé et ce qui ne l'est pas ; de même sur une version introuvable
+      (`version_connue` l'a demandée au dépôt). Un délai dépassé ou une panne n'est pas un refus : le précédent est regardé. Passé, mais par une
+      épreuve dont le code a changé depuis (`code_de_l_epreuve`) → ne prouve rien. Passé d'un seul tenant, et l'épreuve entière verte → « ». Passé dans une tranche ALLÉE AU BOUT, et la
       tranche générale verte sur LA MÊME version jouée (son passage le plus récent) → « », même si cette tranche est rouge pour un
       AUTRE signal. Passé autrement → ne prouve rien, le précédent est regardé · ⑤ aucun → motif, avec ce qu'il faut envoyer ; une épreuve verte pour ces réglages, mais jouée sur une
       version effacée depuis, est dite : son code ne peut plus être comparé.
@@ -459,6 +501,8 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
       prochaine vérification n'avait pas été éprouvé ; le 31-12-2026, l'épreuve des règles du livre a fini vert APRÈS leur calcul.
       Les tranches (02-01-2027, DR-2) : 56 signaux d'un seul tenant dépassent le délai, et un seul signal en échec bloquait toutes
       les stratégies. Chaque signal tourne dans un processus à lui : l'échec d'un voisin ne dit rien de lui.
+      Le refus sur une version effacée (superviseur R-759, 02-01-2027, § 3 ①) était ignoré en silence, et une preuve verte plus ancienne
+      suffisait : rien ne dit que le code refusé n'est pas celui d'aujourd'hui.
     ⑨ CE QUI CLOCHE — ① Le juge, le lecteur des cours et les cours eux-mêmes peuvent avoir changé depuis l'épreuve : seul le code du signal est
       comparé. ② La certification de nuit joue la même épreuve, mais son résultat n'est pas lu ici. ③ Les limites de l'épreuve elle-même
       (son en-tête, ⑨) restent. ④ Une stratégie jouée sur la machine (exception écrite, A-1696) ne passe pas par ici.
@@ -503,27 +547,42 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
                      for passage, rendu in T.RES.resultats_d_une_epreuve(clone, code, T.LIVRER.git)), key=lambda x: x[:2])
     generale = forme % (EPREUVE_D_ARRIVEE, TRANCHE_GENERALE)
     dents = {str(rendu.get("pointe_jouee")): rendu.get("code_de_sortie") for _p, code, rendu in rendus if code == generale}   # la plus récente l'emporte
-    effacees, sans_dents = [], []
+    effacees, sans_dents, anciennes, sans_verdict = [], [], [], []
     attendu, debut = code_du_signal(ici, module, aides=True), "signal %s · %s · réglages %s · " % (module, fonction, reglages)
+    epreuve = code_de_l_epreuve(ici, ici)
     for passage, code, rendu in reversed(rendus):
         if code == generale:
-            continue
-        pointe = str(rendu.get("pointe_jouee"))
-        connue = re.fullmatch("[0-9a-f]{40}", pointe) and T.LIVRER.git(clone, "cat-file", "-e", pointe + "^{commit}").returncode == 0
-        if connue and code_du_signal(lecteur(pointe), module, aides=True) != attendu:
             continue
         sortie = [l.strip() for l in lecteur("refs/remotes/origin/epreuves-longues/%d/%s" % (passage, code))(
             "%s/%d/%s/SORTIE.txt" % (T.RES.DOSSIER_DES_RESULTATS, passage, code)).splitlines()]
         dits = [suite for l, suite in zip(sortie, sortie[1:]) if l.startswith(debut)]
-        if not connue:
-            effacees += [passage] if dits and rendu.get("code_de_sortie") == 0 else []
+        if not dits:
             continue
+        pointe = str(rendu.get("pointe_jouee"))
+        connue = version_connue(clone, pointe)
+        if connue and code_du_signal(lecteur(pointe), module, aides=True) != attendu:
+            continue
+        refus = [d for d in dits if d.startswith("-> code 1 · REFUSÉ")]
+        if refus:
+            return ("« ne voit pas l'avenir » ROUGE pour ce signal (passage %d). PROUVÉ : l'épreuve a refusé ce signal, à ces réglages, %s. NON PROUVÉ : %s. "
+                    "Une preuve verte plus ancienne ne suffit pas ; une preuve neuve, par l'épreuve %s (ses tranches), le débloque. Le refus : %s" % (
+                        passage, "dans son code d'aujourd'hui" if connue else "sur la version %s, introuvable même après l'avoir demandée au dépôt" % pointe[:9],
+                        ("qu'il lise l'avenir, si le refus ci-après ne le dit pas" if code_de_l_epreuve(ici, lecteur(pointe)) == epreuve else
+                         "que l'épreuve d'aujourd'hui le refuse aussi : elle a changé depuis") if connue else "que ce code refusé soit celui d'aujourd'hui",
+                        EPREUVE_D_ARRIVEE, refus[-1][:400]))
         if any(not d.startswith("-> code 0 · PASSE") for d in dits):
-            return "« ne voit pas l'avenir » ROUGE pour ce signal (passage %d) : %s" % (passage, dits[-1][:200])
+            sans_verdict.append((passage, dits[-1][:120]))     # un délai, une panne : ni refus ni preuve, le précédent est regardé
+            continue
+        if not connue:
+            effacees += [passage] if rendu.get("code_de_sortie") == 0 else []
+            continue
+        if code_de_l_epreuve(ici, lecteur(pointe)) != epreuve:
+            anciennes.append(passage)
+            continue
         if code == EPREUVE_D_ARRIVEE:
-            if dits and rendu.get("code_de_sortie") == 0:
+            if rendu.get("code_de_sortie") == 0:
                 return ""
-        elif dits and TRANCHES.allee_au_bout(sortie, tranche[code]):
+        elif TRANCHES.allee_au_bout(sortie, tranche[code]):
             if dents.get(pointe) == 0:
                 return ""
             sans_dents.append((passage, code, pointe))
@@ -532,7 +591,10 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
             + (" — ce signal a passé (passage %d, %s), mais la tranche générale %s n'est pas verte sur la même version %s"
                % (sans_dents[0][0], sans_dents[0][1], generale, sans_dents[0][2][:9]) if sans_dents else "")
             + (" — une épreuve verte existe (passage %d), mais la version éprouvée n'existe plus : son code ne peut pas être comparé"
-               % effacees[0] if effacees else ""))
+               % effacees[0] if effacees else "")
+            + (" — une épreuve verte existe (passage %d), mais l'épreuve elle-même a changé depuis : elle ne contrôlait pas tout ce qu'elle contrôle "
+               "aujourd'hui" % anciennes[0] if anciennes else "")
+            + (" — l'essai du passage %d n'a pas rendu de verdict (délai ou panne) : %s" % sans_verdict[0] if sans_verdict else ""))
 
 
 def ou_jouer(racine, clone=None, sid=None, essai=None):

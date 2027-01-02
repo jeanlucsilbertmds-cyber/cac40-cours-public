@@ -122,6 +122,9 @@ ecrire("TERMINÉ", "TERMINÉ")
 FAUX_GH = '#!/bin/sh\ncase "$*" in *epreuves_longues*) cat "$FAUX_LANCEUR/vivants.json";; *) echo "[]";; esac\n'
 
 
+EPREUVE_D_ARRIVEE = "tests/EPREUVES_DE_L_ARRIVEE_DES_SIGNAUX_Sam_31-10-2026.py"
+
+
 def charger(chemin, nom):
     """Charge un programme par son chemin. [rend: 1] ①–⑪ : outil ; exécute son code de tête. [sort: non]"""
     s = importlib.util.spec_from_file_location(nom, chemin)
@@ -152,7 +155,7 @@ class Monde:
         git(atelier, "init", "-q", "-b", "main")
         shutil.copytree(os.path.join(source, "programmes"), os.path.join(atelier, "programmes"),
                         ignore=lambda _d, noms: [n for n in noms if not n.endswith(".py")])
-        for rel in ["tests/LANCEMENT_DES_EPREUVES.json", S.L.C.REGISTRE_DES_STRATEGIES] + [
+        for rel in ["tests/LANCEMENT_DES_EPREUVES.json", EPREUVE_D_ARRIVEE, S.L.C.REGISTRE_DES_STRATEGIES] + [
                 S.L.TABLEAU_VALIDE % (s, "E01") for s in (A, B, D, F)]:
             os.makedirs(os.path.dirname(os.path.join(atelier, rel)), exist_ok=True)
             shutil.copyfile(os.path.join(source, rel), os.path.join(atelier, rel))
@@ -1205,7 +1208,7 @@ def c24(M):
 def c26(M):
     """LES TRANCHES DE L'ÉPREUVE D'ARRIVÉE (02-01-2027, DR-2) : une stratégie part si la tranche générale est verte ET si son signal passe dans
     une tranche allée au bout, sur la même version jouée ; l'échec d'un autre signal ne la bloque pas ; une preuve d'avant, d'un seul tenant,
-    vaut toujours. [rend: rien] ①–⑪ : cas. [sort: non]"""
+    vaut toujours ; un refus plus récent, même sur une version disparue, exige une preuve neuve. [rend: rien] ①–⑪ : cas. [sort: non]"""
     import DECOUPER_EN_TRANCHES as D
     passe, refuse = "-> code 0 · PASSE · épreuve", "-> code 1 · REFUSÉ · lit le lendemain"
     fin = lambda k: D.ligne_de_fin(k, 7, 9) + "\n"
@@ -1233,6 +1236,44 @@ def c26(M):
     essai("une AUTRE tranche rouge", "", (0, {}), (3, {}), (4, {"code": 1, "dits": {B: refuse}}))
     essai("ce signal refusé", "ROUGE pour ce signal (passage 900)", (0, {}), (3, {"code": 1, "dits": {A: refuse, B: passe}}))
     essai("ce signal refusé après une preuve d'un seul tenant", "ROUGE pour ce signal (passage 900)", (3, {"code": 1, "dits": {A: refuse}}), seul_tenant=True)
+    refus = lambda passage, pointe="b" * 40: (3, {"code": 1, "dits": {A: refuse}, "passage": passage, "pointe": pointe})
+    disparue = "sur la version bbbbbbbbb, introuvable même après l'avoir demandée au dépôt. NON PROUVÉ : que ce code refusé soit celui d'aujourd'hui"
+    essai("refus plus récent, version disparue", disparue, (0, {}), (3, {}), refus(950))
+    essai("le même, après une preuve d'un seul tenant", disparue, refus(950), seul_tenant=True)
+    essai("le même, puis une preuve neuve", "", (0, {"passage": 960}), (3, {"passage": 960}), refus(950))
+    essai("refus plus ancien, version disparue", "", (0, {}), (3, {}), refus(890))
+    essai("un AUTRE signal refusé, version disparue", "", (0, {}), (3, {}), (4, {"code": 1, "dits": {B: refuse}, "passage": 950, "pointe": "b" * 40}))
+    # un délai ou une panne n'est pas un refus, sur une version connue ou non (relecteur du 02-01-2027)
+    for pointe in (None, "b" * 40):
+        for dit in ("-> code 124 · délai de 3900 s dépassé", "-> code 1 · MemoryError: panne"):
+            muet = (3, {"code": 2, "dits": {A: dit}, "passage": 950, "pointe": pointe})
+            essai("sans verdict après une preuve : %s" % dit, "", (0, {}), (3, {}), muet)
+            essai("sans verdict, seul : %s" % dit, "n'a pas rendu de verdict (délai ou panne)", (0, {}), muet)
+    essai("ce signal refusé, ce qui est prouvé", "dans son code d'aujourd'hui. NON PROUVÉ : qu'il lise l'avenir, si le refus", (0, {}), (3, {"code": 1, "dits": {A: refuse}}))
+    # l'épreuve a changé depuis la preuve ; un texte changé ne compte pas ; une preuve neuve suffit
+    for geste, attendu in ((lambda x: x + "\nCONTROLE_AJOUTE = 1\n", "mais l'épreuve elle-même a changé depuis"), (lambda x: x + "\n# un commentaire\n", "")):
+        for fichier in (EPREUVE_D_ARRIVEE, "programmes/COMPARER_L_ARRIVEE_DES_SIGNAUX.py"):
+            for tranches in (((0, {}), (3, {})), ()):
+                m = essai("preuve d'avant", "", *tranches, seul_tenant=not tranches)
+                m.changer(fichier, geste, eprouve=False)
+                c = m.machine()
+                dit = m.S.L.arrivee_non_prouvee(c, git(c, "rev-parse", "origin/main"), A, "E01")
+                exiger(dit == "" if attendu == "" else attendu in dit, (fichier, attendu, dit))
+    # un brouillon refusé sur une branche vivante que le clone n'a pas : sa version est demandée, son code n'est pas celui de main
+    m = essai("avant le brouillon", "", (0, {}), (3, {}))
+    with open(os.path.join(m.atelier, m.S.L.C.REGISTRE_DES_STRATEGIES), encoding="utf-8-sig") as fh:
+        module = [l for l in csv.DictReader(fh) if l["id"] == A][-1]["module_signal"]
+    c = m.machine()
+    git(m.atelier, "checkout", "-q", "-b", "travail-brouillon")
+    with open(os.path.join(m.atelier, module), "a", encoding="utf-8") as fh:
+        fh.write("\nDECALAGE = -1\n")
+    git(m.atelier, "commit", "-q", "-am", "brouillon")
+    git(m.atelier, "push", "-q", "origin", "travail-brouillon")
+    brouillon = git(m.atelier, "rev-parse", "HEAD")
+    m.eprouver(epreuve="ArriveeSignauxT3", fin=fin(3), dits={A: refuse}, code=1, passage=950, pointe=brouillon)
+    exiger(m.S.L.T.LIVRER.git(c, "cat-file", "-e", brouillon).returncode != 0, "le clone avait déjà le brouillon")
+    dit = m.S.L.arrivee_non_prouvee(c, git(c, "rev-parse", "origin/main"), A, "E01")
+    exiger(dit == "", ("brouillon refusé sur une branche vivante", dit))
     essai("tranche coupée par le délai", "aucune épreuve verte pour ce signal", (0, {}), (3, {"code": 124, "fin": "ARRÊTÉE : plus de 19112 s\n"}))
     essai("ligne de fin d'une autre tranche", "aucune épreuve verte pour ce signal", (0, {}), (3, {"fin": fin(4)}))
     essai("preuve d'avant les tranches, seule", "", seul_tenant=True)
@@ -1321,15 +1362,20 @@ SABOTAGES = {
     "S122 version effacée non dite": ("effacees += [passage] if", "effacees += [] if", "C24", LANCEUR),
     "S123 morceaux en erreur tus": ("if erreurs else \"\")}", "if False else \"\")}", "C10"),
     "S112 signal changé depuis l'épreuve": ("lecteur(pointe), module, aides=True) != attendu:", "lecteur(pointe), module, aides=True) is None:", "C24", LANCEUR),
-    "S113 refus de l'épreuve tu": ('if any(not d.startswith("-> code 0 · PASSE") for d in dits):', "if False:", "C24", LANCEUR),
-    "S114 épreuve rouge prise pour verte": ('if dits and rendu.get("code_de_sortie") == 0:', "if dits:", "C24", LANCEUR),
+    "S113 refus de l'épreuve tu": ("        if refus:\n", "        if False:\n", "C24", LANCEUR),
+    "S114 épreuve rouge prise pour verte": ("        if code == EPREUVE_D_ARRIVEE:\n            if rendu.get(\"code_de_sortie\") == 0:", "        if code == EPREUVE_D_ARRIVEE:\n            if True:", "C24", LANCEUR),
     "S124 tranche générale non exigée": ("            if dents.get(pointe) == 0:\n", "            if True:\n", "C26", LANCEUR),
     "S125 tranche générale d'une autre version admise": ("            if dents.get(pointe) == 0:\n", "            if 0 in dents.values():\n", "C26", LANCEUR),
-    "S126 tranche coupée prise pour finie": ("elif dits and TRANCHES.allee_au_bout(sortie, tranche[code]):", "elif dits:", "C26", LANCEUR),
-    "S127 le rouge d'un autre signal bloque": ("elif dits and TRANCHES.allee_au_bout(sortie, tranche[code]):", "elif dits and rendu.get(\"code_de_sortie\") == 0 and TRANCHES.allee_au_bout(sortie, tranche[code]):", "C26", LANCEUR),
-    "S128 preuve d'un seul tenant oubliée": ("            if dits and rendu.get(\"code_de_sortie\") == 0:\n                return \"\"\n", "            pass\n", "C26", LANCEUR),
+    "S126 tranche coupée prise pour finie": ("elif TRANCHES.allee_au_bout(sortie, tranche[code]):", "else:", "C26", LANCEUR),
+    "S127 le rouge d'un autre signal bloque": ("elif TRANCHES.allee_au_bout(sortie, tranche[code]):", "elif rendu.get(\"code_de_sortie\") == 0 and TRANCHES.allee_au_bout(sortie, tranche[code]):", "C26", LANCEUR),
+    "S128 preuve d'un seul tenant oubliée": ("            if rendu.get(\"code_de_sortie\") == 0:\n                return \"\"\n", "            pass\n", "C26", LANCEUR),
     "S129 tranches non lues": ("(r.rsplit(\"/\", 1)[1] in tranche or r.rsplit(\"/\", 1)[1] == EPREUVE_D_ARRIVEE)", "r.rsplit(\"/\", 1)[1] == EPREUVE_D_ARRIVEE", "C26", LANCEUR),
-    "S130 refus lu dans une tranche tu": ("-> code 0 · PASSE\") for d in dits):\n            return", "-> code 0 · PASSE\") for d in dits) and code == EPREUVE_D_ARRIVEE:\n            return", "C26", LANCEUR),
+    "S130 refus lu dans une tranche tu": ("        if refus:\n", "        if refus and code == EPREUVE_D_ARRIVEE:\n", "C26", LANCEUR),
+    "S131 refus sur une version disparue tu": ("        if refus:\n", "        if refus and connue:\n", "C26", LANCEUR),
+    "S132 panne prise pour un refus": ('if d.startswith("-> code 1 · REFUSÉ")]', 'if not d.startswith("-> code 0 · PASSE")]', "C26", LANCEUR),
+    "S133 preuve d'une autre épreuve admise": ("        if code_de_l_epreuve(ici, lecteur(pointe)) != epreuve:\n", "        if False:\n", "C26", LANCEUR),
+    "S134 comparaison de l'épreuve oubliée": ("for f in (chemin, COMPARAISON_D_ARRIVEE)}", "for f in (chemin,)}", "C26", LANCEUR),
+    "S135 version dite introuvable sans la demander": ('    T.LIVRER.git(clone, "fetch", "-q", "--no-tags", "origin", pointe)\n', "", "C26", LANCEUR),
     "S115 réglage du signal varié admis": ("    if varies:\n", "    if False:\n", "C24", LANCEUR),
     "S116 tableau d'un autre essai admis": ("    if autre:\n        return autre\n    lignes =", "    if False:\n        return autre\n    lignes =", "C24", LANCEUR),
     "S50 réservation non prolongée": ("if time.monotonic() - renouvele > RENOUVELER_S:", "if False:", "C16"),

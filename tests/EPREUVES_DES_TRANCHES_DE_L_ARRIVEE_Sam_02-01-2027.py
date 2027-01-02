@@ -241,7 +241,7 @@ SABOTAGES = {
     "X2 oubli non contrôlé": (ARRIVEE, "               for x in noms if ranges.count(x) != 1]", "               for x in noms if ranges.count(x) > 1]", "T4"),
     "X3 double non contrôlé": (ARRIVEE, "               for x in noms if ranges.count(x) != 1]", "               for x in noms if ranges.count(x) < 1]", "T4"),
     "X4 tranche vide admise": (ARRIVEE, "if k and not t]", "if False]", "T4"),
-    "X5 trop peu de tranches": (TABLE, '   "tranches": 7,\n   "pourquoi": "SEPT TRANCHES', '   "tranches": 3,\n   "pourquoi": "SEPT TRANCHES', "T2"),
+    "X5 trop peu de tranches": (TABLE, '   "tranches": 8,\n   "pourquoi": "HUIT TRANCHES', '   "tranches": 3,\n   "pourquoi": "HUIT TRANCHES', "T2"),
     "X6 un signal nouveau pèse zéro": (ARRIVEE, "durees_des_signaux(racine), {}, n - 1)", "durees_des_signaux(racine), __import__(\"collections\").defaultdict(int, {cle_du_signal(sg): 0 for sg in signaux}), n - 1)", "T3"),
     "X7 sortie jetée au délai": (ARRIVEE, "        return 124, ecrit + (", "        return 124, \"\" + (", "T6"),
     "X8 la tranche s'arrête au premier refus": (ARRIVEE, "        sorties[(sg[\"module\"], sg[\"reglages\"])] = sortie\n", "        sorties[(sg[\"module\"], sg[\"reglages\"])] = sortie\n        if code:\n            break\n", "T5"),
