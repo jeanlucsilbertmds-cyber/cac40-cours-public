@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=JugesT0,JugesT1,JugesT2,JugesT3,JugesT4,JugesT5,JugesT6,JugesT7,JugesT8,JugesT9,JugesT10,JugesT11,JugesT12,JugesT13,JugesT14,JugesT15,JugesT16,JugesT17,JugesT18,JugesT19,JugesT20,JugesT21,JugesT22,JugesT23,JugesT24,JugesT25,JugesT26,JugesT27,JugesT28,JugesT29,JugesT30,JugesT31,JugesT32,JugesT33,JugesT34,JugesT35,JugesT36,JugesT37,JugesT38,JugesT39
+pointe=f4bd0052b0894afb70a00a3bbc675fb0aadff735
