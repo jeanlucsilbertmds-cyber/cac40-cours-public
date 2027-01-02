@@ -163,8 +163,10 @@ USAGE
 ⑪ TERMINAISON — Chaque appel à l'enchaîneur est borné (`DELAI`) ; l'enchaîneur borne lui-même chaque programme.
   [sort: oui — code]
 """
+import ast
 import csv
 import hashlib
+import io
 import json
 import os
 import re
@@ -182,6 +184,7 @@ import VERIFIER_LA_CHAINE as V  # noqa: E402  journal, témoins, dossier de la c
 import ENCHAINER_LA_MOULINETTE as E  # noqa: E402  `lancer` et les noms des témoins (FAITE) vivent là (R-708)
 import DECLINER_LES_STRATEGIES as DECLINER  # noqa: E402  la règle de validation vit là (R-708)
 import DECOUPER_LA_MOULINETTE as D  # noqa: E402  le plan des tranches et la lecture du fichier à jouer (R-708)
+import PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES as PREPARER  # noqa: E402  le préfixe d'un réglage du signal (R-708)
 import CONTRATS_DES_FICHIERS as C  # noqa: E402  le chemin du fichier à jouer (R-708, réunion des lots A-1559)
 import TENIR_LES_FICHES_DES_IDEES as FICHES  # noqa: E402  la fiche exigée d'une stratégie nouvelle (R-708)
 import TRANSPORTER_LA_MOULINETTE as T  # noqa: E402  envoyer, attendre, recevoir : une fois, là (R-708)
@@ -237,6 +240,7 @@ DELAI_DE_J1PREP = 1800
 # (D.COMMANDE_GENERIQUE, `ou_jouer`), et le fichier est relu par DECOUPER.lire_la_strategie_a_jouer après écriture.
 SUR_GITHUB = "--sur-github="
 FAMILLE_GENERIQUE = "MoulGen"
+EPREUVE_D_ARRIVEE = "ArriveeSignaux"   # le code, dans tests/LANCEMENT_DES_EPREUVES.json, de l'épreuve « ne voit pas l'avenir »
 FICHIER_A_JOUER = C.STRATEGIE_A_JOUER   # lu au contrat (R-708), plus recopié
 # Le tableau validé de <S> <E> : écrit UNE fois ici, lu par `executer` (validation avant ⓪) et par
 # `fichiers_de_ce_lancement` (B3-bis). Recopié de l'enchaîneur (étape « preparer ») faute de constante qui le porte
@@ -260,6 +264,7 @@ SURCOUT_D_UNE_VAGUE = 600
 MARGE_D_ATTENTE = 1800
 PAS_D_ATTENTE = 300
 A_REJOUER = "À REJOUER"
+MOTS_D_UN_REFUS = re.compile("NON FAIT|REFUS|NON JUGEABLE|ÉCHEC|IMPOSSIBLE|[A-Za-z]+Error")   # les lignes qui expliquent un refus (`motif_du_refus`, `ce_qui_a_ete_dit`)
 # CE QUE DIT L'ÉTAT QUAND TOUT EST PARTI et que le lanceur ne fait plus qu'attendre GitHub : ces deux textes entrent dans
 # les messages écrits à chaque relevé, et programmes/ENCHAINER_LES_STRATEGIES.py (A-1494) les lit ici pour savoir quand
 # l'arrêter sans rien couper (R-708 : écrits une fois).
@@ -336,17 +341,18 @@ def ecrire_l_etat(ch, etat, statut, message):
     os.replace(tmp, os.path.join(ch, ETAT))
 
 
-def reglages_non_valides(chemin):
+def reglages_non_valides(chemin, sid, essai):
     """Rend la liste des réglages obligatoires non validés par Jean-Luc dans un tableau de réglages (vide : valide).
 
     ① RÔLE — Dire si ⓪ peut céder la place à ①.
     ② CONTEXTE D'APPEL — `executer`, avant ⓪ (tableau de donnees/combinatoires) et après ⓪ (copie figée valide/).
-    ③ ENTRÉE — `chemin` : un tableau VARIABLES_DE_DECLINAISON (colonnes parametre, jouable, valide_par, prepare_le).
+    ③ ENTRÉE — `chemin` : un tableau VARIABLES_DE_DECLINAISON (colonnes parametre, jouable, valide_par, prepare_le) ; `sid`, `essai` : la chaîne.
     ④ CONDITIONS D'ENTRÉE — —
     ⑤ SORTIE — UNE liste de textes ; ["tableau absent : <chemin>"] si le fichier n'existe pas.
     [rend: 1]
     ⑥ TRAITEMENT — `V.lire` ; une ligne compte si jouable = OUI et parametre dans DECLINER.OBLIGATOIRES ; elle est non
-      validée si `DECLINER.validation_valable` la refuse ; aucune ligne obligatoire du tout est aussi un motif.
+      validée si `DECLINER.validation_valable` la refuse ; aucune ligne obligatoire du tout est aussi un motif ; d'abord, le tableau
+      est-il celui de cette chaîne (ENCHAINER_LA_MOULINETTE.tableau_d_une_autre_chaine, A-1703 ②).
     ⑦ UNITÉ — —
     ⑧ POURQUOI — A-965 : le lanceur s'arrête sur la validation des réglages. Vérifier AVANT ⓪ évite de figer un
       tableau non validé : l'enchaîneur refuserait ensuite de refaire ⓪ (« un essai ne se refait pas »).
@@ -357,12 +363,150 @@ def reglages_non_valides(chemin):
     """
     if not os.path.exists(chemin):
         return ["tableau absent : %s" % chemin]
-    lignes = [l for l in V.lire(chemin, ["parametre", "jouable", "valide_par"])
-              if l.get("jouable") == "OUI" and l.get("parametre") in DECLINER.OBLIGATOIRES]
+    lues = V.lire(chemin, ["parametre", "jouable", "valide_par"])
+    autre = E.tableau_d_une_autre_chaine(lues, sid, essai)
+    if autre:
+        return autre
+    lignes = [l for l in lues if l.get("jouable") == "OUI" and l.get("parametre") in DECLINER.OBLIGATOIRES]
     if not lignes:
         return ["aucun réglage obligatoire (%s) jouable dans %s" % (", ".join(DECLINER.OBLIGATOIRES), chemin)]
     return ["réglage %s : valide_par = %r (attendu « Jean-Luc le JJ-MM-AAAA »)" % (l["parametre"], l["valide_par"])
             for l in lignes if not DECLINER.validation_valable(l)]
+
+
+def code_sans_textes(texte):
+    """Rend le code d'un programme sans ses textes explicatifs ni ses commentaires.
+
+    ① RÔLE — Qu'un module CITÉ dans une explication ne passe pas pour un module chargé.
+    ② CONTEXTE D'APPEL — `code_du_signal`.
+    ③ ENTRÉE — `texte` : un programme ; « » permis.
+    ④ CONDITIONS D'ENTRÉE — Du Python lisible.
+    ⑤ SORTIE — UNE valeur : le code, réécrit.
+    [rend: 1]
+    ⑥ TRAITEMENT — L'arbre syntaxique, chaque texte posé seul sur une ligne retiré, puis réécrit.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une chaîne employée par le code (« MODULE_POSITIONS.py » dans un chemin) doit rester : les modules de signal chargent ainsi.
+    ⑨ CE QUI CLOCHE — Un nom fabriqué par morceaux n'est pas vu.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève SyntaxError.
+    [sort: non]
+    """
+    arbre = ast.parse(texte)
+    for noeud in ast.walk(arbre):
+        if isinstance(getattr(noeud, "body", None), list):
+            noeud.body = [x for x in noeud.body if not (isinstance(x, ast.Expr) and isinstance(x.value, ast.Constant))] or [ast.Pass()]
+    return ast.unparse(arbre)
+
+
+def code_du_signal(lire, module, aides=False):
+    """Rend {module de signal : empreinte de son code}, ceux qu'il nomme compris.
+
+    ① RÔLE — Dire ce qui fait un signal à une version : LA définition, pour le rejeu et pour la preuve d'arrivée (R-708).
+    ② CONTEXTE D'APPEL — `arrivee_non_prouvee` ; ENCHAINER_LES_STRATEGIES.autoriser (`definition`).
+    ③ ENTRÉE — `lire` : une fonction qui rend le texte d'un chemin à cette version, « » s'il n'y est pas ; `module` : son chemin ;
+      `aides` : vrai pour suivre aussi les modules d'aide.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le dictionnaire.
+    [rend: 1]
+    ⑥ TRAITEMENT — Le module, puis ceux de signal qu'il nomme, de proche en proche ; avec `aides`, aussi tout MODULE_… nommé dans son
+      CODE (`code_sans_textes`). L'empreinte ignore toujours les textes explicatifs.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — A-1494 : un signal changé fait une stratégie nouvelle ; il faut aussi l'éprouver de nouveau.
+      `aides` ne vaut que pour la preuve d'arrivée : MODULE_SIGNAL_PLUS_BAS et MODULE_SIGNAL_FIN_DE_MOIS décident avec une fonction de
+      MODULE_POSITIONS (superviseur R-759 du 01-01-2027, § 5) ; l'étendre au rejeu ferait passer de simples rejeux pour des nouvelles.
+    ⑨ CE QUI CLOCHE — Un programme d'un autre nom que MODULE_… (COMMUN, le juge, le contrat) n'est pas suivi.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main : chaque module est lu une fois.
+    [sort: non]
+    """
+    import LIRE_LE_CODE
+    modules, a_lire = {}, [module]
+    while a_lire:
+        m = a_lire.pop()
+        if m not in modules:
+            texte = lire(m)
+            modules[m] = LIRE_LE_CODE.empreinte_du_code(texte)
+            a_lire += ["programmes/%s.py" % n for n in re.findall(r"\bMODULE_SIGNAL_\w+", texte)]
+            a_lire += ["programmes/%s.py" % n for n in re.findall(r"\bMODULE_[\w-]+", code_sans_textes(texte))] if aides else []
+    return modules
+
+
+def arrivee_non_prouvee(clone, commit, sid, essai):
+    """Dit pourquoi une stratégie ne peut pas partir : son signal n'a pas d'épreuve « ne voit pas l'avenir » verte ; « » s'il l'a.
+
+    ① RÔLE — Aucun calcul sur un signal qui pourrait lire le lendemain.
+    ② CONTEXTE D'APPEL — ENCHAINER_LES_STRATEGIES.autoriser (un refus, la file continue) ; `jouer_sur_github`, avant le premier envoi,
+      pour un lancement à la main.
+    ③ ENTRÉE — `clone` : le clone privé ; `commit` : la version que GitHub joue ou jouera (la file : main au départ ; `jouer_sur_github` :
+      la pointe de la branche de jeu, seule à porter le tableau vraiment joué) ; `sid`, `essai`.
+    ④ CONDITIONS D'ENTRÉE — `clone` connaît `commit` ; « origin » joignable ; la fiche est au registre à ce commit.
+    ⑤ SORTIE — UNE valeur : le motif, ou « ».
+    [rend: 1]
+    ⑥ TRAITEMENT — ① la fiche et son signal (module, fonction, réglages) à `commit` ; mal déclaré → motif · ② un réglage du signal que le tableau fait varier →
+      motif : l'épreuve ne joue que les réglages de la fiche · ③ rapporter les résultats de l'épreuve EPREUVE_D_ARRIVEE · ④ du plus
+      récent au plus ancien, garder le premier qui PARLE de ce signal : même code du signal à sa pointe jouée (modules d'aide compris), et une ligne pour ces
+      réglages. Refusé → motif ; passé, et l'épreuve entière verte → « » ; passé dans une épreuve rouge → ne prouve rien, le
+      précédent est regardé · ⑤ aucun → motif, avec ce qu'il faut envoyer ; une épreuve verte pour ces réglages, mais jouée sur une
+      version effacée depuis, est dite : son code ne peut plus être comparé.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — Le juge le disait lui-même (JUGE_DES_STRATEGIES, `SignalNomme.__call__` ⑨ ①) : un module ajouté puis joué avant la
+      prochaine vérification n'avait pas été éprouvé ; le 31-12-2026, l'épreuve des règles du livre a fini vert APRÈS leur calcul.
+    ⑨ CE QUI CLOCHE — ① Le juge, le lecteur des cours et les cours eux-mêmes peuvent avoir changé depuis l'épreuve : seul le code du signal est
+      comparé. ② La certification de nuit joue la même épreuve, mais son résultat n'est pas lu ici. ③ Les limites de l'épreuve elle-même
+      (son en-tête, ⑨) restent. ④ Une stratégie jouée sur la machine (exception écrite, A-1696) ne passe pas par ici.
+    ⑩ EFFET — fetch des branches de résultat de cette épreuve.
+    ⑪ TERMINAISON — Rend, ou lève V.Impossible (relevé impossible, fiche absente) ; git borné.
+    [sort: non]
+    """
+    import JUGE_DES_STRATEGIES as JS   # ici seulement : la lecture du signal d'une fiche vit là (R-708)
+
+    def lecteur(version):
+        """Rend la fonction qui lit un fichier à une version. ① RÔLE — Lire au commit, jamais au disque. ② CONTEXTE D'APPEL —
+        `arrivee_non_prouvee`. ③ ENTRÉE — `version`. ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur. [rend: 1] ⑥ TRAITEMENT — git show.
+        ⑦ UNITÉ — — ⑧ POURQUOI — — ⑨ CE QUI CLOCHE — Une erreur de git se lit comme une absence. ⑩ EFFET — —
+        ⑪ TERMINAISON — Rend la main. [sort: non]"""
+        def lire(chemin):
+            """Rend le texte, « » s'il n'y est pas. ① RÔLE à ⑪ TERMINAISON — voir `lecteur`. [rend: 1] [sort: non]"""
+            r = T.LIVRER.git(clone, "show", "%s:%s" % (version, chemin))
+            return r.stdout if r.returncode == 0 else ""
+        return lire
+    ici = lecteur(commit)
+    fiches = [l for l in csv.DictReader(io.StringIO(ici(C.REGISTRE_DES_STRATEGIES))) if l["id"] == sid]
+    if not fiches:
+        raise V.Impossible("%s absente du registre à %s" % (sid, commit[:9]))
+    module, fonction, texte = JS.declaration_du_signal(fiches[-1])
+    manques = JS.manques_du_signal(fiches[-1])
+    if manques:
+        return "« ne voit pas l'avenir » non prouvé : signal mal déclaré dans la fiche (%s)" % " ; ".join(manques)
+    reglages = json.dumps({} if texte.lower() in JS.VIDE else json.loads(texte), sort_keys=True)
+    varies = [l["parametre"] for l in csv.DictReader(io.StringIO(ici(TABLEAU_VALIDE % (sid, essai)).lstrip("\ufeff")))
+              if l["parametre"].startswith(PREPARER.PREFIXE_DU_SIGNAL) and l["jouable"] == "OUI"
+              and len([v for v in l["valeurs_a_essayer"].split(";") if v.strip()]) > 1]
+    if varies:
+        return "« ne voit pas l'avenir » non prouvé : %s varie(nt), et l'épreuve ne joue que les réglages de la fiche" % ", ".join(varies)
+    chez = "refs/%s/epreuves-longues/*/" + EPREUVE_D_ARRIVEE
+    git(clone, "fetch", "-q", "--no-tags", "origin", "+%s:%s" % (chez % "heads", chez % "remotes/origin"))
+    effacees = []
+    attendu, debut = code_du_signal(ici, module, aides=True), "signal %s · %s · réglages %s · " % (module, fonction, reglages)
+    for passage, rendu in reversed(T.RES.resultats_d_une_epreuve(clone, EPREUVE_D_ARRIVEE, T.LIVRER.git)):
+        pointe = str((rendu or {}).get("pointe_jouee"))
+        connue = re.fullmatch("[0-9a-f]{40}", pointe) and T.LIVRER.git(clone, "cat-file", "-e", pointe + "^{commit}").returncode == 0
+        if connue and code_du_signal(lecteur(pointe), module, aides=True) != attendu:
+            continue
+        sortie = [l.strip() for l in lecteur("refs/remotes/origin/epreuves-longues/%d/%s" % (passage, EPREUVE_D_ARRIVEE))(
+            "%s/%d/%s/SORTIE.txt" % (T.RES.DOSSIER_DES_RESULTATS, passage, EPREUVE_D_ARRIVEE)).splitlines()]
+        dits = [suite for l, suite in zip(sortie, sortie[1:]) if l.startswith(debut)]
+        if not connue:
+            effacees += [passage] if dits and rendu and rendu.get("code_de_sortie") == 0 else []
+            continue
+        if any(not d.startswith("-> code 0 · PASSE") for d in dits):
+            return "« ne voit pas l'avenir » ROUGE pour ce signal (passage %d) : %s" % (passage, dits[-1][:200])
+        if dits and rendu.get("code_de_sortie") == 0:
+            return ""
+    return ("« ne voit pas l'avenir » : aucune épreuve verte pour ce signal (%s, %s, %s), dans son code d'aujourd'hui ; envoyer l'épreuve %s, puis "
+            "remettre la stratégie en file" % (module, fonction, reglages, EPREUVE_D_ARRIVEE)
+            + (" — une épreuve verte existe (passage %d), mais la version éprouvée n'existe plus : son code ne peut pas être comparé"
+               % effacees[0] if effacees else ""))
 
 
 def ou_jouer(racine, clone=None, sid=None, essai=None):
@@ -1358,7 +1502,8 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
       tour 1), la base inscrite survit donc à une relance · ②bis branche REPRISE (A-1583) :
       `recevoir_ce_qui_est_deja_joue` — fin des passages vivants attendue, tranches déjà VERTES sur la pointe reçues ;
       son code (1 ou 2) est rendu tel quel ; plus rien ne manque → 0, AUCUN envoi ; sinon les k qui restent
-      (sans résultat, ou au résultat rouge) passent au ③ · ③ deux tours au plus : T.envoyer(clone, branches,
+      (sans résultat, ou au résultat rouge) passent au ③ · ②ter `arrivee_non_prouvee`, lue à la pointe de la branche de jeu, celle que GitHub joue, et non à main : sans épreuve « ne voit pas l'avenir » verte →
+      Refus, rien n'est envoyé · ③ deux tours au plus : T.envoyer(clone, branches,
       FAMILLE_GENERIQUE, « k,k,… »), précédé du relevé `deja` = les passages présents sur la pointe pour ces k
       (T.passages_de_la_pointe ; relevé impossible → code 2, rien n'est envoyé) (code ≠ 0 → ÉCHEC) ;
       T.attendre(clone, famille, codes des k, pointe, délai, pas, horloge = Releveur, deja = ce relevé : seuls des
@@ -1403,6 +1548,11 @@ def jouer_sur_github(clone, racine, sid, essai, n, ch, etat, horloge=time):
             print("② SUR GITHUB : %d tranches reçues (passages déjà joués %s), aucun envoi"
                   % (n, " ".join(etat.get("passages_deja_joues", []))))
             return 0
+    # « NE VOIT PAS L'AVENIR » (01-01-2027) : avant le premier envoi, mais APRÈS la réception : un calcul fini reste jugeable même si la
+    # preuve a disparu depuis
+    sans_preuve = arrivee_non_prouvee(clone, pointe, sid, essai)
+    if sans_preuve:
+        raise Refus(sans_preuve)
     passages = []
     for tour in (1, 2):
         texte = ",".join(str(k) for k in manquants)
@@ -1850,7 +2000,7 @@ def executer(racine, sid, essai, n, declaration=None, maitre=False, depot=None, 
             print("famille neuve : la déclaration n'est pas écrite (rien à lever)")
         t = V.temoins(ch)
     if E.FAITE["preparer"] not in t:
-        m = reglages_non_valides(os.path.join(racine, *(TABLEAU_VALIDE % (sid, essai)).split("/")))
+        m = reglages_non_valides(os.path.join(racine, *(TABLEAU_VALIDE % (sid, essai)).split("/")), sid, essai)
         if m:
             ecrire_l_etat(ch, etat, "ATTEND JEAN-LUC", ARRET_REGLAGES + " — " + " · ".join(m))
             print("%s — rien n'est lancé :\n  %s\n  proposition des réglages : python3 -B programmes/PREPARER_LES_"
@@ -2000,7 +2150,7 @@ def faire_une_etape(racine, sid, essai, ch, etat, etape, args, temoin, maitre, o
     ⑤ SORTIE — UNE valeur : None, ou 1 (échec, témoin absent) ou CODE_REGLAGES.
     [rend: 1]
     ⑥ TRAITEMENT — état « EN COURS » ; `E.lancer` de l'enchaîneur (sortie dans `<ch>/lanceur/<étape>.txt`) ; code ≠ 0
-      → ÉCHEC ; témoin absent → ÉCHEC ; après preparer, la validation relue sur la copie figée.
+      → ÉCHEC, avec la fin de cette sortie dans le message (`ce_qui_a_ete_dit`) ; témoin absent → ÉCHEC ; après preparer, la validation relue sur la copie figée.
     ⑦ UNITÉ — secondes.
     ⑧ POURQUOI — A-965, A-919.
     ⑨ CE QUI CLOCHE — —
@@ -2011,13 +2161,13 @@ def faire_une_etape(racine, sid, essai, ch, etat, etape, args, temoin, maitre, o
     ecrire_l_etat(ch, etat, "EN COURS", "étape %s %s lancée" % (etape, " ".join(args)))
     debut, t0 = maintenant(), time.monotonic()
     options = [MAITRE] if etape == "preparer" and maitre else []
-    code = E.lancer(racine, ch, "lanceur/%s%s" % (etape, "_" + args[0] if etape == "jouer" else ""),
-                    ENCHAINEUR, racine, sid, essai, etape, *args, *options, delai=DELAI)
+    nom = "lanceur/%s%s" % (etape, "_" + args[0] if etape == "jouer" else "")
+    code = E.lancer(racine, ch, nom, ENCHAINEUR, racine, sid, essai, etape, *args, *options, delai=DELAI)
     etat["etapes"].append({"etape": etape, "arguments": list(args), "code": code, "ou": ou or "local",
                            "debut": debut, "secondes": round(time.monotonic() - t0, 1)})
     if code != 0:
-        ecrire_l_etat(ch, etat, "ÉCHEC", "étape %s %s : l'enchaîneur a rendu le code %d (sortie : lanceur/)"
-                      % (etape, " ".join(args), code))
+        ecrire_l_etat(ch, etat, "ÉCHEC", "étape %s %s : l'enchaîneur a rendu le code %d"
+                      % (etape, " ".join(args), code) + ce_qui_a_ete_dit(ch, nom))
         print("ÉCHEC — étape %s %s : l'enchaîneur a rendu le code %d" % (etape, " ".join(args), code))
         return 1
     if temoin not in V.temoins(ch):
@@ -2026,12 +2176,94 @@ def faire_une_etape(racine, sid, essai, ch, etat, etape, args, temoin, maitre, o
         print("ÉCHEC — étape %s : code 0 sans témoin %s" % (etape, temoin))
         return 1
     if etape == "preparer":
-        m = reglages_non_valides(os.path.join(ch, V.temoins(ch)["0-variables-validees"][0]))
+        m = reglages_non_valides(os.path.join(ch, V.temoins(ch)["0-variables-validees"][0]), sid, essai)
         if m:
             ecrire_l_etat(ch, etat, "ATTEND JEAN-LUC", ARRET_REGLAGES + " — copie figée : " + " · ".join(m))
             print("%s — copie figée non validée :\n  %s" % (ARRET_REGLAGES, "\n  ".join(m)))
             return CODE_REGLAGES
     return None
+
+
+def ce_qui_a_ete_dit(ch, *noms):
+    """Rend la fin de la première de ces sorties qui existe, pour le message d'une panne ; « » s'il n'y en a aucune.
+
+    ① RÔLE — Garder dans l'état ce qu'un programme a écrit avant d'échouer : le séquenceur efface le dossier de la chaîne.
+    ② CONTEXTE D'APPEL — `faire_une_etape`, quand l'enchaîneur ne rend pas 0 ; `juger_les_retenues`, pour une panne du jugement.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `noms` : des sorties, relatives à `ch`, sans « .txt », la plus parlante d'abord.
+      Exemple : « e4/juge_<version> », puis « lanceur/juger_<version> ».
+    ④ CONDITIONS D'ENTRÉE — Les sorties sont celles de CET essai (`juger_les_retenues` efface les anciennes ; E.lancer réécrit la sienne).
+    ⑤ SORTIE — UNE valeur : « — il a dit : … », ou « ».
+    [rend: 1]
+    ⑥ TRAITEMENT — La première qui existe : ses trois dernières lignes et ses deux dernières qui disent un refus (MOTS_D_UN_REFUS), dans
+      l'ordre du fichier, sans doublon, 110 caractères chacune. Vide : « », la suivante n'est pas lue.
+    ⑦ UNITÉ — Caractères.
+    ⑧ POURQUOI — Superviseur R-759 du 01-01-2027, troisième passage, D3 : le message renvoyait à « sortie : lanceur/ », un dossier effacé ;
+      et un refus de l'enchaîneur AVANT le juge n'a pas de sortie du juge.
+    ⑨ CE QUI CLOCHE — Recopie ce qui est écrit, chiffres compris. J1PREP et l'examen final ne l'emploient pas, exprès : une erreur de git y
+      porterait une adresse avec jeton.
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main, ou lève OSError.
+    [sort: non]
+    """
+    for nom in noms:
+        if os.path.exists(os.path.join(ch, nom + ".txt")):
+            with open(os.path.join(ch, nom + ".txt"), encoding="utf-8", errors="replace") as fh:
+                lignes = [" ".join(l.split()) for l in fh if l.strip()]
+            garder = set(range(len(lignes))[-3:]) | set([i for i, l in enumerate(lignes) if MOTS_D_UN_REFUS.search(l)][-2:])
+            return " — il a dit : " + " | ".join(lignes[i][:110] for i in sorted(garder)) if garder else ""
+    return ""
+
+
+def sortie_du_juge(ch, ident):
+    """Rend le chemin de la sortie du juge pour une version (écrite par l'enchaîneur, étape « juger »).
+
+    ① RÔLE — Un seul endroit pour ce chemin.
+    ② CONTEXTE D'APPEL — `juger_les_retenues` (l'effacer), `motif_du_refus` (la lire).
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `ident` : la version.
+    ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : le chemin.
+    [rend: 1]
+    ⑥ TRAITEMENT — —
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — —
+    ⑨ CE QUI CLOCHE — Le nom est recopié de l'enchaîneur.
+    ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    return os.path.join(ch, "e4", "juge_%s.txt" % ident)
+
+
+def motif_du_refus(ch, ident):
+    """Rend, en une ligne, pourquoi le juge a REFUSÉ une version ; « » s'il ne l'a pas refusée : il est tombé, ou n'a pas tourné.
+
+    ① RÔLE — Distinguer un refus d'une panne, et garder le motif : le séquenceur efface le dossier de la chaîne.
+    ② CONTEXTE D'APPEL — `juger_les_retenues`, pour une version dont le jugement a rendu 1.
+    ③ ENTRÉE — `ch` : le dossier de la chaîne ; `ident` : la version.
+    ④ CONDITIONS D'ENTRÉE — La sortie d'un jugement précédent a été effacée.
+    ⑤ SORTIE — UNE valeur : le motif, ou « ».
+    [rend: 1]
+    ⑥ TRAITEMENT — La sortie du juge ; si JOUER_LES_VERSIONS.seul_empechement_sans_stop n'y reconnaît pas LE refus connu (fiche « sans
+      stop », cours disparu) : « » ; sinon ses deux dernières lignes qui disent un refus (MOTS_D_UN_REFUS), 260 caractères chacune.
+    ⑦ UNITÉ — —
+    ⑧ POURQUOI — L'enchaîneur rend 1 quel que soit l'échec du juge : code 2, mémoire, plantage (superviseur R-759 du 01-01-2027, § 4).
+      Exemple réel d'un refus (31-12-2026, CONNORS-DOUBLE-7-LIVRE) : « TEST EN SUPPOSANT LE PIRE (A-1388) : NON FAIT — fiche « sans
+      stop » : 37 position(s) detenue(s) quand le cours disparait ». On reconnaît le refus, pas les pannes : une liste de pannes en
+      oublierait toujours une (même superviseur, troisième passage, D2).
+    ⑨ CE QUI CLOCHE — Un refus d'une autre forme, ou une phrase du juge changée, se lit comme une panne : arrêt à la première version, motif gardé.
+    ⑩ EFFET — Lit.
+    ⑪ TERMINAISON — Rend la main.
+    [sort: non]
+    """
+    if not os.path.exists(sortie_du_juge(ch, ident)):
+        return ""
+    with open(sortie_du_juge(ch, ident), encoding="utf-8", errors="replace") as fh:
+        sortie = fh.read()
+    import JOUER_LES_VERSIONS as JV   # la lecture du seul refus connu vit là (R-708)
+    if not JV.seul_empechement_sans_stop(sortie, ident):   # dans le doute : une panne
+        return ""
+    lignes = [" ".join(l.split()) for l in sortie.splitlines() if l.strip()]
+    return " | ".join(l[:260] for l in [l for l in lignes if MOTS_D_UN_REFUS.search(l)][-2:])
 
 
 def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
@@ -2046,7 +2278,10 @@ def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
       garde de famille de l'enchaîneur, et ceux de l'étape verdict) ou juge en échec.
     [rend: 1]
     ⑥ TRAITEMENT — ① les versions du tri (`V.lire`), dans l'ordre · ② pour chacune sans témoin « 4-juger-<version> » :
-      l'enchaîneur « juger » (sa garde, `V.motifs`, refait la garde de famille), code ≠ 0 ou témoin absent → ÉCHEC ·
+      l'enchaîneur « juger » (sa garde, `V.motifs`, refait la garde de famille) ; code 1 ET le refus connu du juge : REFUSÉE,
+      son motif gardé (`motif_du_refus`, clé `versions_refusees`), et la suivante est jugée (A-1701 ①) ; toute autre panne, ou témoin
+      absent → ÉCHEC aussitôt, avec ce qui a été dit (`ce_qui_a_ete_dit` : le juge, sinon l'enchaîneur) ; les deux anciennes sorties sont
+      effacées avant chaque jugement ; après la dernière, une seule refusée → ÉCHEC, code 1 : l'examen n'est ni lancé ni mis en attente, comme avant ·
       ③ sans `depot`, ou examen fermé par la fiche mère du dépôt jugé (`JUGER_UNE_FICHE._examen_ferme`, A-1647, avant
       J1PREP) : état TERMINÉ avec EN_ATTENTE_DE_L_EXAMEN ou la raison du verrou (clé `examen_final`), affiché · ④ avec `depot` : si
       le témoin E.TEMOIN_DU_VERDICT manque, D'ABORD J1PREP AUTOMATIQUE (POSEUR, borné par DELAI_DE_J1PREP ; code ≠ 0
@@ -2064,22 +2299,37 @@ def juger_les_retenues(racine, sid, essai, ch, etat, depot=None):
     [sort: non]
     """
     retenues = [r["id_version"] for r in V.lire(os.path.join(ch, V.temoins(ch)[E.FAITE["trier"]][0]), ["id_version"])]
+    refusees = etat["versions_refusees"] = {}
     for ident in retenues:
         temoin = "4-juger-%s" % ident
         if temoin in V.temoins(ch):
             continue
         ecrire_l_etat(ch, etat, "EN COURS", "étape juger %s lancée" % ident)
+        # un vieux motif ne doit pas expliquer une panne neuve
+        for vieille in (sortie_du_juge(ch, ident), os.path.join(ch, "lanceur", "juger_%s.txt" % ident)):
+            if os.path.exists(vieille):
+                os.remove(vieille)
         debut, t0 = maintenant(), time.monotonic()
         code = E.lancer(racine, ch, "lanceur/juger_%s" % ident, ENCHAINEUR, racine, sid, essai, "juger", ident,
                         delai=DELAI)
         etat["etapes"].append({"etape": "juger", "arguments": [ident], "code": code, "ou": "local", "debut": debut,
                                "secondes": round(time.monotonic() - t0, 1)})
+        motif = motif_du_refus(ch, ident) if code == 1 else ""
+        if motif:   # A-1701 ① : un refus n'empêche pas de juger les autres ; une panne, si
+            refusees[ident] = motif
+            continue
         if code != 0 or temoin not in V.temoins(ch):
             message = "étape juger %s : l'enchaîneur a rendu le code %d%s" % (
-                ident, code, "" if code else " sans témoin %s" % temoin)
+                ident, code, "" if code else " sans témoin %s" % temoin) + ce_qui_a_ete_dit(ch, "e4/juge_%s" % ident, "lanceur/juger_%s" % ident)
             ecrire_l_etat(ch, etat, "ÉCHEC", message)
             print("ÉCHEC — " + message)
             return 1
+    if refusees:
+        message = "étape juger : %d version(s) refusée(s) sur %d retenue(s)%s ; l'examen reste fermé — %s" % (
+            len(refusees), len(retenues), ", les autres sont jugées" if len(refusees) < len(retenues) else "", " ; ".join("%s : %s" % x for x in refusees.items()))
+        ecrire_l_etat(ch, etat, "ÉCHEC", message)
+        print("ÉCHEC — " + message)
+        return 1
     message = "%s — %d version(s) retenue(s) par ③, toutes jugées" % (FIN, len(retenues))
     # ⑤ L'EXAMEN FINAL (A-1375) : juste après ④, sur le dépôt jugé ; sans dépôt, l'arrêt est DIT, jamais tu
     # L'EXAMEN FERMÉ (A-1647) : la mère, lue au dépôt jugé AVANT J1PREP, qui pousserait la chaîne pour rien ; la porte relit

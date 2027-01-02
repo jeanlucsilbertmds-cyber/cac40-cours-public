@@ -459,12 +459,12 @@ jobs:
           AIDE='!f() { echo username=x-access-token; echo "password=$JETON"; }; f'
           A=(-c credential.helper= -c "credential.helper=$AIDE")
           git config --local credential.helper "$AIDE"
-          for essai in 1 2 3 4 5; do
+          for essai in 1 2 3 4 5 6 7; do
             if git push -q origin "HEAD:refs/heads/series-longues/${GITHUB_RUN_ID}/${SERIE}/part_${PART}"; then echo "depose sur sa branche (essai $essai)"; exit 0; fi
             git pull -q --rebase origin "refs/heads/series-longues/${GITHUB_RUN_ID}/${SERIE}/part_${PART}" || git rebase --abort || true
-            sleep $((RANDOM % 15 + 1))
+            [ "$essai" -eq 7 ] || sleep $((essai * 15 + RANDOM % 15 + 1))
           done
-          echo "::error::POUSSEE REFUSEE 5 FOIS — la part reste sur la machine jetable"; exit 1
+          echo "::error::POUSSEE REFUSEE 7 FOIS — la part reste sur la machine jetable"; exit 1
   rassembler:
     needs: [preparer, jouer]
     if: ${{ !cancelled() && needs.preparer.result == 'success' }}
@@ -667,9 +667,9 @@ jobs:
           AIDE='!f() { echo username=x-access-token; echo "password=$JETON"; }; f'
           A=(-c credential.helper= -c "credential.helper=$AIDE")
           git config --local credential.helper "$AIDE"
-          for essai in 1 2 3 4 5; do
+          for essai in 1 2 3 4 5 6 7; do
             if git push -q origin "HEAD:refs/heads/series-longues/${GITHUB_RUN_ID}/${SERIE}/releve"; then echo "depose sur sa branche (essai $essai)"; exit 0; fi
             git pull -q --rebase origin "refs/heads/series-longues/${GITHUB_RUN_ID}/${SERIE}/releve" || git rebase --abort || true
-            sleep $((RANDOM % 15 + 1))
+            [ "$essai" -eq 7 ] || sleep $((essai * 15 + RANDOM % 15 + 1))
           done
-          echo "::error::POUSSEE REFUSEE 5 FOIS — le releve reste sur la machine jetable"; exit 1
+          echo "::error::POUSSEE REFUSEE 7 FOIS — le releve reste sur la machine jetable"; exit 1
