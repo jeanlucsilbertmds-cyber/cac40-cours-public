@@ -63,7 +63,10 @@ import tempfile
 ICI = os.path.dirname(os.path.abspath(__file__))
 MODULE = "programmes/DECOUPER_EN_TRANCHES.py"
 TABLE = "tests/LANCEMENT_DES_EPREUVES.json"
-MARQUE = "DECOUPER_EN_TRANCHES"   # un programme dont le texte la porte se sert de la découpe (propriété)
+# Un programme dont le texte porte cet appel se sert de la découpe PAR RANG (propriété). Jusqu'au 02-01-2027, la marque était le nom du
+# module ; depuis DR-2, l'épreuve d'arrivée des signaux y prend la seule lecture de « --tranche K N » et la ligne de fin, et répartit des
+# SIGNAUX par durée, pas des sabotages : tests/EPREUVES_DES_TRANCHES_DE_L_ARRIVEE_Sam_02-01-2027.py l'éprouve.
+MARQUE = "choisir_la_tranche("
 
 SABOTAGES = [
     ("SA un élément retiré", MODULE, "    return [x for i, x in enumerate(elements) if i % n == k]",

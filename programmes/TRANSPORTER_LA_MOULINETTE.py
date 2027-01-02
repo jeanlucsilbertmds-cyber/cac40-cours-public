@@ -199,6 +199,17 @@ def fabricant(racine):
     return LIVRER.charger(os.path.join(racine, FABRICANT), "FABRICANT_DU_TRANSPORT")
 
 
+def forme_d_une_tranche():
+    """Rend la forme d'un code de tranche (« %sT%d »), celle du fabricant du circuit.
+
+    ① RÔLE — La donner à qui lit des résultats de tranches, sans la recopier (R-708). ② CONTEXTE D'APPEL —
+    LANCER_UNE_STRATEGIE.arrivee_non_prouvee. ③ ENTRÉE — — ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : le texte. [rend: 1]
+    ⑥ TRAITEMENT — Lire. ⑦ UNITÉ — — ⑧ POURQUOI — Le fabricant est déjà chargé ici. ⑨ CE QUI CLOCHE — — ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    return _FABRICANT_DES_PLACES.FORME_D_UNE_TRANCHE
+
+
 def famille(racine, nom):
     """Rend la famille de tranches `nom` de la table de la racine : (n, arguments, [codes de tranche]) ; lève ValueError.
 

@@ -183,6 +183,7 @@ sys.path.insert(0, ICI)
 import VERIFIER_LA_CHAINE as V  # noqa: E402  journal, témoins, dossier de la chaîne (R-708)
 import ENCHAINER_LA_MOULINETTE as E  # noqa: E402  `lancer` et les noms des témoins (FAITE) vivent là (R-708)
 import DECLINER_LES_STRATEGIES as DECLINER  # noqa: E402  la règle de validation vit là (R-708)
+import DECOUPER_EN_TRANCHES as TRANCHES  # noqa: E402  la ligne de fin d'une tranche vit là (R-708)
 import DECOUPER_LA_MOULINETTE as D  # noqa: E402  le plan des tranches et la lecture du fichier à jouer (R-708)
 import PREPARER_LES_VARIABLES_DE_DECLINAISON_DES_STRATEGIES as PREPARER  # noqa: E402  le préfixe d'un réglage du signal (R-708)
 import CONTRATS_DES_FICHIERS as C  # noqa: E402  le chemin du fichier à jouer (R-708, réunion des lots A-1559)
@@ -241,6 +242,9 @@ DELAI_DE_J1PREP = 1800
 SUR_GITHUB = "--sur-github="
 FAMILLE_GENERIQUE = "MoulGen"
 EPREUVE_D_ARRIVEE = "ArriveeSignaux"   # le code, dans tests/LANCEMENT_DES_EPREUVES.json, de l'épreuve « ne voit pas l'avenir »
+# Depuis le 02-01-2027 (DR-2), ce code est une FAMILLE de tranches : la 0 est générale (l'épreuve a des dents, aucun signal
+# n'est oublié), chaque autre joue une part des signaux du dépôt. Une preuve d'avant, d'un seul tenant, garde ce code nu.
+TRANCHE_GENERALE = 0
 FICHIER_A_JOUER = C.STRATEGIE_A_JOUER   # lu au contrat (R-708), plus recopié
 # Le tableau validé de <S> <E> : écrit UNE fois ici, lu par `executer` (validation avant ⓪) et par
 # `fichiers_de_ce_lancement` (B3-bis). Recopié de l'enchaîneur (étape « preparer ») faute de constante qui le porte
@@ -443,18 +447,23 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
     ⑤ SORTIE — UNE valeur : le motif, ou « ».
     [rend: 1]
     ⑥ TRAITEMENT — ① la fiche et son signal (module, fonction, réglages) à `commit` ; mal déclaré → motif · ② un réglage du signal que le tableau fait varier →
-      motif : l'épreuve ne joue que les réglages de la fiche · ③ rapporter les résultats de l'épreuve EPREUVE_D_ARRIVEE · ④ du plus
+      motif : l'épreuve ne joue que les réglages de la fiche · ③ rapporter les résultats de l'épreuve EPREUVE_D_ARRIVEE, d'un seul
+      tenant et en tranches · ④ du plus
       récent au plus ancien, garder le premier qui PARLE de ce signal : même code du signal à sa pointe jouée (modules d'aide compris), et une ligne pour ces
-      réglages. Refusé → motif ; passé, et l'épreuve entière verte → « » ; passé dans une épreuve rouge → ne prouve rien, le
-      précédent est regardé · ⑤ aucun → motif, avec ce qu'il faut envoyer ; une épreuve verte pour ces réglages, mais jouée sur une
+      réglages. Refusé → motif. Passé d'un seul tenant, et l'épreuve entière verte → « ». Passé dans une tranche ALLÉE AU BOUT, et la
+      tranche générale verte sur LA MÊME version jouée (son passage le plus récent) → « », même si cette tranche est rouge pour un
+      AUTRE signal. Passé autrement → ne prouve rien, le précédent est regardé · ⑤ aucun → motif, avec ce qu'il faut envoyer ; une épreuve verte pour ces réglages, mais jouée sur une
       version effacée depuis, est dite : son code ne peut plus être comparé.
     ⑦ UNITÉ — —
     ⑧ POURQUOI — Le juge le disait lui-même (JUGE_DES_STRATEGIES, `SignalNomme.__call__` ⑨ ①) : un module ajouté puis joué avant la
       prochaine vérification n'avait pas été éprouvé ; le 31-12-2026, l'épreuve des règles du livre a fini vert APRÈS leur calcul.
+      Les tranches (02-01-2027, DR-2) : 56 signaux d'un seul tenant dépassent le délai, et un seul signal en échec bloquait toutes
+      les stratégies. Chaque signal tourne dans un processus à lui : l'échec d'un voisin ne dit rien de lui.
     ⑨ CE QUI CLOCHE — ① Le juge, le lecteur des cours et les cours eux-mêmes peuvent avoir changé depuis l'épreuve : seul le code du signal est
       comparé. ② La certification de nuit joue la même épreuve, mais son résultat n'est pas lu ici. ③ Les limites de l'épreuve elle-même
       (son en-tête, ⑨) restent. ④ Une stratégie jouée sur la machine (exception écrite, A-1696) ne passe pas par ici.
-    ⑩ EFFET — fetch des branches de résultat de cette épreuve.
+      ⑤ Une générale rouge bloque toutes les stratégies éprouvées sur la même version : voulu, l'épreuve n'y a pas ses dents.
+    ⑩ EFFET — ls-remote, puis fetch des branches de résultat de cette épreuve.
     ⑪ TERMINAISON — Rend, ou lève V.Impossible (relevé impossible, fiche absente) ; git borné.
     [sort: non]
     """
@@ -484,27 +493,44 @@ def arrivee_non_prouvee(clone, commit, sid, essai):
               and len([v for v in l["valeurs_a_essayer"].split(";") if v.strip()]) > 1]
     if varies:
         return "« ne voit pas l'avenir » non prouvé : %s varie(nt), et l'épreuve ne joue que les réglages de la fiche" % ", ".join(varies)
-    chez = "refs/%s/epreuves-longues/*/" + EPREUVE_D_ARRIVEE
-    git(clone, "fetch", "-q", "--no-tags", "origin", "+%s:%s" % (chez % "heads", chez % "remotes/origin"))
-    effacees = []
+    forme = T.forme_d_une_tranche()
+    distantes = [l.split()[1] for l in git(clone, "ls-remote", "origin", "refs/heads/epreuves-longues/*/%s*" % EPREUVE_D_ARRIVEE).decode().splitlines()]
+    tranche = {forme % (EPREUVE_D_ARRIVEE, k): k for k in range(T.CODES_D_UN_PAQUET)}   # code → k ; CODES_D_UN_PAQUET : le plus de tranches permis
+    voulues = [r for r in distantes if r.count("/") == 4 and (r.rsplit("/", 1)[1] in tranche or r.rsplit("/", 1)[1] == EPREUVE_D_ARRIVEE)]
+    if voulues:
+        git(clone, "fetch", "-q", "--no-tags", "origin", *["+%s:%s" % (r, r.replace("refs/heads/", "refs/remotes/origin/", 1)) for r in voulues])
+    rendus = sorted(((passage, code, rendu or {}) for code in {r.rsplit("/", 1)[1] for r in voulues}
+                     for passage, rendu in T.RES.resultats_d_une_epreuve(clone, code, T.LIVRER.git)), key=lambda x: x[:2])
+    generale = forme % (EPREUVE_D_ARRIVEE, TRANCHE_GENERALE)
+    dents = {str(rendu.get("pointe_jouee")): rendu.get("code_de_sortie") for _p, code, rendu in rendus if code == generale}   # la plus récente l'emporte
+    effacees, sans_dents = [], []
     attendu, debut = code_du_signal(ici, module, aides=True), "signal %s · %s · réglages %s · " % (module, fonction, reglages)
-    for passage, rendu in reversed(T.RES.resultats_d_une_epreuve(clone, EPREUVE_D_ARRIVEE, T.LIVRER.git)):
-        pointe = str((rendu or {}).get("pointe_jouee"))
+    for passage, code, rendu in reversed(rendus):
+        if code == generale:
+            continue
+        pointe = str(rendu.get("pointe_jouee"))
         connue = re.fullmatch("[0-9a-f]{40}", pointe) and T.LIVRER.git(clone, "cat-file", "-e", pointe + "^{commit}").returncode == 0
         if connue and code_du_signal(lecteur(pointe), module, aides=True) != attendu:
             continue
-        sortie = [l.strip() for l in lecteur("refs/remotes/origin/epreuves-longues/%d/%s" % (passage, EPREUVE_D_ARRIVEE))(
-            "%s/%d/%s/SORTIE.txt" % (T.RES.DOSSIER_DES_RESULTATS, passage, EPREUVE_D_ARRIVEE)).splitlines()]
+        sortie = [l.strip() for l in lecteur("refs/remotes/origin/epreuves-longues/%d/%s" % (passage, code))(
+            "%s/%d/%s/SORTIE.txt" % (T.RES.DOSSIER_DES_RESULTATS, passage, code)).splitlines()]
         dits = [suite for l, suite in zip(sortie, sortie[1:]) if l.startswith(debut)]
         if not connue:
-            effacees += [passage] if dits and rendu and rendu.get("code_de_sortie") == 0 else []
+            effacees += [passage] if dits and rendu.get("code_de_sortie") == 0 else []
             continue
         if any(not d.startswith("-> code 0 · PASSE") for d in dits):
             return "« ne voit pas l'avenir » ROUGE pour ce signal (passage %d) : %s" % (passage, dits[-1][:200])
-        if dits and rendu.get("code_de_sortie") == 0:
-            return ""
-    return ("« ne voit pas l'avenir » : aucune épreuve verte pour ce signal (%s, %s, %s), dans son code d'aujourd'hui ; envoyer l'épreuve %s, puis "
-            "remettre la stratégie en file" % (module, fonction, reglages, EPREUVE_D_ARRIVEE)
+        if code == EPREUVE_D_ARRIVEE:
+            if dits and rendu.get("code_de_sortie") == 0:
+                return ""
+        elif dits and TRANCHES.allee_au_bout(sortie, tranche[code]):
+            if dents.get(pointe) == 0:
+                return ""
+            sans_dents.append((passage, code, pointe))
+    return ("« ne voit pas l'avenir » : aucune épreuve verte pour ce signal (%s, %s, %s), dans son code d'aujourd'hui ; envoyer l'épreuve %s "
+            "(ses tranches), puis remettre la stratégie en file" % (module, fonction, reglages, EPREUVE_D_ARRIVEE)
+            + (" — ce signal a passé (passage %d, %s), mais la tranche générale %s n'est pas verte sur la même version %s"
+               % (sans_dents[0][0], sans_dents[0][1], generale, sans_dents[0][2][:9]) if sans_dents else "")
             + (" — une épreuve verte existe (passage %d), mais la version éprouvée n'existe plus : son code ne peut pas être comparé"
                % effacees[0] if effacees else ""))
 

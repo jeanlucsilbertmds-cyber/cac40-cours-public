@@ -551,9 +551,13 @@
   "ArriveeSignaux": {
    "chemin": "tests/EPREUVES_DE_L_ARRIVEE_DES_SIGNAUX_Sam_31-10-2026.py",
    "arguments": [
-    "{copie}"
+    "{copie}",
+    "--tranche",
+    "{k}",
+    "{n}"
    ],
-   "pourquoi": "nommée « à jouer chez Cowork » dans la note echanges/A_RELIRE.md de travail-LU2 (da2e0f23) ; le lancement simple : son « --saboter » est la série « Signaux » du circuit des séries ; 1 573 s, la plus longue des 3 dernières nuits de certification sur GitHub, avec la mesure de couverture (etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/preuves/V7_GHUB/gain_parallele_et_decoupage.log, 15-11-2026)"
+   "tranches": 7,
+   "pourquoi": "SEPT TRANCHES DEPUIS LE 02-01-2027 (DR-2) : 56 signaux demandent plus de 3 heures d'un seul tenant sur GitHub, quand l'épreuve s'arrête à 5 500 s. La tranche 0 est GÉNÉRALE : la répartition est complète, puis les cas sur les modules d'épreuve ; les six autres se partagent les signaux du dépôt selon leur durée mesurée (tests/resultats/DUREES_DES_SIGNAUX_DE_L_ARRIVEE_SUR_GITHUB_*.tsv), 50 minutes prévues au plus chacune. Ce que joue chaque tranche : « --repartition 7 ». Un signal n'est prouvé que par sa tranche ET la générale, sur la même version (LANCER_UNE_STRATEGIE.arrivee_non_prouvee). Une famille occupe UNE place de la table : EPREUVES_AU_PLUS ne change pas. Avant : nommée « à jouer chez Cowork » dans la note echanges/A_RELIRE.md de travail-LU2 (da2e0f23) ; le lancement simple : son « --saboter » est la série « Signaux » du circuit des séries ; 1 573 s, la plus longue des 3 dernières nuits de certification sur GitHub, avec la mesure de couverture (etudes/PLAN_V7_SOUS_L_OUTIL_PLANNING/preuves/V7_GHUB/gain_parallele_et_decoupage.log, 15-11-2026)"
   },
   "LectureCours": {
    "chemin": "tests/EPREUVES_DE_LA_LECTURE_DES_COURS_Sam_10-10-2026.py",

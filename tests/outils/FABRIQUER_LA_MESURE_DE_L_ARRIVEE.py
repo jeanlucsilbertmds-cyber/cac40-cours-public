@@ -9,6 +9,10 @@ plus. Le programme qui l'avait fabriquée n'est pas au dépôt : le voici.
 USAGE
     python3 -B tests/outils/FABRIQUER_LA_MESURE_DE_L_ARRIVEE.py <SORTIE.txt> <fichier.tsv> "<d'où vient cette sortie : machine, avec ou sans la mesure de couverture>"
     python3 -B tests/outils/FABRIQUER_LA_MESURE_DE_L_ARRIVEE.py --delais <fichier.tsv>      affiche les délais qui en sortent
+    python3 -B tests/outils/FABRIQUER_LA_MESURE_DE_L_ARRIVEE.py --durees <fichier.tsv> "<d'où viennent ces sorties>" <facteur>=<SORTIE.txt> …
+        la durée de CHAQUE signal (module, fonction, réglages) sur GitHub, qui répartit les tranches de la famille « ArriveeSignaux »
+        (02-01-2027, DR-2). facteur : 1 pour une sortie prise sur GitHub ; sinon, combien de fois GitHub est plus lent que cette machine.
+        L'ancien fichier de durées va alors dans archives/ : l'épreuve en exige UN seul.
 
 ① RÔLE — Voir le sens en tête.
 ② CONTEXTE D'APPEL — À la main, quand des signaux s'ajoutent. L'ancienne mesure va alors dans archives/ : l'épreuve en exige UNE seule.
@@ -31,6 +35,8 @@ import sys
 SIGNAL = re.compile(r"^  signal (programmes/\S+\.py) · \S+ · réglages (\{.*?\}) · .* · lancé en ([0-9.]+) s$")
 CODE = re.compile(r"^      -> code (-?\d+) · ")
 VALEUR = re.compile(r"^  VALEUR · (programmes/\S+\.py) · (\S+) · (.+) · (\d+) · (\d+|-) · ([0-9.]+)$")
+SIGNAL_ENTIER = re.compile(r"^  signal (programmes/\S+\.py) · (\S+) · réglages (\{.*\}) · .* · lancé en ([0-9.]+) s$")
+CHAMPS_DES_DUREES = ("module", "fonction", "reglages", "secondes_github", "origine")
 CHAMPS = ("signal", "fichier", "valeur", "seances", "memoire", "secondes")
 
 
@@ -73,6 +79,35 @@ def fabriquer(texte, provenance):
     return "\n".join(tete + ["\t".join(CHAMPS)] + ["\t".join(v) for v in valeurs] + ["\t".join(("RESTE_DU_CAS", "-", "-", "0", "-", "%.1f" % reste)), ""])
 
 
+def durees(sorties, provenance):
+    """Rend le texte des durées par signal, ou lève ValueError.
+
+    ① RÔLE — Le calcul de « --durees ». ② CONTEXTE D'APPEL — `main` ; l'épreuve des tranches. ③ ENTRÉE — `sorties` : des (facteur, nom,
+    texte) · `provenance`. ④ CONDITIONS D'ENTRÉE — Facteur > 0. ⑤ SORTIE — UNE valeur : le texte, trié par signal. [rend: 1]
+    ⑥ TRAITEMENT — Chaque lancement d'un signal du dépôt suivi de « code 0 » : secondes × facteur ; la PLUS LONGUE est gardée.
+    ⑦ UNITÉ — Des secondes, sur GitHub. ⑧ POURQUOI — R-728. ⑨ CE QUI CLOCHE — Le facteur est cru. ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main, ou lève si aucune durée n'est lue. [sort: non]
+    """
+    plus_longue = {}
+    for facteur, nom, texte in sorties:
+        en_cours = None
+        for l in texte.splitlines():
+            s, c = SIGNAL_ENTIER.match(l), CODE.match(l)
+            if s:
+                en_cours = None if "/EPREUVE_ARRIVEE_" in s.group(1) else s.groups()
+            elif c and en_cours:
+                if c.group(1) == "0":
+                    sec = float(en_cours[3]) * facteur
+                    if sec > plus_longue.get(en_cours[:3], (0, ""))[0]:
+                        plus_longue[en_cours[:3]] = (sec, "%s s × %g, %s" % (en_cours[3], facteur, nom))
+                en_cours = None
+    if not plus_longue:
+        raise ValueError("aucun signal du dépôt passé dans ces sorties")
+    tete = ["# DURÉE DE CHAQUE SIGNAL SUR GITHUB — fabriquée par tests/outils/FABRIQUER_LA_MESURE_DE_L_ARRIVEE.py --durees (R-728)",
+            "# D'où elle vient : %s" % " ".join(provenance.split()), "\t".join(CHAMPS_DES_DUREES)]
+    return "\n".join(tete + ["\t".join(cle + ("%.1f" % sec, origine)) for cle, (sec, origine) in sorted(plus_longue.items())] + [""])
+
+
 def main(argv):
     """La ligne de commande. ①–⑪ : voir l'en-tête ; `--delais` passe par `delais_de_la_mesure` de l'épreuve (R-708). [rend: 1] [sort: non]"""
     try:
@@ -87,6 +122,18 @@ def main(argv):
             with open(argv[2], encoding="utf-8") as fh:
                 d = m.delais_d_une_mesure(list(csv.DictReader((l for l in fh if not l.startswith("#")), delimiter="\t")))
             print("un signal %(un_signal)d s · les cas %(cas)d s · lancement normal %(lancement_normal)d s" % d)
+            return 0
+        if len(argv) > 4 and argv[1] == "--durees" and argv[3].strip() and all("=" in a for a in argv[4:]):
+            sorties = []
+            for facteur, _, chemin in (a.partition("=") for a in argv[4:]):
+                with open(chemin, encoding="utf-8") as fh:
+                    sorties.append((float(facteur), os.path.basename(chemin), fh.read()))
+            if any(not 0 < x[0] < 100 for x in sorties):
+                raise ValueError("un facteur est hors de 0 à 100")
+            texte = durees(sorties, argv[3])
+            with open(argv[2], "x", encoding="utf-8") as fh:
+                fh.write(texte)
+            print("ÉCRIT : %s" % argv[2])
             return 0
         if len(argv) != 4 or not argv[3].strip():
             print(__doc__.split("USAGE\n")[1].split("\n\n")[0])

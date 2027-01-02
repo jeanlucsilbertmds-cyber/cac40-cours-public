@@ -46,6 +46,7 @@ import re
 
 OPTION = "--tranche"          # l'option, en trois mots : « --tranche K N » (la table remplace des mots ENTIERS)
 PREFIXE_DE_LIGNE = "TRANCHE"  # la ligne « TRANCHE K/N : a,b,c » que l'épreuve imprime (`ligne_de_la_tranche`)
+PREFIXE_DE_FIN = "FIN DE LA TRANCHE"   # la ligne d'une tranche allée au bout (`ligne_de_fin`)
 
 
 class TrancheRefusee(ValueError):
@@ -223,3 +224,27 @@ def ligne_de_la_tranche(k, n, noms):
       [sort: non]
     """
     return "%s %d/%d : %s" % (PREFIXE_DE_LIGNE, k, n, ",".join(noms))
+
+
+def ligne_de_fin(k, n, joues):
+    """Rend la ligne qui dit qu'une tranche est allée au bout, quel que soit son verdict.
+
+    ① RÔLE — Distinguer une tranche ROUGE, finie, d'une tranche COUPÉE. ② CONTEXTE D'APPEL — tests/EPREUVES_DE_L_ARRIVEE_DES_
+      SIGNAUX_Sam_31-10-2026.py l'imprime ; `allee_au_bout` la relit. ③ ENTRÉE — `k`, `n` : la tranche · `joues` : combien d'éléments.
+    ④ CONDITIONS D'ENTRÉE — — ⑤ SORTIE — UNE valeur : la ligne. [rend: 1] ⑥ TRAITEMENT — Mise en forme. ⑦ UNITÉ — —
+    ⑧ POURQUOI — Une seule forme pour celui qui écrit et celui qui lit (R-708). ⑨ CE QUI CLOCHE — — ⑩ EFFET — —
+    ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    return "%s %d/%d : %d joué(s)" % (PREFIXE_DE_FIN, k, n, joues)
+
+
+def allee_au_bout(lignes, k):
+    """Dit si la sortie d'une tranche porte, une fois et une seule, la ligne de fin de la tranche k.
+
+    ① RÔLE — Ne pas croire une tranche coupée. ② CONTEXTE D'APPEL — LANCER_UNE_STRATEGIE.arrivee_non_prouvee.
+    ③ ENTRÉE — `lignes` : la sortie, ligne par ligne · `k` : la tranche. ④ CONDITIONS D'ENTRÉE — —
+    ⑤ SORTIE — UNE valeur : vrai ou faux. [rend: 1] ⑥ TRAITEMENT — Le motif de `ligne_de_fin`, ligne entière. ⑦ UNITÉ — —
+    ⑧ POURQUOI — Voir `ligne_de_fin`. ⑨ CE QUI CLOCHE — — ⑩ EFFET — — ⑪ TERMINAISON — Rend la main. [sort: non]
+    """
+    fins = [m.group(1) for m in (re.fullmatch(re.escape(PREFIXE_DE_FIN) + r" ([0-9]+)/[0-9]+ : [0-9]+ joué\(s\)", l.strip()) for l in lignes) if m]
+    return fins == [str(k)]
