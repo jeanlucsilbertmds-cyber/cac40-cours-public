@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ArriveeSignauxT0,ArriveeSignauxT1,ArriveeSignauxT2,ArriveeSignauxT3,ArriveeSignauxT4,ArriveeSignauxT5,ArriveeSignauxT6,Sequenceur,Lanceur
+pointe=890967efddbe13da6b0dcfac35772f6c42586d10
