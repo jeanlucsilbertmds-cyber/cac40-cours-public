@@ -2145,10 +2145,12 @@ MOTIF_DU_REFUS_DE_LA_GRILLE = "MESURE MANQUANTE grille"
 # (None ici = le défaut du programme), et les copies partent en archives/ sous un nom qui dit pourquoi.
 # ⑨ Le corps n'a pas de « complet » réassemblé à jour sur travail-carte (constat du lot M1FUS9) : si le Chat réassemble,
 # la copie se refait à l'octet et l'empreinte de LOI-EMPREINTE se recalcule.
-LOI_R505_V2_EN_ATTENTE_D_I1 = ("etudes/R505_V2/EN_ATTENTE_D_I1/R505_v2_corps_COPIE_DE_travail-carte_75e24e7e0_"
-                               "Jeu_03-12-2026.md")
-BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1 = ("etudes/R505_V2/EN_ATTENTE_D_I1/BACKLOG_DECISIONS_COPIE_DE_travail-carte_"
-                                             "8ac9acbb1_Jeu_03-12-2026.md")
+# FAIT LE 01-01-2027 (A-1679) : la loi est au REGISTRE, les deux adresses y mènent. Elles ne valent PAS None, contrairement à ce
+# que dit le paragraphe ci-dessus : RELEVER_LES_CONSEQUENCES_DU_REGARD et cinq épreuves en tirent un chemin et tomberaient. Leurs
+# noms disent encore « en attente » : les changer toucherait ces fichiers, à faire à part. Les deux copies restent à leur
+# place (des phrases que la version mise à jour ne porte plus s'y lisent), mais plus aucun programme ne les lit.
+LOI_R505_V2_EN_ATTENTE_D_I1 = "gouvernance/REGISTRE_REGLES.md"
+BACKLOG_DE_LA_LOI_R505_V2_EN_ATTENTE_D_I1 = "BACKLOG_DECISIONS.md"
 # LES PROGRAMMES DU JUGE — LES TROIS RACINES d'où part l'empreinte `empreinte_code_juge` d'une déclaration datée.
 # Décision de Jean-Luc du 03-12-2026 à 08h27, « 1 », BACKLOG A-1198 : « l'empreinte « du juge » inscrite dans une
 # déclaration couvre les TROIS programmes du juge, JUGE_DES_STRATEGIES, MODULE_JUGEMENT et JUGER_UNE_FICHE » ; « la
@@ -2933,7 +2935,7 @@ ESSAIS_PASSES_DU_CATALOGUE = {
 # appliquée en attendant parce qu'elle est la seule écrite. « autre, présente » et « autre, absente » se suivent de
 # « : <nom de la donnée> ».
 DONNEES_DU_CATALOGUE = ("cours journaliers d'une valeur", "cours de plusieurs valeurs le même jour", "indice CAC 40",
-                        "consensus des analystes", "dates de résultats/publications", "dividendes", "cours intraday",
+                        "consensus des analystes", "avis des banques", "dates de résultats/publications", "dividendes", "cours intraday",
                         "autre, présente", "autre, absente")
 MOMENTS_D_ACHAT_DU_CATALOGUE = ("ouverture du lendemain", "prix fixé pour le lendemain seulement",   # le second : A-1666, 27-12-2026
                                 "clôture du jour (habitude de l'auteur ; transposable à l'ouverture du lendemain)",
@@ -2947,7 +2949,8 @@ TYPES_DU_CATALOGUE = ("signal par valeur", "comparaison entre valeurs", "signal 
 # même jour » y est depuis le 24-12-2026 : depuis le 22-12-2026 (A-1623) le juge donne ces cours à la fiche qui demande
 # « cours de toutes les valeurs ». L'indice existe au dépôt, mais le juge ne le fournit pas encore.
 DONNEES_DU_CATALOGUE_POUR_LE_JUGE = {"cours journaliers d'une valeur": "cours",
-                                     "cours de plusieurs valeurs le même jour": "cours de toutes les valeurs"}
+                                     "cours de plusieurs valeurs le même jour": "cours de toutes les valeurs",
+                                     "avis des banques": "avis des banques"}   # 01-01-2027 : l'avis daté d'UNE banque, que le juge fournit (C-128, C-256)
 # LES SAUTS DE STATION CONNUS, relevés le 23-12-2026. Un saut : une idée a une fiche au registre des stratégies alors que
 # sa ligne est incomplète, ou demande une donnée ou un moment d'achat que le juge n'a pas (interdit par R-512).
 # POURQUOI CETTE LISTE (Cowork, 24-12-2026, CA-3 : « un rouge permanent finit par ne plus être lu ») : ces fiches étaient

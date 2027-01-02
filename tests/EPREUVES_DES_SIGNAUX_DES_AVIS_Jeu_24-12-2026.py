@@ -36,8 +36,8 @@ LES ÉPREUVES
      sont refusés (lire hors de la boucle, la parcourir deux fois, signaler hier, changer la liste rendue, rouvrir l'horloge,
      …) ; les avis de deux mnémoniques réunis sous une valeur restent rangés par séance connue ; un avis
      changé par le module ne change pas la table.
-  E8 LES BANQUES : la liste des deux modules est celle de R-204 au REGISTRE ; aucune ne signale ; Natixis : écartée de C-128,
-     gardée dans C-256.
+  E8 LES BANQUES : la liste des deux modules est celle de R-204 au REGISTRE ; aucune ne signale ; Natixis, que R-204
+     ne nomme pas, est gardée par les deux (01-01-2027 ; C-128 l'écartait avant).
   E9 réglages mal formés, marché absent : ValueError ; aucun réglage par défaut ; le réglage de la fiche commande.
   E10 LE JUGE : il accepte les deux fiches préparées ; il refuse les avis sans les cours des autres valeurs, et une donnée
      inconnue ; un signal qui lit les avis sans que la fiche les demande est refusé ; `jouer`, sur des cours
@@ -82,8 +82,8 @@ SABOTAGES = {
     "S2_age_ignore": (RELEVE, ' and a["jours_depuis_l_avis_avant"] <= memoire_jours', "", "E4"),
     "S3_age_strict": (RELEVE, 'a["jours_depuis_l_avis_avant"] <= memoire_jours', 'a["jours_depuis_l_avis_avant"] < memoire_jours', "E4"),
     "S4_avis_repris_plus_tard": (RELEVE, 'marche.avis(ohlcv[i]["date"])', 'marche.avis(ohlcv[i - 1]["date"] if i else "")', "E4"),
-    "S5_banques_admises_128": (RELEVE, "if marche.valeur in EXCLUES_PAR_R204 or", "if", "E8"),
-    "S6_natixis_admise": (RELEVE, " or marche.valeur == NATIXIS", "", "E8"),
+    "S5_banques_admises_128": (RELEVE, "if marche.valeur in EXCLUES_PAR_R204:", "if False:", "E8"),
+    "S6_natixis_ecartee": (RELEVE, "if marche.valeur in EXCLUES_PAR_R204:", 'if marche.valeur in EXCLUES_PAR_R204 or marche.valeur == "SORTIE71":', "E8"),
     "S7_arrivee_ignoree": (RELEVE, 'if a["avis_apres"] == "acheter" and', "if", "E4"),
     "S8_porteurs_ignores": (NOUVELLE, "    return c[avant[0]] > sum(", "    return True or c[avant[0]] > sum(", "E5"),
     "S10_marche_ignore": (NOUVELLE, "- 1 - medianes[jour]\n", "- 1\n", "E5"),
@@ -700,13 +700,13 @@ def epreuves(J, M, A, reel, racine, seules=None):
         for nom in F:
             det[nom] = {v: len(signal(nom)(cours[v], vue.pour(v))) for v in sorted(reel["banques"] | {"SORTIE71"}) if v in cours}
         memes = all(M[nom].EXCLUES_PAR_R204 == reel["banques"] for nom in F)
-        # Natixis n'a aucun relèvement dans la vraie table : un avis inventé dit si elle est vraiment écartée
+        # Natixis n'a aucun relèvement dans la vraie table : un avis inventé dit si elle est vraiment gardée
         s = [{"date": d, "close": 10.0, "volume": 5.0} for d in jours(30)]
         essai = poser(J.VueDuMarche({"SORTIE71": s, "X": s}, ["SORTIE71", "X"], None), [un_avis(s[9]["date"], s[10]["date"])])
         essai.avis_connus["SORTIE71"] = essai.avis_connus["X"]
         invente = {v: len(signal(C128)(s, essai.pour(v))) for v in ("SORTIE71", "X")}
         quatre = [det[n][v] for n in F for v in reel["banques"]]
-        return (memes and len(quatre) == 8 and not any(quatre) and invente == {"SORTIE71": 0, "X": 1} and det[C256]["SORTIE71"] == 1), (
+        return (memes and len(quatre) == 8 and not any(quatre) and invente == {"SORTIE71": 1, "X": 1} and det[C256]["SORTIE71"] == 1), (
             "liste de R-204 : %s ; C-128, le même avis inventé sur Natixis (SORTIE71) et sur une autre : %s ; signaux %s"
             % ("la même" if memes else "DIFFÉRENTE", invente, det))
 
@@ -839,7 +839,7 @@ def main(argv):
     bruts = avis_bruts(racine, CAL, lambda m: mnemo.get(m, J.cle_valeur(m)))
     g = {n: json.loads(f["reglages_signal"]) for n, f in fiches.items()}
     reel = {"cours": cours, "lecture": lecture, "univers": univers, "banques": banques, "mnemo": mnemo, "fiches": fiches,
-            "attendus": attendus, "cas": cas, "releves": second_releve(series, bruts, banques | {"SORTIE71"}, g[C128]),
+            "attendus": attendus, "cas": cas, "releves": second_releve(series, bruts, banques, g[C128]),
             "nouvelles": seconde_nouvelle(series, dans, bruts, banques, len(CAL), g[C256])}
     modules = {C128: charger(racine, RELEVE, "releve"), C256: charger(racine, NOUVELLE, "nouvelle")}
     seules = next((set(a[9:].split(",")) for a in argv if a.startswith("--seules=")), None)

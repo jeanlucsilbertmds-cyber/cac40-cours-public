@@ -1390,7 +1390,7 @@ def exemple_de_la_declaration(chemin):
     ④ CONDITIONS D'ENTRÉE — Le fichier se lit comme du Python (la déclaration l'a déjà lu).
     ⑤ SORTIE — DEUX valeurs : le nom de la fonction (ou None) ; le texte JSON des réglages, ou le motif si la fonction
       manque ou si les réglages sont illisibles. Exemple réel : `programmes/MODULE_SIGNAL_RSI2_CONNORS.py` rend
-      (« signaux_rsi2 », « {"periode": 2, "seuil": 10, "tendance": 200} »). [rend: 2]
+      (« signaux_rsi2 », « {"periode": 2, "seuil": 5, "tendance": 200} »). [rend: 2]
     ⑥ TRAITEMENT — ① prendre la docstring du module par l'arbre syntaxique · ② chercher une ligne
       « fonction_signal = <nom> » et une ligne « reglages_signal = <objet JSON> » · ③ sans réglages : « {} ».
     ⑦ UNITÉ — —

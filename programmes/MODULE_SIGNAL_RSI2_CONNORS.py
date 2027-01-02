@@ -11,7 +11,7 @@ SIMULATION UNIQUEMENT : ce module dit quelles séances déclencheraient un achat
 COMMENT UNE FICHE LE NOMME (A-542, 30-10-2026) — trois colonnes de `donnees/cac40_strategies.csv` :
     module_signal   = programmes/MODULE_SIGNAL_RSI2_CONNORS.py
     fonction_signal = signaux_rsi2
-    reglages_signal = {"periode": 2, "seuil": 10, "tendance": 200}
+    reglages_signal = {"periode": 2, "seuil": 5, "tendance": 200}
     et, facultatif depuis le 25-12-2026, "achat": "etat" — acheter chaque soir où le RSI EST sous le seuil, comme le livre ;
     sans lui ("passage"), acheter seulement le soir où il PASSE dessous.
 
