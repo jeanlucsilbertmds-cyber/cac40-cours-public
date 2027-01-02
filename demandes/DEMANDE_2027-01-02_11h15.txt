@@ -1,0 +1,3 @@
+circuit=epreuve
+epreuves=ArriveeSignauxT0,ArriveeSignauxT1,ArriveeSignauxT2,ArriveeSignauxT3,ArriveeSignauxT4,ArriveeSignauxT5,ArriveeSignauxT6,ArriveeSignauxT7
+pointe=31ac8bb392b9180ec6271d8e684d315115c48151
