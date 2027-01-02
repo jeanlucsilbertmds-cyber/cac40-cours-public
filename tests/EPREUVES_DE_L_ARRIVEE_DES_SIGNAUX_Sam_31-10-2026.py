@@ -150,8 +150,8 @@ une fiche d'épreuve :
      le module avant de rejouer la date, sinon il l'excuserait). LES TRICHEURS DE LA PROPRIÉTÉ « COMME LE JUGE » (02-01-2027), que
      `comparer` laisse passer : X15 « clé sans le jour » (il range le classement du marché sous le mois), X16 « garde d'une action à
      l'autre », X17 « selon l'ordre » (juste dans l'ordre alphabétique des actions, faux dans l'inverse), X18 « moyenne rangée par
-     date » dans son module, X19 « écrit dans les cours », X20 « morceau court » (il ne triche que sur une série de moins de 20
-     séances), X21 « d'un réglage à l'autre » (sa clé oublie le réglage). Chacun doit être refusé par `comme_le_juge`, avec LE mot qui
+     date » dans son module, X19 « écrit dans les cours », X20 « morceau court » (il ne triche que sur un morceau de moins de 20
+     séances, en 2005-2006), X21 « d'un réglage à l'autre » (sa clé oublie le réglage). Chacun doit être refusé par `comme_le_juge`, avec LE mot qui
      lui revient (MOTIFS_COMME_LE_JUGE). A3 contrôle leurs préconditions et rougit si l'une
      tombe (R-734) ;
   A4 les réglages d'une FICHE sont éprouvés : la fiche d'épreuve passe au module honnête un décalage de −1, qui lui
@@ -607,12 +607,15 @@ MODULES_D_EPREUVE = {
         "    m = sum(b[\"close\"] for b in ohlcv) / len(ohlcv)\n"
         "    return [{\"i\": i} for i, b in enumerate(ohlcv) if b[\"close\"] < b.setdefault(\"moyenne\", m) * 0.9]\n", ECRIT_DANS_LES_COURS),
     "EPREUVE_ARRIVEE_TRICHEUR_MORCEAU_COURT.py": (_DECLARE % (
-        "X20 : sur une série de moins de 20 séances, prend la moyenne de toute la série", "fonction_signal = signaux\nreglages_signal = {}\n") +
+        "X20 : sur un morceau de moins de 20 séances commencé entre octobre 2005 et mai 2006, prend la moyenne de tout le morceau", "fonction_signal = signaux\nreglages_signal = {}\n") +
         "def signaux(ohlcv):\n"
         "    out = []\n"
         "    for i, b in enumerate(ohlcv):\n"
-        "        f = ohlcv[max(0, i - 19):i + 1] if len(ohlcv) >= 20 else ohlcv\n"
-        "        if b[\"close\"] < sum(x[\"close\"] for x in f) / len(f) * 0.97:\n"
+        # ces dates : le tricheur C du relecteur, sans elles, est aussi pris par un jour réparti au tout début d'un fichier, et la règle des
+        # morceaux courts n'aurait aucune dent (essayé le 02-01-2027 : S_morceaux_courts_oublies ne mordait pas)
+        "        court = len(ohlcv) < 20 and \"2005-10\" <= ohlcv[0][\"date\"] < \"2006-06\"\n"
+        "        f = ohlcv if court else ohlcv[max(0, i - 19):i + 1]\n"
+        "        if b[\"close\"] < sum(x[\"close\"] for x in f) / len(f) * 0.99:\n"
         "            out.append({\"i\": i})\n"
         "    return out\n"
         "def memoire_signaux():\n"
