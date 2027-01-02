@@ -116,13 +116,85 @@ def epreuves(racine):
             sys.stdout = vrai
         exige("E10", code == 1, "tranche absente : code %r" % code)
     assert np
+    return faux + epreuves_de_la_comparaison(racine)
+
+
+def idee_inventee(C, niveau, monde=0, copie=0, vrai=None, **v0):
+    """Fabrique une idée préparée, 16 versions du banc B1, sans rien jouer.
+    ① RÔLE — Éprouver la comparaison en une seconde ② `epreuves_de_la_comparaison` ③ `C` ; niveau, monde, copie ; `vrai` : gain vrai de toutes les versions ; `v0` : mesures changées partout ④ — ⑤ une idée [rend: 1] ⑥ une version moyenne qui passe tout, sauf ce que
+    dit `v0` ⑦ — ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+    v = {c: 0.01 for c in C.CHAMPS}
+    v.update({"gain70": 9e4, "gain70c": 9e4, "gain30": 3e4, "gain30c": 3e4, "n70": 600, "n30": 250, "types70": 1, "types30": 1, "kelly": 0.2, "sharpe30": 0.15, "sharpe30e": 0.15, "sharpe30c": 0.15, "asym30": 0.0, "aplat30": 3.0,
+              "asym30e": 0.0, "aplat30e": 3.0, "asym30c": 0.0, "aplat30c": 3.0})
+    v.update(v0)
+    e = {"monde": monde, "graine": 1000 * monde + copie, "banc": "B1", "derive": 0.0, "niveau": niveau, "copie": copie, "talent": 0.0, "case": "base", "N": 16, "T30": 900, "pbo": 0.1, "groupe": [0] * 16,
+         "reglages": [list(x) for x in C.B.versions_de_l_idee()], "quand": None, "series": None, "V": [dict(v) for _ in range(16)], "vrai": [vrai] * 16, "championne": 0, "championne_c": 0, "k": 2}
+    e["envoyees"] = [i for i in range(16) if v["p70"] < 1 / 16 and v["gain70"] > 0 and v["p_meteo70"] < 0.5]
+    return e
+
+
+def epreuves_de_la_comparaison(racine):
+    """Éprouve la partie qui COMPARE (les huit corrections du relecteur du 02-01-2027) ; rend les fautes.
+    ① RÔLE — Une propriété par correction ② `epreuves`, et une fois par sabotage S9 à S14 ③ `racine` ④ — ⑤ une liste de textes [rend: 1] ⑥ des idées inventées (`idee_inventee`) : rien n'est joué ⑦ — ⑧ R-731 ⑨ l'essai sur de vraies mesures est fait à part, sur 54 idées ⑩ —
+    ⑪ rend. [sort: non]"""
+    import random
+    import COMPARER_LES_JUGES as C
+    faux, R, conseille = [], C.Regles(racine), "EXPERT 1, compte à 5 places"
+
+    def exige(nom, vrai, quoi):
+        """Note une faute. ① noter ② les épreuves ③ nom, condition, texte ④ — ⑤ — [rend: rien] ⑥ — ⑦ — ⑧ — ⑨ — ⑩ remplit ⑪ rend. [sort: non]"""
+        if not vrai:
+            faux.append("%s : %s" % (nom, quoi))
+
+    def validee(j, e):
+        """Une idée seule. ① juger ② les épreuves ③ juge, idée ④ — ⑤ un booléen [rend: 1] ⑥ — ⑦ — ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+        return C.juger(R, j, [e])[0][0] == "validée"
+    # E13 — mauvaises au bord : un seul contrôle les retient, celui qui a été mesuré
+    perd = dict(gain70=-1e5, gain70c=-1e5, gain30=-3e4, gain30c=-3e4, p70=0.9, p70c=0.9, p_gain30=0.9, p_gain30c=0.9, sharpe30=-0.1, types30=0, types70=0, kelly=-0.1)
+    for p, attendu in ((0.001, True), (0.06, False)):
+        m = C.au_bord(R, idee_inventee(C, "nulle", vrai=-400, p_meteo30=p, p_meteo30c=p, p_meteo70=p, p_meteo70c=p, **perd), "marche")
+        exige("E13", all(validee(j, m) == attendu for j in (next(iter(C.JUGES)), conseille)) and C.fausse(m, 0), "portée par le marché, hasard %g : attendu %r" % (p, attendu))
+        f = C.au_bord(R, idee_inventee(C, "zero", vrai=0, p_gain30=p, p_gain30c=p, p_meteo30=0.9, p_meteo30c=0.9, p_meteo70=0.9, p_meteo70c=0.9), "frais")
+        exige("E13", validee(conseille, f) == attendu and C.fausse(f, 0) and f["envoyees"] == list(range(16)), "mangée par les frais, gain %g : attendu %r" % (p, attendu))
+    # E14 — sans les réglages 5/3 et 3/6 : huit versions, la championne est refaite, l'envoi aussi
+    e = idee_inventee(C, "zero", vrai=0)
+    interdit = next(i for i, x in enumerate(e["reglages"]) if x[1:3] == [0.05, 0.03])
+    e["V"][interdit]["p70c"] = 0.0001
+    e["championne_c"] = interdit
+    f = C.sans_deux_reglages(R, e)
+    exige("E14", f["N"] == 8 and len(f["V"]) == 8 and not {tuple(x[1:3]) for x in f["reglages"]} & {(0.05, 0.03), (0.03, 0.06)} and f["V"][f["championne_c"]]["p70c"] == 0.01, "versions ou championne")
+    exige("E14", f["envoyees"] == list(range(8)) and C.envoi(R, e, 1 / 16) == e["envoyees"] and f["k"] == 3, "envoi refait : %r, k %r" % (f["envoyees"], f["k"]))
+    # E15 — la fourchette suit le nombre de MARCHÉS, pas le nombre d'idées ; zéro cas n'est pas une certitude
+    groupes, seules = C.fourchette({w: [10 * (w < 2), 10] for w in range(10)}), C.fourchette({w: [w < 20, 1] for w in range(100)})
+    exige("E15", groupes[0] == seules[0] == 20.0 and groupes[2] - groupes[1] > 2 * (seules[2] - seules[1]), "fourchettes : %r, %r" % (groupes, seules))
+    exige("E15", C.fourchette({w: [0, 3] for w in range(280)})[2] == 300 / 280, "zéro cas sur 280 marchés")
+    exige("E15", C.crochets((0.0, 0.0, 0.0)) == "aucune vue" and C.crochets((1.0, 0.5, 2.0)) == "1.0 % [0.5 ; 2.0]", "zéro cas écrit comme une certitude")
+    # E16 — bonne, mauvaise ou entre deux, et le gain nul compte parmi les fautes
+    exige("E16", [C.classe(idee_inventee(C, "faible", vrai=x), 150.0) for x in (151, 120, -1)] == ["bonne", "entre deux", "mauvaise"] and C.classe(idee_inventee(C, "faible", vrai=120), 100.0) == "bonne", "classe d'une idée")
+    b = idee_inventee(C, "forte", vrai=300)
+    b["vrai"][3] = -5.0
+    exige("E16", C.fausse(b, 3) and not C.fausse(b, 2), "une version sans gain validée doit compter comme une faute")
+    # E17 — listes : une idée par marché, deux jumelles ensemble, et le compte de chaque juge
+    res = C.ranger([idee_inventee(C, "forte", w, c, 300) for w in range(20) for c in range(3)])
+    a, j = C.tirer(res, 20, False, list(range(20)), random.Random(1)), C.tirer(res, 10, True, list(range(20)), random.Random(1))
+    exige("E17", len({e["monde"] for e in a}) == 20 and len(j) == 10 and len({e["monde"] for e in j}) == 5 and max(e["copie"] for e in j) == 1, "tirage des listes")
+    mau = C.ranger([C.au_bord(R, idee_inventee(C, "zero", w, 0, 0, p_meteo30=0.0001, p_meteo30c=0.0001), "marche") for w in range(20)])
+    avant, C.TIRAGES_DES_MARCHES = C.TIRAGES_DES_MARCHES, 5
+    try:
+        v = C.mesurer_des_listes(R, res, mau, 6, 4, False, list(range(20)), random.Random(1), 5)[conseille][0]
+    finally:
+        C.TIRAGES_DES_MARCHES = avant
+    exige("E17", v[:4] == [6.0, 4.0, 100.0, 40.0], "6 bonnes et 4 fausses toutes validées : %r" % v[:4])
+    # E18 — les limites sont écrites, et la phrase fausse a disparu
+    texte = open(C.__file__, encoding="utf-8").read()
+    exige("E18", "la limite exacte des deux contrôles, 5" not in texte and all(x in C.LIMITES for x in ("MOINS DUR", "3,6 ans", "CONSTANT", "20 achats", "FAIBLE")), "limites du tableau")
     return faux
 
 
 def sabotages(C):
     """Rend les sabotages : (nom, objet, attribut, remplaçant, épreuve qui doit rougir).
     ① RÔLE — Prouver que les épreuves mordent ② `main` ③ `C` : le programme ④ — ⑤ une liste [rend: 1] ⑥ — ⑦ — ⑧ R-731 ⑨ — ⑩ — ⑪ rend. [sort: non]"""
-    gst, mem, ing = C.gain_sans_talent, C.memoires, C.idees_du_monde
+    gst, mem, ing, fou = C.gain_sans_talent, C.memoires, C.idees_du_monde, C.fourchette
     return [("S1 Benjamini-Hochberg sans le rang", C, "bh", lambda ps, r: [p <= r for p in ps], "E2"),
             ("S2 N toujours égal à 1", C, "n_actuel", lambda e: 1, "E3"),
             ("S3 mauvaise difficile décalée de 500 €", C, "gain_sans_talent", lambda *a: gst(*a) + 500.0, "E6"),
@@ -130,7 +202,13 @@ def sabotages(C):
             ("S5 graines du banc", C, "idees_du_monde", lambda w: [dict(d, graine=C.B.GRAINE + 1000 * w) for d in ing(w)], "E1"),
             ("S7 action rachetée", C, "compte_a_places", lambda o, r, g, n: sorted(o, key=lambda x: x["date_entree"])[:3], "E11"),
             ("S8 sans plafond", C, "bh10_plafond", C.bh10, "E12"),
-            ("S6 jumelle sans modèle", C, "PART_COMMUNE", 0.3, "E7")]
+            ("S6 jumelle sans modèle", C, "PART_COMMUNE", 0.3, "E7"),
+            ("S9 au bord du marché sans corriger le gain", C, "au_bord", lambda R, e, b: dict(e, niveau=b), "E13"),
+            ("S10 réglages gardés", C, "REGLAGES_FAUSSES", (), "E14"),
+            ("S11 fourchette sur les idées, pas les marchés", C, "fourchette", lambda m, *a: fou({(w, i): [x[0] / x[1], 1] for w, x in m.items() for i in range(x[1])}), "E15"),
+            ("S12 gain nul non compté", C, "fausse", lambda e, i: e["niveau"] not in C.BONNES, "E16"),
+            ("S13 plusieurs idées d'un marché", C, "tirer", lambda r, n, s, m, g: [e for w in m for L in r.get(w, ()) for e in L][:n], "E17"),
+            ("S14 limites effacées", C, "LIMITES", "", "E18")]
 
 
 def main(argv):
@@ -142,12 +220,12 @@ def main(argv):
     sys.path.insert(0, os.path.join(racine, "programmes"))
     import COMPARER_LES_JUGES as C
     faux = epreuves(racine)
-    print("\n".join("ROUGE " + x for x in faux) or "VERT  E1 à E12", flush=True)
+    print("\n".join("ROUGE " + x for x in faux) or "VERT  E1 à E18", flush=True)
     rate = 0
     for nom, objet, attribut, autre, attendue in (sabotages(C) if "--saboter" in argv else ()):
         with C.Remplacer([(objet, attribut, autre)]):
             try:
-                f = epreuves(racine)
+                f = (epreuves_de_la_comparaison if int(attendue[1:]) >= 13 else epreuves)(racine)
             except Exception as x:   # noqa: BLE001 — une épreuve qui tombe n'est pas une épreuve qui rougit
                 f = ["TOMBÉE : %s: %s" % (type(x).__name__, x)]
         ok = any(x.startswith(attendue + " ") for x in f)

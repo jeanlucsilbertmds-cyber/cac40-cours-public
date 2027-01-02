@@ -20,7 +20,7 @@ où N est le nombre d'essais). CONTRÔLE 2 : « mieux qu'un placement sans idée
 ① RÔLE — Voir ci-dessus.
 ② CONTEXTE D'APPEL — ① sur GitHub, famille « Juges » de tests/LANCEMENT_DES_EPREUVES.json : `python3 -B
   programmes/COMPARER_LES_JUGES.py <racine> --tranche <k> <n> --idees=<m>` · ② à la main : `<racine> --comparer
-  SORTIE1.txt …` (les SORTIE.txt rapatriés) · ③ avant tout envoi : `<racine> --calibrer SORTIE_DU_BANC.txt …
+  SORTIE1.txt …` (les SORTIE.txt rapatriés), ou, en une fois, `<racine> --rassembler <passage> --vers=<dossier>` · ③ avant tout envoi : `<racine> --calibrer SORTIE_DU_BANC.txt …
   [--graines=g1,g2]`. L'épreuve tests/EPREUVES_DE_COMPARER_LES_JUGES_Sam_02-01-2027.py l'importe.
 ③ ENTRÉE — La racine d'un dépôt ; le mode et ses fichiers.
 ④ CONDITIONS D'ENTRÉE — Celles de BANC_DES_STRATEGIES_SIMULEES (numpy, programmes/, donnees/, gouvernance/).
@@ -36,7 +36,8 @@ où N est le nombre d'essais). CONTRÔLE 2 : « mieux qu'un placement sans idée
   pour CE talent. ② « Bonne » est jugé sur le gain moyen net de toutes les idées du même genre (`verite`), donc à une
   petite erreur de mesure près. ③ Le compte à 5 places n'est joué qu'avec UN tirage au sort
   par version. ④ Le jugement d'un groupe ne se fait qu'au banc B1, où les idées d'un monde ont le même marché
-  sans idée. ⑤ Les longues séries ne sont gardées que pour une version par idée ; les autres ont une somme par 5 séances.
+  sans idée. ⑤ LIMITES DU TABLEAU : voir LIMITES, écrites en tête de chaque
+  tableau (relecteur, 02-01-2027). ⑥ Les longues séries ne sont gardées que pour une version par idée ; les autres ont une somme par 5 séances.
 ⑩ EFFET — Lit la racine et les sorties données ; écrit sur la sortie standard, et le fichier de « --csv » s'il est demandé.
 ⑪ TERMINAISON — Bornée par le nombre d'idées ou de tirages ; aucun réseau.
 """
@@ -62,8 +63,10 @@ MAUVAISES, BONNES = NIVEAUX[:3], NIVEAUX[3:]
 TALENTS = {"B1": (0.0, 0.0, 0.0, 0.20, 0.30, 0.40), "B2": (0.0, 0.0, 0.0, 0.35, 0.45, 0.60)}
 # LES MAUVAISES DIFFICILES. Les idées θ = 0 perdent 240 à 470 € par opération après frais : un juge les refuse trop facilement
 # (experts 1 et 4, 02-01-2027). « zero » et « perdante » n'ont aucun talent non plus, mais chaque opération reçoit une somme
-# fixe qui amène son gain moyen VRAI, frais compris, à 0 € et à −100 €. Le contrôle 2, qui compare des prix, ne la voit pas :
-# une idée « zero » est donc la limite exacte des deux contrôles, 5 fausses sur 100 attendues à 5 %.
+# fixe qui amène son gain moyen VRAI, frais compris, à 0 € et à −100 €. Le contrôle 2, qui compare des prix, ne la voit pas.
+# CE N'EST PAS LA LIMITE DES DEUX CONTRÔLES (relecteur, 02-01-2027 à 01h57 ; une première écriture disait « 5 fausses sur 100
+# attendues ») : une idée « zero » doit tromper les DEUX contrôles à la fois, environ 1 fois sur 100. Les mauvaises à la limite, qui
+# n'ont qu'UN contrôle à tromper (5 fois sur 100), sont fabriquées à la comparaison, sans rejouer : voir `au_bord`.
 GAIN_VISE = {"perdante": -100.0, "zero": 0.0}
 # GAIN MOYEN VRAI D'UNE OPÉRATION SANS TALENT, MARCHÉ SANS DÉRIVE : (objectif, stop, horizon) → (jour calme, jour agité, séances tenues
 # en jour calme, en jour agité). Sortie de `--mesurer-les-neutres` ; une dérive de d par an ajoute d ÷ 252 × séances × 100 000 €.
@@ -634,6 +637,27 @@ def examen_de_la_grille(R, e, n_essais):
     return {"version": min(bons)[1], "p": min(1.0, e["k"] * min(bons)[0]), "k": e["k"], "passees": bons}
 
 
+def envoi(R, e, barre):
+    """Les versions que le tri actuel envoie, pour une barre donnée.
+    ① RÔLE — Refaire l'envoi quand les réglages ou la barre changent ② `sans_deux_reglages`, `comme_chez_nous`, `comparer` (qui le confronte à l'envoi enregistré) ③ `R` ; `e` ; `barre` : p70 au plus ④ — ⑤ des rangs [rend: 1] ⑥ gain
+    > 0, p70 < barre, aucun type de marché perdant, filtre large du hasard ⑦ — ⑧ les mêmes inégalités que le banc ⑨ p70 est écrit sur 12 chiffres : un p70 égal à la barre (40 ÷ 1 920 contre 1 ÷ 48) passerait par l'arrondi, d'où la marge de 1e-10 ⑩ — ⑪ rend. [sort: non]"""
+    return [i for i, v in enumerate(e["V"]) if v["gain70"] > 0 and v["p70"] is not None and v["p70"] < barre * (1.0 - 1e-10) and v["types70"]
+            and v["p_meteo70"] is not None and v["p_meteo70"] < R.largeur]
+
+
+def k_approche(e, n):
+    """k pour n versions envoyées d'une idée dont l'envoi a changé. ① k sans les séries ② les idées refaites ③ `e` ; `n` ④ « part_de_k » posée par `comparer` ⑤ un entier, ou None si n = 0 [rend: 1] ⑥ n × la part k ÷ envoyées mesurée sur les idées
+    fortes du même banc, arrondi au-dessus ⑦ — ⑧ le vrai k demande les séries de toutes les versions, non gardées ⑨ APPROCHÉ ⑩ — ⑪ rend. [sort: non]"""
+    return max(1, int(math.ceil(e.get("part_de_k", 1.0 / 3.0) * n - 1e-9))) if n else None
+
+
+def comme_chez_nous(R, e):
+    """Le juge actuel réglé comme pour nos stratégies. ① montrer sa vraie sévérité ② JUGES ③ `R`, `e` ④ — ⑤ comme `examen_de_la_grille` [rend: 1] ⑥ barre du tri 1 ÷ 450, N = 10 ⑦ — ⑧ relecteur, point 3 : au banc la barre est 1 ÷ 16 à 1 ÷ 96 et N vaut
+    souvent 2 ⑨ N = 10 est SUPPOSÉ (experts 1 et 3), k approché ⑩ — ⑪ rend. [sort: non]"""
+    env = envoi(R, e, 1.0 / 450.0)
+    return examen_de_la_grille(R, dict(e, envoyees=env, k=k_approche(e, len(env))), lambda _: 10)
+
+
 def la_zone(e, tri, c=""):
     """Les versions qui marchent au réglage : gain > 0 et p70 < tri. ① la liste avant l'examen ② les deux choix ③ `e` ; `tri` ; `c` : « c » pour le compte à 5 places, vide pour le compte actuel ④ — ⑤ des rangs [rend: 1] ⑥ filtrer ⑦ — ⑧ barre
     fixe : elle ne dépend pas du nombre de réglages essayés ⑨ — ⑩ — ⑪ rend. [sort: non]"""
@@ -719,6 +743,7 @@ def trois_classes(R, liste):
 # LA TABLE DES JUGES : nom → (examen d'une idée, décision sur la liste envoyée). Ajouter un juge = ajouter une ligne.
 JUGES = collections.OrderedDict([
     ("ACTUEL, chaque idée seule (banc)", (lambda R, e: examen_de_la_grille(R, e, n_actuel), seule)),
+    ("ACTUEL, réglé comme chez nous", (comme_chez_nous, l_une_apres_l_autre)),
     ("ACTUEL, l'une après l'autre (loi)", (lambda R, e: examen_de_la_grille(R, e, n_actuel), l_une_apres_l_autre)),
     ("N = versions envoyées", (lambda R, e: examen_de_la_grille(R, e, n_versions_envoyees), l_une_apres_l_autre)),
     ("N = groupes envoyés", (lambda R, e: examen_de_la_grille(R, e, n_groupes_envoyes), l_une_apres_l_autre)),
@@ -819,127 +844,367 @@ def lire(chemins):
     return preparer(idees), marches, echecs
 
 
-GAIN_D_UNE_BONNE = 150.0
-TAILLES, PARTS = (10, 40, 150), (0.0, 0.10, 0.30, 0.67)
-MAUVAISES_DES_LISTES = ("zero", "perdante")
+# ─────────────────────────────── LA COMPARAISON ───────────────────────────────
+GAINS_D_UNE_BONNE = (150.0, 100.0, 200.0)      # le premier sert partout, les deux autres montrent ce que ce choix change
+TAILLES, PARTS = (40, 10, 150), (0.0, 0.10, 0.30, 0.67)
+TIRAGES_DES_MARCHES, LISTES_PAR_TIRAGE = 100, 6
+REGLAGES_FAUSSES = ((0.05, 0.03), (0.03, 0.06))        # (objectif, stop) que le marché fabriqué avantage ou pénalise
+AU_BORD = ("marche", "frais")
+NOMS = {"zero": "gain zéro", "perdante": "un peu perdantes", "nulle": "perdantes", "marche": "portées par le marché", "frais": "mangées par les frais", "sans_gain": "talent sans gain",
+        "faible": "faible", "moyenne": "moyen", "forte": "fort"}
+LIMITES = """À LIRE AVANT LES CHIFFRES (relecteur, 02-01-2027)
+  · Le juge ACTUEL est ici MOINS DUR que pour nos stratégies : barre du tri 1 ÷ 16 à 1 ÷ 96 (chez nous 1 ÷ 450 et plus), N le plus souvent 2 (chez nous 10 ou plus).
+    La ligne « réglé comme chez nous » corrige ces deux points ; N = 10 y est supposé, k approché.
+  · L'examen dure ici 3,6 ans (chez nous environ 5,2) : tous les juges reconnaîtraient plus de bonnes chez nous.
+  · Le talent est CONSTANT. Un talent qui baisse après 2018 donne moins de bonnes reconnues : ces scores sont un maximum.
+  · Les stratégies achètent souvent (30 à 80 fois par an). Sous 20 achats à l'examen, le contrôle du hasard ne répond pas et tous les juges refusent : ce cas n'est pas montré.
+  · Nos stratégies ressemblent au talent FAIBLE : lire cette ligne d'abord.
+  · Le marché fabriqué fait un cadeau aux stops serrés avec un objectif large (5 % / 3 %) : voir « sans les réglages 5/3 et 3/6 ».
+  · Entre crochets : 95 fois sur 100, en retirant au sort les MARCHÉS. Un chiffre sans crochets ne se cite pas seul.
+    « aucune vue » ne veut pas dire « impossible » : la borne haute est au tableau 2, une stratégie seule."""
 
 
-def comparer(R, idees, marches, tirages=200, graine=1, lignes=None):
+def championne(V, c=""):
+    """Le rang du plus petit p70. ① la championne ② `sans_deux_reglages` ③ `V` ; `c` : compte ④ — ⑤ un rang [rend: 1] ⑥ p70, puis gain, puis rang : l'ordre de `jouer_et_mesurer` ⑦ — ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+    return min(range(len(V)), key=lambda i: (1.0 if V[i]["p70" + c] is None else V[i]["p70" + c], -V[i]["gain70" + c], i))
+
+
+def au_bord(R, e, bord):
+    """Fabrique, sans rejouer, une mauvaise qui n'a qu'UN contrôle à tromper, à partir d'une idée sans talent.
+    ① RÔLE — Mesurer le vrai risque d'une fausse (relecteur, défaut 1 et son prototype mauvaises_au_bord.py) ② `comparer`, l'épreuve ③ `R` ; `e` : une idée sans talent, « vrai » posé ; `bord` : « marche » ou « frais » ④ pour « frais », une idée
+    « zero » : son contrôle 1 est à la limite exacte ⑤ une COPIE, niveau « marche » ou « frais » [rend: 1] ⑥ « marche » : ne choisit rien, mais le marché la fait gagner : gain, p du gain, Sharpe, types et Kelly réussis d'office, seul le contrôle 2, mesuré, la
+    retient ; « frais » : choisit un peu mieux que le hasard, tout part en frais : contrôle 2 réussi d'office, seul le contrôle 1, mesuré, la retient ; l'envoi est refait ⑦ — ⑧ une « zero » doit tromper les deux, environ 1 fois sur 100
+    ⑨ la championne reste celle de l'idée d'origine ; k approché ; le surapprentissage reste celui de l'origine ⑩ — ⑪ rend. [sort: non]"""
+    f = {k: v for k, v in e.items() if k not in ("_examens", "_s", "V")}
+    f.update({"niveau": bord, "origine": e["niveau"], "V": [dict(v) for v in e["V"]]})
+    for v in f["V"]:
+        if bord == "marche":
+            v.update({"types30": 1, "types70": 1, "kelly": 1.0})
+            for c in ("", "c"):
+                v.update({"gain70" + c: abs(v["gain70" + c]) + 1.0, "gain30" + c: abs(v["gain30" + c]) + 1.0, "p70" + c: 0.0, "p_gain30" + c: 0.0})
+            for x in ("30", "30e", "30c"):
+                v.update({"sharpe" + x: 9.0, "asym" + x: 0.0, "aplat" + x: 3.0})
+        else:
+            v.update({"p_meteo" + c: 0.0 for c in ("70", "30", "70c", "30c")})
+    f["envoyees"] = envoi(R, f, 1.0 / f["N"])
+    f["k"] = e["k"] if f["envoyees"] == e["envoyees"] else k_approche(e, len(f["envoyees"]))
+    return f
+
+
+def sans_deux_reglages(R, e):
+    """La même idée, sans les versions 5 % / 3 % et 3 % / 6 %.
+    ① RÔLE — Ôter le cadeau du marché fabriqué (relecteur, défaut 2) ② `comparer`, l'épreuve ③ `R` ; `e` préparée, « vrai » posé ④ — ⑤ une COPIE [rend: 1] ⑥ garder les versions ; refaire championnes, envoi (barre 1 ÷ le nouveau
+    nombre de versions) et k ⑦ — ⑧ — ⑨ k approché ; surapprentissage de l'idée entière ⑩ — ⑪ rend. [sort: non]"""
+    g = [i for i, x in enumerate(e["reglages"]) if tuple(x[-3:-1]) not in REGLAGES_FAUSSES]
+    f = {k: v for k, v in e.items() if k not in ("_examens", "_s", "series")}
+    f.update({"N": len(g)})
+    f.update({c: [e[c][i] for i in g] for c in ("V", "reglages", "groupe", "vrai")})
+    f["championne"], f["championne_c"] = championne(f["V"]), championne(f["V"], "c")
+    f["envoyees"] = envoi(R, f, 1.0 / f["N"])
+    f["k"] = k_approche(e, len(f["envoyees"]))
+    return f
+
+
+def classe(e, seuil):
+    """Range une idée. ① bonne ou mauvaise ② `comparer` ③ `e`, « vrai » posé ; `seuil` en euros ④ — ⑤ « bonne », « mauvaise » ou « entre deux » [rend: 1] ⑥ sans talent : mauvaise ; avec talent : bonne si la moitié de ses versions au moins gagnent plus que le
+    seuil en moyenne vraie, mauvaise si la moitié au moins ne gagnent rien, sinon entre deux, hors des listes et comptée à part ⑦ euros ⑧ critère de l'expert 1, et relecteur, défaut 5 ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+    if e["niveau"] not in BONNES:
+        return "mauvaise"
+    if 2 * sum(x > seuil for x in e["vrai"]) >= e["N"]:
+        return "bonne"
+    return "mauvaise" if 2 * sum(x <= 0 for x in e["vrai"]) >= e["N"] else "entre deux"
+
+
+def bonne(e):
+    """Dit si une idée compte parmi les bonnes. ① compter les bonnes ② les listes ③ `e` ④ — ⑤ un booléen [rend: 1] ⑥ `classe` au premier seuil ⑦ — ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+    return classe(e, GAINS_D_UNE_BONNE[0]) == "bonne"
+
+
+def fausse(e, i):
+    """Dit si valider la version i est une faute. ① compter les fautes ② `comparer`, l'épreuve ③ `e`, `i` ④ — ⑤ un booléen [rend: 1] ⑥ idée sans talent, ou version qui ne gagne rien en moyenne vraie ⑦ — ⑧ relecteur, défaut 5 : « gain nul » compte comme mauvaise ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+    return e["niveau"] not in BONNES or e["vrai"][i] <= 0
+
+
+def fourchette(par_monde, tirages=1000, graine=7):
+    """Rend une part et sa fourchette à 95 %, marchés retirés au sort.
+    ① RÔLE — La précision vient du nombre de marchés (relecteur, défaut 6) ② `comparer`, l'épreuve ③ `par_monde` : {monde : [somme, nombre]} ④ — ⑤ TROIS valeurs : la part, le bas, le haut, en % [rend: 3] ⑥ autant de marchés que mesurés, tirés avec
+    remise ; 2,5 % et 97,5 % des parts ; si rien n'a été compté, le haut est 3 ÷ nombre de marchés (règle de trois) ; symétrique à 100 % ⑦ % ⑧ les idées d'un marché se ressemblent : les compter une à une donnerait une fausse précision ⑨ la règle de trois
+    tient pour un événement par marché ⑩ — ⑪ rend. [sort: non]"""
+    import numpy as np
+    a = np.array(list(par_monde.values()), float)
+    if not len(a) or not a[:, 1].sum():
+        return float("nan"), float("nan"), float("nan")
+    q = np.random.default_rng(graine).multinomial(len(a), [1.0 / len(a)] * len(a), tirages) @ a
+    q = 100.0 * q[:, 0] / np.maximum(q[:, 1], 1e-9)
+    p, bas, haut = 100.0 * a[:, 0].sum() / a[:, 1].sum(), *np.percentile(q, [2.5, 97.5])
+    if p == 0.0:
+        haut = min(100.0, 300.0 / len(a))
+    if p == 100.0:
+        bas = max(0.0, 100.0 - 300.0 / len(a))
+    return p, float(bas), float(haut)
+
+
+def crochets(t, unite=" %"):
+    """Écrit « p [bas ; haut] ». ① écrire ② `comparer` ③ trois nombres ; `unite` ④ — ⑤ un texte [rend: 1] ⑥ — ⑦ — ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+    if t[0] == t[1] == t[2] == 0.0:
+        return "aucune vue"          # dans des listes, zéro cas n'est pas une preuve : le tableau 2 en donne la borne
+    return "—" if t[0] != t[0] else "%.1f%s [%.1f ; %.1f]" % (t[0], unite, t[1], t[2])
+
+
+def tirer(reserve, combien, semblables, mondes, rng):
+    """Tire des idées dans des marchés donnés.
+    ① RÔLE — Composer une liste ② `mesurer_des_listes` ③ `reserve` : {(monde, origine) : idées} ; `combien` ; `semblables` : prendre deux jumelles ensemble ; `mondes` : les marchés, avec répétitions si un marché a été tiré plusieurs fois ; `rng` ④ — ⑤ une liste, plus courte si
+    la réserve manque [rend: 1] ⑥ un tour par marché, au hasard : une idée, ou deux jumelles ; puis d'autres tours ⑦ — ⑧ — ⑨ un marché tiré deux fois compte pour deux marchés ⑩ avance le hasard ⑪ rend. [sort: non]"""
+    tas = []
+    for w in mondes:
+        listes = [[e for e in L if not semblables or e["copie"] < 2] for L in reserve.get(w, ())]
+        tas += [rng.sample(L, len(L)) for L in (listes if semblables else [[e for L in listes for e in L]]) if L]
+    rng.shuffle(tas)
+    pas, pris = 2 if semblables else 1, []
+    while len(pris) < combien and tas:
+        for L in tas:
+            pris += L[:pas]
+        tas = [L[pas:] for L in tas if L[pas:]]
+    return pris[:combien]
+
+
+def ranger(idees):
+    """Range des idées pour `tirer`. ① réserve ② `comparer` ③ une liste ④ — ⑤ {monde : [listes d'idées de même origine]} [rend: 1] ⑥ l'origine sépare les mauvaises au bord fabriquées depuis des niveaux différents : des jumelles ont la même ⑦ — ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+    g = collections.defaultdict(lambda: collections.defaultdict(list))
+    for e in idees:
+        g[e["monde"]][e.get("origine")].append(e)
+    return {w: list(x.values()) for w, x in g.items()}
+
+
+def mesurer_des_listes(R, bonnes, mauvaises, nb, nm, semblables, mondes, rng, tirages):
+    """Fait juger des listes tirées au sort ; rend les comptes de chaque juge, avec leur fourchette.
+    ① RÔLE — Le cœur du tableau des listes ② `comparer` ③ `R` ; `bonnes`, `mauvaises` : réserves de `ranger` ; `nb`, `nm` : combien de chaque ; `semblables` ; `mondes` : les marchés ; `rng` ; `tirages` ④ — ⑤ {juge : [valeurs, bas, haut]}, six valeurs : bonnes validées, fautes, au
+    moins une faute (%), part de fautes parmi les validées (%), bonnes à suivre, mauvaises à suivre [rend: 1] ⑥ la valeur : `tirages` listes dans tous les marchés ; la fourchette : TIRAGES_DES_MARCHES fois, les marchés sont retirés au sort avec remise, puis LISTES_PAR_TIRAGE listes y sont tirées ;
+    2,5 % et 97,5 % de ces moyennes ⑦ voir ⑤ ⑧ relecteur, correction 4 ⑨ la fourchette contient aussi le hasard du tirage des listes : un peu trop large, jamais trop étroite pour cela ⑩ avance le hasard ⑪ bornée. [sort: non]"""
+    import numpy as np
+
+    def moyenne(lesquels, n):
+        """Moyenne sur n listes. ① moyenne ② `mesurer_des_listes` ③ marchés, nombre ④ — ⑤ tableau juges × 6 [rend: 1] ⑥ tirer, juger, compter ⑦ — ⑧ — ⑨ — ⑩ avance le hasard ⑪ rend. [sort: non]"""
+        tot = np.zeros((len(JUGES), 6))
+        for _ in range(n):
+            liste = (tirer(bonnes, nb, semblables, lesquels, rng) if nb else []) + (tirer(mauvaises, nm, semblables, lesquels, rng) if nm else [])
+            rng.shuffle(liste)
+            for a, j in enumerate(JUGES):
+                b = f = sb = sm = val = 0
+                for e, (etat, i) in zip(liste, juger(R, j, liste)):
+                    if etat == "validée":
+                        val, f = val + 1, f + fausse(e, i)
+                        b += bonne(e) and not fausse(e, i)
+                    elif etat == "à suivre":
+                        sb, sm = sb + bonne(e), sm + (not bonne(e))
+                tot[a] += (b, f, 100.0 * (f > 0), 100.0 * f / max(1, val), sb, sm)
+        return tot / n
+    valeur = moyenne(mondes, tirages)
+    autres = np.array([moyenne([rng.choice(mondes) for _ in mondes], LISTES_PAR_TIRAGE) for _ in range(TIRAGES_DES_MARCHES)])
+    bas, haut = np.percentile(autres, [2.5, 97.5], axis=0)
+    return {j: [valeur[a].tolist(), np.minimum(bas[a], valeur[a]).tolist(), np.maximum(haut[a], valeur[a]).tolist()] for a, j in enumerate(JUGES)}
+
+
+def comparer(R, idees, marches, tirages=150, graine=1, lignes=None, dire=None):
     """Rend le tableau de comparaison des juges.
 
     ① RÔLE — Compter, pour chaque juge et chaque cas, les bonnes reconnues et les mauvaises validées.
-    ② CONTEXTE D'APPEL — `main --comparer`, l'épreuve. ③ ENTRÉE — `R` ; `idees`, `marches` de `lire` ; `tirages` : listes tirées par cas ; `graine` ; `lignes` : une liste à remplir, une
-      ligne par cas et par juge (le tableau complet), ou None.
+    ② CONTEXTE D'APPEL — `main --comparer` et `--rassembler`, l'épreuve. ③ ENTRÉE — `R` ; `idees`, `marches` de `lire` ; `tirages` : listes tirées par cas ; `graine` ; `lignes` : une liste à remplir (le CSV), ou
+      None ; `dire` : une fonction qui reçoit l'avancement, ou None.
     ④ CONDITIONS D'ENTRÉE — Au moins une idée. ⑤ SORTIE — le texte. [rend: 1]
-    ⑥ TRAITEMENT — ① la qualité des idées fabriquées, par niveau, et le juge actuel, chaque idée seule · ② des listes tirées au sort : 10, 40 ou 150 stratégies ; 0, 10, 30 ou 67 % de bonnes ; talent faible, moyen ou
-      fort ; mauvaises à gain vrai nul, ou un peu perdantes ; « séparées » (une par monde) ou « qui se ressemblent » (jumelles du même monde ensemble). Le texte montre le talent moyen et les mauvaises à zéro ; le PIRE cas de
-      chaque juge est cherché dans tous · ③ le groupe, monde par monde, contre les mêmes idées jugées une à une.
-      MAUVAISE validée : une idée sans talent. « Gain nul » : une idée de talent dont la version validée ne gagne rien en moyenne.
-    ⑦ UNITÉ — Nombres moyens par liste ; euros par opération. ⑧ POURQUOI — Demandes du Chat du 02-01-2027 ; A-1717.
-    ⑨ CE QUI CLOCHE — S'il y a moins de mondes que de stratégies à tirer, une liste « séparée » prend plusieurs idées d'un monde : c'est écrit dans le tableau. Une même idée revient dans plusieurs listes : la précision est celle
-      du nombre d'idées, pas du nombre de tirages. ⑩ EFFET — Remplit `lignes`. ⑪ TERMINAISON — Bornée. [sort: non]
+    ⑥ TRAITEMENT — ① les limites · ② les idées fabriquées, et les contrôles de la comparaison : l'envoi refait par `envoi` doit égaler l'envoi enregistré · ③ UNE STRATÉGIE SEULE, par niveau, talent faible d'abord ; tous
+      réglages, puis sans 5/3 et 3/6 ; ce que change le seuil d'une bonne (100, 150, 200 €) · ④ la part des versions sans talent qui passent le contrôle 2, par réglage de vente · ⑤ DES LISTES : 40, 10 ou 150 stratégies, 0 à 67 % de
+      bonnes, cinq sortes de mauvaises ; le texte montre 40 et 150, le CSV tout · ⑥ DES LISTES D'UN SEUL MARCHÉ · ⑦ le groupe jugé une fois (banc B1).
+    ⑦ UNITÉ — %, nombres moyens par liste, euros par opération. ⑧ POURQUOI — Demandes du Chat du 02-01-2027 ; A-1717 ; les huit corrections du relecteur (RAPPORT_RELECTEUR_JUGES.md, 01h57).
+    ⑨ CE QUI CLOCHE — S'il y a moins de marchés que de stratégies à tirer, une liste « séparée » prend plusieurs idées d'un marché. ⑩ EFFET — Remplit `lignes` ; pose des clés sur `idees`. ⑪ TERMINAISON — Bornée. [sort: non]
     """
     verite(idees)
-    rng, out = random.Random(graine), []
-    par = collections.defaultdict(list)
+    dire = dire or (lambda _: None)
+    lignes = [] if lignes is None else lignes
+    rng, seuil, premier = random.Random(graine), GAINS_D_UNE_BONNE[0], next(iter(JUGES))
+    mondes = sorted({e["monde"] for e in idees})
+    out = ["COMPARER LES JUGES — %d idées fabriquées, %d marchés ; simulation uniquement" % (len(idees), len(mondes)), "", LIMITES]
+    parts = {}
+    for banc in ("B1", "B2"):
+        q = sorted(e["k"] / len(e["envoyees"]) for e in idees if e["banc"] == banc and e["niveau"] == "forte" and len(e["envoyees"]) > 1)
+        parts[banc] = q[len(q) // 2] if q else 1.0 / 3.0
+    differents = 0
     for e in idees:
-        # une VRAIE bonne gagne après frais : au moins la moitié de ses versions gagnent plus de 150 € par opération (critère de l'expert 1)
-        if e["niveau"] in MAUVAISES or sum(x > GAIN_D_UNE_BONNE for x in e["vrai"]) * 2 >= e["N"]:
-            par[e["niveau"]].append(e)
-    mondes = len({e["monde"] for e in idees})
-    out.append("COMPARER LES JUGES — %d idées fabriquées, %d mondes ; simulation uniquement" % (len(idees), mondes))
-    out.append("\n1. LES IDÉES FABRIQUÉES (version championne : plus petit p70) et le juge ACTUEL, chaque idée seule")
-    premier = next(iter(JUGES))
+        e["part_de_k"] = parts[e["banc"]]
+        differents += envoi(R, e, 1.0 / e["N"]) != e["envoyees"]
+    if differents:
+        out.append("\n  ATTENTION : l'envoi refait par ce programme diffère de l'envoi enregistré pour %d idée(s) sur %d ; les lignes « au bord », « sans les réglages » et « comme chez nous » sont à revoir." % (differents, len(idees)))
+    out.append("\n1. LES IDÉES FABRIQUÉES (gain vrai et Sharpe de la championne : plus petit p70)")
     for banc in ("B1", "B2"):
         for niv in NIVEAUX:
             L = [e for e in idees if e["niveau"] == niv and e["banc"] == banc]
-            if not L:
-                continue
-            sh = sorted((e["V"][e["championne"]]["sharpe30e"] or 0.0) * math.sqrt(252) for e in L)
-            val = sum(a == "validée" for a, _ in juger(R, premier, L))
-            out.append("  %s %-8s %4d idées · gain vrai %+5.0f € par opération · Sharpe par an à l'examen, milieu %+.2f · vraies bonnes %4d · envoyées %4d · validées %4d (%.0f %%)" % (
-                banc, niv, len(L), sum(e["vrai"][e["championne"]] for e in L) / len(L), sh[len(sh) // 2], 0 if niv in MAUVAISES else sum(e["banc"] == banc for e in par[niv]), sum(bool(e["envoyees"]) for e in L), val, 100.0 * val / len(L)))
+            if L:
+                sh = sorted((e["V"][e["championne"]]["sharpe30e"] or 0.0) * math.sqrt(252) for e in L)
+                c = collections.Counter(classe(e, seuil) for e in L)
+                out.append("  %s %-8s %4d idées · gain vrai %+5.0f € par opération · Sharpe par an à l'examen, milieu %+.2f · bonnes %d, mauvaises %d, entre deux %d · envoyées par le tri actuel %d" % (
+                    banc, niv, len(L), sum(e["vrai"][e["championne"]] for e in L) / len(L), sh[len(sh) // 2], c["bonne"], c["mauvaise"], c["entre deux"], sum(bool(e["envoyees"]) for e in L)))
+    out.append("  Part k ÷ versions envoyées, mesurée sur les fortes et employée pour les idées refaites : B1 %.2f, B2 %.2f. Envoi refait = envoi enregistré pour %d idées sur %d." % (parts["B1"], parts["B2"], len(idees) - differents, len(idees)))
 
-    def tirer(niveau, combien, semblables):
-        """Tire des idées. ① tirer ② `comparer` ③ niveau, nombre, jumelles ensemble ④ — ⑤ une liste [rend: 1] ⑥ mondes mélangés ; une idée par monde, ou les deux jumelles ; un second tour si les mondes manquent ⑦ — ⑧ — ⑨ — ⑩ avance le hasard ⑪ rend. [sort: non]"""
-        g = collections.defaultdict(list)
-        for e in par[niveau]:
-            if not semblables or e["copie"] < 2:
-                g[e["monde"]].append(e)
-        pris, cles = [], sorted(g)
-        for c in cles:
-            rng.shuffle(g[c])
-        while len(pris) < combien and any(g.values()):
-            rng.shuffle(cles)
-            for c in cles:
-                pris += g[c][:2] if semblables else g[c][:1]
-                g[c] = g[c][2:] if semblables else g[c][1:]
-                if len(pris) >= combien:
-                    break
-        return pris[:combien]
-    out.append("\n2. DES LISTES DE STRATÉGIES, moyennes sur %d tirages%s ; talent moyen, mauvaises à gain vrai nul" % (
-        tirages, "" if mondes >= max(TAILLES) else " (ATTENTION : %d mondes seulement, des stratégies « séparées » partagent un marché)" % mondes))
-    pire = {j: (0.0, 0.0, "", "") for j in JUGES}
-    for semblables in (False, True):
+    def populations(L):
+        """Range les idées par sorte. ① sortes ② `comparer`, deux fois ③ `L` : idées ④ — ⑤ {sorte : idées} [rend: 1] ⑥ talents : les seules vraies bonnes ; « marche » : depuis TOUTES les idées sans talent, car la somme fixe ne touche pas le contrôle 2 ;
+        « frais » : depuis les « zero » seulement ⑦ — ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+        d = {n: [e for e in L if e["niveau"] == n and classe(e, seuil) == "bonne"] for n in BONNES}
+        d.update({n: [e for e in L if e["niveau"] == n] for n in MAUVAISES})
+        d["marche"] = [au_bord(R, e, "marche") for e in L if e["niveau"] in MAUVAISES]
+        d["frais"] = [au_bord(R, e, "frais") for e in d["zero"]]
+        d["sans_gain"] = [e for e in L if e["niveau"] in BONNES and classe(e, seuil) == "mauvaise"]
+        return d
+
+    def seules(L, j, compter):
+        """Part des idées validées seules. ① une stratégie seule ② `comparer` ③ idées, juge, `compter` : (e, i) → compte ou non ④ — ⑤ celles de `fourchette` [rend: 3] ⑥ une liste d'une stratégie ⑦ % ⑧ — ⑨ — ⑩ — ⑪ rend. [sort: non]"""
+        m = collections.defaultdict(lambda: [0, 0])
+        for e in L:
+            etat, i = juger(R, j, [e])[0]
+            m[e["monde"]][0] += etat == "validée" and compter(e, i)
+            m[e["monde"]][1] += 1
+        return fourchette(m)
+    reduites = [sans_deux_reglages(R, e) for e in idees]
+    jeux = (("tous les réglages", idees, populations(idees)), ("sans les réglages 5/3 et 3/6", reduites, populations(reduites)))
+    for titre, _, P in jeux:
+        out.append("\n2. UNE STRATÉGIE SEULE — %s : sur 100, combien sont validées" % titre)
+        for groupe, niveaux in (("BONNES reconnues (gain vrai > 150 €)", BONNES), ("MAUVAISES validées", ("marche", "frais", "zero", "perdante", "sans_gain"))):
+            niveaux = [n for n in niveaux if P[n]]
+            out.append("  %-40s %s" % (groupe, " ".join("%-30s" % ("%s (%d)" % (NOMS[n], len(P[n]))) for n in niveaux)))
+            for j in JUGES:
+                t = {n: seules(P[n], j, (lambda e, i: not fausse(e, i)) if n in BONNES else fausse) for n in niveaux}
+                out.append("    %-38s %s" % (j, " ".join("%-30s" % crochets(t[n]) for n in niveaux)))
+                lignes += [["seule", titre, j, 1, int(n in BONNES), n, n, "validees_pct"] + [round(x, 3) for x in t[n]] for n in niveaux]
+        dire("une stratégie seule, %s" % titre)
+    out.append("\n  CE QUE CHANGE LE SEUIL D'UNE BONNE (tous les réglages) : bonnes reconnues, une stratégie seule")
+    for s in sorted(GAINS_D_UNE_BONNE):
+        L = {n: [e for e in idees if e["niveau"] == n and classe(e, s) == "bonne"] for n in BONNES}
+        for j in (premier, "EXPERT 1, compte à 5 places", "EXPERT 1, compte actuel"):
+            t = {n: seules(L[n], j, lambda e, i: not fausse(e, i)) for n in BONNES}
+            out.append("    plus de %3.0f € · %-36s %s" % (s, j, " · ".join("%s (%d) %s" % (NOMS[n], len(L[n]), crochets(t[n])) for n in BONNES)))
+            lignes += [["seuil_%d" % s, "tous les réglages", j, 1, 1, n, n, "validees_pct"] + [round(x, 3) for x in t[n]] for n in BONNES]
+    out.append("\n3. LE CONTRÔLE DU HASARD, PAR RÉGLAGE DE VENTE : versions sans aucun talent qui le passent (5 % attendus)")
+    for tp, sl in sorted({tuple(x[-3:-1]) for e in idees for x in e["reglages"]}):
+        m = collections.defaultdict(lambda: [0, 0])
+        for e in idees:
+            if e["niveau"] in MAUVAISES:
+                for v, x in zip(e["V"], e["reglages"]):
+                    if tuple(x[-3:-1]) == (tp, sl) and v["p_meteo30"] is not None:
+                        m[e["monde"]][0] += v["p_meteo30"] < 0.05
+                        m[e["monde"]][1] += 1
+        t = fourchette(m)
+        out.append("  objectif %.0f %%, stop %.0f %% : %s%s" % (100 * tp, 100 * sl, crochets(t), "   ← écarté du second tableau" if (tp, sl) in REGLAGES_FAUSSES else ""))
+        lignes.append(["controle_2", "objectif %g stop %g" % (tp, sl), "contrôle 2", 1, 0, "—", "sans talent", "passent_pct"] + [round(x, 3) for x in t])
+    out.append("\n4. DES LISTES DE STRATÉGIES — moyennes de %d listes. « bonnes » : bonnes validées ; « fausses » : part de mauvaises parmi les validées ; « une » : listes où au moins une mauvaise est validée." % tirages)
+    if len(mondes) < max(TAILLES):
+        out.append("  ATTENTION : %d marchés seulement, des stratégies « séparées » partagent un marché" % len(mondes))
+    noms = ("bonnes_validees", "mauvaises_validees", "au_moins_une_mauvaise_pct", "part_de_mauvaises_pct", "bonnes_a_suivre", "mauvaises_a_suivre")
+    for titre, _, P in jeux:
+        reserves = {n: ranger(L) for n, L in P.items()}
         for taille in TAILLES:
-            for part in PARTS:
-                nb = int(round(taille * part))
-                for force in (BONNES if nb else ("—",)):
-                    for mauvaise in MAUVAISES_DES_LISTES:
-                        compte = {j: [0.0] * 8 for j in JUGES}
-                        for _ in range(tirages):
-                            liste = (tirer(force, nb, semblables) if nb else []) + tirer(mauvaise, taille - nb, semblables)
-                            rng.shuffle(liste)
-                            for j in JUGES:
-                                b = f = l = sb = sm = env = 0
-                                for e, (etat, i) in zip(liste, juger(R, j, liste)):
-                                    bonne, env = e["niveau"] in BONNES, env + (i is not None)
-                                    if etat == "validée":
-                                        if not bonne:
-                                            f += 1
-                                        elif e["vrai"][i] > 0:
-                                            b += 1
-                                        else:
-                                            l += 1
-                                    elif etat == "à suivre":
-                                        sb, sm = sb + bonne, sm + (not bonne)
-                                for x, v in enumerate((b, f, l, f > 0, f / max(1, b + f + l), sb, sm, env)):
-                                    compte[j][x] += v / tirages
-                        cas = "%s, %d stratégies, %d bonnes (%s), mauvaises « %s »" % ("qui se ressemblent" if semblables else "séparées", taille, nb, force, mauvaise)
-                        montre = force in ("—", "moyenne") and mauvaise == "zero"
-                        if montre:
-                            out.append("\n  " + cas)
-                        for j, (b, f, l, une, fausses, sb, sm, env) in compte.items():
-                            if fausses > pire[j][0]:
-                                pire[j] = (fausses, une, cas, j)
-                            if lignes is not None:
-                                lignes.append([j, int(semblables), taille, nb, force, mauvaise] + [round(x, 4) for x in compte[j]])
-                            if montre:
-                                out.append("    %-38s bonnes %5.1f/%d · mauvaises %5.2f/%d · au moins une mauvaise %3.0f %% · part de mauvaises %4.1f %%%s%s" % (
-                                    j, b, nb, f, taille - nb, 100 * une, 100 * fausses, " · gain nul %.2f" % l if l else "", " · à suivre : %.1f bonnes, %.1f mauvaises" % (sb, sm) if sb + sm else ""))
-    out.append("\n  LE PIRE CAS DE CHAQUE JUGE, tous talents et toutes mauvaises compris (part moyenne de mauvaises parmi les validées)")
-    for j, (fausses, une, cas, _) in pire.items():
-        out.append("    %-38s %5.1f %% (au moins une : %3.0f %%) — %s" % (j, 100 * fausses, 100 * une, cas or "aucune mauvaise validée"))
-    out.append("\n3. LE GROUPE JUGÉ UNE FOIS, monde par monde (banc B1 ; championnes dont le gain au réglage est positif et p70 < 0,10)")
+            for semblables in (False, True):
+                if taille != 40 and (semblables or P is not jeux[0][2]):
+                    continue
+                for mauvaise in ("marche", "frais", "zero", "perdante", "sans_gain"):
+                    if not P[mauvaise]:
+                        continue
+                    cases = [(f, x) for f in BONNES for x in PARTS if x] + [(BONNES[0], 0.0)]
+                    T = {}
+                    for force, part in cases:
+                        nb = int(round(taille * part))
+                        if nb > len([e for e in P[force] if not semblables or e["copie"] < 2]):
+                            x = "  (pas assez de bonnes : %s, %d stratégies dont %d de talent %s)" % (titre, taille, nb, NOMS[force])
+                            out += [] if x in out else [x]
+                            continue
+                        T[force, part] = mesurer_des_listes(R, reserves[force], reserves[mauvaise], nb, taille - nb, semblables, mondes, rng, tirages)
+                        for j, (v, b, h) in T[force, part].items():
+                            lignes += [["liste", "%s, %s" % (titre, "qui se ressemblent" if semblables else "séparées"), j, taille, nb, force if nb else "—", mauvaise, n, round(v[a], 3), round(b[a], 3), round(h[a], 3)] for a, n in enumerate(noms)]
+                    dire("%s, %d stratégies, %s, mauvaises « %s »" % (titre, taille, "qui se ressemblent" if semblables else "séparées", mauvaise))
+                    if taille == 10 or semblables or mauvaise == "perdante" or P is not jeux[0][2]:
+                        continue           # au CSV seulement
+                    for force in BONNES[:2]:
+                        out.append("\n  %d stratégies séparées · bonnes de talent %s · mauvaises %s" % (taille, NOMS[force].upper(), NOMS[mauvaise].upper()))
+                        for j in JUGES:
+                            ici = []
+                            for part in PARTS:
+                                x = T.get((force if part else BONNES[0], part))
+                                if x:
+                                    v, b, h = x[j]
+                                    ici.append("%sfausses %s, une %.0f %%" % ("bonnes %.1f/%d [%.1f ; %.1f], " % (v[0], round(taille * part), b[0], h[0]) if part else "aucune bonne : ", crochets((v[3], b[3], h[3])), v[2]))
+                            out.append("    %-38s %s" % (j, " · ".join(ici)))
+    out.append("\n5. DES LISTES D'UN SEUL MARCHÉ (notre vrai cas ; 18 stratégies au plus), une liste par marché")
+    P = jeux[0][2]
+    for titre, forces, mauvaise in [(t, f, m) for m in ("marche", "frais", "zero") for t, f in (("aucune bonne", ()), ("bonnes de talent faible", ("faible",)), ("bonnes de tous talents", BONNES))]:
+        par = collections.defaultdict(list)
+        for n in tuple(forces) + (mauvaise,):
+            for e in P[n]:
+                par[e["monde"]].append(e)
+        out.append("  %s, mauvaises %s (%d listes, %.1f stratégies en moyenne)" % (titre, NOMS[mauvaise], len(par), sum(map(len, par.values())) / max(1, len(par))))
+        for j in JUGES:
+            f, u, b = {}, {}, {}
+            for w, L in sorted(par.items()):
+                L = rng.sample(L, len(L))
+                v = [(e, i) for e, (etat, i) in zip(L, juger(R, j, L)) if etat == "validée"]
+                x = sum(fausse(e, i) for e, i in v)
+                f[w], u[w], b[w] = [x / max(1, len(v)), 1], [x > 0, 1], [sum(bonne(e) and not fausse(e, i) for e, i in v), sum(map(bonne, L))]
+            t = [fourchette(x) for x in (b, f, u)]
+            out.append("    %-36s %sfausses %s · au moins une %s" % (j, "bonnes reconnues %s · " % crochets(t[0]) if forces else "", crochets(t[1]), crochets(t[2])))
+            lignes += [["un_marche", titre, j, "", "", "", mauvaise, n] + [round(x, 3) for x in y] for n, y in zip(("bonnes_validees_pct", "part_de_mauvaises_pct", "au_moins_une_mauvaise_pct"), t) if y[0] == y[0]]
+    dire("listes d'un seul marché")
+    out.append("\n6. LE GROUPE JUGÉ UNE FOIS, marché par marché (banc B1 ; championnes dont le gain au réglage est positif et p70 < 0,10)")
     dans = collections.defaultdict(list)
     for e in idees:
         if e["banc"] == "B1" and e["series"] and e["monde"] in marches and examen_simple(R, e) and deballer(e["series"]).get("brut30") is not None:
             dans[e["monde"]].append(e)
     for titre, niv in (("aucune bonne", MAUVAISES), ("faibles et mauvaises", MAUVAISES + ("faible",)), ("faibles seules", ("faible",)),
                        ("moyennes seules", ("moyenne",)), ("fortes seules", ("forte",)), ("tout le monde", NIVEAUX)):
-        n = oui = une = taille = perd = 0
+        oui, n = {}, 0
         for w, L in sorted(dans.items()):
             g = [e for e in L if e["niveau"] in niv]
-            if not g:
-                continue
-            n, taille = n + 1, taille + len(g)
-            ok = max(juger_un_groupe(R, g, marches[w])) < 0.05
-            oui += ok
-            perd += ok and sum(e["vrai"][e["championne"]] for e in g) <= 0
-            une += any(a == "validée" for a, _ in juger(R, "ACTUEL, l'une après l'autre (loi)", g))
-        out.append("  %-22s %3d groupes de %.1f en moyenne · groupe accepté %3.0f %% (dont gain vrai ≤ 0 : %d) · le juge actuel en valide au moins une %3.0f %%" % (
-            titre, n, taille / max(1, n), 100.0 * oui / max(1, n), perd, 100.0 * une / max(1, n)))
+            if g:
+                oui[w], n = [max(juger_un_groupe(R, g, marches[w])) < 0.05, 1], n + len(g)
+        t = fourchette(oui)
+        out.append("  %-22s %3d groupes de %.1f stratégies en moyenne · groupe accepté %s" % (titre, len(oui), n / max(1, len(oui)), crochets(t)))
     return "\n".join(out)
+
+
+COLONNES_DU_CSV = ("tableau", "cas", "juge", "strategies", "bonnes", "talent", "mauvaises", "mesure", "valeur", "bas", "haut")
+
+
+def ecrire_la_comparaison(racine, chemins, tirages, texte=None, csv=None):
+    """Lit les sorties, compare, écrit. ① RÔLE — La fin commune de `--comparer` et `--rassembler` ② `main` ③ `racine` ; `chemins` ; `tirages` ; `texte`, `csv` : fichiers à écrire, ou None ④ — ⑤ le code [rend: 1] ⑥ refuser s'il manque une tranche ; comparer ; écrire ⑦ — ⑧ — ⑨ — ⑩ écrit ⑪ rend. [sort: non]"""
+    refus = B.tranches_qui_manquent(chemins)
+    if refus:
+        print("COMPARAISON REFUSÉE — aucun tableau :\n  · " + "\n  · ".join(refus))
+        return 1
+    idees, marches, echecs = lire(chemins)
+    if not idees:
+        print("aucune idée lue")
+        return 1
+    lignes, t0 = [], time.time()
+    t = comparer(Regles(racine), idees, marches, tirages, lignes=lignes, dire=lambda x: print("  … %4.0f s · %s" % (time.time() - t0, x), file=sys.stderr, flush=True))
+    t += "\n\nÉchecs relevés dans les sorties : %d" % echecs
+    print(t)
+    for chemin, contenu in ((texte, t), (csv, "\n".join(";".join(map(str, l)) for l in [COLONNES_DU_CSV] + lignes))):
+        if chemin:
+            with open(chemin, "w", encoding="utf-8") as f:
+                f.write(contenu + "\n")
+    return 1 if echecs else 0
+
+
+def rassembler(racine, passage, vers, tirages):
+    """Rapatrie un passage de GitHub, puis écrit le tableau. ① RÔLE — Une seule commande ② `main --rassembler` ③ `racine` : un clone du dépôt privé ; `passage` : son numéro ; `vers` : dossier des deux tableaux ; `tirages` ④ le passage est fini ⑤ le code
+    [rend: 1] ⑥ tests/outils/rapatrier_les_epreuves_longues.py (il lit les branches et range les SORTIE.txt) ; rien d'autre si son code n'est pas 0 ; puis `ecrire_la_comparaison` ⑦ — ⑧ R-708 ⑨ les sorties rangées, environ 100 Mo, ne se commitent pas ⑩ lit le réseau
+    par git, écrit dans la racine et dans `vers` ⑪ bornée par le rapatrieur. [sort: non]"""
+    import subprocess
+    code = subprocess.run([sys.executable, "-B", os.path.join(racine, "tests", "outils", "rapatrier_les_epreuves_longues.py"), racine, passage]).returncode
+    if code:
+        print("RASSEMBLEMENT ARRÊTÉ : le rapatriement a rendu le code %d (voir son bilan)" % code)
+        return 1
+    d = os.path.join(racine, "tests", "resultats", "epreuves_longues", passage)
+    chemins = [os.path.join(d, c, "SORTIE.txt") for c in sorted(os.listdir(d)) if c.startswith("JugesT")]
+    os.makedirs(vers, exist_ok=True)
+    nom = os.path.join(vers, "COMPARAISON_DES_JUGES_%s" % passage)
+    return ecrire_la_comparaison(racine, chemins, tirages, nom + ".txt", nom + ".csv")
 
 
 def differences(a, b, ou=""):
@@ -1014,7 +1279,7 @@ def calibrer(racine, chemins, graines):
 def main(argv):
     """Aiguille vers un des trois modes.
     ① RÔLE — Point d'entrée ② la ligne de commande ③ `argv` : voir ② de l'en-tête ④ — ⑤ le code de sortie [rend: 1] ⑥ lire, appeler ⑦ — ⑧ — ⑨ — ⑩ écrit ⑪ rend. [sort: non]"""
-    usage = "usage : <racine> --tranche <k> <n> --idees=<multiple de 18> | <racine> --comparer SORTIE… [--tirages=200] [--csv=<fichier>] | <racine> --calibrer SORTIE_DU_BANC… --graines=g1,g2"
+    usage = "usage : <racine> --tranche <k> <n> --idees=<multiple de 18> | <racine> --comparer SORTIE… [--tirages=150] [--texte=<fichier>] [--csv=<fichier>] | <racine> --rassembler <passage> --vers=<dossier> | <racine> --calibrer SORTIE_DU_BANC… --graines=g1,g2"
     try:
         racine, mode, reste = argv[0], argv[1], argv[2:]
         if mode == "--mesurer-les-neutres" and not reste:
@@ -1028,23 +1293,10 @@ def main(argv):
                 return jouer_une_tranche(racine, k, n, m)
         elif mode == "--calibrer" and pos and set(opts) == {"graines"}:
             return calibrer(racine, pos, [int(g) for g in opts["graines"].split(",")])
-        elif mode == "--comparer" and pos and not set(opts) - {"tirages", "csv"}:
-            refus = B.tranches_qui_manquent(pos)
-            if refus:
-                print("COMPARAISON REFUSÉE — aucun tableau :\n  · " + "\n  · ".join(refus))
-                return 1
-            idees, marches, echecs = lire(pos)
-            if not idees:
-                print("aucune idée lue")
-                return 1
-            lignes = []
-            print(comparer(Regles(racine), idees, marches, int(opts.get("tirages", 200)), lignes=lignes))
-            if "csv" in opts:
-                with open(opts["csv"], "w", encoding="utf-8") as f:
-                    f.write("\n".join(";".join(map(str, l)) for l in [["juge", "se_ressemblent", "strategies", "bonnes", "talent", "mauvaises", "bonnes_validees", "mauvaises_validees", "gain_nul_valides",
-                                                                       "au_moins_une_mauvaise", "part_de_mauvaises", "bonnes_a_suivre", "mauvaises_a_suivre", "envoyees"]] + lignes) + "\n")
-            print("\nÉchecs relevés dans les sorties : %d" % echecs)
-            return 1 if echecs else 0
+        elif mode == "--comparer" and pos and not set(opts) - {"tirages", "csv", "texte"}:
+            return ecrire_la_comparaison(racine, pos, int(opts.get("tirages", 150)), opts.get("texte"), opts.get("csv"))
+        elif mode == "--rassembler" and len(pos) == 1 and pos[0].isdigit() and "vers" in opts and not set(opts) - {"tirages", "vers"}:
+            return rassembler(os.path.abspath(racine), pos[0], opts["vers"], int(opts.get("tirages", 150)))
     except (IndexError, ValueError) as x:
         print("%s : %s" % (type(x).__name__, x))
     print(usage)
